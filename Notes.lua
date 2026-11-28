@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [762] = {
+        "Shamans: the totem bar now sits on top of the character panel, at its left end, in the look of the other small buttons, instead of floating over the health orb in the game's own art. The Quick Buff pill moves up a row to make room. First stage: the flyout that lists your totems still has the game's look.",
+    },
     [761] = {
         "The tooltips of your buffs and debuffs now sit above the icons, as the weapon enchant's does, instead of hanging below them.",
         "The experience pill no longer shows how far through the level you are, only the experience gained.",

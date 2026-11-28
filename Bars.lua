@@ -364,6 +364,67 @@ function Bars:DomeGap()
     return (mm.domeD or 130) + 11 + DOME_MARGIN * 2
 end
 
+-- The totem bar's seat and look (see Arrange). The bar is the game's and
+-- protected: moved and dressed out of combat only. The game sets its place
+-- again from its own layout code, so its SetPoint is watched and ours put
+-- back.
+function Bars:SeatTotems()
+    local tb = _G.MultiCastActionBarFrame
+    if not tb or InCombatLockdown() then return end
+    if not tb.__muiTotem then
+        tb.__muiTotem = true
+        hooksecurefunc(tb, "SetPoint", function()
+            if Bars.totemSeating or not Bars.totemSeat or InCombatLockdown() then return end
+            Bars:SeatTotems()
+        end)
+        local function again() C_Timer.After(0, function() Bars:Arrange() end) end
+        tb:HookScript("OnShow", again)
+        tb:HookScript("OnHide", again)
+        local ev = CreateFrame("Frame")
+        pcall(ev.RegisterEvent, ev, "UPDATE_MULTI_CAST_ACTIONBAR")
+        ev:SetScript("OnEvent", again)
+    end
+    -- the look: our ring and disc on each button, the game's green frames gone
+    local names = { "MultiCastSummonSpellButton", "MultiCastRecallSpellButton" }
+    for i = 1, 12 do names[#names + 1] = "MultiCastActionButton" .. i end
+    for _, n in ipairs(names) do
+        local b = _G[n]
+        if b and not b.__muiTotemSkin then
+            b.__muiTotemSkin = true
+            pcall(skin, b, 8, 1.5)
+            pcall(Bars.RoundStance, b, true)
+            killRegion(b.overlayTex)
+            killRegion(_G[n .. "Highlight"])
+        end
+    end
+    for i = 1, 4 do
+        local b = _G["MultiCastSlotButton" .. i]
+        if b and not b.__muiTotemSkin then
+            b.__muiTotemSkin = true
+            killRegion(b.overlayTex)
+        end
+    end
+    local seat = self.totemSeat
+    if not seat then
+        if tb.__muiSeated then
+            -- (no panel any more: the game's size back; its place comes
+            -- with the game's next layout)
+            tb.__muiSeated = nil
+            pcall(tb.SetScale, tb, 1)
+        end
+        return
+    end
+    tb.__muiSeated = true
+    self.totemSeating = true
+    pcall(function()
+        if tb.IsMouseEnabled and tb:IsMouseEnabled() then tb:EnableMouse(false) end
+        tb:SetScale(seat.scale)
+        tb:ClearAllPoints()
+        tb:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", seat.x / seat.scale, seat.y / seat.scale)
+    end)
+    self.totemSeating = false
+end
+
 function Bars:Arrange()
     if InCombatLockdown() then self.pending = true return end
     self.pending = false
@@ -578,6 +639,58 @@ function Bars:Arrange()
                     pb:SetPoint("BOTTOMRIGHT", self.main, "TOPRIGHT", -(10 - i) * step, 8)
                 end
                 pb:SetSize(s.size, s.size)
+            end)
+        end
+    end
+
+    -- The shaman's totem bar (0.1.762, asked for; stage 1: where it sits and
+    -- its buttons' look). The game's own bar (MultiCastActionBarFrame, per
+    -- its source: 230 x 38, a button per element you can call, each with a
+    -- flyout that opens upwards, later a call-all and a recall button). It
+    -- floated over the orb in the game's art. With the character panel up
+    -- it takes the stance row's place, on the panel's top edge from its
+    -- LEFT end (a stance, Ghost Wolf, still grows from the right end), at
+    -- the stance buttons' size, and things above the panel move up as they
+    -- do for stances. Without the panel it is left where the game has it.
+    local tb = _G.MultiCastActionBarFrame
+    if tb then
+        local shown = tb.IsShown and tb:IsShown() and true or false
+        local liftWas = self.stanceLift
+        self.totemSeat = nil
+        if cs and shown then
+            local k = STANCE / 30
+            local summon = _G.MultiCastSummonSpellButton
+            -- (with no call-all button yet, its place at the bar's left end is empty)
+            local lead = (summon and summon.IsShown and summon:IsShown()) and 0 or 33 * k
+            self.totemSeat = { x = cs.well.x + 8 - lead, y = cs.well.y + cs.well.h + 4 - 3 * k, scale = k }
+            self.stanceLift = math.max(self.stanceLift, STANCE + 8)
+        end
+        safe(function() Bars:SeatTotems() end)
+        if self.stanceLift ~= liftWas or self.totemLiftWas ~= self.stanceLift then
+            self.totemLiftWas = self.stanceLift
+            local QBm = ns.modules.QuickBuff
+            if QBm and QBm.Place then pcall(QBm.Place) end
+        end
+        -- (What the game has there, to tune the next stage by: read, then removed.)
+        if MinimalUIDB then
+            pcall(function()
+                local p, rel, rp, x, y = tb:GetPoint(1)
+                local function vis(n) local f = _G[n]; return f and f.IsShown and f:IsShown() and "shown" or (f and "hidden" or "none") end
+                MinimalUIDB.totemdiag = {
+                    "v" .. tostring(ns.version) .. " " .. date("%H:%M:%S"),
+                    "shown " .. tostring(shown) .. " slots " .. tostring(tb.numActiveSlots) .. " page " .. tostring(tb.currentPage)
+                        .. " panel " .. tostring(cs ~= nil),
+                    "size " .. tostring(tb:GetWidth()) .. " x " .. tostring(tb:GetHeight()) .. " scale " .. tostring(tb:GetScale())
+                        .. " strata " .. tostring(tb:GetFrameStrata()),
+                    "point " .. tostring(p) .. " " .. tostring(rel and rel.GetName and rel:GetName()) .. " " .. tostring(rp)
+                        .. " " .. tostring(x) .. " " .. tostring(y),
+                    "parent " .. tostring(tb:GetParent() and tb:GetParent():GetName()),
+                    "summon " .. vis("MultiCastSummonSpellButton") .. " recall " .. vis("MultiCastRecallSpellButton")
+                        .. " slot1 " .. vis("MultiCastSlotButton1") .. " slot2 " .. vis("MultiCastSlotButton2")
+                        .. " action1 " .. vis("MultiCastActionButton1"),
+                    "seat " .. (self.totemSeat and (tostring(self.totemSeat.x) .. " " .. tostring(self.totemSeat.y)) or "none")
+                        .. " err " .. tostring(Bars.lastError),
+                }
             end)
         end
     end
