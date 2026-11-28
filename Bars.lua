@@ -602,6 +602,21 @@ function Bars:Arrange()
     -- (They sit wholly above the panel's top edge: straddling it, the lower
     -- half of each disc lay over the top row of buffs inside the panel.)
     self.stanceLift = (cs and nForms > 0) and (STANCE + 8) or 0
+    -- The totem bar's buttons, measured first: it takes the stance row's
+    -- place at the panel's right end (0.1.763, asked for), and a stance
+    -- (Ghost Wolf) then sits to its left. From the game's layout, in the
+    -- bar's own units: call-all at 3, the first element at 36, each 30 wide
+    -- and 8 apart, recall after the last.
+    local totemBar = _G.MultiCastActionBarFrame
+    local totemK, totemL, totemR, totemW = STANCE / 30, 0, 0, 0
+    if cs and totemBar and totemBar.IsShown and totemBar:IsShown() then
+        local n = totemBar.numActiveSlots
+        if type(n) ~= "number" or n < 1 then n = 1 end
+        local function up(name) local f = _G[name]; return f and f.IsShown and f:IsShown() end
+        totemL = up("MultiCastSummonSpellButton") and 3 or 36
+        totemR = 36 + n * 30 + (n - 1) * 8 + (up("MultiCastRecallSpellButton") and 38 or 0)
+        totemW = (totemR - totemL) * totemK + 6
+    end
     for i = 1, 10 do
         local col, up = i - 1, 0
         if gap then col, up = (i - 1) % 5, math.floor((i - 1) / 5) * step end
@@ -616,7 +631,7 @@ function Bars:Arrange()
                     -- From the panel's right end leftwards: the first stance
                     -- is the rightmost, each further one to its left.
                     b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT",
-                        wl.x + wl.w - 10 - STANCE - (i - 1) * (STANCE + 4), wl.y + wl.h + 4)
+                        wl.x + wl.w - 10 - totemW - STANCE - (i - 1) * (STANCE + 4), wl.y + wl.h + 4)
                     b:SetSize(STANCE, STANCE)
                 else
                     b:SetPoint("BOTTOMLEFT", self.main, "TOPLEFT", col * step, 8 + up)
@@ -648,21 +663,19 @@ function Bars:Arrange()
     -- its source: 230 x 38, a button per element you can call, each with a
     -- flyout that opens upwards, later a call-all and a recall button). It
     -- floated over the orb in the game's art. With the character panel up
-    -- it takes the stance row's place, on the panel's top edge from its
-    -- LEFT end (a stance, Ghost Wolf, still grows from the right end), at
-    -- the stance buttons' size, and things above the panel move up as they
-    -- do for stances. Without the panel it is left where the game has it.
-    local tb = _G.MultiCastActionBarFrame
+    -- it takes the stance row's place, on the panel's top edge at its
+    -- right end (measured above), at the stance buttons' size, and things
+    -- above the panel move up as they do for stances. Without the panel it
+    -- is left where the game has it.
+    local tb = totemBar
     if tb then
         local shown = tb.IsShown and tb:IsShown() and true or false
         local liftWas = self.stanceLift
         self.totemSeat = nil
         if cs and shown then
-            local k = STANCE / 30
-            local summon = _G.MultiCastSummonSpellButton
-            -- (with no call-all button yet, its place at the bar's left end is empty)
-            local lead = (summon and summon.IsShown and summon:IsShown()) and 0 or 33 * k
-            self.totemSeat = { x = cs.well.x + 8 - lead, y = cs.well.y + cs.well.h + 4 - 3 * k, scale = k }
+            local k = totemK
+            -- (the last button's right edge on the stance row's right end)
+            self.totemSeat = { x = cs.well.x + cs.well.w - 10 - totemR * k, y = cs.well.y + cs.well.h + 4 - 3 * k, scale = k }
             self.stanceLift = math.max(self.stanceLift, STANCE + 8)
         end
         safe(function() Bars:SeatTotems() end)

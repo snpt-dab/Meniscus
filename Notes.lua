@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [763] = {
+        "Shamans: the totem bar sits at the right end of the character panel's top edge, where other classes have their stance buttons.",
+    },
     [762] = {
         "Shamans: the totem bar now sits on top of the character panel, at its left end, in the look of the other small buttons, instead of floating over the health orb in the game's own art. The Quick Buff pill moves up a row to make room. First stage: the flyout that lists your totems still has the game's look.",
     },
