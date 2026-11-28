@@ -3705,6 +3705,53 @@ local function buildTalentMark()
     end)
 end
 
+-- ── Training points waiting (0.1.757) ─────────────────────────────────────
+-- A hunter's mark beside the talent one: the pet has training points and
+-- there is a skill on file they would buy now (Trainer.lua,
+-- ns.PetTrainable: the list is the one last seen in the training window).
+-- It can't open Beast Training for you (that is a spell): the tooltip says
+-- what is waiting.
+local function buildPetTrainMark()
+    local _, class = UnitClass("player")
+    if class ~= "HUNTER" then return end
+    local chip = EX:Chip("micro_class_hunter.tga")
+    local GREEN = { 0.55, 0.85, 0.40 }
+    chip.tip = function(tip)
+        local points, list = 0, nil
+        if ns.PetTrainable then points, list = ns.PetTrainable() end
+        points = points or 0
+        tip:SetText(points == 1 and "1 training point to spend" or (points .. " training points to spend"), 1, 1, 1)
+        for i = 1, math.min(list and #list or 0, 6) do
+            local e = list[i]
+            tip:AddDoubleLine(e.n, e.c .. " TP", 0.9, 0.9, 0.92, 0.7, 0.7, 0.75)
+        end
+        if list and #list > 6 then tip:AddLine("and " .. (#list - 6) .. " more", 0.7, 0.7, 0.75) end
+        tip:AddLine("Cast Beast Training to teach your pet.", 0.7, 0.7, 0.75)
+    end
+    local due = false
+    local function update()
+        due = false
+        local points, list = nil, nil
+        if ns.PetTrainable then points, list = ns.PetTrainable() end
+        local on = (points or 0) > 0 and list ~= nil and #list > 0
+        chip:Set(on, GREEN[1], GREEN[2], GREEN[3], false)
+    end
+    local function soon(t)
+        if due then return end
+        due = true
+        C_Timer.After(t or 0.5, function() pcall(update); due = false end)
+    end
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PET_BAR_UPDATE", "UNIT_PET_TRAINING_POINTS", "TRAINER_UPDATE", "TRAINER_CLOSED",
+                         "PET_UI_UPDATE", "PLAYER_REGEN_ENABLED" }) do
+        pcall(ev.RegisterEvent, ev, e)
+    end
+    pcall(ev.RegisterUnitEvent, ev, "UNIT_PET", "player")
+    pcall(ev.RegisterUnitEvent, ev, "UNIT_LEVEL", "pet")
+    ev:SetScript("OnEvent", function(_, e) soon(e == "PLAYER_ENTERING_WORLD" and 5 or 0.5) end)
+    if ns.OnPetTrainList then ns.OnPetTrainList(function() soon(0.2) end) end
+end
+
 -- ── Breath, fatigue and the like ──────────────────────────────────────────
 -- The game's own bar for these (wood and gold, with the word under it) was
 -- left as it came: it isn't a window, and it is only on screen while you
@@ -4210,6 +4257,7 @@ function EX:OnInit(db)
     pcall(buildPole)
     if db.mirror ~= false then pcall(buildMirror) end
     if db.talentMark ~= false then pcall(buildTalentMark) end
+    if db.petTrainMark ~= false then pcall(buildPetTrainMark) end
     if db.potions ~= false then
         local ok, err = pcall(buildFlyout, { name = "MeniscusPotions", row = "MeniscusPotionRow", btn = "MeniscusPotion",
             glyph = "micro_potion.tga", title = "Potions", is = isPotion, rank = potionRank,

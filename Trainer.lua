@@ -828,6 +828,91 @@ local function petDress(f)
     end
     if f.skillStepButton then pcall(petDressRow, f.skillStepButton) end
 end
+-- ── Training points to spend (0.1.757, asked for) ─────────────────────────
+-- A reminder, like the talent one, that the pet has training points and
+-- something to spend them on. What a pet can be taught is only known to
+-- the game while the training window is open, so the list is written down
+-- whenever it is (MinimalUIDB.petTrain, per character and pet name): each
+-- skill not yet taught that costs points, its cost, the pet level it
+-- needs, and whether anything but level stood in its way. Away from the
+-- window the reminder is worked out from that list, the points the pet
+-- has now and its level now. Skills that cost no points are left out (the
+-- player's rule: a reminder to SPEND points, not to buy skills).
+local function petBook(create)
+    local db = MinimalUIDB
+    if not db then return nil end
+    if type(db.petTrain) ~= "table" then
+        if not create then return nil end
+        db.petTrain = {}
+    end
+    local key = ns:CharKey()
+    if type(db.petTrain[key]) ~= "table" then
+        if not create then return nil end
+        db.petTrain[key] = {}
+    end
+    return db.petTrain[key]
+end
+local function petName()
+    local ok, n = pcall(UnitName, "pet")
+    if ok and type(n) == "string" and not secret(n) and n ~= "" then return n end
+    return nil
+end
+local petListeners = {}
+function ns.OnPetTrainList(fn) petListeners[#petListeners + 1] = fn end
+local function petCache()
+    if not TR.pass then return end
+    local pet = petName()
+    local n = type(GetNumTrainerServices) == "function" and call(GetNumTrainerServices) or 0
+    if not pet or not num(n) or n == 0 then return end
+    local list = {}
+    for i = 1, n do
+        local okI, name, typ, _, req, sub = pcall(GetTrainerServiceInfo, i)
+        local okC, cost = pcall(GetTrainerServiceCost, i)
+        if okI and okC and type(name) == "string" and not secret(name) and typ ~= "used" and typ ~= "header"
+            and num(cost) and cost > 0 then
+            local free = true -- nothing but the pet's level in the way
+            if type(GetTrainerServiceNumAbilityReq) == "function" then
+                local na = call(GetTrainerServiceNumAbilityReq, i)
+                for k = 1, num(na) and na or 0 do
+                    local okA, _, has = pcall(GetTrainerServiceAbilityReq, i, k)
+                    if okA and not has then free = false end
+                end
+            end
+            if type(GetTrainerServiceSkillReq) == "function" then
+                local okS, skill, _, has = pcall(GetTrainerServiceSkillReq, i)
+                if okS and skill and has == false then free = false end
+            end
+            list[#list + 1] = { n = name .. ((type(sub) == "string" and sub ~= "") and (" (" .. sub .. ")") or ""),
+                                c = cost, l = num(req) and req or 0, free = free, a = typ == "available" }
+        end
+    end
+    local book = petBook(true)
+    if not book then return end
+    book[pet] = list
+    for _, fn in ipairs(petListeners) do pcall(fn) end
+end
+-- points to spend now, and the skills on file that they would buy now.
+-- nil when there is no pet, or its list has never been seen.
+function ns.PetTrainable()
+    local pet = petName()
+    if not pet or not (C_PetInfo and C_PetInfo.GetPetTrainingPoints) then return nil end
+    local okP, total, used = pcall(C_PetInfo.GetPetTrainingPoints)
+    if not (okP and num(total) and num(used)) then return nil end
+    local points = math.max(total - used, 0)
+    local book = petBook(false)
+    local list = book and book[pet]
+    if type(list) ~= "table" then return points, nil end
+    local lvl = call(UnitLevel, "pet")
+    local out = {}
+    for _, e in ipairs(list) do
+        if type(e) == "table" and num(e.c) and e.c <= points then
+            local ready = e.a or (e.free and num(lvl) and num(e.l) and e.l > 0 and lvl >= e.l)
+            if ready then out[#out + 1] = e end
+        end
+    end
+    return points, out
+end
+
 local function petTicker(f)
     if f.__muiPetTick then return end
     local t = CreateFrame("Frame", nil, f)
@@ -851,6 +936,9 @@ local function petTicker(f)
         acc = acc + dt
         if acc < 0.1 then return end
         acc = 0
+        -- (the list on file, once a second while the window is up)
+        f.__muiPetCacheN = (f.__muiPetCacheN or 0) + 1
+        if f.__muiPetCacheN % 10 == 1 then pcall(petCache) end
         ns.Timed("pet training look", petDress, f)
     end)
 end

@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [757] = {
+        "Hunters: a green mark beside the talent mark while your pet has training points and a skill it could be taught with them right now. Its tooltip lists the skills and their cost. It knows what your pet can learn from the last time you had Beast Training open with that pet out, so open it once. Skills that cost no points are not reminded. Settings, \"Pet training points to spend\" turns it off.",
+    },
     [756] = {
         "Pet training window: the Train button lights up under the mouse.",
     },

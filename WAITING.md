@@ -2,12 +2,13 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-28, version 0.1.756.
+Last updated: 2026-11-28, version 0.1.757.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
+| 45 | Pet training points reminder (0.1.757) | `/reload`, cast Beast Training once with the pet out, close it | A green hunter mark beside the mail and talent marks while a skill is affordable; tooltip lists them; gone once nothing affordable is left. Does it come and go rightly? |
 | 44 | Beast Training: the game's own window lifted over the spell book (0.1.745) and recoloured to our look (0.1.746, a first pass made without seeing it) | `/reload`, cast Beast Training from the spell book; pick rows, scroll, teach something | The look is seen (2026-11-28, your screenshot: good). The empty list is mended and the title centred (your word). 0.1.751: names given no fixed width (the record showed the widths asked for were right, yet rows drew cut), and the picked row marked. `/reload`, cast Beast Training: names whole before any click? Picked row plain to see? Teaching works? Does teaching still work? |
 | 43 | Stat pictures on the recipe card, two pixels lower (0.1.745) | `/reload`, open a profession, pick a piece of gear | Level with the words now? |
 | 30 | Damage meter errors in a dungeon (979 in one run). Two sweeps (0.1.742, 0.1.743) found nothing of ours on the meter; the error record was wiped by later logins, so since 0.1.744 the last six sessions' errors are kept | Run a dungeon as usual; any `/reload` or logout afterwards will do, in any order | Nothing to look at: I read `errorsPast` |
