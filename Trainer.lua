@@ -835,6 +835,19 @@ local function petTicker(f)
     local acc = 1
     t:SetScript("OnUpdate", function(_, dt)
         if not TR.pass then return end
+        -- (0.1.756, asked for: the Train button answers the mouse. Our
+        -- buttons light up through hooks on entering and leaving, and the
+        -- game's code for this window sets those two scripts afresh each
+        -- time the list changes (read in its source), which drops the
+        -- hooks. So the pointer is looked for here, each frame.)
+        local tb = f.TrainButton or _G.ClassTrainerTrainButton
+        if tb and tb.__muiPaint then
+            local over = tb:IsEnabled() and tb:IsMouseOver() and true or false
+            if over ~= tb.__muiPetOver then
+                tb.__muiPetOver = over
+                if over then tb.__muiPaint(T.accent[1], T.accent[2], T.accent[3], 0.85, 0.12) else tb.__muiRepaint() end
+            end
+        end
         acc = acc + dt
         if acc < 0.1 then return end
         acc = 0

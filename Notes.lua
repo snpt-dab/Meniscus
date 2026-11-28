@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [756] = {
+        "Pet training window: the Train button lights up under the mouse.",
+    },
     [755] = {
         "Pet training window: the cost no longer flashes yellow on the rows you click to and from.",
     },
