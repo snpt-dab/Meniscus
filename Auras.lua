@@ -521,11 +521,76 @@ local BLIZZ_ICON = 22 -- our own rows' icon size
 -- they still fit above the debuffs instead of running into them.
 local SMALL_ICON = 17
 local fitBuffs -- (defined with the seating code, below)
+-- ── A weapon enchant's tooltip (0.1.759, asked for) ───────────────────────
+-- The game shows the whole weapon's card for it (and, with comparing on,
+-- the same card twice), hung under the icon. Ours: the timed enchant lines
+-- only and the weapon's name, above the buff icons. Two things from the
+-- game's code (BuffFrame.lua, AuraButtonMixin): the card is the weapon
+-- slot's (the button's ID), and while the tooltip is OWNED by the button
+-- the game fills it again every frame; so ours is owned by a frame of our
+-- own, and the game leaves it be (its OnLeave still hides it).
+local enchantOwner
+local function enchantTip(b)
+    if b.auraType ~= "TempEnchant" then return end
+    local slot = b.GetID and b:GetID()
+    if type(slot) ~= "number" or (issecretvalue and issecretvalue(slot)) then return end
+    local TI = C_TooltipInfo
+    if not (TI and TI.GetInventoryItem) then return end
+    local ok, d = pcall(TI.GetInventoryItem, "player", slot)
+    if not ok or type(d) ~= "table" or type(d.lines) ~= "table" then return end
+    local title, found = nil, {}
+    for i, line in ipairs(d.lines) do
+        local txt = type(line) == "table" and line.leftText
+        if type(txt) == "string" and not (issecretvalue and issecretvalue(txt)) and txt ~= "" then
+            if i == 1 then title = txt end
+            -- a timed line: "Rockbiter 1 (55 min)"
+            local name, left = txt:match("^(.-)%s*%((%d+ %a+)%)$")
+            if name and name ~= "" then found[#found + 1] = { name, left } end
+        end
+    end
+    if #found == 0 then return end -- (nothing to shorten it to: the game's card stands)
+    enchantOwner = enchantOwner or CreateFrame("Frame", nil, UIParent)
+    local tip = GameTooltip
+    tip:SetOwner(enchantOwner, "ANCHOR_NONE")
+    tip:ClearAllPoints()
+    -- above the highest icon of the block this one is in
+    local top, es = b:GetTop(), b:GetEffectiveScale()
+    local dy = 0
+    local list = BuffFrame and BuffFrame.auraFrames
+    if type(top) == "number" and type(es) == "number" and type(list) == "table" then
+        local high = top * es
+        for _, o in ipairs(list) do
+            if o.IsShown and o:IsShown() then
+                local t, s = o:GetTop(), o:GetEffectiveScale()
+                if type(t) == "number" and type(s) == "number" and t * s > high then high = t * s end
+            end
+        end
+        dy = (high - top * es) / tip:GetEffectiveScale()
+    end
+    tip:SetPoint("BOTTOM", b, "TOP", 0, dy + 6)
+    tip:SetText(found[1][1], 1, 1, 1)
+    tip:AddLine(found[1][2] .. " left", 0.7, 0.7, 0.75)
+    for i = 2, #found do
+        tip:AddLine(" ")
+        tip:AddLine(found[i][1], 1, 1, 1)
+        tip:AddLine(found[i][2] .. " left", 0.7, 0.7, 0.75)
+    end
+    if title then tip:AddLine("On " .. title, 0.5, 0.5, 0.55) end
+    tip:Show()
+    for _, n in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+        local st = _G[n]
+        if st and st.Hide then st:Hide() end
+    end
+end
+
 local function skinAuraButton(b)
     local icon = b.Icon
     if not icon then return end
     if not b.__mui then
         b.__mui = true
+        if b.HookScript then
+            pcall(b.HookScript, b, "OnEnter", function(self) pcall(enchantTip, self) end)
+        end
         local back = CreateFrame("Frame", nil, b)
         back:SetPoint("TOPLEFT", icon, "TOPLEFT", -1.5, 1.5)
         back:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1.5, -1.5)

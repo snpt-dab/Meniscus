@@ -177,6 +177,31 @@ end
 -- its source, and those are asked first now.)
 -- has (true, false, or nil when it can't be told), seconds left
 local function enchantLeft()
+    -- (0.1.759, seen in game: a weapon here can carry a stone's enchant
+    -- AND a shaman's at once, "Weighted +2" beside "Rockbiter 1". A stone
+    -- must not count as your imbue, so the list that says which kind each
+    -- is gets asked first, and only the imbue kind counts where it says.)
+    if C_Item and type(C_Item.GetWeaponEnchantInfo) == "function" then
+        local ok, list = pcall(C_Item.GetWeaponEnchantInfo, 0) -- (0: the main hand)
+        if ok and type(list) == "table" and not secret(list) then
+            local IMBUE = Enum and Enum.ItemEnchantType and Enum.ItemEnchantType.Imbue
+            local any, anyLeft = false, nil
+            for _, e in pairs(list) do
+                if type(e) == "table" and isTrue(e.hasEnchant) then
+                    local ms = e.timeLeft
+                    local left = (type(ms) == "number" and not secret(ms)) and ms / 1000 or nil
+                    local kind = e.enchantType
+                    if IMBUE and type(kind) == "number" and not secret(kind) then
+                        if kind == IMBUE then return true, left end
+                    else
+                        any, anyLeft = true, left
+                    end
+                end
+            end
+            if any then return true, anyLeft end
+            return false
+        end
+    end
     local P = C_PaperDollInfo
     if P and type(P.GetTemporaryEnchantmentInfo) == "function" then
         local ok, info = pcall(P.GetTemporaryEnchantmentInfo, 16)
@@ -184,18 +209,6 @@ local function enchantLeft()
             if type(info) ~= "table" then return false end
             local ms = info.remainingTimeMs
             return true, (type(ms) == "number" and not secret(ms)) and ms / 1000 or nil
-        end
-    end
-    if C_Item and type(C_Item.GetWeaponEnchantInfo) == "function" then
-        local ok, list = pcall(C_Item.GetWeaponEnchantInfo, 0) -- (0: the main hand)
-        if ok and type(list) == "table" and not secret(list) then
-            for _, e in pairs(list) do
-                if type(e) == "table" and isTrue(e.hasEnchant) then
-                    local ms = e.timeLeft
-                    return true, (type(ms) == "number" and not secret(ms)) and ms / 1000 or nil
-                end
-            end
-            return false
         end
     end
     if type(GetWeaponEnchantInfo) == "function" then
@@ -344,6 +357,68 @@ local function skipped(name)
     local s = QB.db and QB.db.skip
     return s and s[name] or false
 end
+-- (0.1.759: still not offered after 0.1.758, reported. No second guess:
+-- every five seconds the scan writes what the game answers about the
+-- weapon and what was decided, into MinimalUIDB.imbuediag, the last 14
+-- kept. To be read, then removed.)
+local imbueSaid = 0
+local function imbueNote(buff, spell)
+    local now = GetTime()
+    if now - imbueSaid < 5 or not MinimalUIDB then return end
+    imbueSaid = now
+    local parts = { date("%H:%M:%S"), "v" .. tostring(ns.version), "spell " .. tostring(spell),
+                    "saved " .. tostring(QB.db and QB.db.imbue),
+                    "skipped " .. tostring(skipped(buff.name)),
+                    "weapon " .. tostring(GetInventoryItemLink("player", 16) ~= nil),
+                    "combat " .. tostring(InCombatLockdown()) }
+    for _, n in ipairs(buff.any) do
+        local okK, info = pcall(C_Spell.GetSpellInfo, n)
+        local id = okK and type(info) == "table" and info.spellID
+        local k1 = id and C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id)
+        local k2 = id and IsSpellKnown and IsSpellKnown(id)
+        parts[#parts + 1] = n .. ": id " .. tostring(id) .. " known " .. tostring(k1) .. "/" .. tostring(k2)
+            .. " ours " .. tostring(known(n) ~= nil)
+    end
+    if C_Item and type(C_Item.GetWeaponEnchantInfo) == "function" then
+        local ok, list = pcall(C_Item.GetWeaponEnchantInfo, 0)
+        local s = "C_Item ok " .. tostring(ok) .. " " .. type(list)
+        if ok and type(list) == "table" then
+            for k, e in pairs(list) do
+                if type(e) == "table" then
+                    s = s .. " [" .. tostring(k) .. ": has " .. tostring(e.hasEnchant) .. " type " .. tostring(e.enchantType)
+                        .. " left " .. tostring(e.timeLeft) .. " id " .. tostring(e.enchantID) .. "]"
+                else
+                    s = s .. " [" .. tostring(k) .. " = " .. tostring(e) .. "]"
+                end
+            end
+        elseif not ok then
+            s = s .. " " .. tostring(list)
+        end
+        parts[#parts + 1] = s
+    else
+        parts[#parts + 1] = "C_Item: none"
+    end
+    local P = C_PaperDollInfo
+    if P and type(P.GetTemporaryEnchantmentInfo) == "function" then
+        local ok, info = pcall(P.GetTemporaryEnchantmentInfo, 16)
+        parts[#parts + 1] = "PaperDoll ok " .. tostring(ok) .. " " .. type(info)
+            .. (type(info) == "table" and (" id " .. tostring(info.enchantID) .. " ms " .. tostring(info.remainingTimeMs)) or (" " .. tostring(info)))
+    else
+        parts[#parts + 1] = "PaperDoll: none"
+    end
+    if type(GetWeaponEnchantInfo) == "function" then
+        local ok, has, ms = pcall(GetWeaponEnchantInfo)
+        parts[#parts + 1] = "old ok " .. tostring(ok) .. " has " .. tostring(has) .. " ms " .. tostring(ms)
+    else
+        parts[#parts + 1] = "old: none"
+    end
+    local okI, cov = pcall(imbued)
+    parts[#parts + 1] = "covered " .. tostring(okI) .. " " .. tostring(cov)
+    local log = MinimalUIDB.imbuediag
+    if type(log) ~= "table" then log = {}; MinimalUIDB.imbuediag = log end
+    log[#log + 1] = table.concat(parts, " | ")
+    while #log > 14 do table.remove(log, 1) end
+end
 -- A buff you want in one role and not in another (a tank's Righteous
 -- Fury) is offered only to a character that has asked for it, and the
 -- asking is CASTING it once (the player's idea, 2026-11-25; first built as
@@ -406,6 +481,7 @@ local function scan()
     end
     for _, buff in ipairs(CLASS_BUFFS[cls] or {}) do
         local spell, info = bestSpell(buff)
+        if buff.imbue then pcall(imbueNote, buff, spell) end
         if spell and not skipped(buff.name) and (not buff.optin or optedIn(buff.name)) then
             for k in pairs(byGroup) do wipe(byGroup[k]) end
             local need = {}

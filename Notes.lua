@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [759] = {
+        "The tooltip of a weapon enchant in your buffs (Rockbiter, a sharpening stone) is now a short one: the enchant and its time left, above the buff icons, with no comparison card. It used to be the whole weapon's card.",
+        "Shamans: a stone's enchant on your weapon no longer counts as your weapon enchant for Quick Buff. Rockbiter Weapon was still not offered in the last version; this one writes down what the game says about the weapon so the cause can be read.",
+    },
     [758] = {
         "Shamans: Quick Buff now offers your weapon enchant (Rockbiter Weapon and the others) when it is missing or nearly out. It was never offered before. The one offered is the one you cast last. Settings, Quick Buff, \"Offer Weapon imbue\" turns it off, as the switch beside it does for each other buff.",
     },
