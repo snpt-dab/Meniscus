@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [758] = {
+        "Shamans: Quick Buff now offers your weapon enchant (Rockbiter Weapon and the others) when it is missing or nearly out. It was never offered before. The one offered is the one you cast last. Settings, Quick Buff, \"Offer Weapon imbue\" turns it off, as the switch beside it does for each other buff.",
+    },
     [757] = {
         "Hunters: a green mark beside the talent mark while your pet has training points and a skill it could be taught with them right now. Its tooltip lists the skills and their cost. It knows what your pet can learn from the last time you had Beast Training open with that pet out, so open it once. Skills that cost no points are not reminded. Settings, \"Pet training points to spend\" turns it off.",
     },

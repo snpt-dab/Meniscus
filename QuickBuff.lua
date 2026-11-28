@@ -170,14 +170,62 @@ end
 -- Covered if any alternative (or the group version) is fine.
 -- Is your weapon enchanted, with more left on it than the rebuff time?
 -- (Yes also when it can't be told, or when you hold no weapon to enchant.)
+-- (0.1.758: it was never offered, reported for Rockbiter Weapon. The one
+-- function asked, GetWeaponEnchantInfo, is an old name the game only keeps
+-- when a setting of its own is on; without it this said "can't be told"
+-- every time. The game's own buff row asks one of two newer functions, per
+-- its source, and those are asked first now.)
+-- has (true, false, or nil when it can't be told), seconds left
+local function enchantLeft()
+    local P = C_PaperDollInfo
+    if P and type(P.GetTemporaryEnchantmentInfo) == "function" then
+        local ok, info = pcall(P.GetTemporaryEnchantmentInfo, 16)
+        if ok and not secret(info) then
+            if type(info) ~= "table" then return false end
+            local ms = info.remainingTimeMs
+            return true, (type(ms) == "number" and not secret(ms)) and ms / 1000 or nil
+        end
+    end
+    if C_Item and type(C_Item.GetWeaponEnchantInfo) == "function" then
+        local ok, list = pcall(C_Item.GetWeaponEnchantInfo, 0) -- (0: the main hand)
+        if ok and type(list) == "table" and not secret(list) then
+            for _, e in pairs(list) do
+                if type(e) == "table" and isTrue(e.hasEnchant) then
+                    local ms = e.timeLeft
+                    return true, (type(ms) == "number" and not secret(ms)) and ms / 1000 or nil
+                end
+            end
+            return false
+        end
+    end
+    if type(GetWeaponEnchantInfo) == "function" then
+        local ok, has, ms = pcall(GetWeaponEnchantInfo)
+        if ok and not secret(has) then
+            if not has then return false end
+            return true, (type(ms) == "number" and not secret(ms)) and ms / 1000 or nil
+        end
+    end
+    return nil
+end
 local function imbued()
     if not GetInventoryItemLink("player", 16) then return true end
-    if type(GetWeaponEnchantInfo) ~= "function" then return true end
-    local ok, has, ms = pcall(GetWeaponEnchantInfo)
-    if not ok or secret(has) then return true end
+    local has, left = enchantLeft()
+    if has == nil then return true end
     if not has then return false end
-    local left = (type(ms) == "number" and not secret(ms)) and ms / 1000 or 99999
-    return left > ((QB.db and QB.db.refresh) or 2) * 60
+    if not left then return true end
+    -- How long the enchant lasts is not told, only what is left: the most
+    -- ever seen left stands for its length (kept per enchant), so a short
+    -- one is not asked for again when it has only just gone on.
+    local db, long = QB.db, nil
+    if db and db.imbue then
+        if type(db.imbueSecs) ~= "table" then db.imbueSecs = {} end
+        long = db.imbueSecs[db.imbue]
+        if type(long) ~= "number" or left > long then
+            long = left
+            db.imbueSecs[db.imbue] = left
+        end
+    end
+    return left > QB:Threshold(long)
 end
 local function covered(u, buff)
     if buff.imbue then return imbued() end
