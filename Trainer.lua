@@ -749,6 +749,19 @@ end
 -- is.
 function petRowWidths(b)
     local name, sub = b.name, b.nameSubText
+    -- (0.1.755, seen in game: the cost flashed yellow on the row picked
+    -- and the row left. The game refills those two rows and colours the
+    -- cost its dark yellow each time (red when you have too few points);
+    -- the yellow is put right here, in the click itself and at every
+    -- pass, and the red is left.)
+    local cost = b.alternateCost
+    if cost and cost.GetTextColor then
+        local r, g = cost:GetTextColor()
+        if type(g) == "number" and not (issecretvalue and issecretvalue(g)) and g > 0.5
+            and math.abs(g - T.text[2]) > 0.02 then
+            cost:SetTextColor(T.text[1], T.text[2], T.text[3])
+        end
+    end
     if name and name.SetWidth and b.GetWidth then
         local room = b:GetWidth() - 48 - 52
         local need = name.GetUnboundedStringWidth and name:GetUnboundedStringWidth()
