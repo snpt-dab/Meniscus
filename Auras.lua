@@ -529,9 +529,58 @@ local fitBuffs -- (defined with the seating code, below)
 -- slot's (the button's ID), and while the tooltip is OWNED by the button
 -- the game fills it again every frame; so ours is owned by a frame of our
 -- own, and the game leaves it be (its OnLeave still hides it).
+-- Above the highest icon of the player's buffs and debuffs (so a tooltip
+-- never lies over either block), centred on the icon asked about.
+local function tipAbove(tip, b)
+    tip:ClearAllPoints()
+    local top, es = b:GetTop(), b:GetEffectiveScale()
+    local dy = 0
+    if type(top) == "number" and type(es) == "number" then
+        local high = top * es
+        for _, fr in ipairs({ BuffFrame, DebuffFrame }) do
+            local list = fr and fr.auraFrames
+            if type(list) == "table" then
+                for _, o in ipairs(list) do
+                    if o.IsShown and o:IsShown() then
+                        local t, s = o:GetTop(), o:GetEffectiveScale()
+                        if type(t) == "number" and type(s) == "number" and t * s > high then high = t * s end
+                    end
+                end
+            end
+        end
+        dy = (high - top * es) / tip:GetEffectiveScale()
+    end
+    tip:SetPoint("BOTTOM", b, "TOP", 0, dy + 6)
+end
+-- (0.1.761, asked for: every buff's and debuff's tooltip up there, not
+-- only the enchant's.) The game hangs it under the icon; it is filled
+-- again here, the way the game's own code fills it (AuraButtonMixin:
+-- OnEnter), with the tooltip placed first. Where that can't be done the
+-- game's own stands as it was.
+local function auraTip(b)
+    if b.isExample or type(b.buttonInfo) ~= "table" then return end
+    local unit = (PlayerFrame and PlayerFrame.unit) or "player"
+    local tip = GameTooltip
+    local function fill()
+        if b.deadlyInstanceID then
+            tip:SetUnitDebuffByAuraInstanceID(unit, b.deadlyInstanceID, b:GetFilter())
+        elseif b.buttonInfo.auraInstanceID then
+            tip:SetUnitAuraByAuraInstanceID(unit, b.buttonInfo.auraInstanceID)
+        else
+            tip:SetUnitAura(unit, b.buttonInfo.index, b:GetFilter())
+        end
+    end
+    tip:SetOwner(b, "ANCHOR_NONE")
+    local okP = pcall(tipAbove, tip, b)
+    local okF = okP and pcall(fill)
+    if not okF then
+        tip:SetOwner(b, "ANCHOR_BOTTOMLEFT")
+        pcall(fill)
+    end
+end
 local enchantOwner
 local function enchantTip(b)
-    if b.auraType ~= "TempEnchant" then return end
+    if b.auraType ~= "TempEnchant" then return auraTip(b) end
     local slot = b.GetID and b:GetID()
     if type(slot) ~= "number" or (issecretvalue and issecretvalue(slot)) then return end
     local TI = C_TooltipInfo
@@ -552,22 +601,7 @@ local function enchantTip(b)
     enchantOwner = enchantOwner or CreateFrame("Frame", nil, UIParent)
     local tip = GameTooltip
     tip:SetOwner(enchantOwner, "ANCHOR_NONE")
-    tip:ClearAllPoints()
-    -- above the highest icon of the block this one is in
-    local top, es = b:GetTop(), b:GetEffectiveScale()
-    local dy = 0
-    local list = BuffFrame and BuffFrame.auraFrames
-    if type(top) == "number" and type(es) == "number" and type(list) == "table" then
-        local high = top * es
-        for _, o in ipairs(list) do
-            if o.IsShown and o:IsShown() then
-                local t, s = o:GetTop(), o:GetEffectiveScale()
-                if type(t) == "number" and type(s) == "number" and t * s > high then high = t * s end
-            end
-        end
-        dy = (high - top * es) / tip:GetEffectiveScale()
-    end
-    tip:SetPoint("BOTTOM", b, "TOP", 0, dy + 6)
+    tipAbove(tip, b)
     tip:SetText(found[1][1], 1, 1, 1)
     tip:AddLine(found[1][2] .. " left", 0.7, 0.7, 0.75)
     for i = 2, #found do

@@ -641,8 +641,9 @@ local function floatSkill(msg)
 end
 
 -- Experience gained: a pill on the right rail, with skill-ups (the rail
--- for what you yourself gain), in the XP bar's purple: "+120 XP" and how
--- far through the level that leaves you. Gains that arrive together (a
+-- for what you yourself gain), in the XP bar's purple: "+120 XP". (How
+-- far through the level that left you was noted on it until 0.1.761; taken
+-- off, asked for.) Gains that arrive together (a
 -- kill and the quest it finished) are one pill. Read from the change in
 -- your experience, so it is right whatever the source; a level-up in
 -- between is counted across.
@@ -654,14 +655,9 @@ local function floatXP()
     xpSum = 0
     if gain <= 0 or not (L.db and L.db.xpFloat ~= false) then return end
     if not pcall(floatOrigin) then return end
-    local cur, max = UnitXP("player"), UnitXPMax("player")
-    local note
-    if type(cur) == "number" and type(max) == "number" and not secret(cur) and not secret(max) and max > 0 then
-        note = string.format("%d%%", math.floor(cur / max * 100))
-    end
     local r, g, b = XP_TINT[1], XP_TINT[2], XP_TINT[3]
     floatRail = "right"
-    local ok, f = pcall(floatPill, MEDIA .. "micro_up.tga", "+" .. gain .. " XP", 1, 1, 1, note,
+    local ok, f = pcall(floatPill, MEDIA .. "micro_up.tga", "+" .. gain .. " XP", 1, 1, 1, nil,
         r, g, b, r * 0.16 + 0.03, g * 0.16 + 0.03, b * 0.16 + 0.03)
     if not (ok and f) then return end
     f.icon:SetTexCoord(0, 1, 0, 1)

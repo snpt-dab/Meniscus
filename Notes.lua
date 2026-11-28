@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [761] = {
+        "The tooltips of your buffs and debuffs now sit above the icons, as the weapon enchant's does, instead of hanging below them.",
+        "The experience pill no longer shows how far through the level you are, only the experience gained.",
+    },
     [759] = {
         "The tooltip of a weapon enchant in your buffs (Rockbiter, a sharpening stone) is now a short one: the enchant and its time left, above the buff icons, with no comparison card. It used to be the whole weapon's card.",
         "Shamans: a stone's enchant on your weapon no longer counts as your weapon enchant for Quick Buff. Rockbiter Weapon was still not offered in the last version; this one writes down what the game says about the weapon so the cause can be read.",
