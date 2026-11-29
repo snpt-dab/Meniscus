@@ -759,6 +759,13 @@ function Bars:Arrange()
             self.totemLiftWas = self.stanceLift
             local QBm = ns.modules.QuickBuff
             if QBm and QBm.Place then pcall(QBm.Place) end
+            -- (0.1.780, seen: with the totem bar on the panel the Quick Buff
+            -- pill lay over the lowest party member. The pill was moved up
+            -- by the bar's height here and the party, which stands on the
+            -- same height, was not. LayoutParty waits for a fight's end by
+            -- itself.)
+            local UFm = ns.modules.UnitFrames
+            if UFm and UFm.partyAnchor and UFm.LayoutParty then pcall(UFm.LayoutParty, UFm) end
         end
         -- (A record of what the game has there was kept in 0.1.762-764 and
         -- read: the bar takes the seat it is sent to, at the scale asked.)

@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [780] = {
+        "Shamans: the Quick Buff pill no longer lies over the lowest party member. The party now moves up with the pill when the totem bar is on the character panel.",
+    },
     [773] = {
         "Character window: an attribute's tooltip now lists everything the game says it gives you. Agility shows crit chance and dodge, Intellect shows spell crit, Spirit shows health and mana regeneration. These lines were missing.",
     },
