@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [770] = {
+        "Professions: the small stat picture on a recipe card (the shield before \"17 Armor\") sits lower, level with the words.",
+    },
     [769] = {
         "Trainers: a cooking trainer's next skill level (\"Journeyman Cook\") is now set apart at the top of the list like at other profession trainers. The same goes for fishing, blacksmithing and others whose levels are named for the person.",
     },
