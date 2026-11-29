@@ -2239,6 +2239,186 @@ do -- SELF BUFF IN A FIGHT
     end)
 end
 
+-- A SELF BUFF RUNNING LOW IN A FIGHT: A TRIAL (0.1.784, /men lowtest).
+-- Reported 0.1.783: out of a fight the pill offers a buff EARLY (QB:Threshold:
+-- two minutes, or a quarter of its length), in a fight only once it is gone.
+-- The time left can't be read in a fight (CLAUDE.md, "Auras in a fight"),
+-- so, the same road again, the game has to SHOW it. Read in its source
+-- (Blizzard_CustomAuraButton.lua, ApplyDurationBar; the options in
+-- AuraContainerUtilDocumentation.lua): an aura button takes a status bar
+-- of ours (SetDurationBar) and runs it as a timer over the buff's whole
+-- length (SetTimerDuration, direction ElapsedTime or RemainingTime; our
+-- cast bars already use that call). A bar's filled part is a texture whose
+-- right edge is where the fill ends, and frames can be anchored to it.
+-- So: a bar far wider than the screen, unseen, filling with elapsed time,
+-- set so that its fill's edge crosses the plate's place during the last
+-- stretch before the threshold; a clipping frame from the bar's left end
+-- to that edge; the plate its child. The plate is wiped in as the buff
+-- reaches the threshold, and the addon never learns the time.
+-- All of it hangs under the game's aura button (as Quick Cure's faces do),
+-- so it is gone with the buff: the "missing" pill takes over from there.
+-- NEVER SEEN IN GAME. MinimalUIDB.lowtest says what the game accepted.
+do
+    local W, H, M = 190, 22, 4
+    local WIPE = 0.02 -- the share of the buff's length the wiping-in takes
+    local built, holder
+    local function build(q)
+        if built then return true end
+        if InCombatLockdown() then return false, "in a fight" end
+        if not MinimalUIDB then return false, "settings not loaded" end
+        built = true
+        local log = { "v" .. tostring(ns.version) .. " " .. date("%H:%M:%S") }
+        MinimalUIDB.lowtest = log
+        local function say(str) if #log < 40 then log[#log + 1] = tostring(str):sub(1, 300) end end
+        local function try(what, fn, ...)
+            if type(fn) ~= "function" then say(what .. ": no such function") return false end
+            local r = { pcall(fn, ...) }
+            if not r[1] then say(what .. ": REFUSED " .. tostring(r[2])) return false end
+            say(what .. ": ok")
+            return true, r[2]
+        end
+        local _, cls = UnitClass("player")
+        local spell, info, names
+        for _, bf in ipairs(CLASS_BUFFS[cls] or {}) do
+            if bf.self and not bf.imbue then
+                local sp, inf = bestSpell(bf)
+                if sp and inf then spell, info, names = sp, inf, namesOf(bf) break end
+            end
+        end
+        if not spell then
+            say("no self buff known on this character: nothing to try")
+            return false, "no self buff known on this character"
+        end
+        local ids = {}
+        for _, n in ipairs(names) do
+            local inf = known(n)
+            if inf and type(inf.spellID) == "number" then ids[inf.spellID] = true end
+        end
+        -- The buff as it is on you now (readable out of a fight): its
+        -- number and its length.
+        local length
+        local okA, au = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", spell, "HELPFUL")
+        if okA and type(au) == "table" and not secret(au) then
+            if not secret(au.spellId) and type(au.spellId) == "number" then ids[au.spellId] = true end
+            if not secret(au.duration) and type(au.duration) == "number" and au.duration > 0 then length = au.duration end
+        end
+        -- q: the share of its length left when the plate is to show. Asked
+        -- for, or the pill's own rule, or a fifth where the length is unknown.
+        if type(q) ~= "number" then
+            q = length and (QB:Threshold(length) / length) or 0.2
+        end
+        q = math.max(0.05, math.min(0.95, q))
+        say("buff " .. spell .. " | length " .. tostring(length) .. " | plate at " .. string.format("%.0f%%", q * 100) .. " left")
+
+        holder = CreateFrame("Frame", "MeniscusLowTest", UIParent)
+        holder:SetSize(W, H)
+        holder:SetPoint("CENTER", UIParent, "CENTER", 0, -170)
+        holder:SetFrameStrata("HIGH")
+        local cap = holder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        cap:SetPoint("BOTTOM", holder, "TOP", 0, 8)
+        cap:SetText(string.format("Meniscus test. Plate: %s is on with under %.0f%% of its time left.", spell, q * 100))
+
+        local okC, cont = pcall(CreateFrame, "AuraContainer", "MeniscusLowGate", holder, "CustomAuraContainerTemplate")
+        if not okC or type(cont) ~= "table" or type(cont.AddAuraSlot) ~= "function" then
+            say("no aura container to be had (" .. tostring(cont) .. ")")
+            return false, "no aura container to be had"
+        end
+        try("container", function()
+            cont:SetSize(W, H)
+            cont:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+            cont:SetFrameLevel(holder:GetFrameLevel() + 2)
+            cont:SetUnit("player")
+            if cont.SetEditModePreviewEnabled then pcall(cont.SetEditModePreviewEnabled, cont, false) end
+        end)
+        -- The bar: its fill's edge is at (left end + long * elapsed share).
+        -- It is to stand M past the plate's right end when (1 - q) of the
+        -- time has gone, and M before its left end WIPE earlier.
+        local long = (W + 2 * M) / WIPE
+        local left = W + M - long * (1 - q)
+        local DIR = Enum and Enum.StatusBarTimerDirection
+        local said
+        try("slot by spell number", cont.AddAuraSlot, cont, "low", "HELPFUL", {
+            candidateFilters = { includeSpellIDs = ids },
+            initializeFrame = function(fr)
+                local step = "the button"
+                local ok, e = pcall(function()
+                    fr:SetPoint("TOPLEFT", cont, "TOPLEFT", 0, 0)
+                    fr:SetSize(W, H)
+                    pcall(fr.EnableMouse, fr, false)
+                    step = "the bar"
+                    local bar = _G.CreateFrame("StatusBar", nil, fr)
+                    bar:SetSize(long, H)
+                    bar:SetPoint("LEFT", fr, "LEFT", left, 0)
+                    bar:SetStatusBarTexture("Interface/Buttons/WHITE8x8")
+                    bar:SetStatusBarColor(1, 1, 1, 0)
+                    bar:SetMinMaxValues(0, 1)
+                    bar:SetValue(0)
+                    local fill = bar:GetStatusBarTexture()
+                    step = "the clip"
+                    local clip = _G.CreateFrame("Frame", nil, fr)
+                    clip:SetClipsChildren(true)
+                    clip:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, M)
+                    clip:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, -M)
+                    step = "the plate"
+                    local face = _G.CreateFrame("Frame", nil, clip)
+                    face:SetPoint("TOPLEFT", fr, "TOPLEFT", 0, 0)
+                    face:SetSize(W, H)
+                    local bg = face:CreateTexture(nil, "BACKGROUND")
+                    bg:SetAllPoints(face)
+                    bg:SetColorTexture(0.07, 0.07, 0.08, 0.9)
+                    local ic = face:CreateTexture(nil, "ARTWORK")
+                    ic:SetSize(H - 4, H - 4)
+                    ic:SetPoint("LEFT", face, "LEFT", 2, 0)
+                    ic:SetTexture(info.iconID)
+                    ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                    local tx = face:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                    tx:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+                    tx:SetText(spell .. " running low")
+                    step = "handing the bar to the game"
+                    fr:SetDurationBar(bar, { direction = DIR and DIR.ElapsedTime or 0 })
+                end)
+                said = ok and "dressed" or ("REFUSED at " .. step .. ": " .. tostring(e))
+            end,
+        })
+        say("plate: " .. tostring(said or "the game did not run the dressing"))
+        return true
+    end
+    ns.commands.lowtest = function(rest)
+        if not MinimalUIDB then return end
+        if InCombatLockdown() then return ns:Print("Low test: leave the fight first.") end
+        rest = (rest or ""):match("^%s*(.-)%s*$")
+        if rest == "off" then
+            MinimalUIDB.lowtestOn = nil
+            if holder then holder:Hide() end
+            return ns:Print("Low test off.")
+        end
+        local q = tonumber(rest)
+        if built then
+            if holder then holder:Show() end
+            MinimalUIDB.lowtestOn = q or MinimalUIDB.lowtestOn or true
+            return ns:Print("Low test is already built this session; a new figure takes a /reload.")
+        end
+        MinimalUIDB.lowtestOn = q or true
+        local ok, why = build(q)
+        if ok then
+            ns:Print("Low test on: look below the middle of the screen. /men lowtest off ends it.")
+        else
+            ns:Print("Low test: could not be built (" .. tostring(why) .. ").")
+        end
+    end
+    local function wanted() return MinimalUIDB and MinimalUIDB.lowtestOn end
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ev:SetScript("OnEvent", function()
+        local w = wanted()
+        if w and not built then pcall(build, tonumber(w)) end
+    end)
+    C_Timer.After(4, function()
+        local w = wanted()
+        if w then pcall(build, tonumber(w)) end
+    end)
+end
+
 -- /men quickbuff : what it would cast now and why nothing shows.
 ns.commands.quickbuff = function()
     if InCombatLockdown() then return ns:Print("Quick Buff is paused in combat.") end
