@@ -1,31 +1,16 @@
-"""A self buff shown as MISSING by the game, tried outside the game.
+"""The in-fight pill for a missing self buff, tried outside the game.
 
-The test block of QuickBuff.lua ("A SELF BUFF MISSING IN A FIGHT") is run
-against a stand-in for the game's aura containers. The stand-in keeps the
-rules read in the game's own code (Blizzard_AuraContainer and
-Blizzard_SharedXMLBase, build 1.60.1 71091):
+The "SELF BUFF IN A FIGHT" block of QuickBuff.lua is run against a stand-in
+for the game's aura containers. The stand-in keeps the rules read in the
+game's own code (Blizzard_AuraContainer and Blizzard_SharedXMLBase, build
+1.60.1 71091): a group's options and their types; ten buttons made at once,
+each handed to initializeFrame; includeSpellIDs as a map of spell numbers;
+a container with a group is 1 by 1 empty, else its element's size; only a
+frame made with DisableUntrustedLayoutScriptsTemplate may be anchored to
+it; in a fight casting buttons can't be set up and aura buttons are closed.
+The mechanism itself was seen working in game (trial of 0.1.779).
 
-  * AddAuraSlot / AddAuraGroup: a new non-empty key, a filter string, options
-    of the right types; a slot makes one button, a group ten, and each is
-    handed to initializeFrame;
-  * candidateFilters.includeSpellIDs is a map of spell numbers; a helpful
-    aura on yourself is matched by it;
-  * a container with a group sizes itself: 1 by 1 with nothing in it, else
-    the element's size (layout.elementWidth / elementHeight, or the
-    button's own);
-  * once it has a group, only a frame made with
-    DisableUntrustedLayoutScriptsTemplate may be anchored to it;
-  * what is handed to a button (SetIcon) must be that button's child;
-  * in a fight, casting buttons can't be set up and our own calls on aura
-    buttons are refused.
-
-What is checked: the game accepts every step; the "missing" plate is wholly
-seen while the buff is off and wholly clipped away while it is on; the
-control icon is the other way round; the casting button lies exactly under
-the plate; nothing is built in a fight; the command switches it and is
-remembered.
-
-    PYTHONPATH=<folder with lupa> python dist/tests/shield_missing.py [-v]
+    PYTHONPATH=<folder with lupa> python dist/tests/self_missing.py [-v]
 """
 import io, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,7 +20,7 @@ args = [a for a in sys.argv[1:] if a != '-v']
 VERBOSE = '-v' in sys.argv[1:]
 ADDON = args[0] if args else os.path.join(HERE, '..', '..')
 SRC = io.open(os.path.join(ADDON, 'QuickBuff.lua'), encoding='utf-8').read()
-A = SRC.index('do\n    local W, H = 170, 22')
+A = SRC.index('do -- SELF BUFF IN A FIGHT')
 B = SRC.index('-- /men quickbuff : what it would cast now')
 CHUNK = SRC[A:B]
 
@@ -276,6 +261,35 @@ end
 function find(kind, pred)
   for _, w in ipairs(ALL) do if w.kind == kind and pred(w) then return w end end
 end
+
+-- (what the pill's own file gives the block)
+H = 25
+CIRCLE = "circle"
+T = { accent = { 1, 1, 1 }, text = { 1, 1, 1 }, textDim = { 0.6, 0.6, 0.6 } }
+QB = {}
+SKIP, MAP = {}, false
+function skipped(n) return SKIP[n] or false end
+function optedIn() return false end
+function mapUp() return MAP end
+function shortName(x) return x end
+function UnitName() return "Tester" end
+function ns:SetFont() end
+function M:CreateMaskTexture() return CreateFrame("MaskTexture", nil, self) end
+function M:CreateLine() return CreateFrame("Line", nil, self) end
+function M:AddMaskTexture() end
+function M:SetWordWrap() end
+function M:SetTextColor() end
+function M:SetThickness() end
+function M:SetStartPoint() end
+function M:SetEndPoint() end
+function M:SetAlpha(a) self.alpha = a end
+function M:GetWidth() return self.w end
+function M:GetStringWidth() return #(self.text or "") * 6 end
+function M:ClearAllPoints() self.points = {} end
+function M:GetPoint(i) local p = self.points[i] if p then return p[1], p[2], p[3], p[4], p[5] end end
+btn = CreateFrame("Button", "MinimalUIQuickBuff", UIParent)
+btn.w, btn.h = 200, 25
+function QB.Place() btn:ClearAllPoints() btn:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 110) end
 '''
 
 lua = L.LuaRuntime(unpack_returned_tuples=True)
@@ -288,99 +302,94 @@ n = [0]
 def check(what, ok, extra=''):
     n[0] += 1
     if not ok:
-        fails.append(what + (': ' + str(extra) if extra else ''))
+        fails.append(what)
     if VERBOSE or not ok:
         print(('ok   ' if ok else 'FAIL ') + what + ((' (' + str(extra) + ')') if extra and not ok else ''))
 
 def log():
-    t = G.MinimalUIDB['shieldtest']
+    t = G.MinimalUIDB['selffight']
     return [t[i] for i in range(1, len(t) + 1)] if t else []
 
-# 1. Off until asked: the delayed start builds nothing.
+def R(name):
+    r = lua.eval('rect(%s)' % name)
+    return [r[i] for i in range(1, 5)]
+
+# 1. Made ahead of the first fight, hidden; the game refused nothing.
 for f in list(G.TIMERS.values()):
     f()
-check('nothing built until asked', G.MeniscusShieldTest is None)
+check('made ahead of the first fight', G.MeniscusSelfBuff is not None)
+check('hidden until a fight', G.MeniscusSelfBuff.shown is False)
+check('the game refused nothing', not any('REFUSED' in s for s in log()) and any('built for' in s for s in log()), log())
+check('the container is always shown (it follows buffs only then)',
+      lua.eval('MeniscusSelfBuffGate.shown == true and MeniscusSelfBuffGate.parent == UIParent') is True)
 
-# 2. Asked in a fight: refused, nothing built, not switched on.
+# 2. A fight begins, the enchant's pill not set up.
+check('armed', G.QB.SelfArm(False) is True)
+lua.execute('face = find("FontString", function(w) return w.text == "Lightning Shield" end).parent cast = MeniscusSelfBuffCast')
+W, H = G.face.w, 25
+def state(on):
+    lua.execute('ON = %s game()' % (on if on else 'nil'))
+    return lua.eval('seen(face)')
+fw, fh = state(324)
+check('buff ON: the face is clipped away', fw == 0 or fh == 0, (fw, fh))
+cl, fr = R('face.parent'), R('face')
+check('buff ON: the clip begins well past the face', cl[0] - fr[1] >= 4, (cl, fr))
+fw, fh = state(None)
+check('buff MISSING: the whole face is seen', fw == W and fh == H, (fw, fh))
+cl, fr = R('face.parent'), R('face')
+check('buff MISSING: the clip reaches past every edge', cl[0] < fr[0] and cl[1] > fr[1] and cl[2] > fr[2] and cl[3] < fr[3], (cl, fr))
+fw, fh = state(999)
+check('another buff on you: still seen', fw == W and fh == H, (fw, fh))
+check('the casting button lies exactly under the face', R('cast') == R('face'), (R('cast'), R('face')))
+a = G.cast.attr
+check('it casts the buff on you', a['type'] == 'spell' and a['spell'] == 'Lightning Shield' and a['unit'] == 'player')
+fr = R('face')
+check('alone: the face is centred where the pill sits', abs((fr[0] + fr[1]) / 2 - 1000) < 0.01 and fr[3] == 110, fr)
+
+# 3. The world map: unseen while it is open.
+lua.execute('MAP = true QB.SelfMapLook()')
+check('map open: unseen', G.MeniscusSelfBuff.alpha == 0)
+lua.execute('MAP = false QB.SelfMapLook()')
+check('map closed: seen again', G.MeniscusSelfBuff.alpha == 1)
+
+# 4. The fight ends; the next one has the enchant's pill too.
+G.QB.SelfDisarm()
+check('after the fight: hidden', G.MeniscusSelfBuff.shown is False and lua.eval('seen(face)') == (0, 0))
+G.QB.Place()
+check('armed beside the pill', G.QB.SelfArm(True) is True)
+fr, br = R('face'), R('btn')
+check('side by side: the face left of the pill, 8 apart', abs(br[0] - fr[1] - 8) < 0.01, (fr, br))
+check('side by side: the pair is centred where the pill sat', abs((fr[0] + br[1]) / 2 - 1000) < 0.01, (fr, br))
+check('side by side: on one line', fr[3] == br[3] == 110, (fr, br))
+fw, fh = state(None)
+check('side by side: the whole face is seen when missing', fw == W and fh == H, (fw, fh))
+fw, fh = state(324)
+check('side by side: clipped away when on', fw == 0 or fh == 0, (fw, fh))
+G.QB.SelfDisarm()
+
+# 5. In a fight nothing is set up or moved.
 lua.execute('combat = true')
-G.ns.commands.shieldtest()
-check('asked in a fight: nothing built', G.MeniscusShieldTest is None and not G.MinimalUIDB['shieldtestOn'])
+check('asked in a fight: nothing done', G.QB.SelfArm(False) is False and G.MeniscusSelfBuff.shown is False)
 lua.execute('combat = false')
 
-# 3. Asked out of a fight, the buff on.
-G.ns.commands.shieldtest()
-lines = log()
-check('switched on and remembered', G.MinimalUIDB['shieldtestOn'] is True)
-check('built', G.MeniscusShieldTest is not None)
-check('the game refused nothing', not any('REFUSED' in s or 'no such' in s or 'not built' in s for s in lines), lines)
-for want in ('cast button: ok', 'icon: container: ok', 'icon: slot by spell number: ok', 'icon: dressed',
-             'plate: container: ok', 'plate: group by spell number: ok', 'plate: 10 unseen buttons sized',
-             'plate: clip anchored to the container: ok', 'plate: face: ok'):
-    check('record says "%s"' % want, want in lines, lines)
-check('the buff and its number are in the record', any('Lightning Shield' in s and '324' in s for s in lines), lines)
-
-lua.execute('''
-face = find("FontString", function(w) return w.text and w.text:find("missing: click", 1, true) end).parent
-cast = MeniscusShieldTestCast
-icon = MeniscusShieldSeen.slots.selfbuff.button
-''')
-W, H = 170, 22
-
-def state(on):
-    lua.execute('ON = %s game()' % ('324' if on else 'nil'))
-    fw, fh = lua.eval('seen(face)')
-    iw, ih = lua.eval('seen(icon)')
-    return fw, fh, iw, ih
-
-fw, fh, iw, ih = state(True)
-check('buff ON: the plate is clipped away', fw == 0 or fh == 0, (fw, fh))
-cl = lua.eval('rect(face.parent)')
-fr = lua.eval('rect(face)')
-check('buff ON: the clip begins well past the plate (no pixel of it can leak)', cl[1] - fr[2] >= 4, (cl[1], fr[2]))
-check('buff ON: the icon is seen', iw == H and ih == H, (iw, ih))
-fw, fh, iw, ih = state(False)
-check('buff MISSING: the whole plate is seen', fw == W and fh == H, (fw, fh))
-cl = lua.eval('rect(face.parent)')
-fr = lua.eval('rect(face)')
-check('buff MISSING: the clip reaches past every edge of the plate',
-      cl[1] < fr[1] and cl[2] > fr[2] and cl[3] > fr[3] and cl[4] < fr[4], ([cl[i] for i in range(1, 5)], [fr[i] for i in range(1, 5)]))
-check('buff MISSING: the icon is gone', iw == 0 or ih == 0, (iw, ih))
-fw, fh, iw, ih = state(True)
-check('buff back ON: the plate is clipped away again', fw == 0 or fh == 0, (fw, fh))
-
-# another buff's number on you must not count as this one
-lua.execute('ON = 999 game()')
+# 6. The buff carries a number of its own: learned out of a fight only.
+G.QB.SelfArm(False)
+lua.execute('ON = 325 combat = true EVENTS.UNIT_AURA.script() game()')
+check('a new number, in a fight: not learned', lua.eval('seen(face)') == (W, H))
+lua.execute("""combat = false
+C_UnitAuras.GetAuraDataBySpellName = function(_, name) if name == "Lightning Shield" then return { spellId = 325 } end end
+EVENTS.UNIT_AURA.script() game()""")
 fw, fh = lua.eval('seen(face)')
-check('another buff on you: the plate is still seen', fw == W and fh == H, (fw, fh))
-
-# The buff turns out to carry a number of its own (another rank, say): out
-# of a fight that is seen and both displays are told; in a fight it is not
-# looked at.
-lua.execute('KNOWN["Lightning Shield"].spellID = 325 ON = 325 combat = true EVENTS.UNIT_AURA.script() game()')
+check('a new number, out of a fight: learned, the face goes', fw == 0 or fh == 0, (fw, fh))
+lua.execute('ON = 324 game()')
 fw, fh = lua.eval('seen(face)')
-check('a new number, in a fight: not learned (nothing read there)', fw == W and fh == H, (fw, fh))
-lua.execute('combat = false EVENTS.UNIT_AURA.script() game()')
-fw, fh = lua.eval('seen(face)')
-iw, ih = lua.eval('seen(icon)')
-check('a new number, out of a fight: learned, the plate goes', fw == 0 or fh == 0, (fw, fh))
-check('a new number, out of a fight: learned, the icon shows', iw == H and ih == H, (iw, ih))
-check('the record says what was learned', any('learned' in x and '325' in x for x in log()), log())
-check('nothing refused while widening', not any('REFUSED' in x for x in log()), log())
+check('the number of the spell itself still counts', fw == 0 or fh == 0, (fw, fh))
+check('nothing refused', not any('REFUSED' in s for s in log()), log())
+G.QB.SelfDisarm()
 
-r1 = lua.eval('rect(cast)')
-r2 = lua.eval('rect(face)')
-check('the casting button lies exactly under the plate', [r1[i] for i in range(1, 5)] == [r2[i] for i in range(1, 5)],
-      ([r1[i] for i in range(1, 5)], [r2[i] for i in range(1, 5)]))
-a = G.cast.attr
-check('the casting button casts the buff on you', a['type'] == 'spell' and a['spell'] == 'Lightning Shield' and a['unit'] == 'player')
-check('the plate is over the casting button, the button under it', G.face.level > G.cast.level, (G.face.level, G.cast.level))
-
-# 4. Switched off: hidden; on again: shown, not built twice.
-count = lua.eval('#ALL')
-G.ns.commands.shieldtest()
-check('switched off: hidden', G.MeniscusShieldTest.shown is False and G.MinimalUIDB['shieldtestOn'] is False)
-G.ns.commands.shieldtest()
-check('switched on again: shown, nothing made twice', G.MeniscusShieldTest.shown is True and lua.eval('#ALL') == count)
+# 7. A buff you said not to offer: no pill.
+lua.execute('SKIP["Water Shield"] = true')
+check('skipped: not armed, hidden', G.QB.SelfArm(False) is False and G.MeniscusSelfBuff.shown is False)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

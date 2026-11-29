@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [781] = {
+        "Quick Buff in a fight: a second pill now appears when your own long buff is missing (Lightning Shield, Inner Fire, an armor spell, an aspect). A click casts it. It sits beside the weapon enchant pill when both are needed.",
+        "As with the weapon enchant, a click on that pill's spot casts the buff even while the pill is not showing.",
+    },
     [780] = {
         "Shamans: the Quick Buff pill no longer lies over the lowest party member. The party now moves up with the pill when the totem bar is on the character panel.",
     },

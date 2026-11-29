@@ -1055,6 +1055,7 @@ local function mapWatch()
         if up and InCombatLockdown() then btn:SetAlpha(0) end
         if not up then btn:SetAlpha(btn.short and 0.4 or 1) end
         if fightArmed and InCombatLockdown() then pcall(QB.FightLook) end
+        if QB.SelfMapLook then pcall(QB.SelfMapLook) end
         QB:Refresh()
     end
     wm:HookScript("OnShow", changed)
@@ -1730,9 +1731,13 @@ function QB:OnInit(db)
                     end
                 end
                 if not fightArmed then btn:SetAttribute("type", nil); btn:Hide(); wipe(shown) end
+                -- (the pill for a self buff, see "SELF BUFF IN A FIGHT")
+                local okS, eS = pcall(QB.SelfArm, fightArmed)
+                if not okS then QB.lastError = eS end
             end
             return
         end
+        if (e == "PLAYER_REGEN_ENABLED" or e == "ENCOUNTER_END") and QB.SelfDisarm then pcall(QB.SelfDisarm) end
         if e == "PLAYER_REGEN_ENABLED" and fightArmed then
             -- (the fight is over: the usual looking takes it from here)
             -- (0.1.767, reported: it flashed for a split second as a
@@ -1799,237 +1804,305 @@ end
 -- the "missing" face is that frame's child. The casting button lies under
 -- it, set up before the fight, as for the weapon enchant.
 --
--- THE TEST (0.1.779, off unless asked: /men shieldtest, remembered). For
--- your first self buff: a plain game-drawn icon of it (a slot: the control,
--- the same making as Quick Cure's) and the "missing" plate (a group and
--- the clip: the new part, never seen in game). Nothing is read back in a
--- fight. MinimalUIDB.shieldtest says what the game accepted while it was
--- built. Unseen in game.
-do
-    local W, H = 170, 22
-    -- Room to spare, so that no edge of the plate depends on a pixel's
-    -- rounding: the clip reaches SLACK past the plate where it must show
-    -- it, and with the buff on it begins GAP past the plate's end.
+-- SEEN WORKING IN GAME (the player, 2026-11-29, trial of 0.1.779): the
+-- game-drawn icon was there only while the shield was on, the plate only
+-- while it was missing, in a fight as out of one, and a click cast it.
+--
+-- THE PILL (0.1.781). For your first self buff that the pill would offer
+-- (not skipped, asked for where it must be): a second pill, there for the
+-- length of every fight, its face seen only while the buff is missing.
+--   * S.holder: ours, with the casting button (set up as the fight
+--     begins, before the game locks it) and the clip; shown for a fight.
+--   * S.gate: the game's container, always shown (it follows your buffs
+--     only while it is), drawing nothing, as wide as the pill while the
+--     buff is on.
+--   * the face is drawn with textures on ONE frame under the clip: no
+--     frame of ours under an aspect frame is made without the aspect.
+-- Beside the weapon enchant's pill when that is set up too; in its place
+-- when not. Nothing is read in a fight. MinimalUIDB.selffight says what
+-- the game accepted while it was built. dist/tests/self_missing.py.
+do -- SELF BUFF IN A FIGHT
     local SLACK, GAP, TAIL = 2, 5, 5
-    local built, holder
-    local function build()
-        if built then return true end
-        if InCombatLockdown() then return false, "in a fight" end
-        if not MinimalUIDB then return false, "settings not loaded" end
-        built = true
-        local log = { "v" .. tostring(ns.version) .. " " .. date("%H:%M:%S") }
-        MinimalUIDB.shieldtest = log
-        local function say(str) if #log < 40 then log[#log + 1] = tostring(str):sub(1, 300) end end
-        local function try(what, fn, ...)
-            if type(fn) ~= "function" then say(what .. ": no such function") return false end
-            local r = { pcall(fn, ...) }
-            if not r[1] then say(what .. ": REFUSED " .. tostring(r[2])) return false end
-            say(what .. ": ok")
-            return true, r[2]
+    local S = { ids = {}, learned = {} }
+    local function say(str)
+        if not MinimalUIDB then return end
+        local log = MinimalUIDB.selffight
+        if type(log) ~= "table" or log.v ~= ns.version then
+            log = { v = ns.version }
+            MinimalUIDB.selffight = log
         end
-        -- which buff: your first self buff that is a buff (not the weapon's)
+        if #log < 30 then log[#log + 1] = tostring(str):sub(1, 300) end
+    end
+    local function try(what, fn, ...)
+        if type(fn) ~= "function" then say(what .. ": no such function") return false end
+        local r = { pcall(fn, ...) }
+        if not r[1] then say(what .. ": REFUSED " .. tostring(r[2])) return false end
+        return true, r[2]
+    end
+    -- which buff: the first self buff the pill would offer you
+    local function pick()
         local _, cls = UnitClass("player")
-        local spell, info, names
         for _, bf in ipairs(CLASS_BUFFS[cls] or {}) do
-            if bf.self and not bf.imbue then
+            if bf.self and not bf.imbue and not skipped(bf.name) and (not bf.optin or optedIn(bf.name)) then
                 local sp, inf = bestSpell(bf)
-                if sp and inf then spell, info, names = sp, inf, namesOf(bf) break end
+                if sp and inf then return bf, sp, inf end
             end
         end
-        if not spell then
-            say("no self buff known on this character: nothing to test")
-            return false, "no self buff known on this character"
-        end
-        local ids, idList = {}, {}
-        for _, n in ipairs(names) do
+    end
+    -- The spell numbers that count as "it is on": every spell of the buff
+    -- you know, and any number the buff was seen to carry out of a fight.
+    local function wantedIDs(bf)
+        local m = {}
+        for _, n in ipairs(namesOf(bf)) do
             local inf = known(n)
-            if inf and type(inf.spellID) == "number" then
-                ids[inf.spellID] = true
-                idList[#idList + 1] = n .. "=" .. inf.spellID
-            end
+            if inf and type(inf.spellID) == "number" then m[inf.spellID] = true end
         end
-        -- The buff as it is on you (readable out of a fight): its number,
-        -- or nil. Should it differ from the spell's, the list is widened.
-        local function numberOnYou()
-            local ok, au = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", spell, "HELPFUL")
-            if not ok or type(au) ~= "table" or secret(au) then return nil end
-            local id = au.spellId
-            if secret(id) or type(id) ~= "number" then return nil end
-            return id
+        for id in pairs(S.learned[bf.name] or {}) do m[id] = true end
+        return m
+    end
+    local function same(x, y)
+        for k in pairs(x) do if not y[k] then return false end end
+        for k in pairs(y) do if not x[k] then return false end end
+        return true
+    end
+    local function sync(bf)
+        local m = wantedIDs(bf)
+        if same(m, S.ids) then return end
+        S.ids = m
+        if S.ok then
+            try("list changed", S.gate.SetAuraGroupCandidateFilters, S.gate, "selfbuff", { includeSpellIDs = m })
         end
-        local now = numberOnYou()
-        if now and not ids[now] then
-            ids[now] = true
-            idList[#idList + 1] = "as on you=" .. now
-        end
-        say("on you now: " .. (now and ("yes, spell number " .. now) or "no"))
-        say("buff " .. spell .. " | numbers " .. table.concat(idList, ", "))
+    end
+    local function width(fs, text)
+        fs:SetText(text)
+        local w = fs:GetStringWidth()
+        if type(w) ~= "number" or secret(w) or w < 1 then w = #text * 6.5 end
+        return w
+    end
 
-        holder = CreateFrame("Frame", "MeniscusShieldTest", UIParent)
-        holder:SetSize(W + GAP + TAIL, H)
-        holder:SetPoint("CENTER", UIParent, "CENTER", 0, -170)
+    local function build(bf, spell, info)
+        if S.built or InCombatLockdown() then return end
+        S.built = true
+        S.ids = wantedIDs(bf)
+        local who = UnitName("player")
+        if secret(who) or type(who) ~= "string" then who = "you" end
+
+        local holder = CreateFrame("Frame", "MeniscusSelfBuff", UIParent)
         holder:SetFrameStrata("HIGH")
+        holder:Hide()
+        S.holder = holder
         local base = holder:GetFrameLevel()
-        local cap = holder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        cap:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", -30, 8)
-        cap:SetText("Meniscus test. Icon: " .. spell .. " is on. Plate: it is missing.")
+        -- (measured on a label of our own first: the face's width is fixed
+        -- from here on, wide enough for the longest of the buff's spells)
+        local probe = holder:CreateFontString(nil, "OVERLAY")
+        ns:SetFont(probe, 11, "", true)
+        local sw = 0
+        for _, n in ipairs(namesOf(bf)) do
+            if known(n) then sw = math.max(sw, width(probe, shortName(n))) end
+        end
+        local nw = width(probe, who)
+        probe:SetText("")
+        local d = H - 6
+        local W = math.max(math.floor(3 + d + 6 + sw + 24 + nw + H / 2 + 2 + 0.5), H * 3)
+        S.W = W
+        holder:SetSize(W + GAP + TAIL, H)
+        holder:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 110)
 
-        -- The casting button, under everything: there always, seen never.
-        local sb = CreateFrame("Button", "MeniscusShieldTestCast", holder, "SecureActionButtonTemplate")
-        try("cast button", function()
+        local sb = CreateFrame("Button", "MeniscusSelfBuffCast", holder, "SecureActionButtonTemplate")
+        S.sb = sb
+        if not try("cast button", function()
             sb:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
             sb:SetSize(W, H)
             sb:SetFrameLevel(base + 1)
             sb:RegisterForClicks("AnyDown", "AnyUp")
-            sb:SetAttribute("type", "spell")
-            sb:SetAttribute("spell", spell)
-            sb:SetAttribute("unit", "player")
-        end)
+        end) then return end
 
-        -- THE CONTROL: the buff's own icon, drawn by the game while it is on.
-        local okS, seen = pcall(CreateFrame, "AuraContainer", "MeniscusShieldSeen", holder, "CustomAuraContainerTemplate")
-        if not okS or type(seen) ~= "table" or type(seen.AddAuraSlot) ~= "function" then
-            say("no aura container to be had (" .. tostring(seen) .. ")")
-            return false, "no aura container to be had"
+        local okG, gate = pcall(CreateFrame, "AuraContainer", "MeniscusSelfBuffGate", UIParent, "CustomAuraContainerTemplate")
+        if not okG or type(gate) ~= "table" or type(gate.AddAuraGroup) ~= "function" then
+            say("no aura container with groups (" .. tostring(gate) .. "): no self buff pill in a fight")
+            return
         end
-        try("icon: container", function()
-            seen:SetSize(H, H)
-            seen:SetPoint("RIGHT", holder, "LEFT", -8, 0)
-            seen:SetFrameLevel(base + 2)
-            seen:SetUnit("player")
-            if seen.SetEditModePreviewEnabled then pcall(seen.SetEditModePreviewEnabled, seen, false) end
-        end)
-        local iconSaid
-        try("icon: slot by spell number", seen.AddAuraSlot, seen, "selfbuff", "HELPFUL", {
-            candidateFilters = { includeSpellIDs = ids },
-            initializeFrame = function(fr)
-                local ok, e = pcall(function()
-                    fr:SetAllPoints(seen)
-                    local tex = fr:CreateTexture(nil, "ARTWORK")
-                    tex:SetAllPoints(fr)
-                    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-                    fr:SetIcon(tex)
-                end)
-                iconSaid = ok and "dressed" or ("dressing REFUSED " .. tostring(e))
-            end,
-        })
-        say("icon: " .. tostring(iconSaid or "the game did not run the dressing"))
-
-        -- (Out of a fight, each time your buffs change: has the buff a
-        -- number the list lacks? Then both displays are told.)
-        local gate, gateHasGroup
-        local watch = CreateFrame("Frame")
-        watch:RegisterUnitEvent("UNIT_AURA", "player")
-        watch:SetScript("OnEvent", function()
-            if InCombatLockdown() then return end
-            local id = numberOnYou()
-            if not id or ids[id] then return end
-            ids[id] = true
-            say("learned: on you the buff carries the number " .. id)
-            try("icon: list widened", seen.SetAuraSlotCandidateFilters, seen, "selfbuff", { includeSpellIDs = ids })
-            if gateHasGroup then
-                try("plate: list widened", gate.SetAuraGroupCandidateFilters, gate, "selfbuff", { includeSpellIDs = ids })
-            end
-        end)
-
-        -- THE NEW PART: the plate seen while the buff is MISSING.
-        local okG, made = pcall(CreateFrame, "AuraContainer", "MeniscusShieldGate", holder, "CustomAuraContainerTemplate")
-        if not okG or type(made) ~= "table" or type(made.AddAuraGroup) ~= "function" then
-            say("plate: no aura container with groups (" .. tostring(made) .. ")")
-            return true
-        end
-        gate = made
-        try("plate: container", function()
+        S.gate = gate
+        if not try("container", function()
+            gate:SetFrameStrata("HIGH")
             gate:SetSize(1, 1)
-            -- Empty, it is 1 wide: it then ends SLACK short of the plate.
+            -- Empty, it is 1 wide: it then ends SLACK short of the face.
             gate:SetPoint("TOPLEFT", holder, "TOPLEFT", -(SLACK + 1), SLACK)
             gate:SetFrameLevel(base + 4)
             gate:SetUnit("player")
             if gate.SetEditModePreviewEnabled then pcall(gate.SetEditModePreviewEnabled, gate, false) end
-        end)
-        -- With the buff on it is this wide: it then ends GAP past the plate.
+        end) then return end
+        -- With the buff on it is this wide: it then ends GAP past the face.
         local span = SLACK + 1 + W + GAP
         local sized = 0
-        gateHasGroup = try("plate: group by spell number", gate.AddAuraGroup, gate, "selfbuff", "HELPFUL", {
+        if not try("group by spell number", gate.AddAuraGroup, gate, "selfbuff", "HELPFUL", {
             maxFrameCount = 1,
-            candidateFilters = { includeSpellIDs = ids },
+            candidateFilters = { includeSpellIDs = S.ids },
             -- (nothing to see on its button: only the room it takes counts)
             initializeFrame = function(fr)
                 if pcall(fr.SetSize, fr, span, H) then sized = sized + 1 end
                 pcall(fr.EnableMouse, fr, false)
             end,
             layout = { elementWidth = span, elementHeight = H },
-        })
-        say("plate: " .. sized .. " unseen buttons sized")
-        -- (the game's own CreateFrame for the two frames that must carry an
-        -- aspect: nothing of ours may hang a script on them)
+        }) then return end
         local okClip, clip = pcall(_G.CreateFrame, "Frame", nil, holder, "DisableUntrustedLayoutScriptsTemplate")
         if not okClip or type(clip) ~= "table" then
-            say("plate: no frame with the no-layout-scripts aspect (" .. tostring(clip) .. ")")
-            return true
+            say("no frame with the no-layout-scripts aspect (" .. tostring(clip) .. ")")
+            return
         end
-        local okAnchor = gateHasGroup and try("plate: clip anchored to the container", function()
+        if not try("clip anchored to the container", function()
             clip:SetFrameLevel(base + 2)
             clip:SetClipsChildren(true)
             clip:SetPoint("TOPLEFT", gate, "TOPRIGHT", 0, 0)
             clip:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, -SLACK)
-        end)
-        if not okAnchor then
-            pcall(clip.Hide, clip)
-            say("plate: not built (the container or the anchoring was refused)")
-            return true
-        end
-        -- (The face is a child FRAME of the clip: a texture on the clip
-        -- itself stays unclipped, see CLAUDE.md "Clipping".)
+        end) then pcall(clip.Hide, clip) return end
         local okV, vis = pcall(_G.CreateFrame, "Frame", nil, clip,
             "DisableUntrustedScriptsTemplate, DisableUntrustedLayoutScriptsTemplate")
         if not okV or type(vis) ~= "table" then
-            say("plate: face frame refused (" .. tostring(vis) .. ")")
-            return true
+            say("face frame refused (" .. tostring(vis) .. ")")
+            pcall(clip.Hide, clip)
+            return
         end
-        try("plate: face", function()
+        if not try("face", function()
             vis:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
             vis:SetSize(W, H)
             vis:SetFrameLevel(base + 3)
-            local bg = vis:CreateTexture(nil, "BACKGROUND")
-            bg:SetAllPoints(vis)
-            bg:SetColorTexture(0.07, 0.07, 0.08, 0.9)
+            -- The pill's shape twice, a hairline rim under a dark fill: two
+            -- round caps and a band each, all on this one frame.
+            local function shape(sub, inset, r, g, bl, al)
+                local dd = H - inset * 2
+                for _, c in ipairs({ { "LEFT", inset }, { "RIGHT", -inset } }) do
+                    local m = vis:CreateMaskTexture()
+                    m:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                    m:SetSize(dd, dd)
+                    m:SetPoint(c[1], vis, c[1], c[2], 0)
+                    local t = vis:CreateTexture(nil, "BACKGROUND", nil, sub)
+                    t:SetSize(dd / 2, dd)
+                    t:SetPoint(c[1], vis, c[1], c[2], 0)
+                    t:SetColorTexture(r, g, bl, al)
+                    t:AddMaskTexture(m)
+                end
+                local band = vis:CreateTexture(nil, "BACKGROUND", nil, sub)
+                band:SetPoint("TOPLEFT", vis, "TOPLEFT", H / 2, -inset)
+                band:SetPoint("BOTTOMRIGHT", vis, "BOTTOMRIGHT", -H / 2, inset)
+                band:SetColorTexture(r, g, bl, al)
+            end
+            shape(0, 0, T.accent[1], T.accent[2], T.accent[3], 1)
+            shape(2, 1.5, 0.06, 0.06, 0.07, 1)
+            local im = vis:CreateMaskTexture()
+            im:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            im:SetSize(d, d)
+            im:SetPoint("LEFT", vis, "LEFT", 3, 0)
             local ic = vis:CreateTexture(nil, "ARTWORK")
-            ic:SetSize(H - 4, H - 4)
-            ic:SetPoint("LEFT", vis, "LEFT", 2, 0)
-            ic:SetTexture(info.iconID)
+            ic:SetSize(d, d)
+            ic:SetPoint("LEFT", vis, "LEFT", 3, 0)
             ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            local tx = vis:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            tx:SetPoint("LEFT", ic, "RIGHT", 6, 0)
-            tx:SetText(spell .. " missing: click")
-        end)
+            ic:AddMaskTexture(im)
+            S.icon = ic
+            local function label()
+                local fs = vis:CreateFontString(nil, "OVERLAY")
+                ns:SetFont(fs, 11, "", true)
+                fs:SetTextColor(unpack(T.text))
+                fs:SetWordWrap(false)
+                return fs
+            end
+            S.spellText = label()
+            S.spellText:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+            -- (the arrow, drawn: the font has none)
+            for _, ln in ipairs({ { 7, 0, 17, 0 }, { 17, 0, 13.5, 3.5 }, { 17, 0, 13.5, -3.5 } }) do
+                local l = vis:CreateLine(nil, "OVERLAY")
+                l:SetThickness(1.4)
+                l:SetColorTexture(unpack(T.textDim))
+                l:SetStartPoint("RIGHT", S.spellText, ln[1], ln[2])
+                l:SetEndPoint("RIGHT", S.spellText, ln[3], ln[4])
+            end
+            local nm = label()
+            nm:SetPoint("LEFT", S.spellText, "RIGHT", 24, 0)
+            nm:SetText(who)
+        end) then pcall(clip.Hide, clip) return end
+        S.ok = true
+        say("built for " .. bf.name .. ": " .. sized .. " unseen buttons sized, face " .. W .. " wide")
+    end
+
+    -- As a fight begins (before the game locks the button). withPill: the
+    -- weapon enchant's pill is set up for this fight too.
+    function QB.SelfArm(withPill)
+        if InCombatLockdown() then return false end
+        local bf, spell, info = pick()
+        if not bf then
+            if S.holder then S.holder:Hide() end
+            return false
+        end
+        if not S.built then build(bf, spell, info) end
+        if not S.ok then return false end
+        sync(bf)
+        S.icon:SetTexture(info.iconID)
+        S.spellText:SetText(shortName(spell))
+        local sb, holder = S.sb, S.holder
+        sb:SetAttribute("type", "spell")
+        sb:SetAttribute("spell", spell)
+        sb:SetAttribute("unit", "player")
+        -- Where the pill is; beside it when it is there too.
+        local p, rel, rp, x, y
+        if not withPill and QB.Place then pcall(QB.Place) end -- (where it would sit now)
+        if btn then p, rel, rp, x, y = btn:GetPoint(1) end
+        if not (p and rel) or secret(x) or secret(y) then p, rel, rp, x, y = "BOTTOM", UIParent, "BOTTOM", 0, 110 end
+        local extra = (GAP + TAIL) / 2 -- (the holder is that much wider than the face, to its right)
+        holder:ClearAllPoints()
+        if withPill and btn then
+            local bw = btn:GetWidth()
+            if type(bw) ~= "number" or secret(bw) then bw = 200 end
+            local total = bw + 8 + S.W
+            btn:ClearAllPoints()
+            btn:SetPoint(p, rel, rp, x + (total - bw) / 2, y)
+            holder:SetPoint("BOTTOM", rel, rp, x - (total - S.W) / 2 + extra, y)
+        else
+            holder:SetPoint("BOTTOM", rel, rp, x + extra, y)
+        end
+        holder:SetAlpha(mapUp() and 0 or 1)
+        holder:Show()
         return true
     end
-    local function wanted() return MinimalUIDB and MinimalUIDB.shieldtestOn == true end
-    ns.commands.shieldtest = function()
-        if not MinimalUIDB then return end
-        if InCombatLockdown() then return ns:Print("Shield test: leave the fight first.") end
-        MinimalUIDB.shieldtestOn = not wanted()
-        if wanted() then
-            local ok, why = build()
-            if holder then holder:Show() end
-            if ok then
-                ns:Print("Shield test on: look below the middle of the screen. Type it again to turn it off.")
-            else
-                ns:Print("Shield test: could not be built (" .. tostring(why) .. ").")
-            end
-        else
-            if holder then holder:Hide() end
-            ns:Print("Shield test off.")
-        end
+    function QB.SelfDisarm()
+        if S.holder and not InCombatLockdown() then S.holder:Hide() end
     end
+    -- (the world map: the pill is drawn above it, so it goes unseen while
+    -- the map is open; it can't be hidden in a fight)
+    function QB.SelfMapLook()
+        if S.holder then S.holder:SetAlpha(mapUp() and 0 or 1) end
+    end
+
+    -- Out of a fight, each time your buffs change: does the buff carry a
+    -- number the list lacks (readable then)? It is kept and the game told.
     local ev = CreateFrame("Frame")
-    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ev:RegisterUnitEvent("UNIT_AURA", "player")
     ev:SetScript("OnEvent", function()
-        if wanted() and not built then pcall(build) end
+        if InCombatLockdown() or not S.ok then return end
+        pcall(function()
+            local bf = pick()
+            if not bf then return end
+            for _, n in ipairs(namesOf(bf)) do
+                local ok, au = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", n, "HELPFUL")
+                if ok and type(au) == "table" and not secret(au) then
+                    local id = au.spellId
+                    if not secret(id) and type(id) == "number" and not S.ids[id] then
+                        S.learned[bf.name] = S.learned[bf.name] or {}
+                        S.learned[bf.name][id] = true
+                        say("learned: " .. n .. " carries the number " .. id)
+                    end
+                end
+            end
+            sync(bf)
+        end)
     end)
-    C_Timer.After(4, function()
-        if wanted() then pcall(build) end
+    -- Made ahead of the first fight (a dozen frames: not as it begins).
+    C_Timer.After(6, function()
+        if InCombatLockdown() then return end
+        local bf, spell, info = pick()
+        if bf then
+            local ok, e = pcall(build, bf, spell, info)
+            if not ok then say("building failed: " .. tostring(e)) end
+        end
     end)
 end
 
