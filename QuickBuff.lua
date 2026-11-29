@@ -1715,6 +1715,10 @@ function QB:OnInit(db)
         if e == "GROUP_ROSTER_UPDATE" then wipe(bounced); wipe(skipUntil) end
         if e == "ENCOUNTER_START" then inEncounter = true end
         if e == "ENCOUNTER_END" or e == "PLAYER_ENTERING_WORLD" then inEncounter = false end
+        if e == "PLAYER_REGEN_DISABLED" then
+            C_Timer.After(4, function() pcall(QB.ShieldNote) end)
+            C_Timer.After(12, function() pcall(QB.ShieldNote) end)
+        end
         if e == "PLAYER_REGEN_DISABLED" or e == "ENCOUNTER_START" then
             -- step aside before combat lockdown (can't retarget mid-fight);
             -- or stay, set up for the weapon enchant (see fightArmed)
@@ -1760,38 +1764,82 @@ function QB:OnInit(db)
     end)
 end
 
--- (0.1.766: which of your buffs the game keeps readable in a fight. Its
--- documentation says single spells can be marked "never secret", and
--- C_Secrets.GetSpellAuraSecrecy tells which; it can be asked out of a
--- fight. Written once after login into MinimalUIDB.buffsecrecy: 0 never
--- secret, 1 always, 2 depends. To be read, then removed.)
-C_Timer.After(9, function()
-    pcall(function()
-        if not MinimalUIDB or not (C_Secrets and C_Secrets.GetSpellAuraSecrecy) then
-            if MinimalUIDB then MinimalUIDB.buffsecrecy = { "v" .. tostring(ns.version) .. " no C_Secrets.GetSpellAuraSecrecy" } end
-            return
+-- (0.1.774, reported: Lightning Shield is not offered in a fight. It never
+-- was: only the weapon enchant is, see fightArmed. Whether a shield can be
+-- is not known yet. The record kept in 0.1.766-773 was read: the game marks
+-- Lightning Shield and Rockbiter Weapon "contextually secret" (level 2),
+-- readable out of a fight, and what it answers IN one is the open question.
+-- So: four and twelve seconds into a fight this writes what the game says
+-- about each of your own buffs, the last 8 kept, into
+-- MinimalUIDB.shieldfight. To be read, then removed.)
+function QB.ShieldNote()
+    if not MinimalUIDB or not InCombatLockdown() then return end
+    local function say(v)
+        if secret(v) then return "SECRET" end
+        return tostring(v)
+    end
+    local S = C_Secrets or {}
+    local parts = { date("%H:%M:%S"), "v" .. tostring(ns.version) }
+    if S.ShouldAurasBeSecret then
+        local ok, v = pcall(S.ShouldAurasBeSecret)
+        parts[#parts + 1] = "auras secret " .. tostring(ok) .. " " .. say(v)
+    end
+    local _, cls = UnitClass("player")
+    local seen = {}
+    for _, buff in ipairs(CLASS_BUFFS[cls] or {}) do
+        for _, n in ipairs(namesOf(buff)) do
+            if type(n) == "string" and not seen[n] and not buff.imbue then
+                seen[n] = true
+                local okI, info = pcall(C_Spell.GetSpellInfo, n)
+                local id = okI and type(info) == "table" and info.spellID
+                if id then
+                    local t = "[" .. n .. " id " .. tostring(id)
+                    if S.ShouldSpellAuraBeSecret then
+                        local ok, v = pcall(S.ShouldSpellAuraBeSecret, id)
+                        t = t .. " | should " .. tostring(ok) .. " " .. say(v)
+                    end
+                    local ok, a = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", n, "HELPFUL")
+                    t = t .. " | byName " .. tostring(ok) .. " " .. (secret(a) and "SECRET" or type(a))
+                    if ok and not secret(a) and type(a) == "table" then
+                        t = t .. " exp " .. say(a.expirationTime) .. " dur " .. say(a.duration)
+                            .. " n " .. say(a.applications) .. " sid " .. say(a.spellId)
+                    elseif not ok then
+                        t = t .. " " .. say(a)
+                    end
+                    if C_UnitAuras.GetPlayerAuraBySpellID then
+                        local ok2, a2 = pcall(C_UnitAuras.GetPlayerAuraBySpellID, id)
+                        t = t .. " | byID " .. tostring(ok2) .. " " .. (secret(a2) and "SECRET" or type(a2))
+                        if ok2 and not secret(a2) and type(a2) == "table" then
+                            t = t .. " exp " .. say(a2.expirationTime) .. " n " .. say(a2.applications)
+                        elseif not ok2 then
+                            t = t .. " " .. say(a2)
+                        end
+                    end
+                    local okS, st = pcall(auraState, "player", n)
+                    t = t .. " | ours " .. tostring(okS) .. " " .. say(st) .. "]"
+                    parts[#parts + 1] = t
+                end
+            end
         end
-        local _, cls = UnitClass("player")
-        local out = { "v" .. tostring(ns.version) .. " " .. tostring(cls)
-            .. " restricted " .. tostring(C_Secrets.HasSecretRestrictions and C_Secrets.HasSecretRestrictions()) }
-        local seen = {}
-        local function note(n)
-            if type(n) ~= "string" or seen[n] then return end
-            seen[n] = true
-            local okI, info = pcall(C_Spell.GetSpellInfo, n)
-            local id = okI and type(info) == "table" and info.spellID
-            if not id then return end
-            local ok, lvl = pcall(C_Secrets.GetSpellAuraSecrecy, id)
-            local ok2, sec = pcall(C_Secrets.ShouldSpellAuraBeSecret, id)
-            out[#out + 1] = n .. " | id " .. tostring(id) .. " | level " .. tostring(ok and lvl) .. " | secret now " .. tostring(ok2 and sec)
+    end
+    -- every buff on you, by place: how many the game hides, how many it names
+    local total, hid, named = 0, 0, {}
+    for i = 1, 40 do
+        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if not ok or a == nil then break end
+        total = total + 1
+        if secret(a) or type(a) ~= "table" or secret(a.name) then
+            hid = hid + 1
+        else
+            named[#named + 1] = tostring(a.name)
         end
-        for _, buff in ipairs(CLASS_BUFFS[cls] or {}) do
-            for _, n in ipairs(namesOf(buff)) do note(n) end
-            note(buff.group)
-        end
-        MinimalUIDB.buffsecrecy = out
-    end)
-end)
+    end
+    parts[#parts + 1] = "on you " .. total .. " hidden " .. hid .. " named: " .. table.concat(named, ", ")
+    local log = MinimalUIDB.shieldfight
+    if type(log) ~= "table" then log = {}; MinimalUIDB.shieldfight = log end
+    log[#log + 1] = table.concat(parts, " | ")
+    while #log > 8 do table.remove(log, 1) end
+end
 
 -- /men quickbuff : what it would cast now and why nothing shows.
 ns.commands.quickbuff = function()
