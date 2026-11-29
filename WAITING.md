@@ -2,14 +2,14 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-28, version 0.1.765.
+Last updated: 2026-11-28, version 0.1.766.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
-| 50 | Quick Buff in a fight: can the weapon enchant be told then? (record, 0.1.765) | `/reload` on the shaman, fight for five seconds or more (once with Rockbiter on, once with it clicked off if you can), `/reload` | Nothing to see. I read `imbuefight`; if the game answers, the pill can offer the weapon enchant mid-fight |
-| 49 | Totem bar on the console (0.1.763) | Look at it on the shaman | Record read: it sits at the seat it was sent to. Still to hear: does it look right there, round like the stance buttons; click drops the totem; the arrow opens the list. A screenshot with the list open, for restyling the list |
+| 50 | Weapon enchant offered in a fight (0.1.766) | `/reload` on the shaman; start a fight without Rockbiter (click it off first), or let it run out in one | The pill is there during the fight offering Rockbiter; click casts it; the pill goes; nothing odd about the pill after the fight. I also read `buffsecrecy` (no fight needed, just a second `/reload`): it says which other buffs could be watched in a fight |
+| 49 | Totem bar on the console (0.1.766: its buttons now sit on a frame of ours, so the game can not move them in a fight) | `/reload` on the shaman, then a fight | Stays put when a fight starts and ends; still in the right place, round; click drops the totem; the arrow opens the list (in a fight too). A screenshot with the list open, for restyling the list |
 | 46 | Weapon enchant on the Quick Buff pill | Offered now (your word, and the record: a stone on the weapon had counted as the enchant). Left to see: play on | Does it come back at a sensible moment when Rockbiter is nearly out? |
 | 45 | Pet training points reminder (0.1.757) | `/reload`, cast Beast Training once with the pet out, close it | A green hunter mark beside the mail and talent marks while a skill is affordable; tooltip lists them; gone once nothing affordable is left. Does it come and go rightly? |
 | 44 | Beast Training: the game's own window lifted over the spell book (0.1.745) and recoloured to our look (0.1.746, a first pass made without seeing it) | `/reload`, cast Beast Training from the spell book; pick rows, scroll, teach something | The look is seen (2026-11-28, your screenshot: good). The empty list is mended and the title centred (your word). 0.1.751: names given no fixed width (the record showed the widths asked for were right, yet rows drew cut), and the picked row marked. `/reload`, cast Beast Training: names whole before any click? Picked row plain to see? Teaching works? Does teaching still work? |

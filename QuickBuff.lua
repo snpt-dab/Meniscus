@@ -1024,6 +1024,18 @@ QB.Place = place
 
 local shown = {}
 local inEncounter = false
+-- THE WEAPON ENCHANT IN A FIGHT (0.1.766, asked for). The pill stood down
+-- for every fight, because a buff on someone is hidden from addons then
+-- (the game's own documentation: aura reads give "secret" values under the
+-- combat restriction) and a casting button can't be aimed anew. A weapon's
+-- enchant is neither: it is not an aura, and it is yours. Read from a
+-- record kept in 0.1.765, four seconds into a fight: all three of the
+-- game's functions answered in the clear, time left and kind included.
+-- So as a fight begins the pill is set up for your weapon enchant and
+-- stays, unseen (opacity 0: a casting button can't be shown or hidden in a
+-- fight), and is made visible when the enchant is missing or nearly out.
+-- The cost: the unseen pill still takes a click on its spot.
+local fightArmed = false
 -- (0.1.709) The pill is drawn above the world map (it has to be high up,
 -- or the game's unseen bar holders take its clicks). So while the map is
 -- open the pill stands down, as if there were nothing to offer, and comes
@@ -1042,17 +1054,43 @@ local function mapWatch()
         local up = mapUp()
         if up and InCombatLockdown() then btn:SetAlpha(0) end
         if not up then btn:SetAlpha(btn.short and 0.4 or 1) end
+        if fightArmed and InCombatLockdown() then pcall(QB.FightLook) end
         QB:Refresh()
     end
     wm:HookScript("OnShow", changed)
     wm:HookScript("OnHide", changed)
 end
-function QB:Refresh()
-    if not btn or InCombatLockdown() or inEncounter then return end
+local function fightCast()
+    local _, cls = UnitClass("player")
+    for _, buff in ipairs(CLASS_BUFFS[cls] or {}) do
+        if buff.imbue then
+            local spell, info = bestSpell(buff)
+            if spell and info and not skipped(buff.name) and GetInventoryItemLink("player", 16) then
+                local has = enchantLeft()
+                if has == nil then return end -- (can't be told here: stand down as before)
+                return { spell = spell, unit = "player", icon = info.iconID }
+            end
+        end
+    end
+end
+function QB.FightLook()
+    if not fightArmed or not btn then return end
+    local ok, cov = pcall(imbued)
+    btn:SetAlpha((ok and cov == false and not mapUp()) and 1 or 0)
+end
+-- (force: a cast to set the pill up for as a fight begins, see above)
+function QB:Refresh(force)
+    if not btn then return end
+    if not force and (InCombatLockdown() or inEncounter) then return end
     mapWatch()
-    scan()
-    local c = nextCast
-    if mapUp() then c = nil end
+    local c
+    if force then
+        c, count = force, 1
+    else
+        scan()
+        c = nextCast
+        if mapUp() then c = nil end
+    end
     if not c then
         if btn:IsShown() then btn:Hide() end
         btn:SetAttribute("type", nil)
@@ -1062,6 +1100,7 @@ function QB:Refresh()
     if shown.spell == c.spell and shown.unit == c.unit and shown.count == count and btn:IsShown() then return end
     -- A different buff than was showing: flash again, and open out again.
     local fresh = shown.spell ~= c.spell or shown.unit ~= c.unit or not btn:IsShown()
+    if force then fresh = false end -- (no opening out: its size must be final before the fight locks it)
     if btn.fxKick and (shown.spell ~= c.spell or shown.unit ~= c.unit) then btn.fxKick() end
     shown.spell, shown.unit, shown.count = c.spell, c.unit, count
     btn:SetAttribute("type", "spell")
@@ -1097,6 +1136,7 @@ function QB:Refresh()
     local w = 3 + (H - 6) + 6 + textW
         + (count > 1 and (4 + btn.more:GetStringWidth()) or 0) + H / 2 + 2
     btn.SizeTo(math.max(math.floor(w + 0.5), H * 3), fresh)
+    if force and not InCombatLockdown() then btn:SetWidth(math.max(math.floor(w + 0.5), H * 3)) end
     place()
     btn:Show()
     if QB.Afford then QB.Afford() end
@@ -1674,13 +1714,30 @@ function QB:OnInit(db)
         if e == "GROUP_ROSTER_UPDATE" then wipe(bounced); wipe(skipUntil) end
         if e == "ENCOUNTER_START" then inEncounter = true end
         if e == "ENCOUNTER_END" or e == "PLAYER_ENTERING_WORLD" then inEncounter = false end
-        if e == "PLAYER_REGEN_DISABLED" then
-            C_Timer.After(4, function() pcall(QB.FightNote) end)
-        end
         if e == "PLAYER_REGEN_DISABLED" or e == "ENCOUNTER_START" then
-            -- step aside before combat lockdown (can't retarget mid-fight)
-            if not InCombatLockdown() then btn:SetAttribute("type", nil); btn:Hide(); wipe(shown) end
+            -- step aside before combat lockdown (can't retarget mid-fight);
+            -- or stay, set up for the weapon enchant (see fightArmed)
+            if not InCombatLockdown() then
+                local okC, c = pcall(fightCast)
+                fightArmed = false
+                if okC and c then
+                    wipe(shown)
+                    local ok = pcall(QB.Refresh, QB, c)
+                    if ok and btn:IsShown() then
+                        fightArmed = true
+                        pcall(QB.FightLook)
+                    end
+                end
+                if not fightArmed then btn:SetAttribute("type", nil); btn:Hide(); wipe(shown) end
+            end
             return
+        end
+        if e == "PLAYER_REGEN_ENABLED" and fightArmed then
+            -- (the fight is over: the usual looking takes it from here)
+            fightArmed = false
+            btn.short = nil
+            btn:SetAlpha(1)
+            wipe(shown)
         end
         dirty = true
     end)
@@ -1688,6 +1745,7 @@ function QB:OnInit(db)
     local ticks = 0
     C_Timer.NewTicker(0.5, function()
         ticks = ticks + 1
+        if fightArmed then pcall(QB.FightLook) end
         if dirty or ticks % 4 == 0 then
             dirty = false
             local ok, err = pcall(QB.Refresh, QB)
@@ -1696,57 +1754,38 @@ function QB:OnInit(db)
     end)
 end
 
--- (0.1.765, asked: could the pill show in a fight? A buff on someone is
--- hidden from addons then, so most of it can't. The weapon's enchant is
--- not a buff, though, and may still be told. Four seconds into a fight
--- this writes what the game answers about it, the last 8 kept, into
--- MinimalUIDB.imbuefight. To be read, then removed.)
-function QB.FightNote()
-    if not MinimalUIDB or not InCombatLockdown() then return end
-    local function say(v)
-        if secret(v) then return "SECRET" end
-        return tostring(v)
-    end
-    local parts = { date("%H:%M:%S"), "v" .. tostring(ns.version) }
-    if C_Item and type(C_Item.GetWeaponEnchantInfo) == "function" then
-        local ok, list = pcall(C_Item.GetWeaponEnchantInfo, 0)
-        local s = "C_Item ok " .. tostring(ok) .. " " .. (secret(list) and "SECRET" or type(list))
-        if ok and not secret(list) and type(list) == "table" then
-            for k, e in pairs(list) do
-                if not secret(e) and type(e) == "table" then
-                    s = s .. " [" .. tostring(k) .. ": has " .. say(e.hasEnchant) .. " type " .. say(e.enchantType)
-                        .. " left " .. say(e.timeLeft) .. " id " .. say(e.enchantID) .. "]"
-                else
-                    s = s .. " [" .. tostring(k) .. " = " .. say(e) .. "]"
-                end
-            end
-        elseif not ok then
-            s = s .. " " .. say(list)
+-- (0.1.766: which of your buffs the game keeps readable in a fight. Its
+-- documentation says single spells can be marked "never secret", and
+-- C_Secrets.GetSpellAuraSecrecy tells which; it can be asked out of a
+-- fight. Written once after login into MinimalUIDB.buffsecrecy: 0 never
+-- secret, 1 always, 2 depends. To be read, then removed.)
+C_Timer.After(9, function()
+    pcall(function()
+        if not MinimalUIDB or not (C_Secrets and C_Secrets.GetSpellAuraSecrecy) then
+            if MinimalUIDB then MinimalUIDB.buffsecrecy = { "v" .. tostring(ns.version) .. " no C_Secrets.GetSpellAuraSecrecy" } end
+            return
         end
-        parts[#parts + 1] = s
-    end
-    local P = C_PaperDollInfo
-    if P and type(P.GetTemporaryEnchantmentInfo) == "function" then
-        local ok, info = pcall(P.GetTemporaryEnchantmentInfo, 16)
-        local s = "PaperDoll ok " .. tostring(ok) .. " " .. (secret(info) and "SECRET" or type(info))
-        if ok and not secret(info) and type(info) == "table" then
-            s = s .. " id " .. say(info.enchantID) .. " ms " .. say(info.remainingTimeMs)
-        elseif not ok then
-            s = s .. " " .. say(info)
+        local _, cls = UnitClass("player")
+        local out = { "v" .. tostring(ns.version) .. " " .. tostring(cls)
+            .. " restricted " .. tostring(C_Secrets.HasSecretRestrictions and C_Secrets.HasSecretRestrictions()) }
+        local seen = {}
+        local function note(n)
+            if type(n) ~= "string" or seen[n] then return end
+            seen[n] = true
+            local okI, info = pcall(C_Spell.GetSpellInfo, n)
+            local id = okI and type(info) == "table" and info.spellID
+            if not id then return end
+            local ok, lvl = pcall(C_Secrets.GetSpellAuraSecrecy, id)
+            local ok2, sec = pcall(C_Secrets.ShouldSpellAuraBeSecret, id)
+            out[#out + 1] = n .. " | id " .. tostring(id) .. " | level " .. tostring(ok and lvl) .. " | secret now " .. tostring(ok2 and sec)
         end
-        parts[#parts + 1] = s
-    end
-    if type(GetWeaponEnchantInfo) == "function" then
-        local ok, has, ms = pcall(GetWeaponEnchantInfo)
-        parts[#parts + 1] = "old ok " .. tostring(ok) .. " has " .. say(has) .. " ms " .. say(ms)
-    end
-    local okE, has, left = pcall(enchantLeft)
-    parts[#parts + 1] = "ours " .. tostring(okE) .. " " .. say(has) .. " " .. say(left)
-    local log = MinimalUIDB.imbuefight
-    if type(log) ~= "table" then log = {}; MinimalUIDB.imbuefight = log end
-    log[#log + 1] = table.concat(parts, " | ")
-    while #log > 8 do table.remove(log, 1) end
-end
+        for _, buff in ipairs(CLASS_BUFFS[cls] or {}) do
+            for _, n in ipairs(namesOf(buff)) do note(n) end
+            note(buff.group)
+        end
+        MinimalUIDB.buffsecrecy = out
+    end)
+end)
 
 -- /men quickbuff : what it would cast now and why nothing shows.
 ns.commands.quickbuff = function()

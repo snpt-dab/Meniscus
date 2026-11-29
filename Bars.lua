@@ -364,19 +364,23 @@ function Bars:DomeGap()
     return (mm.domeD or 130) + 11 + DOME_MARGIN * 2
 end
 
--- The totem bar's seat and look (see Arrange). The bar is the game's and
--- protected: moved and dressed out of combat only. The game sets its place
--- again from its own layout code, so its SetPoint is watched and ours put
--- back.
+-- The totem bar's seat and look (see Arrange).
+-- (0.1.766, reported: in a fight the bar went back to where the game has
+-- it, and came back after. Read in the game's source: the bar is one of
+-- its "bottom action bars", and EditModeManager's
+-- UpdateBottomActionBarPositions sets every one of them in place again
+-- whenever any of them changes, in a fight too, where ours can't be put
+-- back. So the bar itself is no longer moved. Its buttons are taken out of
+-- it, once and out of a fight, onto a frame of our own that the game never
+-- places; the game's own code anchors them to "their parent", which is
+-- then ours, so its later layout lands here as well.)
+local TOTEM_KIDS = { "MultiCastSummonSpellButton", "MultiCastRecallSpellButton",
+                     "MultiCastSlotButton1", "MultiCastSlotButton2", "MultiCastSlotButton3", "MultiCastSlotButton4" }
 function Bars:SeatTotems()
     local tb = _G.MultiCastActionBarFrame
     if not tb or InCombatLockdown() then return end
     if not tb.__muiTotem then
         tb.__muiTotem = true
-        hooksecurefunc(tb, "SetPoint", function()
-            if Bars.totemSeating or not Bars.totemSeat or InCombatLockdown() then return end
-            Bars:SeatTotems()
-        end)
         local function again() C_Timer.After(0, function() Bars:Arrange() end) end
         tb:HookScript("OnShow", again)
         tb:HookScript("OnHide", again)
@@ -404,25 +408,94 @@ function Bars:SeatTotems()
             killRegion(b.overlayTex)
         end
     end
-    local seat = self.totemSeat
-    if not seat then
-        if tb.__muiSeated then
-            -- (no panel any more: the game's size back; its place comes
-            -- with the game's next layout)
-            tb.__muiSeated = nil
-            pcall(tb.SetScale, tb, 1)
+    local shown = tb.IsShown and tb:IsShown() and true or false
+    local h = self.totemHolder
+    if not h then
+        if not shown then return end -- (no totems on this character: nothing to take over)
+        h = CreateFrame("Frame", "MeniscusTotemSeat", UIParent, "SecureHandlerStateTemplate")
+        h:SetSize(230, 38)
+        local function xOf(f, fallback)
+            local ok, _, _, _, x = pcall(f.GetPoint, f, 1)
+            if ok and type(x) == "number" and not (issecretvalue and issecretvalue(x)) then return x end
+            return fallback
         end
-        return
+        local function move(f, x)
+            if not f then return end
+            f:SetParent(h)
+            if x then
+                f:ClearAllPoints()
+                f:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", x, 3)
+            end
+        end
+        local ok, err = pcall(function()
+            -- (the first element's place as the game has it now: 36, or 3
+            -- when there is no call-all button yet)
+            local first = _G.MultiCastSlotButton1 and xOf(_G.MultiCastSlotButton1, 36) or 36
+            move(_G.MultiCastSummonSpellButton, 3)
+            move(_G.MultiCastSlotButton1, first)
+            for i = 2, 4 do move(_G["MultiCastSlotButton" .. i]) end
+            for i = 1, 3 do
+                local pg = _G["MultiCastActionPage" .. i]
+                move(pg, pg and xOf(pg, first))
+            end
+            move(_G.MultiCastRecallSpellButton)
+            move(_G.MultiCastFlyoutFrame)
+            if tb.IsMouseEnabled and tb:IsMouseEnabled() then tb:EnableMouse(false) end
+        end)
+        if not ok then Bars.lastError = err end
+        self.totemHolder = h
     end
-    tb.__muiSeated = true
-    self.totemSeating = true
-    pcall(function()
-        if tb.IsMouseEnabled and tb:IsMouseEnabled() then tb:EnableMouse(false) end
-        tb:SetScale(seat.scale)
-        tb:ClearAllPoints()
-        tb:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", seat.x / seat.scale, seat.y / seat.scale)
+    local seat = self.totemSeat
+    local ok, err = pcall(function()
+        h:ClearAllPoints()
+        if not seat then
+            -- (no character panel: on the game's bar, wherever that is)
+            h:SetScale(1)
+            h:SetPoint("BOTTOMLEFT", tb, "BOTTOMLEFT", 0, 0)
+        else
+            local k = seat.scale
+            h:SetScale(k)
+            h:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", seat.x / k, seat.y / k)
+            -- Where the buttons really are in it (measured, not assumed):
+            -- the last one's right edge goes on the seat's right end.
+            local hl, lo, hi = h:GetLeft(), nil, nil
+            for _, n in ipairs(TOTEM_KIDS) do
+                local f = _G[n]
+                if f and f.IsShown and f:IsShown() then
+                    local l, r = f:GetLeft(), f:GetRight()
+                    if type(l) == "number" and type(r) == "number" then
+                        lo = (not lo or l < lo) and l or lo
+                        hi = (not hi or r > hi) and r or hi
+                    end
+                end
+            end
+            if type(hl) == "number" and lo and hi then
+                local was = self.totemSpan
+                local span = { l = lo - hl, r = hi - hl }
+                self.totemSpan = span
+                h:ClearAllPoints()
+                h:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (seat.right - span.r * k) / k, seat.y / k)
+                if not was or math.abs(was.l - span.l) > 0.5 or math.abs(was.r - span.r) > 0.5 then
+                    -- (the stance row beside it is laid out from this width)
+                    C_Timer.After(0, function() Bars:Arrange() end)
+                end
+            end
+        end
+        -- Shown while there are totems to call; away with the things the
+        -- game hides its own bar for. (A rule the game applies, so it
+        -- works in a fight.)
+        local want = (shown or (type(tb.numActiveSlots) == "number" and tb.numActiveSlots > 0)) and true or false
+        if want ~= h.__muiWant then
+            h.__muiWant = want
+            if want then
+                RegisterStateDriver(h, "visibility", "[overridebar][vehicleui][possessbar] hide; show")
+            else
+                UnregisterStateDriver(h, "visibility")
+                h:Hide()
+            end
+        end
     end)
-    self.totemSeating = false
+    if not ok then Bars.lastError = err end
 end
 
 function Bars:Arrange()
@@ -615,6 +688,8 @@ function Bars:Arrange()
         local function up(name) local f = _G[name]; return f and f.IsShown and f:IsShown() end
         totemL = up("MultiCastSummonSpellButton") and 3 or 36
         totemR = 36 + n * 30 + (n - 1) * 8 + (up("MultiCastRecallSpellButton") and 38 or 0)
+        -- (measured at the last seating, where there has been one)
+        if self.totemSpan then totemL, totemR = self.totemSpan.l, self.totemSpan.r end
         totemW = (totemR - totemL) * totemK + 6
     end
     for i = 1, 10 do
@@ -675,7 +750,8 @@ function Bars:Arrange()
         if cs and shown then
             local k = totemK
             -- (the last button's right edge on the stance row's right end)
-            self.totemSeat = { x = cs.well.x + cs.well.w - 10 - totemR * k, y = cs.well.y + cs.well.h + 4 - 3 * k, scale = k }
+            self.totemSeat = { right = cs.well.x + cs.well.w - 10, x = cs.well.x + cs.well.w - 10 - totemR * k,
+                               y = cs.well.y + cs.well.h + 4 - 3 * k, scale = k }
             self.stanceLift = math.max(self.stanceLift, STANCE + 8)
         end
         safe(function() Bars:SeatTotems() end)
