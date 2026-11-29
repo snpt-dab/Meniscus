@@ -161,6 +161,16 @@ local function isTier(name, skills)
         if name:sub(1, #t + 1) == t .. " " then
             local rest = name:sub(#t + 2)
             if skills[rest] or next(skills) == nil then return true end
+            -- (0.1.769, seen at a cooking trainer: the level is named for
+            -- the person, "Journeyman Cook", not the skill, "Cooking";
+            -- likewise Fisherman, Blacksmith, Herbalist. One word that
+            -- begins as the skill does counts. One word only, so a recipe
+            -- like "Master Engineer's Goggles" does not.)
+            if not rest:find("[%s']") and #rest >= 4 then
+                for skill in pairs(skills) do
+                    if skill:sub(1, 4):lower() == rest:sub(1, 4):lower() then return true end
+                end
+            end
         end
     end
     return false

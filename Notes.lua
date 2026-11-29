@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [769] = {
+        "Trainers: a cooking trainer's next skill level (\"Journeyman Cook\") is now set apart at the top of the list like at other profession trainers. The same goes for fishing, blacksmithing and others whose levels are named for the person.",
+    },
     [768] = {
         "Buff and debuff tooltips: none come up empty any more (Find Herbs, a totem's buff), and all of them sit above the icons.",
     },
