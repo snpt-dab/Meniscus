@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [785] = {
+        "Groups: the leader now wears a small gold crown on top of their portrait. It shows on party members, on you when you lead, and on your target or focus when they lead your group.",
+    },
     [783] = {
         "Quick Buff in a fight: every long buff you keep on yourself now gets its own pill while it is missing, not only the first (up to three, side by side to the right of the usual place).",
     },

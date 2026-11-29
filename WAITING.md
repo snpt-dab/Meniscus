@@ -2,12 +2,13 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-29, version 0.1.784.
+Last updated: 2026-11-29, version 0.1.785.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
+| 56 | Group leader mark (0.1.785) | `/reload`, be in a party; if you can, pass the lead to someone | A small gold crown on top of the leader's portrait (you or a party member), moving when the lead is passed, gone when you leave the group. Size and place right? |
 | 55 | Early warning in a fight: a trial of a game-drawn timer (0.1.784) | `/reload`, type `/men lowtest 0.9`, cast Lightning Shield, wait about a minute, out of a fight and in one; recast; `/reload` after | Below the middle of the screen: about a minute after the cast a plate "running low" wipes in from the left over a few seconds, and goes when the shield is recast or gone. I read `lowtest`. If it works, the in-fight pill gets the same early warning as out of a fight |
 | 54 | Pill and party no longer collide (0.1.780) | `/reload` on the shaman, in a party, with a buff being offered | The pill sits between the character panel and the lowest party member, clear of both |
 | 53 | In-fight pills for every self buff (0.1.783; glow and place confirmed 2026-11-29) | On a class with two long self buffs (priest, hunter), or the shaman with Rockbiter missing too | Each missing buff has its own pill: the first in the usual place, the next to its right, the weapon enchant last. Nothing shows for a buff that is on |

@@ -2308,6 +2308,66 @@ end
 
 -- Resting indicator: three z's drifting up from the player's avatar,
 -- staggered, each fading in and out (shown in inns/cities).
+-- The group's leader (0.1.785, asked): the game's own gold crown on the top
+-- of the portrait, opposite the level badge, on whichever of you, your
+-- party, your target or your focus leads the group you are in. Only while
+-- you are in a group. UnitIsGroupLeader is in the game's documentation
+-- (UnitDocumentation.lua) as possibly secret where a unit's identity is
+-- restricted: an answer that can't be read leaves the mark as it stands.
+function UF:CreateLeaderMarks()
+    local list = { self.player, self.target, self.focus }
+    for i = 1, 4 do list[#list + 1] = self.party and self.party[i] end
+    local marks = {}
+    for _, f in pairs(list) do
+        if f and f.avatar then
+            local d = math.max(12, math.floor((f.avatar:GetWidth() or 40) * 0.36 + 0.5))
+            local m = CreateFrame("Frame", nil, f.avatar)
+            m:SetSize(d, d)
+            m:SetPoint("CENTER", f.avatar, "TOP", 0, -1)
+            m:SetFrameLevel(f.avatar:GetFrameLevel() + 12)
+            local t = m:CreateTexture(nil, "OVERLAY")
+            t:SetAllPoints()
+            t:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
+            m:Hide()
+            f.leaderMark = m
+            marks[#marks + 1] = { f = f, m = m }
+        end
+    end
+    local function look()
+        local grouped = IsInGroup and IsInGroup()
+        if issecretvalue and issecretvalue(grouped) then return end
+        for _, e in ipairs(marks) do
+            if not grouped or (UF.db and UF.db.leaderMark == false) then
+                e.m:Hide()
+            else
+                local unit = e.f.unit
+                local ok, lead = pcall(UnitIsGroupLeader, unit)
+                if ok and not (issecretvalue and issecretvalue(lead)) then
+                    -- (a target or focus outside your group is nobody's leader here)
+                    if lead and unit ~= "player" and not unit:find("^party") then
+                        local okP, inP = pcall(UnitInParty, unit)
+                        local okR, inR = pcall(UnitInRaid, unit)
+                        if issecretvalue and (issecretvalue(inP) or issecretvalue(inR)) then
+                            lead = nil
+                        else
+                            lead = (okP and inP) or (okR and inR) or false
+                        end
+                    end
+                    if lead ~= nil then e.m:SetShown(lead and true or false) end
+                end
+            end
+        end
+    end
+    self.LeaderLook = look
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "PARTY_LEADER_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD",
+                         "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED" }) do
+        pcall(ev.RegisterEvent, ev, e)
+    end
+    ev:SetScript("OnEvent", function() pcall(look) end)
+    pcall(look)
+end
+
 function UF:CreateRestIndicator()
     local av = self.player.avatar
     local holder = CreateFrame("Frame", nil, av)
@@ -2768,6 +2828,7 @@ function UF:OnInit(db)
         if not ok and MinimalUIDB then MinimalUIDB.cureErr = tostring(err) end
     end
     pcall(self.CreateRestIndicator, self)
+    pcall(self.CreateLeaderMarks, self)
 
     -- Target-of-target under the target frame, pet under the player frame
     -- (both tiny pills that follow their parent frame).
