@@ -1674,6 +1674,9 @@ function QB:OnInit(db)
         if e == "GROUP_ROSTER_UPDATE" then wipe(bounced); wipe(skipUntil) end
         if e == "ENCOUNTER_START" then inEncounter = true end
         if e == "ENCOUNTER_END" or e == "PLAYER_ENTERING_WORLD" then inEncounter = false end
+        if e == "PLAYER_REGEN_DISABLED" then
+            C_Timer.After(4, function() pcall(QB.FightNote) end)
+        end
         if e == "PLAYER_REGEN_DISABLED" or e == "ENCOUNTER_START" then
             -- step aside before combat lockdown (can't retarget mid-fight)
             if not InCombatLockdown() then btn:SetAttribute("type", nil); btn:Hide(); wipe(shown) end
@@ -1691,6 +1694,58 @@ function QB:OnInit(db)
             if not ok then QB.lastError = err end
         end
     end)
+end
+
+-- (0.1.765, asked: could the pill show in a fight? A buff on someone is
+-- hidden from addons then, so most of it can't. The weapon's enchant is
+-- not a buff, though, and may still be told. Four seconds into a fight
+-- this writes what the game answers about it, the last 8 kept, into
+-- MinimalUIDB.imbuefight. To be read, then removed.)
+function QB.FightNote()
+    if not MinimalUIDB or not InCombatLockdown() then return end
+    local function say(v)
+        if secret(v) then return "SECRET" end
+        return tostring(v)
+    end
+    local parts = { date("%H:%M:%S"), "v" .. tostring(ns.version) }
+    if C_Item and type(C_Item.GetWeaponEnchantInfo) == "function" then
+        local ok, list = pcall(C_Item.GetWeaponEnchantInfo, 0)
+        local s = "C_Item ok " .. tostring(ok) .. " " .. (secret(list) and "SECRET" or type(list))
+        if ok and not secret(list) and type(list) == "table" then
+            for k, e in pairs(list) do
+                if not secret(e) and type(e) == "table" then
+                    s = s .. " [" .. tostring(k) .. ": has " .. say(e.hasEnchant) .. " type " .. say(e.enchantType)
+                        .. " left " .. say(e.timeLeft) .. " id " .. say(e.enchantID) .. "]"
+                else
+                    s = s .. " [" .. tostring(k) .. " = " .. say(e) .. "]"
+                end
+            end
+        elseif not ok then
+            s = s .. " " .. say(list)
+        end
+        parts[#parts + 1] = s
+    end
+    local P = C_PaperDollInfo
+    if P and type(P.GetTemporaryEnchantmentInfo) == "function" then
+        local ok, info = pcall(P.GetTemporaryEnchantmentInfo, 16)
+        local s = "PaperDoll ok " .. tostring(ok) .. " " .. (secret(info) and "SECRET" or type(info))
+        if ok and not secret(info) and type(info) == "table" then
+            s = s .. " id " .. say(info.enchantID) .. " ms " .. say(info.remainingTimeMs)
+        elseif not ok then
+            s = s .. " " .. say(info)
+        end
+        parts[#parts + 1] = s
+    end
+    if type(GetWeaponEnchantInfo) == "function" then
+        local ok, has, ms = pcall(GetWeaponEnchantInfo)
+        parts[#parts + 1] = "old ok " .. tostring(ok) .. " has " .. say(has) .. " ms " .. say(ms)
+    end
+    local okE, has, left = pcall(enchantLeft)
+    parts[#parts + 1] = "ours " .. tostring(okE) .. " " .. say(has) .. " " .. say(left)
+    local log = MinimalUIDB.imbuefight
+    if type(log) ~= "table" then log = {}; MinimalUIDB.imbuefight = log end
+    log[#log + 1] = table.concat(parts, " | ")
+    while #log > 8 do table.remove(log, 1) end
 end
 
 -- /men quickbuff : what it would cast now and why nothing shows.

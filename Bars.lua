@@ -684,28 +684,8 @@ function Bars:Arrange()
             local QBm = ns.modules.QuickBuff
             if QBm and QBm.Place then pcall(QBm.Place) end
         end
-        -- (What the game has there, to tune the next stage by: read, then removed.)
-        if MinimalUIDB then
-            pcall(function()
-                local p, rel, rp, x, y = tb:GetPoint(1)
-                local function vis(n) local f = _G[n]; return f and f.IsShown and f:IsShown() and "shown" or (f and "hidden" or "none") end
-                MinimalUIDB.totemdiag = {
-                    "v" .. tostring(ns.version) .. " " .. date("%H:%M:%S"),
-                    "shown " .. tostring(shown) .. " slots " .. tostring(tb.numActiveSlots) .. " page " .. tostring(tb.currentPage)
-                        .. " panel " .. tostring(cs ~= nil),
-                    "size " .. tostring(tb:GetWidth()) .. " x " .. tostring(tb:GetHeight()) .. " scale " .. tostring(tb:GetScale())
-                        .. " strata " .. tostring(tb:GetFrameStrata()),
-                    "point " .. tostring(p) .. " " .. tostring(rel and rel.GetName and rel:GetName()) .. " " .. tostring(rp)
-                        .. " " .. tostring(x) .. " " .. tostring(y),
-                    "parent " .. tostring(tb:GetParent() and tb:GetParent():GetName()),
-                    "summon " .. vis("MultiCastSummonSpellButton") .. " recall " .. vis("MultiCastRecallSpellButton")
-                        .. " slot1 " .. vis("MultiCastSlotButton1") .. " slot2 " .. vis("MultiCastSlotButton2")
-                        .. " action1 " .. vis("MultiCastActionButton1"),
-                    "seat " .. (self.totemSeat and (tostring(self.totemSeat.x) .. " " .. tostring(self.totemSeat.y)) or "none")
-                        .. " err " .. tostring(Bars.lastError),
-                }
-            end)
-        end
+        -- (A record of what the game has there was kept in 0.1.762-764 and
+        -- read: the bar takes the seat it is sent to, at the scale asked.)
     end
 
     -- Hide default bar decoration; buttons work without it.
