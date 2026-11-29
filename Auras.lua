@@ -557,25 +557,23 @@ end
 -- again here, the way the game's own code fills it (AuraButtonMixin:
 -- OnEnter), with the tooltip placed first. Where that can't be done the
 -- game's own stands as it was.
+-- (0.1.768, reported: some tooltips came up empty (Find Herbs, a totem's
+-- buff) and some still hung below. Filling the tooltip again from addon
+-- code was the fault: for some buffs the game gives an addon nothing, and
+-- where that failed the game's own place was put back. Now nothing is
+-- filled here. The game's own tooltip, already filled by the time this
+-- runs, is only told to stop following the icon and is then placed.)
 local function auraTip(b)
-    if b.isExample or type(b.buttonInfo) ~= "table" then return end
-    local unit = (PlayerFrame and PlayerFrame.unit) or "player"
+    if b.isExample then return end
     local tip = GameTooltip
-    local function fill()
-        if b.deadlyInstanceID then
-            tip:SetUnitDebuffByAuraInstanceID(unit, b.deadlyInstanceID, b:GetFilter())
-        elseif b.buttonInfo.auraInstanceID then
-            tip:SetUnitAuraByAuraInstanceID(unit, b.buttonInfo.auraInstanceID)
-        else
-            tip:SetUnitAura(unit, b.buttonInfo.index, b:GetFilter())
-        end
-    end
-    tip:SetOwner(b, "ANCHOR_NONE")
-    local okP = pcall(tipAbove, tip, b)
-    local okF = okP and pcall(fill)
-    if not okF then
-        tip:SetOwner(b, "ANCHOR_BOTTOMLEFT")
-        pcall(fill)
+    if not tip.SetAnchorType or not tip:IsOwned(b) then return end
+    local ok, err = pcall(function()
+        tip:SetAnchorType("ANCHOR_NONE")
+        tipAbove(tip, b)
+    end)
+    if not ok then
+        pcall(tip.SetAnchorType, tip, "ANCHOR_BOTTOMLEFT")
+        if MinimalUIDB then MinimalUIDB.tiperr = tostring(ns.version) .. " " .. tostring(err) end
     end
 end
 local enchantOwner
