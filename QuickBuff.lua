@@ -1834,7 +1834,24 @@ do -- SELF BUFF IN A FIGHT
     local FRINGE, FRINGE_UP = 0.30, 0.22
     local HALO = { { 2, 0.26 }, { 4, 0.20 }, { 7, 0.14 }, { 11, 0.09 }, { 16, 0.05 }, { 22, 0.03 } }
     local WAVE = 1.4
-    local S = { ids = {}, learned = {} }
+    -- (0.1.783, asked: every buff of this kind, not only the first. One
+    -- pill per self buff the usual pill would offer you, three at most,
+    -- each with its own container, face and casting button.)
+    local MAXPILLS = 3
+    local LEARNED = {}
+    -- the self buffs the pill would offer you, in the class's order
+    local function eligible()
+        local out = {}
+        local _, cls = UnitClass("player")
+        for _, bf in ipairs(CLASS_BUFFS[cls] or {}) do
+            if #out < MAXPILLS and bf.self and not bf.imbue and not skipped(bf.name)
+                and (not bf.optin or optedIn(bf.name)) then
+                local sp, inf = bestSpell(bf)
+                if sp and inf then out[#out + 1] = { bf, sp, inf } end
+            end
+        end
+        return out
+    end
     local function say(str)
         if not MinimalUIDB then return end
         local log = MinimalUIDB.selffight
@@ -1850,16 +1867,9 @@ do -- SELF BUFF IN A FIGHT
         if not r[1] then say(what .. ": REFUSED " .. tostring(r[2])) return false end
         return true, r[2]
     end
-    -- which buff: the first self buff the pill would offer you
-    local function pick()
-        local _, cls = UnitClass("player")
-        for _, bf in ipairs(CLASS_BUFFS[cls] or {}) do
-            if bf.self and not bf.imbue and not skipped(bf.name) and (not bf.optin or optedIn(bf.name)) then
-                local sp, inf = bestSpell(bf)
-                if sp and inf then return bf, sp, inf end
-            end
-        end
-    end
+    local function make(n)
+    local sfx = n > 1 and tostring(n) or ""
+    local S = { ids = {} }
     -- The spell numbers that count as "it is on": every spell of the buff
     -- you know, and any number the buff was seen to carry out of a fight.
     local function wantedIDs(bf)
@@ -1868,7 +1878,7 @@ do -- SELF BUFF IN A FIGHT
             local inf = known(n)
             if inf and type(inf.spellID) == "number" then m[inf.spellID] = true end
         end
-        for id in pairs(S.learned[bf.name] or {}) do m[id] = true end
+        for id in pairs(LEARNED[bf.name] or {}) do m[id] = true end
         return m
     end
     local function same(x, y)
@@ -1898,7 +1908,7 @@ do -- SELF BUFF IN A FIGHT
         local who = UnitName("player")
         if secret(who) or type(who) ~= "string" then who = "you" end
 
-        local holder = CreateFrame("Frame", "MeniscusSelfBuff", UIParent)
+        local holder = CreateFrame("Frame", "MeniscusSelfBuff" .. sfx, UIParent)
         holder:SetFrameStrata("HIGH")
         holder:Hide()
         S.holder = holder
@@ -1919,7 +1929,7 @@ do -- SELF BUFF IN A FIGHT
         holder:SetSize(W + GAP + TAIL, H)
         holder:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 110)
 
-        local sb = CreateFrame("Button", "MeniscusSelfBuffCast", holder, "SecureActionButtonTemplate")
+        local sb = CreateFrame("Button", "MeniscusSelfBuffCast" .. sfx, holder, "SecureActionButtonTemplate")
         S.sb = sb
         if not try("cast button", function()
             sb:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
@@ -1928,7 +1938,7 @@ do -- SELF BUFF IN A FIGHT
             sb:RegisterForClicks("AnyDown", "AnyUp")
         end) then return end
 
-        local okG, gate = pcall(CreateFrame, "AuraContainer", "MeniscusSelfBuffGate", UIParent, "CustomAuraContainerTemplate")
+        local okG, gate = pcall(CreateFrame, "AuraContainer", "MeniscusSelfBuffGate" .. sfx, UIParent, "CustomAuraContainerTemplate")
         if not okG or type(gate) ~= "table" or type(gate.AddAuraGroup) ~= "function" then
             say("no aura container with groups (" .. tostring(gate) .. "): no self buff pill in a fight")
             return
@@ -2039,7 +2049,7 @@ do -- SELF BUFF IN A FIGHT
             -- child): no script may run on the face's own frame, but its
             -- textures are ours to set. Should the game refuse, it stops
             -- and says so once; the face stays as it stands.
-            local fx = CreateFrame("Frame", "MeniscusSelfBuffLight", holder)
+            local fx = CreateFrame("Frame", "MeniscusSelfBuffLight" .. sfx, holder)
             local time, since, owed, dead = 0, 0, 0, false
             fx:SetScript("OnUpdate", function(_, dt)
                 if dead then return end
@@ -2109,17 +2119,13 @@ do -- SELF BUFF IN A FIGHT
         say("built for " .. bf.name .. ": " .. sized .. " unseen buttons sized, face " .. W .. " wide")
     end
 
-    -- As a fight begins (before the game locks the button). withPill: the
-    -- weapon enchant's pill is set up for this fight too.
-    function QB.SelfArm(withPill)
-        if InCombatLockdown() then return false end
-        local bf, spell, info = pick()
-        if not bf then
-            if S.holder then S.holder:Hide() end
-            return false
-        end
+    -- Made if it is not yet; is there a pill to show?
+    function S.ready(bf, spell, info)
         if not S.built then build(bf, spell, info) end
-        if not S.ok then return false end
+        return S.ok and true or false
+    end
+    -- Set up for this fight, its face's middle at x.
+    function S.arm(bf, spell, info, rel, rp, x, y)
         sync(bf)
         S.icon:SetTexture(info.iconID)
         S.spellText:SetText(shortName(spell))
@@ -2127,67 +2133,108 @@ do -- SELF BUFF IN A FIGHT
         sb:SetAttribute("type", "spell")
         sb:SetAttribute("spell", spell)
         sb:SetAttribute("unit", "player")
-        -- Where the pill is; beside it when it is there too.
+        holder:ClearAllPoints()
+        -- (the holder is wider than the face, to its right)
+        holder:SetPoint("BOTTOM", rel, rp, x + (GAP + TAIL) / 2, y)
+        holder:SetAlpha(mapUp() and 0 or 1)
+        holder:Show()
+    end
+    S.sync = sync
+    return S
+    end -- make
+
+    local pills, count = {}, 0
+    local function pillFor(bf)
+        local P = pills[bf.name]
+        if not P then
+            count = count + 1
+            P = make(count)
+            pills[bf.name] = P
+        end
+        return P
+    end
+
+    -- As a fight begins (before the game locks the buttons). withPill: the
+    -- weapon enchant's pill is set up for this fight too. The first pill
+    -- takes the usual pill's place, the others stand to its right in the
+    -- class's order, the enchant's last: which of them will be needed
+    -- can't be known, and nothing can be moved once the fight is on.
+    function QB.SelfArm(withPill)
+        if InCombatLockdown() then return false end
+        local list = eligible()
+        local live = {}
+        for _, e in ipairs(list) do live[e[1].name] = true end
+        for name, P in pairs(pills) do
+            if not live[name] and P.holder then P.holder:Hide() end
+        end
         local p, rel, rp, x, y
-        if not withPill and QB.Place then pcall(QB.Place) end -- (where it would sit now)
+        if QB.Place then pcall(QB.Place) end -- (where the pill sits now)
         if btn then p, rel, rp, x, y = btn:GetPoint(1) end
         if not (p and rel) or secret(x) or secret(y) then p, rel, rp, x, y = "BOTTOM", UIParent, "BOTTOM", 0, 110 end
-        local extra = (GAP + TAIL) / 2 -- (the holder is that much wider than the face, to its right)
-        holder:ClearAllPoints()
-        -- (0.1.782, seen: with the weapon enchant's pill set up but unseen,
-        -- this one stood a hundred pixels left of where the pill sits,
-        -- beside nothing. It keeps the pill's own place now; the enchant's
-        -- pill, the rarer of the two in a fight, moves to its right.)
-        holder:SetPoint("BOTTOM", rel, rp, x + extra, y)
-        if withPill and btn then
+        local right, any
+        for _, e in ipairs(list) do
+            local P = pillFor(e[1])
+            if P.ready(e[1], e[2], e[3]) then
+                local mid = right and (right + 8 + P.W / 2) or x
+                P.arm(e[1], e[2], e[3], rel, rp, mid, y)
+                right, any = mid + P.W / 2, true
+            end
+        end
+        if withPill and btn and right then
             local bw = btn:GetWidth()
             if type(bw) ~= "number" or secret(bw) then bw = 200 end
             btn:ClearAllPoints()
-            btn:SetPoint(p, rel, rp, x + S.W / 2 + 8 + bw / 2, y)
+            btn:SetPoint(p, rel, rp, right + 8 + bw / 2, y)
         end
-        holder:SetAlpha(mapUp() and 0 or 1)
-        holder:Show()
-        return true
+        return any or false
     end
     function QB.SelfDisarm()
-        if S.holder and not InCombatLockdown() then S.holder:Hide() end
+        if InCombatLockdown() then return end
+        for _, P in pairs(pills) do
+            if P.holder then P.holder:Hide() end
+        end
     end
-    -- (the world map: the pill is drawn above it, so it goes unseen while
-    -- the map is open; it can't be hidden in a fight)
+    -- (the world map: the pills are drawn above it, so they go unseen
+    -- while the map is open; they can't be hidden in a fight)
     function QB.SelfMapLook()
-        if S.holder then S.holder:SetAlpha(mapUp() and 0 or 1) end
+        for _, P in pairs(pills) do
+            if P.holder then P.holder:SetAlpha(mapUp() and 0 or 1) end
+        end
     end
 
-    -- Out of a fight, each time your buffs change: does the buff carry a
-    -- number the list lacks (readable then)? It is kept and the game told.
+    -- Out of a fight, each time your buffs change: does a buff carry a
+    -- number its list lacks (readable then)? It is kept and the game told.
     local ev = CreateFrame("Frame")
     ev:RegisterUnitEvent("UNIT_AURA", "player")
     ev:SetScript("OnEvent", function()
-        if InCombatLockdown() or not S.ok then return end
+        if InCombatLockdown() then return end
         pcall(function()
-            local bf = pick()
-            if not bf then return end
-            for _, n in ipairs(namesOf(bf)) do
-                local ok, au = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", n, "HELPFUL")
-                if ok and type(au) == "table" and not secret(au) then
-                    local id = au.spellId
-                    if not secret(id) and type(id) == "number" and not S.ids[id] then
-                        S.learned[bf.name] = S.learned[bf.name] or {}
-                        S.learned[bf.name][id] = true
-                        say("learned: " .. n .. " carries the number " .. id)
+            for _, e in ipairs(eligible()) do
+                local bf = e[1]
+                local P = pills[bf.name]
+                if P and P.ok then
+                    for _, n in ipairs(namesOf(bf)) do
+                        local ok, au = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", n, "HELPFUL")
+                        if ok and type(au) == "table" and not secret(au) then
+                            local id = au.spellId
+                            if not secret(id) and type(id) == "number" and not P.ids[id] then
+                                LEARNED[bf.name] = LEARNED[bf.name] or {}
+                                LEARNED[bf.name][id] = true
+                                say("learned: " .. n .. " carries the number " .. id)
+                            end
+                        end
                     end
+                    P.sync(bf)
                 end
             end
-            sync(bf)
         end)
     end)
-    -- Made ahead of the first fight (a dozen frames: not as it begins).
+    -- Made ahead of the first fight (a dozen frames each: not as it begins).
     C_Timer.After(6, function()
         if InCombatLockdown() then return end
-        local bf, spell, info = pick()
-        if bf then
-            local ok, e = pcall(build, bf, spell, info)
-            if not ok then say("building failed: " .. tostring(e)) end
+        for _, e in ipairs(eligible()) do
+            local ok, err = pcall(function() pillFor(e[1]).ready(e[1], e[2], e[3]) end)
+            if not ok then say("building failed: " .. tostring(err)) end
         end
     end)
 end

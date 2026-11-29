@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [783] = {
+        "Quick Buff in a fight: every long buff you keep on yourself now gets its own pill while it is missing, not only the first (up to three, side by side to the right of the usual place).",
+    },
     [782] = {
         "Quick Buff in a fight: the pill for your own buff now has the usual glow and coloured edge, and sits where the pill always sits. It stood off to the left with a plain border.",
         "When the weapon enchant is also missing in a fight, its pill appears to the right of that one.",

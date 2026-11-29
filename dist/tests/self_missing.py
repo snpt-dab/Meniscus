@@ -402,6 +402,30 @@ check('the number of the spell itself still counts', fw == 0 or fh == 0, (fw, fh
 check('nothing refused', not any('REFUSED' in s for s in log()), log())
 G.QB.SelfDisarm()
 
+# A second self buff: its own pill, to the right of the first, each
+# following its own buff.
+lua.execute("""KNOWN["Totemic Test"] = { spellID = 777, iconID = 1 }
+CLASS_BUFFS.SHAMAN[3] = { name = "Totemic Test", self = true }
+C_UnitAuras.GetAuraDataBySpellName = function() end
+QB.Place()""")
+check('two buffs: armed', G.QB.SelfArm(True) is True)
+lua.execute('face2 = find("FontString", function(w) return w.text == "Totemic Test" end).parent')
+f1, f2, br = R('face'), R('face2'), R('btn')
+check('two buffs: the first keeps the pill place', abs((f1[0] + f1[1]) / 2 - 1000) < 0.01, f1)
+check('two buffs: the second stands 8 to its right', abs(f2[0] - f1[1] - 8) < 0.01, (f1, f2))
+check('two buffs: the enchant pill stands 8 right of the second', abs(br[0] - f2[1] - 8) < 0.01, (f2, br))
+lua.execute('ON = 324 game()')
+check('first on, second missing: only the second is seen',
+      0 in lua.eval('seen(face)') and lua.eval('seen(face2)') == (G.face2.w, 25))
+lua.execute('ON = 777 game()')
+check('second on, first missing: only the first is seen',
+      lua.eval('seen(face)') == (W, H) and 0 in lua.eval('seen(face2)'))
+check('each has its own casting button', G.MeniscusSelfBuffCast2.attr['spell'] == 'Totemic Test' and R('MeniscusSelfBuffCast2') == R('face2'))
+check('nothing refused for the second', not any('REFUSED' in x for x in log()), log())
+G.QB.SelfDisarm()
+check('after the fight: both hidden', G.MeniscusSelfBuff.shown is False and G.MeniscusSelfBuff2.shown is False)
+lua.execute('CLASS_BUFFS.SHAMAN[3] = nil')
+
 # 7. A buff you said not to offer: no pill.
 lua.execute('SKIP["Water Shield"] = true')
 check('skipped: not armed, hidden', G.QB.SelfArm(False) is False and G.MeniscusSelfBuff.shown is False)
