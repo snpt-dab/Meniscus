@@ -1822,7 +1822,18 @@ end
 -- when not. Nothing is read in a fight. MinimalUIDB.selffight says what
 -- the game accepted while it was built. dist/tests/self_missing.py.
 do -- SELF BUFF IN A FIGHT
-    local SLACK, GAP, TAIL = 2, 5, 5
+    -- (0.1.782: room for the halo, which reaches 22 past the face on
+    -- every side: the clip shows SLACK past it, and with the buff on it
+    -- begins GAP past its end.)
+    local SLACK, GAP, TAIL = 26, 28, 4
+    -- The usual pill's light, in its figures (buildButton): three pale
+    -- copies of the shape a little apart, swinging out and back, and a
+    -- white halo breathing with a ring travelling out through it.
+    local PRISM = { { 1.00, 0.66, 0.72, -1 }, { 0.70, 1.00, 0.80, 0 }, { 0.68, 0.78, 1.00, 1 } }
+    local REST, SWING, EVERY = 1.4, 5, 2.0
+    local FRINGE, FRINGE_UP = 0.30, 0.22
+    local HALO = { { 2, 0.26 }, { 4, 0.20 }, { 7, 0.14 }, { 11, 0.09 }, { 16, 0.05 }, { 22, 0.03 } }
+    local WAVE = 1.4
     local S = { ids = {}, learned = {} }
     local function say(str)
         if not MinimalUIDB then return end
@@ -1969,7 +1980,8 @@ do -- SELF BUFF IN A FIGHT
             vis:SetFrameLevel(base + 3)
             -- The pill's shape twice, a hairline rim under a dark fill: two
             -- round caps and a band each, all on this one frame.
-            local function shape(sub, inset, r, g, bl, al)
+            local function shape(sub, inset, r, g, bl, al, add)
+                local parts = {}
                 local dd = H - inset * 2
                 for _, c in ipairs({ { "LEFT", inset }, { "RIGHT", -inset } }) do
                     local m = vis:CreateMaskTexture()
@@ -1981,14 +1993,87 @@ do -- SELF BUFF IN A FIGHT
                     t:SetPoint(c[1], vis, c[1], c[2], 0)
                     t:SetColorTexture(r, g, bl, al)
                     t:AddMaskTexture(m)
+                    if add then t:SetBlendMode("ADD") end
+                    parts[#parts + 1] = { t = t, m = m, point = c[1], x = c[2] }
                 end
                 local band = vis:CreateTexture(nil, "BACKGROUND", nil, sub)
                 band:SetPoint("TOPLEFT", vis, "TOPLEFT", H / 2, -inset)
                 band:SetPoint("BOTTOMRIGHT", vis, "BOTTOMRIGHT", -H / 2, inset)
                 band:SetColorTexture(r, g, bl, al)
+                if add then band:SetBlendMode("ADD") end
+                parts[#parts + 1] = { t = band, band = true, inset = inset }
+                return parts
             end
-            shape(0, 0, T.accent[1], T.accent[2], T.accent[3], 1)
-            shape(2, 1.5, 0.06, 0.06, 0.07, 1)
+            -- (faded through the vertex colour: see CLAUDE.md, "Fading a texture")
+            local function fade(parts, al)
+                for _, pt in ipairs(parts) do pt.t:SetVertexColor(1, 1, 1, al) end
+            end
+            local function shift(parts, dx, dy)
+                for _, pt in ipairs(parts) do
+                    pt.t:ClearAllPoints()
+                    if pt.band then
+                        pt.t:SetPoint("TOPLEFT", vis, "TOPLEFT", H / 2 + dx, -pt.inset + dy)
+                        pt.t:SetPoint("BOTTOMRIGHT", vis, "BOTTOMRIGHT", -H / 2 + dx, pt.inset + dy)
+                    else
+                        pt.t:SetPoint(pt.point, vis, pt.point, pt.x + dx, dy)
+                        pt.m:ClearAllPoints()
+                        pt.m:SetPoint(pt.point, vis, pt.point, pt.x + dx, dy)
+                    end
+                end
+            end
+            local halo, lights = {}, {}
+            if not QB.db or QB.db.prism ~= false then
+                for i, hd in ipairs(HALO) do
+                    halo[i] = { parts = shape(-8, -hd[1], 1, 1, 1, 1, true), a = hd[2] }
+                    fade(halo[i].parts, hd[2])
+                end
+                for i, c in ipairs(PRISM) do
+                    lights[i] = { parts = shape(-6, -2, c[1], c[2], c[3], 1, true), dir = c[4] }
+                    shift(lights[i].parts, c[4] * REST, -c[4] * REST * 0.22)
+                    fade(lights[i].parts, FRINGE)
+                end
+            end
+            local rim = shape(0, 0, T.accent[1], T.accent[2], T.accent[3], 1)
+            shape(2, 1.5, 0.06, 0.06, 0.07, 0.97)
+            -- The light moves by a clock on a frame of OURS (the holder's
+            -- child): no script may run on the face's own frame, but its
+            -- textures are ours to set. Should the game refuse, it stops
+            -- and says so once; the face stays as it stands.
+            local fx = CreateFrame("Frame", "MeniscusSelfBuffLight", holder)
+            local time, since, owed, dead = 0, 0, 0, false
+            fx:SetScript("OnUpdate", function(_, dt)
+                if dead then return end
+                owed = owed + dt
+                if owed < 0.0105 then return end
+                dt, owed = owed * 0.5, 0
+                time, since = time + dt, since + dt
+                local ok, e = pcall(function()
+                    local pull, alpha, boost = REST, FRINGE, 1
+                    if since >= EVERY then since = 0 end
+                    if since < 0.7 then
+                        local sn = math.sin(since / 0.7 * math.pi)
+                        pull = REST + (SWING - REST) * sn
+                        alpha = FRINGE + FRINGE_UP * sn
+                        boost = 1 + 0.5 * sn
+                    end
+                    for _, l in ipairs(lights) do
+                        shift(l.parts, l.dir * pull, -l.dir * pull * 0.22)
+                        fade(l.parts, alpha)
+                    end
+                    local breathe = 0.78 + 0.22 * math.sin(time * 2.4)
+                    local at = (time % WAVE) / WAVE * (#halo + 2) - 0.5
+                    for i, h in ipairs(halo) do
+                        local far = math.abs(i - at)
+                        local ring = far < 1.3 and (1 - far / 1.3) * 0.10 * (1 - (i - 1) / #halo * 0.55) or 0
+                        fade(h.parts, math.min(1, (h.a * breathe + ring) * boost))
+                    end
+                    fade(rim, 0.675 + 0.325 * math.cos(time * math.pi / 1.8))
+                end)
+                if not ok then
+                    dead = true
+                    say("the light stopped: " .. tostring(e))
+                end
+            end)
             local im = vis:CreateMaskTexture()
             im:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
             im:SetSize(d, d)
@@ -2049,15 +2134,16 @@ do -- SELF BUFF IN A FIGHT
         if not (p and rel) or secret(x) or secret(y) then p, rel, rp, x, y = "BOTTOM", UIParent, "BOTTOM", 0, 110 end
         local extra = (GAP + TAIL) / 2 -- (the holder is that much wider than the face, to its right)
         holder:ClearAllPoints()
+        -- (0.1.782, seen: with the weapon enchant's pill set up but unseen,
+        -- this one stood a hundred pixels left of where the pill sits,
+        -- beside nothing. It keeps the pill's own place now; the enchant's
+        -- pill, the rarer of the two in a fight, moves to its right.)
+        holder:SetPoint("BOTTOM", rel, rp, x + extra, y)
         if withPill and btn then
             local bw = btn:GetWidth()
             if type(bw) ~= "number" or secret(bw) then bw = 200 end
-            local total = bw + 8 + S.W
             btn:ClearAllPoints()
-            btn:SetPoint(p, rel, rp, x + (total - bw) / 2, y)
-            holder:SetPoint("BOTTOM", rel, rp, x - (total - S.W) / 2 + extra, y)
-        else
-            holder:SetPoint("BOTTOM", rel, rp, x + extra, y)
+            btn:SetPoint(p, rel, rp, x + S.W / 2 + 8 + bw / 2, y)
         end
         holder:SetAlpha(mapUp() and 0 or 1)
         holder:Show()

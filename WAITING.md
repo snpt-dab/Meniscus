@@ -2,14 +2,14 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-29, version 0.1.781.
+Last updated: 2026-11-29, version 0.1.782.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
 | 54 | Pill and party no longer collide (0.1.780) | `/reload` on the shaman, in a party, with a buff being offered | The pill sits between the character panel and the lowest party member, clear of both |
-| 53 | Self buff pill in a fight (0.1.781; the trial worked and is gone) | `/reload` on the shaman. Start a fight with Lightning Shield off, or lose it in one. Once also with Rockbiter missing | A pill "Lightning Shield, your name" where the Quick Buff pill sits, only while the shield is missing; a click casts it and it goes. With Rockbiter missing too, the two pills side by side, not over each other or the party. Nothing left behind after the fight |
+| 53 | Self buff pill in a fight: glow and place (0.1.782) | `/reload` on the shaman; a fight with Lightning Shield missing | The pill in the usual place with the usual glow and coloured edge (no travelling star or sheen yet). No glow left showing while the shield is on. Once with Rockbiter missing too: its pill to the right, clear of everything |
 | 52 | Attribute tooltips complete (0.1.773) | `/reload`, mouse over each attribute on the character window | Agility: crit and dodge; Intellect: spell crit; Spirit: regen. Do the figures match the game's own sheet? |
 | 51 | Buff tooltips: none empty, all above (0.1.768) | `/reload`, mouse over Find Herbs, the totem's buff, a timed buff, a debuff | Each has its words and sits above the icons. If one still hangs below, say which; I read `tiperr` |
 | 50 | Weapon enchant offered in a fight (0.1.766) | Start a fight without Rockbiter (click it off first), or let it run out in one | The pill is there during the fight offering Rockbiter; click casts it; the pill goes; nothing odd about the pill after the fight |

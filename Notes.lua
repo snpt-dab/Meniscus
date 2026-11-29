@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [782] = {
+        "Quick Buff in a fight: the pill for your own buff now has the usual glow and coloured edge, and sits where the pill always sits. It stood off to the left with a plain border.",
+        "When the weapon enchant is also missing in a fight, its pill appears to the right of that one.",
+    },
     [781] = {
         "Quick Buff in a fight: a second pill now appears when your own long buff is missing (Lightning Shield, Inner Fire, an armor spell, an aspect). A click casts it. It sits beside the weapon enchant pill when both are needed.",
         "As with the weapon enchant, a click on that pill's spot casts the buff even while the pill is not showing.",

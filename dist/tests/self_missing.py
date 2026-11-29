@@ -277,6 +277,8 @@ function ns:SetFont() end
 function M:CreateMaskTexture() return CreateFrame("MaskTexture", nil, self) end
 function M:CreateLine() return CreateFrame("Line", nil, self) end
 function M:AddMaskTexture() end
+function M:SetBlendMode() end
+function M:SetVertexColor(r, g, b, a) self.va = a end
 function M:SetWordWrap() end
 function M:SetTextColor() end
 function M:SetThickness() end
@@ -346,6 +348,19 @@ check('it casts the buff on you', a['type'] == 'spell' and a['spell'] == 'Lightn
 fr = R('face')
 check('alone: the face is centred where the pill sits', abs((fr[0] + fr[1]) / 2 - 1000) < 0.01 and fr[3] == 110, fr)
 
+# The halo reaches 22 past the face: all of it inside the clip when the
+# buff is missing, none of it when it is on. And the light's clock runs.
+state(None)
+cl, fr = R('face.parent'), R('face')
+check('buff MISSING: the halo is inside the clip on every side',
+      cl[0] <= fr[0] - 22 and cl[1] >= fr[1] + 22 and cl[2] >= fr[2] + 22 and cl[3] <= fr[3] - 22, (cl, fr))
+state(324)
+cl, fr = R('face.parent'), R('face')
+check('buff ON: the clip begins past the halo too', cl[0] >= fr[1] + 22, (cl, fr))
+lua.execute('for i = 1, 200 do MeniscusSelfBuffLight.script(nil, 0.02) end')
+check('the light runs without a refusal', not any('light stopped' in x for x in log()), log())
+check('the light moves (a halo layer has been faded)', lua.eval('(function() for _, w in ipairs(ALL) do if w.va and w.va > 0 and w.va < 1 then return true end end return false end)()') is True)
+
 # 3. The world map: unseen while it is open.
 lua.execute('MAP = true QB.SelfMapLook()')
 check('map open: unseen', G.MeniscusSelfBuff.alpha == 0)
@@ -358,8 +373,8 @@ check('after the fight: hidden', G.MeniscusSelfBuff.shown is False and lua.eval(
 G.QB.Place()
 check('armed beside the pill', G.QB.SelfArm(True) is True)
 fr, br = R('face'), R('btn')
-check('side by side: the face left of the pill, 8 apart', abs(br[0] - fr[1] - 8) < 0.01, (fr, br))
-check('side by side: the pair is centred where the pill sat', abs((fr[0] + br[1]) / 2 - 1000) < 0.01, (fr, br))
+check('with the enchant pill: this one keeps the pill place', abs((fr[0] + fr[1]) / 2 - 1000) < 0.01, (fr, br))
+check('with the enchant pill: that one stands 8 to its right', abs(br[0] - fr[1] - 8) < 0.01, (fr, br))
 check('side by side: on one line', fr[3] == br[3] == 110, (fr, br))
 fw, fh = state(None)
 check('side by side: the whole face is seen when missing', fw == W and fh == H, (fw, fh))
