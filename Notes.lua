@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [772] = {
+        "The row of stat pictures in an \"An upgrade for\" tooltip sits level with its numbers; it hung a little low.",
+    },
     [771] = {
         "Fishing: resting the mouse on the Fishing skill no longer equips your fishing pole. The pole goes on only after you try to cast Fishing without one; cast again to fish.",
     },

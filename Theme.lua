@@ -713,7 +713,9 @@ function ns.CompareWith(link, worn)
         local a = math.abs(d)
         local label = statLabel(diffs[i][1])
         label = SHORT[label] or label
-        local mark = ns.StatMark(diffs[i][1], 16)
+        -- (0.1.772: seen sitting about two pixels low in the "An upgrade
+        -- for" tooltip with the usual drop of -2; none here.)
+        local mark = ns.StatMark(diffs[i][1], 16, 0)
         out = out .. (i > 1 and "   " or "") .. (mark and (mark .. " ") or "") .. (d > 0 and "|cff73d980+" or "|cffe57373-")
             .. ((a % 1 > 0.05) and string.format("%.1f", a) or string.format("%d", a + 0.5))
             .. (mark and "" or (" " .. label)) .. "|r"
