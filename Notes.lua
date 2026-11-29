@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [773] = {
+        "Character window: an attribute's tooltip now lists everything the game says it gives you. Agility shows crit chance and dodge, Intellect shows spell crit, Spirit shows health and mana regeneration. These lines were missing.",
+    },
     [772] = {
         "The row of stat pictures in an \"An upgrade for\" tooltip sits level with its numbers; it hung a little low.",
     },

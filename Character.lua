@@ -1211,11 +1211,33 @@ local function attrEffects(i, unit, eff)
     local function ap()
         if player and GetAttackPowerForStat then return call(GetAttackPowerForStat, i, eff) end
     end
+    -- (0.1.773, asked: Agility showed no crit chance on a shaman. The
+    -- functions asked here were names this game does not have, so their
+    -- lines were silently left out. Read in the game's own character
+    -- sheet (PaperDollFrameStats.lua, PaperDollFrame_SetStatTooltip2):
+    -- it asks GetCritChanceFromStat, GetDodgeChanceFromAttribute,
+    -- GetSpellCritChanceFromStat, GetHealthRegenFromSpirit and
+    -- GetManaRegenFromSpirit, the chances as fractions. Those are asked
+    -- first now, for yourself; the older names stay as a fallback.)
+    local function pct(fn, ...)
+        if not (player and type(fn) == "function") then return nil end
+        local v = call(fn, ...)
+        return plain(v) and v * 100 or nil
+    end
     if i == 1 then -- Strength
         add("Attack power", ap(), "+%d")
     elseif i == 2 then -- Agility
         add("Attack power", ap(), "+%d")
-        if GetCritChanceFromAgility then add("Crit chance", call(GetCritChanceFromAgility, unit), "+%.2f%%") end
+        if player and GetRangedAttackPowerForStat then
+            add("Ranged attack power", call(GetRangedAttackPowerForStat, i, eff), "+%d")
+        end
+        local crit = pct(GetCritChanceFromStat, i, eff)
+        if crit then
+            add("Crit chance", crit, "+%.2f%%")
+        elseif GetCritChanceFromAgility then
+            add("Crit chance", call(GetCritChanceFromAgility, unit), "+%.2f%%")
+        end
+        add("Dodge chance", pct(GetDodgeChanceFromAttribute), "+%.2f%%")
         if type(ARMOR_PER_AGILITY) == "number" then add("Armor", eff * ARMOR_PER_AGILITY, "+%d") end
     elseif i == 3 then -- Stamina
         local per = type(HEALTH_PER_STAMINA) == "number" and HEALTH_PER_STAMINA
@@ -1231,14 +1253,26 @@ local function attrEffects(i, unit, eff)
             local base = math.min(20, eff)
             add("Mana", base + (eff - base) * MANA_PER_INTELLECT, "+%d")
         end
-        if GetSpellCritChanceFromIntellect then
+        local scrit = pct(GetSpellCritChanceFromStat, i, eff)
+        if scrit then
+            add("Spell crit chance", scrit, "+%.2f%%")
+        elseif GetSpellCritChanceFromIntellect then
             add("Spell crit chance", call(GetSpellCritChanceFromIntellect, unit), "+%.2f%%")
         end
     elseif i == 5 then -- Spirit
-        if GetUnitHealthRegenRateFromSpirit then
+        -- (the game's sheet: per second, shown per five; health at the
+        -- standing rate, three quarters)
+        local hr = player and GetHealthRegenFromSpirit and call(GetHealthRegenFromSpirit)
+        local mr = player and GetManaRegenFromSpirit and call(GetManaRegenFromSpirit)
+        local hasMana = call(UnitPowerMax, unit, 0)
+        if plain(hr) then
+            add("Health regen out of combat", hr * 0.75 * 5, "%.1f per 5s")
+        elseif GetUnitHealthRegenRateFromSpirit then
             add("Health regen out of combat", call(GetUnitHealthRegenRateFromSpirit, unit), "%d per tick")
         end
-        if GetUnitManaRegenRateFromSpirit then
+        if plain(mr) then
+            if plain(hasMana) and hasMana > 0 then add("Mana regen while not casting", mr * 5, "%.1f per 5s") end
+        elseif GetUnitManaRegenRateFromSpirit then
             local m = call(GetUnitManaRegenRateFromSpirit, unit)
             if plain(m) then add("Mana regen while not casting", m * 5, "%d per 5s") end
         end
