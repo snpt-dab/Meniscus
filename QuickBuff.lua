@@ -1138,6 +1138,7 @@ function QB:Refresh(force)
     btn.SizeTo(math.max(math.floor(w + 0.5), H * 3), fresh)
     if force and not InCombatLockdown() then btn:SetWidth(math.max(math.floor(w + 0.5), H * 3)) end
     place()
+    if not force and not fightArmed then btn:SetAlpha(btn.short and 0.4 or 1) end
     btn:Show()
     if QB.Afford then QB.Afford() end
 end
@@ -1734,9 +1735,14 @@ function QB:OnInit(db)
         end
         if e == "PLAYER_REGEN_ENABLED" and fightArmed then
             -- (the fight is over: the usual looking takes it from here)
+            -- (0.1.767, reported: it flashed for a split second as a
+            -- fight ended with the enchant still on. It was made visible
+            -- here and only hidden by the next look, up to half a second
+            -- later. Now hidden first, then made visible.)
             fightArmed = false
             btn.short = nil
-            btn:SetAlpha(1)
+            if not InCombatLockdown() then btn:SetAttribute("type", nil); btn:Hide() end
+            btn:SetAlpha(btn:IsShown() and 0 or 1)
             wipe(shown)
         end
         dirty = true

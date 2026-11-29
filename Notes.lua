@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [767] = {
+        "Shamans: the Quick Buff pill no longer flashes for a moment as a fight ends while your weapon enchant is still on.",
+    },
     [766] = {
         "Shamans: Quick Buff now offers your weapon enchant during a fight too, when it is missing or nearly out. Other buffs still wait for the fight to end, because the game hides them from addons in combat. While the pill is unseen in a fight, a click on its spot still casts the enchant.",
         "Shamans: the totem bar stays on the character panel in a fight. It used to jump back to the game's own place when a fight began and return when it ended.",
