@@ -2,13 +2,13 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-28, version 0.1.774.
+Last updated: 2026-11-28, version 0.1.775.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
-| 53 | Lightning Shield in a fight: can it be told then? (record, 0.1.774) | `/reload` on the shaman; one fight of 15 seconds or more with the shield on, one where it is off or runs out of charges if you can; `/reload` | Nothing to see. I read `shieldfight`; if the game answers, the shield gets offered mid-fight like the weapon enchant |
+| 53 | Lightning Shield in a fight: can it be told then? (second record, 0.1.775; the first showed asking by name answers nothing) | `/reload` on the shaman, shield ON; start a fight; mid-fight right-click the shield off (or let its charges run out); a few seconds later cast it again; fight on a few seconds; `/reload` | Nothing to see. I read `shieldfight`: whether the shield going and coming back can be noticed by its id, by the aura event, or by your cast |
 | 52 | Attribute tooltips complete (0.1.773) | `/reload`, mouse over each attribute on the character window | Agility: crit and dodge; Intellect: spell crit; Spirit: regen. Do the figures match the game's own sheet? |
 | 51 | Buff tooltips: none empty, all above (0.1.768) | `/reload`, mouse over Find Herbs, the totem's buff, a timed buff, a debuff | Each has its words and sits above the icons. If one still hangs below, say which; I read `tiperr` |
 | 50 | Weapon enchant offered in a fight (0.1.766) | Start a fight without Rockbiter (click it off first), or let it run out in one | The pill is there during the fight offering Rockbiter; click casts it; the pill goes; nothing odd about the pill after the fight |
