@@ -1,0 +1,386 @@
+"""A self buff shown as MISSING by the game, tried outside the game.
+
+The test block of QuickBuff.lua ("A SELF BUFF MISSING IN A FIGHT") is run
+against a stand-in for the game's aura containers. The stand-in keeps the
+rules read in the game's own code (Blizzard_AuraContainer and
+Blizzard_SharedXMLBase, build 1.60.1 71091):
+
+  * AddAuraSlot / AddAuraGroup: a new non-empty key, a filter string, options
+    of the right types; a slot makes one button, a group ten, and each is
+    handed to initializeFrame;
+  * candidateFilters.includeSpellIDs is a map of spell numbers; a helpful
+    aura on yourself is matched by it;
+  * a container with a group sizes itself: 1 by 1 with nothing in it, else
+    the element's size (layout.elementWidth / elementHeight, or the
+    button's own);
+  * once it has a group, only a frame made with
+    DisableUntrustedLayoutScriptsTemplate may be anchored to it;
+  * what is handed to a button (SetIcon) must be that button's child;
+  * in a fight, casting buttons can't be set up and our own calls on aura
+    buttons are refused.
+
+What is checked: the game accepts every step; the "missing" plate is wholly
+seen while the buff is off and wholly clipped away while it is on; the
+control icon is the other way round; the casting button lies exactly under
+the plate; nothing is built in a fight; the command switches it and is
+remembered.
+
+    PYTHONPATH=<folder with lupa> python dist/tests/shield_missing.py [-v]
+"""
+import io, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+from lupa import lua51 as L
+
+args = [a for a in sys.argv[1:] if a != '-v']
+VERBOSE = '-v' in sys.argv[1:]
+ADDON = args[0] if args else os.path.join(HERE, '..', '..')
+SRC = io.open(os.path.join(ADDON, 'QuickBuff.lua'), encoding='utf-8').read()
+A = SRC.index('do\n    local W, H = 170, 22')
+B = SRC.index('-- /men quickbuff : what it would cast now')
+CHUNK = SRC[A:B]
+
+HEAD = r'''
+MinimalUIDB = {}
+combat = false
+function InCombatLockdown() return combat end
+function date() return "12:00:00" end
+TIMERS, PRINTED, EVENTS = {}, {}, {}
+C_Timer = { After = function(_, f) TIMERS[#TIMERS + 1] = f end }
+ns = { version = "test", commands = {} }
+function ns:Print(str) PRINTED[#PRINTED + 1] = str end
+function secret() return false end
+function UnitClass() return "Shaman", "SHAMAN" end
+CLASS_BUFFS = { SHAMAN = {
+  { name = "Water Shield", self = true, any = { "Water Shield", "Lightning Shield" } },
+  { name = "Weapon imbue", self = true, imbue = true, any = { "Rockbiter Weapon" } } } }
+KNOWN = { ["Lightning Shield"] = { spellID = 324, iconID = 136051 } }
+function known(n) return KNOWN[n] end
+function namesOf(b) return b.any or { b.name } end
+function bestSpell(b)
+  for _, n in ipairs(namesOf(b)) do local i = known(n) if i then return n, i end end
+end
+ON = 324   -- the spell number of the buff now on you, or nil
+C_UnitAuras = { GetAuraDataBySpellName = function(_, name)
+  if ON and KNOWN[name] and KNOWN[name].spellID == ON then return { spellId = ON } end
+end }
+
+local TEMPLATES = { SecureActionButtonTemplate = 1, CustomAuraContainerTemplate = 1,
+  DisableUntrustedLayoutScriptsTemplate = 1, DisableUntrustedScriptsTemplate = 1 }
+ALL = {}
+local function isUnder(w, top)
+  while w do if w == top then return true end w = w.parent end
+end
+local function button(w)
+  while w do if w.kind == "AuraButton" then return w end w = w.parent end
+end
+local M = {}
+M.__index = function(t, k)
+  local f = M[k]
+  if f then
+    return function(self, ...)
+      if combat and button(self) then error("denied: auras are secret") end
+      if combat and self.secure and (k == "SetAttribute" or k == "SetPoint" or k == "SetSize" or k == "Show" or k == "Hide") then
+        error("blocked in a fight: " .. k)
+      end
+      return f(self, ...)
+    end
+  end
+end
+local function widget(kind, name, parent)
+  local w = setmetatable({ kind = kind, name = name, parent = parent, points = {}, shown = true, level = 1 }, M)
+  ALL[#ALL + 1] = w
+  if name then _G[name] = w end
+  return w
+end
+function M:SetSize(w, h) assert(type(w) == "number" and type(h) == "number", "SetSize: numbers") self.w, self.h = w, h end
+function M:SetPoint(point, rel, relPoint, x, y)
+  assert(type(point) == "string" and type(rel) == "table" and type(relPoint) == "string", "SetPoint: point, frame, point")
+  if rel.grouped and not self.noLayoutScripts then
+    error("a frame without the no-layout-scripts aspect can't be anchored to a container with a group")
+  end
+  self.points[#self.points + 1] = { point, rel, relPoint, x or 0, y or 0 }
+end
+function M:SetAllPoints(rel)
+  rel = rel or self.parent
+  self.points = { { "TOPLEFT", rel, "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", rel, "BOTTOMRIGHT", 0, 0 } }
+end
+function M:SetFrameStrata(s) self.strata = s end
+function M:GetFrameLevel() return self.level end
+function M:SetFrameLevel(n) assert(type(n) == "number") self.level = n end
+function M:SetClipsChildren(v) self.clips = v end
+function M:Hide() self.shown = false end
+function M:Show() self.shown = true end
+function M:EnableMouse(v) self.mouse = v end
+function M:RegisterEvent(e) EVENTS[e] = self end
+function M:RegisterUnitEvent(e) EVENTS[e] = self end
+function M:SetScript(_, f) self.script = f end
+function M:RegisterForClicks(...) self.clicks = { ... } end
+function M:SetAttribute(k, v) self.attr = self.attr or {} self.attr[k] = v end
+function M:SetText(s) self.text = s end
+function M:SetTexCoord() end
+function M:SetColorTexture() end
+function M:SetTexture(v) self.texture = v end
+function M:CreateTexture() return widget("Texture", nil, self) end
+function M:CreateFontString() return widget("FontString", nil, self) end
+local function made(self, n, opts)
+  local out = {}
+  for i = 1, n do
+    local b = widget("AuraButton", nil, self)
+    function b.SetIcon(me, tex)
+      assert(type(tex) == "table" and tex.kind == "Texture", "SetIcon: a texture")
+      assert(isUnder(tex, me), "SetIcon: the texture must be the button's child")
+      me.icon = tex
+    end
+    if opts.initializeFrame then opts.initializeFrame(b) end
+    out[i] = b
+  end
+  return out
+end
+local function checkOptions(opts, allowed)
+  assert(type(opts) == "table", "options: a table")
+  for k in pairs(opts) do assert(allowed[k], "options: unknown field " .. tostring(k)) end
+  local cf = opts.candidateFilters
+  if cf then
+    assert(type(cf) == "table")
+    assert(cf.includeSpellIDs == nil or type(cf.includeSpellIDs) == "table", "includeSpellIDs must be a table or nil")
+  end
+  assert(opts.initializeFrame == nil or type(opts.initializeFrame) == "function")
+end
+local SLOT = { templateNames = 1, initializeFrame = 1, candidateFilters = 1, sortMethod = 1, sortDirection = 1 }
+local GROUP = { templateNames = 1, initializeFrame = 1, candidateFilters = 1, sortMethod = 1, sortDirection = 1,
+  maxFrameCount = 1, layout = 1 }
+local LAYOUT = { elementSpacing = 1, lineSpacing = 1, groupSpacing = 1, groupLineSpacing = 1, forceNewLine = 1,
+  elementWidth = 1, elementHeight = 1, layoutIndex = 1 }
+local function container(w)
+  w.slots, w.groups = {}, {}
+  function w.SetUnit(me, u) assert(type(u) == "string") me.unit = u end
+  function w.SetEditModePreviewEnabled() end
+  function w.SetAuraSlotCandidateFilters(me, key, cf)
+    assert(me.slots[key], "no such slot")
+    assert(type(cf) == "table" and (cf.includeSpellIDs == nil or type(cf.includeSpellIDs) == "table"))
+    me.slots[key].opts.candidateFilters = cf
+  end
+  function w.SetAuraGroupCandidateFilters(me, key, cf)
+    assert(me.groups[key], "no such group")
+    assert(type(cf) == "table" and (cf.includeSpellIDs == nil or type(cf.includeSpellIDs) == "table"))
+    me.groups[key].opts.candidateFilters = cf
+  end
+  function w.AddAuraSlot(me, key, filter, opts)
+    assert(type(key) == "string" and key ~= "" and not me.slots[key], "slot key")
+    assert(type(filter) == "string")
+    checkOptions(opts, SLOT)
+    local b = made(me, 1, opts)[1]
+    me.slots[key] = { button = b, opts = opts }
+    return b
+  end
+  function w.AddAuraGroup(me, key, filter, opts)
+    assert(type(key) == "string" and key ~= "" and not me.groups[key], "group key")
+    assert(type(filter) == "string")
+    checkOptions(opts, GROUP)
+    assert(opts.maxFrameCount == nil or type(opts.maxFrameCount) == "number")
+    if opts.layout then
+      for k, v in pairs(opts.layout) do assert(LAYOUT[k], "layout: unknown field " .. tostring(k)) end
+    end
+    me.groups[key] = { buttons = made(me, 10, opts), opts = opts }
+    me.grouped, me.noLayoutScripts = true, true
+  end
+end
+function CreateFrame(kind, name, parent, template)
+  local w = widget(kind, name, parent)
+  for tpl in (template or ""):gmatch("[^,%s]+") do
+    assert(TEMPLATES[tpl], "no such template: " .. tpl)
+    if tpl == "DisableUntrustedLayoutScriptsTemplate" then w.noLayoutScripts = true end
+    if tpl == "SecureActionButtonTemplate" then
+      w.secure = true
+      if combat then error("a casting button can't be made in a fight") end
+    end
+  end
+  if kind == "AuraContainer" then
+    assert(template == "CustomAuraContainerTemplate", "an aura container needs its template")
+    container(w)
+  end
+  return w
+end
+UIParent = widget("Frame", "UIParent")
+UIParent.w, UIParent.h = 2000, 1200
+
+-- What the game does as the buff comes and goes: slots show or hide their
+-- button, a container with a group takes its element's size or 1 by 1.
+local function matches(opts)
+  local ids = opts.candidateFilters and opts.candidateFilters.includeSpellIDs
+  return ON ~= nil and (ids == nil or ids[ON] == true)
+end
+function game()
+  for _, w in ipairs(ALL) do
+    if w.kind == "AuraContainer" then
+      for _, sl in pairs(w.slots) do sl.button.shown = matches(sl.opts) end
+      local width, height = 1, 1
+      for _, g in pairs(w.groups) do
+        local b = g.buttons[1]
+        b.shown = matches(g.opts)
+        if b.shown then
+          local lay = g.opts.layout or {}
+          width, height = math.max(lay.elementWidth or b.w or 0, 1), math.max(lay.elementHeight or b.h or 0, 1)
+        end
+      end
+      if w.grouped then w.w, w.h = width, height end
+    end
+  end
+end
+-- Where a frame is, from its anchors: left, right, top, bottom.
+local function pt(r, name)
+  local x = name:find("LEFT") and r[1] or name:find("RIGHT") and r[2] or (r[1] + r[2]) / 2
+  local y = name:find("TOP") and r[3] or name:find("BOTTOM") and r[4] or (r[3] + r[4]) / 2
+  return x, y
+end
+function rect(w)
+  if w == UIParent then return { 0, w.w, w.h, 0 } end
+  local p = w.points
+  assert(#p > 0, "a frame with no anchor: " .. tostring(w.name or w.kind))
+  if #p >= 2 then
+    local l, t, r, b
+    for _, a in ipairs(p) do
+      local x, y = pt(rect(a[2]), a[3])
+      x, y = x + a[4], y + a[5]
+      if a[1]:find("LEFT") then l = x end
+      if a[1]:find("RIGHT") then r = x end
+      if a[1]:find("TOP") then t = y end
+      if a[1]:find("BOTTOM") then b = y end
+    end
+    return { l, r, t, b }
+  end
+  local a = p[1]
+  local x, y = pt(rect(a[2]), a[3])
+  x, y = x + a[4], y + a[5]
+  local wd, ht = w.w or 0, w.h or 0
+  local l = a[1]:find("LEFT") and x or a[1]:find("RIGHT") and x - wd or x - wd / 2
+  local t = a[1]:find("TOP") and y or a[1]:find("BOTTOM") and y + ht or y + ht / 2
+  return { l, l + wd, t, t - ht }
+end
+-- How much of a frame is seen: its own place cut by every clipping
+-- ancestor, and nothing if it or an ancestor is hidden.
+function seen(w)
+  local r = rect(w)
+  local l, rr, t, b = r[1], r[2], r[3], r[4]
+  local q = w
+  while q do
+    if q.shown == false then return 0, 0 end
+    if q.clips then
+      local c = rect(q)
+      l, rr, t, b = math.max(l, c[1]), math.min(rr, c[2]), math.min(t, c[3]), math.max(b, c[4])
+    end
+    q = q.parent
+  end
+  return math.max(rr - l, 0), math.max(t - b, 0)
+end
+function find(kind, pred)
+  for _, w in ipairs(ALL) do if w.kind == kind and pred(w) then return w end end
+end
+'''
+
+lua = L.LuaRuntime(unpack_returned_tuples=True)
+lua.execute(HEAD)
+lua.execute(CHUNK)
+G = lua.globals()
+fails = []
+n = [0]
+
+def check(what, ok, extra=''):
+    n[0] += 1
+    if not ok:
+        fails.append(what + (': ' + str(extra) if extra else ''))
+    if VERBOSE or not ok:
+        print(('ok   ' if ok else 'FAIL ') + what + ((' (' + str(extra) + ')') if extra and not ok else ''))
+
+def log():
+    t = G.MinimalUIDB['shieldtest']
+    return [t[i] for i in range(1, len(t) + 1)] if t else []
+
+# 1. Off until asked: the delayed start builds nothing.
+for f in list(G.TIMERS.values()):
+    f()
+check('nothing built until asked', G.MeniscusShieldTest is None)
+
+# 2. Asked in a fight: refused, nothing built, not switched on.
+lua.execute('combat = true')
+G.ns.commands.shieldtest()
+check('asked in a fight: nothing built', G.MeniscusShieldTest is None and not G.MinimalUIDB['shieldtestOn'])
+lua.execute('combat = false')
+
+# 3. Asked out of a fight, the buff on.
+G.ns.commands.shieldtest()
+lines = log()
+check('switched on and remembered', G.MinimalUIDB['shieldtestOn'] is True)
+check('built', G.MeniscusShieldTest is not None)
+check('the game refused nothing', not any('REFUSED' in s or 'no such' in s or 'not built' in s for s in lines), lines)
+for want in ('cast button: ok', 'icon: container: ok', 'icon: slot by spell number: ok', 'icon: dressed',
+             'plate: container: ok', 'plate: group by spell number: ok', 'plate: 10 unseen buttons sized',
+             'plate: clip anchored to the container: ok', 'plate: face: ok'):
+    check('record says "%s"' % want, want in lines, lines)
+check('the buff and its number are in the record', any('Lightning Shield' in s and '324' in s for s in lines), lines)
+
+lua.execute('''
+face = find("FontString", function(w) return w.text and w.text:find("missing: click", 1, true) end).parent
+cast = MeniscusShieldTestCast
+icon = MeniscusShieldSeen.slots.selfbuff.button
+''')
+W, H = 170, 22
+
+def state(on):
+    lua.execute('ON = %s game()' % ('324' if on else 'nil'))
+    fw, fh = lua.eval('seen(face)')
+    iw, ih = lua.eval('seen(icon)')
+    return fw, fh, iw, ih
+
+fw, fh, iw, ih = state(True)
+check('buff ON: the plate is clipped away', fw == 0 or fh == 0, (fw, fh))
+cl = lua.eval('rect(face.parent)')
+fr = lua.eval('rect(face)')
+check('buff ON: the clip begins well past the plate (no pixel of it can leak)', cl[1] - fr[2] >= 4, (cl[1], fr[2]))
+check('buff ON: the icon is seen', iw == H and ih == H, (iw, ih))
+fw, fh, iw, ih = state(False)
+check('buff MISSING: the whole plate is seen', fw == W and fh == H, (fw, fh))
+cl = lua.eval('rect(face.parent)')
+fr = lua.eval('rect(face)')
+check('buff MISSING: the clip reaches past every edge of the plate',
+      cl[1] < fr[1] and cl[2] > fr[2] and cl[3] > fr[3] and cl[4] < fr[4], ([cl[i] for i in range(1, 5)], [fr[i] for i in range(1, 5)]))
+check('buff MISSING: the icon is gone', iw == 0 or ih == 0, (iw, ih))
+fw, fh, iw, ih = state(True)
+check('buff back ON: the plate is clipped away again', fw == 0 or fh == 0, (fw, fh))
+
+# another buff's number on you must not count as this one
+lua.execute('ON = 999 game()')
+fw, fh = lua.eval('seen(face)')
+check('another buff on you: the plate is still seen', fw == W and fh == H, (fw, fh))
+
+# The buff turns out to carry a number of its own (another rank, say): out
+# of a fight that is seen and both displays are told; in a fight it is not
+# looked at.
+lua.execute('KNOWN["Lightning Shield"].spellID = 325 ON = 325 combat = true EVENTS.UNIT_AURA.script() game()')
+fw, fh = lua.eval('seen(face)')
+check('a new number, in a fight: not learned (nothing read there)', fw == W and fh == H, (fw, fh))
+lua.execute('combat = false EVENTS.UNIT_AURA.script() game()')
+fw, fh = lua.eval('seen(face)')
+iw, ih = lua.eval('seen(icon)')
+check('a new number, out of a fight: learned, the plate goes', fw == 0 or fh == 0, (fw, fh))
+check('a new number, out of a fight: learned, the icon shows', iw == H and ih == H, (iw, ih))
+check('the record says what was learned', any('learned' in x and '325' in x for x in log()), log())
+check('nothing refused while widening', not any('REFUSED' in x for x in log()), log())
+
+r1 = lua.eval('rect(cast)')
+r2 = lua.eval('rect(face)')
+check('the casting button lies exactly under the plate', [r1[i] for i in range(1, 5)] == [r2[i] for i in range(1, 5)],
+      ([r1[i] for i in range(1, 5)], [r2[i] for i in range(1, 5)]))
+a = G.cast.attr
+check('the casting button casts the buff on you', a['type'] == 'spell' and a['spell'] == 'Lightning Shield' and a['unit'] == 'player')
+check('the plate is over the casting button, the button under it', G.face.level > G.cast.level, (G.face.level, G.cast.level))
+
+# 4. Switched off: hidden; on again: shown, not built twice.
+count = lua.eval('#ALL')
+G.ns.commands.shieldtest()
+check('switched off: hidden', G.MeniscusShieldTest.shown is False and G.MinimalUIDB['shieldtestOn'] is False)
+G.ns.commands.shieldtest()
+check('switched on again: shown, nothing made twice', G.MeniscusShieldTest.shown is True and lua.eval('#ALL') == count)
+
+print('%d checks, %d failed' % (n[0], len(fails)))
+sys.exit(1 if fails else 0)

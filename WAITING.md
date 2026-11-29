@@ -2,13 +2,13 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-28, version 0.1.778.
+Last updated: 2026-11-29, version 0.1.779.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
-| 53 | Lightning Shield in a fight: a decision (all three records read and removed, 0.1.778) | Say which | Every way of asking about a buff is refused in a fight. Known: when you cast the shield, and that SOME buff ended, never which. Offer it on that guess (wrong when another buff ends, a totem buff say), or leave it out of fights? |
+| 53 | A self buff missing in a fight, shown by the game (test, 0.1.779; replaces "guess or leave out") | `/reload`, type `/men shieldtest` once. Below the middle of the screen: a caption, a small icon, a dark plate. Out of a fight: right-click Lightning Shield off, then click the plate. Then the same in a fight. `/reload` after | Icon there only while the shield is on; plate there only while it is missing; a click on the plate casts it. In a fight as well as out of one. I read `shieldtest` (what the game accepted). If both work, it becomes the real pill |
 | 52 | Attribute tooltips complete (0.1.773) | `/reload`, mouse over each attribute on the character window | Agility: crit and dodge; Intellect: spell crit; Spirit: regen. Do the figures match the game's own sheet? |
 | 51 | Buff tooltips: none empty, all above (0.1.768) | `/reload`, mouse over Find Herbs, the totem's buff, a timed buff, a debuff | Each has its words and sits above the icons. If one still hangs below, say which; I read `tiperr` |
 | 50 | Weapon enchant offered in a fight (0.1.766) | Start a fight without Rockbiter (click it off first), or let it run out in one | The pill is there during the fight offering Rockbiter; click casts it; the pill goes; nothing odd about the pill after the fight |
