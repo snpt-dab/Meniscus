@@ -1715,10 +1715,6 @@ function QB:OnInit(db)
         if e == "GROUP_ROSTER_UPDATE" then wipe(bounced); wipe(skipUntil) end
         if e == "ENCOUNTER_START" then inEncounter = true end
         if e == "ENCOUNTER_END" or e == "PLAYER_ENTERING_WORLD" then inEncounter = false end
-        if e == "PLAYER_REGEN_DISABLED" then
-            C_Timer.After(4, function() pcall(QB.ShieldNote, "4s") end)
-            C_Timer.After(12, function() pcall(QB.ShieldNote, "12s") end)
-        end
         if e == "PLAYER_REGEN_DISABLED" or e == "ENCOUNTER_START" then
             -- step aside before combat lockdown (can't retarget mid-fight);
             -- or stay, set up for the weapon enchant (see fightArmed)
@@ -1764,173 +1760,21 @@ function QB:OnInit(db)
     end)
 end
 
--- (0.1.774-775, reported: Lightning Shield is not offered in a fight. It
--- never was: only the weapon enchant is, see fightArmed. Read so far: the
--- game marks the shield "contextually secret", and in a fight asking for it
--- by name or by spell answers nothing whether it is on or not (record of
--- 0.1.774), as its documentation says. Three ways are left that do not ask
--- for it by name, and this record tries all of them in one go:
---   1. by the buff's own id, noted before the fight (our aura rows do this)
---   2. what the UNIT_AURA event hands over (ids gone, ids new)
---   3. your own cast, as UNIT_SPELLCAST_SUCCEEDED tells it
--- plus what the game's own buff frame holds. The last 40 lines are kept in
--- MinimalUIDB.shieldfight. To be read, then removed.)
-do
-    local known = {}   -- [spell name] = the buff's id as last seen out of a fight
-    local lines = 0
-    local function say(v)
-        if secret(v) then return "SECRET" end
-        return tostring(v)
-    end
-    local function put(text)
-        if not MinimalUIDB then return end
-        local log = MinimalUIDB.shieldfight
-        if type(log) ~= "table" then log = {}; MinimalUIDB.shieldfight = log end
-        log[#log + 1] = date("%H:%M:%S") .. " v" .. tostring(ns.version) .. " | " .. text
-        while #log > 40 do table.remove(log, 1) end
-    end
-    local function names()
-        local out, seen = {}, {}
-        local _, cls = UnitClass("player")
-        for _, buff in ipairs(CLASS_BUFFS[cls] or {}) do
-            if not buff.imbue then
-                for _, n in ipairs(namesOf(buff)) do
-                    if type(n) == "string" and not seen[n] then seen[n] = true; out[#out + 1] = n end
-                end
-            end
-        end
-        return out
-    end
-    -- out of a fight: which of your buffs are on, and their ids
-    local function learn()
-        if InCombatLockdown() then return end
-        wipe(known)
-        for _, n in ipairs(names()) do
-            local ok, a = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", n, "HELPFUL")
-            if ok and type(a) == "table" and not secret(a) then
-                local id = a.auraInstanceID
-                if type(id) == "number" and not secret(id) then known[n] = id end
-            end
-        end
-    end
-    local function byId(tag)
-        local parts = { tag }
-        local any = false
-        for n, id in pairs(known) do
-            any = true
-            local ok, a = pcall(C_UnitAuras.GetAuraDataByAuraInstanceID, "player", id)
-            local t = n .. " #" .. id .. ": ok " .. tostring(ok) .. " "
-            if not ok then
-                t = t .. say(a)
-            elseif secret(a) then
-                t = t .. "SECRET"
-            elseif a == nil then
-                t = t .. "nil (gone)"
-            else
-                t = t .. type(a)
-                if type(a) == "table" then
-                    t = t .. " name " .. say(a.name) .. " n " .. say(a.applications) .. " exp " .. say(a.expirationTime)
-                end
-            end
-            parts[#parts + 1] = t
-        end
-        if not any then parts[#parts + 1] = "no shield was on before the fight" end
-        -- the game's own buff frame: how many buttons it shows, and their ids
-        local bf = _G.BuffFrame
-        if bf and type(bf.auraFrames) == "table" then
-            local shownN, ids = 0, {}
-            for _, f in ipairs(bf.auraFrames) do
-                if f.IsShown and f:IsShown() then
-                    shownN = shownN + 1
-                    local info = rawget(f, "buttonInfo")
-                    local id = type(info) == "table" and info.auraInstanceID or rawget(f, "auraInstanceID")
-                    ids[#ids + 1] = say(id)
-                end
-            end
-            parts[#parts + 1] = "game frame shows " .. shownN .. " ids " .. table.concat(ids, ",")
-        end
-        put(table.concat(parts, " | "))
-    end
-    function QB.ShieldNote(tag)
-        if not InCombatLockdown() then return end
-        byId(tag or "look")
-    end
-    local ev = CreateFrame("Frame")
-    ev:RegisterEvent("PLAYER_REGEN_DISABLED")
-    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-    ev:RegisterUnitEvent("UNIT_AURA", "player")
-    ev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
-    ev:SetScript("OnEvent", function(_, e, unit, a2, a3)
-        pcall(function()
-            if e == "PLAYER_REGEN_DISABLED" then
-                lines = 0
-                local t = {}
-                for n, id in pairs(known) do t[#t + 1] = n .. " #" .. id end
-                put("FIGHT BEGINS, on before it: " .. (#t > 0 and table.concat(t, ", ") or "none"))
-                return
-            end
-            if e == "PLAYER_REGEN_ENABLED" then
-                put("fight over")
-                C_Timer.After(1, learn)
-                return
-            end
-            if not InCombatLockdown() then
-                if e == "UNIT_AURA" then learn() end
-                return
-            end
-            if lines >= 14 then return end
-            lines = lines + 1
-            if e == "UNIT_SPELLCAST_SUCCEEDED" then
-                -- (unit, castGUID, spellID)
-                local t = "CAST id " .. say(a3)
-                if not secret(a3) and type(a3) == "number" then
-                    local okN, nm = pcall(C_Spell.GetSpellName, a3)
-                    t = t .. " name " .. say(okN and nm)
-                end
-                put(t)
-                return
-            end
-            -- UNIT_AURA: (unit, updateInfo)
-            local info = a2
-            local t = "AURA EVENT"
-            if secret(info) then
-                t = t .. " info SECRET"
-            elseif type(info) ~= "table" then
-                t = t .. " info " .. type(info)
-            else
-                t = t .. " full " .. say(info.isFullUpdate)
-                local function list(key, pick)
-                    local l = info[key]
-                    if secret(l) then return " " .. key .. " SECRET" end
-                    if type(l) ~= "table" then return " " .. key .. " -" end
-                    local o = {}
-                    for i, v in ipairs(l) do
-                        if i > 6 then break end
-                        o[#o + 1] = pick(v)
-                    end
-                    return " " .. key .. " [" .. table.concat(o, ",") .. "]"
-                end
-                local function idOf(v)
-                    if secret(v) then return "SECRET" end
-                    for n, id in pairs(known) do
-                        if v == id then return tostring(v) .. "=" .. n end
-                    end
-                    return tostring(v)
-                end
-                t = t .. list("removedAuraInstanceIDs", idOf)
-                t = t .. list("updatedAuraInstanceIDs", idOf)
-                t = t .. list("addedAuras", function(v)
-                    if secret(v) then return "SECRET" end
-                    if type(v) ~= "table" then return type(v) end
-                    return "id " .. say(v.auraInstanceID) .. " name " .. say(v.name) .. " sid " .. say(v.spellId)
-                end)
-            end
-            put(t)
-            byId("after it")
-        end)
-    end)
-    C_Timer.After(8, learn)
-end
+-- LIGHTNING SHIELD IN A FIGHT (asked 0.1.774; measured, records since
+-- removed). Only the weapon enchant is offered in a fight, see fightArmed.
+-- What the game tells an addon about a shield there, read from two records
+-- (0.1.774 and 0.1.775, the shield clicked off and cast again mid-fight):
+--   * by name or by spell: nothing, whether it is on or not
+--   * by the buff's own id noted before the fight: an error ("Auras
+--     cannot be accessed when secret while tainted")
+--   * the UNIT_AURA event: every id and every aura in it is secret. Only
+--     WHICH lists it carries can be seen (removed / updated / added), so
+--     "some buff ended" is known, never which
+--   * the game's buff frame: how many buttons show, their ids secret
+--   * your own cast: UNIT_SPELLCAST_SUCCEEDED gives the spell id in the
+--     clear (324, Lightning Shield)
+-- So in a fight the shield's start can be known for sure (it was on before
+-- the fight, or you cast it), its end only guessed ("a buff ended").
 
 -- /men quickbuff : what it would cast now and why nothing shows.
 ns.commands.quickbuff = function()
