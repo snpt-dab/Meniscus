@@ -439,6 +439,10 @@ do
                 cb:HookScript("OnLeave", function() x:SetTextColor(unpack(T.textDim or { 0.6, 0.6, 0.6 })) end)
             end
             pcall(fr.SetClampedToScreen, fr, true)
+            -- (0.1.792, seen: the row opened UNDER the Quick Buff pills, which
+            -- stand on the same height above the panel. An open list goes
+            -- on top of them.)
+            pcall(fr.SetFrameStrata, fr, "DIALOG")
         end
         local n = 0
         for _, b in ipairs(fr.buttons or {}) do

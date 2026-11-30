@@ -2,15 +2,15 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-29, version 0.1.791.
+Last updated: 2026-11-29, version 0.1.792.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
-| 59 | Totem list as a row (0.1.791) | `/reload` on the shaman, open a slot's list (the small arrow over a totem), pick one; open again and close with the x; once in a fight | A row of round icons on a dark plate just above the slot, no green art, clear of the party frames; picking a totem and the x both work; `/reload` after if anything looks off (I read `totemListErr`). A screenshot helps |
+| 59 | Totem list as a row (0.1.791), on top of the Quick Buff pills (0.1.792) | `/reload` on the shaman, open a slot's list with a pill showing, pick one; open again and close with the x; once in a fight | The row above the slot, over the pills and not under them; picking and the x work. Or did you mean the totem BAR itself lies under the pills? A screenshot settles it |
 | 58 | "Action blocked" in a dungeon (scan added 0.1.788) | `/reload`, play as usual with fights (a dungeon is best); after any fight, `/reload` once more. No need to wait for the popup | The record shows the game refusing to re-place its totem bar (207 times), to show second-row bar buttons under the mouse, and to set a gamepad bar button, all blamed on us, but no "forbidden" entry, which is what the Disable / Ignore popup is. At the first refusal the addon now lists which of the game's values carry our mark; I read `taintscan` and `errors`. Also: what stopped working until you reloaded? |
-| 57 | Comparison card emblems blinking, auction house only (0.1.791, from the watch: the card was filled twice, the second time by a road we did not follow; each line is now marked as the game writes it) | `/reload`, auction house, point at gear and hold still, `/reload` after | Steady now? Emblems level with the words? The watch runs once more; I read `cmptrace` if it still blinks |
+| 57 | Comparison card emblems blinking, auction house only (0.1.792: the emblem stands after the words and the words are left alone) | `/reload`, auction house, point at gear and hold still | Steady now? Emblem after the word, level with it? If it still blinks, `/reload` and I read `cmptrace` |
 | 56 | Group leader mark (0.1.785) | `/reload`, be in a party; if you can, pass the lead to someone | A small gold crown on top of the leader's portrait (you or a party member), moving when the lead is passed, gone when you leave the group. Size and place right? |
 | 55 | Early warning in a fight: a trial of a game-drawn timer (0.1.784) | `/reload`, type `/men lowtest 0.9`, cast Lightning Shield, wait about a minute, out of a fight and in one; recast; `/reload` after | Below the middle of the screen: about a minute after the cast a plate "running low" wipes in from the left over a few seconds, and goes when the shield is recast or gone. I read `lowtest`. If it works, the in-fight pill gets the same early warning as out of a fight |
 | 54 | Pill and party no longer collide (0.1.780) | `/reload` on the shaman, in a party, with a buff being offered | The pill sits between the character panel and the lowest party member, clear of both |

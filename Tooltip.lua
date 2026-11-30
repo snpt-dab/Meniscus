@@ -338,17 +338,19 @@ end
 -- the sell price, a picture of its own, never blinked. So on those lines the
 -- emblem is now a picture of its own too, standing in a gap of spaces at
 -- the line's start; it stays up while the game rewrites the words.)
-local PAD = "      "
+-- (0.1.792, from the second watch: after our marking the card is cleared
+-- and filled ONCE MORE with none of the game's Lua line-writers called (the
+-- comparison is also driven from the game's own side, says its code), so
+-- no hook of ours sees that fill, and the words are plain for one drawn
+-- frame, five times a second. So the words are left alone altogether: no
+-- gap is written into them. The emblem stands AFTER the line's words, a
+-- picture hung on the line's right end, and is never taken down while the
+-- card is rewritten: only when a later look finds the line gone.)
 local function deltaMark(tip, i, fs, file, r, g, b)
     local pool = tip.__menMarks
     if not pool then
         pool = {}
         tip.__menMarks = pool
-        local function away() for _, t in pairs(pool) do t:Hide() end end
-        tip:HookScript("OnHide", away)
-        -- (cleared: the lines are gone, and so their emblems; a refill puts
-        -- them back before anything is drawn)
-        pcall(tip.HookScript, tip, "OnTooltipCleared", away)
     end
     local t = pool[i]
     if not t then
@@ -357,7 +359,7 @@ local function deltaMark(tip, i, fs, file, r, g, b)
         pool[i] = t
     end
     t:ClearAllPoints()
-    t:SetPoint("LEFT", fs, "LEFT", 0, -1)
+    t:SetPoint("LEFT", fs, "RIGHT", 5, -1)
     t:SetTexture(file)
     t:SetVertexColor(r, g, b, 1)
     t:Show()
@@ -384,7 +386,6 @@ local function markDeltaLine(tip, text)
     local now = fs and fs:GetText()
     if type(now) ~= "string" or issecretvalue(now) or now ~= text then return end
     deltaMark(tip, i, fs, file, r, g, b)
-    fs:SetText(PAD .. text)
 end
 local function markStats(tip)
     -- (off unless asked for: words by default. 0.1.739, asked for: the
@@ -412,18 +413,12 @@ local function markStats(tip)
                 end
             elseif not all then
                 if delta then
-                    local padded = text:sub(1, #PAD) == PAD
-                    local bare = padded and text:sub(#PAD + 1) or text
-                    local plain = bare:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                    local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
                     local stat = plain:match("^[+-]?[%d,%.]+%s+(.+)$")
                     local file, r, g, b
                     if stat and ns.StatMarkParts then file, r, g, b = ns.StatMarkParts(stat) end
                     if file then
                         deltaMark(tip, i, fs, file, r, g, b)
-                        if not padded then
-                            fs:SetText(PAD .. text)
-                            changed = true
-                        end
                     end
                 end
             else
@@ -643,7 +638,7 @@ function TT:OnInit(db)
             local up = 0
             for _, t in pairs(tip.__menMarks or {}) do if t:IsShown() then up = up + 1 end end
             return (tip:IsShown() and "card up" or "card DOWN") .. " | lines " .. n
-                .. " | last line " .. ((type(text) == "string" and text:sub(1, 6) == "      ") and "gapped" or "PLAIN")
+                .. " | last line " .. tostring(type(text) == "string" and #text)
                 .. " | emblems up " .. up
                 .. " | alpha " .. string.format("%.2f", tip:GetAlpha() or -1)
         end
