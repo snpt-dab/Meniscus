@@ -2,12 +2,13 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-29, version 0.1.786.
+Last updated: 2026-11-29, version 0.1.787.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
+| 58 | The dungeon error you had to ignore and reload from (0.1.787) | Tell me what the message said (a red script error, or "blocked from an action" with Disable / Ignore) and what stopped working until the reload | The record holds one Lua error (Quick Buff dimming, fixed 0.1.787) and blocked actions blamed on us: the game re-placing the totem bar's own frame in a fight (207 times), second-row bar buttons on mouse-over, a gamepad bar button. Which of them you saw decides what is dug into next |
 | 57 | Comparison card emblems blinking (0.1.786) | `/reload`, point at a piece of gear that compares with one you wear, hold still | The emblems on the gain and loss lines stay steady, no blink every half second |
 | 56 | Group leader mark (0.1.785) | `/reload`, be in a party; if you can, pass the lead to someone | A small gold crown on top of the leader's portrait (you or a party member), moving when the lead is passed, gone when you leave the group. Size and place right? |
 | 55 | Early warning in a fight: a trial of a game-drawn timer (0.1.784) | `/reload`, type `/men lowtest 0.9`, cast Lightning Shield, wait about a minute, out of a fight and in one; recast; `/reload` after | Below the middle of the screen: about a minute after the cast a plate "running low" wipes in from the left over a few seconds, and goes when the shield is recast or gone. I read `lowtest`. If it works, the in-fight pill gets the same early warning as out of a fight |

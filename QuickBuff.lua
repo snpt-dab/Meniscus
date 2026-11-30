@@ -90,6 +90,10 @@ local CASTER_BLESSINGS = { "Blessing of Wisdom", "Blessing of Might" }
 
 -- ── Helpers ───────────────────────────────────────────────────────────────
 local function secret(v) return issecretvalue ~= nil and issecretvalue(v) end -- never compare v itself
+-- (0.1.787, in the error record: "attempt to call a nil value" where the
+-- pill dims for lack of power. mapUp was written further down than its
+-- first user, so that user saw nothing by the name. Named here, filled below.)
+local mapUp
 local function isTrue(v) return not secret(v) and v == true end
 local function isFalse(v) return not secret(v) and v == false end
 
@@ -1041,7 +1045,7 @@ local fightArmed = false
 -- open the pill stands down, as if there were nothing to offer, and comes
 -- back as the map closes. In a fight it can't be hidden (a casting button):
 -- it is made unseen there, and hidden properly when the fight ends.
-local function mapUp()
+function mapUp()
     local wm = _G.WorldMapFrame
     return wm and wm.IsShown and wm:IsShown() and true or false
 end
