@@ -645,6 +645,65 @@ function TT:OnInit(db)
     do
         local log, frame, untilT, last
         local watcher = CreateFrame("Frame")
+        -- (0.1.794) WHAT OUTLIVES THE REFILL WE CAN'T SEE. The emblem stood
+        -- in FRONT of the words until 0.1.791 and went after them only
+        -- because a gap written into the words is wiped by that refill. Two
+        -- other ways to the front leave the words alone: move the line (the
+        -- first gain or loss line carries the ones under it), or hide the
+        -- line and draw emblem and words ourselves. Each stands or falls on
+        -- one thing the source can't say: does a line's PLACE, or its
+        -- OPACITY, survive the refill? So during the watch, once, the card's
+        -- last line is moved a hundredth of a pixel and set to 0.99 opacity
+        -- (neither can be seen), and both are read at every drawn frame and
+        -- every clearing. Put back when the watch ends.
+        local probeFs, probeBase
+        local function nameOf(o)
+            local ok, n = pcall(function() return o and o.GetName and o:GetName() end)
+            return tostring(ok and n or o)
+        end
+        local function probeRead()
+            if not probeFs then return "" end
+            local a = probeFs:GetAlpha()
+            local _, _, _, x = probeFs:GetPoint(1)
+            return string.format(" | probe opacity %.2f moved %.2f", a, x - probeBase[4])
+        end
+        local function probeSet()
+            if probeFs or not log then return end
+            local tip = _G.ShoppingTooltip1
+            local n = tip:NumLines() or 0
+            local fs = _G["ShoppingTooltip1TextLeft" .. n]
+            if not fs or n < 3 then return end
+            local np = fs:GetNumPoints()
+            local p, rel, rp, x, y = fs:GetPoint(1)
+            if type(x) ~= "number" or issecretvalue(x) or type(y) ~= "number" or issecretvalue(y) then
+                say("probe: the line's place can't be read")
+                return
+            end
+            local all = ""
+            for k = 1, np do
+                local p2, rel2, rp2, x2, y2 = fs:GetPoint(k)
+                all = all .. string.format(" [%s -> %s %s %.2f %.2f]", tostring(p2), nameOf(rel2), tostring(rp2), x2, y2)
+            end
+            probeBase = { p, rel, rp, x, y }
+            probeFs = fs
+            fs:SetAlpha(0.99)
+            fs:SetPoint(p, rel, rp, x + 0.01, y)
+            say(string.format("probe set on line %d of %d: points%s; line width %.1f, words %.1f, card %.1f; reads back%s",
+                n, n, all, fs:GetWidth() or -1, fs:GetStringWidth() or -1, tip:GetWidth() or -1, probeRead()))
+        end
+        local function probeEnd()
+            if not probeFs then return end
+            local fs, base = probeFs, probeBase
+            say("probe at the end:" .. probeRead())
+            pcall(fs.SetAlpha, fs, 1)
+            pcall(function()
+                local p, _, _, x = fs:GetPoint(1)
+                if p == base[1] and math.abs(x - base[4] - 0.01) < 0.005 then
+                    fs:SetPoint(base[1], base[2], base[3], base[4], base[5])
+                end
+            end)
+            probeFs = nil
+        end
         local function state()
             local tip = _G.ShoppingTooltip1
             local n = tip:NumLines() or 0
@@ -656,6 +715,7 @@ function TT:OnInit(db)
                 .. " | last line " .. tostring(type(text) == "string" and #text)
                 .. " | emblems up " .. up
                 .. " | alpha " .. string.format("%.2f", tip:GetAlpha() or -1)
+                .. select(2, pcall(probeRead))
         end
         local function say(s)
             if log and #log < 400 then log[#log + 1] = string.format("f%d %.3f %s", frame, GetTime(), s) end
@@ -666,6 +726,10 @@ function TT:OnInit(db)
             MinimalUIDB.cmptrace = log
             frame, untilT, last = 0, GetTime() + 3, nil
             TT.trace = say
+            TT.traceProbe = function()
+                local ok, e = pcall(probeSet)
+                if not ok then say("probe FAILED: " .. tostring(e)) end
+            end
             watcher:SetScript("OnUpdate", function()
                 frame = frame + 1
                 local ok, s = pcall(state)
@@ -674,6 +738,8 @@ function TT:OnInit(db)
                 if GetTime() > untilT then
                     watcher:SetScript("OnUpdate", nil)
                     TT.trace = nil
+                    TT.traceProbe = nil
+                    pcall(probeEnd)
                     say("end of the watch, " .. frame .. " frames")
                 end
             end)
@@ -686,7 +752,9 @@ function TT:OnInit(db)
                 if TT.trace then TT.trace("card: shown") end
             end)
             st:HookScript("OnHide", function() if TT.trace then TT.trace("card: hidden") end end)
-            pcall(st.HookScript, st, "OnTooltipCleared", function() if TT.trace then TT.trace("card: cleared") end end)
+            pcall(st.HookScript, st, "OnTooltipCleared", function()
+                if TT.trace then TT.trace("card: cleared" .. select(2, pcall(probeRead))) end
+            end)
         end
         GameTooltip:HookScript("OnShow", function() if TT.trace then TT.trace("main tooltip: shown") end end)
         GameTooltip:HookScript("OnHide", function() if TT.trace then TT.trace("main tooltip: hidden") end end)
@@ -709,6 +777,8 @@ function TT:OnInit(db)
                     -- (the card is whole here, so this look may sweep)
                     local okM, did = pcall(markStats, tip, true)
                     if TT.trace then TT.trace(name .. " refill: marked=" .. tostring(okM and did) .. " shown=" .. tostring(tip:IsShown())) end
+                    -- (0.1.794: the card is whole: the unseen measurement goes on its last line)
+                    if name == "ShoppingTooltip1" and TT.traceProbe then TT.traceProbe() end
                     if okM and did and tip:IsShown() then
                         tip.__menMarking = true
                         pcall(tip.Show, tip)
