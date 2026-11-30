@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [791] = {
+        "Totem bar: the list of totems for a slot now opens as a row of round icons on a dark plate above the slot, with a small x at its end to close it. It was a tall green column that stood over the party frames.",
+        "Item comparison in the auction house: the stat emblems under \"If you replace this item\" should now hold steady.",
+    },
     [789] = {
         "Item comparison: the stat emblems under \"If you replace this item\" are drawn a different way, so they should hold steady, in the auction house too.",
     },

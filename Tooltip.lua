@@ -344,7 +344,11 @@ local function deltaMark(tip, i, fs, file, r, g, b)
     if not pool then
         pool = {}
         tip.__menMarks = pool
-        tip:HookScript("OnHide", function() for _, t in pairs(pool) do t:Hide() end end)
+        local function away() for _, t in pairs(pool) do t:Hide() end end
+        tip:HookScript("OnHide", away)
+        -- (cleared: the lines are gone, and so their emblems; a refill puts
+        -- them back before anything is drawn)
+        pcall(tip.HookScript, tip, "OnTooltipCleared", away)
     end
     local t = pool[i]
     if not t then
@@ -358,6 +362,29 @@ local function deltaMark(tip, i, fs, file, r, g, b)
     t:SetVertexColor(r, g, b, 1)
     t:Show()
     t.used = true
+end
+-- (0.1.791, from the watch of 0.1.790 in the auction house: five times a
+-- second the card is filled, marked by us, then CLEARED AND FILLED AGAIN by
+-- a road that does not pass the refill we follow, and is drawn once with
+-- plain lines before the late road marks it. Whatever road fills the card,
+-- each gain or loss line is written by the game's GameTooltip_AddHighlightLine:
+-- that is followed now, and the line marked the moment it is written.)
+local function markDeltaLine(tip, text)
+    if TT.db and TT.db.statMarks == true then return end -- (emblems for words: markStats' own way)
+    local name = tip and tip.GetName and tip:GetName()
+    if type(name) ~= "string" or not name:find("^ShoppingTooltip") then return end
+    if type(text) ~= "string" or issecretvalue(text) then return end
+    local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local stat = plain:match("^[+-][%d,%.]+%s+(.+)$")
+    if not stat or not ns.StatMarkParts then return end
+    local file, r, g, b = ns.StatMarkParts(stat)
+    if not file then return end
+    local i = tip:NumLines() or 0
+    local fs = _G[name .. "TextLeft" .. i]
+    local now = fs and fs:GetText()
+    if type(now) ~= "string" or issecretvalue(now) or now ~= text then return end
+    deltaMark(tip, i, fs, file, r, g, b)
+    fs:SetText(PAD .. text)
 end
 local function markStats(tip)
     -- (off unless asked for: words by default. 0.1.739, asked for: the
@@ -577,7 +604,7 @@ function TT:OnInit(db)
                     C_Timer.After(0, function()
                         if not self:IsShown() then return end
                         local okM, did = pcall(markStats, self)
-                        if TT.trace then TT.trace(name .. " late road: marked=" .. tostring(okM and did)) end
+                        if TT.trace then TT.trace(name .. " late road: marked=" .. tostring(did) .. (okM and "" or " FAILED")) end
                         if okM and did then
                             self.__menMarking = true
                             pcall(self.Show, self)
@@ -653,6 +680,12 @@ function TT:OnInit(db)
         end
         GameTooltip:HookScript("OnShow", function() if TT.trace then TT.trace("main tooltip: shown") end end)
         GameTooltip:HookScript("OnHide", function() if TT.trace then TT.trace("main tooltip: hidden") end end)
+    end
+    if type(GameTooltip_AddHighlightLine) == "function" then
+        hooksecurefunc("GameTooltip_AddHighlightLine", function(tip, text)
+            local ok, e = pcall(markDeltaLine, tip, text)
+            if TT.trace then TT.trace("line written: " .. (ok and "looked at" or ("FAILED " .. tostring(e)))) end
+        end)
     end
     if type(TooltipComparisonManager) == "table" and type(TooltipComparisonManager.RefreshItems) == "function" then
         pcall(hooksecurefunc, TooltipComparisonManager, "RefreshItems", function()

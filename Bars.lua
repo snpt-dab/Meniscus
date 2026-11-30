@@ -376,6 +376,101 @@ end
 -- then ours, so its later layout lands here as well.)
 local TOTEM_KIDS = { "MultiCastSummonSpellButton", "MultiCastRecallSpellButton",
                      "MultiCastSlotButton1", "MultiCastSlotButton2", "MultiCastSlotButton3", "MultiCastSlotButton4" }
+-- THE TOTEM LIST, SIDEWAYS (0.1.791, asked with a screenshot: the game's
+-- list of totems for a slot stood as a tall green column over the party
+-- frames). Read in the game's code (MultiCastActionBarFrame.lua): the list
+-- is one plain frame, MultiCastFlyoutFrame, filled and placed by
+-- MultiCastFlyoutFrame_ToggleFlyout each time it opens: its buttons are
+-- stacked upwards once, when made, and its height set. After each opening
+-- the buttons are laid in a row on a dark plate above the slot, each icon
+-- round, the game's green art unseen. The close button stays (the game
+-- has no other way to shut the list without choosing): a small cross at
+-- the row's right end. Nothing of the game's is written to, only placed.
+do
+    local SIZE, GAP, PADX, H = 24, 5, 7, 34
+    local CIRCLE = "Interface/AddOns/Meniscus/Media/circle.tga"
+    local dressed = setmetatable({}, { __mode = "k" })
+    local plate
+    local function dress(b)
+        if dressed[b] then return end
+        dressed[b] = true
+        local m = b:CreateMaskTexture()
+        m:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        m:SetAllPoints(b)
+        if b.icon then b.icon:AddMaskTexture(m) end
+        local ringMask = b:CreateMaskTexture()
+        ringMask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        ringMask:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
+        ringMask:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+        local ring = b:CreateTexture(nil, "BACKGROUND", nil, -2)
+        ring:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
+        ring:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+        ring:SetColorTexture(unpack(T.border))
+        ring:AddMaskTexture(ringMask)
+        local hl = b.GetHighlightTexture and b:GetHighlightTexture()
+        if hl then hl:AddMaskTexture(m) end
+    end
+    local function lay(fr, _, slot)
+        if not fr or not fr.IsShown or not fr:IsShown() then return end
+        if Bars.db and Bars.db.totemListRow == false then return end
+        if not plate then
+            plate = true
+            if fr.top then fr.top:SetAlpha(0) end
+            if fr.middle then fr.middle:SetAlpha(0) end
+            local edge = fr:CreateTexture(nil, "BACKGROUND", nil, -8)
+            edge:SetAllPoints(fr)
+            edge:SetColorTexture(unpack(T.border))
+            local fill = fr:CreateTexture(nil, "BACKGROUND", nil, -7)
+            fill:SetPoint("TOPLEFT", fr, "TOPLEFT", 1, -1)
+            fill:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -1, 1)
+            fill:SetColorTexture(0.06, 0.06, 0.07, 0.96)
+            local cb = _G.MultiCastFlyoutFrameCloseButton
+            if cb then
+                local nt = cb.GetNormalTexture and cb:GetNormalTexture()
+                if nt then nt:SetAlpha(0) end
+                local ht = cb.GetHighlightTexture and cb:GetHighlightTexture()
+                if ht then ht:SetAlpha(0) end
+                local x = cb:CreateFontString(nil, "OVERLAY")
+                ns:SetFont(x, 13, "")
+                x:SetPoint("CENTER", 0, 0)
+                x:SetText("x")
+                x:SetTextColor(unpack(T.textDim or { 0.6, 0.6, 0.6 }))
+                cb:HookScript("OnEnter", function() x:SetTextColor(1, 1, 1) end)
+                cb:HookScript("OnLeave", function() x:SetTextColor(unpack(T.textDim or { 0.6, 0.6, 0.6 })) end)
+            end
+            pcall(fr.SetClampedToScreen, fr, true)
+        end
+        local n = 0
+        for _, b in ipairs(fr.buttons or {}) do
+            if b:IsShown() then
+                n = n + 1
+                dress(b)
+                b:ClearAllPoints()
+                b:SetPoint("LEFT", fr, "LEFT", PADX + (n - 1) * (SIZE + GAP), 0)
+            end
+        end
+        local cb = _G.MultiCastFlyoutFrameCloseButton
+        local tail = 0
+        if cb then
+            cb:ClearAllPoints()
+            cb:SetSize(16, 16)
+            cb:SetPoint("RIGHT", fr, "RIGHT", -PADX + 2, 0)
+            tail = 16 + GAP
+        end
+        fr:SetSize(PADX * 2 + n * SIZE + math.max(0, n - 1) * GAP + tail, H)
+        if slot then
+            fr:ClearAllPoints()
+            fr:SetPoint("BOTTOM", slot, "TOP", 0, 5)
+        end
+    end
+    if type(_G.MultiCastFlyoutFrame_ToggleFlyout) == "function" then
+        hooksecurefunc("MultiCastFlyoutFrame_ToggleFlyout", function(fr, kind, slot)
+            local ok, err = pcall(lay, fr, kind, slot)
+            if not ok and MinimalUIDB then MinimalUIDB.totemListErr = tostring(err) end
+        end)
+    end
+end
+
 function Bars:SeatTotems()
     local tb = _G.MultiCastActionBarFrame
     if not tb or InCombatLockdown() then return end
