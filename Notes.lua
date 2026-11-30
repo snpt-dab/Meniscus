@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [788] = {
+        "Item comparison in the auction house: the stat emblems no longer blink there either.",
+    },
     [787] = {
         "Quick Buff: fixed an error that came up when the pill should have dimmed because you lacked the mana for the buff. It dims again.",
     },

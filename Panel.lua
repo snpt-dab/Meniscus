@@ -1532,6 +1532,7 @@ ns.commands.help = function()
         "/men bestiary export  set your records down for sharing (then Share Bestiary.bat)",
         "/men bestiary hp <number>  your target's full health, as its frame shows it (replaces the estimate)",
         "/men notes [all]  what changed in the last ten versions (all: every version with notes)",
+        "/men taintscan  lists which of the game's bar values carry this addon's mark (for the 'action blocked' reports); /reload after",
         "/men anchorflag old | new  whether the game's Edit Mode flag is taken down after our own moves of its frames (says what happened)",
         "/men lowtest [share | off]  a trial: a plate while your first self buff is on with little time left (share: 0.9 shows it once a tenth has gone)",
         "/men poll old | new  the game's own signals for menus and group range, beside our looking (says how often each spoke)",

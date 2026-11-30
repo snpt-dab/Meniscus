@@ -381,6 +381,90 @@ do
         C_Timer.After(5, function() note("no Edit Mode manager, or no way to ask whose a field is: nothing done") end)
     end
 end
+-- WHAT OF THE GAME'S CARRIES OUR MARK (0.1.788, /men taintscan).
+-- In the record of 2026-11-29: the game refused, in fights, to re-place its
+-- totem bar (207 times, from the pet bar's own update), to show second-row
+-- bar buttons under the mouse, and to set an attribute on a gamepad bar
+-- button, each blamed on this addon. The anchor flag above is not it (its
+-- count says the game raised every one). Those are the game's own paths,
+-- so each of them READ something we wrote; the stacks don't say what.
+-- issecurevariable(table, key) does. This lists every field of the bars,
+-- their buttons and the Edit Mode manager, and every global, that is not
+-- the game's own. Run once at the first refusal of a session (the state
+-- as it then is) and on the command. Record: MinimalUIDB.taintscan.
+do
+    local done
+    local function scan(why)
+        if not MinimalUIDB or type(issecurevariable) ~= "function" then return end
+        local out = { "v" .. tostring(ns.version) .. " " .. date("%H:%M:%S") .. " " .. tostring(why)
+            .. (InCombatLockdown() and " (in a fight)" or "") }
+        MinimalUIDB.taintscan = out
+        local function add(s) if #out < 600 then out[#out + 1] = s end end
+        local function fields(label, t)
+            if type(t) ~= "table" then return end
+            local n = 0
+            for k in pairs(t) do
+                if type(k) == "string" then
+                    local ok, clean, who = pcall(issecurevariable, t, k)
+                    if ok and not clean then
+                        n = n + 1
+                        if n <= 40 then add(label .. "." .. k .. " <- " .. tostring(who)) end
+                    end
+                end
+            end
+            if n > 40 then add(label .. ": " .. n .. " in all") end
+        end
+        local names = { "PetActionBar", "MultiCastActionBarFrame", "MainActionBar", "MultiBarBottomLeft",
+            "MultiBarBottomRight", "MultiBarLeft", "MultiBarRight", "StanceBar", "EditModeManagerFrame",
+            "EditModeUtil", "TooltipComparisonManager", "ActionBarController", "UIParent",
+            "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "OverrideActionBar",
+            "GamepadMainActionBarFrame", "GamepadActionBarEditFrame",
+            "GamepadMainActionBarFramePageUnitTopCenteredAnchorTopBarActionButton3",
+            "MultiCastSummonSpellButton", "MultiCastRecallSpellButton" }
+        for i = 1, 12 do
+            names[#names + 1] = "ActionButton" .. i
+            names[#names + 1] = "MultiBarBottomLeftButton" .. i
+            names[#names + 1] = "MultiBarBottomRightButton" .. i
+            names[#names + 1] = "MultiCastActionButton" .. i
+        end
+        for i = 1, 10 do
+            names[#names + 1] = "PetActionButton" .. i
+            names[#names + 1] = "StanceButton" .. i
+        end
+        for i = 1, 4 do names[#names + 1] = "MultiCastSlotButton" .. i end
+        for _, nm in ipairs(names) do
+            local t = _G[nm]
+            fields(nm, t)
+            if type(t) == "table" and type(rawget(t, "container")) == "table" then fields(nm .. ".container", t.container) end
+        end
+        -- the globals (ours are named Meniscus... / MinimalUI...: left out)
+        local n = 0
+        for k in pairs(_G) do
+            if type(k) == "string" and not k:find("^Meniscus") and not k:find("^MinimalUI") and not k:find("^SLASH_") then
+                local ok, clean, who = pcall(issecurevariable, k)
+                if ok and not clean and who == ns.name then
+                    n = n + 1
+                    if n <= 150 then add("global " .. k) end
+                end
+            end
+        end
+        add("globals carrying our mark: " .. n)
+    end
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("ADDON_ACTION_BLOCKED")
+    f:SetScript("OnEvent", function(_, _, addon, what)
+        if done then return end
+        done = true
+        pcall(scan, "at the first refusal: " .. tostring(what))
+    end)
+    ns.commands = ns.commands or {}
+    ns.commands.taintscan = function()
+        pcall(scan, "asked")
+        local t = MinimalUIDB and MinimalUIDB.taintscan
+        ns:Print("Scan done: " .. (t and (#t - 1) or 0) .. " lines kept. /reload so they can be read.")
+    end
+end
+
 ns.commands = ns.commands or {}
 ns.commands.anchorflag = function(rest)
     if not MinimalUIDB then return end

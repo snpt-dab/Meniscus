@@ -562,9 +562,13 @@ function TT:OnInit(db)
         pcall(hooksecurefunc, TooltipComparisonManager, "RefreshItems", function()
             for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
                 local tip = _G[name]
-                if tip and tip:IsShown() and not tip.__menMarking then
+                -- (0.1.788: shown or not. In the auction house the card is
+                -- taken down and refilled five times a second, and is not
+                -- yet up again at this point; waiting for "shown" left the
+                -- emblems to the late road, and they went on blinking there.)
+                if tip and not tip.__menMarking then
                     local okM, did = pcall(markStats, tip)
-                    if okM and did then
+                    if okM and did and tip:IsShown() then
                         tip.__menMarking = true
                         pcall(tip.Show, tip)
                         tip.__menMarking = nil
