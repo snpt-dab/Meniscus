@@ -424,7 +424,18 @@ local function itemStats(link)
     return ok and type(t) == "table" and t or nil
 end
 ns.ItemStats = itemStats -- (the inspect window adds up someone's gear with it)
+-- (0.1.796) Stats of ours that go by their WORDS: a school's spell damage
+-- ("+6 Arcane Damage" on a comparison card, seen without an emblem). What
+-- the game calls these stats is not in its source, so nothing is assumed:
+-- any stat whose own label reads like one of these is kept under our name
+-- for it (`canon`), and a line the game wrote is matched by the same words.
+-- English only; in another language they stay in words, as before.
+local STAT_WORDS = {
+    MEN_DAMAGE_HOLY = "Holy Damage", MEN_DAMAGE_FIRE = "Fire Damage", MEN_DAMAGE_NATURE = "Nature Damage",
+    MEN_DAMAGE_FROST = "Frost Damage", MEN_DAMAGE_SHADOW = "Shadow Damage", MEN_DAMAGE_ARCANE = "Arcane Damage",
+}
 local function statLabel(key)
+    if STAT_WORDS[key] then return STAT_WORDS[key] end
     local s = _G[key]
     if type(s) == "string" and s ~= "" then return s end
     return (key:gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""):gsub("_", " "):lower():gsub("^%l", string.upper))
@@ -461,6 +472,16 @@ local STAT_MARK = {
     RESISTANCE5_NAME = { "stat_shadow", SC[32][1], SC[32][2], SC[32][3] },
     RESISTANCE6_NAME = { "stat_arcane", SC[64][1], SC[64][2], SC[64][3] },
     ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = { "stat_guard", 0.62, 0.78, 0.92 },
+    -- (0.1.796: the school's own emblem, SOLID; its resistance is the same
+    -- emblem in OUTLINE. One rule for every school: hollow holds off, solid
+    -- hits. In our own rows an emblem stands in for the stat's name, so the
+    -- two must be told apart by the picture alone. Drawn in dist/icons.py.)
+    MEN_DAMAGE_HOLY = { "stat_holy_dmg", SC[2][1], SC[2][2], SC[2][3] },
+    MEN_DAMAGE_FIRE = { "stat_fire_dmg", SC[4][1], SC[4][2], SC[4][3] },
+    MEN_DAMAGE_NATURE = { "stat_nature_dmg", SC[8][1], SC[8][2], SC[8][3] },
+    MEN_DAMAGE_FROST = { "stat_frost_dmg", SC[16][1], SC[16][2], SC[16][3] },
+    MEN_DAMAGE_SHADOW = { "stat_shadow_dmg", SC[32][1], SC[32][2], SC[32][3] },
+    MEN_DAMAGE_ARCANE = { "stat_arcane_dmg", SC[64][1], SC[64][2], SC[64][3] },
 }
 -- The game lists some stats under two names (an item's fire resistance came
 -- as both, and showed twice in a comparison: once as a picture, once in
@@ -491,6 +512,7 @@ local function canon(key)
             aliasByWord[w] = "RESISTANCE" .. k .. "_NAME"
         end
         aliasByWord["defense"] = "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT"
+        for k, w in pairs(STAT_WORDS) do aliasByWord[w:lower()] = k end
     end
     local w = _G[key]
     return type(w) == "string" and aliasByWord[w:lower()] or key
@@ -546,6 +568,9 @@ function ns.StatMarkByName(name, size, dy)
                                  stamina = "ITEM_MOD_STAMINA_SHORT", intellect = "ITEM_MOD_INTELLECT_SHORT",
                                  spirit = "ITEM_MOD_SPIRIT_SHORT", armor = "RESISTANCE0_NAME" }) do
             if not markByName[word] and STAT_MARK[key] then markByName[word] = key end
+        end
+        for key, word in pairs(STAT_WORDS) do
+            if not markByName[word:lower()] then markByName[word:lower()] = key end
         end
     end
     local key = type(name) == "string" and markByName[name:lower()]

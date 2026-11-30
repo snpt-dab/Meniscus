@@ -33,6 +33,13 @@ def arc_points(cx, cy, r, a0, a1, n=20):
 class Icon:
     def __init__(self):
         self.shapes = []   # each: function(px, py) -> signed distance (grid units, <0 inside)
+        self.cuts = []     # the same, for what is cut OUT of the shapes (minus)
+
+    def minus(self, other):
+        # Cuts another icon's shapes out of this one (a vein out of a solid
+        # leaf, a disc out of a disc for a crescent).
+        self.cuts += other.shapes
+        return self
 
     def line(self, pts, w=STROKE, close=False):
         pts = list(pts)
@@ -91,7 +98,10 @@ class Icon:
                 for sy in (-1 / 3, 0, 1 / 3):
                     for sx in (-1 / 3, 0, 1 / 3):
                         gx, gy = (x + 0.5 + sx) / k, (y + 0.5 + sy) / k
-                        dist = min(s(gx, gy) for s in self.shapes) * k   # in pixels
+                        dist = min(s(gx, gy) for s in self.shapes)
+                        if self.cuts:
+                            dist = max(dist, -min(c(gx, gy) for c in self.cuts))
+                        dist *= k   # in pixels
                         a += max(0.0, min(1.0, 0.5 - dist))
                 out += bytes([255, 255, 255, int(round(a / 9 * 255))])
         return bytes(out)
@@ -285,6 +295,32 @@ def icons():
         r = 7.8 if i % 2 == 0 else 3.4
         star.append((12 + r * math.cos(a), 12.6 - r * math.sin(a)))
     I['stat_arcane'] = Icon().line(star, w=2.0, close=True)
+    # ── a school's spell DAMAGE (0.1.796): the school's own emblem, SOLID.
+    # Its resistance is the same emblem in OUTLINE (hollow, as the armor
+    # shield is): one rule for every school, and no second picture to learn.
+    flame = [(12, 4.4), (15.6, 9), (17.2, 13.6), (15.8, 17.4), (12, 19.4), (8.2, 17.4), (6.8, 13.6), (8.8, 10.2), (10.6, 12.2)]
+    I['stat_fire_dmg'] = Icon().poly(flame).line(flame, w=2.2, close=True)
+    leaf = [(5.4, 18.6), (5.8, 11.2), (10.8, 6), (18.6, 5.4), (18, 13.2), (12.8, 18.2)]
+    # (no vein: with one cut out, the solid leaf and the outlined one looked
+    # alike at the tooltip's 14 pixels. Seen on a rendered sheet.)
+    I['stat_nature_dmg'] = Icon().poly(leaf).line(leaf, w=2.2, close=True)
+    # (a flake has nothing to fill: a solid six-sided crystal, the arms' tips
+    # out of its corners. A small core looked like the outlined flake.)
+    core = Icon()
+    for ang in (90, 30, 150):
+        a = math.radians(ang)
+        dx, dy = 8.2 * math.cos(a), 8.2 * math.sin(a)
+        core.line([(12 - dx, 12 + dy), (12 + dx, 12 - dy)], w=2.3)
+    I['stat_frost_dmg'] = core.poly([(12 + 6.3 * math.cos(math.radians(a)), 12 - 6.3 * math.sin(math.radians(a)))
+                                     for a in (30, 90, 150, 210, 270, 330)])
+    I['stat_shadow_dmg'] = Icon().dot(11.4, 12, 8.35).minus(Icon().dot(16.2, 12, 5.05))
+    I['stat_arcane_dmg'] = Icon().poly(star).line(star, w=2.0, close=True)
+    # (holy has no resistance, so no outline: a sun)
+    sun = Icon().dot(12, 12, 4.1)
+    for k in range(8):
+        ca, sa = math.cos(math.radians(k * 45)), math.sin(math.radians(k * 45))
+        sun.line([(12 + ca * 6.6, 12 + sa * 6.6), (12 + ca * 8.4, 12 + sa * 8.4)], w=2.0)
+    I['stat_holy_dmg'] = sun
     # melee: a sword (blade, guard, pommel)
     I['stat_melee'] = Icon().line([(8.6, 15.4), (18.6, 5.4)], w=2.5).line([(6.4, 12.4), (11.6, 17.6)], w=2.3).dot(5.8, 18.2, 1.7)
     # ranged: a bow, its string, an arrow

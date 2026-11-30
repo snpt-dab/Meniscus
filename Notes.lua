@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [796] = {
+        "Item comparison: the emblems in front of the gain and loss lines sit two pixels higher, level with the words.",
+        "Item comparison: spell damage of one school (\"Arcane Damage\", \"Fire Damage\" and the others) has an emblem now: the school's own emblem, solid. The same emblem in outline is that school's resistance.",
+    },
     [795] = {
         "Item comparison: the stat emblems on the \"If you replace this item\" lines are back in front of the words, in the bags and in the auction house.",
     },

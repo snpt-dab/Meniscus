@@ -397,7 +397,10 @@ local function deltaMark(tip, i, fs, file, r, g, b, text)
     -- (0.1.792-794 it stood after the words; a tooltip line is as wide as
     -- its card, so only its LEFT end says where the words are.)
     t:ClearAllPoints()
-    t:SetPoint("LEFT", fs, "LEFT", 0, -1)
+    -- (0.1.796, the player on a screenshot of 0.1.795: "could be shifted up
+    -- a pixel or two". It stood one pixel under the line's middle; one over
+    -- it now.)
+    t:SetPoint("LEFT", fs, "LEFT", 0, 1)
     t:SetTexture(file)
     t:SetVertexColor(r, g, b, 1)
     t:Show()
