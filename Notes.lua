@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [798] = {
+        "Tracking after a death: with two kinds on (Find Treasure and Find Herbs), the second one now really comes back. It is asked for again until it is on, and the chat line only names what is truly back on.",
+    },
     [797] = {
         "Quick Buff in a fight: a pill that isn't showing no longer takes clicks. Before, the empty spot beside a showing pill still had a tooltip and cast its buff again when clicked.",
     },

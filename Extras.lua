@@ -3973,12 +3973,27 @@ end
 -- as its menu does). Only what a spell of yours tracks: the map's other
 -- filters aren't touched by dying. What was done is kept in
 -- MinimalUIDB.trackdiag.
+--
+-- (0.1.798, reported: with Find Treasure and Find Herbs both on, after a
+-- death "it says it does in chat, but it doesn't actually" for the herbs.
+-- The old way asked the game once, for everything at the same moment, and
+-- the chat line said what had been ASKED for; then the next look at the
+-- list forgot whatever had not come back. Why the game let that asking go
+-- by is not known. A tracking spell is a cast, so the likely reasons are
+-- the shared wait between casts, or the game putting one tracking back
+-- itself at that moment (the record of that day: Find Treasure was on
+-- again before we asked). Neither is assumed. Now: ONE is asked for, then
+-- a look whether it took; asked again, a few times, until it has; the chat
+-- says only what is really on, or that it could not be done; and what was
+-- on is kept until that is over. Every try, with any error the game
+-- showed, is in the record.)
 local function buildRetrack()
     local M = C_Minimap
     if not (M and M.GetNumTrackingTypes and M.GetTrackingInfo and M.SetTracking) then
         if MinimalUIDB then MinimalUIDB.trackdiag = "this client has no tracking list for addons" end
         return
     end
+    local STEP, TRIES = 1.6, 5 -- seconds between looks; askings per tracking
     local function info(i)
         local ok, a, b, c, d = pcall(M.GetTrackingInfo, i)
         if not ok then return nil end
@@ -3990,41 +4005,128 @@ local function buildRetrack()
         local ok, dead = pcall(UnitIsDeadOrGhost, "player")
         return ok and not secret(dead) and not dead
     end
+    -- The spell tracking in the list now: name -> { i = its place, on = is it on }.
+    local function state()
+        local n = call(M.GetNumTrackingTypes)
+        if not num(n) then return nil end
+        local t = {}
+        for i = 1, n do
+            local name, active, kind = info(i)
+            if type(name) == "string" and not secret(name) and kind == "spell" and not secret(active) then
+                t[name] = { i = i, on = active and true or false }
+            end
+        end
+        return t
+    end
     local function note()
         if not alive() then return end
-        local n = call(M.GetNumTrackingTypes)
-        if not num(n) then return end
+        local st = state()
+        if not st then return end
         wipe(had)
-        for i = 1, n do
-            local name, active, kind = info(i)
-            if type(name) == "string" and not secret(name) and not secret(active) and active and kind == "spell" then
-                had[#had + 1] = name
+        for name, s in pairs(st) do
+            if s.on then had[#had + 1] = name end
+        end
+        table.sort(had)
+    end
+    local waiting = false -- dead, or putting things back: what was on is not looked at anew
+    local job             -- the putting back that is under way
+    local errs = CreateFrame("Frame")
+    errs:SetScript("OnEvent", function(_, _, _, msg)
+        if job and type(msg) == "string" and not secret(msg) then job.err = msg end
+    end)
+    local function say(str)
+        local j = job
+        if j and #j.log < 30 then j.log[#j.log + 1] = string.format("+%.1f ", GetTime() - j.t0) .. tostring(str):sub(1, 200) end
+    end
+    local function finish(st)
+        local j = job
+        if not j then return end
+        local back, failed = {}, {}
+        for _, name in ipairs(j.want) do
+            if j.asks[name] then
+                local s = st and st[name]
+                if s and s.on then back[#back + 1] = name else failed[#failed + 1] = name end
             end
         end
+        say("done: on " .. (#back > 0 and table.concat(back, ", ") or "none asked for")
+            .. (#failed > 0 and ("; NOT on " .. table.concat(failed, ", ")) or ""))
+        if MinimalUIDB then MinimalUIDB.trackdiag = j.log end
+        pcall(errs.UnregisterEvent, errs, "UI_ERROR_MESSAGE")
+        job, waiting = nil, false
+        if #back > 0 then ns:Print("Tracking back on: " .. table.concat(back, ", ") .. ".") end
+        if #failed > 0 then
+            ns:Print("Tracking: the game would not switch " .. table.concat(failed, ", ")
+                .. " back on. It can be switched on at the minimap.")
+        end
+        pcall(note)
     end
-    local function restore()
-        if EX.db.retrack == false or #had == 0 or not alive() then return end
-        local n = call(M.GetNumTrackingTypes)
-        if not num(n) then return end
-        local done = {}
-        for i = 1, n do
-            local name, active, kind = info(i)
-            if type(name) == "string" and not secret(name) and kind == "spell" and not secret(active) and not active then
-                for _, want in ipairs(had) do
-                    if want == name then
-                        local okS = pcall(M.SetTracking, i, true)
-                        done[#done + 1] = name .. (okS and "" or " (refused)")
-                    end
-                end
+    local step
+    local function run()
+        local ok, e = pcall(step)
+        if not ok and job then
+            say("stopped by an error: " .. tostring(e))
+            if MinimalUIDB then MinimalUIDB.trackdiag = job.log end
+            pcall(errs.UnregisterEvent, errs, "UI_ERROR_MESSAGE")
+            job, waiting = nil, false
+        end
+    end
+    function step()
+        local j = job
+        if not j then return end
+        if not alive() then
+            -- (died again: what was on is kept, and it starts over once alive)
+            say("dead again: stopped")
+            if MinimalUIDB then MinimalUIDB.trackdiag = j.log end
+            pcall(errs.UnregisterEvent, errs, "UI_ERROR_MESSAGE")
+            job, waiting = nil, true
+            return
+        end
+        local st = state()
+        if not st then return finish(nil) end
+        -- Of what is still off, the one asked for least so far.
+        local pick
+        local on = {}
+        for _, name in ipairs(j.want) do
+            local s = st[name]
+            if s and s.on then
+                on[#on + 1] = name
+            elseif s then
+                local n = j.asks[name] or 0
+                if n < TRIES and (not pick or n < (j.asks[pick] or 0)) then pick = name end
             end
         end
-        if MinimalUIDB then
-            MinimalUIDB.trackdiag = date("%H:%M:%S") .. " had " .. table.concat(had, ", ") .. "; switched on: "
-                .. (#done > 0 and table.concat(done, ", ") or "nothing needed")
+        local seen = j.err and (" | the game said: " .. j.err) or ""
+        j.err = nil
+        if not pick then
+            say("on: " .. table.concat(on, ", ") .. seen)
+            return finish(st)
         end
-        if #done > 0 then ns:Print("Tracking back on: " .. table.concat(done, ", ") .. ".") end
+        j.asks[pick] = (j.asks[pick] or 0) + 1
+        local cd = ""
+        if C_Spell and C_Spell.GetSpellCooldown then
+            local okC, c = pcall(C_Spell.GetSpellCooldown, pick)
+            if okC and type(c) == "table" and num(c.startTime) and num(c.duration) and c.duration > 0 then
+                cd = string.format(" (its wait: %.1f s left)", math.max(0, c.startTime + c.duration - GetTime()))
+            end
+        end
+        local okS, eS = pcall(M.SetTracking, st[pick].i, true)
+        say("on: " .. (#on > 0 and table.concat(on, ", ") or "nothing") .. seen .. " | asking for " .. pick
+            .. " (" .. j.asks[pick] .. ")" .. cd .. (okS and "" or (" REFUSED " .. tostring(eS))))
+        C_Timer.After(STEP, run)
     end
-    local waiting = false
+    local function start()
+        if job or not waiting or not alive() then return end
+        if EX.db.retrack == false or #had == 0 then
+            waiting = false
+            pcall(note)
+            return
+        end
+        job = { want = {}, asks = {}, t0 = GetTime(),
+                log = { date("%H:%M:%S") .. " v" .. tostring(ns.version) .. " had " .. table.concat(had, ", ") } }
+        for i, name in ipairs(had) do job.want[i] = name end
+        pcall(errs.RegisterEvent, errs, "UI_ERROR_MESSAGE")
+        run()
+    end
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "MINIMAP_UPDATE_TRACKING", "PLAYER_ENTERING_WORLD", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
         pcall(ev.RegisterEvent, ev, e)
@@ -4034,12 +4136,8 @@ local function buildRetrack()
         if e == "PLAYER_ALIVE" or e == "PLAYER_UNGHOST" then
             if not waiting then return end
             -- (PLAYER_ALIVE also comes when you release to a ghost: only once
-            -- you are really alive.)
-            C_Timer.After(1.5, function()
-                if not alive() then return end
-                waiting = false
-                pcall(restore)
-            end)
+            -- you are really alive. Both may come: `start` runs once.)
+            C_Timer.After(1.5, function() pcall(start) end)
             return
         end
         -- Tracking changed, or you logged in: what is on now, if you are
