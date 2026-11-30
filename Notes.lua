@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [800] = {
+        "Groups: your own leader crown is half the size and sits at the bottom left of your portrait.",
+    },
     [799] = {
         "Groups: the leader's crown is our own drawing now, in a small bubble on the rim of the portrait instead of over the face. Yours sits at the outer upper corner; a group member's is smaller, at the inner upper corner.",
     },

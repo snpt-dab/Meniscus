@@ -2320,10 +2320,10 @@ end
 -- hanging off the player frame, and have another smaller one for group
 -- members." So: a crown of our own (dist/icons.py, micro_leader) in the
 -- same bubble as the level badge and the tank's or healer's mark, on the
--- portrait's rim at its upper corner. On YOUR portrait the outer corner,
--- where a group member's role mark goes (you have none), the level
--- badge's size. On everyone else the inner corner, opposite the role
--- mark, so a tank who leads shows both; a size smaller.)
+-- portrait's rim. On YOUR portrait the lower outer corner (bottom left),
+-- half the level badge's size (0.1.800; it was the upper outer corner at
+-- the badge's size for one version). On everyone else the upper inner
+-- corner, opposite the role mark, so a tank who leads shows both.)
 function UF:CreateLeaderMarks()
     local list = { self.player, self.target, self.focus }
     for i = 1, 4 do list[#list + 1] = self.party and self.party[i] end
@@ -2332,11 +2332,15 @@ function UF:CreateLeaderMarks()
         if f and f.avatar then
             local D = f.avatar:GetWidth() or 40
             local own = f == self.player
-            local d = math.max(12, math.floor(D * (own and 0.42 or 0.34) + 0.5))
+            -- (0.1.800, asked after seeing it: yours "to the bottom left of
+            -- the circle, and smaller by about 50%". Half the level badge's
+            -- size, at the lower outer corner; clear of the level badge,
+            -- which hangs from the bottom's middle.)
+            local d = math.max(own and 10 or 12, math.floor(D * (own and 0.21 or 0.34) + 0.5))
             local outer = f.avatarSide == "RIGHT" and 1 or -1
             local m = CreateFrame("Frame", nil, f.avatar)
             m:SetSize(d, d)
-            m:SetPoint("CENTER", f.avatar, "CENTER", (own and outer or -outer) * D * 0.36, D * 0.36)
+            m:SetPoint("CENTER", f.avatar, "CENTER", (own and outer or -outer) * D * 0.36, (own and -1 or 1) * D * 0.36)
             m:SetFrameLevel(f.avatar:GetFrameLevel() + 12)
             local ring = m:CreateTexture(nil, "BACKGROUND", nil, 0)
             ring:SetAllPoints()
