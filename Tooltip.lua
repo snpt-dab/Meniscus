@@ -346,7 +346,43 @@ end
 -- gap is written into them. The emblem stands AFTER the line's words, a
 -- picture hung on the line's right end, and is never taken down while the
 -- card is rewritten: only when a later look finds the line gone.)
-local function deltaMark(tip, i, fs, file, r, g, b)
+-- (0.1.795: IN FRONT of the words again, where the emblem stood until
+-- 0.1.791; the player: "it looks way better that way". What had made the
+-- front blink: the gap is written into the words, and in the auction house
+-- the game refills the card once more after every look of ours that hangs
+-- on its refill. What was missed until the record of 0.1.791 was read by
+-- its TIMES: the watch's look that found the words plain carries the same
+-- time as the refill before it, so it ran in the same frame, after the
+-- unseen refill and BEFORE the frame was drawn. A look made there puts the
+-- gap back in time. That look now hangs on the end of the game's own
+-- tooltip tick (GameTooltip's OnUpdate, which is what rebuilds the tooltip
+-- five times a second there) and on the main tooltip coming up: afterTick.)
+local GAP_PX = 18    -- room in front of the words: the emblem and a little air
+local PAD = "      " -- that room, in blanks; counted again from the font's own measure
+-- Puts the gap in front of a line's words. Returns the text the line holds
+-- now, and whether it had to be written.
+local function gapLine(fs, text)
+    local bare = (text:gsub("^ +", ""))
+    local want = PAD .. bare
+    if text == want then return want, false end
+    local w0 = (text == bare) and fs.GetStringWidth and fs:GetStringWidth() or nil
+    fs:SetText(want)
+    if type(w0) == "number" and not issecretvalue(w0) then
+        local w1 = fs:GetStringWidth()
+        if type(w1) == "number" and not issecretvalue(w1) and w1 > w0 then
+            -- (how many blanks make the room, in this typeface at this size)
+            local n = math.ceil(GAP_PX / ((w1 - w0) / #PAD) - 0.01)
+            if n < 3 then n = 3 elseif n > 14 then n = 14 end
+            if n ~= #PAD then
+                PAD = string.rep(" ", n)
+                want = PAD .. bare
+                fs:SetText(want)
+            end
+        end
+    end
+    return want, true
+end
+local function deltaMark(tip, i, fs, file, r, g, b, text)
     local pool = tip.__menMarks
     if not pool then
         pool = {}
@@ -358,21 +394,16 @@ local function deltaMark(tip, i, fs, file, r, g, b)
         t:SetSize(14, 14)
         pool[i] = t
     end
-    -- (0.1.793, seen in a screenshot of 0.1.792: hung on the LINE's right
-    -- end the emblems stood at the card's right edge, over the card beside
-    -- it. A tooltip line is as wide as its card, whatever it says. They
-    -- stand after the WORDS now, by the words' own width.)
-    local w = fs.GetStringWidth and fs:GetStringWidth()
-    if type(w) ~= "number" or issecretvalue(w) or w <= 0 then
-        t:Hide()
-        return
-    end
+    -- (0.1.792-794 it stood after the words; a tooltip line is as wide as
+    -- its card, so only its LEFT end says where the words are.)
     t:ClearAllPoints()
-    t:SetPoint("LEFT", fs, "LEFT", w + 5, -1)
+    t:SetPoint("LEFT", fs, "LEFT", 0, -1)
     t:SetTexture(file)
     t:SetVertexColor(r, g, b, 1)
     t:Show()
     t.used = true
+    -- (the line it stands on and what that line must say: `stale` below)
+    t.line, t.text = fs, text
 end
 -- (0.1.791, from the watch of 0.1.790 in the auction house: five times a
 -- second the card is filled, marked by us, then CLEARED AND FILLED AGAIN by
@@ -394,7 +425,8 @@ local function markDeltaLine(tip, text)
     local fs = _G[name .. "TextLeft" .. i]
     local now = fs and fs:GetText()
     if type(now) ~= "string" or issecretvalue(now) or now ~= text then return end
-    deltaMark(tip, i, fs, file, r, g, b)
+    local held = gapLine(fs, text)
+    deltaMark(tip, i, fs, file, r, g, b, held)
 end
 -- sweep: emblems on lines that are no longer gains or losses are taken
 -- down. Only the LATE looks (a frame after the card is filled) ask for it.
@@ -411,6 +443,7 @@ local function markStats(tip, sweep)
     local name = tip.GetName and tip:GetName()
     if not name or not ns.StatMarkByName then return false end
     local changed = false
+    local wide = false -- a gapped line is now wider than its card: lay the card out again
     local delta = false -- past the game's "If you replace this item..." line
     local n = tip:NumLines() or 0
     if tip.__menMarks then for _, t in pairs(tip.__menMarks) do t.used = false end end
@@ -428,12 +461,21 @@ local function markStats(tip, sweep)
                 end
             elseif not all then
                 if delta then
-                    local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                    local plain = text:gsub("^ +", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
                     local stat = plain:match("^[+-]?[%d,%.]+%s+(.+)$")
                     local file, r, g, b
                     if stat and ns.StatMarkParts then file, r, g, b = ns.StatMarkParts(stat) end
                     if file then
-                        deltaMark(tip, i, fs, file, r, g, b)
+                        local held, wrote = gapLine(fs, text)
+                        if wrote then
+                            changed = true
+                            local sw, lw = fs:GetStringWidth(), fs.GetWidth and fs:GetWidth()
+                            if type(sw) == "number" and type(lw) == "number" and not issecretvalue(sw)
+                                and not issecretvalue(lw) and sw > lw + 0.5 then
+                                wide = true
+                            end
+                        end
+                        deltaMark(tip, i, fs, file, r, g, b, held)
                     end
                 end
             else
@@ -454,10 +496,57 @@ local function markStats(tip, sweep)
             end
         end
     end
-    if sweep and tip.__menMarks then
-        for _, t in pairs(tip.__menMarks) do if not t.used then t:Hide() end end
+    if sweep then
+        if tip.__menMarks then
+            for _, t in pairs(tip.__menMarks) do if not t.used then t:Hide() end end
+        end
+        -- (a whole card has been looked at: what `stale` goes by)
+        tip.__menDirty = nil
+        tip.__menN = n
     end
-    return changed
+    return changed, wide
+end
+-- Has the card been filled again since it was last looked at whole? Cheap,
+-- and makes nothing: it is asked every frame a comparison card is up.
+-- Cleared (every refill starts with that, the unseen one too: "card:
+-- cleared" in the record), another count of lines, or an emblem's line no
+-- longer saying what it said.
+local function stale(tip)
+    if tip.__menDirty then return true end
+    if (tip:NumLines() or 0) ~= tip.__menN then return true end
+    local pool = tip.__menMarks
+    if pool then
+        for _, t in pairs(pool) do
+            if t:IsShown() and t.line and t.line:GetText() ~= t.text then return true end
+        end
+    end
+    return false
+end
+-- The look that lands before the frame is drawn. where: "tick" (the end of
+-- the game's own tooltip tick), "show" (the main tooltip came up), "card"
+-- (a frame of the card's own, should neither of those have run after the
+-- refill). Counts of what each had to put right go into the watch's record.
+local CARDS = { "ShoppingTooltip1", "ShoppingTooltip2" }
+local function afterTick(where)
+    for k = 1, #CARDS do
+        local tip = _G[CARDS[k]]
+        if tip and tip:IsShown() and not tip.__menMarking then
+            local okS, is = pcall(stale, tip)
+            if not okS or is then
+                local okM, did, wide = pcall(markStats, tip, true)
+                if TT.trace then
+                    TT.trace(CARDS[k] .. " looked at whole (" .. where .. "): wrote=" .. tostring(okM and did)
+                        .. (okM and "" or " FAILED " .. tostring(did)))
+                end
+                -- (laid out again only where a line outgrew the card: seldom)
+                if okM and wide then
+                    tip.__menMarking = true
+                    pcall(tip.Show, tip)
+                    tip.__menMarking = nil
+                end
+            end
+        end
+    end
 end
 
 -- (0.1.722, redone 0.1.723) An item that teaches a spell (a grimoire, a
@@ -625,6 +714,9 @@ function TT:OnInit(db)
             end)
             pcall(tip.HookScript, tip, "OnTooltipCleared", function(self)
                 setBorder(self, unpack(T.border))
+                -- (0.1.795: nothing of ours is taken down here, the card is
+                -- only noted as filled anew: afterTick looks at it)
+                self.__menDirty = true
             end)
         end
     end
@@ -644,66 +736,8 @@ function TT:OnInit(db)
     -- picture is up. Record: MinimalUIDB.cmptrace.
     do
         local log, frame, untilT, last
+        local clears = 0
         local watcher = CreateFrame("Frame")
-        -- (0.1.794) WHAT OUTLIVES THE REFILL WE CAN'T SEE. The emblem stood
-        -- in FRONT of the words until 0.1.791 and went after them only
-        -- because a gap written into the words is wiped by that refill. Two
-        -- other ways to the front leave the words alone: move the line (the
-        -- first gain or loss line carries the ones under it), or hide the
-        -- line and draw emblem and words ourselves. Each stands or falls on
-        -- one thing the source can't say: does a line's PLACE, or its
-        -- OPACITY, survive the refill? So during the watch, once, the card's
-        -- last line is moved a hundredth of a pixel and set to 0.99 opacity
-        -- (neither can be seen), and both are read at every drawn frame and
-        -- every clearing. Put back when the watch ends.
-        local probeFs, probeBase
-        local function nameOf(o)
-            local ok, n = pcall(function() return o and o.GetName and o:GetName() end)
-            return tostring(ok and n or o)
-        end
-        local function probeRead()
-            if not probeFs then return "" end
-            local a = probeFs:GetAlpha()
-            local _, _, _, x = probeFs:GetPoint(1)
-            return string.format(" | probe opacity %.2f moved %.2f", a, x - probeBase[4])
-        end
-        local function probeSet()
-            if probeFs or not log then return end
-            local tip = _G.ShoppingTooltip1
-            local n = tip:NumLines() or 0
-            local fs = _G["ShoppingTooltip1TextLeft" .. n]
-            if not fs or n < 3 then return end
-            local np = fs:GetNumPoints()
-            local p, rel, rp, x, y = fs:GetPoint(1)
-            if type(x) ~= "number" or issecretvalue(x) or type(y) ~= "number" or issecretvalue(y) then
-                say("probe: the line's place can't be read")
-                return
-            end
-            local all = ""
-            for k = 1, np do
-                local p2, rel2, rp2, x2, y2 = fs:GetPoint(k)
-                all = all .. string.format(" [%s -> %s %s %.2f %.2f]", tostring(p2), nameOf(rel2), tostring(rp2), x2, y2)
-            end
-            probeBase = { p, rel, rp, x, y }
-            probeFs = fs
-            fs:SetAlpha(0.99)
-            fs:SetPoint(p, rel, rp, x + 0.01, y)
-            say(string.format("probe set on line %d of %d: points%s; line width %.1f, words %.1f, card %.1f; reads back%s",
-                n, n, all, fs:GetWidth() or -1, fs:GetStringWidth() or -1, tip:GetWidth() or -1, probeRead()))
-        end
-        local function probeEnd()
-            if not probeFs then return end
-            local fs, base = probeFs, probeBase
-            say("probe at the end:" .. probeRead())
-            pcall(fs.SetAlpha, fs, 1)
-            pcall(function()
-                local p, _, _, x = fs:GetPoint(1)
-                if p == base[1] and math.abs(x - base[4] - 0.01) < 0.005 then
-                    fs:SetPoint(base[1], base[2], base[3], base[4], base[5])
-                end
-            end)
-            probeFs = nil
-        end
         local function state()
             local tip = _G.ShoppingTooltip1
             local n = tip:NumLines() or 0
@@ -712,10 +746,9 @@ function TT:OnInit(db)
             local up = 0
             for _, t in pairs(tip.__menMarks or {}) do if t:IsShown() then up = up + 1 end end
             return (tip:IsShown() and "card up" or "card DOWN") .. " | lines " .. n
-                .. " | last line " .. tostring(type(text) == "string" and #text)
+                .. " | last line " .. ((type(text) == "string" and text:sub(1, 1) == " ") and "gapped" or "PLAIN")
                 .. " | emblems up " .. up
                 .. " | alpha " .. string.format("%.2f", tip:GetAlpha() or -1)
-                .. select(2, pcall(probeRead))
         end
         local function say(s)
             if log and #log < 400 then log[#log + 1] = string.format("f%d %.3f %s", frame, GetTime(), s) end
@@ -726,10 +759,6 @@ function TT:OnInit(db)
             MinimalUIDB.cmptrace = log
             frame, untilT, last = 0, GetTime() + 3, nil
             TT.trace = say
-            TT.traceProbe = function()
-                local ok, e = pcall(probeSet)
-                if not ok then say("probe FAILED: " .. tostring(e)) end
-            end
             watcher:SetScript("OnUpdate", function()
                 frame = frame + 1
                 local ok, s = pcall(state)
@@ -738,8 +767,6 @@ function TT:OnInit(db)
                 if GetTime() > untilT then
                     watcher:SetScript("OnUpdate", nil)
                     TT.trace = nil
-                    TT.traceProbe = nil
-                    pcall(probeEnd)
                     say("end of the watch, " .. frame .. " frames")
                 end
             end)
@@ -753,7 +780,15 @@ function TT:OnInit(db)
             end)
             st:HookScript("OnHide", function() if TT.trace then TT.trace("card: hidden") end end)
             pcall(st.HookScript, st, "OnTooltipCleared", function()
-                if TT.trace then TT.trace("card: cleared" .. select(2, pcall(probeRead))) end
+                if not TT.trace then return end
+                -- (0.1.795: the first few times, by whom: what the unseen refill is)
+                clears = clears + 1
+                local by = ""
+                if clears <= 6 and debugstack then
+                    local ok, s = pcall(debugstack, 2, 8, 0)
+                    by = ok and (" BY " .. tostring(s):gsub("%s*\n%s*", " < ")) or ""
+                end
+                TT.trace("card: cleared" .. by)
             end)
         end
         GameTooltip:HookScript("OnShow", function() if TT.trace then TT.trace("main tooltip: shown") end end)
@@ -762,7 +797,10 @@ function TT:OnInit(db)
     if type(GameTooltip_AddHighlightLine) == "function" then
         hooksecurefunc("GameTooltip_AddHighlightLine", function(tip, text)
             local ok, e = pcall(markDeltaLine, tip, text)
-            if TT.trace then TT.trace("line written: " .. (ok and "looked at" or ("FAILED " .. tostring(e)))) end
+            if TT.trace then
+                local okN, nm = pcall(function() return tip:GetName() end)
+                TT.trace("line written on " .. tostring(okN and nm) .. ": " .. (ok and "looked at" or ("FAILED " .. tostring(e))))
+            end
         end)
     end
     if type(TooltipComparisonManager) == "table" and type(TooltipComparisonManager.RefreshItems) == "function" then
@@ -777,8 +815,6 @@ function TT:OnInit(db)
                     -- (the card is whole here, so this look may sweep)
                     local okM, did = pcall(markStats, tip, true)
                     if TT.trace then TT.trace(name .. " refill: marked=" .. tostring(okM and did) .. " shown=" .. tostring(tip:IsShown())) end
-                    -- (0.1.794: the card is whole: the unseen measurement goes on its last line)
-                    if name == "ShoppingTooltip1" and TT.traceProbe then TT.traceProbe() end
                     if okM and did and tip:IsShown() then
                         tip.__menMarking = true
                         pcall(tip.Show, tip)
@@ -787,6 +823,18 @@ function TT:OnInit(db)
                 end
             end
         end)
+    end
+    -- (0.1.795) After the game's own tooltip tick, which is what rebuilds
+    -- the tooltip (and with it the card, twice over) in the auction house;
+    -- when the main tooltip comes up, the last thing a fresh mouse-over
+    -- does; and from a frame of the card's own. Each only asks `stale`.
+    GameTooltip:HookScript("OnUpdate", function()
+        if ns.Timed then ns.Timed("comparison emblems", afterTick, "tick") else afterTick("tick") end
+    end)
+    GameTooltip:HookScript("OnShow", function() afterTick("show") end)
+    if _G.ShoppingTooltip1 then
+        local own = CreateFrame("Frame", nil, _G.ShoppingTooltip1)
+        own:SetScript("OnUpdate", function() afterTick("card") end)
     end
     if TooltipDataProcessor and Enum and Enum.TooltipDataType then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tip) pcall(onUnit, tip) end)

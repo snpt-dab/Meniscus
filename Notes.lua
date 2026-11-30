@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [795] = {
+        "Item comparison: the stat emblems on the \"If you replace this item\" lines are back in front of the words, in the bags and in the auction house.",
+    },
     [793] = {
         "Item comparison: the stat emblems on the \"If you replace this item\" lines now stand right after each line's words. In the last version they had drifted to the card's right edge, over the tooltip beside it.",
     },

@@ -2,7 +2,7 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-30, version 0.1.794.
+Last updated: 2026-11-30, version 0.1.795.
 
 ## Needs you, in game
 
@@ -10,7 +10,7 @@ Last updated: 2026-11-30, version 0.1.794.
 |---|------|-----------|-----------------|
 | 59 | Totem list as a row (0.1.791), on top of the Quick Buff pills (0.1.792) | `/reload` on the shaman, open a slot's list with a pill showing, pick one; open again and close with the x; once in a fight | The row above the slot, over the pills and not under them; picking and the x work. Or did you mean the totem BAR itself lies under the pills? A screenshot settles it |
 | 58 | "Action blocked" in a dungeon (scan added 0.1.788) | `/reload`, play as usual with fights (a dungeon is best); after any fight, `/reload` once more. No need to wait for the popup | The record shows the game refusing to re-place its totem bar (207 times), to show second-row bar buttons under the mouse, and to set a gamepad bar button, all blamed on us, but no "forbidden" entry, which is what the Disable / Ignore popup is. At the first refusal the addon now lists which of the game's values carry our mark; I read `taintscan` and `errors`. Also: what stopped working until you reloaded? |
-| 57 | Comparison card emblems (0.1.793: after the words, steady by test; 0.1.794: an unseen measurement for putting them back in FRONT) | `/reload`; point at gear in your bags, then in the auction house and hold still about three seconds; then `/reload` once more, whatever you saw | Bags: each emblem right after its line's words, none at the card's edge. Auction house: steady? The second `/reload` gives me `cmptrace`, which says whether the emblem can stand in front again without blinking. Your call meanwhile: in front everywhere but the auction house, or after the words everywhere? |
+| 57 | Comparison card emblems back IN FRONT of the words (0.1.795: the gap is put back at the end of the game's own tooltip tick, before the frame is drawn) | `/reload`; point at gear in your bags, then in the auction house and hold still about three seconds | Emblem in front of each gain or loss line, words clear of it, in both places. Auction house: steady? If it blinks or the words sit under the emblem, `/reload` once more and I read `cmptrace` (it now also says who refills the card). Passes its stand-in test (27 checks, drawn frame by drawn frame), unseen in game |
 | 56 | Group leader mark (0.1.785) | `/reload`, be in a party; if you can, pass the lead to someone | A small gold crown on top of the leader's portrait (you or a party member), moving when the lead is passed, gone when you leave the group. Size and place right? |
 | 55 | Early warning in a fight: a trial of a game-drawn timer (0.1.784) | `/reload`, type `/men lowtest 0.9`, cast Lightning Shield, wait about a minute, out of a fight and in one; recast; `/reload` after | Below the middle of the screen: about a minute after the cast a plate "running low" wipes in from the left over a few seconds, and goes when the shield is recast or gone. I read `lowtest`. If it works, the in-fight pill gets the same early warning as out of a fight |
 | 54 | Pill and party no longer collide (0.1.780) | `/reload` on the shaman, in a party, with a buff being offered | The pill sits between the character panel and the lowest party member, clear of both |
