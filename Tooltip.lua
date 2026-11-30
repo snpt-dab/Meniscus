@@ -577,6 +577,7 @@ function TT:OnInit(db)
                     C_Timer.After(0, function()
                         if not self:IsShown() then return end
                         local okM, did = pcall(markStats, self)
+                        if TT.trace then TT.trace(name .. " late road: marked=" .. tostring(okM and did)) end
                         if okM and did then
                             self.__menMarking = true
                             pcall(self.Show, self)
@@ -597,6 +598,62 @@ function TT:OnInit(db)
     -- back only a frame later through the OnShow road above. They are put
     -- back in the same breath now, right after the game's refill; the
     -- OnShow road stays for whatever shows the card another way.)
+    -- WHAT HAPPENS, FRAME BY FRAME (0.1.790). Three fixes for the blinking
+    -- emblems on the auction house's comparison card were reasoned and
+    -- wrong. So it is watched: the first time the card comes up with the
+    -- auction house open, three seconds are written down: each show, hide
+    -- and refill of the card, and at every drawn frame whether the card is
+    -- up, whether its last line carries the gap, and whether an emblem
+    -- picture is up. Record: MinimalUIDB.cmptrace.
+    do
+        local log, frame, untilT, last
+        local watcher = CreateFrame("Frame")
+        local function state()
+            local tip = _G.ShoppingTooltip1
+            local n = tip:NumLines() or 0
+            local fs = _G["ShoppingTooltip1TextLeft" .. n]
+            local text = fs and fs:GetText()
+            local up = 0
+            for _, t in pairs(tip.__menMarks or {}) do if t:IsShown() then up = up + 1 end end
+            return (tip:IsShown() and "card up" or "card DOWN") .. " | lines " .. n
+                .. " | last line " .. ((type(text) == "string" and text:sub(1, 6) == "      ") and "gapped" or "PLAIN")
+                .. " | emblems up " .. up
+                .. " | alpha " .. string.format("%.2f", tip:GetAlpha() or -1)
+        end
+        local function say(s)
+            if log and #log < 400 then log[#log + 1] = string.format("f%d %.3f %s", frame, GetTime(), s) end
+        end
+        local function start()
+            if log or not MinimalUIDB then return end
+            log = { "v" .. tostring(ns.version) .. " " .. date("%H:%M:%S") }
+            MinimalUIDB.cmptrace = log
+            frame, untilT, last = 0, GetTime() + 3, nil
+            TT.trace = say
+            watcher:SetScript("OnUpdate", function()
+                frame = frame + 1
+                local ok, s = pcall(state)
+                s = ok and s or ("could not look: " .. tostring(s))
+                if s ~= last then last = s; say("AT FRAME: " .. s) end
+                if GetTime() > untilT then
+                    watcher:SetScript("OnUpdate", nil)
+                    TT.trace = nil
+                    say("end of the watch, " .. frame .. " frames")
+                end
+            end)
+        end
+        local st = _G.ShoppingTooltip1
+        if st then
+            st:HookScript("OnShow", function()
+                local ah = _G.AuctionHouseFrame or _G.AuctionFrame
+                if not log and ah and ah.IsShown and ah:IsShown() then start() end
+                if TT.trace then TT.trace("card: shown") end
+            end)
+            st:HookScript("OnHide", function() if TT.trace then TT.trace("card: hidden") end end)
+            pcall(st.HookScript, st, "OnTooltipCleared", function() if TT.trace then TT.trace("card: cleared") end end)
+        end
+        GameTooltip:HookScript("OnShow", function() if TT.trace then TT.trace("main tooltip: shown") end end)
+        GameTooltip:HookScript("OnHide", function() if TT.trace then TT.trace("main tooltip: hidden") end end)
+    end
     if type(TooltipComparisonManager) == "table" and type(TooltipComparisonManager.RefreshItems) == "function" then
         pcall(hooksecurefunc, TooltipComparisonManager, "RefreshItems", function()
             for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
@@ -607,6 +664,7 @@ function TT:OnInit(db)
                 -- emblems to the late road, and they went on blinking there.)
                 if tip and not tip.__menMarking then
                     local okM, did = pcall(markStats, tip)
+                    if TT.trace then TT.trace(name .. " refill: marked=" .. tostring(okM and did) .. " shown=" .. tostring(tip:IsShown())) end
                     if okM and did and tip:IsShown() then
                         tip.__menMarking = true
                         pcall(tip.Show, tip)
