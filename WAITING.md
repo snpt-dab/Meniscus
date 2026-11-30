@@ -2,12 +2,13 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-30, version 0.1.796.
+Last updated: 2026-11-30, version 0.1.797.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
+| 60 | Unseen Quick Buff pills no longer take clicks in a fight (0.1.797) | `/reload` on the shaman; in a fight with Rockbiter on and Lightning Shield missing, move the mouse over the empty spot right of the pill and click it; then cast the shield and click where its pill was | No tooltip, no cast and no sparkles on an empty spot. A showing pill still casts on a click (all of it but perhaps its topmost pixel row). The spot is dead to the mouse while its pill is unseen: is that in your way anywhere? |
 | 59 | Totem list as a row (0.1.791), on top of the Quick Buff pills (0.1.792) | `/reload` on the shaman, open a slot's list with a pill showing, pick one; open again and close with the x; once in a fight | The row above the slot, over the pills and not under them; picking and the x work. Or did you mean the totem BAR itself lies under the pills? A screenshot settles it |
 | 58 | "Action blocked" in a dungeon (scan added 0.1.788) | `/reload`, play as usual with fights (a dungeon is best); after any fight, `/reload` once more. No need to wait for the popup | The record shows the game refusing to re-place its totem bar (207 times), to show second-row bar buttons under the mouse, and to set a gamepad bar button, all blamed on us, but no "forbidden" entry, which is what the Disable / Ignore popup is. At the first refusal the addon now lists which of the game's values carry our mark; I read `taintscan` and `errors`. Also: what stopped working until you reloaded? |
 | 57 | Comparison card emblems in front of the words: SEEN in the bags 2026-11-30 (0.1.795). 0.1.796: two pixels higher; a school's spell damage ("Arcane Damage") gets the school's emblem SOLID, its resistance stays the same emblem in OUTLINE (preview: `dist/school-emblems-preview.png`) | `/reload`; point at gear in your bags (the belt with Arcane Damage), then in the auction house and hold still about three seconds | Emblems level with the words now? Arcane Damage: a solid pink star in front? Solid against outline: clear enough at that size? Auction house: steady? If it blinks, `/reload` once more and I read `cmptrace` |

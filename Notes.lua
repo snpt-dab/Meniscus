@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [797] = {
+        "Quick Buff in a fight: a pill that isn't showing no longer takes clicks. Before, the empty spot beside a showing pill still had a tooltip and cast its buff again when clicked.",
+    },
     [796] = {
         "Item comparison: the emblems in front of the gain and loss lines sit two pixels higher, level with the words.",
         "Item comparison: spell damage of one school (\"Arcane Damage\", \"Fire Damage\" and the others) has an emblem now: the school's own emblem, solid. The same emblem in outline is that school's resistance.",

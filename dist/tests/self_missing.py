@@ -258,6 +258,31 @@ function seen(w)
   end
   return math.max(rr - l, 0), math.max(t - b, 0)
 end
+-- Which frame takes the mouse at a point: the highest of those that take
+-- it at all (a casting button, or a frame with the mouse enabled) that is
+-- shown, has room, and lies under the point. Aura buttons never do.
+function hit(x, y)
+  local best
+  for _, w in ipairs(ALL) do
+    if (w.secure or w.mouse) and w.kind ~= "AuraButton" and #w.points > 0 then
+      local up, q = true, w
+      while q do if q.shown == false then up = false end q = q.parent end
+      local r = rect(w)
+      if up and r[2] > r[1] and r[3] > r[4] and x >= r[1] and x < r[2] and y <= r[3] and y > r[4] then
+        if not best or w.level > best.level then best = w end
+      end
+    end
+  end
+  return best
+end
+-- The same, in a word: the given casting button, a guard, nothing, other.
+function taker(x, y, castButton)
+  local w = hit(x, y)
+  if w == nil then return "nothing" end
+  if w == castButton then return "cast" end
+  if w.mouse and not w.secure then return "guard" end
+  return "other"
+end
 function find(kind, pred)
   for _, w in ipairs(ALL) do if w.kind == kind and pred(w) then return w end end
 end
@@ -348,6 +373,34 @@ check('it casts the buff on you', a['type'] == 'spell' and a['spell'] == 'Lightn
 fr = R('face')
 check('alone: the face is centred where the pill sits', abs((fr[0] + fr[1]) / 2 - 1000) < 0.01 and fr[3] == 110, fr)
 
+# Who takes a click on the pill's spot (0.1.797, reported: an unseen pill
+# that still cast). Missing: the casting button, all over but one pixel row
+# at the top. On, in a fight too: a guard of ours, over all of it.
+def taker(x, y):
+    return lua.eval('taker(%r, %r, cast)' % (x, y))
+fr = R('face')
+SPOTS = [((fr[0] + fr[1]) / 2, fr[3] + 12), (fr[0] + 0.5, fr[3] + 12), (fr[1] - 0.5, fr[3] + 12),
+         ((fr[0] + fr[1]) / 2, fr[3] + 0.5), ((fr[0] + fr[1]) / 2, fr[2] - 1.5)]
+state(None)
+check('buff MISSING: a click anywhere on the pill casts', [taker(*s) for s in SPOTS] == ['cast'] * 5, [taker(*s) for s in SPOTS])
+check('buff MISSING: the guard is no more than a line', taker((fr[0] + fr[1]) / 2, fr[2] - 0.5) in ('guard', 'cast'))
+state(999)
+check('another buff on you: still casts', [taker(*s) for s in SPOTS] == ['cast'] * 5)
+state(324)
+check('buff ON: no click on the spot reaches the casting button', [taker(*s) for s in SPOTS] == ['guard'] * 5, [taker(*s) for s in SPOTS])
+check('buff ON: the top row too', taker((fr[0] + fr[1]) / 2, fr[2] - 0.5) == 'guard')
+lua.execute('blockF = find("Frame", function(w) return w.mouse and w.noLayoutScripts end)')
+check('buff ON: the guard covers the casting button exactly', R('blockF') == R('cast'), (R('blockF'), R('cast')))
+check('buff ON: nothing is taken beside the pill', taker(fr[0] - 2, fr[3] + 12) == 'nothing' and taker(fr[1] + 2, fr[3] + 12) == 'nothing'
+      and taker((fr[0] + fr[1]) / 2, fr[2] + 2) == 'nothing' and taker((fr[0] + fr[1]) / 2, fr[3] - 2) == 'nothing')
+lua.execute('combat = true')
+state(None)
+check('it goes in a fight: a click casts again', [taker(*s) for s in SPOTS] == ['cast'] * 5)
+state(324)
+check('it comes back in a fight: dead again', [taker(*s) for s in SPOTS] == ['guard'] * 5)
+lua.execute('combat = false')
+check('the game refused nothing for the guard', not any('REFUSED' in s or 'no guard' in s for s in log()), log())
+
 # The halo reaches 22 past the face: all of it inside the clip when the
 # buff is missing, none of it when it is on. And the light's clock runs.
 state(None)
@@ -364,6 +417,13 @@ check('the light moves (a halo layer has been faded)', lua.eval('(function() for
 # 3. The world map: unseen while it is open.
 lua.execute('MAP = true QB.SelfMapLook()')
 check('map open: unseen', G.MeniscusSelfBuff.alpha == 0)
+state(None)
+check('map open, buff missing: a click on the spot casts nothing', [taker(*s) for s in SPOTS] == ['guard'] * 5, [taker(*s) for s in SPOTS])
+lua.execute('combat = true MAP = false QB.SelfMapLook()')
+check('map closed in a fight: a click casts again', [taker(*s) for s in SPOTS] == ['cast'] * 5 and G.MeniscusSelfBuff.alpha == 1)
+lua.execute('MAP = true QB.SelfMapLook()')
+check('map opened in a fight: dead, and nothing blocked', [taker(*s) for s in SPOTS] == ['guard'] * 5)
+lua.execute('combat = false')
 lua.execute('MAP = false QB.SelfMapLook()')
 check('map closed: seen again', G.MeniscusSelfBuff.alpha == 1)
 
@@ -420,6 +480,16 @@ check('first on, second missing: only the second is seen',
 lua.execute('ON = 777 game()')
 check('second on, first missing: only the first is seen',
       lua.eval('seen(face)') == (W, H) and 0 in lua.eval('seen(face2)'))
+def taker2(face, castName):
+    r = R(face)
+    return lua.eval('taker(%r, %r, %s)' % ((r[0] + r[1]) / 2, r[3] + 12, castName))
+check('second on, first missing: the first casts, the second is dead',
+      taker2('face', 'MeniscusSelfBuffCast') == 'cast' and taker2('face2', 'MeniscusSelfBuffCast2') == 'guard',
+      (taker2('face', 'MeniscusSelfBuffCast'), taker2('face2', 'MeniscusSelfBuffCast2')))
+lua.execute('ON = 324 game()')
+check('first on, second missing: the other way round',
+      taker2('face', 'MeniscusSelfBuffCast') == 'guard' and taker2('face2', 'MeniscusSelfBuffCast2') == 'cast')
+lua.execute('ON = 777 game()')
 check('each has its own casting button', G.MeniscusSelfBuffCast2.attr['spell'] == 'Totemic Test' and R('MeniscusSelfBuffCast2') == R('face2'))
 check('nothing refused for the second', not any('REFUSED' in x for x in log()), log())
 G.QB.SelfDisarm()

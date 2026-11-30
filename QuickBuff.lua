@@ -843,6 +843,9 @@ local function buildButton()
             if not ok or secret(name) or name ~= btn.spellName then return end
             -- Only for a cast of what the pill was offering just now.
             if not btn:IsShown() and GetTime() - (btn.shownAt or 0) > 0.6 then return end
+            -- (0.1.797: nor while it stands unseen in a fight, for the same
+            -- spell cast from somewhere else)
+            if btn.unseen and GetTime() - (btn.unseenAt or 0) > 0.6 then return end
             ghost:ClearAllPoints()
             ghost:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", gl, gb)
             ghost:SetWidth(gw)
@@ -979,6 +982,28 @@ local function buildButton()
             btn:SetWidth(w)
         end
     end
+    -- (0.1.797, reported: in a fight "a button to the right of the real
+    -- one that doesn't do anything except explode in crystal sparkles".
+    -- That was this pill, set up for the weapon enchant and unseen while
+    -- the enchant is on: a casting button can't be hidden in a fight, and
+    -- unseen it still showed its tooltip and cast on a click. That cost
+    -- was known and left, see fightArmed.) While the pill is unseen a
+    -- plain frame of ours lies over it and takes the mouse: no tooltip, no
+    -- cast. It is no casting button, so it may come and go in a fight. The
+    -- spot is then dead to the mouse, not open to the world behind it:
+    -- only hiding the button would do that.
+    local guard = CreateFrame("Frame", nil, btn)
+    guard:SetAllPoints(btn)
+    guard:SetFrameLevel(base + 10)
+    guard:EnableMouse(true)
+    guard:Hide()
+    local wasSeen = true
+    hooksecurefunc(btn, "SetAlpha", function(_, a)
+        local isSeen = not (type(a) == "number" and not secret(a) and a < 0.05)
+        if wasSeen and not isSeen then btn.unseenAt = GetTime() end
+        wasSeen, btn.unseen = isSeen, not isSeen
+        if isSeen then guard:Hide() else guard:Show() end
+    end)
     btn:Hide()
 end
 
@@ -1038,7 +1063,9 @@ local inEncounter = false
 -- So as a fight begins the pill is set up for your weapon enchant and
 -- stays, unseen (opacity 0: a casting button can't be shown or hidden in a
 -- fight), and is made visible when the enchant is missing or nearly out.
--- The cost: the unseen pill still takes a click on its spot.
+-- The cost: the unseen pill still took a click on its spot, and cast.
+-- (0.1.797: a guard of ours lies over it while it is unseen, see the end
+-- of buildButton. The spot is dead to the mouse then.)
 local fightArmed = false
 -- (0.1.709) The pill is drawn above the world map (it has to be high up,
 -- or the game's unseen bar holders take its clicks). So while the map is
@@ -2119,6 +2146,39 @@ do -- SELF BUFF IN A FIGHT
             nm:SetPoint("LEFT", S.spellText, "RIGHT", 24, 0)
             nm:SetText(who)
         end) then pcall(clip.Hide, clip) return end
+        -- (0.1.797) THE SPOT IS DEAD WHILE THE BUFF IS ON. The casting
+        -- button lies there for the whole fight and took a click whether
+        -- its face was seen or not (reported for the enchant's pill: an
+        -- unseen button that casts). It can't be hidden in a fight, and
+        -- whether the buff is on can't be read. So the game says it, as it
+        -- does for the face: a frame that takes the mouse, over the button,
+        -- hung between the holder's top and the container's BOTTOM edge.
+        -- The container is 1 high empty and the pill's height with the
+        -- buff on (AnchorUtil.ApplyFlowLayout: never under 1 by 1, else
+        -- the element's size), so the guard is a line one pixel high while
+        -- the buff is missing and covers the button while it is on. No
+        -- size goes negative. Should the game refuse it, the pill works as
+        -- it did before.
+        local okB, block = pcall(_G.CreateFrame, "Frame", nil, holder, "DisableUntrustedLayoutScriptsTemplate")
+        if okB and type(block) == "table" and try("guard over the casting button", function()
+            block:SetFrameLevel(base + 5)
+            block:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+            block:SetPoint("BOTTOMRIGHT", gate, "BOTTOMLEFT", SLACK + 1 + W, -SLACK)
+            block:EnableMouse(true)
+        end) then
+            S.block = block
+        else
+            if okB and type(block) == "table" then pcall(block.Hide, block) end
+            say("no guard over the casting button: it takes a click with the buff on, as before")
+        end
+        -- (and one of our own for while the world map is open: the pill is
+        -- unseen then, and a click on the map at its spot cast the buff)
+        local mg = CreateFrame("Frame", nil, holder)
+        mg:SetAllPoints(sb)
+        mg:SetFrameLevel(base + 6)
+        mg:EnableMouse(true)
+        mg:Hide()
+        S.mapGuard = mg
         S.ok = true
         say("built for " .. bf.name .. ": " .. sized .. " unseen buttons sized, face " .. W .. " wide")
     end
@@ -2140,8 +2200,16 @@ do -- SELF BUFF IN A FIGHT
         holder:ClearAllPoints()
         -- (the holder is wider than the face, to its right)
         holder:SetPoint("BOTTOM", rel, rp, x + (GAP + TAIL) / 2, y)
-        holder:SetAlpha(mapUp() and 0 or 1)
+        S.mapLook()
         holder:Show()
+    end
+    -- Unseen, and dead to the mouse, while the world map is open.
+    function S.mapLook()
+        local up = mapUp()
+        S.holder:SetAlpha(up and 0 or 1)
+        if S.mapGuard then
+            if up then S.mapGuard:Show() else S.mapGuard:Hide() end
+        end
     end
     S.sync = sync
     return S
@@ -2202,7 +2270,7 @@ do -- SELF BUFF IN A FIGHT
     -- while the map is open; they can't be hidden in a fight)
     function QB.SelfMapLook()
         for _, P in pairs(pills) do
-            if P.holder then P.holder:SetAlpha(mapUp() and 0 or 1) end
+            if P.holder then P.mapLook() end
         end
     end
 
