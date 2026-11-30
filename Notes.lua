@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [793] = {
+        "Item comparison: the stat emblems on the \"If you replace this item\" lines now stand right after each line's words. In the last version they had drifted to the card's right edge, over the tooltip beside it.",
+    },
     [792] = {
         "Item comparison: under \"If you replace this item\" the stat emblem now stands after the words, not before them. That is what stops the blinking in the auction house.",
         "Totem bar: the open list of totems is drawn on top of the Quick Buff pills, not under them.",

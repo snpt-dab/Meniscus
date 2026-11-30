@@ -358,8 +358,17 @@ local function deltaMark(tip, i, fs, file, r, g, b)
         t:SetSize(14, 14)
         pool[i] = t
     end
+    -- (0.1.793, seen in a screenshot of 0.1.792: hung on the LINE's right
+    -- end the emblems stood at the card's right edge, over the card beside
+    -- it. A tooltip line is as wide as its card, whatever it says. They
+    -- stand after the WORDS now, by the words' own width.)
+    local w = fs.GetStringWidth and fs:GetStringWidth()
+    if type(w) ~= "number" or issecretvalue(w) or w <= 0 then
+        t:Hide()
+        return
+    end
     t:ClearAllPoints()
-    t:SetPoint("LEFT", fs, "RIGHT", 5, -1)
+    t:SetPoint("LEFT", fs, "LEFT", w + 5, -1)
     t:SetTexture(file)
     t:SetVertexColor(r, g, b, 1)
     t:Show()
@@ -387,7 +396,13 @@ local function markDeltaLine(tip, text)
     if type(now) ~= "string" or issecretvalue(now) or now ~= text then return end
     deltaMark(tip, i, fs, file, r, g, b)
 end
-local function markStats(tip)
+-- sweep: emblems on lines that are no longer gains or losses are taken
+-- down. Only the LATE looks (a frame after the card is filled) ask for it.
+-- (0.1.793: the look made while the card is still being filled, before its
+-- gains and losses are written, took every emblem down, and where the game
+-- then filled the card by a road we can't follow they stayed down for a
+-- drawn frame: the blink, by one more door.)
+local function markStats(tip, sweep)
     -- (off unless asked for: words by default. 0.1.739, asked for: the
     -- gains and losses the game lists on the "currently equipped" card get
     -- the emblem in front whatever the switch says, the word kept, like
@@ -439,7 +454,7 @@ local function markStats(tip)
             end
         end
     end
-    if tip.__menMarks then
+    if sweep and tip.__menMarks then
         for _, t in pairs(tip.__menMarks) do if not t.used then t:Hide() end end
     end
     return changed
@@ -551,7 +566,7 @@ local function onItem(tip, data)
     -- on the next frame, and the tooltip laid out again if that changed it.)
     C_Timer.After(0, function()
         if not tip:IsShown() then return end
-        local okM, did = pcall(markStats, tip)
+        local okM, did = pcall(markStats, tip, true)
         if okM and did then pcall(tip.Show, tip) end
     end)
     local ok, _, link = pcall(tip.GetItem, tip)
@@ -598,7 +613,7 @@ function TT:OnInit(db)
                 if name:find("^ShoppingTooltip") and not self.__menMarking then
                     C_Timer.After(0, function()
                         if not self:IsShown() then return end
-                        local okM, did = pcall(markStats, self)
+                        local okM, did = pcall(markStats, self, true)
                         if TT.trace then TT.trace(name .. " late road: marked=" .. tostring(did) .. (okM and "" or " FAILED")) end
                         if okM and did then
                             self.__menMarking = true
@@ -691,7 +706,8 @@ function TT:OnInit(db)
                 -- yet up again at this point; waiting for "shown" left the
                 -- emblems to the late road, and they went on blinking there.)
                 if tip and not tip.__menMarking then
-                    local okM, did = pcall(markStats, tip)
+                    -- (the card is whole here, so this look may sweep)
+                    local okM, did = pcall(markStats, tip, true)
                     if TT.trace then TT.trace(name .. " refill: marked=" .. tostring(okM and did) .. " shown=" .. tostring(tip:IsShown())) end
                     if okM and did and tip:IsShown() then
                         tip.__menMarking = true
