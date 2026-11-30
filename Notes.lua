@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [786] = {
+        "Item comparison: the small stat emblems under \"If you replace this item\" no longer blink twice a second.",
+    },
     [785] = {
         "Groups: the leader now wears a small gold crown on top of their portrait. It shows on party members, on you when you lead, and on your target or focus when they lead your group.",
     },

@@ -551,6 +551,28 @@ function TT:OnInit(db)
             end)
         end
     end
+    -- (0.1.786, seen: the emblems on the "currently equipped" card's
+    -- gains and losses blinked twice a second. The game refills that card
+    -- every time the main tooltip refreshes (TooltipComparisonManager:
+    -- RefreshItems clears and rewrites its lines), and the emblems came
+    -- back only a frame later through the OnShow road above. They are put
+    -- back in the same breath now, right after the game's refill; the
+    -- OnShow road stays for whatever shows the card another way.)
+    if type(TooltipComparisonManager) == "table" and type(TooltipComparisonManager.RefreshItems) == "function" then
+        pcall(hooksecurefunc, TooltipComparisonManager, "RefreshItems", function()
+            for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+                local tip = _G[name]
+                if tip and tip:IsShown() and not tip.__menMarking then
+                    local okM, did = pcall(markStats, tip)
+                    if okM and did then
+                        tip.__menMarking = true
+                        pcall(tip.Show, tip)
+                        tip.__menMarking = nil
+                    end
+                end
+            end
+        end)
+    end
     if TooltipDataProcessor and Enum and Enum.TooltipDataType then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tip) pcall(onUnit, tip) end)
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data) pcall(onItem, tip, data) end)
