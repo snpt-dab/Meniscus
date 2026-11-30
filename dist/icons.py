@@ -249,6 +249,13 @@ def icons():
     I['dispel_poison'] = Icon().line([(12, 3.8), (16.6, 11.2), (17.4, 14.6), (15.6, 18.2), (12, 19.8), (8.4, 18.2), (6.6, 14.6), (7.4, 11.2)], w=2.4, close=True)  # a drop
     # the healer's sign in a group: a plus
     I['role_healer'] = Icon().line([(12, 5), (12, 19)], w=3.4).line([(5, 12), (19, 12)], w=3.4)
+    # the group's leader (0.1.799): a crown of our own, solid (it is drawn
+    # as small as ten pixels in a party member's bubble, where line art
+    # goes to mush): three points with a ball on each, over a band.
+    crown = [(5.2, 15.6), (4.0, 8.4), (8.6, 11.6), (12, 5.6), (15.4, 11.6), (20.0, 8.4), (18.8, 15.6)]
+    I['leader'] = (Icon().poly(crown).line(crown, w=1.4, close=True)
+                   .dot(4.0, 7.6, 1.5).dot(12, 4.8, 1.6).dot(20.0, 7.6, 1.5)
+                   .line([(5.6, 19.0), (18.4, 19.0)], w=2.2))
     # ── character stats page ──
     # strength: a flexed arm, in outline: the fist curled in at the top, the bicep's swell at the right
     def fit(pts, k=0.86):

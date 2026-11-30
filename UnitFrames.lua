@@ -884,6 +884,7 @@ local function create(unit, label, cfg)
     f.name:SetPoint("RIGHT", f.hpText, "LEFT", -6, 0)
 
     f.avatar = UF:CreateAvatar(f, unit, cfg.side, s.D, cfg.avatar)
+    f.avatarSide = cfg.side -- (which end of the bar the portrait is on: the leader's bubble goes by it)
 
     -- Level badge: a small circle hanging off the bottom of the avatar
     -- (skipped on tiny frames, where it would be unreadable).
@@ -2308,26 +2309,49 @@ end
 
 -- Resting indicator: three z's drifting up from the player's avatar,
 -- staggered, each fading in and out (shown in inns/cities).
--- The group's leader (0.1.785, asked): the game's own gold crown on the top
--- of the portrait, opposite the level badge, on whichever of you, your
--- party, your target or your focus leads the group you are in. Only while
--- you are in a group. UnitIsGroupLeader is in the game's documentation
--- (UnitDocumentation.lua) as possibly secret where a unit's identity is
--- restricted: an answer that can't be read leaves the mark as it stands.
+-- The group's leader (0.1.785, asked): a gold crown on whichever of you,
+-- your party, your target or your focus leads the group you are in. Only
+-- while you are in a group. UnitIsGroupLeader is in the game's
+-- documentation (UnitDocumentation.lua) as possibly secret where a unit's
+-- identity is restricted: an answer that can't be read leaves the mark as
+-- it stands.
+-- (0.1.799, asked on a screenshot: the game's own crown sat on top of the
+-- portrait, over the face. "Draw our own in our style, and put it in a pip
+-- hanging off the player frame, and have another smaller one for group
+-- members." So: a crown of our own (dist/icons.py, micro_leader) in the
+-- same bubble as the level badge and the tank's or healer's mark, on the
+-- portrait's rim at its upper corner. On YOUR portrait the outer corner,
+-- where a group member's role mark goes (you have none), the level
+-- badge's size. On everyone else the inner corner, opposite the role
+-- mark, so a tank who leads shows both; a size smaller.)
 function UF:CreateLeaderMarks()
     local list = { self.player, self.target, self.focus }
     for i = 1, 4 do list[#list + 1] = self.party and self.party[i] end
     local marks = {}
     for _, f in pairs(list) do
         if f and f.avatar then
-            local d = math.max(12, math.floor((f.avatar:GetWidth() or 40) * 0.36 + 0.5))
+            local D = f.avatar:GetWidth() or 40
+            local own = f == self.player
+            local d = math.max(12, math.floor(D * (own and 0.42 or 0.34) + 0.5))
+            local outer = f.avatarSide == "RIGHT" and 1 or -1
             local m = CreateFrame("Frame", nil, f.avatar)
             m:SetSize(d, d)
-            m:SetPoint("CENTER", f.avatar, "TOP", 0, -1)
+            m:SetPoint("CENTER", f.avatar, "CENTER", (own and outer or -outer) * D * 0.36, D * 0.36)
             m:SetFrameLevel(f.avatar:GetFrameLevel() + 12)
+            local ring = m:CreateTexture(nil, "BACKGROUND", nil, 0)
+            ring:SetAllPoints()
+            ring:SetColorTexture(unpack(T.border))
+            ring:AddMaskTexture(newMask(m, d))
+            local fill = m:CreateTexture(nil, "BACKGROUND", nil, 1)
+            fill:SetPoint("CENTER")
+            fill:SetSize(d - 3, d - 3)
+            fill:SetColorTexture(0.17, 0.17, 0.19, 1)
+            fill:AddMaskTexture(newMask(m, d - 3))
             local t = m:CreateTexture(nil, "OVERLAY")
-            t:SetAllPoints()
-            t:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
+            t:SetPoint("CENTER", 0, 0)
+            t:SetSize(d - 4, d - 4)
+            t:SetTexture(MEDIA .. "micro_leader.tga")
+            t:SetVertexColor(0.95, 0.78, 0.36, 1)
             m:Hide()
             f.leaderMark = m
             marks[#marks + 1] = { f = f, m = m }

@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [799] = {
+        "Groups: the leader's crown is our own drawing now, in a small bubble on the rim of the portrait instead of over the face. Yours sits at the outer upper corner; a group member's is smaller, at the inner upper corner.",
+    },
     [798] = {
         "Tracking after a death: with two kinds on (Find Treasure and Find Herbs), the second one now really comes back. It is asked for again until it is on, and the chat line only names what is truly back on.",
     },
