@@ -2,14 +2,14 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-29, version 0.1.788.
+Last updated: 2026-11-29, version 0.1.789.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
 | 58 | "Action blocked" in a dungeon (scan added 0.1.788) | `/reload`, play as usual with fights (a dungeon is best); after any fight, `/reload` once more. No need to wait for the popup | The record shows the game refusing to re-place its totem bar (207 times), to show second-row bar buttons under the mouse, and to set a gamepad bar button, all blamed on us, but no "forbidden" entry, which is what the Disable / Ignore popup is. At the first refusal the addon now lists which of the game's values carry our mark; I read `taintscan` and `errors`. Also: what stopped working until you reloaded? |
-| 57 | Comparison card emblems blinking (0.1.786, auction house 0.1.788) | `/reload`, point at gear in the auction house and in your bags, hold still | The emblems on the gain and loss lines stay steady in both places |
+| 57 | Comparison card emblems blinking (third go, 0.1.789: pictures of their own, not text) | `/reload`, point at gear in the auction house and in your bags, hold still | Emblems steady in both places? Do they sit level with the words, with a sensible gap? Do the WORDS on those lines twitch instead? |
 | 56 | Group leader mark (0.1.785) | `/reload`, be in a party; if you can, pass the lead to someone | A small gold crown on top of the leader's portrait (you or a party member), moving when the lead is passed, gone when you leave the group. Size and place right? |
 | 55 | Early warning in a fight: a trial of a game-drawn timer (0.1.784) | `/reload`, type `/men lowtest 0.9`, cast Lightning Shield, wait about a minute, out of a fight and in one; recast; `/reload` after | Below the middle of the screen: about a minute after the cast a plate "running low" wipes in from the left over a few seconds, and goes when the shield is recast or gone. I read `lowtest`. If it works, the in-fight pill gets the same early warning as out of a fight |
 | 54 | Pill and party no longer collide (0.1.780) | `/reload` on the shaman, in a party, with a buff being offered | The pill sits between the character panel and the lowest party member, clear of both |

@@ -523,9 +523,17 @@ function ns.StatMark(key, size, dy)
     return string.format("|TInterface/AddOns/Meniscus/Media/micro_%s.tga:%d:%d:0:%d:32:32:0:32:0:32:%d:%d:%d|t",
         m[1], size, size, dy, math.floor(m[2] * 255), math.floor(m[3] * 255), math.floor(m[4] * 255))
 end
+local markByName
+-- The emblem's picture and colour, for a texture of its own (not text).
+function ns.StatMarkParts(name)
+    ns.StatMarkByName(name) -- (fills the list of names)
+    local key = type(name) == "string" and markByName and markByName[name:lower()]
+    local m = key and STAT_MARK[key]
+    if not m then return nil end
+    return "Interface/AddOns/Meniscus/Media/micro_" .. m[1] .. ".tga", m[2], m[3], m[4]
+end
 -- The same emblem, asked for by the stat's name as the game writes it
 -- ("Stamina", "Armor"): for marking up lines the game wrote.
-local markByName
 function ns.StatMarkByName(name, size, dy)
     if not markByName then
         markByName = {}

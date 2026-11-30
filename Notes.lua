@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [789] = {
+        "Item comparison: the stat emblems under \"If you replace this item\" are drawn a different way, so they should hold steady, in the auction house too.",
+    },
     [788] = {
         "Item comparison in the auction house: the stat emblems no longer blink there either.",
     },

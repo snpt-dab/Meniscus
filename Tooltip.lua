@@ -330,6 +330,35 @@ end
 -- under "If you replace this item..." (which is shortened to "If
 -- equipped:"). Only the text of lines it has already written is changed.
 -- Returns true if anything was.
+-- (0.1.789, reported twice: the emblems on the "currently equipped" card's
+-- gains and losses blinked, worst in the auction house, where the card is
+-- taken down and rewritten five times a second. Writing them back sooner
+-- (0.1.786, 0.1.788) did not help: an emblem written INTO a line of text is
+-- drawn a moment after the text each time the line is set. The coin beside
+-- the sell price, a picture of its own, never blinked. So on those lines the
+-- emblem is now a picture of its own too, standing in a gap of spaces at
+-- the line's start; it stays up while the game rewrites the words.)
+local PAD = "      "
+local function deltaMark(tip, i, fs, file, r, g, b)
+    local pool = tip.__menMarks
+    if not pool then
+        pool = {}
+        tip.__menMarks = pool
+        tip:HookScript("OnHide", function() for _, t in pairs(pool) do t:Hide() end end)
+    end
+    local t = pool[i]
+    if not t then
+        t = tip:CreateTexture(nil, "OVERLAY")
+        t:SetSize(14, 14)
+        pool[i] = t
+    end
+    t:ClearAllPoints()
+    t:SetPoint("LEFT", fs, "LEFT", 0, -1)
+    t:SetTexture(file)
+    t:SetVertexColor(r, g, b, 1)
+    t:Show()
+    t.used = true
+end
 local function markStats(tip)
     -- (off unless asked for: words by default. 0.1.739, asked for: the
     -- gains and losses the game lists on the "currently equipped" card get
@@ -341,6 +370,7 @@ local function markStats(tip)
     local changed = false
     local delta = false -- past the game's "If you replace this item..." line
     local n = tip:NumLines() or 0
+    if tip.__menMarks then for _, t in pairs(tip.__menMarks) do t.used = false end end
     for i = 2, n do
         local fs = _G[name .. "TextLeft" .. i]
         local text = fs and fs:GetText()
@@ -355,12 +385,18 @@ local function markStats(tip)
                 end
             elseif not all then
                 if delta then
-                    local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                    local padded = text:sub(1, #PAD) == PAD
+                    local bare = padded and text:sub(#PAD + 1) or text
+                    local plain = bare:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
                     local stat = plain:match("^[+-]?[%d,%.]+%s+(.+)$")
-                    local mark = stat and ns.StatMarkByName(stat, 14, 1)
-                    if mark then
-                        fs:SetText(mark .. " " .. text)
-                        changed = true
+                    local file, r, g, b
+                    if stat and ns.StatMarkParts then file, r, g, b = ns.StatMarkParts(stat) end
+                    if file then
+                        deltaMark(tip, i, fs, file, r, g, b)
+                        if not padded then
+                            fs:SetText(PAD .. text)
+                            changed = true
+                        end
                     end
                 end
             else
@@ -380,6 +416,9 @@ local function markStats(tip)
                 end
             end
         end
+    end
+    if tip.__menMarks then
+        for _, t in pairs(tip.__menMarks) do if not t.used then t:Hide() end end
     end
     return changed
 end
