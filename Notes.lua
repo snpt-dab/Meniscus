@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [807] = {
+        "Combat numbers: your pet's hits now get their paw, sand colour and smaller size while you and the pet are on the same enemy. Before, they were shown as your own.",
+        "Combat numbers: your own shots are never shown as the pet's.",
+    },
     [806] = {
         "Hunters: the Mend Pet button now shows two crosses, a bold one and a small one, as First Aid does.",
         "Hunters: while your pet is dead the same button casts Revive Pet and shows a heart. It stays after the pet's body is gone, until the pet is back.",

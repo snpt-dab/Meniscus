@@ -269,5 +269,43 @@ START_DRAWS = 0
 ''', kblank=True, expect=lambda n, d: (count(d, 'digits', '|Ky') == 0 and count(d, 'manrope-700', 'amount(31)') == 1 and any('switched off' in x for x in n),
                                        'the fourth kill is drawn from its late report, as before')))
 
+# N. (0.1.807) a hunter and the pet on one enemy, the hunter's attack counted as on: the shot is
+#    yours, the swing printed between shots is the pet's
+PETSET = 'mob("nameplate1", "boar"); WORLD.units.target = "boar"; WORLD.units.pet = "cat"; WORLD.units.pettarget = "boar"\n'
+def whose(notes):
+    return [('pet' if "pet's" in n else 'you') + ':' + n.split('yours: ')[1].split(' line')[0] for n in notes if 'yours: ' in n]
+results.append(scenario('N. hunter and pet on one enemy, attack on: a shot, then a swing while shooting', PETSET + r'''
+WORLD.auto = true
+line("shot"); run(0.26); hit("nameplate1", 30, 1); hit("target", 30, 1)
+run(0.5)
+line("swing"); run(0.26); hit("nameplate1", 12, 1); hit("target", 12, 1)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:shot', 'pet:swing'], 'the shot yours, the swing the pet\'s: ' + str(whose(n)))))
+
+# O. the same with the hunter's attack NOT counted as on: the shot is still yours
+results.append(scenario('O. hunter and pet on one enemy, attack off: the shot is not given to the pet', PETSET + r'''
+WORLD.auto = false
+line("shot"); run(0.26); hit("nameplate1", 30, 1); hit("target", 30, 1)
+run(0.5)
+line("swing"); run(0.26); hit("nameplate1", 12, 1); hit("target", 12, 1)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:shot', 'pet:swing'], 'the shot yours, the swing the pet\'s: ' + str(whose(n)))))
+
+# P. in melee beside the pet, no shots: your swing on your own enemy stays yours, as before
+results.append(scenario('P. in melee beside the pet, no shots: the swing stays yours', PETSET + r'''
+WORLD.auto = true
+line("swing"); run(0.26); hit("nameplate1", 22, 1); hit("target", 22, 1)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:swing'], 'yours: ' + str(whose(n)))))
+
+# Q. long after the last shot, in melee: yours again
+results.append(scenario('Q. a shot, then eight seconds on a swing in melee: yours', PETSET + r'''
+WORLD.auto = true
+line("shot"); run(0.26); hit("nameplate1", 30, 1); hit("target", 30, 1)
+run(8)
+line("swing"); run(0.26); hit("nameplate1", 22, 1); hit("target", 22, 1)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:shot', 'you:swing'], 'both yours: ' + str(whose(n)))))
+
 print('=' * 100)
 print('passed %d of %d' % (sum(1 for r in results if r), len(results)))

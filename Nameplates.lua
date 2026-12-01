@@ -2014,6 +2014,7 @@ local function buildNumbers()
                      swingmiss = "miss", shotmiss = "miss", spellmiss = "miss", tickmiss = "miss", shieldmiss = "miss", miss = "miss",
                      heal = "heal", healtick = "heal", kill = "kill" }
     local KSLOW = { swing = true, shot = true, swingmiss = true, shotmiss = true } -- the hit is reported later than the line
+    local petBlow -- (whose blow a slow line is: defined with ePair)
     local KAFTER = { tick = true, healtick = true, tickmiss = true }               -- the line comes just after the hit
     local eLines, eHits, eNext = {}, {}, 0
     -- Somebody else has been hitting what you are fighting (until this
@@ -2132,13 +2133,15 @@ local function buildNumbers()
             crit = not secret(h.indicator) and h.indicator == "CRITICAL"
         else
             if not fighting(now) then return false end
-            local plate = hang and NP.db.numbersWhere == "plate" and L.key ~= RAILKEY and L.key or nil
+            local key = L.key
+            if petBlow(L, nil) then pet, key = true, L.petKey end
+            local plate = hang and NP.db.numbersWhere == "plate" and key ~= RAILKEY and key or nil
             if plate then
                 rel, x, y = plate, 0, 4
                 local token = plate.namePlateUnitToken
                 if type(token) == "string" and not secret(token) then unit = token end
             else
-                x, y = railSpot(L.key, true)
+                x, y = railSpot(key, true)
             end
         end
         if not x then return false end
@@ -2222,22 +2225,48 @@ local function buildNumbers()
         end
         return false
     end
+    -- Whose blow a swing's or a shot's line is: yours, or your pet's.
+    -- (0.1.807. Asked: "is it possible to add a Pet Damage damage type
+    -- with a paw". It was there, and next to never seen: the one rule was
+    -- "a blow on the enemy you are attacking is yours", and you and the pet
+    -- are nearly always on the same enemy. Read by that rule a hunter's pet
+    -- never got a number of its own; or, where the game does not count
+    -- shooting as attacking, the hunter's own shots were all the pet's.)
+    -- What a line itself says, by its kind:
+    --   * a SHOT is never the pet's. The log's "range" lines are a bow's, a
+    --     gun's or a wand's own attack; what a pet does from afar is a
+    --     spell. (An ASSUMPTION about this game's pets, from how the log
+    --     names its lines; "/men ctlog" shows each decision.)
+    --   * a SWING printed while you are shooting (a shot of yours in the
+    --     last SHOT_WINDOW seconds) is the pet's: you are not swinging.
+    --   * else as before: on your own enemy with your attack on, yours.
+    -- h nil: a line drawn with no hit to go by (only the second rule).
+    local SHOT_WINDOW = 6 -- (a slow bow, with a long cast between two shots)
+    local lastShotAt = -99
+    petBlow = function(L, h)
+        if L.petKey == nil then return false end
+        if h and h.key ~= L.petKey then return false end
+        if L.kind == "shot" or L.kind == "shotmiss" then return false end
+        if L.firing then return true end
+        if not h then return false end
+        return not (h.key == L.key and h.auto)
+    end
     local function ePair(L, h, how, now)
         L.used, h.done, h.mine = true, true, true
         local dt = h.t - L.t
-        -- Yours or your pet's: a swing on the enemy you are swinging at is
-        -- yours, one on what the pet is attacking is the pet's; a spell is
-        -- yours unless only the pet had just cast.
+        -- Yours or your pet's: see petBlow for a swing or a shot; a spell
+        -- is yours unless only the pet had just cast.
         local pet = false
         if h.cls ~= "heal" then
             if KSLOW[L.kind] then
-                pet = not (h.key == L.key and h.auto) and L.petKey ~= nil and h.key == L.petKey
+                pet = petBlow(L, h)
             else
                 pet = (not h.own) and h.petSign == true
             end
         end
         h.pet = pet
-        h.how = string.format("%s line, %s (%+.2f s)%s", L.kind, how, dt, pet and ", pet's" or "")
+        h.how = string.format("%s line, %s (%+.2f s)%s", L.kind, how, dt,
+            pet and (L.firing and ", pet's (you were shooting)" or ", pet's") or "")
         note(string.format("  engine #%d: yours: %s", h.id, h.how))
         lastPaired = h
         h.quick = not KSLOW[L.kind] and not KAFTER[L.kind]
@@ -2294,7 +2323,7 @@ local function buildNumbers()
                     -- number. Where it can, the pairing below draws that.)
                     if fits and (h.grouped or h.t <= contested) and L.kind == "swing" and h.cls == "wound" and h.show and dt > 0.02
                        and not (textOK and L.msg) then
-                        local pet = not (h.key == L.key and h.auto) and L.petKey ~= nil and h.key == L.petKey
+                        local pet = petBlow(L, h)
                         if gateShow and gateShow(h, L, pet) then
                             h.done, h.mine = true, nil
                             note(string.format("  engine #%d: drawn behind the gate: shows only if it is exactly your swing of %.2f s ago", h.id, dt))
@@ -2450,6 +2479,12 @@ local function buildNumbers()
             L.key = plateOf("target") or RAILKEY
             local okP, has = pcall(UnitExists, "pettarget")
             if okP and not secret(has) and has then L.petKey = plateOf("pettarget") end
+            -- (see petBlow: a swing while your shots are going out)
+            if kind == "shot" or kind == "shotmiss" then
+                lastShotAt = now
+            else
+                L.firing = now - lastShotAt <= SHOT_WINDOW
+            end
             -- (A swing reported at once, its line a frame behind it: seen.)
             for i = #eHits, 1, -1 do
                 local h = eHits[i]
