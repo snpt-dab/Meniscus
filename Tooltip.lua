@@ -170,6 +170,13 @@ local function ourMark(file, r, g, b, size)
     return string.format("|TInterface/AddOns/Meniscus/Media/micro_%s.tga:%d:%d:0:0:32:32:0:32:0:32:%d:%d:%d|t",
         file, size, size, math.floor(r * 255), math.floor(g * 255), math.floor(b * 255))
 end
+-- A class's emblem of ours as a texture file and its colour (0.1.804: for
+-- the cards in a tooltip).
+function ns.ClassEmblem(token)
+    local file = (type(token) == "string" and OUR_CLASS[token]) and ("class_" .. token:lower()) or "class_other"
+    local cc = type(token) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
+    return "Interface/AddOns/Meniscus/Media/micro_" .. file .. ".tga", cc and cc.r or 0.9, cc and cc.g or 0.9, cc and cc.b or 0.9
+end
 local function ourMarks(unit)
     local okC, _, ctoken = pcall(UnitClass, unit)
     local okR, rname, rtoken = pcall(UnitRace, unit)
@@ -699,6 +706,8 @@ end
 --                               before tip:Show(). False: no cards made
 --                               (write lines instead).
 --     a card: { badge = "3",            small disc, top left (a level)
+--               badgeColor = { r, g, b }, the disc's number (white without)
+--               icon = file, iconColor = { r, g, b },   an emblem after the disc
 --               title = "Name",         top row, beside the disc (markup)
 --               corner = "seen 2 h ago",top row, right, dim
 --               label = "Cloak",        second row, dim
@@ -708,7 +717,7 @@ end
 -- Two rows to a card. Each card is as wide as the widest row of any, and
 -- the tooltip is held at least that wide while they show. Cards go away
 -- when the tooltip is cleared or hidden.
-local CARD = { h = 40, gap = 4, pad = 8, orb = 16, top = 2, minW = 190 }
+local CARD = { h = 40, gap = 4, pad = 8, orb = 16, icon = 15, top = 2, minW = 190 }
 local function tipLine(tip, i)
     if tip.GetLeftLine then
         local ok, fs = pcall(tip.GetLeftLine, tip, i)
@@ -740,6 +749,30 @@ local function tipCard(tip, k)
             s.holder:Hide()
             pcall(self.SetMinimumWidth, self, 0)
         end
+        -- (0.1.804, seen in the first screenshot: the cards ended about
+        -- sixteen short of the tooltip's right margin. How much the game
+        -- adds to the least width is not in its Lua, so the cards take the
+        -- tooltip's real inner width once it has one: as far from the
+        -- right edge as the lines start from the left. Never narrower than
+        -- their widest row.)
+        local function fit(self)
+            local s = self.__muiCards
+            if not (s.up and s.first) then return end
+            local ok, l, tl, w = pcall(function() return s.first:GetLeft(), self:GetLeft(), self:GetWidth() end)
+            if not ok then return end
+            for _, v in ipairs({ l, tl, w }) do
+                if type(v) ~= "number" or issecretvalue(v) then return end
+            end
+            s.holder:SetWidth(math.max(s.wide, math.floor(w - 2 * (l - tl) + 0.5)))
+        end
+        st.fit = function() fit(tip) end
+        tip:HookScript("OnShow", fit)
+        tip:HookScript("OnSizeChanged", fit)
+        -- (and once on the next frame: a tooltip shown again at the size it
+        -- had fires neither)
+        st.holder:SetScript("OnUpdate", function()
+            if st.late then st.late = false; fit(tip) end
+        end)
         tip:HookScript("OnHide", away)
         if tip:HasScript("OnTooltipCleared") then tip:HookScript("OnTooltipCleared", away) end
     end
@@ -760,6 +793,8 @@ local function tipCard(tip, k)
     c.disc:SetVertexColor(0.17, 0.17, 0.19, 1)
     c.badge = cardText(c, 9, true, T.text)
     c.badge:SetPoint("CENTER", c.ring, "CENTER", 0, 0)
+    c.icon = c:CreateTexture(nil, "ARTWORK", nil, 2)
+    c.icon:SetSize(CARD.icon, CARD.icon)
     c.title = cardText(c, 12, true, T.text)
     c.corner = cardText(c, 10, false, T.textDim)
     c.corner:SetPoint("RIGHT", c, "TOPRIGHT", -CARD.pad, -12)
@@ -790,23 +825,36 @@ function ns.TipCards(tip, cards)
             local hasBadge = d.badge ~= nil and d.badge ~= ""
             c.ring:SetShown(hasBadge); c.disc:SetShown(hasBadge); c.badge:SetShown(hasBadge)
             c.badge:SetText(hasBadge and tostring(d.badge) or "")
-            local x = CARD.pad + (hasBadge and (CARD.orb + 6) or 0)
+            local bc = type(d.badgeColor) == "table" and d.badgeColor or T.text
+            c.badge:SetTextColor(bc[1], bc[2], bc[3])
+            -- (the second row starts after the disc: the disc is a margin)
+            local x2 = CARD.pad + (hasBadge and (CARD.orb + 6) or 0)
+            local x = x2
+            local hasIcon = type(d.icon) == "string"
+            c.icon:SetShown(hasIcon)
+            if hasIcon then
+                local ic = type(d.iconColor) == "table" and d.iconColor or T.text
+                c.icon:SetTexture(d.icon)
+                c.icon:SetVertexColor(ic[1], ic[2], ic[3], 1)
+                c.icon:ClearAllPoints()
+                c.icon:SetPoint("LEFT", c, "TOPLEFT", x, -12)
+                x = x + CARD.icon + 5
+            end
             c.title:ClearAllPoints()
             c.title:SetPoint("LEFT", c, "TOPLEFT", x, -12)
             c.title:SetText(d.title or "")
             c.corner:SetText(d.corner or "")
-            -- (the second row starts under the title: the disc is a margin)
             c.label:ClearAllPoints()
-            c.label:SetPoint("LEFT", c, "BOTTOMLEFT", x, 12)
+            c.label:SetPoint("LEFT", c, "BOTTOMLEFT", x2, 12)
             c.label:SetText(d.label or "")
             local lw = width(c.label)
             c.body:ClearAllPoints()
-            c.body:SetPoint("LEFT", c, "BOTTOMLEFT", x + (lw > 0 and (lw + 8) or 0), 12)
+            c.body:SetPoint("LEFT", c, "BOTTOMLEFT", x2 + (lw > 0 and (lw + 8) or 0), 12)
             c.body:SetText(d.body or "")
             c.note:SetText(d.note or "")
             local cw, nw = width(c.corner), width(c.note)
             local top = x + width(c.title) + (cw > 0 and (14 + cw) or 0) + CARD.pad
-            local bottom = x + (lw > 0 and (lw + 8) or 0) + width(c.body) + (nw > 0 and (14 + nw) or 0) + CARD.pad
+            local bottom = x2 + (lw > 0 and (lw + 8) or 0) + width(c.body) + (nw > 0 and (14 + nw) or 0) + CARD.pad
             wide = math.max(wide, top, bottom)
         end
         wide = math.ceil(wide)
@@ -829,13 +877,16 @@ function ns.TipCards(tip, cards)
             local c = st.cards[k]
             c:ClearAllPoints()
             c:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(k - 1) * (h + CARD.gap))
-            c:SetSize(wide, h)
+            c:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, -(k - 1) * (h + CARD.gap))
+            c:SetHeight(h)
             c:Show()
         end
-        -- (the tooltip pads its lines by about ten on each side)
+        -- (wide enough whatever the game adds; the cards then take what
+        -- the tooltip really has, see `fit`)
         tip:SetMinimumWidth(wide + 20)
-        st.up = true
+        st.up, st.first, st.wide, st.late = true, first, wide, true
         holder:Show()
+        st.fit()
         return true
     end)
     if not ok then

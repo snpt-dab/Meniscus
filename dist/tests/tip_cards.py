@@ -40,10 +40,12 @@ local function widget(kind, parent)
   function w:Hide() self.shown = false end
   function w:SetShown(s) self.shown = s and true or false end
   function w:SetFrameLevel(l) self.level = l end
+  function w:SetWidth(a) self.w = a end
+  function w:SetScript(s, f) self.scripts = self.scripts or {} self.scripts[s] = f end
+  function w:SetTextColor(r, g, b) self.color = { r, g, b } end
+  function w:SetTexture(t) self.texture = t end
   function w:GetFrameLevel() return self.level or 1 end
-  function w:SetTexture() end
   function w:SetVertexColor() end
-  function w:SetTextColor() end
   function w:SetWordWrap() end
   function w:SetText(t) self.text = t or "" end
   -- six to a letter; markup colours cost nothing, a picture is its size
@@ -69,6 +71,7 @@ function newTip(noMin)
   function tip:AddLine(t)
     local fs = widget("FontString", self)
     fs.text, fs.h, fs.line = t, LH, #self.lines + 1
+    function fs:GetLeft() return 10 end
     self.lines[#self.lines + 1] = fs
   end
   function tip:GetLeftLine(i) return self.lines[i] end
@@ -76,12 +79,16 @@ function newTip(noMin)
   function tip:HookScript(s, f) self.hooks[s] = self.hooks[s] or {} table.insert(self.hooks[s], f) end
   function tip:fire(s) for _, f in ipairs(self.hooks[s] or {}) do f(self) end end
   function tip:ClearLines() self.lines = {} self:fire("OnTooltipCleared") end
+  function tip:GetLeft() return 0 end
+  function tip:GetWidth() return tipWidth(self) end
+  function tip:Show() self:fire("OnShow") self:fire("OnSizeChanged") end
   if not noMin then function tip:SetMinimumWidth(w) self.minW = w end end
   return tip
 end
 -- Where things are, from the tooltip's top left corner (x right, y down).
+EXTRA = 16
 function tipWidth(tip)
-  local w = tip.minW
+  local w = tip.minW > 0 and tip.minW + EXTRA or 0
   for _, fs in ipairs(tip.lines) do w = math.max(w, fs:GetStringWidth() + 20) end
   return w
 end
@@ -110,6 +117,8 @@ function rect(w, tip)           -- left, top, right, bottom
       if fy(pt[1]) == 0 then t = ay elseif fy(pt[1]) == 1 then b = ay end
     end
   end
+  if b == nil then b = t + H end
+  if r == nil then r = l + W end
   return l, t, r, b
 end
 function R(w, tip) local l, t, r, b = rect(w, tip) return { l, t, r, b } end
@@ -137,13 +146,15 @@ lua.execute('''
 tip = newTip()
 tip:AddLine("An upgrade for")
 LIST = {
-  { badge = 3, title = "|cff3fc7ebOne|r", corner = "seen 2 days ago", label = "Cloak",
-    body = "%s |cff73d980+2|r", note = "from level 4" },
-  { badge = 1, title = "|cfffff569Another Longname|r", corner = "seen 15 h ago", label = "Cloak",
+  { badge = 3, badgeColor = { 1, 0, 0 }, icon = "class_a.tga", iconColor = { 0.2, 0.8, 0.9 },
+    title = "|cff3fc7ebOne|r", corner = "seen 2 days ago", label = "Cloak",
+    body = "%s |cff73d980+2|r" },
+  { badge = 1, icon = "class_b.tga", title = "|cfffff569Another Longname|r", corner = "seen 15 h ago", label = "Cloak",
     body = "|cff8fd19eNothing equipped there|r", note = "from level 4" },
 }
 RES = ns.TipCards(tip, LIST)
 st = tip.__muiCards
+tip:Show()
 ''' % PIC)
 check('two cards: made', G.RES is True, G.MinimalUIDB['tipcards'])
 check('two cards: both shown, the stack shown', bool(lua.eval('st.holder.shown and st.cards[1].shown and st.cards[2].shown')))
@@ -152,7 +163,8 @@ head = R('tip.lines[1]')
 last = R('tip.lines[#tip.lines]')
 check('the stack starts under the heading', hold[1] >= head[3] + 2, (hold, head))
 check('the stack ends inside the room made for it', hold[3] <= last[3] + 0.01, (hold, last))
-check('the stack is inside the tooltip, ten clear on the right', hold[0] >= 10 and hold[2] <= t[2] - 10 + 0.01 and hold[3] <= t[3] - 10 + 0.01, (hold, t))
+check('the stack is inside the tooltip', hold[0] >= 10 and hold[2] <= t[2] - 10 + 0.01 and hold[3] <= t[3] - 10 + 0.01, (hold, t))
+check('the same margin right as left (seen: sixteen more on the right)', abs((t[2] - hold[2]) - hold[0]) < 0.6, (hold, t))
 c1, c2 = R('st.cards[1]'), R('st.cards[2]')
 check('the cards are apart, the first above', c1[3] + 3 <= c2[1], (c1, c2))
 check('the cards are inside the stack', c1[1] >= hold[1] - 0.01 and c2[3] <= hold[3] + 0.01 and c1[0] == hold[0] and c1[2] == hold[2], (c1, c2, hold))
@@ -162,20 +174,39 @@ check('a card is at least two rows high', c1[3] - c1[1] >= 38 and c2[3] - c2[1] 
 def rows_ok(k):
     c = R('st.cards[%d]' % k)
     g = lambda f: R('st.cards[%d].%s' % (k, f))
-    title, corner, label, body, note, ring = g('title'), g('corner'), g('label'), g('body'), g('note'), g('ring')
+    title, corner, label, body, note, ring, icon = g('title'), g('corner'), g('label'), g('body'), g('note'), g('ring'), g('icon')
     bad = []
-    if not (ring[2] + 5 <= title[0]): bad.append('disc into title')
+    if not (ring[2] + 5 <= icon[0]): bad.append('disc into emblem')
+    if not (icon[2] + 4 <= title[0]): bad.append('emblem into title')
+    if not (abs((icon[1] + icon[3]) / 2 - (title[1] + title[3]) / 2) < 0.6): bad.append('emblem not level with the title')
     if not (title[2] + 13 <= corner[0]): bad.append('title into corner')
     if not (label[2] + 7 <= body[0]): bad.append('label into body')
     if not (body[2] + 13 <= note[0]): bad.append('body into note')
     if not (corner[2] <= c[2] - 7 and note[2] <= c[2] - 7): bad.append('right text past the pad')
-    if not (title[0] == label[0]): bad.append('second row not under the title')
+    if not (icon[0] == label[0]): bad.append('second row not under the emblem')
     if not (title[3] <= label[1] + 0.01): bad.append('rows overlap')
     if not (title[1] >= c[1] + 3 and label[3] <= c[3] - 3): bad.append('rows past the card')
     return bad
 check('card 1: nothing runs into anything', rows_ok(1) == [], rows_ok(1))
 check('card 2 (the long one): nothing runs into anything', rows_ok(2) == [], rows_ok(2))
-check('the tooltip is held wide enough', G.tip.minW >= hold[2] - hold[0] + 20, (G.tip.minW, hold))
+check('the tooltip is held wide enough for the widest row', G.tip.minW >= lua.eval('st.wide') + 20, G.tip.minW)
+check('a level too low for the piece is in its colour, the other white',
+      list(lua.eval('st.cards[1].badge.color').values()) == [1, 0, 0] and list(lua.eval('st.cards[2].badge.color').values()) == [1, 1, 1])
+check('each card has its emblem', lua.eval('st.cards[1].icon.texture') == 'class_a.tga' and lua.eval('st.cards[2].icon.texture') == 'class_b.tga'
+      and bool(lua.eval('st.cards[1].icon.shown')))
+# The game adding nothing, or more: still inside, still even.
+for extra in (0, 40):
+    lua.execute('EXTRA = %d tip:ClearLines() tip:AddLine("An upgrade for") ns.TipCards(tip, LIST) tip:Show()' % extra)
+    hh, tt = R('st.holder'), R('tip')
+    check('the game adding %d to the least width: inside, and no narrower than the rows' % extra,
+          hh[2] <= tt[2] - 10 + 0.01 or extra == 0 and hh[2] - hh[0] == lua.eval('st.wide'), (hh, tt))
+    check('the game adding %d: nothing runs into anything' % extra, rows_ok(1) == [] and rows_ok(2) == [], (rows_ok(1), rows_ok(2)))
+lua.execute('EXTRA = 16 tip:ClearLines() tip:AddLine("An upgrade for") ns.TipCards(tip, LIST) tip:Show()')
+# A tooltip shown again at the size it had fires nothing: the next frame fits it.
+lua.execute('tip:ClearLines() tip:AddLine("An upgrade for") ns.TipCards(tip, LIST)')
+lua.execute('st.holder.w = st.wide st.late = true st.holder.scripts.OnUpdate()')
+hh, tt = R('st.holder'), R('tip')
+check('no size event: fitted on the next frame', abs((tt[2] - hh[2]) - hh[0]) < 0.6, (hh, tt))
 
 # Cleared: gone, and the width let go.
 lua.execute('tip:ClearLines()')
@@ -186,7 +217,8 @@ check('cleared: the width is let go', G.tip.minW == 0)
 lua.execute('tip:AddLine("Some item") tip:AddLine("An upgrade for") RES = ns.TipCards(tip, { { title = "Solo", label = "Chest", body = "+5" } })')
 check('one card: made, the second put away', G.RES is True and bool(lua.eval('st.cards[1].shown and not st.cards[2].shown and st.holder.shown')))
 check('one card: under its heading', R('st.holder')[1] >= R('tip.lines[2]')[3] + 2)
-check('one card: no disc, the title at the pad', not lua.eval('st.cards[1].ring.shown') and R('st.cards[1].title')[0] == R('st.cards[1]')[0] + 8)
+check('one card: no disc, no emblem, the title at the pad', not lua.eval('st.cards[1].ring.shown') and not lua.eval('st.cards[1].icon.shown')
+      and R('st.cards[1].title')[0] == R('st.cards[1]')[0] + 8)
 check('one card: the least width holds', R('st.cards[1]')[2] - R('st.cards[1]')[0] >= 190)
 lua.execute('tip:fire("OnHide")')
 check('hidden: the stack is hidden', not lua.eval('st.holder.shown') and G.tip.minW == 0)

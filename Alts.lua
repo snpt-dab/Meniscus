@@ -603,14 +603,21 @@ end
 -- ns.TipCards), one per character: level and name, when its gear was last
 -- seen, then the slot, what it gains and from which level it may wear it.
 -- Where cards can't be made the same is written as lines, as before.
+A.TOO_LOW = { 0.93, 0.36, 0.33 } -- a level too low for the piece
 function A.UpgradeCards(tip, list)
+    -- (0.1.804, the player's word on the first cards: the class emblem
+    -- between level and name; and no "from level 4": the character's own
+    -- level in red says the piece is not for its level yet.)
     local cards = {}
     for i, a in ipairs(list) do
-        cards[i] = { badge = a.l, title = A.ClassHex(a.c) .. a.who .. "|r",
+        local file, r, g, b
+        if ns.ClassEmblem then file, r, g, b = ns.ClassEmblem(a.c) end
+        cards[i] = { badge = a.l, badgeColor = a.soon and A.TOO_LOW or nil,
+                     icon = file, iconColor = file and { r, g, b } or nil,
+                     title = A.ClassHex(a.c) .. a.who .. "|r",
                      corner = "seen " .. A.Ago(a.t),
                      label = A.SlotName(a.slot),
-                     body = ns.CompareWith and ns.CompareWith(a.link, a.worn) or nil,
-                     note = a.soon and ("from level " .. a.soon) or nil }
+                     body = ns.CompareWith and ns.CompareWith(a.link, a.worn) or nil }
     end
     if ns.TipCards and ns.TipCards(tip, cards) then return end
     for _, a in ipairs(list) do

@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [804] = {
+        "\"An upgrade for\" cards: the class emblem sits between the level and the name.",
+        "\"An upgrade for\" cards: \"from level 4\" is gone. A character whose level is too low for the piece has its level in red.",
+        "\"An upgrade for\" cards: the cards reach the tooltip's right margin; they stopped short of it.",
+    },
     [803] = {
         "\"An upgrade for\" tooltips (bag items, profession recipes): each of your characters is now its own small card, with level and name on top and the slot, the gain and \"from level\" underneath.",
     },
