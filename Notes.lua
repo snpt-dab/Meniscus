@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [802] = {
+        "Character sheet: fixed figures running to a dozen decimals in a fight (Speed, Crit, Dodge, Block) and squeezing their labels down to dots.",
+        "Character sheet: Damage, Hit, Bonus damage, spell Crit and Mana regen no longer vanish in a fight. Attack power and Mana regen show dimmed there: they are the figures from just before the fight.",
+    },
     [801] = {
         "Trade window: redrawn in our look. Both portraits and names sit in a header band, each side has its own card with bordered item rows, and a side's card turns green with \"Accepted\" under the name once that side has accepted.",
     },

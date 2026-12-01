@@ -66,6 +66,23 @@ local function plain(...)
     return true
 end
 
+-- A stat row's value into its text. (0.1.802, reported with a screenshot:
+-- in a fight the sheet read "Speed 1.9130001068115", and the long figure
+-- pushed its label down to three dots. The player's own figures are hidden
+-- values in a fight; a hidden number given to SetText is written out in
+-- full. The game's own formatted write takes hidden numbers and rounds
+-- them: SetFormattedText is "AllowedWhenTainted" in the game's notes.) A
+-- row whose value is hidden carries its pattern, and a second value where
+-- the pattern takes two.
+local function setValue(fs, d)
+    if d.pattern and pcall(fs.SetFormattedText, fs, d.pattern, d.value, d.value2) then return end
+    fs:SetText(d.value)
+end
+-- What a figure was when it could last be worked out (out of a fight), by
+-- unit and row: for rows that need sums or comparisons, which hidden
+-- numbers do not allow.
+local HELD = {}
+
 local function buffColor(pos, neg)
     if plain(neg) and neg < 0 then return RED end
     if plain(pos) and pos > 0 then return GREEN end
@@ -278,7 +295,7 @@ local function fillRow(row, d)
                 c:SetPoint("LEFT", row, "LEFT", (i - 1) * (w + 8), 0)
                 c:SetSize(w, row:GetHeight())
                 c.label:SetText(s.label)
-                c.value:SetText(s.value)
+                setValue(c.value, s)
                 c.value:SetTextColor(unpack(s.color or T.text))
                 c:Show()
             end
@@ -328,7 +345,7 @@ local function fillRow(row, d)
         end
         row.label:SetText(d.label)
         row.value:Show()
-        row.value:SetText(d.value)
+        setValue(row.value, d)
         -- (a long label is cut short of the value: it ran over it, 0.1.582)
         if not d.wide then row.label:SetPoint("RIGHT", row.value, "LEFT", -8, 0) end
         row.value:SetTextColor(unpack(d.color or T.text))
@@ -998,23 +1015,66 @@ local function statsData(unit)
             for i = 1, #rows, 2 do table.insert(d, { kind = "pair", a = rows[i], b = rows[i + 1] }) end
         end
     end
-    local function stat(rows, label, value, color, tooltip)
-        if value ~= nil then
-            table.insert(rows, { kind = "stat", label = label, value = value, color = color, tooltip = tooltip })
+    -- A number is written through `pattern` here; a hidden one (in a
+    -- fight) goes to the row as it is, with the pattern, and the game
+    -- writes it (setValue). `value2`: a second number for the pattern.
+    local function stat(rows, label, value, color, tooltip, pattern, value2)
+        if value == nil then return end
+        local row = { kind = "stat", label = label, value = value, color = color, tooltip = tooltip }
+        if secret(value) or secret(value2) then
+            row.pattern, row.value2 = pattern, value2
+        elseif type(value) == "number" then
+            if value2 ~= nil then row.value = string.format(pattern, value, value2)
+            else row.value = fmt(value, pattern) end
         end
+        table.insert(rows, row)
+    end
+    -- Rows that need a sum (attack power is base + raised - lowered, mana
+    -- regen is times five): worked out while the numbers can be read and
+    -- kept; in a fight the row shows what was kept, in the dim colour,
+    -- since it is the figure from before the fight. Returns text, kept.
+    local function hold(key, text)
+        key = unit .. key
+        if text ~= nil then HELD[key] = text return text, false end
+        return HELD[key], true
+    end
+    -- Rows shown only when the figure is over nothing (Hit, Parry, Block,
+    -- the ranged rows): in a fight that can't be asked, so the row stays
+    -- as it was before the fight (`default` when it was never seen).
+    local function shows(key, v, default)
+        key = unit .. key
+        if v == nil then return false end
+        if plain(v) then HELD[key] = v > 0 return v > 0 end
+        if HELD[key] == nil then return default end
+        return HELD[key]
     end
     local function total(a, b, c)
         if plain(a, b, c) then return a + b + c end
         return a
     end
-    local function pct(v) if plain(v) then return string.format("%.2f%%", v) end return fmt(v) end
-    local function best(fn)
-        local m
+    -- The highest of the six schools. In a fight the six can't be compared:
+    -- the school that was highest before the fight is shown, live.
+    local function best(fn, key)
+        local m, at
         for school = 2, 7 do
             local v = call(fn, school)
-            if plain(v) and (not m or v > m) then m = v end
+            if plain(v) and (not m or v > m) then m, at = v, school end
         end
-        return m
+        key = unit .. key
+        if m then HELD[key] = at return m end
+        at = HELD[key]
+        if at then return call(fn, at) end
+    end
+    -- Attack power: the sum while it can be made, else what it was.
+    local function power(rows, key, title, b, p, n, lines)
+        if b == nil then return end
+        local ap = total(b, p, n)
+        local txt, kept = hold(key, plain(ap) and string.format("%d", ap) or nil)
+        if txt then
+            stat(rows, "Attack power", txt, kept and T.textDim or buffColor(p, n), statTip(title, lines))
+        else
+            stat(rows, "Attack power", ap, nil, statTip(title, lines), "%d")
+        end
     end
 
     -- (The five attributes are tiles across the top of the card, not rows
@@ -1026,31 +1086,31 @@ local function statsData(unit)
         local ap = total(base, pos, neg)
         if plain(ap) then lines[1] = string.format("Adds %.1f damage per second to your melee attacks.", math.max(ap, 0) / 14); lines[2] = "" end
         parts(lines, base, pos, neg)
-        stat(rows, "Attack power", fmt(ap, "%d"), buffColor(pos, neg), statTip("Melee attack power", lines))
+        power(rows, "ap", "Melee attack power", base, pos, neg, lines)
     end
     local lo, hi, oLo, oHi = call(UnitDamage, unit)
     local speed, oSpeed = call(UnitAttackSpeed, unit)
-    if plain(lo, hi) then
+    if lo ~= nil and hi ~= nil then
         local lines = { "What one swing of your main-hand weapon deals before the target's armor." }
-        if plain(speed) and speed > 0 then lines[#lines + 1] = { "Damage per second", string.format("%.1f", (lo + hi) / 2 / speed) } end
+        if plain(lo, hi, speed) and speed > 0 then lines[#lines + 1] = { "Damage per second", string.format("%.1f", (lo + hi) / 2 / speed) } end
         if plain(oLo, oHi, oSpeed) and oSpeed > 0 then
             lines[#lines + 1] = { "Off hand", string.format("%d - %d", oLo, oHi) }
             lines[#lines + 1] = { "Off hand per second", string.format("%.1f", (oLo + oHi) / 2 / oSpeed) }
         end
-        stat(rows, "Damage", string.format("%d - %d", lo, hi), nil, statTip("Melee damage", lines))
+        stat(rows, "Damage", lo, nil, statTip("Melee damage", lines), "%d - %d", hi)
     end
     do
         local lines = { "Seconds between your main-hand swings." }
         if plain(oSpeed) and oSpeed > 0 then lines[#lines + 1] = { "Off hand", string.format("%.2f", oSpeed) } end
-        stat(rows, "Speed", fmt(speed, "%.2f"), nil, statTip("Attack speed", lines))
+        stat(rows, "Speed", speed, nil, statTip("Attack speed", lines), "%.2f")
     end
     if not pet then
-        stat(rows, "Crit chance", pct(call(GetCritChance)), nil,
-            statTip("Melee critical strike", { "The chance a melee attack lands as a critical strike, for double damage." }))
+        stat(rows, "Crit chance", call(GetCritChance), nil,
+            statTip("Melee critical strike", { "The chance a melee attack lands as a critical strike, for double damage." }), "%.2f%%")
         local hit = call(GetHitModifier)
-        if plain(hit) and hit > 0 then
-            stat(rows, "Hit", string.format("+%d%%", hit), nil,
-                statTip("Melee hit", { "Taken off your chance to miss with melee and ranged attacks." }))
+        if shows("hit", hit, false) then
+            stat(rows, "Hit", hit, nil,
+                statTip("Melee hit", { "Taken off your chance to miss with melee and ranged attacks." }), "+%d%%")
         end
     end
     section("melee", "Melee", rows)
@@ -1058,30 +1118,30 @@ local function statsData(unit)
     if pet then
         rows = {}
         local aBase, armor, _, aPos, aNeg = call(UnitArmor, unit)
-        stat(rows, "Armor", fmt(armor, "%d"), buffColor(aPos, aNeg), armorTip(unit, armor, aBase, aPos, aNeg))
+        stat(rows, "Armor", armor, buffColor(aPos, aNeg), armorTip(unit, armor, aBase, aPos, aNeg), "%d")
         section("defense", "Defense", rows)
         return d
     end
 
     rows = {}
     local rSpeed, rLo, rHi = call(UnitRangedDamage, "player")
-    if plain(rSpeed) and rSpeed > 0 then
+    if shows("ranged", rSpeed, false) then
         local rb, rp, rn = call(UnitRangedAttackPower, "player")
         do
             local lines = {}
             local ap = total(rb, rp, rn)
             if plain(ap) then lines[1] = string.format("Adds %.1f damage per second to your ranged attacks.", math.max(ap, 0) / 14); lines[2] = "" end
             parts(lines, rb, rp, rn)
-            stat(rows, "Attack power", fmt(ap, "%d"), buffColor(rp, rn), statTip("Ranged attack power", lines))
+            power(rows, "rap", "Ranged attack power", rb, rp, rn, lines)
         end
-        if plain(rLo, rHi) then
-            stat(rows, "Damage", string.format("%d - %d", rLo, rHi), nil, statTip("Ranged damage", {
-                "What one shot deals before the target's armor (ammunition included).",
-                { "Damage per second", string.format("%.1f", (rLo + rHi) / 2 / rSpeed) } }))
+        if rLo ~= nil and rHi ~= nil then
+            local lines = { "What one shot deals before the target's armor (ammunition included)." }
+            if plain(rLo, rHi, rSpeed) then lines[2] = { "Damage per second", string.format("%.1f", (rLo + rHi) / 2 / rSpeed) } end
+            stat(rows, "Damage", rLo, nil, statTip("Ranged damage", lines), "%d - %d", rHi)
         end
-        stat(rows, "Speed", fmt(rSpeed, "%.2f"), nil, statTip("Ranged speed", { "Seconds between your shots." }))
-        stat(rows, "Crit chance", pct(call(GetRangedCritChance)), nil,
-            statTip("Ranged critical strike", { "The chance a shot lands as a critical strike." }))
+        stat(rows, "Speed", rSpeed, nil, statTip("Ranged speed", { "Seconds between your shots." }), "%.2f")
+        stat(rows, "Crit chance", call(GetRangedCritChance), nil,
+            statTip("Ranged critical strike", { "The chance a shot lands as a critical strike." }), "%.2f%%")
     end
     section("ranged", "Ranged", rows)
 
@@ -1101,33 +1161,35 @@ local function statsData(unit)
             local lines = bySchool(GetSpellBonusDamage, "%d")
             table.insert(lines, 1, "Added to your damaging spells, in part: the longer the cast, the larger the part.")
             table.insert(lines, 2, "")
-            stat(rows, "Bonus damage", fmt(best(GetSpellBonusDamage), "%d"), nil, statTip("Spell damage", lines))
+            stat(rows, "Bonus damage", best(GetSpellBonusDamage, "sd"), nil, statTip("Spell damage", lines), "%d")
         end
-        stat(rows, "Bonus healing", fmt(call(GetSpellBonusHealing), "%d"), nil,
-            statTip("Healing", { "Added to your healing spells, in part: the longer the cast, the larger the part." }))
-        local sc = best(GetSpellCritChance)
-        if sc then
+        stat(rows, "Bonus healing", call(GetSpellBonusHealing), nil,
+            statTip("Healing", { "Added to your healing spells, in part: the longer the cast, the larger the part." }), "%d")
+        local sc = best(GetSpellCritChance, "sc")
+        if sc ~= nil then
             local lines = bySchool(GetSpellCritChance, "%.2f%%")
             table.insert(lines, 1, "The chance a spell lands as a critical strike.")
             table.insert(lines, 2, "")
-            stat(rows, "Crit chance", pct(sc), nil, statTip("Spell critical strike", lines))
+            stat(rows, "Crit chance", sc, nil, statTip("Spell critical strike", lines), "%.2f%%")
         end
         local sh = call(GetSpellHitModifier)
-        if plain(sh) and sh > 0 then
-            stat(rows, "Hit", string.format("+%d%%", sh), nil, statTip("Spell hit", { "Taken off the chance your spells are resisted outright." }))
+        if shows("shit", sh, false) then
+            stat(rows, "Hit", sh, nil, statTip("Spell hit", { "Taken off the chance your spells are resisted outright." }), "+%d%%")
         end
         local regen, casting = call(GetManaRegen)
-        if plain(regen) then
+        if regen ~= nil then
             local lines = { "Mana you get back every five seconds while you are not casting." }
             if plain(casting) then lines[#lines + 1] = { "While casting", string.format("%d / 5s", casting * 5) } end
-            stat(rows, "Mana regen", string.format("%d / 5s", regen * 5), nil, statTip("Mana regeneration", lines))
+            local txt, kept = hold("regen", plain(regen) and string.format("%d / 5s", regen * 5) or nil)
+            if kept then lines[#lines + 1] = "The figure from before the fight: it can't be worked out in one." end
+            if txt then stat(rows, "Mana regen", txt, kept and T.textDim or nil, statTip("Mana regeneration", lines)) end
         end
     end
     section("spell", "Spell", rows)
 
     rows = {}
     local aBase, armor, _, aPos, aNeg = call(UnitArmor, "player")
-    stat(rows, "Armor", fmt(armor, "%d"), buffColor(aPos, aNeg), armorTip("player", armor, aBase, aPos, aNeg))
+    stat(rows, "Armor", armor, buffColor(aPos, aNeg), armorTip("player", armor, aBase, aPos, aNeg), "%d")
     -- (This client has no UnitDefense: the row never showed. It is asked as
     -- UnitDefenseSkill here, and failing that read from the Defense skill
     -- line, number 95.)
@@ -1161,18 +1223,18 @@ local function statsData(unit)
         end
         stat(rows, "Defense", string.format("%d", def), nil, statTip("Defense", lines))
     end
-    stat(rows, "Dodge", pct(call(GetDodgeChance)), nil,
-        statTip("Dodge", { "The chance a melee attack against you misses entirely. Works from the front and the sides." }))
+    stat(rows, "Dodge", call(GetDodgeChance), nil,
+        statTip("Dodge", { "The chance a melee attack against you misses entirely. Works from the front and the sides." }), "%.2f%%")
     local parry, block = call(GetParryChance), call(GetBlockChance)
-    if not plain(parry) or parry > 0 then
-        stat(rows, "Parry", pct(parry), nil,
-            statTip("Parry", { "The chance you turn aside a melee attack from the front, and swing again sooner." }))
+    if shows("parry", parry, true) then
+        stat(rows, "Parry", parry, nil,
+            statTip("Parry", { "The chance you turn aside a melee attack from the front, and swing again sooner." }), "%.2f%%")
     end
-    if not plain(block) or block > 0 then
+    if shows("block", block, true) then
         local lines = { "The chance your shield takes part of a melee hit from the front." }
         local amount = _G.GetShieldBlock and call(GetShieldBlock)
         if plain(amount) and amount > 0 then lines[#lines + 1] = { "Damage blocked", string.format("%d", amount) } end
-        stat(rows, "Block", pct(block), nil, statTip("Block", lines))
+        stat(rows, "Block", block, nil, statTip("Block", lines), "%.2f%%")
     end
     section("defense", "Defense", rows)
     return d
@@ -2967,6 +3029,19 @@ function C:OnInit(db)
         end
         dirty = true
         if event == "UNIT_MODEL_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED" then model = true end
+    end)
+    -- (0.1.802) The figures a fight hides are kept from the last reading
+    -- before it (HELD): so one reading is taken as a fight starts, as it
+    -- ends and on entering the world, sheet open or not. A reading made
+    -- once the numbers are hidden keeps nothing, so it can do no harm.
+    -- An open sheet is drawn again, for the dim figures to light up.
+    local keep = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }) do
+        pcall(keep.RegisterEvent, keep, e)
+    end
+    keep:SetScript("OnEvent", function()
+        pcall(statsData, "player")
+        if win and win:IsShown() then dirty = true end
     end)
     local acc = 0
     ev:SetScript("OnUpdate", function(_, dt)
