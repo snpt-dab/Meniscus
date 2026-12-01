@@ -599,6 +599,28 @@ function A.Ago(t)
     local days = math.floor(d / 86400)
     return days .. (days == 1 and " day ago" or " days ago")
 end
+-- The "An upgrade for" list as cards in a tooltip (0.1.803; Tooltip.lua
+-- ns.TipCards), one per character: level and name, when its gear was last
+-- seen, then the slot, what it gains and from which level it may wear it.
+-- Where cards can't be made the same is written as lines, as before.
+function A.UpgradeCards(tip, list)
+    local cards = {}
+    for i, a in ipairs(list) do
+        cards[i] = { badge = a.l, title = A.ClassHex(a.c) .. a.who .. "|r",
+                     corner = "seen " .. A.Ago(a.t),
+                     label = A.SlotName(a.slot),
+                     body = ns.CompareWith and ns.CompareWith(a.link, a.worn) or nil,
+                     note = a.soon and ("from level " .. a.soon) or nil }
+    end
+    if ns.TipCards and ns.TipCards(tip, cards) then return end
+    for _, a in ipairs(list) do
+        tip:AddLine(A.ClassHex(a.c) .. a.who .. "|r   " .. A.SlotName(a.slot)
+            .. (a.soon and ("   |cffe0b060from level " .. a.soon .. "|r") or ""), 1, 1, 1)
+        local line = ns.CompareWith and ns.CompareWith(a.link, a.worn)
+        if line then tip:AddLine(line) end
+        tip:AddLine("Level " .. a.l .. ", gear seen " .. A.Ago(a.t), 0.6, 0.6, 0.65)
+    end
+end
 function A.ClassHex(c)
     local cc = c and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]
     if not cc then return "|cffdbdbe3" end

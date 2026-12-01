@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [803] = {
+        "\"An upgrade for\" tooltips (bag items, profession recipes): each of your characters is now its own small card, with level and name on top and the slot, the gain and \"from level\" underneath.",
+    },
     [802] = {
         "Character sheet: fixed figures running to a dozen decimals in a fight (Speed, Crit, Dodge, Block) and squeezing their labels down to dots.",
         "Character sheet: Damage, Hit, Bonus damage, spell Crit and Mana regen no longer vanish in a fight. Attack power and Mana regen show dimmed there: they are the figures from just before the fight.",

@@ -686,6 +686,166 @@ local function consoleCorner(tip)
     tip:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", (x - 2) * k, (y + 2) * k)
 end
 
+-- ── Cards inside a tooltip (0.1.803) ──────────────────────────────────────
+-- Asked for, with a screenshot of the "An upgrade for" list: two characters,
+-- three lines each, run together as one block of text: "tables or subcards
+-- or something similar to break these up". A tooltip is a frame like any
+-- other, so frames of ours can lie inside it: room is made with blank lines
+-- (as the game's own GameTooltip_InsertFrame does; that one is not called,
+-- it writes a field on the tooltip from our code) and a stack of cards is
+-- laid over them.
+--
+--     ns.TipCards(tip, cards)   call after the lines above are written and
+--                               before tip:Show(). False: no cards made
+--                               (write lines instead).
+--     a card: { badge = "3",            small disc, top left (a level)
+--               title = "Name",         top row, beside the disc (markup)
+--               corner = "seen 2 h ago",top row, right, dim
+--               label = "Cloak",        second row, dim
+--               body = "+2 Armor",      second row, after the label (markup)
+--               note = "from level 4" } second row, right, amber
+--
+-- Two rows to a card. Each card is as wide as the widest row of any, and
+-- the tooltip is held at least that wide while they show. Cards go away
+-- when the tooltip is cleared or hidden.
+local CARD = { h = 40, gap = 4, pad = 8, orb = 16, top = 2, minW = 190 }
+local function tipLine(tip, i)
+    if tip.GetLeftLine then
+        local ok, fs = pcall(tip.GetLeftLine, tip, i)
+        if ok and fs then return fs end
+    end
+    local n = tip.GetName and tip:GetName()
+    return n and _G[n .. "TextLeft" .. i] or nil
+end
+local function cardText(c, size, bold, col)
+    local fs = c:CreateFontString(nil, "OVERLAY")
+    ns:SetFont(fs, size, "", bold)
+    fs:SetTextColor(col[1], col[2], col[3])
+    fs:SetWordWrap(false)
+    return fs
+end
+local AMBER = { 0.88, 0.69, 0.38 }
+local function tipCard(tip, k)
+    local st = tip.__muiCards
+    if not st then
+        st = { cards = {} }
+        tip.__muiCards = st
+        st.holder = CreateFrame("Frame", nil, tip)
+        st.holder:SetFrameLevel(tip:GetFrameLevel() + 3)
+        st.holder:Hide()
+        local function away(self)
+            local s = self.__muiCards
+            if not s.up then return end
+            s.up = false
+            s.holder:Hide()
+            pcall(self.SetMinimumWidth, self, 0)
+        end
+        tip:HookScript("OnHide", away)
+        if tip:HasScript("OnTooltipCleared") then tip:HookScript("OnTooltipCleared", away) end
+    end
+    local c = st.cards[k]
+    if c then return c, st end
+    c = CreateFrame("Frame", nil, st.holder)
+    ns.RoundedRect(c, -6, 0, 7, T.border[1], T.border[2], T.border[3], 1)
+    ns.RoundedRect(c, -5, 1, 6, 0.105, 0.105, 0.12, 1)
+    c.ring = c:CreateTexture(nil, "ARTWORK", nil, 0)
+    c.ring:SetTexture("Interface/AddOns/Meniscus/Media/circle.tga")
+    c.ring:SetSize(CARD.orb, CARD.orb)
+    c.ring:SetPoint("LEFT", c, "TOPLEFT", CARD.pad, -12)
+    c.ring:SetVertexColor(T.border[1], T.border[2], T.border[3], 1)
+    c.disc = c:CreateTexture(nil, "ARTWORK", nil, 1)
+    c.disc:SetTexture("Interface/AddOns/Meniscus/Media/circle.tga")
+    c.disc:SetPoint("TOPLEFT", c.ring, "TOPLEFT", 1.5, -1.5)
+    c.disc:SetPoint("BOTTOMRIGHT", c.ring, "BOTTOMRIGHT", -1.5, 1.5)
+    c.disc:SetVertexColor(0.17, 0.17, 0.19, 1)
+    c.badge = cardText(c, 9, true, T.text)
+    c.badge:SetPoint("CENTER", c.ring, "CENTER", 0, 0)
+    c.title = cardText(c, 12, true, T.text)
+    c.corner = cardText(c, 10, false, T.textDim)
+    c.corner:SetPoint("RIGHT", c, "TOPRIGHT", -CARD.pad, -12)
+    c.label = cardText(c, 11, false, T.textDim)
+    c.body = cardText(c, 11, false, T.text)
+    c.note = cardText(c, 10, false, AMBER)
+    c.note:SetPoint("RIGHT", c, "BOTTOMRIGHT", -CARD.pad, 12)
+    st.cards[k] = c
+    return c, st
+end
+local function width(fs)
+    local ok, w = pcall(fs.GetStringWidth, fs)
+    return ok and type(w) == "number" and not issecretvalue(w) and w or 0
+end
+function ns.TipCards(tip, cards)
+    if not (tip and type(cards) == "table" and #cards > 0 and tip.SetMinimumWidth) then return false end
+    local ok, res = pcall(function()
+        local n0 = tip:NumLines()
+        tip:AddLine(" ")
+        local first = tipLine(tip, n0 + 1)
+        if not first then return false end
+        local st
+        -- Each card's texts, and the widest row of all.
+        local wide = CARD.minW
+        for k, d in ipairs(cards) do
+            local c
+            c, st = tipCard(tip, k)
+            local hasBadge = d.badge ~= nil and d.badge ~= ""
+            c.ring:SetShown(hasBadge); c.disc:SetShown(hasBadge); c.badge:SetShown(hasBadge)
+            c.badge:SetText(hasBadge and tostring(d.badge) or "")
+            local x = CARD.pad + (hasBadge and (CARD.orb + 6) or 0)
+            c.title:ClearAllPoints()
+            c.title:SetPoint("LEFT", c, "TOPLEFT", x, -12)
+            c.title:SetText(d.title or "")
+            c.corner:SetText(d.corner or "")
+            -- (the second row starts under the title: the disc is a margin)
+            c.label:ClearAllPoints()
+            c.label:SetPoint("LEFT", c, "BOTTOMLEFT", x, 12)
+            c.label:SetText(d.label or "")
+            local lw = width(c.label)
+            c.body:ClearAllPoints()
+            c.body:SetPoint("LEFT", c, "BOTTOMLEFT", x + (lw > 0 and (lw + 8) or 0), 12)
+            c.body:SetText(d.body or "")
+            c.note:SetText(d.note or "")
+            local cw, nw = width(c.corner), width(c.note)
+            local top = x + width(c.title) + (cw > 0 and (14 + cw) or 0) + CARD.pad
+            local bottom = x + (lw > 0 and (lw + 8) or 0) + width(c.body) + (nw > 0 and (14 + nw) or 0) + CARD.pad
+            wide = math.max(wide, top, bottom)
+        end
+        wide = math.ceil(wide)
+        -- Room: blank lines, enough of them for the stack; what is over
+        -- goes into the cards' height, so the stack fills its room.
+        local okL, lh = pcall(first.GetLineHeight, first)
+        lh = okL and type(lh) == "number" and not issecretvalue(lh) and lh >= 6 and math.floor(lh + 0.5) or 12
+        local n = #cards
+        local need = CARD.top + n * CARD.h + (n - 1) * CARD.gap
+        local lines = math.ceil((need + 2) / (lh + 2))
+        for _ = 2, lines do tip:AddLine(" ") end
+        local room = lines * lh + (lines - 1) * 2
+        local h = CARD.h + math.floor((room - need) / n)
+        for k = n + 1, #st.cards do st.cards[k]:Hide() end
+        local holder = st.holder
+        holder:ClearAllPoints()
+        holder:SetPoint("TOPLEFT", first, "TOPLEFT", 0, -CARD.top)
+        holder:SetSize(wide, room - CARD.top)
+        for k = 1, n do
+            local c = st.cards[k]
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(k - 1) * (h + CARD.gap))
+            c:SetSize(wide, h)
+            c:Show()
+        end
+        -- (the tooltip pads its lines by about ten on each side)
+        tip:SetMinimumWidth(wide + 20)
+        st.up = true
+        holder:Show()
+        return true
+    end)
+    if not ok then
+        if MinimalUIDB then MinimalUIDB.tipcards = tostring(res):sub(1, 200) end
+        if tip.__muiCards then tip.__muiCards.holder:Hide() end
+        return false
+    end
+    return res
+end
+
 function TT:OnInit(db)
     self.db = db
     if GameTooltip_SetDefaultAnchor then

@@ -164,14 +164,7 @@ local function altsFor(e)
     return item and A.ForAlts(item) or nil
 end
 local function altTip(tip, list)
-    local A = ns.Alts
-    for _, a in ipairs(list) do
-        tip:AddLine(A.ClassHex(a.c) .. a.who .. "|r   " .. A.SlotName(a.slot)
-            .. (a.soon and ("   |cffe0b060from level " .. a.soon .. "|r") or ""), 1, 1, 1)
-        local line = ns.CompareWith and ns.CompareWith(a.link, a.worn)
-        if line then tip:AddLine(line) end
-        tip:AddLine("Level " .. a.l .. ", gear seen " .. A.Ago(a.t), 0.6, 0.6, 0.65)
-    end
+    ns.Alts.UpgradeCards(tip, list) -- (0.1.803: a card per character)
 end
 
 -- The recipe list is read from the client only when it can have changed

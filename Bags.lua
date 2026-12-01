@@ -344,13 +344,8 @@ local function newButton(bag, slot)
         if self.alts and ns.Alts then
             local A = ns.Alts
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("An upgrade for:", 0.45, 0.70, 1.00)
-            for _, a in ipairs(self.alts) do
-                GameTooltip:AddLine(A.ClassHex(a.c) .. a.who .. "|r   " .. A.SlotName(a.slot)
-                    .. (a.soon and ("   |cffe0b060from level " .. a.soon .. "|r") or ""), 1, 1, 1)
-                local line = ns.CompareWith and ns.CompareWith(a.link, a.worn)
-                if line then GameTooltip:AddLine(line) end
-            end
+            GameTooltip:AddLine("An upgrade for", 0.45, 0.70, 1.00)
+            A.UpgradeCards(GameTooltip, self.alts) -- (0.1.803: a card per character)
         end
         GameTooltip:Show()
         if self.glow:IsShown() and C_NewItems and C_NewItems.RemoveNewItem then
