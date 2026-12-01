@@ -377,6 +377,10 @@ def icons():
     # small one beside it, in one colour, no case)
     I['prof_cross'] = (Icon().line([(10.4, 8.6), (10.4, 19.4)], w=3.9).line([(5.0, 14.0), (15.8, 14.0)], w=3.9)
                        .line([(18.3, 4.4), (18.3, 9.0)], w=1.9).line([(16.0, 6.7), (20.6, 6.7)], w=1.9))
+    # Revive Pet (0.1.806), beside Mend Pet's two crosses: the same small
+    # cross, with a solid heart where the bold cross stands
+    I['revive'] = (Icon().dot(7.8, 12.2, 3.5).dot(13.0, 12.2, 3.5).poly([(4.7, 13.9), (16.1, 13.9), (10.4, 20.2)])
+                   .line([(18.3, 4.4), (18.3, 9.0)], w=1.9).line([(16.0, 6.7), (20.6, 6.7)], w=1.9))
     # the professions window's own mark: a hammer and a pick, crossed
     def _hm2(a, b, hx=17.9, hy=6.6, k=0.7071):
         return (hx + (a + b) * k, hy + (b - a) * k)

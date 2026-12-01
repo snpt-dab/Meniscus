@@ -914,17 +914,34 @@ end
 
 -- ── Mend Pet, beside Feed Pet (0.1.805) ───────────────────────────────────
 -- Asked for: "a Mend Pet button on the hunter pet frame ... a similar pip
--- beside the Feed Pet element". A small pill with a green cross, left of
--- the food pill on the pet panel's top edge; a click casts Mend Pet. It is
--- a casting button, so it is made here once, placed and given its spell
--- out of a fight only, and shown by the game itself while a living pet is
--- out ("[pet,nodead]"), in a fight too. Only once the spell is known.
+-- beside the Feed Pet element". A small pill left of the food pill on the
+-- pet panel's top edge; a click casts Mend Pet. It is a casting button, so
+-- it is made here once, placed and given its spell out of a fight only,
+-- and shown by the game itself while a pet is out, in a fight too. Only
+-- once the spell is known.
 --
--- The spell: 136 is Mend Pet's first rank in the classic game. That number
--- is used only to ASK THE GAME FOR THE NAME (Feed Pet's classic number,
--- 6991, is right on this client); the cast is by name, so whatever rank
--- you have is cast. What was found is in MinimalUIDB.menddiag.
-local MEND_PET = 136
+-- (0.1.806, the player: "i like the revive pet idea ... swap the icon when
+-- it is Revive Pet", and the cross was to be "multiple plus signs like we
+-- did for First Aid so that it doesn't look like a plus sign".) While the
+-- pet is dead the same pill casts Revive Pet and shows a heart instead of
+-- the two crosses. One macro does both ("[@pet,dead]" picks), so it holds
+-- in a fight; and the two faces are plain frames each shown by a state
+-- driver of its own, so the game swaps them, in a fight too, with nothing
+-- of ours reading whether the pet lives.
+--
+-- A dead pet's body goes after a while and then there is no pet at all,
+-- which looks the same to the game as a pet sent away. So it is noted
+-- when the pet is SEEN dead (kept per character, for the next login); as
+-- long as that stands and no pet is out, the pill stays, as Revive Pet.
+-- That switch can only be thrown out of a fight: a pet that dies and
+-- whose body goes within one fight has no pill until the fight is over.
+--
+-- The spells: 136 and 982 are Mend Pet's first rank and Revive Pet in the
+-- classic game. The numbers are used only to ASK THE GAME FOR THE NAMES
+-- (Feed Pet's classic number, 6991, is right on this client); the casts
+-- are by name, so whatever rank you have is cast. What was found is in
+-- MinimalUIDB.menddiag.
+local MEND_PET, REVIVE_PET = 136, 982
 local function buildPetMend()
     local _, class = UnitClass("player")
     if class ~= "HUNTER" then return end
@@ -934,23 +951,33 @@ local function buildPetMend()
     btn:SetFrameStrata("LOW")
     btn:SetFrameLevel(30)
     btn:RegisterForClicks("AnyDown", "AnyUp")
-    btn:SetAttribute("type", "spell")
+    btn:SetAttribute("type", "macro")
     local ring = ns.RoundedRect(btn, -8, 0, 8, T.border[1], T.border[2], T.border[3], 1)
     ns.RoundedRect(btn, -7, 1, 7, 0.06, 0.06, 0.07, 0.97)
-    local icon = btn:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(MEDIA .. "micro_role_healer.tga")
-    icon:SetSize(11, 11)
-    icon:SetPoint("CENTER", 0, 0)
-    icon:SetVertexColor(0.45, 0.85, 0.55, 1)
+    -- The two faces. (Plain frames, not casting buttons: a state driver
+    -- may show and hide them at any time.)
+    local function face(file, r, g, b)
+        local fr = CreateFrame("Frame", nil, btn)
+        fr:SetAllPoints()
+        local t = fr:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(MEDIA .. file)
+        t:SetSize(13, 13)
+        t:SetPoint("CENTER", 0, 0)
+        t:SetVertexColor(r, g, b, 1)
+        return fr
+    end
+    local mendFace = face("micro_prof_cross.tga", 0.45, 0.85, 0.55)
+    local reviveFace = face("micro_revive.tga", 0.95, 0.47, 0.45)
+    reviveFace:Hide()
     btn:Hide()
 
-    local placed, wantSpell, spellID = false, nil, nil
-    -- The spell's name and the number of the rank you have; nil until it
-    -- is learned (asked by name, the game answers only for what you know).
-    local function find()
-        local name = C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, MEND_PET)
+    local diag = {}
+    -- A spell's name and the number of the rank you have; nil until it is
+    -- learned (asked by name, the game answers only for what you know).
+    local function find(number, word)
+        local name = C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, number)
         local asked = type(name) == "string" and not secret(name) and name ~= ""
-        if not asked then name = "Mend Pet" end
+        if not asked then name = word end
         local info = C_Spell and C_Spell.GetSpellInfo and call(C_Spell.GetSpellInfo, name)
         local id = type(info) == "table" and num(info.spellID) and info.spellID or nil
         local k
@@ -958,24 +985,55 @@ local function buildPetMend()
             if C_SpellBook and C_SpellBook.IsSpellKnown then k = call(C_SpellBook.IsSpellKnown, id) end
             if k == nil and _G.IsSpellKnown then k = call(_G.IsSpellKnown, id) end
         end
-        if MinimalUIDB then
-            MinimalUIDB.menddiag = "name " .. (asked and "from the game" or "assumed") .. ": " .. tostring(name)
-                .. ", found by name: " .. tostring(id) .. ", known: " .. tostring(k)
-        end
+        diag[#diag + 1] = word .. ": name " .. (asked and "from the game" or "assumed") .. " " .. tostring(name)
+            .. ", found by name " .. tostring(id) .. ", known " .. tostring(k)
         if id and k ~= false then return name, id end
         return nil
     end
-    -- Attributes, placement and the state driver only out of a fight.
+    -- Was the pet last seen dead? Kept per character.
+    local function book()
+        if not MinimalUIDB then return nil end
+        if type(MinimalUIDB.petDied) ~= "table" then MinimalUIDB.petDied = {} end
+        return MinimalUIDB.petDied
+    end
+    local key = ns.CharKey and ns:CharKey() or "?"
+    local died = (book() or {})[key] == true
+    -- True when what is known of the pet changed.
+    local function look()
+        local ex = UnitExists("pet")
+        if secret(ex) or not ex then return false end
+        local dead = UnitIsDead("pet")
+        if secret(dead) then return false end
+        dead = dead and true or false
+        if dead == died then return false end
+        died = dead
+        local t = book()
+        if t then t[key] = dead or nil end
+        return true
+    end
+
+    local placed, wantMacro, wantVis, mendID, reviveID = false, nil, nil, nil, nil
+    local faces
+    -- Attributes, placement and the state drivers only out of a fight.
     local function apply()
         if InCombatLockdown() then return end
+        look()
         local B = ns.modules.Bars
         local w = B and B.petWell
-        local name, id = find()
-        spellID = id
-        if name and w and w.on and w.pill then
-            if name ~= wantSpell then
-                wantSpell = name
-                btn:SetAttribute("spell", name)
+        wipe(diag)
+        local mend, mid = find(MEND_PET, "Mend Pet")
+        local rev, rid = find(REVIVE_PET, "Revive Pet")
+        mendID, reviveID = mid, rid
+        diag[#diag + 1] = "pet last seen dead: " .. tostring(died)
+        if MinimalUIDB then MinimalUIDB.menddiag = table.concat(diag, " | ") end
+        if (mend or rev) and w and w.on and w.pill then
+            local macro
+            if mend and rev then macro = "/cast [@pet,dead][nopet] " .. rev .. "; " .. mend
+            elseif mend then macro = "/cast " .. mend
+            else macro = "/cast " .. rev end
+            if macro ~= wantMacro then
+                wantMacro = macro
+                btn:SetAttribute("macrotext", macro)
             end
             btn:ClearAllPoints()
             -- Left of the food pill where there is one (it is 46 wide, its
@@ -984,12 +1042,26 @@ local function buildPetMend()
             local x = -12
             if food and EX.db.petFood ~= false then x = x - (food:GetWidth() or 46) - 4 end
             btn:SetPoint("RIGHT", w, "TOPRIGHT", x, 0)
-            if not placed then
-                placed = true
-                RegisterStateDriver(btn, "visibility", "[pet,nodead] show; hide")
+            -- When it shows: with Mend Pet only, for a living pet; with
+            -- Revive Pet too, for any pet, and with none while the pet was
+            -- last seen dead.
+            local vis
+            if not rev then vis = "[pet,nodead] show; hide"
+            elseif died then vis = mend and "show" or "[pet,nodead] hide; show"
+            else vis = mend and "[pet] show; hide" or "[pet,dead] show; hide" end
+            if vis ~= wantVis then
+                wantVis = vis
+                RegisterStateDriver(btn, "visibility", vis)
+            end
+            placed = true
+            local f = (mend and "m" or "") .. (rev and "r" or "")
+            if f ~= faces then
+                faces = f
+                RegisterStateDriver(mendFace, "visibility", mend and (rev and "[pet,nodead] show; hide" or "show") or "hide")
+                RegisterStateDriver(reviveFace, "visibility", rev and (mend and "[pet,nodead] hide; show" or "show") or "hide")
             end
         elseif placed then
-            placed = false
+            placed, wantVis = false, nil
             UnregisterStateDriver(btn, "visibility")
             btn:Hide()
         end
@@ -997,8 +1069,11 @@ local function buildPetMend()
     btn:SetScript("OnEnter", function(self)
         ring(unpack(T.accent))
         GameTooltip:SetOwner(self, "ANCHOR_TOP", 0, 4)
-        if not (spellID and GameTooltip.SetSpellByID and pcall(GameTooltip.SetSpellByID, GameTooltip, spellID)) then
-            GameTooltip:SetText(wantSpell or "Mend Pet", 1, 1, 1)
+        -- (the face that shows says which it would be)
+        local revive = reviveFace:IsShown()
+        local id = revive and reviveID or mendID
+        if not (id and GameTooltip.SetSpellByID and pcall(GameTooltip.SetSpellByID, GameTooltip, id)) then
+            GameTooltip:SetText(revive and "Revive Pet" or "Mend Pet", 1, 1, 1)
         end
         GameTooltip:Show()
     end)
@@ -1011,11 +1086,14 @@ local function buildPetMend()
         pcall(f.RegisterEvent, f, e)
     end
     pcall(f.RegisterUnitEvent, f, "UNIT_PET", "player")
+    pcall(f.RegisterUnitEvent, f, "UNIT_HEALTH", "pet")
     local queued = false
     f:SetScript("OnEvent", function(_, e)
+        -- (the pet's health moves all through a fight: only its dying or
+        -- coming back is of interest)
+        if e == "UNIT_HEALTH" and not look() then return end
         if queued then return end
         queued = true
-        -- (after the food pill's own placing, which waits as long)
         C_Timer.After(e == "PLAYER_ENTERING_WORLD" and 3.2 or 0.7, function() queued = false; pcall(apply) end)
     end)
 end

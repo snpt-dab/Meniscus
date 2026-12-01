@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [806] = {
+        "Hunters: the Mend Pet button now shows two crosses, a bold one and a small one, as First Aid does.",
+        "Hunters: while your pet is dead the same button casts Revive Pet and shows a heart. It stays after the pet's body is gone, until the pet is back.",
+    },
     [805] = {
         "Hunters: a Mend Pet button, a small pill with a green cross left of the food button on the pet panel. Click to heal your pet, in a fight too. It appears once you know the spell.",
         "Fixed the breath bar lying across your target's cast bar: with a target it now rests just above where that bar shows.",
