@@ -419,6 +419,10 @@ local PAGES = {
               note = "Feedings left, above the pet's pill; click to feed",
               get = function() return ns.modules.Extras.db and ns.modules.Extras.db.petFood ~= false end,
               set = function() local d = ns.modules.Extras.db; if d then d.petFood = d.petFood == false end end },
+            { "Mend Pet button", kind = "switch", reload = true,
+              note = "A green cross beside the food button; click to heal",
+              get = function() return ns.modules.Extras.db and ns.modules.Extras.db.petMend ~= false end,
+              set = function() local d = ns.modules.Extras.db; if d then d.petMend = d.petMend == false end end },
         } },
     } },
     { key = "frames", title = "Frames", groups = {
@@ -933,6 +937,7 @@ local KEYS = {
     ["Shows"] = "right wing damage meter objectives tracker panel",
     ["Pet orbs instead of the pet frame"] = "hunter warlock pet health",
     ["Pet food button"] = "hunter feed happiness",
+    ["Mend Pet button"] = "hunter heal pet mend cross",
     ["Hide Blizzard's unit frames"] = "default stock player target",
     ["Frame positions"] = "move reset unlock drag",
     ["Nameplates"] = "enemy bars overhead plates",

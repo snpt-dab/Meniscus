@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [805] = {
+        "Hunters: a Mend Pet button, a small pill with a green cross left of the food button on the pet panel. Click to heal your pet, in a fight too. It appears once you know the spell.",
+        "Fixed the breath bar lying across your target's cast bar: with a target it now rests just above where that bar shows.",
+    },
     [804] = {
         "\"An upgrade for\" cards: the class emblem sits between the level and the name.",
         "\"An upgrade for\" cards: \"from level 4\" is gone. A character whose level is too low for the piece has its level in red.",

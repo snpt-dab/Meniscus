@@ -912,6 +912,114 @@ local function buildPetFood()
     end)
 end
 
+-- ── Mend Pet, beside Feed Pet (0.1.805) ───────────────────────────────────
+-- Asked for: "a Mend Pet button on the hunter pet frame ... a similar pip
+-- beside the Feed Pet element". A small pill with a green cross, left of
+-- the food pill on the pet panel's top edge; a click casts Mend Pet. It is
+-- a casting button, so it is made here once, placed and given its spell
+-- out of a fight only, and shown by the game itself while a living pet is
+-- out ("[pet,nodead]"), in a fight too. Only once the spell is known.
+--
+-- The spell: 136 is Mend Pet's first rank in the classic game. That number
+-- is used only to ASK THE GAME FOR THE NAME (Feed Pet's classic number,
+-- 6991, is right on this client); the cast is by name, so whatever rank
+-- you have is cast. What was found is in MinimalUIDB.menddiag.
+local MEND_PET = 136
+local function buildPetMend()
+    local _, class = UnitClass("player")
+    if class ~= "HUNTER" then return end
+    local W, H = 24, 16
+    local btn = CreateFrame("Button", "MeniscusMendPet", UIParent, "SecureActionButtonTemplate")
+    btn:SetSize(W, H)
+    btn:SetFrameStrata("LOW")
+    btn:SetFrameLevel(30)
+    btn:RegisterForClicks("AnyDown", "AnyUp")
+    btn:SetAttribute("type", "spell")
+    local ring = ns.RoundedRect(btn, -8, 0, 8, T.border[1], T.border[2], T.border[3], 1)
+    ns.RoundedRect(btn, -7, 1, 7, 0.06, 0.06, 0.07, 0.97)
+    local icon = btn:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(MEDIA .. "micro_role_healer.tga")
+    icon:SetSize(11, 11)
+    icon:SetPoint("CENTER", 0, 0)
+    icon:SetVertexColor(0.45, 0.85, 0.55, 1)
+    btn:Hide()
+
+    local placed, wantSpell, spellID = false, nil, nil
+    -- The spell's name and the number of the rank you have; nil until it
+    -- is learned (asked by name, the game answers only for what you know).
+    local function find()
+        local name = C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, MEND_PET)
+        local asked = type(name) == "string" and not secret(name) and name ~= ""
+        if not asked then name = "Mend Pet" end
+        local info = C_Spell and C_Spell.GetSpellInfo and call(C_Spell.GetSpellInfo, name)
+        local id = type(info) == "table" and num(info.spellID) and info.spellID or nil
+        local k
+        if id then
+            if C_SpellBook and C_SpellBook.IsSpellKnown then k = call(C_SpellBook.IsSpellKnown, id) end
+            if k == nil and _G.IsSpellKnown then k = call(_G.IsSpellKnown, id) end
+        end
+        if MinimalUIDB then
+            MinimalUIDB.menddiag = "name " .. (asked and "from the game" or "assumed") .. ": " .. tostring(name)
+                .. ", found by name: " .. tostring(id) .. ", known: " .. tostring(k)
+        end
+        if id and k ~= false then return name, id end
+        return nil
+    end
+    -- Attributes, placement and the state driver only out of a fight.
+    local function apply()
+        if InCombatLockdown() then return end
+        local B = ns.modules.Bars
+        local w = B and B.petWell
+        local name, id = find()
+        spellID = id
+        if name and w and w.on and w.pill then
+            if name ~= wantSpell then
+                wantSpell = name
+                btn:SetAttribute("spell", name)
+            end
+            btn:ClearAllPoints()
+            -- Left of the food pill where there is one (it is 46 wide, its
+            -- right end 12 in from the panel's corner), else in its place.
+            local food = _G.MeniscusFeedPet
+            local x = -12
+            if food and EX.db.petFood ~= false then x = x - (food:GetWidth() or 46) - 4 end
+            btn:SetPoint("RIGHT", w, "TOPRIGHT", x, 0)
+            if not placed then
+                placed = true
+                RegisterStateDriver(btn, "visibility", "[pet,nodead] show; hide")
+            end
+        elseif placed then
+            placed = false
+            UnregisterStateDriver(btn, "visibility")
+            btn:Hide()
+        end
+    end
+    btn:SetScript("OnEnter", function(self)
+        ring(unpack(T.accent))
+        GameTooltip:SetOwner(self, "ANCHOR_TOP", 0, 4)
+        if not (spellID and GameTooltip.SetSpellByID and pcall(GameTooltip.SetSpellByID, GameTooltip, spellID)) then
+            GameTooltip:SetText(wantSpell or "Mend Pet", 1, 1, 1)
+        end
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        ring(T.border[1], T.border[2], T.border[3], 1)
+        GameTooltip:Hide()
+    end)
+    local f = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED", "PLAYER_LEVEL_UP" }) do
+        pcall(f.RegisterEvent, f, e)
+    end
+    pcall(f.RegisterUnitEvent, f, "UNIT_PET", "player")
+    local queued = false
+    f:SetScript("OnEvent", function(_, e)
+        if queued then return end
+        queued = true
+        -- (after the food pill's own placing, which waits as long)
+        C_Timer.After(e == "PLAYER_ENTERING_WORLD" and 3.2 or 0.7, function() queued = false; pcall(apply) end)
+    end)
+end
+
 -- ── Mail waiting ──────────────────────────────────────────────────────────
 local function buildMail()
     local chip = EX:Chip("micro_mail.tga")
@@ -2278,9 +2386,44 @@ local function timerBar()
             if math.abs(goal - y) < 0.5 then y = goal; self:Hide() end
             timerHolder:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, y)
         end)
+        -- (0.1.805, seen in a screenshot: underwater against a caster the
+        -- breath bar lay across the target's cast bar. In the target strip
+        -- that bar sits on top of the target's health pill, which reaches
+        -- to just about where the stack rests. With a target the stack
+        -- now rests clear of that bar's place, casting or not, so it does
+        -- not jump as casts start. Where the cast bar is somewhere else
+        -- (the other layout hangs it under the frame) nothing changes.)
+        local function high()
+            local CB = ns.modules.CastBars
+            local h = CB and CB.target
+            if not h then return HIGH end
+            local ok, top, cx, w, hh = pcall(function() return h:GetTop(), (h:GetCenter()), h:GetWidth(), h:GetHeight() end)
+            if not ok then return HIGH end
+            if top == nil or cx == nil then
+                -- (the bar is hidden between casts: should it have no place
+                -- of its own then, its place is worked out from what it
+                -- hangs on, three over the health pill)
+                local par = h:GetParent()
+                local pill = par and (par.healthPill or par)
+                local ok2, pt, pc = pcall(function() return pill:GetTop(), (pill:GetCenter()) end)
+                if ok2 and type(pt) == "number" and not secret(pt) and type(hh) == "number" and not secret(hh) then
+                    top, cx = pt + 3 + hh, pc
+                end
+            end
+            for _, v in ipairs({ top, cx, w, hh }) do
+                if type(v) ~= "number" or secret(v) then return HIGH end
+            end
+            local k = h:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            top, cx, w, hh = top * k, cx * k, w * k, hh * k
+            local mid = UIParent:GetWidth() / 2
+            if math.abs(cx - mid) >= (TIMER_W + w) / 2 then return HIGH end -- (not under the stack)
+            -- (the stack: from HIGH up, a bar and its words per timer)
+            if top + 8 > HIGH and top - hh < HIGH + 3 * (TIMER_H + 20) then return math.floor(top + 8.5) end
+            return HIGH
+        end
         local function aim()
             local has = UnitExists("target")
-            goal = (secret(has) or has) and HIGH or low()
+            goal = (secret(has) or has) and high() or low()
             if goal ~= y then mover:Show() end
         end
         local tf = CreateFrame("Frame")
@@ -4375,4 +4518,5 @@ function EX:OnInit(db)
     if db.whisper ~= false then pcall(buildWhisper) end
     if db.owned ~= false then pcall(buildOwned) end
     if db.petFood ~= false then pcall(buildPetFood) end
+    if db.petMend ~= false then pcall(buildPetMend) end
 end
