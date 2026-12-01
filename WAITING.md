@@ -2,12 +2,13 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-30, version 0.1.800.
+Last updated: 2026-11-30, version 0.1.801.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
+| 62 | Trade window redrawn (0.1.801) | `/reload`, open a trade with someone; put an item and some money in; have each side press Trade once, then change the offer | A header band with both portraits and names (none under the close button), a card per side, bordered rows, your money boxes inside your card. A side that accepts: its card edged green and "Accepted" under its name; plain again when the offer changes. Anything out of line, cut off or still in the old art? A screenshot tells me most |
 | 61 | Tracking after a death with two kinds on (0.1.798) | `/reload`, have Find Treasure and Find Herbs on, die, come back; give it up to ten seconds | Both on again, and the chat line names only what truly came back. If herbs still stay off, `/reload` and I read `trackdiag`, which now holds every try and what the game answered |
 | 60 | Unseen Quick Buff pills no longer take clicks in a fight (0.1.797) | `/reload` on the shaman; in a fight with Rockbiter on and Lightning Shield missing, move the mouse over the empty spot right of the pill and click it; then cast the shield and click where its pill was | No tooltip, no cast and no sparkles on an empty spot. A showing pill still casts on a click (all of it but perhaps its topmost pixel row). The spot is dead to the mouse while its pill is unseen: is that in your way anywhere? |
 | 59 | Totem list as a row (0.1.791), on top of the Quick Buff pills (0.1.792) | `/reload` on the shaman, open a slot's list with a pill showing, pick one; open again and close with the x; once in a fight | The row above the slot, over the pills and not under them; picking and the x work. Or did you mean the totem BAR itself lies under the pills? A screenshot settles it |

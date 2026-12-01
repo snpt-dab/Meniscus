@@ -1970,6 +1970,232 @@ local function deepDriver(f, name)
     end
 end
 
+-- ── The trade window (0.1.801) ────────────────────────────────────────────
+-- Reported on a screenshot: "trade window looks kinda janky". It had the
+-- generic treatment only: the two names floated at the top (the other
+-- player's under the close button), a blank stretch below them where the
+-- portraits had been, the stock slot art in grey. It stays the GAME'S
+-- window (every click is the game's own: nothing about trading is ours),
+-- dressed in the dialog window's manner:
+--   * a header band with grain: each side's portrait in a ring, its name,
+--     and a line under it ("Your offer" / "Their offer", green "Accepted"
+--     once that side has accepted);
+--   * one card per side holding its money and its six slots, one under it
+--     for the slot that is shown but not traded; a card's edge turns green
+--     with the game's own "accepted" signal (its highlight frames, whose
+--     stock art is taken out);
+--   * every slot a bordered row: icon well, name.
+-- Places are the game's (TradeFrame.xml, 344 by 446), nudged where the two
+-- sides differed. The player's money boxes are closed to addons
+-- (TradePlayerInputMoneyFrame:SetForbidden in the game's OnLoad): they are
+-- left as they are, inside the card. NEVER SEEN IN GAME as built.
+local function dressTrade(f)
+    local GREEN = { 0.38, 0.86, 0.52 }
+    local BAND = { 0.095, 0.10, 0.11, 1 }
+    local BAND_H, D = 54, 34
+    local lvl = f:GetFrameLevel()
+    local function shut(o) return not o or (o.IsForbidden and o:IsForbidden()) end
+
+    -- Art that goes: the other side's second window frame and both portrait
+    -- medallions, the six inset panels (cards of ours take their place).
+    local ro = f.RecipientOverlay
+    if ro then fade(ro.portrait); fade(ro.portraitFrame) end
+    for _, k in ipairs({ "TradeRecipientBG", "TradeRecipientPortraitFrame", "TradeRecipientBotLeftCorner",
+                         "TradeRecipientLeftBorder", "TradeRecipientMoneyBg", "TradeFramePlayerPortrait",
+                         "TradeFrameRecipientPortrait", "TradeRecipientPortrait" }) do
+        fade(_G[k])
+    end
+    for _, k in ipairs({ "TradePlayerItemsInset", "TradeRecipientItemsInset", "TradePlayerEnchantInset",
+                         "TradeRecipientEnchantInset", "TradePlayerInputMoneyInset", "TradeRecipientMoneyInset" }) do
+        local i = _G[k]
+        if not shut(i) then
+            i.__muiCard = true -- (no card from the general pass)
+            fade(i.NineSlice); fade(i.Bg)
+        end
+    end
+
+    -- The header band.
+    local band = ours(CreateFrame("Frame", nil, f))
+    band:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+    band:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
+    band:SetHeight(BAND_H)
+    band:SetFrameLevel(lvl)
+    ns.RoundedRect(band, -6, 0, 11, unpack(BAND))
+    local sq = band:CreateTexture(nil, "BACKGROUND", nil, -5)
+    sq:SetPoint("BOTTOMLEFT"); sq:SetPoint("BOTTOMRIGHT"); sq:SetHeight(12)
+    sq:SetColorTexture(unpack(BAND))
+    ns.BandNoise(band, 11, true)
+    local line = band:CreateTexture(nil, "BORDER")
+    line:SetColorTexture(T.border[1], T.border[2], T.border[3], 1)
+    line:SetHeight(1)
+    line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT")
+
+    -- One side of the band: portrait, name, the line under it.
+    local subs, fits = {}, {}
+    local function side(x, unit, nameKey, avail, words)
+        local function disc(sub, size, r, g, b)
+            local t = band:CreateTexture(nil, "ARTWORK", nil, sub)
+            t:SetSize(size, size)
+            t:SetPoint("CENTER", band, "TOPLEFT", x + D / 2, -BAND_H / 2)
+            if r then t:SetColorTexture(r, g, b, 1) end
+            local m = band:CreateMaskTexture()
+            m:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetAllPoints(t)
+            t:AddMaskTexture(m)
+            return t
+        end
+        disc(0, D, T.border[1], T.border[2], T.border[3])
+        disc(1, D - 3, 0.05, 0.05, 0.06)
+        local pic = disc(2, D - 3)
+        local nm = _G[nameKey]
+        if nm and not shut(nm) then
+            nm:ClearAllPoints()
+            nm:SetPoint("TOPLEFT", f, "TOPLEFT", x + D + 8, -13)
+            pcall(nm.SetJustifyH, nm, "LEFT")
+            pcall(nm.SetWordWrap, nm, false)
+            pcall(nm.SetTextColor, nm, unpack(T.text))
+            -- (a long name gets smaller letters, not three dots)
+            fits[#fits + 1] = function()
+                for size = 13, 10, -1 do
+                    ns:SetFont(nm, size, "", true)
+                    nm:SetWidth(0)
+                    local w = (nm.GetUnboundedStringWidth and nm:GetUnboundedStringWidth()) or nm:GetStringWidth()
+                    if type(w) ~= "number" or issecretvalue(w) or w <= avail then break end
+                end
+                nm:SetWidth(avail)
+            end
+        end
+        local sub = band:CreateFontString(nil, "ARTWORK")
+        sub.__muiOurs = true
+        ns:SetFont(sub, 10, "")
+        sub:SetPoint("TOPLEFT", f, "TOPLEFT", x + D + 8, -31)
+        sub:SetTextColor(unpack(T.textDim))
+        sub:SetText(words)
+        return function() pcall(SetPortraitTexture, pic, unit) end, sub, words
+    end
+    local W = f:GetWidth()
+    if type(W) ~= "number" or issecretvalue(W) or W < 300 then W = 344 end
+    local faceL, subL, wordsL = side(12, "player", "TradeFramePlayerNameText", 172 - (12 + D + 8), "Your offer")
+    -- (the other side's name ends short of the close button)
+    local faceR, subR, wordsR = side(180, "NPC", "TradeFrameRecipientNameText", (W - 30) - (180 + D + 8), "Their offer")
+    local function faces()
+        faceL(); faceR()
+        for _, fit in ipairs(fits) do pcall(fit) end
+    end
+    if type(_G.TradeFrame_Update) == "function" then hooksecurefunc("TradeFrame_Update", function() pcall(faces) end) end
+    f:HookScript("OnShow", function() pcall(faces) end)
+    pcall(faces)
+
+    -- The cards. Each hands back how its edge and its wash are coloured.
+    local function cardAt(x0, y0, x1, y1, rule)
+        local c = ours(CreateFrame("Frame", nil, f))
+        c:SetPoint("TOPLEFT", f, "TOPLEFT", x0, y0)
+        c:SetPoint("BOTTOMRIGHT", f, "TOPLEFT", x1, y1)
+        c:SetFrameLevel(lvl)
+        local edge = ns.RoundedRect(c, -8, 0, 8, T.border[1], T.border[2], T.border[3], 1)
+        ns.RoundedRect(c, -7, 1, 7, 0.09, 0.09, 0.105, 0.9)
+        local wash = ns.RoundedRect(c, -6, 1, 7, GREEN[1], GREEN[2], GREEN[3], 0)
+        if rule then
+            -- (a hairline between the money and the slots)
+            local t = c:CreateTexture(nil, "BACKGROUND", nil, -5)
+            t:SetColorTexture(T.border[1], T.border[2], T.border[3], 0.7)
+            t:SetHeight(1)
+            t:SetPoint("TOPLEFT", c, "TOPLEFT", 8, -rule)
+            t:SetPoint("TOPRIGHT", c, "TOPRIGHT", -8, -rule)
+        end
+        return function(on)
+            if on then
+                edge(GREEN[1], GREEN[2], GREEN[3], 1)
+                wash(GREEN[1], GREEN[2], GREEN[3], 0.07)
+            else
+                edge(T.border[1], T.border[2], T.border[3], 1)
+                wash(GREEN[1], GREEN[2], GREEN[3], 0)
+            end
+        end
+    end
+    local lights = {
+        TradeHighlightPlayer = { cardAt(4, -58, 166, -352, 26), subL, wordsL },
+        TradeHighlightRecipient = { cardAt(175, -58, 338, -352, 26), subR, wordsR },
+        TradeHighlightPlayerEnchant = { cardAt(4, -355, 166, -418) },
+        TradeHighlightRecipientEnchant = { cardAt(175, -355, 338, -418) },
+    }
+    -- "This side has accepted": the game shows a frame of green art over
+    -- the side. The art goes; the frame's coming and going colours the card.
+    for name, e in pairs(lights) do
+        local h = _G[name]
+        if not shut(h) then
+            for _, r in ipairs({ h:GetRegions() }) do
+                if r:IsObjectType("Texture") then fade(r) end
+            end
+            local function set(on)
+                e[1](on)
+                if e[2] then
+                    e[2]:SetText(on and "Accepted" or e[3])
+                    if on then e[2]:SetTextColor(GREEN[1], GREEN[2], GREEN[3]) else e[2]:SetTextColor(unpack(T.textDim)) end
+                end
+            end
+            h:HookScript("OnShow", function() pcall(set, true) end)
+            h:HookScript("OnHide", function() pcall(set, false) end)
+            pcall(set, h:IsVisible() and true or false)
+        end
+    end
+
+    -- The slots: a bordered row each, 142 wide (the game's are 153 and run
+    -- past their panel), the other side's column moved three to the right
+    -- so both sit alike in their cards.
+    local r1 = _G.TradeRecipientItem1
+    if not shut(r1) then
+        r1:ClearAllPoints()
+        r1:SetPoint("TOPLEFT", f, "TOPLEFT", 185, -89)
+    end
+    for _, who in ipairs({ "Player", "Recipient" }) do
+        for i = 1, 7 do
+            local key = "Trade" .. who .. "Item" .. i
+            local slot = _G[key]
+            if not shut(slot) then
+                -- (every picture the game drew on the row itself: the slot,
+                -- the name's box, and on the seventh the big enchant mark)
+                for _, r in ipairs({ slot:GetRegions() }) do
+                    if r:IsObjectType("Texture") then fade(r) end
+                end
+                slot:SetWidth(142)
+                ns.RoundedRect(slot, -8, -2, 7, T.border[1], T.border[2], T.border[3], 0.9)
+                ns.RoundedRect(slot, -7, -1, 6, 0.12, 0.12, 0.14, 1)
+                local well = slot:CreateTexture(nil, "BACKGROUND", nil, -5)
+                well:SetPoint("TOPLEFT", slot, "TOPLEFT", 0, 0)
+                well:SetSize(37, 37)
+                well:SetColorTexture(0, 0, 0, 0.35)
+                local nm = _G[key .. "Name"]
+                if nm and not shut(nm) then
+                    nm:ClearAllPoints()
+                    nm:SetPoint("LEFT", slot, "LEFT", 45, 0)
+                    nm:SetSize(93, 30)
+                end
+                local ib = _G[key .. "ItemButton"]
+                if not shut(ib) and ib.GetNormalTexture then fade(ib:GetNormalTexture()) end
+            end
+        end
+    end
+    -- What the other side offers in money: a little in from the card's edge
+    -- (it stood five from the window's, past the card's).
+    local rm = _G.TradeRecipientMoneyFrame
+    if not shut(rm) then
+        rm:ClearAllPoints()
+        rm:SetPoint("TOPRIGHT", f, "TOPLEFT", 332, -64)
+    end
+    -- "Will not be traded", over the seventh slot of each side.
+    for k, x in pairs({ TradeFramePlayerEnchantText = 14, TradeFrameRecipientEnchantText = 185 }) do
+        local t = _G[k]
+        if t and not shut(t) then
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", f, "TOPLEFT", x, -360)
+            ns:SetFont(t, 10, "")
+            t:SetTextColor(unpack(T.textDim))
+            t.__muiOurs = true
+        end
+    end
+end
+
 -- name = options (strip: fade BACKGROUND/BORDER on the frame, big: fade
 -- large classic panel art too, deep: the deep pass above).
 local OTHERS = {
@@ -2003,52 +2229,7 @@ local function skinOthers()
                 end
                 if n == "PlayerSpellsFrame" and f.SpellBookFrame then f.SpellBookFrame.__muiNoSkin = true end
                 ns.SkinWindow(f, opts)
-                if n == "TradeFrame" then
-                    -- Its second half (the other player's side) is drawn as
-                    -- a second window frame of its own, with a portrait
-                    -- medallion: that art goes. The green "accepted" wash
-                    -- over a side is left alone.
-                    local ro = f.RecipientOverlay
-                    if ro then fade(ro.portrait); fade(ro.portraitFrame) end
-                    for _, k in ipairs({ "TradeRecipientBG", "TradeRecipientPortraitFrame", "TradeRecipientBotLeftCorner",
-                                         "TradeRecipientLeftBorder", "TradeRecipientMoneyBg", "TradeFramePlayerPortrait",
-                                         "TradeFrameRecipientPortrait", "TradeRecipientPortrait" }) do
-                        fade(_G[k])
-                    end
-                    -- What is left of the stock look is recoloured, not
-                    -- removed: the gold line round each item slot and its
-                    -- name box, and round the three money boxes, goes grey.
-                    local function grey(r)
-                        if r and not (r.IsForbidden and r:IsForbidden()) and r.IsObjectType and r:IsObjectType("Texture") then
-                            pcall(r.SetDesaturated, r, true)
-                            pcall(r.SetVertexColor, r, 0.55, 0.55, 0.60)
-                        end
-                    end
-                    for _, side in ipairs({ "Player", "Recipient" }) do
-                        for i = 1, 7 do
-                            local slot = _G["Trade" .. side .. "Item" .. i]
-                            if slot and not (slot.IsForbidden and slot:IsForbidden()) then
-                                for _, r in ipairs({ slot:GetRegions() }) do grey(r) end
-                                local ib = _G["Trade" .. side .. "Item" .. i .. "ItemButton"]
-                                if ib and not (ib.IsForbidden and ib:IsForbidden()) and ib.GetNormalTexture then
-                                    grey(ib:GetNormalTexture())
-                                end
-                            end
-                        end
-                    end
-                    for _, coin in ipairs({ "Gold", "Silver", "Copper" }) do
-                        local nm = "TradePlayerInputMoneyFrame" .. coin
-                        local eb = _G[nm]
-                        if eb and not (eb.IsForbidden and eb:IsForbidden()) then
-                            for _, k in ipairs({ "Left", "Middle", "Right" }) do grey(eb[k] or _G[nm .. k]) end
-                        end
-                    end
-                    -- The two names were cut short (a long one ended in "...").
-                    for _, k in ipairs({ "TradeFramePlayerNameText", "TradeFrameRecipientNameText" }) do
-                        local t = _G[k]
-                        if t and t.SetWidth then pcall(t.SetWidth, t, 250); pcall(t.SetWordWrap, t, false) end
-                    end
-                end
+                if n == "TradeFrame" then dressTrade(f) end
                 skinButtonsIn(f)
                 if opts.deep then
                     if f.__muiHolder then ours(f.__muiHolder) end

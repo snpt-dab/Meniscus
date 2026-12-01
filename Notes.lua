@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [801] = {
+        "Trade window: redrawn in our look. Both portraits and names sit in a header band, each side has its own card with bordered item rows, and a side's card turns green with \"Accepted\" under the name once that side has accepted.",
+    },
     [800] = {
         "Groups: your own leader crown is half the size and sits at the bottom left of your portrait.",
     },
