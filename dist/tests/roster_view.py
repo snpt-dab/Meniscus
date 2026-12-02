@@ -523,5 +523,16 @@ line = str(lua.eval('MinimalUIDB.altleave and MinimalUIDB.altleave[1]'))
 check('wired: the session\'s line tells the login, the countdown, leaving the world and the logout apart',
       all(x in line for x in ('login there', 'camping there', 'leaving world gone', 'logout gone')) and line.index('login') < line.index('logout'), line)
 
+
+# the "An upgrade for" list: highest level first (asked 0.1.813)
+lua.execute("""
+UP = { { who = "Bea", l = 13 }, { who = "Eli", l = 3 }, { who = "Fay", l = 3 }, { who = "Hal", l = 10 }, { who = "Quin", l = 12 }, { who = "Abe", l = 3 } }
+table.sort(UP, ns.Alts.UpgradeOrder)
+ORDER = {}
+for i, a in ipairs(UP) do ORDER[i] = a.who .. a.l end
+""")
+check('"An upgrade for": by level, highest first, and by name within a level',
+      lua.eval('table.concat(ORDER, " ")') == 'Bea13 Quin12 Hal10 Abe3 Eli3 Fay3', lua.eval('table.concat(ORDER, " ")'))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

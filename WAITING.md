@@ -2,13 +2,14 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-02, version 0.1.812.
+Last updated: 2026-12-02, version 0.1.813.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
-| 72 | Alts' attributes without playing them; figures kept across a logout (0.1.812; you asked "are we still sure that we can't see core stats on a character?") | `/reload`, Roster tab, click each alt. Then log in to one alt, log out of it properly (not `/reload`), come back on another character and look at it again | Now: every alt's five attribute tiles hold whole numbers (not "+1"). After the visit: that alt also shows health, power, armor, money, professions, and its weapon emblems from its own skills. After that logout I read the saved record (`altleave`) for which moments of leaving still have the character |
+| 73 | "An upgrade for" cards by level, highest first (0.1.813; asked 12-02) | `/reload`, mouse over a piece that is an upgrade for several alts | Highest level on top; same level by name |
+| 72 | Alts' attributes, and figures kept across a logout (0.1.812). CONFIRMED by the saved file of 12-02: the level 11 warrior, logged out for real, kept health, armor, money, professions and weapon kinds; all ten characters have attributes (one from its own reading, nine from the table) | Nothing more than playing each alt once as you get to it | Only if a tile still reads "+1", or an alt you have played since loses its figures again |
 | 71 | Roster reworked (0.1.811; your list of 12-02: too busy, graphics over text, graph and details from the Character tab, gear as slot then piece, bags as a grid, emblems for armour and weapons, sorting) | `/reload`, Character window, Roster tab. Click a character; try "By name", Gear / Bags / Bank; hover the emblems | First pass, for you to refine. Say what is still too busy, whether the weapon emblems read (preview: `dist/roster-emblems-preview.png`), and whether an alt's figures come back after you log in to it and out again (they were saved as 0 on the way out). `/men roster old` is the list as it was; if the new view does not appear at all, `/men roster` says why |
 | 70 | Skills in the roster (0.1.809; superseded by 71 in the new view, still in the old list) | `/reload`, open the Roster tab; your own character has a "Skills" line now, each alt gets one after you have logged in to it once | Click "Skills": the groups and bars as on the Skills tab, professions not repeated. Anything missing that the Skills tab shows for that character (a group that was folded shut there)? Since 0.1.810 the alt's full sheet ("Open the full sheet") lists them too, under the professions: does the card read well with that many lines? |
 | 69 | Damage meter looks wrong (asked 12-02; nothing of ours changed for it since 0.1.733, no error on record; the one thing the record says: the game's meter was found switched OFF at that login and the addon switched it on) | A screenshot of the meter as it looks wrong, and say whether it is still wrong after one more `/reload` | With the screenshot I can say which piece is not dressed. A styling error is now written to the record too |

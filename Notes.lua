@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [813] = {
+        "The \"An upgrade for\" list in item tooltips is in order of level now, highest first.",
+    },
     [812] = {
         "Roster: every character shows its Strength, Agility, Stamina, Intellect and Spirit now, gear counted in, without being played first.",
         "Fixed: a character's health, armor, money, professions, weapon kinds and rested state were lost every time you logged out of it (a /reload kept them). They stay now; each alt gets them back the next time you play it.",

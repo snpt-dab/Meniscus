@@ -868,6 +868,13 @@ local function askGear(name, ch)
         if id then ask(id) end
     end
 end
+-- (0.1.813, asked with a screenshot of the cards in name order: "listed in
+-- the comparisons, descending by level". Same level: by name.)
+function A.UpgradeOrder(a, b)
+    local la, lb = a.l or 0, b.l or 0
+    if la ~= lb then return la > lb end
+    return a.who < b.who
+end
 function A.ForAlts(item)
     if not A.on or not plainNum(item) then return nil end
     local v = altVerdict[item]
@@ -916,7 +923,7 @@ function A.ForAlts(item)
             end
         end
     end
-    table.sort(list, function(a, b) return a.who < b.who end)
+    table.sort(list, A.UpgradeOrder)
     if not pending then altVerdict[item] = #list > 0 and list or false end
     return #list > 0 and list or nil
 end
