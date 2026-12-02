@@ -3443,6 +3443,107 @@ local function buildUsage()
     end)
 end
 
+-- ── Spells on the bag discs (0.1.814) ─────────────────────────────────────
+-- Asked for: "add the Conjure Water spell and related spells (for mages)
+-- to the Food and Drink menu, and do the same for Healthstones for the
+-- Potions menu, both create (for warlocks) and use (for any class)".
+-- (Using a healthstone was there since 0.1.621: first in the row.) The
+-- spells are found in your own spellbook by name, so nothing is shown that
+-- you can't cast and no spell numbers of another game are taken:
+--   food     every "Conjure ..." that is not a mana gem, and "Ritual of
+--            Refreshment"; of a spell with ranks, the highest;
+--   potions  "Create Healthstone ..." and "Ritual of Souls"; and "Conjure
+--            Mana ..." (a mage's gem is its healthstone). Where each
+--            strength is a spell with its own name (Minor, Lesser, ...),
+--            the one learnt at the highest level, if the game says the
+--            levels; else all of them.
+-- The gem a "Conjure Mana X" makes is "X" in your bags: those count as
+-- potions too (DISC.gems), with the mana potions.
+-- The spells go at the END of the row, after what is in your bags, and are
+-- never crowded out by it. What was found: MinimalUIDB.flydiag.
+local DISC = { gems = {} }
+-- The family a spell belongs to (nil: not one of ours), and whether its
+-- members have names of their own and are told apart by level.
+function DISC.family(kind, name)
+    if kind == "food" then
+        if name:find("^Conjure Mana ") then return nil end
+        if name:find("^Conjure ") or name == "Ritual of Refreshment" then return name, false end
+    elseif kind == "potions" then
+        if name:find("^Create Healthstone") then return "healthstone", true end
+        if name:find("^Conjure Mana ") then return "gem", true end
+        if name == "Ritual of Souls" then return name, false end
+    end
+end
+function DISC.spells(kind, out)
+    local SBk = C_SpellBook
+    if kind == "potions" then wipe(DISC.gems) end
+    if not (SBk and SBk.GetNumSpellBookSkillLines and SBk.GetSpellBookSkillLineInfo and SBk.GetSpellBookItemInfo) then return end
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+    local SPELL = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell
+    local levelOf = (C_Spell and C_Spell.GetSpellLevelLearned) or _G.GetSpellLevelLearned
+    local best, order, found = {}, {}, {}
+    local lines = call(SBk.GetNumSpellBookSkillLines)
+    for l = 1, (num(lines) and lines or 0) do
+        local line = call(SBk.GetSpellBookSkillLineInfo, l)
+        if type(line) == "table" and num(line.itemIndexOffset) and num(line.numSpellBookItems) then
+            for slot = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
+                local s = call(SBk.GetSpellBookItemInfo, slot, bank)
+                local name = type(s) == "table" and s.name
+                local id = type(s) == "table" and (s.spellID or s.actionID)
+                if type(name) == "string" and not secret(name) and num(id) and not s.isPassive and not s.isOffSpec
+                    and (SPELL == nil or s.itemType == SPELL) then
+                    local fam, byLevel = DISC.family(kind, name)
+                    if fam then
+                        if fam == "gem" then DISC.gems[name:sub(#"Conjure " + 1)] = true end
+                        local sub = s.subName
+                        if not (type(sub) == "string" and not secret(sub) and sub:find("%d")) then
+                            sub = call(C_Spell and C_Spell.GetSpellSubtext, id)
+                        end
+                        local rank = type(sub) == "string" and not secret(sub) and tonumber(sub:match("%d+")) or 0
+                        local lvl = call(levelOf, id)
+                        lvl = num(lvl) and lvl > 0 and lvl or nil
+                        found[#found + 1] = name .. (rank > 0 and (" r" .. rank) or "") .. (lvl and (" L" .. lvl) or "")
+                        -- (No levels to be had: each name stands by itself.)
+                        local key = (byLevel and not lvl) and (fam .. "\001" .. name) or fam
+                        local a1, a2 = rank, lvl or 0
+                        if byLevel then a1, a2 = lvl or 0, rank end
+                        local b = best[key]
+                        if not b then
+                            b = { id = id, a1 = a1, a2 = a2, name = name }
+                            best[key] = b
+                            order[#order + 1] = b
+                        elseif a1 > b.a1 or (a1 == b.a1 and a2 > b.a2) then
+                            b.id, b.a1, b.a2, b.name = id, a1, a2, name
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local shown = {}
+    for i, b in ipairs(order) do
+        out[#out + 1] = b.id
+        shown[i] = b.name
+    end
+    if MinimalUIDB then
+        if type(MinimalUIDB.flydiag) ~= "table" then MinimalUIDB.flydiag = {} end
+        MinimalUIDB.flydiag[kind] = tostring(ns.version) .. ": in your spellbook " .. (#found > 0 and table.concat(found, ", ") or "none of them")
+            .. "; on the row " .. (#shown > 0 and table.concat(shown, ", ") or "none")
+            .. (levelOf and "" or "; the game gives no levels for spells")
+    end
+end
+-- What is in your bags first, the spells after it, and room kept for them.
+function DISC.merge(order, asSpell, extra, most)
+    wipe(asSpell)
+    local nx = math.min(#extra, most)
+    for i = #order, math.max(0, most - nx) + 1, -1 do order[i] = nil end
+    for i = 1, nx do
+        order[#order + 1] = extra[i]
+        asSpell[#order] = true
+    end
+end
+-- ── end of spells on the bag discs ────────────────────────────────────────
+
 -- ── Potion flyout ─────────────────────────────────────────────────────────
 -- A small flask on the map's rim, upper right (the queue eye's twin). Click
 -- it, or press its key, and the potions in your bags open out in a row
@@ -3466,7 +3567,8 @@ local function isPotion(id)
     -- (Older item data files them all under plain "Consumable".)
     local n = itemName(id)
     return type(n) == "string" and (n:find("Potion") or n:find("Elixir") or n:find("Flask") or n:find("Bandage")
-        or n:find("Healthstone")) ~= nil -- (a warlock's healthstone, 0.1.621)
+        or n:find("Healthstone") -- (a warlock's healthstone, 0.1.621)
+        or DISC.gems[n]) and true or false -- (a mage's mana gem, known by the spell that makes it, 0.1.814)
 end
 -- Healing potions first, then bandages, mana, other potions, and last the
 -- elixirs and flasks; within each, the stronger (later made) first.
@@ -3475,6 +3577,7 @@ local function potionRank(id)
     if n:find("Healthstone") then return -1 end -- (first: it costs nothing and has its own cooldown)
     if n:find("Elixir") or n:find("Flask") then return 5 end
     if n:find("Bandage") then return 1 end
+    if DISC.gems[n] then return 2 end -- (with the mana potions)
     return (n:find("Heal") and 0) or (n:find("Mana") and 2) or (n:find("Rejuv") and 3) or 4
 end
 -- Food and drink: the same thing again, one place further up the rim.
@@ -3560,8 +3663,9 @@ end
 -- spec: name (the disc, and its key binding), row, btn (frame names), glyph,
 -- title, is(id), rank(id), slot (0 = lowest place on the rim, 1 = the next
 -- one up), label (for /men perf). For spells instead of things in your
--- bags: spells(out) fills the list, in order. side = -1 puts the disc on
--- the map's left and opens its row leftward.
+-- bags: spells(out) fills the list, in order. For spells AFTER the things
+-- in your bags (0.1.814): extra(out). side = -1 puts the disc on the map's
+-- left and opens its row leftward.
 local function buildFlyout(spec)
     local S = 24
     local anchor = CreateFrame("Button", spec.name, UIParent, "SecureHandlerClickTemplate")
@@ -3696,12 +3800,12 @@ local function buildFlyout(spec)
     end
 
     -- Counts and cooldowns: plain drawing, fine at any time.
-    local function update()
+    local function update(spellsOnly)
         for _, b in ipairs(btns) do
             if b.spell then
                 local okc, c = pcall(C_Spell.GetSpellCooldown, b.spell)
                 if okc and type(c) == "table" then pcall(b.cd.SetCooldown, b.cd, c.startTime, c.duration) end
-            elseif b.item then
+            elseif b.item and not spellsOnly then
                 local n = itemCount(b.item)
                 b.count:SetText(n > 1 and n or "")
                 b.icon:SetDesaturated(n == 0)
@@ -3716,6 +3820,9 @@ local function buildFlyout(spec)
     end
     -- Which potions, and where the flask sits: out of combat only.
     local stale, have, order = false, {}, {}
+    -- (Which places of `order` are spells; the spells after the bag's
+    -- things, read again only when your spells change.)
+    local asSpell, extra, extraStale = {}, {}, true
     local function byRank(a, b)
         local ra, rb = spec.rank(a), spec.rank(b)
         if ra ~= rb then return ra < rb end
@@ -3724,15 +3831,23 @@ local function buildFlyout(spec)
     local function assign()
         if InCombatLockdown() then stale = true return end
         stale = false
-        wipe(have); wipe(order)
+        wipe(have); wipe(order); wipe(asSpell)
         if spec.spells then
             pcall(spec.spells, order)
+            for i = 1, #order do asSpell[i] = true end
         else
+            -- (The spells first: a mage's gems are known by them.)
+            if spec.extra and extraStale then
+                extraStale = false
+                wipe(extra)
+                pcall(spec.extra, extra)
+            end
             for bag = 0, (NUM_BAG_SLOTS or 4) do scanIDs(have, bag) end
             for id in pairs(have) do
                 if spec.is(id) then order[#order + 1] = id end
             end
             table.sort(order, byRank)
+            if spec.extra then DISC.merge(order, asSpell, extra, PO_MAX) end
         end
         local dome = _G.MinimalUI_MinimapDome
         anchor:ClearAllPoints()
@@ -3754,7 +3869,7 @@ local function buildFlyout(spec)
         end
         for i, b in ipairs(btns) do
             local id = order[i]
-            if id and spec.spells then
+            if id and asSpell[i] then
                 b.spell, b.item = id, nil
                 b:SetAttribute("type", "spell")
                 b:SetAttribute("spell", id)
@@ -3765,7 +3880,7 @@ local function buildFlyout(spec)
                 b.count:SetText("")
                 b:Show()
             elseif id then
-                b.item = id
+                b.item, b.spell = id, nil
                 b:SetAttribute("type", "item")
                 b:SetAttribute("item", "item:" .. id)
                 local f = C_Item and C_Item.GetItemIconByID
@@ -3799,16 +3914,28 @@ local function buildFlyout(spec)
                        or { "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "BAG_UPDATE_COOLDOWN" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
+    if spec.extra then
+        pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
+        pcall(ev.RegisterEvent, ev, "SPELL_UPDATE_COOLDOWN")
+    end
     ev:SetScript("OnEvent", function(_, e)
-        if e == "BAG_UPDATE_COOLDOWN" or e == "SPELL_UPDATE_COOLDOWN" then pcall(update) return end
+        -- (Spell cooldowns move at every cast: only the spells' places are
+        -- looked at then, and a row with no spell on it not at all.)
+        if e == "SPELL_UPDATE_COOLDOWN" then
+            if spec.spells or #extra > 0 then pcall(update, true) end
+            return
+        end
+        if e == "BAG_UPDATE_COOLDOWN" then pcall(update) return end
+        if e == "SPELLS_CHANGED" or e == "PLAYER_ENTERING_WORLD" then extraStale = true end
         if e == "PLAYER_REGEN_ENABLED" and not stale then return end
         soon()
     end)
     -- (Item names may not be known the moment you log in.)
     -- (And once inside login, for a reload mid-fight: later is locked.)
     ns.AfterInit(function() pcall(assign); pcall(update) end)
-    C_Timer.After(2, soon)
-    C_Timer.After(8, soon)
+    -- (And the spellbook may not be, either.)
+    C_Timer.After(2, function() extraStale = true; soon() end)
+    C_Timer.After(8, function() extraStale = true; soon() end)
 end
 
 -- ── Talent points waiting ─────────────────────────────────────────────────
@@ -4555,12 +4682,14 @@ function EX:OnInit(db)
     if db.potions ~= false then
         local ok, err = pcall(buildFlyout, { name = "MeniscusPotions", row = "MeniscusPotionRow", btn = "MeniscusPotion",
             glyph = "micro_potion.tga", title = "Potions", is = isPotion, rank = potionRank,
+            extra = function(out) DISC.spells("potions", out) end,
             slot = db.food ~= false and 1 or 0, side = -1, label = "potion row" })
         if not ok and MinimalUIDB then MinimalUIDB.potionErr = tostring(err) end
     end
     if db.food ~= false then
         local ok, err = pcall(buildFlyout, { name = "MeniscusFood", row = "MeniscusFoodRow", btn = "MeniscusFoodItem",
             glyph = "micro_mug.tga", title = "Food and drink", is = isFood, rank = foodRank,
+            extra = function(out) DISC.spells("food", out) end,
             slot = 0, side = -1, label = "food row" })
         if not ok and MinimalUIDB then MinimalUIDB.foodErr = tostring(err) end
     end

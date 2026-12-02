@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [814] = {
+        "Food and drink: a mage's conjuring spells (food, water) sit at the end of the row, so more can be made from the same place.",
+        "Potions: a warlock's Create Healthstone sits at the end of the row. Using a healthstone was already there, first in the row, for any class.",
+        "Potions: a mage's mana gem is on the row with the mana potions, and the spell that makes it at the end.",
+        "A trial: /men figtrial draws one of your other characters four ways side by side, to find a way that shows the right sex in its gear.",
+    },
     [813] = {
         "The \"An upgrade for\" list in item tooltips is in order of level now, highest first.",
     },
