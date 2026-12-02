@@ -1355,7 +1355,18 @@ local function buildRecast()
     -- through three points (home, a point lifted above the way, the
     -- middle), and it grows as it goes.
     local BIG, TRAVEL = 1.9, 0.9
-    local function place(f, i, mids)
+    -- (0.1.822, reported: "when i recast, it shifts to the right slightly
+    -- before then moving back in an arc ... can we align those two
+    -- anchors?" A ring's place in the middle was worked out anew at every
+    -- look from how many rings WANT the middle. A recast takes the ring
+    -- out of that count at once, so its place moved half a step to the
+    -- right, and it set off home from there. Each ring now keeps where it
+    -- stands in the middle, `f.off`, measured from the screen's centre
+    -- line: one on its way home leaves from that very spot, and one still
+    -- in the middle whose place changes, another having come or gone,
+    -- slides to it at SLIDE a second and never jumps.)
+    local STEP, SLIDE = D * BIG + 14, 140
+    local function place(f, i)
         local hx = (row.hx or 0) + (i - 1) * (D + GAP) + D / 2
         local hy = (row.hy or 0) + D / 2
         local k = f.k or 0
@@ -1367,8 +1378,7 @@ local function buildRecast()
         end
         local e = k * k * k * (k * (k * 6 - 15) + 10)
         local W, H = UIParent:GetWidth(), UIParent:GetHeight()
-        local n, slot = mids.n, f.mid or 1
-        local tx = W / 2 + (slot - (n + 1) / 2) * (D * BIG + 14)
+        local tx = W / 2 + (f.off or 0)
         -- (0.1.738, asked for: lower, nearer the target's bar. Was 96.)
         local ty = H / 2 - 190
         local dist = math.sqrt((tx - hx) ^ 2 + (ty - hy) ^ 2)
@@ -1381,13 +1391,21 @@ local function buildRecast()
         f:ClearAllPoints()
         f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / sc, y / sc)
     end
-    local mids = { n = 0 }
     local function layout()
-        mids.n = 0
+        local n = 0
         for _, f in ipairs(live) do
-            if f.want then mids.n = mids.n + 1; f.mid = mids.n end
+            if f.want then n = n + 1; f.mid = n end
         end
-        for i, f in ipairs(live) do place(f, i, mids) end
+        for i, f in ipairs(live) do
+            if f.want then
+                f.ideal = (f.mid - (n + 1) / 2) * STEP
+                -- (still at home, nothing of it to see yet: it may set out for the right place)
+                if f.off == nil or (f.k or 0) <= 0 then f.off = f.ideal end
+            elseif (f.k or 0) <= 0 then
+                f.off, f.ideal = nil, nil
+            end
+            place(f, i)
+        end
     end
     local function drop(f)
         for i, g in ipairs(live) do
@@ -1396,6 +1414,7 @@ local function buildRecast()
         byFam[f.fam] = nil
         f.cur = nil
         f.k, f.want = 0, false
+        f.off, f.ideal = nil, nil
         f:SetScale(1)
         f:Hide()
         pool[#pool + 1] = f
@@ -1425,6 +1444,12 @@ local function buildRecast()
             if k ~= to then
                 k = k + (to > k and 1 or -1) * dt / TRAVEL
                 f.k = math.max(0, math.min(1, k))
+                moving = true
+            end
+            -- (in the middle, and its place there has changed: slide to it)
+            if f.want and f.off and f.ideal and f.off ~= f.ideal then
+                local d, by = f.ideal - f.off, SLIDE * dt
+                if math.abs(d) <= by then f.off = f.ideal else f.off = f.off + (d > 0 and by or -by) end
                 moving = true
             end
         end

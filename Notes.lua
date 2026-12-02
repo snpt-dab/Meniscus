@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [822] = {
+        "Recast rings (seals and the like): Fixed a ring in the middle of the screen hopping to the right before travelling home when you cast the spell again. With two rings in the middle, the one that stays now slides to its new place.",
+    },
     [821] = {
         "Cast bars: a bar that has finished fades out quickly instead of vanishing.",
     },

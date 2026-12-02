@@ -2,13 +2,14 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-02, version 0.1.821.
+Last updated: 2026-12-02, version 0.1.822.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
 | 75 | Conjuring on the food row, healthstones and mana gems on the potion row (0.1.814; asked 12-02). Tried only against stand-ins: the spells' names on this game are taken to begin "Conjure ..." and "Create Healthstone" | `/reload` on a mage: the mug by the map. On a warlock: the flask. With a healthstone or a made gem in the bags: the flask on anyone | Mage: water and food in the bags first, then Conjure Food / Conjure Water (highest rank) at the end; a mana gem among the potions and its spell at the end. Warlock: Create Healthstone at the end, the stone itself first once made. If a spell is missing I read `flydiag` in the saved file |
+| 84 | Recast ring leaves for home from where it stands (0.1.822; you: "it shifts to the right slightly before then moving back in an arc ... can we align those two anchors?") | `/reload`, let a seal run low so its ring goes to the middle, cast it again | No hop to the right: the ring sets off from the spot it stood on |
 | 83 | Cast bar fades out at its end (0.1.821; you: "very quickly fade when it's finished, rather than just blinking out") | `/reload`, cast something; also watch a target's cast | The fade is 0.15 s: say if it should be quicker or slower. A cast begun right after another should show at full strength at once |
 | 82 | Tooltip with emblems for a player whose level reads "??" (0.1.820; you: "not all opposing players seem to be generating our icon-based tooltip"). The cause is reasoned, not seen: the line was looked for by the level's number | `/reload`, point at an opposing player far above you | Emblems and "??" in a red bubble. If one still shows the plain words, `/reload` and tell me: `playertip` in the saved file says why |
 | 81 | Skull after a confirmed boss's name in the bestiary list (0.1.820, asked for) | `/reload`, Bestiary, a dungeon's list | The skull's size and place after the name; the boss's page shows the skull in its row of marks too (it was the diamond every elite has) |
