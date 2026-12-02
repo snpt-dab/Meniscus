@@ -534,6 +534,67 @@ local function tidy(t)
     for k, c in pairs(out) do if r[c] == nil then r[c] = t[k] end end
     return r
 end
+-- (0.1.825) ARMOR IN A COMPARISON. Reported with a screenshot of the "An
+-- upgrade for" card: Strength +1, Stamina -1 for a pair of mail boots, and
+-- "it looks like there's no armor comparison". Every comparison here is
+-- made from the figures the game gives for an item (GetItemStats), and
+-- whether those hold armor on this client is not known (the source does not
+-- say). So where they hold none, the armor is taken from the item's own
+-- tooltip, the line the game writes with ARMOR_TEMPLATE ("74 Armor"); a
+-- line of bonus armor ("+10 Armor") is not that line. Kept per link, and
+-- not kept while the game is still fetching the item. What was found is
+-- counted in MinimalUIDB.armorstat, which answers the question.
+local armorSeen, armorKept = {}, 0
+local function armorNote(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.armorstat
+    if type(t) ~= "table" then t = {}; MinimalUIDB.armorstat = t end
+    t[what] = (t[what] or 0) + 1
+end
+local function armorLine(link)
+    local v = armorSeen[link]
+    if v ~= nil then return v or nil end
+    if not ns.ItemLines then return nil end
+    local lines = ns.ItemLines(link, 14)
+    if not lines then return nil end
+    local tpl = type(_G.ARMOR_TEMPLATE) == "string" and _G.ARMOR_TEMPLATE or "%s Armor"
+    local pre, post = tpl:match("^(.-)%%s(.*)$")
+    local found = false
+    if pre then
+        for _, ln in ipairs(lines) do
+            local txt = ln[1]
+            if #txt > #pre + #post and txt:sub(1, #pre) == pre and txt:sub(#txt - #post + 1) == post then
+                local mid = txt:sub(#pre + 1, #txt - #post)
+                if mid:find("^[%d,%.]+$") then
+                    found = tonumber((mid:gsub("[,%.]", ""))) or false
+                    break
+                end
+            end
+        end
+    end
+    if armorKept >= 400 then wipe(armorSeen); armorKept = 0 end
+    armorSeen[link] = found
+    armorKept = armorKept + 1
+    armorNote(found and "armor from the tooltip's line" or "no armor line (not armor)")
+    return found or nil
+end
+-- An item's figures for a comparison: tidied, and with its armor.
+local function figures(link)
+    local t = tidy(itemStats(link))
+    if not t or type(link) ~= "string" then return t end
+    if t.RESISTANCE0_NAME ~= nil then
+        if armorSeen[link] == nil then
+            armorSeen[link] = false
+            armorKept = armorKept + 1
+            armorNote("armor in the game's own figures")
+        end
+        return t
+    end
+    local a = armorLine(link)
+    if a then t.RESISTANCE0_NAME = a end
+    return t
+end
+-- ── end of armor in a comparison
 function ns.StatMark(key, size, dy)
     local m = STAT_MARK[key]
     if not m then return nil end
@@ -724,11 +785,11 @@ local SHORT = { Agility = "Agi", Strength = "Str", Stamina = "Sta", Intellect = 
                 ["Critical Strike"] = "Crit" }
 local function byMagnitude(a, b) return math.abs(a[2]) > math.abs(b[2]) end
 function ns.CompareWith(link, worn)
-    local new = tidy(itemStats(link))
+    local new = figures(link)
     if not new then return nil end
     if not worn then return "|cff8fd19eNothing equipped there|r" end
     if worn == link then return "|cff9a9aa5You're wearing this|r" end
-    local old = tidy(itemStats(worn))
+    local old = figures(worn)
     if not old then return nil end
     local diffs = {}
     for k, v in pairs(new) do
@@ -777,7 +838,7 @@ function ns.CompareRows(link, max)
     local ok, _, _, _, loc = pcall(C_Item.GetItemInfoInstant, link)
     local slots = ok and SLOTS[loc]
     if not slots then return nil end
-    local new = tidy(itemStats(link))
+    local new = figures(link)
     if not new then return nil end
     local worn
     for _, slot in ipairs(slots) do
@@ -786,7 +847,7 @@ function ns.CompareRows(link, max)
     end
     if not worn then return { "|cff8fd19eEmpty slot|r" } end
     if worn == link then return { "|cff9a9aa5Equipped|r" } end
-    local old = tidy(itemStats(worn))
+    local old = figures(worn)
     if not old then return nil end
     local diffs = {}
     for k, v in pairs(new) do
@@ -1149,13 +1210,13 @@ function ns.AddCompare(tip, link)
         tip:AddLine(" ")
         tip:AddLine("A tool, not a fighting weapon: your weapon abilities don't work while it is in your hand.", 0.95, 0.76, 0.32, true)
     end
-    local new = tidy(itemStats(link))
+    local new = figures(link)
     if not new then return end
     local shownAny = false
     for _, slot in ipairs(slots) do
         local worn = GetInventoryItemLink("player", slot)
         if worn and worn ~= link then
-            local old = tidy(itemStats(worn))
+            local old = figures(worn)
             if old then
                 local gains, losses = {}, {}
                 for k, v in pairs(new) do

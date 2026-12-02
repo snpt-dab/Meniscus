@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [825] = {
+        "Gear comparisons now count armor: the \"An upgrade for\" cards, the comparison lines on an item's tooltip, and the comparison rows in our windows. Where the game's figures for an item leave armor out, it is read from the item's own tooltip. Not yet confirmed in game.",
+    },
     [824] = {
         "Fixed (not yet confirmed in a fight): the chat line \"Interface action failed because of an AddOn\" during fights. It came after the game's talents window had been opened or closed by Meniscus; talents now open through the game's own button.",
         "The Talents button of the spellbook and the talent mark above the console work as before. The micro menu's spellbook button opens Meniscus's spellbook directly.",
