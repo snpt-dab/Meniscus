@@ -184,6 +184,23 @@ local function sample()
     return kb, recent, peak
 end
 
+-- What the recorder ("/men record", Probe.lua) holds. Its lines are kept
+-- in memory whole and written out at every reload and logout. Found on
+-- 2026-12-02 at 138,000 lines over fifteen characters: 11.4 MB of the
+-- addon's 21 MB (82 bytes a line, measured in a Lua heap), and five of the
+-- saved file's six megabytes, with nothing on screen saying so. So the
+-- readout, the report and the saved record all say it now.
+local RECORD_LINE_KB = 82 / 1024
+local function recorderLines()
+    local j = MinimalUIDB and MinimalUIDB.journal
+    if type(j) ~= "table" then return 0 end
+    local n = 0
+    for _, list in pairs(j) do
+        if type(list) == "table" then n = n + #list end
+    end
+    return n
+end
+
 local function snapshotJobs(p)
     p.jobs = {}
     for label, s in pairs(stats) do
@@ -213,6 +230,7 @@ local function logSample()
     while #p.samples > 120 do table.remove(p.samples, 1) end
     if kb and kb > p.peakMem then p.peakMem = math.floor(kb) end
     if peak and peak > p.peakCPU then p.peakCPU = peak end
+    p.recorder = recorderLines()
     snapshotJobs(p)
 end
 
@@ -341,6 +359,10 @@ local function buildBox()
         local p = MinimalUIDB and MinimalUIDB.perf
         local n = p and p.samples and #p.samples or 0
         table.insert(lines, "Samples " .. n .. (session.logged and string.format("  (last %d s ago)", GetTime() - session.logged) or ""))
+        local held = recorderLines()
+        if held > 20000 then
+            table.insert(lines, WARN .. string.format("Recorder %.0f MB|r  (/men record)", held * RECORD_LINE_KB / 1024))
+        end
         if InCombatLockdown() then table.insert(lines, WARN .. "In combat|r") end
         self.body:SetText(table.concat(lines, "\n"))
         local label = want and "Stop trace" or "Start trace"
@@ -374,6 +396,11 @@ function report()
     local recent, peak, all, src = cpu()
     local p = db()
     ns:Print(string.format("Memory %s (peak %s), churn %.1f KB/s", fmtKB(kb), fmtKB(p and p.peakMem), churn))
+    local held = recorderLines()
+    if held > 0 then
+        ns:Print(string.format("  of which the recorder: %d lines, about %s (%s; /men record off, /men record clear)",
+            held, fmtKB(held * RECORD_LINE_KB), MinimalUIDB.record and "recording" or "not recording"))
+    end
     if recent then
         ns:Print(string.format("CPU %.3f ms/frame recent, %.1f ms peak%s", recent, peak or 0,
             (all and all > 0) and string.format(", %.0f%% of all addons", recent / all * 100) or ""))

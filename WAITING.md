@@ -2,13 +2,14 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-02, version 0.1.818.
+Last updated: 2026-12-02, version 0.1.819.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
 | 75 | Conjuring on the food row, healthstones and mana gems on the potion row (0.1.814; asked 12-02). Tried only against stand-ins: the spells' names on this game are taken to begin "Conjure ..." and "Create Healthstone" | `/reload` on a mage: the mug by the map. On a warlock: the flask. With a healthstone or a made gem in the bags: the flask on anyone | Mage: water and food in the bags first, then Conjure Food / Conjure Water (highest rank) at the end; a mana gem among the potions and its spell at the end. Warlock: Create Healthstone at the end, the stone itself first once made. If a spell is missing I read `flydiag` in the saved file |
+| 80 | Resource review of 2026-12-02 (you: "see if we've bloated this thing at all"). The one real finding is the recorder: on, 138,000 lines over fifteen characters, 11.4 MB of the addon's 21 MB and five of the saved file's six megabytes | Your call: `/men record off` then `/men record clear` (I would), or tell me to keep it recording under a tighter cap. Then, for the figures a four-minute record cannot give: play fifteen minutes with a few fights, `/reload`, tell me | Memory should fall to about 9 MB after the clear. From the longer session I read churn and CPU in a fight against the November figures |
 | 79 | Roster sort as a dropdown (0.1.818; you: "dropdown-style elements instead of buttons so that this is scalable and slimmer") | `/reload`, Roster | The dropdown above the cards: opens under itself, the way in use marked, closes on a pick or a click elsewhere; "Last played" puts you first. The settings window's dropdowns now open the same menu: tell me if one looks or acts differently. Say if Gear / Bags / Bank should become a dropdown too (I left them as buttons: a view switch one click away) |
 | 78 | Roster cards in a panel with a scrollbar (0.1.817; you: "a 'panel' or something we can have a scrollbar in, for the alt tiles") | `/reload`, Roster | The panel's look; the bar on its right edge moves with the wheel and can be dragged |
 | 77 | Roster bags and bank slot for slot, with a row of the bags (0.1.817; asked 12-02). Tried against stand-ins only | `/reload`, Roster, your own character, Bags. Then an alt you have played since this version; open a bank once for the Bank view | The grid matches your real bags in order, empty slots included; the bag row shows each bag's size and an empty place for a missing bag; pointing at a bag lights its slots. Alts not played since still show the sorted grid with a line saying so. Tell me if the bag row shows a slot this game does not have |

@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [819] = {
+        "The resource readout (/men perf) and its report now say how much memory the recorder (/men record) is holding, when it holds a lot. Only matters if you switched the recorder on.",
+    },
     [818] = {
         "Roster: how the cards are sorted is now one small dropdown above them, with a third way, Last played.",
     },
