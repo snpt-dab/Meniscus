@@ -2782,7 +2782,8 @@ end
 -- staged". Everything here is drawn from the saved record: nothing reads
 -- the game in a fight.
 do
-    local RAIL_W, CARD_H, CARD_GAP = 158, 40, 4
+    local RAIL_W, CARD_H, CARD_GAP = 154, 40, 4
+    local RAIL_PAD, BAG_ROW = 5, 28
     local MID_X, MID_W = 188, 242
     local ROW_H, GEAR_TOP = 17, 72
     local TILE_S, TILE_GAP, COLS = 28, 2, 8
@@ -3126,7 +3127,7 @@ do
             ns.TipAnchor(self)
             if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. it.id) then GameTooltip:SetText(it.name or ("item " .. it.id)) end
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine((pick or "") .. " has " .. it.n .. (part == "bank" and " in the bank" or " in the bags"), 0.6, 0.6, 0.65)
+            GameTooltip:AddLine((pick or "") .. " has " .. (it.total or it.n) .. (part == "bank" and " in the bank" or " in the bags"), 0.6, 0.6, 0.65)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3170,8 +3171,194 @@ do
     end
     C.RosterCarried = carried -- (the test)
 
+    -- ── bags and bank as they lie (0.1.817) ──
+    -- Asked for: "an accurate representation of 'single-bag inventory'
+    -- complete with empty bag slots, as well as bag inventory to show
+    -- missing bags, bag sizes, bag types". Where a character's layout is
+    -- on file (Extras.lua, "Where each thing lies") the grid is its bags
+    -- end to end, slot for slot, empty ones too, under a row of the bags
+    -- themselves: each bag's picture with its size on it, an empty place
+    -- where there is none, a tinted rim on a bag for one kind of thing
+    -- only (and on its empty slots in the grid); a bag under the mouse
+    -- lights its own slots. Without a layout (a character not played
+    -- since) the grid is the counts, best first, as before.
+    local BAG_ICON = "Interface/Icons/INV_Misc_Bag_08"
+    local SPECIAL = { 0.36, 0.62, 0.56 }
+    local function invOf(who)
+        local inv = MinimalUIDB and type(MinimalUIDB.inv) == "table"
+            and MinimalUIDB.inv[who .. "-" .. (ns.RealmName and ns:RealmName() or "")]
+        return type(inv) == "table" and inv or nil
+    end
+    -- { n = bag slots, bought = bank bag slots paid for, bags = { [0..n] =
+    -- { item, size, family, special, free } }, slots = { { bag, special,
+    -- id, n, total } ... }, free and plain = ordinary slots free and in all }
+    local function layout(who, where)
+        local inv = invOf(who)
+        local lay = inv and inv[where == "bank" and "blay" or "lay"]
+        if type(lay) ~= "table" or type(lay[0]) ~= "string" then return nil end
+        local totals = type(inv[where]) == "table" and inv[where] or nil
+        local out = { n = plain(lay.n) and lay.n or 0, bought = plain(lay.bought) and lay.bought or nil,
+                      bags = {}, slots = {}, free = 0, plain = 0 }
+        for bag = 0, out.n do
+            local item, size, family, rest
+            if type(lay[bag]) == "string" then item, size, family, rest = lay[bag]:match("^(%d+);(%d+);(%-?%d+);(.*)$") end
+            size = tonumber(size)
+            if size and size > 0 then
+                local b = { item = tonumber(item) or 0, size = size, family = tonumber(family) or 0, free = 0 }
+                b.special = b.family ~= 0
+                out.bags[bag] = b
+                local i = 0
+                for cell in (rest .. ","):gmatch("([^,]*),") do
+                    if i >= size then break end
+                    i = i + 1
+                    local id, n = cell:match("^(%d+)x(%d+)$")
+                    id = tonumber(id or cell:match("^(%d+)$"))
+                    local s = { bag = bag, special = b.special }
+                    if id then
+                        s.id, s.n = id, tonumber(n) or 1
+                        s.total = totals and plain(totals[id]) and totals[id] or nil
+                    else
+                        b.free = b.free + 1
+                    end
+                    out.slots[#out.slots + 1] = s
+                end
+                for _ = i + 1, size do -- (a line cut short: the rest is empty)
+                    out.slots[#out.slots + 1] = { bag = bag, special = b.special }
+                    b.free = b.free + 1
+                end
+                if not b.special then out.free, out.plain = out.free + b.free, out.plain + size end
+            end
+        end
+        return out
+    end
+    C.RosterLayout = layout -- (the test)
+
+    -- A thing's name, quality and picture; true where the game has not loaded it yet.
+    local function describe(it)
+        local name, _, q = call((C_Item and C_Item.GetItemInfo) or GetItemInfo, it.id)
+        local unknown = false
+        if not (type(name) == "string" and not secret(name)) then
+            name, unknown = nil, true
+            if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, it.id) end
+        end
+        if C_Item and C_Item.GetItemInfoInstant then
+            local _, _, _, _, x = call(C_Item.GetItemInfoInstant, it.id)
+            it.tex = x
+        end
+        it.name, it.q = name, plain(q) and q or 1
+        return unknown
+    end
+
+    local function paintTile(b)
+        local it = b.slot
+        if not it then return end
+        if V.hotBag ~= nil and it.bag == V.hotBag then
+            b.ring(T.accent[1], T.accent[2], T.accent[3], 1)
+            return
+        end
+        local qc = it.id and (it.q or 1) > 1 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[it.q]
+        if qc then b.ring(qc.r, qc.g, qc.b, 1)
+        elseif it.special and not it.id then b.ring(SPECIAL[1] * 0.55, SPECIAL[2] * 0.55, SPECIAL[3] * 0.55, 1)
+        else b.ring(T.border[1], T.border[2], T.border[3], 1) end
+    end
+
+    local function lightBag(k)
+        V.hotBag = k
+        for _, t in ipairs(V.tiles) do paintTile(t) end
+    end
+
+    local function makeBagTile(parent, k)
+        local t = CreateFrame("Button", nil, parent)
+        t:SetSize(22, 22)
+        t:SetPoint("TOPLEFT", parent, "TOPLEFT", (k - 1) * 25 + (k > 1 and 5 or 0), 0)
+        t.ring = ns.RoundedRect(t, -8, 0, 6, T.border[1], T.border[2], T.border[3], 1)
+        ns.RoundedRect(t, -7, 1, 5, unpack(FILL))
+        local mask = t:CreateMaskTexture()
+        mask:SetTexture(MEDIA .. "rounded.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetPoint("TOPLEFT", 2, -2)
+        mask:SetPoint("BOTTOMRIGHT", -2, 2)
+        t.icon = t:CreateTexture(nil, "ARTWORK")
+        t.icon:SetAllPoints(mask)
+        t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        t.icon:AddMaskTexture(mask)
+        t.count = text(t, 9, true)
+        t.count:SetPoint("BOTTOMRIGHT", -2, 2)
+        t.count:SetShadowOffset(1, -1)
+        t.count:SetShadowColor(0, 0, 0, 1)
+        t:SetScript("OnEnter", function(self)
+            local d = self.d
+            if not d then return end
+            if d.bag then lightBag(self.k) end
+            ns.TipAnchor(self)
+            if d.bag and d.bag.item > 0 then
+                if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. d.bag.item) then GameTooltip:SetText(d.title, 1, 1, 1) end
+                GameTooltip:AddLine(" ")
+            else
+                GameTooltip:SetText(d.title, 1, 1, 1)
+            end
+            GameTooltip:AddLine(d.bag and (d.bag.free .. " of " .. d.bag.size .. " slots free") or d.note, 0.6, 0.6, 0.65)
+            GameTooltip:Show()
+        end)
+        t:SetScript("OnLeave", function()
+            if V.hotBag ~= nil then lightBag(nil) end
+            GameTooltip:Hide()
+        end)
+        return t
+    end
+
+    local function fillBagRow(lay)
+        V.bagRow:SetShown(lay ~= nil)
+        V.free:SetShown(lay ~= nil)
+        V.hotBag = nil
+        if not lay then return end
+        local bank = part == "bank"
+        for i, t in ipairs(V.bagTiles) do
+            local k = i - 1 -- (the first place is the backpack, or the bank's own slots)
+            t.k = k
+            if k > lay.n then
+                t.d = nil
+                t:Hide()
+            else
+                local b = lay.bags[k]
+                local unbought = bank and k > 0 and not b and lay.bought ~= nil and k > lay.bought
+                t.d = { bag = b, note = unbought and "Not bought" or "No bag",
+                        title = k == 0 and (bank and "Bank" or "Backpack") or ((bank and "Bank bag slot " or "Bag slot ") .. k) }
+                if b then
+                    local tex
+                    if b.item > 0 and C_Item and C_Item.GetItemInfoInstant then
+                        local _, _, _, _, x = call(C_Item.GetItemInfoInstant, b.item)
+                        tex = x
+                    end
+                    t.icon:SetTexture(tex or BAG_ICON)
+                    t.icon:Show()
+                    t.count:SetText(tostring(b.size))
+                    if b.special then t.ring(SPECIAL[1], SPECIAL[2], SPECIAL[3], 1) else t.ring(T.border[1], T.border[2], T.border[3], 1) end
+                    t:SetAlpha(1)
+                else
+                    t.icon:Hide()
+                    t.count:SetText("")
+                    t.ring(T.border[1], T.border[2], T.border[3], 1)
+                    t:SetAlpha(unbought and 0.3 or 0.65)
+                end
+                t:Show()
+            end
+        end
+        V.free:SetText(lay.free .. " of " .. lay.plain .. " free")
+    end
+
     local function fillGrid(who)
-        local items, unknown = carried(who, part)
+        local lay = layout(who, part)
+        local items, unknown
+        if lay then
+            items, unknown = lay.slots, false
+            for _, it in ipairs(items) do
+                if it.id and describe(it) then unknown = true end
+            end
+        else
+            items, unknown = carried(who, part)
+        end
+        V.lay = lay
+        fillBagRow(lay)
         local rows = V.gridRows
         V.items = items or {}
         local n = #V.items
@@ -3179,12 +3366,18 @@ do
         gridAt = math.max(0, math.min(gridAt, maxAt))
         for i, b in ipairs(V.tiles) do
             local it = V.items[i + gridAt * COLS]
-            b.it = it
+            b.slot = it
+            b.it = it and it.id and it or nil
             if it then
-                b.icon:SetTexture(it.tex or 134400)
-                b.count:SetText(it.n > 1 and (it.n > 999 and "*" or tostring(it.n)) or "")
-                local qc = it.q > 1 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[it.q]
-                if qc then b.ring(qc.r, qc.g, qc.b, 1) else b.ring(T.border[1], T.border[2], T.border[3], 1) end
+                if it.id then
+                    b.icon:SetTexture(it.tex or 134400)
+                    b.icon:Show()
+                    b.count:SetText(it.n > 1 and (it.n > 999 and "*" or tostring(it.n)) or "")
+                else
+                    b.icon:Hide()
+                    b.count:SetText("")
+                end
+                paintTile(b)
                 b:Show()
             else
                 b:Hide()
@@ -3194,6 +3387,12 @@ do
         if n == 0 then
             V.gridEmpty:SetText(items == nil and (part == "bank" and "Nothing on file. The bank is read when that character opens it."
                 or "Nothing on file. The bags are read as that character plays.") or "Empty.")
+        end
+        -- (counts on file, but not where each thing lies: said once, in the bag row's place)
+        V.gridNote:SetShown(lay == nil and n > 0)
+        if lay == nil and n > 0 then
+            V.gridNote:SetText(part == "bank" and "Open its bank once to see its real layout."
+                or "Play it once to see its real layout.")
         end
         local H = V.grid:GetHeight()
         if maxAt > 0 and H and H > 0 then
@@ -3249,6 +3448,11 @@ do
         for k, b in pairs(V.partPills) do b.selected = (k == part); b:Repaint() end
         V.gearBox:SetShown(part == "gear")
         V.grid:SetShown(part ~= "gear")
+        if part == "gear" then
+            V.bagRow:Hide()
+            V.gridNote:Hide()
+            V.free:Hide()
+        end
         if not e then return end
         if part == "gear" then fillGear(e.ch) else fillGrid(e.who) end
     end
@@ -3275,6 +3479,15 @@ do
         for k, b in pairs(V.sortPills) do b.selected = ((C.db.rosterSort == "name" and "name" or "level") == k); b:Repaint() end
         local maxAt = math.max(0, #list - #V.cards)
         railAt = math.max(0, math.min(railAt, maxAt))
+        -- (the rail's scrollbar: there only when there are more characters than cards)
+        V.railThumb:SetShown(maxAt > 0)
+        V.railTrack:SetShown(maxAt > 0)
+        if maxAt > 0 then
+            local th = math.max(18, V.railTrackH * #V.cards / #list)
+            V.railThumb:SetHeight(th)
+            V.railThumb:ClearAllPoints()
+            V.railThumb:SetPoint("TOPRIGHT", V.railPanel, "TOPRIGHT", -3, -(RAIL_PAD + (V.railTrackH - th) * railAt / maxAt))
+        end
         local sel
         for i, b in ipairs(V.cards) do
             local e = list[i + railAt]
@@ -3319,17 +3532,68 @@ do
             x = x + b:GetWidth() + 4
             V.sortPills[k] = b
         end
+        -- (0.1.817, the player on a screenshot of seven cards with more
+        -- characters than that: "we need a 'panel' or something we can
+        -- have a scrollbar in, for the alt tiles". A sunk panel holds the
+        -- cards; down its right edge a bar that shows where you are among
+        -- them, and can be dragged. The wheel works anywhere on it.)
         local railH = (H - PAGE_TOP) - 30 - 16
-        local rail = CreateFrame("Frame", nil, view)
-        rail:SetPoint("TOPLEFT", view, "TOPLEFT", 20, -30)
-        rail:SetSize(RAIL_W, railH)
-        V.rail, V.cards = rail, {}
-        for i = 1, math.max(1, math.floor((railH + CARD_GAP) / (CARD_H + CARD_GAP))) do V.cards[i] = makeCard(rail, i) end
-        rail:EnableMouseWheel(true)
-        rail:SetScript("OnMouseWheel", function(_, delta)
+        local nCards = math.max(1, math.floor((railH + CARD_GAP) / (CARD_H + CARD_GAP)))
+        local panel = CreateFrame("Frame", nil, view)
+        panel:SetPoint("TOPLEFT", view, "TOPLEFT", 20 - RAIL_PAD, -(30 - RAIL_PAD))
+        panel:SetSize(RAIL_W + RAIL_PAD + 9, nCards * (CARD_H + CARD_GAP) - CARD_GAP + 2 * RAIL_PAD)
+        ns.RoundedRect(panel, -8, 0, 12, T.border[1], T.border[2], T.border[3], 1)
+        ns.RoundedRect(panel, -7, 1, 11, 0.04, 0.04, 0.047, 1)
+        local rail = CreateFrame("Frame", nil, panel)
+        rail:SetPoint("TOPLEFT", panel, "TOPLEFT", RAIL_PAD, -RAIL_PAD)
+        rail:SetSize(RAIL_W, panel:GetHeight() - 2 * RAIL_PAD)
+        V.rail, V.railPanel, V.cards = rail, panel, {}
+        for i = 1, nCards do V.cards[i] = makeCard(rail, i) end
+        panel:EnableMouseWheel(true)
+        panel:SetScript("OnMouseWheel", function(_, delta)
             railAt = railAt - delta
             C.RefreshRoster()
         end)
+        V.railTrackH = rail:GetHeight()
+        V.railTrack = panel:CreateTexture(nil, "ARTWORK")
+        V.railTrack:SetColorTexture(1, 1, 1, 0.05)
+        V.railTrack:SetSize(3, V.railTrackH)
+        V.railTrack:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -3, -RAIL_PAD)
+        local thumb = CreateFrame("Button", nil, panel)
+        thumb:SetWidth(3)
+        thumb.tex = thumb:CreateTexture(nil, "OVERLAY")
+        thumb.tex:SetAllPoints()
+        thumb.tex:SetColorTexture(T.border[1] + 0.22, T.border[2] + 0.22, T.border[3] + 0.24, 1)
+        pcall(thumb.SetHitRectInsets, thumb, -6, -3, 0, 0)
+        thumb:SetScript("OnEnter", function(self) self.tex:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1) end)
+        thumb:SetScript("OnLeave", function(self)
+            if not self.dragY then self.tex:SetColorTexture(T.border[1] + 0.22, T.border[2] + 0.22, T.border[3] + 0.24, 1) end
+        end)
+        thumb:SetScript("OnMouseDown", function(self)
+            local _, y = GetCursorPosition()
+            self.dragY, self.dragAt = y / self:GetEffectiveScale(), railAt
+        end)
+        local function drop(self)
+            self.dragY = nil
+            self.tex:SetColorTexture(T.border[1] + 0.22, T.border[2] + 0.22, T.border[3] + 0.24, 1)
+        end
+        thumb:SetScript("OnMouseUp", drop)
+        thumb:SetScript("OnHide", drop)
+        thumb:SetScript("OnUpdate", function(self)
+            if not self.dragY then return end
+            if not IsMouseButtonDown("LeftButton") then return drop(self) end
+            local maxAt = math.max(0, #list - #V.cards)
+            local room = V.railTrackH - self:GetHeight()
+            if maxAt == 0 or room <= 0 then return end
+            local _, y = GetCursorPosition()
+            local at = math.floor(self.dragAt + (self.dragY - y / self:GetEffectiveScale()) / room * maxAt + 0.5)
+            at = math.max(0, math.min(maxAt, at))
+            if at ~= railAt then
+                railAt = at
+                C.RefreshRoster()
+            end
+        end)
+        V.railThumb = thumb
 
         V.none = text(view, 11, false, T.textDim)
         V.none:SetPoint("TOP", view, "TOP", 0, -60)
@@ -3384,10 +3648,27 @@ do
         V.gearBox, V.gear = gearBox, {}
         for i = 1, #ns.Alts.SLOT_ORDER do V.gear[i] = makeGearRow(gearBox, i) end
 
-        local gridH = mid:GetHeight() - GEAR_TOP
+        -- the bags themselves, over the grid of what is in them
+        V.free = text(mid, 10, false, T.textDim)
+        V.free:SetPoint("TOPRIGHT", mid, "TOPRIGHT", -2, -50)
+        V.free:Hide()
+        local bagRow = CreateFrame("Frame", nil, mid)
+        bagRow:SetPoint("TOPLEFT", mid, "TOPLEFT", 0, -GEAR_TOP)
+        bagRow:SetSize(MID_W, 22)
+        bagRow:Hide()
+        V.bagRow, V.bagTiles = bagRow, {}
+        for k = 1, 9 do V.bagTiles[k] = makeBagTile(bagRow, k) end
+        V.gridNote = text(mid, 10, false, T.textDim)
+        V.gridNote:SetPoint("TOPLEFT", mid, "TOPLEFT", 2, -(GEAR_TOP + 5))
+        V.gridNote:SetPoint("RIGHT", mid, "RIGHT", -2, 0)
+        V.gridNote:SetJustifyH("LEFT")
+        V.gridNote:SetWordWrap(false)
+        V.gridNote:Hide()
+
+        local gridH = mid:GetHeight() - GEAR_TOP - BAG_ROW
         local rows = math.max(1, math.floor((gridH + TILE_GAP) / (TILE_S + TILE_GAP)))
         local grid = CreateFrame("Frame", nil, mid)
-        grid:SetPoint("TOPLEFT", mid, "TOPLEFT", 0, -GEAR_TOP)
+        grid:SetPoint("TOPLEFT", mid, "TOPLEFT", 0, -(GEAR_TOP + BAG_ROW))
         grid:SetSize(COLS * (TILE_S + TILE_GAP) - TILE_GAP, rows * (TILE_S + TILE_GAP) - TILE_GAP)
         V.grid, V.tiles, V.gridRows = grid, {}, rows
         for i = 1, rows * COLS do V.tiles[i] = makeTileAt(grid, i) end

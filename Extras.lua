@@ -321,6 +321,108 @@ local function scanBank()
     end
 end
 
+-- ── Where each thing lies (0.1.817) ───────────────────────────────────────
+-- Asked for with a screenshot of the Roster's bag grid (what a character
+-- carries, sorted best first): "an accurate representation of 'single-bag
+-- inventory' complete with empty bag slots, as well as bag inventory to
+-- show missing bags, bag sizes, bag types". The counts above say how many
+-- of each thing; this says where. One line of text for each bag:
+--     "the bag's own item;slots;kind;slot,slot,..."
+-- where a slot is nothing (empty), an item number, or "number x count".
+--   rec.lay   the bags: [0] the backpack, [1..n] the bag slots, n = how
+--             many bag slots this game says there are;
+--   rec.blay  the bank: [0] its own slots, [1..n] its bag slots, bought =
+--             how many of those are paid for.
+-- A slot with no bag in it has no line. Two calls a slot and no table
+-- made (the count through one reused item place, where the game has
+-- those). Nothing is written while the backpack reads no slots: a
+-- character on its way out of the game reads empty (CLAUDE.md, "A
+-- character's figures across a logout"). A bank kept in tabs is not laid
+-- out (its own slots read none), and the Roster then shows the counts.
+local LAY = {}
+do
+    local parts, place = {}, nil
+    local function slots(bag)
+        local n = call(CC.GetContainerNumSlots or _G.GetContainerNumSlots, bag)
+        return num(n) and n or 0
+    end
+    -- What is in a slot: its number and how many.
+    local function at(bag, slot)
+        local getID = CC.GetContainerItemID
+        local count = C_Item and C_Item.GetStackCount
+        local IL = _G.ItemLocation
+        if getID and count and IL and IL.CreateEmpty then
+            local id = call(getID, bag, slot)
+            if not num(id) then return nil end
+            place = place or IL:CreateEmpty()
+            place:SetBagAndSlot(bag, slot)
+            local c = call(count, place)
+            return id, num(c) and c or 1
+        end
+        if CC.GetContainerItemInfo then
+            local info = call(CC.GetContainerItemInfo, bag, slot)
+            if type(info) == "table" and num(info.itemID) then return info.itemID, num(info.stackCount) and info.stackCount or 1 end
+            return nil
+        end
+        local _, c, _, _, _, _, _, _, _, id = call(_G.GetContainerItemInfo, bag, slot)
+        if num(id) then return id, num(c) and c or 1 end
+    end
+    function LAY.line(bag, bagItem)
+        local n = slots(bag)
+        if n <= 0 then return nil end
+        local _, family = call(CC.GetContainerNumFreeSlots or _G.GetContainerNumFreeSlots, bag)
+        wipe(parts)
+        for slot = 1, n do
+            local id, c = at(bag, slot)
+            parts[slot] = id and (c > 1 and (id .. "x" .. c) or tostring(id)) or ""
+        end
+        return (num(bagItem) and bagItem or 0) .. ";" .. n .. ";" .. (num(family) and family or 0) .. ";" .. table.concat(parts, ",", 1, n)
+    end
+    local function bagItem(bag)
+        local inv = call(CC.ContainerIDToInventoryID or _G.ContainerIDToInventoryID, bag)
+        local id = num(inv) and call(GetInventoryItemID, "player", inv)
+        return num(id) and id or 0
+    end
+    local function fresh(rec, key)
+        local lay = rec[key]
+        if type(lay) == "table" then wipe(lay) else lay = {}; rec[key] = lay end
+        return lay
+    end
+    function LAY.bags(rec)
+        if slots(0) <= 0 then return false end
+        -- (As the bag window counts them: the ordinary bag slots, and one
+        -- more only where the game has a reagent bag that holds slots. A
+        -- slot this game never fills would stand there empty for ever.)
+        local last = _G.NUM_BAG_SLOTS or 4
+        if _G.NUM_REAGENTBAG_SLOTS and _G.NUM_REAGENTBAG_SLOTS > 0 and slots(last + 1) > 0 then last = last + 1 end
+        local lay = fresh(rec, "lay")
+        lay.n = last
+        lay[0] = LAY.line(0, 0)
+        for bag = 1, last do lay[bag] = LAY.line(bag, bagItem(bag)) end
+        return true
+    end
+    function LAY.bank(rec)
+        local BANK = _G.BANK_CONTAINER or -1
+        if slots(BANK) <= 0 then return false end
+        local first, n = (_G.NUM_BAG_SLOTS or 4) + 1, _G.NUM_BANKBAGSLOTS or 7
+        local lay = fresh(rec, "blay")
+        lay.n = n
+        local bought = call(_G.GetNumBankSlots)
+        lay.bought = num(bought) and bought or nil
+        lay[0] = LAY.line(BANK, 0)
+        for i = 1, n do lay[i] = LAY.line(first + i - 1, bagItem(first + i - 1)) end
+        return true
+    end
+    function LAY.scan(bank)
+        local rec = invRecord()
+        if not rec then return end
+        if bank then return LAY.bank(rec) end
+        return LAY.bags(rec)
+    end
+end
+EX.Layout = LAY -- (the test)
+-- ── end of where each thing lies ──────────────────────────────────────────
+
 local madeLines -- defined further down ("Used in")
 local function ownedLines(tip, id)
     local db = MinimalUIDB
@@ -351,7 +453,7 @@ local function buildOwned()
     local bankOpen, dirty = false, false
     local f = CreateFrame("Frame")
     for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
-                         "PLAYERBANKSLOTS_CHANGED" }) do
+                         "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED" }) do
         pcall(f.RegisterEvent, f, e)
     end
     f:SetScript("OnEvent", function(_, e)
@@ -359,6 +461,7 @@ local function buildOwned()
         elseif e == "BANKFRAME_CLOSED" then
             -- (One last look while its contents can still be read.)
             pcall(scanBank)
+            pcall(LAY.scan, true)
             bankOpen = false
             return
         end
@@ -368,7 +471,11 @@ local function buildOwned()
             dirty = false
             ns.Timed("Extras owned scan", function()
                 pcall(scanBags)
-                if bankOpen then pcall(scanBank) end
+                pcall(LAY.scan, false)
+                if bankOpen then
+                    pcall(scanBank)
+                    pcall(LAY.scan, true)
+                end
             end)
         end)
     end)

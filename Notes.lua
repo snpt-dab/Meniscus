@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [817] = {
+        "Roster, Bags and Bank: the grid is now the character's real bags, slot for slot, with the empty slots shown. Each character needs to be played once (and to open its bank once) before its layout is known; until then the old sorted grid shows.",
+        "Roster, Bags and Bank: a row of the bags themselves sits above the grid: each bag with its size, an empty place where a bag is missing, a tinted rim on special bags. Point at a bag to light up its slots.",
+        "Roster: how many ordinary slots are free is shown beside the Gear / Bags / Bank buttons.",
+        "Roster: the character cards sit in a panel with a scrollbar when there are more characters than fit. Drag the bar or use the mouse wheel.",
+    },
     [816] = {
         "Roster: the grey lines under tooltips that added nothing are gone (\"It has the skill.\", \"The heaviest it can wear.\", \"This is you.\").",
         "The figure trial (/men figtrial) is gone again: no way of drawing another character of yours in its own sex and gear was found.",

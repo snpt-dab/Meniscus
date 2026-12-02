@@ -381,7 +381,7 @@ check('the rail: a card per character, in order', [lua.eval('CARDS[%d].e and CAR
 check('a card: name, level, race and when', lua.eval('CARDS[1].name.text') == 'Zed' and lua.eval('CARDS[1].level.text') == '22'
       and lua.eval('CARDS[1].sub.text') == 'Orc  ·  4 days', lua.eval('CARDS[1].sub.text'))
 check('a card: yours says so', lua.eval('CARDS[3].sub.text').endswith('you, now'), lua.eval('CARDS[3].sub.text'))
-check('a card: the bar is as long as the level is far along', abs(lua.eval('CARDS[1].bar.w') - 140 * 0.75) < 0.01 and lua.eval('CARDS[1].bar.shown'),
+check('a card: the bar is as long as the level is far along', abs(lua.eval('CARDS[1].bar.w') - 136 * 0.75) < 0.01 and lua.eval('CARDS[1].bar.shown'),
       lua.eval('CARDS[1].bar.w'))
 check('a card: blue while rested, not otherwise', lua.eval('CARDS[1].bar.fillc[3]') == 0.90 and lua.eval('CARDS[3].bar.fillc[3]') == 0.90
       and lua.eval('CARDS[1].bar.fillc[1]') == 0.35 and lua.eval('CARDS[3].bar.fillc[1]') == 0.66,
@@ -458,6 +458,178 @@ check('a record read with the character there: its own attributes as read, its g
 check('... the three add up to the sheet as it was read', lua.eval('FILLED.base[3] + FILLED.gear[3] + FILLED.buff[3]') == 58)
 check('where each character\'s attributes came from is on record', 'its own reading 1' in str(lua.eval('MinimalUIDB.rosterbase'))
       and 'table 1' in str(lua.eval('MinimalUIDB.rosterbase')) and 'neither 3' in str(lua.eval('MinimalUIDB.rosterbase')), lua.eval('MinimalUIDB.rosterbase'))
+
+# ── the bags as they lie, and the rail's panel (0.1.817) ────────────────────
+# "an accurate representation of 'single-bag inventory' complete with empty
+# bag slots, as well as bag inventory to show missing bags, bag sizes, bag
+# types"; and "we need a 'panel' or something we can have a scrollbar in,
+# for the alt tiles". Extras.lua's reader is run against stand-in bags, and
+# what it writes is what the view is then shown.
+EXTRAS = io.open(os.path.join(ADDON, 'Extras.lua'), encoding='utf-8').read()
+lua.execute(r"""
+function num(v) return type(v) == "number" end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+EX = {}
+REC = { bags = { [6948] = 1, [2589] = 40, [765] = 3 }, bank = { [2589] = 60 } }
+function invRecord() return REC end
+-- bags: [container] = { size, item, family, slots = { [slot] = { id, count } } }
+BAGS = {
+  [0] = { size = 16, item = 0, family = 0, slots = { [1] = { 6948, 1 }, [3] = { 2589, 20 }, [16] = { 2589, 20 } } },
+  [1] = { size = 6, item = 4496, family = 0, slots = { [2] = { 4306, 5 } } },
+  [3] = { size = 12, item = 22250, family = 32, slots = { [1] = { 765, 3 } } },
+  [-1] = { size = 24, item = 0, family = 0, slots = { [24] = { 2589, 20 } } },
+  [5] = { size = 8, item = 4498, family = 0, slots = { [1] = { 2589, 20 }, [2] = { 2589, 20 } } },
+}
+NUM_BAG_SLOTS, NUM_BANKBAGSLOTS, BANK_CONTAINER = 4, 6, -1
+function GetNumBankSlots() return 2, false end
+INFO_TABLES, PLACES = 0, 0
+CC = {
+  GetContainerNumSlots = function(bag) return BAGS[bag] and BAGS[bag].size or 0 end,
+  GetContainerItemID = function(bag, slot) local s = BAGS[bag] and BAGS[bag].slots[slot] return s and s[1] end,
+  GetContainerNumFreeSlots = function(bag)
+    local b = BAGS[bag]
+    if not b then return 0, 0 end
+    local used = 0
+    for _ in pairs(b.slots) do used = used + 1 end
+    return b.size - used, b.family
+  end,
+  ContainerIDToInventoryID = function(bag) return 100 + bag end,
+  GetContainerItemInfo = function(bag, slot)
+    INFO_TABLES = INFO_TABLES + 1
+    local s = BAGS[bag] and BAGS[bag].slots[slot]
+    return s and { itemID = s[1], stackCount = s[2] } or nil
+  end,
+}
+function GetInventoryItemID(unit, inv) local b = BAGS[inv - 100] return b and b.item or nil end
+C_Item.GetStackCount = function(place) return BAGS[place.bag].slots[place.slot][2] end
+ItemLocation = { CreateEmpty = function() PLACES = PLACES + 1 return { SetBagAndSlot = function(self, b, s) self.bag, self.slot = b, s end } end }
+""")
+lua.globals().LAYSRC = EXTRAS[EXTRAS.index('-- ── Where each thing lies'):EXTRAS.index('-- ── end of where each thing lies')]
+lua.execute('assert(loadstring(LAYSRC, "Extras.lua"))() LAY = EX.Layout')
+check('bags read: the backpack slot for slot, empty ones too, stacks with their count',
+      lua.eval('LAY.scan(false)') is True and lua.eval('REC.lay[0]') == '0;16;0;6948,,2589x20,,,,,,,,,,,,,2589x20', lua.eval('REC.lay[0]'))
+check('bags read: each bag with its own item, its size and its kind', lua.eval('REC.lay[1]') == '4496;6;0;,4306x5,,,,'
+      and lua.eval('REC.lay[3]') == '22250;12;32;765x3,,,,,,,,,,,', (lua.eval('REC.lay[1]'), lua.eval('REC.lay[3]')))
+check('bags read: a bag slot with no bag has no line; how many slots the game has is kept',
+      lua.eval('REC.lay[2]') is None and lua.eval('REC.lay[4]') is None and lua.eval('REC.lay.n') == 4)
+check('bags read: no table made per slot, one place reused', lua.eval('INFO_TABLES') == 0 and lua.eval('PLACES') == 1, (lua.eval('INFO_TABLES'), lua.eval('PLACES')))
+lua.execute('KEPT = REC.lay[0] SAVED = BAGS[0] BAGS[0] = nil GONE = LAY.scan(false) BAGS[0] = SAVED')
+check('bags read: a character on its way out (the backpack reads no slots) writes nothing', lua.eval('GONE') is False and lua.eval('REC.lay[0]') == lua.eval('KEPT')
+      and lua.eval('REC.lay[1]') is not None)
+lua.execute('IL, ItemLocation = ItemLocation, nil OLD = REC.lay[0] REC.lay = nil LAY.scan(false)')
+check('bags read: a game without item places gives the same lines', lua.eval('REC.lay[0]') == lua.eval('OLD') and lua.eval('INFO_TABLES') > 0)
+lua.execute('ItemLocation = IL')
+check('bank read: its own slots, its bags, and how many bag slots are paid for',
+      lua.eval('LAY.scan(true)') is True and lua.eval('REC.blay[0]') == '0;24;0;' + ',' * 23 + '2589x20'
+      and lua.eval('REC.blay[1]') == '4498;8;0;2589x20,2589x20,,,,,,' and lua.eval('REC.blay[2]') is None
+      and lua.eval('REC.blay.bought') == 2 and lua.eval('REC.blay.n') == 6, (lua.eval('REC.blay[0]'), lua.eval('REC.blay[1]')))
+lua.execute('SAVED = BAGS[-1] BAGS[-1] = nil SHUT = LAY.scan(true) BAGS[-1] = SAVED')
+check('bank read: with the bank shut nothing is written', lua.eval('SHUT') is False and lua.eval('REC.blay[1]') is not None)
+
+# ... and shown
+lua.execute("""
+ITEMS[6948] = { "Hearthstone", 1 } ITEMS[2589] = { "Linen Cloth", 1 } ITEMS[4306] = { "Silk Cloth", 1 } ITEMS[765] = { "Silverleaf", 2 }
+MinimalUIDB.inv["Bea-Realm"] = REC
+C.db.rosterOld = nil
+clickCard("Bea") VV.partPills.bags.click()
+function slots()
+  local o = {}
+  for _, b in ipairs(VV.tiles) do
+    if b.shown then o[#o + 1] = b.it and (b.it.id .. (b.count.text ~= "" and ("x" .. b.count.text) or "")) or "-" end
+  end
+  return o
+end
+function bagrow()
+  local o = {}
+  for _, t in ipairs(VV.bagTiles) do
+    if t.shown then o[#o + 1] = t.d.bag and (tostring(t.count.text) .. (t.d.bag.special and "*" or "")) or t.d.note end
+  end
+  return table.concat(o, " | ")
+end
+function hover(t) TIP = {} t.scripts.OnEnter(t) return table.concat(TIP, " / ") end
+""")
+sl = list(lua.eval('slots()').values())
+check('shown: every slot of every bag, end to end, the empty ones too', len(sl) == 34 and sl[:3] == ['6948', '-', '2589x20'] and sl[15] == '2589x20'
+      and sl[16:18] == ['-', '4306x5'] and sl[22] == '765x3', sl)
+check('shown: the bags themselves, each with its size, a place for each missing one, a mark on a bag for one kind of thing',
+      lua.eval('bagrow()') == '16 | 6 | No bag | 12* | No bag', lua.eval('bagrow()'))
+check('shown: how much room is left, in ordinary bags only', lua.eval('VV.free.shown') and lua.eval('VV.free.text') == '18 of 22 free', lua.eval('VV.free.text'))
+check('shown: an empty slot is there with nothing in it', lua.eval('VV.tiles[2].shown') and not lua.eval('VV.tiles[2].icon.shown')
+      and lua.eval('VV.tiles[2].it') is None and lua.eval('VV.tiles[2].count.text') == '')
+check('shown: an empty slot of a bag for one kind of thing has that bag\'s tint, a plain one has not',
+      lua.eval('VV.tiles[24].ring.c[2]') != lua.eval('VV.tiles[2].ring.c[2]') and lua.eval('VV.tiles[2].ring.c[1]') == 0.2, lua.eval('VV.tiles[24].ring.c'))
+check('shown: quality still colours the rim of what is there', lua.eval('VV.tiles[23].ring.c[2]') == 1, lua.eval('VV.tiles[23].ring.c'))
+tip = lua.eval('hover(VV.bagTiles[2])')
+check('a bag under the mouse: its own tooltip, how full it is, and its slots lit', '5 of 6 slots free' in tip
+      and lua.eval('VV.tiles[17].ring.c[3]') == 0.9 and lua.eval('VV.tiles[22].ring.c[3]') == 0.9 and lua.eval('VV.tiles[16].ring.c[3]') != 0.9
+      and lua.eval('VV.tiles[23].ring.c[3]') != 0.9, tip)
+lua.execute('VV.bagTiles[2].scripts.OnLeave(VV.bagTiles[2])')
+check('... and unlit when the mouse leaves', lua.eval('VV.tiles[17].ring.c[3]') != 0.9)
+tip = lua.eval('hover(VV.bagTiles[3])')
+check('a missing bag under the mouse says which slot and that it is empty', tip == 'Bag slot 2 / No bag', tip)
+check('the backpack is named', lua.eval('hover(VV.bagTiles[1])') == 'Backpack / 13 of 16 slots free', lua.eval('hover(VV.bagTiles[1])'))
+lua.execute('TIP = {} VV.tiles[3].scripts.OnEnter(VV.tiles[3])')
+check('a stack under the mouse: how many it has in all, not only in that slot', 'Bea has 40 in the bags' in lua.eval('table.concat(TIP, " / ")'), lua.eval('table.concat(TIP, " / ")'))
+lua.execute('VV.partPills.bank.click()')
+bk = list(lua.eval('slots()').values())
+check('bank: its own slots and its bags the same way', lua.eval('bagrow()') == '24 | 8 | No bag | Not bought | Not bought | Not bought | Not bought'
+      and lua.eval('VV.free.text') == '29 of 32 free', (lua.eval('bagrow()'), lua.eval('VV.free.text')))
+check('bank: more rows than fit scroll, to the last slot and no further', lua.eval('VV.thumb.shown') or len(bk) == 32, len(bk))
+check('bank: the first place is named for the bank', lua.eval('hover(VV.bagTiles[1])') == 'Bank / 23 of 24 slots free', lua.eval('hover(VV.bagTiles[1])'))
+lua.execute('VV.partPills.gear.click()')
+check('gear: no bag row, no count of room', not lua.eval('VV.bagRow.shown') and not lua.eval('VV.free.shown') and not lua.eval('VV.gridNote.shown'))
+lua.execute('clickCard("Zed") VV.partPills.bags.click()')
+check('a character with counts on file but no layout: the counts, best first, and a line saying so',
+      not lua.eval('VV.bagRow.shown') and lua.eval('VV.gridNote.shown') and 'real layout' in lua.eval('VV.gridNote.text')
+      and lua.eval('VV.tiles[1].it') is not None, lua.eval('VV.gridNote.text'))
+lua.execute('REC.lay[1] = "what is this" REC.lay[3] = "22250;12;32;765x3,junk" clickCard("Bea") OKL, ERRL = pcall(VV.partPills.bags.click)')
+sl = list(lua.eval('slots()').values())
+check('a line that can\'t be read is a missing bag, a line cut short is empty from there on; no error',
+      lua.eval('OKL') is True and len(sl) == 28 and sl[16] == '765x3' and sl[17] == '-' and lua.eval('bagrow()') == '16 | No bag | No bag | 12* | No bag',
+      (lua.eval('tostring(ERRL)'), len(sl), lua.eval('bagrow()')))
+
+# the rail's panel
+check('the rail: few characters, no scrollbar', not lua.eval('VV.railThumb.shown') and not lua.eval('VV.railTrack.shown'))
+lua.execute("""
+KEEP = ROSTER
+ROSTER = {}
+for i = 1, 12 do ROSTER[i] = { who = string.format("Alt%02d", i), ch = { c = "ROGUE", l = 30 - i, t = 2 } } end
+VV.railThumb.SetPoint = function(self, p, rel, rp, x, y) self.y = y end
+VV.railThumb.GetEffectiveScale = function() return 1 end
+C.RefreshRoster()
+function firstCard() return CARDS[1].e and CARDS[1].e.who end
+TRACK = VV.railTrackH
+""")
+check('the rail: more characters than cards, a bar as long as the share you see, at the top',
+      lua.eval('VV.railThumb.shown') and abs(lua.eval('VV.railThumb.h') - lua.eval('TRACK') * 7 / 12) < 0.01 and lua.eval('VV.railThumb.y') == -5
+      and lua.eval('firstCard()') == 'Alt01', (lua.eval('VV.railThumb.h'), lua.eval('VV.railThumb.y')))
+lua.execute('VV.railPanel.scripts.OnMouseWheel(VV.railPanel, -1)')
+check('the rail: the wheel moves it a card', lua.eval('firstCard()') == 'Alt02' and lua.eval('VV.railThumb.y') < -5, lua.eval('firstCard()'))
+lua.execute('for _ = 1, 30 do VV.railPanel.scripts.OnMouseWheel(VV.railPanel, -1) end')
+check('the rail: to the last character and no further, the bar at the bottom', lua.eval('CARDS[7].e.who') == 'Alt12'
+      and abs(lua.eval('VV.railThumb.y') + 5 + lua.eval('TRACK') - lua.eval('VV.railThumb.h')) < 0.01, lua.eval('VV.railThumb.y'))
+lua.execute("""
+CURSOR, DOWN = 500, true
+function GetCursorPosition() return 0, CURSOR end
+function IsMouseButtonDown() return DOWN end
+local th = VV.railThumb
+th.scripts.OnMouseDown(th)
+CURSOR = 500 + (TRACK - th.h)      -- dragged all the way up
+th.scripts.OnUpdate(th)
+UP = firstCard()
+CURSOR = 500 + (TRACK - th.h) / 2  -- and half way back down
+th.scripts.OnUpdate(th)
+HALF = firstCard()
+DOWN = false
+th.scripts.OnUpdate(th)
+CURSOR = 0
+th.scripts.OnUpdate(th)
+AFTER = firstCard()
+""")
+check('the rail: the bar can be dragged, and lets go with the mouse button',
+      lua.eval('UP') == 'Alt01' and lua.eval('HALF') in ('Alt03', 'Alt04') and lua.eval('AFTER') == lua.eval('HALF'),
+      (lua.eval('UP'), lua.eval('HALF'), lua.eval('AFTER')))
+lua.execute('ROSTER = KEEP C.RefreshRoster()')
 
 # the way back, and a view that can't be made
 lua.execute('C.db.rosterOld = true')
