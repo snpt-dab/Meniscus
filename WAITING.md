@@ -2,13 +2,13 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-02, version 0.1.809.
+Last updated: 2026-12-02, version 0.1.810.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
-| 70 | Skills in the roster (0.1.809) | `/reload`, open the Roster tab; your own character has a "Skills" line now, each alt gets one after you have logged in to it once | Click "Skills": the groups and bars as on the Skills tab, professions not repeated. Anything missing that the Skills tab shows for that character (a group that was folded shut there)? Also say if you want it on the alt's full sheet too |
+| 70 | Skills in the roster (0.1.809) | `/reload`, open the Roster tab; your own character has a "Skills" line now, each alt gets one after you have logged in to it once | Click "Skills": the groups and bars as on the Skills tab, professions not repeated. Anything missing that the Skills tab shows for that character (a group that was folded shut there)? Since 0.1.810 the alt's full sheet ("Open the full sheet") lists them too, under the professions: does the card read well with that many lines? |
 | 69 | Damage meter looks wrong (asked 12-02; nothing of ours changed for it since 0.1.733, no error on record; the one thing the record says: the game's meter was found switched OFF at that login and the addon switched it on) | A screenshot of the meter as it looks wrong, and say whether it is still wrong after one more `/reload` | With the screenshot I can say which piece is not dressed. A styling error is now written to the record too |
 | 68 | Cast bar gone while a spell was still being cast (0.1.808) | `/reload`, cast Wrath with the macro, press the key again during the cast | The bar stays up to the end of the cast. `/men cast` lists what was decided ("another attempt's ... kept" is the case that used to hide the bar). Still a cast with no bar? Tell me what the macro says, and `/reload` |
 | 67 | Pet hits with a paw in the combat numbers (0.1.807) | On the hunter: `/reload` once, then fight at range with the pet on your enemy | Your shots in their usual colour; the pet's swings smaller, sand-coloured, with a paw. Any shot of yours with a paw, or pet swings still looking like yours? Then `/reload` and tell me: the record says what was decided for each hit |

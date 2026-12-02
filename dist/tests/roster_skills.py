@@ -106,5 +106,29 @@ check('groups: a line before any heading is still listed; an empty heading is no
 lua.execute('G4, N4 = A.SkillGroups({ sk = { "Odd", "x", 1, 1, "Weapon Skills", -1, 0, 0, "Staves", 5, 60 } })')
 check('groups: a damaged list does not raise', lua.eval('N4') == 0)
 
+# 5. the same on an alt's full sheet (Inspect.lua, 0.1.810)
+ISRC = io.open(os.path.join(ADDON, 'Inspect.lua'), encoding='utf-8').read()
+I0 = ISRC.index('-- ── Skills on a saved sheet')
+I1 = ISRC.index('local function refreshSnap()')
+lua.execute('''
+I, T, ns = {}, { textDim = "dim" }, { Alts = A }
+function head(rows, title, glyph) rows[#rows + 1] = "# " .. title .. " <" .. tostring(glyph) .. ">" end
+function stat(rows, label, value, color) rows[#rows + 1] = label .. " = " .. tostring(value) .. (color and " (dim)" or "") end
+function note(rows, str) rows[#rows + 1] = "note: " .. str end
+''')
+lua.execute(ISRC[I0:I1])
+lua.execute('ROWS = {} I.SkillRows(ROWS, CH) OUT = table.concat(ROWS, "|")')
+out = lua.eval('OUT')
+check('full sheet: a heading with its emblem per group, a line per skill, professions not repeated',
+      out == '# Class Skills <micro_spell.tga>|Balance = Known (dim)|Restoration = Known (dim)|'
+             '# Weapon Skills <micro_stat_melee.tga>|Staves = 55 / 60  (+5)|Unarmed = 3 / 60|Defense = 58 / 60|'
+             '# Languages <micro_chat.tga>|Common = 300 / 300', out)
+lua.execute('ROWS = {} I.SkillRows(ROWS, { s = { 1, 2, 3, 4, 5 } }) OUT = table.concat(ROWS, "|")')
+check('full sheet: none on file says the character needs playing once', lua.eval('OUT').startswith('note: Skills'), lua.eval('OUT'))
+lua.execute('ROWS = {} I.SkillRows(ROWS, {}) OUT = #ROWS')
+check('full sheet: a record with no sheet at all gets no second note', lua.eval('OUT') == 0)
+lua.execute('ROWS = {} I.SkillRows(ROWS, { sk = { "Odd Group", -1, 0, 0, "Thing", 2, 5, 0 } }) OUT = table.concat(ROWS, "|")')
+check('full sheet: a group of an unknown name gets the plain emblem', lua.eval('OUT') == '# Odd Group <micro_talent.tga>|Thing = 2 / 5', lua.eval('OUT'))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

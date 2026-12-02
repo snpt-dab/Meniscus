@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [810] = {
+        "An alt's full sheet (Roster, \"Open the full sheet\") now lists its skills under the professions.",
+    },
     [809] = {
         "Roster: each character now has a Skills line that opens to its weapon skills, Defense, languages and the rest, as the Skills tab lists them. A character shows it once it has been played again.",
     },
