@@ -40,85 +40,22 @@ local function UF() return ns.modules.UnitFrames end
 local function cmd(name, arg) local f = ns.commands[name]; if f then f(arg) end end
 local function flagReload() ns.needsReload = true end
 
--- ── Dropdown menu (shared) ────────────────────────────────────────────────
-local menu, catcher
-local MENU_ROW = 22
-
-local function closeMenu()
-    if menu then menu:Hide() end
-    if catcher then catcher:Hide() end
-end
-
-local function buildMenu()
-    catcher = CreateFrame("Button", nil, UIParent)
-    catcher:SetAllPoints()
-    catcher:SetFrameStrata("FULLSCREEN_DIALOG")
-    catcher:SetScript("OnClick", closeMenu)
-    catcher:Hide()
-    menu = CreateFrame("Frame", nil, UIParent)
-    menu:SetFrameStrata("FULLSCREEN_DIALOG")
-    menu:EnableMouse(true)
-    roundedRect(menu, 0, 0, 10, T.border[1], T.border[2], T.border[3], 1)
-    roundedRect(menu, 1, 1, 9, 0.09, 0.09, 0.10, 0.98)
-    menu.rows = {}
-    menu:Hide()
-end
-
-local function menuRow(i)
-    local r = menu.rows[i]
-    if r then return r end
-    r = CreateFrame("Button", nil, menu)
-    r:SetHeight(MENU_ROW)
-    r.hl = roundedRect(r, 2, 0, 6, 1, 1, 1, 0)
-    r.dot = r:CreateTexture(nil, "OVERLAY")
-    r.dot:SetSize(6, 6)
-    r.dot:SetPoint("LEFT", 10, 0)
-    r.dot:SetTexture(MEDIA .. "rounded.tga")
-    r.dot:SetVertexColor(unpack(T.accent))
-    r.text = text(r, 11)
-    r.text:SetPoint("LEFT", 24, 0)
-    r:SetScript("OnEnter", function(self) self.hl(1, 1, 1, 0.07) end)
-    r:SetScript("OnLeave", function(self) self.hl(1, 1, 1, 0) end)
-    menu.rows[i] = r
-    return r
-end
-
+-- ── Dropdown menu: the addon's one menu (Theme.lua, ns.OpenMenu) ────────────
+local closeMenu = ns.CloseMenu
 local function openMenu(owner)
-    if not menu then buildMenu() end
-    if menu:IsShown() and menu.owner == owner then return closeMenu() end
-    menu.owner = owner
-    local opts = owner.opts.options()
-    local ok, cur = pcall(owner.opts.get)
-    local level = owner:GetParent():GetFrameLevel() + 40
-    catcher:SetFrameLevel(level)
-    menu:SetFrameLevel(level + 1)
-    local widest = 0
-    for i, o in ipairs(opts) do
-        local r = menuRow(i)
-        r:SetFrameLevel(level + 2)
-        r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", menu, "TOPLEFT", 4, -4 - (i - 1) * MENU_ROW)
-        r:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -4, -4 - (i - 1) * MENU_ROW)
-        r.text:SetText(o.label)
-        widest = math.max(widest, r.text:GetStringWidth() or 0)
-        local selected = ok and o.key == cur
-        r.dot:SetShown(selected)
-        r.text:SetTextColor(unpack(selected and T.accent or T.text))
-        r:SetScript("OnClick", function()
-            closeMenu()
-            owner.opts.set(o.key)
-            if owner.opts.reload then flagReload() end
+    if not owner.pick then
+        owner.pick = function(key)
+            local o = owner.opts
+            o.set(key)
+            if o.reload then flagReload() end
             ns:RefreshPanel()
-        end)
-        r:Show()
+        end
     end
-    for i = #opts + 1, #menu.rows do menu.rows[i]:Hide() end
-    menu:ClearAllPoints()
-    menu:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -4)
-    -- (As wide as its longest line: one ran out past the right edge.)
-    menu:SetSize(math.max(owner:GetWidth(), 200, widest + 24 + 18), #opts * MENU_ROW + 8)
-    catcher:Show()
-    menu:Show()
+    local o = owner.opts
+    local ok, v = pcall(o.get)
+    local cur
+    if ok then cur = v end
+    ns.OpenMenu(owner, o.options(), cur, owner.pick, math.max(owner:GetWidth(), 200))
 end
 
 -- ── Controls ──────────────────────────────────────────────────────────────

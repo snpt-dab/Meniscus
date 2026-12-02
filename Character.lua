@@ -2825,17 +2825,36 @@ do
     -- of the game wrote nothing but zeros; see Alts.lua).
     local function sheetOK(ch) return plain(ch.hp) and ch.hp > 0 end
 
+    -- How the rail is sorted (0.1.818: ONE dropdown, where there was a
+    -- pill per way). Another way is a line in SORTS and a function in BY.
+    local SORTS = {
+        { key = "level", label = "By level" },
+        { key = "name", label = "By name" },
+        { key = "recent", label = "Last played" },
+    }
+    local BY = {}
+    function BY.name(x, y) return x.who < y.who end
+    function BY.level(x, y)
+        local lx, ly = x.ch.l or 0, y.ch.l or 0
+        if lx ~= ly then return lx > ly end
+        return x.who < y.who
+    end
+    function BY.recent(x, y)
+        -- (you are being played now, whatever your record's time says)
+        local mx, my = x.me == true, y.me == true
+        if mx ~= my then return mx end
+        local tx, ty = plain(x.ch.t) and x.ch.t or 0, plain(y.ch.t) and y.ch.t or 0
+        if tx ~= ty then return tx > ty end
+        return x.who < y.who
+    end
+    local function sortKey()
+        local k = C.db.rosterSort
+        return BY[k] and k or "level"
+    end
     local function sorted()
         local A = ns.Alts
         local out = (A and A.on and A.Roster) and A.Roster() or {}
-        local by = C.db.rosterSort == "name" and "name" or "level"
-        table.sort(out, function(x, y)
-            if by == "level" then
-                local lx, ly = x.ch.l or 0, y.ch.l or 0
-                if lx ~= ly then return lx > ly end
-            end
-            return x.who < y.who
-        end)
+        table.sort(out, BY[sortKey()])
         return out
     end
     C.RosterSorted = sorted -- (the test)
@@ -3476,7 +3495,7 @@ do
             if e.me then mine = e.who end
         end
         if not seen then pick = mine or (list[1] and list[1].who) or nil end
-        for k, b in pairs(V.sortPills) do b.selected = ((C.db.rosterSort == "name" and "name" or "level") == k); b:Repaint() end
+        V.sort:Refresh()
         local maxAt = math.max(0, #list - #V.cards)
         railAt = math.max(0, math.min(railAt, maxAt))
         -- (the rail's scrollbar: there only when there are more characters than cards)
@@ -3519,19 +3538,20 @@ do
     end
 
     local function fillView(view)
-        -- the rail: how it is sorted, then a card per character
-        V.sortPills = {}
-        local x = 20
-        for _, k in ipairs({ "level", "name" }) do
-            local b = ns.Pill(view, k == "level" and "By level" or "By name", function()
+        -- the rail: how it is sorted, then a card per character. (0.1.818,
+        -- the player: "i would rather do choices like the roster sort,
+        -- with dropdown-style elements instead of buttons so that this is
+        -- scalable and slimmer".)
+        V.sort = ns.Dropdown(view, {
+            options = function() return SORTS end,
+            get = sortKey,
+            set = function(k)
                 C.db.rosterSort = k
                 railAt = 0
                 C.RefreshRoster()
-            end, SMALL_PILL)
-            b:SetPoint("TOPLEFT", view, "TOPLEFT", x, -4)
-            x = x + b:GetWidth() + 4
-            V.sortPills[k] = b
-        end
+            end,
+        })
+        V.sort:SetPoint("TOPLEFT", view, "TOPLEFT", 20 - RAIL_PAD, -4)
         -- (0.1.817, the player on a screenshot of seven cards with more
         -- characters than that: "we need a 'panel' or something we can
         -- have a scrollbar in, for the alt tiles". A sunk panel holds the

@@ -1599,3 +1599,160 @@ function ns.Pill(parent, label, onClick, opts)
     b:Repaint()
     return b
 end
+
+-- ── Dropdown (shared, 0.1.818) ────────────────────────────────────────────
+-- The player, on the Roster's two sort buttons: "i would rather do choices
+-- like the roster sort, with dropdown-style elements instead of buttons so
+-- that this is scalable and slimmer." One menu for the whole addon (it was
+-- the settings panel's own, and that now opens this one):
+--   ns.OpenMenu(owner, options, current, pick, minW, left)
+--       options = { { key = , label = }, ... }; pick(key) on a click.
+--       Under the owner's right edge, or its left with `left`. Again on
+--       the same owner closes it; so does a click anywhere else.
+--   ns.CloseMenu()
+--   ns.Dropdown(parent, o) -> a slim pill showing the current choice and a
+--       chevron. o.options() gives the list (hand back one kept table, not
+--       a new one each time), o.get() the current key, o.set(key) takes
+--       the pick. o.h (18), o.font (10), o.minW, o.menuW. b:Refresh() after
+--       the choice changes from elsewhere.
+do
+    local menu, catcher
+    local ROW = 22
+    function ns.CloseMenu()
+        if menu then menu:Hide() end
+        if catcher then catcher:Hide() end
+    end
+    local function rowClick(self)
+        local pick = menu.pick
+        ns.CloseMenu()
+        if pick then pick(self.key) end
+    end
+    local function rowEnter(self) self.hl(1, 1, 1, 0.07) end
+    local function rowLeave(self) self.hl(1, 1, 1, 0) end
+    local function build()
+        catcher = CreateFrame("Button", nil, UIParent)
+        catcher:SetAllPoints()
+        catcher:SetFrameStrata("FULLSCREEN_DIALOG")
+        catcher:SetScript("OnClick", ns.CloseMenu)
+        catcher:Hide()
+        menu = CreateFrame("Frame", nil, UIParent)
+        menu:SetFrameStrata("FULLSCREEN_DIALOG")
+        menu:EnableMouse(true)
+        ns.RoundedRect(menu, 0, 0, 10, Theme.border[1], Theme.border[2], Theme.border[3], 1)
+        ns.RoundedRect(menu, 1, 1, 9, 0.09, 0.09, 0.10, 0.98)
+        menu.rows = {}
+        menu:Hide()
+    end
+    local function menuRow(i)
+        local r = menu.rows[i]
+        if r then return r end
+        r = CreateFrame("Button", nil, menu)
+        r:SetHeight(ROW)
+        r.hl = ns.RoundedRect(r, 2, 0, 6, 1, 1, 1, 0)
+        r.dot = r:CreateTexture(nil, "OVERLAY")
+        r.dot:SetSize(6, 6)
+        r.dot:SetPoint("LEFT", 10, 0)
+        r.dot:SetTexture(MEDIA .. "rounded.tga")
+        r.dot:SetVertexColor(unpack(Theme.accent))
+        r.text = r:CreateFontString(nil, "OVERLAY")
+        ns:SetFont(r.text, 11, "")
+        r.text:SetPoint("LEFT", 24, 0)
+        r:SetScript("OnEnter", rowEnter)
+        r:SetScript("OnLeave", rowLeave)
+        r:SetScript("OnClick", rowClick)
+        menu.rows[i] = r
+        return r
+    end
+    function ns.OpenMenu(owner, opts, cur, pick, minW, left)
+        if not menu then build() end
+        if menu:IsShown() and menu.owner == owner then return ns.CloseMenu() end
+        menu.owner, menu.pick = owner, pick
+        local level = owner:GetParent():GetFrameLevel() + 40
+        catcher:SetFrameLevel(level)
+        menu:SetFrameLevel(level + 1)
+        local widest = 0
+        for i, o in ipairs(opts) do
+            local r = menuRow(i)
+            r.key = o.key
+            r:SetFrameLevel(level + 2)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", menu, "TOPLEFT", 4, -4 - (i - 1) * ROW)
+            r:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -4, -4 - (i - 1) * ROW)
+            r.text:SetText(o.label)
+            widest = math.max(widest, r.text:GetStringWidth() or 0)
+            local selected = cur ~= nil and o.key == cur
+            r.dot:SetShown(selected)
+            r.text:SetTextColor(unpack(selected and Theme.accent or Theme.text))
+            r:Show()
+        end
+        for i = #opts + 1, #menu.rows do menu.rows[i]:Hide() end
+        menu:ClearAllPoints()
+        if left then menu:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -4)
+        else menu:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -4) end
+        -- (As wide as its longest line: one ran out past the right edge.)
+        menu:SetSize(math.max(minW or 0, widest + 24 + 18), #opts * ROW + 8)
+        catcher:Show()
+        menu:Show()
+    end
+
+    local function ddPaint(self)
+        if self.hover then self.paint(PILL_HOVER[1], PILL_HOVER[2], PILL_HOVER[3], 1)
+        else self.paint(PILL_OFF[1], PILL_OFF[2], PILL_OFF[3], 1) end
+    end
+    local function ddEnter(self) self.hover = true; ddPaint(self) end
+    local function ddLeave(self) self.hover = false; ddPaint(self) end
+    local function ddRefresh(self)
+        local o = self.opts
+        local ok, cur = pcall(o.get)
+        local label = ""
+        for _, opt in ipairs(o.options()) do
+            if ok and opt.key == cur then label = opt.label end
+        end
+        self.fs:SetWidth(0)
+        self.fs:SetText(label)
+        self:SetWidth(math.max((self.fs:GetStringWidth() or 0) + 9 + 21, o.minW or 0))
+    end
+    local function ddClick(self)
+        local o = self.opts
+        local ok, cur = pcall(o.get)
+        if not self.pick then
+            self.pick = function(key)
+                o.set(key)
+                self:Refresh()
+            end
+        end
+        ns.OpenMenu(self, o.options(), ok and cur or nil, self.pick, o.menuW or self:GetWidth(), true)
+    end
+    function ns.Dropdown(parent, o)
+        local h = o.h or 18
+        local b = CreateFrame("Button", nil, parent)
+        b:SetHeight(h)
+        b.opts = o
+        b.paint = ns.EasePaint(b, ns.RoundedRect(b, -6, 0, h / 2, unpack(PILL_OFF)))
+        b.fs = b:CreateFontString(nil, "OVERLAY")
+        ns:SetFont(b.fs, o.font or 10, "", true)
+        b.fs:SetPoint("LEFT", 9, 0)
+        b.fs:SetJustifyH("LEFT")
+        b.fs:SetTextColor(Theme.text[1], Theme.text[2], Theme.text[3])
+        local c = CreateFrame("Frame", nil, b)
+        c:SetSize(8, 5)
+        c:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+        for i = 1, 2 do
+            local l = c:CreateLine(nil, "OVERLAY")
+            l:SetThickness(1.3)
+            l:SetColorTexture(Theme.textDim[1], Theme.textDim[2], Theme.textDim[3], 1)
+            l:SetStartPoint("CENTER", c, i == 1 and -3 or 0, i == 1 and 1.5 or -1.5)
+            l:SetEndPoint("CENTER", c, i == 1 and 0 or 3, i == 1 and -1.5 or 1.5)
+        end
+        b.Refresh = ddRefresh
+        b:SetScript("OnEnter", ddEnter)
+        b:SetScript("OnLeave", ddLeave)
+        b:SetScript("OnClick", ddClick)
+        b:SetScript("OnHide", function(self)
+            if menu and menu.owner == self then ns.CloseMenu() end
+        end)
+        b:Refresh()
+        return b
+    end
+end
+-- ── end of the dropdown

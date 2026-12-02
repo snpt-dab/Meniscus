@@ -32,6 +32,7 @@ args = sys.argv[1:]
 ADDON = args[0] if args else os.path.join(HERE, '..', '..')
 ALTS = io.open(os.path.join(ADDON, 'Alts.lua'), encoding='utf-8').read()
 CHAR = io.open(os.path.join(ADDON, 'Character.lua'), encoding='utf-8').read()
+THEME = io.open(os.path.join(ADDON, 'Theme.lua'), encoding='utf-8').read()
 fails, n = [], [0]
 def check(what, ok, extra=''):
     n[0] += 1
@@ -249,9 +250,16 @@ function widget(parent)
   function w:CreateTexture() return widget(self) end
   function w:CreateFontString() return widget(self) end
   function w:CreateMaskTexture() return widget(self) end
+  function w:CreateLine() return widget(self) end
+  function w:GetParent() return self.parent end
+  function w:SetFrameLevel(l) self.level = l end
+  function w:GetFrameLevel() return self.level or 1 end
   return setmetatable(w, { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return noop end end })
 end
-function CreateFrame(kind, name, parent) return widget(parent) end
+FRAMES = {}
+function CreateFrame(kind, name, parent) local w = widget(parent) FRAMES[#FRAMES + 1] = w return w end
+UIParent = widget()
+PILL_OFF, PILL_HOVER = { 0.15, 0.15, 0.17, 1 }, { 0.21, 0.21, 0.24, 1 }
 function text(parent) return widget(parent) end
 function plain(v) return type(v) == "number" end
 function plainNum(v) return type(v) == "number" end
@@ -261,6 +269,7 @@ function call(f, ...) if not f then return nil end local r = { pcall(f, ...) } i
 MEDIA, CARD, FILL = "M/", { 0.1, 0.1, 0.1, 0.9 }, { 0.06, 0.06, 0.07, 1 }
 W, H, PAGE_TOP = 720, 526, 142
 T = { border = { 0.2, 0.2, 0.2 }, text = { 0.9, 0.9, 0.9 }, textDim = { 0.6, 0.6, 0.6 }, accent = { 0.3, 0.6, 0.9 } }
+Theme = T
 win = widget()
 C = { db = {}, tab = "roster" }
 FILLED = nil
@@ -294,6 +303,8 @@ function ns.TipAnchor() end
 function ns.RoundedRect()
   return setmetatable({}, { __call = function(self, r, g, b, a) self.c = { r, g, b, a } end })
 end
+function ns:SetFont() end
+function ns.EasePaint(b, paint) return paint end
 function ns.Pill(parent, label, onClick)
   local b = widget(parent)
   b.label, b.click, b.w = label, onClick, 50
@@ -318,6 +329,8 @@ function A.Roster() local o = {} for i, e in ipairs(ROSTER) do o[i] = e end retu
 '''
 lua = L.LuaRuntime(unpack_returned_tuples=True)
 lua.execute(HEAD)
+# the addon's own dropdown, as Theme.lua has it
+lua.execute(THEME[THEME.index('-- \u2500\u2500 Dropdown (shared, 0.1.818)'):THEME.index('-- \u2500\u2500 end of the dropdown')])
 lua.execute(ALTS[W0:W1])
 lua.execute(ALTS[ALTS.index('local function raceFileOf(ch)'):ALTS.index('-- ── end of reading this character')])
 lua.execute(CHAR[V0:V1] + '\nVIEW, ERR = C.BuildRoster(widget())')
@@ -378,6 +391,56 @@ function clickCard(who) for _, b in ipairs(CARDS) do if b.e and b.e.who == who t
 ''')
 check('seven cards fit the rail', lua.eval('#CARDS') == 7, lua.eval('#CARDS'))
 check('the rail: a card per character, in order', [lua.eval('CARDS[%d].e and CARDS[%d].e.who' % (i, i)) for i in (1, 2, 3, 4)] == ['Zed', 'Ann', 'Bea', None])
+
+# how the rail is sorted: one dropdown (0.1.818), opened and picked from as the player would
+lua.execute('''
+SORT = VV.sort
+function menuRows() local o = {} for _, f in ipairs(FRAMES) do if f.dot and f.key ~= nil and f.shown then o[#o + 1] = f end end return o end
+function menuOpen() local r = menuRows() return #r > 0 and r[1].parent.shown or false end
+function menuSays() local o = {} for _, r in ipairs(menuRows()) do o[#o + 1] = (r.dot.shown and "*" or "") .. tostring(r.text.text) end return table.concat(o, ",") end
+function pickRow(key) for _, r in ipairs(menuRows()) do if r.key == key then r.scripts.OnClick(r) return true end end end
+function cardsSay() local o = {} for i = 1, 3 do o[i] = CARDS[i].e and CARDS[i].e.who or "-" end return table.concat(o, ",") end
+''')
+check('sort: one dropdown, no row of buttons', lua.eval('SORT ~= nil and VV.sortPills == nil') is True)
+check('sort: it says the way in use', lua.eval('SORT.fs.text') == 'By level', lua.eval('SORT.fs.text'))
+check('sort: nothing is open until it is clicked', lua.eval('menuOpen()') is False)
+lua.execute('SORT.scripts.OnClick(SORT)')
+check('sort: a click opens the list of ways, the one in use marked', lua.eval('menuOpen()') is True
+      and lua.eval('menuSays()') == '*By level,By name,Last played', lua.eval('menuSays()'))
+lua.execute('SORT.scripts.OnClick(SORT)')
+check('sort: a second click on it closes the list', lua.eval('menuOpen()') is False)
+lua.execute('SORT.scripts.OnClick(SORT) PICKEDROW = pickRow("name")')
+check('sort: picking "By name" sorts the cards by name', lua.eval('PICKEDROW') is True and lua.eval('C.db.rosterSort') == 'name'
+      and lua.eval('cardsSay()') == 'Ann,Bea,Zed', lua.eval('cardsSay()'))
+check('sort: ... the list closes and the dropdown says the new way', lua.eval('menuOpen()') is False and lua.eval('SORT.fs.text') == 'By name',
+      lua.eval('SORT.fs.text'))
+lua.execute('SORT.scripts.OnClick(SORT)')
+check('sort: opened again, the new way is the one marked', lua.eval('menuSays()') == 'By level,*By name,Last played', lua.eval('menuSays()'))
+lua.execute('pickRow("recent")')
+check('sort: "Last played": you first, then the latest seen, then by name', lua.eval('cardsSay()') == 'Bea,Zed,Ann'
+      and lua.eval('SORT.fs.text') == 'Last played', lua.eval('cardsSay()'))
+lua.execute('SORT.scripts.OnClick(SORT) for _, f in ipairs(FRAMES) do if f.parent == UIParent and f.scripts.OnClick and f.shown then f.scripts.OnClick(f) end end')
+check('sort: a click anywhere else closes the list and changes nothing', lua.eval('menuOpen()') is False and lua.eval('C.db.rosterSort') == 'recent')
+lua.execute('SORT.scripts.OnClick(SORT) SORT.scripts.OnHide(SORT)')
+check('sort: the list does not outlive its dropdown', lua.eval('menuOpen()') is False)
+# the menu is the addon's one menu: another owner (a settings dropdown) with a shorter list of its own
+lua.execute('''
+OTHER, GOT = widget(widget()), nil
+ns.OpenMenu(OTHER, { { key = "a", label = "First" }, { key = "b", label = "Second" } }, "b", function(k) GOT = k end, 200)
+''')
+check('menu: another owner\'s shorter list takes the same menu over', lua.eval('menuSays()') == 'First,*Second', lua.eval('menuSays()'))
+lua.execute('pickRow("a")')
+check('menu: ... and its pick goes to it alone', lua.eval('GOT') == 'a' and lua.eval('C.db.rosterSort') == 'recent', lua.eval('GOT'))
+lua.execute('SORT.scripts.OnClick(SORT)')
+check('menu: back on the roster, its own three ways again', lua.eval('menuSays()') == 'By level,By name,*Last played', lua.eval('menuSays()'))
+lua.execute('pickRow("level")')
+check('menu: ... and a pick there is the roster\'s', lua.eval('GOT') == 'a' and lua.eval('cardsSay()') == 'Zed,Ann,Bea', lua.eval('cardsSay()'))
+lua.execute('C.db.rosterSort = "name" C.RefreshRoster()')
+check('sort: a way changed from elsewhere shows on the dropdown', lua.eval('SORT.fs.text') == 'By name', lua.eval('SORT.fs.text'))
+lua.execute('C.db.rosterSort = "by shoe size" C.RefreshRoster()')
+check('sort: a way on file that is not known: by level, and it says so', lua.eval('cardsSay()') == 'Zed,Ann,Bea' and lua.eval('SORT.fs.text') == 'By level',
+      (lua.eval('cardsSay()'), lua.eval('SORT.fs.text')))
+lua.execute('C.db.rosterSort = nil C.RefreshRoster()')
 check('a card: name, level, race and when', lua.eval('CARDS[1].name.text') == 'Zed' and lua.eval('CARDS[1].level.text') == '22'
       and lua.eval('CARDS[1].sub.text') == 'Orc  ·  4 days', lua.eval('CARDS[1].sub.text'))
 check('a card: yours says so', lua.eval('CARDS[3].sub.text').endswith('you, now'), lua.eval('CARDS[3].sub.text'))

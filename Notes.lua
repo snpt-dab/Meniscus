@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [818] = {
+        "Roster: how the cards are sorted is now one small dropdown above them, with a third way, Last played.",
+    },
     [817] = {
         "Roster, Bags and Bank: the grid is now the character's real bags, slot for slot, with the empty slots shown. Each character needs to be played once (and to open its bank once) before its layout is known; until then the old sorted grid shows.",
         "Roster, Bags and Bank: a row of the bags themselves sits above the grid: each bag with its size, an empty place where a bag is missing, a tinted rim on special bags. Point at a bag to light up its slots.",
