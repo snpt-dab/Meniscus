@@ -20,6 +20,13 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [811] = {
+        "Roster, reworked: your characters are cards down the left (class emblem, level, a bar for how far into the level, blue while rested), sorted by level or by name with the two pills above them.",
+        "Roster: click a character for its sheet: the Character tab's attribute tiles, graph and details on the right; in the middle its gear as slot, then piece, with Bags and Bank as grids of icons.",
+        "Roster: a row of emblems says what a character can wear and hold (heaviest armour, then each kind of weapon); hover one for its name. Class skills and languages are gone.",
+        "Fixed: a character's health, armour, money and attributes were saved as 0 when you logged out of it. Each alt shows its figures again once it has been played.",
+        "The list as it was is still there: /men roster old (and /men roster new to come back).",
+    },
     [810] = {
         "An alt's full sheet (Roster, \"Open the full sheet\") now lists its skills under the professions.",
     },

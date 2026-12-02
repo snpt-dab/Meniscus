@@ -119,10 +119,8 @@ function note(rows, str) rows[#rows + 1] = "note: " .. str end
 lua.execute(ISRC[I0:I1])
 lua.execute('ROWS = {} I.SkillRows(ROWS, CH) OUT = table.concat(ROWS, "|")')
 out = lua.eval('OUT')
-check('full sheet: a heading with its emblem per group, a line per skill, professions not repeated',
-      out == '# Class Skills <micro_spell.tga>|Balance = Known (dim)|Restoration = Known (dim)|'
-             '# Weapon Skills <micro_stat_melee.tga>|Staves = 55 / 60  (+5)|Unarmed = 3 / 60|Defense = 58 / 60|'
-             '# Languages <micro_chat.tga>|Common = 300 / 300', out)
+check('full sheet: ranked skills under their heading; no "Known" lines, no languages, professions not repeated',
+      out == '# Weapon Skills <micro_stat_melee.tga>|Staves = 55 / 60  (+5)|Unarmed = 3 / 60|Defense = 58 / 60', out)
 lua.execute('ROWS = {} I.SkillRows(ROWS, { s = { 1, 2, 3, 4, 5 } }) OUT = table.concat(ROWS, "|")')
 check('full sheet: none on file says the character needs playing once', lua.eval('OUT').startswith('note: Skills'), lua.eval('OUT'))
 lua.execute('ROWS = {} I.SkillRows(ROWS, {}) OUT = #ROWS')

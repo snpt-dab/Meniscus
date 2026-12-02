@@ -387,8 +387,10 @@ local POWER = { MANA = "Mana", RAGE = "Rage", ENERGY = "Energy", FOCUS = "Focus"
 -- Asked for after the Roster tab got them: the same groups (ns.Alts
 -- .SkillGroups: what is on file, less the professions listed just above),
 -- a heading each, a line per skill as the professions are written here
--- ("55 / 60", a bonus after it; "Known" for what has no rank). A heading's
--- emblem goes by the English word in the game's own name for the group.
+-- ("55 / 60", a bonus after it). What has no rank (a class's schools, a
+-- language: "Known") is left out, and a group left empty with it (the
+-- player, 0.1.811: "drop the Known lines on the card"). A heading's emblem
+-- goes by the English word in the game's own name for the group.
 local SKILL_GLYPH = { { "weapon", "micro_stat_melee.tga" }, { "armor", "micro_stat_guard.tga" },
                       { "language", "micro_chat.tga" }, { "class", "micro_spell.tga" },
                       { "profession", "micro_profession.tga" }, { "secondary", "micro_profession.tga" } }
@@ -406,14 +408,19 @@ function I.SkillRows(rows, ch)
         for _, e in ipairs(SKILL_GLYPH) do
             if low:find(e[1], 1, true) then glyph = e[2] break end
         end
-        head(rows, g.name ~= "" and g.name or "Skills", glyph)
+        -- ("languages aren't useful at all")
+        local ranked = false
         for _, s in ipairs(g.lines) do
-            if s.max <= 1 then
-                stat(rows, s.name, "Known", T.textDim)
-            else
-                local t = s.rank .. " / " .. s.max
-                if s.mod ~= 0 then t = t .. string.format("  (%+d)", s.mod) end
-                stat(rows, s.name, t)
+            if s.max > 1 and not low:find("language", 1, true) then ranked = true break end
+        end
+        if ranked then
+            head(rows, g.name ~= "" and g.name or "Skills", glyph)
+            for _, s in ipairs(g.lines) do
+                if s.max > 1 then
+                    local t = s.rank .. " / " .. s.max
+                    if s.mod ~= 0 then t = t .. string.format("  (%+d)", s.mod) end
+                    stat(rows, s.name, t)
+                end
             end
         end
     end

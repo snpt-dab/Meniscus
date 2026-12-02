@@ -409,6 +409,64 @@ def icons():
     I['prof_hide'] = Icon().line([(7, 5), (10, 6.6), (14, 6.6), (17, 5), (18.6, 7.4), (16.6, 10), (16.6, 14), (19, 17),
                                   (17, 19.4), (14, 17.6), (10, 17.6), (7, 19.4), (5, 17), (7.4, 14), (7.4, 10),
                                   (5.4, 7.4)], close=True, w=1.9)
+    # ── What a character can wear and wield (the Roster, 0.1.811) ──────────
+    # Armour: one tunic, heavier by the kind: cloth an outline, leather laced
+    # down the front, mail with its rings, plate solid.
+    TUNIC = [(8.6, 4.4), (10.2, 6.0), (13.8, 6.0), (15.4, 4.4), (20.6, 7.6), (18.6, 11.4), (16.4, 10.2), (16.4, 19.8),
+             (7.6, 19.8), (7.6, 10.2), (5.4, 11.4), (3.4, 7.6)]
+    I['armor_cloth'] = Icon().line(TUNIC, close=True, w=1.8)
+    I['armor_leather'] = (Icon().line(TUNIC, close=True, w=1.8)
+                          .line([(10.4, 9.4), (13.6, 12.0), (10.4, 14.6), (13.6, 17.2)], w=1.3)
+                          .line([(13.6, 9.4), (10.4, 12.0), (13.6, 14.6), (10.4, 17.2)], w=1.3))
+    m = Icon().line(TUNIC, close=True, w=1.8)
+    for ry, xs in ((9.6, (10.2, 13.8)), (12.4, (12.0,)), (15.2, (10.2, 13.8)), (17.6, (12.0,))):
+        for rx in xs:
+            m.dot(rx, ry, 1.05)
+    I['armor_mail'] = m
+    I['armor_plate'] = (Icon().poly(TUNIC).line(TUNIC, close=True, w=1.8)
+                        .minus(Icon().line([(12, 8.4), (12, 18.2)], w=1.2).line([(8.8, 13.4), (15.2, 13.4)], w=1.2)))
+    # Weapons, each a silhouette that differs from the others at a glance.
+    # sword: a long blade, a crossguard, a pommel
+    I['wpn_sword'] = (Icon().line([(7.6, 16.4), (19.6, 4.4)], w=2.3).line([(5.6, 13.0), (11.0, 18.4)], w=2.0)
+                      .line([(4.4, 19.6), (7.0, 17.0)], w=2.4))
+    # dagger: a short broad leaf of a blade, point down
+    I['wpn_dagger'] = (Icon().poly([(12, 21.4), (8.6, 12.0), (12, 9.6), (15.4, 12.0)])
+                       .line([(7.8, 9.0), (16.2, 9.0)], w=1.9).line([(12, 8.6), (12, 3.6)], w=2.4))
+    # axe: a haft right through, and a bearded blade hanging off one side
+    I['wpn_axe'] = (Icon().line([(4.6, 20.4), (17.4, 4.6)], w=2.1)
+                    .poly([(13.2, 9.4), (17.0, 5.2), (21.6, 7.6), (22.0, 14.6), (17.6, 16.6), (17.4, 12.6)]))
+    # mace: a haft and a flanged ball
+    mc = Icon().line([(4.8, 19.6), (13.4, 11.0)], w=2.3).dot(15.8, 8.2, 4.3)
+    for k in range(8):
+        ca, sa = math.cos(math.radians(k * 45 + 22.5)), math.sin(math.radians(k * 45 + 22.5))
+        mc.line([(15.8 + ca * 4.2, 8.2 + sa * 4.2), (15.8 + ca * 5.8, 8.2 + sa * 5.8)], w=1.7)
+    I['wpn_mace'] = mc
+    # staff: a long pole with an orb in a crook
+    I['wpn_staff'] = Icon().line([(4.6, 20.4), (15.0, 8.0)], w=2.0).ring(17.2, 6.2, 3.0, w=1.9).dot(17.2, 6.2, 0.9)
+    # polearm: a long pole, a spear point and a crossbar
+    I['wpn_polearm'] = (Icon().line([(4.0, 20.6), (15.6, 8.8)], w=1.9)
+                        .poly([(21.0, 3.0), (18.9, 9.9), (14.3, 5.3)])
+                        .line([(11.6, 9.6), (15.0, 13.0)], w=1.7))
+    # bow: a curved limb and its string
+    I['wpn_bow'] = (Icon().arc(1.0, 12, 13.5, -48, 48, w=2.5).line([(10.0, 2.0), (10.0, 22.0)], w=1.1)
+                    .line([(10.0, 12), (20.4, 12)], w=1.4).poly([(22.6, 12), (18.6, 9.6), (18.6, 14.4)]))
+    # crossbow: a stock with a bow laid across it
+    I['wpn_crossbow'] = (Icon().line([(12, 21.0), (12, 5.0)], w=2.4).arc(12, 16.4, 10.6, 38, 142, w=2.2)
+                         .line([(3.8, 9.9), (12, 12.6), (20.2, 9.9)], w=1.1))
+    # gun: a barrel, a lock and a stock dropping away
+    I['wpn_gun'] = (Icon().line([(9.0, 9.2), (21.2, 9.2)], w=2.6)
+                    .poly([(10.6, 8.0), (10.6, 12.4), (6.6, 13.4), (3.4, 18.6), (1.8, 16.4), (4.4, 10.8), (7.4, 8.0)])
+                    .arc(11.6, 12.6, 2.2, 180, 360, w=1.2))
+    # wand: a short rod with a spark at its tip
+    I['wpn_wand'] = (Icon().line([(5.0, 19.4), (13.4, 11.0)], w=2.1)
+                     .poly([(17.0, 2.2), (18.4, 5.8), (22.0, 7.2), (18.4, 8.6), (17.0, 12.2), (15.6, 8.6), (12.0, 7.2), (15.6, 5.8)]))
+    # fist weapon: a punching blade over its two bars and grip
+    I['wpn_fist'] = (Icon().poly([(12, 2.2), (16.6, 13.0), (7.4, 13.0)])
+                     .line([(7.2, 13.0), (7.2, 21.0)], w=2.0).line([(16.8, 13.0), (16.8, 21.0)], w=2.0)
+                     .line([(7.2, 17.6), (16.8, 17.6)], w=2.0))
+    # thrown: a four-pointed throwing star
+    st = Icon().poly([(12, 2.4), (14.2, 9.8), (21.6, 12), (14.2, 14.2), (12, 21.6), (9.8, 14.2), (2.4, 12), (9.8, 9.8)])
+    I['wpn_thrown'] = st.minus(Icon().dot(12, 12, 1.5))
     return I
 
 

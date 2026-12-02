@@ -2751,6 +2751,640 @@ local function buildPet(page)
     page.moodBox = box
 end
 
+-- ── Roster, reworked (0.1.811) ────────────────────────────────────────────
+-- The player, with a screenshot of the list above: "i want to rework the
+-- roster; it's far too busy." Their points, and what answers each:
+--   * "lean on graphics more than text. example: xp bar"  -> a rail of
+--     characters on the left, each a card: class emblem, name, level, and
+--     a thin bar for how far into the level (blue while rested)
+--   * "combine some of what we have in the Character panel with this
+--     Roster view, for example, the graph and the details"; the paper doll
+--     "is not useful"  -> the Character tab's own card on the right
+--     (attribute tiles, resistances, graph, Details), filled from the
+--     record; no "Open the full sheet"
+--   * "gear in rows isn't easy to read. slot icon -> equipment icon&name"
+--     -> one line per slot: the slot's own picture, then the piece
+--   * "bags as rows is too much"  -> a grid of icons with counts, one for
+--     the bags and one for the bank
+--   * "class skills aren't useful", "languages aren't useful at all",
+--     weapon skills only as "can use this weapon type", armour "could be
+--     an icon in our style"  -> one row of emblems: the heaviest armour,
+--     then each weapon kind it can hold
+--   * "arrange roster alphabetically or by level, or give the option"
+--     -> two pills over the rail
+-- The list as it was stays behind "/men roster old" (and is what shows if
+-- this view fails to build); see CLAUDE.md, "Reworks ... how they are
+-- staged". Everything here is drawn from the saved record: nothing reads
+-- the game in a fight.
+do
+    local RAIL_W, CARD_H, CARD_GAP = 158, 40, 4
+    local MID_X, MID_W = 188, 242
+    local ROW_H, GEAR_TOP = 17, 72
+    local TILE_S, TILE_GAP, COLS = 28, 2, 8
+    local XP_COLOR, RESTED_COLOR = { 0.66, 0.50, 0.90 }, { 0.35, 0.62, 0.90 }
+    local ARMOR = { { "armor_cloth", "Cloth" }, { "armor_leather", "Leather" }, { "armor_mail", "Mail" }, { "armor_plate", "Plate" } }
+    -- emblem, then the item subclasses it stands for (with a name to fall back on)
+    local WEAPONS = {
+        { "wpn_sword", { 7, "One-Handed Swords" }, { 8, "Two-Handed Swords" } },
+        { "wpn_axe", { 0, "One-Handed Axes" }, { 1, "Two-Handed Axes" } },
+        { "wpn_mace", { 4, "One-Handed Maces" }, { 5, "Two-Handed Maces" } },
+        { "wpn_dagger", { 15, "Daggers" } },
+        { "wpn_fist", { 13, "Fist Weapons" } },
+        { "wpn_staff", { 10, "Staves" } },
+        { "wpn_polearm", { 6, "Polearms" } },
+        { "wpn_bow", { 2, "Bows" } },
+        { "wpn_crossbow", { 18, "Crossbows" } },
+        { "wpn_gun", { 3, "Guns" } },
+        { "wpn_thrown", { 16, "Thrown" } },
+        { "wpn_wand", { 19, "Wands" } },
+    }
+    local SLOT_FILE = { [1] = "Head", [2] = "Neck", [3] = "Shoulder", [5] = "Chest", [6] = "Waist", [7] = "Legs", [8] = "Feet",
+                        [9] = "Wrist", [10] = "Hands", [11] = "Finger0", [12] = "Finger1", [13] = "Trinket0", [14] = "Trinket1",
+                        [15] = "Back", [16] = "MainHand", [17] = "SecondaryHand", [18] = "Ranged" }
+    local STAT_KEY = { "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT",
+                       "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_SPIRIT_SHORT" }
+    local POWER = { MANA = "Mana", RAGE = "Rage", ENERGY = "Energy", FOCUS = "Focus" }
+    local SMALL_PILL = { h = 18, font = 10, pad = 18, minW = 40, dimIdle = true }
+    local V = {}          -- the view's parts
+    local pick            -- whose sheet is open (a name)
+    local part = "gear"   -- gear | bags | bank
+    local list = {}       -- the roster as sorted, for the rail
+    local railAt, gridAt = 0, 0
+    local retry = false
+
+    function C.RosterOld() return C.db and C.db.rosterOld == true end
+
+    -- A record's sheet numbers are worth showing only when they were read
+    -- with the character really there (0.1.811: a reading on the way out
+    -- of the game wrote nothing but zeros; see Alts.lua).
+    local function sheetOK(ch) return plain(ch.hp) and ch.hp > 0 end
+
+    local function sorted()
+        local A = ns.Alts
+        local out = (A and A.on and A.Roster) and A.Roster() or {}
+        local by = C.db.rosterSort == "name" and "name" or "level"
+        table.sort(out, function(x, y)
+            if by == "level" then
+                local lx, ly = x.ch.l or 0, y.ch.l or 0
+                if lx ~= ly then return lx > ly end
+            end
+            return x.who < y.who
+        end)
+        return out
+    end
+    C.RosterSorted = sorted -- (the test)
+
+    -- What is worn adds up to this much of each attribute; the rest of a
+    -- saved attribute is the character's own.
+    local function numbers(ch)
+        local sum, read = {}, 0
+        for _, link in pairs(type(ch.g) == "table" and ch.g or {}) do
+            local st = type(link) == "string" and ns.ItemStats and ns.ItemStats(link)
+            if st then
+                read = read + 1
+                for k, v in pairs(st) do
+                    if plain(v) then sum[k] = (sum[k] or 0) + v end
+                end
+            end
+        end
+        local base, gear, res
+        if read > 0 then
+            gear = {}
+            for i = 1, 5 do gear[i] = sum[STAT_KEY[i]] or 0 end
+        end
+        if sheetOK(ch) and type(ch.s) == "table" and plain(ch.s[3]) and ch.s[3] > 0 then
+            base = {}
+            for i = 1, 5 do base[i] = math.max(0, (ch.s[i] or 0) - (gear and gear[i] or 0)) end
+        end
+        if sheetOK(ch) and type(ch.rs) == "table" then
+            res = ch.rs
+        elseif read > 0 then
+            res = {}
+            for school = 2, 6 do res[school] = sum["RESISTANCE" .. school .. "_NAME"] or 0 end
+        end
+        return base, gear, res
+    end
+
+    -- The emblems a character gets: { file, tooltip title, tooltip line }.
+    local function marks(ch)
+        local A, out = ns.Alts, {}
+        local a = plain(ch.a) and ARMOR[ch.a]
+        if a then out[#out + 1] = { a[1], a[2] .. " armor", "The heaviest it can wear." } end
+        if not (A and A.Wields) then return out end
+        local can, read = A.Wields(ch)
+        for _, w in ipairs(WEAPONS) do
+            local names
+            for i = 2, #w do
+                if can[w[i][1]] then
+                    local n = C_Item and C_Item.GetItemSubClassInfo and call(C_Item.GetItemSubClassInfo, 2, w[i][1])
+                    if not (type(n) == "string" and not secret(n) and n ~= "") then n = w[i][2] end
+                    names = names and (names .. ", " .. n) or n
+                end
+            end
+            if names then
+                out[#out + 1] = { w[1], names, read and "It has the skill." or "Its class can learn these (its own skills are not on file)." }
+            end
+        end
+        return out
+    end
+    C.RosterMarks = marks -- (the test)
+
+    local function ago(e)
+        if e.me then return "you, now" end
+        local A = ns.Alts
+        local s = A and A.Ago and A.Ago(e.ch.t) or ""
+        return (s:gsub(" ago$", ""):gsub("^within the hour$", "this hour"))
+    end
+
+    -- ── the rail ──
+    local function makeCard(parent, i)
+        local b = CreateFrame("Button", nil, parent)
+        b:SetSize(RAIL_W, CARD_H)
+        b:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * (CARD_H + CARD_GAP))
+        b.ring = ns.RoundedRect(b, -8, 0, 9, T.border[1], T.border[2], T.border[3], 1)
+        b.fill = ns.RoundedRect(b, -7, 1, 8, unpack(CARD))
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(18, 18)
+        b.icon:SetPoint("TOPLEFT", 9, -7)
+        b.name = text(b, 11, true)
+        b.name:SetPoint("TOPLEFT", 34, -6)
+        b.name:SetJustifyH("LEFT")
+        b.name:SetWordWrap(false)
+        b.level = text(b, 11, true)
+        b.level:SetPoint("TOPRIGHT", -9, -6)
+        b.name:SetPoint("RIGHT", b.level, "LEFT", -4, 0)
+        b.sub = text(b, 9, false, T.textDim)
+        b.sub:SetPoint("TOPLEFT", 34, -20)
+        b.sub:SetPoint("RIGHT", b, "RIGHT", -9, 0)
+        b.sub:SetJustifyH("LEFT")
+        b.sub:SetWordWrap(false)
+        -- how far into the level: a hairline track with its fill
+        b.track = b:CreateTexture(nil, "ARTWORK", nil, 1)
+        b.track:SetColorTexture(1, 1, 1, 0.08)
+        b.track:SetHeight(3)
+        b.track:SetPoint("BOTTOMLEFT", 9, 5)
+        b.track:SetPoint("BOTTOMRIGHT", -9, 5)
+        b.bar = b:CreateTexture(nil, "ARTWORK", nil, 2)
+        b.bar:SetHeight(3)
+        b.bar:SetPoint("BOTTOMLEFT", 9, 5)
+        b:SetScript("OnEnter", function(self)
+            local e = self.e
+            if not e then return end
+            if e.who ~= pick then self.fill(0.14, 0.14, 0.16, 0.95) end
+            local ch = e.ch
+            ns.TipAnchor(self)
+            local cc = ch.c and RAID_CLASS_COLORS and RAID_CLASS_COLORS[ch.c]
+            GameTooltip:SetText(e.who, cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1)
+            local cls = ch.c and (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[ch.c] or ch.c) or ""
+            GameTooltip:AddLine(string.format("Level %s %s %s", tostring(ch.l or "?"), ch.r or "", cls), 1, 1, 1)
+            if plain(ch.xp) then
+                GameTooltip:AddLine(ch.xp .. "% into this level" .. ((ch.rx or 0) > 0 and ", rested" or ""), 0.8, 0.8, 0.8)
+            end
+            local A = ns.Alts
+            GameTooltip:AddLine(e.me and "This is you." or ("Seen " .. (A and A.Ago and A.Ago(ch.t) or "some time ago")
+                .. (type(ch.z) == "string" and (", in " .. ch.z) or "")), 0.6, 0.6, 0.65)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self)
+            if self.e and self.e.who ~= pick then self.fill(unpack(CARD)) end
+            GameTooltip:Hide()
+        end)
+        b:SetScript("OnClick", function(self)
+            if not self.e then return end
+            pick, gridAt = self.e.who, 0
+            C.RefreshRoster()
+        end)
+        return b
+    end
+
+    local function fillCard(b, e)
+        b.e = e
+        if not e then b:Hide() return end
+        local ch = e.ch
+        local file, r, g, bl = ns.ClassEmblem(ch.c)
+        b.icon:SetTexture(file)
+        b.icon:SetVertexColor(r, g, bl, 1)
+        b.name:SetText(e.who)
+        b.name:SetTextColor(r, g, bl)
+        b.level:SetText(ch.l and tostring(ch.l) or "")
+        b.sub:SetText((type(ch.r) == "string" and (ch.r .. "  \194\183  ") or "") .. ago(e))
+        local on = e.who == pick
+        if on then
+            b.ring(0.62, 0.62, 0.68, 1)
+            b.fill(0.16, 0.16, 0.185, 0.97)
+        else
+            b.ring(T.border[1], T.border[2], T.border[3], 1)
+            b.fill(unpack(CARD))
+        end
+        local xp = plain(ch.xp) and math.max(0, math.min(100, ch.xp)) or nil
+        b.track:SetShown(xp ~= nil)
+        b.bar:SetShown(xp ~= nil and xp > 0)
+        if xp and xp > 0 then
+            local c = (ch.rx or 0) > 0 and RESTED_COLOR or XP_COLOR
+            b.bar:SetColorTexture(c[1], c[2], c[3], 1)
+            b.bar:SetWidth(math.max(2, (RAIL_W - 18) * xp / 100))
+        end
+        b.xp = xp
+        b:Show()
+    end
+
+    -- ── gear: the slot's picture, then the piece ──
+    local function makeGearRow(parent, i)
+        local b = CreateFrame("Button", nil, parent)
+        b:SetSize(MID_W, ROW_H)
+        b:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -(i - 1) * ROW_H)
+        b:RegisterForClicks("LeftButtonUp")
+        b.hl = ns.RoundedRect(b, -8, 0, 5, 1, 1, 1, 0)
+        b.slotIcon = b:CreateTexture(nil, "ARTWORK")
+        b.slotIcon:SetSize(14, 14)
+        b.slotIcon:SetPoint("LEFT", 2, 0)
+        b.slotIcon:SetTexCoord(0.12, 0.88, 0.12, 0.88)
+        b.slotIcon:SetDesaturated(true)
+        b.slotIcon:SetVertexColor(0.62, 0.62, 0.68, 0.75)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(14, 14)
+        b.icon:SetPoint("LEFT", 26, 0)
+        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local mask = b:CreateMaskTexture()
+        mask:SetTexture(MEDIA .. "rounded.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(b.icon)
+        b.icon:AddMaskTexture(mask)
+        b.name = text(b, 11)
+        b.name:SetPoint("LEFT", 46, 0)
+        b.name:SetPoint("RIGHT", -4, 0)
+        b.name:SetJustifyH("LEFT")
+        b.name:SetWordWrap(false)
+        b:SetScript("OnEnter", function(self)
+            ns.TipAnchor(self)
+            if self.link then
+                self.hl(1, 1, 1, 0.05)
+                if not pcall(GameTooltip.SetHyperlink, GameTooltip, self.link) then GameTooltip:SetText(self.label or "") end
+            else
+                GameTooltip:SetText(self.slotName or "", 1, 1, 1)
+                GameTooltip:AddLine("Nothing worn here.", 0.6, 0.6, 0.65)
+            end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self) self.hl(1, 1, 1, 0); GameTooltip:Hide() end)
+        b:SetScript("OnClick", function(self)
+            if self.link and IsModifiedClick and (IsModifiedClick("CHATLINK") or IsModifiedClick("DRESSUP")) and HandleModifiedItemClick then
+                HandleModifiedItemClick(self.link)
+            end
+        end)
+        return b
+    end
+
+    local function fillGear(ch)
+        local A = ns.Alts
+        for i, slot in ipairs(A.SLOT_ORDER) do
+            local b = V.gear[i]
+            local link = type(ch.g) == "table" and ch.g[slot]
+            if type(link) ~= "string" then link = nil end
+            b.link, b.slotName = link, A.SlotName(slot)
+            if b.slot ~= slot then
+                b.slot = slot
+                local _, tex = call(GetInventorySlotInfo, (SLOT_FILE[slot] or "Head") .. "Slot")
+                b.slotIcon:SetTexture(tex)
+            end
+            if link then
+                local name = link:match("%[(.-)%]") or "?"
+                local tex, q
+                if C_Item and C_Item.GetItemInfoInstant then
+                    local _, _, _, _, t = call(C_Item.GetItemInfoInstant, link)
+                    tex = t
+                end
+                if C_Item and C_Item.GetItemQualityByID then q = call(C_Item.GetItemQualityByID, link) end
+                local qc = plain(q) and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+                b.label = name
+                b.icon:SetTexture(tex)
+                b.icon:Show()
+                b.name:SetText(name)
+                if qc then b.name:SetTextColor(qc.r, qc.g, qc.b) else b.name:SetTextColor(unpack(T.text)) end
+            else
+                b.label = nil
+                b.icon:Hide()
+                b.name:SetText("\226\128\148")
+                b.name:SetTextColor(0.32, 0.32, 0.36)
+            end
+        end
+    end
+
+    -- ── bags and bank: a grid of what is there, best first ──
+    local function makeTileAt(parent, i)
+        local b = CreateFrame("Button", nil, parent)
+        b:SetSize(TILE_S, TILE_S)
+        local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
+        b:SetPoint("TOPLEFT", parent, "TOPLEFT", col * (TILE_S + TILE_GAP), -row * (TILE_S + TILE_GAP))
+        b.ring = ns.RoundedRect(b, -8, 0, 6, T.border[1], T.border[2], T.border[3], 1)
+        ns.RoundedRect(b, -7, 1, 5, unpack(FILL))
+        local mask = b:CreateMaskTexture()
+        mask:SetTexture(MEDIA .. "rounded.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetPoint("TOPLEFT", 2, -2)
+        mask:SetPoint("BOTTOMRIGHT", -2, 2)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetAllPoints(mask)
+        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.icon:AddMaskTexture(mask)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints(mask)
+        hl:SetColorTexture(1, 1, 1, 0.12)
+        hl:AddMaskTexture(mask)
+        b.count = text(b, 9, true)
+        b.count:SetPoint("BOTTOMRIGHT", -3, 3)
+        b.count:SetShadowOffset(1, -1)
+        b.count:SetShadowColor(0, 0, 0, 1)
+        b:RegisterForClicks("LeftButtonUp")
+        b:SetScript("OnEnter", function(self)
+            local it = self.it
+            if not it then return end
+            ns.TipAnchor(self)
+            if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. it.id) then GameTooltip:SetText(it.name or ("item " .. it.id)) end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine((pick or "") .. " has " .. it.n .. (part == "bank" and " in the bank" or " in the bags"), 0.6, 0.6, 0.65)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnClick", function(self)
+            local it = self.it
+            if not (it and IsModifiedClick and IsModifiedClick("CHATLINK") and HandleModifiedItemClick) then return end
+            local _, link = call((C_Item and C_Item.GetItemInfo) or GetItemInfo, it.id)
+            if type(link) == "string" and not secret(link) then HandleModifiedItemClick(link) end
+        end)
+        return b
+    end
+
+    -- What a character carries in one place, best first: { id, n, name, q, tex }.
+    local function carried(who, where)
+        local inv = MinimalUIDB and type(MinimalUIDB.inv) == "table"
+            and MinimalUIDB.inv[who .. "-" .. (ns.RealmName and ns:RealmName() or "")]
+        local t = type(inv) == "table" and inv[where]
+        if type(t) ~= "table" then return nil end
+        local items, unknown = {}, false
+        for id, n in pairs(t) do
+            if plain(id) then
+                local name, _, q = call((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+                if not (type(name) == "string" and not secret(name)) then
+                    name, unknown = nil, true
+                    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+                end
+                local tex
+                if C_Item and C_Item.GetItemInfoInstant then
+                    local _, _, _, _, x = call(C_Item.GetItemInfoInstant, id)
+                    tex = x
+                end
+                items[#items + 1] = { id = id, n = plain(n) and n or 1, name = name, q = plain(q) and q or 1, tex = tex }
+            end
+        end
+        table.sort(items, function(a, b)
+            if a.q ~= b.q then return a.q > b.q end
+            if (a.name or "~") ~= (b.name or "~") then return (a.name or "~") < (b.name or "~") end
+            return a.id < b.id
+        end)
+        return items, unknown
+    end
+    C.RosterCarried = carried -- (the test)
+
+    local function fillGrid(who)
+        local items, unknown = carried(who, part)
+        local rows = V.gridRows
+        V.items = items or {}
+        local n = #V.items
+        local maxAt = math.max(0, math.ceil(n / COLS) - rows)
+        gridAt = math.max(0, math.min(gridAt, maxAt))
+        for i, b in ipairs(V.tiles) do
+            local it = V.items[i + gridAt * COLS]
+            b.it = it
+            if it then
+                b.icon:SetTexture(it.tex or 134400)
+                b.count:SetText(it.n > 1 and (it.n > 999 and "*" or tostring(it.n)) or "")
+                local qc = it.q > 1 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[it.q]
+                if qc then b.ring(qc.r, qc.g, qc.b, 1) else b.ring(T.border[1], T.border[2], T.border[3], 1) end
+                b:Show()
+            else
+                b:Hide()
+            end
+        end
+        V.gridEmpty:SetShown(n == 0)
+        if n == 0 then
+            V.gridEmpty:SetText(items == nil and (part == "bank" and "Nothing on file. The bank is read when that character opens it."
+                or "Nothing on file. The bags are read as that character plays.") or "Empty.")
+        end
+        local H = V.grid:GetHeight()
+        if maxAt > 0 and H and H > 0 then
+            local th = H * rows / math.ceil(n / COLS)
+            V.thumb:SetHeight(th)
+            V.thumb:ClearAllPoints()
+            V.thumb:SetPoint("TOPRIGHT", V.grid, "TOPRIGHT", 4, -(H - th) * gridAt / maxAt)
+            V.thumb:Show()
+        else
+            V.thumb:Hide()
+        end
+        -- (names the game had not loaded yet: sorted again a moment on)
+        if unknown and not retry then
+            retry = true
+            C_Timer.After(0.6, function()
+                retry = false
+                if win and win:IsShown() and C.tab == "roster" and not C.RosterOld() then C.RefreshRoster() end
+            end)
+        end
+    end
+
+    -- ── the card's Details ──
+    local function details(e)
+        local ch, rows = e.ch, {}
+        local A = ns.Alts
+        local function head(title, glyph) rows[#rows + 1] = { kind = "header", text = title, glyph = glyph } end
+        local function stat(label, value)
+            if value ~= nil and value ~= "" then rows[#rows + 1] = { kind = "stat", label = label, value = value } end
+        end
+        head(e.me and "As you stand" or "As last seen", "micro_character.tga")
+        if not e.me then stat("When", A and A.Ago and A.Ago(ch.t) or nil) end
+        if sheetOK(ch) then
+            stat("Health", ch.hp)
+            if plain(ch.mp) and ch.mp > 0 then stat(POWER[ch.pt or ""] or "Power", ch.mp) end
+            if plain(ch.ar) then stat("Armor", ch.ar) end
+        else
+            rows[#rows + 1] = { kind = "stat", wide = true, label = "Play this character once for its figures.", value = "" }
+        end
+        if type(ch.pr) == "table" and #ch.pr > 0 then
+            head("Professions", "micro_profession.tga")
+            for i = 1, #ch.pr, 3 do
+                local max = ch.pr[i + 2]
+                stat(ch.pr[i], tostring(ch.pr[i + 1]) .. (max and max > 0 and (" / " .. max) or ""))
+            end
+        end
+        return rows
+    end
+
+    local function showPart()
+        local e = V.e
+        for k, b in pairs(V.partPills) do b.selected = (k == part); b:Repaint() end
+        V.gearBox:SetShown(part == "gear")
+        V.grid:SetShown(part ~= "gear")
+        if not e then return end
+        if part == "gear" then fillGear(e.ch) else fillGrid(e.who) end
+    end
+
+    function C.RefreshRoster()
+        if not V.rail then return end
+        list = sorted()
+        local seen, mine = false, nil
+        for _, e in ipairs(list) do
+            if e.who == pick then seen = true end
+            if e.me then mine = e.who end
+        end
+        if not seen then pick = mine or (list[1] and list[1].who) or nil end
+        for k, b in pairs(V.sortPills) do b.selected = ((C.db.rosterSort == "name" and "name" or "level") == k); b:Repaint() end
+        local maxAt = math.max(0, #list - #V.cards)
+        railAt = math.max(0, math.min(railAt, maxAt))
+        local sel
+        for i, b in ipairs(V.cards) do
+            local e = list[i + railAt]
+            fillCard(b, e)
+        end
+        for _, e in ipairs(list) do if e.who == pick then sel = e end end
+        V.e = sel
+        V.none:SetShown(sel == nil)
+        V.mid:SetShown(sel ~= nil)
+        V.card:SetShown(sel ~= nil)
+        if not sel then return end
+        local ch = sel.ch
+        V.zone:SetText(type(ch.z) == "string" and ch.z or "")
+        V.money:SetText(sheetOK(ch) and plain(ch.m) and ns.Money and ns.Money(ch.m) or "")
+        local ms = marks(ch)
+        for i, m in ipairs(V.marks) do
+            local d = ms[i]
+            m.d = d
+            if d then
+                m.tex:SetTexture(MEDIA .. "micro_" .. d[1] .. ".tga")
+                m:Show()
+            else
+                m:Hide()
+            end
+        end
+        showPart()
+        local base, gear, res = numbers(ch)
+        C.FillOtherCard(V.card, "none", base, gear, details(sel), res, nil)
+    end
+
+    local function fillView(view)
+        -- the rail: how it is sorted, then a card per character
+        V.sortPills = {}
+        local x = 20
+        for _, k in ipairs({ "level", "name" }) do
+            local b = ns.Pill(view, k == "level" and "By level" or "By name", function()
+                C.db.rosterSort = k
+                railAt = 0
+                C.RefreshRoster()
+            end, SMALL_PILL)
+            b:SetPoint("TOPLEFT", view, "TOPLEFT", x, -4)
+            x = x + b:GetWidth() + 4
+            V.sortPills[k] = b
+        end
+        local railH = (H - PAGE_TOP) - 30 - 16
+        local rail = CreateFrame("Frame", nil, view)
+        rail:SetPoint("TOPLEFT", view, "TOPLEFT", 20, -30)
+        rail:SetSize(RAIL_W, railH)
+        V.rail, V.cards = rail, {}
+        for i = 1, math.max(1, math.floor((railH + CARD_GAP) / (CARD_H + CARD_GAP))) do V.cards[i] = makeCard(rail, i) end
+        rail:EnableMouseWheel(true)
+        rail:SetScript("OnMouseWheel", function(_, delta)
+            railAt = railAt - delta
+            C.RefreshRoster()
+        end)
+
+        V.none = text(view, 11, false, T.textDim)
+        V.none:SetPoint("TOP", view, "TOP", 0, -60)
+        V.none:SetText("No characters on file yet.")
+
+        -- the middle: where and what it has, what it can wear, then its things
+        local mid = CreateFrame("Frame", nil, view)
+        mid:SetPoint("TOPLEFT", view, "TOPLEFT", MID_X, -4)
+        mid:SetSize(MID_W, (H - PAGE_TOP) - 4 - 16)
+        V.mid = mid
+        V.zone = text(mid, 11, false, T.textDim)
+        V.zone:SetPoint("TOPLEFT", 2, -3)
+        V.zone:SetJustifyH("LEFT")
+        V.zone:SetWordWrap(false)
+        V.money = text(mid, 11)
+        V.money:SetPoint("TOPRIGHT", -2, -3)
+        V.zone:SetPoint("RIGHT", V.money, "LEFT", -6, 0)
+        V.marks = {}
+        for i = 1, #WEAPONS + 1 do
+            local m = CreateFrame("Frame", nil, mid)
+            m:SetSize(16, 16)
+            m:SetPoint("TOPLEFT", mid, "TOPLEFT", (i - 1) * 18 + (i > 1 and 8 or 0), -22)
+            m.tex = m:CreateTexture(nil, "ARTWORK")
+            m.tex:SetAllPoints()
+            m.tex:SetVertexColor(0.72, 0.72, 0.78, 1)
+            m:EnableMouse(true)
+            m:SetScript("OnEnter", function(self)
+                if not self.d then return end
+                self.tex:SetVertexColor(1, 1, 1, 1)
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(self.d[2], 1, 1, 1)
+                GameTooltip:AddLine(self.d[3], 0.6, 0.6, 0.65, true)
+                GameTooltip:Show()
+            end)
+            m:SetScript("OnLeave", function(self) self.tex:SetVertexColor(0.72, 0.72, 0.78, 1); GameTooltip:Hide() end)
+            V.marks[i] = m
+        end
+        V.partPills = {}
+        x = 0
+        for _, k in ipairs({ "gear", "bags", "bank" }) do
+            local b = ns.Pill(mid, k == "gear" and "Gear" or (k == "bags" and "Bags" or "Bank"), function()
+                part, gridAt = k, 0
+                showPart()
+            end, SMALL_PILL)
+            b:SetPoint("TOPLEFT", mid, "TOPLEFT", x, -46)
+            x = x + b:GetWidth() + 4
+            V.partPills[k] = b
+        end
+        local gearBox = CreateFrame("Frame", nil, mid)
+        gearBox:SetPoint("TOPLEFT", mid, "TOPLEFT", 0, -GEAR_TOP)
+        gearBox:SetSize(MID_W, #ns.Alts.SLOT_ORDER * ROW_H)
+        V.gearBox, V.gear = gearBox, {}
+        for i = 1, #ns.Alts.SLOT_ORDER do V.gear[i] = makeGearRow(gearBox, i) end
+
+        local gridH = mid:GetHeight() - GEAR_TOP
+        local rows = math.max(1, math.floor((gridH + TILE_GAP) / (TILE_S + TILE_GAP)))
+        local grid = CreateFrame("Frame", nil, mid)
+        grid:SetPoint("TOPLEFT", mid, "TOPLEFT", 0, -GEAR_TOP)
+        grid:SetSize(COLS * (TILE_S + TILE_GAP) - TILE_GAP, rows * (TILE_S + TILE_GAP) - TILE_GAP)
+        V.grid, V.tiles, V.gridRows = grid, {}, rows
+        for i = 1, rows * COLS do V.tiles[i] = makeTileAt(grid, i) end
+        V.gridEmpty = text(grid, 11, false, T.textDim)
+        V.gridEmpty:SetPoint("TOPLEFT", 2, -8)
+        V.gridEmpty:SetPoint("RIGHT", -2, 0)
+        V.gridEmpty:SetJustifyH("LEFT")
+        V.thumb = grid:CreateTexture(nil, "OVERLAY")
+        V.thumb:SetWidth(3)
+        V.thumb:SetColorTexture(T.border[1] + 0.1, T.border[2] + 0.1, T.border[3] + 0.1, 1)
+        grid:EnableMouseWheel(true)
+        grid:SetScript("OnMouseWheel", function(_, delta)
+            gridAt = gridAt - delta
+            if V.e then fillGrid(V.e.who) end
+        end)
+
+        -- the Character tab's own card, for whoever is picked
+        V.card = makeStatsCard(view, -4)
+    end
+
+    -- The view, or nil and why (a view half made is put away, and the list
+    -- as it was shows instead).
+    function C.BuildRoster(page)
+        local view = CreateFrame("Frame", nil, page)
+        view:SetAllPoints()
+        local ok, err = pcall(fillView, view)
+        if not ok then
+            view:Hide()
+            V.rail = nil
+            return nil, err
+        end
+        return view
+    end
+end
+
 local function buildListPage(page)
     page.list = makeList(page, W - 40, H - PAGE_TOP - 20, 22, 384)
     page.list:SetPoint("TOPLEFT", 20, -4)
@@ -2825,6 +3459,14 @@ local function build()
     buildPet(pages.pet)
     for _, k in ipairs({ "rep", "skills", "crafts", "roster", "currency", "honor", "stats" }) do buildListPage(pages[k]) end
     pages.crafts.list.empty:SetText("Nothing your characters can craft beats what you wear.")
+    -- (0.1.811: the Roster as a rail, a sheet and grids. The list made
+    -- just above stays: for "/men roster old", and for when this fails.)
+    do
+        local view, err = C.BuildRoster(pages.roster)
+        pages.roster.view = view
+        if view then view:Hide() end
+        if MinimalUIDB then MinimalUIDB.rosterview = view and nil or (tostring(ns.version) .. " build: " .. tostring(err)) end
+    end
 
     win:SetScript("OnShow", function()
         call(PlaySound, SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_OPEN)
@@ -2858,7 +3500,19 @@ function C:Refresh()
     elseif self.tab == "pet" then
         local ok, err = pcall(updatePet, pages.pet)
         if not ok then ns:Print("Pet: " .. tostring(err)) end
+    elseif self.tab == "roster" and pages.roster.view and not C.RosterOld() and (pcall(C.RefreshRoster)) then
+        pages.roster.list:Hide()
+        pages.roster.view:Show()
     elseif LIST_DATA[self.tab] then
+        if self.tab == "roster" then
+            -- (the list as it was: asked for, or the new view failed just now)
+            if pages.roster.view then pages.roster.view:Hide() end
+            pages.roster.list:Show()
+            if not C.RosterOld() and MinimalUIDB then
+                local okR, errR = pcall(C.RefreshRoster)
+                if not okR then MinimalUIDB.rosterview = tostring(ns.version) .. " fill: " .. tostring(errR) end
+            end
+        end
         local ok, d = pcall(LIST_DATA[self.tab])
         if ok then pages[self.tab].list:SetData(d) else ns:Print(self.tab .. ": " .. tostring(d)) end
     end
@@ -3096,6 +3750,17 @@ ns.commands.char = function() if C.db then C:Toggle("gear") end end
 ns.commands.blizzchar = function()
     C.bypass = true
     if ToggleCharacter then ToggleCharacter("PaperDollFrame") else ShowUIPanel(CharacterFrame) end
+end
+
+-- /men roster old | new : the Roster tab as the list it was, or as the
+-- reworked view (0.1.811).
+ns.commands.roster = function(rest)
+    local how = type(rest) == "string" and rest:match("^%s*(%a+)") or ""
+    if how == "old" then C.db.rosterOld = true elseif how == "new" then C.db.rosterOld = nil end
+    ns:Print("Roster tab: " .. (C.db.rosterOld and "the list as it was (/men roster new changes back)."
+        or "the reworked view (/men roster old brings the list back)."))
+    if MinimalUIDB and MinimalUIDB.rosterview then ns:Print("  the view failed: " .. tostring(MinimalUIDB.rosterview)) end
+    C:Refresh()
 end
 
 -- /men charprobe : record what this client offers for names and skills into

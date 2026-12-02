@@ -61,6 +61,23 @@ local CLASS_WEAPON = {
     DRUID   = set(4, 5, 6, 10, 13, 15),
 }
 local SHIELD = { WARRIOR = true, PALADIN = true, SHAMAN = true }
+-- The weapon kinds a character on file can hold, as a set by item
+-- subclass, and whether that is from its own skills (true) or only what
+-- its class can learn (the Roster's row of emblems, 0.1.811). The skill
+-- behind fist weapons is Unarmed, which everybody has: they count only
+-- where the class can hold them.
+function A.Wields(ch)
+    local out = {}
+    local cw = CLASS_WEAPON[ch.c]
+    if type(ch.w) == "table" then
+        for sub in pairs(ch.w) do
+            if sub ~= 13 or (cw and cw[13]) then out[sub] = true end
+        end
+        return out, true
+    end
+    for sub in pairs(cw or {}) do out[sub] = true end
+    return out, false
+end
 local TOOL = { [14] = true, [20] = true }
 
 -- ── The book ──────────────────────────────────────────────────────────────
@@ -308,9 +325,19 @@ local function snapshot(fromChange)
     -- (0.1.670, for the Roster tab: the rest of a character's sheet as
     -- it stood. Each thing is kept only when the game gives it plainly:
     -- in a fight some of it is hidden, and the last good reading stays.)
+    -- (0.1.811, seen in the Roster: an alt played within the hour with
+    -- health, armour, money and all five attributes at 0. The reading
+    -- taken at PLAYER_LOGOUT finds the character already gone, and every
+    -- figure reads a plain 0, which then replaced the good ones. A
+    -- character that is there has health: with none, no figure is kept
+    -- and the last good reading stays.)
+    local okHP, hpNow = pcall(UnitHealthMax, "player")
+    local there = not (okHP and plainNum(hpNow) and hpNow <= 0)
+    mark("figures", there and "read" or "not there (health reads 0): the last reading kept")
     local function keep(key, fn, ...)
         local ok, v = pcall(fn, ...)
-        if ok and (plainNum(v) or plainStr(v)) then me[key] = v end
+        if ok and plainStr(v) then me[key] = v end
+        if ok and plainNum(v) and there then me[key] = v end
     end
     keep("r", function() local r = UnitRace("player"); return r end)
     -- (0.1.672, for the full sheet of an alt: race number and sex, to
@@ -323,7 +350,7 @@ local function snapshot(fromChange)
             local ok, _, _, total = pcall(UnitResistance, "player", school) -- (base, real, EFFECTIVE, bonus: the game shows the third)
             if ok and plainNum(total) then rs[school] = total else all = false end
         end
-        if all then me.rs = rs end
+        if all and there then me.rs = rs end
     end
     keep("z", function() return (GetRealZoneText and GetRealZoneText()) or GetZoneText() end)
     keep("m", GetMoney)
@@ -341,7 +368,7 @@ local function snapshot(fromChange)
         local ok, _, eff = pcall(UnitStat, "player", i)
         if ok and plainNum(eff) then st[i] = eff else full = false end
     end
-    if full then me.s = st end
+    if full and there and st[3] > 0 then me.s = st end
     -- Professions and their ranks (primary, then secondary).
     if GetProfessions and GetProfessionInfo then
         local okP, a, b, arch, fish, cook, aid = pcall(GetProfessions)
