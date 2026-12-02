@@ -148,6 +148,100 @@ local function forget(all)
     end
 end
 
+-- ── Skills, for the roster (0.1.809) ──────────────────────────────────────
+-- Asked: "is there a way to include Skills in the roster for alts?" The
+-- game's skill list (the one the Skills tab shows: weapon skills, Defense,
+-- languages, armour, professions) is read as the character plays and kept
+-- as ch.sk, a flat list of four per line: name, rank, most, bonus; a
+-- heading is a line whose rank is -1. Measured on this client (skilldiag):
+-- C_SkillInfo.GetSkillLineInfo(i) gives a table with name, isHeader, rank,
+-- maxRank, modifier.
+--   * The list leaves out the lines under a heading that is folded shut
+--     (the Skills tab folds them through the game). A heading read with
+--     no lines under it keeps the lines it had on file.
+--   * Anything hidden or unreadable: nil, and the last reading stays whole.
+-- old: the list on file, or nil.
+function A.ReadSkills(old)
+    local S = _G.C_SkillInfo
+    if not (S and S.GetNumSkillLines and S.GetSkillLineInfo) then return nil end
+    local okN, n = pcall(S.GetNumSkillLines)
+    if not okN or not plainNum(n) or n < 1 then return nil end
+    local kept = {}
+    if type(old) == "table" then
+        local cur
+        for i = 1, #old - 3, 4 do
+            if old[i + 1] == -1 then
+                cur = {}
+                kept[old[i]] = cur
+            elseif cur then
+                cur[#cur + 1] = i
+            end
+        end
+    end
+    local out, seen, head, under = {}, {}, nil, 0
+    local function fold()
+        -- (the heading just ended had nothing under it: what it had on file)
+        if head and under == 0 and kept[head] then
+            for _, i in ipairs(kept[head]) do
+                for k = 0, 3 do out[#out + 1] = old[i + k] end
+            end
+        end
+    end
+    for i = 1, n do
+        local ok, t = pcall(S.GetSkillLineInfo, i)
+        if not ok or type(t) ~= "table" or not plainStr(t.name) then return nil end
+        if secret(t.isHeader) then return nil end
+        if t.isHeader then
+            fold()
+            head, under, seen = t.name, 0, {}
+            out[#out + 1] = t.name; out[#out + 1] = -1; out[#out + 1] = 0; out[#out + 1] = 0
+        elseif not seen[t.name] then -- (the list repeats some professions)
+            if not (plainNum(t.rank) and plainNum(t.maxRank)) then return nil end
+            seen[t.name] = true
+            under = under + 1
+            out[#out + 1] = t.name
+            out[#out + 1] = t.rank
+            out[#out + 1] = t.maxRank
+            out[#out + 1] = plainNum(t.modifier) and t.modifier or 0
+        end
+    end
+    fold()
+    return out
+end
+
+-- A character's skills on file, as groups for the Roster tab:
+-- { { name = heading, lines = { { name, rank, max, mod }, ... } }, ... }, and
+-- how many lines in all. Professions already shown as bars (ch.pr) are
+-- left out, and so is a heading with nothing left under it. nil: none on
+-- file (a character not seen since 0.1.809).
+function A.SkillGroups(ch)
+    local sk = type(ch) == "table" and ch.sk
+    if type(sk) ~= "table" or #sk < 4 then return nil end
+    local shown = {}
+    if type(ch.pr) == "table" then
+        for i = 1, #ch.pr, 3 do shown[ch.pr[i]] = true end
+    end
+    local groups, cur, total = {}, nil, 0
+    for i = 1, #sk - 3, 4 do
+        local name, rank, max, mod = sk[i], sk[i + 1], sk[i + 2], sk[i + 3]
+        if type(name) == "string" and type(rank) == "number" then
+            if rank == -1 then
+                cur = { name = name, lines = {} }
+                groups[#groups + 1] = cur
+            elseif not shown[name] then
+                if not cur then cur = { name = "", lines = {} }; groups[#groups + 1] = cur end
+                cur.lines[#cur.lines + 1] = { name = name, rank = rank, max = type(max) == "number" and max or 0,
+                    mod = type(mod) == "number" and mod or 0 }
+                total = total + 1
+            end
+        end
+    end
+    for i = #groups, 1, -1 do
+        if #groups[i].lines == 0 then table.remove(groups, i) end
+    end
+    return groups, total
+end
+
 -- (0.1.652: after a client restart the record held no roster and no note
 -- at all, and every call here was under a bare pcall, so there was nothing
 -- to say why. Now each step leaves a word in MinimalUIDB.alttrail, and a
@@ -207,6 +301,10 @@ local function snapshot(fromChange)
         if n > 0 and n < 15 then me.w = w else me.w = nil end
         if MinimalUIDB then MinimalUIDB.altdiag = "weapon skills read: " .. n .. " of 15 known" end
     end
+    -- (0.1.809: the whole skill list, for the Roster tab)
+    local okS, sk = pcall(A.ReadSkills, me.sk)
+    if okS and sk then me.sk = sk end
+    mark("skills", okS and (sk and (#sk / 4) .. " lines" or "not read, the last reading kept") or tostring(sk):sub(1, 80))
     -- (0.1.670, for the Roster tab: the rest of a character's sheet as
     -- it stood. Each thing is kept only when the game gives it plainly:
     -- in a fight some of it is hidden, and the last good reading stays.)

@@ -1930,6 +1930,40 @@ local function rosterData()
                         text = tostring(rank) .. (max and max > 0 and (" / " .. max) or ""), indent = 12 }
                 end
             end
+            -- (0.1.809, asked for: the skills, as the Skills tab lists
+            -- them. Folded until asked for: the sheet is long already.
+            -- The professions above are not said twice.)
+            do
+                local groups, total = nil, 0
+                if A.SkillGroups then groups, total = A.SkillGroups(ch) end
+                if groups and total > 0 then
+                    local key = who .. "\001skills"
+                    local sopen = rosterOpen[key] == true
+                    d[#d + 1] = { kind = "header", text = "Skills   |cff9a9aa5" .. total .. "|r", collapsed = not sopen, indent = 12,
+                        onClick = function() rosterOpen[key] = not sopen; C:Refresh() end }
+                    if sopen then
+                        for _, g in ipairs(groups) do
+                            if g.name ~= "" then
+                                d[#d + 1] = { kind = "stat", wide = true, indent = 24, label = g.name, labelColor = T.text, value = "" }
+                            end
+                            for _, s in ipairs(g.lines) do
+                                if s.max <= 1 then
+                                    -- (known or not: a class's schools, armour, a language)
+                                    d[#d + 1] = { kind = "stat", indent = 36, label = s.name, value = "Known", color = T.textDim }
+                                else
+                                    local t = s.rank .. " / " .. s.max
+                                    if s.mod ~= 0 then t = t .. string.format("  (%+d)", s.mod) end
+                                    d[#d + 1] = { kind = "bar", label = s.name, min = 0, max = math.max(s.max, 1), value = s.rank,
+                                        text = t, color = SKILL_COLOR, indent = 36 }
+                                end
+                            end
+                        end
+                    end
+                elseif not groups then
+                    d[#d + 1] = { kind = "stat", wide = true, indent = 12,
+                        label = "Skills: on file once this character has been played again.", value = "" }
+                end
+            end
             local any = false
             for _, slot in ipairs(A.SLOT_ORDER) do
                 local link = type(ch.g) == "table" and ch.g[slot]

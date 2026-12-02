@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [809] = {
+        "Roster: each character now has a Skills line that opens to its weapon skills, Defense, languages and the rest, as the Skills tab lists them. A character shows it once it has been played again.",
+    },
     [808] = {
         "Cast bar: pressing the key again while a spell is being cast no longer makes the bar vanish for the rest of the cast.",
         "Fixed: the \"An upgrade for\" cards sometimes fell back to plain lines the first time a tooltip was shown.",
