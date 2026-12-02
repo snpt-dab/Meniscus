@@ -348,12 +348,17 @@ def marks(who):
 mk = marks('Bea')
 check('emblems: the heaviest armour first', mk[0][0] == 'armor_mail' and mk[0][1] == 'Mail armor', mk)
 check('emblems: one per kind of weapon, both sizes named on it', mk[1][0] == 'wpn_mace' and mk[1][1] == 'kind4, kind5', mk)
+check('emblems: a name and nothing under it ("take out the random oddly phrased sublabels")', all(m[2] is None for m in mk), mk)
+lua.execute('GUESS = C.RosterMarks({ c = "WARRIOR", a = 4 })')
+check('emblems: weapons guessed from the class say so, and only those',
+      lua.eval('GUESS[1][3]') is None and lua.eval('#GUESS') > 1 and lua.eval('GUESS[2][3]') == 'Guessed from its class',
+      (lua.eval('#GUESS'), lua.eval('GUESS[2] and GUESS[2][3]')))
 check('emblems: fist weapons only where the class can hold them (the skill behind them is everyone\'s)',
       not any(m[0] == 'wpn_fist' for m in mk) and len(mk) == 2, mk)
 mz = marks('Zed')
 check('emblems: with no skills on file, what the class can learn, and it says so',
       [m[0] for m in mz] == ['wpn_sword', 'wpn_mace', 'wpn_dagger', 'wpn_fist', 'wpn_bow', 'wpn_crossbow', 'wpn_gun', 'wpn_thrown']
-      and 'class can learn' in mz[0][2], mz)
+      and mz[0][2] == 'Guessed from its class', mz)
 
 # a record of zeros shows no false figures
 lua.execute('PICKED = nil for _, e in ipairs(ROSTER) do if e.who == "Ann" then PICKED = e end end')

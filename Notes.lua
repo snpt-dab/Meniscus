@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [816] = {
+        "Roster: the grey lines under tooltips that added nothing are gone (\"It has the skill.\", \"The heaviest it can wear.\", \"This is you.\").",
+        "The figure trial (/men figtrial) is gone again: no way of drawing another character of yours in its own sex and gear was found.",
+    },
     [814] = {
         "Food and drink: a mage's conjuring spells (food, water) sit at the end of the row, so more can be made from the same place.",
         "Potions: a warlock's Create Healthstone sits at the end of the row. Using a healthstone was already there, first in the row, for any class.",
@@ -344,6 +348,7 @@ ns.NOTES = {
 }
 -- Versions with nothing a player would notice: [number] = true.
 ns.NOTES_QUIET = {
+    [815] = true,
     [794] = true,
     [790] = true,
     [784] = true,

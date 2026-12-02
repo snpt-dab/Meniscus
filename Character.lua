@@ -2887,10 +2887,13 @@ do
     end
 
     -- The emblems a character gets: { file, tooltip title, tooltip line }.
+    -- (0.1.816, the player on "It has the skill.": "take out the random
+    -- oddly phrased sublabels". The title says it all; a line is left only
+    -- where the weapons are a guess from the class.)
     local function marks(ch)
         local A, out = ns.Alts, {}
         local a = plain(ch.a) and ARMOR[ch.a]
-        if a then out[#out + 1] = { a[1], a[2] .. " armor", "The heaviest it can wear." } end
+        if a then out[#out + 1] = { a[1], a[2] .. " armor" } end
         if not (A and A.Wields) then return out end
         local can, read = A.Wields(ch)
         for _, w in ipairs(WEAPONS) do
@@ -2903,7 +2906,7 @@ do
                 end
             end
             if names then
-                out[#out + 1] = { w[1], names, read and "It has the skill." or "Its class can learn these (its own skills are not on file)." }
+                out[#out + 1] = { w[1], names, not read and "Guessed from its class" or nil }
             end
         end
         return out
@@ -2962,8 +2965,10 @@ do
                 GameTooltip:AddLine(ch.xp .. "% into this level" .. ((ch.rx or 0) > 0 and ", rested" or ""), 0.8, 0.8, 0.8)
             end
             local A = ns.Alts
-            GameTooltip:AddLine(e.me and "This is you." or ("Seen " .. (A and A.Ago and A.Ago(ch.t) or "some time ago")
-                .. (type(ch.z) == "string" and (", in " .. ch.z) or "")), 0.6, 0.6, 0.65)
+            if not e.me then
+                GameTooltip:AddLine("Seen " .. (A and A.Ago and A.Ago(ch.t) or "some time ago")
+                    .. (type(ch.z) == "string" and (", in " .. ch.z) or ""), 0.6, 0.6, 0.65)
+            end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function(self)
@@ -3042,7 +3047,7 @@ do
                 if not pcall(GameTooltip.SetHyperlink, GameTooltip, self.link) then GameTooltip:SetText(self.label or "") end
             else
                 GameTooltip:SetText(self.slotName or "", 1, 1, 1)
-                GameTooltip:AddLine("Nothing worn here.", 0.6, 0.6, 0.65)
+                GameTooltip:AddLine("Empty", 0.6, 0.6, 0.65)
             end
             GameTooltip:Show()
         end)
@@ -3356,7 +3361,7 @@ do
                 self.tex:SetVertexColor(1, 1, 1, 1)
                 GameTooltip:SetOwner(self, "ANCHOR_TOP")
                 GameTooltip:SetText(self.d[2], 1, 1, 1)
-                GameTooltip:AddLine(self.d[3], 0.6, 0.6, 0.65, true)
+                if self.d[3] then GameTooltip:AddLine(self.d[3], 0.6, 0.6, 0.65, true) end
                 GameTooltip:Show()
             end)
             m:SetScript("OnLeave", function(self) self.tex:SetVertexColor(0.72, 0.72, 0.78, 1); GameTooltip:Hide() end)
