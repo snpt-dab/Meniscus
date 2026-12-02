@@ -33,6 +33,8 @@ local function widget(parent)
   function w:Show() self.shown = true end
   function w:Hide() self.shown = false end
   function w:IsShown() return self.shown end
+  function w:IsVisible() return self.shown and not (self.parent and self.parent.shown == false) end
+  function w:SetAlpha(a) self.alpha = a end
   function w:SetScript(s, f) self.scripts[s] = f end
   function w:GetScript(s) return self.scripts[s] end
   function w:HookScript() end
@@ -120,7 +122,10 @@ def check(what, ok, extra=''):
     if not ok:
         fails.append(what)
         print('FAIL', what, extra)
-def shown(expr): return bool(lua.eval(expr + '.shown'))
+# (since 0.1.821 a bar that has ended fades for a moment: "shows" is up and not on its way out)
+def shown(expr): return bool(lua.eval(expr + '.shown and not ' + expr + '.fading'))
+def up(expr): return bool(lua.eval(expr + '.shown'))
+def alpha(expr): return lua.eval(expr + '.alpha')
 def counts(): return dict(G.MinimalUIDB['caststop'] or {}) if G.MinimalUIDB['caststop'] else {}
 
 check('the bars were made', lua.eval('P ~= nil and TG ~= nil') and not shown('P'), lua.eval('tostring(P and P.path)'))
@@ -193,6 +198,35 @@ before = sum(counts().values())
 lua.execute('fire("UNIT_SPELLCAST_STOP", "player", "cast-12", 5176, nil) fire("UNIT_SPELLCAST_FAILED", "player", "cast-12", 5176, nil)')
 check('H. no bar showing: nothing counted', sum(counts().values()) == before and not shown('P'))
 check('no error in a handler', not str(lua.eval('tostring(P.path)')).startswith('error') and not str(lua.eval('tostring(TG.path)')).startswith('error'),
+      (lua.eval('tostring(P.path)'), lua.eval('tostring(TG.path)')))
+
+# I. the bar fades out at its end (0.1.821)
+lua.execute('for _ = 1, 3 do tick(P, 0.1) end tick(TG, 0.3) begin("player", "Wrath", "cast-20", nil)')
+check('I. a cast showing: at full strength', shown('P') and alpha('P') in (None, 1), alpha('P'))
+lua.execute('finish("player")')
+check('I. the cast ends: the bar is still up, on its way out', up('P') and not shown('P'))
+lua.execute('tick(P, 0.05)')
+A1 = alpha('P')
+lua.execute('tick(P, 0.05)')
+A2 = alpha('P')
+check('I. ... fainter by the frame', up('P') and A1 is not None and A2 is not None and 1 > A1 > A2 > 0, (A1, A2))
+lua.execute('fire("UNIT_SPELLCAST_STOP", "player", "cast-20", 5176, nil) fire("UNIT_SPELLCAST_FAILED", "player", "cast-21", 5176, nil)')
+check('I. another end heard meanwhile does not start the fade over', alpha('P') == A2 and up('P'), alpha('P'))
+lua.execute('tick(P, 0.06)')
+check('I. gone within a fifth of a second, and at full strength for the next cast', not up('P') and alpha('P') == 1
+      and lua.eval('P.scripts.OnUpdate') is None, (up('P'), alpha('P')))
+lua.execute('begin("player", "Wrath", "cast-22", nil) finish("player") tick(P, 0.05) begin("player", "Wrath", "cast-23", nil)')
+check('I. a cast beginning while the last one fades: the bar is back whole', shown('P') and alpha('P') == 1, alpha('P'))
+lua.execute('for _ = 1, 4 do tick(P, 0.1) end')
+check('I. ... and stays for its cast (the fade does not carry on)', shown('P') and alpha('P') == 1, (up('P'), alpha('P')))
+lua.execute('finish("player") tick(P, 1)')
+check('I. a long frame: gone at once', not up('P') and alpha('P') == 1)
+lua.execute('begin("target", "Shadow Bolt", "cast-30", nil) CAST.target = nil fire("PLAYER_TARGET_CHANGED", true)')
+check('I. another target chosen: the bar goes at once, no fade', not up('TG') and lua.eval('TG.fading') is None)
+lua.execute('begin("target", "Shadow Bolt", "cast-31", nil) TG.parent.shown = false finish("target")')
+check('I. a bar nobody can see (its frame hidden) is put away at once', not up('TG') and lua.eval('TG.fading') is None and alpha('TG') == 1)
+lua.execute('TG.parent.shown = true')
+check('no error in a handler, after the fades', not str(lua.eval('tostring(P.path)')).startswith('error') and not str(lua.eval('tostring(TG.path)')).startswith('error'),
       (lua.eval('tostring(P.path)'), lua.eval('tostring(TG.path)')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))

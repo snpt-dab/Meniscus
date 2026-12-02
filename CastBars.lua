@@ -26,9 +26,33 @@ local function clean(name)
     return (name:gsub("%s*%-%s*No Text$", ""))
 end
 
-local function stop(h)
+-- A bar that ends fades out, quickly, and is then put away (0.1.821, asked
+-- for: "have the cast bar very quickly fade when it's finished, rather
+-- than just blinking out"). While it fades `h.fading` is set: to anything
+-- asking whether a cast shows it is gone already (`ends`), a second end
+-- heard meanwhile does not start the fade over, and a cast beginning takes
+-- the bar back at full strength (`start`). `now`: put away at once (the
+-- unit behind the bar changed; nothing to show). A bar nobody can see (its
+-- unit frame is hidden) is put away at once too: its OnUpdate would not
+-- run, and it would stand half faded when the frame came back.
+local FADE = 0.15
+local function away(h)
+    h.fading = nil
     h:SetScript("OnUpdate", nil)
     h:Hide()
+    h:SetAlpha(1)
+end
+local function fadeStep(self, dt)
+    local left = (self.fadeLeft or 0) - (dt or 0)
+    if left <= 0 then return away(self) end
+    self.fadeLeft = left
+    self:SetAlpha(left / FADE)
+end
+local function stop(h, now)
+    if now or not h:IsVisible() then return away(h) end
+    if h.fading then return end
+    h.fading, h.fadeLeft = true, FADE
+    h:SetScript("OnUpdate", fadeStep)
 end
 
 -- ── Whose end is it (0.1.808) ─────────────────────────────────────────────
@@ -69,7 +93,7 @@ end
 -- true: the event ends what the bar shows. The second value says why, for
 -- the count (nil: nothing was showing).
 local function ends(h, event, guid, barID)
-    if not h:IsShown() then return true end
+    if not h:IsShown() or h.fading then return true end
     if event == "UNIT_SPELLCAST_CHANNEL_STOP" then
         if h.channel then return true, "a channel's own end" end
         return false, "a channel's end while a cast shows: kept"
@@ -102,6 +126,8 @@ end
 -- Fallback: raw start/end times, only usable when not secret.
 local function start(h, channel)
     local unit = h.unit
+    -- (a bar on its way out is taken back whole)
+    if h.fading then h.fading = nil; h:SetAlpha(1) end
     noteCast(h, channel)
     local getDur = channel and UnitChannelDuration or UnitCastingDuration
     local dur = getDur and getDur(unit)
@@ -137,7 +163,7 @@ local function start(h, channel)
     local name, _, _, st, et = info(unit)
     if name == nil or issecretvalue(st) or issecretvalue(et) then
         h.path = "unavailable"
-        return stop(h)
+        return stop(h, true)
     end
     h.bar:SetMinMaxValues(st, et)
     h.name:SetText(clean(name))
@@ -352,7 +378,7 @@ local function create(parent, unit, below, slot)
         local base = ev:GetScript("OnEvent")
         ev:SetScript("OnEvent", function(self, event, ...)
             if event == change then
-                stop(h)
+                stop(h, true) -- (another unit now: nothing to fade)
                 pcall(function()
                     if UnitCastingInfo(unit) then start(h, false); kickSoon()
                     elseif UnitChannelInfo(unit) then start(h, true); kickSoon() end

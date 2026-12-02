@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [821] = {
+        "Cast bars: a bar that has finished fades out quickly instead of vanishing.",
+    },
     [820] = {
         "Bestiary: a confirmed boss has a small skull after its name in the list on the left, and the skull as its mark on its page.",
         "Tooltips: a player whose level the game shows as ?? now gets the tooltip with emblems like everyone else, with ?? in the level bubble.",
