@@ -2488,9 +2488,9 @@ local function timerBar()
                     top, cx = pt + 3 + hh, pc
                 end
             end
-            for _, v in ipairs({ top, cx, w, hh }) do
-                if type(v) ~= "number" or secret(v) then return HIGH end
-            end
+            -- (not ipairs over a list of them: that stops at the first nil)
+            local function known(v) return type(v) == "number" and not secret(v) end
+            if not (known(top) and known(cx) and known(w) and known(hh)) then return HIGH end
             local k = h:GetEffectiveScale() / UIParent:GetEffectiveScale()
             top, cx, w, hh = top * k, cx * k, w * k, hh * k
             local mid = UIParent:GetWidth() / 2

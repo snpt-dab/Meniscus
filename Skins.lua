@@ -3152,7 +3152,11 @@ local function dmStyle(f, depth)
     local kids, nk = ns.Kids(f, depth)
     for ci = 1, nk do
         local ok, err = pcall(dmStyle, kids[ci], depth + 1)
-        if not ok and not S.dmErr then S.dmErr = true; ns:Print("Damage meter styling: " .. tostring(err)) end
+        if not ok and not S.dmErr then
+            S.dmErr = true
+            ns:Print("Damage meter styling: " .. tostring(err))
+            if MinimalUIDB then MinimalUIDB.dmstyleErr = ns.version .. ": " .. tostring(err) end
+        end
     end
 end
 
@@ -3191,7 +3195,11 @@ dmDriver:SetScript("OnUpdate", function(_, dt)
     end
     if root and root:IsShown() then
         local ok, err = ns.Timed("damage meter", pcall, dmStyle, root, 0)
-        if not ok and not S.dmErr then S.dmErr = true; ns:Print("Damage meter styling: " .. tostring(err)) end
+        if not ok and not S.dmErr then
+            S.dmErr = true
+            ns:Print("Damage meter styling: " .. tostring(err))
+            if MinimalUIDB then MinimalUIDB.dmstyleErr = ns.version .. ": " .. tostring(err) end
+        end
     end
 end)
 

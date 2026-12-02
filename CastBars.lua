@@ -31,10 +31,78 @@ local function stop(h)
     h:Hide()
 end
 
+-- ── Whose end is it (0.1.808) ─────────────────────────────────────────────
+-- Reported: "i have a macro set up on my Wrath spell, and it sometimes
+-- fires without triggering the cast bar". The bar was put away on ANY
+-- stop, failure or interruption heard for its unit. A key pressed again
+-- while the cast is running is an attempt of its own, and the game answers
+-- it with UNIT_SPELLCAST_FAILED ("another action is in progress"): the bar
+-- of the cast still running went with it, and nothing brought it back.
+-- The game's own bar (CastingBarFrame.lua, HandleCastStop and
+-- HandleInterruptOrSpellFailed) puts itself away only for the cast it is
+-- showing: "self.casting and castID == self.castID", and for a channel
+-- only on the channel's own stop. The same here, by what can be compared:
+--   1. the cast id (seventh of UnitCastingInfo, second of the event), where
+--      both are readable: the game's own rule;
+--   2. else the bar number (castBarID: tenth of UnitCastingInfo, eleventh
+--      of UnitChannelInfo, last of the event; never hidden, but whether
+--      this client fills it is not known);
+--   3. else a failure heard while the unit is still casting is kept (the
+--      twice-a-second look in start() puts a bar away that nobody ended),
+--      and anything else ends the bar as before.
+-- What was decided is counted in MinimalUIDB.caststop ("/men cast" lists it).
+local function plain(v) return v ~= nil and not issecretvalue(v) end
+
+local function noteCast(h, channel)
+    h.channel = channel and true or false
+    h.castID, h.barID = nil, nil
+    if channel then
+        local _, _, _, _, _, _, _, _, _, _, barID = UnitChannelInfo(h.unit)
+        if plain(barID) then h.barID = barID end
+    else
+        local _, _, _, _, _, _, castID, _, _, barID = UnitCastingInfo(h.unit)
+        if plain(castID) then h.castID = castID end
+        if plain(barID) then h.barID = barID end
+    end
+end
+
+-- true: the event ends what the bar shows. The second value says why, for
+-- the count (nil: nothing was showing).
+local function ends(h, event, guid, barID)
+    if not h:IsShown() then return true end
+    if event == "UNIT_SPELLCAST_CHANNEL_STOP" then
+        if h.channel then return true, "a channel's own end" end
+        return false, "a channel's end while a cast shows: kept"
+    end
+    if h.channel then return false, "a cast's end or failure while a channel shows: kept" end
+    if h.castID ~= nil and plain(guid) then
+        if guid == h.castID then return true, "its own, by cast id" end
+        return false, "another attempt's, by cast id: kept"
+    end
+    if h.barID ~= nil and plain(barID) and type(barID) == type(h.barID) then
+        if barID == h.barID then return true, "its own, by bar number" end
+        return false, "another attempt's, by bar number: kept"
+    end
+    if event == "UNIT_SPELLCAST_FAILED" then
+        local c = UnitCastingInfo(h.unit)
+        if issecretvalue(c) or c ~= nil then return false, "a failure while still casting, nothing to compare: kept" end
+    end
+    return true, "nothing to compare: taken as its own"
+end
+
+local function stopNote(unit, why)
+    if not (why and MinimalUIDB) then return end
+    local t = type(MinimalUIDB.caststop) == "table" and MinimalUIDB.caststop or {}
+    MinimalUIDB.caststop = t
+    local k = (unit == "player" and "you: " or "others: ") .. why
+    t[k] = (t[k] or 0) + 1
+end
+
 -- Preferred path: duration objects work with secret values via SetTimerDuration.
 -- Fallback: raw start/end times, only usable when not secret.
 local function start(h, channel)
     local unit = h.unit
+    noteCast(h, channel)
     local getDur = channel and UnitChannelDuration or UnitCastingDuration
     local dur = getDur and getDur(unit)
     local info = channel and UnitChannelInfo or UnitCastingInfo
@@ -259,11 +327,20 @@ local function create(parent, unit, below, slot)
         C_Timer.After(0.25, function() if h:IsShown() then pcall(h.paintKick) end end)
     end
     h.kickSoon = kickSoon
-    ev:SetScript("OnEvent", function(_, event)
+    ev:SetScript("OnEvent", function(_, event, _, guid, _, a4, a5)
         local ok, err = pcall(function()
             if event == "UNIT_SPELLCAST_INTERRUPTIBLE" then return h.paintKick(false) end
             if event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then return h.paintKick(true) end
-            if STOP[event] then return stop(h) end
+            if STOP[event] then
+                -- (see "Whose end is it": an interruption and a channel's
+                -- stop carry who interrupted before the bar number)
+                local barID = a4
+                if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then barID = a5 end
+                local mine, why = ends(h, event, guid, barID)
+                stopNote(unit, why)
+                if mine then stop(h) end
+                return
+            end
             start(h, CHANNEL[event] or false)
             kickSoon()
         end)
@@ -318,5 +395,8 @@ ns.commands.cast = function(rest)
     for _, k in ipairs({ "player", "target", "focus" }) do
         local h = CB[k]
         ns:Print(k, "cast bar path:", tostring(h and h.path))
+    end
+    for what, n in pairs(MinimalUIDB and type(MinimalUIDB.caststop) == "table" and MinimalUIDB.caststop or {}) do
+        ns:Print("  " .. what .. ": " .. n)
     end
 end

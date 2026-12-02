@@ -2,13 +2,15 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-11-30, version 0.1.807.
+Last updated: 2026-12-02, version 0.1.808.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
-| 67 | Pet hits with a paw in the combat numbers (0.1.807) | On the hunter: `/reload` TWICE (the log filter is set on the way out), then fight at range with the pet on your enemy | Your shots in their usual colour; the pet's swings smaller, sand-coloured, with a paw. Any shot of yours with a paw, or pet swings still looking like yours? Then `/reload` and tell me: the record says what was decided for each hit |
+| 69 | Damage meter looks wrong (asked 12-02; nothing of ours changed for it since 0.1.733, no error on record; the one thing the record says: the game's meter was found switched OFF at that login and the addon switched it on) | A screenshot of the meter as it looks wrong, and say whether it is still wrong after one more `/reload` | With the screenshot I can say which piece is not dressed. A styling error is now written to the record too |
+| 68 | Cast bar gone while a spell was still being cast (0.1.808) | `/reload`, cast Wrath with the macro, press the key again during the cast | The bar stays up to the end of the cast. `/men cast` lists what was decided ("another attempt's ... kept" is the case that used to hide the bar). Still a cast with no bar? Tell me what the macro says, and `/reload` |
+| 67 | Pet hits with a paw in the combat numbers (0.1.807) | On the hunter: `/reload` once, then fight at range with the pet on your enemy | Your shots in their usual colour; the pet's swings smaller, sand-coloured, with a paw. Any shot of yours with a paw, or pet swings still looking like yours? Then `/reload` and tell me: the record says what was decided for each hit |
 | 66 | Mend Pet / Revive Pet button (0.1.805; 0.1.806: two crosses, a heart and Revive Pet while the pet is dead) | On the hunter: `/reload` with the pet out; later, let the pet die | A small pill with two green crosses left of the food pill; a click heals the pet, in a fight too. Pet dead: a red heart, a click revives; still there once the body is gone, until the pet is back. Not there at all? Then `/reload` once more and tell me, I read what the game said about the spells |
 | 65 | Breath bar clear of the target's cast bar (0.1.805) | Underwater with a casting target | The breath bar rests just above the cast bar's place, and comes back down with no target |
 | 64 | "An upgrade for" as cards (0.1.804 seen 12-01: "i like it") | When a piece with several stat changes turns up | YOUR CALL, open: the stat changes as a vertical list? Nothing changed for it yet |

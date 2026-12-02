@@ -760,9 +760,12 @@ local function tipCard(tip, k)
             if not (s.up and s.first) then return end
             local ok, l, tl, w = pcall(function() return s.first:GetLeft(), self:GetLeft(), self:GetWidth() end)
             if not ok then return end
-            for _, v in ipairs({ l, tl, w }) do
-                if type(v) ~= "number" or issecretvalue(v) then return end
-            end
+            -- (0.1.808: a tooltip not yet laid out has no left edge. The
+            -- three were looked at with ipairs over a list, which stops at
+            -- the first nil: nothing was looked at, the sum below failed,
+            -- and the whole list fell back to plain lines.)
+            local function known(v) return type(v) == "number" and not issecretvalue(v) end
+            if not (known(l) and known(tl) and known(w)) then return end
             s.holder:SetWidth(math.max(s.wide, math.floor(w - 2 * (l - tl) + 0.5)))
         end
         st.fit = function() fit(tip) end

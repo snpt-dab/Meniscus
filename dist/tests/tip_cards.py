@@ -71,7 +71,7 @@ function newTip(noMin)
   function tip:AddLine(t)
     local fs = widget("FontString", self)
     fs.text, fs.h, fs.line = t, LH, #self.lines + 1
-    function fs:GetLeft() return 10 end
+    function fs:GetLeft() return tip.laid and 10 or nil end
     self.lines[#self.lines + 1] = fs
   end
   function tip:GetLeftLine(i) return self.lines[i] end
@@ -79,9 +79,10 @@ function newTip(noMin)
   function tip:HookScript(s, f) self.hooks[s] = self.hooks[s] or {} table.insert(self.hooks[s], f) end
   function tip:fire(s) for _, f in ipairs(self.hooks[s] or {}) do f(self) end end
   function tip:ClearLines() self.lines = {} self:fire("OnTooltipCleared") end
-  function tip:GetLeft() return 0 end
+  -- (0.1.808: no edges before the first Show, as in the game)
+  function tip:GetLeft() return self.laid and 0 or nil end
   function tip:GetWidth() return tipWidth(self) end
-  function tip:Show() self:fire("OnShow") self:fire("OnSizeChanged") end
+  function tip:Show() self.laid = true self:fire("OnShow") self:fire("OnSizeChanged") end
   if not noMin then function tip:SetMinimumWidth(w) self.minW = w end end
   return tip
 end

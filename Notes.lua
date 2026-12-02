@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [808] = {
+        "Cast bar: pressing the key again while a spell is being cast no longer makes the bar vanish for the rest of the cast.",
+        "Fixed: the \"An upgrade for\" cards sometimes fell back to plain lines the first time a tooltip was shown.",
+    },
     [807] = {
         "Combat numbers: your pet's hits now get their paw, sand colour and smaller size while you and the pet are on the same enemy. Before, they were shown as your own.",
         "Combat numbers: your own shots are never shown as the pet's.",
