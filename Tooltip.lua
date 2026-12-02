@@ -240,6 +240,16 @@ local function levelOrb(tip)
     if tip:HasScript("OnTooltipCleared") then tip:HookScript("OnTooltipCleared", away) end
     return o
 end
+-- Why a player's tooltip was left as the game wrote it, and how often it
+-- was dressed (MinimalUIDB.playertip: a count per outcome, and `last` =
+-- the level line of the last one that could not be dressed; no names).
+local function tipNote(why, last)
+    if not MinimalUIDB then return end
+    local d = MinimalUIDB.playertip
+    if type(d) ~= "table" then d = {}; MinimalUIDB.playertip = d end
+    d[why] = (tonumber(d[why]) or 0) + 1
+    if last then d.last = last end
+end
 local function compactPlayer(tip, unit)
     if tip.__muiLevel then tip.__muiLevel:Hide() end
     local style = TT.db and TT.db.tipIcons or (TT.db and TT.db.icons == false and "off") or "ours"
@@ -247,7 +257,7 @@ local function compactPlayer(tip, unit)
     local okP, isPlayer = pcall(UnitIsPlayer, unit)
     if not okP or issecretvalue(isPlayer) or not isPlayer then return end
     local okL, level = pcall(UnitLevel, unit)
-    if not okL or issecretvalue(level) or type(level) ~= "number" then return end
+    if not okL or issecretvalue(level) or type(level) ~= "number" then return tipNote("level hidden or no number") end
     local race = raceMark(unit)
     local class, classWord = classMark(unit)
     local faction, factionWord = factionMark(unit)
@@ -255,25 +265,43 @@ local function compactPlayer(tip, unit)
         local r2, c2, f2 = ourMarks(unit)
         if r2 then race, class, faction = r2, c2, f2 or faction end
     end
-    if not (race and class) then return end
+    if not (race and class) then return tipNote("no emblems") end
     -- The lines the game wrote: the level line, and those that are just
     -- the class and the faction.
+    -- (0.1.820, reported with a screenshot: "not all opposing players seem
+    -- to be generating our icon-based tooltip"; the one shown read "Level
+    -- ?? Orc (Player)". The level line was looked for by the number
+    -- UnitLevel gives, "??" only where that is below zero. The tooltip's
+    -- words are the engine's, not Lua's, so the source does not say what
+    -- UnitLevel gives for a player the game writes "??" for: the line is
+    -- found by either, and the bubble says what the game WROTE. The count
+    -- in `playertip` says which it was.)
     local n = tip:NumLines()
     local levelLine, drop = nil, {}
-    local wantLevel = level > 0 and tostring(level) or "??"
+    local number = level > 0 and tostring(level) or nil
+    local unsaid, paren = false, nil
     for i = 2, n do
         local fs = _G["GameTooltipTextLeft" .. i]
         local t = fs and fs:GetText()
-        if issecretvalue(t) then return end
+        if issecretvalue(t) then return tipNote("a line hidden") end
         if type(t) == "string" and t ~= "" then
-            if not levelLine and (t:find("(", 1, true) and t:find(wantLevel, 1, true)) then
+            local open = t:find("(", 1, true)
+            if not levelLine and open and number and t:find(number, 1, true) then
                 levelLine = fs
+            elseif not levelLine and open and t:find("??", 1, true) then
+                levelLine, unsaid = fs, true
             elseif levelLine and (t == classWord or t == factionWord) then
                 drop[#drop + 1] = fs
+            elseif not levelLine and open then
+                paren = t -- (the last such line: a guild's name may hold a bracket too)
             end
         end
     end
-    if not levelLine then return end
+    if not levelLine then
+        return tipNote("no level line", "UnitLevel " .. (number or "below zero") .. "; the line: " .. tostring(paren))
+    end
+    local wantLevel = (unsaid or not number) and "??" or number
+    tipNote(not unsaid and "done" or (number and "shown ?? (UnitLevel said a number)" or "shown ?? (UnitLevel below zero)"))
     -- Room for the orb (a dark disc of its size, which it then covers),
     -- then the three emblems.
     local row = ourMark("up", 0.06, 0.06, 0.07, ORB):gsub("micro_up", "circle") .. "  " .. race .. "  " .. class
@@ -282,7 +310,7 @@ local function compactPlayer(tip, unit)
     levelLine:SetTextColor(T.text[1], T.text[2], T.text[3])
     local orb = levelOrb(tip)
     local dc
-    if level > 0 then
+    if level > 0 and not unsaid then
         local fn = _G.GetCreatureDifficultyColor or _G.GetQuestDifficultyColor
         local okD, c = pcall(fn, level)
         if okD and type(c) == "table" and c.r then dc = c end

@@ -137,6 +137,9 @@ check('the group sum of before was not used as well', ev('MinimalUIDB.grouphp ==
 check("every boss of the fight is a boss by name, whatever the fight is called", ev('MinimalUIDB.bossNames["Lady Bone"] == true and MinimalUIDB.bossNames["Lord Rot"] == true'), True)
 check('and by number', ev('MinimalUIDB.bossIDs[200] == true and MinimalUIDB.bossIDs[201] == true'), True)
 check('rank shown for it: boss', ev('B.RankOf(MinimalUIDB.bestiary[201])'), 'worldboss')
+check('a confirmed boss carries the skull in the list', ev('B.BossMark(MinimalUIDB.bestiary[201]):find("micro_skull", 1, true) ~= nil'), True)
+check('an elite that is no boss carries none', ev('B.BossMark({ n = "Some Guard", cl = "elite" })'), '')
+check('nor a rare of a boss\'s name', ev('B.BossMark({ n = "Lord Rot", cl = "rare" })'), '')
 
 # 3. Two of a kind died and the meter has one line for both: nothing learned.
 rt.execute('''fight({ "Bear", "Bear" }, { mine = 700, enemies = {

@@ -467,6 +467,12 @@ def icons():
     # thrown: a four-pointed throwing star
     st = Icon().poly([(12, 2.4), (14.2, 9.8), (21.6, 12), (14.2, 14.2), (12, 21.6), (9.8, 14.2), (2.4, 12), (9.8, 9.8)])
     I['wpn_thrown'] = st.minus(Icon().dot(12, 12, 1.5))
+    # skull: a boss, in the bestiary's list (0.1.820). Solid, with big eye
+    # sockets, a nose notch and three teeth: of four tried on a sheet this
+    # one still read as a skull at 11 pixels.
+    I['skull'] = (Icon().box(3.8, 2.4, 20.2, 17.0, rad=7.0, fill=True).box(7.6, 14.0, 16.4, 21.2, rad=1.6, fill=True)
+                  .minus(Icon().dot(8.5, 10.4, 2.9).dot(15.5, 10.4, 2.9).poly([(12, 13.8), (10.8, 16.4), (13.2, 16.4)])
+                         .line([(10.6, 18.8), (10.6, 21.6)], w=1.1).line([(13.4, 18.8), (13.4, 21.6)], w=1.1)))
     return I
 
 

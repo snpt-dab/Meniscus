@@ -1554,6 +1554,14 @@ local function rankOf(r)
     return r.cl
 end
 B.RankOf = rankOf
+-- A confirmed boss's mark in the list on the left (0.1.820, asked for: "a
+-- boss indicator (skull or something) beside the name in the list ... for
+-- confirmed bosses"): our skull (dist/icons.py), in the gold of an elite's
+-- name, after the name. Confirmed is what rankOf calls a boss: the game's
+-- own rank for it, or a boss fight of its name begun.
+local SKULL = "  |T" .. MEDIA .. "micro_skull.tga:13:13:0:0:64:64:0:64:0:64:242:194:87|t"
+local function bossMark(r) return rankOf(r) == "worldboss" and SKULL or "" end
+B.BossMark = bossMark
 
 -- The traits (0.1.592): what is true of a creature that a small picture
 -- can say, each with a tooltip. The bestiary shows them as a strip of
@@ -1573,7 +1581,7 @@ function B.Traits(id)
     elseif r.ag == 0 then add("micro_stat_melee.tga", GOLD, "Neutral", "Leaves you alone unless you attack it.") end
     local rk = rankOf(r)
     if rk == "rare" then add("micro_achievement.tga", RARE, "Rare", "A rare spawn: not often there.")
-    elseif rk == "worldboss" then add("micro_achievement.tga", ELITE, "Boss", "A boss: a fight of its own, far tougher than its level says.")
+    elseif rk == "worldboss" then add("micro_skull.tga", ELITE, "Boss", "A boss: a fight of its own, far tougher than its level says.")
     elseif rk then add("micro_achievement.tga", ELITE, RANK[rk] or "Elite", "Much tougher than its level says.") end
     if r.mana or r.uc == "MAGE" then add("micro_stat_spell.tga", BLUE, "Caster", "Has mana and casts spells.")
     elseif r.uc == "PALADIN" then add("micro_stat_spell.tga", GREY, "Fighter with spells", "Fights hand to hand, with some mana to call on.") end
@@ -2066,7 +2074,7 @@ local function listData()
                 if j == i then
                     local nl = 0
                     for _ in pairs(r.dsp or {}) do nl = nl + 1 end
-                    table.insert(d, { kind = "stat", label = r.n .. (nl > 1 and ("   |cff7d7d88" .. nl .. " forms|r") or ""),
+                    table.insert(d, { kind = "stat", label = r.n .. bossMark(r) .. (nl > 1 and ("   |cff7d7d88" .. nl .. " forms|r") or ""),
                         labelColor = color(r, id == picked), indent = 10,
                         value = levels(r) or "", color = T.textDim,
                         onClick = function() B:Pick(id) end })
@@ -2081,7 +2089,7 @@ local function listData()
                         if ids[k] == picked then has = true end
                         if (v.f or v.t) ~= (r.f or r.t) then sameType = false end
                     end
-                    table.insert(d, { kind = "stat", label = r.n .. "   |cff7d7d88" .. (j - i + 1) .. " forms|r",
+                    table.insert(d, { kind = "stat", label = r.n .. bossMark(r) .. "   |cff7d7d88" .. (j - i + 1) .. " forms|r",
                         labelColor = color(r, has and not isOpen), indent = 10, folded = not isOpen,
                         value = lo and (lo == hi and tostring(lo) or (lo .. "-" .. hi)) or "", color = T.textDim,
                         onClick = function()
