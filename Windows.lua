@@ -98,8 +98,14 @@ local function place(f, side)
     seating[f] = nil
 end
 
+-- (0.1.824) Never closed from here: hidden by addon code, the game's spells
+-- window places the action bars as ours on its way out, and they are then
+-- refused in a fight (Spellbook.lua, "left to the game"). Whatever opens
+-- beside it shares the dock with it.
+local KEEP = { PlayerSpellsFrame = true }
 local function close(f)
     local name = hooked[f]
+    if KEEP[name] and not (MinimalUIDB and MinimalUIDB.spellswinOld == true) then return false end
     if locked(f) then pending[f] = "hide" return false end
     if name == "MinimalUIBags" and ns.modules.Bags and ns.modules.Bags.Close then
         ns.modules.Bags:Close()

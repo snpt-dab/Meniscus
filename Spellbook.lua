@@ -41,6 +41,56 @@ local call = ns.Call
 local function secret(v) return issecretvalue and issecretvalue(v) end
 local function num(v) return type(v) == "number" and not secret(v) end
 
+-- ── The game's own spells window is left to the game (0.1.824) ────────────
+-- Reported 2026-12-02: "interface action failed because of an addon error",
+-- eleven times in one session: StanceBar:SetPointBase() refused in a fight,
+-- from the pet bar's own update on a change of target.
+-- Read in the game's source: its spells window (the talents, and its own
+-- spellbook) shows and hides the empty slots of the action bars as it
+-- opens and closes (PlayerSpellsFrameMixin:OnShow / OnHide ->
+-- MultiActionBar_ShowAllGrids / HideAllGrids), and that ends in the bars
+-- being placed again (ActionBarMixin:SetShowGrid -> UpdateVisibility ->
+-- EditModeManagerFrame:UpdateBottomActionBarPositions). When the window is
+-- shown or hidden BY ADDON CODE all of that runs as the addon: the bars'
+-- `showAllButtons` carried our mark in that session's scan, and each bar's
+-- `snappedToFrame`, written on the same pass, then marks every later
+-- placing as ours at the moment it is read (ClearFrameSnap, between the
+-- bar's ClearAllPoints and its SetPoint: which is exactly where the game
+-- refused). Once marked it stays marked until the interface is loaded
+-- again. So nothing here shows or hides that window any more:
+--   * the Talents pill and the talent mark click the game's own talents
+--     button through a secure button (`ns.TalentsClicker`);
+--   * the game's book, when the game opens it, is left open and ours stays
+--     shut (it used to be hidden and ours opened: `takeover`);
+--   * the micro menu's spellbook button opens OURS through a plain frame
+--     lying over it, so the game's book is not opened to begin with;
+--   * the window docks never close it (Windows.lua `KEEP`).
+-- "/men spellswin old" brings the old ways back. What happened is counted
+-- in MinimalUIDB.spellswin; MinimalUIDB.barsnap (Core.lua) says whether a
+-- placing of the bars still ran as ours, and the calls that led to it.
+local function oldWay() return MinimalUIDB ~= nil and MinimalUIDB.spellswinOld == true end
+local function note(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.spellswin
+    if type(t) ~= "table" then t = {}; MinimalUIDB.spellswin = t end
+    t[what] = (t[what] or 0) + 1
+end
+S.OldWay, S.Note = oldWay, note
+-- A secure button whose click is a click on the game's talents button (on
+-- release). Nothing where that button is missing, or in a fight.
+function ns.TalentsClicker(name, parent)
+    local mb = _G.TalentMicroButton or _G.PlayerSpellsMicroButton
+    if type(mb) ~= "table" or not mb.Click or InCombatLockdown() then return nil end
+    local ok, b = pcall(CreateFrame, "Button", name, parent, "SecureActionButtonTemplate")
+    if not ok or not b then return nil end
+    b:RegisterForClicks("AnyUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:SetAttribute("type", "click")
+    b:SetAttribute("clickbutton", mb)
+    b.target = mb
+    return b
+end
+
 -- ── Data ──────────────────────────────────────────────────────────────────
 -- Tabs: { key, label, icon, bank, first, count }
 local function tabList()
@@ -949,6 +999,28 @@ local function build()
         end)
         tal:HookScript("OnLeave", function() GameTooltip:Hide() end)
         tal:SetPoint("RIGHT", ranks, "LEFT", -6, 0)
+        -- (0.1.824) Over the pill, a secure button that clicks the game's
+        -- own talents button: see "left to the game" at the top of this
+        -- file. The pill's own click above is the old way, reached only
+        -- where this could not be made or is put aside. A child of the
+        -- pill, so it stays over it whatever the band does with levels.
+        local over = ns.TalentsClicker("MeniscusTalentsPill", tal)
+        if over then
+            over:SetAllPoints(tal)
+            over:SetScript("OnEnter", function() local f = tal:GetScript("OnEnter"); if f then f(tal) end end)
+            over:SetScript("OnLeave", function() local f = tal:GetScript("OnLeave"); if f then f(tal) end end)
+            over:SetScript("PreClick", function()
+                note("talents: the game's own button (pill)")
+                local lvl = UnitLevel("player")
+                if num(lvl) and lvl < 10 then UIErrorsFrame:AddMessage("Talents unlock at level 10.", 1, 0.82, 0) end
+            end)
+            over:SetScript("PostClick", function()
+                local f = _G.PlayerSpellsFrame
+                if f and f:IsShown() and not InCombatLockdown() then S:Close() end
+            end)
+            over:SetShown(not oldWay())
+            S.talentsOver = over
+        end
         anchor = tal
     end
 
@@ -1074,6 +1146,11 @@ local function binding()
 end
 local function takeover(toggle)
     if S.bypass or binding() then return end
+    if not oldWay() then
+        -- (0.1.824) The game opened or closed its own book: left as it is.
+        note("the game's own book: left to the game")
+        return
+    end
     local f = _G.PlayerSpellsFrame
     local wasOpen = win and win:IsShown() and S.shownAt ~= GetTime()
     if toggle and wasOpen then
@@ -1128,14 +1205,23 @@ local function hookBinding()
             f:SetPoint("TOPLEFT", ps, "TOPRIGHT", 12, 0)
         end)
     end
+    f:HookScript("OnHide", function() if S.SeatMicro then S.SeatMicro() end end)
     f:HookScript("OnShow", function()
+        -- (the micro menu's spellbook button is the game's own again meanwhile)
+        if S.SeatMicro then S.SeatMicro() end
         if InCombatLockdown() then return end
         if win and win:IsShown() then S:Close() end
         C_Timer.After(0.1, function()
             local ps = _G.PlayerSpellsFrame
             if binding() and not (ps and ps:IsShown()) then
-                local U = _G.PlayerSpellsUtil
-                if U and U.OpenToSpellBookTab then pcall(U.OpenToSpellBookTab) end
+                if not oldWay() then
+                    -- (0.1.824: not opened from here.)
+                    note("click casting: the game's book asked for")
+                    if ns.Print then ns:Print("Click Casting: open the game's spellbook with the spellbook button of the micro menu, and click a spell there.") end
+                else
+                    local U = _G.PlayerSpellsUtil
+                    if U and U.OpenToSpellBookTab then pcall(U.OpenToSpellBookTab) end
+                end
             end
         end)
         C_Timer.After(0.3, arrange)
@@ -1152,6 +1238,32 @@ local function hookMicro()
     if not b or S.hookedMicro then return end
     S.hookedMicro = true
     b:HookScript("OnClick", function() takeover(true) end)
+    -- (0.1.824) A plain frame of ours over the button: a click opens OUR
+    -- book and the game's is not opened at all (it was opened by the game
+    -- and then hidden by us, which is what must not happen). The mouse's
+    -- movement goes on to the button, so its tooltip and highlight stay.
+    -- Not there while Click Casting is being set up (that needs the game's
+    -- book), nor with the old way chosen.
+    local ok, o = pcall(CreateFrame, "Button", "MeniscusSpellbookMicro", UIParent)
+    if not ok or not o then return end
+    o:SetAllPoints(b)
+    o:SetFrameStrata(b:GetFrameStrata() or "MEDIUM")
+    o:SetFrameLevel((b:GetFrameLevel() or 1) + 5)
+    o:RegisterForClicks("AnyUp")
+    if o.SetPropagateMouseMotion then pcall(o.SetPropagateMouseMotion, o, true) end
+    o:SetScript("OnClick", function()
+        if InCombatLockdown() then
+            if ns.Print then ns:Print("In a fight the spellbook opens with its key.") end
+            return
+        end
+        note("the micro menu's button: our book")
+        S:Toggle()
+    end)
+    local function seat() o:SetShown((b:IsVisible() and not binding() and not oldWay()) and true or false) end
+    b:HookScript("OnShow", seat)
+    b:HookScript("OnHide", seat)
+    S.SeatMicro, S.microOver = seat, o
+    seat()
 end
 
 -- The spellbook key, in a fight. Our window holds secure buttons (the spell
@@ -1178,6 +1290,21 @@ local function buildToggle()
         elseif _G.ToggleSpellBook then pcall(_G.ToggleSpellBook, "spell") end
     end
     toggle:HookScript("OnClick", function()
+        if not oldWay() then
+            -- (0.1.824) The key is for OUR book; the game's window is not
+            -- touched from here, open or not.
+            if binding() then
+                note("the key while click casting is set up")
+                if ns.Print then ns:Print("Click Casting: the game's spellbook opens with the spellbook button of the micro menu.") end
+                return
+            end
+            if InCombatLockdown() then
+                if not win and ns.Print then ns:Print("The spellbook opens once this fight is over.") end
+                return
+            end
+            S:Toggle()
+            return
+        end
         if S.bypass or binding() then return blizzToggle() end
         if InCombatLockdown() then
             -- Ours was never built (a fight right at login). The game's own
@@ -1338,3 +1465,20 @@ function S:OnInit(db)
 end
 
 ns.commands.spells = function() if S.db then S:Toggle() end end
+-- /men spellswin [old | new]: who shows and hides the game's spells window
+-- (see "left to the game" at the top), and what has happened this far.
+ns.commands.spellswin = function(rest)
+    if rest == "old" then MinimalUIDB.spellswinOld = true elseif rest == "new" then MinimalUIDB.spellswinOld = nil end
+    if not InCombatLockdown() then
+        if S.talentsOver then S.talentsOver:SetShown(not oldWay()) end
+        if S.SeatMicro then S.SeatMicro() end
+        if ns.SeatTalentsMark then ns.SeatTalentsMark() end
+    end
+    ns:Print("The game's spells window: " .. (oldWay() and "shown and hidden by Meniscus, as before 0.1.824 (/men spellswin new)."
+        or "left to the game; talents open through its own button (/men spellswin old puts that aside)."))
+    for what, n in pairs(type(MinimalUIDB.spellswin) == "table" and MinimalUIDB.spellswin or {}) do ns:Print("  " .. what .. ": " .. n) end
+    local s = MinimalUIDB.barsnap
+    if type(s) == "table" then
+        ns:Print("  placings of the bars this session: " .. tostring(s.passes or 0) .. ", marked as an addon's: " .. tostring(s.marked or 0))
+    end
+end

@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [824] = {
+        "Fixed (not yet confirmed in a fight): the chat line \"Interface action failed because of an AddOn\" during fights. It came after the game's talents window had been opened or closed by Meniscus; talents now open through the game's own button.",
+        "The Talents button of the spellbook and the talent mark above the console work as before. The micro menu's spellbook button opens Meniscus's spellbook directly.",
+        "When the game opens its own spellbook (from an alert, say), it is now left open instead of being swapped for Meniscus's. /men spellswin old brings the earlier behaviour back.",
+    },
     [823] = {
         "New: a guide, the first entry at the left of the settings window (/men, or /men guide). Thirteen short topics on what the words mean and what each part of the addon does.",
         "On a guide card, a pill takes you to the settings page it speaks of, and a command shown on it can be clicked to put it in the chat box. /men guide roster (or any word) opens the topic that fits.",

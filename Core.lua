@@ -381,6 +381,58 @@ do
         C_Timer.After(5, function() note("no Edit Mode manager, or no way to ask whose a field is: nothing done") end)
     end
 end
+-- WHO PLACES THE BARS AS OURS (0.1.824, MinimalUIDB.barsnap).
+-- After every placing of the bottom bars by the game, the three fields of
+-- each bar that the placing itself reads or writes are asked whose they
+-- are. A fresh record each session (the one before under `prev`): `passes`
+-- placings, `marked` of them found a field carrying an addon's mark, and
+-- for the first six different findings `seen[what]` = when, the pass, in a
+-- fight or not, and the calls that led to that placing. The first entry
+-- names what did it. Read with Spellbook.lua, "left to the game".
+do
+    local BARS = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar", "PetActionBar",
+        "MultiBarLeft", "MultiBarRight" }
+    local KEYS = { "snappedToFrame", "isShownExternal", "showAllButtons" }
+    local parts = {}
+    local function marked()
+        local n = 0
+        for _, nm in ipairs(BARS) do
+            local b = _G[nm]
+            if type(b) == "table" then
+                for _, k in ipairs(KEYS) do
+                    local ok, clean = pcall(issecurevariable, b, k)
+                    if ok and not clean then n = n + 1; parts[n] = nm .. "." .. k end
+                end
+            end
+        end
+        if n == 0 then return nil end
+        return table.concat(parts, ", ", 1, n)
+    end
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("PLAYER_LOGIN")
+    f:SetScript("OnEvent", function()
+        local EM = _G.EditModeManagerFrame
+        if not MinimalUIDB or type(EM) ~= "table" or type(EM.UpdateBottomActionBarPositions) ~= "function"
+            or type(issecurevariable) ~= "function" then return end
+        local old = MinimalUIDB.barsnap
+        if type(old) == "table" then old.prev = nil else old = nil end
+        local rec = { v = ns.version, passes = 0, marked = 0, seen = {}, prev = old }
+        MinimalUIDB.barsnap = rec
+        local kinds = 0
+        hooksecurefunc(EM, "UpdateBottomActionBarPositions", function()
+            rec.passes = rec.passes + 1
+            if rec.marked >= 200 then return end -- (said often enough; no more words made)
+            local what = marked()
+            if not what then return end
+            rec.marked = rec.marked + 1
+            if kinds < 6 and not rec.seen[what] then
+                kinds = kinds + 1
+                rec.seen[what] = { at = date("%H:%M:%S"), pass = rec.passes, fight = InCombatLockdown() and true or false,
+                    stack = debugstack(2, 18, 0) }
+            end
+        end)
+    end)
+end
 -- WHAT OF THE GAME'S CARRIES OUR MARK (0.1.788, /men taintscan).
 -- In the record of 2026-11-29: the game refused, in fights, to re-place its
 -- totem bar (207 times, from the pet bar's own update), to show second-row

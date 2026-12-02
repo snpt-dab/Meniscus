@@ -4122,10 +4122,59 @@ local function buildTalentMark()
         tip:SetText(n == 1 and "1 talent point to spend" or (n .. " talent points to spend"), 1, 1, 1)
         tip:AddLine("Click to open your talents.", 0.7, 0.7, 0.75)
     end
+    -- (0.1.824) Talents are opened by the game's own button, clicked through
+    -- a secure button lying over the mark: opened from our code, the game's
+    -- window places the action bars as ours and they are refused in the
+    -- next fight (Spellbook.lua, "left to the game"). A secure button can't
+    -- follow the mark about in a fight, so it is not the mark's child: it
+    -- is put where the mark is, out of a fight only, twice a second while
+    -- the mark is up. The click below is the old way, reached where the
+    -- button could not be made or is put aside.
+    local over = ns.TalentsClicker and ns.TalentsClicker("MeniscusTalentsMark", UIParent)
+    local function old() return not over or (MinimalUIDB ~= nil and MinimalUIDB.spellswinOld == true) end
     chip.click = function()
-        if InCombatLockdown() then return end
+        if InCombatLockdown() or not old() then return end
         if PlayerSpellsUtil and PlayerSpellsUtil.ToggleClassTalentFrame then pcall(PlayerSpellsUtil.ToggleClassTalentFrame)
         elseif _G.ToggleTalentFrame then pcall(_G.ToggleTalentFrame) end
+    end
+    if over then
+        over:SetFrameStrata("LOW")
+        over:SetFrameLevel(40)
+        over:SetScript("OnEnter", function() local f = chip:GetScript("OnEnter"); if f then f(chip) end end)
+        over:SetScript("OnLeave", function() local f = chip:GetScript("OnLeave"); if f then f(chip) end end)
+        over:SetScript("PreClick", function()
+            local SBm = ns.modules.Spellbook
+            if SBm and SBm.Note then SBm.Note("talents: the game's own button (mark)") end
+        end)
+        over:Hide()
+        local function seat()
+            if InCombatLockdown() then return end
+            local l, b = chip:GetLeft(), chip:GetBottom()
+            if old() or not chip.on or not chip:IsVisible() or not l or not b then
+                if over:IsShown() then over:Hide() end
+                return
+            end
+            local k = chip:GetEffectiveScale() / UIParent:GetEffectiveScale()
+            if over.l ~= l or over.b ~= b or over.k ~= k or not over:IsShown() then
+                over.l, over.b, over.k = l, b, k
+                over:ClearAllPoints()
+                over:SetSize(22 * k, 22 * k)
+                over:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * k, b * k)
+                over:Show()
+            end
+        end
+        ns.SeatTalentsMark = seat
+        local tick, acc = CreateFrame("Frame", nil, chip), 0
+        tick:SetScript("OnUpdate", function(_, dt)
+            acc = acc + (dt or 0)
+            if acc < 0.5 then return end
+            acc = 0
+            seat()
+        end)
+        chip:HookScript("OnHide", seat)
+        local after = CreateFrame("Frame")
+        after:RegisterEvent("PLAYER_REGEN_ENABLED")
+        after:SetScript("OnEvent", seat)
     end
     -- The flash: the emblem's two coloured ghosts (a warm one and a cool
     -- one, as on a critical hit's number) thrown apart and drawn back into
