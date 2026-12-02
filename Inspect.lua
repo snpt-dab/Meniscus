@@ -464,11 +464,23 @@ local function refreshSnap()
         gear = {}
         for i = 1, 5 do gear[i] = gearSum[STAT_KEYS[i]] or 0 end
     end
-    if type(ch.s) == "table" then
+    -- (0.1.812: a reading taken with the character gone was all zeros,
+    -- so nothing of it is shown; its own attributes come from Alts.lua
+    -- A.BaseOf, as in the Roster tab.)
+    local seen = type(ch.hp) == "number" and ch.hp > 0
+    local own = A and A.BaseOf and A.BaseOf(ch)
+    local buff
+    if own then
+        base = { own[1], own[2], own[3], own[4], own[5] }
+        if seen and type(ch.s) == "table" and (ch.s[3] or 0) > 0 then
+            buff = {}
+            for i = 1, 5 do buff[i] = math.max(0, (ch.s[i] or 0) - base[i] - (gear and gear[i] or 0)) end
+        end
+    elseif seen and type(ch.s) == "table" and (ch.s[3] or 0) > 0 then
         base = {}
         for i = 1, 5 do base[i] = math.max(0, (ch.s[i] or 0) - (gear and gear[i] or 0)) end
     end
-    if type(ch.rs) == "table" then
+    if seen and type(ch.rs) == "table" then
         res = ch.rs
     elseif read > 0 then
         res = {}
@@ -478,12 +490,12 @@ local function refreshSnap()
     head(rows, "As last seen", "micro_character.tga")
     stat(rows, "When", A and A.Ago and A.Ago(ch.t) or nil)
     stat(rows, "Where", ch.z)
-    stat(rows, "Money", ch.m and ns.Money and ns.Money(ch.m) or nil)
+    stat(rows, "Money", seen and ch.m and ns.Money and ns.Money(ch.m) or nil)
     if ch.xp then stat(rows, "Into this level", ch.xp .. "%" .. ((ch.rx or 0) > 0 and "  (rested)" or "")) end
-    stat(rows, "Health", ch.hp)
-    if ch.mp and ch.mp > 0 then stat(rows, POWER[ch.pt or ""] or "Power", ch.mp) end
-    stat(rows, "Armor", ch.ar or ((gearSum.RESISTANCE0_NAME or 0) > 0 and string.format("%d from gear", gearSum.RESISTANCE0_NAME)) or nil)
-    if not ch.s then note(rows, "Log this character in once for the rest of its sheet") end
+    if seen then stat(rows, "Health", ch.hp) end
+    if seen and ch.mp and ch.mp > 0 then stat(rows, POWER[ch.pt or ""] or "Power", ch.mp) end
+    stat(rows, "Armor", (seen and ch.ar) or ((gearSum.RESISTANCE0_NAME or 0) > 0 and string.format("%d from gear", gearSum.RESISTANCE0_NAME)) or nil)
+    if not seen then note(rows, "Play it once for health, power and armor") end
     if type(ch.pr) == "table" and #ch.pr > 0 then
         head(rows, "Professions", "micro_profession.tga")
         for i = 1, #ch.pr, 3 do
@@ -496,7 +508,7 @@ local function refreshSnap()
     if win.card and Cm and Cm.FillOtherCard then
         if win.beast then win.beast:Hide() end
         win.card:Show()
-        Cm.FillOtherCard(win.card, "none", base, gear, rows, res, nil)
+        Cm.FillOtherCard(win.card, "none", base, gear, rows, res, buff)
     end
     -- Header.
     local sh = win.shell

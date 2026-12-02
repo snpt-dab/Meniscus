@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [812] = {
+        "Roster: every character shows its Strength, Agility, Stamina, Intellect and Spirit now, gear counted in, without being played first.",
+        "Fixed: a character's health, armor, money, professions, weapon kinds and rested state were lost every time you logged out of it (a /reload kept them). They stay now; each alt gets them back the next time you play it.",
+        "Roster: your money, level bar, rested state and place are kept up to date while you play, not only when you log in.",
+    },
     [811] = {
         "Roster, reworked: your characters are cards down the left (class emblem, level, a bar for how far into the level, blue while rested), sorted by level or by name with the two pills above them.",
         "Roster: click a character for its sheet: the Character tab's attribute tiles, graph and details on the right; in the middle its gear as slot, then piece, with Bags and Bank as grids of icons.",

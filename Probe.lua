@@ -1025,6 +1025,9 @@ do
                 or type(neg) ~= "number" or hidden(neg) then return end
             parts[i] = tostring(eff - pos - neg)
         end
+        -- (0.1.812: the roster shows these now. A character not there to
+        -- be read answers 0 for everything: that is no base.)
+        if (tonumber(parts[3]) or 0) <= 0 then return end
         MinimalUIDB.baseStats = MinimalUIDB.baseStats or {}
         local key = class .. "|" .. race
         MinimalUIDB.baseStats[key] = MinimalUIDB.baseStats[key] or {}

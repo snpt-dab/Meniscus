@@ -1913,14 +1913,19 @@ local function rosterData()
             local function stat(label, value)
                 if value ~= nil and value ~= "" then rows[#rows + 1] = { kind = "stat", label = label, value = value } end
             end
+            -- (0.1.812: figures only from a reading taken with the
+            -- character there; one taken on the way out was all zeros.)
+            local seen = plain(ch.hp) and ch.hp > 0
             stat("Last seen in", ch.z)
-            stat("Money", ch.m and ns.Money and ns.Money(ch.m) or nil)
+            stat("Money", seen and ch.m and ns.Money and ns.Money(ch.m) or nil)
             if ch.xp then stat("Into this level", ch.xp .. "%" .. ((ch.rx or 0) > 0 and "  (rested)" or "")) end
-            stat("Health", ch.hp)
-            if ch.mp and ch.mp > 0 then stat(POWER_NAME[ch.pt or ""] or "Power", ch.mp) end
-            stat("Armor", ch.ar)
-            if type(ch.s) == "table" then
-                for i = 1, 5 do stat(STAT_NAME[i], ch.s[i]) end
+            if seen then
+                stat("Health", ch.hp)
+                if ch.mp and ch.mp > 0 then stat(POWER_NAME[ch.pt or ""] or "Power", ch.mp) end
+                stat("Armor", ch.ar)
+                if type(ch.s) == "table" and plain(ch.s[3]) and ch.s[3] > 0 then
+                    for i = 1, 5 do stat(STAT_NAME[i], ch.s[i]) end
+                end
             end
             for i = 1, #rows, 2 do d[#d + 1] = { kind = "pair", a = rows[i], b = rows[i + 1] } end
             if type(ch.pr) == "table" and #ch.pr > 0 then
@@ -2847,12 +2852,28 @@ do
                 end
             end
         end
-        local base, gear, res
+        local base, gear, res, buff
         if read > 0 then
             gear = {}
             for i = 1, 5 do gear[i] = sum[STAT_KEY[i]] or 0 end
         end
-        if sheetOK(ch) and type(ch.s) == "table" and plain(ch.s[3]) and ch.s[3] > 0 then
+        -- (0.1.812, asked: "are we still sure that we can't see core
+        -- stats on a character?" We can. What is the character's own of
+        -- each attribute, before gear and buffs, is on file: from its own
+        -- last reading, or from what this account's characters of its
+        -- class and race read at that level (Alts.lua A.BaseOf). Its gear
+        -- goes on top; and where a reading of the whole sheet is on file,
+        -- whatever that had over the two (a buff) on top of that.)
+        local A = ns.Alts
+        local own = A and A.BaseOf and A.BaseOf(ch)
+        local seen = sheetOK(ch) and type(ch.s) == "table" and plain(ch.s[3]) and ch.s[3] > 0
+        if own then
+            base = { own[1], own[2], own[3], own[4], own[5] }
+            if seen then
+                buff = {}
+                for i = 1, 5 do buff[i] = math.max(0, (ch.s[i] or 0) - base[i] - (gear and gear[i] or 0)) end
+            end
+        elseif seen then
             base = {}
             for i = 1, 5 do base[i] = math.max(0, (ch.s[i] or 0) - (gear and gear[i] or 0)) end
         end
@@ -2862,7 +2883,7 @@ do
             res = {}
             for school = 2, 6 do res[school] = sum["RESISTANCE" .. school .. "_NAME"] or 0 end
         end
-        return base, gear, res
+        return base, gear, res, buff
     end
 
     -- The emblems a character gets: { file, tooltip title, tooltip line }.
@@ -3190,7 +3211,7 @@ do
     end
 
     -- ── the card's Details ──
-    local function details(e)
+    local function details(e, attrs)
         local ch, rows = e.ch, {}
         local A = ns.Alts
         local function head(title, glyph) rows[#rows + 1] = { kind = "header", text = title, glyph = glyph } end
@@ -3204,7 +3225,9 @@ do
             if plain(ch.mp) and ch.mp > 0 then stat(POWER[ch.pt or ""] or "Power", ch.mp) end
             if plain(ch.ar) then stat("Armor", ch.ar) end
         else
-            rows[#rows + 1] = { kind = "stat", wide = true, label = "Play this character once for its figures.", value = "" }
+            -- (its attributes are in the tiles above all the same, where the table has them)
+            rows[#rows + 1] = { kind = "stat", wide = true, value = "",
+                label = attrs and "Play it once for health, power and armor." or "Play this character once for its figures." }
         end
         if type(ch.pr) == "table" and #ch.pr > 0 then
             head("Professions", "micro_profession.tga")
@@ -3228,6 +3251,16 @@ do
     function C.RefreshRoster()
         if not V.rail then return end
         list = sorted()
+        -- (0.1.812: where each character's attributes come from, for the record)
+        if MinimalUIDB and ns.Alts and ns.Alts.BaseOf then
+            local own, tab, none = 0, 0, 0
+            for _, e in ipairs(list) do
+                local _, from = ns.Alts.BaseOf(e.ch)
+                if from == "own" then own = own + 1 elseif from == "table" then tab = tab + 1 else none = none + 1 end
+            end
+            MinimalUIDB.rosterbase = tostring(ns.version) .. ": attributes from its own reading " .. own
+                .. ", from the class and race table " .. tab .. ", from neither " .. none
+        end
         local seen, mine = false, nil
         for _, e in ipairs(list) do
             if e.who == pick then seen = true end
@@ -3263,8 +3296,8 @@ do
             end
         end
         showPart()
-        local base, gear, res = numbers(ch)
-        C.FillOtherCard(V.card, "none", base, gear, details(sel), res, nil)
+        local base, gear, res, buff = numbers(ch)
+        C.FillOtherCard(V.card, "none", base, gear, details(sel, base ~= nil), res, buff)
     end
 
     local function fillView(view)

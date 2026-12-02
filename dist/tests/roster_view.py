@@ -2,15 +2,25 @@
 
 The player (0.1.810, with a screenshot): "i want to rework the roster; it's
 far too busy", and in it an alt played within the hour with every figure
-at 0. Two things are run here against stand-ins:
+at 0. Then (0.1.811): "are we still sure that we can't see core stats on a
+character?" Two things are run here against stand-ins:
 
-  1. Alts.lua's snapshot: a reading taken with the character already gone
-     (the game answers a plain 0 for everything on the way out) must leave
-     the last good figures on file. The old code fails this.
+  1. Alts.lua's reader (the block "Reading this character"). The saved file
+     of a real logout showed the character gone at that moment: a plain 0
+     for every figure, no weapon skills, no professions. Such a reading
+     must write nothing but the time; what moves in play is read as it
+     changes; a list is never replaced by an empty reading; the moments
+     around leaving are written down; and a character's own attributes
+     come from its last reading or from the account's table by class, race
+     and level.
   2. Character.lua's Roster view (the block "Roster, reworked"): the rail
      and its sorting, the bar for the level, gear by slot, the emblems for
      what it can wear and hold, the bag grid, what goes to the graph card,
-     and that a record of zeros shows no false figures.
+     that a record of zeros shows no false figures, and that it shows its
+     attributes all the same where the table has them.
+  3. Alts.lua whole, wired to its events: a session from the login
+     reading through changes in play to a real logout, as the game sends
+     it.
 
     PYTHONPATH=<folder with lupa> python dist/tests/roster_view.py [addon folder]
 """
@@ -29,60 +39,186 @@ def check(what, ok, extra=''):
         fails.append(what)
         print('FAIL', what, extra)
 
-# ── 1. the snapshot ─────────────────────────────────────────────────────────
-S0 = ALTS.index('local function snapshot(fromChange)')
-S1 = ALTS.index('local snapN = 0')
-lua = L.LuaRuntime(unpack_returned_tuples=True)
-lua.execute(r'''
-function secret() return false end
+# ── 1. the reader ───────────────────────────────────────────────────────────
+S0 = ALTS.index('-- ── Reading this character')
+S1 = ALTS.index('-- ── end of reading this character')
+WORLD = r"""
+HIDDEN = {}
+function secret(v) return v == HIDDEN end
 function plainStr(v) return type(v) == "string" and v ~= "" end
 function plainNum(v) return type(v) == "number" end
 BOOK = {}
-function realmBook() return BOOK, "Me" end
+function realmBook(create) return BOOK, "Me" end
 MARKS = {}
 function mark(k, v) MARKS[k] = v end
 function kind(v) return type(v) end
-function time() return 1000 end
-GEAR_SLOTS, WEAPON_SKILL = { 16 }, {}
-A = { ReadSkills = function() return nil end }
-ns = { BestArmor = function() return 3 end }
-W = { hp = 320, mp = 150, armor = 410, money = 12345, stats = { 30, 20, 35, 25, 28 }, res = 12, zone = "Ironforge", xp = 300 }
-function UnitClass() return "Shaman", "SHAMAN" end
-function UnitLevel() return 16 end
+NOW = 1000
+function time() return NOW end
+function date() return "12-02 12:14" end
+GEAR_SLOTS, WEAPON_SKILL = { 16 }, { [4] = 54, [5] = 160, [7] = 43 }
+A = { ReadSkills = function(old) if W.skilllist then return { "Maces", 60, 80, 0 } end return nil end }
+ns = { BestArmor = function() return 3 end, version = "test" }
+MinimalUIDB = {}
+TIMERS = {}
+C_Timer = { After = function(d, f) TIMERS[#TIMERS + 1] = { d, f } end }
+function runTimers() local t = TIMERS TIMERS = {} for _, x in ipairs(t) do x[2]() end end
+function here()
+  W = { hp = 320, mp = 150, armor = 410, money = 12345, stats = { 30, 20, 35, 25, 28 }, pos = { 4, 0, 9, 1, 0 }, neg = { 0, 0, 0, 0, -2 },
+        res = 12, zone = "Ironforge", xp = 300, xpmax = 1000, rested = 250, level = 16, class = "SHAMAN", gear = true,
+        skills = { [54] = 80, [160] = 80 }, profs = { 1, 2 }, skilllist = true }
+end
+-- as the saved file of a real logout showed it: everything a plain 0, nothing listed
+function gone()
+  W = { hp = 0, mp = 0, armor = 0, money = 0, stats = { 0, 0, 0, 0, 0 }, pos = { 0, 0, 0, 0, 0 }, neg = { 0, 0, 0, 0, 0 },
+        res = 0, zone = "Ironforge", xp = 0, xpmax = 0, rested = nil, level = 0, class = "SHAMAN", gear = false,
+        skills = {}, profs = {}, skilllist = false }
+end
+here()
+MONEY_ASKED = 0
+function UnitClass() return "Shaman", W.class end
+function UnitLevel() return W.level end
+function UnitName() return "Me" end
+function GetRealmName() return "Realm" end
 function UnitFactionGroup() return "Alliance" end
-function GetInventoryItemLink() return W.hp > 0 and "|cff1eff00|Hitem:1::::::::|h[Hammer]|h|r" or nil end
+function GetInventoryItemLink() return W.gear and "|cff1eff00|Hitem:1::::::::|h[Hammer]|h|r" or nil end
 function UnitRace() return "Dwarf", "Dwarf", 3 end
 function UnitSex() return 2 end
 function UnitResistance() return 0, 0, W.res, 0 end
 function GetRealZoneText() return W.zone end
 function GetZoneText() return W.zone end
-function GetMoney() return W.money end
+function GetMoney() MONEY_ASKED = MONEY_ASKED + 1 return W.money end
 function UnitHealthMax() return W.hp end
 function UnitPowerMax() return W.mp end
 function UnitPowerType() return 0, "MANA" end
 function UnitArmor() return 0, W.armor end
 function UnitXP() return W.xp end
-function UnitXPMax() return 1000 end
-function GetXPExhaustion() return 0 end
-function UnitStat(_, i) return W.stats[i], W.stats[i] end
-''')
-lua.execute(ALTS[S0:S1] + '\nSNAP = snapshot')
-lua.execute('SNAP(false)')
-me = lua.eval('BOOK.Me')
-check('a reading with the character there: its figures are kept',
-      me.hp == 320 and me.m == 12345 and me.ar == 410 and me.s[3] == 35 and me.rs[2] == 12 and me.z == 'Ironforge',
-      (me.hp, me.m, me.ar))
-lua.execute('W.hp, W.mp, W.armor, W.money, W.stats, W.res, W.xp = 0, 0, 0, 0, { 0, 0, 0, 0, 0 }, 0, 0 SNAP(false)')
-me = lua.eval('BOOK.Me')
-check('a reading on the way out (everything a plain 0): health and power stay', me.hp == 320 and me.mp == 150, (me.hp, me.mp))
-check('... money and armour stay', me.m == 12345 and me.ar == 410, (me.m, me.ar))
-check('... the five attributes and the resistances stay', me.s[1] == 30 and me.s[3] == 35 and me.rs[2] == 12, (me.s[3], me.rs[2]))
-check('... how far into the level stays', me.xp == 30, me.xp)
+function UnitXPMax() return W.xpmax end
+function GetXPExhaustion() return W.rested end
+function UnitStat(_, i)
+  if W.stats == HIDDEN then return HIDDEN, HIDDEN, HIDDEN, HIDDEN end
+  return W.stats[i], W.stats[i], W.pos[i], W.neg[i]
+end
+C_SkillInfo = {
+  GetSkillLineInfoByID = function(id) local r = W.skills[id] return r and { rank = r, maxRank = r } or nil end,
+  GetNumSkillLines = function() local n = 0 for _ in pairs(W.skills) do n = n + 1 end return n end,
+}
+PROF = { { "Mining", 40, 75 }, { "Cooking", 12, 75 } }
+function GetProfessions() return W.profs[1], W.profs[2] end
+function GetProfessionInfo(i) local p = PROF[i] return p[1], "icon", p[2], p[3] end
+"""
+lua = L.LuaRuntime(unpack_returned_tuples=True)
+lua.execute(WORLD)
+lua.execute(ALTS[S0:S1] + '\nSNAP, GLANCE, SOON, NOTE = snapshot, glance, glanceSoon, noteLeave function AWAY(v) away = v end')
+def me(): return lua.eval('BOOK.Me')
+def wkinds(): return sorted(k for k in lua.eval('BOOK.Me.w or {}').keys())
+def profs(): return [v for v in lua.eval('BOOK.Me.pr or {}').values()]
+
+check('a reading with the character there answers true', lua.eval('SNAP(false, "login")') is True)
+check('... its figures are kept',
+      me().hp == 320 and me().m == 12345 and me().ar == 410 and me().s[3] == 35 and me().rs[2] == 12 and me().z == 'Ironforge' and me().l == 16,
+      (me().hp, me().m, me().ar))
+check('... its own attributes too: the total less what was added and taken away',
+      me().sb is not None and [me().sb[i] for i in range(1, 6)] == [26, 20, 26, 24, 30], me().sb and [me().sb[i] for i in range(1, 6)])
+check('... the weapon kinds, the professions, rested, and the race as the files spell it',
+      wkinds() == [4, 5] and profs() == ['Mining', 40, 75, 'Cooking', 12, 75] and me().rx == 250 and me().rf == 'Dwarf', (wkinds(), profs(), me().rx))
+check('... and the race number is learned for the table', lua.eval('MinimalUIDB.raceFile[3]') == 'Dwarf')
+
+# the reading a real logout takes
+lua.execute('gone() NOW = 2000 GOT = SNAP(false, "logout")')
+check('a reading on the way out (everything a plain 0) answers false', lua.eval('GOT') is False)
+check('... health and power stay', me().hp == 320 and me().mp == 150, (me().hp, me().mp))
+check('... money and armour stay', me().m == 12345 and me().ar == 410, (me().m, me().ar))
+check('... the five attributes, its own of them and the resistances stay',
+      me().s[1] == 30 and me().s[3] == 35 and me().sb[3] == 26 and me().rs[2] == 12, (me().s[3], me().sb[3], me().rs[2]))
+check('... how far into the level and the level stay', me().xp == 30 and me().l == 16, (me().xp, me().l))
+check('... the rested state stays', me().rx == 250, me().rx)
+check('... the weapon kinds stay (0.1.811 let them go)', wkinds() == [4, 5], wkinds())
+check('... the professions stay (0.1.811 let them go)', profs() == ['Mining', 40, 75, 'Cooking', 12, 75], profs())
+check('... the skill list stays', lua.eval('BOOK.Me.sk and BOOK.Me.sk[1]') == 'Maces')
+check('... what is worn stays', lua.eval('BOOK.Me.g[16]') is not None)
+check('... only the time moves: it was played until then', me().t == 2000, me().t)
 check('... and the record says why', 'not there' in str(lua.eval('MARKS.figures')), lua.eval('MARKS.figures'))
-check('... what is worn stays (an empty reading does not replace a full one)', lua.eval('BOOK.Me.g[16]') is not None)
-lua.execute('W.hp, W.mp, W.armor, W.money, W.stats, W.res, W.xp = 400, 0, 0, 0, { 31, 20, 36, 25, 28 }, 0, 0 SNAP(false)')
-me = lua.eval('BOOK.Me')
-check('there, and truly with no money, armour or power: the zeros are kept', me.hp == 400 and me.m == 0 and me.ar == 0 and me.mp == 0 and me.s[3] == 36)
+lua.execute('SAVED = BOOK BOOK = {} gone() SNAP(false, "logout") EMPTY = next(BOOK) == nil BOOK = SAVED')
+check('a character gone and not on file: no empty record is made', lua.eval('EMPTY') is True)
+
+# there, but the game has no skills or professions yet (right after login)
+lua.execute('here() W.skills, W.profs, W.skilllist, W.gear = {}, {}, false, false NOW = 3000 GOT = SNAP(false, "login")')
+check('there, the lists not ready: the reading is taken', lua.eval('GOT') is True and me().t == 3000)
+check('... an empty reading of weapon kinds does not replace the ones on file', wkinds() == [4, 5], wkinds())
+check('... nor one of professions', profs() == ['Mining', 40, 75, 'Cooking', 12, 75], profs())
+check('... nor one of the gear', lua.eval('BOOK.Me.g[16]') is not None)
+lua.execute('here() W.profs = { 2 } SNAP(false, "SKILL_LINES_CHANGED")')
+check('a profession dropped, another kept: the list follows', profs() == ['Cooking', 12, 75], profs())
+lua.execute('here() W.hp, W.mp, W.armor, W.money, W.stats, W.res, W.rested = 400, 0, 0, 0, { 31, 20, 36, 25, 28 }, 0, nil SNAP(false, "x")')
+check('there, and truly with no money, armour, power or rest: the zeros are kept',
+      me().hp == 400 and me().m == 0 and me().ar == 0 and me().mp == 0 and me().s[3] == 36 and me().rx == 0)
+
+# what moves in play
+lua.execute('here() SNAP(false, "x") W.money, W.xp, W.zone, W.level, W.skills, W.profs = 99, 500, "Loch Modan", 17, {}, {} NOW = 4000 GOT = GLANCE("money")')
+check('a look in play answers true and moves money, level bar, place, level and time',
+      lua.eval('GOT') is True and me().m == 99 and me().xp == 50 and me().z == 'Loch Modan' and me().l == 17 and me().t == 4000,
+      (me().m, me().xp, me().z, me().l, me().t))
+check('... and touches no list', wkinds() == [4, 5] and profs() == ['Mining', 40, 75, 'Cooking', 12, 75] and lua.eval('BOOK.Me.g[16]') is not None)
+lua.execute('gone() NOW = 5000 GOT = GLANCE("xp")')
+check('a look with the character gone writes nothing', lua.eval('GOT') is False and me().m == 99 and me().hp == 320 and me().t == 4000, (me().m, me().t))
+lua.execute('here() W.hp, W.stats, W.money = HIDDEN, HIDDEN, 77 NOW = 6000 GOT = GLANCE("xp")')
+check('in a fight (health and attributes hidden): it is there; money moves, the hidden ones stay',
+      lua.eval('GOT') is True and me().m == 77 and me().hp == 320 and me().s[3] == 35 and me().sb[3] == 26, (me().m, me().hp))
+lua.execute('SAVED = BOOK BOOK = {} here()')
+lua.execute(ALTS[S0:S1] + '\nGOT = glance("money") EMPTY = next(BOOK) == nil')
+lua.execute('BOOK = SAVED')
+check('a look before the first whole reading of a session writes nowhere', lua.eval('GOT') is False and lua.eval('EMPTY') is True)
+lua.execute('here() TIMERS = {} MONEY_ASKED = 0 SOON("money")')
+check('a change is read at once', lua.eval('MONEY_ASKED') == 1 and lua.eval('#TIMERS') == 1, lua.eval('MONEY_ASKED'))
+lua.execute('SOON("xp") SOON("xp") SOON("rested") W.money = 5')
+check('more changes within the few seconds wait', lua.eval('MONEY_ASKED') == 1 and lua.eval('#TIMERS') == 1 and me().m == 12345)
+lua.execute('runTimers()')
+check('... and are read once at their end', lua.eval('MONEY_ASKED') == 2 and me().m == 5 and lua.eval('#TIMERS') == 1, lua.eval('MONEY_ASKED'))
+lua.execute('runTimers()')
+check('... after which nothing is left waiting', lua.eval('MONEY_ASKED') == 2 and lua.eval('#TIMERS') == 0)
+lua.execute('AWAY(true) W.money = 6 SOON("money")')
+check('between leaving the world and entering it again, a change is not read', lua.eval('MONEY_ASKED') == 2 and me().m == 5 and lua.eval('#TIMERS') == 0,
+      (lua.eval('MONEY_ASKED'), me().m))
+lua.execute('AWAY(false) SOON("money") runTimers()')
+check('... and is again once the world is entered', me().m == 6, me().m)
+
+# what each moment around leaving could read
+lua.execute('here() NOTE("login") NOTE("camping") gone() NOTE("leaving world") NOTE("leaving world") NOTE("logout")')
+line = lua.eval('MinimalUIDB.altleave[#MinimalUIDB.altleave]')
+check('the moments around leaving: one line a session, with class and level and no name',
+      lua.eval('#MinimalUIDB.altleave') == 1 and line.startswith('12-02 12:14 test SHAMAN 16: '), line)
+check('... each moment says whether the character was there and what could be read',
+      'login there (health+ money+ level+ next+ stamina+ skills+ weapon+)' in line
+      and 'logout gone (health0 money0 level0 next0 stamina0 skills0 weapon-)' in line, line)
+check('... a moment that came twice is said once, with its count', line.count('leaving world gone') == 1 and 'x2' in line, line)
+check('... and how the looks in play fared', 'in play' in line and ' there, ' in line and line.rstrip().endswith('gone'), line)
+lua.execute('for i = 1, 20 do MinimalUIDB.altleave[#MinimalUIDB.altleave + 1] = "old " .. i end')
+lua.execute(ALTS[S0:S1] + '\nNOTE2 = noteLeave here() NOTE2("login")')
+check('twelve sessions are kept at most', lua.eval('#MinimalUIDB.altleave') == 12 and 'login there' in lua.eval('MinimalUIDB.altleave[12]'),
+      lua.eval('#MinimalUIDB.altleave'))
+
+# a character's own attributes, from its reading or from the table
+lua.execute("""
+MinimalUIDB.baseStats = { ["WARLOCK|Gnome"] = { [9] = "17,26,24,33,31", [10] = "18,26,25,34,32" }, ["ROGUE|Scourge"] = { [8] = "0,0,0,0,0" },
+                          ["HUNTER|Dwarf"] = { [12] = "27,32,33,25,27" } }
+MinimalUIDB.raceFile = { [3] = "Dwarf" }
+C_CreatureInfo = { GetRaceInfo = function(id) if id == 7 then return { raceName = "Gnome", clientFileString = "Gnome", raceID = 7 } end end }
+function base(ch) local b, from = A.BaseOf(ch) return b and table.concat({ b[1], b[2], b[3], b[4], b[5] }, ",") or nil, from end
+""")
+check('its own attributes: from its own reading first', lua.eval('{ base({ c = "WARLOCK", l = 10, ri = 7, sb = { 1, 2, 3, 4, 5 } }) }')[1] == '1,2,3,4,5'
+      and lua.eval('select(2, base({ c = "WARLOCK", l = 10, ri = 7, sb = { 1, 2, 3, 4, 5 } }))') == 'own')
+check('... else from the table for its class, race and level (the race asked of the game by its number)',
+      lua.eval('{ base({ c = "WARLOCK", l = 10, ri = 7 }) }')[1] == '18,26,25,34,32' and lua.eval('select(2, base({ c = "WARLOCK", l = 10, ri = 7 }))') == 'table')
+check('... the race by its number as learned from a character played', lua.eval('{ base({ c = "HUNTER", l = 12, ri = 3 }) }')[1] == '27,32,33,25,27')
+check('... or as the record itself spells it', lua.eval('{ base({ c = "HUNTER", l = 12, rf = "Dwarf" }) }')[1] == '27,32,33,25,27')
+lua.execute('MinimalUIDB.baseStats["DRUID|NightElf"] = { [4] = "20,26,21,25,25" } MinimalUIDB.baseStats["ROGUE|Human"] = { [8] = "9,9,9,9,9" }')
+check('... or, where nobody says, by the race\'s own name as the table spells it for that class',
+      lua.eval('{ base({ c = "DRUID", l = 4, r = "Night Elf" }) }')[1] == '20,26,21,25,25')
+check('... never another race of that class', lua.eval('(base({ c = "ROGUE", l = 8, r = "Undead" }))') is None)
+check('... a level the table has not: nothing (no guess from another level)', lua.eval('(base({ c = "WARLOCK", l = 11, ri = 7 }))') is None)
+check('... a race nobody can name: nothing', lua.eval('(base({ c = "WARLOCK", l = 10, ri = 99 }))') is None)
+check('... a line of zeros in the table is no base', lua.eval('(base({ c = "ROGUE", l = 8, rf = "Scourge" }))') is None)
+check('... a reading of zeros kept as its own is no base either', lua.eval('(base({ c = "ROGUE", l = 8, rf = "Scourge", sb = { 0, 0, 0, 0, 0 } }))') is None)
 
 # ── 2. the view ─────────────────────────────────────────────────────────────
 V0 = CHAR.index('-- ── Roster, reworked (0.1.811)')
@@ -118,6 +254,8 @@ end
 function CreateFrame(kind, name, parent) return widget(parent) end
 function text(parent) return widget(parent) end
 function plain(v) return type(v) == "number" end
+function plainNum(v) return type(v) == "number" end
+function plainStr(v) return type(v) == "string" and v ~= "" end
 function secret() return false end
 function call(f, ...) if not f then return nil end local r = { pcall(f, ...) } if r[1] then return unpack(r, 2) end end
 MEDIA, CARD, FILL = "M/", { 0.1, 0.1, 0.1, 0.9 }, { 0.06, 0.06, 0.07, 1 }
@@ -126,7 +264,7 @@ T = { border = { 0.2, 0.2, 0.2 }, text = { 0.9, 0.9, 0.9 }, textDim = { 0.6, 0.6
 win = widget()
 C = { db = {}, tab = "roster" }
 FILLED = nil
-function C.FillOtherCard(card, unit, base, gear, rows, res, buff) FILLED = { unit = unit, base = base, gear = gear, rows = rows, res = res } end
+function C.FillOtherCard(card, unit, base, gear, rows, res, buff) FILLED = { unit = unit, base = base, gear = gear, rows = rows, res = res, buff = buff } end
 STATS_FAIL = false
 function makeStatsCard(page, top) if STATS_FAIL then error("no card today") end return widget(page) end
 RAID_CLASS_COLORS = { PALADIN = { r = 0.96, g = 0.55, b = 0.73 }, ROGUE = { r = 1, g = 0.96, b = 0.41 } }
@@ -181,6 +319,7 @@ function A.Roster() local o = {} for i, e in ipairs(ROSTER) do o[i] = e end retu
 lua = L.LuaRuntime(unpack_returned_tuples=True)
 lua.execute(HEAD)
 lua.execute(ALTS[W0:W1])
+lua.execute(ALTS[ALTS.index('local function raceFileOf(ch)'):ALTS.index('-- ── end of reading this character')])
 lua.execute(CHAR[V0:V1] + '\nVIEW, ERR = C.BuildRoster(widget())')
 check('the view is made', lua.eval('VIEW') is not None, lua.eval('tostring(ERR)'))
 lua.execute('''
@@ -290,12 +429,99 @@ check('a long list scrolls to its end and no further', lua.eval('LASTROW') == 25
 lua.execute('ITEMS[999] = nil MinimalUIDB.inv["Zed-Realm"].bags[999] = 3 QUEUE = {} VV.partPills.bags.click()')
 check('a name the game has not loaded: looked at again a moment on', lua.eval('#QUEUE') == 1)
 
+# its attributes all the same, where they are on file
+lua.execute("""
+MinimalUIDB.baseStats = { ["WARLOCK|Gnome"] = { [10] = "18,26,25,34,32" } }
+C_CreatureInfo = { GetRaceInfo = function(id) if id == 7 then return { raceName = "Gnome", clientFileString = "Gnome", raceID = 7 } end end }
+ROSTER[#ROSTER + 1] = { who = "Gil", ch = { c = "WARLOCK", l = 10, r = "Gnome", ri = 7, a = 1, t = 2, hp = 0, mp = 0, ar = 0, m = 0,
+    s = { 0, 0, 0, 0, 0 }, g = { [16] = "|cff1eff00|Hitem:1::::::::|h[Hammer]|h|r" } } }
+ROSTER[#ROSTER + 1] = { who = "Kay", ch = { c = "PALADIN", l = 12, r = "Dwarf", rf = "Dwarf", ri = 3, a = 3, t = 1, hp = 654, mp = 389, ar = 1000, m = 503,
+    s = { 43, 23, 58, 28, 28 }, sb = { 36, 23, 36, 26, 28 }, g = { [16] = "|cff1eff00|Hitem:1::::::::|h[Hammer]|h|r" } } }
+C.RefreshRoster()
+function five(t) return t and table.concat({ t[1], t[2], t[3], t[4], t[5] }, ",") or nil end
+""")
+check('a record of zeros whose class, race and level are in the table: its own attributes go to the tiles',
+      lua.eval('clickCard("Gil")') is True and lua.eval('five(FILLED.base)') == '18,26,25,34,32', lua.eval('five(FILLED.base)'))
+check('... with its gear on top and nothing made up beyond', lua.eval('five(FILLED.gear)') == '2,0,4,0,0' and lua.eval('FILLED.buff') is None,
+      lua.eval('five(FILLED.gear)'))
+check('... Details asks only for what is still missing', any('Play it once for health, power and armor' in r for r in rows())
+      and not any('Health=' in r for r in rows()), rows())
+check('... and still no money shown from the zeros', lua.eval('VV.money.text') == '', lua.eval('VV.money.text'))
+check('a record read with the character there: its own attributes as read, its gear, and what the reading had over the two',
+      lua.eval('clickCard("Kay")') is True and lua.eval('five(FILLED.base)') == '36,23,36,26,28' and lua.eval('five(FILLED.gear)') == '2,0,4,0,0'
+      and lua.eval('five(FILLED.buff)') == '5,0,18,2,0', (lua.eval('five(FILLED.base)'), lua.eval('five(FILLED.buff)')))
+check('... the three add up to the sheet as it was read', lua.eval('FILLED.base[3] + FILLED.gear[3] + FILLED.buff[3]') == 58)
+check('where each character\'s attributes came from is on record', 'its own reading 1' in str(lua.eval('MinimalUIDB.rosterbase'))
+      and 'table 1' in str(lua.eval('MinimalUIDB.rosterbase')) and 'neither 3' in str(lua.eval('MinimalUIDB.rosterbase')), lua.eval('MinimalUIDB.rosterbase'))
+
 # the way back, and a view that can't be made
 lua.execute('C.db.rosterOld = true')
 check('"/men roster old" is heard', lua.eval('C.RosterOld()') is True)
 lua.execute('STATS_FAIL = true V2, E2 = C.BuildRoster(widget())')
 check('a view that fails to build: none, the reason, and nothing left filling', lua.eval('V2') is None and 'no card today' in str(lua.eval('E2'))
       and lua.eval('pcall(C.RefreshRoster)') is True)
+
+# ── 3. the whole file, wired: a session from login to a real logout ─────────
+lua = L.LuaRuntime(unpack_returned_tuples=True)
+lua.execute(WORLD)
+lua.execute(r"""
+function issecretvalue(v) return v == HIDDEN end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+HANDLER, EVENTS = nil, {}
+function CreateFrame()
+  local f = {}
+  function f:RegisterEvent(e) EVENTS[e] = true end
+  function f:SetScript(what, fn) if what == "OnEvent" then HANDLER = fn end end
+  return f
+end
+ns.commands = {}
+function ns:NewModule() return {} end
+function ns:RealmName() return "Realm" end
+C_SkillInfo.GetSkillLineInfo = function() return nil end
+function send(e) assert(EVENTS[e], e .. " is not listened for") HANDLER(nil, e) end
+-- the timers set for a given wait, run; the others stay
+function runDelay(d)
+  local t = TIMERS
+  TIMERS = {}
+  local keep = {}
+  for _, x in ipairs(t) do if x[1] == d then x[2]() else keep[#keep + 1] = x end end
+  for _, x in ipairs(TIMERS) do keep[#keep + 1] = x end
+  TIMERS = keep
+end
+function rec() return MinimalUIDB.roster and MinimalUIDB.roster.Realm and MinimalUIDB.roster.Realm.Me end
+""")
+lua.globals().SRC = ALTS
+lua.execute('assert(loadstring(SRC, "Alts.lua"))("Meniscus", ns) ns.Alts:OnInit({})')
+def rec(): return lua.eval('rec()')
+def rkinds(): return sorted(k for k in lua.eval('rec().w or {}').keys())
+def rprofs(): return [v for v in lua.eval('rec().pr or {}').values()]
+check('wired: nothing on file before the login reading', rec() is None)
+lua.execute('W.money = 1 send("PLAYER_MONEY")')
+check('wired: a change before the login reading makes no record', rec() is None)
+lua.execute('W.money = 12345 runDelay(6)')
+check('wired: the login reading puts the character on file, whole',
+      rec() is not None and rec().hp == 320 and rec().m == 12345 and rkinds() == [4, 5] and rprofs() == ['Mining', 40, 75, 'Cooking', 12, 75]
+      and rec().sb[3] == 26, rec() and (rec().hp, rec().m))
+check('wired: with the character there it is not asked for again', not any(x[1] == 10 for x in lua.eval('TIMERS').values()))
+lua.execute('runDelay(4) W.money, W.xp = 500, 900 send("PLAYER_XP_UPDATE")')
+check('wired: money and the level bar moving are read at once', rec().m == 500 and rec().xp == 90, (rec().m, rec().xp))
+lua.execute('runDelay(4) send("PLAYER_LEAVING_WORLD") W.money = 1 send("PLAYER_MONEY") runDelay(4)')
+check('wired: nothing is read once the world is left', rec().m == 500, rec().m)
+lua.execute('send("PLAYER_ENTERING_WORLD") send("PLAYER_MONEY") runDelay(4)')
+check('wired: and it is again once the world is entered', rec().m == 1, rec().m)
+lua.execute('W.gear = false send("PLAYER_EQUIPMENT_CHANGED") runDelay(1)')
+check('wired: everything taken off is believed after a change of gear', lua.eval('next(rec().g)') is None)
+lua.execute('W.gear = true send("PLAYER_EQUIPMENT_CHANGED") runDelay(1) W.money = 2 send("PLAYER_CAMPING")')
+check('wired: a logout counting down is read at once', rec().m == 2 and lua.eval('rec().g[16]') is not None, rec().m)
+lua.execute('gone() NOW = 9000 send("PLAYER_LEAVING_WORLD") send("PLAYER_MONEY") send("PLAYER_LOGOUT")')
+check('wired: a real logout leaves the record whole',
+      rec().m == 2 and rec().hp == 320 and rec().ar == 410 and rec().s[3] == 35 and rec().rx == 250 and rkinds() == [4, 5]
+      and rprofs() == ['Mining', 40, 75, 'Cooking', 12, 75] and lua.eval('rec().g[16]') is not None and rec().l == 16,
+      (rec().m, rec().hp, rkinds(), rprofs()))
+check('wired: ... and moves only the time', rec().t == 9000, rec().t)
+line = str(lua.eval('MinimalUIDB.altleave and MinimalUIDB.altleave[1]'))
+check('wired: the session\'s line tells the login, the countdown, leaving the world and the logout apart',
+      all(x in line for x in ('login there', 'camping there', 'leaving world gone', 'logout gone')) and line.index('login') < line.index('logout'), line)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -274,7 +274,188 @@ local function mark(k, v)
     db.alttrail = table.concat(parts, " | ")
 end
 local function kind(v) return v == nil and "nil" or (secret(v) and "hidden") or (v == "" and "empty") or type(v) end
-local function snapshot(fromChange)
+-- ── Reading this character ────────────────────────────────────────────────
+-- (0.1.812. Asked: "are we still sure that we can't see core stats on a
+-- character?" The saved file and its backup of 2026-12-02 settle what was
+-- only assumed in 0.1.811. The file a REAL logout wrote holds, for the
+-- character just played, a plain 0 for health, power, armour, money, every
+-- attribute and resistance and the rested state, no weapon kinds and no
+-- professions; the file a "/reload" wrote holds them all. So at
+-- PLAYER_LOGOUT of a real logout the character is already gone, and every
+-- character had been wiped on its way out since the roster began. 0.1.811's
+-- guard kept the figures and still let weapon kinds and professions go.
+-- Now:
+--   * a reading with the character gone writes NOTHING but the time
+--   * what moves while you play (money, the level bar, rested, where,
+--     health, armour, attributes) is read as it changes, so the record is
+--     a few seconds old at most when you leave
+--   * an empty reading of weapon kinds or professions never replaces a
+--     list on file
+--   * what each moment around leaving could read is written down
+--     (MinimalUIDB.altleave), so the next saved file says which moments
+--     still have the character. Leaving the world is only looked at, not
+--     read from, until that record says the character is whole then.)
+local function isThere()
+    local ok, hp = pcall(UnitHealthMax, "player")
+    if not ok or secret(hp) then return true end -- (hidden in a fight: it is there)
+    return type(hp) == "number" and hp > 0
+end
+
+-- How often each asker found the character there, and gone.
+local reads = {}
+local function count(why, there)
+    local c = reads[why]
+    if not c then c = { 0, 0 }; reads[why] = c end
+    local k = there and 1 or 2
+    c[k] = c[k] + 1
+end
+
+-- Each thing is kept only when the game gives it plainly: in a fight some
+-- of it is hidden, and the last good reading stays.
+local function keep(me, key, fn, ...)
+    local ok, v = pcall(fn, ...)
+    if ok and (plainNum(v) or plainStr(v)) then me[key] = v end
+end
+local function readRace(n) return (select(n, UnitRace("player"))) end
+local function readZone() return (GetRealZoneText and GetRealZoneText()) or GetZoneText() end
+local function readPowerKind() local _, token = UnitPowerType("player"); return token end
+local function readArmor() local _, eff = UnitArmor("player"); return eff end
+local function readXP()
+    local x, mx = UnitXP("player"), UnitXPMax("player")
+    if plainNum(x) and plainNum(mx) and mx > 0 then return math.floor(x / mx * 100 + 0.5) end
+end
+local function readRested()
+    local e = GetXPExhaustion and GetXPExhaustion()
+    if secret(e) then return nil end
+    return plainNum(e) and e or 0
+end
+
+-- What moves while you play, into the record: level, where, money, health,
+-- power, armour, how far into the level, rested, the five attributes as
+-- the sheet shows them (s) and what is the character's own of each before
+-- gear and buffs (sb: the total less the game's own count of what was
+-- added and what was taken away), the resistances. Only for a character
+-- that is there. Makes no table once the record has its own.
+local EFF, BARE, RES = {}, {}, {}
+local function figures(me)
+    local lvl = UnitLevel("player")
+    if plainNum(lvl) and lvl > 0 then me.l = lvl end
+    keep(me, "z", readZone)
+    keep(me, "m", GetMoney)
+    keep(me, "hp", UnitHealthMax, "player")
+    keep(me, "mp", UnitPowerMax, "player")
+    keep(me, "pt", readPowerKind)
+    keep(me, "ar", readArmor)
+    keep(me, "xp", readXP)
+    keep(me, "rx", readRested)
+    local full, bare = true, true
+    for i = 1, 5 do
+        local ok, _, eff, pos, neg = pcall(UnitStat, "player", i)
+        if ok and plainNum(eff) then
+            EFF[i] = eff
+            if plainNum(pos) and plainNum(neg) then BARE[i] = eff - pos - neg else bare = false end
+        else
+            full = false
+        end
+    end
+    if full and EFF[3] > 0 then
+        if type(me.s) ~= "table" then me.s = {} end
+        for i = 1, 5 do me.s[i] = EFF[i] end
+        if bare and BARE[3] > 0 then
+            if type(me.sb) ~= "table" then me.sb = {} end
+            for i = 1, 5 do me.sb[i] = BARE[i] end
+        end
+    end
+    local all = true
+    for school = 2, 6 do
+        local ok, _, _, total = pcall(UnitResistance, "player", school) -- (base, real, EFFECTIVE, bonus: the game shows the third)
+        if ok and plainNum(total) then RES[school] = total else all = false end
+    end
+    if all then
+        if type(me.rs) ~= "table" then me.rs = {} end
+        for school = 2, 6 do me.rs[school] = RES[school] end
+    end
+end
+
+-- What could be read at the moments around leaving, one line a session in
+-- MinimalUIDB.altleave (the last twelve sessions), like
+--   "12-02 12:14 0.1.812 SHAMAN 16: login there (health+ money+ ...) |
+--    camping there (...) | leaving world gone (health0 money0 ...) |
+--    logout gone (...) | in play 41 there, 0 gone"
+-- After each thing: "+" a number above 0 or a word, "0" a plain 0, "-"
+-- nothing, "?" hidden, "!" the call failed. Class and level only: no name.
+local LEAVING = { login = true, camping = true, quitting = true, ["leaving world"] = true, logout = true }
+local leaveKeys, leaveSaid, leaveN = {}, {}, {}
+local leaveAt, leaveHead
+local function sign(ok, v)
+    if not ok then return "!" end
+    if v == nil then return "-" end
+    if secret(v) then return "?" end
+    if type(v) == "number" then return v > 0 and "+" or "0" end
+    return v == "" and "0" or "+"
+end
+local function skillLines()
+    local S = _G.C_SkillInfo
+    return S and S.GetNumSkillLines and S.GetNumSkillLines() or nil
+end
+local function stateWord()
+    local okH, hp = pcall(UnitHealthMax, "player")
+    local okM, m = pcall(GetMoney)
+    local okL, lv = pcall(UnitLevel, "player")
+    local okX, mx = pcall(UnitXPMax, "player")
+    local okS, _, st = pcall(UnitStat, "player", 3)
+    local okK, nk = pcall(skillLines)
+    local okG, link = pcall(GetInventoryItemLink, "player", 16)
+    return "health" .. sign(okH, hp) .. " money" .. sign(okM, m) .. " level" .. sign(okL, lv) .. " next" .. sign(okX, mx)
+        .. " stamina" .. sign(okS, st) .. " skills" .. sign(okK, nk) .. " weapon" .. sign(okG, link)
+end
+local function noteLeave(why)
+    local db = MinimalUIDB
+    if not db then return end
+    local okW, word = pcall(stateWord)
+    if not leaveSaid[why] then leaveKeys[#leaveKeys + 1] = why end
+    leaveN[why] = (leaveN[why] or 0) + 1
+    leaveSaid[why] = why .. (isThere() and " there" or " gone") .. " (" .. (okW and word or "could not ask") .. ")"
+    if not leaveHead then
+        local _, cls = UnitClass("player")
+        local lvl = UnitLevel("player")
+        leaveHead = (date and date("%m-%d %H:%M") or "?") .. " " .. tostring(ns.version) .. " "
+            .. (plainStr(cls) and cls or "?") .. " " .. (plainNum(lvl) and tostring(lvl) or "?")
+    end
+    local parts = {}
+    for _, k in ipairs(leaveKeys) do
+        parts[#parts + 1] = leaveSaid[k] .. (leaveN[k] > 1 and (" x" .. leaveN[k]) or "")
+    end
+    local play, lost = 0, 0
+    for k, c in pairs(reads) do
+        if not LEAVING[k] then play, lost = play + c[1], lost + c[2] end
+    end
+    local log = type(db.altleave) == "table" and db.altleave or {}
+    db.altleave = log
+    if not leaveAt then
+        while #log >= 12 do table.remove(log, 1) end
+        leaveAt = #log + 1
+    end
+    log[leaveAt] = leaveHead .. ": " .. table.concat(parts, " | ") .. " | in play " .. play .. " there, " .. lost .. " gone"
+end
+
+-- This session's book and name, once a whole reading has found them (the
+-- looks in play go straight to the record: no search, nothing made).
+local myBook, myName
+-- The whole record. fromChange: it follows a change of gear (an empty
+-- reading of the gear is then believed). why: who asked, for the counts.
+-- True when it was read with the character there, false when it was gone.
+local function snapshot(fromChange, why)
+    local there = isThere()
+    count(why or "other", there)
+    if not there then
+        -- (only the time: it was played until now)
+        local book, name = realmBook(false)
+        local me = book and book[name]
+        if type(me) == "table" then me.t = time() end
+        mark("figures", "not there (health reads 0): nothing written but the time")
+        return false
+    end
     local book, name = realmBook(true)
     if not book then
         local okN, n = pcall(UnitName, "player")
@@ -284,12 +465,12 @@ local function snapshot(fromChange)
         return
     end
     mark("book", "ok")
+    mark("figures", "read")
     local me = book[name]
     if type(me) ~= "table" then me = {}; book[name] = me end
+    myBook, myName = book, name
     local _, cls = UnitClass("player")
-    local lvl = UnitLevel("player")
     if plainStr(cls) then me.c = cls end
-    if plainNum(lvl) and lvl > 0 then me.l = lvl end
     -- (0.1.707: which side it is on, "Alliance" / "Horde". Kept, not yet
     -- used: whether this game lets your characters of opposite sides send
     -- each other things is for the player to say, not for us to assume.)
@@ -314,61 +495,28 @@ local function snapshot(fromChange)
             local rank = ok and type(info) == "table" and (info.maxRank or info.rank) or nil
             if plainNum(rank) and rank > 0 then w[subID] = true; n = n + 1 end
         end
-        -- (None at all, or every one of them: the reading says nothing.)
-        if n > 0 and n < 15 then me.w = w else me.w = nil end
+        -- (None at all, or every one of them: the reading says nothing,
+        -- and since 0.1.812 the last reading that said something stays.)
+        if n > 0 and n < 15 then me.w = w end
         if MinimalUIDB then MinimalUIDB.altdiag = "weapon skills read: " .. n .. " of 15 known" end
     end
     -- (0.1.809: the whole skill list, for the Roster tab)
     local okS, sk = pcall(A.ReadSkills, me.sk)
     if okS and sk then me.sk = sk end
     mark("skills", okS and (sk and (#sk / 4) .. " lines" or "not read, the last reading kept") or tostring(sk):sub(1, 80))
-    -- (0.1.670, for the Roster tab: the rest of a character's sheet as
-    -- it stood. Each thing is kept only when the game gives it plainly:
-    -- in a fight some of it is hidden, and the last good reading stays.)
-    -- (0.1.811, seen in the Roster: an alt played within the hour with
-    -- health, armour, money and all five attributes at 0. The reading
-    -- taken at PLAYER_LOGOUT finds the character already gone, and every
-    -- figure reads a plain 0, which then replaced the good ones. A
-    -- character that is there has health: with none, no figure is kept
-    -- and the last good reading stays.)
-    local okHP, hpNow = pcall(UnitHealthMax, "player")
-    local there = not (okHP and plainNum(hpNow) and hpNow <= 0)
-    mark("figures", there and "read" or "not there (health reads 0): the last reading kept")
-    local function keep(key, fn, ...)
-        local ok, v = pcall(fn, ...)
-        if ok and plainStr(v) then me[key] = v end
-        if ok and plainNum(v) and there then me[key] = v end
+    -- (0.1.670, for the Roster tab: the rest of a character's sheet as it
+    -- stood. 0.1.672: race number and sex, to stand a model up in its
+    -- gear. 0.1.812: rf, the race as the game's files spell it, which is
+    -- how the table of base attributes is keyed.)
+    keep(me, "r", readRace, 1)
+    keep(me, "rf", readRace, 2)
+    keep(me, "ri", readRace, 3)
+    keep(me, "sx", UnitSex, "player")
+    if MinimalUIDB and plainNum(me.ri) and plainStr(me.rf) then
+        if type(MinimalUIDB.raceFile) ~= "table" then MinimalUIDB.raceFile = {} end
+        MinimalUIDB.raceFile[me.ri] = me.rf
     end
-    keep("r", function() local r = UnitRace("player"); return r end)
-    -- (0.1.672, for the full sheet of an alt: race number and sex, to
-    -- stand a model up in its gear; resistances.)
-    keep("ri", function() local _, _, id = UnitRace("player"); return id end)
-    keep("sx", UnitSex, "player")
-    do
-        local rs, all = {}, true
-        for school = 2, 6 do
-            local ok, _, _, total = pcall(UnitResistance, "player", school) -- (base, real, EFFECTIVE, bonus: the game shows the third)
-            if ok and plainNum(total) then rs[school] = total else all = false end
-        end
-        if all and there then me.rs = rs end
-    end
-    keep("z", function() return (GetRealZoneText and GetRealZoneText()) or GetZoneText() end)
-    keep("m", GetMoney)
-    keep("hp", UnitHealthMax, "player")
-    keep("mp", UnitPowerMax, "player")
-    keep("pt", function() local _, token = UnitPowerType("player"); return token end)
-    keep("ar", function() local _, eff = UnitArmor("player"); return eff end)
-    keep("xp", function()
-        local x, mx = UnitXP("player"), UnitXPMax("player")
-        if plainNum(x) and plainNum(mx) and mx > 0 then return math.floor(x / mx * 100 + 0.5) end
-    end)
-    keep("rx", function() local e = GetXPExhaustion and GetXPExhaustion(); return plainNum(e) and e or 0 end)
-    local st, full = {}, true
-    for i = 1, 5 do
-        local ok, _, eff = pcall(UnitStat, "player", i)
-        if ok and plainNum(eff) then st[i] = eff else full = false end
-    end
-    if full and there and st[3] > 0 then me.s = st end
+    figures(me)
     -- Professions and their ranks (primary, then secondary).
     if GetProfessions and GetProfessionInfo then
         local okP, a, b, arch, fish, cook, aid = pcall(GetProfessions)
@@ -376,26 +524,118 @@ local function snapshot(fromChange)
             local list = {}
             for _, idx in ipairs({ a or false, b or false, cook or false, fish or false, aid or false, arch or false }) do
                 if idx then
-                    local okI, name, _, rank, maxRank = pcall(GetProfessionInfo, idx)
-                    if okI and plainStr(name) and plainNum(rank) then
-                        list[#list + 1] = name
+                    local okI, pname, _, rank, maxRank = pcall(GetProfessionInfo, idx)
+                    if okI and plainStr(pname) and plainNum(rank) then
+                        list[#list + 1] = pname
                         list[#list + 1] = rank
                         list[#list + 1] = plainNum(maxRank) and maxRank or 0
                     end
                 end
             end
-            if #list > 0 or not fromChange then me.pr = list end
+            -- (0.1.812: a reading with none never replaces a list on
+            -- file. One taken before the game had them did, at login.)
+            if #list > 0 or type(me.pr) ~= "table" then me.pr = list end
         end
     end
     mark("snapshot", "done")
+    return true
 end
 local snapN = 0
 local function snap(fromChange, why)
     snapN = snapN + 1
-    local ok, err = pcall(snapshot, fromChange)
+    local ok, got = pcall(snapshot, fromChange, why)
     mark("calls", snapN .. " (last: " .. why .. ")")
-    if not ok then mark("failed", tostring(err):sub(1, 200)) end
+    if not ok then mark("failed", tostring(got):sub(1, 200)) return nil end
+    return got
 end
+
+-- Only what moves while you play, into the record the session's first
+-- whole reading found or made (before that one: nothing).
+local function glance(why)
+    local there = isThere()
+    count(why, there)
+    if not there then return false end
+    local me = myBook and myBook[myName]
+    if type(me) ~= "table" or not me.c then return false end
+    me.t = time()
+    figures(me)
+    return true
+end
+-- At once, then not again for a few seconds; whatever came in between is
+-- read once at the end of them. Not between leaving the world and entering
+-- it again (`away`): what the game sends while it takes the character
+-- down is not to be believed, whatever health says at that instant.
+local GLANCE_GAP = 4
+local glanceBusy, glanceAgain = false, nil
+local away = false
+local glanceSoon
+local function glanceRest()
+    glanceBusy = false
+    local again = glanceAgain
+    glanceAgain = nil
+    if again then glanceSoon(again) end
+end
+function glanceSoon(why)
+    if away then return end
+    if glanceBusy then glanceAgain = why return end
+    glanceBusy = true
+    pcall(glance, why)
+    C_Timer.After(GLANCE_GAP, glanceRest)
+end
+
+-- A character's own attributes before gear and buffs, five numbers, and
+-- where they are from: "own" (its last reading with the character there),
+-- or "table": what this account's characters of that class and race read
+-- at that level (MinimalUIDB.baseStats, written by Probe.lua as you play,
+-- first kept for the inspect window). The table is how a character not
+-- played since its figures were wiped shows its attributes all the same:
+-- on 2026-12-02 it held the very level of every character on file. Nothing
+-- of the classic game's tables is used.
+local function raceFileOf(ch)
+    if plainStr(ch.rf) then return ch.rf end
+    if not plainNum(ch.ri) then return nil end
+    local learned = MinimalUIDB and type(MinimalUIDB.raceFile) == "table" and MinimalUIDB.raceFile[ch.ri]
+    if plainStr(learned) then return learned end
+    local CI = _G.C_CreatureInfo
+    if CI and CI.GetRaceInfo then
+        local ok, info = pcall(CI.GetRaceInfo, ch.ri)
+        local f = ok and type(info) == "table" and info.clientFileString
+        if plainStr(f) then return f end
+    end
+end
+-- (Last, where none of those says: the race's own name with its spaces
+-- taken out is how the files spell most of them. Only a spelling the
+-- table really has for that class is taken.)
+local function raceFileByName(ch)
+    local all = MinimalUIDB and MinimalUIDB.baseStats
+    if type(all) ~= "table" or not plainStr(ch.r) or not plainStr(ch.c) then return nil end
+    local want = (ch.r:gsub("[%s%-']", "")):lower()
+    for key in pairs(all) do
+        local cls, race = tostring(key):match("^(.-)|(.+)$")
+        if cls == ch.c and race:lower() == want then return race end
+    end
+end
+function A.BaseOf(ch)
+    if type(ch) ~= "table" then return nil end
+    local sb = ch.sb
+    if type(sb) == "table" and plainNum(sb[1]) and plainNum(sb[2]) and plainNum(sb[3]) and plainNum(sb[4])
+        and plainNum(sb[5]) and sb[3] > 0 then
+        return sb, "own"
+    end
+    local all = MinimalUIDB and MinimalUIDB.baseStats
+    local race = raceFileOf(ch) or raceFileByName(ch)
+    if type(all) ~= "table" or not race or not plainStr(ch.c) or not plainNum(ch.l) then return nil end
+    local t = all[ch.c .. "|" .. race]
+    local line = type(t) == "table" and t[ch.l]
+    if type(line) ~= "string" then return nil end
+    local out, n = {}, 0
+    for v in line:gmatch("[^,]+") do
+        n = n + 1
+        out[n] = tonumber(v)
+    end
+    if n == 5 and out[1] and out[2] and out[3] and out[4] and out[5] and out[3] > 0 then return out, "table" end
+end
+-- ── end of reading this character ─────────────────────────────────────────
 
 -- A recipe that makes gear, as the professions window reads it.
 function ns.RecordCraft(prof, name, item, list)
@@ -713,7 +953,7 @@ function A.Roster()
 end
 -- Read this character now (the Roster tab asks when it is opened, so that
 -- your own line is of this minute).
-function A.ReadNow() pcall(snapshot, false) end
+function A.ReadNow() pcall(snapshot, false, "roster tab") end
 
 -- "3 days ago", for how old a character's last reading is.
 function A.Ago(t)
@@ -822,21 +1062,43 @@ function A:OnInit(db)
     A.on = true
     C_Timer.After(9, function() pcall(measureFigure, 0) end)
     mark("started", date and date("%H:%M:%S") or "yes")
+    -- (0.1.812: what moves while you play is read as it changes, and the
+    -- moments around leaving are looked at; see "Reading this character".)
+    local GLANCE = { PLAYER_MONEY = "money", PLAYER_XP_UPDATE = "xp", UPDATE_EXHAUSTION = "rested",
+                     PLAYER_UPDATE_RESTING = "rested", ZONE_CHANGED_NEW_AREA = "zone", PLAYER_REGEN_ENABLED = "fight over" }
+    local LEAVE = { PLAYER_CAMPING = "camping", PLAYER_QUITING = "quitting", PLAYER_LEAVING_WORLD = "leaving world" }
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "GET_ITEM_INFO_RECEIVED",
                          "PLAYER_LOGOUT" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
+    for e in pairs(GLANCE) do pcall(ev.RegisterEvent, ev, e) end
+    for e in pairs(LEAVE) do pcall(ev.RegisterEvent, ev, e) end
+    pcall(ev.RegisterEvent, ev, "PLAYER_ENTERING_WORLD")
     local snapQueued = false
     ev:SetScript("OnEvent", function(_, e)
-        if e == "PLAYER_LOGOUT" then
-            snap(false, "logout")
-        elseif e == "GET_ITEM_INFO_RECEIVED" then
+        if e == "GET_ITEM_INFO_RECEIVED" then
             if waiting then
                 waiting = false
                 if mine and mine.pending then mine = nil end
                 fire()
             end
+        elseif GLANCE[e] then
+            glanceSoon(GLANCE[e])
+        elseif e == "PLAYER_ENTERING_WORLD" then
+            away = false
+        elseif e == "PLAYER_LOGOUT" then
+            -- (a "/reload" comes through here with the character there,
+            -- a real logout with it gone: the reading tells them apart)
+            snap(false, "logout")
+            pcall(noteLeave, "logout")
+        elseif LEAVE[e] then
+            -- (At once: there may be no later. You stand in the world
+            -- while a logout counts down, so that is read; leaving the
+            -- world is only looked at, and nothing is read from then
+            -- until the world is entered again.)
+            if e == "PLAYER_LEAVING_WORLD" then away = true else pcall(glance, LEAVE[e]) end
+            pcall(noteLeave, LEAVE[e])
         elseif not snapQueued then
             snapQueued = true
             local change = e == "PLAYER_EQUIPMENT_CHANGED"
@@ -849,9 +1111,14 @@ function A:OnInit(db)
             end)
         end
     end)
-    C_Timer.After(6, function() snap(false, "login") end)
-    -- (And once more, in case the first came before the game had a name.)
-    C_Timer.After(20, function() if not (MinimalUIDB and MinimalUIDB.roster) then snap(false, "second try") end end)
+    -- (Asked again every ten seconds, six times at most, while the game
+    -- has no name yet or the character is not there to be read.)
+    local function loginRead(n)
+        local got = snap(false, "login")
+        pcall(noteLeave, "login")
+        if got ~= true and n < 6 then C_Timer.After(10, function() loginRead(n + 1) end) end
+    end
+    C_Timer.After(6, function() loginRead(1) end)
 end
 
 -- /men alts: who is on file, and when each was last read.
@@ -861,7 +1128,7 @@ ns.commands.alts = function(rest)
         local _, realm = ident()
         if db and db.roster and realm then db.roster[realm] = nil end
         forget(true)
-        pcall(snapshot, false)
+        pcall(snapshot, false, "forget")
         ns:Print("Alts: the characters on file for this realm were cleared. Each one is read again when you next play it.")
         return
     end
