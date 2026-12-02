@@ -13,7 +13,7 @@ local MEDIA = "Interface/AddOns/Meniscus/Media/"
 local CIRCLE = "Interface/CharacterFrame/TempPortraitAlphaMask"
 local roundedRect = ns.RoundedRect
 
-local W, H = 660, 470
+local W, H = 660, 500 -- (470 until 0.1.823: the Guide entry and its hairline took a row and a bit)
 local SIDE_W = 176
 local PAD = 18
 local CONTENT_X = SIDE_W + 20
@@ -1066,6 +1066,8 @@ end
 -- if it still exists: pages have been renamed).
 local function homePage()
     local key = MinimalUIDB.panelPage
+    -- (No page ever picked: a new install opens on the guide.)
+    if (key == nil or key == "guide") and pageFrames.guide then return "guide" end
     for _, pg in ipairs(PAGES) do if pg.key == key then return key end end
     return PAGES[1].key
 end
@@ -1245,6 +1247,296 @@ local function buildPage(parent, page)
     return view
 end
 
+-- ── The guide (0.1.823) ───────────────────────────────────────────────────
+-- Asked for: "a tutorial page for the addon to explain terms, functionality,
+-- features, etc, to be part of /men". What it SAYS is in Guide.lua
+-- (`ns.GUIDE`); this is the page: the first entry of the sidebar, set apart
+-- from the settings pages. A dropdown picks the topic (the player's rule: a
+-- choice among ways is a dropdown), and the topic's cards scroll under it.
+-- A card may carry an emblem, a command (a click puts it in the chat box,
+-- as far as the first thing left to fill in) and a pill that opens the
+-- settings page it speaks of. A topic marked `list` is one card of terms.
+-- The cards are a pool, filled again for each topic: their heights come
+-- from the wrapped words and are measured at every fill, since the typeface
+-- can be changed in the settings.
+local GUIDE_BODY = { 0.80, 0.80, 0.84, 1 }
+local PAGE_TITLE = {}
+for _, pg in ipairs(PAGES) do PAGE_TITLE[pg.key] = pg.title end
+
+-- What of a command goes in the chat box: up to the first thing the player
+-- has to fill in or choose ("/men bug <what went wrong>" gives "/men bug ",
+-- "/men bags combined | separate" gives "/men bags ").
+local function typed(c)
+    local cut = c:find("[<%[]")
+    if cut then return c:sub(1, cut - 1) end
+    local bar = c:find(" | ", 1, true)
+    if bar then return (c:sub(1, bar - 1):gsub("%S+$", "")) end
+    return c
+end
+ns.GuideTyped = typed
+
+-- The topic a typed word means: its key, a word of its title, or a word of
+-- one of its cards' titles ("/men guide roster").
+local function guideTopic(word)
+    local g = ns.GUIDE
+    word = ((word or ""):gsub("^%s+", ""):gsub("%s+$", "")):lower()
+    if type(g) ~= "table" or word == "" then return nil end
+    for i, tp in ipairs(g) do if tp.key == word then return i end end
+    for i, tp in ipairs(g) do if tp.title:lower():find(word, 1, true) then return i end end
+    -- (a topic that explains before a list of terms: "roster" means Your
+    -- characters, not its line among the words)
+    for pass = 1, 2 do
+        for i, tp in ipairs(g) do
+            if (tp.list and 2 or 1) == pass then
+                for _, cd in ipairs(tp.cards) do
+                    if cd[1]:lower():find(word, 1, true) then return i end
+                end
+            end
+        end
+    end
+    return nil
+end
+ns.GuideTopic = guideTopic
+
+local function buildGuide(view)
+    local viewH = H - PAD * 2 - 34 - 16
+    view:SetSize(CONTENT_W + 10, viewH)
+    local topics = ns.GUIDE
+    local INNER = CONTENT_W - 24
+
+    -- Guide.lua is a new file: after an update taken with /reload alone the
+    -- game has not read it yet.
+    if type(topics) ~= "table" or #topics == 0 then
+        local c = CreateFrame("Frame", nil, view)
+        c:SetPoint("TOPLEFT", view, "TOPLEFT", 0, 0)
+        c:SetSize(CONTENT_W, 78)
+        roundedRect(c, -6, 0, 12, unpack(CARD))
+        local t = text(c, 12, true)
+        t:SetPoint("TOPLEFT", 12, -11)
+        t:SetText("One restart needed")
+        local b = text(c, 11, false, GUIDE_BODY)
+        b:SetPoint("TOPLEFT", 12, -32)
+        b:SetWidth(INNER)
+        b:SetJustifyH("LEFT")
+        b:SetWordWrap(true)
+        b:SetText("The guide came with an update that added a file, and the game reads a new file only when it starts. Quit the game and start it again; reloading the interface is not enough.")
+        return
+    end
+
+    local BAR = 32
+    local clipH = viewH - BAR
+    local clip = CreateFrame("Frame", nil, view)
+    clip:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -BAR)
+    clip:SetSize(CONTENT_W + 10, clipH)
+    clip:SetClipsChildren(true)
+    local f = CreateFrame("Frame", nil, clip)
+    f:SetSize(CONTENT_W, clipH)
+    local thumb = clip:CreateTexture(nil, "OVERLAY")
+    thumb:SetWidth(3)
+    thumb:SetColorTexture(T.textDim[1], T.textDim[2], T.textDim[3], 0.55)
+    local offset, over, total = 0, 0, 0
+    local function place()
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, offset)
+        thumb:SetShown(over > 0)
+        if over > 0 then
+            local th = math.max(24, clipH * clipH / total)
+            thumb:SetHeight(th)
+            thumb:ClearAllPoints()
+            thumb:SetPoint("TOPRIGHT", clip, "TOPRIGHT", -1, -(clipH - th) * (offset / over))
+        end
+    end
+    clip:EnableMouseWheel(true)
+    clip:SetScript("OnMouseWheel", function(_, d)
+        closeMenu()
+        offset = math.max(0, math.min(over, offset - d * 40))
+        place()
+    end)
+
+    local function wrapped(fs, w)
+        fs:SetWidth(w)
+        fs:SetJustifyH("LEFT")
+        fs:SetJustifyV("TOP")
+        fs:SetWordWrap(true)
+        fs:SetSpacing(2)
+    end
+    local function tall(fs) return math.max(12, math.ceil(fs:GetStringHeight() or 12)) end
+
+    -- A card: emblem and title, the words, and under them the command (left)
+    -- and the way to the settings page (right).
+    local cards = {}
+    local function card(i)
+        local c = cards[i]
+        if c then return c end
+        c = CreateFrame("Frame", nil, f)
+        c:SetWidth(CONTENT_W)
+        roundedRect(c, -6, 0, 12, unpack(CARD))
+        c.icon = c:CreateTexture(nil, "ARTWORK")
+        c.icon:SetSize(16, 16)
+        c.icon:SetPoint("TOPLEFT", 12, -10)
+        c.icon:SetVertexColor(unpack(T.accent))
+        c.title = text(c, 12, true)
+        c.body = text(c, 11, false, GUIDE_BODY)
+        c.body:SetPoint("TOPLEFT", 12, -32)
+        wrapped(c.body, INNER)
+        local k = CreateFrame("Button", nil, c)
+        k:SetHeight(18)
+        roundedRect(k, -5, 0, 9, 0.065, 0.065, 0.075, 1)
+        k.fs = text(k, 10, false, T.textDim)
+        k.fs:SetPoint("LEFT", 9, 0)
+        k:SetScript("OnEnter", function(self) self.fs:SetTextColor(unpack(T.text)) end)
+        k:SetScript("OnLeave", function(self) self.fs:SetTextColor(unpack(T.textDim)) end)
+        k:SetScript("OnClick", function(self)
+            local open = ChatFrameUtil and ChatFrameUtil.OpenChat or ChatFrame_OpenChat
+            if open and self.say then pcall(open, self.say) end
+        end)
+        c.cmd = k
+        c.link = ns.Pill(c, "", function(self)
+            if self.page then showPage(self.page) end
+        end, { h = 18, font = 10, pad = 20 })
+        cards[i] = c
+        return c
+    end
+
+    -- A list topic: one card, a term and what it means on each line.
+    local TERM_W = 86
+    local listCard
+    local rows = {}
+    local function row(i)
+        local r = rows[i]
+        if r then return r end
+        if not listCard then
+            listCard = CreateFrame("Frame", nil, f)
+            listCard:SetWidth(CONTENT_W)
+            listCard:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+            roundedRect(listCard, -6, 0, 12, unpack(CARD))
+        end
+        r = {}
+        r.term = text(listCard, 11, true)
+        r.def = text(listCard, 11, false, GUIDE_BODY)
+        wrapped(r.def, INNER - TERM_W)
+        r.line = listCard:CreateTexture(nil, "ARTWORK")
+        r.line:SetColorTexture(T.border[1], T.border[2], T.border[3], 0.6)
+        r.line:SetHeight(1)
+        rows[i] = r
+        return r
+    end
+
+    local cur = 1
+    local dd, count, nextPill
+    local function fill()
+        local tp = topics[cur]
+        for _, c in ipairs(cards) do c:Hide() end
+        if listCard then listCard:Hide() end
+        local y = 0
+        if tp.list then
+            local ry = -5
+            for i, cd in ipairs(tp.cards) do
+                local r = row(i)
+                r.term:ClearAllPoints()
+                r.term:SetPoint("TOPLEFT", listCard, "TOPLEFT", 12, ry - 7)
+                r.term:SetText(cd[1])
+                r.def:ClearAllPoints()
+                r.def:SetPoint("TOPLEFT", listCard, "TOPLEFT", 12 + TERM_W, ry - 7)
+                r.def:SetText(cd[2])
+                local h = tall(r.def) + 14
+                r.line:ClearAllPoints()
+                r.line:SetPoint("TOPLEFT", listCard, "TOPLEFT", 12, ry - h)
+                r.line:SetPoint("TOPRIGHT", listCard, "TOPRIGHT", -12, ry - h)
+                r.term:Show()
+                r.def:Show()
+                r.line:SetShown(i < #tp.cards)
+                r.y, r.h = ry, h
+                ry = ry - h
+            end
+            for i = #tp.cards + 1, #rows do
+                rows[i].term:Hide()
+                rows[i].def:Hide()
+                rows[i].line:Hide()
+            end
+            listCard:SetHeight(-ry + 5)
+            listCard:Show()
+            y = ry - 5 - 8
+        else
+            for i, cd in ipairs(tp.cards) do
+                local c = card(i)
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", f, "TOPLEFT", 0, y)
+                c.icon:SetShown(cd.icon ~= nil)
+                if cd.icon then c.icon:SetTexture(MEDIA .. cd.icon .. ".tga") end
+                c.title:ClearAllPoints()
+                c.title:SetPoint("LEFT", c, "TOPLEFT", cd.icon and 34 or 12, -18)
+                c.title:SetText(cd[1])
+                c.body:SetText(cd[2])
+                local h = 32 + tall(c.body)
+                local where = cd.page and PAGE_TITLE[cd.page]
+                if cd.cmd then
+                    c.cmd.fs:SetText(cd.cmd)
+                    c.cmd:SetWidth((c.cmd.fs:GetStringWidth() or 0) + 18)
+                    c.cmd.say = typed(cd.cmd)
+                    c.cmd:ClearAllPoints()
+                    c.cmd:SetPoint("TOPLEFT", c, "TOPLEFT", 12, -(h + 8))
+                end
+                c.cmd:SetShown(cd.cmd ~= nil)
+                if where then
+                    c.link.page = cd.page
+                    c.link:SetLabel("Settings: " .. where)
+                    c.link:ClearAllPoints()
+                    c.link:SetPoint("TOPRIGHT", c, "TOPRIGHT", -12, -(h + 8))
+                end
+                c.link:SetShown(where ~= nil)
+                if cd.cmd or where then h = h + 8 + 18 end
+                h = h + 11
+                c.h = h
+                c:SetHeight(h)
+                c:Show()
+                y = y - h - 8
+            end
+        end
+        local nx = topics[cur + 1]
+        if nx then
+            nextPill:SetLabel("Next: " .. nx.title)
+            nextPill:ClearAllPoints()
+            nextPill:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, y - 2)
+            y = y - 2 - 22 - 6
+        end
+        nextPill:SetShown(nx ~= nil)
+        total = -y
+        f:SetHeight(math.max(total, clipH))
+        over = math.max(0, total - clipH)
+        offset = 0
+        place()
+        count:SetText(cur .. " of " .. #topics)
+        dd:Refresh()
+    end
+
+    local function show(key)
+        closeMenu()
+        cur = 1
+        for i, tp in ipairs(topics) do if tp.key == key then cur = i end end
+        MinimalUIDB.guideTopic = topics[cur].key
+        fill()
+    end
+
+    local OPTS = {}
+    for i, tp in ipairs(topics) do OPTS[i] = { key = tp.key, label = tp.title } end
+    dd = ns.Dropdown(view, {
+        options = function() return OPTS end,
+        get = function() return topics[cur].key end,
+        set = show,
+        h = 22, font = 11, minW = 190, menuW = 220,
+    })
+    dd:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -2)
+    count = text(view, 10, false, T.textDim)
+    count:SetPoint("RIGHT", view, "TOPRIGHT", -12, -13)
+    nextPill = ns.Pill(f, "", function() show(topics[cur + 1] and topics[cur + 1].key) end, { h = 22, font = 11, pad = 24 })
+
+    view.Topic = show
+    view.guide = { cards = cards, rows = rows, clip = clip, content = f, dropdown = dd, count = count, next = nextPill,
+        cur = function() return cur end, extent = function() return total, clipH, over, offset end }
+    view:SetScript("OnShow", function() show(MinimalUIDB.guideTopic) end)
+end
+
 local function build()
     local p = CreateFrame("Frame", "MinimalUIPanel", UIParent)
     p:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -1282,13 +1574,43 @@ local function build()
     dot:SetTexture(MEDIA .. "rounded.tga")
     dot:SetVertexColor(unpack(T.accent))
 
+    -- The guide: first, and set apart from the settings pages by a hairline.
+    -- Built under pcall into a frame made here: the settings must open
+    -- whatever happens in it (`MinimalUIDB.guidefail` says what did).
+    local GUIDE_ROOM = 0
+    do
+        local view = CreateFrame("Frame", nil, p)
+        view:SetPoint("TOPLEFT", p, "TOPLEFT", CONTENT_X, -PAD - 34)
+        view:Hide()
+        local ok, err = pcall(buildGuide, view)
+        MinimalUIDB.guidefail = (not ok) and tostring(err) or nil
+        if ok then
+            local b = pill(side, SIDE_W - 24, "Guide")
+            b.key = "guide"
+            b.dim = true
+            b.text:ClearAllPoints()
+            b.text:SetPoint("LEFT", 14, 0)
+            b:SetPoint("TOPLEFT", side, "TOPLEFT", 12, -PAD - 34)
+            b:SetScript("OnClick", function(self) showPage(self.key) end)
+            b:Repaint()
+            table.insert(navButtons, b)
+            pageFrames.guide = view
+            local rule = side:CreateTexture(nil, "ARTWORK")
+            rule:SetColorTexture(T.border[1], T.border[2], T.border[3], 0.9)
+            rule:SetHeight(1)
+            rule:SetPoint("TOPLEFT", side, "TOPLEFT", 16, -PAD - 34 - 24 - 5)
+            rule:SetPoint("TOPRIGHT", side, "TOPRIGHT", -16, -PAD - 34 - 24 - 5)
+            GUIDE_ROOM = 35
+        end
+    end
+
     for i, page in ipairs(PAGES) do
         local b = pill(side, SIDE_W - 24, page.title)
         b.key = page.key
         b.dim = true
         b.text:ClearAllPoints()
         b.text:SetPoint("LEFT", 14, 0)
-        b:SetPoint("TOPLEFT", side, "TOPLEFT", 12, -PAD - 34 - (i - 1) * 27)
+        b:SetPoint("TOPLEFT", side, "TOPLEFT", 12, -PAD - 34 - GUIDE_ROOM - (i - 1) * 27)
         b:SetScript("OnClick", function(self) showPage(self.key) end)
         b:Repaint()
         table.insert(navButtons, b)
@@ -1397,6 +1719,7 @@ function ns:RefreshPanel()
     for _, pg in ipairs(PAGES) do
         if pageFrames[pg.key] and pageFrames[pg.key]:IsShown() then panel.pageTitle:SetText(pg.title) end
     end
+    if pageFrames.guide and pageFrames.guide:IsShown() then panel.pageTitle:SetText("Guide") end
     local u = UF()
     panel.unlock.text:SetText(u and u.unlocked and "Lock frames" or "Unlock frames")
     panel.unlock.on = u and u.unlocked or false
@@ -1415,6 +1738,25 @@ function ns:TogglePanel(show)
     panel = panel or build()
     if show == nil then show = not panel:IsShown() end
     panel:SetShown(show)
+end
+
+-- /men guide [topic]: the settings window on its guide page, at the topic a
+-- word names (its key, a word of its title or of one of its cards' titles).
+ns.commands.guide = function(rest)
+    local i = guideTopic(rest)
+    if i then MinimalUIDB.guideTopic = ns.GUIDE[i].key end
+    MinimalUIDB.panelPage = "guide"
+    ns:TogglePanel(true)
+    showPage(homePage()) -- (the window was open already: its OnShow did not run)
+    local g = pageFrames.guide
+    if g and g.Topic then g.Topic(MinimalUIDB.guideTopic) end
+    if not g then
+        ns:Print("The guide could not be built: " .. tostring(MinimalUIDB.guidefail))
+    elseif not i and (rest or ""):find("%S") and ns.GUIDE then
+        local keys = {}
+        for n, tp in ipairs(ns.GUIDE) do keys[n] = tp.key end
+        ns:Print("No guide topic for that word. Topics: " .. table.concat(keys, ", "))
+    end
 end
 
 -- Minimap addon compartment (see AddonCompartmentFunc in the TOC).
@@ -1447,6 +1789,7 @@ end)
 ns.commands.help = function()
     local lines = {
         "/men  open the settings panel",
+        "/men guide [topic]  the guide: what the words mean and what each part does (a word picks the topic: /men guide roster)",
         "/men unlock | lock | reset  move frames / restore positions",
         "/men party attach | detach | test",
         "/men blizz  toggle Blizzard unit frames",

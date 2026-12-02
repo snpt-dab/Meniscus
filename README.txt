@@ -1,4 +1,4 @@
-Meniscus 0.1.822 (alpha) - a clean, dark, minimal UI for WoW: Forever
+Meniscus 0.1.823 (alpha) - a clean, dark, minimal UI for WoW: Forever
 
 INSTALL
 1. Close the game.
@@ -26,6 +26,7 @@ the default one is fine. Three game settings do matter:
 
 USING IT
 /men            open the settings panel (every part can be switched off)
+/men guide      the guide: what the words mean and what each part does
 /men errors     show any errors the addon has caught
 /reload         reload the UI after changing a setting that asks for it
 

@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [823] = {
+        "New: a guide, the first entry at the left of the settings window (/men, or /men guide). Thirteen short topics on what the words mean and what each part of the addon does.",
+        "On a guide card, a pill takes you to the settings page it speaks of, and a command shown on it can be clicked to put it in the chat box. /men guide roster (or any word) opens the topic that fits.",
+        "The guide needs the game restarted once after this update; reloading the interface is not enough. The settings window is a little taller.",
+    },
     [822] = {
         "Recast rings (seals and the like): Fixed a ring in the middle of the screen hopping to the right before travelling home when you cast the spell again. With two rings in the middle, the one that stays now slides to its new place.",
     },
