@@ -2,13 +2,14 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-03, version 0.1.835.
+Last updated: 2026-12-03, version 0.1.836.
 
 ## Needs you, in game
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
 | 75 | Conjuring on the food row, healthstones and mana gems on the potion row (0.1.814; asked 12-02). Tried only against stand-ins: the spells' names on this game are taken to begin "Conjure ..." and "Create Healthstone" | `/reload` on a mage: the mug by the map. On a warlock: the flask. With a healthstone or a made gem in the bags: the flask on anyone | Mage: water and food in the bags first, then Conjure Food / Conjure Water (highest rank) at the end; a mana gem among the potions and its spell at the end. Warlock: Create Healthstone at the end, the stone itself first once made. If a spell is missing I read `flydiag` in the saved file |
+| 97 | Food and drink disc: the mug one pixel up and one pixel right (0.1.836; you, with a screenshot: "could be centered better as well"). Measured on the screenshot: the mug's weight was about 1.5 px left of the disc's middle (the handle is on the right, so its box was centred but the mug itself was not) and under 1 px low. Left alone, measured the same way in their pictures: the flask is 0.5 to 0.8 px low; the professions mark is within 0.7 px | `/reload`, look at the mug, and at the flask above it | Mug centred now? Does the flask now look low next to it? |
 | 96 | Hearthstone disc: the swirl one pixel up (0.1.834; you: "up like 1px") and one pixel left (0.1.835; offered, you: "Yes, one left"). Measured in the picture: the swirl sat about 1.3 px low and about 0.8 px to the right at this size | `/reload`, look at the disc | Centred now? If not, which way and by how much |
 | 95 | The light across a skill-up pill in the loot feed (0.1.833; you: "Yes, fix those"). By reading, its window was the pill's whole rectangle, so it could show in the corners outside the round ends. It now uses the same three windows as the Quick Buff pill, just inside the ring, and is timed by the pill's own age (before, a pill waiting behind others ran its light before it was on screen). Tested against a stand-in; NOT seen in game | `/reload`, then anything that raises a skill (a craft, a weapon swing): watch the pill by the map | Does the light cross once, left to right, inside the pill and over its icon and words? Anything odd at the round ends? |
 | 94 | The light across the Quick Buff pill (0.1.832; you, with a screenshot: "some clipping happening on the left and right when the 'shine' sweep happens"). It was seen through one rectangular window, so it stopped at a straight line just inside each round end. Now three windows that together are the pill's shape (two round caps and the band). Tested against a stand-in; NOT seen in game | `/reload`, wait for a Quick Buff pill and watch the light cross it a few times | Does the light fill the round ends? Any thin line, brighter or darker, where a round end meets the flat middle (about half the pill's height in from each end)? |

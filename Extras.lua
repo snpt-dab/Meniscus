@@ -3772,7 +3772,8 @@ end
 -- one up), label (for /men perf). For spells instead of things in your
 -- bags: spells(out) fills the list, in order. For spells AFTER the things
 -- in your bags (0.1.814): extra(out). side = -1 puts the disc on the map's
--- left and opens its row leftward.
+-- left and opens its row leftward. nudge = { right, up }: the glyph's place
+-- off the disc's middle, in units.
 local function buildFlyout(spec)
     local S = 24
     local anchor = CreateFrame("Button", spec.name, UIParent, "SecureHandlerClickTemplate")
@@ -3792,7 +3793,9 @@ local function buildFlyout(spec)
     fill:SetVertexColor(0.06, 0.06, 0.07, 1)
     local glyph = anchor:CreateTexture(nil, "ARTWORK")
     glyph:SetSize(17, 17)
-    glyph:SetPoint("CENTER")
+    -- (spec.nudge: where a picture's drawing does not sit in the middle of
+    -- its square. Half a unit is one pixel on the player's screen.)
+    glyph:SetPoint("CENTER", spec.nudge and spec.nudge[1] or 0, spec.nudge and spec.nudge[2] or 0)
     glyph:SetTexture(MEDIA .. spec.glyph)
     glyph:SetVertexColor(T.text[1], T.text[2], T.text[3], 1)
 
@@ -4854,6 +4857,13 @@ function EX:OnInit(db)
     if db.food ~= false then
         local ok, err = pcall(buildFlyout, { name = "MeniscusFood", row = "MeniscusFoodRow", btn = "MeniscusFoodItem",
             glyph = "micro_mug.tga", title = "Food and drink", is = isFood, rank = foodRank,
+            -- (Asked 12-03: "could be centered better". Measured on the
+            -- screenshot and in the picture: the mug's box is in the middle
+            -- but its handle is on the right, so its weight lies 0.5 to 0.7
+            -- of a unit LEFT, and all of it 0.3 to 0.4 low. The other discs,
+            -- measured the same day and left: the flask 0.3 to 0.4 low; the
+            -- professions mark within 0.35 either way.)
+            nudge = { 0.5, 0.5 },
             extra = function(out) DISC.spells("food", out) end,
             slot = 0, side = -1, label = "food row" })
         if not ok and MinimalUIDB then MinimalUIDB.foodErr = tostring(err) end
