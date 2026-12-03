@@ -339,7 +339,7 @@ local function buildPrimary(i)
     c.unlearn:SetScript("OnClick", function(self)
         local p = c.prof
         if not p or not p.skillLine then return end
-        StaticPopup_Show("MINIMALUI_UNLEARN_PROFESSION", p.name, nil, p.skillLine)
+        StaticPopup_Show("MINIMALUI_UNLEARN_PROFESSION", p.name, nil, { line = p.skillLine, name = p.name })
     end)
     c.empty = text(c, 11, false, T.textDim)
     c.empty:SetPoint("LEFT", c.box, "RIGHT", 12, 0)
@@ -558,15 +558,77 @@ local function hookBlizz()
     end)
 end
 
+-- ── Unlearning a profession ───────────────────────────────────────────────
+-- (0.1.829, reported: "unlearning skills doesn't seem to work. i tried
+-- twice and reloaded". The dialog called a global AbandonSkill, which this
+-- game does not have, through the helper that says nothing when there is
+-- nothing to call. The game's own dialog (Blizzard_StaticPopup_Game,
+-- Mainline/GameDialogDefs.lua, UNLEARN_SKILL) calls
+-- C_SkillInfo.AbandonSkill(skillLine); so does this now. Never the old
+-- global as a second try: where a game has one, it takes a place in the
+-- list of skills, not a skill line, and would unlearn something else.
+-- It SAYS when it could not, and looks two seconds later whether the
+-- profession is still there. MinimalUIDB.unlearn: the last six tries.)
+local function stillLearned(skillLine)
+    local list = { call(GetProfessions) }
+    for k = 1, 10 do
+        if list[k] then
+            local _, _, _, _, _, _, line = call(GetProfessionInfo, list[k])
+            if num(line) and line == skillLine then return true end
+        end
+    end
+    return false
+end
+local function unlearnNote(name, what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.unlearn
+    if type(t) ~= "table" then t = {}; MinimalUIDB.unlearn = t end
+    t[#t + 1] = (date and date("%m-%d %H:%M:%S ") or "") .. tostring(name) .. ": " .. what
+    while #t > 6 do table.remove(t, 1) end
+end
+function PB.Unlearn(skillLine, name)
+    name = str(name) or "that profession"
+    if not num(skillLine) then
+        ns:Print("Could not unlearn " .. name .. ": the game did not say which skill it is.")
+        unlearnNote(name, "no skill line")
+        return false
+    end
+    local fn = C_SkillInfo and C_SkillInfo.AbandonSkill
+    if type(fn) ~= "function" then
+        ns:Print("Could not unlearn " .. name .. ": this game has no call for it that Meniscus knows.")
+        unlearnNote(name, "no C_SkillInfo.AbandonSkill")
+        return false
+    end
+    local ok, err = pcall(fn, skillLine)
+    if not ok then
+        ns:Print("Could not unlearn " .. name .. ": the game refused.")
+        unlearnNote(name, "error: " .. tostring(err):sub(1, 160))
+        return false
+    end
+    unlearnNote(name, "asked, skill line " .. skillLine)
+    C_Timer.After(2, function()
+        if stillLearned(skillLine) then
+            ns:Print(name .. " is still learned: the game did not take the unlearning.")
+            unlearnNote(name, "still learned two seconds later")
+        else
+            unlearnNote(name, "gone")
+        end
+        PB:Refresh()
+    end)
+    return true
+end
+PB.UNLEARN_DIALOG = {
+    text = "Unlearn %s?\nYou'll lose all skill and recipes in it.",
+    button1 = "Unlearn", button2 = CANCEL or "Cancel",
+    OnAccept = function(_, d) if type(d) == "table" then PB.Unlearn(d.line, d.name) end end,
+    timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
+}
+-- ── end of unlearning
+
 function PB:OnInit(db)
     self.db = db
     if not InCombatLockdown() then build() end -- secure pills: make them now
-    StaticPopupDialogs["MINIMALUI_UNLEARN_PROFESSION"] = {
-        text = "Unlearn %s?\nYou'll lose all skill and recipes in it.",
-        button1 = "Unlearn", button2 = CANCEL or "Cancel",
-        OnAccept = function(_, skillLine) call(_G.AbandonSkill, skillLine) end,
-        timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true,
-    }
+    StaticPopupDialogs["MINIMALUI_UNLEARN_PROFESSION"] = PB.UNLEARN_DIALOG
     if _G.ToggleProfessionsBook then
         hooksecurefunc("ToggleProfessionsBook", function()
             local now = GetTime()
