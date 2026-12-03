@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [834] = {
+        "The hearthstone disc's swirl sits one pixel higher.",
+    },
     [833] = {
         "The light that crosses a skill-up pill in the loot feed keeps inside the pill's round ends, as on the Quick Buff pill. It also waits for its own pill when several go up in a row. Not yet confirmed in game.",
     },
