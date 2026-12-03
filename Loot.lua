@@ -385,6 +385,25 @@ end
 -- name, and a dim count. It opens out of its icon (a dot that widens into
 -- the pill), drifts up, and closes back to the dot as it fades.
 local OPEN, CLOSE = 0.28, 0.45
+-- ── The light across a skill's pill ───────────────────────────────────────
+-- Once the pill has opened: the light comes up off its left end, crosses it
+-- in 0.8 s and goes out off its right end. By the pill's OWN age, so a pill
+-- waiting its turn behind others shows its light when it shows itself.
+-- Returns the light's middle (from the pill's left end) and its brightness;
+-- nothing while it is out.
+local LIGHT_W, LIGHT_A = 46, 0.55
+function L.SkillLight(t, full)
+    local s = t - OPEN
+    if s < 0 or s >= 1.15 then return nil end
+    local x0, x1 = -(LIGHT_W / 2 + 7), full + LIGHT_W / 2 + 7
+    if s < 0.15 then return x0, LIGHT_A * s / 0.15 end
+    if s < 0.95 then
+        local k = (s - 0.15) / 0.8
+        return x0 + (x1 - x0) * k * k * (3 - 2 * k), LIGHT_A
+    end
+    return x1, LIGHT_A * (1.15 - s) / 0.2
+end
+-- ── end of the light across a skill's pill ────────────────────────────────
 local function floatTick(_, dt)
     local any = false
     for i = 1, #floats do
@@ -409,6 +428,7 @@ local function floatTick(_, dt)
                 -- A steady climb: every line moves at the same speed, so
                 -- the distance between two of them never changes.
                 f:SetPoint(f.anchor or "CENTER", UIParent, "BOTTOMLEFT", f.x, f.y + f.rise * k)
+                if f.lightOn then f.light(L.SkillLight(t, f.full)) end
             else
                 any = true
             end
@@ -444,23 +464,9 @@ local function floatLine()
     f.count = text(inner, 10, false, T.textDim)
     f.count:SetPoint("LEFT", f.text, "RIGHT", 6, 0)
     -- A soft light that crosses the pill once, for the rarer kinds (a
-    -- skill going up). On the clipped child, so it stays inside the pill.
-    local sheen = inner:CreateTexture(nil, "OVERLAY")
-    sheen:SetTexture(MEDIA .. "spot.tga")
-    sheen:SetBlendMode("ADD")
-    sheen:SetSize(46, PILL_H * 2.4)
-    sheen:SetPoint("CENTER", inner, "LEFT", -30, 0)
-    sheen:SetAlpha(0)
-    local ag = sheen:CreateAnimationGroup()
-    local fadeIn = ag:CreateAnimation("Alpha")
-    fadeIn:SetFromAlpha(0); fadeIn:SetToAlpha(0.55); fadeIn:SetDuration(0.15); fadeIn:SetStartDelay(OPEN); fadeIn:SetOrder(1)
-    local move = ag:CreateAnimation("Translation")
-    move:SetDuration(0.8); move:SetSmoothing("IN_OUT"); move:SetOrder(2)
-    local fadeOut = ag:CreateAnimation("Alpha")
-    fadeOut:SetFromAlpha(0.55); fadeOut:SetToAlpha(0); fadeOut:SetDuration(0.2); fadeOut:SetOrder(3)
-    ag:SetScript("OnPlay", function() sheen:SetAlpha(0) end)
-    ag:SetScript("OnFinished", function() sheen:SetAlpha(0) end)
-    f.sheen, f.sheenMove = ag, move
+    -- skill going up): over the icon and the words, and seen only inside the
+    -- pill's ring (ns.PillLight; floatTick places it by the pill's age).
+    f.light = ns.PillLight(f, PILL_H, 1, f:GetFrameLevel() + 2, LIGHT_W, PILL_H * 2.4)
     floats[#floats + 1] = f
     return f
 end
@@ -473,7 +479,8 @@ local function floatPill(tex, label, tr, tg, tb, note, rr, rg, rb, fr, fg, fb)
     f.icon:SetTexture(tex)
     f.icon:SetVertexColor(1, 1, 1, 1)
     f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    f.sheen:Stop()
+    f.lightOn = nil
+    f.light(nil)
     f.text:SetText(label)
     f.text:SetTextColor(tr, tg, tb)
     local hasNote = type(note) == "string" and note ~= ""
@@ -635,9 +642,7 @@ local function floatSkill(msg)
         f.icon:SetVertexColor(r, g, b, 1)
     end
     f.count:SetTextColor(r, g, b)
-    f.skill = true
-    f.sheenMove:SetOffset(f.full + 60, 0)
-    f.sheen:Play()
+    f.lightOn = true
 end
 
 -- Experience gained: a pill on the right rail, with skill-ups (the rail

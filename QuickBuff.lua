@@ -495,67 +495,19 @@ end
 
 -- ── The light that crosses the pill ───────────────────────────────────────
 -- A soft bar of light sweeping left to right every few seconds, as on the
--- skill-up pills, under the text. It is drawn three times, each seen through
--- its own window: the left cap (the outer half of a circle), the flat band
--- and the right cap, which together are the pill's own shape, a little inside
--- its rim. (One window, a rectangle, cut the light off straight inside each
--- round end and let it out past the corners: reported on 0.1.831.) Clipped
--- textures go on a CHILD of the clipping frame (CLAUDE.md, Clipping).
+-- skill-up pills, under the text, and seen only inside the pill, a little
+-- inside its rim (ns.PillLight, Theme.lua: one rectangular window cut it off
+-- straight inside each round end, reported on 0.1.831).
 -- Returns the function that places the light for a time.
 local SHEEN_EVERY, SHEEN_TIME, SHEEN_W, SHEEN_IN = 4.2, 1.9, 130, 2
 local function pillShine(btn, level)
-    local d = H - SHEEN_IN * 2
-    local lights = {}
-    local function window(cap)
-        local clip = CreateFrame("Frame", nil, btn)
-        clip:SetFrameLevel(level)
-        clip:SetClipsChildren(true)
-        if cap == "LEFT" then
-            clip:SetSize(d / 2, d)
-            clip:SetPoint("LEFT", btn, "LEFT", SHEEN_IN, 0)
-        elseif cap == "RIGHT" then
-            clip:SetSize(d / 2, d)
-            clip:SetPoint("RIGHT", btn, "RIGHT", -SHEEN_IN, 0)
-        else
-            clip:SetPoint("TOPLEFT", btn, "TOPLEFT", H / 2, -SHEEN_IN)
-            clip:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -H / 2, SHEEN_IN)
-        end
-        local inner = CreateFrame("Frame", nil, clip)
-        inner:SetAllPoints(btn)
-        inner:SetFrameLevel(level) -- (under the text, which is one level up)
-        local tx = inner:CreateTexture(nil, "ARTWORK")
-        tx:SetTexture(MEDIA .. "spot.tga")
-        tx:SetBlendMode("ADD")
-        tx:SetSize(SHEEN_W, H * 3)
-        tx:SetAlpha(0)
-        if cap then
-            local m = inner:CreateMaskTexture()
-            m:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-            m:SetSize(d, d)
-            m:SetPoint(cap, btn, cap, cap == "LEFT" and SHEEN_IN or -SHEEN_IN, 0)
-            tx:AddMaskTexture(m)
-        end
-        lights[#lights + 1] = tx
-    end
-    window("LEFT") window(nil) window("RIGHT")
-    local lit = false
+    local place = ns.PillLight(btn, H, SHEEN_IN, level, SHEEN_W, H * 3)
     return function(time)
         local k = (time % SHEEN_EVERY) / SHEEN_TIME
-        if k >= 1 then
-            if lit then lit = false for i = 1, #lights do lights[i]:SetAlpha(0) end end
-            return
-        end
+        if k >= 1 then place(nil) return end
         local e = k * k * (3 - 2 * k)
         -- from wholly off the left end to wholly off the right one
-        local x = -(SHEEN_W / 2 + 5) + (btn:GetWidth() + SHEEN_W + 10) * e
-        local a = 0.85 * math.sin(k * math.pi)
-        lit = true
-        for i = 1, #lights do
-            local tx = lights[i]
-            tx:ClearAllPoints()
-            tx:SetPoint("CENTER", btn, "LEFT", x, 0)
-            tx:SetAlpha(a)
-        end
+        place(-(SHEEN_W / 2 + 5) + (btn:GetWidth() + SHEEN_W + 10) * e, 0.85 * math.sin(k * math.pi))
     end
 end
 -- ── end of the light that crosses the pill ────────────────────────────────

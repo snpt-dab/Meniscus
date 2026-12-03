@@ -286,6 +286,71 @@ function ns.RoundedRect(f, sub, inset, radius, r, g, b, a, layer)
     end
 end
 
+-- ── A light seen only inside a pill ───────────────────────────────────────
+-- A soft bar of light (spot.tga, added) that can cross a round-ended pill
+-- and be seen only inside it. It is drawn three times, each through its own
+-- window: the left cap (the outer half of a circle), the flat band and the
+-- right cap, which together are the pill's shape, `inset` inside the host's
+-- edge. (One rectangular window cuts the light off straight inside each
+-- round end, or lets it out past the round ends' corners: 0.1.832.) Clipped
+-- textures go on a CHILD of the clipping frame (CLAUDE.md, Clipping). All of
+-- it hangs on the host, so it follows the host's width.
+--   host: the pill's frame, `h` high; level: the frame level to draw at;
+--   wide, tall: the light's own size.
+-- Returns place(x, a): the light's middle, x from the pill's left end, at
+-- brightness a; nil or 0 for a puts it out.
+function ns.PillLight(host, h, inset, level, wide, tall)
+    local d = h - inset * 2
+    local lights = {}
+    local function window(cap)
+        local clip = CreateFrame("Frame", nil, host)
+        clip:SetFrameLevel(level)
+        clip:SetClipsChildren(true)
+        if cap == "LEFT" then
+            clip:SetSize(d / 2, d)
+            clip:SetPoint("LEFT", host, "LEFT", inset, 0)
+        elseif cap == "RIGHT" then
+            clip:SetSize(d / 2, d)
+            clip:SetPoint("RIGHT", host, "RIGHT", -inset, 0)
+        else
+            clip:SetPoint("TOPLEFT", host, "TOPLEFT", h / 2, -inset)
+            clip:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -h / 2, inset)
+        end
+        local inner = CreateFrame("Frame", nil, clip)
+        inner:SetAllPoints(host)
+        inner:SetFrameLevel(level) -- (not one above: the caller chose the level)
+        local tx = inner:CreateTexture(nil, "ARTWORK")
+        tx:SetTexture("Interface/AddOns/Meniscus/Media/spot.tga")
+        tx:SetBlendMode("ADD")
+        tx:SetSize(wide, tall)
+        tx:SetAlpha(0)
+        if cap then
+            local m = inner:CreateMaskTexture()
+            m:SetTexture("Interface/CharacterFrame/TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetSize(d, d)
+            m:SetPoint(cap, host, cap, cap == "LEFT" and inset or -inset, 0)
+            tx:AddMaskTexture(m)
+        end
+        lights[#lights + 1] = tx
+    end
+    window("LEFT") window(nil) window("RIGHT")
+    local lit = false
+    return function(x, a)
+        if not (x and a and a > 0) then
+            if lit then lit = false for i = 1, #lights do lights[i]:SetAlpha(0) end end
+            return
+        end
+        lit = true
+        for i = 1, #lights do
+            local tx = lights[i]
+            tx:ClearAllPoints()
+            tx:SetPoint("CENTER", host, "LEFT", x, 0)
+            tx:SetAlpha(a)
+        end
+    end
+end
+-- ── end of a light seen only inside a pill ────────────────────────────────
+
 -- ── Color tweens ──────────────────────────────────────────────────────────
 -- Hover / press feedback eases between colors instead of snapping:
 -- ease-out cubic, ~120ms in, ~180ms out, ~40ms on press. One shared driver,
