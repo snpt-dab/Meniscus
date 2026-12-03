@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [838] = {
+        "Fixed: opening the bank closed your bags if they were already open. They stay open now. Not yet confirmed in game.",
+        "Bags you had open before going to the bank also stay open when you leave it. Bags the bank opened for you still close with it.",
+    },
     [837] = {
         "The potion disc's flask sits one pixel higher, to match the mug below it.",
     },

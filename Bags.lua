@@ -1254,14 +1254,40 @@ function B:Open()
     return true
 end
 
-function B:Close()
+-- Who closes the bags, and a hold on it (0.1.838). Reported: "when i open
+-- my bank at a banker, if my bags are open, the bank panel opens but it
+-- closes my bags". Every close says why: "hand" (the X, the bag key: the
+-- default), "game toggle" / "game close" (the game's own bag functions,
+-- hooked below), "window" (Windows.lua: Escape, or the game closing its
+-- windows), "bank" (the bank going, for bags it opened). B:Hold(seconds):
+-- for that long only a "hand" or "bank" close is taken (Bank.lua, as the
+-- bank opens). What was closed or refused is kept, the last twelve, in
+-- MinimalUIDB.bagclose: READ IT FIRST if the bags close unasked again.
+local function closeNote(why, what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.bagclose
+    if type(t) ~= "table" then t = {} MinimalUIDB.bagclose = t end
+    t[#t + 1] = date("%H:%M:%S") .. " " .. why .. (what and (": " .. what) or "")
+    while #t > 12 do table.remove(t, 1) end
+end
+B.CloseNote = closeNote
+function B:Hold(seconds) self.holdUntil = GetTime() + (seconds or 0.5) end
+
+function B:Close(why)
+    why = why or "hand"
     if not win or not win:IsShown() then return end
+    if why ~= "hand" and why ~= "bank" and (self.holdUntil or 0) > GetTime() then
+        closeNote(why, "refused, the bank had just opened")
+        return
+    end
     if InCombatLockdown() then pending.hide = true; return end
+    self.closedAt, self.closedWhy = GetTime(), why
+    if why == "game toggle" or why == "game close" then closeNote(why, "closed") end
     win:Hide()
 end
 
 function B:Toggle()
-    if win and win:IsShown() then self:Close() else self:Open() end
+    if win and win:IsShown() then self:Close("hand") else self:Open() end
 end
 
 -- ── Taking over Blizzard's bags ───────────────────────────────────────────
@@ -1303,16 +1329,42 @@ end
 
 local function openedThisFrame() return B.shownAt == GetTime() end
 
+-- The game's bag functions call one another: its OpenAllBags (a bank, a
+-- vendor, the mail opening) goes OpenBackpack -> ToggleBackpack -> ToggleBag
+-- when its own backpack is not up, which with ours it never is; and its
+-- ToggleAllBags goes the other way, through OpenBackpack. Our hooks run
+-- after each of them, the innermost first, so the LAST one to speak is the
+-- call the game really made. So (0.1.838): what a toggle wants closed is
+-- closed a moment later, and not at all if an "open" spoke after it. Before,
+-- the inner toggle closed ours at once and the outer open put them back: a
+-- close and an open at every bank, vendor and mailbox.
+local askSeq, openSeq = 0, 0
+local function askedOpen()
+    askSeq = askSeq + 1
+    openSeq = askSeq
+    B:Open()
+end
+local function askedClose(why)
+    askSeq = askSeq + 1
+    local mine = askSeq
+    C_Timer.After(0, function()
+        if openSeq > mine then return end
+        B:Close(why)
+    end)
+end
+
 local function toggleHook()
     if blizzShownAt == GetTime() then
-        -- Blizzard opened its bags for this key press: close ours if it was
-        -- already open, otherwise it just opened (keep it).
-        if wasOpenBefore then B:Close() end
-        blizzShownAt = nil
+        -- Blizzard opened its bags in this call: close ours if it was
+        -- already open, otherwise it just opened (keep it). (Not forgotten
+        -- until the frame is over: the toggles inside one call each come by
+        -- here, and a later one took ours, opened a moment before, for
+        -- "open before".)
+        if wasOpenBefore then askedClose("game toggle") end
         return
     end
     if not win or not win:IsShown() then B:Open()
-    elseif not openedThisFrame() then B:Close() end
+    elseif not openedThisFrame() then askedClose("game toggle") end
 end
 
 -- Vendor or bank open: right-click sells / deposits instead of using
@@ -1618,7 +1670,7 @@ function B:OnInit(db)
         if _G[fn] then hooksecurefunc(fn, toggleHook) end
     end
     for _, fn in ipairs({ "OpenAllBags", "OpenBackpack", "OpenBag" }) do
-        if _G[fn] then hooksecurefunc(fn, function() B:Open() end) end
+        if _G[fn] then hooksecurefunc(fn, askedOpen) end
     end
     for _, fn in ipairs({ "CloseAllBags", "CloseBackpack" }) do
         if _G[fn] then
@@ -1631,13 +1683,23 @@ function B:OnInit(db)
             -- the game counts Escape as used. If that stand-in closed
             -- something on this press, this close is dropped (one Escape,
             -- one window); so is it if the bags were opened since.
-            hooksecurefunc(fn, function()
+            -- (0.1.838) Asked for the bank's own frame, as the bank goes:
+            -- Bank.lua sees to the bags, which go with the bank only if it
+            -- was the bank that opened them. The game closes "its" bags
+            -- inside that call (CloseBackpack, hooked too): dropped as well.
+            hooksecurefunc(fn, function(frame)
                 if hidingBlizzard or openedThisFrame() then return end
+                local BKm = ns.modules.Bank
+                if frame and frame == _G.BankFrame and BKm and BKm.db then
+                    B.keepAt = GetTime()
+                    return
+                end
                 local at = GetTime()
                 C_Timer.After(0, function()
                     if (ns.EscClosedAt or -1) >= at then return end
                     if (B.shownAt or -1) >= at then return end
-                    B:Close()
+                    if B.keepAt == at then return end
+                    B:Close("game close")
                 end)
             end)
         end

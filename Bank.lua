@@ -669,7 +669,7 @@ local function build()
         if BK.openedBags then
             BK.openedBags = false
             local Bg = ns.modules.Bags
-            if Bg and Bg.Close then pcall(Bg.Close, Bg) end
+            if Bg and Bg.Close then pcall(Bg.Close, Bg, "bank") end
         end
         BK.showBlizz = false
         unlift()
@@ -940,6 +940,34 @@ local function reveal(gen)
     if UIFrameFadeIn then UIFrameFadeIn(win, 0.12, win:GetAlpha(), 1) else win:SetAlpha(1) end
 end
 
+-- ── The bags and the bank ─────────────────────────────────────────────────
+-- Your bags come up with the bank (0.1.600), and go away with it again if
+-- it was the bank that opened them. (Not in a fight: the bag window can't
+-- be shown then.) Bags that were open already STAY open (0.1.838, reported:
+-- "if my bags are open, the bank panel opens but it closes my bags"): for
+-- half a second from here the bags take no close but one by hand, and bags
+-- that something other than a hand closed in the half second before are put
+-- back, and count as yours, not the bank's. What happened is noted with the
+-- bags' own record (MinimalUIDB.bagclose).
+function BK.BagsOnOpen()
+    local Bg = ns.modules.Bags
+    BK.openedBags = false
+    if not (Bg and Bg.Open) then return end
+    if Bg.Hold then Bg:Hold(0.5) end
+    local bagWin = _G.MinimalUIBags
+    if bagWin and bagWin:IsShown() then
+        if Bg.CloseNote then Bg.CloseNote("bank opened", "the bags were open") end
+        return
+    end
+    local taken = Bg.closedAt and Bg.closedWhy ~= "hand" and GetTime() - Bg.closedAt < 0.5
+    local ok, shown = pcall(Bg.Open, Bg)
+    BK.openedBags = ok and shown == true and not taken
+    if Bg.CloseNote then
+        Bg.CloseNote("bank opened", taken and ("the bags had just been closed (" .. tostring(Bg.closedWhy) .. "): put back") or "the bags were closed: opened with it")
+    end
+end
+-- ── end of the bags and the bank ──────────────────────────────────────────
+
 local function open()
     if not win then build() end
     win.shell:SetUnit("npc")
@@ -950,17 +978,7 @@ local function open()
     if fresh then
         win:SetAlpha(0)
         win:Show()
-        -- Your bags come up with the bank (0.1.600), and go away with it
-        -- again if it was the bank that opened them. (Not in a fight: the
-        -- bag window can't be shown then.)
-        local Bg = ns.modules.Bags
-        local bagWin = _G.MinimalUIBags
-        if Bg and Bg.Open and not (bagWin and bagWin:IsShown()) then
-            local ok, shown = pcall(Bg.Open, Bg)
-            BK.openedBags = ok and shown == true
-        else
-            BK.openedBags = false
-        end
+        BK.BagsOnOpen()
     end
     BK:Refresh()
     -- After Blizzard's frame has laid itself out.

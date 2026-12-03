@@ -108,7 +108,7 @@ local function close(f)
     if KEEP[name] and not (MinimalUIDB and MinimalUIDB.spellswinOld == true) then return false end
     if locked(f) then pending[f] = "hide" return false end
     if name == "MinimalUIBags" and ns.modules.Bags and ns.modules.Bags.Close then
-        ns.modules.Bags:Close()
+        ns.modules.Bags:Close("window")
     elseif not isOurs(name) and HideUIPanel and not InCombatLockdown() then
         HideUIPanel(f)
         if f:IsShown() then f:Hide() end
