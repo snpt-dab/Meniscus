@@ -41,7 +41,11 @@ ITEM_DELTA_DESCRIPTION = "If you replace this item, the following stat changes w
 SECRET = {}
 function issecretvalue(v) return v == SECRET end
 TT = { db = {} }
-ns = {}
+ns = { commands = {} }
+PRINTS = {}
+function ns:Print(s) PRINTS[#PRINTS + 1] = s end
+MinimalUIDB = {}
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 local MARK = { armor = "shield", strength = "arm", agility = "bolt", spirit = "star", stamina = "heart" }
 function ns.StatMarkParts(name)
   local m = MARK[name:lower()]
@@ -66,10 +70,73 @@ local F = {}
 F.__index = F
 function F:GetText() READS = (READS or 0) + 1 return self.text end
 function F:SetText(s) self.text = s; WROTE = (WROTE or 0) + 1 end
-function F:GetStringWidth()
-  local s = plainOf(self.text or "")
-  local blanks = select(2, s:gsub(" ", ""))
-  return blanks * SPACE_W + (#s - blanks) * 7
+-- (0.1.827) widths by character where CHARW names one (a typeface whose
+-- "1" is narrow and whose "+" is wide, as the screenshot's), 7 otherwise; a
+-- spacer picture takes the room it is given, times SPACER_TAKES.
+CHARW, SPACER_TAKES = {}, 1
+SP_PAT = "|TInterface/AddOns/Meniscus/Media/blank%.tga:1:(%d+)|t"
+function widthOfText(text)
+  local s = plainOf(text or "")
+  local room = 0
+  s = s:gsub(SP_PAT, function(px) room = room + tonumber(px) * SPACER_TAKES return "" end)
+  local w = room
+  for c in s:gmatch(".") do
+    if c == " " then w = w + SPACE_W else w = w + (CHARW[c] or 7) end
+  end
+  return w
+end
+function F:GetStringWidth() return widthOfText(self.text) end
+FONT = { "Fonts/One.ttf", 12, "" }
+function F:GetFont() return FONT[1], FONT[2], FONT[3] end
+METERS, MEASURED = 0, 0
+function CreateFrame()
+  TRIED = (TRIED or 0) + 1
+  if NO_FRAMES then error("no frames") end
+  local fr = {}
+  function fr:CreateFontString()
+    METERS = METERS + 1
+    local m = {}
+    function m:SetFont(file, size, flags) self.font = file end
+    function m:SetText(s) self.text = s; MEASURED = MEASURED + 1 end
+    function m:GetStringWidth() return widthOfText(self.text) end
+    return m
+  end
+  return fr
+end
+-- what a gain or loss line must say: the gap, the number, a spacer making
+-- the number as wide as the card's widest, the words
+function mustSay(deltas, k)
+  local widest, mine, count = 0, nil, 0
+  for j, d in ipairs(deltas) do
+    local p = plainOf(d)
+    local num, stat = p:match("^([+-]?[%d,%.]+)%s+(.+)$")
+    if stat and ns.StatMarkParts(stat) then
+      local w = widthOfText(num)
+      count = count + 1
+      if w > widest then widest = w end
+      if j == k then mine = w end
+    end
+  end
+  local d = deltas[k]
+  if COLS_OFF or count < 2 or not mine then return PADNOW() .. d end
+  local px = math.floor(widest - mine + 0.5)
+  if px < 1 then return PADNOW() .. d end
+  local head = d:match("^|c%x%x%x%x%x%x%x%x[+-]?[%d,%.]+|r") or d:match("^[+-]?[%d,%.]+")
+  return PADNOW() .. head .. "|TInterface/AddOns/Meniscus/Media/blank.tga:1:" .. px .. "|t" .. d:sub(#head + 1)
+end
+-- where each emblem line's WORD starts, from the line's left
+function wordStarts(tip, deltas)
+  local out = {}
+  local first = tip.n - #deltas + 1
+  for k, d in ipairs(deltas) do
+    local stat = plainOf(d):match("^[+-]?[%d,%.]+%s+(.+)$")
+    if stat and ns.StatMarkParts(stat) then
+      local text = tip:line(first + k - 1).text or ""
+      local at = text:find(stat, 1, true)
+      out[#out + 1] = at and widthOfText(text:sub(1, at - 1)) or -1
+    end
+  end
+  return out
 end
 function F:GetWidth() return CARD_W end
 function newTip(name)
@@ -119,7 +186,11 @@ function drawn(tip, deltas)
     local d = (#deltas > 0 and i >= first) and deltas[i - first + 1] or nil
     local stat = d and plainOf(d):match("^[+-]?[%d,%.]+%s+(.+)$")
     if stat and ns.StatMarkParts(stat) then
-      if text ~= PADNOW() .. d then faults[#faults + 1] = "line " .. i .. ": no gap in front of the words" end
+      if text:sub(1, #PADNOW()) ~= PADNOW() or text:sub(#PADNOW() + 1, #PADNOW() + 1) == " " then
+        faults[#faults + 1] = "line " .. i .. ": no gap in front of the words"
+      elseif text ~= mustSay(deltas, i - first + 1) then
+        faults[#faults + 1] = "line " .. i .. ": says [" .. text .. "] for [" .. mustSay(deltas, i - first + 1) .. "]"
+      end
       if not mark then
         faults[#faults + 1] = "line " .. i .. ": no emblem"
       elseif not (mark.point[1] == "LEFT" and mark.point[3] == "LEFT" and mark.point[4] == 0) then
@@ -134,6 +205,13 @@ function drawn(tip, deltas)
   end
   for _, t in pairs(tip.__menMarks or {}) do
     if t.shown and t.point[2].i > tip.n then faults[#faults + 1] = "an emblem below the last line" end
+  end
+  -- (0.1.827) the words after the numbers start at one place
+  if not COLS_OFF then
+    local ws = wordStarts(tip, deltas)
+    for k = 2, #ws do
+      if math.abs(ws[k] - ws[1]) > 0.5 then faults[#faults + 1] = "the words start at " .. table.concat(ws, ", ") break end
+    end
   end
   return table.concat(faults, "; ")
 end
@@ -224,7 +302,11 @@ for _ in range(5):
     ok = ok and lua.eval('drawn(card, TWO)') == ''
 check('five ticks: right at every drawn frame', ok)
 check('five ticks: the same two pictures reused', G.card.made == made == 2, G.card.made)
-check('five ticks: each line written once per fill, no more', writes == [4] * 5, writes)
+# (0.1.827: five, not four. The line hook writes each line's gap as the
+# line is written; the narrower number's line gets its spacer when the card
+# is whole and its widest number known. The unseen fill is put right with
+# one write a line.)
+check('five ticks: each line written once per fill, and once more for the spacer', writes == [5] * 5, writes)
 
 # 4. Frames between ticks cost nothing: no look, no write, no layout.
 lua.execute('WROTE = 0 READS = 0 for i = 1, 20 do quiet() end')
@@ -263,7 +345,7 @@ check('the main tooltip gets none from the line hook', lua.eval('where(main)') =
 lua.execute('SPACE_W = 2 tick(TWO)')
 check('narrow blanks: more of them, the gap still wide enough', lua.eval('drawn(card, TWO)') == '' and lua.eval('#PADNOW()') == 9, (lua.eval('drawn(card, TWO)'), lua.eval('#PADNOW()')))
 lua.execute('WROTE = 0 tick(TWO) tick(TWO)')
-check('and it settles: no line written twice in a fill', G.WROTE == 8 and lua.eval('#PADNOW()') == 9, (G.WROTE, lua.eval('#PADNOW()')))
+check('and it settles: no line written twice in a fill but for the spacer', G.WROTE == 10 and lua.eval('#PADNOW()') == 9, (G.WROTE, lua.eval('#PADNOW()')))
 lua.execute('SPACE_W = 3 tick(TWO) tick(TWO)')
 check('the usual typeface back: six blanks again', lua.eval('drawn(card, TWO)') == '' and lua.eval('#PADNOW()') == 6, (lua.eval('drawn(card, TWO)'), lua.eval('#PADNOW()')))
 
@@ -285,6 +367,110 @@ check('up again: put right', lua.eval('drawn(card, TWO)') == '', lua.eval('drawn
 # 14. "Emblems for words" switched on: the old way writes into the text; no pictures.
 lua.execute('TT.db.statMarks = true other = newTip("ShoppingTooltip2") other:add("x") other:add("|cff00ff00+2|r Strength") markDeltaLine_(other, "|cff00ff00+2|r Strength")')
 check('with emblems-for-words on: the line hook stands back', lua.eval('where(other)') == '' and lua.eval('other:line(2).text') == '|cff00ff00+2|r Strength')
+
+lua.execute('TT.db.statMarks = nil')
+
+# 15. (0.1.827) The report: "why are the stat icons and values scattered a
+#     bit". A typeface like the screenshot's: "-4", "-1", "-3", "+2" come
+#     out 13, 11, 13, 16 wide, and each word starts after its number.
+lua.execute('''
+FONT = { "Fonts/Shot.ttf", 12, "" }
+CHARW = { ["1"] = 5, ["-"] = 6, ["+"] = 9 }
+FOUR = { "|cffff2020-4|r Armor", "|cffff2020-1|r Agility", "|cffff2020-3|r Spirit", "|cff00ff00+2|r Stamina" }
+tick(FOUR)
+''')
+check('the report: right at the drawn frame', lua.eval('drawn(card, FOUR)') == '', lua.eval('drawn(card, FOUR)'))
+ws = list(lua.eval('wordStarts(card, FOUR)').values())
+check('the four words start at one place', len(ws) == 4 and max(ws) - min(ws) <= 0.5, ws)
+check('the widest number\'s line has no spacer', '|T' not in lua.eval('card:line(12).text'), lua.eval('card:line(12).text'))
+check('the narrowest has one of five', 'blank.tga:1:5|t' in lua.eval('card:line(10).text'), lua.eval('card:line(10).text'))
+check('the game\'s words are all still there', lua.eval('(plainOf(card:line(10).text):gsub("|T.-|t", ""))') == lua.eval('PADNOW()') + '-1 Agility', lua.eval('card:line(10).text'))
+check('four emblems, each at its line\'s left end', lua.eval('where(card)') == '09:micro_shield@0 10:micro_bolt@0 11:micro_star@0 12:micro_heart@0', lua.eval('where(card)'))
+lua.execute('WROTE = 0 for i = 1, 20 do quiet() end late()')
+check('quiet frames and a late look: nothing written, emblems up', G.WROTE == 0 and lua.eval('drawn(card, FOUR)') == '', (G.WROTE, lua.eval('drawn(card, FOUR)')))
+lua.execute('WROTE = 0 tick(FOUR)')
+check('a tick: the unseen fill is put right with one write a line', G.WROTE == 4 + 3 + 4, G.WROTE)
+check('numbers are measured once each, not at every fill', G.MEASURED <= 4 + 4 + 16, G.MEASURED)
+check('one line of our own to measure on', G.METERS == 1, G.METERS)
+rec = lua.eval('MinimalUIDB.cmpcols')
+check('the record: cards counted', rec is not None and (rec['cards with the words in one column'] or 0) >= 2, rec and dict(rec))
+took = list(rec['took'].values()) if rec is not None and rec['took'] is not None else []
+check('the record: what room the spacers took', 'asked 7 took 7.0' in took and len(took) == 8, took)
+
+# 16. The test bites: left as the game wrote them, the words start all over.
+lua.execute('COLS_OFF = true MinimalUIDB.cmpcolsOld = true tick(FOUR)')
+ws = list(lua.eval('wordStarts(card, FOUR)').values())
+check('WITHOUT the column the words start in four places (this test can fail)', max(ws) - min(ws) >= 4 and '|T' not in lua.eval('card:line(10).text'), ws)
+check('/men cmpcols old: the gap and the emblems as before', lua.eval('drawn(card, FOUR)') == '', lua.eval('drawn(card, FOUR)'))
+lua.execute('COLS_OFF = nil ns.commands.cmpcols("new") afterTick_("tick")')
+check('/men cmpcols new: the card under the mouse is put in columns at once', lua.eval('drawn(card, FOUR)') == '' and G.MinimalUIDB.cmpcolsOld is None, lua.eval('drawn(card, FOUR)'))
+lua.execute('ns.commands.cmpcols("old") afterTick_("tick")')
+check('/men cmpcols old: and taken out of them at once', '|T' not in lua.eval('card:line(10).text') and G.MinimalUIDB.cmpcolsOld is True, lua.eval('card:line(10).text'))
+lua.execute('ns.commands.cmpcols("new")')
+check('the command says which it is', 'one column' in list(G.PRINTS.values())[-1] or any('one column' in s for s in list(G.PRINTS.values())[-12:]), list(G.PRINTS.values())[-3:])
+
+# 17. One gain alone: nothing to line up with, no spacer.
+lua.execute('tick(ONE)')
+check('one loss alone: no spacer', lua.eval('drawn(card, ONE)') == '' and '|T' not in lua.eval('card:line(9).text'), lua.eval('card:line(9).text'))
+
+# 18. A stat with no emblem among them: left alone, and not counted for the column.
+lua.execute('MIX2 = { "|cff00ff00+1234|r Bananas", "|cff00ff00+1|r Stamina", "|cff00ff00+18|r Armor" } tick(MIX2)')
+check('an unknown stat with the longest number: untouched, the others in one column', lua.eval('drawn(card, MIX2)') == '' and lua.eval('card:line(9).text') == '|cff00ff00+1234|r Bananas', (lua.eval('drawn(card, MIX2)'), lua.eval('card:line(9).text')))
+
+# 19. Another typeface: the numbers are measured again.
+lua.execute('FONT = { "Fonts/Two.ttf", 14, "" } CHARW = { ["1"] = 3, ["-"] = 4, ["+"] = 11 } tick(FOUR)')
+check('another typeface: measured again, one column still', lua.eval('drawn(card, FOUR)') == '', lua.eval('drawn(card, FOUR)'))
+lua.execute('FONT = { "Fonts/Shot.ttf", 12, "" } CHARW = { ["1"] = 5, ["-"] = 6, ["+"] = 9 } tick(FOUR)')
+
+# 20. Narrower blanks with the widest number LAST: the count of blanks is
+#     taken on its line, and the lines before it are written again with it
+#     (in a fill none of our hooks saw: the look at the tick's end does it all).
+lua.execute('LAST = { "|cffff2020-1|r Agility", "|cff00ff00+2|r Stamina" } tick(LAST) SPACE_W = 2 blindFill(LAST) afterTick_("tick")')
+check('blanks counted on the last line: every line holds the new gap', lua.eval('drawn(card, LAST)') == '' and lua.eval('#PADNOW()') == 9, (lua.eval('drawn(card, LAST)'), lua.eval('#PADNOW()')))
+lua.execute('SPACE_W = 3 tick(LAST) tick(LAST)')
+check('and back', lua.eval('drawn(card, LAST)') == '' and lua.eval('#PADNOW()') == 6, (lua.eval('drawn(card, LAST)'), lua.eval('#PADNOW()')))
+
+# 21. A wider line that outgrows its card is laid out again, as a gapped one is.
+lua.execute('CARD_W = 78 card.laidOut = 0 tick(LAST)')
+check('a spacer that makes a line outgrow its card: laid out again, once', G.card.laidOut == 1, G.card.laidOut)
+lua.execute('CARD_W = 400')
+
+# 22. The whole number in one colour with its word, and no colour at all.
+lua.execute('WHOLE = { "|cffff2020-1 Agility|r", "+12 Stamina" } tick(WHOLE)')
+ws = list(lua.eval('wordStarts(card, WHOLE)').values())
+check('other ways of colouring the line: one column', len(ws) == 2 and abs(ws[0] - ws[1]) <= 0.5 and lua.eval('where(card)') == '09:micro_bolt@0 10:micro_heart@0', (ws, lua.eval('card:line(9).text')))
+
+# 23. A typeface that can't be read: the gap and the emblems as before, no column, no error.
+lua.execute('FONT = {} MinimalUIDB.cmpcols = nil COLS_OFF = true tick(FOUR)')
+check('no typeface to measure in: gap and emblems, no spacer', lua.eval('drawn(card, FOUR)') == '' and '|T' not in lua.eval('card:line(10).text'), lua.eval('drawn(card, FOUR)'))
+check('and the record says so', (lua.eval('MinimalUIDB.cmpcols')['could not measure'] or 0) >= 1)
+lua.execute('FONT = { "Fonts/Shot.ttf", 12, "" } COLS_OFF = nil tick(FOUR)')
+check('readable again: one column again', lua.eval('drawn(card, FOUR)') == '', lua.eval('drawn(card, FOUR)'))
+
+# 24. A game that will not make us a frame to measure on: asked once, never an error.
+lua2 = L.LuaRuntime(unpack_returned_tuples=True)
+lua2.execute(HEAD)
+lua2.execute('NO_FRAMES = true\nfunction load_chunk()\n' + CHUNK + '''
+markStats_, afterTick_ = markStats, afterTick
+function PADNOW() return PAD end
+end
+load_chunk()
+card = newTip("ShoppingTooltip1")
+ShoppingTooltip1 = card
+FOUR = { "|cffff2020-4|r Armor", "|cffff2020-1|r Agility", "|cffff2020-3|r Spirit", "|cff00ff00+2|r Stamina" }
+function fill()
+  card:clear()
+  card:add("Boots") card:add(" ") card:add(ITEM_DELTA_DESCRIPTION)
+  for _, s in ipairs(FOUR) do card:add(s) end
+end
+COLS_OFF = true
+OK1, E1 = pcall(function() fill() afterTick_("tick") end)
+OK2, E2 = pcall(function() fill() afterTick_("tick") fill() afterTick_("tick") end)
+''')
+g2 = lua2.globals()
+check('no frame to measure on: no error', g2.OK1 and g2.OK2, (g2.E1, g2.E2))
+check('the gap and the emblems as before', lua2.eval('drawn(card, FOUR)') == '' and lua2.eval('where(card)') == '04:micro_shield@0 05:micro_bolt@0 06:micro_star@0 07:micro_heart@0', (lua2.eval('drawn(card, FOUR)'), lua2.eval('where(card)')))
+check('a frame is asked for once, not at every look', g2.TRIED == 1, g2.TRIED)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

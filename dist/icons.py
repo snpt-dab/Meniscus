@@ -483,6 +483,11 @@ def main():
         path = os.path.join('Media', 'micro_%s.tga' % name)
         open(path, 'wb').write(header + icon.render())
         print(path)
+    # A clear square: a spacer of an exact width inside a line of text
+    # (Tooltip.lua, "the words in one column").
+    small = bytes([0, 0, 2]) + bytes(9) + struct.pack('<HHBB', 8, 8, 32, 40)
+    open(os.path.join('Media', 'blank.tga'), 'wb').write(small + bytes(8 * 8 * 4))
+    print(os.path.join('Media', 'blank.tga'))
 
 
 if __name__ == '__main__':

@@ -394,13 +394,155 @@ end
 -- five times a second there) and on the main tooltip coming up: afterTick.)
 local GAP_PX = 18    -- room in front of the words: the emblem and a little air
 local PAD = "      " -- that room, in blanks; counted again from the font's own measure
+-- (0.1.827) THE WORDS IN ONE COLUMN. Reported with a screenshot of the
+-- card: "why are the stat icons and values scattered a bit". Measured on
+-- it: the four emblems share one middle and the four numbers one left edge,
+-- but "-4", "-1", "-3" and "+2" are 20, 14, 19 and 23 wide in this
+-- typeface, and each word starts right after its number: at 86, 81, 86 and
+-- 89. So a narrower number is followed by a blank PICTURE as wide as it
+-- falls short of the card's widest number (blanks come only in whole
+-- widths; a picture written into the words takes the width it is given),
+-- and every word starts at one place. The picture is clear, so nothing of
+-- it can blink where the card is rewritten. Numbers are measured on a line
+-- of our own in the card's typeface, each once. One gain or loss alone
+-- needs none. "/men cmpcols old" leaves the words where the game put them;
+-- MinimalUIDB.cmpcols says what was done and how much room the picture
+-- really took (unseen in game when written).
+local SP_FILE = "|TInterface/AddOns/Meniscus/Media/blank.tga:1:"
+local SP_FIND = "|TInterface/AddOns/Meniscus/Media/blank%.tga:1:%d+|t"
+local spOf = {}
+local function spacer(px)
+    if px < 1 then return "" end
+    local s = spOf[px]
+    if not s then
+        s = SP_FILE .. px .. "|t"
+        spOf[px] = s
+    end
+    return s
+end
+-- A line's words as the game wrote them: without our gap and our spacer.
+local function bareOf(text)
+    local s = text:gsub("^ +", "")
+    if s:find(SP_FILE, 1, true) then s = s:gsub(SP_FIND, "") end
+    return s
+end
+-- The number a gain or loss starts with, as written (its colour kept), and
+-- what follows it. nil where the line does not start with a number.
+local function numberOf(bare)
+    local head = bare:match("^|c%x%x%x%x%x%x%x%x[+-]?[%d,%.]+|r") or bare:match("^|c%x%x%x%x%x%x%x%x[+-]?[%d,%.]+")
+        or bare:match("^[+-]?[%d,%.]+")
+    if not head then return nil end
+    local rest = bare:sub(#head + 1)
+    if not rest:find("^%s") then return nil end
+    return head, rest
+end
+local function colourless(s)
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", "")
+    s = s:gsub("|r", "")
+    return s
+end
+local function colsNote(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.cmpcols
+    if type(t) ~= "table" then t = {}; MinimalUIDB.cmpcols = t end
+    t[what] = (t[what] or 0) + 1
+end
+-- How wide some words are in a line's typeface: measured on a line of our
+-- own, each once for a typeface.
+local meter, mFile, mSize, mFlags
+local numW, numKept = {}, 0
+local function meterFor(fs)
+    if meter == false or not fs.GetFont then return nil end
+    local file, size, flags = fs:GetFont()
+    if type(file) ~= "string" or type(size) ~= "number" then return nil end
+    if not meter then
+        local okF, fr = pcall(CreateFrame, "Frame")
+        local m = okF and fr and fr.CreateFontString and fr:CreateFontString(nil, "ARTWORK")
+        if not m then meter = false return nil end
+        meter = m
+    end
+    if file ~= mFile or size ~= mSize or flags ~= mFlags then
+        if not pcall(meter.SetFont, meter, file, size, flags) then return nil end
+        mFile, mSize, mFlags = file, size, flags
+        wipe(numW)
+        numKept = 0
+    end
+    return meter
+end
+local function widthOf(fs, words)
+    local m = meterFor(fs)
+    if not m then return nil end
+    local w = numW[words]
+    if w == nil then
+        m:SetText(words)
+        w = m:GetStringWidth()
+        if type(w) ~= "number" or issecretvalue(w) or w <= 0 then return nil end
+        if numKept >= 200 then wipe(numW); numKept = 0 end
+        numW[words] = w
+        numKept = numKept + 1
+    end
+    return w
+end
+-- The widest number among a card's gains and losses that take an emblem;
+-- nil where there are fewer than two, or nothing can be measured.
+local function column(tip, name, n)
+    if MinimalUIDB and MinimalUIDB.cmpcolsOld == true then return nil end
+    local delta, widest, count = false, nil, 0
+    for i = 2, n do
+        local fs = _G[name .. "TextLeft" .. i]
+        local text = fs and fs:GetText()
+        if type(text) == "string" and not issecretvalue(text) and text ~= "" then
+            if text == "If equipped:" or text == _G.ITEM_DELTA_DESCRIPTION or text == _G.ITEM_DELTA_MULTIPLE_COMPARISON_DESCRIPTION then
+                delta = true
+            elseif delta then
+                local head, rest = numberOf(bareOf(text))
+                local stat = head and colourless(rest):match("^%s+(.+)$")
+                if stat and ns.StatMarkParts and ns.StatMarkParts(stat) then
+                    local w = widthOf(fs, colourless(head))
+                    if not w then colsNote("could not measure") return nil end
+                    count = count + 1
+                    if not widest or w > widest then widest = w end
+                end
+            end
+        end
+    end
+    if count < 2 then return nil end
+    return widest
+end
+-- The first few spacers written: how much room each was asked to take and
+-- how much the line grew by (the question no source answers).
+local tookSaid = 0
+local function tookNote(fs, held, px)
+    if tookSaid >= 8 or not MinimalUIDB then return end
+    local m = meterFor(fs)
+    if not m then return end
+    tookSaid = tookSaid + 1
+    m:SetText(held)
+    local with = m:GetStringWidth()
+    m:SetText((held:gsub(SP_FIND, "")))
+    local without = m:GetStringWidth()
+    local t = MinimalUIDB.cmpcols
+    if type(t) ~= "table" then t = {}; MinimalUIDB.cmpcols = t end
+    if type(t.took) ~= "table" then t.took = {} end
+    if type(with) == "number" and type(without) == "number" and not issecretvalue(with) and not issecretvalue(without) then
+        t.took[#t.took + 1] = string.format("asked %d took %.1f", px, with - without)
+    else
+        t.took[#t.took + 1] = "asked " .. px .. ", could not be read"
+    end
+end
+-- ── end of the words in one column
 -- Puts the gap in front of a line's words. Returns the text the line holds
 -- now, and whether it had to be written.
-local function gapLine(fs, text)
-    local bare = (text:gsub("^ +", ""))
-    local want = PAD .. bare
+-- sp: the spacer that follows the line's number ("" or nil for none).
+local function gapLine(fs, text, sp)
+    local bare = bareOf(text)
+    local head, rest
+    if sp and sp ~= "" then head, rest = numberOf(bare) end
+    local want = head and (PAD .. head .. sp .. rest) or (PAD .. bare)
     if text == want then return want, false end
-    local w0 = (text == bare) and fs.GetStringWidth and fs:GetStringWidth() or nil
+    -- (the blanks are counted on a line with no spacer in it; every card
+    -- has one, its widest number's)
+    local w0 = (not head) and (text == bare) and fs.GetStringWidth and fs:GetStringWidth() or nil
     fs:SetText(want)
     if type(w0) == "number" and not issecretvalue(w0) then
         local w1 = fs:GetStringWidth()
@@ -472,7 +614,7 @@ end
 -- gains and losses are written, took every emblem down, and where the game
 -- then filled the card by a road we can't follow they stayed down for a
 -- drawn frame: the blink, by one more door.)
-local function markStats(tip, sweep)
+local function markPass(tip, sweep)
     -- (off unless asked for: words by default. 0.1.739, asked for: the
     -- gains and losses the game lists on the "currently equipped" card get
     -- the emblem in front whatever the switch says, the word kept, like
@@ -485,11 +627,16 @@ local function markStats(tip, sweep)
     local delta = false -- past the game's "If you replace this item..." line
     local n = tip:NumLines() or 0
     if tip.__menMarks then for _, t in pairs(tip.__menMarks) do t.used = false end end
+    -- (0.1.827: the widest number of the card's gains and losses, so that
+    -- the words after them start at one place)
+    local col = (not all) and column(tip, name, n) or nil
     for i = 2, n do
         local fs = _G[name .. "TextLeft" .. i]
         local text = fs and fs:GetText()
         if type(text) == "string" and not issecretvalue(text) and text == "If equipped:" then delta = true end
-        if type(text) == "string" and not issecretvalue(text) and text ~= "" and not text:find("|T", 1, true) then
+        -- (a line holding our own spacer is still one of the game's lines)
+        if type(text) == "string" and not issecretvalue(text) and text ~= ""
+            and (not text:find("|T", 1, true) or text:find(SP_FILE, 1, true)) then
             if (_G.ITEM_DELTA_DESCRIPTION and text == _G.ITEM_DELTA_DESCRIPTION)
                 or (_G.ITEM_DELTA_MULTIPLE_COMPARISON_DESCRIPTION and text == _G.ITEM_DELTA_MULTIPLE_COMPARISON_DESCRIPTION) then
                 delta = true
@@ -499,12 +646,23 @@ local function markStats(tip, sweep)
                 end
             elseif not all then
                 if delta then
-                    local plain = text:gsub("^ +", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                    local bare = bareOf(text)
+                    local plain = colourless(bare)
                     local stat = plain:match("^[+-]?[%d,%.]+%s+(.+)$")
                     local file, r, g, b
                     if stat and ns.StatMarkParts then file, r, g, b = ns.StatMarkParts(stat) end
                     if file then
-                        local held, wrote = gapLine(fs, text)
+                        local sp, px = "", 0
+                        if col then
+                            local head = numberOf(bare)
+                            local w = head and widthOf(fs, colourless(head))
+                            if w then
+                                px = math.floor(col - w + 0.5)
+                                sp = spacer(px)
+                            end
+                        end
+                        local held, wrote = gapLine(fs, text, sp)
+                        if wrote and sp ~= "" then tookNote(fs, held, px) end
                         if wrote then
                             changed = true
                             local sw, lw = fs:GetStringWidth(), fs.GetWidth and fs:GetWidth()
@@ -541,8 +699,34 @@ local function markStats(tip, sweep)
         -- (a whole card has been looked at: what `stale` goes by)
         tip.__menDirty = nil
         tip.__menN = n
+        if col then colsNote("cards with the words in one column") end
     end
     return changed, wide
+end
+-- (0.1.827: the count of blanks in the gap is taken on the first line that
+-- has no spacer; if it changed under a look, the lines before that one hold
+-- the old count, so the card is looked at once more.)
+local function markStats(tip, sweep)
+    local pad = PAD
+    local changed, wide = markPass(tip, sweep)
+    if PAD ~= pad then
+        local c2, w2 = markPass(tip, sweep)
+        changed, wide = changed or c2, wide or w2
+    end
+    return changed, wide
+end
+-- /men cmpcols [old | new]: the words of the comparison card's gains and
+-- losses in one column (new), or where the game put them (old).
+ns.commands.cmpcols = function(rest)
+    if rest == "old" then MinimalUIDB.cmpcolsOld = true elseif rest == "new" then MinimalUIDB.cmpcolsOld = nil end
+    for _, nm in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+        if _G[nm] then _G[nm].__menDirty = true end
+    end
+    ns:Print("Comparison card: the words after the numbers " .. (MinimalUIDB.cmpcolsOld == true
+        and "stand where the game put them (/men cmpcols new)." or "start in one column (/men cmpcols old puts that aside)."))
+    local t = type(MinimalUIDB.cmpcols) == "table" and MinimalUIDB.cmpcols or {}
+    for what, v in pairs(t) do if type(v) == "number" then ns:Print("  " .. what .. ": " .. v) end end
+    for _, s in ipairs(type(t.took) == "table" and t.took or {}) do ns:Print("  spacer: " .. s) end
 end
 -- Has the card been filled again since it was last looked at whole? Cheap,
 -- and makes nothing: it is asked every frame a comparison card is up.

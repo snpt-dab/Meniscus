@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [827] = {
+        "On the \"currently equipped\" comparison card, the words after the gains and losses now start in one column: emblem, number, word, each on its own edge. They started wherever the number before them ended. Not yet confirmed in game; /men cmpcols old brings the earlier layout back.",
+    },
     [826] = {
         "Fixed (not yet confirmed in game): the bank's \"Stack from bags\" skipped a profession bag such as a mining pack, and said there was nothing to add.",
         "What a profession bag holds is no longer counted as being in the bank. The count puts itself right the next time you open the bank.",

@@ -1813,6 +1813,7 @@ ns.commands.help = function()
         "/men dotforce  the quest dot, when shown: kept visible and placed by Meniscus (the default), or left to the game",
         "/men alts  your characters on file for crafted upgrades (/men alts forget clears them)",
         "/men roster old  the Roster tab as the list it was (/men roster new: the reworked view)",
+        "/men cmpcols [old | new]  the comparison card's gains and losses: words in one column (new), or where the game put them (old); says what was done",
         "/men spellswin [old | new]  the game's talents and spells window: left to the game (new), or shown and hidden by Meniscus as before 0.1.824; says what happened",
         "/men cure show [disease | poison | curse | magic]  a sample of the cure pill and a chip, for 12 seconds",
         "/men bestiary  what you have learned of the creatures you have met",
