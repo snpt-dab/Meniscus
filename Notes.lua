@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [832] = {
+        "Fixed: the light that sweeps across the Quick Buff pill was cut off straight just inside each round end. It follows the pill's shape now. Not yet confirmed in game.",
+    },
     [831] = {
         "Fixed: Disenchant opened the character window. It opens your bags now, as do Prospecting, Milling and Pick Lock. Not yet confirmed in game.",
         "Fixed: while a spell waited for an item, the character window came straight back after you closed it. A window is now opened once when the spell starts waiting, and what you close stays closed.",
