@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [837] = {
+        "The potion disc's flask sits one pixel higher, to match the mug below it.",
+    },
     [836] = {
         "The food and drink disc's mug sits one pixel higher and one pixel further right, nearer the middle of its disc.",
     },

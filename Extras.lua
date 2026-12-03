@@ -4850,6 +4850,9 @@ function EX:OnInit(db)
     if db.potions ~= false then
         local ok, err = pcall(buildFlyout, { name = "MeniscusPotions", row = "MeniscusPotionRow", btn = "MeniscusPotion",
             glyph = "micro_potion.tga", title = "Potions", is = isPotion, rank = potionRank,
+            -- (The flask is 0.3 to 0.4 of a unit low in its picture: one
+            -- pixel up, offered with the mug's move and taken, 12-03.)
+            nudge = { 0, 0.5 },
             extra = function(out) DISC.spells("potions", out) end,
             slot = db.food ~= false and 1 or 0, side = -1, label = "potion row" })
         if not ok and MinimalUIDB then MinimalUIDB.potionErr = tostring(err) end
@@ -4860,9 +4863,8 @@ function EX:OnInit(db)
             -- (Asked 12-03: "could be centered better". Measured on the
             -- screenshot and in the picture: the mug's box is in the middle
             -- but its handle is on the right, so its weight lies 0.5 to 0.7
-            -- of a unit LEFT, and all of it 0.3 to 0.4 low. The other discs,
-            -- measured the same day and left: the flask 0.3 to 0.4 low; the
-            -- professions mark within 0.35 either way.)
+            -- of a unit LEFT, and all of it 0.3 to 0.4 low. The professions
+            -- mark, measured the same day, is within 0.35 either way: left.)
             nudge = { 0.5, 0.5 },
             extra = function(out) DISC.spells("food", out) end,
             slot = 0, side = -1, label = "food row" })
