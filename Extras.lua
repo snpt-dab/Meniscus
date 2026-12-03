@@ -4681,11 +4681,12 @@ local function buildHearth(slot)
     fill:SetVertexColor(0.06, 0.06, 0.07, 1)
     local glyph = b:CreateTexture(nil, "ARTWORK")
     glyph:SetSize(17, 17)
-    -- (Half a unit up, asked for 12-03 as "up like 1px": one pixel on the
-    -- player's screen. Measured: the swirl sits low in its picture, its ink
-    -- rows 12 to 56 of 64, about 0.7 of a unit at this size; and about 0.4
-    -- to the right, cols 12 to 54, which was not asked about and is left.)
-    glyph:SetPoint("CENTER", 0, 0.5)
+    -- (Half a unit up, asked for 12-03 as "up like 1px", and half a unit
+    -- left, offered and taken: one pixel each on the player's screen.
+    -- Measured: the swirl sits low and to the right in its picture, its ink
+    -- rows 12 to 56 and cols 12 to 54 of 64: about 0.7 of a unit down and
+    -- 0.4 right at this size.)
+    glyph:SetPoint("CENTER", -0.5, 0.5)
     glyph:SetTexture(MEDIA .. "micro_hearth.tga")
     glyph:SetVertexColor(0.45, 0.80, 0.98, 1)
     local cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")

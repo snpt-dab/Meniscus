@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [835] = {
+        "The hearthstone disc's swirl sits one pixel further left, to go with the pixel up.",
+    },
     [834] = {
         "The hearthstone disc's swirl sits one pixel higher.",
     },
