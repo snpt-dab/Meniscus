@@ -4016,20 +4016,34 @@ function C:OnInit(db)
         queued = true
         C_Timer.After(0, function()
             queued = false
-            if not (SpellIsTargeting and SpellCanTargetItem) then return end
-            local ok, want = pcall(function() return SpellIsTargeting() and SpellCanTargetItem() end)
-            -- (Feed Pet wants food from your bags, not gear: the bags open.)
-            if ok and want and not (ns.IsFeedingPet and ns.IsFeedingPet()) then
-                if not (win and win:IsShown() and C.tab == "gear") then pcall(C.Open, C, "gear") end
-                -- After the window has laid its tiles out.
-                C_Timer.After(0, function()
-                    if win and win:IsShown() and C.tab == "gear" then pcall(showCovers) end
-                end)
-            else
-                pcall(hideCovers)
-            end
+            C.AimLook()
         end)
     end)
+    -- ── the sheet and a spell that wants an item
+    -- (0.1.831, see Bags.lua "A spell that wants an item": the sheet came
+    -- up for Disenchant, which wants something out of the bags, and came
+    -- up again at every change of the cursor after its X was pressed.
+    -- Opened once for each time a spell starts waiting, and not at all for
+    -- a spell that wants something out of the bags.)
+    local aimSt = {}
+    function C.AimLook()
+        if not (SpellIsTargeting and SpellCanTargetItem) then return end
+        local ok, want = pcall(function() return SpellIsTargeting() and SpellCanTargetItem() end)
+        want = ok and want and true or false
+        -- (Feed Pet, Disenchant...: the bags open, Bags.lua)
+        local bags = want and ns.AimsAtBags and ns.AimsAtBags() ~= nil or false
+        local open = ns.AimStep and ns.AimStep(aimSt, want, bags)
+        if want and not bags then
+            if open == "sheet" and not (win and win:IsShown() and C.tab == "gear") then pcall(C.Open, C, "gear") end
+            -- After the window has laid its tiles out.
+            C_Timer.After(0, function()
+                if win and win:IsShown() and C.tab == "gear" then pcall(showCovers) end
+            end)
+        else
+            pcall(hideCovers)
+        end
+    end
+    -- ── end of the sheet and a spell that wants an item
 
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "ADDON_LOADED", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_INVENTORY_DURABILITY",

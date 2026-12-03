@@ -1347,6 +1347,17 @@ function B:SetTargeting(on)
     end
 end
 
+-- ── A spell that wants an item ────────────────────────────────────────────
+-- (0.1.831, reported: Disenchant pressed on the professions disc: "i
+-- expected my bags to open, but instead, my character panel opened", and
+-- its X closed it "for a fraction of a second ... but then the panel just
+-- opens again", until the spell was let go. Two faults. (1) Every spell
+-- that waits for an item opened the sheet, as if it wanted gear you wear;
+-- only Feed Pet was known to want something out of the bags. Disenchant,
+-- Prospecting, Milling and Pick Lock do too. (2) The look that opens the
+-- window ran at every change of the cursor while the spell waited, and
+-- opened it again each time. Now a window is opened ONCE for each time a
+-- spell starts waiting; what you close stays closed.)
 local FEED_PET = 6991
 function ns.IsFeedingPet()
     local f = (C_Spell and C_Spell.IsCurrentSpell) or _G.IsCurrentSpell
@@ -1354,6 +1365,76 @@ function ns.IsFeedingPet()
     local ok, on = pcall(f, FEED_PET)
     return ok and on == true
 end
+-- Spells that want something out of your bags, by the name the game knows
+-- them under (a name the game does not know, or knows otherwise in another
+-- language, is simply not found: the sheet opens, as before).
+local BAG_AIM = { "Disenchant", "Prospecting", "Milling", "Pick Lock" }
+local aimIds = {}
+-- Two ways of knowing which spell waits. The game's "is this spell the
+-- current one" (its notes say "being cast or queued"; whether a spell that
+-- waits for an item counts is not written anywhere, Feed Pet has gone by
+-- it). And, for a press on one of OUR buttons (the discs by the map), the
+-- spell that button casts, told us as it is pressed: good for the wait
+-- that starts within a moment of the press, and until that wait ends.
+local hintId, hintAt, hintLive
+function ns.AimHint(id) hintId, hintAt = id, GetTime() end
+-- nil: no; else the spell's name
+function ns.AimsAtBags()
+    if ns.IsFeedingPet() then return "Feed Pet" end
+    local cur = (C_Spell and C_Spell.IsCurrentSpell) or _G.IsCurrentSpell
+    local info = C_Spell and C_Spell.GetSpellInfo
+    if not info then return nil end
+    local hinted = hintLive or (hintAt and GetTime() - hintAt < 1.5 and hintId) or nil
+    for k = 1, #BAG_AIM do
+        local name = BAG_AIM[k]
+        local id = aimIds[name]
+        if not id then
+            -- (not kept while unknown: a profession may be learned later)
+            local okI, t = pcall(info, name)
+            id = okI and type(t) == "table" and num(t.spellID) and t.spellID or nil
+            aimIds[name] = id
+        end
+        if id then
+            if hinted == id then hintLive = id return name end
+            if cur then
+                local ok, on = pcall(cur, id)
+                if ok and on == true then return name end
+            end
+        end
+    end
+    return nil
+end
+-- What to open NOW for a spell that wants an item: "bags", "sheet" or nil.
+-- st: a table the caller keeps between looks. Once for each time a spell
+-- starts waiting (and once more should the answer turn from one to the
+-- other while it waits).
+function ns.AimStep(st, want, bags)
+    if not want then st.opened = nil return nil end
+    local what = bags and "bags" or "sheet"
+    if st.opened == what then return nil end
+    st.opened = what
+    return what
+end
+local function aimNote(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.aimdiag
+    if type(t) ~= "table" then t = {}; MinimalUIDB.aimdiag = t end
+    t[#t + 1] = (date and date("%H:%M:%S ") or "") .. what
+    while #t > 8 do table.remove(t, 1) end
+end
+local aimSt = {}
+function B.AimLook()
+    local ok, want = pcall(function() return SpellIsTargeting() and SpellCanTargetItem() end)
+    want = ok and want and true or false
+    B:SetTargeting(want)
+    -- (the wait a press of ours started is over: its word no longer holds)
+    if not want and hintLive then hintLive, hintAt = nil, nil end
+    local spell = want and ns.AimsAtBags() or nil
+    local open = ns.AimStep(aimSt, want, spell ~= nil)
+    if open then aimNote("an item is wanted: " .. (spell and (spell .. ", the bags") or "the sheet")) end
+    if open == "bags" and not InCombatLockdown() then B:Open() end
+end
+-- ── end of a spell that wants an item
 
 -- With the "Cheapest: ..." warning comes a pill that stays put for a few
 -- seconds: "Destroy <item>". Click it and the game asks once ("Destroy?"),
@@ -1528,10 +1609,7 @@ function B:OnInit(db)
         queued = true
         C_Timer.After(0, function()
             queued = false
-            local ok, want = pcall(function() return SpellIsTargeting() and SpellCanTargetItem() end)
-            want = ok and want and true or false
-            B:SetTargeting(want)
-            if want and ns.IsFeedingPet() and not InCombatLockdown() then B:Open() end
+            B.AimLook()
         end)
     end)
     db.cols, db.sepCols, db.mode = db.cols or 10, db.sepCols or 4, db.mode or "combined"

@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [831] = {
+        "Fixed: Disenchant opened the character window. It opens your bags now, as do Prospecting, Milling and Pick Lock. Not yet confirmed in game.",
+        "Fixed: while a spell waited for an item, the character window came straight back after you closed it. A window is now opened once when the spell starts waiting, and what you close stays closed.",
+    },
     [830] = {
         "Fixed: the Keys card in the bags was headed \"-1\". It says Keyring now.",
         "The Keys card shows the rows that hold your keys, and one more once they are full, in place of all thirty-two slots. Not yet confirmed in game.",

@@ -3831,6 +3831,10 @@ local function buildFlyout(spec)
             side * ((i - 1) % PO_ROW) * (PO_SIZE + PO_GAP),
             math.floor((i - 1) / PO_ROW) * (PO_SIZE + PO_GAP))
         b:RegisterForClicks("AnyDown", "AnyUp")
+        -- (0.1.831: which spell this press starts, for the look that
+        -- decides whether the bags or the sheet open: Bags.lua "A spell
+        -- that wants an item")
+        b:HookScript("PreClick", function(self) if self.spell and ns.AimHint then ns.AimHint(self.spell) end end)
         b:Hide()
         -- The row closes once the click is through (on the way up, after
         -- the potion has been used on whichever edge the client uses).
