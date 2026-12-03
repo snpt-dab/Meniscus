@@ -81,12 +81,43 @@ local function isInventoryBag(bag)
     return false
 end
 
+-- ── The keyring ───────────────────────────────────────────────────────────
+-- (0.1.830, reported with a screenshot: the Keys card was headed "-1" over
+-- thirty-two empty tiles. The heading: `KEYRING or "Keyring"` was meant to
+-- be the game's word for it, but KEYRING here is our own name for the
+-- keyring's NUMBER (-1 on this game), which hides the game's word of the
+-- same name. The tiles: every slot the keyring has was shown. The game's
+-- own keyring (GetKeyRingSize, Blizzard_MainMenuBarBagButtons) shows the
+-- rows that hold the keys, and one more once they are full; so does this,
+-- in rows as wide as the card.)
 local function bagName(bag)
     if bag == 0 then return BACKPACK_TOOLTIP or "Backpack" end
-    if bag == KEYRING then return KEYRING or "Keyring" end
+    if bag == KEYRING then
+        local word = _G.KEYRING
+        return (type(word) == "string" and not secret(word) and word ~= "") and word or "Keyring"
+    end
     local name = call(CC.GetBagName or _G.GetBagName, bag)
-    return (name and not secret(name)) and name or ("Bag " .. bag)
+    return (type(name) == "string" and not secret(name) and name ~= "") and name or ("Bag " .. bag)
 end
+-- total: the keyring's slots; filled(slot): is a key there; per: tiles in a row
+function B.KeySlots(total, filled, per)
+    per = (num(per) and per >= 1) and per or 4
+    local top, count = 0, 0
+    for slot = 1, total do
+        if filled(slot) then top = slot; count = count + 1 end
+    end
+    local over = top % per
+    local size
+    if over == 0 and count < top then size = top else size = top + (per - over) end
+    return math.min(size, total)
+end
+-- How many of a bag's slots get a tile: all of them, but for the keyring.
+local function shownSlots(bag, per)
+    local n = numSlots(bag)
+    if bag ~= KEYRING or n == 0 then return n end
+    return B.KeySlots(n, function(slot) return itemInfo(KEYRING, slot) ~= nil end, per)
+end
+-- ── end of the keyring
 
 -- ── Small widgets ─────────────────────────────────────────────────────────
 local win                         -- main window (combined) / control card (separate)
@@ -819,7 +850,7 @@ end
 -- Place a bag's tiles in a grid inside `frame`, starting at tile index i.
 local function placeBag(frame, bag, cols, top, i)
     holderFor(bag)
-    local n = numSlots(bag)
+    local n = shownSlots(bag, cols)
     for slot = 1, n do
         local b = buttons[bag][slot] or newButton(bag, slot)
         local row, col = math.floor(i / cols), i % cols
@@ -1087,6 +1118,14 @@ local function build()
         sort:SetPoint("BOTTOMRIGHT", band, "BOTTOMRIGHT", -14, 14)
     end
     local keys
+    -- (0.1.830: what the game says of its keyring, for the record. Its own
+    -- keyring button is hidden where C_ActionBar.ShouldShowKeyring() is
+    -- false; whether that is so here is not yet known.)
+    if MinimalUIDB then
+        local okK, shows = pcall(function() return C_ActionBar.ShouldShowKeyring() end)
+        MinimalUIDB.keyring = "the game shows its keyring: " .. (okK and tostring(shows) or "not asked (no such call)")
+            .. "; slots " .. numSlots(KEYRING) .. "; number " .. tostring(KEYRING)
+    end
     if numSlots(KEYRING) > 0 then
         keys = pill(win, "Keys", function(self)
             if InCombatLockdown() then return end

@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [830] = {
+        "Fixed: the Keys card in the bags was headed \"-1\". It says Keyring now.",
+        "The Keys card shows the rows that hold your keys, and one more once they are full, in place of all thirty-two slots. Not yet confirmed in game.",
+    },
     [829] = {
         "Fixed: Unlearn in the professions book (K) did nothing. It now unlearns the profession after you confirm, and says so in chat if the game does not take it. Not yet confirmed in game.",
     },
