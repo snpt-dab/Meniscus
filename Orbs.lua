@@ -1608,6 +1608,50 @@ local function hueRGB(h)
     return 0.35 + 0.65 * r, 0.35 + 0.65 * g, 0.35 + 0.65 * b
 end
 
+-- ── The class in the mana ─────────────────────────────────────────────────
+-- (0.1.839, asked for: "add some color to the mana swirls in the mana orb,
+-- to jive with the class that's casting the spell ... Priests and Paladins
+-- get a kind of holy-yellow swirl, warlocks get a kind of deep purple-
+-- blackish swirl, but subtle".) The swirls keep their prism: each colour is
+-- pulled PART of the way to the class's light, so a priest's wisps run
+-- from gold through pale rose and green-gold instead of round the whole
+-- wheel. Tinted: the eddies that turn in the liquid, the wisps a cast
+-- sends up, and the colour left in the flash. Not the slow light patterns
+-- (the caustics) nor the motes: those stay the mana's own blue-white.
+-- All of it is light ADDED to the liquid, so nothing can be made darker:
+-- the warlock's "blackish" is a deep violet shown a little dimmer (the
+-- fourth number). A class not listed (none with mana is left out that I
+-- know of) keeps the plain prism. Settings: "Class colour in the mana orb".
+local MANA_TINT = {
+    PRIEST  = { 1.00, 0.92, 0.60 },       -- holy: pale gold
+    PALADIN = { 1.00, 0.84, 0.46 },       -- holy: a warmer gold
+    WARLOCK = { 0.50, 0.24, 0.78, 0.80 }, -- shadow: deep violet, dimmer
+    MAGE    = { 0.74, 0.62, 1.00 },       -- arcane: pale violet
+    DRUID   = { 0.56, 0.94, 0.52 },       -- nature: leaf green
+    SHAMAN  = { 0.40, 0.88, 0.94 },       -- storm: teal
+    HUNTER  = { 0.78, 0.90, 0.46 },       -- the wild: yellow-green
+    -- how far each kind of swirl is pulled to it (0 not at all, 1 all the way)
+    eddy = 0.55, wisp = 0.60, flash = 0.35,
+}
+Orbs.MANA_TINT = MANA_TINT
+-- The player's class's light, or nil (no such class, or switched off).
+function Orbs.ManaTint()
+    if Orbs.db and Orbs.db.classMana == false then return nil end
+    if Orbs.manaClass == nil then
+        local _, class = UnitClass("player")
+        Orbs.manaClass = class or false
+    end
+    local t = Orbs.manaClass and MANA_TINT[Orbs.manaClass]
+    return type(t) == "table" and t or nil
+end
+-- A colour pulled k of the way to that light; the fourth value is how
+-- bright to show it (1, or the class's own dimming).
+function Orbs.TintMix(r, g, b, tint, k)
+    if not tint then return r, g, b, 1 end
+    return r + (tint[1] - r) * k, g + (tint[2] - g) * k, b + (tint[3] - b) * k, tint[4] or 1
+end
+-- ── end of the class in the mana ──────────────────────────────────────────
+
 local function buildMana(f)
     if f.mana then return f.mana end
     local inner, mask = f.inner, f.innerMask
@@ -1924,6 +1968,7 @@ local function buildMana(f)
         local t = self.t + dt
         self.t = t
         local k = self.secret and 0.8 or self.k
+        local tint = Orbs.ManaTint()
 
         -- Caustics: two layers at different scales drifting against each
         -- other, breathing slowly. Faint.
@@ -2060,7 +2105,9 @@ local function buildMana(f)
                     elseif i6 == 4 then cr, cg, cb = u, 0, 1
                     else cr, cg, cb = 1, 0, q end
                     cr, cg, cb = 0.35 + 0.65 * cr, 0.35 + 0.65 * cg, 0.35 + 0.65 * cb
-                    t:SetVertexColor(cr, cg, cb, e.a * env * (l.disc == 1 and 1 or 0.8))
+                    local dim
+                    cr, cg, cb, dim = Orbs.TintMix(cr, cg, cb, tint, MANA_TINT.eddy)
+                    t:SetVertexColor(cr, cg, cb, e.a * env * (l.disc == 1 and 1 or 0.8) * dim)
                 end
                 ei = ei + 1
             end
@@ -2081,6 +2128,7 @@ local function buildMana(f)
                 local w = math.exp(-T * 14) -- white at the peak, color after
                 for c, t in ipairs(self.flashTex) do
                     local r, g, b = hueRGB(self.burnHue + (c - 1) / 3 + T)
+                    r, g, b = Orbs.TintMix(r, g, b, tint, MANA_TINT.flash)
                     t:SetVertexColor(r + (1 - r) * w, g + (1 - g) * w, b + (1 - b) * w, a)
                 end
             end
@@ -2111,8 +2159,10 @@ local function buildMana(f)
                         sp.rot = math.random() * 6.283
                         sp.spin = (math.random() < 0.5 and -1 or 1) * (0.4 + math.random() * 0.6)
                         sp.sw, sp.ph = 0.8 + math.random() * 0.8, math.random() * 6.283
-                        sp.a = 0.08 + 0.06 * self.burnS
+                        local dim
                         sp.r, sp.g, sp.b = hueRGB(self.burnHue + math.random())
+                        sp.r, sp.g, sp.b, dim = Orbs.TintMix(sp.r, sp.g, sp.b, tint, MANA_TINT.wisp)
+                        sp.a = (0.08 + 0.06 * self.burnS) * dim
                         sp.tex:SetVertexColor(sp.r, sp.g, sp.b, 0)
                         sp.tex:Show()
                         table.insert(self.bSparks, sp)

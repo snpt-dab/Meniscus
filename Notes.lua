@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [839] = {
+        "The swirls in the mana orb take a faint colour from your class: gold for priests and paladins, deep violet for warlocks, pale violet for mages, green for druids, teal for shamans, yellow-green for hunters. It shows in the slow eddies and in the wisps a cast sends up. Settings, \"Class colour in the mana orb\" turns it off. Not yet seen in game.",
+    },
     [838] = {
         "Fixed: opening the bank closed your bags if they were already open. They stay open now. Not yet confirmed in game.",
         "Bags you had open before going to the bank also stay open when you leave it. Bags the bank opened for you still close with it.",
