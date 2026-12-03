@@ -307,7 +307,7 @@ local function scanBank()
     if not rec then return end
     wipe(rec.bank)
     scanBag(rec.bank, _G.BANK_CONTAINER or -1)
-    local first = (_G.NUM_BAG_SLOTS or 4) + 1
+    local first = ns.BankBagFirst() -- (0.1.826: bag 5 was counted as the bank's; it is one you carry)
     for bag = first, first + (_G.NUM_BANKBAGSLOTS or 7) - 1 do scanBag(rec.bank, bag) end
     -- Bank tabs, on clients that have them.
     local CB, bt = C_Bank, Enum and Enum.BankType and Enum.BankType.Character
@@ -404,7 +404,7 @@ do
     function LAY.bank(rec)
         local BANK = _G.BANK_CONTAINER or -1
         if slots(BANK) <= 0 then return false end
-        local first, n = (_G.NUM_BAG_SLOTS or 4) + 1, _G.NUM_BANKBAGSLOTS or 7
+        local first, n = ns.BankBagFirst(), _G.NUM_BANKBAGSLOTS or 7
         local lay = fresh(rec, "blay")
         lay.n = n
         local bought = call(_G.GetNumBankSlots)

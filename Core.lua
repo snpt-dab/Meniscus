@@ -47,6 +47,28 @@ ns.deepcopy = deepcopy
 -- over. The realm is now remembered once seen (MinimalUIDB.realmName) and
 -- used whenever the game gives none, and the "Name-" records are folded
 -- into "Name-Realm" at load: mergeCharKeys below.)
+-- (0.1.826) WHICH NUMBERS ARE THE BAGS YOU CARRY, AND WHICH THE BANK'S.
+-- Reported with a screenshot: "Stack from bags" said nothing in the bags was
+-- held by the bank, with Pyrite in the mining pack and in the bank. The
+-- saved bag layouts say why: on this game a character carries the backpack,
+-- four bags AND one more (number 5, where both characters on file hold a
+-- profession bag), and the walk stopped at four. The game's own source
+-- (Constants.lua): NUM_TOTAL_EQUIPPED_BAG_SLOTS = NUM_BAG_SLOTS +
+-- NUM_REAGENTBAG_SLOTS, and the bank's bags start after THAT
+-- (ITEM_INVENTORY_BANK_BAG_OFFSET), not after NUM_BAG_SLOTS: four places
+-- of ours took bag 5 for the bank's first bag. One answer for everybody:
+function ns.BagLast()
+    local total = _G.NUM_TOTAL_EQUIPPED_BAG_SLOTS
+    if type(total) == "number" then return total end
+    local last = type(_G.NUM_BAG_SLOTS) == "number" and _G.NUM_BAG_SLOTS or 4
+    local extra = _G.NUM_REAGENTBAG_SLOTS
+    return last + (type(extra) == "number" and extra > 0 and extra or 0)
+end
+function ns.BankBagFirst()
+    local off = _G.ITEM_INVENTORY_BANK_BAG_OFFSET
+    return (type(off) == "number" and off or ns.BagLast()) + 1
+end
+-- ── end of bag numbers
 local function liveRealm()
     local ok, r = pcall(GetRealmName)
     if ok and type(r) == "string" and not (issecretvalue and issecretvalue(r)) and r ~= "" then return r end

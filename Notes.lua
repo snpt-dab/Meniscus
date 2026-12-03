@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [826] = {
+        "Fixed (not yet confirmed in game): the bank's \"Stack from bags\" skipped a profession bag such as a mining pack, and said there was nothing to add.",
+        "What a profession bag holds is no longer counted as being in the bank. The count puts itself right the next time you open the bank.",
+    },
     [825] = {
         "Gear comparisons now count armor: the \"An upgrade for\" cards, the comparison lines on an item's tooltip, and the comparison rows in our windows. Where the game's figures for an item leave armor out, it is read from the item's own tooltip. Not yet confirmed in game.",
     },

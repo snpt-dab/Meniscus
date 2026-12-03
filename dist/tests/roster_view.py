@@ -529,6 +529,10 @@ check('where each character\'s attributes came from is on record', 'its own read
 # for the alt tiles". Extras.lua's reader is run against stand-in bags, and
 # what it writes is what the view is then shown.
 EXTRAS = io.open(os.path.join(ADDON, 'Extras.lua'), encoding='utf-8').read()
+# (0.1.826: which bag numbers are the bank's is asked of Core.lua's own answer.)
+CORE = io.open(os.path.join(ADDON, 'Core.lua') if os.path.exists(os.path.join(ADDON, 'Core.lua'))
+               else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Core.lua'), encoding='utf-8').read()
+lua.execute(CORE[CORE.index('function ns.BagLast()'):CORE.index('-- ── end of bag numbers')])
 lua.execute(r"""
 function num(v) return type(v) == "number" end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end

@@ -75,7 +75,7 @@ end
 -- Containers to show right now (in order).
 local function classicBags()
     local list = { BANK_CONTAINER }
-    local first = (_G.NUM_BAG_SLOTS or 4) + 1
+    local first = ns.BankBagFirst() -- (0.1.826: after ALL the bags you carry)
     for bag = first, first + (_G.NUM_BANKBAGSLOTS or 7) - 1 do
         if numSlots(bag) > 0 then table.insert(list, bag) end
     end
@@ -330,7 +330,7 @@ local function makeBagSlot(i)
     s.plus:SetPoint("CENTER", 0, 1)
     s.plus:SetText("+")
     s.plus:Hide()
-    s.bagID = (_G.NUM_BAG_SLOTS or 4) + i
+    s.bagID = ns.BankBagFirst() - 1 + i
     s.inv = call(CC.ContainerIDToInventoryID, s.bagID)
     s:RegisterForDrag("LeftButton")
     local function swap()
@@ -487,7 +487,9 @@ local depositing
 local function depositStep(want, tried, state)
     if not win or not win:IsShown() or CursorHasItem() then return false end
     local bankBags = BK:BankBags()
-    for bag = 0, (_G.NUM_BAG_SLOTS or 4) do
+    -- (0.1.826: every bag you carry, the profession bag's place too. It
+    -- stopped at four and never looked in a mining pack; see ns.BagLast.)
+    for bag = 0, ns.BagLast() do
         for slot = 1, numSlots(bag) do
             local key = bag * 1000 + slot
             local info = not tried[key] and itemInfo(bag, slot)
