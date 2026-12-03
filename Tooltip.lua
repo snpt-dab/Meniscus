@@ -399,24 +399,38 @@ local PAD = "      " -- that room, in blanks; counted again from the font's own 
 -- it: the four emblems share one middle and the four numbers one left edge,
 -- but "-4", "-1", "-3" and "+2" are 20, 14, 19 and 23 wide in this
 -- typeface, and each word starts right after its number: at 86, 81, 86 and
--- 89. So a narrower number is followed by a blank PICTURE as wide as it
--- falls short of the card's widest number (blanks come only in whole
--- widths; a picture written into the words takes the width it is given),
--- and every word starts at one place. The picture is clear, so nothing of
+-- 89. So a narrower number gets a blank PICTURE as wide as it falls short
+-- of the card's widest number (blanks come only in whole widths; a picture
+-- written into the words takes the width it is given), and every word
+-- starts at one place. (0.1.827 put it after the number; 0.1.828 in front,
+-- see below.) The picture is clear, so nothing of
 -- it can blink where the card is rewritten. Numbers are measured on a line
 -- of our own in the card's typeface, each once. One gain or loss alone
 -- needs none. "/men cmpcols old" leaves the words where the game put them;
 -- MinimalUIDB.cmpcols says what was done and how much room the picture
 -- really took (unseen in game when written).
+-- (0.1.828, seen in game on 0.1.827: the words stood in one column to
+-- within a pixel each way, and the room between number and word went from
+-- seven pixels to sixteen. Measured on that screenshot: one unit of ours
+-- is two of the screen's pixels there, and the picture was asked for in
+-- whole units. So (1) the picture stands IN FRONT of the number now: the
+-- numbers END at one place, as a column of figures does, and each word
+-- follows its number as closely as the game wrote it; (2) the picture's
+-- width is asked for to the hundredth where the game takes that (asked of
+-- it once, on our own line: `fractions`); where it does not, the gap's own
+-- blanks make up the part of a unit (`leadFor`).)
 local SP_FILE = "|TInterface/AddOns/Meniscus/Media/blank.tga:1:"
-local SP_FIND = "|TInterface/AddOns/Meniscus/Media/blank%.tga:1:%d+|t"
-local spOf = {}
-local function spacer(px)
-    if px < 1 then return "" end
-    local s = spOf[px]
-    if not s then
-        s = SP_FILE .. px .. "|t"
-        spOf[px] = s
+local SP_FIND = "|TInterface/AddOns/Meniscus/Media/blank%.tga:1:[%d%.]+|t"
+local spOf, spKept = {}, 0
+-- whole: asked for in whole units
+local function spacer(px, whole)
+    local key = whole and string.format("%d", math.floor(px + 0.5)) or string.format("%.2f", px)
+    local s = spOf[key]
+    if s == nil then
+        s = tonumber(key) > 0 and (SP_FILE .. key .. "|t") or ""
+        if spKept >= 300 then wipe(spOf); spKept = 0 end
+        spOf[key] = s
+        spKept = spKept + 1
     end
     return s
 end
@@ -509,40 +523,95 @@ local function column(tip, name, n)
     if count < 2 then return nil end
     return widest
 end
--- The first few spacers written: how much room each was asked to take and
--- how much the line grew by (the question no source answers).
+-- Does the game take a picture's width in parts of a unit? Asked of it
+-- once, on our own line: a picture of three, of three and a half, of four.
+local fracs
+local function fractions(fs)
+    if fracs ~= nil then return fracs end
+    local m = meterFor(fs)
+    if not m then return false end
+    local function w(n)
+        m:SetText("0" .. SP_FILE .. n .. "|t0")
+        local v = m:GetStringWidth()
+        return type(v) == "number" and not issecretvalue(v) and v or nil
+    end
+    local a, b, c = w("3"), w("3.50"), w("4")
+    fracs = (a and b and c and math.abs(c - a - 1) < 0.05 and math.abs(b - a - 0.5) < 0.05) and true or false
+    if MinimalUIDB then
+        local t = MinimalUIDB.cmpcols
+        if type(t) ~= "table" then t = {}; MinimalUIDB.cmpcols = t end
+        t.fractions = (a and b and c)
+            and string.format("a picture of 3.50 is %.2f wider than one of 3, one of 4 is %.2f wider: %s", b - a, c - a,
+                fracs and "parts of a unit are taken" or "whole units only")
+            or "could not be read: whole units only"
+    end
+    return fracs
+end
+-- How wide a blank is in a line's typeface.
+local function blankOf(fs)
+    local a, b = widthOf(fs, "0    0"), widthOf(fs, "00")
+    if not (a and b) or a <= b then return nil end
+    return (a - b) / 4
+end
+-- What stands in front of a number that falls `d` short of the card's
+-- widest: the gap's blanks and a clear picture. nil: the gap alone.
+local function leadFor(fs, d)
+    if d < 0.05 then return nil end
+    if fractions(fs) then return PAD .. spacer(d) end
+    -- Whole units only: a blank more or fewer in the gap makes up the part
+    -- of a unit, where that comes closer than the nearest whole picture.
+    local e0, n0 = 0, math.floor(d + 0.5)
+    local err0 = math.abs(n0 - d)
+    local bw = err0 > 0.2 and blankOf(fs)
+    if bw then
+        for e = -2, 3 do
+            local n = math.floor(d - e * bw + 0.5)
+            if e ~= 0 and #PAD + e >= 1 and n >= 0 then
+                local err = math.abs(e * bw + n - d)
+                if err < err0 - 0.05 then e0, n0, err0 = e, n, err end
+            end
+        end
+    end
+    local s = string.rep(" ", #PAD + e0) .. spacer(n0, true)
+    if s == PAD then return nil end
+    return s
+end
+-- The first few pictures written each session: what was asked for and how
+-- much wider than the gap alone the line's front came out (measured on our
+-- own line).
 local tookSaid = 0
-local function tookNote(fs, held, px)
+local function tookNote(fs, held)
     if tookSaid >= 8 or not MinimalUIDB then return end
     local m = meterFor(fs)
     if not m then return end
+    local t = MinimalUIDB.cmpcols
+    if type(t) ~= "table" then t = {}; MinimalUIDB.cmpcols = t end
+    if tookSaid == 0 or type(t.took) ~= "table" then t.took = {} end
     tookSaid = tookSaid + 1
     m:SetText(held)
     local with = m:GetStringWidth()
-    m:SetText((held:gsub(SP_FIND, "")))
+    m:SetText(PAD .. bareOf(held))
     local without = m:GetStringWidth()
-    local t = MinimalUIDB.cmpcols
-    if type(t) ~= "table" then t = {}; MinimalUIDB.cmpcols = t end
-    if type(t.took) ~= "table" then t.took = {} end
+    local blanks = #(held:match("^ *"))
+    local asked = held:match("blank%.tga:1:([%d%.]+)|t") or "none"
     if type(with) == "number" and type(without) == "number" and not issecretvalue(with) and not issecretvalue(without) then
-        t.took[#t.took + 1] = string.format("asked %d took %.1f", px, with - without)
+        t.took[#t.took + 1] = string.format("%d blanks, picture %s: %.2f wider than the gap alone", blanks, asked, with - without)
     else
-        t.took[#t.took + 1] = "asked " .. px .. ", could not be read"
+        t.took[#t.took + 1] = blanks .. " blanks, picture " .. asked .. ": could not be read"
     end
 end
 -- ── end of the words in one column
 -- Puts the gap in front of a line's words. Returns the text the line holds
 -- now, and whether it had to be written.
--- sp: the spacer that follows the line's number ("" or nil for none).
-local function gapLine(fs, text, sp)
+-- lead: what stands in front of the words in place of the gap alone (the
+-- gap's blanks and a picture, `leadFor`); nil for the gap.
+local function gapLine(fs, text, lead)
     local bare = bareOf(text)
-    local head, rest
-    if sp and sp ~= "" then head, rest = numberOf(bare) end
-    local want = head and (PAD .. head .. sp .. rest) or (PAD .. bare)
+    local want = (lead or PAD) .. bare
     if text == want then return want, false end
-    -- (the blanks are counted on a line with no spacer in it; every card
-    -- has one, its widest number's)
-    local w0 = (not head) and (text == bare) and fs.GetStringWidth and fs:GetStringWidth() or nil
+    -- (the blanks are counted on a line with the gap alone in front; every
+    -- card has one, its widest number's)
+    local w0 = (not lead) and (text == bare) and fs.GetStringWidth and fs:GetStringWidth() or nil
     fs:SetText(want)
     if type(w0) == "number" and not issecretvalue(w0) then
         local w1 = fs:GetStringWidth()
@@ -652,17 +721,14 @@ local function markPass(tip, sweep)
                     local file, r, g, b
                     if stat and ns.StatMarkParts then file, r, g, b = ns.StatMarkParts(stat) end
                     if file then
-                        local sp, px = "", 0
+                        local lead
                         if col then
                             local head = numberOf(bare)
                             local w = head and widthOf(fs, colourless(head))
-                            if w then
-                                px = math.floor(col - w + 0.5)
-                                sp = spacer(px)
-                            end
+                            if w then lead = leadFor(fs, col - w) end
                         end
-                        local held, wrote = gapLine(fs, text, sp)
-                        if wrote and sp ~= "" then tookNote(fs, held, px) end
+                        local held, wrote = gapLine(fs, text, lead)
+                        if wrote and lead then tookNote(fs, held) end
                         if wrote then
                             changed = true
                             local sw, lw = fs:GetStringWidth(), fs.GetWidth and fs:GetWidth()
@@ -726,7 +792,8 @@ ns.commands.cmpcols = function(rest)
         and "stand where the game put them (/men cmpcols new)." or "start in one column (/men cmpcols old puts that aside)."))
     local t = type(MinimalUIDB.cmpcols) == "table" and MinimalUIDB.cmpcols or {}
     for what, v in pairs(t) do if type(v) == "number" then ns:Print("  " .. what .. ": " .. v) end end
-    for _, s in ipairs(type(t.took) == "table" and t.took or {}) do ns:Print("  spacer: " .. s) end
+    if type(t.fractions) == "string" then ns:Print("  " .. t.fractions) end
+    for _, s in ipairs(type(t.took) == "table" and t.took or {}) do ns:Print("  " .. s) end
 end
 -- Has the card been filled again since it was last looked at whole? Cheap,
 -- and makes nothing: it is asked every frame a comparison card is up.
@@ -1063,8 +1130,19 @@ function ns.TipCards(tip, cards)
             c.label:SetPoint("LEFT", c, "BOTTOMLEFT", x2, 12)
             c.label:SetText(d.label or "")
             local lw = width(c.label)
+            -- (0.1.828, seen once, on the first tooltip after a reload:
+            -- "Legs" with the gain drawn over it. The body stood at an
+            -- offset worked out from the label's width, and that width read
+            -- as nothing the first time. It hangs on the label's right end
+            -- now, wherever that turns out to be. MinimalUIDB.tipzero
+            -- counts the times a label with words read as nothing wide.)
             c.body:ClearAllPoints()
-            c.body:SetPoint("LEFT", c, "BOTTOMLEFT", x2 + (lw > 0 and (lw + 8) or 0), 12)
+            if (d.label or "") ~= "" then
+                c.body:SetPoint("LEFT", c.label, "RIGHT", 8, 0)
+                if lw <= 0 and MinimalUIDB then MinimalUIDB.tipzero = (tonumber(MinimalUIDB.tipzero) or 0) + 1 end
+            else
+                c.body:SetPoint("LEFT", c, "BOTTOMLEFT", x2, 12)
+            end
             c.body:SetText(d.body or "")
             c.note:SetText(d.note or "")
             local cw, nw = width(c.corner), width(c.note)

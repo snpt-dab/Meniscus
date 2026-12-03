@@ -74,11 +74,22 @@ function F:SetText(s) self.text = s; WROTE = (WROTE or 0) + 1 end
 -- "1" is narrow and whose "+" is wide, as the screenshot's), 7 otherwise; a
 -- spacer picture takes the room it is given, times SPACER_TAKES.
 CHARW, SPACER_TAKES = {}, 1
-SP_PAT = "|TInterface/AddOns/Meniscus/Media/blank%.tga:1:(%d+)|t"
+-- (0.1.828) what the game makes of a picture asked for 3.50 wide: "taken",
+-- "cut" (3), or "raw" (the markup is not understood and shows as letters)
+FRACTIONS = "taken"
+TOL = 0.011      -- how far apart the numbers' ends, and the words' starts, may be
+SP_PAT = "|TInterface/AddOns/Meniscus/Media/blank%.tga:1:([%d%.]+)|t"
 function widthOfText(text)
   local s = plainOf(text or "")
   local room = 0
-  s = s:gsub(SP_PAT, function(px) room = room + tonumber(px) * SPACER_TAKES return "" end)
+  s = s:gsub(SP_PAT, function(px)
+    local v = tonumber(px)
+    if px:find(".", 1, true) then
+      if FRACTIONS == "cut" then v = math.floor(v) elseif FRACTIONS == "raw" then v = 7 * (#px + 40) end
+    end
+    room = room + v * SPACER_TAKES
+    return ""
+  end)
   local w = room
   for c in s:gmatch(".") do
     if c == " " then w = w + SPACE_W else w = w + (CHARW[c] or 7) end
@@ -103,9 +114,10 @@ function CreateFrame()
   end
   return fr
 end
--- what a gain or loss line must say: the gap, the number, a spacer making
--- the number as wide as the card's widest, the words
-function mustSay(deltas, k)
+-- what a gain or loss line must say where nothing but the gap stands in
+-- front of it (no column wanted, one line alone, or the widest number's
+-- line); nil where the line's front is the column's business
+function plainWanted(deltas, k)
   local widest, mine, count = 0, nil, 0
   for j, d in ipairs(deltas) do
     local p = plainOf(d)
@@ -118,11 +130,8 @@ function mustSay(deltas, k)
     end
   end
   local d = deltas[k]
-  if COLS_OFF or count < 2 or not mine then return PADNOW() .. d end
-  local px = math.floor(widest - mine + 0.5)
-  if px < 1 then return PADNOW() .. d end
-  local head = d:match("^|c%x%x%x%x%x%x%x%x[+-]?[%d,%.]+|r") or d:match("^[+-]?[%d,%.]+")
-  return PADNOW() .. head .. "|TInterface/AddOns/Meniscus/Media/blank.tga:1:" .. px .. "|t" .. d:sub(#head + 1)
+  if COLS_OFF or count < 2 or not mine or widest - mine < 0.05 then return PADNOW() .. d end
+  return nil
 end
 -- where each emblem line's WORD starts, from the line's left
 function wordStarts(tip, deltas)
@@ -176,6 +185,7 @@ end
 -- right, else what is wrong.
 function drawn(tip, deltas)
   local faults = {}
+  local ends = {}   -- where each number ends, from its line's left
   local first = tip.n - #deltas + 1
   for i = 1, tip.n do
     local text = tip:line(i).text or ""
@@ -186,18 +196,28 @@ function drawn(tip, deltas)
     local d = (#deltas > 0 and i >= first) and deltas[i - first + 1] or nil
     local stat = d and plainOf(d):match("^[+-]?[%d,%.]+%s+(.+)$")
     if stat and ns.StatMarkParts(stat) then
-      if text:sub(1, #PADNOW()) ~= PADNOW() or text:sub(#PADNOW() + 1, #PADNOW() + 1) == " " then
+      local want = plainWanted(deltas, i - first + 1)
+      if text:sub(1, 1) ~= " " then
         faults[#faults + 1] = "line " .. i .. ": no gap in front of the words"
-      elseif text ~= mustSay(deltas, i - first + 1) then
-        faults[#faults + 1] = "line " .. i .. ": says [" .. text .. "] for [" .. mustSay(deltas, i - first + 1) .. "]"
+      elseif want and text ~= want then
+        faults[#faults + 1] = "line " .. i .. ": says [" .. text .. "] for [" .. want .. "]"
+      elseif text:sub(-#d) ~= d then
+        -- (the picture belongs IN FRONT of the number: the game's words whole at the line's end)
+        faults[#faults + 1] = "line " .. i .. ": the game's words are not whole at the line's end [" .. text .. "]"
+      else
+        local lead = text:sub(1, #text - #d)
+        if (lead:gsub(" ", ""):gsub(SP_PAT, "")) ~= "" then
+          faults[#faults + 1] = "line " .. i .. ": something else in front of the words [" .. lead .. "]"
+        end
+        local room = widthOfText(lead)
+        if room < 17 then faults[#faults + 1] = "line " .. i .. ": the gap is only " .. room .. " wide" end
+        ends[#ends + 1] = room + widthOfText(plainOf(d):match("^[+-]?[%d,%.]+"))
       end
       if not mark then
         faults[#faults + 1] = "line " .. i .. ": no emblem"
       elseif not (mark.point[1] == "LEFT" and mark.point[3] == "LEFT" and mark.point[4] == 0) then
         faults[#faults + 1] = "line " .. i .. ": emblem not at the line's left end"
       end
-      local room = #PADNOW() * SPACE_W
-      if room < 17 then faults[#faults + 1] = "line " .. i .. ": the gap is only " .. room .. " wide" end
     else
       if #text > 1 and text:sub(1, 1) == " " then faults[#faults + 1] = "line " .. i .. ": a gap where no emblem goes" end
       if mark then faults[#faults + 1] = "line " .. i .. ": an emblem where none goes" end
@@ -206,11 +226,16 @@ function drawn(tip, deltas)
   for _, t in pairs(tip.__menMarks or {}) do
     if t.shown and t.point[2].i > tip.n then faults[#faults + 1] = "an emblem below the last line" end
   end
-  -- (0.1.827) the words after the numbers start at one place
+  -- (0.1.827) the words after the numbers start at one place; (0.1.828)
+  -- and the numbers END at one place, each word as close to its number as
+  -- the game wrote it
   if not COLS_OFF then
     local ws = wordStarts(tip, deltas)
     for k = 2, #ws do
-      if math.abs(ws[k] - ws[1]) > 0.5 then faults[#faults + 1] = "the words start at " .. table.concat(ws, ", ") break end
+      if math.abs(ws[k] - ws[1]) > TOL then faults[#faults + 1] = "the words start at " .. table.concat(ws, ", ") break end
+    end
+    for k = 2, #ends do
+      if math.abs(ends[k] - ends[1]) > TOL then faults[#faults + 1] = "the numbers end at " .. table.concat(ends, ", ") break end
     end
   end
   return table.concat(faults, "; ")
@@ -383,19 +408,20 @@ check('the report: right at the drawn frame', lua.eval('drawn(card, FOUR)') == '
 ws = list(lua.eval('wordStarts(card, FOUR)').values())
 check('the four words start at one place', len(ws) == 4 and max(ws) - min(ws) <= 0.5, ws)
 check('the widest number\'s line has no spacer', '|T' not in lua.eval('card:line(12).text'), lua.eval('card:line(12).text'))
-check('the narrowest has one of five', 'blank.tga:1:5|t' in lua.eval('card:line(10).text'), lua.eval('card:line(10).text'))
+check('the narrowest has one of five, in front of its number', lua.eval('card:line(10).text') == lua.eval('PADNOW()') + '|TInterface/AddOns/Meniscus/Media/blank.tga:1:5.00|t|cffff2020-1|r Agility', lua.eval('card:line(10).text'))
 check('the game\'s words are all still there', lua.eval('(plainOf(card:line(10).text):gsub("|T.-|t", ""))') == lua.eval('PADNOW()') + '-1 Agility', lua.eval('card:line(10).text'))
 check('four emblems, each at its line\'s left end', lua.eval('where(card)') == '09:micro_shield@0 10:micro_bolt@0 11:micro_star@0 12:micro_heart@0', lua.eval('where(card)'))
 lua.execute('WROTE = 0 for i = 1, 20 do quiet() end late()')
 check('quiet frames and a late look: nothing written, emblems up', G.WROTE == 0 and lua.eval('drawn(card, FOUR)') == '', (G.WROTE, lua.eval('drawn(card, FOUR)')))
 lua.execute('WROTE = 0 tick(FOUR)')
 check('a tick: the unseen fill is put right with one write a line', G.WROTE == 4 + 3 + 4, G.WROTE)
-check('numbers are measured once each, not at every fill', G.MEASURED <= 4 + 4 + 16, G.MEASURED)
+check('numbers are measured once each, not at every fill', G.MEASURED <= 4 + 4 + 16 + 3, G.MEASURED)
 check('one line of our own to measure on', G.METERS == 1, G.METERS)
 rec = lua.eval('MinimalUIDB.cmpcols')
 check('the record: cards counted', rec is not None and (rec['cards with the words in one column'] or 0) >= 2, rec and dict(rec))
 took = list(rec['took'].values()) if rec is not None and rec['took'] is not None else []
-check('the record: what room the spacers took', 'asked 7 took 7.0' in took and len(took) == 8, took)
+check('the record: what room the pictures took', '6 blanks, picture 7.00: 7.00 wider than the gap alone' in took and len(took) == 8, took)
+check('the record: the game was asked once whether it takes parts of a unit', 'parts of a unit are taken' in (rec['fractions'] or ''), rec['fractions'])
 
 # 16. The test bites: left as the game wrote them, the words start all over.
 lua.execute('COLS_OFF = true MinimalUIDB.cmpcolsOld = true tick(FOUR)')
@@ -471,6 +497,60 @@ g2 = lua2.globals()
 check('no frame to measure on: no error', g2.OK1 and g2.OK2, (g2.E1, g2.E2))
 check('the gap and the emblems as before', lua2.eval('drawn(card, FOUR)') == '' and lua2.eval('where(card)') == '04:micro_shield@0 05:micro_bolt@0 06:micro_star@0 07:micro_heart@0', (lua2.eval('drawn(card, FOUR)'), lua2.eval('where(card)')))
 check('a frame is asked for once, not at every look', g2.TRIED == 1, g2.TRIED)
+
+# 25. (0.1.828) Seen in game on 0.1.827: one column to within a pixel each
+#     way only, a unit of ours being two pixels there and the picture asked
+#     for in whole units; and the number-to-word room uneven. A typeface with
+#     widths in parts of a unit: "-4", "-1", "-3", "+2" are 12.6, 9.9, 12.6
+#     and 16.1 wide.
+PARTS = 'FONT = { "Fonts/Parts.ttf", 13, "" } CHARW = { ["1"] = 4.3, ["-"] = 5.6, ["+"] = 9.1 } '
+lua.execute(PARTS + 'tick(FOUR)')
+check('widths in parts of a unit: the numbers end at one place, exactly', lua.eval('drawn(card, FOUR)') == '', lua.eval('drawn(card, FOUR)'))
+check('the picture is asked for to the hundredth', 'blank.tga:1:6.20|t' in lua.eval('card:line(10).text') and 'blank.tga:1:3.50|t' in lua.eval('card:line(9).text'), (lua.eval('card:line(9).text'), lua.eval('card:line(10).text')))
+ws = list(lua.eval('wordStarts(card, FOUR)').values())
+check('and every word follows its number by one blank', max(ws) - min(ws) < 0.011 and abs(ws[0] - (lua.eval('#PADNOW()') * 3 + 16.1 + 3)) < 0.011, ws)
+lua.execute('WROTE = 0 for i = 1, 20 do quiet() end late()')
+check('quiet frames: nothing written', G.WROTE == 0 and lua.eval('drawn(card, FOUR)') == '', G.WROTE)
+measured = G.MEASURED
+lua.execute('tick(FOUR) tick(FOUR)')
+check('the game is not asked again about parts of a unit', G.MEASURED == measured, (measured, G.MEASURED))
+
+
+# 26, 27. A game that takes whole units only (it cuts the part off, or does
+#     not understand the markup at all): never a part asked for on the card,
+#     and a blank more or fewer in the gap makes up the part.
+def whole_units(mode):
+    l = L.LuaRuntime(unpack_returned_tuples=True)
+    l.execute(HEAD)
+    l.execute('FRACTIONS = "%s" SPACE_W = 3.4 TOL = 0.3\nfunction load_chunk()\n' % mode + CHUNK + '''
+markStats_, afterTick_ = markStats, afterTick
+function PADNOW() return PAD end
+end
+load_chunk()
+card = newTip("ShoppingTooltip1")
+ShoppingTooltip1 = card
+FOUR = { "|cffff2020-4|r Armor", "|cffff2020-1|r Agility", "|cffff2020-3|r Spirit", "|cff00ff00+2|r Stamina" }
+function fill(deltas)
+  card:clear()
+  card:add("Boots") card:add(" ") card:add(ITEM_DELTA_DESCRIPTION)
+  for _, s in ipairs(deltas) do card:add(s) end
+end
+''' + PARTS + '''
+fill(FOUR) afterTick_("tick")
+''')
+    lines = [l.eval('card:line(%d).text' % i) for i in range(4, 8)]
+    check('%s: the numbers end at one place to within a third of a unit' % mode, l.eval('drawn(card, FOUR)') == '', (l.eval('drawn(card, FOUR)'), lines))
+    check('%s: no part of a unit is asked for on the card' % mode, not any('.' in s.split('blank.tga:1:')[1].split('|t')[0] for s in lines if 'blank.tga' in s), lines)
+    check('%s: the record says whole units only' % mode, 'whole units only' in (l.eval('MinimalUIDB.cmpcols.fractions') or ''), l.eval('MinimalUIDB.cmpcols.fractions'))
+    l.execute('WROTE = 0 fill(FOUR) afterTick_("tick") W1 = WROTE WROTE = 0 afterTick_("tick") afterTick_("card")')
+    check('%s: a refill is put right with one write a line, and then left alone' % mode, l.eval('W1') == 4 and l.eval('WROTE') == 0 and l.eval('drawn(card, FOUR)') == '', (l.eval('W1'), l.eval('WROTE')))
+    # whole numbers of units: no blank is moved for nothing
+    l.execute('FONT = { "Fonts/Shot.ttf", 12, "" } CHARW = { ["1"] = 5, ["-"] = 6, ["+"] = 9 } fill(FOUR) afterTick_("tick")')
+    check('%s: widths in whole units: the gap\'s blanks are left as they are' % mode, l.eval('drawn(card, FOUR)') == '' and l.eval('card:line(5).text') == l.eval('PADNOW()') + '|TInterface/AddOns/Meniscus/Media/blank.tga:1:5|t|cffff2020-1|r Agility', l.eval('card:line(5).text'))
+
+
+whole_units('cut')
+whole_units('raw')
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

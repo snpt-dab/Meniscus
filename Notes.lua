@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [828] = {
+        "On the \"currently equipped\" comparison card, the gains and losses are set like a column of figures: the numbers end at one place, and each word follows its number at the same distance. In 0.1.827 the words lined up only to within a pixel, and the distance from number to word varied. Not yet confirmed in game.",
+        "Fixed: in an \"An upgrade for\" card, the gain could be drawn over the slot's name the first time a tooltip came up after a reload.",
+    },
     [827] = {
         "On the \"currently equipped\" comparison card, the words after the gains and losses now start in one column: emblem, number, word, each on its own edge. They started wherever the number before them ended. Not yet confirmed in game; /men cmpcols old brings the earlier layout back.",
     },

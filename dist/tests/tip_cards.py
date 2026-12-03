@@ -50,6 +50,7 @@ local function widget(kind, parent)
   function w:SetText(t) self.text = t or "" end
   -- six to a letter; markup colours cost nothing, a picture is its size
   function w:GetStringWidth()
+    if UNKNOWN then return 0 end -- (0.1.828: widths not yet known, as on the first tooltip after a reload)
     local t = (self.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     local pics = 0
     t = t:gsub("|T.-|t", function() pics = pics + 16 return "" end)
@@ -229,6 +230,17 @@ lua.execute('LH = 15 tip2 = newTip() tip2:AddLine("An upgrade for") RES = ns.Tip
 h2 = lua.eval('R(tip2.__muiCards.holder, tip2)'); l2 = lua.eval('R(tip2.lines[#tip2.lines], tip2)')
 check('taller lines: inside its room', G.RES is True and h2[4] <= l2[4] + 0.01, (list(h2.values()), list(l2.values())))
 lua.execute('LH = 12')
+
+# (0.1.828, seen once, on the first tooltip after a reload: "Legs" with the
+# gain drawn over it.) Widths that read as nothing while the cards are
+# filled, and are known by the time they are drawn.
+lua.execute('MinimalUIDB.tipzero = nil UNKNOWN = true tip = newTip() tip:AddLine("An upgrade for") RES = ns.TipCards(tip, LIST) st = tip.__muiCards tip:Show() UNKNOWN = nil')
+lb, bd = R('st.cards[1].label'), R('st.cards[1].body')
+check('widths unknown at the fill: the gain still stands clear of the slot\'s name', G.RES is True and lb[2] + 7 <= bd[0], (lb, bd))
+check('and level with it', abs((lb[1] + lb[3]) / 2 - (bd[1] + bd[3]) / 2) < 0.6, (lb, bd))
+check('and it is written down that a label read as nothing wide', G.MinimalUIDB['tipzero'] == 2, G.MinimalUIDB['tipzero'])
+lua.execute('tip = newTip() tip:AddLine("x") RES = ns.TipCards(tip, { { title = "Solo", body = "+5" } }) st = tip.__muiCards tip:Show()')
+check('a card with no label: the body at the row\'s start', R('st.cards[1].body')[0] == R('st.cards[1]')[0] + 8, R('st.cards[1].body'))
 
 # A tooltip that can't be held wide: no cards, and no line written.
 lua.execute('tip3 = newTip(true) tip3:AddLine("An upgrade for") RES = ns.TipCards(tip3, LIST)')
