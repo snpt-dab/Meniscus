@@ -107,6 +107,8 @@ function widget(kind, parent)
   function w:SetColorTexture(r, g, b, a) self.tex = "colour" self.color = { r, g, b, a } end
   function w:SetVertexColor(r, g, b, a) self.color = { must(r), must(g), must(b), must(a) } end
   function w:SetBlendMode(m) self.blend = m end
+  function w:SetRotation(r) self.rot = must(r) end
+  function w:GetWidth() local r = rect(self) return r.x1 - r.x0 end
   function w:AddMaskTexture(m) self.masks[#self.masks + 1] = m end
   function w:CreateTexture() return widget("Texture", self) end
   function w:CreateMaskTexture() return widget("Mask", self) end
@@ -144,12 +146,31 @@ end
 EVENTS = {}
 function fire(e, ...) for _, f in ipairs(EVENTS) do if f.events[e] and f.scripts.OnEvent then f.scripts.OnEvent(f, e, ...) end end end
 TICKERS = {}
-function CreateFrame(kind, name, parent)
+HAS_PASS, PASS_REFUSED = true, false
+function CreateFrame(kind, name, parent, template)
   local f = widget(kind, parent)
   f.level = parent and (parent.level + 1) or 0
   if name then _G[name] = f end
   local set = f.SetScript
   function f:SetScript(s, fn) set(self, s, fn) if s == "OnUpdate" then TICKERS[#TICKERS + 1] = self end end
+  if kind == "Button" then AWAY = AWAY or {} AWAY[#AWAY + 1] = f end
+  if template == "SecureActionButtonTemplate" then
+    -- a button the game guards: nothing about it may be changed in a fight
+    f.secure, f.attrs = true, {}
+    local function guarded(name)
+      local was = f[name]
+      f[name] = function(self, ...) if FIGHT then ERR = ERR + 1 error("a guarded button was touched in a fight") end return was(self, ...) end
+    end
+    function f:SetAttribute(k, v) self.attrs[k] = v end
+    function f:RegisterForClicks(...) self.clicks = { ... } end
+    function f:SetMouseMotionEnabled(on) self.motion = on end
+    function f:SetPropagateMouseMotion(on) self.propagate = on end
+    if HAS_PASS then
+      function f:SetPassThroughButtons(...) if PASS_REFUSED then error("refused") end self.pass = { ... } end
+      guarded("SetPassThroughButtons")
+    end
+    for _, n in ipairs({ "SetAttribute", "SetMouseMotionEnabled", "SetShown", "Show", "Hide", "SetAllPoints", "SetFrameLevel", "EnableMouse" }) do guarded(n) end
+  end
   return f
 end
 -- time goes by, a frame at a time
@@ -167,7 +188,8 @@ T = { border = { 0.2, 0.2, 0.2 }, textDim = { 0.6, 0.6, 0.6 }, text = { 0.9, 0.9
 ns = { commands = {} }
 function ns.RoundedRect() return function() end end
 function ns:CreateText(parent, size, color) local fs = widget("FontString", parent) fs.size = size return fs end
-function ns.Timed(label, fn, ...) TIMED = (TIMED or 0) + 1 return fn(...) end
+TIMEDL = {}
+function ns.Timed(label, fn, ...) TIMED = (TIMED or 0) + 1 TIMEDL[label] = (TIMEDL[label] or 0) + 1 return fn(...) end
 function ns:Print() end
 MinimalUIDB = {}
 FIGHT = false
@@ -259,6 +281,17 @@ function at(i, fx, fy)
   if through(o.fill, x, y) then wash = seen(o.fill) * (o.fill.color and o.fill.color[4] or 1) end
   return veil, wash
 end
+function motes(i)   -- each mote of disc i: where (shares of the disc), how bright, whether it is SEEN there
+  local o, out = WELL.fills[i], {}
+  local r = rect(o)
+  for j, m in ipairs(o.motes) do
+    local t = rect(m.tex)
+    local x, y = (t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2
+    local a = (m.tex.color and m.tex.color[4] or 0) * seen(m.tex)
+    out[j] = { fx = (x - r.x0) / (r.x1 - r.x0), fy = (y - r.y0) / (r.y1 - r.y0), a = a, seen = a > 0.01 and through(m.tex, x, y) }
+  end
+  return out
+end
 function level(i)   -- where the line is, as a share of the disc's height from its bottom; and its strength
   local o = WELL.fills[i]
   local r, l = rect(o), rect(o.line)
@@ -288,18 +321,20 @@ def check(what, ok, extra=''):
         print(('ok   ' if ok else 'FAIL ') + what + ((' (' + str(extra) + ')') if extra != '' and not ok else ''))
 
 
-def game(alpha_bool=True, timer=True, duration=True):
+def game(alpha_bool=True, timer=True, duration=True, fx=False, can_pass=True):
     lua = L.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(HEAD)
-    lua.execute('HAS_ALPHA_BOOL, HAS_TIMER = %s, %s' % (str(alpha_bool).lower(), str(timer).lower()))
+    lua.execute('HAS_ALPHA_BOOL, HAS_TIMER, HAS_PASS = %s, %s, %s' % (str(alpha_bool).lower(), str(timer).lower(), str(can_pass).lower()))
+    # (parts 1 to 6 look at the level alone: the flourishes are switched off there, and have part 7)
+    lua.execute('Bars.db.totemFx = %s' % ('nil' if fx else 'false'))
     if not duration:
         lua.execute('GetTotemDuration = nil')
     # the idle veil is the first texture made on a frame named `idle`: catch it as the block makes it
     lua.execute(r'''
 local made = CreateFrame
 local count = 0
-function CreateFrame(kind, name, parent)
-  local f = made(kind, name, parent)
+function CreateFrame(kind, name, parent, template)
+  local f = made(kind, name, parent, template)
   local tex = f.CreateTexture
   function f:CreateTexture(...) local t = tex(self, ...) self.firstTex = self.firstTex or t return t end
   return f
@@ -550,8 +585,220 @@ if line:
     hx = f(lua.eval('{ right = 600 }'), lua.eval('{ l = 3, r = 218 }'), 0.8)
     check('and on the panel by its right end, as before', abs(hx + 218 * 0.8 - 600) < 1e-6, hx)
 PANEL = src('Panel.lua')
-check('a choice in the settings (a dropdown), found by the search, with a help line', '{ "Totems", kind = "dropdown"' in PANEL and '["Totems"] = "' in PANEL and '"/men totems [area | panel]' in PANEL and 'cmd("totems", k)' in PANEL)
+check('a choice in the settings (a dropdown), found by the search, with a help line', '{ "Totems", kind = "dropdown"' in PANEL and '["Totems"] = "' in PANEL and '"/men totems [area | panel' in PANEL and 'cmd("totems", k)' in PANEL)
 check('the guide has a card for it', '{ "Totems",' in src('Guide.lua') and 'cmd = "/men totems"' in src('Guide.lua'))
+
+# ── 7. The flourishes ───────────────────────────────────────────────────────
+def lvl(lua, i):
+    return lua.eval('level(%d)' % i)[0]
+
+
+def fxgame(**kw):
+    lua = game(fx=True, **kw)
+    begin(lua)
+    return lua
+
+
+# a totem pours in
+lua = fxgame()
+check('nothing down: the effects\' own frame is asleep', lua.eval('WELL.fx.shown') is False)
+lua.execute('drop(1, 120)')
+check('a totem dropped: it wakes at once', lua.eval('WELL.fx.shown') is True)
+check('and the glass starts empty, under the veil', lvl(lua, 2) < 0.01 and at(lua, 2, 0.5, 0.5)[0] > 0.4, (lvl(lua, 2), tuple(at(lua, 2, 0.5, 0.5))))
+check('with its time already under it', text(lua, 2) == '2:00', text(lua, 2))
+seq = []
+for _ in range(12):
+    lua.execute('pass(0.05)')
+    seq.append(lvl(lua, 2))
+check('the level rises, never falls back on the way, and is full within six tenths of a second', all(b >= a - 1e-9 for a, b in zip(seq[:8], seq[1:8])) and seq[1] < 0.6 and 0.05 < seq[3] < 0.98 and all(v > 0.98 for v in seq[8:]), [round(v, 3) for v in seq])
+picture(lua, 2, (120 - 0.6) / 120, 'poured: the picture is as without the effects')
+
+# four at once, one after another
+lua = fxgame()
+lua.execute('drop(2, 120) drop(1, 120) drop(3, 120) drop(4, 120) pass(0.25)')
+four = [lvl(lua, i) for i in (1, 2, 3, 4)]
+check('four dropped together pour one after another, left to right', four[0] > four[1] > four[2] > four[3] and four[3] < 0.5, [round(v, 2) for v in four])
+lua.execute('pass(0.6)')
+check('and all are full a moment later', all(lvl(lua, i) > 0.98 for i in (1, 2, 3, 4)))
+
+# the flash and the rocking line
+lua = fxgame()
+lua.execute('drop(1, 120) pass(0.15)')
+fl = lua.eval('WELL.fills[2].flash')
+same = lua.eval('(function() local a, b = rect(WELL.fills[2].flash), rect(WELL.fills[2]) return a.x0 == b.x0 and a.x1 == b.x1 and a.y0 == b.y0 and a.y1 == b.y1 end)()')
+check('the disc flashes its colour: added light, the disc\'s own shape, not past it', fl.color[4] > 0.15 and fl.color[1] > fl.color[3] and fl.blend == 'ADD' and 'circle' in fl.tex and same, tuple(fl.color.values()))
+check('the earth disc beside it does not flash', lua.eval('WELL.fills[1].flash.color[4]') == 0)
+rots = []
+for _ in range(10):
+    lua.execute('pass(0.05)')
+    rots.append(lua.eval('WELL.fills[2].line.rot') or 0)
+check('the line rocks, a little', max(rots) > 0.005 and min(rots) < -0.005 and max(abs(r) for r in rots) <= lua.eval('TZ.ROCK') + 1e-9, [round(r, 3) for r in rots])
+check('the flash is over in half a second', lua.eval('WELL.fills[2].flash.color[4]') == 0)
+lua.execute('pass(1.2)')
+check('then the line lies flat again, the flash still gone', (lua.eval('WELL.fills[2].line.rot') or 0) == 0 and lua.eval('WELL.fills[2].flash.color[4]') == 0)
+
+# what moves in the liquid: each element its own way (the sums alone)
+MA, K = lua.eval('TZ.MoteAt'), lua.eval('TZ.MOTE')
+m = lua.eval('{ life = 2, ph = 0.4, x0 = 0.5, y0 = 0.5, dir = 1, t0 = 0 }')
+p1 = {e: MA(K[e], m, 0.4) for e in (1, 2, 3, 4)}
+p2 = {e: MA(K[e], m, 1.2) for e in (1, 2, 3, 4)}
+check('fire: embers rise', p2[1][1] - p1[1][1] > 0.3)
+check('water: bubbles rise, slower than embers', 0.1 < p2[3][1] - p1[3][1] < p2[1][1] - p1[1][1])
+check('earth: grains sink', p2[2][1] - p1[2][1] < -0.08)
+check('air: wisps go across', abs(p2[4][0] - p1[4][0]) > 0.3 and abs(p2[4][1] - p1[4][1]) < 0.1)
+check('none pops in or out: nothing at its first and last moment, something between', all(MA(K[e], m, 0)[2] == 0 and MA(K[e], m, 2)[2] == 0 and MA(K[e], m, 2.5)[2] == 0 and MA(K[e], m, 1)[2] > (0.15 if e == 1 else 0.9) for e in (1, 2, 3, 4)))
+check('each comes and goes softly: next to nothing just after its first and just before its last moment', all(MA(K[e], m, 0.02)[2] < 0.1 and MA(K[e], m, 1.98)[2] < 0.1 for e in (1, 2, 3, 4)))
+check('an ember flickers, the others do not', len({round(MA(K[1], m, 1 + t / 50.0)[2], 2) for t in range(8)}) > 4 and all(abs(MA(K[e], m, 1.02)[2] - MA(K[e], m, 1)[2]) < 0.01 for e in (2, 3, 4)))
+check('none is brighter than its measure', all(0 <= MA(K[e], m, t / 10.0)[2] <= 1 for e in (1, 2, 3, 4) for t in range(0, 21)))
+
+# and in a glass: seen only in the liquid, only in the disc
+for el, btn in ((3, 3), (1, 2), (2, 1), (4, 4)):
+    lua = fxgame()
+    lua.execute('drop(%d, 12) pass(0.6)' % el)
+    seen_n = above = out = hidden_above = 0
+    for _ in range(190):
+        lua.execute('pass(0.05)')
+        lv = lvl(lua, btn)
+        for mt in lua.eval('motes(%d)' % btn).values():
+            d2 = (mt.fx - 0.5) ** 2 + (mt.fy - 0.5) ** 2
+            if mt.seen:
+                seen_n += 1
+                if mt.fy > lv + 0.02:
+                    above += 1
+                if d2 > 0.25 + 1e-6:
+                    out += 1
+            elif mt.a > 0.01 and mt.fy > lv + 0.02:
+                hidden_above += 1
+    name = {1: 'fire', 2: 'earth', 3: 'water', 4: 'air'}[el]
+    check('%s: its motes are seen, and only in the liquid, only in the disc' % name, seen_n > 20 and above == 0 and out == 0, (seen_n, above, out))
+    if el in (1, 3):
+        check('%s: those that rise past the level are not seen there' % name, hidden_above > 0, hidden_above)
+sz = lua.eval('(function() local t = rect(WELL.fills[4].motes[1].tex) return (t.x1 - t.x0) / (t.y1 - t.y0) end)()')
+check('air\'s wisps are long, the others round', sz > 2 and abs(lua.eval('(function() fxw = nil local t = rect(WELL.fills[1].motes[1].tex) return (t.x1 - t.x0) - (t.y1 - t.y0) end)()')) < 1e-6, sz)
+
+# the last seconds
+lua = fxgame()
+lua.execute('drop(1, 30) pass(15)')
+tops = []
+for _ in range(20):
+    lua.execute('pass(0.05)')
+    tops.append(lua.eval('WELL.fills[2].top.alpha'))
+check('fifteen seconds left: the line and the time are steady', min(tops) == 1 and max(tops) == 1)
+lua.execute('pass(6)')
+tops = []
+for _ in range(30):
+    lua.execute('pass(0.05)')
+    tops.append(lua.eval('WELL.fills[2].top.alpha'))
+check('under ten: they pulse, never wholly out', min(tops) < 0.75 and max(tops) > 0.9 and min(tops) >= 0.55, (min(tops), max(tops)))
+check('and the time is still written', text(lua, 2) != '')
+
+# taken away: the glass runs dry
+lua = fxgame()
+lua.execute('drop(1, 120) pass(30) gone(1)')
+check('a totem taken away: its time goes at once', text(lua, 2) == '')
+l0 = lvl(lua, 2)
+seq = []
+for _ in range(2):
+    lua.execute('pass(0.05)')
+    seq.append(lvl(lua, 2))
+veil = at(lua, 2, 0.5, 0.05)[0]
+check('and the veil comes back over the liquid as it goes: some of it, not yet all', 0.05 < veil < lua.eval('TZ.VEIL') - 0.05, veil)
+lua.execute('drop(3, 60)')
+mid = lvl(lua, 2)
+check('word of another element meanwhile neither cuts it short nor starts it again', lua.eval('WELL.fills[2].mode') == 'drain' and abs(mid - seq[-1]) < 1e-9 and mid > 0.05, (lua.eval('WELL.fills[2].mode'), mid))
+for _ in range(3):
+    lua.execute('pass(0.05)')
+    seq.append(lvl(lua, 2))
+check('the level falls away, quickly, never back up', 0.6 < l0 < 0.8 and all(b <= a + 1e-9 for a, b in zip([l0] + seq, seq)) and 0 < seq[1] < l0 - 0.1 and seq[-1] < 0.15, (round(l0, 2), [round(v, 2) for v in seq]))
+lua.execute('pass(0.3)')
+idle(lua, 2, 'then the disc is under the veil, as any without a totem')
+check('and at rest', lua.eval('WELL.fills[2].mode') is None and (lua.eval('WELL.fills[2].line.rot') or 0) == 0)
+lua.execute('pass(5) drop(1, 120) pass(0.02)')
+before = lvl(lua, 3)
+lua.execute('pass(1)')
+check('a totem standing is not poured again when another is dropped', before > 0.85 and lvl(lua, 3) > 0.85, before)
+lua.execute('gone(1) pass(0.1) drop(1, 120) pass(0.7)')
+picture(lua, 2, (120 - 0.7) / 120, 'dropped again while running dry: poured again, whole')
+lua.execute('gone(1) gone(3) pass(0.6)')
+ran = lua.eval('TIMEDL["totem effects"]')
+lua.execute('pass(2)')
+check('nothing down any more: the effects\' frame sleeps and nothing runs each frame', lua.eval('WELL.fx.shown') is False and lua.eval('TIMEDL["totem effects"]') == ran)
+lua = fxgame()
+lua.execute('drop(1, 5) pass(5.6)')
+check('a totem whose time ran out is simply gone (nothing left to run dry)', lua.eval('WELL.fills[2].mode') is None, lua.eval('WELL.fills[2].mode'))
+lua.execute('pass(0.4)')
+idle(lua, 2, 'a totem whose time ran out: under the veil, no show made of it')
+
+# switched off while it runs
+lua = fxgame()
+lua.execute('drop(1, 120) pass(1) ns.commands.totems("fx") pass(0.2)')
+check('/men totems fx: off, kept', lua.eval('Bars.db.totemFx') is False)
+check('everything comes to rest: no motes, the line flat and steady, the frame asleep', lua.eval('WELL.fx.shown') is False and all(mt.a == 0 for mt in lua.eval('motes(2)').values()) and (lua.eval('WELL.fills[2].line.rot') or 0) == 0 and lua.eval('WELL.fills[2].top.alpha') == 1 and lua.eval('WELL.fills[2].flash.color[4]') == 0)
+picture(lua, 2, (120 - 1.2) / 120, 'the level itself goes on as before')
+lua.execute('drop(3, 60) pass(0.1)')
+picture(lua, 3, (60 - 0.1) / 60, 'off: a totem dropped is whole at once, no pour')
+lua.execute('gone(3) pass(0.1)')
+idle(lua, 3, 'off: taken away, under the veil at once')
+lua.execute('ns.commands.totems("fx") drop(3, 60)')
+check('and on again: the next one pours', lua.eval('Bars.db.totemFx') is True and lvl(lua, 3) < 0.01)
+lua = fxgame()
+lua.execute('drop(1, 120) pass(30) gone(1) pass(0.1) ns.commands.totems("fx") pass(0.15)')
+idle(lua, 2, 'switched off while a glass runs dry: it is under the veil, not stuck half way')
+
+# hidden times: the flourishes that need no reading
+lua = fxgame()
+lua.execute('HIDDEN = true drop(1, 120) pass(0.15)')
+picture(lua, 2, 1.0, 'hidden: a totem dropped is whole (the game runs the level; no pour of ours)')
+check('hidden: the word names the element, so its disc flashes; no other does', lua.eval('WELL.fills[2].flash.color[4]') > 0.1 and lua.eval('WELL.fills[1].flash.color[4]') == 0)
+seen_n = 0
+for _ in range(80):
+    lua.execute('pass(0.05)')
+    seen_n += sum(1 for mt in lua.eval('motes(2)').values() if mt.seen)
+check('hidden: embers move in it', seen_n > 10, seen_n)
+check('hidden: nothing moves in the earth disc, which has no totem', all(not mt.seen for mt in lua.eval('motes(1)').values()))
+lua.execute('fire("PLAYER_TOTEM_UPDATE", secret(1)) pass(0.2) gone(1) pass(0.5)')
+idle(lua, 2, 'hidden: taken away, under the veil')
+check('hidden: nothing was counted or compared on the way, a hidden element number included', lua.eval('ERR') == 0, lua.eval('ERR'))
+
+# ── 8. One totem away by a right-click ──────────────────────────────────────
+lua = game()
+begin(lua, (2, 1, 3, 0))
+lua.execute('TZ.Dismiss()')
+ok = True
+for i, el in ((1, 2), (2, 1), (3, 3)):
+    b = lua.eval('MeniscusTotemAway%d' % i)
+    good = (b is not None and b.secure and b.shown is True and lua.eval('MeniscusTotemAway%d.parent == SEAT' % i)
+            and lua.eval('(function() local a, c = rect(MeniscusTotemAway%d), rect(MultiCastSlotButton%d) return a.x0 == c.x0 and a.x1 == c.x1 and a.y0 == c.y0 and a.y1 == c.y1 end)()' % (i, i))
+            and b.level > lua.eval('MultiCastSlotButton%d.level' % i)
+            and list(b.clicks.values()) == ['RightButtonUp'] and b.attrs['useOnKeyDown'] is False
+            and b.attrs['type2'] == 'destroytotem' and b.attrs['totem-slot'] == el and b.attrs['type'] is None and b.attrs['type1'] is None
+            and list(lua.eval('MeniscusTotemAway%d.pass' % i).values()) == ['LeftButton']
+            and b.motion is False)
+    ok = ok and good
+check('a guarded button over each learned element: the right button only, on release, takes that element\'s totem away; the left button and the mouse\'s presence pass through', ok)
+check('none over an element not learned', lua.eval('MeniscusTotemAway4.shown') is False)
+lua.execute('slots(2, 1, 3, 4) TZ.Dismiss()')
+check('learned later: its button is there, for its element', lua.eval('MeniscusTotemAway4.shown') is True and lua.eval('MeniscusTotemAway4.attrs["totem-slot"]') == 4)
+check('made once', lua.eval('#AWAY') == 4)
+lua.execute('FIGHT = true slots(2, 1, 0, 0) pcall(TZ.Dismiss) pcall(TZ.Dismiss)')
+check('in a fight nothing guarded is touched', lua.eval('ERR') == 0 and lua.eval('MeniscusTotemAway3.shown') is True)
+lua.execute('FIGHT = false TZ.Dismiss()')
+check('and it is put right after', lua.eval('MeniscusTotemAway3.shown') is False and lua.eval('MeniscusTotemAway4.shown') is False and lua.eval('MeniscusTotemAway1.shown') is True)
+lua = game()
+begin(lua)
+lua.execute('FIGHT = true pcall(TZ.Dismiss)')
+check('first asked for in a fight: nothing is made', lua.eval('MeniscusTotemAway1') is None and lua.eval('ERR') == 0)
+for label, setup in (('a game with no passing on of clicks', dict(can_pass=False)), ('a game that refuses it', dict())):
+    lua = game(**setup)
+    begin(lua)
+    if not setup:
+        lua.execute('PASS_REFUSED = true')
+    lua.execute('TZ.Dismiss() TZ.Dismiss()')
+    taking = [b for b in (lua.eval('AWAY') or {}).values() if b.shown]
+    check('%s: no button of ours lies over the totems (a left click must reach them)' % label, len(taking) == 0 and lua.eval('TZ.noDismiss') is True and lua.eval('#AWAY') == 1, len(taking))
+    check('%s: the record says so' % label, any('left out' in str(k) for k in (lua.eval('MinimalUIDB.totemdiag') or {}).keys()))
+check('the layout makes them with the seat', 'safe(function() Bars:SeatTotems() end)\n        safe(TZ.Dismiss)' in ARR)
+check('the effects have a switch, found by the search; the help line and the guide speak of both', '{ "Totem effects", kind = "switch"' in PANEL and '["Totem effects"] = "' in PANEL and 'cmd("totems", "fx")' in PANEL and '/men totems [area | panel | fx]' in PANEL and 'Right-click a totem' in src('Guide.lua'))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

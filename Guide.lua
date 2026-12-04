@@ -90,7 +90,7 @@ ns.GUIDE = {
           "Pet orbs can stand in for the pet frame. A hunter gets a food button (it shows the feedings left; click to feed) and a Mend Pet button that revives a dead pet.",
           page = "console" },
         { "Totems",
-          "A shaman's totem buttons sit where a pet's would, while no pet is out. A totem that is down lights its disc in its element's colour up to the share of its time that is left, and the time stands under it. The Console page can put the buttons back on the character panel.",
+          "A shaman's totem buttons sit where a pet's would, while no pet is out. A totem that is down fills its disc with its element's colour up to the share of its time left, the time under it. Right-click a totem's button to take that one away. The Console page can put them back on the character panel, or switch the movement off.",
           cmd = "/men totems", page = "console" },
         { "Nameplates",
           "The bars over creatures' heads, restyled to match. Your hits can show on them.",

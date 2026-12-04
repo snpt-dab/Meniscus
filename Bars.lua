@@ -637,7 +637,10 @@ end
 -- 3 water, 4 air; a slot button's GetID() is its element, 0 for none.
 local TZ = { MAXK = 1.15, MINK = 0.8, PADX = 12, TEXT_H = 11, TEXT_GAP = 3,
              VEIL = 0.55, TINT = 0.30, LOW = 10, EVERY = 0.1,
-             CIRCLE = "Interface/AddOns/Meniscus/Media/circle.tga" }
+             POUR = 0.4, DRAIN = 0.3, STAGGER = 0.07, FLASH = 0.5, FLASH_A = 0.55,
+             SLOSH = 1.2, ROCK = 0.10, MOTES = 3,
+             CIRCLE = "Interface/AddOns/Meniscus/Media/circle.tga",
+             SPOT = "Interface/AddOns/Meniscus/Media/spot.tga" }
 Bars.TZ = TZ
 TZ.COLOR = {
     [1] = { 1.00, 0.50, 0.22 }, -- fire
@@ -645,6 +648,74 @@ TZ.COLOR = {
     [3] = { 0.32, 0.68, 1.00 }, -- water
     [4] = { 0.82, 0.80, 1.00 }, -- air
 }
+-- THE FLOURISHES (0.1.841, asked for: "let's also add some panache to this
+-- feature"). All of them live INSIDE the disc (no glow outside it), and all
+-- but the first two work without knowing a totem's times:
+--   * a totem dropped POURS in: the level rises from nothing in POUR
+--     seconds; four dropped at once pour one after another (STAGGER);
+--   * a totem taken away or recalled DRAINS in DRAIN seconds, the veil
+--     coming back as it goes (plain readings only, like the pour);
+--   * the disc flashes its colour once and the line rocks and settles;
+--   * each element moves in its own way inside the liquid: embers rise in
+--     fire, grains sink in earth, bubbles rise in water, wisps cross air.
+--     They are children of a window that ends at the level, so they are
+--     only ever seen in the liquid, whatever the level is;
+--   * in the last LOW seconds the line and the time pulse.
+-- Bars.db.totemFx == false (settings "Totem effects", /men totems fx):
+-- none of it, the level alone.
+-- A mote's numbers: speeds in disc-heights a second, its size as a share
+-- of the disc, life in seconds, a = how bright at its brightest.
+TZ.MOTE = {
+    [1] = { vy = 0.55, sway = 0.05, life = 1.4, size = 0.14, c = { 1.00, 0.80, 0.40 }, a = 0.85, flicker = true },
+    [2] = { vy = -0.16, sway = 0.02, life = 3.2, size = 0.11, c = { 0.82, 0.94, 0.60 }, a = 0.55 },
+    [3] = { vy = 0.22, sway = 0.07, life = 2.6, size = 0.13, c = { 0.82, 0.93, 1.00 }, a = 0.60 },
+    [4] = { vx = 0.50, sway = 0.04, life = 2.4, size = 0.10, wide = 2.6, c = { 0.95, 0.95, 1.00 }, a = 0.50 },
+}
+function TZ.FxOn() return not (Bars.db and Bars.db.totemFx == false) end
+-- Where a mote is `age` seconds into its life: x, y as shares of the disc
+-- (0, 0 its bottom left corner) and how bright (0 to 1; nothing at its
+-- first and last moment, so none pops in or out).
+function TZ.MoteAt(k, m, age)
+    local u = age / m.life
+    if u <= 0 or u >= 1 then return 0.5, 0.5, 0 end
+    local a = math.sin(u * math.pi)
+    local sway = (k.sway or 0) * math.sin(m.ph + age * 3)
+    local x, y
+    if k.vx then x, y = m.x0 + m.dir * k.vx * age, m.y0 + sway
+    else x, y = m.x0 + sway, m.y0 + k.vy * age end
+    if k.flicker then a = a * (0.6 + 0.4 * math.sin(m.ph + age * 23)) end
+    return x, y, a
+end
+-- A mote's next life: where it starts and how long it lasts.
+function TZ.MoteBorn(k, m, now)
+    local r = math.random
+    m.t0, m.life, m.ph = now, k.life * (0.7 + 0.6 * r()), r() * 6.28
+    if k.vx then
+        m.dir = r() < 0.5 and -1 or 1
+        m.x0, m.y0 = m.dir > 0 and -0.1 or 1.1, 0.15 + 0.7 * r()
+    elseif k.vy > 0 then
+        m.x0, m.y0 = 0.2 + 0.6 * r(), -0.05 + 0.25 * r()
+    else
+        m.x0, m.y0 = 0.2 + 0.6 * r(), 1.05 - 0.3 * r()
+    end
+end
+-- The level to show for a totem whose times are read, and its true time
+-- left: while it pours, a growing share of it.
+function TZ.Value(o, now)
+    local left = o.start + o.dur - now
+    if left < 0 then left = 0 end
+    if o.pour then
+        local u = (now - o.pour) / TZ.POUR
+        if u >= 1 then o.pour = nil
+        elseif u <= 0 then return 0, left
+        else
+            local e = 1 - u
+            return left * (1 - e * e * e), left
+        end
+    end
+    return left, left
+end
+
 local function hid(v) return (issecretvalue and issecretvalue(v)) and true or false end
 local function totemNote(what)
     if not MinimalUIDB then return end
@@ -694,13 +765,17 @@ function TZ.Colour(o)
     if not c then return end
     o.bar:SetStatusBarColor(c[1], c[2], c[3], TZ.TINT)
     o.line:SetVertexColor(c[1] + (1 - c[1]) * 0.4, c[2] + (1 - c[2]) * 0.4, c[3] + (1 - c[3]) * 0.4, 0.95)
+    local k, D = TZ.MOTE[o.slot], o.D or 30
+    if k then
+        for j = 1, #o.motes do o.motes[j].tex:SetSize(D * k.size * (k.wide or 1), D * k.size) end
+    end
 end
 
 -- One element's glass, over the game's slot button i.
 function TZ.Fill(w, i)
     local sb = _G["MultiCastSlotButton" .. i]
     local o = CreateFrame("Frame", nil, w)
-    o.slotButton, o.slot = sb, 0
+    o.slotButton, o.slot, o.i = sb, 0, i
     o:SetFrameStrata("MEDIUM")
     o:SetFrameLevel(40) -- over the game's buttons and their cooldowns
     if sb then o:SetAllPoints(sb) else o:SetSize(30, 30) o:SetPoint("CENTER", w, "CENTER", 0, 0) end
@@ -743,9 +818,40 @@ function TZ.Fill(w, i)
     dv:SetAllPoints(o)
     dv:SetTexture(TZ.CIRCLE)
     dv:SetVertexColor(0.02, 0.02, 0.03, TZ.VEIL)
+    -- The liquid's own window, from the disc's bottom up to the level: what
+    -- moves in the liquid is its child's, so it is seen only in the liquid.
+    local wet = CreateFrame("Frame", nil, lit)
+    wet:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", 0, 0)
+    wet:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+    wet:SetClipsChildren(true)
+    local win = CreateFrame("Frame", nil, wet)
+    win:SetAllPoints(o)
+    local wm = win:CreateMaskTexture()
+    wm:SetTexture(TZ.CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    wm:SetAllPoints(o)
+    o.motes = {}
+    for j = 1, TZ.MOTES do
+        local t = win:CreateTexture(nil, "OVERLAY")
+        t:SetTexture(TZ.SPOT)
+        t:SetBlendMode("ADD")
+        t:SetSize(4, 4)
+        t:SetPoint("CENTER", o, "BOTTOMLEFT", 0, 0)
+        -- (faded through the colour's alpha: SetAlpha on a texture has not
+        -- been reliable here)
+        t:SetVertexColor(1, 1, 1, 0)
+        t:AddMaskTexture(wm)
+        o.motes[j] = { tex = t, t0 = 0, life = 0 }
+    end
     local top = CreateFrame("Frame", nil, lit)
     top:SetAllPoints(o)
     top:SetFrameLevel(o:GetFrameLevel() + 6)
+    -- the flash at a totem's coming: the disc's own shape, added light
+    local flash = top:CreateTexture(nil, "ARTWORK")
+    flash:SetAllPoints(o)
+    flash:SetTexture(TZ.CIRCLE)
+    flash:SetBlendMode("ADD")
+    flash:SetVertexColor(1, 1, 1, 0)
+    o.wet, o.top, o.flash = wet, top, flash
     local line = top:CreateTexture(nil, "OVERLAY")
     line:SetColorTexture(1, 1, 1, 1)
     line:SetHeight(1.5)
@@ -761,11 +867,39 @@ function TZ.Fill(w, i)
     return o
 end
 
+-- Every flourish at rest (a totem gone, or the effects switched off).
+local function totemCalm(o)
+    o.pour, o.stir, o.drainT, o.drainFrom, o.topA = nil, nil, nil, nil, nil
+    o.top:SetAlpha(1)
+    o.flash:SetVertexColor(1, 1, 1, 0)
+    if o.line.SetRotation then o.line:SetRotation(0) end
+    for j = 1, #o.motes do
+        local m = o.motes[j]
+        m.life = 0
+        m.tex:SetVertexColor(1, 1, 1, 0)
+    end
+end
 local function totemOff(o)
     o.mode, o.runs, o.secs, o.start, o.dur = nil, nil, nil, nil, nil
+    totemCalm(o)
     o.lit:SetAlpha(0)
     o.idle:SetAlpha(1)
     o.time:SetText("")
+end
+function TZ.Still(o)
+    if o.mode == "drain" then return totemOff(o) end
+    totemCalm(o)
+end
+-- A totem has come: the flash and the rocking line, and (times read) the
+-- pour. Later discs a moment after earlier ones.
+function TZ.Stir(o, now, pour)
+    if not TZ.FxOn() then return end
+    local at = now + ((o.i or 1) - 1) * TZ.STAGGER
+    o.stir = at
+    if pour then
+        o.pour = at
+        o.bar:SetValue(0)
+    end
 end
 
 -- What the game says of this element's totem, and who draws it.
@@ -780,6 +914,8 @@ function TZ.State(o)
         -- shows it: lit or not, the level, the seconds.
         if o.mode ~= "hidden" then totemNote("hidden: left to the game") end
         o.mode, o.secs, o.start, o.dur = "hidden", nil, nil, nil
+        o.pour, o.drainT, o.drainFrom = nil, nil, nil
+        if o.topA then o.topA = nil o.top:SetAlpha(1) end
         local lit, idle = o.lit, o.idle
         if not (lit.SetAlphaFromBoolean and pcall(lit.SetAlphaFromBoolean, lit, have, 1, 0)
                 and pcall(idle.SetAlphaFromBoolean, idle, have, 0, 1)) then
@@ -800,14 +936,33 @@ function TZ.State(o)
         TZ.TextColour(o, false)
         return
     end
-    if not have then return totemOff(o) end
+    if not have then
+        -- (a word about another element while this one runs dry: let it)
+        if o.mode == "drain" then return end
+        if o.mode == "plain" and o.start and TZ.FxOn() then
+            local now = GetTime()
+            local from = TZ.Value(o, now)
+            if from > o.dur * 0.02 then
+                -- taken away or recalled with time left: the glass runs dry
+                o.mode, o.drainT, o.drainFrom, o.pour, o.secs = "drain", now, from, nil, nil
+                o.time:SetText("")
+                if o.topA then o.topA = nil o.top:SetAlpha(1) end
+                return
+            end
+        end
+        return totemOff(o)
+    end
+    -- (the same totem as at the last look is not poured again)
+    local fresh = o.mode ~= "plain" or o.start ~= start
     if o.mode ~= "plain" then totemNote("plain: read and drawn by us") end
     o.mode, o.runs, o.secs = "plain", nil, nil
+    o.drainT, o.drainFrom = nil, nil
     o.lit:SetAlpha(1)
     o.idle:SetAlpha(0)
     if type(dur) == "number" and dur > 0 and type(start) == "number" then
         o.start, o.dur = start, dur
         o.bar:SetMinMaxValues(0, dur)
+        if fresh then TZ.Stir(o, GetTime(), true) end
     else
         -- (down with no end to it: full, and no time under it)
         o.start, o.dur = nil, nil
@@ -819,7 +974,8 @@ end
 
 -- Which element each disc is (the game says: a slot button's number), then
 -- its totem.
-function TZ.Read(w)
+function TZ.Read(w, about)
+    if hid(about) then about = nil end
     for i = 1, 4 do
         local o = w.fills[i]
         local sb = o.slotButton
@@ -829,6 +985,127 @@ function TZ.Read(w)
         o:SetShown(id > 0)
         TZ.Colour(o)
         TZ.State(o)
+        -- (hidden: come or gone can't be told, and the flash is only seen
+        -- where the game lights the disc)
+        if about and id == about and o.mode == "hidden" then TZ.Stir(o, GetTime(), false) end
+    end
+    TZ.Drive(w)
+end
+
+-- The flourishes, every frame while a totem is down (not otherwise).
+function TZ.Fx(w, now)
+    for i = 1, 4 do
+        local o = w.fills[i]
+        local mode = o.mode
+        if mode then
+            local c = TZ.COLOR[o.slot]
+            if mode == "plain" and o.start then
+                if o.pour then o.bar:SetValue((TZ.Value(o, now))) end
+                local left = o.start + o.dur - now
+                local a = (left > 0 and left <= TZ.LOW) and (0.6 + 0.2 * (1 + math.sin(now * 6))) or 1
+                if a ~= o.topA then o.topA = a o.top:SetAlpha(a) end
+            elseif mode == "drain" then
+                local u = (now - o.drainT) / TZ.DRAIN
+                if u >= 1 then
+                    totemOff(o)
+                else
+                    local e = 1 - u
+                    o.bar:SetValue(o.drainFrom * e * e)
+                    o.idle:SetAlpha(u)
+                end
+            end
+            if o.stir and c then
+                local s = now - o.stir
+                if s >= TZ.SLOSH then
+                    o.stir = nil
+                    o.flash:SetVertexColor(c[1], c[2], c[3], 0)
+                    if o.line.SetRotation then o.line:SetRotation(0) end
+                elseif s >= 0 then
+                    local f = 1 - s / TZ.FLASH
+                    o.flash:SetVertexColor(c[1], c[2], c[3], f > 0 and TZ.FLASH_A * f * f or 0)
+                    if o.line.SetRotation then o.line:SetRotation(TZ.ROCK * math.exp(-3.2 * s) * math.sin(15 * s)) end
+                end
+            end
+            local k = TZ.MOTE[o.slot]
+            mode = o.mode
+            if k and (mode == "plain" or mode == "hidden") then
+                local D = o.D or 30
+                for j = 1, #o.motes do
+                    local m = o.motes[j]
+                    if now - m.t0 >= m.life then
+                        -- (the first ones a little apart, not all at once)
+                        TZ.MoteBorn(k, m, m.life == 0 and now + (j - 1) * 0.45 or now)
+                    end
+                    local x, y, a = TZ.MoteAt(k, m, now - m.t0)
+                    m.tex:SetPoint("CENTER", o, "BOTTOMLEFT", x * D, y * D)
+                    m.tex:SetVertexColor(k.c[1], k.c[2], k.c[3], a * k.a)
+                end
+            end
+        end
+    end
+end
+
+-- The effects' own frame runs only while something is down and they are on.
+function TZ.Drive(w)
+    local fx = TZ.FxOn()
+    if fx ~= w.fxWas then
+        w.fxWas = fx
+        if not fx then for i = 1, 4 do TZ.Still(w.fills[i]) end end
+    end
+    local busy = false
+    if fx and w.on and w.up ~= false then
+        for i = 1, 4 do if w.fills[i].mode then busy = true end end
+    end
+    if busy ~= w.fxUp then
+        w.fxUp = busy
+        w.fx:SetShown(busy)
+    end
+end
+
+-- ONE TOTEM AWAY BY A RIGHT-CLICK (0.1.841, asked for). The game's call is
+-- closed to addons (DestroyTotem; its secure action is "destroytotem" with
+-- the attribute "totem-slot", SecureTemplates.lua), so: a secure button of
+-- our own over each slot, child of the totems' seat, that hears the RIGHT
+-- button only. The LEFT button passes through it to the game's button
+-- underneath (SetPassThroughButtons), and so does the mouse merely being
+-- there (its tooltip and the arrow for its list). Where a left click can't
+-- be passed on there is NO such button: casting comes first. Made and
+-- changed out of a fight only. (A right-click used to cast, like a left.)
+function TZ.Dismiss()
+    if InCombatLockdown() or TZ.noDismiss then return end
+    local h = Bars.totemHolder
+    if not h then return end
+    TZ.away = TZ.away or {}
+    for i = 1, 4 do
+        local sb = _G["MultiCastSlotButton" .. i]
+        local b = TZ.away[i]
+        if sb and not b then
+            b = CreateFrame("Button", "MeniscusTotemAway" .. i, h, "SecureActionButtonTemplate")
+            if not (b.SetPassThroughButtons and pcall(b.SetPassThroughButtons, b, "LeftButton")) then
+                TZ.noDismiss = true
+                pcall(b.EnableMouse, b, false)
+                b:Hide()
+                totemNote("right-click: a left click can't be passed on here, so left out")
+                return
+            end
+            if not (b.SetMouseMotionEnabled and pcall(b.SetMouseMotionEnabled, b, false)) then
+                if b.SetPropagateMouseMotion then pcall(b.SetPropagateMouseMotion, b, true) end
+            end
+            -- (a secure button acts on ONE edge: the release, pinned)
+            b:RegisterForClicks("RightButtonUp")
+            b:SetAttribute("useOnKeyDown", false)
+            b:SetAttribute("type2", "destroytotem")
+            b:SetAllPoints(sb)
+            TZ.away[i] = b
+            totemNote("right-click: button made")
+        end
+        if sb and b then
+            b:SetFrameLevel((sb:GetFrameLevel() or 1) + 12)
+            local id = sb:IsShown() and sb:GetID() or 0
+            if type(id) ~= "number" then id = 0 end
+            if id > 0 then b:SetAttribute("totem-slot", id) end
+            b:SetShown(id > 0)
+        end
     end
 end
 
@@ -839,7 +1116,7 @@ function TZ.Tick(w)
     local h = Bars.totemHolder
     local up = (w.on and h and h:IsVisible()) and true or false
     if up ~= w.up then w.up = up w:SetShown(up) end
-    if not up then return end
+    if not up then return TZ.Drive(w) end
     local now = GetTime()
     for i = 1, 4 do
         local o = w.fills[i]
@@ -861,7 +1138,7 @@ function TZ.Tick(w)
             end
             if o.mode == "plain" and o.start then
                 if left < 0 then left = 0 end
-                o.bar:SetValue(left)
+                o.bar:SetValue((TZ.Value(o, now)))
                 local s = math.ceil(left)
                 if s ~= o.secs then
                     o.secs = s
@@ -879,6 +1156,7 @@ function TZ.Tick(w)
             if not (okL and pcall(o.time.SetFormattedText, o.time, "%d", left)) then o.time:SetText("") end
         end
     end
+    TZ.Drive(w)
 end
 
 function TZ.Build()
@@ -893,7 +1171,17 @@ function TZ.Build()
     for _, e in ipairs({ "PLAYER_TOTEM_UPDATE", "PLAYER_ENTERING_WORLD", "UPDATE_MULTI_CAST_ACTIONBAR" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
-    ev:SetScript("OnEvent", function() if w.on then TZ.Read(w) end end)
+    ev:SetScript("OnEvent", function(_, e, slot)
+        if w.on then
+            TZ.Read(w, e == "PLAYER_TOTEM_UPDATE" and slot or nil)
+            -- (the level and the time at once, not at the next look)
+            TZ.Tick(w)
+        end
+    end)
+    local fx = CreateFrame("Frame")
+    fx:SetScript("OnUpdate", function() ns.Timed("totem effects", TZ.Fx, w, GetTime()) end)
+    fx:Hide()
+    w.fx = fx
     -- (its own frame: the well is hidden with the game's buttons, and has
     -- to be found again)
     local run, acc = CreateFrame("Frame"), 0
@@ -915,6 +1203,7 @@ function Bars:ApplyTotemWell()
             w.on, w.up = false, false
             w:Hide()
             w.run:Hide()
+            TZ.Drive(w)
         end
         return
     end
@@ -934,11 +1223,18 @@ function Bars:ApplyTotemWell()
     w:SetSize(z.well.w, z.well.h)
     w.on, w.up = true, nil
     w.run:Show()
+    -- (a disc's size on screen, for what moves in it)
+    for i = 1, 4 do
+        local o = w.fills[i]
+        local ok, d = pcall(o.GetWidth, o)
+        if ok and type(d) == "number" and not hid(d) and d > 4 then o.D = d end
+    end
     pcall(TZ.Read, w)
     pcall(TZ.Tick, w)
 end
 
--- /men totems [area | panel]: where the totem buttons sit, and what was read.
+-- /men totems [area | panel | fx]: where the totem buttons sit, the
+-- flourishes on or off, and what was read.
 ns.commands.totems = function(rest)
     rest = (rest or ""):match("^%s*(%S*)") or ""
     if rest == "area" or rest == "panel" then
@@ -947,8 +1243,12 @@ ns.commands.totems = function(rest)
         Bars:Arrange()
         return ns:Print("Totems:", rest == "panel" and "on the character panel" or "in the pet area, while no pet is out")
     end
+    if rest == "fx" then
+        Bars.db.totemFx = Bars.db.totemFx == false
+        return ns:Print("Totem effects:", Bars.db.totemFx and "on" or "off")
+    end
     ns:Print("Totems:", Bars.totemZone and "in the pet area" or (Bars.totemSeat and "on the character panel" or "not shown"),
-        "(/men totems area | panel)")
+        "(/men totems area | panel | fx)")
     local d = MinimalUIDB and MinimalUIDB.totemdiag
     if type(d) == "table" then
         for what, n in pairs(d) do ns:Print("  " .. what .. ": " .. tostring(n)) end
@@ -1224,6 +1524,7 @@ function Bars:Arrange()
             self.stanceLift = math.max(self.stanceLift, STANCE + 8)
         end
         safe(function() Bars:SeatTotems() end)
+        safe(TZ.Dismiss)
         if self.stanceLift ~= liftWas or self.totemLiftWas ~= self.stanceLift then
             self.totemLiftWas = self.stanceLift
             local QBm = ns.modules.QuickBuff

@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [841] = {
+        "Shamans: right-click a totem's button to take that one totem away, in a fight too. (A right-click there used to cast, like a left-click.)",
+        "A dropped totem now pours into its button and the level rocks and settles; four dropped at once fill one after another. A totem taken away drains out.",
+        "Each element moves in its own way inside the level: embers rise in fire, grains sink in earth, bubbles rise in water, wisps cross air. In a totem's last ten seconds its line and its time pulse.",
+        "Settings, Console, Pet: \"Totem effects\" switches the movement off and leaves the level alone. So does /men totems fx.",
+    },
     [840] = {
         "Shamans: the totem buttons now sit in the pet area, in a panel of their own and larger, while no pet is out. They no longer push the Quick Buff pill and the party up.",
         "A totem that is down lights its button in its element's colour up to the share of its time that is left, with a bright line at that level, and the time left stands under it. A totem that is not down is dimmed.",
