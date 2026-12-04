@@ -1809,7 +1809,7 @@ ns.commands.help = function()
         "/men party attach | detach | test",
         "/men blizz  toggle Blizzard unit frames",
         "/men petorbs | petgrid  pet orbs instead of the pet frame / show empty pet action slots",
-        "/men totems [area | panel | fx]  shamans: totem buttons in the pet area or on the panel; effects on / off",
+        "/men totems [area | panel | orbs | plain | fx]  shamans: where the totems sit, as orbs or plain, effects on / off",
         "/men winprobe [clear]  record the Blizzard window that is open, for restyling",
         "/men version  your version, and whether a newer one has been seen on another player",
         "/men defaults  put every setting back to a new install's (asks first)",

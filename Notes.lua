@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [843] = {
+        "Shamans: the totems are now orbs, about half as large again as before. An empty orb shows its totem's picture deep in dark glass, with a ring in its element's colour. With a totem down it fills with drifting liquid up to the share of its time that is left.",
+        "The time left stands on a small chip on each orb's bottom edge. In a totem's last ten seconds the chip and a red light on the orb's ring pulse in turn.",
+        "Call-all and recall are now two small discs on the top edge of the totems' panel, which gives the orbs the room.",
+        "/men totems plain brings the earlier look back; /men totems orbs returns to this one.",
+    },
     [842] = {
         "Fixed: /men totems listed seven old lines from an earlier version among its counts. They are gone.",
         "/men totems now says when a totem's time was read in a fight.",

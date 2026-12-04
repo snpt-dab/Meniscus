@@ -22,6 +22,8 @@ from lupa import lua51 as L
 
 args = [a for a in sys.argv[1:] if a != '-v']
 VERBOSE = '-v' in sys.argv[1:]
+# the look parts 1 to 9 are played in; the file runs itself once more for the other (part 11)
+LOOK = os.environ.get('TOTEM_LOOK', 'plain')
 ADDON = args[0] if args else os.path.join(HERE, '..', '..')
 
 
@@ -108,6 +110,10 @@ function widget(kind, parent)
   function w:SetVertexColor(r, g, b, a) self.color = { must(r), must(g), must(b), must(a) } end
   function w:SetBlendMode(m) self.blend = m end
   function w:SetRotation(r) self.rot = must(r) end
+  function w:SetTexCoord(a, b, c, d) self.tc = { must(a), must(b), must(c), must(d) } TEXCOORDS = (TEXCOORDS or 0) + 1 end
+  function w:SetGradient(way, lo, hi) if type(lo) ~= 'table' or type(hi) ~= 'table' then error('not colours') end self.grad = { way = way, lo = lo, hi = hi } end
+  function w:SetScale(s) self.scale = must(s) end
+  function w:GetScale() return self.scale or 1 end
   function w:GetWidth() local r = rect(self) return r.x1 - r.x0 end
   function w:AddMaskTexture(m) self.masks[#self.masks + 1] = m end
   function w:CreateTexture() return widget("Texture", self) end
@@ -147,6 +153,8 @@ EVENTS = {}
 function fire(e, ...) for _, f in ipairs(EVENTS) do if f.events[e] and f.scripts.OnEvent then f.scripts.OnEvent(f, e, ...) end end end
 TICKERS = {}
 HAS_PASS, PASS_REFUSED = true, false
+function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+function hooksecurefunc(name, fn) local was = _G[name] _G[name] = function(...) was(...) fn(...) end HOOKED = (HOOKED or 0) + 1 end
 function CreateFrame(kind, name, parent, template)
   local f = widget(kind, parent)
   f.level = parent and (parent.level + 1) or 0
@@ -232,6 +240,24 @@ function slots(a, b, c, d)   -- which element each button is, in the game's orde
     sb.shown = id > 0
   end
 end
+-- the game's two other buttons, on the seat; guarded: an addon may not move them in a fight (the game may)
+MultiCastActionBarFrame = { numActiveSlots = 4 }
+for _, name in ipairs({ 'MultiCastSummonSpellButton', 'MultiCastRecallSpellButton' }) do
+  local b = widget('Frame', SEAT)
+  b.level = 5
+  for _, m in ipairs({ 'SetScale', 'SetPoint', 'ClearAllPoints' }) do
+    local was = b[m]
+    b[m] = function(self, ...) if FIGHT and not GAME then ERR = ERR + 1 error('a guarded button was moved in a fight') end return was(self, ...) end
+  end
+  _G[name] = b
+end
+MultiCastSummonSpellButton:SetPoint('BOTTOMLEFT', SEAT, 'BOTTOMLEFT', 3, 3)
+function MultiCastRecallSpellButton_Update()   -- as the game does at every update of its bar: no clearing first
+  GAME = true
+  MultiCastRecallSpellButton:SetPoint('LEFT', _G['MultiCastSlotButton' .. MultiCastActionBarFrame.numActiveSlots], 'RIGHT', 8, 0)
+  GAME = false
+end
+MultiCastRecallSpellButton_Update()
 function drop(slot, dur) TOTEM[slot] = { start = NOW, dur = dur } fire("PLAYER_TOTEM_UPDATE", slot) end
 function gone(slot) TOTEM[slot] = nil fire("PLAYER_TOTEM_UPDATE", slot) end
 
@@ -321,12 +347,13 @@ def check(what, ok, extra=''):
         print(('ok   ' if ok else 'FAIL ') + what + ((' (' + str(extra) + ')') if extra != '' and not ok else ''))
 
 
-def game(alpha_bool=True, timer=True, duration=True, fx=False, can_pass=True):
+def game(alpha_bool=True, timer=True, duration=True, fx=False, can_pass=True, look=None):
     lua = L.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(HEAD)
     lua.execute('HAS_ALPHA_BOOL, HAS_TIMER, HAS_PASS = %s, %s, %s' % (str(alpha_bool).lower(), str(timer).lower(), str(can_pass).lower()))
     # (parts 1 to 6 look at the level alone: the flourishes are switched off there, and have part 7)
     lua.execute('Bars.db.totemFx = %s' % ('nil' if fx else 'false'))
+    lua.execute('Bars.db.totemLook = "%s"' % (look or LOOK))
     if not duration:
         lua.execute('GetTotemDuration = nil')
     # the idle veil is the first texture made on a frame named `idle`: catch it as the block makes it
@@ -798,7 +825,7 @@ for label, setup in (('a game with no passing on of clicks', dict(can_pass=False
     check('%s: no button of ours lies over the totems (a left click must reach them)' % label, len(taking) == 0 and lua.eval('TZ.noDismiss') is True and lua.eval('#AWAY') == 1, len(taking))
     check('%s: the record says so' % label, any('left out' in str(k) for k in (lua.eval('MinimalUIDB.totemdiag') or {}).keys()))
 check('the layout makes them with the seat', 'safe(function() Bars:SeatTotems() end)\n        safe(TZ.Dismiss)' in ARR)
-check('the effects have a switch, found by the search; the help line and the guide speak of both', '{ "Totem effects", kind = "switch"' in PANEL and '["Totem effects"] = "' in PANEL and 'cmd("totems", "fx")' in PANEL and '/men totems [area | panel | fx]' in PANEL and 'Right-click a totem' in src('Guide.lua'))
+check('the effects have a switch, found by the search; the help line and the guide speak of both', '{ "Totem effects", kind = "switch"' in PANEL and '["Totem effects"] = "' in PANEL and 'cmd("totems", "fx")' in PANEL and '/men totems [area | panel | orbs | plain | fx]' in PANEL and 'Right-click a totem' in src('Guide.lua'))
 
 # ── 9. The record ───────────────────────────────────────────────────────────
 # (seen 2026-12-03: seven lines an old version kept under the same name were printed with today's counts)
@@ -817,6 +844,189 @@ lua.execute('FIGHT = true gone(1) pass(0.2) drop(1, 120) drop(3, 60)')
 check('a totem read plain in a fight is counted as that', lua.eval('MinimalUIDB.totemdiag["plain: read and drawn by us, in a fight"]') == 2 and lua.eval('MinimalUIDB.totemdiag["plain: read and drawn by us"]') == 3, dict(lua.eval('MinimalUIDB.totemdiag')))
 lua.execute('FIGHT = false gone(3) pass(0.2) HIDDEN = true FIGHT = true fire("PLAYER_TOTEM_UPDATE", 1)')
 check('and one hidden in a fight as that', lua.eval('MinimalUIDB.totemdiag["hidden: left to the game, in a fight"]') == 4 and lua.eval('MinimalUIDB.totemdiag["hidden: left to the game"]') is None, dict(lua.eval('MinimalUIDB.totemdiag')))
+
+# ── 10. The orbs ────────────────────────────────────────────────────────────
+# where they sit: the four elements alone decide the size
+lua = game(look='orbs')
+Z = lua.eval('TZ.Zone')
+slot = lua.eval('{ x0 = 1000, x1 = 1252 }')
+z = Z(slot, 100, 188, 252, 88, 36, 180, False, None, True)
+plain = Z(slot, 100, 188, 252, 88, 3, 218, False, None)
+D = 30 * z.scale
+check('as orbs the elements are half as large again as the plain discs in the same well', z is not None and z.orbs is True and D > 45 and D > 1.4 * 30 * plain.scale and z.scale <= lua.eval('TZ.ORB_MAXK') + 1e-9, (D, 30 * plain.scale))
+left, rightx = z.x + 36 * z.scale, z.x + 180 * z.scale
+check('the four are inside the well with room either side, on its middle', left >= z.well.x + 11.9 and rightx <= z.well.x + z.well.w - 11.9 and abs((left + rightx) / 2 - 1126) < 1e-6 and z.mid == 1126, (left, rightx))
+bottom = z.y + 3 * z.scale
+chip0 = bottom + 1 - lua.eval('TZ.CHIP_H') / 2
+rim0 = z.rimY - z.rimD / 2
+check('room below for the time chips and above for the two rim discs, the orbs centred between', chip0 >= z.well.y + 4 and bottom + D <= rim0 - 4 and abs((bottom - (z.well.y + 11)) - (rim0 - 4 - (bottom + D))) < 1e-6, (chip0, bottom, bottom + D, rim0))
+check('the rim is the well\'s top edge', z.rimY == z.well.y + z.well.h and z.rimD == lua.eval('TZ.RIM_D'))
+z2 = Z(slot, 100, 188, 252, 88, 36, 104, False, None, True)
+check('two elements (a young shaman): as large as orbs may be, on the middle', abs(z2.scale - lua.eval('TZ.ORB_MAXK')) < 1e-9 and abs(z2.x + 70 * z2.scale - 1126) < 1e-6)
+zl = Z(slot, 100, 150, 252, 50, 36, 180, False, None, True)
+check('a low well: the orbs are no taller than the room between rim and chips', zl is not None and 30 * zl.scale <= 50 - 26 + 1e-6, zl and zl.scale)
+check('too low for them at all, a pet out, or asked for on the panel: no place', Z(slot, 100, 145, 252, 45, 36, 180, False, None, True) is None and Z(slot, 100, 188, 252, 88, 36, 180, True, None, True) is None and Z(slot, 100, 188, 252, 88, 36, 180, False, 'panel', True) is None)
+
+# the glass itself
+begin(lua)
+check('the glasses are orbs', all(lua.eval('WELL.fills[%d].orb' % i) is True for i in range(1, 5)) and lua.eval('WELL.fills == WELL.orbSet'))
+check('nothing of them takes the mouse', lua.eval('MOUSE') == 0)
+for i, el in ((1, 2), (2, 1), (3, 3), (4, 4)):
+    c = lua.eval('TZ.COLOR[%d]' % el)
+    ring = lua.eval('WELL.fills[%d].ring' % i)
+    ok = (ring.color[4] > 0.8 and all(abs(ring.color[j] - c[j] * 0.85) < 1e-6 for j in (1, 2, 3)) and 'orb_rim' in ring.tex
+          and lua.eval('(function() local a, b = rect(WELL.fills[%d].ring), rect(WELL.fills[%d]) return a.x0 == b.x0 - 1 and a.x1 == b.x1 + 1 and a.y0 == b.y0 - 1 and a.y1 == b.y1 + 1 end)()' % (i, i)))
+    check('orb %d: its ring is its element\'s colour with no totem down, on the orb\'s edge' % i, ok, tuple(ring.color.values()))
+SEEN = '(function(t) local a, p = 1, t while p do if p.shown == false then return 0 end a = a * (p.alpha or 1) p = p.parent end return a end)'
+gl = lua.eval('WELL.fills[2].gloss')
+check('the glare of glass lies over an empty orb, round, above everything but the chip', 'orb_glare' in gl.tex and lua.eval('#WELL.fills[2].gloss.masks') == 1 and lua.eval(SEEN + '(WELL.fills[2].gloss)') == 1 and lua.eval('WELL.fills[2].glass.level > WELL.fills[2].top.level and WELL.fills[2].chip.level > WELL.fills[2].glass.level'))
+gh = lua.eval('WELL.fills[2].ghost')
+check('an empty orb carries a faint ghost of its element, round', 'swirl' in gh.tex and gh.blend == 'ADD' and 0.05 < gh.color[4] < 0.2 and gh.color[1] > gh.color[3] and lua.eval('#WELL.fills[2].ghost.masks') == 1 and lua.eval(SEEN + '(WELL.fills[2].ghost)') == 1)
+check('no chip without a totem', text(lua, 2) == '' and lua.eval(SEEN + '(WELL.fills[2].chip)') == 0)
+lua.execute('drop(1, 120) pass(0.1)')
+picture(lua, 2, 1.0, 'a fire totem dropped: the orb is clear and washed, whole')
+check('its time is on a chip', text(lua, 2) == '2:00' and lua.eval(SEEN + '(WELL.fills[2].chip)') == 1)
+check('the chip sits on the orb\'s bottom edge, at its middle, no wider than the orb', lua.eval('(function() local c, o = rect(WELL.fills[2].chip), rect(WELL.fills[2]) return math.abs((c.x0 + c.x1) / 2 - (o.x0 + o.x1) / 2) < 1e-6 and math.abs((c.y0 + c.y1) / 2 - (o.y0 + 1)) < 1e-6 and c.x1 - c.x0 == TZ.CHIP_W and c.y1 - c.y0 == TZ.CHIP_H and c.x1 - c.x0 <= o.x1 - o.x0 end)()'))
+check('the time is written in the chip', lua.eval('WELL.fills[2].time.parent == WELL.fills[2].chip'))
+check('the glare stays over a full orb too', lua.eval(SEEN + '(WELL.fills[2].gloss)') == 1)
+fill = lua.eval('WELL.fills[2].fill')
+check('the liquid is richer than the plain wash, still faint enough to see the picture', lua.eval('TZ.TINT') < fill.color[4] <= 0.45 and fill.blend == 'ADD')
+st, dp, gw = lua.eval('WELL.fills[2].streak'), lua.eval('WELL.fills[2].depth'), lua.eval('WELL.fills[2].glow')
+check('the liquid has a body: streaks, darker toward the bottom, light hanging from its surface', 'swirl' in st.tex and st.blend == 'ADD' and dp.grad is not None and dp.grad.lo.a > 0.2 and dp.grad.hi.a == 0 and gw.grad is not None and gw.grad.lo.a == 0 and gw.grad.hi.a > 0.2 and gw.blend == 'ADD' and gw.grad.hi.r > gw.grad.hi.b)
+lua.execute('pass(60.3)')
+inliquid = lua.eval('(function() local o = WELL.fills[2] local r, g, f = rect(o), rect(o.glow), rect(o.fill) local win = o.streak.parent.parent return o.streak.parent.parent == o.wet and o.depth.parent.parent == o.wet and o.glow.parent.parent == o.wet and o.wet.clips == true and math.abs(g.y1 - f.y1) < 1e-6 and g.y1 - g.y0 == TZ.ORB_GLOW and #o.streak.masks == 1 and #o.depth.masks == 1 and #o.glow.masks == 1 end)()')
+check('all of it inside the liquid\'s window and the disc, the light at the surface wherever that is', inliquid)
+picture(lua, 2, 59.6 / 120, 'a minute on: lit to the middle, veiled above')
+check('1:00 on the chip', text(lua, 2) == '1:00', text(lua, 2))
+lua.execute('TOTEM[3] = { start = NOW, dur = 0, lingers = true } fire("PLAYER_TOTEM_UPDATE", 3) pass(0.1)')
+check('a totem with no end to it: full, and no empty chip', lua.eval(SEEN + '(WELL.fills[3].chip)') == 0 and lvl(lua, 3) > 0.99)
+
+# the body drifts, the ring warns
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute('drop(1, 30) pass(1)')
+tc1 = tuple(lua.eval('WELL.fills[2].streak.tc').values())
+lua.execute('pass(1)')
+tc2 = tuple(lua.eval('WELL.fills[2].streak.tc').values())
+check('the liquid\'s body drifts while a totem is down', tc1 != tc2 and abs((tc2[1] - tc2[0]) - 0.7) < 1e-9 and all(0 <= v <= 1.7 + 1e-9 for v in tc2), (tc1, tc2))
+check('not in an orb with no totem', lua.eval('WELL.fills[1].streak.tc[1]') == 0 and lua.eval('WELL.fills[1].streak.tc[2]') == 0.7)
+check('fifteen seconds left: the ring\'s warning light is out', lua.eval('WELL.fills[2].rim.color[4]') == 0)
+lua.execute('pass(19)')
+rims, tops = [], []
+for _ in range(30):
+    lua.execute('pass(0.05)')
+    rims.append(lua.eval('WELL.fills[2].rim.color[4]'))
+    tops.append(lua.eval('WELL.fills[2].top.alpha'))
+rc = lua.eval('WELL.fills[2].rim.color')
+check('the last ten seconds: the ring glows red as the chip dims, and back', max(rims) > 0.6 and min(rims) < 0.1 and max(rims) <= 0.81 and rc[1] > rc[2] and lua.eval('WELL.fills[2].rim.blend') == 'ADD' and all(abs(r - (1 - t) * 2) < 1e-6 for r, t in zip(rims, tops)), (min(rims), max(rims)))
+lua.execute('gone(1) pass(0.05)')
+check('taken away: the chip goes at once as the orb runs dry', lua.eval(SEEN + '(WELL.fills[2].chip)') == 0 and lua.eval('WELL.fills[2].mode') == 'drain')
+lua.execute('pass(0.5)')
+check('and the warning light is out', lua.eval('WELL.fills[2].rim.color[4]') == 0)
+idle(lua, 2, 'then the orb is empty glass again')
+lua.execute('drop(1, 120) pass(0.7)')
+check('dropped again: the chip is back', lua.eval(SEEN + '(WELL.fills[2].chip)') == 1 and text(lua, 2) == '2:00', text(lua, 2))
+lua.execute('ns.commands.totems("fx") pass(0.2)')
+t0 = lua.eval('TEXCOORDS')
+lua.execute('pass(1)')
+check('effects off: nothing drifts', lua.eval('TEXCOORDS') == t0)
+
+# hidden times
+lua = game(look='orbs')
+begin(lua)
+lua.execute('TOTEM[1] = { start = NOW, dur = 0, lingers = true } fire("PLAYER_TOTEM_UPDATE", 1) pass(0.1)')
+check('(a totem with no end: no chip)', lua.eval(SEEN + '(WELL.fills[2].chip)') == 0)
+lua.execute('HIDDEN = true drop(1, 120) pass(0.2)')
+picture(lua, 2, 1.0, 'hidden times: the orb is lit and whole by the game\'s own doing')
+check('hidden: the chip is there with whole seconds, written by the game', lua.eval(SEEN + '(WELL.fills[2].chip)') == 1 and lua.eval('WELL.fills[2].time.byGame') is True and text(lua, 2) in ('119', '120'), text(lua, 2))
+check('hidden: nothing counted or compared', lua.eval('ERR') == 0)
+
+# one look for the other
+lua = game(look='orbs')
+begin(lua)
+lua.execute('drop(1, 120) pass(0.1) ORB2 = WELL.fills[2] ns.commands.totems("plain")')
+check('/men totems plain: kept, and laid out again', lua.eval('Bars.db.totemLook') == 'plain' and lua.eval('ARRANGED') == 1 and lua.eval('TZ.Orbs()') is False)
+lua.execute('Bars:ApplyTotemWell() for i = 1, 4 do IDLE_TEX[i] = WELL.fills[i].idle.firstTex end pass(0.1)')
+check('the plain discs are in use, the orbs put away and at rest', lua.eval('WELL.fills == WELL.plainSet and WELL.fills[2].orb == nil and ORB2.shown == false and ORB2.mode == nil'))
+picture(lua, 2, (120 - 0.2) / 120, 'and show the totem that is down')
+lua.execute('FIGHT = true ns.commands.totems("orbs")')
+check('not in a fight', lua.eval('Bars.db.totemLook') == 'plain' and lua.eval('ARRANGED') == 1)
+lua.execute('FIGHT = false ns.commands.totems("orbs") Bars:ApplyTotemWell() for i = 1, 4 do IDLE_TEX[i] = WELL.fills[i].idle.firstTex end pass(0.1)')
+check('/men totems orbs: the same orbs again, none made anew', lua.eval('WELL.fills[2] == ORB2 and ORB2.shown == true and WELL.plainSet[2].shown == false'))
+picture(lua, 2, (120 - 0.4) / 120, 'showing the totem')
+
+# orbs that cannot be built: the plain discs, not nothing
+lua = game(look='orbs')
+lua.execute('TZ.Orb = function() error("no orb art") end')
+raised = False
+try:
+    begin(lua)
+    lua.execute('drop(1, 120) pass(0.1)')
+except Exception:
+    raised = True
+check('orbs that can\'t be built: the plain discs stand in, and the record says why', not raised and lua.eval('WELL.fills[2].orb') is None and lua.eval('TZ.Orbs()') is False and 'no orb art' in (lua.eval('MinimalUIDB.totemfail') or ''))
+if not raised:
+    picture(lua, 2, (120 - 0.1) / 120, 'and they work')
+lua.execute('ns.commands.totems("orbs")')
+check('asked for again by hand: tried again', lua.eval('TZ.orbFail') is None)
+lua = game(look='orbs')
+lua.execute('TZ.Orb = function() error("no orb art") end TZ.Fill = function() error("no art at all") end')
+raised = False
+try:
+    lua.execute('slots(2, 1, 3, 4) start() drop(1, 120) pass(0.3) start() Bars.totemZone = nil Bars:ApplyTotemWell()')
+except Exception:
+    raised = True
+check('no glass of either kind: nothing raised, now or at later layouts and events', not raised and lua.eval('Bars.totemWell.dead') is True and lua.eval('Bars.totemWell.shown') is False)
+
+# call-all and recall on the rim
+RIM = '''(function(name) local b = _G[name] local p = b.points.LEFT local e = (b.scale or 1) * SEATK
+  return { left = p.x * e, mid = p.y * e, d = 30 * e, onScreen = p.rel == UIParent and p.rp == "BOTTOMLEFT", n = (function() local c = 0 for _ in pairs(b.points) do c = c + 1 end return c end)() } end)'''
+lua = game(look='orbs')
+begin(lua)
+lua.execute('SEATK = 1.58 SEATT = { orbs = true, scale = SEATK, mid = 1126, rimY = 188, rimD = 22 } TZ.Rim(SEATT, SEAT)')
+s, r = lua.eval(RIM + '("MultiCastSummonSpellButton")'), lua.eval(RIM + '("MultiCastRecallSpellButton")')
+check('as orbs call-all and recall are small discs', abs(s.d - 22) < 1e-6 and abs(r.d - 22) < 1e-6, (s.d, r.d))
+check('on the well\'s top edge, half in and half out', s.onScreen and r.onScreen and abs(s.mid - 188) < 1e-6 and abs(r.mid - 188) < 1e-6 and s.n == 1 and r.n == 1, (s.mid, r.mid, s.n, r.n))
+check('side by side at its middle, call-all first', abs((s.left + r.left + r.d) / 2 - 1126) < 1e-6 and abs(r.left - (s.left + s.d) - lua.eval('TZ.RIM_GAP')) < 1e-6, (s.left, r.left))
+lua.execute('MultiCastRecallSpellButton_Update()')
+r2 = lua.eval(RIM + '("MultiCastRecallSpellButton")')
+check('the game puts recall back in its row at an update of its bar: it is on the rim again at once, held by one point', r2.onScreen and abs(r2.left - r.left) < 1e-6 and abs(r2.mid - 188) < 1e-6 and r2.n == 1 and lua.eval('HOOKED') == 1, (r2.left, r2.n))
+lua.execute('FIGHT = true Bars.pending = nil MultiCastRecallSpellButton_Update()')
+check('in a fight it is left where the game put it (nothing guarded is touched), and the layout is owed', lua.eval('ERR') == 0 and lua.eval('Bars.pending') is True and lua.eval('MultiCastRecallSpellButton.points.LEFT.rel == MultiCastSlotButton4'))
+check('there it has one point, the game\'s (ours gave way to it)', lua.eval('(function() local c = 0 for _ in pairs(MultiCastRecallSpellButton.points) do c = c + 1 end return c end)()') == 1)
+lua.execute('pcall(TZ.Rim, SEATT, SEAT)')
+check('asked to place them in a fight: nothing touched', lua.eval('ERR') == 0)
+lua.execute('FIGHT = false TZ.Rim(SEATT, SEAT)')
+r3 = lua.eval(RIM + '("MultiCastRecallSpellButton")')
+check('after the fight it is back on the rim', r3.onScreen and abs(r3.left - r.left) < 1e-6)
+lua.execute('TZ.Rim(SEATT, SEAT) TZ.Rim(SEATT, SEAT)')
+check('hooked once, however often they are placed', lua.eval('HOOKED') == 1)
+lua.execute('MultiCastRecallSpellButton.shown = false TZ.Rim(SEATT, SEAT)')
+s1 = lua.eval(RIM + '("MultiCastSummonSpellButton")')
+check('call-all alone (no recall yet): at the middle', abs(s1.left + s1.d / 2 - 1126) < 1e-6, s1.left)
+lua.execute('MultiCastRecallSpellButton.shown = true MultiCastActionBarFrame.numActiveSlots = 3 TZ.Rim({ scale = 0.8, right = 600 }, SEAT)')
+back = lua.eval('MultiCastSummonSpellButton.scale == 1 and MultiCastRecallSpellButton.scale == 1 and MultiCastSummonSpellButton.points.BOTTOMLEFT.rel == SEAT and MultiCastSummonSpellButton.points.BOTTOMLEFT.x == 3 and MultiCastSummonSpellButton.points.LEFT == nil and MultiCastRecallSpellButton.points.LEFT.rel == MultiCastSlotButton3 and MultiCastRecallSpellButton.points.LEFT.x == 8 and TZ.rimSeat == nil')
+check('on the panel (or as plain discs): both back in the row at full size, recall beside the last element', back)
+lua.execute('MultiCastRecallSpellButton_Update()')
+check('and left there at the game\'s updates', lua.eval('MultiCastRecallSpellButton.points.LEFT.rel == MultiCastSlotButton3') and lua.eval('ERR') == 0)
+check('the record says which', lua.eval('MinimalUIDB.totemdiag["rim: call-all and recall on the well\'s edge"]') == 1 and lua.eval('MinimalUIDB.totemdiag["rim: call-all and recall back in the row"]') == 1)
+
+# where the layout uses them
+check('as orbs the layout sizes the place by the elements alone', 'if TZ.Orbs() then' in ARR and 'sL, sR, pet and true or false, db.totemPlace, true) or nil' in ARR and 'if span and span.slots then sL, sR = span.l, span.r end' in ARR and 'if span and not span.slots then totemL, totemR = span.l, span.r end' in ARR)
+check('and hands the seat the rim', 'orbs = totemZone.orbs, rimY = totemZone.rimY, rimD = totemZone.rimD }' in ARR)
+check('the seat puts the two on the rim before measuring, and measures the elements alone', 0 <= SEATSRC.find('if Z and Z.Rim then Z.Rim(seat, h) end') < SEATSRC.find('local hl, lo, hi = h:GetLeft(), nil, nil') and '(not onlySlots or n:find("Slot", 1, true))' in SEATSRC and 'slots = onlySlots }' in SEATSRC and '(was.slots or false) ~= span.slots' in SEATSRC)
+check('the guide says what is on screen', 'orb' in part(src('Guide.lua'), '{ "Totems",', 'cmd = "/men totems"') and 'top edge' in part(src('Guide.lua'), '{ "Totems",', 'cmd = "/men totems"'))
+
+# ── 11. Everything above, in the other look ─────────────────────────────────
+if LOOK == 'plain' and 'TOTEM_LOOK' not in os.environ:
+    import subprocess
+    env = dict(os.environ, TOTEM_LOOK='orbs')
+    r = subprocess.run([sys.executable, os.path.abspath(__file__)] + args, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env)
+    bad = [l for l in r.stdout.splitlines() if l.startswith('FAIL')]
+    last = (r.stdout.strip().splitlines() or [''])[-1]
+    check('parts 1 to 10 hold with the orbs as the look too', r.returncode == 0 and not bad and last.endswith(' 0 failed'), (bad[:3], last, r.stderr[-300:]))
+    for l in bad:
+        print('  (orbs) ' + l)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

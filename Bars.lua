@@ -552,6 +552,11 @@ function Bars:SeatTotems()
     end
     local seat = self.totemSeat
     local ok, err = pcall(function()
+        -- (call-all and recall: on the well's edge as orbs, else back in
+        -- the row, before anything is measured)
+        local Z = Bars.TZ
+        if Z and Z.Rim then Z.Rim(seat, h) end
+        local onlySlots = seat and seat.orbs and true or false
         h:ClearAllPoints()
         if not seat then
             -- (no character panel: on the game's bar, wherever that is)
@@ -566,7 +571,7 @@ function Bars:SeatTotems()
             local hl, lo, hi = h:GetLeft(), nil, nil
             for _, n in ipairs(TOTEM_KIDS) do
                 local f = _G[n]
-                if f and f.IsShown and f:IsShown() then
+                if f and f.IsShown and f:IsShown() and (not onlySlots or n:find("Slot", 1, true)) then
                     local l, r = f:GetLeft(), f:GetRight()
                     if type(l) == "number" and type(r) == "number" then
                         lo = (not lo or l < lo) and l or lo
@@ -576,13 +581,14 @@ function Bars:SeatTotems()
             end
             if type(hl) == "number" and lo and hi then
                 local was = self.totemSpan
-                local span = { l = lo - hl, r = hi - hl }
+                local span = { l = lo - hl, r = hi - hl, slots = onlySlots }
                 self.totemSpan = span
                 h:ClearAllPoints()
                 -- (in the pet area: their middle on the well's middle)
                 local hx = seat.mid and (seat.mid - (span.l + span.r) / 2 * k) or (seat.right - span.r * k)
                 h:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", hx / k, seat.y / k)
-                if not was or math.abs(was.l - span.l) > 0.5 or math.abs(was.r - span.r) > 0.5 then
+                if not was or math.abs(was.l - span.l) > 0.5 or math.abs(was.r - span.r) > 0.5
+                        or (was.slots or false) ~= span.slots then
                     -- (the stance row beside it is laid out from this width)
                     C_Timer.After(0, function() Bars:Arrange() end)
                 end
@@ -640,8 +646,17 @@ local TZ = { MAXK = 1.15, MINK = 0.8, PADX = 12, TEXT_H = 11, TEXT_GAP = 3,
              POUR = 0.4, DRAIN = 0.3, STAGGER = 0.07, FLASH = 0.5, FLASH_A = 0.55,
              SLOSH = 1.2, ROCK = 0.10, MOTES = 3,
              CIRCLE = "Interface/AddOns/Meniscus/Media/circle.tga",
-             SPOT = "Interface/AddOns/Meniscus/Media/spot.tga" }
+             SPOT = "Interface/AddOns/Meniscus/Media/spot.tga",
+             -- as orbs (0.1.843)
+             ORB_MAXK = 1.6, ORB_VEIL = 0.62, ORB_TINT = 0.36, ORB_DEPTH = 0.40, ORB_GLOW = 9,
+             RIM_D = 22, RIM_GAP = 6, CHIP_W = 30, CHIP_H = 12,
+             SWIRL = "Interface/AddOns/Meniscus/Media/swirl.tga",
+             GLARE = "Interface/AddOns/Meniscus/Media/orb_glare.tga",
+             RIMTEX = "Interface/AddOns/Meniscus/Media/orb_rim.tga" }
 Bars.TZ = TZ
+-- The look: orbs (0.1.843), or the plain discs of 0.1.840 ("/men totems
+-- plain"; also where the orbs could not be built).
+function TZ.Orbs() return not TZ.orbFail and not (Bars.db and Bars.db.totemLook == "plain") end
 TZ.COLOR = {
     [1] = { 1.00, 0.50, 0.22 }, -- fire
     [2] = { 0.55, 0.80, 0.40 }, -- earth
@@ -741,16 +756,28 @@ end
 -- right slot, y0 / y1 its height; wide / tall the pet well's size; l / r
 -- where the buttons start and end in the game's own units (each 30 wide).
 -- A pet out keeps its place: the totems make way (out of a fight).
-function TZ.Zone(right, y0, y1, wide, tall, l, r, pet, place)
+-- `orbs`: l / r are the four elements' alone, which may be larger (up to
+-- ORB_MAXK); room is kept at the top for the two rim discs (half in) and
+-- at the bottom for the time chips (half out of their orbs).
+function TZ.Zone(right, y0, y1, wide, tall, l, r, pet, place, orbs)
     if place == "panel" or pet or not right then return nil end
     local span = r - l
     if span <= 0 then return nil end
     local w = math.min(wide, right.x1 - right.x0)
-    local k = math.min(TZ.MAXK, (w - 2 * TZ.PADX) / span)
+    local k = math.min(orbs and TZ.ORB_MAXK or TZ.MAXK, (w - 2 * TZ.PADX) / span)
+    local roomTop, roomBottom = TZ.RIM_D / 2 + 4, TZ.CHIP_H / 2 + 5
+    if orbs then k = math.min(k, (tall - roomTop - roomBottom) / 30) end
     if k < TZ.MINK then return nil end
     -- (the well where the pet's would be: same middle, same size)
     local cx, cy = (right.x0 + right.x1) / 2, (y0 + y1) / 2 + 6
     local wy = cy - tall / 2
+    if orbs then
+        -- the orbs centred in what the rim discs and the chips leave
+        local bottom = wy + roomBottom + (tall - roomTop - roomBottom - 30 * k) / 2
+        return { well = { x = cx - w / 2, y = wy, w = w, h = tall }, scale = k, mid = cx,
+                 x = cx - (l + r) / 2 * k, y = bottom - 3 * k,
+                 orbs = true, rimY = wy + tall, rimD = TZ.RIM_D }
+    end
     -- a disc with its time under it, the two centred in the well's height
     local stack = 30 * k + TZ.TEXT_GAP + TZ.TEXT_H
     local discBottom = wy + (tall - stack) / 2 + TZ.TEXT_GAP + TZ.TEXT_H
@@ -775,8 +802,20 @@ end
 function TZ.Colour(o)
     local c = TZ.COLOR[o.slot]
     if not c then return end
-    o.bar:SetStatusBarColor(c[1], c[2], c[3], TZ.TINT)
-    o.line:SetVertexColor(c[1] + (1 - c[1]) * 0.4, c[2] + (1 - c[2]) * 0.4, c[3] + (1 - c[3]) * 0.4, 0.95)
+    local lr, lg, lb = c[1] + (1 - c[1]) * 0.4, c[2] + (1 - c[2]) * 0.4, c[3] + (1 - c[3]) * 0.4
+    o.bar:SetStatusBarColor(c[1], c[2], c[3], o.orb and TZ.ORB_TINT or TZ.TINT)
+    o.line:SetVertexColor(lr, lg, lb, 0.95)
+    if o.orb then
+        -- (the ring says which element, totem or none)
+        o.ring:SetVertexColor(c[1] * 0.85, c[2] * 0.85, c[3] * 0.85, 0.95)
+        o.ghost:SetVertexColor(c[1], c[2], c[3], 0.12)
+        o.streak:SetVertexColor(lr, lg, lb, 0.20)
+        if CreateColor and o.glow.SetGradient then
+            o.glow:SetVertexColor(1, 1, 1, 1)
+            o.shade(o.glow, 0, 0.34, lr, lg, lb)
+        end
+        o.chipRing(c[1] * 0.7, c[2] * 0.7, c[3] * 0.7, 1)
+    end
     local k, D = TZ.MOTE[o.slot], o.D or 30
     if k then
         for j = 1, #o.motes do o.motes[j].tex:SetSize(D * k.size * (k.wide or 1), D * k.size) end
@@ -884,6 +923,7 @@ local function totemCalm(o)
     o.pour, o.stir, o.drainT, o.drainFrom, o.topA = nil, nil, nil, nil, nil
     o.top:SetAlpha(1)
     o.flash:SetVertexColor(1, 1, 1, 0)
+    if o.rim then o.rim:SetVertexColor(1, 1, 1, 0) end
     if o.line.SetRotation then o.line:SetRotation(0) end
     for j = 1, #o.motes do
         local m = o.motes[j]
@@ -902,6 +942,252 @@ function TZ.Still(o)
     if o.mode == "drain" then return totemOff(o) end
     totemCalm(o)
 end
+-- THE ORBS (0.1.843, asked for: "i'd really like to spruce them up ... make
+-- it a cool feature like the orbs are also something cool to look at.
+-- something with style and function"). The same glass as TZ.Fill, every
+-- field of it under the same name (State, Tick and Fx run both), dressed in
+-- the big orbs' language (Orbs.lua createOrb):
+--   * empty: the picture deep in dark glass, a ghost of the element's
+--     streaks over it, the ring in the element's colour (which element a
+--     slot is, at a glance, totem or none);
+--   * a totem down: the liquid has a body (streaks drifting in it, darker
+--     toward the bottom, light hanging from its surface), and the time left
+--     stands on a chip on the orb's bottom edge, as the big orbs' numbers do;
+--   * always: the glare of glass over all of it;
+--   * the last LOW seconds: the ring pulses red in turn with the chip.
+-- They are LARGER: as orbs the four elements alone decide the size (TZ.Zone
+-- with `orbs`), and call-all and recall are two small discs on the well's
+-- top edge (TZ.Rim).
+function TZ.Orb(w, i)
+    local sb = _G["MultiCastSlotButton" .. i]
+    local o = CreateFrame("Frame", nil, w)
+    o.slotButton, o.slot, o.i, o.orb = sb, 0, i, true
+    o:SetFrameStrata("MEDIUM")
+    o:SetFrameLevel(40) -- over the game's buttons and their cooldowns
+    if sb then o:SetAllPoints(sb) else o:SetSize(30, 30) o:SetPoint("CENTER", w, "CENTER", 0, 0) end
+    local function round(holder, tex)
+        local m = holder:CreateMaskTexture()
+        m:SetTexture(TZ.CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        m:SetAllPoints(o)
+        tex:AddMaskTexture(m)
+    end
+    -- (a colour running from `lo` strong at the bottom to `hi` at the top)
+    function o.shade(tex, lo, hi, r, g, b)
+        if CreateColor and tex.SetGradient then
+            pcall(tex.SetGradient, tex, "VERTICAL", CreateColor(r, g, b, lo), CreateColor(r, g, b, hi))
+        end
+    end
+    -- Empty.
+    local idle = CreateFrame("Frame", nil, o)
+    idle:SetAllPoints(o)
+    local iv = idle:CreateTexture(nil, "ARTWORK")
+    iv:SetAllPoints(o)
+    iv:SetTexture(TZ.CIRCLE)
+    iv:SetVertexColor(0.02, 0.02, 0.03, TZ.ORB_VEIL)
+    local ghost = idle:CreateTexture(nil, "OVERLAY")
+    ghost:SetAllPoints(o)
+    ghost:SetTexture(TZ.SWIRL, "REPEAT", "REPEAT")
+    ghost:SetTexCoord(i * 0.23, i * 0.23 + 0.6, i * 0.31, i * 0.31 + 0.6)
+    ghost:SetBlendMode("ADD")
+    ghost:SetVertexColor(1, 1, 1, 0.10)
+    round(idle, ghost)
+    -- A totem down: the level, the veil over what is above it.
+    local lit = CreateFrame("Frame", nil, o)
+    lit:SetAllPoints(o)
+    lit:SetAlpha(0)
+    local bar = CreateFrame("StatusBar", nil, lit)
+    bar:SetAllPoints(o)
+    bar:SetOrientation("VERTICAL")
+    bar:SetStatusBarTexture("Interface/Buttons/WHITE8x8")
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(0)
+    local fill = bar:GetStatusBarTexture()
+    fill:SetBlendMode("ADD")
+    round(bar, fill)
+    local dry = CreateFrame("Frame", nil, lit)
+    dry:SetPoint("TOPLEFT", o, "TOPLEFT", 0, 0)
+    dry:SetPoint("BOTTOMRIGHT", fill, "TOPRIGHT", 0, 0)
+    dry:SetClipsChildren(true)
+    local inner = CreateFrame("Frame", nil, dry)
+    inner:SetAllPoints(o)
+    local dv = inner:CreateTexture(nil, "ARTWORK")
+    dv:SetAllPoints(o)
+    dv:SetTexture(TZ.CIRCLE)
+    dv:SetVertexColor(0.02, 0.02, 0.03, TZ.ORB_VEIL)
+    -- The liquid's own window (bottom of the orb to the level): its body
+    -- and what moves in it are this window's, so they end at the surface.
+    local wet = CreateFrame("Frame", nil, lit)
+    wet:SetPoint("BOTTOMLEFT", o, "BOTTOMLEFT", 0, 0)
+    wet:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+    wet:SetClipsChildren(true)
+    local win = CreateFrame("Frame", nil, wet)
+    win:SetAllPoints(o)
+    local wm = win:CreateMaskTexture()
+    wm:SetTexture(TZ.CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    wm:SetAllPoints(o)
+    local depth = win:CreateTexture(nil, "BORDER")
+    depth:SetAllPoints(o)
+    depth:SetColorTexture(0, 0, 0, 1)
+    depth:SetVertexColor(1, 1, 1, 0)
+    if CreateColor and depth.SetGradient then
+        depth:SetVertexColor(1, 1, 1, 1)
+        o.shade(depth, TZ.ORB_DEPTH, 0, 0, 0, 0)
+    end
+    depth:AddMaskTexture(wm)
+    local streak = win:CreateTexture(nil, "ARTWORK")
+    streak:SetAllPoints(o)
+    streak:SetTexture(TZ.SWIRL, "REPEAT", "REPEAT")
+    streak:SetTexCoord(0, 0.7, 0, 0.7)
+    streak:SetBlendMode("ADD")
+    streak:SetVertexColor(1, 1, 1, 0.20)
+    streak:AddMaskTexture(wm)
+    -- (light hanging from the surface: it goes up and down with the fill)
+    local glow = win:CreateTexture(nil, "ARTWORK", nil, 1)
+    glow:SetColorTexture(1, 1, 1, 1)
+    glow:SetBlendMode("ADD")
+    glow:SetHeight(TZ.ORB_GLOW)
+    glow:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, 0)
+    glow:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+    glow:SetVertexColor(1, 1, 1, 0)
+    glow:AddMaskTexture(wm)
+    o.motes = {}
+    for j = 1, TZ.MOTES do
+        local t = win:CreateTexture(nil, "OVERLAY")
+        t:SetTexture(TZ.SPOT)
+        t:SetBlendMode("ADD")
+        t:SetSize(4, 4)
+        t:SetPoint("CENTER", o, "BOTTOMLEFT", 0, 0)
+        t:SetVertexColor(1, 1, 1, 0)
+        t:AddMaskTexture(wm)
+        o.motes[j] = { tex = t, t0 = 0, life = 0 }
+    end
+    local top = CreateFrame("Frame", nil, lit)
+    top:SetAllPoints(o)
+    top:SetFrameLevel(o:GetFrameLevel() + 6)
+    local flash = top:CreateTexture(nil, "ARTWORK")
+    flash:SetAllPoints(o)
+    flash:SetTexture(TZ.CIRCLE)
+    flash:SetBlendMode("ADD")
+    flash:SetVertexColor(1, 1, 1, 0)
+    local line = top:CreateTexture(nil, "OVERLAY")
+    line:SetColorTexture(1, 1, 1, 1)
+    line:SetHeight(2)
+    line:SetPoint("LEFT", fill, "TOPLEFT", 0, 0)
+    line:SetPoint("RIGHT", fill, "TOPRIGHT", 0, 0)
+    round(top, line)
+    -- The glass, over everything of the orb but its chip, totem or none.
+    local glass = CreateFrame("Frame", nil, o)
+    glass:SetAllPoints(o)
+    glass:SetFrameLevel(o:GetFrameLevel() + 8)
+    local gloss = glass:CreateTexture(nil, "ARTWORK")
+    gloss:SetAllPoints(o)
+    gloss:SetTexture(TZ.GLARE)
+    round(glass, gloss)
+    local ring = glass:CreateTexture(nil, "OVERLAY")
+    ring:SetPoint("TOPLEFT", o, "TOPLEFT", -1, 1)
+    ring:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT", 1, -1)
+    ring:SetTexture(TZ.RIMTEX)
+    local rim = glass:CreateTexture(nil, "OVERLAY", nil, 1)
+    rim:SetAllPoints(ring)
+    rim:SetTexture(TZ.RIMTEX)
+    rim:SetBlendMode("ADD")
+    rim:SetVertexColor(1, 1, 1, 0)
+    -- The time: a chip on the orb's bottom edge, over the glass. It is the
+    -- lit side's (child of `top`), so it is unseen with it and pulses with it.
+    local chip = CreateFrame("Frame", nil, top)
+    chip:SetSize(TZ.CHIP_W, TZ.CHIP_H)
+    chip:SetPoint("CENTER", o, "BOTTOM", 0, 1)
+    chip:SetFrameLevel(o:GetFrameLevel() + 10)
+    o.chipRing = ns.RoundedRect(chip, -6, 0, TZ.CHIP_H / 2, T.border[1], T.border[2], T.border[3], 1)
+    ns.RoundedRect(chip, -5, 1, TZ.CHIP_H / 2 - 1, 0.05, 0.05, 0.06, 0.97)
+    local time = ns:CreateText(chip, 9, T.textDim)
+    time:SetPoint("CENTER", chip, "CENTER", 0, 0)
+    time:SetShadowOffset(1, -1)
+    time:SetShadowColor(0, 0, 0, 0.8)
+    o.idle, o.lit, o.bar, o.fill, o.dry, o.veil, o.line, o.time = idle, lit, bar, fill, dry, dv, line, time
+    o.wet, o.top, o.flash = wet, top, flash
+    o.ghost, o.streak, o.depth, o.glow, o.glass, o.gloss, o.ring, o.rim, o.chip = ghost, streak, depth, glow, glass, gloss, ring, rim, chip
+    return o
+end
+
+-- CALL-ALL AND RECALL ON THE RIM (0.1.843). As orbs the four elements take
+-- the well's width, so the game's two other buttons become small discs on
+-- its top edge, side by side at its middle (the way the pet's pills sit on
+-- the pet well's). They stay the game's own buttons: scaled and moved, out
+-- of a fight only. READ in MultiCastActionBarFrame.lua: the game never
+-- moves call-all itself, but puts RECALL back beside the last element at
+-- every update of its bar (SetPoint("LEFT", ...) with no clearing first).
+-- So recall is held by its LEFT point too (the game's point then REPLACES
+-- ours instead of fighting it), and is put back after each such update; in
+-- a fight that waits for the fight's end (it sits small beside the last orb
+-- meanwhile). `seat` nil or not orbs: both back in the row as the game has them.
+function TZ.Rim(seat, h)
+    local sum, rec = _G.MultiCastSummonSpellButton, _G.MultiCastRecallSpellButton
+    if InCombatLockdown() then Bars.pending = true return end
+    if not TZ.rimHooked and type(_G.MultiCastRecallSpellButton_Update) == "function" then
+        TZ.rimHooked = true
+        hooksecurefunc("MultiCastRecallSpellButton_Update", function()
+            if not TZ.rimSeat then return end
+            if InCombatLockdown() then Bars.pending = true return end
+            pcall(TZ.Rim, TZ.rimSeat, Bars.totemHolder)
+        end)
+    end
+    if not (seat and seat.orbs) then
+        if TZ.rimSeat then
+            TZ.rimSeat = nil
+            if sum and h then
+                sum:SetScale(1)
+                sum:ClearAllPoints()
+                sum:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 3, 3)
+            end
+            if rec then
+                local tb = _G.MultiCastActionBarFrame
+                local n = tb and tb.numActiveSlots
+                local last = _G["MultiCastSlotButton" .. ((type(n) == "number" and n >= 1 and n <= 4) and n or 4)]
+                rec:SetScale(1)
+                rec:ClearAllPoints()
+                if last then rec:SetPoint("LEFT", last, "RIGHT", 8, 0) end
+            end
+            totemNote("rim: call-all and recall back in the row")
+        end
+        return
+    end
+    if not TZ.rimSeat then totemNote("rim: call-all and recall on the well's edge") end
+    TZ.rimSeat = seat
+    local d, gap = seat.rimD, TZ.RIM_GAP
+    local eff = d / 30 -- one of a rim button's units, in the screen's
+    local s = eff / seat.scale -- its own scale inside the seat
+    local function up(b) return b and b.IsShown and b:IsShown() and true or false end
+    local both = up(sum) and up(rec)
+    local function put(b, left)
+        b:SetScale(s)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", UIParent, "BOTTOMLEFT", left / eff, seat.rimY / eff)
+    end
+    if sum then put(sum, both and (seat.mid - gap / 2 - d) or (seat.mid - d / 2)) end
+    if rec then put(rec, both and (seat.mid + gap / 2) or (seat.mid - d / 2)) end
+end
+
+-- The look asked for: its four glasses in use, the other look's put away.
+function TZ.Dress(w)
+    local orbs = TZ.Orbs()
+    local key = orbs and "orbSet" or "plainSet"
+    if not w[key] then
+        local set = {}
+        for i = 1, 4 do set[i] = (orbs and TZ.Orb or TZ.Fill)(w, i) end
+        w[key] = set
+    end
+    if w.fills ~= w[key] then
+        if w.fills then
+            for i = 1, 4 do
+                totemOff(w.fills[i])
+                w.fills[i]:Hide()
+            end
+        end
+        w.fills = w[key]
+    end
+end
+
 -- A totem has come: the flash and the rocking line, and (times read) the
 -- pour. Later discs a moment after earlier ones.
 function TZ.Stir(o, now, pour)
@@ -945,6 +1231,7 @@ function TZ.State(o)
             end
         end
         totemNote(o.runs and "hidden: the game runs the level" or "hidden: the level fed by us")
+        if o.chip then o.chip:Show() end
         TZ.TextColour(o, false)
         return
     end
@@ -958,6 +1245,7 @@ function TZ.State(o)
                 -- taken away or recalled with time left: the glass runs dry
                 o.mode, o.drainT, o.drainFrom, o.pour, o.secs = "drain", now, from, nil, nil
                 o.time:SetText("")
+                if o.chip then o.chip:Hide() end
                 if o.topA then o.topA = nil o.top:SetAlpha(1) end
                 return
             end
@@ -974,6 +1262,7 @@ function TZ.State(o)
     if type(dur) == "number" and dur > 0 and type(start) == "number" then
         o.start, o.dur = start, dur
         o.bar:SetMinMaxValues(0, dur)
+        if o.chip then o.chip:Show() end
         if fresh then TZ.Stir(o, GetTime(), true) end
     else
         -- (down with no end to it: full, and no time under it)
@@ -981,6 +1270,7 @@ function TZ.State(o)
         o.bar:SetMinMaxValues(0, 1)
         o.bar:SetValue(1)
         o.time:SetText("")
+        if o.chip then o.chip:Hide() end -- (no time to write: no empty chip)
     end
 end
 
@@ -1011,11 +1301,21 @@ function TZ.Fx(w, now)
         local mode = o.mode
         if mode then
             local c = TZ.COLOR[o.slot]
+            if o.streak then
+                -- (the liquid's body drifts; each orb at its own place in it)
+                local u, v = (now * 0.021 + i * 0.37) % 1, (now * 0.034) % 1
+                o.streak:SetTexCoord(u, u + 0.7, v, v + 0.7)
+            end
             if mode == "plain" and o.start then
                 if o.pour then o.bar:SetValue((TZ.Value(o, now))) end
                 local left = o.start + o.dur - now
                 local a = (left > 0 and left <= TZ.LOW) and (0.6 + 0.2 * (1 + math.sin(now * 6))) or 1
-                if a ~= o.topA then o.topA = a o.top:SetAlpha(a) end
+                if a ~= o.topA then
+                    o.topA = a
+                    o.top:SetAlpha(a)
+                    -- (an orb's ring glows red as its chip dims, and back)
+                    if o.rim then o.rim:SetVertexColor(1.00, 0.42, 0.36, (1 - a) * 2) end
+                end
             elseif mode == "drain" then
                 local u = (now - o.drainT) / TZ.DRAIN
                 if u >= 1 then
@@ -1177,8 +1477,7 @@ function TZ.Build()
     w:SetFrameLevel(2)
     ns.RoundedRect(w, -6, 0, 10, T.border[1], T.border[2], T.border[3], 1)
     ns.RoundedRect(w, -5, 1, 9, 0.03, 0.03, 0.035, 0.95)
-    w.fills = {}
-    for i = 1, 4 do w.fills[i] = TZ.Fill(w, i) end
+    -- (its glasses: TZ.Dress, at every layout)
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_TOTEM_UPDATE", "PLAYER_ENTERING_WORLD", "UPDATE_MULTI_CAST_ACTIONBAR" }) do
         pcall(ev.RegisterEvent, ev, e)
@@ -1210,6 +1509,7 @@ end
 
 function Bars:ApplyTotemWell()
     local z, w = self.totemZone, self.totemWell
+    if w and w.dead then return end
     if not z then
         if w then
             w.on, w.up = false, false
@@ -1230,6 +1530,18 @@ function Bars:ApplyTotemWell()
         w = made
         self.totemWell = w
     end
+    -- (the look may have changed; orbs that can't be built: the plain discs)
+    local okD, errD = pcall(TZ.Dress, w)
+    if not okD then
+        TZ.orbFail = true
+        if MinimalUIDB then MinimalUIDB.totemfail = "orbs: " .. tostring(errD) end
+        if not pcall(TZ.Dress, w) then
+            -- (no glass of either kind: the buttons alone)
+            w.dead = true
+            w:Hide()
+            return
+        end
+    end
     w:ClearAllPoints()
     w:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", z.well.x, z.well.y)
     w:SetSize(z.well.w, z.well.h)
@@ -1245,8 +1557,8 @@ function Bars:ApplyTotemWell()
     pcall(TZ.Tick, w)
 end
 
--- /men totems [area | panel | fx]: where the totem buttons sit, the
--- flourishes on or off, and what was read.
+-- /men totems [area | panel | orbs | plain | fx]: where the totem buttons
+-- sit, their look, the flourishes on or off, and what was read.
 ns.commands.totems = function(rest)
     rest = (rest or ""):match("^%s*(%S*)") or ""
     if rest == "area" or rest == "panel" then
@@ -1255,12 +1567,20 @@ ns.commands.totems = function(rest)
         Bars:Arrange()
         return ns:Print("Totems:", rest == "panel" and "on the character panel" or "in the pet area, while no pet is out")
     end
+    if rest == "plain" or rest == "orbs" then
+        if InCombatLockdown() then return ns:Print("The totems' look can't be changed in a fight.") end
+        Bars.db.totemLook = rest
+        TZ.orbFail = nil
+        Bars:Arrange()
+        return ns:Print("Totems:", rest == "orbs" and "as orbs" or "as plain discs")
+    end
     if rest == "fx" then
         Bars.db.totemFx = Bars.db.totemFx == false
         return ns:Print("Totem effects:", Bars.db.totemFx and "on" or "off")
     end
     ns:Print("Totems:", Bars.totemZone and "in the pet area" or (Bars.totemSeat and "on the character panel" or "not shown"),
-        "(/men totems area | panel | fx)")
+        Bars.totemZone and (TZ.Orbs() and "as orbs" or "as plain discs") or "",
+        "(/men totems area | panel | orbs | plain | fx)")
     local d = totemDiag()
     if d then
         for what, n in pairs(d) do ns:Print("  " .. tostring(what) .. ": " .. tostring(n)) end
@@ -1460,13 +1780,23 @@ function Bars:Arrange()
         totemL = up("MultiCastSummonSpellButton") and 3 or 36
         totemR = 36 + n * 30 + (n - 1) * 8 + (up("MultiCastRecallSpellButton") and 38 or 0)
         -- (measured at the last seating, where there has been one)
-        if self.totemSpan then totemL, totemR = self.totemSpan.l, self.totemSpan.r end
+        local span = self.totemSpan
+        if span and not span.slots then totemL, totemR = span.l, span.r end
         -- (0.1.840) In the pet area while there is one and no pet is out;
         -- then they take no room on the character panel.
         local pet = UnitExists("pet")
         if issecretvalue(pet) then pet = false end
-        totemZone = slots and TZ.Zone(slots.right, slots.y0, slots.y1, orbUnitW + 20, orbD + 16,
-            totemL, totemR, pet and true or false, db.totemPlace) or nil
+        if TZ.Orbs() then
+            -- (0.1.843) As orbs the four elements alone decide the size:
+            -- call-all and recall go on the well's top edge (TZ.Rim).
+            local sL, sR = 36, 36 + n * 30 + (n - 1) * 8
+            if span and span.slots then sL, sR = span.l, span.r end
+            totemZone = slots and TZ.Zone(slots.right, slots.y0, slots.y1, orbUnitW + 20, orbD + 16,
+                sL, sR, pet and true or false, db.totemPlace, true) or nil
+        else
+            totemZone = slots and TZ.Zone(slots.right, slots.y0, slots.y1, orbUnitW + 20, orbD + 16,
+                totemL, totemR, pet and true or false, db.totemPlace) or nil
+        end
         if cs and not totemZone then totemW = (totemR - totemL) * totemK + 6 end
     end
     self.totemZone = totemZone
@@ -1527,7 +1857,8 @@ function Bars:Arrange()
         self.totemSeat = nil
         if totemZone and shown then
             -- (the buttons' middle on the well's middle)
-            self.totemSeat = { mid = totemZone.mid, x = totemZone.x, y = totemZone.y, scale = totemZone.scale }
+            self.totemSeat = { mid = totemZone.mid, x = totemZone.x, y = totemZone.y, scale = totemZone.scale,
+                               orbs = totemZone.orbs, rimY = totemZone.rimY, rimD = totemZone.rimD }
         elseif cs and shown then
             local k = totemK
             -- (the last button's right edge on the stance row's right end)
