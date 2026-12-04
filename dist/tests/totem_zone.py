@@ -800,5 +800,23 @@ for label, setup in (('a game with no passing on of clicks', dict(can_pass=False
 check('the layout makes them with the seat', 'safe(function() Bars:SeatTotems() end)\n        safe(TZ.Dismiss)' in ARR)
 check('the effects have a switch, found by the search; the help line and the guide speak of both', '{ "Totem effects", kind = "switch"' in PANEL and '["Totem effects"] = "' in PANEL and 'cmd("totems", "fx")' in PANEL and '/men totems [area | panel | fx]' in PANEL and 'Right-click a totem' in src('Guide.lua'))
 
+# ── 9. The record ───────────────────────────────────────────────────────────
+# (seen 2026-12-03: seven lines an old version kept under the same name were printed with today's counts)
+OLD = 'MinimalUIDB.totemdiag = { "v0.1.764 19:49:12", "shown true slots 1 page 1 panel true", "seat 477 119 err nil", ["plain: read and drawn by us"] = 2 }'
+lua = game()
+lua.execute(OLD)
+begin(lua)
+lua.execute('ns.commands.totems("")')
+check('asked for: an old version\'s lines under the same name are gone, the counts kept', lua.eval('MinimalUIDB.totemdiag[1]') is None and lua.eval('MinimalUIDB.totemdiag[3]') is None and lua.eval('MinimalUIDB.totemdiag["plain: read and drawn by us"]') == 2)
+lua = game()
+lua.execute(OLD)
+begin(lua)
+lua.execute('drop(1, 120)')
+check('and at the first thing noted, the same', lua.eval('MinimalUIDB.totemdiag[1]') is None and lua.eval('MinimalUIDB.totemdiag["plain: read and drawn by us"]') == 3)
+lua.execute('FIGHT = true gone(1) pass(0.2) drop(1, 120) drop(3, 60)')
+check('a totem read plain in a fight is counted as that', lua.eval('MinimalUIDB.totemdiag["plain: read and drawn by us, in a fight"]') == 2 and lua.eval('MinimalUIDB.totemdiag["plain: read and drawn by us"]') == 3, dict(lua.eval('MinimalUIDB.totemdiag')))
+lua.execute('FIGHT = false gone(3) pass(0.2) HIDDEN = true FIGHT = true fire("PLAYER_TOTEM_UPDATE", 1)')
+check('and one hidden in a fight as that', lua.eval('MinimalUIDB.totemdiag["hidden: left to the game, in a fight"]') == 4 and lua.eval('MinimalUIDB.totemdiag["hidden: left to the game"]') is None, dict(lua.eval('MinimalUIDB.totemdiag')))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

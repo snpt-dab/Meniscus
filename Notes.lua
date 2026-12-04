@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [842] = {
+        "Fixed: /men totems listed seven old lines from an earlier version among its counts. They are gone.",
+        "/men totems now says when a totem's time was read in a fight.",
+    },
     [841] = {
         "Shamans: right-click a totem's button to take that one totem away, in a fight too. (A right-click there used to cast, like a left-click.)",
         "A dropped totem now pours into its button and the level rocks and settles; four dropped at once fill one after another. A totem taken away drains out.",

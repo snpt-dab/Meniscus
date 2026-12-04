@@ -717,10 +717,22 @@ function TZ.Value(o, now)
 end
 
 local function hid(v) return (issecretvalue and issecretvalue(v)) and true or false end
-local function totemNote(what)
-    if not MinimalUIDB then return end
+-- The record: how often each thing happened. `fight`: say so when it
+-- happened in a fight (whether a totem's times can be read there is the
+-- open question, and the record should answer it without anyone asking).
+local function totemDiag()
+    if not MinimalUIDB then return nil end
     local d = MinimalUIDB.totemdiag
     if type(d) ~= "table" then d = {} MinimalUIDB.totemdiag = d end
+    -- (0.1.764 kept seven lines about the seat under this name; they were
+    -- printed with the counts and read as today's)
+    if d[1] ~= nil then for i = #d, 1, -1 do d[i] = nil end end
+    return d
+end
+local function totemNote(what, fight)
+    local d = totemDiag()
+    if not d then return end
+    if fight and InCombatLockdown() then what = what .. ", in a fight" end
     d[what] = (d[what] or 0) + 1
 end
 
@@ -912,7 +924,7 @@ function TZ.State(o)
     if hid(have) or hid(start) or hid(dur) then
         -- Hidden: nothing here may be compared or counted, so the game
         -- shows it: lit or not, the level, the seconds.
-        if o.mode ~= "hidden" then totemNote("hidden: left to the game") end
+        if o.mode ~= "hidden" then totemNote("hidden: left to the game", true) end
         o.mode, o.secs, o.start, o.dur = "hidden", nil, nil, nil
         o.pour, o.drainT, o.drainFrom = nil, nil, nil
         if o.topA then o.topA = nil o.top:SetAlpha(1) end
@@ -954,7 +966,7 @@ function TZ.State(o)
     end
     -- (the same totem as at the last look is not poured again)
     local fresh = o.mode ~= "plain" or o.start ~= start
-    if o.mode ~= "plain" then totemNote("plain: read and drawn by us") end
+    if o.mode ~= "plain" then totemNote("plain: read and drawn by us", true) end
     o.mode, o.runs, o.secs = "plain", nil, nil
     o.drainT, o.drainFrom = nil, nil
     o.lit:SetAlpha(1)
@@ -1249,9 +1261,9 @@ ns.commands.totems = function(rest)
     end
     ns:Print("Totems:", Bars.totemZone and "in the pet area" or (Bars.totemSeat and "on the character panel" or "not shown"),
         "(/men totems area | panel | fx)")
-    local d = MinimalUIDB and MinimalUIDB.totemdiag
-    if type(d) == "table" then
-        for what, n in pairs(d) do ns:Print("  " .. what .. ": " .. tostring(n)) end
+    local d = totemDiag()
+    if d then
+        for what, n in pairs(d) do ns:Print("  " .. tostring(what) .. ": " .. tostring(n)) end
     end
 end
 -- ── end of totems in the pet area ─────────────────────────────────────────
