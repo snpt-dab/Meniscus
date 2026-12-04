@@ -485,7 +485,13 @@ function Bars:SeatTotems()
         tb:HookScript("OnHide", again)
         local ev = CreateFrame("Frame")
         pcall(ev.RegisterEvent, ev, "UPDATE_MULTI_CAST_ACTIONBAR")
-        ev:SetScript("OnEvent", again)
+        -- (a pet coming or going: the totems make way for it, or come back)
+        -- (only where there are totems: a hunter's pet lays nothing out here)
+        pcall(ev.RegisterUnitEvent, ev, "UNIT_PET", "player")
+        ev:SetScript("OnEvent", function(_, e)
+            if e == "UNIT_PET" and not (tb.IsShown and tb:IsShown()) then return end
+            again()
+        end)
     end
     -- the look: our ring and disc on each button, the game's green frames gone
     local names = { "MultiCastSummonSpellButton", "MultiCastRecallSpellButton" }
@@ -573,7 +579,9 @@ function Bars:SeatTotems()
                 local span = { l = lo - hl, r = hi - hl }
                 self.totemSpan = span
                 h:ClearAllPoints()
-                h:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (seat.right - span.r * k) / k, seat.y / k)
+                -- (in the pet area: their middle on the well's middle)
+                local hx = seat.mid and (seat.mid - (span.l + span.r) / 2 * k) or (seat.right - span.r * k)
+                h:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", hx / k, seat.y / k)
                 if not was or math.abs(was.l - span.l) > 0.5 or math.abs(was.r - span.r) > 0.5 then
                     -- (the stance row beside it is laid out from this width)
                     C_Timer.After(0, function() Bars:Arrange() end)
@@ -596,6 +604,357 @@ function Bars:SeatTotems()
     end)
     if not ok then Bars.lastError = err end
 end
+
+-- ── Totems in the pet area ────────────────────────────────────────────────
+-- (0.1.840, asked for: "a clever and stylish way to do the shaman totems in
+-- the pet zone so we're using that space".) A shaman has no pet, so the
+-- console's right slot stood empty, and the totem buttons sat on the
+-- character panel's top edge, pushing the Quick Buff pill and the party up.
+-- Now, while no pet is out, the game's own totem buttons (the same ones:
+-- taken onto our seat by SeatTotems above) sit in a well in the pet's
+-- place, larger, and each element's disc is a small glass:
+--   * no totem down: the picture under a dark veil;
+--   * a totem down: the picture is lit and washed in the element's colour
+--     from the bottom UP TO THE SHARE OF ITS TIME THAT IS LEFT, with a
+--     bright line at that level (the meniscus), draining as it runs out;
+--     above the line the veil stays; the time left is written under it.
+-- This game shows a totem's time nowhere itself: its TotemFrame is not
+-- loaded on this flavour (Blizzard_UnitFrame.toc: mainline, tbc, wrath,
+-- cata, mists; not camelot).
+-- How it is drawn: everything of ours is a PLAIN frame laid over the
+-- game's slot button (no mouse: clicks and the list of totems go to the
+-- game's buttons as before), so it may come and go in a fight. The level
+-- is a vertical status bar; the veil is seen through a clipping frame that
+-- ends at the bar's fill, so nothing of ours works out where the line is.
+-- Whether a totem's times can be READ in a fight is not known here (the
+-- game's notes mark GetTotemInfo "SecretWhenTotemSlotSecret"). Read plain,
+-- they are drawn by us ten times a second. Hidden, they are handed to the
+-- game: the bar by GetTotemDuration + SetTimerDuration (else the hidden
+-- numbers straight into the bar), lit or not by SetAlphaFromBoolean, the
+-- time as whole seconds by SetFormattedText. MinimalUIDB.totemdiag counts
+-- which way each reading went: READ IT FIRST.
+-- The elements' numbers are the game's (Constants.lua): 1 fire, 2 earth,
+-- 3 water, 4 air; a slot button's GetID() is its element, 0 for none.
+local TZ = { MAXK = 1.15, MINK = 0.8, PADX = 12, TEXT_H = 11, TEXT_GAP = 3,
+             VEIL = 0.55, TINT = 0.30, LOW = 10, EVERY = 0.1,
+             CIRCLE = "Interface/AddOns/Meniscus/Media/circle.tga" }
+Bars.TZ = TZ
+TZ.COLOR = {
+    [1] = { 1.00, 0.50, 0.22 }, -- fire
+    [2] = { 0.55, 0.80, 0.40 }, -- earth
+    [3] = { 0.32, 0.68, 1.00 }, -- water
+    [4] = { 0.82, 0.80, 1.00 }, -- air
+}
+local function hid(v) return (issecretvalue and issecretvalue(v)) and true or false end
+local function totemNote(what)
+    if not MinimalUIDB then return end
+    local d = MinimalUIDB.totemdiag
+    if type(d) ~= "table" then d = {} MinimalUIDB.totemdiag = d end
+    d[what] = (d[what] or 0) + 1
+end
+
+-- Where the totems sit in the pet area, or nil (then they go on the
+-- character panel's top edge, as before 0.1.840). `right` is the console's
+-- right slot, y0 / y1 its height; wide / tall the pet well's size; l / r
+-- where the buttons start and end in the game's own units (each 30 wide).
+-- A pet out keeps its place: the totems make way (out of a fight).
+function TZ.Zone(right, y0, y1, wide, tall, l, r, pet, place)
+    if place == "panel" or pet or not right then return nil end
+    local span = r - l
+    if span <= 0 then return nil end
+    local w = math.min(wide, right.x1 - right.x0)
+    local k = math.min(TZ.MAXK, (w - 2 * TZ.PADX) / span)
+    if k < TZ.MINK then return nil end
+    -- (the well where the pet's would be: same middle, same size)
+    local cx, cy = (right.x0 + right.x1) / 2, (y0 + y1) / 2 + 6
+    local wy = cy - tall / 2
+    -- a disc with its time under it, the two centred in the well's height
+    local stack = 30 * k + TZ.TEXT_GAP + TZ.TEXT_H
+    local discBottom = wy + (tall - stack) / 2 + TZ.TEXT_GAP + TZ.TEXT_H
+    return { well = { x = cx - w / 2, y = wy, w = w, h = tall }, scale = k, mid = cx,
+             x = cx - (l + r) / 2 * k, y = discBottom - 3 * k }
+end
+
+-- The time left in words: seconds under a minute, else minutes:seconds.
+function TZ.Words(left)
+    local s = math.ceil(left)
+    if s <= 0 then return "" end
+    if s < 60 then return tostring(s) end
+    return string.format("%d:%02d", math.floor(s / 60), s % 60)
+end
+
+function TZ.TextColour(o, low)
+    local c = TZ.COLOR[o.slot]
+    if low or not c then o.time:SetTextColor(1.00, 0.42, 0.36)
+    else o.time:SetTextColor(0.55 + c[1] * 0.45, 0.55 + c[2] * 0.45, 0.55 + c[3] * 0.45) end
+end
+
+function TZ.Colour(o)
+    local c = TZ.COLOR[o.slot]
+    if not c then return end
+    o.bar:SetStatusBarColor(c[1], c[2], c[3], TZ.TINT)
+    o.line:SetVertexColor(c[1] + (1 - c[1]) * 0.4, c[2] + (1 - c[2]) * 0.4, c[3] + (1 - c[3]) * 0.4, 0.95)
+end
+
+-- One element's glass, over the game's slot button i.
+function TZ.Fill(w, i)
+    local sb = _G["MultiCastSlotButton" .. i]
+    local o = CreateFrame("Frame", nil, w)
+    o.slotButton, o.slot = sb, 0
+    o:SetFrameStrata("MEDIUM")
+    o:SetFrameLevel(40) -- over the game's buttons and their cooldowns
+    if sb then o:SetAllPoints(sb) else o:SetSize(30, 30) o:SetPoint("CENTER", w, "CENTER", 0, 0) end
+    local function round(holder, tex)
+        local m = holder:CreateMaskTexture()
+        m:SetTexture(TZ.CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        m:SetAllPoints(o)
+        tex:AddMaskTexture(m)
+    end
+    -- Not down: the whole picture under the veil.
+    local idle = CreateFrame("Frame", nil, o)
+    idle:SetAllPoints(o)
+    local iv = idle:CreateTexture(nil, "ARTWORK")
+    iv:SetAllPoints(o)
+    iv:SetTexture(TZ.CIRCLE)
+    iv:SetVertexColor(0.02, 0.02, 0.03, TZ.VEIL)
+    -- Down: the level (a bar the game can run by itself), the veil over
+    -- what is above it, and the line on it.
+    local lit = CreateFrame("Frame", nil, o)
+    lit:SetAllPoints(o)
+    lit:SetAlpha(0)
+    local bar = CreateFrame("StatusBar", nil, lit)
+    bar:SetAllPoints(o)
+    bar:SetOrientation("VERTICAL")
+    bar:SetStatusBarTexture("Interface/Buttons/WHITE8x8")
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(0)
+    local fill = bar:GetStatusBarTexture()
+    fill:SetBlendMode("ADD")
+    round(bar, fill)
+    -- (the veil's texture on a CHILD of the clipping frame: see Clipping in
+    -- the notes; the frame ends where the fill does, whatever that is)
+    local dry = CreateFrame("Frame", nil, lit)
+    dry:SetPoint("TOPLEFT", o, "TOPLEFT", 0, 0)
+    dry:SetPoint("BOTTOMRIGHT", fill, "TOPRIGHT", 0, 0)
+    dry:SetClipsChildren(true)
+    local inner = CreateFrame("Frame", nil, dry)
+    inner:SetAllPoints(o)
+    local dv = inner:CreateTexture(nil, "ARTWORK")
+    dv:SetAllPoints(o)
+    dv:SetTexture(TZ.CIRCLE)
+    dv:SetVertexColor(0.02, 0.02, 0.03, TZ.VEIL)
+    local top = CreateFrame("Frame", nil, lit)
+    top:SetAllPoints(o)
+    top:SetFrameLevel(o:GetFrameLevel() + 6)
+    local line = top:CreateTexture(nil, "OVERLAY")
+    line:SetColorTexture(1, 1, 1, 1)
+    line:SetHeight(1.5)
+    line:SetPoint("LEFT", fill, "TOPLEFT", 0, 0)
+    line:SetPoint("RIGHT", fill, "TOPRIGHT", 0, 0)
+    round(top, line)
+    -- (the time belongs to the lit side: unseen with it)
+    local time = ns:CreateText(top, 10, T.textDim)
+    time:SetPoint("TOP", o, "BOTTOM", 0, -TZ.TEXT_GAP)
+    time:SetShadowOffset(1, -1)
+    time:SetShadowColor(0, 0, 0, 0.8)
+    o.idle, o.lit, o.bar, o.fill, o.dry, o.veil, o.line, o.time = idle, lit, bar, fill, dry, dv, line, time
+    return o
+end
+
+local function totemOff(o)
+    o.mode, o.runs, o.secs, o.start, o.dur = nil, nil, nil, nil, nil
+    o.lit:SetAlpha(0)
+    o.idle:SetAlpha(1)
+    o.time:SetText("")
+end
+
+-- What the game says of this element's totem, and who draws it.
+function TZ.State(o)
+    local slot = o.slot
+    o.over = nil
+    if not slot or slot < 1 or type(GetTotemInfo) ~= "function" then return totemOff(o) end
+    local ok, have, _, start, dur = pcall(GetTotemInfo, slot)
+    if not ok then totemNote("the game would not say") return totemOff(o) end
+    if hid(have) or hid(start) or hid(dur) then
+        -- Hidden: nothing here may be compared or counted, so the game
+        -- shows it: lit or not, the level, the seconds.
+        if o.mode ~= "hidden" then totemNote("hidden: left to the game") end
+        o.mode, o.secs, o.start, o.dur = "hidden", nil, nil, nil
+        local lit, idle = o.lit, o.idle
+        if not (lit.SetAlphaFromBoolean and pcall(lit.SetAlphaFromBoolean, lit, have, 1, 0)
+                and pcall(idle.SetAlphaFromBoolean, idle, have, 0, 1)) then
+            totemNote("hidden: no lighting by a yes-or-no here")
+            lit:SetAlpha(1)
+            idle:SetAlpha(0)
+        end
+        o.runs = false
+        if type(GetTotemDuration) == "function" and o.bar.SetTimerDuration then
+            local okD, d = pcall(GetTotemDuration, slot)
+            if okD and d then
+                local interp = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.Immediate
+                local dirs = Enum and Enum.StatusBarTimerDirection
+                o.runs = pcall(o.bar.SetTimerDuration, o.bar, d, interp, dirs and dirs.RemainingTime) and true or false
+            end
+        end
+        totemNote(o.runs and "hidden: the game runs the level" or "hidden: the level fed by us")
+        TZ.TextColour(o, false)
+        return
+    end
+    if not have then return totemOff(o) end
+    if o.mode ~= "plain" then totemNote("plain: read and drawn by us") end
+    o.mode, o.runs, o.secs = "plain", nil, nil
+    o.lit:SetAlpha(1)
+    o.idle:SetAlpha(0)
+    if type(dur) == "number" and dur > 0 and type(start) == "number" then
+        o.start, o.dur = start, dur
+        o.bar:SetMinMaxValues(0, dur)
+    else
+        -- (down with no end to it: full, and no time under it)
+        o.start, o.dur = nil, nil
+        o.bar:SetMinMaxValues(0, 1)
+        o.bar:SetValue(1)
+        o.time:SetText("")
+    end
+end
+
+-- Which element each disc is (the game says: a slot button's number), then
+-- its totem.
+function TZ.Read(w)
+    for i = 1, 4 do
+        local o = w.fills[i]
+        local sb = o.slotButton
+        local id = sb and sb:IsShown() and sb:GetID() or 0
+        if type(id) ~= "number" then id = 0 end
+        o.slot = id
+        o:SetShown(id > 0)
+        TZ.Colour(o)
+        TZ.State(o)
+    end
+end
+
+-- Ten times a second while the totems are in the pet area.
+function TZ.Tick(w)
+    -- Away with the game's buttons (a vehicle, a bar that replaces yours),
+    -- back with them.
+    local h = Bars.totemHolder
+    local up = (w.on and h and h:IsVisible()) and true or false
+    if up ~= w.up then w.up = up w:SetShown(up) end
+    if not up then return end
+    local now = GetTime()
+    for i = 1, 4 do
+        local o = w.fills[i]
+        local sb = o.slotButton
+        local id = sb and sb:IsShown() and sb:GetID() or 0
+        if id ~= o.slot then
+            -- (an element learned, or the game's own update ran after our look)
+            o.slot = id
+            o:SetShown(id > 0)
+            TZ.Colour(o)
+            TZ.State(o)
+        end
+        if o.mode == "plain" and o.start then
+            local left = o.start + o.dur - now
+            if left < -0.5 and not o.over then
+                -- (its time is up and no event has said so: ask once)
+                TZ.State(o)
+                o.over = true
+            end
+            if o.mode == "plain" and o.start then
+                if left < 0 then left = 0 end
+                o.bar:SetValue(left)
+                local s = math.ceil(left)
+                if s ~= o.secs then
+                    o.secs = s
+                    o.time:SetText(TZ.Words(left))
+                    TZ.TextColour(o, s <= TZ.LOW)
+                end
+            end
+        elseif o.mode == "hidden" then
+            local okL, left = pcall(GetTotemTimeLeft, o.slot)
+            if not o.runs then
+                local okI, _, _, _, dur = pcall(GetTotemInfo, o.slot)
+                if okI then pcall(o.bar.SetMinMaxValues, o.bar, 0, dur) end
+                if okL then pcall(o.bar.SetValue, o.bar, left) end
+            end
+            if not (okL and pcall(o.time.SetFormattedText, o.time, "%d", left)) then o.time:SetText("") end
+        end
+    end
+end
+
+function TZ.Build()
+    local w = CreateFrame("Frame", "MeniscusTotemWell", UIParent)
+    w:SetFrameStrata("BACKGROUND")
+    w:SetFrameLevel(2)
+    ns.RoundedRect(w, -6, 0, 10, T.border[1], T.border[2], T.border[3], 1)
+    ns.RoundedRect(w, -5, 1, 9, 0.03, 0.03, 0.035, 0.95)
+    w.fills = {}
+    for i = 1, 4 do w.fills[i] = TZ.Fill(w, i) end
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_TOTEM_UPDATE", "PLAYER_ENTERING_WORLD", "UPDATE_MULTI_CAST_ACTIONBAR" }) do
+        pcall(ev.RegisterEvent, ev, e)
+    end
+    ev:SetScript("OnEvent", function() if w.on then TZ.Read(w) end end)
+    -- (its own frame: the well is hidden with the game's buttons, and has
+    -- to be found again)
+    local run, acc = CreateFrame("Frame"), 0
+    run:SetScript("OnUpdate", function(_, dt)
+        acc = acc + dt
+        if acc < TZ.EVERY then return end
+        acc = 0
+        ns.Timed("totem times", TZ.Tick, w)
+    end)
+    run:Hide()
+    w.run = run
+    return w
+end
+
+function Bars:ApplyTotemWell()
+    local z, w = self.totemZone, self.totemWell
+    if not z then
+        if w then
+            w.on, w.up = false, false
+            w:Hide()
+            w.run:Hide()
+        end
+        return
+    end
+    if not w then
+        local ok, made = pcall(TZ.Build)
+        if not ok then
+            -- (the buttons are in the pet area all the same, without well or times)
+            Bars.lastError = made
+            if MinimalUIDB then MinimalUIDB.totemfail = tostring(made) end
+            return
+        end
+        w = made
+        self.totemWell = w
+    end
+    w:ClearAllPoints()
+    w:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", z.well.x, z.well.y)
+    w:SetSize(z.well.w, z.well.h)
+    w.on, w.up = true, nil
+    w.run:Show()
+    pcall(TZ.Read, w)
+    pcall(TZ.Tick, w)
+end
+
+-- /men totems [area | panel]: where the totem buttons sit, and what was read.
+ns.commands.totems = function(rest)
+    rest = (rest or ""):match("^%s*(%S*)") or ""
+    if rest == "area" or rest == "panel" then
+        if InCombatLockdown() then return ns:Print("The totems can't be moved in a fight.") end
+        Bars.db.totemPlace = rest
+        Bars:Arrange()
+        return ns:Print("Totems:", rest == "panel" and "on the character panel" or "in the pet area, while no pet is out")
+    end
+    ns:Print("Totems:", Bars.totemZone and "in the pet area" or (Bars.totemSeat and "on the character panel" or "not shown"),
+        "(/men totems area | panel)")
+    local d = MinimalUIDB and MinimalUIDB.totemdiag
+    if type(d) == "table" then
+        for what, n in pairs(d) do ns:Print("  " .. what .. ": " .. tostring(n)) end
+    end
+end
+-- ── end of totems in the pet area ─────────────────────────────────────────
 
 function Bars:Arrange()
     if InCombatLockdown() then self.pending = true return end
@@ -781,7 +1140,8 @@ function Bars:Arrange()
     -- and 8 apart, recall after the last.
     local totemBar = _G.MultiCastActionBarFrame
     local totemK, totemL, totemR, totemW = STANCE / 30, 0, 0, 0
-    if cs and totemBar and totemBar.IsShown and totemBar:IsShown() then
+    local totemZone
+    if totemBar and totemBar.IsShown and totemBar:IsShown() then
         local n = totemBar.numActiveSlots
         if type(n) ~= "number" or n < 1 then n = 1 end
         local function up(name) local f = _G[name]; return f and f.IsShown and f:IsShown() end
@@ -789,8 +1149,15 @@ function Bars:Arrange()
         totemR = 36 + n * 30 + (n - 1) * 8 + (up("MultiCastRecallSpellButton") and 38 or 0)
         -- (measured at the last seating, where there has been one)
         if self.totemSpan then totemL, totemR = self.totemSpan.l, self.totemSpan.r end
-        totemW = (totemR - totemL) * totemK + 6
+        -- (0.1.840) In the pet area while there is one and no pet is out;
+        -- then they take no room on the character panel.
+        local pet = UnitExists("pet")
+        if issecretvalue(pet) then pet = false end
+        totemZone = slots and TZ.Zone(slots.right, slots.y0, slots.y1, orbUnitW + 20, orbD + 16,
+            totemL, totemR, pet and true or false, db.totemPlace) or nil
+        if cs and not totemZone then totemW = (totemR - totemL) * totemK + 6 end
     end
+    self.totemZone = totemZone
     for i = 1, 10 do
         local col, up = i - 1, 0
         if gap then col, up = (i - 1) % 5, math.floor((i - 1) / 5) * step end
@@ -846,7 +1213,10 @@ function Bars:Arrange()
         local shown = tb.IsShown and tb:IsShown() and true or false
         local liftWas = self.stanceLift
         self.totemSeat = nil
-        if cs and shown then
+        if totemZone and shown then
+            -- (the buttons' middle on the well's middle)
+            self.totemSeat = { mid = totemZone.mid, x = totemZone.x, y = totemZone.y, scale = totemZone.scale }
+        elseif cs and shown then
             local k = totemK
             -- (the last button's right edge on the stance row's right end)
             self.totemSeat = { right = cs.well.x + cs.well.w - 10, x = cs.well.x + cs.well.w - 10 - totemR * k,
@@ -931,6 +1301,7 @@ function Bars:Arrange()
         end
     end
     self:ApplyPetWell()
+    self:ApplyTotemWell()
     self:ApplyCharWell()
     -- Once the anchors above have real positions.
     -- (Inside login, not a frame later: after a reload mid-fight the combat

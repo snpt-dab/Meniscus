@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [840] = {
+        "Shamans: the totem buttons now sit in the pet area, in a panel of their own and larger, while no pet is out. They no longer push the Quick Buff pill and the party up.",
+        "A totem that is down lights its button in its element's colour up to the share of its time that is left, with a bright line at that level, and the time left stands under it. A totem that is not down is dimmed.",
+        "Settings, Console, Pet: \"Totems\" puts the buttons back on the character panel. So does /men totems panel.",
+    },
     [839] = {
         "The swirls in the mana orb take a faint colour from your class: gold for priests and paladins, deep violet for warlocks, pale violet for mages, green for druids, teal for shamans, yellow-green for hunters. It shows in the slow eddies and in the wisps a cast sends up. Settings, \"Class colour in the mana orb\" turns it off. Not yet seen in game.",
     },

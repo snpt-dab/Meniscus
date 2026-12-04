@@ -38,6 +38,7 @@ end
 
 local function UF() return ns.modules.UnitFrames end
 local function cmd(name, arg) local f = ns.commands[name]; if f then f(arg) end end
+local TOTEM_PLACES = { { key = "area", label = "In the pet area" }, { key = "panel", label = "On the character panel" } }
 local function flagReload() ns.needsReload = true end
 
 -- ── Dropdown menu: the addon's one menu (Theme.lua, ns.OpenMenu) ────────────
@@ -356,6 +357,10 @@ local PAGES = {
             { "Show empty pet action slots", kind = "switch",
               get = function() return ns.modules.Bars.db.petGrid ~= false end,
               set = function() cmd("petgrid") end },
+            { "Totems", kind = "dropdown", note = "Shamans: where the totem buttons sit. A pet out takes the pet area",
+              options = function() return TOTEM_PLACES end,
+              get = function() return ns.modules.Bars.db.totemPlace == "panel" and "panel" or "area" end,
+              set = function(k) cmd("totems", k) end },
             { "Pet food button", kind = "switch", reload = true,
               note = "Feedings left, above the pet's pill; click to feed",
               get = function() return ns.modules.Extras.db and ns.modules.Extras.db.petFood ~= false end,
@@ -877,6 +882,7 @@ local KEYS = {
     ["Player frame"] = "portrait character panel",
     ["Shows"] = "right wing damage meter objectives tracker panel",
     ["Pet orbs instead of the pet frame"] = "hunter warlock pet health",
+    ["Totems"] = "shaman totem bar timer time left element fire earth water air pet zone area",
     ["Class colour in the mana orb"] = "mana swirl wisp tint color holy shadow gold purple priest paladin warlock",
     ["Pet food button"] = "hunter feed happiness",
     ["Mend Pet button"] = "hunter heal pet mend cross revive dead resurrect",
@@ -1799,6 +1805,7 @@ ns.commands.help = function()
         "/men party attach | detach | test",
         "/men blizz  toggle Blizzard unit frames",
         "/men petorbs | petgrid  pet orbs instead of the pet frame / show empty pet action slots",
+        "/men totems [area | panel]  shamans: totem buttons in the pet area or on the character panel",
         "/men winprobe [clear]  record the Blizzard window that is open, for restyling",
         "/men version  your version, and whether a newer one has been seen on another player",
         "/men defaults  put every setting back to a new install's (asks first)",

@@ -1,0 +1,557 @@
+"""A shaman's totems in the pet area (Bars.lua, "Totems in the pet area").
+
+Asked for on 0.1.839: "a clever and stylish way to do the shaman totems in
+the pet zone so we're using that space". The game's own totem buttons sit
+in a well where a pet's would; each element's disc is lit and washed in its
+colour from the bottom up to the share of the totem's time that is left,
+under a veil above that, with the time under it.
+
+Run here: the block itself, against a stand-in that works out where every
+frame and texture lies from its anchors (a status bar's fill from its
+value), and then says, for points on a disc, what is DRAWN there: veil or
+not, wash or not. The game is played three ways: a totem's times readable;
+hidden, with the game able to run the bar by itself; hidden, without that.
+A hidden value raises an error (counted) when anything compares or counts
+with it.
+
+    PYTHONPATH=<folder with lupa> python dist/tests/totem_zone.py [-v] [addon folder]
+"""
+import io, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+from lupa import lua51 as L
+
+args = [a for a in sys.argv[1:] if a != '-v']
+VERBOSE = '-v' in sys.argv[1:]
+ADDON = args[0] if args else os.path.join(HERE, '..', '..')
+
+
+def src(name):
+    return io.open(os.path.join(ADDON, name), encoding='utf-8').read()
+
+
+def part(s, a, b):
+    i = s.index(a)
+    return s[i:s.index(b, i)]
+
+
+BARS = src('Bars.lua')
+BLOCK = part(BARS, '-- ── Totems in the pet area', '-- ── end of totems in the pet area')
+BLOCK = BLOCK.replace('local TZ = {', 'TZ = {', 1)
+
+HEAD = r"""
+NOW, ERR, MOUSE = 1000, 0, 0
+function GetTime() return NOW end
+FR = { LEFT = {0, .5}, RIGHT = {1, .5}, CENTER = {.5, .5}, TOP = {.5, 1}, BOTTOM = {.5, 0},
+       TOPLEFT = {0, 1}, TOPRIGHT = {1, 1}, BOTTOMLEFT = {0, 0}, BOTTOMRIGHT = {1, 0} }
+-- a hidden value: nothing may count or compare with it
+local SM = {}
+local function bad() ERR = ERR + 1 error("a hidden value was counted or compared with", 2) end
+for _, k in ipairs({ "__add", "__sub", "__mul", "__div", "__unm", "__lt", "__le", "__concat", "__eq" }) do SM[k] = bad end
+function secret(v) return setmetatable({ v = v }, SM) end
+function issecretvalue(v) return getmetatable(v) == SM end
+local function plain(v) if issecretvalue(v) then return v.v end return v end
+local function must(v) if issecretvalue(v) then ERR = ERR + 1 error("a hidden value where the game takes none", 3) end return v end
+
+function rect(w)
+  if w.fixed then return w.fixed end
+  if w.fillOf then
+    local b, r = w.fillOf, rect(w.fillOf)
+    local v, lo, hi = b.value or 0, b.lo or 0, b.hi or 1
+    if b.timer then v = math.max(0, b.timer.start + b.timer.dur - NOW) lo, hi = 0, b.timer.dur end
+    local k = hi > lo and math.max(0, math.min(1, (v - lo) / (hi - lo))) or 0
+    if b.orient ~= "VERTICAL" then return { x0 = r.x0, x1 = r.x0 + (r.x1 - r.x0) * k, y0 = r.y0, y1 = r.y1 } end
+    return { x0 = r.x0, x1 = r.x1, y0 = r.y0, y1 = r.y0 + (r.y1 - r.y0) * k }
+  end
+  if w.all then return rect(w.all) end
+  if next(w.points) == nil then return { x0 = -1e6, x1 = -1e6, y0 = 0, y1 = 0 } end
+  local x0, x1, y0, y1, cx, cy
+  for p, a in pairs(w.points) do
+    local r, f, g = rect(a.rel), FR[a.rp], FR[p]
+    local ax, ay = r.x0 + (r.x1 - r.x0) * f[1] + a.x, r.y0 + (r.y1 - r.y0) * f[2] + a.y
+    if g[1] == 0 then x0 = ax elseif g[1] == 1 then x1 = ax else cx = ax end
+    if g[2] == 0 then y0 = ay elseif g[2] == 1 then y1 = ay else cy = ay end
+  end
+  local sw, sh = w.w or 0, w.h or 0
+  if not x0 and not x1 then x0 = cx - sw / 2 x1 = x0 + sw elseif not x1 then x1 = x0 + sw elseif not x0 then x0 = x1 - sw end
+  if not y0 and not y1 then y0 = cy - sh / 2 y1 = y0 + sh elseif not y1 then y1 = y0 + sh elseif not y0 then y0 = y1 - sh end
+  return { x0 = x0, x1 = x1, y0 = y0, y1 = y1 }
+end
+HAS_ALPHA_BOOL, HAS_TIMER = true, true
+function widget(kind, parent)
+  local w = { kind = kind, parent = parent, points = {}, alpha = 1, masks = {}, shown = true, scripts = {}, level = 0 }
+  function w:SetSize(a, b) self.w, self.h = must(a), must(b) end
+  function w:SetHeight(b) self.h = must(b) end
+  function w:SetWidth(a) self.w = must(a) end
+  function w:SetPoint(p, rel, rp, x, y)
+    if type(rel) == "number" or rel == nil then x, y, rel, rp = rel, rp, nil, nil end
+    self.points[p] = { rel = rel or self.parent, rp = rp or p, x = must(x) or 0, y = must(y) or 0 }
+  end
+  function w:ClearAllPoints() self.points = {} self.all = nil end
+  function w:SetAllPoints(rel) self.all = rel or self.parent end
+  function w:SetFrameLevel(l) self.level = must(l) end
+  function w:GetFrameLevel() return self.level end
+  function w:SetFrameStrata(s) self.strata = s end
+  function w:SetClipsChildren(on) self.clips = on end
+  function w:SetAlpha(a) self.alpha = must(a) end
+  function w:GetAlpha() return self.alpha end
+  if HAS_ALPHA_BOOL then
+    function w:SetAlphaFromBoolean(v, a, b) if plain(v) then self.alpha = a else self.alpha = b end end
+  end
+  function w:SetShown(on) self.shown = must(on) and true or false end
+  function w:Show() self.shown = true end
+  function w:Hide() self.shown = false end
+  function w:IsShown() return self.shown end
+  function w:IsVisible() local p = self while p do if not p.shown then return false end p = p.parent end return true end
+  function w:EnableMouse(on) if on then MOUSE = MOUSE + 1 end end
+  function w:SetTexture(t) self.tex = t end
+  function w:SetColorTexture(r, g, b, a) self.tex = "colour" self.color = { r, g, b, a } end
+  function w:SetVertexColor(r, g, b, a) self.color = { must(r), must(g), must(b), must(a) } end
+  function w:SetBlendMode(m) self.blend = m end
+  function w:AddMaskTexture(m) self.masks[#self.masks + 1] = m end
+  function w:CreateTexture() return widget("Texture", self) end
+  function w:CreateMaskTexture() return widget("Mask", self) end
+  function w:SetScript(s, f) self.scripts[s] = f end
+  function w:RegisterEvent(e) self.events = self.events or {} self.events[e] = true EVENTS[#EVENTS + 1] = self end
+  function w:RegisterUnitEvent(e) self:RegisterEvent(e) end
+  function w:GetID() return self.id or 0 end
+  function w:SetText(t) self.text = must(t) end
+  function w:SetFormattedText(f, ...)
+    local a = { ... }
+    for i = 1, select("#", ...) do a[i] = plain(a[i]) end
+    self.text = string.format(f, unpack(a, 1, select("#", ...)))   -- (a nil for a number raises, as in the game)
+    self.byGame = true
+  end
+  function w:SetTextColor(r, g, b) self.color = { must(r), must(g), must(b) } end
+  function w:SetShadowOffset() end
+  function w:SetShadowColor() end
+  if kind == "StatusBar" then
+    function w:SetOrientation(o) self.orient = o end
+    function w:SetStatusBarTexture(t) self.filltex = widget("Texture", self) self.filltex.fillOf = self self.filltex.tex = t end
+    function w:GetStatusBarTexture() return self.filltex end
+    function w:SetMinMaxValues(a, b) self.lo, self.hi = plain(a), plain(b) self.timer = nil if a == nil or b == nil then error("no limits") end end
+    function w:SetValue(v) if v == nil then error("no value") end self.value = plain(v) self.timer = nil self.fedHidden = issecretvalue(v) end
+    function w:SetStatusBarColor(r, g, b, a) self.filltex.color = { r, g, b, a } end
+    if HAS_TIMER then
+      function w:SetTimerDuration(d, interp, dir)
+        if type(d) ~= "table" or not d.isDuration then error("not a duration") end
+        if dir ~= Enum.StatusBarTimerDirection.RemainingTime then error("the bar would fill, not drain") end
+        self.timer = { start = d.start, dur = d.dur }
+      end
+    end
+  end
+  return w
+end
+EVENTS = {}
+function fire(e, ...) for _, f in ipairs(EVENTS) do if f.events[e] and f.scripts.OnEvent then f.scripts.OnEvent(f, e, ...) end end end
+TICKERS = {}
+function CreateFrame(kind, name, parent)
+  local f = widget(kind, parent)
+  f.level = parent and (parent.level + 1) or 0
+  if name then _G[name] = f end
+  local set = f.SetScript
+  function f:SetScript(s, fn) set(self, s, fn) if s == "OnUpdate" then TICKERS[#TICKERS + 1] = self end end
+  return f
+end
+-- time goes by, a frame at a time
+function pass(seconds, step)
+  step = step or 0.05
+  local n = math.floor(seconds / step + 0.5)
+  for i = 1, n do
+    NOW = NOW + step
+    for _, f in ipairs(TICKERS) do if f.shown and f.scripts.OnUpdate then f.scripts.OnUpdate(f, step) end end
+  end
+end
+UIParent = widget("Frame") UIParent.fixed = { x0 = 0, x1 = 1920, y0 = 0, y1 = 1080 }
+Enum = { StatusBarInterpolation = { Immediate = 0 }, StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 } }
+T = { border = { 0.2, 0.2, 0.2 }, textDim = { 0.6, 0.6, 0.6 }, text = { 0.9, 0.9, 0.9 } }
+ns = { commands = {} }
+function ns.RoundedRect() return function() end end
+function ns:CreateText(parent, size, color) local fs = widget("FontString", parent) fs.size = size return fs end
+function ns.Timed(label, fn, ...) TIMED = (TIMED or 0) + 1 return fn(...) end
+function ns:Print() end
+MinimalUIDB = {}
+FIGHT = false
+function InCombatLockdown() return FIGHT end
+Bars = { db = {} }
+function Bars:Arrange() ARRANGED = (ARRANGED or 0) + 1 end
+-- the game's totems: by element (1 fire, 2 earth, 3 water, 4 air)
+TOTEM, HIDDEN, ASKED = {}, false, 0
+function GetTotemInfo(slot)
+  ASKED = ASKED + 1
+  local t = TOTEM[must(slot)]
+  if t and NOW >= t.start + t.dur and not t.lingers then TOTEM[slot] = nil t = nil end
+  local have, name, start, dur, icon = t ~= nil, t and "Totem" or "", t and t.start or 0, t and t.dur or 0, 136
+  if HIDDEN then return secret(have), secret(name), secret(start), secret(dur), secret(icon) end
+  return have, name, start, dur, icon
+end
+function GetTotemTimeLeft(slot)
+  local t = TOTEM[slot]
+  local left = t and math.max(0, t.start + t.dur - NOW) or 0
+  if HIDDEN then return secret(left) end
+  return left
+end
+function GetTotemDuration(slot)
+  local t = TOTEM[slot]
+  return { isDuration = true, start = t and t.start or NOW, dur = t and t.dur or 0 }
+end
+-- the game's four slot buttons, on the seat SeatTotems makes: 32 wide, 41 apart
+SEAT = widget("Frame", UIParent) SEAT.fixed = { x0 = 1500, x1 = 1750, y0 = 30, y1 = 70 }
+Bars.totemHolder = SEAT
+for i = 1, 4 do
+  local b = widget("Frame", SEAT)
+  b.fixed = { x0 = 1540 + (i - 1) * 41, x1 = 1540 + (i - 1) * 41 + 32, y0 = 40, y1 = 72 }
+  b.level = 5
+  _G["MultiCastSlotButton" .. i] = b
+end
+function slots(a, b, c, d)   -- which element each button is, in the game's order; 0 = not there
+  for i, id in ipairs({ a, b, c, d }) do
+    local sb = _G["MultiCastSlotButton" .. i]
+    sb.id = id
+    sb.shown = id > 0
+  end
+end
+function drop(slot, dur) TOTEM[slot] = { start = NOW, dur = dur } fire("PLAYER_TOTEM_UPDATE", slot) end
+function gone(slot) TOTEM[slot] = nil fire("PLAYER_TOTEM_UPDATE", slot) end
+
+-- what is drawn at a point of disc i: is it seen at all, the veil's strength, the wash's
+local function seen(w)   -- its strength through everything above it, 0 when something is hidden
+  local a, p = 1, w
+  while p do
+    if p.shown == false then return 0 end
+    a = a * (p.alpha or 1)
+    p = p.parent
+  end
+  return a
+end
+local function inside(r, x, y) return x >= r.x0 - 1e-6 and x <= r.x1 + 1e-6 and y >= r.y0 - 1e-6 and y <= r.y1 + 1e-6 end
+local function shaped(w, x, y)   -- inside its place, and inside the circle where its picture is the circle
+  local r = rect(w)
+  if not inside(r, x, y) then return false end
+  if type(w.tex) == "string" and w.tex:find("circle") then
+    local cx, cy, rx, ry = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, (r.x1 - r.x0) / 2, (r.y1 - r.y0) / 2
+    if rx <= 0 or ry <= 0 then return false end
+    local dx, dy = (x - cx) / rx, (y - cy) / ry
+    return dx * dx + dy * dy <= 1 + 1e-6
+  end
+  return true
+end
+local function through(w, x, y)   -- inside its own shape, every clipping frame above it, every mask on it
+  if not shaped(w, x, y) then return false end
+  local p = w.parent
+  while p do if p.clips and not inside(rect(p), x, y) then return false end p = p.parent end
+  for _, m in ipairs(w.masks) do if not shaped(m, x, y) then return false end end
+  return true
+end
+function lineAt(i, fx)   -- is the line seen at this share of the disc's width, at its own height
+  local o = WELL.fills[i]
+  local r, l = rect(o), rect(o.line)
+  return through(o.line, r.x0 + (r.x1 - r.x0) * fx, (l.y0 + l.y1) / 2) and seen(o.line) > 0.5
+end
+function at(i, fx, fy)
+  local o = WELL.fills[i]
+  local r = rect(o)
+  local x, y = r.x0 + (r.x1 - r.x0) * fx, r.y0 + (r.y1 - r.y0) * fy
+  local veil, wash = 0, 0
+  local iv = o.idle
+  for _, t in ipairs({ o.veil }) do if through(t, x, y) then veil = veil + seen(t) * (t.color and t.color[4] or 1) end end
+  -- the idle veil is the idle frame's only texture
+  if IDLE_TEX[i] and through(IDLE_TEX[i], x, y) then veil = veil + seen(IDLE_TEX[i]) * IDLE_TEX[i].color[4] end
+  if through(o.fill, x, y) then wash = seen(o.fill) * (o.fill.color and o.fill.color[4] or 1) end
+  return veil, wash
+end
+function level(i)   -- where the line is, as a share of the disc's height from its bottom; and its strength
+  local o = WELL.fills[i]
+  local r, l = rect(o), rect(o.line)
+  return ((l.y0 + l.y1) / 2 - r.y0) / (r.y1 - r.y0), seen(o.line), l.y1 - l.y0, l.x0 - r.x0, l.x1 - r.x1
+end
+"""
+
+AFTER = r"""
+-- the idle veil: found as the idle frame's texture (the block keeps no name for it)
+IDLE_TEX = {}
+local mk = widget
+function start(zone)
+  Bars.totemZone = zone or { well = { x = 1490, y = 20, w = 256, h = 88 }, scale = 1.07, mid = 1618, x = 1500, y = 37 }
+  Bars:ApplyTotemWell()
+  WELL = Bars.totemWell
+end
+"""
+
+fails, n = [], [0]
+
+
+def check(what, ok, extra=''):
+    n[0] += 1
+    if not ok:
+        fails.append(what)
+    if VERBOSE or not ok:
+        print(('ok   ' if ok else 'FAIL ') + what + ((' (' + str(extra) + ')') if extra != '' and not ok else ''))
+
+
+def game(alpha_bool=True, timer=True, duration=True):
+    lua = L.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(HEAD)
+    lua.execute('HAS_ALPHA_BOOL, HAS_TIMER = %s, %s' % (str(alpha_bool).lower(), str(timer).lower()))
+    if not duration:
+        lua.execute('GetTotemDuration = nil')
+    # the idle veil is the first texture made on a frame named `idle`: catch it as the block makes it
+    lua.execute(r'''
+local made = CreateFrame
+local count = 0
+function CreateFrame(kind, name, parent)
+  local f = made(kind, name, parent)
+  local tex = f.CreateTexture
+  function f:CreateTexture(...) local t = tex(self, ...) self.firstTex = self.firstTex or t return t end
+  return f
+end''')
+    lua.execute(BLOCK)
+    lua.execute(AFTER)
+    return lua
+
+
+def begin(lua, ids=(2, 1, 3, 4)):
+    lua.execute('slots(%d, %d, %d, %d) start()' % ids)
+    lua.execute('for i = 1, 4 do IDLE_TEX[i] = WELL.fills[i].idle.firstTex end')
+
+
+def at(lua, i, fx, fy):
+    v, w = lua.eval('at(%d, %r, %r)' % (i, fx, fy))
+    return v, w
+
+
+def picture(lua, i, share, what):
+    """Disc i shows a totem with `share` of its time left: clear and washed below the level, veiled above."""
+    ok, why = True, ''
+    for fx in (0.5, 0.3, 0.7):
+        for k in range(1, 20):
+            fy = k / 20.0
+            if abs(fy - share) < 0.03:
+                continue
+            v, w = at(lua, i, fx, fy)
+            below = fy < share
+            good = (v < 0.01 and w > 0.1) if below else (v > 0.4 and w < 0.01)
+            if not good:
+                ok, why = False, 'at %.2f,%.2f veil %.2f wash %.2f (level %.2f)' % (fx, fy, v, w, share)
+    if ok and not corners(lua, i):
+        ok, why = False, 'something of ours shows in the corners outside the disc'
+    check(what, ok, why)
+
+
+def corners(lua, i):
+    return all(tuple(at(lua, i, fx, fy)) == (0, 0) for fx in (0.04, 0.96) for fy in (0.04, 0.96))
+
+
+def idle(lua, i, what):
+    ok, why = True, ''
+    for fx in (0.5, 0.3, 0.7):
+        for k in range(1, 20):
+            v, w = at(lua, i, fx, k / 20.0)
+            if not (0.4 < v < 0.7 and w < 0.01):
+                ok, why = False, 'at %.2f,%.2f veil %.2f wash %.2f' % (fx, k / 20.0, v, w)
+    if ok and not corners(lua, i):
+        ok, why = False, 'something of ours shows in the corners outside the disc'
+    check(what, ok, why)
+
+
+def text(lua, i):
+    o = lua.eval('WELL.fills[%d]' % i)
+    vis = lua.eval('(function() local t = WELL.fills[%d].time local a, p = 1, t while p do if p.shown == false then return 0 end a = a * (p.alpha or 1) p = p.parent end return a end)()' % i)
+    return (o.time.text or '') if vis > 0.01 else ''
+
+
+# ── 1. Where it sits ────────────────────────────────────────────────────────
+lua = game()
+Z = lua.eval('TZ.Zone')
+right = lua.eval('{ x0 = 1490, x1 = 1750 }')
+z = Z(right, 10, 110, 256, 88, 3, 218, False, None)
+check('this game\'s six buttons: a place in the pet area', z is not None)
+w = z.well
+check('the well is the pet well\'s size, in the slot, on its middle', abs(w.w - 256) < 1e-6 and abs(w.h - 88) < 1e-6 and w.x >= 1490 and w.x + w.w <= 1750 and abs(w.x + w.w / 2 - 1620) < 1e-6)
+k = z.scale
+check('the buttons are larger than on the panel (24) and no larger than the most', 24 < 30 * k <= 30 * lua.eval('TZ.MAXK') + 1e-6, 30 * k)
+left, rightx = z.x + 3 * k, z.x + 218 * k
+check('the row of buttons is inside the well with room either side', left >= w.x + 11.9 and rightx <= w.x + w.w - 11.9, (left, rightx))
+check('and on its middle', abs((left + rightx) / 2 - (w.x + w.w / 2)) < 1e-6 and abs(z.mid - (w.x + w.w / 2)) < 1e-6)
+disc0 = z.y + 3 * k
+disc1 = disc0 + 30 * k
+text0 = disc0 - lua.eval('TZ.TEXT_GAP + TZ.TEXT_H')
+check('disc and time are inside the well, top to bottom, with even room', text0 >= w.y + 4 and disc1 <= w.y + w.h - 4 and abs((text0 - w.y) - (w.y + w.h - disc1)) < 1e-6, (text0, disc1, w.y, w.h))
+z2 = Z(right, 10, 110, 256, 88, 36, 142, False, None)
+check('fewer buttons (a young shaman): as large as allowed, still on the middle', z2 is not None and abs(z2.scale - lua.eval('TZ.MAXK')) < 1e-6 and abs(z2.x + (36 + 142) / 2 * z2.scale - 1620) < 1e-6)
+check('a pet out: the pet keeps its place', Z(right, 10, 110, 256, 88, 3, 218, True, None) is None)
+check('asked for on the panel: on the panel', Z(right, 10, 110, 256, 88, 3, 218, False, 'panel') is None)
+check('asked for in the area: in the area', Z(right, 10, 110, 256, 88, 3, 218, False, 'area') is not None)
+check('no console slot: on the panel', Z(None, 10, 110, 256, 88, 3, 218, False, None) is None)
+check('a slot too narrow for them: on the panel', Z(lua.eval('{ x0 = 1490, x1 = 1640 }'), 10, 110, 256, 88, 3, 218, False, None) is None)
+zn = Z(lua.eval('{ x0 = 1490, x1 = 1720 }'), 10, 110, 256, 88, 3, 218, False, None)
+check('a slot a little narrower: a narrower well, the row still inside it', zn is not None and abs(zn.well.w - 230) < 1e-6 and zn.x + 3 * zn.scale >= zn.well.x + 11.9 and zn.x + 218 * zn.scale <= zn.well.x + zn.well.w - 11.9)
+check('nothing to seat: no place', Z(right, 10, 110, 256, 88, 0, 0, False, None) is None)
+
+# ── 2. The time in words ────────────────────────────────────────────────────
+W = lua.eval('TZ.Words')
+for left_, want in ((0, ''), (-1, ''), (0.2, '1'), (9.01, '10'), (59, '59'), (59.2, '1:00'), (61, '1:01'), (120, '2:00'), (299.5, '5:00'), (600, '10:00')):
+    check('%s seconds left reads "%s"' % (left_, want), W(left_) == want, W(left_))
+
+# ── 3. Times that can be read ───────────────────────────────────────────────
+lua = game()
+begin(lua)
+check('nothing of ours takes the mouse (clicks go to the game\'s buttons)', lua.eval('MOUSE') == 0)
+check('each glass lies on its slot button, over it', all(lua.eval('(function() local a, b = rect(WELL.fills[%d]), rect(MultiCastSlotButton%d) return a.x0 == b.x0 and a.x1 == b.x1 and a.y0 == b.y0 and a.y1 == b.y1 and WELL.fills[%d].level > MultiCastSlotButton%d.level + 10 and WELL.fills[%d].strata == "MEDIUM" end)()' % (i, i, i, i, i)) for i in range(1, 5)))
+check('the well is where it was sent, behind everything', lua.eval('(function() local r = rect(WELL) return r.x0 == 1490 and r.y0 == 20 and r.x1 == 1746 and r.y1 == 108 and WELL.strata == "BACKGROUND" end)()'))
+for i in range(1, 5):
+    idle(lua, i, 'no totem down: disc %d is under the veil, no wash' % i)
+check('and no time is written', all(text(lua, i) == '' for i in range(1, 5)))
+lua.execute('drop(1, 120) pass(0.1)')
+picture(lua, 2, 1.0, 'a fire totem just dropped (the second button is fire): its disc is clear and washed, whole')
+idle(lua, 1, 'the earth disc beside it stays as it was')
+check('the time under it: 2:00', text(lua, 2) == '2:00', text(lua, 2))
+fill = lua.eval('WELL.fills[2].fill')
+check('the wash is fire\'s colour, added light, faint', fill.color[1] > fill.color[2] > fill.color[3] and fill.blend == 'ADD' and 0.15 <= fill.color[4] <= 0.4)
+lua.execute('pass(30.4)')
+picture(lua, 2, 89.5 / 120, 'thirty seconds on: lit up to three quarters, veiled above')
+lv = lua.eval('level(2)')
+check('the line is at that level, a line\'s thickness, across the disc', abs(lv[0] - 89.5 / 120) < 0.01 and lv[1] > 0.8 and 1 <= lv[2] <= 2 and abs(lv[3]) < 1e-6 and abs(lv[4]) < 1e-6, tuple(lv))
+check('the line is seen across the disc and not in the square\'s corners beside it', lua.eval('lineAt(2, 0.5)') is True and lua.eval('lineAt(2, 0.3)') is True and lua.eval('lineAt(2, 0.03)') is False and lua.eval('lineAt(2, 0.97)') is False)
+check('the time under it: 1:30', text(lua, 2) == '1:30', text(lua, 2))
+tc = lua.eval('WELL.fills[2].time.color')
+check('written in a soft tone of the element', tc[1] > tc[3] and min(tc[1], tc[2], tc[3]) >= 0.5, tuple(tc.values()))
+lua.execute('pass(60)')
+picture(lua, 2, 29.5 / 120, 'ninety seconds on: a quarter')
+check('the time under it: 30', text(lua, 2) == '30', text(lua, 2))
+lua.execute('pass(22)')
+tc = lua.eval('WELL.fills[2].time.color')
+check('eight seconds left: the time in the warning red', text(lua, 2) == '8' and tc[1] > 0.9 and tc[2] < 0.5, (text(lua, 2), tuple(tc.values())))
+lua.execute('drop(3, 60) pass(0.1)')
+picture(lua, 3, 1.0, 'a water totem dropped meanwhile: the third disc, whole')
+f3 = lua.eval('WELL.fills[3].fill')
+check('in water\'s colour', f3.color[3] > f3.color[2] > f3.color[1])
+lua.execute('pass(8.5)')
+idle(lua, 2, 'the fire totem\'s time is up with no word from the game: asked once, the disc is under the veil again')
+check('its time is gone', text(lua, 2) == '')
+asked = lua.eval('ASKED')
+lua.execute('pass(5)')
+check('a totem down is not asked about at every look', lua.eval('ASKED') - asked <= 2, lua.eval('ASKED') - asked)
+picture(lua, 3, (60 - 13.6) / 60, 'the water totem goes on draining')
+check('its time: 47', text(lua, 3) == '47', text(lua, 3))
+lua.execute('gone(3) pass(0.1)')
+idle(lua, 3, 'recalled: the disc is under the veil at once')
+lua.execute('drop(2, 120) pass(10) drop(2, 120) pass(0.1)')
+picture(lua, 1, 1.0, 'dropped again while still down: full again')
+lua.execute('TOTEM[4] = { start = NOW, dur = 0, lingers = true } fire("PLAYER_TOTEM_UPDATE", 4) pass(0.2)')
+picture(lua, 4, 1.0, 'a totem with no end to it: lit whole')
+check('and no time under it', text(lua, 4) == '')
+check('nothing raised an error on the way', lua.eval('ERR') == 0, lua.eval('ERR'))
+check('the looks are counted for /men perf', (lua.eval('TIMED') or 0) > 100)
+check('the record says they were read plain', (lua.eval('MinimalUIDB.totemdiag["plain: read and drawn by us"]') or 0) >= 1)
+
+# a totem that lingers past its time (the game says it is still there): asked once, not at every look
+lua = game()
+begin(lua)
+lua.execute('TOTEM[1] = { start = NOW, dur = 5, lingers = true } fire("PLAYER_TOTEM_UPDATE", 1) pass(6)')
+a0 = lua.eval('ASKED')
+lua.execute('pass(5)')
+check('time up but still reported down: asked once more, not ten times a second', lua.eval('ASKED') - a0 <= 1, lua.eval('ASKED') - a0)
+check('and it reads empty, with no time', text(lua, 2) == '' and lua.eval('level(2)')[0] < 0.01)
+
+# ── 4. Hidden times ─────────────────────────────────────────────────────────
+for label, kw in (('the game runs the bar', dict()),
+                  ('no duration to hand over', dict(duration=False)),
+                  ('a bar that takes no duration', dict(timer=False))):
+    lua = game(**kw)
+    begin(lua)
+    lua.execute('HIDDEN = true drop(1, 120) pass(0.1)')
+    picture(lua, 2, 1.0, 'hidden, %s: a fire totem dropped, its disc whole' % label)
+    idle(lua, 1, 'hidden, %s: the earth disc with no totem is under the veil' % label)
+    lua.execute('pass(30.4)')
+    picture(lua, 2, 89.5 / 120, 'hidden, %s: thirty seconds on, three quarters' % label)
+    check('hidden, %s: the seconds are written by the game' % label, text(lua, 2) in ('89', '90') and lua.eval('WELL.fills[2].time.byGame') is True, text(lua, 2))
+    check('hidden, %s: the earth disc has no time under it' % label, text(lua, 1) == '')
+    bar = lua.eval('WELL.fills[2].bar')
+    if kw:
+        check('hidden, %s: the hidden numbers go straight into the bar' % label, bar.fedHidden is True and bar.timer is None)
+    else:
+        check('hidden, %s: by its own clock, nothing fed by us' % label, bar.timer is not None)
+    lua.execute('gone(1) pass(0.1)')
+    idle(lua, 2, 'hidden, %s: recalled, under the veil' % label)
+    check('hidden, %s: no time under it' % label, text(lua, 2) == '')
+    check('hidden, %s: nothing counted or compared a hidden value' % label, lua.eval('ERR') == 0, lua.eval('ERR'))
+    check('hidden, %s: the record says so' % label, (lua.eval('MinimalUIDB.totemdiag["hidden: left to the game"]') or 0) >= 1)
+    lua.execute('HIDDEN = false drop(1, 60) pass(15.5)')
+    picture(lua, 2, 44.5 / 60, 'hidden, %s: readable again (the fight over), drawn by us' % label)
+    check('hidden, %s: and the time in words again' % label, text(lua, 2) == '45', text(lua, 2))
+
+# no lighting by a yes-or-no on this client: the level alone carries it
+lua = game(alpha_bool=False)
+begin(lua)
+lua.execute('HIDDEN = true fire("PLAYER_TOTEM_UPDATE", 1) pass(0.2)')
+idle(lua, 2, 'hidden, no yes-or-no lighting: no totem, the veil covers the whole disc all the same')
+lua.execute('drop(1, 100) pass(50)')
+picture(lua, 2, 0.5, 'hidden, no yes-or-no lighting: half its time left, half lit')
+check('hidden, no yes-or-no lighting: nothing raised', lua.eval('ERR') == 0)
+
+# ── 5. Following the game's buttons ─────────────────────────────────────────
+lua = game()
+begin(lua, (2, 1, 0, 0))
+check('two elements learned: two glasses, the other two unseen', lua.eval('WELL.fills[1].shown and WELL.fills[2].shown and not WELL.fills[3].shown and not WELL.fills[4].shown'))
+lua.execute('slots(2, 1, 3, 0) pass(0.2)')
+check('a third learned (the game\'s buttons changed, no word to us): its glass is there at the next look', lua.eval('WELL.fills[3].shown == true and WELL.fills[3].slot == 3'))
+lua.execute('drop(3, 60) pass(0.1)')
+picture(lua, 3, 1.0, 'and shows its totem')
+lua.execute('slots(2, 1, 3, 4) fire("UPDATE_MULTI_CAST_ACTIONBAR") ')
+check('a fourth, with the game\'s word: there at once', lua.eval('WELL.fills[4].shown == true and WELL.fills[4].slot == 4'))
+lua.execute('SEAT.shown = false pass(0.2)')
+check('the game\'s buttons away (a vehicle): the well goes with them', lua.eval('WELL.shown') is False)
+lua.execute('SEAT.shown = true pass(0.2)')
+check('and comes back with them', lua.eval('WELL.shown') is True)
+lua.execute('FIGHT = true SEAT.shown = false pass(0.2)')
+check('in a fight too (the well is a plain frame)', lua.eval('WELL.shown') is False)
+lua.execute('FIGHT = false SEAT.shown = true pass(0.2) Bars.totemZone = nil Bars:ApplyTotemWell()')
+a0 = lua.eval('ASKED')
+lua.execute('drop(1, 60) pass(2)')
+check('sent back to the panel: the well is put away and nothing is looked at any more', lua.eval('WELL.shown') is False and lua.eval('ASKED') == a0, lua.eval('ASKED') - a0)
+lua.execute('start() pass(0.2)')
+picture(lua, 2, (60 - 2.2) / 60, 'back in the area: the totem that was dropped meanwhile is shown')
+
+# the command
+lua.execute('Bars.db.totemPlace = nil ns.commands.totems("panel")')
+check('/men totems panel: kept, and laid out again', lua.eval('Bars.db.totemPlace') == 'panel' and lua.eval('ARRANGED') == 1)
+lua.execute('FIGHT = true ns.commands.totems("area")')
+check('not in a fight', lua.eval('Bars.db.totemPlace') == 'panel' and lua.eval('ARRANGED') == 1)
+lua.execute('FIGHT = false ns.commands.totems("area") ns.commands.totems("") ns.commands.totems("nonsense")')
+check('/men totems area: kept; a bare /men totems changes nothing', lua.eval('Bars.db.totemPlace') == 'area' and lua.eval('ARRANGED') == 2)
+
+# a glass that cannot be built leaves the buttons working
+lua = game()
+raised = False
+try:
+    lua.execute('slots(2, 1, 3, 4) local r = ns.RoundedRect ns.RoundedRect = function() error("no art") end Bars.totemZone = { well = { x = 0, y = 0, w = 10, h = 10 } } Bars:ApplyTotemWell()')
+except Exception:
+    raised = True
+check('the well failing to build is kept as a record and raises nothing', not raised and lua.eval('Bars.totemWell') is None and 'no art' in (lua.eval('MinimalUIDB.totemfail') or ''))
+
+# ── 6. Where the layout uses it ─────────────────────────────────────────────
+ARR = part(BARS, 'function Bars:Arrange()', '-- ── Pet area')
+check('the layout asks for a place in the pet area, with the pet and the setting', 'totemZone = slots and TZ.Zone(slots.right, slots.y0, slots.y1, orbUnitW + 20, orbD + 16,' in ARR and 'pet and true or false, db.totemPlace)' in ARR)
+check('in the area they take no room beside the stances', 'if cs and not totemZone then totemW = (totemR - totemL) * totemK + 6 end' in ARR)
+check('nor lift the Quick Buff pill and the party', ARR.index('if totemZone and shown then') < ARR.index('elseif cs and shown then') < ARR.index('self.stanceLift = math.max(self.stanceLift, STANCE + 8)'))
+check('the well is laid out with the others', 'self:ApplyTotemWell()' in ARR)
+SEATSRC = part(BARS, 'function Bars:SeatTotems()', '-- ── Totems in the pet area')
+check('a pet coming or going lays it out again', 'pcall(ev.RegisterUnitEvent, ev, "UNIT_PET", "player")' in SEATSRC)
+line = [l for l in SEATSRC.splitlines() if l.strip().startswith('local hx = ')]
+check('the seat is put by its middle in the area', len(line) == 1)
+if line:
+    lua = L.LuaRuntime(unpack_returned_tuples=True)
+    f = lua.eval('function(seat, span, k) ' + line[0] + ' return hx end')
+    try:
+        hx = f(lua.eval('{ mid = 1618 }'), lua.eval('{ l = 3, r = 218 }'), 1.07)
+    except Exception:
+        hx = 1e9
+    check('so the buttons\' middle is the well\'s middle', abs(hx + (3 + 218) / 2 * 1.07 - 1618) < 1e-6, hx)
+    hx = f(lua.eval('{ right = 600 }'), lua.eval('{ l = 3, r = 218 }'), 0.8)
+    check('and on the panel by its right end, as before', abs(hx + 218 * 0.8 - 600) < 1e-6, hx)
+PANEL = src('Panel.lua')
+check('a choice in the settings (a dropdown), found by the search, with a help line', '{ "Totems", kind = "dropdown"' in PANEL and '["Totems"] = "' in PANEL and '"/men totems [area | panel]' in PANEL and 'cmd("totems", k)' in PANEL)
+check('the guide has a card for it', '{ "Totems",' in src('Guide.lua') and 'cmd = "/men totems"' in src('Guide.lua'))
+
+print('%d checks, %d failed' % (n[0], len(fails)))
+sys.exit(1 if fails else 0)
