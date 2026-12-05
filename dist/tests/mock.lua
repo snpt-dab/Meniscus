@@ -108,6 +108,17 @@ function METHODS:IsForbidden() return false end
 function METHODS:IsObjectType(k) return self.__kind == k end
 function METHODS:GetNumPoints() return 0 end
 function METHODS:GetDrawLayer() return "ARTWORK" end
+-- (what a show is made of, kept so it can be looked at)
+function METHODS:SetAlpha(a)
+    if WORLD.noHiddenAlpha and issecretvalue(a) then error("a hidden value is not taken here") end
+    self.__alpha = a
+end
+function METHODS:SetVertexColor(r, g, b, a) self.__vr, self.__vg, self.__vb, self.__va = r, g, b, a end
+function METHODS:SetSize(w, h) self.__w, self.__h = w, h end
+function METHODS:SetRotation(r) self.__rot = r end
+function METHODS:SetPoint(...) self.__point = { ... } end
+function METHODS:ClearAllPoints() self.__point = nil end
+function METHODS:SetTexture(t) self.__tex = t end
 function METHODS:CreateAnimationGroup() return widget("AnimationGroup", self) end
 
 function CreateFrame(kind, name, parent)

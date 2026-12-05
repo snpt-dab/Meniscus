@@ -663,6 +663,404 @@ ns.commands.lab = function()
         or "off (reload to be rid of the marks)."))
 end
 
+-- ── A heal's critical, celebrated ─────────────────────────────────────────
+-- (0.1.846, asked for: "can we really celebrate a heal crit? and also, is
+-- there any way to REALLY celebrate a heal crit when the target is low HP?
+-- like can we really lean into pizazz when someone is saved from the
+-- clutches of death?")
+-- Two shows, played where the heal's number lands and left there as the
+-- number rises:
+--   the CHEER, for every critical heal that is shown: a ring of light
+--     running out, a streak of light across, and a fountain of motes going
+--     UP (a hit's sparks fall);
+--   the RESCUE, on top of it, when whoever was healed was near death: rays
+--     of light turning slowly, a glow that beats twice like a heart, two
+--     more rings, and a slow rise of golden motes.
+-- "Near death" can't be asked: a friend's health is a hidden value in a
+-- fight, never to be compared. But the game will run it through a curve
+-- (UnitHealthPercent: LOW_FULL of its health or less gives 1, LOW_NONE or
+-- more gives 0) and what comes back, hidden too, can be the strength a
+-- frame is drawn at (the health orb's own low flash works that way). So
+-- the whole rescue is drawn in one holder at THAT strength: it plays at
+-- every critical heal, and is seen as far as the healed one was near
+-- death. Nothing in this file ever knows which.
+-- The health wanted is the health BEFORE the heal, and whether the game
+-- moves the health before or after it reports the heal is not known. So a
+-- reading is kept of each friend at every change of health (the last few,
+-- with their times), and the one used is the newest that is at least
+-- SETTLE old as the heal is reported: the one from before the heal's own
+-- change, whichever of the two came first. MinimalUIDB.healdiag counts
+-- which it was, so the order can be read off after a few fights.
+local CH = { LOW_FULL = 0.30, LOW_NONE = 0.42, SETTLE = 0.10, KEEP = 4, POOL = 3,
+             GROW = 1.2, STAY = 0.5, LIFE = 2.6, MOTES = 14, RAYS = 10, GOLD = 20, GLINTS = 6 }
+NP.Cheer = CH
+CH.samples, CH.reported, CH.caught, CH.list = {}, {}, {}, {}
+CH.PALE = { { 1, 1, 1 }, { 0.62, 1, 0.74 }, { 1, 0.95, 0.58 } } -- white, mint, pale gold
+function CH.Note(what)
+    if not MinimalUIDB then return end
+    local t = type(MinimalUIDB.healdiag) == "table" and MinimalUIDB.healdiag or {}
+    MinimalUIDB.healdiag = t
+    t[what] = (t[what] or 0) + 1
+end
+function CH.Mode() return NP.db and NP.db.numbersHealCrit or "save" end
+-- The units a friend's health is kept under.
+function CH.Watched(unit)
+    return unit == "player" or unit == "target" or unit:match("^party%d+$") ~= nil or unit:match("^raid%d+$") ~= nil
+end
+-- A group member's own unit, the one a heal on it is taken from: in a
+-- raid everyone has a raid unit (those of your party a party unit as
+-- well, and the same heal is reported under both).
+function CH.Friend(unit)
+    local raid = false
+    if IsInRaid then
+        local ok, r = pcall(IsInRaid)
+        raid = ok and not secret(r) and r == true
+    end
+    if raid then return unit:match("^raid%d+$") ~= nil end
+    return unit:match("^party%d+$") ~= nil
+end
+function CH.Curve()
+    if CH.curve ~= nil then return CH.curve end
+    CH.curve = false
+    if C_CurveUtil and C_CurveUtil.CreateCurve then
+        local ok, c = pcall(C_CurveUtil.CreateCurve)
+        if ok and c then
+            if Enum and Enum.LuaCurveType then pcall(c.SetType, c, Enum.LuaCurveType.Linear) end
+            if pcall(function() c:AddPoint(0, 1); c:AddPoint(CH.LOW_FULL, 1); c:AddPoint(CH.LOW_NONE, 0); c:AddPoint(1, 0) end) then
+                CH.curve = c
+            end
+        end
+    end
+    return CH.curve
+end
+-- How near death a unit is now: 1 at LOW_FULL of its health or under, 0 at
+-- LOW_NONE or over. A hidden value in a fight. nil: it can't be had.
+function CH.Read(unit)
+    local c = CH.Curve()
+    if not (c and UnitHealthPercent) then return nil end
+    local ok, a = pcall(UnitHealthPercent, unit, false, c)
+    -- (the health orb asks with "predicted" on, and that is seen to work: tried if the plain asking is refused)
+    if not (ok and a ~= nil) then ok, a = pcall(UnitHealthPercent, unit, true, c) end
+    if ok and a ~= nil then return a end
+    if not CH.readErr then
+        CH.readErr = true
+        CH.Note("near death could not be read: " .. tostring(a):sub(1, 80))
+    end
+    return nil
+end
+function CH.Sample(unit, now)
+    local a = CH.Read(unit)
+    if a == nil then return end
+    local s = CH.samples[unit]
+    if not s then s = {}; CH.samples[unit] = s end
+    -- (the oldest reading's table is used again: this runs at every change of a friend's health)
+    local e = #s >= CH.KEEP and table.remove(s) or {}
+    e.t, e.a = now, a
+    table.insert(s, 1, e)
+    -- (For the record: did the health move just AFTER a heal was reported on this one?)
+    local r = CH.reported[unit]
+    if r then
+        CH.reported[unit] = nil
+        if now - r <= 0.3 then
+            CH.Note(now - r < 0.02 and "order: health moved in the instant after the heal's report" or "order: health moved within 0.3 s after the heal's report")
+        end
+    end
+end
+-- The unit a healed one's readings are kept under (a nameplate's unit, or
+-- your target, may be a group member).
+function CH.TokenOf(unit)
+    if CH.samples[unit] then return unit end
+    for token in pairs(CH.samples) do
+        local ok, same = pcall(UnitIsUnit, token, unit)
+        if ok and not secret(same) and same == true then return token end
+    end
+    return nil
+end
+-- How near death the unit was before the heal now being reported (a number
+-- or a hidden one; nil if it can't be had), and which reading that was.
+function CH.Before(unit, now)
+    local token = CH.TokenOf(unit)
+    local s = token and CH.samples[token]
+    if s and #s > 0 then
+        CH.reported[token] = now
+        local fresh = now - s[1].t
+        CH.Note(fresh < 0.02 and "order: health had moved in the instant before the heal's report"
+            or fresh < CH.SETTLE and "order: health had moved under 0.1 s before the heal's report"
+            or "order: health had not moved in the 0.1 s before the heal's report")
+        for i = 1, #s do
+            if now - s[i].t >= CH.SETTLE then return s[i].a, i == 1 and "the last reading" or "the reading before one just made" end
+        end
+        return s[#s].a, "all just made: the oldest"
+    end
+    local a = CH.Read(unit)
+    return a, a ~= nil and "none kept: read at the report" or "could not be read"
+end
+-- A critical heal's number may be drawn a moment after its report (one
+-- that waits for its line, or for the meter). The reading is taken AT the
+-- report and kept for it.
+function CH.Catch(unit, now)
+    local low, how = CH.Before(unit, now)
+    local k = CH.caught[unit]
+    if not k then k = {}; CH.caught[unit] = k end
+    k.t, k.low, k.how = now, low, how
+end
+function CH.Caught(unit, now)
+    local k = CH.caught[unit]
+    if k and now - k.t <= 2 then return k.low, k.how end
+    return CH.Before(unit, now)
+end
+function CH.Watch()
+    if CH.watch then return end
+    local w = CreateFrame("Frame")
+    CH.watch = w
+    for _, e in ipairs({ "UNIT_HEALTH", "PLAYER_TARGET_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+        pcall(w.RegisterEvent, w, e)
+    end
+    w:SetScript("OnEvent", function(_, e, unit)
+        if e == "UNIT_HEALTH" then
+            if type(unit) == "string" and not secret(unit) and CH.Mode() == "save" and CH.Watched(unit) then
+                pcall(CH.Sample, unit, GetTime())
+            end
+        elseif e == "PLAYER_TARGET_CHANGED" then
+            -- (the readings were another's)
+            CH.samples.target, CH.reported.target, CH.caught.target = nil, nil, nil
+        else
+            wipe(CH.samples); wipe(CH.reported); wipe(CH.caught)
+        end
+    end)
+end
+local function chTex(parent, file, layer)
+    local t = parent:CreateTexture(nil, layer or "ARTWORK")
+    t:SetTexture(MEDIA .. file)
+    t:SetBlendMode("ADD")
+    t:SetPoint("CENTER")
+    t:SetVertexColor(1, 1, 1, 0)
+    return t
+end
+function CH.Make(host)
+    local c = CreateFrame("Frame", nil, host)
+    c:SetSize(10, 10)
+    -- (under the numbers, which are the host's children one level up)
+    c:SetFrameLevel(host:GetFrameLevel())
+    c:Hide()
+    c.ring = chTex(c, "halo.tga")
+    c.streak = chTex(c, "spot.tga")
+    c.motes = {}
+    for i = 1, CH.MOTES do c.motes[i] = { tx = chTex(c, "spot.tga", "OVERLAY") } end
+    -- The rescue: everything of it in this one holder, which is drawn as
+    -- strongly as the healed one was near death.
+    local s = CreateFrame("Frame", nil, c)
+    s:SetAllPoints()
+    s:SetAlpha(0)
+    c.save = s
+    c.glow = chTex(s, "spot.tga", "BACKGROUND")
+    c.rings = { chTex(s, "halo.tga"), chTex(s, "halo.tga") }
+    c.rays = {}
+    for i = 1, CH.RAYS do c.rays[i] = { tx = chTex(s, "ray.tga") } end
+    c.gold = {}
+    for i = 1, CH.GOLD do
+        local q = { tx = chTex(s, "spot.tga", "OVERLAY") }
+        if i <= CH.GLINTS then q.h, q.v = chTex(s, "spot.tga", "OVERLAY"), chTex(s, "spot.tga", "OVERLAY") end
+        c.gold[i] = q
+    end
+    return c
+end
+-- Everything dark, and the frame put away.
+function CH.Rest(c)
+    c.live = false
+    c.ring:SetVertexColor(1, 1, 1, 0); c.streak:SetVertexColor(1, 1, 1, 0); c.glow:SetVertexColor(1, 1, 1, 0)
+    c.rings[1]:SetVertexColor(1, 1, 1, 0); c.rings[2]:SetVertexColor(1, 1, 1, 0)
+    for i = 1, #c.motes do c.motes[i].tx:SetVertexColor(1, 1, 1, 0) end
+    for i = 1, #c.rays do c.rays[i].tx:SetVertexColor(1, 1, 1, 0) end
+    for i = 1, #c.gold do
+        local q = c.gold[i]
+        q.tx:SetVertexColor(1, 1, 1, 0)
+        if q.h then q.h:SetVertexColor(1, 1, 1, 0); q.v:SetVertexColor(1, 1, 1, 0) end
+    end
+    c.save:SetAlpha(0)
+    c:Hide()
+end
+-- One frame of a show. False once it is over.
+function CH.Step(c, dt)
+    c.age = c.age + dt
+    local t = c.age
+    if t >= CH.LIFE then CH.Rest(c) return false end
+    -- The ring: out from the number, fading as it goes.
+    local p = t / 0.75
+    if p < 1 then
+        local s = 46 + 150 * (1 - (1 - p) ^ 2)
+        c.ring:SetSize(s, s)
+        c.ring:SetVertexColor(0.72, 1, 0.80, 0.85 * (1 - p) ^ 1.4)
+    else
+        c.ring:SetVertexColor(0.72, 1, 0.80, 0)
+    end
+    -- The streak: a line of light across, longer and thinner.
+    p = t / 0.5
+    if p < 1 then
+        c.streak:SetSize(180 + 200 * p, 2 + 12 * (1 - p))
+        c.streak:SetVertexColor(0.90, 1, 0.92, 0.9 * (1 - p) ^ 1.2)
+    else
+        c.streak:SetVertexColor(0.90, 1, 0.92, 0)
+    end
+    -- The fountain: up fast, then hanging, each mote mostly dim and
+    -- catching the light in short glints.
+    local slow = (1 - math.exp(-1.6 * t)) / 1.6
+    for i = 1, #c.motes do
+        local q = c.motes[i]
+        local e = t / q.life
+        if e < 1 then
+            q.tx:SetPoint("CENTER", c, "CENTER", q.x + q.vx * slow, q.y + q.vy * slow)
+            local glint = (0.5 + 0.5 * math.sin(t * q.wink + q.at)) ^ 6
+            q.tx:SetVertexColor(q.r, q.g, q.b, (1 - e * e) * (0.35 + 0.65 * glint))
+        else
+            q.tx:SetVertexColor(q.r, q.g, q.b, 0)
+        end
+    end
+    if not c.rescue then return true end
+    -- The glow: two beats, as a heart, then slowly out.
+    local beat
+    if t < 0.28 then beat = 1 - 0.55 * (t / 0.28)
+    elseif t < 0.40 then beat = 0.45 + 0.55 * ((t - 0.28) / 0.12)
+    else beat = math.max(0, 1 - (t - 0.40) / 1.5) ^ 1.6 end
+    local gs = 300 + 120 * math.min(1, t / 1.2)
+    c.glow:SetSize(gs * 1.25, gs)
+    c.glow:SetVertexColor(1, 0.90, 0.58, 0.75 * beat)
+    -- Two more rings, each later and wider than the one before.
+    for i = 1, 2 do
+        local rp = (t - 0.16 * i) / 0.95
+        if rp > 0 and rp < 1 then
+            local s = 60 + (230 + 60 * i) * (1 - (1 - rp) ^ 2)
+            c.rings[i]:SetSize(s, s)
+            c.rings[i]:SetVertexColor(1, 0.92, 0.62, 0.7 * (1 - rp) ^ 1.5)
+        else
+            c.rings[i]:SetVertexColor(1, 0.92, 0.62, 0)
+        end
+    end
+    -- The rays: thrown open, turning slowly, shimmering, and fading.
+    local open = t < 0.22 and (t / 0.22) ^ 0.6 or 1
+    local fade = t < 0.5 and 1 or math.max(0, 1 - (t - 0.5) / 1.3)
+    for i = 1, #c.rays do
+        local q = c.rays[i]
+        local th = q.th + c.spin * t
+        local len = q.len * (0.35 + 0.65 * open) * (1 + 0.10 * t)
+        local mid = 16 + len / 2
+        q.tx:SetSize(len, q.wide)
+        q.tx:SetRotation(th)
+        q.tx:SetPoint("CENTER", c.save, "CENTER", math.cos(th) * mid, math.sin(th) * mid)
+        q.tx:SetVertexColor(1, 0.93, 0.66, 0.5 * q.a * fade * (0.75 + 0.25 * math.sin(t * 5 + i * 1.7)))
+    end
+    -- The golden motes: born over the first half second, rising slowly.
+    for i = 1, #c.gold do
+        local q = c.gold[i]
+        local a = t - q.born
+        local e = a / q.life
+        local on = 0
+        if a > 0 and e < 1 then
+            q.tx:SetPoint("CENTER", c.save, "CENTER", q.x + q.vx * a, q.y + q.vy * a)
+            local glint = (0.5 + 0.5 * math.sin(a * q.wink + q.at)) ^ 6
+            local fadeQ = math.min(1, a / 0.15) * (1 - e * e)
+            q.tx:SetVertexColor(1, 0.90, 0.52, fadeQ * (0.40 + 0.60 * glint))
+            on = fadeQ * glint
+            if q.h then
+                local arm = q.arm * (0.4 + 0.6 * glint)
+                q.h:SetSize(arm, 1.8); q.v:SetSize(1.8, arm)
+                q.h:SetPoint("CENTER", q.tx, "CENTER"); q.v:SetPoint("CENTER", q.tx, "CENTER")
+            end
+        else
+            q.tx:SetVertexColor(1, 0.90, 0.52, 0)
+        end
+        if q.h then q.h:SetVertexColor(1, 0.95, 0.70, on); q.v:SetVertexColor(1, 0.95, 0.70, on) end
+    end
+    return true
+end
+-- A show at a place: rel is the nameplate the number hangs over (x, y from
+-- its top), or nil with x, y on the screen. low: how near death the healed
+-- one was (a number, a hidden one, or nil for no rescue at all).
+function CH.Play(host, rel, x, y, low)
+    local c
+    for i = 1, #CH.list do
+        if not CH.list[i].live then c = CH.list[i] break end
+    end
+    if not c then
+        if #CH.list < CH.POOL then
+            c = CH.Make(host)
+            CH.list[#CH.list + 1] = c
+        else
+            -- (all playing: the one furthest along gives way)
+            c = CH.list[1]
+            for i = 2, #CH.list do
+                if CH.list[i].age > c.age then c = CH.list[i] end
+            end
+            CH.Rest(c)
+        end
+    end
+    c.age, c.live = 0, true
+    c:ClearAllPoints()
+    if not pcall(c.SetPoint, c, "CENTER", rel or UIParent, rel and "TOP" or "BOTTOMLEFT", x, y) then
+        c:ClearAllPoints()
+        c:SetPoint("CENTER", UIParent, "CENTER", 0, 160)
+    end
+    -- The rescue's strength: the reading itself, never looked at.
+    c.rescue = low ~= nil and pcall(c.save.SetAlpha, c.save, low) or false
+    if not c.rescue then
+        c.save:SetAlpha(0)
+        if low ~= nil and not CH.alphaErr then
+            CH.alphaErr = true
+            CH.Note("a frame would not be drawn at the reading's strength")
+        end
+    end
+    local rnd = math.random
+    for i = 1, #c.motes do
+        local q = c.motes[i]
+        q.x, q.y = (rnd() - 0.5) * 70, (rnd() - 0.5) * 14
+        q.vx, q.vy = (rnd() - 0.5) * 90, 70 + rnd() * 120
+        q.life = 0.7 + rnd() * 0.8
+        q.wink, q.at = 7 + rnd() * 9, rnd() * 6
+        local size = 2.5 + rnd() * 3.5
+        q.tx:SetSize(size, size)
+        local pale = CH.PALE[rnd(1, #CH.PALE)]
+        q.r, q.g, q.b = pale[1], pale[2], pale[3]
+    end
+    for i = 1, #c.rays do
+        local q = c.rays[i]
+        q.th = (i - 1) * (2 * math.pi / #c.rays) + (rnd() - 0.5) * 0.25
+        q.len, q.wide, q.a = 120 + rnd() * 90, 9 + rnd() * 7, 0.55 + rnd() * 0.45
+    end
+    c.spin = (rnd() > 0.5 and 1 or -1) * 0.28
+    for i = 1, #c.gold do
+        local q = c.gold[i]
+        q.born = rnd() * 0.55
+        q.x, q.y = (rnd() - 0.5) * 260, -30 + rnd() * 50
+        q.vx, q.vy = (rnd() - 0.5) * 30, 26 + rnd() * 50
+        q.life = 1.2 + rnd() * 0.8
+        q.wink, q.at, q.arm = 6 + rnd() * 8, rnd() * 6, 9 + rnd() * 9
+        local size = 2.5 + rnd() * 3
+        q.tx:SetSize(size, size)
+    end
+    c:Show()
+    if not CH.driver then
+        CH.driver = CreateFrame("Frame")
+        CH.driver:SetScript("OnUpdate", function(self, dt)
+            local any = false
+            for i = 1, #CH.list do
+                local one = CH.list[i]
+                if one.live and CH.Step(one, dt) then any = true end
+            end
+            if not any then self:Hide() end
+        end)
+    end
+    CH.driver:Show()
+    return c
+end
+
+ns.commands.cheer = function(rest)
+    rest = (rest or ""):match("^%s*(%S*)") or ""
+    local rescue = rest == "save" or rest == "rescue"
+    if not NP.CheerTry then return ns:Print("That needs Meniscus's own combat numbers (Settings, Combat).") end
+    if not NP.CheerTry(rescue) then return ns:Print("No room for it just now: try again in a moment.") end
+    ns:Print(rescue and "A critical heal on someone near death, as it is drawn." or "A critical heal, as it is drawn. /men cheer save: on someone near death.")
+end
+
 local function buildNumbers()
     local host = CreateFrame("Frame", nil, UIParent)
     host:SetAllPoints()
@@ -1724,13 +2122,44 @@ local function buildNumbers()
         end
     end)
 
+    -- A critical heal, celebrated (see "A heal's critical, celebrated").
+    -- f: its number, already on the screen. unit: who was healed. who: a
+    -- word for the record.
+    local function cheer(f, unit, who)
+        local mode = CH.Mode()
+        if mode == "plain" or not f then return end
+        -- (larger than a hit's critical, and up a little longer)
+        f.scale = f.scale * CH.GROW
+        f.life = f.life + CH.STAY
+        local low, how = nil, nil
+        if mode == "save" and type(unit) == "string" then low, how = CH.Caught(unit, GetTime()) end
+        CH.Play(host, f.rel, f.x, f.y, low)
+        CH.Note("cheered: a critical heal " .. who)
+        if how then CH.Note("near death, by " .. how) end
+    end
+    CH.Watch()
+    -- (/men cheer: the two shows, to look at, with a number that says nothing.)
+    NP.CheerTry = function(rescue)
+        local x, y = railSpot(nil, false)
+        if not x then return false end
+        showUnit = nil
+        local f = show(nil, x, y, "1284", 0.38, 0.92, 0.54, true)
+        if not f then return false end
+        f.scale = f.scale * CH.GROW
+        f.life = f.life + CH.STAY
+        CH.Play(host, f.rel, f.x, f.y, rescue and 1 or nil)
+        return true
+    end
+
     -- A number onto the screen: what kind it is decides its colour and mark.
     local function present(unit, rel, x, y, action, indicator, amount, school, mine, petShown)
         showUnit = unit
         local crit = not secret(indicator) and indicator == "CRITICAL"
         local kind = NP.db.numbersKind ~= false and not secret(school) and SCHOOL_ICON[school] or nil
         if action == "HEAL" then
-            return show(rel, x, y, amount, 0.42, 0.92, 0.50, crit)
+            local f = show(rel, x, y, amount, 0.42, 0.92, 0.50, crit)
+            if f and crit then pcall(cheer, f, unit, "of yours") end
+            return f
         elseif action == "WOUND" then
             if mine then
                 return show(rel, x, y, amount, 0.96, 0.42, 0.38, crit, nil, kind, true)
@@ -2094,6 +2523,51 @@ local function buildNumbers()
     -- yourself is reported, and already shown from that: its line is spent
     -- on the report, not drawn again. Not while idle: in a fight, or within
     -- a quarter of a minute of a helping spell of yours.
+    -- (0.1.846) A heal REPORTED on a group member, one who is not your
+    -- target and has no nameplate (those two are shown from their own
+    -- reports). Until now such a heal was only ever drawn from its line,
+    -- which says nothing of a critical, so a critical heal on the party
+    -- looked like any other. The report has the amount and the critical,
+    -- and names who was healed. Whose heal it was it does not say, so:
+    --   * you have just cast a helping spell (the same allowance a heal on
+    --     your target goes by): shown at once, from the report, and its
+    --     line, when it comes, is spent on it as a self-heal's is;
+    --   * else it is kept a moment, and a heal line of yours within half a
+    --     second claims it: the report is drawn in the line's place.
+    -- Whether the game reports heals under group units at all is not known
+    -- until it is seen: MinimalUIDB.healdiag counts what arrives.
+    local friendHeals = {}
+    local function friendDraw(r)
+        local x, y = railSpot(nil, false)
+        if not x then return nil end
+        showUnit = r.unit
+        local f = show(nil, x, y, r.amount, 0.38, 0.92, 0.54, r.crit)
+        if f and r.crit then pcall(cheer, f, r.unit, "of yours, on a group member") end
+        return f
+    end
+    local function friendHeal(unit, indicator, amount)
+        if NP.db.numbersHealsOut == false then return end
+        local okP, isP = pcall(UnitIsUnit, unit, "player")
+        if okP and not secret(isP) and isP == true then return end
+        local okT, isT = pcall(UnitIsUnit, unit, "target")
+        if okT and not secret(isT) and isT == true then return end
+        if plateOf(unit) then return end
+        local now = GetTime()
+        local r = { t = now, unit = unit, amount = amount, crit = not secret(indicator) and indicator == "CRITICAL" }
+        if take(heals, now) then
+            if friendDraw(r) then
+                selfHeals[#selfHeals + 1] = now
+                if #selfHeals > 8 then table.remove(selfHeals, 1) end
+                note(string.format("%.2f HEAL on %s: shown from its report (by your cast)%s", now % 1000, unit, r.crit and ", a critical" or ""))
+            end
+            return
+        end
+        for i = #friendHeals, 1, -1 do
+            if now - friendHeals[i].t > 1.2 then table.remove(friendHeals, i) end
+        end
+        friendHeals[#friendHeals + 1] = r
+        if #friendHeals > 8 then table.remove(friendHeals, 1) end
+    end
     local function healLineDraw(L, why)
         if NP.db.numbersHealsOut == false then return false end
         local now = GetTime()
@@ -2104,6 +2578,23 @@ local function buildNumbers()
                 L.drawn = true
                 note(string.format("  engine: a %s line is the heal on you just reported: not drawn again", L.kind))
                 return true
+            end
+        end
+        -- (A heal reported on a group member and not yet shown: the nearest
+        -- in time is this line's, and is drawn in its place.)
+        if L.kind == "heal" and (fighting(now) or now - lastHelp < 15) then
+            local best, gap = nil, nil
+            for i = 1, #friendHeals do
+                local d = math.abs(friendHeals[i].t - L.t)
+                if friendHeals[i].t >= L.t - 0.5 and (not gap or d < gap) then best, gap = i, d end
+            end
+            if best then
+                local r = table.remove(friendHeals, best)
+                if friendDraw(r) then
+                    L.drawn = true
+                    note(string.format("  engine: a heal line claims the heal reported on %s%s: drawn from the report", r.unit, r.crit and " (a critical)" or ""))
+                    return true
+                end
             end
         end
         if not (fighting(now) or now - lastHelp < 15) then return false end
@@ -3017,6 +3508,21 @@ local function buildNumbers()
         showUnit = unit
         labHit = nil
         local mine = unit == "player"
+        if action == "HEAL" then
+            -- (For the record: under which units heals are reported at all, and criticals among them.)
+            local kind = unit:gsub("%d+", "N")
+            CH.Note("heal reported on " .. kind)
+            if not secret(indicator) and indicator == "CRITICAL" then
+                CH.Note("critical heal reported on " .. kind)
+                -- (How near death the healed one was is read now, at the report.)
+                if CH.Mode() == "save" then pcall(CH.Catch, unit, GetTime()) end
+            end
+            if not mine and CH.Friend(unit) then
+                local okF, errF = pcall(friendHeal, unit, indicator, amount)
+                if not okF then CH.Note("a group heal's report raised: " .. tostring(errF):sub(1, 90)) end
+                return
+            end
+        end
         local x, y, rel
         local onRail, key = false, nil
         local petShown = false
@@ -3041,6 +3547,8 @@ local function buildNumbers()
                     pcall(f.fs.SetFormattedText, f.fs, "+%d", amount)
                     pcall(f.warm.SetFormattedText, f.warm, "+%d", amount)
                     pcall(f.cool.SetFormattedText, f.cool, "+%d", amount)
+                    -- (A critical heal on you, whoever cast it.)
+                    if crit then pcall(cheer, f, "player", "on you") end
                 end
                 return
             end

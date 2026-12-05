@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [846] = {
+        "New: a critical heal is celebrated. Where its number lands a ring of light runs out, a streak of light crosses it and a fountain of motes goes up; the number is larger and stays up longer.",
+        "And if whoever was healed was near death (under about a third of their health), it is a rescue: rays of light turning slowly, a glow that beats twice like a heart, two more rings and a slow rise of golden motes. For your heals on others, and for any critical heal on you.",
+        "Your heals on party and raid members should now show when they are critical. Until now they were drawn the same either way.",
+        "/men cheer shows the celebration and /men cheer save the rescue, so you can look at them without waiting for one. Settings, Combat: \"A critical heal\" chooses between both, the celebration alone, or neither.",
+    },
     [845] = {
         "The ring for a seal or a shout now flashes to catch your eye: as it lands in the middle of the screen, the moment it runs out, and every three seconds after that until you cast again.",
         "Settings, Buffs: \"A ring's flash\" chooses how strong. Soft is what you get to begin with, Strong is the talent mark's own flash, None is the ring as it was.",
