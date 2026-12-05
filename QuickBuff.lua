@@ -1433,6 +1433,53 @@ local function buildRecast()
         if type(a) == "table" then return "there", a end
         return "not there"
     end
+    -- The flash (0.1.845, asked for: "i need the seal reminder ring to be
+    -- more remind-y, maybe similar to the talent point reminder flash, but
+    -- maybe not quite so obnoxious"). The talent mark's own flash
+    -- (`EX.Flash` in Extras.lua), on the ring: once as it lands in the
+    -- middle of the screen (or, where it stays in the corner, as it turns
+    -- red), once the moment it runs out, and again every PING seconds while
+    -- it stands there run out. How strong is the player's choice
+    -- (`recastFlash`): "soft" is one beat at about half the talent mark's
+    -- reach and two thirds of its light, "strong" is the talent mark's own
+    -- three beats, "off" is the ring as it was. Sizes are in the ring's own
+    -- units: in the middle it is drawn BIG times larger, and the flash
+    -- with it.
+    local PING = 3
+    local FLASHES = {
+        soft = { size = D, shape = MEDIA .. "circle.tga", beats = 1, spread = 8, burst = 70, wave = 48, gain = 0.7 },
+        strong = { size = D, shape = MEDIA .. "circle.tga", beats = 3, spread = 14, burst = 126, wave = 74, gain = 1 },
+    }
+    local function flash(f, why)
+        local mode = QB.db.recastFlash or "soft"
+        local o = FLASHES[mode]
+        if not o then return end
+        f.fxs = f.fxs or {}
+        local fx = f.fxs[mode]
+        if fx == nil then
+            -- (made at the first flash, not with the ring: Extras.lua is read after this file)
+            local EX = ns.modules.Extras
+            local ok, made = false, nil
+            if EX and EX.Flash then ok, made = pcall(EX.Flash, f, o) end
+            fx = ok and made or false
+            -- (above the ring's own picture, which stands three levels up)
+            if fx then pcall(fx.SetFrameLevel, fx, f:GetFrameLevel() + 6) end
+            f.fxs[mode] = fx
+        end
+        if not fx then return end
+        fx.Play()
+        if MinimalUIDB then
+            local t = type(MinimalUIDB.ringdiag) == "table" and MinimalUIDB.ringdiag or {}
+            MinimalUIDB.ringdiag = t
+            local key = "flash (" .. mode .. "): " .. why
+            t[key] = (t[key] or 0) + 1
+        end
+    end
+    local function unflash(f)
+        for _, fx in pairs(f.fxs or {}) do
+            if fx then fx.Stop() end
+        end
+    end
     local acc = 0
     row:SetScript("OnUpdate", function(self, dt)
         local moving = false
@@ -1480,6 +1527,14 @@ local function buildRecast()
                 f.ring:SetVertexColor(0.92, 0.30, 0.26, 1)
                 f.secs:SetText("")
                 f:SetAlpha(0.72 + 0.28 * math.abs(math.sin(now * 3)))
+                -- (A kept one that waits in the corner is left in peace.)
+                if not cur.outLit then
+                    cur.outLit, cur.pingAt = true, now + PING
+                    flash(f, "run out")
+                elseif now >= cur.pingAt and not (cur.keep and over >= 8) then
+                    cur.pingAt = now + PING
+                    flash(f, "still out")
+                end
             else
                 f.icon:SetDesaturated(false)
                 if left <= lowAt(cur) then
@@ -1487,6 +1542,11 @@ local function buildRecast()
                     f:SetAlpha(0.65 + 0.35 * math.abs(math.sin(now * 4)))
                     f.secs:SetText(math.ceil(left))
                     f.secs:SetTextColor(0.95, 0.45, 0.38)
+                    -- (On its way to the middle it waits until it has landed.)
+                    if not cur.lowLit and (not want or (f.k or 0) >= 1) then
+                        cur.lowLit = true
+                        flash(f, want and "landed in the middle" or "running low")
+                    end
                 else
                     f.ring:SetVertexColor(0.95, 0.78, 0.36, 1)
                     f:SetAlpha(1)
@@ -1516,8 +1576,10 @@ local function buildRecast()
         if missing then -- (a kept one found not on you at login: red from the start, in the corner)
             cur.start = GetTime() - dur
             cur.gone = GetTime() - 60
+            cur.outLit, cur.pingAt = true, math.huge -- (and quiet: nothing has just run out)
         end
         f.cur = cur
+        unflash(f) -- (cast again: a flash still in play is put out)
         local okT, tex = false, nil
         if C_Spell and C_Spell.GetSpellTexture then okT, tex = pcall(C_Spell.GetSpellTexture, spellID) end
         f.icon:SetTexture((okT and tex and not secret(tex)) and tex or 134400)

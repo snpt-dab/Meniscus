@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [845] = {
+        "The ring for a seal or a shout now flashes to catch your eye: as it lands in the middle of the screen, the moment it runs out, and every three seconds after that until you cast again.",
+        "Settings, Buffs: \"A ring's flash\" chooses how strong. Soft is what you get to begin with, Strong is the talent mark's own flash, None is the ring as it was.",
+    },
     [844] = {
         "Fixed: the totem orbs stood full and lit with no totem down. An empty orb now shows its totem's picture dimmed in dark glass, and fills only while that totem stands, with the time on its chip.",
         "Fixed: each orb's glass sat a little to the left of its totem's picture, so the two did not line up. The glass now lies on the picture, and so does the right-click that takes a totem away.",

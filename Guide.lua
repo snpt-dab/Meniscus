@@ -104,7 +104,7 @@ ns.GUIDE = {
           "A pill that appears when one of your long buffs is missing or running low, on you or on your group. Click it, or press the key you gave it, to cast the next one needed.",
           icon = "micro_buff", page = "auras" },
         { "Recast rings",
-          "For the short buffs you renew all fight long, a seal or a shout: a small ring by the chat panel that drains as the buff runs out. In its last seconds it turns red and moves to the middle of the screen until you cast again. Right-click a ring to dismiss it.",
+          "For the short buffs you renew all fight long, a seal or a shout: a small ring by the chat panel that drains as the buff runs out. In its last seconds it turns red, moves to the middle of the screen and flashes until you cast again. Right-click a ring to dismiss it.",
           page = "auras" },
         { "Which buff goes where",
           "A buff that lasts under five minutes gets a ring. A longer one belongs to Quick Buff." },

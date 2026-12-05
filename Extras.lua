@@ -2971,6 +2971,11 @@ end
 -- past the host, and a ring of light running outward from it. (The one
 -- place the "no halos" rule is set aside, by request.)
 --   local fx = EX.Flash(host, { size, shape, emblem, emblemSize })   fx.Play()
+-- A calmer one (0.1.845, for the recast rings: "similar to the talent point
+-- reminder flash, but maybe not quite so obnoxious"): `beats` (3), `spread`
+-- (how far the ghosts are thrown, 26), `burst` (how wide the light, 240),
+-- `wave` (how far the ring of light runs, 140) and `gain` (every strength
+-- times this, 1). With none of them given it is the flash it always was.
 function EX.Flash(host, o)
     local size = o.size
     local fx = CreateFrame("Frame", nil, host)
@@ -2999,11 +3004,12 @@ function EX.Flash(host, o)
         return t
     end
     local dWarm, dCool, dWhite = disc(1), disc(1), disc(2)
-    local FLASH, SPREAD, BEATS = 0.6, 26, 3
+    local FLASH, SPREAD, BEATS = 0.6, o.spread or 26, o.beats or 3
+    local BURST, WAVE, GAIN = o.burst or 240, o.wave or 140, o.gain or 1
     local burst = fx:CreateTexture(nil, "BACKGROUND")
     burst:SetTexture(MEDIA .. "spot.tga")
     burst:SetBlendMode("ADD")
-    burst:SetSize(240, 240)
+    burst:SetSize(BURST, BURST)
     burst:SetPoint("CENTER")
     burst:SetVertexColor(1.00, 0.86, 0.50, 0)
     local wave = fx:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -3031,7 +3037,7 @@ function EX.Flash(host, o)
         end
         -- Out fast, back slowly; the light dies as they come home.
         local out = p < 0.18 and (p / 0.18) or (1 - (p - 0.18) / 0.82) ^ 2
-        local a = (p < 0.12 and p / 0.12 or 1 - (p - 0.12) / 0.88) * 1.0
+        local a = (p < 0.12 and p / 0.12 or 1 - (p - 0.12) / 0.88) * GAIN
         -- The two ghosts sit opposite each other and go round the host
         -- counter-clockwise, steadily, a third of a turn to each beat. Half
         -- a turn per beat put every beat on the same line (the pair is
@@ -3051,18 +3057,19 @@ function EX.Flash(host, o)
         dWarm:SetVertexColor(1.00, 0.30, 0.42, a * 0.55)
         dCool:SetVertexColor(0.30, 0.62, 1.00, a * 0.55)
         -- (The white: hard at the start, gone by a third of the way.)
-        dWhite:SetVertexColor(1, 1, 1, p < 0.08 and (p / 0.08) * 0.9 or math.max(0, 0.9 * (1 - (p - 0.08) / 0.28)))
+        dWhite:SetVertexColor(1, 1, 1, GAIN * (p < 0.08 and (p / 0.08) * 0.9 or math.max(0, 0.9 * (1 - (p - 0.08) / 0.28))))
         -- The burst: full at once, gone by two thirds of the beat.
-        burst:SetVertexColor(1.00, 0.86, 0.50, p < 0.06 and (p / 0.06) * 0.85 or math.max(0, 0.85 * (1 - (p - 0.06) / 0.6)))
+        burst:SetVertexColor(1.00, 0.86, 0.50, GAIN * (p < 0.06 and (p / 0.06) * 0.85 or math.max(0, 0.85 * (1 - (p - 0.06) / 0.6))))
         -- The ring of light: out from the host to seven times its width.
-        local ws = size + 140 * (1 - (1 - p) ^ 2)
+        local ws = size + WAVE * (1 - (1 - p) ^ 2)
         wave:SetSize(ws, ws)
-        wave:SetVertexColor(1.00, 0.90, 0.62, 0.32 * (1 - p) ^ 1.5)
+        wave:SetVertexColor(1.00, 0.90, 0.62, GAIN * 0.32 * (1 - p) ^ 1.5)
     end)
     -- (Hidden mid-flash, as a reactive spell's picture is when the spell is
     -- pressed: put out, so it does not pick up where it left off.)
     fx:SetScript("OnHide", function() age = FLASH * BEATS; rest() end)
     function fx.Play() age = 0; fx:Show() end
+    function fx.Stop() fx:Hide() end
     return fx
 end
 
