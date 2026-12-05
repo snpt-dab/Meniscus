@@ -511,6 +511,22 @@ function Bars:SeatTotems()
         if b and not b.__muiTotemSkin then
             b.__muiTotemSkin = true
             killRegion(b.overlayTex)
+            -- (the game's tile for an element with no spell chosen is a
+            -- SQUARE in the element's colour, and it lies under every
+            -- slot, chosen or not: seen in game as a tinted square behind
+            -- each orb. Cut round; it stays, so an empty slot is still seen
+            -- where there is no glass of ours over it.)
+            local bg = b.background
+            if bg and bg.AddMaskTexture and b.CreateMaskTexture then
+                safe(function()
+                    local m = b:CreateMaskTexture()
+                    -- (the path in full: the file's name for it is a local made further down)
+                    m:SetTexture("Interface/AddOns/Meniscus/Media/circle.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                    m:SetAllPoints(b)
+                    bg:AddMaskTexture(m)
+                    b.__muiTileMask = m
+                end)
+            end
         end
     end
     local shown = tb.IsShown and tb:IsShown() and true or false
@@ -572,6 +588,9 @@ function Bars:SeatTotems()
             for _, n in ipairs(TOTEM_KIDS) do
                 local f = _G[n]
                 if f and f.IsShown and f:IsShown() and (not onlySlots or n:find("Slot", 1, true)) then
+                    -- (an element is where its FACE is: the action button
+                    -- over the slot, which need not lie on it)
+                    if Z and Z.Face and n:find("Slot", 1, true) then f = Z.Face(f) end
                     local l, r = f:GetLeft(), f:GetRight()
                     if type(l) == "number" and type(r) == "number" then
                         lo = (not lo or l < lo) and l or lo
@@ -587,6 +606,7 @@ function Bars:SeatTotems()
                 -- (in the pet area: their middle on the well's middle)
                 local hx = seat.mid and (seat.mid - (span.l + span.r) / 2 * k) or (seat.right - span.r * k)
                 h:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", hx / k, seat.y / k)
+                if Z and Z.Geo then pcall(Z.Geo, h) end
                 if not was or math.abs(was.l - span.l) > 0.5 or math.abs(was.r - span.r) > 0.5
                         or (was.slots or false) ~= span.slots then
                     -- (the stance row beside it is laid out from this width)
@@ -931,9 +951,18 @@ local function totemCalm(o)
         m.tex:SetVertexColor(1, 1, 1, 0)
     end
 end
+-- (the time's own holder: the chip on an orb, the words under a plain disc)
+local function totemSeen(o)
+    if o.faded then
+        o.faded = nil
+        local face = o.chip or o.time
+        face:SetAlpha(1)
+    end
+end
 local function totemOff(o)
     o.mode, o.runs, o.secs, o.start, o.dur = nil, nil, nil, nil, nil
     totemCalm(o)
+    totemSeen(o)
     o.lit:SetAlpha(0)
     o.idle:SetAlpha(1)
     o.time:SetText("")
@@ -1235,7 +1264,25 @@ function TZ.State(o)
         TZ.TextColour(o, false)
         return
     end
-    if not have then
+    -- WHAT THE GAME'S YES MEANS (0.1.844; seen in game on 0.1.843: every
+    -- orb lit and full with nothing down). `have` is true for an element
+    -- whose SLOT can be used, not for a totem that is down: the game's own
+    -- bar asks `GetTotemInfo(slot) and GetMultiCastTotemSpells(slot)` to
+    -- decide whether the slot is there at all. A totem is down when the
+    -- game gives it a LENGTH. (Until 0.1.844 a yes with no length was drawn
+    -- as "down with no end".)
+    local down = have and type(dur) == "number" and dur > 0 and type(start) == "number"
+    if have and not down then
+        -- (on record once a session each: what such a yes came with)
+        local what = (type(start) == "number" and start > 0) and "read: a yes with a start and no length (taken as nothing down)"
+            or "read: a yes with nothing down (the slot is there, no totem)"
+        TZ.sawYes = TZ.sawYes or {}
+        if not TZ.sawYes[what] then
+            TZ.sawYes[what] = true
+            totemNote(what)
+        end
+    end
+    if not down then
         -- (a word about another element while this one runs dry: let it)
         if o.mode == "drain" then return end
         if o.mode == "plain" and o.start and TZ.FxOn() then
@@ -1257,21 +1304,77 @@ function TZ.State(o)
     if o.mode ~= "plain" then totemNote("plain: read and drawn by us", true) end
     o.mode, o.runs, o.secs = "plain", nil, nil
     o.drainT, o.drainFrom = nil, nil
+    totemSeen(o)
     o.lit:SetAlpha(1)
     o.idle:SetAlpha(0)
-    if type(dur) == "number" and dur > 0 and type(start) == "number" then
-        o.start, o.dur = start, dur
-        o.bar:SetMinMaxValues(0, dur)
-        if o.chip then o.chip:Show() end
-        if fresh then TZ.Stir(o, GetTime(), true) end
-    else
-        -- (down with no end to it: full, and no time under it)
-        o.start, o.dur = nil, nil
-        o.bar:SetMinMaxValues(0, 1)
-        o.bar:SetValue(1)
-        o.time:SetText("")
-        if o.chip then o.chip:Hide() end -- (no time to write: no empty chip)
+    o.start, o.dur = start, dur
+    o.bar:SetMinMaxValues(0, dur)
+    if o.chip then o.chip:Show() end
+    if fresh then TZ.Stir(o, GetTime(), true) end
+end
+
+-- THE FACE (0.1.844). What the player sees of an element is the game's
+-- ACTION button for it on the page in use (the slot button keeps it as
+-- `actionButton`), and the slot button itself only where the element has no
+-- spell chosen. MEASURED on a screenshot of 0.1.843: the action buttons
+-- stood 3 units to the right of the slot buttons our glasses lay on, so
+-- picture and glass were two circles. WHY they differ is not known (both
+-- are put at the same offset of the same seat by the game's code as read:
+-- `MinimalUIDB.totemgeo` holds where each really is). So a glass lies on
+-- the face, whichever it is at this look, and follows it.
+function TZ.Face(sb)
+    local ab = sb and sb.actionButton
+    if type(ab) == "table" and ab.IsShown and ab:IsShown() then return ab end
+    return sb
+end
+function TZ.Lay(o)
+    -- (asked at every look of TZ.Tick, which follows every TZ.Read)
+    local face = TZ.Face(o.slotButton)
+    if face and face ~= o.face then
+        o.face = face
+        o:ClearAllPoints()
+        o:SetAllPoints(face)
     end
+end
+
+-- Where the game's totem buttons really are, in words, at every seating
+-- (out of a fight): the seat, each slot button, its action button and that
+-- button's page, as left / bottom from the seat's corner in the seat's own
+-- units, width, scale, and the first point each hangs by. READ IT before
+-- reasoning about where a glass or a button lies.
+function TZ.Geo(h)
+    if not (h and MinimalUIDB and h.GetLeft) then return end
+    local out = {}
+    local hl, hb, hs = h:GetLeft(), h:GetBottom(), h:GetEffectiveScale()
+    if type(hl) ~= "number" or type(hb) ~= "number" or type(hs) ~= "number" or hs <= 0 then return end
+    local function line(what, f)
+        if not (f and f.GetLeft) then return end
+        local l, b, w, s = f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetEffectiveScale()
+        if type(l) ~= "number" or type(b) ~= "number" or type(s) ~= "number" then
+            out[#out + 1] = what .. ": no place"
+            return
+        end
+        local ok, p, rel, rp, x, y = pcall(f.GetPoint, f, 1)
+        local relName = ok and type(rel) == "table" and rel.GetName and rel:GetName() or "?"
+        out[#out + 1] = ("%s: left %.1f bottom %.1f wide %.1f scale %.2f %s, %d point(s), first %s on %s %s %.1f %.1f"):format(
+            what, (l * s - hl * hs) / hs, (b * s - hb * hs) / hs, type(w) == "number" and w or 0, s / hs,
+            (f.IsShown and f:IsShown()) and "shown" or "hidden", f.GetNumPoints and f:GetNumPoints() or 0,
+            ok and tostring(p) or "?", tostring(relName), ok and tostring(rp) or "?",
+            ok and type(x) == "number" and x or 0, ok and type(y) == "number" and y or 0)
+    end
+    out[#out + 1] = ("seat: wide %.1f scale %.2f"):format(h:GetWidth() or 0, hs)
+    for i = 1, 4 do
+        local sb = _G["MultiCastSlotButton" .. i]
+        line("slot " .. i, sb)
+        local ab = sb and sb.actionButton
+        if type(ab) == "table" then
+            line("action of slot " .. i, ab)
+            if i == 1 and ab.GetParent then line("its page", ab:GetParent()) end
+        end
+    end
+    line("call-all", _G.MultiCastSummonSpellButton)
+    line("recall", _G.MultiCastRecallSpellButton)
+    MinimalUIDB.totemgeo = out
 end
 
 -- Which element each disc is (the game says: a slot button's number), then
@@ -1407,12 +1510,17 @@ function TZ.Dismiss()
             b:RegisterForClicks("RightButtonUp")
             b:SetAttribute("useOnKeyDown", false)
             b:SetAttribute("type2", "destroytotem")
-            b:SetAllPoints(sb)
             TZ.away[i] = b
             totemNote("right-click: button made")
         end
         if sb and b then
             b:SetFrameLevel((sb:GetFrameLevel() or 1) + 12)
+            local face = TZ.Face(sb)
+            if face ~= b.face then
+                b.face = face
+                b:ClearAllPoints()
+                b:SetAllPoints(face)
+            end
             local id = sb:IsShown() and sb:GetID() or 0
             if type(id) ~= "number" then id = 0 end
             if id > 0 then b:SetAttribute("totem-slot", id) end
@@ -1434,6 +1542,7 @@ function TZ.Tick(w)
         local o = w.fills[i]
         local sb = o.slotButton
         local id = sb and sb:IsShown() and sb:GetID() or 0
+        TZ.Lay(o)
         if id ~= o.slot then
             -- (an element learned, or the game's own update ran after our look)
             o.slot = id
@@ -1466,6 +1575,18 @@ function TZ.Tick(w)
                 if okL then pcall(o.bar.SetValue, o.bar, left) end
             end
             if not (okL and pcall(o.time.SetFormattedText, o.time, "%d", left)) then o.time:SetText("") end
+            -- (0.1.844: the game's yes is the slot's, so with hidden times
+            -- the lit side is up with nothing down too. The level is then
+            -- nothing, so the veil covers the disc; and the time is given
+            -- its own number as its strength: none left, unseen, instead of
+            -- a "0". A hidden number may be handed to SetAlpha.)
+            local face = o.chip or o.time
+            if okL and pcall(face.SetAlpha, face, left) then
+                o.faded = true
+            elseif not TZ.noFade then
+                TZ.noFade = true
+                totemNote("hidden: the time can't be hidden by its own number")
+            end
         end
     end
     TZ.Drive(w)

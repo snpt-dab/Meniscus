@@ -94,7 +94,8 @@ function widget(kind, parent)
   function w:GetFrameLevel() return self.level end
   function w:SetFrameStrata(s) self.strata = s end
   function w:SetClipsChildren(on) self.clips = on end
-  function w:SetAlpha(a) self.alpha = must(a) end
+  -- (the game takes a hidden number as a strength, and holds it between none and whole)
+  function w:SetAlpha(a) if issecretvalue(a) and not HAS_ALPHA_NUM then error("refused") end a = plain(a) self.alpha = a < 0 and 0 or (a > 1 and 1 or a) end
   function w:GetAlpha() return self.alpha end
   if HAS_ALPHA_BOOL then
     function w:SetAlphaFromBoolean(v, a, b) if plain(v) then self.alpha = a else self.alpha = b end end
@@ -153,6 +154,7 @@ EVENTS = {}
 function fire(e, ...) for _, f in ipairs(EVENTS) do if f.events[e] and f.scripts.OnEvent then f.scripts.OnEvent(f, e, ...) end end end
 TICKERS = {}
 HAS_PASS, PASS_REFUSED = true, false
+HAS_ALPHA_NUM = true
 function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 function hooksecurefunc(name, fn) local was = _G[name] _G[name] = function(...) was(...) fn(...) end HOOKED = (HOOKED or 0) + 1 end
 function CreateFrame(kind, name, parent, template)
@@ -205,12 +207,14 @@ function InCombatLockdown() return FIGHT end
 Bars = { db = {} }
 function Bars:Arrange() ARRANGED = (ARRANGED or 0) + 1 end
 -- the game's totems: by element (1 fire, 2 earth, 3 water, 4 air)
-TOTEM, HIDDEN, ASKED = {}, false, 0
+-- AS THE GAME ANSWERS (seen 0.1.843): `have` is yes for an element whose slot can be used, with a
+-- totem down or none; a totem that is down has a length. (NO_SLOT[slot]: an element not learned.)
+TOTEM, HIDDEN, ASKED, NO_SLOT = {}, false, 0, {}
 function GetTotemInfo(slot)
   ASKED = ASKED + 1
   local t = TOTEM[must(slot)]
   if t and NOW >= t.start + t.dur and not t.lingers then TOTEM[slot] = nil t = nil end
-  local have, name, start, dur, icon = t ~= nil, t and "Totem" or "", t and t.start or 0, t and t.dur or 0, 136
+  local have, name, start, dur, icon = not NO_SLOT[slot], t and "Totem" or "", t and t.start or 0, t and t.dur or 0, 136
   if HIDDEN then return secret(have), secret(name), secret(start), secret(dur), secret(icon) end
   return have, name, start, dur, icon
 end
@@ -500,8 +504,11 @@ idle(lua, 3, 'recalled: the disc is under the veil at once')
 lua.execute('drop(2, 120) pass(10) drop(2, 120) pass(0.1)')
 picture(lua, 1, 1.0, 'dropped again while still down: full again')
 lua.execute('TOTEM[4] = { start = NOW, dur = 0, lingers = true } fire("PLAYER_TOTEM_UPDATE", 4) pass(0.2)')
-picture(lua, 4, 1.0, 'a totem with no end to it: lit whole')
+idle(lua, 4, 'a yes from the game with a start and no length is not a totem: under the veil')
 check('and no time under it', text(lua, 4) == '')
+check('the record says what that yes was, once', (lua.eval('MinimalUIDB.totemdiag["read: a yes with nothing down (the slot is there, no totem)"]') or 0) == 1)
+lua.execute('NO_SLOT[3] = true gone(3) pass(0.2)')
+idle(lua, 3, 'and a no is nothing down, as before')
 check('nothing raised an error on the way', lua.eval('ERR') == 0, lua.eval('ERR'))
 check('the looks are counted for /men perf', (lua.eval('TIMED') or 0) > 100)
 check('the record says they were read plain', (lua.eval('MinimalUIDB.totemdiag["plain: read and drawn by us"]') or 0) >= 1)
@@ -899,7 +906,7 @@ check('all of it inside the liquid\'s window and the disc, the light at the surf
 picture(lua, 2, 59.6 / 120, 'a minute on: lit to the middle, veiled above')
 check('1:00 on the chip', text(lua, 2) == '1:00', text(lua, 2))
 lua.execute('TOTEM[3] = { start = NOW, dur = 0, lingers = true } fire("PLAYER_TOTEM_UPDATE", 3) pass(0.1)')
-check('a totem with no end to it: full, and no empty chip', lua.eval(SEEN + '(WELL.fills[3].chip)') == 0 and lvl(lua, 3) > 0.99)
+check('a yes with no length: empty, and no chip', lua.eval(SEEN + '(WELL.fills[3].chip)') == 0 and lua.eval(SEEN + '(WELL.fills[3].lit)') == 0 and lua.eval(SEEN + '(WELL.fills[3].idle)') == 1)
 
 # the body drifts, the ring warns
 lua = game(look='orbs', fx=True)
@@ -935,7 +942,7 @@ check('effects off: nothing drifts', lua.eval('TEXCOORDS') == t0)
 lua = game(look='orbs')
 begin(lua)
 lua.execute('TOTEM[1] = { start = NOW, dur = 0, lingers = true } fire("PLAYER_TOTEM_UPDATE", 1) pass(0.1)')
-check('(a totem with no end: no chip)', lua.eval(SEEN + '(WELL.fills[2].chip)') == 0)
+check('(a yes with no length: no chip)', lua.eval(SEEN + '(WELL.fills[2].chip)') == 0)
 lua.execute('HIDDEN = true drop(1, 120) pass(0.2)')
 picture(lua, 2, 1.0, 'hidden times: the orb is lit and whole by the game\'s own doing')
 check('hidden: the chip is there with whole seconds, written by the game', lua.eval(SEEN + '(WELL.fills[2].chip)') == 1 and lua.eval('WELL.fills[2].time.byGame') is True and text(lua, 2) in ('119', '120'), text(lua, 2))
@@ -1016,6 +1023,93 @@ check('as orbs the layout sizes the place by the elements alone', 'if TZ.Orbs() 
 check('and hands the seat the rim', 'orbs = totemZone.orbs, rimY = totemZone.rimY, rimD = totemZone.rimD }' in ARR)
 check('the seat puts the two on the rim before measuring, and measures the elements alone', 0 <= SEATSRC.find('if Z and Z.Rim then Z.Rim(seat, h) end') < SEATSRC.find('local hl, lo, hi = h:GetLeft(), nil, nil') and '(not onlySlots or n:find("Slot", 1, true))' in SEATSRC and 'slots = onlySlots }' in SEATSRC and '(was.slots or false) ~= span.slots' in SEATSRC)
 check('the guide says what is on screen', 'orb' in part(src('Guide.lua'), '{ "Totems",', 'cmd = "/men totems"') and 'top edge' in part(src('Guide.lua'), '{ "Totems",', 'cmd = "/men totems"'))
+
+# ── 10b. Seen in game on 0.1.843 ────────────────────────────────────────────
+# (1) every orb lit and full with nothing down: the stand-in's GetTotemInfo answered "no" for an element with
+# no totem, the game answers "yes" for any element whose slot can be used. The stand-in answers as the game
+# does now, and parts 3, 4 and 10 fail with the old reading put back. (2) the picture and the glass were two
+# circles: the game's action button stood 3 to the right of the slot button the glass lay on.
+lua = game()
+begin(lua)
+lua.execute(r'''
+ACT = {}
+for i = 1, 4 do
+  local sb = _G["MultiCastSlotButton" .. i]
+  local ab = widget("Frame", SEAT)
+  ab.fixed = { x0 = sb.fixed.x0 + 3, x1 = sb.fixed.x1 + 3, y0 = sb.fixed.y0, y1 = sb.fixed.y1 }
+  ACT[i] = ab
+  sb.actionButton = ab
+end
+function same(a, b) local p, q = rect(a), rect(b) return p.x0 == q.x0 and p.x1 == q.x1 and p.y0 == q.y0 and p.y1 == q.y1 end
+pass(0.2)''')
+check("the game's action button stands beside its slot: each glass lies on the button that is seen", all(lua.eval('same(WELL.fills[%d], ACT[%d])' % (i, i)) for i in range(1, 5)))
+for i in range(1, 5):
+    idle(lua, i, 'nothing down, the game saying yes for the slot: glass %d is under the veil there' % i)
+check('nothing down: the lit side of every glass is off and its empty side on (not a lit glass at no level)',
+      all(lua.eval(SEEN + '(WELL.fills[%d].lit)' % i) == 0 and lua.eval(SEEN + '(WELL.fills[%d].idle)' % i) == 1 for i in range(1, 5)))
+lua.execute('drop(1, 120) pass(0.1)')
+picture(lua, 2, 1.0, 'and a totem is drawn there, whole')
+lua.execute('ACT[2].shown = false pass(0.2)')
+check('an element with no spell chosen (no action button up): its glass is on the slot button', lua.eval('same(WELL.fills[2], MultiCastSlotButton2)') and lua.eval('same(WELL.fills[1], ACT[1])'))
+lua.execute('ACT[2].shown = true fire("UPDATE_MULTI_CAST_ACTIONBAR")')
+check("back on the action button at the game's word, at once", lua.eval('same(WELL.fills[2], ACT[2])'))
+lua.execute('TZ.Dismiss()')
+check('the right-click button lies on it too', all(lua.eval('same(MeniscusTotemAway%d, ACT[%d])' % (i, i)) for i in range(1, 5)))
+lua.execute('ACT[3].shown = false FIGHT = true pcall(TZ.Dismiss)')
+check('but is not moved in a fight', lua.eval('same(MeniscusTotemAway3, ACT[3])') and lua.eval('ERR') == 0, lua.eval('ERR'))
+lua.execute('FIGHT = false TZ.Dismiss()')
+check('and is after it', lua.eval('same(MeniscusTotemAway3, MultiCastSlotButton3)'))
+
+# hidden times: the time is hidden by its own number where nothing is down
+lua = game()
+begin(lua)
+lua.execute('HIDDEN = true fire("PLAYER_TOTEM_UPDATE", 1) pass(0.3)')
+check('hidden, nothing down: no "0" under any glass', all(text(lua, i) == '' for i in range(1, 5)), [text(lua, i) for i in range(1, 5)])
+lua.execute('drop(1, 120) pass(0.2)')
+check('hidden, a totem down: its seconds are seen', text(lua, 2) in ('119', '120'), text(lua, 2))
+lua = game()
+lua.execute('HAS_ALPHA_NUM = false')
+begin(lua)
+lua.execute('HIDDEN = true drop(1, 120) pass(0.3)')
+check('hidden, a game that takes no hidden number as a strength: nothing raised, the seconds stay, and it is on record once',
+      lua.eval('ERR') == 0 and text(lua, 2) in ('119', '120') and (lua.eval('MinimalUIDB.totemdiag["hidden: the time can\'t be hidden by its own number"]') or 0) == 1)
+
+lua = game(fx=True, look='orbs')
+begin(lua)
+lua.execute('drop(1, 120) pass(30) gone(1) pass(0.1) HIDDEN = true drop(1, 120) pass(0.3)')
+check('hidden times right after an orb began to run dry: its chip is back, with the seconds', lua.eval(SEEN + '(WELL.fills[2].chip)') == 1 and text(lua, 2) in ('119', '120'), text(lua, 2))
+
+# where the game's buttons really are, in words
+lua = game()
+lua.execute(r'''
+local function fk(l, b, w, name)
+  return { GetLeft = function() return l end, GetBottom = function() return b end, GetWidth = function() return w end,
+    GetEffectiveScale = function() return 1.6 end, IsShown = function() return true end, GetNumPoints = function() return 1 end,
+    GetName = function() return name end,
+    GetPoint = function() return "BOTTOMLEFT", { GetName = function() return "MeniscusTotemSeat" end }, "BOTTOMLEFT", l - 100, b - 50 end }
+end
+local seat = fk(100, 50, 230, "MeniscusTotemSeat")
+for i = 1, 4 do
+  local sb = fk(103 + (i - 1) * 38, 53, 30, "MultiCastSlotButton" .. i)
+  sb.actionButton = fk(106 + (i - 1) * 38, 53, 30, "MultiCastActionButton" .. i)
+  _G["MultiCastSlotButton" .. i] = sb
+end
+MultiCastSlotButton1.actionButton.GetParent = function() return fk(106, 53, 144, "MultiCastActionPage1") end
+MultiCastSummonSpellButton, MultiCastRecallSpellButton = nil, nil
+TZ.Geo(seat)
+GEO = table.concat(MinimalUIDB.totemgeo or {}, "\n")
+MinimalUIDB.totemgeo = nil
+OKGEO = pcall(TZ.Geo, { GetLeft = function() return nil end, GetBottom = function() return 1 end, GetEffectiveScale = function() return 1 end })
+NOGEO = MinimalUIDB.totemgeo == nil''')
+geo = lua.eval('GEO')
+check('where each of the game\'s buttons really is, is kept in words (from the seat\'s corner, in its units)',
+      'slot 1: left 3.0 bottom 3.0 wide 30.0 scale 1.00 shown, 1 point(s), first BOTTOMLEFT on MeniscusTotemSeat BOTTOMLEFT 3.0 3.0' in geo
+      and 'action of slot 1: left 6.0 bottom 3.0' in geo and 'its page: left 6.0' in geo and 'slot 4: left 117.0' in geo and geo.startswith('seat: wide 230.0'), geo)
+check('a seat with no place yet: nothing written, nothing raised', lua.eval('OKGEO') is True and lua.eval('NOGEO') is True)
+TILE = part(SEATSRC, 'local bg = b.background', 'b.__muiTileMask = m')
+check('the seat: the slot\'s square tile is cut round (by a path known at that line), the elements are measured by what is seen, the places written down',
+      'bg:AddMaskTexture(m)' in TILE and 'Media/circle.tga' in TILE and 'CIRCLE_TEX' not in TILE and 'm:SetAllPoints(b)' in TILE
+      and 'if Z and Z.Face and n:find("Slot", 1, true) then f = Z.Face(f) end' in SEATSRC and 'if Z and Z.Geo then pcall(Z.Geo, h) end' in SEATSRC)
 
 # ── 11. Everything above, in the other look ─────────────────────────────────
 if LOOK == 'plain' and 'TOTEM_LOOK' not in os.environ:
