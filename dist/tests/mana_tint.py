@@ -12,6 +12,11 @@ survives (the colours still differ from one another, only less), that it is
 a pull part of the way and never past, that switching it off or a class
 without one changes nothing, and that the three kinds of swirl go through it.
 
+0.1.850 ("let's make the mana orb swirl class color less subtle. right now i
+can't even see it"): there are levels now. Sections 1 to 5 are run at
+"subtle", which must be 0.1.839 to the number; section 7 is the levels, the
+slow patterns' lean and the threads drawn over the liquid.
+
     PYTHONPATH=<folder with lupa> python dist/tests/mana_tint.py [-v] [addon folder]
 """
 import io, os, sys
@@ -44,11 +49,13 @@ def check(what, ok, extra=''):
         print(('ok   ' if ok else 'FAIL ') + what + ((' (' + str(extra) + ')') if extra != '' and not ok else ''))
 
 
-def game(cls, switch=None):
+def game(cls, switch=None, level='subtle'):
     lua = L.LuaRuntime(unpack_returned_tuples=True)
     lua.execute('Orbs = { db = {} } CLASS = %s function UnitClass() return "x", CLASS end' % ('"%s"' % cls if cls else 'nil'))
     if switch is not None:
         lua.execute('Orbs.db.classMana = %s' % ('true' if switch else 'false'))
+    elif level is not None:
+        lua.execute('Orbs.db.classMana = "%s"' % level)
     lua.execute(HUE)
     lua.execute(BLOCK)
     lua.execute('''
@@ -129,14 +136,133 @@ check('switched off while it runs: off at the next look', lua.eval('Orbs.ManaTin
 lua.execute('Orbs.db.classMana = true')
 check('and on again', lua.eval('Orbs.ManaTint() ~= nil'))
 
-# 6. The three kinds of swirl go through it, each with its own pull; the rest are left.
-check('the orb looks up the class\'s colour once a frame', UPDATE.count('local tint = Orbs.ManaTint()') == 1)
-check('the eddies', 'Orbs.TintMix(cr, cg, cb, tint, MANA_TINT.eddy)' in UPDATE and '(l.disc == 1 and 1 or 0.8) * dim)' in UPDATE)
-check('the wisps a cast sends up', 'Orbs.TintMix(sp.r, sp.g, sp.b, tint, MANA_TINT.wisp)' in UPDATE and 'sp.a = (0.08 + 0.06 * self.burnS) * dim' in UPDATE)
-check('the colour left in the flash', 'Orbs.TintMix(r, g, b, tint, MANA_TINT.flash)' in UPDATE)
-check('the slow light patterns keep the mana\'s own blue', 'self.c1:SetVertexColor(0.55, 0.78, 1.00,' in UPDATE and 'self.c2:SetVertexColor(0.62, 0.88, 1.00,' in UPDATE)
+# 6. Every kind of swirl goes through it, each with the level's own pull.
+check('the orb looks up the class\'s colour and the level once a frame', UPDATE.count('local tint, lv = Orbs.ManaTint()') == 1 and UPDATE.count('Orbs.ManaTint()') == 1)
+check('nothing is brightened when there is no colour', 'local gain = tint and lv.gain or 1' in UPDATE)
+check('the eddies', 'Orbs.TintMix(cr, cg, cb, tint, lv.eddy)' in UPDATE and '(l.disc == 1 and 1 or 0.8) * dim * gain)' in UPDATE)
+check('the wisps a cast sends up', 'Orbs.TintMix(sp.r, sp.g, sp.b, tint, lv.wisp)' in UPDATE and 'sp.a = (0.08 + 0.06 * self.burnS) * dim * gain' in UPDATE)
+check('the colour left in the flash', 'Orbs.TintMix(r, g, b, tint, lv.flash)' in UPDATE)
+check('the slow light patterns, from the mana\'s own blue',
+      'self.c1:SetVertexColor(Orbs.ManaSwirl(0.55, 0.78, 1.00, (0.10 + 0.08 * k) * breathe + 0.12 * surge, tint, lv))' in UPDATE
+      and 'self.c2:SetVertexColor(Orbs.ManaSwirl(0.62, 0.88, 1.00, (0.08 + 0.08 * k) * (1.85 - breathe) + 0.10 * surge, tint, lv))' in UPDATE)
+check('the threads are coloured every frame', UPDATE.count('self.c3:SetVertexColor(Orbs.ManaThread(tint, lv, breathe, k))') == 1)
+check('and drift like the other patterns', 'self.c3:SetTexCoord(u3, u3 + 0.6, v3, v3 + 0.6)' in UPDATE)
+check('the threads are drawn OVER the liquid, and start unseen',
+      'M.c3 = caustic(3, 1, 1, 1)\n    M.c3:SetBlendMode("BLEND")\n    M.c3:SetVertexColor(1, 1, 1, 0)\n' in SRC)
+check('no table or function is made per frame for it', 'function(' not in UPDATE.split('local tint, lv = Orbs.ManaTint()')[1].split('local now = GetTime()')[0]
+      and '{' not in UPDATE.split('local tint, lv = Orbs.ManaTint()')[1].split('local now = GetTime()')[0])
+
+# 7. The levels.
+def key(v):
+    lua = game('PRIEST', level=None)
+    lua.execute('Orbs.db.classMana = ' + v)
+    return lua.eval('Orbs.ManaLevelKey()')
+check('7a nothing chosen: clear', game('PRIEST', level=None).eval('Orbs.ManaLevelKey()') == 'clear')
+check('7b the old switch, on: clear', key('true') == 'clear')
+check('7c the old switch, off: off', key('false') == 'off' and key('"off"') == 'off')
+check('7d each level by its name', all(key('"%s"' % k) == k for k in ('subtle', 'clear', 'strong')))
+check('7e a word that is no level, or a number: clear', key('"loud"') == 'clear' and key('3') == 'clear' and key('"eddy"') == 'clear')
+lua = game('PRIEST', level=None)
+lua.execute('Orbs.db = nil')
+check('7f before the settings are there: clear, no error', lua.eval('Orbs.ManaLevelKey()') == 'clear')
+for c, lv_ in (('PRIEST', '"clear"'), ('PRIEST', 'false'), ('WARRIOR', '"strong"'), ('PRIEST', '"loud"')):
+    lua = game(c, level=None)
+    lua.execute('Orbs.db.classMana = ' + lv_)
+    check('7g %s, %s: the level is always there to read' % (c, lv_), lua.eval('type((select(2, Orbs.ManaTint()))) == "table"'))
+lua = game('PRIEST', False)
+check('7h off: no colour, nothing brightened', lua.eval('Orbs.ManaTint() == nil') and lua.eval('(select(2, Orbs.ManaTint())).gain') == 1)
+lua = game('PRIEST')
+LV = lambda k, f: lua.eval('Orbs.MANA_LEVEL.%s.%s' % (k, f))
+check('7i "subtle" is 0.1.839 to the number', [LV('subtle', f) for f in ('eddy', 'wisp', 'flash', 'swirl', 'lift', 'gain', 'thread')] == [0.55, 0.60, 0.35, 0, 1, 1, 0])
+check('7j at "subtle" the level read each frame is that one', lua.eval('(select(2, Orbs.ManaTint())) == Orbs.MANA_LEVEL.subtle'))
+for f in ('eddy', 'wisp', 'flash', 'swirl', 'lift', 'gain', 'thread'):
+    check('7k %s: clear is over subtle, strong over clear or the same' % f, LV('subtle', f) < LV('clear', f) <= LV('strong', f), (LV('subtle', f), LV('clear', f), LV('strong', f)))
+for f in ('swirl', 'lift', 'gain', 'thread'):
+    check('7l %s: strong is over clear' % f, LV('clear', f) < LV('strong', f))
+for k in ('subtle', 'clear', 'strong'):
+    check('7m %s: no pull past the colour, no thread more than solid' % k, all(0 <= LV(k, f) <= 1 for f in ('eddy', 'wisp', 'flash', 'swirl', 'thread')))
+
+# The slow patterns.
+def swirl(c, level, r=0.55, g=0.78, b=1.00, a=0.30):
+    return game(c, level=level).eval('{ Orbs.ManaSwirl(%r, %r, %r, %r, Orbs.ManaTint()) }' % (r, g, b, a)).values()
+for c in ('PRIEST', 'WARLOCK'):
+    check('7n %s at subtle: the slow patterns are untouched' % c, list(swirl(c, 'subtle')) == [0.55, 0.78, 1.00, 0.30], list(swirl(c, 'subtle')))
+check('7o a class with no colour, at strong: untouched', list(swirl('WARRIOR', 'strong')) == [0.55, 0.78, 1.00, 0.30])
+check('7p switched off: untouched', list(game('PRIEST', False).eval('{ Orbs.ManaSwirl(0.55, 0.78, 1.00, 0.30, Orbs.ManaTint()) }').values()) == [0.55, 0.78, 1.00, 0.30])
+for c in ('PRIEST', 'PALADIN'):
+    r, g, b, a = swirl(c, 'clear')
+    check('7q %s at clear: the blue pattern has turned warm (red over blue)' % c, r > b and r > 0.55 and b < 1.00, (r, g, b))
+    check('7r %s at clear: and is brighter by the level\'s lift' % c, abs(a - 0.30 * 1.3) < 1e-9, a)
+r, g, b, a = swirl('WARLOCK', 'clear')
+check('7s WARLOCK at clear: toward violet (green falls the most), and shown dimmer', g < 0.78 - 0.2 and b > r > g and abs(a - 0.30 * 1.3 * 0.8) < 1e-9, (r, g, b, a))
+r, g, b, a = swirl('PRIEST', 'strong')
+check('7t at strong the pattern is the class\'s colour itself', [round(v, 6) for v in (r, g, b)] == [1.00, 0.92, 0.60] and abs(a - 0.30 * 1.6) < 1e-9, (r, g, b, a))
+for c in MANA:
+    for level in ('clear', 'strong'):
+        v = list(swirl(c, level))
+        check('7u %s at %s: a real colour, never more than solid' % (c, level), all(0 <= x <= 1 for x in v), v)
+
+# The threads.
+def thread(c, level, breathe=0.85, k=1, sw=None):
+    lua = game(c, sw, level=level)
+    return list(lua.eval('(function() local t, lv = Orbs.ManaTint() return { Orbs.ManaThread(t, lv, %r, %r) } end)()' % (breathe, k)).values())
+check('7v at subtle there are no threads', thread('PRIEST', 'subtle')[3] == 0)
+check('7w a class with no colour has none', thread('WARRIOR', 'strong')[3] == 0)
+check('7x switched off: none', thread('PRIEST', 'clear', sw=False)[3] == 0)
+check('7y asked with nothing at all: none, no error', list(game('PRIEST').eval('{ Orbs.ManaThread(nil, nil) }').values())[3] == 0
+      and list(game('PRIEST', level='clear').eval('{ Orbs.ManaThread(Orbs.MANA_TINT.PRIEST, nil) }').values())[3] == 0)
+BLUE = (0.15, 0.35, 0.95)        # a stand-in for the liquid: any strong blue
+for c in MANA:
+    lua = game(c, level='clear')
+    tint = list(lua.eval('Orbs.MANA_TINT.%s' % c).values())
+    d = tint[3] if len(tint) > 3 else 1
+    r, g, b, a = thread(c, 'clear')
+    check('7z %s: the thread is a real colour' % c, all(0 <= x <= 1 for x in (r, g, b)), (r, g, b))
+    order = lambda v: sorted(range(3), key=lambda i: v[i])
+    check('7A %s: it leans the way the class\'s colour does' % c, order((r, g, b)) == order(tint[:3]), ((r, g, b), tint))
+    check('7B %s: and is deeper than it (its parts farther apart)' % c, max(r, g, b) - min(r, g, b) > (max(tint[:3]) - min(tint[:3])) * d + 0.05, ((r, g, b), tint))
+    check('7C %s: at its thickest, in a full orb, as solid as the level says' % c, abs(a - lua.eval('Orbs.MANA_LEVEL.clear.thread')) < 1e-9, a)
+    for br in (0.70, 0.78, 0.85, 0.93, 1.00):
+        for k in (0, 0.3, 1):
+            aa = thread(c, 'strong', br, k)[3]
+            if not (0 < aa <= 0.75 + 1e-9):
+                check('7D %s: never unseen while on, never more solid than the level (breath %s, fill %s)' % (c, br, k), False, aa)
+    check('7D %s: bounds held over the breath and the fill' % c, True)
+    check('7E %s: strong is more solid than clear' % c, thread(c, 'strong')[3] > a)
+check('7F a fuller orb shows them more', thread('PRIEST', 'clear', 0.85, 1)[3] > thread('PRIEST', 'clear', 0.85, 0)[3] > 0)
+check('7G they swell as the first slow pattern fades', thread('PRIEST', 'clear', 0.70, 1)[3] > thread('PRIEST', 'clear', 1.00, 1)[3])
+r, g, b, a = thread('WARLOCK', 'clear')
+check('7H WARLOCK: the thread is darker than the class\'s colour (which added light could not be)', r + g + b < 0.50 + 0.24 + 0.78 - 0.2, (r, g, b))
+r2, g2, b2, _ = thread('PRIEST', 'clear')
+check('7I nobody else is darkened: a priest\'s thread is brighter than a warlock\'s', r2 + g2 + b2 > r + g + b + 0.5)
+# What drawing over does that adding cannot: take blue AWAY.
+for c in ('PRIEST', 'PALADIN', 'DRUID', 'HUNTER'):
+    r, g, b, a = thread(c, 'clear')
+    seen = [t * a + l * (1 - a) for t, l in zip((r, g, b), BLUE)]
+    check('7J %s: over a blue liquid the thread takes blue away and puts red in' % c, seen[2] < BLUE[2] - 0.15 and seen[0] > BLUE[0] + 0.1, seen)
+r, g, b, a = thread('PRIEST', 'clear')
+seen = [t * a + l * (1 - a) for t, l in zip((r, g, b), BLUE)]
+check('7K PRIEST: at its thickest the blue no longer leads by much (it led by 0.6)', seen[2] - seen[1] < 0.2, seen)
+
+# The setting: a dropdown (a choice among ways), read and written by the level's name.
 PANEL = io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read()
-check('it has a switch in the settings, and the search finds it', PANEL.count('"Class colour in the mana orb"') == 2 and 'd.classMana = d.classMana == false' in PANEL)
+check('7L it is in the settings, and the search finds it', PANEL.count('"Class colour in the mana orb"') == 2)
+i = PANEL.index('{ "Class colour in the mana orb", kind')
+ROW = PANEL[i:PANEL.index('end },', PANEL.index('set = function', i)) + len('end }')]
+lua = game('PRIEST', level=None)
+lua.execute('ns = { modules = { Orbs = Orbs } } ROW = ' + ROW)
+check('7M a dropdown', lua.eval('ROW.kind') == 'dropdown')
+opts = [(o.key, o.label) for o in lua.eval('ROW.options()').values()]
+check('7N four choices, in order', opts == [('off', 'Off'), ('subtle', 'Subtle'), ('clear', 'Clear'), ('strong', 'Strong')], opts)
+check('7O it opens on Clear when nothing was chosen', lua.eval('ROW.get()') == 'clear')
+for k, _ in opts:
+    lua.execute('ROW.set("%s")' % k)
+    check('7P chosen %s: shown as chosen, and the orb goes by it' % k, lua.eval('ROW.get()') == k and lua.eval('Orbs.ManaLevelKey()') == k, lua.eval('ROW.get()'))
+lua.execute('ROW.set("off")')
+check('7Q off: no colour', lua.eval('Orbs.ManaTint() == nil'))
+lua.execute('Orbs.db.classMana = false')
+check('7R switched off in an older version: shown as Off', lua.eval('ROW.get()') == 'off')
+check('7S the search finds it by the levels\' names', 'subtle clear strong' in PANEL.split('["Class colour in the mana orb"] = ')[1].split('\n')[0])
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

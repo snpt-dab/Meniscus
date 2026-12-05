@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [850] = {
+        "Mana orb: your class's colour could hardly be seen in the swirls. It is much clearer now: the slow light patterns lean to it, the swirls take more of it and are brighter, and threads of it drift through the mana.",
+        "Settings, Class colour in the mana orb is now a choice: Off, Subtle (how it was), Clear (the new default) or Strong.",
+    },
     [849] = {
         "Bestiary: a rare now carries a small star after its name in the list (a rare elite too, after its gold name), and the same star on its page in place of the diamond.",
         "Bestiary: a dropdown beside the search box shows only the rares, the elites or the bosses. It goes back to everything when you reload or log in.",
