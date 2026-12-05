@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [849] = {
+        "Bestiary: a rare now carries a small star after its name in the list (a rare elite too, after its gold name), and the same star on its page in place of the diamond.",
+        "Bestiary: a dropdown beside the search box shows only the rares, the elites or the bosses. It goes back to everything when you reload or log in.",
+    },
     [848] = {
         "Fixed: a shaman's focus frame stood in the same place as the totems. With totems in the pet area the focus frame now stands just above them, where a hunter's stands above the pet's panel.",
         "With totems set to the character panel (Settings, Console) the focus frame is in the pet area as before.",

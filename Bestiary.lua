@@ -1562,6 +1562,33 @@ B.RankOf = rankOf
 local SKULL = "  |T" .. MEDIA .. "micro_skull.tga:13:13:0:0:64:64:0:64:0:64:242:194:87|t"
 local function bossMark(r) return rankOf(r) == "worldboss" and SKULL or "" end
 B.BossMark = bossMark
+-- A rare's mark (0.1.849, asked for: "add a star for rares in the list"):
+-- our star in the pale blue of a rare's name, after the name. A rare elite
+-- carries it too, after its gold name: gold says elite, the star says rare.
+local STAR = "  |T" .. MEDIA .. "micro_star.tga:12:12:0:0:64:64:0:64:0:64:158:199:245|t"
+local function isRare(rk) return rk == "rare" or rk == "rareelite" end
+local function rankMark(r)
+    local rk = rankOf(r)
+    if rk == "worldboss" then return SKULL end
+    if isRare(rk) then return STAR end
+    return ""
+end
+B.RankMark = rankMark
+-- WHICH CREATURES THE LIST SHOWS (0.1.849, asked for: "a rares filter"): a
+-- dropdown beside the search box. Kept for the session only: a book that
+-- opens on a handful of rares a week later looks like a book gone empty.
+B.SHOWS = { { key = "all", label = "All creatures" }, { key = "rare", label = "Rares" },
+            { key = "elite", label = "Elites" }, { key = "boss", label = "Bosses" } }
+local show = "all"
+function B.Passes(r, which)
+    which = which or show
+    if which == "all" then return true end
+    local rk = rankOf(r)
+    if which == "rare" then return isRare(rk) end
+    if which == "elite" then return rk == "elite" or rk == "rareelite" end
+    if which == "boss" then return rk == "worldboss" end
+    return true
+end
 
 -- The traits (0.1.592): what is true of a creature that a small picture
 -- can say, each with a tooltip. The bestiary shows them as a strip of
@@ -1580,9 +1607,11 @@ function B.Traits(id)
     if r.ag == 1 then add("micro_stat_melee.tga", RED, "Hostile", "Attacks you on sight.")
     elseif r.ag == 0 then add("micro_stat_melee.tga", GOLD, "Neutral", "Leaves you alone unless you attack it.") end
     local rk = rankOf(r)
-    if rk == "rare" then add("micro_achievement.tga", RARE, "Rare", "A rare spawn: not often there.")
-    elseif rk == "worldboss" then add("micro_skull.tga", ELITE, "Boss", "A boss: a fight of its own, far tougher than its level says.")
-    elseif rk then add("micro_achievement.tga", ELITE, RANK[rk] or "Elite", "Much tougher than its level says.") end
+    -- (0.1.849: a rare's emblem is the star of the list; a rare elite has both.)
+    if isRare(rk) then add("micro_star.tga", RARE, "Rare", "A rare spawn: not often there.") end
+    if rk == "worldboss" then add("micro_skull.tga", ELITE, "Boss", "A boss: a fight of its own, far tougher than its level says.")
+    elseif rk == "rareelite" then add("micro_achievement.tga", ELITE, "Elite", "Much tougher than its level says.")
+    elseif rk and rk ~= "rare" then add("micro_achievement.tga", ELITE, RANK[rk] or "Elite", "Much tougher than its level says.") end
     if r.mana or r.uc == "MAGE" then add("micro_stat_spell.tga", BLUE, "Caster", "Has mana and casts spells.")
     elseif r.uc == "PALADIN" then add("micro_stat_spell.tga", GREY, "Fighter with spells", "Fights hand to hand, with some mana to call on.") end
     local seenB = {}
@@ -2013,7 +2042,7 @@ local function listData()
             total = total + 1
             kills = kills + (r.k or 0)
         end
-        if r.n and (not words or matches(id, r, words)) then
+        if r.n and B.Passes(r) and (not words or matches(id, r, words)) then
             found = found + 1
             if r.z and next(r.z) then
                 for z, kind in pairs(r.z) do
@@ -2032,7 +2061,7 @@ local function listData()
     for _, z in ipairs(names) do
         local col = B.db.collapsed[z]
         if col == nil then col = z ~= here end
-        if words then col = false end -- (a search shows what it found)
+        if words or show ~= "all" then col = false end -- (a search, or a filter, shows what it found)
         local shownName = z
         if z:sub(-#DUNGEON) == DUNGEON then shownName = z:sub(1, -#DUNGEON - 1) .. "   |cff7d7d88dungeon|r" end
         table.insert(d, { kind = "header", text = shownName .. "   |cff7d7d88" .. #zones[z] .. "|r", collapsed = col,
@@ -2074,7 +2103,7 @@ local function listData()
                 if j == i then
                     local nl = 0
                     for _ in pairs(r.dsp or {}) do nl = nl + 1 end
-                    table.insert(d, { kind = "stat", label = r.n .. bossMark(r) .. (nl > 1 and ("   |cff7d7d88" .. nl .. " forms|r") or ""),
+                    table.insert(d, { kind = "stat", label = r.n .. rankMark(r) .. (nl > 1 and ("   |cff7d7d88" .. nl .. " forms|r") or ""),
                         labelColor = color(r, id == picked), indent = 10,
                         value = levels(r) or "", color = T.textDim,
                         onClick = function() B:Pick(id) end })
@@ -2089,7 +2118,13 @@ local function listData()
                         if ids[k] == picked then has = true end
                         if (v.f or v.t) ~= (r.f or r.t) then sameType = false end
                     end
-                    table.insert(d, { kind = "stat", label = r.n .. bossMark(r) .. "   |cff7d7d88" .. (j - i + 1) .. " forms|r",
+                    -- (the mark of the first form that has one: a name
+                    -- with a rare among its forms shows the star shut)
+                    local mark = ""
+                    for k = i, j do
+                        if mark == "" then mark = rankMark(view(ids[k])) end
+                    end
+                    table.insert(d, { kind = "stat", label = r.n .. mark .. "   |cff7d7d88" .. (j - i + 1) .. " forms|r",
                         labelColor = color(r, has and not isOpen), indent = 10, folded = not isOpen,
                         value = lo and (lo == hi and tostring(lo) or (lo .. "-" .. hi)) or "", color = T.textDim,
                         onClick = function()
@@ -2101,7 +2136,7 @@ local function listData()
                             local vid = ids[k]
                             local v = view(vid)
                             local what = not sameType and (v.f or v.t) or nil
-                            table.insert(d, { kind = "stat", label = "Form " .. (k - i + 1) .. (what and ("   |cff7d7d88" .. what .. "|r") or ""),
+                            table.insert(d, { kind = "stat", label = "Form " .. (k - i + 1) .. rankMark(v) .. (what and ("   |cff7d7d88" .. what .. "|r") or ""),
                                 labelColor = color(v, vid == picked), indent = 24,
                                 value = levels(v) or "", color = T.textDim,
                                 onClick = function() B:Pick(vid) end })
@@ -2112,10 +2147,21 @@ local function listData()
             end
         end
     end
-    return d, total, kills, words and found or nil
+    return d, total, kills, (words or show ~= "all") and found or nil
 end
 
 B.ListData = listData -- (for dist/tests: the list as rows, with no window needed)
+function B.Show() return show end
+function B.SetShow(key)
+    local ok = false
+    for _, o in ipairs(B.SHOWS) do if o.key == key then ok = true end end
+    show = ok and key or "all"
+    if win then
+        if win.list then win.list.offset = 0 end
+        if win.show then win.show:Refresh() end
+    end
+    B:Refresh()
+end
 
 local formAt = 1
 local function looksOf(id)
@@ -2262,7 +2308,7 @@ function B:Refresh()
     win.list:SetData(d)
     win.list.empty:SetText(found and "Nothing in the book matches that." or "Nothing met yet. Target or point at a creature.")
     win.shell:SetSubtitle(total == 0 and "Nothing met yet"
-        or (found and string.format("%d of %d kinds of creature match", found, total))
+        or (found and string.format(query ~= "" and "%d of %d kinds of creature match" or "%d of %d kinds of creature shown", found, total))
         or string.format("%d kinds of creature known   ·   %d killed by you", total, kills))
     local r = picked and view(picked)
     if r then
@@ -2368,6 +2414,16 @@ local function build()
     box:SetScript("OnEditFocusGained", function() hint:Hide() end)
     box:SetScript("OnEditFocusLost", function(self) hint:SetShown((self:GetText() or "") == "") end)
     win.shell:Lift(box)
+    -- (0.1.849) Which creatures the list shows: all, rares, elites, bosses.
+    -- (Under pcall: a fault here must not cost the window.)
+    local okS, errS = pcall(function()
+        local dd = ns.Dropdown(win, { options = function() return B.SHOWS end, get = B.Show, set = B.SetShow,
+                                      h = 22, font = 11, minW = 118 })
+        dd:SetPoint("RIGHT", box, "LEFT", -8, 0)
+        win.shell:Lift(dd)
+        win.show = dd
+    end)
+    if not okS and MinimalUIDB then MinimalUIDB.bestshow = tostring(errS) end
 
     local left = card(win, LIST_W, LIST_H + 12)
     left:SetPoint("TOPLEFT", 14, -PAGE_TOP)

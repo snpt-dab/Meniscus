@@ -473,6 +473,15 @@ def icons():
     I['skull'] = (Icon().box(3.8, 2.4, 20.2, 17.0, rad=7.0, fill=True).box(7.6, 14.0, 16.4, 21.2, rad=1.6, fill=True)
                   .minus(Icon().dot(8.5, 10.4, 2.9).dot(15.5, 10.4, 2.9).poly([(12, 13.8), (10.8, 16.4), (13.2, 16.4)])
                          .line([(10.6, 18.8), (10.6, 21.6)], w=1.1).line([(13.4, 18.8), (13.4, 21.6)], w=1.1)))
+    # star: a rare, in the bestiary's list and on its page (0.1.849, asked
+    # for: "add a star for rares in the list"). Solid, five points, as
+    # large as the box allows: it is drawn at 12 pixels.
+    big = []
+    for i in range(10):
+        a = math.radians(90 + i * 36)
+        r = 10.4 if i % 2 == 0 else 4.5
+        big.append((12 + r * math.cos(a), 12.9 - r * math.sin(a)))
+    I['star'] = Icon().poly(big).line(big, w=1.0, close=True)
     return I
 
 

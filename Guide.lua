@@ -224,7 +224,7 @@ ns.GUIDE = {
           "Coordinates on the map, a timer bar while you fly (times are learned from your own flights), and dots on the world map where you have gathered herbs or ore before.",
           icon = "micro_node", page = "quests" },
         { "Bestiary",
-          "The journal's second tab: every kind of creature you have met, by zone, with its level, health, what it can do, what it has dropped for you and what it says. A skull marks a confirmed boss.",
+          "The journal's second tab: every kind of creature you have met, by zone, with its level, health, what it can do, what it has dropped for you and what it says. A skull marks a confirmed boss. A star marks a rare. The dropdown beside the search box shows only the rares, the elites or the bosses.",
           icon = "micro_skull", cmd = "/men bestiary" },
         { "How the bestiary learns",
           "Only from what happens to you: targeting, fighting and looting. Inside a dungeon the game hides what a creature is, so a page there can stay bare until you have looted one." },
