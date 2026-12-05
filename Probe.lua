@@ -464,6 +464,9 @@ local function bugContext()
                             stack = type(e.stack) == "string" and e.stack:sub(1, 900) or nil }
     end
     c.errors = errs
+    -- (0.1.851) What Quick Buff wrote down about your own buffs: asked for
+    -- by a tester's report that left nothing else to read.
+    if db then c.selfbuff = { asked = db.selfdiag, fight = db.selffight, numbers = db.selfIDs } end
     return c
 end
 

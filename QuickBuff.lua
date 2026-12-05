@@ -37,7 +37,9 @@ local LONG_BUFF = 300
 -- self = only on you; any = alternatives (having any counts; best known is
 -- cast); mana = mana users only; tank = tanks (or you when there's none);
 -- group = the reagent version; optin = offered only once you have cast it
--- yourself on this character (see optedIn).
+-- yourself on this character (see optedIn); starts = a family that never
+-- ends, of which one is on at a time: any buff on you whose name begins so
+-- is the buff being on, whatever its rank (see QB.Worn).
 local CLASS_BUFFS = {
     PRIEST = {
         { name = "Power Word: Fortitude", group = "Prayer of Fortitude" },
@@ -67,7 +69,7 @@ local CLASS_BUFFS = {
     },
     WARRIOR = {}, -- (Battle Shout lasts two minutes: a ring, by the rule above. It was here too until 0.1.679.)
     HUNTER = {
-        { name = "Aspect of the Hawk", self = true,
+        { name = "Aspect of the Hawk", self = true, starts = "Aspect of the ",
           any = { "Aspect of the Hawk", "Aspect of the Monkey", "Aspect of the Cheetah", "Aspect of the Pack",
                   "Aspect of the Wild", "Aspect of the Beast", "Aspect of the Viper" } },
         { name = "Trueshot Aura", self = true },
@@ -177,6 +179,111 @@ local function namesOf(buff)
     return buff.own
 end
 
+-- ── A BUFF THAT IS ON, HOWEVER THE GAME NAMES IT (0.1.851) ───────────────
+-- Reported by a tester on a hunter: "Aspect of the Hawk is popping up a
+-- quickbuff while it's already active". There is no record from that
+-- machine, so WHICH of these it was is NOT KNOWN; they are what reading
+-- found that could do it, and all are closed:
+--   * out of a fight the buff was asked for by its exact name and its rank
+--     then read from the spell's small print: an older rank cast from a
+--     bar, a buff that is another spell than the one cast, or an aspect
+--     the list does not name, all read as "missing";
+--   * in a fight (SELF BUFF IN A FIGHT, below) the game is given spell
+--     NUMBERS: the best rank of each name, and whatever number the buff
+--     was seen to carry, which was looked for only when your buffs
+--     changed, out of a fight, after the pill was made, and forgotten at
+--     every reload. An aspect never ends: log in wearing one, walk into a
+--     fight, and nothing had changed to look at.
+-- So: a buff of a family (buff.starts) is on if anything on you bears the
+-- family's name, at any rank, or the game's stance bar says so; and the
+-- numbers are looked for by walking your buffs (not by exact name), also
+-- as the pill is made and as a fight begins, and are kept in the saved
+-- file (MinimalUIDB.selfIDs: spell numbers, nothing of anyone's).
+-- MinimalUIDB.selfdiag says, once a session for each buff, what was on
+-- you when the pill asked for it, and when the family rule is what kept
+-- it quiet: READ IT if this is reported again ("/men bug" carries it).
+local function inList(list, v)
+    for _, x in ipairs(list) do if x == v then return true end end
+    return false
+end
+local function ofFamily(buff, nm)
+    local st = buff.starts
+    return (st and nm:sub(1, #st) == st) or inList(namesOf(buff), nm)
+end
+-- How many of u's buffs are this one (by any of its names, or its
+-- family's); out, if given, takes their spell numbers.
+function QB.Worn(u, buff, out)
+    local n = 0
+    if not (C_UnitAuras and type(C_UnitAuras.GetAuraDataByIndex) == "function") then return n end
+    for i = 1, 60 do
+        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, u, i, "HELPFUL")
+        if not ok or type(a) ~= "table" or secret(a) then break end
+        local nm = a.name
+        if type(nm) == "string" and not secret(nm) and ofFamily(buff, nm) then
+            n = n + 1
+            local id = a.spellId
+            if out and type(id) == "number" and not secret(id) then out[id] = true end
+        end
+    end
+    return n
+end
+-- The game's stance bar: is one of the family the active stance? (Not
+-- seen on this game for a hunter; asked because it costs nothing.)
+local function stanceOn(buff)
+    if not buff.starts or type(GetNumShapeshiftForms) ~= "function" or type(GetShapeshiftFormInfo) ~= "function" then return false end
+    local ok, n = pcall(GetNumShapeshiftForms)
+    if not ok or type(n) ~= "number" or secret(n) then return false end
+    for i = 1, n do
+        local ok2, _, active, _, id = pcall(GetShapeshiftFormInfo, i)
+        if ok2 and isTrue(active) and type(id) == "number" and not secret(id) then
+            local ok3, nm = pcall(C_Spell.GetSpellName, id)
+            if ok3 and type(nm) == "string" and not secret(nm) and nm:sub(1, #buff.starts) == buff.starts then return true end
+        end
+    end
+    return false
+end
+local selfNoted = {}
+local function auraLine(a)
+    local id, e = a.spellId, a.expirationTime
+    local s = tostring(a.name)
+    if type(id) == "number" and not secret(id) then s = s .. " #" .. id .. " rank " .. tostring((rankOf(id))) else s = s .. " #?" end
+    if secret(e) then return s .. ", end hidden" end
+    if type(e) ~= "number" or e == 0 then return s .. ", no end" end
+    return s .. string.format(", %.0f s left", e - GetTime())
+end
+-- What was on you of a buff's kind (once a session for each buff and why).
+function QB.SelfNote(buff, spell, why)
+    why = why or "asked for"
+    local key = buff.name .. "|" .. why
+    if selfNoted[key] or type(MinimalUIDB) ~= "table" then return end
+    selfNoted[key] = true
+    local log = MinimalUIDB.selfdiag
+    if type(log) ~= "table" or log.v ~= ns.version then
+        log = { v = ns.version }
+        MinimalUIDB.selfdiag = log
+    end
+    if #log >= 16 then return end
+    local mine = known(spell)
+    local word = spell:match("(%S+)$") or spell
+    local near, all, hid = {}, 0, 0
+    for i = 1, 60 do
+        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if not ok or type(a) ~= "table" or secret(a) then break end
+        all = all + 1
+        local nm = a.name
+        if type(nm) ~= "string" or secret(nm) then
+            hid = hid + 1
+        elseif #near < 6 and (ofFamily(buff, nm) or nm:find(word, 1, true)) then
+            near[#near + 1] = auraLine(a)
+        end
+    end
+    log[#log + 1] = (why .. " " .. spell .. " (yours: #" .. tostring(mine and mine.spellID) .. " rank "
+        .. tostring(mine and rankOf(mine.spellID)) .. "); on you of its kind: "
+        .. (#near > 0 and table.concat(near, "; ") or "nothing") .. "; " .. all .. " buffs read, " .. hid
+        .. " with the name hidden; stance bar says " .. tostring(stanceOn(buff))):sub(1, 400)
+end
+-- ── end of a buff that is on ──────────────────────────────────────────────
+
 -- Covered if any alternative (or the group version) is fine.
 -- Is your weapon enchanted, with more left on it than the rebuff time?
 -- (Yes also when it can't be told, or when you hold no weapon to enchant.)
@@ -254,7 +361,13 @@ local function covered(u, buff)
     for _, n in ipairs(namesOf(buff)) do
         if auraState(u, n) == "ok" then return true end
     end
-    return buff.group and auraState(u, buff.group) == "ok" or false
+    if buff.group and auraState(u, buff.group) == "ok" then return true end
+    -- (0.1.851) One of a family that never ends: any of them on you is it.
+    if buff.starts and (QB.Worn(u, buff) > 0 or (u == "player" and stanceOn(buff))) then
+        pcall(QB.SelfNote, buff, buff.name, "kept quiet by the family rule:")
+        return true
+    end
+    return false
 end
 
 local function bestSpell(buff)
@@ -578,6 +691,7 @@ local function scan()
                     end
                 end
             end
+            if buff.self and not buff.imbue and need[1] then pcall(QB.SelfNote, buff, spell) end
             for _, u in ipairs(need) do
                 if not done[u] then offer(spell, u, info.iconID) end
             end
@@ -2116,6 +2230,43 @@ do -- SELF BUFF IN A FIGHT
         if not r[1] then say(what .. ": REFUSED " .. tostring(r[2])) return false end
         return true, r[2]
     end
+    -- The numbers a buff was seen to carry. (0.1.851) Kept in the saved
+    -- file as well (MinimalUIDB.selfIDs[buff][number]), and looked for by
+    -- walking your buffs, not by each exact name: see QB.Worn.
+    local function learnt(name)
+        local t = LEARNED[name]
+        if not t then
+            t = {}
+            LEARNED[name] = t
+            local db = MinimalUIDB
+            local kept = type(db) == "table" and type(db.selfIDs) == "table" and db.selfIDs[name]
+            if type(kept) == "table" then
+                for id, v in pairs(kept) do
+                    if type(id) == "number" and v == true then t[id] = true end
+                end
+            end
+        end
+        return t
+    end
+    local function learn(bf)
+        if InCombatLockdown() or type(QB.Worn) ~= "function" then return end
+        local seen = {}
+        local ok, n = pcall(QB.Worn, "player", bf, seen)
+        if not ok or type(n) ~= "number" or n == 0 then return end
+        local t = learnt(bf.name)
+        for id in pairs(seen) do
+            if type(id) == "number" and not t[id] then
+                t[id] = true
+                local db = MinimalUIDB
+                if type(db) == "table" then
+                    if type(db.selfIDs) ~= "table" then db.selfIDs = {} end
+                    if type(db.selfIDs[bf.name]) ~= "table" then db.selfIDs[bf.name] = {} end
+                    db.selfIDs[bf.name][id] = true
+                end
+                say("learned: " .. bf.name .. " carries the number " .. id)
+            end
+        end
+    end
     local function make(n)
     local sfx = n > 1 and tostring(n) or ""
     local S = { ids = {} }
@@ -2127,7 +2278,7 @@ do -- SELF BUFF IN A FIGHT
             local inf = known(n)
             if inf and type(inf.spellID) == "number" then m[inf.spellID] = true end
         end
-        for id in pairs(LEARNED[bf.name] or {}) do m[id] = true end
+        for id in pairs(learnt(bf.name)) do m[id] = true end
         return m
     end
     local function same(x, y)
@@ -2463,6 +2614,7 @@ do -- SELF BUFF IN A FIGHT
         if not (p and rel) or secret(x) or secret(y) then p, rel, rp, x, y = "BOTTOM", UIParent, "BOTTOM", 0, 110 end
         local right, any
         for _, e in ipairs(list) do
+            pcall(learn, e[1]) -- (what is on you as the fight begins, while it can be read)
             local P = pillFor(e[1])
             if P.ready(e[1], e[2], e[3]) then
                 local mid = right and (right + 8 + P.W / 2) or x
@@ -2501,21 +2653,9 @@ do -- SELF BUFF IN A FIGHT
         pcall(function()
             for _, e in ipairs(eligible()) do
                 local bf = e[1]
+                learn(bf)
                 local P = pills[bf.name]
-                if P and P.ok then
-                    for _, n in ipairs(namesOf(bf)) do
-                        local ok, au = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", n, "HELPFUL")
-                        if ok and type(au) == "table" and not secret(au) then
-                            local id = au.spellId
-                            if not secret(id) and type(id) == "number" and not P.ids[id] then
-                                LEARNED[bf.name] = LEARNED[bf.name] or {}
-                                LEARNED[bf.name][id] = true
-                                say("learned: " .. n .. " carries the number " .. id)
-                            end
-                        end
-                    end
-                    P.sync(bf)
-                end
+                if P and P.ok then P.sync(bf) end
             end
         end)
     end)
@@ -2523,6 +2663,7 @@ do -- SELF BUFF IN A FIGHT
     C_Timer.After(6, function()
         if InCombatLockdown() then return end
         for _, e in ipairs(eligible()) do
+            pcall(learn, e[1])
             local ok, err = pcall(function() pillFor(e[1]).ready(e[1], e[2], e[3]) end)
             if not ok then say("building failed: " .. tostring(err)) end
         end

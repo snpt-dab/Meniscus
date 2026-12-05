@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [851] = {
+        "Quick Buff, hunters: it could ask for Aspect of the Hawk while an aspect was already on. Any aspect on you now counts, whatever its rank or name, and the pill shown in a fight remembers the aspect you wear from one session to the next. If it still asks, type /men bug while it shows.",
+        "Mana orb: the class colour at Clear is toned down to halfway between Subtle and what it was in the last version. What it was is now Strong.",
+    },
     [850] = {
         "Mana orb: your class's colour could hardly be seen in the swirls. It is much clearer now: the slow light patterns lean to it, the swirls take more of it and are brighter, and threads of it drift through the mana.",
         "Settings, Class colour in the mana orb is now a choice: Off, Subtle (how it was), Clear (the new default) or Strong.",

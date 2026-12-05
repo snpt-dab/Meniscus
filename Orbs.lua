@@ -1646,18 +1646,23 @@ Orbs.MANA_TINT = MANA_TINT
 -- So there are levels now (settings: a dropdown; db.classMana = false,
 -- "subtle", "clear", "strong"; true or nothing = "clear"):
 --   subtle   0.1.839 to the number
---   clear    the slow patterns lean most of the way to the class's colour
---            (swirl) and are brighter (lift); eddies and wisps go nearly
---            all the way and are half again as bright (gain); and there
+--   clear    the slow patterns lean part of the way to the class's colour
+--            (swirl) and are brighter (lift); eddies and wisps go most of
+--            the way and are a little brighter (gain); and there
 --            are THREADS: one more slow pattern in the class's colour made
 --            deeper, drawn OVER the liquid instead of added to it, so gold
 --            stays gold on blue and a warlock's violet can at last be
 --            darker than the mana (thread: how solid at its thickest)
---   strong   all the way, brighter, the threads nearly solid
+--   strong   farther in every one of those, the threads nearly half solid
 local MANA_LEVEL = {
     subtle = { eddy = MANA_TINT.eddy, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, swirl = 0, lift = 1, gain = 1, thread = 0 },
-    clear  = { eddy = 0.85, wisp = 0.85, flash = 0.60, swirl = 0.70, lift = 1.3, gain = 1.5, thread = 0.45 },
-    strong = { eddy = 1.00, wisp = 1.00, flash = 0.80, swirl = 1.00, lift = 1.6, gain = 2.0, thread = 0.75 },
+    -- (0.1.851, the player on 0.1.850's "clear": "let's settle somewhere
+    -- between where we are now with the orb, and where we were, now it's
+    -- too obnoxious". So "clear" is the midpoint of "subtle" and what it
+    -- was, in every number; what it was is now "strong"; 0.1.850's
+    -- "strong" (all the way, threads 0.75) is gone.)
+    clear  = { eddy = 0.70, wisp = 0.72, flash = 0.48, swirl = 0.35, lift = 1.15, gain = 1.25, thread = 0.22 },
+    strong = { eddy = 0.85, wisp = 0.85, flash = 0.60, swirl = 0.70, lift = 1.3, gain = 1.5, thread = 0.45 },
 }
 Orbs.MANA_LEVEL = MANA_LEVEL
 function Orbs.ManaLevelKey()

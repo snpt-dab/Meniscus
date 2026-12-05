@@ -292,6 +292,20 @@ H = 25
 CIRCLE = "circle"
 T = { accent = { 1, 1, 1 }, text = { 1, 1, 1 }, textDim = { 0.6, 0.6, 0.6 } }
 QB = {}
+-- (0.1.851: the block asks which of your buffs are this one through
+-- QB.Worn, which in the game walks your buffs; here, by the names the
+-- stand-in knows. The walk itself is tried in aspect_on.py.)
+function QB.Worn(u, bf, out)
+  local n = 0
+  for _, name in ipairs(namesOf(bf)) do
+    local a = C_UnitAuras.GetAuraDataBySpellName(u, name, "HELPFUL")
+    if a then
+      n = n + 1
+      if out and a.spellId then out[a.spellId] = true end
+    end
+  end
+  return n
+end
 SKIP, MAP = {}, false
 function skipped(n) return SKIP[n] or false end
 function optedIn() return false end
@@ -499,6 +513,58 @@ lua.execute('CLASS_BUFFS.SHAMAN[3] = nil')
 # 7. A buff you said not to offer: no pill.
 lua.execute('SKIP["Water Shield"] = true')
 check('skipped: not armed, hidden', G.QB.SelfArm(False) is False and G.MeniscusSelfBuff.shown is False)
+
+# 8. (0.1.851, a tester's hunter: "Aspect of the Hawk is popping up a
+# quickbuff while it's already active".) The number a buff carries was
+# looked for only when your buffs changed, out of a fight, after the pill
+# was made, and forgotten at every reload. An aspect never ends, so nothing
+# changes to look at. Now: kept in the saved file, and looked for as the
+# pill is made and as a fight begins.
+check('8a the number learned in part 6 is in the saved file',
+      lua.eval('type(MinimalUIDB.selfIDs) == "table" and MinimalUIDB.selfIDs["Water Shield"][325] == true') is True)
+
+def session(before='', made='', armed=''):
+    rt = L.LuaRuntime(unpack_returned_tuples=True)
+    rt.execute(HEAD)
+    rt.execute('ON = nil ' + before)
+    rt.execute(CHUNK)
+    rt.execute(made)
+    for f in list(rt.globals().TIMERS.values()):
+        f()
+    rt.execute(armed)
+    ok = rt.globals().QB.SelfArm(False)
+    rt.execute('face = find("FontString", function(w) return w.text == "Lightning Shield" end).parent')
+    return rt, ok
+
+def hidden(rt, on):
+    rt.execute('ON = %s game()' % on)
+    fw, fh = rt.eval('seen(face)')
+    return fw == 0 or fh == 0
+
+WEARS = 'C_UnitAuras.GetAuraDataBySpellName = function(_, name) if name == "Lightning Shield" then return { spellId = %d } end end '
+NOTHING = 'C_UnitAuras.GetAuraDataBySpellName = function() end '
+rt, ok = session(before='MinimalUIDB.selfIDs = { ["Water Shield"] = { [888] = true, [5] = "x", junk = true } }')
+check('8b a new session: armed', ok is True)
+check('8c a number kept from an earlier session counts at the first fight, with nothing seen since', hidden(rt, 888))
+check('8d what is not a kept number is not taken for one', not hidden(rt, 5))
+check('8e the spell\'s own number still counts', hidden(rt, 324))
+check('8f another buff: the face is seen', not hidden(rt, 999))
+rt, ok = session(made=WEARS % 4444)
+check('8g on you as the pill is made (logged in wearing it): its number is known, no change needed', ok is True and hidden(rt, 4444))
+check('8h and written to the saved file', rt.eval('MinimalUIDB.selfIDs["Water Shield"][4444] == true') is True)
+rt, ok = session(made=WEARS % 4444, armed=NOTHING)
+check('8h2 seen as the pill was made, gone from sight as the fight begins: still known', ok is True and hidden(rt, 4444))
+rt, ok = session(made=NOTHING, armed=WEARS % 5555)
+check('8i put on after the pill was made, with no word from the game: known as the fight begins', ok is True and hidden(rt, 5555))
+rt, ok = session(made=NOTHING, armed='combat = true ' + (WEARS % 6666) + 'EVENTS.UNIT_AURA.script() combat = false ' + NOTHING)
+check('8j nothing is learned in a fight (what is read there is not to be trusted)', not hidden(rt, 6666))
+check('8k and nothing written', rt.eval('MinimalUIDB.selfIDs == nil or MinimalUIDB.selfIDs["Water Shield"] == nil or MinimalUIDB.selfIDs["Water Shield"][6666] == nil') is True)
+rt, ok = session(before='QB_WORN_BROKEN = true', made=WEARS % 4444)
+rt.execute('QB.Worn = function() error("refused") end')
+check('8l the walk refused: still armed, no error', rt.globals().QB.SelfArm(False) is True)
+rt, ok = session(made=WEARS % 4444)
+logged = [s for s in [rt.globals().MinimalUIDB['selffight'][i] for i in range(1, len(rt.globals().MinimalUIDB['selffight']) + 1)] if 'learned' in s]
+check('8m each number is written down once', logged == ['learned: Water Shield carries the number 4444'], logged)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

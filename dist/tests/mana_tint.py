@@ -191,12 +191,22 @@ check('7o a class with no colour, at strong: untouched', list(swirl('WARRIOR', '
 check('7p switched off: untouched', list(game('PRIEST', False).eval('{ Orbs.ManaSwirl(0.55, 0.78, 1.00, 0.30, Orbs.ManaTint()) }').values()) == [0.55, 0.78, 1.00, 0.30])
 for c in ('PRIEST', 'PALADIN'):
     r, g, b, a = swirl(c, 'clear')
-    check('7q %s at clear: the blue pattern has turned warm (red over blue)' % c, r > b and r > 0.55 and b < 1.00, (r, g, b))
-    check('7r %s at clear: and is brighter by the level\'s lift' % c, abs(a - 0.30 * 1.3) < 1e-9, a)
+    check('7q %s at clear: the blue pattern is warmer (red up, blue down, blue\'s lead more than halved)' % c, r > 0.55 + 0.1 and b < 1.00 - 0.1 and (b - r) < 0.45 / 2, (r, g, b))
+    check('7r %s at clear: and is brighter by the level\'s lift' % c, abs(a - 0.30 * LV('clear', 'lift')) < 1e-9 and a > 0.30, a)
+    r, g, b, a = swirl(c, 'strong')
+    check('7q2 %s at strong: it has turned warm (red over blue)' % c, r > b, (r, g, b))
 r, g, b, a = swirl('WARLOCK', 'clear')
-check('7s WARLOCK at clear: toward violet (green falls the most), and shown dimmer', g < 0.78 - 0.2 and b > r > g and abs(a - 0.30 * 1.3 * 0.8) < 1e-9, (r, g, b, a))
+check('7s WARLOCK at clear: toward violet (green falls the most), and shown dimmer', (0.78 - g) > 0.15 and (0.78 - g) > (0.55 - r) and (0.78 - g) > (1.00 - b) and b > r and b > g and abs(a - 0.30 * LV('clear', 'lift') * 0.8) < 1e-9, (r, g, b, a))
 r, g, b, a = swirl('PRIEST', 'strong')
-check('7t at strong the pattern is the class\'s colour itself', [round(v, 6) for v in (r, g, b)] == [1.00, 0.92, 0.60] and abs(a - 0.30 * 1.6) < 1e-9, (r, g, b, a))
+k = LV('strong', 'swirl')
+check('7t at strong the pattern is pulled the level\'s share of the way to the class\'s colour',
+      all(abs(v - (o + (t - o) * k)) < 1e-9 for v, o, t in zip((r, g, b), (0.55, 0.78, 1.00), (1.00, 0.92, 0.60))) and abs(a - 0.30 * LV('strong', 'lift')) < 1e-9, (r, g, b, a))
+# (0.1.851: "somewhere between where we are now with the orb, and where we were")
+WAS = dict(eddy=0.85, wisp=0.85, flash=0.60, swirl=0.70, lift=1.3, gain=1.5, thread=0.45)   # 0.1.850's "clear"
+for f in WAS:
+    mid = (LV('subtle', f) + WAS[f]) / 2
+    check('7t2 %s: clear is midway between subtle and what clear was' % f, abs(LV('clear', f) - mid) <= 0.011, (LV('clear', f), mid))
+    check('7t3 %s: what clear was is now strong' % f, LV('strong', f) == WAS[f], LV('strong', f))
 for c in MANA:
     for level in ('clear', 'strong'):
         v = list(swirl(c, level))
@@ -225,7 +235,7 @@ for c in MANA:
     for br in (0.70, 0.78, 0.85, 0.93, 1.00):
         for k in (0, 0.3, 1):
             aa = thread(c, 'strong', br, k)[3]
-            if not (0 < aa <= 0.75 + 1e-9):
+            if not (0 < aa <= LV('strong', 'thread') + 1e-9):
                 check('7D %s: never unseen while on, never more solid than the level (breath %s, fill %s)' % (c, br, k), False, aa)
     check('7D %s: bounds held over the breath and the fill' % c, True)
     check('7E %s: strong is more solid than clear' % c, thread(c, 'strong')[3] > a)
@@ -239,10 +249,11 @@ check('7I nobody else is darkened: a priest\'s thread is brighter than a warlock
 for c in ('PRIEST', 'PALADIN', 'DRUID', 'HUNTER'):
     r, g, b, a = thread(c, 'clear')
     seen = [t * a + l * (1 - a) for t, l in zip((r, g, b), BLUE)]
-    check('7J %s: over a blue liquid the thread takes blue away and puts red in' % c, seen[2] < BLUE[2] - 0.15 and seen[0] > BLUE[0] + 0.1, seen)
-r, g, b, a = thread('PRIEST', 'clear')
-seen = [t * a + l * (1 - a) for t, l in zip((r, g, b), BLUE)]
-check('7K PRIEST: at its thickest the blue no longer leads by much (it led by 0.6)', seen[2] - seen[1] < 0.2, seen)
+    check('7J %s: over a blue liquid the thread takes blue away and puts warmth in' % c, seen[2] < BLUE[2] - 0.08 and seen[0] + seen[1] > BLUE[0] + BLUE[1] + 0.15, seen)
+for level, most in (('clear', 0.45), ('strong', 0.2)):
+    r, g, b, a = thread('PRIEST', level)
+    seen = [t * a + l * (1 - a) for t, l in zip((r, g, b), BLUE)]
+    check('7K PRIEST at %s: at its thickest the blue\'s lead (0.6) is cut to under %s' % (level, most), seen[2] - seen[1] < most, seen)
 
 # The setting: a dropdown (a choice among ways), read and written by the level's name.
 PANEL = io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read()
