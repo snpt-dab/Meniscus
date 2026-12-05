@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [848] = {
+        "Fixed: a shaman's focus frame stood in the same place as the totems. With totems in the pet area the focus frame now stands just above them, where a hunter's stands above the pet's panel.",
+        "With totems set to the character panel (Settings, Console) the focus frame is in the pet area as before.",
+    },
     [847] = {
         "Fixed: Quick Buff asked a paladin for Blessing of Might over a Blessing of Wisdom they had cast on themselves. It went by class alone.",
         "Paladins: a blessing you cast on someone is now your choice for them. Quick Buff asks for nothing else while yours is on them, and asks for that same blessing as it runs low and once it has gone.",

@@ -670,6 +670,7 @@ local TZ = { MAXK = 1.15, MINK = 0.8, PADX = 12, TEXT_H = 11, TEXT_GAP = 3,
              -- as orbs (0.1.843)
              ORB_MAXK = 1.6, ORB_VEIL = 0.62, ORB_TINT = 0.36, ORB_DEPTH = 0.40, ORB_GLOW = 9,
              RIM_D = 22, RIM_GAP = 6, CHIP_W = 30, CHIP_H = 12,
+             FOCUS_GAP = 8, FOCUS_PET = 60, -- (60: where PlaceFocus stands it over a pet's panel)
              SWIRL = "Interface/AddOns/Meniscus/Media/swirl.tga",
              GLARE = "Interface/AddOns/Meniscus/Media/orb_glare.tga",
              RIMTEX = "Interface/AddOns/Meniscus/Media/orb_rim.tga" }
@@ -803,6 +804,31 @@ function TZ.Zone(right, y0, y1, wide, tall, l, r, pet, place, orbs)
     local discBottom = wy + (tall - stack) / 2 + TZ.TEXT_GAP + TZ.TEXT_H
     return { well = { x = cx - w / 2, y = wy, w = w, h = tall }, scale = k, mid = cx,
              x = cx - (l + r) / 2 * k, y = discBottom - 3 * k }
+end
+
+-- THE FOCUS FRAME MAKES WAY (0.1.848). Reported: "our totem zone is already
+-- occupied with our focus frame, so we'll need to find another home for
+-- focus". A class with no standing pet had its focus frame IN the right
+-- slot (UnitFrames.lua, PlaceFocus), the very place the totems took in
+-- 0.1.840. With the totems there the focus frame stands just above them,
+-- where a hunter's or warlock's stands above the pet's panel.
+-- This gives the height its BOTTOM edge goes to, from the screen's bottom,
+-- or nil for "the slot is yours":
+--   totems set to the character panel, or no console    nil
+--   a totem zone                                        above its well and
+--                                                       the two rim discs,
+--                                                       never lower than
+--                                                       over a pet's panel
+--   no zone just now (a pet out, a vehicle)             where it was: the
+--                                                       frame is a secure
+--                                                       one and must not
+--                                                       hop about
+function TZ.FocusOver(z, was, place, slots)
+    if place == "panel" or not slots then return nil end
+    if not z then return was end
+    local top = z.well.y + z.well.h
+    if z.rimY then top = z.rimY + (z.rimD or 0) / 2 end
+    return math.max(top + TZ.FOCUS_GAP, (slots.y0 + slots.y1) / 2 + 6 + TZ.FOCUS_PET)
 end
 
 -- The time left in words: seconds under a minute, else minutes:seconds.
@@ -1921,6 +1947,13 @@ function Bars:Arrange()
         if cs and not totemZone then totemW = (totemR - totemL) * totemK + 6 end
     end
     self.totemZone = totemZone
+    -- (0.1.848) The focus frame's home was this slot: it makes way.
+    local over = TZ.FocusOver(totemZone, self.focusOver, db.totemPlace, slots)
+    if over ~= self.focusOver then
+        self.focusOver = over
+        local UF = ns.modules.UnitFrames
+        if UF and UF.PlaceFocus then pcall(UF.PlaceFocus, UF) end
+    end
     for i = 1, 10 do
         local col, up = i - 1, 0
         if gap then col, up = (i - 1) % 5, math.floor((i - 1) / 5) * step end

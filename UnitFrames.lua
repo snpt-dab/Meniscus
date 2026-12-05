@@ -1119,10 +1119,16 @@ end
 -- rising out of the plate the way the party does on the other side.
 -- (Decided by class, not by whether a pet is out right now: the frame is a
 -- secure one and can't be moved when that changes mid-fight.)
+-- (0.1.848) Totems have that slot since 0.1.840, where they are shown in
+-- the pet area: then the frame stands just above them (Bars.focusOver, a
+-- height from the screen's bottom; see TZ.FocusOver in Bars.lua). Asked
+-- for in a fight, the move waits for the fight's end.
 local PET_CLASSES = { HUNTER = true, WARLOCK = true, DEATHKNIGHT = true }
 function UF:PlaceFocus()
     local fo = self.focus
-    if not fo or InCombatLockdown() then return end
+    if not fo then return end
+    if InCombatLockdown() then self.focusPending = true return end
+    self.focusPending = nil
     local B = ns.modules.Bars
     local slots = self.orbStyleOn and B and B.Slots and B:Slots()
     fo:ClearAllPoints()
@@ -1132,13 +1138,22 @@ function UF:PlaceFocus()
         local _, class = UnitClass("player")
         local av = fo.avatar and fo.avatar.D or 40
         -- (Shifted left by half the portrait that hangs off its right end.)
-        if class and PET_CLASSES[class] then
+        local over = B.focusOver
+        local where
+        if type(over) == "number" then
+            fo:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", cx - av / 4, over)
+            where = "over the totems"
+        elseif class and PET_CLASSES[class] then
             fo:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", cx - av / 4, cy + 44 + 16)
+            where = "over the pet's panel"
         else
             fo:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx - av / 4, cy + 8)
+            where = "in the right slot"
         end
+        if MinimalUIDB then MinimalUIDB.focusplace = where end
     else
         place(fo, self.db.focus)
+        if MinimalUIDB then MinimalUIDB.focusplace = "where the settings put it" end
     end
     local CB = ns.modules.CastBars
     if CB and CB.focus and CB.focus.place then CB.focus.place() end
@@ -2887,7 +2902,10 @@ function UF:OnInit(db)
 
     local regen = CreateFrame("Frame")
     regen:RegisterEvent("PLAYER_REGEN_ENABLED")
-    regen:SetScript("OnEvent", function() if UF.partyPending then UF:LayoutParty() end end)
+    regen:SetScript("OnEvent", function()
+        if UF.partyPending then UF:LayoutParty() end
+        if UF.focusPending then UF:PlaceFocus() end
+    end)
 
     self:StartRangeFade()
 end
