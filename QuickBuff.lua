@@ -77,7 +77,8 @@ local CLASS_BUFFS = {
     PALADIN = { { name = "Righteous Fury", self = true, optin = true } },
 }
 
--- Paladin blessings by role/class; the first one you know is used.
+-- Paladin blessings by role/class; the first one you know is used,
+-- unless you have put another on them yourself (see BL, further down).
 local BLESSINGS = {
     TANK = { "Blessing of Kings", "Blessing of Sanctuary", "Blessing of Might" },
     HEALER = { "Blessing of Wisdom", "Blessing of Kings" },
@@ -148,6 +149,16 @@ end
 
 local bounced, skipUntil = {}, {}
 
+-- The same three answers for an aura already in hand.
+function QB.StateOf(u, name, a)
+    local e, d = a.expirationTime, a.duration
+    if secret(e) or secret(d) then return "ok" end
+    local cmp = compareRank(a.spellId, name, u)
+    if cmp < 0 then return "missing" end
+    if not e or e == 0 or cmp > 0 then return "ok" end
+    return (e - GetTime() > QB:Threshold(d)) and "ok" or "low"
+end
+
 -- "ok" (has it, enough time left), "low", or "missing"
 local function auraState(u, name)
     local b = bounced[u]
@@ -157,12 +168,7 @@ local function auraState(u, name)
     end
     local ok, a = pcall(C_UnitAuras.GetAuraDataBySpellName, u, name, "HELPFUL")
     if not ok or not a then return "missing" end
-    local e, d = a.expirationTime, a.duration
-    if secret(e) or secret(d) then return "ok" end
-    local cmp = compareRank(a.spellId, name, u)
-    if cmp < 0 then return "missing" end
-    if not e or e == 0 or cmp > 0 then return "ok" end
-    return (e - GetTime() > QB:Threshold(d)) and "ok" or "low"
+    return QB.StateOf(u, name, a)
 end
 
 local function namesOf(buff)
@@ -397,6 +403,133 @@ local function blessingFor(u)
     for _, n in ipairs(list) do if known(n) and not skipped(n) then return n end end
 end
 
+-- WHAT YOU PUT ON SOMEONE IS WHAT IS KEPT ON THEM (0.1.847). Reported: "i
+-- cast Blessing of Wisdom on myself and it is reminding me to cast
+-- Blessing of Might with my quickbuff". The table above was the only word
+-- on which blessing someone gets, and nothing looked at what you had put
+-- there yourself. Now, for each one in the group:
+--   a blessing of YOURS is on them    it is your choice for them: nothing
+--                                     else is offered, and it is the one
+--                                     offered again as it runs low
+--   none of yours is on them          the one you last put on them (you:
+--                                     kept per character in the saved
+--                                     file; others: by GUID, this session
+--                                     only), else the table's
+-- So the way to change what Quick Buff keeps on someone is to cast the
+-- other one on them once. As with the weapon enchant and the seals: the
+-- one you cast last is the one that is asked for.
+--   * "yours" is the game's word: auras asked for with the PLAYER filter,
+--     less any it marks as not from you (isFromPlayerOrPlayerPet, seen
+--     filled on this client in a probe of 2026-11).
+--   * a SHORT blessing of yours (under LONG_BUFF; Protection, Freedom and
+--     the like, where the game has them) is no choice, but nothing is
+--     offered over it either: in the classic game a paladin's second
+--     blessing replaces the first, and whether that holds HERE is not
+--     known. It is gone in seconds, and then the pill asks.
+--   * a "Greater Blessing of X" of yours counts as X.
+-- Nothing here says a paladin may hold only one blessing on someone: two
+-- long ones of yours on one unit are both left alone, and the one running
+-- low is the one offered.
+local BL = { choice = {}, said = {} }
+QB.Bless = BL
+function BL.Note(what)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    if type(db.blessdiag) ~= "table" then db.blessdiag = {} end
+    db.blessdiag[what] = (db.blessdiag[what] or 0) + 1
+end
+function BL.Once(what) -- (once a session: the scan runs twice a second)
+    if BL.said[what] then return end
+    BL.said[what] = true
+    BL.Note(what)
+end
+function BL.Plain(name) return (name:gsub("^Greater ", "")) end
+-- Your own blessings on u: is there any, the long one that is your choice
+-- (its plain name), and the one to cast again if one is running low.
+function BL.Mine(u)
+    local U = C_UnitAuras
+    if not (U and type(U.GetAuraDataByIndex) == "function") then return false end
+    local any, long, low = false, nil, nil
+    for i = 1, 40 do
+        local ok, a = pcall(U.GetAuraDataByIndex, u, i, "HELPFUL|PLAYER")
+        if not ok then BL.Once("asking for your own auras raised: " .. tostring(a):sub(1, 80)) break end
+        if type(a) ~= "table" then break end
+        if i == 1 then BL.Once("the game lists auras when asked for yours alone") end
+        local name, mine = a.name, a.isFromPlayerOrPlayerPet
+        if not secret(name) and type(name) == "string" and name:find("Blessing of ", 1, true) then
+            if not secret(mine) and mine == false then
+                BL.Once("asked for yours alone, and the game handed over one it says is not yours")
+            else
+                any = true
+                local d = a.duration
+                if not secret(d) and type(d) == "number" and d > 0 and d < LONG_BUFF then
+                    BL.Once("a short blessing of yours: no choice, and nothing offered over it")
+                else
+                    local plain = BL.Plain(name)
+                    long = long or plain
+                    local st = QB.StateOf(u, name, a)
+                    local bo = bounced[u] and bounced[u][plain] -- (the game said a stronger one is on them)
+                    if st ~= "ok" and not low and not (bo and bo > GetTime()) then low = plain end
+                end
+            end
+        end
+    end
+    return any, long, low
+end
+local function blessBook()
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return nil end
+    if type(db.blessKeep) ~= "table" then db.blessKeep = {} end
+    return db.blessKeep
+end
+local function guidOf(u)
+    local ok, g = pcall(UnitGUID, u)
+    if ok and not secret(g) and type(g) == "string" then return g end
+end
+-- The one you last put on u, if you still know it and have not said never.
+function BL.Chosen(u)
+    local n
+    if isYou(u) then
+        local book = blessBook()
+        n = book and book[ns:CharKey()]
+    else
+        local g = guidOf(u)
+        n = g and BL.choice[g]
+    end
+    if type(n) == "string" and known(n) and not skipped(n) then return n end
+end
+function BL.Remember(u, name)
+    if isYou(u) then
+        local book = blessBook()
+        if not book then return end
+        local key = ns:CharKey()
+        if book[key] == name then return end
+        local was = book[key] or blessingFor(u)
+        book[key] = name
+        BL.Note("kept on you: " .. name)
+        if was ~= name then
+            ns:Print("Quick Buff will keep " .. name .. " on you: it is the blessing you cast on yourself. Cast another on yourself to change that.")
+        end
+    else
+        local g = guidOf(u)
+        if g and BL.choice[g] ~= name then
+            BL.choice[g] = name
+            BL.Note("kept on a group member: " .. name)
+        end
+    end
+end
+-- What to cast on u, or nil.
+function BL.For(u)
+    local any, long, low = BL.Mine(u)
+    if long then BL.Remember(u, long) end
+    if any then
+        if low and known(low) and not skipped(low) then return low end
+        return nil
+    end
+    local b = BL.Chosen(u) or blessingFor(u)
+    if b and auraState(u, b) ~= "ok" then return b end
+end
+
 -- ── Scan ──────────────────────────────────────────────────────────────────
 local nextCast, count = nil, 0
 local slot = {}
@@ -414,8 +547,8 @@ local function scan()
     local _, cls = UnitClass("player")
     if cls == "PALADIN" then
         for _, u in ipairs(groupUnits()) do
-            local b = canReceive(u) and blessingFor(u)
-            if b and inSpellRange(b, u) and auraState(u, b) ~= "ok" then
+            local b = canReceive(u) and BL.For(u)
+            if b and inSpellRange(b, u) then
                 offer(b, u, known(b).iconID)
             end
         end

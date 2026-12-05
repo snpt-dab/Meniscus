@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [847] = {
+        "Fixed: Quick Buff asked a paladin for Blessing of Might over a Blessing of Wisdom they had cast on themselves. It went by class alone.",
+        "Paladins: a blessing you cast on someone is now your choice for them. Quick Buff asks for nothing else while yours is on them, and asks for that same blessing as it runs low and once it has gone.",
+        "To change what it keeps on someone, cast the other blessing on them once. Your choice for yourself is remembered between sessions; for others, until you reload or log out.",
+    },
     [846] = {
         "New: a critical heal is celebrated. Where its number lands a ring of light runs out, a streak of light crosses it and a fountain of motes goes up; the number is larger and stays up longer.",
         "And if whoever was healed was near death (under about a third of their health), it is a rescue: rays of light turning slowly, a glow that beats twice like a heart, two more rings and a slow rise of golden motes. For your heals on others, and for any critical heal on you.",
