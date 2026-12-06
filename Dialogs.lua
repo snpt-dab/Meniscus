@@ -282,18 +282,91 @@ local function bubble(s)
     end
 end
 
--- A gossip quest's level: what the NPC's list says, else what the game
--- knows about the quest itself (some lists come without levels).
-local function questLevel(q)
-    local l = q.questLevel
-    if type(l) == "number" and not secret(l) and l > 0 then return l end
-    local f = C_QuestLog and C_QuestLog.GetQuestDifficultyLevel
-    l = f and q.questID and call(f, q.questID)
-    return type(l) == "number" and not secret(l) and l > 0 and l or nil
+-- ── A quest's level in a list ─────────────────────────────────────────────
+-- (0.1.852, asked for with a screenshot of an NPC's list whose one quest had
+-- no level chip: "can we add quest level to the initial quest view?") The
+-- chip was there already: it shows what the NPC's list says (`questLevel`),
+-- else what the game knows of the quest itself
+-- (`C_QuestLog.GetQuestDifficultyLevel`); that quest had neither. READ in
+-- the game's source: its own list shows no levels on this game at all
+-- (levels are put on titles only in the tracker and the map, from the same
+-- call), so nothing there says when the call answers. The quest's own page
+-- has had its level here, and by then the game has the quest loaded. So
+-- where both are empty the game is asked to load the quest
+-- (`C_QuestLog.RequestLoadQuestByID`), and when it says it has
+-- (`QUEST_DATA_LOAD_RESULT`: quest, success) the chip is filled in on the
+-- card still showing. NOT KNOWN until seen in game: that the level is
+-- there after the load. `MinimalUIDB.questlvl` counts every outcome: READ
+-- IT FIRST.
+local QL = { asked = {}, cards = {} }
+D.QuestLevels = QL
+local function qlNote(what)
+    if type(MinimalUIDB) ~= "table" then return end
+    local t = MinimalUIDB.questlvl
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.questlvl = t
+    end
+    t[what] = (t[what] or 0) + 1
 end
+local function isLevel(l) return type(l) == "number" and not secret(l) and l > 0 end
+local function isQuest(id) return type(id) == "number" and not secret(id) and id > 0 end
+-- What the game knows of the quest itself.
+function QL.Own(id)
+    local f = C_QuestLog and C_QuestLog.GetQuestDifficultyLevel
+    if not (f and isQuest(id)) then return nil end
+    local l = call(f, id)
+    return isLevel(l) and l or nil
+end
+-- A quest in a list ({ questLevel =, questID = }): its level, or nil, and
+-- then the game is asked for the quest (once, until it has answered).
+function QL.Of(q)
+    if isLevel(q.questLevel) then qlNote("in the list") return q.questLevel end
+    local id = q.questID
+    local own = QL.Own(id)
+    if own then qlNote("not in the list, known of the quest itself") return own end
+    if not isQuest(id) then qlNote("neither, and the quest has no number") return nil end
+    local ask = C_QuestLog and C_QuestLog.RequestLoadQuestByID
+    if not ask then qlNote("neither, and no way to ask for the quest") return nil end
+    if not QL.asked[id] then
+        local ok = pcall(ask, id)
+        QL.asked[id] = ok or nil
+        qlNote(ok and "neither: the game was asked for the quest" or "neither: asking for the quest was refused")
+    end
+    return nil
+end
+-- A card's chip. With no level the title takes that space instead of
+-- leaving a gap.
+function QL.Chip(c, level, trivial)
+    local r, g, b = diffColor(level)
+    if trivial then r, g, b = 0.6, 0.6, 0.62 end
+    c.chipPaint(r * 0.25, g * 0.25, b * 0.25, 1)
+    c.chipText:SetTextColor(r, g, b)
+    local hasLevel = isLevel(level)
+    c.chipText:SetText(hasLevel and level or "")
+    c.chip:SetShown(hasLevel)
+    c.title:ClearAllPoints()
+    if hasLevel then c.title:SetPoint("LEFT", c.chip, "RIGHT", 10, 0)
+    else c.title:SetPoint("LEFT", c, "LEFT", 14, 0) end
+    c.title:SetPoint("RIGHT", c, "RIGHT", -32, 0)
+end
+-- The game has loaded a quest that was asked for (or says it can't): the
+-- card still showing it gets its chip.
+function QL.Arrived(id, ok)
+    if not (isQuest(id) and QL.asked[id]) then return end
+    QL.asked[id] = nil
+    local l = ok ~= false and QL.Own(id) or nil
+    qlNote(l and "after the asking: the level came"
+        or (ok == false and "after the asking: the game could not load the quest" or "after the asking: still no level"))
+    local c = QL.cards[id]
+    if l and c and c.questID == id and c:IsShown() then QL.Chip(c, l, c.trivial) end
+end
+-- ── end of a quest's level in a list ──────────────────────────────────────
+local questLevel = QL.Of
 
--- Quest card row: level chip, title, status glyph.
-local function questCard(title, level, status, onClick, trivial)
+-- Quest card row: level chip, title, status glyph. (id: the quest's number,
+-- where there is one, so a level that arrives late finds its card.)
+local function questCard(title, level, status, onClick, trivial, id)
     local c = take("card", function()
         local f = CreateFrame("Button", nil, content)
         f:SetHeight(34)
@@ -318,19 +391,10 @@ local function questCard(title, level, status, onClick, trivial)
     end)
     c:SetWidth(CW)
     c:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
-    local r, g, b = diffColor(level)
-    if trivial then r, g, b = 0.6, 0.6, 0.62 end
-    c.chipPaint(r * 0.25, g * 0.25, b * 0.25, 1)
-    c.chipText:SetTextColor(r, g, b)
-    -- The quest's level sits in a chip on the left. When the game doesn't
-    -- give one, the title takes that space instead of leaving a gap.
-    local hasLevel = type(level) == "number" and not secret(level) and level > 0
-    c.chipText:SetText(hasLevel and level or "")
-    c.chip:SetShown(hasLevel)
-    c.title:ClearAllPoints()
-    if hasLevel then c.title:SetPoint("LEFT", c.chip, "RIGHT", 10, 0)
-    else c.title:SetPoint("LEFT", c, "LEFT", 14, 0) end
-    c.title:SetPoint("RIGHT", c, "RIGHT", -32, 0)
+    -- The quest's level sits in a chip on the left.
+    c.questID, c.trivial = isQuest(id) and id or nil, trivial
+    if c.questID then QL.cards[c.questID] = c end
+    QL.Chip(c, level, trivial)
     c.title:SetText(title)
     c.title:SetTextColor(unpack(trivial and T.textDim or T.text))
     if status == "available" then c.glyph:SetText("!"); c.glyph:SetTextColor(unpack(GOLD))
@@ -874,7 +938,7 @@ local function gossipPage()
     if #avail > 0 then
         section("Available quests", #avail)
         for i, q in ipairs(avail) do
-            questCard(q.title, questLevel(q), "available", function() selectQuest(false, q, i) end, q.isTrivial)
+            questCard(q.title, questLevel(q), "available", function() selectQuest(false, q, i) end, q.isTrivial, q.questID)
         end
         y = y - 6
     end
@@ -882,7 +946,7 @@ local function gossipPage()
         section("In progress", #active)
         for i, q in ipairs(active) do
             questCard(q.title, questLevel(q), q.isComplete and "complete" or "active",
-                function() selectQuest(true, q, i) end, q.isTrivial)
+                function() selectQuest(true, q, i) end, q.isTrivial, q.questID)
         end
         y = y - 6
     end
@@ -911,7 +975,10 @@ local function greetingPage()
         for i = 1, na do
             local title = call(_G.GetAvailableTitle, i)
             local lvl = call(_G.GetAvailableLevel, i)
-            questCard(title or "?", lvl, "available", function() call(_G.SelectAvailableQuest, i) end)
+            -- (the quest's number: fifth of the game's word on an offered quest)
+            local _, _, _, _, id = call(_G.GetAvailableQuestInfo, i)
+            lvl = questLevel({ questLevel = lvl, questID = id })
+            questCard(title or "?", lvl, "available", function() call(_G.SelectAvailableQuest, i) end, nil, id)
         end
         y = y - 6
     end
@@ -921,7 +988,9 @@ local function greetingPage()
         for i = 1, nact do
             local title, complete = call(_G.GetActiveTitle, i)
             local lvl = call(_G.GetActiveLevel, i)
-            questCard(title or "?", lvl, complete and "complete" or "active", function() call(_G.SelectActiveQuest, i) end)
+            local id = call(_G.GetActiveQuestID, i)
+            lvl = questLevel({ questLevel = lvl, questID = id })
+            questCard(title or "?", lvl, complete and "complete" or "active", function() call(_G.SelectActiveQuest, i) end, nil, id)
         end
     end
     finish()
@@ -1338,6 +1407,11 @@ function D:OnInit(db)
             or e == "GUILDREGISTRAR_SHOW"
         sync(force)
     end)
+    -- (a quest's level that was not there when its list was drawn)
+    local ql = CreateFrame("Frame")
+    if pcall(ql.RegisterEvent, ql, "QUEST_DATA_LOAD_RESULT") then
+        ql:SetScript("OnEvent", function(_, _, id, ok) pcall(QL.Arrived, id, ok) end)
+    end
 end
 
 -- /men typewriter : toggle the typing effect.

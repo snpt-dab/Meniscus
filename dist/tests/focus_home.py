@@ -171,5 +171,84 @@ rt = world()
 rt.execute('B.focusOver = "high"; UF:PlaceFocus()')
 check('6e a height that is no number: the slot', rt.eval('MinimalUIDB.focusplace') == 'in the right slot')
 
+# 7. The tooltip's corner (0.1.852, seen: with the focus frame over the totems, a tooltip lay across its right end).
+TIPS = io.open(os.path.join(ADDON, 'Tooltip.lua'), encoding='utf-8').read()
+if 'function ns.TipOverFocus' in TIPS:
+    OVER = cut(TIPS, 'local TIP_REACH, TIP_OVER', '-- Default tooltip position')
+else:
+    OVER = 'function ns.TipOverFocus() return nil end -- (the old code: no such thing)\n'
+CORNER = cut(TIPS, 'local function consoleCorner(tip)', '-- ── Cards inside a tooltip').replace('local function consoleCorner', 'function consoleCorner')
+TIPHEAD = r"""
+SECRET = {}
+function issecretvalue(v) return v == SECRET end
+UIParent = { GetEffectiveScale = function() return 1 end }
+function frame(l, b, r, t, scale)
+  local f = { l = l, b = b, r = r, t = t, s = scale or 1, shown = true }
+  function f:IsShown() return self.shown end
+  function f:GetLeft() return self.l end
+  function f:GetRight() return self.r end
+  function f:GetTop() return self.t end
+  function f:GetBottom() return self.b end
+  function f:GetEffectiveScale() return self.s end
+  return f
+end
+-- the console: the plate's top edge at 100, the right wing's left edge at 1580
+PLATE = frame(300, 0, 1600, 100)
+PLATE.meterWell = frame(1580, 0, 1900, 210)
+FO = frame(1350, 106, 1530, 128)
+ns = { modules = { Bars = { plate = PLATE }, UnitFrames = { focus = FO } } }
+GameTooltip = { scale = 1 }
+function GameTooltip:GetAnchorType() return "ANCHOR_NONE" end
+function GameTooltip:GetEffectiveScale() return self.scale end
+function GameTooltip:ClearAllPoints() self.point = nil end
+function GameTooltip:SetPoint(p, rel, rp, x, y) self.point = { p = p, rp = rp, x = x, y = y } end
+function corner() GameTooltip.point = nil consoleCorner(GameTooltip) return GameTooltip.point end
+"""
+def tips():
+    rt = L.LuaRuntime(unpack_returned_tuples=True)
+    rt.execute(TIPHEAD)
+    rt.execute(OVER)
+    rt.execute(CORNER)
+    return rt
+rt = tips()
+rt.execute('FO.shown = false')
+pt = rt.eval('corner()')
+check('7a no focus frame up: the tooltip sits in the corner, as it did', pt.p == 'BOTTOMRIGHT' and pt.rp == 'BOTTOMLEFT' and pt.x == 1578 and pt.y == 102, (pt.x, pt.y))
+rt = tips()
+pt = rt.eval('corner()')
+check('7b the focus frame standing in the corner: the tooltip sits just over it', pt.x == 1578 and pt.y == 128 + 6, (pt.x, pt.y))
+check('7c so nothing of the tooltip is on the frame', pt.y > rt.eval('FO.t'))
+rt = tips()
+rt.execute('FO.avatar = frame(1510, 100, 1550, 140)')
+check('7d its portrait stands higher than its bar: over the portrait', rt.eval('corner()').y == 140 + 6)
+rt.execute('FO.avatar.shown = false')
+check('7e a portrait that is not up does not count', rt.eval('corner()').y == 128 + 6)
+rt = tips()
+rt.execute('FO = frame(675, 53, 765, 64, 2) ns.modules.UnitFrames.focus = FO')
+check('7f a frame drawn at another scale: by where it is on the screen', rt.eval('corner()').y == 128 + 6, rt.eval('corner()').y)
+rt = tips()
+rt.execute('GameTooltip.scale = 0.8')
+pt = rt.eval('corner()')
+check('7g a tooltip drawn at another scale: its point in its own units', abs(pt.y - 134 / 0.8) < 1e-6 and abs(pt.x - 1578 / 0.8) < 1e-6, (pt.x, pt.y))
+for what, mv in (('far to the left of the corner (in the left slot)', 'FO.l, FO.r = 20, 200'),
+                 ('right of the corner', 'FO.l, FO.r = 1590, 1770'),
+                 ('under the corner (in the slot itself)', 'FO.b, FO.t = 40, 62'),
+                 ('far above it (where the settings put it)', 'FO.b, FO.t = 700, 722')):
+    rt = tips()
+    rt.execute(mv)
+    check('7h the focus frame %s: the tooltip stays in the corner' % what, rt.eval('corner()').y == 102, rt.eval('corner()').y)
+rt = tips()
+rt.execute('FO.t = SECRET')
+check('7i a place that can\'t be read: the corner, no error', rt.eval('corner()').y == 102)
+rt = tips()
+rt.execute('FO.t = nil')
+check('7j a frame with no place yet: the corner, no error', rt.eval('corner()').y == 102)
+rt = tips()
+rt.execute('ns.modules.UnitFrames = nil')
+check('7k no unit frames at all: the corner, no error', rt.eval('corner()').y == 102)
+rt = tips()
+rt.execute('PLATE.shown = false')
+check('7l no console: the tooltip is left where the game put it', rt.eval('corner()') is None)
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

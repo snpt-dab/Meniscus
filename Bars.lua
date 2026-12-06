@@ -572,6 +572,10 @@ function Bars:SeatTotems()
         -- the row, before anything is measured)
         local Z = Bars.TZ
         if Z and Z.Rim then Z.Rim(seat, h) end
+        -- (the game's tile is unseen under an action button, glass or none)
+        if Z and Z.Tile then
+            for i = 1, 4 do Z.Tile(_G["MultiCastSlotButton" .. i]) end
+        end
         local onlySlots = seat and seat.orbs and true or false
         h:ClearAllPoints()
         if not seat then
@@ -606,7 +610,17 @@ function Bars:SeatTotems()
                 -- (in the pet area: their middle on the well's middle)
                 local hx = seat.mid and (seat.mid - (span.l + span.r) / 2 * k) or (seat.right - span.r * k)
                 h:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", hx / k, seat.y / k)
-                if Z and Z.Geo then pcall(Z.Geo, h) end
+                if Z and Z.Geo then
+                    pcall(Z.Geo, h)
+                    -- (and once more when things have settled: see TZ.Tile)
+                    if not Bars.geoLater then
+                        Bars.geoLater = true
+                        C_Timer.After(2, function()
+                            Bars.geoLater = nil
+                            if not InCombatLockdown() then pcall(Z.Geo, h, true) end
+                        end)
+                    end
+                end
                 if not was or math.abs(was.l - span.l) > 0.5 or math.abs(was.r - span.r) > 0.5
                         or (was.slots or false) ~= span.slots then
                     -- (the stance row beside it is laid out from this width)
@@ -964,12 +978,73 @@ function TZ.Fill(w, i)
     return o
 end
 
+-- THE LAST SECONDS, LOUDER (0.1.852). The player, on the pulse of the line
+-- and the time and the ring's red light: "the flash towards the end of
+-- countdown will never get my attention though, it's pretty subtle". Two
+-- things on top of it, orbs only:
+--   * the whole glass washes red in turn with the ring (`o.alarm`, on the
+--     glass, so it is seen whatever the lit side does);
+--   * a FLASH on the orb, the recast rings' own (`EX.Flash` in Extras.lua,
+--     which the player called right for those: one beat, thrown a little
+--     way), as the last LOW seconds begin and every PING seconds after:
+--     at ten, seven, four and one. Not for a totem that lasts under
+--     fifteen seconds: its whole life would be flashes.
+-- Like the pulse, only where a totem's times can be read, and only with
+-- the effects on. `totemdiag` counts "low: flashed".
+TZ.PING, TZ.ALARM = 3, 1.0
+TZ.PING_FX = { beats = 1, spread = 6, burst = 96, wave = 56, gain = 0.8 }
+function TZ.Ping(o)
+    local fx = o.ping
+    if fx == nil then
+        -- (made at the first flash, not with the orb: Extras.lua is read after this file)
+        local EX = ns.modules and ns.modules.Extras
+        local ok, made = false, nil
+        if EX and EX.Flash then
+            local d = o.GetWidth and o:GetWidth()
+            if type(d) ~= "number" or d <= 0 then d = 30 end
+            local f = TZ.PING_FX
+            ok, made = pcall(EX.Flash, o, { size = d, shape = TZ.CIRCLE, level = o:GetFrameLevel() + 9,
+                beats = f.beats, spread = f.spread, burst = f.burst, wave = f.wave, gain = f.gain })
+        end
+        fx = ok and made or false
+        o.ping = fx
+    end
+    if not fx then return end
+    fx.Play()
+    totemNote("low: flashed")
+end
+
+-- THE GAME'S TILE UNDER AN ACTION BUTTON (0.1.852). Measured on the
+-- player's screenshot of 0.1.851: left of every orb a dark crescent in the
+-- element's colour, a disc of the slot's size 3 units to the LEFT of the
+-- ring and the picture; the list's arrow, which the game hangs on the slot
+-- button, stood on that same middle. So the slot button IS drawn 3 units
+-- left of its action button, as measured once before on 0.1.843, although
+-- `totemgeo` of that very session gave both the same place: WHY is still
+-- NOT KNOWN (TZ.Geo now also writes where each glass, picture and tile is,
+-- and all of it once more two seconds later). Whatever the cause, the tile
+-- has nothing to show while an action button is the element's face: it is
+-- unseen then, and seen again when the slot button itself is the face (an
+-- element with no spell chosen).
+function TZ.Tile(sb)
+    local bg = sb and sb.background
+    if not (bg and bg.SetAlpha) then return end
+    local covered = TZ.Face(sb) ~= sb
+    if sb.__muiTileOff ~= covered then
+        sb.__muiTileOff = covered
+        pcall(bg.SetAlpha, bg, covered and 0 or 1)
+    end
+end
+
 -- Every flourish at rest (a totem gone, or the effects switched off).
 local function totemCalm(o)
     o.pour, o.stir, o.drainT, o.drainFrom, o.topA = nil, nil, nil, nil, nil
     o.top:SetAlpha(1)
     o.flash:SetVertexColor(1, 1, 1, 0)
     if o.rim then o.rim:SetVertexColor(1, 1, 1, 0) end
+    if o.alarm then o.alarm:SetVertexColor(1, 1, 1, 0) end
+    o.pinged = nil
+    if o.ping then o.ping.Stop() end
     if o.line.SetRotation then o.line:SetRotation(0) end
     for j = 1, #o.motes do
         local m = o.motes[j]
@@ -1147,6 +1222,13 @@ function TZ.Orb(w, i)
     rim:SetTexture(TZ.RIMTEX)
     rim:SetBlendMode("ADD")
     rim:SetVertexColor(1, 1, 1, 0)
+    -- (0.1.852) The last seconds: the whole glass washes red, see TZ.Ping.
+    local alarm = glass:CreateTexture(nil, "ARTWORK", nil, 1)
+    alarm:SetAllPoints(o)
+    alarm:SetTexture(TZ.CIRCLE)
+    alarm:SetBlendMode("ADD")
+    alarm:SetVertexColor(1, 1, 1, 0)
+    o.alarm = alarm
     -- The time: a chip on the orb's bottom edge, over the glass. It is the
     -- lit side's (child of `top`), so it is unseen with it and pulses with it.
     local chip = CreateFrame("Frame", nil, top)
@@ -1356,6 +1438,7 @@ end
 function TZ.Lay(o)
     -- (asked at every look of TZ.Tick, which follows every TZ.Read)
     local face = TZ.Face(o.slotButton)
+    TZ.Tile(o.slotButton)
     if face and face ~= o.face then
         o.face = face
         o:ClearAllPoints()
@@ -1368,7 +1451,7 @@ end
 -- button's page, as left / bottom from the seat's corner in the seat's own
 -- units, width, scale, and the first point each hangs by. READ IT before
 -- reasoning about where a glass or a button lies.
-function TZ.Geo(h)
+function TZ.Geo(h, later)
     if not (h and MinimalUIDB and h.GetLeft) then return end
     local out = {}
     local hl, hb, hs = h:GetLeft(), h:GetBottom(), h:GetEffectiveScale()
@@ -1400,7 +1483,18 @@ function TZ.Geo(h)
     end
     line("call-all", _G.MultiCastSummonSpellButton)
     line("recall", _G.MultiCastRecallSpellButton)
-    MinimalUIDB.totemgeo = out
+    -- (0.1.852: where each glass of ours lies, the action button's picture
+    -- and the slot's tile; each on its own, so one that can't be asked
+    -- costs only its own line)
+    local w = Bars.totemWell
+    for i = 1, 4 do
+        local sb = _G["MultiCastSlotButton" .. i]
+        local ab = sb and sb.actionButton
+        pcall(line, "glass " .. i, w and w.fills and w.fills[i])
+        pcall(line, "picture of action " .. i, type(ab) == "table" and ab.icon or nil)
+        pcall(line, "tile of slot " .. i, sb and sb.background)
+    end
+    MinimalUIDB[later and "totemgeoLater" or "totemgeo"] = out
 end
 
 -- Which element each disc is (the game says: a slot button's number), then
@@ -1438,12 +1532,25 @@ function TZ.Fx(w, now)
             if mode == "plain" and o.start then
                 if o.pour then o.bar:SetValue((TZ.Value(o, now))) end
                 local left = o.start + o.dur - now
-                local a = (left > 0 and left <= TZ.LOW) and (0.6 + 0.2 * (1 + math.sin(now * 6))) or 1
+                local low = left > 0 and left <= TZ.LOW
+                local a = low and (0.6 + 0.2 * (1 + math.sin(now * 6))) or 1
                 if a ~= o.topA then
                     o.topA = a
                     o.top:SetAlpha(a)
                     -- (an orb's ring glows red as its chip dims, and back)
                     if o.rim then o.rim:SetVertexColor(1.00, 0.42, 0.36, (1 - a) * 2) end
+                    -- (0.1.852: and the whole glass washes red with it)
+                    if o.alarm then o.alarm:SetVertexColor(1.00, 0.22, 0.18, (1 - a) * TZ.ALARM) end
+                end
+                -- (0.1.852: a flash as the last seconds begin, and every PING after)
+                if low and o.dur > TZ.LOW * 1.5 then
+                    local n = math.floor((TZ.LOW - left) / TZ.PING)
+                    if n ~= o.pinged then
+                        o.pinged = n
+                        TZ.Ping(o)
+                    end
+                elseif o.pinged then
+                    o.pinged = nil
                 end
             elseif mode == "drain" then
                 local u = (now - o.drainT) / TZ.DRAIN

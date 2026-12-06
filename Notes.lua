@@ -20,6 +20,14 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [852] = {
+        "Mana orb: the class colour has moved. The coloured mist over the mana is gone (the slow light patterns are plain again). The small bright motes now carry your class's colour, bright and saturated, and so does the swirl that turns up every few seconds.",
+        "Totems: a totem's last ten seconds are much louder. The whole orb washes red in pulses and flashes at ten, seven, four and one seconds. Out of a fight only for now: in a fight the game keeps a totem's time to itself.",
+        "Fixed: a dark crescent to the left of each totem orb.",
+        "Fixed: with the focus frame standing above the totems, a tooltip lay across its end. The tooltip now sits just above the focus frame.",
+        "Quick Buff in a fight: with two pills showing, the second stood to the right, off the character panel. They now stand one over another, and the party frames sit a row higher on a character that can have two.",
+        "Talking to an NPC: a quest in its list could show no level. The game is now asked for the quest, and its level is filled in when the answer comes.",
+    },
     [851] = {
         "Quick Buff, hunters: it could ask for Aspect of the Hawk while an aspect was already on. Any aspect on you now counts, whatever its rank or name, and the pill shown in a fight remembers the aspect you wear from one session to the next. If it still asks, type /men bug while it shows.",
         "Mana orb: the class colour at Clear is toned down to halfway between Subtle and what it was in the last version. What it was is now Strong.",

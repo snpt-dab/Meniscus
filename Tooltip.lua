@@ -954,6 +954,36 @@ local function onItem(tip, data)
     if c and q > 1 then setBorder(tip, c.r, c.g, c.b) end
 end
 
+-- The focus frame in the tooltip's corner (0.1.852, seen: with the focus
+-- frame standing over the totems, a tooltip lay across its right end). The
+-- frame stands in that corner whenever it makes way for the totems or for a
+-- pet's panel. Given the corner (x: the tooltip's right edge, y: its bottom
+-- edge, in the screen's units), this is the height the tooltip's bottom
+-- edge goes to instead, just over the frame and its portrait, or nil while
+-- the frame is not up or is nowhere near. A tooltip's width is not known
+-- when it is placed, so "near" is anywhere a tooltip could reach.
+local TIP_REACH, TIP_OVER = 400, 6
+function ns.TipOverFocus(fo, x, y)
+    if not (fo and fo.IsShown and fo:IsShown() and fo.GetLeft) then return nil end
+    local l, r, t, b = fo:GetLeft(), fo:GetRight(), fo:GetTop(), fo:GetBottom()
+    local s, us = fo:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    for _, v in ipairs({ l or false, r or false, t or false, b or false, s or false, us or false }) do
+        if type(v) ~= "number" or issecretvalue(v) then return nil end
+    end
+    local k = s / us
+    l, r, t, b = l * k, r * k, t * k, b * k
+    local av = fo.avatar
+    if av and av.IsShown and av:IsShown() and av.GetTop then
+        local at, as = av:GetTop(), av:GetEffectiveScale()
+        if type(at) == "number" and type(as) == "number" and not issecretvalue(at) and not issecretvalue(as) then
+            t = math.max(t, at * as / us)
+        end
+    end
+    if l >= x or r <= x - TIP_REACH then return nil end -- (beside the tooltip's column)
+    if t <= y or b >= y + TIP_REACH then return nil end -- (under the corner, or far above it)
+    return t + TIP_OVER
+end
+
 -- Default tooltip position: with the console's wings up, tucked into the
 -- corner where the plate's top edge meets the right wing (the damage meter /
 -- objectives panel), instead of the screen's bottom-right corner. Only the
@@ -967,6 +997,10 @@ local function consoleCorner(tip)
     if not (plate and plate:IsShown() and wing and wing:IsShown()) then return end
     local x, y = wing:GetLeft(), plate:GetTop()
     if not (x and y) then return end
+    -- (the focus frame may be standing in this corner: then on top of it)
+    local UFm = ns.modules.UnitFrames
+    local ok, over = pcall(ns.TipOverFocus, UFm and UFm.focus, x - 2, y + 2)
+    if ok and over then y = over - 2 end
     local k = UIParent:GetEffectiveScale() / tip:GetEffectiveScale()
     tip:ClearAllPoints()
     tip:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", (x - 2) * k, (y + 2) * k)

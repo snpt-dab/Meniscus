@@ -14,8 +14,14 @@ without one changes nothing, and that the three kinds of swirl go through it.
 
 0.1.850 ("let's make the mana orb swirl class color less subtle. right now i
 can't even see it"): there are levels now. Sections 1 to 5 are run at
-"subtle", which must be 0.1.839 to the number; section 7 is the levels, the
-slow patterns' lean and the threads drawn over the liquid.
+"subtle"; section 7 is the levels.
+
+0.1.852 ("the colored 'mist' may not be the right way to go ... revert that
+back to how it was, and instead use the little bright light motes and make
+those a bright and saturated color ... and then there's the periodic swirl
+that happens, let's color that as well"): the slow patterns are blue again,
+the threads are gone, and the class's colour, made bright, is carried by the
+motes (the middle dot drawn OVER the liquid) and the eddy.
 
     PYTHONPATH=<folder with lupa> python dist/tests/mana_tint.py [-v] [addon folder]
 """
@@ -36,6 +42,7 @@ def part(a, b):
 
 HUE = part('local function hueRGB(h)', 'local function buildMana(f)').split('-- ── The class in the mana')[0].replace('local function hueRGB', 'function hueRGB')
 BLOCK = part('-- ── The class in the mana', '-- ── end of the class in the mana')
+PRISM_SRC = part('local PRISM = {', 'local MANA_PRISM = PRISM').replace('local PRISM', 'MANA_PRISM')
 UPDATE = part('    M:SetScript("OnUpdate", function(self, dt)', '    M:SetScript("OnHide", function(self)')
 
 fails, n = [], [0]
@@ -57,6 +64,7 @@ def game(cls, switch=None, level='subtle'):
     elif level is not None:
         lua.execute('Orbs.db.classMana = "%s"' % level)
     lua.execute(HUE)
+    lua.execute(PRISM_SRC)
     lua.execute(BLOCK)
     lua.execute('''
 function wheel(kind)   -- the prism's colours round the wheel, each pulled to the class's light
@@ -136,19 +144,23 @@ check('switched off while it runs: off at the next look', lua.eval('Orbs.ManaTin
 lua.execute('Orbs.db.classMana = true')
 check('and on again', lua.eval('Orbs.ManaTint() ~= nil'))
 
-# 6. Every kind of swirl goes through it, each with the level's own pull.
-check('the orb looks up the class\'s colour and the level once a frame', UPDATE.count('local tint, lv = Orbs.ManaTint()') == 1 and UPDATE.count('Orbs.ManaTint()') == 1)
-check('nothing is brightened when there is no colour', 'local gain = tint and lv.gain or 1' in UPDATE)
-check('the eddies', 'Orbs.TintMix(cr, cg, cb, tint, lv.eddy)' in UPDATE and '(l.disc == 1 and 1 or 0.8) * dim * gain)' in UPDATE)
-check('the wisps a cast sends up', 'Orbs.TintMix(sp.r, sp.g, sp.b, tint, lv.wisp)' in UPDATE and 'sp.a = (0.08 + 0.06 * self.burnS) * dim * gain' in UPDATE)
+# 6. What each kind of swirl goes through, in the orb's own loop.
+check("the orb looks up the class's colour and the level once a frame", UPDATE.count('local tint, lv = Orbs.ManaTint()') == 1 and UPDATE.count('Orbs.ManaTint()') == 1)
+check('nothing is brightened or enlarged when there is no colour', 'local gain = tint and lv.gain or 1' in UPDATE and 'local big = tint and lv.big or 1' in UPDATE)
+check('the bright colour is worked out once a frame', UPDATE.count('Orbs.ManaBright(tint)') == 1)
+check('the eddies: pulled to the bright colour, shown stronger', 'Orbs.TintMix(cr, cg, cb, bright, lv.eddy)' in UPDATE and '(l.disc == 1 and 1 or 0.8) * gain)' in UPDATE)
+check('the wisps a cast sends up: as far as in 0.1.839, no brighter', 'Orbs.TintMix(sp.r, sp.g, sp.b, tint, lv.wisp)' in UPDATE and 'sp.a = (0.08 + 0.06 * self.burnS) * dim\n' in UPDATE)
 check('the colour left in the flash', 'Orbs.TintMix(r, g, b, tint, lv.flash)' in UPDATE)
-check('the slow light patterns, from the mana\'s own blue',
-      'self.c1:SetVertexColor(Orbs.ManaSwirl(0.55, 0.78, 1.00, (0.10 + 0.08 * k) * breathe + 0.12 * surge, tint, lv))' in UPDATE
-      and 'self.c2:SetVertexColor(Orbs.ManaSwirl(0.62, 0.88, 1.00, (0.08 + 0.08 * k) * (1.85 - breathe) + 0.10 * surge, tint, lv))' in UPDATE)
-check('the threads are coloured every frame', UPDATE.count('self.c3:SetVertexColor(Orbs.ManaThread(tint, lv, breathe, k))') == 1)
-check('and drift like the other patterns', 'self.c3:SetTexCoord(u3, u3 + 0.6, v3, v3 + 0.6)' in UPDATE)
-check('the threads are drawn OVER the liquid, and start unseen',
-      'M.c3 = caustic(3, 1, 1, 1)\n    M.c3:SetBlendMode("BLEND")\n    M.c3:SetVertexColor(1, 1, 1, 0)\n' in SRC)
+check("the slow light patterns are the mana's own blue, whatever the class",
+      'self.c1:SetVertexColor(0.55, 0.78, 1.00, (0.10 + 0.08 * k) * breathe + 0.12 * surge)\n' in UPDATE
+      and 'self.c2:SetVertexColor(0.62, 0.88, 1.00, (0.08 + 0.08 * k) * (1.85 - breathe) + 0.10 * surge)\n' in UPDATE)
+check('the threads are gone', 'M.c3' not in SRC and 'self.c3' not in SRC and 'ManaThread' not in SRC and 'ManaSwirl' not in SRC)
+check('the motes are dressed when the colour or the level changes, not every frame',
+      'if tint ~= self.moteTint or lv ~= self.moteLv then' in UPDATE and UPDATE.count('Orbs.ManaMote(c, tint, lv)') == 1
+      and 'self.moteTint, self.moteLv = tint, lv' in UPDATE)
+check('every mote there is gets dressed, waiting ones too', 'for mi = 1, #self.allMotes do' in UPDATE and 'M.allMotes[#M.allMotes + 1] = m' in SRC)
+check('the dot drawn over the liquid lies under the added light', 'dots[c]:SetDrawLayer("ARTWORK", blend == "BLEND" and 4 or 5)' in UPDATE)
+check("a mote's dots take their strength and size from the level", 'dot:SetAlpha(Orbs.ManaMoteAlpha(c, a, tint, lv))' in UPDATE and 'local size = m.s * (1 + 0.25 * spark) * big' in UPDATE)
 check('no table or function is made per frame for it', 'function(' not in UPDATE.split('local tint, lv = Orbs.ManaTint()')[1].split('local now = GetTime()')[0]
       and '{' not in UPDATE.split('local tint, lv = Orbs.ManaTint()')[1].split('local now = GetTime()')[0])
 
@@ -170,90 +182,90 @@ for c, lv_ in (('PRIEST', '"clear"'), ('PRIEST', 'false'), ('WARRIOR', '"strong"
     lua.execute('Orbs.db.classMana = ' + lv_)
     check('7g %s, %s: the level is always there to read' % (c, lv_), lua.eval('type((select(2, Orbs.ManaTint()))) == "table"'))
 lua = game('PRIEST', False)
-check('7h off: no colour, nothing brightened', lua.eval('Orbs.ManaTint() == nil') and lua.eval('(select(2, Orbs.ManaTint())).gain') == 1)
+check('7h off: no colour, nothing brightened or enlarged', lua.eval('Orbs.ManaTint() == nil') and lua.eval('(select(2, Orbs.ManaTint())).gain') == 1
+      and lua.eval('(select(2, Orbs.ManaTint())).big') == 1)
 lua = game('PRIEST')
 LV = lambda k, f: lua.eval('Orbs.MANA_LEVEL.%s.%s' % (k, f))
-check('7i "subtle" is 0.1.839 to the number', [LV('subtle', f) for f in ('eddy', 'wisp', 'flash', 'swirl', 'lift', 'gain', 'thread')] == [0.55, 0.60, 0.35, 0, 1, 1, 0])
+FIELDS = ('eddy', 'gain', 'wisp', 'flash', 'mote', 'core', 'glow', 'big')
+check('7i the numbers of "subtle"', [LV('subtle', f) for f in FIELDS] == [0.55, 1, 0.60, 0.35, 0.6, 0, 1, 1], [LV('subtle', f) for f in FIELDS])
 check('7j at "subtle" the level read each frame is that one', lua.eval('(select(2, Orbs.ManaTint())) == Orbs.MANA_LEVEL.subtle'))
-for f in ('eddy', 'wisp', 'flash', 'swirl', 'lift', 'gain', 'thread'):
+for f in ('eddy', 'gain', 'mote', 'core', 'glow', 'big'):
     check('7k %s: clear is over subtle, strong over clear or the same' % f, LV('subtle', f) < LV('clear', f) <= LV('strong', f), (LV('subtle', f), LV('clear', f), LV('strong', f)))
-for f in ('swirl', 'lift', 'gain', 'thread'):
+for f in ('eddy', 'gain', 'core', 'glow', 'big'):
     check('7l %s: strong is over clear' % f, LV('clear', f) < LV('strong', f))
 for k in ('subtle', 'clear', 'strong'):
-    check('7m %s: no pull past the colour, no thread more than solid' % k, all(0 <= LV(k, f) <= 1 for f in ('eddy', 'wisp', 'flash', 'swirl', 'thread')))
+    check('7m %s: no pull past the colour' % k, all(0 <= LV(k, f) <= 1 for f in ('eddy', 'wisp', 'flash', 'mote')))
+    check("7n %s: a cast's wisps and flash are pulled as far as in 0.1.839, whatever the level" % k, (LV(k, 'wisp'), LV(k, 'flash')) == (0.60, 0.35))
+    check('7o %s: no field of the mist is left' % k, all(lua.eval('Orbs.MANA_LEVEL.%s.%s == nil' % (k, f)) for f in ('swirl', 'lift', 'thread')))
 
-# The slow patterns.
-def swirl(c, level, r=0.55, g=0.78, b=1.00, a=0.30):
-    return game(c, level=level).eval('{ Orbs.ManaSwirl(%r, %r, %r, %r, Orbs.ManaTint()) }' % (r, g, b, a)).values()
-for c in ('PRIEST', 'WARLOCK'):
-    check('7n %s at subtle: the slow patterns are untouched' % c, list(swirl(c, 'subtle')) == [0.55, 0.78, 1.00, 0.30], list(swirl(c, 'subtle')))
-check('7o a class with no colour, at strong: untouched', list(swirl('WARRIOR', 'strong')) == [0.55, 0.78, 1.00, 0.30])
-check('7p switched off: untouched', list(game('PRIEST', False).eval('{ Orbs.ManaSwirl(0.55, 0.78, 1.00, 0.30, Orbs.ManaTint()) }').values()) == [0.55, 0.78, 1.00, 0.30])
-for c in ('PRIEST', 'PALADIN'):
-    r, g, b, a = swirl(c, 'clear')
-    check('7q %s at clear: the blue pattern is warmer (red up, blue down, blue\'s lead more than halved)' % c, r > 0.55 + 0.1 and b < 1.00 - 0.1 and (b - r) < 0.45 / 2, (r, g, b))
-    check('7r %s at clear: and is brighter by the level\'s lift' % c, abs(a - 0.30 * LV('clear', 'lift')) < 1e-9 and a > 0.30, a)
-    r, g, b, a = swirl(c, 'strong')
-    check('7q2 %s at strong: it has turned warm (red over blue)' % c, r > b, (r, g, b))
-r, g, b, a = swirl('WARLOCK', 'clear')
-check('7s WARLOCK at clear: toward violet (green falls the most), and shown dimmer', (0.78 - g) > 0.15 and (0.78 - g) > (0.55 - r) and (0.78 - g) > (1.00 - b) and b > r and b > g and abs(a - 0.30 * LV('clear', 'lift') * 0.8) < 1e-9, (r, g, b, a))
-r, g, b, a = swirl('PRIEST', 'strong')
-k = LV('strong', 'swirl')
-check('7t at strong the pattern is pulled the level\'s share of the way to the class\'s colour',
-      all(abs(v - (o + (t - o) * k)) < 1e-9 for v, o, t in zip((r, g, b), (0.55, 0.78, 1.00), (1.00, 0.92, 0.60))) and abs(a - 0.30 * LV('strong', 'lift')) < 1e-9, (r, g, b, a))
-# (0.1.851: "somewhere between where we are now with the orb, and where we were")
-WAS = dict(eddy=0.85, wisp=0.85, flash=0.60, swirl=0.70, lift=1.3, gain=1.5, thread=0.45)   # 0.1.850's "clear"
-for f in WAS:
-    mid = (LV('subtle', f) + WAS[f]) / 2
-    check('7t2 %s: clear is midway between subtle and what clear was' % f, abs(LV('clear', f) - mid) <= 0.011, (LV('clear', f), mid))
-    check('7t3 %s: what clear was is now strong' % f, LV('strong', f) == WAS[f], LV('strong', f))
-for c in MANA:
-    for level in ('clear', 'strong'):
-        v = list(swirl(c, level))
-        check('7u %s at %s: a real colour, never more than solid' % (c, level), all(0 <= x <= 1 for x in v), v)
-
-# The threads.
-def thread(c, level, breathe=0.85, k=1, sw=None):
-    lua = game(c, sw, level=level)
-    return list(lua.eval('(function() local t, lv = Orbs.ManaTint() return { Orbs.ManaThread(t, lv, %r, %r) } end)()' % (breathe, k)).values())
-check('7v at subtle there are no threads', thread('PRIEST', 'subtle')[3] == 0)
-check('7w a class with no colour has none', thread('WARRIOR', 'strong')[3] == 0)
-check('7x switched off: none', thread('PRIEST', 'clear', sw=False)[3] == 0)
-check('7y asked with nothing at all: none, no error', list(game('PRIEST').eval('{ Orbs.ManaThread(nil, nil) }').values())[3] == 0
-      and list(game('PRIEST', level='clear').eval('{ Orbs.ManaThread(Orbs.MANA_TINT.PRIEST, nil) }').values())[3] == 0)
+# The class's colour made bright.
+def bright(c, level='clear'):
+    v = game(c, level=level).eval('Orbs.ManaBright((Orbs.ManaTint()))')
+    return None if v is None else list(v.values())
 BLUE = (0.15, 0.35, 0.95)        # a stand-in for the liquid: any strong blue
+order = lambda v: sorted(range(3), key=lambda i: v[i])
 for c in MANA:
     lua = game(c, level='clear')
-    tint = list(lua.eval('Orbs.MANA_TINT.%s' % c).values())
-    d = tint[3] if len(tint) > 3 else 1
-    r, g, b, a = thread(c, 'clear')
-    check('7z %s: the thread is a real colour' % c, all(0 <= x <= 1 for x in (r, g, b)), (r, g, b))
-    order = lambda v: sorted(range(3), key=lambda i: v[i])
-    check('7A %s: it leans the way the class\'s colour does' % c, order((r, g, b)) == order(tint[:3]), ((r, g, b), tint))
-    check('7B %s: and is deeper than it (its parts farther apart)' % c, max(r, g, b) - min(r, g, b) > (max(tint[:3]) - min(tint[:3])) * d + 0.05, ((r, g, b), tint))
-    check('7C %s: at its thickest, in a full orb, as solid as the level says' % c, abs(a - lua.eval('Orbs.MANA_LEVEL.clear.thread')) < 1e-9, a)
-    for br in (0.70, 0.78, 0.85, 0.93, 1.00):
-        for k in (0, 0.3, 1):
-            aa = thread(c, 'strong', br, k)[3]
-            if not (0 < aa <= LV('strong', 'thread') + 1e-9):
-                check('7D %s: never unseen while on, never more solid than the level (breath %s, fill %s)' % (c, br, k), False, aa)
-    check('7D %s: bounds held over the breath and the fill' % c, True)
-    check('7E %s: strong is more solid than clear' % c, thread(c, 'strong')[3] > a)
-check('7F a fuller orb shows them more', thread('PRIEST', 'clear', 0.85, 1)[3] > thread('PRIEST', 'clear', 0.85, 0)[3] > 0)
-check('7G they swell as the first slow pattern fades', thread('PRIEST', 'clear', 0.70, 1)[3] > thread('PRIEST', 'clear', 1.00, 1)[3])
-r, g, b, a = thread('WARLOCK', 'clear')
-check('7H WARLOCK: the thread is darker than the class\'s colour (which added light could not be)', r + g + b < 0.50 + 0.24 + 0.78 - 0.2, (r, g, b))
-r2, g2, b2, _ = thread('PRIEST', 'clear')
-check('7I nobody else is darkened: a priest\'s thread is brighter than a warlock\'s', r2 + g2 + b2 > r + g + b + 0.5)
-# What drawing over does that adding cannot: take blue AWAY.
-for c in ('PRIEST', 'PALADIN', 'DRUID', 'HUNTER'):
-    r, g, b, a = thread(c, 'clear')
-    seen = [t * a + l * (1 - a) for t, l in zip((r, g, b), BLUE)]
-    check('7J %s: over a blue liquid the thread takes blue away and puts warmth in' % c, seen[2] < BLUE[2] - 0.08 and seen[0] + seen[1] > BLUE[0] + BLUE[1] + 0.15, seen)
-for level, most in (('clear', 0.45), ('strong', 0.2)):
-    r, g, b, a = thread('PRIEST', level)
-    seen = [t * a + l * (1 - a) for t, l in zip((r, g, b), BLUE)]
-    check('7K PRIEST at %s: at its thickest the blue\'s lead (0.6) is cut to under %s' % (level, most), seen[2] - seen[1] < most, seen)
+    tint = list(lua.eval('Orbs.MANA_TINT.%s' % c).values())[:4]
+    s = bright(c)
+    check('7p %s: the bright colour is a real colour, three parts and no dimming' % c, len(s) == 3 and all(0 <= x <= 1 for x in s), s)
+    check('7q %s: its strongest part is full' % c, abs(max(s) - 1) < 1e-9, s)
+    check("7r %s: it leans the way the class's colour does" % c, order(s) == order(tint[:3]), (s, tint))
+    check('7s %s: and is more saturated (its parts farther apart)' % c, max(s) - min(s) > max(tint[:3]) - min(tint[:3]) + 0.1, (s, tint))
+    check('7t %s: worked out once and kept' % c, lua.eval('Orbs.ManaBright(Orbs.MANA_TINT.%s) == Orbs.ManaBright(Orbs.MANA_TINT.%s)' % (c, c)))
+check('7u no colour: no bright colour, no error', bright('WARRIOR') is None and bright('PRIEST', level=None) is not None
+      and game('PRIEST', False).eval('Orbs.ManaBright((Orbs.ManaTint())) == nil') and game('PRIEST').eval('Orbs.ManaBright(nil) == nil')
+      and game('PRIEST').eval('Orbs.ManaBright(0.55) == nil'))
+s = bright('WARLOCK')
+check('7v WARLOCK: a full violet here (blue full, green nearly none), not the dimmed one', s[2] == 1 and s[1] < 0.1 and 0.3 < s[0] < 0.7, s)
+
+# The motes.
+def mote(c, level, dot, sw=None):
+    lua = game(c, sw, level=level)
+    return list(lua.eval('(function() local t, lv = Orbs.ManaTint() return { Orbs.ManaMote(%d, t, lv) } end)()' % dot).values())
+def motea(c, level, dot, a, sw=None):
+    lua = game(c, sw, level=level)
+    return lua.eval('(function() local t, lv = Orbs.ManaTint() return Orbs.ManaMoteAlpha(%d, %r, t, lv) end)()' % (dot, a))
+PRISM = [[1.00, 0.35, 0.45], [0.40, 1.00, 0.55], [0.45, 0.60, 1.00]]
+for dot in (1, 2, 3):
+    for c, level, sw, why in (('WARRIOR', 'strong', None, 'a class with no colour'), ('PRIEST', 'clear', False, 'switched off')):
+        check("7w %s: dot %d is the prism's own, added, at the mote's own strength" % (why, dot),
+              mote(c, level, dot, sw) == ['ADD'] + PRISM[dot - 1] and motea(c, level, dot, 0.3, sw) == 0.3, mote(c, level, dot, sw))
+check('7x asked with no level at all: plain, no error', list(game('PRIEST').eval('{ Orbs.ManaMote(2, Orbs.MANA_TINT.PRIEST, nil) }').values()) == ['ADD'] + PRISM[1]
+      and game('PRIEST').eval('Orbs.ManaMoteAlpha(2, 0.3, Orbs.MANA_TINT.PRIEST, nil)') == 0.3)
+for c in MANA:
+    s = bright(c)
+    # subtle: added light only, pulled part of the way
+    for dot in (1, 2, 3):
+        m = mote(c, 'subtle', dot)
+        want = [p + (t - p) * 0.6 for p, t in zip(PRISM[dot - 1], s)]
+        check('7y %s at subtle, dot %d: added light, pulled six tenths of the way to the bright colour' % (c, dot),
+              m[0] == 'ADD' and all(abs(a - b) < 1e-9 for a, b in zip(m[1:], want)), (m, want))
+    # clear and strong: the middle dot drawn over the liquid in the bright colour itself
+    for level in ('clear', 'strong'):
+        m = mote(c, level, 2)
+        check('7z %s at %s: the middle dot is drawn OVER the liquid, in the bright colour' % (c, level), m[0] == 'BLEND' and all(abs(a - b) < 1e-9 for a, b in zip(m[1:], s)), (m, s))
+        for dot in (1, 3):
+            m = mote(c, level, dot)
+            check('7A %s at %s: outer dot %d is added light of the same colour' % (c, level, dot), m[0] == 'ADD' and all(abs(a - b) < 1e-9 for a, b in zip(m[1:], s)), (m, s))
+    for level in ('subtle', 'clear', 'strong'):
+        for dot in (1, 2, 3):
+            for a in (0.0, 0.05, 0.22, 0.47, 0.64, 1.0):
+                v = motea(c, level, dot, a)
+                if not (0 <= v <= 1 and v >= a - 1e-9 and (a > 0) == (v > 0)):
+                    check('7B %s at %s, dot %d, strength %s: seen when the mote is, never weaker than it, never more than solid' % (c, level, dot, a), False, v)
+    check('7B %s: bounds held over the levels and strengths' % c, True)
+check('7C clear: the middle dot at a mote\'s usual strength is most of the way solid', 0.6 < motea('PRIEST', 'clear', 2, 0.3) < 0.75, motea('PRIEST', 'clear', 2, 0.3))
+check('7D strong: more solid, more glow', motea('PRIEST', 'strong', 2, 0.3) > motea('PRIEST', 'clear', 2, 0.3) and motea('PRIEST', 'strong', 1, 0.3) > motea('PRIEST', 'clear', 1, 0.3) > 0.3)
+check('7E subtle: no dot is drawn over the liquid, and the glow is the mote\'s own', all(mote('PRIEST', 'subtle', d)[0] == 'ADD' for d in (1, 2, 3)) and motea('PRIEST', 'subtle', 2, 0.3) == 0.3)
+# Why the middle dot is drawn over the liquid: added to blue, gold comes out white.
+for c in ('PRIEST', 'PALADIN', 'HUNTER'):
+    s = bright(c)
+    a = motea(c, 'clear', 2, 0.3)
+    over = [t * a + l * (1 - a) for t, l in zip(s, BLUE)]
+    added = [min(1, l + t * a) for t, l in zip(s, BLUE)]
+    check('7F %s: drawn over a blue liquid the dot is warm (red and green over blue by a tenth at least)' % c, over[0] > over[2] + 0.1 and over[1] > over[2] + 0.1, over)
+    check('7G %s: the same light ADDED would have left blue on top' % c, added[2] >= added[0], added)
 
 # The setting: a dropdown (a choice among ways), read and written by the level's name.
 PANEL = io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read()

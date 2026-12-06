@@ -2291,6 +2291,16 @@ ns.commands.cure = function(rest)
 end
 
 -- ── Party ─────────────────────────────────────────────────────────────────
+-- Room over the character panel for the Quick Buff pills that can stand one
+-- over another in a fight (0.1.852; QuickBuff.lua QB.FightRows): nothing
+-- for one pill, a row's height for each further one.
+function UF.PillRoom()
+    local Q = ns.modules.QuickBuff
+    if not (Q and Q.FightRows) then return 0 end
+    local ok, n = pcall(Q.FightRows)
+    if not ok or type(n) ~= "number" then return 0 end
+    return math.max(0, n - 1) * (Q.ROW_STEP or 34)
+end
 function UF:LayoutParty()
     if InCombatLockdown() then self.partyPending = true return end
     self.partyPending = false
@@ -2308,7 +2318,7 @@ function UF:LayoutParty()
         local wl = char.well
         local colW = s.H + 4 + s.D / 2 + s.W
         a:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT",
-            wl.x + (wl.w - colW) / 2 + s.H + 4 + s.D / 2, wl.y + wl.h + 3 + 30 + 10 + (B.stanceLift or 0))
+            wl.x + (wl.w - colW) / 2 + s.H + 4 + s.D / 2, wl.y + wl.h + 3 + 30 + 10 + (B.stanceLift or 0) + UF.PillRoom())
     elseif self.db.party.attach then
         -- Pill left edges line up with the player's, so avatars form a column.
         a:SetPoint("BOTTOMLEFT", self.player, "TOPLEFT", 0, PARTY_ATTACH_GAP)

@@ -1109,7 +1109,154 @@ check('a seat with no place yet: nothing written, nothing raised', lua.eval('OKG
 TILE = part(SEATSRC, 'local bg = b.background', 'b.__muiTileMask = m')
 check('the seat: the slot\'s square tile is cut round (by a path known at that line), the elements are measured by what is seen, the places written down',
       'bg:AddMaskTexture(m)' in TILE and 'Media/circle.tga' in TILE and 'CIRCLE_TEX' not in TILE and 'm:SetAllPoints(b)' in TILE
-      and 'if Z and Z.Face and n:find("Slot", 1, true) then f = Z.Face(f) end' in SEATSRC and 'if Z and Z.Geo then pcall(Z.Geo, h) end' in SEATSRC)
+      and 'if Z and Z.Face and n:find("Slot", 1, true) then f = Z.Face(f) end' in SEATSRC and 'pcall(Z.Geo, h)\n' in SEATSRC and 'pcall(Z.Geo, h, true)' in SEATSRC)
+
+# ── 10c. Seen in game on 0.1.851 ────────────────────────────────────────────
+# (1) "the flash towards the end of countdown will never get my attention though, it's pretty subtle":
+# the glass washes red with the ring, and the orb flashes at ten, seven, four and one.
+FLASHGAME = r"""
+PLAYS, STOPS, MADE = {}, 0, {}
+ns.modules = ns.modules or {}
+ns.modules.Extras = { Flash = function(host, o)
+  local fx = { host = host, o = o }
+  MADE[#MADE + 1] = fx
+  function fx.Play() PLAYS[#PLAYS + 1] = GetTime() end
+  function fx.Stop() STOPS = STOPS + 1 end
+  return fx
+end }"""
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute(FLASHGAME)
+lua.execute('drop(1, 30) T0 = GetTime() pass(19.5)')
+check('low: over ten seconds left there is no flash and the glass is not washed', lua.eval('#PLAYS') == 0 and lua.eval('WELL.fills[2].alarm.color[4]') == 0)
+lua.execute('pass(1)')
+check('low: as the last ten seconds begin the orb flashes once', lua.eval('#PLAYS') == 1, lua.eval('#PLAYS'))
+alarms, tops = [], []
+for _ in range(180):
+    lua.execute('pass(0.05)')
+    alarms.append(lua.eval('WELL.fills[2].alarm.color[4]'))
+    tops.append(lua.eval('WELL.fills[2].top.alpha'))
+plays = [t - lua.eval('T0') for t in lua.eval('PLAYS').values()]
+check('low: four flashes in all, at ten, seven, four and one', len(plays) == 4 and all(abs(p - w) < 0.06 for p, w in zip(plays[1:], (23, 26, 29))), plays)
+ac = lua.eval('WELL.fills[2].alarm.color')
+check('low: the whole glass washes red as the chip dims, and back', max(alarms) > 0.3 and min(alarms) < 0.05 and ac[1] > ac[2] * 3 and ac[1] > ac[3] * 3
+      and all(abs(a - (1 - t) * lua.eval('TZ.ALARM')) < 1e-6 for a, t in zip(alarms, tops)), (min(alarms), max(alarms)))
+check('low: the wash is added light on the glass, the orb\'s own shape', lua.eval('WELL.fills[2].alarm.blend') == 'ADD' and lua.eval('WELL.fills[2].alarm.parent == WELL.fills[2].glass')
+      and lua.eval('WELL.fills[2].alarm.tex == TZ.CIRCLE'))
+check('low: one flash is made for the orb, of its size and shape, over its glass', lua.eval('#MADE') == 1 and lua.eval('MADE[1].host == WELL.fills[2]')
+      and lua.eval('MADE[1].o.size == WELL.fills[2]:GetWidth()') and lua.eval('MADE[1].o.shape == TZ.CIRCLE') and lua.eval('MADE[1].o.beats') == 1
+      and lua.eval('MADE[1].o.level == WELL.fills[2]:GetFrameLevel() + 9'))
+check('low: each flash is on record', lua.eval('MinimalUIDB.totemdiag["low: flashed"]') == 4)
+lua.execute('gone(1) pass(0.05)')
+check('low: taken away, the wash is out and the flash is put out', lua.eval('WELL.fills[2].alarm.color[4]') == 0 and lua.eval('STOPS') >= 1)
+lua.execute('pass(1) drop(1, 30) pass(1)')
+check('low: a new totem starts quiet', lua.eval('#PLAYS') == 4 and lua.eval('WELL.fills[2].alarm.color[4]') == 0)
+lua.execute('pass(20)')
+check('low: and flashes anew when its own last seconds begin', lua.eval('#PLAYS') == 5 and lua.eval('#MADE') == 1)
+
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute(FLASHGAME)
+lua.execute('drop(1, 30) pass(21)')
+check('low: one flash, eight seconds from the end', lua.eval('#PLAYS') == 1)
+lua.execute('drop(1, 30) pass(1) pass(1)')
+check('low: the same totem cast anew in its last seconds: quiet again', lua.eval('#PLAYS') == 1 and lua.eval('WELL.fills[2].alarm.color[4]') == 0, lua.eval('#PLAYS'))
+lua.execute('pass(18.5)')
+check('low: and its own first flash comes at ten seconds, not skipped', lua.eval('#PLAYS') == 2, lua.eval('#PLAYS'))
+
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute(FLASHGAME)
+lua.execute('drop(1, 12)')
+tops = []
+for _ in range(230):
+    lua.execute('pass(0.05)')
+    tops.append(lua.eval('WELL.fills[2].top.alpha'))
+check('low: a totem that lasts twelve seconds pulses but never flashes', lua.eval('#PLAYS') == 0 and min(tops) < 0.75)
+
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute('drop(1, 30) pass(20.5)')
+al = []
+for _ in range(60):
+    lua.execute('pass(0.05)')
+    al.append(lua.eval('WELL.fills[2].alarm.color[4]'))
+check('low: with no flash to be had (the file that makes it not read) nothing is raised, and the wash still runs', lua.eval('ERR') == 0 and max(al) > 0.3 and lua.eval('WELL.fills[2].ping') is False)
+
+lua = game(look='orbs')
+begin(lua)
+lua.execute(FLASHGAME)
+lua.execute('drop(1, 30) pass(20.5)')
+for _ in range(40):
+    lua.execute('pass(0.05)')
+check('low: with the effects off there is no flash and no wash', lua.eval('#PLAYS') == 0 and lua.eval('WELL.fills[2].alarm.color[4]') == 0)
+
+lua = game(look='plain', fx=True)
+begin(lua)
+lua.execute(FLASHGAME)
+lua.execute('drop(1, 30) pass(20.5) pass(0.05)')
+check('low: the plain discs flash too (they have no glass to wash)', lua.eval('#PLAYS') == 1 and lua.eval('ERR') == 0 and lua.eval('WELL.fills[2].alarm') is None)
+
+# (2) a dark crescent left of every orb: the game's tile for the slot, which stands 3 left of the action button.
+lua = game(look='orbs')
+begin(lua)
+lua.execute(r"""
+ACT = {}
+for i = 1, 4 do
+  local sb = _G["MultiCastSlotButton" .. i]
+  sb.background = { alpha = 1, sets = 0 }
+  function sb.background:SetAlpha(a) self.alpha = a self.sets = self.sets + 1 end
+  local ab = widget("Frame", SEAT)
+  ab.fixed = { x0 = sb.fixed.x0 + 3, x1 = sb.fixed.x1 + 3, y0 = sb.fixed.y0, y1 = sb.fixed.y1 }
+  ACT[i] = ab
+  sb.actionButton = ab
+end
+pass(0.2)""")
+check('tile: under an action button the slot\'s tile is unseen', all(lua.eval('MultiCastSlotButton%d.background.alpha' % i) == 0 for i in range(1, 5)))
+lua.execute('pass(0.5) pass(0.5) pass(0.5)')
+check('tile: said once, not at every look', all(lua.eval('MultiCastSlotButton%d.background.sets' % i) == 1 for i in range(1, 5)))
+lua.execute('ACT[2].shown = false pass(0.2)')
+check('tile: an element with no spell chosen (no action button up) shows its tile again, the others not',
+      lua.eval('MultiCastSlotButton2.background.alpha') == 1 and all(lua.eval('MultiCastSlotButton%d.background.alpha' % i) == 0 for i in (1, 3, 4)))
+lua.execute('ACT[2].shown = true fire("UPDATE_MULTI_CAST_ACTIONBAR")')
+check('tile: unseen again at the game\'s word that the button is back', lua.eval('MultiCastSlotButton2.background.alpha') == 0)
+lua.execute('MultiCastSlotButton3.background = nil ACT[3].shown = false pass(0.2) OKT = pcall(TZ.Tile, nil) and pcall(TZ.Tile, {})')
+check('tile: a slot with no tile, or no slot at all: no error', lua.eval('ERR') == 0 and lua.eval('OKT') is True)
+check('tile: the seat says so too, where no glass lies over the buttons', 'for i = 1, 4 do Z.Tile(_G["MultiCastSlotButton" .. i]) end' in SEATSRC)
+
+# where the glasses, pictures and tiles are, in words, and once more later
+lua = game()
+lua.execute(r"""
+local function fk(l, b, w, name)
+  return { GetLeft = function() return l end, GetBottom = function() return b end, GetWidth = function() return w end,
+    GetEffectiveScale = function() return 1.6 end, IsShown = function() return true end, GetNumPoints = function() return 1 end,
+    GetName = function() return name end,
+    GetPoint = function() return "BOTTOMLEFT", { GetName = function() return "MeniscusTotemSeat" end }, "BOTTOMLEFT", l - 100, b - 50 end }
+end
+local seat = fk(100, 50, 230, "MeniscusTotemSeat")
+Bars.totemWell = { fills = {} }
+for i = 1, 4 do
+  local sb = fk(103 + (i - 1) * 38, 53, 30, "MultiCastSlotButton" .. i)
+  sb.actionButton = fk(106 + (i - 1) * 38, 53, 30, "MultiCastActionButton" .. i)
+  sb.actionButton.icon = fk(107 + (i - 1) * 38, 54, 28)
+  sb.background = fk(103 + (i - 1) * 38, 53, 30)
+  Bars.totemWell.fills[i] = fk(106 + (i - 1) * 38, 53, 30)
+  _G["MultiCastSlotButton" .. i] = sb
+end
+MultiCastSlotButton2.background.GetLeft = function() error("not to be asked") end
+MultiCastSummonSpellButton, MultiCastRecallSpellButton = nil, nil
+TZ.Geo(seat)
+GEO = table.concat(MinimalUIDB.totemgeo or {}, "\n")
+NOLATER = MinimalUIDB.totemgeoLater == nil
+MinimalUIDB.totemgeo = nil
+TZ.Geo(seat, true)
+LATER = table.concat(MinimalUIDB.totemgeoLater or {}, "\n")
+KEPT = MinimalUIDB.totemgeo == nil""")
+geo = lua.eval('GEO')
+check('geo: where each glass, picture and tile is, is written too', 'glass 1: left 6.0' in geo and 'picture of action 1: left 7.0 bottom 4.0 wide 28.0' in geo
+      and 'tile of slot 1: left 3.0' in geo and 'glass 4: left 120.0' in geo, geo)
+check('geo: one that can\'t be asked costs only its own line', 'tile of slot 2' not in geo and 'tile of slot 3: left 79.0' in geo and 'glass 2: left 44.0' in geo)
+check('geo: the later reading is kept beside the first, not over it', lua.eval('NOLATER') is True and lua.eval('KEPT') is True and lua.eval('LATER') == geo)
 
 # ── 11. Everything above, in the other look ─────────────────────────────────
 if LOOK == 'plain' and 'TOTEM_LOOK' not in os.environ:

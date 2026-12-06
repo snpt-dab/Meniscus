@@ -2597,9 +2597,26 @@ do -- SELF BUFF IN A FIGHT
 
     -- As a fight begins (before the game locks the buttons). withPill: the
     -- weapon enchant's pill is set up for this fight too. The first pill
-    -- takes the usual pill's place, the others stand to its right in the
-    -- class's order, the enchant's last: which of them will be needed
+    -- takes the usual pill's place, the others stand over it in the
+    -- class's order, the enchant's on top: which of them will be needed
     -- can't be known, and nothing can be moved once the fight is on.
+    -- (0.1.852, seen with a screenshot: "it's in an odd place in combat".
+    -- Until then the others stood to the RIGHT of the first: off the
+    -- character panel, across the action bar and into the orb. One over
+    -- another they stay on the panel's middle; the party above makes room
+    -- by QB.FightRows. A pill whose lower neighbour is not needed stands a
+    -- row up with nothing under it: that can't be helped without moving it.)
+    QB.ROW_STEP = H + 9
+    -- How many pills can stand one over another in a fight: each self
+    -- buff's, and the weapon enchant's.
+    function QB.FightRows()
+        local n = #eligible()
+        local _, cls = UnitClass("player")
+        for _, bf in ipairs(CLASS_BUFFS[cls] or {}) do
+            if bf.imbue and not skipped(bf.name) and bestSpell(bf) then n = n + 1 break end
+        end
+        return n
+    end
     function QB.SelfArm(withPill)
         if InCombatLockdown() then return false end
         local list = eligible()
@@ -2612,21 +2629,18 @@ do -- SELF BUFF IN A FIGHT
         if QB.Place then pcall(QB.Place) end -- (where the pill sits now)
         if btn then p, rel, rp, x, y = btn:GetPoint(1) end
         if not (p and rel) or secret(x) or secret(y) then p, rel, rp, x, y = "BOTTOM", UIParent, "BOTTOM", 0, 110 end
-        local right, any
+        local rows, any = 0, nil
         for _, e in ipairs(list) do
             pcall(learn, e[1]) -- (what is on you as the fight begins, while it can be read)
             local P = pillFor(e[1])
             if P.ready(e[1], e[2], e[3]) then
-                local mid = right and (right + 8 + P.W / 2) or x
-                P.arm(e[1], e[2], e[3], rel, rp, mid, y)
-                right, any = mid + P.W / 2, true
+                P.arm(e[1], e[2], e[3], rel, rp, x, y + rows * QB.ROW_STEP)
+                rows, any = rows + 1, true
             end
         end
-        if withPill and btn and right then
-            local bw = btn:GetWidth()
-            if type(bw) ~= "number" or secret(bw) then bw = 200 end
+        if withPill and btn and rows > 0 then
             btn:ClearAllPoints()
-            btn:SetPoint(p, rel, rp, right + 8 + bw / 2, y)
+            btn:SetPoint(p, rel, rp, x, y + rows * QB.ROW_STEP)
         end
         return any or false
     end

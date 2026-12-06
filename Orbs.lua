@@ -1590,6 +1590,7 @@ local MOTE_ALPHA = { { 0.00, 0 }, { 0.05, 0.3 }, { 1.00, 1 } }
 local NOT_FULL = { { 0.00, 1 }, { 0.978, 1 }, { 0.985, 0 }, { 1.00, 0 } }
 local MAX_MOTES = 16
 local PRISM = { { 1.00, 0.35, 0.45 }, { 0.40, 1.00, 0.55 }, { 0.45, 0.60, 1.00 } }
+local MANA_PRISM = PRISM -- (the name the class's block below knows it by)
 local BURST_SPARKS = 22
 
 -- Pastel color from a hue (0..1 around the wheel).
@@ -1616,9 +1617,9 @@ end
 -- pulled PART of the way to the class's light, so a priest's wisps run
 -- from gold through pale rose and green-gold instead of round the whole
 -- wheel. Tinted: the eddies that turn in the liquid, the wisps a cast
--- sends up, and the colour left in the flash. Not the motes: those stay
--- the mana's own blue-white. (The slow light patterns, the caustics, were
--- left blue too until 0.1.850: see HOW STRONGLY below.)
+-- sends up, and the colour left in the flash. (The motes were left the
+-- mana's own blue-white until 0.1.852; the slow light patterns, the
+-- caustics, are blue: see HOW STRONGLY below.)
 -- All of it is light ADDED to the liquid, so nothing can be made darker:
 -- the warlock's "blackish" is a deep violet shown a little dimmer (the
 -- fourth number). A class not listed (none with mana is left out that I
@@ -1635,34 +1636,38 @@ local MANA_TINT = {
     eddy = 0.55, wisp = 0.60, flash = 0.35,
 }
 Orbs.MANA_TINT = MANA_TINT
--- HOW STRONGLY (0.1.850). The player, some days into 0.1.839: "let's make
--- the mana orb swirl class color less subtle. right now i can't even see
--- it." Two reasons it could not be seen, both found by reading:
---   * only the eddies (one every six to twelve seconds, faint) and a
---     cast's wisps took the colour, never the slow patterns that are
---     always there;
---   * every swirl is light ADDED to a blue liquid, and a pale gold added
---     to blue comes out as a paler blue, not as gold.
--- So there are levels now (settings: a dropdown; db.classMana = false,
--- "subtle", "clear", "strong"; true or nothing = "clear"):
---   subtle   0.1.839 to the number
---   clear    the slow patterns lean part of the way to the class's colour
---            (swirl) and are brighter (lift); eddies and wisps go most of
---            the way and are a little brighter (gain); and there
---            are THREADS: one more slow pattern in the class's colour made
---            deeper, drawn OVER the liquid instead of added to it, so gold
---            stays gold on blue and a warlock's violet can at last be
---            darker than the mana (thread: how solid at its thickest)
---   strong   farther in every one of those, the threads nearly half solid
+-- HOW STRONGLY, AND WHAT CARRIES IT (0.1.852). Two tries at making the
+-- colour seen went the wrong way: 0.1.850 leaned the slow light patterns to
+-- the class's colour and drew "threads" of it over the liquid, 0.1.851
+-- halved that. The player, having seen both: "i feel like the colored
+-- 'mist' may not be the right way to go with this. let's revert that back
+-- to how it was, and instead use the little bright light motes and make
+-- those a bright and saturated color, the same colors you proposed for the
+-- mist, and then there's the periodic swirl that happens, let's color that
+-- as well. the colored mist is coming off as odd." So:
+--   * the slow patterns are the mana's own blue again and the threads are
+--     gone; a cast's wisps and flash are pulled as far as in 0.1.839, at
+--     every level;
+--   * the MOTES carry the class. Light ADDED to a blue liquid comes out
+--     white, whatever its colour, so each mote's middle dot is drawn OVER
+--     the liquid in the class's colour made bright (ManaBright): gold stays
+--     gold. Its two outer dots are added light of the same colour: the
+--     glow, and what splits off as it twinkles;
+--   * the EDDY (the swirl that turns up every six to twelve seconds) is
+--     pulled to that bright colour too, and shown stronger.
+-- db.classMana = false, "subtle", "clear", "strong" (true or nothing =
+-- "clear"); a dropdown in the settings.
+--   eddy   how far an eddy's colours are pulled to the bright colour
+--   gain   an eddy's strength, times this
+--   mote   how far a mote's outer dots are pulled to it
+--   core   the middle dot, drawn over the liquid: the mote's strength times
+--          this (0: no such dot, added light only)
+--   glow   the outer dots' strength, times this
+--   big    a mote's size, times this
 local MANA_LEVEL = {
-    subtle = { eddy = MANA_TINT.eddy, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, swirl = 0, lift = 1, gain = 1, thread = 0 },
-    -- (0.1.851, the player on 0.1.850's "clear": "let's settle somewhere
-    -- between where we are now with the orb, and where we were, now it's
-    -- too obnoxious". So "clear" is the midpoint of "subtle" and what it
-    -- was, in every number; what it was is now "strong"; 0.1.850's
-    -- "strong" (all the way, threads 0.75) is gone.)
-    clear  = { eddy = 0.70, wisp = 0.72, flash = 0.48, swirl = 0.35, lift = 1.15, gain = 1.25, thread = 0.22 },
-    strong = { eddy = 0.85, wisp = 0.85, flash = 0.60, swirl = 0.70, lift = 1.3, gain = 1.5, thread = 0.45 },
+    subtle = { eddy = 0.55, gain = 1.0, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 0.6, core = 0, glow = 1.0, big = 1.0 },
+    clear  = { eddy = 0.85, gain = 1.3, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 2.2, glow = 1.3, big = 1.25 },
+    strong = { eddy = 1.00, gain = 1.7, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 3.0, glow = 1.8, big = 1.5 },
 }
 Orbs.MANA_LEVEL = MANA_LEVEL
 function Orbs.ManaLevelKey()
@@ -1683,24 +1688,41 @@ function Orbs.ManaTint()
     local t = Orbs.manaClass and MANA_TINT[Orbs.manaClass]
     return type(t) == "table" and t or nil, MANA_LEVEL[key]
 end
--- A slow light pattern's colour and strength: its own, or pulled to the
--- class's light and lifted.
-function Orbs.ManaSwirl(r, g, b, a, tint, lv)
-    if not tint or not lv or lv.swirl <= 0 then return r, g, b, a end
-    local R, G, B, dim = Orbs.TintMix(r, g, b, tint, lv.swirl)
-    return R, G, B, a * lv.lift * dim
+-- The class's colour made BRIGHT AND SATURATED: each part pushed 1.8 times
+-- as far from the colour's own grey, then the whole brought up until its
+-- strongest part is full. Never dimmed (the warlock's is a full violet
+-- here: these are points of light). Worked out once per class and kept on
+-- the colour's own table; nil where there is no colour.
+function Orbs.ManaBright(tint)
+    if type(tint) ~= "table" then return nil end
+    local s = tint.bright
+    if not s then
+        local m = (tint[1] + tint[2] + tint[3]) / 3
+        local r = math.min(1, math.max(0, m + (tint[1] - m) * 1.8))
+        local g = math.min(1, math.max(0, m + (tint[2] - m) * 1.8))
+        local b = math.min(1, math.max(0, m + (tint[3] - m) * 1.8))
+        local top = math.max(r, g, b, 0.001)
+        s = { r / top, g / top, b / top }
+        tint.bright = s
+    end
+    return s
 end
--- The threads: the class's colour made deeper (each part pushed away from
--- the colour's own grey; a class shown dimmer is made darker, which a
--- layer drawn over the liquid can be), and how solid (none at "subtle").
--- breathe is the slow patterns' own swell, k how full the orb is.
-function Orbs.ManaThread(tint, lv, breathe, k)
-    if not tint or not lv or lv.thread <= 0 then return 1, 1, 1, 0 end
-    local m, d = (tint[1] + tint[2] + tint[3]) / 3, tint[4] or 1
-    local r = math.min(1, math.max(0, m + (tint[1] - m) * 1.8)) * d
-    local g = math.min(1, math.max(0, m + (tint[2] - m) * 1.8)) * d
-    local b = math.min(1, math.max(0, m + (tint[3] - m) * 1.8)) * d
-    return r, g, b, lv.thread * (0.6 + 0.4 * (k or 0)) * math.min(1, 1.85 - (breathe or 1))
+-- How dot c (1 to 3; 2 is the middle one) of a mote is drawn: the way it is
+-- laid on the liquid, and its colour. No colour: the prism's own three,
+-- added, as the motes have always been.
+function Orbs.ManaMote(c, tint, lv)
+    local p = MANA_PRISM[c]
+    local s = lv and Orbs.ManaBright(tint)
+    if not s then return "ADD", p[1], p[2], p[3] end
+    if c == 2 and lv.core > 0 then return "BLEND", s[1], s[2], s[3] end
+    local r, g, b = Orbs.TintMix(p[1], p[2], p[3], s, lv.mote)
+    return "ADD", r, g, b
+end
+-- ... and how strong, from the mote's own strength a.
+function Orbs.ManaMoteAlpha(c, a, tint, lv)
+    if not tint or not lv then return a end
+    if c == 2 and lv.core > 0 then return math.min(1, a * lv.core) end
+    return math.min(1, a * lv.glow)
 end
 -- A colour pulled k of the way to that light; the fourth value is how
 -- bright to show it (1, or the class's own dimming).
@@ -1740,10 +1762,6 @@ local function buildMana(f)
     end
     M.c1 = caustic(1, 0.55, 0.78, 1.00)
     M.c2 = caustic(2, 0.62, 0.88, 1.00)
-    -- (0.1.850) The class's threads: drawn OVER the liquid, not added.
-    M.c3 = caustic(3, 1, 1, 1)
-    M.c3:SetBlendMode("BLEND")
-    M.c3:SetVertexColor(1, 1, 1, 0)
 
     -- Mana regen on the value pill under the orb:
     --   cast that costs mana -> the pill's color fades and it fills again
@@ -1989,9 +2007,10 @@ local function buildMana(f)
 
     M.moteHolder = CreateFrame("Frame", nil, clip)
     M.moteHolder:SetAllPoints(f.bar)
-    M.motes, M.pool = {}, {}
+    M.motes, M.pool, M.allMotes = {}, {}, {}
     for _ = 1, MAX_MOTES do
         local m = { dots = {} }
+        M.allMotes[#M.allMotes + 1] = m
         for c = 1, 3 do
             local t = M.moteHolder:CreateTexture(nil, "ARTWORK", nil, 4)
             t:SetTexture(SPOT)
@@ -2032,6 +2051,22 @@ local function buildMana(f)
         local k = self.secret and 0.8 or self.k
         local tint, lv = Orbs.ManaTint()
         local gain = tint and lv.gain or 1
+        local big = tint and lv.big or 1
+        local bright = Orbs.ManaBright(tint)
+        -- (the motes are dressed again only when the colour or the level changes)
+        if tint ~= self.moteTint or lv ~= self.moteLv then
+            self.moteTint, self.moteLv = tint, lv
+            for mi = 1, #self.allMotes do
+                local dots = self.allMotes[mi].dots
+                for c = 1, 3 do
+                    local blend, r, g, b = Orbs.ManaMote(c, tint, lv)
+                    dots[c]:SetBlendMode(blend)
+                    dots[c]:SetVertexColor(r, g, b)
+                    -- (the dot drawn over the liquid lies under the added light)
+                    dots[c]:SetDrawLayer("ARTWORK", blend == "BLEND" and 4 or 5)
+                end
+            end
+        end
 
         -- Caustics: two layers at different scales drifting against each
         -- other, breathing slowly. Faint.
@@ -2049,8 +2084,6 @@ local function buildMana(f)
         local u2, v2 = 0.4 - ct * 0.013 - wob, 0.2 + 0.05 * math.sin(ct * 0.17 + 1)
         self.c1:SetTexCoord(u1, u1 + 0.75, v1, v1 + 0.75)
         self.c2:SetTexCoord(u2, u2 + 0.45, v2, v2 + 0.45)
-        local u3, v3 = 0.2 + 0.06 * math.sin(ct * 0.13 + 2) - wob, 0.6 - ct * 0.022
-        self.c3:SetTexCoord(u3, u3 + 0.6, v3, v3 + 0.6)
         local breathe = 0.85 + 0.15 * math.sin(t * 0.7)
         -- (Vertex alpha: a plain SetAlpha on the swirl texture didn't take.)
         -- Pill: five-second fill, then hold and pulse while regenerating,
@@ -2107,9 +2140,8 @@ local function buildMana(f)
             end
         end
 
-        self.c1:SetVertexColor(Orbs.ManaSwirl(0.55, 0.78, 1.00, (0.10 + 0.08 * k) * breathe + 0.12 * surge, tint, lv))
-        self.c2:SetVertexColor(Orbs.ManaSwirl(0.62, 0.88, 1.00, (0.08 + 0.08 * k) * (1.85 - breathe) + 0.10 * surge, tint, lv))
-        self.c3:SetVertexColor(Orbs.ManaThread(tint, lv, breathe, k))
+        self.c1:SetVertexColor(0.55, 0.78, 1.00, (0.10 + 0.08 * k) * breathe + 0.12 * surge)
+        self.c2:SetVertexColor(0.62, 0.88, 1.00, (0.08 + 0.08 * k) * (1.85 - breathe) + 0.10 * surge)
 
         -- Eddies: one every 6-12s, at most two at a time.
         self.eddyT = self.eddyT - dt
@@ -2171,9 +2203,8 @@ local function buildMana(f)
                     elseif i6 == 4 then cr, cg, cb = u, 0, 1
                     else cr, cg, cb = 1, 0, q end
                     cr, cg, cb = 0.35 + 0.65 * cr, 0.35 + 0.65 * cg, 0.35 + 0.65 * cb
-                    local dim
-                    cr, cg, cb, dim = Orbs.TintMix(cr, cg, cb, tint, lv.eddy)
-                    t:SetVertexColor(cr, cg, cb, e.a * env * (l.disc == 1 and 1 or 0.8) * dim * gain)
+                    cr, cg, cb = Orbs.TintMix(cr, cg, cb, bright, lv.eddy)
+                    t:SetVertexColor(cr, cg, cb, e.a * env * (l.disc == 1 and 1 or 0.8) * gain)
                 end
                 ei = ei + 1
             end
@@ -2228,7 +2259,7 @@ local function buildMana(f)
                         local dim
                         sp.r, sp.g, sp.b = hueRGB(self.burnHue + math.random())
                         sp.r, sp.g, sp.b, dim = Orbs.TintMix(sp.r, sp.g, sp.b, tint, lv.wisp)
-                        sp.a = (0.08 + 0.06 * self.burnS) * dim * gain
+                        sp.a = (0.08 + 0.06 * self.burnS) * dim
                         sp.tex:SetVertexColor(sp.r, sp.g, sp.b, 0)
                         sp.tex:Show()
                         table.insert(self.bSparks, sp)
@@ -2324,13 +2355,13 @@ local function buildMana(f)
                     local st = math.min(4, sp2 * 0.03)
                     ox, oy = ox + m.ix / sp2 * st, oy + m.iy / sp2 * st
                 end
-                local size = m.s * (1 + 0.25 * spark)
+                local size = m.s * (1 + 0.25 * spark) * big
                 local a = m.a * env * (0.75 + 0.25 * tw + 0.35 * spark)
                 for c = 1, 3 do
                     local dot = m.dots[c]
                     local o = c - 2 -- -1, 0, 1
                     dot:SetSize(size, size)
-                    dot:SetAlpha(a)
+                    dot:SetAlpha(Orbs.ManaMoteAlpha(c, a, tint, lv))
                     dot:SetPoint("CENTER", f.bar, "CENTER", m.x + ox * o, m.y + oy * o)
                 end
                 i = i + 1
