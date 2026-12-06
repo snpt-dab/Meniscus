@@ -2421,6 +2421,52 @@ function UF:CreateLeaderMarks()
     pcall(look)
 end
 
+-- ── The focus frame's mark (0.1.857) ──────────────────────────────────────
+-- Asked for: "a pip icon to the right (3oclock) position of the focus frame
+-- unit portrait with something like an eye or another 'focus'-related
+-- concept, with a tooltip of 'Focused Unit' or similar". The same bubble as
+-- the level badge and the leader's crown, on the portrait's rim at three
+-- o'clock (the focus frame's portrait is at the bar's right end, so that is
+-- its outer side), an eye of our own in it (dist/icons.py, micro_focus).
+-- It is the portrait's child: there whenever the focus frame is. It takes
+-- the mouse being there (for the tooltip) and no clicks, where the game
+-- lets a frame say so.
+function UF:CreateFocusMark()
+    local f = self.focus
+    if not (f and f.avatar) or f.focusMark then return end
+    local D = f.avatar:GetWidth() or 40
+    local d = math.max(12, math.floor(D * 0.34 + 0.5))
+    local m = CreateFrame("Frame", nil, f.avatar)
+    m:SetSize(d, d)
+    m:SetPoint("CENTER", f.avatar, "CENTER", D * 0.5, 0)
+    m:SetFrameLevel(f.avatar:GetFrameLevel() + 12)
+    local ring = m:CreateTexture(nil, "BACKGROUND", nil, 0)
+    ring:SetAllPoints()
+    ring:SetColorTexture(unpack(T.border))
+    ring:AddMaskTexture(newMask(m, d))
+    local fill = m:CreateTexture(nil, "BACKGROUND", nil, 1)
+    fill:SetPoint("CENTER")
+    fill:SetSize(d - 3, d - 3)
+    fill:SetColorTexture(0.17, 0.17, 0.19, 1)
+    fill:AddMaskTexture(newMask(m, d - 3))
+    local t = m:CreateTexture(nil, "OVERLAY")
+    t:SetPoint("CENTER", 0, 0)
+    t:SetSize(d - 4, d - 4)
+    t:SetTexture(MEDIA .. "micro_focus.tga")
+    t:SetVertexColor(T.accent[1], T.accent[2], T.accent[3], 1)
+    m.icon = t
+    m:EnableMouse(true)
+    if m.SetMouseClickEnabled then pcall(m.SetMouseClickEnabled, m, false) end
+    m:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Focused unit", 1, 1, 1)
+        GameTooltip:AddLine("The one you have set as your focus.", 0.6, 0.6, 0.65)
+        GameTooltip:Show()
+    end)
+    m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.focusMark = m
+end
+
 function UF:CreateRestIndicator()
     local av = self.player.avatar
     local holder = CreateFrame("Frame", nil, av)
@@ -2882,6 +2928,7 @@ function UF:OnInit(db)
     end
     pcall(self.CreateRestIndicator, self)
     pcall(self.CreateLeaderMarks, self)
+    pcall(self.CreateFocusMark, self)
 
     -- Target-of-target under the target frame, pet under the player frame
     -- (both tiny pills that follow their parent frame).

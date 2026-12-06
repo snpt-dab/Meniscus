@@ -530,6 +530,10 @@ local STAT_MARK = {
     ITEM_MOD_SPIRIT_SHORT = { "stat_spi", 0.72, 0.58, 1.00 },
     RESISTANCE0_NAME = { "stat_defense", 0.78, 0.80, 0.86 },
     ITEM_MOD_DAMAGE_PER_SECOND_SHORT = { "stat_melee", 0.86, 0.86, 0.90 },
+    -- (0.1.857, seen in a comparison: "+16 Attack Power" in words alone.
+    -- Two crossed swords; ranged attack power is the bow. One red for both.)
+    ITEM_MOD_ATTACK_POWER_SHORT = { "stat_ap", 0.95, 0.33, 0.36 },
+    ITEM_MOD_RANGED_ATTACK_POWER_SHORT = { "stat_ranged", 0.95, 0.33, 0.36 },
     ITEM_MOD_SPELL_POWER_SHORT = { "stat_spell", 0.70, 0.80, 1.00 },
     RESISTANCE2_NAME = { "stat_fire", SC[4][1], SC[4][2], SC[4][3] },
     RESISTANCE3_NAME = { "stat_nature", SC[8][1], SC[8][2], SC[8][3] },
@@ -692,7 +696,9 @@ function ns.StatMarkByName(name, size, dy)
         -- (Their plain English names too, should a global be missing.)
         for word, key in pairs({ strength = "ITEM_MOD_STRENGTH_SHORT", agility = "ITEM_MOD_AGILITY_SHORT",
                                  stamina = "ITEM_MOD_STAMINA_SHORT", intellect = "ITEM_MOD_INTELLECT_SHORT",
-                                 spirit = "ITEM_MOD_SPIRIT_SHORT", armor = "RESISTANCE0_NAME" }) do
+                                 spirit = "ITEM_MOD_SPIRIT_SHORT", armor = "RESISTANCE0_NAME",
+                                 ["attack power"] = "ITEM_MOD_ATTACK_POWER_SHORT",
+                                 ["ranged attack power"] = "ITEM_MOD_RANGED_ATTACK_POWER_SHORT" }) do
             if not markByName[word] and STAT_MARK[key] then markByName[word] = key end
         end
         for key, word in pairs(STAT_WORDS) do

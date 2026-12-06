@@ -68,6 +68,33 @@ function ns.BankBagFirst()
     local off = _G.ITEM_INVENTORY_BANK_BAG_OFFSET
     return (type(off) == "number" and off or ns.BagLast()) + 1
 end
+-- (0.1.857) THE BANK'S OWN SLOTS, AND A BANK KEPT IN TABS. Seen in the
+-- Roster's bank view: a first "bag" of 32 empty slots, then a crate named
+-- "Character Bank Tab Bag (DNT)" holding everything. READ in the game's own
+-- bag numbers (BagIndexConstantsDocumentation.lua): on this game -1 is the
+-- KEYRING (those 32 slots), there is no bank container of the old kind,
+-- and the bank is tabs: containers 6 to 14 (CharacterBankTab_1..9), which
+-- are also the numbers the old "bank bag" walk went by. So the keyring was
+-- taken for the bank's own slots, and every tab was counted twice (once by
+-- its number, once as a tab): each character's saved bank counts were
+-- double. One answer for everybody:
+function ns.BankOwn()     -- the bank's own container, or nil where the game has none
+    local b, idx = _G.BANK_CONTAINER, Enum and Enum.BagIndex
+    if type(b) ~= "number" then b = idx and idx.Bank end
+    if type(b) ~= "number" then b = -1 end
+    if idx and idx.Keyring == b then return nil end
+    return b
+end
+function ns.BankInTabs()  -- this game keeps a character's bank in tabs
+    return (C_Bank and type(C_Bank.FetchPurchasedBankTabData) == "function"
+        and Enum and Enum.BankType and Enum.BankType.Character ~= nil) and true or false
+end
+function ns.BankTabs()    -- the tabs bought (the game's own list: ID, name, icon), or nil
+    if not ns.BankInTabs() then return nil end
+    local ok, tabs = pcall(C_Bank.FetchPurchasedBankTabData, Enum.BankType.Character)
+    if ok and type(tabs) == "table" and #tabs > 0 then return tabs end
+    return nil
+end
 -- ── end of bag numbers
 local function liveRealm()
     local ok, r = pcall(GetRealmName)

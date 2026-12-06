@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [857] = {
+        "Fixed: the Roster's bank view began with 32 empty slots (they were the keyring's) and showed the bank's tab as a crate. It shows the bank's tabs now, each under its own name once you have visited a banker, with a place for each tab still to buy.",
+        "How many of an item a character holds in the bank was counted twice. Put right as you log in.",
+        "New: attack power has an emblem of its own in comparisons (two crossed swords); ranged attack power has the bow.",
+        "New: an eye on the right of the focus frame's portrait marks your focus. Point at it and it says so.",
+    },
     [855] = {
         "New: Meniscus can turn raw mouse input on at every login, for a game that forgets it. Settings, General, Mouse, or /men rawmouse on. Off unless you switch it on.",
         "Fixed: the game's own professions window opening in a fight (from the menu's button) raised \"interface action blocked\" messages.",

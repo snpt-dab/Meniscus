@@ -3214,16 +3214,30 @@ do
     local function layout(who, where)
         local inv = invOf(who)
         local lay = inv and inv[where == "bank" and "blay" or "lay"]
-        if type(lay) ~= "table" or type(lay[0]) ~= "string" then return nil end
+        if type(lay) ~= "table" then return nil end
+        -- (0.1.857) A bank kept in tabs: no slots of its own, a place for
+        -- each tab, each under its own name and picture (Extras.lua).
+        local tabbed = where == "bank" and plain(lay.tabs) and true or false
+        if not tabbed and type(lay[0]) ~= "string" then return nil end
         local totals = type(inv[where]) == "table" and inv[where] or nil
         local out = { n = plain(lay.n) and lay.n or 0, bought = plain(lay.bought) and lay.bought or nil,
                       bags = {}, slots = {}, free = 0, plain = 0 }
-        for bag = 0, out.n do
+        if tabbed then
+            out.tabbed, out.n, out.bought = true, lay.tabs, nil
+            out.max = plain(lay.max) and lay.max > lay.tabs and lay.max or lay.tabs
+        end
+        for bag = tabbed and 1 or 0, out.n do
             local item, size, family, rest
             if type(lay[bag]) == "string" then item, size, family, rest = lay[bag]:match("^(%d+);(%d+);(%-?%d+);(.*)$") end
             size = tonumber(size)
             if size and size > 0 then
                 local b = { item = tonumber(item) or 0, size = size, family = tonumber(family) or 0, free = 0 }
+                if tabbed then
+                    local name, icon = lay["name" .. bag], lay["icon" .. bag]
+                    b.item, b.tab = 0, true
+                    b.name = type(name) == "string" and name or nil
+                    b.icon = (plain(icon) or type(icon) == "string") and icon or nil
+                end
                 b.special = b.family ~= 0
                 out.bags[bag] = b
                 local i = 0
@@ -3331,19 +3345,25 @@ do
         V.hotBag = nil
         if not lay then return end
         local bank = part == "bank"
+        local tabbed = lay.tabbed and true or false
         for i, t in ipairs(V.bagTiles) do
-            local k = i - 1 -- (the first place is the backpack, or the bank's own slots)
+            -- (the first place is the backpack, or the bank's own slots; a
+            -- bank in tabs has none of its own: its first place is tab 1)
+            local k = tabbed and i or i - 1
             t.k = k
-            if k > lay.n then
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", V.bagRow, "TOPLEFT", (i - 1) * 25 + ((i > 1 and not tabbed) and 5 or 0), 0)
+            if k > (tabbed and lay.max or lay.n) then
                 t.d = nil
                 t:Hide()
             else
                 local b = lay.bags[k]
-                local unbought = bank and k > 0 and not b and lay.bought ~= nil and k > lay.bought
-                t.d = { bag = b, note = unbought and "Not bought" or "No bag",
-                        title = k == 0 and (bank and "Bank" or "Backpack") or ((bank and "Bank bag slot " or "Bag slot ") .. k) }
+                local unbought = (tabbed and not b) or (bank and k > 0 and not b and lay.bought ~= nil and k > lay.bought)
+                local title = k == 0 and (bank and "Bank" or "Backpack") or ((bank and "Bank bag slot " or "Bag slot ") .. k)
+                if tabbed then title = b and b.name or ("Bank tab " .. k) end
+                t.d = { bag = b, note = unbought and "Not bought" or "No bag", title = title }
                 if b then
-                    local tex
+                    local tex = b.icon
                     if b.item > 0 and C_Item and C_Item.GetItemInfoInstant then
                         local _, _, _, _, x = call(C_Item.GetItemInfoInstant, b.item)
                         tex = x

@@ -302,24 +302,32 @@ local function scanBags()
     for bag = 0, last do scanBag(rec.bags, bag) end
 end
 
+-- ── The bank, each container once (0.1.857) ───────────────────────────────
+-- (See Core.lua, "the bank's own slots, and a bank kept in tabs": the
+-- keyring was counted as the bank's, and every tab twice.)
+local seenBag = {}
+local function bankOnce(t, bag)
+    if not num(bag) or seenBag[bag] then return end
+    seenBag[bag] = true
+    scanBag(t, bag)
+end
 local function scanBank()
     local rec = invRecord()
     if not rec then return end
     wipe(rec.bank)
-    scanBag(rec.bank, _G.BANK_CONTAINER or -1)
+    wipe(seenBag)
+    bankOnce(rec.bank, ns.BankOwn())
     local first = ns.BankBagFirst() -- (0.1.826: bag 5 was counted as the bank's; it is one you carry)
-    for bag = first, first + (_G.NUM_BANKBAGSLOTS or 7) - 1 do scanBag(rec.bank, bag) end
-    -- Bank tabs, on clients that have them.
-    local CB, bt = C_Bank, Enum and Enum.BankType and Enum.BankType.Character
-    if CB and CB.FetchPurchasedBankTabData and bt then
-        local tabs = call(CB.FetchPurchasedBankTabData, bt)
-        if type(tabs) == "table" then
-            for _, tab in ipairs(tabs) do
-                if type(tab) == "table" and num(tab.ID) then scanBag(rec.bank, tab.ID) end
-            end
+    for bag = first, first + (_G.NUM_BANKBAGSLOTS or 7) - 1 do bankOnce(rec.bank, bag) end
+    local tabs = ns.BankTabs()
+    if tabs then
+        for _, tab in ipairs(tabs) do
+            if type(tab) == "table" then bankOnce(rec.bank, tab.ID) end
         end
     end
 end
+EX.ScanBank = scanBank -- (the test)
+-- ── end of the bank, each container once ──────────────────────────────────
 
 -- ── Where each thing lies (0.1.817) ───────────────────────────────────────
 -- Asked for with a screenshot of the Roster's bag grid (what a character
@@ -337,8 +345,14 @@ end
 -- made (the count through one reused item place, where the game has
 -- those). Nothing is written while the backpack reads no slots: a
 -- character on its way out of the game reads empty (CLAUDE.md, "A
--- character's figures across a logout"). A bank kept in tabs is not laid
--- out (its own slots read none), and the Roster then shows the counts.
+-- character's figures across a logout").
+-- A BANK KEPT IN TABS (0.1.857; this game's): rec.blay then has
+--   tabs = how many tabs are bought, max = how many the game sells,
+--   [1..tabs] a line each (its "bag's own item" 0), and beside them
+--   name1.. / icon1.. as the game names and pictures each tab.
+-- No [0]: such a bank has no slots of its own. Records written before
+-- 0.1.857 held the keyring as [0] and the tabs as bags, and the counts
+-- beside them double: `LAY.mend` puts those right once, from the layout.
 local LAY = {}
 do
     local parts, place = {}, nil
@@ -402,8 +416,32 @@ do
         return true
     end
     function LAY.bank(rec)
+        local tabs = ns.BankTabs and ns.BankTabs()
+        if tabs then
+            -- (nothing is written while no tab reads a slot: the bank is shut)
+            local open = false
+            for _, tab in ipairs(tabs) do
+                if type(tab) == "table" and num(tab.ID) and slots(tab.ID) > 0 then open = true break end
+            end
+            if not open then return false end
+            local lay = fresh(rec, "blay")
+            local n = 0
+            for _, tab in ipairs(tabs) do
+                if type(tab) == "table" and num(tab.ID) then
+                    n = n + 1
+                    lay[n] = LAY.line(tab.ID, 0)
+                    if type(tab.name) == "string" and not secret(tab.name) and tab.name ~= "" then lay["name" .. n] = tab.name end
+                    if num(tab.icon) or (type(tab.icon) == "string" and not secret(tab.icon)) then lay["icon" .. n] = tab.icon end
+                end
+            end
+            lay.tabs = n
+            local most = C_Bank.FetchMaxNumBankTabs and call(C_Bank.FetchMaxNumBankTabs, Enum.BankType.Character)
+            lay.max = num(most) and most or nil
+            return true
+        end
         local BANK = _G.BANK_CONTAINER or -1
-        if slots(BANK) <= 0 then return false end
+        if ns.BankOwn then BANK = ns.BankOwn() end
+        if not BANK or slots(BANK) <= 0 then return false end
         local first, n = ns.BankBagFirst(), _G.NUM_BANKBAGSLOTS or 7
         local lay = fresh(rec, "blay")
         lay.n = n
@@ -412,6 +450,44 @@ do
         lay[0] = LAY.line(BANK, 0)
         for i = 1, n do lay[i] = LAY.line(first + i - 1, bagItem(first + i - 1)) end
         return true
+    end
+    -- Records of before 0.1.857 on a game whose bank is in tabs: the
+    -- keyring out of the layout, the tabs as tabs, and the counts made
+    -- again from the layout (they were written by the same look, double).
+    -- Returns how many records were mended.
+    function LAY.mend(db)
+        if not (type(db) == "table" and type(db.inv) == "table" and ns.BankInTabs and ns.BankInTabs()) then return 0 end
+        local mended = 0
+        for _, rec in pairs(db.inv) do
+            local bl = type(rec) == "table" and rec.blay
+            if type(bl) == "table" and bl.tabs == nil and type(bl[0]) == "string" then
+                local last = num(bl.n) and bl.n or 0
+                local counts = type(rec.bank) == "table" and wipe(rec.bank) or {}
+                rec.bank = counts
+                local n = 0
+                for i = 1, last do
+                    local line = bl[i]
+                    bl[i] = nil
+                    if type(line) == "string" then
+                        local size, family, rest = line:match("^%d+;(%d+);(%-?%d+);(.*)$")
+                        if size then
+                            n = n + 1
+                            bl[n] = "0;" .. size .. ";" .. family .. ";" .. rest
+                            for cell in (rest .. ","):gmatch("([^,]*),") do
+                                local id, c = cell:match("^(%d+)x(%d+)$")
+                                id = tonumber(id or cell:match("^(%d+)$"))
+                                if id then counts[id] = (counts[id] or 0) + (tonumber(c) or 1) end
+                            end
+                        end
+                    end
+                end
+                bl[0], bl.n, bl.bought = nil, nil, nil
+                bl.tabs = n
+                mended = mended + 1
+            end
+        end
+        if mended > 0 then db.bankmend = (num(db.bankmend) and db.bankmend or 0) + mended end
+        return mended
     end
     function LAY.scan(bank)
         local rec = invRecord()
@@ -451,6 +527,7 @@ end
 
 local function buildOwned()
     local bankOpen, dirty = false, false
+    pcall(LAY.mend, MinimalUIDB) -- (records of before 0.1.857; counted in MinimalUIDB.bankmend)
     local f = CreateFrame("Frame")
     for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
                          "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED" }) do

@@ -655,6 +655,120 @@ check('a line that can\'t be read is a missing bag, a line cut short is empty fr
       lua.eval('OKL') is True and len(sl) == 28 and sl[16] == '765x3' and sl[17] == '-' and lua.eval('bagrow()') == '16 | No bag | No bag | 12* | No bag',
       (lua.eval('tostring(ERRL)'), len(sl), lua.eval('bagrow()')))
 
+# ── A bank kept in tabs (0.1.857) ───────────────────────────────────────────
+# Seen in game: the Roster's bank began with 32 empty slots (the keyring,
+# which is container -1 on this game) and showed the one tab as a bag named
+# "Character Bank Tab Bag (DNT)"; and the saved counts were double, each tab
+# having been read once by its number and once as a tab.
+SCAN = (EXTRAS[EXTRAS.index('local function scanBag(t, bag)'):EXTRAS.index('-- The same walk, for which items')]
+        + EXTRAS[EXTRAS.index('-- ── The bank, each container once'):EXTRAS.index('-- ── end of the bank, each container once')])
+lua.execute(r"""
+Enum = { BagIndex = { Keyring = -1 }, BankType = { Character = 7 } }
+BANK_CONTAINER = nil
+TABS = { { ID = 6, name = "Bank Tab 1", icon = 133633 }, { ID = 7, name = "Ore", icon = 134000 } }
+C_Bank = { FetchPurchasedBankTabData = function(t)
+             if t ~= 7 then return nil end
+             local o = {} for i, v in ipairs(TABS) do o[i] = v end return o
+           end,
+           FetchMaxNumBankTabs = function() return 5 end }
+BAGS[-1] = { size = 32, item = 0, family = 0, slots = { [1] = { 5020, 1 } } }      -- the keyring, a key in it
+BAGS[5] = nil
+BAGS[6] = { size = 12, item = 242709, family = 0, slots = { [1] = { 2589, 20 }, [2] = { 2589, 20 }, [5] = { 765, 3 } } }
+BAGS[7] = { size = 6, item = 242709, family = 0, slots = { [6] = { 4306, 5 } } }
+""")
+lua.globals().SCANSRC = SCAN
+lua.execute('assert(loadstring(SCANSRC, "Extras.lua"))() EX.ScanBank()')
+check('tabs, counted: each tab once (they were double), the keyring not at all',
+      lua.eval('REC.bank[2589]') == 40 and lua.eval('REC.bank[765]') == 3 and lua.eval('REC.bank[4306]') == 5 and lua.eval('REC.bank[5020]') is None,
+      (lua.eval('REC.bank[2589]'), lua.eval('REC.bank[5020]')))
+lua.execute('SAVEN = NUM_BANKBAGSLOTS NUM_BANKBAGSLOTS = 0 EX.ScanBank() NUM_BANKBAGSLOTS = SAVEN')
+check('tabs, counted: the same at a second look, and where no numbered walk reaches the tabs',
+      lua.eval('REC.bank[2589]') == 40 and lua.eval('REC.bank[4306]') == 5, lua.eval('REC.bank[2589]'))
+lua.execute('EX.ScanBank()')
+check('tabs, counted: and at a third', lua.eval('REC.bank[2589]') == 40 and lua.eval('REC.bank[765]') == 3, lua.eval('REC.bank[2589]'))
+check('tabs, read: a line for each tab, no slots of the bank\'s own, the tab\'s name and picture, how many the game sells',
+      lua.eval('LAY.scan(true)') is True and lua.eval('REC.blay[0]') is None and lua.eval('REC.blay.tabs') == 2
+      and lua.eval('REC.blay[1]') == '0;12;0;2589x20,2589x20,,,765x3,,,,,,,' and lua.eval('REC.blay[2]') == '0;6;0;,,,,,4306x5'
+      and lua.eval('REC.blay.name1') == 'Bank Tab 1' and lua.eval('REC.blay.icon2') == 134000 and lua.eval('REC.blay.max') == 5
+      and lua.eval('REC.blay.n') is None and lua.eval('REC.blay.bought') is None, (lua.eval('REC.blay[0]'), lua.eval('REC.blay[1]'), lua.eval('REC.blay.tabs')))
+lua.execute('S6, S7 = BAGS[6], BAGS[7] BAGS[6], BAGS[7] = nil, nil SHUT = LAY.scan(true) BAGS[6], BAGS[7] = S6, S7')
+check('tabs, read: with the bank shut nothing is written', lua.eval('SHUT') is False and lua.eval('REC.blay[1]') is not None and lua.eval('REC.blay.tabs') == 2)
+lua.execute("""
+for i, t in ipairs(VV.bagTiles) do t.SetPoint = function(self, p, rel, rp, x, y) self.x = x end end
+clickCard("Bea") VV.partPills.bank.click()
+""")
+bk = list(lua.eval('slots()').values())
+check('tabs, shown: a place for each tab bought and each still to buy, and no bank bag before them',
+      lua.eval('bagrow()') == '12 | 6 | Not bought | Not bought | Not bought' and lua.eval('VV.free.text') == '14 of 18 free',
+      (lua.eval('bagrow()'), lua.eval('VV.free.text')))
+check('tabs, shown: the grid is the tabs end to end, starting with what is in the first (no 32 empty slots in front)',
+      (len(bk) == 18 or lua.eval('VV.thumb.shown')) and bk[:5] == ['2589x20', '2589x20', '-', '-', '765x3'], bk[:6])
+check('tabs, shown: a tab under its own name, with how full it is; not the game\'s name for the bag it is kept as',
+      lua.eval('hover(VV.bagTiles[1])') == 'Bank Tab 1 / 9 of 12 slots free' and lua.eval('hover(VV.bagTiles[2])') == 'Ore / 5 of 6 slots free',
+      lua.eval('hover(VV.bagTiles[1])'))
+check('tabs, shown: the tab\'s own picture', lua.eval('VV.bagTiles[1].icon.tex') == 133633 and lua.eval('VV.bagTiles[2].icon.tex') == 134000)
+check('tabs, shown: a tab not bought says so', lua.eval('hover(VV.bagTiles[3])') == 'Bank tab 3 / Not bought', lua.eval('hover(VV.bagTiles[3])'))
+lua.execute('hover(VV.bagTiles[1])')
+check('tabs, shown: a tab under the mouse lights its own slots and no others',
+      lua.eval('VV.tiles[1].ring.c[3]') == 0.9 and lua.eval('VV.tiles[12].ring.c[3]') == 0.9 and lua.eval('VV.tiles[13].ring.c[3]') != 0.9)
+lua.execute('VV.bagTiles[1].scripts.OnLeave(VV.bagTiles[1])')
+check('tabs, shown: the places stand evenly (no gap after the first, which is no backpack)',
+      lua.eval('VV.bagTiles[1].x') == 0 and lua.eval('VV.bagTiles[2].x') == 25 and lua.eval('VV.bagTiles[3].x') == 50, lua.eval('VV.bagTiles[2].x'))
+lua.execute('REC.blay[0] = "0;32;0;5020" .. string.rep(",", 31) VV.partPills.gear.click() VV.partPills.bank.click()')
+bk0 = list(lua.eval('slots()').values())
+check('tabs, shown: a line of own slots left beside the tabs is not shown',
+      bk0[:2] == ['2589x20', '2589x20'] and lua.eval('VV.free.text') == '14 of 18 free' and lua.eval('bagrow()').startswith('12 | 6 |'),
+      (bk0[:2], lua.eval('VV.free.text')))
+lua.execute('REC.blay[0] = nil REC.lay.tabs = 1 VV.partPills.bags.click()')
+check('tabs: the carried bags are never read as tabs', lua.eval('hover(VV.bagTiles[1])').startswith('Backpack'), lua.eval('hover(VV.bagTiles[1])'))
+lua.execute('REC.lay.tabs = nil VV.partPills.gear.click() VV.partPills.bags.click()')
+check('tabs: the carried bags keep their gap after the backpack', lua.eval('VV.bagTiles[1].x') == 0 and lua.eval('VV.bagTiles[2].x') == 30
+      and lua.eval('hover(VV.bagTiles[1])').startswith('Backpack'), lua.eval('VV.bagTiles[2].x'))
+# a record written before 0.1.857: the keyring as the bank's own slots, the tab as a bag, the counts double
+lua.execute("""
+OLD = { bags = {}, bank = { [2589] = 80, [765] = 6, [5020] = 1 },
+        blay = { n = 7, [0] = "0;32;0;5020" .. string.rep(",", 31), [1] = "242709;12;0;2589x20,2589x20,,,765x3,,,,,,," } }
+MinimalUIDB.inv["Old-Realm"] = OLD
+KEEP1 = REC.blay[1]
+MENDED = LAY.mend(MinimalUIDB)
+""")
+check('an old record is mended once: the keyring out, the tab a tab, the counts made again from what lies there',
+      lua.eval('MENDED') == 1 and lua.eval('OLD.blay[0]') is None and lua.eval('OLD.blay.tabs') == 1 and lua.eval('OLD.blay.n') is None
+      and lua.eval('OLD.blay[1]') == '0;12;0;2589x20,2589x20,,,765x3,,,,,,,' and lua.eval('OLD.bank[2589]') == 40
+      and lua.eval('OLD.bank[765]') == 3 and lua.eval('OLD.bank[5020]') is None, (lua.eval('MENDED'), lua.eval('OLD.blay[1]'), lua.eval('OLD.bank[2589]')))
+check('... a record already in tabs is left alone, and a second mending finds nothing', lua.eval('REC.blay[1]') == lua.eval('KEEP1')
+      and lua.eval('REC.bank[2589]') == 40 and lua.eval('LAY.mend(MinimalUIDB)') == 0)
+check('... and the saved record says how many were mended', lua.eval('MinimalUIDB.bankmend') == 1, lua.eval('MinimalUIDB.bankmend'))
+i = EXTRAS.index('local function buildOwned()')
+check('... done as the reading of the bags is set up at login', EXTRAS[i:i + 200].count('pcall(LAY.mend, MinimalUIDB)') == 1)
+lua.execute("""
+SAVEC = C_Bank C_Bank = nil
+OLD2 = { bags = {}, bank = { [2589] = 60 }, blay = { n = 6, [0] = "0;24;0;" .. string.rep(",", 23), [1] = "4498;8;0;2589x20,2589x20,,,,,," } }
+MinimalUIDB.inv["Classic-Realm"] = OLD2
+MENDED2 = LAY.mend(MinimalUIDB)
+C_Bank = SAVEC
+MinimalUIDB.inv["Classic-Realm"] = nil
+""")
+check('... and on a game whose bank is not in tabs nothing is mended', lua.eval('MENDED2') == 0 and lua.eval('OLD2.blay[0]') is not None and lua.eval('OLD2.bank[2589]') == 60)
+lua.execute('SAVET = TABS TABS = {} NONE = LAY.scan(true) TABS = SAVET')
+check('no tab to be read and no bank of the old kind (the keyring is not one): nothing is written',
+      lua.eval('NONE') is False and lua.eval('REC.blay.tabs') == 2)
+# a game that knows of tabs, has sold none, and keeps a bank of the old kind
+lua.execute('''
+SAVET, SAVEK = TABS, Enum.BagIndex.Keyring
+TABS, Enum.BagIndex.Keyring, BANK_CONTAINER = {}, nil, -1
+SAVEB = BAGS[-1]
+BAGS[-1] = { size = 24, item = 0, family = 0, slots = { [2] = { 765, 4 } } }
+CLASSIC = LAY.scan(true)
+C0, CT = REC.blay[0], REC.blay.tabs
+TABS, Enum.BagIndex.Keyring, BANK_CONTAINER, BAGS[-1] = SAVET, SAVEK, nil, SAVEB
+LAY.scan(true)
+''')
+check('no tabs bought on a game with a bank of the old kind: that bank is laid out as before',
+      lua.eval('CLASSIC') is True and (lua.eval('C0') or '').startswith('0;24;0;,765x4,') and lua.eval('CT') is None, (lua.eval('CLASSIC'), lua.eval('C0')))
+check('... and the tabs again afterwards', lua.eval('REC.blay[0]') is None and lua.eval('REC.blay.tabs') == 2)
+lua.execute('MinimalUIDB.inv["Old-Realm"] = nil VV.partPills.gear.click()')
+
 # the rail's panel
 check('the rail: few characters, no scrollbar', not lua.eval('VV.railThumb.shown') and not lua.eval('VV.railTrack.shown'))
 lua.execute("""

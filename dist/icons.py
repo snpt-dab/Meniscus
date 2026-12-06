@@ -333,8 +333,21 @@ def icons():
     # ranged: a bow, its string, an arrow
     I['stat_ranged'] = (Icon().arc(5.6, 12, 8.8, -52, 52, w=2.3).line([(11, 5.1), (11, 18.9)], w=1.7)
                         .line([(5, 12), (19.6, 12)], w=2.0).line([(16.6, 9.2), (19.6, 12), (16.6, 14.8)], w=2.0))
+    # attack power (0.1.857): two crossed swords, the melee sword and its
+    # mirror, each a little shorter so the two guards stay apart
+    ap = Icon()
+    for m in ((lambda x: x), (lambda x: 24 - x)):
+        ap.line([(m(7.6), 16.4), (m(19.0), 5.0)], w=2.2)
+        ap.line([(m(7.1), 12.9), (m(11.1), 16.9)], w=2.0)
+        ap.dot(m(5.6), 18.4, 1.5)
+    I['stat_ap'] = ap
+    # focus (0.1.857): an eye for the focus frame's mark. Solid, the iris cut
+    # out around a pupil: it is drawn at ten pixels, where an outline is lost
+    lens = ([(2.6 + 18.8 * t / 16, 12 - 6.4 * math.sin(math.pi * t / 16)) for t in range(17)]
+            + [(21.4 - 18.8 * t / 16, 12 + 6.4 * math.sin(math.pi * t / 16)) for t in range(1, 16)])
+    I['focus'] = Icon().poly(lens).line(lens, w=1.0, close=True).minus(Icon().ring(12, 12, 3.5, w=2.0))
     # spell: a wand and a spark at its tip
-    I['stat_spell'] = (Icon().line([(5.6, 18.4), (14.2, 9.8)], w=2.6)
+    I['stat_spell'] =(Icon().line([(5.6, 18.4), (14.2, 9.8)], w=2.6)
                        .line([(17.4, 3.8), (17.4, 9.6)], w=1.9).line([(14.5, 6.7), (20.3, 6.7)], w=1.9))
     # defense: a shield
     I['stat_defense'] = Icon().line([(6, 5.2), (18, 5.2), (18, 12), (12, 19), (6, 12)], close=True)

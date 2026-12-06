@@ -76,7 +76,7 @@ ns.GUIDE = {
     } },
     { key = "frames", title = "Frames and cast bars", cards = {
         { "You, your target, your party",
-          "A portrait, a health bar and a power bar each. The level sits in a bubble on the portrait; a crown marks the group's leader, a shield or a plus a tank or a healer.",
+          "A portrait, a health bar and a power bar each. The level sits in a bubble on the portrait; a crown marks the group's leader, a shield or a plus a tank or a healer. An eye on its right marks your focus.",
           icon = "micro_leader", page = "frames" },
         { "Portraits",
           "Players show as a live head; creatures stay flat. The Frames page can switch the live heads off and tune the camera.",
