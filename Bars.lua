@@ -1036,6 +1036,165 @@ function TZ.Tile(sb)
     end
 end
 
+-- THE LAST SECONDS WHERE THE TIME IS HIDDEN (0.1.853; asked for after
+-- 0.1.852: "yes, build it"). On record from the player's session on
+-- 0.1.851: in a fight a totem's times are hidden on this game, so the pulse,
+-- the wash and the flashes above (which count seconds) never run there. The
+-- game can still be made to SHOW it, the way the level and the chip already
+-- are in a fight:
+--   * the time left, hidden, is handed ten times a second (TZ.Tick) to an
+--     unseen status bar whose limits are LOW - 1 and LOW: the game holds a
+--     value between a bar's limits, so the bar stands full while more than
+--     LOW seconds are left and runs empty over the next second;
+--   * a clipping frame lies over that bar's EMPTY part (from the fill's top
+--     edge to the bar's top), and the warning is its child: it wipes in from
+--     the top as the last LOW seconds begin and stays to the end;
+--   * the same again with the totem's LENGTH and the limits SHORT and
+--     SHORT + 1, the clipping frame over the FILLED part: shut for a totem
+--     that lasts under SHORT (its whole life would be a warning), the first
+--     gate's frame inside it;
+--   * the whole stands in a holder whose strength is the time left (a hidden
+--     number may be handed to SetAlpha; the game holds it between none and
+--     whole): no totem, nothing left, unseen.
+-- What is seen through the gates is played by the game too (animation
+-- groups, so nothing of ours counts anything): the red wash breathing, and
+-- every PING seconds a pop of light and a ring running out. They play from
+-- the first look with hidden times until the times are plain again, seen or
+-- not. Both bars reach LATE_R past the orb all round, so a shut gate (one
+-- unit high, at the bar's far edge) is out of the ring's reach.
+-- NOT KNOWN until seen in a fight: all of it. The parts are each in use
+-- already (a hidden value into SetValue and SetAlpha, a clipping frame on a
+-- fill's edge: the orb's own level and veil in a fight, which the player
+-- called fine). `totemdiag` counts "low, in a fight: made / could not be
+-- made / armed / the game would not take the hidden time": READ IT FIRST.
+TZ.LATE_R, TZ.SHORT = 14, TZ.LOW * 1.5
+function TZ.Late(o)
+    local R, lvl = TZ.LATE_R, o:GetFrameLevel() + 9 -- (over the glass, under the chip)
+    local L = CreateFrame("Frame", nil, o)
+    L:SetAllPoints(o)
+    L:SetFrameLevel(lvl)
+    L:SetAlpha(0)
+    L:Hide()
+    local function gate(inside, lo, hi, filled)
+        local bar = CreateFrame("StatusBar", nil, L)
+        bar:SetPoint("TOPLEFT", o, "TOPLEFT", -R, R)
+        bar:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT", R, -R)
+        bar:SetOrientation("VERTICAL")
+        bar:SetStatusBarTexture("Interface/Buttons/WHITE8x8")
+        bar:SetStatusBarColor(1, 1, 1, 0)
+        bar:SetMinMaxValues(lo, hi)
+        bar:SetValue(filled and lo or hi) -- (shut until the game is told otherwise)
+        local fill = bar:GetStatusBarTexture()
+        local clip = CreateFrame("Frame", nil, inside)
+        if filled then
+            clip:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, -1)
+            clip:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+        else
+            clip:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 1)
+            clip:SetPoint("BOTTOMRIGHT", fill, "TOPRIGHT", 0, 0)
+        end
+        clip:SetFrameLevel(lvl)
+        clip:SetClipsChildren(true)
+        return bar, clip
+    end
+    local long, wide = gate(L, TZ.SHORT, TZ.SHORT + 1, true)
+    local gauge, win = gate(wide, TZ.LOW - 1, TZ.LOW, false)
+    L.long, L.gauge, L.wide, L.win, L.groups = long, gauge, wide, win, {}
+    -- (each moving thing is a FRAME with one animation of its strength that
+    -- ends at its strength at rest, so nothing hangs on what a finished or
+    -- waiting animation leaves behind)
+    local function layer(rest)
+        local f = CreateFrame("Frame", nil, win)
+        f:SetAllPoints(o)
+        f:SetFrameLevel(lvl)
+        f:SetAlpha(rest)
+        local g = f:CreateAnimationGroup()
+        L.groups[#L.groups + 1] = g
+        return f, g
+    end
+    local function disc(f, tex, r, g, b, a, grow)
+        local t = f:CreateTexture(nil, "ARTWORK")
+        t:SetPoint("TOPLEFT", o, "TOPLEFT", -grow, grow)
+        t:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT", grow, -grow)
+        t:SetTexture(tex)
+        t:SetBlendMode("ADD")
+        t:SetVertexColor(r, g, b, a)
+        return t
+    end
+    -- The wash, breathing as the plain one does.
+    local pulse, pg = layer(1)
+    L.wash = disc(pulse, TZ.CIRCLE, 1.00, 0.22, 0.18, TZ.ALARM, 0)
+    L.rim = disc(pulse, TZ.RIMTEX, 1.00, 0.42, 0.36, 0.8, 1)
+    pg:SetLooping("BOUNCE")
+    local pa = pg:CreateAnimation("Alpha")
+    pa:SetFromAlpha(1)
+    pa:SetToAlpha(0.25)
+    pa:SetDuration(0.52)
+    pa:SetSmoothing("IN_OUT")
+    -- A pop of light, every PING seconds.
+    local pop, og = layer(0)
+    L.pop = disc(pop, TZ.CIRCLE, 1.00, 0.80, 0.72, 0.9, 0)
+    og:SetLooping("REPEAT")
+    local oa = og:CreateAnimation("Alpha")
+    oa:SetFromAlpha(1)
+    oa:SetToAlpha(0)
+    oa:SetDuration(0.5)
+    oa:SetSmoothing("OUT")
+    oa:SetEndDelay(TZ.PING - 0.5)
+    -- ... and a ring running out from the orb with it.
+    local halo, hg = layer(0)
+    L.halo = disc(halo, TZ.RIMTEX, 1.00, 0.55, 0.45, 1, 1)
+    hg:SetLooping("REPEAT")
+    local ha = hg:CreateAnimation("Alpha")
+    ha:SetFromAlpha(0.9)
+    ha:SetToAlpha(0)
+    ha:SetDuration(0.6)
+    ha:SetSmoothing("OUT")
+    ha:SetEndDelay(TZ.PING - 0.6)
+    local hs = hg:CreateAnimation("Scale")
+    hs:SetScaleFrom(1, 1)
+    hs:SetScaleTo(1.45, 1.45)
+    hs:SetDuration(0.6)
+    hs:SetSmoothing("OUT")
+    hs:SetEndDelay(TZ.PING - 0.6)
+    return L
+end
+function TZ.LateOff(o)
+    local L = o.late
+    if not (L and L.on) then return end
+    L.on = nil
+    for i = 1, #L.groups do L.groups[i]:Stop() end
+    L:SetAlpha(0)
+    L:Hide()
+end
+-- `left`: the time left as the game gave it (hidden or not), nil when it
+-- would not say.
+function TZ.LateFeed(o, left)
+    local L = o.late
+    if L == nil then
+        local ok, made = pcall(TZ.Late, o)
+        L = ok and made or false
+        o.late = L
+        totemNote(L and "low, in a fight: made" or "low, in a fight: could not be made")
+        if not L and type(MinimalUIDB) == "table" then MinimalUIDB.totemfail = "late: " .. tostring(made) end
+    end
+    if not L then return end
+    if left == nil or L.refused then return TZ.LateOff(o) end
+    local okI, _, _, _, dur = pcall(GetTotemInfo, o.slot)
+    if not (okI and pcall(L.long.SetValue, L.long, dur) and pcall(L.gauge.SetValue, L.gauge, left)
+            and pcall(L.SetAlpha, L, left)) then
+        L.refused = true
+        totemNote("low, in a fight: the game would not take the hidden time")
+        return TZ.LateOff(o)
+    end
+    if not L.on then
+        L.on = true
+        L:Show()
+        for i = 1, #L.groups do L.groups[i]:Play() end
+        totemNote("low, in a fight: armed")
+    end
+end
+
 -- Every flourish at rest (a totem gone, or the effects switched off).
 local function totemCalm(o)
     o.pour, o.stir, o.drainT, o.drainFrom, o.topA = nil, nil, nil, nil, nil
@@ -1064,6 +1223,7 @@ local function totemOff(o)
     o.mode, o.runs, o.secs, o.start, o.dur = nil, nil, nil, nil, nil
     totemCalm(o)
     totemSeen(o)
+    TZ.LateOff(o)
     o.lit:SetAlpha(0)
     o.idle:SetAlpha(1)
     o.time:SetText("")
@@ -1413,6 +1573,7 @@ function TZ.State(o)
     o.mode, o.runs, o.secs = "plain", nil, nil
     o.drainT, o.drainFrom = nil, nil
     totemSeen(o)
+    TZ.LateOff(o) -- (plain times: the last seconds are counted by us again)
     o.lit:SetAlpha(1)
     o.idle:SetAlpha(0)
     o.start, o.dur = start, dur
@@ -1720,6 +1881,8 @@ function TZ.Tick(w)
                 TZ.noFade = true
                 totemNote("hidden: the time can't be hidden by its own number")
             end
+            -- (0.1.853: the last seconds, shown by the game from the same number)
+            if TZ.FxOn() then TZ.LateFeed(o, okL and left or nil) else TZ.LateOff(o) end
         end
     end
     TZ.Drive(w)

@@ -120,6 +120,23 @@ function widget(kind, parent)
   function w:CreateTexture() return widget("Texture", self) end
   function w:CreateMaskTexture() return widget("Mask", self) end
   function w:SetScript(s, f) self.scripts[s] = f end
+  if not NO_ANIM then
+    function w:CreateAnimationGroup()
+      local g = { host = self, playing = false, anims = {} }
+      function g:SetLooping(l) self.loop = l end
+      function g:Play() self.playing = true PLAYED = (PLAYED or 0) + 1 end
+      function g:Stop() self.playing = false end
+      function g:CreateAnimation(kind)
+        local a = { kind = kind, set = {} }
+        setmetatable(a, { __index = function(t, k) return function(self, ...) t.set[k] = { ... } end end })
+        self.anims[#self.anims + 1] = a
+        return a
+      end
+      GROUPS = GROUPS or {}
+      GROUPS[#GROUPS + 1] = g
+      return g
+    end
+  end
   function w:RegisterEvent(e) self.events = self.events or {} self.events[e] = true EVENTS[#EVENTS + 1] = self end
   function w:RegisterUnitEvent(e) self:RegisterEvent(e) end
   function w:GetID() return self.id or 0 end
@@ -311,6 +328,16 @@ function at(i, fx, fy)
   if through(o.fill, x, y) then wash = seen(o.fill) * (o.fill.color and o.fill.color[4] or 1) end
   return veil, wash
 end
+function lateAt(i, fx, fy, what)   -- the last-seconds warning drawn by the game: its strength at this point of disc i
+  local o = WELL.fills[i]
+  local L = o.late
+  if not L then return 0 end
+  local t = L[what or "wash"]
+  local r = rect(o)
+  local x, y = r.x0 + (r.x1 - r.x0) * fx, r.y0 + (r.y1 - r.y0) * fy
+  if not through(t, x, y) then return 0 end
+  return seen(t) * (t.color and t.color[4] or 1)
+end
 function motes(i)   -- each mote of disc i: where (shares of the disc), how bright, whether it is SEEN there
   local o, out = WELL.fills[i], {}
   local r = rect(o)
@@ -351,8 +378,9 @@ def check(what, ok, extra=''):
         print(('ok   ' if ok else 'FAIL ') + what + ((' (' + str(extra) + ')') if extra != '' and not ok else ''))
 
 
-def game(alpha_bool=True, timer=True, duration=True, fx=False, can_pass=True, look=None):
+def game(alpha_bool=True, timer=True, duration=True, fx=False, can_pass=True, look=None, anim=True):
     lua = L.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute('NO_ANIM = %s' % ('false' if anim else 'true'))
     lua.execute(HEAD)
     lua.execute('HAS_ALPHA_BOOL, HAS_TIMER, HAS_PASS = %s, %s, %s' % (str(alpha_bool).lower(), str(timer).lower(), str(can_pass).lower()))
     # (parts 1 to 6 look at the level alone: the flourishes are switched off there, and have part 7)
@@ -832,7 +860,7 @@ for label, setup in (('a game with no passing on of clicks', dict(can_pass=False
     check('%s: no button of ours lies over the totems (a left click must reach them)' % label, len(taking) == 0 and lua.eval('TZ.noDismiss') is True and lua.eval('#AWAY') == 1, len(taking))
     check('%s: the record says so' % label, any('left out' in str(k) for k in (lua.eval('MinimalUIDB.totemdiag') or {}).keys()))
 check('the layout makes them with the seat', 'safe(function() Bars:SeatTotems() end)\n        safe(TZ.Dismiss)' in ARR)
-check('the effects have a switch, found by the search; the help line and the guide speak of both', '{ "Totem effects", kind = "switch"' in PANEL and '["Totem effects"] = "' in PANEL and 'cmd("totems", "fx")' in PANEL and '/men totems [area | panel | orbs | plain | fx]' in PANEL and 'Right-click a totem' in src('Guide.lua'))
+check('the effects have a switch, found by the search; the help line and the guide speak of both', '{ "Totem effects", kind = "switch"' in PANEL and '["Totem effects"] = "' in PANEL and 'cmd("totems", "fx")' in PANEL and '/men totems [area | panel | orbs | plain | fx]' in PANEL and 'Right-click an orb to take its totem away' in src('Guide.lua'))
 
 # ── 9. The record ───────────────────────────────────────────────────────────
 # (seen 2026-12-03: seven lines an old version kept under the same name were printed with today's counts)
@@ -1257,6 +1285,132 @@ check('geo: where each glass, picture and tile is, is written too', 'glass 1: le
       and 'tile of slot 1: left 3.0' in geo and 'glass 4: left 120.0' in geo, geo)
 check('geo: one that can\'t be asked costs only its own line', 'tile of slot 2' not in geo and 'tile of slot 3: left 79.0' in geo and 'glass 2: left 44.0' in geo)
 check('geo: the later reading is kept beside the first, not over it', lua.eval('NOLATER') is True and lua.eval('KEPT') is True and lua.eval('LATER') == geo)
+
+# ── 10d. The last seconds where the time is hidden (0.1.853) ────────────────
+# On record from the player's fights: a totem's times are hidden there. The
+# warning is then SHOWN by the game: gates of unseen bars fed the hidden
+# numbers, a holder as strong as the time left. Asked here: what is drawn at
+# points of the disc, second by second, and that nothing of ours counts.
+PTS = ((0.5, 0.5), (0.5, 0.12), (0.5, 0.88), (0.15, 0.5), (0.85, 0.5))
+
+
+def late(lua, i=1, what='wash'):
+    return [lua.eval('lateAt(%d, %r, %r, "%s")' % (i, x, y, what)) for x, y in PTS]
+
+
+for look in ('orbs', 'plain'):
+    for timer in (True, False):
+        tag = 'late (%s, %s)' % (look, 'the game runs the level' if timer else 'the level fed by us')
+        lua = game(look=look, fx=True, timer=timer)
+        begin(lua)
+        lua.execute('HIDDEN = true FIGHT = true drop(1, 30) pass(0.3)')
+        check('%s: the warning is made at the first look with hidden times, and its light is in play' % tag,
+              lua.eval('WELL.fills[2].late ~= nil and WELL.fills[2].late.on == true') and all(g.playing for g in lua.eval('WELL.fills[2].late.groups').values()))
+        check('%s: with twenty-nine seconds left nothing of it is seen' % tag, max(late(lua, 2)) == 0, late(lua, 2))
+        lua.execute('pass(19.2)')
+        check('%s: with over ten seconds left, still nothing' % tag, max(late(lua, 2)) == 0, late(lua, 2))
+        lua.execute('WELL.fills[2].late.pop.parent.alpha = 1 WELL.fills[2].late.halo.parent.alpha = 1')
+        check('%s: nor of the pop and the ring, though they play' % tag, max(late(lua, 2, 'pop')) == 0 and max(lua.eval('lateAt(2, 0.5, %r, "halo")' % y) for y in (0.985, 0.5, 0.015)) == 0)
+        lua.execute('WELL.fills[2].late.pop.parent.alpha = 0 WELL.fills[2].late.halo.parent.alpha = 0')
+        lua.execute('pass(1.0)')   # 9.5 left: the gate half open, from the top
+        up, down = lua.eval('lateAt(2, 0.5, 0.8)'), lua.eval('lateAt(2, 0.5, 0.2)')
+        check('%s: as the last ten seconds begin it wipes in from the top' % tag, up > 0.9 and down == 0, (up, down))
+        lua.execute('pass(1.5)')   # 8 left
+        check('%s: from nine seconds the whole disc is washed red' % tag, min(late(lua, 2)) > 0.9, late(lua, 2))
+        col = lua.eval('WELL.fills[2].late.wash.color')
+        check('%s: red, added, the orb\'s own shape, nothing in the corners' % tag, col[1] > col[2] * 3 and col[1] > col[3] * 3
+              and lua.eval('WELL.fills[2].late.wash.blend') == 'ADD' and lua.eval('lateAt(2, 0.03, 0.03)') == 0 and lua.eval('lateAt(2, 0.97, 0.97)') == 0)
+        # (the pop and the ring rest unseen and are lit by the game's animation: lit here by hand, as at a pop's first instant)
+        lua.execute('LIT = function(a) WELL.fills[2].late.pop.parent.alpha = a WELL.fills[2].late.halo.parent.alpha = a end LIT(1)')
+        check('%s: the pop of light and the ring are seen through the same gates' % tag, min(late(lua, 2, 'pop')) > 0.5 and lua.eval('lateAt(2, 0.5, 0.985, "halo")') > 0.5)
+        lua.execute('LIT(0)')
+        check('%s: the other elements show nothing' % tag, max(late(lua, 1) + late(lua, 3) + late(lua, 4)) == 0)
+        lua.execute('pass(7.5)')   # 0.5 left
+        half = late(lua, 2)
+        check('%s: in the last second it fades with the time left' % tag, all(0.3 < v < 0.7 for v in half), half)
+        lua.execute('pass(1.0)')
+        check('%s: run out: nothing' % tag, max(late(lua, 2)) == 0, late(lua, 2))
+        check('%s: nothing hidden was counted or compared with' % tag, lua.eval('ERR') == 0, lua.eval('ERR'))
+        lua.execute('drop(1, 30) pass(22)')
+        check('%s: the next totem\'s last seconds are shown again' % tag, min(late(lua, 2)) > 0.9, late(lua, 2))
+        lua.execute('gone(1) pass(0.2)')
+        check('%s: taken away in its last seconds: nothing at once' % tag, max(late(lua, 2)) == 0, late(lua, 2))
+
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute('HIDDEN = true FIGHT = true drop(1, 12) pass(0.3)')
+seen_any = 0
+for _ in range(125):
+    lua.execute('pass(0.1)')
+    seen_any = max(seen_any, max(late(lua, 2)))
+check('late: a totem that lasts twelve seconds is never washed (its whole life would be a warning)', seen_any == 0 and lua.eval('ERR') == 0, seen_any)
+lua.execute('drop(1, 20) pass(12)')
+check('late: one that lasts twenty is', min(late(lua, 2)) > 0.9, late(lua, 2))
+lua.execute('pass(10) pass(60)')
+check('late: with nothing down for a minute nothing is seen, and the four are made once each',
+      max(late(lua, 1) + late(lua, 2) + late(lua, 3) + late(lua, 4)) == 0 and lua.eval('MinimalUIDB.totemdiag["low, in a fight: made"]') == 4
+      and lua.eval('MinimalUIDB.totemdiag["low, in a fight: armed"]') == 4, dict(lua.eval('MinimalUIDB.totemdiag')))
+o = 'WELL.fills[2]'
+check('late: it lies over the glass and under the time\'s chip, every part of it',
+      lua.eval('%s.late.level == %s.level + 9 and %s.late.win.level == %s.level + 9 and %s.late.wide.level == %s.level + 9 and %s.late.wash.parent.level == %s.level + 9 and %s.late.halo.parent.level == %s.level + 9' % ((o,) * 10))
+      and lua.eval('%s.chip.level == %s.level + 10' % (o, o)))
+check('late: the gates\' bars are not seen themselves', lua.eval('%s.late.gauge.filltex.color[4]' % o) == 0 and lua.eval('%s.late.long.filltex.color[4]' % o) == 0)
+check('late: a shut gate is out of the ring\'s reach (the ring grows to 1.45 of the orb)',
+      lua.eval('(function() local r, g = rect(%s), rect(%s.late.gauge) return (g.y1 - r.y1) >= 0.225 * (r.y1 - r.y0) and (r.y0 - g.y0) >= 0.225 * (r.y1 - r.y0) end)()' % (o, o)))
+groups = list(lua.eval('%s.late.groups' % o).values())
+check('late: three lights: the wash breathing, the pop and the ring every three seconds',
+      len(groups) == 3 and groups[0].loop == 'BOUNCE' and groups[1].loop == 'REPEAT' and groups[2].loop == 'REPEAT'
+      and abs(groups[1].anims[1].set.SetDuration[1] + groups[1].anims[1].set.SetEndDelay[1] - lua.eval('TZ.PING')) < 1e-9
+      and all(abs(a.set.SetDuration[1] + a.set.SetEndDelay[1] - lua.eval('TZ.PING')) < 1e-9 for a in groups[2].anims.values()))
+check('late: each light ends at its strength at rest', groups[0].anims[1].set.SetFromAlpha[1] == lua.eval('%s.late.wash.parent.alpha' % o)
+      and groups[1].anims[1].set.SetToAlpha[1] == lua.eval('%s.late.pop.parent.alpha' % o) == 0 and groups[2].anims[1].set.SetToAlpha[1] == lua.eval('%s.late.halo.parent.alpha' % o) == 0)
+
+# the effects' switch, and plain times again
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute('HIDDEN = true FIGHT = true drop(1, 30) pass(22)')
+check('late: shown', min(late(lua, 2)) > 0.9)
+lua.execute('Bars.db.totemFx = false pass(0.2)')
+check('late: with the effects switched off it goes, and its lights stop', max(late(lua, 2)) == 0 and not any(g.playing for g in lua.eval('WELL.fills[2].late.groups').values())
+      and lua.eval('WELL.fills[2].late.shown') is False)
+lua.execute('Bars.db.totemFx = nil pass(0.2)')
+check('late: and comes back with them', min(late(lua, 2)) > 0.9 and all(g.playing for g in lua.eval('WELL.fills[2].late.groups').values()))
+lua.execute('HIDDEN = false FIGHT = false fire("PLAYER_TOTEM_UPDATE", 1) pass(0.2)')
+check('late: the times plain again: the game\'s warning is put away', max(late(lua, 2)) == 0 and lua.eval('WELL.fills[2].late.shown') is False
+      and not any(g.playing for g in lua.eval('WELL.fills[2].late.groups').values()))
+check('late: and ours, which counts the seconds, has taken over', lua.eval('WELL.fills[2].mode') == 'plain' and lua.eval('WELL.fills[2].topA ~= nil and WELL.fills[2].topA < 1'))
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute('drop(1, 30) pass(22)')
+check('late: with plain times nothing of it is ever made', lua.eval('WELL.fills[2].late') is None)
+
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute('HIDDEN = true FIGHT = true drop(1, 30) pass(22)')
+lua.execute('slots(0, 1, 3, 4) pass(0.2)')
+check('late: the element itself goes (its button is put away by the game): the warning is put away and its lights stop',
+      lua.eval('WELL.fills[1].late.on') is None and lua.eval('WELL.fills[1].late.shown') is False and not any(g.playing for g in lua.eval('WELL.fills[1].late.groups').values()))
+
+# what the game may refuse
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute('HAS_ALPHA_NUM = false HIDDEN = true FIGHT = true drop(1, 30) pass(22)')
+check('late: a game that takes no hidden number as a strength: no warning, no error, on record, asked once',
+      max(late(lua, 2)) == 0 and lua.eval('WELL.fills[2].late.on') is None and lua.eval('WELL.fills[2].late.shown') is False
+      and lua.eval('MinimalUIDB.totemdiag["low, in a fight: the game would not take the hidden time"]') == 4, dict(lua.eval('MinimalUIDB.totemdiag')))
+lua = game(look='orbs', fx=True, anim=False)
+begin(lua)
+lua.execute('HIDDEN = true FIGHT = true drop(1, 30) pass(22)')
+check('late: a game with no animation groups: no warning, on record, the orb as it was', lua.eval('WELL.fills[2].late') is False
+      and lua.eval('MinimalUIDB.totemdiag["low, in a fight: could not be made"]') == 4 and str(lua.eval('MinimalUIDB.totemfail')).startswith('late: ')
+      and lua.eval('WELL.fills[2].lit.alpha') == 1)
+lua = game(look='orbs', fx=True)
+begin(lua)
+lua.execute('HIDDEN = true FIGHT = true drop(1, 30) pass(22)')
+lua.execute('local was = GetTotemTimeLeft GetTotemTimeLeft = function() error("no") end pass(0.2) GetTotemTimeLeft = was')
+check('late: the game will not say the time left: nothing shown meanwhile', max(late(lua, 2)) == 0)
+lua.execute('pass(0.2)')
+check('late: and shown again when it does', min(late(lua, 2)) > 0.9)
 
 # ── 11. Everything above, in the other look ─────────────────────────────────
 if LOOK == 'plain' and 'TOTEM_LOOK' not in os.environ:

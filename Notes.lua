@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [853] = {
+        "Totems in a fight: a totem's last ten seconds now show there too. The orb washes red from the top as they begin and keeps pulsing, with a pop of light and a ring every three seconds, until the totem is gone. Not for a totem that lasts under fifteen seconds.",
+    },
     [852] = {
         "Mana orb: the class colour has moved. The coloured mist over the mana is gone (the slow light patterns are plain again). The small bright motes now carry your class's colour, bright and saturated, and so does the swirl that turns up every few seconds.",
         "Totems: a totem's last ten seconds are much louder. The whole orb washes red in pulses and flashes at ten, seven, four and one seconds. Out of a fight only for now: in a fight the game keeps a totem's time to itself.",
