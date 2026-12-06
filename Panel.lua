@@ -274,6 +274,11 @@ local PAGES = {
               get = function() return ns.modules.XP.db.span end,
               set = function(k) ns.modules.XP:SetSpan(k) end },
         } },
+        { title = "Mouse", items = {
+            { "Raw mouse input at every login", kind = "switch", note = "For a game that forgets it: no macro to click",
+              get = function() return ns.RawMouse and ns.RawMouse.On() end,
+              set = function() if ns.RawMouse then ns.RawMouse.Set(not ns.RawMouse.On()) end end },
+        } },
         { title = "Menu and bag buttons", items = {
             { "Fade menu and bag buttons", kind = "switch", note = "They show again on mouseover. Not used with the console's pills",
               get = function() return ns.modules.Declutter.db.fadeMenus end,
@@ -889,6 +894,7 @@ local KEYS = {
     ["Crafted upgrades between your characters"] = "alts alt twink craft mail gear upgrade tailoring blacksmithing leatherworking",
     ["Font"] = "typeface text letters size",
     ["UI scale"] = "size zoom resolution small big",
+    ["Raw mouse input at every login"] = "rawmouse rawMouseEnable console macro sensitivity acceleration camera turning",
     ["Health and power orbs"] = "hp mana rage energy globe ball",
     ["XP bar width"] = "experience level bar",
     ["Fade menu and bag buttons"] = "micro menu hide declutter",
@@ -1829,6 +1835,7 @@ ns.commands.help = function()
         "/men blizz  toggle Blizzard unit frames",
         "/men petorbs | petgrid  pet orbs instead of the pet frame / show empty pet action slots",
         "/men cheer [save]  show a critical heal as it is drawn; save: on someone near death",
+        "/men rawmouse [on | off]  turn raw mouse input on at every login",
         "/men totems [area | panel | orbs | plain | fx]  shamans: where the totems sit, as orbs or plain, effects on / off",
         "/men winprobe [clear]  record the Blizzard window that is open, for restyling",
         "/men version  your version, and whether a newer one has been seen on another player",

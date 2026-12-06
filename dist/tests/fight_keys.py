@@ -324,5 +324,56 @@ check('2v and does nothing out of a fight (the plain click does it there)', stat
 lua.execute('click(MeniscusProfessionsKey)')
 check('2w the button of the key clicked out of a fight (a key not yet given back): one toggle, not two', state(lua) == (False, False), state(lua))
 
+# ── 3. The game's own professions frame, made unseen for a trade skill ──────
+# (0.1.855, on record from a fight: its scale and mouse are refused there.)
+PROF = src('Professions.lua')
+GHOST = cut(PROF, "-- ── Blizzard's frame: open but invisible", 'local function open()')
+
+
+def ghostgame():
+    lua = L.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(HEAD)
+    lua.execute(r'''
+P = { db = {} }
+ProfessionsFrame = frame("ProfessionsFrame", true)
+local f = ProfessionsFrame
+f.alpha, f.scale, f.mouse = 1, 1, true
+function f:SetAlpha(a) self.alpha = a end
+-- (a guarded frame: the game refuses these from an addon in a fight, and says so)
+function f:SetScale(s) if FIGHT then REFUSED = REFUSED + 1 return end self.scale = s end
+function f:EnableMouse(m) if FIGHT then REFUSED = REFUSED + 1 return end self.mouse = m end
+function gshow() SECURE = true ProfessionsFrame:Show() SECURE = false later() end
+function ghide() SECURE = true ProfessionsFrame:Hide() SECURE = false later() end
+function look() return ProfessionsFrame.alpha, ProfessionsFrame.scale, ProfessionsFrame.mouse end
+''')
+    lua.execute(GHOST + '\nGHOSTALL = ghostAll\nfunction trade(on) tradeOpen = on end\nGHOSTALL()')
+    return lua
+
+
+lua = ghostgame()
+lua.execute('gshow()')
+check('3a out of a fight, no trade skill open: the game\'s frame is seen, as before', tuple(lua.eval('look()')) == (1, 1, True), tuple(lua.eval('look()')))
+lua.execute('ghide() trade(true) gshow()')
+check('3b a trade skill open: unseen, tiny, no mouse, as before', tuple(lua.eval('look()')) == (0, 0.001, False) and lua.eval('REFUSED') == 0, tuple(lua.eval('look()')))
+lua.execute('ghide() trade(false) GHOSTALL() fight(true) gshow()')
+check('3c IN A FIGHT the frame shown by the game: nothing asked that the game refuses (on record: sixteen in a session)', lua.eval('REFUSED') == 0, lua.eval('REFUSED'))
+check('3d and it is seen', tuple(lua.eval('look()')) == (1, 1, True), tuple(lua.eval('look()')))
+lua.execute('fight(false)')
+check('3e the fight over: as it should be, nothing left waiting', tuple(lua.eval('look()')) == (1, 1, True) and lua.eval('P.ghostLater') is None and lua.eval('ProfessionsFrame.__muiHidden') is None)
+lua.execute('ghide() trade(true) gshow() fight(true) trade(false) GHOSTALL()')
+check('3f a trade skill closed in a fight: the frame can be seen again, its size waits, nothing refused',
+      tuple(lua.eval('look()')) == (1, 0.001, False) and lua.eval('REFUSED') == 0, tuple(lua.eval('look()')))
+lua.execute('fight(false)')
+check('3g and comes back whole as the fight ends', tuple(lua.eval('look()')) == (1, 1, True) and lua.eval('REFUSED') == 0, tuple(lua.eval('look()')))
+lua.execute('ghide() fight(true) trade(true) gshow()')
+check('3h a trade skill opened in a fight: unseen at once, nothing refused', lua.eval('ProfessionsFrame.alpha') == 0 and lua.eval('REFUSED') == 0)
+lua.execute('fight(false)')
+check('3i and tiny with no mouse once the fight is over', tuple(lua.eval('look()')) == (0, 0.001, False), tuple(lua.eval('look()')))
+lua = ghostgame()
+lua.execute('gshow() fight(true) trade(true) GHOSTALL()')
+check('3j the frame up already and a trade skill opened in a fight: unseen at once, nothing refused', lua.eval('ProfessionsFrame.alpha') == 0 and lua.eval('REFUSED') == 0)
+lua.execute('fight(false)')
+check('3k and tiny with no mouse once the fight is over', tuple(lua.eval('look()')) == (0, 0.001, False), tuple(lua.eval('look()')))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

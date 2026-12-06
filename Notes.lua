@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [855] = {
+        "New: Meniscus can turn raw mouse input on at every login, for a game that forgets it. Settings, General, Mouse, or /men rawmouse on. Off unless you switch it on.",
+        "Fixed: the game's own professions window opening in a fight (from the menu's button) raised \"interface action blocked\" messages.",
+    },
     [854] = {
         "Fixed: in a fight the character key opened the game's own character window beside ours. It opens and closes ours alone now, as it does out of a fight; the reputation key too.",
         "Fixed: in a fight the professions key opened the game's window instead of ours. It opens and closes ours now. In a fight the window shows your professions as they were when the fight began.",

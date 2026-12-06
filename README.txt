@@ -1,4 +1,4 @@
-Meniscus 0.1.854 (alpha) - a clean, dark, minimal UI for WoW: Forever
+Meniscus 0.1.855 (alpha) - a clean, dark, minimal UI for WoW: Forever
 
 INSTALL
 1. Close the game.

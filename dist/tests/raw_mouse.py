@@ -1,0 +1,144 @@
+# Raw mouse input kept on at login (0.1.855; Core.lua "Raw mouse input, kept on").
+#
+# Asked for: a macro with "/console rawMouseEnable 1" had to be clicked at
+# every login. The block is run here against a stand-in for the game that
+# writes down every console command and every setting written.
+#
+#   python dist/tests/raw_mouse.py [addon folder] [-v]
+import io, os, sys
+from lupa import lua51 as L
+
+args = [a for a in sys.argv[1:] if a != '-v']
+VERBOSE = '-v' in sys.argv[1:]
+ADDON = args[0] if args else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+
+
+def src(name):
+    return io.open(os.path.join(ADDON, name), encoding='utf-8').read()
+
+
+CORE, PANEL = src('Core.lua'), src('Panel.lua')
+BLOCK = CORE[CORE.index('-- ── Raw mouse input, kept on'):] if '-- ── Raw mouse input, kept on' in CORE else ''
+
+n, fails = [0], []
+
+
+def check(what, ok, extra=''):
+    n[0] += 1
+    if not ok:
+        fails.append(what)
+    if VERBOSE or not ok:
+        print(('ok   ' if ok else 'FAIL ') + what + ((' (' + str(extra) + ')') if extra != '' and not ok else ''))
+
+
+HEAD = r'''
+EXEC, SETS, PRINTS, LATER, EVENTS = {}, {}, {}, {}, {}
+CVARS = { rawMouseEnable = "1" }
+MinimalUIDB = {}
+ns = { commands = {}, version = "0.1.855" }
+function ns:Print(m) PRINTS[#PRINTS + 1] = m end
+C_CVar = {
+  GetCVar = function(k) return CVARS[k] end,
+  SetCVar = function(k, v) SETS[#SETS + 1] = k .. "=" .. tostring(v) CVARS[k] = tostring(v) return true end,
+}
+function ConsoleExec(c) EXEC[#EXEC + 1] = c return true end
+function CreateFrame()
+  local f = { scripts = {} }
+  function f:RegisterEvent(e) EVENTS[e] = EVENTS[e] or {} table.insert(EVENTS[e], self) end
+  function f:SetScript(s, fn) self.scripts[s] = fn end
+  return f
+end
+C_Timer = { After = function(t, fn) LATER[#LATER + 1] = { t = t, fn = fn } end }
+function later() local l = LATER LATER = {} for _, e in ipairs(l) do e.fn() end end
+function enter() for _, f in ipairs(EVENTS.PLAYER_ENTERING_WORLD or {}) do f.scripts.OnEvent(f, "PLAYER_ENTERING_WORLD") end end
+function clear() EXEC, SETS, PRINTS = {}, {}, {} end
+'''
+
+
+def game(extra=''):
+    lua = L.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(HEAD)
+    lua.execute(extra)
+    lua.execute(BLOCK)
+    return lua
+
+
+def said(lua):
+    return [lua.eval('EXEC[%d]' % i) for i in range(1, lua.eval('#EXEC') + 1)]
+
+
+check('0 the block is in Core.lua', BLOCK != '')
+lua = game()
+lua.execute('enter() later()')
+check('1 not asked for: nothing is said to the game at login', said(lua) == [] and lua.eval('#SETS') == 0, said(lua))
+lua.execute('ns.commands.rawmouse("on")')
+check('2 /men rawmouse on: the macro\'s own command, at once, and kept for every character',
+      said(lua) == ['rawMouseEnable 1'] and lua.eval('MinimalUIDB.rawMouse') is True and lua.eval('#PRINTS') == 1, said(lua))
+check('2b and the player is told it is on', 'on at every login' in lua.eval('PRINTS[1]'))
+lua.execute('clear() enter()')
+check('3 at login: the command as the world is entered', said(lua) == ['rawMouseEnable 1'], said(lua))
+check('3b and one more asked for three seconds on', lua.eval('#LATER') == 1 and lua.eval('LATER[1].t') == 3)
+lua.execute('later()')
+check('3c which is given', said(lua) == ['rawMouseEnable 1', 'rawMouseEnable 1'] and lua.eval('#PRINTS') == 0, said(lua))
+check('3d the setting is not written while the console takes the command', lua.eval('#SETS') == 0)
+lua.execute('clear() enter() ns.commands.rawmouse("off") later()')
+check('4 switched off within the three seconds: the second is not given', said(lua) == ['rawMouseEnable 1'], said(lua))
+check('4b off: nothing kept, the game\'s setting untouched, and said so',
+      lua.eval('MinimalUIDB.rawMouse') is None and lua.eval('#SETS') == 0 and 'left as it is' in lua.eval('PRINTS[1]'))
+lua.execute('clear() enter() later()')
+check('4c and nothing at the next login', said(lua) == [])
+lua.execute('clear() ns.commands.rawmouse("")')
+check('5 /men rawmouse alone: says whether it is on and what the game\'s setting reads, changes nothing',
+      said(lua) == [] and lua.eval('#PRINTS') == 1 and 'off' in lua.eval('PRINTS[1]') and 'reads 1' in lua.eval('PRINTS[1]'), lua.eval('PRINTS[1]'))
+lua.execute('clear() ns.commands.rawmouse("ON  ")')
+check('5b a word that is neither changes nothing', lua.eval('MinimalUIDB.rawMouse') is None and said(lua) == [])
+
+# the record
+lua = game('CVARS.rawMouseEnable = "0"')
+lua.execute('ns.RawMouse.Set(true) for i = 1, 6 do enter() later() end')
+rec = [lua.eval('MinimalUIDB.rawmouse[%d]' % i) for i in range(1, lua.eval('#MinimalUIDB.rawmouse') + 1)]
+check('6 on record: the last eight askings and no more', len(rec) == 8, len(rec))
+check('6b each with the version, when, what the setting read before, how, and whether it was taken',
+      rec[-1].startswith('0.1.855 three seconds on: read 0 before; the console\'s command, taken'), rec[-1])
+check('6c and an asking at login is told from one three seconds on', 'entering the world' in rec[-2], rec[-2])
+
+# games that lack the console's command, or refuse it
+lua = game('ConsoleExec = nil')
+lua.execute('ns.RawMouse.Set(true)')
+check('7 no console command here: the setting is written instead', lua.eval('SETS[1]') == 'rawMouseEnable=1' and 'on at every login' in lua.eval('PRINTS[1]'))
+lua = game('function ConsoleExec() return false end')
+lua.execute('ns.RawMouse.Set(true)')
+check('7b the console answers no: the setting is written', lua.eval('SETS[1]') == 'rawMouseEnable=1')
+lua = game('function ConsoleExec() error("not from here") end')
+lua.execute('ns.RawMouse.Set(true)')
+check('7c the console raises: no error of ours, the setting is written', lua.eval('SETS[1]') == 'rawMouseEnable=1')
+lua = game('ConsoleExec = nil C_CVar.SetCVar = function() error("no") end')
+lua.execute('R1 = ns.RawMouse.Apply("a try") ns.RawMouse.Set(true)')
+check('7d neither is taken: no error, said, on record',
+      lua.eval('R1') is False and 'would not take' in lua.eval('PRINTS[1]') and 'NOT taken' in lua.eval('MinimalUIDB.rawmouse[1]'))
+lua = game('ConsoleExec = nil C_CVar = nil SetCVar = nil GetCVar = nil')
+lua.execute('R1 = ns.RawMouse.Apply("a try") R2 = ns.RawMouse.Read()')
+check('7e a game with none of it: no error', lua.eval('R1') is False and lua.eval('R2') is None)
+lua = game('MinimalUIDB = nil')
+lua.execute('enter() later() ns.RawMouse.Set(true)')
+check('8 no saved settings yet: nothing is done, no error', said(lua) == [])
+
+# the settings panel and the help
+check('9 a switch on the General page, with words to find it by and a help line',
+      '{ "Raw mouse input at every login", kind = "switch"' in PANEL
+      and '["Raw mouse input at every login"] = "rawmouse' in PANEL
+      and '"/men rawmouse [on | off]' in PANEL)
+i = PANEL.index('{ "Raw mouse input at every login", kind = "switch"')
+item = PANEL[i:PANEL.index('} },', i)].rstrip().rstrip(',')
+lua = game()
+lua.execute('ITEM = ' + item)
+check('9b the switch reads off, a click turns it on, another off', lua.eval('ITEM.get()') is False)
+lua.execute('ITEM.set()')
+check('9c on', lua.eval('ITEM.get()') is True and said(lua) == ['rawMouseEnable 1'])
+lua.execute('ITEM.set()')
+check('9d off', lua.eval('ITEM.get()') is False)
+note = lua.eval('ITEM.note')
+check('9e its note is one short line', len(note) <= 60, len(note))
+
+print('%d checks, %d failed' % (n[0], len(fails)))
+sys.exit(1 if fails else 0)

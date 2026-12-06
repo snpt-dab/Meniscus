@@ -945,14 +945,25 @@ end
 -- no profession open: that stays Blizzard's and visible.
 local BLIZZ = { "ProfessionsFrame", "TradeSkillFrame" }
 local tradeOpen = false
+-- (0.1.855, on record from a fight: "ADDON_ACTION_BLOCKED ...
+-- ProfessionsFrame:SetScale()" and ":EnableMouse()", sixteen in a session.)
+-- The game's frame is a guarded one: in a fight only its alpha is ours to
+-- set. Scale and mouse wait for the fight's end (`P.ghostLater`).
 local function apply(f)
     if not f then return end
+    local locked = InCombatLockdown()
     if tradeOpen and P.db.enabled ~= false then
-        f:SetAlpha(0); f:SetScale(0.001); f:EnableMouse(false)
+        f:SetAlpha(0)
+        if locked then P.ghostLater = true else f:SetScale(0.001); f:EnableMouse(false) end
         f.__muiHidden = true
     elseif f.__muiHidden then
-        f.__muiHidden = nil
-        f:SetAlpha(1); f:SetScale(1); f:EnableMouse(true)
+        f:SetAlpha(1)
+        if locked then
+            P.ghostLater = true
+        else
+            f.__muiHidden = nil
+            f:SetScale(1); f:EnableMouse(true)
+        end
     end
 end
 local function ghost(f)
@@ -963,11 +974,22 @@ local function ghost(f)
     -- give it back next frame if no profession turned out to be open.
     f:HookScript("OnShow", function(self)
         if P.db.enabled == false then return end
-        self:SetAlpha(0); self:SetScale(0.001); self:EnableMouse(false)
+        self:SetAlpha(0)
+        if InCombatLockdown() then P.ghostLater = true else self:SetScale(0.001); self:EnableMouse(false) end
         self.__muiHidden = true
         C_Timer.After(0, function() apply(self) end)
     end)
     if f:IsShown() then apply(f) end
+end
+do
+    -- The fight over: what could not be done in it.
+    local after = CreateFrame("Frame")
+    after:RegisterEvent("PLAYER_REGEN_ENABLED")
+    after:SetScript("OnEvent", function()
+        if not P.ghostLater then return end
+        P.ghostLater = nil
+        for _, n in ipairs(BLIZZ) do apply(_G[n]) end
+    end)
 end
 local function ghostAll()
     for _, n in ipairs(BLIZZ) do

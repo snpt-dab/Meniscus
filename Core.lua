@@ -791,3 +791,85 @@ do
         end
     end)
 end
+
+-- ── Raw mouse input, kept on ──────────────────────────────────────────────
+-- (0.1.855, asked for: "every time i log in, i have to click a macro that
+-- does this: /console rawMouseEnable 1 ... is there a way to have this
+-- always enabled?") The game's own Config.wtf on that machine already held
+-- `SET rawMouseEnable "1"`: the game keeps the setting and still does not
+-- act on it at login. WHY is not known. So, with the switch on
+-- (`MinimalUIDB.rawMouse`, for every character; off unless asked for), the
+-- game is given the macro's own command as the world is entered and once
+-- more three seconds later. `/console` is `forceinsecure(); ConsoleExec(msg)`
+-- in the game's code (Blizzard_ChatFrameBase/Shared/SlashCommands.lua), so
+-- the command from an addon is the same thing. Switching it off only stops
+-- the asking: the game's setting is left as it is.
+-- `MinimalUIDB.rawmouse`: the last eight askings, each with what the game's
+-- setting read before it and whether the game took the command.
+do
+    local R = {}
+    ns.RawMouse = R
+    R.CVAR, R.AGAIN = "rawMouseEnable", 3
+    function R.On() return type(MinimalUIDB) == "table" and MinimalUIDB.rawMouse == true end
+    function R.Read()
+        local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+        if type(get) ~= "function" then return nil end
+        local ok, v = pcall(get, R.CVAR)
+        if ok and v ~= nil then return tostring(v) end
+        return nil
+    end
+    local function note(what)
+        if type(MinimalUIDB) ~= "table" then return end
+        local t = MinimalUIDB.rawmouse
+        if type(t) ~= "table" then
+            t = {}
+            MinimalUIDB.rawmouse = t
+        end
+        t[#t + 1] = what
+        while #t > 8 do table.remove(t, 1) end
+    end
+    -- True when the game took the command (or the setting).
+    function R.Apply(why)
+        local was, how, done = R.Read(), "no way to say it here", false
+        if type(ConsoleExec) == "function" then
+            local ok, took = pcall(ConsoleExec, R.CVAR .. " 1")
+            done, how = ok and took ~= false, "the console's command"
+        end
+        if not done then
+            local set = (C_CVar and C_CVar.SetCVar) or SetCVar
+            if type(set) == "function" then
+                done, how = pcall(set, R.CVAR, "1") and true or false, "the setting written"
+            end
+        end
+        note((ns.version or "?") .. " " .. tostring(why) .. ": read " .. tostring(was) .. " before; "
+            .. how .. (done and ", taken" or ", NOT taken") .. "; reads " .. tostring(R.Read()) .. " after")
+        return done
+    end
+    function R.Set(on)
+        if type(MinimalUIDB) ~= "table" then return end
+        MinimalUIDB.rawMouse = on and true or nil
+        if on then
+            local ok = R.Apply("switched on")
+            ns:Print(ok and "Raw mouse input is on, and Meniscus will turn it on at every login."
+                or "The game would not take the raw mouse command here.")
+        else
+            ns:Print("Meniscus no longer turns raw mouse input on at login. The game's own setting is left as it is.")
+        end
+    end
+    ns.commands.rawmouse = function(rest)
+        rest = (rest or ""):match("^%s*(%S*)")
+        if rest == "on" then return R.Set(true) end
+        if rest == "off" then return R.Set(false) end
+        ns:Print("Raw mouse input at login: " .. (R.On() and "on" or "off") .. ". The game's setting reads "
+            .. tostring(R.Read()) .. ". /men rawmouse on | off")
+    end
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("PLAYER_ENTERING_WORLD")
+    f:SetScript("OnEvent", function()
+        if not R.On() then return end
+        R.Apply("entering the world")
+        C_Timer.After(R.AGAIN, function()
+            if R.On() then R.Apply("three seconds on") end
+        end)
+    end)
+end
