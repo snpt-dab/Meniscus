@@ -441,6 +441,68 @@ lua.execute('C.db.rosterSort = "by shoe size" C.RefreshRoster()')
 check('sort: a way on file that is not known: by level, and it says so', lua.eval('cardsSay()') == 'Zed,Ann,Bea' and lua.eval('SORT.fs.text') == 'By level',
       (lua.eval('cardsSay()'), lua.eval('SORT.fs.text')))
 lua.execute('C.db.rosterSort = nil C.RefreshRoster()')
+
+# which faction is shown (0.1.858): a second dropdown beside the sort. Asked for: "let's add Faction as a filter please".
+lua.execute('''
+SIDE = VV.side
+function shownSay() local o = {} for i = 1, 4 do if CARDS[i].e then o[#o + 1] = CARDS[i].e.who end end return table.concat(o, ",") end
+C.db.rosterSide = "Horde" C.RefreshRoster()
+''')
+check('faction: an update taken without its other half (no word on sides) hides nobody', lua.eval('shownSay()') == 'Zed,Ann,Bea', lua.eval('shownSay()'))
+lua.execute('C.db.rosterSide = nil')
+# the real answer to "which side", out of Alts.lua; Bea wrote hers down, Zed's is known by his race, Ann's not at all
+lua.globals().SIDESRC = ('local function plainStr(v) return type(v) == "string" end local function plainNum(v) return type(v) == "number" end '
+                         + ALTS[ALTS.index('local function sideOf(ch)'):ALTS.index('local function sameSide(ch)')])
+lua.execute('''
+RACE_SIDE = { [2] = "Horde", [3] = "Alliance" }
+C_CreatureInfo = { GetFactionInfo = function(ri)
+  if RACE_SIDE == "refuses" then error("no") end
+  return RACE_SIDE[ri] and { groupTag = RACE_SIDE[ri] } or nil
+end }
+assert(loadstring(SIDESRC, "Alts.lua"))()
+ROSTER[1].ch.fa = "Alliance" ROSTER[2].ch.ri = 2
+C.RefreshRoster()
+''')
+check('faction: a second dropdown beside the sort', lua.eval('SIDE ~= nil and SIDE ~= SORT') is True)
+check('faction: everyone to start with, and it says so in a short word', lua.eval('shownSay()') == 'Zed,Ann,Bea' and lua.eval('SIDE.fs.text') == 'All',
+      (lua.eval('shownSay()'), lua.eval('SIDE.fs.text')))
+lua.execute('SIDE.scripts.OnClick(SIDE)')
+check('faction: a click opens its list, the one in use marked, in full words', lua.eval('menuSays()') == '*All factions,Alliance,Horde', lua.eval('menuSays()'))
+lua.execute('clickCard("Bea") SIDE.scripts.OnClick(SIDE) SIDE.scripts.OnClick(SIDE) PICKEDROW = pickRow("Horde")')
+check('faction: Horde picked: the Horde character, and the one whose side nobody knows', lua.eval('PICKEDROW') is True
+      and lua.eval('shownSay()') == 'Zed,Ann' and lua.eval('C.db.rosterSide') == 'Horde', (lua.eval('shownSay()'), lua.eval('C.db.rosterSide')))
+check('faction: ... the dropdown says Horde and the list is closed', lua.eval('SIDE.fs.text') == 'Horde' and lua.eval('menuOpen()') is False, lua.eval('SIDE.fs.text'))
+check('faction: ... and the character looked at, now out of the list, gives way to one that is in it', lua.eval('VV.e and VV.e.who') == 'Zed', lua.eval('VV.e and VV.e.who'))
+check('faction: the sort\'s own dropdown is as it was', lua.eval('SORT.fs.text') == 'By level' and lua.eval('C.db.rosterSort') is None)
+lua.execute('SIDE.scripts.OnClick(SIDE)')
+check('faction: opened again, Horde is the one marked', lua.eval('menuSays()') == 'All factions,Alliance,*Horde', lua.eval('menuSays()'))
+lua.execute('pickRow("Alliance")')
+check('faction: Alliance picked: its characters in the sort\'s order, the unknown one among them', lua.eval('shownSay()') == 'Ann,Bea'
+      and lua.eval('SIDE.fs.text') == 'Alliance', lua.eval('shownSay()'))
+lua.execute('C.db.rosterSort = "recent" C.RefreshRoster()')
+check('faction: ... and in another order when the sort changes', lua.eval('shownSay()') == 'Bea,Ann', lua.eval('shownSay()'))
+lua.execute('C.db.rosterSort = nil ROSTER[3].ch.fa = "Horde" C.RefreshRoster()')
+check('faction: a side written down counts', lua.eval('shownSay()') == 'Bea', lua.eval('shownSay()'))
+lua.execute('ROSTER[3].ch.fa = nil ROSTER[3].ch.ri = 2 C.RefreshRoster()')
+check('faction: so does the side of a race, where none was written down', lua.eval('shownSay()') == 'Bea', lua.eval('shownSay()'))
+lua.execute('SAVER = RACE_SIDE RACE_SIDE = "refuses" C.RefreshRoster()')
+check('faction: a game that will not say of a race: those characters are shown', lua.eval('shownSay()') == 'Zed,Ann,Bea', lua.eval('shownSay()'))
+lua.execute('RACE_SIDE = SAVER ROSTER[3].ch.ri = nil SIDE.scripts.OnClick(SIDE) pickRow("all")')
+check('faction: "All factions" picked: everyone again, and nothing kept on file for it', lua.eval('shownSay()') == 'Zed,Ann,Bea'
+      and lua.eval('C.db.rosterSide') is None and lua.eval('SIDE.fs.text') == 'All', (lua.eval('shownSay()'), lua.eval('C.db.rosterSide')))
+lua.execute('C.db.rosterSide = "Horde" C.RefreshRoster()')
+check('faction: a choice changed from elsewhere shows on the dropdown', lua.eval('SIDE.fs.text') == 'Horde' and lua.eval('shownSay()') == 'Zed,Ann')
+lua.execute('REALSIDE = A.SideOf A.SideOf = function() error("no") end OKR = pcall(C.RefreshRoster) SAIDR = shownSay() A.SideOf = REALSIDE')
+check('faction: the asking itself failing hides nobody and breaks nothing', lua.eval('OKR') is True and lua.eval('SAIDR') == 'Zed,Ann,Bea', lua.eval('SAIDR'))
+lua.execute('C.db.rosterSide = "Pirates" C.RefreshRoster()')
+check('faction: a choice on file that is not known: everyone', lua.eval('shownSay()') == 'Zed,Ann,Bea' and lua.eval('SIDE.fs.text') == 'All', lua.eval('shownSay()'))
+lua.execute('ROSTER[2].ch.fa, ROSTER[3].ch.fa = "Alliance", "Alliance" C.db.rosterSide = "Horde" C.RefreshRoster()')
+check('faction: nobody of that side: it says so in words', lua.eval('shownSay()') == '' and lua.eval('VV.none.shown') is True
+      and lua.eval('VV.none.text') == 'No Horde characters on file.', (lua.eval('shownSay()'), lua.eval('VV.none.text')))
+lua.execute('SAVEROSTER = ROSTER ROSTER = {} C.db.rosterSide = nil C.RefreshRoster()')
+check('faction: nobody at all, no filter: the old words', lua.eval('VV.none.shown') is True and lua.eval('VV.none.text') == 'No characters on file yet.', lua.eval('VV.none.text'))
+lua.execute('ROSTER = SAVEROSTER ROSTER[2].ch.fa, ROSTER[3].ch.fa, ROSTER[1].ch.fa, ROSTER[2].ch.ri = nil, nil, nil, nil A.SideOf = nil clickCard("Zed") C.RefreshRoster()')
+check('faction: everyone back, the middle shown again', lua.eval('shownSay()') == 'Zed,Ann,Bea' and lua.eval('VV.none.shown') is False, lua.eval('shownSay()'))
 check('a card: name, level, race and when', lua.eval('CARDS[1].name.text') == 'Zed' and lua.eval('CARDS[1].level.text') == '22'
       and lua.eval('CARDS[1].sub.text') == 'Orc  ·  4 days', lua.eval('CARDS[1].sub.text'))
 check('a card: yours says so', lua.eval('CARDS[3].sub.text').endswith('you, now'), lua.eval('CARDS[3].sub.text'))

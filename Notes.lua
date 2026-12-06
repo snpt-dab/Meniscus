@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [858] = {
+        "New: the Roster can show one faction's characters. A second dropdown beside the sort: All factions, Alliance or Horde.",
+    },
     [857] = {
         "Fixed: the Roster's bank view began with 32 empty slots (they were the keyring's) and showed the bank's tab as a crate. It shows the bank's tabs now, each under its own name once you have visited a banker, with a place for each tab still to buy.",
         "How many of an item a character holds in the bank was counted twice. Put right as you log in.",

@@ -2851,9 +2851,41 @@ do
         local k = C.db.rosterSort
         return BY[k] and k or "level"
     end
+    -- Which faction's characters the rail shows (0.1.858, asked for with a
+    -- picture of the sort's list: "in the roster, let's add Faction as a
+    -- filter please"). A second dropdown beside the sort; kept with the
+    -- settings like the sort. A character whose side is not known (never
+    -- played on this version, and the game will not say of its race) is
+    -- shown under every choice.
+    local SIDES = {
+        { key = "all", label = "All factions", face = "All" },
+        { key = "Alliance", label = type(_G.FACTION_ALLIANCE) == "string" and _G.FACTION_ALLIANCE or "Alliance" },
+        { key = "Horde", label = type(_G.FACTION_HORDE) == "string" and _G.FACTION_HORDE or "Horde" },
+    }
+    local function sideKey()
+        local k = C.db.rosterSide
+        return (k == "Alliance" or k == "Horde") and k or "all"
+    end
+    local function sideWord(k)
+        for _, o in ipairs(SIDES) do if o.key == k then return o.label end end
+        return k
+    end
     local function sorted()
         local A = ns.Alts
         local out = (A and A.on and A.Roster) and A.Roster() or {}
+        local side = sideKey()
+        if side ~= "all" and A and A.SideOf then
+            local n = 0
+            for i = 1, #out do
+                local e = out[i]
+                local ok, s = pcall(A.SideOf, e.ch)
+                if not ok or s == nil or s == side then
+                    n = n + 1
+                    out[n] = e
+                end
+            end
+            for i = #out, n + 1, -1 do out[i] = nil end
+        end
         table.sort(out, BY[sortKey()])
         return out
     end
@@ -3516,6 +3548,7 @@ do
         end
         if not seen then pick = mine or (list[1] and list[1].who) or nil end
         V.sort:Refresh()
+        if V.side then V.side:Refresh() end
         local maxAt = math.max(0, #list - #V.cards)
         railAt = math.max(0, math.min(railAt, maxAt))
         -- (the rail's scrollbar: there only when there are more characters than cards)
@@ -3535,6 +3568,11 @@ do
         for _, e in ipairs(list) do if e.who == pick then sel = e end end
         V.e = sel
         V.none:SetShown(sel == nil)
+        if not sel then
+            local side = sideKey()
+            V.none:SetText(side == "all" and "No characters on file yet."
+                or ("No " .. sideWord(side) .. " characters on file."))
+        end
         V.mid:SetShown(sel ~= nil)
         V.card:SetShown(sel ~= nil)
         if not sel then return end
@@ -3572,6 +3610,17 @@ do
             end,
         })
         V.sort:SetPoint("TOPLEFT", view, "TOPLEFT", 20 - RAIL_PAD, -4)
+        V.side = ns.Dropdown(view, {
+            options = function() return SIDES end,
+            get = sideKey,
+            set = function(k)
+                C.db.rosterSide = k ~= "all" and k or nil
+                railAt = 0
+                C.RefreshRoster()
+            end,
+            menuW = 96,
+        })
+        V.side:SetPoint("LEFT", V.sort, "RIGHT", 4, 0)
         -- (0.1.817, the player on a screenshot of seven cards with more
         -- characters than that: "we need a 'panel' or something we can
         -- have a scrollbar in, for the alt tiles". A sunk panel holds the

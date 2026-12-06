@@ -1838,7 +1838,9 @@ do
         local ok, cur = pcall(o.get)
         local label = ""
         for _, opt in ipairs(o.options()) do
-            if ok and opt.key == cur then label = opt.label end
+            -- (0.1.858: `face` = shorter words for the button itself,
+            -- where the list's own would not fit beside a neighbour)
+            if ok and opt.key == cur then label = opt.face or opt.label end
         end
         self.fs:SetWidth(0)
         self.fs:SetText(label)

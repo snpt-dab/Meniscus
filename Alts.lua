@@ -679,6 +679,7 @@ local function sideOf(ch)
         if ok and type(info) == "table" and plainStr(info.groupTag) then return info.groupTag end
     end
 end
+A.SideOf = sideOf -- (the Roster's faction filter, 0.1.858)
 local function sameSide(ch)
     local ok, mine = pcall(UnitFactionGroup, "player")
     local theirs = sideOf(ch)
