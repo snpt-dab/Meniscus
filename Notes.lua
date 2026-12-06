@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [854] = {
+        "Fixed: in a fight the character key opened the game's own character window beside ours. It opens and closes ours alone now, as it does out of a fight; the reputation key too.",
+        "Fixed: in a fight the professions key opened the game's window instead of ours. It opens and closes ours now. In a fight the window shows your professions as they were when the fight began.",
+        "In a fight the menu's own character and professions buttons still open the game's windows: the game lets no addon put its windows away then.",
+    },
     [853] = {
         "Totems in a fight: a totem's last ten seconds now show there too. The orb washes red from the top as they begin and keeps pulsing, with a pop of light and a ring every three seconds, until the totem is gone. Not for a totem that lasts under fifteen seconds.",
     },

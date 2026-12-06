@@ -505,8 +505,24 @@ local function build()
     close.paint = ns.EasePaint(close, ns.RoundedRect(close, -6, 0, 12, unpack(PILL_OFF)))
     close:SetScript("OnEnter", function(self) self.hover = true; self.paint(unpack(PILL_HOVER)) end)
     close:SetScript("OnLeave", function(self) self.hover = false; self.paint(unpack(PILL_OFF)) end)
-    close:SetScript("OnClick", function() win:Hide() end)
+    close:SetScript("OnClick", function() if not InCombatLockdown() then win:Hide() end end)
     close:SetPoint("LEFT", win.footer, "LEFT", 14, 0)
+    -- (0.1.854) In a fight ordinary code may not hide this window (its cards
+    -- are guarded buttons): an unseen guarded button over Close and over
+    -- the X does it there, and passes the click on otherwise.
+    for _, target in ipairs({ close, win.shell and win.shell.close or false }) do
+        if target and SecureHandlerSetFrameRef then
+            local o = CreateFrame("Button", nil, win, "SecureHandlerClickTemplate")
+            o:SetAllPoints(target)
+            o:SetFrameLevel(target:GetFrameLevel() + 6)
+            o:RegisterForClicks("AnyUp")
+            o:SetAttribute("_onclick", PB.CLOSE_SNIPPET)
+            SecureHandlerSetFrameRef(o, "win", win)
+            o:HookScript("OnClick", function() if not InCombatLockdown() then win:Hide() end end)
+            o:SetScript("OnEnter", function() local f = target:GetScript("OnEnter") if f then pcall(f, target) end end)
+            o:SetScript("OnLeave", function() local f = target:GetScript("OnLeave") if f then pcall(f, target) end end)
+        end
+    end
 
     win:SetScript("OnShow", function()
         call(PlaySound, SOUNDKIT and SOUNDKIT.IG_SPELLBOOK_OPEN)
@@ -519,14 +535,30 @@ local function build()
 end
 
 function PB:Open()
-    if InCombatLockdown() and not win then return false end -- secure pills can't be made in combat
-    if not win then build() end
+    -- (0.1.854: its cards are guarded buttons, so in a fight it can be
+    -- neither made nor shown from here: only its key does that, PB.FightKey)
+    if InCombatLockdown() then
+        if not (win and win:IsShown()) and ns.Print then ns:Print("In a fight the professions window opens with its key.") end
+        return false
+    end
+    if not win then
+        build()
+        if PB.RefWin then PB.RefWin() end
+    end
     win:Show()
     return true
 end
 
 function PB:Toggle()
-    if win and win:IsShown() then win:Hide() else self:Open() end
+    if win and win:IsShown() then
+        if InCombatLockdown() then
+            if ns.Print then ns:Print("In a fight the professions window closes with its key, Close or the X.") end
+            return
+        end
+        win:Hide()
+    else
+        self:Open()
+    end
 end
 
 -- ── Taking over Blizzard's book ───────────────────────────────────────────
@@ -551,7 +583,7 @@ local function hookBlizz()
     f.__muiBookHooked = true
     f:HookScript("OnShow", function()
         C_Timer.After(0, function()
-            if PB.toggling or not blizzBookShown() then return end
+            if PB.toggling or not blizzBookShown() or InCombatLockdown() then return end
             hideBlizz()
             PB:Open()
         end)
@@ -625,30 +657,124 @@ PB.UNLEARN_DIALOG = {
 }
 -- ── end of unlearning
 
+-- ── The professions key in a fight ────────────────────────────────────────
+-- (0.1.854, reported with a screenshot: in a fight the professions key
+-- opened the game's window and not ours.) Two refusals met: the game lets
+-- no addon show or hide its panels in a fight (Blizzard_UIParentPanelManager:
+-- "We no longer allow addons to show or hide UI panels in combat"), so its
+-- window could not be put away; and our window's cards are guarded buttons,
+-- so ordinary code may not show or hide OUR window in a fight either.
+-- As with the bags and the spellbook: a guarded button of ours whose secure
+-- snippet shows and hides the window, which secure code may. The key is
+-- given to it as a fight begins (PLAYER_REGEN_DISABLED, before the lock)
+-- and goes back to the game as the fight ends; out of a fight nothing
+-- changes. In a fight the window shows the professions as they were when
+-- it began (what its cards cast can't be changed then). Close and the X get
+-- an unseen guarded button each for the same reason (in `build`).
+-- With the window not yet made as a fight begins the key stays the game's.
+-- Nothing of ours calls HideUIPanel in a fight any more (it only raised the
+-- game's "blocked" message). `MinimalUIDB.fightkeys` counts what happened.
+local function keyNote(what)
+    if type(MinimalUIDB) ~= "table" then return end
+    local t = MinimalUIDB.fightkeys
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.fightkeys = t
+    end
+    t[what] = (t[what] or 0) + 1
+end
+PB.KEY_SNIPPET = [[
+    if not PlayerInCombat() then return end
+    local w = self:GetFrameRef("win")
+    if not w then return end
+    if w:IsShown() then w:Hide() else w:Show() end
+]]
+PB.CLOSE_SNIPPET = [[
+    if not PlayerInCombat() then return end
+    local w = self:GetFrameRef("win")
+    if w then w:Hide() end
+]]
+-- The window is there: the guarded buttons are told which it is.
+function PB.RefWin()
+    if PB.toggle and win and SecureHandlerSetFrameRef and not InCombatLockdown() then
+        pcall(SecureHandlerSetFrameRef, PB.toggle, "win", win)
+        PB.toggle.hasWin = true
+    end
+end
+function PB.FightKey()
+    if PB.toggle then return end
+    local toggle = CreateFrame("Button", "MeniscusProfessionsKey", UIParent, "SecureHandlerClickTemplate")
+    PB.toggle = toggle
+    toggle:SetAttribute("_onclick", PB.KEY_SNIPPET)
+    toggle:HookScript("OnClick", function()
+        if InCombatLockdown() then
+            keyNote("professions: key pressed in a fight")
+            return
+        end
+        -- (the key could not be given back yet: do what it does)
+        keyNote("professions: key pressed out of a fight while still ours")
+        PB:Toggle()
+    end)
+    PB.RefWin()
+    local owner = CreateFrame("Frame")
+    PB.keyOwner = owner
+    function PB.BindFight(on)
+        if InCombatLockdown() then
+            keyNote(on and "professions: the key could not be taken (the fight's lock had begun)"
+                or "professions: the key could not be given back yet")
+            return false
+        end
+        ClearOverrideBindings(owner)
+        if not on then return true end
+        PB.RefWin()
+        if not toggle.hasWin then
+            keyNote("professions: no window yet as a fight began, the key left to the game")
+            return true
+        end
+        local k1, k2 = GetBindingKey("TOGGLEPROFESSIONBOOK")
+        if k1 then SetOverrideBindingClick(owner, false, k1, "MeniscusProfessionsKey") end
+        if k2 then SetOverrideBindingClick(owner, false, k2, "MeniscusProfessionsKey") end
+        keyNote((k1 or k2) and "professions: key taken as a fight began" or "professions: no key is bound")
+        return true
+    end
+    owner:RegisterEvent("PLAYER_REGEN_DISABLED")
+    owner:RegisterEvent("PLAYER_REGEN_ENABLED")
+    owner:SetScript("OnEvent", function(_, e) pcall(PB.BindFight, e == "PLAYER_REGEN_DISABLED") end)
+end
+-- The game's own toggle has run (a hook after it).
+function PB.GameToggled()
+    if InCombatLockdown() then
+        -- (its window can't be put away nor ours shown from here: left as the game has it)
+        keyNote("professions: the game's window was toggled in a fight, not by our key; left alone")
+        return
+    end
+    local now = GetTime()
+    -- K while a crafting window was open: Blizzard's toggle just
+    -- closed it. That's the whole action; don't open the book too.
+    if ns.profTradeClosedAt == now and ns.profTradeShownAt ~= now then return end
+    ns.profBookKeyAt = now
+    if ns.profTradeOpen then
+        -- Opened during this same toggle = Blizzard reopening the
+        -- last profession. Undo it and treat K as the book key.
+        if ns.profTradeShownAt ~= now then return end
+        if ns.ProfSuppressTrade then ns.ProfSuppressTrade() end
+    end
+    local wasOpen = win and win:IsShown()
+    PB.toggling = true
+    hideBlizz()
+    if wasOpen then win:Hide() else PB:Open() end
+    C_Timer.After(0, function() PB.toggling = false end)
+end
+-- ── end of the professions key in a fight ─────────────────────────────────
+
 function PB:OnInit(db)
     self.db = db
     if not InCombatLockdown() then build() end -- secure pills: make them now
     StaticPopupDialogs["MINIMALUI_UNLEARN_PROFESSION"] = PB.UNLEARN_DIALOG
     if _G.ToggleProfessionsBook then
-        hooksecurefunc("ToggleProfessionsBook", function()
-            local now = GetTime()
-            -- K while a crafting window was open: Blizzard's toggle just
-            -- closed it. That's the whole action; don't open the book too.
-            if ns.profTradeClosedAt == now and ns.profTradeShownAt ~= now then return end
-            ns.profBookKeyAt = now
-            if ns.profTradeOpen then
-                -- Opened during this same toggle = Blizzard reopening the
-                -- last profession. Undo it and treat K as the book key.
-                if ns.profTradeShownAt ~= now then return end
-                if ns.ProfSuppressTrade then ns.ProfSuppressTrade() end
-            end
-            local wasOpen = win and win:IsShown()
-            PB.toggling = true
-            hideBlizz()
-            if wasOpen then win:Hide() else PB:Open() end
-            C_Timer.After(0, function() PB.toggling = false end)
-        end)
+        hooksecurefunc("ToggleProfessionsBook", function() PB.GameToggled() end)
     end
+    pcall(PB.FightKey)
     hookBlizz()
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "ADDON_LOADED", "SKILL_LINES_CHANGED", "TRADE_SKILL_LIST_UPDATE", "SPELLS_CHANGED",

@@ -3883,25 +3883,117 @@ end
 -- opened empty and invisible (just the sound) and we never took over.
 local function takeOver(want)
     if C.bypass or not CharacterFrame or not CharacterFrame:IsShown() then return end
+    -- (0.1.854: in a fight the game lets no addon put its window away, and says so on the screen)
+    if InCombatLockdown() then return end
     local tab = want or subFrameTab()
     if not tab or not tabAvailable(tab) then return end
     HideUIPanel(CharacterFrame)
     return tab
 end
 
+-- ── The character key in a fight ──────────────────────────────────────────
+-- (0.1.854, reported with a screenshot: in a fight the character key opened
+-- the game's window AND ours.) READ in the game's source
+-- (Blizzard_UIParentPanelManager, CheckProtectedFunctionsAllowed): "We no
+-- longer allow addons to show or hide UI panels in combat": HideUIPanel
+-- from an addon in a fight does nothing but raise the game's "blocked"
+-- message. So the game's window, once the game's key has shown it, can't be
+-- put away until the fight ends, and ours opened beside it.
+-- Therefore the key never reaches the game in a fight: as a fight begins
+-- (PLAYER_REGEN_DISABLED, before the lock) the keys bound to the character
+-- window and to reputation are given to two plain buttons of ours, whose
+-- click toggles OUR window (it holds nothing guarded, so it may be shown
+-- and hidden in a fight); they go back to the game as the fight ends. Out
+-- of a fight nothing changes.
+-- What still goes through the game's toggle in a fight (the micro menu's
+-- button; a fight already locked when the keys were to be taken): its
+-- window is up and can't be put away, so OURS stays shut: one window, the
+-- game's, until it is closed. Nothing of ours calls HideUIPanel in a fight.
+-- `MinimalUIDB.fightkeys` counts what happened.
+local function keyNote(what)
+    if type(MinimalUIDB) ~= "table" then return end
+    local t = MinimalUIDB.fightkeys
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.fightkeys = t
+    end
+    t[what] = (t[what] or 0) + 1
+end
+C.FIGHT_KEYS = { { "TOGGLECHARACTER0", "MeniscusCharacterKey", "PaperDollFrame" },
+                 { "TOGGLECHARACTER2", "MeniscusReputationKey", "ReputationFrame" } }
+-- The game's own toggle has run (a hook after it).
+function C.GameToggled(frameName)
+    local tab = TAB_FOR[frameName]
+    if C.bypass or not tab or not tabAvailable(tab) then return end
+    local up = CharacterFrame:IsShown() and true or false
+    -- (its own window, left up in a fight, was closed by this very toggle: that is the whole press)
+    if not up and C.gameShutAt and C.gameShutAt == GetTime() then return end
+    if up and InCombatLockdown() then
+        C.gameUp = true
+        if win and win:IsShown() then win:Hide() end
+        keyNote("character: the game's window came up in a fight, not by our key; ours kept shut")
+        return
+    end
+    local wasOpen = win and win:IsShown() and C.tab == tab
+    -- Blizzard's window may or may not have opened (no SkillFrame on
+    -- Forever); either way it goes, and ours toggles.
+    takeOver(tab)
+    if wasOpen then win:Hide() else C:Open(tab) end
+end
+-- One of our two buttons was clicked: the key, while it is ours.
+function C.FightClick(frameName)
+    local tab = TAB_FOR[frameName]
+    if not tab or not tabAvailable(tab) then tab = "gear" end
+    local g = _G.CharacterFrame
+    if g and g:IsShown() and InCombatLockdown() then
+        if not C.saidUp then
+            C.saidUp = true
+            ns:Print("The game's own character window is open, and Meniscus can't close it in a fight: its X or Escape does.")
+        end
+        keyNote("character: key pressed with the game's window up in a fight")
+        return
+    end
+    keyNote(InCombatLockdown() and "character: key pressed in a fight, our window toggled"
+        or "character: key pressed out of a fight while still ours")
+    C:Toggle(tab)
+end
+function C.FightKeys()
+    if C.keyOwner then return end
+    local owner = CreateFrame("Frame")
+    C.keyOwner = owner
+    for _, k in ipairs(C.FIGHT_KEYS) do
+        local b = CreateFrame("Button", k[2], UIParent)
+        b:SetScript("OnClick", function() C.FightClick(k[3]) end)
+    end
+    -- on: take the keys (a fight begins); else give them back.
+    function C.BindFight(on)
+        if InCombatLockdown() then
+            keyNote(on and "character: the keys could not be taken (the fight's lock had begun)"
+                or "character: the keys could not be given back yet")
+            return false
+        end
+        ClearOverrideBindings(owner)
+        if not on or C.bypass then return true end
+        local n = 0
+        for _, k in ipairs(C.FIGHT_KEYS) do
+            local k1, k2 = GetBindingKey(k[1])
+            if k1 then SetOverrideBindingClick(owner, false, k1, k[2]) n = n + 1 end
+            if k2 then SetOverrideBindingClick(owner, false, k2, k[2]) n = n + 1 end
+        end
+        keyNote(n > 0 and "character: keys taken as a fight began" or "character: no key is bound")
+        return true
+    end
+    owner:RegisterEvent("PLAYER_REGEN_DISABLED")
+    owner:RegisterEvent("PLAYER_REGEN_ENABLED")
+    owner:SetScript("OnEvent", function(_, e) pcall(C.BindFight, e == "PLAYER_REGEN_DISABLED") end)
+end
+-- ── end of the character key in a fight ───────────────────────────────────
+
 local function attach()
     if C.attached or not _G.CharacterFrame then return end
     C.attached = true
     if ToggleCharacter then
-        hooksecurefunc("ToggleCharacter", function(frameName)
-            if C.bypass or not TAB_FOR[frameName] or not tabAvailable(TAB_FOR[frameName]) then return end
-            local tab = TAB_FOR[frameName]
-            local wasOpen = win and win:IsShown() and C.tab == tab
-            -- Blizzard's window may or may not have opened (no SkillFrame on
-            -- Forever); either way it goes, and ours toggles.
-            takeOver(tab)
-            if wasOpen then win:Hide() else C:Open(tab) end
-        end)
+        hooksecurefunc("ToggleCharacter", function(frameName) C.GameToggled(frameName) end)
     end
     -- Anything else that shows Blizzard's window (other addons, direct calls).
     CharacterFrame:HookScript("OnShow", function()
@@ -3910,7 +4002,11 @@ local function attach()
             if tab then C:Open(tab) end
         end)
     end)
-    CharacterFrame:HookScript("OnHide", function() C.bypass = false end)
+    CharacterFrame:HookScript("OnHide", function()
+        C.bypass = false
+        if C.gameUp then C.gameUp, C.gameShutAt = nil, GetTime() end
+    end)
+    pcall(C.FightKeys)
 end
 
 function C:OnInit(db)
