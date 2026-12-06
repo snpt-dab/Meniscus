@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [859] = {
+        "Fixed: with Disenchant waiting for an item, a left click on a piece of gear in the bags put it on instead of disenchanting it.",
+    },
     [858] = {
         "New: the Roster can show one faction's characters. A second dropdown beside the sort: All factions, Alliance or Horde.",
     },

@@ -232,6 +232,54 @@ local function equipsDirectly(bag, slot)
     return true
 end
 
+-- ── A click on a tile while a spell waits for an item (0.1.859) ───────────
+-- Reported: "left-clicking while having a disenchant cursor active, equips
+-- the item instead of disenchanting it". READ in the game's
+-- SecureTemplates.lua: the "item" action, which the left button was given
+-- while a spell waited, does `EquipItemByName` for anything that can be
+-- worn and is not worn, and only otherwise uses the slot. So Feed Pet,
+-- whose food can't be worn, went right, and a piece of gear never could.
+-- The same file holds the game's own road: after ANY click on a secure
+-- action button, if a spell can take an item, the button's "target-bag"
+-- and "target-slot" are handed to it (`C_Container.UseContainerItem`). So
+-- a tile carries its own bag and slot under those names for the left
+-- button, from the day it is made (nothing is switched as a spell starts
+-- to wait, so it holds in a fight too), and the left button has no action
+-- of its own. The character sheet's gear covers have gone this way all
+-- along (Character.lua, "target-slot").
+function B.Aiming() -- a spell is waiting that can take an item (the game's own test)
+    local ok, want = pcall(function()
+        local id = _G.SpellCanTargetItemID
+        return (SpellCanTargetItem() or (id and id())) and true or false
+    end)
+    return ok and want == true
+end
+function B.AimAttrs(b, bag, slot)
+    b:SetAttribute("type1", nil)
+    b:SetAttribute("*target-bag1", bag)
+    b:SetAttribute("*target-slot1", slot)
+end
+-- Before a click is acted on: will it give the tile's item to a spell? The
+-- answer is kept from the press (by the release the spell may be spent),
+-- so that nothing else is done with that click.
+function B.AimPre(self, button, down)
+    local now = button == "LeftButton" and self.bag >= 0 and B.Aiming() or false
+    if down then self.aimed = now else self.aimed = self.aimed or now end
+    return now
+end
+-- What became of such a click, once it is over: counted in
+-- MinimalUIDB.aimclick. READ IT FIRST if this is reported again: "still
+-- waits" means the game did not hand the item over.
+function B.AimAfter(self, down)
+    if down or type(MinimalUIDB) ~= "table" then return end
+    local t = MinimalUIDB.aimclick
+    if type(t) ~= "table" then t = {}; MinimalUIDB.aimclick = t end
+    local what = B.Aiming() and "a tile clicked for a waiting spell: the spell still waits (not taken)"
+        or "a tile clicked for a waiting spell: the spell took it"
+    t[what] = (t[what] or 0) + 1
+end
+-- ── end of a click on a tile while a spell waits
+
 local nameCount = 0
 local function newButton(bag, slot)
     local h = holderFor(bag)
@@ -247,16 +295,13 @@ local function newButton(bag, slot)
     if bag >= 0 then
         if B.interact then b:SetAttribute("*type2", nil) else b:SetAttribute("*type2", "item") end
         b:SetAttribute("item", bag .. " " .. slot)
-        if B.targeting then b:SetAttribute("type1", "item") end
+        B.AimAttrs(b, bag, slot)
     end
     b.SplitStack = splitStack
-    -- A spell waiting for an item (Feed Pet, enchants): the secure use above
-    -- hands it this item; nothing else should happen on that click.
+    -- A spell waiting for an item (Feed Pet, Disenchant): the game hands it
+    -- this tile's item (above); nothing else should happen on that click.
     b:SetScript("PreClick", function(self, button, down)
-        local now = button == "LeftButton" and B.targeting and SpellIsTargeting and SpellIsTargeting() or false
-        -- The press may already have fed the spell, so on the release
-        -- targeting is over: remember it from the press.
-        if down then self.aimed = now else self.aimed = self.aimed or now end
+        local now = B.AimPre(self, button, down)
         if now and ns.IsFeedingPet and ns.IsFeedingPet() then
             local fed = itemInfo(self.bag, self.slot)
             if fed and num(fed.itemID) then ns.lastFed, ns.lastFedAt = fed.itemID, GetTime() end
@@ -290,7 +335,7 @@ local function newButton(bag, slot)
         end
     end)
     b:HookScript("OnClick", function(self, button, down)
-        if self.aimed then return end
+        if self.aimed then B.AimAfter(self, down) return end
         if down then return end
         if button == "RightButton" and self.equipThis then
             self.equipThis = nil
@@ -363,7 +408,8 @@ local function newButton(bag, slot)
         end
         pickup(self.bag, self.slot)
     end)
-    b:SetScript("OnDragStart", function(self) pickup(self.bag, self.slot) end)
+    -- (a slip of the mouse while a spell waits for a click is not a drag)
+    b:SetScript("OnDragStart", function(self) if B.Aiming() then return end pickup(self.bag, self.slot) end)
     b:SetScript("OnReceiveDrag", function(self) pickup(self.bag, self.slot) end)
     b:SetScript("OnEnter", function(self)
         -- Your tooltip placement setting (Edit Mode / default anchor), not
@@ -1383,20 +1429,12 @@ function B:SetInteract(kind)
     end
 end
 
--- While a spell is waiting for an item to be clicked, a left click on a
--- tile uses the item (securely), which is what gives it to the spell.
--- Normally left click picks the item up, and a plain pickup ignores the
--- spell (Feed Pet put the food on the cursor). Out of combat only; it is
--- cleared as combat starts (Feed Pet can't be cast in combat anyway).
+-- Whether a spell is waiting for an item, as the last look found it. (Until
+-- 0.1.859 this also gave every tile's left button the game's "item" action
+-- for the wait, which equips gear: see "A click on a tile while a spell
+-- waits". Nothing is switched on the tiles any more.)
 function B:SetTargeting(on)
-    on = on and true or false
-    if self.targeting == on or InCombatLockdown() then return end
-    self.targeting = on
-    for bag, list in pairs(buttons) do
-        if bag >= 0 then
-            for _, b in pairs(list) do b:SetAttribute("type1", on and "item" or nil) end
-        end
-    end
+    self.targeting = on and true or false
 end
 
 -- ── A spell that wants an item ────────────────────────────────────────────
