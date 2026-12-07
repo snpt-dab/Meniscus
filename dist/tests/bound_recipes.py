@@ -91,6 +91,23 @@ function GameTooltip:SetText(t) TIP = { t } end
 function GameTooltip:AddLine(t) TIP[#TIP + 1] = t end
 function GameTooltip:Hide() TIP = {} end
 
+-- The game's own dialogs, as Blizzard_StaticPopup has them: shown with two
+-- words put into the text; a dialog that can't be shown calls OnCancel with
+-- NO dialog and answers nothing; hiding one calls neither answer.
+POP, CRAFTS, STOPS, CASTING, CAN, NOPOP = nil, {}, 0, false, 1, false
+StaticPopupDialogs, CANCEL = {}, "Cancel"
+function StaticPopup_Show(which, a1, a2, data)
+  local def = StaticPopupDialogs[which]
+  if not def then return nil end
+  if NOPOP then if def.OnCancel then def.OnCancel(nil, data) end return nil end
+  POP = { which = which, text = string.format(def.text, a1, a2), data = data, def = def, frame = widget() }
+  return POP.frame
+end
+function StaticPopup_Hide(which) if POP and POP.which == which then POP = nil end end
+function yes() local p = POP POP = nil local r = p.def.OnAccept(p.frame, p.data) flush() return r end
+function no() local p = POP POP = nil local r = p.def.OnCancel(p.frame, p.data, "clicked") flush() return r end
+function UnitCastingInfo() if CASTING then return "Tailoring" end end
+
 -- The things the recipes make. bind: the game's own figure (Enum.ItemBind).
 PICKUP = "Binds when picked up"
 ITEMS = {
@@ -113,13 +130,15 @@ local function link(id) return "|Hitem:" .. id .. "|h[" .. ITEMS[id].name .. "]|
 local function recipe(id) for _, r in ipairs(RECIPES) do if r.id == id then return r end end end
 C_TradeSkillUI = {
   GetAllRecipeIDs = function() local t = {} for i, r in ipairs(RECIPES) do t[i] = r.id end return t end,
-  GetRecipeInfo = function(id) local r = recipe(id) return { learned = true, name = r.name, icon = 1, relativeDifficulty = 3, categoryID = 1, numAvailable = 1 } end,
+  GetRecipeInfo = function(id) local r = recipe(id) return { learned = true, name = r.name, icon = 1, relativeDifficulty = 3, categoryID = 1, numAvailable = CAN } end,
+  CraftRecipe = function(id, c) CRAFTS[#CRAFTS + 1] = id .. "x" .. tostring(c) end,
+  StopRecipeRepeat = function() STOPS = STOPS + 1 end,
   GetChildProfessionInfo = function() return { professionName = "Tailoring", skillLevel = 100, maxSkillLevel = 150, professionID = 1 } end,
   GetBaseProfessionInfo = function() return { professionName = "Tailoring" } end,
   GetCategoryInfo = function() return { name = "Things" } end,
   GetRecipeOutputItemData = function(id) local r = recipe(id) if not r.item then return {} end return { itemID = r.item, hyperlink = link(r.item) } end,
   GetRecipeSchematic = function() return { quantityMin = 1, quantityMax = 1, reagentSlotSchematics = {} } end,
-  GetCraftableCount = function() return 1 end,
+  GetCraftableCount = function() return CAN end,
   GetRecipeRequirements = function() return {} end,
   GetRecipeDescription = function() return "" end,
   IsTradeSkillLinked = function() return LINKED end,
@@ -151,7 +170,7 @@ function ns.Call(fn, ...)
   if r[1] then return unpack(r, 2) end
 end
 function ns.RoundedRect() return noop end
-function ns.Pill(parent, label) local p = widget(parent) p.text = label return p end
+function ns.Pill(parent, label, onClick) local p = widget(parent) p.text = label p.click = onClick return p end
 function ns:CreateShell(win) local s = widget(win) s.band = widget(s) return s end
 function ns:CreateFooter(win) return widget(win) end
 function ns:SetFont() end
@@ -200,6 +219,9 @@ end
 function pick(name) local r = row(name) r.scripts.OnClick(r) flush() end
 function hover(name) TIP = {} local r = row(name) r.scripts.OnEnter(r) return table.concat(TIP, " | ") end
 function y(w) local p = w.pt return p[#p] end
+function press(p) p.click(p) flush() end
+function made() return table.concat(CRAFTS, " ") end
+function asked() return POP and POP.text or nil end
 function count(what) return MinimalUIDB.bindmade and MinimalUIDB.bindmade[what] or 0 end
 function whys() local s = {} for k, v in pairs(MinimalUIDB.bindmade or {}) do if type(v) == "number" then s[#s + 1] = k .. " = " .. v end end table.sort(s) return table.concat(s, "; ") end
 '''
@@ -306,6 +328,104 @@ check('the game\'s own words for it, whatever the language', lua.eval('locked("B
 lua = world('MinimalUIDB = { bindmade = { list = { "Robe of Binding", "Old Thing" } } }')
 names = list(lua.eval('MinimalUIDB.bindmade.list').values())
 check('a name on record from before is not kept twice', names.count('Robe of Binding') == 1 and 'Old Thing' in names and len(names) == 4, names)
+
+# 10. asked before making what binds (0.1.866; the player: "Yes, add a confirm")
+lua = world()
+lua.execute('pick("Robe of Binding") press(WIN.create)')
+check('Create on a recipe that binds: asked first, in the game\'s dialog', lua.eval('POP ~= nil and POP.which') == 'MENISCUS_BIND_CRAFT', lua.eval('asked()'))
+check('... nothing made yet', lua.eval('made()') == '', lua.eval('made()'))
+check('... the question names the thing and says what binding means', 'Robe of Binding binds to you when made' in (lua.eval('asked()') or '')
+      and 'trade' in lua.eval('asked()') and lua.eval('asked()').endswith('Make it anyway?'), lua.eval('asked()'))
+check('... with the alert mark, a "Make it" and a Cancel', lua.eval('POP.def.showAlert') is True and lua.eval('POP.def.button1') == 'Make it' and lua.eval('POP.def.button2') == 'Cancel')
+check('... on record', lua.eval('count("asked before making")') == 1, lua.eval('whys()'))
+check('a no: the game hides the dialog (the answer returns nothing)', lua.eval('no()') is None)
+check('... nothing made, on record', lua.eval('made()') == '' and lua.eval('count("asked: not made")') == 1, lua.eval('whys()'))
+lua.execute('press(WIN.create)')
+check('... and the next press asks again', lua.eval('asked()') is not None and lua.eval('made()') == '')
+check('a yes: the game hides the dialog (the answer returns nothing)', lua.eval('yes()') is None)
+check('... the recipe is made, once', lua.eval('made()') == '1x1', lua.eval('made()'))
+check('... on record, with no craft seen under way a moment later', lua.eval('count("asked: made after a yes")') == 1
+      and lua.eval('count("after a yes: no craft seen a moment later")') == 1 and lua.eval('count("after a yes: a craft was under way")') == 0, lua.eval('whys()'))
+lua.execute('press(WIN.create)')
+check('after a yes that recipe is not asked about again this session', lua.eval('asked()') is None and lua.eval('made()') == '1x1 1x1', lua.eval('made()'))
+check('... nor counted as asked', lua.eval('count("asked before making")') == 2, lua.eval('whys()'))
+lua.execute('pick("Quest Thing") press(WIN.create)')
+check('another recipe that binds is asked about on its own', 'Quest Thing binds to you' in (lua.eval('asked()') or ''), lua.eval('asked()'))
+lua.execute('KEPT = POP pick("Plain Belt")')
+check('picking another recipe takes the question away', lua.eval('asked()') is None)
+lua.execute('KEPT.def.OnAccept(KEPT.frame, KEPT.data) flush()')
+check('a yes for a recipe no longer looked at makes nothing', lua.eval('made()') == '1x1 1x1' and lua.eval('count("asked: a yes for a recipe no longer looked at, nothing made")') == 1, lua.eval('whys()'))
+lua.execute('pick("Quest Thing") press(WIN.create)')
+check('... and that recipe is still asked about afterwards', lua.eval('asked()') is not None)
+lua.execute('CASTING = true')
+check('a yes with the cast seen', lua.eval('yes()') is None and lua.eval('made()') == '1x1 1x1 4x1' and lua.eval('count("after a yes: a craft was under way")') == 1, lua.eval('whys()'))
+lua.execute('CASTING = false pick("Plain Belt") press(WIN.create)')
+check('a recipe that does not bind is made at once, unasked', lua.eval('asked()') is None and lua.eval('made()') == '1x1 1x1 4x1 2x1', lua.eval('made()'))
+lua.execute('pick("Odd Charm") press(WIN.create)')
+check('the figure says no, its tooltip says it binds: asked', 'Odd Charm binds to you' in (lua.eval('asked()') or ''), lua.eval('asked()'))
+lua.execute('WIN:Hide()')
+check('closing the window takes the question away', lua.eval('asked()') is None and lua.eval('made()') == '1x1 1x1 4x1 2x1')
+lua.execute('KEPT.def.OnAccept(KEPT.frame, { id = 3, count = 1 }) flush()')
+check('... and a yes with the window shut makes nothing', lua.eval('made()') == '1x1 1x1 4x1 2x1', lua.eval('made()'))
+lua.execute('fire("TRADE_SKILL_SHOW") pick("Late Hat") press(WIN.create)')
+check('a thing the game has not fetched: made unasked (never in the way of a craft)', lua.eval('asked()') is None and lua.eval('made()').endswith(' 5x1'), lua.eval('made()'))
+lua.execute('REMAINING = 2 pick("Figure Says") press(WIN.create)')
+check('while a craft runs the pill is Stop: it stops, asks nothing, makes nothing', lua.eval('STOPS') == 1 and lua.eval('asked()') is None and not lua.eval('made()').endswith('7x1'), lua.eval('made()'))
+lua.execute('REMAINING = 0 LINKED = true')
+check('another crafter\'s list: nothing to ask about', lua.eval('BD.MustAsk({ id = 7, name = "Figure Says" })') is False)
+lua.execute('LINKED = false pick("Figure Says")')
+check('... your own: asked', lua.eval('BD.MustAsk(row("Figure Says").entry)') is True)
+lua.execute('P.db.bindAsk = false N = #CRAFTS press(WIN.create)')
+check('the setting off: made at once, unasked', lua.eval('asked()') is None and lua.eval('#CRAFTS == N + 1 and CRAFTS[#CRAFTS]') == '7x1', lua.eval('made()'))
+lua.execute('P.db.bindAsk = true press(WIN.create)')
+check('... on again: asked (an unasked craft is no yes)', lua.eval('asked()') is not None)
+
+lua = world('CAN = 5')
+lua.execute('pick("Robe of Binding") press(WIN.plus) press(WIN.plus) press(WIN.create)')
+check('three at a time: the question says how many', (lua.eval('asked()') or '').endswith('Make 3 anyway?'), lua.eval('asked()'))
+lua.execute('press(WIN.plus)')
+check('changing the count takes the question away', lua.eval('asked()') is None and lua.eval('made()') == '')
+lua.execute('press(WIN.create) press(WIN.minus)')
+check('... down as well as up', lua.eval('asked()') is None and lua.eval('made()') == '')
+lua.execute('press(WIN.createAll)')
+check('Create all: asked, with the number it would make', (lua.eval('asked()') or '').endswith('Make 5 anyway?'), lua.eval('asked()'))
+lua.execute('press(WIN.createAll)')
+check('... a second press leaves one question, not two', (lua.eval('asked()') or '').endswith('Make 5 anyway?') and lua.eval('made()') == '')
+lua.execute('REMAINING = 4 yes()')
+check('... a yes makes them all', lua.eval('made()') == '1x5', lua.eval('made()'))
+check('... and the repeats seen running are on record as a craft under way', lua.eval('count("after a yes: a craft was under way")') == 1
+      and lua.eval('count("after a yes: no craft seen a moment later")') == 0, lua.eval('whys()'))
+lua.execute('REMAINING = 0 press(WIN.create)')
+check('... and Create is then unasked too (one yes a recipe)', lua.eval('asked()') is None and lua.eval('made()') == '1x5 1x3', lua.eval('made()'))
+
+lua = world('StaticPopup_Show = nil')
+lua.execute('pick("Robe of Binding") press(WIN.create)')
+check('a game with no dialogs: the craft goes ahead', lua.eval('made()') == '1x1', lua.eval('made()'))
+check('... on record', lua.eval('count("no dialog to ask with: made without asking")') == 1, lua.eval('whys()'))
+lua = world('NOPOP = true')
+lua.execute('pick("Robe of Binding") press(WIN.create)')
+check('the game shows no dialog (too many up): the craft goes ahead', lua.eval('made()') == '1x1', lua.eval('made()'))
+check('... on record, and not as a no', lua.eval('count("the game showed no dialog: made without asking")') == 1 and lua.eval('count("asked: not made")') == 0
+      and lua.eval('count("asked before making")') == 0, lua.eval('whys()'))
+lua.execute('press(WIN.create)')
+check('... and that was no yes: the next press tries to ask again', lua.eval('count("the game showed no dialog: made without asking")') == 2, lua.eval('whys()'))
+
+# the setting's row, run out of Panel.lua
+PANEL = io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read()
+a = PANEL.find('{ "Ask before making what binds to you", kind = "switch"')
+b = PANEL.find('{ "What a reagent makes, on its tooltip"', a)
+check('the setting has a row on the Professions page', a > PANEL.find('{ key = "professions"') > 0 and b > a)
+lua = world()
+lua.execute('ns.modules.Professions = P ROW = (loadstring("return " .. ...))()', PANEL[a:b].rstrip().rstrip(','))
+check('... a switch, on by default', lua.eval('ROW.kind') == 'switch' and lua.eval('ROW.get()') is True and lua.eval('BD.Asks()') is True)
+lua.execute('ROW.set()')
+check('... off: no asking', lua.eval('ROW.get()') is False and lua.eval('BD.Asks()') is False and lua.eval('P.db.bindAsk') is False)
+lua.execute('ROW.set()')
+check('... and on again', lua.eval('ROW.get()') is True and lua.eval('BD.Asks()') is True)
+check('... its note fits its line', len(lua.eval('ROW.note')) <= 60, len(lua.eval('ROW.note')))
+check('... and the search knows other words for it', PANEL.count('["Ask before making what binds to you"] = "') == 1 and 'soulbound' in PANEL[PANEL.find('["Ask before making what binds to you"] = "'):][:160])
+NOTES = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('the guide\'s card says Create asks', 'Create asks first' in NOTES[NOTES.find('{ "The padlock"'):][:420])
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

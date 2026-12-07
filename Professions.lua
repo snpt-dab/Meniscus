@@ -536,6 +536,7 @@ local function makeRow(i)
             current = e
             P.selected = e.id
             P.qty = 1
+            BD.Unask() -- (a question about the recipe before goes with it)
             for _, o in ipairs(rows) do paintRow(o) end
             showDetail()
         end
@@ -938,12 +939,91 @@ function showDetail()
     end
 end
 
+-- ── Asked before making what binds (0.1.866) ─────────────────────────────
+-- The player, offered it after the padlock: "Yes, add a confirm". A press
+-- on Create or Create all for a recipe whose result binds to you is asked
+-- about first, in the game's own dialog (as every other confirm of ours).
+-- Once you have said yes for a recipe it is not asked about again that
+-- session: making five of a thing for yourself is one question, and a new
+-- session asks anew. Never in the way of a craft: with no dialog to show,
+-- a thing the game has not fetched yet, or the setting off, the craft goes
+-- ahead as before. A yes counts only for the recipe still looked at;
+-- picking another recipe, changing the count or closing the window takes
+-- the question away. The game hides a dialog after an answer only when the
+-- answer's function returns nothing (Blizzard_StaticPopup: `hide = not
+-- OnAccept(...)`), and it calls OnCancel with NO dialog when it could not
+-- show one, so neither function returns anything and the "no" is counted
+-- only with a dialog. Not known: that the game takes a craft asked for
+-- from the dialog's button as it does one from our pill (both are a
+-- click); `MinimalUIDB.bindmade` says whether a craft was seen under way
+-- after each yes.
+BD.agreed = {}
+BD.DIALOG = "MENISCUS_BIND_CRAFT"
+BD.LOOK = 0.4
+function BD.Asks() return not (P.db and P.db.bindAsk == false) end
+function BD.Unask() if StaticPopup_Hide then call(StaticPopup_Hide, BD.DIALOG) end end
+function BD.Make(id, count)
+    call(TU.CraftRecipe, id, count)
+    C_Timer.After(0.2, showDetail)
+end
+function BD.Yes(d)
+    if type(d) ~= "table" then return end
+    if not (win and win:IsShown() and current and current.id == d.id) then
+        BD.Note("asked: a yes for a recipe no longer looked at, nothing made")
+        return
+    end
+    BD.agreed[d.id] = true
+    BD.Note("asked: made after a yes")
+    BD.Make(d.id, d.count)
+    C_Timer.After(BD.LOOK, function()
+        local under = crafting() or call(_G.UnitCastingInfo, "player") ~= nil
+        BD.Note(under and "after a yes: a craft was under way" or "after a yes: no craft seen a moment later")
+    end)
+end
+function BD.No(dialog) if dialog then BD.Note("asked: not made") end end
+function BD.Define()
+    if type(StaticPopupDialogs) ~= "table" then return false end
+    if not StaticPopupDialogs[BD.DIALOG] then
+        StaticPopupDialogs[BD.DIALOG] = {
+            text = "%s binds to you when made.\nYou can't trade, mail or auction it.\n\n%s",
+            button1 = "Make it", button2 = CANCEL or "Cancel",
+            OnAccept = function(_, d) BD.Yes(d) end,
+            OnCancel = function(dialog) BD.No(dialog) end,
+            timeout = 0, hideOnEscape = true, showAlert = true, preferredIndex = 3,
+        }
+    end
+    return true
+end
+-- Is this press to be asked about first? (Never in another crafter's list:
+-- nothing can be made there.)
+function BD.MustAsk(e)
+    if not e or not BD.Asks() or BD.agreed[e.id] or BD.Linked() then return false end
+    return BD.Of(e) == true
+end
+-- The question is put. False where no dialog could be shown.
+function BD.Ask(e, count)
+    if not (StaticPopup_Show and BD.Define()) then
+        BD.Note("no dialog to ask with: made without asking")
+        return false
+    end
+    BD.Unask()
+    local shown = StaticPopup_Show(BD.DIALOG, e.name, count > 1 and string.format("Make %d anyway?", count) or "Make it anyway?",
+                                   { id = e.id, count = count })
+    if not shown then
+        BD.Note("the game showed no dialog: made without asking")
+        return false
+    end
+    BD.Note("asked before making")
+    return true
+end
+-- ── end of asking
+
 local function craft(count)
     if not current then return end
     local busy = crafting()
     if busy then call(TU.StopRecipeRepeat); return end
-    call(TU.CraftRecipe, current.id, count)
-    C_Timer.After(0.2, showDetail)
+    if BD.MustAsk(current) and BD.Ask(current, count) then return end
+    BD.Make(current.id, count)
 end
 
 -- ── Refresh ───────────────────────────────────────────────────────────────
@@ -1123,13 +1203,13 @@ local function build()
         if n > 0 then craft(n) end
     end)
     win.createAll:SetPoint("RIGHT", win.create, "LEFT", -8, 0)
-    win.plus = pill(f, "+", function() P.qty = (P.qty or 1) + 1; showDetail() end)
+    win.plus = pill(f, "+", function() BD.Unask(); P.qty = (P.qty or 1) + 1; showDetail() end)
     win.plus:SetLabel("+", 26)
     win.plus:SetPoint("RIGHT", win.createAll, "LEFT", -14, 0)
     win.qty = text(f, 12, true)
     win.qty:SetWidth(30)
     win.qty:SetPoint("RIGHT", win.plus, "LEFT", -2, 0)
-    win.minus = pill(f, "–", function() P.qty = math.max(1, (P.qty or 1) - 1); showDetail() end)
+    win.minus = pill(f, "–", function() BD.Unask(); P.qty = math.max(1, (P.qty or 1) - 1); showDetail() end)
     win.minus:SetLabel("–", 26)
     win.minus:SetPoint("RIGHT", win.qty, "LEFT", -2, 0)
     win.status = text(f, 11, false, T.textDim)
@@ -1137,6 +1217,7 @@ local function build()
 
     win:SetScript("OnHide", function()
         GameTooltip:Hide()
+        BD.Unask()
         if not closing then call(TU.CloseTradeSkill) end
     end)
 end

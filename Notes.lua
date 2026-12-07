@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [866] = {
+        "Professions window: Create and Create all now ask before making something that binds to you. Say yes once and that recipe is not asked about again until you next log in or reload. Settings, Professions, \"Ask before making what binds to you\" turns the question off; the padlock and the amber band stay.",
+    },
     [865] = {
         "Professions window: a recipe whose result binds to you when made (so you can't make it for anyone else) now says so four ways: a padlock on its row, a padlock on the item's picture, an amber band across the recipe's card, and the words beside Create.",
     },
