@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [867] = {
+        "Professions window: the Skill-ups filter now starts off after every reload, login and change of character, instead of staying as you left it. Have materials is still remembered.",
+    },
     [866] = {
         "Professions window: Create and Create all now ask before making something that binds to you. Say yes once and that recipe is not asked about again until you next log in or reload. Settings, Professions, \"Ask before making what binds to you\" turns the question off; the padlock and the amber band stay.",
     },

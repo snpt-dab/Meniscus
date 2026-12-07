@@ -163,7 +163,12 @@ C_Item = {
 }
 local theme = setmetatable({}, { __index = function() return { 0.5, 0.5, 0.5, 1 } end })
 ns = { Theme = theme, CreateFrame = CreateFrame, commands = {}, modules = {} }
-function ns:NewModule(name, defaults) local m = { db = defaults } MODS[name] = m return m end
+function ns:NewModule(name, defaults)
+  local m = { db = defaults }
+  for k, v in pairs(SAVED or {}) do m.db[k] = v end -- (what a session before left in the saved settings)
+  MODS[name] = m
+  return m
+end
 function ns.Call(fn, ...)
   if type(fn) ~= "function" then return nil end
   local r = { pcall(fn, ...) }

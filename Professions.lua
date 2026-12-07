@@ -15,7 +15,7 @@ local T = ns.Theme
 --   footer   Close bottom-left; quantity stepper, Create all (N), Create
 -- /men prof blizz   use Blizzard's window instead (reloads); again to undo.
 
-local P = ns:NewModule("Professions", { enabled = true, haveMats = false, skillUps = false, collapsed = {} })
+local P = ns:NewModule("Professions", { enabled = true, haveMats = false, collapsed = {} })
 
 local MEDIA = "Interface/AddOns/Meniscus/Media/"
 local CIRCLE = "Interface/CharacterFrame/TempPortraitAlphaMask"
@@ -337,7 +337,7 @@ local function recipes()
         e.n = n
         if n > 0 then craftable = craftable + 1 end
         if (not q or e.lname:find(q, 1, true))
-                and (not P.db.haveMats or n > 0) and (not P.db.skillUps or e.diff < 3)
+                and (not P.db.haveMats or n > 0) and (not P.skillUps or e.diff < 3)
                 and (not P.forAlts or altsFor(e)) then
             local g = groups[e.cat]
             if not g then g = {}; groups[e.cat] = g end
@@ -1060,7 +1060,7 @@ local function refresh()
     win.forAlts.on = P.forAlts and true or false; win.forAlts:Repaint()
     win.search:ClearAllPoints()
     win.search:SetPoint("RIGHT", others > 0 and win.forAlts or win.haveMats, "LEFT", -10, 0)
-    win.skillUps.on = P.db.skillUps; win.skillUps:Repaint()
+    win.skillUps.on = P.skillUps and true or false; win.skillUps:Repaint()
     showDetail()
 end
 
@@ -1127,8 +1127,12 @@ local function build()
     win.shell:SetSubtitleWidth(300)
 
     -- Header controls: search, Have materials, Skill-ups.
+    -- (0.1.867, asked for: "i need 'skill ups' filter to reset after
+    -- reload/logoff/character change". It is the session's alone now, like
+    -- "For alts": kept on the module, never in the saved settings. Have
+    -- materials was not asked about and is still kept.)
     win.skillUps = pill(win, "Skill-ups", function()
-        P.db.skillUps = not P.db.skillUps; offset = 0; P:Refresh()
+        P.skillUps = not P.skillUps; offset = 0; P:Refresh()
     end)
     win.skillUps:SetPoint("BOTTOMRIGHT", win.shell.band, "BOTTOMRIGHT", -14, 14)
     win.haveMats = pill(win, "Have materials", function()
@@ -1402,6 +1406,7 @@ function P:OnInit(db)
     self.db = db
     pcall(beastWatch)
     db.collapsed = db.collapsed or {}
+    db.skillUps = nil -- (the Skill-ups filter as it was kept before 0.1.867)
     -- (an item of another character's gear arrived from the game: the marks may change)
     if ns.Alts and ns.Alts.Listen then ns.Alts.Listen(function() P:QueueRefresh() end) end
     if MinimalUIDB then MinimalUIDB.proftrace = nil end -- old debug trail
