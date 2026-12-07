@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [870] = {
+        "Map: under the map there is now one pill, \"6 kinds\", instead of a pill for each kind of node. It opens the list of every kind on that map.",
+        "Pick a kind from the list to see only that one. It then gets a pill of its own; click that pill to see everything again.",
+    },
     [869] = {
         "Map: the list behind the \"more\" pill under the map now shows each kind's ring in its colour, as the pills and the map do.",
     },

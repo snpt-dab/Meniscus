@@ -9,13 +9,17 @@ Extras.lua's node map (from "local NODE_SPELL" to "local function
 buildNodes") is run whole against a stand-in map, with the addon's real menu
 out of Theme.lua. A pill is as wide as its words (as ns.Pill makes it).
 
-What is checked: every kind on the map is either a pill or a line of the
-"N more" list, once; the pills and the "more" pill fit the band's room; the
-list opens upward; a kind picked from it is shown alone and gets a pill.
-Since 0.1.869 (asked for: "icons as well in the flyout so that i can tell
-what's what without clicking on it"): every line of the list carries the
-picture and colour its kind has as a pill, and a list without pictures
-opened on the same rows afterwards shows none.
+Since 0.1.870 (the player, having used the list: "none of the node pills
+are shown; i like the flyout only, with a node pill only shown if it's
+selected from the list") there is one pill, "N kinds", that opens the list
+of every kind on the map.
+
+What is checked: no kind has a pill until it is picked; every kind on the
+map is a line of the list, once, in order; the list opens upward; a kind
+picked from it is shown alone and gets the only kind pill, with the rest
+behind "N more"; a click on that pill brings everything back. Every line
+carries the picture and colour its kind has as a pill (0.1.869), and a list
+without pictures opened on the same rows afterwards shows none.
 
     PYTHONPATH=<folder with lupa> python dist/tests/node_pills.py [addon folder]
 """
@@ -130,19 +134,19 @@ end
 
 TAIL = r'''
 BUILD = buildNodeMap
-NodeFit = EX.NodeFit
 function build()
   OKB, ERRB = pcall(BUILD, DB)
   for _, f in ipairs(FRAMES) do if f.parent == canvas and f.scripts.OnUpdate then LAYER = f end end
   HIDE = PILLS[1]
 end
 function tick() LAYER.scripts.OnUpdate(LAYER, 1) end
-function morePill() for _, p in ipairs(PILLS) do if p.shown and p ~= HIDE and tostring(p.label):find("^%d+ more$") then return p end end end
+function isList(p) local l = tostring(p.label) return (l:find("^%d+ more$") or l:find("^%d+ kinds?$")) and true or false end
+function morePill() for _, p in ipairs(PILLS) do if p.shown and p ~= HIDE and isList(p) then return p end end end
 -- the kind pills showing, in the order they were laid
 function kindPills()
   local o = {}
   for _, p in ipairs(PILLS) do
-    if p.shown and p ~= HIDE and p.key and not tostring(p.label):find("^%d+ more$") then o[#o + 1] = p end
+    if p.shown and p ~= HIDE and p.key and not isList(p) then o[#o + 1] = p end
   end
   return o
 end
@@ -217,52 +221,55 @@ def listed(lua):
     return pills, rest
 
 
-# ── 1. how many fit ─────────────────────────────────────────────────────────
+KINDS = ['Earthroot', 'Mageroyal', 'Peacebloom', 'Silverleaf', 'Stunted Silverleaf', 'Wilted Peacebloom']
+
+
+def pick(lua, key):
+    lua.execute('local m = morePill() m.scripts.OnClick(m) PICKED = pickRow("%s") tick()' % key)
+
+
+# ── 1. the map of the report: the list alone ───────────────────────────────
 lua = world()
 check('the map is built', lua.eval('OKB') is True, lua.eval('tostring(ERRB)'))
-f = lambda w, k, room, more: lua.eval('NodeFit({ %s }, %d, %s, %s)' % (', '.join(str(x) for x in w), k, room, more))
-check('all fit to the hair: all shown', f([50, 50, 50], 3, 168, 40) == 3)
-check('a hair short: room is left for the "more" pill', f([50, 50, 50], 3, 167, 40) == 2, f([50, 50, 50], 3, 167, 40))
-check('... which itself needs its room', f([50, 50, 50], 3, 157, 40) == 1, f([50, 50, 50], 3, 157, 40))
-check('no room at all: none, the list has everything', f([50, 50, 50], 3, 0, 40) == 0 and f([50, 50, 50], 3, 90, 40) == 0)
-check('sixteen at most, where there is room', f([10] * 16, 16, 'math.huge', 40) == 16)
-check('seventeen: fifteen and the list', f([10] * 16, 17, 'math.huge', 40) == 15, f([10] * 16, 17, 'math.huge', 40))
-check('none on the map: none', f([], 0, 300, 40) == 0)
-
-# ── 2. the map of the report ───────────────────────────────────────────────
 check('thirty-three rings on the map', lua.eval('dots()') == 33, lua.eval('dots()'))
+check('no kind has a pill', lua.eval('band()') == '', lua.eval('band()'))
+check('one pill stands for them, and says how many kinds', lua.eval('morePill() ~= nil') and lua.eval('morePill().label') == '6 kinds', lua.eval('morePill() and morePill().label'))
 pills, rest = listed(lua)
-check('the band has not room for six pills', 0 < len(pills) < 6, pills)
-check('what does not fit is behind a pill that says how many', lua.eval('morePill() ~= nil') and lua.eval('morePill().label') == '%d more' % (6 - len(pills)),
-      lua.eval('morePill() and morePill().label'))
-check('every kind on the map is a pill or a line of that list, once', sorted(pills + rest) == ALL6, (pills, rest))
-check('the herb of the report is listed, with its nine', 'Silverleaf  9' in pills + rest, (pills, rest))
-check('pills in the order of the alphabet, the list going on from them', pills + rest == ALL6, (pills, rest))
-check('pills and the "more" pill fit the band\'s room', lua.eval('used()') <= lua.eval('room()'), (lua.eval('used()'), lua.eval('room()')))
-check('laid left to right from the hide pill, the "more" pill last', lua.eval('chained()') is True, lua.eval('select(2, chained())'))
-check('on record: six kinds, and how many have a pill', lua.eval('MinimalUIDB.nodemap.kinds') == 6 and lua.eval('MinimalUIDB.nodemap.pills') == len(pills),
+check('every kind on the map is a line of its list, once, in the order of the alphabet', pills == [] and rest == ALL6, (pills, rest))
+check('the herb of the first report is listed, with its nine', 'Silverleaf  9' in rest, rest)
+check('it stands right after the hide pill', lua.eval('chained()') is True, lua.eval('select(2, chained())'))
+check('on record: six kinds, no pill', lua.eval('MinimalUIDB.nodemap.kinds') == 6 and lua.eval('MinimalUIDB.nodemap.pills') == 0,
       (lua.eval('MinimalUIDB.nodemap.kinds'), lua.eval('MinimalUIDB.nodemap.pills')))
 
-# ── 3. the list ─────────────────────────────────────────────────────────────
+# ── 2. the list ─────────────────────────────────────────────────────────────
 lua.execute('local m = morePill() m.scripts.OnClick(m)')
 at = lua.eval('menuAt()')
-check('a click on it opens the list', lua.eval('menuOpen()') is True and lua.eval('menuSays()') == '|'.join(rest), lua.eval('menuSays()'))
+check('a click on it opens the list', lua.eval('menuOpen()') is True and lua.eval('menuSays()') == '|'.join(ALL6), lua.eval('menuSays()'))
 check('... upward, from the pill\'s left end (the band is the window\'s foot)', at is not None and at[1] == 'BOTTOMLEFT' and lua.eval('menuAt()[2] == morePill()') and at[3] == 'TOPLEFT'
       and at[5] > 0, at and (at[1], at[3], at[5]))
 lua.execute('local m = morePill() m.scripts.OnClick(m)')
 check('a second click closes it', lua.eval('menuOpen()') is False)
-lua.execute('local m = morePill() m.scripts.OnClick(m) PICKED = pickRow("Silverleaf") tick()')
+pick(lua, 'Silverleaf')
 check('a kind picked from the list is the one shown', lua.eval('PICKED') is True and lua.eval('EX.db.nodeOnly') == 'Silverleaf' and lua.eval('EX.db.nodeOnlyKind') == 'herb',
       (lua.eval('EX.db.nodeOnly'), lua.eval('EX.db.nodeOnlyKind')))
 check('... only its nine rings are on the map', lua.eval('dots()') == 9, lua.eval('dots()'))
-check('... it has a pill now, the first, marked', lua.eval('band()').startswith('*Silverleaf  9'), lua.eval('band()'))
+check('... it has a pill now, the only one, marked', lua.eval('band()') == '*Silverleaf  9', lua.eval('band()'))
+check('... the list pill says how many more', lua.eval('morePill().label') == '5 more', lua.eval('morePill().label'))
 check('... the list is closed', lua.eval('menuOpen()') is False)
 pills2, rest2 = listed(lua)
-check('... and every kind is still a pill or a line, once', sorted(pills2 + rest2) == ALL6 and 'Silverleaf  9' not in rest2, (pills2, rest2))
-check('... still inside the room', lua.eval('used()') <= lua.eval('room()'), (lua.eval('used()'), lua.eval('room()')))
+check('... and holds the other five, in order', rest2 == [k for k in ALL6 if k != 'Silverleaf  9'], rest2)
+check('... hide pill, the kind\'s pill, the list pill, in a row', lua.eval('chained()') is True, lua.eval('select(2, chained())'))
+check('... inside the band\'s room', lua.eval('used()') <= lua.eval('room()'), (lua.eval('used()'), lua.eval('room()')))
+check('... on record: one pill', lua.eval('MinimalUIDB.nodemap.pills') == 1, lua.eval('MinimalUIDB.nodemap.pills'))
+pick(lua, 'Earthroot')
+pills3, rest3 = listed(lua)
+check('another kind picked from the list takes its place: still one pill', lua.eval('band()') == '*Earthroot  9' and lua.eval('dots()') == 9, lua.eval('band()'))
+check('... and the first is a line of the list again', rest3 == [k for k in ALL6 if k != 'Earthroot  9'] and lua.eval('morePill().label') == '5 more', rest3)
 lua.execute('local p = kindPills()[1] p.scripts.OnClick(p) tick()')
-check('a click on its pill: everything again, in the order of before', lua.eval('EX.db.nodeOnly') is None and lua.eval('dots()') == 33
-      and lua.eval('band()') == '|'.join(pills), lua.eval('band()'))
+check('a click on the pill: everything again, and no kind pill', lua.eval('EX.db.nodeOnly') is None and lua.eval('dots()') == 33
+      and lua.eval('band()') == '' and lua.eval('morePill().label') == '6 kinds', (lua.eval('band()'), lua.eval('morePill().label')))
+check('... the list has all six again', listed(lua)[1] == ALL6)
+check('... the list pill back beside the hide pill', lua.eval('chained()') is True)
 
 # a list left open does not outlive what it speaks of
 lua.execute('local m = morePill() m.scripts.OnClick(m) MAPID = 1430 tick()')
@@ -290,11 +297,17 @@ at = lua.eval('menuAt()')
 check('... over its right end when asked upward', (at[1], at[3], at[5]) == ('BOTTOMRIGHT', 'TOPRIGHT', 4), (at[1], at[3], at[5]))
 lua.execute('ns.CloseMenu()')
 
-# ── 3b. the list's pictures (0.1.869) ──────────────────────────────────────
-wide = world(1400)
-ASPILL = dict(m.split('=') for m in wide.eval('pillMarks()').split('|'))
-check('(the stand-in) six pills on a wide band, each with a ring in a colour', len(ASPILL) == 6 and all(v.startswith('M/micro_node.tga:') and 'none' not in v
-                                                                                                  for v in ASPILL.values()), ASPILL)
+# ── 3. the list's pictures (0.1.869) ───────────────────────────────────────
+# what each kind has as a pill: picked, one at a time
+ASPILL = {}
+for k in KINDS:
+    w = world()
+    pick(w, k)
+    m = w.eval('pillMarks()')
+    if m and '|' not in m:
+        ASPILL[m.split('=')[0]] = m.split('=')[1]
+check('(the stand-in) each kind, picked, has a pill with a ring in a colour', sorted(ASPILL) == KINDS and all(v.startswith('M/micro_node.tga:') and 'none' not in v
+                                                                                                         for v in ASPILL.values()), ASPILL)
 check('(the stand-in) the kinds are not all one colour', len(set(ASPILL.values())) > 1, ASPILL)
 
 
@@ -307,32 +320,32 @@ def marks(lua):
 
 lua = world()
 got = marks(lua)
-check('every line of the list has a picture', len(got) == len(listed(lua)[1]) > 0 and all(v != 'none' and not v.startswith('none') for _, v in got), got)
-check('... the one its kind has as a pill, in the same colour', all(ASPILL.get(k) == v for k, v in got), [(k, v, ASPILL.get(k)) for k, v in got if ASPILL.get(k) != v])
+check('every line of the list has a picture', len(got) == 6 and all(not v.startswith('none') for _, v in got), got)
+check('... the one its kind has as a pill, in the same colour', dict(got) == ASPILL, [(k, v, ASPILL.get(k)) for k, v in got if ASPILL.get(k) != v])
 check('... and no selection dot beside it', not any('+dot' in v for _, v in got), got)
 lua.execute('local m = morePill() m.scripts.OnClick(m)')
 check('... 13 wide like a pill\'s, ending before the words begin', lua.eval('menuRows()[1].icon.w') == 13
       and lua.eval('menuRows()[1].icon.pt[2]') + 13 < lua.eval('menuRows()[1].text.pt[2]'), (lua.eval('menuRows()[1].icon.pt[2]'), lua.eval('menuRows()[1].text.pt[2]')))
 lua.execute('ns.CloseMenu()')
-# the lines change as the pills do: each still has its own kind's
-lua.execute('local m = morePill() m.scripts.OnClick(m) pickRow("Silverleaf") tick()')
+# the lines change as a kind is picked: each still has its own kind's
+pick(lua, 'Silverleaf')
 got = marks(lua)
-check('after a pick the list is other kinds: each line still has its own kind\'s picture', len(got) > 0 and all(ASPILL.get(k) == v for k, v in got) and 'Silverleaf' not in dict(got), got)
-lua = world(330)
-got = marks(lua)
-check('a band with no room: all six lines, each with its kind\'s picture', dict(got) == ASPILL, got)
+check('after a pick the list is the other kinds: each line still has its own kind\'s picture', len(got) == 5 and all(ASPILL.get(k) == v for k, v in got) and 'Silverleaf' not in dict(got), got)
 # ore is a diamond; where the game does not have that file, the ring
 MIXED = '{ "ore", "Copper Vein", 3, "ore", "Tin Vein", 2, "herb", "Peacebloom", 4 }'
-lua = world(330, data=MIXED)
+lua = world(data=MIXED)
+check('ore and herbs on one map: "3 kinds", ore first in the list', lua.eval('morePill().label') == '3 kinds' and listed(lua)[1] == ['Copper Vein  3', 'Tin Vein  2', 'Peacebloom  4'], listed(lua)[1])
 got = dict(marks(lua))
 check('ore in the list: a diamond, herbs a ring', got.get('Copper Vein', '').startswith('M/micro_node_ore.tga:') and got.get('Tin Vein', '').startswith('M/micro_node_ore.tga:')
       and got.get('Peacebloom', '').startswith('M/micro_node.tga:'), got)
 check('... copper and tin in their own colours', got.get('Copper Vein') != got.get('Tin Vein'), got)
-lua = world(330, data=MIXED, pre='NOFILE["M/micro_node_ore.tga"] = true')
+pick(lua, 'Tin Vein')
+check('... tin picked: its pill has the diamond in the list line\'s colour', lua.eval('pillMarks()') == 'Tin Vein=' + got.get('Tin Vein', '?'), lua.eval('pillMarks()'))
+lua = world(data=MIXED, pre='NOFILE["M/micro_node_ore.tga"] = true')
 got = dict(marks(lua))
 check('a game without the diamond\'s file: the ring stands in, in the kind\'s colour', got.get('Copper Vein', '').startswith('M/micro_node.tga:') and 'none' not in got.get('Copper Vein', 'none'), got)
 # the rows are every list's: one without pictures shows none
-lua = world(330)
+lua = world()
 marks(lua)
 lua.execute('OTHER = widget(widget()) ns.OpenMenu(OTHER, { { key = "a", label = "First" }, { key = "b", label = "Second" } }, "b", function() end, 100)')
 check('a list without pictures, opened on the same rows: none, and its dot on the chosen line', lua.eval('rowMarks()') == 'a=none|b=none+dot', lua.eval('rowMarks()'))
@@ -342,69 +355,63 @@ check('a picture with no colour given is drawn as it is; the chosen line has its
 lua.execute('ns.CloseMenu()')
 
 # ── 4. any width of band ───────────────────────────────────────────────────
-lost, over, chain, needless = [], [], [], []
-for width in range(300, 1500, 10):
+bare, lost, chain, lone = [], [], [], []
+for width in range(300, 1500, 50):
     lua = world(width)
-    pills, rest = listed(lua)
-    if pills + rest != ALL6: lost.append((width, pills, rest))
-    if pills and lua.eval('used()') > lua.eval('room()') + 1e-6: over.append((width, lua.eval('used()'), lua.eval('room()')))
+    if lua.eval('band()') != '' or lua.eval('morePill().label') != '6 kinds': bare.append((width, lua.eval('band()')))
+    if listed(lua)[1] != ALL6: lost.append(width)
     if lua.eval('chained()') is not True: chain.append(width)
-    if not rest and lua.eval('morePill() ~= nil'): needless.append(width)
-check('a band of any width: every kind listed, once, in order', not lost, lost[:3])
-check('... what is shown fits the room', not over, over[:3])
-check('... laid in one row', not chain, chain[:5])
-check('... no "more" pill where there is nothing more', not needless, needless[:5])
-lua = world(1400)
-check('a wide band: six pills and no list', lua.eval('band()').split('|') == ALL6 and lua.eval('morePill() == nil'), lua.eval('band()'))
-lua = world(330)
-check('a band with no room: the list alone, with all six', lua.eval('band()') == '' and lua.eval('morePill().label') == '6 more' and listed(lua)[1] == ALL6, lua.eval('band()'))
-at = lua.eval('morePill().pt')
-check('... standing where the first pill would', at[1] == 'LEFT' and lua.eval('morePill().pt[2] == HIDE') and at[3] == 'RIGHT', (at[1], at[3]))
+    pick(lua, 'Wilted Peacebloom')
+    if lua.eval('band()') != '*Wilted Peacebloom  3' or lua.eval('morePill().label') != '5 more' or lua.eval('chained()') is not True: lone.append((width, lua.eval('band()')))
+check('a band of any width: no kind pill, "6 kinds"', not bare, bare[:3])
+check('... every kind in the list, once, in order', not lost, lost[:3])
+check('... the list pill beside the hide pill', not chain, chain[:5])
+check('... a kind picked: its pill and "5 more", in a row', not lone, lone[:3])
+
+# how many kinds, in words
+lua = world(data='{ "herb", "Peacebloom", 4 }')
+check('one kind on the map: "1 kind", and it is in the list, not a pill', lua.eval('morePill().label') == '1 kind' and lua.eval('band()') == '' and listed(lua)[1] == ['Peacebloom  4'],
+      lua.eval('morePill().label'))
+pick(lua, 'Peacebloom')
+check('... picked: its pill, and no list pill with nothing more to list', lua.eval('band()') == '*Peacebloom  4' and lua.eval('morePill() == nil'), lua.eval('band()'))
+lua.execute('local p = kindPills()[1] p.scripts.OnClick(p) tick()')
+check('... its pill clicked: "1 kind" again', lua.eval('band()') == '' and lua.eval('morePill().label') == '1 kind', lua.eval('band()'))
+lua = world(data='{ }')
+check('nothing on the map: no pill of any kind', lua.eval('band()') == '' and lua.eval('morePill() == nil'), lua.eval('band()'))
 
 # the kind asked for alone, with none on this map: said so, and always a pill
 lua = world(pre='EX.db.nodeOnly, EX.db.nodeOnlyKind = "Tin Vein", "ore"')
-check('only tin asked for, none here: "Tin Vein  0", marked, and no rings', lua.eval('band()').startswith('*Tin Vein  0') and lua.eval('dots()') == 0, lua.eval('band()'))
+check('only tin asked for, none here: "Tin Vein  0", marked, and no rings', lua.eval('band()') == '*Tin Vein  0' and lua.eval('dots()') == 0, lua.eval('band()'))
+check('... the map\'s six behind "6 more"', lua.eval('morePill().label') == '6 more' and listed(lua)[1] == ALL6, lua.eval('morePill().label'))
 lua = world(pre='EX.db.nodeOnly, EX.db.nodeOnlyKind = "Wilted Peacebloom", "herb"')
-check('the last kind of the alphabet asked for alone on a narrow band: it has the first pill', lua.eval('band()').startswith('*Wilted Peacebloom  3')
-      and lua.eval('dots()') == 3, lua.eval('band()'))
+check('a kind looked at alone from the session before: it has the pill at once', lua.eval('band()') == '*Wilted Peacebloom  3' and lua.eval('dots()') == 3, lua.eval('band()'))
 pills, rest = listed(lua)
-check('... the rest as ever', sorted(pills + rest) == ALL6 and lua.eval('used()') <= lua.eval('room()'), (pills, rest))
+check('... the rest in the list', sorted(pills + rest) == ALL6 and len(rest) == 5, (pills, rest))
 
 # ── 5. over the map's corner (the full-screen map: no band) ────────────────
 lua = world(foot=False)
-check('in a column: all six, no list', sorted(lua.eval('band()').split('|')) == ALL6 and lua.eval('morePill() == nil'), lua.eval('band()'))
-ys = [lua.eval('kindPills()[%d].pt[5]' % i) for i in range(1, 7)]
-check('... one over another, 21 apart, the first on top', ys == [64 + 21 * k for k in range(5, -1, -1)], ys)
+at = lua.eval('morePill().pt')
+check('no band: the list pill alone at the corner\'s foot', lua.eval('band()') == '' and lua.eval('morePill().label') == '6 kinds' and at[1] == 'BOTTOMLEFT' and at[5] == 64, (at[1], at[5]))
+check('... with all six', listed(lua)[1] == ALL6)
+pick(lua, 'Mageroyal')
+check('... a kind picked: its pill over the list pill, 21 apart', lua.eval('band()') == '*Mageroyal  1' and lua.eval('kindPills()[1].pt[5]') == 85 and lua.eval('morePill().pt[5]') == 64,
+      (lua.eval('kindPills()[1].pt[5]'), lua.eval('morePill().pt[5]')))
 MANY = '{ ' + ', '.join('"herb", "Herb %02d", 1' % i for i in range(1, 21)) + ' }'
 lua = world(foot=False, data=MANY)
-ys = [lua.eval('kindPills()[%d].pt[5]' % i) for i in range(1, int(lua.eval('#kindPills()')) + 1)]
-check('twenty kinds in a column: fifteen pills and "5 more"', len(ys) == 15 and lua.eval('morePill().label') == '5 more', (len(ys), lua.eval('morePill() and morePill().label')))
-check('... the "more" pill at the foot of the column, nothing on it', lua.eval('morePill().pt[5]') == 64 and min(ys) == 85 and len(set(ys)) == 15, (lua.eval('morePill().pt[5]'), min(ys)))
 pills, rest = listed(lua)
-check('... all twenty listed', len(pills + rest) == 20 and len(set(pills + rest)) == 20, len(pills + rest))
+check('twenty kinds: "20 kinds", all twenty in the list, once', lua.eval('morePill().label') == '20 kinds' and pills == [] and len(rest) == 20 and len(set(rest)) == 20, len(rest))
 lua = world(2000, data=MANY)
-check('twenty kinds on a wide band: fifteen pills and the list', int(lua.eval('#kindPills()')) == 15 and lua.eval('morePill().label') == '5 more')
+check('twenty kinds on a wide band: still no kind pill', lua.eval('band()') == '' and lua.eval('morePill().label') == '20 kinds', lua.eval('band()'))
 
 # the band coming and going (the map made full screen and small again)
 lua = world()
+pick(lua, 'Earthroot')
 lua.execute('FOOT_ON = false for _, h in ipairs(foot.modeHooks) do h(false) end')
-check('made full screen: the column, all six', sorted(lua.eval('band()').split('|')) == ALL6 and lua.eval('morePill() == nil'), lua.eval('band()'))
+check('made full screen with a kind picked: the pill over the list pill', lua.eval('band()') == '*Earthroot  9' and lua.eval('kindPills()[1].pt[1]') == 'BOTTOMLEFT'
+      and lua.eval('morePill().pt[1]') == 'BOTTOMLEFT', (lua.eval('band()'), lua.eval('kindPills()[1].pt[1]')))
 lua.execute('FOOT_ON = true for _, h in ipairs(foot.modeHooks) do h(true) end')
 pills, rest = listed(lua)
-check('made small again: the band, and the list for what does not fit', sorted(pills + rest) == ALL6 and len(rest) > 0 and lua.eval('chained()') is True, (pills, rest))
-
-# the band grown wider under a list that was long: the list is only what is left
-one = None
-for width in range(300, 1500, 10):
-    w2 = world(width)
-    if len(listed(w2)[1]) == 2:
-        one = width
-        break
-lua = world(400)
-long_ = listed(lua)[1]
-lua.execute('HOSTW = %d for _, h in ipairs(foot.modeHooks) do h(true) end' % one)
-pills, rest = listed(lua)
-check('a list that was long, the band now wider: only what is left is in it', len(long_) > 2 and len(rest) == 2 and pills + rest == ALL6, (long_, rest))
+check('made small again: in a row on the band, the other five in the list', pills == ['Earthroot  9'] and len(rest) == 5 and lua.eval('chained()') is True, (pills, rest))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

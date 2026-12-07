@@ -2280,24 +2280,15 @@ local function nodeKey(n) return type(n[4]) == "string" and n[4] or (n[3] == "he
 -- (0.1.863) Reported with a picture of the map: three pills on the band
 -- and none for a herb with nine rings on that very map. The band had room
 -- for three of the map's six kinds, and the rest were dropped without a
--- word. Now a last pill, "N more", stands for what does not fit and opens
--- the list of it. How many pills are shown: all, where they fit in `room`
--- (and are no more than NODE_CAP); else as many as leave room for the
--- "more" pill.
-local NODE_CAP, NODE_GAP = 16, 6
-local function nodeFit(widths, n, room, moreW)
-    local all = 0
-    for i = 1, math.min(n, NODE_CAP) do all = all + widths[i] + NODE_GAP end
-    if n <= NODE_CAP and all <= room then return n end
-    local left, k = room - moreW - NODE_GAP, 0
-    for i = 1, math.min(n, NODE_CAP - 1) do
-        left = left - widths[i] - NODE_GAP
-        if left < 0 then break end
-        k = i
-    end
-    return k
-end
-EX.NodeFit = nodeFit
+-- word; a last pill, "N more", was made to stand for what did not fit.
+-- (0.1.870) The player, having used that list: "let's change this so that
+-- none of the node pills are shown; i like the flyout only, with a node
+-- pill only shown if it's selected from the list". So there is ONE pill,
+-- "N kinds", which opens the list of every kind on the map; a kind picked
+-- there is shown alone and gets a pill (the only kind pill there ever
+-- is; a click on it brings everything back), and the list pill beside it
+-- then says "N more".
+local NODE_GAP = 6
 local NODE_RING, NODE_DIAMOND = MEDIA .. "micro_node.tga", MEDIA .. "micro_node_ore.tga"
 local function nodePath(kind) return kind == "ore" and NODE_DIAMOND or NODE_RING end
 local function nodeTex(tex, kind)
@@ -2351,9 +2342,9 @@ local function buildNodeMap(db)
         end
         return d
     end
-    -- What is on the open map, listed up its lower left corner: a pill for
-    -- each kind with its colour and how many. Click one to see only that
-    -- (larger, brighter), click it again for everything.
+    -- What is on the open map: one pill that opens the list of its kinds,
+    -- each with its colour and how many. Pick one to see only that (larger,
+    -- brighter); it gets a pill, and a click on that brings everything back.
     local host = WM.ScrollContainer or WM
     -- (On the map's footer band, in a row, where there is one: 0.1.635.)
     local okF, foot = pcall(ns.MapFooter)
@@ -2364,14 +2355,14 @@ local function buildNodeMap(db)
     holder:SetAllPoints()
     holder:SetFrameLevel(math.min(9000, canvas:GetFrameLevel() + 2600))
     local rows, counts, order = {}, {}, {}
-    local widths, moreOpts, more = {}, {}, nil
+    local moreOpts, more = {}, nil
     local function rowClick(self)
         local same = EX.db.nodeOnly == self.key
         EX.db.nodeOnly = (not same) and self.key or nil
         EX.db.nodeOnlyKind = (not same) and self.kind or nil
         nodeOnlyRev = nodeOnlyRev + 1
     end
-    -- (a kind picked from the "more" list: only that, and it gets a pill)
+    -- (a kind picked from the list: only that, and it gets a pill)
     local function pickMore(key)
         local c = counts[key]
         EX.db.nodeOnly = key
@@ -2400,50 +2391,41 @@ local function buildNodeMap(db)
             return x.key < y.key
         end)
         local n = #order
-        -- (the band's room: its width less the coordinates on its right and
-        -- the hide pill on its left; over the map's corner, a column)
-        local room = footOn and ((host:GetWidth() or 600) - 250 - (hidePill and hidePill:GetWidth() or 90)) or math.huge
         if not more then
             more = ns.Pill(holder, "", moreClick, { h = 18, font = 10, pad = 20, ring = true, dimIdle = true })
             more.__muiSkin = true
         end
-        more:SetLabel(n .. " more") -- (as wide as it can get, for the count below)
-        -- A pill's width is its words': each is dressed, then counted.
-        local function dress()
-            for i = 1, math.min(n, NODE_CAP) do
-                local c = order[i]
-                local r = rows[i]
-                if not r then
-                    r = ns.Pill(holder, "", rowClick, { h = 18, font = 10, pad = 36, ring = true, dimIdle = true })
-                    r.__muiSkin = true
-                    r.dot = r:CreateTexture(nil, "OVERLAY")
-                    r.dot:SetSize(13, 13)
-                    r.dot:SetPoint("LEFT", 5, 0)
-                    r.fs:ClearAllPoints()
-                    r.fs:SetPoint("CENTER", 7, 0)
-                    rows[i] = r
-                end
-                r.key, r.kind = c.key, c.node[3]
-                nodeTex(r.dot, c.node[3])
-                r.dot:SetVertexColor(nodeTint(c.node))
-                r:SetLabel(c.key .. "  " .. c.n)
-                r.selected = (c.key == only)
-                r:Repaint()
-                widths[i] = r:GetWidth() or 80
-            end
-            return nodeFit(widths, n, room, more:GetWidth() or 60)
-        end
-        local shown = dress()
-        -- The one kind being looked at always has a pill: if it would be
-        -- in the "more" list it goes to the front.
-        if only and shown < n then
-            for i = shown + 1, n do
+        -- The one kind being looked at is the only one with a pill, and
+        -- stands first.
+        local shown = 0
+        if only then
+            for i = 1, n do
                 if order[i].key == only then
                     table.insert(order, 1, table.remove(order, i))
-                    shown = dress()
+                    shown = 1
                     break
                 end
             end
+        end
+        for i = 1, shown do
+            local c = order[i]
+            local r = rows[i]
+            if not r then
+                r = ns.Pill(holder, "", rowClick, { h = 18, font = 10, pad = 36, ring = true, dimIdle = true })
+                r.__muiSkin = true
+                r.dot = r:CreateTexture(nil, "OVERLAY")
+                r.dot:SetSize(13, 13)
+                r.dot:SetPoint("LEFT", 5, 0)
+                r.fs:ClearAllPoints()
+                r.fs:SetPoint("CENTER", 7, 0)
+                rows[i] = r
+            end
+            r.key, r.kind = c.key, c.node[3]
+            nodeTex(r.dot, c.node[3])
+            r.dot:SetVertexColor(nodeTint(c.node))
+            r:SetLabel(c.key .. "  " .. c.n)
+            r.selected = true
+            r:Repaint()
         end
         local rest = n - shown
         local lines = shown + (rest > 0 and 1 or 0)
@@ -2476,7 +2458,7 @@ local function buildNodeMap(db)
         end
         for i = #moreOpts, rest + 1, -1 do moreOpts[i] = nil end
         if rest > 0 then
-            more:SetLabel(rest .. " more")
+            more:SetLabel(shown > 0 and (rest .. " more") or (rest .. (rest == 1 and " kind" or " kinds")))
             more:ClearAllPoints()
             if not footOn then more:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 10, 38 + 26)
             elseif shown > 0 then more:SetPoint("LEFT", rows[shown], "RIGHT", NODE_GAP, 0)
