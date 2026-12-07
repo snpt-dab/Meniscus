@@ -2,7 +2,7 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-07, version 0.1.872.
+Last updated: 2026-12-07, version 0.1.873.
 
 ## Needs you, in game
 

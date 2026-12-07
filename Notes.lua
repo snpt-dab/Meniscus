@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [873] = {
+        "Bestiary: an elite's loot is cut like any other creature's: drops of one in five or better are listed, the rest wait under one row. Fixed: an elite listed every drop. Rares and bosses still show everything.",
+        "Bestiary: what a creature casts and hits with is now a section of rows, \"Abilities\", under the loot: its picture, its name, and what is known of it (how hard it hit, stuns, poison...). The row of emblems at the top keeps to our own marks.",
+        "Bestiary: a line a creature says to whoever is there (\"Me smash Dwarf!\", \"Me smash High Elf!\") is kept once, and shown as said to you. This needs two of them heard; one alone can't be told from an ordinary line.",
+        "Bestiary: the \"My target\" pill is gone. The book still opens on your target.",
+    },
     [872] = {
         "Hunter: the pet pill turns to the red heart as soon as the pet is dead. Fixed: it kept the two green crosses until it was clicked (it went by whether your target was dead, not your pet).",
         "Hunter: the green mark for pet training points now breathes while it shows, and flashes green and white as it comes up and every 45 seconds, like the talent mark.",

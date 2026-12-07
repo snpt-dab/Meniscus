@@ -1451,6 +1451,153 @@ local function neutral(text)
         return w:sub(1, 1) == "H" and (to:sub(1, 1):upper() .. to:sub(2)) or to
     end))
 end
+-- ONE LINE SAID TO MANY (0.1.873). Asked for with a page that read "Me
+-- smash High Elf!" and "Me smash Dwarf!" as two lines: "combine the [race]
+-- quotes for when they say the character's race, name, gender, etc, so we
+-- don't have repeat entries". The game writes the listener's race, class
+-- or a word for their sex into such a line. Nothing says so in the line
+-- itself, so it is taken from EVIDENCE only: two lines of one creature
+-- that are the same but for a race's name, a class's name, or one of a
+-- few paired words (lad / lass), in the same place, are one line. It is
+-- then kept once, with a mark where they differ ($R, $C, $G<pair> or
+-- $g<pair> for a small first letter; your name has always been $N), and
+-- shown with the reader's own race, class and word. A line heard by one
+-- race only is left as it was heard: "Dwarf" in it may be its own word.
+-- Race and class names are asked of the game (QT.Known), never listed.
+local QT = { PAIRS = { { "lad", "lass" }, { "laddie", "lassie" }, { "boy", "girl" }, { "man", "woman" }, { "sir", "madam" },
+                       { "brother", "sister" }, { "son", "daughter" }, { "lord", "lady" }, { "king", "queen" },
+                       { "master", "mistress" } } }
+B.Quotes = QT
+local function longer(a, b) if #a ~= #b then return #a > #b end return a < b end
+function QT.Known()
+    if QT.words then return QT.words end
+    local races, classes, seen = {}, {}, {}
+    local function add(list, w) if str(w) and not seen[w] then seen[w] = true; list[#list + 1] = w end end
+    add(races, (call(UnitRace, "player")))
+    if C_CreatureInfo and C_CreatureInfo.GetRaceInfo then
+        for i = 1, 90 do
+            local info = call(C_CreatureInfo.GetRaceInfo, i)
+            if type(info) == "table" then add(races, info.raceName) end
+        end
+    end
+    add(classes, (call(UnitClass, "player")))
+    for _, t in ipairs({ _G.LOCALIZED_CLASS_NAMES_MALE, _G.LOCALIZED_CLASS_NAMES_FEMALE }) do
+        if type(t) == "table" then for _, w in pairs(t) do add(classes, w) end end
+    end
+    table.sort(races, longer)
+    table.sort(classes, longer)
+    QT.words = { races = races, classes = classes }
+    return QT.words
+end
+-- A line taken apart: the words between, and each place where a race, a
+-- class or a paired word stands (what stands there, and its mark).
+local scanned, scannedN = {}, 0
+local function scan(text)
+    local got = scanned[text]
+    if got then return got end
+    local w = QT.Known()
+    local found = {}
+    local function free(a, b)
+        for _, f in ipairs(found) do if a <= f[2] and b >= f[1] then return false end end
+        return true
+    end
+    local function marks(pattern)
+        local init = 1
+        while true do
+            local a, b = text:find(pattern, init)
+            if not a then break end
+            if free(a, b) then found[#found + 1] = { a, b, text:sub(a, b) } end
+            init = b + 1
+        end
+    end
+    marks("%$[RC]")
+    marks("%$[Gg]%d+")
+    local function each(word, mark, fold)
+        local hay = fold and text:lower() or text
+        local init = 1
+        while true do
+            local a, b = hay:find(word, init, true)
+            if not a then break end
+            local before = a > 1 and hay:sub(a - 1, a - 1) or " "
+            local after = b < #hay and hay:sub(b + 1, b + 1) or " "
+            if not before:find("[%w$]") and not after:find("%w") and free(a, b) then
+                local m = mark
+                if fold then m = (text:sub(a, a):find("%u") and "$G" or "$g") .. mark end
+                found[#found + 1] = { a, b, m }
+            end
+            init = b + 1
+        end
+    end
+    for _, n in ipairs(w.races) do each(n, "$R") end
+    for _, n in ipairs(w.classes) do each(n, "$C") end
+    for i, p in ipairs(QT.PAIRS) do each(p[1], tostring(i), true); each(p[2], tostring(i), true) end
+    table.sort(found, function(x, y) return x[1] < y[1] end)
+    local lits, spans, mk, at = {}, {}, {}, 1
+    for i, f in ipairs(found) do
+        lits[i] = text:sub(at, f[1] - 1)
+        spans[i], mk[i] = text:sub(f[1], f[2]), f[3]
+        at = f[2] + 1
+    end
+    lits[#found + 1] = text:sub(at)
+    got = { lits = lits, spans = spans, marks = mk, canon = table.concat(lits, "\1") .. "\2" .. table.concat(mk, "\1") }
+    if scannedN > 300 then scanned, scannedN = {}, 0 end
+    scanned[text], scannedN = got, scannedN + 1
+    return got
+end
+-- Two lines that are one line said to two listeners: that line, with a
+-- mark at each place where they differ. Nil when they are not.
+function QT.Merge(a, b)
+    if a == b or not (str(a) and str(b)) then return nil end
+    local x, y = scan(a), scan(b)
+    if x.canon ~= y.canon or #x.spans == 0 then return nil end
+    local out = {}
+    for i = 1, #x.spans do
+        out[#out + 1] = x.lits[i]
+        out[#out + 1] = x.spans[i] == y.spans[i] and x.spans[i] or x.marks[i]
+    end
+    out[#out + 1] = x.lits[#x.spans + 1]
+    return table.concat(out)
+end
+-- A creature's lines with those folded together (a new list; the lines
+-- on file are not touched: a page may be a view over several records).
+function QT.Fold(lines)
+    local out = {}
+    for _, line in ipairs(lines) do
+        local done = false
+        if not line.u then
+            for i, o in ipairs(out) do
+                if not o.u and o.k == line.k then
+                    local m = o.t == line.t and o.t or QT.Merge(o.t, line.t)
+                    if m then
+                        if m ~= o.t then out[i] = { t = m, k = o.k, l = o.l } end
+                        done = true
+                        break
+                    end
+                end
+            end
+        end
+        if not done then out[#out + 1] = line end
+    end
+    return out
+end
+-- A line as the reader is shown it: their own name, race, class and word.
+function QT.Show(text, me)
+    if not str(text) then return text end
+    local race, class = call(UnitRace, "player"), call(UnitClass, "player")
+    local sex = call(UnitSex, "player")
+    local she = plain(sex) and sex == 3
+    text = text:gsub("%$([Gg])(%d+)", function(case, i)
+        local p = QT.PAIRS[tonumber(i)]
+        if not p then return nil end
+        local wd = she and p[2] or p[1]
+        return case == "G" and (wd:sub(1, 1):upper() .. wd:sub(2)) or wd
+    end)
+    if str(race) then text = text:gsub("%$R", function() return race end) end
+    if str(class) then text = text:gsub("%$C", function() return class end) end
+    if str(me) then text = text:gsub("%$N", function() return me end) end
+    return text
+end
+function QT.Marked(text) return str(text) and (text:find("%$[RC]") or text:find("%$[Gg]%d")) and true or false end
 local function noteSpeech(kind, text, who, lang)
     if not (str(text) and str(who)) then return end
     local id = idByName(who)
@@ -1462,6 +1609,19 @@ local function noteSpeech(kind, text, who, lang)
     if clear then text = neutral(text) end
     r.q = r.q or {}
     for _, line in ipairs(r.q) do if line.t == text then return end end
+    -- (the same line as one on file, said to another race, class or sex:
+    -- that one is kept, once, with a mark where they differ)
+    if clear then
+        for _, line in ipairs(r.q) do
+            if not line.u and line.k == kind then
+                local m = QT.Merge(line.t, text)
+                if m then
+                    if m ~= line.t then line.t = m; changed(id) end
+                    return
+                end
+            end
+        end
+    end
     if clear and str(lang) then
         for i = #r.q, 1, -1 do
             if r.q[i].u and r.q[i].l == lang then table.remove(r.q, i) end
@@ -1471,6 +1631,7 @@ local function noteSpeech(kind, text, who, lang)
     r.q[#r.q + 1] = { t = text, k = kind, l = str(lang) and lang or nil, u = (not clear) or nil }
     changed(id)
 end
+B.NoteSpeech = noteSpeech
 
 -- The death recap (DeathRecap.lua hands it over when it is opened): who
 -- hit you, with what, and how hard. It names the attacker and nothing
@@ -1648,27 +1809,10 @@ function B.Traits(id)
         local same = #list == 1 and list[1]:lower() == kind:lower()
         add(DISPEL[kind][1], DISPEL[kind][2], kind, "Can apply " .. (same and kind:lower() or (table.concat(list, ", ") .. " (" .. kind:lower() .. ")")) .. ".")
     end
-    -- its attacks and abilities, each as its own picture (the spell's),
-    -- after the kinds above: what it casts, what hit you, what it applied
-    local names, list = {}, {}
-    for name in pairs(r.c or {}) do names[name] = true end
-    for name in pairs(r.hit or {}) do names[name] = true end
-    for name in pairs(r.db or {}) do names[name] = true end
-    for name in pairs(names) do if not said[name] then list[#list + 1] = name end end
-    table.sort(list, function(a, b) if (a == "Melee") ~= (b == "Melee") then return a == "Melee" end return a < b end)
-    for _, name in ipairs(list) do
-        local sid = (r.c and type(r.c[name]) == "number" and r.c[name]) or (r.db and type(r.db[name]) == "number" and r.db[name]) or nil
-        local hit = r.hit and r.hit[name]
-        local tex = name == "Melee" and MELEE_ICON or (sid and C_Spell and C_Spell.GetSpellTexture and call(C_Spell.GetSpellTexture, sid)) or nil
-        local bits = {}
-        if r.db and r.db[name] ~= nil then bits[#bits + 1] = "Can apply " .. name .. "." end
-        if r.c and r.c[name] ~= nil and name ~= "Melee" then bits[#bits + 1] = "Seen using it." end
-        if hit then bits[#bits + 1] = "Hardest hit on you: " .. hit .. "." end
-        if name ~= "Melee" or hit then
-            t[#t + 1] = { raw = (str(tex) or plain(tex)) and tex or "Interface/Icons/INV_Misc_QuestionMark", c = { 0.86, 0.86, 0.89 },
-                          title = name, text = table.concat(bits, " "), sid = name ~= "Melee" and sid or nil }
-        end
-    end
+    -- (Its attacks and abilities stood here too, each as the spell's own
+    -- picture, 0.1.595. The player on that, 0.1.872: "the spell icon doesn't
+    -- look natural alongside our custom behavior icons". They are rows of
+    -- their own now, lower down: B.Abilities.)
     if r.tame then add("micro_class_hunter.tga", GREEN, "Tameable", "A hunter can tame it." .. (r.f and (" Family: " .. r.f .. ".") or ""))
     elseif r.t == "Beast" and r.f then add("micro_class_hunter.tga", GREY, "Likely tameable", "A beast of the " .. r.f .. " family. Not confirmed: only a hunter is told.") end
     if r.sk and GATHER[r.sk] then add(r.sk == "leather" and "micro_skin.tga" or (r.sk == "rock" and "micro_node_ore.tga" or "micro_node.tga"), GOLD, GATHER[r.sk][1], GATHER[r.sk][2]) end
@@ -1685,6 +1829,45 @@ function B.Traits(id)
         add("micro_guild.tga", gain and GREEN or RED, "Reputation", "For a kill: " .. table.concat(bits, ", ") .. ".")
     end
     return t
+end
+-- Its attacks and abilities (0.1.873): what it was seen to cast, what hit
+-- you, what it put on you. Rows under the loot, each with the spell's own
+-- picture, as the loot's rows have the item's. Asked for: "another section
+-- with rows at the bottom". What a row says at its end: how hard it has
+-- hit you, else what kind of thing it puts on you.
+function B.Abilities(id)
+    local r = id and view(id)
+    local out = {}
+    if not r then return out end
+    local names, list = {}, {}
+    for name in pairs(r.c or {}) do names[name] = true end
+    for name in pairs(r.hit or {}) do names[name] = true end
+    for name in pairs(r.db or {}) do names[name] = true end
+    for name in pairs(r.dbt or {}) do names[name] = true end
+    for name in pairs(r.cc or {}) do if name ~= "?" then names[name] = true end end
+    for name in pairs(names) do list[#list + 1] = name end
+    table.sort(list, function(x, y) if (x == "Melee") ~= (y == "Melee") then return x == "Melee" end return x < y end)
+    for _, name in ipairs(list) do
+        local sid = (r.c and type(r.c[name]) == "number" and r.c[name]) or (r.db and type(r.db[name]) == "number" and r.db[name]) or nil
+        local hit = r.hit and r.hit[name]
+        local tex = name == "Melee" and MELEE_ICON or (sid and C_Spell and C_Spell.GetSpellTexture and call(C_Spell.GetSpellTexture, sid)) or nil
+        local control = r.cc and r.cc[name]
+        local kind = r.dbt and r.dbt[name]
+        local bits = {}
+        if control then bits[#bits + 1] = control == "UNKNOWN" and "Takes control of your character." or (B.ControlWord(control) .. ".") end
+        if (r.db and r.db[name] ~= nil) or kind then
+            bits[#bits + 1] = "Can apply " .. name .. (DISPEL[kind] and (" (" .. kind:lower() .. ")") or "") .. "."
+        end
+        if r.c and r.c[name] ~= nil and name ~= "Melee" then bits[#bits + 1] = "Seen using it." end
+        if hit then bits[#bits + 1] = "Hardest hit on you: " .. hit .. "." end
+        local says = hit and ("hits up to " .. hit) or (control and (control == "UNKNOWN" and "disables" or B.ControlWord(control):lower()))
+            or (DISPEL[kind] and kind:lower()) or ((r.db and r.db[name] ~= nil) and "debuff") or ""
+        if name ~= "Melee" or hit then
+            out[#out + 1] = { name = name, icon = (str(tex) or plain(tex)) and tex or "Interface/Icons/INV_Misc_QuestionMark",
+                              sid = name ~= "Melee" and sid or nil, says = says, text = table.concat(bits, " ") }
+        end
+    end
+    return out
 end
 local function coins(c) return ns.Money(c) or "" end
 
@@ -1833,12 +2016,18 @@ function B.Rows(rows, id, full)
         for item in pairs(r.d or {}) do if not (r.l and r.l[item]) then ids[#ids + 1] = item end end
         local function share(item) return r.l and r.l[item] or -1 end
         table.sort(ids, function(a, b) if share(a) ~= share(b) then return share(a) > share(b) end return a < b end)
-        -- The list is kept short (0.1.591): a creature with a rank (elite,
-        -- rare, boss) shows everything it has dropped; any other shows
-        -- what drops at least one time in five, and quest items, with
-        -- the rest folded under one row that opens.
+        -- The list is kept short (0.1.591): a rare or a boss shows
+        -- everything it has dropped; any other shows what drops at least
+        -- one time in five, and quest items, with the rest folded under
+        -- one row that opens. (0.1.873: an ELITE was shown whole too, and
+        -- an elite's page of eight kills listed every grey at 11%. The
+        -- player: "i thought we were only showing loot over a certain drop
+        -- rate, and collapsing the rest?" An elite is cut like any other
+        -- now; a rare's and a boss's drops are what their page is for.)
         local COMMON = 0.20 -- (was 0.30)
-        local whole = rankOf(r) ~= nil or lootOpen[id] == true
+        local lootRank = rankOf(r)
+        local keeps = lootRank == "worldboss" or isRare(lootRank)
+        local whole = keeps or lootOpen[id] == true
         local all, folded = ids, 0
         ids = {}
         for _, item in ipairs(all) do
@@ -1885,12 +2074,28 @@ function B.Rows(rows, id, full)
                     tip:Show()
                 end }
         end
-        if folded > 0 or (lootOpen[id] and rankOf(r) == nil and #all > 0) then
+        if folded > 0 or (lootOpen[id] and not keeps and #all > 0) then
             local open = lootOpen[id] == true
             rows[#rows + 1] = { kind = "stat", value = "", labelColor = T.textDim,
                 label = open and "Show only the common drops" or (folded .. (folded == 1 and " rarer drop" or " rarer drops") .. " (under 20%)"),
                 folded = not open, indent = 14,
                 onClick = function() lootOpen[id] = not open; changed(id) end }
+        end
+    end
+    local abilities = B.Abilities(id)
+    if #abilities > 0 then
+        head(rows, "Abilities", "micro_stat_spell.tga")
+        for _, ab in ipairs(abilities) do
+            rows[#rows + 1] = { kind = "stat", icon = ab.icon, label = ab.name, labelColor = T.text, value = ab.says, color = T.textDim,
+                tooltip = function(tip)
+                    if not (ab.sid and pcall(tip.SetSpellByID, tip, ab.sid)) then
+                        tip:SetText(ab.name, 1, 1, 1)
+                    elseif ab.text ~= "" then
+                        tip:AddLine(" ")
+                    end
+                    if ab.text ~= "" then tip:AddLine(ab.text, 0.86, 0.86, 0.89, true) end
+                    tip:Show()
+                end }
         end
     end
     -- what it does, then what it says (an emote that is a known behavior
@@ -1907,8 +2112,9 @@ function B.Rows(rows, id, full)
     if #says > 0 then
         head(rows, "Says", "micro_chat.tga")
         local me = call(UnitName, "player")
-        for _, line in ipairs(says) do
-            local said = str(me) and line.t:gsub("%$N", me) or line.t
+        for _, line in ipairs(QT.Fold(says)) do
+            local said = QT.Show(line.t, me)
+            local toYou = QT.Marked(line.t)
             if r.n then said = said:gsub("%%s", (r.n:gsub("%%", "%%%%"))) end
             local how = line.k == "yell" and "Yells" or (line.k == "emote" and "Emote") or "Says"
             rows[#rows + 1] = { kind = "stat", wide = true, value = "",
@@ -1917,6 +2123,10 @@ function B.Rows(rows, id, full)
                 tooltip = function(tip)
                     tip:SetText(how .. (line.l and (", in " .. line.l) or ""), 1, 1, 1)
                     tip:AddLine(said, 0.86, 0.86, 0.89, true)
+                    if toYou then
+                        tip:AddLine(" ")
+                        tip:AddLine("It names whoever it is said to: shown here as said to you.", 0.6, 0.6, 0.65, true)
+                    end
                     if line.u then
                         tip:AddLine(" ")
                         tip:AddLine("You don't speak " .. (line.l or "this language") .. ": this is how it sounded to you. "
@@ -2481,16 +2691,9 @@ local function build()
     win.top, win.formPills = top, {}
     win.strip = B.MakeStrip(top, 7)
     win.strip:SetPoint("TOPLEFT", win.sub, "BOTTOMLEFT", 0, -10)
-    -- "My target": the book opens on what you have targeted; this turns
-    -- to it again without closing the window (0.1.583).
-    local mine = ns.Pill(top, "My target", function()
-        local id = npcID("target")
-        if not id then return ns:Print("Nothing targeted that the bestiary keeps.") end
-        pcall(observe, "target")
-        if not view(id) then return ns:Print("Not in the bestiary yet: it has to be something you can attack.") end
-        B:Pick(id)
-    end, { h = 20, pad = 18, minW = 0, font = 10 })
-    mine:SetPoint("TOPRIGHT", top, "TOPRIGHT", -10, -10)
+    -- (A pill "My target" stood in this corner, 0.1.583: the book turned to
+    -- what you had targeted. The player, 0.1.872: "i've never used, let's
+    -- remove it". The book still opens on your target.)
     win.formLabel = words(10, true, T.textDim)
     win.formLabel:SetPoint("BOTTOMLEFT", top, "BOTTOMLEFT", 162, 16)
     win.formLabel:SetText("FORMS")
