@@ -1739,6 +1739,9 @@ end
 -- the settings panel's own, and that now opens this one):
 --   ns.OpenMenu(owner, options, current, pick, minW, left, up)
 --       options = { { key = , label = }, ... }; pick(key) on a click.
+--       An option may carry a picture (0.1.869): `icon` (a file; `iconElse`
+--       where the game does not have that one), tinted `tint` { r, g, b }.
+--       It stands in the selection dot's place, and no dot is drawn then.
 --       Under the owner's right edge, or its left with `left`; over the
 --       owner with `up` (0.1.863: an owner at a window's foot). Again on
 --       the same owner closes it; so does a click anywhere else.
@@ -1791,6 +1794,11 @@ do
         r.dot:SetPoint("LEFT", 10, 0)
         r.dot:SetTexture(MEDIA .. "rounded.tga")
         r.dot:SetVertexColor(unpack(Theme.accent))
+        -- (0.1.869) the line's own picture, where its option has one
+        r.icon = r:CreateTexture(nil, "OVERLAY")
+        r.icon:SetSize(13, 13)
+        r.icon:SetPoint("LEFT", 6, 0)
+        r.icon:Hide()
         r.text = r:CreateFontString(nil, "OVERLAY")
         ns:SetFont(r.text, 11, "")
         r.text:SetPoint("LEFT", 24, 0)
@@ -1818,7 +1826,15 @@ do
             r.text:SetText(o.label)
             widest = math.max(widest, r.text:GetStringWidth() or 0)
             local selected = cur ~= nil and o.key == cur
-            r.dot:SetShown(selected)
+            -- (Rows are shared by every list: decided anew at each opening.)
+            local pic = o.icon ~= nil
+            if pic then
+                if r.icon:SetTexture(o.icon) == false and o.iconElse then r.icon:SetTexture(o.iconElse) end
+                local t = o.tint
+                r.icon:SetVertexColor(t and t[1] or 1, t and t[2] or 1, t and t[3] or 1)
+            end
+            r.icon:SetShown(pic)
+            r.dot:SetShown(selected and not pic)
             r.text:SetTextColor(unpack(selected and Theme.accent or Theme.text))
             r:Show()
         end

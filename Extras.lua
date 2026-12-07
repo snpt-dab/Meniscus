@@ -2298,13 +2298,15 @@ local function nodeFit(widths, n, room, moreW)
     return k
 end
 EX.NodeFit = nodeFit
+local NODE_RING, NODE_DIAMOND = MEDIA .. "micro_node.tga", MEDIA .. "micro_node_ore.tga"
+local function nodePath(kind) return kind == "ore" and NODE_DIAMOND or NODE_RING end
 local function nodeTex(tex, kind)
-    local path = MEDIA .. (kind == "ore" and "micro_node_ore.tga" or "micro_node.tga")
+    local path = nodePath(kind)
     if tex.__path == path then return end
     tex.__path = path
     -- (The diamond is a new file: until the game has been restarted once,
     -- the ring stands in.)
-    if tex:SetTexture(path) == false then tex:SetTexture(MEDIA .. "micro_node.tga") end
+    if tex:SetTexture(path) == false then tex:SetTexture(NODE_RING) end
 end
 local nodeOnlyRev = 0
 local YARDS_OUT = { 466.67, 400, 333.33, 266.67, 200, 133.33 }
@@ -2465,6 +2467,12 @@ local function buildNodeMap(db)
             local o = moreOpts[i]
             if not o then o = {}; moreOpts[i] = o end
             o.key, o.label = c.key, c.key .. "  " .. c.n
+            -- (0.1.869, asked for: "icons as well in the flyout so that i
+            -- can tell what's what without clicking on it") the ring or
+            -- diamond in the kind's colour, as on its pill and on the map
+            o.icon, o.iconElse = nodePath(c.node[3]), NODE_RING
+            o.tint = o.tint or {}
+            o.tint[1], o.tint[2], o.tint[3] = nodeTint(c.node)
         end
         for i = #moreOpts, rest + 1, -1 do moreOpts[i] = nil end
         if rest > 0 then

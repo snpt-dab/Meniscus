@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [869] = {
+        "Map: the list behind the \"more\" pill under the map now shows each kind's ring in its colour, as the pills and the map do.",
+    },
     [868] = {
         "Professions window: Have materials now starts off after every reload, login and change of character too, like Skill-ups.",
     },

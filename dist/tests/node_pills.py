@@ -12,6 +12,10 @@ out of Theme.lua. A pill is as wide as its words (as ns.Pill makes it).
 What is checked: every kind on the map is either a pill or a line of the
 "N more" list, once; the pills and the "more" pill fit the band's room; the
 list opens upward; a kind picked from it is shown alone and gets a pill.
+Since 0.1.869 (asked for: "icons as well in the flyout so that i can tell
+what's what without clicking on it"): every line of the list carries the
+picture and colour its kind has as a pill, and a list without pictures
+opened on the same rows afterwards shows none.
 
     PYTHONPATH=<folder with lupa> python dist/tests/node_pills.py [addon folder]
 """
@@ -35,7 +39,7 @@ def check(what, ok, got=None):
 
 
 HEAD = r'''
-FRAMES, PILLS = {}, {}
+FRAMES, PILLS, NOFILE = {}, {}, {}
 local function noop() end
 function widget(parent)
   local w = { parent = parent, shown = true, scripts = {}, w = 0, h = 0 }
@@ -53,7 +57,7 @@ function widget(parent)
   function w:GetScale() return 1 end
   function w:SetText(t) self.text = t end
   function w:GetStringWidth() return #tostring(self.text or "") * 4.5 end
-  function w:SetTexture(t) self.tex = t end
+  function w:SetTexture(t) if NOFILE[t] then return false end self.tex = t end
   function w:SetVertexColor(r, g, b, a) self.vc = { r, g, b, a } end
   function w:CreateTexture() return widget(self) end
   function w:CreateFontString() return widget(self) end
@@ -160,6 +164,20 @@ function menuOpen() local r = menuRows() return #r > 0 and r[1].parent.shown or 
 function menuSays() if not menuOpen() then return "" end local o = {} for _, r in ipairs(menuRows()) do o[#o + 1] = tostring(r.text.text) end return table.concat(o, "|") end
 function menuAt() local r = menuRows() local m = r[1] and r[1].parent return m and m.pt end
 function pickRow(key) for _, r in ipairs(menuRows()) do if r.key == key then r.scripts.OnClick(r) return true end end end
+-- a line's or a pill's picture in words: "Name=file:r,g,b"
+function tintOf(t) if not t then return "none" end return string.format("%.2f,%.2f,%.2f", t[1], t[2], t[3]) end
+function rowMarks()
+  local o = {}
+  for _, r in ipairs(menuRows()) do
+    o[#o + 1] = tostring(r.key) .. "=" .. (r.icon.shown and (tostring(r.icon.tex) .. ":" .. tintOf(r.icon.vc)) or "none") .. (r.dot.shown and "+dot" or "")
+  end
+  return table.concat(o, "|")
+end
+function pillMarks()
+  local o = {}
+  for _, p in ipairs(kindPills()) do o[#o + 1] = p.key .. "=" .. tostring(p.dot.tex) .. ":" .. tintOf(p.dot.vc) end
+  return table.concat(o, "|")
+end
 function dots() local c = 0 for _, f in ipairs(FRAMES) do if f.parent == LAYER and f.shown and f.tex then c = c + 1 end end return c end
 -- each chain of anchors starts at the hide pill and runs left to right
 function chained()
@@ -270,6 +288,57 @@ check('... or its right end', (at[1], at[3], at[5]) == ('TOPRIGHT', 'BOTTOMRIGHT
 lua.execute('ns.CloseMenu() ns.OpenMenu(OTHER, { { key = "a", label = "First" } }, nil, function() end, 100, false, true)')
 at = lua.eval('menuAt()')
 check('... over its right end when asked upward', (at[1], at[3], at[5]) == ('BOTTOMRIGHT', 'TOPRIGHT', 4), (at[1], at[3], at[5]))
+lua.execute('ns.CloseMenu()')
+
+# ── 3b. the list's pictures (0.1.869) ──────────────────────────────────────
+wide = world(1400)
+ASPILL = dict(m.split('=') for m in wide.eval('pillMarks()').split('|'))
+check('(the stand-in) six pills on a wide band, each with a ring in a colour', len(ASPILL) == 6 and all(v.startswith('M/micro_node.tga:') and 'none' not in v
+                                                                                                  for v in ASPILL.values()), ASPILL)
+check('(the stand-in) the kinds are not all one colour', len(set(ASPILL.values())) > 1, ASPILL)
+
+
+def marks(lua):
+    lua.execute('local m = morePill() m.scripts.OnClick(m)')
+    got = [m.split('=') for m in lua.eval('rowMarks()').split('|') if m]
+    lua.execute('ns.CloseMenu()')
+    return got
+
+
+lua = world()
+got = marks(lua)
+check('every line of the list has a picture', len(got) == len(listed(lua)[1]) > 0 and all(v != 'none' and not v.startswith('none') for _, v in got), got)
+check('... the one its kind has as a pill, in the same colour', all(ASPILL.get(k) == v for k, v in got), [(k, v, ASPILL.get(k)) for k, v in got if ASPILL.get(k) != v])
+check('... and no selection dot beside it', not any('+dot' in v for _, v in got), got)
+lua.execute('local m = morePill() m.scripts.OnClick(m)')
+check('... 13 wide like a pill\'s, ending before the words begin', lua.eval('menuRows()[1].icon.w') == 13
+      and lua.eval('menuRows()[1].icon.pt[2]') + 13 < lua.eval('menuRows()[1].text.pt[2]'), (lua.eval('menuRows()[1].icon.pt[2]'), lua.eval('menuRows()[1].text.pt[2]')))
+lua.execute('ns.CloseMenu()')
+# the lines change as the pills do: each still has its own kind's
+lua.execute('local m = morePill() m.scripts.OnClick(m) pickRow("Silverleaf") tick()')
+got = marks(lua)
+check('after a pick the list is other kinds: each line still has its own kind\'s picture', len(got) > 0 and all(ASPILL.get(k) == v for k, v in got) and 'Silverleaf' not in dict(got), got)
+lua = world(330)
+got = marks(lua)
+check('a band with no room: all six lines, each with its kind\'s picture', dict(got) == ASPILL, got)
+# ore is a diamond; where the game does not have that file, the ring
+MIXED = '{ "ore", "Copper Vein", 3, "ore", "Tin Vein", 2, "herb", "Peacebloom", 4 }'
+lua = world(330, data=MIXED)
+got = dict(marks(lua))
+check('ore in the list: a diamond, herbs a ring', got.get('Copper Vein', '').startswith('M/micro_node_ore.tga:') and got.get('Tin Vein', '').startswith('M/micro_node_ore.tga:')
+      and got.get('Peacebloom', '').startswith('M/micro_node.tga:'), got)
+check('... copper and tin in their own colours', got.get('Copper Vein') != got.get('Tin Vein'), got)
+lua = world(330, data=MIXED, pre='NOFILE["M/micro_node_ore.tga"] = true')
+got = dict(marks(lua))
+check('a game without the diamond\'s file: the ring stands in, in the kind\'s colour', got.get('Copper Vein', '').startswith('M/micro_node.tga:') and 'none' not in got.get('Copper Vein', 'none'), got)
+# the rows are every list's: one without pictures shows none
+lua = world(330)
+marks(lua)
+lua.execute('OTHER = widget(widget()) ns.OpenMenu(OTHER, { { key = "a", label = "First" }, { key = "b", label = "Second" } }, "b", function() end, 100)')
+check('a list without pictures, opened on the same rows: none, and its dot on the chosen line', lua.eval('rowMarks()') == 'a=none|b=none+dot', lua.eval('rowMarks()'))
+lua.execute('ns.CloseMenu() ns.OpenMenu(OTHER, { { key = "a", label = "First", icon = "M/x.tga" }, { key = "b", label = "Second", icon = "M/y.tga", tint = { 0.5, 0.25, 1 } } }, "b", function() end, 100)')
+check('a picture with no colour given is drawn as it is; the chosen line has its picture, no dot', lua.eval('rowMarks()') == 'a=M/x.tga:1.00,1.00,1.00|b=M/y.tga:0.50,0.25,1.00',
+      lua.eval('rowMarks()'))
 lua.execute('ns.CloseMenu()')
 
 # ── 4. any width of band ───────────────────────────────────────────────────
