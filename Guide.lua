@@ -225,7 +225,7 @@ ns.GUIDE = {
           "Tracked quests are listed in the console's right panel. In a group, others running Meniscus show their counts beside yours.",
           page = "quests" },
         { "Map",
-          "Coordinates on the map, a timer bar while you fly (times are learned from your own flights), and dots on the world map where you have gathered herbs or ore before.",
+          "Coordinates on the map, a timer bar while you fly (times are learned from your own flights), and dots on the world map where you have gathered herbs or ore before. Under the map is a pill for each kind: click one to see only that kind. Kinds that do not fit there are listed behind the last pill.",
           icon = "micro_node", page = "quests" },
         { "Bestiary",
           "The journal's second tab: every kind of creature you have met, by zone, with its level, health, what it can do, what it has dropped for you and what it says. A skull marks a confirmed boss. A star marks a rare. The dropdown beside the search box shows only the rares, the elites or the bosses.",

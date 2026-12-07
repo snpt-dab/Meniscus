@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [863] = {
+        "Fixed: on the world map, the pills under the map showed only as many kinds of herb and ore as fit there, and the rest had none. A last pill, \"3 more\", now stands for the kinds that do not fit: click it for the list, and pick one to see only that kind.",
+    },
     [862] = {
         "Your debuffs now stand in a row over the health orb, larger than before, and your buffs have the whole room beside your portrait (eighteen at full size before they get smaller). To put the debuffs back beside the portrait: settings, Buffs, \"Your debuffs\", or /men debuffs panel.",
         "Bandages on the potion row count down to when the next one can be used: a dark sweep and the seconds left. The wait is learned from the game the first time: use a bandage on yourself once out of a fight, and from then on it counts in a fight too.",

@@ -1737,11 +1737,12 @@ end
 -- like the roster sort, with dropdown-style elements instead of buttons so
 -- that this is scalable and slimmer." One menu for the whole addon (it was
 -- the settings panel's own, and that now opens this one):
---   ns.OpenMenu(owner, options, current, pick, minW, left)
+--   ns.OpenMenu(owner, options, current, pick, minW, left, up)
 --       options = { { key = , label = }, ... }; pick(key) on a click.
---       Under the owner's right edge, or its left with `left`. Again on
+--       Under the owner's right edge, or its left with `left`; over the
+--       owner with `up` (0.1.863: an owner at a window's foot). Again on
 --       the same owner closes it; so does a click anywhere else.
---   ns.CloseMenu()
+--   ns.CloseMenu(); ns.CloseMenuOf(owner): only that owner's list
 --   ns.Dropdown(parent, o) -> a slim pill showing the current choice and a
 --       chevron. o.options() gives the list (hand back one kept table, not
 --       a new one each time), o.get() the current key, o.set(key) takes
@@ -1753,6 +1754,10 @@ do
     function ns.CloseMenu()
         if menu then menu:Hide() end
         if catcher then catcher:Hide() end
+    end
+    -- (0.1.863) Only if it is this owner's list that is open.
+    function ns.CloseMenuOf(owner)
+        if menu and owner and menu.owner == owner then ns.CloseMenu() end
     end
     local function rowClick(self)
         local pick = menu.pick
@@ -1795,7 +1800,7 @@ do
         menu.rows[i] = r
         return r
     end
-    function ns.OpenMenu(owner, opts, cur, pick, minW, left)
+    function ns.OpenMenu(owner, opts, cur, pick, minW, left, up)
         if not menu then build() end
         if menu:IsShown() and menu.owner == owner then return ns.CloseMenu() end
         menu.owner, menu.pick = owner, pick
@@ -1819,7 +1824,8 @@ do
         end
         for i = #opts + 1, #menu.rows do menu.rows[i]:Hide() end
         menu:ClearAllPoints()
-        if left then menu:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -4)
+        if up then menu:SetPoint(left and "BOTTOMLEFT" or "BOTTOMRIGHT", owner, left and "TOPLEFT" or "TOPRIGHT", 0, 4)
+        elseif left then menu:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -4)
         else menu:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -4) end
         -- (As wide as its longest line: one ran out past the right edge.)
         menu:SetSize(math.max(minW or 0, widest + 24 + 18), #opts * ROW + 8)

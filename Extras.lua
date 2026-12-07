@@ -2277,6 +2277,27 @@ end
 -- What a node is called in the list on the map, and what "only this" is
 -- kept as (EX.db.nodeOnly).
 local function nodeKey(n) return type(n[4]) == "string" and n[4] or (n[3] == "herb" and "Herb" or "Ore") end
+-- (0.1.863) Reported with a picture of the map: three pills on the band
+-- and none for a herb with nine rings on that very map. The band had room
+-- for three of the map's six kinds, and the rest were dropped without a
+-- word. Now a last pill, "N more", stands for what does not fit and opens
+-- the list of it. How many pills are shown: all, where they fit in `room`
+-- (and are no more than NODE_CAP); else as many as leave room for the
+-- "more" pill.
+local NODE_CAP, NODE_GAP = 16, 6
+local function nodeFit(widths, n, room, moreW)
+    local all = 0
+    for i = 1, math.min(n, NODE_CAP) do all = all + widths[i] + NODE_GAP end
+    if n <= NODE_CAP and all <= room then return n end
+    local left, k = room - moreW - NODE_GAP, 0
+    for i = 1, math.min(n, NODE_CAP - 1) do
+        left = left - widths[i] - NODE_GAP
+        if left < 0 then break end
+        k = i
+    end
+    return k
+end
+EX.NodeFit = nodeFit
 local function nodeTex(tex, kind)
     local path = MEDIA .. (kind == "ore" and "micro_node_ore.tga" or "micro_node.tga")
     if tex.__path == path then return end
@@ -2341,12 +2362,24 @@ local function buildNodeMap(db)
     holder:SetAllPoints()
     holder:SetFrameLevel(math.min(9000, canvas:GetFrameLevel() + 2600))
     local rows, counts, order = {}, {}, {}
+    local widths, moreOpts, more = {}, {}, nil
     local function rowClick(self)
         local same = EX.db.nodeOnly == self.key
         EX.db.nodeOnly = (not same) and self.key or nil
         EX.db.nodeOnlyKind = (not same) and self.kind or nil
         nodeOnlyRev = nodeOnlyRev + 1
     end
+    -- (a kind picked from the "more" list: only that, and it gets a pill)
+    local function pickMore(key)
+        local c = counts[key]
+        EX.db.nodeOnly = key
+        EX.db.nodeOnlyKind = c and c.node[3] or nil
+        nodeOnlyRev = nodeOnlyRev + 1
+    end
+    local function moreClick(self)
+        if ns.OpenMenu then ns.OpenMenu(self, moreOpts, nil, pickMore, 150, true, true) end
+    end
+    holder:SetScript("OnHide", function() if more and ns.CloseMenuOf then ns.CloseMenuOf(more) end end)
     local function legend()
         wipe(counts); wipe(order)
         for i = 3, #placed, 3 do
@@ -2364,42 +2397,92 @@ local function buildNodeMap(db)
             if x.node[3] ~= y.node[3] then return x.node[3] == "ore" end
             return x.key < y.key
         end)
-        local shown = math.min(#order, 16)
-        local room = footOn and ((host:GetWidth() or 600) - 250 - (hidePill and hidePill:GetWidth() or 90)) or 0
-        for i = 1, shown do
-            local c = order[i]
-            local r = rows[i]
-            if not r then
-                r = ns.Pill(holder, "", rowClick, { h = 18, font = 10, pad = 36, ring = true, dimIdle = true })
-                r.__muiSkin = true
-                r.dot = r:CreateTexture(nil, "OVERLAY")
-                r.dot:SetSize(13, 13)
-                r.dot:SetPoint("LEFT", 5, 0)
-                r.fs:ClearAllPoints()
-                r.fs:SetPoint("CENTER", 7, 0)
-                rows[i] = r
+        local n = #order
+        -- (the band's room: its width less the coordinates on its right and
+        -- the hide pill on its left; over the map's corner, a column)
+        local room = footOn and ((host:GetWidth() or 600) - 250 - (hidePill and hidePill:GetWidth() or 90)) or math.huge
+        if not more then
+            more = ns.Pill(holder, "", moreClick, { h = 18, font = 10, pad = 20, ring = true, dimIdle = true })
+            more.__muiSkin = true
+        end
+        more:SetLabel(n .. " more") -- (as wide as it can get, for the count below)
+        -- A pill's width is its words': each is dressed, then counted.
+        local function dress()
+            for i = 1, math.min(n, NODE_CAP) do
+                local c = order[i]
+                local r = rows[i]
+                if not r then
+                    r = ns.Pill(holder, "", rowClick, { h = 18, font = 10, pad = 36, ring = true, dimIdle = true })
+                    r.__muiSkin = true
+                    r.dot = r:CreateTexture(nil, "OVERLAY")
+                    r.dot:SetSize(13, 13)
+                    r.dot:SetPoint("LEFT", 5, 0)
+                    r.fs:ClearAllPoints()
+                    r.fs:SetPoint("CENTER", 7, 0)
+                    rows[i] = r
+                end
+                r.key, r.kind = c.key, c.node[3]
+                nodeTex(r.dot, c.node[3])
+                r.dot:SetVertexColor(nodeTint(c.node))
+                r:SetLabel(c.key .. "  " .. c.n)
+                r.selected = (c.key == only)
+                r:Repaint()
+                widths[i] = r:GetWidth() or 80
             end
-            r.key, r.kind = c.key, c.node[3]
-            nodeTex(r.dot, c.node[3])
-            r.dot:SetVertexColor(nodeTint(c.node))
-            r:SetLabel(c.key .. "  " .. c.n)
-            r.selected = (c.key == only)
-            r:Repaint()
+            return nodeFit(widths, n, room, more:GetWidth() or 60)
+        end
+        local shown = dress()
+        -- The one kind being looked at always has a pill: if it would be
+        -- in the "more" list it goes to the front.
+        if only and shown < n then
+            for i = shown + 1, n do
+                if order[i].key == only then
+                    table.insert(order, 1, table.remove(order, i))
+                    shown = dress()
+                    break
+                end
+            end
+        end
+        local rest = n - shown
+        local lines = shown + (rest > 0 and 1 or 0)
+        for i = 1, shown do
+            local r = rows[i]
             r:ClearAllPoints()
             if footOn then
                 if i == 1 then
                     if hidePill then r:SetPoint("LEFT", hidePill, "RIGHT", 10, 0) else r:SetPoint("LEFT", foot, "LEFT", 12, 0) end
                 else
-                    r:SetPoint("LEFT", rows[i - 1], "RIGHT", 6, 0)
+                    r:SetPoint("LEFT", rows[i - 1], "RIGHT", NODE_GAP, 0)
                 end
-                room = room - (r:GetWidth() or 80) - 6
-                if room < 0 then shown = i - 1 break end -- (as many as the band has room for)
             else
-                r:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 10, 38 + 26 + (shown - i) * 21)
+                r:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 10, 38 + 26 + (lines - i) * 21)
             end
             r:Show()
         end
         for i = shown + 1, #rows do rows[i]:Hide() end
+        for i = 1, rest do
+            local c = order[shown + i]
+            local o = moreOpts[i]
+            if not o then o = {}; moreOpts[i] = o end
+            o.key, o.label = c.key, c.key .. "  " .. c.n
+        end
+        for i = #moreOpts, rest + 1, -1 do moreOpts[i] = nil end
+        if rest > 0 then
+            more:SetLabel(rest .. " more")
+            more:ClearAllPoints()
+            if not footOn then more:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 10, 38 + 26)
+            elseif shown > 0 then more:SetPoint("LEFT", rows[shown], "RIGHT", NODE_GAP, 0)
+            elseif hidePill then more:SetPoint("LEFT", hidePill, "RIGHT", 10, 0)
+            else more:SetPoint("LEFT", foot, "LEFT", 12, 0) end
+            more:Show()
+        else
+            more:Hide()
+        end
+        -- (a list left open speaks of the pills of before)
+        if ns.CloseMenuOf then ns.CloseMenuOf(more) end
+        if MinimalUIDB and type(MinimalUIDB.nodemap) == "table" then
+            MinimalUIDB.nodemap.kinds, MinimalUIDB.nodemap.pills = n, shown
+        end
     end
     local lastMap, lastRev, lastScale, lastW, lastOnly
     local function place()
