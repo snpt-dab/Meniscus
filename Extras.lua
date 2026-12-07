@@ -4866,8 +4866,82 @@ end
 -- A hunter's mark beside the talent one: the pet has training points and
 -- there is a skill on file they would buy now (Trainer.lua,
 -- ns.PetTrainable: the list is the one last seen in the training window).
--- It can't open Beast Training for you (that is a spell): the tooltip says
--- what is waiting.
+-- Its tooltip says what is waiting.
+--
+-- A CLICK ON IT OPENS BEAST TRAINING (0.1.876, asked for: "can the icon for
+-- pet training, open the train pet panel?"). Beast Training is a spell, and
+-- a spell is cast only by a guarded button, so one lies over the mark, as
+-- one does over the talent mark: not the mark's child (a guarded frame
+-- can't follow a plain one about in a fight) but put where the mark is, out
+-- of a fight only, twice a second while the mark is up. The spell is found
+-- by its name in your own book; the name is asked of the game by the number
+-- seen cast on this game (5149: MinimalUIDB.beastdiag), "Beast Training"
+-- where the game gives none. The cast shows the game's trainer window (the
+-- same record: "ClassTrainerFrame: shown true"). What happened to each
+-- click is counted in MinimalUIDB.pettrainclick.
+local PT = {}
+EX.PetTrain = PT
+PT.NUMBER, PT.WORD = 5149, "Beast Training"
+PT.BUTTON = "MeniscusPetTrainMark"
+function PT.Note(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.pettrainclick
+    if type(t) ~= "table" then t = {}; MinimalUIDB.pettrainclick = t end
+    t[what] = (t[what] or 0) + 1
+end
+-- The name to cast; or nothing, and why.
+function PT.Spell()
+    local name = C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, PT.NUMBER)
+    if not (type(name) == "string" and not secret(name) and name ~= "") then name = PT.WORD end
+    local info = C_Spell and C_Spell.GetSpellInfo and call(C_Spell.GetSpellInfo, name)
+    local id = type(info) == "table" and num(info.spellID) and info.spellID or nil
+    if not id then return nil, "no spell named " .. name .. " in your book" end
+    local k
+    if C_SpellBook and C_SpellBook.IsSpellKnown then k = call(C_SpellBook.IsSpellKnown, id) end
+    if k == nil and _G.IsSpellKnown then k = call(_G.IsSpellKnown, id) end
+    if k == false then return nil, name .. " is not learned" end
+    return name
+end
+-- The guarded button: a cast on the release of any mouse button. None in a
+-- fight (it can't be made there).
+function PT.Clicker(parent)
+    if InCombatLockdown() then return nil end
+    local ok, b = pcall(CreateFrame, "Button", PT.BUTTON, parent, "SecureActionButtonTemplate")
+    if not ok or not b then return nil end
+    b:RegisterForClicks("AnyUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:SetAttribute("type", "spell")
+    return b
+end
+-- Put over the mark and given the spell: out of a fight only. Put away
+-- while the mark is not up or there is nothing to cast. True when it is up.
+function PT.Seat(chip, over)
+    if InCombatLockdown() then return over:IsShown() and true or false end
+    local l, b = chip:GetLeft(), chip:GetBottom()
+    local name, why
+    if chip.on and chip:IsVisible() and l and b then name, why = PT.Spell() end
+    if not name then
+        if why and why ~= over.why then over.why = why; PT.Note("no click: " .. why) end
+        if over:IsShown() then over:Hide() end
+        return false
+    end
+    over.why = nil
+    if over.spell ~= name then over.spell = name; over:SetAttribute("spell", name) end
+    local k = chip:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    if over.l ~= l or over.b ~= b or over.k ~= k or not over:IsShown() then
+        over.l, over.b, over.k = l, b, k
+        over:ClearAllPoints()
+        over:SetSize(22 * k, 22 * k)
+        over:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * k, b * k)
+        over:Show()
+    end
+    return true
+end
+-- What the last line of the tooltip says: what a click does, when it does.
+function PT.Hint(over)
+    if over and over:IsShown() then return "Click to open Beast Training." end
+    return "Cast Beast Training to teach your pet."
+end
 local function buildPetTrainMark()
     local _, class = UnitClass("player")
     if class ~= "HUNTER" then return end
@@ -4883,8 +4957,51 @@ local function buildPetTrainMark()
             tip:AddDoubleLine(e.n, e.c .. " TP", 0.9, 0.9, 0.92, 0.7, 0.7, 0.75)
         end
         if list and #list > 6 then tip:AddLine("and " .. (#list - 6) .. " more", 0.7, 0.7, 0.75) end
-        tip:AddLine("Cast Beast Training to teach your pet.", 0.7, 0.7, 0.75)
+        tip:AddLine(PT.Hint(PT.over), 0.7, 0.7, 0.75)
     end
+    -- The button over it: made at the first look out of a fight, then kept
+    -- on the mark (PT.Seat). Where it can't be made the mark stays a sign.
+    local function seat()
+        if InCombatLockdown() then return end
+        local over = PT.over
+        if not over then
+            if PT.failed then return end
+            over = PT.Clicker(UIParent)
+            if not over then
+                PT.failed = true
+                PT.Note("no click: the button could not be made")
+                return
+            end
+            PT.over = over
+            over:SetFrameStrata("LOW")
+            over:SetFrameLevel(40)
+            over:SetScript("OnEnter", function() local f = chip:GetScript("OnEnter"); if f then f(chip) end end)
+            over:SetScript("OnLeave", function() local f = chip:GetScript("OnLeave"); if f then f(chip) end end)
+            -- (What came of it, a moment later: is the training window up?)
+            over:SetScript("PostClick", function()
+                PT.Note("clicked")
+                C_Timer.After(1.5, function()
+                    local w = _G.ClassTrainerFrame
+                    local up = w and w.IsShown and w:IsShown()
+                    PT.Note(up and "after a click: the training window was up" or "after a click: no training window a moment later")
+                end)
+            end)
+            over:Hide()
+        end
+        PT.Seat(chip, over)
+    end
+    PT.Look = seat
+    local tick, acc = CreateFrame("Frame", nil, chip), 0
+    tick:SetScript("OnUpdate", function(_, dt)
+        acc = acc + (dt or 0)
+        if acc < 0.5 then return end
+        acc = 0
+        seat()
+    end)
+    chip:HookScript("OnHide", seat)
+    local after = CreateFrame("Frame")
+    after:RegisterEvent("PLAYER_REGEN_ENABLED")
+    after:SetScript("OnEvent", seat)
     -- (0.1.872, seen in game: "the green hunter mark is there but not very
     -- visible like the talent point one is. this might need some
     -- green-white flash". It breathes now while it shows, as the talent

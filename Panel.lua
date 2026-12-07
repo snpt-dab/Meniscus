@@ -767,7 +767,7 @@ local PAGES = {
               get = function() return ns.modules.Extras.db and ns.modules.Extras.db.talentMark ~= false end,
               set = function() local d = ns.modules.Extras.db; if d then d.talentMark = d.talentMark == false end end },
             { "Pet training points to spend", kind = "switch", reload = true,
-              note = "Hunters: a mark while your pet can afford a skill it lacks",
+              note = "Hunters: a mark while your pet can afford a skill; click it",
               get = function() return ns.modules.Extras.db and ns.modules.Extras.db.petTrainMark ~= false end,
               set = function() local d = ns.modules.Extras.db; if d then d.petTrainMark = d.petTrainMark == false end end },
             { "Mail waiting", kind = "switch", reload = true,

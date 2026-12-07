@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [876] = {
+        "Hunter: a click on the green pet training mark now opens Beast Training (it was only a sign). Out of a fight; its tooltip says so when a click will work.",
+    },
     [875] = {
         "Bestiary: whoever you talk to is kept now too: vendors, trainers, flight masters, innkeepers, bankers, quest givers. Choose Non-hostile in the dropdown beside the search box to see them, by zone. Nobody is there until you have talked to them once on this version.",
         "Bestiary: such a page says where they stand, by subzone and map coordinates. Click the place to pin it on the map and open the map there; click it again to take the pin away. It takes the place of a map pin of your own.",

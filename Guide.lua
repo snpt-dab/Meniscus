@@ -266,7 +266,7 @@ ns.GUIDE = {
           "The professions quickslot on the map holds your tracking spells. The fishing pole goes on when Fishing asks for one, and your weapons come back after.",
           icon = "micro_prof_hook", page = "bars" },
         { "Marks above the console",
-          "Small signs that something waits: talent points to spend, mail, an unanswered whisper (click it to reply), gear at 30% durability or less, pet training points.",
+          "Small signs that something waits: talent points to spend, mail, an unanswered whisper (click it to reply), gear at 30% durability or less, pet training points (click it to open Beast Training).",
           icon = "micro_talent", page = "chat" },
         { "Level-up",
           "A banner when you gain a level.",
