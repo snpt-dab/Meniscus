@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [871] = {
+        "World map: the list under the map is now three, Herbs, Deposits and Treasure, each there only when the open map has some. The kind you pick still gets a pill of its own, now after the lists, and stays in its list in the accent colour: pick it again there, or click its pill, to see everything.",
+        "Chests you open are remembered on the world map from now on, as pale gold squares, the way herbs and veins are. None are on file yet. Say if something that is not treasure turns up among them.",
+    },
     [870] = {
         "Map: under the map there is now one pill, \"6 kinds\", instead of a pill for each kind of node. It opens the list of every kind on that map.",
         "Pick a kind from the list to see only that one. It then gets a pill of its own; click that pill to see everything again.",

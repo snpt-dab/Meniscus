@@ -368,6 +368,8 @@ def icons():
     # The same for ore: a diamond in a thin diamond (a herb keeps the ring).
     I['node_ore'] = (Icon().line([(12, 2.6), (21.4, 12), (12, 21.4), (2.6, 12)], close=True, w=1.6)
                      .line([(12, 10.4), (13.6, 12), (12, 13.6), (10.4, 12)], close=True, w=4.0))
+    # And for treasure (0.1.871): a square in a thin square.
+    I['node_chest'] = Icon().box(4.4, 4.4, 19.6, 19.6, rad=2.6, w=1.6).box(9.3, 9.3, 14.7, 14.7, rad=1.2, fill=True)
     # Skinnable (the bestiary's trait strip): a skinning knife, point up and
     # to the right: a stubby handle, a guard across it, and a blade with a
     # straight back and a full curved belly. (It was the smith's hammer.)

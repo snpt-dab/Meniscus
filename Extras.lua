@@ -2228,11 +2228,22 @@ end
 -- Each kind of ore and herb has its own colour (0.1.528: all ore was amber
 -- and every herb green, so tin could not be told from copper), ore is a
 -- diamond and a herb a ring, and the world map lists what is on it: click
--- a name there to see only that.
+-- a name there to see only that. Treasure you have opened is kept too
+-- (0.1.871: a square, pale gold; see "Treasure" below).
 -- MinimalUIDB.nodes[instance] = { { x, y, kind, name }, ... }; a node
 -- within 15 yards of one already known is the same node.
 local NODE_SPELL = { ["Mining"] = "ore", ["Herb Gathering"] = "herb", ["Herbalism"] = "herb" }
-local NODE_TINT = { ore = { 0.95, 0.72, 0.32 }, herb = { 0.50, 0.85, 0.45 } }
+local NODE_TINT = { ore = { 0.95, 0.72, 0.32 }, herb = { 0.50, 0.85, 0.45 }, treasure = { 1.00, 0.86, 0.42 } }
+-- (0.1.871) The lists under the map, in the player's order: "multiple
+-- flyouts for herbs, mineral deposits, and treasure". A kind of node not
+-- named here counts with the deposits (as its colour always has).
+local NODE_CATS = {
+    { kind = "herb", label = "Herbs" },
+    { kind = "ore", label = "Deposits" },
+    { kind = "treasure", label = "Treasure" },
+}
+local NODE_CAT = { herb = 1, ore = 2, treasure = 3 }
+local NODE_WORD = { herb = "Herb", ore = "Ore", treasure = "Treasure" }
 -- By a word in the node's name, first match wins (so "dark iron" is ahead
 -- of "iron"). A name not here (another language, a new node) gets its
 -- kind's plain colour above.
@@ -2255,6 +2266,7 @@ local NODE_HUES = {
         { "arthas", 0.66, 0.56, 0.98 }, { "dreamfoil", 0.48, 0.80, 0.98 }, { "plaguebloom", 0.68, 0.78, 0.24 },
         { "icecap", 0.74, 0.96, 1.00 },
     },
+    treasure = {}, -- (one colour: a "Silver-bound" chest is not silver ore)
 }
 local hueOf = {} -- name -> its row above, or false
 local function nodeTint(n)
@@ -2276,7 +2288,7 @@ local function nodeTint(n)
 end
 -- What a node is called in the list on the map, and what "only this" is
 -- kept as (EX.db.nodeOnly).
-local function nodeKey(n) return type(n[4]) == "string" and n[4] or (n[3] == "herb" and "Herb" or "Ore") end
+local function nodeKey(n) return type(n[4]) == "string" and n[4] or NODE_WORD[n[3]] or "Ore" end
 -- (0.1.863) Reported with a picture of the map: three pills on the band
 -- and none for a herb with nine rings on that very map. The band had room
 -- for three of the map's six kinds, and the rest were dropped without a
@@ -2288,14 +2300,21 @@ local function nodeKey(n) return type(n[4]) == "string" and n[4] or (n[3] == "he
 -- there is shown alone and gets a pill (the only kind pill there ever
 -- is; a click on it brings everything back), and the list pill beside it
 -- then says "N more".
+-- (0.1.871) The player again: "let's sort it instead by multiple flyouts
+-- for herbs, mineral deposits, and treasure". So a list pill for each of
+-- those that has something on the open map (NODE_CATS), each with every
+-- kind of its sort, the one looked at alone included (in the accent's
+-- colour; picking it again brings everything back, as a click on its pill
+-- does). The kind's own pill stands AFTER the list pills, so those do not
+-- move under the mouse when a kind is picked.
 local NODE_GAP = 6
-local NODE_RING, NODE_DIAMOND = MEDIA .. "micro_node.tga", MEDIA .. "micro_node_ore.tga"
-local function nodePath(kind) return kind == "ore" and NODE_DIAMOND or NODE_RING end
+local NODE_RING, NODE_DIAMOND, NODE_SQUARE = MEDIA .. "micro_node.tga", MEDIA .. "micro_node_ore.tga", MEDIA .. "micro_node_chest.tga"
+local function nodePath(kind) return kind == "ore" and NODE_DIAMOND or kind == "treasure" and NODE_SQUARE or NODE_RING end
 local function nodeTex(tex, kind)
     local path = nodePath(kind)
     if tex.__path == path then return end
     tex.__path = path
-    -- (The diamond is a new file: until the game has been restarted once,
+    -- (Where the game does not have the diamond's or the square's file,
     -- the ring stands in.)
     if tex:SetTexture(path) == false then tex:SetTexture(NODE_RING) end
 end
@@ -2333,8 +2352,8 @@ local function buildNodeMap(db)
             if d.SetMouseClickEnabled then pcall(d.SetMouseClickEnabled, d, false) end
             d:SetScript("OnEnter", function(self)
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(self.name or (self.kind == "herb" and "Herb" or "Ore"), 1, 1, 1)
-                GameTooltip:AddLine("You gathered here before.", 0.7, 0.7, 0.75)
+                GameTooltip:SetText(self.name or NODE_WORD[self.kind] or "Ore", 1, 1, 1)
+                GameTooltip:AddLine(self.kind == "treasure" and "You opened one here before." or "You gathered here before.", 0.7, 0.7, 0.75)
                 GameTooltip:Show()
             end)
             d:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2342,9 +2361,10 @@ local function buildNodeMap(db)
         end
         return d
     end
-    -- What is on the open map: one pill that opens the list of its kinds,
-    -- each with its colour and how many. Pick one to see only that (larger,
-    -- brighter); it gets a pill, and a click on that brings everything back.
+    -- What is on the open map: a pill for herbs, one for deposits and one
+    -- for treasure, each opening the list of its kinds with their colour
+    -- and how many. Pick one to see only that (larger, brighter); it gets
+    -- a pill, and a click on that brings everything back.
     local host = WM.ScrollContainer or WM
     -- (On the map's footer band, in a row, where there is one: 0.1.635.)
     local okF, foot = pcall(ns.MapFooter)
@@ -2354,25 +2374,60 @@ local function buildNodeMap(db)
     local holder = CreateFrame("Frame", nil, foot and WM or host)
     holder:SetAllPoints()
     holder:SetFrameLevel(math.min(9000, canvas:GetFrameLevel() + 2600))
-    local rows, counts, order = {}, {}, {}
-    local moreOpts, more = {}, nil
-    local function rowClick(self)
-        local same = EX.db.nodeOnly == self.key
-        EX.db.nodeOnly = (not same) and self.key or nil
-        EX.db.nodeOnlyKind = (not same) and self.kind or nil
+    local counts, order = {}, {}
+    local cats, one = {}, nil -- (the list pills, by NODE_CATS; the pill of the kind looked at alone)
+    local lone = { n = 0, node = { 0, 0, "ore" } } -- (that kind, where this map has none of it)
+    local function byName(x, y) return x.key < y.key end
+    -- (a click on the kind's own pill: everything again)
+    local function oneClick()
+        EX.db.nodeOnly, EX.db.nodeOnlyKind = nil, nil
         nodeOnlyRev = nodeOnlyRev + 1
     end
-    -- (a kind picked from the list: only that, and it gets a pill)
-    local function pickMore(key)
+    -- (a kind picked from a list: only that, and it gets the pill; the
+    -- one already looked at, picked again: everything)
+    local function pickKind(key)
+        if EX.db.nodeOnly == key then return oneClick() end
         local c = counts[key]
         EX.db.nodeOnly = key
         EX.db.nodeOnlyKind = c and c.node[3] or nil
         nodeOnlyRev = nodeOnlyRev + 1
     end
-    local function moreClick(self)
-        if ns.OpenMenu then ns.OpenMenu(self, moreOpts, nil, pickMore, 150, true, true) end
+    local function catClick(self)
+        if ns.OpenMenu then ns.OpenMenu(self, self.opts, EX.db.nodeOnly, pickKind, 150, true, true) end
     end
-    holder:SetScript("OnHide", function() if more and ns.CloseMenuOf then ns.CloseMenuOf(more) end end)
+    local function closeLists()
+        if not ns.CloseMenuOf then return end
+        for i = 1, #NODE_CATS do
+            if cats[i] then ns.CloseMenuOf(cats[i]) end
+        end
+    end
+    holder:SetScript("OnHide", closeLists)
+    -- (a pill with a node's mark at its left end)
+    local function marked(label, click)
+        local r = ns.Pill(holder, label, click, { h = 18, font = 10, pad = 36, ring = true, dimIdle = true })
+        r.__muiSkin = true
+        r.dot = r:CreateTexture(nil, "OVERLAY")
+        r.dot:SetSize(13, 13)
+        r.dot:SetPoint("LEFT", 5, 0)
+        r.fs:ClearAllPoints()
+        r.fs:SetPoint("CENTER", 7, 0)
+        return r
+    end
+    -- (a list pill with its word, or short of room its mark alone)
+    local function wordOf(p, bare)
+        if p.bare == bare then return end
+        p.bare = bare
+        p:SetLabel(bare and "" or p.word)
+        p.dot:ClearAllPoints()
+        if bare then p.dot:SetPoint("CENTER", 0, 0) else p.dot:SetPoint("LEFT", 5, 0) end
+    end
+    local function after(p, prev, k, lines)
+        p:ClearAllPoints()
+        if not footOn then p:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 10, 38 + 26 + (lines - k) * 21)
+        elseif not prev then p:SetPoint("LEFT", foot, "LEFT", 12, 0)
+        else p:SetPoint("LEFT", prev, "RIGHT", prev == hidePill and 10 or NODE_GAP, 0) end
+        p:Show()
+    end
     local function legend()
         wipe(counts); wipe(order)
         for i = 3, #placed, 3 do
@@ -2382,96 +2437,93 @@ local function buildNodeMap(db)
             if not c then c = { n = 0, node = n, key = k }; counts[k] = c; order[#order + 1] = c end
             c.n = c.n + 1
         end
-        local only = EX.db.nodeOnly
-        if only and not counts[only] then -- (asked for, none on this map: say so)
-            order[#order + 1] = { n = 0, key = only, node = { 0, 0, EX.db.nodeOnlyKind or "ore", only } }
-        end
-        table.sort(order, function(x, y)
-            if x.node[3] ~= y.node[3] then return x.node[3] == "ore" end
-            return x.key < y.key
-        end)
-        local n = #order
-        if not more then
-            more = ns.Pill(holder, "", moreClick, { h = 18, font = 10, pad = 20, ring = true, dimIdle = true })
-            more.__muiSkin = true
-        end
-        -- The one kind being looked at is the only one with a pill, and
-        -- stands first.
-        local shown = 0
-        if only then
-            for i = 1, n do
-                if order[i].key == only then
-                    table.insert(order, 1, table.remove(order, i))
-                    shown = 1
-                    break
-                end
+        table.sort(order, byName)
+        -- Every kind on the map is a line of its sort's list.
+        for i = 1, #NODE_CATS do
+            local p = cats[i]
+            if not p then
+                local cat = NODE_CATS[i]
+                p = marked(cat.label, catClick)
+                p.word, p.bare, p.opts = cat.label, false, {}
+                nodeTex(p.dot, cat.kind)
+                local t = NODE_TINT[cat.kind]
+                p.dot:SetVertexColor(t[1], t[2], t[3])
+                cats[i] = p
             end
+            p.n = 0
         end
-        for i = 1, shown do
+        for i = 1, #order do
             local c = order[i]
-            local r = rows[i]
-            if not r then
-                r = ns.Pill(holder, "", rowClick, { h = 18, font = 10, pad = 36, ring = true, dimIdle = true })
-                r.__muiSkin = true
-                r.dot = r:CreateTexture(nil, "OVERLAY")
-                r.dot:SetSize(13, 13)
-                r.dot:SetPoint("LEFT", 5, 0)
-                r.fs:ClearAllPoints()
-                r.fs:SetPoint("CENTER", 7, 0)
-                rows[i] = r
-            end
-            r.key, r.kind = c.key, c.node[3]
-            nodeTex(r.dot, c.node[3])
-            r.dot:SetVertexColor(nodeTint(c.node))
-            r:SetLabel(c.key .. "  " .. c.n)
-            r.selected = true
-            r:Repaint()
-        end
-        local rest = n - shown
-        local lines = shown + (rest > 0 and 1 or 0)
-        for i = 1, shown do
-            local r = rows[i]
-            r:ClearAllPoints()
-            if footOn then
-                if i == 1 then
-                    if hidePill then r:SetPoint("LEFT", hidePill, "RIGHT", 10, 0) else r:SetPoint("LEFT", foot, "LEFT", 12, 0) end
-                else
-                    r:SetPoint("LEFT", rows[i - 1], "RIGHT", NODE_GAP, 0)
-                end
-            else
-                r:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 10, 38 + 26 + (lines - i) * 21)
-            end
-            r:Show()
-        end
-        for i = shown + 1, #rows do rows[i]:Hide() end
-        for i = 1, rest do
-            local c = order[shown + i]
-            local o = moreOpts[i]
-            if not o then o = {}; moreOpts[i] = o end
+            local p = cats[NODE_CAT[c.node[3]] or NODE_CAT.ore]
+            p.n = p.n + 1
+            local o = p.opts[p.n]
+            if not o then o = {}; p.opts[p.n] = o end
             o.key, o.label = c.key, c.key .. "  " .. c.n
             -- (0.1.869, asked for: "icons as well in the flyout so that i
-            -- can tell what's what without clicking on it") the ring or
-            -- diamond in the kind's colour, as on its pill and on the map
+            -- can tell what's what without clicking on it") the kind's
+            -- mark in its colour, as on its pill and on the map
             o.icon, o.iconElse = nodePath(c.node[3]), NODE_RING
             o.tint = o.tint or {}
             o.tint[1], o.tint[2], o.tint[3] = nodeTint(c.node)
         end
-        for i = #moreOpts, rest + 1, -1 do moreOpts[i] = nil end
-        if rest > 0 then
-            more:SetLabel(shown > 0 and (rest .. " more") or (rest .. (rest == 1 and " kind" or " kinds")))
-            more:ClearAllPoints()
-            if not footOn then more:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 10, 38 + 26)
-            elseif shown > 0 then more:SetPoint("LEFT", rows[shown], "RIGHT", NODE_GAP, 0)
-            elseif hidePill then more:SetPoint("LEFT", hidePill, "RIGHT", 10, 0)
-            else more:SetPoint("LEFT", foot, "LEFT", 12, 0) end
-            more:Show()
-        else
-            more:Hide()
+        local lists = 0
+        for i = 1, #NODE_CATS do
+            local p = cats[i]
+            for k = #p.opts, p.n + 1, -1 do p.opts[k] = nil end
+            if p.n > 0 then lists = lists + 1 end
         end
-        -- (a list left open speaks of the pills of before)
-        if ns.CloseMenuOf then ns.CloseMenuOf(more) end
+        -- The one kind being looked at is the only one with a pill.
+        local only = EX.db.nodeOnly
+        local oc = only and counts[only] or nil
+        if only and not oc then -- (asked for, none on this map: say so)
+            oc = lone
+            lone.key, lone.node[3], lone.node[4] = only, EX.db.nodeOnlyKind or "ore", only
+        end
+        if oc then
+            if not one then one = marked("", oneClick) end
+            one.key, one.kind = oc.key, oc.node[3]
+            nodeTex(one.dot, oc.node[3])
+            one.dot:SetVertexColor(nodeTint(oc.node))
+            one:SetLabel(oc.key .. "  " .. oc.n)
+            one.selected = true
+            one:Repaint()
+        end
+        -- On the band the row ends before the coordinates on its right:
+        -- where the words would not fit, the list pills keep their marks.
+        local bare = false
+        if footOn then
+            local room = (host:GetWidth() or 600) - 250 - (hidePill and hidePill:GetWidth() or 90)
+            local wide = oc and ((one:GetWidth() or 80) + NODE_GAP) or 0
+            for i = 1, #NODE_CATS do
+                local p = cats[i]
+                if p.n > 0 then
+                    wordOf(p, false)
+                    wide = wide + (p:GetWidth() or 60) + NODE_GAP
+                end
+            end
+            bare = wide > room
+        end
+        -- hide pill, the lists, the kind's pill; with no band a column,
+        -- the kind's pill on top
+        local prev, k = hidePill, 0
+        for i = 1, #NODE_CATS do
+            local p = cats[i]
+            if p.n > 0 then
+                k = k + 1
+                wordOf(p, bare)
+                after(p, prev, k, lists)
+                prev = p
+            else
+                p:Hide()
+            end
+        end
+        if oc then after(one, prev, 0, lists)
+        elseif one then one:Hide() end
+        -- (a list left open speaks of the map of before)
+        closeLists()
         if MinimalUIDB and type(MinimalUIDB.nodemap) == "table" then
-            MinimalUIDB.nodemap.kinds, MinimalUIDB.nodemap.pills = n, shown
+            local m = MinimalUIDB.nodemap
+            m.kinds, m.pills, m.lists, m.bare = #order, oc and 1 or 0, lists, bare or nil
         end
     end
     local lastMap, lastRev, lastScale, lastW, lastOnly
@@ -2571,6 +2623,102 @@ local function buildNodeMap(db)
     sync()
 end
 
+-- A node goes on file: one within 15 yards of one of its sort already
+-- known is the same node (and takes the name, if it had none).
+local function noteNode(db, x, y, inst, kind, name)
+    local list = db.nodes[inst]
+    if not list then list = {}; db.nodes[inst] = list end
+    for _, n in ipairs(list) do
+        if n[3] == kind and (n[1] - x) ^ 2 + (n[2] - y) ^ 2 < 15 * 15 then
+            if name then n[4] = name end
+            return false
+        end
+    end
+    list[#list + 1] = { math.floor(x * 10) / 10, math.floor(y * 10) / 10, kind, name }
+    return true
+end
+
+-- Treasure (0.1.871). Asked for with the lists: "herbs, mineral deposits,
+-- and treasure". Until now a node was kept only when Mining or herb
+-- gathering came off, so there was no treasure to list. What a chest IS
+-- on this game is not written anywhere an addon can read, so it is taken
+-- from what happens, and nothing from another game but one spell's name:
+--   1. a cast of yours named "Opening..." comes off (this game has
+--      "Opening" and "Opening - No Text": both were in the saved tally of
+--      spells cast); what it was cast on is the thing's name, as for a herb;
+--   2. within TR.WINDOW seconds a loot window opens whose things come from
+--      an OBJECT of the world (the loot's source is a "GameObject", not a
+--      creature or an item), and it is not a fishing catch;
+--   3. something in it is not a quest's thing (a quest's crate is opened
+--      the same way; it is not treasure).
+-- NOT KNOWN until a chest has been opened: that a chest's opening is such
+-- a cast here. MinimalUIDB.treasure says what happened: `n` counts each
+-- outcome in words, `list` is the last twelve kept ("name (spell)"), and
+-- `after` the casts that came before an object's loot that was NOT kept
+-- (so the spell a chest does use can be read there).
+local TR = { WINDOW = 5, keep = {} }
+EX.Treasure = TR
+function TR.Say(what)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    local t = db.treasure
+    if type(t) ~= "table" then t = {}; db.treasure = t end
+    if type(t.n) ~= "table" then t.n = {} end
+    t.n[what] = (t.n[what] or 0) + 1
+    return t
+end
+-- Every cast of yours that came off: its name, the sort of node it
+-- gathers (or nil), what it was cast on.
+function TR.Cast(sname, kind, target, now)
+    if kind then TR.nodeAt = now return end -- (a herb's or a deposit's loot is its own)
+    TR.last, TR.lastAt = sname, now
+    if not sname:find("^Opening") then return end
+    local x, y, inst = playerPos()
+    if not x then TR.open = nil TR.Say("an opening cast where the place can't be read") return end
+    local o = TR.keep
+    o.t, o.spell, o.name, o.x, o.y, o.inst = now, sname, target, x, y, inst
+    TR.open = o
+end
+-- A loot window opens: where the treasure is and what it is called, or
+-- nothing.
+function TR.Loot(now)
+    local n = call(GetNumLootItems) -- (`call` answers nothing where the game has no such call)
+    if not num(n) or secret(n) then return end
+    local object, worth = false, false
+    for slot = 1, n do
+        local src = call(GetLootSourceInfo, slot)
+        if type(src) == "string" and not secret(src) and src:find("^GameObject") then
+            object = true
+            local _, _, _, _, _, _, quest = call(GetLootSlotInfo, slot)
+            if secret(quest) or not quest then worth = true end
+        end
+    end
+    if not object then return end
+    if IsFishingLoot and call(IsFishingLoot) then return end
+    if TR.nodeAt and now - TR.nodeAt <= TR.WINDOW then return end
+    local o = TR.open
+    TR.open = nil
+    if not o or now - o.t > TR.WINDOW then
+        local t = TR.Say("an object's loot with no opening cast before it")
+        if t then
+            local cast = (TR.lastAt and now - TR.lastAt <= TR.WINDOW) and TR.last or "no cast"
+            if type(t.after) ~= "table" then t.after = {} end
+            local names = 0
+            for _ in pairs(t.after) do names = names + 1 end
+            if t.after[cast] or names < 12 then t.after[cast] = (t.after[cast] or 0) + 1 end
+        end
+        return
+    end
+    if not worth then TR.Say("left out: only a quest's things in it") return end
+    local t = TR.Say(o.name and "kept" or "kept, its name not known")
+    if t then
+        if type(t.list) ~= "table" then t.list = {} end
+        t.list[#t.list + 1] = (o.name or "?") .. " (" .. o.spell .. ")"
+        while #t.list > 12 do table.remove(t.list, 1) end
+    end
+    return o.x, o.y, o.inst, o.name
+end
+
 local function buildNodes()
     local db = MinimalUIDB
     if not (db and Minimap) then return end
@@ -2579,8 +2727,17 @@ local function buildNodes()
     local ev = CreateFrame("Frame")
     pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SENT", "player")
     pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player")
+    pcall(ev.RegisterEvent, ev, "LOOT_OPENED")
     local dirty = true
     ev:SetScript("OnEvent", function(_, e, _, a2, a3, a4)
+        if e == "LOOT_OPENED" then
+            local ok, x, y, inst, name = pcall(TR.Loot, GetTime())
+            if ok and x and noteNode(db, x, y, inst, "treasure", name) then
+                dirty = true
+                nodeRev = nodeRev + 1
+            end
+            return
+        end
         if e == "UNIT_SPELLCAST_SENT" then
             -- (unit, target, castGUID, spellID): the target is the node's name.
             if not secret(a3) and type(a3) == "string" then
@@ -2592,22 +2749,17 @@ local function buildNodes()
         local spellID = a3
         if not num(spellID) then return end
         local sname = C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, spellID)
-        local kind = type(sname) == "string" and not secret(sname) and NODE_SPELL[sname]
+        if type(sname) ~= "string" or secret(sname) then return end
+        local kind = NODE_SPELL[sname]
+        local name = (not secret(a2) and a2 == sent.guid) and sent.name or nil
+        pcall(TR.Cast, sname, kind, name, GetTime())
         if not kind then return end
         local x, y, inst = playerPos()
         if not x then return end
-        local list = db.nodes[inst]
-        if not list then list = {}; db.nodes[inst] = list end
-        local name = (not secret(a2) and a2 == sent.guid) and sent.name or nil
-        for _, n in ipairs(list) do
-            if n[3] == kind and (n[1] - x) ^ 2 + (n[2] - y) ^ 2 < 15 * 15 then
-                if name then n[4] = name end
-                return
-            end
+        if noteNode(db, x, y, inst, kind, name) then
+            dirty = true
+            nodeRev = nodeRev + 1
         end
-        list[#list + 1] = { math.floor(x * 10) / 10, math.floor(y * 10) / 10, kind, name }
-        dirty = true
-        nodeRev = nodeRev + 1
     end)
 
     pcall(buildNodeMap, db)
