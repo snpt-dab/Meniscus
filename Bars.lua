@@ -3887,6 +3887,341 @@ do
     end)
 end
 
+-- ── No aura on (0.1.864) ──────────────────────────────────────────────────
+-- Asked for: "i need a notification on paladin, if i'm not running an aura
+-- at all. maybe the aura bar pulses or something?"
+-- READ in the game's source (Blizzard_ActionBar/Shared/StanceBar.lua, headed
+-- "Shapsfit,Auras,Aspects"): a paladin's auras are places on the stance
+-- bar, and `GetShapeshiftFormInfo(i)` hands back picture, active, castable
+-- and spell number for each. So "no aura at all" is: the row has places and
+-- none of them is active. Which places are AURAS goes by the spell's name
+-- (it has "Aura"); where no name reads so, every place counts. No list of
+-- auras is taken from another game.
+-- While none is on (for SETTLE seconds: one aura swapped for another, or a
+-- row still filling at login, is not "none") each aura's disc breathes in a
+-- warm red, a wash inside the disc and its rim and nothing past its edge;
+-- and, unless the player chose the pulse alone, the row flashes: as the
+-- warning begins, as a fight begins, every PING_FIGHT seconds in a fight
+-- and every PING_REST out of one. Not while dead or on a flight.
+-- Everything drawn is a plain frame of OURS on the game's button (as the
+-- button's back plate is): nothing of the game's bar is shown, hidden,
+-- moved or sized, and those frames are made out of a fight only.
+-- In a fight the game may hide what the row says (not seen either way):
+-- then nothing is begun, and a warning already up is taken down only by a
+-- button's own check mark. `MinimalUIDB.auradiag` counts all of it.
+local NA = { SETTLE = 1.5, BREATH = 1.6, LOOK = 0.5, PING_FIGHT = 3, PING_REST = 10, TEST = 8,
+             COLOR = { 1.00, 0.38, 0.28 }, WASH = { 0.10, 0.42 }, RIM = { 0.45, 1.00 },
+             RIMTEX = "Interface/AddOns/Meniscus/Media/orb_rim.tga",
+             FX = { beats = 1, spread = 9, burst = 110, wave = 64, gain = 0.8 },
+             places = {}, act = {}, names = {}, frames = {}, said = {}, n = 0, count = 0 }
+Bars.NoAura = NA
+local function auraNote(what)
+    if not MinimalUIDB then return end
+    local t = type(MinimalUIDB.auradiag) == "table" and MinimalUIDB.auradiag or {}
+    MinimalUIDB.auradiag = t
+    t[what] = (t[what] or 0) + 1
+end
+local function auraOnce(what)
+    if NA.said[what] then return end
+    NA.said[what] = true
+    auraNote(what)
+end
+function NA.Mode()
+    local m = Bars.db and Bars.db.noAura
+    if m == "off" or m == "pulse" then return m end
+    return "flash"
+end
+-- Is this spell an aura? By its name; nothing where the name can't be read.
+function NA.IsAura(id)
+    if type(id) ~= "number" or issecretvalue(id) then return nil end
+    local known = NA.names[id]
+    if known ~= nil then return known end
+    if not (C_Spell and C_Spell.GetSpellName) then return nil end
+    local ok, nm = pcall(C_Spell.GetSpellName, id)
+    if not ok or type(nm) ~= "string" or issecretvalue(nm) then return nil end
+    known = nm:find("Aura", 1, true) ~= nil
+    NA.names[id] = known
+    return known
+end
+-- What the row says: "on" (an aura is active), "none" (there are auras and
+-- none is), nothing and `true` where the game hides a place it would take
+-- to know, nothing alone where there is no row to speak of. `NA.places[i]`
+-- is true for each place that counts.
+function NA.Read()
+    local places, act = NA.places, NA.act
+    for i = 1, 10 do places[i], act[i] = nil, nil end
+    NA.n, NA.count = 0, 0
+    if type(GetNumShapeshiftForms) ~= "function" or type(GetShapeshiftFormInfo) ~= "function" then return nil end
+    local ok, n = pcall(GetNumShapeshiftForms)
+    if not ok or type(n) ~= "number" or issecretvalue(n) or n < 1 then return nil end
+    if n > 10 then n = 10 end
+    local named = false
+    for i = 1, n do
+        local ok2, _, active, _, id = pcall(GetShapeshiftFormInfo, i)
+        if ok2 then
+            -- (left nil: hidden)
+            if not issecretvalue(active) then act[i] = active and true or false end
+            local isAura = NA.IsAura(id)
+            places[i] = isAura
+            if isAura then named = true end
+        end
+    end
+    local on, hidden, count = false, false, 0
+    for i = 1, n do
+        local counts = (not named) or places[i] == true
+        places[i] = counts or nil
+        if counts then
+            count = count + 1
+            if act[i] == true then on = true elseif act[i] == nil then hidden = true end
+        end
+    end
+    NA.n, NA.count = n, count
+    if on then return "on" end
+    if hidden then return nil, true end
+    return "none"
+end
+-- The game's own check mark on one of the row's buttons (asked only where
+-- the game hides what the row says).
+function NA.Checked()
+    for i = 1, 10 do
+        local b = NA.places[i] and _G["StanceButton" .. i]
+        if b and b.GetChecked then
+            local ok, c = pcall(b.GetChecked, b)
+            if ok and not issecretvalue(c) and c then return true end
+        end
+    end
+    return false
+end
+-- Is the warning asked for at all right now?
+function NA.Applies()
+    if NA.Mode() == "off" then return false end
+    if not NA.class then
+        local ok, _, token = pcall(UnitClass, "player")
+        if ok and type(token) == "string" then NA.class = token end
+    end
+    if NA.class ~= "PALADIN" then return false end
+    local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+    if ok and not issecretvalue(dead) and dead then return false end
+    if UnitOnTaxi then
+        local ok2, taxi = pcall(UnitOnTaxi, "player")
+        if ok2 and not issecretvalue(taxi) and taxi then return false end
+    end
+    return true
+end
+-- The warning's two parts on a disc: made once, out of a fight.
+function NA.Dress(i)
+    local w = NA.frames[i]
+    if w ~= nil then return w or nil end
+    if InCombatLockdown() then return nil end
+    local b = _G["StanceButton" .. i]
+    if not b then return nil end
+    local ok, made = pcall(function()
+        local f = CreateFrame("Frame", nil, b)
+        f:SetAllPoints(b)
+        f:SetFrameLevel(b:GetFrameLevel() + 4)
+        f.button = b
+        local c = NA.COLOR
+        f.wash = f:CreateTexture(nil, "ARTWORK")
+        f.wash:SetAllPoints()
+        f.wash:SetBlendMode("ADD")
+        f.wash:SetVertexColor(c[1], c[2], c[3], 0)
+        f.rim = f:CreateTexture(nil, "OVERLAY")
+        f.rim:SetAllPoints()
+        f.rim:SetTexture(NA.RIMTEX)
+        f.rim:SetVertexColor(c[1], c[2], c[3], 0)
+        f:Hide()
+        return f
+    end)
+    NA.frames[i] = ok and made or false
+    if not ok then auraOnce("could not be drawn: " .. tostring(made)) end
+    return ok and made or nil
+end
+-- Every disc as it should be at this moment: breathing while warned on, away otherwise.
+function NA.Paint(now)
+    local c, on = NA.COLOR, NA.warn
+    local k = 0.5 - 0.5 * math.cos((now - (NA.warnAt or now)) * 2 * math.pi / NA.BREATH)
+    for i = 1, 10 do
+        local w = NA.frames[i]
+        if w then
+            local show = (on and NA.places[i]) and true or false
+            if show then
+                -- (round on the character panel's edge, a rounded square on the classic bar)
+                local round = w.button.__muiRound and true or false
+                if w.round ~= round then
+                    w.round = round
+                    w.wash:SetTexture(round and CIRCLE_TEX or ROUND)
+                end
+                w.wash:SetVertexColor(c[1], c[2], c[3], NA.WASH[1] + (NA.WASH[2] - NA.WASH[1]) * k)
+                w.rim:SetVertexColor(c[1], c[2], c[3], round and (NA.RIM[1] + (NA.RIM[2] - NA.RIM[1]) * k) or 0)
+            end
+            if w.on ~= show then
+                w.on = show
+                w:SetShown(show)
+            end
+        end
+    end
+end
+-- One flash for the row, on the middle one of the discs warned on.
+function NA.Flash(why)
+    if NA.Mode() ~= "flash" or not NA.warn then return end
+    local want, host = math.ceil(NA.count / 2), nil
+    for i = 1, 10 do
+        if NA.places[i] then
+            want = want - 1
+            if NA.frames[i] then host = NA.frames[i] end
+            if want <= 0 and host then break end
+        end
+    end
+    if not host then return end
+    local fx = host.fx
+    if fx == nil then
+        -- (made at the first flash: Extras.lua is read after this file)
+        local EX = ns.modules and ns.modules.Extras
+        local ok, made = false, nil
+        if EX and EX.Flash then
+            local d = host.GetWidth and host:GetWidth()
+            if type(d) ~= "number" or issecretvalue(d) or d <= 0 then d = 24 end
+            local o = NA.FX
+            ok, made = pcall(EX.Flash, host, { size = d, shape = CIRCLE_TEX, level = host:GetFrameLevel() + 2,
+                beats = o.beats, spread = o.spread, burst = o.burst, wave = o.wave, gain = o.gain })
+        end
+        fx = ok and made or false
+        host.fx = fx
+    end
+    if not fx then return end
+    fx.Play()
+    auraNote("flash: " .. why)
+end
+function NA.Stop(why)
+    if not NA.since and not NA.warn then return end
+    if NA.warn then auraNote("cleared: " .. why) end
+    NA.since, NA.warn, NA.warnAt, NA.pingAt = nil, false, nil, nil
+    NA.Paint(GetTime())
+    for i = 1, 10 do
+        local w = NA.frames[i]
+        if w and w.fx then w.fx.Stop() end
+    end
+    NA.tick:Hide()
+end
+-- One look at the row: begin the count toward a warning, warn, or stand down.
+function NA.Look(now)
+    now = now or GetTime()
+    local testing = NA.testUntil and now < NA.testUntil or false
+    if not testing then NA.testUntil = nil end
+    if not testing and not NA.Applies() then return NA.Stop("not asked for now") end
+    local fighting = InCombatLockdown() and true or false
+    local state, hidden = NA.Read()
+    if testing then state, hidden = NA.count > 0 and "none" or nil, false end
+    if not fighting then
+        for i = 1, 10 do
+            if NA.places[i] and NA.frames[i] == nil then NA.Dress(i) end
+        end
+    end
+    if state == nil and not hidden then
+        if not testing then auraNote("read: no places on the stance bar") end
+        return NA.Stop("no aura row")
+    end
+    auraOnce("read: " .. NA.n .. " places on the stance bar, " .. NA.count .. " counted as auras")
+    if hidden then
+        auraOnce(fighting and "read: hidden, in a fight" or "read: hidden")
+        if NA.since and NA.Checked() then return NA.Stop("a button's check mark") end
+        return
+    end
+    auraOnce(fighting and "read: plain, in a fight" or "read: plain")
+    if state == "on" then return NA.Stop("an aura came on") end
+    if not NA.since then
+        NA.since = testing and (now - NA.SETTLE) or now
+        NA.tick:Show()
+    end
+    if not NA.warn and now - NA.since >= NA.SETTLE then
+        NA.warn, NA.warnAt = true, now
+        local drawn = false
+        for i = 1, 10 do
+            if NA.places[i] and NA.frames[i] then drawn = true end
+        end
+        if not drawn then auraOnce("warned with no disc dressed: nothing drawn") end
+        auraNote(testing and "shown as a try" or fighting and "warned: no aura on, in a fight" or "warned: no aura on")
+        NA.Flash("as the warning began")
+        NA.pingAt = now + (fighting and NA.PING_FIGHT or NA.PING_REST)
+        NA.Paint(now)
+        -- (the row put away in Edit Mode, or a vehicle: said, since nothing is seen then)
+        local seen = not drawn
+        for i = 1, 10 do
+            local w = NA.frames[i]
+            if w and w.on and w:IsVisible() then seen = true end
+        end
+        if not seen then auraOnce("warned while the row is not on screen") end
+        return
+    end
+    NA.Paint(now)
+end
+do
+    local function look(now)
+        local ok, err = pcall(NA.Look, now)
+        if not ok then auraOnce("error: " .. tostring(err)) end
+    end
+    NA.tick = CreateFrame("Frame")
+    NA.tick:Hide()
+    local acc = 0
+    local function beat(dt)
+        local now = GetTime()
+        acc = acc + dt
+        if acc >= NA.LOOK then
+            acc = 0
+            look(now)
+        end
+        if not NA.warn then return end
+        NA.Paint(now)
+        if NA.pingAt and now >= NA.pingAt then
+            local fighting = InCombatLockdown()
+            NA.pingAt = now + (fighting and NA.PING_FIGHT or NA.PING_REST)
+            NA.Flash(fighting and "still none, in a fight" or "still none")
+        end
+    end
+    NA.tick:SetScript("OnUpdate", function(_, dt) ns.Timed("no aura", beat, dt) end)
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ENTERING_WORLD",
+                         "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_GAINED",
+                         "PLAYER_CONTROL_LOST", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+        pcall(ev.RegisterEvent, ev, e)
+    end
+    ev:SetScript("OnEvent", function(_, e)
+        local was, now = NA.warn, GetTime()
+        look(now)
+        -- (the fight's lock comes after this event: the flash lands as the fight begins)
+        if e == "PLAYER_REGEN_DISABLED" and was and NA.warn then
+            NA.Flash("as a fight began")
+            NA.pingAt = now + NA.PING_FIGHT
+        end
+    end)
+    ns.commands.aura = function(rest)
+        rest = (rest or ""):match("^%s*(.-)%s*$")
+        if rest == "flash" or rest == "pulse" or rest == "off" then
+            if Bars.db then Bars.db.noAura = rest ~= "flash" and rest or nil end
+            look(GetTime())
+            ns:Print(rest == "off" and "No warning when no aura is on."
+                or rest == "pulse" and "With no aura on, the aura row pulses."
+                or "With no aura on, the aura row pulses and flashes.")
+        elseif rest == "test" then
+            NA.testUntil = GetTime() + NA.TEST
+            look(GetTime())
+            if NA.warn then
+                ns:Print("The no-aura warning, for " .. NA.TEST .. " seconds.")
+            else
+                NA.testUntil = nil
+                ns:Print("Nothing to show it on: no stance or aura row here"
+                    .. (InCombatLockdown() and ", or not yet dressed (try out of a fight)." or "."))
+            end
+        else
+            local state, hidden = NA.Read()
+            ns:Print("No-aura warning: " .. NA.Mode() .. ". The row has " .. NA.n .. " places, " .. NA.count
+                .. " counted as auras; it says: " .. (state == "on" and "an aura is on" or state == "none" and "none is on"
+                or hidden and "hidden for now" or "nothing") .. ". /men aura flash | pulse | off | test")
+        end
+    end
+end
+-- ── end of no aura on ────────────────────────────────────────────────────
+
 -- Stances learned or lost (a new form, a respec): the stance row's width and
 -- the things stacked above it change. Re-arranged out of combat only.
 do

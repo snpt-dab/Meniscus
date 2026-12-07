@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [864] = {
+        "Paladins: while none of your auras is on, the aura buttons breathe red and the row flashes (as it starts, as a fight starts, every few seconds in a fight) until you put one on. Settings, Buffs, \"With no aura on\" for the pulse alone or nothing; /men aura test shows it.",
+    },
     [863] = {
         "Fixed: on the world map, the pills under the map showed only as many kinds of herb and ore as fit there, and the rest had none. A last pill, \"3 more\", now stands for the kinds that do not fit: click it for the list, and pick one to see only that kind.",
     },
