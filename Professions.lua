@@ -278,6 +278,70 @@ function BD.Tip(tip)
     tip:AddLine(BD.Why(linked), 0.80, 0.80, 0.83, true)
 end
 
+-- ── What a recipe makes is an upgrade for YOU (0.1.877) ──────────────────
+-- Asked: "it doesn't seem obvious when a craftable equipment is an upgrade
+-- for the crafting character. it's great for alts, but i'm not seeing
+-- "upgrade for YOU" anywhere. am i missing something?" Nothing was missed:
+-- this window marked a recipe for your other characters only. Now, by the
+-- character window's own judging (Alts.lua `A.ForSelf`): the bags' green
+-- badge on the recipe's row (beside the padlock or the alts' arrow, never
+-- in their place: what binds to you is the very piece you make for
+-- yourself), a green band on the card with the slot and what changes, the
+-- row's tooltip, and a choice in the header's list ("Upgrades": for me,
+-- for alts, for anyone), which takes the "For alts" pill's place.
+-- In another crafter's list a piece that binds to its maker is no upgrade
+-- for you: it can't be handed over.
+local UP = { COLOR = { 0.36, 0.92, 0.46 }, INK = { 0.03, 0.16, 0.06 }, BAND_H = 38, others = 0 }
+P.Mine = UP
+function UP.Of(e)
+    local A = ns.Alts
+    if not (A and A.on and A.ForSelf) then return nil end
+    local item = outItem(e)
+    local m = item and A.ForSelf(item) or nil
+    if not m then return nil end
+    if BD.Of(e) == true and BD.Linked() then return nil end
+    return m
+end
+function UP.Title(m)
+    return "An upgrade for you" .. (m.soon and (", from level " .. m.soon) or "")
+end
+-- The slot it goes in and what changes there, in one line.
+function UP.Why(m)
+    local A = ns.Alts
+    local slot = A and A.SlotName and A.SlotName(m.slot) or "Gear"
+    local gain
+    if ns.CompareWith and m.link and m.slot then
+        gain = call(ns.CompareWith, m.link, call(GetInventoryItemLink, "player", m.slot))
+    end
+    return slot .. (str(gain) and ("    " .. gain) or "")
+end
+function UP.Tip(tip, m)
+    tip:SetText(UP.Title(m), UP.COLOR[1], UP.COLOR[2], UP.COLOR[3])
+    tip:AddLine(UP.Why(m), 0.86, 0.86, 0.89)
+end
+-- The header's list: which recipes are shown. The session's alone, like
+-- the other filters of this window. The two that speak of other characters
+-- are offered once one of them is on file.
+UP.ALL = { key = "all", label = "All recipes", face = "Upgrades" }
+UP.ME = { key = "me", label = "Upgrades for me", face = "For me" }
+UP.ALTS = { key = "alts", label = "Upgrades for alts", face = "For alts" }
+UP.ANY = { key = "any", label = "Upgrades for anyone", face = "For anyone" }
+UP.OPTS = {}
+function UP.Options()
+    local o = UP.OPTS
+    wipe(o)
+    o[1], o[2] = UP.ALL, UP.ME
+    if UP.others > 0 then o[3], o[4] = UP.ALTS, UP.ANY end
+    return o
+end
+function UP.Show() return P.upFor or "all" end
+function UP.Passes(e, which)
+    if which == "me" then return UP.Of(e) ~= nil end
+    if which == "alts" then return altsFor(e) ~= nil end
+    if which == "any" then return UP.Of(e) ~= nil or altsFor(e) ~= nil end
+    return true
+end
+
 -- The recipe list is read from the client only when it can have changed
 -- (opened, learned a recipe, skill changed): that read makes a table per
 -- recipe. Bag changes and casts only recount what's craftable from it.
@@ -338,7 +402,7 @@ local function recipes()
         if n > 0 then craftable = craftable + 1 end
         if (not q or e.lname:find(q, 1, true))
                 and (not P.haveMats or n > 0) and (not P.skillUps or e.diff < 3)
-                and (not P.forAlts or altsFor(e)) then
+                and UP.Passes(e, P.upFor) then
             local g = groups[e.cat]
             if not g then g = {}; groups[e.cat] = g end
             if #g == 0 then order[#order + 1] = e.cat end
@@ -500,6 +564,27 @@ local function makeRow(i)
     r.lock:SetVertexColor(BD.COLOR[1], BD.COLOR[2], BD.COLOR[3], 1)
     r.lock:SetPoint("RIGHT", r.count, "LEFT", -5, 0)
     r.lock:Hide()
+    -- an upgrade for YOU (0.1.877): the bags' green badge. At the arrow's
+    -- place when it stands alone, left of the arrow or padlock otherwise
+    -- (`rowMarks`).
+    r.mine = CreateFrame("Frame", nil, r)
+    r.mine:SetSize(14, 14)
+    r.mine:SetPoint("RIGHT", r.alt, "RIGHT", 0, 0)
+    r.mine.rim = r.mine:CreateTexture(nil, "OVERLAY", nil, 0)
+    r.mine.rim:SetTexture(MEDIA .. "circle.tga")
+    r.mine.rim:SetVertexColor(0.04, 0.04, 0.05, 1)
+    r.mine.rim:SetAllPoints()
+    r.mine.disc = r.mine:CreateTexture(nil, "OVERLAY", nil, 1)
+    r.mine.disc:SetTexture(MEDIA .. "circle.tga")
+    r.mine.disc:SetVertexColor(UP.COLOR[1], UP.COLOR[2], UP.COLOR[3], 1)
+    r.mine.disc:SetPoint("TOPLEFT", 1, -1)
+    r.mine.disc:SetPoint("BOTTOMRIGHT", -1, 1)
+    r.mine.arrow = r.mine:CreateTexture(nil, "OVERLAY", nil, 2)
+    r.mine.arrow:SetTexture(MEDIA .. "micro_up.tga")
+    r.mine.arrow:SetVertexColor(UP.INK[1], UP.INK[2], UP.INK[3], 1)
+    r.mine.arrow:SetPoint("TOPLEFT", 2, -2)
+    r.mine.arrow:SetPoint("BOTTOMRIGHT", -2, 2)
+    r.mine:Hide()
     r.name = text(r, 11, true)
     r.name:SetPoint("LEFT", r.dot, "RIGHT", 7, 0)
     r.name:SetPoint("RIGHT", r.alt, "LEFT", -5, 0)
@@ -514,7 +599,23 @@ local function makeRow(i)
         paintRow(self)
         local e = self.entry
         local list = e and not e.header and altsFor(e)
-        if e and not e.header and BD.Of(e) then
+        local me = e and not e.header and UP.Of(e)
+        if me then
+            -- (yours first; then that it binds, or who else it is for)
+            ns.TipAnchor(self)
+            UP.Tip(GameTooltip, me)
+            if BD.Of(e) then
+                local linked = BD.Linked()
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(BD.Title(linked), BD.COLOR[1], BD.COLOR[2], BD.COLOR[3])
+                GameTooltip:AddLine(BD.Why(linked), 0.80, 0.80, 0.83, true)
+            elseif list then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Also an upgrade for", 1, 1, 1)
+                altTip(GameTooltip, list)
+            end
+            GameTooltip:Show()
+        elseif e and not e.header and BD.Of(e) then
             ns.TipAnchor(self)
             BD.Tip(GameTooltip)
             GameTooltip:Show()
@@ -544,13 +645,31 @@ local function makeRow(i)
     return r
 end
 
+-- A row's marks: the padlock (it binds) or the arrow (for another of your
+-- characters) at the count's left, never both; your own badge (0.1.877) in
+-- that place when it stands alone, else to their left. The name ends short
+-- of whichever is leftmost.
+local function rowMarks(r, e)
+    local bound = BD.Of(e)
+    -- (not known yet: the row is filled again when the item's data arrives)
+    if bound == nil then BD.waiting = true end
+    local alts = bound ~= true and altsFor(e) ~= nil
+    local me = UP.Of(e) ~= nil
+    local beside = bound == true or alts
+    r.lock:SetShown(bound == true)
+    r.alt:SetShown(alts)
+    r.mine:SetShown(me)
+    r.mine:ClearAllPoints()
+    r.mine:SetPoint("RIGHT", r.alt, beside and "LEFT" or "RIGHT", beside and -4 or 0, 0)
+    r.name:SetPoint("RIGHT", (me and beside) and r.mine or r.alt, "LEFT", -5, 0)
+end
 local function fillRow(r, e)
     r.entry = e
     if not e then r:Hide(); return end
     r:Show()
     if e.header then
         r.ring(0, 0, 0, 0); r.fill(0, 0, 0, 0)
-        r.box:Hide(); r.dot:Hide(); r.name:Hide(); r.count:Hide(); r.alt:Hide(); r.lock:Hide()
+        r.box:Hide(); r.dot:Hide(); r.name:Hide(); r.count:Hide(); r.alt:Hide(); r.lock:Hide(); r.mine:Hide()
         r.head:SetText((e.folded and "+  " or "–  ") .. e.name)
         r.headCount:SetText(e.count)
         r.head:Show(); r.headCount:Show()
@@ -566,21 +685,14 @@ local function fillRow(r, e)
     -- dimmed names read as "can't make this".
     r.name:SetTextColor(unpack(T.text))
     r.count:SetText(e.n > 0 and ("×" .. e.n) or "")
-    local bound = BD.Of(e)
-    -- (not known yet: the row is filled again when the item's data arrives)
-    if bound == nil then BD.waiting = true end
-    r.lock:SetShown(bound == true)
-    r.alt:SetShown(bound ~= true and altsFor(e) ~= nil)
+    rowMarks(r, e)
     paintRow(r)
 end
 -- The padlocks of the rows showing, after an answer changed.
 function BD.Rows()
     for _, r in ipairs(rows) do
         local e = r.entry
-        if e and not e.header and r:IsShown() and BD.Of(e) == true then
-            r.lock:Show()
-            r.alt:Hide()
-        end
+        if e and not e.header and r:IsShown() and BD.Of(e) == true then rowMarks(r, e) end
     end
 end
 
@@ -661,6 +773,25 @@ local function buildDetail()
     d.bound.why:SetJustifyH("LEFT")
     d.bound.why:SetWordWrap(false)
     d.bound:Hide()
+    -- (0.1.877) What it makes is an upgrade for you: a green band, the
+    -- first thing under the name (the binding band then comes under it).
+    d.mine = CreateFrame("Frame", nil, d)
+    d.mine:SetSize(DETAIL_W - 32, UP.BAND_H)
+    ns.RoundedRect(d.mine, -8, 0, 9, UP.COLOR[1] * 0.55, UP.COLOR[2] * 0.55, UP.COLOR[3] * 0.55, 1)
+    ns.RoundedRect(d.mine, -7, 1, 8, 0.06, 0.15, 0.085, 1)
+    d.mine.icon = d.mine:CreateTexture(nil, "ARTWORK")
+    d.mine.icon:SetTexture(MEDIA .. "micro_up.tga")
+    d.mine.icon:SetSize(18, 18)
+    d.mine.icon:SetPoint("LEFT", 10, 0)
+    d.mine.icon:SetVertexColor(UP.COLOR[1], UP.COLOR[2], UP.COLOR[3], 1)
+    d.mine.title = text(d.mine, 12, true, UP.COLOR)
+    d.mine.title:SetPoint("TOPLEFT", d.mine, "TOPLEFT", 38, -6)
+    d.mine.why = text(d.mine, 10, false, T.textDim)
+    d.mine.why:SetPoint("TOPLEFT", d.mine.title, "BOTTOMLEFT", 0, -3)
+    d.mine.why:SetPoint("RIGHT", d.mine, "RIGHT", -10, 0)
+    d.mine.why:SetJustifyH("LEFT")
+    d.mine.why:SetWordWrap(false)
+    d.mine:Hide()
 
     d.name = text(d, 15, true)
     d.name:SetPoint("TOPLEFT", d.box, "TOPRIGHT", 12, -4)
@@ -741,7 +872,7 @@ function showDetail()
         for _, t in ipairs(d.tiles) do t:Hide() end
         d.empty:SetText(#data == 0 and "No recipes match." or "Pick a recipe.")
         d.empty:Show()
-        d.bound:Hide(); d.lock:Hide()
+        d.bound:Hide(); d.lock:Hide(); d.mine:Hide()
         win.create:SetEnabled(false); win.createAll:SetEnabled(false)
         win.minus:SetEnabled(false); win.plus:SetEnabled(false)
         return
@@ -808,6 +939,15 @@ function showDetail()
     end
     d.info:SetText(table.concat(lines, "\n"))
     local y = -78
+    local me = UP.Of(e)
+    d.mine:SetShown(me ~= nil)
+    if me then
+        d.mine.title:SetText(UP.Title(me))
+        d.mine.why:SetText(UP.Why(me))
+        d.mine:ClearAllPoints()
+        d.mine:SetPoint("TOPLEFT", d, "TOPLEFT", 16, y)
+        y = y - UP.BAND_H - 8
+    end
     d.bound:SetShown(bound == true)
     d.lock:SetShown(bound == true)
     if bound == true then
@@ -1053,13 +1193,13 @@ local function refresh()
     end
     sh:SetSubtitle(string.format("%d recipes   ·   %d craftable now", total, craftable))
     win.haveMats.on = P.haveMats and true or false; win.haveMats:Repaint()
-    -- "For alts" is only offered once another character of yours is on file.
-    local others = ns.Alts and ns.Alts.Others and ns.Alts.Others() or 0
-    if others == 0 and P.forAlts then P.forAlts = false end
-    win.forAlts:SetShown(others > 0)
-    win.forAlts.on = P.forAlts and true or false; win.forAlts:Repaint()
+    -- (0.1.877) The list of upgrades: "for alts" and "for anyone" are only
+    -- offered once another character of yours is on file.
+    UP.others = ns.Alts and ns.Alts.Others and ns.Alts.Others() or 0
+    if UP.others == 0 and (P.upFor == "alts" or P.upFor == "any") then P.upFor = nil end
+    if win.upFor then win.upFor:Refresh() end
     win.search:ClearAllPoints()
-    win.search:SetPoint("RIGHT", others > 0 and win.forAlts or win.haveMats, "LEFT", -10, 0)
+    win.search:SetPoint("RIGHT", win.upFor or win.haveMats, "LEFT", -10, 0)
     win.skillUps.on = P.skillUps and true or false; win.skillUps:Repaint()
     showDetail()
 end
@@ -1139,20 +1279,30 @@ local function build()
         P.haveMats = not P.haveMats; offset = 0; P:Refresh()
     end)
     win.haveMats:SetPoint("RIGHT", win.skillUps, "LEFT", -6, 0)
-    -- Only the recipes that make an upgrade for another character of yours.
-    win.forAlts = pill(win, "For alts", function()
-        P.forAlts = not P.forAlts; offset = 0; P:Refresh()
+    -- (0.1.877) Only the recipes that make an upgrade: for you, for another
+    -- character of yours, or for anyone. A choice among ways, so a list
+    -- (the addon's dropdown), where the "For alts" pill stood. Under
+    -- pcall: a fault here must not cost the window.
+    local okU, errU = pcall(function()
+        local dd = ns.Dropdown(win, { options = UP.Options, get = UP.Show, h = 24, font = 11, minW = 84, menuW = 150,
+            set = function(k)
+                P.upFor = k ~= "all" and k or nil
+                offset = 0
+                P:Refresh()
+            end })
+        dd:SetPoint("RIGHT", win.haveMats, "LEFT", -6, 0)
+        dd:HookScript("OnEnter", function(self)
+            ns.TipAnchor(self)
+            GameTooltip:SetText("Upgrades", 1, 1, 1)
+            GameTooltip:AddLine("Only the recipes that make an upgrade: for you, going by what you wear now, or for another of your characters, going by what each wore when you last played it.",
+                0.86, 0.86, 0.89, true)
+            GameTooltip:Show()
+        end)
+        dd:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        win.shell:Lift(dd)
+        win.upFor = dd
     end)
-    win.forAlts:SetPoint("RIGHT", win.haveMats, "LEFT", -6, 0)
-    win.forAlts:HookScript("OnEnter", function(self)
-        ns.TipAnchor(self)
-        GameTooltip:SetText("For alts", 1, 1, 1)
-        GameTooltip:AddLine("Only the recipes that make an upgrade for another of your characters, going by what each wore when you last played it.",
-            0.86, 0.86, 0.89, true)
-        GameTooltip:Show()
-    end)
-    win.forAlts:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    win.forAlts:Hide()
+    if not okU and MinimalUIDB then MinimalUIDB.profup = tostring(errU) end
     local box = CreateFrame("EditBox", nil, win)
     box:SetAutoFocus(false)
     box:SetSize(140, 24)
@@ -1180,7 +1330,7 @@ local function build()
         ring(T.border[1], T.border[2], T.border[3], 1)
     end)
     win.search = box
-    win.shell:Lift(box, win.forAlts, win.haveMats, win.skillUps)
+    win.shell:Lift(box, win.haveMats, win.skillUps)
 
     for i = 1, ROWS do rows[i] = makeRow(i) end
     win.thumb = win:CreateTexture(nil, "OVERLAY")

@@ -144,6 +144,7 @@ local makers            -- [item] = { { who, prof, n, m, me, c }, ... }
 local mine              -- A.ForMe()'s answer, until something changes
 local verdict = {}      -- [item] = false / an entry: settled answers for this character
 local altVerdict = {}   -- [item] = false / a list: settled answers for the others
+local selfVerdict = {}  -- [item] = false / an entry: A.ForSelf's settled answers (0.1.877)
 local waiting = false   -- something was asked of the game and has not come
 local listeners = {}
 function A.Listen(fn) listeners[#listeners + 1] = fn end
@@ -162,6 +163,7 @@ local function forget(all)
         makers = nil
         wipe(verdict)
         wipe(altVerdict)
+        wipe(selfVerdict)
     end
 end
 
@@ -836,6 +838,32 @@ function A.ForMe()
     return out
 end
 
+-- ── On a crafter: is a piece an upgrade for the one crafting (0.1.877) ───
+-- Asked: "it doesn't seem obvious when a craftable equipment is an upgrade
+-- for the crafting character. it's great for alts, but i'm not seeing
+-- "upgrade for YOU" anywhere". The professions window marked a recipe for
+-- your OTHER characters only; what you could make for yourself was shown in
+-- the character window alone (the Crafts tab, a disc on the slot). This is
+-- the same judging as those (`judgeMine`), for one item, so the two windows
+-- can't disagree: better than what is worn in its slot, usable by you, or
+-- usable within AHEAD levels (`soon` = from which). A piece further off
+-- than that is not an upgrade yet. nil: no, or not known yet (the game was
+-- asked; the listeners are told when its answer comes).
+local SELF = { { me = true } }
+function A.ForSelf(item)
+    if not A.on or not plainNum(item) then return nil end
+    local v = selfVerdict[item]
+    if v ~= nil then return v or nil end
+    local ok, _, _, _, loc = pcall(C_Item.GetItemInfoInstant, item)
+    if not ok or not (ns.EquipSlots and ns.EquipSlots[loc]) then selfVerdict[item] = false return nil end
+    local okJ, r = pcall(judgeMine, item, SELF, UnitLevel("player"))
+    if not okJ then r = false end
+    if r == nil then return nil end
+    if r and r.later then r = false end
+    selfVerdict[item] = r
+    return r or nil
+end
+
 -- ── On a crafter: who a piece would be an upgrade for ────────────────────
 local function usableBy(ch, minLevel, classID, subID)
     if plainNum(minLevel) and minLevel > ch.l + AHEAD then return false end
@@ -1114,6 +1142,7 @@ function A:OnInit(db)
                 snapQueued = false
                 snap(change, e)
                 wipe(verdict)
+                wipe(selfVerdict)
                 mine = nil
                 fire()
             end)

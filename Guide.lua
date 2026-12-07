@@ -246,7 +246,7 @@ ns.GUIDE = {
         { "Bags and bank as they lie",
           "Play a character once, and open its bank once, and the roster shows its bags slot for slot, the empty slots included." },
         { "Crafted upgrades",
-          "Meniscus remembers each character's gear and recipes. The Crafts tab, and a disc on a gear slot, show what one of your characters could make that beats what you wear. The professions window marks a recipe that would be an upgrade for another of them.",
+          "Meniscus remembers each character's gear and recipes. The Crafts tab, and a disc on a gear slot, show what one of your characters could make that beats what you wear. In the professions window a green badge marks a recipe that is an upgrade for you, an arrow one for another of them.",
           icon = "micro_prof_tools", page = "professions" },
         { "What you own",
           "An item's tooltip counts it across your bags, your bank and your other characters.",

@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [877] = {
+        "Professions: a recipe that makes an upgrade for the character you are on now wears the bags' green badge, beside the padlock or the arrow for your other characters. Its tooltip and a green band on its card say which slot and what changes.",
+        "Professions: the \"For alts\" pill is now a list, \"Upgrades\": for me, for alts, or for anyone.",
+    },
     [876] = {
         "Hunter: a click on the green pet training mark now opens Beast Training (it was only a sign). Out of a fight; its tooltip says so when a click will work.",
     },
