@@ -516,11 +516,125 @@ end
 
 -- ── Blizzard player buffs ─────────────────────────────────────────────────
 local BLIZZ_ICON = 22 -- our own rows' icon size
--- In the character panel there is room for two rows of buffs at that size.
--- With more buffs than that, they are drawn smaller (and more to a row), so
--- they still fit above the debuffs instead of running into them.
-local SMALL_ICON = 17
 local fitBuffs -- (defined with the seating code, below)
+-- ── Buffs and debuffs in one room (0.1.861) ───────────────────────────────
+-- Reported with a screenshot: twelve buffs in two rows beside the portrait
+-- and a debuff standing half over the second row. READ (the game's
+-- BuffFrame.lua and GridLayoutUtil.lua): an aura button is laid out 30 wide
+-- and 40 TALL (the icon, and under it a strip for the timer, which we draw
+-- inside the icon), and a row is its tallest button plus the padding (5)
+-- from the next: 33 for an icon of 22. The room is 72 high: two rows of
+-- buffs end 55 down, a debuff standing on the floor starts 50 down.
+-- Now the room is planned as ONE grid for both of the game's frames: square
+-- buttons (so a row is 25 from the next, not 33), the buffs from the top,
+-- the debuffs on the floor, the icon as large as lets every row in (never
+-- over MAX), and the fewest rows that hold what is on you, one row always
+-- kept for debuffs. In a room of 167 by 72: 3 rows of 6 at 21.6 (twelve
+-- buffs and six debuffs), then 4 rows of 9 at 16, then 5 rows of 11 at
+-- 12.7, which holds the most the game shows (32 and 16).
+-- What was planned: MinimalUIDB.auraroom (a line when the plan changes).
+local FIT = { MAX = BLIZZ_ICON, CELL = 30, ROWS = { 3, 4, 5 }, SLACK = 2 }
+A.Fit = FIT
+-- (0.1.734) The game's debuff frame keeps six empty places among its
+-- buttons for auras an addon may not see (privateAuraAnchor1..6): shown,
+-- sized like an icon, laid out after the real debuffs, drawing nothing.
+-- They are left out of every count and measurement.
+function FIT.Placeholder(fr, b)
+    if b.anchorID ~= nil then return true end
+    for i = 1, 8 do
+        local a = fr["privateAuraAnchor" .. i]
+        if a == nil then return false end
+        if a == b then return true end
+    end
+    return false
+end
+-- The icon's size when `rows` rows of square buttons share a height.
+function FIT.Size(high, rows, pad)
+    return math.min(FIT.MAX, high * FIT.CELL / (FIT.CELL * rows + pad * (rows - 1)))
+end
+-- Icons to a row of that size in a width.
+function FIT.Per(wide, size, pad)
+    local pitch = size * (FIT.CELL + pad) / FIT.CELL
+    return math.max(3, math.floor((wide + (pitch - size)) / pitch + 0.0001))
+end
+-- Rows wanted: the buffs', and one for debuffs even with none on you (a
+-- debuff landing must not move the buffs).
+function FIT.Need(nb, nd, per)
+    return math.ceil(nb / per) + math.max(1, math.ceil(nd / per))
+end
+-- rows, icon size, icons to a row, and whether everything has a place
+function FIT.Plan(nb, nd, wide, high, pad)
+    local rows, size, per
+    for i = 1, #FIT.ROWS do
+        rows = FIT.ROWS[i]
+        size = FIT.Size(high, rows, pad)
+        per = FIT.Per(wide, size, pad)
+        if FIT.Need(nb, nd, per) <= rows then return rows, size, per, true end
+    end
+    return rows, size, per, false
+end
+-- The same, but larger icons come back only once SLACK more buffs would
+-- still fit them (a buff coming and going at the line does not flicker).
+function FIT.Pick(cur, nb, nd, wide, high, pad)
+    local rows, size, per, fits = FIT.Plan(nb, nd, wide, high, pad)
+    if cur and rows < cur then
+        local r2, s2, p2, f2 = FIT.Plan(nb + FIT.SLACK, nd, wide, high, pad)
+        if r2 < cur then return r2, s2, p2, f2 end
+        -- (what fits fewer rows fits these: more rows, and more to a row)
+        size = FIT.Size(high, cur, pad)
+        return cur, size, FIT.Per(wide, size, pad), true
+    end
+    return rows, size, per, fits
+end
+function FIT.Count(fr)
+    local list = fr and fr.auraFrames
+    if type(list) ~= "table" then return 0 end
+    local n = 0
+    for i = 1, #list do
+        local b = list[i]
+        if b:IsShown() and not FIT.Placeholder(fr, b) then n = n + 1 end
+    end
+    return n
+end
+-- A button's scale for the planned size (22 where nothing is planned).
+function FIT.Scale(b, w)
+    return (b.__muiSize or FIT.MAX) / w
+end
+-- After the game's own SetSize on a button (it sets 30 by 40 at every
+-- layout, just before it measures the rows): square while planned.
+local squaring = false
+function FIT.Square(self, wd, ht)
+    if squaring or not self.__muiSquare then return end
+    if type(wd) ~= "number" or type(ht) ~= "number" then return end
+    if issecretvalue and (issecretvalue(wd) or issecretvalue(ht)) then return end
+    if ht > wd then
+        squaring = true
+        pcall(self.SetHeight, self, wd)
+        squaring = false
+    end
+end
+-- Every real button of a frame told the size (nil: nothing planned, as the
+-- game has it). True when one that can follow had not been told yet, so the
+-- game's layout has to run again.
+function FIT.Dress(fr, size)
+    local list = fr and fr.auraFrames
+    if type(list) ~= "table" then return false end
+    local changed = false
+    for i = 1, #list do
+        local b = list[i]
+        if not FIT.Placeholder(fr, b) then
+            b.__muiSize = size
+            b.__muiSquare = size and true or nil
+            if b.__muiFix and b.__muiFit ~= size then
+                b.__muiFit = size
+                b.__muiFix(b)
+                changed = true
+            end
+        end
+    end
+    return changed
+end
+-- ── end of buffs and debuffs in one room ──────────────────────────────────
 -- ── A weapon enchant's tooltip (0.1.759, asked for) ───────────────────────
 -- The game shows the whole weapon's card for it (and, with comparing on,
 -- the same card twice), hung under the icon. Ours: the timed enchant lines
@@ -659,7 +773,7 @@ local function skinAuraButton(b)
             local setting = false
             local function fix(self)
                 if setting then return end
-                local want = (self.__muiSmall and SMALL_ICON or BLIZZ_ICON) / w
+                local want = FIT.Scale(self, w)
                 if math.abs(self:GetScale() - want) > 0.005 then
                     setting = true
                     self:SetScale(want)
@@ -667,6 +781,7 @@ local function skinAuraButton(b)
                 end
             end
             hooksecurefunc(b, "SetScale", fix)
+            hooksecurefunc(b, "SetSize", FIT.Square) -- (0.1.861)
             b.__muiFix = fix
             fix(b)
         end
@@ -716,7 +831,7 @@ local function skinBlizzardFrame(frame)
         local list = frame.auraFrames
         if type(list) ~= "table" then return end
         for _, b in ipairs(list) do pcall(skinAuraButton, b) end
-        if frame == BuffFrame and fitBuffs then pcall(fitBuffs) end
+        if fitBuffs then pcall(fitBuffs) end -- (0.1.861: a debuff changes the plan too)
     end
     run()
     for _, method in ipairs({ "UpdateAuraButtons", "Update", "UpdateAuras" }) do
@@ -1054,24 +1169,15 @@ end
 -- is restored. What the frame offers is noted in MinimalUIDB.buffwrap.
 local wraps, rooms, wrapping = {}, {}, false
 -- (0.1.734) The game's debuff frame keeps six empty places among its
--- buttons for auras an addon may not see (privateAuraAnchor1..6): shown,
--- sized like an icon, laid out after the real debuffs, drawing nothing.
--- With one debuff on you they filled the rest of the first row and half a
--- second one, the block was measured two rows tall, and standing that
--- block on the room's floor lifted the real debuff a row: out of the
--- panel's top, over the buffs. They are left out of every measurement.
-local function placeholder(fr, b)
-    if b.anchorID ~= nil then return true end
-    for i = 1, 8 do
-        local a = fr["privateAuraAnchor" .. i]
-        if a == nil then return false end
-        if a == b then return true end
-    end
-    return false
-end
+-- buttons (privateAuraAnchor1..6). With one debuff on you they filled the
+-- rest of the first row and half a second one, the block was measured two
+-- rows tall, and standing that block on the room's floor lifted the real
+-- debuff a row: out of the panel's top, over the buffs. They are left out
+-- of every measurement (FIT.Placeholder, above).
+local placeholder = FIT.Placeholder
 local wrapTo
 local targets, alignSoon -- filled in and defined further down (alignment)
-local function applyWrap(fr)
+local function applyWrap(fr, force)
     local n = wraps[fr]
     local c = fr and fr.AuraContainer
     if not (n and c) or wrapping then return end
@@ -1083,7 +1189,7 @@ local function applyWrap(fr)
         c.addIconsToTop = false
         changed = true
     end
-    if not changed then return end
+    if not changed and not force then return end
     wrapping = true
     if fr.UpdateAuraContainerAnchor then pcall(fr.UpdateAuraContainerAnchor, fr) end
     if fr.UpdateGridLayout then pcall(fr.UpdateGridLayout, fr) end
@@ -1121,6 +1227,12 @@ wrapTo = function(fr, room)
             end
             if wraps[self] then applyWrap(self) elseif rooms[self] then pcall(wrapTo, self, rooms[self]) end
         end)
+    end
+    -- (0.1.861) In the panel the rows are planned for both frames together.
+    if A.auraRoom and A.fitPer then
+        wraps[fr] = A.fitPer
+        applyWrap(fr)
+        return
     end
     local ui = UIParent:GetEffectiveScale()
     -- The distance from one icon to the next, measured off two that are
@@ -1203,31 +1315,42 @@ function alignSoon(fr)
     C_Timer.After(0.3, function() pcall(alignNow, fr) end)
 end
 
--- Buffs in the character panel: full size up to twelve, small beyond that
--- (back to full size at ten or fewer, so it doesn't flicker at the line).
-fitBuffs = function()
-    local fr = BuffFrame
-    local room = fr and rooms[fr]
-    if not room then return end -- not seated in the panel
-    local list = fr.auraFrames
-    if type(list) ~= "table" then return end
-    local n = 0
-    for _, b in ipairs(list) do if b:IsShown() then n = n + 1 end end
-    local small = A.buffSmall or false
-    if n > 12 then small = true elseif n <= 10 then small = false end
-    for _, b in ipairs(list) do
-        if b.__muiSmall ~= small then
-            b.__muiSmall = small
-            if b.__muiFix then b.__muiFix(b) end
-        end
+-- ── The plan put on the game's two frames ─────────────────────────────────
+-- Run at every change of your auras (the skin's refresh) and at a seating.
+local function fitFrame(fr, size, per)
+    if not fr then return end
+    -- A protected frame is left alone, as in wrapTo.
+    if fr.IsProtected and fr:IsProtected() then return end
+    local changed = FIT.Dress(fr, size)
+    if changed or wraps[fr] ~= per then
+        wraps[fr] = per
+        applyWrap(fr, true)
     end
-    if small == A.buffSmall and wraps[fr] then return end
-    A.buffSmall = small
-    -- Icons per row for that size (an icon and its gap are 35 to 30).
-    local size = small and SMALL_ICON or BLIZZ_ICON
-    wraps[fr] = math.max(3, math.floor((room + size * 5 / 30) / (size * 35 / 30)))
-    applyWrap(fr)
 end
+fitBuffs = function()
+    local room = A.auraRoom
+    if not room then return end -- not seated in the panel
+    local bf, df = BuffFrame, DebuffFrame
+    local c = bf and bf.AuraContainer
+    local pad = c and type(c.iconPadding) == "number" and c.iconPadding or 5
+    local nb, nd = FIT.Count(bf), FIT.Count(df)
+    local rows, size, per, fits = FIT.Pick(A.fitRows, nb, nd, room.w, room.h, pad)
+    local fresh = rows ~= A.fitRows or size ~= A.fitSize
+    A.fitRows, A.fitSize, A.fitPer = rows, size, per
+    fitFrame(bf, size, per)
+    fitFrame(df, size, per)
+    local tight = not fits
+    if MinimalUIDB and (fresh or tight ~= (A.fitTight or false)) then
+        A.fitTight = tight
+        local t = type(MinimalUIDB.auraroom) == "table" and MinimalUIDB.auraroom or {}
+        MinimalUIDB.auraroom = t
+        if #t >= 8 then table.remove(t, 1) end
+        t[#t + 1] = string.format("%s%s: room %.0f by %.0f, padding %s: %d rows of %d at %.1f, with %d buffs and %d debuffs%s",
+            tostring(ns.version), InCombatLockdown() and " in a fight" or "", room.w, room.h, tostring(pad),
+            rows, per, size, nb, nd, tight and "; NOT ALL HAVE A PLACE" or "")
+    end
+end
+-- ── end of the plan put on the game's two frames ──────────────────────────
 
 function A:SeatBlizzard()
     if not self.db or not self.db.attachBlizz or self.db.playerRows then return end
@@ -1237,7 +1360,13 @@ function A:SeatBlizzard()
     local slots = B and B.Slots and B:Slots()
     local char = B and B.charSlot
     for k in pairs(targets) do targets[k] = nil end -- (set again below, in the panel layout only)
+    local had = self.auraRoom
+    self.auraRoom = nil
     if char then
+        -- (0.1.861) The room the two frames share: FIT plans its rows.
+        local room = had or {}
+        room.w, room.h = char.auraX1 - char.auraX0, char.auraTop - char.auraBottom
+        self.auraRoom = room
         -- Character panel: to the right of the portrait, buffs from the top
         -- of the well, debuffs along its bottom. Each frame is pinned by the
         -- corner it fills from.
@@ -1271,6 +1400,7 @@ function A:SeatBlizzard()
                 C_Timer.After(1.5, function() pcall(alignNow, fr) end)
             end
         end
+        pcall(fitBuffs)
     elseif slots and (slots.left.x1 - slots.left.x0) >= 100 then
         -- Console layout: seated in the plate's left slot (between the chat
         -- panel and the side bar), buffs in the upper part, debuffs along
@@ -1312,6 +1442,13 @@ function A:SeatBlizzard()
                     seat(fr, v .. h, B.main, "TOPRIGHT", h == "RIGHT" and 0 or -blockW, y)
                 end
             end
+        end
+    end
+    -- Out of the panel: the buttons as the game has them again.
+    if had and not self.auraRoom then
+        self.fitRows, self.fitSize, self.fitPer = nil, nil, nil
+        for _, fr in ipairs({ BuffFrame, DebuffFrame }) do
+            if fr and FIT.Dress(fr, nil) and fr.UpdateGridLayout then pcall(fr.UpdateGridLayout, fr) end
         end
     end
 end

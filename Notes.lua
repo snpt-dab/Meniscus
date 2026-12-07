@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [861] = {
+        "Fixed: with two rows of buffs beside your portrait, a debuff stood half over the second row. Buffs and debuffs now share one grid there: buffs from the top, debuffs on the bottom row, rows closer together.",
+        "With more than twelve buffs, or more than six debuffs, the icons of both get smaller together so that everything keeps its own place (before, only the buffs did).",
+    },
     [859] = {
         "Fixed: with Disenchant waiting for an item, a left click on a piece of gear in the bags put it on instead of disenchanting it.",
     },
