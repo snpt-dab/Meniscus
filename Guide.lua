@@ -233,8 +233,11 @@ ns.GUIDE = {
         { "Bestiary",
           "The journal's second tab: every kind of creature you have met, by zone, with its level, health, what it can do, what it has dropped for you and what it says. A skull marks a confirmed boss. A star marks a rare. The dropdown beside the search box shows only the rares, the elites or the bosses.",
           icon = "micro_skull", cmd = "/men bestiary" },
+        { "Who you have talked to",
+          "The bestiary also keeps whoever you talk to: vendors, trainers, flight masters, innkeepers, quest givers. Choose Non-hostile beside its search box to list them. A page says where they stand: click the place to pin it on the map. A vendor's page lists what they sold; search a thing's name to find who sells it.",
+          icon = "micro_store", cmd = "/men bestiary" },
         { "How the bestiary learns",
-          "Only from what happens to you: targeting, fighting and looting. Inside a dungeon the game hides what a creature is, so a page there can stay bare until you have looted one." },
+          "Only from what happens to you: targeting, fighting, looting, and talking to someone. Inside a dungeon the game hides what a creature is, so a page there can stay bare until you have looted one." },
     } },
     { key = "alts", title = "Your characters", cards = {
         { "Roster",

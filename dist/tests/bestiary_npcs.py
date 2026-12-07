@@ -1,0 +1,531 @@
+"""Who you talk to, in the bestiary (Bestiary.lua, `B.NPC`: Talk, Title, Here, AddPlace, Pin, ReadStock, Stock, Sells;
+the "Non-hostile" choice of `B.SHOWS` / `B.Passes`; the page's "Where" and "Sells" rows).
+
+Asked for 2026-12-07: "can we also include NPCs in our bestiary?", then: "yes build it, but with "Non-hostile" or
+something similar ... i'm good with vendor stock as long as we don't start to bloat too much, and as long as we have a
+good location system for the NPC".
+
+Bestiary.lua is loaded whole against the stand-in of bestiary_meter.py, with a game added that has people to talk to
+(a unit "npc" and "questnpc", their tooltip lines, a place on a map, a merchant window, the map's one pin). Every
+window is opened by the game's own event.
+
+    PYTHONPATH=<folder with lupa> python dist/tests/bestiary_npcs.py [addon folder]
+"""
+import io, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+from lupa import lua51 as L
+ADDON = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..')
+REAL = os.path.join(HERE, '..', '..')
+MOCK = io.open(os.path.join(REAL, 'dist', 'tests', 'mock.lua'), encoding='utf-8').read()
+METER = io.open(os.path.join(REAL, 'dist', 'tests', 'bestiary_meter.py'), encoding='utf-8').read()
+i = METER.index("rt.execute(r'''") + len("rt.execute(r'''")
+SETUP = METER[i:METER.index("''')\nload = rt.eval")]
+SRC = io.open(os.path.join(ADDON, 'Bestiary.lua'), encoding='utf-8').read()
+
+rt = L.LuaRuntime(unpack_returned_tuples=True)
+rt.execute(MOCK)
+rt.execute(SETUP)
+rt.execute(r'''
+local A = { ["Elwynn"] = true }
+MinimalUIDB = { bestiaryRev = 9, bestiary = {
+    [1] = { n = "Wolf", z = A, lo = 5, hi = 6, k = 3, ag = 1 },
+    [2] = { n = "Goblin Trader", z = A, lo = 12, hi = 12, k = 1, ag = 0, cl = "elite" },
+    [3] = { n = "Old Greypaw", cl = "rare", z = A, lo = 9, hi = 9 },
+} }
+ns.BestiaryShared = { r = { [60] = { n = "Shared Smith", lo = 20, hi = 20, t = "Humanoid", ag = 1, z = { ["Far Zone"] = true } } } }
+-- the people of this game, by unit
+NPCS = {}
+PEOPLE = {
+    inn    = { id = 50, name = "Innkeeper Anna", level = 30, kind = "Humanoid", react = 5, can = false, title = "Innkeeper" },
+    smith  = { id = 51, name = "Smith Bo", level = 25, kind = "Humanoid", react = 5, can = false, title = "Weaponsmith" },
+    wing   = { id = 52, name = "Gryphon Master Cy", level = 55, kind = "Humanoid", react = 6, can = false, cl = "elite" },
+    bare   = { id = 53, name = "Dockhand", level = 10, kind = "Humanoid", react = 5, can = false },
+    goblin = { id = 2, name = "Goblin Trader", level = 12, kind = "Humanoid", react = 4, can = true, cl = "elite", title = "Trade Goods" },
+    turn   = { id = 54, name = "Turncoat", level = 14, kind = "Humanoid", react = 4, can = false },
+    pet    = { id = 55, name = "Repair Thing", level = 1, kind = "Mechanical", react = 5, can = false, pc = true },
+    grim   = { id = 56, name = "Grim One", level = 40, kind = "Undead", react = 3, can = false },
+    quest  = { id = 57, name = "Farmer Dee", level = 8, kind = "Humanoid", react = 5, can = false },
+    shared = { id = 60, name = "Shared Smith", level = 20, kind = "Humanoid", react = 5, can = false, title = "Blacksmith" },
+    bandit = { id = 58, name = "Roadside Bandit", level = 9, kind = "Humanoid", react = 4, can = true },
+    box    = { guid = "GameObject-0-1-2-3-900-0000AB", name = "Mailbox" },
+    you    = { guid = "Player-1-0001", name = "Tester" },
+    hid    = { guid = SECRET(1), name = "Hidden" },
+}
+local function who(u) return NPCS[u] end
+function UnitGUID(u)
+    local n = who(u)
+    if n then return n.guid or ("Creature-0-1-2-3-" .. n.id .. "-0000AB") end
+    if u == "player" then return "Player-1-0001" end
+end
+function UnitExists(u) return who(u) ~= nil end
+function UnitName(u) local n = who(u); if n then return n.name end if u == "player" then return "Tester" end end
+function UnitLevel(u) local n = who(u); if n then return n.level end if u == "player" then return 22 end end
+function UnitCreatureType(u) local n = who(u); return n and n.kind end
+function UnitCreatureFamily() return nil end
+function UnitClassification(u) local n = who(u); return n and (n.cl or "normal") end
+function UnitReaction(u) local n = who(u); return n and n.react end
+function UnitCanAttack(_, u) local n = who(u); return n and n.can == true end
+function UnitPlayerControlled(u) local n = who(u); return n and n.pc == true end
+function UnitHealthMax() return nil end
+function UnitPowerType() return nil end
+function UnitPowerMax() return nil end
+function UnitClass() return nil end
+LEVEL = "Level"
+TIPS = "title"   -- "title": name, title, level / "swapped": name, level, title / "odd": name, title, something else
+C_TooltipInfo.GetUnit = function(u)
+    local n = who(u)
+    if not n then return nil end
+    local lvl = "Level " .. tostring(n.level) .. " " .. tostring(n.kind)
+    local lines = { { leftText = n.name } }
+    if TIPS == "swapped" then lines[2] = { leftText = lvl }; lines[3] = { leftText = n.title or "x" }
+    elseif TIPS == "odd" then lines[2] = { leftText = n.title or "x" }; lines[3] = { leftText = "Stormwind" }
+    else
+        if n.title then lines[#lines + 1] = { leftText = n.title } end
+        lines[#lines + 1] = { leftText = lvl }
+    end
+    return { lines = lines }
+end
+-- where you stand
+SPOT = { m = 84, x = 0.4321, y = 0.6543, sub = "Trade District" }
+MAPS = { [84] = "Stormwind City", [37] = "Elwynn Forest", [99] = "Nowhere" }
+NOPIN, PIN, TRACKED, MAPOPEN, FIGHT, PINFAIL = {}, nil, nil, nil, false, false
+function GetSubZoneText() return SPOT.sub or "" end
+function GetRealZoneText() return SPOT.zone or "Stormwind City" end
+function GetZoneText() return SPOT.zone or "Stormwind City" end
+C_Map = {
+    GetBestMapForUnit = function() return SPOT.m end,
+    GetPlayerMapPosition = function(m)
+        if SPOT.none then return nil end
+        return { GetXY = function() return SPOT.x, SPOT.y end }
+    end,
+    GetMapInfo = function(m) return MAPS[m] and { name = MAPS[m] } or nil end,
+    CanSetUserWaypointOnMap = function(m) return not NOPIN[m] end,
+    SetUserWaypoint = function(pt) if PINFAIL then error("refused") end PIN = pt end,
+    HasUserWaypoint = function() return PIN ~= nil end,
+    ClearUserWaypoint = function() PIN = nil end,
+}
+UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { uiMapID = m, x = x, y = y } end }
+C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on) TRACKED = on end }
+function OpenWorldMap(m) MAPOPEN = m end
+function InCombatLockdown() return FIGHT end
+-- the merchant window
+SHOP, REPAIRS = {}, false
+function GetMerchantNumItems() return #SHOP end
+function GetMerchantItemID(i) return SHOP[i] and SHOP[i].id end
+function GetMerchantItemLink(i) return SHOP[i] and ("|cffffffff|Hitem:" .. SHOP[i].id .. "::::|h[x]|h|r") end
+C_MerchantFrame = { GetItemInfo = function(i)
+    local s = SHOP[i]
+    return s and { name = "x", price = s.price, numAvailable = s.avail or -1, hasExtendedCost = s.ext == true }
+end }
+function CanMerchantRepair() return REPAIRS end
+ITEMS = { [117] = "Tough Jerky", [159] = "Spring Water", [2512] = "Rough Arrow" }
+C_Item = {
+    GetItemInfo = function(id) if ITEMS[id] then return ITEMS[id], "[" .. ITEMS[id] .. "]" end end,
+    GetItemNameByID = function(id) return ITEMS[id] end,
+    GetItemIconByID = function(id) return 1000 + id end,
+    GetItemInfoInstant = function(id) return id, "x", "x", "", 1, 0 end,
+    RequestLoadItemDataByID = function(id) ASKEDFOR = (ASKEDFOR or 0) + 1 end,
+}
+Enum.PlayerInteractionType = { Gossip = 3, QuestGiver = 4, Merchant = 5, TaxiNode = 6, Trainer = 7, Banker = 8, Binder = 13,
+    Auctioneer = 21, StableMaster = 22, MailInfo = 17 }
+PRINTS = {}
+function ns:Print(msg) PRINTS[#PRINTS + 1] = msg end
+-- (as the addon's own: every value handed back, nothing when there is no function)
+local function pass(ok, ...) if ok then return ... end end
+ns.Call = function(fn, ...) if type(fn) ~= "function" then return end return pass(pcall(fn, ...)) end
+function words(p, k) local a, b, c = N.PlaceWords(p); return ({ a, b, c })[k] end
+''')
+load = rt.eval('function(src, name) local f, e = loadstring(src, name); if not f then error(e) end; return f end')
+rt.globals()['__chunk'] = load(SRC, 'Bestiary.lua')
+rt.execute('__chunk("Meniscus", ns)')
+rt.execute('B = ns.modules.Bestiary; B:OnInit({ enabled = true, collapsed = {} })')
+rt.execute(r'''
+N = B.NPC
+CHANGES = 0
+B.OnChange(function() CHANGES = CHANGES + 1 end)
+function rec(id) return MinimalUIDB.bestiary[id] end
+function talk(who, event, a1, unit)
+    NPCS = { [unit or "npc"] = PEOPLE[who] }
+    run(2)   -- (past the "same opening said twice" second)
+    fire(event, a1)
+end
+function tallied(what) return (MinimalUIDB.npctalk or {})[what] or 0 end
+function roles(id)
+    local out = {}
+    for k in pairs(rec(id) and rec(id).ro or {}) do out[#out + 1] = k end
+    table.sort(out)
+    return table.concat(out, ",")
+end
+function places(id)
+    local out = {}
+    for _, p in ipairs(rec(id) and rec(id).at or {}) do out[#out + 1] = p.m .. ":" .. p.x .. ":" .. p.y .. ":" .. tostring(p.s) end
+    return table.concat(out, " ")
+end
+setmetatable(B.db.collapsed, { __index = function() return false end })   -- (every zone's heading open)
+function list()   -- the list's rows as "name=value", each once, sorted; then the counts
+    local d, total, kills, found, folk = B.ListData()
+    local out, has = {}, {}
+    for _, row in ipairs(d) do
+        if row.kind ~= "header" then
+            local name = row.label:match("^(.-)%s%s") or row.label
+            local line = name .. "=" .. tostring(row.value)
+            if not has[line] then has[line] = true; out[#out + 1] = line end
+        end
+    end
+    table.sort(out)
+    return table.concat(out, ";"), total, found, folk
+end
+function traits(id)
+    local out = {}
+    for _, t in ipairs(B.Traits(id)) do out[#out + 1] = t.title .. "=" .. (t.tex:match("micro_([%w_]+)%.tga") or "?") end
+    return table.concat(out, ",")
+end
+function tint(id, title)
+    for _, t in ipairs(B.Traits(id)) do if t.title == title then return string.format("%.2f %.2f %.2f", t.c[1], t.c[2], t.c[3]) end end
+end
+function page(id)   -- the page's rows as "H:head" / "label=value"
+    local out = {}
+    for _, row in ipairs(B.Rows({}, id, true)) do
+        if row.kind == "header" then out[#out + 1] = "H:" .. row.text
+        else out[#out + 1] = tostring(row.label) .. "=" .. tostring(row.value) end
+    end
+    return table.concat(out, ";")
+end
+function row(id, label)
+    for _, r in ipairs(B.Rows({}, id, true)) do if r.kind ~= "header" and tostring(r.label):find(label, 1, true) then return r end end
+end
+function tipOf(r)
+    local out = {}
+    local tip = { SetText = function(_, t) out[#out + 1] = t end, AddLine = function(_, t) out[#out + 1] = t end,
+                  SetHyperlink = function(_, l) out[#out + 1] = l end, Show = function() end }
+    r.tooltip(tip)
+    return table.concat(out, "|")
+end
+function search(q, how)
+    B.SetShow(how or "all")
+    B.SetQuery(q)
+    return list()
+end
+''')
+
+n, fails = [0], []
+def check(what, ok, got=None):
+    n[0] += 1
+    if not ok:
+        fails.append(what)
+        print('FAIL ' + what + ('' if got is None else ' | got ' + repr(got)))
+ev = rt.eval
+ex = rt.execute
+
+# ── 1. Kept when you talk ────────────────────────────────────────────────────
+check('1a nobody is kept before a word is said', ev('rec(50)') is None and ev('N.frame ~= nil'))
+ex('talk("inn", "GOSSIP_SHOW")')
+r = 'rec(50)'
+check('1b a talk makes the record: name, level, kind', ev(r) is not None and ev(r + '.n') == 'Innkeeper Anna' and ev(r + '.lo') == 30
+      and ev(r + '.hi') == 30 and ev(r + '.t') == 'Humanoid', ev('rec(50) and rec(50).n'))
+check('1c marked as one you only talk to, and friendly', ev(r + '.np') is True and ev(r + '.ag') == 2, (ev(r + '.np'), ev(r + '.ag')))
+check('1d its role, its title', ev('roles(50)') == 'talk' and ev(r + '.sub') == 'Innkeeper', (ev('roles(50)'), ev(r + '.sub')))
+check('1e its zone and its place: map, spot in ten-thousandths, subzone', ev(r + '.z["Stormwind City"]') is True
+      and ev('places(50)') == '84:4321:6543:Trade District', ev('places(50)'))
+ex('before = CHANGES; talk("inn", "CONFIRM_BINDER")')
+check('1f0 a role learned is said as a change', ev('CHANGES - before') == 1, ev('CHANGES - before'))
+check('1f a second window adds a role, not a place', ev('roles(50)') == 'inn,talk' and ev('#rec(50).at') == 1, (ev('roles(50)'), ev('places(50)')))
+ex('talk("wing", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 6)')
+check('1g the interaction by its type alone', ev('roles(52)') == 'flight' and ev('rec(52).cl') == 'elite' and ev('rec(52).ag') == 2, ev('roles(52)'))
+ex('talk("bare", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 17)')
+check('1h a type that is no role keeps nothing', ev('rec(53)') is None)
+ex('talk("bare", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", SECRET(6))')
+check('1i a hidden type keeps nothing', ev('rec(53)') is None)
+ex('talk("box", "GOSSIP_SHOW")')
+check('1j an object is not kept, and that is counted', ev('tallied("not kept: not a creature (an object, a player)")') == 1,
+      ev('tallied("not kept: not a creature (an object, a player)")'))
+ex('NPCS = {}; run(2); fire("GOSSIP_SHOW")')
+check('1k nobody there: counted', ev('tallied("not kept: nobody there to read")') == 1)
+ex('talk("hid", "GOSSIP_SHOW")')
+check('1l which one it is, hidden: counted', ev('tallied("not kept: which one it is, hidden")') == 1)
+ex('talk("pet", "MERCHANT_SHOW")')
+check("1m a player's creature is not kept", ev('rec(55)') is None and ev('tallied("not kept: a player\'s creature")') == 1)
+ex('talk("bare", "GOSSIP_SHOW")')
+check('1n no title: none kept', ev('rec(53)') is not None and ev('rec(53).sub') is None and ev('tallied("title: none (the level\'s line comes second)")') >= 1)
+ex('TIPS = "odd"; talk("smith", "TRAINER_SHOW"); TIPS = "title"')
+check("1o a second line not followed by the level's is not taken for a title", ev('rec(51)') is not None and ev('rec(51).sub') is None, ev('rec(51) and rec(51).sub'))
+ex('TIPS = "swapped"; talk("smith", "TRAINER_SHOW"); TIPS = "title"')
+check('1p nor a line after the level', ev('rec(51).sub') is None)
+ex('talk("smith", "TRAINER_SHOW")')
+check('1q read at the next talk', ev('rec(51).sub') == 'Weaponsmith' and ev('roles(51)') == 'trainer')
+ex('talk("turn", "GOSSIP_SHOW")')
+check('1r neither friend nor foe, not attackable: neutral', ev('rec(54).ag') == 0 and ev('rec(54).np') is True, ev('rec(54).ag'))
+ex('talk("grim", "GOSSIP_SHOW")')
+check('1s unfriendly and not attackable: no disposition guessed', ev('rec(56)') is not None and ev('rec(56).ag') is None, ev('rec(56).ag'))
+# a creature already in the book
+ex('talk("goblin", "GOSSIP_SHOW")')
+check('1t a creature on file gains the role and stays a creature', ev('roles(2)') == 'talk' and ev('rec(2).np') is None and ev('rec(2).ag') == 0
+      and ev('rec(2).k') == 1 and ev('rec(2).sub') == 'Trade Goods', (ev('roles(2)'), ev('rec(2).np'), ev('rec(2).ag')))
+# one first talked to, then seen attackable
+ex('PEOPLE.turn.can = true; NPCS = { target = PEOPLE.turn }; fire("PLAYER_TARGET_CHANGED")')
+check('1u seen to be attackable later: a creature from then on', ev('rec(54).np') is None and ev('roles(54)') == 'talk', ev('rec(54).np'))
+# quests go by "questnpc"
+ex('NPCS = { npc = PEOPLE.inn, questnpc = PEOPLE.you }; run(2); fire("QUEST_DETAIL")')
+check('1v a quest from a thing of your own: nobody gains it', ev('roles(50)') == 'inn,talk', ev('roles(50)'))
+ex('NPCS = { npc = PEOPLE.inn, questnpc = PEOPLE.quest }; run(2); fire("QUEST_DETAIL")')
+check('1w a quest giver, read off the quest unit', ev('roles(57)') == 'quest' and ev('roles(50)') == 'inn,talk', ev('roles(57)'))
+for e in ('QUEST_GREETING', 'QUEST_PROGRESS', 'QUEST_COMPLETE'):
+    ex('rec(57).ro = {}; NPCS = { questnpc = PEOPLE.quest }; run(2); fire("%s")' % e)
+    check('1x ' + e + ' is a quest', ev('roles(57)') == 'quest', ev('roles(57)'))
+# said twice in one breath
+ex('MinimalUIDB.npctalk = {}; NPCS = { npc = PEOPLE.inn }; run(2); fire("TAXIMAP_OPENED"); fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 6)')
+check('1y the same opening said twice is kept once', ev('tallied("kept: flight")') == 1, ev('tallied("kept: flight")'))
+ex('fire("GOSSIP_SHOW")')
+check('1z another role in the same second is still kept', ev('tallied("kept: talk")') == 1)
+for e, role in (('BANKFRAME_OPENED', 'bank'), ('PET_STABLE_SHOW', 'stable'), ('AUCTION_HOUSE_SHOW', 'auction')):
+    ex('rec(53).ro = {}; talk("bare", "%s")' % e)
+    check('1A ' + e, ev('roles(53)') == role, ev('roles(53)'))
+for t, role in ((3, 'talk'), (4, None), (5, 'vendor'), (7, 'trainer'), (8, 'bank'), (13, 'inn'), (21, 'auction'), (22, 'stable')):
+    ex('rec(53).ro = {}; talk("bare", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", %d)' % t)
+    check('1B interaction %d' % t, ev('roles(53)') == (role or ''), ev('roles(53)'))
+
+# ── 2. Places ────────────────────────────────────────────────────────────────
+ex('SPOT.x, SPOT.y = 0.4421, 0.6443; talk("inn", "GOSSIP_SHOW")')
+check('2a a step away is the same place', ev('#rec(50).at') == 1 and ev('places(50)') == '84:4321:6543:Trade District', ev('places(50)'))
+ex('SPOT.x, SPOT.y = 0.4321, 0.6800; SPOT.sub = "Old Town"; talk("inn", "GOSSIP_SHOW")')
+check('2b well apart is a second place', ev('places(50)') == '84:4321:6543:Trade District 84:4321:6800:Old Town', ev('places(50)'))
+ex('SPOT.x = 0.4600; SPOT.y = 0.6543; talk("inn", "GOSSIP_SHOW")')
+check('2c apart on one axis only is still apart', ev('#rec(50).at') == 3, ev('places(50)'))
+ex('SPOT.m, SPOT.x, SPOT.y, SPOT.sub = 37, 0.4321, 0.6543, nil; talk("inn", "GOSSIP_SHOW")')
+check('2d another map: a new place; past three the oldest goes', ev('#rec(50).at') == 3
+      and ev('places(50)') == '84:4321:6800:Old Town 84:4600:6543:Old Town 37:4321:6543:nil', ev('places(50)'))
+ex('SPOT.sub = "Goldshire"; talk("inn", "GOSSIP_SHOW")')
+check('2e a subzone learned later is filled in', ev('rec(50).at[3].s') == 'Goldshire' and ev('#rec(50).at') == 3, ev('places(50)'))
+ex('before = CHANGES; talk("inn", "GOSSIP_SHOW")')
+check('2f nothing new: nothing is said to change', ev('CHANGES == before'), (ev('CHANGES'), ev('before')))
+ex('SPOT.none = true; rec(53).at = nil; talk("bare", "GOSSIP_SHOW"); SPOT.none = nil')
+check('2g no spot to read (a dungeon): kept without a place, and counted', ev('rec(53).at') is None and ev('roles(53)') != ''
+      and ev('tallied("place: no spot on that map (a dungeon)")') == 1, ev('MinimalUIDB.npctalk'))
+ex('SPOT.x, SPOT.y = 0, 0; talk("bare", "GOSSIP_SHOW")')
+check('2h a spot of nothing is not a place', ev('rec(53).at') is None)
+ex('SPOT.x, SPOT.y = SECRET(1), 0.5; talk("bare", "GOSSIP_SHOW")')
+check('2i a hidden spot is not a place', ev('rec(53).at') is None)
+ex('SPOT = { m = 84, x = 0.4321, y = 0.6543, sub = "Trade District" }')
+check('2j a place in words', ev('words({ m = 84, x = 4321, y = 6543, s = "Trade District" }, 1)') == 'Trade District'
+      and ev('words({ m = 84, x = 4321, y = 6543 }, 2)') == '43.2, 65.4'
+      and ev('words({ m = 84, x = 4321, y = 6543 }, 1)') == 'Stormwind City'
+      and ev('words({ m = 84, x = 4321, y = 6543, s = "Trade District" }, 3)') == 'Stormwind City'
+      and ev('words({ m = 5, x = 1, y = 1 }, 1)') == 'On the map' and ev('words({ m = 5, x = 1, y = 1 }, 3)') is None)
+
+# ── 3. A vendor's stock ──────────────────────────────────────────────────────
+ex('SHOP = { { id = 117, price = 25 }, { id = 159, price = 25, avail = 3 }, { id = 2512, price = 0, ext = true }, { id = 4000, price = 900, avail = 0, ext = true } }')
+ex('REPAIRS = true; talk("smith", "MERCHANT_SHOW")')
+check('3a one string: item, price, marks', ev('rec(51).vs') == '117:25;159:25:l;2512:0:x;4000:900:lx', ev('rec(51).vs'))
+check('3b vendor and repairs', ev('roles(51)') == 'repair,trainer,vendor', ev('roles(51)'))
+check('3c read back as a list', ev('#N.Sells(rec(51))') == 4 and ev('N.Sells(rec(51))[2].id') == 159 and ev('N.Sells(rec(51))[2].price') == 25
+      and ev('N.Sells(rec(51))[2].limited') is True and ev('N.Sells(rec(51))[2].other') is False
+      and ev('N.Sells(rec(51))[1].limited') is False and ev('N.Sells(rec(51))[3].other') is True and ev('N.Sells(rec(51))[4].limited') is True)
+check('3d not past the count, and when it was read', ev('rec(51).vn') is None and ev('type(rec(51).vt)') == 'number')
+ex('REPAIRS = false; talk("bare", "MERCHANT_SHOW")')
+check('3e no repairs where the window offers none', ev('roles(53)').find('repair') < 0 and 'vendor' in ev('roles(53)'), ev('roles(53)'))
+ex('before = CHANGES; talk("smith", "MERCHANT_SHOW")')
+check('3f the same stock again: no change said', ev('CHANGES == before'))
+ex('SHOP[1].price = nil; SHOP[5] = { id = 5000, price = 1 }; talk("smith", "MERCHANT_SHOW")')
+check('3g a reading with a price missing does not replace the one on file', ev('rec(51).vs') == '117:25;159:25:l;2512:0:x;4000:900:lx'
+      and ev('tallied("stock: a reading with holes, the one on file kept")') >= 1, ev('rec(51).vs'))
+ex('SHOP[1].price = 30; fire("MERCHANT_UPDATE")')
+check('3h the window says its stock again: not read in the same breath', ev('rec(51).vs') == '117:25;159:25:l;2512:0:x;4000:900:lx')
+ex('before = CHANGES; reads = tallied("stock: read whole"); fire("MERCHANT_UPDATE"); fire("MERCHANT_UPDATE"); run(0.5)')
+check('3i read a moment later, whole, once', ev('rec(51).vs') == '117:30;159:25:l;2512:0:x;4000:900:lx;5000:1' and ev('CHANGES - before') == 1,
+      (ev('rec(51).vs'), ev('CHANGES - before')))
+check('3i1 three sayings in a breath are one reading', ev('tallied("stock: read whole") - reads') == 1, ev('tallied("stock: read whole") - reads'))
+ex('SHOP[5].price = 2; fire("MERCHANT_UPDATE"); run(0.5)')
+check('3i2 and a later saying is read again', ev('rec(51).vs') == '117:30;159:25:l;2512:0:x;4000:900:lx;5000:2', ev('rec(51).vs'))
+ex('SHOP[1].price = 31; NPCS = { npc = PEOPLE.inn }; fire("MERCHANT_UPDATE"); run(0.5)')
+check("3j not while another is the one talked to", ev('rec(51).vs').startswith('117:30;') and ev('rec(50).vs') is None, ev('rec(51).vs'))
+ex('NPCS = { npc = PEOPLE.smith }; fire("MERCHANT_CLOSED"); fire("MERCHANT_UPDATE"); run(0.5)')
+check('3k nor after the window has closed', ev('rec(51).vs').startswith('117:30;'), ev('rec(51).vs'))
+ex('rec(53).vs = nil; SHOP = { { id = 117 }, { id = 159, price = 5 } }; talk("bare", "MERCHANT_SHOW")')
+check('3l with nothing on file a reading with holes is better than none', ev('rec(53).vs') == '117:0;159:5', ev('rec(53).vs'))
+ex('SHOP = {}; for i = 1, 100 do SHOP[i] = { id = 7000 + i, price = i } end; talk("bare", "MERCHANT_SHOW")')
+check('3m eighty at most, and the count of all', ev('#N.Sells(rec(53))') == 80 and ev('rec(53).vn') == 100 and ev('N.Sells(rec(53))[80].id') == 7080,
+      (ev('#N.Sells(rec(53))'), ev('rec(53).vn')))
+check('3n the string stays small', ev('#rec(53).vs') < 1000, ev('#rec(53).vs'))
+ex('SHOP = {}; before = rec(53).vs; talk("bare", "MERCHANT_SHOW")')
+check('3o an empty window leaves the file', ev('rec(53).vs == before') and ev('tallied("stock: nothing could be read")') >= 1)
+ex('local keep = GetMerchantItemID; GetMerchantItemID = nil; SHOP = { { id = 117, price = 25 } }; talk("bare", "MERCHANT_SHOW"); GetMerchantItemID = keep')
+check("3p the thing's number from its link where the game has no call for it", ev('rec(53).vs') == '117:25', ev('rec(53).vs'))
+ex('''local keep = C_MerchantFrame; C_MerchantFrame = nil
+GetMerchantItemInfo = function(i) local s = SHOP[i]; return "x", 1, s.price, 1, s.avail or -1, true, true, s.ext == true end
+SHOP = { { id = 117, price = 25, avail = 2 }, { id = 159, price = 7, ext = true } }; talk("bare", "MERCHANT_SHOW"); C_MerchantFrame = keep; GetMerchantItemInfo = nil''')
+check('3q the older call, in its order', ev('rec(53).vs') == '117:25:l;159:7:x', ev('rec(53).vs'))
+ex('SHOP = { { id = 117, price = SECRET(5) } }; rec(53).vs = nil; talk("bare", "MERCHANT_SHOW")')
+check('3r a hidden price is no price', ev('rec(53).vs') == '117:0', ev('rec(53).vs'))
+check('3s junk on file reads as nothing', ev('#N.Sells({ vs = "abc;12;:5;7:x" })') == 0 and ev('#N.Sells({})') == 0 and ev('#N.Sells(nil)') == 0)
+check('3t how long ago, in words', ev('N.Ago(time())') == 'As it was when you looked today.'
+      and ev('N.Ago(time() - 86400 * 1.5)') == 'As it was when you last looked, 1 day ago.'
+      and ev('N.Ago(time() - 86400 * 3.2)') == 'As it was when you last looked, 3 days ago.' and ev('N.Ago(nil)') == 'As it was when you last looked.')
+
+# ── 4. The list and its choice ───────────────────────────────────────────────
+ex('SHOP = { { id = 117, price = 25 }, { id = 159, price = 25, avail = 3 }, { id = 2512, price = 3 } }; talk("bare", "MERCHANT_SHOW")')
+ex('SHOP = { { id = 117, price = 25 } }; talk("goblin", "MERCHANT_SHOW")')
+check('4a five choices, the last "Non-hostile"', ev('#B.SHOWS') == 5 and ev('B.SHOWS[5].key') == 'nonhostile' and ev('B.SHOWS[5].label') == 'Non-hostile'
+      and ev('B.SHOWS[1].label') == 'All creatures')
+ex('B.SetShow("all"); B.SetQuery("")')
+names, total, found, folk = ev('list()')
+check('4b all creatures: creatures only, one who also sells among them', names == 'Goblin Trader=12;Old Greypaw=9;Shared Smith=20;Turncoat=14;Wolf=5-6', names)
+check('4c one you only talk to is not counted a kind of creature', total == 5 and found is None, (total, found))
+check('4d the non-hostile are counted apart', folk == 8, folk)
+ex('B.SetShow("nonhostile")')
+names, total, found, folk = ev('list()')
+check('4e non-hostile: whoever you have talked to, each with what it is', names ==
+      'Dockhand=Vendor;Farmer Dee=Quests;Goblin Trader=Vendor;Grim One=40;Gryphon Master Cy=Flight master;Innkeeper Anna=Innkeeper;Smith Bo=Trainer;Turncoat=14',
+      names)
+check('4f and how many', found == 8 and folk == 8, (found, folk))
+for how, want in (('rare', 'Old Greypaw=9'), ('elite', 'Goblin Trader=12'), ('boss', '')):
+    ex('B.SetShow("%s")' % how)
+    check('4g %s: none you only talk to, whatever their rank' % how, ev('(list())') == want, ev('(list())'))
+check('4h Passes, asked by name', ev('B.Passes({ n = "X", np = true }, "nonhostile")') and ev('B.Passes({ n = "X", ro = { vendor = true } }, "nonhostile")')
+      and not ev('B.Passes({ n = "X" }, "nonhostile")') and not ev('B.Passes({ n = "X", ro = {} }, "nonhostile")')
+      and not ev('B.Passes({ n = "X", np = true }, "all")') and ev('B.Passes({ n = "X", np = true }, "all", true)')
+      and not ev('B.Passes({ n = "X", np = true, cl = "elite" }, "elite", true)') and ev('B.Passes({ n = "X", ro = { vendor = true }, cl = "elite" }, "elite")'))
+check('4i a search under all creatures finds who sells a thing', ev('(search("arrow"))') == 'Dockhand=Vendor;Smith Bo=Trainer', ev('(search("arrow"))'))
+check('4j and by title, by subzone, by role', ev('(search("weaponsmith"))') == 'Smith Bo=Trainer' and ev('(search("old town"))') == 'Innkeeper Anna=Innkeeper'
+      and ev('(search("flight"))') == 'Gryphon Master Cy=Flight master;Innkeeper Anna=Innkeeper', (ev('(search("weaponsmith"))'), ev('(search("old town"))'), ev('(search("flight"))')))
+check('4k "friendly" and "npc" are words to search by', 'Innkeeper Anna' in ev('(search("friendly"))') and 'Wolf' not in ev('(search("friendly"))')
+      and 'Dockhand' in ev('(search("npc"))') and 'Wolf' not in ev('(search("npc"))'), ev('(search("npc"))'))
+check('4l a search under non-hostile stays among them', ev('(search("wolf", "nonhostile"))') == '' and ev('(search("jerky", "nonhostile"))') == 'Dockhand=Vendor;Goblin Trader=Vendor;Smith Bo=Trainer',
+      ev('(search("jerky", "nonhostile"))'))
+ex('ITEMS[2512] = nil')
+ex('SHOP = { { id = 8000, price = 2 } }; talk("quest", "MERCHANT_SHOW")')
+a = ev('(search("lantern"))')
+ex('ITEMS[8000] = "Brass Lantern"')
+check('4m a thing the game names later is found then, with no change said', a == '' and ev('(search("lantern"))') == 'Farmer Dee=Vendor', (a, ev('(search("lantern"))')))
+ex('ITEMS[2512] = "Rough Arrow"')
+# the words under the title
+ex('B.SetShow("all"); B.SetQuery("")')
+check('4n the line under the title, all creatures', ev('B.Subtitle(5, 4, nil, 9)') == '5 kinds of creature known   ·   4 killed by you'
+      and ev('B.Subtitle(0, 0, nil, 0)') == 'Nothing met yet' and ev('B.Subtitle(5, 4, 2, 9)') == '2 of 5 kinds of creature shown')
+ex('B.SetShow("nonhostile")')
+check('4o and non-hostile', ev('B.Subtitle(5, 4, 9, 9)') == '9 non-hostile on file   ·   kept as you talk to them'
+      and ev('B.Subtitle(5, 4, 0, 0)') == 'Nobody talked to yet', ev('B.Subtitle(5, 4, 9, 9)'))
+check('4p an empty list says how they get there', 'Talk to a vendor' in ev('B.EmptyWords(0)'), ev('B.EmptyWords(0)'))
+ex('B.SetQuery("zzz")')
+check('4q with a search', ev('B.Subtitle(5, 4, 0, 9)') == '0 of 9 non-hostile match' and ev('B.EmptyWords(0)') == 'Nothing in the book matches that.')
+ex('B.SetShow("all")')
+check('4r all creatures, searched', ev('B.Subtitle(5, 4, 1, 9)') == '1 of 5 kinds of creature match')
+ex('B.SetQuery("")')
+check('4s all creatures, empty', ev('B.EmptyWords(nil)') == 'Nothing met yet. Target or point at a creature.')
+
+# ── 5. The page ──────────────────────────────────────────────────────────────
+check('5a marks: friendly, then what it is; "Talks" only where nothing else', ev('traits(50)') == 'Friendly=character,Innkeeper=hearth,Flight master=flight',
+      ev('traits(50)'))
+check('5b one who only talks', ev('traits(56)') == 'Talks=chat', ev('traits(56)'))
+check('5c a creature that sells keeps its own marks', ev('traits(2)').startswith('Neutral=stat_melee,Vendor=store') and 'Elite' in ev('traits(2)'), ev('traits(2)'))
+check('5d every role its own emblem, and each a file', ev('#N.ROLES') == 10 and all(
+      os.path.exists(os.path.join(ADDON, 'Media', ev('N.ROLES[%d][3]' % k))) for k in range(1, 11))
+      and len(set(ev('N.ROLES[%d][3]' % k) for k in range(1, 11))) == 10)
+check("5e a quest giver's mark is gold, the others one pale blue", ev('tint(57, "Quests")') == '0.95 0.80 0.35' and ev('tint(50, "Innkeeper")') == '0.62 0.84 0.92'
+      and ev('tint(50, "Friendly")') == '0.45 0.85 0.50', (ev('tint(57, "Quests")'), ev('tint(50, "Innkeeper")')))
+check('5f neutral, of one that can not be attacked', ev('B.Traits(54)[1].text') == 'Leaves you alone unless you attack it.')
+ex('rec(54).np = true; B.SetQuery("")')
+check('5f1 and of one that can not be', ev('B.Traits(54)[1].text') == 'Neither friend nor foe to you.' and ev('B.Traits(54)[1].title') == 'Neutral')
+ex('for id in pairs(MinimalUIDB.bestiary) do N.open[id] = nil end')
+p = ev('page(50)')
+check('5g no kills row for one you only talk to', 'Kills=' not in p and 'H:About' in p, p)
+check('5h a creature that sells still has its kills', 'Kills=1' in ev('page(2)'), ev('page(2)'))
+check('5i where: newest first, subzone and spot', 'H:Where;Goldshire=43.2, 65.4;Old Town=46.0, 65.4;Old Town=43.2, 68.0' in p, p)
+check('5j where comes before the zones', p.index('H:Where') < p.index('H:Found in'), p)
+t = ev('tipOf(row(50, "Goldshire"))')
+check("5k a place's tooltip: the map, the spot, what a click does", t.startswith('Goldshire|Elwynn Forest|43.2, 65.4|') and 'Click to pin this place' in t
+      and 'takes the place of a map pin of your own' in t, t)
+# the pin
+ex('PRINTS = {}; row(50, "Goldshire").onClick()')
+check('5l a click pins the place', ev('PIN ~= nil') and ev('PIN.uiMapID') == 37 and abs(ev('PIN.x') - 0.4321) < 1e-9 and abs(ev('PIN.y') - 0.6543) < 1e-9,
+      ev('PIN and PIN.uiMapID'))
+check('5m followed, and the map opened on that map', ev('TRACKED') is True and ev('MAPOPEN') == 37, (ev('TRACKED'), ev('MAPOPEN')))
+check('5n said in words', ev('#PRINTS') == 1 and ev('PRINTS[1]') == 'Innkeeper Anna is pinned on the map: Goldshire, Elwynn Forest (43.2, 65.4).', ev('PRINTS[1]'))
+check('5o the row says it is pinned, the others not', ev('row(50, "Goldshire").value') == '43.2, 65.4   pinned' and ev('page(50)').count('pinned') == 1, ev('page(50)'))
+check('5p and its tooltip offers to take it away', 'Click to take the pin off the map.' in ev('tipOf(row(50, "Goldshire"))'))
+ex('MAPOPEN = nil; row(50, "Goldshire").onClick()')
+check('5q a second click takes the pin away, and opens nothing', ev('PIN') is None and ev('MAPOPEN') is None and ev('page(50)').count('pinned') == 0)
+ex('row(50, "Goldshire").onClick(); PIN = nil')
+check('5r a pin taken away on the map itself is no longer said to be there', ev('page(50)').count('pinned') == 0, ev('page(50)'))
+ex('row(50, "Goldshire").onClick()')
+check('5s and the next click sets it again', ev('PIN ~= nil') and ev('page(50)').count('pinned') == 1)
+ex('local rows = B.Rows({}, 50, true); for _, r in ipairs(rows) do if r.label == "Old Town" and r.value == "46.0, 65.4" then r.onClick() end end')
+check('5t a click on another place moves the pin there', ev('PIN.uiMapID') == 84 and abs(ev('PIN.x') - 0.46) < 1e-9 and ev('page(50)').count('pinned') == 1
+      and ev('row(50, "Goldshire").value') == '43.2, 65.4', ev('page(50)'))
+ex('PIN, MAPOPEN, FIGHT, PRINTS = nil, nil, true, {}; row(50, "Goldshire").onClick(); FIGHT = false')
+check('5u in a fight: pinned, the map left shut, and said', ev('PIN ~= nil') and ev('MAPOPEN') is None and ev('PRINTS[1]').endswith('Open the map to see it.'), ev('PRINTS[1]'))
+ex('PIN, MAPOPEN, PRINTS, NOPIN[37] = nil, nil, {}, true; N.pinned = nil; row(50, "Goldshire").onClick(); NOPIN[37] = nil')
+check('5v a map that takes no pin: none set, the spot said', ev('PIN') is None and ev('MAPOPEN') is None and 'takes no pin on that map (Elwynn Forest)' in ev('PRINTS[1]')
+      and '43.2, 65.4' in ev('PRINTS[1]'), ev('PRINTS[1]'))
+ex('PRINTS, PINFAIL = {}, true; row(50, "Goldshire").onClick(); PINFAIL = false')
+check('5w a pin the game refuses: said, nothing claimed', ev('PIN') is None and ev('N.pinned') is None and 'could not be set' in ev('PRINTS[1]')
+      and ev('page(50)').count('pinned') == 0, ev('PRINTS[1]'))
+ex('local keep = C_Map.SetUserWaypoint; C_Map.SetUserWaypoint = nil; PRINTS = {}; row(50, "Goldshire").onClick(); C_Map.SetUserWaypoint = keep')
+check('5x a game with no pin: said', ev('PRINTS[1]') == 'This game has no map pin to set.')
+ex('local keep = OpenWorldMap; OpenWorldMap = nil; PRINTS = {}; row(50, "Goldshire").onClick(); OpenWorldMap = keep')
+check('5y no way to open the map: pinned, and told to open it', ev('PIN ~= nil') and ev('PRINTS[1]').endswith('Open the map to see it.'))
+check('5z the last eight pins are on record, in words', ev('#MinimalUIDB.npcpin') == 8 and 'pin set on map 37 at 43.2, 65.4; followed; the map not opened' == ev('MinimalUIDB.npcpin[8]'),
+      ev('MinimalUIDB.npcpin[8]'))
+check('5A the record of a pin in a fight', any('in a fight, the map left shut' in ev('MinimalUIDB.npcpin[%d]' % k) for k in range(1, 9)))
+# what it sells
+p = ev('page(53)')
+check('5B sells: a heading with the count, a row a thing with its price', 'H:Sells   (3);[Tough Jerky]=25c;[Spring Water]=|cff9a9aa5limited|r   25c;[Rough Arrow]=3c' in p, p)
+check('5C sells comes after where', p.index('H:Where') < p.index('H:Sells'), p)
+t = ev('tipOf(row(53, "Spring Water"))')
+check("5D a thing's tooltip: the thing, limited supply, when it was read", t.startswith('item:159|') and 'In limited supply' in t and 'As it was when you looked today.' in t, t)
+check('5E a thing not limited does not say so', 'limited' not in ev('tipOf(row(53, "Tough Jerky"))'))
+ex('rec(53).vs = "117:25;2512:0:x"')
+check('5F paid for with something else', '[Rough Arrow]=other cost' in ev('page(53)') and 'other than coin' in ev('tipOf(row(53, "Rough Arrow"))'), ev('page(53)'))
+ex('ITEMS[2512] = nil; ASKEDFOR = 0')
+check('5G a thing the game has not named yet: dots, and asked for', '|cff6e6e78...|r=other cost' in ev('page(53)') and ev('ASKEDFOR') == 1, (ev('page(53)'), ev('ASKEDFOR')))
+ex('ITEMS[2512] = "Rough Arrow"')
+ex('local t = {}; for i = 1, 14 do t[i] = (7000 + i) .. ":" .. i end; rec(53).vs = table.concat(t, ";")')
+p = ev('page(53)')
+check('5H fourteen things: all shown, nothing to open', p.count('c;') + p.count('c') >= 14 and ' more=' not in p and '=14c' in p, p)
+ex('local t = {}; for i = 1, 20 do t[i] = (7000 + i) .. ":" .. i end; rec(53).vs = table.concat(t, ";")')
+p = ev('page(53)')
+check('5I twenty: the first twelve and a row that opens the rest', '=12c' in p and '=13c' not in p and '8 more=' in p and ev('row(53, "8 more").folded') is True, p)
+ex('before = CHANGES; row(53, "8 more").onClick()')
+p = ev('page(53)')
+check('5J opened: all twenty, a row to shut it, the page drawn again', '=20c' in p and 'Show only the first 12=' in p and ev('CHANGES - before') == 1, p)
+ex('row(53, "Show only the first 12").onClick()')
+check('5K shut again', '=13c' not in ev('page(53)'))
+ex('rec(53).vn = 100; N.open[53] = true')
+check('5L more than are kept: said, with the heading counting all', 'H:Sells   (100)' in ev('page(53)') and 'The first 20 of 100 are kept=' in ev('page(53)'), ev('page(53)'))
+ex('N.open[53] = nil')
+check('5M not said while shut', 'are kept' not in ev('page(53)'))
+ex('rec(53).vn = nil')
+check('5N nothing sold, no heading', 'H:Sells' not in ev('page(50)') and 'H:Sells' not in ev('page(1)') and 'H:Where' not in ev('page(1)'))
+check("5O the line under a page's name: title, level, kind", ev('B.PageLine(50, B.view(50))') == 'Innkeeper   ·   Level 30   ·   Humanoid', ev('B.PageLine(50, B.view(50))'))
+check('5P with a rank', ev('B.PageLine(52, B.view(52))') == 'Level 55   ·   Elite   ·   Humanoid', ev('B.PageLine(52, B.view(52))'))
+check('5Q one you only talk to is never "met in a dungeon"', ev('B.PageLine(9, { np = true, n = "X" })') == ''
+      and ev('B.PageLine(9, { n = "X" })') == 'met in a dungeon' and ev('B.PageLine(-9, { n = "X" })') == 'known by name: loot one to learn more')
+
+# ── 6. Yours alone ───────────────────────────────────────────────────────────
+ex('SHOP = { { id = 117, price = 25 } }; talk("shared", "MERCHANT_SHOW")')
+v = 'B.view(60)'
+check("6a with other players' knowledge of it: yours is still there", ev(v + '.shared') is True and ev(v + '.sub') == 'Blacksmith' and ev(v + '.vs') == '117:25'
+      and ev(v + '.ro.vendor') is True and ev('#' + v + '.at') == 1 and ev(v + '.np') is True and type(ev(v + '.vt')) in (int, float),
+      (ev(v + '.sub'), ev(v + '.vs')))
+check('6b and theirs', ev(v + '.z["Far Zone"]') is True and ev(v + '.ag') == 2)
+ex('rec(2).ag = 2; ns.commands.bestiary("export")')
+out = 'MinimalUIDB.bestiaryOut.r'
+check('6c one you only talk to is not set down for sharing', ev(out + '[50]') is None and ev(out + '[53]') is None and ev(out + '[60]') is None and ev(out + '[1]') is not None)
+check('6d a creature that sells goes out as a creature alone', ev(out + '[2]') is not None and ev(out + '[2].n') == 'Goblin Trader' and all(
+      ev(out + '[2].' + k) is None for k in ('ro', 'sub', 'at', 'vs', 'vn', 'vt', 'np', 'k')), [k for k in ('ro', 'sub', 'at', 'vs', 'vn', 'vt', 'np', 'k') if ev(out + '[2].' + k) is not None])
+check('6e "friendly to you" does not go out; hostile and neutral do', ev(out + '[2].ag') is None and ev(out + '[1].ag') == 1 and ev('rec(2).ag') == 2)
+check('6f your record keeps everything', ev('rec(2).ro.vendor') is True and ev('rec(2).vs') == '117:25')
+check('6g the counts are words with numbers, no names of anyone', all(isinstance(k, str) and isinstance(val, (int, float)) and not any(
+      nm in k for nm in ('Anna', 'Smith Bo', 'Dee')) for k, val in ev('MinimalUIDB.npctalk').items()))
+check('6h nothing failed at start-up', ev('MinimalUIDB.npcfail') is None)
+
+# ── 7. One that can be attacked, talked to before it was ever looked at ──────
+ex('SPOT = { m = 84, x = 0.43216, y = 0.65434, sub = "Trade District" }; talk("bandit", "GOSSIP_SHOW")')
+check('7a a creature from the start: not marked as one you only talk to', ev('rec(58)') is not None and ev('rec(58).np') is None and ev('roles(58)') == 'talk', ev('rec(58) and rec(58).np'))
+check('7b and its disposition left to what is read of a creature', ev('rec(58).ag') is None, ev('rec(58).ag'))
+check('7c the spot is rounded to the nearest ten-thousandth', ev('places(58)') == '84:4322:6543:Trade District', ev('places(58)'))
+ex('B.SetShow("all"); B.SetQuery("")')
+check('7d it is in the list of creatures, and among the non-hostile too', 'Roadside Bandit=9' in ev('(list())') and 'Roadside Bandit=9' in ev('(search("", "nonhostile"))'))
+ex('B.SetShow("all")')
+
+print('%d checks, %d failed' % (n[0], len(fails)))
+sys.exit(1 if fails else 0)

@@ -503,6 +503,14 @@ def icons():
     hole = Icon().dot(12, 14.4, 1.7).line([(12, 14.4), (12, 17.4)], w=1.5)
     I['bound'] = (Icon().box(5.6, 10.6, 18.4, 20.6, rad=2.2, fill=True).minus(hole)
                   .line([(8.4, 11.0), (8.4, 8.2)] + arc_points(12, 8.2, 3.6, 180, 0) + [(15.6, 8.2), (15.6, 11.0)], w=2.4))
+    # A wing: a flight master, among the marks of who you can talk to in
+    # the bestiary (0.1.875). Solid, raised, three feathers on its lower
+    # edge: it is drawn at 13 pixels.
+    wing = [(4.4, 15.2), (5.4, 10.2), (9.2, 6.6), (14.4, 5.0), (20.0, 4.8), (18.0, 8.2), (19.4, 8.6),
+            (16.2, 11.8), (17.4, 12.4), (13.4, 15.4), (14.2, 16.2), (9.4, 18.6), (6.0, 18.4)]
+    I['flight'] = Icon().poly(wing).line(wing, w=1.0, close=True)
+    # Two coins, one in front of the other: an auctioneer.
+    I['coins'] = Icon().dot(15.0, 9.2, 5.0).dot(9.4, 14.6, 5.4).minus(Icon().ring(9.4, 14.6, 6.2, w=1.5))
     return I
 
 

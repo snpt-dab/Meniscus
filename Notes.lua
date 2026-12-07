@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [875] = {
+        "Bestiary: whoever you talk to is kept now too: vendors, trainers, flight masters, innkeepers, bankers, quest givers. Choose Non-hostile in the dropdown beside the search box to see them, by zone. Nobody is there until you have talked to them once on this version.",
+        "Bestiary: such a page says where they stand, by subzone and map coordinates. Click the place to pin it on the map and open the map there; click it again to take the pin away. It takes the place of a map pin of your own.",
+        "Bestiary: a vendor's page lists what they had for sale when you last looked, with prices. The search finds them by it: type a thing's name to see who sells it.",
+    },
     [874] = {
         "Pet tab: a pet has no attributes on this game, so its card no longer shows five empty tiles and an empty graph. The resistances start the card, and under them: the pet's mood and what that does to its damage, training points, loyalty, what it eats, its health and power, crit and dodge.",
         "Pet tab: the pet should now stand on its shadow, whatever its shape (it floated above it), and the mouse wheel brings it nearer without lifting it. Not yet seen: a screenshot if it floats or sinks, please.",

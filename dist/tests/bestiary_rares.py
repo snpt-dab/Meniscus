@@ -116,7 +116,7 @@ if not ev('B.SetShow ~= nil'):
     check('4 there is a filter', False)
     print('%d checks, %d failed' % (n[0], len(fails)))
     sys.exit(1)
-check('4a four choices, each with its words', ev('#B.SHOWS') == 4 and ev('B.SHOWS[1].key') == 'all' and ev('B.SHOWS[2].label') == 'Rares')
+check('4a the rank choices, each with its words (a fifth, "Non-hostile", since 0.1.875)', ev('#B.SHOWS') == 5 and ev('B.SHOWS[1].key') == 'all' and ev('B.SHOWS[2].label') == 'Rares')
 check('4b it starts on everything', ev('B.Show()') == 'all')
 rt.execute('B.SetShow("rare")')
 r = ev('rows()')

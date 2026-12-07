@@ -140,6 +140,9 @@ local function view(id)
     v.lo = (own.lo and sh.lo) and math.min(own.lo, sh.lo) or own.lo or sh.lo
     v.hi = (own.hi and sh.hi) and math.max(own.hi, sh.hi) or own.hi or sh.hi
     if not v.hi then v.lo = nil end
+    -- (0.1.875: who it is to talk to, where it stands and what it sells are
+    -- yours alone: nothing of it is shared, so nothing of it is merged.)
+    v.ro, v.sub, v.at, v.vs, v.vn, v.vt, v.np = own.ro, own.sub, own.at, own.vs, own.vn, own.vt, own.np
     for _, key in ipairs({ "mana", "uc", "tame", "sk", "xp", "xl" }) do
         if own[key] ~= nil then v[key] = own[key] else v[key] = sh[key] end
     end
@@ -208,6 +211,10 @@ local function copy(t)
     for k, v in pairs(t) do c[k] = type(v) == "table" and copy(v) or v end
     return c
 end
+-- (What never leaves this machine: your kills and deaths, and since 0.1.875
+-- everything kept of who you talk to.)
+local OWN_ONLY = { k = true, kd = true, d = true, ro = true, sub = true, at = true, vs = true, vn = true, vt = true, np = true }
+B.OWN_ONLY = OWN_ONLY
 local function export()
     local all = MinimalUIDB and MinimalUIDB.bestiary
     if not all or not next(all) then return ns:Print("Nothing in the bestiary to share yet.") end
@@ -220,11 +227,12 @@ local function export()
     local out, snap, n = {}, {}, 0
     for id, r in pairs(all) do
         -- (not one known by its name alone: its number here is made up)
-        if r.n and id > 0 then
+        if r.n and id > 0 and not r.np then
             local c = {}
             for k, v in pairs(r) do
-                if k ~= "k" and k ~= "kd" and k ~= "d" then c[k] = type(v) == "table" and copy(v) or v end
+                if not OWN_ONLY[k] then c[k] = type(v) == "table" and copy(v) or v end
             end
+            if c.ag == 2 then c.ag = nil end -- (friendly to YOU: another reader may be of the other side)
             out[id] = c
             n = n + 1
             if r.ln or r.lk or r.l then snap[id] = { ln = r.ln, lk = r.lk, l = r.l and copy(r.l) or nil } end
@@ -472,6 +480,9 @@ local function observe(unit)
     local r = MinimalUIDB and MinimalUIDB.bestiary and MinimalUIDB.bestiary[id]
     if not r then r = record(id, true); new = true; nameIndex = nil end
     if not r then return end
+    -- (0.1.875: one first put in the book by talking to it, and now seen to
+    -- be attackable: a creature like any other from here on.)
+    if r.np then r.np = nil; new = true end
     local lvl = call(UnitLevel, unit)
     local okLvl = plain(lvl) and lvl > 0
     -- (The level of the one you last had targeted, kept for its death:
@@ -1666,6 +1677,390 @@ function B.Recap(events)
     end
 end
 
+-- ── Who you can talk to (0.1.875) ────────────────────────────────────────
+-- Asked for: "can we also include NPCs in our bestiary?", and then: "yes
+-- build it, but with "Non-hostile" or something similar. "People" may be
+-- too exclusive of friendlies that may not be "people". also, i'm good with
+-- vendor stock as long as we don't start to bloat too much, and as long as
+-- we have a good location system for the NPC".
+--
+-- The book kept only what can be attacked (observe). Whoever you TALK to is
+-- kept now too, in the same table under the same creature number, at the
+-- moment one of its windows opens: what it is to you (its roles: r.ro), the
+-- line under its name (r.sub), where you stood (r.at: three places at
+-- most, each a map, a spot on it in ten-thousandths and the subzone) and,
+-- of a vendor, what it had to sell (r.vs: ONE string, "item:price[:lx]"
+-- joined by ";", eighty things at most, no names: those are asked of the
+-- game when shown). r.np marks one made by talking that was never seen to
+-- be attackable; r.ag == 2 is "friendly". Nothing is kept of anyone merely
+-- pointed at: a town walked through would fill the book.
+--
+-- None of it is shared (view, export). Counts of what happened are in
+-- MinimalUIDB.npctalk, the last eight map pins in MinimalUIDB.npcpin.
+local NPC = {}
+B.NPC = NPC
+-- (key, what it is called, its emblem, what the emblem's tooltip says; in
+-- the order they are told, the most telling first)
+NPC.ROLES = {
+    { "inn", "Innkeeper", "micro_hearth.tga", "Offers to make this place your hearthstone's home." },
+    { "flight", "Flight master", "micro_flight.tga", "Opens the flight map." },
+    { "trainer", "Trainer", "micro_talent.tga", "Has things to teach." },
+    { "vendor", "Vendor", "micro_store.tga", "Sells things: what it had when you last looked is further down." },
+    { "repair", "Repairs", "micro_repair.tga", "Mends your gear." },
+    { "bank", "Banker", "micro_collection.tga", "Opens your bank." },
+    { "auction", "Auctioneer", "micro_coins.tga", "Opens the auction house." },
+    { "stable", "Stable master", "micro_class_druid.tga", "Keeps a hunter's pets." },
+    { "quest", "Quests", "micro_quest.tga", "Has offered you a quest or taken one in." },
+    { "talk", "Talks", "micro_chat.tga", "Has something to say." },
+}
+-- The window that opened says what it is. A quest's window is read off
+-- the unit "questnpc" (a quest begun from a thing in your bags has you
+-- there, and is then not kept), every other off "npc".
+NPC.EVENTS = { GOSSIP_SHOW = "talk", MERCHANT_SHOW = "vendor", TRAINER_SHOW = "trainer", TAXIMAP_OPENED = "flight",
+    QUEST_GREETING = "quest", QUEST_DETAIL = "quest", QUEST_PROGRESS = "quest", QUEST_COMPLETE = "quest",
+    BANKFRAME_OPENED = "bank", CONFIRM_BINDER = "inn", PET_STABLE_SHOW = "stable", AUCTION_HOUSE_SHOW = "auction" }
+-- (the same, by the game's names for PLAYER_INTERACTION_MANAGER_FRAME_SHOW)
+NPC.TYPES = { Gossip = "talk", QuestGiver = "quest", Merchant = "vendor", TaxiNode = "flight", Trainer = "trainer",
+    Banker = "bank", Binder = "inn", Auctioneer = "auction", StableMaster = "stable" }
+NPC.PLACES = 3      -- places kept for one of them
+NPC.APART = 200     -- two places this far apart or less (ten-thousandths of the map) are one
+NPC.UNIT = 10000
+NPC.STOCK = 80      -- things kept of one vendor's stock
+NPC.SHOWN = 12      -- of which the page lists this many until opened
+NPC.open = {}       -- (vendors whose whole stock is open on the page: this session)
+
+local function tally(what)
+    if not (MinimalUIDB and what) then return end
+    local t = MinimalUIDB.npctalk
+    if type(t) ~= "table" then t = {}; MinimalUIDB.npctalk = t end
+    t[what] = (t[what] or 0) + 1
+end
+NPC.Tally = tally
+
+-- Is it one of them: made by talking, or a creature that has a window too
+-- (a neutral vendor who can be attacked).
+function NPC.Is(r)
+    return r ~= nil and (r.np == true or (type(r.ro) == "table" and next(r.ro) ~= nil))
+end
+-- Its roles, most telling first; "Talks" only where it is nothing else.
+function NPC.Roles(r)
+    local out = {}
+    local ro = r and r.ro
+    if type(ro) ~= "table" then return out end
+    for _, role in ipairs(NPC.ROLES) do
+        if ro[role[1]] and (role[1] ~= "talk" or #out == 0) then out[#out + 1] = role end
+    end
+    return out
+end
+-- The one word for it in a list ("Innkeeper"); nothing for one who only talks.
+function NPC.Word(r)
+    local first = NPC.Roles(r)[1]
+    if first and first[1] ~= "talk" then return first[2] end
+end
+
+-- The line under its name ("Innkeeper", "Leatherworking Supplies"). The
+-- tooltip's words are the game's own and no source says their order, so a
+-- line is taken for it only when it is the SECOND line and the line after
+-- it is the level's (which begins with the game's word for "Level").
+function NPC.LevelWord()
+    local l = _G.LEVEL
+    return str(l) and l or "Level"
+end
+function NPC.Title(unit)
+    local TI = C_TooltipInfo
+    if not (TI and TI.GetUnit) then return nil, "title: the game gives no tooltip to read" end
+    local data = call(TI.GetUnit, unit)
+    local lines = type(data) == "table" and data.lines
+    if type(lines) ~= "table" then return nil, "title: no tooltip lines" end
+    local function text(i)
+        local ln = lines[i]
+        local t = type(ln) == "table" and ln.leftText
+        return str(t) and t or nil
+    end
+    local word = NPC.LevelWord()
+    local second, third = text(2), text(3)
+    if not second then return nil, "title: no second line" end
+    if second:find(word, 1, true) == 1 then return nil, "title: none (the level's line comes second)" end
+    if not (third and third:find(word, 1, true) == 1) then return nil, "title: the second line is not followed by the level's" end
+    return second:sub(1, 80), "title: read"
+end
+
+-- Where you stand: the map, the spot on it, the subzone.
+function NPC.Here()
+    local M = C_Map
+    if not (M and M.GetBestMapForUnit and M.GetPlayerMapPosition) then return nil, "the game has no map calls" end
+    local m = call(M.GetBestMapForUnit, "player")
+    if not plain(m) then return nil, "no map for where you stand" end
+    local pos = call(M.GetPlayerMapPosition, m, "player")
+    if type(pos) ~= "table" or not pos.GetXY then return nil, "no spot on that map (a dungeon)" end
+    local x, y = call(pos.GetXY, pos)
+    if not (plain(x) and plain(y)) or (x <= 0 and y <= 0) then return nil, "the spot could not be read" end
+    local sub = call(GetSubZoneText)
+    return m, math.floor(x * NPC.UNIT + 0.5), math.floor(y * NPC.UNIT + 0.5), str(sub) and sub or nil
+end
+-- True when the record changed. A spot near one on file is that one; past
+-- the most kept, the oldest goes (one who walks about has its latest).
+function NPC.AddPlace(r, m, x, y, sub)
+    if type(r.at) ~= "table" then r.at = {} end
+    for _, p in ipairs(r.at) do
+        if p.m == m and math.abs(p.x - x) <= NPC.APART and math.abs(p.y - y) <= NPC.APART then
+            if sub and not p.s then p.s = sub; return true end
+            return false
+        end
+    end
+    r.at[#r.at + 1] = { m = m, x = x, y = y, s = sub }
+    while #r.at > NPC.PLACES do table.remove(r.at, 1) end
+    return true
+end
+-- A place in words: what to call it, the spot, the map's name.
+function NPC.PlaceWords(p)
+    local info = C_Map and C_Map.GetMapInfo and call(C_Map.GetMapInfo, p.m)
+    local map = type(info) == "table" and str(info.name) and info.name or nil
+    return p.s or map or "On the map", string.format("%.1f, %.1f", p.x / 100, p.y / 100), map
+end
+
+-- The map pin. The game has one pin of the player's own (the dotpin trial
+-- of 0.1.707 found it taken and followed on this client): a click on a
+-- place sets it there and opens the map on that map; a click on the place
+-- that holds it takes it away. In a fight the map is left shut (a panel
+-- shown from addon code is refused there); the pin is set all the same.
+local function pinNote(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.npcpin
+    if type(t) ~= "table" then t = {}; MinimalUIDB.npcpin = t end
+    t[#t + 1] = what
+    while #t > 8 do table.remove(t, 1) end
+end
+local function pinKey(p) return p.m .. ":" .. p.x .. ":" .. p.y end
+function NPC.IsPinned(p)
+    if NPC.pinned ~= pinKey(p) then return false end
+    local M = C_Map
+    if M and M.HasUserWaypoint and not isTrue(call(M.HasUserWaypoint)) then NPC.pinned = nil return false end
+    return true
+end
+function NPC.Pin(p, name)
+    local M, ST = C_Map, C_SuperTrack
+    local label, xy, map = NPC.PlaceWords(p)
+    if not (M and M.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then
+        pinNote("no pin: this game has no map pin to set")
+        ns:Print("This game has no map pin to set.")
+        return false
+    end
+    if NPC.IsPinned(p) and M.ClearUserWaypoint then
+        pcall(M.ClearUserWaypoint)
+        NPC.pinned = nil
+        pinNote("pin taken away")
+        return "cleared"
+    end
+    if M.CanSetUserWaypointOnMap and not isTrue(call(M.CanSetUserWaypointOnMap, p.m)) then
+        pinNote("no pin: the game takes none on map " .. p.m)
+        ns:Print("The game takes no pin on that map" .. (map and (" (" .. map .. ")") or "") .. ". It is at " .. xy .. ".")
+        return false
+    end
+    local ok, err = pcall(function() M.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(p.m, p.x / NPC.UNIT, p.y / NPC.UNIT)) end)
+    if not ok then
+        pinNote("no pin: " .. tostring(err))
+        ns:Print("The pin could not be set. It is at " .. xy .. (map and (" in " .. map) or "") .. ".")
+        return false
+    end
+    NPC.pinned = pinKey(p)
+    local followed = ST and ST.SetSuperTrackedUserWaypoint and pcall(ST.SetSuperTrackedUserWaypoint, true) or false
+    local fight = InCombatLockdown and InCombatLockdown()
+    local opened = not fight and _G.OpenWorldMap ~= nil and pcall(_G.OpenWorldMap, p.m)
+    pinNote("pin set on map " .. p.m .. " at " .. xy .. "; " .. (followed and "followed" or "not followed") .. "; "
+        .. (opened and "map opened" or (fight and "in a fight, the map left shut" or "the map not opened")))
+    ns:Print((name or "It") .. " is pinned on the map: " .. label .. (map and map ~= label and (", " .. map) or "") .. " (" .. xy .. ")."
+        .. (opened and "" or " Open the map to see it."))
+    return "set"
+end
+
+-- A vendor's stock. One line of the merchant window: the thing's number,
+-- its price in coin, whether it is in limited supply, whether it is paid
+-- for with something other than coin.
+local function merchantLine(i)
+    local item = _G.GetMerchantItemID and call(_G.GetMerchantItemID, i)
+    if not plain(item) then
+        local link = _G.GetMerchantItemLink and call(_G.GetMerchantItemLink, i)
+        item = str(link) and tonumber(link:match("item:(%d+)")) or nil
+    end
+    if not (plain(item) and item > 0) then return end
+    local price, avail, other
+    local MF = C_MerchantFrame
+    local info = MF and MF.GetItemInfo and call(MF.GetItemInfo, i)
+    if type(info) == "table" then
+        price, avail, other = info.price, info.numAvailable, info.hasExtendedCost
+    elseif _G.GetMerchantItemInfo then
+        local _
+        _, _, price, _, avail, _, _, other = call(_G.GetMerchantItemInfo, i)
+    end
+    return item, plain(price) and price or nil, plain(avail) and avail >= 0, isTrue(other)
+end
+-- The open merchant window as one string, how many things it has in all,
+-- and whether every one of those kept could be read with its price.
+function NPC.ReadStock()
+    local n = _G.GetMerchantNumItems and call(_G.GetMerchantNumItems)
+    if not (plain(n) and n > 0) then return nil end
+    local bits, whole = {}, true
+    for i = 1, math.min(n, NPC.STOCK) do
+        local item, price, limited, other = merchantLine(i)
+        if not item then
+            whole = false
+        else
+            if not price then whole = false end
+            local flags = (limited and "l" or "") .. (other and "x" or "")
+            bits[#bits + 1] = item .. ":" .. (price or 0) .. (flags ~= "" and (":" .. flags) or "")
+        end
+    end
+    if #bits == 0 then return nil end
+    return table.concat(bits, ";"), n, whole
+end
+-- True when what is on file changed. A reading with holes in it (the game
+-- had not fetched a thing yet) never replaces one on file: the window says
+-- so again a moment later (MERCHANT_UPDATE) and that one is whole.
+function NPC.Stock(r)
+    local s, n, whole = NPC.ReadStock()
+    if not s then tally("stock: nothing could be read") return false end
+    if not whole and r.vs then tally("stock: a reading with holes, the one on file kept") return false end
+    local was = r.vs
+    r.vs, r.vn, r.vt = s, n > NPC.STOCK and n or nil, time()
+    tally(whole and "stock: read whole" or "stock: read with holes (nothing on file before)")
+    return was ~= s
+end
+-- What is on file, as a list of { id, price, limited, other }.
+function NPC.Sells(r)
+    local out = {}
+    if not (r and str(r.vs)) then return out end
+    for bit in r.vs:gmatch("[^;]+") do
+        local id, price, flags = bit:match("^(%d+):(%d+):?(%a*)$")
+        if id then
+            out[#out + 1] = { id = tonumber(id), price = tonumber(price),
+                limited = flags:find("l", 1, true) ~= nil, other = flags:find("x", 1, true) ~= nil }
+        end
+    end
+    return out
+end
+function NPC.Ago(t)
+    if not plain(t) then return "As it was when you last looked." end
+    local days = math.floor((time() - t) / 86400)
+    if days <= 0 then return "As it was when you looked today." end
+    return "As it was when you last looked, " .. days .. (days == 1 and " day ago." or " days ago.")
+end
+
+-- One of its windows has opened.
+function NPC.Talk(role, unit)
+    unit = unit or "npc"
+    local id = npcID(unit)
+    if not id then
+        local g = call(UnitGUID, unit)
+        tally(secret(g) and "not kept: which one it is, hidden"
+            or (str(g) and "not kept: not a creature (an object, a player)" or "not kept: nobody there to read"))
+        return
+    end
+    if isTrue(call(UnitPlayerControlled, unit)) then tally("not kept: a player's creature") return end
+    -- (The game says the same opening twice, by its own event and by the
+    -- interaction's: once is enough.)
+    local now = GetTime and GetTime() or 0
+    if NPC.lastKey == id .. role and now - (NPC.lastAt or 0) < 1 then return id end
+    NPC.lastKey, NPC.lastAt = id .. role, now
+    local had = record(id)
+    local r = had or record(id, true)
+    if not r then return end
+    local new = false
+    local can = call(UnitCanAttack, "player", unit)
+    if not had then
+        nameIndex = nil
+        new = true
+        if not isTrue(can) then r.np = true end
+    end
+    local name = call(UnitName, unit)
+    if str(name) then
+        if r.n then r.n = name else setName(id, name) end
+    else
+        tally("its name could not be read")
+    end
+    local lvl = call(UnitLevel, unit)
+    if plain(lvl) and lvl > 0 then
+        if not r.lo or lvl < r.lo then r.lo = lvl; new = true end
+        if not r.hi or lvl > r.hi then r.hi = lvl; new = true end
+    end
+    local kind = call(UnitCreatureType, unit)
+    if str(kind) and r.t ~= kind then r.t = kind; new = true end
+    local cl = call(UnitClassification, unit)
+    if str(cl) and RANK[cl] and r.cl ~= cl then r.cl = cl; new = true end
+    -- (Friendly or neutral: only of one that can't be attacked. What can
+    -- be is read by observe, as hostile or neutral.)
+    local react = call(UnitReaction, unit, "player")
+    if plain(react) and not secret(can) and can ~= true then
+        local ag = (react >= 5 and 2) or (react == 4 and 0) or nil
+        if ag and r.ag ~= ag then r.ag = ag; new = true end
+    end
+    local sub, why = NPC.Title(unit)
+    tally(why)
+    if sub and r.sub ~= sub then r.sub = sub; new = true end
+    local z, zk = placeNow()
+    if z then
+        local hadZ = r.z and r.z[z]
+        addZone(r, z, zk)
+        if r.z[z] ~= hadZ then new = true end
+    end
+    local m, x, y, s = NPC.Here()
+    if m then
+        if NPC.AddPlace(r, m, x, y, s) then new = true end
+    else
+        tally("place: " .. tostring(x))
+    end
+    if type(r.ro) ~= "table" then r.ro = {} end
+    if not r.ro[role] then r.ro[role] = true; new = true end
+    if role == "vendor" then
+        if not r.ro.repair and isTrue(_G.CanMerchantRepair and call(_G.CanMerchantRepair)) then r.ro.repair = true; new = true end
+        NPC.vendor = id
+        if NPC.Stock(r) then new = true end
+    end
+    tally("kept: " .. role)
+    if new then changed(id) end
+    return id
+end
+-- (The merchant window says its stock again: whole now, or changed.)
+function NPC.Restock()
+    NPC.stockWait = nil
+    local id = NPC.vendor
+    local r = id and record(id)
+    if r and npcID("npc") == id and NPC.Stock(r) then changed(id) end
+end
+function NPC.Heard(e, a1)
+    if e == "MERCHANT_CLOSED" then NPC.vendor = nil return end
+    if e == "MERCHANT_UPDATE" then
+        if not NPC.vendor or NPC.stockWait then return end
+        if C_Timer and C_Timer.After then
+            NPC.stockWait = true
+            C_Timer.After(0.3, function() pcall(NPC.Restock) end)
+        else
+            NPC.Restock()
+        end
+        return
+    end
+    local role = NPC.EVENTS[e]
+    if e == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then role = plain(a1) and NPC.byType and NPC.byType[a1] or nil end
+    if not role then return end
+    return NPC.Talk(role, role == "quest" and "questnpc" or "npc")
+end
+function NPC.Listen()
+    if NPC.frame then return end
+    local f = CreateFrame("Frame")
+    NPC.frame = f
+    for e in pairs(NPC.EVENTS) do pcall(f.RegisterEvent, f, e) end
+    for _, e in ipairs({ "MERCHANT_UPDATE", "MERCHANT_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" }) do pcall(f.RegisterEvent, f, e) end
+    local byType = {}
+    local PT = Enum and Enum.PlayerInteractionType
+    if type(PT) == "table" then
+        for name, role in pairs(NPC.TYPES) do
+            if PT[name] ~= nil then byType[PT[name]] = role end
+        end
+    end
+    NPC.byType = byType
+    f:SetScript("OnEvent", function(_, e, a1) pcall(NPC.Heard, e, a1) end)
+end
+
 -- ── What is known of one, as rows ─────────────────────────────────────────
 -- (The character window's list rows: header / stat.) full: the standing
 -- facts too (the inspect window has those from the creature itself).
@@ -1738,11 +2133,18 @@ B.RankMark = rankMark
 -- WHICH CREATURES THE LIST SHOWS (0.1.849, asked for: "a rares filter"): a
 -- dropdown beside the search box. Kept for the session only: a book that
 -- opens on a handful of rares a week later looks like a book gone empty.
+-- (0.1.875: "Non-hostile", the player's word: whoever you have talked to.
+-- One known ONLY that way is in no other choice, the ranks included; a
+-- search under "All creatures" finds it all the same, so "who sells
+-- arrows" needs no choice made first.)
 B.SHOWS = { { key = "all", label = "All creatures" }, { key = "rare", label = "Rares" },
-            { key = "elite", label = "Elites" }, { key = "boss", label = "Bosses" } }
+            { key = "elite", label = "Elites" }, { key = "boss", label = "Bosses" },
+            { key = "nonhostile", label = "Non-hostile" } }
 local show = "all"
-function B.Passes(r, which)
+function B.Passes(r, which, searching)
     which = which or show
+    if which == "nonhostile" then return NPC.Is(r) end
+    if r.np then return which == "all" and searching == true end
     if which == "all" then return true end
     local rk = rankOf(r)
     if which == "rare" then return isRare(rk) end
@@ -1755,6 +2157,7 @@ end
 -- can say, each with a tooltip. The bestiary shows them as a strip of
 -- round icons under its name, in place of rows of words.
 local BLUE, GOLD, GREEN, GREY = { 0.45, 0.68, 1.00 }, { 0.95, 0.80, 0.35 }, { 0.45, 0.85, 0.50 }, { 0.62, 0.62, 0.68 }
+local FOLK = { 0.62, 0.84, 0.92 } -- (a role's mark: vendor, trainer, flight master ...)
 local DISPEL = { Poison = { "micro_dispel_poison.tga", { 0.45, 0.85, 0.40 } }, Disease = { "micro_dispel_disease.tga", { 0.80, 0.62, 0.35 } },
                  Curse = { "micro_dispel_curse.tga", { 0.72, 0.45, 0.95 } }, Magic = { "micro_dispel_magic.tga", { 0.45, 0.68, 1.00 } } }
 local GATHER = { leather = { "Skinnable", "Its corpse can be skinned." }, herb = { "Herbs on its corpse", "Its corpse can be gathered with Herbalism." },
@@ -1766,7 +2169,10 @@ function B.Traits(id)
     if not r then return t end
     local function add(tex, c, title, text) t[#t + 1] = { tex = MEDIA .. tex, c = c, title = title, text = text } end
     if r.ag == 1 then add("micro_stat_melee.tga", RED, "Hostile", "Attacks you on sight.")
-    elseif r.ag == 0 then add("micro_stat_melee.tga", GOLD, "Neutral", "Leaves you alone unless you attack it.") end
+    elseif r.ag == 0 then add("micro_stat_melee.tga", GOLD, "Neutral", r.np and "Neither friend nor foe to you." or "Leaves you alone unless you attack it.")
+    elseif r.ag == 2 then add("micro_character.tga", GREEN, "Friendly", "Friendly to you.") end
+    -- (0.1.875: what it is to talk to, one mark each)
+    for _, role in ipairs(NPC.Roles(r)) do add(role[3], role[1] == "quest" and GOLD or FOLK, role[2], role[4]) end
     local rk = rankOf(r)
     -- (0.1.849: a rare's emblem is the star of the list; a rare elite has both.)
     if isRare(rk) then add("micro_star.tga", RARE, "Rare", "A rare spawn: not often there.") end
@@ -1913,7 +2319,7 @@ function B.Rows(rows, id, full)
     end
     if r.shared and not r.met then
         rows[#rows + 1] = { kind = "stat", label = "Met by you", value = "not yet", color = T.textDim }
-    else
+    elseif not (r.np and not r.k) then -- (one you only talk to has no kills to count)
         stat(rows, "Kills", string.format("%d", r.k or 0))
     end
     if r.kd then stat(rows, "Killed you", string.format("%d", r.kd), RED) end
@@ -1983,6 +2389,65 @@ function B.Rows(rows, id, full)
                     tip:AddLine("The game hides a creature's health from addons: these are worked out from the damage it took to kill one.",
                         0.6, 0.6, 0.65, true)
                 end }
+        end
+    end
+    -- Where it stands and what it sells (0.1.875): of one you have talked
+    -- to. A place is a row to click: the map's pin goes there and the map
+    -- opens; again, and the pin is taken away. Newest place first.
+    if type(r.at) == "table" and #r.at > 0 then
+        head(rows, "Where", "micro_pointer.tga")
+        for i = #r.at, 1, -1 do
+            local p = r.at[i]
+            local label, xy, map = NPC.PlaceWords(p)
+            local on = NPC.IsPinned(p)
+            rows[#rows + 1] = { kind = "stat", label = label, labelColor = on and T.accent or T.text,
+                value = on and (xy .. "   pinned") or xy, color = T.textDim,
+                onClick = function() NPC.Pin(p, r.n); B:Refresh() end,
+                tooltip = function(tip)
+                    tip:SetText(label, 1, 1, 1)
+                    if map and map ~= label then tip:AddLine(map, 0.86, 0.86, 0.89) end
+                    tip:AddLine(xy, 0.86, 0.86, 0.89)
+                    tip:AddLine(" ")
+                    tip:AddLine(on and "Click to take the pin off the map."
+                        or "Click to pin this place on the map and open the map there. It takes the place of a map pin of your own.",
+                        0.6, 0.6, 0.65, true)
+                    tip:AddLine("Kept from where you stood when you talked to it.", 0.6, 0.6, 0.65, true)
+                end }
+        end
+    end
+    local sells = NPC.Sells(r)
+    if #sells > 0 then
+        head(rows, "Sells   (" .. (r.vn or #sells) .. ")", "micro_store.tga")
+        local open = NPC.open[id] == true
+        local few = #sells <= NPC.SHOWN + 2
+        local shownN = (open or few) and #sells or NPC.SHOWN
+        for i = 1, shownN do
+            local it = sells[i]
+            local _, link = nil, nil
+            if C_Item and C_Item.GetItemInfo then _, link = call(C_Item.GetItemInfo, it.id) end
+            if not str(link) then wantItem(it.id, id) end
+            local icon = C_Item and C_Item.GetItemIconByID and call(C_Item.GetItemIconByID, it.id)
+            local value = it.other and "other cost" or coins(it.price)
+            if it.limited then value = "|cff9a9aa5limited|r   " .. value end
+            rows[#rows + 1] = { kind = "stat", label = str(link) and link or "|cff6e6e78...|r", labelColor = T.text,
+                icon = icon, value = value, color = it.other and T.textDim or nil,
+                tooltip = function(tip)
+                    pcall(tip.SetHyperlink, tip, "item:" .. it.id)
+                    tip:AddLine(" ")
+                    if it.limited then tip:AddLine("In limited supply: it can be sold out.", 0.95, 0.80, 0.35, true) end
+                    if it.other then tip:AddLine("Paid for with something other than coin.", 0.95, 0.80, 0.35, true) end
+                    tip:AddLine(NPC.Ago(r.vt), 0.6, 0.6, 0.65, true)
+                    tip:Show()
+                end }
+        end
+        if not few then
+            rows[#rows + 1] = { kind = "stat", value = "", labelColor = T.textDim, indent = 14, folded = not open,
+                label = open and ("Show only the first " .. NPC.SHOWN) or ((#sells - shownN) .. " more"),
+                onClick = function() NPC.open[id] = not open; changed(id) end }
+        end
+        if r.vn and (open or few) then
+            rows[#rows + 1] = { kind = "stat", value = "", labelColor = T.textDim, indent = 14,
+                label = "The first " .. #sells .. " of " .. r.vn .. " are kept" }
         end
     end
     -- (What it does was a section of rows here, "Attacks and abilities":
@@ -2174,7 +2639,19 @@ local function haystack(id, r)
     if h then return h end
     local rk = rankOf(r)
     local bits = { r.n or "", r.t or "", r.f or "", rk and RANK[rk] or "",
-                   r.ag == 1 and "hostile" or (r.ag == 0 and "neutral" or "") }
+                   r.ag == 1 and "hostile" or (r.ag == 0 and "neutral" or ""),
+                   r.sub or "", NPC.Is(r) and "non-hostile npc" or "" }
+    -- (0.1.875: where it stands, and what a vendor sells by name, so the
+    -- search answers "who sells this". A name the game has not fetched yet
+    -- leaves the text unkept, to be put together again at the next look.)
+    local missing = false
+    for _, p in ipairs(type(r.at) == "table" and r.at or {}) do
+        if p.s then bits[#bits + 1] = p.s end
+    end
+    for _, it in ipairs(NPC.Sells(r)) do
+        local name = C_Item and C_Item.GetItemNameByID and call(C_Item.GetItemNameByID, it.id)
+        if str(name) then bits[#bits + 1] = name else missing = true end
+    end
     for z, kind in pairs(r.z or {}) do
         bits[#bits + 1] = z
         if kind ~= true then bits[#bits + 1] = "dungeon" end
@@ -2200,7 +2677,7 @@ local function haystack(id, r)
         if str(name) then bits[#bits + 1] = name end
     end
     h = table.concat(bits, "\n"):lower()
-    hay[id] = h
+    if not missing then hay[id] = h end
     return h
 end
 local function matches(id, r, words)
@@ -2229,6 +2706,15 @@ local function card(parent, w, h)
     return f
 end
 
+-- (What a row says at its end: a creature's levels; of one you talk to,
+-- what it is, "Innkeeper". 0.1.875)
+local function rowValue(r)
+    if r.np or show == "nonhostile" then
+        local word = NPC.Word(r)
+        if word then return word end
+    end
+    return levels(r) or ""
+end
 local function listData()
     local d = {}
     local all = MinimalUIDB and MinimalUIDB.bestiary or {}
@@ -2237,7 +2723,7 @@ local function listData()
     local DUNGEON = "  (dungeon)"
     local here, hereKind = placeNow()
     if here and hereKind then here = here .. DUNGEON end
-    local zones, total, kills, found = {}, 0, 0, 0
+    local zones, total, kills, found, folk = {}, 0, 0, 0, 0
     local words
     if query ~= "" then
         words = {}
@@ -2248,11 +2734,14 @@ local function listData()
     for id in pairs(SH.r) do ids[id] = true end
     for id in pairs(ids) do
         local r = view(id) or {}
-        if r.n then
+        -- (0.1.875: one you only talk to is no kind of creature met: it is
+        -- counted with the non-hostile.)
+        if r.n and not r.np then
             total = total + 1
             kills = kills + (r.k or 0)
         end
-        if r.n and B.Passes(r) and (not words or matches(id, r, words)) then
+        if r.n and NPC.Is(r) then folk = folk + 1 end
+        if r.n and B.Passes(r, nil, words ~= nil) and (not words or matches(id, r, words)) then
             found = found + 1
             if r.z and next(r.z) then
                 for z, kind in pairs(r.z) do
@@ -2315,7 +2804,7 @@ local function listData()
                     for _ in pairs(r.dsp or {}) do nl = nl + 1 end
                     table.insert(d, { kind = "stat", label = r.n .. rankMark(r) .. (nl > 1 and ("   |cff7d7d88" .. nl .. " forms|r") or ""),
                         labelColor = color(r, id == picked), indent = 10,
-                        value = levels(r) or "", color = T.textDim,
+                        value = rowValue(r), color = T.textDim,
                         onClick = function() B:Pick(id) end })
                 else
                     local key = z .. "\n" .. r.n
@@ -2348,7 +2837,7 @@ local function listData()
                             local what = not sameType and (v.f or v.t) or nil
                             table.insert(d, { kind = "stat", label = "Form " .. (k - i + 1) .. rankMark(v) .. (what and ("   |cff7d7d88" .. what .. "|r") or ""),
                                 labelColor = color(v, vid == picked), indent = 24,
-                                value = levels(v) or "", color = T.textDim,
+                                value = rowValue(v), color = T.textDim,
                                 onClick = function() B:Pick(vid) end })
                         end
                     end
@@ -2357,10 +2846,16 @@ local function listData()
             end
         end
     end
-    return d, total, kills, (words or show ~= "all") and found or nil
+    return d, total, kills, (words or show ~= "all") and found or nil, folk
 end
 
 B.ListData = listData -- (for dist/tests: the list as rows, with no window needed)
+-- (What is typed in the search box, tidied: the box hands it here.)
+function B.SetQuery(text)
+    query = tostring(text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if win and win.list then win.list.offset = 0 end
+    B:Refresh()
+end
 function B.Show() return show end
 function B.SetShow(key)
     local ok = false
@@ -2509,33 +3004,52 @@ function B:Pick(id)
     self:Refresh()
 end
 
+-- The line under the window's title, and what an empty list says.
+function B.Subtitle(total, kills, found, folk)
+    if show == "nonhostile" then
+        if query ~= "" then return string.format("%d of %d non-hostile match", found or 0, folk or 0) end
+        if (folk or 0) == 0 then return "Nobody talked to yet" end
+        return string.format("%d non-hostile on file   ·   kept as you talk to them", folk)
+    end
+    return total == 0 and "Nothing met yet"
+        or (found and string.format(query ~= "" and "%d of %d kinds of creature match" or "%d of %d kinds of creature shown", found, total))
+        or string.format("%d kinds of creature known   ·   %d killed by you", total, kills)
+end
+function B.EmptyWords(found)
+    if show == "nonhostile" and query == "" then return "Nobody yet. Talk to a vendor, a trainer or a flight master: they are kept here." end
+    return found and "Nothing in the book matches that." or "Nothing met yet. Target or point at a creature."
+end
+-- The line under a page's name: its title first, of one that has one.
+function B.PageLine(id, r)
+    local rk = rankOf(r)
+    local bits = {}
+    if r.sub then bits[#bits + 1] = r.sub end
+    if levels(r) then bits[#bits + 1] = "Level " .. levels(r) end
+    if rk and RANK[rk] then bits[#bits + 1] = RANK[rk] end
+    if r.t then bits[#bits + 1] = r.t end
+    -- (One met only inside a dungeon, where the game hides what a
+    -- creature is: said, so a bare page explains itself.)
+    if not r.t and not r.uc and not r.np then
+        bits[#bits + 1] = id < 0 and "known by name: loot one to learn more" or "met in a dungeon"
+    end
+    return table.concat(bits, "   ·   ")
+end
 function B:Refresh()
     if not win or not win:IsShown() then return end
     stale = false
     -- (One known by name that has since been given its number: follow it.)
     if picked and mergedTo[picked] then picked = mergedTo[picked] end
-    local d, total, kills, found = listData()
+    local d, total, kills, found, folk = listData()
     win.list:SetData(d)
-    win.list.empty:SetText(found and "Nothing in the book matches that." or "Nothing met yet. Target or point at a creature.")
-    win.shell:SetSubtitle(total == 0 and "Nothing met yet"
-        or (found and string.format(query ~= "" and "%d of %d kinds of creature match" or "%d of %d kinds of creature shown", found, total))
-        or string.format("%d kinds of creature known   ·   %d killed by you", total, kills))
+    win.list.empty:SetText(B.EmptyWords(found))
+    win.shell:SetSubtitle(B.Subtitle(total, kills, found, folk))
     local r = picked and view(picked)
     if r then
         win.name:SetText(r.n or "")
         local rk = rankOf(r)
         local c = ((rk == "elite" or rk == "worldboss" or rk == "rareelite") and ELITE) or (rk == "rare" and RARE) or T.text
         win.name:SetTextColor(c[1], c[2], c[3])
-        local bits = {}
-        if levels(r) then bits[#bits + 1] = "Level " .. levels(r) end
-        if rk and RANK[rk] then bits[#bits + 1] = RANK[rk] end
-        if r.t then bits[#bits + 1] = r.t end
-        -- (One met only inside a dungeon, where the game hides what a
-        -- creature is: said, so a bare page explains itself.)
-        if not r.t and not r.uc then
-            bits[#bits + 1] = picked < 0 and "known by name: loot one to learn more" or "met in a dungeon"
-        end
-        win.sub:SetText(table.concat(bits, "   ·   "))
+        win.sub:SetText(B.PageLine(picked, r))
         win.detail:SetData(B.Rows({}, picked, true))
         showTraits(picked)
     else
@@ -2617,9 +3131,7 @@ local function build()
     box:SetScript("OnTextChanged", function(self)
         local t = self:GetText() or ""
         hint:SetShown(t == "" and not self:HasFocus())
-        query = t:lower():gsub("^%s+", ""):gsub("%s+$", "")
-        if win.list then win.list.offset = 0 end
-        B:Refresh()
+        B.SetQuery(t)
     end)
     box:SetScript("OnEditFocusGained", function() hint:Hide() end)
     box:SetScript("OnEditFocusLost", function(self) hint:SetShown((self:GetText() or "") == "") end)
@@ -3022,4 +3534,8 @@ function B:OnInit(db)
         if type(unit) ~= "string" or secret(unit) then return end
         if unit == "target" or unit:find("^nameplate") then pcall(noteDeath, unit) end
     end)
+    -- (0.1.875) Who you talk to: its own frame, so a fault in it costs the
+    -- creatures nothing.
+    local okNPC, errNPC = pcall(NPC.Listen)
+    if not okNPC and MinimalUIDB then MinimalUIDB.npcfail = tostring(errNPC) end
 end
