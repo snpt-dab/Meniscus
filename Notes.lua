@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [862] = {
+        "Your debuffs now stand in a row over the health orb, larger than before, and your buffs have the whole room beside your portrait (eighteen at full size before they get smaller). To put the debuffs back beside the portrait: settings, Buffs, \"Your debuffs\", or /men debuffs panel.",
+        "Bandages on the potion row count down to when the next one can be used: a dark sweep and the seconds left. The wait is learned from the game the first time: use a bandage on yourself once out of a fight, and from then on it counts in a fight too.",
+        "Battle Shout's ring no longer leaves once the shout has run out. It waits, red, in its corner, and as a fight begins it comes to the middle of the screen and flashes until you shout. A right-click on it means not now. It starts from your next Battle Shout.",
+    },
     [861] = {
         "Fixed: with two rows of buffs beside your portrait, a debuff stood half over the second row. Buffs and debuffs now share one grid there: buffs from the top, debuffs on the bottom row, rows closer together.",
         "With more than twelve buffs, or more than six debuffs, the icons of both get smaller together so that everything keeps its own place (before, only the buffs did).",

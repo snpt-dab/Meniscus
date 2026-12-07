@@ -533,7 +533,7 @@ local fitBuffs -- (defined with the seating code, below)
 -- buffs and six debuffs), then 4 rows of 9 at 16, then 5 rows of 11 at
 -- 12.7, which holds the most the game shows (32 and 16).
 -- What was planned: MinimalUIDB.auraroom (a line when the plan changes).
-local FIT = { MAX = BLIZZ_ICON, CELL = 30, ROWS = { 3, 4, 5 }, SLACK = 2 }
+local FIT = { MAX = BLIZZ_ICON, CELL = 30, ROWS = { 3, 4, 5 }, SLACK = 2, OUT = 28, OUT_PER = 6, OUT_GAP = 10 }
 A.Fit = FIT
 -- (0.1.734) The game's debuff frame keeps six empty places among its
 -- buttons for auras an addon may not see (privateAuraAnchor1..6): shown,
@@ -557,28 +557,29 @@ function FIT.Per(wide, size, pad)
     local pitch = size * (FIT.CELL + pad) / FIT.CELL
     return math.max(3, math.floor((wide + (pitch - size)) / pitch + 0.0001))
 end
--- Rows wanted: the buffs', and one for debuffs even with none on you (a
--- debuff landing must not move the buffs).
-function FIT.Need(nb, nd, per)
-    return math.ceil(nb / per) + math.max(1, math.ceil(nd / per))
+-- Rows wanted: the buffs', and `keep` for debuffs even with none on you: 1
+-- while they share the room (a debuff landing must not move the buffs), 0
+-- while they stand outside the panel (0.1.862).
+function FIT.Need(nb, nd, per, keep)
+    return math.ceil(nb / per) + math.max(keep or 1, math.ceil(nd / per))
 end
 -- rows, icon size, icons to a row, and whether everything has a place
-function FIT.Plan(nb, nd, wide, high, pad)
+function FIT.Plan(nb, nd, wide, high, pad, keep)
     local rows, size, per
     for i = 1, #FIT.ROWS do
         rows = FIT.ROWS[i]
         size = FIT.Size(high, rows, pad)
         per = FIT.Per(wide, size, pad)
-        if FIT.Need(nb, nd, per) <= rows then return rows, size, per, true end
+        if FIT.Need(nb, nd, per, keep) <= rows then return rows, size, per, true end
     end
     return rows, size, per, false
 end
 -- The same, but larger icons come back only once SLACK more buffs would
 -- still fit them (a buff coming and going at the line does not flicker).
-function FIT.Pick(cur, nb, nd, wide, high, pad)
-    local rows, size, per, fits = FIT.Plan(nb, nd, wide, high, pad)
+function FIT.Pick(cur, nb, nd, wide, high, pad, keep)
+    local rows, size, per, fits = FIT.Plan(nb, nd, wide, high, pad, keep)
     if cur and rows < cur then
-        local r2, s2, p2, f2 = FIT.Plan(nb + FIT.SLACK, nd, wide, high, pad)
+        local r2, s2, p2, f2 = FIT.Plan(nb + FIT.SLACK, nd, wide, high, pad, keep)
         if r2 < cur then return r2, s2, p2, f2 end
         -- (what fits fewer rows fits these: more rows, and more to a row)
         size = FIT.Size(high, cur, pad)
@@ -633,6 +634,29 @@ function FIT.Dress(fr, size)
         end
     end
     return changed
+end
+-- (0.1.862) The player, on the shared grid: "maybe move them out, they'll
+-- be more visible then". Where your debuffs stand outside the panel: over
+-- the health orb, icons of OUT, OUT_PER to a row, the block's middle on the
+-- orb's and its bottom edge OUT_GAP over the orb's top (clear of the aggro
+-- ring). Returns that middle and that line in the screen's units, or
+-- nothing where they stay in the panel: by your choice, with no orb showing
+-- or none that can be measured, or without the map's dome (the cast bar
+-- then stands over the orb).
+function FIT.Over(place, orb, ui, dome)
+    if place == "panel" or not orb or not dome then return nil end
+    local ok, cx, y = pcall(function()
+        if not orb:IsShown() then return nil end
+        local l, r, t, sc = orb:GetLeft(), orb:GetRight(), orb:GetTop(), orb:GetEffectiveScale()
+        for _, v in ipairs({ l or false, r or false, t or false, sc or false, ui or false }) do
+            if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then return nil end
+        end
+        if ui <= 0 then return nil end
+        local k = sc / ui
+        return (l + r) / 2 * k, t * k + FIT.OUT_GAP
+    end)
+    if ok and cx and y then return cx, y end
+    return nil
 end
 -- ── end of buffs and debuffs in one room ──────────────────────────────────
 -- ── A weapon enchant's tooltip (0.1.759, asked for) ───────────────────────
@@ -1176,7 +1200,7 @@ local wraps, rooms, wrapping = {}, {}, false
 -- of every measurement (FIT.Placeholder, above).
 local placeholder = FIT.Placeholder
 local wrapTo
-local targets, alignSoon -- filled in and defined further down (alignment)
+local targets, alignSoon, alignNow -- filled in and defined further down (alignment)
 local function applyWrap(fr, force)
     local n = wraps[fr]
     local c = fr and fr.AuraContainer
@@ -1213,7 +1237,9 @@ wrapTo = function(fr, room)
         hooked[c] = true
         -- (Also the moment to measure, if no icon was showing before.)
         hooksecurefunc(fr, "UpdateGridLayout", function(self)
-            if targets[self] then alignSoon(self) end
+            -- (0.1.862: at once too, so a block held by its middle does not
+            -- stand a frame at the place the game gave it)
+            if targets[self] then pcall(alignNow, self); alignSoon(self) end
             if wrapping then return end
             -- Growing a different way than when it was seated (an Edit Mode
             -- change): seat it again by the new corner.
@@ -1230,7 +1256,7 @@ wrapTo = function(fr, room)
     end
     -- (0.1.861) In the panel the rows are planned for both frames together.
     if A.auraRoom and A.fitPer then
-        wraps[fr] = A.fitPer
+        wraps[fr] = (fr == DebuffFrame and A.debuffsOut) and FIT.OUT_PER or A.fitPer
         applyWrap(fr)
         return
     end
@@ -1279,7 +1305,7 @@ end
 -- layout Blizzard runs, so it also follows rows being added and removed.
 targets = {}
 local aligning = false
-local function alignNow(fr)
+function alignNow(fr)
     local t = targets[fr]
     local s = seats[fr]
     if not (t and s) or aligning then return end
@@ -1298,7 +1324,10 @@ local function alignNow(fr)
     if not l then return end
     local c = fr.AuraContainer
     local toRight = not (c and c.addIconsToRight == false)
-    local dx = toRight and (t.x0 - l) or (t.x1 - r)
+    local dx
+    if t.cx then dx = t.cx - (l + r) / 2 -- (held by its middle: the debuffs over the orb)
+    elseif toRight then dx = t.x0 - l
+    else dx = t.x1 - r end
     local dy = t.top and (t.top - top) or (t.bottom - bot)
     if math.abs(dx) < 0.5 and math.abs(dy) < 0.5 then return end
     aligning = true
@@ -1333,21 +1362,24 @@ fitBuffs = function()
     local bf, df = BuffFrame, DebuffFrame
     local c = bf and bf.AuraContainer
     local pad = c and type(c.iconPadding) == "number" and c.iconPadding or 5
-    local nb, nd = FIT.Count(bf), FIT.Count(df)
-    local rows, size, per, fits = FIT.Pick(A.fitRows, nb, nd, room.w, room.h, pad)
-    local fresh = rows ~= A.fitRows or size ~= A.fitSize
-    A.fitRows, A.fitSize, A.fitPer = rows, size, per
+    -- (0.1.862) With the debuffs over the orb the room is the buffs' alone.
+    local out = A.debuffsOut and true or false
+    local nb, nd = FIT.Count(bf), out and 0 or FIT.Count(df)
+    local rows, size, per, fits = FIT.Pick(A.fitRows, nb, nd, room.w, room.h, pad, out and 0 or 1)
+    local fresh = rows ~= A.fitRows or size ~= A.fitSize or out ~= (A.fitOut or false)
+    A.fitRows, A.fitSize, A.fitPer, A.fitOut = rows, size, per, out
     fitFrame(bf, size, per)
-    fitFrame(df, size, per)
+    if out then fitFrame(df, FIT.OUT, FIT.OUT_PER) else fitFrame(df, size, per) end
     local tight = not fits
     if MinimalUIDB and (fresh or tight ~= (A.fitTight or false)) then
         A.fitTight = tight
         local t = type(MinimalUIDB.auraroom) == "table" and MinimalUIDB.auraroom or {}
         MinimalUIDB.auraroom = t
         if #t >= 8 then table.remove(t, 1) end
-        t[#t + 1] = string.format("%s%s: room %.0f by %.0f, padding %s: %d rows of %d at %.1f, with %d buffs and %d debuffs%s",
+        t[#t + 1] = string.format("%s%s: room %.0f by %.0f, padding %s: %d rows of %d at %.1f, with %d buffs and %s%s",
             tostring(ns.version), InCombatLockdown() and " in a fight" or "", room.w, room.h, tostring(pad),
-            rows, per, size, nb, nd, tight and "; NOT ALL HAVE A PLACE" or "")
+            rows, per, size, nb, out and "the debuffs over the health orb" or (nd .. " debuffs"),
+            tight and "; NOT ALL HAVE A PLACE" or "")
     end
 end
 -- ── end of the plan put on the game's two frames ──────────────────────────
@@ -1361,7 +1393,7 @@ function A:SeatBlizzard()
     local char = B and B.charSlot
     for k in pairs(targets) do targets[k] = nil end -- (set again below, in the panel layout only)
     local had = self.auraRoom
-    self.auraRoom = nil
+    self.auraRoom, self.debuffsOut = nil, nil
     if char then
         -- (0.1.861) The room the two frames share: FIT plans its rows.
         local room = had or {}
@@ -1370,32 +1402,50 @@ function A:SeatBlizzard()
         -- Character panel: to the right of the portrait, buffs from the top
         -- of the well, debuffs along its bottom. Each frame is pinned by the
         -- corner it fills from.
+        -- (0.1.862) Where they can, the debuffs stand over the health orb
+        -- instead (FIT.Over), and the room is then the buffs' alone.
+        local O = ns.modules.Orbs
+        local ocx, oy = FIT.Over(self.db.debuffPlace, O and O.health, UIParent:GetEffectiveScale(), _G.MinimalUI_MinimapDome)
+        self.debuffsOut = ocx and true or false
+        -- (A seating can come before the orb has its place, at login: asked
+        -- again a second later, three times a session at most.)
+        if not ocx and self.db.debuffPlace ~= "panel" and (self.overTries or 0) < 3 then
+            self.overTries = (self.overTries or 0) + 1
+            C_Timer.After(1, function() pcall(A.SeatBlizzard, A) end)
+        end
         for i, fr in ipairs({ BuffFrame, DebuffFrame }) do
             if fr then
                 -- (First: this can change which way the frame fills.)
                 pcall(wrapTo, fr, char.auraX1 - char.auraX0)
                 local v, h = fillCorner(fr)
-                local x = (h == "RIGHT") and char.auraX1 or char.auraX0
-                -- Blizzard's frame has a margin between its own edge and
-                -- the first icon. Taken off here, so it's the icons that
-                -- start at the edge (tucked up to the portrait), not the
-                -- frame: that margin was most of a wasted icon's width.
-                local c = fr.AuraContainer
-                local l0, l1, r0, r1 = fr:GetLeft(), c and c:GetLeft(), fr:GetRight(), c and c:GetRight()
-                if l0 and l1 and r0 and r1 then
-                    local k = c:GetEffectiveScale() / fr:GetEffectiveScale()
-                    local pad = (h == "RIGHT") and (r0 - r1 * k) or (l1 * k - l0)
-                    pad = math.max(0, math.min(24, pad))
-                    x = x + ((h == "RIGHT") and pad or -pad)
+                if i == 2 and ocx then
+                    -- (roughly; the block showing is then held by its middle
+                    -- and stood on the line: alignNow)
+                    seat(fr, v .. h, UIParent, "BOTTOMLEFT", ocx, oy)
+                    targets[fr] = { cx = ocx, bottom = oy }
+                else
+                    local x = (h == "RIGHT") and char.auraX1 or char.auraX0
+                    -- Blizzard's frame has a margin between its own edge and
+                    -- the first icon. Taken off here, so it's the icons that
+                    -- start at the edge (tucked up to the portrait), not the
+                    -- frame: that margin was most of a wasted icon's width.
+                    local c = fr.AuraContainer
+                    local l0, l1, r0, r1 = fr:GetLeft(), c and c:GetLeft(), fr:GetRight(), c and c:GetRight()
+                    if l0 and l1 and r0 and r1 then
+                        local k = c:GetEffectiveScale() / fr:GetEffectiveScale()
+                        local pad = (h == "RIGHT") and (r0 - r1 * k) or (l1 * k - l0)
+                        pad = math.max(0, math.min(24, pad))
+                        x = x + ((h == "RIGHT") and pad or -pad)
+                    end
+                    local y
+                    if i == 1 then y = (v == "TOP") and char.auraTop or (char.auraTop - 30)
+                    else y = (v == "TOP") and (char.auraBottom + 30) or char.auraBottom end
+                    seat(fr, v .. h, UIParent, "BOTTOMLEFT", x, y)
+                    -- Buffs hang from the top of the room beside the portrait,
+                    -- debuffs stand on its bottom.
+                    targets[fr] = { x0 = char.auraX0, x1 = char.auraX1,
+                                    top = (i == 1) and char.auraTop or nil, bottom = (i == 2) and char.auraBottom or nil }
                 end
-                local y
-                if i == 1 then y = (v == "TOP") and char.auraTop or (char.auraTop - 30)
-                else y = (v == "TOP") and (char.auraBottom + 30) or char.auraBottom end
-                seat(fr, v .. h, UIParent, "BOTTOMLEFT", x, y)
-                -- Buffs hang from the top of the room beside the portrait,
-                -- debuffs stand on its bottom.
-                targets[fr] = { x0 = char.auraX0, x1 = char.auraX1,
-                                top = (i == 1) and char.auraTop or nil, bottom = (i == 2) and char.auraBottom or nil }
                 alignSoon(fr)
                 C_Timer.After(1.5, function() pcall(alignNow, fr) end)
             end
@@ -1522,6 +1572,22 @@ ns.commands.buffs = function(rest)
         return
     end
     ns:Print("/men buffs attach  pin the game's buff frames into the layout (toggle)   /men buffs probe  where they are   /men buffs old | live  the target's row as before, or drawn in our look")
+end
+
+-- (0.1.862) Where your debuffs stand with the character panel up.
+ns.commands.debuffs = function(rest)
+    local want = rest and (rest:match("^%s*(orb)") or rest:match("^%s*(panel)"))
+    if want then
+        A.db.debuffPlace = want == "panel" and "panel" or nil
+        pcall(A.SeatBlizzard, A)
+    end
+    -- (said from where they now ARE, not from what was asked)
+    local now = A.debuffsOut and "over the health orb" or (A.auraRoom and "in the character panel" or "where the layout has them (no character panel)")
+    if want == "orb" and not A.debuffsOut and A.auraRoom then
+        ns:Print("Your debuffs stay in the character panel: over the orb needs the health orb showing and the map's dome.")
+    else
+        ns:Print("Your debuffs: " .. now .. "." .. (want and "" or "  /men debuffs orb | panel"))
+    end
 end
 
 -- Player rows sit right of the health pill, or left of the avatar growing

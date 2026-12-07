@@ -1471,12 +1471,20 @@ for name, secs in pairs(RECAST) do
     -- (the rule at the top of this file; a long one here is a mistake)
     if secs >= LONG_BUFF then RECAST[name] = nil end
 end
--- Kept rings (0.1.667): a ring that stayed, red, once run out, and came
+-- Kept rings (0.1.667): a ring that stays, red, once run out, and comes
 -- back at login. Made for Righteous Fury, which since 0.1.679 is the Quick
--- Buff pill's (it lasts half an hour: see the rule at the top). Nothing is
--- kept this way now; the list is empty and the ring code that reads it
--- lies idle.
-local KEEP = {}
+-- Buff pill's (it lasts half an hour: see the rule at the top), and idle
+-- from then until 0.1.862.
+-- (0.1.862) Battle Shout, the player: "a little weird now that it's a
+-- reminder in the middle like seals - it's not so obvious that i need to
+-- cast it once i've been OOC for a while". A plain ring leaves six seconds
+-- after running out when no fight is on, so after a walk nothing said the
+-- shout was off. Kept: out of a fight it shows itself in the middle for
+-- eight seconds and then waits in its corner, grey with a red ring, for as
+-- long as the shout is off; as a fight begins it comes back to the middle
+-- and flashes until you cast. A right-click on it says "not now" (until
+-- you next cast it).
+local KEEP = { ["Battle Shout"] = true }
 local function keepBook(create)
     local db = MinimalUIDB
     if not db then return nil end
@@ -1764,7 +1772,8 @@ local function buildRecast()
             local want = (cur.gone or left <= lowAt(cur)) and QB.db.recastCentre ~= false or false
             -- (A kept one that has run out shows itself in the middle for
             -- eight seconds, then waits in the corner, red.)
-            if want and cur.keep and (cur.gone or left <= 0) and over >= 8 then want = false end
+            -- (0.1.862: out of a fight. In one it stays in the middle like any other.)
+            if want and cur.keep and (cur.gone or left <= 0) and over >= 8 and not fighting then want = false end
             if want ~= (f.want or false) then f.want = want; changed = true end
             if (left <= 0 or cur.gone) and over >= 6 and not fighting and not cur.keep then
                 drop(f)
@@ -1778,7 +1787,7 @@ local function buildRecast()
                 if not cur.outLit then
                     cur.outLit, cur.pingAt = true, now + PING
                     flash(f, "run out")
-                elseif now >= cur.pingAt and not (cur.keep and over >= 8) then
+                elseif now >= cur.pingAt and not (cur.keep and over >= 8 and not fighting) then
                     cur.pingAt = now + PING
                     flash(f, "still out")
                 end
@@ -1857,6 +1866,7 @@ local function buildRecast()
     pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player")
     ev:RegisterEvent("PLAYER_DEAD")
     ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ev:RegisterEvent("PLAYER_REGEN_DISABLED")
     local checkQueued = false
     ev:SetScript("OnEvent", function(_, e, _, _, spellID)
         if e == "PLAYER_DEAD" then
@@ -1865,6 +1875,19 @@ local function buildRecast()
             for i = #live, 1, -1 do
                 local f = live[i]
                 if f.cur and f.cur.keep then f.cur.died = true else drop(f) end
+            end
+            return
+        end
+        if e == "PLAYER_REGEN_DISABLED" then
+            -- (0.1.862) A fight begins: a kept ring waiting in its corner,
+            -- run out, is wanted in the middle again by the look above; it
+            -- flashes as it lands there, and then every PING.
+            local now = GetTime()
+            for _, f in ipairs(live) do
+                local cur = f.cur
+                if cur and cur.keep and (cur.gone or cur.start + cur.dur <= now) then
+                    cur.outLit, cur.pingAt = true, now + TRAVEL + 0.1
+                end
             end
             return
         end
@@ -1892,15 +1915,13 @@ local function buildRecast()
                     -- (One cast in a fight is first seen here, afterwards.)
                     if cur and not cur.seen and not cur.gone and look(cur.name) == "there" then cur.seen = true end
                     if cur and (cur.seen or cur.died) and not cur.gone and look(cur.name) == "not there" then
-                        local left = cur.start + cur.dur - GetTime()
-                        if cur.keep and not cur.died and left > 2 then
-                            -- Taken off by hand with time to spare: that is
-                            -- "not now". No more reminding.
-                            dismiss(f)
-                        else
-                            cur.gone = GetTime()
-                            pcall(f.cd.SetCooldown, f.cd, 0, 0)
-                        end
+                        -- (0.1.862: a kept one taken off with time to
+                        -- spare used to be dismissed for good. It is gone
+                        -- like any other now, and asked for again: the
+                        -- right-click on the ring is the way to say "not
+                        -- now".)
+                        cur.gone = GetTime()
+                        pcall(f.cd.SetCooldown, f.cd, 0, 0)
                     end
                     if cur then cur.died = nil end
                 end

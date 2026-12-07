@@ -3858,6 +3858,275 @@ end
 -- in your bags (0.1.814): extra(out). side = -1 puts the disc on the map's
 -- left and opens its row leftward. nudge = { right, up }: the glyph's place
 -- off the disc's middle, in units.
+-- ── The wait between bandages (0.1.862) ───────────────────────────────────
+-- Asked for: "for first aid bandages in the potion flyout - it needs to have
+-- a countdown for when the next one can be used". The row draws an item's
+-- own cooldown and by that report a bandage shows none, so the wait is
+-- taken to be a debuff on whoever was bandaged. WHICH debuff and how long
+-- is not taken from another game; it is LEARNED here. A use is heard (the
+-- spell a bandage in the row casts: its cast, or its channel's start). Out
+-- of a fight the debuff that began on you with that use is read, and its
+-- number and length are kept (MinimalUIDB.bandage). From then on a use in
+-- a fight, where your debuffs can't be read, runs the countdown off our own
+-- clock for the length learned, and out of a fight the debuff itself says
+-- (so a bandage someone else put on you counts, and one you put on another
+-- does not). If the wait is NOT a debuff here, nothing is learned, nothing
+-- is drawn, and MinimalUIDB.bandage.said tells what was seen.
+-- Shown on every bandage in the row: the dark sweep and the seconds left.
+local BD = { faces = {}, spells = {}, listen = {}, BEFORE = 1.5, AFTER = 12, LEAST = 10 }
+EX.Bandage = BD
+function BD.Is(id)
+    local n = id and itemName(id)
+    return type(n) == "string" and n:find("Bandage") ~= nil
+end
+function BD.Book(create)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return nil end
+    if type(db.bandage) ~= "table" then
+        if not create then return nil end
+        db.bandage = {}
+    end
+    return db.bandage
+end
+function BD.Note(what)
+    local t = BD.Book(true)
+    if not t then return end
+    if type(t.said) ~= "table" then t.said = {} end
+    t.said[what] = (t.said[what] or 0) + 1
+end
+-- The spell a bandage casts, kept as the row is filled (out of a fight).
+function BD.Know(id)
+    local f = C_Item and C_Item.GetItemSpell
+    if not f then return end
+    local ok, _, spell = pcall(f, id)
+    if ok and num(spell) then BD.spells[spell] = id end
+end
+-- Seconds until the next bandage, or nothing.
+function BD.Left(now)
+    local L = BD.lock
+    if not L then return nil end
+    local left = L.start + L.dur - now
+    if left <= 0 then return nil end
+    return left
+end
+-- Your debuffs, read: "blind" where they can't be; else when the wait began
+-- and how long it is, and the debuff; nothing where there is none. Before
+-- its number is known it is the one debuff that began on you with the use
+-- (from BEFORE seconds before it to AFTER after, lasting LEAST or more);
+-- of several, one with "Bandage" in its name, else none (not guessed).
+function BD.Find(usedAt)
+    local U = C_UnitAuras
+    if not (U and U.GetAuraDataByIndex) then return "blind" end
+    local book = BD.Book(false)
+    local known = book and book.id
+    local found, named, many = nil, nil, 0
+    for i = 1, 40 do
+        local ok, a = pcall(U.GetAuraDataByIndex, "player", i, "HARMFUL")
+        if not ok or secret(a) then return "blind" end
+        if type(a) ~= "table" then break end
+        local id, e, d = a.spellId, a.expirationTime, a.duration
+        if num(id) and num(e) and num(d) and d > 0 then
+            if known then
+                if id == known then return e - d, d, a end
+            elseif usedAt and (e - d) >= usedAt - BD.BEFORE and (e - d) <= usedAt + BD.AFTER and d >= BD.LEAST then
+                many = many + 1
+                found = a
+                if type(a.name) == "string" and not secret(a.name) and a.name:find("Bandage") then named = a end
+            end
+        end
+    end
+    local a = named or (many == 1 and found) or nil
+    if not a then return nil, nil, nil, many end
+    return a.expirationTime - a.duration, a.duration, a
+end
+-- The wait set or ended; those who draw it are told.
+function BD.Set(start, dur, sure)
+    local was = BD.lock
+    if not start then
+        if not was then return end
+        BD.lock = nil
+    else
+        if was and math.abs(was.start - start) < 0.05 and math.abs(was.dur - dur) < 0.05 then
+            was.sure = sure
+            return
+        end
+        was = was or {}
+        was.start, was.dur, was.sure = start, dur, sure
+        BD.lock = was
+    end
+    for i = 1, #BD.listen do pcall(BD.listen[i]) end
+end
+-- A look at your debuffs, out of a fight: the truth, and the lesson.
+function BD.Read()
+    if InCombatLockdown() then return end
+    local s, d, a, many = BD.Find(BD.usedAt)
+    if s == "blind" then
+        BD.Note("your debuffs could not be read out of a fight")
+        return
+    end
+    if s then
+        local book = BD.Book(true)
+        if book and not book.id then
+            book.id, book.secs = a.spellId, d
+            book.name = type(a.name) == "string" and not secret(a.name) and a.name or nil
+            book.after = BD.usedAt and math.max(0, s - BD.usedAt) or 0
+            BD.Note("learned: the debuff a bandage leaves on you")
+        elseif book and math.abs((book.secs or 0) - d) > 0.5 then
+            book.secs = d
+        end
+        BD.Set(s, d, true)
+        return
+    end
+    -- None on you: a countdown of our own clock ends (the bandage went on
+    -- someone else, or the wait is over).
+    BD.Set(nil)
+    local book = BD.Book(false)
+    if BD.usedAt and not (book and book.id) and not BD.told and GetTime() - BD.usedAt >= BD.AFTER then
+        BD.told = true
+        BD.Note((many or 0) > 1 and "a bandage used: several debuffs began with it, none named for it (not guessed)"
+            or "a bandage used: no debuff began on you with it")
+    end
+end
+-- Whether a bandage used now goes on you (asked only for a use in a fight).
+function BD.OnMe()
+    local ok, other = pcall(function()
+        return UnitExists("target") and UnitCanAssist("player", "target") and not UnitIsUnit("target", "player")
+    end)
+    if not ok or secret(other) then return true end
+    return not other
+end
+-- A cast of yours: was it a bandage? Then the wait begins.
+function BD.Used(spell, now)
+    if not num(spell) or not BD.spells[spell] then return false end
+    -- (The cast and its channel's start are one use, and so is whatever
+    -- the same bandage says while its own wait runs: a channel's end.)
+    if BD.usedAt and BD.usedSpell == spell and (now - BD.usedAt < 1 or BD.Left(now)) then return true end
+    BD.usedAt, BD.usedSpell, BD.told = now, spell, nil
+    BD.Note(InCombatLockdown() and "a bandage used, in a fight" or "a bandage used")
+    local book = BD.Book(false)
+    if book and num(book.secs) and book.secs > 0 and BD.OnMe() then
+        BD.Set(now, book.secs + (num(book.after) and book.after or 0), false)
+    end
+    C_Timer.After(0.6, BD.Read)
+    C_Timer.After(2, BD.Read)
+    C_Timer.After(BD.AFTER + 0.5, BD.Read)
+    return true
+end
+-- On a button of the row: the sweep and the seconds, while a bandage is on
+-- it and the wait runs.
+function BD.Clear(b)
+    b.bdOn, b.bdS, b.bdD = nil, nil, nil
+    if b.wait then b.wait:SetText("") end
+    pcall(b.cd.SetCooldown, b.cd, 0, 0)
+    if b.cd.SetHideCountdownNumbers then pcall(b.cd.SetHideCountdownNumbers, b.cd, false) end
+end
+-- A place of the row given a thing, a spell or nothing (out of a fight).
+function BD.Mark(b, id)
+    b.bandage = id and BD.Is(id) or nil
+    if b.bandage then BD.Know(id) elseif b.bdOn then BD.Clear(b) end
+end
+function BD.Paint(b, now)
+    local left = b.bandage and BD.Left(now) or nil
+    if not left then
+        if b.bdOn then BD.Clear(b) end
+        return
+    end
+    local L = BD.lock
+    -- (the sweep is set when the wait is, not at every look)
+    if b.bdS ~= L.start or b.bdD ~= L.dur then
+        b.bdS, b.bdD = L.start, L.dur
+        pcall(b.cd.SetCooldown, b.cd, L.start, L.dur)
+    end
+    if not b.bdOn then
+        b.bdOn = true
+        -- (the seconds are ours, so the game's own are not drawn under them)
+        if b.cd.SetHideCountdownNumbers then pcall(b.cd.SetHideCountdownNumbers, b.cd, true) end
+        if not b.wait then
+            b.wait = ns:CreateText(b.over or b, 12)
+            b.wait:SetPoint("CENTER", b, "CENTER", 0, 0)
+            b.wait:SetShadowOffset(1, -1)
+            b.wait:SetShadowColor(0, 0, 0, 0.9)
+        end
+    end
+    b.wait:SetText(math.ceil(left))
+    BD.faces[b] = true
+    if not BD.tick then
+        BD.tick = CreateFrame("Frame")
+        local acc = 0
+        BD.tick:SetScript("OnUpdate", function(self, dt)
+            acc = acc + dt
+            if acc < 0.2 then return end
+            acc = 0
+            BD.Beat(GetTime())
+        end)
+    end
+    BD.tick:Show()
+end
+-- Five times a second while a wait is drawn: the seconds; and at its end
+-- the rows are told, so each draws its things' own cooldowns again.
+function BD.Beat(now)
+    if not BD.Left(now) then
+        BD.Set(nil)
+        for f in pairs(BD.faces) do
+            if f.bdOn then BD.Clear(f) end
+            BD.faces[f] = nil
+        end
+        if BD.tick then BD.tick:Hide() end
+        return
+    end
+    for f in pairs(BD.faces) do
+        BD.Paint(f, now)
+        if not f.bdOn then BD.faces[f] = nil end
+    end
+end
+function BD.Listen(fn)
+    BD.listen[#BD.listen + 1] = fn
+    if BD.ev then return end
+    local ev = CreateFrame("Frame")
+    BD.ev = ev
+    pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player")
+    pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_CHANNEL_START", "player")
+    pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player")
+    pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
+    pcall(ev.RegisterEvent, ev, "PLAYER_ENTERING_WORLD")
+    local queued = false
+    ev:SetScript("OnEvent", function(_, e, _, _, spell)
+        if e == "UNIT_SPELLCAST_SUCCEEDED" or e == "UNIT_SPELLCAST_CHANNEL_START" then
+            pcall(BD.Used, spell, GetTime())
+            return
+        end
+        -- (your auras change all the time: looked at only out of a fight,
+        -- at most three times a second, and only while there is something
+        -- to learn or a wait that may have begun or ended)
+        if e == "UNIT_AURA" then
+            local book = BD.Book(false)
+            if InCombatLockdown() or not ((book and book.id) or BD.usedAt) then return end
+        end
+        if queued then return end
+        queued = true
+        C_Timer.After(0.3, function()
+            queued = false
+            pcall(BD.Read)
+        end)
+    end)
+end
+ns.commands.bandage = function(rest)
+    local book = BD.Book(false)
+    if rest and rest:find("forget") then
+        if book then book.id, book.secs, book.name, book.after = nil, nil, nil, nil end
+        BD.Set(nil)
+        ns:Print("The wait after a bandage is forgotten. Use a bandage on yourself out of a fight and it is learned again.")
+        return
+    end
+    if book and book.id and num(book.secs) then
+        ns:Print(string.format("The wait after a bandage: %d s (%s), learned from the game.  /men bandage forget: learn it again",
+            math.floor(book.secs + 0.5), tostring(book.name or ("debuff " .. tostring(book.id)))))
+    else
+        ns:Print("The wait after a bandage is not learned yet: use a bandage on yourself out of a fight once, and from then on it counts down in a fight too.")
+    end
+end
+-- ── end of the wait between bandages ──────────────────────────────────────
+
 local function buildFlyout(spec)
     local S = 24
     local anchor = CreateFrame("Button", spec.name, UIParent, "SecureHandlerClickTemplate")
@@ -3953,6 +4222,7 @@ local function buildFlyout(spec)
         count:SetShadowOffset(1, -1)
         count:SetShadowColor(0, 0, 0, 0.9)
         b.ring, b.icon, b.cd, b.count = bring, icon, cd, count
+        b.over = over
         b:SetScript("OnEnter", function(self)
             self.ring:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
             if not (self.item or self.spell) then return end
@@ -4008,14 +4278,18 @@ local function buildFlyout(spec)
                 b.count:SetText(n > 1 and n or "")
                 b.icon:SetDesaturated(n == 0)
                 b.icon:SetAlpha(n == 0 and 0.4 or 1)
+                -- (0.1.862: the wait between bandages is drawn in place of
+                -- a bandage's own cooldown while it runs)
+                if b.bdOn or b.bandage then BD.Paint(b, GetTime()) end
                 local f = CC.GetItemCooldown or _G.GetItemCooldown
-                if f then
+                if f and not b.bdOn then
                     local ok, start, dur = pcall(f, b.item)
                     if ok and start ~= nil and dur ~= nil then pcall(b.cd.SetCooldown, b.cd, start, dur) end
                 end
             end
         end
     end
+    if not spec.spells then BD.Listen(function() update() end) end
     -- Which potions, and where the flask sits: out of combat only.
     local stale, have, order = false, {}, {}
     -- (Which places of `order` are spells; the spells after the bag's
@@ -4069,6 +4343,7 @@ local function buildFlyout(spec)
             local id = order[i]
             if id and asSpell[i] then
                 b.spell, b.item = id, nil
+                BD.Mark(b, nil)
                 b:SetAttribute("type", "spell")
                 b:SetAttribute("spell", id)
                 local tex = C_Spell.GetSpellTexture and call(C_Spell.GetSpellTexture, id)
@@ -4079,6 +4354,7 @@ local function buildFlyout(spec)
                 b:Show()
             elseif id then
                 b.item, b.spell = id, nil
+                BD.Mark(b, id)
                 b:SetAttribute("type", "item")
                 b:SetAttribute("item", "item:" .. id)
                 local f = C_Item and C_Item.GetItemIconByID
@@ -4087,6 +4363,7 @@ local function buildFlyout(spec)
                 b:Show()
             else
                 b.item, b.spell = nil, nil
+                BD.Mark(b, nil)
                 b:SetAttribute("type", nil)
                 b:Hide()
             end

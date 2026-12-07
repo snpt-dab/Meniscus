@@ -37,6 +37,10 @@ WRAP = cut(SRC, 'local function applyWrap(fr, force)', '\nend\n', True)
 PUT = cut(SRC, '-- ── The plan put on the game\'s two frames', '-- ── end of the plan put on the game\'s two frames')
 SEAT = cut(SRC, 'function A:SeatBlizzard()', '\nend\n', True)
 RUN = cut(SRC, 'local function skinBlizzardFrame(frame)', '\nend\n', True)
+SEATS = cut(SRC, 'local seats, seating, hooked = {}, false, {}', '-- Which corner of its frame Blizzard fills')
+ALIGN = cut(SRC, 'targets = {}\nlocal aligning = false', '-- \u2500\u2500 The plan put on the game\'s two frames')
+CMD = cut(SRC, 'ns.commands.debuffs = function(rest)', '\nend\n', True)
+PANEL = io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read()
 
 n, fails = [0], []
 
@@ -188,10 +192,90 @@ end
 function setWrap(fr, k) wraps[fr] = k end
 '''
 
+# (0.1.862) the real seat, reseat and alignNow, on frames that stand on a
+# screen: a frame's pinned corner is where its icons start (the corner it
+# fills from), a button's edges are asked the way the game is asked
+SEATING = r'''
+UIParent = { GetEffectiveScale = function() return 1 end }
+QUEUE = {}
+C_Timer = { After = function(t, fn) QUEUE[#QUEUE + 1] = fn end }
+function date() return "12:00:00" end
+ns.commands = {}
+function ns:Print(s) SAID = s end
+local targets, alignSoon, alignNow
+''' + SEATS + ALIGN + r'''
+function onScreen(fr, name)
+  fr.name, fr.sets = name, 0
+  function fr:GetName() return self.name end
+  function fr:ClearAllPoints() self.pt = nil end
+  function fr:SetPoint(p, rel, rp, x, y) self.pt = { p, x, y }; self.sets = self.sets + 1 end
+  function fr:SetClampedToScreen() end
+  for _, b in ipairs(fr.auraFrames) do
+    function b:GetEffectiveScale() return self.scale end
+    local function edge(i)
+      return function(self)
+        if not (self.laid and fr.pt) then return nil end
+        local l, r, t, bt = box(self)
+        local v = ({ l + fr.pt[2], r + fr.pt[2], t + fr.pt[3], bt + fr.pt[3] })[i]
+        return v / self.scale
+      end
+    end
+    b.GetLeft, b.GetRight, b.GetTop, b.GetBottom = edge(1), edge(2), edge(3), edge(4)
+  end
+  -- the hook wrapTo puts on the game's layout: stood again after each one
+  local lay = fr.UpdateGridLayout
+  function fr:UpdateGridLayout() lay(self); if targets[self] then pcall(alignNow, self) end end
+end
+local function corner(fr)
+  local c = fr.AuraContainer
+  return (c.addIconsToTop and "BOTTOM" or "TOP") .. (c.addIconsToRight and "LEFT" or "RIGHT")
+end
+function seatOver(fr, cx, y)
+  seat(fr, corner(fr), UIParent, "BOTTOMLEFT", cx, y)
+  targets[fr] = { cx = cx, bottom = y }
+  alignNow(fr)
+end
+function seatRoom(fr, x0, x1, top, bottom)
+  seat(fr, corner(fr), UIParent, "BOTTOMLEFT", x0, top or bottom)
+  targets[fr] = { x0 = x0, x1 = x1, top = top, bottom = bottom }
+  alignNow(fr)
+end
+-- the icons showing, on the screen: l, r, top, bottom, ...
+function shownAt(fr)
+  local out = {}
+  for _, b in ipairs(fr.auraFrames) do
+    if b.shown and b.laid and not b.isAuraAnchor then
+      local l, r, _, _, it, ib = box(b)
+      out[#out + 1] = l + fr.pt[2]; out[#out + 1] = r + fr.pt[2]
+      out[#out + 1] = it + fr.pt[3]; out[#out + 1] = ib + fr.pt[3]
+    end
+  end
+  return out
+end
+A.db = {}
+ORB_OK, SEATED = true, 0
+function A:SeatBlizzard()
+  SEATED = SEATED + 1
+  self.auraRoom = PANEL_UP and {} or nil
+  self.debuffsOut = (PANEL_UP and ORB_OK and self.db.debuffPlace ~= "panel") and true or false
+end
+PANEL_UP = true
+''' + CMD + r'''
+function orb(l, r, t, sc, shown)
+  local o = { l = l, r = r, t = t, sc = sc, shown = shown ~= false }
+  function o:IsShown() return self.shown end
+  function o:GetLeft() return self.l end
+  function o:GetRight() return self.r end
+  function o:GetTop() return self.t end
+  function o:GetEffectiveScale() return self.sc end
+  return o
+end
+'''
+
 
 def game(room=True, bTop=False, bRight=True, dTop=True, dRight=False, pad=5):
     lua = L.LuaRuntime()
-    lua.execute(HEAD + PLAN + TAIL)
+    lua.execute(HEAD.replace('\nlocal function box(b)', '\nfunction box(b)') + PLAN + TAIL + SEATING)
     g = lua.globals()
     g.BuffFrame = g.newFrame(32, 0, False, bTop, bRight)
     g.DebuffFrame = g.newFrame(16, 6, True, dTop, dRight)
@@ -466,9 +550,156 @@ g.auras(g.BuffFrame, 12); g.auras(g.DebuffFrame, 2)
 w, bs, ds = worst(g)
 check('with the game\'s padding at 3: icons of 22, no clash, inside', w == 0 and inside(bs) and inside(ds) and abs((bs[0][1] - bs[0][0]) - 22) < 0.01, (w, bs[0]))
 
+# ── 9. the debuffs out of the panel, over the health orb (0.1.862) ─────────
+lua, g = game()
+F = g.FIT_
+check('out: no row is kept for debuffs', F.Need(12, 0, 6, 0) == 2 and F.Need(0, 0, 6, 0) == 0, (F.Need(12, 0, 6, 0), F.Need(0, 0, 6, 0)))
+check('in: a row is still kept when none is said', F.Need(12, 0, 6) == 3 and F.Need(12, 0, 6, 1) == 3)
+check('out: eighteen buffs in three rows of six', tuple(F.Plan(18, 0, 167, 72, 5, 0))[0:4:2] == (3, 6), tuple(F.Plan(18, 0, 167, 72, 5, 0)))
+check('in: eighteen buffs want four', F.Plan(18, 0, 167, 72, 5)[0] == 4)
+check('out: nineteen go to four rows of nine', tuple(F.Plan(19, 0, 167, 72, 5, 0))[0:4:2] == (4, 9), tuple(F.Plan(19, 0, 167, 72, 5, 0)))
+check('out: the most the game shows fits in four rows', F.Plan(32, 0, 167, 72, 5, 0)[0] == 4 and F.Plan(32, 0, 167, 72, 5, 0)[3] is True)
+check('out: from four rows, sixteen go back to three, seventeen stay', F.Pick(4, 16, 0, 167, 72, 5, 0)[0] == 3 and F.Pick(4, 17, 0, 167, 72, 5, 0)[0] == 4,
+      (F.Pick(4, 16, 0, 167, 72, 5, 0)[0], F.Pick(4, 17, 0, 167, 72, 5, 0)[0]))
+check('out: icons of 28, six to a row, ten over the orb', (F.OUT, F.OUT_PER, F.OUT_GAP) == (28, 6, 10), (F.OUT, F.OUT_PER, F.OUT_GAP))
+
+# where: the orb's middle and a line over its top, in the screen's units
+dome = lua.eval('{}')
+o = g.orb(300, 420, 130, 1)
+check('over the orb: its middle, ten over its top', tuple(F.Over(None, o, 1, dome)) == (360, 140), tuple(F.Over(None, o, 1, dome) or ()))
+check('... said as "orb" too', tuple(F.Over('orb', o, 1, dome)) == (360, 140))
+o2 = g.orb(300, 420, 130, 0.8)
+r = F.Over(None, o2, 0.64, dome)
+check('... an orb of another scale, in the screen\'s units', abs(r[0] - 450) < 1e-6 and abs(r[1] - 172.5) < 1e-6, tuple(r))
+check('"panel" keeps them in the panel', F.Over('panel', o, 1, dome) is None)
+check('no orb: the panel', F.Over(None, None, 1, dome) is None)
+check('an orb not showing: the panel', F.Over(None, g.orb(300, 420, 130, 1, False), 1, dome) is None)
+check('no dome (the cast bar stands over the orb then): the panel', F.Over(None, o, 1, None) is None)
+check('an orb not yet placed: the panel', F.Over(None, g.orb(None, 420, 130, 1), 1, dome) is None and F.Over(None, g.orb(300, 420, None, 1), 1, dome) is None)
+check('a place that can\'t be read: the panel', F.Over(None, g.orb(g.SECRET, 420, 130, 1), 1, dome) is None
+      and F.Over(None, g.orb(300, g.SECRET, 130, 1), 1, dome) is None and F.Over(None, g.orb(300, 420, g.SECRET, 1), 1, dome) is None
+      and F.Over(None, g.orb(300, 420, 130, g.SECRET), 1, dome) is None and F.Over(None, o, g.SECRET, dome) is None)
+check('a screen with no scale: the panel', F.Over(None, o, 0, dome) is None and F.Over(None, o, None, dome) is None)
+check('an orb that raises: the panel, no error', F.Over(None, lua.eval('{ IsShown = function() error("no") end }'), 1, dome) is None)
+
+# the plan with the debuffs out
+lua, g = game()
+g.A_.debuffsOut = True
+g.auras(g.BuffFrame, 18); g.auras(g.DebuffFrame, 5)
+b1, d1 = g.BuffFrame.auraFrames[1], g.DebuffFrame.auraFrames[1]
+check('out: eighteen buffs and five debuffs: three rows of six', g.A_.fitRows == 3 and g.BuffFrame.AuraContainer.iconStride == 6, (g.A_.fitRows, g.BuffFrame.AuraContainer.iconStride))
+check('out: the buffs at 21.6', abs(b1.scale - 21.6 / 30) < 1e-6, b1.scale)
+check('out: a debuff is 28 and square', d1.__muiSize == 28 and abs(d1.scale - 28 / 30.0) < 1e-6 and d1.h == 30, (d1.__muiSize, d1.scale, d1.h))
+check('out: six debuffs to a row', g.DebuffFrame.AuraContainer.iconStride == 6)
+check('out: a private place is still left as it is', g.DebuffFrame.auraFrames[17].h == 40 and g.DebuffFrame.auraFrames[17].__muiSize is None)
+rec = g.MinimalUIDB.auraroom
+check('out: the record says where the debuffs are', 'with 18 buffs and the debuffs over the health orb' in rec[len(rec)], rec[len(rec)])
+bs = icons(g, g.BuffFrame, True)
+check('out: the buffs use the whole room', inside(bs) and len(set(round(i[2], 2) for i in bs)) == 3 and abs(max(i[3] for i in bs) - 72) < 0.01, max(i[3] for i in bs))
+nrec = len(rec)
+g.auras(g.DebuffFrame, 13)
+check('out: thirteen debuffs change nothing for the buffs', g.A_.fitRows == 3 and abs(b1.scale - 21.6 / 30) < 1e-6 and len(g.MinimalUIDB.auraroom) == nrec, g.A_.fitRows)
+g.auras(g.BuffFrame, 19)
+check('out: a nineteenth buff: four rows of nine, the debuffs as they were',
+      g.A_.fitRows == 4 and g.BuffFrame.AuraContainer.iconStride == 9 and g.DebuffFrame.AuraContainer.iconStride == 6 and d1.__muiSize == 28,
+      (g.A_.fitRows, g.DebuffFrame.AuraContainer.iconStride, d1.__muiSize))
+g.auras(g.BuffFrame, 32)
+bs = icons(g, g.BuffFrame, True)
+check('out: thirty-two buffs: four rows, inside the room', g.A_.fitRows == 4 and inside(bs) and len(bs) == 32, g.A_.fitRows)
+# back in the panel, and out again
+g.auras(g.BuffFrame, 12); g.auras(g.BuffFrame, 9); g.auras(g.DebuffFrame, 2)
+check('out: twelve then nine buffs: three rows again', g.A_.fitRows == 3)
+nrec = len(g.MinimalUIDB.auraroom)
+g.A_.debuffsOut = False
+g.fit()
+w, bs, ds = worst(g)
+check('moved back in: the debuffs take the plan\'s size and a row', d1.__muiSize == g.A_.fitSize and abs(d1.scale - 21.6 / 30) < 1e-6 and w == 0 and inside(ds), (d1.__muiSize, w))
+check('... and that is a line on record', len(g.MinimalUIDB.auraroom) == nrec + 1 and 'and 2 debuffs' in g.MinimalUIDB.auraroom[nrec + 1], list(g.MinimalUIDB.auraroom.values())[-1])
+g.A_.debuffsOut = True
+g.fit()
+check('moved out again: 28, six to a row, and on record', d1.__muiSize == 28 and g.DebuffFrame.AuraContainer.iconStride == 6 and len(g.MinimalUIDB.auraroom) == nrec + 2)
+
+# stood over the orb by the real seat and alignNow: 1 to 16 debuffs, each way of filling
+CX, LINE = 360.0, 140.0
+bad, sizes, rows, clash = [], [], [], []
+for dTop in (False, True):
+    for dRight in (False, True):
+        lua, g = game(dTop=dTop, dRight=dRight)
+        g.A_.debuffsOut = True
+        g.onScreen(g.BuffFrame, 'BuffFrame'); g.onScreen(g.DebuffFrame, 'DebuffFrame')
+        g.auras(g.BuffFrame, 12); g.auras(g.DebuffFrame, 1)
+        g.seatRoom(g.BuffFrame, 100, 267, 172, None)
+        g.seatOver(g.DebuffFrame, CX, LINE)
+        for nd in list(range(1, 17)) + [3, 1]:
+            g.auras(g.DebuffFrame, nd)
+            t = g.shownAt(g.DebuffFrame)
+            v = [t[i] for i in range(1, len(t) + 1)]
+            ic = [tuple(v[i:i + 4]) for i in range(0, len(v), 4)]
+            L_, R_ = min(i[0] for i in ic), max(i[1] for i in ic)
+            if abs((L_ + R_) / 2 - CX) > 0.5 or abs(min(i[3] for i in ic) - LINE) > 0.5 or len(ic) != nd:
+                bad.append((dTop, dRight, nd, round((L_ + R_) / 2, 2), round(min(i[3] for i in ic), 2)))
+            if any(abs((i[1] - i[0]) - 28) > 0.01 or abs((i[2] - i[3]) - 28) > 0.01 for i in ic):
+                sizes.append((dTop, dRight, nd))
+            if len(set(round(i[2], 1) for i in ic)) != -(-nd // 6):
+                rows.append((dTop, dRight, nd, len(set(round(i[2], 1) for i in ic))))
+            for i, a in enumerate(ic):
+                for b in ic[i + 1:]:
+                    if min(a[1], b[1]) - max(a[0], b[0]) > 0.01 and min(a[2], b[2]) - max(a[3], b[3]) > 0.01:
+                        clash.append((dTop, dRight, nd))
+check('over the orb: the block\'s middle on the orb\'s and its foot on the line, 1 to 16 debuffs, every way of filling', not bad, bad[:5])
+check('... every icon 28 by 28 on the screen', not sizes, sizes[:5])
+check('... six to a row', not rows, rows[:5])
+check('... none over another', not clash, clash[:5])
+lua, g = game()
+g.A_.debuffsOut = True
+g.onScreen(g.BuffFrame, 'BuffFrame'); g.onScreen(g.DebuffFrame, 'DebuffFrame')
+g.auras(g.BuffFrame, 12); g.auras(g.DebuffFrame, 2)
+g.seatRoom(g.BuffFrame, 100, 267, 172, None)
+g.seatOver(g.DebuffFrame, CX, LINE)
+t = g.shownAt(g.BuffFrame)
+v = [t[i] for i in range(1, len(t) + 1)]
+check('the buffs still stand in their room by its left and top', abs(min(v[0::4]) - 100) < 0.5 and abs(max(v[2::4]) - 172) < 0.5 and max(v[1::4]) <= 267.5, (min(v[0::4]), max(v[2::4])))
+sets = g.DebuffFrame.sets
+g.auras(g.DebuffFrame, 2)
+check('a look with nothing changed moves nothing', g.DebuffFrame.sets == sets, g.DebuffFrame.sets - sets)
+g.auras(g.DebuffFrame, 3)
+check('a third debuff: the frame is moved at that very layout', g.DebuffFrame.sets > sets and len(g.QUEUE) == 0 or g.DebuffFrame.sets > sets, g.DebuffFrame.sets - sets)
+check('where the frames were moved is on record', g.MinimalUIDB.buffalign is not None and g.MinimalUIDB.buffalign['DebuffFrame'] is not None)
+
+# the command
+lua, g = game()
+g.A_.debuffsOut = True   # (as the last seating left it)
+g.ns.commands.debuffs('')
+check('/men debuffs: says where they are and how to change it', 'over the health orb' in g.SAID and '/men debuffs orb | panel' in g.SAID and g.SEATED == 0, g.SAID)
+g.ns.commands.debuffs('panel')
+check('/men debuffs panel: kept, seated again, said', g.A_.db.debuffPlace == 'panel' and g.SEATED == 1 and 'in the character panel' in g.SAID, (g.A_.db.debuffPlace, g.SAID))
+g.ns.commands.debuffs(' orb')
+check('/men debuffs orb: the setting is cleared, seated again', g.A_.db.debuffPlace is None and g.SEATED == 2 and 'over the health orb' in g.SAID, g.SAID)
+g.ORB_OK = False
+g.ns.commands.debuffs('orb')
+check('... where the orb place can\'t be had it says so', 'stay in the character panel' in g.SAID, g.SAID)
+g.PANEL_UP = False
+g.ns.commands.debuffs('orb')
+check('... with no character panel it says that', 'no character panel' in g.SAID, g.SAID)
+g.SEATED = 0
+g.ns.commands.debuffs('elsewhere')
+check('a word it does not know changes nothing', g.SEATED == 0 and g.A_.db.debuffPlace is None)
+
 # ── 8. where it is called from ────────────────────────────────────────────
+check('the seating asks where the debuffs go', 'local ocx, oy = FIT.Over(self.db.debuffPlace, O and O.health, UIParent:GetEffectiveScale(), _G.MinimalUI_MinimapDome)' in SEAT
+      and 'self.debuffsOut = ocx and true or false' in SEAT)
+check('... before the frames are wrapped and seated', SEAT.index('self.debuffsOut = ocx and true or false') < SEAT.index('pcall(wrapTo, fr, char.auraX1 - char.auraX0)'))
+check('... and holds the debuffs by their middle on the line', '                if i == 2 and ocx then\n' in SEAT and '                    targets[fr] = { cx = ocx, bottom = oy }' in SEAT
+      and '                    seat(fr, v .. h, UIParent, "BOTTOMLEFT", ocx, oy)' in SEAT)
+check('... asks again while the orb has no place yet, three times at most', 'if not ocx and self.db.debuffPlace ~= "panel" and (self.overTries or 0) < 3 then' in SEAT)
+check('the layout hook stands the block again at once', '            if targets[self] then pcall(alignNow, self); alignSoon(self) end' in SRC)
+check('a measured row length gives way to the debuffs\' six', '        wraps[fr] = (fr == DebuffFrame and A.debuffsOut) and FIT.OUT_PER or A.fitPer' in SRC)
+check('the settings have the choice as a dropdown', '{ "Your debuffs", kind = "dropdown"' in PANEL and 'options = function() return DEBUFF_PLACES end' in PANEL
+      and 'set = function(k) cmd("debuffs", k) end' in PANEL and '["Your debuffs"] = "' in PANEL and '"/men debuffs [orb | panel]' in PANEL)
+note = PANEL[PANEL.index('{ "Your debuffs", kind = "dropdown", note = "') + len('{ "Your debuffs", kind = "dropdown", note = "'):]
+check('... its note is one short line', len(note[:note.index('"')]) <= 64, len(note[:note.index('"')]))
 check('the seating gives the room its size', 'room.w, room.h = char.auraX1 - char.auraX0, char.auraTop - char.auraBottom' in SEAT and 'self.auraRoom = room' in SEAT)
-check('the seating forgets the room first', SEAT.index('self.auraRoom = nil') < SEAT.index('self.auraRoom = room'))
+check('the seating forgets the room first', SEAT.index('self.auraRoom, self.debuffsOut = nil, nil') < SEAT.index('self.auraRoom = room'))
 check('the seating plans after both frames are seated', SEAT.index('pcall(fitBuffs)') > SEAT.index('alignSoon(fr)') and SEAT.index('pcall(fitBuffs)') < SEAT.index('elseif slots'))
 check('out of the panel the buttons are undressed', 'if had and not self.auraRoom then' in SEAT
       and '            if fr and FIT.Dress(fr, nil) and fr.UpdateGridLayout then pcall(fr.UpdateGridLayout, fr) end' in SEAT)

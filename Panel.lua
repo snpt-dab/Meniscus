@@ -38,6 +38,7 @@ end
 
 local function UF() return ns.modules.UnitFrames end
 local function cmd(name, arg) local f = ns.commands[name]; if f then f(arg) end end
+local DEBUFF_PLACES = { { key = "orb", label = "Over the health orb" }, { key = "panel", label = "In the character panel" } }
 local TOTEM_PLACES = { { key = "area", label = "In the pet area" }, { key = "panel", label = "On the character panel" } }
 local function flagReload() ns.needsReload = true end
 
@@ -450,6 +451,10 @@ local PAGES = {
                                             { key = "strong", label = "Strong (as the talent mark)" } } end,
               get = function() return ns.modules.QuickBuff.db.recastFlash or "soft" end,
               set = function(k) ns.modules.QuickBuff.db.recastFlash = k end },
+            { "Your debuffs", kind = "dropdown", note = "With the character panel: over the orb, larger, or in the panel",
+              options = function() return DEBUFF_PLACES end,
+              get = function() return ns.modules.Auras.db.debuffPlace == "panel" and "panel" or "orb" end,
+              set = function(k) cmd("debuffs", k) end },
             { "Pin the game's buff frames into the layout", kind = "switch", note = "Turning it off needs a reload",
               get = function() return ns.modules.Auras.db.attachBlizz end,
               set = function() cmd("buffs", "attach") end },
@@ -908,6 +913,7 @@ local KEYS = {
     ["Player frame"] = "portrait character panel",
     ["Shows"] = "right wing damage meter objectives tracker panel",
     ["Pet orbs instead of the pet frame"] = "hunter warlock pet health",
+    ["Your debuffs"] = "debuff curse poison disease magic harmful place where orb health panel visible larger move",
     ["Totems"] = "shaman totem bar timer time left element fire earth water air pet zone area",
     ["Totem effects"] = "shaman totem animation motion pour drain embers bubbles wisps flash still",
     ["Class colour in the mana orb"] = "mana swirl wisp tint color holy shadow gold purple priest paladin warlock subtle clear strong motes sparkles lights",
@@ -1836,6 +1842,8 @@ ns.commands.help = function()
         "/men petorbs | petgrid  pet orbs instead of the pet frame / show empty pet action slots",
         "/men cheer [save]  show a critical heal as it is drawn; save: on someone near death",
         "/men rawmouse [on | off]  turn raw mouse input on at every login",
+        "/men debuffs [orb | panel]  where your debuffs stand: over the health orb, or in the character panel",
+        "/men bandage [forget]  the wait after a bandage as learned from the game; forget: learn it again",
         "/men totems [area | panel | orbs | plain | fx]  shamans: where the totems sit, as orbs or plain, effects on / off",
         "/men winprobe [clear]  record the Blizzard window that is open, for restyling",
         "/men version  your version, and whether a newer one has been seen on another player",

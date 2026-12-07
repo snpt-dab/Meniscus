@@ -75,9 +75,10 @@ ns.modules.Extras = { Flash = function(host, o)
 end }
 function ns:CharKey() return "me" end
 function ns:CreateText(parent) return widget(parent) end
-SPELLS = { [100] = "Seal of Righteousness", [101] = "Seal of Command", [200] = "Slice and Dice" }
+SPELLS = { [100] = "Seal of Righteousness", [101] = "Seal of Command", [200] = "Slice and Dice", [300] = "Battle Shout" }
 C_Spell = { GetSpellName = function(id) return SPELLS[id] end, GetSpellTexture = function() return 1 end }
-C_UnitAuras = { GetAuraDataBySpellName = function() return nil end }
+AURA = {}
+C_UnitAuras = { GetAuraDataBySpellName = function(unit, name) return AURA[name] end }
 C_Timer = { After = function(d, f) QUEUE[#QUEUE + 1] = f end }
 GameTooltip = widget()
 function GetTime() return NOW end
@@ -85,9 +86,10 @@ FIGHT = true
 function InCombatLockdown() return FIGHT end
 function UnitIsDeadOrGhost() return false end
 '''
-def world():
+def world(pre=''):
     w = L.LuaRuntime(unpack_returned_tuples=True)
     w.execute(HEAD)
+    w.execute(pre)
     w.execute(BLOCK + TAIL)
     return w
 
@@ -102,6 +104,10 @@ function ring(name)
     if f.cur and f.cur.name == name and f.shown then return f end
   end
 end
+-- (an event reaches the rings only if they asked to hear it)
+function ev(e) if EVF.events[e] then EVF.scripts.OnEvent(EVF, e, "player") end end
+function flush() local q = QUEUE QUEUE = {} for _, f in ipairs(q) do f() end end
+function kept(name) local b = MinimalUIDB.keepBuff and MinimalUIDB.keepBuff.me return b and b[name] or nil end
 function at(name) local f = ring(name) if not f then return nil end return f.px * f.scale, f.py * f.scale, f.scale end
 -- Play `secs` at sixty frames a second; of each ring named, the largest move in one frame and the
 -- furthest right it got.
@@ -326,6 +332,98 @@ check('... and every strength times what was asked (0.7)',
 check('... dark at its end', g('B.dark'))
 check('put out half way: gone at once, nothing left lit', abs(g('C.secs') - 0.3) < 0.04 and g('C.dark'), g('C.secs'))
 check('... and played again it runs its whole length', abs(g('C.again') - 1.8) < 0.04, g('C.again'))
+
+# 6. Battle Shout: a ring that is kept (0.1.862)
+# The player: "it's not so obvious that i need to cast it once i've been OOC
+# for a while". A plain ring leaves six seconds after running out when no
+# fight is on; this one stays until the shout is cast again.
+SHOUT = 'Battle Shout'
+w = world()
+w.execute('cast(300) play(1)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('Battle Shout cast: a ring at home, and remembered for this character', near(x, HOME_X) and w.eval('ring("%s").cur.keep' % SHOUT) is True and w.eval('kept("%s")' % SHOUT) is True,
+      (x, w.eval('kept("%s")' % SHOUT)))
+w.execute('cast(100) play(1)')
+check('a seal is not remembered', w.eval('kept("%s")' % SEAL) is None and w.eval('ring("%s").cur.keep' % SEAL) is None)
+w.execute(CLEAR)
+check('a right-click on a kept ring forgets it', w.eval('kept("%s")' % SHOUT) is None and w.eval('ring("%s") == nil' % SHOUT))
+
+# in a fight it runs out: the middle, and it stays there flashing
+w = world()
+w.execute('cast(300) play(112)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('low in a fight (ten seconds left of two minutes): in the middle', near(x, MID) and near(sc, 1.9, 0.01), (x, sc))
+w.execute('play(9.5) P0 = #PLAYS play(8.6)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('run out in a fight, ten seconds on: still in the middle', near(x, MID) and near(sc, 1.9, 0.01), (x, sc))
+w.execute('P1 = #PLAYS play(12)')
+check('... and still flashing every three seconds', w.eval('#PLAYS - P1') == 4, w.eval('#PLAYS - P1'))
+
+# the fight ends: eight seconds more in the middle, then the corner, for good
+w.execute('FIGHT = false ev("PLAYER_REGEN_ENABLED") play(7)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('the fight over: seven seconds on it still shows itself in the middle', near(x, MID), x)
+w.execute('play(4)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('... then it goes to its corner', near(x, HOME_X) and near(y, HOME_Y) and sc == 1, (x, y, sc))
+w.execute('P2 = #PLAYS play(120)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('two minutes out of a fight: the ring is still there, in its corner', w.eval('ring("%s") ~= nil' % SHOUT) and near(x, HOME_X) and sc == 1, (x, sc))
+check('... red and grey, and quiet', w.eval('#PLAYS - P2') == 0 and w.eval('ring("%s").cur.gone ~= nil' % SHOUT), w.eval('#PLAYS - P2'))
+
+# a fight begins: back to the middle, a flash as it lands, then every three seconds
+w.execute('FIGHT = true ev("PLAYER_REGEN_DISABLED") P3 = #PLAYS play(0.9)')
+check('a fight begins: the ring sets off, and does not flash on its way', w.eval('#PLAYS - P3') == 0 and w.eval('at("%s")' % SHOUT)[0] > HOME_X + 50,
+      (w.eval('#PLAYS - P3'), w.eval('at("%s")' % SHOUT)[0]))
+w.execute('play(0.4)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('... it lands in the middle with a flash', w.eval('#PLAYS - P3') == 1 and near(x, MID) and near(sc, 1.9, 0.01), (w.eval('#PLAYS - P3'), x, sc))
+w.execute('play(6.2)')
+check('... and flashes every three seconds until you cast', w.eval('#PLAYS - P3') == 3, w.eval('#PLAYS - P3'))
+w.execute('STOPS = 0 cast(300) play(2)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('cast: the flash is put out and the ring goes home with its time', w.eval('STOPS') >= 1 and near(x, HOME_X) and sc == 1 and w.eval('ring("%s").cur.gone == nil' % SHOUT), (x, sc))
+
+# out of a fight from the start: it runs out and is not dropped
+w = world()
+w.execute('FIGHT = false cast(300) cast(100) play(140)')
+check('run out with no fight on: the shout\'s ring stays, a seal\'s leaves', w.eval('ring("%s") ~= nil' % SHOUT) and w.eval('ring("%s") == nil' % SEAL))
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('... in its corner', near(x, HOME_X) and sc == 1, (x, sc))
+
+# taken off with time left: gone like any other, and asked for again
+w = world()
+w.execute('FIGHT = false cast(300) AURA["Battle Shout"] = { duration = 120, expirationTime = NOW + 120 } flush() play(5)')
+check('seen on you out of a fight', w.eval('ring("%s").cur.seen' % SHOUT) is True)
+w.execute('AURA["Battle Shout"] = nil ev("UNIT_AURA") flush() play(1)')
+check('taken off with time to spare: the ring stays, run out', w.eval('ring("%s") ~= nil' % SHOUT) and w.eval('ring("%s").cur.gone ~= nil' % SHOUT))
+check('... and it is still remembered', w.eval('kept("%s")' % SHOUT) is True)
+w.execute('play(12)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('... in its corner after showing itself', near(x, HOME_X) and sc == 1, (x, sc))
+w.execute('local f = ring("Battle Shout") f.scripts.OnMouseUp(f, "RightButton")')
+check('a right-click: not now (gone, forgotten until the next cast)', w.eval('ring("%s") == nil' % SHOUT) and w.eval('kept("%s")' % SHOUT) is None)
+w.execute('cast(300) play(1)')
+check('... the next cast brings it back', w.eval('ring("%s") ~= nil' % SHOUT) and w.eval('kept("%s")' % SHOUT) is True)
+
+# at login: remembered and not on you
+w = world('MinimalUIDB.keepBuff = { me = { ["Battle Shout"] = true } } FIGHT = false')
+w.execute('flush() play(20)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('at login without the shout: its ring waits in the corner', w.eval('ring("%s") ~= nil' % SHOUT) and near(x, HOME_X) and sc == 1, (x, sc))
+check('... quietly', plays(w) == 0, plays(w))
+w.execute('FIGHT = true ev("PLAYER_REGEN_DISABLED") play(1.4)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('... a fight begins: in the middle with a flash', near(x, MID) and plays(w) == 1, (x, plays(w)))
+w.execute('play(6.2)')
+check('... and every three seconds', plays(w) == 3, plays(w))
+w = world('MinimalUIDB.keepBuff = { me = { ["Battle Shout"] = true } } FIGHT = false AURA["Battle Shout"] = { duration = 120, expirationTime = NOW + 80 }')
+w.execute('flush() flush() play(1)')
+check('at login with the shout on: a ring with the time it has left', w.eval('ring("%s") ~= nil' % SHOUT) and w.eval('ring("%s").cur.gone == nil' % SHOUT)
+      and abs(w.eval('ring("%s").cur.start + ring("%s").cur.dur - NOW' % (SHOUT, SHOUT)) - 79) < 1.5, w.eval('ring("%s").cur.start + ring("%s").cur.dur - NOW' % (SHOUT, SHOUT)))
+w = world('MinimalUIDB.keepBuff = { me = { ["Seal of Righteousness"] = true } } FIGHT = false')
+w.execute('flush()')
+check('at login a seal on file is not brought back', w.eval('ring("%s") == nil' % SEAL))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

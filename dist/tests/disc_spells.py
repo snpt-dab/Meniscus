@@ -43,7 +43,10 @@ function call(fn, ...)
   local r = { pcall(fn, ...) }
   if r[1] then return unpack(r, 2) end
 end
-ns = { version = "test" }
+ns = { version = "test", commands = {} }
+EX = {}
+function secret(v) return false end
+function num(v) return type(v) == "number" end
 MinimalUIDB = {}
 Enum = { SpellBookSpellBank = { Player = 0 }, SpellBookItemType = { Spell = 1, FutureSpell = 2 } }
 -- the spellbook: lines of { name, sub, id, level, passive, kind, offspec }
