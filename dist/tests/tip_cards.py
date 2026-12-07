@@ -24,7 +24,7 @@ CHUNK = 'local T, CreateFrame = T, CreateFrame\n' + SRC[A:B]
 HEAD = r'''
 LH = 12                      -- a tooltip line's height; two between lines
 function issecretvalue() return false end
-T = { border = { 0.2, 0.2, 0.22 }, text = { 1, 1, 1 }, textDim = { 0.6, 0.6, 0.65 } }
+T = { border = { 0.2, 0.2, 0.22 }, text = { 0.9, 0.9, 0.92 }, textDim = { 0.6, 0.6, 0.65 } }
 MinimalUIDB = {}
 ALL = {}
 local function widget(kind, parent)
@@ -45,7 +45,7 @@ local function widget(kind, parent)
   function w:SetTextColor(r, g, b) self.color = { r, g, b } end
   function w:SetTexture(t) self.texture = t end
   function w:GetFrameLevel() return self.level or 1 end
-  function w:SetVertexColor() end
+  function w:SetVertexColor(r, g, b) self.tint = r .. "," .. g .. "," .. b end
   function w:SetWordWrap() end
   function w:SetText(t) self.text = t or "" end
   -- six to a letter; markup colours cost nothing, a picture is its size
@@ -192,8 +192,8 @@ def rows_ok(k):
 check('card 1: nothing runs into anything', rows_ok(1) == [], rows_ok(1))
 check('card 2 (the long one): nothing runs into anything', rows_ok(2) == [], rows_ok(2))
 check('the tooltip is held wide enough for the widest row', G.tip.minW >= lua.eval('st.wide') + 20, G.tip.minW)
-check('a level too low for the piece is in its colour, the other white',
-      list(lua.eval('st.cards[1].badge.color').values()) == [1, 0, 0] and list(lua.eval('st.cards[2].badge.color').values()) == [1, 1, 1])
+check('a level too low for the piece is in its colour, the other as the text',
+      list(lua.eval('st.cards[1].badge.color').values()) == [1, 0, 0] and list(lua.eval('st.cards[2].badge.color').values()) == [0.9, 0.9, 0.92])
 check('each card has its emblem', lua.eval('st.cards[1].icon.texture') == 'class_a.tga' and lua.eval('st.cards[2].icon.texture') == 'class_b.tga'
       and bool(lua.eval('st.cards[1].icon.shown')))
 # The game adding nothing, or more: still inside, still even.
@@ -247,6 +247,12 @@ lua.execute('tip3 = newTip(true) tip3:AddLine("An upgrade for") RES = ns.TipCard
 check('no width call: refused, nothing written', G.RES is False and lua.eval('#tip3.lines') == 1)
 lua.execute('RES = ns.TipCards(tip, {})')
 check('an empty list: refused', G.RES is False)
+
+# (0.1.874) a thing's own picture, by its number: shown, in its own colours
+lua.execute('tip:ClearLines() tip:AddLine("Feed pet") RES = ns.TipCards(tip, { { icon = 133972, title = "Tough Jerky", corner = "25 left", label = "Click to feed" }, { icon = "emblem.tga", title = "Eats" } })')
+check('a picture given by its number is shown, untinted', G.RES is True and bool(lua.eval('st.cards[1].icon.shown')) and lua.eval('st.cards[1].icon.texture') == 133972
+      and lua.eval('st.cards[1].icon.tint') == '1,1,1', lua.eval('st.cards[1].icon.tint'))
+check('an emblem of ours keeps the text\'s tint', lua.eval('st.cards[2].icon.tint') != '1,1,1' and lua.eval('st.cards[2].icon.texture') == 'emblem.tga', lua.eval('st.cards[2].icon.tint'))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

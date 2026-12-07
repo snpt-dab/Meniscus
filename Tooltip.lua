@@ -1125,6 +1125,7 @@ local function width(fs)
     local ok, w = pcall(fs.GetStringWidth, fs)
     return ok and type(w) == "number" and not issecretvalue(w) and w or 0
 end
+local WHITE = { 1, 1, 1 }
 function ns.TipCards(tip, cards)
     if not (tip and type(cards) == "table" and #cards > 0 and tip.SetMinimumWidth) then return false end
     local ok, res = pcall(function()
@@ -1146,10 +1147,13 @@ function ns.TipCards(tip, cards)
             -- (the second row starts after the disc: the disc is a margin)
             local x2 = CARD.pad + (hasBadge and (CARD.orb + 6) or 0)
             local x = x2
-            local hasIcon = type(d.icon) == "string"
+            -- (0.1.874: a thing's own picture, by its number, is drawn
+            -- in its own colours unless a colour is given)
+            local picture = type(d.icon) == "number"
+            local hasIcon = type(d.icon) == "string" or picture
             c.icon:SetShown(hasIcon)
             if hasIcon then
-                local ic = type(d.iconColor) == "table" and d.iconColor or T.text
+                local ic = type(d.iconColor) == "table" and d.iconColor or (picture and WHITE) or T.text
                 c.icon:SetTexture(d.icon)
                 c.icon:SetVertexColor(ic[1], ic[2], ic[3], 1)
                 c.icon:ClearAllPoints()

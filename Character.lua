@@ -368,6 +368,7 @@ end
 local function makeList(parent, w, h, rowH, barW)
     local L = CreateFrame("Frame", nil, parent)
     L:SetSize(w, h)
+    L.h = h
     L.rowH, L.barW, L.rows, L.data, L.offset = rowH, barW, {}, {}, 0
     L.visible = math.floor(h / rowH)
     for i = 1, L.visible do L.rows[i] = makeRow(L, i) end
@@ -383,18 +384,32 @@ local function makeList(parent, w, h, rowH, barW)
         self.empty:SetShown(#self.data == 0)
         local maxO = math.max(0, #self.data - self.visible)
         self.offset = math.max(0, math.min(o, maxO))
-        for i, row in ipairs(self.rows) do fillRow(row, self.data[i + self.offset]) end
+        for i, row in ipairs(self.rows) do
+            if i > self.visible then break end
+            fillRow(row, self.data[i + self.offset])
+        end
         if #self.data > self.visible then
-            local th = h * self.visible / #self.data
+            local th = self.h * self.visible / #self.data
             self.thumb:SetHeight(th)
             self.thumb:ClearAllPoints()
-            self.thumb:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -(h - th) * self.offset / maxO)
+            self.thumb:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -(self.h - th) * self.offset / maxO)
             self.thumb:Show()
         else
             self.thumb:Hide()
         end
     end
     function L:SetData(data) self.data = data; self:SetOffset(self.offset) end
+    -- Another height (0.1.874, the pet's card): rows are made as they are
+    -- first needed and the ones past the new height emptied.
+    function L:SetHigh(nh)
+        if not (type(nh) == "number" and nh > 0) or nh == self.h then return end
+        self.h = nh
+        self:SetHeight(nh)
+        self.visible = math.floor(nh / self.rowH)
+        for i = #self.rows + 1, self.visible do self.rows[i] = makeRow(self, i) end
+        for i, row in ipairs(self.rows) do row:SetShown(i <= self.visible) end
+        self:SetOffset(self.offset)
+    end
     return L
 end
 C.MakeList = makeList -- (the bestiary's two lists)
@@ -997,6 +1012,39 @@ local function armorTip(unit, armor, base, pos, neg)
     return statTip("Armor" .. (plain(armor) and ("  " .. string.format("%d", armor)) or ""), lines)
 end
 
+-- ── What is known of a pet beyond its figures (0.1.874) ───────────────────
+-- The page asked two globals for these (GetPetLoyalty,
+-- GetPetTrainingPoints); this game has neither, and a read through
+-- ns.Call of a function that is not there says nothing, so the page has
+-- never shown them. The game's own sheet asks C_PetInfo for both
+-- (Camelot/PaperDollFrame.lua, PaperDollFrame_SetPetLevel).
+local PET = {}
+C.Pet = PET
+function PET.Loyalty()
+    local f = (C_PetInfo and C_PetInfo.GetPetLoyalty) or _G.GetPetLoyalty
+    local v = call(f)
+    if type(v) == "string" and not secret(v) and v ~= "" then return v end
+    return nil
+end
+-- Points not yet spent, and all there are; nil where the game has none to tell.
+function PET.Points()
+    local f = (C_PetInfo and C_PetInfo.GetPetTrainingPoints)
+    if type(f) ~= "function" then return nil end
+    local total, used = call(f)
+    if not plain(total, used) or total <= 0 then return nil end
+    return math.max(total - used, 0), total
+end
+function PET.Eats()
+    local f = C_PetInfo and C_PetInfo.GetPetFoodTypes
+    local t = call(f)
+    if type(t) ~= "table" then return nil end
+    local out = {}
+    for _, w in ipairs(t) do
+        if type(w) == "string" and not secret(w) and w ~= "" then out[#out + 1] = w end
+    end
+    return #out > 0 and table.concat(out, ", ") or nil
+end
+
 -- ── Stats ─────────────────────────────────────────────────────────────────
 local SECTION_GLYPH = { Melee = "micro_stat_melee.tga", Ranged = "micro_stat_ranged.tga",
                         Spell = "micro_stat_spell.tga", Defense = "micro_stat_defense.tga" }
@@ -1028,6 +1076,57 @@ local function statsData(unit)
             else row.value = fmt(value, pattern) end
         end
         table.insert(rows, row)
+    end
+    -- A pet, itself first (0.1.874): mood, loyalty, training points, what
+    -- it eats; then health and its power. The game's sheet lists for a
+    -- pet: health, power, armor, damage, attack power, hit, crit, haste,
+    -- expertise, dodge (Camelot/PaperDollFrameConstants.lua).
+    if pet then
+        local rows = {}
+        local mood, dmg
+        if ns.PetMoodNow then mood, dmg = ns.PetMoodNow() end
+        local word = plain(mood) and C.PET_MOOD and C.PET_MOOD[mood]
+        if word then
+            stat(rows, "Mood", word[1], word[2],
+                 statTip("Mood", { "A happy pet deals more damage and grows more loyal. Feed it to keep it happy." }))
+        end
+        if plain(dmg) then
+            stat(rows, "Damage dealt", dmg, dmg >= 100 and GREEN or RED,
+                 statTip("Damage dealt", { "How much of its damage the pet deals in this mood." }), "%d%%")
+        end
+        -- (the game's words for these two can be long: a line each)
+        local wide = {}
+        local loyal = PET.Loyalty()
+        if loyal then
+            wide[#wide + 1] = { kind = "stat", label = "Loyalty", value = loyal, tooltip = statTip("Loyalty", { loyal, "",
+                "Grows while the pet is kept happy. Each step gives it training points." }) }
+        end
+        local free, all = PET.Points()
+        if free then
+            stat(rows, "Training points", free, free > 0 and GREEN or nil,
+                 statTip("Training points", { "Not yet spent. Spend them on the pet's skills in Beast Training.", "",
+                                              { "Earned so far", string.format("%d", all) } }), "%d")
+        end
+        local eats = PET.Eats()
+        if eats then
+            wide[#wide + 1] = { kind = "stat", label = "Eats", value = eats, tooltip = statTip("Eats", { eats, "",
+                "The food button on the pet's bar feeds it the best of these in your bags." }) }
+        end
+        if #rows == 0 and #wide > 0 then rows[1], wide = wide[1], { wide[2] } end
+        section("care", "Pet", rows)
+        if #rows > 0 and not C.db.collapsed.pet_care then
+            for _, w in ipairs(wide) do table.insert(d, w) end
+        end
+        rows = {}
+        stat(rows, "Health", call(UnitHealthMax, unit), nil, statTip("Health", { "The most health it can have." }), "%d")
+        local _, token = call(UnitPowerType, unit)
+        local most = call(UnitPowerMax, unit)
+        if most ~= nil and (secret(most) or (plain(most) and most > 0)) then
+            local name = (type(token) == "string" and not secret(token) and _G[token]) or "Power"
+            stat(rows, type(name) == "string" and name or "Power", most, nil, statTip(type(name) == "string" and name or "Power",
+                 { "What its own abilities are paid from." }), "%d")
+        end
+        section("general", "General", rows)
     end
     -- Rows that need a sum (attack power is base + raised - lowered, mana
     -- regen is times five): worked out while the numbers can be read and
@@ -1104,6 +1203,13 @@ local function statsData(unit)
         if plain(oSpeed) and oSpeed > 0 then lines[#lines + 1] = { "Off hand", string.format("%.2f", oSpeed) } end
         stat(rows, "Speed", speed, nil, statTip("Attack speed", lines), "%.2f")
     end
+    if pet then
+        local crit = call(_G.GetPetCritChance)
+        if shows("petcrit", crit, false) then
+            stat(rows, "Crit chance", crit, nil,
+                 statTip("Critical strike", { "The chance one of its attacks lands as a critical strike." }), "%.2f%%")
+        end
+    end
     if not pet then
         stat(rows, "Crit chance", call(GetCritChance), nil,
             statTip("Melee critical strike", { "The chance a melee attack lands as a critical strike, for double damage." }), "%.2f%%")
@@ -1119,6 +1225,10 @@ local function statsData(unit)
         rows = {}
         local aBase, armor, _, aPos, aNeg = call(UnitArmor, unit)
         stat(rows, "Armor", armor, buffColor(aPos, aNeg), armorTip(unit, armor, aBase, aPos, aNeg), "%d")
+        local dodge = call(_G.GetPetDodgeChance)
+        if shows("petdodge", dodge, false) then
+            stat(rows, "Dodge", dodge, nil, statTip("Dodge", { "The chance it dodges a melee attack." }), "%.2f%%")
+        end
         section("defense", "Defense", rows)
         return d
     end
@@ -1418,6 +1528,13 @@ local function updateAttrs(card, unit)
     end
     local show = any or (unit or "player") == "player"
     for _, tile in ipairs(card.attrs) do tile:SetShown(show) end
+    -- (0.1.874) A unit with no attributes (a pet: "Pets no longer have
+    -- primary attributes", the game's own sheet) has a card without the
+    -- tiles, the graph and the switch. Only on a reading that can be
+    -- judged: in a fight the five are hidden, and the card stays as it is.
+    local judged = true
+    for _, tile in ipairs(card.attrs) do if not plain(tile.eff) then judged = false end end
+    if card.setAttrs and (judged or show ~= false and card.attrsOn == nil) then card.setAttrs(show) end
     pcall(updateRadar, card, unit or "player")
     return any
 end
@@ -1769,6 +1886,7 @@ end
 
 -- ── Pet ───────────────────────────────────────────────────────────────────
 local HAPPINESS = { { "Unhappy", RED }, { "Content", { 0.95, 0.80, 0.30, 1 } }, { "Happy", GREEN } }
+C.PET_MOOD = HAPPINESS
 
 local function updatePet(page)
     if not UnitExists("pet") then return end
@@ -1776,12 +1894,17 @@ local function updatePet(page)
     -- not on every stat/aura refresh.
     local guid = UnitGUID("pet")
     if secret(guid) or guid ~= page.guid or not page.model:IsVisible() or page.stale then
+        -- (the same creature, the page only opened again, or one that
+        -- can't be told in a fight: its camera is kept as it was read)
+        local same = not page.stale and (secret(guid) or guid == page.guid)
         page.guid, page.stale = guid, false
+        C.Stand.Begin(page.model, same)
         page.model:SetUnit("pet")
         page.model:SetFacing(page.model.facing)
         -- Pull the camera back a little: pets (and their effects, like an
         -- imp's flames) are bulkier than characters and clipped at the edges.
         pcall(page.model.SetCamDistanceScale, page.model, 1.25)
+        C.Stand.Settle(page.model)
     end
     updateResists(page.card.resists, "pet")
     pcall(updateAttrs, page.card, "pet")
@@ -1818,10 +1941,7 @@ local function updatePet(page)
         end)
     end
     page.moodBox:SetShown(shown)
-    local loyalty = call(GetPetLoyalty)
-    if loyalty and not secret(loyalty) then table.insert(parts, loyalty) end
-    local tp = call(GetPetTrainingPoints)
-    if plain(tp) then table.insert(parts, string.format("%d training points", tp)) end
+    -- (loyalty and training points are in the card's Details: PET)
     page.status:SetText(table.concat(parts, "   ·   "))
 end
 
@@ -2082,6 +2202,126 @@ end
 -- itself inside its frame with empty space under the feet, so the frame sits
 -- DROP lower to plant the feet on the shadow; it stays at the page's own
 -- frame level so tiles and bars drawn over its lower edge keep their clicks.
+-- ── A model stood on its floor (0.1.874) ──────────────────────────────────
+-- Reported with a picture of the pet page: "the model is not bottomed
+-- out". MEASURED on it: the cat's box ran from 108 to 249 under the
+-- page's top, its middle 4 off the middle of the model's frame, its feet
+-- 33 over the shadow. So the game's camera looks at a creature's MIDDLE,
+-- and how high the feet come depends on the creature's shape; no one
+-- number moves every pet onto the floor.
+-- The game's own way to take a model's camera over (Blizzard_SharedXML/
+-- Mainline/ModelFrames.lua, Model_ApplyUICamera; RecruitAFriendFrame's
+-- OnModelLoaded): MakeCurrentCameraCustom, then SetCameraTarget and
+-- SetCameraPosition in the model's own space (height is the third
+-- number there: the game's UI camera sits 4 along the first). ASSUMED,
+-- not in the source: a creature's ground is height 0 in that space. So:
+-- the camera stays where the game put it and is TURNED down, to the
+-- ground under the point it looked at (a camera turned where it stands
+-- sees the creature from the same place: the same picture, moved; one
+-- lowered to the ground would look up at it). The feet are then at the
+-- frame's exact middle, whatever the shape and the lens, and
+-- SetViewTranslation (the artifact
+-- window moves its model 88 to the left with it) moves the picture down
+-- by a known amount, onto the floor's line.
+-- MinimalUIDB.petstand: the last eight outcomes in words. READ IT FIRST.
+local STAND = { CALLS = { "MakeCurrentCameraCustom", "GetCameraTarget", "GetCameraPosition", "SetCameraTarget",
+                          "SetCameraPosition", "SetViewTranslation" },
+                NEAR = 0.55, STEP = 0.08 }
+C.Stand = STAND
+function STAND.Note(what)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    if type(db.petstand) ~= "table" then db.petstand = {} end
+    local t = db.petstand
+    if t[#t] == what then return end
+    t[#t + 1] = what
+    while #t > 8 do table.remove(t, 1) end
+end
+-- What the camera is given: the point looked at (the ground), then where
+-- it stands: for `s` (the game's camera as it was read) where the game
+-- had it, brought toward that point by `k` (the wheel).
+function STAND.Plan(s, k)
+    return s.tx, s.ty, 0, s.tx + s.dx * k, s.ty + s.dy * k, (s.tz + s.dz) * k
+end
+function STAND.Apply(model)
+    local s = model.stand
+    if not s then return false end
+    local ok = pcall(function()
+        local tx, ty, tz, px, py, pz = STAND.Plan(s, model.back or 1)
+        model:MakeCurrentCameraCustom()
+        model:SetCameraTarget(tx, ty, tz)
+        model:SetCameraPosition(px, py, pz)
+        model:SetViewTranslation(0, -model.floorDrop)
+    end)
+    return ok
+end
+-- Once the model is there. True when it stands on the floor.
+function STAND.Aim(model)
+    if not plain(model.floorDrop) then return false end
+    if model.stand then return STAND.Apply(model) end
+    for _, name in ipairs(STAND.CALLS) do
+        if type(model[name]) ~= "function" then
+            STAND.Note("not stood: a model has no " .. name .. " here")
+            return false
+        end
+    end
+    local ok, why = pcall(function()
+        model:MakeCurrentCameraCustom()
+        local tx, ty, tz = model:GetCameraTarget()
+        local px, py, pz = model:GetCameraPosition()
+        if not plain(tx, ty, tz, px, py, pz) then error("the camera can't be read", 0) end
+        local dx, dy, dz = px - tx, py - ty, pz - tz
+        local far = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if far < 0.01 then error("the camera stands on what it looks at", 0) end
+        if tz < 0.02 then error(string.format("the camera looks at height %.2f, not at a creature's middle", tz), 0) end
+        model.stand = { tx = tx, ty = ty, tz = tz, dx = dx, dy = dy, dz = dz }
+        if not STAND.Apply(model) then error("the camera would not be moved", 0) end
+        STAND.Note(string.format("stood: the game looked at height %.2f from %.2f away (%.2f higher); now the ground, the picture %d down",
+                                 tz, far, dz, model.floorDrop))
+    end)
+    if not ok then
+        model.stand = nil
+        pcall(model.SetViewTranslation, model, 0, 0)
+        STAND.Note("not stood: " .. tostring(why))
+        return false
+    end
+    return true
+end
+-- Before a unit is set on the model. `same`: the creature it already
+-- stands for (the page opened again): its camera is kept as it was read.
+function STAND.Begin(model, same)
+    model.loaded, model.settled = false, false
+    if same and model.stand then return end
+    model.stand, model.back = nil, 1
+    if type(model.SetViewTranslation) == "function" then pcall(model.SetViewTranslation, model, 0, 0) end
+    if type(model.RefreshCamera) == "function" then model.fresh = true end
+end
+-- After the unit is set and the page's own calls on the model are done.
+function STAND.Settle(model)
+    if model.fresh then model.fresh = false; pcall(model.RefreshCamera, model) end
+    model.settled = true
+    if model.stand then STAND.Apply(model) return end
+    if model.loaded then STAND.Aim(model) return end
+    -- (a model that says nothing of having loaded: looked at twice more)
+    for _, wait in ipairs({ 0.3, 1 }) do
+        C_Timer.After(wait, function()
+            if model.stand or not model.settled or not model:IsVisible() then return end
+            local id = call(model.GetModelFileID, model)
+            if plain(id) and id > 0 then STAND.Aim(model) end
+        end)
+    end
+end
+function STAND.Loaded(model)
+    model.loaded = true
+    if model.settled then STAND.Aim(model) end
+end
+-- The wheel: nearer and back, the feet staying where they are.
+function STAND.Wheel(model, delta)
+    if not model.stand then return false end
+    model.back = math.max(STAND.NEAR, math.min(1, (model.back or 1) - delta * STAND.STEP))
+    return STAND.Apply(model)
+end
+
 local DROP = 24
 local function makeModelArea(page, x1, y1, x2, y2, tint)
     local cx = (x1 + x2) / 2
@@ -2116,6 +2356,7 @@ local function makeModelArea(page, x1, y1, x2, y2, tint)
         self:SetFacing(self.facing)
     end)
     model:SetScript("OnMouseWheel", function(self, delta)
+        if STAND.Wheel(self, delta) then return end -- (stood on its floor: the feet stay on it)
         self.zoom = math.max(0, math.min(0.75, self.zoom + delta * 0.1))
         pcall(self.SetPortraitZoom, self, self.zoom)
         -- Zooming lifts the feet off the floor: fade the shadow out.
@@ -2229,6 +2470,22 @@ local function makeStatsCard(page, top, pageH)
 
     local cardW, cardH = W - 20 - 440, (pageH or (H - PAGE_TOP)) + top - 16
     local listTop = 8 + TH + 12 + 12 + CH + 8 + 20 -- tiles, divider, pills, a gap, the view switch
+    -- Where the card's parts stand (0.1.874), from its top, downward:
+    -- with the tiles (`attrs`) and the resistances (`res`) or without
+    -- either. With both it is the card as it always was. Without the
+    -- tiles there is no graph and so no switch: the resistances start
+    -- the card and the list has the rest.
+    local function plan(attrs, res)
+        local o = {}
+        o.div = attrs and (8 + TH + 12) or 16
+        o.chips = o.div + 12
+        local y = res and (o.chips + CH) or (attrs and (8 + TH) or 0)
+        o.tabs = attrs and (y + 8) or nil
+        o.list = attrs and (y + 8 + 20) or (y + (res and 10 or 8))
+        o.high = cardH - o.list - 6
+        return o
+    end
+    card.plan = plan
     -- (As wide as the row of tiles, plus the 8 the rows keep clear on the
     -- right for the scroll thumb.)
     local tilesW = #ATTRS * TW + (#ATTRS - 1) * TG
@@ -2529,7 +2786,7 @@ local function makeStatsCard(page, top, pageH)
     local function setView(v)
         if C.db then C.db.statsView = v end
         card.view = v
-        local isGraph = v == "graph"
+        local isGraph = v == "graph" and card.attrsOn ~= false -- (no tiles, no graph: setAttrs)
         local asBars = C.db and C.db.graphBars and true or false
         graph:SetShown(isGraph and not asBars)
         bars:SetShown(isGraph and asBars)
@@ -2565,17 +2822,45 @@ local function makeStatsCard(page, top, pageH)
 
     -- Without the resistances (someone else's card, when there is nothing
     -- to be known of theirs): the row goes and what is under it moves up.
+    local function place()
+        local attrs, res = card.attrsOn ~= false, card.resistsOn ~= false
+        local o = plan(attrs, res)
+        dg:ClearAllPoints()
+        dg:SetPoint("LEFT", card, "TOPLEFT", ax0, -o.div)
+        dr:ClearAllPoints()
+        dr:SetPoint("LEFT", dl, "RIGHT", 8, 0)
+        dr:SetPoint("RIGHT", card, "TOPLEFT", ax0 + tilesW, -o.div)
+        for i, chip in ipairs(card.resists) do
+            chip:ClearAllPoints()
+            chip:SetPoint("TOPLEFT", card, "TOPLEFT", ax0 + (i - 1) * (TW + TG), -o.chips)
+        end
+        card.list:SetPoint("TOPLEFT", card, "TOPLEFT", ax0, -o.list)
+        graph:SetPoint("TOPLEFT", card, "TOPLEFT", ax0, -o.list)
+        bars:SetPoint("TOPLEFT", card, "TOPLEFT", ax0, -o.list)
+        for _, t in pairs(tabs) do
+            t:SetShown(attrs)
+            if o.tabs then t:SetPoint("TOPLEFT", card, "TOPLEFT", t.x, -o.tabs) end
+        end
+        -- (the list is only ever made taller than it was built: with the
+        -- tiles it keeps the height the graph beside it has)
+        card.list:SetHigh(attrs and listH or o.high)
+    end
     function card.setResists(on)
         on = on and true or false
         if card.resistsOn == on then return end
         card.resistsOn = on
         for _, o in ipairs(card.resistHead) do o:SetShown(on) end
         for _, chip in ipairs(card.resists) do chip:SetShown(on) end
-        local up = on and 0 or (12 + CH + 12)
-        card.list:SetPoint("TOPLEFT", card, "TOPLEFT", ax0, -(listTop - up))
-        graph:SetPoint("TOPLEFT", card, "TOPLEFT", ax0, -(listTop - up))
-        bars:SetPoint("TOPLEFT", card, "TOPLEFT", ax0, -(listTop - up))
-        for _, t in pairs(tabs) do t:SetPoint("TOPLEFT", card, "TOPLEFT", t.x, -(listTop - 20 - up)) end
+        place()
+    end
+    -- Without the tiles (a unit that has no attributes: updateAttrs).
+    function card.setAttrs(on)
+        on = on and true or false
+        if card.attrsOn == on then return end
+        card.attrsOn = on
+        for _, tile in ipairs(card.attrs) do tile:SetShown(on) end
+        place()
+        setView(card.view or "details")
     end
 
     return card
@@ -2717,6 +3002,12 @@ end
 local function buildPet(page)
     local top = -4
     page.model = makeModelArea(page, 40, top, 400, -296, { r = 0.55, g = 0.75, b = 0.45 })
+    -- Stood on its floor (STAND): how far the frame's middle is over the
+    -- shadow's (the frame hangs DROP under its corners), less a little,
+    -- since a creature stands on the shadow's far half.
+    page.model.floorDrop = (-296 + 12) - ((top - 296) / 2 - DROP)
+    page.model.floorDrop = -page.model.floorDrop - 4
+    pcall(page.model.SetScript, page.model, "OnModelLoaded", function(self) C.Stand.Loaded(self) end)
     page.card = makeStatsCard(page, top)
 
     page.xp = ns:CreatePillBar(page, 384, 12)

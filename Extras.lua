@@ -792,6 +792,49 @@ local function gameDiet()
     end
     return #out > 0 and table.concat(out, ", ") or nil
 end
+-- What the food button's tooltip says (0.1.874; asked for with a picture
+-- of five plain lines: "the tooltip might benefit from some styling and
+-- sections"). A card for what a click feeds (the food's own picture,
+-- how many feedings the bags hold), one for what is kept back for you,
+-- one for what it eats; the mood beside the title. `o`: food (its name,
+-- or nil with nothing to feed), picture, feedings, kept, eats, untested,
+-- mood (1 to 3, where the game tells). Returns the title, the word
+-- beside it, the cards, and the same in plain lines for a tooltip that
+-- takes no cards.
+local FEED_MOOD = { { "Unhappy", { 0.95, 0.40, 0.40 } }, { "Content", { 0.95, 0.80, 0.30 } }, { "Happy", { 0.40, 0.85, 0.45 } } }
+function EX.FeedTip(o)
+    local out = { title = "Feed pet", cards = {}, lines = {} }
+    local DIMC, RED, AMBER = { 0.6, 0.6, 0.65 }, { 0.95, 0.38, 0.36 }, { 0.95, 0.78, 0.36 }
+    local mood = type(o.mood) == "number" and not secret(o.mood) and FEED_MOOD[o.mood]
+    if mood then out.right, out.rightColor = mood[1], mood[2] end
+    local function line(text, c) out.lines[#out.lines + 1] = { text, c[1], c[2], c[3] } end
+    local n = (type(o.feedings) == "number" and o.feedings) or 0
+    if o.food then
+        local left = n == 1 and "1 feeding left" or (n .. " feedings left")
+        out.cards[#out.cards + 1] = { icon = o.picture or (MEDIA .. "micro_food.tga"), iconColor = (not o.picture) and T.accent or nil,
+                                      title = o.food, corner = n .. " left", label = "Click to feed" }
+        line("Click to feed: " .. o.food, { 0.86, 0.86, 0.89 })
+        line(left, DIMC)
+    else
+        out.cards[#out.cards + 1] = { icon = MEDIA .. "micro_food.tga", iconColor = RED, title = "Nothing to feed it",
+                                      label = "Nothing in your bags it eats" }
+        line("Nothing in your bags it eats", RED)
+    end
+    if (o.kept or 0) > 0 then
+        out.cards[#out.cards + 1] = { icon = MEDIA .. "micro_bound.tga", iconColor = AMBER, title = "Kept for you",
+                                      label = o.kept == 1 and "1 buff food, never fed to it" or (o.kept .. " buff foods, never fed to it") }
+        line("Buff food kept for you: " .. o.kept, DIMC)
+    end
+    if o.eats or (o.untested or 0) > 0 then
+        local un = (o.untested or 0) > 0 and (o.untested == 1 and "1 untested food: try feeding it by hand"
+            or (o.untested .. " untested foods: try feeding them by hand")) or nil
+        out.cards[#out.cards + 1] = { icon = MEDIA .. "micro_class_druid.tga", iconColor = DIMC, title = "Eats",
+                                      corner = o.eats or "", label = un or "" }
+        if o.eats then line("Eats: " .. o.eats, DIMC) end
+        if un then line(un, DIMC) end
+    end
+    return out
+end
 -- true: the pet eats it. false: it doesn't. nil: not known yet.
 -- Order: what feeding it showed, then the game's word, then the starting list.
 local function verdict(fam, id)
@@ -1038,21 +1081,19 @@ local function buildPetFood()
     btn:SetScript("OnEnter", function(self)
         ring(unpack(T.accent))
         GameTooltip:SetOwner(self, "ANCHOR_TOP", 0, 4)
-        GameTooltip:AddLine("Feed pet", 1, 1, 1)
-        if best then
-            GameTooltip:AddLine("Click to feed: " .. itemName(best), 0.86, 0.86, 0.89)
-            GameTooltip:AddLine(good == 1 and "1 feeding left" or (good .. " feedings left"), 0.6, 0.6, 0.65)
+        local mood
+        if ns.PetMoodNow then mood = ns.PetMoodNow() end
+        local picture = best and C_Item and C_Item.GetItemIconByID and ns.Call(C_Item.GetItemIconByID, best)
+        local tip = EX.FeedTip({ food = best and itemName(best) or nil, picture = picture, feedings = good, kept = kept,
+                                 eats = gameDiet(), untested = unknown, mood = mood })
+        if tip.right then
+            GameTooltip:AddDoubleLine(tip.title, tip.right, 1, 1, 1, tip.rightColor[1], tip.rightColor[2], tip.rightColor[3])
         else
-            GameTooltip:AddLine("Nothing in your bags it eats", 0.95, 0.38, 0.36)
+            GameTooltip:AddLine(tip.title, 1, 1, 1)
         end
-        if kept > 0 then
-            GameTooltip:AddLine("Buff food kept for you: " .. kept, 0.6, 0.6, 0.65)
-        end
-        local eats = gameDiet()
-        if eats then GameTooltip:AddLine("Eats: " .. eats, 0.6, 0.6, 0.65) end
-        if unknown > 0 then
-            GameTooltip:AddLine(unknown == 1 and "1 untested food: try feeding it by hand" or (unknown .. " untested foods: try feeding them by hand"),
-                                0.6, 0.6, 0.65)
+        -- (cards where the tooltip takes them; the same in lines where not)
+        if not (ns.TipCards and ns.TipCards(GameTooltip, tip.cards)) then
+            for _, l in ipairs(tip.lines) do GameTooltip:AddLine(l[1], l[2], l[3], l[4]) end
         end
         GameTooltip:Show()
     end)

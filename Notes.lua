@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [874] = {
+        "Pet tab: a pet has no attributes on this game, so its card no longer shows five empty tiles and an empty graph. The resistances start the card, and under them: the pet's mood and what that does to its damage, training points, loyalty, what it eats, its health and power, crit and dodge.",
+        "Pet tab: the pet should now stand on its shadow, whatever its shape (it floated above it), and the mouse wheel brings it nearer without lifting it. Not yet seen: a screenshot if it floats or sinks, please.",
+        "Fixed: the pet tab never showed loyalty or training points. They are in the card now.",
+        "Food button: its tooltip is in cards: what a click feeds (the food's own picture, how many are left), what is kept back for you, what the pet eats; the pet's mood beside the title.",
+    },
     [873] = {
         "Bestiary: an elite's loot is cut like any other creature's: drops of one in five or better are listed, the rest wait under one row. Fixed: an elite listed every drop. Rares and bosses still show everything.",
         "Bestiary: what a creature casts and hits with is now a section of rows, \"Abilities\", under the loot: its picture, its name, and what is known of it (how hard it hit, stuns, poison...). The row of emblems at the top keeps to our own marks.",
