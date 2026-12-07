@@ -2019,10 +2019,58 @@ local function buildNumbers()
         return false
     end
     if guess then
+        -- (0.1.872. Seen in game, a hunter shooting with the pet on the
+        -- same enemy: "only some attacks showed the paw, most showed white
+        -- font with the normal sword icon". The record of that fight has
+        -- two steady streams of blows, one every 2.0 s as "swing" lines and
+        -- one every 1.6 s as "spell" lines, no "shot" line at all and no
+        -- cast of an auto shot: which stream is the pet's can NOT be told
+        -- from it, and 0.1.807's rule (a swing while your SHOT lines go out
+        -- is the pet's) never had a shot line to go by. Not guessed a
+        -- second time: the record now also keeps the pet's casts by name,
+        -- when an auto-repeating shot begins and ends, and how fast each
+        -- of you strikes. One fight's record then says which is whose.)
+        local function ctNote(s)
+            if not MinimalUIDB then return end
+            local d = MinimalUIDB.ctlog
+            if type(d) ~= "table" then d = {}; MinimalUIDB.ctlog = d end
+            d[#d + 1] = string.format("%.2f %s", GetTime() % 1000, s)
+            if #d > 700 then table.remove(d, 1) end
+        end
+        local function pace(f, unit)
+            if type(f) ~= "function" then return "no such call" end
+            local ok, v = pcall(f, unit)
+            if not ok then return "refused" end
+            if secret(v) then return "hidden" end
+            if type(v) ~= "number" then return "nothing" end
+            return string.format("%.2f", v)
+        end
+        local function paces(when)
+            local okE, has = pcall(UnitExists, "pet")
+            if not okE or secret(has) or not has then return end
+            local f = (C_Spell and C_Spell.IsCurrentSpell) or _G.IsCurrentSpell
+            local okA, auto = pcall(f, 6603)
+            ctNote("SPEEDS (" .. when .. ") pet swing " .. pace(UnitAttackSpeed, "pet") .. ", your swing " .. pace(UnitAttackSpeed, "player")
+                .. ", your shot " .. pace(_G.UnitRangedDamage, "player")
+                .. ", your attack " .. ((not okA and "refused") or (secret(auto) and "hidden") or (auto and "on" or "off")))
+        end
+        local meas = CreateFrame("Frame")
+        for _, e in ipairs({ "START_AUTOREPEAT_SPELL", "STOP_AUTOREPEAT_SPELL", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+            pcall(meas.RegisterEvent, meas, e)
+        end
+        meas:SetScript("OnEvent", function(_, e)
+            if e == "START_AUTOREPEAT_SPELL" then ctNote("AUTOREPEAT begins")
+            elseif e == "STOP_AUTOREPEAT_SPELL" then ctNote("AUTOREPEAT ends")
+            else pcall(paces, e == "PLAYER_REGEN_DISABLED" and "a fight begins" or "the fight is over") end
+        end)
+        NP.PetNotes = { note = ctNote, paces = paces }
         local pcast = CreateFrame("Frame")
         pcall(pcast.RegisterUnitEvent, pcast, "UNIT_SPELLCAST_SUCCEEDED", "pet")
         pcast:SetScript("OnEvent", function(_, _, _, _, spellID)
-            if secret(spellID) or type(spellID) ~= "number" or helpful(spellID) then return end
+            if secret(spellID) or type(spellID) ~= "number" then return end
+            local okN, n = pcall(C_Spell.GetSpellName, spellID)
+            ctNote("PETCAST " .. tostring(okN and not secret(n) and n or spellID))
+            if helpful(spellID) then return end
             petHits[#petHits + 1] = GetTime() + 1.6
             if #petHits > 4 then table.remove(petHits, 1) end
         end)

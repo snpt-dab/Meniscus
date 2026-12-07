@@ -953,6 +953,52 @@ local function petTicker(f)
     end)
 end
 
+-- (0.1.872, seen in game: "when i opened the training panel, they were all
+-- shown as if no filter was applied ... i purchased one and then the
+-- filters applied automatically and ... the already known ones vanished".
+-- The three filters (available, not yet, known) are the game's own
+-- settings, and its window lists by them; the first list of a visit comes
+-- before they have been applied. So a moment after a pet's list opens each
+-- filter is set to the other way and back to what it was: the game then
+-- goes over its list as it does after a purchase. Nothing of the game's
+-- frame is written to. Whether that does it is NOT known until seen:
+-- MinimalUIDB.petfilter says what each filter read and how many lines the
+-- list had before and after.)
+local PET_FILTERS = { "available", "unavailable", "used" }
+local petFilterAt = 0
+local function petFilters()
+    local now = GetTime()
+    if now - petFilterAt < 1 then return end
+    petFilterAt = now
+    if type(GetTrainerServiceTypeFilter) ~= "function" or type(SetTrainerServiceTypeFilter) ~= "function" then
+        if MinimalUIDB then MinimalUIDB.petfilter = "this game has no call for the list's filters" end
+        return
+    end
+    C_Timer.After(0.1, function()
+        local f = _G.ClassTrainerFrame
+        if not (TR.pass and f and f:IsShown()) then return end
+        local before = call(GetNumTrainerServices)
+        local bits = {}
+        for _, k in ipairs(PET_FILTERS) do
+            local on = call(GetTrainerServiceTypeFilter, k)
+            if secret(on) then
+                bits[#bits + 1] = k .. " hidden"
+            else
+                on = on and true or false
+                bits[#bits + 1] = k .. (on and " shown" or " left out")
+                pcall(SetTrainerServiceTypeFilter, k, not on)
+                pcall(SetTrainerServiceTypeFilter, k, on)
+            end
+        end
+        C_Timer.After(0.4, function()
+            if not MinimalUIDB then return end
+            MinimalUIDB.petfilter = "at opening: " .. table.concat(bits, ", ") .. "; " .. tostring(before)
+                .. " lines before the filters were set again, " .. tostring(call(GetNumTrainerServices)) .. " after"
+        end)
+    end)
+end
+TR.PetFilters = petFilters
+
 -- Is this list one a spell of yours opened (no NPC in front of you)?
 local function passNow()
     local okN, npc = pcall(UnitExists, "npc")
@@ -972,6 +1018,7 @@ local function ghostApply(self)
     if TR.pass then
         pcall(petTicker, self)
         pcall(petDress, self)
+        pcall(petFilters)
         self:SetAlpha(1); self:SetScale(1); self:EnableMouse(true)
         -- (0.1.745, seen in game: it opened BEHIND our spell book, which
         -- is where Beast Training is cast from. It is lifted over our

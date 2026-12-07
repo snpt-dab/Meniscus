@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [872] = {
+        "Hunter: the pet pill turns to the red heart as soon as the pet is dead. Fixed: it kept the two green crosses until it was clicked (it went by whether your target was dead, not your pet).",
+        "Hunter: the green mark for pet training points now breathes while it shows, and flashes green and white as it comes up and every 45 seconds, like the talent mark.",
+        "Beast Training: the list is gone over once as it opens, so the game's filters should apply from the start and not only after a skill is taught. Not yet seen to work: say if the known skills are still listed at first.",
+    },
     [871] = {
         "World map: the list under the map is now three, Herbs, Deposits and Treasure, each there only when the open map has some. The kind you pick still gets a pill of its own, now after the lists, and stays in its list in the accent colour: pick it again there, or click its pill, to see everything.",
         "Chests you open are remembered on the world map from now on, as pale gold squares, the way herbs and veins are. None are on file yet. Say if something that is not treasure turns up among them.",

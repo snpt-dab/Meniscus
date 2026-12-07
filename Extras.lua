@@ -1126,6 +1126,16 @@ end
 -- are by name, so whatever rank you have is cast. What was found is in
 -- MinimalUIDB.menddiag.
 local MEND_PET, REVIVE_PET = 136, 982
+-- (0.1.872, seen in game: "it did not turn into a heart until i clicked it.
+-- the dead pet frame remained with the mend pet icon". The faces were
+-- shown by "[pet,nodead]": in the game's conditions "dead" asks about the
+-- unit the condition is aimed at, which is your TARGET unless it says
+-- otherwise, and "pet" only that you have one. So the crosses stood for
+-- "you have a pet and your target lives". The macro itself said
+-- "[@pet,dead]" and was right, which is why the click revived. Every
+-- condition here now names the pet.)
+local PET_LIVES, PET_DEAD = "[@pet,exists,nodead]", "[@pet,dead]"
+EX.PetPill = { LIVES = PET_LIVES, DEAD = PET_DEAD }
 local function buildPetMend()
     local _, class = UnitClass("player")
     if class ~= "HUNTER" then return end
@@ -1230,9 +1240,9 @@ local function buildPetMend()
             -- Revive Pet too, for any pet, and with none while the pet was
             -- last seen dead.
             local vis
-            if not rev then vis = "[pet,nodead] show; hide"
-            elseif died then vis = mend and "show" or "[pet,nodead] hide; show"
-            else vis = mend and "[pet] show; hide" or "[pet,dead] show; hide" end
+            if not rev then vis = PET_LIVES .. " show; hide"
+            elseif died then vis = mend and "show" or (PET_LIVES .. " hide; show")
+            else vis = mend and "[pet] show; hide" or (PET_DEAD .. " show; hide") end
             if vis ~= wantVis then
                 wantVis = vis
                 RegisterStateDriver(btn, "visibility", vis)
@@ -1241,8 +1251,8 @@ local function buildPetMend()
             local f = (mend and "m" or "") .. (rev and "r" or "")
             if f ~= faces then
                 faces = f
-                RegisterStateDriver(mendFace, "visibility", mend and (rev and "[pet,nodead] show; hide" or "show") or "hide")
-                RegisterStateDriver(reviveFace, "visibility", rev and (mend and "[pet,nodead] hide; show" or "show") or "hide")
+                RegisterStateDriver(mendFace, "visibility", mend and (rev and (PET_LIVES .. " show; hide") or "show") or "hide")
+                RegisterStateDriver(reviveFace, "visibility", rev and (mend and (PET_LIVES .. " hide; show") or "show") or "hide")
             end
         elseif placed then
             placed, wantVis = false, nil
@@ -3280,6 +3290,15 @@ end
 -- times this, 1). With none of them given it is the flash it always was.
 function EX.Flash(host, o)
     local size = o.size
+    -- (0.1.872: the two ghosts' colours and the light's can be given: o.warm,
+    -- o.cool, o.glow, each { r, g, b }. Without them: red, blue and gold.)
+    local WR, WG, WB = 1.00, 0.30, 0.42
+    local CR, CG, CB = 0.30, 0.62, 1.00
+    local GR, GG, GB = 1.00, 0.86, 0.50
+    local VR, VG, VB = 1.00, 0.90, 0.62
+    if o.warm then WR, WG, WB = o.warm[1], o.warm[2], o.warm[3] end
+    if o.cool then CR, CG, CB = o.cool[1], o.cool[2], o.cool[3] end
+    if o.glow then GR, GG, GB = o.glow[1], o.glow[2], o.glow[3]; VR, VG, VB = GR, GG, GB end
     local fx = CreateFrame("Frame", nil, host)
     fx:SetAllPoints()
     fx:SetFrameLevel(o.level or (host:GetFrameLevel() + 3))
@@ -3294,7 +3313,7 @@ function EX.Flash(host, o)
             t:SetPoint("CENTER")
             return t
         end
-        warm, cool, white = ghost(1.00, 0.30, 0.42), ghost(0.30, 0.62, 1.00), ghost(1, 1, 1)
+        warm, cool, white = ghost(WR, WG, WB), ghost(CR, CG, CB), ghost(1, 1, 1)
     end
     local function disc(sub)
         local t = fx:CreateTexture(nil, "ARTWORK", nil, sub)
@@ -3313,20 +3332,20 @@ function EX.Flash(host, o)
     burst:SetBlendMode("ADD")
     burst:SetSize(BURST, BURST)
     burst:SetPoint("CENTER")
-    burst:SetVertexColor(1.00, 0.86, 0.50, 0)
+    burst:SetVertexColor(GR, GG, GB, 0)
     local wave = fx:CreateTexture(nil, "BACKGROUND", nil, 1)
     wave:SetTexture(MEDIA .. "circle.tga")
     wave:SetBlendMode("ADD")
     wave:SetPoint("CENTER")
-    wave:SetVertexColor(1.00, 0.90, 0.62, 0)
+    wave:SetVertexColor(VR, VG, VB, 0)
     local age = FLASH
     fx:Hide()
     local function rest()
-        burst:SetVertexColor(1.00, 0.86, 0.50, 0); wave:SetVertexColor(1.00, 0.90, 0.62, 0)
+        burst:SetVertexColor(GR, GG, GB, 0); wave:SetVertexColor(VR, VG, VB, 0)
         if warm then
-            warm:SetVertexColor(1.00, 0.30, 0.42, 0); cool:SetVertexColor(0.30, 0.62, 1.00, 0); white:SetVertexColor(1, 1, 1, 0)
+            warm:SetVertexColor(WR, WG, WB, 0); cool:SetVertexColor(CR, CG, CB, 0); white:SetVertexColor(1, 1, 1, 0)
         end
-        dWarm:SetVertexColor(1.00, 0.30, 0.42, 0); dCool:SetVertexColor(0.30, 0.62, 1.00, 0); dWhite:SetVertexColor(1, 1, 1, 0)
+        dWarm:SetVertexColor(WR, WG, WB, 0); dCool:SetVertexColor(CR, CG, CB, 0); dWhite:SetVertexColor(1, 1, 1, 0)
     end
     fx:SetScript("OnUpdate", function(self, dt)
         age = age + dt
@@ -3350,22 +3369,22 @@ function EX.Flash(host, o)
         if warm then
             warm:SetPoint("CENTER", ox, oy)
             cool:SetPoint("CENTER", -ox, -oy)
-            warm:SetVertexColor(1.00, 0.30, 0.42, a)
-            cool:SetVertexColor(0.30, 0.62, 1.00, a)
+            warm:SetVertexColor(WR, WG, WB, a)
+            cool:SetVertexColor(CR, CG, CB, a)
             white:SetVertexColor(1, 1, 1, a * 0.5)
         end
         dWarm:SetPoint("CENTER", ox, oy)
         dCool:SetPoint("CENTER", -ox, -oy)
-        dWarm:SetVertexColor(1.00, 0.30, 0.42, a * 0.55)
-        dCool:SetVertexColor(0.30, 0.62, 1.00, a * 0.55)
+        dWarm:SetVertexColor(WR, WG, WB, a * 0.55)
+        dCool:SetVertexColor(CR, CG, CB, a * 0.55)
         -- (The white: hard at the start, gone by a third of the way.)
         dWhite:SetVertexColor(1, 1, 1, GAIN * (p < 0.08 and (p / 0.08) * 0.9 or math.max(0, 0.9 * (1 - (p - 0.08) / 0.28))))
         -- The burst: full at once, gone by two thirds of the beat.
-        burst:SetVertexColor(1.00, 0.86, 0.50, GAIN * (p < 0.06 and (p / 0.06) * 0.85 or math.max(0, 0.85 * (1 - (p - 0.06) / 0.6))))
+        burst:SetVertexColor(GR, GG, GB, GAIN * (p < 0.06 and (p / 0.06) * 0.85 or math.max(0, 0.85 * (1 - (p - 0.06) / 0.6))))
         -- The ring of light: out from the host to seven times its width.
         local ws = size + WAVE * (1 - (1 - p) ^ 2)
         wave:SetSize(ws, ws)
-        wave:SetVertexColor(1.00, 0.90, 0.62, GAIN * 0.32 * (1 - p) ^ 1.5)
+        wave:SetVertexColor(VR, VG, VB, GAIN * 0.32 * (1 - p) ^ 1.5)
     end)
     -- (Hidden mid-flash, as a reactive spell's picture is when the spell is
     -- pressed: put out, so it does not pick up where it left off.)
@@ -4825,13 +4844,23 @@ local function buildPetTrainMark()
         if list and #list > 6 then tip:AddLine("and " .. (#list - 6) .. " more", 0.7, 0.7, 0.75) end
         tip:AddLine("Cast Beast Training to teach your pet.", 0.7, 0.7, 0.75)
     end
-    local due = false
+    -- (0.1.872, seen in game: "the green hunter mark is there but not very
+    -- visible like the talent point one is. this might need some
+    -- green-white flash". It breathes now while it shows, as the talent
+    -- mark does, and plays that mark's flash in green and white: as it
+    -- comes up, and every 45 seconds while it stays.)
+    local fx = EX.Flash(chip, { size = 22, shape = MEDIA .. "circle.tga", emblem = MEDIA .. "micro_class_hunter.tga", emblemSize = 14,
+                                warm = { 0.40, 1.00, 0.45 }, cool = { 0.92, 1.00, 0.92 }, glow = { 0.70, 1.00, 0.65 } })
+    C_Timer.NewTicker(45, function() if chip.on then fx.Play() end end)
+    local due, was = false, false
     local function update()
         due = false
         local points, list = nil, nil
         if ns.PetTrainable then points, list = ns.PetTrainable() end
         local on = (points or 0) > 0 and list ~= nil and #list > 0
-        chip:Set(on, GREEN[1], GREEN[2], GREEN[3], false)
+        chip:Set(on, GREEN[1], GREEN[2], GREEN[3], on)
+        if on and not was then fx.Play() end
+        was = on
     end
     local function soon(t)
         if due then return end
