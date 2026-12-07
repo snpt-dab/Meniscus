@@ -495,6 +495,12 @@ def icons():
         r = 10.4 if i % 2 == 0 else 4.5
         big.append((12 + r * math.cos(a), 12.9 - r * math.sin(a)))
     I['star'] = Icon().poly(big).line(big, w=1.0, close=True)
+    # A padlock: what a recipe makes binds to its maker (0.1.865, asked for:
+    # "a hint that something i was crafting was soulbound on pickup"). Solid
+    # body, a stout shackle, the keyhole cut out: it is drawn at 12 pixels.
+    hole = Icon().dot(12, 14.4, 1.7).line([(12, 14.4), (12, 17.4)], w=1.5)
+    I['bound'] = (Icon().box(5.6, 10.6, 18.4, 20.6, rad=2.2, fill=True).minus(hole)
+                  .line([(8.4, 11.0), (8.4, 8.2)] + arc_points(12, 8.2, 3.6, 180, 0) + [(15.6, 8.2), (15.6, 11.0)], w=2.4))
     return I
 
 

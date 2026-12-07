@@ -167,6 +167,117 @@ local function altTip(tip, list)
     ns.Alts.UpgradeCards(tip, list) -- (0.1.803: a card per character)
 end
 
+-- ── What a recipe makes binds to its maker (0.1.865) ─────────────────────
+-- Asked for: "i really could have used a hint that something i was crafting
+-- was soulbound on pickup, so i can't craft it for anyone else. we should
+-- come up with a good way to really make it obvious."
+-- Until now the window said it only as one white line among the made
+-- item's own tooltip lines on the card. Two sources, each checked against
+-- the other where both are on hand: the item's own figure
+-- (`C_Item.GetItemInfo`'s fourteenth value; `Enum.ItemBind`: 1 binds when
+-- acquired, 4 is a quest item) and the words of its tooltip (the game's
+-- own "Binds when picked up" / "Quest Item" line). Either saying so is a
+-- yes. The tooltip is read for every recipe only where the game gives no
+-- figure, and for the recipe looked at in any case (its lines are read for
+-- the card anyway). Shown four ways: a padlock on the recipe's row (in the
+-- "upgrade for an alt" arrow's place: a piece that binds is never that), a
+-- padlock on the made item's picture, a band across the top of the card,
+-- and the words beside Create. Which of this game's recipes bind is not
+-- known here: `MinimalUIDB.bindmade` counts what each source said.
+local BD = { COLOR = { 0.95, 0.69, 0.28 }, HEX = "f2b048", BAND_H = 38, known = {}, said = {} }
+P.Bound = BD
+function BD.Note(what, name)
+    if not MinimalUIDB then return end
+    local t = type(MinimalUIDB.bindmade) == "table" and MinimalUIDB.bindmade or {}
+    MinimalUIDB.bindmade = t
+    t[what] = (t[what] or 0) + 1
+    if name then
+        -- (the last twelve things found to bind, by name: to hold against what was made)
+        local l = type(t.list) == "table" and t.list or {}
+        t.list = l
+        for i = #l, 1, -1 do if l[i] == name then table.remove(l, i) end end
+        l[#l + 1] = name
+        while #l > 12 do table.remove(l, 1) end
+    end
+end
+-- The game's own lines that mean "its maker keeps it".
+function BD.Words()
+    local w = BD.words
+    if not w then
+        w = { ["Binds when picked up"] = true }
+        for _, g in ipairs({ "ITEM_BIND_ON_PICKUP", "ITEM_BIND_QUEST" }) do
+            local line = _G[g]
+            if type(line) == "string" and line ~= "" then w[line] = true end
+        end
+        BD.words = w
+    end
+    return w
+end
+-- Do these tooltip lines (ns.ItemLines) say it binds?
+function BD.InLines(lines)
+    if type(lines) ~= "table" then return false end
+    local w = BD.Words()
+    for _, ln in ipairs(lines) do
+        if type(ln[1]) == "string" and w[ln[1]] then return true end
+    end
+    return false
+end
+-- Does what this recipe makes bind to whoever makes it? true or false;
+-- nothing while the game has not the item yet (it is asked for).
+function BD.Of(e)
+    local item = outItem(e)
+    if not item then return false end
+    local v = BD.known[item]
+    if v ~= nil then return v end
+    if not (C_Item and C_Item.GetItemInfo) then return nil end
+    local ok, name, link, _, _, _, _, _, _, _, _, _, _, _, bind = pcall(C_Item.GetItemInfo, item)
+    if not ok or not str(name) then
+        if C_Item.RequestLoadItemDataByID then call(C_Item.RequestLoadItemDataByID, item) end
+        return nil
+    end
+    if num(bind) then
+        v = bind == 1 or bind == 4
+        BD.Note(v and "binds: by the item's own figure" or "does not bind, by the item's own figure", v and name or nil)
+    else
+        local lines
+        if ns.ItemLines and str(link) then lines = ns.ItemLines(link, 14) end
+        if not lines then return nil end
+        v = BD.InLines(lines)
+        BD.Note(v and "binds: by its tooltip's line (the game gave no figure)" or "does not bind, by its tooltip (the game gave no figure)", v and name or nil)
+    end
+    BD.known[item] = v
+    return v
+end
+-- The recipe looked at: its tooltip's lines are on hand, and a "binds"
+-- among them counts whatever the figure said. True when that changed the
+-- answer.
+function BD.Seen(e, lines)
+    local item = outItem(e)
+    if not item or type(lines) ~= "table" then return false end
+    local known, says = BD.known[item], BD.InLines(lines)
+    if says and known ~= true then
+        if known == false then BD.Note("the figure said no, the tooltip says it binds: taken as binding", e.name) end
+        BD.known[item] = true
+        return true
+    end
+    if known == true and not says and not BD.said[item] then
+        BD.said[item] = true
+        BD.Note("the figure says it binds, its tooltip has no such line: kept as binding")
+    end
+    return false
+end
+function BD.Linked() return (call(TU.IsTradeSkillLinked) or call(TU.IsTradeSkillGuild) or call(TU.IsNPCCrafting)) and true or false end
+function BD.Title(linked) return linked and "Binds to its maker" or "Binds to you when made" end
+function BD.Why(linked)
+    return linked and "It can't be traded, so this crafter can't make it for you."
+        or "It can't be traded, mailed or auctioned: you can't make it for anyone else."
+end
+function BD.Tip(tip)
+    local linked = BD.Linked()
+    tip:SetText(BD.Title(linked), BD.COLOR[1], BD.COLOR[2], BD.COLOR[3])
+    tip:AddLine(BD.Why(linked), 0.80, 0.80, 0.83, true)
+end
+
 -- The recipe list is read from the client only when it can have changed
 -- (opened, learned a recipe, skill changed): that read makes a table per
 -- recipe. Bag changes and casts only recount what's craftable from it.
@@ -382,6 +493,13 @@ local function makeRow(i)
     r.alt:SetVertexColor(T.accent[1], T.accent[2], T.accent[3], 1)
     r.alt:SetPoint("RIGHT", r.count, "LEFT", -5, 0)
     r.alt:Hide()
+    -- what it makes binds to its maker (0.1.865): a padlock, in the arrow's place
+    r.lock = r:CreateTexture(nil, "OVERLAY")
+    r.lock:SetTexture(MEDIA .. "micro_bound.tga")
+    r.lock:SetSize(13, 13)
+    r.lock:SetVertexColor(BD.COLOR[1], BD.COLOR[2], BD.COLOR[3], 1)
+    r.lock:SetPoint("RIGHT", r.count, "LEFT", -5, 0)
+    r.lock:Hide()
     r.name = text(r, 11, true)
     r.name:SetPoint("LEFT", r.dot, "RIGHT", 7, 0)
     r.name:SetPoint("RIGHT", r.alt, "LEFT", -5, 0)
@@ -396,7 +514,11 @@ local function makeRow(i)
         paintRow(self)
         local e = self.entry
         local list = e and not e.header and altsFor(e)
-        if list then
+        if e and not e.header and BD.Of(e) then
+            ns.TipAnchor(self)
+            BD.Tip(GameTooltip)
+            GameTooltip:Show()
+        elseif list then
             ns.TipAnchor(self)
             GameTooltip:SetText("An upgrade for", 1, 1, 1)
             altTip(GameTooltip, list)
@@ -427,7 +549,7 @@ local function fillRow(r, e)
     r:Show()
     if e.header then
         r.ring(0, 0, 0, 0); r.fill(0, 0, 0, 0)
-        r.box:Hide(); r.dot:Hide(); r.name:Hide(); r.count:Hide(); r.alt:Hide()
+        r.box:Hide(); r.dot:Hide(); r.name:Hide(); r.count:Hide(); r.alt:Hide(); r.lock:Hide()
         r.head:SetText((e.folded and "+  " or "–  ") .. e.name)
         r.headCount:SetText(e.count)
         r.head:Show(); r.headCount:Show()
@@ -443,8 +565,22 @@ local function fillRow(r, e)
     -- dimmed names read as "can't make this".
     r.name:SetTextColor(unpack(T.text))
     r.count:SetText(e.n > 0 and ("×" .. e.n) or "")
-    r.alt:SetShown(altsFor(e) ~= nil)
+    local bound = BD.Of(e)
+    -- (not known yet: the row is filled again when the item's data arrives)
+    if bound == nil then BD.waiting = true end
+    r.lock:SetShown(bound == true)
+    r.alt:SetShown(bound ~= true and altsFor(e) ~= nil)
     paintRow(r)
+end
+-- The padlocks of the rows showing, after an answer changed.
+function BD.Rows()
+    for _, r in ipairs(rows) do
+        local e = r.entry
+        if e and not e.header and r:IsShown() and BD.Of(e) == true then
+            r.lock:Show()
+            r.alt:Hide()
+        end
+    end
 end
 
 local function updateThumb()
@@ -491,6 +627,39 @@ local function buildDetail()
     d.box:SetScript("OnLeave", function() GameTooltip:Hide() end)
     d.makes = text(d.box, 10, true)
     d.makes:SetPoint("BOTTOMRIGHT", -3, 3)
+    -- (0.1.865) What it makes binds to its maker: a padlock on the picture's
+    -- corner, and a band across the card, the first thing under the name.
+    d.lock = CreateFrame("Frame", nil, d.box)
+    d.lock:SetSize(18, 18)
+    d.lock:SetPoint("CENTER", d.box, "TOPLEFT", 3, -3)
+    d.lock:SetFrameLevel(d.box:GetFrameLevel() + 3)
+    d.lock.disc = d.lock:CreateTexture(nil, "BACKGROUND")
+    d.lock.disc:SetTexture(MEDIA .. "circle.tga")
+    d.lock.disc:SetAllPoints()
+    d.lock.disc:SetVertexColor(0.06, 0.06, 0.07, 1)
+    d.lock.icon = d.lock:CreateTexture(nil, "ARTWORK")
+    d.lock.icon:SetTexture(MEDIA .. "micro_bound.tga")
+    d.lock.icon:SetSize(12, 12)
+    d.lock.icon:SetPoint("CENTER")
+    d.lock.icon:SetVertexColor(BD.COLOR[1], BD.COLOR[2], BD.COLOR[3], 1)
+    d.lock:Hide()
+    d.bound = CreateFrame("Frame", nil, d)
+    d.bound:SetSize(DETAIL_W - 32, BD.BAND_H)
+    ns.RoundedRect(d.bound, -8, 0, 9, BD.COLOR[1] * 0.62, BD.COLOR[2] * 0.62, BD.COLOR[3] * 0.62, 1)
+    ns.RoundedRect(d.bound, -7, 1, 8, 0.17, 0.125, 0.06, 1)
+    d.bound.icon = d.bound:CreateTexture(nil, "ARTWORK")
+    d.bound.icon:SetTexture(MEDIA .. "micro_bound.tga")
+    d.bound.icon:SetSize(18, 18)
+    d.bound.icon:SetPoint("LEFT", 10, 0)
+    d.bound.icon:SetVertexColor(BD.COLOR[1], BD.COLOR[2], BD.COLOR[3], 1)
+    d.bound.title = text(d.bound, 12, true, BD.COLOR)
+    d.bound.title:SetPoint("TOPLEFT", d.bound, "TOPLEFT", 38, -6)
+    d.bound.why = text(d.bound, 10, false, T.textDim)
+    d.bound.why:SetPoint("TOPLEFT", d.bound.title, "BOTTOMLEFT", 0, -3)
+    d.bound.why:SetPoint("RIGHT", d.bound, "RIGHT", -10, 0)
+    d.bound.why:SetJustifyH("LEFT")
+    d.bound.why:SetWordWrap(false)
+    d.bound:Hide()
 
     d.name = text(d, 15, true)
     d.name:SetPoint("TOPLEFT", d.box, "TOPRIGHT", 12, -4)
@@ -571,6 +740,7 @@ function showDetail()
         for _, t in ipairs(d.tiles) do t:Hide() end
         d.empty:SetText(#data == 0 and "No recipes match." or "Pick a recipe.")
         d.empty:Show()
+        d.bound:Hide(); d.lock:Hide()
         win.create:SetEnabled(false); win.createAll:SetEnabled(false)
         win.minus:SetEnabled(false); win.plus:SetEnabled(false)
         return
@@ -598,6 +768,20 @@ function showDetail()
         d.makes:SetText("")
     end
 
+    -- (0.1.865) The made item's tooltip lines (also shown on the card,
+    -- below), and whether it binds to its maker.
+    local outLink, outLines, outWait
+    do
+        local out = call(TU.GetRecipeOutputItemData, e.id)
+        outLink = type(out) == "table" and str(out.hyperlink) or str(call(TU.GetRecipeItemLink, e.id))
+        if outLink and ns.ItemLines then outLines, outWait = ns.ItemLines(outLink, 14) end
+    end
+    local bound = BD.Of(e)
+    if BD.Seen(e, outLines) then
+        bound = true
+        BD.Rows()
+    end
+
     -- Tools / places, cooldown: one quiet line each.
     local lines = {}
     local req = call(TU.GetRecipeRequirements, e.id)
@@ -623,6 +807,15 @@ function showDetail()
     end
     d.info:SetText(table.concat(lines, "\n"))
     local y = -78
+    d.bound:SetShown(bound == true)
+    d.lock:SetShown(bound == true)
+    if bound == true then
+        d.bound.title:SetText(BD.Title(linked))
+        d.bound.why:SetText(BD.Why(linked))
+        d.bound:ClearAllPoints()
+        d.bound:SetPoint("TOPLEFT", d, "TOPLEFT", 16, y)
+        y = y - BD.BAND_H - 8
+    end
     d.info:ClearAllPoints()
     d.info:SetPoint("TOPLEFT", d, "TOPLEFT", 16, y)
     if #lines > 0 then y = y - d.info:GetStringHeight() - 10 end
@@ -632,10 +825,17 @@ function showDetail()
     -- below covers it.)
     local itemText, itemWait = nil, false
     do
-        local out = call(TU.GetRecipeOutputItemData, e.id)
-        local link = type(out) == "table" and str(out.hyperlink) or str(call(TU.GetRecipeItemLink, e.id))
+        local link = outLink
         if link and ns.ItemLines then
-            local got, wait = ns.ItemLines(link, 14)
+            local got, wait = outLines, outWait
+            if got and bound == true then
+                -- (the band says it: not once more among the lines)
+                local kept, w = {}, BD.Words()
+                for _, ln in ipairs(got) do
+                    if not w[ln[1]] then kept[#kept + 1] = ln end
+                end
+                got = kept
+            end
             itemWait = wait and true or false
             if got and #got > 0 then
                 local parts = {}
@@ -732,7 +932,9 @@ function showDetail()
     else
         win.create:SetLabel(CREATE_PROFESSION or "Create", 84)
         win.create:SetEnabled(can)
-        win.status:SetText(linked and "Viewing only" or "")
+        -- (0.1.865: beside Create, the last place looked at before the press)
+        local mark = bound == true and ("|cff" .. BD.HEX .. BD.Title(linked) .. "|r") or nil
+        win.status:SetText(linked and ("Viewing only" .. (mark and ("   ·   " .. mark) or "")) or mark or "")
     end
 end
 
@@ -1159,6 +1361,10 @@ function P:OnInit(db)
             ghostAll() -- un-hide, in case Blizzard's book stays up
         elseif e == "GET_ITEM_INFO_RECEIVED" then
             if missingNames then P:QueueDetail() end
+            if BD.waiting then
+                BD.waiting = false
+                P:QueueRefresh()
+            end
         elseif e == "TRADE_SKILL_DATA_SOURCE_CHANGED" then
             P:ResetData()
             P:QueueRefresh(true)
