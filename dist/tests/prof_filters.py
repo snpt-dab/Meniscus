@@ -1,8 +1,9 @@
-"""The professions window's Skill-ups filter lasts the session only (Professions.lua, `P.skillUps`).
+"""The professions window's filters last the session only (Professions.lua, `P.skillUps`, `P.haveMats`).
 
 Asked for 2026-12-07: "i need 'skill ups' filter to reset after
 reload/logoff/character change, in professions". It was kept in the saved
-settings, so it came back on at the next login.
+settings, so it came back on at the next login. Have materials the same,
+a version later ("Yes, reset it too").
 
 Professions.lua is loaded WHOLE on the stand-in read out of
 bound_recipes.py; a "session before" is what `SAVED` holds as the module is
@@ -74,14 +75,25 @@ check('... and the saved word is cleared', lua.eval('P.db.skillUps') is None, lu
 lua.execute('press(WIN.skillUps)')
 check('... one press turns it on (not two)', lua.eval('shown()') == UPS and lua.eval('WIN.skillUps.on') is True, lua.eval('shown()'))
 
-# 3. Have materials is still kept
+# 3. Have materials the same (0.1.868: "Yes, reset it too")
+lua = world('CAN = 0')
+check('Have materials starts off', lua.eval('WIN.haveMats.on') is False and lua.eval('shown()') == ALL, lua.eval('shown()'))
+lua.execute('press(WIN.haveMats)')
+check('its pill: only what can be made now (here, nothing)', lua.eval('WIN.haveMats.on') is True and lua.eval('shown()') == '', lua.eval('shown()'))
+check('... nothing of it goes into the saved settings', lua.eval('P.db.haveMats') is None, lua.eval('P.db.haveMats'))
+lua.execute('WIN:Hide() fire("TRADE_SKILL_SHOW")')
+check('within the session it stays, across closing the window', lua.eval('WIN.haveMats.on') is True and lua.eval('shown()') == '', lua.eval('shown()'))
+lua.execute('press(WIN.haveMats)')
+check('its pill again: every recipe', lua.eval('WIN.haveMats.on') is False and lua.eval('shown()') == ALL, lua.eval('shown()'))
 lua = world('SAVED = { haveMats = true } CAN = 0')
-check('Have materials left on by a session before: still on', lua.eval('WIN.haveMats.on') is True and lua.eval('shown()') == '', lua.eval('shown()'))
+check('left on by a session before: it starts off', lua.eval('WIN.haveMats.on') is False and lua.eval('shown()') == ALL, lua.eval('shown()'))
+check('... and the saved word is cleared', lua.eval('P.db.haveMats') is None, lua.eval('P.db.haveMats'))
 lua.execute('press(WIN.haveMats)')
-check('... off by its pill, and that is saved', lua.eval('P.db.haveMats') is False and lua.eval('shown()') == ALL, lua.eval('shown()'))
-lua = world()
-lua.execute('press(WIN.haveMats)')
-check('... on by its pill, and that is saved', lua.eval('P.db.haveMats') is True)
+check('... one press turns it on (not two)', lua.eval('WIN.haveMats.on') is True and lua.eval('shown()') == '', lua.eval('shown()'))
+lua = world('SAVED = { haveMats = true, skillUps = true }')
+check('both left on by a session before: every recipe shown', lua.eval('shown()') == ALL, lua.eval('shown()'))
+lua.execute('press(WIN.haveMats) press(WIN.skillUps)')
+check('both on: each still narrows the list', lua.eval('shown()') == UPS, lua.eval('shown()'))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

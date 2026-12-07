@@ -15,7 +15,7 @@ local T = ns.Theme
 --   footer   Close bottom-left; quantity stepper, Create all (N), Create
 -- /men prof blizz   use Blizzard's window instead (reloads); again to undo.
 
-local P = ns:NewModule("Professions", { enabled = true, haveMats = false, collapsed = {} })
+local P = ns:NewModule("Professions", { enabled = true, collapsed = {} })
 
 local MEDIA = "Interface/AddOns/Meniscus/Media/"
 local CIRCLE = "Interface/CharacterFrame/TempPortraitAlphaMask"
@@ -337,7 +337,7 @@ local function recipes()
         e.n = n
         if n > 0 then craftable = craftable + 1 end
         if (not q or e.lname:find(q, 1, true))
-                and (not P.db.haveMats or n > 0) and (not P.skillUps or e.diff < 3)
+                and (not P.haveMats or n > 0) and (not P.skillUps or e.diff < 3)
                 and (not P.forAlts or altsFor(e)) then
             local g = groups[e.cat]
             if not g then g = {}; groups[e.cat] = g end
@@ -1052,7 +1052,7 @@ local function refresh()
         sh:SetChip(nil)
     end
     sh:SetSubtitle(string.format("%d recipes   ·   %d craftable now", total, craftable))
-    win.haveMats.on = P.db.haveMats; win.haveMats:Repaint()
+    win.haveMats.on = P.haveMats and true or false; win.haveMats:Repaint()
     -- "For alts" is only offered once another character of yours is on file.
     local others = ns.Alts and ns.Alts.Others and ns.Alts.Others() or 0
     if others == 0 and P.forAlts then P.forAlts = false end
@@ -1130,13 +1130,13 @@ local function build()
     -- (0.1.867, asked for: "i need 'skill ups' filter to reset after
     -- reload/logoff/character change". It is the session's alone now, like
     -- "For alts": kept on the module, never in the saved settings. Have
-    -- materials was not asked about and is still kept.)
+    -- materials the same since 0.1.868: "Yes, reset it too".)
     win.skillUps = pill(win, "Skill-ups", function()
         P.skillUps = not P.skillUps; offset = 0; P:Refresh()
     end)
     win.skillUps:SetPoint("BOTTOMRIGHT", win.shell.band, "BOTTOMRIGHT", -14, 14)
     win.haveMats = pill(win, "Have materials", function()
-        P.db.haveMats = not P.db.haveMats; offset = 0; P:Refresh()
+        P.haveMats = not P.haveMats; offset = 0; P:Refresh()
     end)
     win.haveMats:SetPoint("RIGHT", win.skillUps, "LEFT", -6, 0)
     -- Only the recipes that make an upgrade for another character of yours.
@@ -1407,6 +1407,7 @@ function P:OnInit(db)
     pcall(beastWatch)
     db.collapsed = db.collapsed or {}
     db.skillUps = nil -- (the Skill-ups filter as it was kept before 0.1.867)
+    db.haveMats = nil -- (Have materials, kept until 0.1.868)
     -- (an item of another character's gear arrived from the game: the marks may change)
     if ns.Alts and ns.Alts.Listen then ns.Alts.Listen(function() P:QueueRefresh() end) end
     if MinimalUIDB then MinimalUIDB.proftrace = nil end -- old debug trail
