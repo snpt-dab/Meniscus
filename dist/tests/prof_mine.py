@@ -45,6 +45,9 @@ MINE = { [101] = { slot = 5, link = "L101" }, [102] = { slot = 6, link = "L102" 
 SELF_ASKED, OTHERS = 0, 1
 ns.Alts.ForSelf = function(item) SELF_ASKED = SELF_ASKED + 1 return MINE[item] end
 ns.Alts.SlotName = function(s) return "slot" .. tostring(s) end
+ns.Alts.ClassHex = function(c) return "<" .. tostring(c) .. ">" end
+ALTS[102] = { { who = "Alt", c = "MAGE", l = 20, slot = 6, link = "A102", worn = "AW6" } }
+ALTS[103] = { { who = "Alt", c = "MAGE", l = 20, slot = 13, soon = 30 } }
 ns.Alts.Listen = function(fn) LISTEN = fn end
 ns.Alts.Others = function() return OTHERS end
 WORN = { [5] = "W5", [6] = "W6" }
@@ -173,13 +176,47 @@ lua.execute('pick("Figure Says")')
 check('1c what only binds: its band where it was, none of yours',
       lua.eval('D.mine.shown') is False and lua.eval('D.bound.shown') is True and lua.eval('y(D.bound)') == -78, lua.eval('y(D.bound)'))
 lua.execute('pick("Plain Belt")')
-check('1c yours and an alt\'s: the band, and the alt still named in the line under it',
-      lua.eval('D.mine.shown') is True and 'Upgrade for' in lua.eval('D.info.text') and lua.eval('y(D.info)') == -124, lua.eval('D.info.text'))
+# (0.1.881) the other characters have a band of their own, under yours
+check('1c yours and an alt\'s: both bands, yours on top',
+      lua.eval('D.mine.shown') is True and lua.eval('D.alts.shown') is True and lua.eval('y(D.mine)') == -78 and lua.eval('y(D.alts)') == -124,
+      (lua.eval('y(D.mine)'), lua.eval('y(D.alts)')))
+check('1c ... the grey line of names is gone, and the rest is under both', 'Upgrade for' not in (lua.eval('D.info.text') or '') and lua.eval('y(D.info)') == -124 - 46,
+      (lua.eval('D.info.text'), lua.eval('y(D.info)')))
+check('1c ... the alts\' band says whose', lua.eval('D.alts.rows[1].title.text') == 'An upgrade for <MAGE>Alt|r', lua.eval('D.alts.rows[1].title.text'))
+check('1c ... and the slot with what changes against what THEY wear', lua.eval('D.alts.rows[1].why.text') == 'slot6    cmp(A102,AW6)', lua.eval('D.alts.rows[1].why.text'))
+check('1c ... one row, the green band\'s height, no line for more',
+      lua.eval('D.alts.h') == 38 and lua.eval('D.alts.rows[2].title.shown') is False and lua.eval('D.alts.more.shown') is False, lua.eval('D.alts.h'))
+check('1c ... blue, with the arrow', lua.eval('D.alts.rows[1].title.tb') > 0.9 and lua.eval('D.alts.rows[1].title.tg') < 0.8 and lua.eval('D.alts.icon.tex').endswith('micro_up.tga'))
+lua.execute('pick("Odd Charm")')
+check('1c an alt\'s alone: its band first under the name, none of yours; the binding band under it, then the rest',
+      lua.eval('D.mine.shown') is False and lua.eval('D.alts.shown') is True and lua.eval('y(D.alts)') == -78
+      and lua.eval('D.bound.shown') is True and lua.eval('y(D.bound)') == -124 and lua.eval('y(D.info)') == -170,
+      (lua.eval('y(D.alts)'), lua.eval('D.bound.shown'), lua.eval('y(D.bound)'), lua.eval('y(D.info)')))
+check('1c ... a piece not for its level yet says from when', lua.eval('D.alts.rows[1].title.text') == 'An upgrade for <MAGE>Alt|r, from level 30', lua.eval('D.alts.rows[1].title.text'))
+check('1c ... a piece with nothing to compare says the slot alone', lua.eval('D.alts.rows[1].why.text') == 'slot13', lua.eval('D.alts.rows[1].why.text'))
+lua.execute('ALTS[102] = { ALTS[102][1], { who = "Bee", c = "ROGUE", l = 9, slot = 6, link = "B102" }, { who = "Cee", c = "DRUID", l = 8, slot = 6, link = "C102" } } pick("Fine Gloves") pick("Plain Belt")')
+check('1c three other characters: three rows, the band as much taller',
+      lua.eval('D.alts.h') == 8 + 3 * 30 and lua.eval('D.alts.rows[3].title.text') == 'An upgrade for <DRUID>Cee|r' and lua.eval('D.alts.more.shown') is False, lua.eval('D.alts.h'))
+check('1c ... each row the slot and gain of its own character', lua.eval('D.alts.rows[2].why.text') == 'slot6    cmp(B102,nil)' and lua.eval('D.alts.rows[3].why.text') == 'slot6    cmp(C102,nil)',
+      lua.eval('D.alts.rows[2].why.text'))
+check('1c ... each row under the one before', lua.eval('y(D.alts.rows[2].title) - y(D.alts.rows[1].title)') == -30 and lua.eval('y(D.alts.rows[3].title) - y(D.alts.rows[2].title)') == -30)
+check('1c ... and what follows moves down by the taller band', lua.eval('y(D.info)') == -124 - (8 + 90) - 8, lua.eval('y(D.info)'))
+lua.execute('ALTS[102][4] = { who = "Dee", c = "PRIEST", l = 7, slot = 6, link = "D102" } ALTS[102][5] = { who = "Eff", c = "MAGE", l = 6, slot = 6, link = "E102" } pick("Fine Gloves") pick("Plain Belt")')
+check('1c five: three rows and a line for the two more',
+      lua.eval('D.alts.h') == 8 + 90 + 14 and lua.eval('D.alts.more.shown') is True and lua.eval('D.alts.more.text').startswith('and 2 more') and lua.eval('D.alts.rows[3].title.shown') is True,
+      (lua.eval('D.alts.h'), lua.eval('D.alts.more.text')))
+lua.execute('ALTS[102] = { ALTS[102][1] } pick("Fine Gloves")')
+check('1c a piece for you alone: no band of theirs', lua.eval('D.alts.shown') is False and lua.eval('D.mine.shown') is True)
+lua.execute('pick("Plain Belt")')
+check('1c back to one: one row again, the others put away', lua.eval('D.alts.h') == 38 and lua.eval('D.alts.rows[2].title.shown') is False and lua.eval('D.alts.rows[2].why.shown') is False)
+lua.execute('ALTS[102] = {} pick("Fine Gloves") pick("Plain Belt")')
+check('1c an empty answer is no band', lua.eval('D.alts.shown') is False)
+lua.execute('ALTS[102] = { { who = "Alt", c = "MAGE", l = 20, slot = 6, link = "A102", worn = "AW6" } }')
 lua.execute('pick("Bolt of Cloth")')
 check('1c no upgrade: no band, nothing moved', lua.eval('D.mine.shown') is False and lua.eval('y(D.info)') == -78, lua.eval('y(D.info)'))
-lua.execute('pick("Fine Gloves") P.search = "zzz" P:Refresh() flush()')
+lua.execute('pick("Plain Belt") P.search = "zzz" P:Refresh() flush()')
 check('1c no recipe left to look at: the card is empty, the band with the rest',
-      lua.eval('shown()') == '' and lua.eval('D.empty.shown') is True and lua.eval('D.mine.shown') is False, lua.eval('D.mine.shown'))
+      lua.eval('shown()') == '' and lua.eval('D.empty.shown') is True and lua.eval('D.mine.shown') is False and lua.eval('D.alts.shown') is False, lua.eval('D.mine.shown'))
 
 # 1d. the list of upgrades in the header
 lua = world()

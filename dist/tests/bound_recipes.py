@@ -276,7 +276,7 @@ check('a piece that binds when equipped: no band', lua.eval('D.bound.shown') is 
 check('... no padlock on its picture', lua.eval('D.lock.shown') is False)
 check('... nothing beside Create', lua.eval('WIN.status.text') == '', lua.eval('WIN.status.text'))
 check('... its lines all there', 'Binds when equipped' in lua.eval('D.item.text') and '12 Armor' in lua.eval('D.item.text'))
-check('... and they start where they did before (under the "Upgrade for" line)', lua.eval('y(D.item)') == -78 - 14 - 10, lua.eval('y(D.item)'))
+check('... and they start under the band of the character it is an upgrade for (0.1.881)', lua.eval('y(D.item)') == -78 - 46 and lua.eval('D.alts.shown') is True, lua.eval('y(D.item)'))
 lua.execute('pick("Bolt of Cloth")')
 check('a reagent: no band, its lines at the top', lua.eval('D.bound.shown') is False and lua.eval('y(D.item)') == -78, lua.eval('y(D.item)'))
 lua.execute('pick("Enchant Cloak")')

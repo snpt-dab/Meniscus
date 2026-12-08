@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [881] = {
+        "Professions: on a recipe's card, an upgrade for another character of yours now has a band of its own (blue, under the green one for you) with the character, the slot and what changes against what they wear. Up to three characters are listed; more are counted in a line under them.",
+    },
     [880] = {
         "Warrior: the Battle Shout ring is now brought back more surely at login, and is made as a fight begins if it is missing. If it still fails to come to the middle when a fight starts with the shout off, reload after that fight and tell us.",
         "A reminder ring in the middle of the screen no longer takes your clicks (a right-click on it there used to dismiss it). Right-click it in its corner to dismiss it.",

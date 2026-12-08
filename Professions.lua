@@ -315,6 +315,33 @@ function UP.Why(m)
     end
     return slot .. (str(gain) and ("    " .. gain) or "")
 end
+-- (0.1.881) The same for your OTHER characters, on the card. The player, of
+-- the green band: "looks good, but i'd like for the alt upgrades to also be
+-- in a frame like the green self-upgrade is". It was one grey line of
+-- names. Now a band of its own in the blue the bags give "an upgrade for
+-- another character": a row per character (whose, and from which level;
+-- the slot and what changes against what THEY wear), `UP.ALT_MAX` rows at
+-- most and a last line for how many more.
+UP.ALT = { 0.45, 0.70, 1.00 }
+UP.ALT_MAX, UP.ALT_ROW, UP.ALT_MORE = 3, 30, 14
+function UP.AltTitle(a)
+    local A = ns.Alts
+    return "An upgrade for " .. (A and A.ClassHex and A.ClassHex(a.c) or "") .. tostring(a.who) .. "|r"
+        .. (a.soon and (", from level " .. a.soon) or "")
+end
+function UP.AltWhy(a)
+    local A = ns.Alts
+    local slot = A and A.SlotName and A.SlotName(a.slot) or "Gear"
+    local gain
+    if ns.CompareWith and a.link then gain = call(ns.CompareWith, a.link, a.worn) end
+    return slot .. (str(gain) and ("    " .. gain) or "")
+end
+-- How high the band is for a list, how many rows it shows, how many it leaves out.
+function UP.AltPlan(n)
+    local shown = math.min(n, UP.ALT_MAX)
+    local rest = n - shown
+    return 8 + shown * UP.ALT_ROW + (rest > 0 and UP.ALT_MORE or 0), shown, rest
+end
 function UP.Tip(tip, m)
     tip:SetText(UP.Title(m), UP.COLOR[1], UP.COLOR[2], UP.COLOR[3])
     tip:AddLine(UP.Why(m), 0.86, 0.86, 0.89)
@@ -792,6 +819,34 @@ local function buildDetail()
     d.mine.why:SetJustifyH("LEFT")
     d.mine.why:SetWordWrap(false)
     d.mine:Hide()
+    -- (0.1.881) ... and for your other characters.
+    d.alts = CreateFrame("Frame", nil, d)
+    d.alts:SetSize(DETAIL_W - 32, UP.BAND_H)
+    ns.RoundedRect(d.alts, -8, 0, 9, UP.ALT[1] * 0.55, UP.ALT[2] * 0.55, UP.ALT[3] * 0.55, 1)
+    ns.RoundedRect(d.alts, -7, 1, 8, 0.07, 0.11, 0.17, 1)
+    d.alts.icon = d.alts:CreateTexture(nil, "ARTWORK")
+    d.alts.icon:SetTexture(MEDIA .. "micro_up.tga")
+    d.alts.icon:SetSize(18, 18)
+    d.alts.icon:SetPoint("TOPLEFT", 10, -10)
+    d.alts.icon:SetVertexColor(UP.ALT[1], UP.ALT[2], UP.ALT[3], 1)
+    d.alts.rows = {}
+    for i = 1, UP.ALT_MAX do
+        local row = {}
+        row.title = text(d.alts, 12, true, UP.ALT)
+        row.title:SetPoint("RIGHT", d.alts, "RIGHT", -10, 0)
+        row.title:SetPoint("TOPLEFT", d.alts, "TOPLEFT", 38, -6 - (i - 1) * UP.ALT_ROW)
+        row.title:SetJustifyH("LEFT")
+        row.title:SetWordWrap(false)
+        row.why = text(d.alts, 10, false, T.textDim)
+        row.why:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -3)
+        row.why:SetPoint("RIGHT", d.alts, "RIGHT", -10, 0)
+        row.why:SetJustifyH("LEFT")
+        row.why:SetWordWrap(false)
+        d.alts.rows[i] = row
+    end
+    d.alts.more = text(d.alts, 10, false, T.textDim)
+    d.alts.more:SetPoint("BOTTOMLEFT", d.alts, "BOTTOMLEFT", 38, 7)
+    d.alts:Hide()
 
     d.name = text(d, 15, true)
     d.name:SetPoint("TOPLEFT", d.box, "TOPRIGHT", 12, -4)
@@ -872,7 +927,7 @@ function showDetail()
         for _, t in ipairs(d.tiles) do t:Hide() end
         d.empty:SetText(#data == 0 and "No recipes match." or "Pick a recipe.")
         d.empty:Show()
-        d.bound:Hide(); d.lock:Hide(); d.mine:Hide()
+        d.bound:Hide(); d.lock:Hide(); d.mine:Hide(); d.alts:Hide()
         win.create:SetEnabled(false); win.createAll:SetEnabled(false)
         win.minus:SetEnabled(false); win.plus:SetEnabled(false)
         return
@@ -928,15 +983,9 @@ function showDetail()
     if num(cd) and cd > 0 then
         table.insert(lines, "|cfff26b66Cooldown  " .. (SecondsToTime and SecondsToTime(cd) or (math.ceil(cd / 60) .. " min")) .. "|r")
     end
+    -- (the other characters it is an upgrade for: a band of their own since 0.1.881)
     local forAlts = altsFor(e)
-    if forAlts then
-        local A, names = ns.Alts, {}
-        for _, a in ipairs(forAlts) do
-            names[#names + 1] = A.ClassHex(a.c) .. a.who .. "|r (" .. A.SlotName(a.slot):lower()
-                .. (a.soon and (", from level " .. a.soon) or "") .. ")"
-        end
-        table.insert(lines, "Upgrade for  " .. table.concat(names, ", "))
-    end
+    if forAlts and #forAlts == 0 then forAlts = nil end
     d.info:SetText(table.concat(lines, "\n"))
     local y = -78
     local me = UP.Of(e)
@@ -947,6 +996,25 @@ function showDetail()
         d.mine:ClearAllPoints()
         d.mine:SetPoint("TOPLEFT", d, "TOPLEFT", 16, y)
         y = y - UP.BAND_H - 8
+    end
+    d.alts:SetShown(forAlts ~= nil)
+    if forAlts then
+        local h, shown, rest = UP.AltPlan(#forAlts)
+        for i, row in ipairs(d.alts.rows) do
+            local a = i <= shown and forAlts[i] or nil
+            row.title:SetShown(a ~= nil)
+            row.why:SetShown(a ~= nil)
+            if a then
+                row.title:SetText(UP.AltTitle(a))
+                row.why:SetText(UP.AltWhy(a))
+            end
+        end
+        d.alts.more:SetShown(rest > 0)
+        if rest > 0 then d.alts.more:SetText("and " .. rest .. " more: point at its arrow in the list") end
+        d.alts:SetHeight(h)
+        d.alts:ClearAllPoints()
+        d.alts:SetPoint("TOPLEFT", d, "TOPLEFT", 16, y)
+        y = y - h - 8
     end
     d.bound:SetShown(bound == true)
     d.lock:SetShown(bound == true)
