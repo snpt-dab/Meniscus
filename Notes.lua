@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [886] = {
+        "Bestiary: fixed a page showing no picture of its creature until it was clicked a second time. The picture is now asked for again by itself, a few times over the first seconds, until it comes.",
+    },
     [885] = {
         "Professions: fixed a recipe's card running out of its frame and over the buttons under it when it had upgrade bands, many lines and many reagents. A card too tall for its frame now scrolls with the mouse wheel; a thin bar at its right edge shows where you are.",
     },

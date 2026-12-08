@@ -3000,26 +3000,93 @@ local function looksOf(id)
     table.sort(list)
     return list
 end
+-- The page's picture (0.1.886). Reported: "pages in the bestiary only load
+-- the unit model after i click it a second time. after that it seems to
+-- stay forever". No look is on file for any creature (noteLook is not
+-- run), so a page asks the game by the creature's number, and it asked
+-- with the model frame not yet shown. The game's own code shows a model
+-- frame and THEN asks (GuildNews.lua). Whether the first asking came to
+-- nothing for the frame being hidden, or for the creature not being known
+-- to the client yet, is NOT known, so both are met: the frame is shown
+-- first, and looked at again a moment later; while nothing has arrived it
+-- is asked again, as the second click did. MinimalUIDB.bestmodel counts
+-- how each went.
+local MD = { WAITS = { 0.15, 0.4, 1, 2 }, token = 0 }
+B.Model = MD
+function MD.Note(what)
+    if type(MinimalUIDB) ~= "table" then return end
+    local t = MinimalUIDB.bestmodel
+    if type(t) ~= "table" then t = {}; MinimalUIDB.bestmodel = t end
+    t[what] = (t[what] or 0) + 1
+end
+-- Which way a creature's picture is asked for: how, with what, and which
+-- form's pill that is (nil: none of them).
+function MD.Which(id, form, looks, targetID, m)
+    if not id then return nil end
+    if form and looks[form] and m.SetDisplayInfo then return "display", looks[form], form end
+    if targetID == id and m.SetUnit then return "unit", "target", 0 end -- (the one in front of you, whichever it is)
+    if looks[1] and m.SetDisplayInfo then return "display", looks[1], 1 end
+    if m.SetCreature and id > 0 then return "creature", id end
+    return nil
+end
+function MD.Ask(m, how, arg)
+    local fn = (how == "display" and m.SetDisplayInfo) or (how == "unit" and m.SetUnit) or (how == "creature" and m.SetCreature)
+    if not fn then return false end
+    local ok = pcall(fn, m, arg)
+    if ok then pcall(m.SetFacing, m, m.facing or 0.52) end
+    return ok
+end
+local function fileOf(m)
+    if not m.GetModelFileID then return nil end
+    local ok, f = pcall(m.GetModelFileID, m)
+    if ok and type(f) == "number" and not (issecretvalue and issecretvalue(f)) and f > 0 then return f end
+    return nil
+end
+-- Has a model arrived since the last asking? By the frame's own word
+-- (OnModelLoaded), or by the file it names (not where a cleared frame
+-- still names one).
+function MD.Has(m)
+    if m.muiLoaded == MD.token then return "its own word" end
+    if not MD.stale and fileOf(m) then return "its file" end
+    return nil
+end
+function MD.Loaded(m) m.muiLoaded = MD.token end
+function MD.Watch(m, how, arg, tok, n)
+    local wait = MD.WAITS[n]
+    if not (wait and C_Timer and C_Timer.After) then return end
+    C_Timer.After(wait, function()
+        if tok ~= MD.token or not m:IsVisible() then return end
+        local by = MD.Has(m)
+        if by then
+            MD.Note((n == 1 and "drawn at the first asking" or ("drawn at asking " .. n)) .. ", by " .. how .. " (known by " .. by .. ")")
+            return
+        end
+        if n >= #MD.WAITS then MD.Note("not drawn after " .. n .. " askings, by " .. how) return end
+        MD.Ask(m, how, arg)
+        MD.Watch(m, how, arg, tok, n + 1)
+    end)
+end
+function MD.Stop() MD.token = MD.token + 1 end
+function MD.Show(m, how, arg)
+    MD.token = MD.token + 1
+    m:Show() -- (before it is asked: the game's own order)
+    pcall(m.ClearModel, m)
+    MD.stale = fileOf(m) ~= nil
+    if MD.stale then MD.Note("a cleared frame still names a file") end
+    if not MD.Ask(m, how, arg) then return false end
+    MD.Watch(m, how, arg, MD.token, 1)
+    return true
+end
 local function showModel(id, form)
     local m = win.model
     local shown = false
     local looks = looksOf(id)
-    if id then
-        pcall(m.ClearModel, m)
-        if form and looks[form] and m.SetDisplayInfo then
-            formAt = form
-            shown = pcall(m.SetDisplayInfo, m, looks[form])
-        elseif npcID("target") == id then
-            formAt = 0 -- (the one in front of you, whichever it is)
-            shown = pcall(m.SetUnit, m, "target")
-        elseif looks[1] and m.SetDisplayInfo then
-            formAt = 1
-            shown = pcall(m.SetDisplayInfo, m, looks[1])
-        elseif m.SetCreature and id > 0 then
-            shown = pcall(m.SetCreature, m, id)
-        end
-        if shown then pcall(m.SetFacing, m, m.facing or 0.52) end
+    local how, arg, at = MD.Which(id, form, looks, id and npcID("target"), m)
+    if how then
+        if at then formAt = at end
+        shown = MD.Show(m, how, arg)
     end
+    if not shown then MD.Stop() end
     m:SetShown(shown)
     win.modelNote:SetShown(not shown)
     win.modelNote:SetText(id and "No picture of it: target one with this open" or "Pick a creature")
@@ -3303,6 +3370,7 @@ local function build()
         self.dragX = x
         self:SetFacing(self.facing)
     end)
+    pcall(m.SetScript, m, "OnModelLoaded", MD.Loaded)
     m:Hide()
     win.model = m
     local function words(size, bold, color)
