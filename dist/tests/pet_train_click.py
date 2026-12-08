@@ -79,6 +79,8 @@ end
 UIParent = CreateFrame("Frame"); UIParent.scale = 1
 GameTooltip = CreateFrame("GameTooltip"); GameTooltip.lines = {}
 ClassTrainerFrame = CreateFrame("Frame"); ClassTrainerFrame.shown = false
+SEEN = 0
+function GetTime() return CLOCK end
 function UnitClass() return "x", CLASS end
 function InCombatLockdown() return FIGHT end
 C_Spell = {
@@ -107,12 +109,23 @@ end
 -- The game, at the release of a mouse button over a guarded button.
 function click(b)
   if not (b and b.shown) then return false end
-  if b.attr.type == "spell" and b.clicks == "AnyUp" and b.attr.useOnKeyDown == false then
-    local spell = b.attr.spell
-    CASTS[#CASTS + 1] = tostring(spell)
-    -- (the window comes a moment after the cast, not with it)
-    if type(spell) == "string" and BOOK[spell] and LEARNED and not FIGHT then
-      C_Timer.After(0.4, function() ClassTrainerFrame.shown = true end)
+  if b.clicks == "AnyUp" and b.attr.useOnKeyDown == false then
+    -- (a spell by its name; or a macro's text, a "/cast <name>" a line)
+    local casts = {}
+    if b.attr.type == "spell" then
+      casts[1] = b.attr.spell
+    elseif b.attr.type == "macro" and type(b.attr.macrotext) == "string" then
+      for line in b.attr.macrotext:gmatch("[^\n]+") do
+        local s = line:match("^/cast (.+)$")
+        if s then casts[#casts + 1] = s end
+      end
+    end
+    for _, spell in ipairs(casts) do
+      CASTS[#CASTS + 1] = tostring(spell)
+      -- (the window comes a moment after the cast, not with it)
+      if type(spell) == "string" and BOOK[spell] and LEARNED and not FIGHT then
+        C_Timer.After(0.4, function() ClassTrainerFrame.shown = true end)
+      end
     end
   end
   if b.scripts.PostClick then b.scripts.PostClick(b) end
@@ -134,6 +147,7 @@ EX.Flash = function() return { Play = function() end } end
 ns = {
   Call = function(fn, ...) if type(fn) ~= "function" then return end local function pass(ok, ...) if ok then return ... end end return pass(pcall(fn, ...)) end,
   PetTrainable = function() return POINTS, LIST end,
+  PetListsSeen = function() return SEEN end,      -- (Trainer.lua: pet lists opened this session)
   OnPetTrainList = function(fn) LISTENERS[#LISTENERS + 1] = fn end,
 }
 function points(n)     -- the pet has n points and a skill they would buy (or none)
@@ -276,6 +290,58 @@ check('6f the tooltip does not promise a click', ev('tipEnd()') == 'Cast Beast T
 rt = world('CLASS = "MAGE"'); ev = rt.eval; ex = rt.execute
 ex('run(3)')
 check('6g another class: no mark, no button', ev('CHIP') is None and ev('PT_.over') is None and ev('MADE') == 0)
+
+# ── 7. The first click of a login casts twice (0.1.890) ──────────────────────
+# On record: the first list of a login is wrong and only the spell cast again rights it.
+TWO = '/cast Beast Training\n/cast Beast Training'
+rt = world(); ev = rt.eval; ex = rt.execute
+ex('fire("PLAYER_ENTERING_WORLD", true, false); run(6); points(10)')
+check('7a a session begun with a login, no list seen yet: the button is a macro of two casts', ev('PT_.Twice()') is True and ev(o + '.attr.type') == 'macro'
+      and ev(o + '.attr.macrotext') == TWO, (ev(o + '.attr.type'), ev(o + '.attr.macrotext')))
+check('7b on the release still, and shown', ev(o + '.clicks') == 'AnyUp' and ev(o + '.attr.useOnKeyDown') is False and ev(o + '.shown') is True)
+ex('run(3)')
+check('7c it stays so until clicked', ev(o + '.attr.type') == 'macro')
+ex('click(PT_.over)')
+check('7d the click casts Beast Training twice', ev('#CASTS') == 2 and ev('CASTS[1]') == 'Beast Training' and ev('CASTS[2]') == 'Beast Training', ev('#CASTS'))
+check('7e counted, and the time kept for the list\'s watch', ev('said("the first click of a login: cast twice")') == 1 and ev('said("clicked")') == 1 and ev('ns.petTwiceAt == CLOCK'))
+check('7f from that click on it is one cast again, at once', ev('PT_.Twice()') is False and ev(o + '.attr.type') == 'spell' and ev(o + '.attr.spell') == 'Beast Training')
+ex('run(1); click(PT_.over); run(1)')
+check('7g the next click casts once', ev('#CASTS') == 3 and ev('said("the first click of a login: cast twice")') == 1)
+ex('run(2)')
+check('7h the window came up', ev('ClassTrainerFrame.shown') is True and ev('said("after a click: the training window was up")') == 2, ev('MinimalUIDB.pettrainclick'))
+
+rt = world(); ev = rt.eval; ex = rt.execute
+ex('fire("PLAYER_ENTERING_WORLD", false, true); run(6); points(10)')
+check('7i a session begun with a reload: one cast', ev('PT_.Twice()') is False and ev(o + '.attr.type') == 'spell')
+ex('fire("PLAYER_ENTERING_WORLD", true, false); run(6)')
+check('7j whatever a later entering of the world says', ev('PT_.Twice()') is False and ev(o + '.attr.type') == 'spell')
+
+rt = world(); ev = rt.eval; ex = rt.execute
+ex('points(10)')
+check('7k no word about how the session began: one cast', ev('PT_.Twice()') is False and ev(o + '.attr.type') == 'spell')
+
+rt = world(); ev = rt.eval; ex = rt.execute
+ex('fire("PLAYER_ENTERING_WORLD", true, false); run(6); points(10); fire("PLAYER_ENTERING_WORLD", false, false); run(6)')
+check('7l a login, then a change of zone: still two casts', ev('PT_.Twice()') is True and ev(o + '.attr.type') == 'macro')
+ex('SEEN = 1; run(1)')
+check("7m a pet's list seen meanwhile (cast from the book): one cast from the next look", ev('PT_.Twice()') is False and ev(o + '.attr.type') == 'spell')
+ex('click(PT_.over)')
+check('7n and a click casts once, with no word of twice', ev('#CASTS') == 1 and ev('said("the first click of a login: cast twice")') == 0 and ev('ns.petTwiceAt') is None)
+
+rt = world(); ev = rt.eval; ex = rt.execute
+ex('fire("PLAYER_ENTERING_WORLD", true, false); run(6); points(10); FIGHT = true; click(PT_.over); run(2)')
+check('7o clicked in a fight: two casts, and the button is left as it is, nothing refused', ev('#CASTS') == 2 and ev(o + '.attr.type') == 'macro' and ev('BLOCKED') == 0 and ev('PT_.twiced') is True)
+ex('FIGHT = false; fire("PLAYER_REGEN_ENABLED")')
+check("7p one cast again at the fight's end", ev(o + '.attr.type') == 'spell' and ev('BLOCKED') == 0)
+
+rt = world('NAMES[5149] = "Wildtierausbildung"; BOOK = { ["Wildtierausbildung"] = 5149 }'); ev = rt.eval; ex = rt.execute
+ex('fire("PLAYER_ENTERING_WORLD", true, false); run(6); points(10)')
+check("7q the two casts are by the game's own name for the spell", ev(o + '.attr.macrotext') == '/cast Wildtierausbildung\n/cast Wildtierausbildung', ev(o + '.attr.macrotext'))
+ex('ns.PetListsSeen = function() error("x") end')
+check('7r the count of lists can\'t be asked: taken as none seen', ev('PT_.Twice()') is True)
+ex('ns.PetListsSeen = nil')
+check('7s nor is there anyone to ask (the trainer module off): the same', ev('PT_.Twice()') is True)
+check('7t the macro, asked directly', ev('PT_.Macro("Bite")') == '/cast Bite\n/cast Bite')
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

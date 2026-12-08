@@ -946,6 +946,9 @@ local function petTicker(f)
         acc = acc + dt
         if acc < 0.1 then return end
         acc = 0
+        -- (0.1.890: the "Refresh list" pill's guarded button keeps to the pill)
+        local ag = TR.PetFilter and TR.PetFilter.Again
+        if ag and (ag.on or ag.up) then pcall(ag.Seat) end
         -- (the list on file, once a second while the window is up)
         f.__muiPetCacheN = (f.__muiPetCacheN or 0) + 1
         if f.__muiPetCacheN % 10 == 1 then pcall(petCache) end
@@ -1043,13 +1046,13 @@ end
 -- NOT known. So the first list of a session is WATCHED: read again at
 -- PF.LOOKS seconds, with the count of list updates the game sent; and if
 -- at the first look every line reads as one to learn (the mark of the
--- wrong list) and "can't yet" reads shown, that filter is switched off: a
--- real change of a filter, which the game answers with a new list, and
--- the state it has at the second opening anyway. If the list is the same
--- a second later the filter is switched back on. MinimalUIDB.petfirst
--- keeps the last six watches in words: READ IT FIRST.)
+-- wrong list) a refresh is offered on the window (0.1.890, below; 0.1.889
+-- switched "can't yet" off there instead, which never ran: it read off).
+-- MinimalUIDB.petfirst keeps the last six watches in words: READ IT FIRST.)
 PF.LOOKS = { 0.5, 1.5, 3, 6 }
-PF.updates = 0
+PF.updates, PF.shows = 0, 0
+-- (for the pet training mark, Extras.lua: has a pet's list been seen yet?)
+function ns.PetListsSeen() return PF.openings end
 function PF.Short()
     local fl = PF.Flags()
     local n, c = PF.Lines()
@@ -1072,29 +1075,196 @@ local function petListUp()
     local f = _G.ClassTrainerFrame
     return (TR.pass and f and f:IsShown()) and true or false
 end
+-- ── The first list of a login, asked for again (0.1.890) ──────────────────
+-- READ from the record of 0.1.889 (a login, one click, ten seconds): "first
+-- list: 7 lines (7 can learn, 0 can't yet, 0 known), filters on/off/off",
+-- and the same at 0.5, 1.5, 3 and 6 s with no list update heard. "Can't
+-- yet" read off at that login, so 0.1.889's switching of it never ran. No
+-- more is tried with filters: 0.1.872 set all three the other way and back
+-- on such a list and it stayed, and the game's source has no call that
+-- asks for a trainer's list anew. What does right it: the spell cast again
+-- (seen twice), or a skill bought. So, the player's choice of three: the
+-- pet training mark's first click of a login casts twice (Extras.lua,
+-- PT.Twice), and where the first list of a session still reads as the
+-- wrong one half a second on, a pill "Refresh list" stands on the window,
+-- left of its Filters: a click casts Beast Training once more. A cast
+-- needs a guarded button: the pill is a plain one of the window's
+-- (AG.face), the guarded one (AG.over, a child of the screen, as over the
+-- marks) is laid on it out of a fight only and put away as a fight begins;
+-- in a fight the pill is words only. Every line "to learn" is also what a
+-- pet new to everything shows: the pill is then offered for nothing, and
+-- goes at the click. MinimalUIDB.petagain counts what came of it.
+local AG = { BUTTON = "MeniscusPetListAgain", LABEL = "Refresh list", X = 14, MID = 46, H = 20, on = false, up = false }
+PF.Again = AG
+function AG.Note(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.petagain
+    if type(t) ~= "table" then t = {}; MinimalUIDB.petagain = t end
+    t[what] = (t[what] or 0) + 1
+end
+-- The spell's name as the pet training mark finds it; nothing where it is
+-- not in your book.
+function AG.Spell()
+    local ex = ns.modules and ns.modules.Extras
+    local pt = ex and ex.PetTrain
+    if not (pt and pt.Spell) then return nil end
+    local ok, name = pcall(pt.Spell)
+    return ok and name or nil
+end
+function AG.Tip(tip)
+    tip:SetText("The first list after logging in", 1, 1, 1)
+    tip:AddLine("The game can list skills your pet already knows as ones to learn.", 0.7, 0.7, 0.75, true)
+    tip:AddLine(AG.up and "Click to ask for the list again." or "Cast Beast Training once more to put it right.", 0.7, 0.7, 0.75, true)
+end
+-- How far under the window's top the pill's middle stands: level with the
+-- game's "Filters".
+function AG.Mid(f)
+    local fd = f and f.FilterDropdown
+    if type(fd) == "table" and fd.GetTop and fd.GetBottom and f.GetTop then
+        local top, a, b = f:GetTop(), fd:GetTop(), fd:GetBottom()
+        if num(top) and num(a) and num(b) then
+            local mid = top - (a + b) / 2
+            if mid > 10 and mid < 120 then return mid end
+        end
+    end
+    return AG.MID
+end
+-- The pill on the game's window: a plain one of ours, made once.
+function AG.Face(f)
+    if AG.face then return AG.face end
+    if AG.noFace or not (f and ns.Pill) then return nil end
+    local ok, b = pcall(ns.Pill, f, AG.LABEL, nil, { h = AG.H, font = 10, ring = true })
+    if not (ok and b) then
+        AG.noFace = true
+        AG.Note("the pill could not be made")
+        return nil
+    end
+    b.__muiOurs = true -- (the skin's pass steps over it)
+    pcall(b.SetFrameLevel, b, (num(f:GetFrameLevel()) and f:GetFrameLevel() or 1) + 20)
+    b:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_NONE")
+        ns.TipAnchor(self)
+        AG.Tip(GameTooltip)
+        GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    b:Hide()
+    AG.face = b
+    return b
+end
+-- The guarded button: a cast on the release. None in a fight (it can't be
+-- made there); where the game will not make it, the pill stays words.
+function AG.Clicker()
+    if AG.over or AG.failed then return AG.over end
+    if InCombatLockdown() then return nil end
+    local ok, b = pcall(CreateFrame, "Button", AG.BUTTON, UIParent, "SecureActionButtonTemplate")
+    if not (ok and b) then
+        AG.failed = true
+        AG.Note("the button could not be made")
+        return nil
+    end
+    b:RegisterForClicks("AnyUp")
+    b:SetAttribute("useOnKeyDown", false)
+    b:SetAttribute("type", "spell")
+    b:SetFrameStrata("DIALOG") -- (the window is lifted to HIGH while it is the one in charge)
+    b:SetScript("OnEnter", function() local f = AG.face; local fn = f and f:GetScript("OnEnter"); if fn then fn(f) end end)
+    b:SetScript("OnLeave", function() local f = AG.face; local fn = f and f:GetScript("OnLeave"); if fn then fn(f) end end)
+    b:SetScript("PostClick", function() AG.Note("clicked") end)
+    b:Hide()
+    AG.over = b
+    return b
+end
+-- The pill follows AG.on at any time. The guarded button is put on it and
+-- given the spell, or put away, out of a fight only.
+function AG.Seat()
+    local f = _G.ClassTrainerFrame
+    local want = (AG.on and petListUp()) and true or false
+    local face = want and AG.Face(f) or AG.face
+    if face then
+        if want then
+            local mid = AG.Mid(f)
+            if face.mid ~= mid then
+                face.mid = mid
+                face:ClearAllPoints()
+                face:SetPoint("LEFT", f, "TOPLEFT", AG.X, -mid)
+            end
+            if not face:IsShown() then face:Show(); AG.Note("offered") end
+        elseif face:IsShown() then
+            face:Hide()
+        end
+    end
+    if AG.held or InCombatLockdown() then return end
+    local name = (want and face) and AG.Spell() or nil
+    local l, b, w, h
+    if name then l, b, w, h = face:GetLeft(), face:GetBottom(), face:GetWidth(), face:GetHeight() end
+    local over = (name and num(l) and num(b) and num(w) and num(h)) and AG.Clicker() or nil
+    if not over then
+        if AG.over and AG.over:IsShown() then AG.over:Hide() end
+        AG.up = false
+        return
+    end
+    if over.spell ~= name then over.spell = name; over:SetAttribute("spell", name) end
+    local k = face:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    if over.l ~= l or over.b ~= b or over.k ~= k or over.w ~= w or not over:IsShown() then
+        over.l, over.b, over.k, over.w = l, b, k, w
+        over:ClearAllPoints()
+        over:SetSize(w * k, h * k)
+        over:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * k, b * k)
+        over:Show()
+    end
+    AG.up = true
+end
+function AG.Offer()
+    AG.on = true
+    AG.Seat()
+end
+function AG.Withdraw(why)
+    if AG.on and why then AG.Note(why) end
+    AG.on = false
+    AG.Seat()
+end
+-- The list has changed (a skill bought): is it still the wrong one?
+function AG.Look()
+    if not AG.on then return end
+    local n, c = PF.Lines()
+    if not PF.Suspect(n, c) then AG.Withdraw("taken back: the list was put right") end
+end
+-- A fight begins (heard before its lock): the guarded button is put away
+-- while that can still be done; at its end it is seated again.
+function AG.Fight(begins)
+    if begins then
+        if AG.over and AG.over:IsShown() and not InCombatLockdown() then AG.over:Hide() end
+        AG.up, AG.held = false, true
+    else
+        AG.held = false
+        AG.Seat()
+    end
+end
 function PF.Watch()
-    local said = { (date and date("%H:%M:%S") or "") .. " first list: " .. (PF.Short()) }
+    local twice = type(ns.petTwiceAt) == "number" and GetTime() - ns.petTwiceAt < 5
+    local said = { (date and date("%H:%M:%S") or "") .. " first list" .. (twice and ", the mark having cast twice" or "") .. ": " .. (PF.Short()) }
     PF.updates = 0
-    local nudged, before
+    local again
     local function look(i)
         C_Timer.After(PF.LOOKS[i] - (PF.LOOKS[i - 1] or 0), function()
             if not petListUp() then
                 said[#said + 1] = "the window had gone by " .. PF.LOOKS[i] .. " s"
                 return PF.First(table.concat(said, "; "))
             end
-            local words, n, c, fl = PF.Short()
+            local words, n, c = PF.Short()
             said[#said + 1] = "at " .. PF.LOOKS[i] .. " s: " .. words .. ", " .. PF.updates .. " list updates"
-            if i == 1 and PF.Suspect(n, c) and fl.unavailable == true then
-                nudged, before = true, n
-                pcall(SetTrainerServiceTypeFilter, "unavailable", false)
-                said[#said + 1] = "every line reads as one to learn: \"can't yet\" switched off"
-            elseif i == 2 and nudged then
-                if n == before and PF.Suspect(n, c) then
-                    pcall(SetTrainerServiceTypeFilter, "unavailable", true)
-                    said[#said + 1] = "nothing changed: switched back on"
-                else
-                    said[#said + 1] = "the list changed: left off"
-                end
+                .. (i == 1 and (", a list announced " .. (PF.shows or 0) .. " times") or "")
+            if PF.openings > 1 and not again then
+                again = true
+                said[#said + 1] = "the spell had been cast again by then"
+            end
+            local wrong = PF.Suspect(n, c)
+            if i == 1 and wrong then
+                AG.Offer()
+                said[#said + 1] = "every line reads as one to learn: a refresh is offered"
+            elseif i > 1 and AG.on and not wrong then
+                AG.Withdraw("taken back: the list was put right")
+                said[#said + 1] = "no longer so: the offer is taken back"
             end
             if i < #PF.LOOKS then look(i + 1) else PF.First(table.concat(said, "; ")) end
         end)
@@ -1111,8 +1281,15 @@ local function petFilters()
     end
     PF.openings = PF.openings + 1
     local nth = PF.openings
-    C_Timer.After(0.1, function()
-        if not petListUp() then return end
+    -- (0.1.890: a list after the first of the session is one asked for again)
+    if nth > 1 then AG.Withdraw("taken back: the spell was cast again") end
+    -- (0.1.890: two casts in one instant may put the window away and bring
+    -- it back; a window not up at the look is looked for twice more.)
+    local function begin(try)
+        if not petListUp() then
+            if try < 3 then C_Timer.After(0.3, function() begin(try + 1) end) end
+            return
+        end
         local flags = PF.Flags()
         local n, c = PF.Lines()
         local said = { (date and date("%H:%M:%S") or "") .. " opening " .. nth .. " of the session: " .. PF.Words(flags, n, c) }
@@ -1149,7 +1326,8 @@ local function petFilters()
         end
         settle(1)
         if nth == 1 then PF.Watch() end
-    end)
+    end
+    C_Timer.After(0.1, function() begin(1) end)
 end
 TR.PetFilters = petFilters
 
@@ -1208,6 +1386,8 @@ local function ghost(f)
     if not f.__muiGhost then
         f.__muiGhost = true
         f:HookScript("OnShow", ghostApply)
+        -- (0.1.890: the window gone, the offer to ask for its list again goes too)
+        f:HookScript("OnHide", function() pcall(PF.Again.Withdraw) end)
     end
     if f:IsShown() then ghostApply(f) end
 end
@@ -1246,18 +1426,27 @@ end
 function TR:OnInit(db)
     self.db = db
     local ev = CreateFrame("Frame")
-    for _, e in ipairs({ "TRAINER_SHOW", "TRAINER_CLOSED", "TRAINER_UPDATE", "PLAYER_MONEY", "ADDON_LOADED" }) do
+    for _, e in ipairs({ "TRAINER_SHOW", "TRAINER_CLOSED", "TRAINER_UPDATE", "PLAYER_MONEY", "ADDON_LOADED",
+                         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     ev:SetScript("OnEvent", function(_, e, arg)
         if e == "ADDON_LOADED" then
             if arg == "Blizzard_TrainerUI" then ghost(_G.ClassTrainerFrame) end
         elseif e == "TRAINER_SHOW" then
+            PF.shows = (PF.shows or 0) + 1 -- (how often the game announced a list: the first list's watch says)
             -- Blizzard loads and shows its frame on this event too; ghost it next frame.
             C_Timer.After(0, function() ghost(_G.ClassTrainerFrame); open() end)
-        elseif e == "TRAINER_CLOSED" then close()
+        elseif e == "TRAINER_CLOSED" then
+            close()
+            pcall(PF.Again.Withdraw)
+        elseif e == "PLAYER_REGEN_DISABLED" or e == "PLAYER_REGEN_ENABLED" then
+            pcall(PF.Again.Fight, e == "PLAYER_REGEN_DISABLED")
         else
-            if e == "TRAINER_UPDATE" then PF.updates = (PF.updates or 0) + 1 end -- (counted for the first list's watch)
+            if e == "TRAINER_UPDATE" then
+                PF.updates = (PF.updates or 0) + 1 -- (counted for the first list's watch)
+                pcall(PF.Again.Look)
+            end
             TR:Refresh()
         end
     end)

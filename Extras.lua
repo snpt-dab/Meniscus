@@ -4902,6 +4902,24 @@ function PT.Spell()
     if k == false then return nil, name .. " is not learned" end
     return name
 end
+-- THE FIRST CLICK OF A LOGIN CASTS IT TWICE (0.1.890, the player's choice of
+-- three). On record (Trainer.lua, MinimalUIDB.petfirst): the first list of
+-- a login calls every skill one to learn, stays so (six seconds watched, no
+-- list update), and no filter rights it; the spell cast again does. So
+-- until a pet's list has been seen in a session that began with a login
+-- (not a reload: PT.fresh, from PLAYER_ENTERING_WORLD's first word) the
+-- button is a macro of two casts. NOT KNOWN: that two casts leaving in one
+-- instant give a right list (the second answer may be as wrong as the
+-- first), or that the second is taken at all (a wait shared between spells
+-- would refuse it with the game's red line). Trainer.lua's watch says what
+-- the list read afterwards and how often the game announced a list, and
+-- offers "Refresh list" on the window where it is still wrong.
+function PT.Twice()
+    if PT.fresh ~= true or PT.twiced then return false end
+    local seen = ns.PetListsSeen and call(ns.PetListsSeen)
+    return not (num(seen) and seen > 0)
+end
+function PT.Macro(name) return "/cast " .. name .. "\n/cast " .. name end
 -- The guarded button: a cast on the release of any mouse button. None in a
 -- fight (it can't be made there).
 function PT.Clicker(parent)
@@ -4926,7 +4944,13 @@ function PT.Seat(chip, over)
         return false
     end
     over.why = nil
-    if over.spell ~= name then over.spell = name; over:SetAttribute("spell", name) end
+    local twice = PT.Twice()
+    if over.spell ~= name or over.twice ~= twice then
+        over.spell, over.twice = name, twice
+        over:SetAttribute("spell", name)
+        over:SetAttribute("macrotext", PT.Macro(name))
+        over:SetAttribute("type", twice and "macro" or "spell")
+    end
     local k = chip:GetEffectiveScale() / UIParent:GetEffectiveScale()
     if over.l ~= l or over.b ~= b or over.k ~= k or not over:IsShown() then
         over.l, over.b, over.k = l, b, k
@@ -4978,8 +5002,16 @@ local function buildPetTrainMark()
             over:SetScript("OnEnter", function() local f = chip:GetScript("OnEnter"); if f then f(chip) end end)
             over:SetScript("OnLeave", function() local f = chip:GetScript("OnLeave"); if f then f(chip) end end)
             -- (What came of it, a moment later: is the training window up?)
-            over:SetScript("PostClick", function()
+            over:SetScript("PostClick", function(self)
                 PT.Note("clicked")
+                -- (0.1.890: that was the two casts; from here on it is one.
+                -- In a fight the button stays as it is until the fight ends.)
+                if self.twice then
+                    PT.twiced = true
+                    ns.petTwiceAt = GetTime()
+                    PT.Note("the first click of a login: cast twice")
+                    PT.Seat(chip, self)
+                end
                 C_Timer.After(1.5, function()
                     local w = _G.ClassTrainerFrame
                     local up = w and w.IsShown and w:IsShown()
@@ -5001,7 +5033,13 @@ local function buildPetTrainMark()
     chip:HookScript("OnHide", seat)
     local after = CreateFrame("Frame")
     after:RegisterEvent("PLAYER_REGEN_ENABLED")
-    after:SetScript("OnEvent", seat)
+    -- (0.1.890: did this session begin with a login? The first entering of
+    -- the world says; later ones, and a reload's, do not change it.)
+    pcall(after.RegisterEvent, after, "PLAYER_ENTERING_WORLD")
+    after:SetScript("OnEvent", function(_, e, login)
+        if e == "PLAYER_ENTERING_WORLD" and PT.fresh == nil then PT.fresh = (login == true) end
+        seat()
+    end)
     -- (0.1.872, seen in game: "the green hunter mark is there but not very
     -- visible like the talent point one is. this might need some
     -- green-white flash". It breathes now while it shows, as the talent

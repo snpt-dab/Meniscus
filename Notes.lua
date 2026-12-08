@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [890] = {
+        "Beast Training: after logging in, the game's first list shows skills your pet already knows as ones to learn. The first click on the pet training mark after a login now casts it twice, and if the list still looks wrong a Refresh list button on the window asks for it again. Whether the double cast is enough is not known yet.",
+    },
     [889] = {
         "Beast Training: on the first open after logging in the game lists every skill as one to learn. Half a second in, the list is now asked for again by switching one of its filters; whether that puts it right is not known yet. Clicking the mark a second time still does.",
     },
