@@ -1064,12 +1064,20 @@ end
 function PF.Suspect(n, c)
     return type(n) == "number" and n > 1 and c.available == n
 end
-function PF.First(line)
-    if not MinimalUIDB then return end
+-- (0.1.891: a watch writes its line as it goes, each look in the place of
+-- the one before: the first watch of 0.1.890 was lost to a reload made
+-- before its last look. `was` is what this watch wrote last.)
+function PF.First(line, was)
+    if not MinimalUIDB then return line end
     local t = MinimalUIDB.petfirst
     if type(t) ~= "table" then t = {}; MinimalUIDB.petfirst = t end
-    t[#t + 1] = line
+    local at
+    if was ~= nil then
+        for i = #t, 1, -1 do if t[i] == was then at = i; break end end
+    end
+    t[at or (#t + 1)] = line
     while #t > 6 do table.remove(t, 1) end
+    return line
 end
 local function petListUp()
     local f = _G.ClassTrainerFrame
@@ -1244,12 +1252,14 @@ function PF.Watch()
     local twice = type(ns.petTwiceAt) == "number" and GetTime() - ns.petTwiceAt < 5
     local said = { (date and date("%H:%M:%S") or "") .. " first list" .. (twice and ", the mark having cast twice" or "") .. ": " .. (PF.Short()) }
     PF.updates = 0
-    local again
+    local again, mine
+    local function write() mine = PF.First(table.concat(said, "; "), mine) end
+    write()
     local function look(i)
         C_Timer.After(PF.LOOKS[i] - (PF.LOOKS[i - 1] or 0), function()
             if not petListUp() then
                 said[#said + 1] = "the window had gone by " .. PF.LOOKS[i] .. " s"
-                return PF.First(table.concat(said, "; "))
+                return write()
             end
             local words, n, c = PF.Short()
             said[#said + 1] = "at " .. PF.LOOKS[i] .. " s: " .. words .. ", " .. PF.updates .. " list updates"
@@ -1266,7 +1276,8 @@ function PF.Watch()
                 AG.Withdraw("taken back: the list was put right")
                 said[#said + 1] = "no longer so: the offer is taken back"
             end
-            if i < #PF.LOOKS then look(i + 1) else PF.First(table.concat(said, "; ")) end
+            write()
+            if i < #PF.LOOKS then look(i + 1) end
         end)
     end
     look(1)
