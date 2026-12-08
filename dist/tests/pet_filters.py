@@ -8,13 +8,14 @@ games, since WHY the first list of a session comes unfiltered is not known:
      (set the other way and back in one moment, it does nothing: 0.1.872);
   C. a game where all is well.
 
-    PYTHONPATH=<folder with lupa> python dist/tests/pet_filters.py
+    PYTHONPATH=<folder with lupa> python dist/tests/pet_filters.py [addon folder]
 """
 import io, os, sys
 from lupa import lua51 as L
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = io.open(os.path.join(HERE, '..', '..', 'Trainer.lua'), encoding='utf-8').read()
+ADDON = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..')
+SRC = io.open(os.path.join(ADDON, 'Trainer.lua'), encoding='utf-8').read()
 a = SRC.index('local PET_FILTERS = { "available", "unavailable", "used" }')
 b = SRC.index('TR.PetFilters = petFilters')
 BLOCK = SRC[a:b] + 'TR.PetFilters = petFilters\n'
@@ -68,6 +69,7 @@ function GetNumTrainerServices() return #LIST end
 function GetTrainerServiceInfo(i) local s = LIST[i] if s then return s[1], s[2] end end
 function kinds() local c = { available = 0, unavailable = 0, used = 0 } for _, s in ipairs(LIST) do c[s[2]] = c[s[2]] + 1 end return c end
 function record() return MinimalUIDB.petfilter end
+function first() return MinimalUIDB.petfirst end
 function open() NOW = NOW + 5 TR.PetFilters() end
 '''
 
@@ -160,6 +162,87 @@ check('the record keeps the last eight openings', len(w.eval('record()')) == 8 a
 w = world('relist() MinimalUIDB.petfilter = "at opening: ..."')
 w.execute('open() play(3)')
 check('an old one-line record gives way to the list', w.eval('type(record())') == 'table' and len(w.eval('record()')) == 1)
+
+# ── D. the record of 2026-12-07: the first list of a login calls EVERY skill
+# one to learn ("can learn shown (7), can't yet shown (0), known left out (0)"),
+# so nothing is odd by its filters. The first list of a session is watched.
+REPORT = r'''
+TRUE = { { "Growl 1", "used" }, { "Natural Armor 1", "used" }, { "Great Stamina 1", "used" }, { "Claw 2", "used" },
+         { "Growl 2", "used" }, { "Natural Armor 2", "available" }, { "Great Stamina 2", "used" } }
+ALL = TRUE
+function wrong() LIST = {} for _, s in ipairs(TRUE) do LIST[#LIST + 1] = { s[1], "available" } end end
+wrong()
+'''
+def first(w):
+    t = w.eval('first()')
+    return t[len(t)] if t is not None and len(t) else None
+sets = lambda w: list(w.eval('SETS').values())
+
+# D1. a game that makes its list anew, and right, when a filter really changes
+w = world(REPORT + 'local make = relist function relist() make() TR.PetFilter.updates = TR.PetFilter.updates + 1 end')
+check('D1: (the stand-in) the first list is the record\'s: seven lines, every one to learn', w.eval('kinds().available') == 7 and w.eval('#LIST') == 7 and w.eval('FLAG.unavailable') is True)
+w.execute('open() play(0.55)')
+check('D1: for half a second nothing is touched (nothing is odd by the filters)', sets(w) == [] and w.eval('#LIST') == 7, sets(w))
+w.execute('play(0.1)')
+check('D1: then "can\'t yet" is switched off: a real change of a filter', sets(w) == ['unavailable-'], sets(w))
+check('D1: ... and the list is the true one', w.eval('#LIST') == 1 and w.eval('LIST[1][1]') == 'Natural Armor 2', w.eval('#LIST'))
+check('D1: the watch is not written before it ends', w.eval('first()') is None)
+w.execute('play(10)')
+check('D1: the list changed, so the filter is left off, and nothing else is set', sets(w) == ['unavailable-'] and w.eval('FLAG.unavailable') is False and w.eval('FLAG.used') is False, sets(w))
+f = first(w)
+check('D1: the watch is on record: what the first list read', f is not None and 'first list: 7 lines (7 can learn, 0 can\'t yet, 0 known), filters on/on/off' in f, f)
+check('D1: ... the first look, before anything was done', 'at 0.5 s: 7 lines (7 can learn, 0 can\'t yet, 0 known), filters on/on/off, 0 list updates' in f, f)
+check('D1: ... what was done', 'every line reads as one to learn: "can\'t yet" switched off' in f and 'the list changed: left off' in f and 'switched back on' not in f, f)
+check('D1: ... and the three looks after, with the game\'s list updates counted',
+      'at 1.5 s: 1 lines (1 can learn, 0 can\'t yet, 0 known), filters on/off/off, 1 list updates' in f and 'at 3 s: 1 lines' in f and 'at 6 s: 1 lines' in f, f)
+check('D1: the opening has its usual line too, in its own record', len(w.eval('record()')) == 1 and 'can learn shown (7)' in last(w) and len(w.eval('first()')) == 1, last(w))
+w.execute('SETS = {} open() play(10)')
+check('D1: a later opening is not watched', sets(w) == [] and len(w.eval('first()')) == 1 and len(w.eval('record()')) == 2, sets(w))
+
+# D2. a game whose list stays as it is whatever is set: put back as found, and said
+w = world(REPORT + 'function relist() end')
+# (list updates heard before this opening are not this list's)
+w.execute('TR.PetFilter.updates = 5 open() play(10)')
+check('D2: nothing changed: the filter is switched back on a second later', sets(w) == ['unavailable-', 'unavailable+'] and w.eval('FLAG.unavailable') is True, sets(w))
+f = first(w)
+check('D2: ... and the record says so, with the list still wrong at every look', 'nothing changed: switched back on' in f and 'left off' not in f
+      and f.count('7 lines (7 can learn') == 5 and 'at 6 s: 7 lines (7 can learn, 0 can\'t yet, 0 known), filters on/on/off, 0 list updates' in f, f)
+
+# D3. a game that puts its list right by itself a little later
+w = world(REPORT + 'local make = relist function relist() make() TR.PetFilter.updates = TR.PetFilter.updates + 1 end C_Timer.After(5.3, function() relist() end)')
+w.execute('open() play(10)')
+f = first(w)
+check('D3: right by itself before the first look: nothing switched, and the record shows when', sets(w) == [] and 'first list: 7 lines' in f
+      and 'at 0.5 s: 2 lines (1 can learn, 1 can\'t yet, 0 known), filters on/on/off, 1 list updates' not in f and 'at 0.5 s: 1 lines (1 can learn, 0 can\'t yet, 0 known), filters on/on/off, 1 list updates' in f, (sets(w), f))
+
+check('D: the list updates the game sends are counted where they are heard', 'if e == "TRAINER_UPDATE" then PF.updates = (PF.updates or 0) + 1 end' in SRC)
+
+# E. what must not be nudged
+w = world('relist()')
+w.execute('open() play(10)')
+check('E: a first list of mixed kinds: watched, nothing switched', sets(w) == [] and 'first list: 2 lines (1 can learn, 1 can\'t yet, 0 known), filters on/on/off' in first(w)
+      and 'switched' not in first(w) and 'at 6 s: 2 lines' in first(w), first(w))
+w = world(REPORT + 'FLAG.unavailable = false')
+w.execute('open() play(10)')
+check('E: every line to learn, but "can\'t yet" is off already: nothing to switch', sets(w) == [] and 'switched' not in first(w), (sets(w), first(w)))
+w = world('ALL = { { "Claw 2", "available" } } relist()')
+w.execute('open() play(10)')
+check('E: one line, to learn (a true list looks so): nothing switched', sets(w) == [] and 'first list: 1 lines' in first(w) and 'switched' not in first(w), first(w))
+check('E: pure', w.eval('TR.PetFilter.Suspect(7, { available = 7 })') is True and w.eval('TR.PetFilter.Suspect(1, { available = 1 })') is False
+      and w.eval('TR.PetFilter.Suspect(7, { available = 6 })') is False and w.eval('TR.PetFilter.Suspect(nil, { available = 0 })') is False)
+check('E: the looks', list(w.eval('TR.PetFilter.LOOKS').values()) == [0.5, 1.5, 3, 6])
+
+# F. the window goes during the watch
+w = world(REPORT)
+w.execute('open() play(0.3) ClassTrainerFrame.shown = false play(10)')
+check('F: closed before the first look: nothing switched, and said', sets(w) == [] and 'the window had gone by 0.5 s' in first(w), first(w))
+w = world(REPORT + 'function relist() end')
+w.execute('open() play(1) ClassTrainerFrame.shown = false play(10)')
+check('F: closed after the switch: said, and no further look', 'the window had gone by 1.5 s' in first(w) and 'at 3 s' not in first(w), first(w))
+# the record keeps six
+w = world('relist()')
+w.execute('for i = 1, 9 do TR.PetFilter.Watch() play(10) end')
+check('the watch\'s record keeps the last six', len(w.eval('first()')) == 6)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

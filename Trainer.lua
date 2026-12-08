@@ -1031,9 +1031,75 @@ function PF.Say(line)
     t[#t + 1] = line
     while #t > 8 do table.remove(t, 1) end
 end
+-- (0.1.889, the third report, and the first one READ from the record. The
+-- first opening of a login: "can learn shown (7), can't yet shown (0),
+-- known left out (0); 7 lines", and the same half a second on; the second
+-- opening: "can learn shown (1), can't yet left out (0)". So the filters
+-- were never the fault: on the first list of a login THE GAME calls every
+-- skill one the pet can learn, and nothing was "odd" for the code above to
+-- act on. Also on record: "can't yet" went from shown to left out between
+-- the two openings, set by nothing in the game's Lua or ours.
+-- What makes the game put it right, short of casting the spell again, is
+-- NOT known. So the first list of a session is WATCHED: read again at
+-- PF.LOOKS seconds, with the count of list updates the game sent; and if
+-- at the first look every line reads as one to learn (the mark of the
+-- wrong list) and "can't yet" reads shown, that filter is switched off: a
+-- real change of a filter, which the game answers with a new list, and
+-- the state it has at the second opening anyway. If the list is the same
+-- a second later the filter is switched back on. MinimalUIDB.petfirst
+-- keeps the last six watches in words: READ IT FIRST.)
+PF.LOOKS = { 0.5, 1.5, 3, 6 }
+PF.updates = 0
+function PF.Short()
+    local fl = PF.Flags()
+    local n, c = PF.Lines()
+    local function w(v) return v == "hidden" and "hidden" or (v and "on" or "off") end
+    return tostring(n) .. " lines (" .. c.available .. " can learn, " .. c.unavailable .. " can't yet, " .. c.used .. " known"
+        .. (c.other > 0 and (", " .. c.other .. " other") or "") .. "), filters " .. w(fl.available) .. "/" .. w(fl.unavailable) .. "/" .. w(fl.used), n, c, fl
+end
+-- The mark of the wrong first list: several lines, every one to learn.
+function PF.Suspect(n, c)
+    return type(n) == "number" and n > 1 and c.available == n
+end
+function PF.First(line)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.petfirst
+    if type(t) ~= "table" then t = {}; MinimalUIDB.petfirst = t end
+    t[#t + 1] = line
+    while #t > 6 do table.remove(t, 1) end
+end
 local function petListUp()
     local f = _G.ClassTrainerFrame
     return (TR.pass and f and f:IsShown()) and true or false
+end
+function PF.Watch()
+    local said = { (date and date("%H:%M:%S") or "") .. " first list: " .. (PF.Short()) }
+    PF.updates = 0
+    local nudged, before
+    local function look(i)
+        C_Timer.After(PF.LOOKS[i] - (PF.LOOKS[i - 1] or 0), function()
+            if not petListUp() then
+                said[#said + 1] = "the window had gone by " .. PF.LOOKS[i] .. " s"
+                return PF.First(table.concat(said, "; "))
+            end
+            local words, n, c, fl = PF.Short()
+            said[#said + 1] = "at " .. PF.LOOKS[i] .. " s: " .. words .. ", " .. PF.updates .. " list updates"
+            if i == 1 and PF.Suspect(n, c) and fl.unavailable == true then
+                nudged, before = true, n
+                pcall(SetTrainerServiceTypeFilter, "unavailable", false)
+                said[#said + 1] = "every line reads as one to learn: \"can't yet\" switched off"
+            elseif i == 2 and nudged then
+                if n == before and PF.Suspect(n, c) then
+                    pcall(SetTrainerServiceTypeFilter, "unavailable", true)
+                    said[#said + 1] = "nothing changed: switched back on"
+                else
+                    said[#said + 1] = "the list changed: left off"
+                end
+            end
+            if i < #PF.LOOKS then look(i + 1) else PF.First(table.concat(said, "; ")) end
+        end)
+    end
+    look(1)
 end
 local function petFilters()
     local now = GetTime()
@@ -1082,6 +1148,7 @@ local function petFilters()
             end)
         end
         settle(1)
+        if nth == 1 then PF.Watch() end
     end)
 end
 TR.PetFilters = petFilters
@@ -1189,6 +1256,9 @@ function TR:OnInit(db)
             -- Blizzard loads and shows its frame on this event too; ghost it next frame.
             C_Timer.After(0, function() ghost(_G.ClassTrainerFrame); open() end)
         elseif e == "TRAINER_CLOSED" then close()
-        else TR:Refresh() end
+        else
+            if e == "TRAINER_UPDATE" then PF.updates = (PF.updates or 0) + 1 end -- (counted for the first list's watch)
+            TR:Refresh()
+        end
     end)
 end

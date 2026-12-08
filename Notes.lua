@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [889] = {
+        "Beast Training: on the first open after logging in the game lists every skill as one to learn. Half a second in, the list is now asked for again by switching one of its filters; whether that puts it right is not known yet. Clicking the mark a second time still does.",
+    },
     [888] = {
         "Bestiary: fixed creatures being marked with a debuff that another creature had put on you. A debuff still on you from an earlier fight is no longer given to the next thing you kill.",
         "Bestiary: every creature's debuff marks are cleared once and learned again by the stricter rule. Kills, loot, health, speech and places are untouched.",
