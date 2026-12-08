@@ -151,7 +151,7 @@ def theme(names=True, src=EMB):
     lua.execute('ns = {} function wipe(t) for k in pairs(t) do t[k] = nil end end')
     if names:
         lua.execute(NAMES)
-    lua.globals().SRC = src + '\nMARKS = STAT_MARK\n'
+    lua.globals().SRC = src + '\nMARKS = STAT_MARK CANON = canon\n'
     lua.execute('assert(loadstring(SRC, "Theme.lua"))()')
     return lua
 
@@ -172,6 +172,22 @@ for names in (True, False):
           and lua.eval('(ns.StatMarkParts("Armor"))') == 'Interface/AddOns/Meniscus/Media/micro_stat_defense.tga', f3)
     check('a stat with no emblem still has none (%s)' % how, lua.eval('ns.StatMarkParts("Bananas")') is None
           and lua.eval('ns.StatMarkParts("Power")') is None and lua.eval('ns.StatMarkByName("Attack")') is None)
+    # (0.1.895) seen in a comparison in words alone: "+19 Spell Healing", "+6 Spell Damage"
+    fh, rh, gh, bh = lua.eval('ns.StatMarkParts("Spell Healing")') or (None, 0, 0, 0)
+    check('spell healing has an emblem of its own, green (%s)' % how, fh == 'Interface/AddOns/Meniscus/Media/micro_stat_heal.tga' and gh > rh and gh > bh, fh)
+    fd = lua.eval('(ns.StatMarkParts("Spell Damage"))')
+    check('spell damage is the wand (%s)' % how, fd == 'Interface/AddOns/Meniscus/Media/micro_stat_spell.tga', fd)
+    check('... neither taken for a school\'s damage, nor half a name for either (%s)' % how,
+          lua.eval('(ns.StatMarkParts("Fire Damage"))') == 'Interface/AddOns/Meniscus/Media/micro_stat_fire_dmg.tga'
+          and lua.eval('ns.StatMarkParts("Healing")') is None and lua.eval('ns.StatMarkParts("Spell")') is None and lua.eval('ns.StatMarkParts("Damage")') is None)
+    mh = lua.eval('ns.StatMarkByName("spell healing", 14, 2)')
+    check('... as markup in a line the game wrote (%s)' % how, bool(mh) and 'micro_stat_heal.tga:14:14:0:2' in mh, mh)
+lua = theme()
+lua.execute('ITEM_MOD_SPELL_HEALING_DONE_SHORT, ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "Spell Healing", "Spell Damage"')
+mk1 = lua.eval('ns.StatMark(CANON("ITEM_MOD_SPELL_HEALING_DONE_SHORT"), 14, 0)')
+mk2 = lua.eval('ns.StatMark(CANON("ITEM_MOD_SPELL_DAMAGE_DONE_SHORT"), 14, 0)')
+check('whatever the game names the stat, one whose label reads "Spell Healing" gets the emblem', bool(mk1) and 'micro_stat_heal.tga' in mk1, mk1)
+check('... and "Spell Damage" the wand', bool(mk2) and 'micro_stat_spell.tga' in mk2, mk2)
 lua = theme()
 missing = [m[1] for m in lua.eval('MARKS').values() if not os.path.isfile(os.path.join(HOME, 'Media', 'micro_%s.tga' % m[1]))]
 check('every emblem in the list is a picture that is there', not missing, missing)

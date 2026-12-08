@@ -349,6 +349,10 @@ def icons():
     # spell: a wand and a spark at its tip
     I['stat_spell'] =(Icon().line([(5.6, 18.4), (14.2, 9.8)], w=2.6)
                        .line([(17.4, 3.8), (17.4, 9.6)], w=1.9).line([(14.5, 6.7), (20.3, 6.7)], w=1.9))
+    # spell healing (0.1.895; seen in a comparison in words alone, beside "Spell Damage"):
+    # a solid disc with a cross cut out of it. A bare cross would stand right before a
+    # number that begins with a plus, and read as one.
+    I['stat_heal'] = Icon().dot(12, 12, 9.4).minus(Icon().line([(12, 7.0), (12, 17.0)], w=3.6).line([(7.0, 12), (17.0, 12)], w=3.6))
     # defense: a shield
     I['stat_defense'] = Icon().line([(6, 5.2), (18, 5.2), (18, 12), (12, 19), (6, 12)], close=True)
     # resistances: a halved shield

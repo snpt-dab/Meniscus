@@ -954,5 +954,76 @@ for i, a in ipairs(UP) do ORDER[i] = a.who .. a.l end
 check('"An upgrade for": by level, highest first, and by name within a level',
       lua.eval('table.concat(ORDER, " ")') == 'Bea13 Quin12 Hal10 Abe3 Eli3 Fay3', lua.eval('table.concat(ORDER, " ")'))
 
+# an attribute tile of a character read from the file (0.1.895): with no
+# figure of its own it says "?" and what the gear adds, never "+3" / "+0"
+O0 = CHAR.index('C.GAIN = string.format(')
+O1 = CHAR.index('local function buildGear(page)')
+lua = L.LuaRuntime(unpack_returned_tuples=True)
+lua.execute("""
+local GREEN = { 0.40, 0.85, 0.45, 1 }
+local C = {}
+local T = { text = { 1, 1, 1 }, textDim = { 0.5, 0.5, 0.5 } }
+local NO_GEAR = {}
+local function plain(v) return type(v) == "number" end
+local function call(fn, ...) if fn then return fn(...) end end
+local function buffColor(pos, neg) if (pos or 0) > 0 then return GREEN end end
+local function updateRadar(card, unit, gear) RADAR = gear end
+LIVE = nil
+function UnitStat(unit, i) if LIVE then return LIVE[i], LIVE[i] + 2, 2, 0 end return 0, 0, 0, -9 end
+function UnitResistance() return 0, 0, 0, 0 end
+""" + CHAR[O0:O1] + """
+OA, FILL, TEXT, DIM = C.OtherAttr, C.FillOtherCard, T.text, T.textDim
+CARD = { attrs = {}, resists = {}, setResists = function() end, list = { SetData = function() end } }
+for i = 1, 5 do
+    local t = { Show = function() end }
+    t.value = { SetText = function(_, s) t.said = s end, SetTextColor = function(_, r, g, b) t.col = r .. " " .. g .. " " .. b end }
+    CARD.attrs[i] = t
+end
+function said() local o = {} for i = 1, 5 do o[i] = tostring(CARD.attrs[i].said) end return table.concat(o, " ") end
+function flags(k) local o = {} for i = 1, 5 do o[i] = tostring(CARD.attrs[i][k]) end return table.concat(o, " ") end
+""")
+GAIN = '|cff66d872'
+check('a tile: its own figure known: the total, base and bonus as before', lua.eval('{ OA(20, 3, nil) }')[1] == '23'
+      and [lua.eval('(select(%d, OA(20, 3, nil)))' % k) for k in (2, 3, 4, 5, 6)] == ['text', 20, 23, 3, False])
+check('... what the buffs add goes on the gear\'s part', [lua.eval('(select(%d, OA(20, 3, 2)))' % k) for k in (1, 3, 4, 5)] == ['25', 20, 25, 5])
+check('... known with nothing worn: the plain figure', [lua.eval('(select(%d, OA(20, nil, nil)))' % k) for k in (1, 4, 5, 6)] == ['20', 20, 0, False])
+check('a tile: its own figure NOT known, gear adds: "?" and the gear\'s part in green behind it',
+      lua.eval('(OA(nil, 3, nil))') == '?' + GAIN + '+3|r', lua.eval('(OA(nil, 3, nil))'))
+check('... dim, no total, no base, the bonus kept for the tooltip, and marked unknown',
+      [lua.eval('(select(%d, OA(nil, 3, nil)))' % k) for k in (2, 3, 4, 5, 6)] == ['dim', None, None, 3, True])
+check('... gear adds nothing: "?" alone, never "+0"', lua.eval('(OA(nil, 0, nil))') == '?' and lua.eval('(select(6, OA(nil, 0, nil)))') is True
+      and lua.eval('(select(5, OA(nil, 0, nil)))') == 0)
+check('... nothing known at all: "?" alone', lua.eval('(OA(nil, nil, nil))') == '?' and lua.eval('(select(5, OA(nil, nil, nil)))') is None
+      and lua.eval('(select(6, OA(nil, nil, nil)))') is True)
+check('... a buff with no gear still shows as what is added', lua.eval('(OA(nil, 0, 2))') == '?' + GAIN + '+2|r')
+check('... the unknown figure is never a number (it read as the attribute: "0 agility")',
+      all(not str(lua.eval('(OA(nil, %s, nil))' % g)).lstrip('+').isdigit() for g in ('0', '3', 'nil')))
+
+lua.execute('FILL(CARD, "none", nil, { 3, 0, 1, 0, 2 }, {}, nil, nil)')
+check('the card of a character with nothing on file: every tile a "?", the gear\'s part where there is one',
+      lua.eval('said()') == ' '.join(['?' + GAIN + '+3|r', '?', '?' + GAIN + '+1|r', '?', '?' + GAIN + '+2|r']), lua.eval('said()'))
+check('... each marked unknown (the tooltip then says to play it once)', lua.eval('flags("unknown")') == 'true true true true true')
+check('... dim, with no total to draw a graph from', lua.eval('flags("eff")') == 'nil nil nil nil nil' and lua.eval('CARD.attrs[2].col') == '0.5 0.5 0.5')
+check('... the gear\'s part kept as the bonus', lua.eval('flags("pos")') == '3 0 1 0 2' and lua.eval('flags("neg")') == '0 0 0 0 0')
+lua.execute('FILL(CARD, "none", { 20, 21, 22, 23, 24 }, { 3, 0, 1, 0, 2 }, {}, nil, nil)')
+check('the same card filled for one with figures: totals, and no tile left marked unknown',
+      lua.eval('said()') == '23 21 23 23 26' and lua.eval('flags("unknown")') == 'nil nil nil nil nil', (lua.eval('said()'), lua.eval('flags("unknown")')))
+check('... in the plain colour', lua.eval('CARD.attrs[1].col') == '1 1 1')
+lua.execute('FILL(CARD, "target", nil, { 3, 0, 1, 0, 2 }, {}, nil, nil)')
+check('someone looked at with no figures: "?" too, but not told to be played once',
+      lua.eval('CARD.attrs[1].said') == '?' + GAIN + '+3|r' and lua.eval('flags("unknown")') == 'nil nil nil nil nil')
+lua.execute('FILL(CARD, "none", nil, nil, {}, nil, nil)')
+check('nothing on file and nothing worn: "?" all round, with no bonus and no penalty made up',
+      lua.eval('said()') == '? ? ? ? ?' and lua.eval('flags("pos")') == 'nil nil nil nil nil' and lua.eval('flags("neg")') == 'nil nil nil nil nil',
+      (lua.eval('said()'), lua.eval('flags("neg")')))
+lua.execute('LIVE = { 30, 31, 32, 33, 34 } FILL(CARD, "target", nil, nil, {}, nil, nil) LIVE = nil')
+check('a unit the game tells: its own reading, nothing marked', lua.eval('said()') == '32 33 34 35 36' and lua.eval('flags("unknown")') == 'nil nil nil nil nil')
+TIPLINE = 'if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once."'
+check('both attribute tiles\' tooltips say why (the tiles and the graph\'s corners)', CHAR.count(TIPLINE) == 2, CHAR.count(TIPLINE))
+check('... each before the figure\'s own line', all(CHAR[i:].split('\n')[1].strip().startswith('if self.eff ~= nil')
+      for i in [CHAR.index(TIPLINE), CHAR.rindex(TIPLINE)]))
+check('the graph\'s corner takes the mark from its tile', 'tile.index, tile.unknown = eff, pos, neg, src.unit, src.index, src.unknown' in CHAR)
+check('your own sheet never keeps the mark', 'tile.unit, tile.index, tile.unknown = unit or "player", i, nil' in CHAR)
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

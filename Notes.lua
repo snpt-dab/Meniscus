@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [895] = {
+        "Item comparisons: Spell Healing now has its own green emblem and Spell Damage carries the wand. Both were words alone.",
+        "Roster: a character with no attributes on file yet shows \"?\" on each tile, with what its gear adds in green behind it, in place of a bare \"+3\" or \"+0\". The tile's tooltip says to play it once.",
+    },
     [894] = {
         "Combat numbers: in melee beside your pet, its plain bites now get the paw too. In 0.1.893 they got it only while you were shooting or not attacking.",
     },

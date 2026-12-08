@@ -498,6 +498,9 @@ ns.ItemStats = itemStats -- (the inspect window adds up someone's gear with it)
 local STAT_WORDS = {
     MEN_DAMAGE_HOLY = "Holy Damage", MEN_DAMAGE_FIRE = "Fire Damage", MEN_DAMAGE_NATURE = "Nature Damage",
     MEN_DAMAGE_FROST = "Frost Damage", MEN_DAMAGE_SHADOW = "Shadow Damage", MEN_DAMAGE_ARCANE = "Arcane Damage",
+    -- (0.1.895, seen in a comparison in words alone: "+19 Spell Healing",
+    -- "+6 Spell Damage". The same road: by their words.)
+    MEN_SPELL_HEALING = "Spell Healing", MEN_SPELL_DAMAGE = "Spell Damage",
 }
 local function statLabel(key)
     if STAT_WORDS[key] then return STAT_WORDS[key] end
@@ -551,6 +554,11 @@ local STAT_MARK = {
     MEN_DAMAGE_FROST = { "stat_frost_dmg", SC[16][1], SC[16][2], SC[16][3] },
     MEN_DAMAGE_SHADOW = { "stat_shadow_dmg", SC[32][1], SC[32][2], SC[32][3] },
     MEN_DAMAGE_ARCANE = { "stat_arcane_dmg", SC[64][1], SC[64][2], SC[64][3] },
+    -- (0.1.895: healing is a green disc with a cross cut out, never a bare
+    -- cross, which would stand before a number beginning with a plus; spell
+    -- damage of every school is spell power's wand, in its colour.)
+    MEN_SPELL_HEALING = { "stat_heal", 0.45, 0.90, 0.55 },
+    MEN_SPELL_DAMAGE = { "stat_spell", 0.70, 0.80, 1.00 },
 }
 -- The game lists some stats under two names (an item's fire resistance came
 -- as both, and showed twice in a comparison: once as a picture, once in
