@@ -2,15 +2,15 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-08, version 0.1.899.
+Last updated: 2026-12-08, version 0.1.900.
 
 ## Going through the list
 
 Asked 2026-12-08: "keep track of how many i have left to go through". Rows are handed out ten at a time, newest first; every batch says the count. Keep this section current with each batch and each answer.
 
 - Open rows in the table below: 57.
-- Handed out, awaiting your word (28): 136 (new 2026-12-08, the debuffs beside the cure pill), 134, 132, 128, 127 (the brackets), 126 (in melee only), 77, 71; the batch 115, 114, 113, 110, 107, 112, 108, 102, 101, 106; the batch 85, 86, 81, 82, 93, 75, 119, 109, 104, 111. Answered 2026-12-08 and closed: 129, 70, 69, 68, 65.
-- Not handed out yet (29): 64, 63, 62, 61, 60, 58, 56, 55, 54, 53, 49, 46, 45, 44, 43, 33, 31, 30, 25, 24, 22, 21, 20, 15, 13, 10, 8, 4, 3. Three more batches.
+- Handed out, awaiting your word (38): 136 (new 2026-12-08, the debuffs beside the cure pill), 134, 132, 128, 127 (the brackets), 126 (in melee only), 77, 71; the batch 115, 114, 113, 110, 107, 112, 108, 102, 101, 106; the batch 85, 86, 81, 82, 93, 75, 119, 109, 104, 111; the batch 64, 63, 62, 61, 60, 58, 56, 55, 54, 53. Answered 2026-12-08 and closed: 129, 70, 69, 68, 65.
+- Not handed out yet (19): 49, 46, 45, 44, 43, 33, 31, 30, 25, 24, 22, 21, 20, 15, 13, 10, 8, 4, 3. Two more batches.
 
 ## Needs you, in game
 
