@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [888] = {
+        "Bestiary: fixed creatures being marked with a debuff that another creature had put on you. A debuff still on you from an earlier fight is no longer given to the next thing you kill.",
+        "Bestiary: every creature's debuff marks are cleared once and learned again by the stricter rule. Kills, loot, health, speech and places are untouched.",
+        "Bestiary: a debuff whose caster is gone by the fight's end now shows on a creature's page only after two fights have ended that way.",
+    },
     [886] = {
         "Bestiary: fixed a page showing no picture of its creature until it was clicked a second time. The picture is now asked for again by itself, a few times over the first seconds, until it comes.",
     },

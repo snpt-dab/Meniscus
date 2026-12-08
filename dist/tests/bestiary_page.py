@@ -215,7 +215,7 @@ rt.execute(GAME)
 rt.execute(r'''
 local A = { ["Zone A"] = true }
 local function loot() return { [101] = 1, [102] = 1, [103] = 5, [104] = 2 } end
-MinimalUIDB = { bestiaryRev = 9, bestiary = {
+MinimalUIDB = { bestiaryRev = 10, bestiary = {
     [1] = { n = "Mystic", cl = "elite", z = A, lo = 19, hi = 20, k = 9, ln = 9, l = loot(), ag = 1, mana = true,
             c = { ["Lightning Bolt"] = 9532, ["War Stomp"] = true }, hit = { ["Lightning Bolt"] = 45, Melee = 30 },
             db = { Slow = 246 }, dbt = { Venom = "Poison" }, cc = { ["War Stomp"] = "STUN" },

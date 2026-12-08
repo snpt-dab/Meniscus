@@ -26,7 +26,7 @@ rt.execute(MOCK)
 rt.execute(SETUP)
 rt.execute(r'''
 local A, Bz = { ["Zone A"] = true }, { ["Zone B"] = true }
-MinimalUIDB = { bestiaryRev = 9, bossNames = { ["Lady Bone"] = true, ["Lord Fake"] = true }, bestiary = {
+MinimalUIDB = { bestiaryRev = 10, bossNames = { ["Lady Bone"] = true, ["Lord Fake"] = true }, bestiary = {
     [1] = { n = "Wolf", z = A, lo = 5, hi = 6 },
     [2] = { n = "Old Greypaw", cl = "rare", z = A, lo = 9, hi = 9 },
     [3] = { n = "Captain", cl = "elite", z = A, lo = 12, hi = 12 },

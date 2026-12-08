@@ -27,7 +27,7 @@ rt.execute(MOCK)
 rt.execute(SETUP)
 rt.execute(r'''
 local A = { ["Elwynn"] = true }
-MinimalUIDB = { bestiaryRev = 9, bestiary = {
+MinimalUIDB = { bestiaryRev = 10, bestiary = {
     [1] = { n = "Wolf", z = A, lo = 5, hi = 6, k = 3, ag = 1 },
     [2] = { n = "Goblin Trader", z = A, lo = 12, hi = 12, k = 1, ag = 0, cl = "elite" },
     [3] = { n = "Old Greypaw", cl = "rare", z = A, lo = 9, hi = 9 },

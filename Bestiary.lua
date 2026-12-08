@@ -233,7 +233,7 @@ local function export()
                 if not OWN_ONLY[k] then c[k] = type(v) == "table" and copy(v) or v end
             end
             if c.ag == 2 then c.ag = nil end -- (friendly to YOU: another reader may be of the other side)
-            out[id] = c
+            out[id] = B.Debuffs and B.Debuffs.Share(c) or c -- (0.1.888: no debuff known by reasoning alone)
             n = n + 1
             if r.ln or r.lk or r.l then snap[id] = { ln = r.ln, lk = r.lk, l = r.l and copy(r.l) or nil } end
         end
@@ -364,7 +364,7 @@ local function fold(r, s)
         if r[key] == nil then r[key] = s[key] end
     end
     for z, kind in pairs(s.z or {}) do addZone(r, z, kind ~= true and kind or nil) end
-    for _, key in ipairs({ "c", "db", "dbt", "cc", "qs", "rep", "hp", "hit", "dsp" }) do
+    for _, key in ipairs({ "c", "db", "dbt", "dbg", "cc", "qs", "rep", "hp", "hit", "dsp" }) do
         if s[key] then
             r[key] = r[key] or {}
             for k, v in pairs(s[key]) do
@@ -1006,8 +1006,10 @@ local function healthSample(id, lvl, value)
     settle(r, L)
     changed(id)
 end
+local fightBegan -- (GetTime() as the fight going on began: DB.Whose, 0.1.888)
 local function fightStart()
     wipe(fightKills)
+    fightBegan = GetTime()
 end
 -- ── Asked by view and by creature number (0.1.706) ────────────────────────
 -- The game's own code names the meter's views (Enum.DamageMeterType: "enemy
@@ -1334,6 +1336,101 @@ local function readMeter(kills)
     end
     return true
 end
+-- Whose a debuff found on you at a fight's end is (0.1.888). Reported with
+-- a picture of a cat's page, "Can apply Decayed Strength (disease)": "this
+-- isn't true ... the leper gnomes in the area do, and sometimes the animals
+-- join the fight, but they're not the ones casting or inflicting it". The
+-- rule was: a debuff whose caster is a unit still about goes to that
+-- creature; one with NO caster left goes to the fight's kill, if that was
+-- one thing. A debuff outlasts the fight it came from (minutes), so the
+-- next thing killed alone was given it: in the book of that day one debuff
+-- stood on nine unrelated creatures. Now one with no caster left is the
+-- lone kill's only if it was put on you DURING this fight (its end less its
+-- length is not before the fight began; one with no end can't be told),
+-- and only from the second fight that ends so: until then it waits in
+-- r.dbw. What was learned this way and not from a caster is marked in
+-- r.dbg, so a later change of rule can tell the two apart without emptying
+-- anything, and is not shared. MinimalUIDB.dbdiag counts every outcome.
+local DB = { SLACK = 0.5, TWICE = 2, MAX = 12 }
+B.Debuffs = DB
+function DB.Note(what)
+    if type(MinimalUIDB) ~= "table" then return end
+    local t = MinimalUIDB.dbdiag
+    if type(t) ~= "table" then t = {}; MinimalUIDB.dbdiag = t end
+    t[what] = (t[what] or 0) + 1
+end
+-- "caster" (id is its creature's), "kill" (the lone kill's, by reasoning),
+-- or nil and why not. `casterID`: the creature the game names as the one
+-- who cast it; `named`: the game names SOMEONE (a unit, or a hidden word).
+function DB.Whose(a, began, kills, casterID, named)
+    if casterID then return "caster" end
+    if named then return nil, "its caster is no creature to be found" end
+    if kills ~= 1 then return nil, kills == 0 and "nothing was killed" or "several were killed" end
+    if not plain(began) then return nil, "the fight's start is not known" end
+    local d, e = a.duration, a.expirationTime
+    if not (plain(d) and plain(e) and d > 0 and e > 0) then return nil, "it has no end to go by" end
+    if e - d < began - DB.SLACK then return nil, "it was on you before the fight" end
+    return "kill"
+end
+local function drop(r, key, name)
+    if r[key] then
+        r[key][name] = nil
+        if not next(r[key]) then r[key] = nil end
+    end
+end
+function DB.Credit(r, a, how)
+    local name = a.name
+    if how == "kill" and not (r.db and r.db[name] ~= nil) then
+        -- (by reasoning, and not known of it yet: the second time counts)
+        local n = (r.dbw and r.dbw[name] or 0) + 1
+        if n < DB.TWICE then
+            r.dbw = r.dbw or {}
+            if r.dbw[name] or count(r.dbw) < DB.MAX then r.dbw[name] = n end
+            return "seen once after a lone kill: waits for a second time"
+        end
+    end
+    local new = not (r.db and r.db[name] ~= nil)
+    if new and r.db and count(r.db) >= DB.MAX then return "not kept: the creature's list is full" end
+    r.db = r.db or {}
+    if new then r.db[name] = plain(a.spellId) and a.spellId or true end
+    if str(a.dispelName) then
+        r.dbt = r.dbt or {}
+        r.dbt[name] = a.dispelName
+    end
+    drop(r, "dbw", name)
+    if how == "kill" then
+        if new then
+            r.dbg = r.dbg or {}
+            r.dbg[name] = true
+        end
+        return new and "kept: twice after a lone kill" or "known already", new
+    end
+    local was = r.dbg and r.dbg[name]
+    drop(r, "dbg", name)
+    return new and "kept: by its caster" or (was and "known by reasoning, now by its caster" or "known already"), new or was
+end
+-- What a creature's shared copy may say of its debuffs: those learned from
+-- a caster only.
+function DB.Share(c)
+    for name in pairs(c.dbg or {}) do
+        drop(c, "db", name)
+        drop(c, "dbt", name)
+    end
+    c.dbg, c.dbw = nil, nil
+    return c
+end
+-- The book of before (0.1.888): nothing in it says how a debuff was
+-- learned, so every creature's debuffs are let go once and met again.
+function DB.Forget(book)
+    local n = 0
+    for _, r in pairs(book or {}) do
+        if type(r) == "table" and (r.db or r.dbt) then
+            r.db, r.dbt, r.dbg, r.dbw = nil, nil, nil, nil
+            n = n + 1
+        end
+    end
+    return n
+end
 local function fightEnd(kills, try)
     if InCombatLockdown() then return end
     local ok, read = pcall(readMeter, kills)
@@ -1353,7 +1450,8 @@ local function fightEnd(kills, try)
     wipe(controlWait)
     -- What it left on you: your debuffs, now that they can be read. One
     -- the game ties to a creature still about goes to that creature; one
-    -- with no owner left goes to what you killed, if that was one thing.
+    -- with no owner left goes to what you killed, if that was one thing
+    -- and the debuff came in this fight (DB.Whose, above).
     pcall(function()
         local U = C_UnitAuras
         if not (U and U.GetAuraDataByIndex) then return end
@@ -1362,20 +1460,18 @@ local function fightEnd(kills, try)
             if type(a) ~= "table" then break end
             local name, src = a.name, a.sourceUnit
             if str(name) then
-                local id
-                if str(src) then id = npcID(src)
-                elseif src == nil and #fightKills == 1 then id = fightKills[1].id end
+                local casterID = str(src) and npcID(src) or nil
+                local how, why = DB.Whose(a, fightKills.began, #fightKills, casterID, src ~= nil)
+                local id = (how == "caster" and casterID) or (how == "kill" and fightKills[1].id) or nil
                 local r = id and record(id)
                 if r then
-                    r.db = r.db or {}
-                    if r.db[name] == nil and count(r.db) < 12 then
-                        r.db[name] = plain(a.spellId) and a.spellId or true
-                        changed(id)
-                    end
-                    if str(a.dispelName) and r.db[name] ~= nil then
-                        r.dbt = r.dbt or {}
-                        r.dbt[name] = a.dispelName
-                    end
+                    local said, new = DB.Credit(r, a, how)
+                    DB.Note(said)
+                    if new then changed(id) end
+                elseif how then
+                    DB.Note("not kept: the creature is not in the book")
+                else
+                    DB.Note("not kept: " .. why)
                 end
             end
         end
@@ -3662,6 +3758,11 @@ function B:OnInit(db)
         nameIndex = nil
         MinimalUIDB.bestiaryRev = 9
     end
+    if MinimalUIDB and MinimalUIDB.bestiaryRev == 9 then -- (0.1.888: debuffs were given to the wrong creatures)
+        local n = DB.Forget(MinimalUIDB.bestiary)
+        if n > 0 then DB.Note("the book of before: " .. n .. " creatures' debuffs let go, to be met again") end
+        MinimalUIDB.bestiaryRev = 10
+    end
     -- (Creatures with a number and no name: asked now, and once more for
     -- those the game had to fetch.)
     C_Timer.After(6, function()
@@ -3707,8 +3808,9 @@ function B:OnInit(db)
             pcall(noteControl, true)
             C_Timer.After(0.3, function() pcall(noteControl, true) end)
             C_Timer.After(0.3, function() pcall(noteDeath, "target") end)
+            local began = fightBegan -- (this fight's, whatever begins before its kills are settled)
             C_Timer.After(0.6, function()
-                local kills = {}
+                local kills = { began = began }
                 for i, k in ipairs(fightKills) do kills[i] = k end
                 wipe(fightKills)
                 pcall(fightEnd, kills, 1)

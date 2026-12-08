@@ -18,7 +18,7 @@ SRC = io.open(os.path.join(ADDON, 'Bestiary.lua'), encoding='utf-8').read()
 rt = L.LuaRuntime(unpack_returned_tuples=True)
 rt.execute(MOCK)
 rt.execute(r'''
-MinimalUIDB = { bestiaryRev = 9, bestiary = {
+MinimalUIDB = { bestiaryRev = 10, bestiary = {
     [100] = { n = "Wolf" }, [101] = { n = "Boar" }, [102] = { n = "Bear" }, [103] = { n = "Spider" }, [104] = { n = "Bat" },
     [105] = { n = "Crab" }, [106] = { n = "Hawk" }, [107] = { n = "Toad" }, [200] = { n = "Lord Rot" }, [201] = { n = "Lady Bone" },
     [108] = { n = "Rat" }, [109] = { n = "Mole" }, [202] = { n = "Old Gnash" },
