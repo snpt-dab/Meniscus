@@ -197,6 +197,7 @@ local function makeRow(list, i)
     row.value = text(row, 11)
     row.value:SetPoint("RIGHT", row, "RIGHT", -8, 0)
     row.value:SetJustifyH("RIGHT")
+    row.value:SetWordWrap(false) -- (held at both ends when it is too long for its row: cut, not folded)
     if list.barW then
         row.bar = ns:CreatePillBar(row, list.barW, 12)
         row.bar:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -265,6 +266,16 @@ local function pairCells(row)
         row.cells[i] = c
     end
     return row.cells
+end
+
+-- Which of a row's two texts gives way when both do not fit: true (and the
+-- label's width) when the label is a short one, under half the row's room,
+-- and the value is what runs over. Anything not a plain number: no.
+function C.RowCut(lw, vw, rw, indent)
+    if not (plain(lw, vw, rw)) or rw < 60 or lw <= 0 then return false end
+    local room = rw - 36 - (indent or 0)
+    if lw + vw > room and lw <= room * 0.5 then return true, lw end
+    return false
 end
 
 local function fillRow(row, d)
@@ -346,8 +357,22 @@ local function fillRow(row, d)
         row.label:SetText(d.label)
         row.value:Show()
         setValue(row.value, d)
-        -- (a long label is cut short of the value: it ran over it, 0.1.582)
-        if not d.wide then row.label:SetPoint("RIGHT", row.value, "LEFT", -8, 0) end
+        -- (a long label is cut short of the value: it ran over it, 0.1.582;
+        -- a short label beside a value too long for the row keeps its
+        -- place and the VALUE is cut: "Eats" was squeezed out, 0.1.882)
+        row.value:ClearAllPoints()
+        row.value:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+        if not d.wide then
+            -- (the game's width of the words as they would be with nothing cut, where it has the call)
+            local full = row.value.GetUnboundedStringWidth or row.value.GetStringWidth
+            local cutValue, lw = C.RowCut(call(full, row.label), call(full, row.value), call(row.GetWidth, row), indent)
+            if cutValue then
+                row.label:SetPoint("RIGHT", row, "LEFT", 20 + indent + lw + 2, 0)
+                row.value:SetPoint("LEFT", row.label, "RIGHT", 8, 0)
+            else
+                row.label:SetPoint("RIGHT", row.value, "LEFT", -8, 0)
+            end
+        end
         row.value:SetTextColor(unpack(d.color or T.text))
     else -- bar
         ns:SetFont(row.label, 11, "", d.active)
@@ -1034,7 +1059,7 @@ function PET.Points()
     if not plain(total, used) or total <= 0 then return nil end
     return math.max(total - used, 0), total
 end
-function PET.Eats()
+function PET.Foods()
     local f = C_PetInfo and C_PetInfo.GetPetFoodTypes
     local t = call(f)
     if type(t) ~= "table" then return nil end
@@ -1042,8 +1067,52 @@ function PET.Eats()
     for _, w in ipairs(t) do
         if type(w) == "string" and not secret(w) and w ~= "" then out[#out + 1] = w end
     end
-    return #out > 0 and table.concat(out, ", ") or nil
+    return #out > 0 and out or nil
 end
+function PET.Eats()
+    local t = PET.Foods()
+    return t and table.concat(t, ", ") or nil
+end
+-- What it eats, in as many lines as it takes (0.1.882). Seen: a pet that
+-- eats many kinds made the one line so long that its label, "Eats", was
+-- squeezed out of the row. The kinds are packed into lines no wider than
+-- `room` by `wide(words)`; a line that is not the last ends in its comma.
+-- A kind too long for a line has that line to itself.
+PET.LIST_W, PET.LETTER = 252, 6.2 -- (the card's list; a letter where nothing can be measured)
+function PET.EatLines(kinds, room, wide)
+    local lines, cur = {}, nil
+    for i, w in ipairs(kinds) do
+        local word = w .. (i < #kinds and "," or "")
+        local try = cur and (cur .. " " .. word) or word
+        if cur and wide(try) > room then
+            lines[#lines + 1] = cur
+            cur = word
+        else
+            cur = try
+        end
+    end
+    if cur then lines[#lines + 1] = cur end
+    return lines
+end
+function PET.Wide(words)
+    if PET.meter == nil then
+        local ok, fs = pcall(function()
+            local m = UIParent:CreateFontString(nil, "ARTWORK")
+            ns:SetFont(m, 11, "")
+            m:Hide()
+            return m
+        end)
+        PET.meter = ok and fs or false
+    end
+    local m = PET.meter
+    if m then
+        local ok, w = pcall(function() m:SetText(words); return m:GetStringWidth() end)
+        if ok and plain(w) and w > 0 then return w end
+    end
+    return #words * PET.LETTER
+end
+-- (the row: label from 20, 8 between label and value, 8 kept clear at the right)
+function PET.Room(label) return (PET.listW or PET.LIST_W) - 36 - PET.Wide(label) end
 
 -- ── Stats ─────────────────────────────────────────────────────────────────
 local SECTION_GLYPH = { Melee = "micro_stat_melee.tga", Ranged = "micro_stat_ranged.tga",
@@ -1107,12 +1176,16 @@ local function statsData(unit)
                  statTip("Training points", { "Not yet spent. Spend them on the pet's skills in Beast Training.", "",
                                               { "Earned so far", string.format("%d", all) } }), "%d")
         end
-        local eats = PET.Eats()
-        if eats then
-            wide[#wide + 1] = { kind = "stat", label = "Eats", value = eats, tooltip = statTip("Eats", { eats, "",
-                "The food button on the pet's bar feeds it the best of these in your bags." }) }
+        local kinds = PET.Foods()
+        if kinds then
+            local tip = statTip("Eats", { table.concat(kinds, ", "), "",
+                "The food button on the pet's bar feeds it the best of these in your bags." })
+            -- (many kinds: more lines, the label on the first; 0.1.882)
+            for i, line in ipairs(PET.EatLines(kinds, PET.Room("Eats"), PET.Wide)) do
+                wide[#wide + 1] = { kind = "stat", label = i == 1 and "Eats" or "", value = line, tooltip = tip }
+            end
         end
-        if #rows == 0 and #wide > 0 then rows[1], wide = wide[1], { wide[2] } end
+        if #rows == 0 and #wide > 0 then rows[1] = table.remove(wide, 1) end
         section("care", "Pet", rows)
         if #rows > 0 and not C.db.collapsed.pet_care then
             for _, w in ipairs(wide) do table.insert(d, w) end
@@ -2491,6 +2564,7 @@ local function makeStatsCard(page, top, pageH)
     local tilesW = #ATTRS * TW + (#ATTRS - 1) * TG
     local listH = cardH - listTop - 6
     card.list = makeList(card, tilesW + 8, listH, 20)
+    PET.listW = tilesW + 8 -- (what a line of "Eats" has room for)
     card.list:SetPoint("TOPLEFT", card, "TOPLEFT", ax0, -listTop)
 
     -- The five attributes as a graph: a pentagon with a corner for each,

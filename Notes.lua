@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [882] = {
+        "Hunter: on the pet tab, a pet that eats many kinds of food now lists them over as many lines as it takes, with \"Eats\" kept in front of the first.",
+        "In the character window's lists, a short label beside a value too long for its row keeps its place; the value is the one cut short.",
+    },
     [881] = {
         "Professions: on a recipe's card, an upgrade for another character of yours now has a band of its own (blue, under the green one for you) with the character, the slot and what changes against what they wear. Up to three characters are listed; more are counted in a line under them.",
     },

@@ -308,6 +308,51 @@ lua.execute('C_PetInfo.GetPetTrainingPoints = function() return hide(40), hide(2
 check('3g hidden or refused: nothing, and no error', ev('PET.Points()') is None and ev('PET.Loyalty()') is None and ev('PET.Eats()') is None)
 lua.execute('C_PetInfo = nil')
 check('3h a game without the calls: nothing', ev('PET.Points()') is None and ev('PET.Loyalty()') is None and ev('PET.Eats()') is None)
+# (0.1.882) seen: a pet that eats many kinds squeezed the label "Eats" out of its row
+lua.execute('''
+function six(s) return #s * 6 end
+function lines(kinds, room) return table.concat(PET.EatLines(kinds, room, six), " / ") end
+MANY = { "Meat", "Fish", "Cheese", "Bread", "Fungus", "Fruit", "Raw Meat", "Raw Fish" }
+''')
+check('3h2 two kinds: one line, as before', ev('lines({ "Meat", "Fish" }, 180)') == 'Meat, Fish', ev('lines({ "Meat", "Fish" }, 180)'))
+check('3h3 many kinds: as many lines as it takes, a comma where a line goes on',
+      ev('lines(MANY, 180)') == 'Meat, Fish, Cheese, Bread, / Fungus, Fruit, Raw Meat, / Raw Fish'
+      and ev('lines(MANY, 204)') == 'Meat, Fish, Cheese, Bread, Fungus, / Fruit, Raw Meat, Raw Fish' and ev('lines(MANY, 203)').startswith('Meat, Fish, Cheese, Bread, /'),
+      ev('lines(MANY, 180)'))
+check('3h4 ... no line wider than the room, at any room', all(
+      all(len(l) * 6 <= room or ', ' not in l.rstrip(',') for l in ev('lines(MANY, %d)' % room).split(' / ')) for room in range(30, 400, 7)))
+check('3h5 ... every kind there once, in the game\x27s order, at any room', all(
+      ev('lines(MANY, %d)' % room).replace(' / ', ' ') == 'Meat, Fish, Cheese, Bread, Fungus, Fruit, Raw Meat, Raw Fish' for room in range(10, 400, 7)))
+check('3h6 a kind of two words is never split over two lines', all('Raw / ' not in ev('lines(MANY, %d)' % room) for room in range(10, 400, 3)))
+check('3h7 a kind too long for a line has the line to itself', ev('lines({ "Meat", "Something Very Long Indeed", "Fish" }, 60)') == 'Meat, / Something Very Long Indeed, / Fish')
+check('3h8 one kind: one line, no comma', ev('lines({ "Meat" }, 5)') == 'Meat')
+check('3h9 nothing to measure with: by the letters', abs(ev('PET.Wide("Eats")') - 4 * ev('PET.LETTER')) < 1e-9 and ev('PET.meter') is False)
+check('3h10 the room of a line: the list less the label, its start and the gaps', abs(ev('PET.Room("Eats")') - (252 - 36 - 4 * ev('PET.LETTER'))) < 1e-9, ev('PET.Room("Eats")'))
+lua.execute('PET.listW = 300')
+check('3h11 ... of the list as it was made', abs(ev('PET.Room("Eats")') - (300 - 36 - 4 * ev('PET.LETTER'))) < 1e-9)
+lua.execute('''
+PET.listW = nil
+PET.meter = nil
+UIParent = { CreateFontString = function() local m = {} function m:Hide() end function m:SetText(s) self.s = s end function m:GetStringWidth() return WIDE(self.s) end return m end }
+ns = ns or {}
+function ns:SetFont(m, size) FONT = size end
+WIDE = function(s) return #s * 5 end
+''')
+check('3h12 a line of the list\x27s own type to measure with: its width', ev('PET.Wide("Eats")') == 20 and ev('FONT') == 11)
+lua.execute('WIDE = function(s) return 0 end')
+check('3h13 ... that reads as nothing wide: by the letters', abs(ev('PET.Wide("Eats")') - 4 * ev('PET.LETTER')) < 1e-9)
+lua.execute('WIDE = function(s) return hide(20) end')
+check('3h14 ... or as a hidden number: by the letters', abs(ev('PET.Wide("Eats")') - 4 * ev('PET.LETTER')) < 1e-9)
+lua.execute('WIDE = function(s) error("no") end')
+check('3h15 ... or raises: by the letters', abs(ev('PET.Wide("Eats")') - 4 * ev('PET.LETTER')) < 1e-9)
+# which of a row's two texts gives way
+lua.execute('local C, plain = C, plain\n' + cut(SRC, '-- Which of a row', 'local function fillRow') + '\nfunction rowcut(...) local a, b = C.RowCut(...) return tostring(a) .. ":" .. tostring(b) end')
+check('3h16 a short label and a value too long for the row: the value is cut, the label keeps its width', ev('rowcut(24, 400, 252, 0)') == 'true:24')
+check('3h17 both fit: as before', ev('rowcut(24, 100, 252, 0)') == 'false:nil' and ev('rowcut(24, 252 - 36 - 24, 252, 0)') == 'false:nil')
+check('3h18 a long label is still the one cut (0.1.582)', ev('rowcut(200, 60, 252, 0)') == 'false:nil' and ev('rowcut(109, 200, 252, 0)') == 'false:nil' and ev('rowcut(108, 200, 252, 0)') == 'true:108')
+check('3h19 an indented row has that much less room', ev('rowcut(24, 190, 252, 0)') == 'false:nil' and ev('rowcut(24, 190, 252, 12)') == 'true:24')
+check('3h20 a width hidden, missing or nothing: as before', ev('rowcut(hide(24), 400, 252, 0)') == 'false:nil' and ev('rowcut(24, nil, 252, 0)') == 'false:nil'
+      and ev('rowcut(0, 400, 252, 0)') == 'false:nil' and ev('rowcut(24, 400, 0, 0)') == 'false:nil')
 # the pet's Details, whole
 lua = L.LuaRuntime(unpack_returned_tuples=True)
 lua.execute(HELP)
@@ -352,6 +397,18 @@ check('3i the pet itself comes first: mood, what that does, training points', go
 check('3j loyalty and what it eats have a line each, under them', 'Pet/Training points=12 | Pet/Loyalty=Loyalty Level 2 Unruly | Pet/Eats=Meat, Fish | General/' in got, got)
 check('3k then its health and its own power, by the game\'s name for it', 'General/Health=480 | General/Focus=100 | Melee/' in got, got)
 check('3l its crit with its blows, its dodge with its armor', 'Melee/Crit chance=5.25%' in got and got.endswith('Defense/Armor=610 | Defense/Dodge=3.50%'), got)
+lua.execute('C_PetInfo.GetPetFoodTypes = function() return { "Meat", "Fish", "Cheese", "Bread", "Fungus", "Fruit", "Raw Meat", "Raw Fish" } end')
+got = ev('rows()')
+check('3l2 a pet that eats many kinds: "Eats" on the first line, the rest on lines without a label (0.1.882)',
+      'Pet/Eats=Meat, Fish, Cheese, Bread, | Pet/=Fungus, Fruit, Raw Meat, | Pet/=Raw Fish | General/' in got, got)
+lua.execute('TIPS = {} for _, r in ipairs(STATS("pet")) do if r.kind == "stat" and (r.label == "Eats" or r.label == "") then TIPS[#TIPS + 1] = r.tooltip end end')
+check('3l3 ... each line with the one tooltip, which has them all', ev('#TIPS') == 3 and ev('TIPS[1] == TIPS[2] and TIPS[2] == TIPS[3] and TIPS[1] ~= nil'))
+lua.execute('C.db.collapsed.pet_care = true')
+check('3l4 ... the section shut: every line of it goes', 'Raw Fish' not in ev('rows()') and 'Fungus' not in ev('rows()'), ev('rows()'))
+lua.execute('C.db.collapsed.pet_care = nil; ns.PetMoodNow = function() return nil end; C_PetInfo.GetPetTrainingPoints = function() return 0, 0 end; C_PetInfo.GetPetLoyalty = function() return "" end')
+got = ev('rows()')
+check('3l5 ... nothing else known of it: "Eats" heads the section, its other lines follow', got.startswith('Pet/Eats=Meat, Fish, Cheese, Bread, | Pet/=Fungus, Fruit, Raw Meat, | Pet/=Raw Fish | General/'), got)
+lua.execute('ns.PetMoodNow = function() return 3, 125 end; C_PetInfo.GetPetTrainingPoints = function() return 40, 28 end; C_PetInfo.GetPetLoyalty = function() return "Loyalty Level 2 Unruly" end; C_PetInfo.GetPetFoodTypes = function() return { "Meat", "Fish" } end')
 lua.execute('C.db.collapsed.pet_care = true')
 check('3m the section shut: its lines go with it', 'Loyalty' not in ev('rows()') and 'Eats' not in ev('rows()') and 'General/Health=480' in ev('rows()'), ev('rows()'))
 lua.execute('C.db.collapsed.pet_care = nil; ns.PetMoodNow = function() return nil end; C_PetInfo.GetPetTrainingPoints = function() return 0, 0 end; GetPetCritChance = function() return 0, 0 end; GetPetDodgeChance = function() return 0 end')
