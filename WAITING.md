@@ -2,7 +2,16 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-08, version 0.1.896.
+Last updated: 2026-12-08, version 0.1.897.
+
+## Going through the list
+
+Asked 2026-12-08: "keep track of how many i have left to go through". Rows are handed out ten at a time, newest first; every batch says the count. Keep this section current with each batch and each answer.
+
+- Open rows in the table below: 65.
+- Handed out, awaiting your word (36): 134, 132, 128, 126 (in melee only), 77, 71; the batch 115, 114, 113, 110, 107, 112, 108, 102, 101, 106; the batch 85, 86, 81, 82, 93, 75, 119, 109, 104, 111; the batch 130, 129, 127, 125, 72, 70, 69, 68, 67, 65.
+- Not handed out yet (29): 64, 63, 62, 61, 60, 58, 56, 55, 54, 53, 49, 46, 45, 44, 43, 33, 31, 30, 25, 24, 22, 21, 20, 15, 13, 10, 8, 4, 3. Three more batches.
+- Offered for closing with nothing to check (2026-12-08): 130, 125, 72, 67.
 
 ## Needs you, in game
 
