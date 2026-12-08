@@ -2831,12 +2831,53 @@ local function buildNumbers()
         local k = math.max(1, math.floor(dt / speed + 0.5))
         return math.abs(dt - k * speed)
     end
+    -- The pet's enemy, as the key its hits are reported under (0.1.893).
+    -- Seen on 0.1.892: "the 10 and 11 dmg attacks are pet paw, the
+    -- 20something ones are still white sword attack": Claw right, every
+    -- plain bite yours. The record of that session: the pet's swings come
+    -- every 2.0 s in a fight where nobody else swings, each is paired as
+    -- "yours", and MinimalUIDB.petwhose has not ONE swing counted since
+    -- 0.1.878, with your attack on as with it off. The one road through
+    -- W.Beat that counts nothing is "the pet has no enemy": the enemy was
+    -- asked for as the nameplate of "pettarget", and the game's docs type
+    -- that call's argument "UnitTokenNamePlate" (its own code asks by a
+    -- nameplate's token and by "player"; "target" is seen answered). The
+    -- test's stand-in answered for any unit, so nothing failed.
+    -- Now the pet's enemy is found by what CAN be asked of any unit: it is
+    -- your own enemy (UnitIsUnit), or one of the nameplates up is it. The
+    -- old asking stays first, for a game that answers it. Returns the key
+    -- and how it was found; nothing at all with no pet.
+    function W.PetKey(key)
+        local okE, pet = pcall(UnitExists, "pet")
+        if not okE or secret(pet) or not pet then return nil end
+        local okP, has = pcall(UnitExists, "pettarget")
+        if not okP or secret(has) or not has then return nil, "the pet has none" end
+        local p = plateOf("pettarget")
+        if p then return p, "found when asked for outright" end
+        local okS, same = pcall(UnitIsUnit, "pettarget", "target")
+        if okS and not secret(same) and same then return key, "your own enemy" end
+        local okL, list = pcall(C_NamePlate.GetNamePlates)
+        if okL and type(list) == "table" then
+            for _, plate in ipairs(list) do
+                local token = plate.namePlateUnitToken
+                if type(token) == "string" and not secret(token) then
+                    local okU, is = pcall(UnitIsUnit, token, "pettarget")
+                    if okU and not secret(is) and is then
+                        local q = plateOf(token)
+                        if q then return q, "another enemy, by its nameplate" end
+                    end
+                end
+            end
+        end
+        return nil, "another enemy, with no nameplate"
+    end
     function W.Beat(L, now)
         if L.petKey == nil then W.petAt = nil return end
         local ps, ys = paceOf("pet", "ps"), paceOf("player", "ys")
         if not autoOn() then
             -- (you are not swinging: the pet's, as before)
             W.petAt, L.beat = now, "pet"
+            whoseCount("swing: the pet's, your attack being off")
             return
         end
         local ey, ep = W.Off(W.youAt, ys, now), W.Off(W.petAt, ps, now)
@@ -3095,8 +3136,13 @@ local function buildNumbers()
         if KSLOW[kind] then
             -- (Whom you, and your pet, were attacking as the blow was struck.)
             L.key = plateOf("target") or RAILKEY
-            local okP, has = pcall(UnitExists, "pettarget")
-            if okP and not secret(has) and has then L.petKey = plateOf("pettarget") end
+            local okK, pk, way = pcall(W.PetKey, L.key)
+            if okK then
+                L.petKey = pk
+                if way then W.Count("the pet's enemy: " .. way) end
+            else
+                W.Count("the pet's enemy: could not be asked for")
+            end
             -- (see petBlow: a swing while your shots are going out)
             if kind == "shot" or kind == "shotmiss" then
                 lastShotAt = now

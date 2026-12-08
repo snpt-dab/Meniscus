@@ -1351,8 +1351,21 @@ end
 -- r.dbw. What was learned this way and not from a caster is marked in
 -- r.dbg, so a later change of rule can tell the two apart without emptying
 -- anything, and is not shared. MinimalUIDB.dbdiag counts every outcome.
-local DB = { SLACK = 0.5, TWICE = 2, MAX = 12 }
+-- (0.1.893. Seen on 0.1.892: "the other mobs seem fine, but now the leper
+-- gnome no longer shows disease ability or behavior". Its debuffs went with
+-- everyone's at the step to rev 10 and are to be met again; the record of
+-- that day has two debuffs looked at since, both "its caster is no creature
+-- to be found", and counts alone do not say WHICH debuff or what the game
+-- named as its caster. So: MinimalUIDB.dbseen keeps the last DB.KEEP debuffs
+-- looked at, in words (name, on whom, the caster's word, the outcome); a
+-- caster that is no creature is told apart (DB.Named: you or your pet,
+-- another player, hidden, or a word no unit stands behind any more, which is
+-- a caster GONE and goes by the lone kill like one not named); and your
+-- pet's debuffs are read as your own are (DB.ON), since a pet that takes the
+-- blows takes what they leave. A debuff on both of you is one sighting.)
+local DB = { SLACK = 0.5, TWICE = 2, MAX = 12, KEEP = 16, ON = { "player", "pet" } }
 B.Debuffs = DB
+DB.WHY = { self = "its caster is you or your pet", player = "its caster is another player", hidden = "its caster is hidden" }
 function DB.Note(what)
     if type(MinimalUIDB) ~= "table" then return end
     local t = MinimalUIDB.dbdiag
@@ -1362,9 +1375,34 @@ end
 -- "caster" (id is its creature's), "kill" (the lone kill's, by reasoning),
 -- or nil and why not. `casterID`: the creature the game names as the one
 -- who cast it; `named`: the game names SOMEONE (a unit, or a hidden word).
+-- What the game's word for a caster stands for when it is no creature:
+-- "self", "player", "hidden", "gone", or true (there, and nothing to name).
+function DB.Named(src)
+    if src == nil then return nil end
+    if not str(src) then return "hidden" end
+    local okE, there = pcall(UnitExists, src)
+    if not okE or secret(there) then return true end
+    if not there then return "gone" end
+    for _, u in ipairs(DB.ON) do
+        local okU, is = pcall(UnitIsUnit, src, u)
+        if okU and not secret(is) and is then return "self" end
+    end
+    local okP, pl = pcall(UnitIsPlayer, src)
+    if okP and not secret(pl) and pl then return "player" end
+    return true
+end
+function DB.Line(a, on, src, said, r)
+    if type(MinimalUIDB) ~= "table" then return end
+    local t = MinimalUIDB.dbseen
+    if type(t) ~= "table" then t = {}; MinimalUIDB.dbseen = t end
+    t[#t + 1] = string.format("%s%s, cast by %s: %s%s", a.name, on == "pet" and " (on your pet)" or "",
+        (src == nil and "nobody the game names") or (str(src) and src) or "someone hidden", said,
+        r and str(r.n) and (" [" .. r.n .. "]") or "")
+    while #t > DB.KEEP do table.remove(t, 1) end
+end
 function DB.Whose(a, began, kills, casterID, named)
     if casterID then return "caster" end
-    if named then return nil, "its caster is no creature to be found" end
+    if named and named ~= "gone" then return nil, DB.WHY[named] or "its caster is no creature to be found" end
     if kills ~= 1 then return nil, kills == 0 and "nothing was killed" or "several were killed" end
     if not plain(began) then return nil, "the fight's start is not known" end
     local d, e = a.duration, a.expirationTime
@@ -1451,27 +1489,39 @@ local function fightEnd(kills, try)
     -- What it left on you: your debuffs, now that they can be read. One
     -- the game ties to a creature still about goes to that creature; one
     -- with no owner left goes to what you killed, if that was one thing
-    -- and the debuff came in this fight (DB.Whose, above).
+    -- and the debuff came in this fight (DB.Whose, above). Your pet's are
+    -- read the same way (0.1.893).
     pcall(function()
         local U = C_UnitAuras
         if not (U and U.GetAuraDataByIndex) then return end
-        for i = 1, 16 do
-            local a = U.GetAuraDataByIndex("player", i, "HARMFUL")
-            if type(a) ~= "table" then break end
-            local name, src = a.name, a.sourceUnit
-            if str(name) then
-                local casterID = str(src) and npcID(src) or nil
-                local how, why = DB.Whose(a, fightKills.began, #fightKills, casterID, src ~= nil)
-                local id = (how == "caster" and casterID) or (how == "kill" and fightKills[1].id) or nil
-                local r = id and record(id)
-                if r then
-                    local said, new = DB.Credit(r, a, how)
-                    DB.Note(said)
-                    if new then changed(id) end
-                elseif how then
-                    DB.Note("not kept: the creature is not in the book")
-                else
-                    DB.Note("not kept: " .. why)
+        local done = {} -- (one on you AND on your pet is one sighting)
+        for _, on in ipairs(DB.ON) do
+            local okE, there = pcall(UnitExists, on)
+            if on == "player" or (okE and not secret(there) and there) then
+                for i = 1, 16 do
+                    local a = U.GetAuraDataByIndex(on, i, "HARMFUL")
+                    if type(a) ~= "table" then break end
+                    local name, src = a.name, a.sourceUnit
+                    if str(name) and not done[name] then
+                        done[name] = true
+                        local casterID = str(src) and npcID(src) or nil
+                        local named = (not casterID) and DB.Named(src) or nil
+                        local how, why = DB.Whose(a, fightKills.began, #fightKills, casterID, named)
+                        local id = (how == "caster" and casterID) or (how == "kill" and fightKills[1].id) or nil
+                        local r = id and record(id)
+                        local said
+                        if r then
+                            local new
+                            said, new = DB.Credit(r, a, how)
+                            if new then changed(id) end
+                        elseif how then
+                            said = "not kept: the creature is not in the book"
+                        else
+                            said = "not kept: " .. why
+                        end
+                        DB.Note(said)
+                        DB.Line(a, on, src, said, r)
+                    end
                 end
             end
         end

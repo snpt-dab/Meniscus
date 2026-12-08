@@ -19,17 +19,34 @@ MOCK = io.open(os.path.join(HERE, 'mock.lua'), encoding='utf-8').read()
 SRC = io.open(os.path.join(ADDON, 'Nameplates.lua'), encoding='utf-8').read()
 
 SETUP = r'''
+-- (0.1.893) Which units the game gives a nameplate for. Its docs type the
+-- argument "UnitTokenNamePlate", its own code asks by a nameplate's token and
+-- by "player", and the record of 2026-12-08 shows "target" answered and the
+-- pet's enemy never found by "pettarget". So: a nameplate's own token,
+-- "target" and "player" are answered, nothing else, unless a case says the
+-- game answers for any unit (WORLD.plateAny: the stand-in of before, which is
+-- how the fault went unseen).
 C_NamePlate.GetNamePlateForUnit = function(u)
     local id = WORLD.units[u]
     if not id then return nil end
+    if not (WORLD.plateAny or u == "target" or u == "player" or u:find("^nameplate")) then return nil end
     for name, other in pairs(WORLD.units) do
         if other == id and name:find("^nameplate") then return WORLD.plates[name] end
     end
     return nil
 end
+C_NamePlate.GetNamePlates = function()
+    local out = {}
+    for name in pairs(WORLD.units) do
+        if name:find("^nameplate") and WORLD.plates[name] then out[#out + 1] = WORLD.plates[name] end
+    end
+    table.sort(out, function(a, b) return a.namePlateUnitToken < b.namePlateUnitToken end)
+    return out
+end
 function mob(unit, id)
     WORLD.units[unit] = id
     WORLD.plates[unit] = WORLD.plates[unit] or CreateFrame("Frame")
+    WORLD.plates[unit].namePlateUnitToken = unit
     WORLD.threat[id] = true
 end
 function gone(unit)          -- its nameplate goes
@@ -422,6 +439,112 @@ at(6.0) line("swing")
 at(6.5) both(13)
 run(2.5)
 ''', expect=lambda n, d: (whose(n) == ['you:swing', 'pet:swing', 'pet:swing', 'pet:swing'], str(whose(n)))))
+
+# W. (0.1.893) The pet's enemy. Seen on 0.1.892: "the 10 and 11 dmg attacks are pet paw, the
+#    20something ones are still white sword attack". The stand-in game above now gives a nameplate
+#    only for a nameplate's own token, "target" and "player", as the game does; with the one of
+#    before (any unit) the code of 0.1.892 passed every case and failed in the game.
+COUNTS = '''
+function counts()
+    local t = MinimalUIDB.ctlog
+    for k, v in pairs(MinimalUIDB.petwhose or {}) do t[#t + 1] = "COUNT " .. k .. " = " .. v end
+end
+'''
+def counted(notes, what):
+    for n in notes:
+        if n.startswith('COUNT ' + what + ' = '):
+            return int(n.rsplit(' = ', 1)[1])
+    return 0
+
+# W1. the fight on that record (its lines 98.24 to 108.58): your attack on, one swing of yours, then
+#     only the pet strikes, every 2.0 s, its Claw between; each swing's report a second behind it
+results.append(scenario("W1. the fight of 2026-12-08: the pet's bites every 2.0 s, Claw between", MELEE + COUNTS + '''
+at(0.00) line("swing")
+at(0.32) line("swing") claw()
+at(1.32) both(20)
+at(1.89) claw()
+at(2.33) line("swing")
+at(3.33) both(21)
+at(3.50) claw()
+at(4.30) line("swing")
+at(5.12) claw()
+at(5.30) both(22)
+at(6.29) line("swing")
+at(6.71) claw()
+at(7.29) both(23)
+run(2.5)
+counts()
+''', expect=lambda n, d: (whose(n).count('pet:spell') == 5 and whose(n).count('pet:swing') >= 3 and whose(n).count('you:swing') <= 1
+                          and counted(n, "the pet's enemy: your own enemy") == 5 and counted(n, "swing: the pet's, by its beat") == 4,
+                          str(whose(n)) + ' ' + str([x for x in n if x.startswith('COUNT')]))))
+
+# W2. the pet on another enemy than yours, which has a nameplate; you are shooting nothing and not
+#     swinging: its bite is the pet's, found by that nameplate
+results.append(scenario("W2. the pet on another enemy with a nameplate: found by it", MELEE + COUNTS + '''
+mob("nameplate2", "wolf"); WORLD.units.pettarget = "wolf"; WORLD.auto = false
+at(0.0) line("swing")
+at(0.3) hit("nameplate2", 20, 1)
+at(2.0) line("swing")
+at(2.3) hit("nameplate2", 21, 1)
+run(2.5)
+counts()
+''', expect=lambda n, d: (whose(n) == ['pet:swing', 'pet:swing'] and counted(n, "the pet's enemy: another enemy, by its nameplate") == 2
+                          and counted(n, "swing: the pet's, your attack being off") == 2,
+                          str(whose(n)) + ' ' + str([x for x in n if x.startswith('COUNT')]))))
+
+# W3. a game that does give a nameplate for the pet's enemy when asked outright: as before
+results.append(scenario("W3. a game that answers for the pet's enemy outright: the recorded fight as before",
+                        MELEE + COUNTS + 'WORLD.plateAny = true\n' + REPLAY + 'counts()\n',
+                        expect=lambda n, d: (sorted(whose(n)) == sorted(WANT_R) and counted(n, "the pet's enemy: found when asked for outright") > 0
+                                             and counted(n, "the pet's enemy: your own enemy") == 0,
+                                             str(whose(n)) + ' ' + str([x for x in n if x.startswith('COUNT')]))))
+
+# W4. the pet out with no enemy of its own (held back): every swing is yours, also one off your beat
+results.append(scenario("W4. the pet has no enemy: your swings stay yours, off the beat too", MELEE + COUNTS + '''
+WORLD.units.pettarget = nil
+at(0.0) line("swing")
+at(0.3) both(20)
+at(1.7) line("swing")
+at(2.0) both(21)
+at(4.3) line("swing")
+at(4.6) both(22)
+run(2.5)
+counts()
+''', expect=lambda n, d: (whose(n) == ['you:swing', 'you:swing', 'you:swing'] and counted(n, "the pet's enemy: the pet has none") == 3
+                          and counted(n, "swing: the pet's, by its beat") == 0,
+                          str(whose(n)) + ' ' + str([x for x in n if x.startswith('COUNT')]))))
+
+# W5. no pet at all: nothing is asked or counted about one
+results.append(scenario("W5. no pet: nothing counted about a pet's enemy", MELEE + COUNTS + '''
+WORLD.units.pet = nil; WORLD.units.pettarget = nil
+at(0.0) line("swing")
+at(0.3) both(20)
+run(2.5)
+counts()
+''', expect=lambda n, d: (whose(n) == ['you:swing'] and not any(x.startswith("COUNT the pet's enemy") for x in n),
+                          str(whose(n)) + ' ' + str([x for x in n if x.startswith('COUNT')]))))
+
+# W6. the pet on another enemy that has no nameplate, your attack off: nothing to hang its blow on,
+#     and the hit reported on YOUR enemy is not the pet's
+results.append(scenario("W6. the pet's enemy is another, with no nameplate: as before", MELEE + COUNTS + '''
+WORLD.units.pettarget = "bear"; WORLD.auto = false
+at(0.0) line("swing")
+at(0.3) both(20)
+run(2.5)
+counts()
+''', expect=lambda n, d: (whose(n) == ['you:swing'] and counted(n, "the pet's enemy: another enemy, with no nameplate") == 1,
+                          str(whose(n)) + ' ' + str([x for x in n if x.startswith('COUNT')]))))
+
+# W7. your own enemy too far off for a nameplate, the pet on it: the rail's key is the pet's too
+results.append(scenario("W7. your enemy has no nameplate and the pet is on it: the pet's bite on the rail", MELEE + COUNTS + '''
+WORLD.units.nameplate1 = nil; WORLD.auto = false
+at(0.0) line("swing")
+at(0.3) hit("target", 20, 1)
+run(2.5)
+counts()
+''', expect=lambda n, d: (whose(n) == ['pet:swing'] and counted(n, "the pet's enemy: your own enemy") == 1
+                          and any("pet's (its beat)" in x for x in n),
+                          str(whose(n)) + ' ' + str([x for x in n if x.startswith('COUNT')]))))
 
 print('=' * 100)
 print('passed %d of %d' % (sum(1 for r in results if r), len(results)))

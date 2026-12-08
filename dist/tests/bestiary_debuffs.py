@@ -40,10 +40,23 @@ function secret(v) return HID[v] ~= nil end
 NOW, BOOK, CHANGED, ON, UNITS = 100, {}, {}, {}, {}
 function GetTime() return NOW end
 MinimalUIDB = {}
+-- (0.1.893) who is there and no creature: you always, your pet and other
+-- players where a case says so ("thing": there, and neither)
+PEOPLE, ONPET = { player = "you" }, {}
+function UnitExists(u) if RAISES then error("no") end return UNITS[u] ~= nil or PEOPLE[u] ~= nil end
+function UnitIsUnit(a, b) local x, y = PEOPLE[a] or UNITS[a], PEOPLE[b] or UNITS[b] return x ~= nil and x == y end
+function UnitIsPlayer(u) local w = PEOPLE[u] return w ~= nil and w ~= "yourpet" and w ~= "thing" end
 C_UnitAuras = { GetAuraDataByIndex = function(unit, i, filter)
-  if unit ~= "player" or filter ~= "HARMFUL" then return nil end
-  return ON[i]
+  if filter ~= "HARMFUL" then return nil end
+  if unit == "player" then return ON[i] end
+  if unit == "pet" then return ONPET[i] end
+  return nil
 end }
+function petdebuff(name, secs, src, kind, id)
+  ONPET[#ONPET + 1] = { name = name, duration = secs, expirationTime = secs > 0 and NOW + secs or 0, sourceUnit = src, dispelName = kind, spellId = id }
+  return ONPET[#ONPET]
+end
+function lines() return table.concat(MinimalUIDB.dbseen or {}, " | ") end
 -- a debuff put on you now, lasting `secs` (0: no end), cast by the unit named (nil: no one left)
 function debuff(name, secs, src, kind, id)
   ON[#ON + 1] = { name = name, duration = secs, expirationTime = secs > 0 and NOW + secs or 0, sourceUnit = src, dispelName = kind, spellId = id }
@@ -141,10 +154,10 @@ ex('ON = {}; NOW = 305; debuff("Bite", 30, nil); NOW = 310; fightEnds(nil, 2)')
 check('3c the fight\x27s start not known: nobody\x27s', ev('waits(2)') == '' and ev('said("not kept: the fight\x27s start is not known")') == 1)
 ex('NOW = 315; fightEnds(300)')
 check('3d nothing killed: nobody\x27s', ev('said("not kept: nothing was killed")') == 1)
-ex('ON = {}; NOW = 405; debuff("Hex", 30, "raid3"); NOW = 410; fightEnds(400, 2)')
-check('3e cast by someone who is no creature: nobody\x27s, the lone kill least of all', ev('waits(2)') == '' and ev('said("not kept: its caster is no creature to be found")') == 1)
+ex('ON = {}; NOW = 405; PEOPLE.raid3 = "a mage"; debuff("Hex", 30, "raid3"); NOW = 410; fightEnds(400, 2)')
+check('3e cast by another player: nobody\x27s, the lone kill least of all', ev('waits(2)') == '' and ev('said("not kept: its caster is another player")') == 1, ev('notes()'))
 ex('ON = {}; NOW = 505; debuff("Hush", 30, hide("nameplate2")); NOW = 510; fightEnds(500, 2)')
-check('3f a caster the game hides: the same', ev('waits(2)') == '' and ev('said("not kept: its caster is no creature to be found")') == 2)
+check('3f a caster the game hides: the same', ev('waits(2)') == '' and ev('said("not kept: its caster is hidden")') == 1, ev('notes()'))
 ex('ON = {}; NOW = 605; UNITS.nameplate9 = 77; debuff("Sting", 30, "nameplate9"); NOW = 610; fightEnds(600, 2)')
 check('3g a caster that is not in the book: said so, the lone kill not given it', ev('waits(2)') == '' and ev('said("not kept: the creature is not in the book")') == 1)
 ex('ON = {}; NOW = 705; local a = debuff("x", 30, nil); a.name = hide("x"); debuff("", 30, nil); NOW = 710; fightEnds(700, 2)')
@@ -190,9 +203,54 @@ check('7a the book of before is let go once, at the step from 9 to 10', 'if Mini
 check('7b a fight\x27s start is kept as it begins, and handed to its end as it stood when the fight ended',
       '    wipe(fightKills)\n    fightBegan = GetTime()\nend' in SRC and 'local began = fightBegan' in SRC and 'local kills = { began = began }' in SRC
       and SRC.index('local began = fightBegan') < SRC.index('local kills = { began = began }'))
-check('7c the reading goes by the rule', 'DB.Whose(a, fightKills.began, #fightKills, casterID, src ~= nil)' in SRC and 'elseif src == nil and #fightKills == 1 then' not in SRC)
+check('7c the reading goes by the rule', 'DB.Whose(a, fightKills.began, #fightKills, casterID, named)' in SRC and 'local named = (not casterID) and DB.Named(src) or nil' in SRC and 'elseif src == nil and #fightKills == 1 then' not in SRC)
 check('7d what is shared goes through the rule', 'out[id] = B.Debuffs and B.Debuffs.Share(c) or c' in SRC)
 check('7e a record folded into another keeps the mark', '{ "c", "db", "dbt", "dbg", "cc", "qs", "rep", "hp", "hit", "dsp" }' in SRC)
+
+print('8. (0.1.893) the caster that is no creature, your pet\x27s debuffs, and the record in words')
+rt = world(); ev, ex = rt.eval, rt.execute
+# the two on the record of 2026-12-08, most likely: a bandage\x27s mark, cast by yourself
+ex('NOW = 105; debuff("Recently Bandaged", 60, "player"); NOW = 110; fightEnds(100, 2)')
+check('8a your own doing (a bandage\x27s mark): nobody\x27s, and said so', ev('waits(2)') == '' and ev('has(2)') == '' and ev('said("not kept: its caster is you or your pet")') == 1, ev('notes()'))
+check('8b ... the record names the debuff and the caster\x27s word', ev('lines()') == 'Recently Bandaged, cast by player: not kept: its caster is you or your pet', ev('lines()'))
+ex('ON = {}; PEOPLE.pet = "yourpet"; NOW = 205; debuff("Growl Echo", 30, "pet"); NOW = 210; fightEnds(200, 2)')
+check('8c your pet\x27s doing: the same', ev('waits(2)') == '' and ev('said("not kept: its caster is you or your pet")') == 2)
+ex('ON = {}; PEOPLE.pet = nil; NOW = 305; debuff("Decayed Strength", 300, "nameplate7", "Disease", 6951); NOW = 310; fightEnds(300, 1)')
+check('8d a caster\x27s word no unit stands behind any more: gone, so the lone kill\x27s, once', ev('waits(1)') == 'Decayed Strength=1' and ev('has(1)') == ''
+      and ev('said("seen once after a lone kill: waits for a second time")') == 1, ev('notes()'))
+ex('ON = {}; NOW = 405; debuff("Decayed Strength", 300, "nameplate7", "Disease", 6951); NOW = 410; fightEnds(400, 1)')
+check('8e ... and kept the second time, as reasoned', ev('has(1)') == 'Decayed Strength' and ev('guessed(1)') == 'Decayed Strength')
+check('8f ... the record says which creature', 'Decayed Strength, cast by nameplate7: kept: twice after a lone kill [Leper Gnome]' in ev('lines()'), ev('lines()'))
+ex('ON = {}; NOW = 505; debuff("Old One", 300, "nameplate7"); NOW = 700; fightEnds(690, 2)')
+check('8g a caster gone, the debuff from before the fight: still nobody\x27s', ev('waits(2)') == '' and ev('said("not kept: it was on you before the fight")') == 1)
+ex('ON = {}; NOW = 805; debuff("Odd", 30, "nameplate7"); NOW = 810; fightEnds(800, 2, 3)')
+check('8h a caster gone, several killed: nobody\x27s', ev('waits(2)') == '' and ev('waits(3)') == '' and ev('said("not kept: several were killed")') == 1)
+ex('ON = {}; PEOPLE.totem = "thing"; NOW = 905; debuff("Zap", 30, "totem"); NOW = 910; fightEnds(900, 2)')
+check('8i a caster that is there and neither creature nor player: nobody\x27s, in the words of before', ev('waits(2)') == ''
+      and ev('said("not kept: its caster is no creature to be found")') == 1, ev('notes()'))
+ex('ON = {}; RAISES = true; NOW = 1005; debuff("Zip", 30, "nameplate7"); NOW = 1010; fightEnds(1000, 2); RAISES = nil')
+check('8j a game that will not say whether a unit is there: not taken for gone', ev('waits(2)') == '' and ev('said("not kept: its caster is no creature to be found")') == 2, ev('notes()'))
+check('8k the pure rule', ev('(DBX.Whose({ duration = 10, expirationTime = 115 }, 100, 1, nil, "gone"))') == 'kill' and ev('(DBX.Whose({ duration = 10, expirationTime = 115 }, 100, 1, nil, "self"))') is None
+      and ev('(DBX.Whose({ duration = 10, expirationTime = 115 }, 100, 1, nil, "hidden"))') is None and ev('(DBX.Whose({ duration = 10, expirationTime = 115 }, 100, 2, nil, "gone"))') is None
+      and ev('DBX.Named(nil)') is None and ev('DBX.Named("player")') == 'self' and ev('DBX.Named("nowhere")') == 'gone' and ev('DBX.Named(hide("x"))') == 'hidden')
+# your pet takes the blows: what the gnome leaves is on the pet
+rt = world(); ev, ex = rt.eval, rt.execute
+ex('PEOPLE.pet = "yourpet"; NOW = 105; UNITS.nameplate4 = 1; petdebuff("Decayed Strength", 300, "nameplate4", "Disease", 6951); NOW = 120; fightEnds(100, 1)')
+check('8l on your pet, its caster still about: the caster\x27s, at once', ev('has(1)') == 'Decayed Strength' and ev('BOOK[1].dbt["Decayed Strength"]') == 'Disease' and ev('said("kept: by its caster")') == 1, ev('notes()'))
+check('8m ... the record says it was on the pet', ev('lines()') == 'Decayed Strength (on your pet), cast by nameplate4: kept: by its caster [Leper Gnome]', ev('lines()'))
+rt = world(); ev, ex = rt.eval, rt.execute
+ex('PEOPLE.pet = "yourpet"; NOW = 105; debuff("Rot", 30, nil); petdebuff("Rot", 30, nil); NOW = 110; fightEnds(100, 2)')
+check('8n the same debuff on you and on your pet: ONE sighting, not the two that make it kept', ev('waits(2)') == 'Rot=1' and ev('has(2)') == ''
+      and ev('said("seen once after a lone kill: waits for a second time")') == 1 and ev('#MinimalUIDB.dbseen') == 1, (ev('waits(2)'), ev('has(2)'), ev('notes()')))
+ex('ON = {}; ONPET = {}; NOW = 205; petdebuff("Rot", 30, nil); NOW = 210; fightEnds(200, 2)')
+check('8o ... a second fight, on the pet alone: kept', ev('has(2)') == 'Rot' and ev('guessed(2)') == 'Rot')
+rt = world(); ev, ex = rt.eval, rt.execute
+ex('NOW = 105; petdebuff("Ghost", 30, nil); NOW = 110; fightEnds(100, 2)')
+check('8p no pet out: nothing of a pet\x27s is read', ev('waits(2)') == '' and ev('MinimalUIDB.dbseen') is None and ev('notes()') == '', ev('notes()'))
+ex('PEOPLE.pet = "yourpet"; ONPET = {}; for i = 1, 20 do NOW = 100 + i * 100; ON = {}; debuff("d" .. i, 0, nil); fightEnds(NOW - 5, 2) end')
+check('8q the record keeps the last sixteen', ev('#MinimalUIDB.dbseen') == 16 and ev('MinimalUIDB.dbseen[16]').startswith('d20,') and ev('MinimalUIDB.dbseen[1]').startswith('d5,'), ev('lines()'))
+ex('MinimalUIDB = nil; ON = {}; NOW = 5000; debuff("x", 30, nil); fightEnds(4990, 2)')
+check('8r no saved table yet: no fault', True)
 
 print('%d checks, %d failed' % (checks, len(fails)))
 sys.exit(1 if fails else 0)

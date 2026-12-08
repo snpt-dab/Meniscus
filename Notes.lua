@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [893] = {
+        "Combat numbers: a pet's plain bites now carry the paw, as its Claw already did. They were drawn as your own hits, with the sword.",
+        "Bestiary: a debuff left on your pet after a fight is learned like one left on you, so a creature your pet fights for you still gets its disease or poison on its page.",
+    },
     [892] = {
         "Beast Training: the picked skill's highlight now fills its card exactly, rounded corners and all, and the bar at its left follows the card's rounded edge. It was a square patch and a square strip laid over a rounded card.",
     },
