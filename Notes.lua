@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [883] = {
+        "Bestiary: lines a creature says to each class (\"Time to die, Paladin.\" / \"... Shaman.\") are now kept and shown as one line, as lines by race already were meant to be. A line where the game writes some other name for you in a race's place is folded in with them.",
+        "Bestiary: someone you can only talk to no longer has a Health row.",
+        "Bestiary: \"Where\" and \"Found in\" are one section for anyone with a place on file. Each place says its zone after its name; a zone with no place is a line under them.",
+    },
     [882] = {
         "Hunter: on the pet tab, a pet that eats many kinds of food now lists them over as many lines as it takes, with \"Eats\" kept in front of the first.",
         "In the character window's lists, a short label beside a value too long for its row keeps its place; the value is the one cut short.",

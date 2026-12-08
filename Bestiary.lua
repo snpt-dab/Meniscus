@@ -1492,13 +1492,61 @@ function QT.Known()
         end
     end
     add(classes, (call(UnitClass, "player")))
-    for _, t in ipairs({ _G.LOCALIZED_CLASS_NAMES_MALE, _G.LOCALIZED_CLASS_NAMES_FEMALE }) do
+    -- (0.1.883. Seen: "Time to die, Paladin." and "Time to die, Shaman."
+    -- kept as two lines. READ in the game's Blizzard_FrameXMLBase.toc: the
+    -- file that makes LOCALIZED_CLASS_NAMES_MALE / _FEMALE is loaded for the
+    -- mainline game type only, so on this one both are nil and the only
+    -- class known was your own. The game's own maker of those tables,
+    -- LocalizedClassList, is asked here, and the classes by number.)
+    local lists = { _G.LOCALIZED_CLASS_NAMES_MALE, _G.LOCALIZED_CLASS_NAMES_FEMALE }
+    if type(_G.LocalizedClassList) == "function" then
+        lists[#lists + 1] = call(_G.LocalizedClassList, false) or false
+        lists[#lists + 1] = call(_G.LocalizedClassList, true) or false
+    end
+    for i = 1, 4 do
+        local t = lists[i]
         if type(t) == "table" then for _, w in pairs(t) do add(classes, w) end end
+    end
+    if C_CreatureInfo and C_CreatureInfo.GetClassInfo then
+        for i = 1, 40 do
+            local info = call(C_CreatureInfo.GetClassInfo, i)
+            if type(info) == "table" then add(classes, info.className) end
+        end
     end
     table.sort(races, longer)
     table.sort(classes, longer)
-    QT.words = { races = races, classes = classes }
+    QT.words = { races = races, classes = classes, kind = {} }
+    for _, n in ipairs(classes) do QT.words.kind[n] = "$C" end
+    for _, n in ipairs(races) do QT.words.kind[n] = "$R" end
+    if MinimalUIDB then
+        local d = type(MinimalUIDB.quotemerge) == "table" and MinimalUIDB.quotemerge or {}
+        MinimalUIDB.quotemerge = d
+        d.known = #races .. " races and " .. #classes .. " classes known by name"
+    end
     return QT.words
+end
+-- What the game wrote where the listener's race or class stands, when it
+-- is no name the game gives for one. On file: an ogre's "Me smash High
+-- Order Skyborne!" beside "Me smash Dwarf!". A name: one to four words of
+-- letters, each beginning with a capital.
+QT.NAME_WORDS, QT.NAME_LEN = 4, 40
+function QT.NameLike(s)
+    if not str(s) or #s > QT.NAME_LEN then return false end
+    local n = 0
+    for w in s:gmatch("%S+") do
+        n = n + 1
+        if n > QT.NAME_WORDS or not w:find("^%u[%a'%-]*$") then return false end
+    end
+    return n > 0 and not s:find("^%s") and not s:find("%s$") and not s:find("%s%s")
+end
+local function quoteNote(what)
+    if not MinimalUIDB then return end
+    local d = type(MinimalUIDB.quotemerge) == "table" and MinimalUIDB.quotemerge or {}
+    MinimalUIDB.quotemerge = d
+    d.loose = type(d.loose) == "table" and d.loose or {}
+    for _, w in ipairs(d.loose) do if w == what then return end end
+    d.loose[#d.loose + 1] = what
+    while #d.loose > 12 do table.remove(d.loose, 1) end
 end
 -- A line taken apart: the words between, and each place where a race, a
 -- class or a paired word stands (what stands there, and its mark).
@@ -1557,10 +1605,44 @@ local function scan(text)
 end
 -- Two lines that are one line said to two listeners: that line, with a
 -- mark at each place where they differ. Nil when they are not.
+-- The second way (0.1.883): one of the two has a race or a class (or the
+-- mark of one) at a place where the other, the same line before and after
+-- it, has some other NAME. The game's word for a listener's race is not
+-- always a name it gives for a race, so the one known name is the evidence
+-- and the other is taken for the same thing. `x` is the scanned line with
+-- the known name, `other` the other line whole. Returns the line and what
+-- the unknown name was.
+local function loose(text, x, other)
+    local at = 1
+    for i = 1, #x.spans do
+        local from = at + #x.lits[i]
+        local to = from + #x.spans[i] - 1
+        at = to + 1
+        local mark = x.marks[i]
+        if mark == "$R" or mark == "$C" then
+            local pre, post = text:sub(1, from - 1), text:sub(to + 1)
+            if #other > #pre + #post and other:sub(1, #pre) == pre and (post == "" or other:sub(-#post) == post) then
+                local mid = other:sub(#pre + 1, #other - #post)
+                -- (a race where the other has a class is two lines, not
+                -- one; a known name of the same kind there is the first
+                -- way's business, and a mark is no name)
+                if QT.Known().kind[mid] == nil and QT.NameLike(mid) then
+                    return pre .. mark .. post, mid
+                end
+            end
+        end
+    end
+end
 function QT.Merge(a, b)
     if a == b or not (str(a) and str(b)) then return nil end
     local x, y = scan(a), scan(b)
-    if x.canon ~= y.canon or #x.spans == 0 then return nil end
+    if x.canon ~= y.canon then
+        local m, word = loose(a, x, b)
+        if not m then m, word = loose(b, y, a) end
+        if m then quoteNote("\"" .. word .. "\" taken for the listener in: " .. m) end
+        return m
+    end
+    if #x.spans == 0 then return nil end
     local out = {}
     for i = 1, #x.spans do
         out[#out + 1] = x.lits[i]
@@ -1571,7 +1653,7 @@ function QT.Merge(a, b)
 end
 -- A creature's lines with those folded together (a new list; the lines
 -- on file are not touched: a page may be a view over several records).
-function QT.Fold(lines)
+local function foldOnce(lines)
     local out = {}
     for _, line in ipairs(lines) do
         local done = false
@@ -1588,6 +1670,18 @@ function QT.Fold(lines)
             end
         end
         if not done then out[#out + 1] = line end
+    end
+    return out
+end
+-- (Until nothing more folds: a line that got its mark from a later one may
+-- be what an earlier, unknown name now folds into. Twelve lines at most.)
+function QT.Fold(lines)
+    local out = foldOnce(lines)
+    for _ = 1, 4 do
+        local n = #out
+        if n < 2 then break end
+        out = foldOnce(out)
+        if #out == n then break end
     end
     return out
 end
@@ -2342,7 +2436,11 @@ function B.Rows(rows, id, full)
         if leveled then by[0] = nil end -- (a sample whose level is not known: only when there is nothing else)
         for l in pairs(by) do lv[#lv + 1] = l end
         table.sort(lv)
-        if #lv == 0 then
+        if #lv == 0 and r.np then
+            -- (0.1.883, the player: "if Health is not discoverable, let's
+            -- remove it from NPCs". One never seen attackable is never
+            -- killed, and health is only learned from a kill: no row.)
+        elseif #lv == 0 then
             rows[#rows + 1] = { kind = "stat", label = "Health", value = "not learned yet", color = T.textDim,
                 tooltip = function(tip)
                     tip:SetText("Health", 1, 1, 1)
@@ -2394,13 +2492,22 @@ function B.Rows(rows, id, full)
     -- Where it stands and what it sells (0.1.875): of one you have talked
     -- to. A place is a row to click: the map's pin goes there and the map
     -- opens; again, and the pin is taken away. Newest place first.
+    -- (0.1.883, the player: "Found In and Where seem redundant". A place
+    -- now says its zone after its name, and the zones a place has named
+    -- are not listed again; a zone with no place on file is a line at the
+    -- end of "Where". "Found in" stays for what has no place at all.)
+    local placed
     if type(r.at) == "table" and #r.at > 0 then
+        placed = {}
         head(rows, "Where", "micro_pointer.tga")
         for i = #r.at, 1, -1 do
             local p = r.at[i]
             local label, xy, map = NPC.PlaceWords(p)
             local on = NPC.IsPinned(p)
-            rows[#rows + 1] = { kind = "stat", label = label, labelColor = on and T.accent or T.text,
+            placed[label] = true
+            if map then placed[map] = true end
+            local shown = (map and map ~= label) and (label .. "   |cff9a9aa5" .. map .. "|r") or label
+            rows[#rows + 1] = { kind = "stat", label = shown, labelColor = on and T.accent or T.text,
                 value = on and (xy .. "   pinned") or xy, color = T.textDim,
                 onClick = function() NPC.Pin(p, r.n); B:Refresh() end,
                 tooltip = function(tip)
@@ -2413,6 +2520,14 @@ function B.Rows(rows, id, full)
                         0.6, 0.6, 0.65, true)
                     tip:AddLine("Kept from where you stood when you talked to it.", 0.6, 0.6, 0.65, true)
                 end }
+        end
+        if full and r.z then
+            local zs = {}
+            for z in pairs(r.z) do if not placed[z] then zs[#zs + 1] = z end end
+            table.sort(zs)
+            for _, z in ipairs(zs) do
+                rows[#rows + 1] = { kind = "stat", label = z, labelColor = T.text, value = r.z[z] ~= true and "dungeon" or "", color = T.textDim }
+            end
         end
     end
     local sells = NPC.Sells(r)
@@ -2601,7 +2716,7 @@ function B.Rows(rows, id, full)
                 end }
         end
     end
-    if full and r.z and next(r.z) then
+    if full and not placed and r.z and next(r.z) then
         head(rows, "Found in", "micro_journal.tga")
         local zs = {}
         for z in pairs(r.z) do zs[#zs + 1] = z end

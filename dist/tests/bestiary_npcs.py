@@ -98,7 +98,7 @@ C_Map = {
         if SPOT.none then return nil end
         return { GetXY = function() return SPOT.x, SPOT.y end }
     end,
-    GetMapInfo = function(m) return MAPS[m] and { name = MAPS[m] } or nil end,
+    GetMapInfo = function(m) if NOMAP then return nil end return MAPS[m] and { name = MAPS[m] } or nil end,
     CanSetUserWaypointOnMap = function(m) return not NOPIN[m] end,
     SetUserWaypoint = function(pt) if PINFAIL then error("refused") end PIN = pt end,
     HasUserWaypoint = function() return PIN ~= nil end,
@@ -144,6 +144,7 @@ N = B.NPC
 CHANGES = 0
 B.OnChange(function() CHANGES = CHANGES + 1 end)
 function rec(id) return MinimalUIDB.bestiary[id] end
+function zones(id) local t = {} for z in pairs(rec(id).z or {}) do t[#t + 1] = z end return table.concat(t, ";") end
 function talk(who, event, a1, unit)
     NPCS = { [unit or "npc"] = PEOPLE[who] }
     run(2)   -- (past the "same opening said twice" second)
@@ -429,8 +430,37 @@ ex('for id in pairs(MinimalUIDB.bestiary) do N.open[id] = nil end')
 p = ev('page(50)')
 check('5g no kills row for one you only talk to', 'Kills=' not in p and 'H:About' in p, p)
 check('5h a creature that sells still has its kills', 'Kills=1' in ev('page(2)'), ev('page(2)'))
-check('5i where: newest first, subzone and spot', 'H:Where;Goldshire=43.2, 65.4;Old Town=46.0, 65.4;Old Town=43.2, 68.0' in p, p)
-check('5j where comes before the zones', p.index('H:Where') < p.index('H:Found in'), p)
+DIM = '   |cff9a9aa5%s|r'
+check('5i where: newest first, subzone with its zone after it (dim), and the spot',
+      'H:Where;Goldshire' + DIM % 'Elwynn Forest' + '=43.2, 65.4;Old Town' + DIM % 'Stormwind City' + '=46.0, 65.4;Old Town' + DIM % 'Stormwind City' + '=43.2, 68.0' in p, p)
+# (0.1.883, the player: "Found In and Where seem redundant")
+check('5j a zone a place has named is not listed again: no "Found in"', 'H:Found in' not in p and ev('zones(50)') == 'Stormwind City' and p.count('Stormwind City') == 2,
+      (p, ev('zones(50)')))
+ex('for _, z in ipairs({ "Far Away", "Zed", "Mid", "Able", "Quill", "Bay" }) do rec(50).z[z] = true end; rec(50).z["Deep Place"] = "d"')
+p2 = ev('page(50)')
+check('5j1 a zone with no place on file: a line at the end of "Where", a dungeon said so',
+      p2.endswith('=43.2, 68.0;Able=;Bay=;Deep Place=dungeon;Far Away=;Mid=;Quill=;Zed=') and 'H:Found in' not in p2, p2)
+ex('for _, z in ipairs({ "Far Away", "Zed", "Mid", "Able", "Quill", "Bay", "Deep Place" }) do rec(50).z[z] = nil end')
+ex('KEEPAT = rec(50).at[1]; KEEPS = KEEPAT.s; KEEPAT.s = nil')
+check('5j2 a place with no subzone: the zone alone, once', ('Elwynn Forest=43.2, 65.4' in ev('page(50)') or 'Stormwind City=4' in ev('page(50)'))
+      and ev('page(50)').count('|cff9a9aa5') == 2, ev('page(50)'))
+ex('KEEPAT.s = KEEPS')
+ex('NOMAP = true')
+p3 = ev('page(50)')
+check('5j3 a map the game will not name: the subzone alone, and the zones listed under the places (nothing lost)',
+      'H:Where;Goldshire=43.2, 65.4;' in p3 and p3.endswith(';Old Town=43.2, 68.0;Stormwind City=') and 'H:Found in' not in p3, p3)
+ex('NOMAP = nil')
+check('5j4 one with no place on file keeps "Found in"', 'H:Found in;Elwynn=' in ev('page(1)') and 'H:Where' not in ev('page(1)'), ev('page(1)'))
+check('5j4b a creature with a place in one zone, met in another too: both under "Where", the other zone after the place',
+      'H:Where;Trade District' + DIM % 'Stormwind City' + '=43.2, 65.4;Elwynn=;H:Sells' in ev('page(2)') and 'H:Found in' not in ev('page(2)'), ev('page(2)'))
+# (0.1.883: "if Health is not discoverable, let's remove it from NPCs")
+check('5j5 one you only talk to has no Health row', 'Health=' not in p, p)
+check('5j6 one that can be attacked still has it, learned or not', 'Health=not learned yet' in ev('page(2)') or 'Health=~' in ev('page(2)') or 'Health=' in ev('page(2)'), ev('page(2)'))
+ex('rec(50).he = { [30] = 1200 }; rec(50).hn = { [30] = 1 }')
+check('5j7 a figure on file is shown whoever it is', 'Health=~1200' in ev('page(50)').replace(',', ''), ev('page(50)'))
+ex('rec(50).he = nil; rec(50).hn = nil; rec(50).np = nil')
+check('5j8 seen attackable since (no longer only talked to): the row is back', 'Health=not learned yet' in ev('page(50)'), ev('page(50)'))
+ex('rec(50).np = true')
 t = ev('tipOf(row(50, "Goldshire"))')
 check("5k a place's tooltip: the map, the spot, what a click does", t.startswith('Goldshire|Elwynn Forest|43.2, 65.4|') and 'Click to pin this place' in t
       and 'takes the place of a map pin of your own' in t, t)
@@ -448,7 +478,7 @@ ex('row(50, "Goldshire").onClick(); PIN = nil')
 check('5r a pin taken away on the map itself is no longer said to be there', ev('page(50)').count('pinned') == 0, ev('page(50)'))
 ex('row(50, "Goldshire").onClick()')
 check('5s and the next click sets it again', ev('PIN ~= nil') and ev('page(50)').count('pinned') == 1)
-ex('local rows = B.Rows({}, 50, true); for _, r in ipairs(rows) do if r.label == "Old Town" and r.value == "46.0, 65.4" then r.onClick() end end')
+ex('local rows = B.Rows({}, 50, true); for _, r in ipairs(rows) do if tostring(r.label):find("Old Town", 1, true) and r.value == "46.0, 65.4" then r.onClick() end end')
 check('5t a click on another place moves the pin there', ev('PIN.uiMapID') == 84 and abs(ev('PIN.x') - 0.46) < 1e-9 and ev('page(50)').count('pinned') == 1
       and ev('row(50, "Goldshire").value') == '43.2, 65.4', ev('page(50)'))
 ex('PIN, MAPOPEN, FIGHT, PRINTS = nil, nil, true, {}; row(50, "Goldshire").onClick(); FIGHT = false')

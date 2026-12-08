@@ -44,7 +44,14 @@ function UnitSex() return SEX end
 function UnitName() return ME end
 RACES = { "Human", "Orc", "Dwarf", "Night Elf", "Undead", "Tauren", "Gnome", "Troll", "High Elf", "Dark Iron Dwarf" }
 C_CreatureInfo = { GetRaceInfo = function(i) return RACES[i] and { raceName = RACES[i] } or nil end }
-LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Warrior", HUNTER = "Hunter", PALADIN = "Paladin", MAGE = "Mage", PRIEST = "Priest" }
+-- (0.1.883. THIS game type does not load the file that makes
+-- LOCALIZED_CLASS_NAMES_MALE: Blizzard_FrameXMLBase.toc, "Constants.lua
+-- [AllowLoadGameType mainline]". The stand-in had the table, so the test
+-- passed while in game no class but your own was known. What the game has:
+-- the maker of that table, and the classes by number.)
+CLASSLIST = { WARRIOR = "Warrior", HUNTER = "Hunter", PALADIN = "Paladin", MAGE = "Mage", PRIEST = "Priest" }
+function LocalizedClassList(female) return CLASSLIST end
+MinimalUIDB = {}
 '''
 
 # ── 1. one line said to many ────────────────────────────────────────────
@@ -144,16 +151,61 @@ if have:
     check('1K your own name is kept as $N, as before', ev('BOOK[7].q[4].t') == '$N will die, Dwarf!', ev('BOOK[7].q[4].t'))
     rt.execute('HEAR("say", "Hmm.", "Nobody")')
     check('1L a speaker not in the book: nothing', ev('#BOOK[7].q') == 4)
-    check('1M races and classes are asked of the game', 'C_CreatureInfo.GetRaceInfo' in BLOCK and 'LOCALIZED_CLASS_NAMES_MALE' in BLOCK)
-    w = ev('QT.Known()')
-    check('1N your own race is known where the game lists none', True)
+    check('1M races and classes are asked of the game', 'C_CreatureInfo.GetRaceInfo' in BLOCK and 'LocalizedClassList' in BLOCK and 'GetClassInfo' in BLOCK)
+    check('1N what is known is on record', ev('MinimalUIDB.quotemerge.known') == '10 races and 5 classes known by name', ev('MinimalUIDB.quotemerge.known'))
+    # (0.1.883) the lines found on file, not merged in game
+    check('1N1 the report: a class, on a game without the tables of class names', merge('Time to die, Paladin.', 'Time to die, Hunter.') == 'Time to die, $C.'
+          and merge('Me no run from Paladin like you!', 'Me no run from Warrior like you!') == 'Me no run from $C like you!', merge('Time to die, Paladin.', 'Time to die, Hunter.'))
+    HOS, DW = 'Raaar!!! Me smash High Order Skyborne!', 'Raaar!!! Me smash Dwarf!'
+    check('1N2 the report: the game\x27s own word for a listener, no race it names, beside a race', merge(HOS, DW) == 'Raaar!!! Me smash $R!', merge(HOS, DW))
+    check('1N3 ... the other way round, and against the mark', merge(DW, HOS) == 'Raaar!!! Me smash $R!' and merge('Raaar!!! Me smash $R!', HOS) == 'Raaar!!! Me smash $R!'
+          and merge(HOS, 'Raaar!!! Me smash $R!') == 'Raaar!!! Me smash $R!')
+    check('1N4 ... beside a class', merge('Die, Sky Knight!', 'Die, Hunter!') == 'Die, $C!' and merge('Die, $C!', 'Die, Sky Knight!') == 'Die, $C!')
+    check('1N5 two such words and no known one: two lines (no evidence)', merge(HOS, 'Raaar!!! Me smash Moon Folk!') is None)
+    check('1N6 not a name: small letters, five words, a figure, too long, nothing', merge('Me smash Dwarf!', 'Me smash you all!') is None
+          and merge('Me smash Dwarf!', 'Me smash One Two Three Four Five!') is None and merge('Me smash Dwarf!', 'Me smash R2 Unit!') is None
+          and merge('Me smash Dwarf!', 'Me smash ' + 'A' * 41 + '!') is None and merge('Me smash Dwarf!', 'Me smash !') is None)
+    check('1N7 ... four words, an apostrophe, a hyphen: names', merge('Me smash Dwarf!', 'Me smash One Two Three Four!') == 'Me smash $R!'
+          and merge('Me smash Dwarf!', "Me smash Zan'dal Half-Elf!") == 'Me smash $R!')
+    check('1N8 the line before and after must be the same to the letter', merge('Me smash Dwarf!', 'Me crush High Order!') is None
+          and merge('Me smash Dwarf!', 'Me smash High Order?') is None and merge('Me smash Dwarf now!', 'Me smash High Order!') is None)
+    check('1N9 a race where the other has a class is still two lines', merge('Me smash Dwarf!', 'Me smash Hunter!') is None and merge('Me smash $R!', 'Me smash Hunter!') is None
+          and merge('Me smash $C!', 'Me smash Dwarf!') is None)
+    check('1N10 a paired word is not a place for a name', merge('Well, lad.', 'Well, Stranger.') is None)
+    check('1N11 a line with a race AND a class, the race unknown in one', merge('A Dwarf Hunter!', 'A Sky Elf Hunter!') == 'A $R Hunter!', merge('A Dwarf Hunter!', 'A Sky Elf Hunter!'))
+    check('1N11b ... the class unknown in one: the second place, the race left as it is', merge('A Dwarf Hunter!', 'A Dwarf Sky Knight!') == 'A Dwarf $C!'
+          and merge('A Dwarf Sky Knight!', 'A Dwarf Hunter!') == 'A Dwarf $C!' and merge('Go, Dwarf, you Mage of a Troll.', 'Go, Dwarf, you Mage of a Sky Elf.') == 'Go, Dwarf, you Mage of a $R.',
+          merge('A Dwarf Hunter!', 'A Dwarf Sky Knight!'))
+    check('1N12 name-like, by itself', ev('QT.NameLike("High Order Skyborne")') is True and ev('QT.NameLike("you")') is False and ev('QT.NameLike("")') is False
+          and ev('QT.NameLike(" Dwarf")') is False and ev('QT.NameLike("Dwarf ")') is False and ev('QT.NameLike("Sky  Elf")') is False and ev('QT.NameLike(nil)') is False)
+    rec = ev('table.concat(MinimalUIDB.quotemerge.loose, " || ")')
+    check('1N13 each such taking is on record, once', rec.count('"High Order Skyborne" taken for the listener in: Raaar!!! Me smash $R!') == 1 and '"Sky Knight"' in rec
+          and '$R" taken' not in rec, rec)
+    rt.execute('for i = 1, 30 do QT.Merge("Go, Dwarf.", "Go, Name" .. string.rep("x", i) .. ".") end')
+    check('1N14 ... the last twelve', ev('#MinimalUIDB.quotemerge.loose') == 12 and 'Name' + 'x' * 30 in ev('MinimalUIDB.quotemerge.loose[12]'))
+    rt.execute('''L4 = { { t = "Me smash High Order Skyborne!", k = "yell" }, { t = "Me smash Moon Folk!", k = "yell" }, { t = "Hm.", k = "say" }, { t = "Me smash Dwarf!", k = "yell" } }''')
+    check('1N15 folded: the known race comes last, and both unknown words still fold into it', ev('fold(L4)') == 'yell:Me smash $R! | say:Hm.', ev('fold(L4)'))
+    check('1N16 ... the lines on file not touched', ev('L4[1].t') == 'Me smash High Order Skyborne!' and ev('#L4') == 4)
+    rt.execute('BOOK[7].q = nil; HEAR("yell", "Me smash Dwarf!", "Ogre"); C0 = CHANGED; HEAR("yell", "Me smash High Order Skyborne!", "Ogre")')
+    check('1N17 heard: the line on file takes the mark, no second line', ev('#BOOK[7].q') == 1 and ev('BOOK[7].q[1].t') == 'Me smash $R!' and ev('CHANGED - C0') == 1, ev('BOOK[7].q[1].t'))
+    for what, setup, n in (('only the classes by number', 'LocalizedClassList = nil; C_CreatureInfo.GetClassInfo = function(i) local t = { "Paladin", "Shaman" } return t[i] and { className = t[i] } or nil end', 3),
+                           ('the tables of the other game types', 'LocalizedClassList = nil; LOCALIZED_CLASS_NAMES_FEMALE = { PALADIN = "Paladin", SHAMAN = "Shaman" }', 3),
+                           ('a maker that raises, the classes by number', 'LocalizedClassList = function() error("no") end; C_CreatureInfo.GetClassInfo = function(i) local t = { "Paladin", "Shaman" } return t[i] and { className = t[i] } or nil end', 3)):
+        r3 = L.LuaRuntime(unpack_returned_tuples=True)
+        r3.execute(GAME)
+        r3.execute(setup + '; BOOK = {}; CHANGED = 0; function secret() return false end')
+        r3.eval('function(src) local f, e = loadstring(src, "quotes"); if not f then error(e) end; return f end')(HEAD + BLOCK + '\n_G.QT = B.Quotes\n')()
+        check('1N18 classes from ' + what, r3.eval('QT.Merge("Time to die, Paladin.", "Time to die, Shaman.")') == 'Time to die, $C.'
+              and r3.eval('MinimalUIDB.quotemerge.known') == '10 races and %d classes known by name' % n, r3.eval('MinimalUIDB.quotemerge.known'))
     rt2 = L.LuaRuntime(unpack_returned_tuples=True)
     rt2.execute(GAME)
-    rt2.execute('C_CreatureInfo = nil; LOCALIZED_CLASS_NAMES_MALE = nil; RACE = "Worgen"; BOOK = {}; CHANGED = 0; function secret() return false end')
+    rt2.execute('C_CreatureInfo = nil; LocalizedClassList = nil; RACE = "Worgen"; BOOK = {}; CHANGED = 0; function secret() return false end')
     load2 = rt2.eval('function(src) local f, e = loadstring(src, "quotes"); if not f then error(e) end; return f end')
     load2(HEAD + BLOCK + '\n_G.QT = B.Quotes\n')()
     check('1O a game that lists no races: yours alone is a race', rt2.eval('QT.Merge("Die, Worgen!", "Die, $R!")') == 'Die, $R!'
           and rt2.eval('QT.Merge("Die, Dwarf!", "Die, Orc!")') is None)
+    check('1O2 ... and no classes: yours alone is a class (the game as it was read before 0.1.883)', rt2.eval('QT.Merge("Die, Paladin!", "Die, Shaman!")') is None
+          and rt2.eval('QT.Merge("Die, Mage!", "Die, Shaman!")') == 'Die, $C!' and rt2.eval('MinimalUIDB.quotemerge.known') == '1 races and 1 classes known by name')
 
 # ── 2 to 4. a page's rows ───────────────────────────────────────────────
 rt = L.LuaRuntime(unpack_returned_tuples=True)
@@ -270,6 +322,23 @@ says = ev('section(1, "Says")') or ''
 check('4a the report: the two race lines are one, shown with your race',
       says == '"Raaar!!! Me smash Gnome!"; "I\'ll crush you!"', says)
 check('4b the lines on file are as they were', ev('#MinimalUIDB.bestiary[1].q') == 3 and ev('MinimalUIDB.bestiary[1].q[1].t') == 'Raaar!!! Me smash High Elf!')
+# (0.1.883, the player: "i also want to make sure that this doesn't override our behavior for things like poisons you")
+rt.execute('''
+local q = MinimalUIDB.bestiary[1].q
+q[#q + 1] = { t = "%s attempts to run away in fear!", k = "emote" }
+q[#q + 1] = { t = "%s becomes enraged at the Dwarf!", k = "emote" }
+q[#q + 1] = { t = "%s becomes enraged at the Sky Folk!", k = "emote" }
+q[#q + 1] = { t = "%s spits at the Dwarf.", k = "emote" }
+q[#q + 1] = { t = "%s spits at the Sky Folk.", k = "emote" }
+''')
+marks = ev('strip(1)')
+check('4b2 the marks of what it does are all still there beside the Abilities rows and the folded lines',
+      all(w in marks for w in ('Hostile', 'Elite', 'Caster', 'Stuns', 'Poison', 'Runs away in fear', 'Enrages')) and marks.count('Enrages') == 1, marks)
+says = ev('section(1, "Says")') or ''
+check('4b3 an emote that is a mark is not also a line; one that is not is a line, folded like the rest',
+      'run away' not in says and 'enraged' not in says and says.count('spits at the Gnome.') == 1 and 'Sky Folk' not in says and 'Me smash Gnome!' in says, says)
+check('4b4 the Abilities rows as they were', 'Venom=poison' in (ev('section(1, "Abilities")') or '') and 'War Stomp=stuns' in (ev('section(1, "Abilities")') or ''))
+rt.execute('local q = MinimalUIDB.bestiary[1].q for i = #q, 4, -1 do q[i] = nil end')
 check('4c the "My target" pill is gone', 'ns.Pill(top, "My target"' not in SRC and '"My target"' not in SRC.replace('(A pill "My target"', ''))
 
 print('%d checks, %d failed' % (checks, len(fails)))
