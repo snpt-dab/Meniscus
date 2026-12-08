@@ -1962,6 +1962,23 @@ local function buildNumbers()
     -- "Whose blow a swing's or a shot's line is" below.
     local W = { petCast = -99, ownCast = -99, SAME = 0.05, TOL = 0.25, STALE = 3.5 }
     NP.Whose = W
+    -- (0.1.894) How fast a unit strikes, kept from the last PLAIN reading.
+    -- Your own speed is hidden in a fight: the record of 0.1.893 has "your
+    -- speed can't be read" at seven swings of seven in melee beside the pet,
+    -- while the note taken as that very fight began reads 1.70. The speeds
+    -- were only ever asked for at a swing's line, so with your attack on
+    -- there was never a beat. Now they are also read as a fight begins and
+    -- as it ends (W.Paces, from the notes' frame below), where they are
+    -- plain, and kept for the fight.
+    function W.Pace(unit, kept)
+        local ok, v = pcall(UnitAttackSpeed, unit)
+        if ok and type(v) == "number" and not secret(v) and v > 0.3 then W[kept] = v end
+        return W[kept]
+    end
+    function W.Paces()
+        W.Pace("pet", "ps")
+        W.Pace("player", "ys")
+    end
     local function pets(unit, now)
         if NP.db.numbersPet == false then return false end
         local okE, has = pcall(UnitExists, "pet")
@@ -2066,7 +2083,10 @@ local function buildNumbers()
         meas:SetScript("OnEvent", function(_, e)
             if e == "START_AUTOREPEAT_SPELL" then ctNote("AUTOREPEAT begins")
             elseif e == "STOP_AUTOREPEAT_SPELL" then ctNote("AUTOREPEAT ends")
-            else pcall(paces, e == "PLAYER_REGEN_DISABLED" and "a fight begins" or "the fight is over") end
+            else
+                pcall(W.Paces) -- (0.1.894: kept for the fight, where they are hidden)
+                pcall(paces, e == "PLAYER_REGEN_DISABLED" and "a fight begins" or "the fight is over")
+            end
         end)
         NP.PetNotes = { note = ctNote, paces = paces }
         local pcast = CreateFrame("Frame")
@@ -2816,11 +2836,7 @@ local function buildNumbers()
         t[key] = (t[key] or 0) + 1
     end
     W.Count = whoseCount
-    local function paceOf(unit, kept)
-        local ok, v = pcall(UnitAttackSpeed, unit)
-        if ok and type(v) == "number" and not secret(v) and v > 0.3 then W[kept] = v end
-        return W[kept]
-    end
+    local paceOf = W.Pace
     -- How far `now` is from the beat a striker keeps (its last blow plus
     -- whole swings at its speed); nothing with no blow on record, or one too
     -- long ago to go by.

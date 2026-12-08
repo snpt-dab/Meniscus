@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [894] = {
+        "Combat numbers: in melee beside your pet, its plain bites now get the paw too. In 0.1.893 they got it only while you were shooting or not attacking.",
+    },
     [893] = {
         "Combat numbers: a pet's plain bites now carry the paw, as its Claw already did. They were drawn as your own hits, with the sword.",
         "Bestiary: a debuff left on your pet after a fight is learned like one left on you, so a creature your pet fights for you still gets its disease or poison on its page.",

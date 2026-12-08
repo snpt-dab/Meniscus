@@ -327,9 +327,11 @@ run(2.5)
 # R. (0.1.878) the fight recorded on 2026-12-07 (the saved record's lines 375.52 to 382.90): a hunter
 #    in melee beside the pet, attack on, the pet's swing 2.0 s and yours 1.7 s, the pet's Claw in the
 #    very instant of each "spell" line. The code of 0.1.877 drew every one of these as yours.
-MELEE = PETSET + '''
+MELEE0 = PETSET + '''
 WORLD.auto = true
 WORLD.speeds = { pet = 2.0, player = 1.7 }
+function begin() WORLD.speedsHidden = false; WORLD.combat = true; fire("PLAYER_REGEN_DISABLED"); WORLD.speedsHidden = true end
+function over() WORLD.speedsHidden = false; WORLD.combat = false; fire("PLAYER_REGEN_ENABLED") end
 function petcast(id) fire("UNIT_SPELLCAST_SUCCEEDED", "pet", "c", id or 16827) end
 function owncast(id) fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c", id or 2973) end
 function both(n, ind, act) hit("nameplate1", n, 1, ind, act); hit("target", n, 1, ind, act) end
@@ -337,6 +339,9 @@ function claw() petcast(); line("spell"); both(9) end
 T0 = nil
 function at(t) T0 = T0 or GetTime(); local d = T0 + t - GetTime(); if d > 0.004 then run(d) end end
 '''
+# (0.1.894) a fight begins as the game begins one: announced while the speeds can still be read,
+# hidden from then on
+MELEE = MELEE0 + 'begin()\n'
 REPLAY = '''
 at(0.00) line("swing")
 at(0.32) both(20)
@@ -369,7 +374,7 @@ results.append(scenario('R. the recorded fight: in melee beside the pet, attack 
 
 # S. the same fight where the game will not say how fast anyone strikes: the claws are still the
 #    pet's (that needs no speed), the swings stay yours as before
-results.append(scenario('S. the recorded fight, speeds hidden: claws the pet\'s, swings as before', MELEE + 'WORLD.speeds = nil\n' + REPLAY,
+results.append(scenario('S. the recorded fight, speeds hidden: claws the pet\'s, swings as before', MELEE0 + 'WORLD.speeds = nil\nbegin()\n' + REPLAY,
                         expect=lambda n, d: (whose(n).count('pet:spell') == 4 and not any(w.startswith('pet:swing') for w in whose(n)),
                                              str(whose(n)))))
 
@@ -545,6 +550,44 @@ counts()
 ''', expect=lambda n, d: (whose(n) == ['pet:swing'] and counted(n, "the pet's enemy: your own enemy") == 1
                           and any("pet's (its beat)" in x for x in n),
                           str(whose(n)) + ' ' + str([x for x in n if x.startswith('COUNT')]))))
+
+# X. (0.1.894) Your own speed is hidden in a fight. The record of 0.1.893: seven swings of seven
+#    "your speed can't be read (yours, as before)" in melee beside the pet, the note taken as that
+#    fight began reading 1.70. Every case above now begins its fight as the game does (begin()).
+CANT = "swing: your speed can't be read (yours, as before)"
+def tail(n):
+    return ' ' + str([x for x in n if x.startswith('COUNT')])
+# X1. a fight whose beginning is never announced plainly (a reload in a fight): no speed, as before
+results.append(scenario("X1. no plain reading at all (a reload in a fight): swings yours, and counted so",
+                        MELEE0 + COUNTS + 'WORLD.speedsHidden = true\n' + REPLAY + 'counts()\n',
+                        expect=lambda n, d: (whose(n).count('pet:spell') == 4 and not any(w.startswith('pet:swing') for w in whose(n))
+                                             and counted(n, CANT) > 0 and counted(n, "swing: the pet's, by its beat") == 0, str(whose(n)) + tail(n))))
+# X2. the speeds read as an earlier fight began are still good in one begun with everything hidden
+results.append(scenario("X2. speeds kept from an earlier fight serve a later one", MELEE + COUNTS + '''
+run(1); over(); run(20)
+WORLD.speedsHidden = true; WORLD.combat = true; fire("PLAYER_REGEN_DISABLED")
+''' + REPLAY + 'counts()\n',
+                        expect=lambda n, d: (sorted(whose(n)) == sorted(WANT_R) and counted(n, CANT) == 0, str(whose(n)) + tail(n))))
+# X3. read as a fight ENDS too (a reload in a fight, then the next fight begins hidden)
+results.append(scenario("X3. read as a fight ends: the next fight has them", MELEE0 + COUNTS + '''
+WORLD.speedsHidden = true; run(1); over(); run(20)
+WORLD.speedsHidden = true; WORLD.combat = true; fire("PLAYER_REGEN_DISABLED")
+''' + REPLAY + 'counts()\n',
+                        expect=lambda n, d: (sorted(whose(n)) == sorted(WANT_R) and counted(n, CANT) == 0, str(whose(n)) + tail(n))))
+# X4. a slower weapon taken up between fights: the new speed is the one gone by
+results.append(scenario("X4. a new speed between fights replaces the kept one", MELEE + COUNTS + '''
+run(1); over(); run(20)
+WORLD.speeds.player = 3.0
+begin()
+at(0.0) line("swing")
+at(0.3) both(20)
+at(3.0) line("swing")
+at(3.3) both(21)
+at(6.0) line("swing")
+at(6.3) both(22)
+run(2.5)
+counts()
+''', expect=lambda n, d: (whose(n) == ['you:swing', 'you:swing', 'you:swing'] and counted(n, "swing: yours, by your beat") == 2, str(whose(n)) + tail(n))))
 
 print('=' * 100)
 print('passed %d of %d' % (sum(1 for r in results if r), len(results)))

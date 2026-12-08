@@ -174,8 +174,13 @@ end
 function UnitAffectingCombat() return WORLD.combat end
 function InCombatLockdown() return WORLD.combat end
 -- (hidden unless a case says how fast each strikes: WORLD.speeds = { pet = 2, player = 1.7 })
+-- (0.1.894: and hidden IN a fight, as the game has your own: the record of
+-- 2026-12-08 reads 1.70 as a fight begins and nothing at seven swings of
+-- seven in it. WORLD.speedsHidden is set once a fight's beginning has been
+-- announced; begin() in fct_scenarios.py does both in the game's order.)
 function UnitAttackSpeed(u)
     local v = WORLD.speeds and WORLD.speeds[u]
+    if v and WORLD.speedsHidden then return SECRET(v) end
     if v then return v end
     return SECRET(2)
 end
