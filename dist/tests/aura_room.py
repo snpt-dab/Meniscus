@@ -666,6 +666,151 @@ g.auras(g.DebuffFrame, 3)
 check('a third debuff: the frame is moved at that very layout', g.DebuffFrame.sets > sets and len(g.QUEUE) == 0 or g.DebuffFrame.sets > sets, g.DebuffFrame.sets - sets)
 check('where the frames were moved is on record', g.MinimalUIDB.buffalign is not None and g.MinimalUIDB.buffalign['DebuffFrame'] is not None)
 
+# ── 10. the cure pill stands where the debuffs would (0.1.899) ────────────
+# Seen: one debuff over the orb with the pill lying across its right half.
+PILL = r'''
+function pill(l, r, t, b, sc)
+  local p = { l = l, r = r, t = t, b = b, sc = sc or 1 }
+  function p:GetEffectiveScale() return self.sc end
+  function p:GetLeft() return self.l end
+  function p:GetRight() return self.r end
+  function p:GetTop() return self.t end
+  function p:GetBottom() return self.b end
+  return p
+end
+'''
+
+
+def stood(g, nd=None):
+    if nd is not None:
+        g.auras(g.DebuffFrame, nd)
+    t = g.shownAt(g.DebuffFrame)
+    v = [t[i] for i in range(1, len(t) + 1)]
+    ic = [tuple(v[i:i + 4]) for i in range(0, len(v), 4)]
+    return ic, min(i[0] for i in ic), max(i[1] for i in ic), max(i[2] for i in ic), min(i[3] for i in ic)
+
+
+def over(p=None, dTop=True, dRight=False, nd=1):
+    lua, g2 = game(dTop=dTop, dRight=dRight)
+    lua.execute(PILL)
+    g2.A_.debuffsOut = True
+    g2.onScreen(g2.BuffFrame, 'BuffFrame'); g2.onScreen(g2.DebuffFrame, 'DebuffFrame')
+    g2.auras(g2.BuffFrame, 12); g2.auras(g2.DebuffFrame, nd)
+    if p is not None:
+        g2.MeniscusQuickCure = g2.pill(*p)
+    g2.seatRoom(g2.BuffFrame, 100, 267, 172, None)
+    g2.seatOver(g2.DebuffFrame, CX, LINE)
+    return lua, g2
+
+
+# the picture: the pill's left end 6.5 right of the orb's middle, level with the first row
+SEEN = (CX + 6.5, CX + 176.5, LINE + 24, LINE + 2)   # left, right, top, bottom
+lua, g = over(None)
+ic, L_, R_, T_, B_ = stood(g)
+check('pill: with no cure pill the debuffs stand on the orb\'s middle as before', abs((L_ + R_) / 2 - CX) < 0.5 and abs(B_ - LINE) < 0.5, (L_, R_))
+check('... and the record says there is none', 'no cure pill' in str(g.MinimalUIDB.debuffpill), g.MinimalUIDB.debuffpill)
+check('pill: the report, as 0.1.862 stood it: the one debuff\'s right half lies under the pill', R_ > SEEN[0] and L_ < SEEN[0], (L_, R_, SEEN[0]))
+bad, lines, rows, under = [], [], [], []
+for dTop in (False, True):
+    for dRight in (False, True):
+        lua, g = over(SEEN, dTop, dRight)
+        for nd in list(range(1, 17)) + [3, 1]:
+            ic, L_, R_, T_, B_ = stood(g, nd)
+            if abs(R_ - (SEEN[0] - 4)) > 0.5 or len(ic) != nd:
+                bad.append((dTop, dRight, nd, round(R_, 2)))
+            if abs(B_ - LINE) > 0.5:
+                lines.append((dTop, dRight, nd, round(B_, 2)))
+            if len(set(round(i[2], 1) for i in ic)) != -(-nd // 6):
+                rows.append((dTop, dRight, nd))
+            for i in ic:
+                if min(i[1], SEEN[1]) - max(i[0], SEEN[0]) > 0.01 and min(i[2], SEEN[2]) - max(i[3], SEEN[3]) > 0.01:
+                    under.append((dTop, dRight, nd))
+check('pill: the block ends four short of the pill\'s left end, 1 to 16 debuffs, every way of filling', not bad, bad[:5])
+check('... its foot still on the line over the orb', not lines, lines[:5])
+check('... still six to a row', not rows, rows[:5])
+check('... and no icon under the pill', not under, under[:5])
+check('... on record, with the version', str(g.MinimalUIDB.debuffpill) == '0.1.test: the debuffs end short of the cure pill, to its left', g.MinimalUIDB.debuffpill)
+
+# a pill that is not in the way leaves the middle alone
+for what, p, nd, want in (
+        ('above the one row', (CX + 6.5, CX + 176.5, LINE + 60, LINE + 38), 1, 'mid'),
+        ('above the one row, level with the second', (CX + 6.5, CX + 176.5, LINE + 60, LINE + 38), 7, 'left'),
+        ('under the line', (CX + 6.5, CX + 176.5, LINE - 6, LINE - 28), 6, 'mid'),
+        ('well to the right of one debuff', (CX + 60, CX + 230, LINE + 24, LINE + 2), 1, 'mid'),
+        ('well to the right of one, reached by six', (CX + 60, CX + 230, LINE + 24, LINE + 2), 6, 'left'),
+        ('just clear: its left end four past the icon\'s right', (CX + 18, CX + 188, LINE + 24, LINE + 2), 1, 'mid'),
+        ('a hair nearer than that', (CX + 17, CX + 187, LINE + 24, LINE + 2), 1, 'left'),
+        ('just clear above: its foot four over the icon\'s top', (CX + 6.5, CX + 176.5, LINE + 54, LINE + 32), 1, 'mid'),
+        ('a hair lower than that', (CX + 6.5, CX + 176.5, LINE + 53, LINE + 31), 1, 'left'),
+        ('on the orb\'s other side', (CX - 176.5, CX - 6.5, LINE + 24, LINE + 2), 1, 'right'),
+        ('on the other side, reached by six', (CX - 230, CX - 60, LINE + 24, LINE + 2), 6, 'right'),
+        ('on the other side, clear of one', (CX - 230, CX - 60, LINE + 24, LINE + 2), 1, 'mid')):
+    lua, g = over(p, nd=nd)
+    ic, L_, R_, T_, B_ = stood(g)
+    got = 'mid' if abs((L_ + R_) / 2 - CX) < 0.5 else ('left' if abs(R_ - (p[0] - 4)) < 0.5 else ('right' if abs(L_ - (p[1] + 4)) < 0.5 else '?'))
+    check('pill %s: %s' % (what, {'mid': 'the middle is kept', 'left': 'the block ends short of it', 'right': 'the block begins past it'}[want]),
+          got == want and abs(B_ - LINE) < 0.5 and len(ic) == nd, (got, round(L_, 1), round(R_, 1)))
+    rec = str(g.MinimalUIDB.debuffpill)
+    check('... and the record says so', {'mid': 'stands clear', 'left': 'to its left', 'right': 'to its right'}[want] in rec, rec)
+lua, g = over((CX + 60, CX + 230, LINE + 24, LINE + 2))
+check('... a pill standing clear is on record as that', 'stands clear' in str(g.MinimalUIDB.debuffpill), g.MinimalUIDB.debuffpill)
+lua, g = over((CX - 176.5, CX - 6.5, LINE + 24, LINE + 2))
+check('... one on the other side too', 'begin past the cure pill, to its right' in str(g.MinimalUIDB.debuffpill), g.MinimalUIDB.debuffpill)
+
+# a pill in units of its own
+lua, g = over(((CX + 6.5) * 2, (CX + 176.5) * 2, (LINE + 24) * 2, (LINE + 2) * 2, 0.5))
+ic, L_, R_, T_, B_ = stood(g)
+check('pill: one drawn at half scale is read in the screen\'s units', abs(R_ - (SEEN[0] - 4)) < 0.5, R_)
+
+# a pill whose place can't be read
+for what, edit in (('its left edge is not told', 'MeniscusQuickCure.l = nil'), ('its top is hidden', 'MeniscusQuickCure.t = SECRET'),
+                   ('its scale is hidden', 'MeniscusQuickCure.sc = SECRET'), ('asking it raises', 'MeniscusQuickCure.GetRight = function() error("no") end')):
+    lua, g = over(SEEN)
+    lua.execute(edit)
+    g.auras(g.DebuffFrame, 2)
+    ic, L_, R_, T_, B_ = stood(g)
+    check('pill, %s: the debuffs go back to the orb\'s middle, nothing raised' % what, abs((L_ + R_) / 2 - CX) < 0.5 and len(ic) == 2, (L_, R_))
+    check('... and the record says it could not be read', 'could not be read' in str(g.MinimalUIDB.debuffpill), g.MinimalUIDB.debuffpill)
+
+# the pill seated after the debuffs, or moved: told, and stood again
+lua, g = over(None)
+ic, L_, R_, T_, B_ = stood(g)
+g.MeniscusQuickCure = g.pill(*SEEN)
+sets = g.DebuffFrame.sets
+g.A_.AlignDebuffs()
+ic, L_, R_, T_, B_ = stood(g)
+check('pill seated after the debuffs: told, they give way at once', abs(R_ - (SEEN[0] - 4)) < 0.5 and g.DebuffFrame.sets > sets, R_)
+sets = g.DebuffFrame.sets
+rec = g.MinimalUIDB.debuffpill
+g.MinimalUIDB.debuffpill = 'kept'
+g.A_.AlignDebuffs()
+check('... told again with nothing moved: nothing is moved or written', g.DebuffFrame.sets == sets and g.MinimalUIDB.debuffpill == 'kept', g.DebuffFrame.sets - sets)
+lua.execute('MeniscusQuickCure.l, MeniscusQuickCure.r = MeniscusQuickCure.l + 52, MeniscusQuickCure.r + 52')
+g.A_.AlignDebuffs()
+ic, L_, R_, T_, B_ = stood(g)
+check('pill moved off: the debuffs go back to the middle, and the record follows', abs((L_ + R_) / 2 - CX) < 0.5 and 'stands clear' in str(g.MinimalUIDB.debuffpill),
+      (L_, R_, g.MinimalUIDB.debuffpill))
+lua.execute('targets_gone = true DebuffFrame = nil')
+check('told with no debuff frame: nothing raised', lua.eval('pcall(A_.AlignDebuffs)') is True)
+lua, g = game()
+lua.execute(PILL)
+g.onScreen(g.BuffFrame, 'BuffFrame'); g.onScreen(g.DebuffFrame, 'DebuffFrame')
+g.auras(g.BuffFrame, 12); g.auras(g.DebuffFrame, 2)
+g.MeniscusQuickCure = g.pill(100, 270, 80, 58)
+g.seatRoom(g.BuffFrame, 100, 267, 172, None)
+g.seatRoom(g.DebuffFrame, 100, 267, None, 60)
+ic, L_, R_, T_, B_ = stood(g)
+sets = g.DebuffFrame.sets
+g.A_.AlignDebuffs()
+check('debuffs in the panel are never moved for the pill', g.DebuffFrame.sets == sets and (abs(L_ - 100) < 0.5 or abs(R_ - 267) < 0.5) and g.MinimalUIDB.debuffpill is None,
+      (L_, R_, g.MinimalUIDB.debuffpill))
+UFSRC = io.open(os.path.join(ADDON, 'UnitFrames.lua'), encoding='utf-8').read()
+check('the pill\'s seating tells the debuffs, every time it is seated',
+      '    local function seatPill()\n        seatPillAt()\n        local Am = ns.modules.Auras\n        if Am and Am.AlignDebuffs then pcall(Am.AlignDebuffs) end\n    end\n' in UFSRC
+      and UFSRC.count('seatPillAt()') == 2 and UFSRC.count('seatPill()') >= 5, (UFSRC.count('seatPillAt()'), UFSRC.count('seatPill()')))
+check('the debuffs ask for the pill by the name it is made under', 'FIT.Pill(_G.MeniscusQuickCure, ui)' in SRC
+      and 'CreateFrame("Button", "MeniscusQuickCure", UIParent, "SecureActionButtonTemplate")' in UFSRC)
+
 # the command
 lua, g = game()
 g.A_.debuffsOut = True   # (as the last seating left it)

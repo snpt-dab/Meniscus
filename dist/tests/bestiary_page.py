@@ -65,11 +65,12 @@ if have:
     rt = L.LuaRuntime(unpack_returned_tuples=True)
     rt.execute(GAME)
     rt.execute(r'''
-    CHANGED, BOOK = 0, { [7] = { n = "Ogre" } }
+    CHANGED, BOOK, THEME = 0, { [7] = { n = "Ogre" } }, {}
     function secret() return false end
     ''')
     HEAD = r'''
     local B = {}
+    local T = THEME
     local function str(v) return type(v) == "string" and v ~= "" end
     local function plain(v) return type(v) == "number" end
     local function call(f, ...) if type(f) ~= "function" then return nil end local ok, x, y = pcall(f, ...) if ok then return x, y end end
@@ -117,6 +118,20 @@ if have:
     check('1y a percent sign in a name or race is only a letter', ev('QT.Show("$N, $R", ME)') == 'A%0b, Blood%1Elf', ev('QT.Show("$N, $R", ME)'))
     rt.execute('RACE, ME, SEX = "Gnome", "Tester", 2')
     check('1z a pair that is not there is left', ev('QT.Show("So, $g99.", ME)') == 'So, $g99.')
+    # (0.1.899) as the book shows it: the place named, not filled in
+    check('1z2 the book names the place: race, class, name', ev('QT.Vars("$N the $C, a $R!")') == '[name] the [class], a [race]!', ev('QT.Vars("$N the $C, a $R!")'))
+    check('1z3 ... a pair as both its words, a capital kept', ev('QT.Vars("So, $g1. $G3!")') == 'So, [lad/lass]. [Boy/Girl]!', ev('QT.Vars("So, $g1. $G3!")'))
+    check('1z4 ... in a colour where one is given, ended after the bracket', ev('QT.Vars("Die, $R!", "|cff112233")') == 'Die, |cff112233[race]|r!', ev('QT.Vars("Die, $R!", "|cff112233")'))
+    check('1z5 ... a pair that is not there, a dollar of the line\'s own and a line with no place are left',
+          ev('QT.Vars("So, $g99.")') == 'So, $g99.' and ev('QT.Vars("Pay $Gold now")') == 'Pay $Gold now' and ev('QT.Vars("I will crush you!")') == 'I will crush you!' and ev('QT.Vars(nil)') is None)
+    check('1z6 ... a percent sign in the line is only a letter', ev('QT.Vars("100% $R, %s")') == '100% [race], %s', ev('QT.Vars("100% $R, %s")'))
+    check('1z7 ... and your own race, class and name are nowhere in it', all(w not in ev('QT.Vars("$N the $C, a $R, $g1!")') for w in ('Gnome', 'Mage', 'Tester', 'lad!')))
+    rt.execute('THEME.accent = { 0.31, 0.76, 0.97, 1 }')
+    check('1z8 the colour is the accent', ev('QT.Tint()') == '|cff4fc2f7', ev('QT.Tint()'))
+    rt.execute('THEME.accent = { 0.31, "x", 0.97 }')
+    check('1z8b an accent that is no three numbers: no colour, nothing raised', ev('QT.Tint()') is None)
+    rt.execute('THEME.accent = nil')
+    check('1z9 with no accent to read: no colour, the brackets all the same', ev('QT.Tint()') is None and ev('QT.Vars("Die, $R!", QT.Tint())') == 'Die, [race]!')
     check('1A marked or not', ev('QT.Marked("Me smash $R!")') is True and ev('QT.Marked("Me smash $N!")') is False and ev('QT.Marked("So, $g1.")') is True)
     # folded
     rt.execute(r'''
@@ -319,8 +334,26 @@ check('3o the search still finds a creature by an ability', 'for name in pairs(r
 
 print('4. what it says, and the pill')
 says = ev('section(1, "Says")') or ''
-check('4a the report: the two race lines are one, shown with your race',
-      says == '"Raaar!!! Me smash Gnome!"; "I\'ll crush you!"', says)
+check('4a the two race lines are one, and (0.1.899) the page names the place, not your race',
+      says == '"Raaar!!! Me smash [race]!"; "I\'ll crush you!"', says)
+rt.execute('ns.Theme.accent = { 0.31, 0.76, 0.97, 1 }')
+check('4a2 ... the place in the accent colour, the quotes outside it',
+      ev('section(1, "Says")') == '"Raaar!!! Me smash |cff4fc2f7[race]|r!"; "I\'ll crush you!"', ev('section(1, "Says")'))
+rt.execute('ns.Theme.accent = nil')
+rt.execute(r'''
+function sayTip(id, part)
+  TIP.lines, TIP.spell, TIP.title, TIP.shown = {}, nil, nil, nil
+  for _, r in ipairs(B.Rows({}, id, true)) do
+    if type(r.label) == "string" and r.label:find(part, 1, true) and r.tooltip then r.tooltip(TIP) end
+  end
+  return tostring(TIP.title) .. "/" .. table.concat(TIP.lines, "~")
+end
+''')
+t1 = ev('sayTip(1, "Me smash")')
+check('4a3 ... its tooltip: the line as said to you, and that the bracket changes',
+      'Raaar!!! Me smash Gnome!' in t1 and '[race]' not in t1 and t1.endswith('~ ~The words in brackets change with whoever it is said to. Here: as said to you.'), t1)
+t2 = ev('sayTip(1, "crush you")')
+check('4a4 ... a line with no place says nothing of brackets', 'brackets' not in t2 and 'crush you!' in t2, t2)
 check('4b the lines on file are as they were', ev('#MinimalUIDB.bestiary[1].q') == 3 and ev('MinimalUIDB.bestiary[1].q[1].t') == 'Raaar!!! Me smash High Elf!')
 # (0.1.883, the player: "i also want to make sure that this doesn't override our behavior for things like poisons you")
 rt.execute('''
@@ -336,7 +369,9 @@ check('4b2 the marks of what it does are all still there beside the Abilities ro
       all(w in marks for w in ('Hostile', 'Elite', 'Caster', 'Stuns', 'Poison', 'Runs away in fear', 'Enrages')) and marks.count('Enrages') == 1, marks)
 says = ev('section(1, "Says")') or ''
 check('4b3 an emote that is a mark is not also a line; one that is not is a line, folded like the rest',
-      'run away' not in says and 'enraged' not in says and says.count('spits at the Gnome.') == 1 and 'Sky Folk' not in says and 'Me smash Gnome!' in says, says)
+      'run away' not in says and 'enraged' not in says and says.count('; Mystic spits at the [race].') == 1 and '"Mystic' not in says and 'Sky Folk' not in says and 'Gnome' not in says and 'Me smash [race]!' in says, says)
+t3 = ev('sayTip(1, "spits at")')
+check('4b3b ... the emote\'s tooltip has the creature\'s name and your race in it', 'Mystic spits at the Gnome.' in t3 and '%s' not in t3 and 'brackets' in t3, t3)
 check('4b4 the Abilities rows as they were', 'Venom=poison' in (ev('section(1, "Abilities")') or '') and 'War Stomp=stuns' in (ev('section(1, "Abilities")') or ''))
 rt.execute('local q = MinimalUIDB.bestiary[1].q for i = #q, 4, -1 do q[i] = nil end')
 check('4c the "My target" pill is gone', 'ns.Pill(top, "My target"' not in SRC and '"My target"' not in SRC.replace('(A pill "My target"', ''))

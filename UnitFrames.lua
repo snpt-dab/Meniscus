@@ -2007,7 +2007,7 @@ function UF:BuildCure()
     if pill.SetPropagateMouseMotion and not InCombatLockdown() then pcall(pill.SetPropagateMouseMotion, pill, true) end
     if not InCombatLockdown() then pill:Hide() end
     casters[1] = pill
-    local function seatPill()
+    local function seatPillAt()
         if InCombatLockdown() then return end
         pill:ClearAllPoints()
         -- (Level with your cast bar, its right end a little short of the
@@ -2035,6 +2035,13 @@ function UF:BuildCure()
         else
             pill:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 150)
         end
+    end
+    -- (0.1.899) Your debuffs over the health orb keep clear of the pill's
+    -- place (Auras.lua FIT.Beside): told whenever the pill is seated.
+    local function seatPill()
+        seatPillAt()
+        local Am = ns.modules.Auras
+        if Am and Am.AlignDebuffs then pcall(Am.AlignDebuffs) end
     end
     -- As wide as the longest thing it may have to say.
     local hold = CreateFrame("Frame", nil, UIParent)

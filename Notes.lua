@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [899] = {
+        "Fixed: with the Quick Cure pill standing over the health orb, your debuffs lay under it. They now end just short of the pill, beside it.",
+        "Bestiary, Says: a line said to many now shows what changes in brackets, [race] or [class], in place of your own race or class. Point at the line to read it as said to you.",
+    },
     [896] = {
         "Roster, bank view: a bank tab you have not given a picture shows a small strongbox in place of the game's red question mark. A picture you chose for a tab stays.",
     },

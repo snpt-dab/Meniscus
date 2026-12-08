@@ -658,6 +658,49 @@ function FIT.Over(place, orb, ui, dome)
     if ok and cx and y then return cx, y end
     return nil
 end
+-- (0.1.899) The debuffs over the orb and the cure pill. Seen: "the debuff
+-- and cure pill are contending for space": the pill stands left of the
+-- cast bar (the player's layout of 2026-11-25), its left end a few units
+-- right of the health orb's middle, and 0.1.862 centred the debuffs on that
+-- middle without knowing it. The pill is the player's own choice of place
+-- and a guarded button, so the debuffs give way: where the block centred on
+-- the orb would touch the pill, it ends PILL_GAP short of the pill's near
+-- end instead (icon, then pill: one says what it is, the other cures it).
+-- Whether the pill is SHOWING can't be known in a fight, so its place is
+-- kept clear whether it shows or not.
+FIT.PILL_GAP = 4
+-- Where the pill stands, in the screen's units: left, right, top, bottom.
+-- Nothing where there is none or its place can't be read.
+function FIT.Pill(pill, ui)
+    if not pill then return nil end
+    local ok, l, r, t, b = pcall(function()
+        local sc = pill:GetEffectiveScale()
+        local pl, pr, pt, pb = pill:GetLeft(), pill:GetRight(), pill:GetTop(), pill:GetBottom()
+        for _, v in ipairs({ pl or false, pr or false, pt or false, pb or false, sc or false, ui or false }) do
+            if type(v) ~= "number" or (issecretvalue and issecretvalue(v)) then return nil end
+        end
+        if ui <= 0 then return nil end
+        local k = sc / ui
+        return pl * k, pr * k, pt * k, pb * k
+    end)
+    if ok and l then return l, r, t, b end
+    return nil
+end
+-- How far sideways a block (its edges as it stands now; dy: how far it is
+-- about to be moved up) goes to have its middle at cx, or, where it would
+-- then touch the pill, to end short of it. Also says which: nil (no pill),
+-- "clear", "left" (the block ends left of the pill) or "right".
+function FIT.Beside(cx, l, r, top, bot, dy, pl, pr, pt, pb)
+    local dx = cx - (l + r) / 2
+    if not (pl and pr and pt and pb) then return dx, nil end
+    local g = FIT.PILL_GAP
+    if pb >= top + dy + g or pt <= bot + dy - g then return dx, "clear" end
+    if pl >= r + dx + g or pr <= l + dx - g then return dx, "clear" end
+    if (pl + pr) / 2 >= cx then return pl - g - r, "left" end
+    return pr + g - l, "right"
+end
+FIT.PILL_WORDS = { left = "the debuffs end short of the cure pill, to its left", right = "the debuffs begin past the cure pill, to its right",
+                   clear = "the cure pill stands clear of the debuffs" }
 -- ── end of buffs and debuffs in one room ──────────────────────────────────
 -- ── A weapon enchant's tooltip (0.1.759, asked for) ───────────────────────
 -- The game shows the whole weapon's card for it (and, with comparing on,
@@ -1325,10 +1368,22 @@ function alignNow(fr)
     local c = fr.AuraContainer
     local toRight = not (c and c.addIconsToRight == false)
     local dx
-    if t.cx then dx = t.cx - (l + r) / 2 -- (held by its middle: the debuffs over the orb)
+    local dy = t.top and (t.top - top) or (t.bottom - bot)
+    if t.cx then
+        -- (held by its middle: the debuffs over the orb; 0.1.899: unless
+        -- the cure pill stands there, FIT.Beside)
+        local how
+        dx, how = FIT.Beside(t.cx, l, r, top, bot, dy, FIT.Pill(_G.MeniscusQuickCure, ui))
+        how = how or (_G.MeniscusQuickCure and "unread" or "none")
+        if how ~= t.how then
+            t.how = how
+            if MinimalUIDB then
+                MinimalUIDB.debuffpill = (ns.version or "?") .. ": " .. (FIT.PILL_WORDS[how]
+                    or (how == "unread" and "the cure pill's place could not be read (the debuffs on the orb's middle)" or "no cure pill"))
+            end
+        end
     elseif toRight then dx = t.x0 - l
     else dx = t.x1 - r end
-    local dy = t.top and (t.top - top) or (t.bottom - bot)
     if math.abs(dx) < 0.5 and math.abs(dy) < 0.5 then return end
     aligning = true
     s[4], s[5] = s[4] + dx, s[5] + dy
@@ -1338,6 +1393,11 @@ function alignNow(fr)
         MinimalUIDB.buffalign = MinimalUIDB.buffalign or {}
         MinimalUIDB.buffalign[fr:GetName() or "?"] = string.format("moved %.0f, %.0f at %s (point %s)", dx, dy, date("%H:%M:%S"), tostring(s[1]))
     end
+end
+-- (0.1.899) For the cure pill's seating (UnitFrames.lua): the debuffs
+-- over the orb are stood again by where the pill now is.
+function A.AlignDebuffs()
+    if DebuffFrame and targets[DebuffFrame] and targets[DebuffFrame].cx then pcall(alignNow, DebuffFrame) end
 end
 function alignSoon(fr)
     C_Timer.After(0, function() pcall(alignNow, fr) end)
