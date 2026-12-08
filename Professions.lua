@@ -741,13 +741,108 @@ local function scroll(delta)
 end
 
 -- ── Detail ────────────────────────────────────────────────────────────────
+-- THE CARD SCROLLS (0.1.885). Reported with a picture: a recipe with a band,
+-- eight lines of the made thing and five reagents ran out of the card's
+-- foot and over the buttons ("no scroll and bottoming out"). The card is
+-- LIST_H - 4 high and everything on it is placed from its top by a running
+-- y; nothing ever asked whether it fitted. Now the card is a frame that
+-- cuts what is in it (`card.clip`), and what the fill places is a frame of
+-- its own inside (`d`, still `win.detail`: the fill is untouched) that the
+-- wheel moves up and down. A thumb at the right edge says where you are;
+-- the cut edges fade into the card (no hard edge). A part that is out of
+-- sight takes no mouse (a reagent under the buttons would take their
+-- clicks). A new recipe starts at the top; the same one filled again (a
+-- bag changed) stays where it is.
+local DS = { STEP = 44, EDGE = 5, PAD = 14, FADE = 22, at = 0, max = 0 }
+P.DetailScroll = DS
+DS.HIGH = LIST_H - 4
+-- How far the card can be moved: `bottom` is the lowest edge of what was
+-- placed (from the content's top, so a negative number).
+function DS.Max(bottom, high) return math.max(0, math.ceil(-(bottom or 0) + DS.PAD - (high or DS.HIGH))) end
+-- Is a part whose top is `top` (from the content's top) and which is `h`
+-- high in sight, by its middle?
+function DS.Seen(top, h, at, high)
+    local mid = top + at - h / 2
+    return mid < -DS.EDGE and mid > -(high or DS.HIGH) + DS.EDGE
+end
+function DS.Thumb(at, max, high)
+    high = high or DS.HIGH
+    if max <= 0 then return nil end
+    local room = high - 2 * DS.EDGE
+    local size = math.max(24, room * high / (high + max))
+    return size, -(DS.EDGE + (room - size) * at / max)
+end
+function DS.Place()
+    local d = win and win.detail
+    local card = d and d.card
+    if not card then return end
+    DS.at = math.max(0, math.min(DS.at, DS.max))
+    d:ClearAllPoints()
+    d:SetPoint("TOPLEFT", card, "TOPLEFT", 0, DS.at)
+    local size, y = DS.Thumb(DS.at, DS.max)
+    card.thumb:SetShown(size ~= nil)
+    if size then
+        card.thumb:SetHeight(size)
+        card.thumb:ClearAllPoints()
+        card.thumb:SetPoint("TOPRIGHT", card, "TOPRIGHT", -4, y)
+    end
+    if card.fadeTop then card.fadeTop:SetShown(DS.at > 0) end
+    if card.fadeBottom then card.fadeBottom:SetShown(DS.at < DS.max) end
+    d.box:EnableMouse(DS.Seen(-16, 46, DS.at))
+    for _, t in ipairs(d.tiles) do
+        if t:IsShown() then t:EnableMouse(DS.Seen(t.top or 0, 38, DS.at)) end
+    end
+end
+-- After a fill: how far it can move now; another recipe starts at the top.
+function DS.Fit(bottom, id)
+    if id ~= DS.id then DS.id, DS.at = id, 0 end
+    DS.max = DS.Max(bottom)
+    DS.Place()
+end
+function DS.Wheel(delta)
+    if DS.max <= 0 then return end
+    DS.at = DS.at - delta * DS.STEP
+    DS.Place()
+end
 local function buildDetail()
-    local d = CreateFrame("Frame", nil, win)
-    d:SetPoint("TOPLEFT", win, "TOPLEFT", DETAIL_X, -LIST_TOP)
-    d:SetSize(DETAIL_W, LIST_H - 4)
-    ns.RoundedRect(d, -8, 0, 12, T.border[1], T.border[2], T.border[3], 1)
-    ns.RoundedRect(d, -7, 1, 11, unpack(CARD))
+    local card = CreateFrame("Frame", nil, win)
+    card:SetPoint("TOPLEFT", win, "TOPLEFT", DETAIL_X, -LIST_TOP)
+    card:SetSize(DETAIL_W, DS.HIGH)
+    ns.RoundedRect(card, -8, 0, 12, T.border[1], T.border[2], T.border[3], 1)
+    ns.RoundedRect(card, -7, 1, 11, unpack(CARD))
+    card.clip = CreateFrame("Frame", nil, card)
+    card.clip:SetPoint("TOPLEFT", card, "TOPLEFT", 2, -DS.EDGE)
+    card.clip:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -2, DS.EDGE)
+    card.clip:SetClipsChildren(true)
+    local d = CreateFrame("Frame", nil, card.clip)
+    d:SetSize(DETAIL_W, DS.HIGH)
+    d:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    d.card = card
     win.detail = d
+    -- (over what is cut: the thumb, and the two fades in the card's colour)
+    card.over = CreateFrame("Frame", nil, card)
+    card.over:SetAllPoints(card.clip)
+    card.over:SetFrameLevel(card:GetFrameLevel() + 30)
+    card.thumb = card.over:CreateTexture(nil, "OVERLAY")
+    card.thumb:SetWidth(3)
+    card.thumb:SetColorTexture(0.32, 0.32, 0.36, 1)
+    card.thumb:Hide()
+    if CreateColor then
+        for _, top in ipairs({ true, false }) do
+            local f = card.over:CreateTexture(nil, "ARTWORK")
+            f:SetColorTexture(1, 1, 1, 1)
+            f:SetHeight(DS.FADE)
+            f:SetPoint(top and "TOPLEFT" or "BOTTOMLEFT", card.over, top and "TOPLEFT" or "BOTTOMLEFT", 0, 0)
+            f:SetPoint(top and "TOPRIGHT" or "BOTTOMRIGHT", card.over, top and "TOPRIGHT" or "BOTTOMRIGHT", -8, 0)
+            -- (strong at the cut edge, nothing a fade's height in)
+            local ok = f.SetGradient and pcall(f.SetGradient, f, "VERTICAL", CreateColor(CARD[1], CARD[2], CARD[3], top and 0 or 1),
+                                               CreateColor(CARD[1], CARD[2], CARD[3], top and 1 or 0))
+            f:Hide()
+            if ok then card[top and "fadeTop" or "fadeBottom"] = f end
+        end
+    end
+    card:EnableMouseWheel(true)
+    card:SetScript("OnMouseWheel", function(_, delta) DS.Wheel(delta) end)
 
     d.box = iconBox(d, 46, 10)
     d.box:SetPoint("TOPLEFT", 16, -16)
@@ -928,6 +1023,7 @@ function showDetail()
         d.empty:SetText(#data == 0 and "No recipes match." or "Pick a recipe.")
         d.empty:Show()
         d.bound:Hide(); d.lock:Hide(); d.mine:Hide(); d.alts:Hide()
+        DS.Fit(0, nil)
         win.create:SetEnabled(false); win.createAll:SetEnabled(false)
         win.minus:SetEnabled(false); win.plus:SetEnabled(false)
         return
@@ -1111,11 +1207,18 @@ function showDetail()
             t:ClearAllPoints()
             local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
             t:SetPoint("TOPLEFT", d, "TOPLEFT", 16 + col * (t:GetWidth() + 8), y - row * 44)
+            t.top = y - row * 44
             t:Show()
         else
             t.itemID = nil
             t:Hide()
         end
+    end
+    -- (0.1.885) the lowest edge of what was placed: the last row of reagents,
+    -- or the text above where there are none.
+    do
+        local tileRows = math.ceil(math.min(#list, #d.tiles) / 2)
+        DS.Fit(tileRows > 0 and (y - (tileRows - 1) * 44 - 38) or (y + 18), e.id)
     end
     -- And a plain second look, a few times, while a name is still missing.
     if missingNames then

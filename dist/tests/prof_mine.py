@@ -218,6 +218,84 @@ lua.execute('pick("Plain Belt") P.search = "zzz" P:Refresh() flush()')
 check('1c no recipe left to look at: the card is empty, the band with the rest',
       lua.eval('shown()') == '' and lua.eval('D.empty.shown') is True and lua.eval('D.mine.shown') is False and lua.eval('D.alts.shown') is False, lua.eval('D.mine.shown'))
 
+# 1c2. the card scrolls (0.1.885). Reported with a picture: a band, eight lines
+# of the made thing and five reagents ran out of the card's foot, over the
+# buttons: "no scroll and bottoming out".
+lua = world(r'''
+local make = widget
+function widget(parent)
+  local w = make(parent)
+  function w:EnableMouse(on) self.mouse = on and true or false end
+  function w:EnableMouseWheel(on) self.wheel = on and true or false end
+  function w:SetClipsChildren(on) self.clips = on and true or false end
+  return w
+end
+CreateColor = function(r, g, b, a) return { r, g, b, a } end
+REAGENTS = { [2] = 5, [3] = 12, [9] = 2 }
+ITEMS[102].lines = { "Binds when equipped", "Waist    Cloth", "12 Armor", "+2 Stamina", "+2 Spirit", "Durability 20 / 20", "Requires Level 10", "Sell Price: 2 10" }
+C_TradeSkillUI.GetRecipeSchematic = function(id)
+  local t = {}
+  for i = 1, REAGENTS[id] or 0 do t[i] = { required = true, quantityRequired = 2, reagents = { { itemID = 106 } } } end
+  return { quantityMin = 1, quantityMax = 1, reagentSlotSchematics = t }
+end
+''')
+lua.execute('''
+DS = P.DetailScroll
+CARD = D.card
+function tiles() local n = 0 for _, t in ipairs(D.tiles) do if t.shown then n = n + 1 end end return n end
+function bottom() local low for _, t in ipairs(D.tiles) do if t.shown then local b = t.top - 38 if not low or b < low then low = b end end end return low end
+function wheel(d) CARD.scripts.OnMouseWheel(CARD, d) end
+function mouse(i) return D.tiles[i].mouse end
+''')
+ev = lua.eval
+check('1c2 what the fill places is a frame of its own inside a frame that cuts it, on the card',
+      ev('D.parent == CARD.clip and CARD.clip.parent == CARD and CARD.clip.clips == true and CARD.wheel == true and WIN.detail == D'))
+check('1c2 pure: what fits does not move, what runs over moves by what is over and a margin', ev('DS.Max(-(DS.HIGH - DS.PAD))') == 0 and ev('DS.Max(-DS.HIGH)') == 14
+      and ev('DS.Max(-500)') == 500 + 14 - 386 and ev('DS.Max(0)') == 0 and ev('DS.Max(nil)') == 0, ev('DS.Max(-500)'))
+check('1c2 pure: in sight by its middle', ev('DS.Seen(-16, 46, 0)') is True and ev('DS.Seen(-16, 46, 44)') is False and ev('DS.Seen(-380, 38, 0)') is False
+      and ev('DS.Seen(-380, 38, 44)') is True and ev('DS.Seen(-362, 38, 0)') is False and ev('DS.Seen(-361, 38, 0)') is True)
+check('1c2 pure: the thumb: none when nothing moves, inside the card at both ends, smaller the more there is',
+      ev('DS.Thumb(0, 0)') is None and ev('select(2, DS.Thumb(0, 100))') == -5 and abs(ev('select(2, DS.Thumb(100, 100))') - ev('(DS.Thumb(0, 100))') + 386 - 5) < 1e-9
+      and ev('(DS.Thumb(0, 100))') > ev('(DS.Thumb(0, 400))') and ev('(DS.Thumb(0, 100000))') == 24)
+lua.execute('pick("Fine Gloves")')
+check('1c2 a short card: nothing moves, no thumb, no fades, the content at the card\x27s top',
+      ev('DS.max') == 0 and ev('DS.at') == 0 and ev('CARD.thumb.shown') is False and ev('CARD.fadeTop.shown') is False and ev('CARD.fadeBottom.shown') is False
+      and ev('D.pt[2] == CARD and D.pt[1] == "TOPLEFT" and D.pt[5] == 0') and ev('tiles()') == 2 and ev('mouse(1)') is True and ev('D.box.mouse') is True, ev('DS.max'))
+lua.execute('wheel(-1)')
+check('1c2 ... the wheel does nothing there', ev('DS.at') == 0 and ev('D.pt[5]') == 0)
+lua.execute('pick("Plain Belt")')
+want = max(0, -int(ev('bottom()')) + 14 - 386)
+check('1c2 the report: two bands and five reagents run over; it can be moved by exactly what is over', want > 0 and ev('DS.max') == want and ev('tiles()') == 5, (ev('bottom()'), ev('DS.max')))
+check('1c2 ... starts at the top: a thumb at the top, a fade at the foot only', ev('DS.at') == 0 and ev('CARD.thumb.shown') is True and ev('CARD.thumb.pt[5]') == -5
+      and ev('CARD.fadeBottom.shown') is True and ev('CARD.fadeTop.shown') is False)
+check('1c2 ... the reagent out of sight under the foot takes no mouse (it lay over the buttons), those in sight do',
+      ev('mouse(5)') is False and ev('mouse(1)') is True, [ev('mouse(%d)' % i) for i in range(1, 6)])
+lua.execute('wheel(-1)')
+step = min(44, want)
+check('1c2 the wheel down moves it a row, and no further than the end', ev('DS.at') == step and ev('D.pt[5]') == step and ev('D.pt[2] == CARD'), ev('DS.at'))
+lua.execute('for i = 1, 30 do wheel(-1) end')
+check('1c2 ... at the end: the last reagent in sight and taking the mouse, a fade at the top only, the thumb at its foot',
+      ev('DS.at') == want and ev('D.pt[5]') == want and ev('mouse(5)') is True and ev('CARD.fadeTop.shown') is True and ev('CARD.fadeBottom.shown') is False
+      and abs(ev('CARD.thumb.pt[5]') - ev('CARD.thumb.h') + 386 - 5) < 1e-6, (ev('DS.at'), ev('CARD.thumb.pt[5]'), ev('CARD.thumb.h')))
+check('1c2 ... its last edge a margin over the card\x27s foot', ev('bottom()') + ev('DS.at') == -(386 - 14), ev('bottom()') + ev('DS.at'))
+lua.execute('P:QueueDetail() flush()')
+check('1c2 the same recipe filled again (a bag changed) stays where it was', ev('DS.at') == want and ev('D.pt[5]') == want)
+lua.execute('for i = 1, 30 do wheel(1) end')
+check('1c2 the wheel up: back to the top, no further', ev('DS.at') == 0 and ev('D.pt[5]') == 0 and ev('CARD.fadeTop.shown') is False)
+lua.execute('pick("Odd Charm")')
+want3 = max(0, -int(ev('bottom()')) + 14 - 386)
+check('1c2 twelve reagents: ten tiles, five rows, far over', ev('tiles()') == 10 and ev('DS.max') == want3 and want3 > 44, (ev('tiles()'), ev('DS.max')))
+lua.execute('wheel(-1) wheel(-1)')
+check('1c2 ... two rows down: the picture at the top is out of sight and takes no mouse', ev('DS.at') == min(88, want3) and ev('D.box.mouse') is False and ev('mouse(9)') is True, (ev('DS.at'), ev('D.box.mouse'), ev('mouse(9)')))
+lua.execute('pick("Plain Belt")')
+check('1c2 another recipe starts at the top', ev('DS.at') == 0 and ev('D.pt[5]') == 0 and ev('D.box.mouse') is True)
+lua.execute('wheel(-1) pick("Fine Gloves")')
+check('1c2 ... and a short one after a long one is at the top with nothing to move', ev('DS.at') == 0 and ev('DS.max') == 0 and ev('CARD.thumb.shown') is False and ev('CARD.fadeBottom.shown') is False)
+lua.execute('pick("Plain Belt") wheel(-1) P.search = "zzz" P:Refresh() flush()')
+check('1c2 the empty card: at the top, nothing to move', ev('D.empty.shown') is True and ev('DS.at') == 0 and ev('DS.max') == 0 and ev('D.pt[5]') == 0 and ev('CARD.thumb.shown') is False)
+lua2 = world('REAGENTS = nil CreateColor = nil')
+check('1c2 a game without colour objects: no fades, the rest works', lua2.eval('D.card.fadeTop == nil and D.card.fadeBottom == nil and P.DetailScroll.max == 0 and D.card.thumb ~= nil') is True)
+
 # 1d. the list of upgrades in the header
 lua = world()
 check('1d the list is there, where the pill stood: left of Have materials', lua.eval('WIN.upFor ~= nil and WIN.upFor.pt[2] == WIN.haveMats and WIN.upFor.pt[1] == "RIGHT" and WIN.upFor.pt[3] == "LEFT"') is True)

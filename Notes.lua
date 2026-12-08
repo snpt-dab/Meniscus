@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [885] = {
+        "Professions: fixed a recipe's card running out of its frame and over the buttons under it when it had upgrade bands, many lines and many reagents. A card too tall for its frame now scrolls with the mouse wheel; a thin bar at its right edge shows where you are.",
+    },
     [884] = {
         "Bestiary: the marks read more like the game. An elite: \"A hardened foe, stronger than its kind. Best faced with allies at your side.\" A boss: \"A master of its domain, and a battle all its own. Gather a party before you face it.\"",
         "Bestiary: \"Disables you\" no longer speaks of what the game says, and \"Likely tameable\" names the family and no more.",
