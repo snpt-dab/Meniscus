@@ -2,7 +2,7 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-07, version 0.1.886.
+Last updated: 2026-12-07, version 0.1.887.
 
 ## Needs you, in game
 
@@ -88,6 +88,7 @@ Last updated: 2026-12-07, version 0.1.886.
 
 ## Read from the saved record after your next reload (nothing for you to do)
 
+- `bestmodel` (0.1.886): counts for the bestiary page's picture: "drawn at the first asking, by creature (known by its own word)", "drawn at asking 2 / 3 / 4 ...", "not drawn after 4 askings, by creature", and "a cleared frame still names a file" if the frame can't be trusted about what it holds. Mostly "first asking" means the hidden frame was the cause; "asking 2" or later means the game has to be asked once before it knows a creature.
 - `profup` (0.1.877): set only if the professions window's "Upgrades" list could not be made (the fault in words). `craftwhy` (older) says, for a craftable piece that goes in an EMPTY slot of yours, what was decided and why.
 - `pettrainclick` (0.1.876): counts for the pet training mark: "clicked", then a moment later "after a click: the training window was up" or "... no training window a moment later"; and why there was no click to be had ("no click: no spell named Beast Training in your book", "... is not learned", "... the button could not be made").
 - `npctalk` (0.1.875): counts of what happened each time a window of someone's opened: "kept: vendor", "not kept: not a creature (an object, a player)", whether a title was read off the tooltip, whether the place could be read, whether a vendor's stock was read whole. `npcpin`: the last eight map pins asked for from a page, with whether the game took the pin, followed it and opened the map. `npcfail`: only if the listening could not be started.
@@ -242,4 +243,3 @@ The game refused to move its stance bar (663 times in one evening) and to show b
 - Bags red wash on usable items: confirmed gone 2026-11-26 (0.1.721); it was items still loading.
 - No mood word on a demon: confirmed by the player 2026-11-26 (0.1.728).
 - Grimoire tooltip says what the taught spell does (found by name): confirmed by the player 2026-11-26 (0.1.723).
-- `bestmodel` (0.1.886): counts for the bestiary page's picture: "drawn at the first asking, by creature (known by its own word)", "drawn at asking 2 / 3 / 4 ...", "not drawn after 4 askings, by creature", and "a cleared frame still names a file" if the frame can't be trusted about what it holds. Mostly "first asking" means the hidden frame was the cause; "asking 2" or later means the game has to be asked once before it knows a creature.
