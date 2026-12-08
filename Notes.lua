@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [884] = {
+        "Bestiary: the marks read more like the game. An elite: \"A hardened foe, stronger than its kind. Best faced with allies at your side.\" A boss: \"A master of its domain, and a battle all its own. Gather a party before you face it.\"",
+        "Bestiary: \"Disables you\" no longer speaks of what the game says, and \"Likely tameable\" names the family and no more.",
+        "Bestiary: a stun, root or fear still on you as a fight ends is asked about again then, so its kind and spell can be learned where the game tells them.",
+    },
     [883] = {
         "Bestiary: lines a creature says to each class (\"Time to die, Paladin.\" / \"... Shaman.\") are now kept and shown as one line, as lines by race already were meant to be. A line where the game writes some other name for you in a race's place is folded in with them.",
         "Bestiary: someone you can only talk to no longer has a Health row.",

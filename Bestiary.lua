@@ -892,7 +892,7 @@ local function creditControl(id, name, kind, sid)
     r.c = r.c or {}
     if plain(sid) and (r.c[name] == nil or r.c[name] == true) then r.c[name] = sid end
 end
-local function noteControl()
+local function noteControl(after)
     local L = C_LossOfControl
     local get = L and (L.GetActiveLossOfControlData or L.GetEventInfo)
     local n = L and L.GetActiveLossOfControlDataCount and call(L.GetActiveLossOfControlDataCount) or 1
@@ -900,7 +900,8 @@ local function noteControl()
     if not plain(n) then diag("ccdiag", "count hidden") return end
     for i = 1, math.min(n, 4) do
         local d = call(get, i)
-        if type(d) ~= "table" then diag("ccdiag", "nothing given")
+        if type(d) ~= "table" then
+            if not after then diag("ccdiag", "nothing given") end -- (none left on you at a fight's end is the usual thing)
         else
             local kind, sid = d.locType, d.spellID
             -- (0.1.599) In a fight the game hides what kind it was (a kodo's
@@ -908,7 +909,12 @@ local function noteControl()
             -- happened at all is still worth an icon: kept as UNKNOWN, with
             -- the spell's name if that much is given. Which of the notice's
             -- fields can be read is counted, to see what else there is.
-            if not str(kind) then
+            if not str(kind) and after then
+                -- (asked again as the fight ended and still not told: it is
+                -- on file as UNKNOWN from the fight already)
+                diag("ccdiag", "after the fight: " .. (secret(kind) and "kind still hidden" or "no kind"))
+                kind = nil
+            elseif not str(kind) then
                 diag("ccdiag", secret(kind) and "kind hidden" or "no kind")
                 for _, f in ipairs({ "spellID", "displayText", "iconTexture", "duration", "lockoutSchool", "priority" }) do
                     local v = d[f]
@@ -916,11 +922,11 @@ local function noteControl()
                 end
                 kind = "UNKNOWN"
             end
-            do
+            if kind then
                 local name = plain(sid) and C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, sid)
                 if not str(name) then name = str(d.displayText) and d.displayText or (kind == "UNKNOWN" and "?" or kind) end
                 if not plain(sid) then sid = nil end
-                diag("ccdiag", "got " .. kind)
+                diag("ccdiag", (after and "after the fight: got " or "got ") .. kind)
                 local id = npcID("target")
                 if id and isTrue(call(UnitCanAttack, "player", "target")) then
                     creditControl(id, name, kind, sid)
@@ -2257,6 +2263,8 @@ local DISPEL = { Poison = { "micro_dispel_poison.tga", { 0.45, 0.85, 0.40 } }, D
 local GATHER = { leather = { "Skinnable", "Its corpse can be skinned." }, herb = { "Herbs on its corpse", "Its corpse can be gathered with Herbalism." },
                  rock = { "Ore on its corpse", "Its corpse can be mined." }, bolts = { "Parts on its corpse", "Its corpse can be salvaged with Engineering." } }
 local VERB = { Pacifies = "pacify", Banishes = "banish" } -- ("Stuns" gives "stun" by itself; these don't)
+B.ELITE_WORDS = "A hardened foe, stronger than its kind. Best faced with allies at your side."
+B.BOSS_WORDS = "A master of its domain, and a battle all its own. Gather a party before you face it."
 function B.Traits(id)
     local r = id and view(id)
     local t = {}
@@ -2270,9 +2278,10 @@ function B.Traits(id)
     local rk = rankOf(r)
     -- (0.1.849: a rare's emblem is the star of the list; a rare elite has both.)
     if isRare(rk) then add("micro_star.tga", RARE, "Rare", "A rare spawn: not often there.") end
-    if rk == "worldboss" then add("micro_skull.tga", ELITE, "Boss", "A boss: a fight of its own, far tougher than its level says.")
-    elseif rk == "rareelite" then add("micro_achievement.tga", ELITE, "Elite", "Much tougher than its level says.")
-    elseif rk and rk ~= "rare" then add("micro_achievement.tga", ELITE, RANK[rk] or "Elite", "Much tougher than its level says.") end
+    -- (0.1.884, the player on the old words about its level: "more natural RPG-style speech")
+    if rk == "worldboss" then add("micro_skull.tga", ELITE, "Boss", B.BOSS_WORDS)
+    elseif rk == "rareelite" then add("micro_achievement.tga", ELITE, "Elite", B.ELITE_WORDS)
+    elseif rk and rk ~= "rare" then add("micro_achievement.tga", ELITE, RANK[rk] or "Elite", B.ELITE_WORDS) end
     if r.mana or r.uc == "MAGE" then add("micro_stat_spell.tga", BLUE, "Caster", "Has mana and casts spells.")
     elseif r.uc == "PALADIN" then add("micro_stat_spell.tga", GREY, "Fighter with spells", "Fights hand to hand, with some mana to call on.") end
     local seenB = {}
@@ -2290,7 +2299,7 @@ function B.Traits(id)
         if kind == "UNKNOWN" then
             add("micro_stat_resist.tga", RED, "Disables you",
                 "Can stun you, knock you down or otherwise take control of your character" .. (name ~= "?" and (" with " .. name) or "")
-                .. ". The game does not say which in a fight.")
+                .. ".")
         else
             add("micro_stat_resist.tga", RED, word, verb and ("Can " .. verb .. " you with " .. name .. ".") or (word .. ", with " .. name .. "."))
         end
@@ -2314,7 +2323,7 @@ function B.Traits(id)
     -- look natural alongside our custom behavior icons". They are rows of
     -- their own now, lower down: B.Abilities.)
     if r.tame then add("micro_class_hunter.tga", GREEN, "Tameable", "A hunter can tame it." .. (r.f and (" Family: " .. r.f .. ".") or ""))
-    elseif r.t == "Beast" and r.f then add("micro_class_hunter.tga", GREY, "Likely tameable", "A beast of the " .. r.f .. " family. Not confirmed: only a hunter is told.") end
+    elseif r.t == "Beast" and r.f then add("micro_class_hunter.tga", GREY, "Likely tameable", "A beast of the " .. r.f .. " family.") end
     if r.sk and GATHER[r.sk] then add(r.sk == "leather" and "micro_skin.tga" or (r.sk == "rock" and "micro_node_ore.tga" or "micro_node.tga"), GOLD, GATHER[r.sk][1], GATHER[r.sk][2]) end
     if r.qs and next(r.qs) then
         local names = {}
@@ -3623,6 +3632,12 @@ function B:OnInit(db)
         if e == "CHAT_MSG_COMBAT_FACTION_CHANGE" then pcall(noteRep, a1) return end
         if e == "PLAYER_TARGET_CHANGED" then pcall(noteTarget); pcall(noteCorpse, "target") end
         if e == "PLAYER_REGEN_ENABLED" then
+            -- (0.1.884) What took control of you is hidden in a fight (207
+            -- of 207 on record). One still on you as the fight ends is
+            -- asked about again, now and a moment on (before the fight's
+            -- kills are settled at 0.6): the hiding is the fight's.
+            pcall(noteControl, true)
+            C_Timer.After(0.3, function() pcall(noteControl, true) end)
             C_Timer.After(0.3, function() pcall(noteDeath, "target") end)
             C_Timer.After(0.6, function()
                 local kills = {}
