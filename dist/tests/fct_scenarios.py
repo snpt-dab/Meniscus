@@ -307,5 +307,121 @@ line("swing"); run(0.26); hit("nameplate1", 22, 1); hit("target", 22, 1)
 run(2.5)
 ''', expect=lambda n, d: (whose(n) == ['you:shot', 'you:swing'], 'both yours: ' + str(whose(n)))))
 
+# R. (0.1.878) the fight recorded on 2026-12-07 (the saved record's lines 375.52 to 382.90): a hunter
+#    in melee beside the pet, attack on, the pet's swing 2.0 s and yours 1.7 s, the pet's Claw in the
+#    very instant of each "spell" line. The code of 0.1.877 drew every one of these as yours.
+MELEE = PETSET + '''
+WORLD.auto = true
+WORLD.speeds = { pet = 2.0, player = 1.7 }
+function petcast(id) fire("UNIT_SPELLCAST_SUCCEEDED", "pet", "c", id or 16827) end
+function owncast(id) fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c", id or 2973) end
+function both(n, ind, act) hit("nameplate1", n, 1, ind, act); hit("target", n, 1, ind, act) end
+function claw() petcast(); line("spell"); both(9) end
+T0 = nil
+function at(t) T0 = T0 or GetTime(); local d = T0 + t - GetTime(); if d > 0.004 then run(d) end end
+'''
+REPLAY = '''
+at(0.00) line("swing")
+at(0.32) both(20)
+at(0.65) line("swingmiss")
+at(0.96) petcast(2649)
+at(1.64) both(0, "", "PARRY")
+at(1.67) claw()
+at(1.78) line("swing")
+at(2.11) both(21)
+at(2.67) line("swing")
+at(3.40) claw() line("swing")
+at(3.66) both(14)
+at(3.74) both(22)
+at(4.59) line("swing")
+at(4.95) claw()
+at(5.10) line("swing")
+at(5.44) both(15)
+at(5.59) both(23)
+at(6.61) claw() line("swing")
+at(6.86) line("swing")
+at(7.19) both(16)
+at(7.38) both(24)
+run(2.5)
+'''
+WANT_R = ['you:swing', 'pet:swingmiss', 'pet:spell', 'you:swing', 'pet:spell', 'pet:swing', 'you:swing', 'pet:swing', 'pet:spell',
+          'you:swing', 'pet:spell', 'pet:swing', 'you:swing']
+results.append(scenario('R. the recorded fight: in melee beside the pet, attack on', MELEE + REPLAY,
+                        expect=lambda n, d: (sorted(whose(n)) == sorted(WANT_R),
+                                             'four claws, four of the pet\'s swings, five of yours: ' + str(whose(n)))))
+
+# S. the same fight where the game will not say how fast anyone strikes: the claws are still the
+#    pet's (that needs no speed), the swings stay yours as before
+results.append(scenario('S. the recorded fight, speeds hidden: claws the pet\'s, swings as before', MELEE + 'WORLD.speeds = nil\n' + REPLAY,
+                        expect=lambda n, d: (whose(n).count('pet:spell') == 4 and not any(w.startswith('pet:swing') for w in whose(n)),
+                                             str(whose(n)))))
+
+# T. a strike of your own in the instant of the pet's cast is not given to the pet, and neither is
+#    a tick of yours that lands in that instant
+results.append(scenario('T. your own strike, and your tick, in the instant of the pet\'s cast: yours', MELEE + '''
+at(0.00) petcast() owncast() line("spell") both(30)
+at(2.00) petcast() both(5) line("tick")
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:spell', 'you:tick'], str(whose(n)))))
+
+# U. one cast of the pet's is one line's: a second spell line in that instant is not the pet's by it
+results.append(scenario('U. two spell lines in the instant of one cast of the pet\'s: one is the pet\'s by it', MELEE + '''
+at(0.00) petcast() line("spell") both(9)
+at(0.02) line("spell") both(31)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['pet:spell', 'you:spell'] and sum(1 for x in n if 'engine #' in x and 'in the instant of its cast' in x) == 1,
+                          str(whose(n)))))
+
+# U2. a spell of yours in the air as the pet claws: the claw is the pet's, and your spell, landing a
+#     moment later, is still yours (the claw's hit used to spend your cast's allowance, and your
+#     spell was then drawn as the pet's)
+results.append(scenario('U2. your spell in the air, the pet claws, your spell lands: one each', MELEE + '''
+at(0.00) owncast()
+at(0.30) petcast() line("spell") both(9)
+at(0.60) line("spell") both(31)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['pet:spell', 'you:spell'], str(whose(n)))))
+
+# T2. (the record's line 586.93) you are not swinging, the pet casts, and a tick of yours lands in
+#     that instant: the tick is not the cast's
+results.append(scenario('T2. attack off: a tick of yours in the instant of the pet\'s cast is yours', MELEE + '''
+WORLD.auto = false
+at(0.00) petcast() both(5) line("tick")
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:tick'], str(whose(n)))))
+
+# V3. the pet misses a beat (held for a swing's time): its next blow, two swings on, is still the pet's
+results.append(scenario('V3. the pet skips one swing: the blow two swings on is still the pet\'s', MELEE + '''
+at(0.0) line("swing")
+at(0.3) both(20)
+at(0.9) line("swing")
+at(1.4) both(10)
+at(1.7) line("swing")
+at(2.0) both(21)
+at(2.9) line("swing")
+at(3.4) line("swing") both(11)
+at(3.7) both(22)
+at(5.1) line("swing")
+at(5.4) both(23)
+at(6.8) line("swing")
+at(6.9) line("swing")
+at(7.1) both(24)
+at(7.4) both(12)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:swing', 'pet:swing', 'you:swing', 'pet:swing', 'you:swing', 'you:swing', 'you:swing', 'pet:swing'], str(whose(n)))))
+
+# V. only the pet is striking (your attack on, you not yet in reach): from its second blow on, the pet's
+results.append(scenario('V. attack on but only the pet strikes: its second blow on is the pet\'s', MELEE + '''
+at(0.0) line("swing")
+at(0.5) both(10)
+at(2.0) line("swing")
+at(2.5) both(11)
+at(4.0) line("swing")
+at(4.5) both(12)
+at(6.0) line("swing")
+at(6.5) both(13)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:swing', 'pet:swing', 'pet:swing', 'pet:swing'], str(whose(n)))))
+
 print('=' * 100)
 print('passed %d of %d' % (sum(1 for r in results if r), len(results)))

@@ -37,7 +37,13 @@ function METHODS:HookScript(n, fn)
     self.__scripts[n] = old and function(...) old(...) fn(...) end or fn
 end
 function METHODS:RegisterEvent(e) events[e] = events[e] or {}; events[e][self] = true; return true end
-function METHODS:RegisterUnitEvent(e) events[e] = events[e] or {}; events[e][self] = true; return true end
+-- (a unit's event reaches only a frame that asked for that unit, as in the game)
+function METHODS:RegisterUnitEvent(e, ...)
+    events[e] = events[e] or {}; events[e][self] = true
+    self.__units = self.__units or {}
+    self.__units[e] = { ... }
+    return true
+end
 function METHODS:UnregisterAllEvents() for _, set in pairs(events) do set[self] = nil end end
 function METHODS:Show() self.__shown = true end
 function METHODS:Hide() self.__shown = false end
@@ -167,7 +173,12 @@ function UnitThreatSituation(_, u)
 end
 function UnitAffectingCombat() return WORLD.combat end
 function InCombatLockdown() return WORLD.combat end
-function UnitAttackSpeed() return SECRET(2) end
+-- (hidden unless a case says how fast each strikes: WORLD.speeds = { pet = 2, player = 1.7 })
+function UnitAttackSpeed(u)
+    local v = WORLD.speeds and WORLD.speeds[u]
+    if v then return v end
+    return SECRET(2)
+end
 function UnitClassification() return "normal" end
 function UnitLevel() return 20 end
 function IsInGroup() return WORLD.grouped end
@@ -207,9 +218,15 @@ function fire(event, ...)
     if not set then return end
     local list = {}
     for f in pairs(set) do list[#list + 1] = f end
+    local who = ...
     for _, f in ipairs(list) do
         local fn = f.__scripts.OnEvent
-        if fn then fn(f, event, ...) end
+        local only = f.__units and f.__units[event]
+        local wanted = not only
+        if only then
+            for _, u in ipairs(only) do if u == who then wanted = true end end
+        end
+        if fn and wanted then fn(f, event, ...) end
     end
 end
 -- time moves on in steps of a hundredth of a second: timers, then every shown frame's OnUpdate

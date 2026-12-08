@@ -1957,6 +1957,11 @@ local function buildNumbers()
     -- Asked only after your own rules have passed a hit up, so with both of
     -- you on one enemy a blow can now and then be given to the wrong one.
     local petHits, lastPetSwing, byPet = {}, 0, false
+    -- (0.1.878) What the pairing goes by to tell the pet's blows from yours:
+    -- when each of you last cast, and the beat each of you keeps. See
+    -- "Whose blow a swing's or a shot's line is" below.
+    local W = { petCast = -99, ownCast = -99, SAME = 0.05, TOL = 0.25, STALE = 3.5 }
+    NP.Whose = W
     local function pets(unit, now)
         if NP.db.numbersPet == false then return false end
         local okE, has = pcall(UnitExists, "pet")
@@ -2071,6 +2076,7 @@ local function buildNumbers()
             local okN, n = pcall(C_Spell.GetSpellName, spellID)
             ctNote("PETCAST " .. tostring(okN and not secret(n) and n or spellID))
             if helpful(spellID) then return end
+            W.petCast, W.petCastUsed = GetTime(), false
             petHits[#petHits + 1] = GetTime() + 1.6
             if #petHits > 4 then table.remove(petHits, 1) end
         end)
@@ -2091,6 +2097,7 @@ local function buildNumbers()
                 lastHelp = now
                 return
             end
+            W.ownCast = now
             local ok, can = pcall(UnitCanAttack, "player", "target")
             if not ok or secret(can) or not can then return end
             hits[#hits + 1] = now + 2.6 -- (a bolt thrown from far off is in the air well over a second: 1.2 lost those)
@@ -2782,13 +2789,80 @@ local function buildNumbers()
     -- h nil: a line drawn with no hit to go by (only the second rule).
     local SHOT_WINDOW = 6 -- (a slow bow, with a long cast between two shots)
     local lastShotAt = -99
+    -- (0.1.878. The player on 0.1.877: "now i'm not seeing any paw FCT at
+    -- all". The record of that session (MinimalUIDB.ctlog, a hunter in melee
+    -- beside the pet, the notes of 0.1.872 in it) says which blow is whose:
+    --   * every "spell" line stands in the very instant of a cast of the
+    --     pet's (Claw: eleven of eleven, +0.00 s), and each was drawn as
+    --     yours, because with your attack on a hit on your enemy passes for
+    --     your swing before the pet is asked about. So: a line printed in
+    --     the instant of a cast of the pet's, and not of one of yours, is
+    --     that cast's (`L.petCast`, set as the line arrives). A tick is
+    --     never a cast's.
+    --   * the "swing" lines are TWO streams, each keeping its striker's own
+    --     speed (the pet's every 2.0 s, yours every 1.7 s, each within a
+    --     tenth of a second), and the rule of before called every one yours
+    --     while your attack was on. So each of you has a beat: a swing's
+    --     line goes to the one whose beat it keeps (`W.Beat`, as the line
+    --     arrives: `L.beat`). With no beat to go by (the first swing of a
+    --     fight, speeds the game will not say) the rule of before stands.
+    --     A beat is a guess: a blow that resets a swing can give one or
+    --     two lines to the wrong one before the beats are found again.
+    -- MinimalUIDB.petwhose counts each kind of decision: READ IT FIRST.)
+    local function whoseCount(key)
+        if not MinimalUIDB then return end
+        local t = MinimalUIDB.petwhose
+        if type(t) ~= "table" then t = {}; MinimalUIDB.petwhose = t end
+        t[key] = (t[key] or 0) + 1
+    end
+    W.Count = whoseCount
+    local function paceOf(unit, kept)
+        local ok, v = pcall(UnitAttackSpeed, unit)
+        if ok and type(v) == "number" and not secret(v) and v > 0.3 then W[kept] = v end
+        return W[kept]
+    end
+    -- How far `now` is from the beat a striker keeps (its last blow plus
+    -- whole swings at its speed); nothing with no blow on record, or one too
+    -- long ago to go by.
+    function W.Off(at, speed, now)
+        if not at or not speed then return nil end
+        local dt = now - at
+        if dt < 0 or dt > W.STALE * speed then return nil end
+        local k = math.max(1, math.floor(dt / speed + 0.5))
+        return math.abs(dt - k * speed)
+    end
+    function W.Beat(L, now)
+        if L.petKey == nil then W.petAt = nil return end
+        local ps, ys = paceOf("pet", "ps"), paceOf("player", "ys")
+        if not autoOn() then
+            -- (you are not swinging: the pet's, as before)
+            W.petAt, L.beat = now, "pet"
+            return
+        end
+        local ey, ep = W.Off(W.youAt, ys, now), W.Off(W.petAt, ps, now)
+        local who
+        if ey and ep then who = ep < ey and "pet" or "you"
+        elseif ey then who = ey <= W.TOL and "you" or "pet"
+        elseif ep then who = ep <= W.TOL and "pet" or "you"
+        end
+        if who == nil then
+            -- (no beat on record: yours, the rule of before; yours starts here)
+            if ys then W.youAt = now end
+            whoseCount(ys and "swing: no beat to go by yet (yours, as before)" or "swing: your speed can't be read (yours, as before)")
+            return
+        end
+        L.beat = who
+        if who == "pet" then W.petAt = now else W.youAt = now end
+        whoseCount(who == "pet" and "swing: the pet's, by its beat" or "swing: yours, by your beat")
+    end
     petBlow = function(L, h)
         if L.petKey == nil then return false end
         if h and h.key ~= L.petKey then return false end
         if L.kind == "shot" or L.kind == "shotmiss" then return false end
         if L.firing then return true end
-        if not h then return false end
-        return not (h.key == L.key and h.auto)
+        if not h then return L.beat == "pet" end
+        if not (h.key == L.key and h.auto) then return true end
+        return L.beat == "pet"
     end
     local function ePair(L, h, how, now)
         L.used, h.done, h.mine = true, true, true
@@ -2799,13 +2873,18 @@ local function buildNumbers()
         if h.cls ~= "heal" then
             if KSLOW[L.kind] then
                 pet = petBlow(L, h)
+            elseif L.petCast then
+                pet = true
+            elseif KAFTER[L.kind] then
+                pet = false -- (a tick is nobody's cast)
             else
                 pet = (not h.own) and h.petSign == true
             end
         end
         h.pet = pet
         h.how = string.format("%s line, %s (%+.2f s)%s", L.kind, how, dt,
-            pet and (L.firing and ", pet's (you were shooting)" or ", pet's") or "")
+            pet and ((L.firing and ", pet's (you were shooting)") or (L.petCast and ", pet's (in the instant of its cast)")
+                or (L.beat == "pet" and ", pet's (its beat)") or ", pet's") or "")
         note(string.format("  engine #%d: yours: %s", h.id, h.how))
         lastPaired = h
         h.quick = not KSLOW[L.kind] and not KAFTER[L.kind]
@@ -3023,6 +3102,7 @@ local function buildNumbers()
                 lastShotAt = now
             else
                 L.firing = now - lastShotAt <= SHOT_WINDOW
+                if not L.firing then W.Beat(L, now) end
             end
             -- (A swing reported at once, its line a frame behind it: seen.)
             for i = #eHits, 1, -1 do
@@ -3034,6 +3114,12 @@ local function buildNumbers()
                 end
             end
         else
+            -- (0.1.878: printed in the instant of a cast of the pet's, and not of one of yours)
+            if not KAFTER[kind] and (cls == "wound" or cls == "miss") and not W.petCastUsed
+               and math.abs(now - W.petCast) <= W.SAME and math.abs(now - W.ownCast) > W.SAME then
+                L.petCast, W.petCastUsed, W.petLineAt = true, true, now
+                whoseCount("spell: the pet's, in the instant of its cast")
+            end
             local prev
             for i = #eHits, 1, -1 do
                 local h = eHits[i]
@@ -3686,9 +3772,17 @@ local function buildNumbers()
             elseif typedOn() then
                 -- Our own filter is in the log: lines are paired with hits
                 -- (see "Whose hit, with our own filter in the log").
-                local own = yoursOnly(unit, key, action, now)
+                -- (0.1.878: a hit reported while a line of the pet's cast
+                -- of this instant waits is that cast's. It is not asked
+                -- whether it is yours: asking spends your own cast's
+                -- allowance, and your spell that lands a moment later was
+                -- then no longer yours and so, the pet's allowance being
+                -- open, the pet's.)
+                local petNow = action ~= "HEAL" and W.petLineAt ~= nil and math.abs(now - W.petLineAt) <= W.SAME
+                if petNow then W.petLineAt = nil; take(petHits, now) end
+                local own = (not petNow) and yoursOnly(unit, key, action, now) or false
                 local ownWhy = why
-                local pet = (not own) and action ~= "HEAL" and pets(unit, now) or false
+                local pet = petNow or ((not own) and action ~= "HEAL" and pets(unit, now)) or false
                 local grouped = IsInGroup and IsInGroup()
                 if secret(grouped) then grouped = false end
                 -- On your own, the plain sign: an enemy that is fighting you
