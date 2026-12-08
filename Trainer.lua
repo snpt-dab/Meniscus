@@ -757,6 +757,62 @@ end
 -- gold glow that our recolouring leaves all but unseen. Ours: an accent
 -- wash over the row and a bar down its left, shown while the game's mark
 -- is.
+-- THE PICKED ROW'S MARKS FOLLOW THE CARD (0.1.892). Seen with a picture:
+-- "there's a fill issue on this, both the background for the card and the
+-- left border fill". MEASURED on it: the wash was a plain rectangle two
+-- units inside the row, so its square corners lay over the card's rounded
+-- border and a dark line of the card's own fill showed above and below it;
+-- the bar was a square strip three wide laid over the card's rounded left
+-- edge, stopping five short of top and bottom. The card is the skin's
+-- (Skins.lua, deepRow): a border of radius min(8, h / 2) and a fill one
+-- unit inside it, one less round. Now the wash is that fill's very shape
+-- (ns.RoundedRect, inset 1; its parts do not overlap, so it is one even
+-- strength; on the row itself, ARTWORK -8, under picture and words, and
+-- every part listed in __muiOwn so the skin's pass leaves it), and the bar
+-- is a SPINE: the card's own outline in the accent colour seen through a
+-- window SEL.SPINE wide at the row's left (a clipping frame; its textures
+-- on a child of the clip, as clipping needs), so it follows the rounded
+-- corners and tapers into them.
+local SEL = { SPINE = 4, WASH = 0.20, ROUND = 8 }
+TR.PetSel = SEL
+function SEL.Radius(b)
+    local h = b.GetHeight and b:GetHeight()
+    if not num(h) or h <= 0 then return SEL.ROUND end
+    return math.min(SEL.ROUND, h / 2)
+end
+function SEL.Make(b)
+    local rad = SEL.Radius(b)
+    local had = {}
+    for _, r in ipairs({ b:GetRegions() }) do had[r] = true end
+    ns.RoundedRect(b, -8, 1, math.max(rad - 1, 0.5), T.accent[1], T.accent[2], T.accent[3], SEL.WASH, "ARTWORK")
+    local wash = {}
+    b.__muiOwn = b.__muiOwn or {}
+    for _, r in ipairs({ b:GetRegions() }) do
+        if not had[r] then
+            wash[#wash + 1] = r
+            b.__muiOwn[r] = true -- (so the deep pass leaves them be)
+        end
+    end
+    local clip = CreateFrame("Frame", nil, b)
+    clip.__muiOurs = true
+    clip:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+    clip:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+    clip:SetWidth(SEL.SPINE)
+    clip:SetClipsChildren(true)
+    local inner = CreateFrame("Frame", nil, clip)
+    inner:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+    inner:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+    ns.RoundedRect(inner, 0, 0, rad, T.accent[1], T.accent[2], T.accent[3], 1, "ARTWORK")
+    clip.inner = inner
+    return wash, clip
+end
+function SEL.Show(b, on)
+    on = on and true or false
+    if b.__muiSelOn == on then return end
+    b.__muiSelOn = on
+    for _, r in ipairs(b.__muiSel) do r:SetShown(on) end
+    b.__muiSelBar:SetShown(on)
+end
 function petRowWidths(b)
     local name, sub = b.name, b.nameSubText
     -- (0.1.755, seen in game: the cost flashed yellow on the row picked
@@ -785,30 +841,11 @@ function petRowWidths(b)
     local st = b.selectedTex
     if st and st.IsShown and b.CreateTexture then
         local on = st:IsShown() and true or false
-        if on and not b.__muiSel then
-            -- (0.1.752, seen in game: no wash on the first row. That row is
-            -- picked as the window opens, so its wash existed when the
-            -- window was first stripped of its background art, and went
-            -- with it. It is drawn a layer up, under the picture and words,
-            -- where the bar, which survived, also is safe.)
-            local wash = b:CreateTexture(nil, "ARTWORK", nil, -8)
-            wash:SetPoint("TOPLEFT", 2, -2)
-            wash:SetPoint("BOTTOMRIGHT", -2, 2)
-            wash:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 0.20)
-            local bar = b:CreateTexture(nil, "OVERLAY", nil, 6)
-            bar:SetPoint("TOPLEFT", 1, -5)
-            bar:SetPoint("BOTTOMLEFT", 1, 5)
-            bar:SetWidth(3)
-            bar:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
-            b.__muiSel, b.__muiSelBar = wash, bar
-            -- (so the deep pass leaves them be)
-            b.__muiOwn = b.__muiOwn or {}
-            b.__muiOwn[wash], b.__muiOwn[bar] = true, true
+        if on and not b.__muiSel and not b.__muiSelFail then
+            local ok, wash, spine = pcall(SEL.Make, b)
+            if ok and wash and spine then b.__muiSel, b.__muiSelBar = wash, spine else b.__muiSelFail = true end
         end
-        if b.__muiSel then
-            b.__muiSel:SetShown(on)
-            b.__muiSelBar:SetShown(on)
-        end
+        if b.__muiSel then SEL.Show(b, on) end
     end
 end
 local function petDress(f)

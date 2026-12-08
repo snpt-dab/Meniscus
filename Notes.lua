@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [892] = {
+        "Beast Training: the picked skill's highlight now fills its card exactly, rounded corners and all, and the bar at its left follows the card's rounded edge. It was a square patch and a square strip laid over a rounded card.",
+    },
     [890] = {
         "Beast Training: after logging in, the game's first list shows skills your pet already knows as ones to learn. The first click on the pet training mark after a login now casts it twice, and if the list still looks wrong a Refresh list button on the window asks for it again. Whether the double cast is enough is not known yet.",
     },
