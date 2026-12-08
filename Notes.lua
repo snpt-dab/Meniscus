@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [896] = {
+        "Roster, bank view: a bank tab you have not given a picture shows a small strongbox in place of the game's red question mark. A picture you chose for a tab stays.",
+    },
     [895] = {
         "Item comparisons: Spell Healing now has its own green emblem and Spell Damage carries the wand. Both were words alone.",
         "Roster: a character with no attributes on file yet shows \"?\" on each tile, with what its gear adds in green behind it, in place of a bare \"+3\" or \"+0\". The tile's tooltip says to play it once.",

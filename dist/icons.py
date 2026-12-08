@@ -352,6 +352,9 @@ def icons():
     # spell healing (0.1.895; seen in a comparison in words alone, beside "Spell Damage"):
     # a solid disc with a cross cut out of it. A bare cross would stand right before a
     # number that begins with a plus, and read as one.
+    # a bank tab given no picture (0.1.896): a strongbox, lid line and clasp
+    I['bank_tab'] = (Icon().box(4.2, 6.6, 19.8, 18.4, rad=2.4, w=1.7).line([(4.6, 11.2), (9.6, 11.2)], w=1.5)
+                     .line([(14.4, 11.2), (19.4, 11.2)], w=1.5).box(10.4, 9.2, 13.6, 13.4, rad=1.0, fill=True))
     I['stat_heal'] = Icon().dot(12, 12, 9.4).minus(Icon().line([(12, 7.0), (12, 17.0)], w=3.6).line([(7.0, 12), (17.0, 12)], w=3.6))
     # defense: a shield
     I['stat_defense'] = Icon().line([(6, 5.2), (18, 5.2), (18, 12), (12, 19), (6, 12)], close=True)

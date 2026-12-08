@@ -770,6 +770,23 @@ check('tabs, shown: a tab under its own name, with how full it is; not the game\
       lua.eval('hover(VV.bagTiles[1])'))
 check('tabs, shown: the tab\'s own picture', lua.eval('VV.bagTiles[1].icon.tex') == 133633 and lua.eval('VV.bagTiles[2].icon.tex') == 134000)
 check('tabs, shown: a tab not bought says so', lua.eval('hover(VV.bagTiles[3])') == 'Bank tab 3 / Not bought', lua.eval('hover(VV.bagTiles[3])'))
+# (0.1.896) the game's question mark, or no picture on file: our emblem
+lua.execute("""
+function faces() local o = {} for i = 1, 3 do local t = VV.bagTiles[i] o[i] = (t.icon.shown and "picture" or "-") .. "/" .. (t.mark.shown and "emblem" or "-") end return table.concat(o, " ") end
+""")
+check('tabs, shown: a tab with a picture of its own wears it, and no emblem of ours', lua.eval('faces()') == 'picture/- picture/- -/-', lua.eval('faces()'))
+lua.execute('KEEPI1, KEEPI2 = REC.blay.icon1, REC.blay.icon2 REC.blay.icon1 = 134400 REC.blay.icon2 = nil VV.partPills.gear.click() VV.partPills.bank.click()')
+check('tabs, shown: the game\'s question mark, and no picture on file, are our emblem; a place not bought has neither',
+      lua.eval('faces()') == '-/emblem -/emblem -/-', lua.eval('faces()'))
+check('tabs, shown: the emblem is our file, and the tile still says its size and name',
+      str(lua.eval('VV.bagTiles[1].mark.tex')).endswith('/micro_bank_tab.tga') and lua.eval('bagrow()').startswith('12 | 6 | Not bought')
+      and lua.eval('hover(VV.bagTiles[1])') == 'Bank Tab 1 / 9 of 12 slots free', (lua.eval('VV.bagTiles[1].mark.tex'), lua.eval('bagrow()')))
+lua.execute('VV.bagTiles[1].scripts.OnLeave(VV.bagTiles[1]) VV.partPills.bags.click()')
+check('tabs, shown: over to the carried bags, no emblem stays on a tile', 'emblem' not in lua.eval('faces()') and lua.eval('VV.bagTiles[1].icon.shown') is True, lua.eval('faces()'))
+lua.execute('VV.partPills.bank.click()')
+check('tabs, shown: ... and back on the bank it is there again', lua.eval('faces()') == '-/emblem -/emblem -/-', lua.eval('faces()'))
+lua.execute('REC.blay.icon1, REC.blay.icon2 = KEEPI1, KEEPI2 VV.partPills.gear.click() VV.partPills.bank.click()')
+check('tabs, shown: a picture chosen since takes the emblem\'s place', lua.eval('faces()') == 'picture/- picture/- -/-', lua.eval('faces()'))
 lua.execute('hover(VV.bagTiles[1])')
 check('tabs, shown: a tab under the mouse lights its own slots and no others',
       lua.eval('VV.tiles[1].ring.c[3]') == 0.9 and lua.eval('VV.tiles[12].ring.c[3]') == 0.9 and lua.eval('VV.tiles[13].ring.c[3]') != 0.9)
@@ -971,8 +988,20 @@ local function updateRadar(card, unit, gear) RADAR = gear end
 LIVE = nil
 function UnitStat(unit, i) if LIVE then return LIVE[i], LIVE[i] + 2, 2, 0 end return 0, 0, 0, -9 end
 function UnitResistance() return 0, 0, 0, 0 end
-""" + CHAR[O0:O1] + """
+""" + CHAR[O0:O1] + CHAR[CHAR.index('function C.NoPicture(tex)'):CHAR.index('do\n    local RAIL_W, CARD_H, CARD_GAP')] + """
 OA, FILL, TEXT, DIM = C.OtherAttr, C.FillOtherCard, T.text, T.textDim
+NOPIC, FACE = C.NoPicture, C.TabFace
+function tile(mark)
+    local t = { icon = { on = "untouched" } }
+    function t.icon:SetShown(v) self.on = v end
+    if mark then t.mark = { on = "untouched" } function t.mark:SetShown(v) self.on = v end end
+    return t
+end
+function face(b, tex, nomark)
+    local t = tile(not nomark)
+    local ours = FACE(t, b, tex)
+    return tostring(ours) .. " " .. tostring(t.icon.on) .. " " .. tostring(t.mark and t.mark.on)
+end
 CARD = { attrs = {}, resists = {}, setResists = function() end, list = { SetData = function() end } }
 for i = 1, 5 do
     local t = { Show = function() end }
@@ -1024,6 +1053,28 @@ check('... each before the figure\'s own line', all(CHAR[i:].split('\n')[1].stri
       for i in [CHAR.index(TIPLINE), CHAR.rindex(TIPLINE)]))
 check('the graph\'s corner takes the mark from its tile', 'tile.index, tile.unknown = eff, pos, neg, src.unit, src.index, src.unknown' in CHAR)
 check('your own sheet never keeps the mark', 'tile.unit, tile.index, tile.unknown = unit or "player", i, nil' in CHAR)
+
+# a bank tab's tile (0.1.896): the game's question mark, or no picture on
+# file, is our strongbox; a picture the player chose stays
+check('no picture: none on file, the game\'s question mark by its number, and by its file however it is spelled',
+      all(lua.eval('NOPIC(%s)' % v) is True for v in ('nil', '0', '134400', '"INTERFACE\\\\ICONS\\\\INV_MISC_QUESTIONMARK.BLP"',
+                                                     '"Interface/Icons/INV_Misc_QuestionMark"')))
+check('... a picture of the player\'s choosing is a picture', all(lua.eval('NOPIC(%s)' % v) is False for v in ('133633', '134401', '1', '"Interface/Icons/INV_Misc_Bag_08"')))
+check('... and nothing else passes for none', all(not lua.eval('NOPIC(%s)' % v) for v in ('true', '{}', '""', '"question"')))
+check('a tab with the game\'s question mark: our emblem, the picture put away', lua.eval('face({ tab = true }, 134400)') == 'true false true', lua.eval('face({ tab = true }, 134400)'))
+check('a tab with no picture on file yet: our emblem too', lua.eval('face({ tab = true }, nil)') == 'true false true')
+check('a tab with its own picture: the picture, no emblem', lua.eval('face({ tab = true }, 133633)') == 'false true false')
+check('a bag is never dressed as a tab, with a picture or with none', lua.eval('face({ item = 4496 }, 133633)') == 'false true false'
+      and lua.eval('face({ item = 0 }, nil)') == 'false true false')
+check('an empty place: no emblem left from the tab shown before, its picture not touched', lua.eval('face(nil, nil)') == 'false untouched false'
+      and lua.eval('face(nil, 134400)') == 'false untouched false')
+check('a tile made without the emblem keeps its picture', lua.eval('face({ tab = true }, 134400, true)') == 'false true nil')
+check('the tab tiles go through it: with what lies there', 't.icon:SetTexture(tex or BAG_ICON)\n                    C.TabFace(t, b, tex)' in CHAR)
+check('... and with nothing there', 't.icon:Hide()\n                    C.TabFace(t, nil)' in CHAR)
+check('the emblem is a file, made on every tile, small, in the middle, and put away at its making',
+      os.path.isfile(os.path.join(ADDON, 'Media', 'micro_bank_tab.tga'))
+      and 't.mark:SetTexture(MEDIA .. "micro_bank_tab.tga")\n        t.mark:SetSize(14, 14)\n        t.mark:SetPoint("CENTER")' in CHAR
+      and 't.mark:Hide()\n        t.count = text(t, 9, true)' in CHAR)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

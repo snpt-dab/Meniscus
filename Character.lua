@@ -3161,6 +3161,24 @@ end
 -- this view fails to build); see CLAUDE.md, "Reworks ... how they are
 -- staged". Everything here is drawn from the saved record: nothing reads
 -- the game in a fight.
+-- A bank tab's tile in the Roster (0.1.896; asked for: "Yes, our emblem").
+-- The game shows a tab given no picture with its red question mark
+-- (BankFrameTemplates.lua: `tabData.icon or QUESTION_MARK_ICON`; the tab's
+-- saved picture is then the mark's own number, 134400), which on a tile of
+-- ours reads as something gone wrong. Such a tab, and one with no picture
+-- on file yet, gets our strongbox; a picture the player chose stays.
+function C.NoPicture(tex)
+    if tex == nil or tex == 0 or tex == 134400 then return true end
+    return type(tex) == "string" and tex:lower():find("inv_misc_questionmark", 1, true) ~= nil
+end
+-- t: the tile (icon, mark), b: what lies in its place (nil: nothing), tex:
+-- the picture found for it. Answers whether the tile wears our emblem.
+function C.TabFace(t, b, tex)
+    local ours = (b and b.tab and t.mark and C.NoPicture(tex)) and true or false
+    if t.mark then t.mark:SetShown(ours) end
+    if b then t.icon:SetShown(not ours) end
+    return ours
+end
 do
     local RAIL_W, CARD_H, CARD_GAP = 154, 40, 4
     local RAIL_PAD, BAG_ROW = 5, 28
@@ -3726,6 +3744,12 @@ do
         t.icon:SetAllPoints(mask)
         t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         t.icon:AddMaskTexture(mask)
+        t.mark = t:CreateTexture(nil, "ARTWORK")
+        t.mark:SetTexture(MEDIA .. "micro_bank_tab.tga")
+        t.mark:SetSize(14, 14)
+        t.mark:SetPoint("CENTER")
+        t.mark:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+        t.mark:Hide()
         t.count = text(t, 9, true)
         t.count:SetPoint("BOTTOMRIGHT", -2, 2)
         t.count:SetShadowOffset(1, -1)
@@ -3781,12 +3805,13 @@ do
                         tex = x
                     end
                     t.icon:SetTexture(tex or BAG_ICON)
-                    t.icon:Show()
+                    C.TabFace(t, b, tex)
                     t.count:SetText(tostring(b.size))
                     if b.special then t.ring(SPECIAL[1], SPECIAL[2], SPECIAL[3], 1) else t.ring(T.border[1], T.border[2], T.border[3], 1) end
                     t:SetAlpha(1)
                 else
                     t.icon:Hide()
+                    C.TabFace(t, nil)
                     t.count:SetText("")
                     t.ring(T.border[1], T.border[2], T.border[3], 1)
                     t:SetAlpha(unbought and 0.3 or 0.65)
