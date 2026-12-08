@@ -964,37 +964,124 @@ end
 -- frame is written to. Whether that does it is NOT known until seen:
 -- MinimalUIDB.petfilter says what each filter read and how many lines the
 -- list had before and after.)
+-- (0.1.879, the second report, on 0.1.877: the first Beast Training of a
+-- session "opens with all 'inclusive' filters turned on (available, not
+-- available, already known). clicking it a second time keeps the window
+-- open but then the filters are correct in that it only shows me what i can
+-- learn. reloading ... only shows me the one ability i can currently
+-- learn". So setting each filter the other way and back in ONE moment
+-- (0.1.872) did not do it. READ in the game's files: nothing in its Lua sets
+-- these filters on this game (the saved choices are loaded for the classic
+-- game type only), and its own filter menu changes ONE filter a click, the
+-- list coming again with TRAINER_UPDATE. WHY the first list of a session is
+-- the odd one is NOT known: either the filters all begin switched on, or
+-- the first list comes before they are applied. Both are met:
+--   1. once a session, at the first pet list: "already known" is switched
+--      off if it reads on (what the player calls correct; a choice made in
+--      the game's menu afterwards stays for the session);
+--   2. 0.4 s on the list is LOOKED AT: lines of a kind its filter leaves
+--      out mean the list does not follow its filters, and that filter is
+--      switched on, and a quarter second later off again, as two clicks in
+--      the game's menu would; twice at most.
+-- MinimalUIDB.petfilter is a list now, a line per opening (the last eight):
+-- what the filters and the list read at opening, what was done, what they
+-- read afterwards. READ IT FIRST.)
 local PET_FILTERS = { "available", "unavailable", "used" }
-local petFilterAt = 0
+local PET_WORD = { available = "can learn", unavailable = "can't yet", used = "known" }
+local PF = { at = 0, openings = 0, usedSet = false, ROUNDS = 2, LOOK = 0.4, BACK = 0.25 }
+TR.PetFilter = PF
+function PF.Flags()
+    local t = {}
+    for _, k in ipairs(PET_FILTERS) do
+        local on = call(GetTrainerServiceTypeFilter, k)
+        if secret(on) then t[k] = "hidden" else t[k] = on and true or false end
+    end
+    return t
+end
+function PF.Lines()
+    local n = call(GetNumTrainerServices)
+    local c = { available = 0, unavailable = 0, used = 0, other = 0 }
+    if type(n) ~= "number" or secret(n) then return nil, c end
+    for i = 1, n do
+        local ok, _, typ = pcall(GetTrainerServiceInfo, i)
+        if ok and type(typ) == "string" and not secret(typ) and c[typ] then c[typ] = c[typ] + 1 else c.other = c.other + 1 end
+    end
+    return n, c
+end
+function PF.Words(flags, n, c)
+    local bits = {}
+    for _, k in ipairs(PET_FILTERS) do
+        local f = flags[k]
+        bits[#bits + 1] = PET_WORD[k] .. " " .. (f == "hidden" and "hidden" or (f and "shown" or "left out")) .. " (" .. tostring(c[k]) .. ")"
+    end
+    return table.concat(bits, ", ") .. "; " .. tostring(n) .. " lines"
+end
+-- The kinds the list holds although their filter leaves them out.
+function PF.Odd(flags, c)
+    local odd
+    for _, k in ipairs(PET_FILTERS) do
+        if flags[k] == false and (c[k] or 0) > 0 then odd = odd or {}; odd[#odd + 1] = k end
+    end
+    return odd
+end
+function PF.Say(line)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.petfilter
+    if type(t) ~= "table" then t = {}; MinimalUIDB.petfilter = t end
+    t[#t + 1] = line
+    while #t > 8 do table.remove(t, 1) end
+end
+local function petListUp()
+    local f = _G.ClassTrainerFrame
+    return (TR.pass and f and f:IsShown()) and true or false
+end
 local function petFilters()
     local now = GetTime()
-    if now - petFilterAt < 1 then return end
-    petFilterAt = now
+    if now - PF.at < 1 then return end
+    PF.at = now
     if type(GetTrainerServiceTypeFilter) ~= "function" or type(SetTrainerServiceTypeFilter) ~= "function" then
-        if MinimalUIDB then MinimalUIDB.petfilter = "this game has no call for the list's filters" end
+        PF.Say("this game has no call for the list's filters")
         return
     end
+    PF.openings = PF.openings + 1
+    local nth = PF.openings
     C_Timer.After(0.1, function()
-        local f = _G.ClassTrainerFrame
-        if not (TR.pass and f and f:IsShown()) then return end
-        local before = call(GetNumTrainerServices)
-        local bits = {}
-        for _, k in ipairs(PET_FILTERS) do
-            local on = call(GetTrainerServiceTypeFilter, k)
-            if secret(on) then
-                bits[#bits + 1] = k .. " hidden"
-            else
-                on = on and true or false
-                bits[#bits + 1] = k .. (on and " shown" or " left out")
-                pcall(SetTrainerServiceTypeFilter, k, not on)
-                pcall(SetTrainerServiceTypeFilter, k, on)
+        if not petListUp() then return end
+        local flags = PF.Flags()
+        local n, c = PF.Lines()
+        local said = { (date and date("%H:%M:%S") or "") .. " opening " .. nth .. " of the session: " .. PF.Words(flags, n, c) }
+        -- 1. Once a session: what the pet already knows is left out.
+        if not PF.usedSet and flags.used ~= "hidden" then
+            PF.usedSet = true
+            if flags.used == true then
+                pcall(SetTrainerServiceTypeFilter, "used", false)
+                said[#said + 1] = "known ones were shown: switched off"
             end
         end
-        C_Timer.After(0.4, function()
-            if not MinimalUIDB then return end
-            MinimalUIDB.petfilter = "at opening: " .. table.concat(bits, ", ") .. "; " .. tostring(before)
-                .. " lines before the filters were set again, " .. tostring(call(GetNumTrainerServices)) .. " after"
-        end)
+        -- 2. Does the list follow its filters?
+        local function settle(round)
+            C_Timer.After(PF.LOOK, function()
+                if not petListUp() then
+                    said[#said + 1] = "the window had gone"
+                    return PF.Say(table.concat(said, "; "))
+                end
+                local fl = PF.Flags()
+                local n2, c2 = PF.Lines()
+                local odd = PF.Odd(fl, c2)
+                if odd and round <= PF.ROUNDS then
+                    said[#said + 1] = "the list held " .. table.concat(odd, " and ") .. " lines its filter leaves out: switched on, and off again (" .. round .. ")"
+                    for _, k in ipairs(odd) do pcall(SetTrainerServiceTypeFilter, k, true) end
+                    C_Timer.After(PF.BACK, function()
+                        for _, k in ipairs(odd) do pcall(SetTrainerServiceTypeFilter, k, false) end
+                        settle(round + 1)
+                    end)
+                    return
+                end
+                said[#said + 1] = "then: " .. PF.Words(fl, n2, c2) .. (odd and " (STILL NOT AS ITS FILTERS SAY)" or "")
+                PF.Say(table.concat(said, "; "))
+            end)
+        end
+        settle(1)
     end)
 end
 TR.PetFilters = petFilters

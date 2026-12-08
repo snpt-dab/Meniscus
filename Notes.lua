@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [879] = {
+        "Hunter: the first Beast Training of a session should now open showing only what the pet can learn or can't learn yet, not what it already knows. If it still lists the known ones, close it and tell us: the next reload records what happened.",
+    },
     [878] = {
         "Hunter: your pet's Claw shows the paw again, and its bites do too while you fight in melee beside it. Bites are told from your own swings by their rhythm, so now and then one may go to the wrong one.",
         "Hunter: a tick of your sting is no longer drawn as the pet's, nor a shot of yours that lands just after the pet claws.",
