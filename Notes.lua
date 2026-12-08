@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [880] = {
+        "Warrior: the Battle Shout ring is now brought back more surely at login, and is made as a fight begins if it is missing. If it still fails to come to the middle when a fight starts with the shout off, reload after that fight and tell us.",
+        "A reminder ring in the middle of the screen no longer takes your clicks (a right-click on it there used to dismiss it). Right-click it in its corner to dismiss it.",
+    },
     [879] = {
         "Hunter: the first Beast Training of a session should now open showing only what the pet can learn or can't learn yet, not what it already knows. If it still lists the known ones, close it and tell us: the next reload records what happened.",
     },

@@ -1499,6 +1499,33 @@ local function keepBook(create)
     end
     return db.keepBuff[key]
 end
+-- (0.1.880. Reported on 0.1.877: "the battle shout doesn't seem to be
+-- working for the warrior (the reminder i mean) when it's timed out and i
+-- enter combat". NOT FOUND BY READING: the stand-in plays exactly that
+-- (run out with no fight on, a fight begins) and the ring comes to the
+-- middle and flashes. Nothing on record said what the ring did in game, so
+-- now there is: MinimalUIDB.keepring, the last twenty things a kept ring
+-- did or met, in words. READ IT FIRST. Three weak places were found on the
+-- way and mended, any of which gives "no reminder as a fight begins":
+--   * at login the ring was brought back in ONE try five seconds in, and
+--     only if the spell read as known by a check made for the Quick Buff
+--     pill (the spell found by name, then asked for by number: whether
+--     that number is the rank you hold is not known here). It is tried
+--     again every five seconds until it can be told, and a spell found by
+--     name is enough: the book says you have cast it.
+--   * a fight beginning with the shout on file and NO ring made one never.
+--     It is looked for there and then.
+--   * a ring in the middle of the screen took the mouse, and a right-click
+--     on it (the click that attacks) forgot the shout until the next cast.
+--     Away from its corner a ring lets clicks through.)
+local function ringNote(s)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.keepring
+    if type(t) ~= "table" then t = {}; MinimalUIDB.keepring = t end
+    t[#t + 1] = (date and date("%H:%M:%S ") or "") .. s
+    while #t > 20 do table.remove(t, 1) end
+end
+QB.RingNote = ringNote
 -- Spells that take one another's place (one seal at a time) share a ring.
 local function family(name) return name:match("^Seal of ") and "Seal" or name end
 local function buildRecast()
@@ -1595,7 +1622,8 @@ local function buildRecast()
         end)
         f:SetScript("OnLeave", function() GameTooltip:Hide() end)
         f:SetScript("OnMouseUp", function(self, button)
-            if button == "RightButton" and self.dismiss then GameTooltip:Hide(); self.dismiss(self) end
+            -- (only at home: see `place`)
+            if button == "RightButton" and self.dismiss and (self.k or 0) <= 0 then GameTooltip:Hide(); self.dismiss(self) end
         end)
         return f
     end
@@ -1623,6 +1651,14 @@ local function buildRecast()
         local hx = (row.hx or 0) + (i - 1) * (D + GAP) + D / 2
         local hy = (row.hy or 0) + D / 2
         local k = f.k or 0
+        -- (0.1.880: away from home a ring lets clicks through. In the
+        -- middle of the screen it lay where the world is clicked, and a
+        -- right-click there dismissed it.)
+        local home = k <= 0
+        if f.clicks ~= home then
+            f.clicks = home
+            if f.SetMouseClickEnabled then pcall(f.SetMouseClickEnabled, f, home) else f:EnableMouse(home) end
+        end
         if k <= 0 then
             f:SetScale(1)
             f:ClearAllPoints()
@@ -1678,6 +1714,7 @@ local function buildRecast()
         if cur and cur.keep then
             local book = keepBook(false)
             if book then book[cur.name] = nil end
+            ringNote(cur.name .. ": a right-click, forgotten until the next cast")
         end
         drop(f)
     end
@@ -1787,9 +1824,16 @@ local function buildRecast()
                 if not cur.outLit then
                     cur.outLit, cur.pingAt = true, now + PING
                     flash(f, "run out")
+                    if cur.keep then ringNote(cur.name .. ": run out, " .. (fighting and "in a fight" or "no fight on")) end
                 elseif now >= cur.pingAt and not (cur.keep and over >= 8 and not fighting) then
                     cur.pingAt = now + PING
                     flash(f, "still out")
+                    if cur.keep and cur.called then
+                        cur.called = nil
+                        ringNote(string.format("%s: flashed %s (%d%% of the way to the middle, strength \"%s\")", cur.name,
+                            f.want and "in the middle" or "in its corner: the middle is switched off", math.floor((f.k or 0) * 100 + 0.5),
+                            tostring(QB.db.recastFlash or "soft")))
+                    end
                 end
             else
                 f.icon:SetDesaturated(false)
@@ -1834,6 +1878,7 @@ local function buildRecast()
             cur.gone = GetTime() - 60
             cur.outLit, cur.pingAt = true, math.huge -- (and quiet: nothing has just run out)
         end
+        if cur.keep then ringNote(name .. (missing and ": a ring made, not on you: it waits in its corner" or string.format(": a ring for %d s", dur))) end
         f.cur = cur
         unflash(f) -- (cast again: a flash still in play is put out)
         local okT, tex = false, nil
@@ -1883,10 +1928,25 @@ local function buildRecast()
             -- run out, is wanted in the middle again by the look above; it
             -- flashes as it lands there, and then every PING.
             local now = GetTime()
+            -- (0.1.880: on file and no ring, whatever the reason: looked for now)
+            if QB.db.recast ~= false then
+                local book = keepBook(false)
+                for name in pairs(book or {}) do
+                    if KEEP[name] and RECAST[name] and not byFam[family(name)] then
+                        local okA, how = pcall(QB.RingAdopt, name)
+                        ringNote(name .. ": a fight begins with it on file and no ring: " .. (okA and tostring(how) or ("could not be made: " .. tostring(how))))
+                    end
+                end
+            end
             for _, f in ipairs(live) do
                 local cur = f.cur
-                if cur and cur.keep and (cur.gone or cur.start + cur.dur <= now) then
-                    cur.outLit, cur.pingAt = true, now + TRAVEL + 0.1
+                if cur and cur.keep then
+                    if cur.gone or cur.start + cur.dur <= now then
+                        cur.outLit, cur.pingAt, cur.called = true, now + TRAVEL + 0.1, true
+                        ringNote(cur.name .. ": a fight begins, run out: called to the middle")
+                    else
+                        ringNote(string.format("%s: a fight begins, %d s left by the ring", cur.name, cur.start + cur.dur - now))
+                    end
                 end
             end
             return
@@ -1922,6 +1982,7 @@ local function buildRecast()
                         -- now".)
                         cur.gone = GetTime()
                         pcall(f.cd.SetCooldown, f.cd, 0, 0)
+                        if cur.keep then ringNote(cur.name .. ": seen gone from you, out of a fight") end
                     end
                     if cur then cur.died = nil end
                 end
@@ -1951,6 +2012,35 @@ local function buildRecast()
         end
         if dur then return start(name, spellID, dur) end
     end)
+    -- A kept buff on file with no ring: one is made from what is on you now.
+    -- Returns what it did, in words; "wait" in them means ask again later.
+    local function adopt(name)
+        local okI, info = pcall(C_Spell.GetSpellInfo, name)
+        if not known(name) and not (okI and info) then return "no spell of that name found (wait)" end
+        local dur = type(QB.db.ringSecs) == "table" and QB.db.ringSecs[name] or nil
+        if type(dur) ~= "number" or dur <= 0 or dur >= LONG_BUFF then dur = RECAST[name] end
+        local res, a = look(name)
+        if res == "there" then
+            start(name, name, dur)
+            local f = byFam[family(name)]
+            local cur = f and f.cur
+            if cur then
+                cur.seen = true
+                -- (its own time, read here: in a fight the look that follows a cast is blind)
+                local e, d = a.expirationTime, a.duration
+                if not secret(e) and not secret(d) and type(e) == "number" and type(d) == "number" and d > 0 then
+                    cur.start, cur.dur = e - d, d
+                    pcall(f.cd.SetCooldown, f.cd, cur.start, d)
+                end
+            end
+            return "on you"
+        elseif res == "not there" then
+            start(name, name, dur, true)
+            return "not on you"
+        end
+        return "your buffs can't be read (wait)"
+    end
+    QB.RingAdopt = adopt
     local function restore(tries)
         local book = keepBook(false)
         if not book or QB.db.recast == false then return end
@@ -1958,18 +2048,17 @@ local function buildRecast()
             if tries < 20 then C_Timer.After(5, function() restore(tries + 1) end) end
             return
         end
+        local again = false
         for name in pairs(book) do
-            if KEEP[name] and RECAST[name] and known(name) and not byFam[family(name)] then
-                local res = look(name)
-                if res == "there" then
-                    start(name, name, RECAST[name])
-                    local f = byFam[family(name)]
-                    if f and f.cur then f.cur.seen = true end
-                elseif res == "not there" then
-                    start(name, name, RECAST[name], true)
+            if KEEP[name] and RECAST[name] and not byFam[family(name)] then
+                local how = adopt(name)
+                if how:find("%(wait%)") then again = true end
+                if tries == 0 or not how:find("%(wait%)") or tries == 19 then
+                    ringNote(name .. ": on file at login" .. (tries > 0 and (", try " .. (tries + 1)) or "") .. ": " .. how)
                 end
             end
         end
+        if again and tries < 20 then C_Timer.After(5, function() restore(tries + 1) end) end
     end
     C_Timer.After(5, function() pcall(restore, 0) end)
 end

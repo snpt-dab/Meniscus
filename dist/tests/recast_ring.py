@@ -425,5 +425,82 @@ w = world('MinimalUIDB.keepBuff = { me = { ["Seal of Righteousness"] = true } } 
 w.execute('flush()')
 check('at login a seal on file is not brought back', w.eval('ring("%s") == nil' % SEAL))
 
+# 7. (0.1.880) the kept ring's record, and the three weak places
+def notes(w):
+    t = w.eval('MinimalUIDB.keepring')
+    return [] if t is None else list(t.values())
+def said(w, part):
+    return any(part in x for x in notes(w))
+
+# the whole of the report, with the record read afterwards
+w = world()
+w.execute('cast(300) play(1) FIGHT = false ev("PLAYER_REGEN_ENABLED") play(140)')
+w.execute('FIGHT = true ev("PLAYER_REGEN_DISABLED") play(4.5)')
+check('the report (run out with no fight on, then a fight): the record tells it',
+      said(w, 'Battle Shout: a ring for 120 s') and said(w, 'run out, no fight on') and said(w, 'a fight begins, run out: called to the middle')
+      and said(w, 'flashed in the middle (100% of the way'), notes(w))
+check('... the flash in the middle is written once a fight', sum(1 for x in notes(w) if 'flashed' in x) == 1, notes(w))
+w.execute('cast(300) play(2) FIGHT = false ev("PLAYER_REGEN_ENABLED") play(1) FIGHT = true ev("PLAYER_REGEN_DISABLED") play(1)')
+check('a fight begins with time left: the record says how long the ring thinks', said(w, 'a fight begins, 11') and said(w, 's left by the ring'), notes(w))
+check('a seal leaves nothing in that record', not any('Seal' in x for x in notes(w)))
+w.execute('for i = 1, 30 do ev("PLAYER_REGEN_DISABLED") end')
+check('the record keeps twenty lines', len(notes(w)) == 20, len(notes(w)))
+w = world('QB.db.recastCentre = false')
+w.execute('cast(300) play(1) FIGHT = false ev("PLAYER_REGEN_ENABLED") play(140) FIGHT = true ev("PLAYER_REGEN_DISABLED") play(4.5)')
+check('with the middle switched off the record says where it flashed', said(w, 'flashed in its corner: the middle is switched off'), notes(w))
+
+# a ring away from home lets clicks through, and is not dismissed by one
+w = world()
+w.execute('cast(300) play(1)')
+check('at home a ring takes clicks', w.eval('ring("%s").clicks' % SHOUT) is True)
+w.execute('play(125)')
+check('in the middle it lets them through', w.eval('ring("%s").clicks' % SHOUT) is False and near(w.eval('at("%s")' % SHOUT)[0], MID))
+w.execute('local f = ring("Battle Shout") f.scripts.OnMouseUp(f, "RightButton")')
+check('a right-click in the middle does not forget the shout', w.eval('ring("%s") ~= nil' % SHOUT) and w.eval('kept("%s")' % SHOUT) is True)
+w.execute('FIGHT = false ev("PLAYER_REGEN_ENABLED") play(12)')
+check('home again: clicks taken again', w.eval('ring("%s").clicks' % SHOUT) is True and near(w.eval('at("%s")' % SHOUT)[0], HOME_X))
+w.execute('local f = ring("Battle Shout") f.scripts.OnMouseUp(f, "RightButton")')
+check('... and a right-click there forgets it, on record', w.eval('ring("%s") == nil' % SHOUT) and said(w, 'a right-click, forgotten until the next cast'), notes(w))
+
+# at login the spell is not found at first: asked again, and the ring comes
+w = world('MinimalUIDB.keepBuff = { me = { ["Battle Shout"] = true } } FIGHT = false KNOWN = false function known() return KNOWN end')
+w.execute('flush() play(1)')
+check('at login, the spell not found yet: no ring, and said', w.eval('ring("%s") == nil' % SHOUT) and said(w, 'on file at login: no spell of that name found (wait)'), notes(w))
+w.execute('flush() play(1) flush() play(1)')
+check('... asked again without filling the record', w.eval('ring("%s") == nil' % SHOUT) and len(notes(w)) == 1, notes(w))
+w.execute('KNOWN = true flush() play(1)')
+check('... found on a later try: the ring waits in its corner', w.eval('ring("%s") ~= nil' % SHOUT) and said(w, 'on file at login, try 4: not on you'), notes(w))
+w.execute('N0 = #QUEUE flush() play(1)')
+check('... and the asking stops', w.eval('#QUEUE') == 0, w.eval('#QUEUE'))
+# the spell is found by name although the Quick Buff's check says no (a rank it does not hold)
+w = world('MinimalUIDB.keepBuff = { me = { ["Battle Shout"] = true } } FIGHT = false function known() return nil end C_Spell.GetSpellInfo = function(name) return { spellID = 300, name = name } end')
+w.execute('flush() play(1)')
+check('a spell found by name is enough at login', w.eval('ring("%s") ~= nil' % SHOUT) and said(w, 'on file at login: not on you'), notes(w))
+# buffs that can't be read at login
+w = world('MinimalUIDB.keepBuff = { me = { ["Battle Shout"] = true } } FIGHT = false BLIND = true C_UnitAuras.GetAuraDataBySpellName = function(u, name) if BLIND then error("no") end return AURA[name] end')
+w.execute('flush() play(1)')
+check('buffs unreadable at login: no ring yet', w.eval('ring("%s") == nil' % SHOUT) and said(w, "your buffs can't be read (wait)"), notes(w))
+w.execute('BLIND = false flush() play(1)')
+check('... readable later: the ring', w.eval('ring("%s") ~= nil' % SHOUT))
+
+# a fight begins with the shout on file and no ring at all
+w = world('MinimalUIDB.keepBuff = { me = { ["Battle Shout"] = true } } FIGHT = false')
+check('(no ring before the login look)', w.eval('ring("%s") == nil' % SHOUT))
+w.execute('ev("PLAYER_REGEN_DISABLED") FIGHT = true play(1.4)')
+x, y, sc = w.eval('at("%s")' % SHOUT)
+check('a fight begins, on file, no ring, not on you: a ring, in the middle, with a flash', near(x, MID) and plays(w) == 1 and said(w, 'a fight begins with it on file and no ring: not on you'),
+      (x, plays(w), notes(w)))
+w = world('MinimalUIDB.keepBuff = { me = { ["Battle Shout"] = true } } FIGHT = false AURA["Battle Shout"] = { duration = 180, expirationTime = NOW + 50 }')
+w.execute('ev("PLAYER_REGEN_DISABLED") FIGHT = true play(1.4)')
+check('... on you: a ring at home with the time the buff itself says', w.eval('ring("%s") ~= nil' % SHOUT) and near(w.eval('at("%s")' % SHOUT)[0], HOME_X)
+      and abs(w.eval('ring("%s").cur.start + ring("%s").cur.dur - NOW' % (SHOUT, SHOUT)) - 48.6) < 1 and w.eval('ring("%s").cur.dur' % SHOUT) == 180,
+      w.eval('ring("%s").cur.start + ring("%s").cur.dur - NOW' % (SHOUT, SHOUT)))
+w = world('MinimalUIDB.keepBuff = { me = { ["Battle Shout"] = true } } FIGHT = false QB.db.recast = false')
+w.execute('ev("PLAYER_REGEN_DISABLED") FIGHT = true play(1.4)')
+check('rings switched off: none made as a fight begins', w.eval('ring("%s") == nil' % SHOUT))
+w = world('MinimalUIDB.keepBuff = { me = { ["Battle Shout"] = true } } FIGHT = false QB.db.ringSecs = { ["Battle Shout"] = 180 }')
+w.execute('flush() play(1) cast(300) play(1)')
+check('the length the buff last said is the ring\'s at a cast', w.eval('ring("%s").cur.dur' % SHOUT) == 180)
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
