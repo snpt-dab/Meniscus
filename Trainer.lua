@@ -3,7 +3,7 @@ local CreateFrame = ns.CreateFrame
 local T = ns.Theme
 
 -- Trainer: Meniscus's trainer window (shared header with the trainer's 3D
--- head; "N to learn" chip; Train all and Show unavailable pills). Spells as
+-- head; "N to learn" chip; Train all and Show / Hide unavailable pills). Spells as
 -- cards: icon, name and rank, cost (red when you can't afford it), and a
 -- level chip for ones you can't learn yet. Click a card to learn it.
 -- Blizzard's trainer frame stays open but invisible.
@@ -477,8 +477,92 @@ local function scroll(delta, to)
     end
 end
 
+-- THE GAME'S FILTERS UNDER OUR WINDOW (0.1.910). Reported with a picture:
+-- "this 'Show Unavailable' button doesn't seem to do anything. i had to
+-- disable the addon, turn on 'Available' in the filters, and then turn
+-- Meniscus back on to see any of my abilities". READ: our window lists what
+-- GetTrainerServiceInfo gives, and the game gives only the kinds its own
+-- three filters let through ("available", "unavailable", "used":
+-- Get / SetTrainerServiceTypeFilter; its own window has a menu for them,
+-- ours hides that window). Our pill only chose among what came through. On
+-- file: a hunter's Beast Training lists read "filters on/off/off" since
+-- 2026-12-07 ("unavailable" on before). Our pet-list code has set these
+-- filters in 0.1.872, 0.1.879 and 0.1.889 (the last left "unavailable" off
+-- when the list changed under it; taken out in 0.1.890). Whether that is
+-- what switched it off is NOT KNOWN; nor who switched "available" off for
+-- the reporter, nor whether the game keeps the filters per character.
+-- NOW, for an NPC's list (never the pet's, which is the game's own window):
+-- as our window opens, and at every look while it is up, "available" and
+-- "unavailable" are switched on if they read off, so our own pill is the
+-- one switch there is ("used" is left: what you know is never listed). A
+-- filter that will not stay on is tried NF.TRIES times an opening, no more
+-- (every change makes the game announce the list again). As the window
+-- goes, "unavailable" is put back as it was found, for the game's own
+-- window (Beast Training); "available" is left on.
+-- MinimalUIDB.trainfilter counts every outcome: READ IT FIRST.
+local NF = { KEYS = { "available", "unavailable" }, WORD = { available = "can learn", unavailable = "can't yet" }, TRIES = 3 }
+TR.NpcFilter = NF
+function NF.Tally(what)
+    local db = MinimalUIDB
+    if not db then return end
+    db.trainfilter = type(db.trainfilter) == "table" and db.trainfilter or {}
+    db.trainfilter[what] = (db.trainfilter[what] or 0) + 1
+end
+-- true / false, or nil where the game does not say.
+function NF.Read(k)
+    if type(GetTrainerServiceTypeFilter) ~= "function" then return nil end
+    local ok, on = pcall(GetTrainerServiceTypeFilter, k)
+    if not ok or secret(on) then return nil end
+    return on and true or false
+end
+-- Our window opens on an NPC's list: what the filters were is kept (once a
+-- visit), then they are made sure of. Returns how many were switched.
+function NF.Begin()
+    if not NF.was then
+        NF.was = {}
+        for _, k in ipairs(NF.KEYS) do NF.was[k] = NF.Read(k) end
+    end
+    NF.tries = {}
+    return NF.Ensure()
+end
+function NF.Ensure()
+    if TR.pass or not NF.was or type(SetTrainerServiceTypeFilter) ~= "function" then return 0 end
+    local set = 0
+    NF.tries = NF.tries or {}
+    for _, k in ipairs(NF.KEYS) do
+        if NF.Read(k) == false then
+            local n = (NF.tries[k] or 0) + 1
+            NF.tries[k] = n
+            if n <= NF.TRIES then
+                pcall(SetTrainerServiceTypeFilter, k, true)
+                set = set + 1
+                NF.Tally(NF.WORD[k] .. (n == 1 and ": off in the game's filters, switched on" or ": off again, switched on again"))
+            elseif n == NF.TRIES + 1 then
+                NF.Tally(NF.WORD[k] .. ": would not stay on, left")
+            end
+        end
+    end
+    return set
+end
+-- Our window goes: "unavailable" as it was found.
+function NF.End()
+    local was = NF.was
+    NF.was, NF.tries = nil, nil
+    if not was or type(SetTrainerServiceTypeFilter) ~= "function" then return end
+    if was.unavailable == false and NF.Read("unavailable") == true then
+        pcall(SetTrainerServiceTypeFilter, "unavailable", false)
+        NF.Tally(NF.Read("unavailable") == false and "closing: can't yet put back off, as it was found"
+            or "closing: can't yet could not be put back off")
+    end
+end
+
 function TR:Refresh()
     if not win or not win:IsShown() then return end
+    -- (the game's filters let through what our own pill chooses among)
+    local okF, set = pcall(NF.Ensure)
+    if okF and num(set) and set > 0 and C_Timer and C_Timer.After then
+        C_Timer.After(0.2, function() TR:Refresh() end)
+    end
     local avail
     data, avail = services()
     scroll(0)
@@ -530,7 +614,15 @@ function TR:Refresh()
     -- The count lives on the button; the chip shows the trainer's attitude.
     win.trainAll:SetLabel(avail > 0 and string.format("Train all (%d)", avail) or "Train all")
     win.trainAll:SetEnabled(avail > 0)
-    win.unavail.on = self.db.showUnavailable
+    -- (0.1.910: the pill names what a click will do, and is never lit:
+    -- lit while it read "Show unavailable" it looked like a thing to press
+    -- that had been pressed)
+    local say = self.db.showUnavailable and "Hide unavailable" or "Show unavailable"
+    if win.unavail.said ~= say then
+        win.unavail.said = say
+        win.unavail:SetLabel(say)
+    end
+    win.unavail.on = false
     win.unavail:Repaint()
     -- Train all: every one you can afford, asked for there and then, inside
     -- the click itself. (It used to learn one, wait for the list to come
@@ -691,6 +783,7 @@ local function build()
     win:SetScript("OnHide", function()
         trainingAll = false
         win.shell:ClearModel()
+        pcall(TR.NpcFilter.End)
         if not closing then call(_G.CloseTrainer) end
     end)
 end
@@ -1513,6 +1606,7 @@ local function open()
     win.shell:SetUnit("npc")
     win.shell:SetAttitude("npc")
     if not win:IsShown() then win:Show() end
+    pcall(TR.NpcFilter.Begin)
     TR:Refresh()
 end
 

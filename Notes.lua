@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [910] = {
+        "Fixed: at a trainer, \"Show unavailable\" did nothing and the list could come up empty when the game's own trainer filters were switched off. Our trainer window now switches them on itself.",
+        "The trainer's button reads \"Hide unavailable\" while skills you can't learn yet are listed, and \"Show unavailable\" while they are not.",
+    },
     [909] = {
         "Bestiary search: when some creature has all your words together in one thing (a drop called Light Hide), only such creatures are listed. Words spread over different things are used only when nothing has them together.",
         "Fixed: a recipe was washed red in the bags when the thing it makes needs a higher level than yours. A recipe is now judged by its own requirements only.",
