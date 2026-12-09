@@ -273,7 +273,7 @@ function newCard(state)
   return c
 end
 ''')
-lua.execute('local T = T\n' + cut(SRC, 'local function updateAttrs(card, unit)', 'local function updateResists') + '\nupdateAttrs_ = updateAttrs\n')
+lua.execute('local T = T\n' + cut(SRC, '-- (0.1.901) The five in a fight.', 'local function updateResists') + '\nupdateAttrs_ = updateAttrs\n')
 lua.execute('SAID = {} updateAttrs_(newCard(nil), "pet")')
 check('2q a pet whose five read nothing: the card without tiles', ev('#SAID') == 1 and ev('SAID[1]') is False)
 lua.execute('SAID = {} updateAttrs_(newCard(nil), "player")')

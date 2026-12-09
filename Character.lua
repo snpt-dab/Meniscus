@@ -987,12 +987,16 @@ end
 -- a title (the stat and its value) and lines: a string is a sentence, a
 -- pair is "label ... value". Values the game hides in combat are left out.
 local DIM, BODY = { 0.6, 0.6, 0.65 }, { 0.86, 0.86, 0.89 }
+-- (0.1.901) TIPS: what a tooltip was made from, so a row can keep it.
+-- A line { dim = "words" } is a note in the dim colour.
+local TIPS = setmetatable({}, { __mode = "k" })
 local function statTip(title, lines)
-    return function(tip)
+    local fn = function(tip)
         tip:SetText(title, 1, 1, 1)
         for _, ln in ipairs(lines) do
             if type(ln) == "table" then
-                tip:AddDoubleLine(ln[1], ln[2], DIM[1], DIM[2], DIM[3], 1, 1, 1)
+                if ln.dim then tip:AddLine(ln.dim, DIM[1], DIM[2], DIM[3], true)
+                else tip:AddDoubleLine(ln[1], ln[2], DIM[1], DIM[2], DIM[3], 1, 1, 1) end
             elseif ln == "" then
                 tip:AddLine(" ")
             else
@@ -1000,6 +1004,35 @@ local function statTip(title, lines)
             end
         end
     end
+    TIPS[fn] = { title = title, lines = lines }
+    return fn
+end
+-- (0.1.901) A row's tooltip in a fight. Seen on 0.1.900: "on mouseover,
+-- the stat cards no longer read the effects of the stat. after combat the
+-- effects return". The lines of a tooltip are sums and comparisons of the
+-- figures a fight hides (damage per second, base and bonus, what armor
+-- takes off), so in a fight they were left out. The tooltip made at the
+-- last reading out of a fight is kept (HELD, by its title less a figure
+-- at its end), and a row whose figure is hidden shows that one, with a
+-- note that it is from before the fight, when it has more to say than the
+-- one made now. Your own rows only: a pet's could be another pet's.
+C.KEPT_NOTE = "As it stood when the fight began: the game hides these figures in a fight."
+local function tipKey(unit, title) return unit .. "|tip|" .. (title:gsub("%s+[%d%.]+$", "")) end
+local function keptTip(unit, tooltip, hidden)
+    local t = TIPS[tooltip]
+    if unit ~= "player" or not t then return tooltip end
+    local key = tipKey(unit, t.title)
+    if not hidden then HELD[key] = t return tooltip end
+    local h = HELD[key]
+    if not h or #h.lines <= #t.lines then return tooltip end
+    if not h.fn then
+        local lines = {}
+        for i, ln in ipairs(h.lines) do lines[i] = ln end
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = { dim = C.KEPT_NOTE }
+        h.fn = statTip(h.title, lines)
+    end
+    return h.fn
 end
 -- Base / bonus / penalty lines for a stat that comes as (base, +, -).
 local function parts(lines, base, pos, neg)
@@ -1135,8 +1168,11 @@ local function statsData(unit)
     -- A number is written through `pattern` here; a hidden one (in a
     -- fight) goes to the row as it is, with the pattern, and the game
     -- writes it (setValue). `value2`: a second number for the pattern.
-    local function stat(rows, label, value, color, tooltip, pattern, value2)
+    -- `kept`: the figure is one kept from before the fight (a hidden
+    -- value says so by itself).
+    local function stat(rows, label, value, color, tooltip, pattern, value2, kept)
         if value == nil then return end
+        tooltip = keptTip(unit, tooltip, (kept or secret(value) or secret(value2)) and true or false)
         local row = { kind = "stat", label = label, value = value, color = color, tooltip = tooltip }
         if secret(value) or secret(value2) then
             row.pattern, row.value2 = pattern, value2
@@ -1243,7 +1279,7 @@ local function statsData(unit)
         local ap = total(b, p, n)
         local txt, kept = hold(key, plain(ap) and string.format("%d", ap) or nil)
         if txt then
-            stat(rows, "Attack power", txt, kept and T.textDim or buffColor(p, n), statTip(title, lines))
+            stat(rows, "Attack power", txt, kept and T.textDim or buffColor(p, n), statTip(title, lines), nil, nil, kept)
         else
             stat(rows, "Attack power", ap, nil, statTip(title, lines), "%d")
         end
@@ -1364,8 +1400,10 @@ local function statsData(unit)
             local lines = { "Mana you get back every five seconds while you are not casting." }
             if plain(casting) then lines[#lines + 1] = { "While casting", string.format("%d / 5s", casting * 5) } end
             local txt, kept = hold("regen", plain(regen) and string.format("%d / 5s", regen * 5) or nil)
-            if kept then lines[#lines + 1] = "The figure from before the fight: it can't be worked out in one." end
-            if txt then stat(rows, "Mana regen", txt, kept and T.textDim or nil, statTip("Mana regeneration", lines)) end
+            -- (its own note only where no tooltip from before the fight is kept: that one says so itself)
+            local had = HELD[tipKey(unit, "Mana regeneration")]
+            if kept and not (had and #had.lines > #lines) then lines[#lines + 1] = "The figure from before the fight: it can't be worked out in one." end
+            if txt then stat(rows, "Mana regen", txt, kept and T.textDim or nil, statTip("Mana regeneration", lines), nil, nil, kept) end
         end
     end
     section("spell", "Spell", rows)
@@ -1525,6 +1563,56 @@ local function attrEffects(i, unit, eff)
     return out
 end
 
+-- (0.1.901) The five in a fight. Seen on 0.1.900: "on mouseover, the
+-- stat cards no longer read the effects of the stat. after combat the
+-- effects return". UnitStat's four values are hidden in a fight, and what
+-- an attribute gives is worked out from them, so a tile's tooltip was its
+-- name and the live figure alone, and the graph's shapes were put away.
+-- Your own five are kept at every reading that can be read (the sheet
+-- drawn, a fight beginning or ending, entering the world), with the lines
+-- of what each gives made THEN (whether the game's own sums take a plain
+-- figure in a fight is not known). While the live ones are hidden a
+-- tooltip goes by the kept ones and says so; the tile's own figure stays
+-- the live one, written by the game.
+local ATTR_KEPT = {}
+function C.KeepAttrs()
+    for i = 1, 5 do
+        local base, eff, pos, neg = call(UnitStat, "player", i)
+        if plain(base, eff, pos, neg) then
+            local ok, fx = pcall(attrEffects, i, "player", eff)
+            local k = ATTR_KEPT[i] or {}
+            k.base, k.eff, k.pos, k.neg, k.fx = base, eff, pos, neg, ok and fx or {}
+            ATTR_KEPT[i] = k
+        end
+    end
+end
+-- The kept figures of your attribute i, only while the live one (eff) is
+-- hidden; nothing for anyone else, or when nothing was ever read.
+function C.AttrKept(unit, i, eff)
+    if unit ~= "player" or eff == nil or plain(eff) then return nil end
+    return ATTR_KEPT[i]
+end
+-- What a tile's tooltip goes by: base, bonus, penalty, the lines of what
+-- it gives, and whether those are from before the fight.
+function C.AttrFacts(unit, i, base, eff, pos, neg)
+    local k = C.AttrKept(unit, i, eff)
+    if k then return k.base, k.pos, k.neg, k.fx, true end
+    local ok, fx = pcall(attrEffects, i, unit, eff)
+    return base, pos, neg, ok and fx or {}, false
+end
+-- The end of a tile's tooltip, the same for the tiles and the graph's
+-- corners: what the attribute gives, and the note.
+function C.AttrTail(tip, fx, kept, r, g, b)
+    if fx and #fx > 0 then
+        tip:AddLine(" ")
+        for _, e in ipairs(fx) do tip:AddDoubleLine(e[1], e[2], r, g, b, 1, 1, 1) end
+    end
+    if kept then
+        tip:AddLine(" ")
+        tip:AddLine(C.KEPT_NOTE, 0.6, 0.6, 0.65, true)
+    end
+end
+
 -- The graph's three shapes. The game gives one bonus per attribute, gear
 -- and buffs together; the gear's share is added up here from what is worn
 -- (the item's own stats: an enchant counts with the buffs), and the rest is
@@ -1558,11 +1646,14 @@ local function updateRadar(card, unit, gearOver)
         tile.bare, tile.gear, tile.buff = nil, nil, nil
         local eff, pos, neg = src.eff, src.pos, src.neg
         tile.eff, tile.pos, tile.neg, tile.unit, tile.index, tile.unknown = eff, pos, neg, src.unit, src.index, src.unknown
+        -- (0.1.901: in a fight the shapes are those of before it)
+        local k = C.AttrKept(unit, i, eff)
+        if k then eff, pos, neg = k.eff, k.pos, k.neg end
         -- (Every corner is written before giving up on the shapes: it
         -- used to stop at the first unknown one, and a creature was left
         -- with the numbers of the last player looked at.)
-        tile.value:SetText(fmt(eff, "%d") or (unit == "player" and "0" or "?"))
-        rd.raw[i], rd.e[i] = eff, nil
+        tile.value:SetText(fmt(src.eff, "%d") or (unit == "player" and "0" or "?"))
+        rd.raw[i], rd.e[i] = src.eff, nil
         if not (plain(eff) and plain(pos) and plain(neg)) then
             bad = true
         else
@@ -1590,12 +1681,14 @@ end
 -- this client, report none: their tiles are hidden).
 local function updateAttrs(card, unit)
     local any = false
+    if (unit or "player") == "player" then pcall(C.KeepAttrs) end
     for i, tile in ipairs(card.attrs) do
         local base, eff, pos, neg = call(UnitStat, unit or "player", i)
         tile.base, tile.eff, tile.pos, tile.neg = base, eff, pos, neg
         tile.unit, tile.index, tile.unknown = unit or "player", i, nil
         tile.value:SetText(fmt(eff, "%d") or "0")
-        local col = buffColor(pos, neg) or T.text
+        local k = C.AttrKept(unit or "player", i, eff)
+        local col = buffColor(k and k.pos or pos, k and k.neg or neg) or T.text
         tile.value:SetTextColor(col[1], col[2], col[3])
         if not plain(eff) or eff ~= 0 then any = true end
     end
@@ -2475,21 +2568,17 @@ local function makeStatsCard(page, top, pageH)
             GameTooltip:SetText(a[2], a[3][1], a[3][2], a[3][3])
             if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once.", 0.6, 0.6, 0.65, true) end
             if self.eff ~= nil then GameTooltip:AddLine(fmt(self.eff, "%d"), 1, 1, 1) end
-            if plain(self.base) then GameTooltip:AddDoubleLine("Base", string.format("%d", self.base), 0.6, 0.6, 0.65, 1, 1, 1) end
-            if plain(self.pos) and self.pos > 0 then
-                GameTooltip:AddDoubleLine("Bonus", string.format("+%d", self.pos), 0.6, 0.6, 0.65, GREEN[1], GREEN[2], GREEN[3])
+            -- (0.1.901: in a fight, by the figures kept from before it)
+            local base, pos, neg, fx, kept = C.AttrFacts(self.unit or "player", self.index or i, self.base, self.eff, self.pos, self.neg)
+            if plain(base) then GameTooltip:AddDoubleLine("Base", string.format("%d", base), 0.6, 0.6, 0.65, 1, 1, 1) end
+            if plain(pos) and pos > 0 then
+                GameTooltip:AddDoubleLine("Bonus", string.format("+%d", pos), 0.6, 0.6, 0.65, GREEN[1], GREEN[2], GREEN[3])
             end
-            if plain(self.neg) and self.neg < 0 then
-                GameTooltip:AddDoubleLine("Penalty", string.format("%d", self.neg), 0.6, 0.6, 0.65, RED[1], RED[2], RED[3])
+            if plain(neg) and neg < 0 then
+                GameTooltip:AddDoubleLine("Penalty", string.format("%d", neg), 0.6, 0.6, 0.65, RED[1], RED[2], RED[3])
             end
             -- What it gives this character.
-            local ok, fx = pcall(attrEffects, self.index or i, self.unit or "player", self.eff)
-            if ok and #fx > 0 then
-                GameTooltip:AddLine(" ")
-                for _, e in ipairs(fx) do
-                    GameTooltip:AddDoubleLine(e[1], e[2], a[3][1], a[3][2], a[3][3], 1, 1, 1)
-                end
-            end
+            C.AttrTail(GameTooltip, fx, kept, a[3][1], a[3][2], a[3][3])
             GameTooltip:Show()
         end)
         tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2710,20 +2799,18 @@ local function makeStatsCard(page, top, pageH)
                 if self.buff and self.buff > 0 then
                     GameTooltip:AddDoubleLine("From buffs", string.format("+%d", self.buff), 0.6, 0.6, 0.65, BUFF_BLUE[1], BUFF_BLUE[2], BUFF_BLUE[3])
                 end
-            elseif plain(self.pos) and self.pos > 0 then
-                GameTooltip:AddDoubleLine("Bonus", string.format("+%d", self.pos), 0.6, 0.6, 0.65, GREEN[1], GREEN[2], GREEN[3])
             end
-            if plain(self.neg) and self.neg < 0 then
-                GameTooltip:AddDoubleLine("Penalty", string.format("%d", self.neg), 0.6, 0.6, 0.65, RED[1], RED[2], RED[3])
+            -- (0.1.901: in a fight, by the figures kept from before it;
+            -- `bare`, `gear` and `buff` are then already made from them)
+            local _, kpos, kneg, fx, kept = C.AttrFacts(self.unit or "player", self.index or i, nil, self.eff, self.pos, self.neg)
+            if not plain(self.bare) and plain(kpos) and kpos > 0 then
+                GameTooltip:AddDoubleLine("Bonus", string.format("+%d", kpos), 0.6, 0.6, 0.65, GREEN[1], GREEN[2], GREEN[3])
+            end
+            if plain(kneg) and kneg < 0 then
+                GameTooltip:AddDoubleLine("Penalty", string.format("%d", kneg), 0.6, 0.6, 0.65, RED[1], RED[2], RED[3])
             end
             -- What it gives this character.
-            local ok, fx = pcall(attrEffects, self.index or i, self.unit or "player", self.eff)
-            if ok and #fx > 0 then
-                GameTooltip:AddLine(" ")
-                for _, e in ipairs(fx) do
-                    GameTooltip:AddDoubleLine(e[1], e[2], a[3][1], a[3][2], a[3][3], 1, 1, 1)
-                end
-            end
+            C.AttrTail(GameTooltip, fx, kept, a[3][1], a[3][2], a[3][3])
             GameTooltip:Show()
         end)
         tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -4652,6 +4739,7 @@ function C:OnInit(db)
     end
     keep:SetScript("OnEvent", function()
         pcall(statsData, "player")
+        pcall(C.KeepAttrs)
         if win and win:IsShown() then dirty = true end
     end)
     local acc = 0

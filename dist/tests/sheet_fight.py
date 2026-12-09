@@ -27,7 +27,8 @@ def cut(a, b):
     return SRC[i:SRC.index(b, i)]
 CHUNK = (cut('local function secret(v)', '-- ── ')            # the small helpers
          + cut('local DIM, BODY =', 'local RESISTS = {')     # tooltips and statsData
-         + '\nSTATS = statsData\nSETVALUE = setValue\n')
+         + cut('-- What an attribute is worth', 'local function updateResists')   # the five attributes (0.1.901)
+         + '\nSTATS = statsData\nSETVALUE = setValue\nKEPTTIP = keptTip\nSTATTIP = statTip\nUPATTRS = updateAttrs\n')
 
 HEAD = r'''
 HID = setmetatable({}, { __mode = "k" })
@@ -91,7 +92,69 @@ local function fontString()
     for i = 1, select("#", ...) do if HID[t[i]] ~= nil then t[i] = HID[t[i]] end end
     self.text = rawformat(p, unpack(t, 1, select("#", ...)))
   end
+  function fs:SetTextColor(r, g, b) self.col = { r, g, b } end
   return fs
+end
+-- (0.1.901) The five attributes, and a tooltip that writes down its lines.
+STAT = { { 20, 25, 5, 0 }, { 30, 28, 0, -2 }, { 40, 52, 12, 0 }, { 15, 15, 0, 0 }, { 18, 21, 3, 0 } }
+UNITS = { player = true }
+function UnitStat(unit, i)
+  if unit == "player" then return out(unpack(STAT[i])) end
+  if unit == "target" then return hide(60), hide(66), hide(6), hide(0) end
+end
+function GetAttackPowerForStat(i, eff) return eff * 2 end          -- (a hidden figure handed in would raise)
+function GetCritChanceFromStat(i, eff) return eff / 2000 end
+function GetDodgeChanceFromAttribute() return 0.031 end
+function GetSpellCritChanceFromStat(i, eff) return eff / 3000 end
+function GetHealthRegenFromSpirit() return 1.2 end
+function GetManaRegenFromSpirit() return 2.0 end
+HEALTH_PER_STAMINA, MANA_PER_INTELLECT = 10, 15
+function GetInventoryItemLink() return nil end
+TIP = { lines = {} }
+local function word(v) if HID[v] ~= nil then return "<hidden>" end return tostring(v) end
+function TIP:SetText(t) self.title = word(t) end
+function TIP:AddLine(t, r, g, b) self.lines[#self.lines + 1] = word(t) .. ((r == 0.6 and g == 0.6) and " (dim)" or "") end
+function TIP:AddDoubleLine(l, r) self.lines[#self.lines + 1] = word(l) .. "=" .. word(r) end
+function tipOf(section, label)
+  TIP.lines, TIP.title = {}, nil
+  local ok, d = pcall(STATS, "player")
+  if not ok then return "ERROR " .. tostring(d) end
+  local sec, hit = "?", nil
+  local function look(s) if s and sec == section and s.label == label then hit = s end end
+  for _, row in ipairs(d) do
+    if row.kind == "header" then sec = row.text elseif row.kind == "pair" then look(row.a) look(row.b) end
+  end
+  if not hit then return "NO ROW" end
+  local ok2, e = pcall(hit.tooltip, TIP)
+  if not ok2 then return "ERROR " .. tostring(e) end
+  return tostring(TIP.title) .. " / " .. table.concat(TIP.lines, " ~ ")
+end
+function newCard()
+  local c = { attrs = {}, corners = {}, radarScale = fontString(), set = {},
+              radar = { gear = {}, raw = {}, e = {}, b = {}, g = {}, f = {}, v = { {}, {}, {} }, layers = { 1, 2, 3 }, drawn = 0, shapes = {} } }
+  c.radar.draw = function() c.radar.drawn = c.radar.drawn + 1 end
+  function c.radar.shapes:Hide() self.shown = false end
+  function c.radar.shapes:Show() self.shown = true end
+  function c.setAttrs(on) c.set[#c.set + 1] = on end
+  for i = 1, 5 do
+    local t = { value = fontString() }
+    function t:SetShown(v) self.shown = v end
+    c.attrs[i], c.corners[i] = t, { value = fontString() }
+  end
+  return c
+end
+-- A tile's tooltip from the facts down, as both tiles write it.
+function attrTip(unit, i, tile)
+  TIP.lines, TIP.title = {}, nil
+  local ok, e = pcall(function()
+    local base, pos, neg, fx, kept = C.AttrFacts(unit, i, tile.base, tile.eff, tile.pos, tile.neg)
+    if rawtype(base) == "number" then TIP:AddDoubleLine("Base", base) end
+    if rawtype(pos) == "number" and pos > 0 then TIP:AddDoubleLine("Bonus", pos) end
+    if rawtype(neg) == "number" and neg < 0 then TIP:AddDoubleLine("Penalty", neg) end
+    C.AttrTail(TIP, fx, kept, 1, 1, 1)
+  end)
+  if not ok then return "ERROR " .. tostring(e) end
+  return table.concat(TIP.lines, " ~ ")
 end
 -- The sheet as drawn: "Section/Label" -> text, and which values are dim.
 function sheet()
@@ -184,6 +247,138 @@ lua.execute('REFUSE = true')
 ref, e, _ = sheet()
 check('refused: it still draws', ref is not None, e)
 lua.execute('REFUSE = false FIGHT = false')
+
+# 7. (0.1.901) THE REPORT: "on mouseover, the stat cards no longer read the
+# effects of the stat. after combat the effects return".
+NOTE = ' ~   ~ As it stood when the fight began: the game hides these figures in a fight. (dim)'
+ev = lua.eval
+lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)   # a fresh load: nothing kept
+lua.execute('NUM.crit = 5.4306998252869 NUM.speed = { 1.9130001068115 } NUM.dodge = 5.390700340271 NUM.armor[2] = 882 NUM.sd[3] = 40 NUM.dmg = { 31.4, 47.9, 0, 0 } NUM.ap = { 80, 18, 0 }')
+ROWS = [('Melee', 'Attack power'), ('Melee', 'Damage'), ('Melee', 'Speed'), ('Melee', 'Crit chance'), ('Melee', 'Hit'), ('Spell', 'Bonus damage'),
+        ('Spell', 'Bonus healing'), ('Spell', 'Crit chance'), ('Spell', 'Mana regen'), ('Defense', 'Armor'), ('Defense', 'Defense'), ('Defense', 'Dodge'), ('Defense', 'Block')]
+def tips():
+    return {k: ev('tipOf("%s", "%s")' % k) for k in ROWS}
+out0 = tips()
+check('tips, out of a fight: every row has one, none raises', not [k for k, v in out0.items() if v.startswith(('ERROR', 'NO ROW'))], out0)
+check('tips, out of a fight: attack power says what it gives and where it comes from',
+      out0[('Melee', 'Attack power')] == 'Melee attack power / Adds 7.0 damage per second to your melee attacks. ~   ~ Base=80 ~ From gear and buffs=+18', out0[('Melee', 'Attack power')])
+check('tips, out of a fight: damage per second, armor\'s share, the schools',
+      'Damage per second=20.7' in out0[('Melee', 'Damage')] and out0[('Defense', 'Armor')].startswith('Armor  882 / Takes ')
+      and 'Against level 18=' in out0[('Defense', 'Armor')] and 'Base=700' in out0[('Defense', 'Armor')] and 'Fire=40' in out0[('Spell', 'Bonus damage')]
+      and 'While casting=5 / 5s' in out0[('Spell', 'Mana regen')], out0)
+check('tips, out of a fight: no note about a fight anywhere', not [k for k, v in out0.items() if 'fight' in v], out0)
+lua.execute('FIGHT = true')
+in1 = tips()
+check('tips, in a fight: none raises, every row still there', not [k for k, v in in1.items() if v.startswith(('ERROR', 'NO ROW'))], in1)
+RICH = [('Melee', 'Attack power'), ('Melee', 'Damage'), ('Spell', 'Bonus damage'), ('Spell', 'Crit chance'), ('Spell', 'Mana regen'), ('Defense', 'Armor')]
+check('tips, in a fight: a row whose lines are sums reads as before the fight, with the note',
+      not [k for k in RICH if in1[k] != out0[k] + NOTE], {k: in1[k] for k in RICH if in1[k] != out0[k] + NOTE})
+check('tips, in a fight: a row that loses nothing has no note', not [k for k in ROWS if k not in RICH and in1[k] != out0[k]],
+      {k: in1[k] for k in ROWS if k not in RICH and in1[k] != out0[k]})
+check('tips, in a fight: mana regen has the one note, not two', in1[('Spell', 'Mana regen')].count('fight') == 2 and "can't be worked out" not in in1[('Spell', 'Mana regen')], in1[('Spell', 'Mana regen')])
+lua.execute('NUM.ap = { 80, 60, 0 } NUM.dmg = { 40.2, 61.8, 0, 0 } NUM.armor[2] = 1200')
+in2 = tips()
+check('tips, figures move in the fight: the tooltip is still the one from before it, and says so', in2 == in1, {k: in2[k] for k in ROWS if in2[k] != in1[k]})
+in3 = tips()
+check('tips, looked at again and again: the note is there once', all(v.count('As it stood') <= 1 for v in in3.values()) and in3 == in1)
+lua.execute('FIGHT = false')
+out1 = tips()
+check('tips, after the fight: worked out anew from the new figures, no note',
+      out1[('Melee', 'Attack power')] == 'Melee attack power / Adds 10.0 damage per second to your melee attacks. ~   ~ Base=80 ~ From gear and buffs=+60'
+      and out1[('Defense', 'Armor')].startswith('Armor  1200 / ') and 'Damage per second=26.7' in out1[('Melee', 'Damage')] and not [k for k, v in out1.items() if 'fight' in v], out1)
+lua.execute('FIGHT = true')
+in4 = tips()
+check('tips, the next fight: by the reading before THAT fight', in4[('Melee', 'Attack power')] == out1[('Melee', 'Attack power')] + NOTE
+      and in4[('Defense', 'Armor')] == out1[('Defense', 'Armor')] + NOTE, in4)
+lua.execute('FIGHT = false')
+check('tips: what a fight shows is never kept as the reading before one', tips() == out1)
+# first opened in a fight: nothing kept, nothing made up
+lua.execute('FIGHT = true')
+lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)
+cold = {k: ev('tipOf("%s", "%s")' % k) for k in ROWS if k != ('Spell', 'Mana regen') and k != ('Spell', 'Bonus damage')}
+check('tips, first opened in a fight: none raises, no note, no figure made up',
+      not [k for k, v in cold.items() if v.startswith('ERROR') or 'As it stood' in v or 'Base=' in v], cold)
+check('tips, first opened in a fight: attack power is its title alone, as it was', cold[('Melee', 'Attack power')] == 'Melee attack power / ', cold[('Melee', 'Attack power')])
+lua.execute('FIGHT = false')
+# a pet's rows are not kept; a title's figure is not part of its name
+lua.execute('''
+A1 = STATTIP("Armor  882", { "one", "two", "three" })
+A2 = STATTIP("Armor", { "one" })
+P1 = STATTIP("Petrow", { "one", "two" })
+P2 = STATTIP("Petrow", { "one" })
+''')
+check('kept by its title less the figure at its end', ev('KEPTTIP("player", A1, false) == A1') and ev('KEPTTIP("player", A2, true) ~= A2 and KEPTTIP("player", A2, true) ~= A1'))
+ev('KEPTTIP("player", A2, true)(TIP)')
+check('... and the kept one keeps its own title', ev('TIP.title') == 'Armor  882')
+check('... made once, not at every look', ev('KEPTTIP("player", A2, true) == KEPTTIP("player", A2, true)'))
+ev('A1(TIP)')
+lua.execute('TIP.lines = {} A1(TIP)')
+check('... and the tooltip it was kept from is left as it was made', ev('#TIP.lines') == 3 and 'As it stood' not in ' '.join(ev('TIP.lines').values()))
+check('a pet\'s row is never kept: another pet could be out', ev('KEPTTIP("pet", P1, false) == P1') and ev('KEPTTIP("pet", P2, true) == P2'))
+check('a tooltip not made by the sheet\'s own maker is handed back', ev('(function() local f = function() end return KEPTTIP("player", f, true) == f end)()') and ev('KEPTTIP("player", nil, true)') is None)
+check('a kept one with no more to say is not shown', ev('(function() KEPTTIP("player", A2, false) return KEPTTIP("player", A2, true) == A2 end)()'))
+check('... while the same row of your own is', ev('(function() KEPTTIP("player", P1, false) return KEPTTIP("player", P2, true) ~= P2 end)()'))
+# mana regen with nothing more kept than a fight shows: its own note stays
+lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)
+lua.execute('NUM.regen = { 2.6 }')
+r0 = ev('tipOf("Spell", "Mana regen")')
+lua.execute('FIGHT = true')
+r1 = ev('tipOf("Spell", "Mana regen")')
+lua.execute('FIGHT = false NUM.regen = { 2.6, 1.1 }')
+check('mana regen with no line to lose: the figure\'s own note in a fight, as before',
+      'fight' not in r0 and r1 == r0 + " ~ The figure from before the fight: it can't be worked out in one.", (r0, r1))
+
+# 8. (0.1.901) The five attributes.
+lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)
+lua.execute('CARD = newCard() UPATTRS(CARD, "player")')
+def tile(i): return ev('attrTip("player", %d, CARD.attrs[%d])' % (i, i))
+def vals(): return [ev('CARD.attrs[%d].value.text' % i) for i in range(1, 6)]
+STR0, AGI0, STA0 = tile(1), tile(2), tile(3)
+check('attributes, out of a fight: the tile and what it gives', vals() == ['25', '28', '52', '15', '21'] and STR0 == 'Base=20 ~ Bonus=5 ~   ~ Attack power=+50', (vals(), STR0))
+check('... agility: its penalty, and every line of what it gives',
+      AGI0 == 'Base=30 ~ Penalty=-2 ~   ~ Attack power=+56 ~ Crit chance=+1.40% ~ Dodge chance=+3.10%', AGI0)
+check('... no note about a fight', 'fight' not in STR0 + AGI0 + STA0)
+check('... the graph is drawn, and each corner knows base, gear and buffs', ev('CARD.radar.shapes.shown') is True and ev('CARD.corners[1].bare') == 20 and ev('CARD.corners[1].buff') == 5)
+col0 = [list(ev('CARD.attrs[%d].value.col' % i).values()) for i in (1, 2, 4)]
+lua.execute('FIGHT = true STAT[1] = { 20, 45, 25, 0 } UPATTRS(CARD, "player")')
+check('attributes, in a fight: the tile\'s own figure is the live one, written by the game', vals() == ['45', '28', '52', '15', '21'], vals())
+check('attributes, in a fight: the live figures are hidden from us', ev('issecretvalue(CARD.attrs[1].eff)') is True)
+check('attributes, in a fight: the tooltip reads as before the fight, with the note',
+      tile(1) == STR0 + NOTE and tile(2) == AGI0 + NOTE and tile(3) == STA0 + NOTE, (tile(1), tile(2)))
+check('attributes, in a fight: raised green, lowered red, as before it', [list(ev('CARD.attrs[%d].value.col' % i).values()) for i in (1, 2, 4)] == col0 and col0[0] != col0[1] != col0[2])
+check('attributes, in a fight: the graph stays, by the figures of before', ev('CARD.radar.shapes.shown') is True and ev('CARD.corners[1].bare') == 20 and ev('CARD.corners[1].buff') == 5
+      and ev('CARD.corners[1].value.text') == '45' and ev('issecretvalue(CARD.radar.raw[1])') is True)
+check('attributes, in a fight: the card is not taken for one with no attributes', list(ev('CARD.set').values())[-1] is True and ev('CARD.attrs[1].shown') is True)
+check('attributes, in a fight: someone else\'s hidden figures get nothing of yours',
+      ev('attrTip("target", 1, { base = hide(60), eff = hide(66), pos = hide(6), neg = hide(0) })') == '', ev('attrTip("target", 1, { base = hide(60), eff = hide(66), pos = hide(6), neg = hide(0) })'))
+check('attributes: a tile with no figure at all has no kept one either', ev('C.AttrKept("player", 1, nil)') is None and ev('C.AttrKept("player", 1, 25)') is None)
+lua.execute('C.KeepAttrs()')
+check('attributes: a reading taken in the fight keeps nothing and loses nothing', tile(1) == STR0 + NOTE)
+lua.execute('''
+local real = UnitStat
+function UnitStat(unit, i) local b, e, p, n = unpack(STAT[i]) return b, e, hide(p), hide(n) end
+C.KeepAttrs()
+UnitStat = real
+''')
+check('attributes: a reading with only some of the four plain is not kept over a whole one', tile(1) == STR0 + NOTE, tile(1))
+lua.execute('FIGHT = false UPATTRS(CARD, "player")')
+check('attributes, after the fight: worked out anew, no note', tile(1) == 'Base=20 ~ Bonus=25 ~   ~ Attack power=+90' and ev('CARD.corners[1].buff') == 25, tile(1))
+lua.execute('FIGHT = true UPATTRS(CARD, "player")')
+check('attributes, the next fight: by the reading before THAT fight', tile(1) == 'Base=20 ~ Bonus=25 ~   ~ Attack power=+90' + NOTE, tile(1))
+# the reading taken as a fight begins, the sheet never opened
+lua.execute('FIGHT = false')
+lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)
+lua.execute('C.KeepAttrs() FIGHT = true CARD = newCard() UPATTRS(CARD, "player")')
+check('attributes: the sheet first opened in a fight goes by the reading taken as the fight began', tile(1) == 'Base=20 ~ Bonus=25 ~   ~ Attack power=+90' + NOTE
+      and ev('CARD.radar.shapes.shown') is True, tile(1))
+# nothing ever read
+lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)
+lua.execute('CARD = newCard() UPATTRS(CARD, "player")')
+check('attributes, nothing ever read: no error, no note, nothing made up, no shapes', tile(1) == '' and ev('CARD.radar.shapes.shown') is False and vals()[0] == '45', (tile(1), vals()))
+lua.execute('FIGHT = false')
+check('the tiles and the graph\'s corners both go by the kept facts', SRC.count('C.AttrFacts(self.unit or "player", self.index or i,') == 2
+      and SRC.count('C.AttrTail(GameTooltip, fx, kept, a[3][1], a[3][2], a[3][3])') == 2 and 'pcall(attrEffects, self.index' not in SRC)
+check('a reading of the five is taken as a fight begins and ends', '        pcall(statsData, "player")\n        pcall(C.KeepAttrs)\n' in SRC)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

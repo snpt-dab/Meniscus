@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [901] = {
+        "Fixed: in a fight, the character sheet's tooltips lost what a stat gives (an attribute's attack power and crit, a row's base and bonus, damage per second). They now read as they stood when the fight began, and say so.",
+        "Character sheet: the attribute graph keeps its shapes in a fight, as they stood when it began, and a raised or lowered attribute keeps its green or red.",
+    },
     [899] = {
         "Fixed: with the Quick Cure pill standing over the health orb, your debuffs lay under it. They now end just short of the pill, beside it.",
         "Bestiary, Says: a line said to many now shows what changes in brackets, [race] or [class], in place of your own race or class. Point at the line to read it as said to you.",
