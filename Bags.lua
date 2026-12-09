@@ -747,7 +747,8 @@ end
 -- tooltip for the slot is asked for and looked through for a red line: one
 -- rule for every kind of "can't", and it keeps up with what the game adds.
 -- (Not counted: "Durability 0 / 40", red when a piece is broken, and
--- "Already known" on a recipe. Those are not about whether you could.)
+-- "Already known" on a recipe. Those are not about whether you could.
+-- Nor, since 0.1.909, the lines of the thing a recipe makes.)
 -- Failing colours in what the tooltip gives, the level alone is checked.
 -- The tile's picture is washed red, as the game does in its own bags.
 -- Kept by the item's link; thrown away when you gain a level or a skill.
@@ -766,6 +767,15 @@ local function unusable(bag, slot, link)
     local lines = type(data) == "table" and data.lines
     if type(lines) == "table" and #lines > 0 then
         local coloured = false
+        -- (0.1.909: of a recipe only its own lines count, not those of the
+        -- thing it makes: Theme.lua "A RECIPE'S OWN LINES")
+        local last = #lines
+        if ns.OwnLines then
+            last = ns.OwnLines(link, last, function(i)
+                local l = lines[i]
+                if type(l) == "table" then return l.leftText, l.type end
+            end)
+        end
         for i = 1, #lines do
             local l = lines[i]
             if type(l) == "table" then
@@ -777,7 +787,8 @@ local function unusable(bag, slot, link)
                 if type(lt) == "string" and not secret(lt) and lt == (_G.RETRIEVING_ITEM_INFO or "Retrieving item information") then
                     return false
                 end
-                if not skip and (isRed(l.leftColor) or isRed(l.rightColor)) then
+                if not skip and (isRed(l.leftColor) or isRed(l.rightColor))
+                    and (not ns.OwnLine or ns.OwnLine(last, i, isRed(l.leftColor) and lt or nil)) then
                     verdict = true
                     -- Which red line said so, by its words: MinimalUIDB.cantwhy
                     -- (items washed red that the player could equip, 2026-11-26).

@@ -585,7 +585,8 @@ ITEMS[9001] = "Deviate Hide"; ITEMS[9002] = "Light Feather"; ITEMS[9003] = "Devi
 ITEMS[9005] = "Bear Flank"
 MinimalUIDB.bestiary[900] = { n = "Deviate Coiler", z = { ["The Wailing Caverns"] = "d" }, lo = 15, hi = 16, k = 2, ag = 1,
     t = "Beast", f = "Wind Serpent", cl = "elite", d = { [9001] = 1, [9002] = 1, [9003] = 1 },
-    c = { ["Thunder Bolt"] = 1 }, at = { { m = 1, x = 100, y = 100, s = "Screaming Gully" } }, q = { { t = "The storm fades, little one." } } }
+    c = { ["Thunder Bolt"] = 1 }, at = { { m = 1, x = 100, y = 100, s = "Screaming Gully" } }, q = { { t = "The storm fades, little one." } },
+    qs = { ["Deviate Hides"] = true } }  -- (as in the saved book of the second report: the quest it is wanted for)
 MinimalUIDB.bestiary[901] = { n = "Grizzled Black Bear", z = { ["Loch Modan"] = true }, lo = 13, hi = 14, k = 4, ag = 1,
     t = "Beast", f = "Bear", d = { [9004] = 1, [9005] = 1 } }
 B.SetShow("all")
@@ -612,6 +613,18 @@ check('8o two words of two things: no; of one thing: yes', ev(T2 + '(PCS, { "lig
 check('8p a word first given to the wrong kind is given again', ev(T2 + '(PCS, { "deviate", "hide", "coiler" })') is True and ev(T2 + '(PCS, { "coiler", "deviate", "feather" })') is True)
 check('8q three words, the third in neither thing the first two share', ev(T2 + '(PCS, { "deviate", "hide", "feather" })') is False)
 check('8r the same word twice', ev(T2 + '(PCS, { "light", "light" })') is True)
+# (0.1.909, the second report: with the quest on the serpent's record, "hide" is in a quest and "light" in a drop)
+G2 = 'B.Search.Grade'
+ex("""PCS2 = { { c = "name", t = "deviate coiler" }, { c = "thing", t = "deviate hide" }, { c = "thing", t = "light feather" }, { c = "quest", t = "deviate hides" } }
+BEAR = { { c = "name", t = "grizzled black bear" }, { c = "thing", t = "light hide" } }""")
+check('8s the serpent as on file: the words are only spread over a drop and a quest', ev(T2 + '(PCS2, { "light", "hide" })') is True and ev(G2 + '(PCS2, { "light", "hide" })') == 1)
+check('8t the bear: both words in one thing, a close find', ev(G2 + '(BEAR, { "light", "hide" })') == 2 and ev(G2 + '(BEAR, { "hide", "light" })') == 2)
+check('8u one word, or none, is never "spread"; words nowhere are no find', ev(G2 + '(PCS2, { "hide" })') == 2 and ev(G2 + '(PCS2, {})') == 2 and ev(G2 + '(PCS2, { "light", "wolf" })') is None
+      and ev(G2 + '(PCS2, { "feather", "scale" })') is None)
+check('8v the best of what was found: the close finds alone when there is one, else all', ev('#B.Search.Best({ { id = 1, grade = 1 }, { id = 2, grade = 2 }, { id = 3, grade = 1 } })') == 1
+      and ev('B.Search.Best({ { id = 1, grade = 1 }, { id = 2, grade = 2 } })[1].id') == 2 and ev('#B.Search.Best({ { id = 1, grade = 1 }, { id = 3, grade = 1 } })') == 2 and ev('#B.Search.Best({})') == 0)
+check('8w in the list: with nothing close, what is spread is shown', ev('found("light hides")') == 'Deviate Coiler' and ev('found("thunder hide")') == 'Deviate Coiler', ev('found("light hides")'))
+check('8x a level beside the words does not make a spread find close', ev('found("light hide 15-16")') == 'Deviate Coiler' and ev('found("light hide 13")') == 'Grizzled Black Bear', ev('found("light hide 15-16")'))
 ex('B.SetQuery("")')
 
 print('%d checks, %d failed' % (n[0], len(fails)))

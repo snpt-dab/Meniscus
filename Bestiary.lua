@@ -3112,6 +3112,36 @@ function S.Together(pieces, words)
     end
     return give(1)
 end
+-- THE SECOND REPORT (0.1.909): "light hide" still found the Deviate Coiler
+-- on 0.1.907. Read in the saved book, not guessed: it drops Light Feather
+-- (a thing) and is wanted for the quest "Deviate Hides" (a quest), and
+-- words may be spread over kinds. No rule about kinds mends that without
+-- breaking "elite beast" or "wailing coiler". So a find has a GRADE: 2
+-- when every word stands in ONE piece (close: the words belong together),
+-- 1 when they are only spread over pieces (S.Together). The list shows the
+-- close finds alone whenever there is one (S.Best), and the spread ones
+-- only when nothing is close.
+function S.Grade(pieces, words)
+    if #words < 2 then return 2 end
+    for _, p in ipairs(pieces) do
+        local all = true
+        for _, w in ipairs(words) do
+            if not p.t:find(w, 1, true) then all = false break end
+        end
+        if all then return 2 end
+    end
+    return S.Together(pieces, words) and 1 or nil
+end
+-- Of what was found (a list of { id =, grade = }): the close finds if
+-- there is one, else everything.
+function S.Best(list)
+    local close = {}
+    for _, e in ipairs(list) do
+        if e.grade == 2 then close[#close + 1] = e end
+    end
+    return #close > 0 and close or list
+end
+-- false, or the find's grade.
 local function matches(id, r, words)
     local h, text
     for _, w in ipairs(words) do
@@ -3130,8 +3160,8 @@ local function matches(id, r, words)
             text[#text + 1] = w
         end
     end
-    if text and #text > 1 then return S.Together(h, text) end
-    return true
+    if text and #text > 1 then return S.Grade(h, text) or false end
+    return 2
 end
 
 local function card(parent, w, h)
@@ -3165,7 +3195,7 @@ local function listData()
         words = {}
         for w in query:gmatch("%S+") do words[#words + 1] = w end
     end
-    local ids = {}
+    local ids, hits = {}, {}
     for id in pairs(all) do ids[id] = true end
     for id in pairs(SH.r) do ids[id] = true end
     for id in pairs(ids) do
@@ -3177,16 +3207,20 @@ local function listData()
             kills = kills + (r.k or 0)
         end
         if r.n and NPC.Is(r) then folk = folk + 1 end
-        if r.n and B.Passes(r, nil, words ~= nil) and (not words or matches(id, r, words)) then
-            found = found + 1
-            if r.z and next(r.z) then
-                for z, kind in pairs(r.z) do
-                    if kind ~= true then z = z .. DUNGEON end
-                    zones[z] = zones[z] or {}; table.insert(zones[z], id)
-                end
-            else
-                zones[ELSEWHERE] = zones[ELSEWHERE] or {}; table.insert(zones[ELSEWHERE], id)
+        local grade = r.n and B.Passes(r, nil, words ~= nil) and (not words or matches(id, r, words))
+        if grade then hits[#hits + 1] = { id = id, grade = grade, z = r.z } end
+    end
+    -- (0.1.909: where some find has the words together, only such are shown)
+    for _, e in ipairs(words and S.Best(hits) or hits) do
+        local id = e.id
+        found = found + 1
+        if e.z and next(e.z) then
+            for z, kind in pairs(e.z) do
+                if kind ~= true then z = z .. DUNGEON end
+                zones[z] = zones[z] or {}; table.insert(zones[z], id)
             end
+        else
+            zones[ELSEWHERE] = zones[ELSEWHERE] or {}; table.insert(zones[ELSEWHERE], id)
         end
     end
     local names = {}

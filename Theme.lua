@@ -1173,17 +1173,88 @@ local function fetching(text)
     local w = _G.RETRIEVING_ITEM_INFO
     return text == (type(w) == "string" and w or "Retrieving item information")
 end
+-- A RECIPE'S OWN LINES (0.1.909). Reported: "if a craftable item is not
+-- usable by my level, it's saying i can't learn the recipe when i mouse
+-- over the recipe in my bag and it's washed red. i just learned it
+-- regardless". READ: a recipe's tooltip is its own lines (name, binding,
+-- "Requires Alchemy (60)"), the line that says what it teaches, and then
+-- the WHOLE tooltip of the thing it makes, whose "Requires Level 22" (and
+-- armour kind, and class) is red when you could not USE that thing. Every
+-- red line was taken for a reason the recipe can't be used. For a recipe
+-- only the lines down to the one that says what it teaches are its own.
+-- NOT KNOWN: that this game writes a recipe's own "Requires <skill> (N)"
+-- BEFORE the teaching line (the classic game does; nothing in the game's
+-- Lua says, the client writes the tooltip). So a red line AFTER the
+-- teaching line still counts when it ends in a number in brackets, the
+-- shape of a skill needed; a level, an armour kind or a class there is the
+-- made thing's and does not. MinimalUIDB.recipecut counts every outcome.
+-- ns.OwnLines(link, n, get): the last of a tooltip's n lines that is the
+-- item's own (n for anything but a recipe); get(i) -> the line's left
+-- text and, where the game says it, its type. ns.OwnLine(cut, i, text):
+-- whether line i counts.
+do
+    local function tally(what)
+        local db = MinimalUIDB
+        if not db then return end
+        db.recipecut = type(db.recipecut) == "table" and db.recipecut or {}
+        db.recipecut[what] = (db.recipecut[what] or 0) + 1
+    end
+    local function isRecipe(link)
+        local f = C_Item and C_Item.GetItemInfoInstant
+        if not f then return false end
+        local ok, _, _, _, _, _, class = pcall(f, link)
+        local want = Enum and Enum.ItemClass and Enum.ItemClass.Recipe or 9
+        return ok and type(class) == "number" and not issecretvalue(class) and class == want
+    end
+    ns.IsRecipe = isRecipe
+    function ns.OwnLines(link, n, get)
+        if type(n) ~= "number" or n < 2 or not isRecipe(link) then return n end
+        local LT = Enum and Enum.TooltipDataLineType
+        local learn = LT and LT.ItemSpellTriggerLearn
+        local use = type(_G.ITEM_SPELL_TRIGGER_ONUSE) == "string" and _G.ITEM_SPELL_TRIGGER_ONUSE or "Use:"
+        local blank
+        for i = 2, n do
+            local text, kind = get(i)
+            if issecretvalue(text) then text = nil end
+            if learn and kind == learn then tally("a recipe: its own lines end at the teaching line (by the line's kind)") return i end
+            if type(text) == "string" then
+                if text:find("^[^:]+: Teach") or text:find(use, 1, true) == 1 then
+                    tally("a recipe: its own lines end at the teaching line (by its words)")
+                    return i
+                end
+                if not blank and text:gsub("%s", "") == "" then blank = i end
+            end
+        end
+        if blank then tally("a recipe: no teaching line found, cut at the first empty line") return blank end
+        tally("a recipe: nothing to cut at, every line counted")
+        return n
+    end
+    function ns.OwnLine(cut, i, text)
+        if i <= cut then return true end
+        if type(text) == "string" and not issecretvalue(text) and text:find("%(%d+%)%s*$") then
+            tally("a recipe: a red line after the teaching line counted (it names a skill and a number)")
+            return true
+        end
+        tally("a recipe: a red line after the teaching line not counted (the made thing's)")
+        return false
+    end
+end
 function ns.ItemUnusable(link)
     if type(link) ~= "string" then return nil end
     local TI = _G.C_TooltipInfo
     if TI and TI.GetHyperlink then
         local ok, data = pcall(TI.GetHyperlink, link)
         if ok and type(data) == "table" and type(data.lines) == "table" then
-            for _, ln in ipairs(data.lines) do
+            local lines = data.lines
+            local last = ns.OwnLines(link, #lines, function(i) local l = lines[i] if type(l) == "table" then return l.leftText, l.type end end)
+            for i = 1, #lines do
+                local ln = lines[i]
                 local lc, rc = ln.leftColor, ln.rightColor
                 if fetching(ln.leftText) then return nil, true end
-                if lc and isRed(lc.r, lc.g, lc.b) and type(ln.leftText) == "string" and ln.leftText ~= "" then return ln.leftText end
-                if rc and isRed(rc.r, rc.g, rc.b) and type(ln.rightText) == "string" and ln.rightText ~= "" then return ln.rightText end
+                if lc and isRed(lc.r, lc.g, lc.b) and type(ln.leftText) == "string" and ln.leftText ~= ""
+                    and ns.OwnLine(last, i, ln.leftText) then return ln.leftText end
+                if rc and isRed(rc.r, rc.g, rc.b) and type(ln.rightText) == "string" and ln.rightText ~= ""
+                    and ns.OwnLine(last, i, nil) then return ln.rightText end
             end
             return nil
         end
@@ -1195,6 +1266,10 @@ function ns.ItemUnusable(link)
     end
     scanTip:SetOwner(UIParent, "ANCHOR_NONE")
     if not pcall(scanTip.SetHyperlink, scanTip, link) then return nil end
+    local last = ns.OwnLines(link, scanTip:NumLines(), function(i)
+        local fs = _G["MeniscusItemScanTextLeft" .. i]
+        return fs and fs:GetText() or nil
+    end)
     for i = 2, scanTip:NumLines() do
         for s = 1, 2 do
             local fs = _G["MeniscusItemScanText" .. (s == 1 and "Left" or "Right") .. i]
@@ -1202,7 +1277,8 @@ function ns.ItemUnusable(link)
                 local r, g, b = fs:GetTextColor()
                 local txt = fs:GetText()
                 if type(txt) == "string" and not issecretvalue(txt) and fetching(txt) then return nil, true end
-                if isRed(r, g, b) and type(txt) == "string" and not issecretvalue(txt) and txt ~= "" then return txt end
+                if isRed(r, g, b) and type(txt) == "string" and not issecretvalue(txt) and txt ~= ""
+                    and ns.OwnLine(last, i, s == 1 and txt or nil) then return txt end
             end
         end
     end
