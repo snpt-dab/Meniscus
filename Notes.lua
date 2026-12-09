@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [906] = {
+        "Fixed: the bestiary's search found a creature when two words of a search each stood in a different thing it drops (\"light hide\" found one that drops Light Feather and Deviate Hide). Two words of a thing's name must now be in one thing; words of different kinds still go together (\"elite beast\", \"serpent feather\").",
+    },
     [905] = {
         "Totem list (the small arrow on an orb): a rounded plate, smaller icons so the list is not as large as the orbs, a round close button, and it stands over the middle of its orb.",
         "Fixed: the pet training mark stayed for some seconds after the last skill it stood for was learned. It goes as the skill is bought.",

@@ -2935,54 +2935,121 @@ local win, picked, stale
 -- and thrown away when the record changes.
 local query, hay = "", {}
 local openNames = {} -- (names with several forms that are open in the list: this session)
+-- WORDS OF ONE THING ARE FOUND IN ONE THING (0.1.906). Seen with a picture:
+-- "light hide" found a creature that drops Light Feather and Deviate Hide.
+-- The rule was "every word somewhere in what is known", over one long
+-- text. What is known is now kept as PIECES, each of a kind: the name; what
+-- it is (type, family, rank, disposition, title); a place; a thing (a
+-- drop, a vendor's ware); something it does (a cast, a debuff, a hit, a
+-- disable); a mark on its page; a line it says; a quest; a reputation.
+-- Words may still be spread over kinds ("elite beast", "wailing coiler",
+-- "serpent feather"), but the words that fall to one kind must all stand
+-- in ONE piece of it: two words of a thing's name in one thing. A word
+-- found in several kinds is tried in each (S.Together).
+local S = {}
+B.Search = S
+local function piece(h, kind, text)
+    if str(text) and text ~= "" then h[#h + 1] = { c = kind, t = text:lower() } end
+end
 local function haystack(id, r)
     local h = hay[id]
     if h then return h end
+    h = {}
     local rk = rankOf(r)
-    local bits = { r.n or "", r.t or "", r.f or "", rk and RANK[rk] or "",
-                   r.ag == 1 and "hostile" or (r.ag == 0 and "neutral" or ""),
-                   r.sub or "", NPC.Is(r) and "non-hostile npc" or "" }
+    piece(h, "name", r.n)
+    piece(h, "is", r.t); piece(h, "is", r.f); piece(h, "is", rk and RANK[rk] or nil)
+    piece(h, "is", r.ag == 1 and "hostile" or (r.ag == 0 and "neutral" or nil))
+    piece(h, "is", r.sub); piece(h, "is", NPC.Is(r) and "non-hostile npc" or nil)
     -- (0.1.875: where it stands, and what a vendor sells by name, so the
     -- search answers "who sells this". A name the game has not fetched yet
     -- leaves the text unkept, to be put together again at the next look.)
     local missing = false
-    for _, p in ipairs(type(r.at) == "table" and r.at or {}) do
-        if p.s then bits[#bits + 1] = p.s end
-    end
+    for _, p in ipairs(type(r.at) == "table" and r.at or {}) do piece(h, "place", p.s) end
     for _, it in ipairs(NPC.Sells(r)) do
         local name = C_Item and C_Item.GetItemNameByID and call(C_Item.GetItemNameByID, it.id)
-        if str(name) then bits[#bits + 1] = name else missing = true end
+        if str(name) then piece(h, "thing", name) else missing = true end
     end
     for z, kind in pairs(r.z or {}) do
-        bits[#bits + 1] = z
-        if kind ~= true then bits[#bits + 1] = "dungeon" end
+        piece(h, "place", str(z) and (kind ~= true and (z .. " dungeon") or z) or nil)
     end
-    for name in pairs(r.c or {}) do bits[#bits + 1] = name end
-    for name in pairs(r.db or {}) do bits[#bits + 1] = name end
-    for _, tr in ipairs(B.Traits(id)) do bits[#bits + 1] = tr.title end
-    for q in pairs(r.qs or {}) do bits[#bits + 1] = q end
-    for f in pairs(r.rep or {}) do bits[#bits + 1] = f end
-    for name, kind in pairs(r.cc or {}) do bits[#bits + 1] = name; bits[#bits + 1] = (CONTROL[kind] or kind) end
-    for _, kind in pairs(r.dbt or {}) do bits[#bits + 1] = kind end
-    for name in pairs(r.hit or {}) do bits[#bits + 1] = name end
+    for name in pairs(r.c or {}) do piece(h, "does", name) end
+    for name in pairs(r.db or {}) do
+        local kind = type(r.dbt) == "table" and r.dbt[name]
+        piece(h, "does", str(name) and (str(kind) and (name .. " " .. kind) or name) or nil)
+    end
+    for name, kind in pairs(r.dbt or {}) do
+        if not (type(r.db) == "table" and r.db[name]) then piece(h, "does", kind) end
+    end
+    for _, tr in ipairs(B.Traits(id)) do piece(h, "mark", tr.title) end
+    for q in pairs(r.qs or {}) do piece(h, "quest", q) end
+    for f in pairs(r.rep or {}) do piece(h, "rep", f) end
+    for name, kind in pairs(r.cc or {}) do
+        local word = CONTROL[kind] or kind
+        piece(h, "does", str(name) and (str(word) and (name .. " " .. word) or name) or nil)
+    end
+    for name in pairs(r.hit or {}) do piece(h, "does", name) end
     for _, line in ipairs(r.q or {}) do
-        bits[#bits + 1] = line.t
+        piece(h, "says", line.t)
         local b = behaviorOf(line)
-        if b then bits[#bits + 1] = b[2] end
+        if b then piece(h, "mark", b[2]) end
     end
     local drops = {}
     for item in pairs(r.d or {}) do drops[item] = true end
     for item in pairs(r.l or {}) do drops[item] = true end
     for item in pairs(drops) do
         local name = C_Item and C_Item.GetItemNameByID and call(C_Item.GetItemNameByID, item)
-        if str(name) then bits[#bits + 1] = name end
+        piece(h, "thing", name)
     end
-    h = table.concat(bits, "\n"):lower()
+    local all = {}
+    for i, p in ipairs(h) do all[i] = p.t end
+    h.all = table.concat(all, "\n")
     if not missing then hay[id] = h end
     return h
 end
+-- Can every word be given a kind, so that the words of one kind all stand
+-- in one piece of it? pieces: { { c = kind, t = lower text }, ... }.
+function S.Together(pieces, words)
+    local n = #words
+    if n == 0 then return true end
+    -- (per word and kind: the pieces it stands in)
+    local found = {}
+    for i = 1, n do
+        local f, any = {}, false
+        for k, p in ipairs(pieces) do
+            if p.t:find(words[i], 1, true) then
+                f[p.c] = f[p.c] or {}
+                f[p.c][k] = true
+                any = true
+            end
+        end
+        if not any then return false end
+        found[i] = f
+    end
+    if n == 1 then return true end
+    local held = {} -- (kind -> the pieces every word given to it so far stands in)
+    local function give(i)
+        if i > n then return true end
+        for kind, set in pairs(found[i]) do
+            local was = held[kind]
+            local now, some = set, true
+            if was then
+                now, some = {}, false
+                for k in pairs(set) do
+                    if was[k] then now[k] = true; some = true end
+                end
+            end
+            if some then
+                held[kind] = now
+                if give(i + 1) then return true end
+                held[kind] = was
+            end
+        end
+        return false
+    end
+    return give(1)
+end
 local function matches(id, r, words)
-    local h
+    local h, text
     for _, w in ipairs(words) do
         local a, b = w:match("^(%d+)%-(%d+)$")
         local n = tonumber(w)
@@ -2993,9 +3060,13 @@ local function matches(id, r, words)
             if not (r.lo and n >= r.lo and n <= r.hi) then return false end
         else
             h = h or haystack(id, r)
-            if not h:find(w, 1, true) then return false end
+            -- (the quick no: a word that is nowhere at all)
+            if not h.all:find(w, 1, true) then return false end
+            text = text or {}
+            text[#text + 1] = w
         end
     end
+    if text and #text > 1 then return S.Together(h, text) end
     return true
 end
 

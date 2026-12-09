@@ -330,7 +330,7 @@ check('3m a row\'s tooltip is the spell\'s, with what is known under it',
       ev('tipOf(1, "Lightning Bolt")') == '9532/nil/ ~Seen using it. Hardest hit on you: 45./true', ev('tipOf(1, "Lightning Bolt")'))
 check('3n with no spell number: its name and what is known', ev('tipOf(1, "Venom")') == 'nil/Venom/Can apply Venom (poison)./true', ev('tipOf(1, "Venom")'))
 check('3n2 a plain blow has no spell to show', ev('tipOf(9, "Melee")') == 'nil/Melee/Hardest hit on you: 5./true', ev('tipOf(9, "Melee")'))
-check('3o the search still finds a creature by an ability', 'for name in pairs(r.c or {}) do bits[#bits + 1] = name end' in SRC)
+check('3o the search still finds a creature by an ability', 'for name in pairs(r.c or {}) do piece(h, "does", name) end' in SRC)
 
 print('4. what it says, and the pill')
 says = ev('section(1, "Says")') or ''

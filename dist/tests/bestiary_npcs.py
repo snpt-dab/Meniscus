@@ -557,5 +557,41 @@ ex('B.SetShow("all"); B.SetQuery("")')
 check('7d it is in the list of creatures, and among the non-hostile too', 'Roadside Bandit=9' in ev('(list())') and 'Roadside Bandit=9' in ev('(search("", "nonhostile"))'))
 ex('B.SetShow("all")')
 
+# ── 8. Words of one thing are found in one thing (0.1.906) ───────────────────
+# The report: "light hide" found a creature that drops Light Feather and Deviate Hide.
+ex("""
+ITEMS[9001] = "Deviate Hide"; ITEMS[9002] = "Light Feather"; ITEMS[9003] = "Deviate Scale"; ITEMS[9004] = "Light Hide"
+ITEMS[9005] = "Bear Flank"
+MinimalUIDB.bestiary[900] = { n = "Deviate Coiler", z = { ["The Wailing Caverns"] = "d" }, lo = 15, hi = 16, k = 2, ag = 1,
+    t = "Beast", f = "Wind Serpent", cl = "elite", d = { [9001] = 1, [9002] = 1, [9003] = 1 },
+    c = { ["Thunder Bolt"] = 1 }, at = { { m = 1, x = 100, y = 100, s = "Screaming Gully" } }, q = { { t = "The storm fades, little one." } } }
+MinimalUIDB.bestiary[901] = { n = "Grizzled Black Bear", z = { ["Loch Modan"] = true }, lo = 13, hi = 14, k = 4, ag = 1,
+    t = "Beast", f = "Bear", d = { [9004] = 1, [9005] = 1 } }
+B.SetShow("all")
+function found(q) local s = search(q); return (s:gsub("=[^;]*", "")) end
+""")
+check('8a the report: "light hide" finds the bear that drops Light Hide, not the serpent', ev('found("light hide")') == 'Grizzled Black Bear', ev('found("light hide")'))
+check('8b either word alone still finds both', ev('found("hide")') == 'Deviate Coiler;Grizzled Black Bear' and 'Deviate Coiler' in ev('found("light")'), (ev('found("hide")'), ev('found("light")')))
+check('8c the words in the other order, and parts of words', ev('found("hide light")') == 'Grizzled Black Bear' and ev('found("lig hid")') == 'Grizzled Black Bear', ev('found("hide light")'))
+check('8d two words of one drop', ev('found("deviate hide")') == 'Deviate Coiler' and ev('found("light feather")') == 'Deviate Coiler', ev('found("deviate hide")'))
+check('8e words of different kinds still go together: rank and type', ev('found("elite beast")') == 'Deviate Coiler', ev('found("elite beast")'))
+check('8f a place and a name', ev('found("wailing coiler")') == 'Deviate Coiler' and ev('found("loch bear")') == 'Grizzled Black Bear', ev('found("wailing coiler")'))
+check('8g a family and a drop; a drop and a level', ev('found("serpent feather")') == 'Deviate Coiler' and ev('found("hide 13")') == 'Grizzled Black Bear' and ev('found("hide 15-16")') == 'Deviate Coiler', ev('found("hide 13")'))
+check('8h a word that could be the name or a drop is tried as both', ev('found("deviate scale coiler")') == 'Deviate Coiler' and ev('found("bear flank black")') == 'Grizzled Black Bear', ev('found("deviate scale coiler")'))
+check('8i a dungeon is found by the word with its name, in one piece', ev('found("wailing dungeon")') == 'Deviate Coiler' and ev('found("dungeon")') == 'Deviate Coiler', ev('found("wailing dungeon")'))
+check('8j two drops of one creature named together are NOT one thing', ev('found("feather scale")') == '' and ev('found("flank hide")') == '', ev('found("feather scale")'))
+check('8k a cast and a drop: different kinds, so together', ev('found("thunder hide")') == 'Deviate Coiler', ev('found("thunder hide")'))
+check('8l a line it says is one piece: both words in it', ev('found("fades little")') == 'Deviate Coiler', ev('found("fades little")'))
+check('8m who sells a thing is still found by two words of its name, not by words of two wares', ev('found("rough arrow")') == ev('found("arrow")') and ev('found("arrow")') != '' and ev('found("rough jerky")') == '', (ev('found("rough arrow")'), ev('found("arrow")'), ev('found("rough jerky")')))
+check('8m2 its name and what it is; where it stands and what it drops', ev('found("coiler beast")') == 'Deviate Coiler' and ev('found("gully hide")') == 'Deviate Coiler' and ev('found("screaming gully")') == 'Deviate Coiler', (ev('found("coiler beast")'), ev('found("gully hide")')))
+T2 = 'B.Search.Together'
+ex("""PCS = { { c = "name", t = "deviate coiler" }, { c = "thing", t = "deviate hide" }, { c = "thing", t = "light feather" }, { c = "is", t = "beast" } }""")
+check('8n the rule itself: no words; one word; a word nowhere', ev(T2 + '(PCS, {})') is True and ev(T2 + '(PCS, { "feather" })') is True and ev(T2 + '(PCS, { "wolf" })') is False)
+check('8o two words of two things: no; of one thing: yes', ev(T2 + '(PCS, { "light", "hide" })') is False and ev(T2 + '(PCS, { "light", "feather" })') is True)
+check('8p a word first given to the wrong kind is given again', ev(T2 + '(PCS, { "deviate", "hide", "coiler" })') is True and ev(T2 + '(PCS, { "coiler", "deviate", "feather" })') is True)
+check('8q three words, the third in neither thing the first two share', ev(T2 + '(PCS, { "deviate", "hide", "feather" })') is False)
+check('8r the same word twice', ev(T2 + '(PCS, { "light", "light" })') is True)
+ex('B.SetQuery("")')
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
