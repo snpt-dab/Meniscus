@@ -20,6 +20,13 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [908] = {
+        "A vendor paid in something other than coin (a currency, or things): the foot of the window now shows how much of it you hold, with its name. Point at it for the game's own tooltip.",
+        "A price in a currency you hold too little of is red, as a coin price already was.",
+        "Buying something paid for that way asks first, as the game's own vendor window does.",
+        "Restock only buys what is paid for in coin.",
+        "Bestiary: a vendor's wares paid for in a currency show the amount and its picture, once you have visited that vendor again.",
+    },
     [906] = {
         "Fixed: the bestiary's search found a creature when two words of a search each stood in a different thing it drops (\"light hide\" found one that drops Light Feather and Deviate Hide). Two words of a thing's name must now be in one thing; words of different kinds still go together (\"elite beast\", \"serpent feather\").",
     },

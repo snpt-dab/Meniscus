@@ -5,7 +5,8 @@ local T = ns.Theme
 -- Merchant: Meniscus's vendor window (shared header: the vendor's 3D head,
 -- name, zone; Sell junk and Repair pills in the band). Buy / Buy back tabs,
 -- items as cards in a 2-column grid with price (red when you can't afford
--- it), stack and stock. Click or right-click buys one lot (as listed, e.g.
+-- it; in coin, in a currency or in things: "Paid for with something other
+-- than coin" below), stack and stock. Click or right-click buys one lot (as listed, e.g.
 -- 200 arrows); shift-click picks a
 -- quantity; ctrl/shift-click with chat open links. Drop an item from your
 -- bags onto the window to sell it (right-clicking it in the bags also sells).
@@ -92,14 +93,267 @@ local function buybackItem(i)
     return name, tex, price, qty, avail, usable
 end
 
-local function costText(i)
-    local n = call(_G.GetMerchantItemCostInfo, i) or 0
-    local parts = {}
-    for j = 1, (num(n) and n or 0) do
-        local tex, value = call(_G.GetMerchantItemCostItem, i, j)
-        if tex and num(value) then table.insert(parts, value .. " |T" .. tex .. ":14:14:0:0|t") end
+-- ── Paid for with something other than coin (0.1.908) ─────────────────────
+-- Reported with two pictures: a vendor whose every ware costs 45 of a
+-- currency (Merchant's Favor, 55 held), the window's foot saying only
+-- "YOUR MONEY" in silver and copper. A card did show "45" and the
+-- currency's picture; nothing said how much of it you hold, a price you
+-- could not pay looked like one you could, and a click spent it with no
+-- question (the game's own window asks first, and restock went by the coin
+-- price alone, which is nothing for such a ware).
+-- READ in the game's merchant frame (Blizzard_UIPanels_Game/Mainline/
+-- MerchantFrame.lua; this game loads the Mainline files): a line's other
+-- costs are GetMerchantItemCostItem(line, 1..3) -> picture, amount, link,
+-- currency name (the name only for a currency; an item has a link and no
+-- name); what the vendor takes at all: C_MerchantFrame.
+-- GetMerchantCurrencies() -> currency numbers; how much you hold:
+-- C_CurrencyInfo.GetCurrencyInfo(number).quantity, and for an item
+-- C_Item.GetItemCount(link, false, false, true); the game's window says
+-- so again at CURRENCY_DISPLAY_UPDATE and BAG_UPDATE; a ware with another
+-- cost is bought only after a question (MerchantFrame_
+-- ConfirmExtendedItemCost; the cost of n is the amount times n over the
+-- lot's size).
+local PAY = { MAX = 3, SHOWN = 3, SCAN = 200, ROOM = 170, DIALOG = "MENISCUS_BUY_OTHER" }
+M.Pay = PAY
+ns.MerchantPay = PAY
+local function words(v) return type(v) == "string" and not secret(v) and v ~= "" end
+
+-- What a cost is, from its link: "c" and the currency's number, "i" and
+-- the item's.
+function PAY.Kind(link)
+    if not words(link) then return nil end
+    local id = tonumber(link:match("currency:(%d+)"))
+    if id then return "c", id end
+    id = tonumber(link:match("item:(%d+)"))
+    if id then return "i", id end
+end
+-- A currency: its name, picture and how much you hold (nil where the game
+-- does not say).
+function PAY.Currency(id)
+    local CI = C_CurrencyInfo
+    local info = CI and CI.GetCurrencyInfo and call(CI.GetCurrencyInfo, id)
+    if type(info) ~= "table" then return nil end
+    return words(info.name) and info.name or nil, info.iconFileID, num(info.quantity) and info.quantity or nil
+end
+-- How much of it you hold; nil when that can't be known.
+function PAY.Have(kind, id, link)
+    if kind == "c" then
+        local _, _, q = PAY.Currency(id)
+        return q
+    elseif kind == "i" then
+        local q = C_Item and C_Item.GetItemCount and call(C_Item.GetItemCount, link or id, false, false, true)
+        return num(q) and q or nil
     end
-    return table.concat(parts, "  ")
+end
+-- The currencies this vendor takes, by the game's own list.
+function PAY.Taken()
+    local MF = C_MerchantFrame
+    local list = MF and MF.GetMerchantCurrencies and call(MF.GetMerchantCurrencies)
+    return type(list) == "table" and list or nil
+end
+-- A currency's number by its name, among those the vendor takes (for a
+-- cost the game names and gives no link for).
+function PAY.ByName(name)
+    if not words(name) then return nil end
+    for _, id in ipairs(PAY.Taken() or {}) do
+        if num(id) and PAY.Currency(id) == name then return id end
+    end
+end
+-- The parts of line i's price that are not coin: { tex, n, link, name,
+-- kind, id, have }. bare: without asking how much you hold.
+function PAY.Parts(i, bare)
+    local out = {}
+    if not _G.GetMerchantItemCostItem then return out end
+    for j = 1, PAY.MAX do
+        local tex, n, link, name = call(_G.GetMerchantItemCostItem, i, j)
+        if tex and not secret(tex) and num(n) and n > 0 then
+            local kind, id = PAY.Kind(link)
+            if not kind then
+                id = PAY.ByName(name)
+                kind = id and "c" or nil
+            end
+            out[#out + 1] = { tex = tex, n = n, link = words(link) and link or nil, name = words(name) and name or nil,
+                kind = kind, id = id, have = (not bare) and PAY.Have(kind, id, link) or nil }
+        end
+    end
+    return out
+end
+-- Whether a part can't be paid: yes, no, or nil when what you hold is not
+-- known.
+function PAY.Short(p, times)
+    if not num(p.have) then return nil end
+    return p.have < p.n * (times or 1)
+end
+-- A card's words for those parts: the amount (red when you hold less; red
+-- too where what you hold is not known and the game says the line can't be
+-- afforded though the coin is there) and the picture.
+function PAY.Text(parts, unaffordable)
+    local bits = {}
+    for _, p in ipairs(parts) do
+        local short = PAY.Short(p)
+        if short == nil then short = unaffordable == true end
+        bits[#bits + 1] = (short and "|cfff26b66" or "|cffeeeef2") .. p.n .. "|r |T" .. p.tex .. ":14:14:0:0|t"
+    end
+    return table.concat(bits, "  ")
+end
+-- Everything this vendor takes that is not coin, each once, in the order
+-- met: the game's list of currencies first, then what the lines ask for
+-- (an item as a price is in no list).
+function PAY.Purse()
+    local list, seen = {}, {}
+    local function add(kind, id, tex, name, link)
+        local key = kind .. id
+        if seen[key] then return end
+        seen[key] = true
+        local e = { kind = kind, id = id, tex = tex, name = name, link = link }
+        if kind == "c" then
+            local n, icon, q = PAY.Currency(id)
+            e.name, e.tex, e.have = n or name, icon or tex, q
+        else
+            e.have = PAY.Have(kind, id, link)
+            e.name = name or (link and link:match("%[(.-)%]")) or nil
+        end
+        if e.tex then list[#list + 1] = e end
+    end
+    for _, id in ipairs(PAY.Taken() or {}) do
+        if num(id) then add("c", id) end
+    end
+    local n = call(_G.GetMerchantNumItems)
+    for i = 1, math.min(num(n) and n or 0, PAY.SCAN) do
+        for _, p in ipairs(PAY.Parts(i, true)) do
+            if p.kind then add(p.kind, p.id, p.tex, p.name, p.link) end
+        end
+    end
+    return list
+end
+-- How wide words come out; by the letters where the game says nothing.
+function PAY.Wide(fs, str, pics)
+    local w = fs.GetStringWidth and call(fs.GetStringWidth, fs)
+    if num(w) and w > 0 then return w end
+    return #str * 6.2 + (pics or 0) * 16
+end
+-- The foot's right end: what you hold of each. One kind: its name before
+-- it, as "YOUR MONEY" stands before the coin. Laid from the right edge
+-- leftward; what would run into the page buttons is left out.
+function PAY.Foot(w, list)
+    w.purse = w.purse or {}
+    local shown, used, prev = 0, 0, nil
+    for k = 1, math.max(#list, #w.purse) do
+        local e, chip = list[k], w.purse[k]
+        if e and shown < PAY.SHOWN then
+            if not chip then
+                chip = CreateFrame("Button", nil, w)
+                chip:SetHeight(18)
+                chip.text = text(chip, 12, true)
+                chip.text:SetPoint("RIGHT", chip, "RIGHT", 0, 0)
+                chip:SetScript("OnEnter", function(self)
+                    local it = self.entry
+                    if not it then return end
+                    ns.TipAnchor(self)
+                    local ok = false
+                    if it.kind == "c" and GameTooltip.SetCurrencyByID then
+                        ok = pcall(GameTooltip.SetCurrencyByID, GameTooltip, it.id)
+                    elseif it.kind == "i" then
+                        ok = pcall(GameTooltip.SetHyperlink, GameTooltip, it.link or ("item:" .. it.id))
+                    end
+                    if not ok then GameTooltip:SetText(it.name or "") end
+                    GameTooltip:Show()
+                end)
+                chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                w.purse[k] = chip
+            end
+            local str = (num(e.have) and e.have or "?") .. " |T" .. e.tex .. ":14:14:0:0|t"
+            chip.text:SetText(str)
+            local wide = PAY.Wide(chip.text, tostring(num(e.have) and e.have or "?") .. " ", 1)
+            if used + wide + (shown > 0 and 14 or 0) > PAY.ROOM then
+                chip:Hide()
+            else
+                chip.entry = e
+                chip:SetWidth(wide)
+                chip:ClearAllPoints()
+                if prev then chip:SetPoint("RIGHT", prev, "LEFT", -14, 0)
+                else chip:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -20, 16) end
+                chip:Show()
+                used, shown, prev = used + wide + (shown > 0 and 14 or 0), shown + 1, chip
+            end
+        elseif chip then
+            chip.entry = nil
+            chip:Hide()
+        end
+    end
+    if not w.purseLbl then
+        w.purseLbl = text(w, 10, false, T.textDim)
+    end
+    local one = (#list == 1 and shown == 1) and list[1].name or nil
+    local cap = one and one:upper() or nil
+    if cap and used + 10 + #cap * 6.2 <= PAY.ROOM then
+        w.purseLbl:ClearAllPoints()
+        w.purseLbl:SetPoint("RIGHT", prev, "LEFT", -10, 0)
+        w.purseLbl:SetText(cap)
+        w.purseLbl:Show()
+    else
+        w.purseLbl:Hide()
+    end
+    return shown
+end
+-- The number of the thing on line i (to know, when a question is answered,
+-- that the line is still the same thing).
+function PAY.LineID(i)
+    local id = _G.GetMerchantItemID and call(_G.GetMerchantItemID, i)
+    if num(id) then return id end
+    local link = _G.GetMerchantItemLink and call(_G.GetMerchantItemLink, i)
+    return words(link) and tonumber(link:match("item:(%d+)")) or nil
+end
+function PAY.Send(i, n)
+    if num(n) then call(_G.BuyMerchantItem, i, n) else call(_G.BuyMerchantItem, i) end
+end
+-- The question's words: "Buy <thing> for 45 <picture> Merchant's Favor?"
+function PAY.Ask(what, parts, times, price)
+    local bits = {}
+    for _, p in ipairs(parts) do
+        local n = p.n * times
+        if n ~= math.floor(n) then n = math.ceil(n) end
+        bits[#bits + 1] = n .. " |T" .. p.tex .. ":14:14:0:0|t " .. (p.name or p.link or "")
+    end
+    if num(price) and price > 0 then bits[#bits + 1] = money(price * times) end
+    return "Buy " .. what .. " for " .. table.concat(bits, " and ") .. "?"
+end
+-- Buying line i (n of it, or one lot as listed). Paid in coin alone: as
+-- ever. With another cost: asked first, as the game's own window does;
+-- where you hold too little it is sent as it is and the game says what is
+-- missing.
+function PAY.Buy(i, n)
+    local name, _, price, lot, _, _, ext = merchantItem(i)
+    local parts = ext and PAY.Parts(i) or nil
+    if not (parts and #parts > 0) then return PAY.Send(i, n), "sent" end
+    local times = 1
+    if num(n) and num(lot) and lot > 0 then times = n / lot end
+    for _, p in ipairs(parts) do
+        if PAY.Short(p, times) then return PAY.Send(i, n), "short" end
+    end
+    if not (StaticPopup_Show and StaticPopupDialogs and StaticPopupDialogs[PAY.DIALOG]) then
+        return PAY.Send(i, n), "sent"
+    end
+    local link = _G.GetMerchantItemLink and call(_G.GetMerchantItemLink, i)
+    local what = (words(link) and link) or (words(name) and name) or "this"
+    if num(n) and n > 1 then what = n .. " x " .. what
+    elseif not num(n) and num(lot) and lot > 1 then what = lot .. " x " .. what end
+    StaticPopup_Show(PAY.DIALOG, PAY.Ask(what, parts, times, price), nil, { i = i, n = n, id = PAY.LineID(i) })
+    return nil, "asked"
+end
+if StaticPopupDialogs then
+    StaticPopupDialogs[PAY.DIALOG] = {
+        text = "%s", button1 = YES or "Yes", button2 = NO or "No",
+        OnAccept = function(_, data)
+            if type(data) ~= "table" then return end
+            -- (the list can change while the question stands: a filter, a restock)
+            if data.id ~= PAY.LineID(data.i) then
+                return ns:Print("That is no longer for sale on that line: nothing was bought.")
+            end
+            PAY.Send(data.i, data.n)
+        end,
+        timeout = 0, whileDead = false, hideOnEscape = true, preferredIndex = 3,
+    }
 end
 
 local function qualityOf(link)
@@ -206,7 +460,7 @@ local function newCard(i)
             GameTooltip:AddLine("Needed for: " .. self.quest, 1.0, 0.80, 0.20, true)
             GameTooltip:Show()
         end
-        if M.tab ~= "buyback" and ns.Restock then
+        if M.tab ~= "buyback" and ns.Restock and (not ns.Restock.Coin or ns.Restock.Coin(self.index)) then
             local keep = ns.Restock.Get(ns.Restock.MerchantID(self.index))
             GameTooltip:AddLine(keep and ("Restock: keeping " .. keep .. " in your bags (Alt-click to change)")
                 or "Alt-click: keep a set amount of this in your bags", 0.6, 0.6, 0.65)
@@ -225,7 +479,7 @@ local function newCard(i)
         GameTooltip:Hide()
         if ResetCursor then ResetCursor() end
     end)
-    c.SplitStack = function(self, n) if n and n > 0 then call(_G.BuyMerchantItem, self.index, n) end end
+    c.SplitStack = function(self, n) if n and n > 0 then PAY.Buy(self.index, n) end end
     c:SetScript("OnClick", function(self, button)
         if CursorHasItem() then call(_G.PickupMerchantItem, 0); return end -- sell what's on the cursor
         local i = self.index
@@ -248,7 +502,8 @@ local function newCard(i)
         end
         -- No quantity: buys one lot as listed (e.g. arrows come 200 at a
         -- time). Passing 1 bought a single arrow for the lot's display.
-        call(_G.BuyMerchantItem, i)
+        -- (what costs something other than coin is asked about first)
+        PAY.Buy(i)
     end)
     c:SetScript("OnReceiveDrag", function() if CursorHasItem() then call(_G.PickupMerchantItem, 0) end end)
     local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
@@ -304,7 +559,11 @@ function M:Refresh()
             local priceText = ""
             if num(price) and price > 0 then priceText = money(price, num(myMoney) and price > myMoney) end
             if ext then
-                local ct = costText(i)
+                -- (red where you hold too little; where what you hold can't
+                -- be known, by the game's own word on the whole line)
+                local coinOK = not (num(price) and num(myMoney) and price > myMoney)
+                local no = coinOK and _G.CanAffordMerchantItem and call(_G.CanAffordMerchantItem, i) == false
+                local ct = PAY.Text(PAY.Parts(i), no)
                 priceText = (priceText ~= "" and (priceText .. "  ") or "") .. ct
             end
             c.price:SetText(priceText)
@@ -325,6 +584,9 @@ function M:Refresh()
     if not zone or zone == "" then zone = GetZoneText and GetZoneText() end
     sh:SetSubtitle(zone or "")
     win.money:SetText(money(myMoney))
+    -- What you hold of whatever else this vendor takes: the foot's right end.
+    local okP, purse = pcall(PAY.Purse)
+    pcall(PAY.Foot, win, (okP and type(purse) == "table") and purse or {})
     local canRepair = call(_G.CanMerchantRepair)
     local cost, need = call(_G.GetRepairAllCost)
     if canRepair and need and num(cost) and cost > 0 then
@@ -503,6 +765,7 @@ local function close()
         closing = true
         win:Hide()
         closing = false
+        if StaticPopup_Hide then pcall(StaticPopup_Hide, PAY.DIALOG) end
     end
 end
 
@@ -522,7 +785,7 @@ function M:OnInit(db)
     ghost(_G.MerchantFrame)
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "MERCHANT_UPDATE", "MERCHANT_FILTER_ITEM_UPDATE",
-                         "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY", "GET_ITEM_INFO_RECEIVED" }) do
+                         "PLAYER_MONEY", "CURRENCY_DISPLAY_UPDATE", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY", "GET_ITEM_INFO_RECEIVED" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     local dirty, acc = false, 0

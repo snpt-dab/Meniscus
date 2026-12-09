@@ -610,6 +610,19 @@ local function merchantInfo(i)
     return name, price, qty
 end
 
+-- Restock buys only what is paid for in coin alone (0.1.908). It went by
+-- the coin price, which is nothing for a ware paid for in a currency, so
+-- it would have spent that currency unasked and without limit.
+function R.Coin(i)
+    local MF = C_MerchantFrame
+    if MF and MF.GetItemInfo then
+        local info = call(MF.GetItemInfo, i)
+        if type(info) == "table" and info.name then return info.hasExtendedCost ~= true end
+    end
+    local _, _, _, _, _, _, _, ext = call(_G.GetMerchantItemInfo, i)
+    return ext ~= true
+end
+
 function R.Get(id)
     local t = restockTable()
     return t and id and t[id] or nil
@@ -628,7 +641,7 @@ function R.Pending()
     local n = 0
     for i = 1, (call(_G.GetMerchantNumItems) or 0) do
         local id = merchantID(i)
-        if id and t[id] and itemCount(id) < t[id] then n = n + 1 end
+        if id and t[id] and R.Coin(i) and itemCount(id) < t[id] then n = n + 1 end
     end
     return n
 end
@@ -641,7 +654,7 @@ function R.Run()
     local done, short = {}, false
     for i = 1, (call(_G.GetMerchantNumItems) or 0) do
         local id = merchantID(i)
-        local target = id and t[id]
+        local target = id and R.Coin(i) and t[id]
         local need = target and (target - itemCount(id)) or 0
         if need > 0 then
             local name, price, lot = merchantInfo(i)
@@ -717,6 +730,7 @@ end
 function R.Ask(i)
     local id = merchantID(i)
     if not id or not StaticPopup_Show then return end
+    if not R.Coin(i) then return ns:Print("Restock only buys what is paid for in coin.") end
     local name = merchantInfo(i)
     StaticPopup_Show("MENISCUS_RESTOCK", tostring(name or itemName(id)), nil, { id = id, name = name or itemName(id) })
 end

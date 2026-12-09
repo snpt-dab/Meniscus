@@ -214,7 +214,7 @@ ns.GUIDE = {
           "Spells as cards by school, with a search and an All ranks switch. Click to cast, drag onto a bar, shift-click to link. A Talents button opens the game's talents.",
           icon = "micro_spell", cmd = "/men spells" },
         { "Merchant and trainer",
-          "Sell junk and Repair sit at the top of a merchant; shift-click an item to buy a quantity. A trainer has Train all." ,
+          "Sell junk and Repair sit at the top of a merchant; shift-click an item to buy a quantity. Where a vendor is paid in something other than coin, the foot shows how much of it you hold, and you are asked before it is spent. A trainer has Train all." ,
           icon = "micro_repair" },
         { "Mailbox",
           "Open all takes everything at once. Your other characters are offered as you type a name in To.",

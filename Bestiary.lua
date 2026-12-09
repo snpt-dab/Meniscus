@@ -2147,9 +2147,62 @@ function NPC.Pin(p, name)
     return "set"
 end
 
+-- What a line costs that is not coin, in letters (0.1.908): "45c1901" is
+-- 45 of currency 1901, "3i4306" three of item 4306, several joined by "+".
+-- Read by the merchant window's own reader (Merchant.lua "Paid for with
+-- something other than coin"); nil where any part can't be told, so a cost
+-- is on file whole or not at all.
+function NPC.CostOf(i)
+    local P = ns.MerchantPay
+    if not (P and P.Parts) then return nil end
+    local ok, parts = pcall(P.Parts, i, true)
+    if not ok or type(parts) ~= "table" or #parts == 0 then return nil end
+    local bits = {}
+    for _, p in ipairs(parts) do
+        if not (plain(p.n) and p.n == math.floor(p.n) and (p.kind == "c" or p.kind == "i") and plain(p.id)) then return nil end
+        bits[#bits + 1] = p.n .. p.kind .. p.id
+    end
+    return table.concat(bits, "+")
+end
+-- The same back as a list of { n, kind, id }; nil for anything else.
+function NPC.Cost(s)
+    if not str(s) then return nil end
+    local out = {}
+    for bit in s:gmatch("[^+]+") do
+        local n, kind, id = bit:match("^(%d+)([ci])(%d+)$")
+        if not n then return nil end
+        out[#out + 1] = { n = tonumber(n), kind = kind, id = tonumber(id) }
+    end
+    return #out > 0 and out or nil
+end
+-- A cost's name and picture, as far as the game says.
+function NPC.CostFace(c)
+    if c.kind == "c" then
+        local CI = C_CurrencyInfo
+        local info = CI and CI.GetCurrencyInfo and call(CI.GetCurrencyInfo, c.id)
+        if type(info) == "table" then return str(info.name) and info.name or nil, info.iconFileID end
+    else
+        local name = C_Item and C_Item.GetItemInfo and call(C_Item.GetItemInfo, c.id)
+        local icon = C_Item and C_Item.GetItemIconByID and call(C_Item.GetItemIconByID, c.id)
+        return str(name) and name or nil, icon
+    end
+end
+-- A row's words for a price not in coin, and the tooltip's: "45 <picture>"
+-- and "45 Merchant's Favor"; nil where a picture or a name is missing.
+function NPC.CostWords(cost)
+    local short, long = {}, {}
+    for _, c in ipairs(cost or {}) do
+        local name, icon = NPC.CostFace(c)
+        if not (name and icon) then return nil end
+        short[#short + 1] = c.n .. " |T" .. icon .. ":12:12:0:0|t"
+        long[#long + 1] = c.n .. " " .. name
+    end
+    if #short == 0 then return nil end
+    return table.concat(short, "  "), table.concat(long, " and ")
+end
 -- A vendor's stock. One line of the merchant window: the thing's number,
 -- its price in coin, whether it is in limited supply, whether it is paid
--- for with something other than coin.
+-- for with something other than coin, and that cost.
 local function merchantLine(i)
     local item = _G.GetMerchantItemID and call(_G.GetMerchantItemID, i)
     if not plain(item) then
@@ -2166,7 +2219,8 @@ local function merchantLine(i)
         local _
         _, _, price, _, avail, _, _, other = call(_G.GetMerchantItemInfo, i)
     end
-    return item, plain(price) and price or nil, plain(avail) and avail >= 0, isTrue(other)
+    return item, plain(price) and price or nil, plain(avail) and avail >= 0, isTrue(other),
+        isTrue(other) and NPC.CostOf(i) or nil
 end
 -- The open merchant window as one string, how many things it has in all,
 -- and whether every one of those kept could be read with its price.
@@ -2175,13 +2229,14 @@ function NPC.ReadStock()
     if not (plain(n) and n > 0) then return nil end
     local bits, whole = {}, true
     for i = 1, math.min(n, NPC.STOCK) do
-        local item, price, limited, other = merchantLine(i)
+        local item, price, limited, other, cost = merchantLine(i)
         if not item then
             whole = false
         else
             if not price then whole = false end
             local flags = (limited and "l" or "") .. (other and "x" or "")
             bits[#bits + 1] = item .. ":" .. (price or 0) .. (flags ~= "" and (":" .. flags) or "")
+                .. ((other and cost) and (":" .. cost) or "")
         end
     end
     if #bits == 0 then return nil end
@@ -2199,15 +2254,20 @@ function NPC.Stock(r)
     tally(whole and "stock: read whole" or "stock: read with holes (nothing on file before)")
     return was ~= s
 end
--- What is on file, as a list of { id, price, limited, other }.
+-- What is on file, as a list of { id, price, limited, other, cost }.
 function NPC.Sells(r)
     local out = {}
     if not (r and str(r.vs)) then return out end
     for bit in r.vs:gmatch("[^;]+") do
         local id, price, flags = bit:match("^(%d+):(%d+):?(%a*)$")
+        local cost
+        if not id then
+            id, price, flags, cost = bit:match("^(%d+):(%d+):(%a+):([%dci+]+)$")
+        end
         if id then
             out[#out + 1] = { id = tonumber(id), price = tonumber(price),
-                limited = flags:find("l", 1, true) ~= nil, other = flags:find("x", 1, true) ~= nil }
+                limited = flags:find("l", 1, true) ~= nil, other = flags:find("x", 1, true) ~= nil,
+                cost = NPC.Cost(cost) }
         end
     end
     return out
@@ -2725,14 +2785,18 @@ function B.Rows(rows, id, full)
             if not str(link) then wantItem(it.id, id) end
             local icon = C_Item and C_Item.GetItemIconByID and call(C_Item.GetItemIconByID, it.id)
             local value = it.other and "other cost" or coins(it.price)
+            local paid, paidLong = nil, nil
+            if it.other and it.cost then paid, paidLong = NPC.CostWords(it.cost) end
+            if paid then value = ((it.price or 0) > 0 and (coins(it.price) .. "  ") or "") .. paid end
             if it.limited then value = "|cff9a9aa5limited|r   " .. value end
             rows[#rows + 1] = { kind = "stat", label = str(link) and link or "|cff6e6e78...|r", labelColor = T.text,
-                icon = icon, value = value, color = it.other and T.textDim or nil,
+                icon = icon, value = value, color = (it.other and not paid) and T.textDim or nil,
                 tooltip = function(tip)
                     pcall(tip.SetHyperlink, tip, "item:" .. it.id)
                     tip:AddLine(" ")
                     if it.limited then tip:AddLine("In limited supply: it can be sold out.", 0.95, 0.80, 0.35, true) end
-                    if it.other then tip:AddLine("Paid for with something other than coin.", 0.95, 0.80, 0.35, true) end
+                    if paidLong then tip:AddLine("Paid for with " .. paidLong .. ".", 0.95, 0.80, 0.35, true)
+                    elseif it.other then tip:AddLine("Paid for with something other than coin.", 0.95, 0.80, 0.35, true) end
                     tip:AddLine(NPC.Ago(r.vt), 0.6, 0.6, 0.65, true)
                     tip:Show()
                 end }
