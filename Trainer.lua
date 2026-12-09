@@ -960,6 +960,59 @@ function ns.PetTrainable()
     return points, out
 end
 
+-- A SKILL BOUGHT LEAVES THE LIST ON FILE AT ONCE (0.1.905). Seen on
+-- 0.1.904: "after learning the last available ability, it remained
+-- flashing on screen for maybe 6 seconds then vanished finally". Read: the
+-- list on file is written from the open window once a second, and NOT AT
+-- ALL while that window lists nothing (petCache returns on an empty list,
+-- since an empty list is also what a window still filling looks like). So
+-- with the last skill bought the window was empty, the skill stayed on
+-- file as one to buy, and the mark went only when something else changed.
+-- What that was after six seconds is NOT KNOWN (the points read late, or
+-- the window closed and opened): MinimalUIDB.petmark, written by the mark,
+-- says how long after a purchase it went, with the points and the count.
+-- The game buys with BuyTrainerService(index) (its Train button; read in
+-- Blizzard_TrainerUI). After each such call in a pet's window the skill of
+-- that index is taken off the list on file and the mark told, and told
+-- again one and two and a half seconds on, for points that arrive late. A
+-- purchase the game refused comes back with the next writing of the list.
+local BOUGHT = { AGAIN = { 1, 2.5 } }
+TR.PetBought = BOUGHT
+function BOUGHT.Key(name, sub)
+    if type(name) ~= "string" or secret(name) then return nil end
+    return name .. ((type(sub) == "string" and not secret(sub) and sub ~= "") and (" (" .. sub .. ")") or "")
+end
+-- Takes the skill off the pet's list on file; how many lines went.
+function BOUGHT.Drop(key)
+    local pet = petName()
+    local book = petBook(false)
+    local list = pet and book and book[pet]
+    if type(list) ~= "table" or not key then return 0 end
+    local gone = 0
+    for i = #list, 1, -1 do
+        if type(list[i]) == "table" and list[i].n == key then
+            table.remove(list, i)
+            gone = gone + 1
+        end
+    end
+    return gone
+end
+function BOUGHT.Tell()
+    for _, fn in ipairs(petListeners) do pcall(fn) end
+end
+function BOUGHT.On(index)
+    if not TR.pass then return end
+    local okI, name, _, _, _, sub = pcall(GetTrainerServiceInfo, index)
+    if not okI then return end
+    ns.petBoughtAt = GetTime()
+    BOUGHT.Drop(BOUGHT.Key(name, sub))
+    BOUGHT.Tell()
+    for _, s in ipairs(BOUGHT.AGAIN) do C_Timer.After(s, BOUGHT.Tell) end
+end
+if type(BuyTrainerService) == "function" then
+    hooksecurefunc("BuyTrainerService", function(index) pcall(BOUGHT.On, index) end)
+end
+
 local function petTicker(f)
     if f.__muiPetTick then return end
     local t = CreateFrame("Frame", nil, f)

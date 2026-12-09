@@ -386,8 +386,34 @@ local TOTEM_KIDS = { "MultiCastSummonSpellButton", "MultiCastRecallSpellButton",
 -- round, the game's green art unseen. The close button stays (the game
 -- has no other way to shut the list without choosing): a small cross at
 -- the row's right end. Nothing of the game's is written to, only placed.
+--
+-- ITS LOOK (0.1.905, from the player's picture of the list open on 0.1.904,
+-- measured). Three things were off. The plate was a square-cornered box
+-- with a square hairline: it is a pill now, like every other plate of ours
+-- that holds round things. The list took the SCALE of the totems' seat
+-- (about 1.5 with the orbs), so its icons came out nearly as large as the
+-- orbs they belong to: it is held to LIST.K of the screen's units whatever
+-- the seat's scale. And it stood on the slot button's middle, which is
+-- drawn a little left of the orb (the face, TZ.Face): it stands on the
+-- face's. The cross is the windows' own: a small disc with two lines.
+local LIST = { K = 1.2, X = 3 }
+Bars.TotemList = LIST
+-- The scale to give the list so one of its units is K of the screen's.
+function LIST.Scale(parentEff, uiEff, k)
+    if type(parentEff) ~= "number" or type(uiEff) ~= "number" or parentEff <= 0 or uiEff <= 0 then return nil end
+    return (k or LIST.K) * uiEff / parentEff
+end
+-- What the list stands over: the element's face where it has one.
+function LIST.Over(slot)
+    local Z = Bars.TZ
+    if Z and Z.Face and slot then
+        local ok, face = pcall(Z.Face, slot)
+        if ok and face then return face end
+    end
+    return slot
+end
 do
-    local SIZE, GAP, PADX, H = 24, 5, 7, 34
+    local SIZE, GAP, PADX, H = 24, 5, 9, 34
     local CIRCLE = "Interface/AddOns/Meniscus/Media/circle.tga"
     local dressed = setmetatable({}, { __mode = "k" })
     local plate
@@ -417,26 +443,55 @@ do
             plate = true
             if fr.top then fr.top:SetAlpha(0) end
             if fr.middle then fr.middle:SetAlpha(0) end
-            local edge = fr:CreateTexture(nil, "BACKGROUND", nil, -8)
-            edge:SetAllPoints(fr)
-            edge:SetColorTexture(unpack(T.border))
-            local fill = fr:CreateTexture(nil, "BACKGROUND", nil, -7)
-            fill:SetPoint("TOPLEFT", fr, "TOPLEFT", 1, -1)
-            fill:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -1, 1)
-            fill:SetColorTexture(0.06, 0.06, 0.07, 0.96)
+            if type(ns.RoundedRect) == "function" then
+                -- (a pill: the hairline, and the fill a unit inside it)
+                ns.RoundedRect(fr, -8, 0, H / 2, T.border[1], T.border[2], T.border[3], T.border[4] or 1)
+                ns.RoundedRect(fr, -7, 1, H / 2 - 1, 0.06, 0.06, 0.07, 0.96)
+                LIST.round = true
+            else
+                local edge = fr:CreateTexture(nil, "BACKGROUND", nil, -8)
+                edge:SetAllPoints(fr)
+                edge:SetColorTexture(unpack(T.border))
+                local fill = fr:CreateTexture(nil, "BACKGROUND", nil, -7)
+                fill:SetPoint("TOPLEFT", fr, "TOPLEFT", 1, -1)
+                fill:SetPoint("BOTTOMRIGHT", fr, "BOTTOMRIGHT", -1, 1)
+                fill:SetColorTexture(0.06, 0.06, 0.07, 0.96)
+            end
             local cb = _G.MultiCastFlyoutFrameCloseButton
             if cb then
                 local nt = cb.GetNormalTexture and cb:GetNormalTexture()
                 if nt then nt:SetAlpha(0) end
                 local ht = cb.GetHighlightTexture and cb:GetHighlightTexture()
                 if ht then ht:SetAlpha(0) end
-                local x = cb:CreateFontString(nil, "OVERLAY")
-                ns:SetFont(x, 13, "")
-                x:SetPoint("CENTER", 0, 0)
-                x:SetText("x")
-                x:SetTextColor(unpack(T.textDim or { 0.6, 0.6, 0.6 }))
-                cb:HookScript("OnEnter", function() x:SetTextColor(1, 1, 1) end)
-                cb:HookScript("OnLeave", function() x:SetTextColor(unpack(T.textDim or { 0.6, 0.6, 0.6 })) end)
+                -- (the windows' cross, Shell.lua: a disc and two lines)
+                local dim = T.textDim or { 0.6, 0.6, 0.6 }
+                local cm = cb:CreateMaskTexture()
+                cm:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                cm:SetAllPoints(cb)
+                local disc = cb:CreateTexture(nil, "BACKGROUND")
+                disc:SetAllPoints(cb)
+                disc:SetColorTexture(0.16, 0.16, 0.18, 1)
+                disc:AddMaskTexture(cm)
+                local xs = {}
+                if cb.CreateLine then
+                    for i, q in ipairs({ { -1, 1, 1, -1 }, { -1, -1, 1, 1 } }) do
+                        local l = cb:CreateLine(nil, "ARTWORK")
+                        l:SetThickness(1.5)
+                        l:SetStartPoint("CENTER", cb, q[1] * LIST.X, q[2] * LIST.X)
+                        l:SetEndPoint("CENTER", cb, q[3] * LIST.X, q[4] * LIST.X)
+                        l:SetColorTexture(dim[1], dim[2], dim[3], 1)
+                        xs[i] = l
+                    end
+                end
+                LIST.disc, LIST.lines = disc, xs
+                cb:HookScript("OnEnter", function()
+                    disc:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
+                    for _, l in ipairs(xs) do l:SetColorTexture(0.06, 0.06, 0.07, 1) end
+                end)
+                cb:HookScript("OnLeave", function()
+                    disc:SetColorTexture(0.16, 0.16, 0.18, 1)
+                    for _, l in ipairs(xs) do l:SetColorTexture(dim[1], dim[2], dim[3], 1) end
+                end)
             end
             pcall(fr.SetClampedToScreen, fr, true)
             -- (0.1.792, seen: the row opened UNDER the Quick Buff pills, which
@@ -458,13 +513,19 @@ do
         if cb then
             cb:ClearAllPoints()
             cb:SetSize(16, 16)
-            cb:SetPoint("RIGHT", fr, "RIGHT", -PADX + 2, 0)
-            tail = 16 + GAP
+            cb:SetPoint("RIGHT", fr, "RIGHT", -PADX, 0)
+            tail = 16 + GAP + 2
         end
         fr:SetSize(PADX * 2 + n * SIZE + math.max(0, n - 1) * GAP + tail, H)
+        -- (its size on screen, whatever the seat's scale. The frame is a
+        -- plain one; were it ever guarded, a fight leaves it as it is.)
+        local guarded = fr.IsProtected and fr:IsProtected() and InCombatLockdown()
+        local par = fr.GetParent and fr:GetParent()
+        local k = par and par.GetEffectiveScale and LIST.Scale(par:GetEffectiveScale(), UIParent:GetEffectiveScale())
+        if k and not guarded and math.abs((fr:GetScale() or 1) - k) > 0.005 then fr:SetScale(k) end
         if slot then
             fr:ClearAllPoints()
-            fr:SetPoint("BOTTOM", slot, "TOP", 0, 5)
+            fr:SetPoint("BOTTOM", LIST.Over(slot), "TOP", 0, 6)
         end
     end
     if type(_G.MultiCastFlyoutFrame_ToggleFlyout) == "function" then

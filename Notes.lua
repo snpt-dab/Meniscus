@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [905] = {
+        "Totem list (the small arrow on an orb): a rounded plate, smaller icons so the list is not as large as the orbs, a round close button, and it stands over the middle of its orb.",
+        "Fixed: the pet training mark stayed for some seconds after the last skill it stood for was learned. It goes as the skill is bought.",
+    },
     [901] = {
         "Fixed: in a fight, the character sheet's tooltips lost what a stat gives (an attribute's attack power and crit, a row's base and bonus, damage per second). They now read as they stood when the fight began, and say so.",
         "Character sheet: the attribute graph keeps its shapes in a fight, as they stood when it began, and a raised or lowered attribute keeps its green or red.",

@@ -4962,6 +4962,23 @@ function PT.Seat(chip, over)
     return true
 end
 -- What the last line of the tooltip says: what a click does, when it does.
+-- The mark's comings and goings, in words (MinimalUIDB.petmark, the last
+-- eight): how long after a skill was bought it went says whether it goes
+-- at once (0.1.905).
+function PT.MarkWords(on, points, n, since)
+    local s = (on and "shown" or "gone") .. ": " .. tostring(points or "no") .. " points, "
+        .. (n and (n .. " to buy") or "no list on file")
+    if since and since >= 0 and since < 60 then s = s .. string.format(", %.1f s after a skill was bought", since) end
+    return s
+end
+function PT.Mark(on, points, n)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.petmark
+    if type(t) ~= "table" then t = {}; MinimalUIDB.petmark = t end
+    local at = ns.petBoughtAt
+    t[#t + 1] = tostring(ns.version) .. " " .. PT.MarkWords(on, points, n, at and (GetTime() - at) or nil)
+    while #t > 8 do table.remove(t, 1) end
+end
 function PT.Hint(over)
     if over and over:IsShown() then return "Click to open Beast Training." end
     return "Cast Beast Training to teach your pet."
@@ -5056,6 +5073,7 @@ local function buildPetTrainMark()
         local on = (points or 0) > 0 and list ~= nil and #list > 0
         chip:Set(on, GREEN[1], GREEN[2], GREEN[3], on)
         if on and not was then fx.Play() end
+        if on ~= was then pcall(PT.Mark, on, points, list and #list or nil) end
         was = on
     end
     local function soon(t)
