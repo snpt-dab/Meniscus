@@ -501,7 +501,14 @@ function recordAll()
             if not e then self:Cancel(); recordTicker = nil return end
             local c = schematic(e.id)
             if c ~= NO_SCHEM then
-                pcall(ns.RecordRecipe, e.id, e.name, c.list)
+                -- (0.1.911: what it makes and its profession go on file too,
+                -- for "Can be crafted by"; of your OWN recipes only: a list
+                -- someone linked you says nothing of what you can make)
+                if own then
+                    pcall(ns.RecordRecipe, e.id, e.name, c.list, outItem(e) or false, prof)
+                else
+                    pcall(ns.RecordRecipe, e.id, e.name, c.list, false)
+                end
                 if own and prof and ns.RecordCraft then
                     local item = outItem(e)
                     if item then pcall(ns.RecordCraft, prof, e.name, item, c.list) end

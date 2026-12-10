@@ -188,7 +188,7 @@ ns.GUIDE = {
           "A small card at the corpse. With auto-loot there is no window: what you take floats up as text. Group rolls stack above the action bars with Need, Greed and Pass.",
           page = "bags" },
         { "Item tooltips",
-          "An emblem before each stat, the gains and losses against what you wear, how many you own across bags, bank and your other characters, and what your recipes could make from a reagent.",
+          "An emblem before each stat, the gains and losses against what you wear, how many you own across bags, bank and your other characters, which of your characters can craft it, and what your recipes could make from it.",
           page = "windows" },
         { "An upgrade for",
           "Gear that another character of yours could use says so on its tooltip, one card for each character with its level, its class and what would change." },

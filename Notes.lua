@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [911] = {
+        "An item's tooltip now says \"Can be crafted by\" and names which of your characters know a recipe for it, with their profession; for yourself, how many you could make from your bags.",
+        "A character's recipes go on file when it opens its profession window. Open each profession once so the list is complete and exact.",
+    },
     [910] = {
         "Fixed: at a trainer, \"Show unavailable\" did nothing and the list could come up empty when the game's own trainer filters were switched off. Our trainer window now switches them on itself.",
         "The trainer's button reads \"Hide unavailable\" while skills you can't learn yet are listed, and \"Show unavailable\" while they are not.",

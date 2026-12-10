@@ -2191,8 +2191,10 @@ end
 -- MinimalUIDB.recipes[char][recipeID] = { n = name, r = { [itemID] = need } }.
 -- An item's tooltip then lists the recipes of yours that use it, and how
 -- many of each you could make with what is in your bags.
-local useIndex
-function ns.RecordRecipe(id, name, list)
+-- (0.1.911) Also kept: o = the item the recipe makes (false: it makes no
+-- item), p = its profession's name. Records of before have neither.
+local useIndex, makeIndex, makeNames, makeClass
+function ns.RecordRecipe(id, name, list, out, prof)
     local db = MinimalUIDB
     if not (db and num(id) and type(name) == "string" and type(list) == "table") then return end
     local r = {}
@@ -2203,11 +2205,152 @@ function ns.RecordRecipe(id, name, list)
     db.recipes = db.recipes or {}
     local key = ns:CharKey()
     db.recipes[key] = db.recipes[key] or {}
-    db.recipes[key][id] = { n = name, r = r }
-    useIndex = nil
+    local rec = { n = name, r = r }
+    if out ~= nil then rec.o = num(out) and out or false end
+    if type(prof) == "string" and not secret(prof) and prof ~= "" then rec.p = prof end
+    -- (a list someone linked you comes with `false`: it must not undo what
+    -- is on file of the same recipe as your own)
+    local old = db.recipes[key][id]
+    if rec.o == false and type(old) == "table" and num(old.o) then rec.o, rec.p = old.o, rec.p or old.p end
+    db.recipes[key][id] = rec
+    useIndex, makeIndex = nil, nil
 end
+
+-- "CAN BE CRAFTED BY" (0.1.911). Asked for with a picture of a reagent's
+-- tooltip (a potion a recipe needs): "can we add a note on Minor Mana
+-- Potion that says something like 'can be crafted by'?" The recipes on file
+-- (every character that has had a profession window open) said what each
+-- NEEDS, not what it MAKES. From 0.1.911 a record also holds the item made
+-- (`o`); a character's records are written anew whenever its profession
+-- window opens. UNTIL THEN a record with no `o` is taken to make the item
+-- whose name is the recipe's name, letter for letter (a GUESS: true of the
+-- recipes seen on this game, "Minor Mana Potion", "Novice Arcanist's Sash";
+-- an enchant's recipe names no item and so matches none). A record written
+-- since (`o` a number or false) is never guessed at.
+-- Listed: you first (with how many you could make now, as "Used in" does),
+-- then your other characters by name, CB.MAX at most, each with its
+-- profession where that is on file. Every character on file is listed, as
+-- the "has N" lines above are: whether one on another realm or side can
+-- send you the thing is not looked at.
+-- MinimalUIDB.craftedby counts how each note was found: READ IT FIRST.
+local CB = { MAX = 4 }
+EX.CraftedBy = CB
+function CB.Tally(what)
+    local db = MinimalUIDB
+    if not db then return end
+    db.craftedby = type(db.craftedby) == "table" and db.craftedby or {}
+    db.craftedby[what] = (db.craftedby[what] or 0) + 1
+end
+function CB.Index()
+    if makeIndex then return makeIndex, makeNames end
+    makeIndex, makeNames, makeClass = {}, {}, nil
+    local db = MinimalUIDB
+    for key, book in pairs(db and type(db.recipes) == "table" and db.recipes or {}) do
+        if type(key) == "string" and type(book) == "table" then
+            for _, rec in pairs(book) do
+                if type(rec) == "table" and type(rec.r) == "table" then
+                    local t
+                    if num(rec.o) then
+                        t = makeIndex[rec.o]
+                        if not t then t = {}; makeIndex[rec.o] = t end
+                    elseif rec.o == nil and type(rec.n) == "string" and rec.n ~= "" then
+                        local k = rec.n:lower()
+                        t = makeNames[k]
+                        if not t then t = {}; makeNames[k] = t end
+                    end
+                    if t then t[#t + 1] = { key = key, rec = rec } end
+                end
+            end
+        end
+    end
+    return makeIndex, makeNames
+end
+-- The item's name as the game has it now; nil while it is not fetched.
+function CB.Name(id)
+    local f = C_Item and C_Item.GetItemNameByID
+    if type(f) ~= "function" then return nil end
+    local ok, n = pcall(f, id)
+    if ok and type(n) == "string" and not secret(n) and n ~= "" then return n end
+end
+-- A character's class colour, where the Roster knows it (this realm's).
+function CB.Hex(key)
+    local A = ns.Alts
+    if not (A and A.Roster and A.ClassHex) then return "|cffdbdbe3" end
+    if not makeClass then
+        makeClass = {}
+        local ok, list = pcall(A.Roster)
+        local realm = "-" .. tostring(ns:RealmName())
+        for _, e in ipairs(ok and type(list) == "table" and list or {}) do
+            if type(e) == "table" and type(e.who) == "string" and type(e.ch) == "table" then
+                makeClass[e.who .. realm] = e.ch.c
+            end
+        end
+    end
+    return A.ClassHex(makeClass[key])
+end
+-- Who can make item `id`: { key, who, me, prof, can, guessed }, one per
+-- character, you first, then by name.
+function CB.Who(id)
+    local byID, byName = CB.Index()
+    local me = ns:CharKey()
+    local seen, out = {}, {}
+    local function take(list, guessed)
+        for _, m in ipairs(list or {}) do
+            local e = seen[m.key]
+            if not e then
+                e = { key = m.key, who = m.key:match("^(.-)%-") or m.key, me = m.key == me, guessed = guessed, can = 0 }
+                seen[m.key] = e
+                out[#out + 1] = e
+            end
+            if not e.prof and type(m.rec.p) == "string" then e.prof = m.rec.p end
+            if e.me then
+                local can
+                for item, need in pairs(m.rec.r) do
+                    local k = math.floor(itemCount(item) / math.max(num(need) and need or 1, 1))
+                    can = can and math.min(can, k) or k
+                end
+                if (can or 0) > e.can then e.can = can end
+            end
+        end
+    end
+    take(byID[id], false)
+    if next(byName) then
+        local name = CB.Name(id)
+        if name then take(byName[name:lower()], true) end
+    end
+    table.sort(out, function(a, b)
+        if a.me ~= b.me then return a.me end
+        return a.who < b.who
+    end)
+    return out
+end
+function CB.Lines(tip, id)
+    local list = CB.Who(id)
+    if #list == 0 then return false end
+    tip:AddLine(" ")
+    tip:AddLine("Can be crafted by", 0.6, 0.6, 0.65)
+    local guessed = false
+    for i = 1, math.min(#list, CB.MAX) do
+        local e = list[i]
+        guessed = guessed or e.guessed
+        local left = e.me and "You" or (CB.Hex(e.key) .. e.who .. "|r")
+        if e.me and e.can > 0 then
+            tip:AddDoubleLine(left, "can make " .. e.can, 0.86, 0.89, 0.94, 0.40, 0.85, 0.45)
+        else
+            tip:AddDoubleLine(left, e.prof or " ", 0.86, 0.89, 0.94, 0.55, 0.57, 0.63)
+        end
+    end
+    if #list > CB.MAX then tip:AddLine("and " .. (#list - CB.MAX) .. " more", 0.5, 0.5, 0.55) end
+    if CB.told ~= id then
+        CB.told = id
+        CB.Tally(guessed and "shown: by the recipe's name (a record of before 0.1.911)" or "shown: by the item made, as on file")
+    end
+    return true
+end
+
 local madeBuf = {}
 function madeLines(tip, id)
+    pcall(CB.Lines, tip, id)
     local db = MinimalUIDB
     local mine = db and db.recipes and db.recipes[ns:CharKey()]
     if not mine then return end
