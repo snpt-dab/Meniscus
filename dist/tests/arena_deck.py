@@ -67,6 +67,7 @@ function M:SetWidth(w) self.w = w end
 function M:GetWidth() return self.w or 100 end
 function M:SetPoint(...) self.point = { ... } end
 function M:SetSize(w, h) self.w, self.h = w, h end
+function M:SetScale(s) self.scale = s end
 function M:SetFrameLevel(l) self.flevel = l end
 function M:GetFrameLevel() return self.flevel or 1 end
 function M:GetStringWidth() return 50 end
@@ -94,7 +95,7 @@ function ns.TipAnchor() end
 function ns.ClassEmblem(token) return "emblem_" .. tostring(token), 1, 1, 1 end
 function ns:CreateShell(win) if SHELL_BROKEN then error("no shell") end return widget("Shell") end
 function ns:CreateFooter(win) return widget("Footer") end
-function ns.Pill(parent, label, onClick, opts) local b = widget("Pill", nil, parent); b.label, b.onClick = label, onClick; return b end
+function ns.Pill(parent, label, onClick, opts) local b = widget("Pill", nil, parent); b.label, b.onClick, b.opts = label, onClick, opts or {}; return b end
 function ns.Dropdown(parent, o) local b = widget("Dropdown", nil, parent); b.opts = o; return b end
 
 -- the book
@@ -524,34 +525,67 @@ check('10b the first boss is the bottom of the ladder; its place is said', ev('S
 check('10c what to expect is said, and each card\'s risk under it', '100 trial fights' in ev('win.line.text') and 'xp' in ev('win.line.text') and all('falls ' in ev('C[%d].under.text' % i) and 'Level 1' in ev('C[%d].under.text' % i) for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'))
 check('10d the deck as tiles: three, seated', all(ev('TL[%d].shown' % i) and ev('TL[%d].mark.text' % i) == 'Seated' for i in (1, 2, 3)) and not ev('TL[4].shown') and 'Lv 1' in ev('TL[1].sub.text') and ev('#TL') == 12)
 check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('RW[1].when.shown') and ev('win.weaker.shown') and ev('win.stronger.shown') and 'Click a card' in ev('win.rulesHint.text'))
-# 10e2. Two sides (0.1.915): "i'd like this to instead be side by side, with
-# my party being on the left, and the boss mob being on the right. we can
-# increase the panel size to make more room". Places are read off the frames
-# themselves: from the window's left, and down from its top.
-ex('function X(f) return f.point[4] end function Y(f) return -f.point[5] end')
+# 10e2. Two sides (0.1.915: "side by side, with my party being on the left,
+# and the boss mob being on the right"), the party stacked and the sizes
+# changed (0.1.916: "let's have the party cards be vertically stacked instead
+# of horizontal. let's reduce the size of the player cards by about 30% and
+# increase the boss card by 30%"). Places and sizes are read off the frames
+# themselves, as they are on the window: a scaled frame's own numbers times
+# its scale. From the window's left, and down from its top.
+ex('function K(f) return f.scale or 1 end function X(f) return f.point[4] * K(f) end function Y(f) return -f.point[5] * K(f) end function WD(f) return f.w * K(f) end function HT(f) return f.h * K(f) end')
+ex('function near(a, b) return math.abs(a - b) < 0.001 end')
 ex('PS, BS, LY = win.partySide, win.bossSide, AR.Layout')
-ex('CWD, CHT = C[1].w, C[1].h')
 check('L1 each side is a frame of its own, headed', ev('PS ~= nil and BS ~= nil and PS ~= BS') and ev('PS.label.text') == 'YOUR PARTY' and ev('BS.label.text') == 'THE BOSS' and ev('PS.shown') and ev('BS.shown'))
 check('L2 the party is on the left and the boss on the right, with open room between', ev('X(PS) + PS.w + 60 <= X(BS)') and ev('X(PS) < X(BS)'), (ev('X(PS)'), ev('PS.w'), ev('X(BS)')))
-check('L3 the three seats stand inside the party side, left to right, clear of one another',
-      all(ev('X(C[%d]) >= X(PS) + 8 and X(C[%d]) + CWD <= X(PS) + PS.w - 8' % (i, i)) for i in (1, 2, 3)) and ev('X(C[1]) + CWD + 8 <= X(C[2])') and ev('X(C[2]) + CWD + 8 <= X(C[3])'),
-      [ev('X(C[%d])' % i) for i in (1, 2, 3)])
-check('L4 the boss stands inside the boss side, and nowhere near the party', ev('X(C[4]) >= X(BS) + 8 and X(C[4]) + CWD <= X(BS) + BS.w - 8') and ev('X(C[4]) >= X(C[3]) + CWD + 60'), ev('X(C[4])'))
-check('L5 every card is under its side heading and over its side foot, with room for the line under it',
-      all(ev('Y(C[%d]) >= Y(PS) + 24 and Y(C[%d]) + CHT + 16 <= Y(PS) + PS.h' % (i, i)) for i in (1, 2, 3, 4)) and ev('Y(PS) == Y(BS) and PS.h == BS.h'), (ev('Y(C[1])'), ev('Y(PS)'), ev('PS.h')))
-check('L6 the margins match: as far from the window edge on the left as on the right, the cards as far in on both sides',
-      ev('X(PS)') == ev('win.w - X(BS) - BS.w') and ev('X(PS) >= 12') and ev('X(C[1]) - X(PS)') == ev('X(BS) + BS.w - X(C[4]) - CWD') and ev('X(C[1]) - X(PS)') == ev('X(C[4]) - X(BS)'), (ev('X(PS)'), ev('win.w')))
-check('L7 VS stands in the middle of the room between the sides, level with the middle of the cards',
-      ev('win.vs.text') == 'VS' and ev('win.vs.shown') and ev('win.vs.point[1]') == 'CENTER' and ev('X(win.vs)') == ev('(X(PS) + PS.w + X(BS)) / 2') and ev('Y(win.vs)') == ev('Y(C[1]) + CHT / 2'), (ev('X(win.vs)'), ev('Y(win.vs)')))
-check('L8 the window grew to hold it', ev('win.w') > 820 and ev('win.w') == ev('LY.w') and ev('win.w') <= 960 and ev('win.h') <= 700, (ev('win.w'), ev('win.h')))
-check('L9 a side lies under its cards: side, empty seat, card', ev('PS.flevel < AR.Seats[1].flevel') and ev('AR.Seats[1].flevel < C[1].flevel') and ev('BS.flevel < C[4].flevel') and ev('PS.flevel > win:GetFrameLevel()'))
-check('L10 an empty seat stands exactly where its card does', all(ev('X(AR.Seats[%d]) == X(C[%d]) and Y(AR.Seats[%d]) == Y(C[%d])' % (i, i, i, i)) for i in (1, 2, 3)) and ev('AR.Seats[1].w == CWD and AR.Seats[1].h == CHT'))
-check('L11 how many are seated is said in the party heading', ev('PS.note.text') == '3 of 3 seated', ev('PS.note.text'))
-check('L12 the line of words is under both sides and over the deck', ev('Y(win.line) >= Y(PS) + PS.h + 4') and ev('Y(win.deckLabel) >= Y(win.line) + 16') and ev('Y(TL[1]) >= Y(win.deckLabel) + 12') and ev('LY.lowY == Y(win.deckLabel)'),
-      (ev('Y(win.line)'), ev('Y(win.deckLabel)')))
+check('L3 a party card is three tenths smaller than a card as made, the boss three tenths larger',
+      all(ev('near(WD(C[%d]), 186 * 0.7) and near(HT(C[%d]), 286 * 0.7)' % (i, i)) for i in (1, 2, 3)) and ev('near(WD(C[4]), 186 * 1.3) and near(HT(C[4]), 286 * 1.3)') and ev('C[1].w == 186 and C[4].w == 186 and C[1].h == 286'),
+      (ev('WD(C[1])'), ev('WD(C[4])')))
+check('L4 the party is one column: the same place from the left, each card under the one before, clear of it',
+      ev('near(X(C[1]), X(C[2])) and near(X(C[2]), X(C[3]))') and ev('Y(C[2]) >= Y(C[1]) + HT(C[1]) + 8') and ev('Y(C[3]) >= Y(C[2]) + HT(C[2]) + 8') and ev('near(Y(C[2]) - Y(C[1]), Y(C[3]) - Y(C[2]))'),
+      [(ev('X(C[%d])' % i), ev('Y(C[%d])' % i)) for i in (1, 2, 3)])
+check('L5 the column stands inside the party side: under its heading, over its foot, clear of its edges',
+      ev('X(C[1]) >= X(PS) + 8') and ev('Y(C[1]) >= Y(PS) + 24') and ev('Y(C[3]) + HT(C[3]) + 8 <= Y(PS) + PS.h') and ev('X(C[1]) + WD(C[1]) + 8 <= X(PS) + PS.w'), (ev('Y(C[3]) + HT(C[3])'), ev('Y(PS) + PS.h')))
+check('L6 each party card has its line beside it and its rules under that, at full size, inside the side',
+      all(ev('C[%d].under.point[2] == C[%d]' % (i, i)) and ev('C[%d].under.point[1]' % i) == 'TOPLEFT' and ev('C[%d].under.point[3]' % i) == 'TOPRIGHT' and ev('C[%d].under.point[4] >= 6' % i)
+          and ev('X(C[%d]) + WD(C[%d]) + C[%d].under.point[4] + C[%d].under.w + 8 <= X(PS) + PS.w' % (i, i, i, i))
+          and ev('C[%d].info.point[2] == C[%d].under' % (i, i)) and ev('C[%d].info.w == C[%d].under.w' % (i, i)) and ev('C[%d].info.scale == nil and C[%d].under.scale == nil' % (i, i))
+          and ev('C[%d].info.text == C[%d].rules.text' % (i, i)) and ev('#C[%d].info.text > 0' % i) for i in (1, 2, 3)))
+check('L7 the boss has its line under it and no rules beside it', ev('C[4].info == nil') and ev('C[4].under.point[1]') == 'TOP' and ev('C[4].under.point[3]') == 'BOTTOM' and ev('C[4].under.point[2] == C[4]'))
+check('L8 the boss stands inside the boss side, with Weaker and Stronger under it, side by side, inside the side too',
+      ev('X(C[4]) >= X(BS) + 8 and X(C[4]) + WD(C[4]) + 8 <= X(BS) + BS.w') and ev('Y(C[4]) >= Y(BS) + 24') and ev('Y(win.weaker) >= Y(C[4]) + HT(C[4]) + 20') and ev('Y(win.weaker) + 22 + 8 <= Y(BS) + BS.h')
+      and ev('Y(win.weaker) == Y(win.stronger)') and ev('win.weaker.point[1]') == 'TOPLEFT' and ev('win.stronger.point[1]') == 'TOPRIGHT' and ev('X(win.weaker) >= X(BS) + 8') and ev('X(win.stronger) + 8 <= X(BS) + BS.w')
+      and ev('X(win.weaker) + win.weaker.opts.minW + 4 <= X(win.stronger) - win.stronger.opts.minW') and ev('win.weaker.parent == win and win.stronger.parent == win'),
+      (ev('Y(win.weaker)'), ev('Y(BS) + BS.h'), ev('X(win.weaker)'), ev('X(win.stronger)')))
+check('L9 VS stands in the middle of the room between the sides, level with the middle of the boss',
+      ev('win.vs.text') == 'VS' and ev('win.vs.shown') and ev('win.vs.point[1]') == 'CENTER' and ev('near(X(win.vs), (X(PS) + PS.w + X(BS)) / 2)') and ev('near(Y(win.vs), Y(C[4]) + HT(C[4]) / 2)'), (ev('X(win.vs)'), ev('Y(win.vs)')))
+check('L10 what to expect stands in the room right of the boss: the chance in a hundred, and what a win is worth',
+      ev('win.odds.shown and win.oddsNote.shown') and ev('win.odds.text') == '%d in 100' % ev('math.floor(S.cast.win * 100 + 0.5)') and ('%d xp' % ev('AR.XpFor(S.cast.win)')) in ev('win.oddsNote.text')
+      and ev('near(X(win.odds), (X(BS) + BS.w + win.w - X(PS)) / 2)') and ev('X(win.odds) >= X(BS) + BS.w + 40') and ev('win.oddsNote.point[2] == win.odds'), (ev('win.odds.text'), ev('X(win.odds)')))
+check('L11 the window holds it all, with the same margin left and right', ev('win.w') == ev('LY.w') and ev('win.h') == ev('LY.h') and ev('win.w <= 1060 and win.h <= 880') and ev('X(PS) >= 12')
+      and ev('math.abs((win.w - (LY.rightX + LY.rightW)) - X(PS)) < 1') and ev('X(BS) + BS.w <= LY.rightX + LY.rightW') and ev('X(BS) >= LY.rightX'), (ev('win.w'), ev('win.h')))
+check('L12 a side lies under its cards: side, empty seat, card', ev('PS.flevel < AR.Seats[1].flevel') and ev('AR.Seats[1].flevel < C[1].flevel') and ev('BS.flevel < C[4].flevel') and ev('PS.flevel > win:GetFrameLevel()'))
+check('L13 an empty seat stands where its card does and is as large as the card is on the window',
+      all(ev('near(X(AR.Seats[%d]), X(C[%d])) and near(Y(AR.Seats[%d]), Y(C[%d])) and near(WD(AR.Seats[%d]), WD(C[%d])) and near(HT(AR.Seats[%d]), HT(C[%d]))' % (i, i, i, i, i, i, i, i)) for i in (1, 2, 3)))
+check('L14 how many are seated is said in the party heading', ev('PS.note.text') == '3 of 3 seated', ev('PS.note.text'))
+ex('xs, ys = {}, {}; nx, ny, tin = 0, 0, true; for i = 1, #TL do local x, y = X(TL[i]), Y(TL[i]); if not xs[x] then xs[x] = true; nx = nx + 1 end; if not ys[y] then ys[y] = true; ny = ny + 1 end; '
+   'if x < X(PS) + PS.w + 8 or x + TL[i].w + 8 > X(win.rulesLabel) or y < Y(BS) + BS.h + 8 + 12 or y + TL[i].h + 4 > Y(win.line) then tin = false end end')
+check('L15 the deck is under the boss and right of the party: four tiles a row, three rows, clear of the rules and over the line of words',
+      ev('nx') == 4 and ev('ny') == 3 and ev('tin') and ev('Y(win.deckLabel) >= Y(BS) + BS.h + 8') and ev('X(win.deckLabel) >= X(PS) + PS.w + 8') and ev('near(X(win.deckLabel), X(TL[1]))') and ev('LY.lowY == Y(win.deckLabel)')
+      and ev('win.next.point[1]') == 'TOPRIGHT' and ev('X(win.next) + 8 <= X(win.rulesLabel)') and ev('X(win.next) >= X(TL[4])'),
+      (ev('nx'), ev('ny'), ev('tin')))
+check('L16 the rules stand beside the deck, under the boss, inside the window, over the line of words',
+      ev('Y(win.rulesLabel) == Y(win.deckLabel)') and all(ev('X(RW[%d].when) > X(win.rulesLabel)' % i) and ev('Y(RW[%d].when) >= Y(win.rulesLabel) + 14' % i) and ev('Y(RW[%d].when) == Y(RW[%d].act)' % (i, i)) for i in (1, 2, 3))
+      and ev('Y(RW[2].when) >= Y(RW[1].when) + 24 and Y(RW[3].when) >= Y(RW[2].when) + 24') and ev('Y(win.rulesHint) >= Y(RW[3].when) + 22') and ev('Y(win.rulesHint) + 26 <= Y(win.line)')
+      and ev('X(win.rulesLabel) + win.rulesHint.w <= win.w - X(PS) + 0.5') and ev('RW[1].act.point[1]') == 'TOPRIGHT', (ev('Y(win.rulesHint)'), ev('Y(win.line)')))
+check('L17 the line of words is under both sides and over the foot', ev('Y(win.line) >= Y(PS) + PS.h + 4') and ev('Y(win.line) >= Y(BS) + BS.h + 4') and ev('Y(win.line) + 16 <= win.h - 50'), (ev('Y(win.line)'), ev('win.h')))
 ex('y0 = Y(C[2]); AR:Pick(2); y1 = Y(C[2]); AR:Pick(2); y2 = Y(C[2])')
-check('L13 a card picked for its rules rises, and still clears the heading', ev('y1 == y0 - 8') and ev('y2 == y0') and ev('y1 >= Y(PS) + 18'), (ev('y0'), ev('y1')))
-check('L14 where a card stands is one rule for the window and the fight', all(ev('LY.CardX(%d)' % i) == ev('X(C[%d])' % i) for i in (1, 2, 3, 4)) and ev('LY.CardX(5) == LY.CardX(4)'))
+check('L18 a card picked for its rules rises, and stays clear of the card over it', ev('near(y1, y0 - 8 * 0.7)') and ev('near(y2, y0)') and ev('y1 >= Y(C[1]) + HT(C[1]) + 2'), (ev('y0'), ev('y1')))
+ex('y0 = Y(C[1]); AR:Pick(1); y1 = Y(C[1]); AR:Pick(1)')
+check('L19 ... the first one clear of the heading', ev('y1 < y0') and ev('y1 >= Y(PS) + 18'), (ev('y0'), ev('y1')))
+check('L20 where a card stands and how large is one rule for the window and the fight',
+      all(ev('near(nth(1, LY.CardAt(%d)), X(C[%d])) and near(nth(2, LY.CardAt(%d)), Y(C[%d])) and nth(3, LY.CardAt(%d)) == K(C[%d])' % (i, i, i, i, i, i)) for i in (1, 2, 3, 4)) and ev('nth(1, LY.CardAt(5)) == nth(1, LY.CardAt(4))'))
+check('L21 a window too high for the screen is made smaller to fit, never under half, and left alone where the screen can\'t be read',
+      ev('AR.Fit(1181, 853)') == 1 and ev('near(AR.Fit(768, 853), 744 / 853)') and ev('AR.Fit(300, 853)') == 0.5 and ev('AR.Fit(nil, 853)') == 1 and ev('AR.Fit(0, 853)') == 1 and ev('AR.Fit("x", 853)') == 1 and ev('win.scale') == 1)
 # models are asked once for the same card
 ex('asked = C[1].model.asked; AR:Refresh(); AR:Refresh()')
 check('10f a card shown again is not asked for its picture again', ev('C[1].model.asked == asked') and ev('asked') == 1)
@@ -594,7 +628,7 @@ check('10v against the top of the ladder the forecast is hopeless, and Skip show
 check('10w the fallen are gone for good: dead, unseated, counted, listed last and dim', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('S.cards[%d].dead' % i) for i in (1, 2, 3)) and ev('TL[1].card == extra') and ev('TL[2].mark.text') == 'Fallen' and ev('TL[2].alpha') < 1 and '3 fallen' in ev('win.deckLabel.text'))
 ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2])')
 check('10x and can\'t be seated again; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'Seat up to three' in ev('win.line.text') and ev('C[4].shown'))
-check('L15 nobody seated: the heading says so, the empty seats stand in the party side, VS stays', ev('win.partySide.note.text') == '0 of 3 seated' and all(ev('AR.Seats[%d].shown' % i) for i in (1, 2, 3)) and ev('win.vs.shown'), ev('win.partySide.note.text'))
+check('L22 nobody seated: the heading says so, the empty seats stand in the party side with nothing written beside them, VS stays, nothing is foretold', ev('win.partySide.note.text') == '0 of 3 seated' and all(ev('AR.Seats[%d].shown' % i) and ev('C[%d].info.text' % i) == '' and ev('C[%d].under.text' % i) == '' for i in (1, 2, 3)) and ev('win.vs.shown') and not ev('win.odds.shown') and not ev('win.oddsNote.shown'), ev('win.partySide.note.text'))
 ex('f0 = a.fights; win.go.onClick()')
 check('10y Fight with an empty party does nothing', ev('S.state') == 'ready' and ev('a.fights == f0'))
 # a player's card on the table; closing mid-fight
@@ -626,9 +660,14 @@ check('10aj the command again closes it', not ev('win.shown'))
 r2 = fresh('MinimalUIDB.bestiary = { [30] = MinimalUIDB.bestiary[30] }')
 r2.execute('ns.commands.arena()')
 check('11a nobody to fight: said, no cards, no Fight', r2.eval('MeniscusArena.shown') and r2.eval('MeniscusArena.empty.shown') and not r2.eval('AR.Cards[1].shown') and not r2.eval('AR.Cards[4].shown') and not r2.eval('MeniscusArena.go.shown') and r2.eval('#AR.Bank().deck') == 0)
-check('11a2 ... no VS, nothing said of seats, and the words stand in the middle of the party side', not r2.eval('MeniscusArena.vs.shown') and r2.eval('MeniscusArena.partySide.note.text') == ''
-      and r2.eval('MeniscusArena.empty.point[1]') == 'CENTER' and r2.eval('MeniscusArena.empty.point[4]') == r2.eval('MeniscusArena.partySide.point[4] + MeniscusArena.partySide.w / 2'),
+check('11a2 ... no VS, nothing foretold, nothing said of seats, and the words stand where the boss would', not r2.eval('MeniscusArena.vs.shown') and not r2.eval('MeniscusArena.odds.shown') and r2.eval('MeniscusArena.partySide.note.text') == ''
+      and r2.eval('MeniscusArena.empty.point[1]') == 'CENTER' and r2.eval('MeniscusArena.empty.point[4]') == r2.eval('AR.Layout.rightX + AR.Layout.rightW / 2'),
       (r2.eval('MeniscusArena.vs.shown'), r2.eval('MeniscusArena.partySide.note.text')))
+r2b = fresh('function UIParent:GetHeight() return 768 end')
+r2b.execute('ns.commands.arena()')
+check('11a3 on a screen 768 high the window is made smaller to fit, at its opening', abs(r2b.eval('MeniscusArena.scale') - 744 / r2b.eval('AR.Layout.h')) < 0.001 and r2b.eval('MeniscusArena.scale * MeniscusArena.h') <= 745, r2b.eval('MeniscusArena.scale'))
+r2b.execute('function UIParent:GetHeight() return 1200 end ns.commands.arena() ns.commands.arena()')
+check('11a4 ... and looked at again each time it is shown', r2b.eval('MeniscusArena.scale') == 1, r2b.eval('MeniscusArena.scale'))
 r3 = fresh('SHELL_BROKEN = true')
 r3.execute('ns.commands.arena()')
 check('11b a window that can\'t be made is on record and said, and the game goes on', r3.eval('MinimalUIDB.arenafail') is not None and 'could not be set up' in r3.eval('PRINTS[#PRINTS]'))

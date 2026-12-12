@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [916] = {
+        "The Arena: your party is a column of three smaller cards on the left, each with its level, risk and rules written beside it. The boss's card on the right is larger.",
+        "Weaker and Stronger moved under the boss. Your chance to win stands beside it. The deck and the rules moved under the boss too.",
+        "On a screen too low for the window it is made smaller to fit.",
+    },
     [915] = {
         "The Arena's table has two sides now: your party in a frame of its own on the left, the boss in one on the right, VS between them. The window is wider for it.",
     },
