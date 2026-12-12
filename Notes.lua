@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [923] = {
+        "Damage meter: a row's bar is now a soft wash of the class colour with a bright line along its bottom, so the name and total read on any class. A priest's bar was solid white under white text. The thin style (a line under the name) is unchanged.",
+    },
     [922] = {
         "The orbs take a click over nearly the whole disc. Before, only a square in the middle did: the top, bottom and sides of the circle took no click, seen as Click Casting doing nothing near the health orb's top. The pet's orbs too.",
     },

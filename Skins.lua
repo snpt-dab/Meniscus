@@ -3006,6 +3006,46 @@ local function dmSize(o)
     if issecretvalue and (issecretvalue(w) or issecretvalue(h)) then return end
     return w, h
 end
+-- ── The meter's bars ───────────────────────────────────────────────────
+-- Reported 2026-12-12 with a picture of the priest's meter: "dmg meter is
+-- back to weird again for at least the priest". MEASURED on it: the row's
+-- bar is pure white (255, 255, 255) from end to end and the name and total
+-- are white on it. READ (`Blizzard_DamageMeter/DamageMeterEntry.lua`): the
+-- game tints a row's bar with the class's colour (`SetVertexColor` on the
+-- bar's texture; a priest's is white) and writes name and total in white;
+-- our dress had made the bar's texture a flat white square, so the tint was
+-- shown at full strength. On orange it reads; on white nothing does.
+-- NOW a bar that holds the row's text (the game's Default, Bordered and
+-- Full Background styles: the bar is the row's height) gets a texture of
+-- ours (`Media/meter_bar.tga`, made by `dist/meterbar.py`): the tint as a
+-- soft wash with a full-strength line along the bottom. A thin bar (the
+-- Thin style: a line under the name) stays the flat square. Which it is
+-- goes by the bar's own height at every look, since the style is the
+-- player's Edit Mode setting and can change; the style is never asked for
+-- and never set. The bar's COLOUR is not touched: the game reads it back.
+S.METER = { thin = 8, soft = MEDIA .. "meter_bar.tga", flat = "Interface/Buttons/WHITE8x8" }
+-- Which fill a bar of this height gets (`was`: what it has; a height that
+-- can't be read leaves it, and a bar never dressed gets the soft one).
+function S.MeterBarKind(h, was)
+    if type(h) == "number" and not (issecretvalue and issecretvalue(h)) then
+        return h < S.METER.thin and "flat" or "soft"
+    end
+    if was == "flat" or was == "soft" then return was end
+    return "soft"
+end
+function S.MeterBar(f)
+    local _, h = dmSize(f)
+    local kind = S.MeterBarKind(h, f.__muiDMBar)
+    if kind == f.__muiDMBar then return kind end
+    f.__muiDMBar = kind
+    local tex = f:GetStatusBarTexture()
+    local layer = tex and tex:GetDrawLayer()
+    pcall(f.SetStatusBarTexture, f, S.METER[kind])
+    tex = f:GetStatusBarTexture()
+    if tex and layer then pcall(tex.SetDrawLayer, tex, layer) end
+    return kind
+end
+-- ── end of the meter's bars ────────────────────────────────────────────
 local DM_ATLAS = { "header", "gradient", "bg", "background", "divider", "line", "gold", "border", "frame", "glow" }
 local function dmOrnate(r)
     local a = r.GetAtlas and r:GetAtlas()
@@ -3112,14 +3152,7 @@ local function dmStyle(f, depth)
             end
         end
     end
-    if isBar and not f.__muiDMBar then
-        f.__muiDMBar = true
-        local tex = f:GetStatusBarTexture()
-        local layer = tex and tex:GetDrawLayer()
-        pcall(f.SetStatusBarTexture, f, "Interface/Buttons/WHITE8x8")
-        tex = f:GetStatusBarTexture()
-        if tex and layer then pcall(tex.SetDrawLayer, tex, layer) end
-    end
+    if isBar then S.MeterBar(f) end -- (at every look: "The meter's bars", above)
     dmButton(f)
     local regs, nr = ns.Regs(f, depth)
     for ri = 1, nr do
