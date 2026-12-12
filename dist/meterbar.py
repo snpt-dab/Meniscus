@@ -1,8 +1,9 @@
-"""Makes Media/meter_bar.tga: the fill of a row in the game's damage meter.
+"""Makes Media/meter_line.tga: the fill of a row in the game's damage meter.
 
-White, the shape in the alpha (the game tints it with the row's colour): a soft
-wash over the whole height and a full-strength line along the bottom, so white
-text reads on it whatever the colour (a priest's is white).
+White, the shape in the alpha (the game tints it with the row's colour):
+nothing but a full-strength line along the bottom, the look the game's own
+Thin style has, for a bar that is as high as its row. The line's share of
+the height is `S.METER.share` in Skins.lua (LINE of H rows).
 
     python dist/meterbar.py
 """
@@ -11,17 +12,11 @@ import struct
 
 MEDIA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Media')
 W, H = 8, 32
-WASH = 0.30   # the fill's strength
-LINE = 3      # rows of full strength at the bottom
-EDGE = 0.65   # the one row between them
+LINE = 5      # rows of full strength at the bottom; the rest is clear
 
 
 def alpha(row):          # row 0 is the top
-    if row >= H - LINE:
-        return 1.0
-    if row == H - LINE - 1:
-        return EDGE
-    return WASH
+    return 1.0 if row >= H - LINE else 0.0
 
 
 def main():
@@ -31,9 +26,9 @@ def main():
         a = max(0, min(255, int(round(255 * alpha(y)))))
         for _ in range(W):
             px += bytes((255, 255, 255, a))
-    with open(os.path.join(MEDIA, 'meter_bar.tga'), 'wb') as f:
+    with open(os.path.join(MEDIA, 'meter_line.tga'), 'wb') as f:
         f.write(header + bytes(px))
-    print('meter_bar.tga', W, 'by', H)
+    print('meter_line.tga', W, 'by', H)
 
 
 if __name__ == '__main__':

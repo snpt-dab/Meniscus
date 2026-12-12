@@ -2996,7 +2996,7 @@ end
 -- First pass, generic: its rows are pooled and appear as fights happen, so
 -- a slow scan (twice a second, only while the meter is shown) styles
 -- anything new. Window art (NineSlice / Background / Bg) is faded and the
--- window gets our card; bars get a flat fill; text gets the theme font.
+-- window gets our card; bars get a thin line (see "The meter's bars"); text gets the theme font.
 local DM_ART = { "NineSlice", "Background", "Bg", "BackgroundTexture" }
 -- Sizes in the meter can be secret values (combat data): read them only
 -- when they're plain numbers.
@@ -3007,42 +3007,131 @@ local function dmSize(o)
     return w, h
 end
 -- ── The meter's bars ───────────────────────────────────────────────────
--- Reported 2026-12-12 with a picture of the priest's meter: "dmg meter is
--- back to weird again for at least the priest". MEASURED on it: the row's
--- bar is pure white (255, 255, 255) from end to end and the name and total
--- are white on it. READ (`Blizzard_DamageMeter/DamageMeterEntry.lua`): the
--- game tints a row's bar with the class's colour (`SetVertexColor` on the
--- bar's texture; a priest's is white) and writes name and total in white;
--- our dress had made the bar's texture a flat white square, so the tint was
--- shown at full strength. On orange it reads; on white nothing does.
--- NOW a bar that holds the row's text (the game's Default, Bordered and
--- Full Background styles: the bar is the row's height) gets a texture of
--- ours (`Media/meter_bar.tga`, made by `dist/meterbar.py`): the tint as a
--- soft wash with a full-strength line along the bottom. A thin bar (the
--- Thin style: a line under the name) stays the flat square. Which it is
--- goes by the bar's own height at every look, since the style is the
--- player's Edit Mode setting and can change; the style is never asked for
--- and never set. The bar's COLOUR is not touched: the game reads it back.
-S.METER = { thin = 8, soft = MEDIA .. "meter_bar.tga", flat = "Interface/Buttons/WHITE8x8" }
--- Which fill a bar of this height gets (`was`: what it has; a height that
--- can't be read leaves it, and a bar never dressed gets the soft one).
-function S.MeterBarKind(h, was)
-    if type(h) == "number" and not (issecretvalue and issecretvalue(h)) then
-        return h < S.METER.thin and "flat" or "soft"
+-- 0.1.923, a picture of the priest's meter: "dmg meter is back to weird
+-- again for at least the priest". MEASURED: a pure white bar under white
+-- text. READ (`Blizzard_DamageMeter/DamageMeterEntry.lua`): the game tints
+-- a row's bar with the class's colour (`SetVertexColor` on the bar's
+-- texture; a priest's is white) and our flat white fill showed it at full
+-- strength. 0.1.923 gave a full bar a soft wash with a line.
+-- 0.1.926, the player, with the paladin's meter (a thin line under the
+-- name): "why has my paladin one always been like this, then?" (its Edit
+-- Mode layout has the meter's style at Thin, the others at a full bar),
+-- then: "draw the thin line on every character".
+-- READ, same file: Default, Bordered and Full Background lay a row out
+-- alike (`SetupDefaultStyle`): the bar is the row less a unit top and
+-- bottom, the name hangs by its LEFT on the bar and by its RIGHT on the
+-- total, the total by its RIGHT on the bar; both are the bar's own
+-- strings, so they stand in its middle. Thin (`SetupThinStyle`): name and
+-- total hang by their TOP on the row, the bar runs from under the name to
+-- the row's bottom. A row is laid out anew only when it is first set up or
+-- a setting changes, not at every filling.
+-- NOW a full bar gets a fill of ours that is only a line along its bottom
+-- (`Media/meter_line.tga`, made by `dist/meterbar.py`; its share of the
+-- height is the Thin line's, measured on the paladin's picture: 5 of a 33
+-- high row), and the row's two strings are raised by half the line and the
+-- bar's inset, so they stand in the middle of the room above the line, as
+-- they do in Thin. Raised by giving the one point back with a new height:
+-- the name's LEFT, the total's RIGHT, everything else of the point as read.
+-- Which layout a row has is read off its name's points at every look (a
+-- TOP point: Thin, left alone, the flat fill as ever); where that can't be
+-- read, by the bar's height as before. The style is never asked for and
+-- never set (it is the player's Edit Mode setting; see 0.1.716), and the
+-- bar's COLOUR is not touched: the game reads it back.
+-- `MinimalUIDB.meterline` counts what was done, in words.
+S.METER = { thin = 8, share = 5 / 32, inset = 1, line = MEDIA .. "meter_line.tga", flat = "Interface/Buttons/WHITE8x8" }
+local function dmHid(v) return issecretvalue ~= nil and issecretvalue(v) end
+function S.MeterNote(what)
+    if type(MinimalUIDB) ~= "table" then return end
+    local d = MinimalUIDB.meterline
+    if type(d) ~= "table" then d = {}; MinimalUIDB.meterline = d end
+    d[what] = (d[what] or 0) + 1
+end
+-- How the game has laid this bar's row out: "thin", "full", or nothing
+-- where its name's points can't be read (or it is no row's bar).
+function S.MeterGeo(f)
+    local name = f.Name
+    if type(name) ~= "table" or not name.GetNumPoints or not name.GetPoint then return nil end
+    local ok, n = pcall(name.GetNumPoints, name)
+    if not ok or type(n) ~= "number" or dmHid(n) then return nil end
+    local left = false
+    for i = 1, n do
+        local okP, pt = pcall(name.GetPoint, name, i)
+        if not okP or dmHid(pt) or type(pt) ~= "string" then return nil end
+        if pt == "TOP" then return "thin" end
+        if pt == "LEFT" then left = true end
     end
-    if was == "flat" or was == "soft" then return was end
-    return "soft"
+    return left and "full" or nil
+end
+-- Which fill a bar gets (`was`: what it has). The layout decides; without
+-- it the height; a height that can't be read leaves the bar as it is, and
+-- a bar never dressed gets the line (text reads beside it either way).
+function S.MeterBarKind(h, was, geo)
+    if geo == "thin" then return "flat" end
+    if geo == "full" then return "line" end
+    if type(h) == "number" and not dmHid(h) then
+        return h < S.METER.thin and "flat" or "line"
+    end
+    if was == "flat" or was == "line" then return was end
+    return "line"
+end
+-- How far a full bar's strings are raised: to the middle of the room over
+-- the line (the row's top is `inset` over the bar's).
+function S.MeterLift(h)
+    if type(h) ~= "number" or dmHid(h) or h < S.METER.thin then return nil end
+    return (h * S.METER.share + S.METER.inset) / 2
+end
+-- One string's point `which` given back at the height `want`. Says what
+-- happened: "there", "raised", or why not.
+function S.MeterRaise(fs, which, want)
+    if type(fs) ~= "table" or not fs.GetNumPoints or not fs.GetPoint or not fs.SetPoint then return "no string" end
+    local ok, n = pcall(fs.GetNumPoints, fs)
+    if not ok or type(n) ~= "number" or dmHid(n) then return "its points can't be read" end
+    for i = 1, n do
+        local okP, pt, rel, rp, x, y = pcall(fs.GetPoint, fs, i)
+        if not okP or dmHid(pt) then return "its points can't be read" end
+        if pt == which then
+            if dmHid(rel) or dmHid(rp) or dmHid(x) or dmHid(y) then return "its points can't be read" end
+            if rel == nil or type(rp) ~= "string" or type(x) ~= "number" or type(y) ~= "number" then
+                return "its points can't be read"
+            end
+            if math.abs(y - want) < 0.05 then return "there" end
+            local okS = pcall(fs.SetPoint, fs, which, rel, rp, x, want)
+            return okS and "raised" or "the game would not take it"
+        end
+    end
+    return "no such point"
 end
 function S.MeterBar(f)
     local _, h = dmSize(f)
-    local kind = S.MeterBarKind(h, f.__muiDMBar)
-    if kind == f.__muiDMBar then return kind end
-    f.__muiDMBar = kind
-    local tex = f:GetStatusBarTexture()
-    local layer = tex and tex:GetDrawLayer()
-    pcall(f.SetStatusBarTexture, f, S.METER[kind])
-    tex = f:GetStatusBarTexture()
-    if tex and layer then pcall(tex.SetDrawLayer, tex, layer) end
+    local geo = S.MeterGeo(f)
+    local kind = S.MeterBarKind(h, f.__muiDMBar, geo)
+    if kind ~= f.__muiDMBar then
+        f.__muiDMBar = kind
+        local tex = f:GetStatusBarTexture()
+        local layer = tex and tex:GetDrawLayer()
+        pcall(f.SetStatusBarTexture, f, S.METER[kind])
+        tex = f:GetStatusBarTexture()
+        if tex and layer then pcall(tex.SetDrawLayer, tex, layer) end
+        S.MeterNote((kind == "line" and "a full bar drawn as a line" or "a thin bar: the flat fill")
+            .. (geo and "" or ", told by its height"))
+    end
+    -- (The strings over the line. Looked at every time: the game puts them
+    -- back when it lays the row out anew.)
+    if kind == "line" and geo == "full" then
+        local want = S.MeterLift(h)
+        if want then
+            local a = S.MeterRaise(f.Value, "RIGHT", want)
+            local b = S.MeterRaise(f.Name, "LEFT", want)
+            local said = (a == "there" and b == "there") and "there"
+                or (a == b and a) or ("the name: " .. b .. "; the total: " .. a)
+            if said ~= f.__muiDMText then
+                f.__muiDMText = said
+                if said ~= "there" then S.MeterNote("text over the line: " .. said) end
+            end
+        end
+    else
+        f.__muiDMText = nil
+    end
     return kind
 end
 -- ── end of the meter's bars ────────────────────────────────────────────
