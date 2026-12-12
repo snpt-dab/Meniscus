@@ -813,11 +813,30 @@ end
 -- deck as small tiles, and the rules of the seat picked.
 local MEDIA = "Interface/AddOns/Meniscus/Media/"
 local CW, CH, GAP, SIDE = 186, 286, 12, 20
-local TOP = (ns.SHELL_H or 92) + 22
+-- TWO SIDES (0.1.915; the player: "i'd like this to instead be side by side,
+-- with my party being on the left, and the boss mob being on the right. we
+-- can increase the panel size to make more room"). Until then the boss was
+-- the fourth of four cards in one even row. Now each side is a framed card
+-- of its own with a heading, the party's on the left, the boss's on the
+-- right, and MID of open room with "VS" between them.
+local PAD, HEAD, MID = 12, 28, 72
+local TOP = (ns.SHELL_H or 92) + 16
 local UNDER_H, LINE_H, LOW_H, FOOT_H = 18, 22, 118, 50
 local TW, TH, TGAP, PER, ROWS = 78, 46, 6, 6, 2
-local W = SIDE * 2 + CW * 4 + GAP * 3
-local LOW_Y = TOP + CH + UNDER_H + LINE_H + 12
+local PARTY_W = CW * AR.PARTY + GAP * (AR.PARTY - 1) + PAD * 2
+local BOSS_W = CW + PAD * 2
+local BOSS_X = SIDE + PARTY_W + MID
+local W = BOSS_X + BOSS_W + SIDE
+local PANEL_H = HEAD + CH + UNDER_H + PAD
+local CARD_Y = TOP + HEAD
+local LOW_Y = TOP + PANEL_H + LINE_H + 14
+-- (where a card stands, from the window's left: seats 1 to 3 in the party's
+-- side, anything after them in the boss's)
+local function cardX(i)
+    if i > AR.PARTY then return BOSS_X + PAD end
+    return SIDE + PAD + (i - 1) * (CW + GAP)
+end
+AR.Layout = { w = W, partyX = SIDE, partyW = PARTY_W, bossX = BOSS_X, bossW = BOSS_W, top = TOP, panelH = PANEL_H, cardY = CARD_Y, cardW = CW, cardH = CH, lowY = LOW_Y, CardX = cardX }
 local H = LOW_Y + LOW_H + 12 + FOOT_H
 local RULES_X = SIDE + PER * TW + (PER - 1) * TGAP + 16
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
@@ -836,7 +855,7 @@ AR.STEP, AR.STEP_MIN, AR.SHOW, AR.ANIM_ATTACK, AR.ANIM_DEATH = 0.42, 0.2, 14, 16
 function AR.StepTime(steps) return max(AR.STEP_MIN, min(AR.STEP, AR.SHOW / max(1, steps))) end
 
 local win, cards, seats, tiles, rows = nil, {}, {}, {}, {}
-AR.Cards, AR.Tiles, AR.Rows = cards, tiles, rows -- (the test)
+AR.Cards, AR.Tiles, AR.Rows, AR.Seats = cards, tiles, rows, seats -- (the test)
 -- state "ready" | "fight" | "over"; cards (deck records seated), party
 -- (their fighters), boss, cast (the forecast), sig, sel (the seat whose
 -- rules show), page, result, at (the next event), clock, xp, rose
@@ -900,6 +919,7 @@ end
 local function makeCard(i)
     local c = CreateFrame("Button", nil, win)
     c:SetSize(CW, CH)
+    c:SetFrameLevel(win:GetFrameLevel() + 4) -- (over its side's frame and an empty seat)
     c.i = i
     c.edge = ns.RoundedRect(c, -8, 0, 11, 0.5, 0.5, 0.56, 1)
     ns.RoundedRect(c, -7, 3, 9, 0.075, 0.075, 0.085, 1)
@@ -1067,7 +1087,7 @@ end
 
 local function place(c)
     c:ClearAllPoints()
-    c:SetPoint("TOPLEFT", win, "TOPLEFT", SIDE + (c.i - 1) * (CW + GAP) + c.dx, -(TOP) + c.dy + c.lift)
+    c:SetPoint("TOPLEFT", win, "TOPLEFT", cardX(c.i) + c.dx, -(CARD_Y) + c.dy + c.lift)
 end
 local function setHealth(c, hp)
     local share = c.f and c.f.hp > 0 and max(0, min(1, hp / c.f.hp)) or 0
@@ -1319,8 +1339,10 @@ function AR:Refresh()
                 S.boss.name, floor(S.cast.win * 100 + 0.5), AR.XpFor(S.cast.win)))
         end
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+        win.partySide.note:SetText(S.boss and (#S.party .. " of " .. AR.PARTY .. " seated") or "")
     end
     win.empty:SetShown(ready and not S.boss)
+    win.vs:SetShown(S.boss ~= nil)
     -- the deck
     local list = AR.DeckList(a)
     local pages = max(1, math.ceil(#list / (PER * ROWS)))
@@ -1598,11 +1620,31 @@ local function build()
     end, { h = 22, pad = 22, minW = 0 })
     back:SetPoint("TOPRIGHT", win, "TOPRIGHT", -20, -((ns.SHELL_H or 92) - 32))
     win.shell:Lift(back)
-    -- the table: three seats and the boss
+    -- the table: the party's side on the left, the boss's on the right
+    local function side(x, w, label)
+        local p = CreateFrame("Frame", nil, win)
+        p:SetSize(w, PANEL_H)
+        p:SetPoint("TOPLEFT", win, "TOPLEFT", x, -TOP)
+        p:SetFrameLevel(win:GetFrameLevel() + 1)
+        ns.RoundedRect(p, -8, 0, 12, 0.15, 0.15, 0.17, 1)
+        ns.RoundedRect(p, -7, 1, 11, 0.042, 0.042, 0.05, 1)
+        p.label = text(p, 10, true, T.textDim)
+        p.label:SetPoint("TOPLEFT", p, "TOPLEFT", PAD + 2, -8)
+        p.label:SetText(label)
+        p.note = text(p, 10, false, T.textDim)
+        p.note:SetPoint("TOPRIGHT", p, "TOPRIGHT", -(PAD + 2), -8)
+        return p
+    end
+    win.partySide = side(SIDE, PARTY_W, "YOUR PARTY")
+    win.bossSide = side(BOSS_X, BOSS_W, "THE BOSS")
+    win.vs = text(win, 22, true, GOLD)
+    win.vs:SetPoint("CENTER", win, "TOPLEFT", SIDE + PARTY_W + MID / 2, -(CARD_Y + CH / 2))
+    win.vs:SetText("VS")
     for i = 1, AR.PARTY do
         local seat = CreateFrame("Frame", nil, win)
         seat:SetSize(CW, CH)
-        seat:SetPoint("TOPLEFT", win, "TOPLEFT", SIDE + (i - 1) * (CW + GAP), -TOP)
+        seat:SetFrameLevel(win:GetFrameLevel() + 2)
+        seat:SetPoint("TOPLEFT", win, "TOPLEFT", cardX(i), -CARD_Y)
         ns.RoundedRect(seat, -8, 0, 11, 0.16, 0.16, 0.18, 1)
         ns.RoundedRect(seat, -7, 1.5, 10, 0.07, 0.07, 0.08, 1)
         local words = text(seat, 10, false, T.textDim)
@@ -1613,10 +1655,10 @@ local function build()
     end
     for i = 1, 4 do cards[i] = makeCard(i) end
     win.empty = text(win, 12, false, T.textDim)
-    win.empty:SetPoint("CENTER", win, "TOP", 0, -(TOP + CH / 2))
+    win.empty:SetPoint("CENTER", win, "TOPLEFT", SIDE + PARTY_W / 2, -(CARD_Y + CH / 2))
     win.empty:SetText("The arena needs creatures from your bestiary. Go and meet some.")
     win.line = text(win, 11, false, T.textDim)
-    win.line:SetPoint("TOP", win, "TOP", 0, -(TOP + CH + UNDER_H + 8))
+    win.line:SetPoint("TOP", win, "TOP", 0, -(TOP + PANEL_H + 9))
     win.line:SetWidth(W - 40)
     win.line:SetWordWrap(false)
     -- the deck

@@ -66,7 +66,9 @@ function M:GetAlpha() return self.alpha end
 function M:SetWidth(w) self.w = w end
 function M:GetWidth() return self.w or 100 end
 function M:SetPoint(...) self.point = { ... } end
-function M:GetFrameLevel() return 1 end
+function M:SetSize(w, h) self.w, self.h = w, h end
+function M:SetFrameLevel(l) self.flevel = l end
+function M:GetFrameLevel() return self.flevel or 1 end
 function M:GetStringWidth() return 50 end
 function M:SetEnabled(on) self.enabled = on and true or false end
 function M:IsEnabled() return self.enabled end
@@ -515,12 +517,41 @@ check('9e every ability and every when has its words', all(ev('AR.ABIL.%s.word ~
 rt = fresh()
 ev, ex = rt.eval, rt.execute
 ex('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank()')
+if ev('MinimalUIDB.arenafail'): print('the window: ' + str(ev('MinimalUIDB.arenafail')))
 check('10a opened: the starter cards are given, said, seated and on the table; the boss in the fourth place', ev('win.shown') and ev('S.state') == 'ready' and ev('#a.deck') == 3 and ev('#S.party') == 3
       and all(ev('C[%d].shown' % i) and ev('C[%d].f ~= nil' % i) for i in (1, 2, 3, 4)) and ev('C[4].f.boss') and ev('C[4].badge.text') == 'BOSS' and ev('C[1].badge.text') == 'Lv 1' and any('first 3 cards' in p for p in [ev('PRINTS[%d]' % i) for i in range(1, ev('#PRINTS') + 1)]))
 check('10b the first boss is the bottom of the ladder; its place is said', ev('S.rung') == 1 and ev('C[4].under.text') == 'Boss 1 of 13' and ev('C[4].f.id == AR.ladder[1].id') and ev('C[4].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
 check('10c what to expect is said, and each card\'s risk under it', '100 trial fights' in ev('win.line.text') and 'xp' in ev('win.line.text') and all('falls ' in ev('C[%d].under.text' % i) and 'Level 1' in ev('C[%d].under.text' % i) for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'))
 check('10d the deck as tiles: three, seated', all(ev('TL[%d].shown' % i) and ev('TL[%d].mark.text' % i) == 'Seated' for i in (1, 2, 3)) and not ev('TL[4].shown') and 'Lv 1' in ev('TL[1].sub.text') and ev('#TL') == 12)
 check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('RW[1].when.shown') and ev('win.weaker.shown') and ev('win.stronger.shown') and 'Click a card' in ev('win.rulesHint.text'))
+# 10e2. Two sides (0.1.915): "i'd like this to instead be side by side, with
+# my party being on the left, and the boss mob being on the right. we can
+# increase the panel size to make more room". Places are read off the frames
+# themselves: from the window's left, and down from its top.
+ex('function X(f) return f.point[4] end function Y(f) return -f.point[5] end')
+ex('PS, BS, LY = win.partySide, win.bossSide, AR.Layout')
+ex('CWD, CHT = C[1].w, C[1].h')
+check('L1 each side is a frame of its own, headed', ev('PS ~= nil and BS ~= nil and PS ~= BS') and ev('PS.label.text') == 'YOUR PARTY' and ev('BS.label.text') == 'THE BOSS' and ev('PS.shown') and ev('BS.shown'))
+check('L2 the party is on the left and the boss on the right, with open room between', ev('X(PS) + PS.w + 60 <= X(BS)') and ev('X(PS) < X(BS)'), (ev('X(PS)'), ev('PS.w'), ev('X(BS)')))
+check('L3 the three seats stand inside the party side, left to right, clear of one another',
+      all(ev('X(C[%d]) >= X(PS) + 8 and X(C[%d]) + CWD <= X(PS) + PS.w - 8' % (i, i)) for i in (1, 2, 3)) and ev('X(C[1]) + CWD + 8 <= X(C[2])') and ev('X(C[2]) + CWD + 8 <= X(C[3])'),
+      [ev('X(C[%d])' % i) for i in (1, 2, 3)])
+check('L4 the boss stands inside the boss side, and nowhere near the party', ev('X(C[4]) >= X(BS) + 8 and X(C[4]) + CWD <= X(BS) + BS.w - 8') and ev('X(C[4]) >= X(C[3]) + CWD + 60'), ev('X(C[4])'))
+check('L5 every card is under its side heading and over its side foot, with room for the line under it',
+      all(ev('Y(C[%d]) >= Y(PS) + 24 and Y(C[%d]) + CHT + 16 <= Y(PS) + PS.h' % (i, i)) for i in (1, 2, 3, 4)) and ev('Y(PS) == Y(BS) and PS.h == BS.h'), (ev('Y(C[1])'), ev('Y(PS)'), ev('PS.h')))
+check('L6 the margins match: as far from the window edge on the left as on the right, the cards as far in on both sides',
+      ev('X(PS)') == ev('win.w - X(BS) - BS.w') and ev('X(PS) >= 12') and ev('X(C[1]) - X(PS)') == ev('X(BS) + BS.w - X(C[4]) - CWD') and ev('X(C[1]) - X(PS)') == ev('X(C[4]) - X(BS)'), (ev('X(PS)'), ev('win.w')))
+check('L7 VS stands in the middle of the room between the sides, level with the middle of the cards',
+      ev('win.vs.text') == 'VS' and ev('win.vs.shown') and ev('win.vs.point[1]') == 'CENTER' and ev('X(win.vs)') == ev('(X(PS) + PS.w + X(BS)) / 2') and ev('Y(win.vs)') == ev('Y(C[1]) + CHT / 2'), (ev('X(win.vs)'), ev('Y(win.vs)')))
+check('L8 the window grew to hold it', ev('win.w') > 820 and ev('win.w') == ev('LY.w') and ev('win.w') <= 960 and ev('win.h') <= 700, (ev('win.w'), ev('win.h')))
+check('L9 a side lies under its cards: side, empty seat, card', ev('PS.flevel < AR.Seats[1].flevel') and ev('AR.Seats[1].flevel < C[1].flevel') and ev('BS.flevel < C[4].flevel') and ev('PS.flevel > win:GetFrameLevel()'))
+check('L10 an empty seat stands exactly where its card does', all(ev('X(AR.Seats[%d]) == X(C[%d]) and Y(AR.Seats[%d]) == Y(C[%d])' % (i, i, i, i)) for i in (1, 2, 3)) and ev('AR.Seats[1].w == CWD and AR.Seats[1].h == CHT'))
+check('L11 how many are seated is said in the party heading', ev('PS.note.text') == '3 of 3 seated', ev('PS.note.text'))
+check('L12 the line of words is under both sides and over the deck', ev('Y(win.line) >= Y(PS) + PS.h + 4') and ev('Y(win.deckLabel) >= Y(win.line) + 16') and ev('Y(TL[1]) >= Y(win.deckLabel) + 12') and ev('LY.lowY == Y(win.deckLabel)'),
+      (ev('Y(win.line)'), ev('Y(win.deckLabel)')))
+ex('y0 = Y(C[2]); AR:Pick(2); y1 = Y(C[2]); AR:Pick(2); y2 = Y(C[2])')
+check('L13 a card picked for its rules rises, and still clears the heading', ev('y1 == y0 - 8') and ev('y2 == y0') and ev('y1 >= Y(PS) + 18'), (ev('y0'), ev('y1')))
+check('L14 where a card stands is one rule for the window and the fight', all(ev('LY.CardX(%d)' % i) == ev('X(C[%d])' % i) for i in (1, 2, 3, 4)) and ev('LY.CardX(5) == LY.CardX(4)'))
 # models are asked once for the same card
 ex('asked = C[1].model.asked; AR:Refresh(); AR:Refresh()')
 check('10f a card shown again is not asked for its picture again', ev('C[1].model.asked == asked') and ev('asked') == 1)
@@ -563,6 +594,7 @@ check('10v against the top of the ladder the forecast is hopeless, and Skip show
 check('10w the fallen are gone for good: dead, unseated, counted, listed last and dim', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('S.cards[%d].dead' % i) for i in (1, 2, 3)) and ev('TL[1].card == extra') and ev('TL[2].mark.text') == 'Fallen' and ev('TL[2].alpha') < 1 and '3 fallen' in ev('win.deckLabel.text'))
 ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2])')
 check('10x and can\'t be seated again; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'Seat up to three' in ev('win.line.text') and ev('C[4].shown'))
+check('L15 nobody seated: the heading says so, the empty seats stand in the party side, VS stays', ev('win.partySide.note.text') == '0 of 3 seated' and all(ev('AR.Seats[%d].shown' % i) for i in (1, 2, 3)) and ev('win.vs.shown'), ev('win.partySide.note.text'))
 ex('f0 = a.fights; win.go.onClick()')
 check('10y Fight with an empty party does nothing', ev('S.state') == 'ready' and ev('a.fights == f0'))
 # a player's card on the table; closing mid-fight
@@ -594,6 +626,9 @@ check('10aj the command again closes it', not ev('win.shown'))
 r2 = fresh('MinimalUIDB.bestiary = { [30] = MinimalUIDB.bestiary[30] }')
 r2.execute('ns.commands.arena()')
 check('11a nobody to fight: said, no cards, no Fight', r2.eval('MeniscusArena.shown') and r2.eval('MeniscusArena.empty.shown') and not r2.eval('AR.Cards[1].shown') and not r2.eval('AR.Cards[4].shown') and not r2.eval('MeniscusArena.go.shown') and r2.eval('#AR.Bank().deck') == 0)
+check('11a2 ... no VS, nothing said of seats, and the words stand in the middle of the party side', not r2.eval('MeniscusArena.vs.shown') and r2.eval('MeniscusArena.partySide.note.text') == ''
+      and r2.eval('MeniscusArena.empty.point[1]') == 'CENTER' and r2.eval('MeniscusArena.empty.point[4]') == r2.eval('MeniscusArena.partySide.point[4] + MeniscusArena.partySide.w / 2'),
+      (r2.eval('MeniscusArena.vs.shown'), r2.eval('MeniscusArena.partySide.note.text')))
 r3 = fresh('SHELL_BROKEN = true')
 r3.execute('ns.commands.arena()')
 check('11b a window that can\'t be made is on record and said, and the game goes on', r3.eval('MinimalUIDB.arenafail') is not None and 'could not be set up' in r3.eval('PRINTS[#PRINTS]'))
