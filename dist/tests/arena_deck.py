@@ -30,6 +30,21 @@ function GetTime() return NOW end
 function time() return CLOCK end
 C_Timer = { After = function(t, fn) TIMERS[#TIMERS + 1] = fn end }
 UISpecialFrames = {}
+-- The game's sounds: which numbers were asked for, which were played, on
+-- what channel. A number in MISSING is refused (the game answers false);
+-- with ANSWERS false the game plays and answers nothing.
+PLAYED, ASKED, MISSING, ANSWERS, CHANNELS = {}, {}, {}, true, {}
+SOUNDKIT = { UI_PET_BATTLE_START = 31584, PVP_THROUGH_QUEUE = 8459, READY_CHECK = 8960, PUT_DOWN_SMALL_CHAIN = 1212, IG_ABILITY_ICON_DROP = 838, UI_RAID_BOSS_DEFEATED = 50111 }
+function PlaySound(id, channel)
+  ASKED[#ASKED + 1] = id
+  if MISSING[id] then return false end
+  PLAYED[#PLAYED + 1] = id
+  CHANNELS[#CHANNELS + 1] = channel
+  if ANSWERS then return true, #PLAYED end
+end
+function heard() local s = table.concat(PLAYED, ",") PLAYED, ASKED, CHANNELS = {}, {}, {} return s end
+function asked() return table.concat(ASKED, ",") end
+function later(s) NOW = NOW + (s or 1) end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, ROGUE = { r = 1, g = 0.96, b = 0.41 } }
 GROUP = nil -- { { n, c, l }, ... } while grouped
 function IsInGroup() return GROUP ~= nil end
@@ -686,6 +701,80 @@ check('12a the file is loaded after the bestiary', 'Bestiary.lua\nArena.lua\n' i
 check('12b the bestiary says a kill and a talk', 'function B.OnKill(fn)' in best and 'function B.OnTalk(fn)' in best and 'for _, fn in ipairs(B.killHeard) do pcall(fn, id, lvl) end' in best and 'for _, fn in ipairs(B.talkHeard) do pcall(fn, id, role) end' in best)
 check('12c the pill on the bestiary, the docks, the help line, the guide', 'ns.Pill(w, "Arena"' in best and 'MeniscusArena = "center"' in winl and '/men arena' in panel and '"The Arena"' in guide)
 check('12d the guide and the help speak of the deck, not of bets', 'bet' not in panel[panel.index('/men arena'):panel.index('/men arena') + 200].lower() and 'token' not in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 500].lower() and 'gone for good' in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 500])
+
+# 13. Sounds (0.1.917): "are sounds possible for arenabattle?" ... "Yes, add them".
+NOTE = 'MinimalUIDB.arenasound and MinimalUIDB.arenasound["%s"]'
+s1 = fresh()
+check('13a a moment plays the first sound of its list, on the sound-effects channel', s1.eval('AR.Sound("start")') == 31584 and s1.eval('CHANNELS[1]') == 'SFX' and s1.eval('heard()') == '31584')
+check('13b a moment with no list plays nothing', s1.eval('AR.Sound("nothing")') is None and s1.eval('AR.Sound(nil)') is None and s1.eval('heard()') == '')
+s1.execute('later() MISSING[31584] = true r = AR.Sound("start")')
+check('13c the first refused: the next of the list is played', s1.eval('r') == 8459 and s1.eval('asked()') == '31584,8459' and s1.eval('heard()') == '8459')
+s1.execute('later() r = AR.Sound("start")')
+check('13d ... and the one refused is not asked for again', s1.eval('r') == 8459 and s1.eval('asked()') == '8459' and s1.eval('heard()') == '8459', s1.eval('asked()'))
+s1.execute('later() MISSING[8459] = true MISSING[8960] = true r = AR.Sound("start")')
+check('13e all of a list refused (the game\'s sound is off): nothing, and nothing written off', s1.eval('r') is None and s1.eval('heard()') == '' and s1.eval('AR.SoundState.dead[8459]') is None and s1.eval('AR.SoundState.dead[8960]') is None)
+s1.execute('later() MISSING = {} r = AR.Sound("start")')
+check('13f ... so with the sound back on it plays again', s1.eval('r') == 8459 and s1.eval('heard()') == '8459')
+check('13g what was played and what was refused is on record by name', s1.eval(NOTE % 'start: played UI_PET_BATTLE_START') == 1 and s1.eval(NOTE % 'start: played PVP_THROUGH_QUEUE') == 3 and s1.eval(NOTE % 'start: the game would not play UI_PET_BATTLE_START') == 1
+      and s1.eval(NOTE % 'start: the game would not play READY_CHECK') == 1, s1.eval(NOTE % 'start: played PVP_THROUGH_QUEUE'))
+s2 = fresh('ANSWERS = false')
+check('13h a game that answers nothing: the first is taken as played, the rest are not asked for', s2.eval('AR.Sound("win")') == 50111 and s2.eval('asked()') == '50111' and s2.eval('heard()') == '50111')
+s2.execute('ANSWERS = true later() a1 = AR.Sound("hit") a2 = AR.Sound("hit") a3 = AR.Sound("miss") h1 = heard() later(0.05) a4 = AR.Sound("hit") later(0.05) a5 = AR.Sound("hit") h2 = heard()')
+check('13i one moment twice in an instant is one sound; another moment is its own; a tenth of a second on it sounds again', s2.eval('a1') == 1212 and s2.eval('a2') is None and s2.eval('a3') == 1115 and s2.eval('h1') == '1212,1115' and s2.eval('a4') is None and s2.eval('a5') == 1212 and s2.eval('h2') == '1212')
+s2.execute('later() SOUNDKIT.U_CHAT_SCROLL_BUTTON = 4242 m1 = AR.Sound("miss") f1 = AR.Sound("fall") SOUNDKIT.IG_BACKPACK_CLOSE = "x" l1 = AR.Sound("leave") SOUNDKIT = nil later() m2 = AR.Sound("miss") s2 = AR.Sound("start")')
+check('13j the game\'s own number for a name comes first; a name it lacks, or no list of names at all: the number written beside the name', s2.eval('m1') == 4242 and s2.eval('f1') == 17341 and s2.eval('l1') == 863 and s2.eval('m2') == 1115 and s2.eval('s2') == 31584)
+s2.execute('heard() later() PlaySound = function() error("no") end r1 = AR.Sound("start") PlaySound = nil r2 = AR.Sound("start")')
+check('13k a game whose call raises, or that has none: nothing, and nothing raised', s2.eval('r1') is None and s2.eval('r2') is None)
+s3 = fresh()
+s3.execute('ok = true; nk = 0; for key, list in pairs(AR.SND) do nk = nk + 1; if #list < 2 or #list % 2 ~= 0 then ok = false end; for i = 1, #list, 2 do if type(list[i]) ~= "string" or type(list[i + 1]) ~= "number" then ok = false end end end; '
+           'for _, key in pairs(AR.SND_OF) do if not AR.SND[key] then ok = false end end')
+check('13l every moment has a list of names with their numbers; every step\'s sound is a moment', s3.eval('ok') is True and s3.eval('nk') == 20, s3.eval('nk'))
+check('13m sounds are on unless switched off', s3.eval('AR.SoundOn()') is True)
+s3.execute('AR.db.sounds = false r = AR.Sound("start")')
+check('13n switched off: nothing is asked of the game', s3.eval('r') is None and s3.eval('asked()') == '' and s3.eval('AR.SoundOn()') is False)
+s3.execute('ns.commands.arena("sounds") p1 = PRINTS[#PRINTS] h1 = heard() later() ns.commands.arena("sounds") p2 = PRINTS[#PRINTS] h2 = heard()')
+check('13o the command switches them: on is said and heard, off is said', s3.eval('p1') == 'Arena sounds: on.' and s3.eval('h1') == '31584' and s3.eval('p2') == 'Arena sounds: off.' and s3.eval('h2') == '' and s3.eval('MeniscusArena') is None)
+
+# the window
+s4 = fresh()
+s4.execute('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; a = AR.Bank(); heard()')
+s4.execute('later() TL[1].scripts.OnClick(TL[1]); h1 = heard(); later() TL[1].scripts.OnClick(TL[1]); h2 = heard()')
+check('13p a card taken out of the party and seated again: each has its sound', s4.eval('h1') == '835' and s4.eval('h2') == '838', (s4.eval('h1'), s4.eval('h2')))
+s4.execute('extra = AR.Add(a, { id = 13 }); AR:Refresh(); later() TL[4].scripts.OnClick(TL[4]); h3 = heard()')
+check('13q a fourth card refused has the sound of no', s4.eval('#a.party') == 3 and s4.eval('h3') == '879', s4.eval('h3'))
+s4.execute('later() AR:Pick(1); h4 = heard(); later() AR:Pick(1); heard(); later() AR:Rung(1); h5 = heard(); later() AR:Rung(-1); h6 = heard(); later() AR:Rung(-1); h7 = heard()')
+check('13r a card picked, another boss, and the ladder\'s end', s4.eval('h4') == '841' and s4.eval('h5') == '836' and s4.eval('h6') == '836' and s4.eval('h7') == '879', (s4.eval('h4'), s4.eval('h5'), s4.eval('h7')))
+s4.execute('later() AR:Fight(); h8 = heard()')
+check('13s Fight: the fight\'s opening sound, once', s4.eval('S.state') == 'fight' and s4.eval('h8') == '31584', s4.eval('h8'))
+WANT = {'hit': '1212', 'spell': '23287', 'miss': '1115', 'mend': '23291', 'guard': '7994', 'leave': '863', 'stun': '873', 'venom': '846', 'plague': '846', 'hex': '846', 'bane': '846', 'tick': '', 'skip': '', 'time': ''}
+got = {}
+for k in WANT:
+    s4.execute('later() AR.Step({ k = "%s", a = 1, t = #S.party + 1, dmg = 1, hp = 5, heal = 1 }); hk = heard()' % k)
+    got[k] = s4.eval('hk')
+check('13t each step of a fight watched has its sound; a tick, a lost turn and the call of time have none', got == WANT, got)
+s4.execute('later() AR.Step({ k = "down", t = 1 }); d1 = heard(); later() AR.Step({ k = "down", t = #S.party + 1 }); d2 = heard()')
+check('13u a card of yours falling is heard; the boss going down is not (the win is, a moment later)', s4.eval('d1') == '17341' and s4.eval('d2') == '', (s4.eval('d1'), s4.eval('d2')))
+s4.execute('later() n0 = #TIMERS; AR:Go(); h9 = heard(); for i = n0 + 1, #TIMERS do TIMERS[i]() end; h10 = heard()')
+check('13v Skip: the steps skipped are not heard, the end is; a win in which nobody rose is the win alone', s4.eval('S.state') == 'over' and s4.eval('S.result.won') and s4.eval('h9') == '50111' and s4.eval('h10') == '', (s4.eval('h9'), s4.eval('h10')))
+s4.execute('later() AR:Go(); heard(); for _, c in ipairs(a.deck) do c.xp = 29 end; later() AR:Fight(); heard(); n0 = #TIMERS; later() AR:Go(); h11 = heard(); nt = #TIMERS - n0; for i = n0 + 1, #TIMERS do TIMERS[i]() end; h12 = heard()')
+check('13w a win in which a card rose: the win, and the rise a moment after (not with it)', s4.eval('S.result.won') and s4.eval('h11') == '50111' and s4.eval('nt') == 1 and s4.eval('h12') == '46893', (s4.eval('h11'), s4.eval('h12')))
+s4.execute('later() AR:Go(); AR:Rung(500); heard(); later() AR:Fight(); heard(); later() AR:Go(); h13 = heard()')
+check('13x a loss has its own sound', s4.eval('S.result.out') == 'loss' and s4.eval('h13') == '43503', s4.eval('h13'))
+s4.execute('S.result.out = "time"; later() AR:Finish(); h14 = heard()')
+check('13y and so has time called', s4.eval('h14') == '12889', s4.eval('h14'))
+s5 = fresh()
+s5.execute('ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); later() AR:Fight(); heard(); f0 = a.fights; later() win:Hide(); h1 = heard()')
+check('13z a fight ended by closing the window ends unheard', s5.eval('S.state') == 'over' and s5.eval('h1') == '', s5.eval('h1'))
+s5.execute('later() AR.Tell({ n = "Rat" }); h2 = heard(); later() AR.Tell(nil); h3 = heard()')
+check('13aa a card found is heard with the window shut; nothing found, nothing heard', s5.eval('h2') == '31578' and s5.eval('h3') == '' and not s5.eval('win.shown'), s5.eval('h2'))
+s5.execute('AR.db.sounds = false; ns.commands.arena(); later() AR:Go(); AR:Fight(); later() for i = 1, 60 do later() AR.Tick(nil, 1) end; AR.Tell({ n = "Rat" }); h4 = heard(); st = S.state')
+check('13ab switched off, a whole fight watched and a find make no sound', s5.eval('st') == 'over' and s5.eval('h4') == '' and s5.eval('asked()') == '', (s5.eval('st'), s5.eval('h4')))
+s6 = fresh()
+s6.execute('ns.commands.arena(); a = AR.Bank(); heard(); later() AR:Fight(); heard(); kinds = {}; okSteps = true; '
+           'while S.state == "fight" do local e = S.result.events[S.at]; later(); AR.Tick(nil, 1); local h = heard(); if e then kinds[e.k] = true; '
+           'local want = AR.SND_OF[e.k] and tostring(AR.SND[AR.SND_OF[e.k]][2]) or ""; if e.k == "down" then want = e.t == #S.all and "" or "17341" end; if h ~= want then okSteps = false; BAD = e.k .. ":" .. h end end end; hend = h')
+check('13ac a whole fight watched to its end: every step as it comes, then the outcome', s6.eval('okSteps') is True and s6.eval('kinds.hit') is True and s6.eval('S.state') == 'over', s6.eval('BAD'))
+check('13ad the setting, its search words and the help line', '"Arena sounds", kind = "switch"' in panel and '["Arena sounds"] = "' in panel and '/men arena sounds' in panel and 'm.db.sounds = m.db.sounds == false' in panel)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -26,7 +26,7 @@ local T = ns.Theme
 -- uses the first that fits each turn, else it strikes.
 -- From "THE GAME" to "THE WINDOW" nothing makes a frame (the test runs it).
 
-local AR = ns:NewModule("Arena", { enabled = true })
+local AR = ns:NewModule("Arena", { enabled = true, sounds = true })
 ns.Arena = AR
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -678,6 +678,7 @@ end
 function AR.Tell(card)
     if not card then return end
     ns:Print("A card! " .. (card.n or "Someone") .. " joins your deck. (/men arena)")
+    AR.Sound("find")
     if AR.Found then pcall(AR.Found, card) end
 end
 function AR.KillRoll(id, roll)
@@ -801,6 +802,86 @@ function AR.Signature(party, boss)
     local sig, seed = table.concat(parts, ","), 7
     for i = 1, #sig do seed = (seed * 31 + sig:byte(i)) % 2147483000 end
     return sig, seed + 1
+end
+
+-- ── SOUNDS (0.1.917; asked: "are sounds possible for arenabattle?", then
+-- "Yes, add them"). The game's OWN sounds, by the names its code gives them
+-- (Blizzard_SharedXML/Mainline/SoundKitConstants.lua; the number beside each
+-- name is the one that file gives, used where the table is missing). That
+-- list is sounds of the game's windows: it names no blow of a sword and no
+-- spell, so a hit is a clink and a win is a fanfare made for something
+-- else. They were picked BY NAME, unheard: the player's ear decides.
+-- A moment has a short list, best first; the first one the game will play
+-- is played. PlaySound answers whether it will play; an answer of nothing
+-- is taken for "played", so that a game that does not answer never gets
+-- the whole list at once. One that was refused while a later one played is
+-- not asked for again this session. On the "SFX" channel: the game's own
+-- sound-effects volume rules it, and no sound there means none here.
+AR.SND = {
+    start  = { "UI_PET_BATTLE_START", 31584, "PVP_THROUGH_QUEUE", 8459, "READY_CHECK", 8960 },
+    hit    = { "PUT_DOWN_SMALL_CHAIN", 1212, "IG_ABILITY_ICON_DROP", 838 },
+    spell  = { "UI_POWER_AURA_GENERIC", 23287, "MAP_PING", 3175 },
+    miss   = { "U_CHAT_SCROLL_BUTTON", 1115 },
+    mend   = { "UI_REFORGING_REFORGE", 23291, "JEWEL_CRAFTING_FINALIZE", 10590 },
+    guard  = { "ITEM_REPAIR", 7994, "KEY_RING_OPEN", 8938 },
+    stun   = { "IG_CREATURE_AGGRO_SELECT", 873 },
+    curse  = { "IG_QUEST_LOG_ABANDON_QUEST", 846 },
+    leave  = { "IG_BACKPACK_CLOSE", 863 },
+    fall   = { "LFG_DENIED", 17341, "IG_QUEST_CANCEL", 879 },
+    win    = { "UI_RAID_BOSS_DEFEATED", 50111, "LFG_REWARDS", 17316, "IG_QUEST_LIST_COMPLETE", 878 },
+    loss   = { "UI_GARRISON_MISSION_COMPLETE_MISSION_FAIL_STINGER", 43503, "RAID_BOSS_EMOTE_WARNING", 12197, "IG_QUEST_LOG_ABANDON_QUEST", 846 },
+    time   = { "ALARM_CLOCK_WARNING_3", 12889, "READY_CHECK", 8960 },
+    level  = { "UI_GARRISON_COMMAND_TABLE_FOLLOWER_LEVEL_UP", 46893, "UI_AUTO_QUEST_COMPLETE", 23404, "IG_QUEST_LIST_COMPLETE", 878 },
+    find   = { "UI_EPICLOOT_TOAST", 31578, "UI_BNET_TOAST", 18019, "LOOT_WINDOW_COIN_SOUND", 120 },
+    seat   = { "IG_ABILITY_ICON_DROP", 838 },
+    unseat = { "IG_ABILITY_CLOSE", 835 },
+    no     = { "IG_QUEST_CANCEL", 879 },
+    boss   = { "IG_ABILITY_PAGE_TURN", 836 },
+    pick   = { "IG_CHARACTER_INFO_TAB", 841 },
+}
+-- (what a step of the fight sounds like; a tick of poison, a turn lost to
+-- a stun and the call of time say nothing here)
+AR.SND_OF = { hit = "hit", spell = "spell", miss = "miss", mend = "mend", guard = "guard", leave = "leave", stun = "stun", venom = "curse", plague = "curse", hex = "curse", bane = "curse" }
+AR.SND_GAP, AR.SND_LEVEL_AFTER = 0.08, 0.7
+local snd = { dead = {}, last = {} }
+AR.SoundState = snd
+local function sndNote(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.arenasound
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.arenasound = t
+    end
+    t[what] = (t[what] or 0) + 1
+end
+function AR.SoundOn() return not (AR.db and AR.db.sounds == false) end
+-- The sound of a moment: the number played, or nothing.
+function AR.Sound(key)
+    local list = AR.SND[key]
+    if not list or not AR.SoundOn() or type(PlaySound) ~= "function" then return nil end
+    local now = GetTime and GetTime() or 0
+    -- (the same moment twice in an instant is one sound)
+    if snd.last[key] and now - snd.last[key] >= 0 and now - snd.last[key] < AR.SND_GAP then return nil end
+    local first
+    for i = 1, #list, 2 do
+        local id = SOUNDKIT and plain(SOUNDKIT[list[i]]) and SOUNDKIT[list[i]] or list[i + 1]
+        if not snd.dead[id] then
+            local ok, played = pcall(PlaySound, id, "SFX")
+            if ok and played ~= false then
+                snd.last[key] = now
+                -- (what was refused before it is not asked for again)
+                for n = first or i, i - 2, 2 do
+                    local was = SOUNDKIT and plain(SOUNDKIT[list[n]]) and SOUNDKIT[list[n]] or list[n + 1]
+                    snd.dead[was] = true
+                end
+                sndNote(key .. ": played " .. list[i])
+                return id
+            end
+            first = first or i
+            sndNote(key .. ": the game would not play " .. list[i])
+        end
+    end
+    return nil
 end
 
 -- ── THE WINDOW ────────────────────────────────────────────────────────────
@@ -1462,6 +1543,7 @@ function AR:Toggle(card)
     local how = AR.Seat(a, card.u)
     S.sel = nil
     self:Refresh()
+    AR.Sound(how == "in" and "seat" or (how == "out" and "unseat" or "no"))
     if not how and win then
         win.line:SetText("The party is full. Click a seated card in your deck to take it out first.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
@@ -1472,14 +1554,17 @@ function AR:Pick(i)
     if S.state ~= "ready" or i > AR.PARTY or not (S.party and S.party[i]) then return end
     S.sel = S.sel ~= i and i or nil
     self:Refresh()
+    AR.Sound("pick")
 end
 -- Another boss: `d` rungs up or down the ladder.
 function AR:Rung(d)
     local a = AR.Bank()
     if not a or S.state ~= "ready" or not (AR.ladder and S.rung) then return end
     local at = max(1, min(#AR.ladder, S.rung + d))
+    local moved = at ~= S.rung
     a.boss = AR.ladder[at].id
     self:Refresh()
+    AR.Sound(moved and "boss" or "no")
 end
 -- The fight is worked out and settled at once; what follows is the showing.
 function AR:Fight()
@@ -1501,9 +1586,10 @@ function AR:Fight()
         end
     end
     self:Refresh()
+    AR.Sound("start")
 end
--- One step of the fight shown on the cards.
-function AR.Step(e)
+-- One step of the fight shown on the cards (`quiet`: skipped through, unheard).
+function AR.Step(e, quiet)
     local A, D = e.a and cardOf(e.a), e.t and cardOf(e.t)
     if e.k == "hit" or e.k == "spell" then
         A.dy = 10
@@ -1545,6 +1631,13 @@ function AR.Step(e)
     end
     win.line:SetText(AR.Words(e, S.all))
     win.line:SetTextColor(T.text[1], T.text[2], T.text[3])
+    -- (heard only while the fight is watched step by step; the boss going
+    -- down is the win's sound, a moment later)
+    if not quiet then
+        local key = AR.SND_OF[e.k]
+        if e.k == "down" and D ~= cards[4] then key = "fall" end
+        if key then AR.Sound(key) end
+    end
 end
 -- The fight is over on the table: who stands, who is gone, what was earned.
 function AR:Finish()
@@ -1578,6 +1671,21 @@ function AR:Finish()
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
     self:Refresh()
+    -- (a fight ended by closing the window ends unheard)
+    if win:IsShown() then
+        AR.Sound(res.out == "win" and "win" or (res.out == "loss" and "loss" or "time"))
+        local rose = false
+        for i in ipairs(S.party) do
+            if res.won and S.rose and (S.rose[i] or 0) > 0 then rose = true end
+        end
+        if rose then
+            if C_Timer and C_Timer.After then
+                C_Timer.After(AR.SND_LEVEL_AFTER, function() AR.Sound("level") end)
+            else
+                AR.Sound("level")
+            end
+        end
+    end
 end
 -- The button on the right: fight, skip to the end, or back to the deck.
 function AR:Go()
@@ -1585,7 +1693,7 @@ function AR:Go()
     if S.state == "fight" then
         local ev = S.result.events
         while S.at <= #ev do
-            AR.Step(ev[S.at])
+            AR.Step(ev[S.at], true)
             S.at = S.at + 1
         end
         return self:Finish()
@@ -1789,7 +1897,16 @@ function AR:Open()
     if win:IsShown() then win:Hide() else win:Show() end
 end
 ns.commands = ns.commands or {}
-ns.commands.arena = function() AR:Open() end
+ns.commands.arena = function(rest)
+    if rest == "sounds" then
+        if not AR.db then return ns:Print("The arena is switched off.") end
+        AR.db.sounds = AR.db.sounds == false
+        ns:Print("Arena sounds: " .. (AR.db.sounds and "on." or "off."))
+        if AR.db.sounds then AR.Sound("start") end
+        return
+    end
+    AR:Open()
+end
 
 function AR:OnInit(db)
     self.db = db

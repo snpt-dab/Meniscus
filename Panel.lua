@@ -801,6 +801,13 @@ local PAGES = {
             moduleSwitch("Mailbox", "Mail"),
             moduleSwitch("Inspect", "Inspect"),
             moduleSwitch("Bestiary", "Bestiary"),
+            { "Arena sounds", kind = "switch",
+              note = "Fights, wins, losses and a card found make a sound",
+              get = function() local m = ns.modules.Arena; return not (m and m.db and m.db.sounds == false) end,
+              set = function()
+                  local m = ns.modules.Arena
+                  if m and m.db then m.db.sounds = m.db.sounds == false end
+              end },
             { "Attributes as bars", kind = "switch",
               note = "The Graph view: stacked bars, not the pentagon",
               get = function() local d = ns.modules.Character.db; return d and d.graphBars == true end,
@@ -1016,6 +1023,7 @@ local KEYS = {
     ["Mailbox"] = "mail letters send",
     ["Inspect"] = "other players gear",
     ["Next upgrade"] = "gear priority weakest slot item level evaluator advice",
+    ["Arena sounds"] = "audio noise mute quiet silent volume cards deck boss fight battle",
     ["Bestiary"] = "creatures mobs monsters health levels abilities journal npc npcs vendor vendors trainer flight master innkeeper non-hostile",
     ["Dialog text types itself out"] = "typewriter animation quest text",
     ["Tooltips"] = "hover info box",
@@ -1883,6 +1891,7 @@ ns.commands.help = function()
         "/men bestiary  what you have learned of the creatures you have met, and of whoever you have talked to",
         "/men bestiary export  set your records down for sharing (then Share Bestiary.bat)",
         "/men arena  your deck of cards found in the world: build a party, set its rules, take on a boss",
+        "/men arena sounds  the Arena's sounds on or off",
         "/men bestiary hp <number>  your target's full health, as its frame shows it (replaces the estimate)",
         "/men notes [all]  what changed in the last ten versions (all: every version with notes)",
         "/men taintscan  lists which of the game's bar values carry this addon's mark (for the 'action blocked' reports); /reload after",

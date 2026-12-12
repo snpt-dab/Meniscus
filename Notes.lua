@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [917] = {
+        "The Arena has sounds: a fight starting, blows, spells, misses, heals, guards, a card of yours falling, a win, a loss, a card levelling up, and a card found out in the world.",
+        "They are the game's own sounds, picked by name and not yet heard by the one who picked them: say which are wrong. Skipping a fight plays only its ending.",
+        "Options, Windows, \"Arena sounds\" turns them off, and so does /men arena sounds. Their volume is the game's sound effects volume.",
+    },
     [916] = {
         "The Arena: your party is a column of three smaller cards on the left, each with its level, risk and rules written beside it. The boss's card on the right is larger.",
         "Weaker and Stronger moved under the boss. Your chance to win stands beside it. The deck and the rules moved under the boss too.",
