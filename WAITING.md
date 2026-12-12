@@ -2,7 +2,7 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-08, version 0.1.923.
+Last updated: 2026-12-08, version 0.1.924.
 
 ## Going through the list
 
@@ -152,7 +152,7 @@ The two refusals of 2026-11-25 (the stance bar moved, 663 times in one evening; 
 
 ## On the shelf
 
-- The Arena, the card game on the bestiary (0.1.912 to 0.1.917). Put away 2026-12-12 on your word: "that was a fun diversion for a bit, let's table the whole arena thing and feature flag it and disable for now". Off for everyone since 0.1.918: no button, no command, no sounds, no setting, no card finds, no guide card, and its patch notes are not shown; a deck already built stays in the saved file. One word in the code (`arena = true` in Core.lua's `ns.FEATURES`) brings it back as it stood. Rows 143 and 145 were closed unanswered with it. For the day it comes back: NOTHING of 0.1.913 to 0.1.917 was ever seen in game (the deck, finds from kills and talks, the party as a column at seven tenths and the boss at thirteen tenths, the window shrinking on a low screen, the sounds, all picked by name and unheard); and you had not said how rare cards should be, whether a fallen card should have a way back, what a beaten boss should give, or which whens and abilities were missing.
+- (2026-12-12, later the same day: the Arena was handed to a Claude thread of its own, at your word, to run beside this one. Its questions and notes live in `dist/ARENA.md` from then on, not in this file; this entry is what stood at the handover.) The Arena, the card game on the bestiary (0.1.912 to 0.1.917). Put away 2026-12-12 on your word: "that was a fun diversion for a bit, let's table the whole arena thing and feature flag it and disable for now". Off for everyone since 0.1.918: no button, no command, no sounds, no setting, no card finds, no guide card, and its patch notes are not shown; a deck already built stays in the saved file. One word in the code (`arena = true` in Core.lua's `ns.FEATURES`) brings it back as it stood. Rows 143 and 145 were closed unanswered with it. For the day it comes back: NOTHING of 0.1.913 to 0.1.917 was ever seen in game (the deck, finds from kills and talks, the party as a column at seven tenths and the boss at thirteen tenths, the window shrinking on a low screen, the sounds, all picked by name and unheard); and you had not said how rare cards should be, whether a fallen card should have a way back, what a beaten boss should give, or which whens and abilities were missing.
 
 ## Settled recently
 
