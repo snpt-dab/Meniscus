@@ -303,10 +303,14 @@ ns.GUIDE = {
 }
 
 -- A card of a feature that is on the shelf is taken out here, before the
--- page is ever built.
-for _, topic in ipairs(ns.GUIDE) do
-    for i = #topic.cards, 1, -1 do
-        local f = topic.cards[i].feature
-        if f and not (ns.Feature and ns.Feature(f)) then table.remove(topic.cards, i) end
+-- page is ever built. (Once the saved file is read, where Core.lua has
+-- `ns.Shelve`: this machine may have the feature switched on for itself.)
+local function shelve()
+    for _, topic in ipairs(ns.GUIDE) do
+        for i = #topic.cards, 1, -1 do
+            local f = topic.cards[i].feature
+            if f and not (ns.Feature and ns.Feature(f)) then table.remove(topic.cards, i) end
+        end
     end
 end
+if ns.Shelve then ns.Shelve(shelve) else shelve() end

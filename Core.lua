@@ -236,6 +236,67 @@ end
 --           disable for now".
 ns.FEATURES = { arena = false }
 function ns.Feature(name) return ns.FEATURES[name] == true end
+-- THIS MACHINE'S OWN WORD (0.1.927; the Arena is worked on in a thread of
+-- its own and has to be played without a tracked file differing from what
+-- testers get). The saved file may say `features = { arena = true }`: that
+-- brings a shelved feature back on this machine alone. `/men feature
+-- <name> on | off` writes it (in no help line and no guide card: a tester
+-- is not told of a thing that is put away), then /reload.
+-- The saved file is read AFTER every file of the addon has run, so what a
+-- file does as it loads about a shelved feature (take a settings row, a
+-- guide card, a patch note away) is handed to `ns.Shelve(fn)` and done by
+-- `ns.OpenShelf(db)`, once, as the saved file arrives (ADDON_LOADED, before
+-- anything is built or shown). Handed over later than that, it is done at
+-- once. Only a name in `ns.FEATURES` counts, and only `true`.
+ns.shelf = {}
+function ns.Shelve(fn)
+    if ns.shelf then ns.shelf[#ns.shelf + 1] = fn else pcall(fn) end
+end
+function ns.OpenShelf(db)
+    local own = type(db) == "table" and db.features or nil
+    if type(own) == "table" then
+        for name, on in pairs(own) do
+            if on == true and ns.FEATURES[name] == false then
+                ns.FEATURES[name] = true
+                ns.featureOwn = ns.featureOwn or {}
+                ns.featureOwn[name] = true
+            end
+        end
+    end
+    local list = ns.shelf
+    ns.shelf = nil
+    for i = 1, #(list or {}) do pcall(list[i]) end
+end
+function ns.FeatureCommand(rest)
+    local db = MinimalUIDB
+    local name, word = tostring(rest or ""):match("^%s*(%S*)%s*(%S*)")
+    if name == "" then
+        local names = {}
+        for k in pairs(ns.FEATURES) do names[#names + 1] = k end
+        table.sort(names)
+        for _, k in ipairs(names) do
+            local asked = type(db) == "table" and type(db.features) == "table" and db.features[k] == true
+            local now = ns.Feature(k) and (ns.featureOwn and ns.featureOwn[k] and "on, for this machine alone" or "on") or "off (on the shelf)"
+            local later = (asked and not ns.Feature(k)) and "; on after a /reload" or ((not asked and ns.featureOwn and ns.featureOwn[k]) and "; off after a /reload" or "")
+            ns:Print(k .. ": " .. now .. later)
+        end
+        return
+    end
+    if ns.FEATURES[name] == nil then return ns:Print("No feature is called \"" .. name .. "\".") end
+    if word ~= "on" and word ~= "off" then return ns:Print("/men feature " .. name .. " on | off") end
+    if type(db) ~= "table" then return ns:Print("The saved settings are not there yet.") end
+    if word == "on" then
+        if type(db.features) ~= "table" then db.features = {} end
+        db.features[name] = true
+        ns:Print(name .. ": on for this machine. Type /reload to bring it in.")
+    else
+        if type(db.features) == "table" then
+            db.features[name] = nil
+            if next(db.features) == nil then db.features = nil end
+        end
+        ns:Print(name .. ": off for this machine. Type /reload to put it away.")
+    end
+end
 
 -- Register a module. mod.OnInit(db) runs at PLAYER_LOGIN if enabled.
 function ns:NewModule(name, moduleDefaults)
@@ -308,6 +369,7 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON then
         MinimalUIDB = MinimalUIDB or {}
+        pcall(ns.OpenShelf, MinimalUIDB) -- (this machine's own switches, then what waited for them)
         merge(MinimalUIDB, defaults)
         pcall(mergeCharKeys, MinimalUIDB)
         activateProfile()
@@ -348,6 +410,7 @@ function ns.AfterInit(fn)
 end
 
 ns.commands = {}
+ns.commands.feature = ns.FeatureCommand -- (a shelved feature on this machine alone: see ns.FEATURES)
 
 -- ── Error recorder ────────────────────────────────────────────────────────
 -- Records unique Lua errors (message + stack + count) into MinimalUIDB.errors

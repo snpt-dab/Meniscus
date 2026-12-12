@@ -1342,7 +1342,10 @@ function ns.ShelveSettings(pages, isOn)
     end
 end
 local function featureOn(name) return ns.Feature ~= nil and ns.Feature(name) end
-ns.ShelveSettings(PAGES, featureOn)
+-- (Once the saved file is read, where Core.lua has `ns.Shelve`: this
+-- machine may have the feature switched on for itself. No page is built
+-- before that.)
+if ns.Shelve then ns.Shelve(function() ns.ShelveSettings(PAGES, featureOn) end) else ns.ShelveSettings(PAGES, featureOn) end
 
 -- What of a command goes in the chat box: up to the first thing the player
 -- has to fill in or choose ("/men bug <what went wrong>" gives "/men bug ",

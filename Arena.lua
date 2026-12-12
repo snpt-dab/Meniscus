@@ -1907,7 +1907,8 @@ local function command(rest)
     AR:Open()
 end
 
--- ON THE SHELF since 0.1.918 (Core.lua, `ns.FEATURES.arena`). While it is
+-- ON THE SHELF since 0.1.918 (Core.lua, `ns.FEATURES.arena`; since 0.1.927
+-- a machine can have it on for itself: `/men feature arena on`). While it is
 -- off nothing below runs: no `db` (so no pill on the bestiary, which asks
 -- for it, and `AR:Open` and `AR.Sound` do nothing), no command, no ear on
 -- kills and talks (so no card is ever found), no window. The deck in the

@@ -381,5 +381,19 @@ IT = PG[1].groups[1].items
 check('the shelf: a page loses the rows of what is off, keeps the rest in order', off.eval('#IT') == 4 and off.eval('IT[1][1]') == 'One' and off.eval('IT[2][1]') == 'Three' and off.eval('IT[3]') == 'words' and off.eval('IT[4][1]') == 'Four')
 check('the shelf: the row and both help lines are marked in Panel.lua', '{ "Arena sounds", kind = "switch", feature = "arena",' in PANEL and PANEL.count('{ "arena", "/men arena') == 2)
 
+# This machine's own switch (0.1.927): the saved file may say features = { arena = true }. It is read
+# after Panel.lua has run, so the rows wait for it (Core.lua's own ns.Shelve / ns.OpenShelf, run from that file).
+CORE = src('Core.lua')
+SWITCH = CORE[CORE.index('ns.FEATURES = {'):CORE.index('-- Register a module.')]
+def own(db):
+    w = world(saved=SWITCH)
+    w.execute('MinimalUIDB.features = %s ns.OpenShelf(MinimalUIDB)' % db)
+    w.execute('open() clickNav("windows") ' + ROW + ' ' + HELP)
+    return w
+mine, theirs = own('{ arena = true }'), own('nil')
+check('this machine: the saved file says on, the Arena has its setting and both help lines', mine.eval('ROWS') >= 1 and mine.eval('HELPN') == 2, (mine.eval('ROWS'), mine.eval('HELPN')))
+check('this machine: the saved file says nothing, no setting and no help line', theirs.eval('ROWS') == 0 and theirs.eval('HELPN') == 0, (theirs.eval('ROWS'), theirs.eval('HELPN')))
+check('this machine: the command for it is in no help line', not any('feature' in l for l in mine.eval('PRINTED').values()))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

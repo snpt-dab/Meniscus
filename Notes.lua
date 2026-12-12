@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [927] = {
+        "The Arena is still put away, but it can be switched on for this computer alone while it is being reworked: type /men feature arena on, then /reload. /men feature arena off and a /reload put it away again.",
+    },
     [926] = {
         "Damage meter: every character's rows now look like the thin style: the name and total with a thin line in the class colour under them, whatever bar style the meter is set to in Edit Mode. The soft full-height bar of 0.1.923 is gone.",
     },
@@ -770,15 +773,21 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917 } }
-for feature, list in pairs(ns.NOTES_OF) do
-    if not (ns.Feature and ns.Feature(feature)) then
-        for _, n in ipairs(list) do
-            ns.NOTES[n] = nil
-            ns.NOTES_QUIET[n] = true
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927 } }
+-- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
+-- machine may have the feature switched on for itself. Nothing is shown
+-- before that.)
+local function shelve()
+    for feature, list in pairs(ns.NOTES_OF) do
+        if not (ns.Feature and ns.Feature(feature)) then
+            for _, n in ipairs(list) do
+                ns.NOTES[n] = nil
+                ns.NOTES_QUIET[n] = true
+            end
         end
     end
 end
+if ns.Shelve then ns.Shelve(shelve) else shelve() end
 
 local W, FOOTER_H, MAX_LIST = 480, 52, 380
 local TOP = (ns.SHELL_H or 92) + 14

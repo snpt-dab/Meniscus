@@ -826,5 +826,79 @@ check('14n on, they are all back and not quiet', all(t1.eval('ns.NOTES[%d]' % v)
 check('14o the notes\' list of shelved versions names a flag that Core.lua has', t1.eval('(function() for f in pairs(ns.NOTES_OF) do if ns.FEATURES[f] == nil then return false end end return true end)()') is True)
 check('14p a game with no flags at all: the notes are hidden too', book('Notes.lua', None).eval('ns.NOTES[917]') is None)
 
+# 15. This machine's own switch (0.1.927): the Arena is worked on beside everything else and has to be
+# played without a tracked file differing from what testers get. The saved file may say
+# features = { arena = true }; it is read after every file has run, so what a file does about a shelved
+# feature as it loads waits for it (ns.Shelve / ns.OpenShelf). The block is run out of Core.lua itself.
+BLOCK = core[core.index('ns.FEATURES = {'):core.index('-- Register a module.')]
+guide, notes = read('Guide.lua'), read('Notes.lua')
+def machine(db=None, files=(), pre=''):
+    r = L.LuaRuntime(unpack_returned_tuples=True)
+    r.execute('PRINTS = {}; ns = { commands = {} }; function ns:Print(s) PRINTS[#PRINTS + 1] = s end; local any; any = setmetatable({}, { __index = function() return function() return any end end }); CreateFrame = function() return any end; ns.CreateFrame = CreateFrame')
+    r.execute('function said() local s = table.concat(PRINTS, " | ") PRINTS = {} return s end')
+    r.execute(BLOCK)
+    for name in files:
+        r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', read(name))
+    r.execute(pre)
+    if db is not None:
+        r.execute('MinimalUIDB = %s; ns.OpenShelf(MinimalUIDB)' % db)
+    return r
+check('15a Core.lua reads the switch as the saved file arrives, before anything else is done with it; the command is there and in no help line or guide card',
+      '        MinimalUIDB = MinimalUIDB or {}\n        pcall(ns.OpenShelf, MinimalUIDB)' in core and core.index('pcall(ns.OpenShelf, MinimalUIDB)') < core.index('merge(MinimalUIDB, defaults)\n        pcall(mergeCharKeys')
+      and 'ns.commands = {}\nns.commands.feature = ns.FeatureCommand' in core and '/men feature' not in panel and 'men feature' not in guide)
+m = machine()
+check('15b before the saved file is read the feature is off', m.eval('ns.Feature("arena")') is False)
+m = machine('{ features = { arena = true } }')
+check('15c the saved file says on: on, and marked as this machine\'s own', m.eval('ns.Feature("arena")') is True and m.eval('ns.featureOwn.arena') is True)
+OFFS = ['{}', '{ features = {} }', '{ features = { arena = false } }', '{ features = { arena = 1 } }', '{ features = { arena = "true" } }', '{ features = "arena" }', '{ features = true }', '{ arena = true }']
+check('15d anything but a plain yes under the feature\'s own name: off', all(machine(d).eval('ns.Feature("arena")') is False for d in OFFS), [d for d in OFFS if machine(d).eval('ns.Feature("arena")') is not False])
+m = machine()
+m.execute('ok, err = pcall(ns.OpenShelf, nil)')
+check('15e no saved file at all: off, and nothing raised', m.eval('ok') is True and m.eval('ns.Feature("arena")') is False, m.eval('err'))
+m = machine('{ features = { nothing = true, arena = true } }')
+check('15f a name Core.lua does not have is not made a feature by the saved file', m.eval('ns.FEATURES.nothing') is None and m.eval('ns.Feature("nothing")') is False and m.eval('ns.Feature("arena")') is True)
+m = machine(pre='RAN = ""; ns.Shelve(function() RAN = RAN .. "a" .. tostring(ns.Feature("arena")) end); ns.Shelve(function() error("broken") end); ns.Shelve(function() RAN = RAN .. "c" end); BEFORE = RAN')
+check('15g what a file hands over waits: nothing is done before the saved file is read', m.eval('BEFORE') == '' and m.eval('ns.Feature("arena")') is False)
+m.execute('MinimalUIDB = { features = { arena = true } }; ns.OpenShelf(MinimalUIDB)')
+check('15h then all of it is done once, in order, with the switch already made; one that breaks does not stop the rest', m.eval('RAN') == 'atruec', m.eval('RAN'))
+m.execute('ns.OpenShelf(MinimalUIDB); ns.OpenShelf({})')
+check('15i the saved file read again: nothing is done twice, nothing is switched back', m.eval('RAN') == 'atruec' and m.eval('ns.Feature("arena")') is True, m.eval('RAN'))
+m.execute('ns.Shelve(function() RAN = RAN .. "d" end); NOW = RAN; ok = pcall(ns.Shelve, function() error("late and broken") end)')
+check('15j handed over later than that, it is done at once; a broken one raises nothing', m.eval('NOW') == 'atruecd' and m.eval('ok') is True, m.eval('NOW'))
+# the guide's card and the patch notes, with Core.lua's own block in the game
+CARDS = 'local n, all = 0, 0; for _, tp in ipairs(ns.GUIDE) do for _, c in ipairs(tp.cards) do all = all + 1; if c.feature == "arena" then n = n + 1 end end end; return n, all'
+VS = (912, 913, 915, 916, 917)
+wait, on, off = machine(None, ('Guide.lua', 'Notes.lua')), machine('{ features = { arena = true } }', ('Guide.lua', 'Notes.lua')), machine('{}', ('Guide.lua', 'Notes.lua'))
+nw, allw = wait.execute(CARDS)
+no, allo = on.execute(CARDS)
+nf, allf = off.execute(CARDS)
+check('15k the guide and the notes take nothing away as they load: they wait for the saved file', nw == 1 and all(wait.eval('ns.NOTES[%d]' % v) is not None for v in VS))
+check('15l this machine on: the guide has the Arena\'s card, its notes are there and not quiet', no == 1 and allo == allw and all(on.eval('ns.NOTES[%d]' % v) is not None and on.eval('ns.NOTES_QUIET[%d]' % v) is None for v in VS), (no, allo, allw))
+check('15m the saved file says nothing: the card is out, its notes hidden and quiet, nothing else lost', nf == 0 and allf == allw - 1 and all(off.eval('ns.NOTES[%d]' % v) is None and off.eval('ns.NOTES_QUIET[%d]' % v) is True for v in VS) and off.eval('ns.NOTES[914]') is not None, (nf, allf, allw))
+check('15n the settings page hands its rows over the same way', 'if ns.Shelve then ns.Shelve(function() ns.ShelveSettings(PAGES, featureOn) end) else ns.ShelveSettings(PAGES, featureOn) end' in panel and panel.count('ns.ShelveSettings(PAGES, featureOn)') == 2)
+# the Arena itself
+o4 = fresh(BLOCK + ' MinimalUIDB.features = { arena = true } ns.OpenShelf(MinimalUIDB)')
+check('15o this machine on: the module has its settings, the command, the ears', o4.eval('AR.db') is not None and o4.eval('type(ns.commands.arena)') == 'function' and o4.eval('type(KILL)') == 'function' and o4.eval('type(TALK)') == 'function')
+o5 = fresh(BLOCK + ' ns.OpenShelf(MinimalUIDB)')
+check('15p the saved file says nothing: the Arena is off as it ships', o5.eval('AR.db') is None and o5.eval('ns.commands.arena') is None and o5.eval('KILL') is None)
+# the command
+m = machine('{ other = 1 }')
+m.execute('ns.FeatureCommand("arena on"); P1 = said(); ns.FeatureCommand(""); P2 = said()')
+check('15q /men feature arena on: written to the saved file, said with the reload it needs, and not on before that', m.eval('MinimalUIDB.features.arena') is True and m.eval('ns.Feature("arena")') is False and '/reload' in m.eval('P1') and m.eval('P2') == 'arena: off (on the shelf); on after a /reload', (m.eval('P1'), m.eval('P2')))
+m.execute('ns.FeatureCommand("arena off"); P3 = said()')
+check('15r ... off: taken out of the saved file, and the empty list with it; the rest of the file untouched', m.eval('MinimalUIDB.features') is None and m.eval('MinimalUIDB.other') == 1 and '/reload' in m.eval('P3'), m.eval('P3'))
+m = machine('{ features = { arena = true, later = true } }')
+m.execute('ns.FeatureCommand(""); P1 = said(); ns.FeatureCommand("arena off"); ns.FeatureCommand(""); P2 = said()')
+check('15s after the reload it is on and says whose word that is; switched off, it stays until the next reload and says so', m.eval('P1') == 'arena: on, for this machine alone' and m.eval('ns.Feature("arena")') is True and m.eval('MinimalUIDB.features.arena') is None and m.eval('MinimalUIDB.features.later') is True and m.eval('P2').endswith('arena: on, for this machine alone; off after a /reload'), (m.eval('P1'), m.eval('P2')))
+m = machine('{}')
+m.execute('ns.FeatureCommand("nothing on"); P1 = said(); ns.FeatureCommand("arena"); P2 = said(); ns.FeatureCommand("arena maybe"); P3 = said()')
+check('15t a name that is no feature, a word that is neither on nor off: said, nothing written', m.eval('MinimalUIDB.features') is None and m.eval('ns.FEATURES.nothing') is None and 'nothing' in m.eval('P1') and m.eval('P2') == '/men feature arena on | off' and m.eval('P3') == '/men feature arena on | off', (m.eval('P1'), m.eval('P2'), m.eval('P3')))
+m = machine()
+m.execute('ok, err = pcall(ns.FeatureCommand, "arena on"); P1 = said(); ok2 = pcall(ns.FeatureCommand, nil); P2 = said()')
+check('15u with no saved file yet the command says so and raises nothing', m.eval('ok') is True and m.eval('ok2') is True and m.eval('MinimalUIDB') is None and 'not there yet' in m.eval('P1') and m.eval('P2') == 'arena: off (on the shelf)', (m.eval('err'), m.eval('P1'), m.eval('P2')))
+m = machine('{ features = { arena = true } }', pre='ns.FEATURES.arena = true')
+m.execute('ns.FeatureCommand(""); P1 = said()')
+check('15v a feature that is on for everyone is nobody\'s own', m.eval('ns.featureOwn') is None and m.eval('P1') == 'arena: on', m.eval('P1'))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
