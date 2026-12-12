@@ -1664,10 +1664,12 @@ Orbs.MANA_TINT = MANA_TINT
 --          this (0: no such dot, added light only)
 --   glow   the outer dots' strength, times this
 --   big    a mote's size, times this
+--   melt   how far a mote goes of the melt below (0: it stays a point of
+--          one colour to its end, as before 0.1.921)
 local MANA_LEVEL = {
-    subtle = { eddy = 0.55, gain = 1.0, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 0.6, core = 0, glow = 1.0, big = 1.0 },
-    clear  = { eddy = 0.85, gain = 1.3, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 2.2, glow = 1.3, big = 1.25 },
-    strong = { eddy = 1.00, gain = 1.7, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 3.0, glow = 1.8, big = 1.5 },
+    subtle = { eddy = 0.55, gain = 1.0, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 0.6, core = 0, glow = 1.0, big = 1.0, melt = 0 },
+    clear  = { eddy = 0.85, gain = 1.3, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 2.2, glow = 1.3, big = 1.25, melt = 1 },
+    strong = { eddy = 1.00, gain = 1.7, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 3.0, glow = 1.8, big = 1.5, melt = 1 },
 }
 Orbs.MANA_LEVEL = MANA_LEVEL
 function Orbs.ManaLevelKey()
@@ -1723,6 +1725,61 @@ function Orbs.ManaMoteAlpha(c, a, tint, lv)
     if not tint or not lv then return a end
     if c == 2 and lv.core > 0 then return math.min(1, a * lv.core) end
     return math.min(1, a * lv.glow)
+end
+-- THE MELT (0.1.921). The player: "for the bright spots in the mana orb,
+-- colored for class, i would like to have those bright spots have a kind of
+-- transition as if they are flattening as they move and mixing in with the
+-- blue mana around them. the warlock purple dots look odd right now, i'm
+-- hoping this will level it out a bit".
+-- A mote was a round point of the class's colour from its first moment to
+-- its last, only fading. Now it is that point for the first part of its
+-- life (`from`) and then MELTS: it grows `wide` times as wide and `flat`
+-- times as high (a drop spreading flat in the liquid), its colour goes
+-- `mix` of the way to the mana's own blue, it is shown `fade` weaker, and
+-- it stops sparkling. All of it eased, so nothing snaps. The numbers are
+-- Claude's, unseen: four times as wide as high at the end (a spread drop,
+-- not a dash: a dot is two to four units across, and a thinner one would
+-- be a line), over about 1.7 times the area.
+Orbs.MELT = { from = 0.25, wide = 2.6, flat = 0.65, mix = 0.85, fade = 0.5, steps = 12 }
+Orbs.MANA_BLUE = { 0.25, 0.50, 0.98 } -- (the liquid's own colour: Theme's power colour for mana)
+-- How far a mote is melted at `p` of its life (0 a point, 1 all the way),
+-- then how many times as wide, as high and as strong it is shown.
+function Orbs.MoteMelt(p, lv)
+    local ME = Orbs.MELT
+    local k = lv and lv.melt or 0
+    if type(p) ~= "number" or not (k > 0) or not (p > ME.from) then return 0, 1, 1, 1 end
+    local u = math.min(1, (p - ME.from) / (1 - ME.from))
+    local q = u * u * (3 - 2 * u) * math.min(1, k)
+    return q, 1 + (ME.wide - 1) * q, 1 - (1 - ME.flat) * q, 1 - ME.fade * q
+end
+-- A colour is not set anew every frame: the melt goes in `steps` steps.
+function Orbs.MoteStep(q) return math.floor((q or 0) * Orbs.MELT.steps + 0.5) end
+-- The colour of dot c at a step of the melt: its own, pulled toward the
+-- mana's blue.
+function Orbs.MoteColor(c, tint, lv, step)
+    local _, r, g, b = Orbs.ManaMote(c, tint, lv)
+    -- (no class colour, or a level that does not melt: its own, whatever the step)
+    if not tint or not lv or not ((lv.melt or 0) > 0) then return r, g, b end
+    local k = (step or 0) / Orbs.MELT.steps * Orbs.MELT.mix
+    if not (k > 0) then return r, g, b end
+    local B = Orbs.MANA_BLUE
+    return r + (B[1] - r) * k, g + (B[2] - g) * k, b + (B[3] - b) * k
+end
+-- One mote's three dots for this frame. (m.step: the step its dots are
+-- coloured for; nothing = not known, so the first drawing of a life, and
+-- the first after the dots were dressed anew, sets the colour.)
+function Orbs.MoteDraw(m, bar, size, a, ox, oy, q, wide, flat, strength, tint, lv)
+    local step = Orbs.MoteStep(q)
+    local recolor = step ~= m.step
+    m.step = step
+    for c = 1, 3 do
+        local dot = m.dots[c]
+        local o = c - 2 -- -1, 0, 1
+        dot:SetSize(size * wide, size * flat)
+        dot:SetAlpha(Orbs.ManaMoteAlpha(c, a * strength, tint, lv))
+        if recolor then dot:SetVertexColor(Orbs.MoteColor(c, tint, lv, step)) end
+        dot:SetPoint("CENTER", bar, "CENTER", m.x + ox * o * wide, m.y + oy * o * flat)
+    end
 end
 -- A colour pulled k of the way to that light; the fourth value is how
 -- bright to show it (1, or the class's own dimming).
@@ -2040,6 +2097,7 @@ local function buildMana(f)
         m.a = 0.22 + 0.25 * math.random()
         m.tw, m.tp = 0.2 + math.random() * 0.4, math.random() * 6.28 -- slow twinkles
         m.dir = math.random() * 6.283 -- the axis the colors split along
+        m.step = nil -- (its dots may still wear the last life's melted colour)
         for c = 1, 3 do m.dots[c]:SetAlpha(0); m.dots[c]:Show() end
         table.insert(self.motes, m)
     end
@@ -2058,6 +2116,7 @@ local function buildMana(f)
             self.moteTint, self.moteLv = tint, lv
             for mi = 1, #self.allMotes do
                 local dots = self.allMotes[mi].dots
+                self.allMotes[mi].step = nil -- (dressed anew: its melt's colour is set again)
                 for c = 1, 3 do
                     local blend, r, g, b = Orbs.ManaMote(c, tint, lv)
                     dots[c]:SetBlendMode(blend)
@@ -2346,7 +2405,9 @@ local function buildMana(f)
                 local env = math.min(1, p * 5, (1 - p) * 4)
                 local tw = math.sin(m.age * m.tw * 6.28 + m.tp)
                 local spark = tw > 0.6 and (tw - 0.6) / 0.4 or 0 -- 0..1, eased in and out
-                spark = spark * spark
+                -- (the melt: only with the class's colour; a melting mote sparkles less and less)
+                local melt, wide, flat, strength = Orbs.MoteMelt(p, tint and lv or nil)
+                spark = spark * spark * (1 - melt)
                 -- Split: the three colors drift apart along the mote's axis.
                 local d = 0.2 + 1.4 * spark
                 local ox, oy = math.cos(m.dir) * d, math.sin(m.dir) * d
@@ -2357,13 +2418,7 @@ local function buildMana(f)
                 end
                 local size = m.s * (1 + 0.25 * spark) * big
                 local a = m.a * env * (0.75 + 0.25 * tw + 0.35 * spark)
-                for c = 1, 3 do
-                    local dot = m.dots[c]
-                    local o = c - 2 -- -1, 0, 1
-                    dot:SetSize(size, size)
-                    dot:SetAlpha(Orbs.ManaMoteAlpha(c, a, tint, lv))
-                    dot:SetPoint("CENTER", f.bar, "CENTER", m.x + ox * o, m.y + oy * o)
-                end
+                Orbs.MoteDraw(m, f.bar, size, a, ox, oy, melt, wide, flat, strength, tint, lv)
                 i = i + 1
             end
         end

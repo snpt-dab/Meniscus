@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [921] = {
+        "Mana orb, with the class colour at Clear or Strong: a bright spot no longer stays a round dot of one colour until it fades. After a moment it spreads flat, its colour turns toward the mana's blue, and it weakens and stops sparkling, as if mixing in.",
+    },
     [920] = {
         "Looking at another player: the attribute tiles no longer show a question mark on each. They show what that player's gear and buffs add (\"+5\" in green, or a dim \"+0\"), and the tooltip says that is all the game tells.",
         "Level-up card: level 40 says mounts and the riding skill have opened, level 60 the fast riding skill.",

@@ -160,7 +160,8 @@ check('the motes are dressed when the colour or the level changes, not every fra
       and 'self.moteTint, self.moteLv = tint, lv' in UPDATE)
 check('every mote there is gets dressed, waiting ones too', 'for mi = 1, #self.allMotes do' in UPDATE and 'M.allMotes[#M.allMotes + 1] = m' in SRC)
 check('the dot drawn over the liquid lies under the added light', 'dots[c]:SetDrawLayer("ARTWORK", blend == "BLEND" and 4 or 5)' in UPDATE)
-check("a mote's dots take their strength and size from the level", 'dot:SetAlpha(Orbs.ManaMoteAlpha(c, a, tint, lv))' in UPDATE and 'local size = m.s * (1 + 0.25 * spark) * big' in UPDATE)
+check("a mote's dots take their strength and size from the level", 'dot:SetAlpha(Orbs.ManaMoteAlpha(c, a * strength, tint, lv))' in BLOCK and 'local size = m.s * (1 + 0.25 * spark) * big' in UPDATE
+      and UPDATE.count('Orbs.MoteDraw(m, f.bar, size, a, ox, oy, melt, wide, flat, strength, tint, lv)') == 1 and 'dot:SetSize' not in UPDATE and 'dot:SetAlpha' not in UPDATE)
 check('no table or function is made per frame for it', 'function(' not in UPDATE.split('local tint, lv = Orbs.ManaTint()')[1].split('local now = GetTime()')[0]
       and '{' not in UPDATE.split('local tint, lv = Orbs.ManaTint()')[1].split('local now = GetTime()')[0])
 
@@ -186,8 +187,8 @@ check('7h off: no colour, nothing brightened or enlarged', lua.eval('Orbs.ManaTi
       and lua.eval('(select(2, Orbs.ManaTint())).big') == 1)
 lua = game('PRIEST')
 LV = lambda k, f: lua.eval('Orbs.MANA_LEVEL.%s.%s' % (k, f))
-FIELDS = ('eddy', 'gain', 'wisp', 'flash', 'mote', 'core', 'glow', 'big')
-check('7i the numbers of "subtle"', [LV('subtle', f) for f in FIELDS] == [0.55, 1, 0.60, 0.35, 0.6, 0, 1, 1], [LV('subtle', f) for f in FIELDS])
+FIELDS = ('eddy', 'gain', 'wisp', 'flash', 'mote', 'core', 'glow', 'big', 'melt')
+check('7i the numbers of "subtle"', [LV('subtle', f) for f in FIELDS] == [0.55, 1, 0.60, 0.35, 0.6, 0, 1, 1, 0], [LV('subtle', f) for f in FIELDS])
 check('7j at "subtle" the level read each frame is that one', lua.eval('(select(2, Orbs.ManaTint())) == Orbs.MANA_LEVEL.subtle'))
 for f in ('eddy', 'gain', 'mote', 'core', 'glow', 'big'):
     check('7k %s: clear is over subtle, strong over clear or the same' % f, LV('subtle', f) < LV('clear', f) <= LV('strong', f), (LV('subtle', f), LV('clear', f), LV('strong', f)))
@@ -286,6 +287,101 @@ check('7Q off: no colour', lua.eval('Orbs.ManaTint() == nil'))
 lua.execute('Orbs.db.classMana = false')
 check('7R switched off in an older version: shown as Off', lua.eval('ROW.get()') == 'off')
 check('7S the search finds it by the levels\' names', 'subtle clear strong' in PANEL.split('["Class colour in the mana orb"] = ')[1].split('\n')[0])
+
+# 8. The melt (0.1.921): "i would like to have those bright spots have a kind of transition as if they are
+# flattening as they move and mixing in with the blue mana around them. the warlock purple dots look odd right now".
+def melt(lua, p, level='clear'):
+    return list(lua.eval('{ Orbs.MoteMelt(%s, Orbs.MANA_LEVEL.%s) }' % (p, level)).values())
+wl = game('WARLOCK', level='clear')
+ME = {k: wl.eval('Orbs.MELT.' + k) for k in ('from', 'wide', 'flat', 'mix', 'fade', 'steps')}
+BLUE = [wl.eval('Orbs.MANA_BLUE[%d]' % i) for i in (1, 2, 3)]
+check("8a the mana's blue is the one the liquid is drawn in", BLUE == [0.25, 0.50, 0.98] and '[0] = { 0.25, 0.50, 0.98 }, -- mana' in SRC)
+check('8b a young mote is a round point: nothing changed', all(melt(wl, p) == [0, 1, 1, 1] for p in (0, 0.1, ME['from'])))
+qs = [melt(wl, p / 100.0) for p in range(0, 101)]
+check('8c from then on it melts, never back, with no jump', all(b[0] >= a[0] for a, b in zip(qs, qs[1:])) and max(b[0] - a[0] for a, b in zip(qs, qs[1:])) < 0.03 and qs[100][0] == 1 and qs[30][0] > 0)
+check('8d melted it is flat: several times as wide as high, wider than it was and lower', abs(qs[100][1] - ME['wide']) < 1e-9 and abs(qs[100][2] - ME['flat']) < 1e-9 and ME['wide'] >= 2 and ME['flat'] <= 0.7 and 3 <= ME['wide'] / ME['flat'] <= 5
+      and all(b[1] >= a[1] and b[2] <= a[2] for a, b in zip(qs, qs[1:])))
+check('8e ... and weaker, but not gone before its time', abs(qs[100][3] - (1 - ME['fade'])) < 1e-9 and 0.3 <= qs[100][3] < 1 and all(b[3] <= a[3] for a, b in zip(qs, qs[1:])))
+check('8f halfway through the melt it is halfway (eased at both ends)', abs(melt(wl, (1 + ME['from']) / 2)[0] - 0.5) < 1e-9 and 0 < melt(wl, ME['from'] + 0.1 * (1 - ME['from']))[0] < 0.05 and 0.95 < melt(wl, 1 - 0.1 * (1 - ME['from']))[0] < 1)
+check('8g at "subtle" a mote does not melt; at "strong" as at "clear"', melt(wl, 0.9, 'subtle') == [0, 1, 1, 1] and melt(wl, 0.9, 'strong') == melt(wl, 0.9, 'clear'))
+check('8h no level, no life told, a life past its end: no error', list(wl.eval('{ Orbs.MoteMelt(0.9, nil) }').values()) == [0, 1, 1, 1] and list(wl.eval('{ Orbs.MoteMelt(nil, Orbs.MANA_LEVEL.clear) }').values()) == [0, 1, 1, 1]
+      and melt(wl, 1.5) == melt(wl, 1))
+check('8i the melt goes in steps: none for a point, all of them at the end', wl.eval('Orbs.MoteStep(0)') == 0 and wl.eval('Orbs.MoteStep(nil)') == 0 and wl.eval('Orbs.MoteStep(1)') == ME['steps'] and wl.eval('Orbs.MoteStep(0.5)') == ME['steps'] / 2)
+def col(lua, c, step):
+    return list(lua.eval('(function() local t, lv = Orbs.ManaTint() return { Orbs.MoteColor(%d, t, lv, %s) } end)()' % (c, step)).values())
+def far(c): return sum((x - y) ** 2 for x, y in zip(c, BLUE)) ** 0.5
+for cls in ('WARLOCK', 'PRIEST', 'DRUID', 'SHAMAN'):
+    g = game(cls, level='clear')
+    for c in (1, 2, 3):
+        own = mote(cls, 'clear', c)[1:]
+        steps = [col(g, c, s) for s in range(0, ME['steps'] + 1)]
+        check('8j %s dot %d: unmelted it is its own colour to the number' % (cls, c), steps[0] == own and col(g, c, 'nil') == own, steps[0])
+        check('8k %s dot %d: each step is nearer the mana\'s blue, the last %d parts in 100 of the way' % (cls, c, round(ME['mix'] * 100)),
+              all(far(b) <= far(a) + 1e-12 for a, b in zip(steps, steps[1:])) and all(abs(e - (o + (bl - o) * ME['mix'])) < 1e-9 for e, o, bl in zip(steps[-1], own, BLUE)), steps[-1])
+core = mote('WARLOCK', 'clear', 2)[1:]
+check('8l the warlock\'s middle dot: violet as a point, blue with a trace of violet when melted', core[0] > 0.45 and core[1] < 0.1 and core[2] == 1 and col(wl, 2, ME['steps'])[2] > 0.9 and BLUE[0] < col(wl, 2, ME['steps'])[0] < 0.35 and 0.4 < col(wl, 2, ME['steps'])[1] < BLUE[1], (core, col(wl, 2, ME['steps'])))
+plain = game('WARRIOR')
+check('8m no class colour: the prism\'s own at any step, and no melt asked for in the loop', all(col(plain, c, 12) == PRISM[c - 1] for c in (1, 2, 3))
+      and 'local melt, wide, flat, strength = Orbs.MoteMelt(p, tint and lv or nil)' in UPDATE and UPDATE.count('Orbs.MoteMelt(') == 1)
+check('8n a melting mote sparkles less and less', 'spark = spark * spark * (1 - melt)\n' in UPDATE and UPDATE.index('Orbs.MoteMelt(p,') < UPDATE.index('local size = m.s * (1 + 0.25 * spark) * big'))
+
+# the drawing itself, on dots that keep what they are told
+DOTS = """
+function dots()
+  local m = { dots = {}, x = 10, y = -4 }
+  for c = 1, 3 do
+    local d = { colours = 0 }
+    function d:SetSize(w, h) self.w, self.h = w, h end
+    function d:SetAlpha(a) self.a = a end
+    function d:SetVertexColor(r, g, b) self.r, self.g, self.b = r, g, b self.colours = self.colours + 1 end
+    function d:SetPoint(p, to, rp, x, y) self.x, self.y, self.to = x, y, to end
+    m.dots[c] = d
+  end
+  return m
+end
+function life(m, frames, lvname)   -- a whole life drawn, frame by frame; the widest, lowest and what a frame changed most
+  local t, lv = Orbs.ManaTint()
+  local jump = 0
+  for i = 0, frames do
+    local p = i / frames
+    local q, w, h, s = Orbs.MoteMelt(p, t and lv or nil)
+    local was = m.dots[2].w
+    Orbs.MoteDraw(m, "BAR", 3, 0.4, 1, 0.5, q, w, h, s, t, lv)
+    if was and math.abs(m.dots[2].w - was) > jump then jump = math.abs(m.dots[2].w - was) end
+  end
+  return jump
+end
+"""
+wl.execute(DOTS)
+wl.execute('M1 = dots() local t, lv = Orbs.ManaTint() Orbs.MoteDraw(M1, "BAR", 3, 0.4, 1, 0.5, 0, 1, 1, 1, t, lv)')
+D = lambda lua, name, c, k: lua.eval('%s.dots[%d].%s' % (name, c, k))
+check('8o a point: round, at its place, the outer dots a step to either side, each in its own colour', [D(wl, 'M1', c, 'w') for c in (1, 2, 3)] == [3, 3, 3] and [D(wl, 'M1', c, 'h') for c in (1, 2, 3)] == [3, 3, 3]
+      and [D(wl, 'M1', c, 'x') for c in (1, 2, 3)] == [9, 10, 11] and [D(wl, 'M1', c, 'y') for c in (1, 2, 3)] == [-4.5, -4, -3.5] and D(wl, 'M1', 2, 'to') == 'BAR'
+      and [[D(wl, 'M1', c, k) for k in 'rgb'] for c in (1, 2, 3)] == [mote('WARLOCK', 'clear', c)[1:] for c in (1, 2, 3)])
+check('8p ... as strong as before the melt was made', [D(wl, 'M1', c, 'a') for c in (1, 2, 3)] == [motea('WARLOCK', 'clear', c, 0.4) for c in (1, 2, 3)])
+wl.execute('local t, lv = Orbs.ManaTint() local q, w, h, s = Orbs.MoteMelt(1, lv) Orbs.MoteDraw(M1, "BAR", 3, 0.4, 1, 0.5, q, w, h, s, t, lv)')
+check('8q melted: every dot flat, the colours spread along it, weaker, in the melted colour', all(abs(D(wl, 'M1', c, 'w') - 3 * ME['wide']) < 1e-9 and abs(D(wl, 'M1', c, 'h') - 3 * ME['flat']) < 1e-9 for c in (1, 2, 3))
+      and abs(D(wl, 'M1', 3, 'x') - (10 + ME['wide'])) < 1e-9 and abs(D(wl, 'M1', 3, 'y') - (-4 + 0.5 * ME['flat'])) < 1e-9 and D(wl, 'M1', 2, 'x') == 10
+      and [D(wl, 'M1', c, 'a') for c in (1, 2, 3)] == [motea('WARLOCK', 'clear', c, 0.4 * (1 - ME['fade'])) for c in (1, 2, 3)]
+      and [[D(wl, 'M1', c, k) for k in 'rgb'] for c in (1, 2, 3)] == [col(wl, c, ME['steps']) for c in (1, 2, 3)])
+wl.execute('M2 = dots() JUMP = life(M2, 300)')
+check('8r a whole life of 300 frames: the colour is set once a step, not once a frame', [D(wl, 'M2', c, 'colours') for c in (1, 2, 3)] == [ME['steps'] + 1] * 3, [D(wl, 'M2', c, 'colours') for c in (1, 2, 3)])
+check('8s ... and no frame changes its width by more than a twentieth of a dot', wl.eval('JUMP') < 3 * 0.05, wl.eval('JUMP'))
+wl.execute('M2.step = nil N0 = M2.dots[1].colours local t, lv = Orbs.ManaTint() Orbs.MoteDraw(M2, "BAR", 3, 0.4, 1, 0.5, 0, 1, 1, 1, t, lv)')
+check('8t a mote born again (or dressed anew) is put back in its own colour at its first drawing', wl.eval('M2.dots[1].colours') == wl.eval('N0') + 1 and [D(wl, 'M2', 2, k) for k in 'rgb'] == core and wl.eval('M2.step') == 0)
+wl.execute('N0 = M2.dots[1].colours local t, lv = Orbs.ManaTint() for i = 1, 20 do Orbs.MoteDraw(M2, "BAR", 3, 0.4, 1, 0.5, 0, 1, 1, 1, t, lv) end')
+check('8u ... and not coloured again while it stays a point', wl.eval('M2.dots[1].colours') == wl.eval('N0'))
+check('8v a new life forgets the old one\'s step; so does a dressing', "m.step = nil -- (its dots may still wear the last life's melted colour)\n" in SRC and 'self.allMotes[mi].step = nil' in UPDATE
+      and UPDATE.index('self.allMotes[mi].step = nil') < UPDATE.index('Orbs.ManaMote(c, tint, lv)'))
+plain.execute(DOTS)
+plain.execute('M3 = dots() JUMP = life(M3, 100)')
+check('8w no class colour: a whole life round, the size it was, as strong as it was, the prism\'s colours', [D(plain, 'M3', c, 'w') for c in (1, 2, 3)] == [3, 3, 3] and [D(plain, 'M3', c, 'h') for c in (1, 2, 3)] == [3, 3, 3]
+      and plain.eval('JUMP') == 0 and [D(plain, 'M3', c, 'a') for c in (1, 2, 3)] == [0.4] * 3 and [[D(plain, 'M3', c, k) for k in 'rgb'] for c in (1, 2, 3)] == PRISM
+      and [D(plain, 'M3', c, 'colours') for c in (1, 2, 3)] == [1, 1, 1] and [D(plain, 'M3', c, 'x') for c in (1, 2, 3)] == [9, 10, 11])
+sub = game('WARLOCK', level='subtle')
+sub.execute(DOTS)
+sub.execute('M4 = dots() JUMP = life(M4, 100)')
+check('8x at "subtle": a whole life round and of one colour, as before', sub.eval('JUMP') == 0 and [D(sub, 'M4', c, 'h') for c in (1, 2, 3)] == [3, 3, 3] and [D(sub, 'M4', c, 'colours') for c in (1, 2, 3)] == [1, 1, 1])
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
