@@ -197,6 +197,11 @@ B.view = view
 -- Something was learned: whoever shows it redraws (soon, not now).
 local listeners = {}
 function B.OnChange(fn) listeners[#listeners + 1] = fn end
+-- (0.1.913, for the Arena's cards: a kill counted, and someone talked to.
+-- Kept on B: the file is near its limit of names.)
+B.killHeard, B.talkHeard = {}, {}
+function B.OnKill(fn) B.killHeard[#B.killHeard + 1] = fn end
+function B.OnTalk(fn) B.talkHeard[#B.talkHeard + 1] = fn end
 local function changed(id)
     if id then views[id] = nil else wipe(views) end
     for _, fn in ipairs(listeners) do pcall(fn, id) end
@@ -789,6 +794,7 @@ local function addKill(id, lvl, inFight, looted)
     wipe(repWait)
     if inFight then fightKills[#fightKills + 1] = { id = id, lvl = lvl } end
     changed(id)
+    for _, fn in ipairs(B.killHeard) do pcall(fn, id, lvl) end
 end
 local function markDead(guid)
     if nDead > 600 then wipe(seenDead); nDead = 0 end
@@ -2351,6 +2357,7 @@ function NPC.Talk(role, unit)
     end
     tally("kept: " .. role)
     if new then changed(id) end
+    for _, fn in ipairs(B.talkHeard) do pcall(fn, id, role) end
     return id
 end
 -- (The merchant window says its stock again: whole now, or changed.)

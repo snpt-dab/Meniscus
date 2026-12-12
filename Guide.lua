@@ -237,7 +237,7 @@ ns.GUIDE = {
           "The bestiary also keeps whoever you talk to: vendors, trainers, flight masters, innkeepers, quest givers. Choose Non-hostile beside its search box to list them. A page says where they stand: click the place to pin it on the map. A vendor's page lists what they sold; search a thing's name to find who sells it.",
           icon = "micro_store", cmd = "/men bestiary" },
         { "The Arena",
-          "A game on your bestiary. Three or four creatures you have met are dealt as trading cards, each with its payout. Click one, choose a bet in play tokens and press Fight. Odds come from hundreds of trial fights. Tokens are only for play; an empty purse is refilled. A shimmering border marks a rare or an elite.",
+          "A card game on your bestiary. Cards are rare finds from kills, talks and groups. Seat up to three, pick a boss and press Fight. Click a seated card to set its rules: what it does, and when. Winners gain xp and levels; a card that falls is gone for good. The odds are shown before you fight.",
           icon = "micro_skull", cmd = "/men arena" },
         { "How the bestiary learns",
           "Only from what happens to you: targeting, fighting, looting, and talking to someone. Inside a dungeon the game hides what a creature is, so a page there can stay bare until you have looted one." },

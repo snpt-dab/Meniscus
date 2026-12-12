@@ -1,0 +1,617 @@
+"""The Arena as a deck: cards, finds, rules, boss fights and the window, tried outside the game.
+
+Asked for 2026-12-12: cards as very rare drops from enemies, npcs and party
+members; a party-building deck whose cards have their own xp and die for
+good; a boss card to fight; rules that say what a card does and when.
+Arena.lua is loaded WHOLE against a stand-in: a book of creatures, a group,
+and frames that keep what they are told (words, shown or not, scripts) and
+let everything else pass.
+
+    PYTHONPATH=<folder with lupa> python dist/tests/arena_deck.py [addon folder] [-v]
+"""
+import io, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+from lupa import lua51 as L
+
+args = [a for a in sys.argv[1:] if a != '-v']
+VERBOSE = '-v' in sys.argv[1:]
+ADDON = args[0] if args else os.path.join(HERE, '..', '..')
+
+
+def read(name):
+    return io.open(os.path.join(ADDON, name), encoding='utf-8').read()
+
+
+SRC = read('Arena.lua')
+
+HEAD = r'''
+NOW, CLOCK, TIMERS, PRINTS, CHANGE, KILL, TALK, OPENED = 100, 5000, {}, {}, nil, nil, nil, false
+function GetTime() return NOW end
+function time() return CLOCK end
+C_Timer = { After = function(t, fn) TIMERS[#TIMERS + 1] = fn end }
+UISpecialFrames = {}
+RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, ROGUE = { r = 1, g = 0.96, b = 0.41 } }
+GROUP = nil -- { { n, c, l }, ... } while grouped
+function IsInGroup() return GROUP ~= nil end
+local function member(unit) local i = tonumber(unit:match("^party(%d)$")); return GROUP and i and GROUP[i] or nil end
+function UnitExists(unit) return member(unit) ~= nil end
+function UnitName(unit) local m = member(unit); if m then return m.n, "Realm" end end
+function UnitClass(unit) local m = member(unit); if m then return "Class", m.c end end
+function UnitLevel(unit) if unit == "player" then return 12 end local m = member(unit); return m and m.l or 0 end
+local NOOP = function() end
+local M = {}
+local WM = { __index = function(t, k)
+  local m = M[k]
+  if m then return m end
+  if type(k) == "string" and k:match("^%u") then return NOOP end
+end }
+function widget(kind, name, parent)
+  local w = setmetatable({ kind = kind, shown = true, scripts = {}, alpha = 1, enabled = true, parent = parent }, WM)
+  if name then _G[name] = w end
+  return w
+end
+function M:SetText(s) self.text = s end
+function M:GetText() return self.text end
+function M:Show() self.shown = true; if self.scripts.OnShow then self.scripts.OnShow(self) end end
+function M:Hide() local was = self.shown; self.shown = false; if was and self.scripts.OnHide then self.scripts.OnHide(self) end end
+function M:SetShown(on) if on then self.shown = true else self.shown = false end end
+function M:IsShown() return self.shown end
+function M:IsVisible() return self.shown end
+function M:SetScript(n, fn) self.scripts[n] = fn end
+function M:GetScript(n) return self.scripts[n] end
+function M:CreateFontString() return widget("FontString", nil, self) end
+function M:CreateTexture() return widget("Texture", nil, self) end
+function M:SetAlpha(a) self.alpha = a end
+function M:GetAlpha() return self.alpha end
+function M:SetWidth(w) self.w = w end
+function M:GetWidth() return self.w or 100 end
+function M:SetPoint(...) self.point = { ... } end
+function M:GetFrameLevel() return 1 end
+function M:GetStringWidth() return 50 end
+function M:SetEnabled(on) self.enabled = on and true or false end
+function M:IsEnabled() return self.enabled end
+function M:SetLabel(l) self.label = l end
+function M:GetModelFileID() return 1 end
+function M:SetTextColor(r, g, b) self.color = { r, g, b } end
+function M:SetAnimation(a) self.anim = a end
+function M:SetTexture(f) self.file = f end
+function M:SetCreature(id) self.asked = (self.asked or 0) + 1; self.creature = id end
+function CreateFrame(kind, name, parent) return widget(kind, name, parent) end
+UIParent = widget("Frame")
+GameTooltip = widget("GameTooltip")
+function M:AddLine(s) self.lines = self.lines or {}; self.lines[#self.lines + 1] = tostring(s) end
+function M:AddDoubleLine(a, b) self.lines = self.lines or {}; self.lines[#self.lines + 1] = tostring(a) .. " | " .. tostring(b) end
+
+ns = { commands = {}, SHELL_H = 92, CreateFrame = CreateFrame,
+  Theme = { text = { 0.9, 0.9, 0.9 }, textDim = { 0.6, 0.6, 0.6 }, border = { 0.2, 0.2, 0.2 }, accent = { 0.4, 0.7, 1 } } }
+function ns:NewModule(name) return { name = name } end
+function ns:Print(s) PRINTS[#PRINTS + 1] = s end
+function ns:SetFont() end
+function ns.RoundedRect() return function() end end
+function ns.TipAnchor() end
+function ns.ClassEmblem(token) return "emblem_" .. tostring(token), 1, 1, 1 end
+function ns:CreateShell(win) if SHELL_BROKEN then error("no shell") end return widget("Shell") end
+function ns:CreateFooter(win) return widget("Footer") end
+function ns.Pill(parent, label, onClick, opts) local b = widget("Pill", nil, parent); b.label, b.onClick = label, onClick; return b end
+function ns.Dropdown(parent, o) local b = widget("Dropdown", nil, parent); b.opts = o; return b end
+
+-- the book
+MinimalUIDB = { bestiary = {
+  [10] = { n = "Wolf", lo = 8, hi = 10, t = "Beast", f = "Wolf", ag = 1, hp = { [10] = 200 }, hit = { Melee = 20 } },
+  [11] = { n = "Kobold", lo = 9, hi = 9, t = "Humanoid", ag = 1, he = { [8] = 150 } },
+  [12] = { n = "Spider", hi = 11, t = "Beast", f = "Spider", ag = 1, hp = { [11] = 230 }, q = { { t = "hisses.", k = "emote" } }, dbt = { ["Weak Poison"] = "Poison" }, db = { ["Weak Poison"] = true } },
+  [13] = { n = "Thug", hi = 10, t = "Humanoid", ag = 1, cc = { ["Howl"] = "FEAR" }, hp = { [10] = 210 },
+           q = { { t = "You no take candle!" }, { t = "grunts.", k = "emote" } } },
+  [14] = { n = "Mage", hi = 10, t = "Humanoid", ag = 1, mana = true, hp = { [10] = 160 } },
+  [15] = { n = "Ghoul", hi = 12, t = "Undead", ag = 1, dbt = { ["Rot"] = "Disease" }, db = { ["Rot"] = true, ["Chill"] = true } },
+  [16] = { n = "Witch", hi = 11, t = "Humanoid", ag = 1, dbt = { ["Jinx"] = "Curse" }, uc = "MAGE" },
+  [17] = { n = "Ogre", hi = 12, t = "Giant", cl = "elite", ag = 1 },
+  [18] = { n = "Boar", hi = 9, t = "Beast", f = "Boar", ag = 0, hit = { Melee = 500, Gore = 3 } },
+  [19] = { n = "Rare Cat", hi = 10, t = "Beast", cl = "rare", ag = 1 },
+  [20] = { n = "Rat", hi = 1, t = "Critter", ag = 1 },
+  [21] = { n = "Grub", hi = 1, t = "Critter", ag = 1, hp = { [1] = 30 } },
+  [22] = { n = "Pup", hi = 2, t = "Beast", ag = 1 },
+  [30] = { n = "Vendor", hi = 20, np = true, ro = { vendor = true } },
+  [31] = { n = "Guard", hi = 30, ag = 2 },
+  [32] = { n = "Skull", hi = -1, ag = 1 },
+  [33] = { hi = 10 },
+  [34] = { n = "No Level", ag = 1 },
+  [35] = { n = "Hermit", np = true },
+  [-5] = { n = "Dungeon Thing", hi = 15, ag = 1 },
+} }
+ns.Bestiary = {
+  view = function(id) return MinimalUIDB.bestiary[id] end,
+  RankOf = function(r) return r.cl end,
+  ControlWord = function(k) return ({ STUN = "Stun", FEAR = "Fear" })[k] or k end,
+  Quotes = { Show = function(t) return t end },
+  OnChange = function(fn) CHANGE = fn end,
+  OnKill = function(fn) KILL = fn end,
+  OnTalk = function(fn) TALK = fn end,
+  Open = function() OPENED = true end,
+}
+-- helpers of the test
+function mk(name, hp, atk, keys, rules) return { name = name, hp = hp, atk = atk, keys = keys or {}, rules = rules or {}, id = 900 } end
+function dump(v, d)
+  if type(v) ~= "table" then return tostring(v) end
+  local ks = {}
+  for k in pairs(v) do ks[#ks + 1] = tostring(k) end
+  table.sort(ks)
+  local out = {}
+  for _, k in ipairs(ks) do
+    local x = v[k]; if x == nil then x = v[tonumber(k)] end
+    out[#out + 1] = k .. "=" .. dump(x, (d or 0) + 1)
+  end
+  return "{" .. table.concat(out, ",") .. "}"
+end
+function nth(i, ...) return (select(i, ...)) end
+function fixed(...) local list, i = { ... }, 0; return function() i = i + 1; return list[i] or list[#list] end end
+'''
+
+
+def fresh(before=''):
+    r = L.LuaRuntime(unpack_returned_tuples=True)
+    r.execute(HEAD)
+    r.execute(before)
+    r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
+    r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({})')
+    return r
+
+
+fails = []
+n = [0]
+
+
+def check(what, ok, extra=''):
+    n[0] += 1
+    if not ok:
+        fails.append(what)
+    if VERBOSE or not ok:
+        print(('ok   ' if ok else 'FAIL ') + what + ((' | got ' + str(extra)) if extra != '' and not ok else ''))
+
+
+rt = fresh()
+ev, ex = rt.eval, rt.execute
+
+# 1. Numbers that can be had again.
+ex('a, b = AR.Rng(42), AR.Rng(42); same, inside = true, true; for i = 1, 500 do local x, y = a(), b(); if x ~= y then same = false end; if x < 0 or x >= 1 then inside = false end end')
+check('1a the same seed gives the same numbers, all from 0 up to 1', ev('same') and ev('inside'))
+ex('low, near = 0, 0; for s = 1, 400 do local x, y = AR.Rng(s)(), AR.Rng(s + 1)(); if x < 0.5 then low = low + 1 end if math.abs(x - y) < 0.05 then near = near + 1 end end')
+check('1b seeds next to one another give first numbers far apart', 150 < ev('low') < 250 and ev('near') < 80, (ev('low'), ev('near')))
+
+# 2. Who a card is.
+ex('k = AR.BookScale()')
+check('2a a creature: health as the book has it, its hardest hit held near its level', ev('AR.Fighter(10, k).hp') == 200 and ev('AR.Fighter(10, k).atk') == 20 and ev('AR.Fighter(18, k).atk') == ev('math.floor(1.8 * AR.BaseHit(9) + 0.5)'))
+check('2b one you only talk to is nobody\'s enemy', ev('AR.Fighter(30, k)') is None and ev('AR.Fighter(31, k)') is None)
+ex('v = AR.Fighter(30, k, true); h = AR.Fighter(35, k, true, 7); h2 = AR.Fighter(35, k, true)')
+check('2c but can be a card: it mends, at its level, or the one handed in, or five', ev('v.lvl') == 20 and ev('v.keys.mend') and ev('v.folk') and ev('h.lvl') == 7 and ev('h2.lvl') == 5 and ev('h2.keys.mend'))
+check('2d a creature does not mend; an elite guards, a rare does not', not ev('AR.Fighter(10, k).keys.mend') and ev('AR.Fighter(17, k).keys.guard') and not ev('AR.Fighter(19, k).keys.guard') and not ev('AR.Fighter(10, k).keys.guard'))
+check('2e no name, no level, a skull: no fighter', ev('AR.Fighter(32, k)') is None and ev('AR.Fighter(33, k)') is None and ev('AR.Fighter(34, k)') is None and ev('AR.Fighter(999, k)') is None)
+ex('p = AR.Friend({ n = "Pal", c = "PRIEST", l = 10 }, k); q = AR.Friend({ n = "Odd", c = "TINKER", l = 10 }, k); r = AR.Friend({ n = "Rog", c = "ROGUE", l = 4 }, 1)')
+check('2f a player by class: a priest mends and casts, a rogue stuns and poisons, an unknown class strikes',
+      ev('p.keys.mend') and ev('p.keys.sorcery') and not ev('p.keys.guard') and ev('p.pc') and ev('r.keys.stun') and ev('r.keys.venom') and ev('next(q.keys)') is None)
+check('2g a player\'s numbers are from the level', ev('p.hp') == ev('math.floor(k * AR.BaseHealth(10) + 0.5)') and ev('p.atk') == ev('AR.BaseHit(10)') and ev('r.hp') == ev('AR.BaseHealth(4)'))
+check('2h a player with no name or no level is nobody', ev('AR.Friend({ c = "PRIEST", l = 10 }, k)') is None and ev('AR.Friend({ n = "X", c = "PRIEST", l = 0 }, k)') is None and ev('AR.Friend(nil, k)') is None)
+ex('c1 = { u = 1, id = 10, lv = 1 }; c5 = { u = 2, id = 10, lv = 5 }; c99 = { u = 3, id = 10, lv = 99 }; cx = { u = 4, id = 999 }; cp = { u = 5, pc = { n = "Pal", c = "PRIEST", l = 10 }, lv = 2 }')
+check('2i a card is its creature at the card\'s own level', ev('AR.OfCard(c1, k).hp') == 200 and ev('AR.OfCard(c5, k).hp') == 296 and ev('AR.OfCard(c5, k).atk') == 30 and ev('AR.OfCard(c5, k).clv') == 5)
+check('2j never over the highest level; a creature the book forgot is no fighter', ev('AR.OfCard(c99, k).hp') == ev('math.floor(200 * (1 + AR.GROW * 9) + 0.5)') and ev('AR.OfCard(cx, k)') is None and ev('AR.OfCard(nil, k)') is None)
+check('2k a player\'s card too, and a card knows itself', ev('AR.OfCard(cp, k).hp') == ev('math.floor(p.hp * (1 + AR.GROW) + 0.5)') and ev('AR.OfCard(cp, k).card == cp') and ev('AR.OfCard(cp, k).u') == 5)
+ex('lad = AR.Ladder(); okL, folkL = true, false; for i = 2, #lad do if lad[i - 1].hp * lad[i - 1].atk > lad[i].hp * lad[i].atk then okL = false end end; for i, f in ipairs(lad) do if f.rung ~= i then okL = false end if f.folk or f.id < 0 then folkL = true end end')
+check('2l the ladder: every creature that can fight, the weakest first, nobody you only talk to', ev('okL') and not ev('folkL') and ev('#lad') == 13, ev('#lad'))
+ex('w = AR.Fighter(10, k); b = AR.Boss(w)')
+check('2m a boss is its creature made stronger, the creature untouched', ev('b.hp') == ev('math.floor(200 * AR.BOSS.hp + 0.5)') and ev('b.atk') == ev('math.floor(20 * AR.BOSS.atk + 0.5)') and ev('b.boss') and ev('w.hp') == 200 and not ev('w.boss') and ev('b.name') == 'Wolf')
+
+# 3. Rules.
+ex('pf = AR.OfCard(cp, k); og = AR.OfCard({ u = 9, id = 17 }, k); wf = AR.OfCard(c1, k)')
+check('3a a card starts with a rule for each thing it can do', ev('dump(pf.rules)') == '{1={d=mend,w=any50},2={d=bolt,w=always}}' and ev('dump(og.rules)') == '{1={d=guard,w=ally25}}' and ev('#wf.rules') == 0, ev('dump(pf.rules)'))
+ex('many = mk("Many", 100, 10, { mend = true, guard = true, stun = true, sorcery = true, venom = true })')
+check('3b three at most, in the order of the list', ev('dump(AR.DefaultRules(many))') == '{1={d=mend,w=any50},2={d=guard,w=ally25},3={d=stun,w=always}}')
+check('3c what it has', ev('table.concat(AR.Abilities(many), ",")') == 'mend,guard,stun,bolt,venom' and ev('AR.Has(many, "strike")') and ev('AR.Has(many, "withdraw")') and not ev('AR.Has(many, "hex")') and not ev('AR.Has(many, "none")') and not ev('AR.Has(many, "nonsense")'))
+ex('own = { u = 7, id = 10, r = { { w = "me25", d = "withdraw" }, { w = "always", d = "mend" }, { w = "sometimes", d = "strike" } } }')
+check('3d its own rules: only what it can do and a when that is known, in order', ev('dump(AR.RulesOf(own, wf))') == '{1={d=withdraw,w=me25}}')
+ex('own2 = { u = 8, r = { { w = "always", d = "none" }, { w = "boss50", d = "bolt" }, { w = "any25", d = "mend" }, { w = "always", d = "strike" } } }')
+check('3e an empty slot is skipped, a fourth is not read', ev('dump(AR.RulesOf(own2, pf))') == '{1={d=bolt,w=boss50},2={d=mend,w=any25}}')
+check('3f the editor sees the starting rules of an untouched card', ev('nth(1, AR.Slot(cp, pf, 1))') == 'any50' and ev('nth(2, AR.Slot(cp, pf, 1))') == 'mend' and ev('nth(2, AR.Slot(cp, pf, 3))') == 'none' and ev('cp.r') is None)
+ex('AR.SetSlot(cp, pf, 3, "me25", "withdraw")')
+check('3g a slot changed by hand makes the rules the card\'s own, the others as they were', ev('dump(cp.r)') == '{1={d=mend,w=any50},2={d=bolt,w=always},3={d=withdraw,w=me25}}', ev('dump(cp.r)'))
+ex('AR.SetSlot(cp, pf, 1, nil, "guard"); AR.SetSlot(cp, pf, 2, "never", nil); AR.SetSlot(cp, pf, 7, "always", "strike"); AR.SetSlot(cp, pf, 2, nil, "none")')
+check('3h what it can\'t do, a when unknown and a slot it has not are refused; a slot can be emptied', ev('dump(cp.r)') == '{1={d=mend,w=any50},2={d=none,w=always},3={d=withdraw,w=me25}}', ev('dump(cp.r)'))
+check('3i and the card fights by them', ev('dump(AR.OfCard(cp, k).rules)') == '{1={d=mend,w=any50},2={d=withdraw,w=me25}}')
+ex('cp.r = nil')
+
+# 4. The fight.
+ex('''
+function tally(res, n)
+  local t = { acts = {}, mends = {}, last = {}, lowBeforeLeave = true, neg = false, afterDown = false, partyAims = true, down = {} }
+  local hp = {}
+  for _, e in ipairs(res.events) do
+    if e.hp and e.hp < 0 then t.neg = true end
+    if e.a and t.down[e.a] then t.afterDown = true end
+    if e.a and e.a <= n and (e.k == "hit" or e.k == "spell" or e.k == "miss") and e.t ~= n + 1 then t.partyAims = false end
+    if e.k == "down" then t.down[e.t] = true end
+    if e.hp and e.t then hp[e.t] = e.hp end
+    if e.k == "mend" then t.mends[e.a] = (t.mends[e.a] or 0) + 1 end
+    if e.k == "leave" then t.left = (t.left or 0) + 1; t.leftHp = hp[e.a] end
+  end
+  return t
+end
+strong = { mk("A", 400, 40), mk("B", 400, 40), mk("C", 400, 40) }
+weakB, hugeB = mk("Boss", 300, 10), mk("Boss", 60000, 900)
+''')
+ex('r1 = AR.Battle(strong, weakB, AR.Rng(3), true); r2 = AR.Battle(strong, hugeB, AR.Rng(3), true)')
+check('4a a strong party beats a weak boss: nobody falls, the boss\'s fall is the last thing told', ev('r1.won') and ev('r1.out') == 'win' and ev('next(r1.fell)') is None and ev('r1.events[#r1.events].k') == 'down' and ev('r1.events[#r1.events].t') == 4)
+check('4b a boss far too strong: everyone falls, a loss', not ev('r2.won') and ev('r2.out') == 'loss' and ev('r2.fell[1] and r2.fell[2] and r2.fell[3]') and ev('next(r2.left)') is None)
+ex('before = dump(strong) .. dump(weakB); AR.Battle(strong, weakB, AR.Rng(8), true); after = dump(strong) .. dump(weakB)')
+check('4c nothing handed in is written to', ev('before == after'))
+check('4d without the telling there are no events, and the outcome is the same', ev('AR.Battle(strong, weakB, AR.Rng(3)).events') is None and ev('AR.Battle(strong, weakB, AR.Rng(3)).rounds') == ev('r1.rounds'))
+ex('even = mk("Boss", 1500, 60, { stun = "Stun", venom = true, plague = true, hex = true, sorcery = true })')
+ex('neg, after, aims, skips, spells, ticks = false, false, true, 0, 0, 0; for s = 1, 80 do local res = AR.Battle(strong, even, AR.Rng(s), true); local t = tally(res, 3); if t.neg then neg = true end if t.afterDown then after = true end if not t.partyAims then aims = false end for _, e in ipairs(res.events) do if e.k == "skip" and e.a <= 3 then skips = skips + 1 end if e.k == "spell" and e.a == 4 then spells = spells + 1 end if e.k == "tick" and e.t <= 3 then ticks = ticks + 1 end end end')
+check('4e in eighty fights: health never under nothing, the fallen do nothing more, the party hits only the boss', not ev('neg') and not ev('after') and ev('aims'))
+check('4f a boss uses its own tricks by chance: turns lost, spells, poison', ev('skips') > 5 and ev('spells') > 20 and ev('ticks') > 20, (ev('skips'), ev('spells'), ev('ticks')))
+# withdraw
+ex('quit = { mk("A", 400, 40, {}, { { w = "always", d = "withdraw" } }), mk("B", 400, 40, {}, { { w = "always", d = "withdraw" } }) }; rq = AR.Battle(quit, even, AR.Rng(2), true)')
+check('4g told to withdraw always: both leave in the first round alive, and that is a loss', ev('rq.out') == 'loss' and ev('rq.rounds') == 1 and ev('rq.left[1] and rq.left[2]') and ev('next(rq.fell)') is None)
+ex('lows, leaves, both, hurtAll = 0, 0, 0, true; for s = 1, 120 do local pt = { mk("A", 400, 40, {}, { { w = "me25", d = "withdraw" } }), mk("B", 400, 40), mk("C", 400, 40) }; local res = AR.Battle(pt, even, AR.Rng(s), true); local t = tally(res, 3); if res.left[1] then leaves = leaves + 1; if not (t.leftHp and t.leftHp < 100) then hurtAll = false end if res.fell[1] then both = both + 1 end end end')
+check('4h told to withdraw when near death: it leaves only once under a quarter, and one that left did not fall', ev('leaves') > 10 and ev('hurtAll') and ev('both') == 0, (ev('leaves'), ev('hurtAll'), ev('both')))
+# mend
+ex('''
+okHeal, okLow, mendsN, over = true, true, 0, false
+for s = 1, 60 do
+  local pt = { mk("H", 400, 30, { mend = true }, { { w = "any50", d = "mend" } }), mk("B", 400, 40), mk("C", 400, 40) }
+  local res = AR.Battle(pt, even, AR.Rng(s), true)
+  local hp, own = { 400, 400, 400 }, 0
+  for _, e in ipairs(res.events) do
+    if e.k == "mend" then
+      mendsN = mendsN + 1; own = own + 1
+      local lowest = e.t
+      for i = 1, 3 do if hp[i] > 0 and hp[i] / 400 < hp[lowest] / 400 then lowest = i end end
+      if lowest ~= e.t then okLow = false end
+      if hp[e.t] >= 200 then
+        local any = false
+        for i = 1, 3 do if hp[i] > 0 and hp[i] < 200 then any = true end end
+        if not any then okHeal = false end
+      end
+      if e.hp > 400 or e.hp ~= hp[e.t] + e.heal or e.heal > 120 then over = true end
+      hp[e.t] = e.hp
+    elseif e.hp and e.t and e.t <= 3 then hp[e.t] = e.hp
+    elseif e.k == "down" and e.t <= 3 then hp[e.t] = 0 end
+  end
+  if own > math.ceil(res.rounds / 3) then over = true end
+end
+''')
+check('4i Mend: only when someone is under half, on the worst off, three tenths, never over full, once in three turns', ev('mendsN') > 30 and ev('okHeal') and ev('okLow') and not ev('over'), (ev('mendsN'), ev('okHeal'), ev('okLow'), ev('over')))
+ex('pm = { mk("H", 400, 30, { mend = true }, { { w = "always", d = "mend" } }) }; first = nil; for s = 1, 30 do local res = AR.Battle(pm, mk("Boss", 900, 1), AR.Rng(s), true); for _, e in ipairs(res.events) do if e.a == 2 and e.k == "hit" then break end if e.a == 1 then first = first or {}; first[e.k] = true break end end end')
+check('4j a rule that can\'t be done (nobody is hurt) falls through to a strike', ev('first.hit or first.miss') and not ev('first.mend'))
+ex('overFull, small = false, 0; for s = 1, 30 do local res = AR.Battle(pm, mk("Boss", 900, 1), AR.Rng(s), true); for _, e in ipairs(res.events) do if e.k == "mend" then if e.hp > 400 then overFull = true end if e.heal < 120 then small = small + 1 end end end end')
+check('4j2 a scratch mended is mended by what is missing, never over full', not ev('overFull') and ev('small') > 10, (ev('overFull'), ev('small')))
+ex('onDead, afterDown, downs = false, 0, 0; for s = 1, 40 do local pt = { mk("H", 4000, 30, { mend = true }, { { w = "always", d = "mend" } }), mk("B", 30, 30) }; local res = AR.Battle(pt, mk("Boss", 9000, 60), AR.Rng(s), true); local dead = false; for _, e in ipairs(res.events) do if e.k == "down" and e.t == 2 then dead = true; downs = downs + 1 elseif e.k == "mend" and dead then afterDown = afterDown + 1; if e.t == 2 then onDead = true end end end end')
+check('4j3 the fallen are never mended', ev('downs') > 20 and ev('afterDown') > 20 and not ev('onDead'), (ev('downs'), ev('afterDown'), ev('onDead')))
+# guard
+ex('''
+okAim, soft, hardSeen, guards, othersHit = true, true, false, 0, 0
+for s = 1, 60 do
+  local pt = { mk("G", 600, 30, { guard = true }, { { w = "always", d = "guard" } }), mk("B", 400, 40), mk("C", 400, 40) }
+  local bossG = mk("Boss", 1500, 60)
+  local cap = 60 * AR.PaceOf({ pt[1], pt[2], pt[3], bossG }) * (1 - AR.GUARD)
+  local res = AR.Battle(pt, bossG, AR.Rng(s), true)
+  local up, alive, seen = 0, true, false
+  for _, e in ipairs(res.events) do
+    if e.k == "guard" then up = 2; guards = guards + 1; seen = true
+    elseif e.k == "down" and e.t == 1 then alive = false
+    elseif e.a == 4 and (e.k == "hit" or e.k == "miss") then
+      if up > 0 and alive then
+        if e.t ~= 1 then okAim = false end
+        if e.k == "hit" and e.dmg > cap + 1e-6 then soft = false end
+        up = up - 1
+      else
+        if alive and seen and e.t ~= 1 then othersHit = othersHit + 1 end
+        if e.k == "hit" and e.dmg > cap + 1 then hardSeen = true end
+      end
+    end
+  end
+end
+''')
+check('4k Guard: the boss\'s next two blows land on the guard, two fifths softer; after them the others are hit again, as hard as ever', ev('guards') > 30 and ev('okAim') and ev('soft') and ev('hardSeen') and ev('othersHit') > 20, (ev('guards'), ev('okAim'), ev('soft'), ev('hardSeen')))
+# stun
+ex('''
+skipAfter, tooMany, stuns = true, false, 0
+for s = 1, 60 do
+  local st3 = { { w = "always", d = "stun" } }
+  local pt = { mk("A", 400, 20, { stun = true }, st3), mk("B", 400, 20, { stun = true }, st3), mk("C", 400, 20, { stun = true }, st3) }
+  local res = AR.Battle(pt, mk("Boss", 3000, 40), AR.Rng(s), true)
+  local owed, skips = false, 0
+  for _, e in ipairs(res.events) do
+    if e.k == "stun" and e.t == 4 then if owed then tooMany = true end owed = true; stuns = stuns + 1
+    elseif e.a == 4 then
+      if owed and e.k ~= "skip" then skipAfter = false end
+      if e.k == "skip" then skips = skips + 1 end
+      owed = false
+    end
+  end
+  if skips > res.rounds / 3 + 1 then tooMany = true end
+end
+''')
+check('4l Stun: the boss\'s next turn is lost; a boss just stunned can\'t be stunned again at once, however many try', ev('stuns') > 60 and ev('skipAfter') and not ev('tooMany'), (ev('stuns'), ev('skipAfter'), ev('tooMany')))
+# bolt, venom, bane
+ex('''
+missB, bolts, strikesBetween, doses, tk, tkBad = false, 0, true, 0, 0, false
+twoPlain = false
+for s = 1, 40 do
+  local pt = { mk("M", 400, 30, { sorcery = true }, { { w = "always", d = "bolt" } }), mk("V", 400, 30, { venom = true }, { { w = "always", d = "venom" } }) }
+  local res = AR.Battle(pt, mk("Boss", 4000, 30), AR.Rng(s), true)
+  local lastBolt = false
+  plainRun = 1
+  local left = 0
+  for _, e in ipairs(res.events) do
+    if e.a == 1 then
+      if e.k == "spell" then bolts = bolts + 1; if lastBolt then strikesBetween = false end lastBolt = true; plainRun = 0 elseif e.k == "hit" or e.k == "miss" then lastBolt = false; plainRun = (plainRun or 0) + 1; if plainRun > 1 then twoPlain = true end end
+    end
+    if e.k == "venom" and e.t == 3 then doses = doses + 1; if left > 0 then tkBad = true end left = 3 end
+    if e.k == "tick" and e.t == 3 then tk = tk + 1; left = left - 1; if left < 0 then tkBad = true end end
+  end
+end
+''')
+check('4m Bolt: a spell every other turn, never more and never a miss; Venom: three bites a dose, no dose over another', ev('bolts') > 40 and ev('strikesBetween') and not ev('twoPlain') and ev('doses') > 20 and ev('tk') > 40 and not ev('tkBad'), (ev('bolts'), ev('strikesBetween'), ev('doses'), ev('tk'), ev('tkBad')))
+ex('''
+function falls(rules, keys, bossKeys)
+  local pt = { mk("A", 400, 30, keys, rules), mk("B", 400, 30), mk("C", 400, 30) }
+  local c = AR.Forecast(pt, mk("Boss", 1500, 62, bossKeys), 11, 300)
+  return c.fall[1] + c.fall[2] + c.fall[3], c.win
+end
+plainF, plainW = falls({}, {})
+''')
+check('4n Plague and Hex each make the party safer than striking', ev('nth(1, falls({ { w = "always", d = "plague" } }, { plague = true }))') < ev('plainF') - 0.05 and ev('nth(1, falls({ { w = "always", d = "hex" } }, { hex = true }))') < ev('plainF') - 0.05, (ev('plainF'), ev('nth(1, falls({ { w = "always", d = "plague" } }, { plague = true }))'), ev('nth(1, falls({ { w = "always", d = "hex" } }, { hex = true }))')))
+check('4o Bane and Venom each win more often than striking', ev('nth(2, falls({ { w = "always", d = "bane" } }, { bane = true }))') > ev('plainW') and ev('nth(2, falls({ { w = "always", d = "venom" } }, { venom = true }))') > ev('plainW'), ev('plainW'))
+# rule order and conditions
+ex('pr = { mk("A", 400, 30, { sorcery = true }, { { w = "me25", d = "withdraw" }, { w = "always", d = "bolt" } }) }; firstK = {}; for s = 1, 20 do local res = AR.Battle(pr, mk("Boss", 900, 1), AR.Rng(s), true); for _, e in ipairs(res.events) do if e.a == 1 then firstK[e.k] = true break end end end')
+check('4p the first rule that holds is used: a rule that does not hold is passed over', ev('firstK.spell') and not ev('firstK.leave') and not ev('firstK.hit'))
+ex('pr2 = { mk("A", 400, 30, { sorcery = true }, { { w = "always", d = "withdraw" }, { w = "always", d = "bolt" } }) }; r5 = AR.Battle(pr2, mk("Boss", 900, 1), AR.Rng(1), true)')
+ex('spell5 = false; for _, e in ipairs(r5.events) do if e.k == "spell" then spell5 = true end end')
+check('4q and the first of two that hold wins', ev('r5.left[1]') and ev('r5.out') == 'loss' and ev('r5.rounds') == 1 and not ev('spell5'))
+ex('''
+function firstBolt(when, bossHp)
+  -- the round in which the caster first casts, with this rule
+  local pt = { mk("A", 400, 30, { sorcery = true }, { { w = when, d = "bolt" } }), mk("B", 400, 30) }
+  local res = AR.Battle(pt, mk("Boss", bossHp or 3000, 5), AR.Rng(4), true)
+  local hpB = bossHp or 3000
+  for _, e in ipairs(res.events) do
+    if e.t == 3 and e.hp then hpB = e.hp end
+    if e.a == 1 and e.k == "spell" then return hpB / (bossHp or 3000) end
+  end
+  return nil
+end
+''')
+check('4r "boss under half" holds only then, "boss over half" only before', ev('firstBolt("boss50")') is not None and ev('firstBolt("boss50")') < 0.5 and ev('firstBolt("bosshigh")') >= 0.5, (ev('firstBolt("boss50")'), ev('firstBolt("bosshigh")')))
+ex('''
+function whenSeen(when, n)
+  -- over many fights: the health shares of 1 (itself) and 2 (its ally) each time 1 guards
+  local selfMax, allyMax, seen = 0, 0, 0
+  for s = 1, 60 do
+    local pt = { mk("A", 400, 30, { guard = true }, { { w = when, d = "guard" } }), mk("B", 400, 30) }
+    local res = AR.Battle(pt, mk("Boss", 2500, 55), AR.Rng(s), true)
+    local hp = { 400, 400 }
+    for _, e in ipairs(res.events) do
+      if e.k == "guard" then
+        seen = seen + 1
+        if hp[1] / 400 > selfMax then selfMax = hp[1] / 400 end
+        if hp[2] / 400 > allyMax then allyMax = hp[2] / 400 end
+      elseif e.hp and e.t and e.t <= 2 then hp[e.t] = e.hp
+      elseif e.k == "down" and e.t <= 2 then hp[e.t] = 9e9 end
+    end
+  end
+  return seen, selfMax, allyMax
+end
+''')
+check('4s "itself under half" / "near death" look at the card alone', ev('nth(1, whenSeen("me50"))') > 10 and ev('nth(2, whenSeen("me50"))') < 0.5 and ev('nth(1, whenSeen("me25"))') > 3 and ev('nth(2, whenSeen("me25"))') < 0.25, (ev('nth(2, whenSeen("me50"))'), ev('nth(2, whenSeen("me25"))')))
+check('4t "an ally ..." looks at the others alone', ev('nth(1, whenSeen("ally50"))') > 10 and ev('nth(3, whenSeen("ally50"))') < 0.5 and ev('nth(3, whenSeen("ally25"))') < 0.25 and ev('nth(2, whenSeen("ally50"))') == 1.0, (ev('nth(3, whenSeen("ally50"))'), ev('nth(2, whenSeen("ally50"))')))
+ex('''
+function anySeen(when, line)
+  local ok, seen = true, 0
+  for s = 1, 60 do
+    local pt = { mk("A", 400, 30, { guard = true }, { { w = when, d = "guard" } }), mk("B", 400, 30) }
+    local res = AR.Battle(pt, mk("Boss", 2500, 55), AR.Rng(s), true)
+    local hp = { 400, 400 }
+    for _, e in ipairs(res.events) do
+      if e.k == "guard" then
+        seen = seen + 1
+        if not (hp[1] / 400 < line or hp[2] / 400 < line) then ok = false end
+      elseif e.hp and e.t and e.t <= 2 then hp[e.t] = e.hp
+      elseif e.k == "down" and e.t <= 2 then hp[e.t] = 9e9 end
+    end
+  end
+  return ok, seen
+end
+''')
+check('4u "anyone ..." looks at the whole party, the fallen left out', ev('nth(1, anySeen("any50", 0.5))') and ev('nth(2, anySeen("any50", 0.5))') > 20 and ev('nth(1, anySeen("any25", 0.25))') and ev('nth(2, anySeen("any25", 0.25))') > 5)
+ex('AR.ROUNDS = 2; rt2 = AR.Battle(strong, mk("Boss", 90000, 1), AR.Rng(1), true); AR.ROUNDS = 30')
+check('4v the last round over with the boss standing: time, no win, nobody lost by it', ev('rt2.out') == 'time' and not ev('rt2.won') and ev('rt2.events[#rt2.events].k') == 'time' and ev('rt2.rounds') == 2 and ev('next(rt2.fell)') is None)
+ex('weak, strongN = 0, 0; for s = 1, 40 do weak = weak + #AR.Battle({ mk("a", 40, 5), mk("b", 40, 5), mk("c", 40, 5) }, mk("B", 110, 6), AR.Rng(s), true).events; strongN = strongN + #AR.Battle({ mk("a", 4000, 50), mk("b", 4000, 50), mk("c", 4000, 50) }, mk("B", 11000, 60), AR.Rng(s), true).events end')
+check('4w a fight is about as long whatever the levels', 10 < ev('weak / 40') < 40 and abs(ev('weak') - ev('strongN')) < 0.3 * ev('weak'), (ev('weak / 40'), ev('strongN / 40')))
+check('4x the pace never softens a blow', ev('AR.PaceOf({ { hp = 5, atk = 100 } })') == 1 and ev('AR.PaceOf({ { hp = 5, atk = 0 } })') == 1 and abs(ev('AR.PaceOf({ { hp = 930, atk = 10 } })') - 20) < 1e-6)
+
+# 5. What to expect.
+ex('c1f = AR.Forecast(strong, even, 5); c2f = AR.Forecast(strong, even, 5); c3f = AR.Forecast(strong, hugeB, 5); c4f = AR.Forecast(strong, weakB, 5)')
+check('5a shares from nothing to one, the same for the same seed', 0 < ev('c1f.win') < 1 and ev('c1f.win == c2f.win') and all(0 <= ev('c1f.fall[%d]' % i) <= 1 for i in (1, 2, 3)) and ev('c1f.fall[1] == c2f.fall[1]'))
+check('5b a sure loss and a sure win', ev('c3f.win') == 0 and ev('c3f.fall[1]') == 1 and ev('c4f.win') == 1 and ev('c4f.fall[1]') == 0)
+ex('n200 = 0; local old = AR.Battle; AR.Battle = function(...) n200 = n200 + 1; return old(...) end; AR.Forecast(strong, even, 5); AR.Battle = old')
+check('5c from two hundred unseen fights', ev('n200') == 200)
+ex('sa, sda = AR.Signature({ pf }, b); sb, sdb = AR.Signature({ pf }, b); cp.r = { { w = "me25", d = "withdraw" } }; sc = AR.Signature({ AR.OfCard(cp, k) }, b); cp.r = nil; sd = AR.Signature({ pf }, AR.Boss(AR.Fighter(11, k)))')
+check('5d the same setup is the same word and seed; other rules or another boss are not', ev('sa == sb') and ev('sda == sdb') and ev('sa ~= sc') and ev('sa ~= sd') and ev('sda') >= 1)
+
+# 6. Xp and levels.
+check('6a a win is worth more the less likely it was', ev('AR.XpFor(1)') == 4 and ev('AR.XpFor(0)') == 40 and ev('AR.XpFor(0.5)') == 22 and ev('AR.XpFor(nil)') == 22 and ev('AR.XpFor(7)') == 4)
+ex('g = { lv = 1, xp = 0 }; r29 = AR.Gain(g, 29); l29, x29 = g.lv, g.xp; r1 = AR.Gain(g, 1); l30, x30 = g.lv, g.xp; rbig = AR.Gain(g, 60 + 90 + 5); lb, xb = g.lv, g.xp')
+check('6b a level takes thirty times the level; what is over is kept', ev('r29') == 0 and ev('l29') == 1 and ev('x29') == 29 and ev('r1') == 1 and ev('l30') == 2 and ev('x30') == 0 and ev('rbig') == 2 and ev('lb') == 4 and ev('xb') == 5)
+ex('g2 = { lv = 9, xp = 0 }; rr = AR.Gain(g2, 100000); g3 = {}; AR.Gain(g3, 5)')
+check('6c never over the highest level; a card with no numbers yet starts at one', ev('g2.lv') == 10 and ev('rr') == 1 and ev('g2.xp') == 0 and ev('g3.lv') == 1 and ev('g3.xp') == 5)
+
+# 7. The deck.
+ex('MinimalUIDB.arena = nil; a = AR.Bank()')
+check('7a an empty deck to begin with', ev('#a.deck') == 0 and ev('#a.party') == 0 and ev('a.fights') == 0 and ev('a.rolls') == 0 and ev('AR.Bank() == a'))
+ex('given = AR.Starter(a, AR.Pool())')
+check('7b the first time: the three weakest plain creatures, seated, not counted as finds', ev('given') == 3 and ev('#a.deck') == 3 and ev('#a.party') == 3 and ev('a.found') == 0 and ev('a.starter')
+      and sorted(ev('a.deck[%d].id' % i) for i in (1, 2, 3)) == [20, 21, 22] and ev('a.deck[1].n') in ('Rat', 'Grub', 'Pup') and ev('a.deck[1].lv') == 1)
+ex('again = AR.Starter(a, AR.Ladder()); a.deck = {}; a.party = {}; none = AR.Starter(a, AR.Ladder())')
+check('7c once only, even with the deck empty again', ev('again') == 0 and ev('none') == 0 and ev('#a.deck') == 0)
+ex('MinimalUIDB.arena = nil; a = AR.Bank(); r0 = AR.Starter(a, {}); r00 = a.starter; rr1 = AR.Starter(a, { AR.Fighter(17, k), AR.Fighter(19, k) })')
+check('7d nothing to give: nothing given, and it can still come later; a ranked creature is no starter', ev('r0') == 0 and not ev('r00') and ev('rr1') == 0 and ev('#a.deck') == 0)
+ex('x1 = AR.Add(a, { id = 10 }); x2 = AR.Add(a, { id = 10 }); x3 = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } }); x4 = AR.Add(a, { id = 12 }); x5 = AR.Add(a, { id = 30, l = 20 })')
+check('7e a find is a card of its own with a number of its own: two of one creature are two cards', ev('x1.u ~= x2.u') and ev('#a.deck') == 5 and ev('a.found') == 5 and ev('x1.n') == 'Wolf' and ev('x3.n') == 'Pal' and ev('x3.pc.c') == 'PRIEST' and ev('x1.xp') == 0 and ev('AR.Find(a, x4.u) == x4') and ev('AR.Find(a, 999)') is None)
+check('7f seats: in, in, in, a fourth is refused; out again', ev('AR.Seat(a, x1.u)') == 'in' and ev('AR.Seat(a, x2.u)') == 'in' and ev('AR.Seat(a, x3.u)') == 'in' and ev('AR.Seat(a, x4.u)') is None and ev('#a.party') == 3 and ev('AR.Seat(a, x2.u)') == 'out' and ev('#a.party') == 2)
+ex('x4.dead = true; d1 = AR.Seat(a, x4.u); d2 = AR.Seat(a, 999); x4.dead = nil')
+check('7g the fallen and the unknown are not seated', ev('d1') is None and ev('d2') is None and ev('#a.party') == 2)
+ex('AR.Seat(a, x4.u); cs, fs = AR.Party(a, k)')
+check('7h the party as cards and fighters, in their seats', ev('#cs') == 3 and ev('cs[1] == x1') and ev('fs[1].name') == 'Wolf' and ev('fs[2].name') == 'Pal' and ev('fs[3].name') == 'Spider' and ev('fs[2].card == x3'))
+ex('x3.dead = true; a.party[#a.party + 1] = 999; cs, fs = AR.Party(a, k)')
+check('7i who can\'t fight any more is unseated', ev('#cs') == 2 and ev('#a.party') == 2 and ev('a.party[1]') == ev('x1.u') and ev('a.party[2]') == ev('x4.u'))
+ex('x3.dead = nil; AR.Seat(a, x3.u); cs, fs = AR.Party(a, k); bossW = AR.Boss(AR.Fighter(11, k))')
+ex('res = { won = true, out = "win", fell = { [2] = true }, left = { [3] = true } }; xp, rose = AR.Settle(a, cs, bossW, res, 0.5)')
+check('7j a win settled: the standing gain xp and a win, the fallen is gone for good, the one that left gets nothing',
+      ev('xp') == 22 and ev('x1.xp') == 22 and ev('x1.w') == 1 and ev('x4.dead') and ev('x4.by') == 'Kobold' and ev('x3.xp') == 0 and not ev('x3.dead') and ev('x3.w') is None
+      and ev('a.fights') == 1 and ev('a.won') == 1 and ev('a.fallen') == 1 and ev('a.beaten[11]') == 1 and ev('rose[1]') == 0 and ev('rose[2]') is None)
+check('7k and the fallen is out of the party', ev('#a.party') == 2 and ev('a.party[1]') == ev('x1.u') and ev('a.party[2]') == ev('x3.u'))
+ex('cs, fs = AR.Party(a, k); res = { won = false, out = "loss", fell = { [1] = true }, left = {} }; xp2 = AR.Settle(a, cs, bossW, res, 0.2)')
+check('7l a loss: no xp for anyone, the fallen gone, the boss not beaten again', ev('xp2') == 0 and ev('x1.dead') and ev('x3.xp') == 0 and ev('a.fights') == 2 and ev('a.won') == 1 and ev('a.beaten[11]') == 1 and ev('a.fallen') == 2)
+ex('x3.xp = 25; cs, fs = AR.Party(a, k); res = { won = true, out = "win", fell = {}, left = {} }; xp3, rose3 = AR.Settle(a, cs, bossW, res, 0)')
+check('7m xp that fills the level raises it', ev('xp3') == 40 and ev('x3.lv') == 2 and ev('x3.xp') == 35 and ev('rose3[1]') == 1 and ev('a.beaten[11]') == 2)
+check('7n the deck as listed: the living first, then the fallen', ev('AR.DeckList(a)[1] == x2') and ev('AR.DeckList(a)[2] == x3') and ev('AR.DeckList(a)[3] == x5') and ev('AR.DeckList(a)[4] == x1') and ev('AR.DeckList(a)[5] == x4'))
+ex('lad = AR.Ladder(); a.boss = nil; a.beaten = {}; r1 = AR.RungOf(a, lad); a.beaten[lad[1].id] = 1; a.beaten[lad[2].id] = 1; r3 = AR.RungOf(a, lad); a.boss = lad[7].id; r7 = AR.RungOf(a, lad); a.boss = 424242; rback = AR.RungOf(a, lad); for _, f in ipairs(lad) do a.beaten[f.id] = 1 end; rall = AR.RungOf(a, lad)')
+check('7o the boss on the table: the one chosen, else the first not beaten, else the first', ev('r1') == 1 and ev('r3') == 3 and ev('r7') == 7 and ev('rback') == 3 and ev('rall') == 1 and ev('AR.RungOf(a, {})') is None)
+
+# 8. Finding cards.
+ex('MinimalUIDB.arena = nil; a = AR.Bank(); PRINTS = {}')
+ex('k1 = AR.KillRoll(10, fixed(0.5)); k2 = AR.KillRoll(10, fixed(1 / 60)); k3 = AR.KillRoll(10, fixed(1 / 60 - 0.001))')
+check('8a a kill is a chance of one in sixty', ev('k1') is None and ev('k2') is None and ev('k3.id') == 10 and ev('a.rolls') == 3 and ev('a.found') == 1 and ev('#a.deck') == 1 and ev('k3.lv') == 1)
+check('8b and a find is said', ev('#PRINTS') == 1 and 'Wolf' in ev('PRINTS[1]') and '/men arena' in ev('PRINTS[1]'))
+ex('e1 = AR.KillRoll(17, fixed(1 / 12)); e2 = AR.KillRoll(17, fixed(1 / 12 - 0.001)); e3 = AR.KillRoll(19, fixed(0.05))')
+check('8c of something ranked, one in twelve', ev('e1') is None and ev('e2.id') == 17 and ev('e3.id') == 19)
+ex('rolls = a.rolls; n1 = AR.KillRoll(30, fixed(0)); n2 = AR.KillRoll(-5, fixed(0)); n3 = AR.KillRoll(999, fixed(0)); n4 = AR.KillRoll(nil, fixed(0))')
+check('8d no card and no chance counted for what can\'t be a creature\'s card', ev('n1') is None and ev('n2') is None and ev('n3') is None and ev('n4') is None and ev('a.rolls == rolls'))
+ex('GROUP = { { n = "Friend One", c = "PRIEST", l = 14 }, { n = "Friend Two", c = "ROGUE", l = 15 } }')
+ex('g1 = AR.KillRoll(10, fixed(0, 0.1, 0.6)); g2 = AR.KillRoll(10, fixed(0, 0.1, 0.4)); g3 = AR.KillRoll(10, fixed(0, 0.25))')
+check('8e in a group, one card in four is a card of someone in it', ev('g1.pc.n') == 'Friend Two' and ev('g1.pc.c') == 'ROGUE' and ev('g1.pc.l') == 15 and ev('g1.n') == 'Friend Two' and ev('g1.id') is None and ev('g2.pc.n') == 'Friend One' and ev('g3.id') == 10 and ev('g3.pc') is None)
+ex('GROUP = { { n = "", c = "PRIEST", l = 14 }, { n = "Friend Two", c = "ROGUE", l = 0 } }; g4 = AR.KillRoll(10, fixed(0, 0.1, 0.6)); GROUP = {}; g5 = AR.KillRoll(10, fixed(0, 0.1, 0.6)); GROUP = nil; g6 = AR.KillRoll(10, fixed(0, 0.1, 0.6))')
+check('8f someone who can\'t be read, an empty group, no group: the creature\'s card', ev('g4.id') == 10 and ev('g5.id') == 10 and ev('g6.id') == 10)
+ex('rolls = a.rolls; t1 = AR.TalkRoll(30, fixed(0.5)); t2 = AR.TalkRoll(30, fixed(0)); mid = a.rolls; t3 = AR.TalkRoll(35, fixed(1 / 40 - 0.001)); t4 = AR.TalkRoll(35, fixed(0))')
+check('8g someone talked to: one chance a day each, one in forty', ev('t1') is None and ev('t2') is None and ev('mid == rolls + 1') and ev('t3.id') == 35 and ev('t4') is None and ev('a.rolls == rolls + 2'))
+check('8h such a card mends, at the level it was found at', ev('t3.l') == 12 and ev('AR.OfCard(t3, 1).keys.mend') and ev('AR.OfCard(t3, 1).lvl') == 12 and ev('t3.n') == 'Hermit')
+ex('CLOCK = CLOCK + 86400; t5 = AR.TalkRoll(30, fixed(0)); t6 = AR.TalkRoll(30, fixed(0)); n = 0; for _ in pairs(a.talked) do n = n + 1 end')
+check('8i the next day it is a chance again, and yesterday\'s are forgotten', ev('t5.id') == 30 and ev('t6') is None and ev('n') == 1)
+ex('t7 = AR.TalkRoll(10, fixed(0)); t8 = AR.TalkRoll(999, fixed(0))')
+check('8j a creature talked to can be a card too; nobody known, none', ev('t7.id') == 10 and ev('t8') is None)
+ex('MinimalUIDB.arena = nil; a = AR.Bank(); math.randomseed(7); for i = 1, 3000 do AR.KillRoll(10) end')
+check('8k by the game\'s own dice: about one in sixty', 25 <= ev('a.found') <= 85 and ev('a.rolls') == 3000, ev('a.found'))
+ex('MinimalUIDB.arena = nil; a = AR.Bank(); local old = math.random; math.random = function() return 0 end; KILL(12, 11); TALK(30, "vendor"); KILL(30); math.random = old')
+check('8l the bestiary\'s word of a kill or a talk is what rolls', ev('#a.deck') == 2 and ev('a.deck[1].id') == 12 and ev('a.deck[2].id') == 30 and ev('a.rolls') == 2)
+
+# 9. Words.
+ex('all = { mk("A", 1, 1), mk("B", 1, 1), mk("Boss", 1, 1) }')
+check('9a every step has words', all(ev('AR.Words({ k = "%s", a = 1, t = 2, dmg = 5, heal = 6, round = 1 }, all)' % kk) != '' for kk in ('hit', 'spell', 'miss', 'skip', 'tick', 'down', 'stun', 'venom', 'bane', 'plague', 'hex', 'mend', 'guard', 'leave', 'time')) and ev('AR.Words({ k = "nonsense" }, all)') == '')
+check('9b a card falls for good, the boss is beaten; a card mends itself', 'gone for good' in ev('AR.Words({ k = "down", t = 2 }, all)') and 'beaten' in ev('AR.Words({ k = "down", t = 3 }, all)') and 'itself' in ev('AR.Words({ k = "mend", a = 1, t = 1, heal = 3 }, all)') and 'mends B' in ev('AR.Words({ k = "mend", a = 1, t = 2, heal = 3 }, all)'))
+check('9c a card\'s rules as lines', 'when anyone is under half' in ev('AR.RuleLines(pf)[1]') and 'Mend' in ev('AR.RuleLines(pf)[1]') and 'never misses' in ev('AR.RuleLines(pf)[2]') and ev('#AR.RuleLines(wf)') == 0)
+check('9d a boss\'s own word for its stun; a line it says, never an emote', ev('AR.Tricks(AR.Fighter(13, k))[1][2]') == 'Fear' and ev('AR.Quote(13)') == 'You no take candle!' and ev('AR.Quote(10)') is None and ev('AR.Quote(12)') is None and ev('AR.Quote(nil)') is None)
+check('9e every ability and every when has its words', all(ev('AR.ABIL.%s.word ~= nil and AR.ABIL.%s.long ~= nil and AR.ABIL.%s.short ~= nil' % (d, d, d)) for d in ('strike', 'mend', 'guard', 'stun', 'bolt', 'venom', 'plague', 'hex', 'bane', 'withdraw')) and ev('#AR.WHENS') == 9 and all(ev('AR.WHEN[AR.WHENS[%d]][1] ~= nil and AR.WHEN[AR.WHENS[%d]][2] ~= nil' % (i, i)) for i in range(1, 10)))
+
+# 10. The window.
+rt = fresh()
+ev, ex = rt.eval, rt.execute
+ex('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank()')
+check('10a opened: the starter cards are given, said, seated and on the table; the boss in the fourth place', ev('win.shown') and ev('S.state') == 'ready' and ev('#a.deck') == 3 and ev('#S.party') == 3
+      and all(ev('C[%d].shown' % i) and ev('C[%d].f ~= nil' % i) for i in (1, 2, 3, 4)) and ev('C[4].f.boss') and ev('C[4].badge.text') == 'BOSS' and ev('C[1].badge.text') == 'Lv 1' and any('first 3 cards' in p for p in [ev('PRINTS[%d]' % i) for i in range(1, ev('#PRINTS') + 1)]))
+check('10b the first boss is the bottom of the ladder; its place is said', ev('S.rung') == 1 and ev('C[4].under.text') == 'Boss 1 of 13' and ev('C[4].f.id == AR.ladder[1].id') and ev('C[4].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
+check('10c what to expect is said, and each card\'s risk under it', '100 trial fights' in ev('win.line.text') and 'xp' in ev('win.line.text') and all('falls ' in ev('C[%d].under.text' % i) and 'Level 1' in ev('C[%d].under.text' % i) for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'))
+check('10d the deck as tiles: three, seated', all(ev('TL[%d].shown' % i) and ev('TL[%d].mark.text' % i) == 'Seated' for i in (1, 2, 3)) and not ev('TL[4].shown') and 'Lv 1' in ev('TL[1].sub.text') and ev('#TL') == 12)
+check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('RW[1].when.shown') and ev('win.weaker.shown') and ev('win.stronger.shown') and 'Click a card' in ev('win.rulesHint.text'))
+# models are asked once for the same card
+ex('asked = C[1].model.asked; AR:Refresh(); AR:Refresh()')
+check('10f a card shown again is not asked for its picture again', ev('C[1].model.asked == asked') and ev('asked') == 1)
+# toggling seats
+ex('TL[2].scripts.OnClick(TL[2])')
+check('10g a click on a seated tile takes it out: two cards, an empty seat', ev('#a.party') == 2 and ev('#S.party') == 2 and not ev('C[3].shown') and ev('C[3].f') is None and ev('TL[2].mark.text') == '' and ev('C[3].under.text') == '')
+ex('TL[2].scripts.OnClick(TL[2])')
+check('10h and a click on it again seats it, last', ev('#S.party') == 3 and ev('S.cards[3] == TL[2].card') and ev('C[3].shown'))
+ex('extra = AR.Add(a, { id = 13 }); AR:Refresh(); TL[4].scripts.OnClick(TL[4])')
+check('10i a full party takes no fourth, and says so', ev('#a.party') == 3 and ev('TL[4].shown') and ev('TL[4].card == extra') and 'full' in ev('win.line.text') and ev('TL[4].mark.text') == '')
+# rules
+ex('C[1].scripts.OnClick(C[1])')
+check('10j a click on a card of the party shows its rules', ev('S.sel') == 1 and ev('RW[1].when.shown') and ev('RW[3].act.shown') and ev('RW[1].when.opts.get()') == 'always' and ev('RW[1].act.opts.get()') == 'none' and ev('C[1].name.text') in ev('win.rulesLabel.text'))
+check('10k the choices: every when; and what this card can do, with Strike, Withdraw and Nothing', ev('#RW[1].when.opts.options()') == 9 and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'strike', 'withdraw'])
+ex('sig0 = S.sig; RW[1].when.opts.set("me25"); RW[1].act.opts.set("withdraw")')
+check('10l a rule set is the card\'s own, is on the card, and the forecast is worked out anew', ev('S.cards[1].r[1].w') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig ~= sig0') and ev('S.sel') == 1 and ev('RW[1].act.opts.get()') == 'withdraw')
+ex('C[4].scripts.OnClick(C[4]); s4 = S.sel; C[1].scripts.OnClick(C[1])')
+check('10m the boss has no rules to set; a second click puts the rules away', ev('s4') == 1 and ev('S.sel') is None and not ev('RW[1].when.shown'))
+# the ladder
+ex('win.stronger.onClick(); r2 = S.rung; b2 = C[4].f.id; win.weaker.onClick(); win.weaker.onClick(); r1 = S.rung; AR:Rung(500); rtop = S.rung; AR:Rung(-3); rm = S.rung')
+check('10n Stronger and Weaker step along the ladder and stop at its ends', ev('r2') == 2 and ev('b2 == AR.ladder[2].id') and ev('r1') == 1 and ev('rtop') == 13 and ev('rm') == 10 and ev('a.boss == AR.ladder[10].id') and ev('C[4].under.text') == 'Boss 10 of 13')
+ex('AR:Rung(-9); oldLad = AR.ladder; CHANGE(10); AR:Refresh()')
+check('10o something learned: the ladder is made anew, the boss stays the one chosen', ev('S.rung') == 1 and ev('AR.ladder ~= nil') and ev('AR.ladder ~= oldLad') and ev('C[4].f.id == a.boss'))
+# a fight
+ex('S.cards[1].r = nil; AR:Refresh(); fights = a.fights; win.go.onClick()')
+check('10p Fight: worked out and settled at once, then shown', ev('S.state') == 'fight' and ev('a.fights == fights + 1') and ev('S.result ~= nil') and ev('win.go.label') == 'Skip' and not ev('win.weaker.shown') and ev('S.step') == ev('AR.StepTime(#S.result.events)'))
+ex('TL[1].scripts.OnClick(TL[1]); TL[4].scripts.OnClick(TL[4]); C[1].scripts.OnClick(C[1]); AR:Rung(1)')
+check('10q nothing can be changed while it is shown', ev('#a.party') == ev('#S.party') - (ev('(S.result.fell[1] and 1 or 0) + (S.result.fell[2] and 1 or 0) + (S.result.fell[3] and 1 or 0)')) and ev('S.sel') is None and ev('S.rung') == 1)
+ex('steps = 0; while S.state == "fight" and steps < 3000 do AR.Tick(nil, 0.42); steps = steps + 1 end')
+check('10r shown step by step to the end', ev('S.state') == 'over' and ev('steps') == ev('#S.result.events + 1') and ev('win.go.label') == 'Continue')
+check('10s the weakest boss falls to three starter cards: said, with the xp', ev('S.result.won') and 'is beaten' in ev('win.line.text') and str(ev('S.xp')) + ' xp' in ev('win.line.text') and ev('C[4].under.text') == 'BEATEN' and ev('C[4].alpha') < 1 and ev('C[4].model.anim') == 1)
+check('10t each card left standing shows what it earned, and has it', all(ev('C[%d].under.text' % i) in ('+' + str(ev('S.xp')) + ' xp', 'LEVEL UP') and ev('S.cards[%d].xp' % i) == ev('S.xp') for i in (1, 2, 3) if not ev('S.result.fell[%d]' % i)) and ev('a.won') == 1 and ev('a.beaten[AR.ladder[1].id]') == 1)
+ex('okHp = true; for i = 1, 3 do local last = S.party[i].hp; for _, e in ipairs(S.result.events) do if e.t == i and e.hp then last = e.hp end end if not S.result.fell[i] and math.abs(C[i].hpFill.w - C[i].hpW * last / S.party[i].hp) > 0.01 then okHp = false end end')
+check('10t2 health on the cards is as the fight left it', ev('okHp'))
+ex('win.go.onClick()')
+check('10u Continue: back to the deck, the table as before, the boss marked beaten', ev('S.state') == 'ready' and ev('C[4].alpha') == 1 and 'beaten 1' in ev('C[4].under.text') and ev('win.go.label') == 'Fight!' and ev('C[1].under.text').startswith('Level 1'))
+# a fight lost: the fallen leave the deck's living
+ex('AR:Rung(500); odds = S.cast.win; win.go.onClick(); win.go.onClick()')
+check('10v against the top of the ladder the forecast is hopeless, and Skip shows the whole fight at once', ev('odds') == 0 and ev('S.state') == 'over' and ev('S.result.out') == 'loss' and all(ev('C[%d].under.text' % i) == 'FALLEN' and ev('C[%d].alpha' % i) < 1 for i in (1, 2, 3)) and 'Lost for good' in ev('win.line.text'))
+check('10w the fallen are gone for good: dead, unseated, counted, listed last and dim', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('S.cards[%d].dead' % i) for i in (1, 2, 3)) and ev('TL[1].card == extra') and ev('TL[2].mark.text') == 'Fallen' and ev('TL[2].alpha') < 1 and '3 fallen' in ev('win.deckLabel.text'))
+ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2])')
+check('10x and can\'t be seated again; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'Seat up to three' in ev('win.line.text') and ev('C[4].shown'))
+ex('f0 = a.fights; win.go.onClick()')
+check('10y Fight with an empty party does nothing', ev('S.state') == 'ready' and ev('a.fights == f0'))
+# a player's card on the table; closing mid-fight
+ex('pal = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }); AR:Refresh(); TL[2].scripts.OnClick(TL[2]); TL[1].scripts.OnClick(TL[1])')
+check('10z a player\'s card: the class\'s emblem for a picture, its rules on it', ev('S.party[1].pc') and ev('C[1].emblem.shown') and ev('C[1].emblem.file') == 'emblem_PRIEST' and not ev('C[1].model.shown') and 'Player' in ev('C[1].kind.text') and 'Mend' in ev('C[1].rules.text') and not ev('C[2].emblem.shown'))
+ex('C[1].scripts.OnClick(C[1])')
+check('10aa and its choices are what a priest can do', [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'mend', 'bolt', 'strike', 'withdraw'] and ev('RW[1].act.opts.get()') == 'mend' and ev('RW[1].when.opts.get()') == 'any50')
+ex('AR:Rung(-500); f1 = a.fights; win.go.onClick(); win:Hide()')
+check('10ab closed in a fight: it is over, settled once, and shown to its end on a table of two', ev('S.state') == 'over' and ev('a.fights == f1 + 1') and ev('#S.party') == 2 and ev('S.result.won') and ev('C[4].under.text') == 'BEATEN')
+ex('win:Show()')
+check('10ac opened again: the end of that fight still on the table until Continue', ev('S.state') == 'over' and ev('win.go.label') == 'Continue')
+ex('win.go.onClick(); CARDTIP = nil; GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); l1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[4].scripts.OnEnter(C[4]); l4 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; TL[3].scripts.OnEnter(TL[3]); l3 = table.concat(GameTooltip.lines or {}, "\\n")')
+check('10ad tooltips: a card\'s level and what it can do; a boss; a fallen tile', 'Card level' in ev('l1') and 'Mend' in ev('l1') and 'Click to set its rules' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Gone for good' in ev('l3') and 'Click to seat' not in ev('l3'))
+# paging
+ex('for i = 1, 14 do AR.Add(a, { id = 11 }) end; AR:Refresh()')
+check('10ae more cards than tiles: pages', ev('win.next.shown') and ev('win.prev.shown') and ev('win.pageText.text') == '1 / 2' and ev('TL[12].shown'))
+ex('win.next.onClick(); p2 = win.pageText.text; shown2 = 0; for _, t in ipairs(TL) do if t.shown then shown2 = shown2 + 1 end end; win.next.onClick(); p3 = win.pageText.text; win.prev.onClick(); win.prev.onClick(); p0 = win.pageText.text')
+check('10af and they stop at the ends', ev('p2') == '2 / 2' and ev('shown2') == ev('#a.deck') - 12 and ev('p3') == '2 / 2' and ev('p0') == '1 / 2')
+check('10ag the foot says how rare a find is', 'chances so far' in ev('win.finds.text') and str(ev('a.found')) + ' found' in ev('win.finds.text'))
+ex('before = #a.deck; local old = math.random; math.random = function() return 0 end; KILL(14); math.random = old')
+check('10ah a card found with the window up is in the deck at once', ev('#a.deck') == ev('before') + 1 and str(ev('#a.deck') - 3) in ev('win.deckLabel.text'))
+# a foil
+ex('AR:Rung(500); AR.Tick(nil, 0.1)')
+check('10ai the boss shimmers, a plain card does not', ev('C[4].foil') and not ev('C[2].foil'))
+ex('ns.commands.arena()')
+check('10aj the command again closes it', not ev('win.shown'))
+
+# 11. Too small a book, a broken shell, switched off.
+r2 = fresh('MinimalUIDB.bestiary = { [30] = MinimalUIDB.bestiary[30] }')
+r2.execute('ns.commands.arena()')
+check('11a nobody to fight: said, no cards, no Fight', r2.eval('MeniscusArena.shown') and r2.eval('MeniscusArena.empty.shown') and not r2.eval('AR.Cards[1].shown') and not r2.eval('AR.Cards[4].shown') and not r2.eval('MeniscusArena.go.shown') and r2.eval('#AR.Bank().deck') == 0)
+r3 = fresh('SHELL_BROKEN = true')
+r3.execute('ns.commands.arena()')
+check('11b a window that can\'t be made is on record and said, and the game goes on', r3.eval('MinimalUIDB.arenafail') is not None and 'could not be set up' in r3.eval('PRINTS[#PRINTS]'))
+r3.execute('SHELL_BROKEN = false; ns.commands.arena()')
+check('11c and is tried again at the next asking', r3.eval('AR.Cards[1] ~= nil') and r3.eval('MeniscusArena.shown'))
+r4 = fresh()
+r4.execute('AR.db = nil; ns.commands.arena()')
+check('11d switched off: said, nothing made', 'switched off' in r4.eval('PRINTS[#PRINTS]') and r4.eval('AR.Cards[1]') is None)
+r5 = fresh()
+r5.execute('MinimalUIDB.arena = { purse = 60, champs = { [10] = 2 }, fights = 4, won = 1 }; ns.commands.arena()')
+check('11e a record of the betting table is taken as it is', r5.eval('#AR.Bank().deck') == 3 and r5.eval('AR.Bank().fights') == 4 and r5.eval('AR.Bank().purse') == 60)
+
+# 12. Where it is reached from, and what feeds it.
+toc, best, panel, guide, winl = read('Meniscus.toc'), read('Bestiary.lua'), read('Panel.lua'), read('Guide.lua'), read('Windows.lua')
+check('12a the file is loaded after the bestiary', 'Bestiary.lua\nArena.lua\n' in toc)
+check('12b the bestiary says a kill and a talk', 'function B.OnKill(fn)' in best and 'function B.OnTalk(fn)' in best and 'for _, fn in ipairs(B.killHeard) do pcall(fn, id, lvl) end' in best and 'for _, fn in ipairs(B.talkHeard) do pcall(fn, id, role) end' in best)
+check('12c the pill on the bestiary, the docks, the help line, the guide', 'ns.Pill(w, "Arena"' in best and 'MeniscusArena = "center"' in winl and '/men arena' in panel and '"The Arena"' in guide)
+check('12d the guide and the help speak of the deck, not of bets', 'bet' not in panel[panel.index('/men arena'):panel.index('/men arena') + 200].lower() and 'token' not in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 500].lower() and 'gone for good' in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 500])
+
+print('%d checks, %d failed' % (n[0], len(fails)))
+sys.exit(1 if fails else 0)

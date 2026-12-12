@@ -20,6 +20,13 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [913] = {
+        "The Arena is now a deck game, a first draft. Cards are rare finds: from kills, from people you talk to, and from players you are grouped with. Seat up to three in a party, pick a boss from your bestiary and press Fight.",
+        "Every card has its own level and xp. A card that falls in a fight is gone for good, so your chance to win and each card's risk are shown before you fight.",
+        "Click a seated card to set its rules: what it does, and when (mend when someone is under half health, withdraw when near death, and so on).",
+        "You start with three weak cards. The betting table and its tokens are gone.",
+        "If you have not closed and restarted the game since 0.1.912, do so once: the Arena is a new file.",
+    },
     [912] = {
         "New: the Arena, a card game on your bestiary. Three or four creatures you have met are dealt as trading cards with their payouts; back one, bet play tokens and watch the fight. Open it with the Arena button on the bestiary, or /men arena.",
         "The Arena is a new file: close the game completely and start it again for it to appear (a /reload is not enough).",
