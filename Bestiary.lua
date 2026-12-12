@@ -3622,6 +3622,15 @@ function B.JournalTabs(w, here)
     bst.selected, qst.selected = here == "bestiary", here == "quests"
     bst:Repaint(); qst:Repaint()
     if w.shell and w.shell.Lift then w.shell:Lift(bst, qst) end
+    -- (0.1.912) The arena, a minigame on the book: its pill stands on the
+    -- bestiary only, left of the two tabs.
+    local AR = ns.Arena
+    if here == "bestiary" and AR and AR.db and AR.Open then
+        local ar = ns.Pill(w, "Arena", function() w:Hide(); pcall(AR.Open, AR) end, opts)
+        ar:SetPoint("RIGHT", qst, "LEFT", -6, 0)
+        if w.shell and w.shell.Lift then w.shell:Lift(ar) end
+        return ar
+    end
     return qst
 end
 
@@ -3650,7 +3659,9 @@ local function build()
     local tabs = Qm and Qm.db and Qm.Open and B.JournalTabs(win, "bestiary") or nil
     local box = CreateFrame("EditBox", nil, win)
     box:SetAutoFocus(false)
-    box:SetSize(250, 22)
+    -- (0.1.912: the Arena pill takes its width off the search box)
+    local narrow = tabs and ns.Arena and ns.Arena.db and ns.Arena.Open
+    box:SetSize(narrow and 190 or 250, 22)
     if tabs then box:SetPoint("RIGHT", tabs, "LEFT", -10, 0)
     else box:SetPoint("TOPRIGHT", win, "TOPRIGHT", -20, -((ns.SHELL_H or 92) - 32)) end
     box:SetTextInsets(10, 10, 0, 0)
@@ -3662,7 +3673,7 @@ local function build()
     ns:SetFont(hint, 11, "")
     hint:SetTextColor(unpack(T.textDim))
     hint:SetPoint("LEFT", 10, 0)
-    hint:SetText("Search: name, type, zone, level, attack...")
+    hint:SetText(narrow and "Search: name, zone, attack..." or "Search: name, type, zone, level, attack...")
     box:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     box:SetScript("OnTextChanged", function(self)

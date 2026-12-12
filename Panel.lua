@@ -1882,6 +1882,7 @@ ns.commands.help = function()
         "/men cure show [disease | poison | curse | magic]  a sample of the cure pill and a chip, for 12 seconds",
         "/men bestiary  what you have learned of the creatures you have met, and of whoever you have talked to",
         "/men bestiary export  set your records down for sharing (then Share Bestiary.bat)",
+        "/men arena  bet play tokens on fights between creatures from your bestiary, drawn as trading cards",
         "/men bestiary hp <number>  your target's full health, as its frame shows it (replaces the estimate)",
         "/men notes [all]  what changed in the last ten versions (all: every version with notes)",
         "/men taintscan  lists which of the game's bar values carry this addon's mark (for the 'action blocked' reports); /reload after",

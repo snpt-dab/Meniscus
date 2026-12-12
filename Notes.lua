@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [912] = {
+        "New: the Arena, a card game on your bestiary. Three or four creatures you have met are dealt as trading cards with their payouts; back one, bet play tokens and watch the fight. Open it with the Arena button on the bestiary, or /men arena.",
+        "The Arena is a new file: close the game completely and start it again for it to appear (a /reload is not enough).",
+        "The bestiary's search box is a little narrower, to make room for the Arena button.",
+    },
     [911] = {
         "An item's tooltip now says \"Can be crafted by\" and names which of your characters know a recipe for it, with their profession; for yourself, how many you could make from your bags.",
         "A character's recipes go on file when it opens its profession window. Open each profession once so the list is complete and exact.",

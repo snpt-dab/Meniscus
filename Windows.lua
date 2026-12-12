@@ -27,7 +27,7 @@ local MANAGED = {
     -- Blizzard windows we restyle in place.
     CollectionsJournal = "left", SocialUIFrame = "left", FriendsFrame = "left", CharacterFrame = "left",
     CommunitiesFrame = "left", LFGParentFrame = "left", PlayerSpellsFrame = "left",
-    WorldMapFrame = "center",
+    WorldMapFrame = "center", MeniscusArena = "center",
 }
 ns.ManagedWindows = MANAGED -- (the recorder reads which frames are windows)
 -- Pinned windows have one place and keep it: they are never moved to the
