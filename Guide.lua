@@ -12,7 +12,9 @@ local _, ns = ...
 -- are shown as one card of terms (title and one line each). A card:
 --   { "Title", "What it says", icon = "micro_x" (a file in Media, optional),
 --     cmd = "/men x" (a command to type, optional),
---     page = "bars" (the key of a settings page to offer, optional) }
+--     page = "bars" (the key of a settings page to offer, optional),
+--     feature = "arena" (a feature on the shelf, Core.lua `ns.FEATURES`:
+--       the card is left out while that feature is off; see the file's end) }
 -- Rules for the words: say what is on screen and what a click does, in a
 -- sentence or three; no code names; nothing that is not true of this
 -- version (a feature taken out or switched off by default for being broken
@@ -238,7 +240,7 @@ ns.GUIDE = {
           icon = "micro_store", cmd = "/men bestiary" },
         { "The Arena",
           "A card game on your bestiary. Cards are rare finds from kills, talks and groups. Seat up to three, pick a boss and press Fight. Click a seated card to set its rules: what it does, and when. Winners gain xp and levels; a card that falls is gone for good. The odds are shown before you fight.",
-          icon = "micro_skull", cmd = "/men arena" },
+          icon = "micro_skull", cmd = "/men arena", feature = "arena" },
         { "How the bestiary learns",
           "Only from what happens to you: targeting, fighting, looting, and talking to someone. Inside a dungeon the game hides what a creature is, so a page there can stay bare until you have looted one." },
     } },
@@ -299,3 +301,12 @@ ns.GUIDE = {
           cmd = "/men perf", page = "debug" },
     } },
 }
+
+-- A card of a feature that is on the shelf is taken out here, before the
+-- page is ever built.
+for _, topic in ipairs(ns.GUIDE) do
+    for i = #topic.cards, 1, -1 do
+        local f = topic.cards[i].feature
+        if f and not (ns.Feature and ns.Feature(f)) then table.remove(topic.cards, i) end
+    end
+end

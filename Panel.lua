@@ -801,7 +801,7 @@ local PAGES = {
             moduleSwitch("Mailbox", "Mail"),
             moduleSwitch("Inspect", "Inspect"),
             moduleSwitch("Bestiary", "Bestiary"),
-            { "Arena sounds", kind = "switch",
+            { "Arena sounds", kind = "switch", feature = "arena",
               note = "Fights, wins, losses and a card found make a sound",
               get = function() local m = ns.modules.Arena; return not (m and m.db and m.db.sounds == false) end,
               set = function()
@@ -1328,6 +1328,21 @@ end
 local GUIDE_BODY = { 0.80, 0.80, 0.84, 1 }
 local PAGE_TITLE = {}
 for _, pg in ipairs(PAGES) do PAGE_TITLE[pg.key] = pg.title end
+-- A setting of a feature that is on the shelf (`feature = "name"` on its
+-- row; Core.lua, `ns.FEATURES`) is not on its page, and so not found by
+-- the search either.
+function ns.ShelveSettings(pages, isOn)
+    for _, pg in ipairs(pages) do
+        for _, g in ipairs(pg.groups or {}) do
+            local items = g.items
+            for i = items and #items or 0, 1, -1 do
+                if type(items[i]) == "table" and items[i].feature and not isOn(items[i].feature) then table.remove(items, i) end
+            end
+        end
+    end
+end
+local function featureOn(name) return ns.Feature ~= nil and ns.Feature(name) end
+ns.ShelveSettings(PAGES, featureOn)
 
 -- What of a command goes in the chat box: up to the first thing the player
 -- has to fill in or choose ("/men bug <what went wrong>" gives "/men bug ",
@@ -1890,8 +1905,8 @@ ns.commands.help = function()
         "/men cure show [disease | poison | curse | magic]  a sample of the cure pill and a chip, for 12 seconds",
         "/men bestiary  what you have learned of the creatures you have met, and of whoever you have talked to",
         "/men bestiary export  set your records down for sharing (then Share Bestiary.bat)",
-        "/men arena  your deck of cards found in the world: build a party, set its rules, take on a boss",
-        "/men arena sounds  the Arena's sounds on or off",
+        { "arena", "/men arena  your deck of cards found in the world: build a party, set its rules, take on a boss" },
+        { "arena", "/men arena sounds  the Arena's sounds on or off" },
         "/men bestiary hp <number>  your target's full health, as its frame shows it (replaces the estimate)",
         "/men notes [all]  what changed in the last ten versions (all: every version with notes)",
         "/men taintscan  lists which of the game's bar values carry this addon's mark (for the 'action blocked' reports); /reload after",
@@ -1920,5 +1935,10 @@ ns.commands.help = function()
         "/men perf [report | reset | gc]  resource monitor",
         "/men prof blizz  switch between Meniscus and Blizzard professions windows",
     }
-    for _, l in ipairs(lines) do ns:Print(l) end
+    -- (a line given as { feature, words } is said only while that feature
+    -- is on: Core.lua, `ns.FEATURES`)
+    for _, l in ipairs(lines) do
+        if type(l) ~= "table" then ns:Print(l)
+        elseif featureOn(l[1]) then ns:Print(l[2]) end
+    end
 end

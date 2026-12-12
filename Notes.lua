@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [918] = {
+        "The Arena card game is put away for now: its button on the bestiary, its command, its sounds, its setting and its card finds are gone. The bestiary's search box has its old width back.",
+        "A deck you built is kept on file, untouched, in case the Arena comes back.",
+    },
     [917] = {
         "The Arena has sounds: a fight starting, blows, spells, misses, heals, guards, a card of yours falling, a win, a loss, a card levelling up, and a card found out in the world.",
         "They are the game's own sounds, picked by name and not yet heard by the one who picked them: say which are wrong. Skipping a fight plays only its ending.",
@@ -740,6 +744,19 @@ ns.NOTES_QUIET = {
     [729] = true,
     [735] = true,
 }
+-- Versions whose notes were ALL about one feature, by the feature's name
+-- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
+-- not shown: nobody reads of a thing that is not there. (A version that
+-- also changed something else does not belong here: reword its note.)
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917 } }
+for feature, list in pairs(ns.NOTES_OF) do
+    if not (ns.Feature and ns.Feature(feature)) then
+        for _, n in ipairs(list) do
+            ns.NOTES[n] = nil
+            ns.NOTES_QUIET[n] = true
+        end
+    end
+end
 
 local W, FOOTER_H, MAX_LIST = 480, 52, 380
 local TOP = (ns.SHELL_H or 92) + 14

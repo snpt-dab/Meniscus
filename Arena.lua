@@ -854,7 +854,7 @@ local function sndNote(what)
     end
     t[what] = (t[what] or 0) + 1
 end
-function AR.SoundOn() return not (AR.db and AR.db.sounds == false) end
+function AR.SoundOn() return AR.db ~= nil and AR.db.sounds ~= false end
 -- The sound of a moment: the number played, or nothing.
 function AR.Sound(key)
     local list = AR.SND[key]
@@ -1896,8 +1896,7 @@ function AR:Open()
     end
     if win:IsShown() then win:Hide() else win:Show() end
 end
-ns.commands = ns.commands or {}
-ns.commands.arena = function(rest)
+local function command(rest)
     if rest == "sounds" then
         if not AR.db then return ns:Print("The arena is switched off.") end
         AR.db.sounds = AR.db.sounds == false
@@ -1908,8 +1907,16 @@ ns.commands.arena = function(rest)
     AR:Open()
 end
 
+-- ON THE SHELF since 0.1.918 (Core.lua, `ns.FEATURES.arena`). While it is
+-- off nothing below runs: no `db` (so no pill on the bestiary, which asks
+-- for it, and `AR:Open` and `AR.Sound` do nothing), no command, no ear on
+-- kills and talks (so no card is ever found), no window. The deck in the
+-- saved file is left as it is.
 function AR:OnInit(db)
+    if not (ns.Feature and ns.Feature("arena")) then return end
     self.db = db
+    ns.commands = ns.commands or {}
+    ns.commands.arena = command
     local B = ns.Bestiary
     if not B then return end
     -- (something learned changes who stands where on the ladder and what a

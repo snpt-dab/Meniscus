@@ -100,9 +100,10 @@ GameTooltip = widget("GameTooltip")
 function M:AddLine(s) self.lines = self.lines or {}; self.lines[#self.lines + 1] = tostring(s) end
 function M:AddDoubleLine(a, b) self.lines = self.lines or {}; self.lines[#self.lines + 1] = tostring(a) .. " | " .. tostring(b) end
 
-ns = { commands = {}, SHELL_H = 92, CreateFrame = CreateFrame,
+ns = { commands = {}, SHELL_H = 92, CreateFrame = CreateFrame, FEATURES = { arena = true },
   Theme = { text = { 0.9, 0.9, 0.9 }, textDim = { 0.6, 0.6, 0.6 }, border = { 0.2, 0.2, 0.2 }, accent = { 0.4, 0.7, 1 } } }
 function ns:NewModule(name) return { name = name } end
+function ns.Feature(name) return ns.FEATURES[name] == true end
 function ns:Print(s) PRINTS[#PRINTS + 1] = s end
 function ns:SetFont() end
 function ns.RoundedRect() return function() end end
@@ -775,6 +776,55 @@ s6.execute('ns.commands.arena(); a = AR.Bank(); heard(); later() AR:Fight(); hea
            'local want = AR.SND_OF[e.k] and tostring(AR.SND[AR.SND_OF[e.k]][2]) or ""; if e.k == "down" then want = e.t == #S.all and "" or "17341" end; if h ~= want then okSteps = false; BAD = e.k .. ":" .. h end end end; hend = h')
 check('13ac a whole fight watched to its end: every step as it comes, then the outcome', s6.eval('okSteps') is True and s6.eval('kinds.hit') is True and s6.eval('S.state') == 'over', s6.eval('BAD'))
 check('13ad the setting, its search words and the help line', '"Arena sounds", kind = "switch"' in panel and '["Arena sounds"] = "' in panel and '/men arena sounds' in panel and 'm.db.sounds = m.db.sounds == false' in panel)
+
+# 14. On the shelf (0.1.918): "let's table the whole arena thing and feature flag it and disable for now".
+# Everything above ran with the flag ON (the stand-in's); this is the addon as it ships.
+core = read('Core.lua')
+check('14a the flag is in Core.lua, off, and asked through ns.Feature', core.count('ns.FEATURES = { arena = false }\n') == 1 and 'function ns.Feature(name) return ns.FEATURES[name] == true end' in core
+      and core.index('ns.FEATURES = {') < core.index('function ns:NewModule'))
+o = fresh('ns.FEATURES.arena = false')
+check('14b off: the module has no settings, there is no command', o.eval('AR.db') is None and o.eval('ns.commands.arena') is None)
+check('14c off: nothing listens for kills, talks or what the book learns, so no card is ever found', o.eval('KILL') is None and o.eval('TALK') is None and o.eval('CHANGE') is None and o.eval('AR.Found') is None)
+o.execute('MinimalUIDB.arena = { deck = { { u = 1, n = "Rat" } }, party = { 1 }, fights = 3 }; r = AR.Sound("start"); AR.Tell(nil); AR:Open(); p = PRINTS[#PRINTS]')
+check('14d off: no sound is asked of the game, and opening it by hand says it is off and builds nothing', o.eval('r') is None and o.eval('asked()') == '' and o.eval('AR.SoundOn()') is False and o.eval('p') == 'The arena is switched off.' and o.eval('MeniscusArena') is None)
+check('14e off: the deck on file is left as it was', o.eval('#MinimalUIDB.arena.deck') == 1 and o.eval('MinimalUIDB.arena.fights') == 3 and o.eval('MinimalUIDB.arena.party[1]') == 1)
+o2 = fresh('ns.Feature = nil')
+check('14f an addon with no flags at all: off', o2.eval('AR.db') is None and o2.eval('ns.commands.arena') is None and o2.eval('KILL') is None)
+o3 = fresh()
+check('14g on: settings, the command, the ears', o3.eval('AR.db') is not None and o3.eval('type(ns.commands.arena)') == 'function' and o3.eval('type(KILL)') == 'function' and o3.eval('type(TALK)') == 'function')
+check('14h the pill on the bestiary and the narrower search box ask for the module\'s settings', 'if here == "bestiary" and AR and AR.db and AR.Open then' in best and 'local narrow = tabs and ns.Arena and ns.Arena.db and ns.Arena.Open' in best)
+
+# the guide's card and the patch notes
+import re
+FLAG = re.search(r'ns\.FEATURES = \{[^\n]*\}\nfunction ns\.Feature\(name\)[^\n]*end\n', core).group(0)
+def book(name, on):
+    r = L.LuaRuntime(unpack_returned_tuples=True)
+    # (frames that take anything: Notes.lua makes one as it loads)
+    r.execute('ns = { commands = {} }; local any; any = setmetatable({}, { __index = function() return function() return any end end }); CreateFrame = function() return any end; ns.CreateFrame = CreateFrame')
+    if on is not None:
+        r.execute(FLAG)
+        r.execute('ns.FEATURES.arena = %s' % ('true' if on else 'false'))
+    r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', read(name))
+    return r
+real = L.LuaRuntime(unpack_returned_tuples=True)
+real.execute('ns = {}')
+real.execute(FLAG)
+check('14i the flag as shipped answers no; a feature never heard of: no', real.eval('ns.Feature("arena")') is False and real.eval('ns.Feature("nothing")') is False and real.eval('ns.Feature(nil)') is False)
+COUNT = 'local n, all = 0, 0; for _, tp in ipairs(ns.GUIDE) do for _, c in ipairs(tp.cards) do all = all + 1; if c[1] == "The Arena" or (c.cmd or ""):find("arena", 1, true) or c[2]:find("Arena", 1, true) then n = n + 1 end end end; return n, all'
+g0, g1, g2 = book('Guide.lua', False), book('Guide.lua', True), book('Guide.lua', None)
+n0, all0 = g0.execute(COUNT)
+n1, all1 = g1.execute(COUNT)
+n2, all2 = g2.execute(COUNT)
+check('14j the guide: off, no card speaks of the Arena; on, its card is back; nothing else is lost', n0 == 0 and n1 == 1 and all1 == all0 + 1 and n2 == 0 and all2 == all0, (n0, n1, all0, all1))
+check('14k every card of a shelved feature names a flag that Core.lua has', g1.eval('(function() for _, tp in ipairs(ns.GUIDE) do for _, c in ipairs(tp.cards) do if c.feature and ns.FEATURES[c.feature] == nil then return false end end end return true end)()') is True)
+SAID = 'local out = {}; for v, lines in pairs(ns.NOTES) do for _, l in ipairs(lines) do if l:find("Arena", 1, true) or l:find("arena", 1, true) then out[#out + 1] = v end end end; table.sort(out); return table.concat(out, ",")'
+t0, t1 = book('Notes.lua', False), book('Notes.lua', True)
+said0 = t0.execute(SAID)
+check('14l the notes: off, the versions that were all Arena are not shown and count as quiet; the map\'s note between them stays', all(t0.eval('ns.NOTES[%d]' % v) is None and t0.eval('ns.NOTES_QUIET[%d]' % v) is True for v in (912, 913, 915, 916, 917)) and t0.eval('ns.NOTES[914]') is not None)
+check('14m off, the only notes that speak of the Arena are those that say it was put away', set(said0.split(',')) == {'918'}, said0)
+check('14n on, they are all back and not quiet', all(t1.eval('ns.NOTES[%d]' % v) is not None and t1.eval('ns.NOTES_QUIET[%d]' % v) is None for v in (912, 913, 915, 916, 917)))
+check('14o the notes\' list of shelved versions names a flag that Core.lua has', t1.eval('(function() for f in pairs(ns.NOTES_OF) do if ns.FEATURES[f] == nil then return false end end return true end)()') is True)
+check('14p a game with no flags at all: the notes are hidden too', book('Notes.lua', None).eval('ns.NOTES[917]') is None)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

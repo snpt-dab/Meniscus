@@ -221,6 +221,22 @@ local function merge(dst, src)
     end
 end
 
+-- FEATURES ON THE SHELF: whole features kept in the code but switched off
+-- for everyone, by name. `true` here brings one back as it was (then
+-- /reload). A feature that is off shows NOWHERE: no window, no pill, no
+-- command, no help line, no setting, no guide card, no patch note, and
+-- nothing of it runs; what it saved stays in the saved file untouched.
+-- Each file asks `ns.Feature("name")`; a setting's row, a guide card and a
+-- help line say `feature = "name"` (Panel.lua, Guide.lua) and are left out,
+-- the versions whose notes were about it are listed in Notes.lua
+-- (`ns.NOTES_OF`).
+--   arena   the card game on the bestiary (Arena.lua; 0.1.912 to 0.1.917).
+--           Shelved 0.1.918, the player: "that was a fun diversion for a
+--           bit, let's table the whole arena thing and feature flag it and
+--           disable for now".
+ns.FEATURES = { arena = false }
+function ns.Feature(name) return ns.FEATURES[name] == true end
+
 -- Register a module. mod.OnInit(db) runs at PLAYER_LOGIN if enabled.
 function ns:NewModule(name, moduleDefaults)
     local mod = { name = name, defaults = moduleDefaults or {} }
