@@ -87,6 +87,106 @@ local function setValue(bar, v)
     bar:SetValue(v)
 end
 
+-- ── Where an orb takes a click ─────────────────────────────────────────
+-- Reported 2026-12-12: "it seems like there might be a bit of dead space in
+-- the hp orb for registering click cast, it SEEMS like it might be the
+-- small swathe of it above the console panel".
+-- READ: an orb's button took the mouse only in the square inscribed in its
+-- circle (a hit rect is a rectangle, and the orb's empty corners must not
+-- steal clicks from what stands beside it). That square is 64 parts in 100
+-- of the disc: the top, the bottom and both sides, up to 0.29 of the
+-- radius deep (18 on an orb of 120), took no click at all. The game's Click
+-- Casting runs in a unit button's own OnClick (`SecureUnitButton_OnClick`),
+-- so a click there did nothing.
+-- NOW the square stays the orb's own, and round it lie two rings of small
+-- unit buttons of the same unit (`f.rim`), each a rectangle with its outer
+-- corners ON the circle, so nothing outside the disc takes a click and 91
+-- parts in 100 of the disc do. Made with the orb (out of a fight), its
+-- children, so they go where it goes.
+Orbs.RIM = { 32, 16 } -- degrees off the middle line at which a ring's outer corners touch the circle
+Orbs.SQ = 0.7071      -- the square's half side, in radii
+function Orbs.ClickInset(size) return size * (1 - Orbs.SQ) / 2 end
+-- Every rectangle that takes the mouse on an orb of radius R, each
+-- { left, bottom, right, top } from the orb's middle: the square first.
+function Orbs.ClickRects(R)
+    local h = R * Orbs.SQ
+    local out = { { -h, -h, h, h } }
+    local prev = h
+    for i = 1, #Orbs.RIM do
+        local a = math.rad(Orbs.RIM[i])
+        local far, half = R * math.cos(a), R * math.sin(a)
+        out[#out + 1] = { prev, -half, far, half }   -- right
+        out[#out + 1] = { -far, -half, -prev, half } -- left
+        out[#out + 1] = { -half, prev, half, far }   -- top
+        out[#out + 1] = { -half, -far, half, -prev } -- bottom
+        prev = far
+    end
+    return out
+end
+-- Is the pointer on the orb where it takes a click (square or rim)?
+function Orbs.Over(f)
+    local hit = f.rimInset or 0
+    if f:IsMouseOver(-hit, hit, hit, -hit) then return true, false end
+    for i = 1, #(f.rim or {}) do
+        if f.rim[i]:IsMouseOver() then return true, true end
+    end
+    return false, false
+end
+-- The orb's own hover (the pet's orbs show a pill of figures) goes for the
+-- rim too. In which order the game says "left the square" and "entered a
+-- piece" is not known, so a piece says "entered" at once and a look one
+-- frame later settles it: on a piece, entered; off the orb, left; on the
+-- square, the orb's own word stands.
+local function rimSay(f, what)
+    local h = f:GetScript(what)
+    if h then pcall(h, f) end
+end
+function Orbs.RimLook(f)
+    local over, rim = Orbs.Over(f)
+    if rim then rimSay(f, "OnEnter") elseif not over then rimSay(f, "OnLeave") end
+end
+function Orbs.RimEnter(f)
+    rimSay(f, "OnEnter")
+    C_Timer.After(0, function() Orbs.RimLook(f) end)
+end
+function Orbs.RimLeave(f)
+    C_Timer.After(0, function() Orbs.RimLook(f) end)
+end
+-- The record: which part took a click (MinimalUIDB.orbclick, counts).
+function Orbs.Clicked(f, where)
+    local db = _G.MinimalUIDB
+    if type(db) ~= "table" then return end
+    if type(db.orbclick) ~= "table" then db.orbclick = {} end
+    local k = (f.rimName or "an orb") .. ": " .. where
+    db.orbclick[k] = (db.orbclick[k] or 0) + 1
+end
+function Orbs.Rim(f, size, edge)
+    if f.rim then return f.rim end
+    local rects = Orbs.ClickRects(size / 2)
+    local unit = f.unit or "player"
+    local rim = {}
+    for i = 2, #rects do
+        local q = rects[i]
+        local b = CreateFrame("Button", nil, f, "SecureUnitButtonTemplate")
+        b:SetSize(q[3] - q[1], q[4] - q[2])
+        b:SetPoint("BOTTOMLEFT", f, "CENTER", q[1], q[2])
+        b:SetAttribute("unit", unit)
+        b:SetAttribute("*type1", "target")
+        b:SetAttribute("*type2", "togglemenu")
+        b:RegisterForClicks(edge) -- (the orb's one edge: a unit button acts on every edge it hears)
+        b.unit = unit
+        ns.MakePingable(b, unit)
+        b:SetScript("OnEnter", function() Orbs.RimEnter(f) end)
+        b:SetScript("OnLeave", function() Orbs.RimLeave(f) end)
+        b:SetScript("PostClick", function() Orbs.Clicked(f, "the rim") end)
+        rim[#rim + 1] = b
+    end
+    f:HookScript("PostClick", function() Orbs.Clicked(f, "the middle") end)
+    f.rim, f.rimInset = rim, Orbs.ClickInset(size)
+    return rim
+end
+-- ── end of where an orb takes a click ──────────────────────────────────
+
 local function createOrb(name, size)
     local f = CreateFrame("Button", name, UIParent, "SecureUnitButtonTemplate")
     f:SetSize(size, size)
@@ -100,15 +200,21 @@ local function createOrb(name, size)
         local ok, v = pcall(GetCVarBool, "ActionButtonUseKeyDown")
         if ok and v == false then onPress = false end
     end
-    f:RegisterForClicks(onPress and "AnyDown" or "AnyUp")
+    local edge = onPress and "AnyDown" or "AnyUp"
+    f:RegisterForClicks(edge)
     -- Pings: an orb is your own unit frame, and takes a ping as one.
     -- (The pet's orbs are the pet's: a ping on one points at the pet.)
     f.unit = f.unit or ((type(name) == "string" and name:find("Pet")) and "pet" or "player")
     ns.MakePingable(f, f.unit)
     -- Clickable area = the square inscribed in the circle, so the orb's empty
-    -- corners never steal clicks from neighbouring buttons.
-    local hit = size * (1 - 0.7071) / 2
+    -- corners never steal clicks from neighbouring buttons; the rest of the
+    -- disc is the rim's ("Where an orb takes a click", above). An orb whose
+    -- rim can't be made is the square alone, as before 0.1.922.
+    local hit = Orbs.ClickInset(size)
     f:SetHitRectInsets(hit, hit, hit, hit)
+    f.rimName = type(name) == "string" and name:gsub("^MinimalUI_", "") or "an orb"
+    local made, why = pcall(Orbs.Rim, f, size, edge)
+    if not made and type(_G.MinimalUIDB) == "table" then _G.MinimalUIDB.orbrimfail = tostring(why) end
     f:SetClampedToScreen(true)
 
     -- Pill language: hairline neutral ring -> dark track -> inset liquid.

@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [922] = {
+        "The orbs take a click over nearly the whole disc. Before, only a square in the middle did: the top, bottom and sides of the circle took no click, seen as Click Casting doing nothing near the health orb's top. The pet's orbs too.",
+    },
     [921] = {
         "Mana orb, with the class colour at Clear or Strong: a bright spot no longer stays a round dot of one colour until it fades. After a moment it spreads flat, its colour turns toward the mana's blue, and it weakens and stops sparkling, as if mixing in.",
     },
