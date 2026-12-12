@@ -76,6 +76,7 @@ function widget(parent)
   function w:SetPoint(p, rel, rp, x, y) self.pt = self.pt or { p, rel, rp, x, y } end
   function w:RegisterEvent(e) self.events = self.events or {} self.events[e] = true end
   function w:RegisterUnitEvent(e) self.events = self.events or {} self.events[e] = true end
+  function w:EnableMouse(on) self.mouse = on end
   return setmetatable(w, { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return noop end end })
 end
 function CreateFrame(kind, name, parent) local w = widget(parent) FRAMES[#FRAMES + 1] = w return w end
@@ -244,13 +245,46 @@ function rowMarks()
   return table.concat(o, "|")
 end
 function dots() local c = 0 for _, f in ipairs(FRAMES) do if f.parent == LAYER and f.shown and f.tex then c = c + 1 end end return c end
-function dotSays(i) local k = 0 for _, f in ipairs(FRAMES) do if f.parent == LAYER and f.shown and f.tex then k = k + 1 if k == i then
-  SAID = {}
-  GameTooltip.SetText = function(_, t) SAID[#SAID + 1] = t end
-  GameTooltip.AddLine = function(_, t) SAID[#SAID + 1] = t end
-  f.scripts.OnEnter(f)
-  return tostring(f.tex.tex) .. "|" .. table.concat(SAID, "|")
-end end end end
+-- The mouse on the map (0.1.914): what the game says it is on (FOCUS: the
+-- bare canvas), where the cursor is in parts of the canvas (CUR), and a
+-- tooltip that keeps its owner, its words and whether it is up.
+FOCUS, OVER, CUR, SCALE = true, true, nil, 1
+function host:IsMouseMotionFocus() return FOCUS end
+function host:IsMouseOver() return OVER end
+function canvas:GetScale() return SCALE end
+function WorldMapFrame:GetNormalizedCursorPosition() if CUR then return CUR[1], CUR[2] end end
+TIP = { up = false, hides = 0, shows = 0 }
+SAID = {}
+function GameTooltip:SetOwner(o) TIP.owner = o TIP.up = false SAID = {} end
+function GameTooltip:IsOwned(o) return TIP.owner == o end
+function GameTooltip:SetText(t) SAID[#SAID + 1] = t end
+function GameTooltip:AddLine(t) SAID[#SAID + 1] = t end
+function GameTooltip:Show() TIP.up = true TIP.shows = TIP.shows + 1 end
+function GameTooltip:Hide() TIP.up = false TIP.owner = nil TIP.hides = TIP.hides + 1 end
+function tipSays() return TIP.up and table.concat(SAID, "|") or "" end
+function dot(i) local k = 0 for _, f in ipairs(FRAMES) do if f.parent == LAYER and f.shown and f.tex then k = k + 1 if k == i then return f end end end end
+-- (the cursor put dx, dy canvas units off a mark's middle, then a look)
+function mouseAt(i, dx, dy)
+  local f = dot(i)
+  CUR = { f.px + (dx or 0) / canvas.w, f.py + (dy or 0) / canvas.h }
+  tick()
+  return tipSays()
+end
+function mouseOff() CUR = { 0.999, 0.999 } tick() return tipSays() end
+function dotSays(i)
+  local f = dot(i)
+  local said = mouseAt(i)
+  mouseOff()
+  return tostring(f.tex.tex) .. "|" .. said
+end
+-- (does anything among the marks take the mouse, or listen for it)
+function mouseTakers()
+  local c = 0
+  for _, f in ipairs(FRAMES) do
+    if f.parent == LAYER and f.tex and (f.mouse ~= false or f.scripts.OnEnter or f.scripts.OnLeave or f.scripts.OnMouseUp or f.scripts.OnMouseDown) then c = c + 1 end
+  end
+  return c
+end
 '''
 
 ELWYNN = '{ "herb", "Peacebloom", 9, "herb", "Silverleaf", 9, "herb", "Earthroot", 9, "herb", "Mageroyal", 1, "herb", "Wilted Peacebloom", 3, "herb", "Stunted Silverleaf", 2 }'
@@ -623,6 +657,78 @@ check('fourteen kept: the record holds the last twelve', lua.eval('#MinimalUIDB.
 lua = game()
 lua.execute('for i = 1, 15 do NOW = NOW + 60 SPELLS[5] = "Spell " .. i cast(5, "x") loot({ OBJ }) end local c = 0 for _ in pairs(MinimalUIDB.treasure.after) do c = c + 1 end AFTER = c')
 check('the casts on record are a dozen names at most', lua.eval('AFTER') == 12, lua.eval('AFTER'))
+
+# ── the mouse on the map (0.1.914) ─────────────────────────────────────────
+# Reported: "i need to be able to click through the gathering node icons on
+# the map, it's very difficult to find empty space to zoom in to a zone".
+# A mark takes no mouse; what it says is found from where the cursor is.
+# Three marks on a canvas of 1000 by 700: a herb at (300, 140), a vein 12 to
+# its right, a chest at (700, 420); each 20 across.
+TRIO = 'DB.nodes[0] = { { 200, 300, "herb", "Peacebloom" }, { 200, 312, "ore", "Tin Vein" }, { 600, 700, "treasure", "Solid Chest" } }'
+HERB, VEIN, CHEST = 'Peacebloom|You gathered here before.', 'Tin Vein|You gathered here before.', 'Solid Chest|You opened one here before.'
+NOTE = 'MinimalUIDB.nodetip and MinimalUIDB.nodetip["%s"]'
+lua = world(data='{ }', pre=TRIO)
+check('M1 three marks, and not one takes the mouse or listens for it', lua.eval('dots()') == 3 and lua.eval('mouseTakers()') == 0, (lua.eval('dots()'), lua.eval('mouseTakers()')))
+check('M2 the cursor on a mark\'s middle: its tooltip, owned by that mark', lua.eval('mouseAt(3)') == CHEST and lua.eval('TIP.owner == dot(3)'), lua.eval('tipSays()'))
+check('M3 still up at the next looks, and not written anew each time', lua.eval('mouseAt(3)') == CHEST and lua.eval('mouseAt(3)') == CHEST and lua.eval('TIP.shows') == 1, lua.eval('TIP.shows'))
+check('M4 nine to the side is on it, eleven is off it', lua.eval('mouseAt(3, 9, 0)') == CHEST and lua.eval('mouseAt(3, 11, 0)') == '' and lua.eval('mouseAt(3, -9, 0)') == CHEST and lua.eval('mouseAt(3, -11, 0)') == '')
+check('M5 the same up and down (the canvas is not square)', lua.eval('mouseAt(3, 0, 9)') == CHEST and lua.eval('mouseAt(3, 0, 11)') == '' and lua.eval('mouseAt(3, 0, -9)') == CHEST and lua.eval('mouseAt(3, 0, -11)') == '')
+check('M6 a mark is round: eight across and eight down is off it', lua.eval('mouseAt(3, 8, 8)') == '' and lua.eval('mouseAt(3, 6, 6)') == CHEST)
+check('M7 two marks under the cursor: the nearer one speaks', lua.eval('mouseAt(1, 5, 0)') == HERB and lua.eval('mouseAt(1, 7, 0)') == VEIN and lua.eval('TIP.owner == dot(2)'), lua.eval('tipSays()'))
+lua.execute('mouseAt(3) H0 = TIP.hides mouseOff()')
+check('M8 the cursor leaves: the tooltip is taken down, once', lua.eval('tipSays()') == '' and lua.eval('TIP.hides - H0') == 1 and lua.eval('TIP.owner == nil'), lua.eval('TIP.hides - H0'))
+lua.execute('mouseOff() mouseOff()')
+check('M9 ... and nothing more is taken down while it is away', lua.eval('TIP.hides - H0') == 1, lua.eval('TIP.hides - H0'))
+lua.execute('FOCUS = false')
+check('M10 something else under the mouse (a pin of the game\'s, a pill): the mark says nothing', lua.eval('mouseAt(3)') == '')
+lua.execute('FOCUS = true mouseAt(3) FOCUS = false tick()')
+check('M11 ... and a tooltip of ours that was up is taken down', lua.eval('tipSays()') == '' and lua.eval('TIP.owner == nil'))
+lua.execute('FOCUS = true mouseAt(3) OTHER = widget() GameTooltip:SetOwner(OTHER) GameTooltip:SetText("a pin") GameTooltip:Show() H1 = TIP.hides mouseOff()')
+check('M12 a tooltip somebody else has taken since is not ours to take down', lua.eval('TIP.hides - H1') == 0 and lua.eval('tipSays()') == 'a pin' and lua.eval('TIP.owner == OTHER'), lua.eval('tipSays()'))
+check('M13 every showing is counted on record', lua.eval(NOTE % "a mark's tooltip shown") == lua.eval('TIP.shows - 1') and lua.eval('TIP.shows') > 8, (lua.eval(NOTE % "a mark's tooltip shown"), lua.eval('TIP.shows')))
+
+lua = world(data='{ }', pre=TRIO)
+lua.execute('mouseAt(1) click(HIDE)')
+check('M14 the marks hidden with a tooltip up: it goes with them', lua.eval('tipSays()') == '' and lua.eval('TIP.owner == nil') and lua.eval('LAYER.shown') is False)
+lua.execute('click(HIDE) tick()')
+check('M15 ... and shown again they speak again', lua.eval('mouseAt(1)') == HERB, lua.eval('tipSays()'))
+lua.execute('DB.nodes[0] = { { 200, 300, "ore", "Copper Vein" } } MAPID = 7 tick()')
+check('M16 another map with the cursor still there: the mark says what it stands for now', lua.eval('tipSays()') == 'Copper Vein|You gathered here before.' and lua.eval('dots()') == 1, lua.eval('tipSays()'))
+
+lua = world(data='{ }', pre=TRIO)
+lua.execute('SCALE, canvas.w, canvas.h = 2, 2000, 1400 tick()')
+check('M17 zoomed in twice a mark is half as wide on the canvas: four off is on it, six is not', lua.eval('dot(3).half') == 5 and lua.eval('mouseAt(3, 4, 0)') == CHEST and lua.eval('mouseAt(3, 6, 0)') == '' and lua.eval('mouseAt(3, 0, 4)') == CHEST and lua.eval('mouseAt(3, 0, 6)') == '',
+      lua.eval('dot(3).half'))
+
+lua = world(data='{ }', pre=TRIO)
+pick(lua, 'Herbs', 'Peacebloom')
+check('M18 a kind looked at alone: its mark is larger (twelve off is on it) ...', lua.eval('dots()') == 1 and lua.eval('mouseAt(1, 12, 0)') == HERB and lua.eval('mouseAt(1, 14, 0)') == '', (lua.eval('dots()'), lua.eval('tipSays()')))
+lua.execute('CUR = { 0.700, 0.600 } tick()')
+check('M19 ... and where a mark of another kind would be, nothing speaks', lua.eval('tipSays()') == '')
+
+lua = world(data='{ }', pre=TRIO)
+lua.execute('host.IsMouseMotionFocus = false')
+check('M20 a game that can\'t say what the mouse is on: by the map\'s box', lua.eval('mouseAt(3)') == CHEST and lua.eval(NOTE % "what the mouse is on can't be asked here: gone by the map's box") == 1, lua.eval('tipSays()'))
+lua.execute('OVER = false')
+check('M21 ... and off the map nothing speaks', lua.eval('mouseAt(3)') == '')
+lua.execute('OVER = true mouseAt(3) mouseAt(1) mouseAt(3)')
+check('M22 ... said once on record however often it is looked at', lua.eval(NOTE % "what the mouse is on can't be asked here: gone by the map's box") == 1)
+lua.execute('host.IsMouseMotionFocus = function() error("no") end')
+check('M23 a call that raises is no answer: by the box again', lua.eval('mouseAt(3)') == CHEST, lua.eval('tipSays()'))
+
+lua = world(data='{ }', pre=TRIO)
+lua.execute('mouseAt(3) CUR = nil tick() tick() tick()')
+check('M24 a map that will not say where the cursor is: nothing speaks, what was up goes, said once', lua.eval('tipSays()') == '' and lua.eval(NOTE % "the map would not say where the cursor is") == 1,
+      (lua.eval('tipSays()'), lua.eval(NOTE % "the map would not say where the cursor is")))
+lua.execute('CUR = { "x", 0.6 } tick()')
+check('M25 ... nor one that says something that is no number', lua.eval('tipSays()') == '')
+
+lua = world(data='{ }')
+lua.execute('CUR = nil tick() tick()')
+check('M26 a map with no marks asks nothing at all', lua.eval('dots()') == 0 and lua.eval('MinimalUIDB.nodetip == nil'), lua.eval('dots()'))
+check('M27 the nearest of none is none; a gap in the list is stepped over', lua.eval('EX.NodeUnder({}, 0, 0.5, 0.5, 1000, 700) == nil')
+      and lua.eval('EX.NodeUnder({ false, { px = 0.5, py = 0.5, half = 10 } }, 2, 0.5, 0.5, 1000, 700) ~= nil') and lua.eval('EX.NodeUnder({ { px = 0.5, py = 0.5, half = 10 } }, 0, 0.5, 0.5, 1000, 700) == nil'))
+check('M28 no map frame to ask: the mouse is not on it', lua.eval('EX.NodeMouse(nil)') is False)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

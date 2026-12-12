@@ -2540,6 +2540,41 @@ end
 -- open map (C_Map.GetMapPosFromWorldPos); that is done once per map and
 -- kept until the map or the list changes.
 local nodeRev = 0
+-- THE MARKS TAKE NO MOUSE (0.1.914). Reported: "i need to be able to click
+-- through the gathering node icons on the map, it's very difficult to find
+-- empty space to zoom in to a zone on the map when there's a lot of nodes
+-- there". Read in the game's map code: a zone lights up and is named only
+-- while the map's own canvas is what the mouse is on
+-- (MapCanvasMixin:IsCanvasMouseFocus = ScrollContainer:IsMouseMotionFocus);
+-- a mark that takes the mouse, even one that lets clicks through as ours
+-- did, is something else under the mouse, so over a mark no zone lit up.
+-- A mark is a picture and nothing more now; what it says is found by
+-- asking the map where the cursor is, twenty times a second while it is up.
+-- (the mark whose middle is nearest the cursor, within its own half-width;
+-- places are parts of the canvas, cw and ch the canvas's size)
+function EX.NodeUnder(pool, n, cx, cy, cw, ch)
+    local best, bd
+    for i = 1, n do
+        local d = pool[i]
+        if d and d.px and d.half then
+            local dx, dy = (d.px - cx) * cw, (d.py - cy) * ch
+            local dd = dx * dx + dy * dy
+            if dd <= d.half * d.half and (not bd or dd < bd) then best, bd = d, dd end
+        end
+    end
+    return best
+end
+-- (is the bare map what the mouse is on: not a pin of the game's, not a
+-- pill of ours, not a window lying over it. The answer and how it was got.)
+function EX.NodeMouse(sc)
+    if not sc then return false end
+    if sc.IsMouseMotionFocus then
+        local ok, on = pcall(sc.IsMouseMotionFocus, sc)
+        if ok then return on == true, "focus" end
+    end
+    local ok, on = pcall(sc.IsMouseOver, sc)
+    return ok and on == true, "box"
+end
 local function buildNodeMap(db)
     local WM = _G.WorldMapFrame
     if not (WM and WM.GetMapID and C_Map and C_Map.GetMapPosFromWorldPos and CreateVector2D) then return end
@@ -2555,19 +2590,54 @@ local function buildNodeMap(db)
             d = CreateFrame("Frame", nil, layer)
             d.tex = d:CreateTexture(nil, "OVERLAY")
             d.tex:SetAllPoints()
-            -- Hover only: clicks go through to the map.
-            d:EnableMouse(true)
-            if d.SetMouseClickEnabled then pcall(d.SetMouseClickEnabled, d, false) end
-            d:SetScript("OnEnter", function(self)
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(self.name or NODE_WORD[self.kind] or "Ore", 1, 1, 1)
-                GameTooltip:AddLine(self.kind == "treasure" and "You opened one here before." or "You gathered here before.", 0.7, 0.7, 0.75)
-                GameTooltip:Show()
-            end)
-            d:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            -- (no mouse at all: "THE MARKS TAKE NO MOUSE" above)
+            d:EnableMouse(false)
             pool[i] = d
         end
         return d
+    end
+    -- What the mark under the cursor says. `live` = how many marks are up,
+    -- `tipOn` = the one whose tooltip is ours to take down.
+    local live, tipOn, tipSaid = 0, nil, {}
+    local function tipNote(what, once)
+        if once and tipSaid[what] then return end
+        tipSaid[what] = true
+        if not MinimalUIDB then return end
+        local t = MinimalUIDB.nodetip
+        if type(t) ~= "table" then
+            t = {}
+            MinimalUIDB.nodetip = t
+        end
+        t[what] = (t[what] or 0) + 1
+    end
+    local function tipOff()
+        local d = tipOn
+        tipOn = nil
+        if d and GameTooltip:IsOwned(d) then GameTooltip:Hide() end
+    end
+    local function hover()
+        local d
+        local on, how = false, nil
+        if live > 0 then on, how = EX.NodeMouse(WM.ScrollContainer) end
+        if on then
+            if how == "box" then tipNote("what the mouse is on can't be asked here: gone by the map's box", true) end
+            local cx, cy = call(WM.GetNormalizedCursorPosition, WM)
+            local cw, ch = canvas:GetSize()
+            if num(cx) and num(cy) and num(cw) and num(ch) then
+                d = EX.NodeUnder(pool, live, cx, cy, cw, ch)
+            else
+                tipNote("the map would not say where the cursor is", true)
+            end
+        end
+        if d == tipOn then return end
+        tipOff()
+        if not d then return end
+        tipOn = d
+        GameTooltip:SetOwner(d, "ANCHOR_RIGHT")
+        GameTooltip:SetText(d.name or NODE_WORD[d.kind] or "Ore", 1, 1, 1)
+        GameTooltip:AddLine(d.kind == "treasure" and "You opened one here before." or "You gathered here before.", 0.7, 0.7, 0.75)
+        GameTooltip:Show()
+        tipNote("a mark's tooltip shown")
     end
     -- What is on the open map: a pill for herbs, one for deposits and one
     -- for treasure, each opening the list of its kinds with their colour
@@ -2783,18 +2853,28 @@ local function buildNodeMap(db)
                 d:SetSize(size, size)
                 d:ClearAllPoints()
                 d:SetPoint("CENTER", canvas, "TOPLEFT", placed[i] * cw, -placed[i + 1] * ch)
+                d.px, d.py, d.half = placed[i], placed[i + 1], size / 2
                 d:Show()
             end
         end
         for i = used + 1, #pool do pool[i]:Hide() end
+        -- (a mark may stand for another node now: its tooltip is asked for anew)
+        live = used
+        tipOff()
     end
-    local acc = 1
+    local acc, hacc = 1, 0
     layer:SetScript("OnUpdate", function(_, dt)
-        acc = acc + dt
-        if acc < 0.25 then return end
-        acc = 0
-        pcall(place)
+        acc, hacc = acc + dt, hacc + dt
+        if acc >= 0.25 then
+            acc = 0
+            pcall(place)
+        end
+        if hacc >= 0.05 then
+            hacc = 0
+            if ns.Timed then ns.Timed("map marks: the one under the mouse", pcall, hover) else pcall(hover) end
+        end
     end)
+    layer:SetScript("OnHide", tipOff)
     -- On the map itself, a pill to hide them and bring them back (it names
     -- what a click will do). Kept between sessions.
     local pill

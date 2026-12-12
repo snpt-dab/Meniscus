@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [914] = {
+        "The gathering marks on the world map no longer get in the mouse's way: a zone under them lights up and can be clicked as if the marks were not there.",
+        "Pointing at a mark still says what it is.",
+    },
     [913] = {
         "The Arena is now a deck game, a first draft. Cards are rare finds: from kills, from people you talk to, and from players you are grouped with. Seat up to three in a party, pick a boss from your bestiary and press Fight.",
         "Every card has its own level and xp. A card that falls in a fight is gone for good, so your chance to win and each card's risk are shown before you fight.",
