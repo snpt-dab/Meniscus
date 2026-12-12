@@ -229,7 +229,7 @@ local function fillPlayer(unit)
         if I.mode ~= "gear" then note(rows, "Out of reach: their gear is not shown")
         elseif read == 0 then note(rows, "Their gear has not arrived yet")
         elseif base then note(rows, "Attributes: class and race, gear, buffs")
-        else note(rows, "Attributes: from their gear and buffs") end
+        else note(rows, "Attributes: only what gear and buffs add") end
     end
     local armor = gear and gearSum.RESISTANCE0_NAME
     if armor and armor > 0 then stat(rows, "Armor from gear", string.format("%d", armor)) end

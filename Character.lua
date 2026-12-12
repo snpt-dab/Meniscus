@@ -1646,6 +1646,7 @@ local function updateRadar(card, unit, gearOver)
         tile.bare, tile.gear, tile.buff = nil, nil, nil
         local eff, pos, neg = src.eff, src.pos, src.neg
         tile.eff, tile.pos, tile.neg, tile.unit, tile.index, tile.unknown = eff, pos, neg, src.unit, src.index, src.unknown
+        tile.added = src.added
         -- (0.1.901: in a fight the shapes are those of before it)
         local k = C.AttrKept(unit, i, eff)
         if k then eff, pos, neg = k.eff, k.pos, k.neg end
@@ -1685,7 +1686,7 @@ local function updateAttrs(card, unit)
     for i, tile in ipairs(card.attrs) do
         local base, eff, pos, neg = call(UnitStat, unit or "player", i)
         tile.base, tile.eff, tile.pos, tile.neg = base, eff, pos, neg
-        tile.unit, tile.index, tile.unknown = unit or "player", i, nil
+        tile.unit, tile.index, tile.unknown, tile.added = unit or "player", i, nil, nil
         tile.value:SetText(fmt(eff, "%d") or "0")
         local k = C.AttrKept(unit or "player", i, eff)
         local col = buffColor(k and k.pos or pos, k and k.neg or neg) or T.text
@@ -2567,6 +2568,7 @@ local function makeStatsCard(page, top, pageH)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(a[2], a[3][1], a[3][2], a[3][3])
             if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once.", 0.6, 0.6, 0.65, true) end
+            if self.added then GameTooltip:AddLine("Only what their gear and buffs add. The game does not tell another player's own figure.", 0.6, 0.6, 0.65, true) end
             if self.eff ~= nil then GameTooltip:AddLine(fmt(self.eff, "%d"), 1, 1, 1) end
             -- (0.1.901: in a fight, by the figures kept from before it)
             local base, pos, neg, fx, kept = C.AttrFacts(self.unit or "player", self.index or i, self.base, self.eff, self.pos, self.neg)
@@ -2790,6 +2792,7 @@ local function makeStatsCard(page, top, pageH)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(a[2], a[3][1], a[3][2], a[3][3])
             if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once.", 0.6, 0.6, 0.65, true) end
+            if self.added then GameTooltip:AddLine("Only what their gear and buffs add. The game does not tell another player's own figure.", 0.6, 0.6, 0.65, true) end
             if self.eff ~= nil then GameTooltip:AddLine(fmt(self.eff, "%d"), 1, 1, 1) end
             if plain(self.bare) then
                 GameTooltip:AddDoubleLine("Base", string.format("%d", self.bare), 0.6, 0.6, 0.65, 1, 1, 1)
@@ -3051,18 +3054,29 @@ function C.MakeStatsCard(page, top, pageH) return makeStatsCard(page, top, pageH
 -- from gear, bf: what a reading of the whole sheet had over the two.
 -- Returns the words, "text" or "dim", base, total, bonus, and true where
 -- its own figure is not known.
+-- `seen` (0.1.920): the tile is of SOMEONE LOOKED AT (the inspect window),
+-- not of a character on file. The player on such a sheet, tiles reading
+-- "?+5  ?+14  ?+7  ?  ?": "mostly good, but there's some weirdness with
+-- stats". The game never tells another player's own figure, so a "?" on
+-- every tile says nothing: there the tile says only what is known, the
+-- gear's and buffs' part, "+5" in green or a dim "+0", as an item's own
+-- line would ("+5 Strength"), and its tooltip says that is all it is. With
+-- no gear read at all it is still "?". (A character of the player's own
+-- keeps "?+5": there a figure IS expected, and "+0" was read as "0 agility".)
 C.GAIN = string.format("|cff%02x%02x%02x", GREEN[1] * 255, GREEN[2] * 255, GREEN[3] * 255)
-function C.OtherAttr(b, g, bf)
+function C.OtherAttr(b, g, bf, seen)
     if (bf or 0) > 0 then g = (g or 0) + bf end
     if b then return string.format("%d", b + (g or 0)), "text", b, b + (g or 0), g or 0, false end
-    if g and g > 0 then return "?" .. C.GAIN .. "+" .. g .. "|r", "dim", nil, nil, g, true end
+    local q = seen and "" or "?"
+    if g and g > 0 then return q .. C.GAIN .. "+" .. g .. "|r", "dim", nil, nil, g, true end
+    if g and seen then return "+0", "dim", nil, nil, 0, true end
     return "?", "dim", nil, nil, g and 0 or nil, true
 end
 function C.FillOtherCard(card, unit, base, gear, rows, res, buff)
     for i, tile in ipairs(card.attrs) do
         local b0, eff, pos, neg = call(UnitStat, unit, i)
         local col = T.text
-        tile.unknown = nil
+        tile.unknown, tile.added = nil, nil
         if plain(eff) and eff > 0 then
             col = buffColor(pos, neg) or T.text
             tile.value:SetText(string.format("%d", eff))
@@ -3072,8 +3086,10 @@ function C.FillOtherCard(card, unit, base, gear, rows, res, buff)
             -- attribute). The tooltip's "play it once" is for a character
             -- of yours on file (unit "none"), not for someone looked at.
             local words, tone, unk
-            words, tone, b0, eff, pos, unk = C.OtherAttr(base and base[i], gear and gear[i], buff and buff[i])
+            words, tone, b0, eff, pos, unk = C.OtherAttr(base and base[i], gear and gear[i], buff and buff[i], unit ~= "none")
             tile.unknown = unk and unit == "none" or nil
+            -- (someone looked at, with only their gear's part to show)
+            tile.added = unk and unit ~= "none" and pos ~= nil or nil
             neg = pos ~= nil and 0 or nil
             tile.value:SetText(words)
             if tone == "dim" then col = T.textDim end

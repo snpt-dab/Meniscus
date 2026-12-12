@@ -692,7 +692,12 @@ local LV_WHY = {
     [10] = { "Talents unlocked", HUNTER = "Talents unlocked  \194\183  Pet quest available" },
     -- (the player's word, 2026-11-25)
     [13] = "Dungeon Finder unlocked",
+    -- (the player's word, 2026-12-12: "level 40 is access to mounts and
+    -- riding skill, level 60 is fast riding skill. i'll update more as i go")
+    [40] = "Mounts and riding skill unlocked",
+    [60] = "Fast riding skill unlocked",
 }
+ns.LevelWhyTable = LV_WHY -- (the test)
 local function lvWhy(level)
     local w = LV_WHY[level]
     if type(w) == "table" then

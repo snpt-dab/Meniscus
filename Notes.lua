@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [920] = {
+        "Looking at another player: the attribute tiles no longer show a question mark on each. They show what that player's gear and buffs add (\"+5\" in green, or a dim \"+0\"), and the tooltip says that is all the game tells.",
+        "Level-up card: level 40 says mounts and the riding skill have opened, level 60 the fast riding skill.",
+    },
     [918] = {
         "The Arena card game is put away for now: its button on the bestiary, its command, its sounds, its setting and its card finds are gone. The bestiary's search box has its old width back.",
         "A deck you built is kept on file, untouched, in case the Arena comes back.",

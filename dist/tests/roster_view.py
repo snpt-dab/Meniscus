@@ -1039,8 +1039,27 @@ check('the same card filled for one with figures: totals, and no tile left marke
       lua.eval('said()') == '23 21 23 23 26' and lua.eval('flags("unknown")') == 'nil nil nil nil nil', (lua.eval('said()'), lua.eval('flags("unknown")')))
 check('... in the plain colour', lua.eval('CARD.attrs[1].col') == '1 1 1')
 lua.execute('FILL(CARD, "target", nil, { 3, 0, 1, 0, 2 }, {}, nil, nil)')
-check('someone looked at with no figures: "?" too, but not told to be played once',
-      lua.eval('CARD.attrs[1].said') == '?' + GAIN + '+3|r' and lua.eval('flags("unknown")') == 'nil nil nil nil nil')
+# (0.1.920; the player on another player's sheet reading "?+5 ?+14 ?+7 ? ?": "some weirdness with stats")
+check('someone looked at with no figures: only what the gear adds, no "?", and not told to be played once',
+      lua.eval('said()') == ' '.join([GAIN + '+3|r', '+0', GAIN + '+1|r', '+0', GAIN + '+2|r']) and lua.eval('flags("unknown")') == 'nil nil nil nil nil', lua.eval('said()'))
+check('... each tile marked as the added part only (its tooltip says so), dim, with no total', lua.eval('flags("added")') == 'true true true true true'
+      and lua.eval('flags("eff")') == 'nil nil nil nil nil' and lua.eval('flags("pos")') == '3 0 1 0 2' and lua.eval('CARD.attrs[2].col') == '0.5 0.5 0.5')
+lua.execute('FILL(CARD, "target", nil, { 3, 0, 1, 0, 2 }, {}, nil, { 2, 0, 0, 4, 0 })')
+check('... their buffs go on the gear\'s part', lua.eval('said()') == ' '.join([GAIN + '+5|r', '+0', GAIN + '+1|r', GAIN + '+4|r', GAIN + '+2|r']), lua.eval('said()'))
+lua.execute('FILL(CARD, "target", nil, nil, {}, nil, nil)')
+check('... their gear not read at all: "?" still, nothing claimed', lua.eval('said()') == '? ? ? ? ?' and lua.eval('flags("added")') == 'nil nil nil nil nil')
+lua.execute('FILL(CARD, "target", { 20, 21, 22, 23, 24 }, { 3, 0, 1, 0, 2 }, {}, nil, nil)')
+check('... their own figures known (a class and race on file): totals, nothing marked', lua.eval('said()') == '23 21 23 23 26' and lua.eval('flags("added")') == 'nil nil nil nil nil')
+lua.execute('FILL(CARD, "target", nil, { 3, 0, 1, 0, 2 }, {}, nil, nil) FILL(CARD, "none", nil, { 3, 0, 1, 0, 2 }, {}, nil, nil)')
+check('the card filled for someone looked at and then for a character on file: "?" back, the mark gone',
+      lua.eval('said()') == ' '.join(['?' + GAIN + '+3|r', '?', '?' + GAIN + '+1|r', '?', '?' + GAIN + '+2|r']) and lua.eval('flags("added")') == 'nil nil nil nil nil' and lua.eval('flags("unknown")') == 'true true true true true')
+lua.execute('FILL(CARD, "target", nil, { 3, 0, 1, 0, 2 }, {}, nil, nil) LIVE = { 30, 31, 32, 33, 34 } FILL(CARD, "target", nil, nil, {}, nil, nil) LIVE = nil')
+check('... and then for a unit the game tells: the mark gone', lua.eval('flags("added")') == 'nil nil nil nil nil')
+check('the rule itself: looked at, gear adds something / nothing / was not read', lua.eval('(OA(nil, 3, nil, true))') == GAIN + '+3|r' and lua.eval('(OA(nil, 0, nil, true))') == '+0'
+      and lua.eval('(OA(nil, nil, nil, true))') == '?' and lua.eval('(select(5, OA(nil, 0, nil, true)))') == 0 and lua.eval('(select(6, OA(nil, 0, nil, true)))') is True
+      and lua.eval('(OA(20, 3, nil, true))') == '23')
+check('the tooltip of such a tile says it is only the added part', 'if self.added then GameTooltip:AddLine("Only what their gear and buffs add. The game does not tell another player\'s own figure."' in CHAR)
+check('the sheet\'s note says the same', 'note(rows, "Attributes: only what gear and buffs add")' in io.open(os.path.join(ADDON, 'Inspect.lua'), encoding='utf-8').read())
 lua.execute('FILL(CARD, "none", nil, nil, {}, nil, nil)')
 check('nothing on file and nothing worn: "?" all round, with no bonus and no penalty made up',
       lua.eval('said()') == '? ? ? ? ?' and lua.eval('flags("pos")') == 'nil nil nil nil nil' and lua.eval('flags("neg")') == 'nil nil nil nil nil',
@@ -1049,10 +1068,12 @@ lua.execute('LIVE = { 30, 31, 32, 33, 34 } FILL(CARD, "target", nil, nil, {}, ni
 check('a unit the game tells: its own reading, nothing marked', lua.eval('said()') == '32 33 34 35 36' and lua.eval('flags("unknown")') == 'nil nil nil nil nil')
 TIPLINE = 'if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once."'
 check('both attribute tiles\' tooltips say why (the tiles and the graph\'s corners)', CHAR.count(TIPLINE) == 2, CHAR.count(TIPLINE))
-check('... each before the figure\'s own line', all(CHAR[i:].split('\n')[1].strip().startswith('if self.eff ~= nil')
+# (0.1.920: the line for someone looked at stands between the two)
+check('... each before the figure\'s own line', all(CHAR[i:].split('\n')[1].strip().startswith('if self.added then GameTooltip:AddLine(') and CHAR[i:].split('\n')[2].strip().startswith('if self.eff ~= nil')
       for i in [CHAR.index(TIPLINE), CHAR.rindex(TIPLINE)]))
 check('the graph\'s corner takes the mark from its tile', 'tile.index, tile.unknown = eff, pos, neg, src.unit, src.index, src.unknown' in CHAR)
-check('your own sheet never keeps the mark', 'tile.unit, tile.index, tile.unknown = unit or "player", i, nil' in CHAR)
+check('... and the mark of someone looked at', 'tile.added = src.added\n' in CHAR)
+check('your own sheet never keeps either mark', 'tile.unit, tile.index, tile.unknown, tile.added = unit or "player", i, nil, nil\n' in CHAR)
 
 # a bank tab's tile (0.1.896): the game's question mark, or no picture on
 # file, is our strongbox; a picture the player chose stays
