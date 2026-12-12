@@ -555,6 +555,111 @@ counts()
 #    "your speed can't be read (yours, as before)" in melee beside the pet, the note taken as that
 #    fight began reading 1.70. Every case above now begins its fight as the game does (begin()).
 CANT = "swing: your speed can't be read (yours, as before)"
+# (0.1.925) "i just had a few shadow word pain ticks register as white damage with no icon". The record
+# of that fight: a tick's hit, its line 0.09 s behind it (a hit waits 0.07 s), the hit let go and the
+# line drawn from its own text, which knows no school. A priest with a wand: shadow ticks (school 32)
+# among arcane shots (64).
+WAND = r"""
+function begin() WORLD.combat = true; fire("PLAYER_REGEN_DISABLED") end
+function both(n, school, ind) hit("nameplate1", n, school, ind); hit("target", n, school, ind) end
+function say(what) MinimalUIDB.ctlog[#MinimalUIDB.ctlog + 1] = what end
+-- the last number drawn whose text has this part: its colour, and the emblem it was given in that moment
+function dress(part)
+    for i = #LOG, 1, -1 do
+        local e = LOG[i]
+        local t = e.text
+        if issecretvalue(t) then t = "amount(" .. tostring(t.v) .. ")" end
+        if e.what == "text" and tostring(t):find(part, 1, true) then
+            local icon
+            for j = #ICONS, 1, -1 do
+                if math.abs(ICONS[j].t - e.t) < 1e-6 then icon = ICONS[j] break end
+            end
+            return string.format("%.2f %.2f %.2f %s", e.o.__tr or -1, e.o.__tg or -1, e.o.__tb or -1,
+                icon and icon.o.__shown and icon.tex:match("([^/]+)$") or "none")
+        end
+    end
+    return "nothing"
+end
+T0 = nil
+function at(t) T0 = T0 or GetTime(); local d = T0 + t - GetTime(); if d > 0.004 then run(d) end end
+mob("nameplate1", "boar"); WORLD.units.target = "boar"
+begin()
+"""
+SHADOW, ARCANE, PLAIN = '0.74 0.60 1.00 micro_stat_shadow.tga', '1.00 0.62 0.90 micro_stat_arcane.tga', '0.94 0.94 0.96 none'
+
+
+def said(notes, start):
+    return [x[len(start):] for x in notes if x.startswith(start)]
+
+
+results.append(scenario('Y1. (the record, 729.01) a tick reported, its line 0.09 s behind: the tick is drawn from its report, in its school', WAND + r"""
+at(0.00) both(7, 32)
+at(0.09) line("tick")
+run(0.6)
+say("DRESS " .. dress("amount(7)")) say("LINE " .. dress("|Ky"))
+""", expect=lambda n, d: (count(d, 'manrope-700', 'amount(7)') == 1 and count(d, 'digits', '|Ky') == 0 and said(n, 'DRESS ') == [SHADOW]
+                           and any('tick line, its line came late' in x for x in n), '%s %s' % (said(n, 'DRESS '), said(n, 'LINE ')))))
+results.append(scenario('Y2. a tick as it nearly always comes (its line in the same instant): unchanged', WAND + r"""
+at(0.00) both(7, 32) line("tick")
+run(0.6)
+say("DRESS " .. dress("amount(7)"))
+""", expect=lambda n, d: (count(d, 'manrope-700', 'amount(7)') == 1 and count(d, 'digits', '|Ky') == 0 and said(n, 'DRESS ') == [SHADOW]
+                           and any('tick line, came with its hit' in x for x in n), str(said(n, 'DRESS ')))))
+results.append(scenario('Y3. a tick whose hit is never reported, after one that was: from its line, dressed as the last tick', WAND + r"""
+at(0.00) both(7, 32) line("tick")
+at(3.00) line("tick")
+run(0.6)
+say("DRESS " .. dress("|Ky"))
+""", expect=lambda n, d: (count(d, 'digits', '|Ky') == 1 and said(n, 'DRESS ') == [SHADOW]
+                           and any('a tick line drawn as its own number (no hit was reported for it), dressed as your last tick' in x for x in n), str(said(n, 'DRESS ')))))
+results.append(scenario('Y4. ... with no tick seen before it: nothing to go by, plain as before, and no fault', WAND + r"""
+at(0.00) line("tick")
+run(0.6)
+say("DRESS " .. dress("|Ky"))
+""", expect=lambda n, d: (count(d, 'digits', '|Ky') == 1 and said(n, 'DRESS ') == [PLAIN]
+                           and any(x.endswith('a tick line drawn as its own number (no hit was reported for it)') for x in n), str(said(n, 'DRESS ')))))
+results.append(scenario('Y5. ... and long after the last tick: no longer guessed', WAND + r"""
+at(0.00) both(7, 32) line("tick")
+at(31.00) line("tick")
+run(0.6)
+say("DRESS " .. dress("|Ky"))
+""", expect=lambda n, d: (count(d, 'digits', '|Ky') == 1 and said(n, 'DRESS ') == [PLAIN], str(said(n, 'DRESS ')))))
+results.append(scenario('Y6. the wand\'s shot that kills (no hit reported): arcane like the shots before it, not white', WAND + r"""
+at(0.00) line("shot")
+at(0.02) both(11, 64)
+at(1.50) line("kill") line("shot")
+die("boar")
+run(0.6)
+say("DRESS " .. dress("|Ky"))
+""", expect=lambda n, d: (said(n, 'DRESS ') == [ARCANE] and any('a shot line drawn as its own number (the blow that killed), dressed as your last shot' in x for x in n), str(said(n, 'DRESS ')))))
+results.append(scenario('Y7. a tick is not dressed as a shot, nor a shot as a tick', WAND + r"""
+at(0.00) line("shot")
+at(0.02) both(11, 64)
+at(1.00) line("tick")
+run(0.6)
+say("DRESS " .. dress("|Ky"))
+""", expect=lambda n, d: (said(n, 'DRESS ') == [PLAIN], str(said(n, 'DRESS ')))))
+results.append(scenario('Y8. a hit let go half a second before a tick\'s line is not that tick\'s', WAND + r"""
+at(0.00) both(7, 32)
+at(0.50) line("tick")
+run(0.6)
+say("LINE " .. dress("|Ky"))
+""", expect=lambda n, d: (count(d, 'manrope-700', 'amount(7)') == 0 and count(d, 'digits', '|Ky') == 1 and not any('its line came late' in x for x in n), str(said(n, 'LINE ')))))
+results.append(scenario('Y9. the tick\'s line taken back by its hit: the next wand shot still pairs with its own hit', WAND + r"""
+at(0.00) both(7, 32)
+at(0.09) line("tick")
+at(0.25) line("shot")
+at(0.27) both(11, 64)
+run(0.6)
+say("TICK " .. dress("amount(7)"))
+""", expect=lambda n, d: (count(d, 'manrope-700', 'amount(7)') == 1 and said(n, 'TICK ') == [SHADOW] and any('shot line, came with its hit' in x or 'shot line, its report came later' in x for x in n)
+                           and (count(d, 'digits', '|Ky') + count(d, 'manrope-700', 'amount(11)')) == 1, str(said(n, 'TICK ')))))
+results.append(scenario('Y10. a spell\'s late line still takes back its hit, up to six tenths of a second', WAND + r"""
+at(0.00) both(30, 2)
+at(0.45) line("spell")
+run(0.6)
+""", expect=lambda n, d: (count(d, 'manrope-700', 'amount(30)') == 1 and any('spell line, its line came late' in x for x in n), 'the spell from its report')))
+
 def tail(n):
     return ' ' + str([x for x in n if x.startswith('COUNT')])
 # X1. a fight whose beginning is never announced plainly (a reload in a fight): no speed, as before

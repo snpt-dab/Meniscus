@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [925] = {
+        "Fixed: now and then a damage-over-time tick showed as a plain white number with no emblem. It happened when the game's log ran a moment behind; the tick keeps its colour and emblem now.",
+        "A wand's or bow's killing shot is coloured like your shots before it, in place of plain white.",
+    },
     [923] = {
         "Damage meter: a row's bar is now a soft wash of the class colour with a bright line along its bottom, so the name and total read on any class. A priest's bar was solid white under white text. The thin style (a line under the name) is unchanged.",
     },

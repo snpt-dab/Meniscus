@@ -2527,6 +2527,21 @@ local function buildNumbers()
     -- Hits just ruled "not yours" that had a sign of being yours: kept a
     -- moment, in case their line is only late (see eRescue).
     local eLate = {}
+    -- (0.1.925) Reported: "i just had a few shadow word pain ticks register
+    -- as white damage with no icon". THE RECORD of that fight (`ctlog`,
+    -- 729.01 to 729.26): a tick's hit reported, its line 0.09 s behind it;
+    -- a hit waits 0.07 s for a line, so it was let go at 0.08 ("not yours
+    -- (no line of yours for it)"), and the line, with no hit left to take,
+    -- was "drawn as its own number" 0.15 s on. A number drawn from a line
+    -- alone knows no school: white, no emblem. A tick's line was the one
+    -- kind barred from taking back a hit just let go (eRescue). 37 other
+    -- ticks of that record came with their hit in the same instant.
+    -- NOW (1) a tick's line takes back a hit let go up to NP.TICK_LATE
+    -- before it; (2) a tick's or a shot's line drawn with no hit at all is
+    -- dressed in the school its kind was last paired with (your wand's
+    -- killing shot was white among pink ones for the same reason), for
+    -- NP.SCHOOL_KEPT seconds: a guess, said so in the record.
+    NP.lineSchool, NP.SCHOOL_KEPT, NP.TICK_LATE = {}, 30, 0.3
     local labTicks = {} -- amounts of your ticks since the meter last took in a blow of yours
     local gateShow      -- (set further down: a swing's hit shown behind the gate)
     local typedSeen, typedOdd = 0, 0
@@ -2712,6 +2727,11 @@ local function buildNumbers()
         end
         if not x then return false end
         if not school and L.kind == "swing" then school = 1 end
+        local guessed = false
+        if not school and not h and (L.kind == "tick" or L.kind == "shot") then
+            local k = NP.lineSchool[L.kind]
+            if k and now - k.t <= NP.SCHOOL_KEPT then school, guessed = k.s, true end
+        end
         local c = (school and SCHOOL_TINT[school]) or SCHOOL_TINT[1]
         local kind = NP.db.numbersKind ~= false and school and SCHOOL_ICON[school] or nil
         local r, g, b, small = c[1], c[2], c[3], nil
@@ -2723,7 +2743,8 @@ local function buildNumbers()
         local f = show(rel, x, y, L.msg, r, g, b, crit, small, kind, nil, true)
         if not f then return false end
         L.drawn = true
-        note(string.format("  engine: a %s line drawn as its own number (%s)", L.kind, why))
+        note(string.format("  engine: a %s line drawn as its own number (%s)%s", L.kind, why,
+            guessed and (", dressed as your last " .. L.kind) or ""))
         lineSeen(f, L.msg)
         return true
     end
@@ -2944,6 +2965,12 @@ local function buildNumbers()
                 or (L.beat == "pet" and ", pet's (its beat)") or ", pet's") or "")
         note(string.format("  engine #%d: yours: %s", h.id, h.how))
         lastPaired = h
+        -- (0.1.925: what school a tick of yours, or a shot, last was)
+        if (L.kind == "tick" or L.kind == "shot") and not pet and type(h.school) == "number" then
+            local k = NP.lineSchool[L.kind]
+            if not k then k = {}; NP.lineSchool[L.kind] = k end
+            k.s, k.t = h.school, now
+        end
         h.quick = not KSLOW[L.kind] and not KAFTER[L.kind]
         h.lineKind = L.kind
         if L.kind == "tick" and h.cls == "wound" and #labTicks < 6 then labTicks[#labTicks + 1] = h.amount end
@@ -3022,7 +3049,7 @@ local function buildNumbers()
     local function eRescue(L, now)
         for i = 1, #eLate do
             local h = eLate[i]
-            if not h.rescued and KCLASS[L.kind] == h.cls and L.t - h.t >= 0 and L.t - h.t <= 0.6 then
+            if not h.rescued and KCLASS[L.kind] == h.cls and L.t - h.t >= 0 and L.t - h.t <= (KAFTER[L.kind] and NP.TICK_LATE or 0.6) then
                 h.rescued, h.waiting = true, true
                 ePair(L, h, "its line came late", now)
                 return true
@@ -3039,7 +3066,7 @@ local function buildNumbers()
             local L = eLines[i]
             if L.used then
                 table.remove(eLines, i)
-            elseif not KSLOW[L.kind] and not KAFTER[L.kind] and now - L.t > 0.03 and #eLate > 0 and eRescue(L, now) then
+            elseif not KSLOW[L.kind] and now - L.t > 0.03 and #eLate > 0 and eRescue(L, now) then
                 table.remove(eLines, i)
             elseif now - L.t > L.life then
                 table.remove(eLines, i)

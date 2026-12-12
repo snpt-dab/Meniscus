@@ -124,7 +124,13 @@ function METHODS:SetSize(w, h) self.__w, self.__h = w, h end
 function METHODS:SetRotation(r) self.__rot = r end
 function METHODS:SetPoint(...) self.__point = { ... } end
 function METHODS:ClearAllPoints() self.__point = nil end
-function METHODS:SetTexture(t) self.__tex = t end
+-- (0.1.925: an emblem given to something, and when, so a number's emblem can be asked for)
+ICONS = {}
+function METHODS:SetTexture(t)
+    self.__tex = t
+    if type(t) == "string" and t:find("Media/micro_", 1, true) then ICONS[#ICONS + 1] = { t = clock, tex = t, o = self } end
+end
+function METHODS:SetTextColor(r, g, b, a) self.__tr, self.__tg, self.__tb = r, g, b end
 function METHODS:CreateAnimationGroup() return widget("AnimationGroup", self) end
 
 function CreateFrame(kind, name, parent)
