@@ -150,8 +150,19 @@ zone."
   rows as the side's height holds: 29 (`LIST_ROWS` is worked out from the height). The
   side's heading IS the deck's ("YOUR DECK  4   rest to recover"); the sorting dropdown
   stands in the heading at the right.
-- NOT KNOWN: how the wider window sits in the docks (Windows.lua) on the player's
-  screen; whether 29 rows of 20 read well against the cards beside them.
+- SEEN IN GAME 2026-12-13 on 0.1.939 (the player: "reloaded, here's what i see", a
+  screenshot, no fault named). MEASURED on it: the window 2000 px for 1306 units (1.531
+  a unit, so full size on that screen); the three sides, the list's rows (32 px apart =
+  21 units), ticked boxes, rings, the gold mark, the sorting in the heading, VS, the
+  odds and the rules all where built. One thing off: the rules (290, centred) stood 12
+  units out past the boss's side on either hand. Since 0.1.941 the rules are as wide
+  as that side and edge to edge with it (`RULES_W = BOSS_W`, `RULES_X = BOSS_X`; a
+  rule's two dropdowns at their least and its number need 232 of 266). Also seen and
+  NOT changed, put to the player: the party's side is half empty outside a fight (the
+  170 beside each card is where a fight's lines are written), and the deck's side is
+  mostly empty with four cards.
+- NOT KNOWN: how the wider window sits in the docks (Windows.lua) beside other windows;
+  whether 29 rows of 20 read well against the cards once the deck is long.
 - Tests: L10, L11 (three sides and the gaps), L15 / L15b / L15c (the side, the list in
   it, the sorting in the heading), L16 (the rules under the boss), L21 / L21b (the fit
   by width, shown on a narrow screen), 18Q / 18R. The stand-in's screen has a width now

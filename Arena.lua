@@ -1656,8 +1656,14 @@ local LIST_ROWS = floor((PANEL_H - HEAD - PAD + RGAP) / (RH + RGAP))
 local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
 local PARTY_X = DECK_X + DECK_PW + 16
 local RIGHT_X = PARTY_X + PARTY_W + 16
-local RULES_W, ROOM = 290, 140
+local ROOM = 140
 local BOSS_W = BW + PAD * 2
+-- (the rules: as wide as the boss's side and edge to edge with it, 0.1.941.
+-- MEASURED on the player's screenshot of 0.1.939, 1.531 px a unit: the
+-- rules, 290 wide and centred, stood 12 units out past the side on either
+-- hand; the two dropdowns of a rule, 130 and 86 at their least, and the
+-- number before them need 232.)
+local RULES_W = BOSS_W
 local RIGHT_W = BOSS_W + ROOM * 2
 local BOSS_X = RIGHT_X + ROOM
 local STEP_Y = TOP + HEAD + BH + UNDER_H + 8 -- (Weaker and Stronger, under the boss)
@@ -1666,7 +1672,7 @@ local W = floor(RIGHT_X + RIGHT_W + SIDE + 0.5)
 local LOW_Y = TOP + BOSS_H + 14
 local LINE_Y = TOP + PANEL_H + 9
 local H = floor(TOP + PANEL_H + LINE_H + 12 + FOOT_H + 0.5)
-local RULES_X = RIGHT_X + (RIGHT_W - RULES_W) / 2
+local RULES_X = BOSS_X
 -- (where a card stands on the window, from its left and down from its top,
 -- and how large: seats 1 to 3 one under another in the party's side,
 -- anything after them in the boss's)

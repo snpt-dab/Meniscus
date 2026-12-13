@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [941] = {
+        "Arena: a card's rules now line up with the edges of the boss panel above them.",
+    },
     [940] = {
         "Fixed: the unused buttons list (/men tidy) showed a spell learned a day ago as never cast. A spell now gets four days of play on your bars before it is listed. Spells never cast start those four days with this update.",
         "Every search box (bags, bank, bestiary, spellbook, recipes, settings) has a small x at its right end that empties it.",
@@ -823,7 +826,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)
