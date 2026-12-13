@@ -269,7 +269,8 @@ function run(seconds)
 end
 -- a line of the log, by its kind (the colours the filter gives them)
 local KIND_RGB = { swing = { 0.92, 0.36, 0.30 }, shot = { 0.92, 0.50, 0.26 }, spell = { 0.92, 0.64, 0.22 }, tick = { 0.86, 0.46, 0.62 },
-                   swingmiss = { 0.56, 0.60, 0.70 }, heal = { 0.42, 0.90, 0.50 }, kill = { 0.94, 0.88, 0.58 } }
+                   swingmiss = { 0.56, 0.60, 0.70 }, heal = { 0.42, 0.90, 0.50 }, kill = { 0.94, 0.88, 0.58 },
+                   miss = { 0.50, 0.50, 0.50 } } -- (0.1.931: a spell that missed)
 local ticket = 0
 function line(kind)
     ticket = ticket + 1

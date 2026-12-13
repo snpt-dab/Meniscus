@@ -660,6 +660,89 @@ at(0.45) line("spell")
 run(0.6)
 """, expect=lambda n, d: (count(d, 'manrope-700', 'amount(30)') == 1 and any('spell line, its line came late' in x for x in n), 'the spell from its report')))
 
+# Z. (0.1.931) THE PET'S CAST IS NO STRIKE OF YOURS. The fight recorded on 2026-12-13 (the saved record's
+#    lines 919.81 to 928.97; the player: "towards the end there seemed to be too many white numbers"): a
+#    hunter in melee beside the pet. A bite of the pet's was reported at 926.55 and its Claw MISSED at
+#    926.56: the bite was let go as "the empty half of a strike" (the rule for Heroic Strike and its
+#    like: an empty swing reported just ahead of a strike of YOURS), the next hit of yours then took the
+#    bite's line and was drawn with the paw, and your own swing's line, left with no hit, was drawn as a
+#    number of its own 1.6 s late, among the last blows of the fight.
+REC13 = MELEE0 + r'''
+WORLD.auto = false
+function tick() hit("nameplate1", 5, 8); hit("target", 5, 8); line("tick") end
+function clawmiss() petcast(); line("miss"); both(0, "", "MISS") end
+begin()
+at(1.80) WORLD.auto = true
+at(1.90) line("swingmiss")
+at(2.22) both(0, "", "PARRY")
+at(2.31) line("swing") petcast(2649)
+at(3.31) both(11)
+at(3.56) claw() line("swing")
+at(3.67) tick()
+at(3.89) both(21)
+at(4.37) line("swing")
+at(4.81) both(12)
+at(5.19) claw()
+at(5.32) line("swing")
+at(5.65) both(22)
+at(6.46) line("swing")
+at(6.62) tick()
+at(6.74) both(13)
+at(6.75) clawmiss()
+at(6.96) line("swing")
+at(7.29) both(23)
+at(7.61) petcast(2649)
+at(8.35) line("swing") clawmiss()
+at(8.73) line("swing") line("kill")
+at(9.02) gone("nameplate1")
+at(9.16) over()
+run(2.5)
+'''
+WANT_Z = ['you:swingmiss', 'pet:swing', 'pet:spell', 'you:tick', 'you:swing', 'pet:swing', 'pet:spell', 'you:swing', 'you:tick',
+          'pet:swing', 'pet:miss', 'you:swing', 'pet:miss']
+def z1(n, d):
+    w = whose(n)
+    bad = [x for x in n if 'empty half' in x or 'no hit was reported for it' in x]
+    return (sorted(w) == sorted(WANT_Z) and not bad, 'four bites of the pet\'s, three blows of yours, none let go, no number late: ' + str(w) + ' ' + str(bad))
+results.append(scenario('Z1. the recorded fight of 2026-12-13: the pet\'s Claw misses a hundredth after its bite', REC13, expect=z1))
+
+# Z2. the rule the bite fell under still holds for a strike of your own: an empty swing reported just
+#     ahead of your strike is let go, and takes no swing's line
+results.append(scenario('Z2. a strike of your own with its empty half: the empty half is still let go', MELEE + r'''
+at(0.00) both(0)
+at(0.02) owncast() line("spell") both(40)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:spell'] and any('the empty half of a strike' in x for x in n), str(whose(n)))))
+
+# Z3. the other side of the same rule: a swing of yours has just been paired, and the pet's Claw lands
+#     within the strike's window. The swing's line used to go back ("that hit was the empty half of a
+#     strike") and was then drawn a second time as a number of its own.
+results.append(scenario('Z3. the pet\'s Claw lands right after your swing is reported: the swing keeps its line', MELEE + r'''
+at(0.00) line("swing")
+at(0.33) both(22)
+at(0.45) claw()
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:swing', 'pet:spell'] and not any('goes back' in x or 'no hit was reported' in x for x in n), str(whose(n)))))
+
+# Z4. and it still goes back for a strike of your own landing right after a swing's report
+results.append(scenario('Z4. your own strike lands right after a swing is reported: that swing\'s line goes back', MELEE + r'''
+at(0.00) line("swing")
+at(0.33) both(0)
+at(0.45) owncast() line("spell") both(40)
+run(2.5)
+''', expect=lambda n, d: (any('goes back' in x for x in n), str(whose(n)))))
+
+# Z5. the same with a spell of your own in the air: the Claw is known as the pet's by its cast's mark
+#     on the line, whatever the hit's own signs say
+results.append(scenario('Z5. your spell in the air, your swing reported, the pet\'s Claw lands: the swing keeps its line', MELEE + r'''
+at(0.00) line("swing")
+at(0.30) owncast()
+at(0.33) both(22)
+at(0.45) claw()
+at(0.90) line("spell") both(31)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:swing', 'pet:spell', 'you:spell'] and not any('goes back' in x or 'no hit was reported' in x for x in n), str(whose(n)))))
+
 def tail(n):
     return ' ' + str([x for x in n if x.startswith('COUNT')])
 # X1. a fight whose beginning is never announced plainly (a reload in a fight): no speed, as before

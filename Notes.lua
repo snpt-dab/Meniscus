@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [931] = {
+        "Combat numbers, a hunter in melee beside the pet: Fixed a bite of the pet's being dropped, and a swing of your own shown late, when the pet's Claw landed in the same instant.",
+        "Bestiary: a \"Says\" line that is said to many now shows your own race, class or name in its blue brackets.",
+    },
     [930] = {
         "Arena: every card and every boss now has a suit, shown as a small emblem on its picture: Might, Guile or Sorcery. Might beats Guile, Guile beats Sorcery, Sorcery beats Might. A card whose suit beats the boss's hits 15% harder and is hit 15% softer; with the suits the other way round it is the reverse.",
         "Arena: a green arrow on a card, and on its tile in the deck, marks a suit that beats the boss on the table; a red arrow one the boss's suit beats. The forecast counts suits, and a card's tooltip says how it stands against the boss.",

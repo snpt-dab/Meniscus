@@ -3096,11 +3096,17 @@ local function buildNumbers()
                 end
                 if got then
                     ePair(got, h, "the line came just behind it", now)
-                elseif h.cls == "wound" and lastPaired and lastPaired ~= h and lastPaired.quick and lastPaired.key == h.key
-                       and lastPaired.t >= h.t and lastPaired.t - h.t <= 0.15 then
+                elseif h.cls == "wound" and lastPaired and lastPaired ~= h and lastPaired.quick and not lastPaired.pet
+                       and lastPaired.key == h.key and lastPaired.t >= h.t and lastPaired.t - h.t <= 0.15 then
                     -- (Heroic Strike and its like: an empty swing reported
                     -- just ahead of the strike. It has no line, and must
                     -- not take a waiting swing's.)
+                    -- (0.1.931: not when what followed was the PET'S cast:
+                    -- that is no strike of yours. Read in the record of
+                    -- 2026-12-13: the pet's bite reported at 926.55, its
+                    -- Claw's miss at 926.56; the bite was let go here, the
+                    -- next hit of yours took the bite's line and the paw,
+                    -- and your own swing's line was drawn alone 1.6 s late.)
                     h.done, h.mine = true, false
                     note(string.format("  engine #%d: not yours (the empty half of a strike)", h.id))
                 elseif eSlow(h, now) then
@@ -3251,8 +3257,12 @@ local function buildNumbers()
                 -- (Heroic Strike and its like are reported as two hits, an
                 -- empty swing and then the strike. If the empty one took a
                 -- swing's line a moment ago, that line goes back.)
+                -- (0.1.931: the pet's cast is no strike of yours, so a
+                -- swing just reported keeps its line when the pet's Claw
+                -- lands behind it. Who a quick line is given to: as ePair.)
                 local sl = lastSlow
-                if sl and sl.h.key == h.key and now - sl.h.t <= 0.15 and h.cls == "wound" and not KAFTER[L.kind] then
+                local pets = L.petCast or (not KAFTER[L.kind] and (not h.own) and h.petSign == true)
+                if sl and sl.h.key == h.key and now - sl.h.t <= 0.15 and h.cls == "wound" and not KAFTER[L.kind] and not pets then
                     lastSlow = nil
                     if sl.c then sl.c.n = sl.c.n - 1 end
                     if now - sl.L.t <= sl.L.life then

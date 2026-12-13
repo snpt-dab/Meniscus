@@ -1875,17 +1875,34 @@ function QT.Tint()
     if type(c) ~= "table" or type(c[1]) ~= "number" or type(c[2]) ~= "number" or type(c[3]) ~= "number" then return nil end
     return string.format("|cff%02x%02x%02x", c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5)
 end
-function QT.Vars(text, tint)
+-- (0.1.931) The player on seeing that: "it looks correct now - can we use
+-- the current logged-in character to dynamically fill in the blank here,
+-- while still blue and in brackets?" QT.Own(me): the words of whoever is
+-- logged in, only those the game says plainly: R the race, C the class, N
+-- the name, sex 2 a man / 3 a woman. QT.Vars(text, tint, own): a place
+-- whose word is in `own` shows THAT word in the brackets ("[Paladin]",
+-- "[lass]"); one whose word is not known keeps the place's name
+-- ("[race]", "[lad/lass]"), as does every place when no `own` is given.
+function QT.Own(me)
+    local race, class = call(UnitRace, "player"), call(UnitClass, "player")
+    local sex = call(UnitSex, "player")
+    return { R = str(race) and race or nil, C = str(class) and class or nil, N = str(me) and me or nil,
+             sex = plain(sex) and sex or nil }
+end
+function QT.Vars(text, tint, own)
     if not str(text) then return text end
+    if type(own) ~= "table" then own = nil end
     local function var(w) return (tint or "") .. "[" .. w .. "]" .. (tint and "|r" or "") end
     text = text:gsub("%$([Gg])(%d+)", function(case, i)
         local p = QT.PAIRS[tonumber(i)]
         if not p then return nil end
         local a, b = p[1], p[2]
         if case == "G" then a, b = a:sub(1, 1):upper() .. a:sub(2), b:sub(1, 1):upper() .. b:sub(2) end
+        if own and own.sex == 2 then return var(a) end
+        if own and own.sex == 3 then return var(b) end
         return var(a .. "/" .. b)
     end)
-    text = text:gsub("%$([RCN])", function(k) return var(QT.VARS[k]) end)
+    text = text:gsub("%$([RCN])", function(k) return var(own and str(own[k]) and own[k] or QT.VARS[k]) end)
     return text
 end
 local function noteSpeech(kind, text, who, lang)
@@ -2948,9 +2965,10 @@ function B.Rows(rows, id, full)
     if #says > 0 then
         head(rows, "Says", "micro_chat.tga")
         local me = call(UnitName, "player")
+        local own = QT.Own(me) -- (0.1.931: the brackets hold your own words)
         for _, line in ipairs(QT.Fold(says)) do
             local said = QT.Show(line.t, me)
-            local shown = QT.Vars(line.t, QT.Tint())
+            local shown = QT.Vars(line.t, QT.Tint(), own)
             local toYou = shown ~= line.t
             if r.n then
                 said = said:gsub("%%s", (r.n:gsub("%%", "%%%%")))
@@ -2965,7 +2983,7 @@ function B.Rows(rows, id, full)
                     tip:AddLine(said, 0.86, 0.86, 0.89, true)
                     if toYou then
                         tip:AddLine(" ")
-                        tip:AddLine("The words in brackets change with whoever it is said to. Here: as said to you.", 0.6, 0.6, 0.65, true)
+                        tip:AddLine("The words in brackets are your own: they change with whoever it is said to.", 0.6, 0.6, 0.65, true)
                     end
                     if line.u then
                         tip:AddLine(" ")
