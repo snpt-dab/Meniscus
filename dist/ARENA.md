@@ -164,8 +164,24 @@ right half is empty?"): "Narrow it".
   off a picture 2000 px wide, which is most likely a scaled copy; whether the fit is at
   work on the player's screen is NOT KNOWN.
 - Tests: L6, L6b, L7, L11, L22; 377 checks; 17 bugs put back with `mutnarrow.py` in the
-  scratchpad, each caught (one by a crash of the test). UNSEEN IN GAME: that the lines
-  now show, and how they read.
+  scratchpad, each caught (one by a crash of the test).
+- SEEN IN GAME 2026-12-13 on 0.1.943 (the player, with a picture of the whole screen,
+  no fault named): THE LINES SHOW. Under each party card "Level 1 · 4/30 · falls 0 in
+  100" (the risk in green), under the boss "Boss 1 of 269 · beaten 2". So the cause was
+  the draw order, and a frame over the sides cures it. MEASURED on the picture (2000 px
+  wide, the screen about 2101 by 1181 units): the window 1070 by 855 px for 1126 by 899
+  units, 0.95 a unit either way, the same as the screen's own px a unit: FULL SIZE, the
+  fit is not at work there (the last note's doubt is settled). The window stands at the
+  top middle, its foot clear of the console. The rules begin at the boss side's left
+  edge, as built in 0.1.941.
+- The player, same message: "checkbox is fine i think." (asked whether box AND ring are
+  wanted or one: which of the two this says is NOT clear, asked again; nothing
+  changed); "probably will want a search/filter for later, yes" (LATER: not built, do
+  not build before asked); "not sure re: signature picks." (left as it is).
+- Noticed on that picture, not changed, the player not yet told more than a line: the
+  boss's card reads "#219" (the creature's number in the book) while the line under it
+  reads "Boss 1 of 269" (its rung): two numbers for one boss. The boss shown is the one
+  chosen last (`a.boss`), else the first not beaten (`AR.RungOf`).
 
 ## Three sides: the deck has its own, at the left (0.1.939; `win.deckSide`, `DECK_X`, `DECK_PW`, `PARTY_X`, `ROOM`, `AR.Fit(screenH, h, screenW, w)`; tag `stage/before-deck-side`)
 
