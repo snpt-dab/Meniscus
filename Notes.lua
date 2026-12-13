@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [943] = {
+        "Arena: the party panel is now only as wide as its cards, so the window is narrower.",
+        "Arena: fixed each card's line never showing: its level, xp and risk of falling, and after a fight what it earned or that it fell. It now sits under the card. The boss's line (\"Boss 219 of 269\") shows under the boss too.",
+        "Arena: the window is a little taller to make room for those lines.",
+    },
     [942] = {
         "The class colour in the mana orb has a quarter more colour in it, for every class. /men manacolor <number> tries another amount at once (0 is how it was, 50 is half as much again).",
     },
@@ -829,7 +834,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

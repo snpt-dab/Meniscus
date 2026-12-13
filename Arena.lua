@@ -1616,7 +1616,7 @@ end
 -- copied. Three seats on the left, the boss on the right; under them the
 -- deck as a list, and the rules of the seat picked.
 local MEDIA = "Interface/AddOns/Meniscus/Media/"
-local CW, CH, GAP, SIDE = 186, 286, 10, 20
+local CW, CH, GAP, SIDE = 186, 286, 24, 20
 -- TWO SIDES (0.1.915; the player: "i'd like this to instead be side by side,
 -- with my party being on the left, and the boss mob being on the right. we
 -- can increase the panel size to make more room"), and then (0.1.916): "let's
@@ -1630,7 +1630,7 @@ local CW, CH, GAP, SIDE = 186, 286, 10, 20
 -- the table to under the boss, in the column right of the party.
 local PK, BK = 0.7, 1.3
 local PW, PH, BW, BH = CW * PK, CH * PK, CW * BK, CH * BK
-local PAD, HEAD, INFO = 12, 28, 170
+local PAD, HEAD = 12, 28
 local TOP = (ns.SHELL_H or 92) + 16
 local UNDER_H, LINE_H, FOOT_H = 18, 22, 50
 -- THE DECK IS A LIST (0.1.938). The player, on the tiles of 0.1.936: "i'm
@@ -1649,8 +1649,20 @@ local UNDER_H, LINE_H, FOOT_H = 18, 22, 50
 -- either hand (VS in the left of it, what to expect in the right), and the
 -- rules of a card are alone under the boss, centred on it.
 local DECK_W, RH, RGAP = 330, 20, 1
-local PARTY_W = PAD + PW + 10 + INFO + PAD
-local PANEL_H = HEAD + PH * AR.PARTY + GAP * (AR.PARTY - 1) + PAD
+-- THE PARTY'S SIDE IS AS WIDE AS ITS CARDS (0.1.943). The player, shown its
+-- right half empty on 0.1.939: "Narrow it". READ then, not guessed: that
+-- half was never meant to be empty. A card's line (level, xp, its risk;
+-- after a fight its fate) and its rules were written there, and the
+-- boss's line under the boss, as texts of the WINDOW; the sides are
+-- frames of the window with a filled ground (0.1.915), and a frame's own
+-- texts are drawn under its child frames. So none of those lines has been
+-- seen since: on three screenshots there is nothing beside a card or
+-- under the boss. Now such words belong to `win.words`, a frame over the
+-- sides; a party card's line is under the card, as the boss's is (the
+-- gap between two cards is 24 for it, 18 under the last), and the rules
+-- beside a card are gone (the card shows them, and the rules' rows).
+local PARTY_W = PAD + PW + PAD
+local PANEL_H = HEAD + PH * AR.PARTY + GAP * (AR.PARTY - 1) + UNDER_H + PAD
 local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
 local LIST_ROWS = floor((PANEL_H - HEAD - PAD + RGAP) / (RH + RGAP))
 local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
@@ -1982,20 +1994,14 @@ local function makeCard(i)
     -- its suit, on the picture's other corner
     c.suit = makeSuit(over, 18, "TOPRIGHT", -5, -5, true, true)
     -- under the card: its level and xp and its risk; in a fight, its fate
-    c.under = text(win, 10, true, T.textDim)
-    if i > AR.PARTY then
-        c.under:SetPoint("TOP", c, "BOTTOM", 0, -5)
-    else
-        -- (a party card's line stands beside it, and under that its rules
-        -- at full size)
-        c.under:SetPoint("TOPLEFT", c, "TOPRIGHT", 10, -8)
-        c.under:SetWidth(INFO)
-        c.under:SetJustifyH("LEFT")
-        c.info = text(win, 9, false, T.textDim)
-        c.info:SetPoint("TOPLEFT", c.under, "BOTTOMLEFT", 0, -8)
-        c.info:SetWidth(INFO)
-        c.info:SetJustifyH("LEFT")
-        c.info:SetSpacing(3)
+    -- (a text of `win.words`, the frame over the sides: one of the window
+    -- itself is drawn under a side's ground and never seen)
+    c.under = text(win.words, i > AR.PARTY and 10 or 9, true, T.textDim)
+    c.under:SetPoint("TOP", c, "BOTTOM", 0, i > AR.PARTY and -5 or -4)
+    if i <= AR.PARTY then
+        c.under:SetWidth(PW + PAD * 2 - 4)
+        c.under:SetJustifyH("CENTER")
+        c.under:SetWordWrap(false)
     end
     c:SetScript("OnClick", function(self) AR:Pick(self.i) end)
     c:SetScript("OnEnter", function(self) AR.CardTip(self) end)
@@ -2182,7 +2188,6 @@ local function fillCard(c, f)
     local quote = AR.Quote(f.id)
     if #lines == 0 and not quote then lines[1] = hex(T.textDim) .. (f.boss and "No tricks. It just hits." or "No rules. It just strikes.") .. "|r" end
     c.rules:SetText(table.concat(lines, "\n"))
-    if c.info then c.info:SetText(table.concat(lines, "\n")) end
     c.quote:SetText(quote and #lines <= 2 and ("\"" .. quote .. "\"") or "")
     -- (the foot: a boss's number in your set; a card's tier, in its colour)
     if q then c.num:SetText(hex(rim) .. AR.TIERS[q].word .. "|r")
@@ -2409,7 +2414,6 @@ function AR:Refresh()
                 c:Hide()
                 c.f, c.card, c.who = nil, nil, nil
                 c.under:SetText("")
-                if c.info then c.info:SetText("") end
                 if c.model then c.model.wants = nil end
             end
             seats[i]:SetShown(not f and S.boss ~= nil)
@@ -2876,8 +2880,12 @@ local function build()
         seat:Hide()
         seats[i] = seat
     end
+    -- (the words that stand on a side: over the sides, under the cards)
+    win.words = CreateFrame("Frame", nil, win)
+    win.words:SetAllPoints(win)
+    win.words:SetFrameLevel(win:GetFrameLevel() + 3)
     for i = 1, 4 do cards[i] = makeCard(i) end
-    win.empty = text(win, 12, false, T.textDim)
+    win.empty = text(win.words, 12, false, T.textDim)
     win.empty:SetPoint("CENTER", win, "TOPLEFT", RIGHT_X + RIGHT_W / 2, -(TOP + HEAD + BH / 2))
     win.empty:SetText("The arena needs creatures from your bestiary. Go and meet some.")
     win.line = text(win, 11, false, T.textDim)

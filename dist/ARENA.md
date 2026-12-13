@@ -131,6 +131,42 @@ achievements"): "Build it".
   the scratchpad, each caught (14 by a crash of the test); one left out as a doubled
   safeguard (a record with no name is refused by `AR.Fighter` too).
 
+## The party's side as wide as its cards, and the words nobody ever saw (0.1.943; `win.words`, `c.under`, `PARTY_W`, `GAP`; tag `stage/before-party-narrow`)
+
+Asked after the screenshot of 0.1.939 ("Narrow the party panel outside a fight, where its
+right half is empty?"): "Narrow it".
+
+- FOUND WHILE READING, and it changes what was told to the player: that half was never
+  meant to be empty. Since 0.1.916 a card's line (level, xp, its risk of falling; after
+  a fight "+4 xp", "LEVEL UP", "FALLEN", "Withdrew") and its rules at full size were
+  written beside it, and the boss's line ("Boss 219 of 269 · beaten 2") under the boss,
+  all as texts of the WINDOW. The sides are child frames of the window with a filled
+  ground (0.1.915), and a frame's own texts are drawn UNDER its child frames. So none
+  of those lines has been seen in game: on the screenshots of 0.1.934, 0.1.936 and
+  0.1.939 there is nothing beside a party card and nothing between the boss and
+  Weaker / Stronger. The draw order is REASONED from how the game layers frames; the
+  missing lines are seen. Claude had told the player the space "is where each card's
+  fight text is written during a fight": wrong, said without reading the code.
+- NOW: `win.words`, a frame over the whole window at level + 3 (sides + 1, an empty
+  place + 2, cards + 4), owns every text that stands on a side: each card's line, the
+  boss's, and the words shown with no creatures in the book (`win.empty`). A party
+  card's line is UNDER its card (9 pt, one line, centred, as wide as the side), as the
+  boss's is. The rules beside a card are gone (`c.info`): the card shows them, and the
+  rules' rows under the boss.
+- The party's side is `PAD + PW + PAD` = 154 wide (was 334), at all times: a side that
+  changed width when a fight began would move the boss or the window. The gap between
+  two party cards is 24 (was 10) and there are 18 under the last, for the lines: the
+  window is 899 high (was 853) and 1126 wide (was 1306); the deck's list has 31 rows.
+- LESSON: a text is drawn with the frame that owns it; one that stands on a child
+  frame's ground must belong to that child or to a frame over it. The stand-in cannot
+  see what is drawn over what: test L6b checks the owner and the levels instead.
+- Also wrong in the last reply: "the window is at full size on your screen" was read
+  off a picture 2000 px wide, which is most likely a scaled copy; whether the fit is at
+  work on the player's screen is NOT KNOWN.
+- Tests: L6, L6b, L7, L11, L22; 377 checks; 17 bugs put back with `mutnarrow.py` in the
+  scratchpad, each caught (one by a crash of the test). UNSEEN IN GAME: that the lines
+  now show, and how they read.
+
 ## Three sides: the deck has its own, at the left (0.1.939; `win.deckSide`, `DECK_X`, `DECK_PW`, `PARTY_X`, `ROOM`, `AR.Fit(screenH, h, screenW, w)`; tag `stage/before-deck-side`)
 
 The player on 0.1.938 (the list under the boss): "let's add a third section to this panel,
@@ -158,8 +194,8 @@ zone."
   units out past the boss's side on either hand. Since 0.1.941 the rules are as wide
   as that side and edge to edge with it (`RULES_W = BOSS_W`, `RULES_X = BOSS_X`; a
   rule's two dropdowns at their least and its number need 232 of 266). Also seen and
-  NOT changed, put to the player: the party's side is half empty outside a fight (the
-  170 beside each card is where a fight's lines are written), and the deck's side is
+  NOT changed, put to the player: the party's side is half empty (WHY: the section
+  above; what was said here about a fight's lines was wrong), and the deck's side is
   mostly empty with four cards.
 - NOT KNOWN: how the wider window sits in the docks (Windows.lua) beside other windows;
   whether 29 rows of 20 read well against the cards once the deck is long.
