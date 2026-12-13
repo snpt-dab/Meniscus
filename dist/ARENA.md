@@ -178,6 +178,11 @@ right half is empty?"): "Narrow it".
   wanted or one: which of the two this says is NOT clear, asked again; nothing
   changed); "probably will want a search/filter for later, yes" (LATER: not built, do
   not build before asked); "not sure re: signature picks." (left as it is).
+- DECIDED 2026-12-13, asked again: "keep both". A card of the party keeps its ticked box
+  AND its ringed row. Same message: "this is not full screen. i'm not sure what 'full
+  size' means": Claude's words "at full size" (the window drawn at the size it was
+  built, not made smaller by the fit) read as "fills the screen". Say "not shrunk"
+  and say what it would mean for them, or leave it out.
 - Noticed on that picture, not changed, the player not yet told more than a line: the
   boss's card reads "#219" (the creature's number in the book) while the line under it
   reads "Boss 1 of 269" (its rung): two numbers for one boss. The boss shown is the one
