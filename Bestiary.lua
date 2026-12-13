@@ -3821,6 +3821,7 @@ local function build()
     end)
     box:SetScript("OnEditFocusGained", function() hint:Hide() end)
     box:SetScript("OnEditFocusLost", function(self) hint:SetShown((self:GetText() or "") == "") end)
+    if ns.SearchX then ns.SearchX.Add(box) end
     win.shell:Lift(box)
     -- (0.1.849) Which creatures the list shows: all, rares, elites, bosses.
     -- (Under pcall: a fault here must not cost the window.)

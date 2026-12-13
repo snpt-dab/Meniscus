@@ -1507,6 +1507,7 @@ local function build()
         hint:SetShown((self:GetText() or "") == "")
         ring(T.border[1], T.border[2], T.border[3], 1)
     end)
+    if ns.SearchX then ns.SearchX.Add(box) end
     win.search = box
     win.shell:Lift(box, win.haveMats, win.skillUps)
 

@@ -20,6 +20,13 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [940] = {
+        "Fixed: the unused buttons list (/men tidy) showed a spell learned a day ago as never cast. A spell now gets four days of play on your bars before it is listed. Spells never cast start those four days with this update.",
+        "Every search box (bags, bank, bestiary, spellbook, recipes, settings) has a small x at its right end that empties it.",
+        "Fixed: the professions window opened by its key in a fight came up high on the left of the screen. It now opens in its usual place above the console.",
+        "Raw mouse input: where the game's own setting says it is on, Meniscus now turns it on at every login without being asked. Settings, General, Mouse turns that off.",
+        "Warlock: the class colour in the mana orb is a light lavender now, not a deep purple.",
+    },
     [939] = {
         "Arena: your deck has its own panel at the left of the window, as tall as the party's, so far more cards are in view at once. The window is wider for it.",
         "Arena: a card's rules now sit on their own under the boss.",

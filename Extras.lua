@@ -3960,6 +3960,33 @@ end
 -- A spell can be ignored instead (usage[char].ignore[spell]): it is kept
 -- in a section at the bottom, and no longer counted in the chat notice.
 local IDLE_DAYS = 4
+-- FROM WHEN A SPELL COUNTS AS IDLE (0.1.940). The player, with a picture
+-- of the list: "i just learned some of these yesterday. it seems like maybe
+-- when the 4 day window triggers for an ability on the hotbar, maybe it
+-- doesn't exclude any other non-4-day icons that are found that haven't yet
+-- been used". Read: a spell never cast counted from play-day 0, so on a
+-- character played five days or more a spell learned yesterday was "never
+-- cast" and listed at once. Now usage[char].seen[spell] keeps the play-day
+-- a spell was first found on a bar, and a spell is idle from its last cast
+-- or from that day, whichever is later. A spell found on a bar with no such
+-- day on file (everything, at this version's first look) counts from its
+-- last cast if it has one, else from that look: nothing says how long it
+-- had been there, so a never-cast spell is not listed for IDLE_DAYS days
+-- more. The bars are looked at a while after login, whenever a button
+-- changes, and when the list is asked for.
+local TD = { IDLE = IDLE_DAYS, SOON = 3 }
+EX.Tidy = TD
+function TD.From(u, name)
+    if type(u.seen) ~= "table" then u.seen = {} end
+    local last, seen = u.last[name], u.seen[name]
+    if type(last) ~= "number" then last = nil end
+    if type(seen) ~= "number" then
+        seen = last or u.days
+        u.seen[name] = seen
+    end
+    if last and last > seen then return last end
+    return seen
+end
 local function usageTable()
     local db = MinimalUIDB
     if not db then return end
@@ -3973,7 +4000,10 @@ end
 local function idleButtons()
     local u = usageTable()
     local out, ign, byName = {}, {}, {}
-    if not (u and GetActionInfo) or u.days <= IDLE_DAYS then return out, u, ign end
+    if not (u and GetActionInfo) then return out, u, ign end
+    -- (still learning what is pressed: nothing is listed, but what is on the
+    -- bars is written down all the same)
+    local learning = u.days <= IDLE_DAYS
     for slot = 1, 120 do
         local ok, kind, id = pcall(GetActionInfo, slot)
         if ok and kind == "spell" and num(id) then
@@ -3986,13 +4016,17 @@ local function idleButtons()
             if type(name) == "string" and not secret(name) and auto ~= true then
                 local passive = C_Spell.IsSpellPassive and call(C_Spell.IsSpellPassive, id)
                 local last = u.last[name] or 0
-                if passive ~= true and u.days - last >= IDLE_DAYS then
+                local from = TD.From(u, name)
+                -- (one you chose to ignore stays in its section as before, by
+                -- its last cast alone: it must not come and go with this rule)
+                local kept = u.ignore ~= nil and u.ignore[name] == true and u.days - last >= IDLE_DAYS
+                if not learning and passive ~= true and (kept or u.days - from >= IDLE_DAYS) then
                     -- (One row per spell, however many buttons hold it.)
                     local e = byName[name]
                     if e then
                         e.slots[#e.slots + 1] = slot
                     else
-                        e = { slot = slot, slots = { slot }, name = name, id = id, idle = u.days - last, never = u.last[name] == nil,
+                        e = { slot = slot, slots = { slot }, name = name, id = id, idle = kept and (u.days - last) or (u.days - from), ago = u.days - last, never = u.last[name] == nil,
                               icon = C_Spell.GetSpellTexture and call(C_Spell.GetSpellTexture, id) }
                         byName[name] = e
                         e.ignored = u.ignore ~= nil and u.ignore[name] == true
@@ -4142,7 +4176,7 @@ local function showTidy()
             r.name:SetText(e.name)
             local c = e.ignored and T.textDim or T.text
             r.name:SetTextColor(c[1], c[2], c[3])
-            r.note:SetText((e.never and "never cast" or (e.idle .. " play days ago"))
+            r.note:SetText((e.never and "never cast" or ((e.ago or e.idle) .. " play days ago"))
                 .. (#e.slots > 1 and ("  ·  " .. #e.slots .. " buttons") or ""))
             -- The pills on the right, and the note kept short of them.
             r.off:SetShown(not e.ignored)
@@ -4162,6 +4196,7 @@ local function showTidy()
     w:Show()
 end
 ns.commands.tidy = function() pcall(showTidy) end
+TD.List, TD.Usage = idleButtons, usageTable
 local function buildUsage()
     local u = usageTable()
     if not u then return end
@@ -4176,10 +4211,20 @@ local function buildUsage()
         u.n[name] = (u.n[name] or 0) + 1
         u.last[name] = u.days
     end)
+    -- (what is on the bars is written down whenever a button changes: a
+    -- spell put there counts from that day. A login changes every button.)
+    local due = false
+    local ev2 = CreateFrame("Frame")
+    pcall(ev2.RegisterEvent, ev2, "ACTIONBAR_SLOT_CHANGED")
+    ev2:SetScript("OnEvent", function()
+        if due then return end
+        due = true
+        C_Timer.After(TD.SOON, function() due = false; pcall(idleButtons) end)
+    end)
     -- A word in chat, once per day of play, when a few have piled up.
     C_Timer.After(25, function()
-        if u.toldDay == u.days or InCombatLockdown() then return end
         local ok, list = pcall(idleButtons)
+        if u.toldDay == u.days or InCombatLockdown() then return end
         if ok and #list >= 3 then
             u.toldDay = u.days
             ns:Print(#list .. " spells on your bars haven't been cast in your last " .. IDLE_DAYS

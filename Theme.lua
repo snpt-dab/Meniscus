@@ -1816,6 +1816,72 @@ function ns.Pill(parent, label, onClick, opts)
     return b
 end
 
+-- ── A search field's "x" (0.1.940) ───────────────────────────────────────
+-- The player: "there needs to be an "x" to clear search fields for any of
+-- our search fields anywhere, including bestiary". One for all six (bags,
+-- bank, bestiary, settings, recipes, spellbook): ns.SearchX.Add(box), called
+-- AFTER the field's own scripts are set (it hooks OnTextChanged; a SetScript
+-- after it would throw the hook away). The mark shows only while something
+-- is typed. A click empties the field, so the field's own OnTextChanged
+-- does what it does for an empty search, and lets go of the keyboard, as
+-- Escape does. The typed words end short of the mark. A fault here costs
+-- the mark and not the window: MinimalUIDB.searchx says what it was.
+local SX = { D = 10, HIT = 20, IN = 2, ROOM = 24, TEX = "Interface/AddOns/Meniscus/Media/micro_clear.tga" }
+ns.SearchX = SX
+function SX.Has(box)
+    local t = box:GetText()
+    return type(t) == "string" and t ~= ""
+end
+function ns.SearchClear(box)
+    if box.clearX then return box.clearX end
+    local b = CreateFrame("Button", nil, box)
+    b:SetSize(SX.HIT, SX.HIT)
+    b:SetPoint("RIGHT", box, "RIGHT", -SX.IN, 0)
+    local tex = b:CreateTexture(nil, "ARTWORK")
+    tex:SetSize(SX.D, SX.D)
+    tex:SetPoint("CENTER")
+    tex:SetTexture(SX.TEX)
+    b.tex = tex
+    function b.Paint(over)
+        local c = over and T.text or T.textDim
+        tex:SetVertexColor(c[1], c[2], c[3], 1)
+    end
+    b.Paint(false)
+    b:SetScript("OnEnter", function() b.Paint(true) end)
+    b:SetScript("OnLeave", function() b.Paint(false) end)
+    b:SetScript("OnClick", function()
+        box:SetText("")
+        box:ClearFocus()
+    end)
+    -- (the field may be lifted onto a window's band after this: its level
+    -- is asked at every look)
+    function b.Look()
+        b:SetFrameLevel(box:GetFrameLevel() + 2)
+        local has = SX.Has(box)
+        if not has then b.Paint(false) end
+        b:SetShown(has)
+    end
+    local l, t, bt = 10, 0, 0
+    if box.GetTextInsets then
+        local ok, a1, _, a3, a4 = pcall(box.GetTextInsets, box)
+        if ok and type(a1) == "number" then l, t, bt = a1, tonumber(a3) or 0, tonumber(a4) or 0 end
+    end
+    box:SetTextInsets(l, SX.ROOM, t, bt)
+    box:HookScript("OnTextChanged", b.Look)
+    box:HookScript("OnShow", b.Look)
+    box.clearX = b
+    b.Look()
+    return b
+end
+function SX.Add(box)
+    if not box then return nil end
+    local ok, got = pcall(ns.SearchClear, box)
+    if ok then return got end
+    if type(MinimalUIDB) == "table" then MinimalUIDB.searchx = tostring(got) end
+    return nil
+end
+-- ── end of a search field's "x"
+
 -- ── Dropdown (shared, 0.1.818) ────────────────────────────────────────────
 -- The player, on the Roster's two sort buttons: "i would rather do choices
 -- like the roster sort, with dropdown-style elements instead of buttons so

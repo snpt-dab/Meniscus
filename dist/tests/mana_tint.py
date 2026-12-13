@@ -108,7 +108,8 @@ for kind in ('eddy', 'wisp', 'flash'):
         check('%s, %s: taken together the swirls are a warm yellow (red over green over blue)' % (c, kind), mean(w, 3) > mean(w, 4) > mean(w, 5), (mean(w, 3), mean(w, 4), mean(w, 5)))
     w = wheel(game('WARLOCK'), kind)
     check('WARLOCK, %s: taken together a violet (blue over red over green)' % kind, mean(w, 5) > mean(w, 3) > mean(w, 4), (mean(w, 3), mean(w, 4), mean(w, 5)))
-    check('WARLOCK, %s: and darker than the plain prism' % kind, sum(mean(w, i) for i in (3, 4, 5)) < sum(mean(w, i) for i in (0, 1, 2)) - 0.1)
+    # (it was "darker than the plain prism", the deep violet first asked for; then: "a lighter lavender and no harsh purples")
+    check('WARLOCK, %s: a LIGHT lavender: no part of it under two thirds of its blue' % kind, min(mean(w, 3), mean(w, 4)) > mean(w, 5) * 0.66, (mean(w, 3), mean(w, 4), mean(w, 5)))
 check('PALADIN is the warmer of the two golds', mean(wheel(game('PALADIN'), 'wisp'), 5) < mean(wheel(game('PRIEST'), 'wisp'), 5))
 check('WARLOCK is shown dimmer; nobody else is', all(c[6] == 0.8 for c in wheel(game('WARLOCK'), 'wisp')) and all(c[6] == 1 for cl in MANA if cl != 'WARLOCK' for c in wheel(game(cl), 'wisp')))
 w = wheel(game('DRUID'), 'wisp')
@@ -212,13 +213,20 @@ for c in MANA:
     check('7p %s: the bright colour is a real colour, three parts and no dimming' % c, len(s) == 3 and all(0 <= x <= 1 for x in s), s)
     check('7q %s: its strongest part is full' % c, abs(max(s) - 1) < 1e-9, s)
     check("7r %s: it leans the way the class's colour does" % c, order(s) == order(tint[:3]), (s, tint))
-    check('7s %s: and is more saturated (its parts farther apart)' % c, max(s) - min(s) > max(tint[:3]) - min(tint[:3]) + 0.1, (s, tint))
+    if c == 'WARLOCK':
+        check('7s WARLOCK: given by hand, and NOT more saturated than the class\'s colour (a worked-out one would be a strong violet)', max(s) - min(s) <= max(tint[:3]) - min(tint[:3]), (s, tint))
+    else:
+        check('7s %s: and is more saturated (its parts farther apart)' % c, max(s) - min(s) > max(tint[:3]) - min(tint[:3]) + 0.1, (s, tint))
     check('7t %s: worked out once and kept' % c, lua.eval('Orbs.ManaBright(Orbs.MANA_TINT.%s) == Orbs.ManaBright(Orbs.MANA_TINT.%s)' % (c, c)))
 check('7u no colour: no bright colour, no error', bright('WARRIOR') is None and bright('PRIEST', level=None) is not None
       and game('PRIEST', False).eval('Orbs.ManaBright((Orbs.ManaTint())) == nil') and game('PRIEST').eval('Orbs.ManaBright(nil) == nil')
       and game('PRIEST').eval('Orbs.ManaBright(0.55) == nil'))
 s = bright('WARLOCK')
-check('7v WARLOCK: a full violet here (blue full, green nearly none), not the dimmed one', s[2] == 1 and s[1] < 0.1 and 0.3 < s[0] < 0.7, s)
+check('7v WARLOCK: a light lavender (blue full, red and green both over seven tenths), not the dimmed one', s[2] == 1 and s[1] > 0.7 and s[0] > s[1], s)
+tw = list(game('WARLOCK').eval('Orbs.MANA_TINT.WARLOCK').values())[:4]
+check('7v2 and the class\'s own colour is a lavender too: no part under two thirds of its blue, still shown dimmer', min(tw[0], tw[1]) > tw[2] * 0.66 and tw[2] > tw[0] > tw[1] and tw[3] == 0.8, tw)
+mg = bright('MAGE')
+check('7v3 and it is not the mage\'s violet: plainly paler', s[1] - mg[1] > 0.2, (s, mg))
 
 # The motes.
 def mote(c, level, dot, sw=None):
@@ -319,7 +327,7 @@ for cls in ('WARLOCK', 'PRIEST', 'DRUID', 'SHAMAN'):
         check('8k %s dot %d: each step is nearer the mana\'s blue, the last %d parts in 100 of the way' % (cls, c, round(ME['mix'] * 100)),
               all(far(b) <= far(a) + 1e-12 for a, b in zip(steps, steps[1:])) and all(abs(e - (o + (bl - o) * ME['mix'])) < 1e-9 for e, o, bl in zip(steps[-1], own, BLUE)), steps[-1])
 core = mote('WARLOCK', 'clear', 2)[1:]
-check('8l the warlock\'s middle dot: violet as a point, blue with a trace of violet when melted', core[0] > 0.45 and core[1] < 0.1 and core[2] == 1 and col(wl, 2, ME['steps'])[2] > 0.9 and BLUE[0] < col(wl, 2, ME['steps'])[0] < 0.35 and 0.4 < col(wl, 2, ME['steps'])[1] < BLUE[1], (core, col(wl, 2, ME['steps'])))
+check('8l the warlock\'s middle dot: lavender as a point, blue with a trace of it when melted', core[0] > 0.8 and core[1] > 0.7 and core[2] == 1 and col(wl, 2, ME['steps'])[2] > 0.9 and BLUE[0] < col(wl, 2, ME['steps'])[0] < 0.36 and BLUE[1] < col(wl, 2, ME['steps'])[1] < 0.56, (core, col(wl, 2, ME['steps'])))
 plain = game('WARRIOR')
 check('8m no class colour: the prism\'s own at any step, and no melt asked for in the loop', all(col(plain, c, 12) == PRISM[c - 1] for c in (1, 2, 3))
       and 'local melt, wide, flat, strength = Orbs.MoteMelt(p, tint and lv or nil)' in UPDATE and UPDATE.count('Orbs.MoteMelt(') == 1)

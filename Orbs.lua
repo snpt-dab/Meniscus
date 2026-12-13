@@ -1733,7 +1733,13 @@ end
 local MANA_TINT = {
     PRIEST  = { 1.00, 0.92, 0.60 },       -- holy: pale gold
     PALADIN = { 1.00, 0.84, 0.46 },       -- holy: a warmer gold
-    WARLOCK = { 0.50, 0.24, 0.78, 0.80 }, -- shadow: deep violet, dimmer
+    -- (0.1.940; the player: "let's just make the warlock one more subtle. a
+    -- lighter lavender and no harsh purples. the rest are fine for now."
+    -- It was a deep violet, 0.50 0.24 0.78, whose bright colour for the
+    -- motes came out 0.50 0.03 1.00. The bright colour is given by hand
+    -- here: worked out from so pale a tint it would be a strong violet
+    -- again.)
+    WARLOCK = { 0.76, 0.66, 0.96, 0.80, bright = { 0.84, 0.76, 1.00 } }, -- shadow: a light lavender, dimmer
     MAGE    = { 0.74, 0.62, 1.00 },       -- arcane: pale violet
     DRUID   = { 0.56, 0.94, 0.52 },       -- nature: leaf green
     SHAMAN  = { 0.40, 0.88, 0.94 },       -- storm: teal

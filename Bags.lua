@@ -1167,6 +1167,7 @@ local function build()
     end)
     box:SetScript("OnEditFocusGained", function() hint:Hide() end)
     box:SetScript("OnEditFocusLost", function(self) hint:SetShown((self:GetText() or "") == "") end)
+    if ns.SearchX then ns.SearchX.Add(box) end
     win.search = box
 
     local sort

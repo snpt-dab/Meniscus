@@ -912,11 +912,33 @@ end
 -- the asking: the game's setting is left as it is.
 -- `MinimalUIDB.rawmouse`: the last eight askings, each with what the game's
 -- setting read before it and whether the game took the command.
+-- (0.1.940) The player: "this is not working as expected; i still have to
+-- click the macro". READ in the saved file: no switch and not one asking on
+-- record, so it had never been switched on (that takes a command or a click
+-- in the settings, and the first report never asked for a second step). So
+-- the switch has three states now: true (asked for), false (asked not to),
+-- nothing (never said). Never said, the game's OWN setting decides: where it
+-- reads "1" the player has asked the game for raw mouse input, and the
+-- command is given at login without any switch of ours. A tester whose
+-- setting reads "0" gets nothing, as before. One more asking ten seconds on
+-- (the macro was always clicked well after login).
 do
     local R = {}
     ns.RawMouse = R
-    R.CVAR, R.AGAIN = "rawMouseEnable", 3
-    function R.On() return type(MinimalUIDB) == "table" and MinimalUIDB.rawMouse == true end
+    R.CVAR, R.AGAIN = "rawMouseEnable", { 3, 10 }
+    -- "on" (asked for), "off" (asked not to), "game" (never said: as the
+    -- game's own setting reads), "none" (no saved settings yet).
+    function R.Mode()
+        if type(MinimalUIDB) ~= "table" then return "none" end
+        if MinimalUIDB.rawMouse == true then return "on" end
+        if MinimalUIDB.rawMouse == false then return "off" end
+        return "game"
+    end
+    function R.On()
+        local m = R.Mode()
+        if m == "on" then return true end
+        return m == "game" and R.Read() == "1"
+    end
     function R.Read()
         local get = (C_CVar and C_CVar.GetCVar) or GetCVar
         if type(get) ~= "function" then return nil end
@@ -953,7 +975,7 @@ do
     end
     function R.Set(on)
         if type(MinimalUIDB) ~= "table" then return end
-        MinimalUIDB.rawMouse = on and true or nil
+        MinimalUIDB.rawMouse = on and true or false
         if on then
             local ok = R.Apply("switched on")
             ns:Print(ok and "Raw mouse input is on, and Meniscus will turn it on at every login."
@@ -966,16 +988,29 @@ do
         rest = (rest or ""):match("^%s*(%S*)")
         if rest == "on" then return R.Set(true) end
         if rest == "off" then return R.Set(false) end
-        ns:Print("Raw mouse input at login: " .. (R.On() and "on" or "off") .. ". The game's setting reads "
+        local m = R.Mode()
+        ns:Print("Raw mouse input at login: " .. (R.On() and "on" or "off")
+            .. (m == "game" and " (as the game's own setting says)" or "") .. ". The game's setting reads "
             .. tostring(R.Read()) .. ". /men rawmouse on | off")
     end
     local f = CreateFrame("Frame")
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
     f:SetScript("OnEvent", function()
-        if not R.On() then return end
-        R.Apply("entering the world")
-        C_Timer.After(R.AGAIN, function()
-            if R.On() then R.Apply("three seconds on") end
-        end)
+        local m = R.Mode()
+        if not R.On() then
+            -- (once a session, so the record says why nothing was asked)
+            if m == "game" and not R.said then
+                R.said = true
+                note((ns.version or "?") .. " entering the world: no switch set and the game's own setting reads "
+                    .. tostring(R.Read()) .. ": nothing asked")
+            end
+            return
+        end
+        R.Apply("entering the world" .. (m == "game" and ", by the game's own setting" or ""))
+        for _, t in ipairs(R.AGAIN) do
+            C_Timer.After(t, function()
+                if R.On() then R.Apply(t .. " seconds on") end
+            end)
+        end
     end)
 end

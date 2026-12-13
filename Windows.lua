@@ -45,6 +45,7 @@ local open = {}            -- frame -> side, while it is shown and docked
 local stack = {}           -- our own open windows, oldest first (for Esc)
 local pending = {}         -- frame -> "place" / "hide", owed after combat
 local seating = {}         -- frame -> true while we are the one calling SetPoint
+local seated = {}          -- frame -> the side it was last put at (0.1.940)
 local proxy, proxySelf
 
 local function isOurs(name) return name:sub(1, 9) == "MinimalUI" end
@@ -76,6 +77,7 @@ end
 local function place(f, side)
     if locked(f) then pending[f] = "place" return end
     if side == "pin" then side = PINNED[hooked[f]] or "right" end
+    seated[f] = side
     local s = f:GetScale()
     if not s or s <= 0 then s = 1 end
     local sh = UIParent:GetHeight()
@@ -188,6 +190,14 @@ local function opened(f, forced)
         for other, oside in pairs(open) do
             if other ~= f and oside == "center" and other:IsShown() and real(other) then close(other) end
         end
+        -- (0.1.940) A guarded window of ours shown in a fight (the
+        -- professions window, by its key) can't be moved until the fight
+        -- ends: the dock it stands in is its side, and what is there makes
+        -- way, as for a window dragged there.
+        if not forced and not open[f] and isOurs(name) and locked(f)
+            and (seated[f] == "left" or seated[f] == "right") then
+            forced = seated[f]
+        end
         if forced then
             side = forced
             if pinnedOn(side, f) then side = flip(side) end
@@ -234,6 +244,23 @@ local function guessSide(f, name)
     if side ~= "center" and not free(side, f) and free(flip(side), f) then side = flip(side) end
     return side
 end
+
+-- (0.1.940) A window of ours that is NOT up is put where it would open now.
+-- The player, of the professions key: "during combat the panel opens high on
+-- the top left of the screen, but out of combat it opens in the standard
+-- zone at the bottom left". READ: that window holds guarded buttons, its key
+-- shows it in a fight by a guarded snippet, and place() may not move a
+-- guarded window in a fight (it only owes the move), so the window came up
+-- wherever it last stood: at its first-time place, high on the left, in a
+-- session where it had not been opened out of a fight yet. So its module
+-- asks for this as a fight begins (before the lock). True when it was put.
+function ns.WindowSeat(f)
+    local name = f and hooked[f]
+    if not name or f:IsShown() or locked(f) then return false end
+    place(f, guessSide(f, name))
+    return true
+end
+function ns.WindowSeatedAt(f) return f and seated[f] or nil end
 
 local function dropSpecial(name)
     for i = #UISpecialFrames, 1, -1 do

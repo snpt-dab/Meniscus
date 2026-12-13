@@ -626,6 +626,7 @@ local function build()
     end)
     box:SetScript("OnEditFocusGained", function() hint:Hide() end)
     box:SetScript("OnEditFocusLost", function(self) hint:SetShown((self:GetText() or "") == "") end)
+    if ns.SearchX then ns.SearchX.Add(box) end
     win.searchBox = box
     win.blizz = pill(win, "Hide Blizzard bank", function() BK:ShowBlizzard(false) end)
     win.blizz:SetPoint("RIGHT", box, "LEFT", -8, 0)

@@ -727,6 +727,13 @@ function PB.FightKey()
         ClearOverrideBindings(owner)
         if not on then return true end
         PB.RefWin()
+        -- (0.1.940: shown by the key in a fight it can't be moved, so it is
+        -- put at its dock now, before the lock: Windows.lua, ns.WindowSeat)
+        if win and not win:IsShown() and ns.WindowSeat then
+            local ok, sat = pcall(ns.WindowSeat, win)
+            keyNote((ok and sat == true) and "professions: window put at its dock as a fight began"
+                or "professions: window could not be put at its dock as a fight began")
+        end
         if not toggle.hasWin then
             keyNote("professions: no window yet as a fight began, the key left to the game")
             return true

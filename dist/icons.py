@@ -518,6 +518,8 @@ def icons():
     I['flight'] = Icon().poly(wing).line(wing, w=1.0, close=True)
     # Two coins, one in front of the other: an auctioneer.
     I['coins'] = Icon().dot(15.0, 9.2, 5.0).dot(9.4, 14.6, 5.4).minus(Icon().ring(9.4, 14.6, 6.2, w=1.5))
+    # (the mark that empties a search field: two strokes, drawn about ten pixels across)
+    I['clear'] = Icon().line([(3.4, 3.4), (20.6, 20.6)], w=2.9).line([(20.6, 3.4), (3.4, 20.6)], w=2.9)
     return I
 
 

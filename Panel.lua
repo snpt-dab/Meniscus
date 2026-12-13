@@ -1754,6 +1754,7 @@ local function build()
         results:Fill(q)
         p.pageTitle:SetText("Search")
     end)
+    if ns.SearchX then ns.SearchX.Add(box) end
     searchBox = box
     local close = CreateFrame("Button", nil, p)
     close:SetSize(22, 22)
