@@ -20,11 +20,15 @@ def src(name):
 THEME = src('Theme.lua')
 A, B = '-- ── A search field\'s "x"', '-- ── end of a search field\'s "x"'
 BLOCK = THEME[THEME.index(A):THEME.index(B)] if A in THEME else ''
+# The file's own beginning, run as it stands before the block (0.1.948): the block is given the names
+# Theme.lua really has, and no others. The stand-in of before made a global T, the name the other files give
+# the theme; Theme.lua has none, so in the game the mark's first painting raised and the test never knew.
+HEAD_END = 'ns.Theme = Theme\n'
+HEAD = THEME[:THEME.index(HEAD_END) + len(HEAD_END)] if HEAD_END in THEME else ''
 
 WORLD = r'''
 MinimalUIDB = {}
 ns = {}
-T = { text = { 0.9, 0.9, 0.9 }, textDim = { 0.5, 0.5, 0.5 } }
 MADE, NO_FRAMES = {}, false
 local W = {}
 W.__index = W
@@ -77,6 +81,12 @@ function field()
     return box
 end
 function typed(box, t) box:SetFocus(); box:SetText(t) end
+ns.CreateFrame = CreateFrame
+function run(src)
+    local f, e = loadstring(src, "Theme.lua")
+    if not f then error(e) end
+    f("Meniscus", ns)
+end
 '''
 RES = []
 
@@ -89,31 +99,33 @@ def check(what, ok, got=None):
 def world():
     rt = L.LuaRuntime(unpack_returned_tuples=True)
     rt.execute(WORLD)
-    rt.execute(BLOCK)
+    rt.globals().run(HEAD + BLOCK)
     return rt
 
 
 check('0 the block is in Theme.lua', BLOCK != '')
+check('0b and so is the file\'s beginning, which gives the theme its name here', HEAD != '' and 'local Theme = {' in HEAD)
+check('0c the block reads the theme by this file\'s name for it, never by the other files\' T', 'Theme.text' in BLOCK and not re.search(r'(?<![\w.])T\.', BLOCK))
 rt = world()
 rt.execute('BOX = field(); X = ns.SearchX.Add(BOX)')
 check('1a an empty field: the mark is made, and not shown', rt.eval('X ~= nil and X.kind == "Button" and X.parent == BOX') and rt.eval('X:IsShown()') is False)
 check('1b at the field\'s right end, with a hit box larger than the mark', rt.eval('X.pt[1] == "RIGHT" and X.pt[2] == BOX and X.pt[3] == "RIGHT" and X.pt[4] < 0')
       and rt.eval('X.w') > rt.eval('X.tex.w') and rt.eval('X.w') <= 22, rt.eval('X.w'))
-check('1c our own picture, dim at rest', rt.eval('X.tex.tex') == 'Interface/AddOns/Meniscus/Media/micro_clear.tga' and rt.eval('X.tex.col[1]') == 0.5
+check('1c our own picture, dim at rest', rt.eval('X.tex.tex') == 'Interface/AddOns/Meniscus/Media/micro_clear.tga' and rt.eval('X.tex.col[1]') == 0.60
       and os.path.exists(os.path.join(ADDON, 'Media', 'micro_clear.tga')))
 check('1d the typed words end short of it; the left margin is the field\'s own', rt.eval('BOX.insets[1]') == 10 and rt.eval('BOX.insets[2]') >= rt.eval('X.w') - rt.eval('X.pt[4]'), rt.eval('BOX.insets[2]'))
 rt.execute('typed(BOX, "Silk")')
 check('2a something typed: the mark shows', rt.eval('X:IsShown()') is True)
 check('2b and the field\'s own search ran, as before', rt.eval('BOX.query') == 'silk' and rt.eval('BOX.asked') == 1)
 rt.execute('X.scripts.OnEnter(X)')
-check('2c pointed at: light', rt.eval('X.tex.col[1]') == 0.9)
+check('2c pointed at: light', rt.eval('X.tex.col[1]') == 0.92, rt.eval('X.tex.col[1]'))
 rt.execute('X.scripts.OnClick(X)')
 check('3a CLICKED: the field is empty', rt.eval('BOX:GetText()') == '')
 check('3b the field\'s own search heard the empty text (the list is whole again)', rt.eval('BOX.query') == '' and rt.eval('BOX.asked') == 2, rt.eval('BOX.asked'))
 check('3c the keyboard is let go, as Escape does, and the hint is back', rt.eval('BOX:HasFocus()') is False and rt.eval('BOX.hint.shown') is True)
-check('3d the mark is gone, and dim for its next showing', rt.eval('X:IsShown()') is False and rt.eval('X.tex.col[1]') == 0.5)
+check('3d the mark is gone, and dim for its next showing', rt.eval('X:IsShown()') is False and rt.eval('X.tex.col[1]') == 0.60)
 rt.execute('X.scripts.OnEnter(X); X.scripts.OnLeave(X)')
-check('3e pointed at and left: dim', rt.eval('X.tex.col[1]') == 0.5)
+check('3e pointed at and left: dim', rt.eval('X.tex.col[1]') == 0.60)
 rt.execute('BOX:SetText("ore")')
 check('4a text put there by code, not typed: the mark shows all the same', rt.eval('X:IsShown()') is True)
 rt.execute('BOX:Fire("OnEscapePressed")')
@@ -146,6 +158,11 @@ rt.execute('BOX = field(); NO_FRAMES = true; OK, X = pcall(ns.SearchX.Add, BOX)'
 check('7a a game that will not make the mark: no fault reaches the window, nothing returned', rt.eval('OK') is True and rt.eval('X') is None)
 check('7b and it is on record', 'no frames here' in (rt.eval('MinimalUIDB.searchx') or ''), rt.eval('MinimalUIDB.searchx'))
 check('7c the field is as it was', rt.eval('BOX.insets[2]') == 10 and rt.eval('BOX.clearX') is None and rt.eval('BOX.hooks.OnTextChanged') is None)
+rt = world()
+rt.execute('BOX = field(); BOX.SetTextInsets = function() error("no margins to set") end; N = #MADE; OK, X = pcall(ns.SearchX.Add, BOX)')
+check('7e a fault AFTER the button is made (as seen in game on 0.1.947): on record, and no half-made mark is left showing',
+      rt.eval('OK') is True and rt.eval('X') is None and 'no margins' in (rt.eval('MinimalUIDB.searchx') or '')
+      and rt.eval('#MADE == N + 1 and MADE[#MADE].kind == "Button" and MADE[#MADE].shown == false'), rt.eval('MinimalUIDB.searchx'))
 rt.execute('OK2, X3 = pcall(ns.SearchX.Add, nil)')
 check('7d no field: nothing, no fault', rt.eval('OK2') is True and rt.eval('X3') is None)
 

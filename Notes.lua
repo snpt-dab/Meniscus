@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [948] = {
+        "Fixed: the x in the search boxes did nothing. It now lights up when pointed at, a click empties the box, and it only shows while something is typed.",
+    },
     [947] = {
         "Spending mana now stirs the whole mana orb: the cloudy patterns are shoved away from the surface and the liquid swirls round, carrying the eddies and bright spots with it, then settles.",
     },

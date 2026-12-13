@@ -1826,6 +1826,12 @@ end
 -- does what it does for an empty search, and lets go of the keyboard, as
 -- Escape does. The typed words end short of the mark. A fault here costs
 -- the mark and not the window: MinimalUIDB.searchx says what it was.
+-- (0.1.948) Seen on 0.1.947: "the x isn't doing anything; mouseover doesn't
+-- change its appearance, clicking doesn't clear the field". The record:
+-- "attempt to index a nil value" at the colour's line: it read the theme as
+-- T, the name every OTHER file gives it; in this file it is Theme. So the
+-- making stopped at the first painting and left a button with a picture and
+-- no scripts, always shown. The button is hidden until it is whole now.
 local SX = { D = 10, HIT = 20, IN = 2, ROOM = 24, TEX = "Interface/AddOns/Meniscus/Media/micro_clear.tga" }
 ns.SearchX = SX
 function SX.Has(box)
@@ -1835,6 +1841,7 @@ end
 function ns.SearchClear(box)
     if box.clearX then return box.clearX end
     local b = CreateFrame("Button", nil, box)
+    b:Hide()
     b:SetSize(SX.HIT, SX.HIT)
     b:SetPoint("RIGHT", box, "RIGHT", -SX.IN, 0)
     local tex = b:CreateTexture(nil, "ARTWORK")
@@ -1843,7 +1850,7 @@ function ns.SearchClear(box)
     tex:SetTexture(SX.TEX)
     b.tex = tex
     function b.Paint(over)
-        local c = over and T.text or T.textDim
+        local c = over and Theme.text or Theme.textDim
         tex:SetVertexColor(c[1], c[2], c[3], 1)
     end
     b.Paint(false)
