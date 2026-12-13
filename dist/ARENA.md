@@ -131,13 +131,41 @@ achievements"): "Build it".
   the scratchpad, each caught (14 by a crash of the test); one left out as a doubled
   safeguard (a record with no name is refused by `AR.Fighter` too).
 
+## Three sides: the deck has its own, at the left (0.1.939; `win.deckSide`, `DECK_X`, `DECK_PW`, `PARTY_X`, `ROOM`, `AR.Fit(screenH, h, screenW, w)`; tag `stage/before-deck-side`)
+
+The player on 0.1.938 (the list under the boss): "let's add a third section to this panel,
+at the left, to house the list of bench cards, instead of borrowing space from the boss
+zone."
+
+- Left to right now: YOUR DECK (a framed side like the party's, same top and height, 354
+  wide), YOUR PARTY (unchanged inside, moved right), then the boss's room: the boss in
+  its middle with `ROOM` 140 on either hand (VS in the left, what to expect in the
+  right), and under the boss the rules of a card alone, centred on it (290 wide; a
+  rule's second dropdown ends at the rules' right edge, no longer at the window's).
+- The window is 1306 wide (was 1058), as high as before (853). `AR.Fit` now also fits
+  the WIDTH (the smaller of the two fits, never under half; a measure that can't be
+  read is left out): on a screen 1365 by 768 the height still decides (0.87).
+- The list: 330 wide in the side (rows 322; the columns moved in: suit 24, name 50 to
+  178, the earned mark 182, level 198, numbers ending 36 from the right), and as many
+  rows as the side's height holds: 29 (`LIST_ROWS` is worked out from the height). The
+  side's heading IS the deck's ("YOUR DECK  4   rest to recover"); the sorting dropdown
+  stands in the heading at the right.
+- NOT KNOWN: how the wider window sits in the docks (Windows.lua) on the player's
+  screen; whether 29 rows of 20 read well against the cards beside them.
+- Tests: L10, L11 (three sides and the gaps), L15 / L15b / L15c (the side, the list in
+  it, the sorting in the heading), L16 (the rules under the boss), L21 / L21b (the fit
+  by width, shown on a narrow screen), 18Q / 18R. The stand-in's screen has a width now
+  (2400), as the game's has. 376 checks; 40 bugs put back with `mutside.py` in the
+  scratchpad, each caught (three by a crash of the test). UNSEEN IN GAME.
+
 ## The deck is a list (0.1.938; `AR.DeckList(a, how, k)`, `AR.SORTS`, `AR.DeckThumb`, `AR.RowPaint`, `AR:Scroll`, `makeTile`, `win.deck`, `win.sort`, `win.deckThumb`; tag `stage/before-deck-list`)
 
 The player on 0.1.936 (the tiles): "i'm not a fan of the 'bench' concept as-is, i think a
 list of cards is better once this gets to be a larger roster. also, 'Seated' is weird,
 let's use a checkbox or a styled border instead."
 
-- The twelve tiles and their pages are GONE. `win.deck` (362 by 167, under "YOUR DECK",
+- (Where the list stands and how many rows it has changed in the version after: the
+  section above.) The twelve tiles and their pages are GONE. `win.deck` (362 by 167, under "YOUR DECK",
   the tiles' place; the window is no wider) holds eight rows, 20 high, 1 apart
   (`AR.Layout.listRows`, `rowH`, `rowGap`, `listH`). `AR.Tiles` is still the name of the
   rows (the test, `AR:TileMenu`). The wheel over the list moves it three rows a notch

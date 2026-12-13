@@ -1640,35 +1640,50 @@ local UNDER_H, LINE_H, FOOT_H = 18, 22, 50
 -- sight, the wheel moves it, a dropdown sorts it; a card of the party has
 -- its box ticked and its row ringed. (MEASURED on that version's
 -- screenshot: 4.2 wide a character at the tile's size.)
-local DECK_W, RH, RGAP, LIST_ROWS = 362, 20, 1, 8
-local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
+-- THREE SIDES (0.1.939). The player, on that list: "let's add a third
+-- section to this panel, at the left, to house the list of bench cards,
+-- instead of borrowing space from the boss zone." So the deck has a framed
+-- side of its own, the leftmost, as high as the party's: its heading and
+-- the sorting on top, then as many rows as the height holds. The party is
+-- the middle side; the boss stands in the right one with the same room on
+-- either hand (VS in the left of it, what to expect in the right), and the
+-- rules of a card are alone under the boss, centred on it.
+local DECK_W, RH, RGAP = 330, 20, 1
 local PARTY_W = PAD + PW + 10 + INFO + PAD
 local PANEL_H = HEAD + PH * AR.PARTY + GAP * (AR.PARTY - 1) + PAD
-local RIGHT_X = SIDE + PARTY_W + 16
-local RULES_W = 290
-local RIGHT_W = DECK_W + 16 + RULES_W
+local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
+local LIST_ROWS = floor((PANEL_H - HEAD - PAD + RGAP) / (RH + RGAP))
+local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
+local PARTY_X = DECK_X + DECK_PW + 16
+local RIGHT_X = PARTY_X + PARTY_W + 16
+local RULES_W, ROOM = 290, 140
 local BOSS_W = BW + PAD * 2
-local BOSS_X = RIGHT_X + (RIGHT_W - BOSS_W) / 2
+local RIGHT_W = BOSS_W + ROOM * 2
+local BOSS_X = RIGHT_X + ROOM
 local STEP_Y = TOP + HEAD + BH + UNDER_H + 8 -- (Weaker and Stronger, under the boss)
 local BOSS_H = STEP_Y - TOP + 22 + PAD
 local W = floor(RIGHT_X + RIGHT_W + SIDE + 0.5)
 local LOW_Y = TOP + BOSS_H + 14
 local LINE_Y = TOP + PANEL_H + 9
 local H = floor(TOP + PANEL_H + LINE_H + 12 + FOOT_H + 0.5)
-local RULES_X = RIGHT_X + DECK_W + 16
+local RULES_X = RIGHT_X + (RIGHT_W - RULES_W) / 2
 -- (where a card stands on the window, from its left and down from its top,
 -- and how large: seats 1 to 3 one under another in the party's side,
 -- anything after them in the boss's)
 local function cardAt(i)
     if i > AR.PARTY then return BOSS_X + PAD, TOP + HEAD, BK end
-    return SIDE + PAD, TOP + HEAD + (i - 1) * (PH + GAP), PK
+    return PARTY_X + PAD, TOP + HEAD + (i - 1) * (PH + GAP), PK
 end
--- (the window made smaller where the screen is not high enough for it)
-function AR.Fit(screenH, h)
-    if type(screenH) ~= "number" or screenH <= 0 then return 1 end
-    return max(0.5, min(1, (screenH - 24) / h))
+-- (the window made smaller where the screen is not high enough for it, or,
+-- since it has three sides, not wide enough; never under half; a measure
+-- that can't be read is left out)
+function AR.Fit(screenH, h, screenW, w)
+    local k = 1
+    if type(screenH) == "number" and screenH > 0 then k = min(k, (screenH - 24) / h) end
+    if type(screenW) == "number" and screenW > 0 and type(w) == "number" then k = min(k, (screenW - 24) / w) end
+    return max(0.5, k)
 end
-AR.Layout = { w = W, h = H, partyX = SIDE, partyW = PARTY_W, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
+AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, rulesW = RULES_W, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
     lowY = LOW_Y, deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, listH = LIST_H, rulesX = RULES_X, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
@@ -2228,25 +2243,25 @@ local function makeTile(i)
     b.tick:Hide()
     -- (its suit, with the arrow against the boss on the table: the deck is
     -- where the party is picked)
-    b.suit = makeSuit(b, 11, "LEFT", 26, 0, false, false)
+    b.suit = makeSuit(b, 11, "LEFT", 24, 0, false, false)
     b.name = text(b, 10, true)
-    b.name:SetPoint("LEFT", 52, 0)
-    b.name:SetPoint("RIGHT", b, "LEFT", 196, 0)
+    b.name:SetPoint("LEFT", 50, 0)
+    b.name:SetPoint("RIGHT", b, "LEFT", 178, 0)
     b.name:SetJustifyH("LEFT")
     b.name:SetWordWrap(false)
     -- (an earned card: the addon's emblem for a feat, in gold, in a column
     -- of its own after the name)
     b.earned = b:CreateTexture(nil, "OVERLAY")
     b.earned:SetSize(10, 10)
-    b.earned:SetPoint("LEFT", 200, 0)
+    b.earned:SetPoint("LEFT", 182, 0)
     b.earned:SetTexture(MEDIA .. "micro_achievement.tga")
     b.earned:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
     b.earned:Hide()
     b.lvl = text(b, 9, false, T.textDim)
-    b.lvl:SetPoint("LEFT", 218, 0)
+    b.lvl:SetPoint("LEFT", 198, 0)
     -- (attack and health, ending in one column; then the stamina's pips)
     b.sub = text(b, 9, false, T.textDim)
-    b.sub:SetPoint("RIGHT", b, "RIGHT", -40, 0)
+    b.sub:SetPoint("RIGHT", b, "RIGHT", -36, 0)
     b.sub:SetJustifyH("RIGHT")
     b.pips = makePips(b, 5, 7, "RIGHT", -8 - (AR.STAMINA - 1) * 7, 0)
     b.tile = true
@@ -2335,7 +2350,7 @@ local function makeRow(i)
             AR:Refresh()
         end,
         h = 22, font = 10, minW = 86 })
-    row.act:SetPoint("TOPRIGHT", win, "TOPRIGHT", -SIDE, y)
+    row.act:SetPoint("TOPRIGHT", win, "TOPLEFT", RULES_X + RULES_W, y)
     return row
 end
 
@@ -2786,7 +2801,8 @@ local function build()
     win:SetSize(W, H)
     local function fit()
         local ok, uh = pcall(UIParent.GetHeight, UIParent)
-        win:SetScale(AR.Fit(ok and uh or nil, H))
+        local ok2, uw = pcall(UIParent.GetWidth, UIParent)
+        win:SetScale(AR.Fit(ok and uh or nil, H, ok2 and uw or nil, W))
     end
     win:SetFrameStrata("HIGH")
     win:SetToplevel(true)
@@ -2826,12 +2842,13 @@ local function build()
         p.note:SetPoint("TOPRIGHT", p, "TOPRIGHT", -(PAD + 2), -8)
         return p
     end
-    win.partySide = side(SIDE, PARTY_W, PANEL_H, "YOUR PARTY")
+    win.deckSide = side(DECK_X, DECK_PW, PANEL_H, "YOUR DECK")
+    win.partySide = side(PARTY_X, PARTY_W, PANEL_H, "YOUR PARTY")
     win.bossSide = side(BOSS_X, BOSS_W, BOSS_H, "THE BOSS")
     -- (VS in the room left of the boss, level with its card's middle; what
     -- to expect in the room right of it)
     win.vs = text(win, 22, true, GOLD)
-    win.vs:SetPoint("CENTER", win, "TOPLEFT", (SIDE + PARTY_W + BOSS_X) / 2, -(TOP + HEAD + BH / 2))
+    win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + HEAD + BH / 2))
     win.vs:SetText("VS")
     win.odds = text(win, 16, true)
     win.odds:SetPoint("CENTER", win, "TOPLEFT", (BOSS_X + BOSS_W + W - SIDE) / 2, -(TOP + HEAD + BH / 2 - 10))
@@ -2862,11 +2879,13 @@ local function build()
     win.line:SetWidth(W - 40)
     win.line:SetWordWrap(false)
     -- the deck
-    win.deckLabel = text(win, 10, true, T.textDim)
-    win.deckLabel:SetPoint("TOPLEFT", win, "TOPLEFT", RIGHT_X, -LOW_Y)
+    -- (its side's heading is the deck's: it says how many cards, and how
+    -- stamina comes back)
+    win.deckLabel = win.deckSide.label
     win.deck = CreateFrame("Frame", nil, win)
     win.deck:SetSize(DECK_W, LIST_H)
-    win.deck:SetPoint("TOPLEFT", win, "TOPLEFT", RIGHT_X, -(LOW_Y + 18))
+    win.deck:SetPoint("TOPLEFT", win, "TOPLEFT", DECK_X + PAD, -(TOP + HEAD))
+    win.deck:SetFrameLevel(win:GetFrameLevel() + 2)
     win.deck:EnableMouseWheel(true)
     win.deck:SetScript("OnMouseWheel", function(_, delta) AR:Scroll(delta) end)
     for i = 1, LIST_ROWS do tiles[i] = makeTile(i) end
@@ -2886,7 +2905,8 @@ local function build()
         end,
         h = 16, font = 9, minW = 96, menuW = 120,
     })
-    win.sort:SetPoint("TOPRIGHT", win, "TOPLEFT", RIGHT_X + DECK_W, -(LOW_Y - 3))
+    win.sort:SetPoint("TOPRIGHT", win, "TOPLEFT", DECK_X + DECK_PW - PAD, -(TOP + 5))
+    win.sort:SetFrameLevel(win:GetFrameLevel() + 3)
     -- the rules of the seat picked
     win.rulesLabel = text(win, 10, true, T.textDim)
     win.rulesLabel:SetPoint("TOPLEFT", win, "TOPLEFT", RULES_X, -LOW_Y)
