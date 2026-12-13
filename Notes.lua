@@ -770,6 +770,7 @@ ns.NOTES = {
 }
 -- Versions with nothing a player would notice: [number] = true.
 ns.NOTES_QUIET = {
+    [937] = true,
     [932] = true,
     [924] = true,
     [919] = true,
