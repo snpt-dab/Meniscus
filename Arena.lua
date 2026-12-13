@@ -763,15 +763,19 @@ end
 --   luck (lucky finds left), folded, offered
 --   inn = { [character] = the time its rest is counted up to, while it rests }
 --   rev (2 since the rework: a deck of before it had `dead` cards)
+--   earned = { [zone] = { a = the game's achievement, t = when it was seen
+--              done, u = its card (none: the card is owed), id = whose card,
+--              told = the owing has been said } }, feats (cards earned)
+--   and on an earned card: z = the zone it is the signature of
 function AR.Bank()
     local db = MinimalUIDB
     if type(db) ~= "table" then return nil end
     if type(db.arena) ~= "table" then db.arena = {} end
     local a = db.arena
-    for _, key in ipairs({ "deck", "party", "beaten", "talked", "inn" }) do
+    for _, key in ipairs({ "deck", "party", "beaten", "talked", "inn", "earned" }) do
         if type(a[key]) ~= "table" then a[key] = {} end
     end
-    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered" }) do
+    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats" }) do
         if not plain(a[key]) then a[key] = 0 end
     end
     -- (the player: "i'm also reverting the idea of permanent death of
@@ -840,7 +844,12 @@ end
 -- creatures of your book, seated. (Cards are rare; without these there is
 -- nothing to play with for days.) Returns how many were given.
 function AR.Starter(a, pool)
-    if a.starter or #a.deck > 0 then return 0 end
+    if a.starter then return 0 end
+    -- (an earned card is no deck to play with: one who explored a zone
+    -- before ever opening the arena still gets the first three)
+    for _, card in ipairs(a.deck) do
+        if not (type(card) == "table" and card.z) then return 0 end
+    end
     local list = {}
     for _, f in ipairs(pool or {}) do
         if not AR.RANK[f.rank or ""] then list[#list + 1] = f end
@@ -923,6 +932,8 @@ end
 function AR.Fold(a, fromU, intoU, stat)
     local from, into = AR.Find(a, fromU), AR.Find(a, intoU)
     if not (from and into and AR.Same(from, into)) then return nil end
+    -- (an earned card is never given up; others fold INTO it)
+    if from.z then return nil end
     local pa, ph = AR.Points(into)
     local fa, fh = AR.Points(from)
     local room = max(0, AR.POINTS - pa - ph)
@@ -946,7 +957,7 @@ end
 -- finds it gave, or nil.
 function AR.Offer(a, u)
     local card = AR.Find(a, u)
-    if not card or #AR.Copies(a, card) == 0 then return nil end
+    if not card or card.z or #AR.Copies(a, card) == 0 then return nil end
     local luck = (select(2, AR.TierOf(card))).luck
     takeOut(a, card)
     a.luck, a.offered = a.luck + luck, a.offered + 1
@@ -1107,6 +1118,222 @@ function AR.TalkRoll(id, roll)
     local card = AR.Add(a, { id = id, l = f.lvl, q = q })
     AR.Tell(card, lucky)
     return card
+end
+
+-- EARNED CARDS (0.1.934). The player: "how to leverage achievements to
+-- 'earn' cards. discover the whole zone? earn a card that represents
+-- something happening in that zone's story or quests or discoveries (elwynn
+-- forest, Hogger, example)"; and to the plan as put to them: "Build it".
+-- ON RECORD (/men arena legacy, 2026-12-13): the game has an achievement
+-- "Explore <zone>" for each of 43 zones ("Explore X, revealing the covered
+-- areas of the world map."), and its calls answer before the Legacy panel
+-- opens. They are found by those English words, not by their numbers.
+-- A zone explored gives that zone's SIGNATURE card: never found, only
+-- earned, of the tier AR.FEAT_TIER, and never given up. Whose card it is:
+-- the pick for the zone (AR.PICKS, by the creature's name) once you have
+-- killed it; with no pick, the best creature of rank you have killed there
+-- (AR.ZoneCards). While there is none the card is OWED and comes with the
+-- kill. MEASURED on the player's own book that day: the rule alone ties
+-- Hogger with another elite of his level, and has nobody for a zone that
+-- was explored with no creature of rank killed in it: hence pick and owing.
+-- What was seen and done is in MinimalUIDB.arenafeat, in words.
+AR.FEAT_TIER, AR.FEAT_LINES = 4, 3
+AR.PICKS = { ["Elwynn Forest"] = "Hogger" }
+AR.EXPLORE, AR.EXPLORE_SAYS = "^Explore (.+)$", "revealing"
+-- How good a signature a creature of rank makes: a boss; a rare one (each
+-- is one of a kind); an elite. An elite met at several levels is most often
+-- one of many, and comes after every elite of one level.
+AR.SIGN = { worldboss = 4, rareelite = 3, rare = 3, elite = 2 }
+local function featNote(what)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    if type(db.arenafeat) ~= "table" then db.arenafeat = {} end
+    local t = db.arenafeat
+    t[#t + 1] = what
+    while #t > 12 do table.remove(t, 1) end
+end
+-- The game's "Explore <zone>" achievements: { zone, id, done, mine (earned
+-- by this character) }, by zone; or nil and why not.
+function AR.Explored()
+    if type(GetCategoryList) ~= "function" or type(GetCategoryNumAchievements) ~= "function" or type(GetAchievementInfo) ~= "function" then
+        return nil, "the game's achievement calls are not there"
+    end
+    local okC, cats = pcall(GetCategoryList)
+    if not okC or type(cats) ~= "table" then return nil, "the game gave no list of categories" end
+    local out, seen = {}, {}
+    for _, cat in ipairs(cats) do
+        local okN, total = pcall(GetCategoryNumAchievements, cat)
+        total = okN and plain(total) and total or 0
+        for i = 1, min(total, 400) do
+            local okA, id, name, _, complete, _, _, _, desc, _, _, _, _, mine = pcall(GetAchievementInfo, cat, i)
+            local zone = okA and str(name) and name:match(AR.EXPLORE) or nil
+            if zone and str(desc) and desc:lower():find(AR.EXPLORE_SAYS, 1, true) and not seen[zone] then
+                seen[zone] = true
+                out[#out + 1] = { zone = zone, id = plain(id) and id or nil, done = complete == true, mine = mine == true }
+            end
+        end
+    end
+    table.sort(out, function(x, y) return x.zone < y.zone end)
+    return out
+end
+-- The creatures of rank you have KILLED in a zone, the best signature
+-- first: { id, name, lvl, w }. From your own record alone (what others
+-- sent says nothing of what you did).
+function AR.ZoneCards(zone)
+    local out = {}
+    for id, r in pairs(bookOf() or {}) do
+        if plain(id) and id > 0 and type(r) == "table" and str(r.n) and type(r.z) == "table" and r.z[zone] ~= nil and plain(r.k) and r.k > 0 then
+            local w = AR.SIGN[rankOf(r) or ""]
+            local ok, f = pcall(AR.Fighter, id, 1)
+            if w and ok and f then
+                if w == AR.SIGN.elite and plain(r.lo) and plain(r.hi) and r.lo ~= r.hi then w = w - 1 end
+                out[#out + 1] = { id = id, name = f.name, lvl = f.lvl, w = w }
+            end
+        end
+    end
+    table.sort(out, function(x, y)
+        if x.w ~= y.w then return x.w > y.w end
+        if x.lvl ~= y.lvl then return x.lvl > y.lvl end
+        if x.name ~= y.name then return x.name < y.name end
+        return x.id < y.id
+    end)
+    return out
+end
+-- Whose card a zone's signature is, now: the creature's number, or nil
+-- while it is owed; and the pick's name where the zone has one.
+function AR.ZoneSign(zone)
+    local pick = AR.PICKS[zone]
+    if not pick then
+        local list = AR.ZoneCards(zone)
+        return list[1] and list[1].id or nil, nil
+    end
+    local best
+    for id, r in pairs(bookOf() or {}) do
+        if plain(id) and id > 0 and type(r) == "table" and r.n == pick and plain(r.k) and r.k > 0 and (not best or id < best) then
+            local ok, f = pcall(AR.Fighter, id, 1)
+            if ok and f then best = id end
+        end
+    end
+    return best, pick
+end
+-- What an owed card waits for, in words.
+function AR.OwedWords(zone)
+    local pick = AR.PICKS[zone]
+    if pick then return "Its signature card is " .. pick .. ": defeat " .. pick .. " and the card is yours." end
+    return "Its signature card will be the first rare or elite creature you defeat there."
+end
+-- A zone seen explored: its card if there is one to give, else the owing
+-- is said (once). What is to be told goes into `lines`.
+local function featGive(a, zone, rec, lines)
+    local id = AR.ZoneSign(zone)
+    if not id then
+        if not rec.told then
+            rec.told = true
+            lines[#lines + 1] = { zone = zone, words = zone .. " is explored. " .. AR.OwedWords(zone) }
+        end
+        return nil
+    end
+    local card = AR.Add(a, { id = id, q = AR.FEAT_TIER }, true)
+    card.z = zone
+    rec.u, rec.id, rec.got = card.u, id, time and time() or 0
+    a.feats = a.feats + 1
+    local q, tier = AR.TierOf(card)
+    local c = AR.TierColor(q)
+    lines[#lines + 1] = { zone = zone, card = card, words = zone .. " is explored! " .. (card.n or "Its creature") .. " ("
+        .. string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, tier.word:upper()) .. ") joins your deck as its signature card. (/men arena)" }
+    return card
+end
+-- What a look or a kill brought, said: each line, or one line for many (a
+-- first look can find a whole continent explored). Returns the cards given.
+function AR.FeatSay(lines)
+    if #lines == 0 then return 0 end
+    local given = 0
+    for _, l in ipairs(lines) do
+        if l.card then given = given + 1 end
+        featNote(l.card and ("given: " .. l.zone .. " = " .. (l.card.n or "?")) or ("owed: " .. l.zone))
+    end
+    if #lines <= AR.FEAT_LINES then
+        for _, l in ipairs(lines) do ns:Print(l.words) end
+    else
+        local owed = #lines - given
+        ns:Print(#lines .. " zones are explored: " .. given .. (given == 1 and " signature card joins" or " signature cards join") .. " your deck"
+            .. (owed > 0 and (", " .. owed .. (owed == 1 and " is" or " are") .. " owed") or "") .. ". (/men arena)")
+    end
+    if given > 0 then AR.Sound("great") end
+    if AR.Found then pcall(AR.Found) end
+    return given
+end
+-- The game asked which zones are explored (`earnedID`: an achievement the
+-- game has just announced, taken as done whatever the list says yet).
+-- Returns the cards given.
+function AR.FeatLook(why, earnedID)
+    local a = AR.Bank()
+    if not a then return 0 end
+    local list, err = AR.Explored()
+    if not list then
+        if AR.featLast ~= err then
+            AR.featLast = err
+            featNote((why or "look") .. ": " .. err)
+        end
+        return 0
+    end
+    local lines, done, mine = {}, 0, 0
+    for _, e in ipairs(list) do
+        if e.done or (earnedID ~= nil and e.id == earnedID) then
+            done = done + 1
+            if e.mine then mine = mine + 1 end
+            local rec = a.earned[e.zone]
+            if type(rec) ~= "table" then
+                rec = { a = e.id, t = time and time() or 0 }
+                a.earned[e.zone] = rec
+            end
+            if not rec.u then featGive(a, e.zone, rec, lines) end
+        end
+    end
+    AR.zones = #list
+    local sum = #list .. " zones to explore, " .. done .. " explored (" .. mine .. " by this character)"
+    if AR.featLast ~= sum then
+        AR.featLast = sum
+        featNote((why or "look") .. ": " .. sum)
+    end
+    return AR.FeatSay(lines)
+end
+-- Something was killed: a card owed may be there to give now.
+function AR.FeatKill()
+    local a = AR.Bank()
+    if not a then return 0 end
+    local zones, lines = {}, {}
+    for zone, rec in pairs(a.earned) do
+        if type(rec) == "table" and not rec.u then zones[#zones + 1] = zone end
+    end
+    if #zones == 0 then return 0 end
+    table.sort(zones)
+    for _, zone in ipairs(zones) do featGive(a, zone, a.earned[zone], lines) end
+    return AR.FeatSay(lines)
+end
+-- The zones explored, by name: { zone, name (its card's; none: owed),
+-- q (the card's tier), owed (what it waits for) }.
+function AR.FeatList(a)
+    local out = {}
+    for zone, rec in pairs(a.earned) do
+        if type(rec) == "table" then
+            local card = rec.u and AR.Find(a, rec.u) or nil
+            local f = (not card and plain(rec.id)) and AR.Fighter(rec.id, 1) or nil
+            out[#out + 1] = { zone = zone, name = rec.u and (card and card.n or (f and f.name) or "its card") or nil,
+                q = card and (AR.TierOf(card)) or AR.FEAT_TIER, owed = not rec.u and AR.OwedWords(zone) or nil }
+        end
+    end
+    table.sort(out, function(x, y) return x.zone < y.zone end)
+    return out
+end
+-- The same in a few words, for the window's foot: "" with none explored.
+function AR.FeatLine(a)
+    local cards, owed = 0, 0
+    for _, z in ipairs(AR.FeatList(a)) do
+        if z.name then cards = cards + 1 else owed = owed + 1 end
+    end
+    if cards + owed == 0 then return "" end
+    return "Explorer: " .. (cards > 0 and (cards .. (cards == 1 and " card" or " cards")) or "") .. (cards > 0 and owed > 0 and " · " or "") .. (owed > 0 and (owed .. " owed") or "")
 end
 
 -- What happened, in words (the line under the cards). `all` = the party's
@@ -1528,6 +1755,7 @@ end
 -- <u>; "luck" offers it. Nothing for a card there is one of.
 function AR.FoldChoices(a, card)
     local out = {}
+    if type(card) == "table" and card.z then return out end
     for _, o in ipairs(AR.Copies(a, card)) do
         local _, tier = AR.TierOf(o)
         local pa, ph = AR.Points(o)
@@ -1737,6 +1965,7 @@ function AR.CardTip(c)
         local q, tier = AR.TierOf(card)
         local tc = AR.TierColor(q)
         GameTooltip:AddLine(tier.word, tc[1], tc[2], tc[3])
+        if str(card.z) then GameTooltip:AddLine("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD[1], GOLD[2], GOLD[3], true) end
         suitLines()
         local lv = f.clv or 1
         GameTooltip:AddDoubleLine("Card level", lv >= tier.cap and (lv .. "  (the highest for " .. tier.word .. ")") or (lv .. "  (" .. (card.xp or 0) .. " of " .. AR.Need(lv) .. " xp)"), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
@@ -1775,10 +2004,37 @@ function AR.CardTip(c)
             if c.seated then GameTooltip:AddLine("Click to take it out of the party.", 0.6, 0.6, 0.65)
             elseif AR.Pips(card) > 0 then GameTooltip:AddLine("Click to seat it in the party.", 0.6, 0.6, 0.65) end
             if c.dup then GameTooltip:AddLine("You have another of these. Right-click to fold this one into it, or to offer it for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
+            if c.dupOf then GameTooltip:AddLine("You have another of these. Right-click that one to fold it into this.", 0.6, 0.6, 0.65, true) end
         elseif not c.tile then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("Click to set its rules.", 0.6, 0.6, 0.65)
         end
+    end
+    GameTooltip:Show()
+end
+
+-- The explorer's line in the window's foot, pointed at: every zone
+-- explored, with its card or what the card waits for.
+function AR.FeatTip(owner)
+    local a = AR.Bank()
+    if not a then return end
+    ns.TipAnchor(owner)
+    GameTooltip:SetText("Explorer cards", 1, 1, 1)
+    GameTooltip:AddLine("Explore every part of a zone and its signature card is yours: a card that is never found, only earned.", 0.86, 0.89, 0.94, true)
+    GameTooltip:AddLine(" ")
+    local list = AR.FeatList(a)
+    for _, z in ipairs(list) do
+        if z.name then
+            local tc = AR.TierColor(z.q)
+            GameTooltip:AddDoubleLine(z.zone, z.name, 0.86, 0.89, 0.94, tc[1], tc[2], tc[3])
+        else
+            GameTooltip:AddDoubleLine(z.zone, "owed", 0.86, 0.89, 0.94, GOLD[1], GOLD[2], GOLD[3])
+            GameTooltip:AddLine(z.owed, 0.6, 0.6, 0.65, true)
+        end
+    end
+    if plain(AR.zones) and AR.zones > 0 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(#list .. " of " .. AR.zones .. " zones explored.", 0.6, 0.6, 0.65)
     end
     GameTooltip:Show()
 end
@@ -1918,6 +2174,14 @@ local function makeTile(i)
     b.sub:SetPoint("BOTTOMLEFT", 6, 6)
     b.mark = text(b, 8, true, T.accent)
     b.mark:SetPoint("BOTTOMRIGHT", -6, 6)
+    -- (an earned card: the addon's emblem for a feat, in gold, at the
+    -- name's right; the name ends short of it)
+    b.earned = b:CreateTexture(nil, "OVERLAY")
+    b.earned:SetSize(10, 10)
+    b.earned:SetPoint("TOPRIGHT", -5, -6)
+    b.earned:SetTexture(MEDIA .. "micro_achievement.tga")
+    b.earned:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    b.earned:Hide()
     b.tile = true
     -- (the left button seats; the right one opens what can be done with a
     -- card there is another of)
@@ -2091,7 +2355,11 @@ function AR:Refresh()
         if card then
             local f = AR.OfCard(card, AR.scale or 1)
             b.f, b.seated = f, seated[card.u] and true or false
-            b.dup = #AR.Copies(a, card) > 0
+            local others = #AR.Copies(a, card)
+            local won = str(card.z) and true or false
+            b.dup, b.dupOf = others > 0 and not won, others > 0 and won
+            b.earned:SetShown(won)
+            b.name:SetPoint("TOPRIGHT", won and -17 or -6, -6)
             -- (a tile is rimmed in its card's tier, and a tier above the
             -- lowest names the card in its colour; a seated one is lighter
             -- inside and says so; a spent one is dim)
@@ -2116,7 +2384,7 @@ function AR:Refresh()
                 b.mark:SetTextColor(RED[1], RED[2], RED[3])
             end
         else
-            b.f, b.dup = nil, nil
+            b.f, b.dup, b.dupOf = nil, nil, nil
         end
     end
     for _, card in ipairs(a.deck) do if AR.Pips(card) < AR.STAMINA then short = short + 1 end end
@@ -2129,6 +2397,9 @@ function AR:Refresh()
     win.pageText:SetText(pages > 1 and (S.page .. " / " .. pages) or "")
     win.finds:SetText("Cards are found on kills, talks and in groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found."
         .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or ""))
+    local explorer = AR.FeatLine(a)
+    win.feats:SetText(explorer)
+    win.featsHit:SetShown(explorer ~= "")
     win.shell:SetSubtitle(a.fights == 0 and "Build a party from your deck and take on a boss."
         or (a.won .. " of " .. a.fights .. (a.fights == 1 and " fight won · " or " fights won · ") .. count(a.beaten) .. " of " .. #(AR.ladder or {}) .. " bosses beaten"))
     -- the rules of the seat picked
@@ -2181,7 +2452,8 @@ function AR:TileMenu(b)
     if not a or not win or S.state ~= "ready" or not card then return end
     local opts = AR.FoldChoices(a, card)
     if #opts == 0 or type(ns.OpenMenu) ~= "function" then
-        win.line:SetText("Only a card you have two of can be folded into the other, or offered for luck.")
+        win.line:SetText(card.z and "An earned card can't be given up. Another of its kind can be folded into it."
+            or "Only a card you have two of can be folded into the other, or offered for luck.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("no")
         return
@@ -2539,9 +2811,20 @@ local function build()
     win.bossLabel = text(foot, 10, false, T.textDim)
     win.bossLabel:SetPoint("RIGHT", win.go, "LEFT", -14, 0)
     win.bossLabel:SetText("Hold shift on Weaker or Stronger: ten rungs")
+    -- (the explorer's cards in a few words, left of that; pointed at, it
+    -- lists the zones)
+    win.feats = text(foot, 9, true, GOLD)
+    win.feats:SetPoint("RIGHT", win.bossLabel, "LEFT", -16, 0)
+    win.featsHit = CreateFrame("Frame", nil, foot)
+    win.featsHit:SetPoint("TOPLEFT", win.feats, "TOPLEFT", -4, 6)
+    win.featsHit:SetPoint("BOTTOMRIGHT", win.feats, "BOTTOMRIGHT", 4, -6)
+    win.featsHit:EnableMouse(true)
+    win.featsHit:SetScript("OnEnter", function(self) AR.FeatTip(self) end)
+    win.featsHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    win.featsHit:Hide()
     win.finds = text(foot, 9, false, T.textDim)
     win.finds:SetPoint("LEFT", foot, "LEFT", SIDE, 0)
-    win.finds:SetPoint("RIGHT", win.bossLabel, "LEFT", -12, 0)
+    win.finds:SetPoint("RIGHT", win.feats, "LEFT", -12, 0)
     win.finds:SetJustifyH("LEFT")
     win.finds:SetWordWrap(false)
     local tick = CreateFrame("Frame", nil, win)
@@ -2575,7 +2858,12 @@ function AR:Open()
             return ns:Print("The arena could not be set up (the fault is on record).")
         end
     end
-    if win:IsShown() then win:Hide() else win:Show() end
+    if win:IsShown() then
+        win:Hide()
+    else
+        pcall(AR.FeatLook, "the window opened")
+        win:Show()
+    end
 end
 local function command(rest)
     if rest == "sounds" then
@@ -2615,12 +2903,19 @@ function AR:OnInit(db)
     local okE, ears = pcall(CreateFrame, "Frame")
     if okE and ears then
         AR.Ears = ears
-        for _, e in ipairs({ "PLAYER_UPDATE_RESTING", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT" }) do pcall(ears.RegisterEvent, ears, e) end
-        ears:SetScript("OnEvent", function(_, e)
+        for _, e in ipairs({ "PLAYER_UPDATE_RESTING", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "ACHIEVEMENT_EARNED" }) do pcall(ears.RegisterEvent, ears, e) end
+        ears:SetScript("OnEvent", function(_, e, a1)
             if e == "PLAYER_LOGOUT" then
                 pcall(AR.RestLeave)
                 return
             end
+            -- (a zone explored: the game says which achievement; and at
+            -- every entering of the world what is done already is looked at)
+            if e == "ACHIEVEMENT_EARNED" then
+                pcall(AR.FeatLook, "an achievement earned", plain(a1) and a1 or nil)
+                return
+            end
+            if e == "PLAYER_ENTERING_WORLD" then pcall(AR.FeatLook, "entering the world") end
             local was = AR.resting
             local ok, got = pcall(AR.RestLook)
             if win and win:IsShown() and S.state == "ready" and ((ok and got > 0) or was ~= AR.resting) then AR:Refresh() end
@@ -2632,7 +2927,10 @@ function AR:OnInit(db)
     -- (something learned changes who stands where on the ladder and what a
     -- card is worth; the setup on the table is worked out anew when shown)
     if B.OnChange then pcall(B.OnChange, function() AR.ladder, AR.scale = nil, nil end) end
-    if B.OnKill then pcall(B.OnKill, function(id) pcall(AR.KillRoll, id) end) end
+    if B.OnKill then pcall(B.OnKill, function(id)
+        pcall(AR.KillRoll, id)
+        pcall(AR.FeatKill)
+    end) end
     if B.OnTalk then pcall(B.OnTalk, function(id) pcall(AR.TalkRoll, id) end) end
     AR.Found = function()
         if win and win:IsShown() and S.state ~= "fight" then AR:Refresh() end

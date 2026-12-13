@@ -1211,5 +1211,176 @@ z = fresh('MinimalUIDB.bestiary = {}')
 z.execute('a = AR.Bank(); a.starter = true; AR.Add(a, { pc = { n = "Friend One", c = "ROGUE", l = 10 } }); ns.commands.arena(); TL = AR.Tiles')
 check('17z with no boss on the table a card has its suit and no arrow', z.eval('S.boss') is None and z.eval('TL[1].suit.key') == 'guile' and z.eval('TL[1].suit.sign') == 0 and not z.eval('TL[1].suit.arrow.shown') and z.eval('TL[1].suit.icon.shown'))
 
+# 18. Explorer cards (0.1.934). The player: "how to leverage achievements to 'earn' cards. discover the whole
+# zone? earn a card that represents something happening in that zone's story ... (elwynn forest, Hogger, example)".
+# The game answers as it did on record (/men arena legacy, 2026-12-13): a list of categories, a count for each, and
+# for an achievement its number, name, points, done, three of a date, its description, ..., earned by this character
+# (the thirteenth).
+GAME = r'''
+REV = "revealing the covered areas of the world map."
+function ex(zone, id, done, mine) return { id, "Explore " .. zone, done, "Explore " .. zone .. ", " .. REV, mine } end
+function game(list)
+  CATS = { 15425, 14777, 15607 }
+  ACH = { [15425] = {}, [14777] = {}, [15607] = {
+    { 62053, "Explore Azeroth", true, "Complete the zone map for all existing zones in Eastern Kingdoms and Kalimdor on a single character.", true },
+    { 62353, "Explore Eastern Kingdoms", true, "Complete the maps of Eastern Kingdoms on a single character:", true },
+    { 62382, "Explorer", true, "Have a character with the Explore Azeroth achievement.", true } } }
+  for _, e in ipairs(list) do ACH[14777][#ACH[14777] + 1] = e end
+  function GetCategoryList() return CATS end
+  function GetCategoryNumAchievements(c) return #ACH[c], 0, #ACH[c] end
+  function GetAchievementInfo(c, i) local e = ACH[c][i]; return e[1], e[2], 10, e[3], nil, nil, nil, e[4], 0, 134400, "", false, e[5] or false, nil end
+end
+function said() local s = table.concat(PRINTS, " || ") PRINTS = {} return s end
+function names(list) local t = {} for i, c in ipairs(list) do t[i] = c.name end return table.concat(t, ",") end
+function tip(w) GameTooltip.lines = nil; w.scripts.OnEnter(w); return table.concat(GameTooltip.lines or {}, "\n") end
+local b = MinimalUIDB.bestiary
+b[10].z, b[10].k = { ["Elwynn Forest"] = true }, 5
+b[50] = { n = "Hogger", lo = 11, hi = 11, t = "Humanoid", cl = "elite", ag = 1, k = 3, z = { ["Elwynn Forest"] = true } }
+b[51] = { n = "Croaky", lo = 11, hi = 11, t = "Beast", cl = "elite", ag = 1, k = 1, z = { ["Elwynn Forest"] = true } }
+b[52] = { n = "Mine Spider", lo = 7, hi = 7, t = "Beast", cl = "elite", ag = 1, k = 12, z = { ["Elwynn Forest"] = true } }
+b[53] = { n = "Bjarn", lo = 12, hi = 12, t = "Beast", cl = "rare", ag = 1, k = 1, z = { ["Dun Morogh"] = true } }
+b[54] = { n = "Old Icebeard", lo = 14, hi = 14, t = "Humanoid", cl = "elite", ag = 1, k = 2, z = { ["Dun Morogh"] = true } }
+b[55] = { n = "Deviate Creeper", lo = 15, hi = 16, t = "Beast", cl = "elite", ag = 1, k = 4, z = { ["The Barrens"] = true, ["The Wailing Caverns"] = "party" } }
+b[56] = { n = "Barrens Chief", lo = 12, hi = 12, t = "Humanoid", cl = "elite", ag = 1, k = 1, z = { ["The Barrens"] = true } }
+b[57] = { n = "Seen Only", hi = 30, t = "Beast", cl = "rare", ag = 1, z = { ["Westfall"] = true } }
+b[58] = { n = "Foe Reaper", hi = 20, t = "Mechanical", cl = "rare", ag = 1, k = 0, z = { ["Westfall"] = true } }
+b[59] = { n = "Dragon", hi = 40, t = "Dragonkin", cl = "worldboss", ag = 1, k = 1, z = { ["Loch Modan"] = true } }
+b[60] = { n = "Chok", hi = 45, t = "Humanoid", cl = "rareelite", ag = 1, k = 2, z = { ["Loch Modan"] = true } }
+b[61] = { n = "Scorpid", hi = 5, t = "Beast", ag = 1, k = 9, z = { ["Durotar"] = true } }
+b[62] = { n = "Guard Captain", hi = 30, cl = "elite", ag = 2, k = 1, z = { ["Teldrassil"] = true } }
+b[63] = { n = "Twin", hi = 9, t = "Beast", cl = "elite", ag = 1, k = 1, z = { ["Mulgore"] = true } }
+b[64] = { n = "Twin", hi = 9, t = "Beast", cl = "elite", ag = 1, k = 1, z = { ["Mulgore"] = true } }
+b[65] = { n = "Alpha", hi = 9, t = "Beast", cl = "elite", ag = 1, k = 1, z = { ["Mulgore"] = true } }
+b[66] = { hi = 50, cl = "rare", k = 1, z = { ["Mulgore"] = true } }
+'''
+ZONES7 = 'ex("Elwynn Forest", 776, %s, %s), ex("Durotar", 728, %s), ex("Dun Morogh", 627, false), ex("The Barrens", 750, false), ex("Westfall", 802, false), ex("Loch Modan", 779, false), ex("Mulgore", 736, false)'
+
+
+def feat(elwynn='true', mine='true', durotar='false', more=''):
+    r = fresh(GAME + more)
+    r.execute('game({ %s }); a = AR.Bank(); PRINTS = {}; heard()' % (ZONES7 % (elwynn, mine, durotar)))
+    return r
+
+
+w = feat()
+we, wx = w.eval, w.execute
+wx('L = AR.Explored()')
+check('18a the game\'s "Explore <zone>" achievements are read, by zone, with what is done and by whom; the ones over whole continents are not zones',
+      we('#L') == 7 and we('L[1].zone') == 'Dun Morogh' and we('L[3].zone') == 'Elwynn Forest' and we('L[3].id') == 776 and we('L[3].done') is True and we('L[3].mine') is True
+      and we('L[2].zone') == 'Durotar' and we('L[2].done') is False and we('L[2].mine') is False and we('(function() for _, e in ipairs(L) do if e.zone == "Azeroth" or e.zone == "Eastern Kingdoms" then return false end end return true end)()'))
+wx('ACH[14777][#ACH[14777] + 1] = ex("Elwynn Forest", 9999, false); ACH[14777][#ACH[14777] + 1] = { 5, "Explore the Shop", true, "Buy something." }; ACH[14777][#ACH[14777] + 1] = { 6, "Deep Explore Mine", true, "Explore a mine, " .. REV }; L2 = AR.Explored()')
+check('18b a zone named twice is one (the first), and only a name that begins so with a description of exploring counts', we('#L2') == 7 and we('L2[3].id') == 776 and we('L2[3].done') is True)
+wx('keepG, keepN = GetCategoryList, GetCategoryNumAchievements; GetCategoryList = nil; n1, w1 = AR.Explored(); GetCategoryList = function() error("no") end; n2, w2 = AR.Explored(); GetCategoryList = function() return 7 end; n3 = AR.Explored()')
+wx('GetCategoryList = keepG; GetCategoryNumAchievements = function(c) if c == 15607 then error("no") end return keepN(c) end; n4 = AR.Explored(); GetCategoryNumAchievements = keepN; keepI = GetAchievementInfo; GetAchievementInfo = function(c, i) if i == 1 then error("no") end return keepI(c, i) end; n5 = AR.Explored(); GetAchievementInfo = keepI; n2keep, w2keep = n2, w2')
+check('18c a game without the calls, or one that raises or answers no list: nothing, and why; a category or a line that raises is stepped over (the zone\'s second naming then stands)', we('n1') is None and 'not there' in we('w1') and we('n2') is None and 'no list' in we('w2') and we('n3') is None and we('#n4') == 7 and we('#n5') == 7 and we('n5[3].id') == 9999)
+check('18d a zone\'s creatures of rank that you have killed, the best signature first: elites of one level by level, then name',
+      we('names(AR.ZoneCards("Elwynn Forest"))') == 'Croaky,Hogger,Mine Spider' and we('AR.ZoneCards("Elwynn Forest")[1].id') == 51 and we('AR.ZoneCards("Elwynn Forest")[1].lvl') == 11, we('names(AR.ZoneCards("Elwynn Forest"))'))
+check('18e a rare one before an elite of a higher level; an elite of one level before one met at several; a boss before all; a plain creature, one never killed, one you only talk to, one with no name: never',
+      we('names(AR.ZoneCards("Dun Morogh"))') == 'Bjarn,Old Icebeard' and we('names(AR.ZoneCards("The Barrens"))') == 'Barrens Chief,Deviate Creeper' and we('names(AR.ZoneCards("Loch Modan"))') == 'Dragon,Chok'
+      and we('#AR.ZoneCards("Westfall")') == 0 and we('#AR.ZoneCards("Durotar")') == 0 and we('#AR.ZoneCards("Teldrassil")') == 0 and we('#AR.ZoneCards("Nowhere")') == 0
+      and we('names(AR.ZoneCards("Mulgore"))') == 'Alpha,Twin,Twin' and we('AR.ZoneCards("Mulgore")[2].id') == 63 and we('names(AR.ZoneCards("The Wailing Caverns"))') == 'Deviate Creeper',
+      [we('names(AR.ZoneCards("%s"))' % z) for z in ('Dun Morogh', 'The Barrens', 'Loch Modan', 'Mulgore')])
+check('18f whose card: the pick for the zone once killed, whatever the rule says; with no pick the rule\'s first; nobody while there is none',
+      we('nth(1, AR.ZoneSign("Elwynn Forest"))') == 50 and we('nth(2, AR.ZoneSign("Elwynn Forest"))') == 'Hogger' and we('nth(1, AR.ZoneSign("Dun Morogh"))') == 53 and we('nth(2, AR.ZoneSign("Dun Morogh"))') is None
+      and we('nth(1, AR.ZoneSign("Durotar"))') is None and we('nth(1, AR.ZoneSign("Westfall"))') is None)
+wx('MinimalUIDB.bestiary[50].k = 0; s1, p1 = AR.ZoneSign("Elwynn Forest"); MinimalUIDB.bestiary[50].k = nil; s2 = AR.ZoneSign("Elwynn Forest"); MinimalUIDB.bestiary[50].k = 3; AR.PICKS["Westfall"] = "Wolf"; s3 = AR.ZoneSign("Westfall"); AR.PICKS["Westfall"] = "Nobody"; s4 = AR.ZoneSign("Westfall"); AR.PICKS["Westfall"] = nil')
+check('18g a pick not yet killed is waited for (no other takes its place); a pick needs no rank and no zone; one the book does not know is waited for', we('s1') is None and we('p1') == 'Hogger' and we('s2') is None and we('s3') == 10 and we('s4') is None)
+check('18h what an owed card waits for, in words', we('AR.OwedWords("Elwynn Forest")') == 'Its signature card is Hogger: defeat Hogger and the card is yours.' and we('AR.OwedWords("Durotar")') == 'Its signature card will be the first rare or elite creature you defeat there.')
+# a zone done: its card
+wx('n0, f0 = #a.deck, a.found; later(); AR.Sound("great"); great = heard(); later(); g = AR.FeatLook("a test"); p = said(); h = heard(); card = a.deck[#a.deck]')
+check('18i Elwynn Forest explored and Hogger killed: his card joins the deck, Epic, marked as that zone\'s; it is said, with the great find\'s sound',
+      we('g') == 1 and we('#a.deck') == we('n0') + 1 and we('card.id') == 50 and we('card.q') == 4 and we('card.z') == 'Elwynn Forest' and we('card.n') == 'Hogger' and we('card.lv') == 1
+      and we('p').startswith('Elwynn Forest is explored! Hogger (') and 'EPIC' in we('p') and we('p').endswith('joins your deck as its signature card. (/men arena)') and ' || ' not in we('p') and we('h') == we('great') and we('h') != '', (we('p'), we('h')))
+check('18j an earned card is not a find; the deck keeps which zone, which card, whose, and the game\'s number', we('a.found') == we('f0') and we('a.feats') == 1 and we('a.earned["Elwynn Forest"].u') == we('card.u') and we('a.earned["Elwynn Forest"].id') == 50
+      and we('a.earned["Elwynn Forest"].a') == 776 and we('a.earned["Durotar"]') is None and we('AR.zones') == 7)
+wx('later(); g2 = AR.FeatLook("again"); p2 = said(); h2 = heard(); n2 = #a.deck')
+check('18k looked at again: no second card, nothing said, no sound', we('g2') == 0 and we('p2') == '' and we('h2') == '' and we('n2') == we('n0') + 1 and we('a.feats') == 1)
+check('18l what was seen and done is on record in words, once', we('#MinimalUIDB.arenafeat') == 2 and we('MinimalUIDB.arenafeat[2]') == 'given: Elwynn Forest = Hogger' and we('MinimalUIDB.arenafeat[1]') == 'a test: 7 zones to explore, 1 explored (1 by this character)', we('table.concat(MinimalUIDB.arenafeat, " / ")'))
+check('18m as a fighter it is its creature at the Epic tier, of its suit, with four rules', we('AR.OfCard(card, 1).q') == 4 and we('AR.OfCard(card, 1).hp') > we('AR.OfCard({ u = 99, id = 50 }, 1).hp') and we('AR.SlotsOf(card)') == 4 and we('AR.OfCard(card, 1).suit') == 'might')
+# never given up
+wx('other = AR.Add(a, { id = 50, q = 2 }); f1 = AR.Fold(a, card.u, other.u, "atk"); o1 = AR.Offer(a, card.u); c1 = #AR.FoldChoices(a, card); c2 = AR.FoldChoices(a, other); still = AR.Find(a, card.u) == card')
+check('18n an earned card is never given up: not folded into another of its kind, not offered for luck, and its menu is empty; the other one\'s menu folds INTO it or offers that one',
+      we('f1') is None and we('o1') is None and we('c1') == 0 and we('still') is True and we('#c2') == 3 and we('c2[1].key') == 'atk:%d' % we('card.u') and we('c2[3].key') == 'luck')
+wx('into, rose, got = AR.Fold(a, other.u, card.u, "hp"); gone = AR.Find(a, other.u)')
+check('18o another of its kind folds into it', we('into == card') and we('got') == 1 and we('card.ph') == 1 and we('gone') is None and we('card.z') == 'Elwynn Forest')
+# owed
+o = feat(durotar='true')
+oe, ox = o.eval, o.execute
+ox('later(); g = AR.FeatLook("t"); p = said(); n1 = #a.deck; heard()')
+check('18p two zones explored, one with nobody of rank killed in it: one card, and the other is said to be owed, with what it waits for',
+      oe('g') == 1 and oe('p').count(' || ') == 1 and 'Durotar is explored. Its signature card will be the first rare or elite creature you defeat there.' in oe('p') and 'Elwynn Forest is explored! Hogger' in oe('p')
+      and oe('a.earned["Durotar"].u') is None and oe('a.earned["Durotar"].told') is True and oe('a.earned["Durotar"].a') == 728 and oe('a.feats') == 1)
+ox('later(); g2 = AR.FeatLook("t"); k0 = AR.FeatKill(); p2 = said(); h2 = heard()')
+check('18q the owing is said once: not at the next look, not at a kill that changes nothing', oe('g2') == 0 and oe('k0') == 0 and oe('p2') == '' and oe('h2') == '' and oe('#a.deck') == oe('n1'))
+ox('MinimalUIDB.bestiary[61].k = 10; k1 = AR.FeatKill(); MinimalUIDB.bestiary[70] = { n = "Warlord", hi = 12, t = "Humanoid", cl = "rare", ag = 1, k = 1, z = { ["Durotar"] = true } }; later(); k2 = AR.FeatKill(); p3 = said(); h3 = heard(); dc = a.deck[#a.deck]')
+check('18r a plain creature killed there gives nothing; the first one of rank killed there is the card, said and heard', oe('k1') == 0 and oe('k2') == 1 and oe('dc.id') == 70 and oe('dc.z') == 'Durotar' and oe('dc.q') == 4 and oe('a.earned["Durotar"].u') == oe('dc.u')
+      and oe('p3').startswith('Durotar is explored! Warlord (') and oe('h3') != '' and oe('a.feats') == 2)
+ox('later(); k3 = AR.FeatKill(); MinimalUIDB.bestiary[71] = { n = "Bigger", hi = 20, t = "Humanoid", cl = "rare", ag = 1, k = 1, z = { ["Durotar"] = true } }; k4 = AR.FeatKill(); g3 = AR.FeatLook("t"); p4 = said()')
+check('18s once given it stays: a stronger one killed later changes nothing', oe('k3') == 0 and oe('k4') == 0 and oe('g3') == 0 and oe('p4') == '' and oe('a.earned["Durotar"].id') == 70 and oe('#a.deck') == oe('n1') + 1)
+# owed by the pick
+k = feat(more='MinimalUIDB.bestiary[50].k = 0')
+ke, kx = k.eval, k.execute
+kx('g = AR.FeatLook("t"); p = said(); n1 = #a.deck')
+check('18t the pick not yet killed: the card is owed and the pick named; the zone\'s other elites do not stand in', ke('g') == 0 and ke('p') == 'Elwynn Forest is explored. Its signature card is Hogger: defeat Hogger and the card is yours.' and ke('a.earned["Elwynn Forest"].u') is None and ke('a.feats') == 0)
+kx('math.random = function() return 0.99 end; MinimalUIDB.bestiary[51].k = 2; KILL(51); n2 = #a.deck; MinimalUIDB.bestiary[50].k = 1; later(); KILL(50); p2 = said(); kc = a.deck[#a.deck]')
+check('18u the game says a kill: another elite of the zone gives nothing, the pick\'s own kill gives its card', ke('n2') == ke('n1') and ke('#a.deck') == ke('n1') + 1 and ke('kc.id') == 50 and ke('kc.z') == 'Elwynn Forest' and ke('p2').startswith('Elwynn Forest is explored! Hogger ('), ke('p2'))
+# the game's word that an achievement is earned
+e = feat(elwynn='false', mine='false')
+ee, exx = e.eval, e.execute
+exx('g0 = AR.FeatLook("t"); n0 = #a.deck; reg = AR.Ears.events["ACHIEVEMENT_EARNED"]; fire(AR.Ears, "ACHIEVEMENT_EARNED", 62053); fire(AR.Ears, "ACHIEVEMENT_EARNED", 4242); n1 = #a.deck; p1 = said()')
+check('18v nothing explored: nothing given, nothing said; an achievement earned that is no zone\'s changes nothing', ee('g0') == 0 and ee('n1') == ee('n0') and ee('p1') == '' and ee('reg') is True and ee('next(a.earned)') is None)
+exx('later(); fire(AR.Ears, "ACHIEVEMENT_EARNED", 776); n2 = #a.deck; p2 = said(); c2 = a.deck[#a.deck]')
+check('18w the game announces a zone\'s achievement while its list still reads not done: the card is given at once', ee('n2') == ee('n0') + 1 and ee('c2.z') == 'Elwynn Forest' and ee('c2.id') == 50 and 'Elwynn Forest is explored! Hogger' in ee('p2'))
+exx('ACH[14777][3][3] = true; later(); fire(AR.Ears, "PLAYER_ENTERING_WORLD"); n3 = #a.deck; c3 = a.deck[#a.deck]; p3 = said(); fire(AR.Ears, "PLAYER_ENTERING_WORLD"); n4 = #a.deck')
+check('18x entering the world looks too: Dun Morogh, done meanwhile, gives the rare one', ee('n3') == ee('n0') + 2 and ee('c3.id') == 53 and ee('c3.z') == 'Dun Morogh' and 'Dun Morogh is explored! Bjarn' in ee('p3') and ee('n4') == ee('n3'))
+# many at once
+m = fresh(GAME)
+me, mx = m.eval, m.execute
+mx('game({ ex("Elwynn Forest", 776, true), ex("Durotar", 728, true), ex("Dun Morogh", 627, true), ex("The Barrens", 750, true), ex("Westfall", 802, true), ex("Loch Modan", 779, true, true), ex("Mulgore", 736, false) }); a = AR.Bank(); n0 = #a.deck; PRINTS = {}; heard(); later(); g = AR.FeatLook("t"); p = said(); h = heard()')
+check('18y six zones found explored at one look: one line for all, with how many cards and how many owed; one sound', me('g') == 4 and me('#a.deck') == me('n0') + 4 and me('p') == '6 zones are explored: 4 signature cards join your deck, 2 are owed. (/men arena)' and me('h') == me('(function() later(); AR.Sound("great"); return heard() end)()'), (me('p'), me('h')))
+check('18z each zone has the card the rule gives it', me('AR.Find(a, a.earned["Dun Morogh"].u).id') == 53 and me('AR.Find(a, a.earned["The Barrens"].u).id') == 56 and me('AR.Find(a, a.earned["Loch Modan"].u).id') == 59 and me('a.earned["Westfall"].u') is None and me('a.earned["Durotar"].told') is True
+      and me('MinimalUIDB.arenafeat[1]') == 't: 7 zones to explore, 6 explored (1 by this character)' and me('#MinimalUIDB.arenafeat') == 7 and me('MinimalUIDB.arenafeat[3]') == 'owed: Durotar')
+mx('L = AR.FeatList(a)')
+check('18A the zones explored as a list by name: each with its card\'s name and tier, or what it waits for', me('#L') == 6 and me('L[1].zone') == 'Dun Morogh' and me('L[1].name') == 'Bjarn' and me('L[1].q') == 4 and me('L[1].owed') is None and me('L[2].zone') == 'Durotar' and me('L[2].name') is None
+      and me('L[2].owed') == me('AR.OwedWords("Durotar")') and me('L[6].zone') == 'Westfall' and me('L[6].name') is None)
+check('18B the same in a few words', me('AR.FeatLine(a)') == 'Explorer: 4 cards · 2 owed' and we('AR.FeatLine(a)') == 'Explorer: 1 card' and ke('AR.FeatLine(a)') == 'Explorer: 1 card' and ee('AR.FeatLine({ earned = {} })') == ''
+      and ee('AR.FeatLine({ earned = { A = {}, B = {} }, deck = {} })') == 'Explorer: 2 owed' and ee('AR.FeatLine({ earned = { A = { u = 1 }, B = { u = 2 } }, deck = { { u = 1, n = "x" }, { u = 2, n = "y" } } })') == 'Explorer: 2 cards')
+mx('MinimalUIDB.bestiary[53] = nil; L3 = AR.FeatList(a); table.remove(a.deck); L4 = AR.FeatList(a)')
+check('18C a card whose creature the book forgot keeps its name; one gone from the deck is still that zone\'s', me('L3[1].name') == 'Bjarn' and me('L4[1].name') is not None and me('L4[4].name') is not None)
+# the window
+v = feat(durotar='true')
+ve, vx = v.eval, v.execute
+vx('found = AR.Add(a, { id = 50 }); plain = AR.Add(a, { id = 10 }); ns.commands.arena(); win = MeniscusArena; TL = AR.Tiles; p = said(); iE, iF, iP = nil, nil, nil; for i = 1, 12 do local c = TL[i].card; if c and c.z then iE = i elseif c == found then iF = i elseif c == plain then iP = i end end')
+check('18D opening the window looks: the card is there before a word is clicked, and it is said', ve('iE') is not None and ve('TL[iE].card.id') == 50 and ve('TL[iE].card.z') == 'Elwynn Forest' and 'Elwynn Forest is explored! Hogger' in ve('p') and 'Durotar is explored.' in ve('p'))
+check('18E its tile carries the mark of a feat, in gold, and its name ends short of it; a found card of the same creature and a plain one carry none',
+      ve('TL[iE].earned.shown') is True and ve('TL[iE].earned.file').endswith('micro_achievement.tga') and ve('TL[iE].earned.vcolor[1]') > ve('TL[iE].earned.vcolor[3]') and ve('TL[iE].name.point[2]') == -17
+      and ve('TL[iF].earned.shown') is False and ve('TL[iF].name.point[2]') == -6 and ve('TL[iP].earned.shown') is False)
+check('18F the tooltip of the earned card says whose signature it is and that it stays; it is told that the other can be folded into it, and the other that it can be folded or offered',
+      'The signature card of Elwynn Forest: earned by exploring all of it. It can\'t be given up.' in ve('tip(TL[iE])') and 'Right-click that one to fold it into this.' in ve('tip(TL[iE])') and 'fold this one' not in ve('tip(TL[iE])')
+      and 'signature' not in ve('tip(TL[iF])') and 'Right-click to fold this one into it' in ve('tip(TL[iF])') and 'Right-click' not in ve('tip(TL[iP])'), ve('tip(TL[iE])'))
+vx('MENU = nil; n0 = #a.deck; TL[iE].scripts.OnClick(TL[iE], "RightButton"); m1 = MENU; l1 = win.line.text; TL[iP].scripts.OnClick(TL[iP], "RightButton"); l2 = win.line.text; TL[iF].scripts.OnClick(TL[iF], "RightButton"); m3 = MENU and #MENU.opts')
+check('18G a right-click on the earned card opens no menu and says why; on a card there is one of the old words; on the found one the menu', ve('m1') is None and ve('l1') == "An earned card can't be given up. Another of its kind can be folded into it."
+      and ve('l2') == 'Only a card you have two of can be folded into the other, or offered for luck.' and ve('m3') == 3 and ve('#a.deck') == ve('n0'))
+check('18H the window\'s foot says the explorer\'s cards in a few words, and can be pointed at', ve('win.feats.text') == 'Explorer: 1 card · 1 owed' and ve('win.featsHit.shown') is True and ve('win.finds.point[2] == win.feats'))
+vx('GameTooltip.lines = nil; win.featsHit.scripts.OnEnter(win.featsHit); ft = table.concat(GameTooltip.lines or {}, "\\n")')
+check('18I pointed at, it lists every zone explored with its card or what the card waits for, and how many zones there are',
+      'Explore every part of a zone and its signature card is yours' in ve('ft') and 'Elwynn Forest | Hogger' in ve('ft') and 'Durotar | owed' in ve('ft') and ve('AR.OwedWords("Durotar")') in ve('ft') and '2 of 7 zones explored.' in ve('ft'), ve('ft'))
+vx('C = AR.Cards; AR.Seat(a, TL[iE].card.u); AR:Refresh(); seat = nil; for i = 1, 3 do if C[i].card and C[i].card.z then seat = i end end')
+check('18J seated, its card on the table says the same in its tooltip', ve('seat') is not None and 'The signature card of Elwynn Forest' in ve('tip(C[seat])'))
+x2 = fresh(GAME)
+x2.execute('a = AR.Bank(); AR.Add(a, { id = 10 }); ns.commands.arena(); win = MeniscusArena')
+check('18K with nothing explored (or a game without the calls) the foot says nothing and nothing is there to point at; the fault is on record once',
+      x2.eval('win.feats.text') == '' and x2.eval('win.featsHit.shown') is False and x2.eval('#MinimalUIDB.arenafeat') == 1 and 'not there' in x2.eval('MinimalUIDB.arenafeat[1]')
+      and x2.eval('(function() AR.FeatLook("again"); AR.FeatLook("again"); return #MinimalUIDB.arenafeat end)()') == 1)
+x2.execute('keep = MinimalUIDB; MinimalUIDB = nil; r1, r2 = AR.FeatLook("t"), AR.FeatKill(); MinimalUIDB = keep')
+check('18L with no saved settings a look and a kill do nothing', x2.eval('r1') == 0 and x2.eval('r2') == 0)
+n9 = feat()
+n9.execute('fire(AR.Ears, "PLAYER_ENTERING_WORLD"); d1 = #a.deck; z1 = a.deck[1].z; ns.commands.arena(); d2 = #a.deck; seats = #a.party; p = said(); earnedSeated = false; for _, u in ipairs(a.party) do if u == a.deck[1].u then earnedSeated = true end end')
+check('18N a new player whose first card is an earned one (explored before ever opening the arena) still gets the first three, seated', n9.eval('d1') == 1 and n9.eval('z1') == 'Elwynn Forest' and n9.eval('d2') == 4 and n9.eval('seats') == 3 and n9.eval('earnedSeated') is False
+      and 'Your first 3 cards are in the deck' in n9.eval('p') and n9.eval('a.starter') is True, (n9.eval('d1'), n9.eval('d2'), n9.eval('p')))
+n9.execute('a.deck = { a.deck[1], { u = 77, id = 10, lv = 1, xp = 0 } }; a.party = {}; a.starter = nil; AR.ladder = nil; g = AR.Starter(a, AR.Ladder())')
+check('18O with a found card in the deck beside it there are no first three', n9.eval('g') == 0 and n9.eval('#a.deck') == 2)
+check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 1500])
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

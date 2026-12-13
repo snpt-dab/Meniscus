@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [934] = {
+        "Arena: explore every part of a zone and you earn that zone's signature card: an Epic card that is never found, only earned, and can't be given up. Zones you have explored already count from the start.",
+        "Arena: the signature is the best rare or elite creature you have defeated in that zone (Elwynn Forest's is Hogger). Where you have defeated none yet, the card is owed and arrives with the kill.",
+        "Arena: an earned card has a gold mark on its tile. The foot of the window counts your explorer cards; point at it to see each zone explored and its card.",
+    },
     [933] = {
         "Shaman totems: the arrow that opens an element's list of totems is a small round button of ours now, centred over its orb, in place of the game's large one.",
     },
@@ -795,7 +800,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

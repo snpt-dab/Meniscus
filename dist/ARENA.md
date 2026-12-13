@@ -14,7 +14,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   look: measure a screenshot before calling a layout seen.
 - The rework's first four parts are BUILT: stamina and rest in place of death, five tiers
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
-  (0.1.930). Feats and earned cards are not. All of it UNSEEN IN GAME.
+  (0.1.930), and the first earned cards: a zone explored gives its signature card
+  (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
@@ -68,13 +69,67 @@ Asked for at the handover; the player: "per-machine switch is fine".
   your tests finish). The cure is the same: the number last, by the script.
 - Asked by the player the same day: "should we split this out into its own sister addon?"
   Claude's view, given in chat: yes, as the end state, when the Arena is ready for
-  testers; not decided. What it would take, measured: Arena.lua uses about fifteen of the
+  testers. DECIDED by the player, 2026-12-13: "When it's ready". So: not now; it is the
+  last step before the Arena goes to testers. What it would take, measured: Arena.lua uses about fifteen of the
   addon's helpers (all reachable: Core.lua sets `_G.Meniscus = ns`) and the bestiary's
   three callbacks; the main addon knows the Arena in five places (the bestiary's pill, a
   settings row, a guide card, two help lines, the notes), which would become things the
   sister addon registers; its deck would move from `MinimalUIDB.arena` to a saved file of
   its own; and a second folder needs a place in the repository, the tester zip and the
   updater. The shelf and `/men feature` would go: the game's own addon list is the switch.
+
+## Explorer cards (0.1.934; `AR.Explored`, `AR.ZoneCards`, `AR.ZoneSign`, `AR.PICKS`, `AR.SIGN`, `AR.FEAT_TIER`, `AR.OwedWords`, `AR.FeatLook`, `AR.FeatKill`, `AR.FeatSay`, `AR.FeatList`, `AR.FeatLine`, `AR.FeatTip`; tag `stage/before-arena-feats`)
+
+The player, to the plan as put to them after the readout below ("The game's
+achievements"): "Build it".
+
+- A zone's "Explore <zone>" achievement done gives that zone's SIGNATURE card: tier
+  `AR.FEAT_TIER` (4, Epic), `card.z` = the zone, added as given (not a find). It is never
+  given up: `AR.Fold` and `AR.Offer` refuse it and its menu is empty; another of its kind
+  folds INTO it.
+- The game is asked by `AR.Explored()`: every achievement of every category whose name is
+  "Explore X" and whose description speaks of "revealing" (English words, as on record;
+  the three over whole continents say "Complete the maps" and are left out). Never by
+  number. Done = the call's fourth value; "by this character" (the thirteenth) is only
+  counted for the record.
+- Whose card (`AR.ZoneSign`): the pick for the zone (`AR.PICKS`, by the creature's name;
+  seeded with Elwynn Forest = Hogger, the player's own example) once you have KILLED it,
+  and nobody stands in for it meanwhile; with no pick the first of `AR.ZoneCards(zone)`:
+  creatures of rank in your OWN record with that zone and a kill, a boss first, then rare
+  ones, then elites of one level, then elites met at several levels (most often one of
+  many); within that the higher level, then the name. While there is nobody the card is
+  OWED (`a.earned[zone]` with no `u`; said once, `told`) and `AR.FeatKill` gives it at
+  the kill that makes somebody.
+- When it looks: at every entering of the world, when the window is opened, at
+  `ACHIEVEMENT_EARNED` (the announced number is taken as done whatever the list says
+  yet), and after every kill for the zones owed. More than three lines at one look are
+  said as one ("6 zones are explored: 4 signature cards join your deck, 2 are owed").
+- On screen: the addon's achievement emblem (a diamond, looked at on a sheet at 9 to 18
+  px beside the crown and two others) in gold at the tile's top right, the name ending
+  short of it; a gold line in the card's tooltip; in the window's foot "Explorer: 1 card
+  · 1 owed", and pointed at, every zone explored with its card or what the card waits
+  for, and "2 of 43 zones explored". The card's face on the table is NOT changed.
+- TRIED on a copy of the player's book in memory (the real code, the game stood in for):
+  the first look gives Hogger, Epic, for Elwynn Forest, and says Durotar's card is owed.
+  The rule's first for the zones not yet explored: Dun Morogh Bjarn, Loch Modan Emogg
+  the Crusher (a rare one, before Chok'sul, an elite three levels higher), Westfall Foe
+  Reaper 4000, The Barrens Deviate Creeper (the only one of rank killed there).
+- Record: `MinimalUIDB.arenafeat`, the last twelve in words ("entering the world: 43
+  zones to explore, 2 explored (1 by this character)", "given: Elwynn Forest = Hogger",
+  "owed: Durotar", or why the game could not be asked): READ IT FIRST.
+- NOT KNOWN: that the bestiary's name for a zone is the achievement's to the letter for
+  all 43 (a zone that differs stays owed: the record and the foot's tooltip show it);
+  that the game's list reads "done" at the moment `ACHIEVEMENT_EARNED` comes (covered
+  either way); whether "done" is the account's or the character's.
+- NOT built: the other feats (a zone's rares, a dungeon's bosses, every creature of a
+  zone); picks made by the player in the game (a pick is a line in `AR.PICKS`); a
+  different face for an earned card on the table.
+- A new player whose first card is an earned one still gets the three starter cards
+  (`AR.Starter` counts only cards that were not earned).
+- Tests: `dist/tests/arena_deck.py` section 18 (362 checks in all; the stand-in game
+  answers the achievement calls as on record). 116 bugs put back with `mutfeats2.py` in
+  the scratchpad, each caught (14 by a crash of the test); one left out as a doubled
+  safeguard (a record with no name is refused by `AR.Fighter` too).
 
 ## Suits (0.1.930; `AR.SUITS`, `AR.SUIT`, `AR.EDGE`, `AR.SuitOf`, `AR.Stands`, `AR.Edge`, `AR.Bane`, `AR.SuitWords`, `AR.EdgeWords`; the window's `makeSuit`, `setSuit`, `suitSign`)
 
@@ -207,6 +262,34 @@ Every number below is Claude's, to be tuned in play.
 - NOT KNOWN until run in game: `/men arena legacy`, then `/reload`; it writes
   `MinimalUIDB.arenalegacy` (the gate's number, every category with how many and how
   many done, every achievement about exploring or discovering) and says the totals.
+- ON RECORD 2026-12-13 (0.1.931, the player: "i ran legacy and reloaded"): the gate reads
+  0 (the Legacy panel NOT yet open) and the calls answer all the same: 29 categories, 111
+  achievements, 2 done. So the game's achievements can be read before the panel opens.
+  - "Explore <zone>" exists for every zone: Eastern Kingdoms 23 (category 14777),
+    Kalimdor 20 (14778), each "Explore X, revealing the covered areas of the world map";
+    over them Explore Eastern Kingdoms, Explore Kalimdor, Explore Azeroth (15607) and
+    "Explorer" (15596). Zones this game has and classic does not: Riverglades, Mount
+    Hyjal, Shen'dralas. Their numbers are in the saved record (Elwynn Forest 776).
+  - Done: Explore Elwynn Forest and Explore Durotar. One of each side's zones, so "done"
+    is most likely counted for the account, not the character; NOT KNOWN (the call's
+    thirteenth value, "earned by me", was not asked).
+  - The rest, names NOT recorded (the probe kept only what speaks of exploring): each
+    class 3, each profession 3, Dungeons 3, Raids 3, Ranks 5, Reputations 4, Season
+    Journey 3. Nothing about quests, a zone's story or kills.
+  - So: the Explorer feat can hang on the game's own achievement (`ACHIEVEMENT_EARNED`,
+    and a look at login for those already done); the other feats (rares, a dungeon's
+    bosses, a zone's creatures) stay our own, measured from the book.
+- MEASURED the same day, the signature rule as proposed ("the strongest ranked creature
+  met in that zone") on the player's own book (58 ranked creatures: 51 elite, 6 rare, 1
+  rare elite): Loch Modan gives Chok'sul (elite 22), Westfall Foe Reaper 4000 (rare 20),
+  Dun Morogh Bjarn (rare 12): fair picks. Elwynn Forest is a TIE at elite 11 between
+  Croaky and Hogger (the player's own example is Hogger), The Barrens gives Deviate
+  Creeper (a cave's common elite, the only ranked one on file there), and Durotar (done)
+  has no ranked creature on file at all. So the rule alone is not enough: it needs (1) a
+  short list of picks by zone laid over it (seeded with Elwynn Forest = Hogger), (2) a
+  rare before an elite of the same level, (3) a card OWED where the book has no ranked
+  creature of the zone yet, given at the first one killed there. Not built; put to the
+  player.
 
 ### Tests
 
@@ -332,16 +415,13 @@ Answered 2026-12-13 (see "The rework, built so far"): 1, 2, 3, and 4 as "three f
 2. Five suits: wanted after the triangle has been played? (Claude's view: the triangle
    first; five only if three feels solved.) Is a call made by the player in a fight
    wanted at all?
-3. A zone's signature: by rule from the player's own book with the player's picks laid
-   over it (proposed). Web pages on the classic game's zones can give IDEAS only: this
-   game is not classic.
-4. What `/men arena legacy` says, to decide whether earned cards hang on the game's own
-   achievements or on feats measured by the addon.
+3. (Answered 2026-12-13, "Build it": the rule with picks laid over it.) Which zones
+   should have a pick of the player's own besides Elwynn Forest = Hogger?
+4. (Answered by the readout: the Explorer feat hangs on the game's own achievements.)
+   Which feat next: a zone's rares, a dungeon's bosses, every creature of a zone?
 
 Still open from before the shelf: what a beaten boss should give; which whens and
 abilities are missing.
 
-5. A sister addon: split the Arena out when it goes to testers? (See "A version's
-   number ...".)
 
-Next to build: feats and signature cards (after `/men arena legacy` has been read).
+Next to build: the other feats, after the explorer cards have been played with.
