@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [935] = {
+        "Shaman totems: with the mouse anywhere in the totems' area, every element shows the arrow for its list, and pointing just above an orb is enough to reach it (no need to touch the orb first).",
+    },
     [934] = {
         "Arena: explore every part of a zone and you earn that zone's signature card: an Epic card that is never found, only earned, and can't be given up. Zones you have explored already count from the start.",
         "Arena: the signature is the best rare or elite creature you have defeated in that zone (Elwynn Forest's is Hogger). Where you have defeated none yet, the card is owed and arrives with the kill.",

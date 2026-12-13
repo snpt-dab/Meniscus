@@ -17,6 +17,10 @@ SRC = io.open(os.path.join(ADDON, 'Bars.lua'), encoding='utf-8').read()
 a = SRC.index('local LIST = { K = 1.2, X = 3 }')
 b = SRC.index('function Bars:SeatTotems()')
 BLOCK = SRC[a:b]
+a = SRC.index('-- THE REACH OVER AN ELEMENT, AND THE ARROWS\' PICTURES')
+b = SRC.index('-- Ten times a second while the totems are in the pet area.')
+ZONE = SRC[a:b]
+TICK = SRC[b:SRC.index('function TZ.Build()')]
 
 WORLD = r'''
 FIGHT, ROUND, LINES, REFUSED = false, {}, 0, 0
@@ -28,6 +32,9 @@ local function region(kind)
         if k == "SetColorTexture" then return function(self, r_, g, b_, a) self.color = { r_, g, b_, a } end end
         if k == "SetAlpha" then return function(self, a) self.alpha = a end end
         if k == "SetStartPoint" then return function(self, p, rel, x, y) self.from = { x, y } end end
+        if k == "SetSize" then return function(self, w, h) self.size = { w, h } end end
+        if k == "SetPoint" then return function(self, p, rel, rp, x, y) self.pt = { p, rel, rp, x, y } end end
+        if k == "SetAllPoints" then return function(self, rel) self.all = rel end end
         if k == "SetEndPoint" then return function(self, p, rel, x, y) self.to = { x, y } end end
         return function() end
     end })
@@ -51,7 +58,7 @@ function W:SetScale(s) guard(self, "SetScale") self.scale = s; self.scaled = (se
 function W:GetEffectiveScale() return self.scale * (self.parent and self.parent:GetEffectiveScale() or 1) end
 function W:SetSize(w, h) guard(self, "SetSize") self.w, self.h = w, h end
 function W:GetSize() return self.w, self.h end
-function W:ClearAllPoints() guard(self, "ClearAllPoints") self.points = {} end
+function W:ClearAllPoints() guard(self, "ClearAllPoints") self.points = {}; self.cleared = (self.cleared or 0) + 1 end
 function W:SetPoint(p, rel, rp, x, y)
     guard(self, "SetPoint")
     if type(rel) == "number" then rel, rp, x, y = self.parent, p, rel, rp end
@@ -64,7 +71,56 @@ function W:SetClampedToScreen(v) self.clamped = v end
 function W:SetFrameStrata(s) self.strata = s end
 function W:SetParent(p) guard(self, "SetParent") self.parent = p; self.level = (p and p.level or 0) + 1 end
 function W:SetFrameLevel(n) guard(self, "SetFrameLevel") self.level = n end
-function W:IsMouseOver() return MOUSE == self end
+function W:IsMouseOver() if HIDDEN_MOUSE then return SECRET end return MOUSE == self end
+function W:GetWidth() return self.w end
+function W:GetFrameLevel() return self.level or 1 end
+function W:SetHitRectInsets(l, r, t, b)
+    guard(self, "SetHitRectInsets")
+    if NO_BOX then error("no") end
+    self.insets = { l, r, t, b }; BOXES = (BOXES or 0) + 1
+end
+function W:Show() self.shown = true end
+function W:Hide() self.shown = false end
+function W:SetShown(v) self.shown = v and true or false end
+function W:EnableMouse(v) self.mouse = v end
+SECRET = setmetatable({}, { __eq = function() error("a hidden value compared") end })
+function issecretvalue(v) return rawequal(v, SECRET) end
+MADE = 0
+function CreateFrame(kind, name, parent)
+    if NO_FRAMES then error("no frames") end
+    MADE = MADE + 1
+    local f = frame(name, parent)
+    f.level = (parent and parent.level or 0) + 1
+    return f
+end
+-- what the zone's code asks of its file
+TZ = {}
+NOTES = {}
+function hid(v) return issecretvalue(v) end
+function totemNote(what) NOTES[what] = (NOTES[what] or 0) + 1 end
+-- the totems in their well: four elements (which are there: ids), each slot button with its action button
+-- and a glass of ours on its face
+function zone(ids, guarded)
+    WELL = frame("Well", UIParent); WELL.on = true; WELL.fills = {}
+    SLOTS, ACTS = {}, {}
+    for i = 1, 4 do
+        local sb = i == 2 and SLOT or frame("MultiCastSlotButton" .. i, SEAT, guarded)
+        local ab = i == 2 and ACTION or frame("MultiCastActionButton" .. i, SEAT, guarded)
+        sb.guarded, ab.guarded = guarded, guarded
+        sb.w, sb.h, ab.w, ab.h = 30, 30, 30, 30
+        sb.actionButton = ab
+        sb.shown = (ids[i] or 0) > 0; ab.shown = sb.shown
+        SLOTS[i], ACTS[i] = sb, ab
+        local o = frame(nil, WELL); o.level = 40
+        o.slotButton, o.slot, o.i = sb, ids[i] or 0, i
+        -- (laid on its face: the same box on screen, in the well's units)
+        o.scale = SEAT.scale
+        WELL.fills[i] = o
+    end
+    Bars.totemWell = WELL
+end
+function heff(i) return WELL.fills[i].hint:GetEffectiveScale() / UIParent:GetEffectiveScale() end
+function up(i) local h = WELL.fills[i].hint return h ~= nil and h.shown == true end
 function W:HookScript(k, fn) self.hooks[k] = fn end
 function W:CreateTexture() local r = region("texture"); self.made[#self.made + 1] = r; return r end
 function W:CreateMaskTexture() return region("mask") end
@@ -83,6 +139,7 @@ function game(seatScale, guarded)
     SEAT = frame("Seat", UIParent); SEAT.scale = seatScale
     SLOT = frame("MultiCastSlotButton2", SEAT)
     ACTION = frame("MultiCastActionButton2", SEAT)
+    SLOT.w, SLOT.h, ACTION.w, ACTION.h = 30, 30, 30, 30
     SLOT.actionButton = ACTION
     LISTF = frame("MultiCastFlyoutFrame", SEAT, guarded)
     LISTF.top, LISTF.middle = W.CreateTexture(LISTF), W.CreateTexture(LISTF)
@@ -94,6 +151,7 @@ function game(seatScale, guarded)
     CROSS = frame("MultiCastFlyoutFrameCloseButton", LISTF)
     -- the arrow: one button for every element, 28 by 18, hidden until something is pointed at
     SUMMON = frame("MultiCastSummonSpellButton", SEAT)
+    SUMMON.w, SUMMON.h = 30, 30
     OPENB = frame("MultiCastFlyoutFrameOpenButton", SEAT, guarded)
     OPENB.w, OPENB.h, OPENB.shown = 28, 18, false
 end
@@ -235,7 +293,8 @@ check('8a before anything is pointed at: nothing of ours on the arrow', rt.eval(
 rt.execute('point(SLOT)')
 D = rt.eval(A + '.D')
 check('8b the game\'s art unseen, both pieces', rt.eval('OPENB.normal.alpha') == 0 and rt.eval('OPENB.high.alpha') == 0)
-check('8c a round button, not the game\'s 28 by 18', rt.eval('OPENB.w') == D and rt.eval('OPENB.h') == D and 12 <= D <= 16, (rt.eval('OPENB.w'), rt.eval('OPENB.h')))
+check('8c a round disc at its middle, not the game\'s 28 by 18 picture', rt.eval('OPENB.h') == D and 12 <= D <= 16 and rt.eval(A + '.disc.size[1]') == D and rt.eval(A + '.disc.size[2]') == D
+      and rt.eval(A + '.disc.pt[1]') == 'CENTER' and rt.eval(A + '.disc.pt[4]') == 0, (rt.eval('OPENB.h'), rt.eval(A + '.disc.size')))
 check('8d one unit of it is the list\'s K of the screen\'s, not the seat\'s 1.54', near(rt.eval('aeff()'), K), rt.eval('aeff()'))
 check('8e so under half as wide on screen as the game\'s was (28 at 1.54)', D * K < 0.5 * 28 * 1.54, D * K)
 check('8f it stands over the ORB (the action button), not the slot button', rt.eval('OPENB.points[1][2] == ACTION') and rt.eval('#OPENB.points') == 1, rt.eval('OPENB.points[1][2].name'))
@@ -278,7 +337,7 @@ r2.execute('ACTION.shown = false; point(SLOT)')
 check('8x an element with no spell: over its slot button', r2.eval('OPENB.points[1][2] == SLOT') and r2.eval('OPENB.points[1][5]') == y)
 r2 = world(tz=False)
 r2.execute('point(SLOT)')
-check('8y without the zone\'s code: over what the game named', r2.eval('OPENB.points[1][2] == SLOT') and r2.eval('OPENB.w') == D)
+check('8y without the zone\'s code: over what the game named', r2.eval('OPENB.points[1][2] == SLOT') and r2.eval('OPENB.h') == D)
 r2 = world()
 r2.execute('MultiCastFlyoutFrameOpenButton_Show(OPENB, "other", SLOT)')
 check('8z a kind the game shows nothing for: nothing of ours either', r2.eval('#OPENB.made') == 0 and r2.eval('OPENB.w') == 28 and r2.eval('#OPENB.points') == 0)
@@ -289,16 +348,146 @@ r2 = world(guarded=True)
 r2.execute('MinimalUIDB = {}; FIGHT = true; point(SLOT)')
 check('8B a game whose arrow is guarded, in a fight: left alone, nothing refused, no fault', r2.eval('REFUSED') == 0 and r2.eval('OPENB.w') == 28 and r2.eval('MinimalUIDB.totemListErr') is None, r2.eval('REFUSED'))
 r2.execute('FIGHT = false; point(SLOT)')
-check('8C the fight over: dressed', r2.eval('OPENB.w') == D and near(r2.eval('aeff()'), K) and r2.eval('OPENB.points[1][2] == ACTION'))
+check('8C the fight over: dressed', r2.eval('OPENB.h') == D and r2.eval('OPENB.w') > 28 and near(r2.eval('aeff()'), K) and r2.eval('OPENB.points[1][2] == ACTION'))
 r2 = world()
 r2.execute('point(SLOT); FIGHT = true; OPENB.shown = false; point(SLOT)')
-check('8D a plain arrow is dressed in a fight too', r2.eval('OPENB.w') == D and r2.eval('OPENB.level') >= 55)
+check('8D a plain arrow is dressed in a fight too', r2.eval('OPENB.h') == D and r2.eval('OPENB.w') > 28 and r2.eval('OPENB.level') >= 55)
 r2 = world(arrow=False)
 r2.execute('MinimalUIDB = {}; GAMES_SHOW(OPENB, "slot", SLOT); open(2)')
 check('8E a game with no such arrow: nothing asked of it, the list as ever', r2.eval('#OPENB.made') == 0 and near(r2.eval('eff()'), K) and r2.eval('MinimalUIDB.totemListErr') is None)
 r2 = world()
 r2.execute('MinimalUIDB = {}; OPENB.SetSize = function() error("no") end; point(SLOT); open(2)')
 check('8G the arrow refusing its size: said in the record, the list still laid out', 'arrow' in (r2.eval('MinimalUIDB.totemListErr') or '') and near(r2.eval('eff()'), K), r2.eval('MinimalUIDB.totemListErr'))
+
+# 9. THE ARROW'S FRAME IS AS WIDE AS ITS ELEMENT (the player: "mousing near the orb or over where the chevron WILL
+#    be doesn't work"): the game puts the arrow away unless the mouse is in the arrow's own box or its element's
+rt = world()
+rt.execute('point(SLOT)')
+IN = rt.eval(A + '.IN')
+check('9a as wide on screen as the orb under it (30 units at 1.54)', near(rt.eval('OPENB.w') * rt.eval('aeff()'), 30 * 1.54, 0.01), rt.eval('OPENB.w') * rt.eval('aeff()'))
+check('9b and as high as the disc', rt.eval('OPENB.h') == D)
+check('9c the disc and its rim keep their size at the frame\'s middle', rt.eval(A + '.disc.size[1]') == D and rt.eval('OPENB.made[1].size[1]') == D + 3 and rt.eval('OPENB.made[1].pt[1]') == 'CENTER')
+check('9d the chevron at the middle too', rt.eval(A + '.lines[1].to[1]') == 0)
+rt.execute('SUMMON.scale = 0.73; point(SUMMON)')
+check('9e call-all, a smaller button: as wide as THAT one', near(rt.eval('OPENB.w') * rt.eval('aeff()'), 30 * 0.73 * 1.54, 0.01), rt.eval('OPENB.w'))
+rt.execute('SLOT.w, ACTION.w = 5, 5; point(SLOT)')
+check('9f never narrower than its disc', rt.eval('OPENB.w') == D, rt.eval('OPENB.w'))
+rt.execute('ACTION.w = "x"; point(SLOT)')
+check('9g a width that is no number: the disc\'s, no fault', rt.eval('OPENB.w') == D and rt.eval('MinimalUIDB') is None)
+check('9h the helpers: width', near(rt.eval(A + '.Wide(30, 0.9856, 0.768)'), 38.5) and rt.eval(A + '.Wide(nil, 1, 1)') == D and rt.eval(A + '.Wide(30, 1, 0)') == D and rt.eval(A + '.Wide(2, 1, 1)') == D)
+REACH = (D - IN) * K / 1.54
+check('9i the helpers: how far it stands over its element, in the element\'s units', near(rt.eval(A + '.Reach(0.64 * 1.54, 0.64)'), REACH) and rt.eval(A + '.Reach(0, 1)') is None and rt.eval(A + '.Reach("x", 1)') is None and rt.eval(A + '.Reach(1, nil)') is None)
+
+# 10. EACH ELEMENT HEARS THE MOUSE OVER ITS TOP (TZ.Reach): pointing where the arrow will be brings it
+def zoned(ids='{ 2, 1, 3, 4 }', guarded='false', **kw):
+    r = world(**kw)
+    r.execute('MinimalUIDB = {}; zone(%s, %s)' % (ids, guarded))
+    r.execute(ZONE)
+    return r
+
+
+rt = zoned()
+rt.execute('TZ.Reach()')
+top = rt.eval('SLOTS[1].insets[3]')
+check('10a every slot button and every action button there is', all(rt.eval('SLOTS[%d].insets ~= nil and ACTS[%d].insets ~= nil' % (i, i)) for i in (1, 2, 3, 4)) and rt.eval('BOXES') == 8, rt.eval('BOXES'))
+check('10b upward only: nothing at the sides or the bottom', rt.eval('SLOTS[1].insets[1]') == 0 and rt.eval('SLOTS[1].insets[2]') == 0 and rt.eval('SLOTS[1].insets[4]') == 0 and top is not None and top < 0, top)
+check('10c as far as the arrow stands over the orb, to a tenth of a unit', near(-top, REACH, 0.051), (top, REACH))
+check('10d the action button the same', rt.eval('ACTS[3].insets[3]') == top)
+rt.execute('TZ.Reach(); TZ.Reach()')
+check('10e asked again: nothing set twice', rt.eval('BOXES') == 8, rt.eval('BOXES'))
+check('10f said in the record', rt.eval('NOTES["reach: an element hears the mouse over its top"]') == 8)
+rt.execute('SEAT.scale = 1.0; TZ.Reach()')
+check('10g another seat (the plain discs): the reach follows', near(-rt.eval('SLOTS[1].insets[3]'), (D - IN) * K, 0.051) and rt.eval('BOXES') == 16, rt.eval('SLOTS[1].insets[3]'))
+rt.execute('WELL.on = false; TZ.Reach()')
+check('10h the totems back on the panel: each its own box again', rt.eval('SLOTS[1].insets[3]') == 0 and rt.eval('ACTS[4].insets[3]') == 0 and rt.eval('NOTES["reach: an element\'s own box again"]') == 8)
+rt.execute('WELL.on = true; Bars.db.totemListRow = false; BOXES = 0; TZ.Reach()')
+check('10i the game\'s own list wanted: no reach', rt.eval('BOXES') == 0)
+r2 = zoned()
+r2.execute('WELL.on = false; TZ.Reach()')
+check('10j never in the well: no box is touched at all', r2.eval('BOXES') is None)
+r2 = zoned()
+r2.execute('WELL.dead = true; TZ.Reach()')
+check('10k a well that could not be built: none', r2.eval('BOXES') is None)
+r2 = zoned()
+r2.execute('Bars.totemWell = nil; TZ.Reach()')
+check('10l no well: none', r2.eval('BOXES') is None)
+r2 = zoned(guarded='true')
+r2.execute('FIGHT = true; TZ.Reach()')
+check('10m in a fight nothing is asked of a guarded button', r2.eval('BOXES') is None and r2.eval('REFUSED') == 0, r2.eval('REFUSED'))
+r2.execute('FIGHT = false; TZ.Reach()')
+check('10n the fight over: set', r2.eval('BOXES') == 8)
+r2 = zoned()
+r2.execute('NO_BOX = true; TZ.Reach()')
+check('10o a game that will not take a box: said, no fault', r2.eval('NOTES["reach: the game would not take a hit box"]') == 8 and r2.eval('SLOTS[1].insets') is None)
+r2.execute('NO_BOX = false; TZ.Reach()')
+check('10p and asked again the next time', r2.eval('BOXES') == 8)
+r2 = zoned()
+r2.execute('SLOTS[3].SetHitRectInsets = false; MultiCastSlotButton4 = nil; TZ.Reach()')
+check('10q a button without the call, a button that is not there: the rest all the same, nothing called a refusal', r2.eval('BOXES') == 6 and r2.eval('NOTES["reach: the game would not take a hit box"]') is None, r2.eval('BOXES'))
+r2 = zoned()
+r2.execute('Bars.TotemList.Arrow.Reach = nil; TZ.Reach()')
+check('10r without the arrow\'s code: none', r2.eval('BOXES') is None)
+check('10s asked at every layout, after the well is put on or off', 'self:ApplyTotemWell()\n    -- (the well is on or off now: the elements\' hit boxes follow it)\n    safe(TZ.Reach)' in SRC)
+
+# 11. THE ARROWS' PICTURES WHILE THE MOUSE IS IN THE WELL (TZ.Hints)
+rt = zoned(ids='{ 2, 1, 0, 4 }')
+rt.execute('TZ.Hints(WELL)')
+check('11a the mouse elsewhere: nothing is even made', rt.eval('MADE') == 0 and not rt.eval('up(1)'))
+rt.execute('MOUSE = WELL; TZ.Hints(WELL)')
+check('11b the mouse in the well: every element that is there wears one', rt.eval('up(1)') and rt.eval('up(2)') and rt.eval('up(4)'))
+check('11c the element that is not there has none', not rt.eval('up(3)') and rt.eval('WELL.fills[3].hint') is None and rt.eval('MADE') == 3)
+check('11d the arrow\'s size on screen', near(rt.eval('heff(1)'), K) and rt.eval('WELL.fills[1].hint.w') == D and rt.eval('WELL.fills[1].hint.h') == D, rt.eval('heff(1)'))
+hp = 'WELL.fills[1].hint.points'
+check('11e the arrow\'s place: bottom on the orb\'s top, at the middle, as far in', rt.eval('#' + hp) == 1 and rt.eval(hp + '[1][1]') == 'BOTTOM' and rt.eval(hp + '[1][2] == WELL.fills[1]') and rt.eval(hp + '[1][3]') == 'TOP'
+      and rt.eval(hp + '[1][4]') == 0 and rt.eval(hp + '[1][5]') == -IN, rt.eval(hp + '[1][5]'))
+lv = rt.eval('WELL.fills[1].hint.level')
+check('11f over the glass and its chip, under the real arrow', 50 < lv < rt.eval(A + '.LEVEL'), lv)
+check('11g it takes no mouse', rt.eval('WELL.fills[1].hint.mouse') is None)
+check('11h the arrow\'s own art: rim, disc and two lines each', rt.eval('LINES') == 6 and rt.eval('#WELL.fills[2].hint.made') == 4 and rt.eval('WELL.fills[2].hint.made[2].size[1]') == D)
+rt.execute('point(SLOT); TZ.Hints(WELL)')
+check('11i the game\'s arrow on an element: no picture under it, the others stay', not rt.eval('up(2)') and rt.eval('up(1)') and rt.eval('up(4)'))
+rt.execute('OPENB.shown = false; TZ.Hints(WELL)')
+check('11j the arrow put away: the picture again', rt.eval('up(2)'))
+rt.execute('point(SLOTS[4]); TZ.Hints(WELL)')
+check('11k the arrow on another: that one\'s goes, this one\'s is back', not rt.eval('up(4)') and rt.eval('up(2)') and rt.eval('up(1)'))
+rt.execute('OPENB.shown = false; open(2); LISTF.parent = SLOT; TZ.Hints(WELL)')
+check('11l an element\'s list open: no picture where the list stands', not rt.eval('up(2)') and rt.eval('up(1)') and rt.eval('up(4)'))
+rt.execute('LISTF.shown = false; TZ.Hints(WELL)')
+check('11m the list shut: back', rt.eval('up(2)'))
+rt.execute('for i = 1, 5 do TZ.Hints(WELL) end')
+check('11n look after look: nothing made or scaled again', rt.eval('MADE') == 3 and rt.eval('#WELL.fills[1].hint.made') == 4 and rt.eval('WELL.fills[1].hint.scaled') == 1 and rt.eval('WELL.fills[1].hint.cleared') == 1, rt.eval('WELL.fills[1].hint.scaled'))
+rt.execute('MOUSE = nil; TZ.Hints(WELL)')
+check('11o the mouse gone: all put away', not rt.eval('up(1)') and not rt.eval('up(2)') and not rt.eval('up(4)'))
+rt.execute('MOUSE = WELL; TZ.Hints(WELL)')
+check('11o2 back in: shown again by one point, the scale not set again', rt.eval('up(1)') and rt.eval('#WELL.fills[1].hint.points') == 1 and rt.eval('WELL.fills[1].hint.scaled') == 1 and rt.eval('WELL.fills[1].hint.cleared') == 2, rt.eval('WELL.fills[1].hint.scaled'))
+rt.execute('MOUSE = nil; TZ.Hints(WELL)')
+rt.execute('SEAT.scale = 1.0; for i = 1, 4 do WELL.fills[i].scale = 1.0 end; MOUSE = WELL; TZ.Hints(WELL)')
+check('11p back in, the seat at another scale meanwhile: the size on screen is the arrow\'s still', rt.eval('up(1)') and near(rt.eval('heff(1)'), K), rt.eval('heff(1)'))
+rt.execute('WELL.fills[3].slot = 3; SLOTS[3].shown = true; TZ.Hints(WELL)')
+check('11q an element learned: it gets one', rt.eval('up(3)') and rt.eval('MADE') == 4)
+rt.execute('WELL.fills[1].slot = 0; TZ.Hints(WELL)')
+check('11r an element gone: its picture too', not rt.eval('up(1)'))
+r2 = zoned()
+r2.execute('MOUSE = WELL; Bars.db.totemListRow = false; TZ.Hints(WELL)')
+check('11s the game\'s own list wanted: no pictures', r2.eval('MADE') == 0)
+r2 = zoned()
+r2.execute('MOUSE = WELL; HIDDEN_MOUSE = true; ok = pcall(TZ.Hints, WELL)')
+check('11t a game that will not say where the mouse is: none, and no fault', r2.eval('ok') is True and r2.eval('MADE') == 0)
+r2 = zoned()
+r2.execute('MOUSE = WELL; NO_FRAMES = true; ok = pcall(TZ.Hints, WELL)')
+check('11u a picture that can\'t be made: said, and not tried again', r2.eval('ok') is True and r2.eval('TZ.noHint') is True and 'hints' in (r2.eval('MinimalUIDB.totemfail') or ''), r2.eval('MinimalUIDB.totemfail'))
+r2.execute('NO_FRAMES = false; TZ.Hints(WELL)')
+check('11v ... nothing made later either', r2.eval('MADE') == 0)
+r2 = zoned()
+r2.execute('MOUSE = WELL; MultiCastFlyoutFrameOpenButton = nil; MultiCastFlyoutFrame = nil; TZ.Hints(WELL)')
+check('11w a game with neither arrow nor list: pictures all the same', r2.eval('up(1)') and r2.eval('up(2)'))
+r2 = zoned()
+r2.execute('MOUSE = WELL; Bars.TotemList = nil; ok = pcall(TZ.Hints, WELL)')
+check('11x without the list\'s code: none, no fault', r2.eval('ok') is True and r2.eval('MADE') == 0)
+r2 = zoned()
+r2.execute('MOUSE = SLOT; TZ.Hints(WELL)')
+check('11y the mouse over something that is not the well: none', r2.eval('MADE') == 0)
+check('11z looked at with every look of the well, a fault ending it', 'if not pcall(TZ.Hints, w) then TZ.noHint = true end\n    TZ.Drive(w)\nend' in TICK)
 
 print('\npassed %d of %d' % (sum(RES), len(RES)))
 sys.exit(0 if all(RES) else 1)

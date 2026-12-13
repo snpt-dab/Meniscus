@@ -547,8 +547,80 @@ do
     -- size on screen; on the FACE's middle. Its bottom reaches a little INTO
     -- the face: the game puts it away when the mouse is over neither it nor
     -- its element, so there must be no gap between the two.
+    --
+    -- ALL OF THEM AT ONCE (0.1.935; the player: "is there a way to make all
+    -- chevrons for known totem types show up when the mouse is in the panel?
+    -- right now i'm having to mouse over the totem orb, then move up to the
+    -- space where the chevron circle is. mousing near the orb or over where
+    -- the chevron WILL be doesn't work"). The game has ONE arrow and shows it
+    -- only once an element's own button is pointed at; and nothing of ours may
+    -- show it or open the list for it (the list's buttons act on what the
+    -- game's code wrote: written by ours, the whole totem bar carries our
+    -- mark). So three things, each leaving every act the game's:
+    --   1. the arrow's FRAME is as wide as its element, the disc drawn at its
+    --      middle: anywhere over an orb is "on the arrow" (the game asks the
+    --      frame's own box when it decides to put the arrow away);
+    --   2. each element's button hears the mouse that far ABOVE itself (its
+    --      hit box, TZ.Reach, out of a fight): pointing where the arrow will
+    --      be brings it, with no stop on the orb first;
+    --   3. while the mouse is in the totems' well, every element without the
+    --      real arrow wears a picture of it (TZ.Hints): no mouse, no click,
+    --      the same art in the same place.
     local ARROW = { D = 14, IN = 3, X = 3, Y = 1.5, UP = 0.5, LEVEL = 60 }
     LIST.Arrow = ARROW
+    -- The disc, its dark rim and the chevron, at the middle of a frame of
+    -- any size. Returns the function that lights it, the disc, the lines.
+    function ARROW.Art(f)
+        local dim = T.textDim or { 0.6, 0.6, 0.6 }
+        local function round(size, sub, r, g, b, a)
+            local m = f:CreateMaskTexture()
+            m:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetSize(size, size)
+            m:SetPoint("CENTER", f, "CENTER", 0, 0)
+            local t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
+            t:SetSize(size, size)
+            t:SetPoint("CENTER", f, "CENTER", 0, 0)
+            t:SetColorTexture(r, g, b, a)
+            t:AddMaskTexture(m)
+            return t
+        end
+        -- (a rim in the plate's own dark, so the disc is cut clear of the orb's ring)
+        round(ARROW.D + 3, -2, 0.06, 0.06, 0.07, 0.96)
+        local disc = round(ARROW.D, 0, 0.16, 0.16, 0.18, 1)
+        local ls = {}
+        if f.CreateLine then
+            -- (left foot to the tip, the tip to the right foot)
+            for i, q in ipairs({ { -ARROW.X, -ARROW.Y, 0, ARROW.Y }, { 0, ARROW.Y, ARROW.X, -ARROW.Y } }) do
+                local l = f:CreateLine(nil, "ARTWORK")
+                l:SetThickness(1.5)
+                l:SetStartPoint("CENTER", f, q[1], q[2] + ARROW.UP)
+                l:SetEndPoint("CENTER", f, q[3], q[4] + ARROW.UP)
+                l:SetColorTexture(dim[1], dim[2], dim[3], 1)
+                ls[i] = l
+            end
+        end
+        local function lit(on)
+            if on then
+                disc:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
+                for _, l in ipairs(ls) do l:SetColorTexture(0.06, 0.06, 0.07, 1) end
+            else
+                disc:SetColorTexture(0.16, 0.16, 0.18, 1)
+                for _, l in ipairs(ls) do l:SetColorTexture(dim[1], dim[2], dim[3], 1) end
+            end
+        end
+        return lit, disc, ls
+    end
+    -- How wide the arrow's frame is, in its own units: its element's width,
+    -- never under the disc's.
+    function ARROW.Wide(faceW, faceEff, ownEff)
+        if type(faceW) ~= "number" or type(faceEff) ~= "number" or type(ownEff) ~= "number" or ownEff <= 0 then return ARROW.D end
+        return math.max(ARROW.D, faceW * faceEff / ownEff)
+    end
+    -- How far the arrow stands over its element's top, in the ELEMENT's units.
+    function ARROW.Reach(faceEff, uiEff)
+        if type(faceEff) ~= "number" or type(uiEff) ~= "number" or faceEff <= 0 or uiEff <= 0 then return nil end
+        return (ARROW.D - ARROW.IN) * LIST.K * uiEff / faceEff
+    end
     local function arrow(ob, kind, parent)
         if not ob or not parent or not ob.IsShown or not ob:IsShown() then return end
         if Bars.db and Bars.db.totemListRow == false then return end
@@ -559,57 +631,25 @@ do
         if ht then ht:SetAlpha(0) end
         if not ARROW.made then
             ARROW.made = true
-            local dim = T.textDim or { 0.6, 0.6, 0.6 }
-            -- (a rim in the plate's own dark, so the disc is cut clear of the orb's ring)
-            local rm = ob:CreateMaskTexture()
-            rm:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-            rm:SetPoint("TOPLEFT", ob, "TOPLEFT", -1.5, 1.5)
-            rm:SetPoint("BOTTOMRIGHT", ob, "BOTTOMRIGHT", 1.5, -1.5)
-            local rim = ob:CreateTexture(nil, "BACKGROUND", nil, -2)
-            rim:SetPoint("TOPLEFT", ob, "TOPLEFT", -1.5, 1.5)
-            rim:SetPoint("BOTTOMRIGHT", ob, "BOTTOMRIGHT", 1.5, -1.5)
-            rim:SetColorTexture(0.06, 0.06, 0.07, 0.96)
-            rim:AddMaskTexture(rm)
-            local dm = ob:CreateMaskTexture()
-            dm:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-            dm:SetAllPoints(ob)
-            local disc = ob:CreateTexture(nil, "BACKGROUND")
-            disc:SetAllPoints(ob)
-            disc:SetColorTexture(0.16, 0.16, 0.18, 1)
-            disc:AddMaskTexture(dm)
-            local ls = {}
-            if ob.CreateLine then
-                -- (left foot to the tip, the tip to the right foot)
-                for i, q in ipairs({ { -ARROW.X, -ARROW.Y, 0, ARROW.Y }, { 0, ARROW.Y, ARROW.X, -ARROW.Y } }) do
-                    local l = ob:CreateLine(nil, "ARTWORK")
-                    l:SetThickness(1.5)
-                    l:SetStartPoint("CENTER", ob, q[1], q[2] + ARROW.UP)
-                    l:SetEndPoint("CENTER", ob, q[3], q[4] + ARROW.UP)
-                    l:SetColorTexture(dim[1], dim[2], dim[3], 1)
-                    ls[i] = l
-                end
-            end
-            ARROW.disc, ARROW.lines = disc, ls
-            function ARROW.Lit(on)
-                if on then
-                    disc:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
-                    for _, l in ipairs(ls) do l:SetColorTexture(0.06, 0.06, 0.07, 1) end
-                else
-                    disc:SetColorTexture(0.16, 0.16, 0.18, 1)
-                    for _, l in ipairs(ls) do l:SetColorTexture(dim[1], dim[2], dim[3], 1) end
-                end
-            end
+            local lit, disc, ls = ARROW.Art(ob)
+            ARROW.Lit, ARROW.disc, ARROW.lines = lit, disc, ls
             ob:HookScript("OnEnter", function() ARROW.Lit(true) end)
             ob:HookScript("OnLeave", function() ARROW.Lit(false) end)
         end
         -- (shown anew by the game: the mouse is on the element, not on it)
         if ARROW.Lit then ARROW.Lit(ob.IsMouseOver and ob:IsMouseOver() and true or false) end
-        ob:SetSize(ARROW.D, ARROW.D)
         local par = ob.GetParent and ob:GetParent()
         local k = par and par.GetEffectiveScale and LIST.Scale(par:GetEffectiveScale(), UIParent:GetEffectiveScale())
         if k and math.abs((ob:GetScale() or 1) - k) > 0.005 then ob:SetScale(k) end
+        -- (as wide as its element: all of the strip over the orb is the arrow's)
+        local face = LIST.Over(parent)
+        local wide = ARROW.D
+        if face.GetWidth and face.GetEffectiveScale and ob.GetEffectiveScale then
+            wide = ARROW.Wide(face:GetWidth(), face:GetEffectiveScale(), ob:GetEffectiveScale())
+        end
+        ob:SetSize(wide, ARROW.D)
         ob:ClearAllPoints()
-        ob:SetPoint("BOTTOM", LIST.Over(parent), "TOP", 0, -ARROW.IN)
+        ob:SetPoint("BOTTOM", face, "TOP", 0, -ARROW.IN)
         -- (over the orb's glass, which lies on the element at level 40 to 50;
         -- the game gave it its new parent's level a moment ago)
         if ob.SetFrameLevel then pcall(ob.SetFrameLevel, ob, ARROW.LEVEL) end
@@ -1970,6 +2010,94 @@ function TZ.Dismiss()
     end
 end
 
+-- THE REACH OVER AN ELEMENT, AND THE ARROWS' PICTURES (0.1.935; see "ALL OF
+-- THEM AT ONCE" at the list's arrow). TZ.Reach: out of a fight, each of the
+-- game's element buttons (the four slot buttons and the twelve action
+-- buttons over them) is given a hit box that reaches as far over its top as
+-- the arrow stands, while the totems are in the well and the list is ours;
+-- else its own box again. SetHitRectInsets is a guarded call on a guarded
+-- frame, so never in a fight; a box once set holds through one. Only a box
+-- that differs from the one last given is set.
+function TZ.Reach()
+    if InCombatLockdown() then return end
+    local A = Bars.TotemList and Bars.TotemList.Arrow
+    local w = Bars.totemWell
+    local on = A and A.Reach and w and w.on and not w.dead and not (Bars.db and Bars.db.totemListRow == false) and true or false
+    TZ.reach = TZ.reach or {}
+    local ui = UIParent:GetEffectiveScale()
+    local function set(b)
+        if not b or not b.SetHitRectInsets then return end
+        local top = 0
+        if on then
+            local eff = b.GetEffectiveScale and b:GetEffectiveScale()
+            if hid(eff) or hid(ui) then return end
+            top = A.Reach(eff, ui) or 0
+            top = math.floor(top * 10 + 0.5) / 10
+        end
+        if (TZ.reach[b] or 0) == top then return end
+        if pcall(b.SetHitRectInsets, b, 0, 0, -top, 0) then
+            TZ.reach[b] = top
+            totemNote(top > 0 and "reach: an element hears the mouse over its top" or "reach: an element's own box again")
+        else
+            totemNote("reach: the game would not take a hit box")
+        end
+    end
+    for i = 1, 4 do set(_G["MultiCastSlotButton" .. i]) end
+    for i = 1, 12 do set(_G["MultiCastActionButton" .. i]) end
+end
+-- TZ.Hints, at every look: is the mouse in the well? Then each element that
+-- is there, has not the game's own arrow on it and has not its list open,
+-- wears the arrow's picture: a frame of ours on its glass, no mouse, the
+-- arrow's art (ARROW.Art) at the arrow's size and place. Made at first need.
+function TZ.Hint(o)
+    local A = Bars.TotemList.Arrow
+    local h = CreateFrame("Frame", nil, o)
+    h:SetSize(A.D, A.D)
+    h:SetFrameLevel((o:GetFrameLevel() or 40) + 14) -- (over the glass and the chip, under the real arrow)
+    A.Art(h)
+    o.hint = h
+end
+function TZ.Hints(w)
+    local L = Bars.TotemList
+    local A = L and L.Arrow
+    local over = false
+    if A and A.Art and not TZ.noHint and not (Bars.db and Bars.db.totemListRow == false) then
+        local ok, v = pcall(w.IsMouseOver, w)
+        over = (ok and not hid(v) and v) and true or false
+    end
+    local ob, fl = _G.MultiCastFlyoutFrameOpenButton, _G.MultiCastFlyoutFrame
+    for i = 1, 4 do
+        local o = w.fills[i]
+        local sb = o.slotButton
+        local show = over and (o.slot or 0) > 0
+        -- (the real arrow is on this one, or its list is open over the place)
+        if show and ob and ob:IsShown() and ob:GetParent() == sb then show = false end
+        if show and fl and fl:IsShown() and fl.parent == sb then show = false end
+        if show and not o.hint then
+            local ok, err = pcall(TZ.Hint, o)
+            if not ok then
+                TZ.noHint = true
+                if MinimalUIDB then MinimalUIDB.totemfail = "hints: " .. tostring(err) end
+                show = false
+            end
+        end
+        local h = o.hint
+        if h then
+            if show and not o.hintUp then
+                -- (its size on screen and its place: the arrow's own)
+                local k = L.Scale(o:GetEffectiveScale(), UIParent:GetEffectiveScale())
+                if k and math.abs((h:GetScale() or 1) - k) > 0.005 then h:SetScale(k) end
+                h:ClearAllPoints()
+                h:SetPoint("BOTTOM", o, "TOP", 0, -A.IN)
+            end
+            if show ~= (o.hintUp or false) then
+                o.hintUp = show
+                h:SetShown(show)
+            end
+        end
+    end
+end
+
 -- Ten times a second while the totems are in the pet area.
 function TZ.Tick(w)
     -- Away with the game's buttons (a vehicle, a bar that replaces yours),
@@ -2032,6 +2160,7 @@ function TZ.Tick(w)
             if TZ.FxOn() then TZ.LateFeed(o, okL and left or nil) else TZ.LateOff(o) end
         end
     end
+    if not pcall(TZ.Hints, w) then TZ.noHint = true end
     TZ.Drive(w)
 end
 
@@ -2517,6 +2646,8 @@ function Bars:Arrange()
     end
     self:ApplyPetWell()
     self:ApplyTotemWell()
+    -- (the well is on or off now: the elements' hit boxes follow it)
+    safe(TZ.Reach)
     self:ApplyCharWell()
     -- Once the anchors above have real positions.
     -- (Inside login, not a frame later: after a reload mid-fight the combat
