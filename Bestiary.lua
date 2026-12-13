@@ -2637,7 +2637,10 @@ end
 do
     local iw = CreateFrame("Frame")
     pcall(iw.RegisterEvent, iw, "GET_ITEM_INFO_RECEIVED")
+    pcall(iw.RegisterEvent, iw, "ITEM_DATA_LOAD_RESULT") -- (0.1.928: what an asking by number is answered with)
     iw:SetScript("OnEvent", function(_, _, item)
+        -- (0.1.928: the search waits for names too: B.Search.Arrived)
+        if B.Search and B.Search.Arrived then pcall(B.Search.Arrived, item) end
         local id = type(item) == "number" and not secret(item) and itemWait[item]
         if id then
             itemWait[item] = nil
@@ -3019,6 +3022,114 @@ local openNames = {} -- (names with several forms that are open in the list: thi
 -- found in several kinds is tried in each (S.Together).
 local S = {}
 B.Search = S
+-- A NAME THE GAME HAS NOT FETCHED YET (0.1.928). Seen on 0.1.926: "light
+-- hide wasn't showing up as any results. i had to find the bear, expand the
+-- <20% list, and then the search results started working". Read: a drop's
+-- name is asked of the game as the text is put together, and the game
+-- knows an item's name only once it has fetched the item this session. A
+-- drop with no name yet was left out and the text KEPT without it, and
+-- nothing asked the game for it; a page's loot list does ask (wantItem),
+-- which is why opening the list mended the search. Now a thing with no
+-- name yet is asked for (S.BATCH at a time, every S.PACE seconds: a whole
+-- book can be some thousands of things), the text of a creature that waits
+-- for a name is not kept, and when the name comes that creature's text is
+-- thrown away and the list drawn again (at most every S.SETTLE seconds).
+-- A thing the game answers for and still does not name, and one not
+-- answered for S.GIVEUP seconds, is no longer waited for.
+-- S.asked[item]: nil = never; "q" = waiting its turn; a number = when the
+-- game was asked; "no" = no way to ask; true = the game has answered.
+S.asked, S.wait, S.queue = {}, {}, {}
+S.GIVEUP, S.BATCH, S.PACE, S.SETTLE = 10, 40, 0.05, 0.25
+function S.Note(what) diag("bestsearch", what) end
+function S.Pump()
+    S.pumping = false
+    local req = C_Item and C_Item.RequestLoadItemDataByID
+    local now = GetTime and GetTime() or 0
+    local n = 0
+    while S.queue[1] and n < S.BATCH do
+        local item = table.remove(S.queue)
+        if S.asked[item] == "q" then
+            S.asked[item] = now
+            if req then pcall(req, item) end
+            n = n + 1
+        end
+    end
+    if S.queue[1] then
+        if C_Timer and C_Timer.After then
+            S.pumping = true
+            C_Timer.After(S.PACE, S.Pump)
+        else
+            return S.Pump()
+        end
+    end
+end
+-- A thing with no name: is its name still to come? (true = do not keep
+-- the text yet.) id: the creature whose text wants it.
+function S.Want(item, id, now)
+    if not plain(item) then return false end
+    local a = S.asked[item]
+    if a == true then
+        if not S.nameless then S.nameless = {} end
+        if not S.nameless[item] then
+            S.nameless[item] = true
+            S.Note("a thing the game answered for and still does not name")
+        end
+        return false
+    end
+    local w = S.wait[item]
+    if not w then w = {}; S.wait[item] = w end
+    w[id] = true -- (a name that comes late, after the giving up too, still mends this creature's text)
+    if a == nil then
+        if not (C_Item and C_Item.RequestLoadItemDataByID) then
+            S.asked[item] = "no"
+            S.Note("a name not fetched: no way to ask for it")
+            return false
+        end
+        S.asked[item] = "q"
+        S.queue[#S.queue + 1] = item
+        S.Note("a name not fetched: asked for")
+        if not S.pumping then
+            if C_Timer and C_Timer.After then
+                S.pumping = true
+                C_Timer.After(0, S.Pump)
+            else
+                S.Pump()
+            end
+        end
+        return true
+    end
+    if a == "no" then return false end
+    if a == "q" then return true end
+    if now - a < S.GIVEUP then return true end
+    if not S.gaveUp then S.gaveUp = {} end
+    if not S.gaveUp[item] then
+        S.gaveUp[item] = true
+        S.Note("a name asked for and not answered in " .. S.GIVEUP .. " s: no longer waited for")
+    end
+    return false
+end
+-- The game has answered for a thing (either of its two events).
+function S.Arrived(item)
+    if not plain(item) then return end
+    local w = S.wait[item]
+    if not w then return end
+    S.wait[item] = nil
+    S.asked[item] = true
+    for id in pairs(w) do hay[id] = nil end
+    S.Note("a name came after the asking")
+    S.Again()
+end
+-- The list drawn again, if a search is on: once for all that came in
+-- S.SETTLE seconds.
+function S.Again()
+    if query == "" or S.pending then return end
+    if not (C_Timer and C_Timer.After) then B:Refresh() return end
+    S.pending = true
+    C_Timer.After(S.SETTLE, function()
+        S.pending = false
+        if query ~= "" then B:Refresh() end
+    end)
+end
 local function piece(h, kind, text)
     if str(text) and text ~= "" then h[#h + 1] = { c = kind, t = text:lower() } end
 end
@@ -3035,10 +3146,11 @@ local function haystack(id, r)
     -- search answers "who sells this". A name the game has not fetched yet
     -- leaves the text unkept, to be put together again at the next look.)
     local missing = false
+    local now = GetTime and GetTime() or 0
     for _, p in ipairs(type(r.at) == "table" and r.at or {}) do piece(h, "place", p.s) end
     for _, it in ipairs(NPC.Sells(r)) do
         local name = C_Item and C_Item.GetItemNameByID and call(C_Item.GetItemNameByID, it.id)
-        if str(name) then piece(h, "thing", name) else missing = true end
+        if str(name) then piece(h, "thing", name) elseif S.Want(it.id, id, now) then missing = true end
     end
     for z, kind in pairs(r.z or {}) do
         piece(h, "place", str(z) and (kind ~= true and (z .. " dungeon") or z) or nil)
@@ -3069,7 +3181,8 @@ local function haystack(id, r)
     for item in pairs(r.l or {}) do drops[item] = true end
     for item in pairs(drops) do
         local name = C_Item and C_Item.GetItemNameByID and call(C_Item.GetItemNameByID, item)
-        piece(h, "thing", name)
+        -- (0.1.928: one with no name yet is asked for, and the text not kept)
+        if str(name) then piece(h, "thing", name) elseif S.Want(item, id, now) then missing = true end
     end
     local all = {}
     for i, p in ipairs(h) do all[i] = p.t end

@@ -2229,9 +2229,12 @@ end
 -- since (`o` a number or false) is never guessed at.
 -- Listed: you first (with how many you could make now, as "Used in" does),
 -- then your other characters by name, CB.MAX at most, each with its
--- profession where that is on file. Every character on file is listed, as
--- the "has N" lines above are: whether one on another realm or side can
--- send you the thing is not looked at.
+-- profession where that is on file. Every character on file was listed.
+-- 0.1.928, the player on seeing it: "same-faction only please, but it's
+-- working". A character whose side is on file (what it wrote down when last
+-- played, else its race's) and is not yours is left out (CB.Other); one
+-- whose side nothing says is still listed, as the Roster's filter does.
+-- Another realm's of your side stay.
 -- MinimalUIDB.craftedby counts how each note was found: READ IT FIRST.
 local CB = { MAX = 4 }
 EX.CraftedBy = CB
@@ -2244,6 +2247,7 @@ end
 function CB.Index()
     if makeIndex then return makeIndex, makeNames end
     makeIndex, makeNames, makeClass = {}, {}, nil
+    CB.side = nil
     local db = MinimalUIDB
     for key, book in pairs(db and type(db.recipes) == "table" and db.recipes or {}) do
         if type(key) == "string" and type(book) == "table" then
@@ -2288,22 +2292,46 @@ function CB.Hex(key)
     end
     return A.ClassHex(makeClass[key])
 end
+-- Is this character on the other side, by what is on file? (Kept until
+-- the recipes change.)
+function CB.Other(key)
+    local kept = CB.side
+    if not kept then kept = {}; CB.side = kept end
+    if kept[key] == nil then
+        local A = ns.Alts
+        local other = false
+        if A and A.SideOfKey and A.MySide then
+            local ok, mine = pcall(A.MySide)
+            local ok2, theirs = pcall(A.SideOfKey, key)
+            other = ok and ok2 and type(mine) == "string" and type(theirs) == "string" and mine ~= theirs
+        end
+        kept[key] = other
+    end
+    return kept[key]
+end
 -- Who can make item `id`: { key, who, me, prof, can, guessed }, one per
--- character, you first, then by name.
+-- character, you first, then by name; and how many were left out for
+-- being on the other side.
 function CB.Who(id)
     local byID, byName = CB.Index()
     local me = ns:CharKey()
-    local seen, out = {}, {}
+    local seen, out, left = {}, {}, 0
     local function take(list, guessed)
         for _, m in ipairs(list or {}) do
             local e = seen[m.key]
-            if not e then
+            if e == nil and m.key ~= me and CB.Other(m.key) then
+                seen[m.key] = false
+                left = left + 1
+            elseif e == false then
+                -- (left out already)
+            elseif not e then
                 e = { key = m.key, who = m.key:match("^(.-)%-") or m.key, me = m.key == me, guessed = guessed, can = 0 }
                 seen[m.key] = e
                 out[#out + 1] = e
             end
-            if not e.prof and type(m.rec.p) == "string" then e.prof = m.rec.p end
-            if e.me then
+            e = seen[m.key]
+            if e and not e.prof and type(m.rec.p) == "string" then e.prof = m.rec.p end
+            if e and e.me then
                 local can
                 for item, need in pairs(m.rec.r) do
                     local k = math.floor(itemCount(item) / math.max(num(need) and need or 1, 1))
@@ -2322,10 +2350,14 @@ function CB.Who(id)
         if a.me ~= b.me then return a.me end
         return a.who < b.who
     end)
-    return out
+    return out, left
 end
 function CB.Lines(tip, id)
-    local list = CB.Who(id)
+    local list, left = CB.Who(id)
+    if left > 0 and CB.toldLeft ~= id then
+        CB.toldLeft = id
+        CB.Tally("left out: a character of the other side")
+    end
     if #list == 0 then return false end
     tip:AddLine(" ")
     tip:AddLine("Can be crafted by", 0.6, 0.6, 0.65)

@@ -627,5 +627,128 @@ check('8w in the list: with nothing close, what is spread is shown', ev('found("
 check('8x a level beside the words does not make a spread find close', ev('found("light hide 15-16")') == 'Deviate Coiler' and ev('found("light hide 13")') == 'Grizzled Black Bear', ev('found("light hide 15-16")'))
 ex('B.SetQuery("")')
 
+# ── 9. A name the game has not fetched yet (0.1.928) ──────────────────────
+# The report: "light hide wasn't showing up as any results. i had to find the bear, expand the <20% list, and then the
+# search results started working". The game names a thing only once it has fetched it this session; until now this
+# stand-in named everything at once, which is why 8a passed while the game found nothing.
+ex("""
+NAMES, ASKED, ASKS = {}, {}, 0        -- (NAMES: what a thing will be called once the game has fetched it)
+local nameOf = C_Item.GetItemNameByID
+C_Item.GetItemNameByID = function(id) return nameOf(id) end
+C_Item.RequestLoadItemDataByID = function(id) ASKED[id] = (ASKED[id] or 0) + 1; ASKS = ASKS + 1 end
+function unfetch(id) NAMES[id] = ITEMS[id]; ITEMS[id] = nil end
+function arrive(id, how, ok)             -- the game's answer, by either of its two events
+    if ok ~= false then ITEMS[id] = NAMES[id] end
+    fire(how or "ITEM_DATA_LOAD_RESULT", id, ok ~= false)
+end
+REFRESH = 0
+local old = B.Refresh
+B.Refresh = function(self) REFRESH = REFRESH + 1; return old(self) end
+function noted(what) return (MinimalUIDB.bestsearch or {})[what] or 0 end
+SR = B.Search
+ITEMS[9010] = "Thick Spider Silk"; ITEMS[9011] = "Spider Ichor"; ITEMS[9012] = "Gooey Leg"
+MinimalUIDB.bestiary[902] = { n = "Forest Lurker", z = { ["Loch Modan"] = true }, lo = 11, hi = 12, k = 2, ag = 1, t = "Beast", f = "Spider",
+    d = { [9010] = 1, [9011] = 1 }, l = { [9012] = 1 } }
+MinimalUIDB.bestiary[903] = { n = "Cliff Lurker", z = { ["Loch Modan"] = true }, lo = 14, hi = 15, k = 1, ag = 1, t = "Beast", f = "Spider",
+    d = { [9010] = 1 } }
+unfetch(9010); unfetch(9012)
+""")
+check('9a the report: a drop the game has not named yet is not found at the first asking', ev('found("spider silk")') == '', ev('found("spider silk")'))
+check('9b what the creature is otherwise known by is still found meanwhile', ev('found("lurker")') == 'Cliff Lurker;Forest Lurker' and ev('found("ichor")') == 'Forest Lurker', ev('found("lurker")'))
+ex('run(0.02)')
+check('9c the game is asked for each such thing, once, though two creatures drop it and it was looked for three times', ev('ASKED[9010]') == 1 and ev('ASKED[9012]') == 1, (ev('ASKED[9010]'), ev('ASKED[9012]')))
+check('9d a thing with a name is not asked for', ev('ASKED[9011]') is None and ev('ASKED[9004]') is None)
+ex('REFRESH = 0; B.SetQuery("spider silk"); REFRESH = 0; arrive(9010); run(0.01)')
+check('9e the name comes: the list is not drawn again in that very instant', ev('REFRESH') == 0, ev('REFRESH'))
+ex('run(0.3)')
+check('9f but a moment later, by itself, once', ev('REFRESH') == 1, ev('REFRESH'))
+check('9g and both creatures that drop it are found now', ev('(list())').replace('=11-12', '').replace('=14-15', '') == 'Cliff Lurker;Forest Lurker', ev('(list())'))
+check('9h the record says it was asked for and that it came', ev('noted("a name not fetched: asked for")') >= ev('ASKS') and ev('ASKS') >= 2 and ev('noted("a name came after the asking")') == 1, (ev('noted("a name not fetched: asked for")'), ev('noted("a name came after the asking")')))
+ex('B.SetQuery(""); REFRESH = 0; arrive(9012, "GET_ITEM_INFO_RECEIVED"); run(0.5)')
+check('9i a name that comes with no search on draws nothing again', ev('REFRESH') == 0, ev('REFRESH'))
+check('9j and is found at the next search (the other event of the game answers as well)', ev('found("gooey leg")') == 'Forest Lurker', ev('found("gooey leg")'))
+ex('C0 = noted("a name came after the asking"); arrive(9012); arrive(9012, "GET_ITEM_INFO_RECEIVED"); run(0.5)')
+check('9j2 the game\'s two events for one thing count as one answer', ev('noted("a name came after the asking")') == ev('C0') and ev('C0') == 2, (ev('C0'), ev('noted("a name came after the asking")')))
+ex('ASKS = 0; found("spider silk"); found("gooey"); run(1)')
+check('9k nothing is asked for again once it has a name', ev('ASKS') == 0, ev('ASKS'))
+ex('''ITEMS[9020] = "Early Bird"; unfetch(9020)
+MinimalUIDB.bestiary[911] = { n = "Dawn Hawk", z = { ["Loch Modan"] = true }, lo = 9, hi = 9, k = 1, ag = 1, t = "Beast", d = { [9020] = 1 } }
+ASKS = 0; found("dawn hawk"); arrive(9020); run(0.5)''')
+check('9k2 a name that comes while the thing still waits its turn is not asked for after all', ev('ASKED[9020]') is None and ev('ASKS') == 0 and ev('found("early bird")') == 'Dawn Hawk', (ev('ASKED[9020]'), ev('ASKS')))
+# a whole book of things at once: in batches
+ex("""
+local d = {}
+for i = 1, 100 do ITEMS[9100 + i] = "Bulk Nr" .. i; unfetch(9100 + i); d[9100 + i] = 1 end
+MinimalUIDB.bestiary[904] = { n = "Hoarder", z = { ["Loch Modan"] = true }, lo = 20, hi = 20, k = 1, ag = 1, t = "Humanoid", d = d }
+ASKS = 0
+""")
+ex('B.SetQuery("bulk"); B.ListData()')
+check('9l a hundred things with no name: none asked for inside the look itself', ev('ASKS') == 0, ev('ASKS'))
+ex('run(0.02)')
+check('9m then a batch', ev('ASKS') == ev('SR.BATCH') and ev('SR.BATCH') < 100, ev('ASKS'))
+ex('run(0.05)')
+check('9n and the next one a pace later', ev('ASKS') == 2 * ev('SR.BATCH'), ev('ASKS'))
+ex('run(0.5)')
+check('9o until every one has been asked for, each once', ev('ASKS') == 100 and ev('ASKED[9101]') == 1 and ev('ASKED[9200]') == 1, ev('ASKS'))
+ex('REFRESH = 0; for i = 1, 50 do arrive(9100 + i) end; run(0.01)')
+ex('run(0.4)')
+check('9p fifty names in one instant draw the list again once', ev('REFRESH') == 1, ev('REFRESH'))
+ex('for i = 51, 100 do arrive(9100 + i) end; B.SetQuery(""); REFRESH = 0; run(0.4)')
+check('9p2 a search ended while names were coming in: nothing drawn again for them', ev('REFRESH') == 0, ev('REFRESH'))
+check('9q and the creature is found by any of them', ev('found("bulk nr77")') == 'Hoarder' and ev('found("nr100")') == 'Hoarder' and ev('found("nr101")') == '', ev('found("bulk nr77")'))
+# a name that never comes
+ex("""
+ITEMS[9300] = "Slow Pelt"; unfetch(9300); ITEMS[9301] = "Quick Claw"
+MinimalUIDB.bestiary[905] = { n = "Marsh Cat", z = { ["Loch Modan"] = true }, lo = 21, hi = 21, k = 1, ag = 1, t = "Beast", d = { [9300] = 1, [9301] = 1 } }
+CALLS, COUNTED = 0, 9301                -- (how often a creature's text is put together: its named drop is asked about each time)
+local nm = C_Item.GetItemNameByID
+C_Item.GetItemNameByID = function(id) if id == COUNTED then CALLS = CALLS + 1 end return nm(id) end
+""")
+ex('found("marsh cat"); CALLS = 0; found("marsh cat")')
+check('9r0 a thing still waiting its turn to be asked for: the text is not kept either', ev('CALLS') == 1, ev('CALLS'))
+ex('run(1); CALLS = 0; found("marsh cat"); found("marsh cat")')
+check('9r while a name may still come, the creature\'s text is put together at every look', ev('CALLS') == 2, ev('CALLS'))
+ex('ITEMS[9300] = NAMES[9300]')
+check('9s so a name that turns up with no word from the game is found at the next look', ev('found("slow pelt")') == 'Marsh Cat', ev('found("slow pelt")'))
+ex("""ITEMS[9302] = "Never Named"; unfetch(9302); ITEMS[9304] = "Sharp Fang"; COUNTED = 9304
+MinimalUIDB.bestiary[910] = { n = "Fen Cat", z = { ["Loch Modan"] = true }, lo = 23, hi = 23, k = 1, ag = 1, t = "Beast", d = { [9302] = 1, [9304] = 1 } }""")
+GAVE = 'noted("a name asked for and not answered in 10 s: no longer waited for")'
+ex('found("fen cat"); run(SR.GIVEUP - 1); CALLS = 0; found("fen cat")')
+check('9t a thing asked for is waited for nearly ten seconds', ev('CALLS') == 1 and ev('SR.gaveUp == nil or SR.gaveUp[9302] == nil') is True, (ev('CALLS'), ev('SR.GIVEUP')))
+ex('run(1.5); found("fen cat"); G1 = ' + GAVE + '; CALLS = 0; found("fen cat"); found("fen cat"); found("fen cat")')
+check('9u then no longer: the text is kept, and the record says so once for it', ev('CALLS') == 0 and ev('SR.gaveUp[9302]') is True and ev(GAVE) == ev('G1') and ev('G1') >= 1, (ev('CALLS'), ev(GAVE), ev('G1')))
+check('9v what it is otherwise known by is found all the same', ev('found("sharp fang")') == 'Fen Cat' and ev('found("never named")') == '', ev('found("sharp fang")'))
+ex('B.SetQuery("never named"); REFRESH = 0; arrive(9302); run(0.4); R2 = REFRESH')
+check('9w a name that comes after the giving up still mends the text and draws the list again', ev('R2') == 1 and ev('found("never named")') == 'Fen Cat', (ev('R2'), ev('found("never named")')))
+# the game answers, and has no name for it
+ex("""ITEMS[9303] = "Ghost Thing"; unfetch(9303); MinimalUIDB.bestiary[905].d[9303] = 1""")
+ex('MinimalUIDB.bestiary[906] = { n = "Bog Thing", z = { ["Loch Modan"] = true }, lo = 22, hi = 22, k = 1, ag = 1, t = "Elemental", d = { [9303] = 1, [9301] = 1 } }')
+ex('MinimalUIDB.bestiary[912] = { n = "Bog Mite", z = { ["Loch Modan"] = true }, lo = 22, hi = 22, k = 1, ag = 1, t = "Beast", d = { [9303] = 1 } }')   # (a second creature with the same thing: still one line in the record)
+ex('COUNTED = 9301; found("bog thing"); run(0.1); ASKS = 0; arrive(9303, nil, false); run(0.4); CALLS = 0; found("bog thing"); found("bog thing"); found("bog thing")')
+check('9x a thing the game answers for without a name is not waited for, nor asked for again', ev('ASKS') == 0 and ev('CALLS') == 1 and ev('noted("a thing the game answered for and still does not name")') == 1, (ev('ASKS'), ev('CALLS'), ev('noted("a thing the game answered for and still does not name")')))
+# a vendor's ware
+ex("""ITEMS[9400] = "Fine Thread"; unfetch(9400)
+MinimalUIDB.bestiary[907] = { n = "Tailor Supplies", np = true, ro = { vendor = true }, lo = 10, hi = 10, z = { ["Loch Modan"] = true }, vs = "9400:50" }
+ASKS = 0""")
+check('9y a ware with no name yet: not found, and asked for', ev('found("fine thread")') == '' and (ex('run(0.02)') or ev('ASKED[9400]')) == 1, (ev('found("fine thread")'), ev('ASKED[9400]')))
+ex('B.SetQuery("fine thread"); arrive(9400); run(0.4)')
+check('9z and found once it has one', ev('found("fine thread")') == 'Tailor Supplies', ev('found("fine thread")'))
+# a hidden number, a game that says less
+ex("""ITEMS[9500] = "Odd Bit"; unfetch(9500)
+MinimalUIDB.bestiary[908] = { n = "Odd One", z = { ["Loch Modan"] = true }, lo = 5, hi = 5, k = 1, ag = 1, t = "Beast", d = { [9500] = 1, [9301] = 1 } }
+KEPT = C_Item.RequestLoadItemDataByID; C_Item.RequestLoadItemDataByID = nil; ASKS = 0""")
+ex('found("odd one"); run(0.1); CALLS = 0; found("odd one"); found("odd one")')
+check('9A a game with no way to ask: the text is kept as it is and the record says why', ev('CALLS') == 0 and ev('noted("a name not fetched: no way to ask for it")') == 1 and ev('found("odd one")') == 'Odd One', (ev('CALLS'), ev('noted("a name not fetched: no way to ask for it")')))
+ex('B.SetQuery("odd bit"); REFRESH = 0; arrive(9500); run(0.4); R3 = REFRESH')
+check('9B its name coming by itself still mends it', ev('R3') == 1 and ev('found("odd bit")') == 'Odd One', (ev('found("odd bit")'), ev('R3')))
+ex('C_Item.RequestLoadItemDataByID = KEPT')
+check('9C an answer for a thing nobody waits for, or one that is no plain number, does nothing', ev('pcall(SR.Arrived, 424242)') is True and ev('pcall(SR.Arrived, nil)') is True and ev('pcall(SR.Arrived, SECRET(1))') is True and ev('SR.Want(SECRET(1), 1, 0)') is False and ev('SR.Want("x", 1, 0)') is False)
+ex("""local t = C_Timer; C_Timer = nil
+ITEMS[9600] = "Last Bit"; unfetch(9600)
+MinimalUIDB.bestiary[909] = { n = "Last One", z = { ["Loch Modan"] = true }, lo = 5, hi = 5, k = 1, ag = 1, t = "Beast", d = { [9600] = 1 } }
+ASKS = 0; found("last bit"); A1 = ASKS; B.SetQuery("last bit"); REFRESH = 0; arrive(9600); R1 = REFRESH; C_Timer = t""")
+check('9D a game without timers: asked for at once, drawn again at once', ev('A1') == 1 and ev('R1') == 1 and ev('found("last bit")') == 'Last One', (ev('A1'), ev('R1')))
+ex('B.SetQuery("")')
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [928] = {
+        "Bestiary: Fixed the search finding nothing for a drop's name until that creature's loot list had been opened. The first search after logging in can fill in over a second or two.",
+        "\"Can be crafted by\" on an item's tooltip now names only characters of your own faction.",
+    },
     [927] = {
         "The Arena is still put away, but it can be switched on for this computer alone while it is being reworked: type /men feature arena on, then /reload. /men feature arena off and a /reload put it away again.",
     },

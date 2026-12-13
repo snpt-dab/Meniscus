@@ -689,6 +689,22 @@ local function sameSide(ch)
     return mine == theirs
 end
 A.SameSide = sameSide
+-- (0.1.928, for "Can be crafted by": the side of a character named as the
+-- recipes' book names it, "Name-Realm", whatever realm; nil where nothing
+-- on file says. And your own.)
+function A.SideOfKey(key)
+    if not plainStr(key) then return nil end
+    local name, realm = key:match("^([^%-]+)%-(.+)$")
+    local db = MinimalUIDB
+    local book = name and db and type(db.roster) == "table" and db.roster[realm] or nil
+    local ch = type(book) == "table" and book[name] or nil
+    if type(ch) ~= "table" then return nil end
+    return sideOf(ch)
+end
+function A.MySide()
+    local ok, mine = pcall(UnitFactionGroup, "player")
+    return ok and plainStr(mine) and mine or nil
+end
 
 local function buildMakers()
     makers = {}
