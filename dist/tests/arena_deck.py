@@ -73,6 +73,8 @@ function M:SetShown(on) if on then self.shown = true else self.shown = false end
 function M:IsShown() return self.shown end
 function M:IsVisible() return self.shown end
 function M:SetScript(n, fn) self.scripts[n] = fn end
+function M:RegisterEvent(e) self.events = self.events or {}; self.events[e] = true end
+function fire(f, e, ...) if f.events and f.events[e] and f.scripts.OnEvent then f.scripts.OnEvent(f, e, ...) end end
 function M:GetScript(n) return self.scripts[n] end
 function M:CreateFontString() return widget("FontString", nil, self) end
 function M:CreateTexture() return widget("Texture", nil, self) end
@@ -113,6 +115,8 @@ function ns:CreateShell(win) if SHELL_BROKEN then error("no shell") end return w
 function ns:CreateFooter(win) return widget("Footer") end
 function ns.Pill(parent, label, onClick, opts) local b = widget("Pill", nil, parent); b.label, b.onClick, b.opts = label, onClick, opts or {}; return b end
 function ns.Dropdown(parent, o) local b = widget("Dropdown", nil, parent); b.opts = o; return b end
+MENU = nil
+function ns.OpenMenu(owner, opts, cur, pick, minW, left) MENU = { owner = owner, opts = opts, pick = pick, minW = minW, left = left } end
 
 -- the book
 MinimalUIDB = { bestiary = {
@@ -223,19 +227,19 @@ check('2m a boss is its creature made stronger, the creature untouched', ev('b.h
 ex('pf = AR.OfCard(cp, k); og = AR.OfCard({ u = 9, id = 17 }, k); wf = AR.OfCard(c1, k)')
 check('3a a card starts with a rule for each thing it can do', ev('dump(pf.rules)') == '{1={d=mend,w=any50},2={d=bolt,w=always}}' and ev('dump(og.rules)') == '{1={d=guard,w=ally25}}' and ev('#wf.rules') == 0, ev('dump(pf.rules)'))
 ex('many = mk("Many", 100, 10, { mend = true, guard = true, stun = true, sorcery = true, venom = true })')
-check('3b three at most, in the order of the list', ev('dump(AR.DefaultRules(many))') == '{1={d=mend,w=any50},2={d=guard,w=ally25},3={d=stun,w=always}}')
+check('3b as many as it has slots, in the order of the list: four at most', ev('dump(AR.DefaultRules(many))') == '{1={d=mend,w=any50},2={d=guard,w=ally25},3={d=stun,w=always},4={d=bolt,w=always}}' and ev('dump(AR.DefaultRules(many, 2))') == '{1={d=mend,w=any50},2={d=guard,w=ally25}}' and ev('AR.SLOTS') == 4, ev('dump(AR.DefaultRules(many))'))
 check('3c what it has', ev('table.concat(AR.Abilities(many), ",")') == 'mend,guard,stun,bolt,venom' and ev('AR.Has(many, "strike")') and ev('AR.Has(many, "withdraw")') and not ev('AR.Has(many, "hex")') and not ev('AR.Has(many, "none")') and not ev('AR.Has(many, "nonsense")'))
 ex('own = { u = 7, id = 10, r = { { w = "me25", d = "withdraw" }, { w = "always", d = "mend" }, { w = "sometimes", d = "strike" } } }')
 check('3d its own rules: only what it can do and a when that is known, in order', ev('dump(AR.RulesOf(own, wf))') == '{1={d=withdraw,w=me25}}')
-ex('own2 = { u = 8, r = { { w = "always", d = "none" }, { w = "boss50", d = "bolt" }, { w = "any25", d = "mend" }, { w = "always", d = "strike" } } }')
-check('3e an empty slot is skipped, a fourth is not read', ev('dump(AR.RulesOf(own2, pf))') == '{1={d=bolt,w=boss50},2={d=mend,w=any25}}')
+ex('own2 = { u = 8, q = 2, r = { { w = "always", d = "none" }, { w = "boss50", d = "bolt" }, { w = "any25", d = "mend" }, { w = "always", d = "strike" } } }')
+check('3e an empty slot is skipped, and a slot the card\'s tier does not have is not read', ev('dump(AR.RulesOf(own2, pf))') == '{1={d=bolt,w=boss50},2={d=mend,w=any25}}', ev('dump(AR.RulesOf(own2, pf))'))
 check('3f the editor sees the starting rules of an untouched card', ev('nth(1, AR.Slot(cp, pf, 1))') == 'any50' and ev('nth(2, AR.Slot(cp, pf, 1))') == 'mend' and ev('nth(2, AR.Slot(cp, pf, 3))') == 'none' and ev('cp.r') is None)
-ex('AR.SetSlot(cp, pf, 3, "me25", "withdraw")')
-check('3g a slot changed by hand makes the rules the card\'s own, the others as they were', ev('dump(cp.r)') == '{1={d=mend,w=any50},2={d=bolt,w=always},3={d=withdraw,w=me25}}', ev('dump(cp.r)'))
+ex('cp.q = 2; AR.SetSlot(cp, pf, 3, "me25", "withdraw")')
+check('3g a slot changed by hand makes the rules the card\'s own, the others as they were', ev('dump(cp.r)') == '{1={d=mend,w=any50},2={d=bolt,w=always},3={d=withdraw,w=me25},4={d=none,w=always}}', ev('dump(cp.r)'))
 ex('AR.SetSlot(cp, pf, 1, nil, "guard"); AR.SetSlot(cp, pf, 2, "never", nil); AR.SetSlot(cp, pf, 7, "always", "strike"); AR.SetSlot(cp, pf, 2, nil, "none")')
-check('3h what it can\'t do, a when unknown and a slot it has not are refused; a slot can be emptied', ev('dump(cp.r)') == '{1={d=mend,w=any50},2={d=none,w=always},3={d=withdraw,w=me25}}', ev('dump(cp.r)'))
+check('3h what it can\'t do, a when unknown and a slot it has not are refused; a slot can be emptied', ev('dump(cp.r)') == '{1={d=mend,w=any50},2={d=none,w=always},3={d=withdraw,w=me25},4={d=none,w=always}}', ev('dump(cp.r)'))
 check('3i and the card fights by them', ev('dump(AR.OfCard(cp, k).rules)') == '{1={d=mend,w=any50},2={d=withdraw,w=me25}}')
-ex('cp.r = nil')
+ex('cp.r = nil; cp.q = nil')
 
 # 4. The fight.
 ex('''
@@ -475,57 +479,57 @@ ex('MinimalUIDB.arena = nil; a = AR.Bank(); r0 = AR.Starter(a, {}); r00 = a.star
 check('7d nothing to give: nothing given, and it can still come later; a ranked creature is no starter', ev('r0') == 0 and not ev('r00') and ev('rr1') == 0 and ev('#a.deck') == 0)
 ex('x1 = AR.Add(a, { id = 10 }); x2 = AR.Add(a, { id = 10 }); x3 = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } }); x4 = AR.Add(a, { id = 12 }); x5 = AR.Add(a, { id = 30, l = 20 })')
 check('7e a find is a card of its own with a number of its own: two of one creature are two cards', ev('x1.u ~= x2.u') and ev('#a.deck') == 5 and ev('a.found') == 5 and ev('x1.n') == 'Wolf' and ev('x3.n') == 'Pal' and ev('x3.pc.c') == 'PRIEST' and ev('x1.xp') == 0 and ev('AR.Find(a, x4.u) == x4') and ev('AR.Find(a, 999)') is None)
-check('7f seats: in, in, in, a fourth is refused; out again', ev('AR.Seat(a, x1.u)') == 'in' and ev('AR.Seat(a, x2.u)') == 'in' and ev('AR.Seat(a, x3.u)') == 'in' and ev('AR.Seat(a, x4.u)') is None and ev('#a.party') == 3 and ev('AR.Seat(a, x2.u)') == 'out' and ev('#a.party') == 2)
-ex('x4.dead = true; d1 = AR.Seat(a, x4.u); d2 = AR.Seat(a, 999); x4.dead = nil')
-check('7g the fallen and the unknown are not seated', ev('d1') is None and ev('d2') is None and ev('#a.party') == 2)
+check('7f seats: in, in, in, a fourth is refused because the party is full; out again', ev('AR.Seat(a, x1.u)') == 'in' and ev('AR.Seat(a, x2.u)') == 'in' and ev('AR.Seat(a, x3.u)') == 'in' and ev('nth(1, AR.Seat(a, x4.u))') is None and ev('nth(2, AR.Seat(a, x4.u))') == 'full' and ev('#a.party') == 3 and ev('AR.Seat(a, x2.u)') == 'out' and ev('#a.party') == 2)
+ex('x4.st = 0; d1, why1 = AR.Seat(a, x4.u); d2, why2 = AR.Seat(a, 999); x4.st = nil')
+check('7g a spent card and an unknown one are not seated, and it is said which', ev('d1') is None and ev('why1') == 'spent' and ev('d2') is None and ev('why2') is None and ev('#a.party') == 2)
 ex('AR.Seat(a, x4.u); cs, fs = AR.Party(a, k)')
 check('7h the party as cards and fighters, in their seats', ev('#cs') == 3 and ev('cs[1] == x1') and ev('fs[1].name') == 'Wolf' and ev('fs[2].name') == 'Pal' and ev('fs[3].name') == 'Spider' and ev('fs[2].card == x3'))
-ex('x3.dead = true; a.party[#a.party + 1] = 999; cs, fs = AR.Party(a, k)')
+ex('x3.st = 0; a.party[#a.party + 1] = 999; cs, fs = AR.Party(a, k)')
 check('7i who can\'t fight any more is unseated', ev('#cs') == 2 and ev('#a.party') == 2 and ev('a.party[1]') == ev('x1.u') and ev('a.party[2]') == ev('x4.u'))
-ex('x3.dead = nil; AR.Seat(a, x3.u); cs, fs = AR.Party(a, k); bossW = AR.Boss(AR.Fighter(11, k))')
-ex('res = { won = true, out = "win", fell = { [2] = true }, left = { [3] = true } }; xp, rose = AR.Settle(a, cs, bossW, res, 0.5)')
-check('7j a win settled: the standing gain xp and a win, the fallen is gone for good, the one that left gets nothing',
-      ev('xp') == 22 and ev('x1.xp') == 22 and ev('x1.w') == 1 and ev('x4.dead') and ev('x4.by') == 'Kobold' and ev('x3.xp') == 0 and not ev('x3.dead') and ev('x3.w') is None
-      and ev('a.fights') == 1 and ev('a.won') == 1 and ev('a.fallen') == 1 and ev('a.beaten[11]') == 1 and ev('rose[1]') == 0 and ev('rose[2]') is None)
-check('7k and the fallen is out of the party', ev('#a.party') == 2 and ev('a.party[1]') == ev('x1.u') and ev('a.party[2]') == ev('x3.u'))
+ex('x3.st = nil; AR.Seat(a, x3.u); cs, fs = AR.Party(a, k); bossW = AR.Boss(AR.Fighter(11, k))')
+ex('res = { won = true, out = "win", fell = { [2] = true }, left = { [3] = true } }; xp, rose, spent = AR.Settle(a, cs, bossW, res, 0.5)')
+check('7j a win settled: the standing gain xp and a win, the fallen is spent and not dead, the one that left gets nothing; the fight cost each of the others one pip',
+      ev('xp') == 22 and ev('x1.xp') == 22 and ev('x1.w') == 1 and ev('AR.Pips(x4)') == 0 and ev('x4.dead') is None and ev('x4.by') is None and ev('x3.xp') == 0 and ev('x3.w') is None and ev('AR.Pips(x1)') == 2 and ev('AR.Pips(x3)') == 2
+      and ev('a.fights') == 1 and ev('a.won') == 1 and ev('a.fallen') == 1 and ev('a.beaten[11]') == 1 and ev('rose[1]') == 0 and ev('rose[2]') is None and ev('spent[2]') is True and ev('spent[1]') is None and ev('spent[3]') is None)
+check('7k and the spent one is out of the party', ev('#a.party') == 2 and ev('a.party[1]') == ev('x1.u') and ev('a.party[2]') == ev('x3.u'))
 ex('cs, fs = AR.Party(a, k); res = { won = false, out = "loss", fell = { [1] = true }, left = {} }; xp2 = AR.Settle(a, cs, bossW, res, 0.2)')
-check('7l a loss: no xp for anyone, the fallen gone, the boss not beaten again', ev('xp2') == 0 and ev('x1.dead') and ev('x3.xp') == 0 and ev('a.fights') == 2 and ev('a.won') == 1 and ev('a.beaten[11]') == 1 and ev('a.fallen') == 2)
+check('7l a loss: no xp for anyone, the fallen spent, the boss not beaten again', ev('xp2') == 0 and ev('AR.Pips(x1)') == 0 and ev('x3.xp') == 0 and ev('AR.Pips(x3)') == 1 and ev('a.fights') == 2 and ev('a.won') == 1 and ev('a.beaten[11]') == 1 and ev('a.fallen') == 2 and ev('#a.party') == 1)
 ex('x3.xp = 25; cs, fs = AR.Party(a, k); res = { won = true, out = "win", fell = {}, left = {} }; xp3, rose3 = AR.Settle(a, cs, bossW, res, 0)')
-check('7m xp that fills the level raises it', ev('xp3') == 40 and ev('x3.lv') == 2 and ev('x3.xp') == 35 and ev('rose3[1]') == 1 and ev('a.beaten[11]') == 2)
-check('7n the deck as listed: the living first, then the fallen', ev('AR.DeckList(a)[1] == x2') and ev('AR.DeckList(a)[2] == x3') and ev('AR.DeckList(a)[3] == x5') and ev('AR.DeckList(a)[4] == x1') and ev('AR.DeckList(a)[5] == x4'))
+check('7m xp that fills the level raises it; a card whose last pip the fight took leaves its seat though it stood', ev('xp3') == 40 and ev('x3.lv') == 2 and ev('x3.xp') == 35 and ev('rose3[1]') == 1 and ev('a.beaten[11]') == 2 and ev('AR.Pips(x3)') == 0 and ev('#a.party') == 0)
+check('7n the deck as listed: in the order found, a spent card in its place', all(ev('AR.DeckList(a)[%d] == x%d' % (i, i)) for i in (1, 2, 3, 4, 5)) and ev('#AR.DeckList(a)') == 5)
 ex('lad = AR.Ladder(); a.boss = nil; a.beaten = {}; r1 = AR.RungOf(a, lad); a.beaten[lad[1].id] = 1; a.beaten[lad[2].id] = 1; r3 = AR.RungOf(a, lad); a.boss = lad[7].id; r7 = AR.RungOf(a, lad); a.boss = 424242; rback = AR.RungOf(a, lad); for _, f in ipairs(lad) do a.beaten[f.id] = 1 end; rall = AR.RungOf(a, lad)')
 check('7o the boss on the table: the one chosen, else the first not beaten, else the first', ev('r1') == 1 and ev('r3') == 3 and ev('r7') == 7 and ev('rback') == 3 and ev('rall') == 1 and ev('AR.RungOf(a, {})') is None)
 
 # 8. Finding cards.
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); PRINTS = {}')
-ex('k1 = AR.KillRoll(10, fixed(0.5)); k2 = AR.KillRoll(10, fixed(1 / 60)); k3 = AR.KillRoll(10, fixed(1 / 60 - 0.001))')
-check('8a a kill is a chance of one in sixty', ev('k1') is None and ev('k2') is None and ev('k3.id') == 10 and ev('a.rolls') == 3 and ev('a.found') == 1 and ev('#a.deck') == 1 and ev('k3.lv') == 1)
-check('8b and a find is said', ev('#PRINTS') == 1 and 'Wolf' in ev('PRINTS[1]') and '/men arena' in ev('PRINTS[1]'))
-ex('e1 = AR.KillRoll(17, fixed(1 / 12)); e2 = AR.KillRoll(17, fixed(1 / 12 - 0.001)); e3 = AR.KillRoll(19, fixed(0.05))')
-check('8c of something ranked, one in twelve', ev('e1') is None and ev('e2.id') == 17 and ev('e3.id') == 19)
+ex('k1 = AR.KillRoll(10, fixed(0.5)); k2 = AR.KillRoll(10, fixed(1 / 25)); k3 = AR.KillRoll(10, fixed(1 / 25 - 0.001))')
+check('8a a kill is a chance of one in twenty-five', ev('k1') is None and ev('k2') is None and ev('k3.id') == 10 and ev('a.rolls') == 3 and ev('a.found') == 1 and ev('#a.deck') == 1 and ev('k3.lv') == 1 and ev('k3.q') is None)
+check('8b and a find is said, with its tier', ev('#PRINTS') == 1 and 'Wolf' in ev('PRINTS[1]') and '/men arena' in ev('PRINTS[1]') and 'Common' in ev('PRINTS[1]'), ev('PRINTS[1]'))
+ex('e1 = AR.KillRoll(17, fixed(1 / 25)); e2 = AR.KillRoll(17, fixed(1 / 25 - 0.001)); e3 = AR.KillRoll(19, fixed(1 / 6 - 0.001)); e4 = AR.KillRoll(19, fixed(1 / 6))')
+check('8c an elite is found as often as anything and is Uncommon at least; a rare creature one time in six, Rare at least', ev('e1') is None and ev('e2.id') == 17 and ev('e2.q') == 2 and ev('e3.id') == 19 and ev('e3.q') == 3 and ev('e4') is None)
 ex('rolls = a.rolls; n1 = AR.KillRoll(30, fixed(0)); n2 = AR.KillRoll(-5, fixed(0)); n3 = AR.KillRoll(999, fixed(0)); n4 = AR.KillRoll(nil, fixed(0))')
 check('8d no card and no chance counted for what can\'t be a creature\'s card', ev('n1') is None and ev('n2') is None and ev('n3') is None and ev('n4') is None and ev('a.rolls == rolls'))
 ex('GROUP = { { n = "Friend One", c = "PRIEST", l = 14 }, { n = "Friend Two", c = "ROGUE", l = 15 } }')
 ex('g1 = AR.KillRoll(10, fixed(0, 0.1, 0.6)); g2 = AR.KillRoll(10, fixed(0, 0.1, 0.4)); g3 = AR.KillRoll(10, fixed(0, 0.25))')
-check('8e in a group, one card in four is a card of someone in it', ev('g1.pc.n') == 'Friend Two' and ev('g1.pc.c') == 'ROGUE' and ev('g1.pc.l') == 15 and ev('g1.n') == 'Friend Two' and ev('g1.id') is None and ev('g2.pc.n') == 'Friend One' and ev('g3.id') == 10 and ev('g3.pc') is None)
+check('8e in a group, one card in four is a card of someone in it', ev('g1.pc.n') == 'Friend Two' and ev('g1.pc.c') == 'ROGUE' and ev('g1.pc.l') == 15 and ev('g1.n') == 'Friend Two' and ev('g1.id') is None and ev('g1.q') == 2 and ev('g2.pc.n') == 'Friend One' and ev('g3.id') == 10 and ev('g3.pc') is None)
 ex('GROUP = { { n = "", c = "PRIEST", l = 14 }, { n = "Friend Two", c = "ROGUE", l = 0 } }; g4 = AR.KillRoll(10, fixed(0, 0.1, 0.6)); GROUP = {}; g5 = AR.KillRoll(10, fixed(0, 0.1, 0.6)); GROUP = nil; g6 = AR.KillRoll(10, fixed(0, 0.1, 0.6))')
 check('8f someone who can\'t be read, an empty group, no group: the creature\'s card', ev('g4.id') == 10 and ev('g5.id') == 10 and ev('g6.id') == 10)
-ex('rolls = a.rolls; t1 = AR.TalkRoll(30, fixed(0.5)); t2 = AR.TalkRoll(30, fixed(0)); mid = a.rolls; t3 = AR.TalkRoll(35, fixed(1 / 40 - 0.001)); t4 = AR.TalkRoll(35, fixed(0))')
-check('8g someone talked to: one chance a day each, one in forty', ev('t1') is None and ev('t2') is None and ev('mid == rolls + 1') and ev('t3.id') == 35 and ev('t4') is None and ev('a.rolls == rolls + 2'))
+ex('rolls = a.rolls; t1 = AR.TalkRoll(30, fixed(0.5)); t2 = AR.TalkRoll(30, fixed(0)); mid = a.rolls; t3 = AR.TalkRoll(35, fixed(1 / 20 - 0.001)); t3b = AR.TalkRoll(31, fixed(1 / 20)); t4 = AR.TalkRoll(35, fixed(0))')
+check('8g someone talked to: one chance a day each, one in twenty', ev('t1') is None and ev('t2') is None and ev('mid == rolls + 1') and ev('t3.id') == 35 and ev('t3b') is None and ev('t4') is None and ev('a.rolls == rolls + 3'))
 check('8h such a card mends, at the level it was found at', ev('t3.l') == 12 and ev('AR.OfCard(t3, 1).keys.mend') and ev('AR.OfCard(t3, 1).lvl') == 12 and ev('t3.n') == 'Hermit')
 ex('CLOCK = CLOCK + 86400; t5 = AR.TalkRoll(30, fixed(0)); t6 = AR.TalkRoll(30, fixed(0)); n = 0; for _ in pairs(a.talked) do n = n + 1 end')
 check('8i the next day it is a chance again, and yesterday\'s are forgotten', ev('t5.id') == 30 and ev('t6') is None and ev('n') == 1)
 ex('t7 = AR.TalkRoll(10, fixed(0)); t8 = AR.TalkRoll(999, fixed(0))')
 check('8j a creature talked to can be a card too; nobody known, none', ev('t7.id') == 10 and ev('t8') is None)
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); math.randomseed(7); for i = 1, 3000 do AR.KillRoll(10) end')
-check('8k by the game\'s own dice: about one in sixty', 25 <= ev('a.found') <= 85 and ev('a.rolls') == 3000, ev('a.found'))
+check('8k by the game\'s own dice: about one in twenty-five', 80 <= ev('a.found') <= 165 and ev('a.rolls') == 3000, ev('a.found'))
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); local old = math.random; math.random = function() return 0 end; KILL(12, 11); TALK(30, "vendor"); KILL(30); math.random = old')
 check('8l the bestiary\'s word of a kill or a talk is what rolls', ev('#a.deck') == 2 and ev('a.deck[1].id') == 12 and ev('a.deck[2].id') == 30 and ev('a.rolls') == 2)
 
 # 9. Words.
 ex('all = { mk("A", 1, 1), mk("B", 1, 1), mk("Boss", 1, 1) }')
 check('9a every step has words', all(ev('AR.Words({ k = "%s", a = 1, t = 2, dmg = 5, heal = 6, round = 1 }, all)' % kk) != '' for kk in ('hit', 'spell', 'miss', 'skip', 'tick', 'down', 'stun', 'venom', 'bane', 'plague', 'hex', 'mend', 'guard', 'leave', 'time')) and ev('AR.Words({ k = "nonsense" }, all)') == '')
-check('9b a card falls for good, the boss is beaten; a card mends itself', 'gone for good' in ev('AR.Words({ k = "down", t = 2 }, all)') and 'beaten' in ev('AR.Words({ k = "down", t = 3 }, all)') and 'itself' in ev('AR.Words({ k = "mend", a = 1, t = 1, heal = 3 }, all)') and 'mends B' in ev('AR.Words({ k = "mend", a = 1, t = 2, heal = 3 }, all)'))
+check('9b a card that falls is spent, not gone; the boss is beaten; a card mends itself', 'spent' in ev('AR.Words({ k = "down", t = 2 }, all)') and 'for good' not in ev('AR.Words({ k = "down", t = 2 }, all)') and 'beaten' in ev('AR.Words({ k = "down", t = 3 }, all)') and 'itself' in ev('AR.Words({ k = "mend", a = 1, t = 1, heal = 3 }, all)') and 'mends B' in ev('AR.Words({ k = "mend", a = 1, t = 2, heal = 3 }, all)'))
 check('9c a card\'s rules as lines', 'when anyone is under half' in ev('AR.RuleLines(pf)[1]') and 'Mend' in ev('AR.RuleLines(pf)[1]') and 'never misses' in ev('AR.RuleLines(pf)[2]') and ev('#AR.RuleLines(wf)') == 0)
 check('9d a boss\'s own word for its stun; a line it says, never an emote', ev('AR.Tricks(AR.Fighter(13, k))[1][2]') == 'Fear' and ev('AR.Quote(13)') == 'You no take candle!' and ev('AR.Quote(10)') is None and ev('AR.Quote(12)') is None and ev('AR.Quote(nil)') is None)
 check('9e every ability and every when has its words', all(ev('AR.ABIL.%s.word ~= nil and AR.ABIL.%s.long ~= nil and AR.ABIL.%s.short ~= nil' % (d, d, d)) for d in ('strike', 'mend', 'guard', 'stun', 'bolt', 'venom', 'plague', 'hex', 'bane', 'withdraw')) and ev('#AR.WHENS') == 9 and all(ev('AR.WHEN[AR.WHENS[%d]][1] ~= nil and AR.WHEN[AR.WHENS[%d]][2] ~= nil' % (i, i)) for i in range(1, 10)))
@@ -614,7 +618,7 @@ ex('extra = AR.Add(a, { id = 13 }); AR:Refresh(); TL[4].scripts.OnClick(TL[4])')
 check('10i a full party takes no fourth, and says so', ev('#a.party') == 3 and ev('TL[4].shown') and ev('TL[4].card == extra') and 'full' in ev('win.line.text') and ev('TL[4].mark.text') == '')
 # rules
 ex('C[1].scripts.OnClick(C[1])')
-check('10j a click on a card of the party shows its rules', ev('S.sel') == 1 and ev('RW[1].when.shown') and ev('RW[3].act.shown') and ev('RW[1].when.opts.get()') == 'always' and ev('RW[1].act.opts.get()') == 'none' and ev('C[1].name.text') in ev('win.rulesLabel.text'))
+check('10j a click on a card of the party shows its rules: as many rows as its tier has', ev('S.sel') == 1 and ev('RW[1].when.shown') and ev('RW[2].act.shown') and not ev('RW[3].when.shown') and not ev('RW[4].act.shown') and ev('#RW') == 4 and ev('RW[1].when.opts.get()') == 'always' and ev('RW[1].act.opts.get()') == 'none' and ev('C[1].name.text') in ev('win.rulesLabel.text'))
 check('10k the choices: every when; and what this card can do, with Strike, Withdraw and Nothing', ev('#RW[1].when.opts.options()') == 9 and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'strike', 'withdraw'])
 ex('sig0 = S.sig; RW[1].when.opts.set("me25"); RW[1].act.opts.set("withdraw")')
 check('10l a rule set is the card\'s own, is on the card, and the forecast is worked out anew', ev('S.cards[1].r[1].w') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig ~= sig0') and ev('S.sel') == 1 and ev('RW[1].act.opts.get()') == 'withdraw')
@@ -640,15 +644,15 @@ ex('win.go.onClick()')
 check('10u Continue: back to the deck, the table as before, the boss marked beaten', ev('S.state') == 'ready' and ev('C[4].alpha') == 1 and 'beaten 1' in ev('C[4].under.text') and ev('win.go.label') == 'Fight!' and ev('C[1].under.text').startswith('Level 1'))
 # a fight lost: the fallen leave the deck's living
 ex('AR:Rung(500); odds = S.cast.win; win.go.onClick(); win.go.onClick()')
-check('10v against the top of the ladder the forecast is hopeless, and Skip shows the whole fight at once', ev('odds') == 0 and ev('S.state') == 'over' and ev('S.result.out') == 'loss' and all(ev('C[%d].under.text' % i) == 'FALLEN' and ev('C[%d].alpha' % i) < 1 for i in (1, 2, 3)) and 'Lost for good' in ev('win.line.text'))
-check('10w the fallen are gone for good: dead, unseated, counted, listed last and dim', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('S.cards[%d].dead' % i) for i in (1, 2, 3)) and ev('TL[1].card == extra') and ev('TL[2].mark.text') == 'Fallen' and ev('TL[2].alpha') < 1 and '3 fallen' in ev('win.deckLabel.text'))
+check('10v against the top of the ladder the forecast is hopeless, and Skip shows the whole fight at once', ev('odds') == 0 and ev('S.state') == 'over' and ev('S.result.out') == 'loss' and all(ev('C[%d].under.text' % i) == 'FALLEN' and ev('C[%d].alpha' % i) < 1 for i in (1, 2, 3)) and 'Fallen and spent' in ev('win.line.text') and 'for good' not in ev('win.line.text'))
+check('10w the fallen are spent: unseated, counted, dim and marked in their own places, and the deck says how stamina comes back', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('AR.Pips(S.cards[%d])' % i) == 0 and ev('S.cards[%d].dead' % i) is None for i in (1, 2, 3)) and ev('#a.deck') == 4 and ev('TL[4].card == extra') and ev('TL[2].mark.text') == 'Spent' and ev('TL[2].alpha') < 1 and ev('TL[4].alpha') == 1 and ev('TL[4].mark.text') == '' and 'rest to recover' in ev('win.deckLabel.text'), ev('win.deckLabel.text'))
 ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2])')
-check('10x and can\'t be seated again; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'Seat up to three' in ev('win.line.text') and ev('C[4].shown'))
+check('10x and can\'t be seated until it has rested, which is said; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'is spent' in ev('win.line.text') and 'rest' in ev('win.line.text') and ev('C[4].shown'), ev('win.line.text'))
 check('L22 nobody seated: the heading says so, the empty seats stand in the party side with nothing written beside them, VS stays, nothing is foretold', ev('win.partySide.note.text') == '0 of 3 seated' and all(ev('AR.Seats[%d].shown' % i) and ev('C[%d].info.text' % i) == '' and ev('C[%d].under.text' % i) == '' for i in (1, 2, 3)) and ev('win.vs.shown') and not ev('win.odds.shown') and not ev('win.oddsNote.shown'), ev('win.partySide.note.text'))
 ex('f0 = a.fights; win.go.onClick()')
 check('10y Fight with an empty party does nothing', ev('S.state') == 'ready' and ev('a.fights == f0'))
 # a player's card on the table; closing mid-fight
-ex('pal = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }); AR:Refresh(); TL[2].scripts.OnClick(TL[2]); TL[1].scripts.OnClick(TL[1])')
+ex('pal = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }); AR:Refresh(); TL[5].scripts.OnClick(TL[5]); TL[4].scripts.OnClick(TL[4])')
 check('10z a player\'s card: the class\'s emblem for a picture, its rules on it', ev('S.party[1].pc') and ev('C[1].emblem.shown') and ev('C[1].emblem.file') == 'emblem_PRIEST' and not ev('C[1].model.shown') and 'Player' in ev('C[1].kind.text') and 'Mend' in ev('C[1].rules.text') and not ev('C[2].emblem.shown'))
 ex('C[1].scripts.OnClick(C[1])')
 check('10aa and its choices are what a priest can do', [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'mend', 'bolt', 'strike', 'withdraw'] and ev('RW[1].act.opts.get()') == 'mend' and ev('RW[1].when.opts.get()') == 'any50')
@@ -657,7 +661,7 @@ check('10ab closed in a fight: it is over, settled once, and shown to its end on
 ex('win:Show()')
 check('10ac opened again: the end of that fight still on the table until Continue', ev('S.state') == 'over' and ev('win.go.label') == 'Continue')
 ex('win.go.onClick(); CARDTIP = nil; GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); l1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[4].scripts.OnEnter(C[4]); l4 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; TL[3].scripts.OnEnter(TL[3]); l3 = table.concat(GameTooltip.lines or {}, "\\n")')
-check('10ad tooltips: a card\'s level and what it can do; a boss; a fallen tile', 'Card level' in ev('l1') and 'Mend' in ev('l1') and 'Click to set its rules' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Gone for good' in ev('l3') and 'Click to seat' not in ev('l3'))
+check('10ad tooltips: a card\'s tier, level, stamina and what it can do; a boss; a spent tile', 'Common' in ev('l1') and 'Card level' in ev('l1') and 'Stamina' in ev('l1') and 'Mend' in ev('l1') and 'Click to set its rules' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Stamina' not in ev('l4') and 'Spent' in ev('l3') and 'rest at an inn' in ev('l3') and 'Click to seat' not in ev('l3'), ev('l3'))
 # paging
 ex('for i = 1, 14 do AR.Add(a, { id = 11 }) end; AR:Refresh()')
 check('10ae more cards than tiles: pages', ev('win.next.shown') and ev('win.prev.shown') and ev('win.pageText.text') == '1 / 2' and ev('TL[12].shown'))
@@ -665,7 +669,7 @@ ex('win.next.onClick(); p2 = win.pageText.text; shown2 = 0; for _, t in ipairs(T
 check('10af and they stop at the ends', ev('p2') == '2 / 2' and ev('shown2') == ev('#a.deck') - 12 and ev('p3') == '2 / 2' and ev('p0') == '1 / 2')
 check('10ag the foot says how rare a find is', 'chances so far' in ev('win.finds.text') and str(ev('a.found')) + ' found' in ev('win.finds.text'))
 ex('before = #a.deck; local old = math.random; math.random = function() return 0 end; KILL(14); math.random = old')
-check('10ah a card found with the window up is in the deck at once', ev('#a.deck') == ev('before') + 1 and str(ev('#a.deck') - 3) in ev('win.deckLabel.text'))
+check('10ah a card found with the window up is in the deck at once', ev('#a.deck') == ev('before') + 1 and str(ev('#a.deck')) in ev('win.deckLabel.text'))
 # a foil
 ex('AR:Rung(500); AR.Tick(nil, 0.1)')
 check('10ai the boss shimmers, a plain card does not', ev('C[4].foil') and not ev('C[2].foil'))
@@ -701,7 +705,7 @@ toc, best, panel, guide, winl = read('Meniscus.toc'), read('Bestiary.lua'), read
 check('12a the file is loaded after the bestiary', 'Bestiary.lua\nArena.lua\n' in toc)
 check('12b the bestiary says a kill and a talk', 'function B.OnKill(fn)' in best and 'function B.OnTalk(fn)' in best and 'for _, fn in ipairs(B.killHeard) do pcall(fn, id, lvl) end' in best and 'for _, fn in ipairs(B.talkHeard) do pcall(fn, id, role) end' in best)
 check('12c the pill on the bestiary, the docks, the help line, the guide', 'ns.Pill(w, "Arena"' in best and 'MeniscusArena = "center"' in winl and '/men arena' in panel and '"The Arena"' in guide)
-check('12d the guide and the help speak of the deck, not of bets', 'bet' not in panel[panel.index('/men arena'):panel.index('/men arena') + 200].lower() and 'token' not in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 500].lower() and 'gone for good' in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 500])
+check('12d the guide and the help speak of the deck, not of bets', 'bet' not in panel[panel.index('/men arena'):panel.index('/men arena') + 200].lower() and 'token' not in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 500].lower() and 'gone for good' not in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 700] and 'rest' in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 700])
 
 # 13. Sounds (0.1.917): "are sounds possible for arenabattle?" ... "Yes, add them".
 NOTE = 'MinimalUIDB.arenasound and MinimalUIDB.arenasound["%s"]'
@@ -729,7 +733,7 @@ check('13k a game whose call raises, or that has none: nothing, and nothing rais
 s3 = fresh()
 s3.execute('ok = true; nk = 0; for key, list in pairs(AR.SND) do nk = nk + 1; if #list < 2 or #list % 2 ~= 0 then ok = false end; for i = 1, #list, 2 do if type(list[i]) ~= "string" or type(list[i + 1]) ~= "number" then ok = false end end end; '
            'for _, key in pairs(AR.SND_OF) do if not AR.SND[key] then ok = false end end')
-check('13l every moment has a list of names with their numbers; every step\'s sound is a moment', s3.eval('ok') is True and s3.eval('nk') == 20, s3.eval('nk'))
+check('13l every moment has a list of names with their numbers; every step\'s sound is a moment', s3.eval('ok') is True and s3.eval('nk') == 22, s3.eval('nk'))
 check('13m sounds are on unless switched off', s3.eval('AR.SoundOn()') is True)
 s3.execute('AR.db.sounds = false r = AR.Sound("start")')
 check('13n switched off: nothing is asked of the game', s3.eval('r') is None and s3.eval('asked()') == '' and s3.eval('AR.SoundOn()') is False)
@@ -899,6 +903,205 @@ check('15u with no saved file yet the command says so and raises nothing', m.eva
 m = machine('{ features = { arena = true } }', pre='ns.FEATURES.arena = true')
 m.execute('ns.FeatureCommand(""); P1 = said()')
 check('15v a feature that is on for everyone is nobody\'s own', m.eval('ns.featureOwn') is None and m.eval('P1') == 'arena: on', m.eval('P1'))
+
+# 16. The rework (0.1.929). The player, 2026-12-12 and 13: no permanent death ("exhaustion or something
+# that zeroes out on defeat", then "rest to recover"); "5 tiers to start", "getting a higher rarity should
+# be a big deal"; "duplicates mergeable with a 1point increase to any stat on the card", and "spent also on
+# 'chance modifiers' to improve drop odds". A game that says whether you rest, and whether the character
+# is there at all (its full health reads nothing once it has left).
+REST = ('RESTING, HPMAX = false, 100; function IsResting() return RESTING end; function UnitHealthMax() return HPMAX end; '
+        'ns.CharKey = function() return "Pal-Realm" end; ')
+w = fresh(REST)
+we, wx = w.eval, w.execute
+wx('a = AR.Bank(); c = AR.Add(a, { id = 10 }); p0 = AR.Pips(c); AR.Tire(c); p1 = AR.Pips(c); AR.Tire(c, true); p2 = AR.Pips(c); AR.Tire(c); p3 = AR.Pips(c)')
+check('16a stamina: a card starts with three pips; a fight costs one, a fall all of them, and there is never less than none', we('AR.STAMINA') == 3 and we('p0') == 3 and we('p1') == 2 and we('p2') == 0 and we('p3') == 0 and we('c.st') == 0)
+check('16a2 a number on file that is no stamina is read as what it can be', we('AR.Pips({ st = 9 })') == 3 and we('AR.Pips({ st = -2 })') == 0 and we('AR.Pips({ st = "x" })') == 3 and we('AR.Pips({ st = 1.9 })') == 1 and we('AR.Pips(nil)') == 3)
+wx('g1 = AR.Rest(a, 299); s1 = c.sr; g2 = AR.Rest(a, 1); st2, sr2 = c.st, c.sr; left2 = AR.RestLeft(c); g3 = AR.Rest(a, 650); st3, sr3 = c.st, c.sr; g4 = AR.Rest(a, 9999); c.st = 2; g5 = AR.Rest(a, 9999)')
+check('16b rest: five minutes of it give a pip back, what is over counts toward the next, and a rested card keeps nothing on file',
+      we('AR.REST') == 300 and we('g1') == 0 and we('s1') == 299 and we('g2') == 1 and we('st2') == 1 and we('sr2') == 0 and we('left2') == 300 and we('g3') == 2 and we('st3') is None and we('sr3') is None and we('g4') == 0 and we('g5') == 1 and we('c.st') is None and we('AR.Pips(c)') == 3 and we('AR.RestLeft(c)') is None,
+      (we('g1'), we('s1'), we('g2'), we('st2'), we('sr2'), we('g3')))
+wx('d = AR.Add(a, { id = 11 }); c.st, c.sr, d.st = 2, 100, 0; left = AR.RestLeft(c); g = AR.Rest(a, 200); bad = AR.Rest(a, -5) + AR.Rest(a, "x") + AR.Rest(a, 0)')
+check('16c each card rests for itself; no rest, or what is no time, gives nothing', we('left') == 200 and we('g') == 1 and we('c.st') is None and we('d.st') == 0 and we('d.sr') == 200 and we('bad') == 0)
+# whether you rest
+wx('a.inn = {}; c.st, c.sr, d.st, d.sr = 0, nil, nil, nil; AR.RestLook(); CLOCK = CLOCK + 1000; g = AR.RestLook()')
+check('16d not resting: time alone gives nothing back', we('AR.me') == 'Pal-Realm' and we('AR.resting') is False and we('g') == 0 and we('c.st') == 0 and we('c.sr') is None and we('a.inn["Pal-Realm"]') is None)
+wx('RESTING = true; fire(AR.Ears, "PLAYER_UPDATE_RESTING"); at = a.inn["Pal-Realm"]; st0 = c.st; CLOCK = CLOCK + 300; g = AR.RestLook()')
+check('16e resting begins when the game says so: counted from then on, nothing for the time before', we('AR.resting') is True and we('at') == we('CLOCK - 300') and we('st0') == 0 and we('g') == 1 and we('c.st') == 1 and we('a.inn["Pal-Realm"]') == we('CLOCK'))
+wx('CLOCK = CLOCK + 200; RESTING = false; fire(AR.Ears, "PLAYER_ENTERING_WORLD"); sr1 = c.sr; CLOCK = CLOCK + 5000; g = AR.RestLook()')
+check('16f resting ends (noticed as the world is entered, too): what was rested until then is kept, and nothing after', we('AR.resting') is False and we('sr1') == 200 and we('a.inn["Pal-Realm"]') is None and we('g') == 0 and we('c.st') == 1 and we('c.sr') == 200)
+wx('RESTING = true; AR.RestLook(); CLOCK = CLOCK + 50; HPMAX = 0; RESTING = false; fire(AR.Ears, "PLAYER_UPDATE_RESTING"); r1, i1 = AR.resting, a.inn["Pal-Realm"]; fire(AR.Ears, "PLAYER_LOGOUT"); r2, i2 = AR.resting, a.inn["Pal-Realm"]')
+check('16g leaving the game at an inn: the character is gone when the game is asked, so the last answer holds and the rest is counted up to the leaving',
+      we('r1') is True and we('i1') == we('CLOCK') and we('r2') is True and we('i2') == we('CLOCK') and we('c.sr') == 250, (we('r1'), we('i1'), we('c.sr')))
+NOTE_R = '(MinimalUIDB.arenarest or {})["%s"]'
+check('16g2 what happened is on record in words', we(NOTE_R % 'resting began') == 2 and we(NOTE_R % 'resting ended') == 1 and we(NOTE_R % 'left while resting') == 1 and we(NOTE_R % 'left while not resting') is None)
+wx('CLOCK = CLOCK + 30; fire(AR.Ears, "PLAYER_LOGOUT"); sr3 = c.sr; HPMAX = 100; fire(AR.Ears, "PLAYER_LOGOUT"); r3, i3 = AR.resting, a.inn["Pal-Realm"]; HPMAX = 0')
+check('16g3 the leaving itself counts what was rested since the last look, and asks the game nothing (it would be told you rest nowhere)', we('sr3') == 280 and we('r3') is True and we('i3') == we('CLOCK'), (we('sr3'), we('r3'), we('i3')))
+
+
+def back(arena, pre=''):
+    return fresh(REST + pre + 'MinimalUIDB.arena = ' + arena)
+
+
+ONE = '{ deck = { { u = 1, id = 10, st = 0 } }, uid = 1, rev = 2%s }'
+b1 = back(ONE % ', inn = { ["Pal-Realm"] = CLOCK - 3600 }', 'RESTING = true; ')
+check('16h back after an hour logged out at an inn: rested', b1.eval('AR.Pips(AR.Bank().deck[1])') == 3 and b1.eval('AR.Bank().inn["Pal-Realm"]') == b1.eval('CLOCK') and b1.eval(NOTE_R % 'came back rested: stamina given back') == 1)
+b2 = back(ONE % ', inn = { ["Other-Realm"] = CLOCK - 3600 }', 'RESTING = true; ')
+check('16i ... another character\'s rest is its own: nothing for this one, and the other\'s is left on file', b2.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b2.eval('AR.Bank().inn["Other-Realm"]') == b2.eval('CLOCK - 3600') and b2.eval('AR.Bank().inn["Pal-Realm"]') == b2.eval('CLOCK'))
+b3 = back(ONE % '', 'RESTING = true; ')
+check('16j ... logged out away from any inn: nothing, however long', b3.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b3.eval(NOTE_R % 'came back rested: stamina given back') is None)
+b4 = back(ONE % ', inn = { ["Pal-Realm"] = CLOCK - 400 }', 'RESTING = false; ')
+check('16k ... logged out at an inn and back where the game does not call it resting: the time away still counts, and none after', b4.eval('AR.Pips(AR.Bank().deck[1])') == 1 and b4.eval('AR.Bank().deck[1].sr') == 100 and b4.eval('AR.Bank().inn["Pal-Realm"]') is None)
+b5 = back(ONE % ', inn = { ["Pal-Realm"] = CLOCK + 900 }', 'RESTING = true; ')
+check('16l a clock that went backwards gives nothing and raises nothing', b5.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b5.eval('AR.Bank().inn["Pal-Realm"]') == b5.eval('CLOCK'))
+b6 = fresh('ns.CharKey = function() return "Pal-Realm" end; MinimalUIDB.arena = ' + ONE % ', inn = { ["Pal-Realm"] = CLOCK - 100 }')
+b6.execute('CLOCK = CLOCK + 9000; g = AR.RestLook(); g2 = AR.RestLook()')
+check('16m a game with no way to ask whether you rest: no rest is counted from then on, and that is on record once', b6.eval('AR.Bank().inn["Pal-Realm"]') is None and b6.eval('g') == 0 and b6.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b6.eval(NOTE_R % 'the game has no way to ask whether you rest') == 1)
+
+# tiers
+t = fresh(REST + 'MinimalUIDB.bestiary[40] = { n = "Warlord", hi = 20, t = "Humanoid", cl = "worldboss", ag = 1 }')
+te, tx = t.eval, t.execute
+check('16n five tiers, lowest first; their shares are the whole', te('#AR.TIERS') == 5 and [te('AR.TIERS[%d].word' % i) for i in range(1, 6)] == ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'] and abs(sum(te('AR.TIERS[%d].share' % i) for i in range(1, 6)) - 1) < 1e-9)
+ROLLS = [(0, 1), (0.59, 1), (0.61, 2), (0.86, 2), (0.88, 3), (0.96, 3), (0.975, 4), (0.996, 4), (0.998, 5), (0.99999, 5)]
+check('16o a roll laid along the shares: sixty in a hundred Common, twenty-seven Uncommon, ten Rare, 2.7 Epic, 0.3 Legendary', all(te('AR.TierRoll(fixed(%s))' % r) == q for r, q in ROLLS), [(r, te('AR.TierRoll(fixed(%s))' % r)) for r, q in ROLLS])
+check('16p never under the least it can be; a least that is no tier is none', te('AR.TierRoll(fixed(0), 3)') == 3 and te('AR.TierRoll(fixed(0.999), 3)') == 5 and te('AR.TierRoll(fixed(0.9), 2)') == 3 and te('AR.TierRoll(fixed(0), 9)') == 5 and te('AR.TierRoll(fixed(0), "x")') == 1 and te('AR.TierRoll(fixed(0), 0)') == 1)
+tx('math.randomseed(11); cnt = { 0, 0, 0, 0, 0 }; for i = 1, 40000 do local q = AR.TierRoll(math.random); cnt[q] = cnt[q] + 1 end')
+check('16q by the game\'s own dice the two highest are a big deal', 0.57 < te('cnt[1]') / 40000 < 0.63 and 0.24 < te('cnt[2]') / 40000 < 0.30 and 0.08 < te('cnt[3]') / 40000 < 0.12 and 0.018 < te('cnt[4]') / 40000 < 0.036 and 0 < te('cnt[5]') / 40000 < 0.007, [te('cnt[%d]' % i) for i in range(1, 6)])
+MUL, CAP, SLOT = [1, 1.15, 1.35, 1.6, 2], [10, 12, 15, 18, 20], [2, 3, 3, 4, 4]
+check('16r what a tier gives: health and attack, how high it can rise, how many rules',
+      all(te('AR.OfCard({ u = 1, id = 10, q = %d }, 1).hp' % q) == int(200 * MUL[q - 1] + 0.5) and te('AR.OfCard({ u = 1, id = 10, q = %d }, 1).atk' % q) == int(20 * MUL[q - 1] + 0.5) and te('AR.CapOf({ q = %d })' % q) == CAP[q - 1]
+          and te('AR.SlotsOf({ q = %d })' % q) == SLOT[q - 1] and te('AR.OfCard({ u = 1, id = 10, q = %d }, 1).q' % q) == q for q in range(1, 6)),
+      [(te('AR.OfCard({ u = 1, id = 10, q = %d }, 1).hp' % q), te('AR.OfCard({ u = 1, id = 10, q = %d }, 1).atk' % q)) for q in range(1, 6)])
+check('16s a card with no tier on file, or one that is none, is the lowest; one over the top is the top', te('(AR.TierOf({}))') == 1 and te('(AR.TierOf({ q = 0 }))') == 1 and te('(AR.TierOf({ q = "x" }))') == 1 and te('(AR.TierOf(nil))') == 1 and te('(AR.TierOf({ q = 99 }))') == 5 and te('(AR.TierOf({ q = 2.7 }))') == 2)
+tx('g = { q = 3, lv = 14, xp = 0 }; AR.Gain(g, 100000); g1 = { lv = 9 }; AR.Gain(g1, 100000); g5 = { q = 5, lv = 1 }; AR.Gain(g5, 1000000)')
+check('16t a card rises as high as its tier lets it', te('g.lv') == 15 and te('g.xp') == 0 and te('g1.lv') == 10 and te('g5.lv') == 20)
+check('16u its own level counts on top of its tier, and never over its tier\'s highest', te('AR.OfCard({ u = 1, id = 10, q = 5, lv = 20 }, 1).hp') == te('math.floor(200 * ((1 + 0.12 * 19) * 2) + 0.5)') and te('AR.OfCard({ u = 1, id = 10, q = 1, lv = 20 }, 1).clv') == 10 and te('AR.OfCard({ u = 1, id = 10, q = 5, lv = 20 }, 1).clv') == 20)
+tx('own4 = { u = 8, q = 4, r = { { w = "always", d = "none" }, { w = "boss50", d = "strike" }, { w = "any25", d = "withdraw" }, { w = "always", d = "strike" } } }; own1 = { u = 9, r = own4.r }; f10 = AR.Fighter(10, 1)')
+check('16u2 a fourth rule is read of a card whose tier has four, and only two of a Common one', te('#AR.RulesOf(own4, f10)') == 3 and te('AR.RulesOf(own4, f10)[3].d') == 'strike' and te('#AR.RulesOf(own1, f10)') == 1 and te('nth(2, AR.Slot(own1, f10, 3))') == 'none' and te('nth(2, AR.Slot(own4, f10, 3))') == 'withdraw')
+tx('c1 = { u = 7, id = 10 }; AR.SetSlot(c1, f10, 3, "always", "withdraw"); AR.SetSlot(c1, f10, 2, "me25", "withdraw")')
+check('16u3 a slot its tier does not have can\'t be set', te('c1.r[3].d') == 'none' and te('c1.r[2].d') == 'withdraw' and te('c1.r[2].w') == 'me25')
+# finds
+tx('a = AR.Bank(); PRINTS = {}; heard()')
+tx('f1 = AR.KillRoll(10, fixed(0, 0.9)); p1 = PRINTS[#PRINTS]; h1 = heard(); later(); f2 = AR.KillRoll(10, fixed(0, 0.998)); p2 = PRINTS[#PRINTS]; h2 = heard(); later(); f3 = AR.KillRoll(10, fixed(0, 0.98)); h3 = heard()')
+check('16v a find rolls its tier and says it; one of the two highest is said in capitals and has a sound of its own', te('f1.q') == 3 and 'Rare' in te('p1') and te('h1') == '31578' and te('f2.q') == 5 and 'LEGENDARY' in te('p2') and te('h2') == '63971' and te('f3.q') == 4 and te('h3') == '63971', (te('p1'), te('p2'), te('h1'), te('h2')))
+tx('b1 = AR.KillRoll(40, fixed(1 / 3)); b2 = AR.KillRoll(40, fixed(1 / 3 - 0.001)); b3 = AR.KillRoll(40, fixed(0, 0.998)); e1 = AR.KillRoll(17, fixed(0, 0.9)); r1 = AR.KillRoll(19, fixed(0, 0.61)); pl = AR.KillRoll(10, fixed(0, 0.3))')
+check('16w a boss is found one time in three and is Epic at least; a roll better than the least is kept; a plain creature has no least', te('b1') is None and te('b2.q') == 4 and te('b3.q') == 5 and te('e1.q') == 3 and te('r1.q') == 3 and te('pl.q') is None)
+tx('later(); t1 = AR.TalkRoll(30, fixed(0, 0.9))')
+check('16x someone talked to rolls a tier too', te('t1.q') == 3 and te('t1.id') == 30)
+tx('MinimalUIDB.arena = nil; a = AR.Bank(); AR.Starter(a, AR.Pool())')
+check('16y the first cards given are Common', te('#a.deck') == 3 and all(te('a.deck[%d].q' % i) is None and te('(AR.TierOf(a.deck[%d]))' % i) == 1 for i in (1, 2, 3)))
+# duplicates
+tx('MinimalUIDB.arena = nil; a = AR.Bank(); x = AR.Add(a, { id = 10 }); y = AR.Add(a, { id = 10, q = 3 }); z = AR.Add(a, { id = 11 }); p = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } }); p2 = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 12 } }); p3 = AR.Add(a, { pc = { n = "Chum", c = "PRIEST", l = 10 } })')
+check('16z two of a kind: the same creature, or the same player; a card is not its own other',
+      te('AR.Same(x, y)') is True and te('AR.Same(x, z)') is False and te('AR.Same(x, x)') is False and te('AR.Same(p, p2)') is True and te('AR.Same(p, p3)') is False and te('AR.Same(p, x)') is False and te('AR.Same(x, nil)') is False
+      and te('#AR.Copies(a, x)') == 1 and te('AR.Copies(a, x)[1] == y') and te('#AR.Copies(a, z)') == 0 and te('#AR.Copies(a, p)') == 1)
+check('16aa a point: one more of the number, or a twentieth of it where that is more; ten a card at most', te('AR.Pointed(5, 1)') == 6 and te('AR.Pointed(5, 3)') == 8 and te('AR.Pointed(200, 1)') == 210 and te('AR.Pointed(200, 2)') == 220 and te('AR.Pointed(37, 1)') == 39 and te('AR.Pointed(37, 0)') == 37 and te('AR.POINTS') == 10)
+tx('y.lv, y.xp = 4, 7; n0 = #a.deck; into, rose, got, xp = AR.Fold(a, x.u, y.u, "atk")')
+check('16ab a duplicate folded in: the one kept gets a point where it was asked for and xp for the one given up, which is gone from the deck',
+      te('into == y') and te('rose') == 0 and te('got') == 1 and te('xp') == 15 and te('y.pa') == 1 and te('y.ph') is None and te('y.xp') == 22 and te('y.lv') == 4 and te('#a.deck') == te('n0') - 1 and te('AR.Find(a, x.u)') is None and te('a.folded') == 1)
+check('16ac ... and the point is in its numbers', te('AR.OfCard(y, 1).atk') == te('AR.Pointed(math.floor(20 * ((1 + 0.12 * 3) * 1.35) + 0.5), 1)') and te('AR.OfCard(y, 1).hp') == te('math.floor(200 * ((1 + 0.12 * 3) * 1.35) + 0.5)') and te('AR.OfCard(y, 1).atk') == 39)
+tx('x2 = AR.Add(a, { id = 10, q = 2 }); x2.lv, x2.xp, x2.pa, x2.ph = 3, 10, 2, 1; total = AR.XpOf(x2); into, rose, got, xp = AR.Fold(a, x2.u, y.u, "hp")')
+check('16ad what the one given up had is not lost: its xp, its points, and more for a higher tier of it', te('total') == 100 and te('xp') == 130 and te('got') == 4 and te('y.pa') == 3 and te('y.ph') == 2 and te('rose') == 1 and te('y.lv') == 5 and te('y.xp') == 32, (te('total'), te('xp'), te('got'), te('y.pa'), te('y.ph'), te('y.lv'), te('y.xp')))
+tx('y.pa, y.ph = 4, 4; x3 = AR.Add(a, { id = 10 }); x3.pa, x3.ph = 3, 3; _, _, got3 = AR.Fold(a, x3.u, y.u, "hp"); pa3, ph3 = y.pa, y.ph; x4 = AR.Add(a, { id = 10 }); x4.pa = 2; _, _, got4, xp4 = AR.Fold(a, x4.u, y.u, "atk")')
+check('16ae a card holds ten points at most: the point asked for first, then the other\'s attack, then its health, as far as there is room; with none it is xp alone', te('got3') == 2 and te('pa3') == 5 and te('ph3') == 5 and te('got4') == 0 and te('y.pa') == 5 and te('y.ph') == 5 and te('xp4') == 15, (te('got3'), te('pa3'), te('ph3'), te('got4')))
+tx('x8 = AR.Add(a, { id = 10 }); _, _, got8 = AR.Fold(a, x8.u, y.u, "hp")')
+check('16ae2 ... and a point of health asked of a full card moves none of its points', te('got8') == 0 and te('y.pa') == 5 and te('y.ph') == 5, (te('got8'), te('y.pa'), te('y.ph')))
+tx('n1 = #a.deck; r1 = AR.Fold(a, z.u, y.u, "atk"); r2 = AR.Fold(a, y.u, y.u, "atk"); r3 = AR.Fold(a, 999, y.u, "atk"); r4 = AR.Fold(a, y.u, 999, "atk")')
+check('16af what is not two of a kind is not folded, and nothing is lost by the asking', te('r1') is None and te('r2') is None and te('r3') is None and te('r4') is None and te('#a.deck') == te('n1') and te('AR.Find(a, z.u) == z') and te('AR.Find(a, y.u) == y'))
+tx('x5 = AR.Add(a, { id = 10 }); AR.Seat(a, x5.u); AR.Seat(a, y.u); AR.Fold(a, x5.u, y.u, "atk")')
+check('16ag a seated card folded away leaves its seat; the one kept stays in its own', te('#a.party') == 1 and te('a.party[1] == y.u'))
+tx('l0 = a.luck; o1 = AR.Offer(a, z.u); o2 = AR.Offer(a, 999); x6 = AR.Add(a, { id = 10, q = 4 }); n2 = #a.deck; o3 = AR.Offer(a, x6.u); o4 = AR.Offer(a, p.u); o5 = AR.Offer(a, y.u)')
+check('16ah a card offered for luck: only one there is another of; lucky finds by its tier; it is gone',
+      te('l0') == 0 and te('o1') is None and te('o2') is None and te('AR.Find(a, z.u) == z') and te('o3') == 16 and te('o4') == 2 and te('o5') is None and te('a.luck') == 18 and te('#a.deck') == te('n2') - 2 and te('a.offered') == 2 and te('AR.Find(a, x6.u)') is None and te('AR.Find(a, y.u) == y'))
+tx('a.luck = 1; PRINTS = {}; k1 = AR.KillRoll(10, fixed(0, 0.1, 0.9)); pk = PRINTS[#PRINTS]; l1 = a.luck; k2 = AR.KillRoll(10, fixed(0, 0.1, 0.9)); pk2 = PRINTS[#PRINTS]; a.luck = 1; k3 = AR.KillRoll(10, fixed(0, 0.9, 0.1)); a.luck = 2; k4 = AR.TalkRoll(30, fixed(0, 0.61, 0.5)); l4 = a.luck; k5 = AR.KillRoll(10, fixed(0.9)); l5 = a.luck')
+check('16ai a lucky find rolls its tier twice and keeps the better, whichever came first; it is said, and one lucky find is spent; with none left a find is as ever; a kill that is no find spends none',
+      te('k1.q') == 3 and 'lucky' in te('pk') and te('l1') == 0 and te('k2.q') is None and 'lucky' not in te('pk2') and te('k3.q') == 3 and te('k4.q') == 2 and te('l4') == 1 and te('k5') is None and te('l5') == 1, (te('k1.q'), te('pk'), te('k3.q'), te('k4.q')))
+tx('lone = AR.FoldChoices(a, z); two = AR.FoldChoices(a, p)')
+check('16ai2 what can be done with a card: nothing with one there is one of', te('#lone') == 0 and te('#two') == 3 and te('two[1].key') == 'atk:%d' % te('p2.u') and te('two[2].key') == 'hp:%d' % te('p2.u') and te('two[3].key') == 'luck')
+# a deck of before
+o = fresh('MinimalUIDB.arena = { deck = { { u = 1, id = 10, dead = true, by = "Kobold", lv = 3 }, { u = 2, id = 11 } }, uid = 2, fallen = 1, party = {} }')
+o.execute('a = AR.Bank(); s1 = AR.Seat(a, 1); a.deck[2].dead = true; AR.Bank()')
+check('16aj a deck of before the rework: its fallen are back, rested, as they were; once', o.eval('a.deck[1].dead') is None and o.eval('a.deck[1].by') is None and o.eval('AR.Pips(a.deck[1])') == 3 and o.eval('a.deck[1].lv') == 3 and o.eval('s1') == 'in' and o.eval('a.rev') == 2 and o.eval('a.raised') == 1 and o.eval('a.fallen') == 1 and o.eval('a.deck[2].dead') is True)
+
+# the window
+v = fresh(REST)
+ve, vx = v.eval, v.execute
+vx('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank()')
+
+
+def lit(expr):
+    return [bool(ve('%s.pips[%d].on' % (expr, i))) for i in (1, 2, 3)]
+
+
+check('16ak the table: a card shows its stamina as three pips on its picture, a tile as three of its own; the boss has none',
+      all(lit('C[%d]' % i) == [True, True, True] and ve('C[%d].pips[1].shown' % i) for i in (1, 2, 3)) and not ve('C[4].pips[1].shown') and lit('TL[1]') == [True, True, True] and ve('TL[1].pips[3].shown') and ve('#C[1].pips') == 3 and ve('#TL[1].pips') == 3)
+vx('GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); tipC = table.concat(GameTooltip.lines or {}, "\\n")')
+check('16ak2 a rested card\'s tooltip: its tier, and its stamina as a number; nothing about rest', 'Common' in ve('tipC') and 'Stamina | 3 of 3' in ve('tipC') and 'rest at an inn' not in ve('tipC') and 'Spent' not in ve('tipC'), ve('tipC'))
+check('16al a card is rimmed in its tier and says it at its foot; a Common one does not shimmer, the boss does', 'Common' in ve('C[1].num.text') and ve('C[1].q') == 1 and not ve('C[1].foil') and ve('C[4].q') is None and ve('C[4].foil') and 'Common' not in ve('C[4].num.text'))
+vx('AR:Fight(); AR:Go()')
+check('16am after a fight what it cost is on the cards at once', all(lit('C[%d]' % i) == ([False] * 3 if ve('S.result.fell[%d]' % i) else [True, True, False]) for i in (1, 2, 3)), [lit('C[%d]' % i) for i in (1, 2, 3)])
+vx('AR:Go()')
+check('16an ... and on the tiles', all(ve('AR.Pips(TL[%d].card)' % i) == sum(lit('TL[%d]' % i)) for i in (1, 2, 3)) and sum(lit('TL[1]')) < 3)
+vx('ep = AR.Add(a, { id = 13, q = 4 }); lg = AR.Add(a, { id = 14, q = 5 }); a.party = {}; AR.Seat(a, ep.u); AR.Seat(a, lg.u); AR:Refresh()')
+check('16ao an Epic card shimmers, a Legendary one faster; each says its tier at its foot', ve('C[1].foil') and ve('C[2].foil') and ve('C[2].foilK') > ve('C[1].foilK') and 'Epic' in ve('C[1].num.text') and 'Legendary' in ve('C[2].num.text') and ve('C[1].q') == 4 and ve('C[2].q') == 5)
+check('16ap a tile above the lowest tier names its card in the tier\'s colour', abs(ve('TL[4].name.color[1]') - 0.64) < 1e-9 and abs(ve('TL[5].name.color[1]') - 1.0) < 1e-9 and ve('TL[5].name.color[2]') == 0.5 and ve('TL[1].name.color[1]') == 0.9)
+vx('ITEM_QUALITY_COLORS = { [4] = { r = 0.5, g = 0.25, b = 0.75 }, [1] = { r = 1, g = 1, b = 1 } }; c4 = AR.TierColor(4); c1 = AR.TierColor(1); c5 = AR.TierColor(5); ITEM_QUALITY_COLORS = nil')
+check('16aq the colour of a tier is the game\'s own where it has one; the lowest is always ours (the game\'s is plain white)', ve('c4[1]') == 0.5 and ve('c4[3]') == 0.75 and ve('c1[1]') == ve('AR.TIERS[1].color[1]') and ve('c5[1]') == 1.0 and ve('c5[2]') == 0.5)
+vx('AR:Pick(1); rows4 = 0; for i = 1, 4 do if RW[i].when.shown then rows4 = rows4 + 1 end end; hint4 = win.rulesHint.text; AR:Pick(1); a.party = { a.deck[1].u }; a.deck[1].st = nil; AR:Refresh(); AR:Pick(1); rows2 = 0; for i = 1, 4 do if RW[i].when.shown then rows2 = rows2 + 1 end end; hint2 = win.rulesHint.text; AR:Pick(1)')
+check('16ar the rules: four rows for an Epic card, two for a Common one, which is told there are more to be had', ve('rows4') == 4 and 'higher tier' not in ve('hint4') and ve('rows2') == 2 and 'higher tier' in ve('hint2'), (ve('rows4'), ve('rows2')))
+# folding and offering, from a tile
+vx('a.party = {}; d1 = AR.Add(a, { id = 13 }); AR:Refresh(); MENU = nil; heard(); later(); TL[1].scripts.OnClick(TL[1], "RightButton"); m0 = MENU; line0 = win.line.text; h0 = heard()')
+check('16as a right click on a card there is one of: said, nothing opened', ve('m0') is None and 'two of' in ve('line0') and ve('h0') == '879', (ve('line0'), ve('h0')))
+vx('n0 = #a.deck; TL[6].scripts.OnClick(TL[6], "RightButton"); keys = {}; labs = {}; for i, o in ipairs(MENU.opts) do keys[i] = o.key; labs[i] = o.label end; labels = table.concat(labs, " | "); GameTooltip.lines = nil; TL[6].scripts.OnEnter(TL[6]); tip6 = table.concat(GameTooltip.lines or {}, " | "); GameTooltip.lines = nil; TL[1].scripts.OnEnter(TL[1]); tip1 = table.concat(GameTooltip.lines or {}, " | ")')
+check('16at on one there are two of: the menu offers a point of attack or of health for the other, or luck; and its tooltip says a right click does',
+      ve('MENU.owner == TL[6]') and ve('TL[6].card == d1') and ve('table.concat(keys, ",")') == 'atk:%d,hp:%d,luck' % (ve('ep.u'), ve('ep.u')) and 'Epic' in ve('labels') and 'attack' in ve('labels') and 'health' in ve('labels') and 'lucky finds' in ve('labels')
+      and ve('#a.deck == n0') and 'Right-click' in ve('tip6') and 'Right-click' not in ve('tip1'), (ve('labels'), ve('tip6')))
+vx('atk0 = AR.OfCard(ep, 1).atk; later(); MENU.pick("atk:" .. ep.u); line1 = win.line.text; h1 = heard()')
+check('16au picked: the card is folded in, gone from the deck and its tile, and it is said', ve('#a.deck == n0 - 1') and ve('ep.pa') == 1 and ve('AR.OfCard(ep, 1).atk') > ve('atk0') and not ve('TL[6].shown') and 'Thug is folded in' in ve('line1') and '1 point' in ve('line1') and '15 xp' in ve('line1') and ve('h1') == '23291', (ve('line1'), ve('h1')))
+vx('dh = AR.Add(a, { id = 13 }); AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); later(); MENU.pick("hp:" .. ep.u)')
+check('16au2 a point of health picked is a point of health', ve('ep.ph') == 1 and ve('ep.pa') == 1 and ve('AR.Find(a, dh.u)') is None, (ve('ep.pa'), ve('ep.ph')))
+vx('d2 = AR.Add(a, { id = 13 }); AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); later(); MENU.pick("luck"); line2 = win.line.text; f2 = win.finds.text')
+check('16av offered for luck: gone, the lucky finds are counted at the window\'s foot, and it is said', ve('AR.Find(a, d2.u)') is None and ve('a.luck') == 2 and 'offered up' in ve('line2') and '2 lucky finds left' in ve('f2'), (ve('line2'), ve('f2')))
+vx('ep.pa, ep.ph = 6, 4; d3 = AR.Add(a, { id = 13 }); AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); k1 = MENU.opts[1].key; nk = #MENU.opts; lab = MENU.opts[1].label')
+check('16aw a card whose points are full takes the other for its xp alone, and the menu says so', ve('k1') == 'xp:%d' % ve('ep.u') and ve('nk') == 2 and 'xp only' in ve('lab'))
+vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); AR:Fight(); MENU = nil; nd = #a.deck; TL[6].scripts.OnClick(TL[6], "RightButton"); m1 = MENU; AR:Folding(d3, "luck"); nd2 = #a.deck; AR:Go(); AR:Go()')
+check('16ax nothing is folded or offered while a fight is shown', ve('m1') is None and ve('nd2 == nd'))
+vx('MENU = nil; TL[6].scripts.OnClick(TL[6], "RightButton"); stale = MENU.pick; MENU.pick("luck"); nd3 = #a.deck; stale("luck"); stale("atk:" .. ep.u); nd4 = #a.deck')
+check('16ay a line of the menu picked twice gives the card up once', ve('nd3 == nd - 1') and ve('nd4 == nd3'))
+# rest, with the window up
+vx('for _, card in ipairs(a.deck) do card.st, card.sr = 0, nil end; a.party = {}; RESTING = false; AR.RestLook(); AR:Refresh(); lineS = win.line.text; labS = win.deckLabel.text')
+check('16az every card spent and you not resting: said, and the deck says how stamina comes back', 'Your cards are spent' in ve('lineS') and 'rest to recover' in ve('labS') and not ve('win.go.enabled'), (ve('lineS'), ve('labS')))
+vx('RESTING = true; S.restClock = 0; AR.Tick(nil, 4.9); lab1 = win.deckLabel.text; AR.Tick(nil, 0.2); lab2 = win.deckLabel.text; CLOCK = CLOCK + 300; AR.Tick(nil, 5); pip1 = AR.Pips(a.deck[1])')
+check('16ba with the window up, your resting is noticed within five seconds and stamina comes back as you watch',
+      'resting' not in ve('lab1') and 'resting' in ve('lab2') and ve('pip1') == 1 and sum(lit('TL[1]')) == 1 and ve('TL[1].alpha') == 1 and ve('TL[1].mark.text') == '', (ve('lab1'), ve('lab2'), ve('pip1')))
+vx('later(); TL[1].scripts.OnClick(TL[1]); seated = #a.party')
+check('16bb a card with a pip back can be seated again', ve('seated') == 1 and ve('C[1].shown') and lit('C[1]') == [True, False, False])
+vx('for _, card in ipairs(a.deck) do card.st, card.sr = nil, nil end; AR:Refresh(); labF = win.deckLabel.text')
+check('16bb2 with every card rested the deck says nothing of rest', 'rest' not in ve('labF'), ve('labF'))
+
+# the game's own achievements, asked by hand
+g = fresh('''
+GetCategoryList = function() return { 96, 97 } end
+GetCategoryInfo = function(id) return id == 96 and "Exploration" or "Quests", id == 97 and 96 or -1 end
+GetCategoryNumAchievements = function(id) return id == 96 and 2 or 1, id == 96 and 1 or 0 end
+GetAchievementInfo = function(cat, i)
+  if cat == 96 and i == 1 then return 776, "Explore Elwynn Forest", 10, true, 1, 2, 3, "Explore Elwynn Forest, revealing the covered areas of the world map." end
+  if cat == 96 and i == 2 then return 777, "Map Maker", 10, false, nil, nil, nil, "Discover every corner of Westfall." end
+  return 800, "Hero", 10, false, nil, nil, nil, "Complete 10 quests."
+end
+C_MajorFactions = { GetCurrentRenownLevel = function() return 0 end }
+Constants = { LegacyConsts = { LEGACY_REWARD_TRACK_FACTION_ID = 2802 } }
+''')
+g.execute('ns.commands.arena("legacy"); p = PRINTS[#PRINTS]; L = MinimalUIDB.arenalegacy; all = table.concat(L, "\\n")')
+check('16bc /men arena legacy: what the game\'s own achievements say is counted, said and written down; the window is not opened',
+      '2 categories' in g.eval('p') and '3 in all' in g.eval('p') and '1 done' in g.eval('p') and '2 about exploring' in g.eval('p') and g.eval('MeniscusArena') is None
+      and 'gate' in g.eval('L[1]') and ': 0' in g.eval('L[1]') and 'Exploration: 2, done 1' in g.eval('all') and 'Explore Elwynn Forest [776] (done)' in g.eval('all') and 'Map Maker [777]' in g.eval('all')
+      and 'Hero' not in g.eval('all') and 'Quests (under 96): 1, done 0' in g.eval('all'), (g.eval('p'), g.eval('all')))
+g2 = fresh()
+g2.execute('ns.commands.arena("legacy"); p = PRINTS[#PRINTS]')
+check('16bd a game without those calls: said, on record, nothing raised', 'not there' in g2.eval('p') and g2.eval('#MinimalUIDB.arenalegacy') == 2 and "can't be asked" in g2.eval('MinimalUIDB.arenalegacy[1]'), g2.eval('p'))
+g3 = fresh('GetCategoryList = function() error("locked") end')
+g3.execute('ns.commands.arena("legacy"); p = PRINTS[#PRINTS]')
+check('16be a game whose call raises (the panel still locked, say): said, nothing raised', 'no list' in g3.eval('p') and g3.eval('MeniscusArena') is None, g3.eval('p'))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

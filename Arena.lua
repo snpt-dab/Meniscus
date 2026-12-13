@@ -15,15 +15,37 @@ local T = ns.Theme
 -- own rules. Up to AR.PARTY cards sit in the party. A BOSS is any creature
 -- of your bestiary made stronger (AR.BOSS); they stand in a ladder from the
 -- weakest to the strongest. The fight is worked out by the rules below and
--- played back on the cards. A card that falls is gone for good. Nothing
+-- played back on the cards. A card that falls was gone for good until the
+-- rework below: now it is spent, and rests. Nothing
 -- here touches the game world. What a card can do is made up from the book:
 --   level, health, attack   as before (0.1.912), times its own card level
 --   Stun, Venom, Plague, Hex, Bolt, Bane   what the creature does to you
 --   Mend     someone you talk to; a healing class
 --   Guard    an elite or a boss; a class that carries a shield
 --   Withdraw every card: leave alive, earn nothing
--- A RULE is "when <this holds>, do <that>"; a card has AR.SLOTS of them and
--- uses the first that fits each turn, else it strikes.
+-- A RULE is "when <this holds>, do <that>"; a card has as many as its tier
+-- gives (AR.SLOTS at most) and uses the first that fits each turn, else it
+-- strikes.
+--
+-- THE REWORK (0.1.929; the player, 2026-12-12 and 13; tag
+-- `stage/before-arena-rework`). Three things changed, each in the player's
+-- words:
+--   NO DEATH. "i'm also reverting the idea of permanent death of cards ...
+--     maybe there can be exhaustion or something that zeroes out on defeat",
+--     then "rest to recover". A card has STAMINA (AR.STAMINA pips). A fight
+--     costs each card in it one; a card brought to nothing is emptied. With
+--     none left it can't be seated. Pips come back only while YOU rest (an
+--     inn, a city: the game's own resting), logged in or out.
+--   TIERS. "getting a higher rarity should be a big deal, and there should
+--     be extreme rares. maybe 5 tiers to start." A tier belongs to the COPY
+--     found (`card.q`, AR.TIERS): any creature in any tier, the kind of kill
+--     setting the least it can be. Finds are more common, tiers ration.
+--   DUPLICATES. "let's have duplicates mergeable with a 1point increase to
+--     any stat on the card, or anything that doesn't end up overpowered-ing
+--     a card ... maybe duplicates can be spent also on 'chance modifiers'
+--     to improve drop odds". A second card of one creature can be FOLDED
+--     into the other (a point of attack or health, and its xp), or OFFERED
+--     for luck (the next finds roll their tier twice and keep the better).
 -- From "THE GAME" to "THE WINDOW" nothing makes a frame (the test runs it).
 
 local AR = ns:NewModule("Arena", { enabled = true, sounds = true })
@@ -43,13 +65,38 @@ AR.RANK = { elite = { hp = 2.4, atk = 1.5 }, rareelite = { hp = 2.8, atk = 1.6 }
 AR.TOUGH = { elite = true, rareelite = true, worldboss = true }
 local PLAIN_RANK = { hp = 1, atk = 1 }
 AR.BOSS = { hp = 2.6, atk = 1.25 }
-AR.PARTY, AR.SLOTS, AR.STARTER = 3, 3, 3
+-- (AR.SLOTS is the most rules any card has: a card's tier says how many)
+AR.PARTY, AR.SLOTS, AR.STARTER = 3, 4, 3
 AR.LEVEL_MAX, AR.GROW, AR.NEED = 10, 0.12, 30
 AR.XP_MIN, AR.XP_MAX = 4, 40
--- How rare a card is: of a kill, of a kill of something ranked, of a talk
--- (one try a day for each one talked to); and how often a kill's card in a
--- group is a card of someone in the group.
-AR.DROP = { kill = 1 / 60, rare = 1 / 12, talk = 1 / 40, friend = 0.25 }
+-- THE TIERS, lowest first. `mul`: health and attack times this; `cap`: the
+-- highest card level; `slots`: how many rules; `share`: of a hundred finds;
+-- `luck`: lucky finds for one offered; `color`: ours, used where the game's
+-- own colour for that quality can't be read (the lowest is always ours: the
+-- game's is plain white). Every number is Claude's, to be tuned in play.
+AR.TIERS = {
+    { word = "Common", mul = 1, cap = 10, slots = 2, share = 0.60, luck = 2, color = { 0.66, 0.66, 0.70 } },
+    { word = "Uncommon", mul = 1.15, cap = 12, slots = 3, share = 0.27, luck = 4, color = { 0.12, 1.00, 0.00 } },
+    { word = "Rare", mul = 1.35, cap = 15, slots = 3, share = 0.10, luck = 8, color = { 0.00, 0.44, 0.87 } },
+    { word = "Epic", mul = 1.6, cap = 18, slots = 4, share = 0.027, luck = 16, color = { 0.64, 0.21, 0.93 } },
+    { word = "Legendary", mul = 2, cap = 20, slots = 4, share = 0.003, luck = 32, color = { 1.00, 0.50, 0.00 } },
+}
+-- How often a kill is a card, and the least its tier can be, by what was
+-- killed. An ELITE is found as often as anything (every creature of a
+-- dungeon is one) and is Uncommon at least; a rare creature Rare; a boss
+-- Epic. `talk`: someone talked to (one try a day each); `friend`: how often
+-- a kill's card in a group is a card of someone in the group.
+AR.DROP = { kill = 1 / 25, talk = 1 / 20, friend = 0.25 }
+AR.FIND = {
+    elite = { chance = 1 / 25, floor = 2 }, rare = { chance = 1 / 6, floor = 3 },
+    rareelite = { chance = 1 / 6, floor = 3 }, worldboss = { chance = 1 / 3, floor = 4 },
+}
+-- Stamina: pips a card, and the seconds of your own rest that give one back.
+AR.STAMINA, AR.REST = 3, 300
+-- A duplicate folded in: a point is one more of that number, or a twentieth
+-- of it where that is more; a card holds AR.POINTS at most; and the xp it
+-- is worth beside its own, for each tier of the one given up.
+AR.POINT, AR.POINTS, AR.FOLD_XP = 0.05, 10, 15
 AR.MEND, AR.GUARD, AR.WARY, AR.NEAR_DEATH = 0.30, 0.40, 3, 0.25
 AR.FOLK_LEVEL = 5
 -- What a card of a player can do, by class: OUR game's rule, not the
@@ -71,6 +118,70 @@ function AR.Rng(seed)
         s = (s * 16807) % 2147483647
         return (s - 1) / 2147483646
     end
+end
+-- A card's tier: its number (1 to #AR.TIERS; a card of before the tiers is
+-- the lowest) and its line of AR.TIERS.
+function AR.TierOf(card)
+    local q = type(card) == "table" and plain(card.q) and floor(card.q) or 1
+    q = max(1, min(#AR.TIERS, q))
+    return q, AR.TIERS[q]
+end
+function AR.CapOf(card) return (select(2, AR.TierOf(card))).cap end
+function AR.SlotsOf(card) return min(AR.SLOTS, (select(2, AR.TierOf(card))).slots) end
+-- The tier of a find: `roll` (0 to 1) laid along the shares, lowest tier
+-- first, and never under `least`.
+function AR.TierRoll(roll, least)
+    local x, q, sum = roll(), #AR.TIERS, 0
+    for i, tier in ipairs(AR.TIERS) do
+        sum = sum + tier.share
+        if x < sum then q = i break end
+    end
+    return max(q, max(1, min(#AR.TIERS, plain(least) and floor(least) or 1)))
+end
+-- The points folded into a card: attack, health.
+function AR.Points(card)
+    local pa = type(card) == "table" and plain(card.pa) and card.pa > 0 and floor(card.pa) or 0
+    local ph = type(card) == "table" and plain(card.ph) and card.ph > 0 and floor(card.ph) or 0
+    return pa, ph
+end
+-- A number with `n` points on it: each one more, or a twentieth where that
+-- is more.
+function AR.Pointed(v, n)
+    if n <= 0 then return v end
+    return v + max(n, floor(v * AR.POINT * n + 0.5))
+end
+-- A card's stamina: pips left (a card that never fought has them all).
+function AR.Pips(card)
+    local st = type(card) == "table" and card.st
+    if not plain(st) then return AR.STAMINA end
+    return max(0, min(AR.STAMINA, floor(st)))
+end
+-- A fight's toll: one pip, or all of them (`all`: it was brought to nothing).
+function AR.Tire(card, all)
+    card.st = all and 0 or max(0, AR.Pips(card) - 1)
+end
+-- `secs` of your own rest, onto every card that is short. Returns the pips
+-- given back.
+function AR.Rest(a, secs)
+    if not plain(secs) or secs <= 0 then return 0 end
+    local got = 0
+    for _, card in ipairs(a.deck) do
+        local st = AR.Pips(card)
+        if st < AR.STAMINA then
+            local sr = (plain(card.sr) and card.sr > 0 and card.sr or 0) + secs
+            local n = min(AR.STAMINA - st, floor(sr / AR.REST))
+            st, sr, got = st + n, sr - n * AR.REST, got + n
+            if st >= AR.STAMINA then card.st, card.sr = nil, nil else card.st, card.sr = st, sr end
+        elseif card.st ~= nil or card.sr ~= nil then
+            card.st, card.sr = nil, nil
+        end
+    end
+    return got
+end
+-- Seconds of rest until a card's next pip (nothing for a card not short).
+function AR.RestLeft(card)
+    if AR.Pips(card) >= AR.STAMINA then return nil end
+    return max(1, AR.REST - (plain(card.sr) and card.sr > 0 and card.sr or 0))
 end
 function AR.BaseHealth(l) return floor(30 + l * 18 + l * l * 0.9) end
 function AR.BaseHit(l) return floor(4 + l * 1.7) end
@@ -248,29 +359,34 @@ function AR.Abilities(f)
     end
     return out
 end
--- The rules a card starts out with: each thing it can do, when it is of use.
-function AR.DefaultRules(f)
+-- The rules a card starts out with: each thing it can do, when it is of
+-- use, as many as it has slots (`n`; the most where none is said).
+function AR.DefaultRules(f, n)
     local out = {}
     for _, d in ipairs(AR.Abilities(f)) do
-        if #out < AR.SLOTS then out[#out + 1] = { w = AR.ABIL[d].when or "always", d = d } end
+        if #out < (n or AR.SLOTS) then out[#out + 1] = { w = AR.ABIL[d].when or "always", d = d } end
     end
     return out
 end
 -- The rules a card fights by: its own where it has been given some (those
--- that say something it can do), else the ones it starts out with.
+-- that say something it can do), else the ones it starts out with. Never
+-- more than its tier has slots.
 function AR.RulesOf(card, f)
-    if type(card.r) ~= "table" then return AR.DefaultRules(f) end
+    local slots = AR.SlotsOf(card)
+    if type(card.r) ~= "table" then return AR.DefaultRules(f, slots) end
     local out = {}
-    for i = 1, AR.SLOTS do
+    for i = 1, slots do
         local r = card.r[i]
         if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and AR.Has(f, r.d) then out[#out + 1] = { w = r.w, d = r.d } end
     end
     return out
 end
--- Slot `i` as the editor shows it: when, do ("none" for an empty one).
+-- Slot `i` as the editor shows it: when, do ("none" for an empty one, and
+-- for one this card's tier does not have).
 function AR.Slot(card, f, i)
     local r
-    if type(card.r) == "table" then r = card.r[i] else r = AR.DefaultRules(f)[i] end
+    if i > AR.SlotsOf(card) then return "always", "none" end
+    if type(card.r) == "table" then r = card.r[i] else r = AR.DefaultRules(f, AR.SlotsOf(card))[i] end
     if type(r) ~= "table" or not AR.WHEN[r.w] then return "always", "none" end
     return r.w, (AR.ABIL[r.d] and AR.Has(f, r.d)) and r.d or "none"
 end
@@ -287,7 +403,7 @@ function AR.SetSlot(card, f, i, w, d)
     for n = 1, AR.SLOTS do
         if type(card.r[n]) ~= "table" then card.r[n] = { w = "always", d = "none" } end
     end
-    if i < 1 or i > AR.SLOTS then return end
+    if i < 1 or i > AR.SlotsOf(card) then return end
     if w and AR.WHEN[w] then card.r[i].w = w end
     if d and (d == "none" or (AR.ABIL[d] and AR.Has(f, d))) then card.r[i].d = d end
 end
@@ -300,10 +416,12 @@ function AR.OfCard(card, k)
     if type(card.pc) == "table" then f = AR.Friend(card.pc, k)
     elseif plain(card.id) then f = AR.Fighter(card.id, k, true, card.l) end
     if not f then return nil end
-    local lv = max(1, min(AR.LEVEL_MAX, plain(card.lv) and floor(card.lv) or 1))
-    local mul = 1 + AR.GROW * (lv - 1)
-    f.hp, f.atk = max(1, floor(f.hp * mul + 0.5)), max(1, floor(f.atk * mul + 0.5))
-    f.card, f.clv, f.u = card, lv, card.u
+    local q, tier = AR.TierOf(card)
+    local lv = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1))
+    local mul = (1 + AR.GROW * (lv - 1)) * tier.mul
+    local pa, ph = AR.Points(card)
+    f.hp, f.atk = AR.Pointed(max(1, floor(f.hp * mul + 0.5)), ph), AR.Pointed(max(1, floor(f.atk * mul + 0.5)), pa)
+    f.card, f.clv, f.u, f.q, f.pips = card, lv, card.u, q, AR.Pips(card)
     f.rules = AR.RulesOf(card, f)
     return f
 end
@@ -526,35 +644,58 @@ function AR.XpFor(p)
     return floor(AR.XP_MIN + (AR.XP_MAX - AR.XP_MIN) * (1 - p) + 0.5)
 end
 function AR.Need(lv) return AR.NEED * lv end
--- Xp onto a card. Returns the levels it rose.
+-- Xp onto a card. Returns the levels it rose. Its tier says how high.
 function AR.Gain(card, xp)
-    card.lv = max(1, min(AR.LEVEL_MAX, plain(card.lv) and floor(card.lv) or 1))
+    local cap = AR.CapOf(card)
+    card.lv = max(1, min(cap, plain(card.lv) and floor(card.lv) or 1))
     card.xp = (plain(card.xp) and card.xp or 0) + xp
     local rose = 0
-    while card.lv < AR.LEVEL_MAX and card.xp >= AR.Need(card.lv) do
+    while card.lv < cap and card.xp >= AR.Need(card.lv) do
         card.xp = card.xp - AR.Need(card.lv)
         card.lv = card.lv + 1
         rose = rose + 1
     end
-    if card.lv >= AR.LEVEL_MAX then card.xp = 0 end
+    if card.lv >= cap then card.xp = 0 end
     return rose
+end
+-- All the xp a card has ever been given: its levels and what is over.
+function AR.XpOf(card)
+    local lv, sum = max(1, plain(card.lv) and floor(card.lv) or 1), plain(card.xp) and card.xp > 0 and card.xp or 0
+    for l = 1, lv - 1 do sum = sum + AR.Need(l) end
+    return sum
 end
 
 -- The deck and the record (MinimalUIDB.arena, for every character):
---   deck = { { u, id | pc = { n, c, l }, l, n, lv, xp, r, dead, by, w, got } }
+--   deck = { { u, id | pc = { n, c, l }, l, n, lv, xp, r, w, got,
+--              q (tier; none = the lowest), st (pips left; none = all),
+--              sr (seconds rested toward the next), pa, ph (points) } }
 --   party = { u, ... }   beaten = { [creature] = wins }   boss = creature
 --   fights, won, fallen, rolls (chances so far), found, uid, starter
 --   talked = { [creature] = day }, talkDay
+--   luck (lucky finds left), folded, offered
+--   inn = { [character] = the time its rest is counted up to, while it rests }
+--   rev (2 since the rework: a deck of before it had `dead` cards)
 function AR.Bank()
     local db = MinimalUIDB
     if type(db) ~= "table" then return nil end
     if type(db.arena) ~= "table" then db.arena = {} end
     local a = db.arena
-    for _, key in ipairs({ "deck", "party", "beaten", "talked" }) do
+    for _, key in ipairs({ "deck", "party", "beaten", "talked", "inn" }) do
         if type(a[key]) ~= "table" then a[key] = {} end
     end
-    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid" }) do
+    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered" }) do
         if not plain(a[key]) then a[key] = 0 end
+    end
+    -- (the player: "i'm also reverting the idea of permanent death of
+    -- cards". The fallen of a deck of before the rework come back, rested.)
+    if a.rev ~= 2 then
+        a.rev = 2
+        for _, card in ipairs(a.deck) do
+            if type(card) == "table" and card.dead then
+                card.dead, card.by, card.st, card.sr = nil, nil, nil, nil
+                a.raised = (plain(a.raised) and a.raised or 0) + 1
+            end
+        end
     end
     return a
 end
@@ -563,19 +704,22 @@ function AR.Find(a, u)
         if card.u == u then return card end
     end
 end
--- A new card in the deck. `spec` = { id, l } or { pc = { n, c, l } }.
+-- A new card in the deck. `spec` = { id, l } or { pc = { n, c, l } }, with
+-- `q` its tier (none: the lowest).
 function AR.Add(a, spec, given)
     a.uid = a.uid + 1
     local card = { u = a.uid, lv = 1, xp = 0, got = time and time() or 0 }
     if type(spec.pc) == "table" then card.pc = { n = spec.pc.n, c = spec.pc.c, l = spec.pc.l }
     else card.id, card.l = spec.id, spec.l end
+    if plain(spec.q) and spec.q > 1 then card.q = (AR.TierOf(spec)) end
     local f = AR.OfCard(card, 1)
     card.n = f and f.name or nil
     a.deck[#a.deck + 1] = card
     if not given then a.found = a.found + 1 end
     return card
 end
--- In the party or out of it. Returns "in", "out", or nil (full, fallen).
+-- In the party or out of it. Returns "in", "out", or nil and why not
+-- ("full"; "spent": no stamina left; nothing for a card not in the deck).
 function AR.Seat(a, u)
     for i, v in ipairs(a.party) do
         if v == u then
@@ -584,17 +728,19 @@ function AR.Seat(a, u)
         end
     end
     local card = AR.Find(a, u)
-    if not card or card.dead or #a.party >= AR.PARTY then return nil end
+    if not card then return nil end
+    if AR.Pips(card) <= 0 then return nil, "spent" end
+    if #a.party >= AR.PARTY then return nil, "full" end
     a.party[#a.party + 1] = u
     return "in"
 end
--- The party as cards and as fighters, in their seats. Who can't fight any
--- more (fallen, gone from the deck, a creature the book forgot) is unseated.
+-- The party as cards and as fighters, in their seats. Who can't fight
+-- (spent, gone from the deck, a creature the book forgot) is unseated.
 function AR.Party(a, k)
     local cards, fighters, keep = {}, {}, {}
     for _, u in ipairs(a.party) do
         local card = AR.Find(a, u)
-        local f = card and not card.dead and #cards < AR.PARTY and AR.OfCard(card, k) or nil
+        local f = card and AR.Pips(card) > 0 and #cards < AR.PARTY and AR.OfCard(card, k) or nil
         if f then
             cards[#cards + 1], fighters[#fighters + 1], keep[#keep + 1] = card, f, u
         end
@@ -623,19 +769,25 @@ function AR.Starter(a, pool)
     return n
 end
 -- The fight is settled the moment it is worked out (a window closed
--- mid-fight changes nothing): the fallen are gone for good, the standing
--- of a win gain `xp` each. Returns the xp, and { [i] = levels risen }.
+-- mid-fight changes nothing): it costs every card in it a pip of stamina,
+-- the fallen all they had; the standing of a win gain `xp` each. Who has no
+-- stamina left leaves its seat. Returns the xp, { [i] = levels risen }, and
+-- { [i] = true } for each card now spent.
 function AR.Settle(a, cards, boss, result, p)
     a.fights = a.fights + 1
-    local xp, rose = result.won and AR.XpFor(p) or 0, {}
+    local xp, rose, spent = result.won and AR.XpFor(p) or 0, {}, {}
     for i, card in ipairs(cards) do
         if result.fell[i] then
-            card.dead, card.by = true, boss.name
+            AR.Tire(card, true)
             a.fallen = a.fallen + 1
-        elseif result.won and not result.left[i] then
-            rose[i] = AR.Gain(card, xp)
-            card.w = (plain(card.w) and card.w or 0) + 1
+        else
+            AR.Tire(card)
+            if result.won and not result.left[i] then
+                rose[i] = AR.Gain(card, xp)
+                card.w = (plain(card.w) and card.w or 0) + 1
+            end
         end
+        if AR.Pips(card) <= 0 then spent[i] = true end
     end
     if result.won then
         a.won = a.won + 1
@@ -644,10 +796,145 @@ function AR.Settle(a, cards, boss, result, p)
     local keep = {}
     for _, u in ipairs(a.party) do
         local card = AR.Find(a, u)
-        if card and not card.dead then keep[#keep + 1] = u end
+        if card and AR.Pips(card) > 0 then keep[#keep + 1] = u end
     end
     a.party = keep
-    return xp, rose
+    return xp, rose, spent
+end
+
+-- DUPLICATES. Two cards are of one kind when they are the same creature, or
+-- the same player.
+function AR.Same(x, y)
+    if type(x) ~= "table" or type(y) ~= "table" or x == y then return false end
+    if type(x.pc) == "table" or type(y.pc) == "table" then
+        return type(x.pc) == "table" and type(y.pc) == "table" and str(x.pc.n) and x.pc.n == y.pc.n and x.pc.c == y.pc.c or false
+    end
+    return plain(x.id) and x.id == y.id or false
+end
+-- The other cards of a card's kind, in the order they were found.
+function AR.Copies(a, card)
+    local out = {}
+    for _, other in ipairs(a.deck) do
+        if AR.Same(card, other) then out[#out + 1] = other end
+    end
+    return out
+end
+local function takeOut(a, card)
+    for i = #a.deck, 1, -1 do
+        if a.deck[i] == card then table.remove(a.deck, i) end
+    end
+    for i = #a.party, 1, -1 do
+        if a.party[i] == card.u then table.remove(a.party, i) end
+    end
+end
+-- Card `fromU` given up to card `intoU` of its kind. The one kept gets a
+-- point on `stat` ("atk" or "hp") while it has room, the points the other
+-- had (attack first, as far as there is room), and xp: all the other was
+-- ever given, and AR.FOLD_XP for each tier of it. Returns the card kept,
+-- the levels it rose, the points it got, the xp; or nil (not two of a kind).
+function AR.Fold(a, fromU, intoU, stat)
+    local from, into = AR.Find(a, fromU), AR.Find(a, intoU)
+    if not (from and into and AR.Same(from, into)) then return nil end
+    local pa, ph = AR.Points(into)
+    local fa, fh = AR.Points(from)
+    local room = max(0, AR.POINTS - pa - ph)
+    local got = 0
+    if room > 0 then
+        if stat == "hp" then ph = ph + 1 else pa = pa + 1 end
+        room, got = room - 1, 1
+    end
+    local na = min(room, fa)
+    pa, room, got = pa + na, room - na, got + na
+    local nh = min(room, fh)
+    ph, got = ph + nh, got + nh
+    into.pa, into.ph = pa > 0 and pa or nil, ph > 0 and ph or nil
+    local xp = AR.XpOf(from) + AR.FOLD_XP * (AR.TierOf(from))
+    local rose = AR.Gain(into, xp)
+    takeOut(a, from)
+    a.folded = a.folded + 1
+    return into, rose, got, xp
+end
+-- A card given up for luck: only one there is another of. Returns the lucky
+-- finds it gave, or nil.
+function AR.Offer(a, u)
+    local card = AR.Find(a, u)
+    if not card or #AR.Copies(a, card) == 0 then return nil end
+    local luck = (select(2, AR.TierOf(card))).luck
+    takeOut(a, card)
+    a.luck, a.offered = a.luck + luck, a.offered + 1
+    return luck
+end
+
+-- REST. Stamina comes back only while YOU rest (the player: "rest to
+-- recover"): the game's own resting, at an inn or in a city, logged in or
+-- out. `a.inn[character]` is the time that character's rest is counted up
+-- to, there only while it rests; so a character that logs out at an inn has
+-- rested when it comes back. READ in the game's source for this build, not
+-- tried: `IsResting()` (PlayerScriptDocumentation.lua; the game's own xp bar
+-- and player frame ask it) and PLAYER_UPDATE_RESTING. At a real logout the
+-- character is already gone when PLAYER_LOGOUT comes (Alts.lua, 0.1.812),
+-- so resting is believed only while the character is there, and the logout
+-- goes by the last answer. What happened is counted in words in
+-- MinimalUIDB.arenarest: READ IT FIRST.
+local function restNote(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.arenarest
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.arenarest = t
+    end
+    t[what] = (t[what] or 0) + 1
+end
+local function there()
+    local ok, hp = pcall(UnitHealthMax, "player")
+    if not ok or secret(hp) then return true end
+    return type(hp) == "number" and hp > 0
+end
+-- Are you resting: asked of the game while the character is there, else
+-- the last answer.
+function AR.Resting()
+    if type(IsResting) ~= "function" then
+        if not AR.noRest then
+            AR.noRest = true
+            restNote("the game has no way to ask whether you rest")
+        end
+    elseif there() then
+        local ok, r = pcall(IsResting)
+        if ok and not secret(r) then AR.resting = r and true or false end
+    end
+    return AR.resting == true
+end
+-- The rest this character has had since it was last counted, onto the
+-- deck. Returns the pips given back.
+function AR.RestNow()
+    local a = AR.Bank()
+    local key = AR.me
+    if not a or not key then return 0 end
+    local was, now = a.inn[key], time and time() or 0
+    if not plain(was) then return 0 end
+    a.inn[key] = now
+    if now <= was then return 0 end
+    return AR.Rest(a, now - was)
+end
+-- A look: what was rested until now is counted, then the game is asked
+-- anew. `why`: "login" counts the time away. Returns the pips given back.
+function AR.RestLook(why)
+    local a = AR.Bank()
+    local key = AR.me
+    if not a or not key then return 0 end
+    local got = AR.RestNow()
+    if why == "login" and got > 0 then restNote("came back rested: stamina given back") end
+    local was = AR.resting
+    local on = AR.Resting()
+    if on and not plain(a.inn[key]) then a.inn[key] = time and time() or 0 end
+    if not on then a.inn[key] = nil end
+    if was ~= nil and on ~= (was == true) then restNote(on and "resting began" or "resting ended") end
+    return got
+end
+-- You are leaving: counted up to now by the last answer, and nothing asked.
+function AR.RestLeave()
+    AR.RestNow()
+    restNote(AR.resting == true and "left while resting" or "left while not resting")
 end
 
 -- FINDING CARDS. A kill counted by the bestiary is one chance; so is
@@ -675,11 +962,30 @@ function AR.GroupCard(roll)
     if #list == 0 then return nil end
     return list[1 + floor(roll() * #list)]
 end
-function AR.Tell(card)
+-- The colour of a tier: the game's own for that quality where it can be
+-- read (not for the lowest, whose is plain white), else ours.
+function AR.TierColor(q)
+    local c = q > 1 and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+    if type(c) == "table" and plain(c.r) and plain(c.g) and plain(c.b) then return { c.r, c.g, c.b } end
+    return AR.TIERS[q].color
+end
+function AR.Tell(card, lucky)
     if not card then return end
-    ns:Print("A card! " .. (card.n or "Someone") .. " joins your deck. (/men arena)")
-    AR.Sound("find")
+    local q, tier = AR.TierOf(card)
+    local c = AR.TierColor(q)
+    local word = string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, q >= 4 and tier.word:upper() or tier.word)
+    ns:Print("A card! " .. (card.n or "Someone") .. " (" .. word .. ") joins your deck." .. (lucky and " A lucky find." or "") .. " (/men arena)")
+    AR.Sound(q >= 4 and "great" or "find")
     if AR.Found then pcall(AR.Found, card) end
+end
+-- The tier of a find, never under `least`. With luck left it is rolled
+-- twice and the better kept, and one lucky find is spent. Returns the
+-- tier, and whether luck was spent.
+function AR.FindTier(a, roll, least)
+    local q = AR.TierRoll(roll, least)
+    if a.luck <= 0 then return q, false end
+    a.luck = a.luck - 1
+    return max(q, AR.TierRoll(roll, least)), true
 end
 function AR.KillRoll(id, roll)
     local a = AR.Bank()
@@ -688,10 +994,12 @@ function AR.KillRoll(id, roll)
     local f = AR.Fighter(id, 1)
     if not f then return nil end
     a.rolls = a.rolls + 1
-    if roll() >= (AR.RANK[f.rank or ""] and AR.DROP.rare or AR.DROP.kill) then return nil end
+    local how = AR.FIND[f.rank or ""]
+    if roll() >= (how and how.chance or AR.DROP.kill) then return nil end
     local pal = AR.GroupCard(roll)
-    local card = AR.Add(a, pal and { pc = pal } or { id = id })
-    AR.Tell(card)
+    local q, lucky = AR.FindTier(a, roll, how and how.floor or 1)
+    local card = AR.Add(a, pal and { pc = pal, q = q } or { id = id, q = q })
+    AR.Tell(card, lucky)
     return card
 end
 function AR.TalkRoll(id, roll)
@@ -707,8 +1015,9 @@ function AR.TalkRoll(id, roll)
     if not f then return nil end
     a.rolls = a.rolls + 1
     if roll() >= AR.DROP.talk then return nil end
-    local card = AR.Add(a, { id = id, l = f.lvl })
-    AR.Tell(card)
+    local q, lucky = AR.FindTier(a, roll, 1)
+    local card = AR.Add(a, { id = id, l = f.lvl, q = q })
+    AR.Tell(card, lucky)
     return card
 end
 
@@ -721,7 +1030,7 @@ function AR.Words(e, all)
     elseif e.k == "miss" then return A .. " misses " .. D .. "."
     elseif e.k == "skip" then return A .. " is stunned and loses its turn."
     elseif e.k == "tick" then return D .. " suffers " .. e.dmg .. " more."
-    elseif e.k == "down" then return D .. (e.t == #all and " is beaten!" or " falls, and is gone for good.")
+    elseif e.k == "down" then return D .. (e.t == #all and " is beaten!" or " falls, spent.")
     elseif e.k == "stun" then return D .. " is stunned!"
     elseif e.k == "venom" then return D .. " is poisoned."
     elseif e.k == "bane" then return D .. " is hurt and keeps hurting."
@@ -766,13 +1075,62 @@ function AR.Quote(id)
         end
     end
 end
--- The deck as it is listed: the living in the order they were found, then
--- the fallen.
+-- The deck as it is listed: in the order the cards were found (a spent
+-- card keeps its place: it is back after a rest).
 function AR.DeckList(a)
     local out = {}
-    for _, card in ipairs(a.deck) do if not card.dead then out[#out + 1] = card end end
-    for _, card in ipairs(a.deck) do if card.dead then out[#out + 1] = card end end
+    for _, card in ipairs(a.deck) do out[#out + 1] = card end
     return out
+end
+-- How long, in words, for a tooltip: "5 min", "40 s".
+function AR.Span(secs)
+    if secs >= 90 then return floor(secs / 60 + 0.5) .. " min" end
+    return max(1, floor(secs + 0.5)) .. " s"
+end
+-- THE GAME'S OWN ACHIEVEMENTS, for the earned cards to come. READ in the
+-- game's source (Blizzard_LegacySystem; its "challenges" are achievements:
+-- GetCategoryList, GetCategoryNumAchievements, GetAchievementInfo, and the
+-- events ACHIEVEMENT_EARNED and CRITERIA_UPDATE). The player: the Legacy
+-- panel opens only once a first legacy point is earned; whether the calls
+-- answer before that is NOT KNOWN. `/men arena legacy` asks and writes what
+-- they say to MinimalUIDB.arenalegacy (the gate's own number, the
+-- categories with how many each holds and how many are done, and the ones
+-- whose name or description speaks of exploring). Returns a line to print.
+function AR.LegacyLook()
+    local out = {}
+    local function say(s) out[#out + 1] = s end
+    if MinimalUIDB then MinimalUIDB.arenalegacy = out end
+    local okR, renown = pcall(function() return C_MajorFactions.GetCurrentRenownLevel(Constants.LegacyConsts.LEGACY_REWARD_TRACK_FACTION_ID) end)
+    say("the panel's gate (legacy renown, over nothing = open): " .. (okR and tostring(renown) or "can't be asked"))
+    if type(GetCategoryList) ~= "function" then
+        say("no GetCategoryList in this game")
+        return "The game's achievement calls are not there. (On record.)"
+    end
+    local okC, cats = pcall(GetCategoryList)
+    if not okC or type(cats) ~= "table" then
+        say("GetCategoryList gave no list: " .. tostring(cats))
+        return "The game gave no list of categories. (On record.)"
+    end
+    local all, done, explore = 0, 0, 0
+    for _, cat in ipairs(cats) do
+        local okI, title, parent = pcall(GetCategoryInfo, cat)
+        local okN, total, completed = pcall(GetCategoryNumAchievements, cat)
+        total, completed = okN and plain(total) and total or 0, okN and plain(completed) and completed or 0
+        all, done = all + total, done + completed
+        if #out < 140 then say("category " .. tostring(cat) .. " " .. (okI and str(title) and title or "?") .. (okI and plain(parent) and parent > 0 and (" (under " .. parent .. ")") or "") .. ": " .. total .. ", done " .. completed) end
+        for i = 1, min(total, 400) do
+            local okA, id, name, _, complete, _, _, _, desc = pcall(GetAchievementInfo, cat, i)
+            if okA and str(name) then
+                local words = (name .. " " .. (str(desc) and desc or "")):lower()
+                if words:find("explor", 1, true) or words:find("discover", 1, true) then
+                    explore = explore + 1
+                    if #out < 220 then say("  exploring: " .. name .. " [" .. tostring(id) .. "]" .. (complete and " (done)" or "") .. (str(desc) and (": " .. desc) or "")) end
+                end
+            end
+        end
+    end
+    say("in all: " .. #cats .. " categories, " .. all .. " achievements, " .. done .. " done, " .. explore .. " that speak of exploring")
+    return "The game's achievements: " .. #cats .. " categories, " .. all .. " in all, " .. done .. " done, " .. explore .. " about exploring. (On record after a /reload.)"
 end
 -- Where on the ladder the boss stands: the one chosen last, else the first
 -- not yet beaten, else the first.
@@ -833,6 +1191,9 @@ AR.SND = {
     time   = { "ALARM_CLOCK_WARNING_3", 12889, "READY_CHECK", 8960 },
     level  = { "UI_GARRISON_COMMAND_TABLE_FOLLOWER_LEVEL_UP", 46893, "UI_AUTO_QUEST_COMPLETE", 23404, "IG_QUEST_LIST_COMPLETE", 878 },
     find   = { "UI_EPICLOOT_TOAST", 31578, "UI_BNET_TOAST", 18019, "LOOT_WINDOW_COIN_SOUND", 120 },
+    -- (a find of one of the two highest tiers; a card folded or offered)
+    great  = { "UI_LEGENDARY_LOOT_TOAST", 63971, "UI_EPICLOOT_TOAST", 31578, "UI_BNET_TOAST", 18019 },
+    fold   = { "UI_REFORGING_REFORGE", 23291, "IG_ABILITY_ICON_DROP", 838 },
     seat   = { "IG_ABILITY_ICON_DROP", 838 },
     unseat = { "IG_ABILITY_CLOSE", 835 },
     no     = { "IG_QUEST_CANCEL", 879 },
@@ -948,7 +1309,8 @@ AR.KIND = {
     Giant = { 0.62, 0.60, 0.52 }, Mechanical = { 0.66, 0.72, 0.78 }, Critter = { 0.60, 0.72, 0.50 },
 }
 local NO_KIND = { 0.52, 0.52, 0.58 }
-AR.RANK_WORD = { elite = "Elite", rareelite = "Rare elite", rare = "Rare", worldboss = "Boss" }
+-- (a rare creature is "Rare spawn" on a card: "Rare" alone is a tier now)
+AR.RANK_WORD = { elite = "Elite", rareelite = "Rare elite", rare = "Rare spawn", worldboss = "Boss" }
 AR.STEP, AR.STEP_MIN, AR.SHOW, AR.ANIM_ATTACK, AR.ANIM_DEATH = 0.42, 0.2, 14, 16, 1
 -- A long fight is shown faster: AR.SHOW seconds in all, a step never
 -- quicker than AR.STEP_MIN nor slower than AR.STEP.
@@ -992,6 +1354,53 @@ end
 local function risk(p)
     local col = p < 0.10 and GREEN or (p < 0.35 and GOLD or RED)
     return hex(col) .. "falls " .. floor(p * 100 + 0.5) .. " in 100|r"
+end
+-- Stamina as pips: `n` of them lit, the rest dim; nothing shown for nil (a
+-- boss). (`p.on` is for the test: a texture does not say its colour.)
+local PIP_ON, PIP_OFF = { 0.95, 0.76, 0.34, 1 }, { 0.32, 0.32, 0.36, 0.9 }
+local function makePips(parent, size, step, point, x, y)
+    local list = {}
+    for n = 1, AR.STAMINA do
+        local p = parent:CreateTexture(nil, "OVERLAY")
+        p:SetTexture(MEDIA .. "circle.tga")
+        p:SetSize(size, size)
+        p:SetPoint(point, parent, point, x + (n - 1) * step, y)
+        p:Hide()
+        list[n] = p
+    end
+    return list
+end
+local function setPips(list, n)
+    for i, p in ipairs(list) do
+        local on = n ~= nil and i <= n
+        local col = on and PIP_ON or PIP_OFF
+        p.on = on
+        p:SetVertexColor(col[1], col[2], col[3], col[4])
+        p:SetShown(n ~= nil)
+    end
+end
+AR.REST_LOOK = 5
+-- What can be done with a card there is another of, as the lines of a
+-- menu: { key, label }. "atk:<u>" / "hp:<u>" / "xp:<u>" fold it into card
+-- <u>; "luck" offers it. Nothing for a card there is one of.
+function AR.FoldChoices(a, card)
+    local out = {}
+    for _, o in ipairs(AR.Copies(a, card)) do
+        local _, tier = AR.TierOf(o)
+        local pa, ph = AR.Points(o)
+        local who = "Fold into the " .. tier.word .. " one, level " .. (plain(o.lv) and o.lv or 1)
+        if pa + ph < AR.POINTS then
+            out[#out + 1] = { key = "atk:" .. o.u, label = who .. ": a point of attack" }
+            out[#out + 1] = { key = "hp:" .. o.u, label = who .. ": a point of health" }
+        else
+            out[#out + 1] = { key = "xp:" .. o.u, label = who .. ": xp only (its points are full)" }
+        end
+    end
+    if #out > 0 then
+        local luck = (select(2, AR.TierOf(card))).luck
+        out[#out + 1] = { key = "luck", label = "Offer for luck: " .. luck .. " lucky finds" }
+    end
+    return out
 end
 
 -- The creature's picture: asked for when the card is shown, and twice more
@@ -1123,6 +1532,9 @@ local function makeCard(i)
         c.floats[n] = fs
     end
     c.over = over
+    -- stamina: pips on the picture's corner, over the figure (a card of
+    -- the deck only)
+    c.pips = makePips(over, 9, 12, "TOPLEFT", 6, -6)
     -- under the card: its level and xp and its risk; in a fight, its fate
     c.under = text(win, 10, true, T.textDim)
     if i > AR.PARTY then
@@ -1166,12 +1578,24 @@ function AR.CardTip(c)
         local wins = a and f.id and a.beaten[f.id]
         if wins then GameTooltip:AddLine("Beaten " .. wins .. (wins == 1 and " time." or " times."), GREEN[1], GREEN[2], GREEN[3]) end
     elseif card then
-        if card.dead then
-            GameTooltip:AddLine("Fallen" .. (card.by and (" to " .. card.by) or "") .. ". Gone for good.", RED[1], RED[2], RED[3], true)
-        end
+        local q, tier = AR.TierOf(card)
+        local tc = AR.TierColor(q)
+        GameTooltip:AddLine(tier.word, tc[1], tc[2], tc[3])
         local lv = f.clv or 1
-        GameTooltip:AddDoubleLine("Card level", lv >= AR.LEVEL_MAX and (lv .. "  (the highest)") or (lv .. "  (" .. (card.xp or 0) .. " of " .. AR.Need(lv) .. " xp)"), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+        GameTooltip:AddDoubleLine("Card level", lv >= tier.cap and (lv .. "  (the highest for " .. tier.word .. ")") or (lv .. "  (" .. (card.xp or 0) .. " of " .. AR.Need(lv) .. " xp)"), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
         if card.w then GameTooltip:AddDoubleLine("Bosses beaten", tostring(card.w), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94) end
+        local pips = AR.Pips(card)
+        GameTooltip:AddDoubleLine("Stamina", pips .. " of " .. AR.STAMINA, 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+        if pips <= 0 then
+            GameTooltip:AddLine("Spent. It can't fight until it has rested.", RED[1], RED[2], RED[3], true)
+        end
+        if pips < AR.STAMINA then
+            GameTooltip:AddLine("Stamina comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", 0.6, 0.6, 0.65, true)
+        end
+        local pa, ph = AR.Points(card)
+        if pa + ph > 0 then
+            GameTooltip:AddDoubleLine("Folded in", (pa > 0 and (pa .. " attack") or "") .. (pa > 0 and ph > 0 and ", " or "") .. (ph > 0 and (ph .. " health") or "") .. "  (" .. (pa + ph) .. " of " .. AR.POINTS .. ")", 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+        end
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddDoubleLine("Attack", tostring(f.atk), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
@@ -1189,9 +1613,11 @@ function AR.CardTip(c)
             GameTooltip:AddLine(AR.ABIL[d].word, GOLD[1], GOLD[2], GOLD[3])
             GameTooltip:AddLine(AR.ABIL[d].long, 0.86, 0.89, 0.94, true)
         end
-        if c.tile and card and not card.dead then
+        if c.tile and card then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(c.seated and "Click to take it out of the party." or "Click to seat it in the party.", 0.6, 0.6, 0.65)
+            if c.seated then GameTooltip:AddLine("Click to take it out of the party.", 0.6, 0.6, 0.65)
+            elseif AR.Pips(card) > 0 then GameTooltip:AddLine("Click to seat it in the party.", 0.6, 0.6, 0.65) end
+            if c.dup then GameTooltip:AddLine("You have another of these. Right-click to fold this one into it, or to offer it for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
         elseif not c.tile then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("Click to set its rules.", 0.6, 0.6, 0.65)
@@ -1233,9 +1659,16 @@ local function fillCard(c, f)
     c:SetAlpha(1)
     c.dx, c.dy, c.downAt = 0, 0, nil
     local col = AR.ColorOf(f)
-    c.col, c.foil = col, (f.boss or AR.RANK[f.rank or ""] ~= nil) and true or false
-    c.edge(col[1], col[2], col[3], 1)
-    c.plateEdge(col[1], col[2], col[3], 1)
+    -- (a card of the deck is rimmed in its TIER's colour, its kind's colour
+    -- staying in the banner and behind the figure; the two highest tiers
+    -- shimmer, the highest faster. The boss keeps its kind's colour.)
+    local q = not f.boss and f.q or nil
+    local rim = q and AR.TierColor(q) or col
+    c.col, c.rim, c.q = col, rim, q
+    c.foil = (f.boss or (q or 0) >= 4) and true or false
+    c.foilK = q == #AR.TIERS and 4.4 or 2.2
+    c.edge(rim[1], rim[2], rim[3], 1)
+    c.plateEdge(rim[1], rim[2], rim[3], 1)
     c.banner(col[1] * 0.42, col[2] * 0.42, col[3] * 0.42, 1)
     c.artFill(col[1] * 0.16 + 0.03, col[2] * 0.16 + 0.03, col[3] * 0.16 + 0.03, 1)
     c.spot:SetVertexColor(col[1], col[2], col[3], 0.28)
@@ -1265,9 +1698,12 @@ local function fillCard(c, f)
     c.rules:SetText(table.concat(lines, "\n"))
     if c.info then c.info:SetText(table.concat(lines, "\n")) end
     c.quote:SetText(quote and #lines <= 2 and ("\"" .. quote .. "\"") or "")
-    c.num:SetText(f.num and string.format("#%03d", f.num) or (f.rung and ("Rung " .. f.rung) or ""))
+    -- (the foot: a boss's number in your set; a card's tier, in its colour)
+    if q then c.num:SetText(hex(rim) .. AR.TIERS[q].word .. "|r")
+    else c.num:SetText(f.num and string.format("#%03d", f.num) or (f.rung and ("Rung " .. f.rung) or "")) end
     c.stats:SetText(f.atk .. " / " .. f.hp)
     setHealth(c, f.hp)
+    setPips(c.pips, not f.boss and f.card and AR.Pips(f.card) or nil)
     for _, fs in ipairs(c.floats) do fs:Hide() end
     if c.who ~= who then
         c.who = who
@@ -1309,7 +1745,9 @@ local function makeTile(i)
     local col, row = (i - 1) % PER, floor((i - 1) / PER)
     b:SetPoint("TOPLEFT", win, "TOPLEFT", RIGHT_X + col * (TW + TGAP), -(LOW_Y + 18 + row * (TH + TGAP)))
     b.edge = ns.RoundedRect(b, -8, 0, 7, 0.3, 0.3, 0.34, 1)
-    ns.RoundedRect(b, -7, 1.5, 6, 0.085, 0.085, 0.095, 1)
+    b.fill = ns.RoundedRect(b, -7, 1.5, 6, 0.085, 0.085, 0.095, 1)
+    -- (stamina: three small pips at the tile's right, between its two lines)
+    b.pips = makePips(b, 5, 7, "RIGHT", -6 - (AR.STAMINA - 1) * 7, 0)
     b.name = text(b, 9, true)
     b.name:SetPoint("TOPLEFT", 6, -6)
     b.name:SetPoint("TOPRIGHT", -6, -6)
@@ -1320,7 +1758,13 @@ local function makeTile(i)
     b.mark = text(b, 8, true, T.accent)
     b.mark:SetPoint("BOTTOMRIGHT", -6, 6)
     b.tile = true
-    b:SetScript("OnClick", function(self) if self.card then AR:Toggle(self.card) end end)
+    -- (the left button seats; the right one opens what can be done with a
+    -- card there is another of)
+    if b.RegisterForClicks then pcall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
+    b:SetScript("OnClick", function(self, button)
+        if not self.card then return end
+        if button == "RightButton" then AR:TileMenu(self) else AR:Toggle(self.card) end
+    end)
     b:SetScript("OnEnter", function(self) AR.CardTip(self) end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
@@ -1408,7 +1852,7 @@ end
 local function underWords(i)
     local card, f = S.cards[i], S.party[i]
     local lv = f.clv or 1
-    local words = lv >= AR.LEVEL_MAX and ("Level " .. lv) or ("Level " .. lv .. " · " .. (card.xp or 0) .. "/" .. AR.Need(lv))
+    local words = lv >= AR.CapOf(card) and ("Level " .. lv) or ("Level " .. lv .. " · " .. (card.xp or 0) .. "/" .. AR.Need(lv))
     if S.cast then words = words .. " · " .. risk(S.cast.fall[i] or 0) end
     return words
 end
@@ -1452,7 +1896,10 @@ function AR:Refresh()
         if not S.boss then
             win.line:SetText("")
         elseif #S.party == 0 then
-            win.line:SetText("Seat up to three cards from your deck. A card that falls in a fight is gone for good.")
+            local fit = 0
+            for _, card in ipairs(a.deck) do if AR.Pips(card) > 0 then fit = fit + 1 end end
+            win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are spent. Their stamina comes back while you rest at an inn or in a city."
+                or "Seat up to three cards from your deck. A fight costs each a pip of stamina; a card that falls is spent until you have rested.")
         else
             win.line:SetText(string.format("Your party beats %s in %d of 100 trial fights. A win is worth %d xp to each card left standing.",
                 S.boss.name, floor(S.cast.win * 100 + 0.5), AR.XpFor(S.cast.win)))
@@ -1475,6 +1922,7 @@ function AR:Refresh()
     S.page = max(1, min(pages, S.page or 1))
     local seated = {}
     for _, u in ipairs(a.party) do seated[u] = true end
+    local short = 0
     for n, b in ipairs(tiles) do
         local card = list[(S.page - 1) * PER * ROWS + n]
         b.card = card
@@ -1482,45 +1930,58 @@ function AR:Refresh()
         if card then
             local f = AR.OfCard(card, AR.scale or 1)
             b.f, b.seated = f, seated[card.u] and true or false
-            local col = f and AR.ColorOf(f) or NO_KIND
+            b.dup = #AR.Copies(a, card) > 0
+            -- (a tile is rimmed in its card's tier, and a tier above the
+            -- lowest names the card in its colour; a seated one is lighter
+            -- inside and says so; a spent one is dim)
+            local q = AR.TierOf(card)
+            local tc = AR.TierColor(q)
+            local pips = AR.Pips(card)
             b.name:SetText(card.n or (f and f.name) or "?")
+            local nc = q > 1 and tc or T.text
+            b.name:SetTextColor(nc[1], nc[2], nc[3])
             b.sub:SetText(f and ("Lv " .. (f.clv or 1) .. "  " .. f.atk .. "/" .. f.hp) or "unknown")
-            b:SetAlpha(card.dead and 0.4 or 1)
-            if card.dead then
-                b.edge(0.3, 0.3, 0.34, 1)
-                b.mark:SetText("Fallen")
-                b.mark:SetTextColor(RED[1], RED[2], RED[3])
-            elseif b.seated then
-                b.edge(T.accent[1], T.accent[2], T.accent[3], 1)
+            b:SetAlpha(pips <= 0 and 0.5 or 1)
+            b.edge(tc[1], tc[2], tc[3], 1)
+            setPips(b.pips, pips)
+            if b.seated then
+                b.fill(0.15, 0.16, 0.19, 1)
                 b.mark:SetText("Seated")
                 b.mark:SetTextColor(T.accent[1], T.accent[2], T.accent[3])
             else
-                b.edge(col[1] * 0.7, col[2] * 0.7, col[3] * 0.7, 1)
-                b.mark:SetText("")
+                b.fill(0.085, 0.085, 0.095, 1)
+                b.mark:SetText(pips <= 0 and "Spent" or "")
+                b.mark:SetTextColor(RED[1], RED[2], RED[3])
             end
         else
-            b.f = nil
+            b.f, b.dup = nil, nil
         end
     end
-    local living = 0
-    for _, card in ipairs(a.deck) do if not card.dead then living = living + 1 end end
-    win.deckLabel:SetText("YOUR DECK  " .. hex(T.text) .. living .. "|r" .. (a.fallen > 0 and ("   " .. a.fallen .. " fallen") or ""))
+    for _, card in ipairs(a.deck) do if AR.Pips(card) < AR.STAMINA then short = short + 1 end end
+    -- (the player's own words for how stamina comes back, while some card
+    -- is short of it; green while you are resting)
+    win.deckLabel:SetText("YOUR DECK  " .. hex(T.text) .. #a.deck .. "|r"
+        .. (short > 0 and ("   " .. (AR.resting == true and (hex(GREEN) .. "resting|r") or "rest to recover")) or ""))
     win.prev:SetShown(pages > 1)
     win.next:SetShown(pages > 1)
     win.pageText:SetText(pages > 1 and (S.page .. " / " .. pages) or "")
-    win.finds:SetText("Cards are rare finds from kills, talks and groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found.")
+    win.finds:SetText("Cards are found on kills, talks and in groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found."
+        .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or ""))
     win.shell:SetSubtitle(a.fights == 0 and "Build a party from your deck and take on a boss."
         or (a.won .. " of " .. a.fights .. (a.fights == 1 and " fight won · " or " fights won · ") .. count(a.beaten) .. " of " .. #(AR.ladder or {}) .. " bosses beaten"))
     -- the rules of the seat picked
     local card, f = picked()
     win.rulesLabel:SetText(card and ("RULES  " .. hex(T.text) .. f.name .. "|r") or "RULES")
-    win.rulesHint:SetText(card and "The first rule that fits is used each turn. Else it strikes."
+    local slots = card and AR.SlotsOf(card) or 0
+    win.rulesHint:SetText(card and ("The first rule that fits is used each turn. Else it strikes." .. (slots < AR.SLOTS and " A higher tier has more rules." or ""))
         or (ready and #(S.party or {}) > 0 and "Click a card of your party to set what it does, and when." or ""))
-    for _, row in ipairs(rows) do
-        row.num:SetShown(card ~= nil)
-        row.when:SetShown(card ~= nil)
-        row.act:SetShown(card ~= nil)
-        if card then
+    for i, row in ipairs(rows) do
+        -- (as many rows as the card's tier has rules)
+        local shown = card ~= nil and i <= slots
+        row.num:SetShown(shown)
+        row.when:SetShown(shown)
+        row.act:SetShown(shown)
+        if shown then
             if row.when.Refresh then row.when:Refresh() end
             if row.act.Refresh then row.act:Refresh() end
         end
@@ -1539,15 +2000,56 @@ end
 -- A card of the deck clicked: into the party or out of it.
 function AR:Toggle(card)
     local a = AR.Bank()
-    if not a or S.state ~= "ready" or not card or card.dead then return end
-    local how = AR.Seat(a, card.u)
+    if not a or S.state ~= "ready" or not card then return end
+    local how, why = AR.Seat(a, card.u)
     S.sel = nil
     self:Refresh()
     AR.Sound(how == "in" and "seat" or (how == "out" and "unseat" or "no"))
     if not how and win then
-        win.line:SetText("The party is full. Click a seated card in your deck to take it out first.")
+        win.line:SetText(why == "spent" and ((card.n or "That card") .. " is spent. Its stamina comes back while you rest at an inn or in a city.")
+            or "The party is full. Click a seated card in your deck to take it out first.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
+end
+-- A tile of the deck right-clicked: what can be done with a card there is
+-- another of, as a menu (the addon's one menu).
+function AR:TileMenu(b)
+    local a = AR.Bank()
+    local card = b and b.card
+    if not a or not win or S.state ~= "ready" or not card then return end
+    local opts = AR.FoldChoices(a, card)
+    if #opts == 0 or type(ns.OpenMenu) ~= "function" then
+        win.line:SetText("Only a card you have two of can be folded into the other, or offered for luck.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        AR.Sound("no")
+        return
+    end
+    ns.OpenMenu(b, opts, nil, function(key) AR:Folding(card, key) end, 250, true)
+end
+-- A line of that menu picked: the card is given up, and it is said what
+-- for.
+function AR:Folding(card, key)
+    local a = AR.Bank()
+    if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
+    local name = card.n or "The card"
+    local words, sound
+    if key == "luck" then
+        if not AR.Offer(a, card.u) then return end
+        words = name .. " is offered up. Your next " .. a.luck .. (a.luck == 1 and " find rolls" or " finds roll") .. " for a tier twice and keep the better."
+        sound = "fold"
+    else
+        local stat, u = tostring(key):match("^(%a+):(%d+)$")
+        local into, rose, got, xp = AR.Fold(a, card.u, tonumber(u), stat == "hp" and "hp" or "atk")
+        if not into then return end
+        words = name .. " is folded in: " .. (got > 0 and (got .. (got == 1 and " point" or " points") .. " and ") or "") .. xp .. " xp"
+            .. (rose > 0 and (". It rose " .. rose .. (rose == 1 and " level." or " levels.")) or ".")
+        sound = rose > 0 and "level" or "fold"
+    end
+    S.sel = nil
+    self:Refresh()
+    win.line:SetText(words)
+    win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+    AR.Sound(sound)
 end
 -- A card on the table clicked: its rules are shown (again: put away).
 function AR:Pick(i)
@@ -1571,7 +2073,7 @@ function AR:Fight()
     local a = AR.Bank()
     if S.state ~= "ready" or not (a and S.boss and S.party and #S.party > 0) then return end
     S.result = AR.Battle(S.party, S.boss, AR.Rng(AR.Seed()), true)
-    S.xp, S.rose = AR.Settle(a, S.cards, S.boss, S.result, S.cast and S.cast.win or 0.5)
+    S.xp, S.rose, S.spent = AR.Settle(a, S.cards, S.boss, S.result, S.cast and S.cast.win or 0.5)
     S.state, S.at, S.clock, S.sel = "fight", 1, 0, nil
     S.step = AR.StepTime(#S.result.events)
     S.all = {}
@@ -1643,9 +2145,12 @@ end
 function AR:Finish()
     local res = S.result
     S.state = "over"
-    local lost = {}
+    local lost, tired = {}, {}
     for i, f in ipairs(S.party) do
         local c = cards[i]
+        -- (what the fight cost is on the card now)
+        setPips(c.pips, S.cards[i] and AR.Pips(S.cards[i]) or nil)
+        if not res.fell[i] and S.spent and S.spent[i] then tired[#tired + 1] = f.name end
         if res.fell[i] then
             lost[#lost + 1] = f.name
         elseif res.left[i] then
@@ -1659,7 +2164,8 @@ function AR:Finish()
             c.under:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
         end
     end
-    local gone = #lost > 0 and (" Lost for good: " .. table.concat(lost, ", ") .. ".") or ""
+    local gone = (#lost > 0 and (" Fallen and spent: " .. table.concat(lost, ", ") .. ".") or "")
+        .. (#tired > 0 and (" Out of stamina: " .. table.concat(tired, ", ") .. ".") or "")
     if res.out == "win" then
         win.line:SetText(S.boss.name .. " is beaten! " .. S.xp .. " xp to each card left standing." .. gone)
         win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
@@ -1706,6 +2212,18 @@ end
 function AR.Tick(_, dt)
     if not win then return end
     S.now = (S.now or 0) + dt
+    -- (stamina coming back while the window is up: looked at every few
+    -- seconds, and the table drawn again when a pip is back or your
+    -- resting began or ended)
+    S.restClock = (S.restClock or 0) + dt
+    if S.restClock >= AR.REST_LOOK then
+        S.restClock = 0
+        if S.state == "ready" then
+            local was = AR.resting
+            local ok, got = pcall(AR.RestLook)
+            if (ok and got > 0) or was ~= AR.resting then AR:Refresh() end
+        end
+    end
     if S.state == "fight" then
         S.clock = S.clock + dt
         if S.clock >= (S.step or AR.STEP) then
@@ -1739,9 +2257,9 @@ function AR.Tick(_, dt)
                     end
                 end
             end
-            if c.foil and c.col then
-                local k = 0.5 + 0.5 * math.sin(S.now * 2.2 + i * 1.3)
-                c.edge(c.col[1] + (1 - c.col[1]) * k * 0.75, c.col[2] + (0.9 - c.col[2]) * k * 0.75, c.col[3] + (0.6 - c.col[3]) * k * 0.75, 1)
+            if c.foil and c.rim then
+                local k = 0.5 + 0.5 * math.sin(S.now * (c.foilK or 2.2) + i * 1.3)
+                c.edge(c.rim[1] + (1 - c.rim[1]) * k * 0.75, c.rim[2] + (0.9 - c.rim[2]) * k * 0.75, c.rim[3] + (0.6 - c.rim[3]) * k * 0.75, 1)
             end
         end
     end
@@ -1870,6 +2388,7 @@ local function build()
     end)
     win:SetScript("OnShow", function()
         pcall(fit)
+        pcall(AR.RestLook)
         AR:Refresh()
     end)
     win:SetScript("OnHide", function()
@@ -1904,6 +2423,12 @@ local function command(rest)
         if AR.db.sounds then AR.Sound("start") end
         return
     end
+    -- (unlisted: what the game's own achievements say, for the cards to be
+    -- earned; see AR.LegacyLook)
+    if rest == "legacy" then
+        local ok, line = pcall(AR.LegacyLook)
+        return ns:Print(ok and line or ("The game's achievements could not be read: " .. tostring(line)))
+    end
     AR:Open()
 end
 
@@ -1918,6 +2443,28 @@ function AR:OnInit(db)
     self.db = db
     ns.commands = ns.commands or {}
     ns.commands.arena = command
+    -- REST: this character's name in the saved file, an ear on its resting,
+    -- and the rest it had while away.
+    AR.me = "?"
+    if ns.CharKey then
+        local ok, key = pcall(ns.CharKey, ns)
+        if ok and str(key) then AR.me = key end
+    end
+    local okE, ears = pcall(CreateFrame, "Frame")
+    if okE and ears then
+        AR.Ears = ears
+        for _, e in ipairs({ "PLAYER_UPDATE_RESTING", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT" }) do pcall(ears.RegisterEvent, ears, e) end
+        ears:SetScript("OnEvent", function(_, e)
+            if e == "PLAYER_LOGOUT" then
+                pcall(AR.RestLeave)
+                return
+            end
+            local was = AR.resting
+            local ok, got = pcall(AR.RestLook)
+            if win and win:IsShown() and S.state == "ready" and ((ok and got > 0) or was ~= AR.resting) then AR:Refresh() end
+        end)
+    end
+    pcall(AR.RestLook, "login")
     local B = ns.Bestiary
     if not B then return end
     -- (something learned changes who stands where on the ladder and what a

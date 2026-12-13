@@ -12,7 +12,11 @@ shelf ...") and is not repeated here. Newest decisions first.
 - NOTHING of 0.1.913 to 0.1.917 has been seen in game (deck, finds, the window's layout,
   the scaled cards, the window on a low screen, the sounds). The first look is a first
   look: measure a screenshot before calling a layout seen.
-- A rework of the game's rules is being whiteboarded (below). Nothing of it is built.
+- The rework's first three parts are BUILT (0.1.929, below): stamina and rest in place of
+  death, five tiers with new find rates, duplicates folded in or offered for luck. Suits
+  and feats are not. All of it UNSEEN IN GAME.
+- For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
+  in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
 ## This machine's own switch (0.1.927; Core.lua `ns.Shelve`, `ns.OpenShelf`, `ns.FeatureCommand`, `ns.featureOwn`)
 
@@ -45,6 +49,110 @@ Asked for at the handover; the player: "per-machine switch is fine".
   the shelf" says the flag has "no command and no setting"; since 0.1.927 there is the
   unlisted command and the saved switch, and a new shelved feature's load-time code goes
   through `ns.Shelve`.
+
+## The rework, built so far (0.1.929; tag `stage/before-arena-rework`)
+
+The player's answers of 2026-12-13 to the six questions: (1) a tier is the copy's, the
+source sets the least: "yes this sounds good"; (2) "let's have duplicates mergeable with a
+1point increase to any stat on the card, or anything that doesn't end up overpowered-ing a
+card. i suppose xp might help in that regard, but we'll refine/adapt as needed. it just
+occurred to me that maybe duplicates can be spent also on 'chance modifiers' to improve
+drop odds"; (3) "rest to recover"; (4) "sure let's start with three, but i'd like to hear
+more about your thoughts on five"; (5) "do we have a web source for classic storylines you
+could pull ideas from for zone signatures?"; (6) achievements exist, behind a "Legacy"
+panel gated on level 25, 150 in a profession and so on: "i have to earn 1 legacy point
+before the panel is available to me, so i'm not sure if the achievement data is actually
+available until then".
+
+Every number below is Claude's, to be tuned in play.
+
+### Stamina and rest (`AR.STAMINA`, `AR.REST`, `AR.Pips`, `AR.Tire`, `AR.Rest`, `AR.RestLeft`; `AR.Resting`, `AR.RestNow`, `AR.RestLook`, `AR.RestLeave`, `AR.Ears`, `AR.me`)
+
+- A card has three pips (`card.st`, nothing on file = full). A fight costs every card in
+  it one; a card brought to nothing loses all. No pips: unseated, can't be seated, dim and
+  marked "Spent" in its own place in the deck. `AR.Settle` returns xp, rose, spent.
+- Pips come back ONLY while you rest (the game's own resting: an inn or a city): 300 s of
+  rest a pip (`card.sr` = seconds toward the next), each card for itself, logged in or
+  out. `a.inn[character]` is the time that character's rest is counted up to and is there
+  only while it rests, so a character that logs out at an inn has rested when it comes
+  back; another character's rest is its own. That key is the character's name: saved
+  file only, never in a test, a note or a commit.
+- READ in the game's source, not tried: `IsResting()` and `PLAYER_UPDATE_RESTING`. At a
+  real logout the character is already gone when `PLAYER_LOGOUT` comes (Alts.lua,
+  0.1.812), so the game is asked only while `UnitHealthMax("player") > 0` and the logout
+  goes by the last answer. With the window up it is looked at every `AR.REST_LOOK` 5 s.
+- `MinimalUIDB.arenarest` counts in words: "resting began", "resting ended", "left while
+  resting", "left while not resting", "came back rested: stamina given back", "the game
+  has no way to ask whether you rest". READ IT FIRST.
+- NOT KNOWN: that `IsResting` answers as read; that the logout order is as Alts.lua
+  found; whether a crash (no logout, the saved file not written) gives too much or too
+  little rest (it gives rest from the last saved time: generous).
+- A deck of before: cards marked `dead` come back rested, once (`a.rev = 2`, `a.raised`).
+
+### Five tiers (`AR.TIERS`, `AR.TierOf`, `AR.CapOf`, `AR.SlotsOf`, `AR.TierRoll`, `AR.TierColor`, `AR.FIND`, `AR.FindTier`)
+
+- `card.q` 1 to 5 (nothing on file = Common): Common, Uncommon, Rare, Epic, Legendary,
+  in the game's own item-quality colours where `ITEM_QUALITY_COLORS` can be read (Common
+  is our grey: the game's is plain white).
+- A tier gives: health and attack x1 / 1.15 / 1.35 / 1.6 / 2; highest card level 10 / 12
+  / 15 / 18 / 20; rules 2 / 3 / 3 / 4 / 4 (`AR.SLOTS` is 4 now; the window has four rule
+  rows and shows a card's own). CHANGED for decks of before: a Common card reads only its
+  first two rules (it had three).
+- Finds: a kill 1 in 25 (was 60), a talk 1 in 20 (was 40); of a find 60 / 27 / 10 / 2.7 /
+  0.3 in 100. Roll order: the find, the group's rolls, then the tier (twice with luck).
+- The least a find can be, DIFFERENT from what the whiteboard told the player: an elite
+  Uncommon at the PLAIN rate; a rare creature or rare elite Rare, 1 in 6; a confirmed
+  boss Epic, 1 in 3. (Every dungeon creature is an elite: Rare-or-better at a raised rate
+  would have flooded the deck with Rares.)
+- On screen: the card's rim and its tile's rim in the tier's colour, the tier's word at
+  the card's foot (the boss keeps "#003"), a tile above Common named in its colour, Epic
+  and Legendary shimmer (Legendary twice as fast). A find says its tier (capitals from
+  Epic) and has a sound of its own from Epic (`AR.SND.great`). "Rare" as a creature's rank
+  reads "Rare spawn" on a card now.
+- NOT built: a trait of its own from Rare up; the sixth, unlisted tier.
+
+### Duplicates (`AR.Same`, `AR.Copies`, `AR.Fold`, `AR.Offer`, `AR.Points`, `AR.Pointed`, `AR.XpOf`, `AR.FoldChoices`, `AR:TileMenu`, `AR:Folding`)
+
+- Two cards are of one kind when they are the same creature, or the same player (name
+  and class). Right-click a tile there is another of: the addon's one menu
+  (`ns.OpenMenu`) offers, per other copy, "a point of attack" / "a point of health" (or
+  "xp only" when its points are full), and "Offer for luck". Only while no fight shows.
+- A fold: the card kept gets one point where asked (`card.pa` / `card.ph`), the points
+  the other had (attack first) as far as there is room, and xp: all the other was ever
+  given plus `AR.FOLD_XP` 15 for each tier of it. A point is +1 of the number or a
+  twentieth of it, whichever is more (`AR.Pointed`); `AR.POINTS` 10 a card at most, so a
+  card is at most half again as strong by folding. The player's "1point" was read so
+  because a card's health runs to hundreds: +1 there would be nothing.
+- Luck ("chance modifiers"): a duplicate offered gives 2 / 4 / 8 / 16 / 32 lucky finds
+  by its tier (`a.luck`); a lucky find rolls its tier twice and keeps the better, says "A
+  lucky find." and spends one. It does not make finds more frequent (Claude's pick: more
+  cards would make more duplicates would make more luck). The window's foot counts them.
+- Counters: `a.folded`, `a.offered`.
+
+### The game's achievements (`AR.LegacyLook`, `/men arena legacy`, unlisted)
+
+- READ in the game's source: the "Legacy" panel is `Blizzard_LegacySystem` (load on
+  demand, this game type), and its challenges ARE the game's achievements
+  (`GetCategoryList`, `GetCategoryInfo`, `GetCategoryNumAchievements`,
+  `GetAchievementInfo`, `GetAchievementNumCriteria`, `GetAchievementCriteriaInfo`,
+  `ACHIEVEMENT_EARNED`, `CRITERIA_UPDATE`). The only gate found in its Lua is on OPENING
+  the window (`C_MajorFactions.GetCurrentRenownLevel(2802) <= 0` returns). So the calls
+  probably answer before the gate. CORRECTS the whiteboard below, which said the
+  achievement window is not loaded here: `Blizzard_AchievementUI.toc` loads a file for
+  this game type.
+- NOT KNOWN until run in game: `/men arena legacy`, then `/reload`; it writes
+  `MinimalUIDB.arenalegacy` (the gate's number, every category with how many and how
+  many done, every achievement about exploring or discovering) and says the totals.
+
+### Tests
+
+`dist/tests/arena_deck.py` section 16 (295 checks in all): stamina, rest second by
+second, resting begun, ended, left, come back to (another character's, a clock gone
+backwards, a game with no `IsResting`), tiers and the roll, floors, finds, folding, luck,
+a deck of before, then the window (pips, rims, rule rows, the menu from a tile, rest with
+the window up) and the probe against three stand-in games. Put-backs: `mut929.py` in the
+scratchpad (178 bugs put back one at a time, each caught, 8 by a crash of the test; two more
+left out as doubled safeguards, named in that file).
 
 ## The rework: what the player has decided (2026-12-12)
 
@@ -152,12 +260,21 @@ a find matter.
 
 ## Open questions for the player
 
-1. Is a tier the copy's (any creature in any tier), with the source setting the least?
-2. Duplicates: three fold into the next tier, or xp?
-3. Recovery: stamina pips (by time and inn rest, or by kills), or "back at 1 health"?
-4. Suits: the triangle first? And is a call made by the player in a fight wanted at all?
-5. A zone's signature: by rule from the book, a list of the player's picks, or both?
-6. Does this game have its own achievements for the player (its window is not loaded)?
+Answered 2026-12-13 (see "The rework, built so far"): 1, 2, 3, and 4 as "three first".
+
+1. After a first play: are three pips and five minutes of rest a pip right? Is a point
+   (+1 or a twentieth, ten a card) too much or too little? Should luck also raise how
+   OFTEN a card is found?
+2. Five suits: wanted after the triangle has been played? (Claude's view: the triangle
+   first; five only if three feels solved.) Is a call made by the player in a fight
+   wanted at all?
+3. A zone's signature: by rule from the player's own book with the player's picks laid
+   over it (proposed). Web pages on the classic game's zones can give IDEAS only: this
+   game is not classic.
+4. What `/men arena legacy` says, to decide whether earned cards hang on the game's own
+   achievements or on feats measured by the addon.
 
 Still open from before the shelf: what a beaten boss should give; which whens and
 abilities are missing.
+
+Next to build, in order: suits (the triangle), then feats and signature cards.

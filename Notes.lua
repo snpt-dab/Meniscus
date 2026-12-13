@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [929] = {
+        "Arena: cards no longer die. Each card has three pips of stamina; a fight costs one, and a card that falls is spent. Stamina comes back while you rest at an inn or in a city, logged in or out: a pip for every five minutes. Cards that had fallen for good are back.",
+        "Arena: a find now has one of five tiers: Common, Uncommon, Rare, Epic, Legendary. A higher tier is stronger, can rise further and holds more rules (two for a Common card, up to four). Cards are found more often than before (about one kill in 25), and the two highest tiers are very rare. Elites, rare creatures and bosses give a better tier at least.",
+        "Arena: right-click a card in your deck that you have two of to fold it into the other (a point of attack or health, and its xp), or to offer it for luck: your next finds roll their tier twice and keep the better.",
+    },
     [928] = {
         "Bestiary: Fixed the search finding nothing for a drop's name until that creature's loot list had been opened. The first search after logging in can fill in over a second or two.",
         "\"Can be crafted by\" on an item's tooltip now names only characters of your own faction.",
@@ -777,7 +782,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)
