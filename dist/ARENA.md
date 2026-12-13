@@ -131,7 +131,57 @@ achievements"): "Build it".
   the scratchpad, each caught (14 by a crash of the test); one left out as a doubled
   safeguard (a record with no name is refused by `AR.Fighter` too).
 
+## The deck is a list (0.1.938; `AR.DeckList(a, how, k)`, `AR.SORTS`, `AR.DeckThumb`, `AR.RowPaint`, `AR:Scroll`, `makeTile`, `win.deck`, `win.sort`, `win.deckThumb`; tag `stage/before-deck-list`)
+
+The player on 0.1.936 (the tiles): "i'm not a fan of the 'bench' concept as-is, i think a
+list of cards is better once this gets to be a larger roster. also, 'Seated' is weird,
+let's use a checkbox or a styled border instead."
+
+- The twelve tiles and their pages are GONE. `win.deck` (362 by 167, under "YOUR DECK",
+  the tiles' place; the window is no wider) holds eight rows, 20 high, 1 apart
+  (`AR.Layout.listRows`, `rowH`, `rowGap`, `listH`). `AR.Tiles` is still the name of the
+  rows (the test, `AR:TileMenu`). The wheel over the list moves it three rows a notch
+  (`S.top`, held between the ends at every fill); a thin thumb at the right, only when
+  there are more cards than rows.
+- A row, left to right: the BOX (12 px, ticked for a card of the party: a new emblem,
+  `Media/micro_check.tga`, in the accent; LOOKED AT on a sheet at 12 and 14 px), the suit
+  with its arrow against the boss on the table, the name (in the tier's colour above
+  Common; ends at 196), the gold mark of an earned card (a column of its own at 200),
+  "Lv N" (218), attack " / " health ending in one column, the three pips. Both asked-for
+  signs are there: the box is ticked AND the row is ringed in the accent and lighter
+  (`AR.RowPaint`; lighter still under the mouse). A spent card's row is dim with no pip
+  lit; the word "Spent" is gone with "Seated" (the card's tooltip still says it).
+- A click on a row puts the card in the party or takes it out, the right button opens
+  the menu for a card there is another of: as on the tiles.
+- SORTED by a dropdown at the list's top right (a choice among ways: the addon's rule),
+  kept per profile (`AR.db.deckSort`): "As found" (the default), "Party first" (in their
+  places), "Strongest" (attack times health), "Tier", "Suit" (the ring's order), "Name".
+  Cards alike stay in the order found. A new way puts the list at its top. `a.deck`
+  itself is never reordered. A new way is a line in `AR.SORTS` and a branch in
+  `AR.DeckList`.
+- WORDS: nobody is "seated" on screen any more. The party's heading reads "3 of 3"; "Put
+  up to three cards from your deck in the party."; "An empty place"; "Click to put it in
+  the party." The guide's card says the same. In the code and in these notes "seat" still
+  names a place in the party (`AR.Seat`, `AR.Seats`).
+- NOT built, Claude's thoughts for a larger roster: a search box, a filter by suit or
+  zone, the party's cards pinned at the list's top whatever the order (today: "Party
+  first"). NOT KNOWN: how eight rows read at this size in game; whether the wheel reaches
+  the list with the mouse over a row (rows take clicks and do not listen for the wheel;
+  the professions window's list is built the same way and scrolls).
+- The player on the boss picker, same message: "no, i'll think on how to approach this.
+  i'll probably end up with a request for Zone-based battles (selectable) or random, or
+  scenario, not sure yet." So NO button to a fair boss, and Hogger is left as he is:
+  wait for their word.
+- Tests: `arena_deck.py` 10d, L15 (where the list stands, row under row), 10ae to 10af7
+  (the wheel, the thumb, every way of sorting), 18P to 18T (a row's columns, the tick,
+  ring and hover, the guide). The stand-in's `ns.RoundedRect` now hands back a painter
+  that keeps the last colour it was told. 373 checks; 73 bugs put back with `mutlist.py`
+  in the scratchpad, each caught (three by a crash of the test; "by tier" only after its
+  check was given cards of different tiers). UNSEEN IN GAME.
+
 ## First look in game, 2026-12-13 (0.1.934), and the tile's labels (0.1.936)
+
+(The tiles this speaks of became a list in the version after: the section above.)
 
 - SEEN by the player, with a screenshot: the chat lines came "as you described", Hogger's
   card is there (Epic rim, the gold diamond on its tile), the foot reads "Explorer: 1
@@ -449,6 +499,13 @@ Answered 2026-12-13 (see "The rework, built so far"): 1, 2, 3, and 4 as "three f
    should have a pick of the player's own besides Elwynn Forest = Hogger?
 4. (Answered by the readout: the Explorer feat hangs on the game's own achievements.)
    Which feat next: a zone's rares, a dungeon's bosses, every creature of a zone?
+
+5. (2026-12-13) Which boss a party faces: the player is thinking it over ("Zone-based
+   battles (selectable) or random, or scenario, not sure yet"). Do not build a picker
+   before they say. Measured for that talk: a strong card has about 190 rungs of sure
+   wins before a fair fight on the ladder as it is.
+6. The list: are eight rows enough in sight, are box AND ring both wanted or one of
+   them, which ways of sorting are missing?
 
 Still open from before the shelf: what a beaten boss should give; which whens and
 abilities are missing.

@@ -81,6 +81,8 @@ function M:CreateTexture() return widget("Texture", nil, self) end
 function M:SetAlpha(a) self.alpha = a end
 function M:GetAlpha() return self.alpha end
 function M:SetWidth(w) self.w = w end
+function M:SetHeight(h) self.h = h end
+function M:EnableMouseWheel(on) self.wheel = on end
 function M:GetWidth() return self.w or 100 end
 function M:SetPoint(...) self.point = { ... } end
 function M:SetSize(w, h) self.w, self.h = w, h end
@@ -110,7 +112,7 @@ function ns:NewModule(name) return { name = name } end
 function ns.Feature(name) return ns.FEATURES[name] == true end
 function ns:Print(s) PRINTS[#PRINTS + 1] = s end
 function ns:SetFont() end
-function ns.RoundedRect() return function() end end
+function ns.RoundedRect(f, sub, inset, rad, r, g, b, a) return setmetatable({ c = { r, g, b, a }, sub = sub, inset = inset, rad = rad, of = f }, { __call = function(self, r, g, b, a) self.c = { r, g, b, a } end }) end
 function ns.TipAnchor() end
 function ns.ClassEmblem(token) return "emblem_" .. tostring(token), 1, 1, 1 end
 function ns:CreateShell(win) if SHELL_BROKEN then error("no shell") end return widget("Shell") end
@@ -545,7 +547,7 @@ check('10a opened: the starter cards are given, said, seated and on the table; t
       and all(ev('C[%d].shown' % i) and ev('C[%d].f ~= nil' % i) for i in (1, 2, 3, 4)) and ev('C[4].f.boss') and ev('C[4].badge.text') == 'BOSS' and ev('C[1].badge.text') == 'Lv 1' and any('first 3 cards' in p for p in [ev('PRINTS[%d]' % i) for i in range(1, ev('#PRINTS') + 1)]))
 check('10b the first boss is the bottom of the ladder; its place is said', ev('S.rung') == 1 and ev('C[4].under.text') == 'Boss 1 of 13' and ev('C[4].f.id == AR.ladder[1].id') and ev('C[4].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
 check('10c what to expect is said, and each card\'s risk under it', '100 trial fights' in ev('win.line.text') and 'xp' in ev('win.line.text') and all('falls ' in ev('C[%d].under.text' % i) and 'Level 1' in ev('C[%d].under.text' % i) for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'))
-check('10d the deck as tiles: three, seated', all(ev('TL[%d].shown' % i) and ev('TL[%d].mark.text' % i) == 'Seated' for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == 12)
+check('10d the deck as a list: three rows, each ticked and ringed, the level and the numbers apart', all(ev('TL[%d].shown' % i) and ev('TL[%d].tick.shown' % i) is True and ev('TL[%d].edge.c[4]' % i) > 0.5 for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == ev('AR.Layout.listRows') and ev('AR.Layout.listRows') == 8 and ev('TL[1].tick.file').endswith('micro_check.tga') and ev('win.deckThumb.shown') is False)
 check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('RW[1].when.shown') and ev('win.weaker.shown') and ev('win.stronger.shown') and 'Click a card' in ev('win.rulesHint.text'))
 # 10e2. Two sides (0.1.915: "side by side, with my party being on the left,
 # and the boss mob being on the right"), the party stacked and the sizes
@@ -588,12 +590,15 @@ check('L11 the window holds it all, with the same margin left and right', ev('wi
 check('L12 a side lies under its cards: side, empty seat, card', ev('PS.flevel < AR.Seats[1].flevel') and ev('AR.Seats[1].flevel < C[1].flevel') and ev('BS.flevel < C[4].flevel') and ev('PS.flevel > win:GetFrameLevel()'))
 check('L13 an empty seat stands where its card does and is as large as the card is on the window',
       all(ev('near(X(AR.Seats[%d]), X(C[%d])) and near(Y(AR.Seats[%d]), Y(C[%d])) and near(WD(AR.Seats[%d]), WD(C[%d])) and near(HT(AR.Seats[%d]), HT(C[%d]))' % (i, i, i, i, i, i, i, i)) for i in (1, 2, 3)))
-check('L14 how many are seated is said in the party heading', ev('PS.note.text') == '3 of 3 seated', ev('PS.note.text'))
-ex('xs, ys = {}, {}; nx, ny, tin = 0, 0, true; for i = 1, #TL do local x, y = X(TL[i]), Y(TL[i]); if not xs[x] then xs[x] = true; nx = nx + 1 end; if not ys[y] then ys[y] = true; ny = ny + 1 end; '
-   'if x < X(PS) + PS.w + 8 or x + TL[i].w + 8 > X(win.rulesLabel) or y < Y(BS) + BS.h + 8 + 12 or y + TL[i].h + 4 > Y(win.line) then tin = false end end')
-check('L15 the deck is under the boss and right of the party: four tiles a row, three rows, clear of the rules and over the line of words',
-      ev('nx') == 4 and ev('ny') == 3 and ev('tin') and ev('Y(win.deckLabel) >= Y(BS) + BS.h + 8') and ev('X(win.deckLabel) >= X(PS) + PS.w + 8') and ev('near(X(win.deckLabel), X(TL[1]))') and ev('LY.lowY == Y(win.deckLabel)')
-      and ev('win.next.point[1]') == 'TOPRIGHT' and ev('X(win.next) + 8 <= X(win.rulesLabel)') and ev('X(win.next) >= X(TL[4])'),
+check('L14 how many are seated is said in the party heading', ev('PS.note.text') == '3 of 3', ev('PS.note.text'))
+ex('DK = win.deck; function RX(t) return X(DK) + t.point[4] end function RY(t) return Y(DK) - t.point[5] end')
+ex('xs, ys = {}, {}; nx, ny, tin = 0, 0, true; for i = 1, #TL do local x, y = RX(TL[i]), RY(TL[i]); if not xs[x] then xs[x] = true; nx = nx + 1 end; if not ys[y] then ys[y] = true; ny = ny + 1 end; '
+   'if TL[i].parent ~= DK or x < X(PS) + PS.w + 8 or x + TL[i].w + 8 > X(win.rulesLabel) or y < Y(BS) + BS.h + 8 + 12 or y + TL[i].h + 4 > Y(win.line) then tin = false end end')
+check('L15 the deck is under the boss and right of the party: a list, a row under a row with nothing between two but the gap, clear of the rules and over the line of words; its sorting at its top right',
+      ev('nx') == 1 and ev('ny') == ev('LY.listRows') and ev('tin') and ev('Y(win.deckLabel) >= Y(BS) + BS.h + 8') and ev('X(win.deckLabel) >= X(PS) + PS.w + 8') and ev('near(X(win.deckLabel), RX(TL[1]))') and ev('LY.lowY == Y(win.deckLabel)')
+      and all(ev('near(RY(TL[%d]) - RY(TL[%d]), LY.rowH + LY.rowGap)' % (n + 1, n)) for n in range(1, 8)) and ev('TL[1].h == LY.rowH') and ev('DK.h == LY.listH') and ev('LY.listH == LY.listRows * (LY.rowH + LY.rowGap) - LY.rowGap')
+      and ev('Y(DK) + DK.h + 4 <= Y(win.line)') and ev('TL[1].w + 8 <= DK.w') and ev('DK.w == LY.deckW')
+      and ev('win.sort.point[1]') == 'TOPRIGHT' and ev('win.sort.point[4] + 8 <= X(win.rulesLabel)') and ev('win.sort.point[4] == X(DK) + DK.w') and ev('win.sort.kind') == 'Dropdown' and ev('DK.wheel') is True and ev('near(RX(TL[1]), X(DK))') and ev('near(RY(TL[1]), Y(DK))') and ev('near(Y(DK), Y(win.deckLabel) + 18)'),
       (ev('nx'), ev('ny'), ev('tin')))
 check('L16 the rules stand beside the deck, under the boss, inside the window, over the line of words',
       ev('Y(win.rulesLabel) == Y(win.deckLabel)') and all(ev('X(RW[%d].when) > X(win.rulesLabel)' % i) and ev('Y(RW[%d].when) >= Y(win.rulesLabel) + 14' % i) and ev('Y(RW[%d].when) == Y(RW[%d].act)' % (i, i)) for i in (1, 2, 3))
@@ -613,11 +618,11 @@ ex('asked = C[1].model.asked; AR:Refresh(); AR:Refresh()')
 check('10f a card shown again is not asked for its picture again', ev('C[1].model.asked == asked') and ev('asked') == 1)
 # toggling seats
 ex('TL[2].scripts.OnClick(TL[2])')
-check('10g a click on a seated tile takes it out: two cards, an empty seat', ev('#a.party') == 2 and ev('#S.party') == 2 and not ev('C[3].shown') and ev('C[3].f') is None and ev('TL[2].mark.text') == '' and ev('C[3].under.text') == '')
+check('10g a click on a seated tile takes it out: two cards, an empty seat', ev('#a.party') == 2 and ev('#S.party') == 2 and not ev('C[3].shown') and ev('C[3].f') is None and ev('TL[2].tick.shown') is False and ev('TL[2].edge.c[4]') == 0 and ev('TL[1].tick.shown') is True and ev('C[3].under.text') == '')
 ex('TL[2].scripts.OnClick(TL[2])')
 check('10h and a click on it again seats it, last', ev('#S.party') == 3 and ev('S.cards[3] == TL[2].card') and ev('C[3].shown'))
 ex('extra = AR.Add(a, { id = 13 }); AR:Refresh(); TL[4].scripts.OnClick(TL[4])')
-check('10i a full party takes no fourth, and says so', ev('#a.party') == 3 and ev('TL[4].shown') and ev('TL[4].card == extra') and 'full' in ev('win.line.text') and ev('TL[4].mark.text') == '')
+check('10i a full party takes no fourth, and says so', ev('#a.party') == 3 and ev('TL[4].shown') and ev('TL[4].card == extra') and 'full' in ev('win.line.text') and ev('TL[4].tick.shown') is False)
 # rules
 ex('C[1].scripts.OnClick(C[1])')
 check('10j a click on a card of the party shows its rules: as many rows as its tier has', ev('S.sel') == 1 and ev('RW[1].when.shown') and ev('RW[2].act.shown') and not ev('RW[3].when.shown') and not ev('RW[4].act.shown') and ev('#RW') == 4 and ev('RW[1].when.opts.get()') == 'always' and ev('RW[1].act.opts.get()') == 'none' and ev('C[1].name.text') in ev('win.rulesLabel.text'))
@@ -647,10 +652,10 @@ check('10u Continue: back to the deck, the table as before, the boss marked beat
 # a fight lost: the fallen leave the deck's living
 ex('AR:Rung(500); odds = S.cast.win; win.go.onClick(); win.go.onClick()')
 check('10v against the top of the ladder the forecast is hopeless, and Skip shows the whole fight at once', ev('odds') == 0 and ev('S.state') == 'over' and ev('S.result.out') == 'loss' and all(ev('C[%d].under.text' % i) == 'FALLEN' and ev('C[%d].alpha' % i) < 1 for i in (1, 2, 3)) and 'Fallen and spent' in ev('win.line.text') and 'for good' not in ev('win.line.text'))
-check('10w the fallen are spent: unseated, counted, dim and marked in their own places, and the deck says how stamina comes back', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('AR.Pips(S.cards[%d])' % i) == 0 and ev('S.cards[%d].dead' % i) is None for i in (1, 2, 3)) and ev('#a.deck') == 4 and ev('TL[4].card == extra') and ev('TL[2].mark.text') == 'Spent' and ev('TL[2].alpha') < 1 and ev('TL[4].alpha') == 1 and ev('TL[4].mark.text') == '' and 'rest to recover' in ev('win.deckLabel.text'), ev('win.deckLabel.text'))
+check('10w the fallen are spent: unseated, counted, dim and marked in their own places, and the deck says how stamina comes back', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('AR.Pips(S.cards[%d])' % i) == 0 and ev('S.cards[%d].dead' % i) is None for i in (1, 2, 3)) and ev('#a.deck') == 4 and ev('TL[4].card == extra') and ev('TL[2].tick.shown') is False and ev('TL[2].alpha') < 1 and not any(ev('TL[2].pips[%d].on' % n) for n in (1, 2, 3)) and ev('TL[4].alpha') == 1 and ev('TL[4].tick.shown') is False and 'rest to recover' in ev('win.deckLabel.text'), ev('win.deckLabel.text'))
 ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2])')
 check('10x and can\'t be seated until it has rested, which is said; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'is spent' in ev('win.line.text') and 'rest' in ev('win.line.text') and ev('C[4].shown'), ev('win.line.text'))
-check('L22 nobody seated: the heading says so, the empty seats stand in the party side with nothing written beside them, VS stays, nothing is foretold', ev('win.partySide.note.text') == '0 of 3 seated' and all(ev('AR.Seats[%d].shown' % i) and ev('C[%d].info.text' % i) == '' and ev('C[%d].under.text' % i) == '' for i in (1, 2, 3)) and ev('win.vs.shown') and not ev('win.odds.shown') and not ev('win.oddsNote.shown'), ev('win.partySide.note.text'))
+check('L22 nobody seated: the heading says so, the empty seats stand in the party side with nothing written beside them, VS stays, nothing is foretold', ev('win.partySide.note.text') == '0 of 3' and all(ev('AR.Seats[%d].shown' % i) and ev('C[%d].info.text' % i) == '' and ev('C[%d].under.text' % i) == '' for i in (1, 2, 3)) and ev('win.vs.shown') and not ev('win.odds.shown') and not ev('win.oddsNote.shown'), ev('win.partySide.note.text'))
 ex('f0 = a.fights; win.go.onClick()')
 check('10y Fight with an empty party does nothing', ev('S.state') == 'ready' and ev('a.fights == f0'))
 # a player's card on the table; closing mid-fight
@@ -666,9 +671,31 @@ ex('win.go.onClick(); CARDTIP = nil; GameTooltip.lines = nil; C[1].scripts.OnEnt
 check('10ad tooltips: a card\'s tier, level, stamina and what it can do; a boss; a spent tile', 'Common' in ev('l1') and 'Card level' in ev('l1') and 'Stamina' in ev('l1') and 'Mend' in ev('l1') and 'Click to set its rules' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Stamina' not in ev('l4') and 'Spent' in ev('l3') and 'rest at an inn' in ev('l3') and 'Click to seat' not in ev('l3'), ev('l3'))
 # paging
 ex('for i = 1, 14 do AR.Add(a, { id = 11 }) end; AR:Refresh()')
-check('10ae more cards than tiles: pages', ev('win.next.shown') and ev('win.prev.shown') and ev('win.pageText.text') == '1 / 2' and ev('TL[12].shown'))
-ex('win.next.onClick(); p2 = win.pageText.text; shown2 = 0; for _, t in ipairs(TL) do if t.shown then shown2 = shown2 + 1 end end; win.next.onClick(); p3 = win.pageText.text; win.prev.onClick(); win.prev.onClick(); p0 = win.pageText.text')
-check('10af and they stop at the ends', ev('p2') == '2 / 2' and ev('shown2') == ev('#a.deck') - 12 and ev('p3') == '2 / 2' and ev('p0') == '1 / 2')
+ex('ROWS = AR.Layout.listRows; n0 = #a.deck; function seen() local n = 0; for _, t in ipairs(TL) do if t.shown then n = n + 1 end end return n end')
+check('10ae more cards than rows: the list is full, begins at the first card and has a thumb at its top', ev('n0') > ev('ROWS') and ev('seen()') == ev('ROWS') and ev('TL[1].card == a.deck[1]') and ev('win.deckThumb.shown') is True and ev('win.deckThumb.point[5]') == 0
+      and ev('win.deckThumb.h') == max(16, int(ev('AR.Layout.listH') * ev('ROWS') / ev('n0') + 0.5)), (ev('n0'), ev('win.deckThumb.h')))
+ex('DK.scripts.OnMouseWheel(DK, -1); t1 = S.top; c1 = TL[1].card == a.deck[4]; for i = 1, 20 do DK.scripts.OnMouseWheel(DK, -1) end; t2 = S.top; cEnd = TL[ROWS].card == a.deck[n0]; full = seen(); thumbEnd = -win.deckThumb.point[5] + win.deckThumb.h')
+ex('DK.scripts.OnMouseWheel(DK, 1); t3 = S.top; for i = 1, 20 do DK.scripts.OnMouseWheel(DK, 1) end; t0 = S.top; c0 = TL[1].card == a.deck[1]')
+check('10af the wheel moves it three rows a notch, and it stops at the ends: the last card in the last row, the thumb at the foot', ev('t1') == 3 and ev('c1') and ev('t2') == ev('n0') - ev('ROWS') and ev('cEnd') and ev('full') == ev('ROWS') and ev('thumbEnd') == ev('AR.Layout.listH')
+      and ev('t3') == ev('t2') - 3 and ev('t0') == 0 and ev('c0'), (ev('t1'), ev('t2'), ev('t3'), ev('thumbEnd')))
+check('10af2 a thumb only where there is more than is seen; never smaller than can be seen', ev('AR.DeckThumb(8, 0, 8, 167)') is None and ev('AR.DeckThumb(3, 0, 8, 167)') is None and ev('(AR.DeckThumb(9, 0, 8, 167))') == 148
+      and ev('select(2, AR.DeckThumb(9, 1, 8, 167))') == 19 and ev('(AR.DeckThumb(500, 0, 8, 167))') == 16 and ev('select(2, AR.DeckThumb(500, 492, 8, 167))') == 151 and ev('select(2, AR.DeckThumb(500, 246, 8, 167))') == 76)
+# sorted
+ex('SO = win.sort.opts; keys = {}; for _, o in ipairs(SO.options()) do keys[#keys + 1] = o.key end; same = SO.options() == SO.options(); g0 = SO.get()')
+check('10af3 the list is sorted by a dropdown: six ways, as found at first, one kept table', ev('table.concat(keys, " ")') == 'found party strong tier suit name' and ev('same') and ev('g0') == 'found')
+ex('S.top = 3; SO.set("strong"); g1 = SO.get(); top1 = S.top; kept = AR.db.deckSort; ok = true; local last; for i = 1, ROWS do local f = TL[i].f; local v = f.hp * f.atk; if last and v > last then ok = false end; last = v end')
+ex('L = AR.DeckList(a, "strong", AR.scale or 1); whole = #L == #a.deck; first = TL[1].card == L[1]')
+check('10af4 a way picked is kept in the settings, the list is at its top again and in that order: strongest first', ev('g1') == 'strong' and ev('kept') == 'strong' and ev('top1') == 0 and ev('ok') and ev('whole') and ev('first'))
+ex('SO.set("party"); L = AR.DeckList(a, "party"); pf = true; for i, u in ipairs(a.party) do if L[i].u ~= u or TL[i].card.u ~= u or not TL[i].tick.shown then pf = false end end; rest = TL[#a.party + 1].tick.shown')
+check('10af5 party first: its cards in their places at the top, ticked, the rest after', ev('#a.party') > 0 and ev('pf') and ev('rest') is False, ev('#a.party'))
+ex('SO.set("name"); L = AR.DeckList(a, "name"); nm = true; for i = 2, #L do local x, y = L[i - 1], L[i]; local fx, fy = AR.OfCard(x, 1), AR.OfCard(y, 1); if (x.n or fx.name):lower() > (y.n or fy.name):lower() then nm = false end end')
+ex('local hi, mid = a.deck[#a.deck], a.deck[5]; local w1, w2 = hi.q, mid.q; hi.q, mid.q = 4, 2; L = AR.DeckList(a, "tier", 1); tr = L[1] == hi and L[2] == mid and AR.TierOf(hi) == 4; for i = 2, #L do if AR.TierOf(L[i - 1]) < AR.TierOf(L[i]) then tr = false end end; hi.q, mid.q = w1, w2')
+ex('L = AR.DeckList(a, "suit", 1); st = true; local at = {}; for i, k in ipairs(AR.SUITS) do at[k] = i end; for i = 2, #L do if at[AR.OfCard(L[i - 1], 1).suit] > at[AR.OfCard(L[i], 1).suit] then st = false end end')
+ex('L = AR.DeckList(a, "no such way"); fd = true; for i = 1, #L do if L[i] ~= a.deck[i] then fd = false end end; L2 = AR.DeckList(a); for i = 1, #L2 do if L2[i] ~= a.deck[i] then fd = false end end; fresh = AR.DeckList(a) ~= a.deck')
+check('10af6 by name, by tier, by suit in the ring\'s order; a way not known, or none, is the order found; the deck itself is never reordered', ev('nm') and ev('tr') and ev('st') and ev('fd') and ev('fresh'), (ev('nm'), ev('tr'), ev('st'), ev('fd')))
+ex('one = AR.Tiers and a.deck[2]; twins = {}; for i, c in ipairs(a.deck) do if c.id == 11 and not c.q then twins[#twins + 1] = c end end; L = AR.DeckList(a, "strong", 1); tw = {}; for _, c in ipairs(L) do if c.id == 11 and not c.q then tw[#tw + 1] = c end end; stable = #twins > 3; for i = 1, #twins do if twins[i] ~= tw[i] then stable = false end end')
+check('10af7 cards alike in what the list is sorted by stay in the order found', ev('stable'), ev('#twins'))
+ex('SO.set("found"); S.top = 0; AR:Refresh()')
 check('10ag the foot says how rare a find is', 'chances so far' in ev('win.finds.text') and str(ev('a.found')) + ' found' in ev('win.finds.text'))
 ex('before = #a.deck; local old = math.random; math.random = function() return 0 end; KILL(14); math.random = old')
 check('10ah a card found with the window up is in the deck at once', ev('#a.deck') == ev('before') + 1 and str(ev('#a.deck')) in ev('win.deckLabel.text'))
@@ -1074,7 +1101,7 @@ vx('for _, card in ipairs(a.deck) do card.st, card.sr = 0, nil end; a.party = {}
 check('16az every card spent and you not resting: said, and the deck says how stamina comes back', 'Your cards are spent' in ve('lineS') and 'rest to recover' in ve('labS') and not ve('win.go.enabled'), (ve('lineS'), ve('labS')))
 vx('RESTING = true; S.restClock = 0; AR.Tick(nil, 4.9); lab1 = win.deckLabel.text; AR.Tick(nil, 0.2); lab2 = win.deckLabel.text; CLOCK = CLOCK + 300; AR.Tick(nil, 5); pip1 = AR.Pips(a.deck[1])')
 check('16ba with the window up, your resting is noticed within five seconds and stamina comes back as you watch',
-      'resting' not in ve('lab1') and 'resting' in ve('lab2') and ve('pip1') == 1 and sum(lit('TL[1]')) == 1 and ve('TL[1].alpha') == 1 and ve('TL[1].mark.text') == '', (ve('lab1'), ve('lab2'), ve('pip1')))
+      'resting' not in ve('lab1') and 'resting' in ve('lab2') and ve('pip1') == 1 and sum(lit('TL[1]')) == 1 and ve('TL[1].alpha') == 1, (ve('lab1'), ve('lab2'), ve('pip1')))
 vx('later(); TL[1].scripts.OnClick(TL[1]); seated = #a.party')
 check('16bb a card with a pip back can be seated again', ve('seated') == 1 and ve('C[1].shown') and lit('C[1]') == [True, False, False])
 vx('for _, card in ipairs(a.deck) do card.st, card.sr = nil, nil end; AR:Refresh(); labF = win.deckLabel.text')
@@ -1350,11 +1377,11 @@ check('18C a card whose creature the book forgot keeps its name; one gone from t
 # the window
 v = feat(durotar='true')
 ve, vx = v.eval, v.execute
-vx('found = AR.Add(a, { id = 50 }); plain = AR.Add(a, { id = 10 }); ns.commands.arena(); win = MeniscusArena; TL = AR.Tiles; p = said(); iE, iF, iP = nil, nil, nil; for i = 1, 12 do local c = TL[i].card; if c and c.z then iE = i elseif c == found then iF = i elseif c == plain then iP = i end end')
+vx('found = AR.Add(a, { id = 50 }); plain = AR.Add(a, { id = 10 }); ns.commands.arena(); win = MeniscusArena; TL = AR.Tiles; p = said(); iE, iF, iP = nil, nil, nil; for i = 1, #TL do local c = TL[i].card; if c and c.z then iE = i elseif c == found then iF = i elseif c == plain then iP = i end end')
 check('18D opening the window looks: the card is there before a word is clicked, and it is said', ve('iE') is not None and ve('TL[iE].card.id') == 50 and ve('TL[iE].card.z') == 'Elwynn Forest' and 'Elwynn Forest is explored! Hogger' in ve('p') and 'Durotar is explored.' in ve('p'))
 check('18E its tile carries the mark of a feat, in gold, and its name ends short of it; a found card of the same creature and a plain one carry none',
-      ve('TL[iE].earned.shown') is True and ve('TL[iE].earned.file').endswith('micro_achievement.tga') and ve('TL[iE].earned.vcolor[1]') > ve('TL[iE].earned.vcolor[3]') and ve('TL[iE].name.point[2]') == -17
-      and ve('TL[iF].earned.shown') is False and ve('TL[iF].name.point[2]') == -6 and ve('TL[iP].earned.shown') is False)
+      ve('TL[iE].earned.shown') is True and ve('TL[iE].earned.file').endswith('micro_achievement.tga') and ve('TL[iE].earned.vcolor[1]') > ve('TL[iE].earned.vcolor[3]') and ve('TL[iE].earned.point[2]') >= ve('TL[iE].name.point[4]') + 2 and ve('TL[iE].earned.point[2]') + 10 + 4 <= ve('TL[iE].lvl.point[2]')
+      and ve('TL[iF].earned.shown') is False and ve('TL[iP].earned.shown') is False)
 check('18F the tooltip of the earned card says whose signature it is and that it stays; it is told that the other can be folded into it, and the other that it can be folded or offered',
       'The signature card of Elwynn Forest: earned by exploring all of it. It can\'t be given up.' in ve('tip(TL[iE])') and 'Right-click that one to fold it into this.' in ve('tip(TL[iE])') and 'fold this one' not in ve('tip(TL[iE])')
       and 'signature' not in ve('tip(TL[iF])') and 'Right-click to fold this one into it' in ve('tip(TL[iF])') and 'Right-click' not in ve('tip(TL[iP])'), ve('tip(TL[iE])'))
@@ -1380,15 +1407,25 @@ check('18N a new player whose first card is an earned one (explored before ever 
       and 'Your first 3 cards are in the deck' in n9.eval('p') and n9.eval('a.starter') is True, (n9.eval('d1'), n9.eval('d2'), n9.eval('p')))
 n9.execute('a.deck = { a.deck[1], { u = 77, id = 10, lv = 1, xp = 0 } }; a.party = {}; a.starter = nil; AR.ladder = nil; g = AR.Starter(a, AR.Ladder())')
 check('18O with a found card in the deck beside it there are no first three', n9.eval('g') == 0 and n9.eval('#a.deck') == 2)
-# the tile's labels (the player, with a screenshot of 0.1.934: "some of the labels are overlapping"). Measured on it:
-# 4.2 wide a character at that size, "Seated" 31 wide, 6 of margin each side.
-CHAR, SEATED = 4.2, 31
-vx('hogTile = TL[iE]')
-check('18P a tile says its card\'s level beside the suit and attack and health alone on the bottom line', ve('hogTile.lvl.text') == 'Lv 1' and ve('hogTile.sub.text') == '%d/%d' % (ve('hogTile.f.atk'), ve('hogTile.f.hp')) and ve('hogTile.lvl.point[1]') == 'LEFT' and ve('hogTile.lvl.point[2]') >= 6 + 11 + 2 + 7 + 2)
-check('18Q the bottom line has room for the numbers beside "Seated", for this card and for the longest a card can have (nine characters); the level ends short of the stamina pips',
-      CHAR * len(ve('hogTile.sub.text')) + SEATED <= ve('AR.Layout.tileW') - 12 and CHAR * 9 + SEATED <= ve('AR.Layout.tileW') - 12 and ve('hogTile.lvl.point[2]') + CHAR * len('Lv 20') <= ve('AR.Layout.tileW') - 6 - 19 - 2,
-      (ve('hogTile.sub.text'), ve('AR.Layout.tileW')))
-check('18R the window is as wide as its parts: four tiles, the gap, the rules', ve('AR.Layout.deckW') == 4 * ve('AR.Layout.tileW') + 18 and ve('AR.Layout.rulesX') == ve('AR.Layout.rightX') + ve('AR.Layout.deckW') + 16 and ve('AR.Layout.w') >= ve('AR.Layout.rulesX') + 290)
+# a row's columns (the player, with a screenshot of 0.1.934: "some of the labels are overlapping"; then, on 0.1.936: a list,
+# and "'Seated' is weird, let's use a checkbox or a styled border instead"). Measured on the first: 4.2 wide a character at the
+# tile's size 8; the list's numbers are a size up, taken as 5 a character; a name in bold at 10 as 6.
+vx('hogTile = TL[iE]; RW = hogTile.w')
+check('18P a row says its card\'s level in a column of its own and attack and health alone, ending in one column left of the pips', ve('hogTile.lvl.text') == 'Lv 1' and ve('hogTile.sub.text') == '%d / %d' % (ve('hogTile.f.atk'), ve('hogTile.f.hp')) and ve('hogTile.lvl.point[1]') == 'LEFT'
+      and ve('hogTile.sub.point[1]') == 'RIGHT' and ve('hogTile.sub.point[3]') == 'RIGHT')
+check('18Q nothing in a row runs into its neighbour: box, suit and arrow, name, mark, level, numbers (the longest a card can have, eleven characters), pips',
+      ve('hogTile.box.point[2]') + 12 + 4 <= ve('hogTile.suit.icon.point[4]') and ve('hogTile.suit.icon.point[4]') + 11 + 2 + 7 + 4 <= 52 and ve('hogTile.name.point[4]') <= ve('hogTile.earned.point[2]') - 2
+      and ve('hogTile.lvl.point[2]') + 5 * len('Lv 20') + 4 <= ve('RW') + ve('hogTile.sub.point[4]') - 5 * 11 and ve('RW') + ve('hogTile.sub.point[4]') + 4 <= ve('RW') + ve('hogTile.pips[1].point[4]') - 2.5
+      and ve('hogTile.pips[3].point[4]') <= -6 and ve('hogTile.name.point[4]') - 52 >= 6 * 22,
+      (ve('hogTile.suit.icon.point[4]'), ve('hogTile.lvl.point[2]'), ve('hogTile.sub.point[4]'), ve('hogTile.pips[1].point[4]')))
+check('18R the window is as wide as its parts: the list, the gap, the rules; and still under 1060', ve('AR.Layout.rulesX') == ve('AR.Layout.rightX') + ve('AR.Layout.deckW') + 16 and ve('AR.Layout.w') >= ve('AR.Layout.rulesX') + 290 and ve('AR.Layout.w') <= 1060)
+vx('function inParty(u) for _, v in ipairs(a.party) do if v == u then return true end end return false end; hu = hogTile.card.u; if inParty(hu) then AR.Seat(a, hu) end; while #a.party >= AR.PARTY do AR.Seat(a, a.party[1]) end; how = AR.Seat(a, hu); for _, t in ipairs(TL) do t.scripts.OnLeave(t) end; AR:Refresh(); for _, t in ipairs(TL) do if t.card and t.card.u == hu then hogTile = t end end; onT, onE, onF = hogTile.tick.shown, hogTile.edge.c[4], hogTile.fill.c[1]; hogTile.scripts.OnEnter(hogTile); overF = hogTile.fill.c[1]; hogTile.scripts.OnLeave(hogTile); backF = hogTile.fill.c[1]')
+vx('AR:Toggle(hogTile.card); offT, offE, offF = hogTile.tick.shown, hogTile.edge.c[4], hogTile.fill.c[1]')
+check('18S a card of the party has its box ticked in the accent, its row ringed and lighter; out of the party none of the three; the row under the mouse is lighter still and goes back',
+      ve('how') == 'in' and ve('inParty(hu)') is False and ve('onT') is True and ve('onE') > 0.5 and ve('offT') is False and ve('offE') == 0 and ve('onF') > ve('offF') and ve('overF') > ve('onF') and ve('backF') == ve('onF') and ve('hogTile.tick.vcolor[1]') == 0.4 and ve('hogTile.tick.vcolor[3]') == 1 and ve('hogTile.name.color[1]') != 0.9 and ve('TL[iP].name.color[1]') == 0.9 and ve('TL[iP].card == plain')
+      and ve('hogTile.edge.inset') == 0 and ve('hogTile.fill.inset') == 1, (ve('onE'), ve('onF'), ve('offF'), ve('overF')))
+arena_card = guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 1500]
+check('18T the guide speaks of the deck as a list with a box to tick, and of nobody being seated', 'list you can sort and scroll' in arena_card and 'its box is ticked' in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 1500])
 
 print('%d checks, %d failed' % (n[0], len(fails)))

@@ -1393,12 +1393,56 @@ function AR.Quote(id)
         end
     end
 end
--- The deck as it is listed: in the order the cards were found (a spent
--- card keeps its place: it is back after a rest).
-function AR.DeckList(a)
-    local out = {}
-    for _, card in ipairs(a.deck) do out[#out + 1] = card end
+-- The deck as it is listed. `how`: "found" (the order the cards were
+-- found in; also for a word not known), "party" (the party's first, in
+-- their places), "strong" (attack times health, the most first), "tier",
+-- "suit" (in the ring's order), "name". Cards alike in that stay in the
+-- order found. `k`: the book's scale (for strength).
+AR.SORTS = {
+    { key = "found", label = "As found" }, { key = "party", label = "Party first" }, { key = "strong", label = "Strongest" },
+    { key = "tier", label = "Tier" }, { key = "suit", label = "Suit" }, { key = "name", label = "Name" },
+}
+function AR.DeckList(a, how, k)
+    local out, at = {}, {}
+    for i, card in ipairs(a.deck) do out[i], at[card] = card, i end
+    if how == "party" then
+        local seat = {}
+        for i, u in ipairs(a.party) do seat[u] = i end
+        table.sort(out, function(x, y)
+            local sx, sy = seat[x.u] or 99, seat[y.u] or 99
+            if sx ~= sy then return sx < sy end
+            return at[x] < at[y]
+        end)
+    elseif how == "strong" or how == "tier" or how == "suit" or how == "name" then
+        local key = {}
+        for _, card in ipairs(out) do
+            local f = AR.OfCard(card, k or 1)
+            local strength = f and f.hp * f.atk or -1
+            if how == "strong" then key[card] = { -strength }
+            elseif how == "tier" then key[card] = { -(AR.TierOf(card)), -strength }
+            elseif how == "suit" then
+                local n = #AR.SUITS + 1
+                for i, sk in ipairs(AR.SUITS) do if f and f.suit == sk then n = i end end
+                key[card] = { n, -strength }
+            else key[card] = { tostring(card.n or (f and f.name) or "~"):lower() } end
+        end
+        table.sort(out, function(x, y)
+            local kx, ky = key[x], key[y]
+            for i = 1, #kx do
+                if kx[i] ~= ky[i] then return kx[i] < ky[i] end
+            end
+            return at[x] < at[y]
+        end)
+    end
     return out
+end
+-- The list's thumb for `n` cards with the first in sight being number
+-- `top` + 1, in a list `h` high showing `rows`: its height and how far
+-- down it stands; nothing when all are in sight.
+function AR.DeckThumb(n, top, rows, h)
+    if n <= rows then return nil end
+    local th = max(16, floor(h * rows / n + 0.5))
+    return th, floor((h - th) * top / (n - rows) + 0.5)
 end
 -- How long, in words, for a tooltip: "5 min", "40 s".
 function AR.Span(secs)
@@ -1570,7 +1614,7 @@ end
 -- attack over health in the bottom corner. A rare, an elite or the boss is
 -- a FOIL: its border shimmers. The look is our own; no card game's frame is
 -- copied. Three seats on the left, the boss on the right; under them the
--- deck as small tiles, and the rules of the seat picked.
+-- deck as a list, and the rules of the seat picked.
 local MEDIA = "Interface/AddOns/Meniscus/Media/"
 local CW, CH, GAP, SIDE = 186, 286, 10, 20
 -- TWO SIDES (0.1.915; the player: "i'd like this to instead be side by side,
@@ -1589,17 +1633,19 @@ local PW, PH, BW, BH = CW * PK, CH * PK, CW * BK, CH * BK
 local PAD, HEAD, INFO = 12, 28, 170
 local TOP = (ns.SHELL_H or 92) + 16
 local UNDER_H, LINE_H, FOOT_H = 18, 22, 50
--- (a tile's width, 0.1.936. SEEN by the player on a tile 78 wide: "some of
--- the labels are overlapping". MEASURED on that screenshot: "Lv 1 53/1158"
--- was 50 wide (4.2 a character) and "Seated" 31, in 66 of room. So the
--- level went up beside the suit, and the tile is wide enough for the
--- longest numbers a card can have, nine characters, beside "Seated",
--- with the window still under 1060 wide.)
-local TW, TH, TGAP, PER, ROWS = 86, 46, 6, 4, 3
+-- THE DECK IS A LIST (0.1.938). The player, on the tiles of 0.1.936: "i'm
+-- not a fan of the 'bench' concept as-is, i think a list of cards is better
+-- once this gets to be a larger roster. also, 'Seated' is weird, let's use
+-- a checkbox or a styled border instead." So: a row a card, LIST_ROWS in
+-- sight, the wheel moves it, a dropdown sorts it; a card of the party has
+-- its box ticked and its row ringed. (MEASURED on that version's
+-- screenshot: 4.2 wide a character at the tile's size.)
+local DECK_W, RH, RGAP, LIST_ROWS = 362, 20, 1, 8
+local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
 local PARTY_W = PAD + PW + 10 + INFO + PAD
 local PANEL_H = HEAD + PH * AR.PARTY + GAP * (AR.PARTY - 1) + PAD
 local RIGHT_X = SIDE + PARTY_W + 16
-local DECK_W, RULES_W = PER * TW + (PER - 1) * TGAP, 290
+local RULES_W = 290
 local RIGHT_W = DECK_W + 16 + RULES_W
 local BOSS_W = BW + PAD * 2
 local BOSS_X = RIGHT_X + (RIGHT_W - BOSS_W) / 2
@@ -1623,7 +1669,7 @@ function AR.Fit(screenH, h)
     return max(0.5, min(1, (screenH - 24) / h))
 end
 AR.Layout = { w = W, h = H, partyX = SIDE, partyW = PARTY_W, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
-    lowY = LOW_Y, deckW = DECK_W, tileW = TW, rulesX = RULES_X, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt }
+    lowY = LOW_Y, deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, listH = LIST_H, rulesX = RULES_X, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
 local FOLK = { 0.56, 0.72, 0.92 }
@@ -1641,7 +1687,7 @@ AR.STEP, AR.STEP_MIN, AR.SHOW, AR.ANIM_ATTACK, AR.ANIM_DEATH = 0.42, 0.2, 14, 16
 function AR.StepTime(steps) return max(AR.STEP_MIN, min(AR.STEP, AR.SHOW / max(1, steps))) end
 
 local win, cards, seats, tiles, rows = nil, {}, {}, {}, {}
-AR.Cards, AR.Tiles, AR.Rows, AR.Seats = cards, tiles, rows, seats -- (the test)
+AR.Cards, AR.Tiles, AR.Rows, AR.Seats = cards, tiles, rows, seats -- (the test; `tiles`: the rows of the deck's list)
 -- state "ready" | "fight" | "over"; cards (deck records seated), party
 -- (their fighters), boss, cast (the forecast), sig, sel (the seat whose
 -- rules show), page, result, at (the next event), clock, xp, rose
@@ -2008,7 +2054,7 @@ function AR.CardTip(c)
         if c.tile and card then
             GameTooltip:AddLine(" ")
             if c.seated then GameTooltip:AddLine("Click to take it out of the party.", 0.6, 0.6, 0.65)
-            elseif AR.Pips(card) > 0 then GameTooltip:AddLine("Click to seat it in the party.", 0.6, 0.6, 0.65) end
+            elseif AR.Pips(card) > 0 then GameTooltip:AddLine("Click to put it in the party.", 0.6, 0.6, 0.65) end
             if c.dup then GameTooltip:AddLine("You have another of these. Right-click to fold this one into it, or to offer it for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
             if c.dupOf then GameTooltip:AddLine("You have another of these. Right-click that one to fold it into this.", 0.6, 0.6, 0.65, true) end
         elseif not c.tile then
@@ -2160,50 +2206,80 @@ local function cardOf(i)
 end
 
 local function makeTile(i)
-    local b = CreateFrame("Button", nil, win)
-    b:SetSize(TW, TH)
-    local col, row = (i - 1) % PER, floor((i - 1) / PER)
-    b:SetPoint("TOPLEFT", win, "TOPLEFT", RIGHT_X + col * (TW + TGAP), -(LOW_Y + 18 + row * (TH + TGAP)))
-    b.edge = ns.RoundedRect(b, -8, 0, 7, 0.3, 0.3, 0.34, 1)
-    b.fill = ns.RoundedRect(b, -7, 1.5, 6, 0.085, 0.085, 0.095, 1)
-    -- (stamina: three small pips at the tile's right, between its two lines)
-    b.pips = makePips(b, 5, 7, "RIGHT", -6 - (AR.STAMINA - 1) * 7, 0)
-    -- (its suit at the left, on the same line, with the arrow against the
-    -- boss on the table: the deck is where the party is picked)
-    b.suit = makeSuit(b, 11, "LEFT", 6, 0, false, false)
-    b.name = text(b, 9, true)
-    b.name:SetPoint("TOPLEFT", 6, -6)
-    b.name:SetPoint("TOPRIGHT", -6, -6)
+    local b = CreateFrame("Button", nil, win.deck)
+    b:SetSize(DECK_W - 8, RH)
+    b:SetPoint("TOPLEFT", win.deck, "TOPLEFT", 0, -(i - 1) * (RH + RGAP))
+    -- (a ring that shows only on a card of the party, in the accent; the
+    -- row's own fill under it)
+    b.edge = ns.RoundedRect(b, -8, 0, 6, T.accent[1], T.accent[2], T.accent[3], 0)
+    b.fill = ns.RoundedRect(b, -7, 1, 5, 0.085, 0.085, 0.095, 1)
+    -- (the box: ticked for a card of the party)
+    local box = CreateFrame("Frame", nil, b)
+    box:SetSize(12, 12)
+    box:SetPoint("LEFT", 6, 0)
+    b.box = box
+    b.boxEdge = ns.RoundedRect(box, -6, 0, 3, 0.36, 0.36, 0.40, 1)
+    ns.RoundedRect(box, -5, 1, 2, 0.05, 0.05, 0.06, 1)
+    b.tick = box:CreateTexture(nil, "OVERLAY")
+    b.tick:SetSize(10, 10)
+    b.tick:SetPoint("CENTER")
+    b.tick:SetTexture(MEDIA .. "micro_check.tga")
+    b.tick:SetVertexColor(T.accent[1], T.accent[2], T.accent[3], 1)
+    b.tick:Hide()
+    -- (its suit, with the arrow against the boss on the table: the deck is
+    -- where the party is picked)
+    b.suit = makeSuit(b, 11, "LEFT", 26, 0, false, false)
+    b.name = text(b, 10, true)
+    b.name:SetPoint("LEFT", 52, 0)
+    b.name:SetPoint("RIGHT", b, "LEFT", 196, 0)
     b.name:SetJustifyH("LEFT")
     b.name:SetWordWrap(false)
-    -- (the card's level on the middle line, right of the suit and its
-    -- arrow; attack and health alone on the bottom line, left of the word
-    -- for its state)
-    b.lvl = text(b, 8, false, T.textDim)
-    b.lvl:SetPoint("LEFT", 30, 0)
-    b.sub = text(b, 8, false, T.textDim)
-    b.sub:SetPoint("BOTTOMLEFT", 6, 6)
-    b.mark = text(b, 8, true, T.accent)
-    b.mark:SetPoint("BOTTOMRIGHT", -6, 6)
-    -- (an earned card: the addon's emblem for a feat, in gold, at the
-    -- name's right; the name ends short of it)
+    -- (an earned card: the addon's emblem for a feat, in gold, in a column
+    -- of its own after the name)
     b.earned = b:CreateTexture(nil, "OVERLAY")
     b.earned:SetSize(10, 10)
-    b.earned:SetPoint("TOPRIGHT", -5, -6)
+    b.earned:SetPoint("LEFT", 200, 0)
     b.earned:SetTexture(MEDIA .. "micro_achievement.tga")
     b.earned:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
     b.earned:Hide()
+    b.lvl = text(b, 9, false, T.textDim)
+    b.lvl:SetPoint("LEFT", 218, 0)
+    -- (attack and health, ending in one column; then the stamina's pips)
+    b.sub = text(b, 9, false, T.textDim)
+    b.sub:SetPoint("RIGHT", b, "RIGHT", -40, 0)
+    b.sub:SetJustifyH("RIGHT")
+    b.pips = makePips(b, 5, 7, "RIGHT", -8 - (AR.STAMINA - 1) * 7, 0)
     b.tile = true
-    -- (the left button seats; the right one opens what can be done with a
-    -- card there is another of)
+    -- (the left button puts it in the party or takes it out; the right one
+    -- opens what can be done with a card there is another of)
     if b.RegisterForClicks then pcall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
     b:SetScript("OnClick", function(self, button)
         if not self.card then return end
         if button == "RightButton" then AR:TileMenu(self) else AR:Toggle(self.card) end
     end)
-    b:SetScript("OnEnter", function(self) AR.CardTip(self) end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnEnter", function(self)
+        self.over = true
+        AR.RowPaint(self)
+        AR.CardTip(self)
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.over = false
+        AR.RowPaint(self)
+        GameTooltip:Hide()
+    end)
     return b
+end
+-- A row's ground: lighter under the mouse and for a card of the party,
+-- which is also ringed.
+function AR.RowPaint(b)
+    local v = (b.seated and 0.13 or 0.085) + (b.over and 0.035 or 0)
+    b.fill(v, v, v + 0.01, 1)
+    b.edge(T.accent[1], T.accent[2], T.accent[3], b.seated and 0.9 or 0)
+end
+-- The wheel over the list: three rows a notch.
+function AR:Scroll(delta)
+    S.top = (S.top or 0) - (delta or 0) * 3
+    self:Refresh()
 end
 
 -- The seat whose rules the panel shows: its card and fighter, or nothing.
@@ -2335,13 +2411,13 @@ function AR:Refresh()
             local fit = 0
             for _, card in ipairs(a.deck) do if AR.Pips(card) > 0 then fit = fit + 1 end end
             win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are spent. Their stamina comes back while you rest at an inn or in a city."
-                or "Seat up to three cards from your deck. A fight costs each a pip of stamina; a card that falls is spent until you have rested.")
+                or "Put up to three cards from your deck in the party. A fight costs each a pip of stamina; a card that falls is spent until you have rested.")
         else
             win.line:SetText(string.format("Your party beats %s in %d of 100 trial fights. A win is worth %d xp to each card left standing.",
                 S.boss.name, floor(S.cast.win * 100 + 0.5), AR.XpFor(S.cast.win)))
         end
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
-        win.partySide.note:SetText(S.boss and (#S.party .. " of " .. AR.PARTY .. " seated") or "")
+        win.partySide.note:SetText(S.boss and (#S.party .. " of " .. AR.PARTY) or "")
         local odds = S.boss ~= nil and #S.party > 0 and S.cast ~= nil
         win.odds:SetShown(odds)
         win.oddsNote:SetShown(odds)
@@ -2352,15 +2428,14 @@ function AR:Refresh()
     end
     win.empty:SetShown(ready and not S.boss)
     win.vs:SetShown(S.boss ~= nil)
-    -- the deck
-    local list = AR.DeckList(a)
-    local pages = max(1, math.ceil(#list / (PER * ROWS)))
-    S.page = max(1, min(pages, S.page or 1))
+    -- the deck: a list, the wheel moves it
+    local list = AR.DeckList(a, AR.db and AR.db.deckSort or "found", AR.scale or 1)
+    S.top = max(0, min(max(0, #list - LIST_ROWS), floor(S.top or 0)))
     local seated = {}
     for _, u in ipairs(a.party) do seated[u] = true end
     local short = 0
     for n, b in ipairs(tiles) do
-        local card = list[(S.page - 1) * PER * ROWS + n]
+        local card = list[S.top + n]
         b.card = card
         b:SetShown(card ~= nil)
         if card then
@@ -2370,10 +2445,9 @@ function AR:Refresh()
             local won = str(card.z) and true or false
             b.dup, b.dupOf = others > 0 and not won, others > 0 and won
             b.earned:SetShown(won)
-            b.name:SetPoint("TOPRIGHT", won and -17 or -6, -6)
-            -- (a tile is rimmed in its card's tier, and a tier above the
-            -- lowest names the card in its colour; a seated one is lighter
-            -- inside and says so; a spent one is dim)
+            -- (a tier above the lowest names the card in its colour; a card
+            -- of the party has its box ticked and its row ringed; a spent
+            -- one is dim)
             local q = AR.TierOf(card)
             local tc = AR.TierColor(q)
             local pips = AR.Pips(card)
@@ -2381,32 +2455,28 @@ function AR:Refresh()
             local nc = q > 1 and tc or T.text
             b.name:SetTextColor(nc[1], nc[2], nc[3])
             b.lvl:SetText(f and ("Lv " .. (f.clv or 1)) or "")
-            b.sub:SetText(f and (f.atk .. "/" .. f.hp) or "unknown")
+            b.sub:SetText(f and (f.atk .. " / " .. f.hp) or "unknown")
             b:SetAlpha(pips <= 0 and 0.5 or 1)
-            b.edge(tc[1], tc[2], tc[3], 1)
             setPips(b.pips, pips)
             setSuit(b.suit, f and f.suit or nil, suitSign(f))
-            if b.seated then
-                b.fill(0.15, 0.16, 0.19, 1)
-                b.mark:SetText("Seated")
-                b.mark:SetTextColor(T.accent[1], T.accent[2], T.accent[3])
-            else
-                b.fill(0.085, 0.085, 0.095, 1)
-                b.mark:SetText(pips <= 0 and "Spent" or "")
-                b.mark:SetTextColor(RED[1], RED[2], RED[3])
-            end
+            b.tick:SetShown(b.seated)
+            AR.RowPaint(b)
         else
-            b.f, b.dup, b.dupOf = nil, nil, nil
+            b.f, b.dup, b.dupOf, b.seated = nil, nil, nil, nil
         end
     end
+    local th, ty = AR.DeckThumb(#list, S.top, LIST_ROWS, LIST_H)
+    win.deckThumb:SetShown(th ~= nil)
+    if th then
+        win.deckThumb:SetHeight(th)
+        win.deckThumb:SetPoint("TOPRIGHT", win.deck, "TOPRIGHT", -1, -ty)
+    end
+    if win.sort.Refresh then win.sort:Refresh() end
     for _, card in ipairs(a.deck) do if AR.Pips(card) < AR.STAMINA then short = short + 1 end end
     -- (the player's own words for how stamina comes back, while some card
     -- is short of it; green while you are resting)
     win.deckLabel:SetText("YOUR DECK  " .. hex(T.text) .. #a.deck .. "|r"
         .. (short > 0 and ("   " .. (AR.resting == true and (hex(GREEN) .. "resting|r") or "rest to recover")) or ""))
-    win.prev:SetShown(pages > 1)
-    win.next:SetShown(pages > 1)
-    win.pageText:SetText(pages > 1 and (S.page .. " / " .. pages) or "")
     win.finds:SetText("Cards are found on kills, talks and in groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found."
         .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or ""))
     local explorer = AR.FeatLine(a)
@@ -2452,7 +2522,7 @@ function AR:Toggle(card)
     AR.Sound(how == "in" and "seat" or (how == "out" and "unseat" or "no"))
     if not how and win then
         win.line:SetText(why == "spent" and ((card.n or "That card") .. " is spent. Its stamina comes back while you rest at an inn or in a city.")
-            or "The party is full. Click a seated card in your deck to take it out first.")
+            or "The party is full. Click one of its cards in your deck to take it out first.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
 end
@@ -2779,7 +2849,7 @@ local function build()
         ns.RoundedRect(seat, -7, 1.5, 10, 0.07, 0.07, 0.08, 1)
         local words = text(seat, 10, false, T.textDim)
         words:SetPoint("CENTER")
-        words:SetText("An empty seat")
+        words:SetText("An empty place")
         seat:Hide()
         seats[i] = seat
     end
@@ -2794,13 +2864,29 @@ local function build()
     -- the deck
     win.deckLabel = text(win, 10, true, T.textDim)
     win.deckLabel:SetPoint("TOPLEFT", win, "TOPLEFT", RIGHT_X, -LOW_Y)
-    for i = 1, PER * ROWS do tiles[i] = makeTile(i) end
-    win.next = ns.Pill(win, ">", function() S.page = (S.page or 1) + 1; AR:Refresh() end, { h = 16, pad = 12, minW = 0, font = 10 })
-    win.next:SetPoint("TOPRIGHT", win, "TOPLEFT", RIGHT_X + DECK_W, -(LOW_Y - 3))
-    win.prev = ns.Pill(win, "<", function() S.page = (S.page or 1) - 1; AR:Refresh() end, { h = 16, pad = 12, minW = 0, font = 10 })
-    win.prev:SetPoint("RIGHT", win.next, "LEFT", -4, 0)
-    win.pageText = text(win, 9, false, T.textDim)
-    win.pageText:SetPoint("RIGHT", win.prev, "LEFT", -6, 0)
+    win.deck = CreateFrame("Frame", nil, win)
+    win.deck:SetSize(DECK_W, LIST_H)
+    win.deck:SetPoint("TOPLEFT", win, "TOPLEFT", RIGHT_X, -(LOW_Y + 18))
+    win.deck:EnableMouseWheel(true)
+    win.deck:SetScript("OnMouseWheel", function(_, delta) AR:Scroll(delta) end)
+    for i = 1, LIST_ROWS do tiles[i] = makeTile(i) end
+    win.deckThumb = win.deck:CreateTexture(nil, "OVERLAY")
+    win.deckThumb:SetColorTexture(1, 1, 1, 0.22)
+    win.deckThumb:SetWidth(3)
+    win.deckThumb:Hide()
+    -- (how the list is sorted: a choice among ways, so a dropdown; kept in
+    -- the settings)
+    win.sort = ns.Dropdown(win, {
+        options = function() return AR.SORTS end,
+        get = function() return AR.db and AR.db.deckSort or "found" end,
+        set = function(key)
+            if AR.db then AR.db.deckSort = key end
+            S.top = 0
+            AR:Refresh()
+        end,
+        h = 16, font = 9, minW = 96, menuW = 120,
+    })
+    win.sort:SetPoint("TOPRIGHT", win, "TOPLEFT", RIGHT_X + DECK_W, -(LOW_Y - 3))
     -- the rules of the seat picked
     win.rulesLabel = text(win, 10, true, T.textDim)
     win.rulesLabel:SetPoint("TOPLEFT", win, "TOPLEFT", RULES_X, -LOW_Y)
