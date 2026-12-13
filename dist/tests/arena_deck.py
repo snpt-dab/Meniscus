@@ -545,7 +545,7 @@ check('10a opened: the starter cards are given, said, seated and on the table; t
       and all(ev('C[%d].shown' % i) and ev('C[%d].f ~= nil' % i) for i in (1, 2, 3, 4)) and ev('C[4].f.boss') and ev('C[4].badge.text') == 'BOSS' and ev('C[1].badge.text') == 'Lv 1' and any('first 3 cards' in p for p in [ev('PRINTS[%d]' % i) for i in range(1, ev('#PRINTS') + 1)]))
 check('10b the first boss is the bottom of the ladder; its place is said', ev('S.rung') == 1 and ev('C[4].under.text') == 'Boss 1 of 13' and ev('C[4].f.id == AR.ladder[1].id') and ev('C[4].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
 check('10c what to expect is said, and each card\'s risk under it', '100 trial fights' in ev('win.line.text') and 'xp' in ev('win.line.text') and all('falls ' in ev('C[%d].under.text' % i) and 'Level 1' in ev('C[%d].under.text' % i) for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'))
-check('10d the deck as tiles: three, seated', all(ev('TL[%d].shown' % i) and ev('TL[%d].mark.text' % i) == 'Seated' for i in (1, 2, 3)) and not ev('TL[4].shown') and 'Lv 1' in ev('TL[1].sub.text') and ev('#TL') == 12)
+check('10d the deck as tiles: three, seated', all(ev('TL[%d].shown' % i) and ev('TL[%d].mark.text' % i) == 'Seated' for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == 12)
 check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('RW[1].when.shown') and ev('win.weaker.shown') and ev('win.stronger.shown') and 'Click a card' in ev('win.rulesHint.text'))
 # 10e2. Two sides (0.1.915: "side by side, with my party being on the left,
 # and the boss mob being on the right"), the party stacked and the sizes
@@ -1380,6 +1380,15 @@ check('18N a new player whose first card is an earned one (explored before ever 
       and 'Your first 3 cards are in the deck' in n9.eval('p') and n9.eval('a.starter') is True, (n9.eval('d1'), n9.eval('d2'), n9.eval('p')))
 n9.execute('a.deck = { a.deck[1], { u = 77, id = 10, lv = 1, xp = 0 } }; a.party = {}; a.starter = nil; AR.ladder = nil; g = AR.Starter(a, AR.Ladder())')
 check('18O with a found card in the deck beside it there are no first three', n9.eval('g') == 0 and n9.eval('#a.deck') == 2)
+# the tile's labels (the player, with a screenshot of 0.1.934: "some of the labels are overlapping"). Measured on it:
+# 4.2 wide a character at that size, "Seated" 31 wide, 6 of margin each side.
+CHAR, SEATED = 4.2, 31
+vx('hogTile = TL[iE]')
+check('18P a tile says its card\'s level beside the suit and attack and health alone on the bottom line', ve('hogTile.lvl.text') == 'Lv 1' and ve('hogTile.sub.text') == '%d/%d' % (ve('hogTile.f.atk'), ve('hogTile.f.hp')) and ve('hogTile.lvl.point[1]') == 'LEFT' and ve('hogTile.lvl.point[2]') >= 6 + 11 + 2 + 7 + 2)
+check('18Q the bottom line has room for the numbers beside "Seated", for this card and for the longest a card can have (nine characters); the level ends short of the stamina pips',
+      CHAR * len(ve('hogTile.sub.text')) + SEATED <= ve('AR.Layout.tileW') - 12 and CHAR * 9 + SEATED <= ve('AR.Layout.tileW') - 12 and ve('hogTile.lvl.point[2]') + CHAR * len('Lv 20') <= ve('AR.Layout.tileW') - 6 - 19 - 2,
+      (ve('hogTile.sub.text'), ve('AR.Layout.tileW')))
+check('18R the window is as wide as its parts: four tiles, the gap, the rules', ve('AR.Layout.deckW') == 4 * ve('AR.Layout.tileW') + 18 and ve('AR.Layout.rulesX') == ve('AR.Layout.rightX') + ve('AR.Layout.deckW') + 16 and ve('AR.Layout.w') >= ve('AR.Layout.rulesX') + 290)
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 1500])
 
 print('%d checks, %d failed' % (n[0], len(fails)))

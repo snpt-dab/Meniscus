@@ -131,6 +131,36 @@ achievements"): "Build it".
   the scratchpad, each caught (14 by a crash of the test); one left out as a doubled
   safeguard (a record with no name is refused by `AR.Fighter` too).
 
+## First look in game, 2026-12-13 (0.1.934), and the tile's labels (0.1.936)
+
+- SEEN by the player, with a screenshot: the chat lines came "as you described", Hogger's
+  card is there (Epic rim, the gold diamond on its tile), the foot reads "Explorer: 1
+  card · 1 owed", suits and arrows are drawn on cards and tiles. Not yet said: how any
+  of it reads to them.
+- "some of the labels are overlapping": on a tile (78 wide) "Lv 1 53/1158" ran into
+  "Seated". MEASURED on the screenshot: 4.2 a character at that size, "Seated" 31, 66 of
+  room. Now the tile is 86 wide (the window 1058, under the test's 1060), the card's
+  level is on the middle line right of the suit (`b.lvl`), and attack/health alone on
+  the bottom line. Nine characters of numbers fit beside "Seated". Tests 18P to 18R; 7
+  bugs put back with `muttile.py` in the scratchpad, each caught.
+- "i'm looking at the HP of the cards though, and hogger's is inordinately higher than
+  the others. is that going to work?" MEASURED with the real rules on a copy of the
+  player's deck and book (120 trial fights a rung; the ladder has 268 rungs, rung 100 is
+  a level 11 creature, rung 200 level 13, the last level 60):
+  - the three starters (level 1 creatures, 5/42 each) win 9 in 10 only up to rung 5 and
+    1 in 10 from rung 14;
+  - Hogger alone (Epic, a level 11 elite: 53/1158) wins 9 in 10 up to rung 189, half at
+    rung 221; with two starters beside him 9 in 10 up to rung 221;
+  - for scale, COMMON cards of creatures of the player's own level: a level 20 plain one
+    38/555, level 25 46/771, a level 22 elite 62/2198 (more than Hogger).
+  So Hogger is in line with what a kill at the player's level gives; the starters are
+  what is out of line (the three weakest creatures of the book), and the player has
+  found no card yet (0 in 45 chances). What does NOT work: with the boss picked as "the
+  first not yet beaten", a strong card has about 190 rungs of sure wins at 4 xp before a
+  fair fight; and one strong card carries a party. Put to the player: a pill that jumps
+  to a fair boss for the party seated. Levers if they want Hogger weaker instead: the
+  earned tier (`AR.FEAT_TIER`), an elite's health (`AR.RANK.elite.hp` 2.4).
+
 ## Suits (0.1.930; `AR.SUITS`, `AR.SUIT`, `AR.EDGE`, `AR.SuitOf`, `AR.Stands`, `AR.Edge`, `AR.Bane`, `AR.SuitWords`, `AR.EdgeWords`; the window's `makeSuit`, `setSuit`, `suitSign`)
 
 The player: "build the 3 suits now please".

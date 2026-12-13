@@ -1589,7 +1589,13 @@ local PW, PH, BW, BH = CW * PK, CH * PK, CW * BK, CH * BK
 local PAD, HEAD, INFO = 12, 28, 170
 local TOP = (ns.SHELL_H or 92) + 16
 local UNDER_H, LINE_H, FOOT_H = 18, 22, 50
-local TW, TH, TGAP, PER, ROWS = 78, 46, 6, 4, 3
+-- (a tile's width, 0.1.936. SEEN by the player on a tile 78 wide: "some of
+-- the labels are overlapping". MEASURED on that screenshot: "Lv 1 53/1158"
+-- was 50 wide (4.2 a character) and "Seated" 31, in 66 of room. So the
+-- level went up beside the suit, and the tile is wide enough for the
+-- longest numbers a card can have, nine characters, beside "Seated",
+-- with the window still under 1060 wide.)
+local TW, TH, TGAP, PER, ROWS = 86, 46, 6, 4, 3
 local PARTY_W = PAD + PW + 10 + INFO + PAD
 local PANEL_H = HEAD + PH * AR.PARTY + GAP * (AR.PARTY - 1) + PAD
 local RIGHT_X = SIDE + PARTY_W + 16
@@ -1617,7 +1623,7 @@ function AR.Fit(screenH, h)
     return max(0.5, min(1, (screenH - 24) / h))
 end
 AR.Layout = { w = W, h = H, partyX = SIDE, partyW = PARTY_W, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
-    lowY = LOW_Y, deckW = DECK_W, rulesX = RULES_X, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt }
+    lowY = LOW_Y, deckW = DECK_W, tileW = TW, rulesX = RULES_X, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
 local FOLK = { 0.56, 0.72, 0.92 }
@@ -2170,6 +2176,11 @@ local function makeTile(i)
     b.name:SetPoint("TOPRIGHT", -6, -6)
     b.name:SetJustifyH("LEFT")
     b.name:SetWordWrap(false)
+    -- (the card's level on the middle line, right of the suit and its
+    -- arrow; attack and health alone on the bottom line, left of the word
+    -- for its state)
+    b.lvl = text(b, 8, false, T.textDim)
+    b.lvl:SetPoint("LEFT", 30, 0)
     b.sub = text(b, 8, false, T.textDim)
     b.sub:SetPoint("BOTTOMLEFT", 6, 6)
     b.mark = text(b, 8, true, T.accent)
@@ -2369,7 +2380,8 @@ function AR:Refresh()
             b.name:SetText(card.n or (f and f.name) or "?")
             local nc = q > 1 and tc or T.text
             b.name:SetTextColor(nc[1], nc[2], nc[3])
-            b.sub:SetText(f and ("Lv " .. (f.clv or 1) .. "  " .. f.atk .. "/" .. f.hp) or "unknown")
+            b.lvl:SetText(f and ("Lv " .. (f.clv or 1)) or "")
+            b.sub:SetText(f and (f.atk .. "/" .. f.hp) or "unknown")
             b:SetAlpha(pips <= 0 and 0.5 or 1)
             b.edge(tc[1], tc[2], tc[3], 1)
             setPips(b.pips, pips)
