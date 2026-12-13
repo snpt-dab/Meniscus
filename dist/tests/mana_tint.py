@@ -534,7 +534,7 @@ check('10s the amount of colour is untouched by the way', lua.eval('Orbs.db.mana
 # in the orb itself
 check('10t the third slow pattern is made, drawn over the liquid, unseen until coloured', 'M.c3 = caustic(3, 1, 1, 1)\n    M.c3:SetBlendMode("BLEND")\n    M.c3:SetVertexColor(1, 1, 1, 0)' in SRC)
 check('10u every frame: the two patterns through the class\'s colour, the threads set and moved', 'self.c1:SetVertexColor(Orbs.ManaSwirl(0.55, 0.78, 1.00,' in SRC and 'self.c2:SetVertexColor(Orbs.ManaSwirl(0.62, 0.88, 1.00,' in SRC
-      and 'self.c3:SetVertexColor(Orbs.ManaThread(tint, lv, breathe, k))' in SRC and 'self.c3:SetTexCoord(u3, u3 + 0.6, v3, v3 + 0.6)' in SRC)
+      and 'self.c3:SetVertexColor(Orbs.ManaThread(tint, lv, breathe, k))' in SRC and 'Orbs.StirLay(self.c3, stir, 3, u3, v3)' in SRC)
 check('10v an eddy is pulled only where the level says so', 'if lv.eddy > 0 then cr, cg, cb = Orbs.TintMix(cr, cg, cb, bright, lv.eddy) end' in SRC)
 PANEL = io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read()
 check('10w the setting\'s note no longer speaks of motes', 'note = "How strongly the mana takes your class\'s colour"' in PANEL and len("How strongly the mana takes your class's colour") <= 60)

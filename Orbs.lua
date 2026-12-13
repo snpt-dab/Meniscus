@@ -2046,6 +2046,104 @@ ns.commands.manacolor = function(rest)
 end
 -- ── end of the class in the mana ──────────────────────────────────────────
 
+-- ── The stir: mana spent moves the liquid ─────────────────────────────────
+-- (0.1.947) The player, of the clouds: "can the clouds be also affected by
+-- mana expenditure? like the motes move around and then settle, same with
+-- the clouds and eddies and currents?" Until now a spend blasted the motes,
+-- nudged an eddy and only made the slow patterns run faster for a second.
+-- Now it also
+--   SHOVES each slow pattern away from the burn (down from the surface, each
+--   a little to its own side, so the three shear apart), fast at first and
+--   coming to rest in about two seconds, and
+--   TURNS the whole liquid about the orb's middle: the patterns, the eddies
+--   and the motes ride the one current, which winds down in about two
+--   seconds. Nothing swings back: a liquid stirred stays where it came to
+--   rest. Spends in a row turn it the same way.
+-- A pattern is a window on a repeating texture; `ox, oy` move the window
+-- (in the texture's own units) and `ang` turns it about its middle. With
+-- no turn yet the window is set as it always was.
+local STIR = {
+    SIZE = { 0.75, 0.45, 0.6 },  -- each pattern's window on its texture
+    PUSH0 = 0.08, PUSH1 = 0.20,  -- how far a pattern is shoved, in orb widths: the least, and more by the spend
+    FAN = 0.7,                   -- how far to either side of straight down (radians)
+    SETTLE = 1.8,                -- how fast a shove dies (per second)
+    TURN0 = 0.35, TURN1 = 0.75,  -- the current's first speed (radians a second): the least, and more by the spend
+    WIND = 1.5,                  -- how fast the current dies
+    MAX = 2.2,                   -- the current's speed never over this
+    STILL_W = 0.003, STILL_V = 0.0001,
+}
+Orbs.STIR = STIR
+function Orbs.StirNew()
+    local s = { w = 0, ang = 0, live = false, lay = {} }
+    for i = 1, #STIR.SIZE do s.lay[i] = { ox = 0, oy = 0, vx = 0, vy = 0 } end
+    return s
+end
+-- A spend: strength 0 to 1; rnd gives numbers from 0 up to 1.
+function Orbs.StirKick(s, strength, rnd)
+    strength = math.min(1, math.max(0, strength or 0))
+    local ca, sa = math.cos(s.ang), math.sin(s.ang)
+    for i = 1, #s.lay do
+        local l, z = s.lay[i], STIR.SIZE[i]
+        local a = (rnd() * 2 - 1) * STIR.FAN
+        local v = (STIR.PUSH0 + STIR.PUSH1 * strength) * (0.75 + 0.5 * rnd()) * STIR.SETTLE * z
+        -- On the screen: down and a little aside (x to the right, y down).
+        -- The window moves the other way, in the turned texture's own lines.
+        local dx, dy = math.sin(a), math.cos(a)
+        l.vx = l.vx - (ca * dx - sa * dy) * v
+        l.vy = l.vy - (sa * dx + ca * dy) * v
+    end
+    local dir = (s.w > STIR.STILL_W and 1) or (s.w < -STIR.STILL_W and -1) or (rnd() < 0.5 and -1 or 1)
+    s.w = math.max(-STIR.MAX, math.min(STIR.MAX, s.w + dir * (STIR.TURN0 + STIR.TURN1 * strength)))
+    s.live = true
+end
+-- One frame. Hands back how far the liquid turned in it (radians, the way
+-- StirTurn turns a point), nothing once it is at rest.
+function Orbs.StirStep(s, dt)
+    if not s.live then return 0 end
+    -- (how far a dying speed carries in the frame, worked out exactly, so
+    -- a shove goes as far at any frame rate)
+    local damp, moving = math.exp(-STIR.SETTLE * dt), false
+    local reach = (1 - damp) / STIR.SETTLE
+    for i = 1, #s.lay do
+        local l = s.lay[i]
+        l.ox, l.oy = (l.ox + l.vx * reach) % 1, (l.oy + l.vy * reach) % 1
+        l.vx, l.vy = l.vx * damp, l.vy * damp
+        if math.abs(l.vx) > STIR.STILL_V or math.abs(l.vy) > STIR.STILL_V then moving = true end
+    end
+    local wind = math.exp(-STIR.WIND * dt)
+    local d = s.w * (1 - wind) / STIR.WIND
+    s.ang = (s.ang + d) % 6.283185307179586
+    s.w = s.w * wind
+    if not moving and math.abs(s.w) < STIR.STILL_W then Orbs.StirRest(s) end
+    return d
+end
+-- At rest where it is (the orb hidden, or everything run down).
+function Orbs.StirRest(s)
+    s.w, s.live = 0, false
+    for i = 1, #s.lay do s.lay[i].vx, s.lay[i].vy = 0, 0 end
+end
+-- A point of the liquid (x right, y up, from the orb's middle) turned d.
+function Orbs.StirTurn(x, y, d)
+    local c, sn = math.cos(d), math.sin(d)
+    return x * c - y * sn, x * sn + y * c
+end
+-- The window from (u, v), z across, turned ang about its middle: the eight
+-- numbers SetTexCoord takes (upper left, lower left, upper right, lower
+-- right). What is seen turns the way StirTurn turns a point.
+function Orbs.StirCoords(u, v, z, ang)
+    local h = z / 2
+    local cx, cy, c, sn = u + h, v + h, math.cos(ang) * h, math.sin(ang) * h
+    return cx - c + sn, cy - sn - c, cx - c - sn, cy - sn + c, cx + c + sn, cy + sn - c, cx + c - sn, cy + sn + c
+end
+-- Pattern i's window laid on its texture.
+function Orbs.StirLay(tex, s, i, u, v)
+    local z, l = STIR.SIZE[i], s.lay[i]
+    u, v = u + l.ox, v + l.oy
+    if s.ang == 0 then tex:SetTexCoord(u, u + z, v, v + z) return end
+    tex:SetTexCoord(Orbs.StirCoords(u, v, z, s.ang))
+end
+-- ── end of the stir ───────────────────────────────────────────────────────
+
 local function buildMana(f)
     if f.mana then return f.mana end
     local inner, mask = f.inner, f.innerMask
@@ -2300,6 +2398,8 @@ local function buildMana(f)
         self.flashT = 0
         self.levelMoved = false
         self.disturb = math.max(self.disturb, strength * 0.6)
+        -- (the slow patterns are shoved and the whole liquid set turning)
+        Orbs.StirKick(self.stir, strength, math.random)
         -- The burn blasts the motes away from it: a hard shove, scattered a
         -- little off-line, curling as it slows so they spiral back into
         -- the slow drift.
@@ -2323,6 +2423,7 @@ local function buildMana(f)
     end
 
     M.disturb, M.ct = 0, 0
+    M.stir = Orbs.StirNew()
 
     M.moteHolder = CreateFrame("Frame", nil, clip)
     M.moteHolder:SetAllPoints(f.bar)
@@ -2403,10 +2504,14 @@ local function buildMana(f)
         local wob = 0.03 * dist * math.sin(t * 9)
         local u1, v1 = 0.05 * math.sin(ct * 0.21) + wob, ct * 0.018
         local u2, v2 = 0.4 - ct * 0.013 - wob, 0.2 + 0.05 * math.sin(ct * 0.17 + 1)
-        self.c1:SetTexCoord(u1, u1 + 0.75, v1, v1 + 0.75)
-        self.c2:SetTexCoord(u2, u2 + 0.45, v2, v2 + 0.45)
         local u3, v3 = 0.2 + 0.06 * math.sin(ct * 0.13 + 2) - wob, 0.6 - ct * 0.022
-        self.c3:SetTexCoord(u3, u3 + 0.6, v3, v3 + 0.6)
+        -- (the stir: where a spend has shoved and turned them; `turn` is how
+        -- far the liquid turned this frame, for the eddies and motes below)
+        local stir = self.stir
+        local turn = Orbs.StirStep(stir, dt)
+        Orbs.StirLay(self.c1, stir, 1, u1, v1)
+        Orbs.StirLay(self.c2, stir, 2, u2, v2)
+        Orbs.StirLay(self.c3, stir, 3, u3, v3)
         local breathe = 0.85 + 0.15 * math.sin(t * 0.7)
         -- (Vertex alpha: a plain SetAlpha on the swirl texture didn't take.)
         -- Pill: five-second fill, then hold and pulse while regenerating,
@@ -2495,8 +2600,8 @@ local function buildMana(f)
                 local sc = 1 + 0.7 * p * p
                 local split = 1.5 + 4 * p + 5 * dist
                 -- Ride the current: swing around the orb's middle, meander.
-                local ca, sa = math.cos(e.flow * dt), math.sin(e.flow * dt)
-                e.x, e.y = e.x * ca - e.y * sa, e.x * sa + e.y * ca
+                -- (and the turn a spend gave the whole liquid)
+                e.x, e.y = Orbs.StirTurn(e.x, e.y, e.flow * dt + turn)
                 e.x = e.x + math.sin(e.age * e.mf + e.mp) * 3 * dt
                 e.y = e.y + (math.cos(e.age * e.mf * 0.8 + e.mp) * 2 + 0.8) * dt
                 if e.ix then
@@ -2643,6 +2748,11 @@ local function buildMana(f)
                 table.insert(self.pool, m)
             else
                 m.x, m.y = m.x + m.vx * dt, m.y + m.vy * dt
+                if turn ~= 0 then
+                    -- (riding the turn a spend gave the liquid, under the surface)
+                    m.x, m.y = Orbs.StirTurn(m.x, m.y, turn)
+                    if not self.secret and m.y > self.surf - 3 then m.y = self.surf - 3 end
+                end
                 if m.ix then
                     -- Curl the shove so it spirals out into the drift.
                     if m.curl then
@@ -2693,6 +2803,7 @@ local function buildMana(f)
         self.fsrEnd, self.fsrDoneT = nil, nil
         self.pillA, self.ghostA, self.regenFrom = 0, 0, nil
         self.burnT, self.disturb, self.emberQ = nil, 0, nil
+        Orbs.StirRest(self.stir)
         for _, m in ipairs(self.motes) do m.ix, m.curl = nil, nil end
         self.flashT = nil
         for _, t in ipairs(self.flashTex) do t:SetVertexColor(1, 1, 1, 0) end

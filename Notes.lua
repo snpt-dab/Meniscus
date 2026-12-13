@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [947] = {
+        "Spending mana now stirs the whole mana orb: the cloudy patterns are shoved away from the surface and the liquid swirls round, carrying the eddies and bright spots with it, then settles.",
+    },
     [946] = {
         "The class colour in the mana orb is carried by the slow cloudy patterns in the liquid again. The bright spots are white again, and the eddies their own rainbow.",
         "/men manacolor spots puts the colour back on the bright spots and eddies, /men manacolor clouds on the clouds, so the two can be compared.",
