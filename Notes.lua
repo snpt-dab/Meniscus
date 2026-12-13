@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [933] = {
+        "Shaman totems: the arrow that opens an element's list of totems is a small round button of ours now, centred over its orb, in place of the game's large one.",
+    },
     [931] = {
         "Combat numbers, a hunter in melee beside the pet: Fixed a bite of the pet's being dropped, and a swing of your own shown late, when the pet's Claw landed in the same instant.",
         "Bestiary: a \"Says\" line that is said to many now shows your own race, class or name in its blue brackets.",

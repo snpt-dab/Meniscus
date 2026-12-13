@@ -534,6 +534,92 @@ do
             if not ok and MinimalUIDB then MinimalUIDB.totemListErr = tostring(err) end
         end)
     end
+    -- THE LIST'S ARROW (0.1.933, from the player's picture: "it looks like a
+    -- zoomed-in blizzard version (and probably is), and looks out of place").
+    -- It is: ONE button of the game's, MultiCastFlyoutFrameOpenButton, 28 by
+    -- 18 with a piece of the totem bar's art, which
+    -- MultiCastFlyoutFrameOpenButton_Show makes the child of whatever is
+    -- pointed at (a slot button, or call-all) and stands on its top edge. As
+    -- that button's child it took the seat's scale, 1.5 or so with the orbs,
+    -- and it stood on the slot button's middle, left of the orb. After each
+    -- showing it is dressed as the list's cross is: a small dark disc, here
+    -- with a chevron of two lines, lit when pointed at; held to the list's
+    -- size on screen; on the FACE's middle. Its bottom reaches a little INTO
+    -- the face: the game puts it away when the mouse is over neither it nor
+    -- its element, so there must be no gap between the two.
+    local ARROW = { D = 14, IN = 3, X = 3, Y = 1.5, UP = 0.5, LEVEL = 60 }
+    LIST.Arrow = ARROW
+    local function arrow(ob, kind, parent)
+        if not ob or not parent or not ob.IsShown or not ob:IsShown() then return end
+        if Bars.db and Bars.db.totemListRow == false then return end
+        if ob.IsProtected and ob:IsProtected() and InCombatLockdown() then return end
+        local nt = ob.GetNormalTexture and ob:GetNormalTexture()
+        if nt then nt:SetAlpha(0) end
+        local ht = ob.GetHighlightTexture and ob:GetHighlightTexture()
+        if ht then ht:SetAlpha(0) end
+        if not ARROW.made then
+            ARROW.made = true
+            local dim = T.textDim or { 0.6, 0.6, 0.6 }
+            -- (a rim in the plate's own dark, so the disc is cut clear of the orb's ring)
+            local rm = ob:CreateMaskTexture()
+            rm:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            rm:SetPoint("TOPLEFT", ob, "TOPLEFT", -1.5, 1.5)
+            rm:SetPoint("BOTTOMRIGHT", ob, "BOTTOMRIGHT", 1.5, -1.5)
+            local rim = ob:CreateTexture(nil, "BACKGROUND", nil, -2)
+            rim:SetPoint("TOPLEFT", ob, "TOPLEFT", -1.5, 1.5)
+            rim:SetPoint("BOTTOMRIGHT", ob, "BOTTOMRIGHT", 1.5, -1.5)
+            rim:SetColorTexture(0.06, 0.06, 0.07, 0.96)
+            rim:AddMaskTexture(rm)
+            local dm = ob:CreateMaskTexture()
+            dm:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            dm:SetAllPoints(ob)
+            local disc = ob:CreateTexture(nil, "BACKGROUND")
+            disc:SetAllPoints(ob)
+            disc:SetColorTexture(0.16, 0.16, 0.18, 1)
+            disc:AddMaskTexture(dm)
+            local ls = {}
+            if ob.CreateLine then
+                -- (left foot to the tip, the tip to the right foot)
+                for i, q in ipairs({ { -ARROW.X, -ARROW.Y, 0, ARROW.Y }, { 0, ARROW.Y, ARROW.X, -ARROW.Y } }) do
+                    local l = ob:CreateLine(nil, "ARTWORK")
+                    l:SetThickness(1.5)
+                    l:SetStartPoint("CENTER", ob, q[1], q[2] + ARROW.UP)
+                    l:SetEndPoint("CENTER", ob, q[3], q[4] + ARROW.UP)
+                    l:SetColorTexture(dim[1], dim[2], dim[3], 1)
+                    ls[i] = l
+                end
+            end
+            ARROW.disc, ARROW.lines = disc, ls
+            function ARROW.Lit(on)
+                if on then
+                    disc:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
+                    for _, l in ipairs(ls) do l:SetColorTexture(0.06, 0.06, 0.07, 1) end
+                else
+                    disc:SetColorTexture(0.16, 0.16, 0.18, 1)
+                    for _, l in ipairs(ls) do l:SetColorTexture(dim[1], dim[2], dim[3], 1) end
+                end
+            end
+            ob:HookScript("OnEnter", function() ARROW.Lit(true) end)
+            ob:HookScript("OnLeave", function() ARROW.Lit(false) end)
+        end
+        -- (shown anew by the game: the mouse is on the element, not on it)
+        if ARROW.Lit then ARROW.Lit(ob.IsMouseOver and ob:IsMouseOver() and true or false) end
+        ob:SetSize(ARROW.D, ARROW.D)
+        local par = ob.GetParent and ob:GetParent()
+        local k = par and par.GetEffectiveScale and LIST.Scale(par:GetEffectiveScale(), UIParent:GetEffectiveScale())
+        if k and math.abs((ob:GetScale() or 1) - k) > 0.005 then ob:SetScale(k) end
+        ob:ClearAllPoints()
+        ob:SetPoint("BOTTOM", LIST.Over(parent), "TOP", 0, -ARROW.IN)
+        -- (over the orb's glass, which lies on the element at level 40 to 50;
+        -- the game gave it its new parent's level a moment ago)
+        if ob.SetFrameLevel then pcall(ob.SetFrameLevel, ob, ARROW.LEVEL) end
+    end
+    if type(_G.MultiCastFlyoutFrameOpenButton_Show) == "function" then
+        hooksecurefunc("MultiCastFlyoutFrameOpenButton_Show", function(ob, kind, parent)
+            local ok, err = pcall(arrow, ob, kind, parent)
+            if not ok and MinimalUIDB then MinimalUIDB.totemListErr = "arrow: " .. tostring(err) end
+        end)
+    end
 end
 
 function Bars:SeatTotems()

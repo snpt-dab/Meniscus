@@ -62,6 +62,9 @@ function W:IsProtected() return self.guarded and true or false end
 function W:SetAlpha(a) self.alpha = a end
 function W:SetClampedToScreen(v) self.clamped = v end
 function W:SetFrameStrata(s) self.strata = s end
+function W:SetParent(p) guard(self, "SetParent") self.parent = p; self.level = (p and p.level or 0) + 1 end
+function W:SetFrameLevel(n) guard(self, "SetFrameLevel") self.level = n end
+function W:IsMouseOver() return MOUSE == self end
 function W:HookScript(k, fn) self.hooks[k] = fn end
 function W:CreateTexture() local r = region("texture"); self.made[#self.made + 1] = r; return r end
 function W:CreateMaskTexture() return region("mask") end
@@ -89,13 +92,29 @@ function game(seatScale, guarded)
         LISTF.buttons[i] = b
     end
     CROSS = frame("MultiCastFlyoutFrameCloseButton", LISTF)
+    -- the arrow: one button for every element, 28 by 18, hidden until something is pointed at
+    SUMMON = frame("MultiCastSummonSpellButton", SEAT)
+    OPENB = frame("MultiCastFlyoutFrameOpenButton", SEAT, guarded)
+    OPENB.w, OPENB.h, OPENB.shown = 28, 18, false
 end
+-- as the game does (MultiCastActionBarFrame.lua): its art's piece chosen, the pointed-at thing its parent,
+-- on that thing's top edge, shown; nothing at all for a kind it does not know
+function MultiCastFlyoutFrameOpenButton_Show(self, kind, parent)
+    if kind ~= "slot" and kind ~= "page" then return end
+    self.kind = kind
+    self.parent = parent; self.level = (parent.level or 0) + 1
+    self.points = { { "BOTTOM", parent, "TOP", 0, 0 } }
+    self.shown = true
+end
+function point(what) MultiCastFlyoutFrameOpenButton_Show(OPENB, what == SUMMON and "page" or "slot", what) end
+function aeff() return OPENB:GetEffectiveScale() / UIParent:GetEffectiveScale() end
 function MultiCastFlyoutFrame_ToggleFlyout(fr, kind, parent)
     fr.points = { { "BOTTOM", parent, "TOP", 0, 0 } }
     fr.shown = true
 end
 function hooksecurefunc(name, fn)
     local old = _G[name]
+    if type(old) ~= "function" then error("hooksecurefunc: " .. tostring(name) .. " is not a function") end -- (as the game does)
     _G[name] = function(...) old(...); fn(...) end
 end
 function open(n)
@@ -117,9 +136,11 @@ def near(a, b, tol=0.001):
     return a is not None and abs(a - b) <= tol
 
 
-def world(seat=1.54, guarded=False, tz=True, rounded=True):
+def world(seat=1.54, guarded=False, tz=True, rounded=True, arrow=True):
     rt = L.LuaRuntime(unpack_returned_tuples=True)
     rt.execute(WORLD)
+    if not arrow:
+        rt.execute('GAMES_SHOW = MultiCastFlyoutFrameOpenButton_Show; MultiCastFlyoutFrameOpenButton_Show = nil')
     rt.execute('game(%s, %s)' % (seat, '"scale"' if guarded == 'scale' else ('true' if guarded else 'false')))
     if not rounded:
         rt.execute('ns.RoundedRect = nil')
@@ -206,6 +227,78 @@ check('7a switched off: nothing of ours', r2.eval('#ROUND') == 0 and r2.eval('LI
 r2 = world(rounded=False)
 r2.execute('open(2)')
 check('7b no rounded plate to be had: the square one, the list still laid out', r2.eval('#ROUND') == 0 and r2.eval('LISTF.w') > 60 and r2.eval('Bars.TotemList.round') is None and near(r2.eval('eff()'), K))
+
+# 8. THE LIST'S ARROW (from the player's picture: the game's own arrow, enlarged with the orbs, left of the orb)
+rt = world()
+A = 'Bars.TotemList.Arrow'
+check('8a before anything is pointed at: nothing of ours on the arrow', rt.eval('#OPENB.made') == 0 and rt.eval('OPENB.scaled') is None and rt.eval(A + '.made') is None)
+rt.execute('point(SLOT)')
+D = rt.eval(A + '.D')
+check('8b the game\'s art unseen, both pieces', rt.eval('OPENB.normal.alpha') == 0 and rt.eval('OPENB.high.alpha') == 0)
+check('8c a round button, not the game\'s 28 by 18', rt.eval('OPENB.w') == D and rt.eval('OPENB.h') == D and 12 <= D <= 16, (rt.eval('OPENB.w'), rt.eval('OPENB.h')))
+check('8d one unit of it is the list\'s K of the screen\'s, not the seat\'s 1.54', near(rt.eval('aeff()'), K), rt.eval('aeff()'))
+check('8e so under half as wide on screen as the game\'s was (28 at 1.54)', D * K < 0.5 * 28 * 1.54, D * K)
+check('8f it stands over the ORB (the action button), not the slot button', rt.eval('OPENB.points[1][2] == ACTION') and rt.eval('#OPENB.points') == 1, rt.eval('OPENB.points[1][2].name'))
+y = rt.eval('OPENB.points[1][5]')
+check('8g by its bottom on the face\'s top, at the middle', rt.eval('OPENB.points[1][1]') == 'BOTTOM' and rt.eval('OPENB.points[1][3]') == 'TOP' and rt.eval('OPENB.points[1][4]') == 0)
+check('8h reaching a little INTO the face: no gap for the mouse to fall in, and most of the orb left to click', y is not None and -5 <= y <= -1, y)
+check('8i over the orb\'s glass (level 40 to 50), whatever level its new parent gave it', rt.eval('OPENB.level') >= 55, rt.eval('OPENB.level'))
+check('8j a disc and its dark rim, and two lines', rt.eval('LINES') == 2 and rt.eval('#' + A + '.lines') == 2 and rt.eval(A + '.disc ~= nil'))
+l1f, l1t = rt.eval(A + '.lines[1].from'), rt.eval(A + '.lines[1].to')
+l2f, l2t = rt.eval(A + '.lines[2].from'), rt.eval(A + '.lines[2].to')
+check('8k the two lines meet at one tip', l1t[1] == l2f[1] and l1t[2] == l2f[2], (l1t[1], l1t[2], l2f[1], l2f[2]))
+check('8l the tip at the middle and ABOVE both feet: it points up', l1t[1] == 0 and l1t[2] > l1f[2] and l2f[2] > l2t[2], (l1f[2], l1t[2], l2t[2]))
+check('8m the feet level, as far left as right', l1f[2] == l2t[2] and l1f[1] == -l2t[1] and l1f[1] < 0)
+check('8n all of it well inside the disc', all(abs(v) <= D / 2 - 2.5 for v in (l1f[1], l1f[2], l1t[2], l2t[1], l2t[2])), (l1f[1], l1f[2], l1t[2]))
+check('8o at rest: a grey disc, dim lines', near(rt.eval(A + '.disc.color[1]'), 0.16) and near(rt.eval(A + '.lines[1].color[1]'), 0.6))
+rt.execute('OPENB.hooks.OnEnter()')
+check('8p pointed at: the disc lights, the lines go dark', near(rt.eval(A + '.disc.color[3]'), 1) and near(rt.eval(A + '.lines[2].color[1]'), 0.06))
+rt.execute('OPENB.hooks.OnLeave()')
+check('8q left: as it was', near(rt.eval(A + '.disc.color[1]'), 0.16) and near(rt.eval(A + '.lines[2].color[1]'), 0.6))
+made = rt.eval('#OPENB.made')
+rt.execute('OPENB.hooks.OnEnter(); OPENB.shown = false; point(SLOT)')
+check('8r shown again by the game: at rest again, nothing made twice, the scale not set again',
+      near(rt.eval(A + '.disc.color[1]'), 0.16) and rt.eval('#OPENB.made') == made and rt.eval('LINES') == 2 and rt.eval('OPENB.scaled') == 1, (rt.eval('#OPENB.made'), rt.eval('OPENB.scaled')))
+check('8r2 and the game\'s art, which it chooses anew each time, still unseen', rt.eval('OPENB.normal.alpha') == 0)
+rt.execute('MOUSE = OPENB; point(SLOT)')
+check('8s shown with the mouse already on it: lit', near(rt.eval(A + '.disc.color[3]'), 1))
+rt.execute('MOUSE = nil')
+# call-all: the same arrow, over the button itself; that button may be at another scale (a rim disc)
+rt.execute('SUMMON.scale = 0.73; point(SUMMON)')
+check('8t for call-all: over that button, still K of the screen\'s units', rt.eval('OPENB.points[1][2] == SUMMON') and near(rt.eval('aeff()'), K) and rt.eval('OPENB.scaled') == 2, rt.eval('aeff()'))
+check('8u the list itself is untouched by all of this', rt.eval('#ROUND') == 0 and rt.eval('LISTF.scaled') is None)
+rt.execute('open(2)')
+check('8v and the list, opened, makes its cross of its own two lines', rt.eval('LINES') == 4 and rt.eval('#Bars.TotemList.lines') == 2 and rt.eval('#' + A + '.lines') == 2)
+for sc in (1.0, 0.8, 1.6):
+    r2 = world(seat=sc)
+    r2.execute('point(SLOT)')
+    check('8w seat at %s: the arrow the same size on screen' % sc, near(r2.eval('aeff()'), K), r2.eval('aeff()'))
+r2 = world()
+r2.execute('ACTION.shown = false; point(SLOT)')
+check('8x an element with no spell: over its slot button', r2.eval('OPENB.points[1][2] == SLOT') and r2.eval('OPENB.points[1][5]') == y)
+r2 = world(tz=False)
+r2.execute('point(SLOT)')
+check('8y without the zone\'s code: over what the game named', r2.eval('OPENB.points[1][2] == SLOT') and r2.eval('OPENB.w') == D)
+r2 = world()
+r2.execute('MultiCastFlyoutFrameOpenButton_Show(OPENB, "other", SLOT)')
+check('8z a kind the game shows nothing for: nothing of ours either', r2.eval('#OPENB.made') == 0 and r2.eval('OPENB.w') == 28 and r2.eval('#OPENB.points') == 0)
+r2 = world()
+r2.execute('Bars.db.totemListRow = false; point(SLOT)')
+check('8A the list switched off: the game\'s arrow as the game has it', r2.eval('OPENB.w') == 28 and r2.eval('OPENB.points[1][2] == SLOT') and r2.eval('OPENB.points[1][5]') == 0 and r2.eval('OPENB.normal') is None and r2.eval('OPENB.scaled') is None)
+r2 = world(guarded=True)
+r2.execute('MinimalUIDB = {}; FIGHT = true; point(SLOT)')
+check('8B a game whose arrow is guarded, in a fight: left alone, nothing refused, no fault', r2.eval('REFUSED') == 0 and r2.eval('OPENB.w') == 28 and r2.eval('MinimalUIDB.totemListErr') is None, r2.eval('REFUSED'))
+r2.execute('FIGHT = false; point(SLOT)')
+check('8C the fight over: dressed', r2.eval('OPENB.w') == D and near(r2.eval('aeff()'), K) and r2.eval('OPENB.points[1][2] == ACTION'))
+r2 = world()
+r2.execute('point(SLOT); FIGHT = true; OPENB.shown = false; point(SLOT)')
+check('8D a plain arrow is dressed in a fight too', r2.eval('OPENB.w') == D and r2.eval('OPENB.level') >= 55)
+r2 = world(arrow=False)
+r2.execute('MinimalUIDB = {}; GAMES_SHOW(OPENB, "slot", SLOT); open(2)')
+check('8E a game with no such arrow: nothing asked of it, the list as ever', r2.eval('#OPENB.made') == 0 and near(r2.eval('eff()'), K) and r2.eval('MinimalUIDB.totemListErr') is None)
+r2 = world()
+r2.execute('MinimalUIDB = {}; OPENB.SetSize = function() error("no") end; point(SLOT); open(2)')
+check('8G the arrow refusing its size: said in the record, the list still laid out', 'arrow' in (r2.eval('MinimalUIDB.totemListErr') or '') and near(r2.eval('eff()'), K), r2.eval('MinimalUIDB.totemListErr'))
 
 print('\npassed %d of %d' % (sum(RES), len(RES)))
 sys.exit(0 if all(RES) else 1)
