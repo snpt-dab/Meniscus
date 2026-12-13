@@ -1828,11 +1828,65 @@ Orbs.ManaDress(MANA_TINT.rich)
 --   melt   how far a mote goes of the melt below (0: it stays a point of
 --          one colour to its end, as before 0.1.921)
 local MANA_LEVEL = {
-    subtle = { eddy = 0.55, gain = 1.0, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 0.6, core = 0, glow = 1.0, big = 1.0, melt = 0 },
-    clear  = { eddy = 0.85, gain = 1.3, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 2.2, glow = 1.3, big = 1.25, melt = 1 },
-    strong = { eddy = 1.00, gain = 1.7, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 3.0, glow = 1.8, big = 1.5, melt = 1 },
+    subtle = { eddy = 0.55, gain = 1.0, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 0.6, core = 0, glow = 1.0, big = 1.0, melt = 0, swirl = 0, lift = 1, thread = 0 },
+    clear  = { eddy = 0.85, gain = 1.3, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 2.2, glow = 1.3, big = 1.25, melt = 1, swirl = 0, lift = 1, thread = 0 },
+    strong = { eddy = 1.00, gain = 1.7, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 1.0, core = 3.0, glow = 1.8, big = 1.5, melt = 1, swirl = 0, lift = 1, thread = 0 },
 }
 Orbs.MANA_LEVEL = MANA_LEVEL
+-- WHAT CARRIES THE COLOUR: THE CLOUDS AGAIN (0.1.946). The player: "i think
+-- i want to try going back to the "cloudy" moving mixture in the mana orbs
+-- being the coloration for class, and restore the bright motes to white,
+-- and the periodic eddies to white/chroma". The clouds are the slow light
+-- patterns (the caustics), coloured in 0.1.850 / 0.1.851 and taken out in
+-- 0.1.852 for the motes ("the colored 'mist' may not be the right way").
+-- Both ways are kept, since this is a try: `db.manaWay` = "clouds" (now the
+-- one in use when nothing is set) or "spots" (the motes and eddies of
+-- 0.1.852 to 0.1.942, the table above), flipped by "/men manacolor clouds"
+-- and "/men manacolor spots" so the two can be looked at side by side.
+-- A level of the clouds:
+--   swirl   how far the two slow patterns are pulled to the class's colour
+--   lift    their strength, times this
+--   thread  one more slow pattern in the class's colour made deeper, drawn
+--           OVER the liquid instead of added to it (so gold stays gold on
+--           blue, and a colour shown dimmer is darker): how solid at most
+-- and its motes and eddies are the plain ones (eddy, mote, core and melt
+-- nothing; gain, glow and big 1). A cast's wisps and flash keep the
+-- colour in both ways, as since 0.1.839. "clear" and "strong" are
+-- 0.1.851's to the number ("clear" was the midpoint settled on after "now
+-- it's too obnoxious"); "subtle" is half of "clear", new and unseen.
+local MANA_CLOUD = {
+    subtle = { swirl = 0.18, lift = 1.07, thread = 0.11, eddy = 0, gain = 1, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 0, core = 0, glow = 1, big = 1, melt = 0 },
+    clear  = { swirl = 0.35, lift = 1.15, thread = 0.22, eddy = 0, gain = 1, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 0, core = 0, glow = 1, big = 1, melt = 0 },
+    strong = { swirl = 0.70, lift = 1.30, thread = 0.45, eddy = 0, gain = 1, wisp = MANA_TINT.wisp, flash = MANA_TINT.flash, mote = 0, core = 0, glow = 1, big = 1, melt = 0 },
+}
+Orbs.MANA_CLOUD = MANA_CLOUD
+local MANA_WAYS = { clouds = MANA_CLOUD, spots = MANA_LEVEL }
+Orbs.MANA_WAYS = MANA_WAYS
+function Orbs.ManaWay()
+    local v = Orbs.db and Orbs.db.manaWay
+    if type(v) == "string" and MANA_WAYS[v] then return v end
+    return "clouds"
+end
+-- A slow light pattern's colour and strength: its own, or pulled to the
+-- class's colour and lifted.
+function Orbs.ManaSwirl(r, g, b, a, tint, lv)
+    if not tint or not lv or not ((lv.swirl or 0) > 0) then return r, g, b, a end
+    local R, G, B, dim = Orbs.TintMix(r, g, b, tint, lv.swirl)
+    return R, G, B, a * (lv.lift or 1) * dim
+end
+-- The threads: the class's colour made deeper (each part pushed away from
+-- the colour's own grey; a class shown dimmer is made darker, which a
+-- layer drawn over the liquid can be), and how solid. breathe is the slow
+-- patterns' own swell (the threads swell as the first pattern fades), k
+-- how full the orb is.
+function Orbs.ManaThread(tint, lv, breathe, k)
+    if not tint or not lv or not ((lv.thread or 0) > 0) then return 1, 1, 1, 0 end
+    local m, d = (tint[1] + tint[2] + tint[3]) / 3, tint[4] or 1
+    local r = math.min(1, math.max(0, m + (tint[1] - m) * 1.8)) * d
+    local g = math.min(1, math.max(0, m + (tint[2] - m) * 1.8)) * d
+    local b = math.min(1, math.max(0, m + (tint[3] - m) * 1.8)) * d
+    return r, g, b, lv.thread * (0.6 + 0.4 * (k or 0)) * math.min(1, 1.85 - (breathe or 1))
+end
 function Orbs.ManaLevelKey()
     local v = Orbs.db and Orbs.db.classMana
     if v == false or v == "off" then return "off" end
@@ -1843,7 +1897,8 @@ end
 -- and how strongly to show it (always a table, so it can be read unasked).
 function Orbs.ManaTint()
     local key = Orbs.ManaLevelKey()
-    if key == "off" then return nil, MANA_LEVEL.subtle end
+    local levels = MANA_WAYS[Orbs.ManaWay()]
+    if key == "off" then return nil, levels.subtle end
     if Orbs.manaClass == nil then
         local _, class = UnitClass("player")
         Orbs.manaClass = class or false
@@ -1853,7 +1908,7 @@ function Orbs.ManaTint()
     local k = Orbs.ManaRich()
     if k ~= Orbs.manaRichAt then Orbs.ManaDress(k) end
     local t = Orbs.manaClass and MANA_BASE[Orbs.manaClass] and MANA_TINT[Orbs.manaClass]
-    return type(t) == "table" and t or nil, MANA_LEVEL[key]
+    return type(t) == "table" and t or nil, levels[key]
 end
 -- The class's colour made BRIGHT AND SATURATED: each part pushed 1.8 times
 -- as far from the colour's own grey, then the whole brought up until its
@@ -1881,6 +1936,8 @@ function Orbs.ManaMote(c, tint, lv)
     local p = MANA_PRISM[c]
     local s = lv and Orbs.ManaBright(tint)
     if not s then return "ADD", p[1], p[2], p[3] end
+    -- (a level that gives the motes no colour: the clouds' way)
+    if not (lv.mote > 0 or lv.core > 0) then return "ADD", p[1], p[2], p[3] end
     if c == 2 and lv.core > 0 then return "BLEND", s[1], s[2], s[3] end
     local r, g, b = Orbs.TintMix(p[1], p[2], p[3], s, lv.mote)
     return "ADD", r, g, b
@@ -1961,9 +2018,16 @@ ns.commands.manacolor = function(rest)
     local word = (rest or ""):match("^%s*(%S*)")
     local lo, hi = math.floor((Orbs.RICH_MIN - 1) * 100 + 0.5), math.floor((Orbs.RICH_MAX - 1) * 100 + 0.5)
     local function now() return math.floor((Orbs.ManaRich() - 1) * 100 + 0.5) end
+    local WAY = { clouds = "in the clouds (bright spots and eddies plain)", spots = "in the bright spots and eddies (clouds plain)" }
     if word == "" then
-        ns:Print("Class colour in the mana orb: " .. now() .. "% more colour than plain. /men manacolor <" .. lo .. " to " .. hi
-            .. ">, or /men manacolor reset")
+        ns:Print("Class colour in the mana orb: " .. WAY[Orbs.ManaWay()] .. ", " .. now() .. "% more colour than plain. /men manacolor clouds | spots | <"
+            .. lo .. " to " .. hi .. "> | reset")
+        return
+    end
+    if WAY[word] then
+        d.manaWay = word
+        ns:Print("Class colour in the mana orb: " .. WAY[word] .. "."
+            .. ((d.classMana == false or d.classMana == "off") and " (The class colour is switched off in the settings.)" or ""))
         return
     end
     if word == "reset" then
@@ -1973,7 +2037,7 @@ ns.commands.manacolor = function(rest)
     end
     local n = tonumber(word)
     if not n or n < lo or n > hi then
-        ns:Print("/men manacolor takes a number from " .. lo .. " to " .. hi .. " (percent more colour), or reset.")
+        ns:Print("/men manacolor takes clouds or spots, a number from " .. lo .. " to " .. hi .. " (percent more colour), or reset.")
         return
     end
     d.manaRich = 1 + n / 100
@@ -2012,6 +2076,11 @@ local function buildMana(f)
     end
     M.c1 = caustic(1, 0.55, 0.78, 1.00)
     M.c2 = caustic(2, 0.62, 0.88, 1.00)
+    -- (0.1.850, back in 0.1.946) The class's threads: drawn OVER the
+    -- liquid, not added. Unseen until a level gives them a strength.
+    M.c3 = caustic(3, 1, 1, 1)
+    M.c3:SetBlendMode("BLEND")
+    M.c3:SetVertexColor(1, 1, 1, 0)
 
     -- Mana regen on the value pill under the orb:
     --   cast that costs mana -> the pill's color fades and it fills again
@@ -2336,6 +2405,8 @@ local function buildMana(f)
         local u2, v2 = 0.4 - ct * 0.013 - wob, 0.2 + 0.05 * math.sin(ct * 0.17 + 1)
         self.c1:SetTexCoord(u1, u1 + 0.75, v1, v1 + 0.75)
         self.c2:SetTexCoord(u2, u2 + 0.45, v2, v2 + 0.45)
+        local u3, v3 = 0.2 + 0.06 * math.sin(ct * 0.13 + 2) - wob, 0.6 - ct * 0.022
+        self.c3:SetTexCoord(u3, u3 + 0.6, v3, v3 + 0.6)
         local breathe = 0.85 + 0.15 * math.sin(t * 0.7)
         -- (Vertex alpha: a plain SetAlpha on the swirl texture didn't take.)
         -- Pill: five-second fill, then hold and pulse while regenerating,
@@ -2392,8 +2463,9 @@ local function buildMana(f)
             end
         end
 
-        self.c1:SetVertexColor(0.55, 0.78, 1.00, (0.10 + 0.08 * k) * breathe + 0.12 * surge)
-        self.c2:SetVertexColor(0.62, 0.88, 1.00, (0.08 + 0.08 * k) * (1.85 - breathe) + 0.10 * surge)
+        self.c1:SetVertexColor(Orbs.ManaSwirl(0.55, 0.78, 1.00, (0.10 + 0.08 * k) * breathe + 0.12 * surge, tint, lv))
+        self.c2:SetVertexColor(Orbs.ManaSwirl(0.62, 0.88, 1.00, (0.08 + 0.08 * k) * (1.85 - breathe) + 0.10 * surge, tint, lv))
+        self.c3:SetVertexColor(Orbs.ManaThread(tint, lv, breathe, k))
 
         -- Eddies: one every 6-12s, at most two at a time.
         self.eddyT = self.eddyT - dt
@@ -2455,7 +2527,8 @@ local function buildMana(f)
                     elseif i6 == 4 then cr, cg, cb = u, 0, 1
                     else cr, cg, cb = 1, 0, q end
                     cr, cg, cb = 0.35 + 0.65 * cr, 0.35 + 0.65 * cg, 0.35 + 0.65 * cb
-                    cr, cg, cb = Orbs.TintMix(cr, cg, cb, bright, lv.eddy)
+                    -- (not pulled at all in the clouds' way: the prism's own colours)
+                    if lv.eddy > 0 then cr, cg, cb = Orbs.TintMix(cr, cg, cb, bright, lv.eddy) end
                     t:SetVertexColor(cr, cg, cb, e.a * env * (l.disc == 1 and 1 or 0.8) * gain)
                 end
                 ei = ei + 1

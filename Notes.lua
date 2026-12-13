@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [946] = {
+        "The class colour in the mana orb is carried by the slow cloudy patterns in the liquid again. The bright spots are white again, and the eddies their own rainbow.",
+        "/men manacolor spots puts the colour back on the bright spots and eddies, /men manacolor clouds on the clouds, so the two can be compared.",
+    },
     [943] = {
         "Arena: the party panel is now only as wide as its cards, so the window is narrower.",
         "Arena: fixed each card's line never showing: its level, xp and risk of falling, and after a fight what it earned or that it fell. It now sits under the card. The boss's line (\"Boss 219 of 269\") shows under the boss too.",

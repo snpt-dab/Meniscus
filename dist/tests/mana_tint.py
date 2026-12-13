@@ -56,9 +56,13 @@ def check(what, ok, extra=''):
         print(('ok   ' if ok else 'FAIL ') + what + ((' (' + str(extra) + ')') if extra != '' and not ok else ''))
 
 
-def game(cls, switch=None, level='subtle'):
+def game(cls, switch=None, level='subtle', way='spots'):
+    # (way: what carries the colour. Sections 1 to 9 are the bright spots' way, in use until the clouds came back;
+    # section 10 is the clouds' way, the one in use when nothing is set: way=None)
     lua = L.LuaRuntime(unpack_returned_tuples=True)
     lua.execute('Orbs = { db = {} } CLASS = %s function UnitClass() return "x", CLASS end' % ('"%s"' % cls if cls else 'nil'))
+    if way is not None:
+        lua.execute('Orbs.db.manaWay = "%s"' % way)
     lua.execute('PRINTS = {} ns = { commands = {} } function ns:Print(m) PRINTS[#PRINTS + 1] = m end')
     if switch is not None:
         lua.execute('Orbs.db.classMana = %s' % ('true' if switch else 'false'))
@@ -153,10 +157,11 @@ check('the bright colour is worked out once a frame', UPDATE.count('Orbs.ManaBri
 check('the eddies: pulled to the bright colour, shown stronger', 'Orbs.TintMix(cr, cg, cb, bright, lv.eddy)' in UPDATE and '(l.disc == 1 and 1 or 0.8) * gain)' in UPDATE)
 check('the wisps a cast sends up: as far as in 0.1.839, no brighter', 'Orbs.TintMix(sp.r, sp.g, sp.b, tint, lv.wisp)' in UPDATE and 'sp.a = (0.08 + 0.06 * self.burnS) * dim\n' in UPDATE)
 check('the colour left in the flash', 'Orbs.TintMix(r, g, b, tint, lv.flash)' in UPDATE)
-check("the slow light patterns are the mana's own blue, whatever the class",
-      'self.c1:SetVertexColor(0.55, 0.78, 1.00, (0.10 + 0.08 * k) * breathe + 0.12 * surge)\n' in UPDATE
-      and 'self.c2:SetVertexColor(0.62, 0.88, 1.00, (0.08 + 0.08 * k) * (1.85 - breathe) + 0.10 * surge)\n' in UPDATE)
-check('the threads are gone', 'M.c3' not in SRC and 'self.c3' not in SRC and 'ManaThread' not in SRC and 'ManaSwirl' not in SRC)
+# (until the clouds came back these two said: "the slow light patterns are the mana's own blue, whatever the class"
+# and "the threads are gone". In the bright spots' way they still are: section 10, check 10m.)
+check("the slow light patterns start from the mana's own blue, with the strengths they have always had",
+      'Orbs.ManaSwirl(0.55, 0.78, 1.00, (0.10 + 0.08 * k) * breathe + 0.12 * surge, tint, lv)' in UPDATE
+      and 'Orbs.ManaSwirl(0.62, 0.88, 1.00, (0.08 + 0.08 * k) * (1.85 - breathe) + 0.10 * surge, tint, lv)' in UPDATE)
 check('the motes are dressed when the colour or the level changes, not every frame',
       'if tint ~= self.moteTint or lv ~= self.moteLv then' in UPDATE and UPDATE.count('Orbs.ManaMote(c, tint, lv)') == 1
       and 'self.moteTint, self.moteLv = tint, lv' in UPDATE)
@@ -199,7 +204,7 @@ for f in ('eddy', 'gain', 'core', 'glow', 'big'):
 for k in ('subtle', 'clear', 'strong'):
     check('7m %s: no pull past the colour' % k, all(0 <= LV(k, f) <= 1 for f in ('eddy', 'wisp', 'flash', 'mote')))
     check("7n %s: a cast's wisps and flash are pulled as far as in 0.1.839, whatever the level" % k, (LV(k, 'wisp'), LV(k, 'flash')) == (0.60, 0.35))
-    check('7o %s: no field of the mist is left' % k, all(lua.eval('Orbs.MANA_LEVEL.%s.%s == nil' % (k, f)) for f in ('swirl', 'lift', 'thread')))
+    check('7o %s: in the bright spots\' way the clouds are given nothing' % k, [lua.eval('Orbs.MANA_LEVEL.%s.%s' % (k, f)) for f in ('swirl', 'lift', 'thread')] == [0, 1, 0])
 
 # The class's colour made bright.
 def bright(c, level='clear'):
@@ -454,8 +459,85 @@ check('9t reset: nothing kept, as shipped again', lua.eval('Orbs.db.manaRich') i
 lua = game('PRIEST', False)
 lua.execute('ns.commands.manacolor("40")')
 check('9u with the class colour switched off: kept, and told that it is off', abs(lua.eval('Orbs.db.manaRich') - 1.4) < 1e-9 and 'switched off' in lua.eval('PRINTS[1]'), lua.eval('PRINTS[1]'))
-check('9v a help line for it', '"/men manacolor [percent | reset]' in io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read())
+check('9v a help line for it', '"/men manacolor [clouds | spots | percent | reset]' in io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read())
 check('9w the motes are dressed again when the table in use is another', 'if tint ~= self.moteTint or lv ~= self.moteLv then' in SRC)
+
+# 10. The clouds again. The player: "i think i want to try going back to the "cloudy" moving mixture in the mana orbs
+# being the coloration for class, and restore the bright motes to white, and the periodic eddies to white/chroma".
+def cloud(c, level='clear', sw=None):
+    return game(c, sw, level=level, way=None)
+lua = cloud('PRIEST')
+lua.execute('TINT, LV = Orbs.ManaTint()')
+check('10a nothing set: the clouds carry the colour', lua.eval('Orbs.ManaWay()') == 'clouds' and lua.eval('LV == Orbs.MANA_CLOUD.clear') and lua.eval('TINT ~= nil'))
+for level in ('subtle', 'clear', 'strong'):
+    for c in ('PRIEST', 'WARLOCK', 'SHAMAN'):
+        lua = cloud(c, level)
+        lua.execute('TINT, LV = Orbs.ManaTint()')
+        for dot in (1, 2, 3):
+            got = list(lua.eval('{ Orbs.ManaMote(%d, TINT, LV) }' % dot).values())
+            check('10b %s, %s, dot %d: a mote is the prism\'s own again, added light, at its own strength' % (c, level, dot),
+                  got == ['ADD'] + PRISM[dot - 1] and lua.eval('Orbs.ManaMoteAlpha(%d, 0.3, TINT, LV)' % dot) == 0.3, got)
+        check('10c %s, %s: no melting, no larger, no stronger; an eddy is not pulled or lifted' % (c, level),
+              lua.eval('LV.melt') == 0 and lua.eval('LV.big') == 1 and lua.eval('LV.glow') == 1 and lua.eval('LV.eddy') == 0 and lua.eval('LV.gain') == 1
+              and list(lua.eval('{ Orbs.MoteColor(2, TINT, LV, 12) }').values()) == PRISM[1])
+        check('10d %s, %s: a cast\'s wisps and flash keep the colour, as in both ways since the first' % (c, level), lua.eval('LV.wisp') == 0.6 and lua.eval('LV.flash') == 0.35)
+        # the two slow patterns
+        own = (0.55, 0.78, 1.00, 0.2)
+        got = list(lua.eval('{ Orbs.ManaSwirl(%r, %r, %r, %r, TINT, LV) }' % own).values())
+        tint = list(lua.eval('TINT').values())[:4]
+        sw, lift, dim = lua.eval('LV.swirl'), lua.eval('LV.lift'), lua.eval('TINT[4] or 1')
+        want = [own[i] + (tint[i] - own[i]) * sw for i in range(3)] + [own[3] * lift * dim]
+        check('10e %s, %s: a slow pattern is pulled part of the way to the class\'s colour and lifted (dimmer for a class shown dimmer)' % (c, level),
+              all(abs(a - b) < 1e-9 for a, b in zip(got, want)) and 0 < sw < 1 and lift > 1, (got, want))
+        # the threads
+        th = list(lua.eval('{ Orbs.ManaThread(TINT, LV, 0.85, 1) }').values())
+        m = sum(tint[:3]) / 3
+        deep = [min(1, max(0, m + (x - m) * 1.8)) * dim for x in tint[:3]]
+        check('10f %s, %s: the threads are the class\'s colour made deeper, as solid as the level says in a full orb at their swell' % (c, level),
+              all(abs(a - b) < 1e-9 for a, b in zip(th[:3], deep)) and abs(th[3] - lua.eval('LV.thread')) < 1e-9 and 0 < th[3] < 0.5, (th, deep))
+        lo = lua.eval('select(4, Orbs.ManaThread(TINT, LV, 1.0, 0))')
+        check('10g %s, %s: thinner in an emptier orb and as the first pattern swells, never gone' % (c, level), 0 < lo < th[3] and abs(lo - lua.eval('LV.thread') * 0.6 * 0.85) < 1e-9, lo)
+p = list(cloud('PRIEST').eval('(function() local t, lv = Orbs.ManaTint() return { Orbs.ManaThread(t, lv, 0.85, 1) } end)()').values())
+check('10h a priest\'s threads are a gold (red and green over blue): drawn over the blue, gold stays gold', p[0] >= p[1] > p[2] + 0.4, p)
+w = list(cloud('WARLOCK').eval('(function() local t, lv = Orbs.ManaTint() return { Orbs.ManaThread(t, lv, 0.85, 1) } end)()').values())
+check('10i a warlock\'s are a lavender shown darker (no part full)', w[2] > w[0] > w[1] and max(w[:3]) <= 0.8 + 1e-9, w)
+lv = cloud('PRIEST')
+vals = [[lv.eval('Orbs.MANA_CLOUD.%s.%s' % (l, f)) for l in ('subtle', 'clear', 'strong')] for f in ('swirl', 'lift', 'thread')]
+check('10j subtle under clear under strong, in each of the three', all(a < b < c for a, b, c in vals), vals)
+check('10k clear and strong are those of the version it was last seen in, to the number', [v[1:] for v in vals] == [[0.35, 0.70], [1.15, 1.3], [0.22, 0.45]], vals)
+# no colour: untouched
+for why, lua in (('a class with no colour', cloud('WARRIOR')), ('switched off', cloud('PRIEST', sw=False))):
+    lua.execute('TINT, LV = Orbs.ManaTint()')
+    check('10l %s: the slow patterns are their own to the number, and no thread' % why,
+          list(lua.eval('{ Orbs.ManaSwirl(0.55, 0.78, 1.00, 0.2, TINT, LV) }').values()) == [0.55, 0.78, 1.00, 0.2] and lua.eval('select(4, Orbs.ManaThread(TINT, LV, 0.85, 1))') == 0)
+# the other way is as it was
+lua = game('PRIEST', level='clear', way='spots')
+lua.execute('TINT, LV = Orbs.ManaTint()')
+check('10m the bright spots\' way: its levels are the ones of before, the slow patterns plain and no thread', lua.eval('LV == Orbs.MANA_LEVEL.clear')
+      and list(lua.eval('{ Orbs.ManaSwirl(0.55, 0.78, 1.00, 0.2, TINT, LV) }').values()) == [0.55, 0.78, 1.00, 0.2] and lua.eval('select(4, Orbs.ManaThread(TINT, LV, 0.85, 1))') == 0
+      and lua.eval('(Orbs.ManaMote(2, TINT, LV))') == 'BLEND')
+check('10n a level without the clouds\' numbers at all (an older table): plain, no fault', list(lua.eval('{ Orbs.ManaSwirl(0.5, 0.5, 0.5, 0.2, TINT, {}) }').values()) == [0.5, 0.5, 0.5, 0.2]
+      and lua.eval('select(4, Orbs.ManaThread(TINT, {}, 0.85, 1))') == 0)
+for bad in ('"mist"', '7', 'true'):
+    lua = game('PRIEST', level='clear', way=None)
+    lua.execute('Orbs.db.manaWay = %s' % bad)
+    check('10o a way on file that is neither (%s): the clouds' % bad, lua.eval('Orbs.ManaWay()') == 'clouds' and lua.eval('select(2, Orbs.ManaTint()) == Orbs.MANA_CLOUD.clear'))
+# the command flips between the two
+lua = cloud('PRIEST')
+lua.execute('A = select(2, Orbs.ManaTint()); ns.commands.manacolor("spots"); B = select(2, Orbs.ManaTint())')
+check('10p /men manacolor spots: the bright spots carry it from the next look (another level table, so the motes are dressed again)', lua.eval('Orbs.db.manaWay') == 'spots' and lua.eval('A ~= B and B == Orbs.MANA_LEVEL.clear') and 'bright spots' in lua.eval('PRINTS[1]'), lua.eval('PRINTS[1]'))
+lua.execute('ns.commands.manacolor("clouds"); C = select(2, Orbs.ManaTint())')
+check('10q /men manacolor clouds: back', lua.eval('Orbs.db.manaWay') == 'clouds' and lua.eval('C == A') and 'in the clouds' in lua.eval('PRINTS[2]'), lua.eval('PRINTS[2]'))
+lua.execute('ns.commands.manacolor("")')
+check('10r asked how it stands: says the way and the amount', 'in the clouds' in lua.eval('PRINTS[3]') and '25% more colour' in lua.eval('PRINTS[3]') and 'clouds | spots' in lua.eval('PRINTS[3]'), lua.eval('PRINTS[3]'))
+check('10s the amount of colour is untouched by the way', lua.eval('Orbs.db.manaRich') is None)
+# in the orb itself
+check('10t the third slow pattern is made, drawn over the liquid, unseen until coloured', 'M.c3 = caustic(3, 1, 1, 1)\n    M.c3:SetBlendMode("BLEND")\n    M.c3:SetVertexColor(1, 1, 1, 0)' in SRC)
+check('10u every frame: the two patterns through the class\'s colour, the threads set and moved', 'self.c1:SetVertexColor(Orbs.ManaSwirl(0.55, 0.78, 1.00,' in SRC and 'self.c2:SetVertexColor(Orbs.ManaSwirl(0.62, 0.88, 1.00,' in SRC
+      and 'self.c3:SetVertexColor(Orbs.ManaThread(tint, lv, breathe, k))' in SRC and 'self.c3:SetTexCoord(u3, u3 + 0.6, v3, v3 + 0.6)' in SRC)
+check('10v an eddy is pulled only where the level says so', 'if lv.eddy > 0 then cr, cg, cb = Orbs.TintMix(cr, cg, cb, bright, lv.eddy) end' in SRC)
+PANEL = io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read()
+check('10w the setting\'s note no longer speaks of motes', 'note = "How strongly the mana takes your class\'s colour"' in PANEL and len("How strongly the mana takes your class's colour") <= 60)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
