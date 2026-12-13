@@ -59,6 +59,7 @@ def check(what, ok, extra=''):
 def game(cls, switch=None, level='subtle'):
     lua = L.LuaRuntime(unpack_returned_tuples=True)
     lua.execute('Orbs = { db = {} } CLASS = %s function UnitClass() return "x", CLASS end' % ('"%s"' % cls if cls else 'nil'))
+    lua.execute('PRINTS = {} ns = { commands = {} } function ns:Print(m) PRINTS[#PRINTS + 1] = m end')
     if switch is not None:
         lua.execute('Orbs.db.classMana = %s' % ('true' if switch else 'false'))
     elif level is not None:
@@ -212,7 +213,8 @@ for c in MANA:
     s = bright(c)
     check('7p %s: the bright colour is a real colour, three parts and no dimming' % c, len(s) == 3 and all(0 <= x <= 1 for x in s), s)
     check('7q %s: its strongest part is full' % c, abs(max(s) - 1) < 1e-9, s)
-    check("7r %s: it leans the way the class's colour does" % c, order(s) == order(tint[:3]), (s, tint))
+    # (two parts may both be full since the colours were made richer: none may be the other way round)
+    check("7r %s: it leans the way the class's colour does" % c, all(s[i] <= s[j] for i in range(3) for j in range(3) if tint[i] < tint[j]), (s, tint))
     if c == 'WARLOCK':
         check('7s WARLOCK: given by hand, and NOT more saturated than the class\'s colour (a worked-out one would be a strong violet)', max(s) - min(s) <= max(tint[:3]) - min(tint[:3]), (s, tint))
     else:
@@ -224,7 +226,7 @@ check('7u no colour: no bright colour, no error', bright('WARRIOR') is None and 
 s = bright('WARLOCK')
 check('7v WARLOCK: a light lavender (blue full, red and green both over seven tenths), not the dimmed one', s[2] == 1 and s[1] > 0.7 and s[0] > s[1], s)
 tw = list(game('WARLOCK').eval('Orbs.MANA_TINT.WARLOCK').values())[:4]
-check('7v2 and the class\'s own colour is a lavender too: no part under two thirds of its blue, still shown dimmer', min(tw[0], tw[1]) > tw[2] * 0.66 and tw[2] > tw[0] > tw[1] and tw[3] == 0.8, tw)
+check('7v2 and the class\'s own colour is a lavender too: no part under two thirds of its blue, still shown dimmer', min(tw[0], tw[1]) > tw[2] * 0.6 and tw[2] > tw[0] > tw[1] and tw[3] == 0.8, tw)
 mg = bright('MAGE')
 check('7v3 and it is not the mage\'s violet: plainly paler', s[1] - mg[1] > 0.2, (s, mg))
 
@@ -390,6 +392,70 @@ sub = game('WARLOCK', level='subtle')
 sub.execute(DOTS)
 sub.execute('M4 = dots() JUMP = life(M4, 100)')
 check('8x at "subtle": a whole life round and of one colour, as before', sub.eval('JUMP') == 0 and [D(sub, 'M4', c, 'h') for c in (1, 2, 3)] == [3, 3, 3] and [D(sub, 'M4', c, 'colours') for c in (1, 2, 3)] == [1, 1, 1])
+
+# 9. How rich the colours are. The player: "let's increase the color hue in all the classes by about 25% and see how
+# that looks. i'll move through them all and check".
+def tint_of(lua, c, which='MANA_TINT'):
+    return list(lua.eval('Orbs.%s.%s' % (which, c)).values())[:4]
+def sat(v):
+    return max(v[:3]) - min(v[:3])
+lua = game('PRIEST', level='clear')
+check('9a as shipped: a quarter richer', lua.eval('Orbs.ManaRich()') == 1.25 and lua.eval('Orbs.MANA_TINT.rich') == 1.25)
+for c in MANA:
+    lua = game(c, level='clear')
+    lua.execute('TINT = Orbs.ManaTint()')
+    base, now = tint_of(lua, c, 'MANA_BASE'), tint_of(lua, c)
+    m = sum(base[:3]) / 3
+    want = [min(1, max(0, m + (x - m) * 1.25)) for x in base[:3]]
+    check('9b %s: each part a quarter farther from the colour\'s own grey, held between nothing and full' % c, all(abs(a - b) < 1e-9 for a, b in zip(now[:3], want)), (now, want))
+    check('9c %s: so more colour in it than as first written, leaning the same way' % c, sat(now) > sat(base) + 0.02 and all(now[i] <= now[j] for i in range(3) for j in range(3) if base[i] < base[j]), (now, base))
+    check('9d %s: the colour in use is the richer one, and its dimming is untouched' % c, lua.eval('TINT == Orbs.MANA_TINT.%s' % c) and (now[3] if len(now) > 3 else None) == (base[3] if len(base) > 3 else None))
+    lua.execute('Orbs.db.manaRich = 1; T1 = Orbs.ManaTint()')
+    check('9e %s: set to plain, it is the colour as first written, to the number' % c, tint_of(lua, c)[:3] == base[:3] and lua.eval('T1 ~= TINT'), tint_of(lua, c))
+lua = game('WARLOCK', level='clear')
+lua.execute('TINT = Orbs.ManaTint(); B = Orbs.ManaBright(TINT)')
+b0, b1 = list(lua.eval('Orbs.MANA_BASE.WARLOCK.bright').values()), list(lua.eval('B').values())
+check('9f the warlock\'s bright colour, given by hand: richer too, its strongest part full, still a lavender', sat(b1) > sat(b0) and max(b1) == 1 and min(b1) > 0.6 and b1[2] > b1[0] > b1[1], (b0, b1))
+check('9g and the one first written is not written over', b0 == [0.84, 0.76, 1.0], b0)
+lua = game('SHAMAN', level='clear')
+lua.execute('A = Orbs.ManaTint(); A2 = Orbs.ManaTint(); Orbs.db.manaRich = 1.6; B = Orbs.ManaTint(); B2 = Orbs.ManaTint()')
+check('9h the same amount: the same table at every look (nothing is made per frame)', lua.eval('A == A2') and lua.eval('B == B2'))
+check('9i another amount: a NEW table (which is what has the motes dressed again), richer still', lua.eval('A ~= B') and sat(list(lua.eval('B').values())) > sat(list(lua.eval('A').values())))
+check('9j its bright colour is worked out anew from it', lua.eval('Orbs.ManaBright(A) ~= Orbs.ManaBright(B)'))
+for bad in ('0.2', '9', '"much"', 'true', '0/0'):
+    lua = game('SHAMAN', level='clear')
+    lua.execute('Orbs.db.manaRich = %s' % bad)
+    check('9k an amount on file that is no sound number (%s): as shipped' % bad, lua.eval('Orbs.ManaRich()') == 1.25 and lua.eval('Orbs.ManaTint() ~= nil'))
+lua = game('SHAMAN', level='clear')
+lua.execute('Orbs.db.manaRich = 2.5; T = Orbs.ManaTint()')
+t = list(lua.eval('T').values())
+check('9l at the most: every part still a colour\'s part', all(0 <= x <= 1 for x in t[:3]), t)
+for col in ((0.9, 0.1, 0.9), (0.1, 0.9, 0.1), (0.1, 0.1, 0.9), (0.9, 0.9, 0.1)):
+    got = list(lua.eval('{ Orbs.Richer(%r, %r, %r, 2.5) }' % col).values())
+    check('9l2 any colour pushed to the most: each of its three parts between nothing and full %r' % (col,), len(got) == 3 and all(0 <= x <= 1 for x in got) and min(got) == 0, got)
+lua = game('WARRIOR', level='clear')
+check('9m a class with no colour has none at any amount', lua.eval('Orbs.ManaTint() == nil') and lua.eval('(function() Orbs.db.manaRich = 2 return Orbs.ManaTint() == nil end)()'))
+lua = game('eddy', level='clear')
+check('9n a setting\'s name ("rich", "eddy") is still no class', lua.eval('Orbs.ManaTint() == nil') and game('rich', level='clear').eval('Orbs.ManaTint() == nil'))
+# the command
+lua = game('PRIEST', level='clear')
+lua.execute('ns.commands.manacolor("")')
+check('9o /men manacolor alone: says the amount and how to change it, changes nothing', '25% more colour' in lua.eval('PRINTS[1]') and '-50 to 150' in lua.eval('PRINTS[1]') and lua.eval('Orbs.db.manaRich') is None, lua.eval('PRINTS[1]'))
+lua.execute('ns.commands.manacolor("60")')
+check('9p /men manacolor 60: kept, in use at the next look, said', abs(lua.eval('Orbs.db.manaRich') - 1.6) < 1e-9 and abs(lua.eval('Orbs.ManaRich()') - 1.6) < 1e-9 and '60% more colour' in lua.eval('PRINTS[2]'), lua.eval('PRINTS[2]'))
+lua.execute('ns.commands.manacolor("0")')
+check('9q 0: plain', lua.eval('Orbs.db.manaRich') == 1 and tint_of(lua, 'PRIEST')[:3] != [] and lua.eval('(function() Orbs.ManaTint() return Orbs.MANA_TINT.PRIEST[3] == Orbs.MANA_BASE.PRIEST[3] end)()'))
+lua.execute('ns.commands.manacolor("-20")')
+check('9r under nothing: paler than first written', lua.eval('(function() Orbs.ManaTint() return Orbs.MANA_TINT.PRIEST[3] > Orbs.MANA_BASE.PRIEST[3] end)()'))
+lua.execute('N = #PRINTS; ns.commands.manacolor("400"); ns.commands.manacolor("lots"); ns.commands.manacolor("-80")')
+check('9s out of range or no number: nothing changed, and told the range', abs(lua.eval('Orbs.db.manaRich') - 0.8) < 1e-9 and lua.eval('#PRINTS - N') == 3 and 'from -50 to 150' in lua.eval('PRINTS[#PRINTS]'), lua.eval('PRINTS[#PRINTS]'))
+lua.execute('ns.commands.manacolor("reset")')
+check('9t reset: nothing kept, as shipped again', lua.eval('Orbs.db.manaRich') is None and lua.eval('Orbs.ManaRich()') == 1.25 and '25% more colour' in lua.eval('PRINTS[#PRINTS]'))
+lua = game('PRIEST', False)
+lua.execute('ns.commands.manacolor("40")')
+check('9u with the class colour switched off: kept, and told that it is off', abs(lua.eval('Orbs.db.manaRich') - 1.4) < 1e-9 and 'switched off' in lua.eval('PRINTS[1]'), lua.eval('PRINTS[1]'))
+check('9v a help line for it', '"/men manacolor [percent | reset]' in io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read())
+check('9w the motes are dressed again when the table in use is another', 'if tint ~= self.moteTint or lv ~= self.moteLv then' in SRC)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

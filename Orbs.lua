@@ -1748,6 +1748,55 @@ local MANA_TINT = {
     eddy = 0.55, wisp = 0.60, flash = 0.35,
 }
 Orbs.MANA_TINT = MANA_TINT
+-- HOW RICH THE COLOURS ARE (0.1.942). The player: "let's increase the color
+-- hue in all the classes by about 25% and see how that looks. i'll move
+-- through them all and check". Read as: more colour in each class's colour
+-- (a hue itself can't be made more of: turning it would make gold green).
+-- Each part of a class's colour is pushed `rich` times as far from the
+-- colour's own grey, held between nothing and full: 1 is the colours as
+-- first written (MANA_BASE keeps those), 1.25 a quarter more. A bright
+-- colour given by hand (the warlock's) is pushed the same way and brought
+-- up until its strongest part is full. Everything that carries the class's
+-- colour takes it from these tables: eddies, wisps, the flash, the motes.
+-- `Orbs.db.manaRich` (a number from 0.5 to 2.5) is the player's own, set by
+-- "/men manacolor <percent more>" so an amount can be tried on each class
+-- without a new version; nothing set = MANA_TINT.rich. A class's table is
+-- made ANEW when the amount changes, which is what has the motes dressed
+-- again (they are dressed when the table they were dressed from is no
+-- longer the one in use).
+MANA_TINT.rich = 1.25
+local MANA_BASE = {}
+for class, t in pairs(MANA_TINT) do
+    if type(t) == "table" then MANA_BASE[class] = t end
+end
+Orbs.MANA_BASE = MANA_BASE
+Orbs.RICH_MIN, Orbs.RICH_MAX = 0.5, 2.5
+function Orbs.ManaRich()
+    local v = Orbs.db and Orbs.db.manaRich
+    if type(v) == "number" and v >= Orbs.RICH_MIN and v <= Orbs.RICH_MAX then return v end
+    return MANA_TINT.rich
+end
+-- One colour made richer (k over 1) or paler (under 1): three numbers.
+function Orbs.Richer(r, g, b, k)
+    local m = (r + g + b) / 3
+    return math.min(1, math.max(0, m + (r - m) * k)),
+        math.min(1, math.max(0, m + (g - m) * k)),
+        math.min(1, math.max(0, m + (b - m) * k))
+end
+function Orbs.ManaDress(k)
+    for class, base in pairs(MANA_BASE) do
+        local r, g, b = Orbs.Richer(base[1], base[2], base[3], k)
+        local t = { r, g, b, base[4] }
+        if base.bright then
+            local br, bg, bb = Orbs.Richer(base.bright[1], base.bright[2], base.bright[3], k)
+            local top = math.max(br, bg, bb, 0.001)
+            t.bright = { br / top, bg / top, bb / top }
+        end
+        MANA_TINT[class] = t
+    end
+    Orbs.manaRichAt = k
+end
+Orbs.ManaDress(MANA_TINT.rich)
 -- HOW STRONGLY, AND WHAT CARRIES IT (0.1.852). Two tries at making the
 -- colour seen went the wrong way: 0.1.850 leaned the slow light patterns to
 -- the class's colour and drew "threads" of it over the liquid, 0.1.851
@@ -1799,7 +1848,11 @@ function Orbs.ManaTint()
         local _, class = UnitClass("player")
         Orbs.manaClass = class or false
     end
-    local t = Orbs.manaClass and MANA_TINT[Orbs.manaClass]
+    -- (the saved amount is not there yet when this file loads, and it can
+    -- be changed while playing: asked at every look, dressed when it differs)
+    local k = Orbs.ManaRich()
+    if k ~= Orbs.manaRichAt then Orbs.ManaDress(k) end
+    local t = Orbs.manaClass and MANA_BASE[Orbs.manaClass] and MANA_TINT[Orbs.manaClass]
     return type(t) == "table" and t or nil, MANA_LEVEL[key]
 end
 -- The class's colour made BRIGHT AND SATURATED: each part pushed 1.8 times
@@ -1898,6 +1951,34 @@ end
 function Orbs.TintMix(r, g, b, tint, k)
     if not tint then return r, g, b, 1 end
     return r + (tint[1] - r) * k, g + (tint[2] - g) * k, b + (tint[3] - b) * k, tint[4] or 1
+end
+-- /men manacolor [percent] : how much more colour the class's colour has
+-- than as first written (25 = a quarter more, 0 = as written, -20 = paler).
+ns.commands = ns.commands or {}
+ns.commands.manacolor = function(rest)
+    local d = Orbs.db
+    if not d then return end
+    local word = (rest or ""):match("^%s*(%S*)")
+    local lo, hi = math.floor((Orbs.RICH_MIN - 1) * 100 + 0.5), math.floor((Orbs.RICH_MAX - 1) * 100 + 0.5)
+    local function now() return math.floor((Orbs.ManaRich() - 1) * 100 + 0.5) end
+    if word == "" then
+        ns:Print("Class colour in the mana orb: " .. now() .. "% more colour than plain. /men manacolor <" .. lo .. " to " .. hi
+            .. ">, or /men manacolor reset")
+        return
+    end
+    if word == "reset" then
+        d.manaRich = nil
+        ns:Print("Class colour in the mana orb: back to " .. now() .. "% more colour than plain.")
+        return
+    end
+    local n = tonumber(word)
+    if not n or n < lo or n > hi then
+        ns:Print("/men manacolor takes a number from " .. lo .. " to " .. hi .. " (percent more colour), or reset.")
+        return
+    end
+    d.manaRich = 1 + n / 100
+    ns:Print("Class colour in the mana orb: " .. now() .. "% more colour than plain."
+        .. ((d.classMana == false or d.classMana == "off") and " (The class colour is switched off in the settings.)" or ""))
 end
 -- ── end of the class in the mana ──────────────────────────────────────────
 

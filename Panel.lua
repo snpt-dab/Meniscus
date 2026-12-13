@@ -1881,6 +1881,7 @@ ns.commands.help = function()
         "/men petorbs | petgrid  pet orbs instead of the pet frame / show empty pet action slots",
         "/men cheer [save]  show a critical heal as it is drawn; save: on someone near death",
         "/men rawmouse [on | off]  turn raw mouse input on at every login",
+        "/men manacolor [percent | reset]  how much colour the class colour in the mana orb has",
         "/men debuffs [orb | panel]  where your debuffs stand: over the health orb, or in the character panel",
         "/men aura [flash | pulse | off | test]  a paladin with no aura on: how the aura row warns; test: see it for a few seconds",
         "/men bandage [forget]  the wait after a bandage as learned from the game; forget: learn it again",

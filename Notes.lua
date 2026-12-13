@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [942] = {
+        "The class colour in the mana orb has a quarter more colour in it, for every class. /men manacolor <number> tries another amount at once (0 is how it was, 50 is half as much again).",
+    },
     [941] = {
         "Arena: a card's rules now line up with the edges of the boss panel above them.",
     },
