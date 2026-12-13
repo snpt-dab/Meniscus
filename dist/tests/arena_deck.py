@@ -95,6 +95,8 @@ function M:GetModelFileID() return 1 end
 function M:SetTextColor(r, g, b) self.color = { r, g, b } end
 function M:SetAnimation(a) self.anim = a end
 function M:SetTexture(f) self.file = f end
+function M:SetTexCoord(...) self.coord = { ... } end
+function M:SetVertexColor(r, g, b, a) self.vcolor = { r, g, b, a } end
 function M:SetCreature(id) self.asked = (self.asked or 0) + 1; self.creature = id end
 function CreateFrame(kind, name, parent) return widget(kind, name, parent) end
 UIParent = widget("Frame")
@@ -1102,6 +1104,112 @@ check('16bd a game without those calls: said, on record, nothing raised', 'not t
 g3 = fresh('GetCategoryList = function() error("locked") end')
 g3.execute('ns.commands.arena("legacy"); p = PRINTS[#PRINTS]')
 check('16be a game whose call raises (the panel still locked, say): said, nothing raised', 'no list' in g3.eval('p') and g3.eval('MeniscusArena') is None, g3.eval('p'))
+
+# 17. Suits (0.1.930). The player, 2026-12-12 and 13: "some sort of minigame-type thing like a
+# rock-paper-scissors type weakness vs strength", then "sure let's start with three".
+u = fresh('MinimalUIDB.bestiary[40] = { n = "Shaman", hi = 10, t = "Humanoid", ag = 1, uc = "PALADIN" }; MinimalUIDB.bestiary[41] = { n = "Bear", hi = 10, t = "Beast", ag = 1, uc = "MAGE" }; MinimalUIDB.bestiary[42] = { n = "Brute", hi = 10, t = "Humanoid", ag = 1, uc = "WARRIOR" }')
+ue, ux = u.eval, u.execute
+check('17a three suits in a ring: each beats one and is beaten by one', ue('#AR.SUITS') == 3 and ue('AR.Stands("might", "guile")') == 1 and ue('AR.Stands("guile", "sorcery")') == 1 and ue('AR.Stands("sorcery", "might")') == 1
+      and ue('AR.Stands("guile", "might")') == -1 and ue('AR.Stands("sorcery", "guile")') == -1 and ue('AR.Stands("might", "sorcery")') == -1
+      and all(ue('AR.Stands("%s", "%s")' % (k, k)) == 0 for k in ('might', 'guile', 'sorcery')) and ue('AR.Bane("might")') == 'sorcery' and ue('AR.Bane("guile")') == 'might' and ue('AR.Bane("sorcery")') == 'guile')
+check('17b a fighter with no suit, or one that is none, is neither stronger nor weaker', ue('AR.Stands(nil, "might")') == 0 and ue('AR.Stands("might", nil)') == 0 and ue('AR.Stands("luck", "might")') == 0 and ue('AR.Stands("might", "luck")') == 0 and ue('AR.Edge(nil, nil)') == 1)
+check('17c what the edge is worth: fifteen in a hundred either way', ue('AR.EDGE') == 0.15 and ue('AR.Edge("might", "guile")') == 1.15 and ue('AR.Edge("guile", "might")') == 0.85 and ue('AR.Edge("might", "might")') == 1)
+SUITED = {10: 'guile', 11: 'might', 12: 'guile', 13: 'guile', 14: 'sorcery', 15: 'guile', 16: 'sorcery', 17: 'might', 18: 'guile', 19: 'guile', 20: 'might', 21: 'might', 40: 'sorcery', 41: 'sorcery', 42: 'might'}
+check('17d a creature\'s suit from what the book knows: mana, a spell or a curse is Sorcery (a beast too); poison, sickness, a stun and any other beast Guile; all else Might',
+      all(ue('AR.Fighter(%d, 1).suit' % i) == sv for i, sv in SUITED.items()), [(i, ue('AR.Fighter(%d, 1).suit' % i)) for i in SUITED])
+check('17e someone you talk to is Sorcery (they mend)', ue('AR.Fighter(30, 1, true).suit') == 'sorcery' and ue('AR.Fighter(31, 1, true).suit') == 'sorcery' and ue('AR.Fighter(35, 1, true, 12).suit') == 'sorcery')
+CLS = {'WARRIOR': 'might', 'PALADIN': 'might', 'ROGUE': 'guile', 'HUNTER': 'guile', 'DRUID': 'guile', 'MAGE': 'sorcery', 'WARLOCK': 'sorcery', 'PRIEST': 'sorcery', 'SHAMAN': 'sorcery'}
+check('17f a player\'s card goes by class, whatever it can do; a class not known is Might', all(ue('AR.Friend({ n = "Pal", c = "%s", l = 10 }, 1).suit' % c) == sv for c, sv in CLS.items()) and ue('AR.Friend({ n = "Pal", c = "MONK", l = 10 }, 1).suit') == 'might' and ue('AR.Friend({ n = "Pal", l = 10 }, 1).suit') == 'might')
+check('17g the rule itself, on fighters made by hand', ue('AR.SuitOf({ keys = { mend = true }, t = "Beast" })') == 'sorcery' and ue('AR.SuitOf({ keys = { sorcery = true } })') == 'sorcery' and ue('AR.SuitOf({ keys = { venom = true } })') == 'guile' and ue('AR.SuitOf({ keys = { hex = true, venom = true } })') == 'sorcery' and ue('AR.SuitOf({ keys = {}, mana = true })') == 'sorcery'
+      and ue('AR.SuitOf({ keys = { stun = "Fear" } })') == 'guile' and ue('AR.SuitOf({ keys = { plague = true } })') == 'guile' and ue('AR.SuitOf({ keys = { guard = true, bane = true }, t = "Giant" })') == 'might' and ue('AR.SuitOf({})') == 'might' and ue('AR.SuitOf(nil)') == 'might')
+check('17h a boss keeps its creature\'s suit; a card its fighter\'s', ue('AR.Boss(AR.Fighter(14, 1)).suit') == 'sorcery' and ue('AR.Boss(AR.Fighter(17, 1)).suit') == 'might' and ue('AR.OfCard({ u = 1, id = 12, q = 3 }, 1).suit') == 'guile' and ue('AR.OfCard({ u = 2, pc = { n = "Pal", c = "MAGE", l = 9 } }, 1).suit') == 'sorcery')
+# the fight: one card and a boss, the dice always the same
+ux('''
+function duel(cs, bs, keys, rules, roll)
+  local c = mk("Card", 4000, 40, keys, rules); c.suit = cs
+  local b = mk("Boss", 4000, 60, keys and { venom = true } or nil); b.suit = bs
+  local res = AR.Battle({ c }, b, fixed(roll or 0.5), true)
+  local out = { pace = AR.PaceOf({ c, b }) }
+  for _, e in ipairs(res.events) do
+    if (e.k == "hit" or e.k == "spell") and e.a == 1 and not out.mine then out.mine, out.ms = e.dmg, e.s end
+    if (e.k == "hit" or e.k == "spell") and e.a == 2 and not out.his then out.his, out.hs = e.dmg, e.s end
+    if e.k == "tick" and e.t == 2 and not out.tickB then out.tickB = e.dmg end
+    if e.k == "tick" and e.t == 1 and not out.tickC then out.tickC = e.dmg end
+  end
+  return out
+end
+function blowOf(atk, pace, roll, e) return math.max(1, math.floor(atk * (0.55 + 0.45 * roll) * pace * e)) end
+function tickOf(atk, pace, e) return math.max(1, math.floor(atk * pace * 0.25 * e)) end
+up, same, down, none = duel("might", "guile"), duel("might", "might"), duel("might", "sorcery"), duel(nil, "guile")
+''')
+check('17i a blow at the suit yours beats lands harder by the edge, and the boss\'s blow at you softer; it is marked on both',
+      ue('up.mine') == ue('blowOf(40, up.pace, 0.5, 1.15)') and ue('up.his') == ue('blowOf(60, up.pace, 0.5, 0.85)') and ue('up.ms') == 1 and ue('up.hs') == -1 and ue('up.mine') > ue('same.mine') and ue('up.his') < ue('same.his'),
+      (ue('up.mine'), ue('same.mine'), ue('up.his'), ue('same.his')))
+check('17j at the suit that beats yours it is the other way round', ue('down.mine') == ue('blowOf(40, down.pace, 0.5, 0.85)') and ue('down.his') == ue('blowOf(60, down.pace, 0.5, 1.15)') and ue('down.ms') == -1 and ue('down.hs') == 1 and ue('down.mine') < ue('same.mine') and ue('down.his') > ue('same.his'))
+check('17k the same suit, or a fighter with none: every blow as it was before suits, and nothing marked',
+      ue('same.mine') == ue('blowOf(40, same.pace, 0.5, 1)') and ue('same.his') == ue('blowOf(60, same.pace, 0.5, 1)') and ue('same.ms') is None and ue('same.hs') is None and ue('none.mine') == ue('same.mine') and ue('none.his') == ue('same.his') and ue('none.ms') is None)
+ux('vu, vs, vd = duel("might", "guile", { venom = true }, { { w = "always", d = "venom" } }, 0.2), duel("might", "might", { venom = true }, { { w = "always", d = "venom" } }, 0.2), duel("might", "sorcery", { venom = true }, { { w = "always", d = "venom" } }, 0.2)')
+check('17l a poison bites by its giver\'s suit too: the card\'s on the boss, the boss\'s on the card',
+      ue('vu.tickB') == ue('tickOf(40, vu.pace, 1.15)') and ue('vs.tickB') == ue('tickOf(40, vs.pace, 1)') and ue('vd.tickB') == ue('tickOf(40, vd.pace, 0.85)') and ue('vu.tickB') > ue('vs.tickB') > ue('vd.tickB')
+      and ue('vu.tickC') == ue('tickOf(60, vu.pace, 0.85)') and ue('vs.tickC') == ue('tickOf(60, vs.pace, 1)') and ue('vd.tickC') == ue('tickOf(60, vd.pace, 1.15)'),
+      [(ue('%s.tickB' % k), ue('%s.tickC' % k)) for k in ('vu', 'vs', 'vd')])
+ux('''
+function odds(ps)
+  local party = {}
+  for i = 1, 3 do party[i] = mk("C" .. i, 300, 30); party[i].suit = ps end
+  local boss = mk("Boss", 980, 79); boss.suit = "might"
+  return AR.Forecast(party, boss, 5, 300).win
+end
+oS, oM, oG = odds("sorcery"), odds("might"), odds("guile")
+''')
+check('17m the forecast counts suits: the same three cards against the same boss win far more often in the suit that beats it, and far less in the one it beats', ue('oS') > ue('oM') + 0.2 and ue('oM') > ue('oG') + 0.1 and 0.1 < ue('oM') < 0.6, (ue('oS'), ue('oM'), ue('oG')))
+ux('pair = { mk("A", 9, 9), mk("B", 9, 9) }; pair[1].suit, pair[2].suit = "might", "guile"')
+check('17n the words of a blow say what the suits did, and nothing where they did nothing',
+      ue('AR.Words({ k = "hit", a = 1, t = 2, dmg = 7, s = 1 }, pair)') == 'A hits B for 7. Might beats Guile.' and ue('AR.Words({ k = "spell", a = 2, t = 1, dmg = 7, s = -1 }, pair)') == 'B casts at A for 7. Might blunts Guile.'
+      and ue('AR.Words({ k = "hit", a = 1, t = 2, dmg = 7 }, pair)') == 'A hits B for 7.', ue('AR.Words({ k = "spell", a = 2, t = 1, dmg = 7, s = -1 }, pair)'))
+check('17o a suit in words, and what it means against a boss', ue('AR.SuitWords("guile")') == 'Guile: beats Sorcery, loses to Might.' and ue('AR.SuitWords("x")') is None and 'Might beats Guile' in ue('AR.EdgeWords("might", "guile", "Wolf")')
+      and '15% harder' in ue('AR.EdgeWords("might", "guile", "Wolf")') and 'Sorcery beats Might' in ue('AR.EdgeWords("might", "sorcery", "Mage")') and '15% softer, and it is hit 15% harder' in ue('AR.EdgeWords("might", "sorcery", "Mage")')
+      and ue('AR.EdgeWords("might", "might", "Ogre")') is None and ue('AR.EdgeWords(nil, "might", "Ogre")') is None)
+# the table: one card of each suit seated
+x = fresh()
+xe, xx = x.eval, x.execute
+xx('a = AR.Bank(); a.starter = true; pm = AR.Add(a, { pc = { n = "Friend One", c = "WARRIOR", l = 10 } }); pg = AR.Add(a, { pc = { n = "Friend Two", c = "ROGUE", l = 10 } }); ps = AR.Add(a, { pc = { n = "Friend Three", c = "MAGE", l = 10 } }); AR.Seat(a, pm.u); AR.Seat(a, pg.u); AR.Seat(a, ps.u)')
+xx('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles')
+KEYS = ['might', 'guile', 'sorcery']
+
+
+def signs(expr):
+    return [xe('%s[%d].suit.sign' % (expr, i)) for i in (1, 2, 3)]
+
+
+def want():
+    return [xe('AR.Stands("%s", S.boss.suit)' % k) for k in KEYS]
+
+
+check('17p every card on the table shows its suit, the boss too; the emblem is the suit\'s own', [xe('C[%d].suit.key' % i) for i in (1, 2, 3)] == KEYS and xe('C[4].suit.key') == xe('S.boss.suit') and xe('C[4].suit.key') in KEYS
+      and all(xe('C[%d].suit.icon.shown' % i) and xe('C[%d].suit.disc.shown' % i) for i in (1, 2, 3, 4)) and xe('C[1].suit.icon.file') == 'Interface/AddOns/Meniscus/Media/micro_stat_str.tga'
+      and xe('C[2].suit.icon.file').endswith('micro_wpn_dagger.tga') and xe('C[3].suit.icon.file').endswith('micro_wpn_wand.tga') and xe('C[1].suit.icon.vcolor[1]') == xe('AR.SUIT.might.color[1]'))
+check('17q beside it an arrow against the boss on the table: one card is the answer, one is answered, one neither; the boss has none',
+      signs('C') == want() and sorted(signs('C')) == [-1, 0, 1] and all(bool(xe('C[%d].suit.arrow.shown' % i)) == (signs('C')[i - 1] != 0) for i in (1, 2, 3)) and xe('C[4].suit.sign') == 0 and not xe('C[4].suit.arrow.shown'), (signs('C'), want()))
+UP, DOWN = signs('C').index(1) + 1, signs('C').index(-1) + 1
+check('17r up and green where it beats the boss, down and red where the boss beats it', xe('C[%d].suit.arrow.coord[3]' % UP) == 0 and xe('C[%d].suit.arrow.coord[4]' % UP) == 1 and xe('C[%d].suit.arrow.vcolor[2]' % UP) > xe('C[%d].suit.arrow.vcolor[1]' % UP)
+      and xe('C[%d].suit.arrow.coord[3]' % DOWN) == 1 and xe('C[%d].suit.arrow.coord[4]' % DOWN) == 0 and xe('C[%d].suit.arrow.vcolor[1]' % DOWN) > xe('C[%d].suit.arrow.vcolor[2]' % DOWN))
+check('17s the tiles of the deck say the same, seated or not', [xe('TL[%d].suit.key' % i) for i in (1, 2, 3)] == KEYS and signs('TL') == want() and all(bool(xe('TL[%d].suit.arrow.shown' % i)) == (signs('TL')[i - 1] != 0) for i in (1, 2, 3)) and xe('TL[1].suit.disc') is None)
+xx('was = S.boss.suit; turns = 0; repeat AR:Rung(1); turns = turns + 1 until S.boss.suit ~= was or turns > 40')
+check('17t another boss of another suit: the arrows turn with it', xe('S.boss.suit') != xe('was') and signs('C') == want() and signs('TL') == want() and xe('C[4].suit.key') == xe('S.boss.suit'), (xe('was'), xe('S.boss.suit'), signs('C')))
+UP, DOWN, EVEN = signs('C').index(1) + 1, signs('C').index(-1) + 1, signs('C').index(0) + 1
+xx('function tip(w) GameTooltip.lines = nil; w.scripts.OnEnter(w); return table.concat(GameTooltip.lines or {}, "\\n") end')
+check('17u a card\'s tooltip: its suit in words, and how it stands against this boss; nothing of that for the one that neither beats nor is beaten',
+      all(xe('AR.SuitWords("%s")' % KEYS[i - 1]) in xe('tip(C[%d])' % i) for i in (1, 2, 3)) and 'harder, and it is hit 15% softer' in xe('tip(C[%d])' % UP) and xe('S.boss.name') in xe('tip(C[%d])' % UP)
+      and 'softer, and it is hit 15% harder' in xe('tip(C[%d])' % DOWN) and 'against' not in xe('tip(C[%d])' % EVEN) and 'harder, and it is hit' in xe('tip(TL[%d])' % UP), xe('tip(C[%d])' % UP))
+check('17v the boss\'s tooltip says its suit and no more of suits', xe('AR.SuitWords(S.boss.suit)') in xe('tip(C[4])') and 'against' not in xe('tip(C[4])'), xe('tip(C[4])'))
+xx('AR:Fight(); AR.Step({ k = "hit", a = %d, t = 4, dmg = 12, hp = 50, s = 1 }, true); f1 = C[4].floats[1].text; l1 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 9, hp = 41, s = -1 }, true); f2 = C[4].floats[2].text; l2 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 10, hp = 31 }, true); f3 = C[4].floats[3].text' % (UP, DOWN, EVEN))
+check('17w in the fight a blow the suits made harder is marked on its number, and the line says why', xe('f1') == '-12!' and ' beats ' in xe('l1') and xe('f2') == '-9' and ' blunts ' in xe('l2') and xe('f3') == '-10', (xe('f1'), xe('l1'), xe('f2'), xe('l2'), xe('f3')))
+check('17x the fight as played marks its own blows so', xe('(function() for _, e in ipairs(S.result.events) do if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == 4 and e.t == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= nil then return false end end return true end)()' % (UP, DOWN, EVEN)) is True)
+check('17y the guide says there are suits', 'Might beats Guile' in guide[guide.index('"The Arena"'):guide.index('"The Arena"') + 1200])
+z = fresh('MinimalUIDB.bestiary = {}')
+z.execute('a = AR.Bank(); a.starter = true; AR.Add(a, { pc = { n = "Friend One", c = "ROGUE", l = 10 } }); ns.commands.arena(); TL = AR.Tiles')
+check('17z with no boss on the table a card has its suit and no arrow', z.eval('S.boss') is None and z.eval('TL[1].suit.key') == 'guile' and z.eval('TL[1].suit.sign') == 0 and not z.eval('TL[1].suit.arrow.shown') and z.eval('TL[1].suit.icon.shown'))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

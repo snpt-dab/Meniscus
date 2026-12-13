@@ -12,9 +12,9 @@ shelf ...") and is not repeated here. Newest decisions first.
 - NOTHING of 0.1.913 to 0.1.917 has been seen in game (deck, finds, the window's layout,
   the scaled cards, the window on a low screen, the sounds). The first look is a first
   look: measure a screenshot before calling a layout seen.
-- The rework's first three parts are BUILT (0.1.929, below): stamina and rest in place of
-  death, five tiers with new find rates, duplicates folded in or offered for luck. Suits
-  and feats are not. All of it UNSEEN IN GAME.
+- The rework's first four parts are BUILT: stamina and rest in place of death, five tiers
+  with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
+  (0.1.930). Feats and earned cards are not. All of it UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
@@ -49,6 +49,70 @@ Asked for at the handover; the player: "per-machine switch is fine".
   the shelf" says the flag has "no command and no setting"; since 0.1.927 there is the
   unlisted command and the saved switch, and a new shelved feature's load-time code goes
   through `ns.Shelve`.
+
+## A version's number is given at the moment of shipping (since 0.1.930)
+
+- What happened, 2026-12-13: this thread wrote its patch note under 928 while its put-backs
+  ran; the main thread shipped 928 first. For some minutes Notes.lua in the folder held two
+  entries numbered 928 (what testers got was right; fixed as 0.1.929).
+- So this thread never writes a number by hand. The note's lines wait in
+  `dist/handoff/note.txt` (local, one line of the note per line). `ship-only.sh` with
+  `NOTE=dist/handoff/note.txt` runs the tests, then, seconds before the commit, has
+  `stamp.py` write `[n] = { ... }` into Notes.lua under the number free at THAT moment,
+  add n to `ns.NOTES_OF.arena` (not with `NOTE_ALL=1`) and turn the version token (zero, one, then the word NEXT, with
+  dots between) in the files named into the version. It refuses when Notes.lua holds changes not yet
+  committed (the other thread mid-ship) and says so loudly if the count moved under it.
+- In this thread's files that token stands for "the version being built". (It is not
+  spelled out here: the script would turn it into a number.)
+- For the main thread: the same hazard runs the other way (a note of yours written before
+  your tests finish). The cure is the same: the number last, by the script.
+- Asked by the player the same day: "should we split this out into its own sister addon?"
+  Claude's view, given in chat: yes, as the end state, when the Arena is ready for
+  testers; not decided. What it would take, measured: Arena.lua uses about fifteen of the
+  addon's helpers (all reachable: Core.lua sets `_G.Meniscus = ns`) and the bestiary's
+  three callbacks; the main addon knows the Arena in five places (the bestiary's pill, a
+  settings row, a guide card, two help lines, the notes), which would become things the
+  sister addon registers; its deck would move from `MinimalUIDB.arena` to a saved file of
+  its own; and a second folder needs a place in the repository, the tester zip and the
+  updater. The shelf and `/men feature` would go: the game's own addon list is the switch.
+
+## Suits (0.1.930; `AR.SUITS`, `AR.SUIT`, `AR.EDGE`, `AR.SuitOf`, `AR.Stands`, `AR.Edge`, `AR.Bane`, `AR.SuitWords`, `AR.EdgeWords`; the window's `makeSuit`, `setSuit`, `suitSign`)
+
+The player: "build the 3 suits now please".
+
+- Might beats Guile, Guile beats Sorcery, Sorcery beats Might. Every fighter has one
+  (`f.suit`), the boss too. A blow at the suit yours beats lands `AR.EDGE` harder, at the
+  suit that beats yours as much softer; a poison's bite goes by its giver's suit. Heals,
+  guards and stuns are not touched. A blow so changed is marked in its event (`e.s`), on
+  its floating number ("!" for a harder one) and in the line of words.
+- `AR.EDGE` is 0.15, NOT the "quarter" the whiteboard told the player. MEASURED (400 trial
+  fights a party; three even cards against a Might boss they beat 32 in 100 with no suit
+  in it): at 0.25 one card of the right suit made that 65 and three made it 99, three of
+  the wrong suit 0; that is worth more than a tier. At 0.15: 52, 75, 90, and 4.
+- Whose suit (`AR.SuitOf`): mana, a spell, a curse or mending is Sorcery (so everyone you
+  talk to: they mend); poison, sickness, a stun and any other beast Guile; all else
+  Might. A player's card by class (`AR.SUIT_CLASS`). Worked out anew each time, never
+  kept on the card: a creature's suit can change when the book learns more of it.
+- MEASURED on the player's own book that day (268 creatures that can fight): the rule as
+  first told ("casts: Sorcery") gave Might 140, Guile 117, Sorcery 11. No triangle. The
+  book never has `mana` on a record; it has the game's word for a creature's class
+  (`uc`: WARRIOR 215, PALADIN 26, MAGE 9). With PALADIN and MAGE as "has mana", and
+  menders: Might 118, Guile 114, Sorcery 36, spread evenly along the ladder; and all 161
+  people talked to are Sorcery. So the three ways to find a card are the three suits:
+  beasts hunted, fighters fought, casters and people talked to. ASSUMED, not measured:
+  that the middle word means "fights and has mana" on this game.
+- On screen: the suit's emblem on a dark disc at the picture's top right (the addon's own
+  icons, looked at on a sheet at card size: the arm for Might, the dagger for Guile, the
+  wand for Sorcery; colours Claude's), and left of it an arrow, green and up where the
+  card's suit beats the boss's, red and down where the boss's beats it. The same on each
+  tile of the deck (left, middle line). Tooltips: "Guile: beats Sorcery, loses to Might."
+  and, for a card, how it stands against the boss on the table. The guide's card says the
+  ring.
+- NOT built: five suits; a call made by the player in a fight; suits on abilities.
+- Tests: `dist/tests/arena_deck.py` section 17 (321 checks in all: the ring, whose suit,
+  a blow's and a poison's numbers with the dice held still, the forecast, the words, then
+  the table with one card of each suit seated). 73 bugs put back with `mutsuits.py` in the
+  scratchpad, each caught (15 by a crash of the test); one left out as a doubled safeguard.
 
 ## The rework, built so far (0.1.929; tag `stage/before-arena-rework`)
 
@@ -264,7 +328,7 @@ Answered 2026-12-13 (see "The rework, built so far"): 1, 2, 3, and 4 as "three f
 
 1. After a first play: are three pips and five minutes of rest a pip right? Is a point
    (+1 or a twentieth, ten a card) too much or too little? Should luck also raise how
-   OFTEN a card is found?
+   OFTEN a card is found? Is a suit's edge (15 in 100 each way) felt, or too much?
 2. Five suits: wanted after the triangle has been played? (Claude's view: the triangle
    first; five only if three feels solved.) Is a call made by the player in a fight
    wanted at all?
@@ -277,4 +341,7 @@ Answered 2026-12-13 (see "The rework, built so far"): 1, 2, 3, and 4 as "three f
 Still open from before the shelf: what a beaten boss should give; which whens and
 abilities are missing.
 
-Next to build, in order: suits (the triangle), then feats and signature cards.
+5. A sister addon: split the Arena out when it goes to testers? (See "A version's
+   number ...".)
+
+Next to build: feats and signature cards (after `/men arena legacy` has been read).

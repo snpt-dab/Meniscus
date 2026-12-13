@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [930] = {
+        "Arena: every card and every boss now has a suit, shown as a small emblem on its picture: Might, Guile or Sorcery. Might beats Guile, Guile beats Sorcery, Sorcery beats Might. A card whose suit beats the boss's hits 15% harder and is hit 15% softer; with the suits the other way round it is the reverse.",
+        "Arena: a green arrow on a card, and on its tile in the deck, marks a suit that beats the boss on the table; a red arrow one the boss's suit beats. The forecast counts suits, and a card's tooltip says how it stands against the boss.",
+        "Arena: beasts, and creatures that poison, sicken or stun, are Guile. Creatures with mana or spells, and anyone you talk to, are Sorcery. The rest are Might. A player's card goes by its class.",
+    },
     [929] = {
         "Arena: cards no longer die. Each card has three pips of stamina; a fight costs one, and a card that falls is spent. Stamina comes back while you rest at an inn or in a city, logged in or out: a pip for every five minutes. Cards that had fallen for good are back.",
         "Arena: a find now has one of five tiers: Common, Uncommon, Rare, Epic, Legendary. A higher tier is stronger, can rise further and holds more rules (two for a Common card, up to four). Cards are found more often than before (about one kill in 25), and the two highest tiers are very rare. Elites, rare creatures and bosses give a better tier at least.",
@@ -782,7 +787,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

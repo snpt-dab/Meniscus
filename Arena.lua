@@ -46,6 +46,13 @@ local T = ns.Theme
 --     to improve drop odds". A second card of one creature can be FOLDED
 --     into the other (a point of attack or health, and its xp), or OFFERED
 --     for luck (the next finds roll their tier twice and keep the better).
+--   SUITS (0.1.930). "some sort of minigame-type thing like a
+--     rock-paper-scissors type weakness vs strength", then "sure let's
+--     start with three". Every fighter, the boss too, has one of three
+--     suits (AR.SUIT), worked out from what your book knows of it. Might
+--     beats Guile, Guile beats Sorcery, Sorcery beats Might: a blow at the
+--     suit yours beats lands AR.EDGE harder, at the suit that beats yours
+--     as much softer (0.15: the player was told "a quarter"; see AR.EDGE). So the party is picked to answer the boss.
 -- From "THE GAME" to "THE WINDOW" nothing makes a frame (the test runs it).
 
 local AR = ns:NewModule("Arena", { enabled = true, sounds = true })
@@ -106,6 +113,74 @@ AR.CLASS = {
     DRUID = { "mend" }, SHAMAN = { "mend", "sorcery" }, MAGE = { "sorcery" },
     WARLOCK = { "hex", "sorcery" }, ROGUE = { "stun", "venom" }, HUNTER = { "venom" },
 }
+-- THE SUITS, in the order each beats the next (the last beats the first).
+-- `icon`: one of the addon's own emblems; `color`: Claude's picks, as are
+-- the names and AR.EDGE.
+AR.SUITS = { "might", "guile", "sorcery" }
+AR.SUIT = {
+    might = { word = "Might", beats = "guile", icon = "micro_stat_str", color = { 0.93, 0.47, 0.33 } },
+    guile = { word = "Guile", beats = "sorcery", icon = "micro_wpn_dagger", color = { 0.47, 0.86, 0.52 } },
+    sorcery = { word = "Sorcery", beats = "might", icon = "micro_wpn_wand", color = { 0.58, 0.64, 1.00 } },
+}
+-- (MEASURED, 400 trial fights a party, three even cards against a Might
+-- boss they beat 32 times in 100 with no suit in it: at a quarter each way
+-- one card of the right suit made that 65 and three made it 99, more than a
+-- tier is worth; at 0.15 it is 52, 75 and 90, and three of the wrong suit 4.)
+AR.EDGE = 0.15
+-- The suit that beats `key`.
+function AR.Bane(key)
+    for _, k in ipairs(AR.SUITS) do
+        if AR.SUIT[k].beats == key then return k end
+    end
+end
+-- A suit in words: what it beats and what beats it.
+function AR.SuitWords(key)
+    local suit = AR.SUIT[key or ""]
+    if not suit then return nil end
+    return suit.word .. ": beats " .. AR.SUIT[suit.beats].word .. ", loses to " .. AR.SUIT[AR.Bane(key)].word .. "."
+end
+-- How a card of suit `mine` fares against `who` of suit `theirs`, in words;
+-- nil where suits decide nothing between them.
+function AR.EdgeWords(mine, theirs, who)
+    local s = AR.Stands(mine, theirs)
+    if s == 0 then return nil end
+    local pct = floor(AR.EDGE * 100 + 0.5) .. "%"
+    local m, t = AR.SUIT[mine].word, AR.SUIT[theirs].word
+    if s > 0 then return m .. " beats " .. t .. ": against " .. who .. " its blows land " .. pct .. " harder, and it is hit " .. pct .. " softer." end
+    return t .. " beats " .. m .. ": against " .. who .. " its blows land " .. pct .. " softer, and it is hit " .. pct .. " harder."
+end
+AR.SUIT_CLASS = {
+    WARRIOR = "might", PALADIN = "might", ROGUE = "guile", HUNTER = "guile", DRUID = "guile",
+    MAGE = "sorcery", WARLOCK = "sorcery", PRIEST = "sorcery", SHAMAN = "sorcery",
+}
+-- A fighter's suit, from what the book knows of it: what has mana, casts,
+-- curses or mends (so: anyone you talk to) is Sorcery; what poisons,
+-- sickens or stuns, and any beast, is Guile; all else is Might. A player's
+-- goes by class. (So a creature's suit can change when your book learns
+-- more of it.) MEASURED on the player's own book, 2026-12-13, 268
+-- creatures: with "casts or curses" alone Sorcery was 11 of them, and a
+-- triangle with one corner missing is no triangle; so mana and mending
+-- count, and the three sources of cards are the three suits: beasts hunted,
+-- fighters fought, casters and people talked to.
+function AR.SuitOf(f)
+    if type(f) ~= "table" then return "might" end
+    if f.pc then return AR.SUIT_CLASS[f.cls or ""] or "might" end
+    local k = f.keys or {}
+    if k.sorcery or k.hex or k.mend or f.mana then return "sorcery" end
+    if k.venom or k.plague or k.stun or f.t == "Beast" then return "guile" end
+    return "might"
+end
+-- How suit `mine` stands against suit `theirs`: 1 (mine beats it), -1 (it
+-- beats mine), 0 (the same suit, or one of them has none).
+function AR.Stands(mine, theirs)
+    local m, t = AR.SUIT[mine or ""], AR.SUIT[theirs or ""]
+    if not m or not t then return 0 end
+    if m.beats == theirs then return 1 end
+    if t.beats == mine then return -1 end
+    return 0
+end
+-- What a blow of suit `mine` at suit `theirs` is multiplied by.
+function AR.Edge(mine, theirs) return 1 + AR.EDGE * AR.Stands(mine, theirs) end
 
 -- A stream of numbers from 0 up to (not reaching) 1 that is the same for
 -- the same seed, so a forecast and the test can be repeated.
@@ -264,8 +339,14 @@ function AR.Fighter(id, k, folk, lvlIf)
         if not named[name] then f.keys.bane = true end
     end
     if r.mana or r.uc == "MAGE" then f.keys.sorcery = true end
+    -- (for its suit: the game's own word for a creature that has mana. On
+    -- file the book has three such words, WARRIOR, PALADIN and MAGE; that
+    -- the middle one means "fights and has mana" is taken from the game's
+    -- family, not measured here.)
+    if r.mana or r.uc == "MAGE" or r.uc == "PALADIN" then f.mana = true end
     if isFolk then f.keys.mend = true end
     if AR.TOUGH[rk or ""] then f.keys.guard = true end
+    f.suit = AR.SuitOf(f)
     return f
 end
 -- A player you were grouped with, as a fighter. `pc` = { n, c, l }.
@@ -274,6 +355,7 @@ function AR.Friend(pc, k)
     local f = { name = pc.n, lvl = pc.l, cls = str(pc.c) and pc.c or nil, pc = true, keys = {} }
     f.hp, f.atk = max(1, floor((k or 1) * AR.BaseHealth(pc.l) + 0.5)), max(1, AR.BaseHit(pc.l))
     for _, key in ipairs(AR.CLASS[pc.c or ""] or {}) do f.keys[key] = true end
+    f.suit = AR.SuitOf(f)
     return f
 end
 -- Every creature of your own book that can fight, in the order of their
@@ -441,7 +523,9 @@ end
 -- uses the first of its rules that holds and can be done, else it strikes.
 -- The boss hits whoever guards, else anyone, and uses its own tricks by
 -- chance. With `tell` every step is set down in `events`:
---   { k = "hit" | "spell", a, t, dmg, hp }   { k = "miss", a, t }
+--   { k = "hit" | "spell", a, t, dmg, hp, s }   { k = "miss", a, t }
+--     (s: 1 where the striker's suit beats the struck one's, -1 the other
+--      way round, nothing where suits do not come into it)
 --   { k = "skip", a }   { k = "tick", t, dmg, hp }   { k = "down", t, round }
 --   { k = "stun" | "venom" | "plague" | "hex" | "bane", a, t }
 --   { k = "mend", a, t, heal, hp }   { k = "guard", a }   { k = "leave", a }
@@ -462,6 +546,9 @@ function AR.Battle(party, boss, rng, tell)
     local function say(e) if ev then ev[#ev + 1] = e end end
     local function out(i) return st[i].dead or st[i].gone end
     local function share(i) return st[i].hp / st[i].max end
+    -- (suits: how a's stands against t's, and what its blows are worth)
+    local function stands(a, t) return AR.Stands(all[a].suit, all[t].suit) end
+    local function edge(a, t) return 1 + AR.EDGE * stands(a, t) end
     local function drop(i)
         st[i].hp, st[i].dead = 0, true
         if i ~= B then
@@ -504,9 +591,10 @@ function AR.Battle(party, boss, rng, tell)
             say({ k = "miss", a = a, t = t })
             return false
         end
-        local dmg = max(1, floor(A.atk * (0.55 + 0.45 * rng()) * pace * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1)))
+        local dmg = max(1, floor(A.atk * (0.55 + 0.45 * rng()) * pace * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t)))
         him.hp = him.hp - dmg
-        say({ k = spell and "spell" or "hit", a = a, t = t, dmg = dmg, hp = max(0, him.hp) })
+        local s = stands(a, t)
+        say({ k = spell and "spell" or "hit", a = a, t = t, dmg = dmg, hp = max(0, him.hp), s = s ~= 0 and s or nil })
         if him.hp <= 0 then
             drop(t)
             return false
@@ -554,7 +642,7 @@ function AR.Battle(party, boss, rng, tell)
                         end
                         if (A.keys.venom or A.keys.bane) and him.tick == 0 and rng() < AR.TAINT then
                             him.tick = A.keys.venom and 3 or 2
-                            him.tickDmg = max(1, floor(A.atk * pace * (A.keys.venom and 0.25 or 0.2)))
+                            him.tickDmg = max(1, floor(A.atk * pace * (A.keys.venom and 0.25 or 0.2) * edge(a, t)))
                             say({ k = A.keys.venom and "venom" or "bane", a = a, t = t })
                         end
                         if A.keys.plague and him.weak == 0 and rng() < AR.TAINT then
@@ -603,7 +691,7 @@ function AR.Battle(party, boss, rng, tell)
                             say({ k = "stun", a = a, t = B })
                         elseif act == "venom" or act == "bane" then
                             bs.tick = act == "venom" and 3 or 2
-                            bs.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2)))
+                            bs.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2) * edge(a, B)))
                             say({ k = act, a = a, t = B })
                         elseif act == "plague" then
                             bs.weak = 3
@@ -1025,8 +1113,11 @@ end
 -- fighters and then the boss.
 function AR.Words(e, all)
     local A, D = e.a and all[e.a].name, e.t and all[e.t].name
-    if e.k == "hit" then return A .. " hits " .. D .. " for " .. e.dmg .. "."
-    elseif e.k == "spell" then return A .. " casts at " .. D .. " for " .. e.dmg .. "."
+    if e.k == "hit" or e.k == "spell" then
+        -- (a blow that suits made harder or softer says so)
+        local sa, sd = AR.SUIT[all[e.a].suit or ""], AR.SUIT[all[e.t].suit or ""]
+        local why = (e.s and sa and sd) and (e.s > 0 and (" " .. sa.word .. " beats " .. sd.word .. ".") or (" " .. sd.word .. " blunts " .. sa.word .. ".")) or ""
+        return A .. (e.k == "hit" and " hits " or " casts at ") .. D .. " for " .. e.dmg .. "." .. why
     elseif e.k == "miss" then return A .. " misses " .. D .. "."
     elseif e.k == "skip" then return A .. " is stunned and loses its turn."
     elseif e.k == "tick" then return D .. " suffers " .. e.dmg .. " more."
@@ -1380,6 +1471,58 @@ local function setPips(list, n)
     end
 end
 AR.REST_LOOK = 5
+-- A suit's emblem (on a dark disc where `disc`), and beside it an arrow: up
+-- and green where this suit beats the boss's on the table, down and red
+-- where the boss's beats it. (`s.key`, `s.sign` are for the test.)
+local function makeSuit(parent, size, point, x, y, disc, arrowLeft)
+    local s = {}
+    if disc then
+        s.disc = parent:CreateTexture(nil, "ARTWORK")
+        s.disc:SetTexture(MEDIA .. "circle.tga")
+        s.disc:SetVertexColor(0.05, 0.05, 0.06, 0.82)
+        s.disc:SetSize(size, size)
+        s.disc:SetPoint(point, parent, point, x, y)
+        s.disc:Hide()
+    end
+    s.icon = parent:CreateTexture(nil, "OVERLAY")
+    local inner = disc and floor(size * 0.72 + 0.5) or size
+    s.icon:SetSize(inner, inner)
+    if disc then s.icon:SetPoint("CENTER", s.disc, "CENTER", 0, 0) else s.icon:SetPoint(point, parent, point, x, y) end
+    s.icon:Hide()
+    s.arrow = parent:CreateTexture(nil, "OVERLAY")
+    s.arrow:SetTexture(MEDIA .. "micro_up.tga")
+    local aw = floor(size * 0.62 + 0.5)
+    s.arrow:SetSize(aw, aw)
+    local by = s.disc or s.icon
+    if arrowLeft then s.arrow:SetPoint("RIGHT", by, "LEFT", -2, 0) else s.arrow:SetPoint("LEFT", by, "RIGHT", 2, 0) end
+    s.arrow:Hide()
+    return s
+end
+local function setSuit(s, key, sign)
+    local suit = AR.SUIT[key or ""]
+    sign = suit and sign or 0
+    s.key, s.sign = suit and key or nil, sign
+    if s.disc then s.disc:SetShown(suit ~= nil) end
+    s.icon:SetShown(suit ~= nil)
+    if suit then
+        s.icon:SetTexture(MEDIA .. suit.icon .. ".tga")
+        s.icon:SetVertexColor(suit.color[1], suit.color[2], suit.color[3], 1)
+    end
+    s.arrow:SetShown(sign ~= 0)
+    if sign > 0 then
+        s.arrow:SetTexCoord(0, 1, 0, 1)
+        s.arrow:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 1)
+    elseif sign < 0 then
+        s.arrow:SetTexCoord(0, 1, 1, 0)
+        s.arrow:SetVertexColor(RED[1], RED[2], RED[3], 1)
+    end
+end
+-- How a fighter's suit stands against the boss on the table (nothing for
+-- the boss itself, or with no boss).
+local function suitSign(f)
+    if not f or f.boss or not S.boss then return 0 end
+    return AR.Stands(f.suit, S.boss.suit)
+end
 -- What can be done with a card there is another of, as the lines of a
 -- menu: { key, label }. "atk:<u>" / "hp:<u>" / "xp:<u>" fold it into card
 -- <u>; "luck" offers it. Nothing for a card there is one of.
@@ -1535,6 +1678,8 @@ local function makeCard(i)
     -- stamina: pips on the picture's corner, over the figure (a card of
     -- the deck only)
     c.pips = makePips(over, 9, 12, "TOPLEFT", 6, -6)
+    -- its suit, on the picture's other corner
+    c.suit = makeSuit(over, 18, "TOPRIGHT", -5, -5, true, true)
     -- under the card: its level and xp and its risk; in a fight, its fate
     c.under = text(win, 10, true, T.textDim)
     if i > AR.PARTY then
@@ -1572,8 +1717,19 @@ function AR.CardTip(c)
     end
     ns.TipAnchor(c)
     GameTooltip:SetText(f.name, 1, 1, 1)
+    -- (its suit; for a card of yours, how that stands against the boss)
+    local suit = AR.SUIT[f.suit or ""]
+    local function suitLines()
+        if not suit then return end
+        GameTooltip:AddLine(AR.SuitWords(f.suit), suit.color[1], suit.color[2], suit.color[3], true)
+        if not f.boss and S.boss then
+            local sign, words = AR.Stands(f.suit, S.boss.suit), AR.EdgeWords(f.suit, S.boss.suit, S.boss.name)
+            if words then GameTooltip:AddLine(words, sign > 0 and GREEN[1] or RED[1], sign > 0 and GREEN[2] or RED[2], sign > 0 and GREEN[3] or RED[3], true) end
+        end
+    end
     if f.boss then
         GameTooltip:AddLine("A boss: far tougher than its card in your set, and it fights your whole party alone. Its tricks come by chance.", 0.86, 0.89, 0.94, true)
+        suitLines()
         local a = AR.Bank()
         local wins = a and f.id and a.beaten[f.id]
         if wins then GameTooltip:AddLine("Beaten " .. wins .. (wins == 1 and " time." or " times."), GREEN[1], GREEN[2], GREEN[3]) end
@@ -1581,6 +1737,7 @@ function AR.CardTip(c)
         local q, tier = AR.TierOf(card)
         local tc = AR.TierColor(q)
         GameTooltip:AddLine(tier.word, tc[1], tc[2], tc[3])
+        suitLines()
         local lv = f.clv or 1
         GameTooltip:AddDoubleLine("Card level", lv >= tier.cap and (lv .. "  (the highest for " .. tier.word .. ")") or (lv .. "  (" .. (card.xp or 0) .. " of " .. AR.Need(lv) .. " xp)"), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
         if card.w then GameTooltip:AddDoubleLine("Bosses beaten", tostring(card.w), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94) end
@@ -1704,6 +1861,7 @@ local function fillCard(c, f)
     c.stats:SetText(f.atk .. " / " .. f.hp)
     setHealth(c, f.hp)
     setPips(c.pips, not f.boss and f.card and AR.Pips(f.card) or nil)
+    setSuit(c.suit, f.suit, suitSign(f))
     for _, fs in ipairs(c.floats) do fs:Hide() end
     if c.who ~= who then
         c.who = who
@@ -1748,6 +1906,9 @@ local function makeTile(i)
     b.fill = ns.RoundedRect(b, -7, 1.5, 6, 0.085, 0.085, 0.095, 1)
     -- (stamina: three small pips at the tile's right, between its two lines)
     b.pips = makePips(b, 5, 7, "RIGHT", -6 - (AR.STAMINA - 1) * 7, 0)
+    -- (its suit at the left, on the same line, with the arrow against the
+    -- boss on the table: the deck is where the party is picked)
+    b.suit = makeSuit(b, 11, "LEFT", 6, 0, false, false)
     b.name = text(b, 9, true)
     b.name:SetPoint("TOPLEFT", 6, -6)
     b.name:SetPoint("TOPRIGHT", -6, -6)
@@ -1944,6 +2105,7 @@ function AR:Refresh()
             b:SetAlpha(pips <= 0 and 0.5 or 1)
             b.edge(tc[1], tc[2], tc[3], 1)
             setPips(b.pips, pips)
+            setSuit(b.suit, f and f.suit or nil, suitSign(f))
             if b.seated then
                 b.fill(0.15, 0.16, 0.19, 1)
                 b.mark:SetText("Seated")
@@ -2097,7 +2259,7 @@ function AR.Step(e, quiet)
         A.dy = 10
         D.dx = 7
         setHealth(D, e.hp)
-        float(D, "-" .. e.dmg, e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 })
+        float(D, "-" .. e.dmg .. ((e.s or 0) > 0 and "!" or ""), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 })
         if A.model then pcall(A.model.SetAnimation, A.model, AR.ANIM_ATTACK) end
     elseif e.k == "miss" then
         A.dy = 6
