@@ -2436,10 +2436,12 @@ function AR:Refresh()
             -- "let's remove all the 'test battle results' data and text in
             -- the panel". Gone: this line's "beats it in N of 100 trial
             -- fights", the "N in 100 / trial fights won" right of the boss,
-            -- and "falls N in 100" under each card. The trial fights are
+            -- and "falls N in 100" under each card. Asked whether "A win is
+            -- worth N xp" should go as well: "Remove it too" (0.1.953), so
+            -- with a party up this line says nothing. The trial fights are
             -- still fought (AR.Forecast): what a win is worth is counted
-            -- from them, and that is the one thing still said.
-            win.line:SetText(string.format("A win is worth %d xp to each card left standing.", AR.XpFor(S.cast.win)))
+            -- from them, and said after the fight.
+            win.line:SetText("")
         end
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
         win.partySide.note:SetText(S.boss and (#S.party .. " of " .. AR.PARTY) or "")

@@ -199,6 +199,11 @@ right half is empty?"): "Narrow it".
   can see once the trial fights are not shown. The room right of the boss is empty
   now; the layout is not changed. Checks 10c, L10 (no text of any widget says "trial",
   "in 100" or "of 100"), L22, 11a2; 5 put-backs, 5 caught. NOT SEEN in game yet.
+- DECIDED 2026-12-14, asked whether the xp sentence goes as well: "Remove it too". Done
+  in 0.1.953: with a party and a boss up, the line under the sides says nothing.
+  What a win was worth is still said after a fight ("... N xp ..."), and the trial
+  fights still set it, unseen. STILL OPEN: whether xp should be counted from
+  something the player can see. Check 10c; 2 put-backs, 2 caught. NOT SEEN in game.
 - Noticed on that picture, changed since (see the line above): the
   boss's card reads "#219" (the creature's number in the book) while the line under it
   reads "Boss 1 of 269" (its rung): two numbers for one boss. The boss shown is the one
