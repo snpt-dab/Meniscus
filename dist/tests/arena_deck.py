@@ -599,10 +599,10 @@ check('L9 VS stands in the middle of the room between the sides, level with the 
 check('L10 nothing of the trial fights is shown: no chance beside the boss, and no text of the window says "trial", "in 100" or "of 100"',
       ev('win.odds == nil and win.oddsNote == nil') and ev('#S.party') == 3 and ev('S.cast ~= nil') and not ev('saidAnywhere("[Tt]rial")') and not ev('saidAnywhere("in 100")') and not ev('saidAnywhere("of 100")'), (ev('saidAnywhere("[Tt]rial")'), ev('saidAnywhere("in 100")'), ev('saidAnywhere("of 100")')))
 ex('DS = win.deckSide')
-check('L11 the window holds it all, with the same margin left and right: three sides and the gaps between them', ev('win.w') == ev('LY.w') and ev('win.h') == ev('LY.h') and ev('win.w <= 1140 and win.h <= 900') and ev('X(DS) >= 12')
+check('L11 the window holds it all, with the same margin left and right: three sides and the gaps between them, room for VS left of the boss and none right of it', ev('win.w') == ev('LY.w') and ev('win.h') == ev('LY.h') and ev('win.w <= 1000 and win.h <= 900') and ev('X(DS) >= 12')
       and ev('math.abs((win.w - (LY.rightX + LY.rightW)) - X(DS)) < 1') and ev('X(BS) + BS.w <= LY.rightX + LY.rightW') and ev('X(BS) >= LY.rightX')
       and ev('near(win.w, math.floor(X(DS) + DS.w + 16 + PS.w + 16 + LY.rightW + X(DS) + 0.5))') and ev('near(X(PS), X(DS) + DS.w + 16)') and ev('near(LY.rightX, X(PS) + PS.w + 16)')
-      and ev('near(X(BS) - LY.rightX, LY.room)') and ev('near(LY.rightX + LY.rightW - X(BS) - BS.w, LY.room)') and ev('LY.room >= 120'), (ev('win.w'), ev('win.h')))
+      and ev('near(X(BS) - LY.rightX, LY.room)') and ev('near(LY.rightX + LY.rightW, X(BS) + BS.w)') and ev('near(win.w - (X(BS) + BS.w), X(DS))') and ev('LY.room >= 120'), (ev('win.w'), ev('win.h')))
 check('L12 a side lies under its cards: side, empty seat, card', ev('PS.flevel < AR.Seats[1].flevel') and ev('AR.Seats[1].flevel < C[1].flevel') and ev('BS.flevel < C[4].flevel') and ev('PS.flevel > win:GetFrameLevel()'))
 check('L13 an empty seat stands where its card does and is as large as the card is on the window',
       all(ev('near(X(AR.Seats[%d]), X(C[%d])) and near(Y(AR.Seats[%d]), Y(C[%d])) and near(WD(AR.Seats[%d]), WD(C[%d])) and near(HT(AR.Seats[%d]), HT(C[%d]))' % (i, i, i, i, i, i, i, i)) for i in (1, 2, 3)))
@@ -633,16 +633,16 @@ ex('y0 = Y(C[1]); AR:Pick(1); y1 = Y(C[1]); AR:Pick(1)')
 check('L19 ... the first one clear of the heading', ev('y1 < y0') and ev('y1 >= Y(PS) + 18'), (ev('y0'), ev('y1')))
 check('L20 where a card stands and how large is one rule for the window and the fight',
       all(ev('near(nth(1, LY.CardAt(%d)), X(C[%d])) and near(nth(2, LY.CardAt(%d)), Y(C[%d])) and nth(3, LY.CardAt(%d)) == K(C[%d])' % (i, i, i, i, i, i)) for i in (1, 2, 3, 4)) and ev('nth(1, LY.CardAt(5)) == nth(1, LY.CardAt(4))'))
-check('L21 a window too high or too wide for the screen is made smaller to fit, never under half, and left alone where the screen can\'t be read',
+check('L21 a window too high or too wide for the screen is made smaller to fit, never under half; where both measures are read and there is room it grows, to AR.LARGER at most and no further than the screen holds; where one can\'t be read it never grows',
       ev('AR.Fit(1181, 853)') == 1 and ev('near(AR.Fit(768, 853), 744 / 853)') and ev('AR.Fit(300, 853)') == 0.5 and ev('AR.Fit(nil, 853)') == 1 and ev('AR.Fit(0, 853)') == 1 and ev('AR.Fit("x", 853)') == 1 and ev('win.scale') == 1
-      and ev('near(AR.Fit(768, 853, 1365, 1306), 744 / 853)') and ev('near(AR.Fit(768, 853, 1024, 1306), 1000 / 1306)') and ev('AR.Fit(2000, 853, 2000, 1306)') == 1 and ev('AR.Fit(2000, 853, nil, 1306)') == 1 and ev('AR.Fit(2000, 853, 0, 1306)') == 1
+      and ev('near(AR.Fit(768, 853, 1365, 1306), 744 / 853)') and ev('near(AR.Fit(768, 853, 1024, 1306), 1000 / 1306)') and ev('AR.LARGER') == 1.2 and ev('AR.GROW') == 0.12 and ev('AR.Fit(2000, 853, 2000, 1306)') == 1.2 and ev('AR.Fit(4000, 853, 4000, 1306)') == 1.2 and ev('near(AR.Fit(1000, 853, 4000, 1306), 976 / 853)') and ev('near(AR.Fit(4000, 853, 1500, 1306), 1476 / 1306)') and ev('AR.Fit(877, 853, 4000, 1306)') == 1 and ev('AR.Fit(4000, 853)') == 1 and ev('AR.Fit(nil, 853, 4000, 1306)') == 1 and ev('AR.Fit(2000, 853, nil, 1306)') == 1 and ev('AR.Fit(2000, 853, 0, 1306)') == 1
       and ev('AR.Fit(2000, 853, 400, 1306)') == 0.5 and ev('near(AR.Fit(nil, 853, 1024, 1306), 1000 / 1306)') and ev('AR.Fit(2000, 853, 1024, nil)') == 1 and ev('AR.Fit(2000, 853, "x", 1306)') == 1
       , ev('win.scale'))
 # models are asked once for the same card
 ex('asked = C[1].model.asked; AR:Refresh(); AR:Refresh()')
 check('10f a card shown again is not asked for its picture again', ev('C[1].model.asked == asked') and ev('asked') == 1)
-ex('UIParent.w = 1024; win:Hide(); win:Show(); narrow = win.scale; UIParent.w = nil; UIParent.GetWidth = function() error("no") end; win:Hide(); win:Show(); deaf = win.scale; UIParent.GetWidth = nil; UIParent.w = 2400; win:Hide(); win:Show()')
-check('L21b the window shown on a narrow screen is fitted to its width; on one whose width can\'t be read, left alone; on a wide one, full size', ev('near(narrow, 1000 / win.w)') and ev('deaf') == 1 and ev('win.scale') == 1, (ev('narrow'), ev('deaf'), ev('win.scale')))
+ex('UIParent.w = 900; win:Hide(); win:Show(); narrow = win.scale; UIParent.w = nil; UIParent.GetWidth = function() error("no") end; win:Hide(); win:Show(); deaf = win.scale; UIParent.GetWidth = nil; UIParent.w = 2400; win:Hide(); win:Show()')
+check('L21b the window shown on a narrow screen is fitted to its width; on one whose width can\'t be read, left alone; on a wide one whose height can\'t be read, not grown', ev('near(narrow, 876 / win.w)') and ev('deaf') == 1 and ev('win.scale') == 1, (ev('narrow'), ev('deaf'), ev('win.scale')))
 # toggling seats
 ex('TL[2].scripts.OnClick(TL[2])')
 check('10g a click on a seated tile takes it out: two cards, an empty seat', ev('#a.party') == 2 and ev('#S.party') == 2 and not ev('C[3].shown') and ev('C[3].f') is None and ev('TL[2].tick.shown') is False and ev('TL[2].edge.c[4]') == 0 and ev('TL[1].tick.shown') is True and ev('C[3].under.text') == '')
@@ -743,7 +743,9 @@ r2b = fresh('function UIParent:GetHeight() return 768 end')
 r2b.execute('ns.commands.arena()')
 check('11a3 on a screen 768 high the window is made smaller to fit, at its opening', abs(r2b.eval('MeniscusArena.scale') - 744 / r2b.eval('AR.Layout.h')) < 0.001 and r2b.eval('MeniscusArena.scale * MeniscusArena.h') <= 745, r2b.eval('MeniscusArena.scale'))
 r2b.execute('function UIParent:GetHeight() return 1200 end ns.commands.arena() ns.commands.arena()')
-check('11a4 ... and looked at again each time it is shown', r2b.eval('MeniscusArena.scale') == 1, r2b.eval('MeniscusArena.scale'))
+check('11a4 ... and looked at again each time it is shown: on a screen 1200 high and wide enough it has grown, to AR.LARGER', r2b.eval('MeniscusArena.scale') == 1.2 and r2b.eval('MeniscusArena.scale * MeniscusArena.h') <= 1200 - 24, r2b.eval('MeniscusArena.scale'))
+r2b.execute('function UIParent:GetHeight() return 1000 end ns.commands.arena() ns.commands.arena()')
+check('11a5 on a screen 1000 high it grows only as far as that holds it', abs(r2b.eval('MeniscusArena.scale') - 976 / r2b.eval('AR.Layout.h')) < 0.001 and r2b.eval('MeniscusArena.scale') > 1 and r2b.eval('MeniscusArena.scale') < 1.2, r2b.eval('MeniscusArena.scale'))
 r3 = fresh('SHELL_BROKEN = true')
 r3.execute('ns.commands.arena()')
 check('11b a window that can\'t be made is on record and said, and the game goes on', r3.eval('MinimalUIDB.arenafail') is not None and 'could not be set up' in r3.eval('PRINTS[#PRINTS]'))

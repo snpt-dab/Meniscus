@@ -204,6 +204,27 @@ right half is empty?"): "Narrow it".
   What a win was worth is still said after a fight ("... N xp ..."), and the trial
   fights still set it, unseen. STILL OPEN: whether xp should be counted from
   something the player can see. Check 10c; 2 put-backs, 2 caught. NOT SEEN in game.
+- SEEN IN GAME 2026-12-14 (screenshot, whole screen): the boss card has no "#" number,
+  nothing of the trial fights is anywhere, the line under the sides is empty, a card's
+  line is "Level 1 · 4/30". The player: "i feel like we have some real estate we're not
+  utilizing, and could increase the size of the elements some as a result."
+- READ before answering: the stacked column, the party at seven tenths and the boss at
+  thirteen were the PLAYER'S words (0.1.916), and three stacked cards fill the window's
+  height, so a card can only grow with the window. Claude had begun planning a row of
+  full-size cards before reading that; asked instead. ASKED, with two drawings: the
+  whole window larger (same layout), or the party in a row at full size (undoes the
+  column). DECIDED: "Grow the whole window".
+- Done in 0.1.954: (1) the room right of the boss is gone (it held the trial fights'
+  chance; 140 wide, empty): the window is 986 wide, was 1126. (2) `AR.Fit` lets the
+  window grow to `AR.LARGER` (1.2) times its size, as far as the screen holds it and
+  only where both of the screen's measures were read. On the player's screen (about
+  2101 by 1181 units) that is the full 1.2: about 1183 by 1079, nine tenths of the
+  screen's height, so it stands over the bars at the bottom. NOT SEEN in game. To look
+  at: whether 1.2 is too much, and whether the sorting menu opens at the list's size.
+- A MISTAKE CAUGHT BY THE TEST: the new limit was first named `AR.GROW`, which is
+  already the rule for what a level adds to a card (0.12); three checks of card
+  numbers failed. Renamed; a check now holds both. Search a name before taking it.
+  Checks L11, L21, L21b, 11a4, 11a5; 9 put-backs, 9 caught.
 - Noticed on that picture, changed since (see the line above): the
   boss's card reads "#219" (the creature's number in the book) while the line under it
   reads "Boss 1 of 269" (its rung): two numbers for one boss. The boss shown is the one

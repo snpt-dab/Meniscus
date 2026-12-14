@@ -1642,10 +1642,10 @@ local UNDER_H, LINE_H, FOOT_H = 18, 22, 50
 -- instead of borrowing space from the boss zone." So the deck has a framed
 -- side of its own, the leftmost, as high as the party's: its heading and
 -- the sorting on top, then as many rows as the height holds. The party is
--- the middle side; the boss stands in the right one with the same room on
--- either hand (VS in the left of it; the right had what to expect until the
--- player had it taken out, see AR:Refresh), and the rules of a card are
--- alone under the boss, centred on it.
+-- the middle side; the boss stands in the right one, with room for VS
+-- left of it (until 0.1.954 the same room stood right of it too, for what
+-- to expect; see RIGHT_W), and the rules of a card are alone under the
+-- boss, as wide as its side.
 local DECK_W, RH, RGAP = 330, 20, 1
 -- THE PARTY'S SIDE IS AS WIDE AS ITS CARDS (0.1.943). The player, shown its
 -- right half empty on 0.1.939: "Narrow it". READ then, not guessed: that
@@ -1674,7 +1674,12 @@ local BOSS_W = BW + PAD * 2
 -- hand; the two dropdowns of a rule, 130 and 86 at their least, and the
 -- number before them need 232.)
 local RULES_W = BOSS_W
-local RIGHT_W = BOSS_W + ROOM * 2
+-- (NO ROOM RIGHT OF THE BOSS, 0.1.954. It held what to expect of the
+-- trial fights; that taken out, the player, on a strip 140 wide and as
+-- high as the window with nothing in it: "we have some real estate we're
+-- not utilizing". The boss's side now ends where the window's margin
+-- begins; VS keeps its room on the left.)
+local RIGHT_W = ROOM + BOSS_W
 local BOSS_X = RIGHT_X + ROOM
 local STEP_Y = TOP + HEAD + BH + UNDER_H + 8 -- (Weaker and Stronger, under the boss)
 local BOSS_H = STEP_Y - TOP + 22 + PAD
@@ -1693,10 +1698,20 @@ end
 -- (the window made smaller where the screen is not high enough for it, or,
 -- since it has three sides, not wide enough; never under half; a measure
 -- that can't be read is left out)
+-- AND LARGER WHERE THERE IS ROOM (0.1.954). The player, same message:
+-- "... and could increase the size of the elements some as a result".
+-- Three cards one under another fill the window's height, so a card can
+-- only grow with the window. Asked which way (the whole window larger, or
+-- the party in a row at full size, undoing the column of 0.1.916): "Grow
+-- the whole window". So: up to AR.LARGER times its size, as far as the
+-- screen holds it, and only where BOTH measures of the screen were read
+-- (a window grown blind could stand past an edge nobody measured).
+AR.LARGER = 1.2
 function AR.Fit(screenH, h, screenW, w)
-    local k = 1
-    if type(screenH) == "number" and screenH > 0 then k = min(k, (screenH - 24) / h) end
-    if type(screenW) == "number" and screenW > 0 and type(w) == "number" then k = min(k, (screenW - 24) / w) end
+    local k, read = AR.LARGER, 0
+    if type(screenH) == "number" and screenH > 0 then k, read = min(k, (screenH - 24) / h), read + 1 end
+    if type(screenW) == "number" and screenW > 0 and type(w) == "number" then k, read = min(k, (screenW - 24) / w), read + 1 end
+    if read < 2 then k = min(k, 1) end
     return max(0.5, k)
 end
 AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, rulesW = RULES_W, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
