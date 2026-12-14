@@ -123,6 +123,96 @@ cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights 
    kind of card and not only a place?
 4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
 
+## Stats: five numbers a card is built from (DRAFT of 2026-12-14; NOTHING BUILT)
+
+The player, after the roles whiteboard below: "can we do stats for the cards then? i don't
+necessarily want a card to have a "Mend" that does a flat 30%, i want to develop cards in
+a kind of dungeon crawler carl type way, so that i can spend cards to bump a point of
+spirit up slightly. i want this to feel like a real dungeon battle, but more of a
+turn-based than the MMO-fights we're used to in warcraft. it's possible some cards will
+become overpowered, and that's ok, it'll be fun to experiment, and there's no real
+consequence to the real game."
+
+So: overpowered cards are ALLOWED (no caps for balance's sake), and this takes the place
+of the roles proposal below: a role is no longer taught and locked, it is what a card
+becomes by where its points go. Points spent stay spent, which is the lock.
+
+READ FIRST, as the code stands: a card is two numbers, health and attack, from the book
+(the creature's real health and hardest hit where the book has them, else by level),
+times its card level (`AR.GROW` 0.12 a level) and its tier. A duplicate folded in gives a
+point of attack or health, a twentieth each, ten a card (`AR.POINT`, `AR.POINTS`,
+`card.pa`, `card.ph`). Mend, Guard and the rest are yes-or-no (`f.keys`) with fixed
+strengths. Turn order is shuffled anew every round.
+
+### The draft
+
+1. FIVE STATS, in the game's own words. 10 is ordinary for a card's level.
+   - STRENGTH: how hard a plain blow lands (and the blow of a stun or a bite).
+   - AGILITY: who acts first, and how often it is missed.
+   - STAMINA: health. (The pips a fight costs are called stamina today: one of the two
+     needs another name. Asked.)
+   - INTELLECT: how hard a spell lands (Bolt, and what a hex, plague or bane does).
+   - SPIRIT: how much a Mend heals.
+2. A CARD'S OWN NUMBERS are worked out from what the book knows of its creature: Stamina
+   from its health against the ordinary health of its level, Strength from its hit the
+   same way, so that on the day stats arrive no card is stronger or weaker than it was.
+   Intellect is ordinary or better for what casts or has mana and low for the rest;
+   Spirit likewise for what mends; Agility higher for beasts and for what poisons or
+   stuns. A player's card by its class. Level and tier multiply everything as now.
+3. AN ABILITY IS KNOWN FROM A STAT. Mend from Spirit 10, Bolt from Intellect 10, Guard
+   from Stamina 15 (numbers to tune). So a murloc of Spirit 4 has no Mend; raised to 10
+   it learns it, and from there every point makes it heal more. What a creature does to
+   you in the world (stun, venom, plague, hex) stays its own, and reads Agility or
+   Intellect for its strength.
+4. SPENDING A CARD. Any card can be paid to another: the paid card is gone, and the other
+   gets points: 1 for a Common, 2, 3, 5, 8 up the tiers. The points go to a stat the PAID
+   card was ordinary or better at (a healer gives Spirit; a wolf Agility or Strength; an
+   elite Stamina or Strength): where there is more than one, the player picks. This
+   takes the place of folding in a duplicate; points already on a card become Strength
+   and Stamina. No cap: cards are scarce (a kill in fifty), and that is the limit.
+   (The other way: the player picks any stat whatever was paid. Asked.)
+5. A LEVEL GIVES A POINT TO PLACE, the player's pick of stat, beside what a level gives
+   today. (Open: beside it, or in its place.)
+6. TURNS. Every round goes in order of Agility, highest first, the dice only between
+   equals, and the order is shown before the fight. With rows and a boss that strikes
+   twice a round (the two drafts above) that is a fight that can be read and planned.
+
+### Measured: what a Mend has to heal
+
+The scratch copy of the rows draft; four plain melee cards in front and one mender with
+reach behind, level 10, against the level 16 boss striking twice a round (a blow about
+0.45 of a card's health); 1,500 fights each. Five plain cards with nobody mending: 50.
+
+| A Mend heals (of an ordinary card's health) | wins in 100 |
+|---|---|
+| 0.3 (today's) | 29 |
+| 0.45 | 48 |
+| 0.6 | 58 |
+| 0.8 | 70 |
+| 1.0 and more | 75 |
+
+So a mender is worth its seat from about what one blow of the boss takes, and nothing
+is gained past a whole card's health (it can't heal over full). Proposed: Spirit 10
+heals 0.6, every point 0.06 more: worth having at 10, strong at 13 or 14, at its best by
+about 17. Nothing else in this draft is measured.
+
+### Order of building (proposed)
+
+1. Stats on the card: worked out, shown, health and blows reading them (no card changes
+   strength); spending a card for points in the place of folding.
+2. Abilities read their stat and are known from it (Mend first).
+3. The fight: order by Agility, the boss twice a round, five seats in two rows.
+4. A point at every level.
+
+### Asked (2026-12-14)
+
+1. A paid card gives points in what IT was good at, or in any stat the player picks?
+2. Which keeps the name Stamina: the health stat (the pips need a new word) or the pips?
+3. A point at every card level: yes, and beside today's growth or in its place?
+4. For "a real dungeon battle": a run of rooms (a dungeon's creatures from the player's
+   own book, its boss last, health carried from room to room) would also answer the old
+   question of how a boss is chosen. Wanted?
+
 ## Roles: a card paid to teach another what it can do (WHITEBOARD of 2026-12-14; NOTHING BUILT)
 
 The player: "let's whiteboard the "role" concept a bit. could a role be locked in in some
