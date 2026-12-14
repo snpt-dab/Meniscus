@@ -855,7 +855,7 @@ check('14f an addon with no flags at all: off', o2.eval('AR.db') is None and o2.
 o3 = fresh()
 check('14g on: settings, the command, the ears', o3.eval('AR.db') is not None and o3.eval('type(ns.commands.arena)') == 'function' and o3.eval('type(KILL)') == 'function' and o3.eval('type(TALK)') == 'function')
 
-# 19. The pip on the map: this machine's way in (0.1.955).
+# 19. The pip on the map: this machine's way in (0.1.956).
 WORLD = 'AR.Ears.scripts.OnEvent(AR.Ears, "PLAYER_ENTERING_WORLD")'
 DOME = 'MinimalUI_MinimapDome = widget("Frame"); MinimalUI_MinimapDome.w = 144; RIM = { 60, 25 }; ns.modules = { Minimap = { RimOffset = function(size) ASKED = size; return RIM[1], RIM[2] end } }'
 o.execute('made = AR.BuildPip()')
