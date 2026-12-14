@@ -1832,6 +1832,10 @@ end
 -- T, the name every OTHER file gives it; in this file it is Theme. So the
 -- making stopped at the first painting and left a button with a picture and
 -- no scripts, always shown. The button is hidden until it is whole now.
+-- (0.1.950) Seen on 0.1.949: "x works now, keep the cursor in the box". A
+-- click empties the field and KEEPS the keyboard in it (takes it, where the
+-- field had let go after Enter), so the next search can be typed at once;
+-- until then it let go, as Escape still does.
 local SX = { D = 10, HIT = 20, IN = 2, ROOM = 24, TEX = "Interface/AddOns/Meniscus/Media/micro_clear.tga" }
 ns.SearchX = SX
 function SX.Has(box)
@@ -1858,7 +1862,7 @@ function ns.SearchClear(box)
     b:SetScript("OnLeave", function() b.Paint(false) end)
     b:SetScript("OnClick", function()
         box:SetText("")
-        box:ClearFocus()
+        box:SetFocus()
     end)
     -- (the field may be lifted onto a window's band after this: its level
     -- is asked at every look)

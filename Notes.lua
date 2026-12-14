@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [950] = {
+        "A click on the x in a search box now keeps the cursor in the box, so you can type the next search at once.",
+    },
     [949] = {
         "The mana orb's class colour stays in the clouds; the older way that coloured the bright spots and eddies is gone, so /men manacolor no longer takes \"clouds\" or \"spots\" (a number or reset still works).",
     },
