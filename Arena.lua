@@ -1018,6 +1018,42 @@ function AR.Seat(a, u)
     a.party[#a.party + 1] = u
     return "in"
 end
+-- A card dropped on seat `i` of the party. One of the party already: it
+-- changes places with the card in that seat (with the last, for a seat
+-- past them). Else it takes the seat: a free one, or that of the card
+-- which was there, which leaves. Returns "in" (and the u of a card that
+-- left), "moved", or "same" (dropped where it sat); nil for no such card
+-- or seat; nil, "spent".
+function AR.SeatAt(a, u, i)
+    local card = AR.Find(a, u)
+    if not card or not plain(i) or i < 1 or i > AR.PARTY then return nil end
+    i = floor(i)
+    for at, v in ipairs(a.party) do
+        if v == u then
+            local to = min(i, #a.party)
+            if to == at then return "same" end
+            a.party[at], a.party[to] = a.party[to], a.party[at]
+            return "moved"
+        end
+    end
+    if AR.Pips(card) <= 0 then return nil, "spent" end
+    if i <= #a.party then
+        local out = a.party[i]
+        a.party[i] = u
+        return "in", out
+    end
+    a.party[#a.party + 1] = u
+    return "in"
+end
+-- Out of the party: "out", or nothing for a card that was not in it.
+function AR.Unseat(a, u)
+    for i, v in ipairs(a.party) do
+        if v == u then
+            table.remove(a.party, i)
+            return "out"
+        end
+    end
+end
 -- The party as cards and as fighters, in their seats. Who can't fight
 -- (spent, gone from the deck, a creature the book forgot) is unseated.
 function AR.Party(a, k)
@@ -2076,20 +2112,6 @@ function AR.StatLines(f, card)
     line("spi", f.keys.mend and ("a Mend of " .. f.heal) or "no Mend yet")
     return out
 end
--- The points a card is owed, as the lines of a menu: "put:<stat>" for each
--- of the five. Nothing for a card owed none.
-function AR.PlaceChoices(card, k)
-    local out = {}
-    local n = AR.Owed(card)
-    local f = n > 0 and AR.OfCard(card, k) or nil
-    if not f then return out end
-    for _, key in ipairs(AR.STATS) do
-        local st = AR.STAT[key]
-        out[#out + 1] = { key = "put:" .. key, label = "Put a point in " .. st.word .. "  (" .. n .. " to place)"
-            .. ((st.key and not f.keys[st.key]) and ("  (no use yet: " .. st.lack .. ")") or "") }
-    end
-    return out
-end
 -- What a card can be spent on, as the lines of a menu: { key, label }.
 -- "<stat>:<u>" spends it on card <u> of the party for points of that stat
 -- (each stat it gives, each card seated; `only`: that card of the party
@@ -2262,15 +2284,19 @@ local function makeCard(i)
         c.under:SetJustifyH("CENTER")
         c.under:SetWordWrap(false)
     end
-    -- (the right button on a card of the party: its page)
+    -- (the right button on a card of the party takes it out; held and
+    -- dragged, it goes to another seat, or back to the deck)
     if c.RegisterForClicks then pcall(c.RegisterForClicks, c, "LeftButtonUp", "RightButtonUp") end
+    if c.RegisterForDrag then pcall(c.RegisterForDrag, c, "LeftButton") end
     c:SetScript("OnClick", function(self, button)
         if button == "RightButton" then
-            if self.i <= AR.PARTY and S.state == "ready" and S.cards[self.i] then AR:Pin(S.cards[self.i]) end
+            if self.i <= AR.PARTY and S.state == "ready" and S.cards[self.i] then AR:Toggle(S.cards[self.i]) end
             return
         end
         AR:Pick(self.i)
     end)
+    c:SetScript("OnDragStart", function(self) if self.i <= AR.PARTY and S.cards[self.i] then AR:DragStart(S.cards[self.i], self.i) end end)
+    c:SetScript("OnDragStop", function() AR:DragEnd() end)
     c:SetScript("OnEnter", function(self) AR.CardTip(self) end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
     c.dx, c.dy, c.lift = 0, 0, 0
@@ -2342,13 +2368,13 @@ function AR.CardTip(c)
         if #names > 0 then GameTooltip:AddLine(table.concat(names, ", "), GOLD[1], GOLD[2], GOLD[3], true) end
         if c.tile and card then
             GameTooltip:AddLine(" ")
-            if c.seated then GameTooltip:AddLine("Click to take it out of the party.", 0.6, 0.6, 0.65)
-            elseif AR.Pips(card) > 0 then GameTooltip:AddLine("Click to put it in the party.", 0.6, 0.6, 0.65) end
-            GameTooltip:AddLine(card.z and "Right-click for its page." or "Right-click for its page, and to spend it on a card of your party.", 0.6, 0.6, 0.65, true)
+            GameTooltip:AddLine(card.z and "Click for its page." or "Click for its page, where it can be spent on a card of your party.", 0.6, 0.6, 0.65, true)
+            if c.seated then GameTooltip:AddLine("Right-click to take it out of the party.", 0.6, 0.6, 0.65, true)
+            elseif AR.Pips(card) > 0 then GameTooltip:AddLine("Right-click, or drag it onto the board, to put it in the party.", 0.6, 0.6, 0.65, true) end
             if c.dup then GameTooltip:AddLine("You have another of these: spent on that one it gives its xp too, or it can be offered for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
         elseif not c.tile then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Click to set its rules. Right-click for its page.", 0.6, 0.6, 0.65)
+            GameTooltip:AddLine("Click for its rules and its page. Right-click to take it out of the party, or drag it to another place.", 0.6, 0.6, 0.65, true)
         end
     end
     GameTooltip:Show()
@@ -2504,19 +2530,21 @@ local function makeTile(i)
     -- row's own fill under it)
     b.edge = ns.RoundedRect(b, -8, 0, 6, T.accent[1], T.accent[2], T.accent[3], 0)
     b.fill = ns.RoundedRect(b, -7, 1, 5, 0.085, 0.085, 0.095, 1)
-    -- (the box: ticked for a card of the party)
-    local box = CreateFrame("Frame", nil, b)
-    box:SetSize(12, 12)
-    box:SetPoint("LEFT", 6, 0)
-    b.box = box
-    b.boxEdge = ns.RoundedRect(box, -6, 0, 3, 0.36, 0.36, 0.40, 1)
-    ns.RoundedRect(box, -5, 1, 2, 0.05, 0.05, 0.06, 1)
-    b.tick = box:CreateTexture(nil, "OVERLAY")
-    b.tick:SetSize(10, 10)
-    b.tick:SetPoint("CENTER")
-    b.tick:SetTexture(MEDIA .. "micro_check.tga")
-    b.tick:SetVertexColor(T.accent[1], T.accent[2], T.accent[3], 1)
-    b.tick:Hide()
+    -- (the grip: six dots, the mark of a thing that can be dragged, where
+    -- a box to tick stood until 0.1.970; in the accent for a card of the
+    -- party)
+    local grip = CreateFrame("Frame", nil, b)
+    grip:SetSize(8, 12)
+    grip:SetPoint("LEFT", 8, 0)
+    grip.dots = {}
+    for n = 0, 5 do
+        local d = grip:CreateTexture(nil, "OVERLAY")
+        d:SetTexture(MEDIA .. "circle.tga")
+        d:SetSize(2.5, 2.5)
+        d:SetPoint("TOPLEFT", grip, "TOPLEFT", (n % 2) * 4.5 + 0.25, -floor(n / 2) * 4.5 - 0.25)
+        grip.dots[n + 1] = d
+    end
+    b.grip = grip
     -- (its suit, with the arrow against the boss on the table: the deck is
     -- where the party is picked)
     b.suit = makeSuit(b, 11, "LEFT", 24, 0, false, false)
@@ -2541,13 +2569,16 @@ local function makeTile(i)
     b.sub:SetJustifyH("RIGHT")
     b.pips = makePips(b, 5, 7, "RIGHT", -8 - (AR.STAMINA - 1) * 7, 0)
     b.tile = true
-    -- (the left button puts it in the party or takes it out; the right one
-    -- opens what can be done with a card there is another of)
+    -- (the left button opens its page; the right one puts it in the party
+    -- or takes it out; held and dragged, it is carried to a seat)
     if b.RegisterForClicks then pcall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
+    if b.RegisterForDrag then pcall(b.RegisterForDrag, b, "LeftButton") end
     b:SetScript("OnClick", function(self, button)
         if not self.card then return end
-        if button == "RightButton" then AR:TileMenu(self) else AR:Toggle(self.card) end
+        if button == "RightButton" then AR:Toggle(self.card) else AR:Pin(self.card) end
     end)
+    b:SetScript("OnDragStart", function(self) AR:DragStart(self.card, nil) end)
+    b:SetScript("OnDragStop", function() AR:DragEnd() end)
     b:SetScript("OnEnter", function(self)
         self.over = true
         AR.RowPaint(self)
@@ -2566,6 +2597,8 @@ function AR.RowPaint(b)
     local v = (b.seated and 0.13 or 0.085) + (b.over and 0.035 or 0)
     b.fill(v, v, v + 0.01, 1)
     b.edge(T.accent[1], T.accent[2], T.accent[3], b.seated and 0.9 or 0)
+    local g = b.seated and T.accent or (b.over and T.text or T.textDim)
+    for _, d in ipairs(b.grip.dots) do d:SetVertexColor(g[1], g[2], g[3], (b.seated or b.over) and 1 or 0.55) end
 end
 -- The wheel over the list: three rows a notch.
 function AR:Scroll(delta)
@@ -2739,8 +2772,8 @@ function AR:Refresh()
             b.dup, b.dupOf = others > 0 and not won, others > 0 and won
             b.earned:SetShown(won)
             -- (a tier above the lowest names the card in its colour; a card
-            -- of the party has its box ticked and its row ringed; a spent
-            -- one is dim)
+            -- of the party has its row ringed and its grip in the accent;
+            -- a spent one is dim)
             local q = AR.TierOf(card)
             local tc = AR.TierColor(q)
             local pips = AR.Pips(card)
@@ -2753,7 +2786,6 @@ function AR:Refresh()
             b:SetAlpha(pips <= 0 and 0.5 or 1)
             setPips(b.pips, pips)
             setSuit(b.suit, f and f.suit or nil, suitSign(f))
-            b.tick:SetShown(b.seated)
             AR.RowPaint(b)
         else
             b.f, b.dup, b.dupOf, b.seated = nil, nil, nil, nil
@@ -2806,7 +2838,8 @@ function AR:Refresh()
     win.go:Repaint()
 end
 
--- A card of the deck clicked: into the party or out of it.
+-- A card right-clicked (in the deck, or on the table): into the party or
+-- out of it.
 function AR:Toggle(card)
     local a = AR.Bank()
     if not a or S.state ~= "ready" or not card then return end
@@ -2816,8 +2849,112 @@ function AR:Toggle(card)
     AR.Sound(how == "in" and "seat" or (how == "out" and "unseat" or "no"))
     if not how and win then
         win.line:SetText(why == "spent" and ((card.n or "That card") .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
-            or "The party is full. Click one of its cards in your deck to take it out first.")
+            or "The party is full. Drag this card onto the one it should replace, or right-click one of the party to take it out.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    end
+end
+-- DRAG AND DROP (0.1.970). The player: "we should probably add a "drag
+-- card" graphic and enable drag and drop. let's do that instead of the
+-- checkboxes, and on left-click, open the info panel for the card.
+-- drag/drop or right-click adds the card to the board." A row of the deck
+-- or a card of the party held and dragged is CARRIED: a small card of it
+-- follows the mouse (win.ghost) and the seats light up (win.drops, the
+-- one under the mouse strongly). Let go over a seat it takes that seat
+-- (AR.SeatAt: the card there leaves, or the two change places); a card of
+-- the party let go over the deck's side is out; let go anywhere else,
+-- nothing. S.drag = { card, seat (it came from, of the party) }.
+function AR:DragStart(card, seat)
+    local a = AR.Bank()
+    if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
+    S.drag = { card = card, seat = seat }
+    GameTooltip:Hide()
+    if ns.CloseMenu then pcall(ns.CloseMenu) end
+    AR.GhostFill(card)
+    win.ghost:Show()
+    AR.DragPaint()
+    AR.Sound("pick")
+end
+-- Where the mouse is, of the places a carried card can be let go: a seat's
+-- number, "deck", or nothing.
+function AR.DropAt()
+    if not win then return nil end
+    for i, z in ipairs(win.drops) do
+        local ok, over = pcall(z.IsMouseOver, z)
+        if ok and over then return i end
+    end
+    local ok, over = pcall(win.deckSide.IsMouseOver, win.deckSide)
+    if ok and over then return "deck" end
+end
+-- The seats while a card is carried: washed in the accent, the one under
+-- the mouse strongly, and an empty one says so. Drawn anew only when the
+-- place under the mouse changes.
+function AR.DragPaint()
+    if not win then return end
+    local d = S.drag
+    local at = d and AR.DropAt() or nil
+    local key = d and (at or "none") or "off"
+    if win.dropKey == key then return end
+    win.dropKey = key
+    for i, z in ipairs(win.drops) do
+        z.wash(T.accent[1], T.accent[2], T.accent[3], d and (at == i and 0.30 or 0.08) or 0)
+        if seats[i] then seats[i].words:SetText(d and "Drop it here" or "An empty place") end
+    end
+end
+-- The small card that follows the mouse.
+function AR.GhostFill(card)
+    local g = win and win.ghost
+    if not g then return end
+    local f = AR.OfCard(card, AR.scale or 1)
+    local tc = AR.TierColor((AR.TierOf(card)))
+    g.edge(tc[1], tc[2], tc[3], 0.9)
+    g.name:SetText(card.n or (f and f.name) or "?")
+    g.name:SetTextColor(tc[1], tc[2], tc[3])
+    g.sub:SetText(f and ("Lv " .. (f.clv or 1) .. "  ·  " .. f.atk .. " / " .. f.hp) or "")
+end
+-- The carried card let go (the mouse's release, however it is heard).
+function AR:DragEnd()
+    local d = S.drag
+    if not d then return end
+    local at = AR.DropAt()
+    S.drag = nil
+    if win then
+        win.ghost:Hide()
+        AR.DragPaint()
+    end
+    self:Drop(d.card, d.seat, at)
+end
+-- A card let go at `at` (AR.DropAt); `seat` is the seat it was carried
+-- from, for a card of the party.
+function AR:Drop(card, seat, at)
+    local a = AR.Bank()
+    if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
+    local name = card.n or "That card"
+    local how, why, words
+    if at == "deck" then
+        if not seat then return end -- (from the list onto the list)
+        how = AR.Unseat(a, card.u)
+    elseif plain(at) then
+        local r1, r2 = AR.SeatAt(a, card.u, at)
+        how = r1
+        if not r1 then why = r2 end
+        if r1 == "in" and r2 then
+            local was = AR.Find(a, r2)
+            words = name .. " takes the place of " .. ((was and was.n) or "the card that was there") .. "."
+        end
+    else
+        return
+    end
+    if how == "same" then return end
+    S.sel = nil
+    self:Refresh()
+    AR.Sound(how == "out" and "unseat" or (how and "seat" or "no"))
+    if not how then
+        words = why == "spent" and (name .. " is spent. Its vigor comes back while you rest at an inn or in a city.") or nil
+    end
+    if words then
+        win.line:SetText(words)
+        local col = how and GREEN or GOLD
+        win.line:SetTextColor(col[1], col[2], col[3])
     end
 end
 -- Which side of the window a card's page hangs on: the left, unless it has
@@ -2964,6 +3101,12 @@ function AR.PageFill()
     local notes = {}
     for i, n in ipairs(o.notes) do notes[i] = hex(n[2]) .. n[1] .. "|r" end
     p.notes:SetText(table.concat(notes, "\n"))
+    -- (its foot: a card of the party is taken out there, another put in;
+    -- an earned card is never spent)
+    local seated = false
+    for _, u in ipairs(a.party) do if u == card.u then seated = true end end
+    p.seat:SetLabel(seated and "Take out of the party" or "Put in the party")
+    p.spend:SetShown(not card.z)
     AR.PagePlace()
     p:Show()
 end
@@ -2975,60 +3118,42 @@ function AR:Pin(card)
     self:Refresh()
     AR.Sound(S.pin and "seat" or "unseat")
 end
--- A tile of the deck right-clicked: what the card can be spent on, as a
--- menu (the addon's one menu): each card of the party, or the one whose
--- rules are shown alone.
-function AR:TileMenu(b)
+-- "Spend this card" on a card's page: what the card can be spent on, as a
+-- menu (the addon's one menu, opened upward from the page's foot): each
+-- card of the party, or the one whose rules are shown alone; luck, for a
+-- card there is another of. (Until 0.1.970 a row's right click opened
+-- it; that click puts a card in the party now.)
+function AR:SpendMenu(card, owner)
     local a = AR.Bank()
-    local card = b and b.card
-    if not a or not win or S.state ~= "ready" or not card then return end
+    if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
     local only = S.sel and a.party[S.sel] or nil
     if only == card.u then only = nil end
-    -- (its page first, where the bestiary knows the card; then the points
-    -- it is owed; then what it can be spent on)
-    local opts = {}
-    if b.f then opts[1] = { key = "page", label = S.pin == card.u and "Close its page" or "Open its page" } end
-    local place = AR.PlaceChoices(card, AR.scale or 1)
-    for _, o in ipairs(place) do opts[#opts + 1] = o end
-    local spend = AR.SpendChoices(a, card, only, AR.scale or 1)
-    for _, o in ipairs(spend) do opts[#opts + 1] = o end
-    if #spend == 0 and #place == 0 then
-        -- (nothing to spend it on and no point to place: said, whether or
-        -- not a menu opens for its page)
-        win.line:SetText(card.z and "An earned card can't be given up. Other cards can be spent on it."
-            or "A card is spent on a card of your party. Put the one you want to grow in the party first, then right-click the one to spend.")
-        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-    end
+    local opts = AR.SpendChoices(a, card, only, AR.scale or 1)
     if #opts == 0 or type(ns.OpenMenu) ~= "function" then
+        win.line:SetText(card.z and "An earned card can't be given up. Other cards can be spent on it."
+            or "A card is spent on a card of your party. Put the one you want to grow in the party first, then spend this one from its page.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("no")
         return
     end
-    ns.OpenMenu(b, opts, nil, function(key) AR:Spending(card, key) end, 300, true)
+    ns.OpenMenu(owner, opts, nil, function(key) AR:Spending(card, key) end, 300, false, true)
 end
 -- A line of that menu picked: the card is given up, and it is said what
 -- for.
-function AR:Spending(card, key, onPage)
+function AR:Spending(card, key)
     local a = AR.Bank()
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
-    if key == "page" then return self:Pin(card) end
     local name = card.n or "The card"
     local words, sound
     local put = tostring(key):match("^put:(%a+)$")
     if put then
-        -- (a point placed: the menu comes back while more wait, so a row of
-        -- them is a row of clicks)
+        -- (a point placed, with the plus under a stat's tile on the page)
         local got, left = AR.Place(a, card.u, put)
         if not got then return end
         self:Refresh()
         win.line:SetText(name .. ": a point of " .. AR.STAT[put].word .. "." .. (left > 0 and (" " .. left .. " more to place.") or ""))
         win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
         AR.Sound("fold")
-        -- (not for a point placed on the page: its buttons stay where they are)
-        if left > 0 and not onPage then
-            for _, b in ipairs(tiles) do
-                if b.card == card and b:IsShown() then AR:TileMenu(b) break end
-            end
-        end
         return
     end
     if key == "luck" then
@@ -3054,6 +3179,9 @@ end
 function AR:Pick(i)
     if S.state ~= "ready" or i > AR.PARTY or not (S.party and S.party[i]) then return end
     S.sel = S.sel ~= i and i or nil
+    -- (its page comes with its rules; put away, the page stays)
+    local card = S.sel and S.cards and S.cards[i]
+    if card then S.pin = card.u end
     self:Refresh()
     AR.Sound("pick")
 end
@@ -3331,6 +3459,7 @@ local function build()
         local words = text(seat, 10, false, T.textDim)
         words:SetPoint("CENTER")
         words:SetText("An empty place")
+        seat.words = words
         seat:Hide()
         seats[i] = seat
     end
@@ -3339,6 +3468,59 @@ local function build()
     win.words:SetAllPoints(win)
     win.words:SetFrameLevel(win:GetFrameLevel() + 3)
     for i = 1, 4 do cards[i] = makeCard(i) end
+    -- (where a carried card can be let go: a place over each seat of the
+    -- party, over its card or its empty place; it takes no mouse and is
+    -- seen only while a card is carried)
+    win.drops = {}
+    for i = 1, AR.PARTY do
+        local z = CreateFrame("Frame", nil, win)
+        local sx, sy = cardAt(i)
+        z:SetSize(PW, PH)
+        z:SetPoint("TOPLEFT", win, "TOPLEFT", sx, -sy)
+        z:SetFrameLevel(win:GetFrameLevel() + 8)
+        z:EnableMouse(false)
+        z.wash = ns.RoundedRect(z, 6, 0, 11, T.accent[1], T.accent[2], T.accent[3], 0)
+        win.drops[i] = z
+    end
+    -- (the card that follows the mouse: a small one, ringed in its tier,
+    -- with the grip's dots; it takes no mouse either)
+    do
+        local g = CreateFrame("Frame", nil, win)
+        g:SetSize(200, 38)
+        g:SetFrameStrata("TOOLTIP")
+        g:EnableMouse(false)
+        g:SetAlpha(0.94)
+        g.edge = ns.RoundedRect(g, -8, 0, 8, 0.5, 0.5, 0.56, 1)
+        ns.RoundedRect(g, -7, 1.5, 7, 0.10, 0.10, 0.115, 1)
+        for n = 0, 5 do
+            local d = g:CreateTexture(nil, "OVERLAY")
+            d:SetTexture(MEDIA .. "circle.tga")
+            d:SetSize(2.5, 2.5)
+            d:SetPoint("TOPLEFT", g, "TOPLEFT", 10 + (n % 2) * 4.5, -13 - floor(n / 2) * 4.5)
+            d:SetVertexColor(T.text[1], T.text[2], T.text[3], 0.8)
+        end
+        g.name = text(g, 11, true)
+        g.name:SetPoint("TOPLEFT", g, "TOPLEFT", 26, -7)
+        g.name:SetWidth(164)
+        g.name:SetJustifyH("LEFT")
+        g.name:SetWordWrap(false)
+        g.sub = text(g, 9, false, T.textDim)
+        g.sub:SetPoint("TOPLEFT", g.name, "BOTTOMLEFT", 0, -3)
+        g:SetPoint("CENTER", win, "CENTER", 0, 0)
+        g:SetScript("OnUpdate", function(self)
+            if not GetCursorPosition then return end
+            local x, y = GetCursorPosition()
+            local k = self:GetEffectiveScale()
+            if not (plain(x) and plain(y) and plain(k)) or k <= 0 then return end
+            self:ClearAllPoints()
+            self:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x / k + 12, y / k - 6)
+            AR.DragPaint()
+            -- (the release, should the row carried from have gone meanwhile)
+            if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then AR:DragEnd() end
+        end)
+        g:Hide()
+        win.ghost = g
+    end
     win.empty = text(win.words, 12, false, T.textDim)
     win.empty:SetPoint("CENTER", win, "TOPLEFT", RIGHT_X + RIGHT_W / 2, -(TOP + HEAD + BH / 2))
     win.empty:SetText("The arena needs creatures from your bestiary. Go and meet some.")
@@ -3494,7 +3676,7 @@ local function build()
             -- (the points placed on it, in the tile's corner)
             r.plus = text(r, 8, true, GOLD)
             r.plus:SetPoint("TOPRIGHT", r, "TOPRIGHT", -3, -3)
-            r.add = ns.Pill(sb, "+", function() if p.card and r.key then AR:Spending(p.card, "put:" .. r.key, true) end end, { h = 14, pad = 5, minW = TW, font = 10 })
+            r.add = ns.Pill(sb, "+", function() if p.card and r.key then AR:Spending(p.card, "put:" .. r.key) end end, { h = 14, pad = 5, minW = TW, font = 10 })
             r.add:SetPoint("TOP", r, "BOTTOM", 0, -4)
             r.add:Hide()
             -- (its line under the tiles: a dot in its colour, the stat's
@@ -3539,7 +3721,8 @@ local function build()
         -- (the rest, to the page's foot: whose signature, how its suit
         -- stands against the boss, spent, rest, what it gives when spent)
         y = y + ABIL_H + 10
-        local nb = box(y, max(60, H - y - PAGE_PAD), "NOTES")
+        local FOOT = 44
+        local nb = box(y, max(60, H - y - 10 - FOOT), "NOTES")
         p.notes = text(nb, 9, false, T.textDim)
         p.notes:SetPoint("TOPLEFT", nb, "TOPLEFT", 10, -26)
         p.notes:SetPoint("BOTTOMRIGHT", nb, "BOTTOMRIGHT", -10, 8)
@@ -3548,6 +3731,20 @@ local function build()
         p.notes:SetWordWrap(true)
         if p.notes.SetSpacing then p.notes:SetSpacing(2) end
         p.nbox = nb
+        -- (its foot, as a window's: into the party or out of it on the
+        -- left; spending it on the right, a menu that opens upward)
+        local okF, foot = pcall(function() return ns:CreateFooter(p, FOOT) end)
+        if not (okF and foot) then
+            foot = CreateFrame("Frame", nil, p)
+            foot:SetPoint("BOTTOMLEFT", 1, 1)
+            foot:SetPoint("BOTTOMRIGHT", -1, 1)
+            foot:SetHeight(FOOT)
+        end
+        p.foot = foot
+        p.seat = ns.Pill(foot, "Put in the party", function() if p.card then AR:Toggle(p.card) end end, { h = 22, pad = 12, font = 10 })
+        p.seat:SetPoint("LEFT", foot, "LEFT", 12, 0)
+        p.spend = ns.Pill(foot, "Spend this card", function() if p.card then AR:SpendMenu(p.card, p.spend) end end, { h = 22, pad = 12, font = 10 })
+        p.spend:SetPoint("RIGHT", foot, "RIGHT", -12, 0)
         p:Hide()
         win.page = p
     end
@@ -3619,6 +3816,12 @@ local function build()
     win:SetScript("OnHide", function()
         -- (a fight being shown is shown to its end unseen: it was settled when it began)
         if S.state == "fight" then pcall(AR.Go, AR) end
+        -- (a card being carried is let go of, nowhere)
+        if S.drag then
+            S.drag = nil
+            win.ghost:Hide()
+            AR.DragPaint()
+        end
         for _, c in ipairs(cards) do
             if c.model then c.model.wants = nil end
             c.who = nil

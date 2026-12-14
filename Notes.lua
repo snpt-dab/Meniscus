@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [970] = {
+        "Arena: the boxes to tick are gone. Drag a card from your deck onto the board to put it in the party; dropped on a card that is already there, it takes that card's place. A small card follows the mouse while you carry it and the places light up.",
+        "Arena: a click on a card in your deck opens its page. A right click puts it in the party or takes it out. Cards on the board can be dragged to another place, or back to the deck.",
+        "Arena: spending a card on another is now done from its page (\"Spend this card\" at the foot), where a pill also puts it in the party or takes it out.",
+    },
     [969] = {
         "Arena: a card's page now opens as a panel of its own beside the Arena window (on its left; on its right where the left has no room), not under your deck's list. The list keeps all its rows.",
         "Arena: the page shows the creature itself, and its five stats as tiles like the ones on the character sheet, with what each comes to under them. Points to place go on with the plus under a tile.",
@@ -909,7 +914,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

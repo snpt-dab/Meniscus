@@ -45,6 +45,10 @@ end
 function heard() local s = table.concat(PLAYED, ",") PLAYED, ASKED, CHANNELS = {}, {}, {} return s end
 function asked() return table.concat(ASKED, ",") end
 function later(s) NOW = NOW + (s or 1) end
+-- "Spend this card" pressed on the card's page (pinned first, as a left click on its row does); nothing where the page has no such pill
+function spendOf(b) if not (b and b.card) then return end; if S.pin ~= b.card.u then b.scripts.OnClick(b, "LeftButton") end; local pg = win.page; if pg.shown and pg.card == b.card and pg.spend.shown then pg.spend.onClick() end end
+-- a row's grip in the accent: the mark of a card of the party
+function gripOn(b) local d, t = b.grip.dots[1].vcolor, ns.Theme.accent; return d[1] == t[1] and d[2] == t[2] and d[3] == t[3] and d[4] == 1 end
 RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, ROGUE = { r = 1, g = 0.96, b = 0.41 } }
 GROUP = nil -- { { n, c, l }, ... } while grouped
 function IsInGroup() return GROUP ~= nil end
@@ -63,8 +67,10 @@ end }
 EVERY = {}
 -- (every widget ever made, so a check can ask whether ANY text says a thing)
 function saidAnywhere(pat)
+  -- (a card's page that is put away says nothing: its words stay written on it unseen)
+  local function away(w) local pg = win and win.page; while pg and pg.shown == false and w do if w == pg then return true end; w = w.parent end end
   for _, w in ipairs(EVERY) do
-    if type(w.text) == "string" and w.text:find(pat) then return w.text end
+    if type(w.text) == "string" and w.text:find(pat) and not away(w) then return w.text end
   end
   return false
 end
@@ -82,6 +88,8 @@ function M:SetShown(on) if on then self.shown = true else self.shown = false end
 function M:IsShown() return self.shown end
 function M:IsVisible() return self.shown end
 function M:SetScript(n, fn) self.scripts[n] = fn end
+function M:SetFrameStrata(s) self.strata = s end
+function M:EnableMouse(on) self.mouse = on and true or false end
 function M:RegisterEvent(e) self.events = self.events or {}; self.events[e] = true end
 function fire(f, e, ...) if f.events and f.events[e] and f.scripts.OnEvent then f.scripts.OnEvent(f, e, ...) end end
 function M:GetScript(n) return self.scripts[n] end
@@ -130,7 +138,7 @@ function ns:CreateFooter(win) return widget("Footer") end
 function ns.Pill(parent, label, onClick, opts) local b = widget("Pill", nil, parent); b.label, b.onClick, b.opts = label, onClick, opts or {}; return b end
 function ns.Dropdown(parent, o) local b = widget("Dropdown", nil, parent); b.opts = o; return b end
 MENU = nil
-function ns.OpenMenu(owner, opts, cur, pick, minW, left) local acts = {}; for _, o in ipairs(opts) do if o.key ~= "page" then acts[#acts + 1] = o end end; MENU = { owner = owner, opts = acts, all = opts, pick = pick, minW = minW, left = left } end
+function ns.OpenMenu(owner, opts, cur, pick, minW, left, up) MENU = { owner = owner, opts = opts, pick = pick, minW = minW, left = left, up = up } end
 
 -- the book
 MinimalUIDB = { bestiary = {
@@ -571,7 +579,7 @@ check('5a2 a card of yours has one level on its face, its own (the level its cre
       'Lv' not in ev('lv1') and ev('lv4').startswith('Lv ') and ev('b3') == 'Lv 3' and 'Lv' not in ev('l3'), (ev('lv1'), ev('lv4'), ev('b3'), ev('l3')))
 check('10b the first boss is the bottom of the ladder; its place is said', ev('S.rung') == 1 and ev('C[4].under.text') == 'Boss 1 of 13' and ev('C[4].f.id == AR.ladder[1].id') and ev('C[4].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
 check('10c with a party up the line under the sides says nothing: not the trial fights, not what a win is worth; under each card its level and xp, no risk', ev('win.line.text') == '' and not ev('saidAnywhere("is worth")') and not ev('saidAnywhere("xp for a win")') and all(ev('C[%d].under.text' % i) == 'Level 1 \u00b7 0/%d' % ev('AR.Need(1)') for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'), (ev('win.line.text'), ev('C[1].under.text')))
-check('10d the deck as a list: three rows, each ticked and ringed, the level and the numbers apart', all(ev('TL[%d].shown' % i) and ev('TL[%d].tick.shown' % i) is True and ev('TL[%d].edge.c[4]' % i) > 0.5 for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == ev('AR.Layout.listRows') and ev('AR.Layout.listRows') == 31 and ev('TL[1].tick.file').endswith('micro_check.tga') and ev('win.deckThumb.shown') is False)
+check('10d the deck as a list: three rows, each with its grip in the accent and ringed, the level and the numbers apart', all(ev('TL[%d].shown' % i) and ev('gripOn(TL[%d])' % i) is True and ev('TL[%d].edge.c[4]' % i) > 0.5 for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == ev('AR.Layout.listRows') and ev('AR.Layout.listRows') == 31 and ev('TL[1].grip.dots[1].file').endswith('circle.tga') and ev('win.deckThumb.shown') is False)
 check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('RW[1].when.shown') and ev('win.weaker.shown') and ev('win.stronger.shown') and 'Click a card' in ev('win.rulesHint.text'))
 # 10e2. Two sides (0.1.915: "side by side, with my party being on the left,
 # and the boss mob being on the right"), the party stacked and the sizes
@@ -658,12 +666,12 @@ check('10f a card shown again is not asked for its picture again', ev('C[1].mode
 ex('UIParent.w = 900; win:Hide(); win:Show(); narrow = win.scale; UIParent.w = nil; UIParent.GetWidth = function() error("no") end; win:Hide(); win:Show(); deaf = win.scale; UIParent.GetWidth = nil; UIParent.w = 2400; win:Hide(); win:Show()')
 check('L21b the window shown on a narrow screen is fitted to its width; on one whose width can\'t be read, left alone; on a wide one whose height can\'t be read, not grown', ev('near(narrow, 876 / win.w)') and ev('deaf') == 1 and ev('win.scale') == 1, (ev('narrow'), ev('deaf'), ev('win.scale')))
 # toggling seats
-ex('TL[2].scripts.OnClick(TL[2])')
-check('10g a click on a seated tile takes it out: two cards, an empty seat', ev('#a.party') == 2 and ev('#S.party') == 2 and not ev('C[3].shown') and ev('C[3].f') is None and ev('TL[2].tick.shown') is False and ev('TL[2].edge.c[4]') == 0 and ev('TL[1].tick.shown') is True and ev('C[3].under.text') == '')
-ex('TL[2].scripts.OnClick(TL[2])')
+ex('TL[2].scripts.OnClick(TL[2], "RightButton")')
+check('10g a click on a seated tile takes it out: two cards, an empty seat', ev('#a.party') == 2 and ev('#S.party') == 2 and not ev('C[3].shown') and ev('C[3].f') is None and ev('gripOn(TL[2])') is False and ev('TL[2].edge.c[4]') == 0 and ev('gripOn(TL[1])') is True and ev('C[3].under.text') == '')
+ex('TL[2].scripts.OnClick(TL[2], "RightButton")')
 check('10h and a click on it again seats it, last', ev('#S.party') == 3 and ev('S.cards[3] == TL[2].card') and ev('C[3].shown'))
-ex('extra = AR.Add(a, { id = 13 }); AR:Refresh(); TL[4].scripts.OnClick(TL[4])')
-check('10i a full party takes no fourth, and says so', ev('#a.party') == 3 and ev('TL[4].shown') and ev('TL[4].card == extra') and 'full' in ev('win.line.text') and ev('TL[4].tick.shown') is False)
+ex('extra = AR.Add(a, { id = 13 }); AR:Refresh(); TL[4].scripts.OnClick(TL[4], "RightButton")')
+check('10i a full party takes no fourth, and says so', ev('#a.party') == 3 and ev('TL[4].shown') and ev('TL[4].card == extra') and 'full' in ev('win.line.text') and ev('gripOn(TL[4])') is False)
 # rules
 ex('C[1].scripts.OnClick(C[1])')
 check('10j a click on a card of the party shows its rules: as many rows as its tier has', ev('S.sel') == 1 and ev('RW[1].when.shown') and ev('RW[2].act.shown') and not ev('RW[3].when.shown') and not ev('RW[4].act.shown') and ev('#RW') == 4 and ev('RW[1].when.opts.get()') == 'always' and ev('RW[1].act.opts.get()') == 'none' and ev('C[1].name.text') in ev('win.rulesLabel.text'))
@@ -680,7 +688,7 @@ check('10o something learned: the ladder is made anew, the boss stays the one ch
 # a fight
 ex('S.cards[1].r = nil; AR:Refresh(); fights = a.fights; win.go.onClick()')
 check('10p Fight: worked out and settled at once, then shown', ev('S.state') == 'fight' and ev('a.fights == fights + 1') and ev('S.result ~= nil') and ev('win.go.label') == 'Skip' and not ev('win.weaker.shown') and ev('S.step') == ev('AR.StepTime(#S.result.events)'))
-ex('TL[1].scripts.OnClick(TL[1]); TL[4].scripts.OnClick(TL[4]); C[1].scripts.OnClick(C[1]); AR:Rung(1)')
+ex('TL[1].scripts.OnClick(TL[1], "RightButton"); TL[4].scripts.OnClick(TL[4], "RightButton"); C[1].scripts.OnClick(C[1]); AR:Rung(1)')
 check('10q nothing can be changed while it is shown', ev('#a.party') == ev('#S.party') - (ev('(S.result.fell[1] and 1 or 0) + (S.result.fell[2] and 1 or 0) + (S.result.fell[3] and 1 or 0)')) and ev('S.sel') is None and ev('S.rung') == 1)
 ex('steps = 0; while S.state == "fight" and steps < 3000 do AR.Tick(nil, 0.42); steps = steps + 1 end')
 check('10r shown step by step to the end', ev('S.state') == 'over' and ev('steps') == ev('#S.result.events + 1') and ev('win.go.label') == 'Continue')
@@ -693,14 +701,15 @@ check('10u Continue: back to the deck, the table as before, the boss marked beat
 # a fight lost: the fallen leave the deck's living
 ex('AR:Rung(500); odds = S.cast.win; win.go.onClick(); win.go.onClick()')
 check('10v against the top of the ladder the forecast is hopeless, and Skip shows the whole fight at once', ev('odds') == 0 and ev('S.state') == 'over' and ev('S.result.out') == 'loss' and all(ev('C[%d].under.text' % i) == 'FALLEN' and ev('C[%d].alpha' % i) < 1 for i in (1, 2, 3)) and 'Fallen and spent' in ev('win.line.text') and 'for good' not in ev('win.line.text'))
-check('10w the fallen are spent: unseated, counted, dim and marked in their own places, and the deck says how stamina comes back', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('AR.Pips(S.cards[%d])' % i) == 0 and ev('S.cards[%d].dead' % i) is None for i in (1, 2, 3)) and ev('#a.deck') == 4 and ev('TL[4].card == extra') and ev('TL[2].tick.shown') is False and ev('TL[2].alpha') < 1 and not any(ev('TL[2].pips[%d].on' % n) for n in (1, 2, 3)) and ev('TL[4].alpha') == 1 and ev('TL[4].tick.shown') is False and 'rest to recover' in ev('win.deckLabel.text'), ev('win.deckLabel.text'))
-ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2])')
+check('10w the fallen are spent: unseated, counted, dim and marked in their own places, and the deck says how stamina comes back', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('AR.Pips(S.cards[%d])' % i) == 0 and ev('S.cards[%d].dead' % i) is None for i in (1, 2, 3)) and ev('#a.deck') == 4 and ev('TL[4].card == extra') and ev('gripOn(TL[2])') is False and ev('TL[2].alpha') < 1 and not any(ev('TL[2].pips[%d].on' % n) for n in (1, 2, 3)) and ev('TL[4].alpha') == 1 and ev('gripOn(TL[4])') is False and 'rest to recover' in ev('win.deckLabel.text'), ev('win.deckLabel.text'))
+ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2], "RightButton")')
 check('10x and can\'t be seated until it has rested, which is said; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'is spent' in ev('win.line.text') and 'rest' in ev('win.line.text') and ev('C[4].shown'), ev('win.line.text'))
+ex('S.pin = nil; AR:Refresh()')
 check('L22 nobody seated: the heading says so, the empty seats stand in the party side with nothing written beside them, VS stays, nothing is foretold', ev('win.partySide.note.text') == '0 of 3' and all(ev('AR.Seats[%d].shown' % i) and ev('C[%d].under.text' % i) == '' for i in (1, 2, 3)) and ev('win.vs.shown') and ev('win.odds == nil') and not ev('saidAnywhere("in 100")'), ev('win.partySide.note.text'))
 ex('f0 = a.fights; win.go.onClick()')
 check('10y Fight with an empty party does nothing', ev('S.state') == 'ready' and ev('a.fights == f0'))
 # a player's card on the table; closing mid-fight
-ex('pal = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }); AR:Refresh(); TL[5].scripts.OnClick(TL[5]); TL[4].scripts.OnClick(TL[4])')
+ex('pal = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }); AR:Refresh(); TL[5].scripts.OnClick(TL[5], "RightButton"); TL[4].scripts.OnClick(TL[4], "RightButton")')
 check('10z a player\'s card: the class\'s emblem for a picture, its rules on it', ev('S.party[1].pc') and ev('C[1].emblem.shown') and ev('C[1].emblem.file') == 'emblem_PRIEST' and not ev('C[1].model.shown') and 'Player' in ev('C[1].kind.text') and 'Mend' in ev('C[1].rules.text') and not ev('C[2].emblem.shown'))
 ex('C[1].scripts.OnClick(C[1])')
 check('10aa and its choices are what a priest can do', [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'mend', 'bolt', 'strike', 'withdraw'] and ev('RW[1].act.opts.get()') == 'mend' and ev('RW[1].when.opts.get()') == 'any50')
@@ -709,7 +718,7 @@ check('10ab closed in a fight: it is over, settled once, and shown to its end on
 ex('win:Show()')
 check('10ac opened again: the end of that fight still on the table until Continue', ev('S.state') == 'over' and ev('win.go.label') == 'Continue')
 ex('win.go.onClick(); CARDTIP = nil; GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); l1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[4].scripts.OnEnter(C[4]); l4 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; TL[3].scripts.OnEnter(TL[3]); l3 = table.concat(GameTooltip.lines or {}, "\\n")')
-check('10ad tooltips: a card\'s tier, level, stamina and what it can do; a boss; a spent tile', 'Common' in ev('l1') and 'Card level' in ev('l1') and 'Vigor' in ev('l1') and 'Mend' in ev('l1') and 'Click to set its rules' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Vigor' not in ev('l4') and 'Spent' in ev('l3') and 'Click to seat' not in ev('l3') and 'Click to put it in the party' not in ev('l3'), ev('l3'))
+check('10ad tooltips: a card\'s tier, level, stamina and what it can do; a boss; a spent tile', 'Common' in ev('l1') and 'Card level' in ev('l1') and 'Vigor' in ev('l1') and 'Mend' in ev('l1') and 'Click for its rules and its page' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Vigor' not in ev('l4') and 'Spent' in ev('l3') and 'Click to seat' not in ev('l3') and 'Click to put it in the party' not in ev('l3'), ev('l3'))
 # paging
 ex('for i = 1, 40 do AR.Add(a, { id = 11 }) end; AR:Refresh()')
 ex('ROWS = AR.Layout.listRows; n0 = #a.deck; function seen() local n = 0; for _, t in ipairs(TL) do if t.shown then n = n + 1 end end return n end')
@@ -731,7 +740,7 @@ check('10af3 the list is sorted by a dropdown: six ways, as found at first, one 
 ex('S.top = 3; SO.set("strong"); g1 = SO.get(); top1 = S.top; kept = AR.db.deckSort; ok = true; local last; for i = 1, ROWS do local f = TL[i].f; local v = f.hp * f.atk; if last and v > last then ok = false end; last = v end')
 ex('L = AR.DeckList(a, "strong", AR.scale or 1); whole = #L == #a.deck; first = TL[1].card == L[1]')
 check('10af4 a way picked is kept in the settings, the list is at its top again and in that order: strongest first', ev('g1') == 'strong' and ev('kept') == 'strong' and ev('top1') == 0 and ev('ok') and ev('whole') and ev('first'))
-ex('SO.set("party"); L = AR.DeckList(a, "party"); pf = true; for i, u in ipairs(a.party) do if L[i].u ~= u or TL[i].card.u ~= u or not TL[i].tick.shown then pf = false end end; rest = TL[#a.party + 1].tick.shown')
+ex('SO.set("party"); L = AR.DeckList(a, "party"); pf = true; for i, u in ipairs(a.party) do if L[i].u ~= u or TL[i].card.u ~= u or not gripOn(TL[i]) then pf = false end end; rest = gripOn(TL[#a.party + 1])')
 check('10af5 party first: its cards in their places at the top, ticked, the rest after', ev('#a.party') > 0 and ev('pf') and ev('rest') is False, ev('#a.party'))
 ex('SO.set("name"); L = AR.DeckList(a, "name"); nm = true; for i = 2, #L do local x, y = L[i - 1], L[i]; local fx, fy = AR.OfCard(x, 1), AR.OfCard(y, 1); if (x.n or fx.name):lower() > (y.n or fy.name):lower() then nm = false end end')
 ex('local hi, mid = a.deck[#a.deck], a.deck[5]; local w1, w2 = hi.q, mid.q; hi.q, mid.q = 4, 2; L = AR.DeckList(a, "tier", 1); tr = L[1] == hi and L[2] == mid and AR.TierOf(hi) == 4; for i = 2, #L do if AR.TierOf(L[i - 1]) < AR.TierOf(L[i]) then tr = false end end; hi.q, mid.q = w1, w2')
@@ -819,9 +828,9 @@ check('13o the command switches them: on is said and heard, off is said', s3.eva
 # the window
 s4 = fresh()
 s4.execute('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; a = AR.Bank(); heard()')
-s4.execute('later() TL[1].scripts.OnClick(TL[1]); h1 = heard(); later() TL[1].scripts.OnClick(TL[1]); h2 = heard()')
+s4.execute('later() TL[1].scripts.OnClick(TL[1], "RightButton"); h1 = heard(); later() TL[1].scripts.OnClick(TL[1], "RightButton"); h2 = heard()')
 check('13p a card taken out of the party and seated again: each has its sound', s4.eval('h1') == '835' and s4.eval('h2') == '838', (s4.eval('h1'), s4.eval('h2')))
-s4.execute('extra = AR.Add(a, { id = 13 }); AR:Refresh(); later() TL[4].scripts.OnClick(TL[4]); h3 = heard()')
+s4.execute('extra = AR.Add(a, { id = 13 }); AR:Refresh(); later() TL[4].scripts.OnClick(TL[4], "RightButton"); h3 = heard()')
 check('13q a fourth card refused has the sound of no', s4.eval('#a.party') == 3 and s4.eval('h3') == '879', s4.eval('h3'))
 s4.execute('later() AR:Pick(1); h4 = heard(); later() AR:Pick(1); heard(); later() AR:Rung(1); h5 = heard(); later() AR:Rung(-1); h6 = heard(); later() AR:Rung(-1); h7 = heard()')
 check('13r a card picked, another boss, and the ladder\'s end', s4.eval('h4') == '841' and s4.eval('h5') == '836' and s4.eval('h6') == '836' and s4.eval('h7') == '879', (s4.eval('h4'), s4.eval('h5'), s4.eval('h7')))
@@ -1193,10 +1202,8 @@ tx('g7 = AR.Add(a, { id = 10, q = 4 }); g7.lv = 3; g7.pa = 2; ow0 = AR.Owed(g7);
 check('16ag2 a point owed is placed on any of the five stats, the player\'s pick; what was on the card stays (the points of before the stats are written the new way); when none is owed nothing is placed',
       te('ow0') == 3 and te('c1x == g7') and te('left1') == 2 and te('left2') == 1 and te('bad1') is None and te('bad2') is None and te('left3') == 0 and te('c4x') is None and te('g7.lp') == 3 and te('g7.p.spi') == 1 and te('g7.p.str') == 3 and te('g7.p.sta') == 1
       and te('g7.pa') is None and te('AR.Owed(g7)') == 0 and te('AR.Owed({ q = 4, lv = 3, lp = 9 })') == 0 and te('AR.Owed({ q = 4, lv = 4, lp = 3 })') == 1, (te('ow0'), te('left1'), te('g7.lp')))
-tx('g7.lv = 5; pc5 = AR.PlaceChoices(g7, 1); pk = {}; for i, o in ipairs(pc5) do pk[i] = o.key end; pc0 = AR.PlaceChoices(y, 1); y.lp = AR.Earned(y); pcz = AR.PlaceChoices(y, 1); for i, c in ipairs(a.deck) do if c == g7 then table.remove(a.deck, i) break end end; a.uid = a.uid - 1')
-check('16ag3 the points owed as the lines of a menu: one for each stat, saying how many wait, and which is of no use yet; none for a card owed nothing',
-      te('table.concat(pk, ",")') == 'put:str,put:agi,put:sta,put:int,put:spi' and te('pc5[1].label') == 'Put a point in Strength  (3 to place)' and 'no use yet: it knows no spell' in te('pc5[4].label') and "no use yet: it can't mend" in te('pc5[5].label')
-      and 'no use' not in te('pc5[3].label') and te('#pc0') > 0 and te('#pcz') == 0, (te('pc5[1].label'), te('pc5[4].label'), te('#pc0')))
+tx('y.lp = AR.Earned(y); for i, c in ipairs(a.deck) do if c == g7 then table.remove(a.deck, i) break end end; a.uid = a.uid - 1')
+check('16ag3 the points owed are placed on the card\'s page and nowhere else: no menu lists them', te('AR.PlaceChoices') is None and te('AR.TileMenu') is None)
 tx('x5 = AR.Add(a, { id = 10 }); AR.Seat(a, x5.u); AR.Seat(a, y.u); AR.Pay(a, x5.u, y.u, "str", 1)')
 check('16ag a seated card spent leaves its seat; the one kept stays in its own', te('#a.party') == 1 and te('a.party[1] == y.u'))
 tx('l0 = a.luck; o1 = AR.Offer(a, z.u); o2 = AR.Offer(a, 999); x6 = AR.Add(a, { id = 10, q = 4 }); n2 = #a.deck; o3 = AR.Offer(a, x6.u); o4 = AR.Offer(a, p.u); o5 = AR.Offer(a, y.u)')
@@ -1247,57 +1254,60 @@ vx('AR:Pick(1); rows4 = 0; for i = 1, 4 do if RW[i].when.shown then rows4 = rows
 check('16ar the rules: four rows for an Epic card, two for a Common one, which is told there are more to be had', ve('rows4') == 4 and 'higher tier' not in ve('hint4') and ve('rows2') == 2 and 'higher tier' in ve('hint2'), (ve('rows4'), ve('rows2')))
 vx('pg = AR.PageOf(S.cards[1], AR.scale or 1); pl = {}; for i, l in ipairs(pg.stats) do pl[i] = l[2] .. " " .. l[3] .. " | " .. l[5] end; pgs = table.concat(pl, "\\n")')
 check('16ak3 ... and its two numbers; the five stats, what each comes to and what its abilities do are on its page, not here', 'Attack | 5' in ve('tipC') and 'Health | 30' in ve('tipC') and 'Strength' not in ve('tipC') and 'every blow lands harder' not in ve('tipC')
-      and 'Right-click for its page' in ve('tipC') and 'Strength 10 | a blow of 5' in ve('pgs') and 'Agility 10 | blows miss it 8 in 100' in ve('pgs') and 'Stamina 10 | 30 health' in ve('pgs') and 'Intellect 5 | no spell yet' in ve('pgs') and 'Spirit 5 | no Mend yet' in ve('pgs'), ve('tipC'))
+      and 'Click for its rules and its page' in ve('tipC') and 'Strength 10 | a blow of 5' in ve('pgs') and 'Agility 10 | blows miss it 8 in 100' in ve('pgs') and 'Stamina 10 | 30 health' in ve('pgs') and 'Intellect 5 | no spell yet' in ve('pgs') and 'Spirit 5 | no Mend yet' in ve('pgs'), ve('tipC'))
 vx('GameTooltip.lines = nil; C[4].scripts.OnEnter(C[4]); tipB = table.concat(GameTooltip.lines or {}, "\\n")')
 check('16ak4 the boss\'s tooltip keeps its two numbers and has no stats', 'Attack | ' in ve('tipB') and 'Health | ' in ve('tipB') and 'Strength' not in ve('tipB') and 'Spirit' not in ve('tipB'), ve('tipB'))
 vx('sl = AR.StatLines(AR.OfCard({ u = 80, id = 14, p = { int = 3 } }, 1), { u = 80, id = 14, p = { int = 3 } }); sv = AR.StatLines(AR.OfCard({ u = 81, id = 30 }, 1), { u = 81, id = 30 })')
 check('16ak5 a caster\'s Intellect comes to its Bolt, a mender\'s Spirit to its Mend; the points spent on a stat are on its line', ve('sl[4][1]') == 'int' and ve('sl[4][3]') == 13 and ve('sl[4][4]') == 3 and ve('sl[4][5]') == 'a Bolt of 11' and ve('sl[1][4]') == 0
       and ve('sv[5][5]') == 'a Mend of 29' and ve('sv[5][3]') == 10 and ve('#sl') == 5 and ve('#AR.StatLines(nil)') == 0, (ve('sl[4][5]'), ve('sv[5][5]')))
 # spending and offering, from a tile
-vx('a.party = {}; d1 = AR.Add(a, { id = 13 }); AR:Refresh(); MENU = nil; heard(); later(); TL[1].scripts.OnClick(TL[1], "RightButton"); m0 = MENU and #MENU.opts; a0 = MENU and #MENU.all; k0 = MENU and MENU.all[1].key; lab0 = MENU and MENU.all[1].label; line0 = win.line.text; h0 = heard()')
-check('16as a right click with nobody in the party: how spending goes is said, and the menu has the card\'s page alone', ve('m0') == 0 and ve('a0') == 1 and ve('k0') == 'page' and ve('lab0') == 'Open its page' and 'Put the one you want to grow in the party first' in ve('line0') and ve('h0') == '', (ve('line0'), ve('h0')))
-vx('AR.Seat(a, ep.u); AR:Refresh(); n0 = #a.deck; TL[6].scripts.OnClick(TL[6], "RightButton"); keys = {}; labs = {}; for i, o in ipairs(MENU.opts) do keys[i] = o.key; labs[i] = o.label end; labels = table.concat(labs, " | "); GameTooltip.lines = nil; TL[6].scripts.OnEnter(TL[6]); tip6 = table.concat(GameTooltip.lines or {}, " | "); GameTooltip.lines = nil; TL[1].scripts.OnEnter(TL[1]); tip1 = table.concat(GameTooltip.lines or {}, " | ")')
-check('16at with a card in the party: the menu offers a point of each stat the clicked card gives for the seated one, and luck where there are two; its tooltip says what a right click does',
-      ve('MENU.owner == TL[6]') and ve('TL[6].card == d1') and ve('table.concat(keys, ",")') == 'str:%d,agi:%d,sta:%d,luck' % (ve('ep.u'), ve('ep.u'), ve('ep.u')) and 'Spend on Thug: 1 Strength, and its xp' in ve('labels') and 'Agility' in ve('labels') and 'lucky finds' in ve('labels')
-      and ve('#a.deck == n0') and ve('MENU.all[1].key') == 'page' and 'Right-click for its page, and to spend it on a card of your party.' in ve('tip6') and 'offered for luck' in ve('tip6')
-      and 'Right-click for its page, and to spend it' in ve('tip1') and 'offered for luck' not in ve('tip1') and 'fold' not in ve('tip6')
+vx('a.party = {}; d1 = AR.Add(a, { id = 13 }); AR:Refresh(); MENU = nil; heard(); later(); spendOf(TL[1]); m0 = MENU; line0 = win.line.text; h0 = heard(); pin0 = S.pin == TL[1].card.u; seat0 = win.page.seat.label; sp0 = win.page.spend.shown; sl0 = win.page.spend.label')
+check('16as "Spend this card" on a card\'s page with nobody in the party: no menu, how spending goes is said, and a refusing sound; the page\'s foot offers to put the card in the party',
+      ve('m0') is None and ve('pin0') and ve('line0') == 'A card is spent on a card of your party. Put the one you want to grow in the party first, then spend this one from its page.' and ve('h0').endswith('879')
+      and ve('seat0') == 'Put in the party' and ve('sp0') is True and ve('sl0') == 'Spend this card', (ve('line0'), ve('h0'), ve('seat0')))
+vx('AR.Seat(a, ep.u); AR:Refresh(); n0 = #a.deck; spendOf(TL[6]); keys = {}; labs = {}; for i, o in ipairs(MENU.opts) do keys[i] = o.key; labs[i] = o.label end; labels = table.concat(labs, " | "); GameTooltip.lines = nil; TL[6].scripts.OnEnter(TL[6]); tip6 = table.concat(GameTooltip.lines or {}, " | "); GameTooltip.lines = nil; TL[1].scripts.OnEnter(TL[1]); tip1 = table.concat(GameTooltip.lines or {}, " | "); heard()')
+check('16at with a card in the party: the menu, opened upward from the page\'s pill, offers a point of each stat the card gives for the seated one, and luck where there are two; a row\'s tooltip says what each click does',
+      ve('MENU.owner == win.page.spend') and ve('MENU.up') is True and not ve('MENU.left') and ve('TL[6].card == d1') and ve('table.concat(keys, ",")') == 'str:%d,agi:%d,sta:%d,luck' % (ve('ep.u'), ve('ep.u'), ve('ep.u')) and 'Spend on Thug: 1 Strength, and its xp' in ve('labels') and 'Agility' in ve('labels') and 'lucky finds' in ve('labels')
+      and ve('#a.deck == n0') and 'Click for its page, where it can be spent on a card of your party.' in ve('tip6') and 'Right-click, or drag it onto the board, to put it in the party.' in ve('tip6') and 'offered for luck' in ve('tip6')
+      and 'Click for its page, where it can be spent' in ve('tip1') and 'offered for luck' not in ve('tip1') and 'fold' not in ve('tip6')
       and ve('AR.PageOf(d1, AR.scale or 1).notes[#AR.PageOf(d1, AR.scale or 1).notes][1]') == 'Spent on a card of your party it gives 1 point of Strength or Agility or Stamina.', (ve('labels'), ve('tip6')))
 vx('atk0 = AR.OfCard(ep, 1).stats.str; later(); MENU.pick("str:" .. ep.u); line1 = win.line.text; h1 = heard()')
 check('16au picked: the card is spent, gone from the deck and its tile, and it is said', ve('#a.deck == n0 - 1') and ve('ep.p.str') == 1 and ve('AR.OfCard(ep, 1).stats.str') == ve('atk0') + 1 and not ve('TL[6].shown') and ve('line1') == 'Thug is spent on Thug: 1 point of Strength, and 15 xp.' and ve('h1') == '23291', (ve('line1'), ve('h1')))
-vx('dh = AR.Add(a, { id = 13 }); dh.p = { agi = 2 }; AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); later(); MENU.pick("sta:" .. ep.u); line1b = win.line.text')
+vx('dh = AR.Add(a, { id = 13 }); dh.p = { agi = 2 }; AR:Refresh(); spendOf(TL[6]); later(); MENU.pick("sta:" .. ep.u); line1b = win.line.text')
 check('16au2 a point of Stamina picked is a point of Stamina; what had been spent on the card comes with it, and that is said', ve('ep.p.sta') == 1 and ve('ep.p.str') == 1 and ve('ep.p.agi') == 2 and ve('AR.Find(a, dh.u)') is None and '3 points, Stamina and what had been spent on it' in ve('line1b'), (ve('ep.p.sta'), ve('ep.p.agi'), ve('line1b')))
-vx('d2 = AR.Add(a, { id = 13 }); AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); later(); MENU.pick("luck"); line2 = win.line.text; f2 = win.finds.text')
+vx('d2 = AR.Add(a, { id = 13 }); AR:Refresh(); spendOf(TL[6]); later(); MENU.pick("luck"); line2 = win.line.text; f2 = win.finds.text')
 check('16av offered for luck: gone, the lucky finds are counted at the window\'s foot, and it is said', ve('AR.Find(a, d2.u)') is None and ve('a.luck') == 2 and 'offered up' in ve('line2') and '2 lucky finds left' in ve('f2'), (ve('line2'), ve('f2')))
-vx('ep.p.str = 40; d3 = AR.Add(a, { id = 13 }); AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); k1 = MENU.opts[1].key; nk = #MENU.opts')
+vx('ep.p.str = 40; d3 = AR.Add(a, { id = 13 }); AR:Refresh(); spendOf(TL[6]); k1 = MENU.opts[1].key; nk = #MENU.opts')
 check('16aw a card with many points on it takes more: there is no most', ve('k1') == 'str:%d' % ve('ep.u') and ve('nk') == 4)
-vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); MENU = nil; TL[6].scripts.OnClick(TL[6], "RightButton"); nk2 = #MENU.opts; AR:Pick(2); MENU = nil; TL[6].scripts.OnClick(TL[6], "RightButton"); nk3 = #MENU.opts; k3 = MENU.opts[1].key; AR:Pick(2); AR:Pick(1); MENU = nil; TL[1].scripts.OnClick(TL[1], "RightButton"); nk4 = #MENU.opts; k4 = MENU.opts[1].key; AR:Pick(1)')
+vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); MENU = nil; spendOf(TL[6]); nk2 = #MENU.opts; AR:Pick(2); MENU = nil; spendOf(TL[6]); nk3 = #MENU.opts; k3 = MENU.opts[1].key; AR:Pick(2); AR:Pick(1); MENU = nil; spendOf(TL[1]); nk4 = #MENU.opts; k4 = MENU.opts[1].key; AR:Pick(1)')
 check('16aw2 with two in the party the menu has lines for both; with one\'s rules shown, for that one alone; a card of the party is itself spent on the others',
       ve('nk2') == 7 and ve('nk3') == 4 and ve('k3') == 'str:%d' % ve('ep.u') and ve('nk4') == 3 and ve('k4') == 'str:%d' % ve('ep.u'), (ve('nk2'), ve('nk3'), ve('k3'), ve('nk4'), ve('k4')))
-vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); AR:Fight(); MENU = nil; nd = #a.deck; TL[6].scripts.OnClick(TL[6], "RightButton"); m1 = MENU; AR:Spending(d3, "luck"); AR:Spending(d3, "str:" .. ep.u); nd2 = #a.deck; AR:Go(); AR:Go()')
+vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); AR:Fight(); MENU = nil; nd = #a.deck; spendOf(TL[6]); m1 = MENU; AR:Spending(d3, "luck"); AR:Spending(d3, "str:" .. ep.u); nd2 = #a.deck; AR:Go(); AR:Go()')
 check('16ax nothing is spent or offered while a fight is shown', ve('m1') is None and ve('nd2 == nd'))
-vx('MENU = nil; TL[6].scripts.OnClick(TL[6], "RightButton"); stale = MENU.pick; MENU.pick("luck"); nd3 = #a.deck; stale("luck"); stale("str:" .. ep.u); nd4 = #a.deck')
+vx('MENU = nil; spendOf(TL[6]); stale = MENU.pick; MENU.pick("luck"); nd3 = #a.deck; stale("luck"); stale("str:" .. ep.u); nd4 = #a.deck')
 check('16ay a line of the menu picked twice gives the card up once', ve('nd3 == nd - 1') and ve('nd4 == nd3'))
 # points to place, from a tile
 vx('function tileOf(card) for i, b in ipairs(TL) do if b.card == card and b.shown then return b end end end; function tipOf(b) GameTooltip.lines = nil; b.scripts.OnEnter(b); return table.concat(GameTooltip.lines or {}, " | ") end')
-vx('a.party = {}; for _, c in ipairs(a.deck) do c.lp = AR.Earned(c) end; gp = AR.Add(a, { id = 12 }); gp.lv = 3; AR:Refresh(); bt = tileOf(gp); lvl0 = bt.lvl.text; tipP = tipOf(bt); other = tileOf(a.deck[1]).lvl.text; MENU = nil; bt.scripts.OnClick(bt, "RightButton"); pkeys = {}; for i, o in ipairs(MENU and MENU.opts or {}) do pkeys[i] = o.key end; lab1 = MENU and MENU.opts[1].label')
-check('16ba a card with points to place: its level in the list is gold with a plus, its tooltip says how many and how; a right click offers the five stats with nobody in the party',
+vx('function addsOf() local n = 0; for _, r in ipairs(win.page.rows) do if r.add.shown then n = n + 1 end end; return n end')
+vx('a.party = {}; S.pin = nil; for _, c in ipairs(a.deck) do c.lp = AR.Earned(c) end; gp = AR.Add(a, { id = 12 }); gp.lv = 3; AR:Refresh(); bt = tileOf(gp); lvl0 = bt.lvl.text; tipP = tipOf(bt); other = tileOf(a.deck[1]).lvl.text; MENU = nil; bt.scripts.OnClick(bt, "LeftButton"); pinP = S.pin == gp.u; owedP = win.page.owed.text; addsP = addsOf(); mP = MENU')
+check('16ba a card with points to place: its level in the list is gold with a plus, its tooltip says how many; a click on its row opens its page, which says how many wait and has a plus under every stat; no menu',
       'Lv 3+' in ve('lvl0') and '|cff' in ve('lvl0') and '+' not in ve('other') and '2 points to place, earned by levelling.' in ve('tipP')
-      and ve('table.concat(pkeys, ",")') == 'put:str,put:agi,put:sta,put:int,put:spi' and ve('lab1') == 'Put a point in Strength  (2 to place)', (ve('lvl0'), ve('table.concat(pkeys, ",")'), ve('lab1')))
-vx('sta0 = AR.OfCard(gp, 1).stats.sta; m = MENU; MENU = nil; heard(); later(); m.pick("put:sta"); lineP = win.line.text; hP = heard(); again = MENU and MENU.opts[1].label; owner = MENU and MENU.owner == tileOf(gp)')
-check('16bb a stat picked: the point is on the card and said; while more wait the menu comes back on that card\'s row', ve('gp.p.sta') == 1 and ve('gp.lp') == 1 and ve('AR.OfCard(gp, 1).stats.sta') == ve('sta0') + 1 and ve('AR.Find(a, gp.u) == gp')
-      and ve('lineP') == 'Spider: a point of Stamina. 1 more to place.' and ve('hP') == '23291' and ve('again') == 'Put a point in Strength  (1 to place)' and ve('owner') is True, (ve('lineP'), ve('hP'), ve('again')))
-vx('m = MENU; MENU = nil; m.pick("put:str"); lineQ = win.line.text; m2 = MENU; lvl1 = tileOf(gp).lvl.text; tipQ = tipOf(tileOf(gp)); m.pick("put:str"); m.pick("put:agi")')
-check('16bc the last one placed: said, no menu, the plus and the tooltip\'s line gone; a line of the old menu picked again places nothing',
-      ve('lineQ') == 'Spider: a point of Strength.' and ve('m2') is None and ve('lvl1') == 'Lv 3' and 'to place' not in ve('tipQ') and ve('gp.p.str') == 1 and ve('gp.p.agi') is None and ve('gp.lp') == 2, (ve('lineQ'), ve('lvl1')))
-vx('gp.lv = 4; AR.Seat(a, gp.u); AR.Seat(a, ep.u); AR:Refresh(); iP = 0; for i, u in ipairs(a.party) do if u == gp.u then iP = i end end; underP = C[iP].under.text; MENU = nil; bt = tileOf(gp); bt.scripts.OnClick(bt, "RightButton"); nP = #MENU.opts; k1, k6 = MENU.opts[1].key, MENU.opts[6].key; lab6 = MENU.opts[6].label')
-check('16bd under a card of the party the points to place are said; its menu has the five stats first, then what it can be spent on, and spent it gives the point it never placed too',
-      '1 to place' in ve('underP') and ve('nP') > 5 and ve('k1') == 'put:str' and ve('k6').startswith('str:%d' % ve('ep.u')) and 'Spend on Thug: 2 Strength' in ve('lab6'), (ve('underP'), ve('nP'), ve('k6'), ve('lab6')))
-vx('AR:Fight(); MENU = nil; bt = tileOf(gp); if bt then bt.scripts.OnClick(bt, "RightButton") end; mF = MENU; AR:Spending(gp, "put:agi"); lpF = gp.lp; AR:Go(); AR:Go(); a.party = {}; gp.lp = AR.Earned(gp); AR:Refresh()')
+      and ve('pinP') and ve('owedP') == '2 to place' and ve('addsP') == 5 and ve('mP') is None, (ve('lvl0'), ve('owedP'), ve('addsP')))
+vx('sta0 = AR.OfCard(gp, 1).stats.sta; heard(); later(); win.page.rows[3].add.onClick(); lineP = win.line.text; hP = heard(); owedQ = win.page.owed.text; addsQ = addsOf()')
+check('16bb the plus under a stat pressed: the point is on the card and said; while more wait the page says how many and keeps its pluses', ve('gp.p.sta') == 1 and ve('gp.lp') == 1 and ve('AR.OfCard(gp, 1).stats.sta') == ve('sta0') + 1 and ve('AR.Find(a, gp.u) == gp')
+      and ve('lineP') == 'Spider: a point of Stamina. 1 more to place.' and ve('hP') == '23291' and ve('owedQ') == '1 to place' and ve('addsQ') == 5 and ve('MENU') is None, (ve('lineP'), ve('hP'), ve('owedQ')))
+vx('win.page.rows[1].add.onClick(); lineQ = win.line.text; lvl1 = tileOf(gp).lvl.text; tipQ = tipOf(tileOf(gp)); addsZ = addsOf(); AR:Spending(gp, "put:str"); AR:Spending(gp, "put:agi")')
+check('16bc the last one placed: said, the pluses gone, the list\'s plus and the tooltip\'s line gone; asked for again, nothing is placed',
+      ve('lineQ') == 'Spider: a point of Strength.' and ve('addsZ') == 0 and ve('lvl1') == 'Lv 3' and 'to place' not in ve('tipQ') and ve('gp.p.str') == 1 and ve('gp.p.agi') is None and ve('gp.lp') == 2, (ve('lineQ'), ve('lvl1')))
+vx('gp.lv = 4; AR.Seat(a, gp.u); AR.Seat(a, ep.u); AR:Refresh(); iP = 0; for i, u in ipairs(a.party) do if u == gp.u then iP = i end end; underP = C[iP].under.text; MENU = nil; bt = tileOf(gp); spendOf(bt); nP = #MENU.opts; k1 = MENU.opts[1].key; lab1 = MENU.opts[1].label; puts = 0; for _, o in ipairs(MENU.opts) do if o.key:match("^put") or o.key == "page" then puts = puts + 1 end end; seatP = win.page.seat.label')
+check('16bd under a card of the party the points to place are said; its page\'s foot offers to take it out; its menu has only what it can be spent on, and spent it gives the point it never placed too',
+      '1 to place' in ve('underP') and ve('nP') >= 3 and ve('puts') == 0 and ve('k1').startswith('str:%d' % ve('ep.u')) and 'Spend on Thug: 2 Strength' in ve('lab1') and ve('seatP') == 'Take out of the party', (ve('underP'), ve('nP'), ve('k1'), ve('lab1'), ve('seatP')))
+vx('AR:Fight(); MENU = nil; bt = tileOf(gp); if bt then spendOf(bt) end; mF = MENU; AR:Spending(gp, "put:agi"); lpF = gp.lp; AR:Go(); AR:Go(); a.party = {}; gp.lp = AR.Earned(gp); AR:Refresh()')
 check('16be nothing is placed while a fight is shown', ve('mF') is None and ve('lpF') == 2)
 # a card's page
-vx('PG = win.page; a.party = {}; kp = AR.Add(a, { id = 14 }); kp.lv, kp.xp = 2, 15; kp.lp = 1; kp.p = { int = 1 }; AR:Refresh(); shown0 = PG.shown; rows0 = 0; for _, t in ipairs(TL) do if t.shown then rows0 = rows0 + 1 end end; bt = tileOf(kp); MENU = nil; heard(); bt.scripts.OnClick(bt, "RightButton"); MENU.pick("page"); hPin = heard()')
+vx('PG = win.page; a.party = {}; S.pin = nil; AR:Refresh(); kp = AR.Add(a, { id = 14 }); kp.lv, kp.xp = 2, 15; kp.lp = 1; kp.p = { int = 1 }; AR:Refresh(); shown0 = PG.shown; rows0 = 0; for _, t in ipairs(TL) do if t.shown then rows0 = rows0 + 1 end end; bt = tileOf(kp); MENU = nil; heard(); bt.scripts.OnClick(bt, "LeftButton"); hPin = heard()')
 vx('function rowsOf() local t = {}; for i, r in ipairs(PG.rows) do t[i] = r.word.text .. " " .. r.num.text .. (r.plus.text ~= "" and (" " .. r.plus.text) or "") .. " | " .. r.what.text end; return table.concat(t, "\\n") end; function adds() local n = 0; for _, r in ipairs(PG.rows) do if r.add.shown then n = n + 1 end end; return n end')
-check('16ca "Open its page" in a row\'s menu pins the card\'s page beside the window, on its left and as tall: its name in its tier\'s colour, one line of what it is, its level and the xp to the next as words and as a bar, its vigor as pips',
+check('16ca a click on a row of the deck pins the card\'s page beside the window, on its left and as tall: its name in its tier\'s colour, one line of what it is, its level and the xp to the next as words and as a bar, its vigor as pips',
       ve('shown0') is False and ve('S.pin == kp.u') and ve('PG.shown') is True and ve('PG.card == kp') and ve('PG.name.text') == 'Mage' and ve('PG.kind.text') == 'Common · Humanoid · Sorcery' and ve('PG.level.text') == 'Level 2' and ve('PG.xp.text') == '15 of 60 xp'
       and abs(ve('PG.xpFill.w') - ve('PG.xpW') * 0.25) < 1e-6 and ve('PG.xpFill.shown') is True and sum(1 for i in (1, 2, 3) if ve('PG.pips[%d].on' % i)) == 3 and ve('hPin') != '' and ve('PG.point[1]') == 'TOPRIGHT' and ve('PG.point[2] == win') and ve('PG.point[3]') == 'TOPLEFT' and ve('PG.point[4]') == -ve('AR.Layout.pageGap') and ve('PG.point[5]') == 0
       and ve('PG.w') == ve('AR.Layout.pageW') == 300 and ve('PG.h') == ve('AR.Layout.h') and ve('PG.parent == win') and ve('PG.side') == 'left',
@@ -1305,21 +1315,25 @@ check('16ca "Open its page" in a row\'s menu pins the card\'s page beside the wi
 check('16cb the page has the five stats, each with what it comes to and the points placed on it in gold; what it gives when spent; and what its abilities do, in words',
       ve('rowsOf()') == 'Strength 10 | a blow of 7\nAgility 10 | blows miss it 8 in 100\nStamina 8 | 37 health\nIntellect 11 +1 | a Bolt of 13\nSpirit 5 | no Mend yet' and ve('PG.owed.text') == '' and ve('adds()') == 0
       and 'Spent on a card of your party it gives 1 point of Strength or Agility or Intellect.' in ve('PG.notes.text') and '|cff' in ve('PG.notes.text') and 'Bolt|r  A spell that can\'t miss' in ve('PG.abil.text'), (ve('rowsOf()'), ve('PG.notes.text'), ve('PG.abil.text')))
-vx('rows1 = 0; for _, t in ipairs(TL) do if t.shown then rows1 = rows1 + 1 end end; bt = tileOf(kp); MENU = nil; bt.scripts.OnClick(bt, "RightButton"); labC = MENU.all[1].label; MENU.pick("page"); pinC = S.pin; shownC = PG.shown; cardC = PG.card')
-check('16cc while it is pinned the list has the rows it had, the menu says "Close its page", and that puts it away', ve('rows1') == ve('rows0') and ve('labC') == 'Close its page' and ve('pinC') is None and ve('shownC') is False and ve('cardC') is None)
+vx('rows1 = 0; for _, t in ipairs(TL) do if t.shown then rows1 = rows1 + 1 end end; bt = tileOf(kp); MENU = nil; bt.scripts.OnClick(bt, "LeftButton"); mC = MENU; pinC = S.pin; shownC = PG.shown; cardC = PG.card')
+check('16cc while it is pinned the list has the rows it had; the row clicked again puts the page away; no menu', ve('rows1') == ve('rows0') and ve('mC') is None and ve('pinC') is None and ve('shownC') is False and ve('cardC') is None)
 vx('kp.lv = 4; AR:Pin(kp); owed0 = PG.owed.text; adds0 = adds(); MENU = nil; heard(); later(); PG.rows[5].add.onClick(); lineA = win.line.text; hA = heard(); mA = MENU; owed1 = PG.owed.text; r5 = PG.rows[5].plus.text; PG.rows[1].add.onClick(); owed2 = PG.owed.text; adds2 = adds(); PG.rows[1].add.onClick()')
 check('16cd points owed are placed on the page itself: a plus on every stat\'s row while some wait, a click places one and the page says how many are left; no menu opens; none left, the pluses go',
       ve('owed0') == '2 to place' and ve('adds0') == 5 and ve('lineA') == 'Mage: a point of Spirit. 1 more to place.' and ve('hA') == '23291' and ve('mA') is None and ve('owed1') == '1 to place' and ve('r5') == '+1' and ve('kp.p.spi') == 1 and ve('kp.p.str') == 1
       and ve('kp.lp') == 3 and ve('owed2') == '' and ve('adds2') == 0 and ve('PG.shown') is True and ve('S.pin == kp.u'), (ve('owed0'), ve('adds0'), ve('lineA'), ve('owed1'), ve('kp.lp')))
 vx('GameTooltip.lines = nil; PG.rows[2].scripts.OnEnter(PG.rows[2]); tipR = table.concat(GameTooltip.lines or {}, " | "); PG.rows[2].scripts.OnLeave(PG.rows[2]); PG.close.scripts.OnClick(PG.close); pinX = S.pin; shownX = PG.shown')
 check('16ce a stat\'s tile pointed at says what the stat does and what it comes to now; the X puts the page away', 'How often a blow aimed at it misses.' in ve('tipR') and 'Now: blows miss it 8 in 100.' in ve('tipR') and ve('pinX') is None and ve('shownX') is False, ve('tipR'))
-vx('AR.Seat(a, kp.u); AR.Seat(a, ep.u); AR:Refresh(); iK = 0; for i, c in ipairs(S.cards) do if c == kp then iK = i end end; C[iK].scripts.OnClick(C[iK], "RightButton"); pin1 = S.pin; sel1 = S.sel; C[4].scripts.OnClick(C[4], "RightButton"); pin2 = S.pin; tipK = tipOf(C[iK]); C[iK].scripts.OnClick(C[iK], "RightButton"); pin3 = S.pin')
-check('16cf a right click on a card of the party pins its page and leaves its rules alone; on the boss it does nothing; again, the page goes; the card\'s tooltip says so', ve('pin1 == kp.u') and ve('sel1') is None and ve('pin2 == kp.u') and ve('pin3') is None and 'Click to set its rules. Right-click for its page.' in ve('tipK'), ve('tipK'))
+vx('AR.Seat(a, kp.u); AR.Seat(a, ep.u); AR:Refresh(); iK = 0; for i, c in ipairs(S.cards) do if c == kp then iK = i end end; tipK = tipOf(C[iK]); C[iK].scripts.OnClick(C[iK]); pin1 = S.pin; sel1 = S.sel; C[iK].scripts.OnClick(C[iK]); pin2 = S.pin; sel2 = S.sel; C[4].scripts.OnClick(C[4]); pin3 = S.pin')
+check('16cf a click on a card of the party shows its rules and pins its page; again, the rules go and the page stays; the boss has no page; the card\'s tooltip says what each click does',
+      ve('pin1 == kp.u') and ve('sel1') == ve('iK') and ve('pin2 == kp.u') and ve('sel2') is None and ve('pin3 == kp.u') and 'Click for its rules and its page. Right-click to take it out of the party, or drag it to another place.' in ve('tipK'), ve('tipK'))
+vx('n0 = #a.party; heard(); later(); C[4].scripts.OnClick(C[4], "RightButton"); nB = #a.party; C[iK].scripts.OnClick(C[iK], "RightButton"); nK = #a.party; inK = false; for _, u in ipairs(a.party) do if u == kp.u then inK = true end end; hK = heard(); pinK = S.pin; seatK = PG.seat.label; PG.seat.onClick(); nS = #a.party; seatS = PG.seat.label; PG.seat.onClick(); nT = #a.party; AR:Pin(kp); AR.Seat(a, kp.u); AR:Refresh()')
+check('16cf2 a right click on a card of the party takes it out (on the boss it does nothing) and its page stays; the pill at the page\'s foot puts it back and takes it out again, and names what it will do',
+      ve('n0') == 2 and ve('nB') == 2 and ve('nK') == 1 and ve('inK') is False and ve('hK') != '' and ve('pinK == kp.u') and ve('seatK') == 'Put in the party' and ve('nS') == 2 and ve('seatS') == 'Take out of the party' and ve('nT') == 1 and ve('S.pin') is None, (ve('nK'), ve('seatK'), ve('nS'), ve('seatS'), ve('nT')))
 vx('kp.lv = 5; AR:Pin(kp); addsR = adds(); AR:Fight(); addsF = adds(); shownF = PG.shown; PG.rows[1].add.onClick(); lpF = kp.lp; AR:Go(); AR:Go(); addsB = adds()')
 check('16cg while a fight is shown the page stays and nothing is placed from it', ve('addsR') == 5 and ve('addsF') == 0 and ve('shownF') is True and ve('lpF') == 3 and ve('addsB') == 5, (ve('addsR'), ve('addsF'), ve('addsB')))
-vx('ep.st = nil; a.party = { ep.u }; AR:Refresh(); pinS = S.pin; bt = tileOf(kp); MENU = nil; bt.scripts.OnClick(bt, "RightButton"); for _, o in ipairs(MENU.opts) do if o.key:match("^str:") then MENU.pick(o.key) break end end; goneK = AR.Find(a, kp.u); pinG = S.pin; shownG = PG.shown')
+vx('ep.st = nil; a.party = { ep.u }; AR:Refresh(); pinS = S.pin; bt = tileOf(kp); MENU = nil; spendOf(bt); for _, o in ipairs(MENU.opts) do if o.key:match("^str:") then MENU.pick(o.key) break end end; goneK = AR.Find(a, kp.u); pinG = S.pin; shownG = PG.shown')
 check('16ch the pinned card spent on another: its page goes with it', ve('pinS == kp.u') and ve('goneK') is None and ve('pinG') is None and ve('shownG') is False)
-vx('lost = AR.Add(a, { id = 13 }); AR:Refresh(); bt = tileOf(lost); lost.id = 999; AR:Refresh(); bt = tileOf(lost); MENU = nil; bt.scripts.OnClick(bt, "RightButton"); mL = MENU; AR:Pin(lost); pinL = S.pin; for i, c in ipairs(a.deck) do if c == lost then table.remove(a.deck, i) break end end; a.party = {}; AR:Refresh()')
+vx('lost = AR.Add(a, { id = 13 }); AR:Refresh(); bt = tileOf(lost); lost.id = 999; AR:Refresh(); bt = tileOf(lost); MENU = nil; spendOf(bt); mL = MENU; AR:Pin(lost); pinL = S.pin; for i, c in ipairs(a.deck) do if c == lost then table.remove(a.deck, i) break end end; a.party = {}; AR:Refresh()')
 check('16ci a card the bestiary no longer knows has no page', ve('mL') is None and ve('pinL') is None and ve('PG.shown') is False)
 vx('AR:Pin(ep); tcE = AR.TierColor(4); nmE = PG.name.color; edE = PG.edge.c; kindE = PG.kind.text; AR:Pin(a.deck[1]); tc1 = AR.TierColor(1); nm1 = PG.name.color; AR:Pin(a.deck[1])')
 check('16cj the page is ringed in the card\'s tier and its name is in that colour: an Epic one\'s, then a Common one\'s', all(abs(ve('nmE[%d]' % i) - ve('tcE[%d]' % i)) < 1e-9 and abs(ve('edE[%d]' % i) - ve('tcE[%d]' % i)) < 1e-9 and abs(ve('nm1[%d]' % i) - ve('tc1[%d]' % i)) < 1e-9 for i in (1, 2, 3))
@@ -1341,13 +1355,49 @@ check('16cn the window let go at the screen\'s left edge: the page goes to its r
 vx('uid0 = a.uid; kpc = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } }); AR:Refresh(); askedP = PG.model.asked; AR:Pin(kpc); embP = PG.emblem.shown; fileP = PG.emblem.file; modP = PG.model.shown; kindP = PG.kind.text; askedP2 = PG.model.asked; AR:Pin(kr); embC = PG.emblem.shown; modC = PG.model.shown')
 check('16co a player\'s card has no figure: its page shows the class\'s emblem and asks the game for no creature; a creature\'s after it shows the creature again', ve('embP') is True and ve('fileP') == 'emblem_PRIEST' and ve('modP') is False and 'Player' in ve('kindP') and ve('askedP2') == ve('askedP') and ve('embC') is False and ve('modC') is True, (ve('fileP'), ve('kindP')))
 vx('AR:Pin(kr); for i = #a.deck, 1, -1 do if a.deck[i] == kr or a.deck[i] == kq or a.deck[i] == kpc then table.remove(a.deck, i) end end; AR:Refresh()')
+# drag and drop
+vx('a.party = {}; S.pin = nil; S.sel = nil; q1 = AR.Add(a, { id = 10 }); q2 = AR.Add(a, { id = 11 }); q3 = AR.Add(a, { id = 12 }); q4 = AR.Add(a, { id = 14 }); AR:Refresh(); function pty() return table.concat(a.party, ",") end; function us(...) local t = {}; for i, c in ipairs({ ... }) do t[i] = c.u end; return table.concat(t, ",") end')
+vx('r1 = AR.SeatAt(a, q1.u, 2); p1 = pty(); r2 = AR.SeatAt(a, q2.u, 3); p2 = pty(); r3, o3 = AR.SeatAt(a, q3.u, 1); p3 = pty(); r4 = AR.SeatAt(a, q3.u, 2); p4 = pty(); r5 = AR.SeatAt(a, q3.u, 2); p5 = pty(); r6 = AR.SeatAt(a, q2.u, 3); p6 = pty(); r7 = AR.SeatAt(a, q4.u, 3); p7 = pty(); r8, o8 = AR.SeatAt(a, q1.u, 2); p8 = pty()')
+check('16da a card put on a seat: a free one is taken (the next, whichever was meant); on a card of the party\'s seat that card leaves; one of the party changes places with the card there, with the last for a seat past them, and nothing on its own seat; a full party takes one more only in another\'s place',
+      ve('r1') == 'in' and ve('p1 == us(q1)') and ve('r2') == 'in' and ve('p2 == us(q1, q2)') and ve('r3') == 'in' and ve('o3 == q1.u') and ve('p3 == us(q3, q2)') and ve('r4') == 'moved' and ve('p4 == us(q2, q3)') and ve('r5') == 'same' and ve('p5 == us(q2, q3)')
+      and ve('r6') == 'moved' and ve('p6 == us(q3, q2)') and ve('r7') == 'in' and ve('p7 == us(q3, q2, q4)') and ve('r8') == 'in' and ve('o8 == q2.u') and ve('p8 == us(q3, q1, q4)'), [ve('p%d' % i) for i in range(1, 9)])
+vx('b1 = AR.SeatAt(a, q2.u, 0); b2 = AR.SeatAt(a, q2.u, 4); b3 = AR.SeatAt(a, q2.u, nil); b4 = AR.SeatAt(a, q2.u, "2"); b5 = AR.SeatAt(a, 99999, 1); q2.st = 0; b6, w6 = AR.SeatAt(a, q2.u, 1); q2.st = nil; pb = pty(); u1 = AR.Unseat(a, q1.u); pu = pty(); u2 = AR.Unseat(a, q1.u); a.party = {}; AR:Refresh()')
+check('16db no seat, no such seat, no such card: nothing; a spent card is refused and why is said; a card taken out is out, and one that was not in is nobody',
+      all(ve('b%d' % i) is None for i in range(1, 7)) and ve('w6') == 'spent' and ve('pb == us(q3, q1, q4)') and ve('u1') == 'out' and ve('pu == us(q3, q4)') and ve('u2') is None)
+vx('DZ = win.drops; GH = win.ghost; function over(z) for i, d in ipairs(DZ) do d.IsMouseOver = function() return z == i end end; win.deckSide.IsMouseOver = function() return z == "deck" end end; function washes() local t = {}; for i, d in ipairs(DZ) do t[i] = tostring(d.wash.c[4]) end; return table.concat(t, " ") end; function seatWords() return AR.Seats[1].words.text .. "/" .. AR.Seats[3].words.text end; over(nil)')
+vx('GetCursorPosition = function() return 500, 400 end; DOWN = true; IsMouseButtonDown = function() return DOWN end; GH.GetEffectiveScale = function() return 2 end')
+vx('w0 = washes(); g0 = GH.shown; mouse0 = DZ[1].mouse; bt = tileOf(q1); bt.scripts.OnEnter(bt); heard(); later(); bt.scripts.OnDragStart(bt); dCard = S.drag and S.drag.card == q1; dSeat = S.drag and S.drag.seat; g1 = GH.shown; gName = GH.name.text; gSub = GH.sub.text; gEdge = GH.edge.c[1] == AR.TierColor(1)[1]; w1 = washes(); sw1 = seatWords(); h1 = heard(); tipUp = GameTooltip.shown')
+check('16dc a row of the deck held and dragged is carried: a small card of it is shown, with its name, level and numbers and ringed in its tier; every seat is washed faintly and an empty one says to drop it there; the tooltip goes',
+      ve('w0') == '0 0 0' and not ve('g0') and ve('dCard') and ve('dSeat') is None and ve('g1') is True and ve('gName') == 'Wolf' and ve('gSub').startswith('Lv 1  ·  5 / ') and ve('gEdge') and ve('w1') == '0.08 0.08 0.08' and ve('sw1') == 'Drop it here/Drop it here' and ve('h1') != '' and not ve('tipUp')
+      and ve('GH.strata') == 'TOOLTIP' and ve('GH.mouse') is False and ve('#DZ') == 3 and ve('mouse0') is False and ve('DZ[2].w') == ve('AR.Seats[2].w') and ve('DZ[2].point[4]') == ve('AR.Seats[2].point[4]'), (ve('gName'), ve('gSub'), ve('w1'), ve('sw1'), ve('h1')))
+vx('GH.scripts.OnUpdate(GH); gp1 = GH.point[1] .. " " .. GH.point[3] .. " " .. GH.point[4] .. " " .. GH.point[5]; wa = washes(); over(2); GH.scripts.OnUpdate(GH); wb = washes(); still = S.drag ~= nil; over(3); GH.scripts.OnUpdate(GH); wc = washes()')
+check('16dd the small card follows the mouse, and the seat under the mouse is washed strongly', ve('gp1') == 'LEFT BOTTOMLEFT 262 194' and ve('wa') == '0.08 0.08 0.08' and ve('wb') == '0.08 0.3 0.08' and ve('still') and ve('wc') == '0.08 0.08 0.3', (ve('gp1'), ve('wb'), ve('wc')))
+vx('heard(); later(); over(2); DOWN = false; GH.scripts.OnUpdate(GH); pA = pty(); gA = GH.shown; wA = washes(); swA = AR.Seats[3].words.text; dA = S.drag; hA = heard(); grA = gripOn(tileOf(q1)); bt.scripts.OnDragStop(bt); pA2 = pty(); DOWN = true')
+check('16de let go over a seat, the card is in the party (the next free seat, whichever was under the mouse); the small card and the washes go; a release heard twice does nothing more', ve('pA == us(q1)') and ve('gA') is False and ve('wA') == '0 0 0' and ve('swA') == 'An empty place' and ve('dA') is None and ve('hA') != '' and ve('grA') is True and ve('pA2 == us(q1)'), (ve('pA'), ve('wA'), ve('hA')))
+vx('function carry(from, z) from.scripts.OnDragStart(from); over(z); GH.scripts.OnUpdate(GH); from.scripts.OnDragStop(from); over(nil) end; carry(tileOf(q2), 3); carry(tileOf(q3), 3); pF = pty(); win.line:SetText(""); heard(); later(); r4t = tileOf(q4); r4t.scripts.OnClick(r4t, "RightButton"); pF2 = pty(); lineF = win.line.text; hF = heard()')
+check('16df three carried in: the party is full; a right click on a fourth is refused, and it is said how to make room', ve('pF == us(q1, q2, q3)') and ve('pF2 == us(q1, q2, q3)') and ve('lineF') == 'The party is full. Drag this card onto the one it should replace, or right-click one of the party to take it out.' and ve('hF') == '879', (ve('pF'), ve('lineF'), ve('hF')))
+vx('S.sel = 1; heard(); later(); carry(tileOf(q4), 2); pG = pty(); lineG = win.line.text; hG = heard(); grG = gripOn(tileOf(q2)); selG = S.sel; cG = S.cards[2] == q4')
+check('16dg a fourth dropped on a card of the full party takes its place, which is said; the card that was there is out; the rules shown are put away', ve('pG == us(q1, q4, q3)') and ve('lineG') == 'Mage takes the place of Kobold.' and ve('hG') != '' and '879' not in ve('hG') and ve('grG') is False and ve('selG') is None and ve('cG'), (ve('pG'), ve('lineG'), ve('hG')))
+vx('C[1].scripts.OnDragStart(C[1]); fromSeat = S.drag and S.drag.seat; fromCard = S.drag and S.drag.card == q1; over(3); GH.scripts.OnUpdate(GH); C[1].scripts.OnDragStop(C[1]); over(nil); pH = pty(); S.sel = 2; lineH0 = win.line.text; carry(C[1], 1); pH2 = pty(); selH = S.sel; C[4].scripts.OnDragStart(C[4]); dBoss = S.drag')
+check('16dh a card of the party dragged to another seat changes places with the card there; dropped on its own seat nothing changes, the rules shown stay; the boss can\'t be carried', ve('fromSeat') == 1 and ve('fromCard') and ve('pH == us(q3, q4, q1)') and ve('pH2 == us(q3, q4, q1)') and ve('selH') == 2 and ve('dBoss') is None, (ve('pH'), ve('pH2'), ve('selH')))
+vx('S.sel = nil; heard(); later(); carry(C[2], "deck"); pI = pty(); hI = heard(); carry(tileOf(q2), "deck"); pI2 = pty(); later(); heard(); carry(tileOf(q3), "deck"); pI2b = pty(); hI2b = heard(); carry(tileOf(q2), nil); pI3 = pty(); hI3 = heard(); carry(C[1], nil); pI4 = pty()')
+check('16di a card of the party dropped on the deck\'s side is out; a row dropped on the deck\'s side (the row of a card of the party too, and with no refusing sound), or anything dropped anywhere else, changes nothing', ve('pI == us(q3, q1)') and ve('hI') != '' and ve('pI2 == us(q3, q1)') and ve('pI2b == us(q3, q1)') and '879' not in ve('hI2b') and ve('pI3 == us(q3, q1)') and ve('pI4 == us(q3, q1)'), (ve('pI'), ve('pI3'), ve('hI3')))
+vx('q2.st = 0; AR:Refresh(); heard(); later(); carry(tileOf(q2), 3); pJ = pty(); lineJ = win.line.text; hJ = heard(); q2.st = nil; AR:Refresh()')
+check('16dj a spent card dropped on a seat is refused, and why is said', ve('pJ == us(q3, q1)') and ve('lineJ') == 'Kobold is spent. Its vigor comes back while you rest at an inn or in a city.' and ve('hJ').endswith('879'), (ve('pJ'), ve('lineJ'), ve('hJ')))
+vx('S.state = "fight"; t2 = tileOf(q2); t2.scripts.OnDragStart(t2); dF = S.drag; gF = GH.shown; S.state = "ready"; t2.scripts.OnDragStart(t2); over(3); S.state = "fight"; t2.scripts.OnDragStop(t2); S.state = "ready"; pK = pty(); gK = GH.shown; dK = S.drag; over(nil)')
+check('16dk while a fight is shown nothing is carried; a card let go once a fight is shown goes nowhere, and the small card is put away all the same', ve('dF') is None and not ve('gF') and ve('pK == us(q3, q1)') and ve('gK') is False and ve('dK') is None)
+vx('t2 = tileOf(q2); t2.scripts.OnDragStart(t2); over(3); GH.scripts.OnUpdate(GH); wL = washes(); win.scripts.OnHide(win); dL = S.drag; gL = GH.shown; wL2 = washes(); t2.scripts.OnDragStop(t2); pL = pty(); over(nil)')
+check('16dl the window closed while a card is carried: it is let go of nowhere', ve('wL') == '0.08 0.08 0.3' and ve('dL') is None and ve('gL') is False and ve('wL2') == '0 0 0' and ve('pL == us(q3, q1)'), (ve('wL'), ve('wL2'), ve('pL')))
+vx('t2 = tileOf(q2); t2.scripts.OnDragStart(t2); over(3); for i, c in ipairs(a.deck) do if c == q2 then table.remove(a.deck, i) break end end; t2.scripts.OnDragStop(t2); pM = pty(); gM = GH.shown; over(nil); lone = { card = nil, scripts = t2.scripts }; t2.scripts.OnDragStart(lone); dM = S.drag')
+check('16dm a card gone from the deck while it is carried goes nowhere; a row with no card carries nothing', ve('pM == us(q3, q1)') and ve('gM') is False and ve('dM') is None)
+vx('GetCursorPosition, IsMouseButtonDown, GH.GetEffectiveScale = nil, nil, nil; for _, d in ipairs(DZ) do d.IsMouseOver = nil end; win.deckSide.IsMouseOver = nil; a.party = {}; for i = #a.deck, 1, -1 do local c = a.deck[i]; if c == q1 or c == q3 or c == q4 then table.remove(a.deck, i) end end; S.pin = nil; AR:Refresh()')
 # rest, with the window up
 vx('for _, card in ipairs(a.deck) do card.st, card.sr = 0, nil end; a.party = {}; RESTING = false; AR.RestLook(); AR:Refresh(); lineS = win.line.text; labS = win.deckLabel.text')
 check('16az every card spent and you not resting: said, and the deck says how stamina comes back', 'Your cards are spent' in ve('lineS') and 'rest to recover' in ve('labS') and not ve('win.go.enabled'), (ve('lineS'), ve('labS')))
 vx('RESTING = true; S.restClock = 0; AR.Tick(nil, 4.9); lab1 = win.deckLabel.text; AR.Tick(nil, 0.2); lab2 = win.deckLabel.text; CLOCK = CLOCK + 300; AR.Tick(nil, 5); pip1 = AR.Pips(a.deck[1])')
 check('16ba with the window up, your resting is noticed within five seconds and stamina comes back as you watch',
       'resting' not in ve('lab1') and 'resting' in ve('lab2') and ve('pip1') == 1 and sum(lit('TL[1]')) == 1 and ve('TL[1].alpha') == 1, (ve('lab1'), ve('lab2'), ve('pip1')))
-vx('later(); TL[1].scripts.OnClick(TL[1]); seated = #a.party')
+vx('later(); TL[1].scripts.OnClick(TL[1], "RightButton"); seated = #a.party')
 check('16bb a card with a pip back can be seated again', ve('seated') == 1 and ve('C[1].shown') and lit('C[1]') == [True, False, False])
 vx('for _, card in ipairs(a.deck) do card.st, card.sr = nil, nil end; AR:Refresh(); labF = win.deckLabel.text')
 check('16bb2 with every card rested the deck says nothing of rest', 'rest' not in ve('labF'), ve('labF'))
@@ -1628,14 +1678,14 @@ check('18E its tile carries the mark of a feat, in gold, and its name ends short
       ve('TL[iE].earned.shown') is True and ve('TL[iE].earned.file').endswith('micro_achievement.tga') and ve('TL[iE].earned.vcolor[1]') > ve('TL[iE].earned.vcolor[3]') and ve('TL[iE].earned.point[2]') >= ve('TL[iE].name.point[4]') + 2 and ve('TL[iE].earned.point[2]') + 10 + 4 <= ve('TL[iE].lvl.point[2]')
       and ve('TL[iF].earned.shown') is False and ve('TL[iP].earned.shown') is False)
 check('18F the tooltip of the earned card says whose signature it is and that it stays, and nothing of spending it; a found card of the same creature can be spent or offered, a plain one spent',
-      'The signature card of Elwynn Forest: earned by exploring all of it. It can\'t be given up.' in ve('tip(TL[iE])') and 'Right-click for its page.' in ve('tip(TL[iE])') and 'spend' not in ve('tip(TL[iE])') and 'offered for luck' not in ve('tip(TL[iE])')
-      and 'signature' not in ve('tip(TL[iF])') and 'Right-click for its page, and to spend it on a card of your party.' in ve('tip(TL[iF])') and 'offered for luck' in ve('tip(TL[iF])')
-      and 'to spend it' in ve('tip(TL[iP])') and 'offered for luck' not in ve('tip(TL[iP])'), ve('tip(TL[iE])'))
-vx('MENU = nil; n0 = #a.deck; keepP = a.party; a.party = {}; for _, c in ipairs(a.deck) do c.lp = AR.Earned(c) end; AR:Refresh(); heard(); TL[iE].scripts.OnClick(TL[iE], "RightButton"); m1 = MENU and #MENU.opts; p1 = MENU and MENU.all[1].key; l1 = win.line.text; MENU = nil; TL[iP].scripts.OnClick(TL[iP], "RightButton"); m2 = MENU and #MENU.opts; l2 = win.line.text; TL[iF].scripts.OnClick(TL[iF], "RightButton"); m3 = MENU and #MENU.opts; k3 = MENU and MENU.opts[1].key; nt = AR.PageOf(TL[iE].card, AR.scale or 1).notes; a.party = keepP; AR:Refresh()')
-check('18G a right-click on the earned card offers its page alone and says why; on a plain one with nobody in the party it says how spending goes; on the found one there is luck too; the earned card\'s page says whose signature it is and nothing of what it gives when spent',
-      ve('m1') == 0 and ve('p1') == 'page' and ve('l1') == "An earned card can't be given up. Other cards can be spent on it."
-      and ve('m2') == 0 and ve('l2') == 'A card is spent on a card of your party. Put the one you want to grow in the party first, then right-click the one to spend.' and ve('m3') == 1 and ve('k3') == 'luck' and ve('#a.deck') == ve('n0')
-      and 'The signature card of Elwynn Forest' in ve('nt[1][1]') and not any('Spent on a card' in ve('nt[%d][1]' % i) for i in range(1, ve('#nt') + 1)), (ve('l1'), ve('l2'), ve('m3'), ve('k3')))
+      'The signature card of Elwynn Forest: earned by exploring all of it. It can\'t be given up.' in ve('tip(TL[iE])') and 'Click for its page.' in ve('tip(TL[iE])') and 'spen' not in ve('tip(TL[iE])') and 'offered for luck' not in ve('tip(TL[iE])')
+      and 'signature' not in ve('tip(TL[iF])') and 'Click for its page, where it can be spent on a card of your party.' in ve('tip(TL[iF])') and 'offered for luck' in ve('tip(TL[iF])')
+      and 'where it can be spent' in ve('tip(TL[iP])') and 'offered for luck' not in ve('tip(TL[iP])'), ve('tip(TL[iE])'))
+vx('MENU = nil; n0 = #a.deck; keepP = a.party; a.party = {}; for _, c in ipairs(a.deck) do c.lp = AR.Earned(c) end; AR:Refresh(); heard(); win.line:SetText(""); spendOf(TL[iE]); m1 = MENU; pinE = S.pin == TL[iE].card.u; sp1 = win.page.spend.shown; l1 = win.line.text; AR:SpendMenu(TL[iE].card, win.page.spend); m1b = MENU; l1b = win.line.text; spendOf(TL[iP]); m2 = MENU; l2 = win.line.text; sp2 = win.page.spend.shown; spendOf(TL[iF]); m3 = MENU and #MENU.opts; k3 = MENU and MENU.opts[1].key; nt = AR.PageOf(TL[iE].card, AR.scale or 1).notes; a.party = keepP; S.pin = nil; AR:Refresh()')
+check('18G the earned card\'s page has no pill to spend it, and asked outright it is refused with the reason; a plain one with nobody in the party is told how spending goes; the found one can be offered for luck; the earned card\'s page says whose signature it is and nothing of what it gives when spent',
+      ve('m1') is None and ve('pinE') and ve('sp1') is False and 'earned card' not in ve('l1') and ve('m1b') is None and ve('l1b') == "An earned card can't be given up. Other cards can be spent on it."
+      and ve('m2') is None and ve('sp2') is True and ve('l2') == 'A card is spent on a card of your party. Put the one you want to grow in the party first, then spend this one from its page.' and ve('m3') == 1 and ve('k3') == 'luck' and ve('#a.deck') == ve('n0')
+      and 'The signature card of Elwynn Forest' in ve('nt[1][1]') and not any('Spent on a card' in ve('nt[%d][1]' % i) for i in range(1, ve('#nt') + 1)), (ve('l1b'), ve('l2'), ve('m3'), ve('k3')))
 check('18H the window\'s foot says the explorer\'s cards in a few words, and can be pointed at', ve('win.feats.text') == 'Explorer: 1 card · 1 owed' and ve('win.featsHit.shown') is True and ve('win.finds.point[2] == win.feats'))
 vx('GameTooltip.lines = nil; win.featsHit.scripts.OnEnter(win.featsHit); ft = table.concat(GameTooltip.lines or {}, "\\n")')
 check('18I pointed at, it lists every zone explored with its card or what the card waits for, and how many zones there are',
@@ -1661,20 +1711,22 @@ check('18O with a found card in the deck beside it there are no first three', n9
 vx('hogTile = TL[iE]; RW = hogTile.w')
 check('18P a row says its card\'s level in a column of its own and attack and health alone, ending in one column left of the pips', ve('hogTile.lvl.text') == 'Lv 1' and ve('hogTile.sub.text') == '%d / %d' % (ve('hogTile.f.atk'), ve('hogTile.f.hp')) and ve('hogTile.lvl.point[1]') == 'LEFT'
       and ve('hogTile.sub.point[1]') == 'RIGHT' and ve('hogTile.sub.point[3]') == 'RIGHT')
-check('18Q nothing in a row runs into its neighbour: box, suit and arrow, name, mark, level, numbers (the longest a card can have, eleven characters), pips',
-      ve('hogTile.box.point[2]') + 12 + 4 <= ve('hogTile.suit.icon.point[4]') and ve('hogTile.suit.icon.point[4]') + 11 + 2 + 7 + 4 <= 50 and ve('hogTile.name.point[4]') <= ve('hogTile.earned.point[2]') - 2
+check('18Q nothing in a row runs into its neighbour: grip, suit and arrow, name, mark, level, numbers (the longest a card can have, eleven characters), pips',
+      ve('hogTile.grip.point[2]') + 8 + 4 <= ve('hogTile.suit.icon.point[4]') and ve('#hogTile.grip.dots') == 6 and ve('hogTile.box') is None and ve('hogTile.tick') is None and ve('hogTile.suit.icon.point[4]') + 11 + 2 + 7 + 4 <= 50 and ve('hogTile.name.point[4]') <= ve('hogTile.earned.point[2]') - 2
       and ve('hogTile.lvl.point[2]') + 5 * len('Lv 20') + 4 <= ve('RW') + ve('hogTile.sub.point[4]') - 5 * 11 and ve('RW') + ve('hogTile.sub.point[4]') + 4 <= ve('RW') + ve('hogTile.pips[1].point[4]') - 2.5
       and ve('hogTile.pips[3].point[4]') <= -6 and ve('hogTile.name.point[4]') - 50 >= 6 * 21 and ve('RW') + 8 == ve('AR.Layout.deckW'),
       (ve('hogTile.suit.icon.point[4]'), ve('hogTile.lvl.point[2]'), ve('hogTile.sub.point[4]'), ve('hogTile.pips[1].point[4]')))
 check('18R the window is as wide as its three sides and the gaps, and a side as wide as its list and its margins', ve('AR.Layout.deckPW') == ve('AR.Layout.deckW') + 24 and ve('AR.Layout.partyX') == ve('AR.Layout.deckX') + ve('AR.Layout.deckPW') + 16
       and ve('AR.Layout.rightX') == ve('AR.Layout.partyX') + ve('AR.Layout.partyW') + 16 and ve('AR.Layout.w') == int(ve('AR.Layout.rightX') + ve('AR.Layout.rightW') + ve('AR.Layout.deckX') + 0.5) and ve('AR.Layout.w') <= 1140)
-vx('function inParty(u) for _, v in ipairs(a.party) do if v == u then return true end end return false end; hu = hogTile.card.u; if inParty(hu) then AR.Seat(a, hu) end; while #a.party >= AR.PARTY do AR.Seat(a, a.party[1]) end; how = AR.Seat(a, hu); for _, t in ipairs(TL) do t.scripts.OnLeave(t) end; AR:Refresh(); for _, t in ipairs(TL) do if t.card and t.card.u == hu then hogTile = t end end; onT, onE, onF = hogTile.tick.shown, hogTile.edge.c[4], hogTile.fill.c[1]; hogTile.scripts.OnEnter(hogTile); overF = hogTile.fill.c[1]; hogTile.scripts.OnLeave(hogTile); backF = hogTile.fill.c[1]')
-vx('AR:Toggle(hogTile.card); offT, offE, offF = hogTile.tick.shown, hogTile.edge.c[4], hogTile.fill.c[1]')
-check('18S a card of the party has its box ticked in the accent, its row ringed and lighter; out of the party none of the three; the row under the mouse is lighter still and goes back',
-      ve('how') == 'in' and ve('inParty(hu)') is False and ve('onT') is True and ve('onE') > 0.5 and ve('offT') is False and ve('offE') == 0 and ve('onF') > ve('offF') and ve('overF') > ve('onF') and ve('backF') == ve('onF') and ve('hogTile.tick.vcolor[1]') == 0.4 and ve('hogTile.tick.vcolor[3]') == 1 and ve('hogTile.name.color[1]') != 0.9 and ve('TL[iP].name.color[1]') == 0.9 and ve('TL[iP].card == plain')
+vx('function inParty(u) for _, v in ipairs(a.party) do if v == u then return true end end return false end; hu = hogTile.card.u; if inParty(hu) then AR.Seat(a, hu) end; while #a.party >= AR.PARTY do AR.Seat(a, a.party[1]) end; how = AR.Seat(a, hu); for _, t in ipairs(TL) do t.scripts.OnLeave(t) end; AR:Refresh(); for _, t in ipairs(TL) do if t.card and t.card.u == hu then hogTile = t end end; onT, onE, onF = gripOn(hogTile), hogTile.edge.c[4], hogTile.fill.c[1]; hogTile.scripts.OnEnter(hogTile); overF = hogTile.fill.c[1]; hogTile.scripts.OnLeave(hogTile); backF = hogTile.fill.c[1]')
+vx('AR:Toggle(hogTile.card); offT, offE, offF = gripOn(hogTile), hogTile.edge.c[4], hogTile.fill.c[1]')
+check('18S a card of the party has its grip in the accent, its row ringed and lighter; out of the party none of the three; the row under the mouse is lighter still and goes back',
+      ve('how') == 'in' and ve('inParty(hu)') is False and ve('onT') is True and ve('onE') > 0.5 and ve('offT') is False and ve('offE') == 0 and ve('onF') > ve('offF') and ve('overF') > ve('onF') and ve('backF') == ve('onF') and ve('hogTile.grip.dots[6].vcolor[1]') == 0.6 and ve('hogTile.grip.dots[6].vcolor[4]') == 0.55 and ve('hogTile.name.color[1]') != 0.9 and ve('TL[iP].name.color[1]') == 0.9 and ve('TL[iP].card == plain')
       and ve('hogTile.edge.inset') == 0 and ve('hogTile.fill.inset') == 1, (ve('onE'), ve('onF'), ve('offF'), ve('overF')))
 arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
-check('18T the guide speaks of the deck as a list with a box to tick, and of nobody being seated', 'list you can sort and scroll' in arena_card and 'its box is ticked' in arena_card and 'seat' not in arena_card.lower())
+check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated',
+      'list you can sort and scroll' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and 'takes that card\'s place' in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
+      and 'Spend this card, at the foot of a card\'s page' in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 print('%d checks, %d failed' % (n[0], len(fails)))

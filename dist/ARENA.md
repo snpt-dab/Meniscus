@@ -16,6 +16,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- Drag and drop in the place of the boxes: a click opens a card's page, a right click or a drop
+  seats it, spending is on the page (0.1.970). UNSEEN IN GAME.
 - A card's page is a panel beside the window (0.1.969; under the deck's list in 0.1.968, which
   was not what was meant), its stats as the character sheet's tiles. UNSEEN IN GAME as moved.
 - A tier gives growth, not size: every card earns a point a level to place on a stat, higher
@@ -131,6 +133,59 @@ cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights 
 3. Should cards lean by kind (a tank's health, a caster's frailty), so the front row is a
    kind of card and not only a place?
 4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
+
+## Drag and drop in the place of the boxes to tick; what each click does (0.1.970; `AR.SeatAt`, `AR.Unseat`, `AR:DragStart`, `AR.DropAt`, `AR.DragPaint`, `AR.GhostFill`, `AR:DragEnd`, `AR:Drop`, `AR:SpendMenu`, `win.drops`, `win.ghost`, `S.drag`; tag `stage/before-drag-drop`)
+
+SEEN 2026-12-14 on 0.1.969 (nothing said against the page beside the window). The player:
+"it's still showing as "party is full" at 3 cards. we should probably add a "drag card"
+graphic and enable drag and drop. let's do that instead of the checkboxes, and on
+left-click, open the info panel for the card. drag/drop or right-click adds the card to
+the board."
+
+- THE CLICKS NOW. A row of the deck: LEFT opens its page (again: puts it away), RIGHT puts
+  it in the party or takes it out, held and dragged it is carried. A card of the party:
+  LEFT shows its rules AND pins its page (rules put away, the page stays), RIGHT takes it
+  out, dragged it is carried. The boss: nothing new.
+- THE ROW has a grip of six dots where the box stood (accent for a card of the party,
+  which is still ringed). `b.box`, `b.tick` are gone.
+- CARRIED (`S.drag = { card, seat }`): a small card follows the mouse (`win.ghost`: the
+  window's child, strata TOOLTIP, no mouse; name in the tier's colour, level and numbers,
+  the grip's dots), every seat is washed in the accent (`win.drops[i]`: a frame over each
+  seat of the party, over its card or its empty place, no mouse; 0.08, the one under the
+  mouse 0.30) and an empty one says "Drop it here". The release is heard twice over: the
+  row's or card's own OnDragStop, and the small card's OnUpdate seeing the left button
+  up (should the row have gone meanwhile); the second finds nothing carried.
+- LET GO (`AR.DropAt` asks each place `IsMouseOver`; `AR:Drop`): on a seat: `AR.SeatAt`.
+  A free one is taken (the party is a list with no gaps, so it is the NEXT free seat
+  whichever was meant). On the seat of a card of the party, that card LEAVES and it is
+  said ("Mage takes the place of Kobold."): this is how a full party takes another. One of
+  the party changes places with the card there. On the deck's side, a card of the party
+  is out. Anywhere else, or a row on the deck's side: nothing. A spent card is refused
+  with the words a right click gets.
+- "PARTY IS FULL AT 3". Not changed: three is still the party (five seats are step 2, not
+  begun, the player's word to give). READ AS: the boxes made a full party a dead end. A
+  right click on a fourth now says "The party is full. Drag this card onto the one it
+  should replace, or right-click one of the party to take it out." IF they meant that the
+  party should hold MORE than three, that is step 2: asked at the turn's end.
+- SPENDING MOVED. The row's right-click menu is gone (`AR:TileMenu`, `AR.PlaceChoices`,
+  the "page" line, the menu coming back after a point placed). The page has a foot as our
+  windows do (`ns:CreateFooter`): left "Put in the party" / "Take out of the party"
+  (names what it will do), right "Spend this card" (not on an earned card's page), which
+  opens the same choices as before (`AR.SpendChoices`: a stat for a card of the party,
+  luck for one there is another of) as a menu opening UPWARD. With nothing to spend it
+  on: the gold line and the refusing sound, no menu. Points owed are placed with the plus
+  under a tile only.
+- NOT KNOWN, each unseen: that `RegisterForDrag` on a Button whose clicks are registered
+  on the release still gives the click when the mouse did not move; that `IsMouseOver`
+  answers for a frame with its mouse off (the game's own code asks it of plain frames);
+  how far the mouse must move before a drag starts; that the small card at strata
+  TOOLTIP as the child of a HIGH window is drawn over everything; that the menu opening
+  upward from the page's foot stays on the screen.
+- Tests: 451 checks (16da, 16db the seats; 16dc to 16dm the carrying and every way it can
+  end; 16as to 16bd, 16cc, 16cf, 16cf2, 18F, 18G reworded for the new clicks; the test's
+  `spendOf(row)` pins the page and presses its pill, `gripOn(row)`); 84 bugs put back (81 caught, the other three doubled safeguards: the boss has no card to act on, and a seat is refused to a card gone from the deck twice over) with
+  `mutdrag.py` in the scratchpad. `mutside.py`, `mutgrowth.py`: some entries stale.
+- UNSEEN IN GAME.
 
 ## A card's page BESIDE the window, its stats as tiles (0.1.969; `AR.PageSide`, `AR.PagePlace`, `PAGE_W`, `PAGE_STAT`, `win.page`; tag `stage/before-page-beside`)
 
