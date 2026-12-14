@@ -93,10 +93,14 @@ AR.TIERS = {
 -- dungeon is one) and is Uncommon at least; a rare creature Rare; a boss
 -- Epic. `talk`: someone talked to (one try a day each); `friend`: how often
 -- a kill's card in a group is a card of someone in the group.
-AR.DROP = { kill = 1 / 25, talk = 1 / 20, friend = 0.25 }
+-- HALVED (0.1.958). The player, told the odds (a kill 1 in 25, a rare 1 in
+-- 6, a boss 1 in 3, a talk 1 in 20): "let's lower all chances by 50%".
+-- `friend` is not how often a card is found but whose it is when one is,
+-- so it is as it was; so are the tiers' shares.
+AR.DROP = { kill = 1 / 50, talk = 1 / 40, friend = 0.25 }
 AR.FIND = {
-    elite = { chance = 1 / 25, floor = 2 }, rare = { chance = 1 / 6, floor = 3 },
-    rareelite = { chance = 1 / 6, floor = 3 }, worldboss = { chance = 1 / 3, floor = 4 },
+    elite = { chance = 1 / 50, floor = 2 }, rare = { chance = 1 / 12, floor = 3 },
+    rareelite = { chance = 1 / 12, floor = 3 }, worldboss = { chance = 1 / 6, floor = 4 },
 }
 -- Stamina: pips a card, and the seconds of your own rest that give one back.
 AR.STAMINA, AR.REST = 3, 300

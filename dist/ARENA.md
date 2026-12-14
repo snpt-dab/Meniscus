@@ -242,6 +242,14 @@ right half is empty?"): "Narrow it".
   it takes 45 degrees of the dome's width). No dome: low in the middle of the screen.
   "For now": the player's words; where it lives for good is not decided.
   Checks 19a to 19l; 15 put-backs, 15 caught. NOT SEEN in game.
+- ASKED 2026-12-14: "what are the appx odds that any card drops from any random mob?"
+  Told, from the code: a kill 1 in 25, an elite the same, a rare 1 in 6, a world boss
+  1 in 3, a talk 1 in 20; and that 49 chances with nothing found happens about one
+  time in seven. DECIDED: "let's lower all chances by 50%". Done in 0.1.958
+  (`AR.DROP`, `AR.FIND`): a kill and an elite 1 in 50, a rare and a rare elite 1 in
+  12, a world boss 1 in 6, a talk 1 in 40. NOT halved, and said so: `AR.DROP.friend`
+  (whose card it is in a group, not how often one is found) and the tiers' shares.
+  Checks 8a, 8c, 8c2, 8g, 8k, 16w; 8 put-backs, 8 caught.
 - Noticed on that picture, changed since (see the line above): the
   boss's card reads "#219" (the creature's number in the book) while the line under it
   reads "Boss 1 of 269" (its rung): two numbers for one boss. The boss shown is the one
