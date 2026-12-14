@@ -19,6 +19,104 @@ shelf ...") and is not repeated here. Newest decisions first.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
+## Rows: a party of five, front and back (DRAFT of 2026-12-14; NOTHING BUILT)
+
+The player: "let's switch this up to a 5-card party, with front-row back-row typical
+functionality. that should help define a "tank" position vs ranged. draft a first-go at
+rules for row positions please". What follows is Claude's draft; nothing of it is in
+Arena.lua. Do not build before the player has answered it.
+
+READ FIRST, in `AR.Battle` as it stands: one boss; each round everyone standing acts once
+in a shuffled order; the boss hits whoever guards, else ANYONE by the dice; a boss that
+casts makes a quarter of its blows spells (`AR.CAST`); every card strikes the boss at full
+strength wherever it sits. So today there is no place in a party, and Guard is the only
+thing that says who is hit.
+
+### The rules as drafted
+
+1. FIVE SEATS, TWO ROWS. Each seated card stands in FRONT or in BACK, the player's
+   choice, any split. The row belongs to the seat and is kept with the party. It is
+   chosen before the fight and does not change in it.
+2. THE BOSS'S BLOWS LAND IN FRONT. A plain blow lands on whoever guards, else on one of
+   the front row by the dice. The back row is not hit by plain blows while anyone in
+   front stands.
+3. ITS SPELLS REACH ANYONE. A boss that casts (a quarter of its blows, as now) picks from
+   both rows. So a casting boss is the one a back row has to be ready for.
+4. NOBODY LEFT IN FRONT: THE BACK ROW IS THE FRONT ROW. From then on it is hit by
+   everything, strikes at full strength and may guard. (So a party seated all in back is
+   simply a party all in front.)
+5. REACH. A card with reach fights from the back at full strength. A card without it,
+   standing in back, strikes three tenths softer (`AR.FAR` 0.7; so do the venom and the
+   lingering hurt it leaves). Reach: every Sorcery card, and a hunter. (The suit's emblem
+   is on the card already; a hunter needs a mark.)
+6. GUARD IS A FRONT ROW'S. A card can guard only from the front (or once the back row
+   has become the front). A guard takes the boss's next two blows, spells too, two fifths
+   softer, as now.
+7. MEND AND WITHDRAW work from either row, as now. What the boss leaves behind (stun,
+   venom, plague, hex) is left on whoever its blow landed on, as now.
+8. THE BOSS FOR FIVE. `AR.BOSS` becomes about health 4.6, attack 2.0 (2.6 and 1.25
+   today), or five cards walk over the ladder (measured below).
+9. WHO PAYS (needs the player's word). The front row falls in nine fights of ten it
+   stands in. As `AR.Settle` stands, a fallen card is emptied of stamina and earns
+   nothing even from a win: a tank would never grow and would rest after every fight.
+   Proposed: in a WON fight a fallen card earns the xp like the standing, and pays two
+   pips, not all; a lost fight is as now.
+
+### Measured
+
+The fight's own code with rules 2 to 6 put in, in a scratch copy (not kept in the folder);
+cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights each.
+
+- Five cards against today's boss rule: three even cards have their fair fight (35 wins in
+  100) with a boss made from a level 16 creature; five have it at level 25 to 26, and beat
+  the level 16 boss 100 times in 100. Only health times attack counts (the fight's pace
+  evens the rest out): at 4.6 and 2.0 five even cards beat the level 16 boss 42 in 100.
+  Everything below is against that boss rule.
+- Melee cards in back (five plain ones, 42 all in front): three in front 10, two in front
+  8, one in front 20. At a half softer: 3, 3, 14; at 0.85: 15, 16, 25. Putting a melee
+  card behind is always a loss for the party: there is nothing to gain by hiding it, since
+  the boss's blows land on somebody all the same.
+- Two plain melee cards and three casters: all in front 80; melee in front, casters behind
+  82; the wrong way round 35. So with cards of the same health the rows do NOT make a
+  party better: they decide WHO FALLS (in front 99 in 100, behind 34; all in front 53
+  each). Against a boss that casts: 46 all in front, 39 in two rows, 14 the wrong way.
+- Cards that differ (a tank of 1.6 health and 0.8 attack that guards, a plain melee card,
+  a mender, two frail casters of 0.6 health and 1.4 attack) against a level 18 boss: all
+  in front 45; tank and melee in front, the rest behind 68; the tank alone in front 46
+  (the melee card strikes softer from behind); casters in front, tank behind 0. The same
+  with the tank never guarding: 8, 31, 23. Against a boss that casts: 24, 41, 22.
+  So the tank's place is real once cards differ: about 20 wins in 100 for the right
+  formation, the whole fight for the wrong one.
+- A plain blow slipping past the front now and then (one in ten to three in ten): no
+  change in the wins (81 to 82), a little fewer falls in front. Left out of the draft.
+
+### What the measuring says about the draft
+
+- The rules do define a front. They punish a wrong formation hard and reward a right one
+  only where cards differ in health against attack. Today a player's card has the same
+  health and attack whatever its class, so a warrior is a tank by Guard alone. If "tank"
+  is to be a kind of card, classes (and maybe suits) need a lean: Might more health and
+  less attack, Sorcery the other way. NOT in this draft: asked.
+- A caster is already the better card (Bolt: 1.6 times a blow, never misses, every other
+  turn) and rows make it safer still. The suit triangle is the only thing against it.
+- Not in the first go, ideas only: a boss's SWEEP (every card in front) and BREATH (a
+  whole row), which would give a reason to keep the front row thin or thick; whens that
+  speak of rows ("the front row is down", "someone in front is under half"); a card
+  stepping forward or back as something a rule can do; a boss with company (its own
+  front row), which is the "scenario" the player spoke of.
+- The window: five cards in two columns, the front one nearer the boss. Three stacked
+  cards fill the party's side today, so five need a new layout: its own piece of work,
+  to be drawn and asked before it is built (the stacked column, 0.7 and 1.3 are the
+  player's own of 0.1.916).
+
+### Asked (2026-12-14)
+
+1. Any split of the five, or seats fixed (say two in front, three behind)?
+2. Rule 9: does a fallen card of a WON fight earn xp, and what does falling cost it?
+3. Should cards lean by kind (a tank's health, a caster's frailty), so the front row is a
+   kind of card and not only a place?
+4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
+
 ## This machine's own switch (0.1.927; Core.lua `ns.Shelve`, `ns.OpenShelf`, `ns.FeatureCommand`, `ns.featureOwn`)
 
 Asked for at the handover; the player: "per-machine switch is fine".
