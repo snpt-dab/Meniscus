@@ -183,7 +183,12 @@ right half is empty?"): "Narrow it".
   size' means": Claude's words "at full size" (the window drawn at the size it was
   built, not made smaller by the fit) read as "fills the screen". Say "not shrunk"
   and say what it would mean for them, or leave it out.
-- Noticed on that picture, not changed, the player not yet told more than a line: the
+- DECIDED 2026-12-14: "drop the #219 from the boss card". Done in 0.1.951: a boss's
+  card has nothing at its foot (a card of yours still says its tier there), and
+  `f.num` is gone from `AR.Pool` with its only reader. The line under the card
+  ("Boss 1 of 269") is the one number a boss has. Check 16al2; the old code fails it.
+  NOT SEEN in game yet.
+- Noticed on that picture, changed since (see the line above): the
   boss's card reads "#219" (the creature's number in the book) while the line under it
   reads "Boss 1 of 269" (its rung): two numbers for one boss. The boss shown is the one
   chosen last (`a.boss`), else the first not beaten (`AR.RungOf`).

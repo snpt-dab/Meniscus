@@ -359,7 +359,7 @@ function AR.Friend(pc, k)
     return f
 end
 -- Every creature of your own book that can fight, in the order of their
--- numbers (`f.num` is its number in your set).
+-- numbers.
 function AR.Pool()
     local ids, out = {}, {}
     for id, r in pairs(bookOf() or {}) do
@@ -369,10 +369,7 @@ function AR.Pool()
     local k = AR.BookScale()
     for _, id in ipairs(ids) do
         local ok, f = pcall(AR.Fighter, id, k)
-        if ok and f then
-            out[#out + 1] = f
-            f.num = #out
-        end
+        if ok and f then out[#out + 1] = f end
     end
     return out
 end
@@ -2189,9 +2186,10 @@ local function fillCard(c, f)
     if #lines == 0 and not quote then lines[1] = hex(T.textDim) .. (f.boss and "No tricks. It just hits." or "No rules. It just strikes.") .. "|r" end
     c.rules:SetText(table.concat(lines, "\n"))
     c.quote:SetText(quote and #lines <= 2 and ("\"" .. quote .. "\"") or "")
-    -- (the foot: a boss's number in your set; a card's tier, in its colour)
-    if q then c.num:SetText(hex(rim) .. AR.TIERS[q].word .. "|r")
-    else c.num:SetText(f.num and string.format("#%03d", f.num) or (f.rung and ("Rung " .. f.rung) or "")) end
+    -- (the foot: a card's tier, in its colour. A boss has nothing there: its
+    -- place on the ladder is on the line under its card, and a second number
+    -- beside it, its number in the book, read as a mistake.)
+    c.num:SetText(q and (hex(rim) .. AR.TIERS[q].word .. "|r") or "")
     c.stats:SetText(f.atk .. " / " .. f.hp)
     setHealth(c, f.hp)
     setPips(c.pips, not f.boss and f.card and AR.Pips(f.card) or nil)

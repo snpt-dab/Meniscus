@@ -1085,6 +1085,7 @@ check('16ak the table: a card shows its stamina as three pips on its picture, a 
 vx('GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); tipC = table.concat(GameTooltip.lines or {}, "\\n")')
 check('16ak2 a rested card\'s tooltip: its tier, and its stamina as a number; nothing about rest', 'Common' in ve('tipC') and 'Stamina | 3 of 3' in ve('tipC') and 'rest at an inn' not in ve('tipC') and 'Spent' not in ve('tipC'), ve('tipC'))
 check('16al a card is rimmed in its tier and says it at its foot; a Common one does not shimmer, the boss does', 'Common' in ve('C[1].num.text') and ve('C[1].q') == 1 and not ve('C[1].foil') and ve('C[4].q') is None and ve('C[4].foil') and 'Common' not in ve('C[4].num.text'))
+check('16al2 the boss card has no number at its foot: its place on the ladder is on the line under it, once', ve('C[4].num.text') == '' and 'Boss ' in (ve('C[4].under.text') or '') and '#' not in (ve('C[4].under.text') or ''))
 vx('AR:Fight(); AR:Go()')
 check('16am after a fight what it cost is on the cards at once', all(lit('C[%d]' % i) == ([False] * 3 if ve('S.result.fell[%d]' % i) else [True, True, False]) for i in (1, 2, 3)), [lit('C[%d]' % i) for i in (1, 2, 3)])
 vx('AR:Go()')
