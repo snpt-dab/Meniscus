@@ -56,6 +56,12 @@ thing that says who is hit.
    venom, plague, hex) is left on whoever its blow landed on, as now.
 8. THE BOSS FOR FIVE. `AR.BOSS` becomes about health 4.6, attack 2.0 (2.6 and 1.25
    today), or five cards walk over the ladder (measured below).
+   CORRECTED THE SAME DAY (see "Roles"): at 4.6 and 2.0 one blow of the boss is 0.83 of
+   a card's health (0.49 today), so a card falls to nearly every blow and Mend and Guard
+   are worth nothing. Better: the boss strikes TWICE a round, at about health 6.0 and
+   attack 0.7 (a blow 0.45 of a card; five plain cards win 48 to 50 in 100 against the
+   level 16 boss). Claude drafted the first numbers from the win rate alone, without
+   looking at what one blow does.
 9. WHO PAYS (needs the player's word). The front row falls in nine fights of ten it
    stands in. As `AR.Settle` stands, a fallen card is emptied of stamina and earns
    nothing even from a win: a tank would never grow and would rest after every fight.
@@ -116,6 +122,75 @@ cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights 
 3. Should cards lean by kind (a tank's health, a caster's frailty), so the front row is a
    kind of card and not only a place?
 4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
+
+## Roles: a card paid to teach another what it can do (WHITEBOARD of 2026-12-14; NOTHING BUILT)
+
+The player: "let's whiteboard the "role" concept a bit. could a role be locked in in some
+way? maybe a card of a type can be sacrificed or "paid" to give its role ability to any
+card to convert it to a role, for example, i pick up a healer card and i can pay that card
+to add a healing spell to a murloc. open to insights/input on it".
+
+READ FIRST, as the code stands:
+
+- What a card can do is worked out from the book every time (`f.keys` in `AR.Fighter` /
+  `AR.Friend`); nothing of it is kept on the card. A taught ability would be the first
+  thing a card knows that its creature does not (a field of the card, laid over the keys
+  in `AR.OfCard`).
+- A card's SUIT is worked out from the same keys (what mends or casts is Sorcery). A
+  taught ability must not change the suit: the suit has to be read before it is laid on.
+- Mend and Guard do not depend on who uses them: Mend gives the worst-off card three
+  tenths of ITS health, Guard is two blows two fifths softer. So a taught Mend on a murloc
+  is exactly as good as the healer's own.
+- Everyone you talk to mends (`isFolk`), at level 5 where the book has no level: weak
+  fighters. Under this idea they are what you pay, more than what you seat.
+- A spare card has two uses today: folded into another of the SAME creature (a point and
+  its xp) or offered for luck. This would be a third, and the first across kinds.
+- A card uses as many rules as its tier has slots (2, 3, 3, 4, 4): a taught ability needs
+  a slot like any other, so a Common has little room for one.
+
+MEASURED (the scratch copy of the rows draft; five plain melee cards of level 10 against
+the level 16 boss striking twice a round at 6.0 and 0.7; they win 50 in 100):
+
+- one card taught Mend, standing in front: 52. Standing behind (a melee card, so its own
+  blows are softer): 17.
+- one card taught Guard, guarding always: 55. The same card with a tank's lean (1.3
+  health, 0.7 attack): 61.
+- one card taught Bolt: 70.
+- every card taught Guard, Mend and Bolt: 99.
+- Today's game, three cards, the boss as it is: a Mend is worth 35 -> 41, a Guard 35 -> 43.
+
+WHAT THAT SAYS:
+
+- The abilities are far from even. Bolt is worth four Guards; a Mend is hardly worth the
+  turn it costs. With no limit every card is taught Bolt first and then the rest, and the
+  cards stop differing: the opposite of a role.
+- So a role has to be ONE per card, and has to cost the card something, or it is only a
+  power-up.
+- Mend has to be worth more before "healer" is a role anyone pays for (heal more, or
+  cost less than a whole turn, or fights that last longer). Its worth also hangs on how
+  hard one blow of the boss is: see the correction under rule 8 of "Rows".
+
+CLAUDE'S PROPOSAL, for the player to pick apart:
+
+1. A ROLE is one taught ability with a lean of the card's numbers, and a card has one at
+   most. To start: TANK (Guard; more health, less attack: 1.3 and 0.7 measured above) and
+   HEALER (Mend, made stronger; less attack). A third, RANGED (reach from the back row,
+   maybe Bolt; less health), only after the first two have been played: Bolt is the
+   strongest thing in the game and needs its price found first.
+2. PAID WITH A CARD that has the ability by birth: that card is gone, as a folded one
+   is. Any tier of card can be paid (a lever for later: the paid card at least the
+   tier of the one taught).
+3. LOCKED, but not for ever: a role stays until another card is paid to teach a new one
+   over it; it can't be taken off for nothing. (For ever is the other choice: it makes a
+   wrong pick on an Epic a lasting regret, in a game the player has already taken
+   permanent death out of.)
+4. A card that has the ability by birth has no role by that alone: the role is the lean
+   and the badge, and is taught. (Open: or a born healer IS a healer, lean and all.)
+5. The lean is what answers question 3 of "Rows": the front row becomes a kind of card
+   (one made a tank) and not only a place.
+
+Not proposed, thought about: the paid card riding along with the other as a companion
+(nothing lost, taken off at will): that is equipment, not a role, and nothing is locked.
 
 ## This machine's own switch (0.1.927; Core.lua `ns.Shelve`, `ns.OpenShelf`, `ns.FeatureCommand`, `ns.featureOwn`)
 
