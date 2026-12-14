@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [959] = {
+        "Right-click a quickslot on the map's rim (food, potions, professions) to keep its row open: it stays while you use things from it and click elsewhere, in a fight too. Click the quickslot to close it.",
+        "A row kept open is open again the next time you log in.",
+        "With the food's and the potions' rows both open, the potions' row stands on top of the food's.",
+    },
     [958] = {
         "Arena: cards are found half as often as before, from kills and from talks alike.",
     },

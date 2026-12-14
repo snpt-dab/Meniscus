@@ -4726,6 +4726,233 @@ ns.commands.bandage = function(rest)
 end
 -- ── end of the wait between bandages ──────────────────────────────────────
 
+-- ── A quickslot's row kept open (0.1.959) ────────────────────────────────
+-- Asked for: "let's add right-click functionality to the quickpips around
+-- the minimap, right-click toggles a menu to stay open until closed".
+--
+-- The rows are the three that open from a disc on the map's rim: food and
+-- drink, potions, professions. Until now a row closed after anything on it
+-- was used and at a click anywhere else. A RIGHT click on its disc now opens
+-- it KEPT: using a thing leaves it open, a click elsewhere leaves it open,
+-- and in a fight the unseen button that closes a row at the next click is
+-- not there. Any click on the disc closes it. A right click on a row that is
+-- open and not kept keeps it.
+--
+-- All of it has to hold in a fight, so every opening and closing goes
+-- through ONE piece of guarded code on the row (`_op`), reached from the
+-- disc's click, from a row button's click, from the unseen button, and from
+-- our plain code out of a fight (`FP.Run`, by the game's `Execute`). Read in
+-- the game's source (Blizzard_RestrictedAddOnEnvironment): a guarded snippet
+-- may show, hide and place only frames that are guarded themselves, a frame
+-- placed against must be guarded too, and a snippet started by a plain
+-- `Show` or `Hide` of ours is refused ("Cannot call restricted closure from
+-- insecure code"): hence no show / hide template, and `Execute`.
+--
+-- TWO ROWS ON ONE SIDE: the potions' disc is one place up the rim from the
+-- food's, 20 to 29 units higher, and a row is 30 high, so the two rows lie
+-- over each other when both are open. That could not happen before (a click
+-- on the second disc closed the first row). Now the upper row stands on top
+-- of the lower one while that is seen, and at its own disc otherwise
+-- (`_lay`), keeping its own distance from the map.
+--
+-- Kept open is remembered for the character (MinimalUIDB.quickPin) and
+-- opened again at the next login or reload, once there is something in it.
+-- MinimalUIDB.quickpin counts what happened, in words: READ IT FIRST.
+local FP = {}
+EX.FlyPin = FP
+FP.GAP = 4
+-- what happened, on the row (self):
+--   "toggle"  a plain click on its disc      "pin"   a right click on its disc
+--   "away"    a thing on it was used, or a click elsewhere
+--   "open"    kept open, from our own code   "lay"   nothing: places only
+FP.OP = [[
+    local op = ...
+    local kept = self:GetAttribute("pinned")
+    if op == "toggle" then
+        if kept then self:SetAttribute("pinned", nil) end
+        if self:IsShown() then self:Hide() else self:Show() end
+    elseif op == "pin" then
+        if kept and self:IsShown() then
+            self:SetAttribute("pinned", nil)
+            self:Hide()
+        else
+            self:SetAttribute("pinned", true)
+            self:Show()
+        end
+    elseif op == "away" then
+        if not kept then self:Hide() end
+    elseif op == "open" then
+        self:SetAttribute("pinned", true)
+        self:Show()
+    end
+    local hold = self:GetFrameRef("hold")
+    if hold then
+        if self:GetAttribute("pinned") then hold:Hide() else hold:Show() end
+    end
+    self:RunAttribute("_lay")
+    local up = self:GetFrameRef("above")
+    if up then up:RunAttribute("_lay") end
+]]
+-- where a row stands: on the row under it while that is seen, else at its
+-- own disc. A row with none under it is never moved.
+FP.LAY = [[
+    local below, home = self:GetFrameRef("below"), self:GetFrameRef("home")
+    if below and home then
+        local p = self:GetAttribute("laypoint")
+        self:ClearAllPoints()
+        if below:IsVisible() then
+            self:SetPoint(p, below, self:GetAttribute("layover"), self:GetAttribute("laydx") or 0, self:GetAttribute("laygap") or 0)
+        else
+            self:SetPoint(p, home, self:GetAttribute("layhome"), 0, 0)
+        end
+    end
+]]
+FP.CLICK = [[
+    if not down then return end
+    self:GetFrameRef("row"):RunAttribute("_op", button == "RightButton" and "pin" or "toggle")
+]]
+-- a button on the row: the row is looked at once the click is through (on
+-- the way up, after the thing has been used on whichever edge the game uses)
+FP.PRE = [[ if not down then return nil, "close" end ]]
+FP.POST = [[ owner:RunAttribute("_op", "away") ]]
+FP.CATCH = [[ self:GetFrameRef("row"):RunAttribute("_op", "away") ]]
+
+function FP.Note(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.quickpin
+    if type(t) ~= "table" then t = {}; MinimalUIDB.quickpin = t end
+    t[what] = (t[what] or 0) + 1
+end
+-- this character's rows kept open, by the disc's name
+function FP.Book(make)
+    if not MinimalUIDB then return nil end
+    local all = MinimalUIDB.quickPin
+    if type(all) ~= "table" then
+        if not make then return nil end
+        all = {}; MinimalUIDB.quickPin = all
+    end
+    local key = ns.CharKey and ns:CharKey() or "?"
+    local mine = all[key]
+    if type(mine) ~= "table" then
+        if not make then return nil end
+        mine = {}; all[key] = mine
+    end
+    return mine
+end
+-- From our plain code, out of a fight only: the same guarded code a click
+-- runs. False where it could not be done.
+function FP.Run(fly, op)
+    if InCombatLockdown() then return false end
+    local ok, err = pcall(function() fly:Execute('self:RunAttribute("_op", "' .. op .. '")') end)
+    if ok then return true end
+    FP.Note("our own code could not reach the row: " .. tostring(err):sub(1, 80))
+    -- (a row not kept open must still close at a click elsewhere)
+    if op == "away" and not fly:GetAttribute("pinned") then pcall(fly.Hide, fly) end
+    return false
+end
+-- A disc and its row made into one. `o`: name (the disc's), title, side,
+-- changed() (the disc is painted again). Hands back the table the row is
+-- known by: anchor, fly, hold, catcher, kept (is it kept open), want (kept
+-- open when last played: to be opened once there is something in it), x
+-- (the disc's distance from the map's middle, set as it is placed).
+function FP.Wire(anchor, fly, btns, o)
+    local w = { anchor = anchor, fly = fly, name = o.name, title = o.title or o.name, side = o.side or 1, kept = false }
+    anchor:SetFrameRef("row", fly)
+    anchor:SetAttribute("_onclick", FP.CLICK)
+    fly:SetAttribute("_op", FP.OP)
+    fly:SetAttribute("_lay", FP.LAY)
+    for _, b in ipairs(btns) do
+        SecureHandlerWrapScript(b, "OnClick", fly, FP.PRE, FP.POST)
+        b:SetFrameLevel(fly:GetFrameLevel() + 3)
+    end
+    -- A click anywhere else closes a row that is not kept open.
+    --   * Out of a fight the game tells us of every mouse press, and the row
+    --     is put away: the click still does whatever it was for.
+    --   * In a fight only guarded code may hide it, so an unseen button lies
+    --     across the whole screen behind the row (there only in a fight, and
+    --     only while the row is open and not kept); it closes the row, and
+    --     that one click goes no further. For a row kept open its holder is
+    --     hidden: nothing may lie across the screen for a whole fight.
+    local hold = CreateFrame("Frame", nil, fly, "SecureHandlerBaseTemplate")
+    hold:SetAllPoints(fly)
+    local catcher = CreateFrame("Button", nil, hold, "SecureHandlerClickTemplate")
+    catcher:SetAllPoints(UIParent)
+    catcher:SetFrameLevel(fly:GetFrameLevel())
+    catcher:RegisterForClicks("AnyDown")
+    catcher:SetFrameRef("row", fly)
+    catcher:SetAttribute("_onclick", FP.CATCH)
+    if RegisterStateDriver then pcall(RegisterStateDriver, catcher, "visibility", "[combat] show; hide") else catcher:Hide() end
+    fly:SetFrameRef("hold", hold)
+    w.hold, w.catcher = hold, catcher
+    local blur = CreateFrame("Frame")
+    if pcall(blur.RegisterEvent, blur, "GLOBAL_MOUSE_DOWN") then
+        blur:SetScript("OnEvent", function()
+            if InCombatLockdown() or not fly:IsShown() or fly:GetAttribute("pinned") then return end
+            if anchor:IsMouseOver() then return end
+            for _, pb in ipairs(btns) do
+                if pb:IsShown() and pb:IsMouseOver() then return end
+            end
+            FP.Run(fly, "away")
+        end)
+    end
+    -- Kept or let go: guarded code decides it (in a fight too), plain code
+    -- hears of it here, writes it down and has the disc painted.
+    fly:HookScript("OnAttributeChanged", function(_, name, value)
+        if name ~= "pinned" then return end
+        local on = value and true or false
+        if on == w.kept then return end
+        w.kept, w.want = on, nil
+        local book = FP.Book(on)
+        if book then book[w.name] = on or nil end
+        if not w.quiet then
+            FP.Note(w.title .. (on and ": kept open" or ": let go") .. (InCombatLockdown() and ", in a fight" or ""))
+        end
+        if o.changed then pcall(o.changed) end
+    end)
+    local book = FP.Book(false)
+    w.want = book and book[w.name] == true or nil
+    return w
+end
+-- Two rows on one side: `up` stands on `low` while that is seen.
+function FP.Link(low, up)
+    if not (low and up) or InCombatLockdown() then return false end
+    local left = (up.side or 1) < 0
+    low.fly:SetFrameRef("above", up.fly)
+    up.fly:SetFrameRef("below", low.fly)
+    up.fly:SetFrameRef("home", up.anchor)
+    up.fly:SetAttribute("laypoint", left and "BOTTOMRIGHT" or "BOTTOMLEFT")
+    up.fly:SetAttribute("layover", left and "TOPRIGHT" or "TOPLEFT")
+    up.fly:SetAttribute("layhome", left and "TOPLEFT" or "TOPRIGHT")
+    up.fly:SetAttribute("laygap", FP.GAP)
+    up.low, low.up = low, up
+    FP.Seat(up)
+    return true
+end
+-- After a disc has been placed: how far the upper row's own corner is from
+-- the lower row's, and both rows put where they belong.
+function FP.Seat(w)
+    local up = w.low and w or w.up
+    if not up or InCombatLockdown() then return end
+    up.fly:SetAttribute("laydx", (up.x or 0) - (up.low.x or 0))
+    FP.Run(up.fly, "lay")
+end
+-- After a row has been filled (out of a fight), `n` things on it. A row with
+-- nothing on it and not kept open is put away; one kept open is left as it
+-- is, unseen with its disc, and is back when there is something again.
+function FP.After(w, n)
+    if InCombatLockdown() then return end
+    if n == 0 then FP.Run(w.fly, "away") end
+    if w.want and n > 0 then
+        w.want = nil
+        w.quiet = true
+        local ok = FP.Run(w.fly, "open")
+        w.quiet = nil
+        FP.Note(w.title .. (ok and ": opened again, kept open when last played" or ": could not be opened again"))
+    end
+    FP.Seat(w)
+end
+-- ── end of a quickslot's row kept open ────────────────────────────────────
+
 local function buildFlyout(spec)
     local S = 24
     local anchor = CreateFrame("Button", spec.name, UIParent, "SecureHandlerClickTemplate")
@@ -4758,23 +4985,27 @@ local function buildFlyout(spec)
     else fly:SetPoint("BOTTOMLEFT", anchor, "TOPRIGHT", 0, 0) end
     fly:SetSize(PO_SIZE, PO_SIZE)
     fly:Hide()
-    anchor:SetFrameRef("row", fly)
-    anchor:SetAttribute("_onclick", [[
-        if not down then return end
-        local row = self:GetFrameRef("row")
-        if row:IsShown() then row:Hide() else row:Show() end
-    ]])
+    -- (0.1.959: what a click on the disc does is FP's, above: a right click
+    -- keeps the row open. The disc's ring stays lit while its row is kept.)
+    local wire, hover = nil, false
+    local function look()
+        local c = (hover or (wire and wire.kept)) and T.accent or T.border
+        ring:SetVertexColor(c[1], c[2], c[3], 1)
+    end
     -- (No tooltip while the row is open: it sat on top of the row.)
     fly:HookScript("OnShow", function() if GameTooltip:IsOwned(anchor) then GameTooltip:Hide() end end)
     anchor:SetScript("OnEnter", function(self)
-        ring:SetVertexColor(T.accent[1], T.accent[2], T.accent[3], 1)
+        hover = true
+        look()
         if fly:IsShown() then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(spec.title, 1, 1, 1)
+        GameTooltip:AddLine("Right-click: keep it open", 0.6, 0.6, 0.65)
         GameTooltip:Show()
     end)
     anchor:SetScript("OnLeave", function()
-        ring:SetVertexColor(T.border[1], T.border[2], T.border[3], 1)
+        hover = false
+        look()
         GameTooltip:Hide()
     end)
 
@@ -4791,11 +5022,8 @@ local function buildFlyout(spec)
         -- that wants an item")
         b:HookScript("PreClick", function(self) if self.spell and ns.AimHint then ns.AimHint(self.spell) end end)
         b:Hide()
-        -- The row closes once the click is through (on the way up, after
-        -- the potion has been used on whichever edge the client uses).
-        SecureHandlerWrapScript(b, "OnClick", fly,
-            [[ if not down then return nil, "close" end ]],
-            [[ owner:Hide() ]])
+        -- (The row closes once the click is through, unless it is kept
+        -- open: FP.Wire, after the buttons are made.)
         local mask = b:CreateMaskTexture()
         mask:SetTexture(MEDIA .. "rounded.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         mask:SetAllPoints()
@@ -4840,31 +5068,9 @@ local function buildFlyout(spec)
         btns[i] = b
     end
 
-    -- A click anywhere else closes the row.
-    --   * Out of combat the game tells us of every mouse press, and the row
-    --     is simply hidden: the click still does whatever it was for.
-    --   * In combat only secure code may hide it, so an unseen button lies
-    --     across the whole screen behind the row (there only in combat, and
-    --     only while the row is open); it closes the row, and that one
-    --     click goes no further.
-    for _, pb in ipairs(btns) do pb:SetFrameLevel(fly:GetFrameLevel() + 3) end
-    local catcher = CreateFrame("Button", nil, fly, "SecureHandlerClickTemplate")
-    catcher:SetAllPoints(UIParent)
-    catcher:SetFrameLevel(fly:GetFrameLevel())
-    catcher:RegisterForClicks("AnyDown")
-    catcher:SetAttribute("_onclick", [[ self:GetParent():Hide() ]])
-    if RegisterStateDriver then pcall(RegisterStateDriver, catcher, "visibility", "[combat] show; hide") else catcher:Hide() end
-    local blur = CreateFrame("Frame")
-    if pcall(blur.RegisterEvent, blur, "GLOBAL_MOUSE_DOWN") then
-        blur:SetScript("OnEvent", function()
-            if InCombatLockdown() or not fly:IsShown() then return end
-            if anchor:IsMouseOver() then return end
-            for _, pb in ipairs(btns) do
-                if pb:IsShown() and pb:IsMouseOver() then return end
-            end
-            fly:Hide()
-        end)
-    end
+    -- The disc's click, a click on the row, a click anywhere else, and the
+    -- row kept open by a right click: "A quickslot's row kept open", above.
+    wire = FP.Wire(anchor, fly, btns, { name = spec.name, title = spec.title, side = side, changed = look })
 
     -- Counts and cooldowns: plain drawing, fine at any time.
     local function update(spellsOnly)
@@ -4935,8 +5141,10 @@ local function buildFlyout(spec)
                 rx, ry = R * math.cos(th), R * math.sin(th)
             end
             anchor:SetPoint("CENTER", dome, "CENTER", side * rx, ry)
+            wire.x = side * rx
         else
             anchor:SetPoint("BOTTOM", UIParent, "BOTTOM", side * (120 + (spec.slot or 0) * 30), 150)
+            wire.x = side * (120 + (spec.slot or 0) * 30)
         end
         for i, b in ipairs(btns) do
             local id = order[i]
@@ -4970,8 +5178,13 @@ local function buildFlyout(spec)
         local n = math.min(#order, PO_MAX)
         local across = math.min(n, PO_ROW)
         fly:SetWidth(math.max(1, across * PO_SIZE + math.max(0, across - 1) * PO_GAP))
-        if n == 0 then fly:Hide() end
+        -- (as high as its rows: a row standing on this one starts at its top)
+        local rows = math.max(1, math.ceil(n / PO_ROW))
+        fly:SetHeight(rows * PO_SIZE + (rows - 1) * PO_GAP)
         anchor:SetShown(n > 0)
+        -- (put away when empty unless kept open; opened again if it was
+        -- kept open when last played; the rows on this side placed)
+        FP.After(wire, n)
         update()
     end
     local due = false
@@ -5010,6 +5223,7 @@ local function buildFlyout(spec)
     -- (And the spellbook may not be, either.)
     C_Timer.After(2, function() extraStale = true; soon() end)
     C_Timer.After(8, function() extraStale = true; soon() end)
+    return wire
 end
 
 -- ── Talent points waiting ─────────────────────────────────────────────────
@@ -5990,6 +6204,7 @@ function EX:OnInit(db)
     if db.mirror ~= false then pcall(buildMirror) end
     if db.talentMark ~= false then pcall(buildTalentMark) end
     if db.petTrainMark ~= false then pcall(buildPetTrainMark) end
+    local potionRow, foodRow
     if db.potions ~= false then
         local ok, err = pcall(buildFlyout, { name = "MeniscusPotions", row = "MeniscusPotionRow", btn = "MeniscusPotion",
             glyph = "micro_potion.tga", title = "Potions", is = isPotion, rank = potionRank,
@@ -5998,7 +6213,7 @@ function EX:OnInit(db)
             nudge = { 0, 0.5 },
             extra = function(out) DISC.spells("potions", out) end,
             slot = db.food ~= false and 1 or 0, side = -1, label = "potion row" })
-        if not ok and MinimalUIDB then MinimalUIDB.potionErr = tostring(err) end
+        if ok then potionRow = err elseif MinimalUIDB then MinimalUIDB.potionErr = tostring(err) end
     end
     if db.food ~= false then
         local ok, err = pcall(buildFlyout, { name = "MeniscusFood", row = "MeniscusFoodRow", btn = "MeniscusFoodItem",
@@ -6011,7 +6226,13 @@ function EX:OnInit(db)
             nudge = { 0.5, 0.5 },
             extra = function(out) DISC.spells("food", out) end,
             slot = 0, side = -1, label = "food row" })
-        if not ok and MinimalUIDB then MinimalUIDB.foodErr = tostring(err) end
+        if ok then foodRow = err elseif MinimalUIDB then MinimalUIDB.foodErr = tostring(err) end
+    end
+    -- (0.1.959: both rows of the left side can be open at once now, kept
+    -- open by a right click: the potions' row stands on the food's)
+    if potionRow and foodRow then
+        local ok, err = pcall(FP.Link, foodRow, potionRow)
+        if not ok and MinimalUIDB then MinimalUIDB.potionErr = "rows not tied: " .. tostring(err) end
     end
     if db.profFly ~= false then
         local ok, err = pcall(buildFlyout, { name = "MeniscusProfs", row = "MeniscusProfRow", btn = "MeniscusProfBtn",
