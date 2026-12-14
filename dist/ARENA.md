@@ -16,6 +16,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- A card's health and blows go by its CARD level, not its creature's level in the world
+  (0.1.966; the player on Hogger at 53 / 1158: "way too much for what this is"). UNSEEN IN GAME.
 - A card is five stats and any card can be spent on another for points (0.1.965): step 1
   of four of the new game (stats; the fight of five in two rows; schools and ability
   cards; a run of rooms with mana). Steps 2 to 4 are drafts further down. UNSEEN IN GAME.
@@ -125,6 +127,54 @@ cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights 
 3. Should cards lean by kind (a tank's health, a caster's frailty), so the front row is a
    kind of card and not only a place?
 4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
+
+## A card's numbers go by its CARD level (0.1.966; `AR.Ordinary`, `AR.Build(f, pts, mul, lv)`, `AR.Shape(f, lvl, k)`, `f.k`; `AR.GROW` is GONE; tag `stage/before-card-level-maths`)
+
+SEEN IN GAME, the first look at step 1 (a screenshot): a party of Hogger (a level 11
+elite, Epic, card level 1) at 53 / 1158 beside level 1 cards of 5 / 36 and 5 / 42, and
+a first boss of 6 / 94. The player: "we have to do something about the HP spread. hogger
+has way too much for what this is. since he comes in at level 11, then at level one we'd
+need to do some maths to reduce that HP pool IMO".
+
+- THE RULE. A card's stats are its SHAPE (what `AR.Shape` reads of the creature against
+  what is ordinary at its level in the world: an elite's Stamina is two or three times
+  10 at any level), and each stat is counted against what is ordinary at the CARD's own
+  level: `stat / 10 * AR.Ordinary(card level, the book's scale) * the tier`. A level 1
+  card is its creature as a level 1 one; a card at the level its creature has in the
+  world is that creature as it is there, to the unit. A point is a tenth of what is
+  ordinary at the card's level (so a point is worth more on a higher card).
+- A CARD LEVEL IS A LEVEL OF THE GAME'S OWN CURVE (`AR.BaseHealth`, `AR.BaseHit`), which
+  takes the place of `AR.GROW` (0.12 of the card's numbers a level). Level 1 to 10 is now
+  about six times the health and four times the blows; it was twice.
+- BOSSES AND THE LADDER ARE UNCHANGED: a boss is its creature as it is in the world
+  (`AR.Build` with no level). The numbers a creature was made with are still `f.hp0`,
+  `f.atk0`; points are a card's, and a card always has a level.
+- A Mend heals by what is ordinary at the mender's CARD level (not its level in the
+  world, as step 1 had it for a day).
+- THE FACE: a card of yours has one level on it, its own, in the badge; the line under
+  the picture keeps the rank ("Elite") and no longer says "Lv 11". A boss says the level
+  it has in the world.
+- WORKED OUT ON THE PLAYER'S OWN SAVED DECK (scale 0.740), attack / health:
+  Hogger (Epic, Stamina 29, Strength 15): level 1 **12 / 167** (was 53 / 1158), level 5
+  29 / 488, level 10 50 / 1033. Murloc Streamrunner (world level 7): 5 / 33 (was
+  15 / 137), 12 / 97, 21 / 206. The level 1 beasts: 5 / 36 and 5 / 42, as they were.
+  So Hogger at level 1 is about four of a plain card's health and over twice its blows:
+  2.9 from being an elite, 1.6 from Epic. WHETHER THAT IS STILL TOO MUCH IS THE PLAYER'S
+  TO SAY (asked); the two dials are `AR.RANK` (what an elite is) and the tier's `mul`.
+- HOW FAR UP THE PLAYER'S LADDER (270 bosses; three plain cards with no rules, the
+  highest boss beaten 35 times in 100): level 1 boss 11; level 5 boss 82; level 10 (a
+  Common's highest) boss 205; three Epic at 18: boss 266; three Legendary at 20: 268.
+  Before this, cards of high creatures came strong; now the road up is card levels and
+  points. NOT DECIDED: a card's highest level is 10 to 20 by its tier while creatures go
+  to 60; as the book fills with higher creatures the top of the ladder is reached by
+  points alone, or the highest level is raised. Asked.
+- Cards already levelled by the player keep their level and xp; their numbers change
+  with the rule (a level 4 card of a level 1 creature is stronger than it was, a level 1
+  card of a level 13 creature much weaker).
+- Tests: 412 checks (2i to 2k, 5a2, 16r, 16u, 16aa4, 16aa6, 16ac, 16ak5); 18 bugs put
+  back with `mutlevel.py` in the scratchpad, each caught; step 1's list (`mutstats.py`,
+  44 left after the lines this rule replaced) each caught.
+- UNSEEN IN GAME as changed.
 
 ## Stats, step 1: BUILT (0.1.965; `AR.STATS`, `AR.STAT`, `AR.Shape`, `AR.Build`, `AR.StatOf`, `AR.MissAt`, `AR.Gives`, `AR.Points`, `AR.Pay`, `AR.PAY`, `AR.StatLines`, `AR.SpendChoices`, `AR:Spending`; tag `stage/before-arena-stats`)
 

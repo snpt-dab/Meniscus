@@ -82,7 +82,9 @@ local PLAIN_RANK = { hp = 1, atk = 1 }
 AR.BOSS = { hp = 2.6, atk = 1.25 }
 -- (AR.SLOTS is the most rules any card has: a card's tier says how many)
 AR.PARTY, AR.SLOTS, AR.STARTER = 3, 4, 3
-AR.LEVEL_MAX, AR.GROW, AR.NEED = 10, 0.12, 30
+-- (AR.GROW, 0.12 of a card's numbers a level, went in 0.1.966: a card
+-- level is a level of the game's own curve now, see AR.Build)
+AR.LEVEL_MAX, AR.NEED = 10, 30
 AR.XP_MIN, AR.XP_MAX = 4, 40
 -- THE TIERS, lowest first. `mul`: health and attack times this; `cap`: the
 -- highest card level; `slots`: how many rules; `share`: of a hundred finds;
@@ -134,11 +136,10 @@ AR.STAT = {
     spi = { word = "Spirit", does = "How much its Mend heals.", key = "mend", lack = "it can't mend" },
 }
 -- As a card is born: Stamina and Strength are its creature's health and hit
--- against the ordinary ones of its level (so no card's health or blows
--- changed the day stats came); what casts has the Intellect of its
+-- against the ordinary ones of its level in the world; what casts has the Intellect of its
 -- Strength, AR.ORDINARY at least, what mends AR.ORDINARY Spirit, the rest
 -- AR.UNSCHOOLED of each; a Guile card AR.NIMBLE Agility. A point is a tenth
--- of what is ordinary. Each point of Spirit heals AR.MEND_PT of an ordinary
+-- of what is ordinary at the card's level. Each point of Spirit heals AR.MEND_PT of an ordinary
 -- card's health (MEASURED in a scratch copy of the fight, a mender behind
 -- four plain cards that win 50 in 100 without it: 0.3 of a card a Mend 29,
 -- 0.45 48, 0.6 58, 0.8 70, a whole card and over 75: so ten points 0.6).
@@ -280,27 +281,53 @@ function AR.Points(card)
     end
     return out, sum
 end
+-- What is ordinary at a level: health (by the book's scale `k`) and hit.
+function AR.Ordinary(lvl, k)
+    return max(1, floor((k or 1) * AR.BaseHealth(lvl) + 0.5)), max(1, AR.BaseHit(lvl))
+end
 -- A fighter's numbers from its stats: what it is born with (`f.born`), the
--- points spent on it (`pts`, or none) and what its card's level and tier
--- multiply everything by (`mul`). Health and blows are counted from the
--- numbers it was born with, so with no points they are those to the unit.
-function AR.Build(f, pts, mul)
+-- points spent on it (`pts`, or none) and what its card's tier multiplies
+-- everything by (`mul`).
+-- A CARD'S NUMBERS GO BY ITS CARD LEVEL (`lv`), NOT BY THE LEVEL ITS
+-- CREATURE HAS IN THE WORLD (0.1.966). SEEN in game on the first look at
+-- the stats: a level 1 card of Hogger (a level 11 elite, Epic) at 53 attack
+-- and 1158 health beside level 1 cards of 5 and 42. The player: "we have to
+-- do something about the HP spread. hogger has way too much for what this
+-- is. since he comes in at level 11, then at level one we'd need to do some
+-- maths to reduce that HP pool". So a card's stats are its SHAPE (an elite's
+-- Stamina is 24 at any level), and each stat is counted against what is
+-- ordinary at the card's own level: a card of level 1 is its creature as a
+-- level 1 one, and every card level is a level of the game's own curve
+-- (AR.BaseHealth, AR.BaseHit), which takes the place of AR.GROW a level.
+-- Without `lv` (a creature as it is in the world: a boss, the ladder) the
+-- numbers are the ones it was born with, to the unit.
+function AR.Build(f, pts, mul, lv)
     local b, o, s = f.born, f.ord, {}
     mul = mul or 1
     for _, k in ipairs(AR.STATS) do s[k] = b[k] + (pts and pts[k] or 0) end
     f.stats = s
-    local function of(base, n, ord) return max(1, floor((base + n * ord / AR.ORDINARY) * mul + 0.5)) end
-    f.hp = of(f.hp0, s.sta - b.sta, o.hp)
-    f.atk = of(f.atk0, s.str - b.str, o.atk)
-    f.spell = of(b.int == b.str and f.atk0 or b.int * o.atk / AR.ORDINARY, s.int - b.int, o.atk)
-    f.heal = max(1, floor(s.spi * AR.MEND_PT * o.hp * mul + 0.5))
     f.dodge = (s.agi - AR.ORDINARY) * AR.DODGE_PT
+    if lv then
+        local hp, atk = AR.Ordinary(lv, f.k)
+        local function at(stat, ord) return max(1, floor(stat / AR.ORDINARY * ord * mul + 0.5)) end
+        f.hp, f.atk, f.spell = at(s.sta, hp), at(s.str, atk), at(s.int, atk)
+        f.heal = max(1, floor(s.spi * AR.MEND_PT * hp * mul + 0.5))
+        return f
+    end
+    -- as it is in the world: the numbers it was made with (points are a
+    -- card's, and a card always has a level)
+    local function of(base) return max(1, floor(base * mul + 0.5)) end
+    f.hp, f.atk = of(f.hp0), of(f.atk0)
+    f.spell = of(b.int == b.str and f.atk0 or b.int * o.atk / AR.ORDINARY)
+    f.heal = max(1, floor(b.spi * AR.MEND_PT * o.hp * mul + 0.5))
     return f
 end
--- A fighter just made is given the stats it is born with. `ordHp`,
--- `ordAtk`: the health and the hit that are ordinary for its level.
-function AR.Shape(f, ordHp, ordAtk)
-    f.ord = { hp = max(1, ordHp), atk = max(1, ordAtk) }
+-- A fighter just made is given the stats it is born with. `lvl`: its level
+-- in the world; `k`: the book's scale of health.
+function AR.Shape(f, lvl, k)
+    local ordHp, ordAtk = AR.Ordinary(lvl, k)
+    f.k = k or 1
+    f.ord = { hp = ordHp, atk = ordAtk }
     f.hp0, f.atk0 = f.hp, f.atk
     local strength = AR.ORDINARY * f.atk / f.ord.atk
     f.born = {
@@ -454,7 +481,7 @@ function AR.Fighter(id, k, folk, lvlIf)
     if isFolk then f.keys.mend = true end
     if AR.TOUGH[rk or ""] then f.keys.guard = true end
     f.suit = AR.SuitOf(f)
-    return AR.Shape(f, floor((k or 1) * AR.BaseHealth(lvl) + 0.5), AR.BaseHit(lvl))
+    return AR.Shape(f, lvl, k)
 end
 -- A player you were grouped with, as a fighter. `pc` = { n, c, l }.
 function AR.Friend(pc, k)
@@ -463,7 +490,7 @@ function AR.Friend(pc, k)
     f.hp, f.atk = max(1, floor((k or 1) * AR.BaseHealth(pc.l) + 0.5)), max(1, AR.BaseHit(pc.l))
     for _, key in ipairs(AR.CLASS[pc.c or ""] or {}) do f.keys[key] = true end
     f.suit = AR.SuitOf(f)
-    return AR.Shape(f, floor((k or 1) * AR.BaseHealth(pc.l) + 0.5), AR.BaseHit(pc.l))
+    return AR.Shape(f, pc.l, k)
 end
 -- Every creature of your own book that can fight, in the order of their
 -- numbers.
@@ -605,8 +632,7 @@ function AR.OfCard(card, k)
     if not f then return nil end
     local q, tier = AR.TierOf(card)
     local lv = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1))
-    local mul = (1 + AR.GROW * (lv - 1)) * tier.mul
-    AR.Build(f, (AR.Points(card)), mul)
+    AR.Build(f, (AR.Points(card)), tier.mul, lv)
     f.card, f.clv, f.u, f.q, f.pips = card, lv, card.u, q, AR.Pips(card)
     f.rules = AR.RulesOf(card, f)
     return f
@@ -2324,7 +2350,9 @@ local function fillCard(c, f)
         c.kind:SetText((f.t or "Creature") .. (f.f and (" · " .. f.f) or ""))
     end
     local rw = AR.RANK_WORD[f.rank or ""]
-    c.level:SetText("Lv " .. f.lvl .. (rw and ("  " .. hex(GOLD) .. rw .. "|r") or ""))
+    -- (a boss is its creature as it is in the world, and says that level;
+    -- a card of yours has one level, its own, in the badge: 0.1.966)
+    c.level:SetText(f.boss and ("Lv " .. f.lvl .. (rw and ("  " .. hex(GOLD) .. rw .. "|r") or "")) or (rw and (hex(GOLD) .. rw .. "|r") or ""))
     local lines
     if f.boss then
         lines = {}
