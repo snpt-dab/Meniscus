@@ -3017,11 +3017,113 @@ local function command(rest)
     AR:Open()
 end
 
+-- THE PIP ON THE MAP (0.1.956). The player: "let's add a minimap pip for
+-- now so i can get into this easier please, again, gated to only my
+-- machine". A small disc that opens and closes the window. GATED the way
+-- everything here is: only AR:OnInit's ear makes it, and a machine without
+-- the switch never has that ear. WHERE (READ in Minimap.lua and Extras.lua,
+-- the other thread's, neither touched): the rim's two lowest places are
+-- taken on both sides (left food and flask, right hearthstone and
+-- professions), a third place up lies under the cast bar on the dome's
+-- top, and the queue's eye stands OUTSIDE the rim beside the left lowest
+-- place. So this is the eye's mirror: outside the rim, beside the right
+-- lowest place, a disc and the eye's gap further from the map's middle.
+-- With no dome it stands low in the middle of the screen, right of where
+-- the discs stand then. The sword was picked on a rendered sheet of six
+-- emblems in the disc, at 15 and 17 across.
+AR.PIP, AR.PIP_GAP, AR.PIP_ICON = 24, 4, 15
+-- (from the rim's lowest place, as far right and up of the map's middle,
+-- to the pip's)
+function AR.PipSeat(rx, ry, size)
+    if not (plain(rx) and plain(ry)) then return end
+    local R = math.sqrt(rx * rx + ry * ry)
+    if R <= 0 then return end
+    local k = 1 + ((plain(size) and size or AR.PIP) + AR.PIP_GAP) / R
+    return rx * k, ry * k
+end
+-- (put where it belongs: looked at again as the world is entered and a
+-- little after, since the lowest place depends on where the console's
+-- panel has come to stand)
+function AR.PipPlace()
+    local p = AR.pip
+    if not p then return end
+    local dome = _G.MinimalUI_MinimapDome
+    local x, y
+    if dome then
+        local MMm = ns.modules and ns.modules.Minimap
+        local ok, rx, ry = pcall(function() return MMm.RimOffset(AR.PIP) end)
+        if not (ok and plain(rx) and plain(ry)) then
+            local okW, w = pcall(dome.GetWidth, dome)
+            rx = (okW and plain(w) and w > 0 and w or 130) / 2 * 0.7071
+            ry = rx
+        end
+        x, y = AR.PipSeat(rx, ry, AR.PIP)
+    end
+    if p.home ~= (dome or UIParent) then
+        p.home = dome or UIParent
+        p:SetParent(p.home)
+        p:SetFrameStrata("MEDIUM")
+        p:SetFrameLevel(4)
+    end
+    p:ClearAllPoints()
+    if x then
+        p:SetPoint("CENTER", dome, "CENTER", x, y)
+    else
+        p:SetPoint("BOTTOM", UIParent, "BOTTOM", 180, 150)
+    end
+end
+function AR.BuildPip()
+    if AR.pip then return AR.pip end
+    if not AR.db then return end -- (switched off: asked by hand, still nothing)
+    local p = CreateFrame("Button", "MeniscusArenaPip", UIParent)
+    p.home = UIParent
+    p:SetSize(AR.PIP, AR.PIP)
+    p:SetFrameStrata("MEDIUM")
+    p:SetFrameLevel(4)
+    p.ring = p:CreateTexture(nil, "BACKGROUND")
+    p.ring:SetAllPoints()
+    p.ring:SetTexture(MEDIA .. "circle.tga")
+    p.fill = p:CreateTexture(nil, "BORDER")
+    p.fill:SetPoint("TOPLEFT", 1.5, -1.5)
+    p.fill:SetPoint("BOTTOMRIGHT", -1.5, 1.5)
+    p.fill:SetTexture(MEDIA .. "circle.tga")
+    p.fill:SetVertexColor(0.06, 0.06, 0.07, 1)
+    p.icon = p:CreateTexture(nil, "ARTWORK")
+    p.icon:SetSize(AR.PIP_ICON, AR.PIP_ICON)
+    p.icon:SetPoint("CENTER")
+    p.icon:SetTexture(MEDIA .. "micro_wpn_sword.tga")
+    -- (the ring gold and the sword bright under the mouse)
+    function p.Look(over)
+        p.over = over and true or false
+        local c = over and GOLD or T.border
+        p.ring:SetVertexColor(c[1], c[2], c[3], 1)
+        local t = over and T.text or T.textDim
+        p.icon:SetVertexColor(t[1], t[2], t[3], 1)
+    end
+    p.Look(false)
+    p:SetScript("OnEnter", function(self)
+        self.Look(true)
+        ns.TipAnchor(self)
+        GameTooltip:SetText("The Arena", 1, 1, 1)
+        GameTooltip:AddLine("Click to open it, and again to close it.", 0.86, 0.89, 0.94, true)
+        GameTooltip:Show()
+    end)
+    p:SetScript("OnLeave", function(self)
+        self.Look(false)
+        GameTooltip:Hide()
+    end)
+    p:SetScript("OnClick", function() AR:Open() end)
+    AR.pip = p
+    AR.PipPlace()
+    return p
+end
+
 -- ON THE SHELF since 0.1.918 (Core.lua, `ns.FEATURES.arena`; since 0.1.927
 -- a machine can have it on for itself: `/men feature arena on`). While it is
 -- off nothing below runs: no `db` (so no pill on the bestiary, which asks
 -- for it, and `AR:Open` and `AR.Sound` do nothing), no command, no ear on
--- kills and talks (so no card is ever found), no window. The deck in the
+-- kills and talks (so no card is ever found), no window, no pip on the
+-- map. The deck in the
 -- saved file is left as it is.
 function AR:OnInit(db)
     if not (ns.Feature and ns.Feature("arena")) then return end
@@ -3050,7 +3152,14 @@ function AR:OnInit(db)
                 pcall(AR.FeatLook, "an achievement earned", plain(a1) and a1 or nil)
                 return
             end
-            if e == "PLAYER_ENTERING_WORLD" then pcall(AR.FeatLook, "entering the world") end
+            if e == "PLAYER_ENTERING_WORLD" then
+                pcall(AR.FeatLook, "entering the world")
+                -- (the pip on the map: made once, placed now and again when
+                -- the bars have settled)
+                pcall(AR.BuildPip)
+                pcall(AR.PipPlace)
+                if C_Timer and C_Timer.After then pcall(C_Timer.After, 2, function() pcall(AR.PipPlace) end) end
+            end
             local was = AR.resting
             local ok, got = pcall(AR.RestLook)
             if win and win:IsShown() and S.state == "ready" and ((ok and got > 0) or was ~= AR.resting) then AR:Refresh() end

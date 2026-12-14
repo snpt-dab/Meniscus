@@ -854,6 +854,46 @@ o2 = fresh('ns.Feature = nil')
 check('14f an addon with no flags at all: off', o2.eval('AR.db') is None and o2.eval('ns.commands.arena') is None and o2.eval('KILL') is None)
 o3 = fresh()
 check('14g on: settings, the command, the ears', o3.eval('AR.db') is not None and o3.eval('type(ns.commands.arena)') == 'function' and o3.eval('type(KILL)') == 'function' and o3.eval('type(TALK)') == 'function')
+
+# 19. The pip on the map: this machine's way in (0.1.955).
+WORLD = 'AR.Ears.scripts.OnEvent(AR.Ears, "PLAYER_ENTERING_WORLD")'
+DOME = 'MinimalUI_MinimapDome = widget("Frame"); MinimalUI_MinimapDome.w = 144; RIM = { 60, 25 }; ns.modules = { Minimap = { RimOffset = function(size) ASKED = size; return RIM[1], RIM[2] end } }'
+o.execute('made = AR.BuildPip()')
+check('19a switched off: no ear to make a pip, and asked for by hand none is made', o.eval('AR.Ears') is None and o.eval('made') is None and o.eval('AR.pip') is None and o.eval('MeniscusArenaPip') is None)
+pp = fresh(DOME)
+check('19b on, before the world is entered: no pip yet', pp.eval('AR.pip') is None and pp.eval('MeniscusArenaPip') is None)
+pp.execute(WORLD + '; P = AR.pip; n1 = #TIMERS')
+K = 1 + (24 + 4) / 65.0
+check('19c entering the world makes it: a disc 24 across with the sword in it, a child of the map\'s dome',
+      pp.eval('P ~= nil and P == MeniscusArenaPip') and pp.eval('P.kind') == 'Button' and pp.eval('P.w') == 24 and pp.eval('P.h') == 24 and pp.eval('P.home == MinimalUI_MinimapDome')
+      and pp.eval('P.icon.file').endswith('micro_wpn_sword.tga') and pp.eval('P.icon.w') == 15 and pp.eval('P.ring.file').endswith('circle.tga') and pp.eval('P.shown'), (pp.eval('P.w'), pp.eval('P.icon.file')))
+check('19d it stands outside the rim beside the right lowest place: the eye\'s mirror, a disc and its gap further from the middle',
+      pp.eval('ASKED') == 24 and pp.eval('P.point[1]') == 'CENTER' and pp.eval('P.point[2] == MinimalUI_MinimapDome') and pp.eval('P.point[3]') == 'CENTER'
+      and abs(pp.eval('P.point[4]') - 60 * K) < 0.001 and abs(pp.eval('P.point[5]') - 25 * K) < 0.001 and pp.eval('P.point[4]') > 60
+      and abs(pp.eval('math.sqrt(P.point[4] ^ 2 + P.point[5] ^ 2)') - (65 + 24 + 4)) < 0.001, (pp.eval('P.point[4]'), pp.eval('P.point[5]')))
+pp.execute('RIM = { 63, 16 }; for i = 1, n1 do TIMERS[i]() end; x2, y2 = P.point[4], P.point[5]; ' + WORLD + '; same = AR.pip == P')
+check('19e it is placed again a little later, when the bars have settled, and entering the world again makes no second one',
+      pp.eval('n1') >= 1 and abs(pp.eval('x2') - 63 * K) < 0.001 and abs(pp.eval('y2') - 16 * K) < 0.001 and pp.eval('same'), (pp.eval('n1'), pp.eval('x2'), pp.eval('y2')))
+pp.execute('GameTooltip.lines = nil; P.scripts.OnEnter(P); ring1 = P.ring.vcolor[1]; tip = (GameTooltip.text or "") .. " / " .. table.concat(GameTooltip.lines or {}, " / "); over1 = P.over; P.scripts.OnLeave(P); ring2 = P.ring.vcolor[1]')
+check('19f under the mouse its ring is gold and it says what it is; left, the ring is the hairline again', 'The Arena' in pp.eval('tip') and 'open' in pp.eval('tip') and pp.eval('over1') is True and pp.eval('P.over') is False
+      and abs(pp.eval('ring1') - 0.95) < 0.001 and pp.eval('ring2') == pp.eval('ns.Theme.border[1]') and pp.eval('ring1') != pp.eval('ring2'), pp.eval('tip'))
+pp.execute('P.scripts.OnClick(P); open1 = MeniscusArena ~= nil and MeniscusArena.shown; P.scripts.OnClick(P); open2 = MeniscusArena.shown; P.scripts.OnClick(P); open3 = MeniscusArena.shown')
+check('19g a click opens the window, another closes it, a third opens it again', pp.eval('open1') is True and pp.eval('open2') is False and pp.eval('open3') is True, (pp.eval('open1'), pp.eval('open2'), pp.eval('open3')))
+pn = fresh()
+pn.execute(WORLD + '; P = AR.pip')
+check('19h no dome: the pip stands low in the middle of the screen, on the screen itself', pn.eval('P ~= nil') and pn.eval('P.home == UIParent') and pn.eval('P.point[1]') == 'BOTTOM' and pn.eval('P.point[2] == UIParent') and pn.eval('P.point[4]') == 180 and pn.eval('P.point[5]') == 150)
+pn.execute(DOME + '; AR.PipPlace()')
+check('19i a dome that comes later takes it, at its place', pn.eval('P.home == MinimalUI_MinimapDome') and pn.eval('P.point[2] == MinimalUI_MinimapDome') and abs(pn.eval('P.point[4]') - 60 * K) < 0.001)
+for tag, broken in (('raises', 'function() error("no rim") end'), ('answers nothing', 'function() end'), ('answers words', 'function() return "a", "b" end')):
+    pb = fresh(DOME + '; ns.modules.Minimap.RimOffset = ' + broken)
+    pb.execute(WORLD + '; P = AR.pip')
+    R45 = 144 / 2 * 0.7071
+    check('19j a rim that %s: the pip is still made, from the dome\'s width at 45 degrees' % tag, pb.eval('P ~= nil') and abs(pb.eval('P.point[4]') - R45 * (1 + 28 / (R45 * 2 ** 0.5))) < 0.01 and abs(pb.eval('P.point[4]') - pb.eval('P.point[5]')) < 0.001, pb.eval('P and P.point[4]'))
+pm = fresh('MinimalUI_MinimapDome = widget("Frame"); MinimalUI_MinimapDome.w = 144')
+pm.execute(WORLD + '; P = AR.pip')
+check('19k a dome with no minimap module to ask: the same, nothing raised', pm.eval('P ~= nil') and abs(pm.eval('P.point[4]') - pm.eval('P.point[5]')) < 0.001 and pm.eval('P.point[4]') > 50)
+check('19l the seat: nothing from a rim that is no numbers or has no size', pp.eval('AR.PipSeat("x", 1)') is None and pp.eval('AR.PipSeat(1, nil)') is None and pp.eval('AR.PipSeat(0, 0)') is None
+      and abs(pp.eval('nth(1, AR.PipSeat(65, 0))') - 93) < 0.001 and pp.eval('nth(2, AR.PipSeat(65, 0))') == 0 and abs(pp.eval('nth(1, AR.PipSeat(30, 40, 10))') - 30 * (1 + 14 / 50.0)) < 0.001)
 check('14h the pill on the bestiary and the narrower search box ask for the module\'s settings', 'if here == "bestiary" and AR and AR.db and AR.Open then' in best and 'local narrow = tabs and ns.Arena and ns.Arena.db and ns.Arena.Open' in best)
 
 # the guide's card and the patch notes

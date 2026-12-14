@@ -225,6 +225,23 @@ right half is empty?"): "Narrow it".
   already the rule for what a level adds to a card (0.12); three checks of card
   numbers failed. Renamed; a check now holds both. Search a name before taking it.
   Checks L11, L21, L21b, 11a4, 11a5; 9 put-backs, 9 caught.
+- SEEN IN GAME 2026-12-14 (screenshot, whole screen, the build after 0.1.954): the
+  window a fifth larger, no room right of the boss, the same margin left and right.
+  It reaches down over the top of the bars; the player said nothing against the size.
+  The sorting menu was not open on the picture: still not looked at.
+- ASKED same message: "let's add a minimap pip for now so i can get into this easier
+  please, again, gated to only my machine". Done in 0.1.956 (Arena.lua "THE PIP ON THE
+  MAP": `AR.PipSeat`, `AR.PipPlace`, `AR.BuildPip`, `AR.pip`, frame `MeniscusArenaPip`).
+  A disc 24 across with the sword (`micro_wpn_sword.tga`, picked on a rendered sheet of
+  six emblems), a click opens and closes the window. GATED: only `AR:OnInit`'s ear
+  makes it, on entering the world, and `AR.BuildPip` makes nothing without `AR.db`.
+  WHERE, read in Minimap.lua and Extras.lua (the other thread's, not touched): the
+  rim's two lowest places are taken on both sides, a third lies under the cast bar,
+  the queue's eye stands outside the rim on the left; the pip is the eye's mirror,
+  outside the rim beside the right lowest place (asks `Minimap.RimOffset`, and without
+  it takes 45 degrees of the dome's width). No dome: low in the middle of the screen.
+  "For now": the player's words; where it lives for good is not decided.
+  Checks 19a to 19l; 15 put-backs, 15 caught. NOT SEEN in game.
 - Noticed on that picture, changed since (see the line above): the
   boss's card reads "#219" (the creature's number in the book) while the line under it
   reads "Boss 1 of 269" (its rung): two numbers for one boss. The boss shown is the one
