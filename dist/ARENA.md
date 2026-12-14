@@ -188,6 +188,17 @@ right half is empty?"): "Narrow it".
   `f.num` is gone from `AR.Pool` with its only reader. The line under the card
   ("Boss 1 of 269") is the one number a boss has. Check 16al2; the old code fails it.
   NOT SEEN in game yet.
+- DECIDED 2026-12-14: "let's remove all the 'test battle results' data and text in the
+  panel". Done in 0.1.952. Gone from the window: "N in 100 / trial fights won / N xp
+  for a win" right of the boss (`win.odds`, `win.oddsNote`), "Your party beats X in N of
+  100 trial fights" in the line under the sides, and "falls N in 100" under each card
+  of the party. KEPT, and told to the player: the trial fights are still fought unseen
+  (`AR.Forecast`), because what a win is worth is counted from them (`AR.XpFor`), and
+  the line still says "A win is worth N xp to each card left standing." OPEN: whether
+  that sentence goes too, and whether xp should be counted from something the player
+  can see once the trial fights are not shown. The room right of the boss is empty
+  now; the layout is not changed. Checks 10c, L10 (no text of any widget says "trial",
+  "in 100" or "of 100"), L22, 11a2; 5 put-backs, 5 caught. NOT SEEN in game yet.
 - Noticed on that picture, changed since (see the line above): the
   boss's card reads "#219" (the creature's number in the book) while the line under it
   reads "Boss 1 of 269" (its rung): two numbers for one boss. The boss shown is the one

@@ -60,8 +60,17 @@ local WM = { __index = function(t, k)
   if m then return m end
   if type(k) == "string" and k:match("^%u") then return NOOP end
 end }
+EVERY = {}
+-- (every widget ever made, so a check can ask whether ANY text says a thing)
+function saidAnywhere(pat)
+  for _, w in ipairs(EVERY) do
+    if type(w.text) == "string" and w.text:find(pat) then return w.text end
+  end
+  return false
+end
 function widget(kind, name, parent)
   local w = setmetatable({ kind = kind, shown = true, scripts = {}, alpha = 1, enabled = true, parent = parent }, WM)
+  EVERY[#EVERY + 1] = w
   if name then _G[name] = w end
   return w
 end
@@ -547,7 +556,7 @@ if ev('MinimalUIDB.arenafail'): print('the window: ' + str(ev('MinimalUIDB.arena
 check('10a opened: the starter cards are given, said, seated and on the table; the boss in the fourth place', ev('win.shown') and ev('S.state') == 'ready' and ev('#a.deck') == 3 and ev('#S.party') == 3
       and all(ev('C[%d].shown' % i) and ev('C[%d].f ~= nil' % i) for i in (1, 2, 3, 4)) and ev('C[4].f.boss') and ev('C[4].badge.text') == 'BOSS' and ev('C[1].badge.text') == 'Lv 1' and any('first 3 cards' in p for p in [ev('PRINTS[%d]' % i) for i in range(1, ev('#PRINTS') + 1)]))
 check('10b the first boss is the bottom of the ladder; its place is said', ev('S.rung') == 1 and ev('C[4].under.text') == 'Boss 1 of 13' and ev('C[4].f.id == AR.ladder[1].id') and ev('C[4].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
-check('10c what to expect is said, and each card\'s risk under it', '100 trial fights' in ev('win.line.text') and 'xp' in ev('win.line.text') and all('falls ' in ev('C[%d].under.text' % i) and 'Level 1' in ev('C[%d].under.text' % i) for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'))
+check('10c with a party up the line says what a win is worth and nothing of trial fights; under each card its level and xp, no risk', ev('win.line.text') == 'A win is worth %d xp to each card left standing.' % ev('AR.XpFor(S.cast.win)') and all(ev('C[%d].under.text' % i) == 'Level 1 \u00b7 0/%d' % ev('AR.Need(1)') for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'), (ev('win.line.text'), ev('C[1].under.text')))
 check('10d the deck as a list: three rows, each ticked and ringed, the level and the numbers apart', all(ev('TL[%d].shown' % i) and ev('TL[%d].tick.shown' % i) is True and ev('TL[%d].edge.c[4]' % i) > 0.5 for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == ev('AR.Layout.listRows') and ev('AR.Layout.listRows') == 31 and ev('TL[1].tick.file').endswith('micro_check.tga') and ev('win.deckThumb.shown') is False)
 check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('RW[1].when.shown') and ev('win.weaker.shown') and ev('win.stronger.shown') and 'Click a card' in ev('win.rulesHint.text'))
 # 10e2. Two sides (0.1.915: "side by side, with my party being on the left,
@@ -587,9 +596,8 @@ check('L8 the boss stands inside the boss side, with Weaker and Stronger under i
       (ev('Y(win.weaker)'), ev('Y(BS) + BS.h'), ev('X(win.weaker)'), ev('X(win.stronger)')))
 check('L9 VS stands in the middle of the room between the sides, level with the middle of the boss',
       ev('win.vs.text') == 'VS' and ev('win.vs.shown') and ev('win.vs.point[1]') == 'CENTER' and ev('near(X(win.vs), (X(PS) + PS.w + X(BS)) / 2)') and ev('near(Y(win.vs), Y(C[4]) + HT(C[4]) / 2)'), (ev('X(win.vs)'), ev('Y(win.vs)')))
-check('L10 what to expect stands in the room right of the boss: the chance in a hundred, and what a win is worth',
-      ev('win.odds.shown and win.oddsNote.shown') and ev('win.odds.text') == '%d in 100' % ev('math.floor(S.cast.win * 100 + 0.5)') and ('%d xp' % ev('AR.XpFor(S.cast.win)')) in ev('win.oddsNote.text')
-      and ev('near(X(win.odds), (X(BS) + BS.w + win.w - X(win.deckSide)) / 2)') and ev('X(win.odds) + 60 <= win.w - X(win.deckSide)') and ev('X(win.odds) >= X(BS) + BS.w + 40') and ev('win.oddsNote.point[2] == win.odds'), (ev('win.odds.text'), ev('X(win.odds)')))
+check('L10 nothing of the trial fights is shown: no chance beside the boss, and no text of the window says "trial", "in 100" or "of 100"',
+      ev('win.odds == nil and win.oddsNote == nil') and ev('#S.party') == 3 and ev('S.cast ~= nil') and not ev('saidAnywhere("[Tt]rial")') and not ev('saidAnywhere("in 100")') and not ev('saidAnywhere("of 100")'), (ev('saidAnywhere("[Tt]rial")'), ev('saidAnywhere("in 100")'), ev('saidAnywhere("of 100")')))
 ex('DS = win.deckSide')
 check('L11 the window holds it all, with the same margin left and right: three sides and the gaps between them', ev('win.w') == ev('LY.w') and ev('win.h') == ev('LY.h') and ev('win.w <= 1140 and win.h <= 900') and ev('X(DS) >= 12')
       and ev('math.abs((win.w - (LY.rightX + LY.rightW)) - X(DS)) < 1') and ev('X(BS) + BS.w <= LY.rightX + LY.rightW') and ev('X(BS) >= LY.rightX')
@@ -674,7 +682,7 @@ check('10v against the top of the ladder the forecast is hopeless, and Skip show
 check('10w the fallen are spent: unseated, counted, dim and marked in their own places, and the deck says how stamina comes back', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('AR.Pips(S.cards[%d])' % i) == 0 and ev('S.cards[%d].dead' % i) is None for i in (1, 2, 3)) and ev('#a.deck') == 4 and ev('TL[4].card == extra') and ev('TL[2].tick.shown') is False and ev('TL[2].alpha') < 1 and not any(ev('TL[2].pips[%d].on' % n) for n in (1, 2, 3)) and ev('TL[4].alpha') == 1 and ev('TL[4].tick.shown') is False and 'rest to recover' in ev('win.deckLabel.text'), ev('win.deckLabel.text'))
 ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2])')
 check('10x and can\'t be seated until it has rested, which is said; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'is spent' in ev('win.line.text') and 'rest' in ev('win.line.text') and ev('C[4].shown'), ev('win.line.text'))
-check('L22 nobody seated: the heading says so, the empty seats stand in the party side with nothing written beside them, VS stays, nothing is foretold', ev('win.partySide.note.text') == '0 of 3' and all(ev('AR.Seats[%d].shown' % i) and ev('C[%d].under.text' % i) == '' for i in (1, 2, 3)) and ev('win.vs.shown') and not ev('win.odds.shown') and not ev('win.oddsNote.shown'), ev('win.partySide.note.text'))
+check('L22 nobody seated: the heading says so, the empty seats stand in the party side with nothing written beside them, VS stays, nothing is foretold', ev('win.partySide.note.text') == '0 of 3' and all(ev('AR.Seats[%d].shown' % i) and ev('C[%d].under.text' % i) == '' for i in (1, 2, 3)) and ev('win.vs.shown') and ev('win.odds == nil') and not ev('saidAnywhere("in 100")'), ev('win.partySide.note.text'))
 ex('f0 = a.fights; win.go.onClick()')
 check('10y Fight with an empty party does nothing', ev('S.state') == 'ready' and ev('a.fights == f0'))
 # a player's card on the table; closing mid-fight
@@ -728,7 +736,7 @@ check('10aj the command again closes it', not ev('win.shown'))
 r2 = fresh('MinimalUIDB.bestiary = { [30] = MinimalUIDB.bestiary[30] }')
 r2.execute('ns.commands.arena()')
 check('11a nobody to fight: said, no cards, no Fight', r2.eval('MeniscusArena.shown') and r2.eval('MeniscusArena.empty.shown') and not r2.eval('AR.Cards[1].shown') and not r2.eval('AR.Cards[4].shown') and not r2.eval('MeniscusArena.go.shown') and r2.eval('#AR.Bank().deck') == 0)
-check('11a2 ... no VS, nothing foretold, nothing said of seats, and the words stand where the boss would', not r2.eval('MeniscusArena.vs.shown') and not r2.eval('MeniscusArena.odds.shown') and r2.eval('MeniscusArena.partySide.note.text') == ''
+check('11a2 ... no VS, nothing foretold, nothing said of seats, and the words stand where the boss would', not r2.eval('MeniscusArena.vs.shown') and r2.eval('MeniscusArena.odds == nil') and r2.eval('MeniscusArena.partySide.note.text') == ''
       and r2.eval('MeniscusArena.empty.point[1]') == 'CENTER' and r2.eval('MeniscusArena.empty.point[4]') == r2.eval('AR.Layout.rightX + AR.Layout.rightW / 2'),
       (r2.eval('MeniscusArena.vs.shown'), r2.eval('MeniscusArena.partySide.note.text')))
 r2b = fresh('function UIParent:GetHeight() return 768 end')

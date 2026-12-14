@@ -1643,8 +1643,9 @@ local UNDER_H, LINE_H, FOOT_H = 18, 22, 50
 -- side of its own, the leftmost, as high as the party's: its heading and
 -- the sorting on top, then as many rows as the height holds. The party is
 -- the middle side; the boss stands in the right one with the same room on
--- either hand (VS in the left of it, what to expect in the right), and the
--- rules of a card are alone under the boss, centred on it.
+-- either hand (VS in the left of it; the right had what to expect until the
+-- player had it taken out, see AR:Refresh), and the rules of a card are
+-- alone under the boss, centred on it.
 local DECK_W, RH, RGAP = 330, 20, 1
 -- THE PARTY'S SIDE IS AS WIDE AS ITS CARDS (0.1.943). The player, shown its
 -- right half empty on 0.1.939: "Narrow it". READ then, not guessed: that
@@ -1750,10 +1751,6 @@ function AR.RuleLines(f)
         lines[#lines + 1] = hex(GOLD) .. ab.word .. "|r  " .. (r.w == "always" and ab.short or ("when " .. AR.WHEN[r.w][2]))
     end
     return lines
-end
-local function risk(p)
-    local col = p < 0.10 and GREEN or (p < 0.35 and GOLD or RED)
-    return hex(col) .. "falls " .. floor(p * 100 + 0.5) .. " in 100|r"
 end
 -- Stamina as pips: `n` of them lit, the rest dim; nothing shown for nil (a
 -- boss). (`p.on` is for the test: a texture does not say its colour.)
@@ -1990,7 +1987,7 @@ local function makeCard(i)
     c.pips = makePips(over, 9, 12, "TOPLEFT", 6, -6)
     -- its suit, on the picture's other corner
     c.suit = makeSuit(over, 18, "TOPRIGHT", -5, -5, true, true)
-    -- under the card: its level and xp and its risk; in a fight, its fate
+    -- under the card: its level and xp; in a fight, its fate
     -- (a text of `win.words`, the frame over the sides: one of the window
     -- itself is drawn under a side's ground and never seen)
     c.under = text(win.words, i > AR.PARTY and 10 or 9, true, T.textDim)
@@ -2389,7 +2386,6 @@ local function underWords(i)
     local card, f = S.cards[i], S.party[i]
     local lv = f.clv or 1
     local words = lv >= AR.CapOf(card) and ("Level " .. lv) or ("Level " .. lv .. " · " .. (card.xp or 0) .. "/" .. AR.Need(lv))
-    if S.cast then words = words .. " · " .. risk(S.cast.fall[i] or 0) end
     return words
 end
 
@@ -2436,18 +2432,17 @@ function AR:Refresh()
             win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are spent. Their stamina comes back while you rest at an inn or in a city."
                 or "Put up to three cards from your deck in the party. A fight costs each a pip of stamina; a card that falls is spent until you have rested.")
         else
-            win.line:SetText(string.format("Your party beats %s in %d of 100 trial fights. A win is worth %d xp to each card left standing.",
-                S.boss.name, floor(S.cast.win * 100 + 0.5), AR.XpFor(S.cast.win)))
+            -- NOTHING OF THE TRIAL FIGHTS IS SHOWN (0.1.952). The player:
+            -- "let's remove all the 'test battle results' data and text in
+            -- the panel". Gone: this line's "beats it in N of 100 trial
+            -- fights", the "N in 100 / trial fights won" right of the boss,
+            -- and "falls N in 100" under each card. The trial fights are
+            -- still fought (AR.Forecast): what a win is worth is counted
+            -- from them, and that is the one thing still said.
+            win.line:SetText(string.format("A win is worth %d xp to each card left standing.", AR.XpFor(S.cast.win)))
         end
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
         win.partySide.note:SetText(S.boss and (#S.party .. " of " .. AR.PARTY) or "")
-        local odds = S.boss ~= nil and #S.party > 0 and S.cast ~= nil
-        win.odds:SetShown(odds)
-        win.oddsNote:SetShown(odds)
-        if odds then
-            win.odds:SetText(floor(S.cast.win * 100 + 0.5) .. " in 100")
-            win.oddsNote:SetText("trial fights won\n" .. AR.XpFor(S.cast.win) .. " xp for a win")
-        end
     end
     win.empty:SetShown(ready and not S.boss)
     win.vs:SetShown(S.boss ~= nil)
@@ -2853,17 +2848,10 @@ local function build()
     win.deckSide = side(DECK_X, DECK_PW, PANEL_H, "YOUR DECK")
     win.partySide = side(PARTY_X, PARTY_W, PANEL_H, "YOUR PARTY")
     win.bossSide = side(BOSS_X, BOSS_W, BOSS_H, "THE BOSS")
-    -- (VS in the room left of the boss, level with its card's middle; what
-    -- to expect in the room right of it)
+    -- (VS in the room left of the boss, level with its card's middle)
     win.vs = text(win, 22, true, GOLD)
     win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + HEAD + BH / 2))
     win.vs:SetText("VS")
-    win.odds = text(win, 16, true)
-    win.odds:SetPoint("CENTER", win, "TOPLEFT", (BOSS_X + BOSS_W + W - SIDE) / 2, -(TOP + HEAD + BH / 2 - 10))
-    win.oddsNote = text(win, 10, false, T.textDim)
-    win.oddsNote:SetPoint("TOP", win.odds, "BOTTOM", 0, -6)
-    win.oddsNote:SetJustifyH("CENTER")
-    win.oddsNote:SetSpacing(3)
     for i = 1, AR.PARTY do
         local seat = CreateFrame("Frame", nil, win)
         local sx, sy = cardAt(i)
