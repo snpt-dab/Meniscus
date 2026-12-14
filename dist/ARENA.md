@@ -16,8 +16,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
-- A card's page is pinned under the deck's list from the right-click menu; the tooltip is short
-  (0.1.968). UNSEEN IN GAME.
+- A card's page is a panel beside the window (0.1.969; under the deck's list in 0.1.968, which
+  was not what was meant), its stats as the character sheet's tiles. UNSEEN IN GAME as moved.
 - A tier gives growth, not size: every card earns a point a level to place on a stat, higher
   tiers more; elites and tiers trimmed (0.1.967). UNSEEN IN GAME.
 - A card's health and blows go by its CARD level, not its creature's level in the world
@@ -131,6 +131,42 @@ cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights 
 3. Should cards lean by kind (a tank's health, a caster's frailty), so the front row is a
    kind of card and not only a place?
 4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
+
+## A card's page BESIDE the window, its stats as tiles (0.1.969; `AR.PageSide`, `AR.PagePlace`, `PAGE_W`, `PAGE_STAT`, `win.page`; tag `stage/before-page-beside`)
+
+SEEN 2026-12-14 on 0.1.968, with a picture (the page under the list, the empty screen left
+of the window ringed in red): "sorry, i meant off to the side here. also, we can reuse the
+stat tiles/cards like we have for our character menu." So the section below is how it was
+for ONE version: `AR.ListRows`, `PAGE_ROWS`, `PAGE_H` and the list's giving up rows are GONE.
+
+- WHERE. `win.page` is the window's child, 300 wide and as tall as the window, 10 off its
+  LEFT edge (`TOPRIGHT` on the window's `TOPLEFT`). `AR.PageSide(left, right, wide, need)`:
+  the left, unless there is no room for it there and the right has more; asked each time
+  the page is shown and when the window is let go after a drag (`AR.PagePlace`; what it
+  can't read: the left). The window is NOT moved to make room and its clamp to the screen
+  does not count the page: on a screen with room on neither side the page hangs off it.
+- LOOK, top to bottom, every part with a place and a height of its own (nothing hangs on
+  how words wrap any more): the windows' header band (`ns:CreateBand`: the grain, the
+  hairline) with the name in the tier's colour, the dim line of what it is and the X; the
+  creature itself in a card ringed in the tier's colour (a `PlayerModel` asked as a card's
+  is, `askModel`; a player's card: the class's emblem); level, xp bar, vigor; a STATS card;
+  an ABILITIES card; a NOTES card to the foot.
+- THE TILES are the character sheet's attribute tiles copied (Character.lua's `ATTRS` is
+  that file's own local, so `PAGE_STAT` repeats its short words, colours and emblems: if
+  the sheet's change, change these): 44 by 54, 6 apart, emblem in the stat's colour, the
+  number, "Str". The points placed on a stat are gold in the tile's corner; while points
+  wait a "+" pill as wide as the tile is under each; under those a line a stat (a dot in
+  its colour, its name, what it comes to). A tile pointed at: what the stat does, and
+  what it comes to now.
+- NOT KNOWN, each unseen: how the model sits in a frame this wide (it is asked as a card's
+  is, no camera of ours); that `ns:CreateBand` reads right on a frame 300 wide; that four
+  abilities fit their card (196 high; cut at its foot if not); that a tooltip of the
+  window's own (`ns.TipAnchor`: the window's right, or its left with more room there)
+  never lies over the page.
+- Tests: 437 checks (10af2b the list whole beside a page; 16ca, 16cc, 16ce reworded; 16ck
+  the tiles, 16cl the picture, 16cm and 16cn the side, 16co a player's card); 61 bugs put
+  back with `mutside.py` in the scratchpad, each caught. `mutpage.py` is stale.
+- UNSEEN IN GAME.
 
 ## A card's page, pinned under the deck's list (0.1.968; `AR.PageOf`, `AR.PageFill`, `AR:Pin`, `AR.ListRows`, `S.pin`, `win.page`, `PAGE_ROWS`; tag `stage/before-card-page`)
 

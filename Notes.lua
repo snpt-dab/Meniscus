@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [969] = {
+        "Arena: a card's page now opens as a panel of its own beside the Arena window (on its left; on its right where the left has no room), not under your deck's list. The list keeps all its rows.",
+        "Arena: the page shows the creature itself, and its five stats as tiles like the ones on the character sheet, with what each comes to under them. Points to place go on with the plus under a tile.",
+    },
     [968] = {
         "Arena: a card now has a page of its own. Right-click a card in your deck and pick \"Open its page\", or right-click a card of your party: the page is pinned under your deck's list, with its level, vigor, five stats, what each comes to and what its abilities do. The X, or the same right-click again, puts it away.",
         "Arena: points a card has earned can be placed on its page, with the plus beside each stat.",
@@ -905,7 +909,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

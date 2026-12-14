@@ -1859,18 +1859,29 @@ local PANEL_H = HEAD + PH * AR.PARTY + GAP * (AR.PARTY - 1) + UNDER_H + PAD
 local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
 local LIST_ROWS = floor((PANEL_H - HEAD - PAD + RGAP) / (RH + RGAP))
 local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
--- A CARD'S PAGE (0.1.968). The player, of the long tooltip of a card:
--- "let's move this tooltip thing into a real panel, use the left side of
--- this panel as a right-click option to open and pin a card's full stats
--- and info panel over there, please. let's also add some styling that
--- matches our other meniscus styles". READ AS: in the deck's side (the left
--- one), under the list, which gives it PAGE_ROWS of its rows while a page
--- is pinned; opened from the right-click menu of a row ("Open its page"),
--- or by a right click on a card of the party. Everything the tooltip said
--- of a card of yours is on it, and the points a card is owed are placed
--- there with a click; the tooltip keeps a few lines.
-local PAGE_ROWS, PAGE_GAP, PAGE_PAD, STAT_H = 17, 8, 12, 18
-local PAGE_H = PAGE_ROWS * (RH + RGAP) - RGAP - PAGE_GAP
+-- A CARD'S PAGE (0.1.968, moved in 0.1.969). The player, of the long
+-- tooltip of a card: "let's move this tooltip thing into a real panel, use
+-- the left side of this panel as a right-click option to open and pin a
+-- card's full stats and info panel over there, please. let's also add some
+-- styling that matches our other meniscus styles". 0.1.968 read that as the
+-- deck's side of the window and put the page under the list. The player,
+-- with a picture and the place ringed in red: "sorry, i meant off to the
+-- side here. also, we can reuse the stat tiles/cards like we have for our
+-- character menu." So the page is a panel of its own BESIDE the window, on
+-- its left (on its right where the left has no room: AR.PageSide), as tall
+-- as the window, and the five stats are tiles as on the character sheet.
+-- Opened from the right-click menu of a row ("Open its page"), or by a
+-- right click on a card of the party. The deck's list keeps all its rows.
+local PAGE_W, PAGE_GAP, PAGE_PAD = 300, 10, 14
+-- (the five stats as the character sheet shows its own: Character.lua's
+-- ATTRS, which is that file's own; the same short words, colours, emblems)
+local PAGE_STAT = {
+    str = { "Str", { 0.92, 0.48, 0.38 }, "micro_stat_str.tga" },
+    agi = { "Agi", { 0.58, 0.85, 0.42 }, "micro_stat_agi.tga" },
+    sta = { "Sta", { 0.95, 0.72, 0.32 }, "micro_stat_sta.tga" },
+    int = { "Int", { 0.42, 0.66, 1.00 }, "micro_stat_int.tga" },
+    spi = { "Spi", { 0.76, 0.62, 0.96 }, "micro_stat_spi.tga" },
+}
 local PARTY_X = DECK_X + DECK_PW + 16
 local RIGHT_X = PARTY_X + PARTY_W + 16
 local ROOM = 140
@@ -1922,7 +1933,7 @@ function AR.Fit(screenH, h, screenW, w)
     return max(0.5, k)
 end
 AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, rulesW = RULES_W, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
-    lowY = LOW_Y, deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, listH = LIST_H, pageRows = PAGE_ROWS, pageH = PAGE_H, rulesX = RULES_X, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt }
+    lowY = LOW_Y, deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, rulesX = RULES_X, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
 local FOLK = { 0.56, 0.72, 0.92 }
@@ -2302,7 +2313,7 @@ function AR.CardTip(c)
         GameTooltip:AddLine(tier.word, tc[1], tc[2], tc[3])
         if str(card.z) then GameTooltip:AddLine("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD[1], GOLD[2], GOLD[3], true) end
         -- (A CARD OF YOURS SAYS LITTLE HERE SINCE 0.1.968: its page has the
-        -- rest, see PAGE_ROWS. Kept: what you pick a party by.)
+        -- rest, see PAGE_W. Kept: what you pick a party by.)
         suitLines()
         local lv = f.clv or 1
         GameTooltip:AddDoubleLine("Card level", tostring(lv), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
@@ -2712,13 +2723,12 @@ function AR:Refresh()
     -- the deck: a list, the wheel moves it
     local list = AR.DeckList(a, AR.db and AR.db.deckSort or "found", AR.scale or 1)
     AR.PageFill()
-    local vis = AR.ListRows()
-    S.top = max(0, min(max(0, #list - vis), floor(S.top or 0)))
+    S.top = max(0, min(max(0, #list - LIST_ROWS), floor(S.top or 0)))
     local seated = {}
     for _, u in ipairs(a.party) do seated[u] = true end
     local short = 0
     for n, b in ipairs(tiles) do
-        local card = n <= vis and list[S.top + n] or nil
+        local card = list[S.top + n]
         b.card = card
         b:SetShown(card ~= nil)
         if card then
@@ -2749,7 +2759,7 @@ function AR:Refresh()
             b.f, b.dup, b.dupOf, b.seated = nil, nil, nil, nil
         end
     end
-    local th, ty = AR.DeckThumb(#list, S.top, vis, vis * (RH + RGAP) - RGAP)
+    local th, ty = AR.DeckThumb(#list, S.top, LIST_ROWS, LIST_H)
     win.deckThumb:SetShown(th ~= nil)
     if th then
         win.deckThumb:SetHeight(th)
@@ -2810,9 +2820,32 @@ function AR:Toggle(card)
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
 end
--- How many rows of the deck's list show: all of them, or what a pinned
--- page leaves.
-function AR.ListRows() return S.pin and (LIST_ROWS - PAGE_ROWS) or LIST_ROWS end
+-- Which side of the window a card's page hangs on: the left, unless it has
+-- no room there (`need` wide) and the right has more. left = the window's
+-- left edge from the screen's, right = its right edge, wide = the screen,
+-- all in the window's own units; anything not known: the left.
+function AR.PageSide(left, right, wide, need)
+    if not (plain(left) and plain(right) and plain(wide) and plain(need)) then return "left" end
+    if left >= need or left >= wide - right then return "left" end
+    return "right"
+end
+-- The page put on its side (as it is shown, and when the window is let go
+-- after a drag).
+function AR.PagePlace()
+    local p = win and win.page
+    if not p then return end
+    local side = "left"
+    local ok, l, r, sw = pcall(function()
+        local k = UIParent:GetEffectiveScale() / win:GetEffectiveScale()
+        return win:GetLeft(), win:GetRight(), UIParent:GetWidth() * k
+    end)
+    if ok then side = AR.PageSide(l, r, sw, PAGE_W + PAGE_GAP) end
+    if p.side == side then return end
+    p.side = side
+    p:ClearAllPoints()
+    if side == "left" then p:SetPoint("TOPRIGHT", win, "TOPLEFT", -PAGE_GAP, 0)
+    else p:SetPoint("TOPLEFT", win, "TOPRIGHT", PAGE_GAP, 0) end
+end
 -- Everything a card's page says, as plain values (the test reads these):
 -- name, q, tier, kind (one dim line: tier, kind, rank, suit), level, xp,
 -- share (of the xp to the next level), pips, notes ({ words, colour }),
@@ -2862,9 +2895,12 @@ function AR.PageFill()
     p.card, p.o = o and card or nil, o
     if not o then
         S.pin = nil
+        p.who = nil
+        if p.model then p.model.wants = nil end
         p:Hide()
         return
     end
+    local f = o.f
     local tc = AR.TierColor(o.q)
     p.name:SetText(o.name)
     p.name:SetTextColor(tc[1], tc[2], tc[3])
@@ -2875,16 +2911,46 @@ function AR.PageFill()
     p.xpFill:SetWidth(max(0.5, p.xpW * o.share))
     p.xpFill:SetShown(o.share > 0)
     setPips(p.pips, o.pips)
-    local notes = {}
-    for i, n in ipairs(o.notes) do notes[i] = hex(n[2]) .. n[1] .. "|r" end
-    p.notes:SetText(table.concat(notes, "\n"))
+    -- (its picture: the creature itself, as on its card; a player's card
+    -- has the class's emblem. Asked for again only when the card changes.)
+    local who = (f.pc and "p" or "c") .. tostring(f.pc and f.cls or f.id)
+    if p.who ~= who then
+        p.who = who
+        p.emblem:Hide()
+        if p.model then
+            p.model.wants, p.model.down = f.id, false
+            if f.pc then
+                p.model:Hide()
+            else
+                p.model:Show()
+                pcall(p.model.ClearModel, p.model)
+                askModel(p.model, f.id, 1)
+            end
+        end
+        if f.pc and ns.ClassEmblem then
+            local ok, file, r, g, b = pcall(ns.ClassEmblem, f.cls)
+            if ok and file then
+                p.emblem:SetTexture(file)
+                p.emblem:SetVertexColor(r or 1, g or 1, b or 1, 0.9)
+                p.emblem:Show()
+            end
+        end
+    end
     p.owed:SetText(o.owed > 0 and (o.owed .. " to place") or "")
     local can = o.owed > 0 and S.state == "ready"
     for i, r in ipairs(p.rows) do
         local l = o.stats[i]
         r:SetShown(l ~= nil)
+        r.line:SetShown(l ~= nil)
         if l then
-            r.key = l[1]
+            local st = PAGE_STAT[l[1]]
+            r.key, r.comes = l[1], l[5]
+            r.short:SetText(st and st[1] or l[2])
+            if st then
+                r.glyph:SetTexture(MEDIA .. st[3])
+                r.glyph:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
+                r.dot:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
+            end
             r.word:SetText(l[2])
             r.num:SetText(tostring(l[3]))
             r.plus:SetText(l[4] > 0 and ("+" .. l[4]) or "")
@@ -2895,6 +2961,10 @@ function AR.PageFill()
     local ab = {}
     for i, x in ipairs(o.abil) do ab[i] = hex(GOLD) .. x[1] .. "|r  " .. x[2] end
     p.abil:SetText(#ab > 0 and table.concat(ab, "\n\n") or "No abilities. It just strikes.")
+    local notes = {}
+    for i, n in ipairs(o.notes) do notes[i] = hex(n[2]) .. n[1] .. "|r" end
+    p.notes:SetText(table.concat(notes, "\n"))
+    AR.PagePlace()
     p:Show()
 end
 -- A card's page pinned, or let go: the same card again, or none.
@@ -3209,7 +3279,10 @@ local function build()
     win:SetMovable(true)
     win:RegisterForDrag("LeftButton")
     win:SetScript("OnDragStart", win.StartMoving)
-    win:SetScript("OnDragStop", win.StopMovingOrSizing)
+    win:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        AR.PagePlace() -- (the page changes sides where its own has no room left)
+    end)
     win:SetPoint("CENTER", 0, 20)
     win:Hide()
     table.insert(UISpecialFrames, "MeniscusArena")
@@ -3284,31 +3357,47 @@ local function build()
     win.deck:EnableMouseWheel(true)
     win.deck:SetScript("OnMouseWheel", function(_, delta) AR:Scroll(delta) end)
     for i = 1, LIST_ROWS do tiles[i] = makeTile(i) end
-    -- THE CARD'S PAGE: a card of its own under the list, in the look of
-    -- the addon's windows (a rounded card ringed in the tier's colour, dim
-    -- capital labels, hairlines, pills). Each part hangs on the one above
-    -- it, so wrapped words push the rest down.
+    -- THE CARD'S PAGE: a panel of its own beside the window, in the look
+    -- of the addon's windows: the header's band with the name on it, then
+    -- cards (the picture ringed in the tier's colour, the stats as the
+    -- character sheet's tiles, abilities, notes). Every part has a place
+    -- and a height of its own: nothing hangs on how words wrap.
     do
-        local IW = DECK_W - PAGE_PAD * 2
+        local IW = PAGE_W - PAGE_PAD * 2
+        local BAND_H, ART_H, STATS_H, ABIL_H = 58, 176, 196, 196
+        local TW, TH, TG, LH = 44, 54, 6, 16
         local p = CreateFrame("Frame", nil, win)
-        p:SetSize(DECK_W, PAGE_H)
-        p:SetPoint("BOTTOMLEFT", win.deck, "BOTTOMLEFT", 0, 0)
-        p:SetFrameLevel(win:GetFrameLevel() + 4)
+        p:SetSize(PAGE_W, H)
+        p:SetFrameLevel(win:GetFrameLevel() + 1)
         p:EnableMouse(true)
-        p.edge = ns.RoundedRect(p, -8, 0, 10, 0.2, 0.2, 0.22, 1)
-        ns.RoundedRect(p, -7, 1, 9, 0.075, 0.075, 0.085, 1)
-        local function hairline(parent)
-            local h = parent:CreateTexture(nil, "ARTWORK")
-            h:SetColorTexture(1, 1, 1, 0.07)
-            h:SetHeight(1)
-            h:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-            h:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
-            return h
+        ns.RoundedRect(p, -8, 0, 14, T.border[1], T.border[2], T.border[3], 1)
+        ns.RoundedRect(p, -7, 1, 13, unpack(FILL))
+        local okB, band = pcall(function() return ns:CreateBand(p) end)
+        if not (okB and band) then
+            band = CreateFrame("Frame", nil, p)
+            band:SetPoint("TOPLEFT", 1, -1)
+            band:SetPoint("TOPRIGHT", -1, -1)
+        end
+        band:SetHeight(BAND_H)
+        p.band = band
+        -- (a card inside the page, as the window's sides are drawn)
+        local function box(y, h, label)
+            local c = CreateFrame("Frame", nil, p)
+            c:SetSize(IW, h)
+            c:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -y)
+            ns.RoundedRect(c, -8, 0, 10, 0.15, 0.15, 0.17, 1)
+            ns.RoundedRect(c, -7, 1, 9, 0.042, 0.042, 0.05, 1)
+            if label then
+                c.label = text(c, 9, true, T.textDim)
+                c.label:SetPoint("TOPLEFT", c, "TOPLEFT", 10, -8)
+                c.label:SetText(label)
+            end
+            return c
         end
         -- (put away: the X, dim until pointed at)
-        local x = CreateFrame("Button", nil, p)
-        x:SetSize(20, 20)
-        x:SetPoint("TOPRIGHT", p, "TOPRIGHT", -5, -5)
+        local x = CreateFrame("Button", nil, band)
+        x:SetSize(22, 22)
+        x:SetPoint("TOPRIGHT", band, "TOPRIGHT", -8, -8)
         x.icon = x:CreateTexture(nil, "OVERLAY")
         x.icon:SetSize(10, 10)
         x.icon:SetPoint("CENTER")
@@ -3318,105 +3407,147 @@ local function build()
         x:SetScript("OnLeave", function(self) self.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1) end)
         x:SetScript("OnClick", function() if p.card then AR:Pin(p.card) end end)
         p.close = x
-        p.name = text(p, 13, true)
-        p.name:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -10)
-        p.name:SetWidth(IW - 20)
+        p.name = text(band, 15, true)
+        p.name:SetPoint("TOPLEFT", band, "TOPLEFT", PAGE_PAD + 2, -13)
+        p.name:SetWidth(IW - 30)
         p.name:SetJustifyH("LEFT")
         p.name:SetWordWrap(false)
-        p.kind = text(p, 9, false, T.textDim)
-        p.kind:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -3)
-        p.kind:SetWidth(IW)
+        p.kind = text(band, 10, false, T.textDim)
+        p.kind:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -4)
+        p.kind:SetWidth(IW - 4)
         p.kind:SetJustifyH("LEFT")
         p.kind:SetWordWrap(false)
-        -- (its level, the xp to the next as words and as a thin bar)
-        p.level = text(p, 10, true)
-        p.level:SetPoint("TOPLEFT", p.kind, "BOTTOMLEFT", 0, -9)
-        p.xp = text(p, 9, false, T.textDim)
+        -- (its picture, ringed in its tier's colour)
+        local y = BAND_H + 12
+        local art = CreateFrame("Frame", nil, p)
+        art:SetSize(IW, ART_H)
+        art:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -y)
+        p.edge = ns.RoundedRect(art, -8, 0, 10, 0.2, 0.2, 0.22, 1)
+        ns.RoundedRect(art, -7, 1.5, 9, 0.042, 0.042, 0.05, 1)
+        p.emblem = art:CreateTexture(nil, "ARTWORK")
+        p.emblem:SetSize(96, 96)
+        p.emblem:SetPoint("CENTER", 0, 0)
+        p.emblem:Hide()
+        local clip = CreateFrame("Frame", nil, art)
+        clip:SetPoint("TOPLEFT", 3, -3)
+        clip:SetPoint("BOTTOMRIGHT", -3, 3)
+        clip:SetClipsChildren(true)
+        local okM, m = pcall(CreateFrame, "PlayerModel", nil, clip)
+        if okM and m then
+            m:SetAllPoints(clip)
+            m:SetScript("OnAnimFinished", function(self) pcall(self.SetAnimation, self, 0) end)
+            p.model = m
+        end
+        p.art = art
+        -- (its level, the xp to the next as words and as a thin bar; its
+        -- vigor, as the pips of its row)
+        y = y + ART_H + 12
+        local lvl = CreateFrame("Frame", nil, p)
+        lvl:SetSize(IW, 40)
+        lvl:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -y)
+        p.level = text(lvl, 11, true)
+        p.level:SetPoint("TOPLEFT", lvl, "TOPLEFT", 2, 0)
+        p.xp = text(lvl, 9, false, T.textDim)
+        p.xp:SetPoint("TOPRIGHT", lvl, "TOPRIGHT", -2, -2)
         p.xp:SetJustifyH("RIGHT")
-        p.xpW = IW
-        p.xpTrack = p:CreateTexture(nil, "ARTWORK")
+        p.xpW = IW - 4
+        p.xpTrack = lvl:CreateTexture(nil, "ARTWORK")
         p.xpTrack:SetColorTexture(1, 1, 1, 0.08)
-        p.xpTrack:SetSize(IW, 3)
-        p.xpTrack:SetPoint("TOPLEFT", p.level, "BOTTOMLEFT", 0, -4)
-        p.xp:SetPoint("BOTTOMRIGHT", p.xpTrack, "TOPRIGHT", 0, 4)
-        p.xpFill = p:CreateTexture(nil, "OVERLAY")
+        p.xpTrack:SetSize(p.xpW, 3)
+        p.xpTrack:SetPoint("TOPLEFT", lvl, "TOPLEFT", 2, -17)
+        p.xpFill = lvl:CreateTexture(nil, "OVERLAY")
         p.xpFill:SetColorTexture(T.accent[1], T.accent[2], T.accent[3], 1)
         p.xpFill:SetHeight(3)
         p.xpFill:SetPoint("TOPLEFT", p.xpTrack, "TOPLEFT", 0, 0)
-        -- (its vigor, as the pips of its row)
-        local vig = CreateFrame("Frame", nil, p)
-        vig:SetSize(IW, 12)
-        vig:SetPoint("TOPLEFT", p.xpTrack, "BOTTOMLEFT", 0, -7)
+        local vig = CreateFrame("Frame", nil, lvl)
+        vig:SetSize(IW - 4, 12)
+        vig:SetPoint("TOPLEFT", lvl, "TOPLEFT", 2, -27)
         vig.label = text(vig, 9, false, T.textDim)
         vig.label:SetPoint("LEFT", vig, "LEFT", 0, 0)
         vig.label:SetText("Vigor")
         p.pips = makePips(vig, 6, 9, "RIGHT", -(AR.STAMINA - 1) * 9, 0)
         p.vig = vig
-        p.notes = text(p, 9, false, T.textDim)
-        p.notes:SetPoint("TOPLEFT", vig, "BOTTOMLEFT", 0, -6)
-        p.notes:SetWidth(IW)
-        p.notes:SetJustifyH("LEFT")
-        p.notes:SetWordWrap(true)
-        if p.notes.SetSpacing then p.notes:SetSpacing(2) end
-        -- (the stats: a row each, with what it comes to; a plus where a point
-        -- waits to be placed)
-        local sb = CreateFrame("Frame", nil, p)
-        sb:SetSize(IW, 22 + #AR.STATS * STAT_H)
-        sb:SetPoint("TOPLEFT", p.notes, "BOTTOMLEFT", 0, -8)
-        hairline(sb)
-        sb.label = text(sb, 9, true, T.textDim)
-        sb.label:SetPoint("TOPLEFT", sb, "TOPLEFT", 0, -7)
-        sb.label:SetText("STATS")
+        -- (the stats: a tile each, as the character sheet's; under a tile a
+        -- plus while a point waits to be placed; under those, what each
+        -- stat comes to)
+        y = y + 40 + 10
+        local sb = box(y, STATS_H, "STATS")
         p.owed = text(sb, 9, true, GOLD)
-        p.owed:SetPoint("TOPRIGHT", sb, "TOPRIGHT", 0, -7)
+        p.owed:SetPoint("TOPRIGHT", sb, "TOPRIGHT", -10, -8)
         p.sbox, p.rows = sb, {}
+        local n = #AR.STATS
+        local x0 = (IW - (n * TW + (n - 1) * TG)) / 2
+        local lineY = 26 + TH + 4 + 14 + 10
         for i in ipairs(AR.STATS) do
             local r = CreateFrame("Button", nil, sb)
-            r:SetSize(IW, STAT_H)
-            r:SetPoint("TOPLEFT", sb, "TOPLEFT", 0, -22 - (i - 1) * STAT_H)
-            r.fill = ns.RoundedRect(r, -6, -4, 5, 1, 1, 1, 0)
-            r.word = text(r, 10, false, T.textDim)
-            r.word:SetPoint("LEFT", r, "LEFT", 0, 0)
-            r.num = text(r, 10, true)
-            r.num:SetPoint("LEFT", r, "LEFT", 62, 0)
-            r.plus = text(r, 9, true, GOLD)
-            r.plus:SetPoint("LEFT", r.num, "RIGHT", 4, 0)
-            r.what = text(r, 9, false, T.textDim)
-            r.what:SetPoint("RIGHT", r, "RIGHT", -26, 0)
-            r.what:SetJustifyH("RIGHT")
-            r.add = ns.Pill(r, "+", function() if p.card and r.key then AR:Spending(p.card, "put:" .. r.key, true) end end, { h = 14, pad = 5, minW = 20, font = 10 })
-            r.add:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+            r:SetSize(TW, TH)
+            r:SetPoint("TOPLEFT", sb, "TOPLEFT", x0 + (i - 1) * (TW + TG), -26)
+            ns.RoundedRect(r, -4, 0, 7, T.border[1], T.border[2], T.border[3], 1)
+            ns.RoundedRect(r, -3, 1, 6, unpack(FILL))
+            r.glyph = r:CreateTexture(nil, "ARTWORK")
+            r.glyph:SetSize(17, 17)
+            r.glyph:SetPoint("TOP", 0, -6)
+            r.num = text(r, 13, true)
+            r.num:SetPoint("TOP", r.glyph, "BOTTOM", 0, -3)
+            r.short = text(r, 9, false, T.textDim)
+            r.short:SetPoint("BOTTOM", 0, 5)
+            -- (the points placed on it, in the tile's corner)
+            r.plus = text(r, 8, true, GOLD)
+            r.plus:SetPoint("TOPRIGHT", r, "TOPRIGHT", -3, -3)
+            r.add = ns.Pill(sb, "+", function() if p.card and r.key then AR:Spending(p.card, "put:" .. r.key, true) end end, { h = 14, pad = 5, minW = TW, font = 10 })
+            r.add:SetPoint("TOP", r, "BOTTOM", 0, -4)
             r.add:Hide()
+            -- (its line under the tiles: a dot in its colour, the stat's
+            -- name, what it comes to)
+            local line = CreateFrame("Frame", nil, sb)
+            line:SetSize(IW - 20, LH)
+            line:SetPoint("TOPLEFT", sb, "TOPLEFT", 10, -lineY - (i - 1) * LH)
+            r.dot = line:CreateTexture(nil, "ARTWORK")
+            r.dot:SetTexture("Interface/AddOns/Meniscus/Media/circle.tga")
+            r.dot:SetSize(5, 5)
+            r.dot:SetPoint("LEFT", line, "LEFT", 1, 0)
+            r.word = text(line, 10, false, T.textDim)
+            r.word:SetPoint("LEFT", line, "LEFT", 12, 0)
+            r.what = text(line, 10, false, { 0.86, 0.89, 0.94 })
+            r.what:SetPoint("RIGHT", line, "RIGHT", 0, 0)
+            r.what:SetJustifyH("RIGHT")
+            r.line = line
             r:SetScript("OnEnter", function(self)
-                self.fill(1, 1, 1, 0.04)
                 local st = self.key and AR.STAT[self.key]
                 if not st then return end
-                ns.TipAnchor(self)
-                GameTooltip:SetText(st.word, 1, 1, 1)
+                local col = PAGE_STAT[self.key] and PAGE_STAT[self.key][2] or T.text
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(st.word, col[1], col[2], col[3])
                 GameTooltip:AddLine(st.does, 0.86, 0.89, 0.94, true)
+                if self.comes then GameTooltip:AddLine("Now: " .. self.comes .. ".", 0.6, 0.6, 0.65, true) end
                 GameTooltip:Show()
             end)
-            r:SetScript("OnLeave", function(self)
-                self.fill(1, 1, 1, 0)
-                GameTooltip:Hide()
-            end)
+            r:SetScript("OnLeave", function() GameTooltip:Hide() end)
             p.rows[i] = r
         end
-        local ab = CreateFrame("Frame", nil, p)
-        ab:SetPoint("TOPLEFT", sb, "BOTTOMLEFT", 0, -6)
-        ab:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -PAGE_PAD, 8)
-        hairline(ab)
-        ab.label = text(ab, 9, true, T.textDim)
-        ab.label:SetPoint("TOPLEFT", ab, "TOPLEFT", 0, -7)
-        ab.label:SetText("ABILITIES")
+        -- (what its abilities do, in words)
+        y = y + STATS_H + 10
+        local ab = box(y, ABIL_H, "ABILITIES")
         p.abil = text(ab, 9, false, { 0.86, 0.89, 0.94 })
-        p.abil:SetPoint("TOPLEFT", ab, "TOPLEFT", 0, -22)
-        p.abil:SetPoint("BOTTOMRIGHT", ab, "BOTTOMRIGHT", 0, 0)
+        p.abil:SetPoint("TOPLEFT", ab, "TOPLEFT", 10, -26)
+        p.abil:SetPoint("BOTTOMRIGHT", ab, "BOTTOMRIGHT", -10, 8)
         p.abil:SetJustifyH("LEFT")
         if p.abil.SetJustifyV then p.abil:SetJustifyV("TOP") end
         p.abil:SetWordWrap(true)
         if p.abil.SetSpacing then p.abil:SetSpacing(2) end
         p.abox = ab
+        -- (the rest, to the page's foot: whose signature, how its suit
+        -- stands against the boss, spent, rest, what it gives when spent)
+        y = y + ABIL_H + 10
+        local nb = box(y, max(60, H - y - PAGE_PAD), "NOTES")
+        p.notes = text(nb, 9, false, T.textDim)
+        p.notes:SetPoint("TOPLEFT", nb, "TOPLEFT", 10, -26)
+        p.notes:SetPoint("BOTTOMRIGHT", nb, "BOTTOMRIGHT", -10, 8)
+        p.notes:SetJustifyH("LEFT")
+        if p.notes.SetJustifyV then p.notes:SetJustifyV("TOP") end
+        p.notes:SetWordWrap(true)
+        if p.notes.SetSpacing then p.notes:SetSpacing(2) end
+        p.nbox = nb
         p:Hide()
         win.page = p
     end
