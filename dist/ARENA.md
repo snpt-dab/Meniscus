@@ -16,6 +16,9 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- A card is five stats and any card can be spent on another for points (0.1.965): step 1
+  of four of the new game (stats; the fight of five in two rows; schools and ability
+  cards; a run of rooms with mana). Steps 2 to 4 are drafts further down. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
@@ -122,6 +125,59 @@ cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights 
 3. Should cards lean by kind (a tank's health, a caster's frailty), so the front row is a
    kind of card and not only a place?
 4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
+
+## Stats, step 1: BUILT (0.1.965; `AR.STATS`, `AR.STAT`, `AR.Shape`, `AR.Build`, `AR.StatOf`, `AR.MissAt`, `AR.Gives`, `AR.Points`, `AR.Pay`, `AR.PAY`, `AR.StatLines`, `AR.SpendChoices`, `AR:Spending`; tag `stage/before-arena-stats`)
+
+The player, to the model below ("Mana, schools, ability cards"): "Fits, build step 1".
+Step 1 was put to them as "stats on the cards and spending a creature card for points".
+The questions asked with the stats draft were NOT answered; what was built on Claude's
+own pick is marked so, and is theirs to overturn.
+
+- A FIGHTER HAS FIVE STATS (`f.born` as it is made, `f.stats` with the card's points;
+  `f.ord` = the health and hit ordinary for its level, by the book's own scale of health).
+  `AR.Shape` at the end of `AR.Fighter` and `AR.Friend`; `AR.Build(f, points, mul)` in
+  `AR.OfCard` makes the numbers the fight uses: `hp`, `atk`, `spell`, `heal`, `dodge`.
+  Health and blows are counted from the numbers the card had (`f.hp0`, `f.atk0`) plus a
+  tenth of the ordinary for each point, so with no points they are what they were, to
+  the unit.
+- WHAT CHANGED FOR CARDS AS THEY ARE, the day this ships (told to the player):
+  - a Mend heals by the MENDER: six hundredths of an ordinary card's health of the
+    mender's level for each point of Spirit, times its card level and tier (before:
+    three tenths of the mended one's health). A mender of the party's own level heals
+    twice what it did; a level 5 someone-you-talked-to beside level 10 cards about what
+    it did.
+  - what casts and hit softer than is ordinary now casts as an ordinary one (Intellect
+    is 10 at least for what casts).
+  - a Guile card, and a Guile boss, is missed 11 times in 100, not 8 (Agility 12).
+- AGILITY IS ONLY "how often a blow at it misses" for now. Who acts first comes with the
+  new fight (step 2); the card says only what is true today.
+- INTELLECT AND SPIRIT DO NOTHING for a card with no Bolt or no Mend, and a card can't
+  learn either yet (that is step 3: ability cards). The menu says so on the line
+  ("no use yet: it knows no spell"); the tooltip says "no spell yet", "no Mend yet".
+- SPENDING. Right-click a card in the deck: a line for each card of the party and each
+  stat the clicked card gives (with one card's rules shown: that card alone), and luck
+  where there is another of its creature. The spent card is gone; the other gets 1, 2, 3,
+  5 or 8 points for its tier on that stat, every point that had been spent on the spent
+  card (each in its own stat), and, only where the two are one creature, its xp as
+  folding gave it. An earned card is never spent; cards are spent on it. `AR.Fold`,
+  `AR.FoldChoices`, `AR:Folding`, `AR.Pointed`, `AR.POINT`, `AR.POINTS` are GONE. A card
+  of before has `pa` / `ph`: read as Strength and Stamina, and written into `card.p` the
+  first time the card is given points. Such a point was a twentieth and is a tenth now.
+- CLAUDE'S PICKS, unasked: (1) a spent card gives a stat IT is ordinary or better at
+  (`AR.Gives`; nearly every card gives Strength and Agility, a mender Spirit, a caster
+  Intellect, a card of ordinary health Stamina); (2) the pips are "vigor", Stamina is the
+  stat; (3) only a card seated in the party can be given points; (4) no question before
+  the card is spent: the menu's line is the asking, as folding was.
+- NOT BUILT: a point at every level (step 4), stats on the card's face (the tooltip
+  only), stats for a boss on its tooltip (it keeps Attack and Health).
+- FOUND WHILE TESTING: the stand-in book's creatures have their real health at about
+  two thirds of what the level's formula gives, so in the tests most cards read Stamina
+  6 or 7 at a scale of 1; in the game the book's own scale (`AR.BookScale`) is what
+  makes an ordinary creature read 10. What the player's own cards read is UNSEEN.
+- Tests: `dist/tests/arena_deck.py` 410 checks (16aa to 16af2 the stats and spending,
+  16ak3 to 16ak5 the tooltip, 16as to 16ay and 18n to 18G the menu); 52 bugs put back
+  with `mutstats.py` in the scratchpad, each caught (3 by a crash).
+- UNSEEN IN GAME.
 
 ## Mana, schools, ability cards: one model for all of it (WHITEBOARD of 2026-12-14; NOTHING BUILT)
 

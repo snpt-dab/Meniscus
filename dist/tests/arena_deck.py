@@ -1093,29 +1093,94 @@ tx('MinimalUIDB.arena = nil; a = AR.Bank(); x = AR.Add(a, { id = 10 }); y = AR.A
 check('16z two of a kind: the same creature, or the same player; a card is not its own other',
       te('AR.Same(x, y)') is True and te('AR.Same(x, z)') is False and te('AR.Same(x, x)') is False and te('AR.Same(p, p2)') is True and te('AR.Same(p, p3)') is False and te('AR.Same(p, x)') is False and te('AR.Same(x, nil)') is False
       and te('#AR.Copies(a, x)') == 1 and te('AR.Copies(a, x)[1] == y') and te('#AR.Copies(a, z)') == 0 and te('#AR.Copies(a, p)') == 1)
-check('16aa a point: one more of the number, or a twentieth of it where that is more; ten a card at most', te('AR.Pointed(5, 1)') == 6 and te('AR.Pointed(5, 3)') == 8 and te('AR.Pointed(200, 1)') == 210 and te('AR.Pointed(200, 2)') == 220 and te('AR.Pointed(37, 1)') == 39 and te('AR.Pointed(37, 0)') == 37 and te('AR.POINTS') == 10)
-tx('y.lv, y.xp = 4, 7; n0 = #a.deck; into, rose, got, xp = AR.Fold(a, x.u, y.u, "atk")')
-check('16ab a duplicate folded in: the one kept gets a point where it was asked for and xp for the one given up, which is gone from the deck',
-      te('into == y') and te('rose') == 0 and te('got') == 1 and te('xp') == 15 and te('y.pa') == 1 and te('y.ph') is None and te('y.xp') == 22 and te('y.lv') == 4 and te('#a.deck') == te('n0') - 1 and te('AR.Find(a, x.u)') is None and te('a.folded') == 1)
-check('16ac ... and the point is in its numbers', te('AR.OfCard(y, 1).atk') == te('AR.Pointed(math.floor(20 * ((1 + 0.12 * 3) * 1.35) + 0.5), 1)') and te('AR.OfCard(y, 1).hp') == te('math.floor(200 * ((1 + 0.12 * 3) * 1.35) + 0.5)') and te('AR.OfCard(y, 1).atk') == 39)
-tx('x2 = AR.Add(a, { id = 10, q = 2 }); x2.lv, x2.xp, x2.pa, x2.ph = 3, 10, 2, 1; total = AR.XpOf(x2); into, rose, got, xp = AR.Fold(a, x2.u, y.u, "hp")')
-check('16ad what the one given up had is not lost: its xp, its points, and more for a higher tier of it', te('total') == 100 and te('xp') == 130 and te('got') == 4 and te('y.pa') == 3 and te('y.ph') == 2 and te('rose') == 1 and te('y.lv') == 5 and te('y.xp') == 32, (te('total'), te('xp'), te('got'), te('y.pa'), te('y.ph'), te('y.lv'), te('y.xp')))
-tx('y.pa, y.ph = 4, 4; x3 = AR.Add(a, { id = 10 }); x3.pa, x3.ph = 3, 3; _, _, got3 = AR.Fold(a, x3.u, y.u, "hp"); pa3, ph3 = y.pa, y.ph; x4 = AR.Add(a, { id = 10 }); x4.pa = 2; _, _, got4, xp4 = AR.Fold(a, x4.u, y.u, "atk")')
-check('16ae a card holds ten points at most: the point asked for first, then the other\'s attack, then its health, as far as there is room; with none it is xp alone', te('got3') == 2 and te('pa3') == 5 and te('ph3') == 5 and te('got4') == 0 and te('y.pa') == 5 and te('y.ph') == 5 and te('xp4') == 15, (te('got3'), te('pa3'), te('ph3'), te('got4')))
-tx('x8 = AR.Add(a, { id = 10 }); _, _, got8 = AR.Fold(a, x8.u, y.u, "hp")')
-check('16ae2 ... and a point of health asked of a full card moves none of its points', te('got8') == 0 and te('y.pa') == 5 and te('y.ph') == 5, (te('got8'), te('y.pa'), te('y.ph')))
-tx('n1 = #a.deck; r1 = AR.Fold(a, z.u, y.u, "atk"); r2 = AR.Fold(a, y.u, y.u, "atk"); r3 = AR.Fold(a, 999, y.u, "atk"); r4 = AR.Fold(a, y.u, 999, "atk")')
-check('16af what is not two of a kind is not folded, and nothing is lost by the asking', te('r1') is None and te('r2') is None and te('r3') is None and te('r4') is None and te('#a.deck') == te('n1') and te('AR.Find(a, z.u) == z') and te('AR.Find(a, y.u) == y'))
-tx('x5 = AR.Add(a, { id = 10 }); AR.Seat(a, x5.u); AR.Seat(a, y.u); AR.Fold(a, x5.u, y.u, "atk")')
-check('16ag a seated card folded away leaves its seat; the one kept stays in its own', te('#a.party') == 1 and te('a.party[1] == y.u'))
+# the stats (0.1.965)
+tx('w = AR.Fighter(10, 1); m = AR.Fighter(14, 1); vn = AR.Fighter(30, 1, true); kb = AR.Fighter(11, 1); pr = AR.Friend({ n = "Pal", c = "PRIEST", l = 10 }, 1); wr = AR.Friend({ n = "Pal", c = "WARRIOR", l = 10 }, 1)')
+check('16aa a card is born with five stats: Stamina and Strength are its health and hit against the ordinary ones of its level, so its numbers are what they were',
+      te('w.hp') == 200 and te('w.atk') == 20 and te('w.ord.hp') == 300 and te('w.ord.atk') == 21 and abs(te('w.born.sta') - 10 * 200 / 300) < 1e-9 and abs(te('w.born.str') - 10 * 20 / 21) < 1e-9
+      and te('AR.StatOf(w, "sta")') == 7 and te('AR.StatOf(w, "str")') == 10 and te('wr.born.sta') == 10 and te('wr.born.str') == 10 and te('wr.hp') == 300 and te('wr.atk') == 21 and te('#AR.STATS') == 5 and te('AR.ORDINARY') == 10)
+check('16aa2 what casts has the Intellect of its Strength, ten at least; what mends ten Spirit; the rest five of each; a Guile card twelve Agility, the others ten',
+      te('m.born.int') == 10 and te('m.spell') == te('m.atk') and te('w.born.int') == 5 and te('vn.born.spi') == 10 and te('w.born.spi') == 5 and te('pr.born.int') == 10 and te('pr.born.spi') == 10 and te('wr.born.int') == 5
+      and te('w.suit') == 'guile' and te('w.born.agi') == 12 and te('kb.suit') == 'might' and te('kb.born.agi') == 10 and te('AR.UNSCHOOLED') == 5 and te('AR.NIMBLE') == 12)
+tx('strong = { hp = 100, atk = 63, keys = { sorcery = true }, suit = "sorcery" }; AR.Shape(strong, 100, 21); weak = { hp = 100, atk = 10, keys = { sorcery = true }, suit = "sorcery" }; AR.Shape(weak, 100, 20); kh = AR.Fighter(30, 0.5, true); ph = AR.Friend({ n = "Pal", c = "MAGE", l = 10 }, 0.5)')
+check('16aa2b a caster that hits harder than is ordinary casts as hard as it hits; one that hits softer casts as an ordinary one', te('strong.born.str') == 30 and te('strong.born.int') == 30 and te('strong.spell') == 63 and te('weak.born.str') == 5 and te('weak.born.int') == 10 and te('weak.spell') == 20 and te('weak.atk') == 10)
+check('16aa2c what is ordinary goes by the book\'s own scale of health, as a card\'s health does', te('kh.hp') == 375 and te('kh.ord.hp') == 375 and te('kh.born.sta') == 10 and te('ph.hp') == 150 and te('ph.born.sta') == 10)
+check('16aa3 what the stats come to: a Mend heals six hundredths of an ordinary card\'s health for each point of Spirit; a blow at an agile card misses more often, within bounds; a hexed striker misses far more',
+      te('AR.MEND_PT') == 0.06 and te('vn.heal') == 450 and te('pr.heal') == 180 and te('w.heal') == 90 and abs(te('AR.MissAt(w)') - 0.11) < 1e-9 and te('AR.MissAt(kb)') == 0.08 and abs(te('AR.MissAt(kb, true)') - 0.43) < 1e-9
+      and te('AR.MissAt({ dodge = 5 })') == 0.6 and te('AR.MissAt({ dodge = -5 })') == 0.02 and te('AR.MissAt(nil)') == 0.08 and te('AR.MissAt({})') == 0.08)
+tx('c1 = { u = 90, id = 10, p = { str = 2, sta = 3, agi = 1 } }; f1 = AR.OfCard(c1, 1); f0 = AR.OfCard({ u = 91, id = 10 }, 1); old = { u = 92, id = 10, pa = 2, ph = 1 }; po, no = AR.Points(old); pn, nn = AR.Points(c1); pz, nz = AR.Points(nil)')
+check('16aa4 a point is a tenth of what is ordinary for the level, whatever the card had: health, blows, and three in two hundred fewer blows landing',
+      te('f0.hp') == 200 and te('f0.atk') == 20 and te('f1.hp') == 290 and te('f1.atk') == 24 and abs(te('f1.dodge') - 0.045) < 1e-9 and te('AR.StatOf(f1, "str")') == 12 and te('AR.StatOf(f1, "sta")') == 10 and te('AR.StatOf(f1, "agi")') == 13, (te('f1.hp'), te('f1.atk'), te('f1.dodge')))
+check('16aa5 the points on a card, stat by stat and in all; a card of before the stats had attack and health: Strength and Stamina',
+      te('pn.str') == 2 and te('pn.sta') == 3 and te('pn.agi') == 1 and te('pn.int') == 0 and te('pn.spi') == 0 and te('nn') == 6 and te('po.str') == 2 and te('po.sta') == 1 and te('no') == 3 and te('nz') == 0 and te('pz.str') == 0
+      and te('AR.OfCard(old, 1).atk') == 24 and te('AR.OfCard(old, 1).hp') == 230)
+tx('mg = AR.OfCard({ u = 93, id = 14, p = { int = 3, str = 1 } }, 1); mg0 = AR.OfCard({ u = 94, id = 14 }, 1); vd = AR.OfCard({ u = 95, id = 30, p = { spi = 5 } }, 1); lvd = AR.OfCard({ u = 96, id = 30, lv = 3, q = 2 }, 1)')
+check('16aa6 Intellect is a Bolt\'s blow and leaves plain blows alone; Spirit is a Mend, and a card\'s level and tier multiply it as they do everything',
+      te('mg0.spell') == 21 and te('mg0.atk') == 21 and te('mg.spell') == 27 and te('mg.atk') == 23 and te('vd.heal') == 675 and te('lvd.heal') == te('math.floor(450 * (1 + 0.12 * 2) * 1.15 + 0.5)') and te('lvd.heal') == 642, (te('mg.spell'), te('mg.atk'), te('vd.heal'), te('lvd.heal')))
+tx('function gv(f) return table.concat(AR.Gives(f), ",") end')
+check('16aa7 what a card gives when it is spent: the stats it is ordinary or better at; with none, its best one; points count',
+      te('gv(w)') == 'str,agi' and te('gv(vn)') == 'str,agi,sta,spi' and te('gv(m)') == 'str,agi,int' and te('gv(pr)') == 'str,agi,sta,int,spi' and te('gv({ stats = { str = 4, agi = 3, sta = 8.2, int = 2, spi = 1 } })') == 'sta'
+      and te('gv(f1)') == 'str,agi,sta' and te('gv(nil)') == '' and te('gv({})') == '' and te('AR.StatOf({}, "str")') is None, (te('gv(w)'), te('gv(vn)'), te('gv(f1)')))
+tx('boss = AR.Boss(m); bossW = AR.Boss(w)')
+check('16aa8 a boss casts as hard as it hits, made stronger as its blows are', te('boss.spell') == te('boss.atk') and te('boss.atk') == te('math.floor(21 * AR.BOSS.atk + 0.5)') and te('bossW.dodge') == te('w.dodge') and te('bossW.boss') is True)
+# ... in a fight
+tx("""function tally(party, boss)
+    local t = { heal = 0, heals = 0, spell = 1e18, hit = 0, miss = 0, blows = 0 }
+    for seed = 1, 20 do
+        local r = AR.Battle(party, boss, AR.Rng(seed), true)
+        for _, e in ipairs(r.events) do
+            if e.k == "mend" then t.heals = t.heals + 1; if e.heal > t.heal then t.heal = e.heal end end
+            if e.k == "spell" and e.a == 1 and e.dmg < t.spell then t.spell = e.dmg end
+            if e.k == "hit" and e.a == 1 and e.dmg > t.hit then t.hit = e.dmg end
+            if e.a == #party + 1 and (e.k == "miss" or e.k == "hit") then t.blows = t.blows + 1; if e.k == "miss" then t.miss = t.miss + 1 end end
+        end
+    end
+    return t
+end
+big = { hp = 800, atk = 30, keys = {} }
+function plainOne() return { hp = 300, atk = 21, keys = {}, rules = {} } end
+h1 = tally({ plainOne(), { hp = 300, atk = 21, keys = { mend = true }, rules = { { w = "always", d = "mend" } }, heal = 37 } }, big)
+h2 = tally({ plainOne(), { hp = 300, atk = 21, keys = { mend = true }, rules = { { w = "always", d = "mend" } } } }, big)
+s1 = tally({ { hp = 300, atk = 21, spell = 42, keys = { sorcery = true }, rules = { { w = "always", d = "bolt" } } } }, { hp = 3000, atk = 20, keys = {} })
+s2 = tally({ { hp = 300, atk = 21, keys = { sorcery = true }, rules = { { w = "always", d = "bolt" } } } }, { hp = 3000, atk = 20, keys = {} })
+d1 = tally({ { hp = 300, atk = 21, keys = {}, rules = {}, dodge = 5 } }, { hp = 600, atk = 21, keys = {} })
+d2 = tally({ { hp = 300, atk = 21, keys = {}, rules = {}, dodge = -5 } }, { hp = 600, atk = 21, keys = {} })""")
+check('16aa9 in a fight a Mend gives what the mender\'s Spirit comes to (a fighter with no stats: three tenths of the mended one\'s health, as before); a Bolt lands by Intellect, a plain blow by Strength (with no Intellect given: by its blows, as before); an agile card is missed more',
+      te('h1.heals') > 10 and te('h1.heal') == 37 and te('h2.heal') == 90 and te('s1.spell') > 1.5 * te('s1.hit') and te('s1.hit') > 0 and te('s2.spell') < 1.2 * te('s2.hit') and te('d1.blows') > 40 and te('d1.miss') > 0.45 * te('d1.blows') and te('d2.blows') > 40 and te('d2.miss') < 0.08 * te('d2.blows'),
+      (te('h1.heals'), te('h1.heal'), te('h2.heal'), te('s1.spell'), te('s1.hit'), te('s2.spell'), te('s2.hit'), te('d1.miss'), te('d1.blows'), te('d2.miss'), te('d2.blows')))
+# a card spent on another
+tx('y.lv, y.xp = 4, 7; n0 = #a.deck; into, rose, got, xp = AR.Pay(a, x.u, y.u, "str", 1)')
+check('16ab a card spent on another of its creature: the one kept gets a point where it was asked for and xp for the one given up, which is gone from the deck',
+      te('into == y') and te('rose') == 0 and te('got') == 1 and te('xp') == 15 and te('y.p.str') == 1 and te('y.p.sta') is None and te('y.pa') is None and te('y.xp') == 22 and te('y.lv') == 4 and te('#a.deck') == te('n0') - 1 and te('AR.Find(a, x.u)') is None and te('a.folded') == 1)
+check('16ac ... and the point is in its numbers', te('AR.OfCard(y, 1).atk') == te('math.floor((20 + 21 / 10) * ((1 + 0.12 * 3) * 1.35) + 0.5)') and te('AR.OfCard(y, 1).hp') == te('math.floor(200 * ((1 + 0.12 * 3) * 1.35) + 0.5)') and te('AR.OfCard(y, 1).atk') == 41, te('AR.OfCard(y, 1).atk'))
+tx('x2 = AR.Add(a, { id = 10, q = 2 }); x2.lv, x2.xp, x2.pa, x2.ph = 3, 10, 2, 1; total = AR.XpOf(x2); into, rose, got, xp = AR.Pay(a, x2.u, y.u, "agi", 1)')
+check('16ad what the one given up had is not lost: its xp, the points spent on it each in its own stat, and more points and xp for a higher tier of it',
+      te('total') == 100 and te('xp') == 130 and te('got') == 5 and te('y.p.str') == 3 and te('y.p.sta') == 1 and te('y.p.agi') == 2 and te('y.pa') is None and te('y.ph') is None and te('rose') == 1 and te('y.lv') == 5 and te('y.xp') == 32 and te('AR.PAY[2]') == 2 and te('AR.PAY[5]') == 8,
+      (te('total'), te('xp'), te('got'), te('y.p.str'), te('y.p.sta'), te('y.p.agi'), te('y.lv'), te('y.xp')))
+tx('x3 = AR.Add(a, { id = 11 }); lv0, xp0 = y.lv, y.xp; into3, rose3, got3, xp3 = AR.Pay(a, x3.u, y.u, "str", 1); y.p.str = 40; x4 = AR.Add(a, { id = 11 }); _, _, got4 = AR.Pay(a, x4.u, y.u, "str", 1)')
+check('16ae a card of ANOTHER creature can be spent too: its points, no xp; and a card has no most it can hold', te('into3 == y') and te('got3') == 1 and te('xp3') == 0 and te('rose3') == 0 and te('y.lv == lv0') and te('y.xp == xp0') and te('AR.Find(a, x3.u)') is None and te('got4') == 1 and te('y.p.str') == 41,
+      (te('got3'), te('xp3'), te('y.p.str')))
+tx('n1 = #a.deck; q1 = AR.Pay(a, z.u, y.u, "spi", 1); q2 = AR.Pay(a, z.u, y.u, "int", 1); q3 = AR.Pay(a, z.u, y.u, "sta", 1); q4 = AR.Pay(a, z.u, y.u, "hp", 1); q5 = AR.Pay(a, z.u, y.u, nil, 1); str0 = y.p.str')
+check('16ae2 a stat the card does not give is not to be had from it, and nothing is lost by the asking', te('q1') is None and te('q2') is None and te('q3') is None and te('q4') is None and te('q5') is None and te('#a.deck') == te('n1') and te('AR.Find(a, z.u) == z') and te('y.p.str') == 41)
+tx('r2 = AR.Pay(a, y.u, y.u, "str", 1); r3 = AR.Pay(a, 999, y.u, "str", 1); r4 = AR.Pay(a, y.u, 999, "str", 1)')
+check('16af a card is not spent on itself, nor one that is not there, nor on one that is not there', te('r2') is None and te('r3') is None and te('r4') is None and te('#a.deck') == te('n1') and te('AR.Find(a, z.u) == z') and te('AR.Find(a, y.u) == y'))
+tx('oc = AR.Add(a, { id = 12 }); oc.pa, oc.ph = 2, 1; x9 = AR.Add(a, { id = 11 }); AR.Pay(a, x9.u, oc.u, "str", 1); pp, np = AR.Points(oc); pa9, ph9 = oc.pa, oc.ph; AR.Pay(a, oc.u, y.u, "str", 1)')
+check('16af2 a card of before the stats that is given points: its old ones are kept with the new, once', te('pp.str') == 3 and te('pp.sta') == 1 and te('np') == 4 and te('pa9') is None and te('ph9') is None and te('oc.p.str') == 3 and te('oc.p.sta') == 1, (te('pp.str'), te('pp.sta'), te('np')))
+tx('x5 = AR.Add(a, { id = 10 }); AR.Seat(a, x5.u); AR.Seat(a, y.u); AR.Pay(a, x5.u, y.u, "str", 1)')
+check('16ag a seated card spent leaves its seat; the one kept stays in its own', te('#a.party') == 1 and te('a.party[1] == y.u'))
 tx('l0 = a.luck; o1 = AR.Offer(a, z.u); o2 = AR.Offer(a, 999); x6 = AR.Add(a, { id = 10, q = 4 }); n2 = #a.deck; o3 = AR.Offer(a, x6.u); o4 = AR.Offer(a, p.u); o5 = AR.Offer(a, y.u)')
 check('16ah a card offered for luck: only one there is another of; lucky finds by its tier; it is gone',
       te('l0') == 0 and te('o1') is None and te('o2') is None and te('AR.Find(a, z.u) == z') and te('o3') == 16 and te('o4') == 2 and te('o5') is None and te('a.luck') == 18 and te('#a.deck') == te('n2') - 2 and te('a.offered') == 2 and te('AR.Find(a, x6.u)') is None and te('AR.Find(a, y.u) == y'))
 tx('a.luck = 1; PRINTS = {}; k1 = AR.KillRoll(10, fixed(0, 0.1, 0.9)); pk = PRINTS[#PRINTS]; l1 = a.luck; k2 = AR.KillRoll(10, fixed(0, 0.1, 0.9)); pk2 = PRINTS[#PRINTS]; a.luck = 1; k3 = AR.KillRoll(10, fixed(0, 0.9, 0.1)); a.luck = 2; k4 = AR.TalkRoll(30, fixed(0, 0.61, 0.5)); l4 = a.luck; k5 = AR.KillRoll(10, fixed(0.9)); l5 = a.luck')
 check('16ai a lucky find rolls its tier twice and keeps the better, whichever came first; it is said, and one lucky find is spent; with none left a find is as ever; a kill that is no find spends none',
       te('k1.q') == 3 and 'lucky' in te('pk') and te('l1') == 0 and te('k2.q') is None and 'lucky' not in te('pk2') and te('k3.q') == 3 and te('k4.q') == 2 and te('l4') == 1 and te('k5') is None and te('l5') == 1, (te('k1.q'), te('pk'), te('k3.q'), te('k4.q')))
-tx('lone = AR.FoldChoices(a, z); two = AR.FoldChoices(a, p)')
-check('16ai2 what can be done with a card: nothing with one there is one of', te('#lone') == 0 and te('#two') == 3 and te('two[1].key') == 'atk:%d' % te('p2.u') and te('two[2].key') == 'hp:%d' % te('p2.u') and te('two[3].key') == 'luck')
+tx('function ks(t) local o = {} for i, v in ipairs(t) do o[i] = v.key end return table.concat(o, ",") end; function lb(t) local o = {} for i, v in ipairs(t) do o[i] = v.label end return table.concat(o, " | ") end')
+tx('lone = AR.SpendChoices(a, z, nil, 1); two = AR.SpendChoices(a, p, nil, 1); none = AR.SpendChoices(a, z, 999, 1); one = AR.SpendChoices(a, z, y.u, 1); x7 = AR.Add(a, { id = 10, q = 3 }); same = AR.SpendChoices(a, x7, nil, 1); AR.Seat(a, x7.u); self7 = AR.SpendChoices(a, x7, nil, 1); both = AR.SpendChoices(a, z, nil, 1); AR.Pay(a, x7.u, y.u, "str", 1); keep = a.party; a.party = {}; nobody = AR.SpendChoices(a, z, nil, 1); a.party = keep')
+check('16ai2 what a card can be spent on: each card of the party, a line for each stat it gives; luck where there is another of it; not on itself; on nobody with nobody seated',
+      te('ks(lone)') == 'str:%d,agi:%d' % (te('y.u'), te('y.u')) and te('ks(two)') == ','.join('%s:%d' % (s, te('y.u')) for s in ('str', 'agi', 'sta', 'int', 'spi')) + ',luck' and te('#none') == 0 and te('ks(one)') == te('ks(lone)')
+      and te('ks(self7)') == 'str:%d,agi:%d,luck' % (te('y.u'), te('y.u')) and te('#both') == 4 and te('#nobody') == 0 and te('#AR.SpendChoices(a, nil, nil, 1)') == 0, (te('ks(lone)'), te('ks(two)'), te('ks(self7)'), te('#both')))
+check('16ai3 a line says whom, how many points by the spent card\'s tier and of what; that its xp goes too where they are one creature; and where the stat is of no use to that card yet',
+      'Spend on Wolf: 1 Strength' in te('lb(lone)') and 'xp' not in te('lb(lone)') and 'no use' not in te('lb(lone)') and 'Spend on Wolf: 3 Strength, and its xp' in te('lb(same)') and 'lucky finds' in te('lb(same)')
+      and 'Spend on Wolf: 1 Intellect  (no use yet: it knows no spell)' in te('lb(two)') and 'Spend on Wolf: 1 Spirit  (no use yet: it can\'t mend)' in te('lb(two)') and 'Spend on Wolf: 1 Stamina |' in te('lb(two)'), (te('lb(lone)'), te('lb(same)'), te('lb(two)')))
 # a deck of before
 o = fresh('MinimalUIDB.arena = { deck = { { u = 1, id = 10, dead = true, by = "Kobold", lv = 3 }, { u = 2, id = 11 } }, uid = 2, fallen = 1, party = {} }')
 o.execute('a = AR.Bank(); s1 = AR.Seat(a, 1); a.deck[2].dead = true; AR.Bank()')
@@ -1134,7 +1199,7 @@ def lit(expr):
 check('16ak the table: a card shows its stamina as three pips on its picture, a tile as three of its own; the boss has none',
       all(lit('C[%d]' % i) == [True, True, True] and ve('C[%d].pips[1].shown' % i) for i in (1, 2, 3)) and not ve('C[4].pips[1].shown') and lit('TL[1]') == [True, True, True] and ve('TL[1].pips[3].shown') and ve('#C[1].pips') == 3 and ve('#TL[1].pips') == 3)
 vx('GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); tipC = table.concat(GameTooltip.lines or {}, "\\n")')
-check('16ak2 a rested card\'s tooltip: its tier, and its stamina as a number; nothing about rest', 'Common' in ve('tipC') and 'Stamina | 3 of 3' in ve('tipC') and 'rest at an inn' not in ve('tipC') and 'Spent' not in ve('tipC'), ve('tipC'))
+check('16ak2 a rested card\'s tooltip: its tier, and its vigor as a number; nothing about rest', 'Common' in ve('tipC') and 'Vigor | 3 of 3' in ve('tipC') and 'Stamina | 3' not in ve('tipC') and 'rest at an inn' not in ve('tipC') and 'Spent' not in ve('tipC'), ve('tipC'))
 check('16al a card is rimmed in its tier and says it at its foot; a Common one does not shimmer, the boss does', 'Common' in ve('C[1].num.text') and ve('C[1].q') == 1 and not ve('C[1].foil') and ve('C[4].q') is None and ve('C[4].foil') and 'Common' not in ve('C[4].num.text'))
 check('16al2 the boss card has no number at its foot: its place on the ladder is on the line under it, once', ve('C[4].num.text') == '' and 'Boss ' in (ve('C[4].under.text') or '') and '#' not in (ve('C[4].under.text') or ''))
 vx('AR:Fight(); AR:Go()')
@@ -1148,24 +1213,35 @@ vx('ITEM_QUALITY_COLORS = { [4] = { r = 0.5, g = 0.25, b = 0.75 }, [1] = { r = 1
 check('16aq the colour of a tier is the game\'s own where it has one; the lowest is always ours (the game\'s is plain white)', ve('c4[1]') == 0.5 and ve('c4[3]') == 0.75 and ve('c1[1]') == ve('AR.TIERS[1].color[1]') and ve('c5[1]') == 1.0 and ve('c5[2]') == 0.5)
 vx('AR:Pick(1); rows4 = 0; for i = 1, 4 do if RW[i].when.shown then rows4 = rows4 + 1 end end; hint4 = win.rulesHint.text; AR:Pick(1); a.party = { a.deck[1].u }; a.deck[1].st = nil; AR:Refresh(); AR:Pick(1); rows2 = 0; for i = 1, 4 do if RW[i].when.shown then rows2 = rows2 + 1 end end; hint2 = win.rulesHint.text; AR:Pick(1)')
 check('16ar the rules: four rows for an Epic card, two for a Common one, which is told there are more to be had', ve('rows4') == 4 and 'higher tier' not in ve('hint4') and ve('rows2') == 2 and 'higher tier' in ve('hint2'), (ve('rows4'), ve('rows2')))
-# folding and offering, from a tile
+check('16ak3 ... and its five stats, each with what it comes to; no "Attack" and "Health" of before', 'Strength 10 | a blow of 5' in ve('tipC') and 'Agility 10 | blows miss it 8 in 100' in ve('tipC') and 'Stamina 10 | 30 health' in ve('tipC') and 'Intellect 5 | no spell yet' in ve('tipC') and 'Spirit 5 | no Mend yet' in ve('tipC')
+      and 'Attack |' not in ve('tipC') and 'Health |' not in ve('tipC'), ve('tipC'))
+vx('GameTooltip.lines = nil; C[4].scripts.OnEnter(C[4]); tipB = table.concat(GameTooltip.lines or {}, "\\n")')
+check('16ak4 the boss\'s tooltip keeps its two numbers and has no stats', 'Attack | ' in ve('tipB') and 'Health | ' in ve('tipB') and 'Strength' not in ve('tipB') and 'Spirit' not in ve('tipB'), ve('tipB'))
+vx('sl = AR.StatLines(AR.OfCard({ u = 80, id = 14, p = { int = 3 } }, 1), { u = 80, id = 14, p = { int = 3 } }); sv = AR.StatLines(AR.OfCard({ u = 81, id = 30 }, 1), { u = 81, id = 30 })')
+check('16ak5 a caster\'s Intellect comes to its Bolt, a mender\'s Spirit to its Mend; the points spent on a stat are on its line', ve('sl[4][1]') == 'int' and ve('sl[4][3]') == 13 and ve('sl[4][4]') == 3 and ve('sl[4][5]') == 'a Bolt of 43' and ve('sl[1][4]') == 0
+      and ve('sv[5][5]') == 'a Mend of 450' and ve('sv[5][3]') == 10 and ve('#sl') == 5 and ve('#AR.StatLines(nil)') == 0, (ve('sl[4][5]'), ve('sv[5][5]')))
+# spending and offering, from a tile
 vx('a.party = {}; d1 = AR.Add(a, { id = 13 }); AR:Refresh(); MENU = nil; heard(); later(); TL[1].scripts.OnClick(TL[1], "RightButton"); m0 = MENU; line0 = win.line.text; h0 = heard()')
-check('16as a right click on a card there is one of: said, nothing opened', ve('m0') is None and 'two of' in ve('line0') and ve('h0') == '879', (ve('line0'), ve('h0')))
-vx('n0 = #a.deck; TL[6].scripts.OnClick(TL[6], "RightButton"); keys = {}; labs = {}; for i, o in ipairs(MENU.opts) do keys[i] = o.key; labs[i] = o.label end; labels = table.concat(labs, " | "); GameTooltip.lines = nil; TL[6].scripts.OnEnter(TL[6]); tip6 = table.concat(GameTooltip.lines or {}, " | "); GameTooltip.lines = nil; TL[1].scripts.OnEnter(TL[1]); tip1 = table.concat(GameTooltip.lines or {}, " | ")')
-check('16at on one there are two of: the menu offers a point of attack or of health for the other, or luck; and its tooltip says a right click does',
-      ve('MENU.owner == TL[6]') and ve('TL[6].card == d1') and ve('table.concat(keys, ",")') == 'atk:%d,hp:%d,luck' % (ve('ep.u'), ve('ep.u')) and 'Epic' in ve('labels') and 'attack' in ve('labels') and 'health' in ve('labels') and 'lucky finds' in ve('labels')
-      and ve('#a.deck == n0') and 'Right-click' in ve('tip6') and 'Right-click' not in ve('tip1'), (ve('labels'), ve('tip6')))
-vx('atk0 = AR.OfCard(ep, 1).atk; later(); MENU.pick("atk:" .. ep.u); line1 = win.line.text; h1 = heard()')
-check('16au picked: the card is folded in, gone from the deck and its tile, and it is said', ve('#a.deck == n0 - 1') and ve('ep.pa') == 1 and ve('AR.OfCard(ep, 1).atk') > ve('atk0') and not ve('TL[6].shown') and 'Thug is folded in' in ve('line1') and '1 point' in ve('line1') and '15 xp' in ve('line1') and ve('h1') == '23291', (ve('line1'), ve('h1')))
-vx('dh = AR.Add(a, { id = 13 }); AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); later(); MENU.pick("hp:" .. ep.u)')
-check('16au2 a point of health picked is a point of health', ve('ep.ph') == 1 and ve('ep.pa') == 1 and ve('AR.Find(a, dh.u)') is None, (ve('ep.pa'), ve('ep.ph')))
+check('16as a right click with nobody in the party: said, nothing opened', ve('m0') is None and 'Put the one you want to grow in the party first' in ve('line0') and ve('h0') == '879', (ve('line0'), ve('h0')))
+vx('AR.Seat(a, ep.u); AR:Refresh(); n0 = #a.deck; TL[6].scripts.OnClick(TL[6], "RightButton"); keys = {}; labs = {}; for i, o in ipairs(MENU.opts) do keys[i] = o.key; labs[i] = o.label end; labels = table.concat(labs, " | "); GameTooltip.lines = nil; TL[6].scripts.OnEnter(TL[6]); tip6 = table.concat(GameTooltip.lines or {}, " | "); GameTooltip.lines = nil; TL[1].scripts.OnEnter(TL[1]); tip1 = table.concat(GameTooltip.lines or {}, " | ")')
+check('16at with a card in the party: the menu offers a point of each stat the clicked card gives for the seated one, and luck where there are two; its tooltip says what a right click does',
+      ve('MENU.owner == TL[6]') and ve('TL[6].card == d1') and ve('table.concat(keys, ",")') == 'str:%d,agi:%d,sta:%d,luck' % (ve('ep.u'), ve('ep.u'), ve('ep.u')) and 'Spend on Thug: 1 Strength, and its xp' in ve('labels') and 'Agility' in ve('labels') and 'lucky finds' in ve('labels')
+      and ve('#a.deck == n0') and 'Right-click to spend it on a card of your party: it is gone, and that card gets 1 point of Strength or Agility or Stamina.' in ve('tip6') and 'offered for luck' in ve('tip6')
+      and 'Right-click to spend it' in ve('tip1') and 'offered for luck' not in ve('tip1') and 'fold' not in ve('tip6'), (ve('labels'), ve('tip6')))
+vx('atk0 = AR.OfCard(ep, 1).atk; later(); MENU.pick("str:" .. ep.u); line1 = win.line.text; h1 = heard()')
+check('16au picked: the card is spent, gone from the deck and its tile, and it is said', ve('#a.deck == n0 - 1') and ve('ep.p.str') == 1 and ve('AR.OfCard(ep, 1).atk') > ve('atk0') and not ve('TL[6].shown') and ve('line1') == 'Thug is spent on Thug: 1 point of Strength, and 15 xp.' and ve('h1') == '23291', (ve('line1'), ve('h1')))
+vx('dh = AR.Add(a, { id = 13 }); dh.p = { agi = 2 }; AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); later(); MENU.pick("sta:" .. ep.u); line1b = win.line.text')
+check('16au2 a point of Stamina picked is a point of Stamina; what had been spent on the card comes with it, and that is said', ve('ep.p.sta') == 1 and ve('ep.p.str') == 1 and ve('ep.p.agi') == 2 and ve('AR.Find(a, dh.u)') is None and '3 points, Stamina and what had been spent on it' in ve('line1b'), (ve('ep.p.sta'), ve('ep.p.agi'), ve('line1b')))
 vx('d2 = AR.Add(a, { id = 13 }); AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); later(); MENU.pick("luck"); line2 = win.line.text; f2 = win.finds.text')
 check('16av offered for luck: gone, the lucky finds are counted at the window\'s foot, and it is said', ve('AR.Find(a, d2.u)') is None and ve('a.luck') == 2 and 'offered up' in ve('line2') and '2 lucky finds left' in ve('f2'), (ve('line2'), ve('f2')))
-vx('ep.pa, ep.ph = 6, 4; d3 = AR.Add(a, { id = 13 }); AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); k1 = MENU.opts[1].key; nk = #MENU.opts; lab = MENU.opts[1].label')
-check('16aw a card whose points are full takes the other for its xp alone, and the menu says so', ve('k1') == 'xp:%d' % ve('ep.u') and ve('nk') == 2 and 'xp only' in ve('lab'))
-vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); AR:Fight(); MENU = nil; nd = #a.deck; TL[6].scripts.OnClick(TL[6], "RightButton"); m1 = MENU; AR:Folding(d3, "luck"); nd2 = #a.deck; AR:Go(); AR:Go()')
-check('16ax nothing is folded or offered while a fight is shown', ve('m1') is None and ve('nd2 == nd'))
-vx('MENU = nil; TL[6].scripts.OnClick(TL[6], "RightButton"); stale = MENU.pick; MENU.pick("luck"); nd3 = #a.deck; stale("luck"); stale("atk:" .. ep.u); nd4 = #a.deck')
+vx('ep.p.str = 40; d3 = AR.Add(a, { id = 13 }); AR:Refresh(); TL[6].scripts.OnClick(TL[6], "RightButton"); k1 = MENU.opts[1].key; nk = #MENU.opts')
+check('16aw a card with many points on it takes more: there is no most', ve('k1') == 'str:%d' % ve('ep.u') and ve('nk') == 4)
+vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); MENU = nil; TL[6].scripts.OnClick(TL[6], "RightButton"); nk2 = #MENU.opts; AR:Pick(2); MENU = nil; TL[6].scripts.OnClick(TL[6], "RightButton"); nk3 = #MENU.opts; k3 = MENU.opts[1].key; AR:Pick(2); AR:Pick(1); MENU = nil; TL[1].scripts.OnClick(TL[1], "RightButton"); nk4 = #MENU.opts; k4 = MENU.opts[1].key; AR:Pick(1)')
+check('16aw2 with two in the party the menu has lines for both; with one\'s rules shown, for that one alone; a card of the party is itself spent on the others',
+      ve('nk2') == 7 and ve('nk3') == 4 and ve('k3') == 'str:%d' % ve('ep.u') and ve('nk4') == 3 and ve('k4') == 'str:%d' % ve('ep.u'), (ve('nk2'), ve('nk3'), ve('k3'), ve('nk4'), ve('k4')))
+vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); AR:Fight(); MENU = nil; nd = #a.deck; TL[6].scripts.OnClick(TL[6], "RightButton"); m1 = MENU; AR:Spending(d3, "luck"); AR:Spending(d3, "str:" .. ep.u); nd2 = #a.deck; AR:Go(); AR:Go()')
+check('16ax nothing is spent or offered while a fight is shown', ve('m1') is None and ve('nd2 == nd'))
+vx('MENU = nil; TL[6].scripts.OnClick(TL[6], "RightButton"); stale = MENU.pick; MENU.pick("luck"); nd3 = #a.deck; stale("luck"); stale("str:" .. ep.u); nd4 = #a.deck')
 check('16ay a line of the menu picked twice gives the card up once', ve('nd3 == nd - 1') and ve('nd4 == nd3'))
 # rest, with the window up
 vx('for _, card in ipairs(a.deck) do card.st, card.sr = 0, nil end; a.party = {}; RESTING = false; AR.RestLook(); AR:Refresh(); lineS = win.line.text; labS = win.deckLabel.text')
@@ -1396,11 +1472,11 @@ check('18k looked at again: no second card, nothing said, no sound', we('g2') ==
 check('18l what was seen and done is on record in words, once', we('#MinimalUIDB.arenafeat') == 2 and we('MinimalUIDB.arenafeat[2]') == 'given: Elwynn Forest = Hogger' and we('MinimalUIDB.arenafeat[1]') == 'a test: 7 zones to explore, 1 explored (1 by this character)', we('table.concat(MinimalUIDB.arenafeat, " / ")'))
 check('18m as a fighter it is its creature at the Epic tier, of its suit, with four rules', we('AR.OfCard(card, 1).q') == 4 and we('AR.OfCard(card, 1).hp') > we('AR.OfCard({ u = 99, id = 50 }, 1).hp') and we('AR.SlotsOf(card)') == 4 and we('AR.OfCard(card, 1).suit') == 'might')
 # never given up
-wx('other = AR.Add(a, { id = 50, q = 2 }); f1 = AR.Fold(a, card.u, other.u, "atk"); o1 = AR.Offer(a, card.u); c1 = #AR.FoldChoices(a, card); c2 = AR.FoldChoices(a, other); still = AR.Find(a, card.u) == card')
-check('18n an earned card is never given up: not folded into another of its kind, not offered for luck, and its menu is empty; the other one\'s menu folds INTO it or offers that one',
-      we('f1') is None and we('o1') is None and we('c1') == 0 and we('still') is True and we('#c2') == 3 and we('c2[1].key') == 'atk:%d' % we('card.u') and we('c2[3].key') == 'luck')
-wx('into, rose, got = AR.Fold(a, other.u, card.u, "hp"); gone = AR.Find(a, other.u)')
-check('18o another of its kind folds into it', we('into == card') and we('got') == 1 and we('card.ph') == 1 and we('gone') is None and we('card.z') == 'Elwynn Forest')
+wx('other = AR.Add(a, { id = 50, q = 2 }); keep = a.party; a.party = { card.u, other.u }; f1 = AR.Pay(a, card.u, other.u, "str", 1); o1 = AR.Offer(a, card.u); c1 = #AR.SpendChoices(a, card, nil, 1); c2 = AR.SpendChoices(a, other, nil, 1); a.party = keep; still = AR.Find(a, card.u) == card')
+check('18n an earned card is never given up: not spent on another, not offered for luck, and its menu is empty; the other one\'s menu spends it ON the earned one or offers it',
+      we('f1') is None and we('o1') is None and we('c1') == 0 and we('still') is True and we('#c2') == 4 and we('c2[1].key') == 'str:%d' % we('card.u') and we('c2[3].key') == 'sta:%d' % we('card.u') and we('c2[4].key') == 'luck', (we('c1'), we('#c2'), we('c2[1].key')))
+wx('into, rose, got = AR.Pay(a, other.u, card.u, "sta", 1); gone = AR.Find(a, other.u)')
+check('18o another card is spent on it: two points for an Uncommon one', we('into == card') and we('got') == 2 and we('card.p.sta') == 2 and we('gone') is None and we('card.z') == 'Elwynn Forest')
 # owed
 o = feat(durotar='true')
 oe, ox = o.eval, o.execute
@@ -1453,12 +1529,13 @@ check('18D opening the window looks: the card is there before a word is clicked,
 check('18E its tile carries the mark of a feat, in gold, and its name ends short of it; a found card of the same creature and a plain one carry none',
       ve('TL[iE].earned.shown') is True and ve('TL[iE].earned.file').endswith('micro_achievement.tga') and ve('TL[iE].earned.vcolor[1]') > ve('TL[iE].earned.vcolor[3]') and ve('TL[iE].earned.point[2]') >= ve('TL[iE].name.point[4]') + 2 and ve('TL[iE].earned.point[2]') + 10 + 4 <= ve('TL[iE].lvl.point[2]')
       and ve('TL[iF].earned.shown') is False and ve('TL[iP].earned.shown') is False)
-check('18F the tooltip of the earned card says whose signature it is and that it stays; it is told that the other can be folded into it, and the other that it can be folded or offered',
-      'The signature card of Elwynn Forest: earned by exploring all of it. It can\'t be given up.' in ve('tip(TL[iE])') and 'Right-click that one to fold it into this.' in ve('tip(TL[iE])') and 'fold this one' not in ve('tip(TL[iE])')
-      and 'signature' not in ve('tip(TL[iF])') and 'Right-click to fold this one into it' in ve('tip(TL[iF])') and 'Right-click' not in ve('tip(TL[iP])'), ve('tip(TL[iE])'))
-vx('MENU = nil; n0 = #a.deck; TL[iE].scripts.OnClick(TL[iE], "RightButton"); m1 = MENU; l1 = win.line.text; TL[iP].scripts.OnClick(TL[iP], "RightButton"); l2 = win.line.text; TL[iF].scripts.OnClick(TL[iF], "RightButton"); m3 = MENU and #MENU.opts')
-check('18G a right-click on the earned card opens no menu and says why; on a card there is one of the old words; on the found one the menu', ve('m1') is None and ve('l1') == "An earned card can't be given up. Another of its kind can be folded into it."
-      and ve('l2') == 'Only a card you have two of can be folded into the other, or offered for luck.' and ve('m3') == 3 and ve('#a.deck') == ve('n0'))
+check('18F the tooltip of the earned card says whose signature it is and that it stays, and nothing of spending it; a found card of the same creature can be spent or offered, a plain one spent',
+      'The signature card of Elwynn Forest: earned by exploring all of it. It can\'t be given up.' in ve('tip(TL[iE])') and 'Right-click' not in ve('tip(TL[iE])') and 'offered for luck' not in ve('tip(TL[iE])')
+      and 'signature' not in ve('tip(TL[iF])') and 'Right-click to spend it on a card of your party' in ve('tip(TL[iF])') and 'offered for luck' in ve('tip(TL[iF])')
+      and 'Right-click to spend it' in ve('tip(TL[iP])') and 'offered for luck' not in ve('tip(TL[iP])'), ve('tip(TL[iE])'))
+vx('MENU = nil; n0 = #a.deck; keepP = a.party; a.party = {}; AR:Refresh(); TL[iE].scripts.OnClick(TL[iE], "RightButton"); m1 = MENU; l1 = win.line.text; TL[iP].scripts.OnClick(TL[iP], "RightButton"); m2 = MENU; l2 = win.line.text; TL[iF].scripts.OnClick(TL[iF], "RightButton"); m3 = MENU and #MENU.opts; k3 = MENU and MENU.opts[1].key; a.party = keepP; AR:Refresh()')
+check('18G a right-click on the earned card opens no menu and says why; on a plain one with nobody in the party it says how spending goes; on the found one the menu has luck alone', ve('m1') is None and ve('l1') == "An earned card can't be given up. Other cards can be spent on it."
+      and ve('m2') is None and ve('l2') == 'A card is spent on a card of your party. Put the one you want to grow in the party first, then right-click the one to spend.' and ve('m3') == 1 and ve('k3') == 'luck' and ve('#a.deck') == ve('n0'), (ve('l1'), ve('l2'), ve('m3'), ve('k3')))
 check('18H the window\'s foot says the explorer\'s cards in a few words, and can be pointed at', ve('win.feats.text') == 'Explorer: 1 card · 1 owed' and ve('win.featsHit.shown') is True and ve('win.finds.point[2] == win.feats'))
 vx('GameTooltip.lines = nil; win.featsHit.scripts.OnEnter(win.featsHit); ft = table.concat(GameTooltip.lines or {}, "\\n")')
 check('18I pointed at, it lists every zone explored with its card or what the card waits for, and how many zones there are',

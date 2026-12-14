@@ -53,6 +53,14 @@ local T = ns.Theme
 --     beats Guile, Guile beats Sorcery, Sorcery beats Might: a blow at the
 --     suit yours beats lands AR.EDGE harder, at the suit that beats yours
 --     as much softer (0.15: the player was told "a quarter"; see AR.EDGE). So the party is picked to answer the boss.
+--   STATS (0.1.965). "can we do stats for the cards then? ... i want to
+--     develop cards in a kind of dungeon crawler carl type way, so that i
+--     can spend cards to bump a point of spirit up slightly". A card is
+--     five numbers (AR.STATS) and its fight is worked out from them; ANY
+--     card can be SPENT on another for points (AR.Pay), which takes the
+--     place of folding in a duplicate. The pips a fight costs are "vigor"
+--     in every word the player reads (the code still says stamina, pips):
+--     Stamina is the stat for health. Step 1 of four: dist/ARENA.md.
 -- From "THE GAME" to "THE WINDOW" nothing makes a frame (the test runs it).
 
 local AR = ns:NewModule("Arena", { enabled = true, sounds = true })
@@ -104,10 +112,48 @@ AR.FIND = {
 }
 -- Stamina: pips a card, and the seconds of your own rest that give one back.
 AR.STAMINA, AR.REST = 3, 300
--- A duplicate folded in: a point is one more of that number, or a twentieth
--- of it where that is more; a card holds AR.POINTS at most; and the xp it
--- is worth beside its own, for each tier of the one given up.
-AR.POINT, AR.POINTS, AR.FOLD_XP = 0.05, 10, 15
+-- THE STATS (0.1.965). The player, after rows and roles had been
+-- whiteboarded: "can we do stats for the cards then? i don't necessarily
+-- want a card to have a "Mend" that does a flat 30%, i want to develop
+-- cards in a kind of dungeon crawler carl type way, so that i can spend
+-- cards to bump a point of spirit up slightly ... it's possible some cards
+-- will become overpowered, and that's ok". So a card is FIVE numbers, in
+-- the game's own words, AR.ORDINARY being ordinary for its level:
+--   str  how hard its blows land          sta  its health
+--   int  how hard its Bolt lands          spi  how much its Mend heals
+--   agi  how often a blow at it misses
+-- `key`: what a fighter must be able to do for the stat to be of use to it
+-- (`lack`: said where it can't). Who acts first is NOT Agility's yet: that
+-- comes with the new fight (dist/ARENA.md, "Stats", the order of building).
+AR.STATS = { "str", "agi", "sta", "int", "spi" }
+AR.STAT = {
+    str = { word = "Strength", does = "How hard its blows land." },
+    agi = { word = "Agility", does = "How often a blow aimed at it misses." },
+    sta = { word = "Stamina", does = "Its health." },
+    int = { word = "Intellect", does = "How hard its Bolt lands.", key = "sorcery", lack = "it knows no spell" },
+    spi = { word = "Spirit", does = "How much its Mend heals.", key = "mend", lack = "it can't mend" },
+}
+-- As a card is born: Stamina and Strength are its creature's health and hit
+-- against the ordinary ones of its level (so no card's health or blows
+-- changed the day stats came); what casts has the Intellect of its
+-- Strength, AR.ORDINARY at least, what mends AR.ORDINARY Spirit, the rest
+-- AR.UNSCHOOLED of each; a Guile card AR.NIMBLE Agility. A point is a tenth
+-- of what is ordinary. Each point of Spirit heals AR.MEND_PT of an ordinary
+-- card's health (MEASURED in a scratch copy of the fight, a mender behind
+-- four plain cards that win 50 in 100 without it: 0.3 of a card a Mend 29,
+-- 0.45 48, 0.6 58, 0.8 70, a whole card and over 75: so ten points 0.6).
+-- Each point of Agility over AR.ORDINARY makes a blow at it miss
+-- AR.DODGE_PT more often, never under AR.DODGE_MIN or over AR.DODGE_MAX.
+-- Every number is Claude's.
+AR.ORDINARY, AR.UNSCHOOLED, AR.NIMBLE = 10, 5, 12
+AR.MEND_PT, AR.DODGE_PT, AR.DODGE_MIN, AR.DODGE_MAX = 0.06, 0.015, 0.02, 0.6
+-- A card SPENT on another: the points it gives, by its tier (in a stat it
+-- is itself ordinary or better at), and, where the two are one creature,
+-- the xp it is worth beside its own, for each tier of it. No card has a
+-- most it can hold (before 0.1.965: ten, a twentieth each, of attack or
+-- health, and only from another of its own creature).
+AR.PAY = { 1, 2, 3, 5, 8 }
+AR.FOLD_XP = 15
 AR.MEND, AR.GUARD, AR.WARY, AR.NEAR_DEATH = 0.30, 0.40, 3, 0.25
 AR.FOLK_LEVEL = 5
 -- What a card of a player can do, by class: OUR game's rule, not the
@@ -217,17 +263,74 @@ function AR.TierRoll(roll, least)
     end
     return max(q, max(1, min(#AR.TIERS, plain(least) and floor(least) or 1)))
 end
--- The points folded into a card: attack, health.
+-- The points spent on a card, stat by stat (a table made anew), and how
+-- many in all. `card.p` holds them; a card of before the stats has `pa` and
+-- `ph` (attack, health), which are Strength and Stamina.
 function AR.Points(card)
-    local pa = type(card) == "table" and plain(card.pa) and card.pa > 0 and floor(card.pa) or 0
-    local ph = type(card) == "table" and plain(card.ph) and card.ph > 0 and floor(card.ph) or 0
-    return pa, ph
+    local out, sum = {}, 0
+    local p = type(card) == "table" and type(card.p) == "table" and card.p or nil
+    for _, k in ipairs(AR.STATS) do
+        local v = p and plain(p[k]) and p[k] > 0 and floor(p[k]) or 0
+        out[k], sum = v, sum + v
+    end
+    if type(card) == "table" then
+        local pa = plain(card.pa) and card.pa > 0 and floor(card.pa) or 0
+        local ph = plain(card.ph) and card.ph > 0 and floor(card.ph) or 0
+        out.str, out.sta, sum = out.str + pa, out.sta + ph, sum + pa + ph
+    end
+    return out, sum
 end
--- A number with `n` points on it: each one more, or a twentieth where that
--- is more.
-function AR.Pointed(v, n)
-    if n <= 0 then return v end
-    return v + max(n, floor(v * AR.POINT * n + 0.5))
+-- A fighter's numbers from its stats: what it is born with (`f.born`), the
+-- points spent on it (`pts`, or none) and what its card's level and tier
+-- multiply everything by (`mul`). Health and blows are counted from the
+-- numbers it was born with, so with no points they are those to the unit.
+function AR.Build(f, pts, mul)
+    local b, o, s = f.born, f.ord, {}
+    mul = mul or 1
+    for _, k in ipairs(AR.STATS) do s[k] = b[k] + (pts and pts[k] or 0) end
+    f.stats = s
+    local function of(base, n, ord) return max(1, floor((base + n * ord / AR.ORDINARY) * mul + 0.5)) end
+    f.hp = of(f.hp0, s.sta - b.sta, o.hp)
+    f.atk = of(f.atk0, s.str - b.str, o.atk)
+    f.spell = of(b.int == b.str and f.atk0 or b.int * o.atk / AR.ORDINARY, s.int - b.int, o.atk)
+    f.heal = max(1, floor(s.spi * AR.MEND_PT * o.hp * mul + 0.5))
+    f.dodge = (s.agi - AR.ORDINARY) * AR.DODGE_PT
+    return f
+end
+-- A fighter just made is given the stats it is born with. `ordHp`,
+-- `ordAtk`: the health and the hit that are ordinary for its level.
+function AR.Shape(f, ordHp, ordAtk)
+    f.ord = { hp = max(1, ordHp), atk = max(1, ordAtk) }
+    f.hp0, f.atk0 = f.hp, f.atk
+    local strength = AR.ORDINARY * f.atk / f.ord.atk
+    f.born = {
+        str = strength, sta = AR.ORDINARY * f.hp / f.ord.hp,
+        int = f.keys.sorcery and max(AR.ORDINARY, strength) or AR.UNSCHOOLED,
+        spi = f.keys.mend and AR.ORDINARY or AR.UNSCHOOLED,
+        agi = f.suit == "guile" and AR.NIMBLE or AR.ORDINARY,
+    }
+    return AR.Build(f, nil, 1)
+end
+-- A stat as it is shown: a whole number, 1 at least.
+function AR.StatOf(f, k)
+    local v = type(f) == "table" and type(f.stats) == "table" and f.stats[k] or nil
+    return v and max(1, floor(v + 0.5)) or nil
+end
+-- How often a blow at `f` misses (a spell never does).
+function AR.MissAt(f, hexed)
+    return min(AR.DODGE_MAX, max(AR.DODGE_MIN, AR.MISS + (hexed and 0.35 or 0) + (type(f) == "table" and f.dodge or 0)))
+end
+-- The stats a card gives when it is spent on another: those it is ordinary
+-- or better at, in the order of AR.STATS; with none, its best one.
+function AR.Gives(f)
+    local out, best = {}, nil
+    if type(f) ~= "table" or type(f.stats) ~= "table" then return out end
+    for _, k in ipairs(AR.STATS) do
+        if AR.StatOf(f, k) >= AR.ORDINARY then out[#out + 1] = k end
+        if not best or f.stats[k] > f.stats[best] then best = k end
+    end
+    if #out == 0 and best then out[1] = best end
+    return out
 end
 -- A card's stamina: pips left (a card that never fought has them all).
 function AR.Pips(card)
@@ -351,7 +454,7 @@ function AR.Fighter(id, k, folk, lvlIf)
     if isFolk then f.keys.mend = true end
     if AR.TOUGH[rk or ""] then f.keys.guard = true end
     f.suit = AR.SuitOf(f)
-    return f
+    return AR.Shape(f, floor((k or 1) * AR.BaseHealth(lvl) + 0.5), AR.BaseHit(lvl))
 end
 -- A player you were grouped with, as a fighter. `pc` = { n, c, l }.
 function AR.Friend(pc, k)
@@ -360,7 +463,7 @@ function AR.Friend(pc, k)
     f.hp, f.atk = max(1, floor((k or 1) * AR.BaseHealth(pc.l) + 0.5)), max(1, AR.BaseHit(pc.l))
     for _, key in ipairs(AR.CLASS[pc.c or ""] or {}) do f.keys[key] = true end
     f.suit = AR.SuitOf(f)
-    return f
+    return AR.Shape(f, floor((k or 1) * AR.BaseHealth(pc.l) + 0.5), AR.BaseHit(pc.l))
 end
 -- Every creature of your own book that can fight, in the order of their
 -- numbers.
@@ -396,6 +499,7 @@ function AR.Boss(f)
     local b = {}
     for key, v in pairs(f) do b[key] = v end
     b.hp, b.atk = max(1, floor(f.hp * AR.BOSS.hp + 0.5)), max(1, floor(f.atk * AR.BOSS.atk + 0.5))
+    b.spell = max(1, floor((f.spell or f.atk) * AR.BOSS.atk + 0.5))
     b.boss = true
     return b
 end
@@ -406,10 +510,10 @@ end
 AR.ABILS = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" }
 AR.ABIL = {
     strike = { word = "Strike", short = "a plain blow", long = "A plain blow at the boss." },
-    mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", long = "Heals whoever in the party is worst off by three tenths of their health. Once every three turns." },
+    mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", long = "Heals whoever in the party is worst off: more, the higher this card's Spirit. Once every three turns." },
     guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the boss's blows", long = "The boss's next two blows must land on this card, which takes two fifths less from them. Once every four turns." },
     stun = { key = "stun", word = "Stun", cd = 4, short = "the boss loses a turn", long = "A blow that, if it lands, costs the boss its next turn. A boss just stunned shrugs off the next ones for a while. Once every four turns." },
-    bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", long = "A much harder blow that can't miss. Every other turn." },
+    bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", long = "A spell that can't miss, as hard as this card's Intellect makes it. Every other turn." },
     venom = { key = "venom", word = "Venom", cd = 3, short = "poisons the boss", long = "A blow that, if it lands, poisons the boss: a quarter of this card's attack, three turns running. Once every three turns." },
     plague = { key = "plague", word = "Plague", cd = 4, short = "the boss hits softer", long = "A blow that, if it lands, makes the boss hit a third softer for three turns. Once every four turns." },
     hex = { key = "hex", word = "Hex", cd = 4, short = "the boss misses more", long = "A blow that, if it lands, makes the boss miss far more often for three turns. Once every four turns." },
@@ -502,8 +606,7 @@ function AR.OfCard(card, k)
     local q, tier = AR.TierOf(card)
     local lv = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1))
     local mul = (1 + AR.GROW * (lv - 1)) * tier.mul
-    local pa, ph = AR.Points(card)
-    f.hp, f.atk = AR.Pointed(max(1, floor(f.hp * mul + 0.5)), ph), AR.Pointed(max(1, floor(f.atk * mul + 0.5)), pa)
+    AR.Build(f, (AR.Points(card)), mul)
     f.card, f.clv, f.u, f.q, f.pips = card, lv, card.u, q, AR.Pips(card)
     f.rules = AR.RulesOf(card, f)
     return f
@@ -519,7 +622,10 @@ function AR.PaceOf(fighters)
     return max(1, hp / (atk * 0.775 * AR.HITS))
 end
 -- One fight of a party against a boss, to the end. Nothing handed in is
--- written to. Fighters are numbered: the party's 1 to n, the boss n + 1.
+-- written to. A fighter's stats come into it as `atk` (Strength), `hp`
+-- (Stamina), `spell` (Intellect: a Bolt's blow; none = `atk`), `heal`
+-- (Spirit: what its Mend gives; none = AR.MEND of the mended one's health,
+-- the rule of before the stats) and `dodge` (Agility: AR.MissAt). Fighters are numbered: the party's 1 to n, the boss n + 1.
 -- Each round everyone standing acts once, in a shuffled order. A party card
 -- uses the first of its rules that holds and can be done, else it strikes.
 -- The boss hits whoever guards, else anyone, and uses its own tricks by
@@ -588,11 +694,11 @@ function AR.Battle(party, boss, rng, tell)
     -- a blow of a's on t: true when it landed and t still stands
     local function blow(a, t, spell, soft)
         local A, me, him = all[a], st[a], st[t]
-        if not spell and rng() < AR.MISS + (me.hexed > 0 and 0.35 or 0) then
+        if not spell and rng() < AR.MissAt(all[t], me.hexed > 0) then
             say({ k = "miss", a = a, t = t })
             return false
         end
-        local dmg = max(1, floor(A.atk * (0.55 + 0.45 * rng()) * pace * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t)))
+        local dmg = max(1, floor((spell and A.spell or A.atk) * (0.55 + 0.45 * rng()) * pace * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t)))
         him.hp = him.hp - dmg
         local s = stands(a, t)
         say({ k = spell and "spell" or "hit", a = a, t = t, dmg = dmg, hp = max(0, him.hp), s = s ~= 0 and s or nil })
@@ -680,7 +786,7 @@ function AR.Battle(party, boss, rng, tell)
                         for i = 1, n do
                             if not out(i) and (not t or share(i) < share(t)) then t = i end
                         end
-                        local heal = min(st[t].max - st[t].hp, max(1, floor(st[t].max * AR.MEND)))
+                        local heal = min(st[t].max - st[t].hp, max(1, A.heal or floor(st[t].max * AR.MEND)))
                         st[t].hp = st[t].hp + heal
                         say({ k = "mend", a = a, t = t, heal = heal, hp = st[t].hp })
                     elseif act == "guard" then
@@ -757,11 +863,12 @@ end
 -- The deck and the record (MinimalUIDB.arena, for every character):
 --   deck = { { u, id | pc = { n, c, l }, l, n, lv, xp, r, w, got,
 --              q (tier; none = the lowest), st (pips left; none = all),
---              sr (seconds rested toward the next), pa, ph (points) } }
+--              sr (seconds rested toward the next), p = { str, agi, sta,
+--              int, spi } (points spent on it; before the stats: pa, ph) } }
 --   party = { u, ... }   beaten = { [creature] = wins }   boss = creature
 --   fights, won, fallen, rolls (chances so far), found, uid, starter
 --   talked = { [creature] = day }, talkDay
---   luck (lucky finds left), folded, offered
+--   luck (lucky finds left), folded (cards spent on another), offered
 --   inn = { [character] = the time its rest is counted up to, while it rests }
 --   rev (2 since the rework: a deck of before it had `dead` cards)
 --   earned = { [zone] = { a = the game's achievement, t = when it was seen
@@ -925,31 +1032,33 @@ local function takeOut(a, card)
         if a.party[i] == card.u then table.remove(a.party, i) end
     end
 end
--- Card `fromU` given up to card `intoU` of its kind. The one kept gets a
--- point on `stat` ("atk" or "hp") while it has room, the points the other
--- had (attack first, as far as there is room), and xp: all the other was
--- ever given, and AR.FOLD_XP for each tier of it. Returns the card kept,
--- the levels it rose, the points it got, the xp; or nil (not two of a kind).
-function AR.Fold(a, fromU, intoU, stat)
+-- Card `fromU` SPENT on card `intoU`: any two cards of the deck. The one
+-- kept gets AR.PAY points for the other's tier on `stat`, which must be one
+-- the other gives (AR.Gives); every point that had been spent on the other,
+-- each on its own stat; and, where the two are one creature, xp: all the
+-- other was ever given, and AR.FOLD_XP for each tier of it. An earned card
+-- is never given up. Returns the card kept, the levels it rose, the points
+-- it got, the xp; or nil (nothing is lost by the asking).
+function AR.Pay(a, fromU, intoU, stat, k)
     local from, into = AR.Find(a, fromU), AR.Find(a, intoU)
-    if not (from and into and AR.Same(from, into)) then return nil end
-    -- (an earned card is never given up; others fold INTO it)
-    if from.z then return nil end
-    local pa, ph = AR.Points(into)
-    local fa, fh = AR.Points(from)
-    local room = max(0, AR.POINTS - pa - ph)
-    local got = 0
-    if room > 0 then
-        if stat == "hp" then ph = ph + 1 else pa = pa + 1 end
-        room, got = room - 1, 1
+    if not (from and into) or from == into or from.z or not AR.STAT[stat or ""] then return nil end
+    local ff = AR.OfCard(from, k)
+    local gives = false
+    for _, s in ipairs(AR.Gives(ff)) do gives = gives or s == stat end
+    if not gives then return nil end
+    local q = AR.TierOf(from)
+    local p, fp = AR.Points(into), AR.Points(from)
+    local got = AR.PAY[q] or 1
+    p[stat] = p[stat] + got
+    for _, s in ipairs(AR.STATS) do p[s], got = p[s] + fp[s], got + fp[s] end
+    local keep = {}
+    for _, s in ipairs(AR.STATS) do if p[s] > 0 then keep[s] = p[s] end end
+    into.p, into.pa, into.ph = keep, nil, nil
+    local xp, rose = 0, 0
+    if AR.Same(from, into) then
+        xp = AR.XpOf(from) + AR.FOLD_XP * q
+        rose = AR.Gain(into, xp)
     end
-    local na = min(room, fa)
-    pa, room, got = pa + na, room - na, got + na
-    local nh = min(room, fh)
-    ph, got = ph + nh, got + nh
-    into.pa, into.ph = pa > 0 and pa or nil, ph > 0 and ph or nil
-    local xp = AR.XpOf(from) + AR.FOLD_XP * (AR.TierOf(from))
-    local rose = AR.Gain(into, xp)
     takeOut(a, from)
     a.folded = a.folded + 1
     return into, rose, got, xp
@@ -1848,24 +1957,42 @@ local function suitSign(f)
     if not f or f.boss or not S.boss then return 0 end
     return AR.Stands(f.suit, S.boss.suit)
 end
--- What can be done with a card there is another of, as the lines of a
--- menu: { key, label }. "atk:<u>" / "hp:<u>" / "xp:<u>" fold it into card
--- <u>; "luck" offers it. Nothing for a card there is one of.
-function AR.FoldChoices(a, card)
+-- What a card's stats say of it, one line a stat: { key, word, number,
+-- points spent on it, what that comes to }. For the tooltip.
+function AR.StatLines(f, card)
     local out = {}
-    if type(card) == "table" and card.z then return out end
-    for _, o in ipairs(AR.Copies(a, card)) do
-        local _, tier = AR.TierOf(o)
-        local pa, ph = AR.Points(o)
-        local who = "Fold into the " .. tier.word .. " one, level " .. (plain(o.lv) and o.lv or 1)
-        if pa + ph < AR.POINTS then
-            out[#out + 1] = { key = "atk:" .. o.u, label = who .. ": a point of attack" }
-            out[#out + 1] = { key = "hp:" .. o.u, label = who .. ": a point of health" }
-        else
-            out[#out + 1] = { key = "xp:" .. o.u, label = who .. ": xp only (its points are full)" }
+    if type(f) ~= "table" or type(f.stats) ~= "table" then return out end
+    local pts = AR.Points(card)
+    local function line(k, words) out[#out + 1] = { k, AR.STAT[k].word, AR.StatOf(f, k), pts[k], words } end
+    line("str", "a blow of " .. f.atk)
+    line("agi", "blows miss it " .. floor(AR.MissAt(f) * 100 + 0.5) .. " in 100")
+    line("sta", f.hp .. " health")
+    line("int", f.keys.sorcery and ("a Bolt of " .. floor(f.spell * 1.6 + 0.5)) or "no spell yet")
+    line("spi", f.keys.mend and ("a Mend of " .. f.heal) or "no Mend yet")
+    return out
+end
+-- What a card can be spent on, as the lines of a menu: { key, label }.
+-- "<stat>:<u>" spends it on card <u> of the party for points of that stat
+-- (each stat it gives, each card seated; `only`: that card of the party
+-- alone); "luck" offers it, where there is another of its kind. Nothing for
+-- an earned card, and none of the first kind with nobody else seated.
+function AR.SpendChoices(a, card, only, k)
+    local out = {}
+    if type(card) ~= "table" or card.z then return out end
+    local f = AR.OfCard(card, k)
+    local n = AR.PAY[(AR.TierOf(card))] or 1
+    for _, u in ipairs(f and a.party or {}) do
+        local o = AR.Find(a, u)
+        local of = o and o ~= card and (not only or only == u) and AR.OfCard(o, k) or nil
+        if of then
+            for _, key in ipairs(AR.Gives(f)) do
+                local st = AR.STAT[key]
+                out[#out + 1] = { key = key .. ":" .. u, label = "Spend on " .. (o.n or of.name) .. ": " .. n .. " " .. st.word
+                    .. (AR.Same(card, o) and ", and its xp" or "") .. ((st.key and not of.keys[st.key]) and ("  (no use yet: " .. st.lack .. ")") or "") }
+            end
         end
     end
-    if #out > 0 then
+    if #AR.Copies(a, card) > 0 then
         local luck = (select(2, AR.TierOf(card))).luck
         out[#out + 1] = { key = "luck", label = "Offer for luck: " .. luck .. " lucky finds" }
     end
@@ -2063,21 +2190,25 @@ function AR.CardTip(c)
         GameTooltip:AddDoubleLine("Card level", lv >= tier.cap and (lv .. "  (the highest for " .. tier.word .. ")") or (lv .. "  (" .. (card.xp or 0) .. " of " .. AR.Need(lv) .. " xp)"), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
         if card.w then GameTooltip:AddDoubleLine("Bosses beaten", tostring(card.w), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94) end
         local pips = AR.Pips(card)
-        GameTooltip:AddDoubleLine("Stamina", pips .. " of " .. AR.STAMINA, 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+        GameTooltip:AddDoubleLine("Vigor", pips .. " of " .. AR.STAMINA, 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
         if pips <= 0 then
             GameTooltip:AddLine("Spent. It can't fight until it has rested.", RED[1], RED[2], RED[3], true)
         end
         if pips < AR.STAMINA then
-            GameTooltip:AddLine("Stamina comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", 0.6, 0.6, 0.65, true)
-        end
-        local pa, ph = AR.Points(card)
-        if pa + ph > 0 then
-            GameTooltip:AddDoubleLine("Folded in", (pa > 0 and (pa .. " attack") or "") .. (pa > 0 and ph > 0 and ", " or "") .. (ph > 0 and (ph .. " health") or "") .. "  (" .. (pa + ph) .. " of " .. AR.POINTS .. ")", 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+            GameTooltip:AddLine("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", 0.6, 0.6, 0.65, true)
         end
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddDoubleLine("Attack", tostring(f.atk), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
-    GameTooltip:AddDoubleLine("Health", tostring(f.hp), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+    -- (a card of yours: its five stats, the points spent on each in gold;
+    -- a boss: the two numbers it fights with, as before the stats)
+    local lines = (not f.boss and card) and AR.StatLines(f, card) or {}
+    for _, l in ipairs(lines) do
+        GameTooltip:AddDoubleLine(l[2] .. " " .. l[3] .. (l[4] > 0 and ("  " .. hex(GOLD) .. "+" .. l[4] .. "|r") or ""), l[5], 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+    end
+    if #lines == 0 then
+        GameTooltip:AddDoubleLine("Attack", tostring(f.atk), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+        GameTooltip:AddDoubleLine("Health", tostring(f.hp), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+    end
     GameTooltip:AddLine("In a fight every blow lands harder than on the card, so it is over in a few rounds.", 0.6, 0.6, 0.65, true)
     if f.boss then
         for _, k in ipairs(AR.Tricks(f)) do
@@ -2095,8 +2226,13 @@ function AR.CardTip(c)
             GameTooltip:AddLine(" ")
             if c.seated then GameTooltip:AddLine("Click to take it out of the party.", 0.6, 0.6, 0.65)
             elseif AR.Pips(card) > 0 then GameTooltip:AddLine("Click to put it in the party.", 0.6, 0.6, 0.65) end
-            if c.dup then GameTooltip:AddLine("You have another of these. Right-click to fold this one into it, or to offer it for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
-            if c.dupOf then GameTooltip:AddLine("You have another of these. Right-click that one to fold it into this.", 0.6, 0.6, 0.65, true) end
+            if not card.z then
+                local gives = {}
+                for _, key in ipairs(AR.Gives(f)) do gives[#gives + 1] = AR.STAT[key].word end
+                local n = AR.PAY[(AR.TierOf(card))] or 1
+                GameTooltip:AddLine("Right-click to spend it on a card of your party: it is gone, and that card gets " .. n .. (n == 1 and " point of " or " points of ") .. table.concat(gives, " or ") .. ".", 0.6, 0.6, 0.65, true)
+            end
+            if c.dup then GameTooltip:AddLine("You have another of these: spent on that one it gives its xp too, or it can be offered for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
         elseif not c.tile then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("Click to set its rules.", 0.6, 0.6, 0.65)
@@ -2448,8 +2584,8 @@ function AR:Refresh()
         elseif #S.party == 0 then
             local fit = 0
             for _, card in ipairs(a.deck) do if AR.Pips(card) > 0 then fit = fit + 1 end end
-            win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are spent. Their stamina comes back while you rest at an inn or in a city."
-                or "Put up to three cards from your deck in the party. A fight costs each a pip of stamina; a card that falls is spent until you have rested.")
+            win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are spent. Their vigor comes back while you rest at an inn or in a city."
+                or "Put up to three cards from your deck in the party. A fight costs each a pip of vigor; a card that falls is spent until you have rested.")
         else
             -- NOTHING OF THE TRIAL FIGHTS IS SHOWN (0.1.952). The player:
             -- "let's remove all the 'test battle results' data and text in
@@ -2560,30 +2696,33 @@ function AR:Toggle(card)
     self:Refresh()
     AR.Sound(how == "in" and "seat" or (how == "out" and "unseat" or "no"))
     if not how and win then
-        win.line:SetText(why == "spent" and ((card.n or "That card") .. " is spent. Its stamina comes back while you rest at an inn or in a city.")
+        win.line:SetText(why == "spent" and ((card.n or "That card") .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
             or "The party is full. Click one of its cards in your deck to take it out first.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
 end
--- A tile of the deck right-clicked: what can be done with a card there is
--- another of, as a menu (the addon's one menu).
+-- A tile of the deck right-clicked: what the card can be spent on, as a
+-- menu (the addon's one menu): each card of the party, or the one whose
+-- rules are shown alone.
 function AR:TileMenu(b)
     local a = AR.Bank()
     local card = b and b.card
     if not a or not win or S.state ~= "ready" or not card then return end
-    local opts = AR.FoldChoices(a, card)
+    local only = S.sel and a.party[S.sel] or nil
+    if only == card.u then only = nil end
+    local opts = AR.SpendChoices(a, card, only, AR.scale or 1)
     if #opts == 0 or type(ns.OpenMenu) ~= "function" then
-        win.line:SetText(card.z and "An earned card can't be given up. Another of its kind can be folded into it."
-            or "Only a card you have two of can be folded into the other, or offered for luck.")
+        win.line:SetText(card.z and "An earned card can't be given up. Other cards can be spent on it."
+            or "A card is spent on a card of your party. Put the one you want to grow in the party first, then right-click the one to spend.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("no")
         return
     end
-    ns.OpenMenu(b, opts, nil, function(key) AR:Folding(card, key) end, 250, true)
+    ns.OpenMenu(b, opts, nil, function(key) AR:Spending(card, key) end, 300, true)
 end
 -- A line of that menu picked: the card is given up, and it is said what
 -- for.
-function AR:Folding(card, key)
+function AR:Spending(card, key)
     local a = AR.Bank()
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
     local name = card.n or "The card"
@@ -2594,10 +2733,11 @@ function AR:Folding(card, key)
         sound = "fold"
     else
         local stat, u = tostring(key):match("^(%a+):(%d+)$")
-        local into, rose, got, xp = AR.Fold(a, card.u, tonumber(u), stat == "hp" and "hp" or "atk")
+        local into, rose, got, xp = AR.Pay(a, card.u, tonumber(u), stat, AR.scale or 1)
         if not into then return end
-        words = name .. " is folded in: " .. (got > 0 and (got .. (got == 1 and " point" or " points") .. " and ") or "") .. xp .. " xp"
-            .. (rose > 0 and (". It rose " .. rose .. (rose == 1 and " level." or " levels.")) or ".")
+        words = name .. " is spent on " .. (into.n or "that card") .. ": " .. got .. (got == 1 and " point" or " points")
+            .. (got == (AR.PAY[(AR.TierOf(card))] or 1) and (" of " .. AR.STAT[stat].word) or (", " .. AR.STAT[stat].word .. " and what had been spent on it"))
+            .. (xp > 0 and (", and " .. xp .. " xp") or "") .. (rose > 0 and (". It rose " .. rose .. (rose == 1 and " level." or " levels.")) or ".")
         sound = rose > 0 and "level" or "fold"
     end
     S.sel = nil
@@ -2720,7 +2860,7 @@ function AR:Finish()
         end
     end
     local gone = (#lost > 0 and (" Fallen and spent: " .. table.concat(lost, ", ") .. ".") or "")
-        .. (#tired > 0 and (" Out of stamina: " .. table.concat(tired, ", ") .. ".") or "")
+        .. (#tired > 0 and (" Out of vigor: " .. table.concat(tired, ", ") .. ".") or "")
     if res.out == "win" then
         win.line:SetText(S.boss.name .. " is beaten! " .. S.xp .. " xp to each card left standing." .. gone)
         win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])

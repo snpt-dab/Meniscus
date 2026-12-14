@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [965] = {
+        "Arena: every card now has five stats, on its tooltip: Strength (its blows), Agility (how often blows miss it), Stamina (its health), Intellect (its Bolt) and Spirit (its Mend).",
+        "Arena: a Mend heals by the Spirit of the card that mends, where it used to heal three tenths of the mended card's health.",
+        "Arena: any card can be spent on a card of your party: right-click it in your deck. It is gone, and the other card gets points in a stat the spent one was good at, more for a higher tier. This takes the place of folding in a duplicate, and a card has no most it can hold.",
+        "Arena: the pips a fight costs are called vigor now, since Stamina is the stat for health.",
+    },
     [959] = {
         "Right-click a quickslot on the map's rim (food, potions, professions) to keep its row open: it stays while you use things from it and click elsewhere, in a fight too. Click the quickslot to close it.",
         "A row kept open is open again the next time you log in.",
@@ -883,7 +889,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)
