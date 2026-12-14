@@ -123,6 +123,76 @@ cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights 
    kind of card and not only a place?
 4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
 
+## Mana, schools, ability cards: one model for all of it (WHITEBOARD of 2026-12-14; NOTHING BUILT)
+
+The player, "still spitballing": "should a mana system be built in as well? additionally,
+can we have specializations into different class spells? for example, for the Tank role,
+we allow a Tank card to select from ANY tank skill and learn it, and then have that as a
+"use it to improve it" ability. maybe we have Ability cards drop randomly in the world.
+any way to reconcile all that?" and "feel free to push back on things you really don't
+like".
+
+MEASURED for the question of mana (the scratch copy; level 10 cards against the level 16
+boss): a fight lasts 7 to 8 rounds (5 at the least, 11 at the most), with three cards
+today and with five against a boss striking twice. A mender who heals 0.6 of a card
+mends 2.2 times a fight.
+
+### The model Claude put to the player
+
+Two kinds of card, each with one job, and three ways a card grows, each from its own
+source:
+
+- A CREATURE card is a fighter. Spent on another, it gives STAT points (the stats draft
+  below, items 1, 2, 4, 5 and 6, stands).
+- An ABILITY card is a skill. Spent on a fighter, it teaches that skill. This takes the
+  place of item 3 of the stats draft ("an ability is known from a stat") and of the
+  roles proposal ("a card paid to teach another").
+- A stat opens a SCHOOL: Stamina 15 the tank's, Spirit 10 the healer's, Intellect 10
+  the caster's (Strength and Agility theirs, later). A card may learn ANY skill of a
+  school it has opened, from an ability card of that skill: "any" means no creature is
+  shut out of a skill; what limits it is what has been found. A card may know more
+  skills than its tier has rule slots: the slots are what it takes into a fight.
+- A skill has a RANK that rises by use. Counted as: fights WON in which the card used
+  it, not casts.
+- So a card grows three ways: its level (fights won), its stats (cards spent, a point a
+  level), its skills' ranks (use). That is as many as Claude would carry.
+- What a creature does to you in the world (stun, venom, plague, hex) stays its own from
+  birth, as now.
+
+### Where Claude pushed back
+
+1. MANA, not now, and never beside cooldowns. A fight is 7 or 8 rounds and a healer
+   casts twice in it: a pool of mana would say nothing a cooldown does not already say,
+   and it would be a second bar on every card and a second thing every rule has to
+   mind. Mana earns its place when something OUTLASTS a fight: a dungeon run of rooms
+   where mana and health are carried from room to room ("the healer is out of mana
+   before the boss"). So: build mana WITH the run, as the run's resource, in the place
+   of cooldowns for spells; Intellect the size of the pool, Spirit what comes back
+   between rooms (which gives Spirit a second job). Without the run, no mana.
+2. "Use it to improve it" counted by casts rewards the wrong play in a fight the player
+   does not steer: a rule set to "always Mend" against the weakest boss farms it, and a
+   well-set healer who only mends when needed never grows. Hence: by fights won in which
+   it was used.
+3. Ability cards as one more random drop from any kill: finds were halved today (a kill
+   in fifty); a second kind of card in the same roll thins the creature cards, a roll of
+   its own puts the finds back up. Better sources, both true of this game's world: a
+   BEATEN BOSS gives a skill of its own (the answer to "what should a beaten boss give",
+   open since before the shelf, and what a dungeon is for), and a creature that uses a
+   skill on you can drop it (hunt what stuns for Stun). A plain random drop only as a
+   rare extra.
+4. The skills themselves have to be written: eight exist (Mend, Guard, Stun, Bolt,
+   Venom, Plague, Hex, Bane). "Any tank skill" needs a tank's list. Start with three
+   schools of three, each skill something a rule can say and a card can show; more once
+   those have been played. Names and effects are ours (never another game's lists taken
+   for this game's).
+5. THE ORDER. Nothing of five cards has been played yet, and the pile is now: stats,
+   spending, rows, turn order, a boss that strikes twice, schools, ability cards, ranks,
+   a run of rooms, mana. Each step below can be played before the next is begun:
+   1. stats on the card and spending a creature card for points;
+   2. the new fight: five seats in two rows, order by Agility, the boss twice a round;
+   3. schools, ability cards (a beaten boss gives one), ranks by use;
+   4. the run of rooms, and mana with it.
+
 ## Stats: five numbers a card is built from (DRAFT of 2026-12-14; NOTHING BUILT)
 
 The player, after the roles whiteboard below: "can we do stats for the cards then? i don't
