@@ -16,6 +16,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- A card's page is pinned under the deck's list from the right-click menu; the tooltip is short
+  (0.1.968). UNSEEN IN GAME.
 - A tier gives growth, not size: every card earns a point a level to place on a stat, higher
   tiers more; elites and tiers trimmed (0.1.967). UNSEEN IN GAME.
 - A card's health and blows go by its CARD level, not its creature's level in the world
@@ -129,6 +131,50 @@ cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights 
 3. Should cards lean by kind (a tank's health, a caster's frailty), so the front row is a
    kind of card and not only a place?
 4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
+
+## A card's page, pinned under the deck's list (0.1.968; `AR.PageOf`, `AR.PageFill`, `AR:Pin`, `AR.ListRows`, `S.pin`, `win.page`, `PAGE_ROWS`; tag `stage/before-card-page`)
+
+The player: "let's move this tooltip thing into a real panel, use the left side of this
+panel as a right-click option to open and pin a card's full stats and info panel over
+there, please. let's also add some styling that matches our other meniscus styles".
+No picture came with it. READ AS: in the DECK's side of the window (the left one), under
+the list. Not read as: a panel hanging off the window's left edge, or one in the place of
+the whole list. If they meant another place, the page is one frame (`win.page`) with one
+anchor.
+
+- WHERE. `win.page`, as wide as the list, `PAGE_ROWS` (17) of its 31 rows high, at the
+  foot of the list. While a page is pinned the list shows 14 rows (`AR.ListRows`): the
+  wheel, the thumb and the rows drawn all go by that. The pin is the session's (`S.pin`,
+  a card's `u`); a card gone from the deck or the bestiary lets it go.
+- HOW IT OPENS. The first line of a deck row's right-click menu, "Open its page" (then
+  "Close its page"); a right click on a card of the party (the left still sets its
+  rules; the boss has no page); the X on the page. So the menu now opens for every card
+  the bestiary knows; with nothing to spend it on and no point to place, the line about
+  spending is still said and there is no refusing sound.
+- WHAT IS ON IT, top to bottom, each part hung on the one above: the name in the tier's
+  colour (the page is ringed in it too) and the X; one dim line "Tier · kind · rank ·
+  suit"; "Level N" with the xp to the next as words and a thin bar in the accent; Vigor
+  as pips; notes in their colours (the signature's words, how its suit stands against
+  the boss on the table, spent, when vigor comes back, bosses beaten, what it gives when
+  spent); STATS: a row a stat (name, number, points placed in gold, what it comes to; a
+  "+" pill while points wait, a click places one with no menu; pointed at, what the stat
+  does); ABILITIES: each by name in gold and what it does.
+- THE TOOLTIP of a card of yours keeps: tier, the signature's line, its suit and how it
+  stands against the boss, card level, vigor, attack and health, points waiting, its
+  abilities BY NAME, and what a click and a right click do. Gone from it: the five stat
+  lines, what the abilities do, the xp, bosses beaten, when vigor comes back, what it
+  gives when spent. The boss's tooltip is as it was.
+- STYLE: a rounded card (`ns.RoundedRect`), dim capital labels as the sides have,
+  hairlines, `ns.Pill` for the plus, our own X (`micro_clear.tga`), the tier's and the
+  suits' colours. No new picture file.
+- NOT KNOWN, each unseen: that the wrapped notes push the stats down as anchored (a
+  frame hung on a text's foot); that 17 rows are enough for a card with three abilities
+  and four lines of notes (the abilities' text is cut at the page's foot if not); how it
+  reads at the window's size.
+- Tests: 432 checks (10af2b the list beside a page; 16ca to 16cj the page; 10ad, 16ak3,
+  16as, 16at, 18F, 18G reworded; the stand-in menu keeps the page's line apart, in
+  `MENU.all`); 55 bugs put back with `mutpage.py` in the scratchpad.
+- UNSEEN IN GAME.
 
 ## A tier is what a card can become: points earned by levelling, and the trim (0.1.967; `AR.Earned`, `AR.Owed`, `AR.Place`, `AR.Worth`, `AR.PlaceChoices`, `AR.TEMPER`, `AR.Tempered`, `AR.TIERS[q].every`, `card.lp`; tag `stage/before-tier-growth`)
 
