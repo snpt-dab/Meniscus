@@ -87,16 +87,26 @@ AR.PARTY, AR.SLOTS, AR.STARTER = 3, 4, 3
 AR.LEVEL_MAX, AR.NEED = 10, 30
 AR.XP_MIN, AR.XP_MAX = 4, 40
 -- THE TIERS, lowest first. `mul`: health and attack times this; `cap`: the
--- highest card level; `slots`: how many rules; `share`: of a hundred finds;
+-- highest card level; `every`: one more point to place at every so many
+-- levels (see AR.Earned); `slots`: how many rules; `share`: of a hundred finds;
 -- `luck`: lucky finds for one offered; `color`: ours, used where the game's
 -- own colour for that quality can't be read (the lowest is always ours: the
 -- game's is plain white). Every number is Claude's, to be tuned in play.
+-- A TIER IS WHAT A CARD CAN BECOME, NOT WHAT IT IS THE DAY IT IS FOUND
+-- (0.1.967). Asked what else than health could tell elites and tiers
+-- apart, Claude proposed points to place at the find, by tier, and smaller
+-- multipliers; the player: "build 1 and 4 now, unless you think it might be
+-- better to have an extra point per tier awarded more often. so acquiring
+-- higher tiers is more about potential growth than immediate reward".
+-- Claude's pick: the second. So `mul` went from 1 / 1.15 / 1.35 / 1.6 / 2
+-- to the numbers here, nothing is given at the find, and every card earns
+-- points as it levels, a higher tier more of them and for longer.
 AR.TIERS = {
     { word = "Common", mul = 1, cap = 10, slots = 2, share = 0.60, luck = 2, color = { 0.66, 0.66, 0.70 } },
-    { word = "Uncommon", mul = 1.15, cap = 12, slots = 3, share = 0.27, luck = 4, color = { 0.12, 1.00, 0.00 } },
-    { word = "Rare", mul = 1.35, cap = 15, slots = 3, share = 0.10, luck = 8, color = { 0.00, 0.44, 0.87 } },
-    { word = "Epic", mul = 1.6, cap = 18, slots = 4, share = 0.027, luck = 16, color = { 0.64, 0.21, 0.93 } },
-    { word = "Legendary", mul = 2, cap = 20, slots = 4, share = 0.003, luck = 32, color = { 1.00, 0.50, 0.00 } },
+    { word = "Uncommon", mul = 1.06, cap = 12, every = 4, slots = 3, share = 0.27, luck = 4, color = { 0.12, 1.00, 0.00 } },
+    { word = "Rare", mul = 1.12, cap = 15, every = 3, slots = 3, share = 0.10, luck = 8, color = { 0.00, 0.44, 0.87 } },
+    { word = "Epic", mul = 1.18, cap = 18, every = 2, slots = 4, share = 0.027, luck = 16, color = { 0.64, 0.21, 0.93 } },
+    { word = "Legendary", mul = 1.25, cap = 20, every = 1, slots = 4, share = 0.003, luck = 32, color = { 1.00, 0.50, 0.00 } },
 }
 -- How often a kill is a card, and the least its tier can be, by what was
 -- killed. An ELITE is found as often as anything (every creature of a
@@ -154,6 +164,9 @@ AR.MEND_PT, AR.DODGE_PT, AR.DODGE_MIN, AR.DODGE_MAX = 0.06, 0.015, 0.02, 0.6
 -- most it can hold (before 0.1.965: ten, a twentieth each, of attack or
 -- health, and only from another of its own creature).
 AR.PAY = { 1, 2, 3, 5, 8 }
+-- What a card gives when it is spent: its tier's points, and the points it
+-- had earned by levelling and not placed (they are not lost with it).
+function AR.Worth(card) return (AR.PAY[(AR.TierOf(card))] or 1) + AR.Owed(card) end
 AR.FOLD_XP = 15
 AR.MEND, AR.GUARD, AR.WARY, AR.NEAR_DEATH = 0.30, 0.40, 3, 0.25
 AR.FOLK_LEVEL = 5
@@ -281,6 +294,51 @@ function AR.Points(card)
     end
     return out, sum
 end
+-- POINTS A CARD EARNS BY LEVELLING (0.1.967): one at every level it
+-- rises, and one more at every `every` levels for a tier that has it
+-- (Uncommon every fourth, Rare every third, Epic every second, Legendary
+-- every level). Nothing at level 1. At its highest level a Common card has
+-- earned 9, an Uncommon 13, a Rare 18, an Epic 25, a Legendary 38. Worked
+-- out from the level, never kept: a card levelled before this has them too.
+function AR.Earned(card)
+    if type(card) ~= "table" then return 0 end
+    local _, tier = AR.TierOf(card)
+    local up = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1)) - 1
+    return up + (tier.every and floor(up / tier.every) or 0)
+end
+-- ... and how many of them wait to be placed (`card.lp`: placed so far).
+function AR.Owed(card)
+    if type(card) ~= "table" then return 0 end
+    return max(0, AR.Earned(card) - (plain(card.lp) and card.lp > 0 and floor(card.lp) or 0))
+end
+-- A card's points written down (and those of before the stats let go).
+local function setPoints(card, p)
+    local keep = {}
+    for _, s in ipairs(AR.STATS) do if p[s] > 0 then keep[s] = p[s] end end
+    card.p, card.pa, card.ph = keep, nil, nil
+end
+-- One of the points a card is owed, placed on a stat: any of the five, the
+-- player's pick, and for good. Returns the card and how many are left.
+function AR.Place(a, u, stat)
+    local card = AR.Find(a, u)
+    if not card or not AR.STAT[stat or ""] or AR.Owed(card) < 1 then return nil end
+    local p = AR.Points(card)
+    p[stat] = p[stat] + 1
+    setPoints(card, p)
+    card.lp = (plain(card.lp) and card.lp > 0 and floor(card.lp) or 0) + 1
+    return card, AR.Owed(card)
+end
+-- AN ELITE'S CARD IS A TOUGHER CARD, NOT A WALL (0.1.967; the player on a
+-- level 1 Hogger: "way too much for what this is"). Of what a creature has
+-- over the ordinary in Strength, Stamina and Intellect, a card keeps
+-- AR.TEMPER: an elite of three times the health is a card of Stamina 15.
+-- What it has under the ordinary it keeps whole. A boss is not a card.
+AR.TEMPER = 0.25
+AR.TEMPERED = { str = true, sta = true, int = true }
+function AR.Tempered(k, v)
+    if AR.TEMPERED[k] and v > AR.ORDINARY then return AR.ORDINARY + (v - AR.ORDINARY) * AR.TEMPER end
+    return v
+end
 -- What is ordinary at a level: health (by the book's scale `k`) and hit.
 function AR.Ordinary(lvl, k)
     return max(1, floor((k or 1) * AR.BaseHealth(lvl) + 0.5)), max(1, AR.BaseHit(lvl))
@@ -295,7 +353,7 @@ end
 -- do something about the HP spread. hogger has way too much for what this
 -- is. since he comes in at level 11, then at level one we'd need to do some
 -- maths to reduce that HP pool". So a card's stats are its SHAPE (an elite's
--- Stamina is 24 at any level), and each stat is counted against what is
+-- Stamina is the same at any level; tempered, see AR.Tempered), and each stat is counted against what is
 -- ordinary at the card's own level: a card of level 1 is its creature as a
 -- level 1 one, and every card level is a level of the game's own curve
 -- (AR.BaseHealth, AR.BaseHit), which takes the place of AR.GROW a level.
@@ -304,7 +362,7 @@ end
 function AR.Build(f, pts, mul, lv)
     local b, o, s = f.born, f.ord, {}
     mul = mul or 1
-    for _, k in ipairs(AR.STATS) do s[k] = b[k] + (pts and pts[k] or 0) end
+    for _, k in ipairs(AR.STATS) do s[k] = (lv and AR.Tempered(k, b[k]) or b[k]) + (pts and pts[k] or 0) end
     f.stats = s
     f.dodge = (s.agi - AR.ORDINARY) * AR.DODGE_PT
     if lv then
@@ -1074,12 +1132,10 @@ function AR.Pay(a, fromU, intoU, stat, k)
     if not gives then return nil end
     local q = AR.TierOf(from)
     local p, fp = AR.Points(into), AR.Points(from)
-    local got = AR.PAY[q] or 1
+    local got = AR.Worth(from)
     p[stat] = p[stat] + got
     for _, s in ipairs(AR.STATS) do p[s], got = p[s] + fp[s], got + fp[s] end
-    local keep = {}
-    for _, s in ipairs(AR.STATS) do if p[s] > 0 then keep[s] = p[s] end end
-    into.p, into.pa, into.ph = keep, nil, nil
+    setPoints(into, p)
     local xp, rose = 0, 0
     if AR.Same(from, into) then
         xp = AR.XpOf(from) + AR.FOLD_XP * q
@@ -1997,6 +2053,20 @@ function AR.StatLines(f, card)
     line("spi", f.keys.mend and ("a Mend of " .. f.heal) or "no Mend yet")
     return out
 end
+-- The points a card is owed, as the lines of a menu: "put:<stat>" for each
+-- of the five. Nothing for a card owed none.
+function AR.PlaceChoices(card, k)
+    local out = {}
+    local n = AR.Owed(card)
+    local f = n > 0 and AR.OfCard(card, k) or nil
+    if not f then return out end
+    for _, key in ipairs(AR.STATS) do
+        local st = AR.STAT[key]
+        out[#out + 1] = { key = "put:" .. key, label = "Put a point in " .. st.word .. "  (" .. n .. " to place)"
+            .. ((st.key and not f.keys[st.key]) and ("  (no use yet: " .. st.lack .. ")") or "") }
+    end
+    return out
+end
 -- What a card can be spent on, as the lines of a menu: { key, label }.
 -- "<stat>:<u>" spends it on card <u> of the party for points of that stat
 -- (each stat it gives, each card seated; `only`: that card of the party
@@ -2006,7 +2076,7 @@ function AR.SpendChoices(a, card, only, k)
     local out = {}
     if type(card) ~= "table" or card.z then return out end
     local f = AR.OfCard(card, k)
-    local n = AR.PAY[(AR.TierOf(card))] or 1
+    local n = AR.Worth(card)
     for _, u in ipairs(f and a.party or {}) do
         local o = AR.Find(a, u)
         local of = o and o ~= card and (not only or only == u) and AR.OfCard(o, k) or nil
@@ -2231,6 +2301,10 @@ function AR.CardTip(c)
     for _, l in ipairs(lines) do
         GameTooltip:AddDoubleLine(l[2] .. " " .. l[3] .. (l[4] > 0 and ("  " .. hex(GOLD) .. "+" .. l[4] .. "|r") or ""), l[5], 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
     end
+    local owed = (not f.boss and card) and AR.Owed(card) or 0
+    if owed > 0 then
+        GameTooltip:AddLine(owed .. (owed == 1 and " point" or " points") .. " to place, earned by levelling: right-click it in your deck and pick a stat.", GOLD[1], GOLD[2], GOLD[3], true)
+    end
     if #lines == 0 then
         GameTooltip:AddDoubleLine("Attack", tostring(f.atk), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
         GameTooltip:AddDoubleLine("Health", tostring(f.hp), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
@@ -2255,7 +2329,7 @@ function AR.CardTip(c)
             if not card.z then
                 local gives = {}
                 for _, key in ipairs(AR.Gives(f)) do gives[#gives + 1] = AR.STAT[key].word end
-                local n = AR.PAY[(AR.TierOf(card))] or 1
+                local n = AR.Worth(card)
                 GameTooltip:AddLine("Right-click to spend it on a card of your party: it is gone, and that card gets " .. n .. (n == 1 and " point of " or " points of ") .. table.concat(gives, " or ") .. ".", 0.6, 0.6, 0.65, true)
             end
             if c.dup then GameTooltip:AddLine("You have another of these: spent on that one it gives its xp too, or it can be offered for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
@@ -2569,6 +2643,8 @@ local function underWords(i)
     local card, f = S.cards[i], S.party[i]
     local lv = f.clv or 1
     local words = lv >= AR.CapOf(card) and ("Level " .. lv) or ("Level " .. lv .. " · " .. (card.xp or 0) .. "/" .. AR.Need(lv))
+    local owed = AR.Owed(card)
+    if owed > 0 then words = words .. " · " .. hex(GOLD) .. owed .. " to place|r" end
     return words
 end
 
@@ -2657,7 +2733,8 @@ function AR:Refresh()
             b.name:SetText(card.n or (f and f.name) or "?")
             local nc = q > 1 and tc or T.text
             b.name:SetTextColor(nc[1], nc[2], nc[3])
-            b.lvl:SetText(f and ("Lv " .. (f.clv or 1)) or "")
+            -- (points waiting to be placed: the level in gold with a plus)
+            b.lvl:SetText(f and (AR.Owed(card) > 0 and (hex(GOLD) .. "Lv " .. (f.clv or 1) .. "+|r") or ("Lv " .. (f.clv or 1))) or "")
             b.sub:SetText(f and (f.atk .. " / " .. f.hp) or "unknown")
             b:SetAlpha(pips <= 0 and 0.5 or 1)
             setPips(b.pips, pips)
@@ -2738,7 +2815,8 @@ function AR:TileMenu(b)
     if not a or not win or S.state ~= "ready" or not card then return end
     local only = S.sel and a.party[S.sel] or nil
     if only == card.u then only = nil end
-    local opts = AR.SpendChoices(a, card, only, AR.scale or 1)
+    local opts = AR.PlaceChoices(card, AR.scale or 1)
+    for _, o in ipairs(AR.SpendChoices(a, card, only, AR.scale or 1)) do opts[#opts + 1] = o end
     if #opts == 0 or type(ns.OpenMenu) ~= "function" then
         win.line:SetText(card.z and "An earned card can't be given up. Other cards can be spent on it."
             or "A card is spent on a card of your party. Put the one you want to grow in the party first, then right-click the one to spend.")
@@ -2755,6 +2833,23 @@ function AR:Spending(card, key)
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
     local name = card.n or "The card"
     local words, sound
+    local put = tostring(key):match("^put:(%a+)$")
+    if put then
+        -- (a point placed: the menu comes back while more wait, so a row of
+        -- them is a row of clicks)
+        local got, left = AR.Place(a, card.u, put)
+        if not got then return end
+        self:Refresh()
+        win.line:SetText(name .. ": a point of " .. AR.STAT[put].word .. "." .. (left > 0 and (" " .. left .. " more to place.") or ""))
+        win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+        AR.Sound("fold")
+        if left > 0 then
+            for _, b in ipairs(tiles) do
+                if b.card == card and b:IsShown() then AR:TileMenu(b) break end
+            end
+        end
+        return
+    end
     if key == "luck" then
         if not AR.Offer(a, card.u) then return end
         words = name .. " is offered up. Your next " .. a.luck .. (a.luck == 1 and " find rolls" or " finds roll") .. " for a tier twice and keep the better."
@@ -2764,7 +2859,7 @@ function AR:Spending(card, key)
         local into, rose, got, xp = AR.Pay(a, card.u, tonumber(u), stat, AR.scale or 1)
         if not into then return end
         words = name .. " is spent on " .. (into.n or "that card") .. ": " .. got .. (got == 1 and " point" or " points")
-            .. (got == (AR.PAY[(AR.TierOf(card))] or 1) and (" of " .. AR.STAT[stat].word) or (", " .. AR.STAT[stat].word .. " and what had been spent on it"))
+            .. (got == AR.Worth(card) and (" of " .. AR.STAT[stat].word) or (", " .. AR.STAT[stat].word .. " and what had been spent on it"))
             .. (xp > 0 and (", and " .. xp .. " xp") or "") .. (rose > 0 and (". It rose " .. rose .. (rose == 1 and " level." or " levels.")) or ".")
         sound = rose > 0 and "level" or "fold"
     end

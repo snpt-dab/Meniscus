@@ -16,6 +16,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- A tier gives growth, not size: every card earns a point a level to place on a stat, higher
+  tiers more; elites and tiers trimmed (0.1.967). UNSEEN IN GAME.
 - A card's health and blows go by its CARD level, not its creature's level in the world
   (0.1.966; the player on Hogger at 53 / 1158: "way too much for what this is"). UNSEEN IN GAME.
 - A card is five stats and any card can be spent on another for points (0.1.965): step 1
@@ -127,6 +129,58 @@ cards of level 10, health 300, attack 21; no suits in it; 1,000 to 2,000 fights 
 3. Should cards lean by kind (a tank's health, a caster's frailty), so the front row is a
    kind of card and not only a place?
 4. Reach by suit (Sorcery, and hunters), or should it be its own mark on a card?
+
+## A tier is what a card can become: points earned by levelling, and the trim (0.1.967; `AR.Earned`, `AR.Owed`, `AR.Place`, `AR.Worth`, `AR.PlaceChoices`, `AR.TEMPER`, `AR.Tempered`, `AR.TIERS[q].every`, `card.lp`; tag `stage/before-tier-growth`)
+
+The player, after 0.1.966: "what other options should we consider for buffing elites and
+uniques and rarity tiers and etc, rather than solely HP? spell slots? initial free points
+to spend?" Claude's answer: give each axis its own kind of reward (rank = identity, tier =
+potential, level and points = size), and four options: (1) points to place at the find,
+by tier; (2) ability slots by tier (step 3); (3) a signature trait for rares, from what
+the bestiary knows the creature does (step 3); (4) smaller raw multipliers. The player:
+"build 1 and 4 now, unless you think it might be better to have an extra point per tier
+awarded more often. so acquiring higher tiers is more about potential growth than
+immediate reward". CLAUDE'S PICK: the second way, wholly; nothing is given at the find.
+
+- THE TRIM (option 4). Tier multipliers 1 / 1.06 / 1.12 / 1.18 / 1.25 (were 1 / 1.15 /
+  1.35 / 1.6 / 2). Of what a creature has OVER the ordinary (10) in Strength, Stamina and
+  Intellect a CARD keeps a quarter (`AR.TEMPER`; `AR.Build` with a level); under the
+  ordinary it keeps all; Agility and Spirit as they are. A boss is its creature as in
+  the world, untouched, and `AR.RANK` is untouched (it is the boss's too).
+- POINTS BY LEVELLING. `AR.Earned(card)`: one for every level risen, and one more at
+  every 4th / 3rd / 2nd / every level for Uncommon / Rare / Epic / Legendary. At the
+  tier's highest level: 9 / 13 / 18 / 25 / 38. Worked out from the level, never kept, so
+  a card levelled before this has them. `card.lp` counts the placed; `AR.Owed` the rest.
+- PLACING. Right-click a card in the deck: five lines "Put a point in <Stat>  (N to
+  place)" come first, whoever is in the party (an earned card too), then the lines for
+  spending it. A pick places one for good (no taking back; not asked for), says so, and
+  while more wait the menu opens again on that card's row. The player may put a point on
+  ANY stat (Intellect and Spirit are marked "no use yet" where the card has no Bolt or
+  Mend). Shown: the row's level gold with a plus ("Lv 3+"), a gold line on the tooltip,
+  "· N to place" under a card of the party.
+- A SPENT CARD GIVES its tier's points AND the points it had earned and never placed
+  (`AR.Worth`), on the stat picked; the menu's line counts them.
+- THIS IS THE "POINT AT EVERY LEVEL" of the stats draft's step 4, built early because
+  tier growth needs it. Claude's picks, unasked: the base point every level for every
+  card; the cadence 4 / 3 / 2 / 1; no respec; unplaced points going with a spent card.
+- ON THE PLAYER'S SAVED DECK (attack / health): Hogger level 1 **7 / 63** (was 12 / 167
+  on 0.1.966, 53 / 1158 before), level 5 16 / 183, level 10 28 / 387; its Stamina reads
+  15, Strength 11. The young wolves 5 / 37 (Stamina 12 tempered to 10.5). Plain level 1
+  cards 5 / 36.
+- HOW FAR UP THE PLAYER'S LADDER (three alike, no rules, the highest boss beaten 35 in
+  100): Common level 10 with nothing placed boss 205 of 270, with their 9 points (5
+  Stamina, 4 Strength) 230; Epic level 18 with nothing placed 246, with their 25 points
+  the last boss (a level 60 creature); Legendary at 20 with 38: the last. So points are
+  what carries a party up, and the question of a card's highest level against creatures
+  of 60 is answered for now: left as it is. Points are strong on purpose ("it's possible
+  some cards will become overpowered, and that's ok").
+- NOT BUILT, decided for step 3: ability slots by tier, a rare's signature trait.
+  Smaller levers named and not taken: a fourth pip of vigor for an elite, a party aura
+  by family, front-row perks.
+- Tests: 421 checks (2i to 2i3, 16ag1 to 16ag3, 16ba to 16be; 16r, 16u, 16aa6, 16ac,
+  16ad reworded); 42 bugs put back with `mutgrowth.py` in the scratchpad, each caught (7
+  by a crash); the two earlier lists refreshed and each caught (44, 18).
+- UNSEEN IN GAME.
 
 ## A card's numbers go by its CARD level (0.1.966; `AR.Ordinary`, `AR.Build(f, pts, mul, lv)`, `AR.Shape(f, lvl, k)`, `f.k`; `AR.GROW` is GONE; tag `stage/before-card-level-maths`)
 
