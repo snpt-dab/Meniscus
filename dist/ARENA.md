@@ -29,6 +29,11 @@ shelf ...") and is not repeated here. Newest decisions first.
   the meeting is let go, and one time in two (`AR.FLEE`) every card of the party pays a
   pip. Locked in, nothing is spent ON a card of the party either ("block that too").
   UNSEEN IN GAME.
+- IDEA FOR LATER, the player's (2026-12-15, after Flee shipped; NOT BUILT, not to start
+  unasked): "we need an item or ability for cards to gain a "flee without consequence"
+  ability imo". Belongs with step 3 (ability cards, ability slots). Open when it is
+  taken up: an item used up or a standing ability; whether one card with it covers the
+  whole party's flee or only spares itself.
 - THE FOE IS NOT KNOWN UNTIL REVEALED (0.1.992; "i'd rather have the random reveal"): until
   then a card face down stands on the enemy's side. Move on, the zone's words, the words
   under the enemy's cards, the suit arrows and the rules' hint are GONE.
