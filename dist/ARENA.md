@@ -29,6 +29,12 @@ shelf ...") and is not repeated here. Newest decisions first.
   the meeting is let go, and one time in two (`AR.FLEE`) every card of the party pays a
   pip. Locked in, nothing is spent ON a card of the party either ("block that too").
   UNSEEN IN GAME.
+- WHAT IS COOLING IS ON THE CARD (0.1.997; the player: "can we have a gauge on it or an
+  icon that "cools down" like we see on the player action bar, or if you have a better
+  idea?"). A small disc for each ability in a card's rules that takes turns to come back,
+  on the picture's lower edge: dark from the top as it is used, filling from the bottom
+  turn by turn. Whole out of a fight, so it also says what the card does.
+  UNSEEN IN GAME.
 - IDEA FOR LATER, the player's (2026-12-15, after Flee shipped; NOT BUILT, not to start
   unasked): "we need an item or ability for cards to gain a "flee without consequence"
   ability imo". Belongs with step 3 (ability cards, ability slots). Open when it is
@@ -107,6 +113,58 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## What is cooling, on the card (0.1.997; tag `stage/before-cooldown-marks`)
+
+The player asked whether Mend has a cooldown and what governs it (answered from the code:
+three of the card's own turns, counted down at the start of each; its rule must hold;
+someone must be hurt; no mana yet), then: "can we have a gauge on it or an icon that "cools
+down" like we see on the player action bar, or if you have a better idea?"
+
+**As built**
+
+- THE FIGHT TELLS IT. `AR.Battle`, when told to keep its events: the first event said in
+  a party card's turn carries `cd`, a table of its own, the turns left of each ability the
+  card has used (after this turn's counting down and using). Nothing before a card's first
+  use; nothing for a card with nothing to use; a turn lost to a stun says nothing (the
+  counting down does not run in it either). The trial fights keep no events and pay nothing.
+- THE MARKS. `AR.MARK[ability] = { emblem file, colour }` for the eight abilities with a
+  `cd`, and for nothing else. `AR.Marks(f)`: the abilities the fighter's RULES name that have a line there, once each, in
+  the rules' order (an ability the card has but no rule uses is never used: no mark).
+  `makeMarks` gives every card four places on the picture's lower edge (pips and suit have
+  the upper corners), in a frame of the card over the figure: a dark disc, the emblem, and
+  the dark part: a dark disc in a child of a clipping frame hung from the mark's top, as
+  high as `m.lvl` of the disc. `fillCard` sets them whole (`setMarks`); an enemy has none.
+- IN THE FIGHT SHOWN. `AR.Step`: an event with `cd` sets each mark's `m.to`
+  (`AR.CoolShare`: turns left of the turns it takes; an ability not in the table: 0).
+  Growing is at once, giving way is eased in `AR.Tick` (`AR.CoolEase`, `AR.MARK_EASE` 12
+  a second: there well before the next step even at the quickest pace). A fight skipped
+  sets them at once. While a fight's end is on the table they stand as it left them;
+  Continue draws the cards again: whole.
+
+**Claude's picks**
+
+- A level that refills by turns, not the action bar's clock sweep: the game's sweep runs
+  by seconds, and here turns are counted; a stepped level is also the look of the totem
+  orbs the player already has. No number in the disc.
+- Marks shown out of a fight too (whole): they say what a card will do, without words.
+- Only abilities a rule names; in the rules' order.
+- The emblems (heal, guard, mace, spell, poison, disease, curse, shadow) and their
+  colours; the place; 18 across on the card's own scale.
+- Nothing flashes when a mark is back. The window's rule: no glow.
+
+**Not known / unseen:** how an 18-unit disc reads at the board's card scale; whether the
+emblems are told apart that small; that a clipped child frame is cut on a card that is
+itself scaled (the pattern is the totem orbs', on unscaled frames).
+
+**The tests.** 4k, 4l (the fight's telling, the rule's parts), 10aa2 to 10aa4 (the marks
+on a card, a fight watched tick by tick with hand-made events, a fight skipped): 583
+checks. 32 bugs put back one at a time (`mutcool_list.py`,
+then `mutcool2_list.py`, in the scratchpad): 29 caught at first, 4 of them by a crash. Of
+the other three, two showed lines that did the same thing twice (made one, with a check
+that `AR.MARK` names nothing without a `cd`; both then caught) and one was no bug (an
+ability once in the fight's table never leaves it). The emblem-file check looks in the
+real Media folder when the test is run on a copy that has none.
 
 ## Flee; no spending on a locked party (0.1.995; tag `stage/before-flee`)
 

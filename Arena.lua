@@ -1237,6 +1237,9 @@ function AR.Battle(party, boss, rng, tell)
                     end
                     local ab = AR.ABIL[act]
                     if ab and ab.cd then me.cd[act] = ab.cd end
+                    -- (the first thing said in this turn will carry what
+                    -- is cooling now: the marks on the card, AR.Step)
+                    local told = ev and #ev
                     if act == "withdraw" then
                         me.gone = true
                         standing = standing - 1
@@ -1272,6 +1275,11 @@ function AR.Battle(party, boss, rng, tell)
                                 say({ k = "hex", a = a, t = t })
                             end
                         end
+                    end
+                    if told and ev[told + 1] and next(me.cd) then
+                        local cd = {}
+                        for d, v in pairs(me.cd) do cd[d] = v end
+                        ev[told + 1].cd = cd
                     end
                     if me.weak > 0 then me.weak = me.weak - 1 end
                     if me.hexed > 0 then me.hexed = me.hexed - 1 end
@@ -2850,6 +2858,122 @@ local function setSuit(s, key)
         s.icon:SetVertexColor(suit.color[1], suit.color[2], suit.color[3], 1)
     end
 end
+-- WHAT IS COOLING (0.1.997). The player, told that a Mend comes back
+-- every third turn and nothing shows it: "can we have a gauge on it or an
+-- icon that "cools down" like we see on the player action bar, or if you
+-- have a better idea?" A mark for each thing the card's rules name that
+-- takes turns to come back (AR.Marks), in the rules' order: a dark disc
+-- with the ability's emblem on the picture's lower edge (pips and suit
+-- have its upper corners). Used, it goes dark from the top; each of the
+-- card's turns after gives a share of it back from the bottom up
+-- (AR.CoolShare: turns left of the turns it takes), eased; whole, it can
+-- be used again. Turns are counted, not seconds, so the game's own sweep
+-- (which runs by the clock) is not used. Emblems and colours: Claude's.
+AR.MARK = {
+    mend = { "micro_stat_heal", { 0.45, 0.86, 0.52 } },
+    guard = { "micro_stat_guard", { 0.95, 0.76, 0.34 } },
+    stun = { "micro_wpn_mace", { 0.93, 0.60, 0.33 } },
+    bolt = { "micro_stat_spell", { 0.58, 0.64, 1.00 } },
+    venom = { "micro_dispel_poison", { 0.62, 0.86, 0.36 } },
+    plague = { "micro_dispel_disease", { 0.80, 0.66, 0.40 } },
+    hex = { "micro_dispel_curse", { 0.72, 0.52, 0.95 } },
+    bane = { "micro_stat_shadow_dmg", { 0.66, 0.46, 0.86 } },
+}
+AR.MARK_D, AR.MARK_STEP, AR.MARK_EASE = 18, 21, 12
+function AR.Marks(f)
+    local out, seen = {}, {}
+    for _, r in ipairs(type(f) == "table" and type(f.rules) == "table" and f.rules or {}) do
+        -- (AR.MARK has a line for what takes turns to come back, and for nothing else)
+        if AR.MARK[r.d or ""] and not seen[r.d] and #out < AR.SLOTS then
+            seen[r.d] = true
+            out[#out + 1] = r.d
+        end
+    end
+    return out
+end
+-- How much of a mark is dark: 1 as it is used, nothing when it is back.
+function AR.CoolShare(d, left)
+    local ab = AR.ABIL[d or ""]
+    if not (ab and ab.cd) or not plain(left) then return 0 end
+    return max(0, min(1, left / ab.cd))
+end
+-- A mark's dark part on its way to where it should be: at once when it
+-- grows (the ability was used), eased when it gives way.
+function AR.CoolEase(cur, to, dt)
+    if to >= cur then return to end
+    local nxt = cur + (to - cur) * min(1, dt * AR.MARK_EASE)
+    return abs(nxt - to) < 0.01 and to or nxt
+end
+-- (`m.key`, `m.lvl`, `m.to` are for the test too. The dark part is a dark
+-- disc in a child of a frame that clips, hung from the disc's top: a
+-- texture of the clipping frame itself would not be cut.)
+local function makeMarks(c, art)
+    local host = CreateFrame("Frame", nil, c)
+    host:SetAllPoints(art)
+    host:SetFrameLevel(c:GetFrameLevel() + 10)
+    local D = AR.MARK_D
+    c.marks = {}
+    for n = 1, AR.SLOTS do
+        local m = {}
+        m.disc = host:CreateTexture(nil, "ARTWORK")
+        m.disc:SetTexture(MEDIA .. "circle.tga")
+        m.disc:SetVertexColor(0.05, 0.05, 0.06, 0.82)
+        m.disc:SetSize(D, D)
+        m.disc:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 5 + (n - 1) * AR.MARK_STEP, 5)
+        m.disc:Hide()
+        m.icon = host:CreateTexture(nil, "OVERLAY")
+        m.icon:SetSize(13, 13)
+        m.icon:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
+        m.icon:Hide()
+        m.clip = CreateFrame("Frame", nil, host)
+        m.clip:SetPoint("TOPLEFT", m.disc, "TOPLEFT", 0, 0)
+        m.clip:SetPoint("TOPRIGHT", m.disc, "TOPRIGHT", 0, 0)
+        m.clip:SetHeight(D)
+        m.clip:SetClipsChildren(true)
+        m.clip:Hide()
+        local inner = CreateFrame("Frame", nil, m.clip)
+        inner:SetSize(D, D)
+        inner:SetPoint("TOP", m.clip, "TOP", 0, 0)
+        m.veil = inner:CreateTexture(nil, "OVERLAY")
+        m.veil:SetTexture(MEDIA .. "circle.tga")
+        m.veil:SetVertexColor(0, 0, 0, 0.8)
+        m.veil:SetAllPoints(inner)
+        m.lvl, m.to = 0, 0
+        c.marks[n] = m
+    end
+end
+local function drawMark(m)
+    local dark = m.key ~= nil and m.lvl > 0
+    m.clip:SetShown(dark)
+    if dark then m.clip:SetHeight(max(1, m.lvl * AR.MARK_D)) end
+end
+-- A card filled: its marks, each whole.
+local function setMarks(c, keys)
+    for n, m in ipairs(c.marks) do
+        local d = keys and keys[n]
+        local mk = d and AR.MARK[d]
+        m.key = mk and d or nil
+        m.disc:SetShown(mk ~= nil)
+        m.icon:SetShown(mk ~= nil)
+        if mk then
+            m.icon:SetTexture(MEDIA .. mk[1] .. ".tga")
+            m.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], 1)
+        end
+        m.lvl, m.to = 0, 0
+        drawMark(m)
+    end
+end
+-- A turn of the card's in the fight shown: what is cooling (`cd`: turns
+-- left by ability); `snap`: with no easing (the fight skipped to its end).
+local function coolMarks(c, cd, snap)
+    for _, m in ipairs(c.marks) do
+        if m.key then
+            m.to = AR.CoolShare(m.key, cd[m.key] or 0)
+            if snap then m.lvl = m.to else m.lvl = AR.CoolEase(m.lvl, m.to, 0) end
+            drawMark(m)
+        end
+    end
+end
 -- What a card's stats say of it, one line a stat: { key, word, number,
 -- points spent on it, what that comes to }. For the tooltip.
 function AR.StatLines(f, card)
@@ -3183,6 +3307,8 @@ local function makeCard(i, host)
     c.pips = makePips(over, 9, 12, "TOPLEFT", 6, -6)
     -- its suit, on the picture's other corner
     c.suit = makeSuit(over, 18, "TOPRIGHT", -5, -5, true)
+    -- what it can do that takes turns to come back, on the lower edge
+    makeMarks(c, art)
     -- under the card: its level and xp; in a fight, its fate
     -- (a text of `win.words`, the frame over the sides: one of the window
     -- itself is drawn under a side's ground and never seen)
@@ -3417,6 +3543,7 @@ local function fillCard(c, f)
     setHealth(c, f.hp)
     setPips(c.pips, not enemy and f.card and AR.Pips(f.card) or nil)
     setSuit(c.suit, f.suit)
+    setMarks(c, not enemy and AR.Marks(f) or nil)
     for _, fs in ipairs(c.floats) do fs:Hide() end
     if c.who ~= who then
         c.who = who
@@ -4560,6 +4687,7 @@ end
 -- One step of the fight shown on the cards (`quiet`: skipped through, unheard).
 function AR.Step(e, quiet)
     local A, D = e.a and cardOf(e.a), e.t and cardOf(e.t)
+    if e.cd and A and A.marks then coolMarks(A, e.cd, quiet) end
     if e.k == "hit" or e.k == "spell" then
         A.dy = 10
         D.dx = 7
@@ -4732,6 +4860,12 @@ function AR.Tick(_, dt)
                         fs:SetPoint("CENTER", c.over, "CENTER", fs.x, 6 + fs.t * 44)
                         fs:SetAlpha(fs.t < 0.5 and 1 or max(0, 1 - (fs.t - 0.5) / 0.3))
                     end
+                end
+            end
+            for _, m in ipairs(c.marks) do
+                if m.key and m.lvl ~= m.to then
+                    m.lvl = AR.CoolEase(m.lvl, m.to, dt)
+                    drawMark(m)
                 end
             end
             if c.foil and c.rim then
