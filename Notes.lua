@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [981] = {
+        "Arena: a found card's picture has its camera set again whenever the card changes size; that is what cut the head off head-and-shoulders pictures. Cards still show the whole figure until this is seen to work.",
+    },
     [980] = {
         "Arena: fixed vigor coming back all at once when you log onto another character that was left at an inn. Your cards now share one rest clock: it runs while the character you are on is resting, and while you are logged out after leaving from an inn or city.",
     },
@@ -964,7 +967,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

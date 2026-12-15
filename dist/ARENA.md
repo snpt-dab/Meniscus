@@ -21,6 +21,10 @@ shelf ...") and is not repeated here. Newest decisions first.
   mouse is. UNSEEN IN GAME.
 - THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
   vigor (0.1.977). UNSEEN IN GAME.
+- THE BUST'S CAUSE IS FOUND (trial of 0.1.978, SEEN): a picture whose frame is SCALED after its
+  creature arrived keeps the old camera. 0.1.981 makes a found card's camera anew at every
+  change of its size (`AR.Resized`); that this cures it is NOT SEEN: pictures 11 to 14 of the
+  trial say. Cards stay the whole figure until then.
 - VIGOR HAS ONE REST CLOCK FOR ALL CHARACTERS (0.1.980; `a.rest`): logging onto a character
   left at an inn no longer hands the deck all its vigor. UNSEEN IN GAME.
 - A RARE SPAWN'S CARD: 1 in 4 (0.1.978; 1 in 12 before), a rare elite's too; a boss still 1 in 6.
@@ -55,6 +59,65 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The bust: the trial's answer, and the game's own cure (0.1.981; tag `stage/before-reframe-on-resize`)
+
+The player sent the trial's screenshot (0.1.978, Catherine Leland in ten pictures): "here's the
+screenshot and test you asked for".
+
+SEEN on it:
+
+- RIGHT, head and shoulders: 1 asked while shown, 2 asked while hidden, 4 moved after, 8 top
+  left, 9 bottom right. So asking under a hidden frame is NOT the fault, nor the place on the
+  screen, nor a move.
+- WRONG, an upper arm, chest and belt, the very picture of the reports: 3 made larger after, and
+  5 its size changing at every frame. Both are a `SetScale` on the picture's ancestor AFTER the
+  creature had arrived. A found card does that at every frame of its throw and its drift.
+- 6 and 10 the whole figure, 7 part way (0.6: head to belt): right, standing still.
+
+So the game keeps a picture's camera as worked out for the frame's size at the asking. READ in
+the game's own code: every model frame of the game's registers `UI_SCALE_CHANGED` and
+`DISPLAY_SIZE_CHANGED` and answers with `self:RefreshCamera()`
+(`Blizzard_SharedXML/Mainline/ModelFrames.lua` `Model_OnEvent`, `ModelFrameMixin:OnEvent`); the
+talking head refreshes and then applies its camera again (`TalkingHeadUI.lua`). `RefreshCamera`
+is in the frame's notes (`FrameAPICharacterModelBaseDocumentation.lua`), no arguments.
+
+NO camera record was on file: the saved file was written before the trial ran (no `/reload`
+after it), so whether the camera's own numbers move is still not on record. Asked for again.
+
+BUILT:
+
+- `AR.Resized(m)`: `RefreshCamera` under `pcall`, then the framing again, quietly
+  (`AR.Framing(m, quiet)`: not counted in `arenalook` as a framing). `arenalook` says once a
+  session "resized: the camera was made anew" or "resized: the game has no way to make a camera
+  anew, or would not": READ IT.
+- `AR.FanStep`: whenever the found card's size differs from the one last kept (`f.kAt`; let go
+  as a new find begins), `AR.Resized` on its picture. At a frame where the size stands (held,
+  sitting) nothing is asked of the picture. For both framings.
+- The trial has FIFTEEN pictures. 11 larger, camera refreshed. 12 larger, framed again. 13
+  larger, both (what a found card now does). 14 size changing, both at every frame. 15 the whole
+  figure made larger, no cure (never tried: is the whole figure hurt by a resize too?).
+  HOW TO READ: 13 and 14 right: the cure holds, make the bust a card's way again
+  (`AR.LOOK_AT.card`). 11 right and 12 wrong: the refresh alone does it. 12 right and 11 wrong:
+  the framing alone. All four wrong: the camera can't be made anew from our code; then a
+  picture must not be resized once it has arrived (hold the model's own frame at one scale and
+  size it in step, untried). The new row stands 430 under the middle: fine on the player's
+  screen (about 1180 units high), off a small one.
+- NOT changed: a card is still the whole figure (`AR.LOOK_AT.card`). The cure is read from the
+  game's code and not seen; a third wrong picture is not risked on it. `/men arena portrait`
+  then `/men arena find rare` shows it on a real found card.
+
+THE RULE, whatever the cure: a picture's frame, or any frame over it, is not scaled after its
+creature has arrived without its camera being made anew. The board's cards are at one size
+from their making; a card carried by the mouse was not looked at.
+
+LESSON: the two reasoned fixes changed the framing's numbers, and the numbers were never the
+fault. One screenshot of pictures differing in one thing each found it in a turn.
+
+Tests: `dist/tests/arena_deck.py` 565 checks (23k to 23k3 for fifteen pictures; 23m to 23m3 the
+found card: refreshed and framed at each change of size and not otherwise, the next find, a game
+with no refresh). 29 bugs put back (`mutref_list.py` in the scratchpad), each caught (11 by a
+crash), one after a check was added.
 
 ## Vigor came back on logging onto another character (0.1.980; tag `stage/before-one-rest-clock`)
 

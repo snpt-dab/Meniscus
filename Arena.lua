@@ -2839,7 +2839,7 @@ function AR.LookOf(where)
 end
 -- The picture `m` (a model's frame, `m.where` = "card" or "page") told how
 -- to frame what it shows. True when both calls were there and were taken.
-function AR.Framing(m)
+function AR.Framing(m, quiet)
     if type(m) ~= "table" then return false end
     local key = AR.LookOf(m.where)
     -- (`m.raw`: a picture of the trial, framed by its own two numbers)
@@ -2853,7 +2853,30 @@ function AR.Framing(m)
     ok = pcall(m.SetCamDistanceScale, m, look.back) and ok
     m.look = ok and key or nil
     m.framedAs = ok and (tostring(look.zoom) .. "/" .. tostring(look.back)) or nil
-    if not raw then lookNote(ok and ("framed: " .. tostring(m.where) .. " as " .. key) or "not framed: the game would not take it") end
+    if not raw and not quiet then lookNote(ok and ("framed: " .. tostring(m.where) .. " as " .. key) or "not framed: the game would not take it") end
+    return ok
+end
+-- A PICTURE WHOSE FRAME CHANGED SIZE: ITS CAMERA MADE ANEW (0.1.981).
+-- SEEN in the trial of 0.1.978 (one creature, ten pictures, one
+-- screenshot): asked while shown or hidden, moved after, in the screen's
+-- corners: head and shoulders, right. The two whose frame was SCALED after
+-- the creature had arrived (larger once; changing at every frame, as a
+-- found card's does): an arm and a belt. So the game keeps a picture's
+-- camera as worked out for the frame's size at the asking. READ in the
+-- game's own code (Blizzard_SharedXML/Mainline/ModelFrames.lua and
+-- ModelFrameMixin.lua, TalkingHeadUI.lua): every model frame of the game's
+-- calls `self:RefreshCamera()` when the screen's scale or size changes,
+-- and the talking head then applies its camera again. So: RefreshCamera,
+-- then the framing again. NOT SEEN: that this cures it (pictures 11 to 14
+-- of the trial say). Returns whether the game took the refresh.
+function AR.Resized(m)
+    if type(m) ~= "table" then return false end
+    local ok = type(m.RefreshCamera) == "function" and pcall(m.RefreshCamera, m) or false
+    if AR.reframeSaid ~= ok then
+        AR.reframeSaid = ok
+        lookNote(ok and "resized: the camera was made anew" or "resized: the game has no way to make a camera anew, or would not")
+    end
+    AR.Framing(m, true)
     return ok
 end
 -- THE PICTURE'S CAMERA WRITTEN DOWN (0.1.978; to go once the bust is
@@ -3396,6 +3419,11 @@ function AR.FanStep(dt)
     c:ClearAllPoints()
     c:SetPoint("CENTER", UIParent, "CENTER", x / k, y / k)
     c:SetAlpha(a)
+    -- (its size changed: the picture's camera is made anew, see AR.Resized)
+    if c.model and f.kAt ~= k then
+        f.kAt = k
+        AR.Resized(c.model)
+    end
     if c.model and (f.camPhase ~= phase or t - (f.camAt or 0) >= AR.CAM_STEP) then
         f.camPhase, f.camAt = phase, t
         AR.CamNote(c.model, phase .. string.format(" t %.2f k %.2f", t, k))
@@ -3468,7 +3496,7 @@ function AR.FanNext()
             local q, tier = AR.TierOf(e.card)
             f.plan, f.t, f.col, f.entry = AR.FanPlan(q), 0, AR.TierColor(q), e
             if #AR.fanQueue > 0 then AR.FanCut(f.plan, 0) end
-            f.camPhase, f.camAt = nil, 0
+            f.camPhase, f.camAt, f.kAt = nil, 0, nil
             fillCard(f.card, fighter)
             f.tier:SetText(q >= 4 and tier.word:upper() or tier.word)
             f.tier:SetTextColor(f.col[1], f.col[2], f.col[3])
@@ -3495,7 +3523,11 @@ function AR.Reframe()
     return n
 end
 -- THE PICTURE TRIAL (0.1.978; /men arena camtest [name]; to go once the
--- bust is settled). One creature in ten pictures at once, each a frame
+-- bust is settled). 11 to 15 (0.1.981) try the cure on what the first
+-- screenshot showed broken (3 and 5): the camera refreshed, the framing
+-- given again, both (AR.Resized, what a found card now does), both at
+-- every frame; and the whole figure made larger, never tried.
+-- One creature in ten pictures at once, each a frame
 -- made as a card's picture is (a scaled frame, a clipping frame, the
 -- model), each differing from the first in ONE thing, so one screenshot
 -- says which thing breaks the bust: asked while hidden; made larger, or
@@ -3515,6 +3547,11 @@ AR.TRIAL = { w = 168, h = 112, k = 1.2, grow = 1.3, move = 160, after = 1.5, rea
         { say = "top left", corner = "TOPLEFT" },
         { say = "bottom right", corner = "BOTTOMRIGHT" },
         { say = "top left, whole", corner = "TOPLEFT", over = 1, zoom = 0, back = 1.3 },
+        { say = "larger, camera refreshed", x = -435, y = -430, grows = true, cure = "refresh" },
+        { say = "larger, framed again", x = -145, y = -430, grows = true, cure = "frame" },
+        { say = "larger, both", x = 145, y = -430, grows = true, cure = "both" },
+        { say = "changing, both each frame", x = 435, y = -430, sways = true, cure = "both" },
+        { say = "whole, made larger", x = 390, y = -150, grows = true, zoom = 0, back = 1.3 },
     } }
 local trial
 -- (a cell put where its plan says, at scale `k`: a scaled frame's place is
@@ -3528,6 +3565,16 @@ local function trialPlace(root, cell, k, dy)
         cell:SetPoint(p.corner, root, p.corner, right * (40 + (p.over or 0) * (T.w * T.k + 24)) / k, low * 60 / k)
     else
         cell:SetPoint("CENTER", root, "CENTER", p.x / k, (p.y + (dy or 0)) / k)
+    end
+end
+-- (a trial picture's cure, after its frame changed size)
+local function trialCure(m, how)
+    if how == "refresh" then
+        if type(m.RefreshCamera) == "function" then pcall(m.RefreshCamera, m) end
+    elseif how == "frame" then
+        AR.Framing(m, true)
+    elseif how == "both" then
+        AR.Resized(m)
     end
 end
 local function buildTrial()
@@ -3574,7 +3621,10 @@ local function buildTrial()
     root:SetScript("OnUpdate", function(self, dt)
         self.t = (self.t or 0) + ((plain(dt) and dt > 0) and dt or 0)
         for _, cell in ipairs(self.cells) do
-            if cell.plan.sways then trialPlace(self, cell, T.k * (1 + T.sway * (1 + math.sin(self.t * 3)))) end
+            if cell.plan.sways then
+                trialPlace(self, cell, T.k * (1 + T.sway * (1 + math.sin(self.t * 3))))
+                trialCure(cell.model, cell.plan.cure)
+            end
         end
     end)
     return root
@@ -3619,7 +3669,10 @@ function AR.Trial(card)
         C_Timer.After(T.after, function()
             if root.run ~= run then return end
             for _, cell in ipairs(root.cells) do
-                if cell.plan.grows then trialPlace(root, cell, T.k * T.grow) end
+                if cell.plan.grows then
+                    trialPlace(root, cell, T.k * T.grow)
+                    trialCure(cell.model, cell.plan.cure)
+                end
                 if cell.plan.moves then trialPlace(root, cell, T.k, T.move) end
             end
             each("changed")
