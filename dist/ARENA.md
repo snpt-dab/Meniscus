@@ -41,6 +41,14 @@ shelf ...") and is not repeated here. Newest decisions first.
   Fourteen choices: Always; Self, Ally, Party under half / near death; Enemy under half,
   over half, least health, most health, hits hardest, not afflicted, back row.
   UNSEEN IN GAME.
+- ABILITIES ARE SMALL CARDS, WITH A TRAY AND DRAG-AND-DROP (0.1.1001). The player on
+  0.1.1000: "that's fine, but i'd rather these be cards themselves, maybe much smaller than
+  the playable cards, and i'd like to have an actual inventory for them, and drag-and-drop
+  slotting. also we're going to need a shitload more abilities, i want to be able to create
+  a really unique card character from like 100 abilities". Built: the small card, the tray
+  under the deck's list, a card's page showing all its abilities as small cards (no words),
+  dragging between tray, page slots, board cards and list rows. UNSEEN IN GAME. The hundred
+  abilities: see "A hundred abilities" (the next build).
 - ABILITY SLOTS (0.1.1000; the player: "Yes, build it"). An ability found is a thing of
   its own, kept in the bank or in a slot of a card: any card takes any of the eight. Slots
   by tier 1/1/2/2/3, one more for an elite's, a rare's or a world boss's card. Set on the
@@ -126,6 +134,61 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Abilities as small cards; the tray; drag and drop (0.1.1001; tag `stage/before-ability-cards`)
+
+The player on 0.1.1000 (ability slots as discs with a menu): "that's fine, but i'd rather
+these be cards themselves, maybe much smaller than the playable cards, and i'd like to
+have an actual inventory for them, and drag-and-drop slotting."
+
+**As built**
+
+- THE SMALL CARD (`makeAbilCard`, `fillAbilCard`; 60 by 66 against a playable card's 130
+  by 200 on the board): the ability's emblem on a disc, its name under it, "+n" in the
+  corner from its second level, edged in the emblem's colour. Its tooltip (`AR.AbilTip`):
+  name and level, then what it does.
+- THE TRAY (`win.tray`; `AR.AbilList`, `AR.TrayTop`, `S.atop`): under the deck's list, on
+  the deck's side, two rows of five, headed "ABILITIES n"; by name, the best of a name
+  first; the wheel moves it a row. The list gave up eight rows for it (31 to 23).
+- THE PAGE: the ABILITIES card holds small cards in rows of four and NO WORDS any more:
+  what the card knows by itself first (`p.aown`: plain edge, dim name, no level, "Its
+  own." in the tooltip, not to be dragged), then a place for each slot (`p.aslots`: an
+  empty one a plus). With its slots a card shows eight at most, so a card that knows more
+  than (8 less its slots) by itself shows the first of them only: none such is known yet.
+  The card is 167 high (was 150); the notes of a card of four rules keep six lines.
+- DRAG AND DROP (`AR:AbilDragStart`, `AR.AbilDropAt`, `AR:AbilDragEnd`, `AR:AbilDrop`;
+  `S.adrag`; `win.aghost`, the carried card at the mouse): from the tray or from a slot
+  of the open page. Let go on a slot of the page: into that slot, what it held back to the
+  tray (within one card the two change places). On the page, a card of the board or a row
+  of the deck's list: that card's first free slot. From a slot onto another card it MOVES
+  (`AR.AbilGive`; refused, it stays). On the deck's side: out of its slot. Elsewhere:
+  nothing. Refusals are said in the window's line ("... knows Mend already.", "No free
+  slot. Drop it on the one it should replace.").
+- Without dragging: a right click on a tray card puts it into the open page's card; a
+  right click on a slot takes it out; a click on a slot still opens the menu of 0.1.1000.
+- Locked while a fight is shown, as before; a party locked in by Reveal can be slotted.
+
+**Claude's picks:** the sizes; the tray's place (under the list, always there, so that
+nothing has to be switched to drag) and that the list gave up rows for it; that a card's
+own abilities became small cards and the words went (the page had no room for both; "less
+text"); a card's own shown plain and dim; that the one replaced goes to the tray, not to
+the card the new one came from; the right clicks; that the menu stays.
+
+**Not built:** nothing lights up to say where a carried ability can be let go; no sorting
+or filtering of the tray (it will want one at a hundred abilities); telling when an
+ability rose a level.
+
+**The tests.** 25j to 25r; L15b, 10d, 16cb reworded for the tray and the page: 610 checks.
+43 bugs put back one at a time, each caught (41 at first: a card's own edged like a found
+one, and a drop from the tray onto the tray, got checks; nine by a crash of the test).
+
+**Unseen in game:** all of it.
+
+## A hundred abilities (the player's wish of 2026-12-15; the next build)
+
+"also we're going to need a shitload more abilities, i want to be able to create a really
+unique card character from like 100 abilities". And earlier: "from all classes and mobs".
+Names and effects are to be OURS (not another game's lists).
 
 ## Ability slots (0.1.1000; tag `stage/before-ability-slots`)
 

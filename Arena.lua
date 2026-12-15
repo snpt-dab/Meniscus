@@ -1070,19 +1070,38 @@ end
 -- "full".
 function AR.AbilPut(a, card, au, at)
     if type(card) ~= "table" or AR.Find(a, card.u) ~= card then return nil end
-    local from
-    for i, item in ipairs(a.abils) do
-        if type(item) == "table" and item.u == au then from = i break end
+    for _, item in ipairs(a.abils) do
+        if type(item) == "table" and item.u == au then return AR.AbilGive(a, item, nil, nil, card, at) end
     end
-    local item = from and a.abils[from]
-    if not item or not AR.Slottable(item.d) then return nil, "gone" end
+    return nil, "gone"
+end
+-- The same for the ability itself, from wherever it is: the bank (`from`
+-- nil) or slot `i` of the card `from`. From one card to another it moves;
+-- within one card two slots change places ("same" where nothing would
+-- change).
+function AR.AbilGive(a, item, from, i, card, at)
+    if type(item) ~= "table" or not AR.Slottable(item.d) or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return nil end
+    local inBank
+    if from then
+        if AR.Find(a, from.u) ~= from or type(from.ab) ~= "table" or from.ab[i] ~= item then return nil, "gone" end
+        if from == card then
+            if not at or at == i or not from.ab[at] then return "same" end
+            from.ab[i], from.ab[at] = from.ab[at], item
+            return item
+        end
+    else
+        for n, it in ipairs(a.abils) do
+            if it == item then inBank = n break end
+        end
+        if not inBank then return nil, "gone" end
+    end
     local f = AR.OfCard(card, 1)
     if not f then return nil end
     if type(card.ab) ~= "table" then card.ab = {} end
     local old = at and card.ab[at] or nil
     if AR.Has(f, item.d) and not (old and old.d == item.d) then return nil, "has" end
     if not old and #card.ab >= AR.AbilSlots(card, f) then return nil, "full" end
-    table.remove(a.abils, from)
+    if from then table.remove(from.ab, i) else table.remove(a.abils, inBank) end
     if old then
         card.ab[at] = item
         a.abils[#a.abils + 1] = old
@@ -1090,6 +1109,26 @@ function AR.AbilPut(a, card, au, at)
         card.ab[#card.ab + 1] = item
     end
     return item, old
+end
+-- What the bank holds, as its tray shows it: by name, the highest level
+-- first.
+function AR.AbilList(a)
+    local list = {}
+    for _, item in ipairs(a.abils) do
+        if type(item) == "table" and AR.Slottable(item.d) then list[#list + 1] = item end
+    end
+    table.sort(list, function(x, y)
+        if x.d ~= y.d then return AR.ABIL[x.d].word < AR.ABIL[y.d].word end
+        if AR.AbilLv(x) ~= AR.AbilLv(y) then return AR.AbilLv(x) > AR.AbilLv(y) end
+        return x.u < y.u
+    end)
+    return list
+end
+-- The tray's first row for a list of `n`, `rows` shown of `cols` each,
+-- asked for row `top`: held to what there is.
+function AR.TrayTop(n, top, cols, rows)
+    local last = max(0, math.ceil(n / cols) - rows)
+    return max(0, min(last, plain(top) and floor(top) or 0))
 end
 -- Slot `i` of `card` emptied: what it held goes back to the bank.
 function AR.AbilTake(a, card, i)
@@ -2864,7 +2903,17 @@ local COL_GAP = 12
 local PARTY_W = PAD + PW + COL_GAP + PW + PAD
 local PANEL_H = HEAD + PH * AR.ROW + GAP * (AR.ROW - 1) + UNDER_H + PAD
 local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
-local LIST_ROWS = floor((PANEL_H - HEAD - PAD + RGAP) / (RH + RGAP))
+-- THE ABILITY TRAY (0.1.1001). The player, of abilities kept in a menu: "i'd
+-- rather these be cards themselves, maybe much smaller than the playable
+-- cards, and i'd like to have an actual inventory for them, and
+-- drag-and-drop slotting". So an ability is a small card (AC_W by AC_H:
+-- its emblem, its name, its level), the bank's are laid out in a tray under
+-- the deck's list, which gave up rows for it, and a card's slots on its
+-- page are places for such cards. The sizes and the place are Claude's.
+local AC_W, AC_H, AC_GAP = 60, 66, 5
+local TRAY_COLS, TRAY_ROWS, TRAY_HEAD, TRAY_GAP = 5, 2, 20, 8
+local TRAY_H = TRAY_HEAD + TRAY_ROWS * AC_H + (TRAY_ROWS - 1) * AC_GAP
+local LIST_ROWS = floor((PANEL_H - HEAD - PAD + RGAP - TRAY_H - TRAY_GAP) / (RH + RGAP))
 local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
 -- A CARD'S PAGE (0.1.968, moved in 0.1.969). The player, of the long
 -- tooltip of a card: "let's move this tooltip thing into a real panel, use
@@ -2974,7 +3023,7 @@ function AR.Fit(screenH, h, screenW, w)
     return max(0.5, k)
 end
 AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
-    deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
+    deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, trayH = TRAY_H, trayGap = TRAY_GAP, trayCols = TRAY_COLS, trayRows = TRAY_ROWS, trayHead = TRAY_HEAD, acW = AC_W, acH = AC_H, acGap = AC_GAP, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
 local FOLK = { 0.56, 0.72, 0.92 }
@@ -4009,6 +4058,64 @@ local function cardOf(i)
     return cards[i]
 end
 
+-- An ability's small card: its emblem on a disc, its name under it, its
+-- level in the corner; edged in the emblem's colour. With nothing on it, an
+-- empty place: a plus.
+local function makeAbilCard(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(AC_W, AC_H)
+    b.edge = ns.RoundedRect(b, -8, 0, 6, 0.2, 0.2, 0.22, 1)
+    b.fill = ns.RoundedRect(b, -7, 1, 5, 0.06, 0.06, 0.07, 1)
+    b.disc = b:CreateTexture(nil, "ARTWORK")
+    b.disc:SetTexture(MEDIA .. "circle.tga")
+    b.disc:SetSize(26, 26)
+    b.disc:SetPoint("TOP", b, "TOP", 0, -7)
+    b.disc:SetVertexColor(0.13, 0.13, 0.15, 1)
+    b.icon = b:CreateTexture(nil, "OVERLAY")
+    b.icon:SetSize(16, 16)
+    b.icon:SetPoint("CENTER", b.disc, "CENTER", 0, 0)
+    b.name = text(b, 8, true)
+    b.name:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -37)
+    b.name:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 4)
+    b.name:SetJustifyH("CENTER")
+    if b.name.SetJustifyV then b.name:SetJustifyV("TOP") end
+    b.name:SetWordWrap(true)
+    b.lvl = text(b, 8, true, GOLD)
+    b.lvl:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -4)
+    b.plus = text(b, 16, true, T.textDim)
+    b.plus:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.plus:SetText("+")
+    return b
+end
+local function fillAbilCard(b, item, own)
+    local ab = item and AR.ABIL[item.d]
+    if not ab then item = nil end
+    local mk = item and AR.MARK[item.d]
+    b.item, b.own = item, (item and own) and true or nil
+    b.disc:SetShown(item ~= nil)
+    b.icon:SetShown(mk ~= nil)
+    local c = mk and mk[2] or T.textDim
+    if mk then
+        b.icon:SetTexture(MEDIA .. mk[1] .. ".tga")
+        b.icon:SetVertexColor(c[1], c[2], c[3], 1)
+    end
+    b.name:SetText(item and ab.word or "")
+    b.lvl:SetText((item and AR.AbilLv(item) > 1) and ("+" .. (AR.AbilLv(item) - 1)) or "")
+    b.plus:SetShown(item == nil)
+    -- (a card's own: a plain edge and a dim name; one found: the emblem's colour)
+    if item and not own then b.edge(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1) else b.edge(0.2, 0.2, 0.22, item and 1 or 0.6) end
+    local nc = own and T.textDim or T.text
+    b.name:SetTextColor(nc[1], nc[2], nc[3])
+end
+-- (its tooltip: its name and level, and what it does)
+function AR.AbilTip(b)
+    local item = b and b.item
+    local ab = item and AR.ABIL[item.d]
+    if not ab then return false end
+    local lines = { { b.own and ab.word or AR.AbilWord(item), 1, 1, 1 }, { ab.long, 0.72, 0.72, 0.76 } }
+    if b.own then lines[3] = { "Its own.", 0.5, 0.5, 0.54 } end
+    return AR.ShowTip(b, lines)
+end
 local function makeTile(i)
     local b = CreateFrame("Button", nil, win.deck)
     b:SetSize(DECK_W - 8, RH)
@@ -4326,6 +4433,16 @@ function AR:Refresh()
             b.f, b.dup, b.dupOf, b.seated = nil, nil, nil, nil
         end
     end
+    do
+        local abils = AR.AbilList(a)
+        S.atop = AR.TrayTop(#abils, S.atop, TRAY_COLS, TRAY_ROWS)
+        for n, b in ipairs(win.tray.cards) do
+            local item = abils[S.atop * TRAY_COLS + n]
+            b:SetShown(item ~= nil)
+            fillAbilCard(b, item)
+        end
+        win.tray.label:SetText("ABILITIES  " .. hex(T.text) .. #abils .. "|r")
+    end
     local th, ty = AR.DeckThumb(#list, S.top, LIST_ROWS, LIST_H)
     win.deckThumb:SetShown(th ~= nil)
     if th then
@@ -4640,7 +4757,12 @@ function AR.PageOf(card, k)
         local n = AR.Worth(card)
         note("Spent on a card of your party it gives " .. n .. (n == 1 and " point of " or " points of ") .. table.concat(gives, " or ") .. ".", T.textDim)
     end
-    for _, d in ipairs(AR.Abilities(f)) do o.abil[#o.abil + 1] = { (f.slot and f.slot[d]) and AR.AbilWord(f.slot[d]) or AR.ABIL[d].word, AR.ABIL[d].long } end
+    -- (`own`: what it knows by itself, apart from what is slotted on it)
+    o.own = {}
+    for _, d in ipairs(AR.Abilities(f)) do
+        o.abil[#o.abil + 1] = { (f.slot and f.slot[d]) and AR.AbilWord(f.slot[d]) or AR.ABIL[d].word, AR.ABIL[d].long }
+        if not (f.slot and f.slot[d]) then o.own[#o.own + 1] = d end
+    end
     return o
 end
 -- The page drawn for the card pinned, or put away: with none pinned, or
@@ -4743,28 +4865,26 @@ function AR.PageFill()
         p.nbox:SetPoint("TOPLEFT", p, "TOPLEFT", p.pad, -ny)
         p.nbox:SetHeight(max(60, H - ny - 10 - p.footH))
     end
-    local ab = {}
-    for i, x in ipairs(o.abil) do ab[i] = hex(GOLD) .. x[1] .. "|r  " .. x[2] end
-    p.abil:SetText(#ab > 0 and table.concat(ab, "\n\n") or "No abilities. It just strikes.")
-    -- (its ability slots: a disc for each at the heading's right; what one
-    -- holds as the emblem the card's marks use, its level beside it)
+    -- (its abilities, as small cards in rows of four: its own first, as
+    -- many as there is room for beside its slots; then its slots, an empty
+    -- one a plus)
     local held, slotsA = AR.Slotted(card, o.f), AR.AbilSlots(card, o.f)
+    local at = 0
+    local function place(b)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", p.abox, "TOPLEFT", 8 + (at % p.acols) * (AC_W + AC_GAP), -(22 + floor(at / p.acols) * (AC_H + AC_GAP)))
+        at = at + 1
+    end
+    for i, b in ipairs(p.aown) do
+        local d = i <= #p.aown - slotsA and o.own[i] or nil
+        b:SetShown(d ~= nil)
+        fillAbilCard(b, d and { d = d } or nil, true)
+        if d then place(b) end
+    end
     for i, b in ipairs(p.aslots) do
-        local item = held[i]
-        b.item = item
         b:SetShown(i <= slotsA)
-        if i <= slotsA then
-            b:ClearAllPoints()
-            b:SetPoint("TOPRIGHT", p.abox, "TOPRIGHT", -8 - (slotsA - i) * 24, -4)
-            local mk = item and AR.MARK[item.d]
-            b.icon:SetShown(mk and true or false)
-            if mk then
-                b.icon:SetTexture(MEDIA .. mk[1] .. ".tga")
-                b.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], 1)
-            end
-            b.plus:SetShown(not item)
-            b.lvl:SetText((item and AR.AbilLv(item) > 1) and ("+" .. (AR.AbilLv(item) - 1)) or "")
-        end
+        fillAbilCard(b, i <= slotsA and held[i] or nil)
+        if i <= slotsA then place(b) end
     end
     local notes = {}
     for i, n in ipairs(o.notes) do notes[i] = hex(n[2]) .. n[1] .. "|r" end
@@ -4807,6 +4927,96 @@ function AR:AbilMenu(i, owner)
         return
     end
     ns.OpenMenu(owner, opts, nil, function(key) AR:AbilPick(card, i, key) end, 140, false, false)
+end
+-- AN ABILITY CARRIED. From the tray or from a slot of the open page, an
+-- ability's card is dragged: onto a slot of the page (what is there goes
+-- back to the tray; within one card the two change places), onto the page,
+-- a card of the board or a row of the deck's list (its first free slot),
+-- or back onto the deck's side (out of its slot). Anywhere else: nothing.
+-- S.adrag = { item, card (it came from; none: the tray), i (its slot) }.
+function AR:AbilDragStart(item, card, i)
+    local a = AR.Bank()
+    if not a or not win or type(item) ~= "table" then return end
+    if S.state ~= "ready" then
+        AR.Sound("no")
+        return
+    end
+    S.adrag = { item = item, card = card, i = i }
+    GameTooltip:Hide()
+    if ns.CloseMenu then pcall(ns.CloseMenu) end
+    fillAbilCard(win.aghost, item)
+    win.aghost:Show()
+    AR.Sound("pick")
+end
+local function mouseOn(z)
+    if not z then return false end
+    local ok, on = pcall(z.IsMouseOver, z)
+    return ok and on and true or false
+end
+-- Where the mouse is, of where an ability can be let go: "card", the card
+-- and the slot (none: its first free one); "tray"; or nothing.
+function AR.AbilDropAt()
+    if not win then return nil end
+    local p = win.page
+    if p and p.card and p:IsShown() then
+        for i, b in ipairs(p.aslots) do
+            if b:IsShown() and mouseOn(b) then return "card", p.card, i end
+        end
+        if mouseOn(p) then return "card", p.card end
+    end
+    for i = 1, AR.PARTY do
+        if S.cards[i] and cards[i] and cards[i]:IsShown() and mouseOn(cards[i]) then return "card", S.cards[i] end
+    end
+    for _, b in ipairs(tiles) do
+        if b.card and b:IsShown() and mouseOn(b) then return "card", b.card end
+    end
+    if mouseOn(win.deckSide) then return "tray" end
+end
+function AR:AbilDragEnd()
+    local d = S.adrag
+    if not d then return end
+    S.adrag = nil
+    if win then win.aghost:Hide() end
+    self:AbilDrop(d.item, d.card, d.i, AR.AbilDropAt())
+end
+-- An ability let go: `from`, `i` where it was (none: the tray); `kind`,
+-- `card`, `at` as AR.AbilDropAt says.
+function AR:AbilDrop(item, from, i, kind, card, at)
+    local a = AR.Bank()
+    if not a or not win or type(item) ~= "table" then return end
+    if S.state ~= "ready" then
+        AR.Sound("no")
+        return
+    end
+    local got, why
+    if kind == "tray" then
+        if not from then return end
+        if type(from.ab) ~= "table" or from.ab[i] ~= item then return end
+        got = AR.AbilTake(a, from, i)
+    elseif kind == "card" then
+        got, why = AR.AbilGive(a, item, from, i, card, at)
+    else
+        return
+    end
+    if got == "same" then return end
+    self:Refresh()
+    AR.Sound(got and (kind == "tray" and "unseat" or "seat") or "no")
+    if not got then
+        local words = why == "has" and ((card.n or "That card") .. " knows " .. AR.ABIL[item.d].word .. " already.") or (why == "full" and "No free slot. Drop it on the one it should replace.") or nil
+        if words then
+            win.line:SetText(words)
+            win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        end
+    end
+end
+-- A right click on an ability in the tray: into the card whose page is open.
+function AR:AbilQuick(item)
+    local card = picked()
+    if not card then
+        AR.Sound("no")
+        return
+    end
+    self:AbilDrop(item, nil, nil, "card", card, nil)
 end
 function AR:AbilPick(card, i, key)
     local a = AR.Bank()
@@ -5343,6 +5553,52 @@ local function build()
     win.deck:EnableMouseWheel(true)
     win.deck:SetScript("OnMouseWheel", function(_, delta) AR:Scroll(delta) end)
     for i = 1, LIST_ROWS do tiles[i] = makeTile(i) end
+    -- THE TRAY of abilities, under the list
+    win.tray = CreateFrame("Frame", nil, win)
+    win.tray:SetSize(DECK_W, TRAY_H)
+    win.tray:SetPoint("TOPLEFT", win, "TOPLEFT", DECK_X + PAD, -(TOP + PANEL_H - PAD - TRAY_H))
+    win.tray:SetFrameLevel(win:GetFrameLevel() + 2)
+    win.tray:EnableMouseWheel(true)
+    win.tray:SetScript("OnMouseWheel", function(_, delta)
+        S.atop = (S.atop or 0) - (delta or 0)
+        AR:Refresh()
+    end)
+    win.tray.label = text(win.tray, 10, true, T.textDim)
+    win.tray.label:SetPoint("TOPLEFT", win.tray, "TOPLEFT", 2, -3)
+    win.tray.cards = {}
+    for n = 1, TRAY_COLS * TRAY_ROWS do
+        local b = makeAbilCard(win.tray)
+        b:SetPoint("TOPLEFT", win.tray, "TOPLEFT", ((n - 1) % TRAY_COLS) * (AC_W + AC_GAP), -(TRAY_HEAD + floor((n - 1) / TRAY_COLS) * (AC_H + AC_GAP)))
+        if b.RegisterForClicks then pcall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
+        if b.RegisterForDrag then pcall(b.RegisterForDrag, b, "LeftButton") end
+        b:SetScript("OnClick", function(self, button)
+            if button == "RightButton" and self.item then AR:AbilQuick(self.item) end
+        end)
+        b:SetScript("OnDragStart", function(self) if self.item then AR:AbilDragStart(self.item, nil, nil) end end)
+        b:SetScript("OnDragStop", function() AR:AbilDragEnd() end)
+        b:SetScript("OnEnter", function(self) AR.AbilTip(self) end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        win.tray.cards[n] = b
+    end
+    -- (an ability carried: its card at the mouse, taking no mouse itself)
+    do
+        local g = makeAbilCard(win)
+        g:SetFrameStrata("TOOLTIP")
+        g:EnableMouse(false)
+        g:SetAlpha(0.94)
+        g:SetPoint("CENTER", win, "CENTER", 0, 0)
+        g:SetScript("OnUpdate", function(self)
+            if not GetCursorPosition then return end
+            local x, y = GetCursorPosition()
+            local k = self:GetEffectiveScale()
+            if not (plain(x) and plain(y) and plain(k)) or k <= 0 then return end
+            self:ClearAllPoints()
+            self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k + 10, y / k - 4)
+            if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then AR:AbilDragEnd() end
+        end)
+        g:Hide()
+        win.aghost = g
+    end
     -- THE CARD'S PAGE: a panel of its own beside the window, in the look
     -- of the addon's windows: the header's band with the name on it, then
     -- cards (the picture ringed in the tier's colour, the stats as the
@@ -5357,7 +5613,10 @@ local function build()
         -- picture, 176 high until then, the abilities, 196, and the notes,
         -- which take what is left: 151 for a card of two rules, 111 for one
         -- of four.)
-        local BAND_H, ART_H, STATS_H, ABIL_H = 58, 150, 26 + 54 + 4 + 14 + 10, 150
+        -- (0.1.1001: the abilities card holds small cards: the card's slots, and
+        -- its own ones too, in the place of the words: two rows of four)
+        local PAGE_COLS = 4
+        local BAND_H, ART_H, STATS_H, ABIL_H = 58, 150, 26 + 54 + 4 + 14 + 10, 22 + 2 * AC_H + AC_GAP + 8
         local TW, TH, TG = 44, 54, 6
         local p = CreateFrame("Frame", nil, win)
         p:SetSize(PAGE_W, H)
@@ -5521,35 +5780,35 @@ local function build()
         -- (what its abilities do, in words)
         y = y + AR.RulesHigh(AR.SLOTS) + 10
         local ab = box(y, ABIL_H, "ABILITIES")
-        p.abil = text(ab, 9, false, { 0.86, 0.89, 0.94 })
-        p.abil:SetPoint("TOPLEFT", ab, "TOPLEFT", 10, -26)
-        p.abil:SetPoint("BOTTOMRIGHT", ab, "BOTTOMRIGHT", -10, 8)
-        p.abil:SetJustifyH("LEFT")
-        if p.abil.SetJustifyV then p.abil:SetJustifyV("TOP") end
-        p.abil:SetWordWrap(true)
-        if p.abil.SetSpacing then p.abil:SetSpacing(2) end
+        -- (what the card knows by itself: a small card each, that stays;
+        -- what each does is its tooltip. No words stand here any more.)
+        p.aown, p.acols = {}, PAGE_COLS
+        for i = 1, 2 * PAGE_COLS do
+            local b = makeAbilCard(ab)
+            b:SetScript("OnEnter", function(self) AR.AbilTip(self) end)
+            b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            b:Hide()
+            p.aown[i] = b
+        end
         p.abox = ab
+        -- (its slots: a small card each, in a row under the heading; one
+        -- is dragged in from the tray and out to it, a click opens the
+        -- menu, a right click takes it out)
         p.aslots = {}
         for i = 1, AR.ASLOTS do
-            local b = CreateFrame("Button", nil, ab)
-            b:SetSize(20, 20)
-            b:SetPoint("TOPRIGHT", ab, "TOPRIGHT", -8 - (AR.ASLOTS - i) * 24, -4)
-            b.disc = b:CreateTexture(nil, "ARTWORK")
-            b.disc:SetTexture(MEDIA .. "circle.tga")
-            b.disc:SetVertexColor(0.15, 0.15, 0.17, 1)
-            b.disc:SetAllPoints(b)
-            b.icon = b:CreateTexture(nil, "OVERLAY")
-            b.icon:SetSize(13, 13)
-            b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
-            b.plus = text(b, 11, true, T.textDim)
-            b.plus:SetPoint("CENTER", b, "CENTER", 0, 0)
-            b.plus:SetText("+")
-            b.lvl = text(b, 8, true, GOLD)
-            b.lvl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 4, -3)
-            b:SetScript("OnClick", function() AR:AbilMenu(i, b) end)
-            b:SetScript("OnEnter", function()
-                if b.item then AR.ShowTip(b, { { AR.AbilWord(b.item), 1, 1, 1 } }) end
+            local b = makeAbilCard(ab)
+            if b.RegisterForClicks then pcall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
+            if b.RegisterForDrag then pcall(b.RegisterForDrag, b, "LeftButton") end
+            b:SetScript("OnClick", function(self, button)
+                if button == "RightButton" then
+                    if self.item and p.card then AR:AbilDrop(self.item, p.card, i, "tray") end
+                else
+                    AR:AbilMenu(i, self)
+                end
             end)
+            b:SetScript("OnDragStart", function(self) if self.item and p.card then AR:AbilDragStart(self.item, p.card, i) end end)
+            b:SetScript("OnDragStop", function() AR:AbilDragEnd() end)
+            b:SetScript("OnEnter", function(self) AR.AbilTip(self) end)
             b:SetScript("OnLeave", function() GameTooltip:Hide() end)
             p.aslots[i] = b
         end
