@@ -433,6 +433,10 @@ end
 quietR = AR.Battle({ mk("H", 400, 30, { mend = true }, { { w = "always", d = "mend" } }) }, mk("Boss", 900, 30), AR.Rng(1))
 marksA = table.concat(AR.Marks({ rules = { { w = "any50", d = "mend" }, { w = "me25", d = "withdraw" }, { w = "always", d = "bolt" }, { w = "any25", d = "mend" }, { w = "always", d = "strike" } } }), ",")
 marksN = #AR.Marks(nil) + #AR.Marks({}) + #AR.Marks({ rules = { { w = "always", d = "strike" } } })
+mkAll, idAll = AR.Marks({ keys = { mend = true, sorcery = true, venom = true, stun = true }, rules = { { w = "always", d = "venom" }, { w = "any50", d = "mend" } } })
+idles = {}; for _, d in ipairs(mkAll) do idles[#idles + 1] = idAll[d] and "1" or "0" end; mkAll = table.concat(mkAll, ","); idles = table.concat(idles)
+many = { keys = {}, rules = {} }; for i = 1, 12 do many.rules[i] = { w = "always", d = AR.ABILS[i] } end; mkMost = #AR.Marks(many)
+TA = { { a = 1, cd = {} }, { a = 2 }, { a = 1 }, { a = 1, cd = {} } }
 noMark = ""; for _, d in ipairs(AR.ABILS) do if AR.ABIL[d].cd and not (AR.MARK[d] and AR.MARK[d][1] and #AR.MARK[d][2] == 3) then noMark = noMark .. d end end
 markFiles = {}; for _, d in ipairs(AR.ABILS) do markFiles[#markFiles + 1] = AR.MARK[d][1] end; markFiles = table.concat(markFiles, " ")
 for d in pairs(AR.MARK) do if not (AR.ABIL[d] and AR.ABIL[d].cd) then noMark = noMark .. "+" .. d end end
@@ -440,11 +444,15 @@ for d in pairs(AR.MARK) do if not (AR.ABIL[d] and AR.ABIL[d].cd) then noMark = n
 check('4k what is cooling is told with the fight: the first thing said in a card\'s turn carries the turns left of each thing it has used (a table of its own each time), 3 as a Mend is used, one fewer each of its turns after, none when it is back; nothing before its first use, nothing of a card that has nothing to use; a Bolt 2 and 1 by turns; a fight not told of carries nothing',
       ev('okUse') and ev('okRun') and ev('okWho') and ev('okOwn') and not ev('early') and ev('tags') > 100 and ev('bolts') > 40 and ev('okBolt') and ev('quietR.events') is None,
       (ev('okUse'), ev('okRun'), ev('okWho'), ev('okOwn'), ev('early'), ev('tags'), ev('bolts'), ev('okBolt')))
-check('4l a mark for each thing a card\'s rules name that takes turns to come back, once each, in the rules\' order; every such ability has an emblem that is a file, and a colour, and nothing else has one; the dark share is the turns left of the turns it takes; it grows at once and gives way eased',
+check('4l a mark for each thing a card can do that takes turns to come back, once each: what its rules name first, in the rules\' order, then the rest of what it has, those told apart as used by no rule; seven at most; every such ability has an emblem that is a file, and a colour, and nothing else has one; the dark share is the turns left of the turns it takes; where it should be is a straight way from one share to the next over the steps to the card\'s next turn; drawn, it never jumps: whole in a quarter second when used, and a sudden drop takes four tenths at most; the steps to a fighter\'s next turn are counted from the fight\'s list',
       ev('marksA') == 'mend,bolt' and ev('marksN') == 0 and ev('noMark') == '' and all(os.path.exists(os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media', f + '.tga')) for f in ev('markFiles').split(' ')) and len(ev('markFiles').split(' ')) == 100
       and ev('AR.CoolShare("mend", 3)') == 1 and abs(ev('AR.CoolShare("mend", 2)') - 2 / 3) < 1e-9 and ev('AR.CoolShare("mend", 0)') == 0 and ev('AR.CoolShare("bolt", 1)') == 0.5 and ev('AR.CoolShare("mend", 9)') == 1 and ev('AR.CoolShare("strike", 1)') == 0 and ev('AR.CoolShare("mend", nil)') == 0 and ev('AR.CoolShare(nil, 1)') == 0
-      and ev('AR.CoolEase(0, 1, 0.01)') == 1 and abs(ev('AR.CoolEase(1, 0, 0.05)') - (1 - 0.05 * ev('AR.MARK_EASE'))) < 1e-9 and ev('AR.CoolEase(1, 0, 5)') == 0 and ev('AR.CoolEase(0.505, 0.5, 0.01)') == 0.5 and ev('AR.CoolEase(0.4, 0.4, 1)') == 0.4,
-      (ev('marksA'), ev('marksN'), ev('noMark'), ev('markFiles'), ev('AR.CoolEase(1, 0, 0.05)')))
+      and ev('mkAll') == 'venom,mend,stun,bolt' and ev('idles') == '0011' and ev('mkMost') == 7 and ev('AR.MARK_MOST') == 7
+      and ev('AR.CoolAt(1, 0, 0, 4)') == 1 and ev('AR.CoolAt(1, 0, 2, 4)') == 0.5 and ev('AR.CoolAt(1, 0, 9, 4)') == 0 and ev('AR.CoolAt(1, 0, -1, 4)') == 1 and ev('AR.CoolAt(0.5, 0.5, 1, 0)') == 0.5 and abs(ev('AR.CoolAt(1, 2 / 3, 1, 2)') - 5 / 6) < 1e-9
+      and abs(ev('AR.CoolMove(0, 1, 0.05)') - 0.05 / ev('AR.MARK_FILL')) < 1e-9 and ev('AR.CoolMove(0, 1, 1)') == 1 and abs(ev('AR.CoolMove(1, 0, 0.1)') - (1 - 0.1 / ev('AR.MARK_FALL'))) < 1e-9 and ev('AR.CoolMove(1, 0.99, 0.1)') == 0.99 and ev('AR.CoolMove(0.4, 0.4, 1)') == 0.4
+      and ev('AR.MARK_FILL') == 0.25 and ev('AR.MARK_FALL') == 0.4
+      and ev('AR.TurnAfter(TA, 1, 1)') == 3 and ev('AR.TurnAfter(TA, 4, 1)') == 1 and ev('AR.TurnAfter(TA, 2, 2)') == 3 and ev('AR.TurnAfter(nil, 1, 1)') == 1 and ev('AR.TurnAfter(TA, 3, 1)') == 1,
+      (ev('marksA'), ev('marksN'), ev('noMark'), ev('mkAll'), ev('idles'), ev('mkMost'), ev('AR.CoolMove(0, 1, 0.05)'), ev('AR.TurnAfter(TA, 1, 1)')))
 ex('onDead, afterDown, downs = false, 0, 0; for s = 1, 40 do local pt = { mk("H", 4000, 30, { mend = true }, { { w = "always", d = "mend" } }), mk("B", 30, 30) }; local res = AR.Battle(pt, mk("Boss", 9000, 60), AR.Rng(s), true); local dead = false; for _, e in ipairs(res.events) do if e.k == "down" and e.t == 2 then dead = true; downs = downs + 1 elseif e.k == "mend" and dead then afterDown = afterDown + 1; if e.t == 2 then onDead = true end end end end')
 check('4j3 the fallen are never mended', ev('downs') > 20 and ev('afterDown') > 20 and not ev('onDead'), (ev('downs'), ev('afterDown'), ev('onDead')))
 # guard
@@ -805,7 +813,7 @@ ex('S.cards[1].r = nil; AR:Refresh(); fights = a.fights; win.go.onClick()')
 check('10p Fight: worked out and settled at once, then shown', ev('S.state') == 'fight' and ev('a.fights == fights + 1') and ev('S.result ~= nil') and ev('win.go.label') == 'Skip' and not ev('win.lands.shown') and not ev('win.veil.shown') and ev('S.step') == ev('AR.StepTime(#S.result.events)'))
 ex('pin0, b0 = S.pin, S.boss.id; TL[1].scripts.OnClick(TL[1], "RightButton"); TL[4].scripts.OnClick(TL[4], "RightButton"); C[1].scripts.OnClick(C[1]); AR:Land("Elsewhere")')
 check('10q nothing can be changed while it is shown', ev('#a.party') == ev('#S.party') - (ev('(S.result.fell[1] and 1 or 0) + (S.result.fell[2] and 1 or 0) + (S.result.fell[3] and 1 or 0)')) and ev('S.pin == pin0') and ev('S.boss.id == b0') and ev('a.land') is None)
-ex('clock0 = S.clock; steps = 0; while S.state == "fight" and steps < 3000 do AR.Tick(nil, 0.42); steps = steps + 1 end')
+ex('clock0 = S.clock; steps = 0; while S.state == "fight" and steps < 3000 do AR.Tick(nil, AR.StepNow()); steps = steps + 1 end')
 check('10r shown step by step to the end, from the first moment (no beat before the first blow: the foe was seen before Fight)', ev('AR.REVEAL') is None and ev('clock0') == 0 and ev('S.state') == 'over' and ev('steps') == ev('#S.result.events + 1') and ev('win.go.label') == 'Continue', (ev('clock0'), ev('steps')))
 check('10s the weakest boss falls to three starter cards: said, with the xp', ev('S.result.won') and 'is beaten' in ev('win.line.text') and str(ev('S.xp')) + ' xp' in ev('win.line.text') and ev('C[6].under.text') == 'BEATEN' and ev('C[6].alpha') < 1 and ev('C[6].model.anim') == 1)
 check('10t each card left standing shows what it earned, and has it', all(ev('C[%d].under.text' % i) in ('+' + str(ev('S.xp')) + ' xp', 'LEVEL UP') and ev('S.cards[%d].xp' % i) == ev('S.xp') for i in (1, 2, 3) if not ev('S.result.fell[%d]' % i)) and ev('a.won') == 1 and ev('a.beaten[AR.ladder[1].id]') == 1)
@@ -830,12 +838,13 @@ ex('C[1].scripts.OnClick(C[1])')
 check('10aa and its choices are what a priest can do', [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'mend', 'bolt', 'strike', 'withdraw'] and ev('RW[1].act.opts.get()') == 'mend' and ev('RW[1].when.opts.get()') == 'any50')
 # the marks on a card, and a fight watched
 ex('''
-C[1].scripts.OnClick(C[1]); M = C[1].marks; MD = AR.MARK_D
+C[1].scripts.OnClick(C[1]); M = C[1].marks; MD = AR.MARK_D; hostP0 = M[1].disc.parent
 function keysOf(c) local t = {}; for n, m in ipairs(c.marks) do t[n] = m.key or "-" end; return table.concat(t, ",") end
 function darkOf(c) local t = {}; for n, m in ipairs(c.marks) do t[n] = m.clip.shown and "1" or "0" end; return table.concat(t) end
-keysP = keysOf(C[1]); keysE = keysOf(C[6]); darkP = darkOf(C[1]); shownP = (M[1].disc.shown and M[1].icon.shown and M[2].disc.shown and M[2].icon.shown) and not (M[3].disc.shown or M[3].icon.shown or M[4].disc.shown); shownE = C[6].marks[1].disc.shown or C[6].marks[1].icon.shown
+keysP = keysOf(C[1]); keysE = keysOf(C[6]); darkP = darkOf(C[1]); shownP = (M[1].disc.shown and M[1].icon.shown and M[2].disc.shown and M[2].icon.shown) and not (M[3].disc.shown or M[3].icon.shown or M[4].disc.shown or M[7].disc.shown); shownE = C[6].marks[1].disc.shown or C[6].marks[1].icon.shown
+numsP = M[1].num.text .. "|" .. M[2].num.text; numAt = M[1].num.point[2] == M[1].disc and M[1].num.point[1] == "CENTER" and M[1].num.parent ~= hostP0 and M[1].num.parent.flevel > hostP0.flevel and M[1].num.parent.parent == hostP0; idleP = (M[1].idle or M[2].idle) and true or false; alphaP = M[1].icon.vcolor[4]
 fileP = M[1].icon.file .. " " .. M[2].icon.file; colP = M[1].icon.vcolor[2] == AR.MARK.mend[2][2] and M[2].icon.vcolor[3] == AR.MARK.bolt[2][3]
-hostP = M[1].disc.parent; onCard = hostP.parent == C[1] and hostP.flevel == C[1].flevel + 10; atP = M[1].disc.point[1] == "BOTTOMLEFT" and M[1].disc.point[2] == hostP and M[1].disc.point[4] == 5 and M[1].disc.point[5] == 5 and M[2].disc.point[4] == 5 + AR.MARK_STEP and M[4].disc.point[4] + MD + 5 <= 186 - 18
+hostP = M[1].disc.parent; onCard = hostP.parent == C[1] and hostP.flevel == C[1].flevel + 10; atP = M[1].disc.point[1] == "BOTTOMLEFT" and M[1].disc.point[2] == hostP and M[1].disc.point[4] == 5 and M[1].disc.point[5] == 5 and M[2].disc.point[4] == 5 + AR.MARK_STEP and M[7].disc.point[4] + MD + 5 <= 186 - 18 and #M == 7
 clipP = M[1].clip.point[2] == M[1].disc and M[1].clip.point[1]:sub(1, 3) == "TOP" and M[1].clip.point[3]:sub(1, 3) == "TOP" and M[1].clip.clips == true and M[1].veil.parent.parent == M[1].clip and M[1].veil.parent ~= M[1].clip
 snapK = {}; for _, k in ipairs(a.deck) do snapK[k] = { k.st, k.sr } end; fK, landK = a.fights, {}; for nm, t in pairs(a.lands) do landK[nm] = { t.f, t.w } end; meetAt = MEET_AT
 keepBt = AR.Battle; EVS = nil
@@ -849,34 +858,57 @@ EVS = function(n) return {
   { k = "miss", a = 1, t = n + 1, cd = { mend = 0, bolt = 0 } },
   { k = "miss", a = 2, t = n + 1 },
 } end
-RUNG(1); win.go.onClick(); stF = S.state; dark0 = darkOf(C[1])
-stepOne(); l1, t1, d1, h1 = M[1].lvl, M[1].to, darkOf(C[1]), M[1].clip.h
-stepOne(); d2 = darkOf(C[1]); l2 = M[1].lvl
-stepOne(); l3, t3, b3, bt3 = M[1].lvl, M[1].to, M[2].lvl, M[2].to; for i = 1, 38 do AR.Tick(nil, 0.01) end; l3b, h3b, at3 = M[1].lvl, M[1].clip.h, S.at
-stepOne(); t4, bt4, b4 = M[1].to, M[2].to, M[2].lvl
-stepOne(); t5, bt5 = M[1].to, M[2].to; for i = 1, 38 do AR.Tick(nil, 0.01) end; l5, d5, k5 = M[1].lvl, darkOf(C[1]), keysOf(C[1]); foeM = darkOf(C[6]) .. darkOf(C[2])
-g = 0; while S.state == "fight" and g < 3000 do AR.Tick(nil, 0.01); g = g + 1 end; stO = S.state
+function lvls(c) local t = 0; for _, m in ipairs(c.marks) do t = t + m.lvl end return t end
+-- (a fight watched tick by tick: where each mark stands as each step is shown, and the most a mark moved in one tick)
+function watch(dt)
+  local at, jump, ticks, snaps, p1, p2 = S.at, 0, 0, {}, M[1].lvl, M[2].lvl
+  while S.state == "fight" and ticks < 6000 do
+    AR.Tick(nil, dt); ticks = ticks + 1
+    jump = math.max(jump, math.abs(M[1].lvl - p1), math.abs(M[2].lvl - p2)); p1, p2 = M[1].lvl, M[2].lvl
+    if S.at ~= at then at = S.at; snaps[#snaps + 1] = { ticks = ticks, l1 = M[1].lvl, l2 = M[2].lvl, f1 = M[1].from, t1 = M[1].to, f2 = M[2].from, t2 = M[2].to, d = M[1].dur, n1 = M[1].num.text, n2 = M[2].num.text, dark = darkOf(C[1]), h1 = M[1].clip.h, foe = lvls(C[6]) + lvls(C[2]) } end
+  end
+  return snaps, jump, ticks
+end
+RUNG(1); win.go.onClick(); stF = S.state; dark0 = darkOf(C[1]); step0 = AR.StepNow()
+W, jumpW, ticksW = watch(0.01); stO = S.state; endL = M[1].lvl + M[2].lvl
+-- (a little after the Mend was used: whole by then, and already giving way)
 win.go.onClick(); stR = S.state; for _, k in ipairs(a.deck) do if snapK[k] then k.st, k.sr = snapK[k][1], snapK[k][2] end end; AR:Refresh()
+RUNG(1); win.go.onClick(); g = 0; while S.at == 1 and g < 2000 do AR.Tick(nil, 0.01); g = g + 1 end; for i = 1, 30 do AR.Tick(nil, 0.01) end; lq, wantq, tq = M[1].lvl, AR.CoolAt(M[1].from, M[1].to, M[1].t, M[1].dur), M[1].t
+g = 0; while S.state == "fight" and g < 6000 do AR.Tick(nil, 0.01); g = g + 1 end; win.go.onClick(); for _, k in ipairs(a.deck) do if snapK[k] then k.st, k.sr = snapK[k][1], snapK[k][2] end end; AR:Refresh()
+-- (twice as fast: half the ticks, and each mark still where it should be as its card's turn comes)
+keepDb = AR.db; AR.db = AR.db or {}; sp0, spk0 = AR.Speed(); AR.db.speed = "2"; sp2 = AR.Speed(); stepNow2 = nil
+RUNG(1); win.go.onClick(); stepNow2 = AR.StepNow(); W2, jump2, ticks2 = watch(0.01); AR.db.speed = "nope"; spBad = AR.Speed(); AR.db.speed = "4"; sp4 = AR.Speed(); AR.db.speed = nil; AR.db = keepDb
+win.go.onClick(); for _, k in ipairs(a.deck) do if snapK[k] then k.st, k.sr = snapK[k][1], snapK[k][2] end end; AR:Refresh()
 EVS = function(n) return {
   { k = "mend", a = 1, t = 2, heal = 1, hp = 5, cd = { mend = 3 } },
   { k = "spell", a = 1, t = n + 1, dmg = 1, hp = 5, cd = { mend = 2, bolt = 2 } },
 } end
-win.go.onClick(); stepOne(); ls1 = M[1].lvl; win.go.onClick(); stS = S.state; lsM, lsB, dS = M[1].lvl, M[2].lvl, darkOf(C[1])
-win.go.onClick(); dR = darkOf(C[1]); lR = M[1].lvl + M[2].lvl + M[1].to + M[2].to; kR = keysOf(C[1])
+RUNG(1); win.go.onClick(); stepOne(); ls1 = M[1].lvl; win.go.onClick(); stS = S.state; lsM, lsB, dS, nS = M[1].lvl, M[2].lvl, darkOf(C[1]), M[1].num.text .. M[2].num.text
+for i = 1, 80 do AR.Tick(nil, 0.01) end; lsM2, lsB2 = M[1].lvl, M[2].lvl
+win.go.onClick(); dR = darkOf(C[1]); lR = M[1].lvl + M[2].lvl + M[1].to + M[2].to + M[1].from + M[2].from; kR = keysOf(C[1]); nR = M[1].num.text .. M[2].num.text
 AR.Battle = keepBt; for _, k in ipairs(a.deck) do if snapK[k] then k.st, k.sr = snapK[k][1], snapK[k][2] end end; a.fights = fK; for nm, t in pairs(a.lands) do if landK[nm] then t.f, t.w = landK[nm][1], landK[nm][2] else a.lands[nm] = nil end end; a.meet = nil; MEET_AT = meetAt; AR:Refresh()
 ''')
-check('10aa2 the marks: a priest\'s card has two, Mend and Bolt in its rules\' order, each a dark disc with the ability\'s emblem in its colour on the picture\'s lower edge, in a frame of the card over the figure, the row inside the picture at four; whole (nothing dark) out of a fight; an enemy\'s card has none. The dark part is a disc in a child of a frame that clips, hung from the mark\'s top',
-      ev('keysP') == 'mend,bolt,-,-' and ev('keysE') == '-,-,-,-' and ev('darkP') == '0000' and ev('shownP') is True and not ev('shownE') and ev('fileP').endswith('micro_stat_heal.tga ' + ev('M[2].icon.file')) and ev('M[2].icon.file').endswith('micro_stat_spell.tga') and ev('colP') is True
-      and ev('onCard') is True and ev('atP') is True and ev('clipP') is True,
-      (ev('keysP'), ev('keysE'), ev('darkP'), ev('shownP'), ev('fileP'), ev('colP'), ev('onCard'), ev('atP'), ev('clipP')))
-check('10aa3 a fight watched: whole as it begins; the Mend used, its mark is dark at once, all of it; another card\'s turn changes nothing; at the card\'s next turn a third of it comes back, eased (not at once, and there before the next step), and the Bolt it used is dark; turn by turn each comes back by its own share; back, nothing is dark; no other card\'s marks stir',
-      ev('stF') == 'fight' and ev('dark0') == '0000' and ev('l1') == 1 and ev('t1') == 1 and ev('d1') == '1000' and ev('h1') == ev('MD') and ev('d2') == '1000' and ev('l2') == 1
-      and abs(ev('t3') - 2 / 3) < 1e-9 and ev('t3') < ev('l3') < 1 and ev('b3') == 1 and ev('bt3') == 1 and abs(ev('l3b') - 2 / 3) < 0.02 and abs(ev('h3b') - ev('l3b') * ev('MD')) < 1e-9 and ev('at3') == 4
-      and abs(ev('t4') - 1 / 3) < 1e-9 and ev('bt4') == 0.5 and 0.5 < ev('b4') < 1 and ev('t5') == 0 and ev('bt5') == 0 and ev('l5') == 0 and ev('d5') == '0000' and ev('k5') == 'mend,bolt,-,-' and ev('foeM') == '00000000',
-      (ev('stF'), ev('dark0'), ev('l1'), ev('d1'), ev('h1'), ev('d2'), ev('l3'), ev('t3'), ev('b3'), ev('l3b'), ev('h3b'), ev('at3'), ev('t4'), ev('bt4'), ev('b4'), ev('l5'), ev('d5'), ev('foeM')))
-check('10aa4 a fight skipped to its end: the marks stand as the fight left them, at once (no easing through steps nobody saw), and stay so while its end is on the table; Continue: whole again, the same marks',
-      ev('stO') == 'over' and ev('stR') == 'ready' and ev('ls1') == 1 and ev('stS') == 'over' and abs(ev('lsM') - 2 / 3) < 1e-9 and ev('lsB') == 1 and ev('dS') == '1100' and ev('dR') == '0000' and ev('lR') == 0 and ev('kR') == 'mend,bolt,-,-',
-      (ev('stO'), ev('stR'), ev('ls1'), ev('stS'), ev('lsM'), ev('lsB'), ev('dS'), ev('dR'), ev('lR'), ev('kR')))
+check('10aa2 the marks: a priest\'s card has two, Mend and Bolt in its rules\' order, each a dark disc with the ability\'s emblem in its colour (at full strength: its rules use both) on the picture\'s lower edge, in a frame of the card over the figure, a row of seven inside the picture; whole (nothing dark, no number) out of a fight; an enemy\'s card has none; a number\'s place is the disc\'s middle, over the dark part. The dark part is a disc in a child of a frame that clips, hung from the mark\'s top',
+      ev('keysP') == 'mend,bolt,-,-,-,-,-' and ev('darkP') == '0000000' and ev('shownP') is True and ev('fileP').endswith('micro_stat_heal.tga ' + ev('M[2].icon.file')) and ev('M[2].icon.file').endswith('micro_stat_spell.tga') and ev('colP') is True
+      and ev('keysE') == '-,-,-,-,-,-,-' and not ev('shownE') and ev('onCard') is True and ev('atP') is True and ev('clipP') is True and ev('numsP') == '|' and ev('numAt') is True and ev('idleP') is False and ev('alphaP') == 1,
+      (ev('keysP'), ev('keysE'), ev('darkP'), ev('shownP'), ev('fileP'), ev('colP'), ev('onCard'), ev('atP'), ev('clipP'), ev('numsP'), ev('numAt')))
+check('10aa3 a fight watched ("transition to the next phase gradually instead of jolting abrupt fill marks"): whole as it begins; the Mend used, its mark fills (not at once: no mark moves by more than a tick\'s share of a quarter second, in the whole fight) and says 3; then it gives way without stopping: half a share gone as another card\'s turn passes, the whole share just as its own next turn comes, where the number says 2 and the Bolt it used begins to fill; turn by turn each is where its turns left say, as that turn comes; back, nothing is dark and no number stands; no other card\'s marks stir',
+      ev('stF') == 'fight' and ev('dark0') == '0000000' and abs(ev('step0') - 0.75) < 1e-9 and ev('#W') == 6 and ev('stO') == 'over'
+      and 0 < ev('W[1].l1') <= 0.01 / 0.25 + 1e-9 and ev('W[1].f1') == 1 and abs(ev('W[1].t1') - 2 / 3) < 1e-9 and ev('W[1].d') == 2 and ev('W[1].n1') == '3' and ev('W[1].n2') == '' and ev('W[1].dark') == '1000000' and ev('W[1].h1') == 1 and abs(ev('W[2].h1') - ev('W[2].l1') * ev('MD')) < 1e-9
+      and ev('jumpW') <= 0.01 / 0.25 + 1e-9 and ev('lq') == ev('wantq') and 0.9 < ev('lq') < 1 and ev('tq') > 0
+      and abs(ev('W[2].l1') - 5 / 6) < 0.01 and ev('W[2].n1') == '3'
+      and abs(ev('W[3].l1') - 2 / 3) < 0.01 and abs(ev('W[3].f1') - 2 / 3) < 1e-9 and abs(ev('W[3].t1') - 1 / 3) < 1e-9 and ev('W[3].d') == 1 and ev('W[3].n1') == '2' and ev('W[3].n2') == '2' and ev('W[3].f2') == 1 and ev('W[3].t2') == 0.5 and 0 < ev('W[3].l2') < 0.05 and ev('W[3].dark') == '1100000'
+      and abs(ev('W[4].l1') - 1 / 3) < 0.01 and abs(ev('W[4].l2') - 0.5) < 0.01 and ev('W[4].n1') == '1' and ev('W[4].n2') == '1' and ev('W[4].t1') == 0 and ev('W[4].t2') == 0
+      and ev('W[5].l1') < 0.01 and ev('W[5].l2') < 0.01 and ev('W[5].n1') == '' and ev('W[5].n2') == '' and ev('W[5].f1') == 0 and ev('W[6].dark') == '0000000' and ev('endL') == 0 and all(ev('W[%d].foe' % i) == 0 for i in range(1, 7)),
+      (ev('stF'), ev('#W'), ev('W[1].l1'), ev('jumpW'), ev('lq'), ev('wantq'), ev('W[2].l1'), ev('W[3].l1'), ev('W[3].l2'), ev('W[4].l1'), ev('W[4].l2'), ev('W[5].l1'), ev('W[6].dark')))
+check('10aa3b the timers run at the fight\'s speed: at "Speed 2x" a step takes half as long and the fight half the ticks, and each mark is still where its turns left say as its card\'s turn comes; what is no speed is the first; four times is there too',
+      ev('sp0') == 1 and ev('spk0') == '1' and ev('sp2') == 2 and abs(ev('stepNow2') - 0.375) < 1e-9 and ev('#W2') == 6 and abs(ev('ticks2') * 2 - ev('ticksW')) <= 14 and ev('jump2') <= 0.01 / 0.25 + 1e-9
+      and abs(ev('W2[3].l1') - 2 / 3) < 0.02 and abs(ev('W2[4].l1') - 1 / 3) < 0.02 and abs(ev('W2[4].l2') - 0.5) < 0.02 and ev('W2[5].l1') < 0.02 and ev('spBad') == 1 and ev('sp4') == 4,
+      (ev('sp2'), ev('stepNow2'), ev('ticksW'), ev('ticks2'), ev('jump2'), ev('W2[3].l1'), ev('W2[4].l1'), ev('W2[4].l2')))
+check('10aa4 a fight skipped to its end: the marks stand as the fight left them, at once (nothing moves through steps nobody saw), with their numbers, and stay so while its end is on the table (no timer runs on); Continue: whole again, the same marks, no number',
+      ev('stR') == 'ready' and 0 < ev('ls1') < 0.05 and ev('stS') == 'over' and abs(ev('lsM') - 2 / 3) < 1e-9 and ev('lsB') == 1 and ev('dS') == '1100000' and ev('nS') == '22' and ev('lsM2') == ev('lsM') and ev('lsB2') == 1
+      and ev('dR') == '0000000' and ev('lR') == 0 and ev('kR') == 'mend,bolt,-,-,-,-,-' and ev('nR') == '',
+      (ev('stR'), ev('ls1'), ev('stS'), ev('lsM'), ev('lsB'), ev('dS'), ev('nS'), ev('lsM2'), ev('dR'), ev('lR'), ev('kR')))
 ex('RUNG(1); f1 = a.fights; win.go.onClick(); win:Hide()')
 check('10ab closed in a fight: it is over, settled once, and shown to its end on a table of two', ev('S.state') == 'over' and ev('a.fights == f1 + 1') and ev('#S.party') == 2 and ev('S.result.won') and ev('C[6].under.text') == 'BEATEN')
 ex('win:Show()')
@@ -927,7 +959,7 @@ check('10aj the command again closes it', not ev('win.shown'))
 r2 = fresh('MinimalUIDB.bestiary = { [30] = MinimalUIDB.bestiary[30] }')
 r2.execute('ns.commands.arena()')
 check('11a nobody to fight: said, no cards, no Fight', r2.eval('MeniscusArena.shown') and r2.eval('MeniscusArena.empty.shown') and not r2.eval('AR.Cards[1].shown') and not r2.eval('AR.Cards[4].shown') and not r2.eval('MeniscusArena.go.shown') and r2.eval('#AR.Bank().deck') == 0)
-check('11a2 ... no VS, nothing foretold, nothing said of seats, and the words stand where the boss would', not r2.eval('MeniscusArena.vs.shown') and r2.eval('MeniscusArena.odds == nil') and r2.eval('MeniscusArena.partySide.note.text') == ''
+check('11a2 ... no VS, nothing foretold, nothing said of seats, and the words stand where the boss would', not r2.eval('MeniscusArena.vs.shown') and not r2.eval('MeniscusArena.speed.shown') and r2.eval('MeniscusArena.odds == nil') and r2.eval('MeniscusArena.partySide.note.text') == ''
       and r2.eval('MeniscusArena.empty.point[1]') == 'CENTER' and r2.eval('MeniscusArena.empty.point[4]') == r2.eval('AR.Layout.rightX + AR.Layout.rightW / 2'),
       (r2.eval('MeniscusArena.vs.shown'), r2.eval('MeniscusArena.partySide.note.text')))
 r2b = fresh('function UIParent:GetHeight() return 768 end')
@@ -1980,7 +2012,7 @@ arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"Th
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain blows land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are what it can do: one goes dark when used and fills again turn by turn." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or a blow lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, who it is for, and the stat that feeds it. Point at one for what it does. A spell can't miss and reaches either row. The menu over the tray shows one school alone. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. It grows with the fights won using it." in arena_card and "that card gets points in a stat the spent one was good at, more for a higher tier. Or it is given up for one ability it came with, in the place of the points: the ability goes to your tray, at a higher level for a higher tier." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or a blow lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, who it is for, and the stat that feeds it. Point at one for what it does. A spell can't miss and reaches either row. The menu over the tray shows one school alone. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. It grows with the fights won using it." in arena_card and "that card gets points in a stat the spent one was good at, more for a higher tier. Or it is given up for one ability it came with, in the place of the points: the ability goes to your tray, at a higher level for a higher tier." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -3700,6 +3732,39 @@ check('28h picked in the card\'s menu: the card is gone, it is said in a line, i
       (ce('keysM'), ce('line'), ce('snd'), ce('lab'), ce('venomShown'), ce('venomName'), ce('venomLv')))
 check('28i with nobody in the party a card that came with an ability still has its menu (the ability alone); one that came with none is told how spending goes; a line that names no ability of the card does nothing',
       ce('lone') == 'abil:guard=Take Guard +3 for the tray' and ce('noMenu') is True and ce('told').startswith('A card is spent on a card of your party.') and ce('kept') is True, (ce('lone'), ce('told'), ce('kept')))
+
+# 29. THE PACE, THE SPEED'S MENU, EVERY ABILITY'S MARK (0.1.1009). The player: "let's slow the battles down some,
+# with a speed adjustment available for folks who want to speed things up."; "let's set a cooldown timer on all
+# equipped abilities and show them all on each character's card on the board, and have the timer transition to the
+# next phase gradually instead of jolting abrupt fill marks". (The timers themselves: 4l, 10aa2 to 10aa4.)
+cx(r"""
+SPD = win.speed; SO2 = SPD.opts; VS = win.vs; PSD = win.partySide; BSD = win.bossSide
+function keysOf(c) local t = {}; for n, m in ipairs(c.marks) do t[n] = (m.key or "-") .. (m.idle and "*" or "") end; return table.concat(t, ",") end
+function alphas(c) local t = {}; for n, m in ipairs(c.marks) do if m.key then t[#t + 1] = m.icon.vcolor[4] end end; return table.concat(t, ",") end
+function discs(c) local n = 0; for _, m in ipairs(c.marks) do if m.disc.shown and m.icon.shown then n = n + 1 end end return n end
+times = {}; for _, n in ipairs({ 1, 10, 60, 75, 90, 500 }) do times[#times + 1] = AR.StepTime(n) end
+spKeys = {}; spLabs = {}; for i, o in ipairs(SO2.options()) do spKeys[i] = o.key; spLabs[i] = o.label end; spKeys = table.concat(spKeys, ","); spLabs = table.concat(spLabs, " | "); spSame = SO2.options() == SO2.options()
+keepDb = AR.db; AR.db = {}; g0 = SO2.get(); S.step = 0.6; n0 = AR.StepNow(); SO2.set("2"); kept2 = AR.db.speed; g2 = SO2.get(); n2 = AR.StepNow(); SO2.set("4"); n4 = AR.StepNow(); g4 = SO2.get(); AR.db.speed = "9"; gBad = SO2.get(); nBad = AR.StepNow(); S.step = nil; nNone = AR.StepNow(); AR.db = nil; gNoDb = SO2.get(); AR.db = keepDb
+shownSp = SPD.shown; shownVs = VS.shown
+-- a Common ghoul (two rules) with a third ability slotted on it: all three stand on its card, the third faint
+a.party = {}; a.back = {}; gh2 = AR.Add(a, { id = 15 }); put2 = AR.AbilPut(a, gh2, IT.tempest.u) ~= nil; AR.Seat(a, gh2.u); wf2 = AR.Add(a, { id = 10 }); AR.Seat(a, wf2.u); AR:Refresh()
+cG, cW = nil, nil; for i = 1, #C do if C[i].card == gh2 then cG = C[i] elseif C[i].card == wf2 then cW = C[i] end end
+kG = keysOf(cG); aG = alphas(cG); dG = discs(cG); kW = keysOf(cW); dW = discs(cW); rulesG = #cG.f.rules
+foeK = ""; for i = 1, #C do if C[i].f and C[i].shown and C[i].card == nil then foeK = foeK .. keysOf(C[i]) .. discs(C[i]) end end
+-- (an enemy that has a Bolt of its own, revealed)
+RUNG(5); win.go.onClick(); foeId = S.boss and S.boss.id; foeHas = S.boss and table.concat(AR.Abilities(AR.FoesOf(S.boss)[1]), ","); foeM = ""; for i = 1, #C do if C[i].f and C[i].shown and C[i].card == nil then foeM = foeM .. keysOf(C[i]) .. discs(C[i]) end end
+""")
+check('29a the pace ("slow the battles down some"): a step takes three quarters of a second, a long fight is shown in 45 seconds in all, and no step is quicker than half a second',
+      ce('AR.STEP') == 0.75 and ce('AR.STEP_MIN') == 0.5 and ce('AR.SHOW') == 45 and [ce('times[%d]' % i) for i in range(1, 7)] == [0.75, 0.75, 0.75, 0.6, 0.5, 0.5], [ce('times[%d]' % i) for i in range(1, 7)])
+check('29b the speed\'s menu: a dropdown under "VS", in the room between the party\'s side and the enemy\'s and clear of both, shown when "VS" is (11a2: and not when it is not); three speeds, the first chosen where nothing is kept; a choice is kept in the settings and takes at once: a step half as long, a quarter; what is no speed is the first',
+      ce('SPD.kind') == 'Dropdown' and ce('SPD.parent == win') and ce('SPD.point[1]') == 'TOP' and ce('near(SPD.point[4], VS.point[4])') and ce('-SPD.point[5] >= -VS.point[5] + 14') and ce('-SPD.point[5] + SO2.h <= -VS.point[5] + 60')
+      and ce('SPD.point[4] - SO2.minW / 2 >= PSD.point[4] + PSD.w + 8') and ce('SPD.point[4] + SO2.minW / 2 + 8 <= BSD.point[4]') and ce('shownSp') is True and ce('shownVs') is True
+      and ce('spKeys') == '1,2,4' and ce('spLabs') == 'Speed 1x | Speed 2x | Speed 4x' and ce('spSame') is True and ce('g0') == '1' and ce('n0') == 0.6 and ce('kept2') == '2' and ce('g2') == '2' and ce('n2') == 0.3 and ce('n4') == 0.15 and ce('g4') == '4'
+      and ce('gBad') == '1' and ce('nBad') == 0.6 and ce('nNone') == 0.75 and ce('gNoDb') == '1',
+      (ce('SPD.point[4]'), ce('-SPD.point[5]'), ce('-VS.point[5]'), ce('spKeys'), ce('spLabs'), ce('g0'), ce('n0'), ce('n2'), ce('n4'), ce('gBad'), ce('nNone')))
+check('29c "all equipped abilities": a card of two rules with a third ability slotted on it has a mark for each, what its rules use first and the one no rule uses last and faint; a card that can do nothing has none; the enemy\'s cards have none, a mage with a Bolt of its own neither (nothing of an enemy\'s cools)',
+      ce('put2') is True and ce('rulesG') == 2 and ce('kG') == 'plague,bane,tempest*,-,-,-,-' and ce('aG') == '1,1,0.35' and ce('dG') == 3 and ce('kW') == '-,-,-,-,-,-,-' and ce('dW') == 0 and ce('foeK') != '' and ce('foeK').replace('-', '').replace(',', '').replace('0', '') == '' and ce('foeId') == 14 and ce('foeHas') == 'bolt' and ce('foeM') == '-,-,-,-,-,-,-0',
+      (ce('kG'), ce('aG'), ce('dG'), ce('kW'), ce('foeK'), ce('foeId'), ce('foeHas'), ce('foeM')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

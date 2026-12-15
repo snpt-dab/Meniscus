@@ -53,6 +53,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
   The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
+- A SLOWER FIGHT WITH A SPEED MENU; A MARK FOR EVERY ABILITY, ITS TIMER RUNNING (0.1.1009).
+  See "The pace; every ability's timer". UNSEEN IN GAME.
 - THE TRAY HAS A PANEL OF ITS OWN, under the deck's (0.1.1008; the rule of 0.1.1007 is
   gone). See "Two panels, one over the other". UNSEEN IN GAME.
 - POINTS OR THE ABILITY; THE LINE OVER THE TRAY (0.1.1007). A card can be given up for one
@@ -143,6 +145,57 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The pace; every ability's timer (0.1.1009; tag `stage/before-fight-pace`)
+
+The player on 0.1.1007: "also, let's slow the battles down some, with a speed adjustment
+available for folks who want to speed things up." / "let's set a cooldown timer on all
+equipped abilities and show them all on each character's card on the board, and have the
+timer transition to the next phase gradually instead of jolting abrupt fill marks".
+
+**As built**
+
+- THE PACE (`AR.STEP` 0.75, `AR.STEP_MIN` 0.5, `AR.SHOW` 45; before: 0.42, 0.2, 14). A
+  step of the fight shown takes three quarters of a second; a fight of more than sixty
+  steps is shown in 45 seconds in all, no step under half a second. Before, a fight of
+  seventy steps ran at 0.2 a step.
+- THE SPEED'S MENU (`win.speed`, `AR.MakeSpeed`, `AR.SPEEDS`, `AR.Speed()`,
+  `AR.StepNow()`, kept as `AR.db.speed`): a dropdown under "VS": "Speed 1x", "2x", "4x".
+  It takes at once, in a fight too; twice is about the pace of before. Skip is as it was.
+- A MARK FOR EVERY ABILITY (`AR.Marks(f)` now hands back the list and which of it no rule
+  uses; `AR.MARK_MOST` 7): what the card's rules name first, in their order, then the
+  rest of what it has, slotted or its own. One no rule uses is FAINT (its emblem at
+  0.35): it is never done in a fight, and the card's page is where to give it a rule.
+- THE TIMER RUNS (`AR.CoolAt`, `AR.CoolMove`, `AR.TurnAfter`, `runMarks`; a mark's
+  `from`, `to`, `t`, `dur`, `left`). Every ability already had its turns to come back
+  (`ab.cd`); nothing was added there. Used, a mark's dark part fills in a quarter of a
+  second (`AR.MARK_FILL`); then it gives way without stopping, a turn's share by the
+  card's next turn: the steps to that turn are counted from the fight's own list
+  (`AR.TurnAfter`: the next step of that fighter that carries what is cooling), and the
+  timer goes by steps, so it keeps with the speed chosen. A sudden drop (another's
+  ability shortening it) takes 0.4 s at most (`AR.MARK_FALL`). A NUMBER on the mark says
+  the turns left. A fight skipped: the marks stand as it left them, nothing moves.
+  `AR.CoolEase` and `AR.MARK_EASE` are gone.
+- NOT ON THE ENEMY'S CARDS, found on the way: an enemy fights by no rules and nothing of
+  its takes turns to come back (what it has lands by chance with its blows), so a mark
+  there would never move. "Each character's card" READ AS each card of the party.
+
+**Claude's picks:** every number of the pace and the three speeds; the menu's place; the
+number on a mark; that an ability no rule uses is shown faint and not left out; that the
+dark part fills over a quarter second and does not snap.
+
+**Not built:** cooldowns for the enemy; a mark's tooltip.
+
+**The tests.** 4l (the rules of a mark, of the way and of the count), 10aa2 to 10aa4 and
+10aa3b (a fight watched tick by tick: no mark moves by more than a tick's share of the
+fill, each is where its turns left say as its card's turn comes, at twice the speed too),
+section 29 (the pace, the menu, every ability's mark, none on an enemy). 647 checks.
+35 bugs put back one at a time, each caught (two by a crash of the test). Not put back,
+a doubled safeguard: that the timers stand once the fight is over (a fight skipped
+already leaves nothing to run).
+
+**Unseen in game:** all of it. To look at first: whether 0.75 a step is the pace meant;
+whether the number can be read on a mark.
 
 ## Two panels, one over the other (0.1.1008; tag `stage/before-tray-panel`)
 

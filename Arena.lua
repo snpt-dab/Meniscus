@@ -3745,10 +3745,27 @@ AR.KIND = {
 local NO_KIND = { 0.52, 0.52, 0.58 }
 -- (a rare creature is "Rare spawn" on a card: "Rare" alone is a tier now)
 AR.RANK_WORD = { elite = "Elite", rareelite = "Rare elite", rare = "Rare spawn", worldboss = "Boss" }
-AR.STEP, AR.STEP_MIN, AR.SHOW, AR.ANIM_ATTACK, AR.ANIM_DEATH = 0.42, 0.2, 14, 16, 1
+-- THE PACE (0.1.1009). The player: "let's slow the battles down some, with
+-- a speed adjustment available for folks who want to speed things up." A
+-- step took 0.42 s, and 0.2 in a fight of seventy steps (14 s in all); now
+-- 0.75 and never under 0.5 (45 s in all), and a menu under "VS" plays it
+-- two or four times as fast (AR.SPEEDS, kept in the settings; twice is
+-- about what it was). The numbers and the menu's place are Claude's.
+AR.STEP, AR.STEP_MIN, AR.SHOW, AR.ANIM_ATTACK, AR.ANIM_DEATH = 0.75, 0.5, 45, 16, 1
 -- A long fight is shown faster: AR.SHOW seconds in all, a step never
 -- quicker than AR.STEP_MIN nor slower than AR.STEP.
 function AR.StepTime(steps) return max(AR.STEP_MIN, min(AR.STEP, AR.SHOW / max(1, steps))) end
+AR.SPEEDS = { { key = "1", label = "Speed 1x", k = 1 }, { key = "2", label = "Speed 2x", k = 2 }, { key = "4", label = "Speed 4x", k = 4 } }
+-- How many times as fast the fight is shown, and that choice's key.
+function AR.Speed()
+    local key = AR.db and AR.db.speed
+    for _, o in ipairs(AR.SPEEDS) do
+        if o.key == key then return o.k, o.key end
+    end
+    return 1, "1"
+end
+-- The seconds a step of the fight shown takes now.
+function AR.StepNow() return (AR.State.step or AR.STEP) / AR.Speed() end
 
 local win, cards, seats, tiles, rows = nil, {}, {}, {}, {}
 AR.Cards, AR.Tiles, AR.Rows, AR.Seats = cards, tiles, rows, seats -- (the test; `tiles`: the rows of the deck's list)
@@ -3865,17 +3882,40 @@ for _, d in ipairs(AR.ABILS) do
     local ab = AR.ABIL[d]
     if ab.art then AR.MARK[d] = { ab.emblem, AR.SCHOOL[ab.school].color } end
 end
-AR.MARK_D, AR.MARK_STEP, AR.MARK_EASE = 18, 21, 12
+-- EVERY ABILITY, AND A TIMER THAT RUNS (0.1.1009). The player: "let's set a
+-- cooldown timer on all equipped abilities and show them all on each
+-- character's card on the board, and have the timer transition to the next
+-- phase gradually instead of jolting abrupt fill marks". Until now a mark
+-- stood for what the card's RULES named, on a card of the party only, and
+-- its dark part gave way by a share at each of the card's turns. Now:
+-- a mark for every ability the card has, slotted or its own (those its
+-- rules name first, in their order; one no rule uses is faint: it is never
+-- done), up to AR.MARK_MOST; the party's cards alone, since nothing of an
+-- enemy's cools (it fights by no rules). Used, the dark part
+-- fills in AR.MARK_FILL of a second; then it gives way WITHOUT STOPPING,
+-- timed so that each share is gone just as the card's next turn comes
+-- (the steps until then are counted from the fight's own list), and it
+-- runs at the fight's speed. A number on the mark says the turns left.
+-- The number and the faint mark are Claude's.
+AR.MARK_D, AR.MARK_STEP, AR.MARK_MOST, AR.MARK_FILL, AR.MARK_FALL = 18, 21, 7, 0.25, 0.4
+-- What a card can do that takes turns to come back, and which of it no
+-- rule of the card uses.
 function AR.Marks(f)
-    local out, seen = {}, {}
-    for _, r in ipairs(type(f) == "table" and type(f.rules) == "table" and f.rules or {}) do
+    local out, seen, idle = {}, {}, {}
+    if type(f) ~= "table" then return out, idle end
+    local function add(d, unused)
         -- (AR.MARK has a line for what takes turns to come back, and for nothing else)
-        if AR.MARK[r.d or ""] and not seen[r.d] and #out < AR.SLOTS then
-            seen[r.d] = true
-            out[#out + 1] = r.d
+        if AR.MARK[d or ""] and not seen[d] and #out < AR.MARK_MOST then
+            seen[d] = true
+            out[#out + 1] = d
+            idle[d] = unused or nil
         end
     end
-    return out
+    for _, r in ipairs(type(f.rules) == "table" and f.rules or {}) do add(r.d) end
+    if type(f.keys) == "table" then
+        for _, d in ipairs(AR.Abilities(f)) do add(d, true) end
+    end
+    return out, idle
 end
 -- How much of a mark is dark: 1 as it is used, nothing when it is back.
 function AR.CoolShare(d, left)
@@ -3883,23 +3923,43 @@ function AR.CoolShare(d, left)
     if not (ab and ab.cd) or not plain(left) then return 0 end
     return max(0, min(1, left / ab.cd))
 end
--- A mark's dark part on its way to where it should be: at once when it
--- grows (the ability was used), eased when it gives way.
-function AR.CoolEase(cur, to, dt)
-    if to >= cur then return to end
-    local nxt = cur + (to - cur) * min(1, dt * AR.MARK_EASE)
-    return abs(nxt - to) < 0.01 and to or nxt
+-- Where a mark's dark part should be: on its way from `from` to `to`,
+-- `t` of `dur` steps gone.
+function AR.CoolAt(from, to, t, dur)
+    return from + (to - from) * max(0, min(1, t / max(0.001, dur)))
 end
--- (`m.key`, `m.lvl`, `m.to` are for the test too. The dark part is a dark
--- disc in a child of a frame that clips, hung from the disc's top: a
--- texture of the clipping frame itself would not be cut.)
+-- The dark part drawn, on its way to where it should be: it never jumps.
+-- Growing (the ability was used) it is whole in AR.MARK_FILL of a second;
+-- giving way it follows, and a sudden drop takes AR.MARK_FALL at most.
+function AR.CoolMove(cur, want, dt)
+    if want > cur then return min(want, cur + dt / AR.MARK_FILL) end
+    return max(want, cur - dt / AR.MARK_FALL)
+end
+-- The steps of the fight shown from step `i` to the next turn of fighter
+-- `a` (its turn's first step carries what is cooling); to the fight's end
+-- where it has none.
+function AR.TurnAfter(events, i, a)
+    events = type(events) == "table" and events or {}
+    for j = i + 1, #events do
+        if events[j].a == a and events[j].cd then return j - i end
+    end
+    return max(1, #events - i + 1)
+end
+-- (`m.key`, `m.lvl`, `m.from`, `m.to`, `m.left`, `m.idle` are for the test
+-- too. The dark part is a dark disc in a child of a frame that clips, hung
+-- from the disc's top: a texture of the clipping frame itself would not
+-- be cut.)
 local function makeMarks(c, art)
     local host = CreateFrame("Frame", nil, c)
     host:SetAllPoints(art)
     host:SetFrameLevel(c:GetFrameLevel() + 10)
+    -- (the numbers: over the dark parts)
+    local top = CreateFrame("Frame", nil, host)
+    top:SetAllPoints(host)
+    top:SetFrameLevel(host:GetFrameLevel() + 3)
     local D = AR.MARK_D
     c.marks = {}
-    for n = 1, AR.SLOTS do
+    for n = 1, AR.MARK_MOST do
         local m = {}
         m.disc = host:CreateTexture(nil, "ARTWORK")
         m.disc:SetTexture(MEDIA .. "circle.tga")
@@ -3924,7 +3984,10 @@ local function makeMarks(c, art)
         m.veil:SetTexture(MEDIA .. "circle.tga")
         m.veil:SetVertexColor(0, 0, 0, 0.8)
         m.veil:SetAllPoints(inner)
-        m.lvl, m.to = 0, 0
+        m.num = text(top, 9, true, { 1, 1, 1 })
+        m.num:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
+        m.num:SetText("")
+        m.lvl, m.from, m.to, m.t, m.dur, m.left = 0, 0, 0, 0, 1, 0
         c.marks[n] = m
     end
 end
@@ -3933,30 +3996,53 @@ local function drawMark(m)
     m.clip:SetShown(dark)
     if dark then m.clip:SetHeight(max(1, m.lvl * AR.MARK_D)) end
 end
--- A card filled: its marks, each whole.
-local function setMarks(c, keys)
+-- A card filled: its marks, each whole; `idle`: which of them no rule uses.
+local function setMarks(c, keys, idle)
     for n, m in ipairs(c.marks) do
         local d = keys and keys[n]
         local mk = d and AR.MARK[d]
         m.key = mk and d or nil
+        m.idle = (mk and idle and idle[d]) and true or nil
         m.disc:SetShown(mk ~= nil)
         m.icon:SetShown(mk ~= nil)
         if mk then
             m.icon:SetTexture(MEDIA .. mk[1] .. ".tga")
-            m.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], 1)
+            m.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], m.idle and 0.35 or 1)
         end
-        m.lvl, m.to = 0, 0
+        m.lvl, m.from, m.to, m.t, m.dur, m.left = 0, 0, 0, 0, 1, 0
+        m.num:SetText("")
         drawMark(m)
     end
 end
 -- A turn of the card's in the fight shown: what is cooling (`cd`: turns
--- left by ability); `snap`: with no easing (the fight skipped to its end).
-local function coolMarks(c, cd, snap)
+-- left by ability), and the steps until its next turn (`steps`), by when
+-- each has given back a turn's share; `snap`: as it stands, nothing
+-- moving (the fight skipped to its end).
+local function coolMarks(c, cd, snap, steps)
     for _, m in ipairs(c.marks) do
         if m.key then
-            m.to = AR.CoolShare(m.key, cd[m.key] or 0)
-            if snap then m.lvl = m.to else m.lvl = AR.CoolEase(m.lvl, m.to, 0) end
+            local left = plain(cd[m.key]) and cd[m.key] or 0
+            m.left = left
+            m.from, m.t, m.dur = AR.CoolShare(m.key, left), 0, max(1, steps or 1)
+            m.to = snap and m.from or AR.CoolShare(m.key, max(0, left - 1))
+            if snap then m.lvl = m.from end
+            m.num:SetText(left > 0 and tostring(left) or "")
             drawMark(m)
+        end
+    end
+end
+-- Every frame: each mark's dark part where it should be by now (`run`: the
+-- fight is being shown, so the timers go on; `step`: the seconds a step
+-- takes now).
+local function runMarks(c, dt, run, step)
+    for _, m in ipairs(c.marks) do
+        if m.key then
+            if run and m.t < m.dur then m.t = min(m.dur, m.t + dt / max(0.001, step)) end
+            local want = AR.CoolAt(m.from, m.to, m.t, m.dur)
+            if m.lvl ~= want then
+                m.lvl = AR.CoolMove(m.lvl, want, dt)
+                drawMark(m)
+            end
         end
     end
 end
@@ -4538,7 +4624,9 @@ local function fillCard(c, f)
     setHealth(c, f.hp)
     setPips(c.pips, not enemy and f.card and AR.Pips(f.card) or nil)
     setSuit(c.suit, f.suit)
-    setMarks(c, not enemy and AR.Marks(f) or nil)
+    -- (the party's alone: an enemy fights by no rules and nothing of its
+    -- takes turns to come back, so a mark on its card would never move)
+    if enemy then setMarks(c, nil) else setMarks(c, AR.Marks(f)) end
     for _, fs in ipairs(c.floats) do fs:Hide() end
     if c.who ~= who then
         c.who = who
@@ -5176,6 +5264,8 @@ function AR:Refresh()
     win.empty:SetShown(ready and not S.land)
     win.veil:SetShown(ready and S.land ~= nil and not S.boss)
     win.vs:SetShown(S.land ~= nil or S.boss ~= nil)
+    win.speed:SetShown(S.land ~= nil or S.boss ~= nil)
+    if win.speed.Refresh then win.speed:Refresh() end
     -- the deck: a list, the wheel moves it
     local list = AR.DeckList(a, AR.db and AR.db.deckSort or "found", AR.scale or 1)
     AR.PageFill()
@@ -5992,7 +6082,7 @@ end
 -- One step of the fight shown on the cards (`quiet`: skipped through, unheard).
 function AR.Step(e, quiet)
     local A, D = e.a and cardOf(e.a), e.t and cardOf(e.t)
-    if e.cd and A and A.marks then coolMarks(A, e.cd, quiet) end
+    if e.cd and A and A.marks then coolMarks(A, e.cd, quiet, AR.TurnAfter(S.result and S.result.events, S.at or 1, e.a)) end
     if e.k == "hit" or e.k == "spell" then
         A.dy = 10
         D.dx = 7
@@ -6150,7 +6240,7 @@ function AR.Tick(_, dt)
     end
     if S.state == "fight" then
         S.clock = S.clock + dt
-        if S.clock >= (S.step or AR.STEP) then
+        if S.clock >= AR.StepNow() then
             S.clock = 0
             local e = S.result.events[S.at]
             if e then
@@ -6181,12 +6271,7 @@ function AR.Tick(_, dt)
                     end
                 end
             end
-            for _, m in ipairs(c.marks) do
-                if m.key and m.lvl ~= m.to then
-                    m.lvl = AR.CoolEase(m.lvl, m.to, dt)
-                    drawMark(m)
-                end
-            end
+            runMarks(c, dt, S.state == "fight", AR.StepNow())
             if c.foil and c.rim then
                 local k = 0.5 + 0.5 * math.sin(S.now * (c.foilK or 2.2) + i * 1.3)
                 c.edge(c.rim[1] + (1 - c.rim[1]) * k * 0.75, c.rim[2] + (0.9 - c.rim[2]) * k * 0.75, c.rim[3] + (0.6 - c.rim[3]) * k * 0.75, 1)
@@ -6218,6 +6303,21 @@ function AR.MakeLanes()
     end
 end
 
+-- THE SPEED'S MENU, under "VS" (see THE PACE). A choice among ways, so a
+-- dropdown; kept in the settings; it takes at once, in a fight too.
+function AR.MakeSpeed()
+    win.speed = ns.Dropdown(win, {
+        options = function() return AR.SPEEDS end,
+        get = function() return (select(2, AR.Speed())) end,
+        set = function(key)
+            if AR.db then AR.db.speed = key end
+            AR:Refresh()
+        end,
+        h = 16, font = 9, minW = 78, menuW = 96,
+    })
+    win.speed:SetPoint("TOP", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + HEAD + BH / 2 + 22))
+    win.speed:SetFrameLevel(win:GetFrameLevel() + 3)
+end
 -- A panel's look: its edge and its fill.
 function AR.PanelSkin(p)
     p.edge = ns.RoundedRect(p, -8, 0, 12, 0.15, 0.15, 0.17, 1)
@@ -6291,6 +6391,7 @@ local function build()
     win.vs = text(win, 22, true, GOLD)
     win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + HEAD + BH / 2))
     win.vs:SetText("VS")
+    AR.MakeSpeed()
     AR.MakeLanes()
     -- (an outline for each row, seen only while a card is carried: the
     -- place it would take; put where it is wanted by AR.DragPaint)
