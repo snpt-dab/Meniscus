@@ -16,6 +16,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- A CARD FOUND IS PLAYED ON THE SCREEN: thrown up into the middle, then sitting at the left,
+  with lights by its tier (0.1.973). Every number is Claude's. UNSEEN IN GAME.
 - PACKS: fights against three or four plain creatures of one kind in the place of a boss, chosen
   by a menu on the boss's side (0.1.972). A first go; every rule of it is Claude's. UNSEEN IN GAME.
 - A party of FIVE in a front and a back row, the round's order by Agility, a boss that strikes
@@ -34,6 +36,91 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## A card found, played on the screen (0.1.973; `AR.POMP`, `AR.FAN`, `AR.FanPlan`, `AR.FanCut`, `AR.FanPose`, `AR.FanBeatAt`, `AR.FanFlash`, `AR.FanRing`, `AR.FanRays`, `AR.FanSpark`, `AR.FanOn`, `AR.FanStep`, `AR.FanNext`, `AR.Fanfare(card, lucky, sample)`, `AR.fanQueue`, `AR.FanFrame` = `MeniscusArenaFind`, `makeCard(i, host)`, `c.free`, `AR.db.fanfare`; tag `stage/before-find-fanfare`)
+
+The player, while packs were being built: "when cards are acquired, let's have it be a bigger
+deal, like a level up is, where the card is thrown onto the center of the screen shortly and
+then moved off to the left to sit for a bit, with lights and flashing and etc for a bit,
+differing in pomp and circumstance depending on the quality of the card". Before this a find
+was a line in the chat and a sound. Both are kept. Every number below is CLAUDE'S first go.
+
+### What is played
+
+Five moments, worked out from the time alone (`AR.FanPose(plan, t, screen w, screen h)`):
+
+1. FLY (0.32 s): the card comes up from three tenths of the screen under its place, small and
+   unseen at first, a little over its size on the way, and lands in the middle of the screen,
+   a tenth of the screen's height over the centre.
+2. HOLD (by tier): still, at its tier's size.
+3. SLIDE (0.55 s): to the left, growing smaller.
+4. SIT (by tier): its middle 13 hundredths of the screen's width from the left edge, a
+   twentieth of the height over the centre line, at six tenths of its held size.
+5. FADE (0.6 s).
+
+What a tier adds (`AR.POMP`):
+
+| tier | size | hold | sit | beats | rays | sparks | strength |
+|---|---|---|---|---|---|---|---|
+| Common | 0.90 | 0.8 s | 2.5 s | 1 | 0 | 0 | 0.45 |
+| Uncommon | 1.00 | 1.0 s | 3.0 s | 1 | 6 | 6 | 0.60 |
+| Rare | 1.10 | 1.4 s | 4.0 s | 2 | 10 | 12 | 0.75 |
+| Epic | 1.20 | 1.9 s | 5.0 s | 3 | 14 | 20 | 0.90 |
+| Legendary | 1.30 | 2.6 s | 6.5 s | 4 | 20 | 32 | 1.00 |
+
+A BEAT is a flash behind the card (`spot.tga`, added light, in the tier's colour, 2.2 card
+heights across) and a ring running outward (`halo.tga`); the first as the card lands, the next
+0.3 s apart. RAYS (`ray.tga`) stand round the card turning slowly while it is held and close in
+the slide; Epic and Legendary keep three tenths of them, and their rim's shimmer, while they
+sit. SPARKS are thrown by the beats in turn, each its own way. Under the card and moving with
+it: its tier in the tier's colour (capitals for the two highest) and "New card" / "A lucky
+find" / "Signature card". The card is one of the window's own make (`makeCard(0, host)`: a free
+card, `c.free`, no mouse, never placed on the board), so it looks as it will in the deck.
+
+The window recipe's "no glow bleed or halos" is set aside here by request, as in `EX.Flash`.
+
+### Rules
+
+- The frame (`MeniscusArenaFind`, strata HIGH) and its card take NO mouse: a find comes with a
+  kill, often mid-fight, and must never eat a click. Nothing of it is a guarded frame.
+- Finds that come while one is shown wait their turn (`AR.fanQueue`, six at most; past that a
+  find is told in the chat and not shown). While another waits, the one on the screen sits
+  0.8 s at most (`AR.FanCut`).
+- Signature cards given for a zone explored are shown too (`AR.FeatSay`).
+- Made at the first find under `pcall`: a fault costs the show and never the card
+  (`MinimalUIDB.arenafanfail`, not tried again that session). `MinimalUIDB.arenafan` counts
+  "shown: <tier>", "not shown: too many at once", "not shown: the bestiary does not know it":
+  READ IT FIRST.
+- `/men arena fanfare` turns the show off and on (`AR.db.fanfare`, on unless switched off).
+  `/men arena find [tier word or number]` plays the show for a tier with a copy of your newest
+  card, finding nothing: made so each tier can be LOOKED AT (a legendary is 3 finds in 1,000).
+- NOT in the settings panel: the main thread's `guide_page.py` pins the Arena to one settings
+  row and two help lines, so a row and help lines for this are the main thread's to add
+  (tried, taken back out). The guide's Arena card names both commands.
+
+### Tests
+
+`dist/tests/arena_deck.py` section 22 (527 checks in all): the plan by tier (22a), where the
+card is at every moment and that it never jumps or leaves the screen at sixty frames a second
+on three screens (22b to 22d), each light from the time alone (22e to 22h), the hurry (22i),
+then the frame itself played frame by frame: a kill's find, a rare by luck, two and three
+finds at once, too many, an unknown card, a signature card, the switch, the look-at command,
+the window open, a frame that can't be made, a screen that can't be read (22j to 22v).
+Bugs put back: `mutfan_list.py` with the runner in the scratchpad, 96 (two in the guide's
+card): 92 caught at the first run (18 by a crash of the test), the other four after a check
+was added or the code simplified (a doubled safeguard in `AR.FanCut` taken out; the free card
+placed on the board; the hurry at a show's start; an unknown card holding up the ones after
+it). The first run HUNG: two planted bugs made a `while` in a check loop for ever. The check
+is bounded now and the runner gives every test three minutes.
+
+### Not known, all UNSEEN IN GAME
+
+- That `SetRotation` turns `ray.tga` about its middle here as it does on the nameplates'
+  rescue (same file, same call there).
+- How the left resting place sits against the player's own frames and chat.
+- Whether the model picture is there by the time the card lands (it is asked for as the show
+  begins, and again after 0.4 s and 1.2 s where it has not come).
+- Whether the lengths feel right mid-fight; a legendary holds the middle of the screen 2.6 s.
 
 ## Packs: a fight against several (0.1.972; `AR.FoesOf`, `AR.Battle(party, foe, ...)`, `AR.KindOf`, `AR.Pack`, `AR.Packs`, `AR.PACK`, `AR.PACK_MIN` / `_MAX` / `_ROW` / `_NEAR`, `AR.PackRungOf`, `AR:Foe`, `AR.FOES`, `AR.FoeRowWords`, `a.foe`, `a.pack`, `a.packs`, `AR.packs`, `AR.foeSpots`, `S.mode`, `win.foes`, `win.packLine`; tag `stage/before-packs`)
 

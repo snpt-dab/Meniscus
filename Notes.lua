@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [973] = {
+        "Arena: a card found is now a moment. It is thrown up into the middle of your screen, then slides to the left and sits there a little before it fades.",
+        "Arena: the better the card's tier, the more is made of it: bigger, longer, with flashes, rings, rays and sparks of light in the tier's colour.",
+        "Arena: /men arena fanfare turns that off or on, and /men arena find epic (or any tier) lets you look at it without finding anything.",
+    },
     [972] = {
         "Arena: you can now fight packs as well as bosses. A menu over the boss changes Bosses to Packs: three or four plain creatures of one kind from your bestiary, wolves or a band of bandits.",
         "Arena: each of a pack strikes once a round and stands in a front or a back row. Your cards go for the one in front with the least health left; the fight is won when all are down.",
@@ -926,7 +931,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

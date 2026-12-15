@@ -1597,6 +1597,7 @@ function AR.Tell(card, lucky)
     local word = string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, q >= 4 and tier.word:upper() or tier.word)
     ns:Print("A card! " .. (card.n or "Someone") .. " (" .. word .. ") joins your deck." .. (lucky and " A lucky find." or "") .. " (/men arena)")
     AR.Sound(q >= 4 and "great" or "find")
+    if AR.Fanfare then pcall(AR.Fanfare, card, lucky) end
     if AR.Found then pcall(AR.Found, card) end
 end
 -- The tier of a find, never under `least`. With luck left it is rolled
@@ -1782,6 +1783,10 @@ function AR.FeatSay(lines)
             .. (owed > 0 and (", " .. owed .. (owed == 1 and " is" or " are") .. " owed") or "") .. ". (/men arena)")
     end
     if given > 0 then AR.Sound("great") end
+    -- (each signature card given is shown, as many as may wait)
+    for _, l in ipairs(lines) do
+        if l.card and AR.Fanfare then pcall(AR.Fanfare, l.card) end
+    end
     if AR.Found then pcall(AR.Found) end
     return given
 end
@@ -2152,6 +2157,126 @@ end
 -- copied. Three seats on the left, the boss on the right; under them the
 -- deck as a list, and the rules of the seat picked.
 local MEDIA = "Interface/AddOns/Meniscus/Media/"
+-- A CARD FOUND, PLAYED ON THE SCREEN (0.1.973). The player: "when cards
+-- are acquired, let's have it be a bigger deal, like a level up is, where
+-- the card is thrown onto the center of the screen shortly and then moved
+-- off to the left to sit for a bit, with lights and flashing and etc for a
+-- bit, differing in pomp and circumstance depending on the quality of the
+-- card". So a find is five moments: the card FLIES up into the middle of
+-- the screen, is HELD there, SLIDES to the left, SITS, and FADES. What a
+-- tier adds is AR.POMP: how big the card is thrown (k), how long it is
+-- held and sits, how many BEATS of light (a flash and a ring running
+-- outward, each AR.FAN.beat after the one before, the first as the card
+-- lands), how many rays stand turning behind it, how many sparks a beat
+-- throws, and how strong all of that is (glow). The two highest tiers keep
+-- a few rays and their rim's shimmer while they sit. (Lights that bleed
+-- past the card are against the window recipe; set aside here by request,
+-- as in EX.Flash.) Every number is Claude's first go.
+AR.POMP = {
+    { k = 0.90, hold = 0.8, sit = 2.5, beats = 1, rays = 0, sparks = 0, glow = 0.45 },
+    { k = 1.00, hold = 1.0, sit = 3.0, beats = 1, rays = 6, sparks = 6, glow = 0.60 },
+    { k = 1.10, hold = 1.4, sit = 4.0, beats = 2, rays = 10, sparks = 12, glow = 0.75 },
+    { k = 1.20, hold = 1.9, sit = 5.0, beats = 3, rays = 14, sparks = 20, glow = 0.90 },
+    { k = 1.30, hold = 2.6, sit = 6.5, beats = 4, rays = 20, sparks = 32, glow = 1.00 },
+}
+-- (fly, slide, fade: seconds; beat: from one flash to the next; flash: how
+-- long one lasts; rest: the card's size while it sits, of its size in the
+-- middle; left: where it sits, of the screen's width from the left edge;
+-- up / sitUp: how far over the screen's middle it is held and sits, of the
+-- screen's height; rise: how far under that it starts; hurry: how long one
+-- sits while another waits; most: how many may wait; spin: the rays' turn)
+AR.FAN = { fly = 0.32, slide = 0.55, fade = 0.6, beat = 0.3, flash = 0.55, rest = 0.6, left = 0.13, up = 0.10, sitUp = 0.05, rise = 0.30, hurry = 0.8, most = 6, spin = 0.25, spark = 0.9 }
+function AR.FanPlan(q)
+    q = max(1, min(#AR.POMP, plain(q) and floor(q) or 1))
+    local p, F = AR.POMP[q], AR.FAN
+    local plan = { q = q, k = p.k, beats = p.beats, rays = p.rays, sparks = p.sparks, glow = p.glow,
+        fly = F.fly, hold = p.hold, slide = F.slide, sit = p.sit, fade = F.fade }
+    plan.total = plan.fly + plan.hold + plan.slide + plan.sit + plan.fade
+    return plan
+end
+-- Another find waits: the one on the screen sits no longer than
+-- AR.FAN.hurry in all (one that has sat longer goes now).
+function AR.FanCut(plan, t)
+    local sitAt = plan.fly + plan.hold + plan.slide
+    local sat = max(0, (plain(t) and t or 0) - sitAt)
+    -- (one already fading has sat its whole time: nothing changes for it)
+    plan.sit = min(plan.sit, max(sat, AR.FAN.hurry))
+    plan.total = sitAt + plan.sit + plan.fade
+    return plan
+end
+-- Where the card is `t` seconds in, on a screen `sw` by `sh`: its middle
+-- from the screen's middle (right and up), its size, how strongly it is
+-- shown, and which moment this is. Nothing once it is over.
+function AR.FanPose(plan, t, sw, sh)
+    if type(plan) ~= "table" or not plain(t) or t < 0 or t >= plan.total then return nil end
+    local F = AR.FAN
+    local cy = sh * F.up
+    local lx, ly = -sw * (0.5 - F.left), sh * F.sitUp
+    local small = plan.k * F.rest
+    if t < plan.fly then
+        local u = t / plan.fly
+        local e = 1 - (1 - u) ^ 3
+        -- (thrown: it comes up fast, a little over its size, and settles)
+        return 0, cy - (1 - e) * sh * F.rise, plan.k * (0.3 + 0.7 * e) * (1 + 0.16 * math.sin(math.pi * u)), min(1, u * 3), "fly"
+    end
+    t = t - plan.fly
+    if t < plan.hold then return 0, cy, plan.k, 1, "hold" end
+    t = t - plan.hold
+    if t < plan.slide then
+        local u = t / plan.slide
+        local e = u * u * (3 - 2 * u)
+        return lx * e, cy + (ly - cy) * e, plan.k + (small - plan.k) * e, 1, "slide"
+    end
+    t = t - plan.slide
+    if t < plan.sit then return lx, ly, small, 1, "sit" end
+    local u = (t - plan.sit) / plan.fade
+    return lx - 24 * u, ly, small, 1 - u, "fade"
+end
+-- The lights, each a number worked out from the time alone.
+function AR.FanBeatAt(plan, b) return plan.fly + (b - 1) * AR.FAN.beat end
+-- (the flash behind the card: the strongest of the beats still showing)
+function AR.FanFlash(plan, t)
+    local best = 0
+    for b = 1, plan.beats do
+        local u = (t - AR.FanBeatAt(plan, b)) / AR.FAN.flash
+        if u >= 0 and u < 1 then best = max(best, (1 - u) * (1 - u)) end
+    end
+    return best * plan.glow
+end
+-- (the ring of beat `i`: how wide, in card heights, and how strong; nothing
+-- before its beat and once it has run out)
+function AR.FanRing(plan, t, i)
+    if i > plan.beats then return nil end
+    local u = (t - AR.FanBeatAt(plan, i)) / (AR.FAN.flash * 1.4)
+    if u < 0 or u >= 1 then return nil end
+    return 1 + 1.6 * (1 - (1 - u) ^ 2), (1 - u) * 0.7 * plan.glow
+end
+-- (the rays: opened as the card lands, full while it is held, gone by the
+-- end of the slide; the two highest tiers keep three tenths while they sit)
+function AR.FanRays(plan, t)
+    if plan.rays == 0 then return 0 end
+    local a = t - plan.fly
+    if a < 0 then return 0 end
+    if a < plan.hold then return min(1, a / 0.25) end
+    local low = plan.q >= 4 and 0.3 or 0
+    local u = (a - plan.hold) / plan.slide
+    if u < 1 then return 1 + (low - 1) * u end
+    local s = a - plan.hold - plan.slide
+    if s < plan.sit then return low end
+    return low * max(0, 1 - (s - plan.sit) / plan.fade)
+end
+-- (spark `i`: thrown by its beat, the sparks shared among the beats in
+-- turn; where it is from the card's middle, in card heights, and how
+-- strong. Each goes its own way, the same way every time.)
+function AR.FanSpark(plan, t, i)
+    if i > plan.sparks then return nil end
+    local u = (t - AR.FanBeatAt(plan, (i - 1) % plan.beats + 1)) / AR.FAN.spark
+    if u < 0 or u >= 1 then return nil end
+    local th = i * 2.39996
+    local far = (0.55 + 0.45 * ((i * 0.618) % 1)) * (1 - (1 - u) ^ 2)
+    return math.cos(th) * far, math.sin(th) * far - 0.15 * u * u, (1 - u) * plan.glow
+end
+function AR.FanOn() return AR.db ~= nil and AR.db.fanfare ~= false end
 local CW, CH, GAP, SIDE = 186, 286, 24, 20
 -- TWO SIDES (0.1.915; the player: "i'd like this to instead be side by side,
 -- with my party being on the left, and the boss mob being on the right. we
@@ -2508,12 +2633,14 @@ local function askModel(m, id, try)
     end
 end
 
-local function makeCard(i)
-    local c = CreateFrame("Button", nil, win)
+-- (`host`: a card that stands free of the window, as the one a find is
+-- shown with: a child of that frame, at its own size, taking no mouse)
+local function makeCard(i, host)
+    local c = CreateFrame("Button", nil, host or win)
     c:SetSize(CW, CH)
-    c:SetFrameLevel(win:GetFrameLevel() + 4) -- (over its side's frame and an empty seat)
+    c:SetFrameLevel((host or win):GetFrameLevel() + 4) -- (over its side's frame and an empty seat)
     c.i = i
-    c.k = select(3, cardAt(i))
+    c.k = host and 1 or select(3, cardAt(i))
     c:SetScale(c.k)
     c.edge = ns.RoundedRect(c, -8, 0, 11, 0.5, 0.5, 0.56, 1)
     ns.RoundedRect(c, -7, 3, 9, 0.075, 0.075, 0.085, 1)
@@ -2623,7 +2750,7 @@ local function makeCard(i)
     -- under the card: its level and xp; in a fight, its fate
     -- (a text of `win.words`, the frame over the sides: one of the window
     -- itself is drawn under a side's ground and never seen)
-    c.under = text(win.words, i == AR.PARTY + 1 and 10 or 9, true, T.textDim)
+    c.under = text(host or win.words, i == AR.PARTY + 1 and 10 or 9, true, T.textDim)
     c.under:SetPoint("TOP", c, "BOTTOM", 0, i == AR.PARTY + 1 and -5 or -4)
     if i ~= AR.PARTY + 1 then
         -- (no wider than a card and the gap to the next column)
@@ -2633,6 +2760,12 @@ local function makeCard(i)
     end
     -- (the right button on a card of the party takes it out; held and
     -- dragged, it goes to another seat, or back to the deck)
+    c.dx, c.dy, c.lift = 0, 0, 0
+    if host then
+        c.free = true
+        if c.EnableMouse then pcall(c.EnableMouse, c, false) end
+        return c
+    end
     if c.RegisterForClicks then pcall(c.RegisterForClicks, c, "LeftButtonUp", "RightButtonUp") end
     if c.RegisterForDrag then pcall(c.RegisterForDrag, c, "LeftButton") end
     c:SetScript("OnClick", function(self, button)
@@ -2851,7 +2984,7 @@ local function fillCard(c, f)
     c.stats:SetText(f.atk .. " / " .. f.hp)
     setHealth(c, f.hp)
     setPips(c.pips, not enemy and f.card and AR.Pips(f.card) or nil)
-    setSuit(c.suit, f.suit, suitSign(f))
+    setSuit(c.suit, f.suit, c.free and 0 or suitSign(f))
     for _, fs in ipairs(c.floats) do fs:Hide() end
     if c.who ~= who then
         c.who = who
@@ -2878,7 +3011,183 @@ local function fillCard(c, f)
         c.model.down = false
         pcall(c.model.SetAnimation, c.model, 0)
     end
-    place(c)
+    if not c.free then place(c) end
+end
+
+-- THE FIND, SHOWN: the frame the numbers above are drawn with. One card of
+-- the window's own make on a frame of the screen that takes no mouse, its
+-- lights on a frame under it; made at the first find under pcall, so a
+-- fault costs the show and never the card (`MinimalUIDB.arenafan` says).
+-- Finds that come while one is shown wait their turn (AR.fanQueue).
+local fan
+AR.fanQueue = {}
+local function fanNote(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.arenafan
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.arenafan = t
+    end
+    t[what] = (plain(t[what]) and t[what] or 0) + 1
+end
+local function fanScreen()
+    local okW, w = pcall(UIParent.GetWidth, UIParent)
+    local okH, h = pcall(UIParent.GetHeight, UIParent)
+    return (okW and plain(w) and w > 0) and w or 1366, (okH and plain(h) and h > 0) and h or 768
+end
+local function buildFan()
+    local f = CreateFrame("Frame", "MeniscusArenaFind", UIParent)
+    f:SetSize(2, 2)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    f:SetFrameStrata("HIGH")
+    if f.EnableMouse then f:EnableMouse(false) end
+    f:Hide()
+    local lights = CreateFrame("Frame", nil, f)
+    lights:SetSize(2, 2)
+    lights:SetFrameLevel(f:GetFrameLevel() + 1)
+    f.lights = lights
+    local function light(file, layer)
+        local t = lights:CreateTexture(nil, layer or "ARTWORK")
+        t:SetTexture(MEDIA .. file)
+        t:SetBlendMode("ADD")
+        t:SetVertexColor(1, 1, 1, 0)
+        return t
+    end
+    local beats, rays, sparks = 0, 0, 0
+    for _, p in ipairs(AR.POMP) do beats, rays, sparks = max(beats, p.beats), max(rays, p.rays), max(sparks, p.sparks) end
+    f.burst = light("spot.tga", "BACKGROUND")
+    f.burst:SetPoint("CENTER")
+    f.rings, f.rays, f.sparks = {}, {}, {}
+    for i = 1, beats do
+        f.rings[i] = light("halo.tga")
+        f.rings[i]:SetPoint("CENTER")
+    end
+    for i = 1, rays do f.rays[i] = light("ray.tga") end
+    for i = 1, sparks do f.sparks[i] = light("spot.tga", "OVERLAY") end
+    f.card = makeCard(0, f)
+    -- (under the card and moving with it: its tier, and what kind of find)
+    f.tier = text(f.card, 14, true)
+    f.tier:SetPoint("TOP", f.card, "BOTTOM", 0, -8)
+    f.say = text(f.card, 10, false, T.textDim)
+    f.say:SetPoint("TOP", f.tier, "BOTTOM", 0, -3)
+    f:SetScript("OnUpdate", function(_, dt) AR.FanStep(dt) end)
+    return f
+end
+-- One frame of the show: the card put where the time says, the lights as
+-- strong as the time says. Over: the next find, or the frame put away.
+function AR.FanStep(dt)
+    local f = fan
+    if not f or not f.plan then return end
+    local plan = f.plan
+    f.t = f.t + ((plain(dt) and dt > 0) and dt or 0)
+    local t = f.t
+    local sw, sh = fanScreen()
+    local x, y, k, a, phase = AR.FanPose(plan, t, sw, sh)
+    if not x then return AR.FanNext() end
+    f.phase = phase
+    local c = f.card
+    -- (a scaled frame's place is counted in its own units)
+    c:SetScale(k)
+    c:ClearAllPoints()
+    c:SetPoint("CENTER", UIParent, "CENTER", x / k, y / k)
+    c:SetAlpha(a)
+    local L = f.lights
+    L:ClearAllPoints()
+    L:SetPoint("CENTER", UIParent, "CENTER", x, y)
+    L:SetAlpha(a)
+    local col, H = f.col, CH * k
+    local flash = AR.FanFlash(plan, t)
+    f.burst:SetSize(H * 2.2, H * 2.2)
+    f.burst:SetVertexColor(col[1], col[2], col[3], flash)
+    for i, tx in ipairs(f.rings) do
+        local wide, strong = AR.FanRing(plan, t, i)
+        if wide then tx:SetSize(H * wide, H * wide) end
+        tx:SetVertexColor(col[1], col[2], col[3], wide and strong or 0)
+    end
+    local open = AR.FanRays(plan, t)
+    for i, tx in ipairs(f.rays) do
+        if i <= plan.rays and open > 0 then
+            local part = (i * 0.618) % 1
+            local th = (i - 1) / plan.rays * 2 * math.pi + AR.FAN.spin * t
+            local len = H * (0.55 + 0.25 * part)
+            local mid = H * 0.30 + len / 2
+            tx:SetSize(len, 10 + 8 * part)
+            tx:SetRotation(th)
+            tx:ClearAllPoints()
+            tx:SetPoint("CENTER", L, "CENTER", math.cos(th) * mid, math.sin(th) * mid)
+            tx:SetVertexColor(col[1], col[2], col[3], 0.45 * open * plan.glow * (0.75 + 0.25 * math.sin(t * 4 + i * 1.7)))
+        else
+            tx:SetVertexColor(col[1], col[2], col[3], 0)
+        end
+    end
+    for i, tx in ipairs(f.sparks) do
+        local dx, dy, strong = AR.FanSpark(plan, t, i)
+        if dx then
+            tx:SetSize(9, 9)
+            tx:ClearAllPoints()
+            tx:SetPoint("CENTER", L, "CENTER", dx * H, dy * H)
+            -- (a spark is the tier's colour half way to white)
+            tx:SetVertexColor(0.5 + col[1] * 0.5, 0.5 + col[2] * 0.5, 0.5 + col[3] * 0.5, strong)
+        else
+            tx:SetVertexColor(1, 1, 1, 0)
+        end
+    end
+    -- (the two highest tiers' rim shimmers, as on the table)
+    if c.foil and c.rim then
+        local s = 0.5 + 0.5 * math.sin(t * (c.foilK or 2.2))
+        c.edge(c.rim[1] + (1 - c.rim[1]) * s * 0.75, c.rim[2] + (0.9 - c.rim[2]) * s * 0.75, c.rim[3] + (0.6 - c.rim[3]) * s * 0.75, 1)
+    end
+end
+-- The next find that waits is put on; with none, the frame is put away.
+function AR.FanNext()
+    if fan then fan.plan = nil end
+    local e = table.remove(AR.fanQueue, 1)
+    while e do
+        local fighter = AR.OfCard(e.card, AR.BookScale())
+        if fighter then
+            if not fan then
+                local ok, got = pcall(buildFan)
+                if not ok or not got then
+                    AR.fanDead, AR.fanQueue = true, {}
+                    if MinimalUIDB then MinimalUIDB.arenafanfail = tostring(got) end
+                    return false
+                end
+                fan = got
+                AR.FanFrame = got
+            end
+            local f = fan
+            local q, tier = AR.TierOf(e.card)
+            f.plan, f.t, f.col, f.entry = AR.FanPlan(q), 0, AR.TierColor(q), e
+            if #AR.fanQueue > 0 then AR.FanCut(f.plan, 0) end
+            fillCard(f.card, fighter)
+            f.tier:SetText(q >= 4 and tier.word:upper() or tier.word)
+            f.tier:SetTextColor(f.col[1], f.col[2], f.col[3])
+            f.say:SetText(e.lucky and "A lucky find" or (str(e.card.z) and "Signature card" or "New card"))
+            f:Show()
+            fanNote("shown: " .. tier.word)
+            AR.FanStep(0)
+            return true
+        end
+        fanNote("not shown: the bestiary does not know it")
+        e = table.remove(AR.fanQueue, 1)
+    end
+    if fan then fan:Hide() end
+    return false
+end
+-- A card found: shown now, or after the ones that wait. `sample`: only
+-- looked at (the command), so it is shown though the switch is off.
+function AR.Fanfare(card, lucky, sample)
+    if type(card) ~= "table" or AR.fanDead or not (sample or AR.FanOn()) then return false end
+    if #AR.fanQueue >= AR.FAN.most then
+        fanNote("not shown: too many at once")
+        return false
+    end
+    AR.fanQueue[#AR.fanQueue + 1] = { card = card, lucky = lucky and true or false }
+    if fan and fan.plan then
+        AR.FanCut(fan.plan, fan.t)
+        return true
+    end
+    return AR.FanNext()
 end
 -- The fighter number `i` of the fight on the table: the party's cards are
 -- the first AR.PARTY, the boss's the one after them.
@@ -4324,6 +4633,26 @@ local function command(rest)
         AR.db.sounds = AR.db.sounds == false
         ns:Print("Arena sounds: " .. (AR.db.sounds and "on." or "off."))
         if AR.db.sounds then AR.Sound("start") end
+        return
+    end
+    if rest == "fanfare" then
+        if not AR.db then return ns:Print("The arena is switched off.") end
+        AR.db.fanfare = AR.db.fanfare == false
+        return ns:Print("A card found is shown on the screen: " .. (AR.db.fanfare and "on." or "off."))
+    end
+    -- (a look at the show for a tier, with a card of yours: nothing is found)
+    local tierWord = type(rest) == "string" and rest:match("^find%s*(.-)%s*$")
+    if tierWord then
+        local a = AR.Bank()
+        if not a or #a.deck == 0 then return ns:Print("There is no card in your deck to show yet.") end
+        local q = tonumber(tierWord)
+        for i, tr in ipairs(AR.TIERS) do
+            if tr.word:lower() == tierWord:lower() then q = i end
+        end
+        local sample = {}
+        for k, v in pairs(a.deck[#a.deck]) do sample[k] = v end
+        sample.q = max(1, min(#AR.TIERS, plain(q) and floor(q) or AR.TierOf(sample)))
+        if not AR.Fanfare(sample, false, true) then ns:Print("The show could not be made.") end
         return
     end
     -- (unlisted: what the game's own achievements say, for the cards to be

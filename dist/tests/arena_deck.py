@@ -101,7 +101,7 @@ function M:SetWidth(w) self.w = w end
 function M:SetHeight(h) self.h = h end
 function M:EnableMouseWheel(on) self.wheel = on end
 function M:GetWidth() return self.w or 100 end
-function M:SetPoint(...) self.point = { ... } end
+function M:SetPoint(...) self.point = { ... }; self.npoints = (self.npoints or 0) + 1 end
 function M:SetSize(w, h) self.w, self.h = w, h end
 function M:SetScale(s) self.scale = s end
 function M:SetFrameLevel(l) self.flevel = l end
@@ -115,6 +115,8 @@ function M:SetTextColor(r, g, b) self.color = { r, g, b } end
 function M:SetAnimation(a) self.anim = a end
 function M:SetTexture(f) self.file = f end
 function M:SetTexCoord(...) self.coord = { ... } end
+function M:SetRotation(r) self.rot = r end
+function M:SetBlendMode(m) self.blend = m end
 function M:SetVertexColor(r, g, b, a) self.vcolor = { r, g, b, a } end
 function M:SetCreature(id) self.asked = (self.asked or 0) + 1; self.creature = id end
 function CreateFrame(kind, name, parent) return widget(kind, name, parent) end
@@ -1766,8 +1768,8 @@ check('18S a card of the party has its grip in the accent, its row ringed and li
       ve('how') == 'in' and ve('inParty(hu)') is False and ve('onT') is True and ve('onE') > 0.5 and ve('offT') is False and ve('offE') == 0 and ve('onF') > ve('offF') and ve('overF') > ve('onF') and ve('backF') == ve('onF') and ve('hogTile.grip.dots[6].vcolor[1]') == 0.6 and ve('hogTile.grip.dots[6].vcolor[4]') == 0.55 and ve('hogTile.name.color[1]') != 0.9 and ve('TL[iP].name.color[1]') == 0.9 and ve('TL[iP].card == plain')
       and ve('hogTile.edge.inset') == 0 and ve('hogTile.fill.inset') == 1, (ve('onE'), ve('onF'), ve('offF'), ve('overF')))
 arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
-check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of packs, and of what a fall costs in a win; it promises no odds',
-      'list you can sort and scroll' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and 'takes that card\'s place' in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
+check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of packs, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
+      'list you can sort and scroll' in arena_card and 'A card found is thrown up in the middle of your screen and then sits at the left for a moment, with more light the better its tier' in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and 'takes that card\'s place' in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and 'up to five. The party stands in two rows' in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
       and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and 'changes Bosses to Packs: three or four plain creatures of one kind' in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
@@ -2127,6 +2129,139 @@ check('20u the words say the new rules: Guard is from the front row and for four
       and we('has(AR.ABIL.venom.long, "three rounds running")') and we('has(AR.ABIL.plague.long, "for three rounds")') and we('has(AR.ABIL.hex.long, "for three rounds")') and we('has(AR.ABIL.bane.long, "two more rounds")')
       and we('AR.STAT.agi.does') == 'How early in a round it acts, and how often a blow aimed at it misses.' and we('has(kw.stun, "About one round in five a blow of its")') and we('has(kw.venom, "About one round in three a blow of its")')
       and we('has(kw.sorcery, "One blow in four it casts")') and we('has(kw.sorcery, "and that reaches your back row")'))
+
+# 22. A card found, played on the screen (0.1.973). The player: "when cards are acquired, let's have it be a bigger deal,
+# like a level up is, where the card is thrown onto the center of the screen shortly and then moved off to the left to sit
+# for a bit, with lights and flashing and etc for a bit, differing in pomp and circumstance depending on the quality of the card".
+SCREEN = 'UIParent.w = 1920; function UIParent:GetHeight() return 1080 end; MADE = 0; local realCF = CreateFrame; function CreateFrame(kind, name, parent) if name == "MeniscusArenaFind" then MADE = MADE + 1; if FAN_BROKEN then error("no frame") end end; return realCF(kind, name, parent) end; ns.CreateFrame = CreateFrame\n'
+wf = fresh(SCREEN, three=False)
+fe, fx = wf.eval, wf.execute
+fx('function P(q) return AR.FanPlan(q) end; function near(a, b, e) return math.abs(a - b) < (e or 0.001) end; CWd, CHt = AR.Layout.cardW, AR.Layout.cardH')
+fx('grow = true; for q = 2, 5 do local a, b = P(q - 1), P(q); for _, key in ipairs({ "k", "hold", "sit", "beats", "rays", "sparks", "glow" }) do if b[key] < a[key] then grow = false end end; if not (b.total > a.total and b.k > a.k and b.glow > a.glow and b.rays > a.rays and b.sparks > a.sparks) then grow = false end end')
+check('22a what a tier adds: a higher tier is thrown bigger, held and left sitting longer, with more beats of light, more rays and sparks, and stronger light, never less of anything; a common card has one beat, no rays and no sparks; a legendary four beats, twenty rays, thirty-two sparks; a tier out of range is the nearest',
+      fe('grow') and fe('P(1).beats') == 1 and fe('P(1).rays') == 0 and fe('P(1).sparks') == 0 and fe('P(5).beats') == 4 and fe('P(5).rays') == 20 and fe('P(5).sparks') == 32 and fe('P(0).q') == 1 and fe('P(9).q') == 5 and fe('P(nil).q') == 1 and fe('P(2.7).q') == 2
+      and fe('near(P(3).total, P(3).fly + P(3).hold + P(3).slide + P(3).sit + P(3).fade)') and fe('#AR.POMP') == fe('#AR.TIERS'))
+fx("""
+function pose(q, t, sw, sh) local x, y, k, a, ph = AR.FanPose(P(q), t, sw or 1920, sh or 1080); return x and { x = x, y = y, k = k, a = a, ph = ph } or nil end
+p0, pl, ph, pe2 = pose(3, 0), pose(3, P(3).fly - 0.0001), pose(3, P(3).fly + 0.3), pose(3, P(3).fly + P(3).hold - 0.0001)
+over = 0; for i = 0, 100 do local p = pose(3, P(3).fly * i / 100.5); if p.k > over then over = p.k end end
+sitAt = P(3).fly + P(3).hold + P(3).slide
+ps, psl, pf, pend = pose(3, sitAt + 1), pose(3, sitAt - P(3).slide / 2), pose(3, sitAt + P(3).sit + P(3).fade * 0.5), pose(3, P(3).total - 0.0001)
+""")
+check('22b the card is thrown: it starts small and unseen well under the middle of the screen, comes up a little over its size and lands in the middle, a tenth of the screen over the centre, at its tier\'s size, and is held there still',
+      fe('p0.ph') == 'fly' and fe('p0.x') == 0 and fe('near(p0.y, 1080 * (AR.FAN.up - AR.FAN.rise))') and fe('p0.k < P(3).k * 0.35') and fe('p0.a') == 0 and fe('near(pl.y, 108, 0.5)') and fe('near(pl.k, P(3).k, 0.01)') and fe('pl.a') == 1 and fe('over > P(3).k * 1.05')
+      and fe('ph.ph') == 'hold' and fe('ph.x') == 0 and fe('ph.y') == 108 and fe('ph.k == P(3).k') and fe('ph.a') == 1 and fe('pe2.ph') == 'hold' and fe('pe2.y') == 108, (fe('p0.y'), fe('p0.k'), fe('pl.y'), fe('over')))
+check('22c then it slides to the left and sits there, smaller: its middle thirteen hundredths of the screen from the left edge and a little over the centre line; then it fades where it sits; and after that there is nothing',
+      fe('psl.ph') == 'slide' and fe('psl.x < 0 and psl.x > ps.x') and fe('psl.k < P(3).k and psl.k > ps.k') and fe('ps.ph') == 'sit' and fe('near(ps.x, -1920 * 0.37)') and fe('near(ps.y, 54)') and fe('near(ps.k, P(3).k * AR.FAN.rest)') and fe('ps.a') == 1
+      and fe('pf.ph') == 'fade' and fe('near(pf.a, 0.5)') and fe('pf.y == ps.y') and fe('pend.a < 0.001') and fe('pose(3, P(3).total)') is None and fe('pose(3, -0.1)') is None and fe('AR.FanPose(nil, 1, 1920, 1080)') is None and fe('AR.FanPose(P(3), nil, 1920, 1080)') is None)
+fx("""
+smooth, order, inside = true, true, true
+for _, scr in ipairs({ { 1920, 1080 }, { 1024, 768 }, { 2400, 768 } }) do
+  for q = 1, 5 do
+    local plan, last, seen = P(q), nil, {}
+    local t = 0
+    while t < plan.total do
+      local x, y, k, a, ph = AR.FanPose(plan, t, scr[1], scr[2])
+      if last and (math.abs(x - last.x) > scr[1] * 0.03 or math.abs(y - last.y) > scr[2] * 0.06 or math.abs(k - last.k) > 0.16 or math.abs(a - last.a) > 0.2) then smooth = false end
+      if seen[#seen] ~= ph then seen[#seen + 1] = ph end
+      if math.abs(x) + CWd * k / 2 > scr[1] / 2 or math.abs(y) + CHt * k / 2 + 40 * k > scr[2] / 2 then inside = false end
+      last = { x = x, y = y, k = k, a = a }
+      t = t + 1 / 60
+    end
+    if table.concat(seen, " ") ~= "fly hold slide sit fade" then order = false end
+  end
+end
+""")
+check('22d at sixty frames a second, for every tier and on three screens: the five moments come in their order, the card never jumps from one frame to the next, and it (with its words under it) is never off the screen', fe('order') and fe('smooth') and fe('inside'), (fe('order'), fe('smooth'), fe('inside')))
+fx("""
+pl3, pl5, pl1 = P(3), P(5), P(1)
+fl = { AR.FanFlash(pl3, pl3.fly - 0.01), AR.FanFlash(pl3, pl3.fly), AR.FanFlash(pl3, pl3.fly + 0.15), AR.FanFlash(pl3, pl3.fly + AR.FAN.beat), AR.FanFlash(pl3, pl3.fly + AR.FAN.beat + AR.FAN.flash + 0.01) }
+peaks = {}; for q = 1, 5 do local plan, n, was, up = P(q), 0, 0, false; local t = 0; while t < plan.total do local v = AR.FanFlash(plan, t); if v > was + 1e-9 and not up then n = n + 1; up = true elseif v < was then up = false end; was = v; t = t + 0.005 end; peaks[q] = n end
+r0 = AR.FanRing(pl3, pl3.fly - 0.01, 1); ra, rsa = AR.FanRing(pl3, pl3.fly + 0.05, 1); rb, rsb = AR.FanRing(pl3, pl3.fly + 0.5, 1); r2early = AR.FanRing(pl3, pl3.fly + 0.05, 2); r2 = AR.FanRing(pl3, pl3.fly + AR.FAN.beat + 0.05, 2); r3 = AR.FanRing(pl3, pl3.fly + 2 * AR.FAN.beat + 0.05, 3); rgone = AR.FanRing(pl3, pl3.fly + AR.FAN.flash * 1.4 + 0.01, 1)
+""")
+check('22e the flash: nothing before the card lands, at its strongest as it lands (its tier\'s strength), fading, lit again by the next beat, and dark after the last; as many flashes as the tier has beats',
+      fe('fl[1]') == 0 and fe('near(fl[2], pl3.glow)') and fe('fl[3] < fl[2] and fl[3] > 0') and fe('near(fl[4], pl3.glow)') and fe('fl[5]') == 0 and [fe('peaks[%d]' % q) for q in (1, 2, 3, 4, 5)] == [1, 1, 2, 3, 4], ([fe('fl[%d]' % i) for i in (1, 2, 3, 4, 5)], [fe('peaks[%d]' % q) for q in (1, 2, 3, 4, 5)]))
+check('22f a ring of light runs outward from each beat: not before its beat, wider and fainter as it goes, gone when it has run out, and no more rings than beats',
+      fe('r0') is None and fe('ra >= 1 and rb > ra') and fe('rsb < rsa and rsb > 0') and fe('r2early') is None and fe('r2') is not None and fe('r3') is None and fe('rgone') is None)
+fx("""
+rays = { c = AR.FanRays(pl1, pl1.fly + 0.5), before = AR.FanRays(pl3, pl3.fly - 0.01), opening = AR.FanRays(pl3, pl3.fly + 0.1), held = AR.FanRays(pl3, pl3.fly + 0.6), sliding = AR.FanRays(pl3, pl3.fly + pl3.hold + pl3.slide / 2), sat = AR.FanRays(pl3, sitAt + 1),
+  top = AR.FanRays(pl5, pl5.fly + pl5.hold + pl5.slide + 1), topEnd = AR.FanRays(pl5, pl5.total - 0.0001), epic = AR.FanRays(P(4), P(4).fly + P(4).hold + P(4).slide + 1), topSlide = AR.FanRays(pl5, pl5.fly + pl5.hold + pl5.slide / 2) }
+""")
+check('22g the rays: none for a common card; for the others none before the landing, opening as it lands, full while it is held, closing in the slide and gone while it sits; the two highest tiers keep three tenths of them while they sit, until they fade',
+      fe('rays.c') == 0 and fe('rays.before') == 0 and fe('rays.opening > 0 and rays.opening < 1') and fe('rays.held') == 1 and fe('rays.sliding > 0 and rays.sliding < 1') and fe('rays.sat') == 0 and fe('near(rays.top, 0.3)') and fe('near(rays.epic, 0.3)') and fe('rays.topEnd < 0.001') and fe('rays.topSlide > 0.3 and rays.topSlide < 1'))
+fx("""
+s0 = AR.FanSpark(pl3, pl3.fly - 0.01, 1); sx1, sy1, sa1 = AR.FanSpark(pl3, pl3.fly + 0.1, 1); sx2, sy2, sa2 = AR.FanSpark(pl3, pl3.fly + 0.6, 1); sOver = AR.FanSpark(pl3, pl3.fly + AR.FAN.spark + 0.01, 1); sNone = AR.FanSpark(pl3, pl3.fly + 0.1, pl3.sparks + 1)
+sSecond = AR.FanSpark(pl3, pl3.fly + 0.1, 2); sSecondLater = AR.FanSpark(pl3, pl3.fly + AR.FAN.beat + 0.1, 2)
+ways = {}; distinct = true; for i = 1, pl5.sparks do local x, y = AR.FanSpark(pl5, AR.FanBeatAt(pl5, (i - 1) % pl5.beats + 1) + 0.05, i); local key = string.format("%.3f", math.atan2(y, x)); if ways[key] then distinct = false end; ways[key] = true end
+""")
+check('22h the sparks: thrown by a beat and shared among the beats in turn, each flying outward its own way and fading; no more than the tier has',
+      fe('s0') is None and fe('(sx2 * sx2 + sy2 * sy2) > (sx1 * sx1 + sy1 * sy1)') and fe('sa2 < sa1 and sa2 > 0') and fe('sOver') is None and fe('sNone') is None and fe('sSecond') is None and fe('sSecondLater') is not None and fe('distinct'))
+fx("""
+c1 = P(3); AR.FanCut(c1, 0); c2 = P(3); AR.FanCut(c2, sitAt + 2); c3 = P(3); AR.FanCut(c3, sitAt + 0.3); c4 = P(3); AR.FanCut(c4, sitAt + P(3).sit + 0.1); c5 = P(1); c5.sit = 0.5; AR.FanCut(c5, 0)
+""")
+check('22i another find waiting: the one on the screen sits no longer than eight tenths of a second in all; one that has sat longer goes now; one already fading is left as it is; a sit shorter than that is not made longer',
+      fe('c1.sit') == 0.8 and fe('near(c1.total, sitAt + 0.8 + c1.fade)') and fe('near(c2.sit, 2)') and fe('near(c2.total, sitAt + 2 + c2.fade)') and fe('c3.sit') == 0.8 and fe('c4.sit == P(3).sit') and fe('c4.total == P(3).total') and fe('c5.sit') == 0.5)
+# on the screen
+fx('a = AR.Bank(); deck0 = #a.deck; PRINTS = {}; heard(); later(); found = AR.KillRoll(10, fixed(0)); F = MeniscusArenaFind; hK = heard()')
+if fe('MinimalUIDB.arenafanfail'): print('the fanfare: ' + str(fe('MinimalUIDB.arenafanfail')))
+fx('q1, t1 = AR.TierOf(found); col1 = AR.TierColor(q1)')
+check('22j a kill gives a card: it is told in the chat and heard as before, and shown: a frame of the screen that takes no mouse, over the game\'s own, with the found card on it as the window draws a card (put where the show has it and nowhere on the board), its tier under it in the tier\'s colour, and "New card"',
+      fe('found ~= nil') and fe('#a.deck') == fe('deck0') + 1 and 'A card!' in fe('PRINTS[#PRINTS]') and fe('hK') != '' and fe('F ~= nil') and fe('F.shown') and fe('F.strata') == 'HIGH' and fe('F.mouse') is False and fe('F.parent == UIParent') and fe('F.card.f.card == found') and fe('F.card.name.text == found.n')
+      and fe('F.card.free') and fe('F.card.mouse') is False and fe('F.card.scripts.OnClick') is None and fe('F.card.scripts.OnEnter') is None and fe('F.tier.text == t1.word') and fe('F.tier.color[1] == col1[1] and F.tier.color[3] == col1[3]') and fe('F.say.text') == 'New card' and fe('F.card.badge.text') == 'Lv 1' and fe('MADE') == 1 and fe('F.card.npoints') == 1 and fe('F.card.point[1]') == 'CENTER' and fe('F.card.point[2] == UIParent')
+      and fe('#F.rings') == 4 and fe('#F.rays') == 20 and fe('#F.sparks') == 32 and fe('F.burst.blend') == 'ADD' and fe('F.rays[1].file').endswith('ray.tga') and fe('F.rings[1].file').endswith('halo.tga') and fe('F.sparks[1].file').endswith('spot.tga'),
+      (fe('F and F.shown'), fe('F and F.tier.text'), fe('F and F.say.text')))
+fx("""
+function run(s, step) local t = 0; step = step or 1 / 60; while t < s - 1e-9 do F.scripts.OnUpdate(F, math.min(step, s - t)); t = t + step end end
+function cardX() return F.card.point[4] * F.card.scale end function cardY() return F.card.point[5] * F.card.scale end
+function lit(list) local n = 0; for _, tx in ipairs(list) do if tx.vcolor[4] > 0 then n = n + 1 end end; return n end
+at0 = { x = cardX(), y = cardY(), k = F.card.scale, a = F.card.alpha, ph = F.phase }
+""")
+fx('rare = AR.Add(a, { id = 12, q = 3 }); for _ = 1, 200 do if not F.plan then break end; F.scripts.OnUpdate(F, 0.25) end; goneK = F.shown; overK = F.plan == nil; later(); AR.Tell(rare, true); colR = AR.TierColor(3); run(F.plan.fly + 0.02)')
+fx('land = { x = cardX(), y = cardY(), k = F.card.scale, a = F.card.alpha, ph = F.phase, lx = F.lights.point[4], ly = F.lights.point[5], la = F.lights.alpha, burst = F.burst.vcolor, bw = F.burst.w, ring1 = F.rings[1].vcolor[4], ring2 = F.rings[2].vcolor[4], rays = lit(F.rays), sparks = lit(F.sparks), say = F.say.text, tier = F.tier.text }')
+fx('rots = {}; turn = true; for i = 1, 10 do local r = F.rays[i].rot; if rots[string.format("%.3f", r % (2 * math.pi))] then turn = false end; rots[string.format("%.3f", r % (2 * math.pi))] = true end; rot1 = F.rays[1].rot; run(0.5); rot1b = F.rays[1].rot; raysHeld = lit(F.rays); sparkFar = F.sparks[1].point[4] ^ 2 + F.sparks[1].point[5] ^ 2')
+check('22k the first frame of a show is its beginning (small, unseen, under the middle), and a show left alone runs out and the frame is put away', fe('at0.ph') == 'fly' and fe('at0.a') == 0 and fe('at0.x') == 0 and fe('at0.y < 0') and fe('at0.k < 0.4') and fe('goneK') is False and fe('overK'))
+check('22l a rare card just landed, found by luck: the card in the middle at its tier\'s size, the lights where the card is, the flash lit in the tier\'s colour and well wider than the card, the first ring running and the second not yet, ten rays opening each at its own angle and no more, sparks flying; the words say Rare and a lucky find',
+      fe('land.ph') == 'hold' and fe('land.x') == 0 and fe('near(land.y, 108)') and fe('near(land.k, 1.1)') and fe('land.a') == 1 and fe('land.lx') == 0 and fe('near(land.ly, 108)') and fe('land.la') == 1 and fe('land.burst[1] == colR[1] and land.burst[2] == colR[2] and land.burst[3] == colR[3]') and fe('land.burst[4] > 0.5')
+      and fe('land.bw > CHt * 1.1 * 2') and fe('land.ring1 > 0') and fe('land.ring2') == 0 and fe('land.rays') == 10 and fe('turn') and fe('land.sparks') == 6 and fe('land.say') == 'A lucky find' and fe('land.tier') == 'Rare' and fe('rot1b > rot1') and fe('raysHeld') == 10 and fe('sparkFar > 0'),
+      (fe('land.ph'), fe('land.y'), fe('land.k'), fe('land.rays'), fe('land.sparks'), fe('land.ring1'), fe('land.ring2')))
+fx('run(F.plan.hold + F.plan.slide); sat = { x = cardX(), y = cardY(), k = F.card.scale, ph = F.phase, rays = lit(F.rays), lx = F.lights.point[4], burst = F.burst.vcolor[4], edge = F.card.edge.c[1] }; run(1); edge2 = F.card.edge.c[1]; run(F.plan.sit - 1 + 0.3); fading = { ph = F.phase, a = F.card.alpha, la = F.lights.alpha }; run(0.5); endF = { shown = F.shown, plan = F.plan }')
+check('22m it slides left and sits there smaller, its lights with it and gone dark, a rare\'s rim still; then it fades, card and lights together, and the frame is put away',
+      fe('sat.ph') == 'sit' and fe('near(sat.x, -1920 * 0.37, 0.5)') and fe('near(sat.y, 54, 0.5)') and fe('near(sat.k, 1.1 * 0.6)') and fe('near(sat.lx, sat.x, 0.5)') and fe('sat.rays') == 0 and fe('sat.burst') == 0 and fe('edge2 == sat.edge') and fe('fading.ph') == 'fade' and fe('fading.a < 1 and fading.a > 0') and fe('fading.la == fading.a')
+      and fe('endF.shown') is False and fe('endF.plan') is None, (fe('sat.ph'), fe('sat.x'), fe('sat.k'), fe('fading.ph'), fe('endF.shown')))
+fx('epic = AR.Add(a, { id = 13, q = 4 }); leg = AR.Add(a, { id = 14, q = 5 }); AR.Tell(epic); wait0 = #AR.fanQueue; sit0 = F.plan.sit; AR.Tell(leg); wait1 = #AR.fanQueue; sit1 = F.plan.sit; who1 = F.card.f.card; word1 = F.tier.text; run(F.plan.fly + 0.05); e1 = F.card.edge.c[1]; run(0.4); e2 = F.card.edge.c[1]; raysE = lit(F.rays)')
+fx('run(F.plan.total - F.t + 0.01); who2 = F.card.f.card; word2 = F.tier.text; wait2 = #AR.fanQueue; sit2 = F.plan.sit; shown2 = F.shown; t2 = F.t; run(F.plan.fly + 0.05); raysL = lit(F.rays); sparksL = lit(F.sparks); run(F.plan.total); shown3 = F.shown')
+check('22n two finds at once: the second waits its turn and the first sits only a moment; the second then has the screen to itself for its whole length; an epic\'s tier is written in capitals, its rim shimmers, fourteen rays; a legendary twenty; then the frame is put away',
+      fe('wait0') == 0 and fe('sit0') == 5.0 and fe('wait1') == 1 and fe('sit1') == 0.8 and fe('who1 == epic') and fe('word1') == 'EPIC' and fe('e1 ~= e2') and fe('raysE') == 14 and fe('who2 == leg') and fe('word2') == 'LEGENDARY' and fe('wait2') == 0 and fe('sit2') == 6.5 and fe('shown2') and fe('t2 < 0.05')
+      and fe('raysL') == 20 and fe('sparksL') == 8 and fe('shown3') is False, (fe('wait1'), fe('sit1'), fe('word1'), fe('raysE'), fe('word2'), fe('sit2'), fe('raysL'), fe('sparksL')))
+fx('for i = 1, 9 do AR.Tell(epic) end; waitMany = #AR.fanQueue; many = MinimalUIDB.arenafan["not shown: too many at once"]; AR.fanQueue = {}; run(F.plan.total + 0.1); gone = AR.Fanfare({ id = 999 }); goneShown = F.shown; notTable = AR.Fanfare(nil)')
+check('22o no more than six wait: finds past that are told and kept, and not shown; a card the bestiary does not know is not shown and holds nothing up', fe('waitMany') == 6 and fe('many') == 2 and fe('gone') is False and fe('goneShown') is False and fe('notTable') is False and fe('MinimalUIDB.arenafan["not shown: the bestiary does not know it"]') == 1, (fe('waitMany'), fe('many')))
+fx('AR.Tell(rare); AR.Tell(epic); AR.Tell(leg); w3 = #AR.fanQueue; run(F.plan.total - F.t + 0.01); mid = { who = F.card.f.card, sit = F.plan.sit, wait = #AR.fanQueue }; run(F.plan.total - F.t + 0.01); last = { who = F.card.f.card, sit = F.plan.sit, wait = #AR.fanQueue }; run(F.plan.total + 0.1)')
+check('22o2 three finds at once: each has its turn in the order found, and every one but the last sits only a moment', fe('w3') == 2 and fe('mid.who == epic') and fe('mid.sit') == 0.8 and fe('mid.wait') == 1 and fe('last.who == leg') and fe('last.sit') == 6.5 and fe('last.wait') == 0 and fe('F.shown') is False, (fe('w3'), fe('mid.sit'), fe('last.sit')))
+fx('AR.Tell(epic); AR.Fanfare({ id = 999 }); AR.Fanfare(rare); w4 = #AR.fanQueue; run(F.plan.total - F.t + 0.01); after = { who = F.card.f.card, shown = F.shown, wait = #AR.fanQueue }; run(F.plan.total + 0.1)')
+check('22o3 a card the bestiary does not know, waiting among others, is passed over and the one after it is shown', fe('w4') == 2 and fe('after.who == rare') and fe('after.shown') and fe('after.wait') == 0 and fe('MinimalUIDB.arenafan["not shown: the bestiary does not know it"]') == 2 and fe('F.shown') is False, (fe('w4'), fe('after.shown'), fe('after.wait')))
+fx('zc = AR.Add(a, { id = 15, q = 4 }, true); zc.z = "Westfall"; AR.FeatSay({ { zone = "Westfall", card = zc, words = "Westfall is explored." }, { zone = "Duskwood", words = "owed" } }); zWho = F.card.f.card; zSay = F.say.text; zShown = F.shown; zWait = #AR.fanQueue; run(F.plan.total + 0.1)')
+check('22p a signature card given for a zone explored is shown too, and says what it is; a zone owed shows nothing', fe('zWho == zc') and fe('zSay') == 'Signature card' and fe('zShown') and fe('zWait') == 0)
+fx('PRINTS = {}; ns.commands.arena("fanfare"); offSaid = PRINTS[#PRINTS]; offDb = AR.db.fanfare; n0 = #a.deck; AR.Tell(epic); offShown = F.shown; offWait = #AR.fanQueue; offTold = PRINTS[#PRINTS]')
+fx('ns.commands.arena("find legendary"); sWord = F.tier.text; sShown = F.shown; sWho = F.card.f.card; sDeck = #a.deck; sLast = a.deck[#a.deck]; sQ = sLast.q; run(F.plan.total + 0.1); ns.commands.arena("find 2"); sWord2 = F.tier.text; run(F.plan.total + 0.1); ns.commands.arena("find"); sWord3 = F.tier.text; run(F.plan.total + 0.1); ns.commands.arena("find Rare"); sWord4 = F.tier.text; run(F.plan.total + 0.1)')
+fx('ns.commands.arena("fanfare"); onSaid = PRINTS[#PRINTS]; onDb = AR.db.fanfare; AR.Tell(epic); onShown = F.shown; run(F.plan.total + 0.1); opened = OPENED')
+check('22q "/men arena fanfare" turns the show off and on and says so; off, a find is told and nothing is shown',
+      fe('offSaid') == 'A card found is shown on the screen: off.' and fe('offDb') is False and fe('offShown') is False and fe('offWait') == 0 and 'A card!' in fe('offTold') and fe('onSaid') == 'A card found is shown on the screen: on.' and fe('onDb') is True and fe('onShown'), (fe('offSaid'), fe('offShown'), fe('onSaid')))
+check('22r "/men arena find <tier>" plays the show for a tier, by its word or its number, with your newest card, though the show is switched off: nothing is found, the card itself is not changed, and the window is not opened; with no tier named it is the card\'s own',
+      fe('sShown') and fe('sWord') == 'LEGENDARY' and fe('sWho ~= sLast') and fe('sWho.id == sLast.id') and fe('sDeck == n0') and fe('#a.deck == n0') and fe('sQ') == 4 and fe('sLast.q') == 4 and fe('sWord2') == 'Uncommon' and fe('sWord3') == 'EPIC' and fe('sWord4') == 'Rare' and not fe('MeniscusArena and MeniscusArena.shown'),
+      (fe('sWord'), fe('sWord2'), fe('sWord3'), fe('sWord4'), fe('sQ')))
+fx('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; among = false; for i = 1, #C do if C[i] == F.card then among = true end end; AR:Toggle(found); seatedN = #a.party; AR.Tell(rare); winShown = win.shown; fShown = F.shown; c1f = C[1].f; run(F.plan.total + 0.1)')
+check('22s the show\'s card is none of the window\'s cards, and a find while the window is open is shown over it and leaves the party as it stands', not fe('among') and fe('#C') == 6 + fe('AR.PACK_MAX') and fe('winShown') and fe('fShown') and fe('seatedN') == 1 and fe('#a.party') == 1 and fe('c1f ~= nil and c1f.card == found') and fe('C[1].f.card == found') and fe('C[1].free') is None)
+we2 = fresh(SCREEN + 'MinimalUIDB.arena = { deck = {}, party = {} }', three=False)
+we2.execute('a = AR.Bank(); a.deck = {}; PRINTS = {}; ns.commands.arena("find epic"); said = PRINTS[#PRINTS]')
+check('22t with no card in the deck there is nothing to show, and it is said', we2.eval('said') == 'There is no card in your deck to show yet.' and we2.eval('MeniscusArenaFind') is None, we2.eval('said'))
+wb = fresh(SCREEN + 'FAN_BROKEN = true', three=False)
+wb.execute('a = AR.Bank(); n0 = #a.deck; PRINTS = {}; c = AR.KillRoll(10, fixed(0)); told = PRINTS[#PRINTS]; fail = MinimalUIDB.arenafanfail; made1 = MADE; c2 = AR.KillRoll(12, fixed(0)); made2 = MADE; PRINTS = {}; ns.commands.arena("find epic"); saidB = PRINTS[#PRINTS]')
+check('22u a show that can\'t be made costs the show and never the card: the find is kept and told, the fault is on record, it is not tried again at every find, and the command says it could not be made',
+      wb.eval('c ~= nil and c2 ~= nil') and wb.eval('#a.deck') == wb.eval('n0') + 2 and 'A card!' in wb.eval('told') and 'no frame' in str(wb.eval('fail')) and wb.eval('made1') == 1 and wb.eval('made2') == 1 and wb.eval('AR.fanDead') is True and wb.eval('#AR.fanQueue') == 0 and wb.eval('saidB') == 'The show could not be made.',
+      (wb.eval('fail'), wb.eval('made1'), wb.eval('made2'), wb.eval('saidB')))
+wo = fresh(SCREEN.replace('UIParent.w = 1920; function UIParent:GetHeight() return 1080 end;', 'UIParent.w = nil; function UIParent:GetWidth() return nil end;'), three=False)
+wo.execute('a = AR.Bank(); c = AR.Add(a, { id = 12, q = 3 }); AR.Tell(c); F = MeniscusArenaFind; for i = 1, 400 do if F.phase == "sit" then break end; F.scripts.OnUpdate(F, 0.02) end; sx = F.card.point[4] * F.card.scale; sy = F.card.point[5] * F.card.scale')
+check('22v where the screen\'s size can\'t be read it is taken as 1366 by 768', wo.eval('F.phase') == 'sit' and abs(wo.eval('sx') + 1366 * 0.37) < 0.5 and abs(wo.eval('sy') - 768 * 0.05) < 0.5, (wo.eval('sx'), wo.eval('sy')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
