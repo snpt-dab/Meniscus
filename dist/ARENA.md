@@ -21,16 +21,11 @@ shelf ...") and is not repeated here. Newest decisions first.
   mouse is. UNSEEN IN GAME.
 - THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
   vigor (0.1.977). UNSEEN IN GAME.
-- THE FRAMING, PICKED BY THE PLAYER FROM THE SHEET (0.1.989): a PERSON 0.6 drawn back 1.25,
-  turned 0.45 (`AR.LOOKS.bust`); every OTHER creature the portrait camera drawn back 2.2, NOT
-  turned (`AR.LOOK_BEAST`). SEEN on the sheet of 0.1.987; unseen on cards. A person is a
-  friendly card the game calls a Humanoid or nothing (`AR.People`, Claude's pick).
-- WAITING: the player wants creatures MIRRORED. `AR.Mirror` (a camera of ours on the model's
-  other side) is on the sheet's column C and behind `/men arena mirror`, UNSEEN. If it is
-  right: make it the way of a creature's card (no switch), then take out the sheet
-  (`AR.SHEET`, `AR.SheetCards`, `AR.Sheet`, `m.raw`, `camtest`, checks 23k to 23k5) and the
-  camera record (`AR.CamLine`, `AR.CamNote`, 23j to 23j4). If not: READ `arenacam` (every
-  sheet picture writes its camera, tagged column, line and creature) before another try.
+- THE FRAMING IS SETTLED BY THE PLAYER (0.1.990): ONE for every card, 0.6 drawn back 1.25,
+  turned 0.45 (`AR.LOOKS.bust`, `AR.TURN`); the page the whole figure. The sheet, the mirror,
+  people-and-creatures, the camera record and `AR.Resized` are GONE from the code (tag
+  `stage/before-one-framing` has them). Unseen on the cards themselves. To change a framing
+  again: bring the sheet back and let the player pick; never on reasoning.
 - THE BUST IS 0.6 / 1 AGAIN (0.1.986): the framing SEEN right on a board with people and
   beasts (0.1.976). 1 / 1.7 (0.1.977 to 0.1.985) suits people only; SEEN wrong for a murloc, a
   gnoll and a snake. Do not change the two numbers without a board's screenshot.
@@ -74,6 +69,49 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## One framing for every card, the player's pick; the trial code taken out (0.1.990; tag `stage/before-one-framing`)
+
+The player, with the three-column sheet of 0.1.989 (A 0.6 drawn back 1.25 and turned; B the
+portrait camera drawn back 2.2, not turned; C the same from the other side): "A actually
+looks ok for everything in this shot".
+
+SEEN ON THAT SHEET:
+- A: the murloc, Hogger and the wolf whole and in the middle, four people from the head to
+  the thigh with room over the head. Good for all seven.
+- C, the mirror (`AR.Mirror`, a camera of ours on the model's other side): it DRAWS, and it
+  is right for the murloc, the people and the wolf (each looks right where B looks left, at
+  the same size). For Hogger it shows a shoulder and an arm, no head: his head stands off
+  the model's middle sideways, so the mirrored aim misses it. So: a custom camera works on a
+  card's picture here, y is the side-to-side axis, the drawing back done by us comes out at
+  B's size; a mirror would need the aim kept on the head (mirror the camera about the AIM's
+  own side-to-side place, not about the model's middle). Not wanted now; written down in
+  case it ever is.
+
+DONE:
+- `AR.LOOKS = { bust = { zoom = 0.6, back = 1.25 }, whole = { zoom = 0, back = 1.3 } }`, every
+  picture turned `AR.TURN` 0.45 by `AR.Framing`. One framing for every card, people and
+  creatures alike.
+- TAKEN OUT, as promised once a framing was chosen: the sheet (`AR.SHEET`, `AR.SheetCards`,
+  `AR.Sheet`, `/men arena camtest`), the mirror (`AR.Mirror`, `/men arena mirror`,
+  `AR.db.mirror`), people and creatures (`AR.LOOK_BEAST`, `AR.People`, `AR.LookFor`), the
+  camera record (`AR.CamLine`, `AR.CamNote`, `MinimalUIDB.arenacam`: let go at the next
+  start, with `arenacamfail`), and `AR.Resized` (nothing called it; the cure it was is in
+  `AR.LOOK_AT`'s note: `RefreshCamera` once, then `AR.Framing`). Arena.lua is about 550
+  lines shorter.
+
+NOT SEEN: the board and a found card at this framing (the sheet's pictures were a card's size
+and stood still, as a card's do, so it should be the same). A snake was not on the sheet; at
+0.6 not drawn back it was whole (0.1.986's board), and 1.25 is further.
+
+THE WHOLE STORY, for whoever frames a picture next: 0.6/1 (0.1.976) was nearly right; a
+found card's cut head was its RESIZING (0.1.985); the portrait camera lost beasts through
+the TURN (0.1.987's sheet); and four changes made on reasoning each cost the player a
+build. The sheet settled it in two looks.
+
+Tests: `dist/tests/arena_deck.py` 556 checks (23a to 23i the one framing; 23k the old
+commands do nothing and their records go; 23m, 23m2 the found card). 13 bugs put back
+(`mutone_list.py` in the scratchpad), each caught, 2 by a crash.
 
 ## The player's pick: people as B, creatures as F; the mirror on trial (0.1.989; tag `stage/before-people-and-creatures`)
 
