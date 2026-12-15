@@ -21,6 +21,11 @@ shelf ...") and is not repeated here. Newest decisions first.
   mouse is. UNSEEN IN GAME.
 - THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
   vigor (0.1.977). UNSEEN IN GAME.
+- A RARE SPAWN'S CARD: 1 in 4 (0.1.978; 1 in 12 before), a rare elite's too; a boss still 1 in 6.
+- THE BUST IS BROKEN ON A FOUND CARD AND NOT UNDERSTOOD (0.1.978): cards are the whole
+  figure again; `/men arena camtest` shows one creature in ten pictures and
+  `MinimalUIDB.arenacam` holds each picture's camera in words. READ BOTH before touching the
+  framing again. The next step is the player's screenshot of the trial and a `/reload`.
 - A CARD'S PICTURE AIMS AT THE FACE (0.1.977): the portrait camera itself, drawn back 1.7
   times; 0.1.976's 0.6 cut a woman's head off on a found card. UNSEEN IN GAME.
 - CLEAR BOARD, a pill left of Fight (0.1.977); a talk finds a card 1 in 60 (was 40); the found
@@ -48,6 +53,73 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The bust, the third report: a record and a trial, no fix (0.1.978; tag `stage/before-picture-trial`)
+
+The player on 0.1.977, with the same found card now showing an upper arm and a belt: "it's
+worse than before. and i noticed that she started out with her face visible but still zoomed
+in too far, then as the card moved, she pivoted and the camera panned down some".
+
+Two reasoned fixes have missed (0.6, then the face drawn back 1.7), so this build reasons no
+third. What is on record and what was read:
+
+- `arenalook` (0.1.976's session): "framed: card as bust" 103, "framed: page as whole" 19,
+  nothing refused. The calls are taken; what they DO on a found card is the question.
+- On the BOARD in 0.1.976 the same framing gave heads (a dwarf, a wolf, a murloc, a night elf
+  whose head touched the top). How the board looked on 0.1.977 was not said.
+- Two things the found card does that a board's card does not, READ in our own code: its
+  picture is asked for while its frame is still hidden (`AR.FanNext` fills the card, then
+  shows the frame; the bestiary's page needed "show, then ask" in 0.1.886), and its size and
+  place change at every frame (`AR.FanStep`). Nothing else differs: one `makeCard`, one
+  `askModel`.
+- The player saw it CHANGE while it was up ("face visible ... then as the card moved, she
+  pivoted and the camera panned down"). A second asking (0.4 s on, when no model file reads)
+  turns the figure by our own `SetFacing`; whether that is the pivot is NOT KNOWN.
+- The game's notes list what a picture's frame can be asked (`SimpleModelAPIDocumentation`:
+  `GetCameraPosition`, `GetCameraTarget`, `GetCameraDistance`, `GetFacing`, `GetPosition`,
+  `GetModelScale`, `HasCustomCamera`, `GetModelFileID`); the pet tab reads the first three
+  after `MakeCurrentCameraCustom` and got numbers (`petstand`). Whether they answer for a
+  camera that is not custom is NOT KNOWN: the record says "none" / "refused" / "nothing".
+
+BUILT:
+
+- **A card is the whole figure again** (`AR.LOOK_AT.card = "whole"`): the framing seen right in
+  game, on the page. The bust stays as a way (`AR.LOOKS.bust`, 1 / 1.7) for
+  `/men arena portrait` and for the trial. This is a way back, not a fix.
+- **The record** (`AR.CamLine`, `AR.CamNote`, `AR.Arrived`; `MinimalUIDB.arenacam`, the last 260
+  lines): for a picture marked `rec` (the found card's, the trial's) a line at every asking, at
+  the creature's arrival, and through a show as each moment begins and every 0.3 s: the time,
+  whose, what, how it was framed, the model's file, facing, place and size, the camera, the
+  frame's box and scale. If the numbers CHANGE while the card drifts, the game makes the camera
+  anew; if they stand still while the picture moves, it is in how the frame is drawn.
+- **The trial** (`AR.Trial`, `AR.TRIAL`, `/men arena camtest [part of a name]`, unlisted): one
+  creature (the newest card's) in ten pictures on a dark screen, each made as a card's picture
+  is and differing from the first in ONE thing:
+  1 asked while shown; 2 asked while hidden; 3 made larger after 1.5 s; 4 moved after 1.5 s;
+  5 its size changing at every frame; 6 the whole figure; 7 part way (0.6); 8 top left;
+  9 bottom right; 10 top left, whole. A click or the command again closes it.
+  HOW TO READ IT: 1 right and 2 wrong: ask after showing (`AR.FanNext`). 3 or 5 wrong: a
+  picture must not be resized once it has arrived (hold the card's size, or frame anew after
+  the drift). 8 and 9 wrong, 1 right: the place on the screen. All seven busts wrong the same
+  way: the bust's numbers, not the show.
+- Both are to GO once the bust is settled (`AR.CamLine` to `AR.Arrived`, `AR.Trial`, the
+  command, checks 23j to 23k5).
+
+ASKED OF THE PLAYER: `/men arena camtest`, a screenshot after five seconds, then `/reload`.
+
+Tests: `dist/tests/arena_deck.py` 559 checks (section 23 rewritten for the whole figure as a
+card's way; 23j to 23j4 the record; 23k to 23k5 the trial). Bugs put back one at a time
+(`mutcam_list.py` in the scratchpad): 46, each caught (9 by a crash), two of them only after a
+check was added for each.
+
+### A rare spawn: 1 in 4 (same build)
+
+"let's make rare spawns have a 25% card drop chance"
+
+`AR.FIND.rare.chance` and `AR.FIND.rareelite.chance` are 1 / 4 (1 / 12 before). That a rare
+elite goes with it is CLAUDE'S reading (it is a rare spawn too). NOT asked and not changed: a
+boss is still 1 in 6, so a boss's card is now found less often than a rare's; said to the
+player. Check 8c.
 
 ## The board grows with the cards; the page's stats as tooltips (0.1.977; tag `stage/before-page-tiles-board-grows`)
 
