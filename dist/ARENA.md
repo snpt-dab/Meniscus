@@ -16,11 +16,19 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- THE FOE IS NOT KNOWN UNTIL FIGHT (0.1.992; "i'd rather have the random reveal"): between
+  fights a card face down stands on the enemy's side; the dice are thrown as Fight is
+  pressed, the foe turned up, and the first blow waits a second. Move on, the zone's words,
+  the words under the enemy's cards, the suit arrows and the rules' hint are GONE.
+  UNSEEN IN GAME.
+- LESS TEXT, the player's standing word (2026-12-15): "less text is better, it reads less
+  like "AI wrote all this" and feels more deliberate if we keep things concise. think dark
+  souls instead of fire emblem". No flavor text; say a thing once or not at all.
 - ZONES IN THE PLACE OF WEAKER AND STRONGER (0.1.991): a menu of the book's zones over the
   enemy's side, each with its levels; the party meets a group of that zone near its own
-  level, with three exceptions by the dice (one of rank alone, out of depth, a stranger);
-  what is met stands until beaten or left ("Move on", free). Both ladders and the Bosses /
-  Packs menu are GONE. The player's idea, every rule and number Claude's. UNSEEN IN GAME.
+  level, with three exceptions by the dice (one of rank alone, out of depth, a stranger).
+  The odds of the exceptions: "exception odds are fine" (the player, reading them; not from
+  play). Both ladders and the Bosses / Packs menu are GONE.
 - THE RULES ARE ON THE CARD'S PAGE (0.1.991), for whichever card's page is open, a deck
   card's too; nothing of them is left on the board. UNSEEN IN GAME.
 - A ROW IS AS LONG AS ITS CARDS (0.1.977): no empty place is drawn; one card stands at its
@@ -36,6 +44,9 @@ shelf ...") and is not repeated here. Newest decisions first.
 - THE BUST IS 0.6 / 1 AGAIN (0.1.986): the framing SEEN right on a board with people and
   beasts (0.1.976). 1 / 1.7 (0.1.977 to 0.1.985) suits people only; SEEN wrong for a murloc, a
   gnoll and a snake. Do not change the two numbers without a board's screenshot.
+- THE FOUND CARD AT THE TOP LEFT IS SEEN AND ACCEPTED: "the found card looks good but i think
+  it's too large now. reduce size by 25% please" (2026-12-15). So 0.9 of its tier's size
+  since 0.1.992 (`AR.FAN.rest`; 1.2 before). The new size UNSEEN.
 - A FOUND CARD APPEARS AT THE TOP LEFT AND NEVER MOVES OR CHANGES SIZE (0.1.985, the player's
   word); A CARD IS HEAD AND SHOULDERS AGAIN. THE RULE the trials found: never scale a card's
   frame, or a frame over it, after its creature was asked for (one `AR.Resized` afterwards
@@ -44,7 +55,9 @@ shelf ...") and is not repeated here. Newest decisions first.
   `AR.CamNote`, `AR.CamKeep`, the `camtest` command, checks 23j to 23k5).
 - VIGOR HAS ONE REST CLOCK FOR ALL CHARACTERS (0.1.980; `a.rest`): logging onto a character
   left at an inn no longer hands the deck all its vigor. UNSEEN IN GAME.
-- A RARE SPAWN'S CARD: 1 in 4 (0.1.978; 1 in 12 before), a rare elite's too; a boss still 1 in 6.
+- A RARE SPAWN'S CARD: 1 in 3 (0.1.992: "25% to get a rare spawn's card should move up to
+  1/3"; 1 in 4 since 0.1.978, 1 in 12 before), a rare elite's too (Claude's: the two have
+  gone together since 0.1.978); a boss still 1 in 6.
 - THE BUST IS BROKEN ON A FOUND CARD AND NOT UNDERSTOOD (0.1.978): cards are the whole
   figure again; `/men arena camtest` shows one creature in ten pictures and
   `MinimalUIDB.arenacam` holds each picture's camera in words. READ BOTH before touching the
@@ -77,6 +90,59 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The foe hidden until Fight; less text (0.1.992; tag `stage/before-reveal`)
+
+The player, after 0.1.991: "the forecase and the suit arrows aren't necessary, i'd rather
+have the random reveal. exception odds are fine, we don't need to have all the flavor text
+everywhere though. that goes for everything really; less text is better, it reads less like
+"AI wrote all this" and feels more deliberate if we keep things concise. think dark souls
+instead of fire emblem. i don't need all the text below the enemy frame really." And: "the
+found card looks good but i think it's too large now. reduce size by 25% please", "25% to
+get a rare spawn's card should move up to 1/3", "i'll assess the rest as we go".
+
+**What the player asked for, as built**
+
+- The foe is not shown before the fight. `AR.Setup` leaves `S.boss` nil; `AR:Fight` throws
+  `AR.Meet` (the zone that is up, the party's own level), makes the foe, turns its cards up
+  (`AR.Reveal`), fights the trial fights (only for what a win is worth, as before; they are
+  shown nowhere) and then the fight. After Continue nobody stands there again.
+- Nothing under the enemy's side: the zone's name and words (`win.zoneLabel`,
+  `win.zoneWords`, `AR.LandWords`, `AR.LevelWords`), Move on (`win.moveOn`, `AR:MoveOn`), the
+  pack's name with " · with a stranger" (`win.packLine`), and "Alone · beaten N" under one
+  alone are gone. The side ends under its card.
+- The suit arrows and the lines that said how a card's suit stands against the foe (card
+  tooltip, page notes; `AR.EdgeWords`) are gone. Suits still decide blows, and a blow the
+  suits made harder is still marked in the fight.
+- The found card is 0.9 of its tier's size (was 1.2). A rare spawn's card: 1 in 3.
+
+**Claude's picks, none asked for**
+
+- A card face down where the foe will stand (`win.veil`): the boss card's size and place,
+  a dim "?" and no words.
+- A beat of one second between the reveal and the first blow (`AR.REVEAL`), so there is
+  time to see who it is. Skip skips it.
+- Every Fight is a new throw. In 0.1.991 a foe that won stood there again; with the foe
+  hidden that would be a rule nobody can see. `a.meet` is no longer kept (one saved by
+  0.1.991 is dropped at the next look).
+- The hint under the rules on a card's page is gone ("The first rule that fits is used each
+  turn; else it strikes."; "Rules are set between fights."). Read as "less text"; the guide
+  still says both. The rules' card is as high as its rows.
+- A rare elite's card went to 1 in 3 with the rare's.
+- A foe no longer carries `stray` or `wild`: nothing reads them. `a.lands` still counts
+  fights and wins by zone, shown nowhere.
+- NOT done: a text pass over the rest (the line under the sides, the tooltips, the long
+  guide card). The player: "i'll assess the rest as we go". Offered.
+
+**The tests.** The journeys written when the foe stood on the board still look at its cards
+between fights: the stand-in for the dice turns the side up after every drawing (`PEEKING`,
+`PEEK`). What the player sees is section 24, with the real dice and no peeking: 24p0 to
+24s. 573 checks. 37 bugs put back one at a time
+(`mutreveal_list.py` in the scratchpad): 35 caught, 4 of them by a crash; the two not caught
+were a second putting-away in `AR.Reveal` of cards the board's drawing had already put
+away, and that code was taken out.
+
+**Unseen in game:** all of it but the player's reading of the odds.
 
 ## Zones in the place of Weaker and Stronger; the rules on the card's page (0.1.991; tag `stage/before-zones`)
 

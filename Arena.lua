@@ -155,8 +155,8 @@ AR.DROP = { kill = 1 / 50, talk = 1 / 60, friend = 0.25 }
 -- spawn too and goes with it (Claude's reading). NOT asked and not
 -- changed: a boss is still 1 in 6, so now found less often than a rare.
 AR.FIND = {
-    elite = { chance = 1 / 50, floor = 2 }, rare = { chance = 1 / 4, floor = 3 },
-    rareelite = { chance = 1 / 4, floor = 3 }, worldboss = { chance = 1 / 6, floor = 4 },
+    elite = { chance = 1 / 50, floor = 2 }, rare = { chance = 1 / 3, floor = 3 },
+    rareelite = { chance = 1 / 3, floor = 3 }, worldboss = { chance = 1 / 6, floor = 4 },
 }
 -- Stamina: pips a card, and the seconds of your own rest that give one back.
 AR.STAMINA, AR.REST = 3, 300
@@ -239,16 +239,10 @@ function AR.SuitWords(key)
     if not suit then return nil end
     return suit.word .. ": beats " .. AR.SUIT[suit.beats].word .. ", loses to " .. AR.SUIT[AR.Bane(key)].word .. "."
 end
--- How a card of suit `mine` fares against `who` of suit `theirs`, in words;
--- nil where suits decide nothing between them.
-function AR.EdgeWords(mine, theirs, who)
-    local s = AR.Stands(mine, theirs)
-    if s == 0 then return nil end
-    local pct = floor(AR.EDGE * 100 + 0.5) .. "%"
-    local m, t = AR.SUIT[mine].word, AR.SUIT[theirs].word
-    if s > 0 then return m .. " beats " .. t .. ": against " .. who .. " its blows land " .. pct .. " harder, and it is hit " .. pct .. " softer." end
-    return t .. " beats " .. m .. ": against " .. who .. " its blows land " .. pct .. " softer, and it is hit " .. pct .. " harder."
-end
+-- (0.1.992: no arrow on a card and no words say how its suit stands
+-- against the foe: the foe is not known until the fight. The player: "the
+-- forecast and the suit arrows aren't necessary, i'd rather have the
+-- random reveal". AR.EdgeWords and the arrows are gone.)
 AR.SUIT_CLASS = {
     WARRIOR = "might", PALADIN = "might", ROGUE = "guile", HUNTER = "guile", DRUID = "guile",
     MAGE = "sorcery", WARLOCK = "sorcery", PRIEST = "sorcery", SHAMAN = "sorcery",
@@ -710,8 +704,9 @@ end
 -- outward for as long as the next is no more than AR.MEET.gap levels off
 -- (MEASURED on the player's book, 20 zones: one creature of level 40 made
 -- The Barrens "11 to 40", a level 10 one Stormwind City "10 to 26").
---   WHAT IS MET there is drawn by the dice (AR.Meet) and stands until it is
--- beaten or left: three or four plain creatures of the zone, their leader
+--   WHAT IS MET there is drawn by the dice (AR.Meet) AS FIGHT IS PRESSED
+-- (0.1.992; in 0.1.991 it stood on the board before the fight, until
+-- beaten or left): three or four plain creatures of the zone, their leader
 -- within AR.MEET.near levels of the party's own level (held to the zone's
 -- levels), the others its own kind mostly, none above it and none more
 -- than AR.PACK_NEAR under it. THE EXCEPTIONS, each by its own throw: an
@@ -777,9 +772,8 @@ function AR.LandOf(a, lands)
     end
     return lands[1]
 end
--- A zone's levels in a few signs ("1-12", "8"), and in words.
+-- A zone's levels in a few signs ("1-12", "8").
 function AR.LevelSpan(z) return z.lo == z.hi and tostring(z.lo) or (z.lo .. "-" .. z.hi) end
-function AR.LevelWords(lo, hi) return lo == hi and ("level " .. lo) or ("level " .. lo .. " to " .. hi) end
 -- How high a party stands: its cards' own levels, the mean (none: nil).
 function AR.PartyLevel(party)
     local n, sum = 0, 0
@@ -882,22 +876,22 @@ function AR.MeetName(members)
     return "Roaming band"
 end
 -- What was met, as the foe of a fight: a boss, or a pack (AR.Pack), which
--- knows its zone, its stranger's name and whether it is `wild`. None where
--- it was met in another zone, or nothing of it is in the book any more.
+-- knows its zone. None where it was met in another zone, or nothing of it
+-- is in the book any more.
 function AR.MeetFoe(meet, zone, byId)
     if type(meet) ~= "table" or type(zone) ~= "table" or type(byId) ~= "table" or meet.z ~= zone.name or type(meet.ids) ~= "table" then return nil end
-    -- (a group is called after those of the zone: its stranger is said apart)
-    local members, own, stray = {}, {}, nil
+    -- (a group is called after those of the zone, not after its stranger)
+    local members, own = {}, {}
     for n, id in ipairs(meet.ids) do
         local f = byId[id]
         if f then
             members[#members + 1] = f
-            if n == meet.stray then stray = f.name else own[#own + 1] = f end
+            if n ~= meet.stray then own[#own + 1] = f end
         end
     end
     if #members == 0 then return nil end
     local foe = meet.lone and AR.Boss(members[1]) or AR.Pack(nil, AR.MeetName(#own > 0 and own or members), members)
-    foe.zone, foe.stray, foe.wild = zone.name, stray, meet.wild and true or nil
+    foe.zone = zone.name
     return foe
 end
 
@@ -1659,9 +1653,7 @@ function AR.Settle(a, cards, boss, result, p)
             a.beaten[boss.id] = (plain(a.beaten[boss.id]) and a.beaten[boss.id] or 0) + 1
         end
     end
-    -- (the zone's own count; what was met there and beaten is met no more:
-    -- the next look at the zone finds another. A fight lost leaves it
-    -- standing.)
+    -- (the zone's own count, shown nowhere yet)
     if str(boss.zone) then
         local t = a.lands[boss.zone]
         if type(t) ~= "table" then
@@ -1671,7 +1663,6 @@ function AR.Settle(a, cards, boss, result, p)
         t.f = (plain(t.f) and t.f or 0) + 1
         if result.won then
             t.w = (plain(t.w) and t.w or 0) + 1
-            a.meet = nil
         end
     end
     local keep = {}
@@ -2441,7 +2432,8 @@ AR.POMP = {
 -- (fly, slide, fade: seconds; beat: from one flash to the next; flash: how
 -- long one lasts; rest: the card's size while it sits, of its size in the
 -- middle (0.6 at first, 0.96 since the player's "about 60% larger", 1.2
--- since "increase the top-left card award preview by 25% please"); edge:
+-- since "increase the top-left card award preview by 25% please", 0.9
+-- since "it's too large now. reduce size by 25% please", 0.1.992); edge:
 -- how far the sitting card's left and top edges stand from the screen's;
 -- (up and rise, how high it was held and from how low it came, went with
 -- the throw in 0.1.985); hurry: how long one sits while
@@ -2449,7 +2441,7 @@ AR.POMP = {
 -- was 0.55 s to the left's middle; to the top left it is a longer way and
 -- "drift" was the word, so 0.9.)
 -- (w, h: a card as made, the same numbers as CW and CH further down)
-AR.FAN = { fly = 0.32, slide = 0.9, fade = 0.6, beat = 0.3, flash = 0.55, rest = 1.2, edge = 40, hurry = 0.8, most = 6, spin = 0.25, spark = 0.9, w = 186, h = 286 }
+AR.FAN = { fly = 0.32, slide = 0.9, fade = 0.6, beat = 0.3, flash = 0.55, rest = 0.9, edge = 40, hurry = 0.8, most = 6, spin = 0.25, spark = 0.9, w = 186, h = 286 }
 function AR.FanPlan(q)
     q = max(1, min(#AR.POMP, plain(q) and floor(q) or 1))
     local p, F = AR.POMP[q], AR.FAN
@@ -2627,10 +2619,6 @@ local PARTY_X = DECK_X + DECK_PW + 16
 local RIGHT_X = PARTY_X + PARTY_W + 16
 local ROOM = 140
 local BOSS_W = BW + PAD * 2
--- (the zone's own words, under the boss's side: as wide as the side and
--- edge to edge with it. The rules stood there until 0.1.991; they are on
--- the card's page now.)
-local ZONE_W = BOSS_W
 -- (NO ROOM RIGHT OF THE BOSS, 0.1.954. It held what to expect of the
 -- trial fights; that taken out, the player, on a strip 140 wide and as
 -- high as the window with nothing in it: "we have some real estate we're
@@ -2638,8 +2626,9 @@ local ZONE_W = BOSS_W
 -- begins; VS keeps its room on the left.)
 local RIGHT_W = ROOM + BOSS_W
 local BOSS_X = RIGHT_X + ROOM
-local STEP_Y = TOP + HEAD + BH + UNDER_H + 8 -- (Move on, under the boss)
-local BOSS_H = STEP_Y - TOP + 22 + PAD
+-- (the side ends under its card and the line under that: nothing stands
+-- below it since 0.1.992, neither Move on nor the zone's words)
+local BOSS_H = HEAD + BH + UNDER_H + PAD
 -- (A PACK on the boss's side, 0.1.972: two columns of AR.PACK_ROW cards
 -- where the boss's one card stands, the FRONT row on the left, nearer
 -- your party; small enough that two fill the boss's width and height.)
@@ -2648,10 +2637,8 @@ local QW, QH = CW * QK, CH * QK
 local QGAP = BW - 2 * QW
 local QSTEP = QH + (BH - AR.PACK_ROW * QH) / max(1, AR.PACK_ROW - 1)
 local W = floor(RIGHT_X + RIGHT_W + SIDE + 0.5)
-local LOW_Y = TOP + BOSS_H + 14
 local LINE_Y = TOP + PANEL_H + 9
 local H = floor(TOP + PANEL_H + LINE_H + 12 + FOOT_H + 0.5)
-local ZONE_X = BOSS_X
 -- (a place of the party's side, from the window's left and down from its
 -- top: the back row is the left column, `n` counts from the top, and a
 -- row of `of` cards stands in the column's middle: one alone at half
@@ -2712,8 +2699,8 @@ function AR.Fit(screenH, h, screenW, w)
     if read < 2 then k = min(k, 1) end
     return max(0.5, k)
 end
-AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, zoneW = ZONE_W, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
-    lowY = LOW_Y, deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, zoneX = ZONE_X, stepY = STEP_Y, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
+AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
+    deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
 local FOLK = { 0.56, 0.72, 0.92 }
@@ -2726,6 +2713,10 @@ local NO_KIND = { 0.52, 0.52, 0.58 }
 -- (a rare creature is "Rare spawn" on a card: "Rare" alone is a tier now)
 AR.RANK_WORD = { elite = "Elite", rareelite = "Rare elite", rare = "Rare spawn", worldboss = "Boss" }
 AR.STEP, AR.STEP_MIN, AR.SHOW, AR.ANIM_ATTACK, AR.ANIM_DEATH = 0.42, 0.2, 14, 16, 1
+-- (THE REVEAL'S BEAT, 0.1.992: who was met is turned up as Fight is
+-- pressed, and the first blow waits this long, so there is time to see
+-- who it is. Skip skips it too. The second is Claude's.)
+AR.REVEAL = 1
 -- A long fight is shown faster: AR.SHOW seconds in all, a step never
 -- quicker than AR.STEP_MIN nor slower than AR.STEP.
 function AR.StepTime(steps) return max(AR.STEP_MIN, min(AR.STEP, AR.SHOW / max(1, steps))) end
@@ -2793,7 +2784,7 @@ AR.REST_LOOK = 5
 -- A suit's emblem (on a dark disc where `disc`), and beside it an arrow: up
 -- and green where this suit beats the boss's on the table, down and red
 -- where the boss's beats it. (`s.key`, `s.sign` are for the test.)
-local function makeSuit(parent, size, point, x, y, disc, arrowLeft)
+local function makeSuit(parent, size, point, x, y, disc)
     local s = {}
     if disc then
         s.disc = parent:CreateTexture(nil, "ARTWORK")
@@ -2808,39 +2799,17 @@ local function makeSuit(parent, size, point, x, y, disc, arrowLeft)
     s.icon:SetSize(inner, inner)
     if disc then s.icon:SetPoint("CENTER", s.disc, "CENTER", 0, 0) else s.icon:SetPoint(point, parent, point, x, y) end
     s.icon:Hide()
-    s.arrow = parent:CreateTexture(nil, "OVERLAY")
-    s.arrow:SetTexture(MEDIA .. "micro_up.tga")
-    local aw = floor(size * 0.62 + 0.5)
-    s.arrow:SetSize(aw, aw)
-    local by = s.disc or s.icon
-    if arrowLeft then s.arrow:SetPoint("RIGHT", by, "LEFT", -2, 0) else s.arrow:SetPoint("LEFT", by, "RIGHT", 2, 0) end
-    s.arrow:Hide()
     return s
 end
-local function setSuit(s, key, sign)
+local function setSuit(s, key)
     local suit = AR.SUIT[key or ""]
-    sign = suit and sign or 0
-    s.key, s.sign = suit and key or nil, sign
+    s.key = suit and key or nil
     if s.disc then s.disc:SetShown(suit ~= nil) end
     s.icon:SetShown(suit ~= nil)
     if suit then
         s.icon:SetTexture(MEDIA .. suit.icon .. ".tga")
         s.icon:SetVertexColor(suit.color[1], suit.color[2], suit.color[3], 1)
     end
-    s.arrow:SetShown(sign ~= 0)
-    if sign > 0 then
-        s.arrow:SetTexCoord(0, 1, 0, 1)
-        s.arrow:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 1)
-    elseif sign < 0 then
-        s.arrow:SetTexCoord(0, 1, 1, 0)
-        s.arrow:SetVertexColor(RED[1], RED[2], RED[3], 1)
-    end
-end
--- How a fighter's suit stands against the boss on the table (nothing for
--- the boss itself, or with no boss).
-local function suitSign(f)
-    if not f or f.boss or f.foe or not S.boss then return 0 end
-    return AR.Stands(f.suit, S.boss.suit)
 end
 -- What a card's stats say of it, one line a stat: { key, word, number,
 -- points spent on it, what that comes to }. For the tooltip.
@@ -3173,7 +3142,7 @@ local function makeCard(i, host)
     -- the deck only)
     c.pips = makePips(over, 9, 12, "TOPLEFT", 6, -6)
     -- its suit, on the picture's other corner
-    c.suit = makeSuit(over, 18, "TOPRIGHT", -5, -5, true, true)
+    c.suit = makeSuit(over, 18, "TOPRIGHT", -5, -5, true)
     -- under the card: its level and xp; in a fight, its fate
     -- (a text of `win.words`, the frame over the sides: one of the window
     -- itself is drawn under a side's ground and never seen)
@@ -3224,15 +3193,11 @@ function AR.CardTip(c)
     end
     ns.TipAnchor(c)
     GameTooltip:SetText(f.name, 1, 1, 1)
-    -- (its suit; for a card of yours, how that stands against the boss)
+    -- (its suit)
     local suit = AR.SUIT[f.suit or ""]
     local function suitLines()
         if not suit then return end
         GameTooltip:AddLine(AR.SuitWords(f.suit), suit.color[1], suit.color[2], suit.color[3], true)
-        if not f.boss and not f.foe and S.boss then
-            local sign, words = AR.Stands(f.suit, S.boss.suit), AR.EdgeWords(f.suit, S.boss.suit, S.boss.name)
-            if words then GameTooltip:AddLine(words, sign > 0 and GREEN[1] or RED[1], sign > 0 and GREEN[2] or RED[2], sign > 0 and GREEN[3] or RED[3], true) end
-        end
     end
     if f.foe then
         GameTooltip:AddLine("One of a pack: tougher than its card in your set, and it strikes once a round. Its tricks come by chance.", 0.86, 0.89, 0.94, true)
@@ -3411,7 +3376,7 @@ local function fillCard(c, f)
     c.stats:SetText(f.atk .. " / " .. f.hp)
     setHealth(c, f.hp)
     setPips(c.pips, not enemy and f.card and AR.Pips(f.card) or nil)
-    setSuit(c.suit, f.suit, c.free and 0 or suitSign(f))
+    setSuit(c.suit, f.suit)
     for _, fs in ipairs(c.floats) do fs:Hide() end
     if c.who ~= who then
         c.who = who
@@ -3679,7 +3644,7 @@ local function makeTile(i)
     b.grip = grip
     -- (its suit, with the arrow against the boss on the table: the deck is
     -- where the party is picked)
-    b.suit = makeSuit(b, 11, "LEFT", 24, 0, false, false)
+    b.suit = makeSuit(b, 11, "LEFT", 24, 0, false)
     b.name = text(b, 10, true)
     b.name:SetPoint("LEFT", 50, 0)
     b.name:SetPoint("RIGHT", b, "LEFT", 178, 0)
@@ -3760,12 +3725,12 @@ local function mayRule()
     return false
 end
 -- How high the page's rules card is for a card of so many rules: its
--- heading, a row for each, and the hint (two lines where it also says that
--- a higher tier has more).
+-- heading and a row for each. (No hint under them since 0.1.992: "less
+-- text is better".)
 local RULE_Y, RULE_STEP = 26, 26
 function AR.RulesHigh(slots)
     slots = (plain(slots) and slots >= 1) and min(AR.SLOTS, floor(slots)) or 1
-    return RULE_Y + slots * RULE_STEP + (slots < AR.SLOTS and 30 or 18)
+    return RULE_Y + slots * RULE_STEP + 6
 end
 local function makeRow(i, host)
     local row = { whenOpts = {}, doOpts = {} }
@@ -3838,28 +3803,12 @@ function AR.RowWords(f)
     return "Back row: out of reach of the boss's plain blows while the front row stands."
         .. (AR.Reach(f) and "" or " It has no reach: from here its own blows land three tenths softer.")
 end
--- A zone in words, for under the boss's side: what you know of it, what a
--- party of yours meets there, what is odd about the foe that is up, and
--- how your fights there went.
-function AR.LandWords(a, z, party, foe)
-    local out = {}
-    local n, r = #z.list, #z.ranked
-    out[1] = "You have met " .. n .. (n == 1 and " kind of creature" or " kinds of creature") .. " here" .. (r > 0 and (", " .. r .. " of them elite or rare") or "") .. "."
-    local lvl = AR.PartyLevel(party)
-    if lvl then
-        local L = AR.MeetLevel(z, lvl)
-        out[2] = "Your party, about level " .. lvl .. ", meets creatures of " .. AR.LevelWords(max(z.lo, L - AR.MEET.near), min(z.hi, L + AR.MEET.near)) .. " here, and now and then something else."
-    else
-        out[2] = "A party meets creatures near its own level here, and now and then something else."
-    end
-    if foe and foe.stray then out[#out + 1] = hex(GOLD) .. foe.stray .. " is a stranger here.|r" end
-    if foe and foe.wild then out[#out + 1] = hex(GOLD) .. "Not what a party of your level would look for.|r" end
-    local t = type(a.lands) == "table" and a.lands[z.name]
-    if type(t) == "table" and plain(t.f) and t.f > 0 then out[#out + 1] = "Fights here: " .. (plain(t.w) and t.w or 0) .. " won of " .. t.f .. "." end
-    return table.concat(out, "\n")
-end
--- The setup as it stands: the party's fighters, the zone and what is met
--- there, the forecast.
+-- The setup as it stands: the party's fighters and the zone. WHO IS MET
+-- THERE IS NOT KNOWN UNTIL THE FIGHT (0.1.992; the player: "i'd rather
+-- have the random reveal"): no foe stands on the board between fights, the
+-- dice are thrown as Fight is pressed (AR:Fight), and nothing of a
+-- meeting is kept with the deck (`a.meet`, of the version before, is read
+-- by nothing).
 function AR.Setup(a)
     AR.scale = AR.scale or AR.BookScale()
     AR.ladder = AR.ladder or AR.Ladder()
@@ -3867,35 +3816,14 @@ function AR.Setup(a)
     if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck: the weakest creatures you have met.") end
     S.cards, S.party = AR.Party(a, AR.scale)
     AR.spots = AR.Spots(S.party)
+    a.meet = nil -- (what the build before kept: dropped)
     AR.lands = AR.lands or AR.Lands(AR.ladder)
     if not AR.byId then
         AR.byId = {}
         for _, f in ipairs(AR.ladder) do AR.byId[f.id] = f end
     end
-    -- (the zone that is up, and what the party meets there: what was met
-    -- stands until it is beaten or left, `a.meet`; none on file, one met in
-    -- another zone, or one the book can no longer make: the dice, at the
-    -- level of the party as it stands now)
-    -- What was met with nobody on the board (`blind`) was met at the zone's
-    -- lowest level: the first party to stand there meets its own.
-    S.land, S.boss = AR.LandOf(a, AR.lands), nil
-    if S.land then
-        local lvl = AR.PartyLevel(S.party)
-        S.boss = AR.MeetFoe(a.meet, S.land, AR.byId)
-        if S.boss and lvl and a.meet.blind then S.boss = nil end
-        if not S.boss then
-            a.meet = AR.Meet(S.land, lvl, AR.Rng(AR.Seed()), AR.ladder)
-            if a.meet and not lvl then a.meet.blind = true end
-            S.boss = AR.MeetFoe(a.meet, S.land, AR.byId)
-        end
-    end
-    AR.foeSpots = AR.Spots(S.boss and S.boss.list or nil)
-    if S.boss and #S.party > 0 then
-        local sig, seed = AR.Signature(S.party, S.boss)
-        if sig ~= S.sig then S.sig, S.cast = sig, AR.Forecast(S.party, S.boss, seed) end
-    else
-        S.sig, S.cast = nil, nil
-    end
+    S.land, S.boss, S.sig, S.cast = AR.LandOf(a, AR.lands), nil, nil, nil
+    AR.foeSpots = AR.Spots(nil)
 end
 local function underWords(i)
     local card, f = S.cards[i], S.party[i]
@@ -3931,36 +3859,16 @@ function AR:Refresh()
         end
         -- (no place is drawn that nobody stands at: an outline shows only
         -- while a card is carried, AR.DragPaint)
-        local bc = cards[AR.PARTY + 1]
-        local pack = S.boss and S.boss.list
-        -- (a pack: its cards in the boss's place, and under them what it
-        -- is called, and that a stranger is among them)
-        for j = 1, AR.PACK_MAX do
-            local c, f = cards[AR.PARTY + 1 + j], pack and pack[j]
-            if f then
-                c.lift = 0
-                fillCard(c, f)
-            else
-                c:Hide()
-                c.f, c.who = nil, nil
-                if c.model then c.model.wants = nil end
-            end
+        -- (nobody stands on the enemy's side between fights: its cards are
+        -- put away, and a card face down is there, AR.Reveal turns it)
+        for j = 0, AR.PACK_MAX do
+            local c = cards[AR.PARTY + 1 + j]
+            c:Hide()
+            c.f, c.who = nil, nil
+            if c.model then c.model.wants = nil end
             c.under:SetText("")
         end
-        win.packLine:SetText(pack and (S.boss.name .. (S.boss.stray and " · with a stranger" or "")) or "")
-        if S.boss and not pack then
-            bc.lift = 0
-            fillCard(bc, S.boss)
-            local wins = S.boss.id and a.beaten[S.boss.id]
-            -- (one alone: what it is, and how often you have beaten it)
-            bc.under:SetText((AR.RANK_WORD[S.boss.rank or ""] or "Alone") .. (wins and (" · beaten " .. wins) or ""))
-            bc.under:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
-        else
-            bc:Hide()
-            bc.f, bc.who = nil, nil
-            bc.under:SetText("")
-        end
-        if not S.boss then
+        if not S.land then
             win.line:SetText("")
         elseif #S.party == 0 then
             local fit = 0
@@ -3980,10 +3888,11 @@ function AR:Refresh()
             win.line:SetText("")
         end
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
-        win.partySide.note:SetText(S.boss and (#S.party .. " of " .. AR.PARTY) or "")
+        win.partySide.note:SetText(S.land and (#S.party .. " of " .. AR.PARTY) or "")
     end
-    win.empty:SetShown(ready and not S.boss)
-    win.vs:SetShown(S.boss ~= nil)
+    win.empty:SetShown(ready and not S.land)
+    win.veil:SetShown(ready and S.land ~= nil)
+    win.vs:SetShown(S.land ~= nil or S.boss ~= nil)
     -- the deck: a list, the wheel moves it
     local list = AR.DeckList(a, AR.db and AR.db.deckSort or "found", AR.scale or 1)
     AR.PageFill()
@@ -4016,7 +3925,7 @@ function AR:Refresh()
             b.sub:SetText(f and (f.atk .. " / " .. f.hp) or "unknown")
             b:SetAlpha(pips <= 0 and 0.5 or 1)
             setPips(b.pips, pips)
-            setSuit(b.suit, f and f.suit or nil, suitSign(f))
+            setSuit(b.suit, f and f.suit or nil)
             AR.RowPaint(b)
         else
             b.f, b.dup, b.dupOf, b.seated = nil, nil, nil, nil
@@ -4042,12 +3951,7 @@ function AR:Refresh()
     local beaten = count(a.beaten)
     win.shell:SetSubtitle(a.fights == 0 and "Build a party from your deck and venture into a zone."
         or (a.won .. " of " .. a.fights .. (a.fights == 1 and " fight won" or " fights won") .. (beaten > 0 and (" · " .. beaten .. (beaten == 1 and " boss beaten" or " bosses beaten")) or "")))
-    -- the zone: its name and levels, and what a party meets there
-    local z = S.land
-    win.zoneLabel:SetText(z and (z.name:upper() .. "  " .. hex(T.text) .. AR.LevelWords(z.lo, z.hi) .. "|r") or "")
-    win.zoneWords:SetText(z and AR.LandWords(a, z, S.party, S.boss) or "")
     -- the footer
-    local canStep = ready and S.boss ~= nil
     -- (the explorer's words stand left of the Clear pill while that is there)
     local canClear = ready and #(S.party or {}) > 0
     if win.clearUp ~= canClear then
@@ -4056,10 +3960,9 @@ function AR:Refresh()
         win.feats:ClearAllPoints()
         win.feats:SetPoint("RIGHT", canClear and win.clear or win.go, "LEFT", -16, 0)
     end
-    win.moveOn:SetShown(canStep)
     win.lands:SetShown(ready and S.land ~= nil)
     if win.lands.Refresh then win.lands:Refresh() end
-    win.go:SetShown(S.boss ~= nil)
+    win.go:SetShown(S.land ~= nil or S.boss ~= nil)
     win.go:SetLabel(ready and "Fight!" or (fighting and "Skip" or "Continue"))
     win.go:SetEnabled(not ready or #(S.party or {}) > 0)
     win.go:Repaint()
@@ -4313,10 +4216,6 @@ function AR.PageOf(card, k)
     o.kind = table.concat(parts, " · ")
     local function note(words, col) o.notes[#o.notes + 1] = { words, col } end
     if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD) end
-    if S.boss then
-        local sign, words = AR.Stands(f.suit, S.boss.suit), AR.EdgeWords(f.suit, S.boss.suit, S.boss.name)
-        if words then note(words, sign > 0 and GREEN or RED) end
-    end
     note(AR.Reach(f) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its blows land three tenths softer.", T.textDim)
     if o.pips <= 0 then note("Spent. It can't fight until it has rested.", RED) end
     if o.pips < AR.STAMINA then note("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", T.textDim) end
@@ -4418,14 +4317,10 @@ function AR.PageFill()
             if row.act.Refresh then row.act:Refresh() end
         end
     end
-    p.rhint:SetText(S.state ~= "ready" and "Rules are set between fights."
-        or ("The first rule that fits is used each turn; else it strikes." .. (slots < AR.SLOTS and " A higher tier has more rules." or "")))
     if p.slots ~= slots then
         p.slots = slots
         local rh = AR.RulesHigh(slots)
         p.rbox:SetHeight(rh)
-        p.rhint:ClearAllPoints()
-        p.rhint:SetPoint("TOPLEFT", p.rbox, "TOPLEFT", 10, -(RULE_Y + slots * RULE_STEP + 2))
         local ay = p.rulesY + rh + 10
         p.abox:ClearAllPoints()
         p.abox:SetPoint("TOPLEFT", p, "TOPLEFT", p.pad, -ay)
@@ -4521,8 +4416,7 @@ function AR:Pick(i)
     self:Refresh()
     AR.Sound("pick")
 end
--- Another zone chosen in the menu over the boss's side: what was met in
--- the one left is let go, and the dice say what stands in this one.
+-- Another zone chosen in the menu over the boss's side, kept with the deck.
 function AR:Land(name)
     local a = AR.Bank()
     if not a or S.state ~= "ready" then return end
@@ -4533,31 +4427,51 @@ function AR:Land(name)
         if z.name == name then to = z end
     end
     local moved = to ~= nil and to ~= S.land
-    if moved then a.land, a.meet = name, nil end
+    if moved then a.land = name end
     self:Refresh()
     AR.Sound(moved and "boss" or "no")
 end
--- "Move on", under the boss: what stands there is left, unfought, and the
--- party meets something else in the zone (free: Claude's pick).
-function AR:MoveOn()
-    local a = AR.Bank()
-    if not a or S.state ~= "ready" or not S.land then return end
-    a.meet = nil
-    self:Refresh()
-    AR.Sound("boss")
+-- The enemy's side turned up: what the dice met in the zone stands where
+-- the card face down was (a pack's cards in its two rows, or one alone on
+-- the boss's card). The side's cards were put away by the board's drawing
+-- between fights, so only who is there is filled.
+function AR.Reveal()
+    local pack = S.boss and S.boss.list
+    if pack then
+        for j = 1, AR.PACK_MAX do
+            local c = cards[AR.PARTY + 1 + j]
+            if pack[j] then
+                c.lift = 0
+                fillCard(c, pack[j])
+            end
+        end
+    elseif S.boss then
+        local bc = cards[AR.PARTY + 1]
+        bc.lift = 0
+        fillCard(bc, S.boss)
+    end
+    win.veil:Hide()
 end
 -- The fight is worked out and settled at once; what follows is the showing.
 function AR:Fight()
     local a = AR.Bank()
-    if S.state ~= "ready" or not (a and S.boss and S.party and #S.party > 0) then return end
+    if S.state ~= "ready" or not (a and S.land and S.party and #S.party > 0) then return end
+    -- (the dice, now: who the party meets in the zone, at its own level.
+    -- The trial fights are fought against it once it is known: what a win
+    -- is worth is counted from them.)
+    S.boss = AR.MeetFoe(AR.Meet(S.land, AR.PartyLevel(S.party), AR.Rng(AR.Seed()), AR.ladder), S.land, AR.byId)
+    if not S.boss then return end
+    AR.foeSpots = AR.Spots(S.boss.list)
+    AR.Reveal()
+    local _, seed = AR.Signature(S.party, S.boss)
+    S.cast = AR.Forecast(S.party, S.boss, seed)
     S.result = AR.Battle(S.party, S.boss, AR.Rng(AR.Seed()), true)
     S.xp, S.rose, S.spent = AR.Settle(a, S.cards, S.boss, S.result, S.cast and S.cast.win or 0.5)
-    S.state, S.at, S.clock = "fight", 1, 0
+    S.state, S.at, S.clock = "fight", 1, -AR.REVEAL
     S.step = AR.StepTime(#S.result.events)
     S.all = {}
     for i, f in ipairs(S.party) do S.all[i] = f end
     for _, f in ipairs(AR.FoesOf(S.boss)) do S.all[#S.all + 1] = f end
-    win.packLine:SetText("")
     for i = 1, #cards do
         local c = cards[i]
         if c.f then
@@ -4834,10 +4748,6 @@ local function build()
     win.words:SetAllPoints(win)
     win.words:SetFrameLevel(win:GetFrameLevel() + 3)
     for i = 1, AR.PARTY + 1 + AR.PACK_MAX do cards[i] = makeCard(i) end
-    -- (what a pack is called: under its cards, where one alone has its
-    -- line under its card)
-    win.packLine = text(win.words, 10, true, T.textDim)
-    win.packLine:SetPoint("TOP", win, "TOPLEFT", BOSS_X + PAD + BW / 2, -(TOP + HEAD + BH + 5))
     -- (which zone: a choice among ways, so a dropdown, in the heading of
     -- the boss's side, each zone with its levels; kept with the deck. It
     -- stands after the heading's word, so that its menu, which opens under
@@ -4915,6 +4825,18 @@ local function build()
         g:Hide()
         win.ghost = g
     end
+    -- (who the party will meet is not known: a card face down in the
+    -- boss's place, with no words; Claude's picture of "not known yet")
+    win.veil = CreateFrame("Frame", nil, win)
+    win.veil:SetSize(BW, BH)
+    win.veil:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD, -(TOP + HEAD))
+    ns.RoundedRect(win.veil, -8, 0, 12, 0.15, 0.15, 0.17, 1)
+    ns.RoundedRect(win.veil, -7, 1, 11, 0.042, 0.042, 0.05, 1)
+    win.veil.mark = text(win.veil, 44, true, T.textDim)
+    win.veil.mark:SetPoint("CENTER", win.veil, "CENTER", 0, 0)
+    win.veil.mark:SetText("?")
+    win.veil.mark:SetAlpha(0.5)
+    win.veil:Hide()
     win.empty = text(win.words, 12, false, T.textDim)
     win.empty:SetPoint("CENTER", win, "TOPLEFT", RIGHT_X + RIGHT_W / 2, -(TOP + HEAD + BH / 2))
     win.empty:SetText("The arena needs creatures from your bestiary. Go and meet some.")
@@ -5107,10 +5029,6 @@ local function build()
         y = y + STATS_H + 10
         local rb = box(y, AR.RulesHigh(AR.SLOTS), "RULES")
         for i = 1, AR.SLOTS do rows[i] = makeRow(i, rb) end
-        p.rhint = text(rb, 9, false, T.textDim)
-        p.rhint:SetWidth(IW - 20)
-        p.rhint:SetJustifyH("LEFT")
-        p.rhint:SetWordWrap(true)
         p.rbox, p.rulesY, p.abilH, p.pad = rb, y, ABIL_H, PAGE_PAD
         -- (what its abilities do, in words)
         y = y + AR.RulesHigh(AR.SLOTS) + 10
@@ -5172,24 +5090,11 @@ local function build()
     })
     win.sort:SetPoint("TOPRIGHT", win, "TOPLEFT", DECK_X + DECK_PW - PAD, -(TOP + 5))
     win.sort:SetFrameLevel(win:GetFrameLevel() + 3)
-    -- the zone's own words, under the boss's side (the rules stood here)
-    win.zoneLabel = text(win, 10, true, T.textDim)
-    win.zoneLabel:SetPoint("TOPLEFT", win, "TOPLEFT", ZONE_X, -LOW_Y)
-    win.zoneWords = text(win, 9, false, T.textDim)
-    win.zoneWords:SetPoint("TOPLEFT", win, "TOPLEFT", ZONE_X, -(LOW_Y + 18))
-    win.zoneWords:SetWidth(ZONE_W)
-    win.zoneWords:SetJustifyH("LEFT")
-    win.zoneWords:SetWordWrap(true)
-    if win.zoneWords.SetSpacing then win.zoneWords:SetSpacing(3) end
     -- the footer: the finds, the explorer's cards, the buttons
     local foot = ns:CreateFooter(win, FOOT_H)
     win.foot = foot
     win.go = ns.Pill(foot, "Fight!", function() AR:Go() end, { h = 24, pad = 26, minW = 86, primary = true })
     win.go:SetPoint("RIGHT", foot, "RIGHT", -14, 0)
-    -- (what stands there left for something else of the zone: one pill
-    -- under the boss, in its side, as wide as its card)
-    win.moveOn = ns.Pill(win, "Move on", function() AR:MoveOn() end, { h = 22, pad = 16, minW = BW })
-    win.moveOn:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD, -STEP_Y)
     -- (the board cleared: a dark pill left of Fight, while a party stands)
     win.clear = ns.Pill(foot, "Clear board", function() AR:Clear() end, { h = 24, pad = 14 })
     win.clear:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
