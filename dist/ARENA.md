@@ -16,6 +16,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- A PICTURE IS FRAMED (0.1.976): a card's is head and shoulders, a page's the whole figure
+  with the camera further back. Until then the head was cut off. UNSEEN IN GAME.
 - A CARD FOUND IS PLAYED ON THE SCREEN: thrown up into the middle, then drifting to the top
   left and sitting there, with lights by its tier (0.1.973; the top left, larger and longer in
   0.1.975 at the player's word). UNSEEN IN GAME as changed.
@@ -37,6 +39,51 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The pictures: heads cut off (0.1.976; tag `stage/before-picture-framing`)
+
+The player on 0.1.975, with two pictures (a found card of a dwarf and a card's page of a
+priestess, each figure ending at the neck under the picture's top edge): "what can we do about
+this portrait problem?" The fanfare itself was SEEN that session (`arenafan`: "shown: Common"
+1, "shown: Legendary" 1; no fault on record).
+
+**Cause, read and measured.** Arena.lua told a picture's camera nothing: it asked for a
+creature and set a facing. Measured on the two pictures: the priestess about 403 high in a box
+382 high, her middle 18 over the box's; the dwarf about 275 in 257, 11 over. So in a box wider
+than it is high the game's own framing makes a standing figure about 1.06 of the box and sets
+it 4 to 5 hundredths high. (The bestiary's own page has a picture about as wide as high and
+was not reported.)
+
+**What the game does itself** (its source): its small pictures of someone (the quest
+window's, the guild news', the tutorial's) all ask `SetPortraitZoom(0.6)`. This addon's unit
+frames call `SetPortraitZoom` and `SetCamDistanceScale` after every `SetUnit`, seen working.
+
+**Built** (`AR.LOOKS`, `AR.LOOK_AT`, `AR.LookOf(where)`, `AR.Framing(m)`, `AR.Reframe()`):
+
+- `bust`: portrait zoom 0.6, camera where it is. A CARD's picture (the board, a pack's small
+  cards, the found card's show).
+- `whole`: no portrait, camera 1.3 times as far. A PAGE's picture. By the measure the figure
+  is then 0.81 of the box with its head 6 hundredths of the box under the top edge.
+- Set when a picture's frame is made, again after every asking for a creature (`askModel`),
+  and once more at the frame's `OnModelLoaded`. Which of the three is needed is NOT KNOWN.
+- `/men arena portrait [bust | whole]` (`AR.db.portrait`; the word alone flips) changes the
+  CARDS at once, for a look at both. A page is always the whole figure.
+- `MinimalUIDB.arenalook` counts "framed: card as bust", "framed: page as whole", "not
+  framed: a picture has no such call here", "not framed: the game would not take it": READ IT
+  FIRST if a head is still cut off.
+
+**Claude's, unasked:** that a card is head and shoulders (the other answer, the whole figure
+small, is one command away); 1.3 for the page; the command and its words; no settings row
+(the main thread's test holds the Arena to one row).
+
+**Not known, all unseen in game:** what the game's portrait at 0.6 shows of a creature that is
+no biped (a wolf, a spider, a slime): the game uses it for every quest giver, so it should be
+its head; that 1.3 clears the head of a tall or horned creature; whether a camera distance set
+before a late creature arrives is kept.
+
+**Tests.** Section 23 of `dist/tests/arena_deck.py` (537 checks in all; the stand-in's
+pictures keep the zoom, the distance and the ORDER of what they were told). 41 bugs put back
+(`mutlook_list.py`), each caught (11 by a crash).
 
 ## A card found, played on the screen (0.1.973; `AR.POMP`, `AR.FAN`, `AR.FanPlan`, `AR.FanCut`, `AR.FanPose`, `AR.FanBeatAt`, `AR.FanFlash`, `AR.FanRing`, `AR.FanRays`, `AR.FanSpark`, `AR.FanOn`, `AR.FanStep`, `AR.FanNext`, `AR.Fanfare(card, lucky, sample)`, `AR.fanQueue`, `AR.FanFrame` = `MeniscusArenaFind`, `makeCard(i, host)`, `c.free`, `AR.db.fanfare`; tag `stage/before-find-fanfare`)
 

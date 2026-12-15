@@ -118,7 +118,11 @@ function M:SetTexCoord(...) self.coord = { ... } end
 function M:SetRotation(r) self.rot = r end
 function M:SetBlendMode(m) self.blend = m end
 function M:SetVertexColor(r, g, b, a) self.vcolor = { r, g, b, a } end
-function M:SetCreature(id) self.asked = (self.asked or 0) + 1; self.creature = id end
+-- (SEQ: the order things were asked of a picture in)
+SEQ = 0
+function M:SetCreature(id) self.asked = (self.asked or 0) + 1; self.creature = id; SEQ = SEQ + 1; self.askedAt = SEQ end
+function M:SetPortraitZoom(z) if ZOOM_BROKEN then error("no zoom") end; self.zoom = z; SEQ = SEQ + 1; self.zoomAt = SEQ end
+function M:SetCamDistanceScale(k) self.back = k; SEQ = SEQ + 1; self.backAt = SEQ end
 function CreateFrame(kind, name, parent) return widget(kind, name, parent) end
 UIParent = widget("Frame")
 UIParent.w = 2400
@@ -1769,7 +1773,7 @@ check('18S a card of the party has its grip in the accent, its row ringed and li
       and ve('hogTile.edge.inset') == 0 and ve('hogTile.fill.inset') == 1, (ve('onE'), ve('onF'), ve('offF'), ve('overF')))
 arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of packs, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
-      'list you can sort and scroll' in arena_card and 'A card found is thrown up in the middle of your screen, drifts to the top left and sits there a few seconds, with more light the better its tier' in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and 'takes that card\'s place' in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
+      'list you can sort and scroll' in arena_card and 'A card found is thrown up in the middle of your screen, drifts to the top left and sits there a few seconds, with more light the better its tier' in arena_card and "A card's picture is the creature's head and shoulders, its page shows the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and 'takes that card\'s place' in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and 'up to five. The party stands in two rows' in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
       and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and 'changes Bosses to Packs: three or four plain creatures of one kind' in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
@@ -2262,6 +2266,44 @@ check('22u a show that can\'t be made costs the show and never the card: the fin
 wo = fresh(SCREEN.replace('UIParent.w = 1920; function UIParent:GetHeight() return 1080 end;', 'UIParent.w = nil; function UIParent:GetWidth() return nil end;'), three=False)
 wo.execute('a = AR.Bank(); c = AR.Add(a, { id = 12, q = 3 }); AR.Tell(c); F = MeniscusArenaFind; for i = 1, 400 do if F.phase == "sit" then break end; F.scripts.OnUpdate(F, 0.02) end; sx = F.card.point[4] * F.card.scale - AR.Layout.cardW * F.card.scale / 2; sy = F.card.point[5] * F.card.scale + AR.Layout.cardH * F.card.scale / 2')
 check('22v where the screen\'s size can\'t be read it is taken as 1366 by 768', wo.eval('F.phase') == 'sit' and abs(wo.eval('sx') - (-683 + 40)) < 0.5 and abs(wo.eval('sy') - (384 - 40)) < 0.5, (wo.eval('sx'), wo.eval('sy')))
+
+# 23. The picture's framing (0.1.976). The player, with pictures of a found card and of a card's page, each with the head
+# cut off by the picture's top edge: "what can we do about this portrait problem?" A card's small picture is the game's own
+# portrait (head and shoulders), a page's big one the whole figure with the camera further back.
+wl = fresh(SCREEN, three=False)
+le, lx = wl.eval, wl.execute
+lx('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; a = AR.Bank()')
+check('23a the two ways: head and shoulders is the game\'s own portrait at six tenths with the camera where it is; the whole figure is no portrait with the camera 1.3 times as far; a card is head and shoulders, a page the whole figure',
+      le('AR.LOOKS.bust.zoom') == 0.6 and le('AR.LOOKS.bust.back') == 1 and le('AR.LOOKS.whole.zoom') == 0 and le('AR.LOOKS.whole.back') == 1.3 and le('AR.LookOf("card")') == 'bust' and le('AR.LookOf("page")') == 'whole' and le('AR.LookOf("elsewhere")') == 'whole' and le('AR.LookOf(nil)') == 'whole')
+lx('m1 = C[1].model; allC = true; for i = 1, #C do local m = C[i].model; if not (m and m.where == "card" and m.zoom == 0.6 and m.back == 1) then allC = false end end')
+check('23b every card of the board, the boss\'s and a pack\'s too, is framed head and shoulders from its making; one that shows a creature was told so again AFTER the creature was asked for',
+      le('allC') and le('#C') == 10 and le('C[1].f ~= nil') and le('m1.creature == C[1].f.id') and le('m1.zoomAt > m1.askedAt') and le('m1.backAt > m1.askedAt') and le('m1.look') == 'bust' and le('C[6].model.zoomAt > C[6].model.askedAt'),
+      (le('allC'), le('m1.zoom'), le('m1.askedAt'), le('m1.zoomAt')))
+lx('b = TL[1]; b.scripts.OnClick(b, "LeftButton"); pm = win.page.model')
+check('23c a card\'s page shows the whole figure, the camera further back, told so after the creature was asked for; the cards stay as they were',
+      le('win.page.shown') and le('pm.where') == 'page' and le('pm.zoom') == 0 and le('pm.back') == 1.3 and le('pm.creature ~= nil') and le('pm.zoomAt > pm.askedAt') and le('pm.backAt > pm.askedAt') and le('pm.look') == 'whole' and le('m1.zoom') == 0.6, (le('pm.zoom'), le('pm.back')))
+lx('z0 = m1.zoomAt; AR:Toggle(C[1].f.card); AR:Refresh(); z1 = m1.zoomAt; a1 = m1.askedAt')
+check('23d another card coming to stand in the same frame is framed anew after its own asking', le('m1.askedAt > z0') and le('m1.zoomAt > m1.askedAt') and le('m1.zoom') == 0.6, (le('z0'), le('a1'), le('z1')))
+lx('found = AR.Add(a, { id = 12, q = 3 }); AR.Tell(found); F = MeniscusArenaFind; fm = F.card.model')
+lx('m9 = C[2].model; m9.zoom = nil; m9.back = nil; m9.scripts.OnModelLoaded(m9); z9 = m9.zoom; b9 = m9.back; pm.zoom = nil; pm.back = nil; pm.scripts.OnModelLoaded(pm); zp = pm.zoom; bp = pm.back')
+check('23d2 a creature that arrives late is framed once more as it arrives, a card as a card and a page as a page', le('z9') == 0.6 and le('b9') == 1 and le('zp') == 0 and le('bp') == 1.3, (le('z9'), le('zp')))
+check('23e the card a find is shown with is framed like a card: head and shoulders', le('F.shown') and le('fm.where') == 'card' and le('fm.zoom') == 0.6 and le('fm.back') == 1 and le('fm.zoomAt > fm.askedAt'))
+lx('PRINTS = {}; ns.commands.arena("portrait whole"); saidW = PRINTS[#PRINTS]; allW = true; for i = 1, #C do local m = C[i].model; if not (m.zoom == 0 and m.back == 1.3) then allW = false end end; fanW = fm.zoom; pageW = pm.zoom; dbW = AR.db.portrait')
+lx('ns.commands.arena("portrait"); saidB = PRINTS[#PRINTS]; allB = true; for i = 1, #C do local m = C[i].model; if not (m.zoom == 0.6 and m.back == 1) then allB = false end end; fanB = fm.zoom; dbB = AR.db.portrait; ns.commands.arena("portrait"); dbF = AR.db.portrait; ns.commands.arena("portrait bust"); dbB2 = AR.db.portrait')
+lx('n0 = #PRINTS; ns.commands.arena("portrait sideways"); saidBad = PRINTS[#PRINTS]; dbBad = AR.db.portrait; opened = MeniscusArena.shown')
+check('23f "/men arena portrait whole" frames every card on the board and in the show as the whole figure at once, and says so; the word alone flips it back and forth; "bust" names it; a page stays the whole figure throughout; a word that is no way says the two ways and changes nothing',
+      le('saidW') == "A card's picture: the whole figure." and le('allW') and le('fanW') == 0 and le('pageW') == 0 and le('dbW') == 'whole' and le('saidB') == "A card's picture: head and shoulders." and le('allB') and le('fanB') == 0.6 and le('dbB') == 'bust' and le('dbF') == 'whole' and le('dbB2') == 'bust'
+      and le('saidBad') == "A card's picture can be: bust (head and shoulders) or whole (the whole figure)." and le('dbBad') == 'bust' and le('pm.zoom') == 0 and le('AR.LookOf("page")') == 'whole', (le('saidW'), le('allW'), le('saidB'), le('allB'), le('saidBad')))
+lx('AR.db.portrait = "whole"; nw = AR.Add(a, { id = 13 }); AR:Toggle(nw); AR:Refresh(); seatedZoom = nil; for i = 1, 5 do if C[i].f and C[i].f.card == nw then seatedZoom = C[i].model.zoom .. "/" .. C[i].model.back end end; AR.db.portrait = "nonsense"; lookN = AR.LookOf("card"); AR.db.portrait = nil')
+check('23g the way chosen is kept and is how a card seated later is framed; a word on file that is no way is head and shoulders', le('seatedZoom') == '0/1.3' and le('lookN') == 'bust', (le('seatedZoom'), le('lookN')))
+lx('bare = { where = "card" }; r1 = AR.Framing(bare); half = { where = "card", SetPortraitZoom = function(self, z) self.zoom = z end }; r2 = AR.Framing(half); r3 = AR.Framing(nil); r4 = AR.Framing("x"); notes = MinimalUIDB.arenalook')
+lx('ZOOM_BROKEN = true; okAsk, errAsk = pcall(function() AR:Toggle(nw); AR:Toggle(nw); AR:Refresh() end); rB = AR.Framing(m1); lookB = m1.look; ZOOM_BROKEN = false; rOK = AR.Framing(m1)')
+check('23h a picture that has no such call, or a game that will not take it, costs the framing and nothing else: nothing raises, the board is still drawn, and what happened is counted',
+      le('r1') is False and le('r2') is False and le('half.zoom') is None and le('r3') is False and le('r4') is False and le('notes["not framed: a picture has no such call here"]') == 2 and le('okAsk') and le('rB') is False and le('lookB') is None and le('notes["not framed: the game would not take it"] >= 1') and le('rOK') is True and le('m1.look') == 'bust'
+      and le('notes["framed: card as bust"] > 0') and le('notes["framed: page as whole"] > 0') and le('notes["framed: card as whole"] > 0'), (le('r1'), le('r2'), le('okAsk'), le('errAsk'), le('rB')))
+wq = fresh(SCREEN, three=False)
+wq.execute('PRINTS = {}; ns.commands.arena("portrait whole"); said = PRINTS[#PRINTS]; up = MeniscusArena and MeniscusArena.shown or false; kept = AR.db.portrait')
+check('23i the command given with the window never opened says its word, keeps the way and opens nothing', wq.eval('said') == "A card's picture: the whole figure." and wq.eval('up') is False and wq.eval('kept') == 'whole', (wq.eval('said'), wq.eval('up')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

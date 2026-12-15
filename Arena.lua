@@ -2622,6 +2622,59 @@ end
 
 -- The creature's picture: asked for when the card is shown, and twice more
 -- if nothing has come (the bestiary's page needed the same: 0.1.886).
+-- THE PICTURE'S FRAMING (0.1.976). The player, with two pictures (a found
+-- card's dwarf and a page's priestess, each with the head cut off by the
+-- picture's top edge): "what can we do about this portrait problem?"
+-- Until now nothing here told a picture's camera anything. MEASURED on the
+-- two pictures: the priestess stood about 403 high in a box 382 high, her
+-- middle 18 over the box's; the dwarf about 275 in 257, 11 over. So in a
+-- box wider than it is high the game's own framing makes a standing figure
+-- about 1.06 times the box and sets it 4 to 5 hundredths high: the head
+-- goes. READ in the game's source: its own small pictures of someone
+-- (the quest window's, the guild news', the tutorial's) all ask for
+-- SetPortraitZoom(0.6), head and shoulders; and this addon's unit frames
+-- set SetPortraitZoom and SetCamDistanceScale after every SetUnit, which
+-- is seen to work here. So a picture is framed one of two ways:
+--   bust   the game's portrait at 0.6 (a CARD's small picture)
+--   whole  the whole figure, the camera 1.3 times as far (a PAGE's big
+--          picture): by the measure above the figure is then 0.81 of the
+--          box with its head 6 hundredths of the box under the top edge
+-- Set as the frame is made and again after every asking for a creature.
+-- Which way a card is framed is Claude's pick; /men arena portrait flips
+-- it for a look (AR.db.portrait). `MinimalUIDB.arenalook` counts what was
+-- done and what could not be.
+AR.LOOKS = { bust = { zoom = 0.6, back = 1 }, whole = { zoom = 0, back = 1.3 } }
+AR.LOOK_AT = { card = "bust", page = "whole" }
+local function lookNote(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.arenalook
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.arenalook = t
+    end
+    t[what] = (plain(t[what]) and t[what] or 0) + 1
+end
+-- Which way a picture is framed: by where it is, a card's as chosen.
+function AR.LookOf(where)
+    if where == "card" and AR.db and AR.LOOKS[AR.db.portrait or ""] then return AR.db.portrait end
+    return AR.LOOK_AT[where] or "whole"
+end
+-- The picture `m` (a model's frame, `m.where` = "card" or "page") told how
+-- to frame what it shows. True when both calls were there and were taken.
+function AR.Framing(m)
+    if type(m) ~= "table" then return false end
+    local key = AR.LookOf(m.where)
+    local look = AR.LOOKS[key]
+    if type(m.SetPortraitZoom) ~= "function" or type(m.SetCamDistanceScale) ~= "function" then
+        lookNote("not framed: a picture has no such call here")
+        return false
+    end
+    local ok = pcall(m.SetPortraitZoom, m, look.zoom)
+    ok = pcall(m.SetCamDistanceScale, m, look.back) and ok
+    m.look = ok and key or nil
+    lookNote(ok and ("framed: " .. tostring(m.where) .. " as " .. key) or "not framed: the game would not take it")
+    return ok
+end
 local function askModel(m, id, try)
     local B = ns.Bestiary
     local r = B and B.view and B.view(id)
@@ -2633,6 +2686,9 @@ local function askModel(m, id, try)
     if look and m.SetDisplayInfo then ok = pcall(m.SetDisplayInfo, m, look)
     elseif m.SetCreature then ok = pcall(m.SetCreature, m, id) end
     if ok and m.SetFacing then pcall(m.SetFacing, m, 0.45) end
+    -- (after the asking, as the unit frames do: a frame cleared and asked
+    -- anew is not trusted to have kept its framing)
+    AR.Framing(m)
     if (try or 1) < 3 and C_Timer and C_Timer.After then
         C_Timer.After((try or 1) == 1 and 0.4 or 1.2, function()
             if m.wants ~= id or not m:IsVisible() then return end
@@ -2694,6 +2750,12 @@ local function makeCard(i, host)
     if okM and m then
         m:SetAllPoints(clip)
         m:SetScript("OnAnimFinished", function(self) if not self.down then pcall(self.SetAnimation, self, 0) end end)
+        m.where = "card"
+        AR.Framing(m)
+        -- (and once more when what was asked for has arrived: whether a
+        -- creature that comes late keeps the framing given before it is
+        -- not known)
+        pcall(m.SetScript, m, "OnModelLoaded", AR.Framing)
         c.model = m
     end
     -- health, under the picture
@@ -3182,6 +3244,16 @@ function AR.FanNext()
     end
     if fan then fan:Hide() end
     return false
+end
+-- Every card's picture on the board and in the show framed anew (the way
+-- was changed). Returns how many.
+function AR.Reframe()
+    local n = 0
+    for _, c in ipairs(cards) do
+        if c.model and AR.Framing(c.model) then n = n + 1 end
+    end
+    if fan and fan.card and fan.card.model and AR.Framing(fan.card.model) then n = n + 1 end
+    return n
 end
 -- A card found: shown now, or after the ones that wait. `sample`: only
 -- looked at (the command), so it is shown though the switch is off.
@@ -4406,6 +4478,9 @@ local function build()
         if okM and m then
             m:SetAllPoints(clip)
             m:SetScript("OnAnimFinished", function(self) pcall(self.SetAnimation, self, 0) end)
+            m.where = "page"
+            AR.Framing(m)
+            pcall(m.SetScript, m, "OnModelLoaded", AR.Framing)
             p.model = m
         end
         p.art = art
@@ -4643,6 +4718,17 @@ local function command(rest)
         ns:Print("Arena sounds: " .. (AR.db.sounds and "on." or "off."))
         if AR.db.sounds then AR.Sound("start") end
         return
+    end
+    -- (a card's picture as head and shoulders or as the whole figure: for
+    -- a look at both; a page's picture is always the whole figure)
+    local way = type(rest) == "string" and rest:match("^portrait%s*(.-)%s*$")
+    if way then
+        if not AR.db then return ns:Print("The arena is switched off.") end
+        if way == "" then way = AR.LookOf("card") == "bust" and "whole" or "bust" end
+        if not AR.LOOKS[way] then return ns:Print("A card's picture can be: bust (head and shoulders) or whole (the whole figure).") end
+        AR.db.portrait = way
+        pcall(AR.Reframe)
+        return ns:Print("A card's picture: " .. (way == "bust" and "head and shoulders." or "the whole figure."))
     end
     if rest == "fanfare" then
         if not AR.db then return ns:Print("The arena is switched off.") end
