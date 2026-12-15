@@ -47,8 +47,10 @@ shelf ...") and is not repeated here. Newest decisions first.
   slotting. also we're going to need a shitload more abilities, i want to be able to create
   a really unique card character from like 100 abilities". Built: the small card, the tray
   under the deck's list, a card's page showing all its abilities as small cards (no words),
-  dragging between tray, page slots, board cards and list rows. UNSEEN IN GAME. The hundred
-  abilities: see "A hundred abilities" (the next build).
+  dragging between tray, page slots, board cards and list rows. UNSEEN IN GAME.
+- A HUNDRED ABILITIES (0.1.1003): the eight of before and ninety-two new ones that are
+  DATA, in ten schools, with fourteen statuses; a creature leans to its schools when it
+  drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - ABILITY SLOTS (0.1.1000; the player: "Yes, build it"). An ability found is a thing of
   its own, kept in the bank or in a slot of a card: any card takes any of the eight. Slots
   by tier 1/1/2/2/3, one more for an elite's, a rare's or a world boss's card. Set on the
@@ -184,11 +186,83 @@ one, and a drop from the tray onto the tray, got checks; nine by a crash of the 
 
 **Unseen in game:** all of it.
 
-## A hundred abilities (the player's wish of 2026-12-15; the next build)
+## A hundred abilities (0.1.1003; tag `stage/before-ability-engine`)
 
-"also we're going to need a shitload more abilities, i want to be able to create a really
-unique card character from like 100 abilities". And earlier: "from all classes and mobs".
-Names and effects are to be OURS (not another game's lists).
+The player on 0.1.1000: "also we're going to need a shitload more abilities, i want to be
+able to create a really unique card character from like 100 abilities". And earlier: "i
+want to mix abilities a lot, from all classes and mobs, and end up with random drops so
+that i can really build unique cards."
+
+**As built**
+
+- THE EIGHT OF BEFORE (Mend, Guard, Stun, Bolt, Venom, Plague, Hex, Bane) are untouched:
+  the fight's own code, to the number (check 26p: four whole fights written down on the
+  code of before, step by step, come out the same).
+- NINETY-TWO MORE ARE DATA (`AR.ARTS`: { id, name, school, emblem, cooldown, what it
+  does }; `ab.art`), done by one piece of the fight (`perform` in `AR.Battle`; `artUsable`,
+  `helps`, `whom`, `inReach`, `fresh`, `worth`, `put`, `wear`). What a line of data can
+  say: who it is for (an enemy, every enemy in reach, an ally, the party, the card
+  itself); a blow, how hard, how many; a spell (Intellect, can't miss, any row); reach
+  (the back row); can't miss; harder on an enemy under or over a share of its health,
+  for each affliction on it, or the less health the card has; a drain; a price in the
+  card's own health; ending what lingers on the enemy and dealing it at once; a stun;
+  statuses on the target and on the card itself; a healing; a cleansing; cooldowns made
+  shorter; a guard.
+- FOURTEEN STATUSES (`AR.FX`). Afflictions: Poison (the fight's old one), Burn, Bleed,
+  Rot (hurts by the round, one of each kind at a time), Weak and Blind (the old two),
+  Mark (takes more), Seal (no spells, no tricks). Boons: Ward (takes less), Might (hits
+  harder), Blur (missed more), Thorns (a share of each blow back), Shield (takes blows
+  first), Regen (heals by the turn). An enemy's wear off by the round, a card's by its
+  own turn; what a card puts on itself lasts as said.
+- TEN SCHOOLS (`AR.SCHOOL`: Fang, Venom, Iron, Ember, Frost, Storm, Grave, Grace, Wild,
+  Hex; 8 to 13 abilities each): the colour of the small card's edge and emblem, and WHAT
+  DROPS WHAT (`AR.LEANS`, `AR.LEAN_KEYS`, `AR.SchoolsOf`, `AR.AbilPool`, `AR.ABIL_LEAN`
+  0.6): six in ten of a creature's abilities are of the schools of its kind (a beast:
+  Fang, Venom, Wild; undead: Grave, Hex; a caster adds Storm, Frost, Ember; a healer
+  Grace ...), the rest any of the hundred.
+- THE WORDS ARE MADE FROM THE DATA (`AR.ArtText`, `AR.FxSays`): the tooltip and the
+  rule's short line can't say what the fight does not do. The rule a new ability starts
+  with: a healing "Party: under half" (its own: "Self: under half"), a finisher "Enemy:
+  under half", else "Always".
+- TARGETS: the rule's found one, as since 0.1.999. With none found: a spell the weakest
+  enemy anywhere (as a Bolt), a blow that reaches the back row the weakest IN FRONT (it
+  goes behind only when its rule finds one there); an ally ability whoever is worst off
+  of those it is of use to ("whoever hits hardest" for Boon and Quicken); with nobody it
+  is of use to, the card strikes. An affliction with no blow to it is not thrown at one
+  who carries it already.
+- LEVELS: an ability's level makes its blow, its healing, its hurt by the round and its
+  boons worth more (a ward never over four fifths, a blur never over 60 in 100), never
+  what it costs the card.
+- ON THE TABLE (`AR.Step`, `AR.Words`): new steps "use" (the ability's name over the
+  card), "fx" (the status's word over the one it lands on), "regen", "cleanse", "pay"; a
+  blow says its ability in the line ("Maul: Wolf hits Boar for 12."); a blow a shield
+  took whole reads "absorbed".
+
+**Claude's picks, all of them:** every name, number, school and status; that the old
+eight stay code; the drop leaning and its 0.6; the default targets; that enemies do not
+use the new abilities (they keep their six tricks).
+
+**The numbers were measured once, not played** (400 fights each, three plain cards, one
+of them given the ability with the rule it starts with; against a boss the party beats
+35 in 100 and against a pack of three it beats 37 in 100). The old eight gave 0.47 to
+0.87 against the boss; after one round of tuning the new ones give 0.14 (Mute, against a
+boss with nothing to seal) to 0.93 (Glare), most between 0.35 and 0.87. Combination
+pieces (Fester, Flashover, Reap, Exploit, Quicken, Rally, Calm) do nothing alone, as
+meant. The script is not kept in the repository.
+
+**Not built:** enemies using the new abilities; a rising of the fallen; moving between
+rows; rarity; a filter or sorting for the tray; marks on a card for the statuses it
+carries (they are words floating by and lines in the log only).
+
+**The tests.** Section 26 (26a to 26r): the list; the words of twenty-six abilities to
+the letter; then every thing the data can say, run with dice that always say the same
+beside a card whose attack makes the fight's pace 1, so that each number can be worked
+out; every one of the hundred used in real fights with no fault and words for every
+step; the old eight to the number; the table; the drops. 628 checks.
+72 bugs put back one at a time, each caught (70 of 71 at first: "the one the rule found is
+passed over" got a check; one by a crash of the test), and the guide's sentence.
+
+**Unseen in game:** all of it.
 
 ## Ability slots (0.1.1000; tag `stage/before-ability-slots`)
 
