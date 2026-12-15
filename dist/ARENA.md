@@ -23,6 +23,12 @@ shelf ...") and is not repeated here. Newest decisions first.
   is no way out) until the fight is fought: nobody joins or leaves, rows and rules are
   free. The same pill then says Fight. The one-second beat of 0.1.992 is gone.
   UNSEEN IN GAME.
+- FLEE (0.1.995; the player on 0.1.994: "give me an unlock button while we test, so that i
+  don't get locked into higher-tier battles, or let's do a "flee" button that has a change
+  to reduce the vigorpips"). A dark pill where Clear board stood, while a foe is revealed:
+  the meeting is let go, and one time in two (`AR.FLEE`) every card of the party pays a
+  pip. Locked in, nothing is spent ON a card of the party either ("block that too").
+  UNSEEN IN GAME.
 - THE FOE IS NOT KNOWN UNTIL REVEALED (0.1.992; "i'd rather have the random reveal"): until
   then a card face down stands on the enemy's side. Move on, the zone's words, the words
   under the enemy's cards, the suit arrows and the rules' hint are GONE.
@@ -97,6 +103,45 @@ shelf ...") and is not repeated here. Newest decisions first.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
+## Flee; no spending on a locked party (0.1.995; tag `stage/before-flee`)
+
+The player on 0.1.994, asked whether a deck card spent on a card of the party should be
+shut too while locked in: "block that too. give me an unlock button while we test, so that
+i don't get locked into higher-tier battles, or let's do a "flee" button that has a change
+to reduce the vigorpips".
+
+**As built**
+
+- `AR.Pay` refuses where the card spent ON is of a locked party (it already refused where
+  the card spent was). `AR.SpendChoices` lists no card of the party while locked, and
+  the spend menu with nothing to offer says "Locked in."
+- `AR.Escape(a, rng)`: the meeting let go (`a.meet = nil`); ONE throw; under `AR.FLEE`
+  (1/2) every card of the party pays one pip (`AR.Tire`). Returns the pips paid, 0 for
+  clean away, nil where nobody is locked in. A card on its last pip leaves the board, as
+  after a fight (`AR.Party`).
+- `AR:Flee` (the window): the board drawn again, "Fled." and the sound of a card taken
+  out, or "Fled. Vigor lost." in red and the sound of a refusal. No fight is counted.
+- `win.flee`: a dark pill at Clear board's place in the foot, shown while a foe is
+  revealed (Clear board is put away then). The explorer's words stand left of whichever
+  of the two is up (`win.footLeft`, which took `win.clearUp`'s place).
+
+**Claude's picks**
+
+- Flee, not a test-only unlock: of the two the player offered, the one that stays.
+  It is also the way out while testing; a caught flee costs what a fight costs a card
+  that stood through it, never more.
+- One throw for the whole party, one time in two, one pip each. ("a chance to reduce the
+  vigor pips" names no number and does not say whose.)
+- The two lines' words, the red, the sounds, the pill's place.
+- Placing stat points stays possible while locked. Not asked about.
+
+**The tests.** 24u, 24v (578 checks). 27 bugs put back one at a time
+(`mutflee_list.py` in the scratchpad): 26 caught, 2 of them by a crash. The other (the
+spend menu's old long words while locked) was tried on a card with a twin, whose menu
+still opens for luck: the check now takes a card with none, and that bug is caught.
+
+**Unseen in game:** all of it.
+
 ## Reveal locks the party in; Fight starts the battle (0.1.994; tag `stage/before-lock-in`)
 
 The player on 0.1.992, where one press of Fight threw the dice and fought: ""reveal" need to
@@ -131,11 +176,12 @@ plainly; that was done in the reply, nothing built for it.
 - The lock survives the window closing and a reload. Without that, closing the window
   would be a free second throw.
 - No way to back out of a revealed foe. Not asked for; a retreat with a cost is an idea,
-  not built.
+  not built. (Built the build after: Flee, above.)
 - "Locked in." as the two words of a refusal. Nothing else on the board says it.
 - The beat before the first blow (0.1.992, Claude's) is gone: the foe is seen before Fight.
 - Spending a deck card on a card of the party, and placing stat points, stay possible
-  while locked. Arguably more than "tactics"; say so if it should be shut too.
+  while locked. Arguably more than "tactics"; say so if it should be shut too. (The
+  spending was shut the build after: "block that too".)
 
 **The tests.** Section 24: 24p0 to 24t (576 checks). The older journeys still peek at the
 foe with nobody locked in, and their Fight reveals first, unheard (`PEEKING`, the wrappers

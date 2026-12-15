@@ -1421,11 +1421,35 @@ end
 -- of the deck dropped on the board (AR.DropKind), Clear board, and a card
 -- of the party spent or offered up are refused, "locked". Rules, and a
 -- card of the party moved to another place or row, are tactics: free.
+-- (0.1.995, "block that too": nor is a card of the deck spent ON a card
+-- of the party.)
 function AR.Locked(a) return type(a) == "table" and type(a.meet) == "table" end
 local function held(a, u)
     if not AR.Locked(a) then return false end
     for _, v in ipairs(a.party) do if v == u then return true end end
     return false
+end
+-- FLEE (0.1.995). The player: "give me an unlock button while we test, so
+-- that i don't get locked into higher-tier battles, or let's do a "flee"
+-- button that has a change to reduce the vigorpips". The way out of a foe
+-- revealed: the meeting is let go, and AR.FLEE of the time (Claude's
+-- number, and Claude's reading: ONE throw for the whole party) every card
+-- of the party pays a pip, what a fight it stood through costs. Returns
+-- the pips paid (0: clean away), or nil where nobody is locked in.
+AR.FLEE = 1 / 2
+function AR.Escape(a, rng)
+    if not AR.Locked(a) then return nil end
+    a.meet = nil
+    if rng() >= AR.FLEE then return 0 end
+    local n = 0
+    for _, u in ipairs(a.party) do
+        local card = AR.Find(a, u)
+        if card then
+            AR.Tire(card)
+            n = n + 1
+        end
+    end
+    return n
 end
 -- A card into the party (in the row AR.Home gives it) or out of it: "in",
 -- "out", or nil and why ("full", "spent", "locked"); nil alone for no such
@@ -1729,7 +1753,7 @@ end
 function AR.Pay(a, fromU, intoU, stat, k)
     local from, into = AR.Find(a, fromU), AR.Find(a, intoU)
     if not (from and into) or from == into or from.z or not AR.STAT[stat or ""] then return nil end
-    if held(a, fromU) then return nil end
+    if held(a, fromU) or held(a, intoU) then return nil end
     local ff = AR.OfCard(from, k)
     local gives = false
     for _, s in ipairs(AR.Gives(ff)) do gives = gives or s == stat end
@@ -2906,7 +2930,8 @@ function AR.SpendChoices(a, card, only, k)
     if type(card) ~= "table" or card.z then return out end
     local f = AR.OfCard(card, k)
     local n = AR.Worth(card)
-    for _, u in ipairs(f and a.party or {}) do
+    -- (locked in, nothing is spent on a card of the party: AR.Pay)
+    for _, u in ipairs((f and not AR.Locked(a)) and a.party or {}) do
         local o = AR.Find(a, u)
         local of = o and o ~= card and (not only or only == u) and AR.OfCard(o, k) or nil
         if of then
@@ -3973,13 +3998,17 @@ function AR:Refresh()
         or (a.won .. " of " .. a.fights .. (a.fights == 1 and " fight won" or " fights won") .. (beaten > 0 and (" · " .. beaten .. (beaten == 1 and " boss beaten" or " bosses beaten")) or "")))
     -- the footer
     -- (the explorer's words stand left of the Clear pill while that is there)
+    -- (locked in, Flee stands where Clear board stood)
     local locked = AR.Locked(a)
     local canClear = ready and #(S.party or {}) > 0 and not locked
-    if win.clearUp ~= canClear then
-        win.clearUp = canClear
+    local canFlee = ready and locked
+    local left = canClear and win.clear or canFlee and win.flee or win.go
+    if win.footLeft ~= left then
+        win.footLeft = left
         win.clear:SetShown(canClear)
+        win.flee:SetShown(canFlee)
         win.feats:ClearAllPoints()
-        win.feats:SetPoint("RIGHT", canClear and win.clear or win.go, "LEFT", -16, 0)
+        win.feats:SetPoint("RIGHT", left, "LEFT", -16, 0)
     end
     win.lands:SetShown(ready and S.land ~= nil and not locked)
     if win.lands.Refresh then win.lands:Refresh() end
@@ -4005,6 +4034,20 @@ function AR:Clear()
     AR.Sound("unseat")
     win.line:SetText("The board is cleared: " .. n .. (n == 1 and " card is" or " cards are") .. " back in your deck.")
     win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+    return true
+end
+-- "Flee", the pill left of Fight while a foe is revealed (AR.Escape). True
+-- when the party got away.
+function AR:Flee(rng)
+    local a = AR.Bank()
+    if not a or not win then return false end
+    local n = AR.Escape(a, rng or AR.Rng(AR.Seed()))
+    if not n then return false end
+    self:Refresh()
+    AR.Sound(n > 0 and "no" or "unseat")
+    win.line:SetText(n > 0 and "Fled. Vigor lost." or "Fled.")
+    local c = n > 0 and RED or T.textDim
+    win.line:SetTextColor(c[1], c[2], c[3])
     return true
 end
 -- A card right-clicked (in the deck, or on the table): into the party or
@@ -4384,7 +4427,7 @@ function AR:SpendMenu(card, owner)
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
     local opts = AR.SpendChoices(a, card, nil, AR.scale or 1)
     if #opts == 0 or type(ns.OpenMenu) ~= "function" then
-        win.line:SetText(card.z and "An earned card can't be given up. Other cards can be spent on it."
+        win.line:SetText(AR.Locked(a) and "Locked in." or card.z and "An earned card can't be given up. Other cards can be spent on it."
             or "A card is spent on a card of your party. Put the one you want to grow in the party first, then spend this one from its page.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("no")
@@ -5133,6 +5176,9 @@ local function build()
     win.clear = ns.Pill(foot, "Clear board", function() AR:Clear() end, { h = 24, pad = 14 })
     win.clear:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
     win.clear:Hide()
+    win.flee = ns.Pill(foot, "Flee", function() AR:Flee() end, { h = 24, pad = 14 })
+    win.flee:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
+    win.flee:Hide()
     -- (the explorer's cards in a few words, left of the pills; pointed at,
     -- it lists the zones)
     win.feats = text(foot, 9, true, GOLD)
