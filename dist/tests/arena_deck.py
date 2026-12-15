@@ -750,12 +750,12 @@ check('L14 how many are seated is said in the party heading', ev('PS.note.text')
 ex('DK = win.deck; function RX(t) return X(DK) + t.point[4] end function RY(t) return Y(DK) - t.point[5] end')
 ex('xs, ys = {}, {}; nx, ny, tin = 0, 0, true; for i = 1, #TL do local x, y = RX(TL[i]), RY(TL[i]); if not xs[x] then xs[x] = true; nx = nx + 1 end; if not ys[y] then ys[y] = true; ny = ny + 1 end; '
    'if TL[i].parent ~= DK or x < X(DS) + 8 or x + TL[i].w + 8 > X(DS) + DS.w - 8 or y < Y(DS) + 24 or y + TL[i].h + 8 > Y(DS) + DS.h then tin = false end end')
-check('L15 the deck has a side of its own, the leftmost: headed, as high as the party\'s and level with it, clear of it; the party is the middle side',
-      ev('DS ~= nil and DS ~= PS and DS ~= BS') and ev('DS.shown') and ev('win.deckLabel == DS.label') and 'YOUR DECK' in ev('DS.label.text') and ev('near(Y(DS), Y(PS))') and ev('near(DS.h, PS.h)') and ev('X(DS) + DS.w + 8 <= X(PS)')
+check('L15 the deck has a side of its own, the leftmost: headed, level with the party\'s at its top and, with the tray\'s panel under it, as high; clear of it; the party is the middle side',
+      ev('DS ~= nil and DS ~= PS and DS ~= BS') and ev('DS.shown') and ev('win.deckLabel == DS.label') and 'YOUR DECK' in ev('DS.label.text') and ev('near(Y(DS), Y(PS))') and ev('near(DS.h, LY.deckH)') and ev('near(Y(win.traySide) + win.traySide.h, Y(PS) + PS.h)') and ev('DS.h < PS.h') and ev('X(DS) + DS.w + 8 <= X(PS)')
       and ev('X(DS) < X(PS) and X(PS) < X(BS)') and ev('near(DS.w, LY.deckPW)') and ev('near(X(DS), LY.deckX)') and ev('Y(DS) + DS.h + 4 <= Y(win.line)'), (ev('X(DS)'), ev('DS.w'), ev('X(PS)')))
-check('L15b the list fills that side down to the tray of abilities: a row under a row with nothing between two but the gap, inside the frame with room for the thumb, as many rows as the height over the tray holds',
+check('L15b the list fills that side: a row under a row with nothing between two but the gap, inside the frame with room for the thumb, as many rows as the deck\'s panel holds; the tray of abilities stands under it in its own panel',
       ev('nx') == 1 and ev('ny') == ev('LY.listRows') and ev('tin') and all(ev('near(RY(TL[%d]) - RY(TL[%d]), LY.rowH + LY.rowGap)' % (n + 1, n)) for n in range(1, ev('LY.listRows'))) and ev('TL[1].h == LY.rowH') and ev('DK.h == LY.listH')
-      and ev('LY.listH == LY.listRows * (LY.rowH + LY.rowGap) - LY.rowGap') and ev('Y(DK) + DK.h + LY.trayGap <= Y(win.tray)') and ev('Y(DK) + DK.h + LY.rowH + LY.rowGap + LY.trayGap > Y(win.tray)') and ev('near(Y(win.tray) + win.tray.h + 12, Y(DS) + DS.h)') and ev('win.tray.h == LY.trayH') and ev('near(X(win.tray), X(DK))') and ev('TL[1].w + 8 <= DK.w') and ev('DK.w == LY.deckW')
+      and ev('LY.listH == LY.listRows * (LY.rowH + LY.rowGap) - LY.rowGap') and ev('Y(DK) + DK.h + 12 <= Y(DS) + DS.h + 1') and ev('Y(DK) + DK.h + LY.rowH + LY.rowGap + 12 > Y(DS) + DS.h') and ev('Y(DS) + DS.h + LY.splitGap <= Y(win.tray)') and ev('near(Y(win.tray) + win.tray.h + 12, Y(win.traySide) + win.traySide.h)') and ev('win.tray.h == LY.trayH') and ev('near(X(win.tray), X(DK))') and ev('TL[1].w + 8 <= DK.w') and ev('DK.w == LY.deckW')
       and ev('near(X(DK) - X(DS), X(DS) + DS.w - X(DK) - DK.w)') and ev('DK.wheel') is True and ev('near(RX(TL[1]), X(DK))') and ev('near(RY(TL[1]), Y(DK))') and ev('DK.flevel > DS.flevel') and ev('DK.flevel <= C[1].flevel'),
       (ev('nx'), ev('ny'), ev('tin')))
 check('L15c its sorting stands in the side\'s heading, at the right, over the list and clear of the heading\'s words at their longest',
@@ -3133,7 +3133,7 @@ nOwn = #AR.PageOf(c1, 1).own
 check('25j the tray of abilities stands under the deck\'s list, inside its side: ten places for small cards, five in a row, none shown while the bank holds none, its heading with the count; the list has given up rows for it',
       ae('TR.parent == win') and ae('#TC') == 10 and ae('LY.trayCols') == 5 and ae('LY.trayRows') == 2 and ae('TC[1].w') == 60 and ae('TC[1].h') == 66 and ae('TC[2].point[4]') == 65 and ae('TC[6].point[4]') == 0 and ae('TC[6].point[5]') == ae('TC[1].point[5]') - 71
       and ae('TC[1].point[5]') == -ae('LY.trayHead') and ae('TC[5].point[4] + TC[5].w <= TR.w') and ae('-TC[10].point[5] + TC[10].h <= TR.h') and ae('shownOf(TC)') == 0 and '0' in ae('TR.label.text') and 'ABILITIES' in ae('TR.label.text') and ae('TR.wheel') is True
-      and ae('-TR.point[5] >= -win.deck.point[5] + win.deck.h + LY.trayGap') and ae('LY.listRows') == 23, (ae('#TC'), ae('TR.label.text'), ae('LY.listRows')))
+      and ae('-TR.point[5] >= -win.deck.point[5] + win.deck.h + 12 + LY.splitGap') and ae('LY.listRows') == 23, (ae('#TC'), ae('TR.label.text'), ae('LY.listRows')))
 check('25j2 the page shows a card\'s abilities as small cards and no words: a place for each slot, an empty one a plus; a click on an empty one with nothing in the bank says so and is heard',
       ae('pg.shown') and ae('pg.abil') is None and ae('#SL') == 4 and ae('#OW') == 8 and ae('shownOf(SL)') == ae('nS') and ae('nS') == 1 and ae('shownOf(OW)') == ae('nOwn') and ae('SL[1].parent == pg.abox') and ae('SL[1].w') == 60 and ae('SL[1].point[1]') == 'TOPLEFT'
       and ae('SL[1].point[4]') == 8 + ae('nOwn') * 65 and ae('SL[1].point[5]') == -22 and ae('SL[1].plus.shown') and ae('SL[1].plus.text') == '+' and not ae('SL[1].icon.shown') and not ae('SL[1].disc.shown') and ae('SL[1].item') is None
@@ -3621,12 +3621,17 @@ check('27e THE LANES: one for each row, under its heading, always there (with a 
       and ce('DZ.front.w >= lf.w') and ce('LN.front.row') == 'front' and ce('LN.back.row') == 'back',
       (ce('lf.w'), ce('lf.x'), ce('lf.top'), ce('lf.h'), ce('lb.x'), ce('shown0')))
 
-# 28. THE LINE OVER THE TRAY; POINTS OR THE ABILITY (0.1.1007). The player: "let's add an obvious separator between
+# 28. THE TRAY'S OWN PANEL (0.1.1008; a rule in one panel in 0.1.1007: "i think i would rather the card sections be
+# their own over/under panel instead of a horizontal-rule-separated single border-radiused panel"); POINTS OR THE
+# ABILITY (0.1.1007). The player: "let's add an obvious separator between
 # the played cards and the ability cards."; "i like the idea of having to choose stat points or the ability, with
 # the higher tier cards being a bigger tradeoff. also if any cards start with multiple abilities, only choose one
 # on spend."
 cx(r"""
-SP = win.traySep; DKL = win.deck; DSD = win.deckSide
+TS = win.traySide; DKL = win.deck; DSD = win.deckSide; PSD = win.partySide
+function col(c) return table.concat({ c[1], c[2], c[3], c[4] }, ",") end
+TS.IsMouseOver = function() return true end; dropA = AR.AbilDropAt(); dropC = AR.DropAt(); TS.IsMouseOver = nil; dropA0 = AR.AbilDropAt(); dropC0 = AR.DropAt()
+DSD.IsMouseOver = function() return true end; dropA1 = AR.AbilDropAt(); dropC1 = AR.DropAt(); DSD.IsMouseOver = nil
 function Xp(f) return f.point[4] end function Yp(f) return -f.point[5] end
 function lb(t) local x = {} for i, v in ipairs(t) do x[i] = v.key .. "=" .. v.label end return table.concat(x, " | ") end
 function lastNote(c) local nt = AR.PageOf(c, 1).notes; return nt[#nt][1] end
@@ -3641,10 +3646,16 @@ n_gh = lastNote(gh); n_sp = lastNote(sp); n_wf = lastNote(wf)
 -- (slotted on it, an ability is not one it came with)
 AR.AbilPut(a, mg, IT.gash.u); innSl = table.concat(AR.Innate(mg, 1), ","); m_mg = lb(AR.SpendChoices(a, mg, nil, 1)); n_mg = lastNote(mg)
 """)
-check('28a an obvious line between the deck\'s list and the tray of abilities: a light rule two thick from edge to edge of the deck\'s panel, clear of the list above it and of the tray\'s heading under it, always there',
-      ce('SP.shown') is True and ce('SP.parent == win') and ce('SP.h') == 2 and ce('Xp(SP)') == ce('Xp(DSD) + 1') and ce('SP.w') == ce('DSD.w - 2') and ce('Yp(SP) >= Yp(DKL) + DKL.h + 6') and ce('Yp(SP) + SP.h + 6 <= Yp(TR)')
-      and ce('math.abs((Yp(SP) + 1) - (Yp(DKL) + DKL.h + Yp(TR)) / 2) <= 1.5') and ce('SP.flevel') == ce('DKL.flevel') and all(ce('SP.line.vcolor[%d]' % i) >= 0.28 for i in (1, 2, 3)) and ce('SP.line.vcolor[4]') == 1,
-      (ce('Xp(SP)'), ce('Yp(SP)'), ce('SP.w'), ce('Yp(DKL) + DKL.h'), ce('Yp(TR)')))
+check('28a the deck\'s list and the tray of abilities are two panels of one look, one over the other ("their own over/under panel"): the same left edge, width, edge and fill; a clear gap between; the lower one ends level with the party\'s panel; no rule is left',
+      ce('win.traySep') is None and ce('TS.shown') is True and ce('TS.parent == win') and ce('TS ~= DSD') and ce('Xp(TS)') == ce('Xp(DSD)') and ce('TS.w') == ce('DSD.w') and ce('col(TS.edge.c)') == ce('col(DSD.edge.c)') and ce('col(TS.fill.c)') == ce('col(DSD.fill.c)')
+      and ce('col(TS.edge.c)') != ce('col(TS.fill.c)') and ce('TS.flevel') == ce('DSD.flevel') and ce('near(Yp(TS), Yp(DSD) + DSD.h + LY.splitGap)') and ce('LY.splitGap') >= 8 and ce('near(Yp(TS) + TS.h, Yp(PSD) + PSD.h)') and ce('near(Yp(DSD), Yp(PSD))')
+      and ce('near(TS.h, LY.trayPH)') and ce('near(DSD.h, LY.deckH)') and ce('near(LY.deckH + LY.splitGap + LY.trayPH, LY.panelH)'),
+      (ce('Xp(TS)'), ce('Yp(TS)'), ce('TS.w'), ce('TS.h'), ce('Yp(DSD) + DSD.h'), ce('Yp(PSD) + PSD.h'), ce('col(TS.edge.c)')))
+check('28a2 each holds its own: the list ends inside the deck\'s panel, the tray lies inside its panel with the same margins, its heading standing where a panel\'s heading stands and the filter inside; an ability or a card let go over either panel goes back to the tray or the deck, and over neither nowhere',
+      ce('Yp(DKL) + DKL.h + 12 <= Yp(DSD) + DSD.h + 1') and ce('Xp(TR)') == ce('Xp(TS) + 12') and ce('Xp(TR) + TR.w + 12') == ce('Xp(TS) + TS.w') and ce('Yp(TR) > Yp(TS)') and ce('near(Yp(TR) + TR.h + 12, Yp(TS) + TS.h)')
+      and ce('TR.label.point[4] + Xp(TR) - Xp(TS)') == ce('DSD.label.point[4]') and ce('near(-TR.label.point[5] + Yp(TR) - Yp(TS), -DSD.label.point[5])') and ce('Yp(TR) - FL.point[5] - Yp(TS) >= 4') and ce('TR.flevel > TS.flevel')
+      and ce('dropA') == 'tray' and ce('dropC') == 'deck' and ce('dropA0') is None and ce('dropC0') is None and ce('dropA1') == 'tray' and ce('dropC1') == 'deck',
+      (ce('Xp(TR)'), ce('Yp(TR)'), ce('Yp(TS)'), ce('TR.label.point[4]'), ce('DSD.label.point[4]'), ce('dropA'), ce('dropC'), ce('dropA0'), ce('dropC0')))
 check('28b what a card came with: its abilities less what is slotted on it; the level one comes loose at is the card\'s tier, one to five',
       ce('inn') == 'plague,bane;venom;;bolt;bolt,hex;guard;bolt' and ce('lvs') == '1,2,3,4,5' and ce('innSl') == 'bolt' and ce('#AR.Innate(nil, 1)') == 0 and ce('AR.ClaimLv(nil)') == 1, (ce('inn'), ce('lvs'), ce('innSl')))
 check('28c the menu: a line for each ability the card came with, at its tier\'s level, with nobody seated too; after the stats\' lines and before luck; none for a card that came with none, for an earned card, or when one card of the party is asked about; what is slotted on it is no line',

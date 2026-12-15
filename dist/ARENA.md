@@ -53,6 +53,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
   The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
+- THE TRAY HAS A PANEL OF ITS OWN, under the deck's (0.1.1008; the rule of 0.1.1007 is
+  gone). See "Two panels, one over the other". UNSEEN IN GAME.
 - POINTS OR THE ABILITY; THE LINE OVER THE TRAY (0.1.1007). A card can be given up for one
   ability it came with in the place of its points, the ability at a level by the card's
   tier. See "Points or the ability". UNSEEN IN GAME.
@@ -142,6 +144,28 @@ shelf ...") and is not repeated here. Newest decisions first.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
+## Two panels, one over the other (0.1.1008; tag `stage/before-tray-panel`)
+
+The player on 0.1.1007, of the rule between the deck's list and the tray: "i think i would
+rather the card sections be their own over/under panel instead of a
+horizontal-rule-separated single border-radiused panel".
+
+**As built.** The deck's side is two panels of one look (`AR.PanelSkin`): the deck's
+(`win.deckSide`, `AR.Layout.deckH` high, the list in it) and under it the tray's
+(`win.traySide`, `AR.MakeTrayPanel`, `AR.Layout.trayPH` high), `splitGap` 10 apart,
+together as high as the party's panel. The tray did not move; its panel begins 5 over
+it, which puts "ABILITIES n" where a panel's heading stands. The list keeps its 23 rows.
+The rule (`AR.MakeTraySep`, `win.traySep`) is gone. A card or an ability let go over
+either panel goes back to the deck or the tray, as over the one panel before
+(`AR.DropAt`, `AR.AbilDropAt`).
+
+**Claude's picks:** the gap of 10; that both panels still take a dropped card or ability.
+
+**The tests.** 28a, 28a2, L15, L15b. 643 checks. 15 bugs put back one at a time, each
+caught (three by a crash of the test).
+
+**Unseen in game.**
+
 ## Points or the ability; the line over the tray (0.1.1007; tag `stage/before-claim-ability`)
 
 The player on 0.1.1006: "let's add an obvious separator between the played cards and the
@@ -163,7 +187,8 @@ only choose one on spend." / "is the rest clock shown anywhere?"
   the ability comes at the tier's level (`AR.CLAIM_LV`: 1 to 5, so "+4" and four tenths
   more from a Legendary card). The tier's tooltip and the page's note say it; the guide's
   card has a sentence.
-- THE LINE (`AR.MakeTraySep`, `win.traySep`): a light rule, two thick, from edge to edge of
+- THE LINE (gone in the next version, for a panel of the tray's own; then
+  `AR.MakeTraySep`, `win.traySep`): a light rule, two thick, from edge to edge of
   the deck's panel, in the middle of the 27 or so between the list and the tray's heading.
   "The played cards" READ AS the deck's list, which the tray lies under.
 - THE REST CLOCK, answered and nothing built: the deck's heading says "rest to recover" or

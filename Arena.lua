@@ -3609,9 +3609,21 @@ local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
 -- immovable"). Which emblems, and where they stand: Claude's.
 local AC_W, AC_H, AC_GAP, AC_HEAD = 60, 66, 5, 16
 AR.TO_MARK = { foes = "micro_skull", ally = "micro_character", party = "micro_group", self = "micro_up" }
-local TRAY_COLS, TRAY_ROWS, TRAY_HEAD, TRAY_GAP = 5, 2, 20, 8
+local TRAY_COLS, TRAY_ROWS, TRAY_HEAD = 5, 2, 20
 local TRAY_H = TRAY_HEAD + TRAY_ROWS * AC_H + (TRAY_ROWS - 1) * AC_GAP
-local LIST_ROWS = floor((PANEL_H - HEAD - PAD + RGAP - TRAY_H - TRAY_GAP) / (RH + RGAP))
+-- TWO PANELS, ONE OVER THE OTHER (0.1.1008). The player, of the rule that
+-- 0.1.1007 drew between the list and the tray: "i think i would rather the
+-- card sections be their own over/under panel instead of a
+-- horizontal-rule-separated single border-radiused panel". So the deck's
+-- side is two panels of the same look: the deck's list over the tray of
+-- abilities, SPLIT_GAP apart, together as tall as the party's panel. The
+-- tray's panel begins TRAYP_TOP over the tray, which puts the tray's own
+-- heading where a panel's heading stands. The rule is gone. The gap and
+-- that the tray's panel is the lower one are Claude's.
+local SPLIT_GAP, TRAYP_TOP = 10, 5
+local TRAYP_H = TRAYP_TOP + TRAY_H + PAD
+local DECKP_H = PANEL_H - TRAYP_H - SPLIT_GAP
+local LIST_ROWS = floor((DECKP_H - HEAD - PAD + RGAP) / (RH + RGAP))
 local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
 -- A CARD'S PAGE (0.1.968, moved in 0.1.969). The player, of the long
 -- tooltip of a card: "let's move this tooltip thing into a real panel, use
@@ -3721,7 +3733,7 @@ function AR.Fit(screenH, h, screenW, w)
     return max(0.5, k)
 end
 AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
-    deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, trayH = TRAY_H, trayGap = TRAY_GAP, trayCols = TRAY_COLS, trayRows = TRAY_ROWS, trayHead = TRAY_HEAD, acW = AC_W, acH = AC_H, acHead = AC_HEAD, lanePad = LANE_PAD, laneFoot = LANE_FOOT, acGap = AC_GAP, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
+    deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, trayH = TRAY_H, deckH = DECKP_H, trayPH = TRAYP_H, splitGap = SPLIT_GAP, trayCols = TRAY_COLS, trayRows = TRAY_ROWS, trayHead = TRAY_HEAD, acW = AC_W, acH = AC_H, acHead = AC_HEAD, lanePad = LANE_PAD, laneFoot = LANE_FOOT, acGap = AC_GAP, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
 local FOLK = { 0.56, 0.72, 0.92 }
@@ -5355,8 +5367,11 @@ function AR.DropAt()
             return row, kind and AR.TurnAt(AR.MouseDown(), count) or 1
         end
     end
-    local ok, over = pcall(win.deckSide.IsMouseOver, win.deckSide)
-    if ok and over then return "deck" end
+    -- (the deck's side: its panel, and the tray's under it)
+    for _, z in ipairs({ win.deckSide, win.traySide }) do
+        local ok, over = pcall(z.IsMouseOver, z)
+        if ok and over then return "deck" end
+    end
 end
 -- The board while a card is carried. Over a row, the board shows what
 -- letting go there would give (AR.Peek): the row's cards make room, a card
@@ -5746,7 +5761,7 @@ function AR.AbilDropAt()
     for _, b in ipairs(tiles) do
         if b.card and b:IsShown() and mouseOn(b) then return "card", b.card end
     end
-    if mouseOn(win.deckSide) then return "tray" end
+    if mouseOn(win.deckSide) or mouseOn(win.traySide) then return "tray" end
 end
 function AR:AbilDragEnd()
     local d = S.adrag
@@ -6203,22 +6218,20 @@ function AR.MakeLanes()
     end
 end
 
--- THE LINE BETWEEN THE CARDS AND THE ABILITIES (0.1.1007). The player:
--- "let's add an obvious separator between the played cards and the ability
--- cards." Read as the deck's list and the tray under it, which stood 8
--- apart with nothing between. A light rule, two thick, from edge to edge of
--- the deck's panel, in the middle of that gap. Its look is Claude's.
-function AR.MakeTraySep()
-    local gap = PANEL_H - PAD - TRAY_H - HEAD - LIST_H
-    local f = CreateFrame("Frame", nil, win)
-    f:SetSize(DECK_PW - 2, 2)
-    f:SetPoint("TOPLEFT", win, "TOPLEFT", DECK_X + 1, -(TOP + HEAD + LIST_H + floor((gap - 2) / 2)))
-    f:SetFrameLevel(win:GetFrameLevel() + 2)
-    f.line = f:CreateTexture(nil, "ARTWORK")
-    f.line:SetAllPoints(f)
-    f.line:SetColorTexture(1, 1, 1, 1)
-    f.line:SetVertexColor(0.30, 0.30, 0.34, 1)
-    win.traySep = f
+-- A panel's look: its edge and its fill.
+function AR.PanelSkin(p)
+    p.edge = ns.RoundedRect(p, -8, 0, 12, 0.15, 0.15, 0.17, 1)
+    p.fill = ns.RoundedRect(p, -7, 1, 11, 0.042, 0.042, 0.05, 1)
+end
+-- THE TRAY'S OWN PANEL, under the deck's (see "TWO PANELS" above; 0.1.1007
+-- had a rule here, in one panel).
+function AR.MakeTrayPanel()
+    local p = CreateFrame("Frame", nil, win)
+    p:SetSize(DECK_PW, TRAYP_H)
+    p:SetPoint("TOPLEFT", win, "TOPLEFT", DECK_X, -(TOP + PANEL_H - TRAYP_H))
+    p:SetFrameLevel(win:GetFrameLevel() + 1)
+    AR.PanelSkin(p)
+    win.traySide = p
 end
 local function build()
     win = CreateFrame("Frame", "MeniscusArena", UIParent)
@@ -6260,8 +6273,7 @@ local function build()
         p:SetSize(w, h)
         p:SetPoint("TOPLEFT", win, "TOPLEFT", x, -TOP)
         p:SetFrameLevel(win:GetFrameLevel() + 1)
-        ns.RoundedRect(p, -8, 0, 12, 0.15, 0.15, 0.17, 1)
-        ns.RoundedRect(p, -7, 1, 11, 0.042, 0.042, 0.05, 1)
+        AR.PanelSkin(p)
         p.label = text(p, 10, true, T.textDim)
         p.label:SetPoint("TOPLEFT", p, "TOPLEFT", PAD + 2, -8)
         p.label:SetText(label)
@@ -6269,7 +6281,7 @@ local function build()
         p.note:SetPoint("TOPRIGHT", p, "TOPRIGHT", -(PAD + 2), -8)
         return p
     end
-    win.deckSide = side(DECK_X, DECK_PW, PANEL_H, "YOUR DECK")
+    win.deckSide = side(DECK_X, DECK_PW, AR.Layout.deckH, "YOUR DECK")
     win.partySide = side(PARTY_X, PARTY_W, PANEL_H, "BACK ROW")
     win.partySide.front = text(win.partySide, 10, true, T.textDim)
     win.partySide.front:SetPoint("TOPLEFT", win.partySide, "TOPLEFT", PAD + PW + COL_GAP + 2, -8)
@@ -6411,8 +6423,8 @@ local function build()
     win.deck:EnableMouseWheel(true)
     win.deck:SetScript("OnMouseWheel", function(_, delta) AR:Scroll(delta) end)
     for i = 1, LIST_ROWS do tiles[i] = makeTile(i) end
-    AR.MakeTraySep()
-    -- THE TRAY of abilities, under the list
+    -- THE TRAY of abilities, in a panel of its own under the deck's
+    AR.MakeTrayPanel()
     win.tray = CreateFrame("Frame", nil, win)
     win.tray:SetSize(DECK_W, TRAY_H)
     win.tray:SetPoint("TOPLEFT", win, "TOPLEFT", DECK_X + PAD, -(TOP + PANEL_H - PAD - TRAY_H))
