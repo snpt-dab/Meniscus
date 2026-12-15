@@ -2945,29 +2945,12 @@ function AR.CamNote(m, what)
     while #t > AR.CAM_KEEP do table.remove(t, 1) end
     return true
 end
--- A picture's camera as it stands now, kept on it (`m.cam0`: where it is,
--- what it looks at, and `s` the frame's scale they were read at), for the
--- trial's cures. False where the game says none of it.
-function AR.CamKeep(m)
-    if type(m) ~= "table" then return false end
-    m.cam0 = nil
-    local function three(name)
-        if type(m[name]) ~= "function" then return nil end
-        local ok, x, y, z = pcall(m[name], m)
-        if ok and plain(x) and plain(y) and plain(z) then return x, y, z end
-    end
-    local s = type(m.GetEffectiveScale) == "function" and select(2, pcall(m.GetEffectiveScale, m)) or nil
-    local px, py, pz = three("GetCameraPosition")
-    local tx, ty, tz = three("GetCameraTarget")
-    if plain(s) and s > 0 and px and tx then m.cam0 = { px, py, pz, tx, ty, tz, s = s } end
-    return m.cam0 ~= nil
-end
 -- (a picture's creature has arrived: framed once more, and written down)
 function AR.Arrived(m)
     AR.Framing(m)
-    if type(m) == "table" and m.rec then AR.CamKeep(m) end
     AR.CamNote(m, "arrived")
 end
+AR.TURN = 0.45
 local function askModel(m, id, try)
     local B = ns.Bestiary
     local r = B and B.view and B.view(id)
@@ -2978,7 +2961,9 @@ local function askModel(m, id, try)
     local ok = false
     if look and m.SetDisplayInfo then ok = pcall(m.SetDisplayInfo, m, look)
     elseif m.SetCreature then ok = pcall(m.SetCreature, m, id) end
-    if ok and m.SetFacing then pcall(m.SetFacing, m, 0.45) end
+    -- (turned a little to one side; a picture of the framing sheet by its
+    -- own turn)
+    if ok and m.SetFacing then pcall(m.SetFacing, m, type(m.raw) == "table" and plain(m.raw.face) and m.raw.face or AR.TURN) end
     -- (after the asking, as the unit frames do: a frame cleared and asked
     -- anew is not trusted to have kept its framing)
     AR.Framing(m)
@@ -3576,132 +3561,115 @@ function AR.Reframe()
     if fan and fan.card and fan.card.model and AR.Framing(fan.card.model) then n = n + 1 end
     return n
 end
--- THE PICTURE TRIAL, THE THIRD (0.1.984; /men arena camtest [name]; to go
--- once the bust is settled). The first two (0.1.978, 0.1.981; their
--- pictures and what each showed: dist/ARENA.md) found that a bust is hurt
--- by a change of its frame's scale, cured by ONE refresh of its camera,
--- and not drawn at all when refreshed at every frame. A found card changes
--- size at every frame, so this one asks what CAN be done at every frame:
--- one creature in ten pictures, the first standing still (how it should
--- look), the others changing size all the time, each with one cure.
--- "model": the model made smaller as the frame grows (SetModelScale).
--- "camera": the camera taken over and moved out as the frame grows, by the
--- law on record (every number in step with the scale). "held": the model's
--- own frame kept at one scale inside the changing card. Each picture's
--- camera is written down (AR.CamNote) as it is asked, as it arrives and at
--- AR.TRIAL.read seconds.
-AR.TRIAL = { w = 168, h = 112, k = 1.2, read = { 3, 5 }, sway = 0.15, slow = 0.25,
-    cells = {
-        { say = "still: how it should look", x = -290, y = 250 },
-        { say = "changing, nothing done", x = 0, y = 250, sways = true },
-        { say = "refreshed and framed each frame", x = 290, y = 250, sways = true, cure = "both" },
-        { say = "refreshed each frame", x = -290, y = -30, sways = true, cure = "refresh" },
-        { say = "framed each frame", x = 0, y = -30, sways = true, cure = "frame" },
-        { say = "refreshed four times a second", x = 290, y = -30, sways = true, cure = "slow" },
-        { say = "the model sized to match", x = -290, y = -310, sways = true, cure = "model" },
-        { say = "the camera moved to match", x = 0, y = -310, sways = true, cure = "camera" },
-        { say = "its own frame held at one size", x = 290, y = -310, sways = true, cure = "held" },
-        { say = "the whole figure, nothing done", x = 580, y = -30, sways = true, zoom = 0, back = 1.3 },
+-- THE FRAMING SHEET (0.1.987; /men arena camtest; to go once a framing
+-- is chosen). The three picture trials (dist/ARENA.md) settled what cut a
+-- found card's head: its frame scaled after the asking. What is left is
+-- taste, and two tries at it missed: the portrait camera drawn back 1.7
+-- times (0.1.977 to 0.1.985) is right for people and throws a murloc, a
+-- gnoll and a snake out of the picture; 0.6 (0.1.976, 0.1.986) shows them
+-- all, people from the head to the knee with the head at the top edge:
+-- "still a bit off i think". So the player picks from a sheet: their own
+-- cards down the side (the party's first, then the deck's newest, one of
+-- each creature), AR.SHEET.ways across, every picture the size of a
+-- card's and standing still. `face`: how far the model is turned.
+AR.SHEET = { w = 168, h = 116, gapX = 14, gapY = 22, top = 78, foot = 24, rows = 8,
+    ways = {
+        { key = "A", say = "as it is now", zoom = 0.6, back = 1, face = 0.45 },
+        { key = "B", say = "the same, further back", zoom = 0.6, back = 1.25, face = 0.45 },
+        { key = "C", say = "closer to the head", zoom = 0.8, back = 1.3, face = 0.45 },
+        { key = "D", say = "the face, turned", zoom = 1, back = 1.7, face = 0.45 },
+        { key = "E", say = "the face, not turned", zoom = 1, back = 1.7, face = 0 },
+        { key = "F", say = "the face, not turned, further back", zoom = 1, back = 2.2, face = 0 },
     } }
-local trial
--- (a cell put where its plan says, at scale `k`: a scaled frame's place is
--- counted in its own units)
-local function trialPlace(root, cell, k)
-    local p = cell.plan
-    cell:SetScale(k)
-    cell:ClearAllPoints()
-    cell:SetPoint("CENTER", root, "CENTER", p.x / k, p.y / k)
-end
--- (a trial picture's cure, at a frame: its cell stands at scale `k`, the
--- trial has run `t` seconds)
-local function trialCure(cell, k, t)
-    local m, how, T = cell.model, cell.plan.cure, AR.TRIAL
-    if how == "refresh" then
-        if type(m.RefreshCamera) == "function" then pcall(m.RefreshCamera, m) end
-    elseif how == "frame" then
-        AR.Framing(m, true)
-    elseif how == "both" then
-        AR.Resized(m)
-    elseif how == "slow" then
-        if t - (cell.curedAt or -1) >= T.slow then
-            cell.curedAt = t
-            AR.Resized(m)
-        end
-    elseif how == "held" then
-        pcall(m.SetScale, m, T.k / k)
-    elseif how == "model" or how == "camera" then
-        local c = m.cam0
-        local now = c and type(m.GetEffectiveScale) == "function" and select(2, pcall(m.GetEffectiveScale, m)) or nil
-        if not (c and plain(now) and now > 0) then return end
-        local r = now / c.s
-        if how == "model" then
-            if type(m.SetModelScale) == "function" then pcall(m.SetModelScale, m, 1 / r) end
-        elseif type(m.SetCameraPosition) == "function" and type(m.SetCameraTarget) == "function" then
-            if not m.customCam and type(m.MakeCurrentCameraCustom) == "function" then m.customCam = pcall(m.MakeCurrentCameraCustom, m) end
-            pcall(m.SetCameraPosition, m, c[1] * r, c[2] * r, c[3] * r)
-            pcall(m.SetCameraTarget, m, c[4] * r, c[5] * r, c[6] * r)
-        end
+-- The cards the sheet shows, in order: { card, fighter } each, AR.SHEET.rows
+-- at most, no creature twice, no player's card (it has no figure). First
+-- the cards with `who` in their name (a word typed after the command), then
+-- the party's, then the deck's newest of a KIND of creature not yet shown
+-- (so a beast stands beside the people: a framing has to suit both), then
+-- the deck's newest.
+function AR.SheetCards(a, most, who)
+    local out, had, kinds = {}, {}, {}
+    if type(a) ~= "table" then return out end
+    local deck = type(a.deck) == "table" and a.deck or {}
+    local function take(card, want)
+        if #out >= (most or AR.SHEET.rows) or type(card) ~= "table" or not plain(card.id) or had[card.id] then return end
+        local f = AR.OfCard(card, AR.BookScale())
+        if not f or f.pc then return end
+        if want == "name" and not tostring(f.name):lower():find(who, 1, true) then return end
+        if want == "kind" and kinds[f.t or "?"] then return end
+        had[card.id], kinds[f.t or "?"] = true, true
+        out[#out + 1] = { card = card, fighter = f }
     end
+    who = type(who) == "string" and who ~= "" and who:lower() or nil
+    if who then for i = #deck, 1, -1 do take(deck[i], "name") end end
+    for _, u in ipairs(type(a.party) == "table" and a.party or {}) do take(AR.Find(a, u)) end
+    for i = #deck, 1, -1 do take(deck[i], "kind") end
+    for i = #deck, 1, -1 do take(deck[i]) end
+    return out
 end
-local function buildTrial()
-    local T = AR.TRIAL
+local trial
+local function buildSheet()
+    local Sh = AR.SHEET
     local root = CreateFrame("Frame", "MeniscusArenaTrial", UIParent)
     root:SetAllPoints(UIParent)
     root:SetFrameStrata("FULLSCREEN_DIALOG")
     root:Hide()
     local dark = root:CreateTexture(nil, "BACKGROUND")
     dark:SetAllPoints(root)
-    dark:SetColorTexture(0, 0, 0, 0.8)
+    dark:SetColorTexture(0, 0, 0, 0.88)
     root.title = text(root, 13, true)
-    root.title:SetPoint("TOP", root, "TOP", 0, -24)
-    root.cells = {}
-    for n, p in ipairs(T.cells) do
-        local cell = CreateFrame("Frame", nil, root)
-        cell:SetSize(T.w, T.h)
-        cell.plan, cell.n = p, n
-        ns.RoundedRect(cell, -6, 0, 6, 0.1, 0.1, 0.12, 1)
-        local clip = CreateFrame("Frame", nil, cell)
-        clip:SetPoint("TOPLEFT", 2, -2)
-        clip:SetPoint("BOTTOMRIGHT", -2, 2)
-        clip:SetClipsChildren(true)
-        local m = CreateFrame("PlayerModel", nil, clip)
-        m:SetAllPoints(clip)
-        m.where, m.rec, m.tag = "trial", true, "trial " .. n
-        m.raw = { zoom = p.zoom or AR.LOOKS.bust.zoom, back = p.back or AR.LOOKS.bust.back }
-        pcall(m.SetScript, m, "OnModelLoaded", AR.Arrived)
-        cell.model = m
-        cell.label = text(cell, 10, true)
-        cell.label:SetPoint("TOP", cell, "BOTTOM", 0, -4)
-        cell.label:SetText(n .. "  " .. p.say)
-        root.cells[n] = cell
+    root.title:SetPoint("TOP", root, "TOP", 0, -20)
+    root.title:SetText("Your cards in six framings. Tell me the letter of the column you like, then click anywhere to close.")
+    local n = #Sh.ways
+    local wide = n * Sh.w + (n - 1) * Sh.gapX
+    root.heads, root.names, root.cells = {}, {}, {}
+    for col, way in ipairs(Sh.ways) do
+        local h = text(root, 11, true)
+        h:SetPoint("BOTTOM", root, "TOP", -wide / 2 + Sh.w / 2 + (col - 1) * (Sh.w + Sh.gapX), -(Sh.top - 6))
+        h:SetText(way.key .. "   " .. way.say)
+        root.heads[col] = h
+    end
+    for row = 1, Sh.rows do
+        root.cells[row] = {}
+        local y = -(Sh.top + (row - 1) * (Sh.h + Sh.gapY))
+        for col, way in ipairs(Sh.ways) do
+            local cell = CreateFrame("Frame", nil, root)
+            cell:SetSize(Sh.w, Sh.h)
+            cell:SetPoint("TOP", root, "TOP", -wide / 2 + Sh.w / 2 + (col - 1) * (Sh.w + Sh.gapX), y)
+            ns.RoundedRect(cell, -6, 0, 6, 0.1, 0.1, 0.12, 1)
+            local clip = CreateFrame("Frame", nil, cell)
+            clip:SetPoint("TOPLEFT", 2, -2)
+            clip:SetPoint("BOTTOMRIGHT", -2, 2)
+            clip:SetClipsChildren(true)
+            local m = CreateFrame("PlayerModel", nil, clip)
+            m:SetAllPoints(clip)
+            m.where, m.tag = "trial", way.key .. row
+            m.raw = { zoom = way.zoom, back = way.back, face = way.face }
+            pcall(m.SetScript, m, "OnModelLoaded", AR.Arrived)
+            cell.model, cell.way = m, way
+            root.cells[row][col] = cell
+        end
+        local name = text(root, 10, false, T.textDim)
+        name:SetPoint("TOPLEFT", root.cells[row][1], "BOTTOMLEFT", 2, -4)
+        root.names[row] = name
     end
     root:EnableMouse(true)
     root:SetScript("OnMouseDown", function(self) self:Hide() end)
     root:SetScript("OnHide", function(self)
-        self.run = (self.run or 0) + 1
-        for _, cell in ipairs(self.cells) do
-            cell.model.wants = nil
-            pcall(cell.model.ClearModel, cell.model)
-        end
-    end)
-    root:SetScript("OnUpdate", function(self, dt)
-        self.t = (self.t or 0) + ((plain(dt) and dt > 0) and dt or 0)
-        for _, cell in ipairs(self.cells) do
-            if cell.plan.sways then
-                local k = T.k * (1 + T.sway * (1 + math.sin(self.t * 3)))
-                trialPlace(self, cell, k)
-                trialCure(cell, k, self.t)
+        for _, line in ipairs(self.cells) do
+            for _, cell in ipairs(line) do
+                cell.model.wants = nil
+                pcall(cell.model.ClearModel, cell.model)
             end
         end
     end)
     return root
 end
--- The trial shown for `card` (a card of the deck). True when it is up.
-function AR.Trial(card)
-    if type(card) ~= "table" or not plain(card.id) then return false end
-    if AR.trialDead then return false end
+-- The sheet shown for `list` (AR.SheetCards). True when it is up.
+function AR.Sheet(list)
+    if type(list) ~= "table" or #list == 0 or AR.trialDead then return false end
     if not trial then
-        local ok, got = pcall(buildTrial)
+        local ok, got = pcall(buildSheet)
         if not ok or not got then
             AR.trialDead = true
             if MinimalUIDB then MinimalUIDB.arenacamfail = tostring(got) end
@@ -3710,31 +3678,25 @@ function AR.Trial(card)
         trial = got
         AR.TrialFrame = got
     end
-    local T, root = AR.TRIAL, trial
-    local fighter = AR.OfCard(card, AR.BookScale())
-    root.title:SetText("Picture trial 3: " .. tostring(fighter and fighter.name or card.id) .. ". All but the first change size all the time. Screenshot after five seconds, then click to close.")
-    root.t = 0
+    local Sh, root = AR.SHEET, trial
+    -- (as many lines as the screen is high)
+    local _, sh = fanScreen()
+    local fit = max(1, min(Sh.rows, floor((sh - Sh.top - Sh.foot) / (Sh.h + Sh.gapY))))
     root:Show()
-    root.run = (root.run or 0) + 1
-    local run = root.run
-    for _, cell in ipairs(root.cells) do
-        local m = cell.model
-        trialPlace(root, cell, T.k)
-        -- (what a cure of the trial before may have left on the picture)
-        cell.curedAt, m.customCam, m.cam0 = nil, nil, nil
-        pcall(m.SetScale, m, 1)
-        if type(m.SetModelScale) == "function" then pcall(m.SetModelScale, m, 1) end
-        m.wants = card.id
-        pcall(m.ClearModel, m)
-        cell:Show()
-        askModel(m, card.id, 1)
-    end
-    if C_Timer and C_Timer.After then
-        for _, sec in ipairs(T.read) do
-            C_Timer.After(sec, function()
-                if root.run ~= run then return end
-                for _, cell in ipairs(root.cells) do AR.CamNote(cell.model, "read at " .. sec) end
-            end)
+    for row, line in ipairs(root.cells) do
+        local e = row <= fit and list[row] or nil
+        root.names[row]:SetText(e and tostring(e.fighter.name) or "")
+        for _, cell in ipairs(line) do
+            local m = cell.model
+            if e then
+                cell:Show()
+                m.wants = e.card.id
+                pcall(m.ClearModel, m)
+                askModel(m, e.card.id, 1)
+            else
+                m.wants = nil
+                cell:Hide()
+            end
         end
     end
     return true
@@ -5301,24 +5263,15 @@ local function command(rest)
         pcall(AR.Reframe)
         return ns:Print("A card's picture: " .. (way == "bust" and "head and shoulders." or "the whole figure."))
     end
-    -- (unlisted: the picture trial, AR.Trial; again, or a click, closes it)
+    -- (unlisted: the framing sheet, AR.Sheet; again, or a click, closes it)
     local who = type(rest) == "string" and rest:match("^camtest%s*(.-)%s*$")
     if who then
         if not AR.db then return ns:Print("The arena is switched off.") end
         if AR.TrialFrame and AR.TrialFrame:IsShown() then return AR.TrialFrame:Hide() end
-        local a = AR.Bank()
-        local pick
-        for i = #(a and a.deck or {}), 1, -1 do
-            local c = a.deck[i]
-            local f = AR.OfCard(c, AR.BookScale())
-            if f and not f.pc and (who == "" or tostring(f.name):lower():find(who:lower(), 1, true)) then
-                pick = c
-                break
-            end
-        end
-        if not pick then return ns:Print(who == "" and "There is no card in your deck to try a picture with." or "No card of your deck has that in its name.") end
-        if not AR.Trial(pick) then return ns:Print("The picture trial could not be shown.") end
-        return ns:Print("Picture trial: take a screenshot after five seconds, then click anywhere to close it.")
+        local list = AR.SheetCards(AR.Bank(), nil, who)
+        if #list == 0 then return ns:Print("There is no card in your deck to try a picture with.") end
+        if not AR.Sheet(list) then return ns:Print("The framing sheet could not be shown.") end
+        return ns:Print("Framing sheet: your cards in six framings. Say which column's letter you like, then click anywhere to close it.")
     end
     if rest == "fanfare" then
         if not AR.db then return ns:Print("The arena is switched off.") end

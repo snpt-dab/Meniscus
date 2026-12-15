@@ -21,6 +21,12 @@ shelf ...") and is not repeated here. Newest decisions first.
   mouse is. UNSEEN IN GAME.
 - THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
   vigor (0.1.977). UNSEEN IN GAME.
+- THE FRAMING IS THE PLAYER'S TO PICK FROM A SHEET (0.1.987): `/men arena camtest [name]`
+  shows their own cards in six framings, A to F (`AR.SHEET.ways`; A is today's). WAITING for a
+  letter. When it comes: put that column's numbers in `AR.LOOKS.bust` (and its turn in
+  `AR.TURN`), then take out the sheet (`AR.SHEET`, `AR.SheetCards`, `AR.Sheet`, `m.raw`, the
+  command, checks 23k to 23k5) and the camera record (`AR.CamLine`, `AR.CamNote`, 23j to
+  23j4). The picture trials and `AR.CamKeep` are gone already.
 - THE BUST IS 0.6 / 1 AGAIN (0.1.986): the framing SEEN right on a board with people and
   beasts (0.1.976). 1 / 1.7 (0.1.977 to 0.1.985) suits people only; SEEN wrong for a murloc, a
   gnoll and a snake. Do not change the two numbers without a board's screenshot.
@@ -64,6 +70,45 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## 0.6 / 1 "still a bit off": a sheet to pick a framing from (0.1.987; tag `stage/before-framing-sheet`)
+
+The player on 0.1.986, with the board: "still a bit off i think".
+
+SEEN on it: every creature is in its picture now (the murloc and Hogger whole and in the
+middle, the snake boss whole). The three people are shown from the top of the head to the
+knee, the head touching or just over the picture's top edge and the face small: more body
+than a "head and shoulders" and less headroom than it wants. So neither framing tried is it:
+1 / 1.7 is right for people and loses beasts, 0.6 / 1 keeps beasts and is too far and too high
+for people.
+
+NOT GUESSED A THIRD TIME. Two framings changed on reasoning both missed, and each miss cost
+the player a build and a screenshot. The trials' frame is a sheet now:
+
+- `/men arena camtest [name]`: the player's own cards down the side (`AR.SheetCards`: those
+  with the typed word in their name, then the party's, then the deck's newest of a KIND of
+  creature not yet shown, then the deck's newest; no creature twice; as many lines as the
+  screen is high, eight at most), six framings across (`AR.SHEET.ways`), every picture the
+  size of a card's (168 by 116), asked for while shown and never scaled.
+- The columns: A 0.6 / 1 turned 0.45 (today's); B 0.6 / 1.25 (the same, further back: headroom);
+  C 0.8 / 1.3 (closer to the head); D 1 / 1.7 turned (0.1.977's: wrong for beasts, there to
+  compare); E 1 / 1.7 NOT turned; F 1 / 2.2 not turned. E and F test the one guess on record
+  for why the portrait camera loses a beast: we turn the model after the camera was aimed at
+  its head. If E shows the murloc, the gnoll and the snake right, the turn was it.
+- `AR.TURN` (0.45) is the turn's one number now; a sheet picture takes its own
+  (`m.raw.face`).
+- GONE with this: the three picture trials (`AR.TRIAL`, `AR.Trial`, the cures) and
+  `AR.CamKeep`. Their findings stand in the sections under this one. `AR.Resized` is kept
+  (nothing calls it; it is the cure for a card that must be resized).
+
+CLAUDE'S PICKS: the six framings and their order; a new kind of creature before more of the
+same. WHAT IS NOT KNOWN: whether any of the six is liked; a seventh may be asked for (then
+add a column, do not change a card's numbers on a description).
+
+Tests: `dist/tests/arena_deck.py` 565 checks (23k to 23k5 the sheet; the stand-in model keeps
+its turn). 28 bugs put back (`mutsheet_list.py` in the scratchpad): 27 caught after three
+checks were added, the other a doubled safeguard (a player's card has no creature number, so
+it is left out twice).
 
 ## The board's pictures wrong at 1 / 1.7: back to 0.6 / 1 (0.1.986; tag `stage/before-bust-back-to-06`)
 
