@@ -34,7 +34,11 @@ shelf ...") and is not repeated here. Newest decisions first.
   idea?"). A small disc for each ability in a card's rules that takes turns to come back,
   on the picture's lower edge: dark from the top as it is used, filling from the bottom
   turn by turn. Whole out of a fight, so it also says what the card does.
-  UNSEEN IN GAME.
+  SEEN IN GAME 2026-12-15 on 0.1.997: "the discs are good".
+- NOTES FOR STEP 3, the player's (2026-12-15; NOT BUILT, asked whether to build now):
+  "let's have "slotted" abilities that can be added to rules. FYI the rules are intended
+  to be similar to dragon age style rules." See "Slotted abilities; rules as in Dragon
+  Age" below.
 - IDEA FOR LATER, the player's (2026-12-15, after Flee shipped; NOT BUILT, not to start
   unasked): "we need an item or ability for cards to gain a "flee without consequence"
   ability imo". Belongs with step 3 (ability cards, ability slots). Open when it is
@@ -114,6 +118,38 @@ shelf ...") and is not repeated here. Newest decisions first.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
+## Slotted abilities; rules as in Dragon Age (the player's NOTES of 2026-12-15; NOTHING BUILT)
+
+The player, after the cooldown discs: "more notes: let's have "slotted" abilities that can
+be added to rules. FYI the rules are intended to be similar to dragon age style rules."
+
+**Claude's reading, not the player's words**
+
+- SLOTTED: an ability is something a card HOLDS in a slot (put in, taken out, as many as
+  its tier allows), and what it holds is what its rules can name. Today a card's abilities
+  are what its creature or class does, fixed (`f.keys`), and the tier gives RULE rows
+  (`AR.SlotsOf`), not ability slots. This is step 3 of the model the player took ("Fits,
+  build step 1"): an ability card spent on a fighter teaches a skill, and "a card may know
+  more skills than its tier has rule slots: the slots are what it takes into a fight".
+  Still to settle there: where ability cards come from (the whiteboard: a beaten boss
+  gives one of its own; a creature that uses a skill on you can drop it), whether
+  ability slots are their own count or the rule rows, whether a slotted ability can be
+  taken out again and kept.
+- AS IN DRAGON AGE: a list of rows read from the top, each "a condition: an action", the
+  first that holds is done; the number of rows grows with the character. That IS the
+  shape built (`AR.RulesOf`, `AR.WHENS`, the rows on a card's page). What that game's
+  rows have and ours do not: the condition names WHO it looks at (self, an ally, an
+  enemy) and the action lands on the one found ("ally under half: heal THAT ally";
+  "enemy: the one with least health: strike it"); conditions about the enemy beyond the
+  whole side's share (which one, what it is doing); rows switched off without being
+  emptied. Ours: nine fixed conditions, and each ability picks its own target (a Mend the
+  worst off, a blow the one in front with least health). The names and effects stay
+  ours (never another game's lists taken for this game's).
+- The player's earlier idea belongs here too: an item or ability for "flee without
+  consequence".
+
+**Not to start without the player's word.** Asked in the reply of that day.
+
 ## What is cooling, on the card (0.1.997; tag `stage/before-cooldown-marks`)
 
 The player asked whether Mend has a cooldown and what governs it (answered from the code:
@@ -153,9 +189,8 @@ down" like we see on the player action bar, or if you have a better idea?"
   colours; the place; 18 across on the card's own scale.
 - Nothing flashes when a mark is back. The window's rule: no glow.
 
-**Not known / unseen:** how an 18-unit disc reads at the board's card scale; whether the
-emblems are told apart that small; that a clipped child frame is cut on a card that is
-itself scaled (the pattern is the totem orbs', on unscaled frames).
+**Seen in game 2026-12-15:** "the discs are good". So the size reads, and a clipped child
+frame IS cut on a scaled card. Whether each emblem is told from the others was not said.
 
 **The tests.** 4k, 4l (the fight's telling, the rule's parts), 10aa2 to 10aa4 (the marks
 on a card, a fight watched tick by tick with hand-made events, a fight skipped): 583
