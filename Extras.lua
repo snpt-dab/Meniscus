@@ -4456,7 +4456,8 @@ end
 -- bags: spells(out) fills the list, in order. For spells AFTER the things
 -- in your bags (0.1.814): extra(out). side = -1 puts the disc on the map's
 -- left and opens its row leftward. nudge = { right, up }: the glyph's place
--- off the disc's middle, in units.
+-- off the disc's middle, in units. usable = true (0.1.979): what you can't
+-- use is left off the row ("What you can't use is left off a row", below).
 -- ── The wait between bandages (0.1.862) ───────────────────────────────────
 -- Asked for: "for first aid bandages in the potion flyout - it needs to have
 -- a countdown for when the next one can be used". The row draws an item's
@@ -4953,6 +4954,107 @@ function FP.After(w, n)
 end
 -- ── end of a quickslot's row kept open ────────────────────────────────────
 
+-- ── What you can't use is left off a row (0.1.979) ───────────────────────
+-- Asked for: "let's not place potions the character can't use, in the
+-- potions quickpip". The row took everything in the bags of the right kind:
+-- a potion of a level not yet reached, a bandage needing more First Aid.
+-- Whether you could is asked the way the bags' red wash asks it: the game
+-- writes what you fall short of in red on the thing's own tooltip
+-- (ns.ItemUnusable, Theme.lua: a level, a skill, a class), and the level is
+-- asked plainly besides. One rule for the potions' row and the food's.
+--   FU.Can(id)   -> true / false; a second value true while the game is
+--                   still fetching the thing (no verdict: it stays on the
+--                   row and is asked about again)
+--   FU.Pick(have, is, usable, out) -> fills out; true if any is still fetched
+--   FU.Again(st, waiting) -> whether to look once more (FU.TRIES in a row)
+--   FU.Wipe()    what was decided is forgotten: a level gained, a skill, a
+--                new place (FU.EVENTS)
+-- MinimalUIDB.flyskip: what was left off this session and the red line that
+-- said so, by the thing's name. READ IT FIRST if something is missing from
+-- a row.
+local FU = { cant = {}, AGAIN = 1.5, TRIES = 4, KEEP = 24,
+             EVENTS = { PLAYER_LEVEL_UP = true, SKILL_LINES_CHANGED = true, PLAYER_ENTERING_WORLD = true, ZONE_CHANGED_NEW_AREA = true } }
+EX.FlyUse = FU
+function FU.Note(id, why)
+    local db = MinimalUIDB
+    if not db then return end
+    if not FU.noted then FU.noted = true; db.flyskip = {} end
+    if type(db.flyskip) ~= "table" then db.flyskip = {} end
+    local name = itemName(id)
+    if db.flyskip[name] == nil then
+        local n = 0
+        for _ in pairs(db.flyskip) do n = n + 1 end
+        if n >= FU.KEEP then return end
+    end
+    db.flyskip[name] = tostring(ns.version) .. ": " .. why
+end
+function FU.Can(id)
+    local have = FU.cant[id]
+    if have ~= nil then return not have, false end
+    local why, known, wait = nil, false, false
+    if type(ns.ItemUnusable) == "function" then
+        local ok, w, again = pcall(ns.ItemUnusable, "item:" .. tostring(id))
+        if ok then
+            if again == true then wait = true
+            else
+                known = true
+                if type(w) == "string" and not secret(w) and w ~= "" then why = w end
+            end
+        end
+    end
+    if not why then
+        -- (the level, asked plainly: as the bags do)
+        local f = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
+        local need
+        if type(f) == "function" then
+            local ok, _, _, _, _, lv = pcall(f, id)
+            if ok then need = lv end
+        end
+        local mine = type(UnitLevel) == "function" and call(UnitLevel, "player") or nil
+        if num(need) and num(mine) then
+            known = true
+            if need > mine then
+                local pat = type(_G.ITEM_MIN_LEVEL) == "string" and _G.ITEM_MIN_LEVEL or "Requires Level %d"
+                local ok, said = pcall(string.format, pat, need)
+                why = ok and said or ("Requires Level " .. need)
+            end
+        end
+    end
+    if why then
+        FU.cant[id] = true
+        FU.Note(id, why)
+        return false, false
+    end
+    if known and not wait then
+        FU.cant[id] = false
+        return true, false
+    end
+    return true, true
+end
+function FU.Pick(have, is, usable, out)
+    local waiting = false
+    for id in pairs(have) do
+        if is(id) then
+            local can, wait = true, false
+            if usable then
+                local ok, c, w = pcall(FU.Can, id)
+                if ok then can, wait = c, w end
+            end
+            if wait then waiting = true end
+            if can then out[#out + 1] = id end
+        end
+    end
+    return waiting
+end
+function FU.Again(st, waiting)
+    if not waiting then st.tries = 0 return false end
+    if (st.tries or 0) >= FU.TRIES then return false end
+    st.tries = (st.tries or 0) + 1
+    return true
+end
+function FU.Wipe() wipe(FU.cant) end
+-- ── end of what you can't use ─────────────────────────────────────────────
+
 local function buildFlyout(spec)
     local S = 24
     local anchor = CreateFrame("Button", spec.name, UIParent, "SecureHandlerClickTemplate")
@@ -5100,6 +5202,9 @@ local function buildFlyout(spec)
     -- (Which places of `order` are spells; the spells after the bag's
     -- things, read again only when your spells change.)
     local asSpell, extra, extraStale = {}, {}, true
+    -- (0.1.979: looked at again while the game is still fetching a thing)
+    local soon
+    local fetch = {}
     local function byRank(a, b)
         local ra, rb = spec.rank(a), spec.rank(b)
         if ra ~= rb then return ra < rb end
@@ -5120,9 +5225,9 @@ local function buildFlyout(spec)
                 pcall(spec.extra, extra)
             end
             for bag = 0, (NUM_BAG_SLOTS or 4) do scanIDs(have, bag) end
-            for id in pairs(have) do
-                if spec.is(id) then order[#order + 1] = id end
-            end
+            -- (0.1.979: what you can't use is left off: FU, above)
+            local waiting = FU.Pick(have, spec.is, spec.usable, order)
+            if FU.Again(fetch, waiting) then C_Timer.After(FU.AGAIN, function() soon() end) end
             table.sort(order, byRank)
             if spec.extra then DISC.merge(order, asSpell, extra, PO_MAX) end
         end
@@ -5188,7 +5293,7 @@ local function buildFlyout(spec)
         update()
     end
     local due = false
-    local function soon()
+    soon = function()
         if due then return end
         due = true
         C_Timer.After(0.3, function()
@@ -5205,6 +5310,11 @@ local function buildFlyout(spec)
         pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
         pcall(ev.RegisterEvent, ev, "SPELL_UPDATE_COOLDOWN")
     end
+    -- (0.1.979: a level gained, a skill, a new place: what you could not
+    -- use is asked about again)
+    if spec.usable then
+        for e in pairs(FU.EVENTS) do pcall(ev.RegisterEvent, ev, e) end
+    end
     ev:SetScript("OnEvent", function(_, e)
         -- (Spell cooldowns move at every cast: only the spells' places are
         -- looked at then, and a row with no spell on it not at all.)
@@ -5214,6 +5324,12 @@ local function buildFlyout(spec)
         end
         if e == "BAG_UPDATE_COOLDOWN" then pcall(update) return end
         if e == "SPELLS_CHANGED" or e == "PLAYER_ENTERING_WORLD" then extraStale = true end
+        if spec.usable and FU.EVENTS[e] then
+            FU.Wipe()
+            -- (the game may not know the new level in the event's own
+            -- moment: one more look)
+            if e == "PLAYER_LEVEL_UP" then C_Timer.After(2, function() FU.Wipe(); soon() end) end
+        end
         if e == "PLAYER_REGEN_ENABLED" and not stale then return end
         soon()
     end)
@@ -6211,7 +6327,7 @@ function EX:OnInit(db)
             -- (The flask is 0.3 to 0.4 of a unit low in its picture: one
             -- pixel up, offered with the mug's move and taken, 12-03.)
             nudge = { 0, 0.5 },
-            extra = function(out) DISC.spells("potions", out) end,
+            extra = function(out) DISC.spells("potions", out) end, usable = true,
             slot = db.food ~= false and 1 or 0, side = -1, label = "potion row" })
         if ok then potionRow = err elseif MinimalUIDB then MinimalUIDB.potionErr = tostring(err) end
     end
@@ -6224,7 +6340,7 @@ function EX:OnInit(db)
             -- of a unit LEFT, and all of it 0.3 to 0.4 low. The professions
             -- mark, measured the same day, is within 0.35 either way: left.)
             nudge = { 0.5, 0.5 },
-            extra = function(out) DISC.spells("food", out) end,
+            extra = function(out) DISC.spells("food", out) end, usable = true,
             slot = 0, side = -1, label = "food row" })
         if ok then foodRow = err elseif MinimalUIDB then MinimalUIDB.foodErr = tostring(err) end
     end

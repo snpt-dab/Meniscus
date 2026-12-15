@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [979] = {
+        "The potions quickslot no longer shows what your character can't use yet: a potion of a level not reached, a bandage needing more First Aid, something for another class.",
+        "The food and drink quickslot follows the same rule.",
+        "They come onto the row when you reach the level or the skill (after the fight, if you are in one).",
+    },
     [978] = {
         "Arena: cards show the whole figure again while the head-and-shoulders picture is being looked into; /men arena portrait still switches.",
         "Arena: a rare spawn now drops its card 1 time in 4 (was 1 in 12).",
