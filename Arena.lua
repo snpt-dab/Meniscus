@@ -272,7 +272,8 @@ function AR.SuitOf(f)
     if type(f) ~= "table" then return "might" end
     if f.pc then return AR.SUIT_CLASS[f.cls or ""] or "might" end
     local k = f.keys or {}
-    if k.sorcery or k.hex or k.mend or f.mana then return "sorcery" end
+    -- (anyone you talk to, whatever it can do: f.folk)
+    if k.sorcery or k.hex or k.mend or f.mana or f.folk then return "sorcery" end
     if k.venom or k.plague or k.stun or f.t == "Beast" then return "guile" end
     return "might"
 end
@@ -439,8 +440,8 @@ function AR.Shape(f, lvl, k)
     local strength = AR.ORDINARY * f.atk / f.ord.atk
     f.born = {
         str = strength, sta = AR.ORDINARY * f.hp / f.ord.hp,
-        int = f.keys.sorcery and max(AR.ORDINARY, strength) or AR.UNSCHOOLED,
-        spi = f.keys.mend and AR.ORDINARY or AR.UNSCHOOLED,
+        int = (f.keys.sorcery or f.schooled == "int") and max(AR.ORDINARY, strength) or AR.UNSCHOOLED,
+        spi = (f.keys.mend or f.schooled == "spi") and AR.ORDINARY or AR.UNSCHOOLED,
         agi = f.suit == "guile" and AR.NIMBLE or AR.ORDINARY,
     }
     return AR.Build(f, nil, 1)
@@ -541,10 +542,138 @@ function AR.BookScale()
     table.sort(list)
     return max(0.3, min(3, list[floor((#list + 1) / 2)]))
 end
+-- WHAT A CARD OF SOMEONE YOU TALKED TO CAN DO (0.1.1010). Until now every
+-- one of them mended. The player: "i'd like to discontinue having all NPC
+-- 'chat' card gains receive Mend, let's see if we can't use a bit of
+-- context to give them something more interesting, if there's anything
+-- available for that in the data". There is: the book keeps the line under
+-- its name (r.sub: "Priest Trainer", "Innkeeper", "Journeyman Blacksmith";
+-- MEASURED on the player's book, 169 of 241 have one) and what it is to
+-- you (r.ro: vendor, trainer, flight, ...). So: the first line of
+-- AR.FOLK_SUB whose word stands in its title (a Lua pattern, lower case;
+-- the narrower words first), else the first of AR.FOLK_ROLE it is, else
+-- AR.FOLK_ANY; of that line's abilities, the one its number picks (so two
+-- smiths need not be alike, and one smith is always the same). ONE
+-- ability, as before. Every line here is Claude's.
+AR.FOLK_SUB = {
+    { "warrior trainer", { "sweep", "brace", "rally", "riposte" } },
+    { "paladin trainer", { "oath", "aegis", "halo" } },
+    { "priest trainer", { "absolve", "chorus", "reprieve" } },
+    { "druid trainer", { "bloom", "bramble", "thrive" } },
+    { "shaman trainer", { "arc", "quicken", "salve" } },
+    { "mage trainer", { "sear", "freeze", "arc" } },
+    { "warlock trainer", { "siphon", "dread", "malice" } },
+    { "demon trainer", { "siphon", "dread", "malice" } },
+    { "rogue trainer", { "stiletto", "smoke", "slip" } },
+    { "hunter trainer", { "needle", "expose", "tangle" } },
+    { "weapon master", { "flurry", "riposte", "deathblow" } },
+    { "pet trainer", { "howl", "pounce", "frenzy" } },
+    { "stable", { "howl", "pounce", "frenzy" } },
+    { "handler", { "howl", "pounce", "frenzy" } },
+    { "gryphon", { "quicken", "pounce", "slip" } },
+    { "wind rider", { "quicken", "pounce", "slip" } },
+    { "hippogryph", { "quicken", "pounce", "slip" } },
+    { "flight", { "quicken", "pounce", "slip" } },
+    { "physician", { "mend", "reprieve", "salve" } },
+    { "first aid", { "mend", "reprieve", "salve" } },
+    { "drunk", { "daze", "abandon" } },
+    { "gun", { "needle", "expose", "exploit" } },
+    { "%f[%a]bow", { "needle", "expose", "exploit" } },
+    { "ranged", { "needle", "expose", "exploit" } },
+    { "engineer", { "spark", "jolt", "overload" } },
+    { "enchant", { "attune", "quicken", "mirror", "jinx" } },
+    { "arcane", { "attune", "quicken", "mirror", "jinx" } },
+    { "reagent", { "attune", "quicken", "mirror", "jinx" } },
+    { "alchem", { "lace", "salve", "spore" } },
+    { "herbal", { "lace", "salve", "spore" } },
+    { "skinn", { "gash", "hobble", "rind" } },
+    { "leather", { "gash", "hobble", "rind" } },
+    { "butcher", { "gash", "stiletto" } },
+    { "barber", { "gash", "stiletto" } },
+    { "fish", { "tangle", "hobble" } },
+    { "smith", { "brace", "bulwark", "breach" } },
+    { "armor", { "brace", "bulwark", "breach" } },
+    { "shield", { "brace", "bulwark", "breach" } },
+    { "weapon", { "breach", "crusher", "deathblow" } },
+    { "mining", { "crusher", "tremor", "brace" } },
+    { "miner", { "crusher", "tremor", "brace" } },
+    { "architect", { "crusher", "tremor", "brace" } },
+    { "tailor", { "aegis", "rime", "haven" } },
+    { "cloth", { "aegis", "rime", "haven" } },
+    { "innkeeper", { "salve", "boon", "vigil", "thrive" } },
+    { "cook", { "salve", "boon", "vigil", "thrive" } },
+    { "baker", { "salve", "boon", "vigil", "thrive" } },
+    { "food", { "salve", "boon", "vigil", "thrive" } },
+    { "drink", { "salve", "boon", "vigil", "thrive" } },
+    { "bartender", { "salve", "boon", "vigil", "thrive" } },
+    { "barmaid", { "salve", "boon", "vigil", "thrive" } },
+    { "vintner", { "salve", "boon", "vigil", "thrive" } },
+    { "%f[%a]wine", { "salve", "boon", "vigil", "thrive" } },
+    { "%f[%a]ale%f[%A]", { "salve", "boon", "vigil", "thrive" } },
+    { "banker", { "fortune", "tithe", "haven" } },
+    { "auction", { "fortune", "tithe", "haven" } },
+    { "guild", { "fortune", "tithe", "haven" } },
+    { "tabard", { "fortune", "tithe", "haven" } },
+    { "militia", { "rally", "oath", "bellow" } },
+    { "league", { "rally", "oath", "bellow" } },
+    { "dawn", { "rally", "oath", "bellow" } },
+    { "officer", { "rally", "oath", "bellow" } },
+    { "quartermaster", { "rally", "oath", "bellow" } },
+    { "adventurer", { "flurry", "boon" } },
+    { "suppl", { "fortune", "boon", "rally" } },
+    { "goods", { "fortune", "boon", "rally" } },
+    { "trade", { "fortune", "boon", "rally" } },
+    { "merchant", { "fortune", "boon", "rally" } },
+    { "vendor", { "fortune", "boon", "rally" } },
+}
+AR.FOLK_ROLE = {
+    { "inn", { "salve", "boon", "vigil" } },
+    { "flight", { "quicken", "pounce", "slip" } },
+    { "stable", { "howl", "pounce", "frenzy" } },
+    { "repair", { "brace", "bulwark", "breach" } },
+    { "trainer", { "rally", "attune", "boon" } },
+    { "bank", { "fortune", "tithe", "haven" } },
+    { "auction", { "fortune", "tithe", "haven" } },
+    { "vendor", { "fortune", "boon", "rally" } },
+    { "quest", { "boon", "rally", "omen", "aegis", "oath" } },
+}
+AR.FOLK_ANY = { "fortune", "omen", "boon", "jinx", "salve", "calm" }
+function AR.FolkAbil(id, sub, ro)
+    local pool
+    local title = str(sub) and sub:lower() or nil
+    if title then
+        for _, l in ipairs(AR.FOLK_SUB) do
+            if title:find(l[1]) then pool = l[2] break end
+        end
+    end
+    if not pool and type(ro) == "table" then
+        for _, l in ipairs(AR.FOLK_ROLE) do
+            if ro[l[1]] then pool = l[2] break end
+        end
+    end
+    pool = pool or AR.FOLK_ANY
+    return pool[(plain(id) and floor(id) or 0) % #pool + 1]
+end
+-- A card of one of them keeps what it could do when it was first looked at
+-- (`card.fa`): the book may learn its title later, and a card does not
+-- change under its owner. One found before this (it mended) is given its
+-- own the same way, and a rule of its that said Mend says that instead;
+-- unless a Mend is slotted on it, whose rule that then is.
+function AR.FolkKeep(card, d)
+    card.fa = d
+    if d == "mend" or type(card.r) ~= "table" then return end
+    for _, item in ipairs(type(card.ab) == "table" and card.ab or {}) do
+        if type(item) == "table" and item.d == "mend" then return end
+    end
+    for _, r in pairs(card.r) do
+        if type(r) == "table" and r.d == "mend" then r.d, r.w = d, AR.ABIL[d].when or "always" end
+    end
+end
 -- A creature as a fighter: nil for one with no name or no level. One you
 -- only talk to is nobody's enemy: it is made only with `folk` (a card of
--- it), at `lvlIf` or AR.FOLK_LEVEL where the book has no level, and mends.
-function AR.Fighter(id, k, folk, lvlIf)
+-- it), at `lvlIf` or AR.FOLK_LEVEL where the book has no level, and can do
+-- `fa` (its card's own) or what AR.FolkAbil says.
+function AR.Fighter(id, k, folk, lvlIf, fa)
     local B = ns.Bestiary
     local r = B and B.view and B.view(id)
     if type(r) ~= "table" or not str(r.n) then return nil end
@@ -595,7 +724,12 @@ function AR.Fighter(id, k, folk, lvlIf)
     -- the middle one means "fights and has mana" is taken from the game's
     -- family, not measured here.)
     if r.mana or r.uc == "MAGE" or r.uc == "PALADIN" then f.mana = true end
-    if isFolk then f.keys.mend = true end
+    if isFolk then
+        local d = (str(fa) and AR.ABIL[fa]) and fa or AR.FolkAbil(id, r.sub, r.ro)
+        f.fa, f.keys[AR.ABIL[d].key] = d, true
+        -- (the stat its ability goes by is one it was born with)
+        f.schooled = AR.AbilStat(AR.ABIL[d])
+    end
     if AR.TOUGH[rk or ""] then f.keys.guard = true end
     f.suit = AR.SuitOf(f)
     return AR.Shape(f, lvl, k)
@@ -1516,8 +1650,9 @@ function AR.OfCard(card, k)
     if type(card) ~= "table" then return nil end
     local f
     if type(card.pc) == "table" then f = AR.Friend(card.pc, k)
-    elseif plain(card.id) then f = AR.Fighter(card.id, k, true, card.l) end
+    elseif plain(card.id) then f = AR.Fighter(card.id, k, true, card.l, card.fa) end
     if not f then return nil end
+    if f.fa and card.fa ~= f.fa then AR.FolkKeep(card, f.fa) end
     local q, tier = AR.TierOf(card)
     local lv = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1))
     AR.Build(f, (AR.Points(card)), tier.mul, lv)
@@ -2829,6 +2964,7 @@ function AR.TellAbil(item)
     if not item then return end
     ns:Print("An ability! " .. AR.AbilWord(item) .. ". (/men arena)")
     AR.Sound("find")
+    if AR.AbilFanfare then pcall(AR.AbilFanfare, item) end
 end
 -- A kill's other throw, apart from the card's: an ability, any of them from
 -- any creature ("from all classes and mobs ... random drops"). Its own throw,
@@ -3534,6 +3670,101 @@ function AR.FanSpark(plan, t, i)
     return math.cos(th) * far, math.sin(th) * far - 0.15 * u * u, (1 - u) * plan.glow
 end
 function AR.FanOn() return AR.db ~= nil and AR.db.fanfare ~= false end
+-- AN ABILITY FOUND, SLAMMED ONTO THE SCREEN (0.1.1010). The player: "i need
+-- ability cards to also suffer some pomp and celebration. i received one
+-- and didn't even realize it. let's also slam it onto the screen at the top
+-- left with some chroma and flashes". Until now an ability found was a line
+-- in the chat and a sound. Now it has the card's place at the top left and
+-- waits its turn with the cards (AR.fanQueue), and comes otherwise:
+--   THE SLAM: it comes at AR.ABFAN.from times its size and is down in
+--     AR.ABFAN.slam seconds, faster and faster; where it lands it gives
+--     (dent, for squash seconds) and shakes (shakeBy, dying over shake).
+--   THE CHROMA: the card split in two colours, a red one to its left and a
+--     cyan one to its right (AR.CHROMA): two ghosts of the card behind it
+--     and two of its emblem on it, splitBy apart as it lands and together
+--     again in split seconds; each ring of light has a red one inside it
+--     and a cyan one outside.
+--   THE FLASHES: the card itself goes white at the blow (white seconds),
+--     the light behind it is white at the blow and the school's colour
+--     after; every later beat flashes and splits again, weaker (again).
+-- What a level adds is AR.ABPOMP (beats, rays, sparks, glow, how long it
+-- sits), read as the card's AR.POMP is, so the card's lights serve
+-- (AR.FanLights). An ability's small card has no creature's picture, so
+-- unlike a card it can change its size every frame. Every number is
+-- Claude's first go.
+AR.ABPOMP = {
+    { beats = 2, rays = 6, sparks = 10, glow = 0.80, sit = 5.0 },
+    { beats = 2, rays = 8, sparks = 14, glow = 0.85, sit = 5.5 },
+    { beats = 3, rays = 10, sparks = 18, glow = 0.90, sit = 6.0 },
+    { beats = 3, rays = 12, sparks = 24, glow = 0.95, sit = 6.5 },
+    { beats = 4, rays = 14, sparks = 32, glow = 1.00, sit = 7.0 },
+}
+-- (k: the small card's size on the screen, of its size in the tray; w, h:
+-- the small card as made, the same numbers as AC_W and AC_H further down)
+AR.ABFAN = { k = 2.8, from = 2.4, slam = 0.16, squash = 0.14, dent = 0.10, shake = 0.35, shakeBy = 8, split = 0.7, splitBy = 14, again = 0.4, white = 0.22, hold = 1.0, w = 60, h = 66 }
+AR.CHROMA = { { 1, 0.12, 0.30 }, { 0.10, 0.90, 1 } }
+function AR.AbFanPlan(lv)
+    lv = max(1, min(#AR.ABPOMP, plain(lv) and floor(lv) or 1))
+    local p, F, B = AR.ABPOMP[lv], AR.FAN, AR.ABFAN
+    -- (fly: the fall, so that the first beat is the blow, as a card's first
+    -- beat is its landing)
+    local plan = { abil = true, q = 1, lv = lv, k = B.k, beats = p.beats, rays = p.rays, sparks = p.sparks, glow = p.glow,
+        fly = B.slam, hold = B.hold, slide = F.slide, sit = p.sit, fade = F.fade }
+    plan.total = plan.fly + plan.hold + plan.slide + plan.sit + plan.fade
+    return plan
+end
+-- Where the ability's card rests on a screen `sw` by `sh`: its middle from
+-- the screen's middle. The card's own place: the same edges.
+function AR.AbFanRest(plan, sw, sh)
+    local F, B = AR.FAN, AR.ABFAN
+    return -sw / 2 + F.edge + B.w * plan.k / 2, sh / 2 - F.edge - B.h * plan.k / 2
+end
+-- Where it is `t` seconds in: its middle, its size, how strongly it is
+-- shown, which moment. Nothing once it is over.
+function AR.AbFanPose(plan, t, sw, sh)
+    if type(plan) ~= "table" or not plain(t) or t < 0 or t >= plan.total then return nil end
+    local B = AR.ABFAN
+    local k = plan.k
+    local x, y = AR.AbFanRest(plan, sw, sh)
+    if t < plan.fly then
+        local u = t / plan.fly
+        return x, y, k * (B.from + (1 - B.from) * u * u), min(1, u * 2.5), "slam"
+    end
+    local s = t - plan.fly
+    if s < B.shake then
+        local left = (1 - s / B.shake) ^ 2
+        x, y = x + B.shakeBy * left * math.sin(s * 70), y - B.shakeBy * 0.6 * left * math.cos(s * 55)
+    end
+    if s < B.squash then return x, y, k * (1 - B.dent * math.sin(math.pi * s / B.squash)), 1, "hit" end
+    if s < plan.hold then return x, y, k, 1, "hold" end
+    s = s - plan.hold
+    if s < plan.slide then return x, y, k, 1, "ease" end
+    s = s - plan.slide
+    if s < plan.sit then return x, y, k, 1, "sit" end
+    return x, y, k, 1 - (s - plan.sit) / plan.fade, "fade"
+end
+-- (how far apart the two colours stand, to each side: opening as it falls,
+-- widest at the blow, together again after; a later beat parts them again)
+function AR.AbFanSplit(plan, t)
+    local B = AR.ABFAN
+    if t < 0 then return 0 end
+    if t < plan.fly then return B.splitBy * t / plan.fly end
+    local best = 0
+    for b = 1, plan.beats do
+        local u = (t - AR.FanBeatAt(plan, b)) / (b == 1 and B.split or B.split / 2)
+        if u >= 0 and u < 1 then best = max(best, (b == 1 and 1 or B.again) * B.splitBy * (1 - u) ^ 2) end
+    end
+    return best
+end
+-- (how white the card is: whole at the blow, less at a later beat)
+function AR.AbFanWhite(plan, t)
+    local best = 0
+    for b = 1, plan.beats do
+        local u = (t - AR.FanBeatAt(plan, b)) / AR.ABFAN.white
+        if u >= 0 and u < 1 then best = max(best, (b == 1 and 1 or AR.ABFAN.again) * (1 - u) ^ 2) end
+    end
+    return best
+end
 local CW, CH, GAP, SIDE = 186, 286, 24, 20
 -- TWO SIDES (0.1.915; the player: "i'd like this to instead be side by side,
 -- with my party being on the left, and the boss mob being on the right. we
@@ -4732,28 +4963,13 @@ local function fanPut(f, x, y, k)
     c:SetPoint("CENTER", UIParent, "CENTER", x / k, y / k)
     return true
 end
--- One frame of the show: the card as strongly shown as the time says, the
--- lights as strong as the time says. Over: the next find, or the frame
--- put away.
-function AR.FanStep(dt)
-    local f = fan
-    if not f or not f.plan then return end
-    local plan = f.plan
-    f.t = f.t + ((plain(dt) and dt > 0) and dt or 0)
-    local t = f.t
-    local sw, sh = fanScreen()
-    local x, y, k, a, phase = AR.FanPose(plan, t, sw, sh)
-    if not x then return AR.FanNext() end
-    f.phase = phase
-    local c = f.card
-    -- (nothing here unless the screen's size changed under the show)
-    fanPut(f, x, y, k)
-    c:SetAlpha(a)
+-- The show's lights at `x`, `y`, shown `a` strongly, for a card `H` high,
+-- in the colour `col`: the flash, the rings, the rays, the sparks.
+function AR.FanLights(f, plan, t, x, y, a, H, col)
     local L = f.lights
     L:ClearAllPoints()
     L:SetPoint("CENTER", UIParent, "CENTER", x, y)
     L:SetAlpha(a)
-    local col, H = f.col, CH * k
     local flash = AR.FanFlash(plan, t)
     f.burst:SetSize(H * 2.2, H * 2.2)
     f.burst:SetVertexColor(col[1], col[2], col[3], flash)
@@ -4790,6 +5006,30 @@ function AR.FanStep(dt)
             tx:SetVertexColor(1, 1, 1, 0)
         end
     end
+end
+-- One frame of the show: the card as strongly shown as the time says, the
+-- lights as strong as the time says. Over: the next find, or the frame
+-- put away.
+function AR.FanStep(dt)
+    local f = fan
+    if not f or not f.plan then return end
+    local plan = f.plan
+    f.t = f.t + ((plain(dt) and dt > 0) and dt or 0)
+    local t = f.t
+    local sw, sh = fanScreen()
+    -- (an ability's show goes its own way: AR.FanAbilStep)
+    if plan.abil then
+        if not AR.FanAbilStep(f, plan, t, sw, sh) then return AR.FanNext() end
+        return
+    end
+    local x, y, k, a, phase = AR.FanPose(plan, t, sw, sh)
+    if not x then return AR.FanNext() end
+    f.phase = phase
+    local c = f.card
+    -- (nothing here unless the screen's size changed under the show)
+    fanPut(f, x, y, k)
+    c:SetAlpha(a)
+    AR.FanLights(f, plan, t, x, y, a, CH * k, f.col)
     -- (the two highest tiers' rim shimmers, as on the table)
     if c.foil and c.rim then
         local s = 0.5 + 0.5 * math.sin(t * (c.foilK or 2.2))
@@ -4801,8 +5041,9 @@ function AR.FanNext()
     if fan then fan.plan = nil end
     local e = table.remove(AR.fanQueue, 1)
     while e do
-        local fighter = AR.OfCard(e.card, AR.BookScale())
-        if fighter then
+        local fighter = not e.item and AR.OfCard(e.card, AR.BookScale())
+        local abil = e.item ~= nil and AR.ABIL[e.item.d or ""] ~= nil and not AR.fanAbilDead
+        if fighter or abil then
             if not fan then
                 local ok, got = pcall(buildFan)
                 if not ok or not got then
@@ -4814,6 +5055,17 @@ function AR.FanNext()
                 AR.FanFrame = got
             end
             local f = fan
+            if abil then
+                if AR.FanAbilShow(f, e) then return true end
+                -- (its part of the frame could not be made: no ability is
+                -- shown again this session, the cards still are)
+                AR.fanAbilDead = true
+            end
+        end
+        if fighter then
+            local f = fan
+            if f.abil then AR.FanAbilOff(f) end
+            f.card:Show()
             local q, tier = AR.TierOf(e.card)
             f.plan, f.t, f.col, f.entry = AR.FanPlan(q), 0, AR.TierColor(q), e
             if #AR.fanQueue > 0 then AR.FanCut(f.plan, 0) end
@@ -4830,7 +5082,7 @@ function AR.FanNext()
             AR.FanStep(0)
             return true
         end
-        fanNote("not shown: the bestiary does not know it")
+        fanNote(e.item and "not shown: an ability" or "not shown: the bestiary does not know it")
         e = table.remove(AR.fanQueue, 1)
     end
     if fan then fan:Hide() end
@@ -4855,6 +5107,22 @@ function AR.Fanfare(card, lucky, sample)
         return false
     end
     AR.fanQueue[#AR.fanQueue + 1] = { card = card, lucky = lucky and true or false }
+    if fan and fan.plan then
+        AR.FanCut(fan.plan, fan.t)
+        return true
+    end
+    return AR.FanNext()
+end
+-- An ability found: shown now, or after what waits. What is shown is a copy
+-- (the one in the tray may be slotted or grown meanwhile). `sample`: only
+-- looked at.
+function AR.AbilFanfare(item, sample)
+    if type(item) ~= "table" or not AR.ABIL[item.d or ""] or AR.fanDead or AR.fanAbilDead or not (sample or AR.FanOn()) then return false end
+    if #AR.fanQueue >= AR.FAN.most then
+        fanNote("not shown: too many at once")
+        return false
+    end
+    AR.fanQueue[#AR.fanQueue + 1] = { item = { d = item.d, lv = item.lv, xp = item.xp } }
     if fan and fan.plan then
         AR.FanCut(fan.plan, fan.t)
         return true
@@ -4973,6 +5241,149 @@ local function fillAbilCard(b, item, own)
         b.stat:SetTexture(MEDIA .. st[3])
         b.stat:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
     end
+end
+-- THE ABILITY'S PART OF THE SHOW'S FRAME (see AR.ABFAN), made at the first
+-- ability found: its small card as the tray draws one, taking no mouse; a
+-- red and a cyan ghost of the card under it and of its emblem on it; a
+-- white sheet over it; a red and a cyan ring for every ring of light; its
+-- name and "New ability" under where it rests, on a frame that takes no
+-- part in the blow.
+function AR.FanAbilMake(f)
+    if f.abil then return f.abil end
+    local lv = f.lights:GetFrameLevel()
+    local ghosts = {}
+    for i, c in ipairs(AR.CHROMA) do
+        local g = CreateFrame("Frame", nil, f)
+        g:SetSize(AC_W, AC_H)
+        g:SetFrameLevel(lv + 1)
+        ns.RoundedRect(g, -8, 0, 6, c[1], c[2], c[3], 1)
+        g:SetAlpha(0)
+        ghosts[i] = g
+    end
+    local b = makeAbilCard(f)
+    b:SetFrameLevel(lv + 2)
+    if b.EnableMouse then b:EnableMouse(false) end
+    b.ghosts = {}
+    for i, c in ipairs(AR.CHROMA) do
+        local t = b:CreateTexture(nil, "OVERLAY", nil, 2)
+        t:SetSize(15, 15)
+        t:SetBlendMode("ADD")
+        t:SetVertexColor(c[1], c[2], c[3], 0)
+        b.ghosts[i] = t
+    end
+    b.white = CreateFrame("Frame", nil, b)
+    b.white:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+    b.white:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+    b.white:SetFrameLevel(lv + 3)
+    ns.RoundedRect(b.white, 0, 0, 6, 1, 1, 1, 1)
+    b.white:SetAlpha(0)
+    local fringe = {}
+    for i = 1, #f.rings do
+        fringe[i] = {}
+        for j, c in ipairs(AR.CHROMA) do
+            local t = f.lights:CreateTexture(nil, "ARTWORK")
+            t:SetTexture(MEDIA .. "halo.tga")
+            t:SetBlendMode("ADD")
+            t:SetPoint("CENTER")
+            t:SetVertexColor(c[1], c[2], c[3], 0)
+            fringe[i][j] = t
+        end
+    end
+    local w = CreateFrame("Frame", nil, f)
+    w:SetSize(2, 2)
+    f.abilName = text(w, 14, true)
+    f.abilName:SetPoint("TOP", w, "TOP", 0, 0)
+    f.abilSay = text(w, 10, false, T.textDim)
+    f.abilSay:SetPoint("TOP", f.abilName, "BOTTOM", 0, -3)
+    f.ghosts, f.fringe, f.abilWords, f.abil = ghosts, fringe, w, b
+    return b
+end
+-- (a card's turn: the ability's part put away)
+function AR.FanAbilOff(f)
+    if not f.abil then return end
+    f.abil:Hide()
+    f.abilWords:Hide()
+    for _, g in ipairs(f.ghosts) do g:Hide() end
+    for _, pair in ipairs(f.fringe) do
+        for j, tx in ipairs(pair) do tx:SetVertexColor(AR.CHROMA[j][1], AR.CHROMA[j][2], AR.CHROMA[j][3], 0) end
+    end
+end
+-- The ability `e.item` put on the show's frame `f`. False when its part of
+-- the frame could not be made (`MinimalUIDB.arenafanfail` says why).
+function AR.FanAbilShow(f, e)
+    local item = e.item
+    local ok, b = pcall(AR.FanAbilMake, f)
+    if not ok or not b then
+        if MinimalUIDB then MinimalUIDB.arenafanfail = tostring(b) end
+        return false
+    end
+    local sc, mk = AR.SCHOOL[AR.SchoolOf(item.d) or ""], AR.MARK[item.d]
+    f.plan, f.t, f.entry = AR.AbFanPlan(AR.AbilLv(item)), 0, e
+    f.col = (sc and sc.color) or (mk and mk[2]) or { 1, 1, 1 }
+    if #AR.fanQueue > 0 then AR.FanCut(f.plan, 0) end
+    f.card:Hide()
+    fillAbilCard(b, item)
+    for _, tx in ipairs(b.ghosts) do
+        tx:SetShown(mk ~= nil)
+        if mk then tx:SetTexture(MEDIA .. mk[1] .. ".tga") end
+    end
+    f.abilName:SetText(AR.AbilWord(item))
+    f.abilName:SetTextColor(f.col[1], f.col[2], f.col[3])
+    f.abilSay:SetText("New ability")
+    b:Show()
+    f.abilWords:Show()
+    for _, g in ipairs(f.ghosts) do g:Show() end
+    f:Show()
+    fanNote("shown: ability")
+    AR.FanStep(0)
+    return true
+end
+-- One frame of an ability's show. False once it is over.
+function AR.FanAbilStep(f, plan, t, sw, sh)
+    local x, y, k, a, phase = AR.AbFanPose(plan, t, sw, sh)
+    if not x then return false end
+    f.phase = phase
+    local b = f.abil
+    -- (a scaled frame's place is counted in its own units)
+    b:SetScale(k)
+    b:ClearAllPoints()
+    b:SetPoint("CENTER", UIParent, "CENTER", x / k, y / k)
+    b:SetAlpha(a)
+    local d = AR.AbFanSplit(plan, t)
+    local seen = min(1, d / 3) * 0.9
+    for i, g in ipairs(f.ghosts) do
+        local side, c = i == 1 and -1 or 1, AR.CHROMA[i]
+        g:SetScale(k)
+        g:ClearAllPoints()
+        g:SetPoint("CENTER", UIParent, "CENTER", (x + side * d) / k, y / k)
+        g:SetAlpha(a * seen)
+        local tx = b.ghosts[i]
+        tx:ClearAllPoints()
+        tx:SetPoint("CENTER", b.disc, "CENTER", side * d / 2 / k, 0)
+        tx:SetVertexColor(c[1], c[2], c[3], seen)
+    end
+    local white = AR.AbFanWhite(plan, t)
+    b.white:SetAlpha(white * 0.85)
+    -- (the lights and the words stand where it rests: they do not shake)
+    local x0, y0 = AR.AbFanRest(plan, sw, sh)
+    local H, col = AR.ABFAN.h * plan.k, f.col
+    f.abilWords:ClearAllPoints()
+    f.abilWords:SetPoint("TOP", UIParent, "CENTER", x0, y0 - H / 2 - 8)
+    f.abilWords:SetAlpha(a)
+    -- (the light is white at the blow and the school's colour after)
+    AR.FanLights(f, plan, t, x0, y0, a, H, { col[1] + (1 - col[1]) * white, col[2] + (1 - col[2]) * white, col[3] + (1 - col[3]) * white })
+    for i, pair in ipairs(f.fringe) do
+        local wide, strong = AR.FanRing(plan, t, i)
+        for j, tx in ipairs(pair) do
+            local c = AR.CHROMA[j]
+            if wide then
+                local w = H * wide * (j == 1 and 0.93 or 1.07)
+                tx:SetSize(w, w)
+            end
+            tx:SetVertexColor(c[1], c[2], c[3], wide and strong * 0.8 or 0)
+        end
+    end
+    return true
 end
 -- (its tooltip: its name and level; its school, who it is for, its stat
 -- and how often; then a line for each thing it does)
@@ -5265,6 +5676,8 @@ function AR:Refresh()
     win.veil:SetShown(ready and S.land ~= nil and not S.boss)
     win.vs:SetShown(S.land ~= nil or S.boss ~= nil)
     win.speed:SetShown(S.land ~= nil or S.boss ~= nil)
+    -- (the fight is over: nothing is left to ask about)
+    if win.leave and S.state ~= "fight" then win.leave:Hide() end
     if win.speed.Refresh then win.speed:Refresh() end
     -- the deck: a list, the wheel moves it
     local list = AR.DeckList(a, AR.db and AR.db.deckSort or "found", AR.scale or 1)
@@ -6333,6 +6746,100 @@ function AR.MakeTrayPanel()
     AR.PanelSkin(p)
     win.traySide = p
 end
+-- ESCAPE CLOSES THE WINDOW (0.1.1010). The player: "i also need the Escape
+-- key to close the window; it's currently not. i'm good with putting a
+-- confirmation on there if a battle has commenced, but otherwise let's just
+-- close it on Escape". WHY it did not, READ in Windows.lua: the window's
+-- name stood in the game's list of windows that Escape hides
+-- (UISpecialFrames), but the docks take a window of theirs OUT of that list
+-- a frame after it is built (hook(), "building": dropSpecial) and close it
+-- by their own stand-in instead, and that stand-in only knows windows named
+-- "MinimalUI..." (isOurs): this one was left on neither. So the window's
+-- name is not put in the list at all, and a frame of its own stands there
+-- (MeniscusArenaEsc, which the docks do not know: the way their stand-in,
+-- MeniscusEscProxy, works), shown exactly while the window is. The
+-- game hiding it IS the key: then the window closes, or, while a fight is
+-- being shown, a question comes up ("Leave the fight?": Stay, Leave), and
+-- Escape again is Stay. A fight left is fought to its end unseen, as when
+-- the window is closed any other way. What each press did is counted in
+-- MinimalUIDB.arenaesc: READ IT FIRST if Escape still does nothing (no
+-- count at all: the key never reached the frame).
+function AR.EscNote(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.arenaesc
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.arenaesc = t
+    end
+    t[what] = (plain(t[what]) and t[what] or 0) + 1
+end
+function AR.EscAsk(on)
+    if win and win.leave then win.leave:SetShown(on and true or false) end
+end
+-- One press of Escape: "stay" (the question was up), "ask", "close".
+function AR.OnEscape()
+    if not (win and win:IsShown()) then return nil end
+    if win.leave and win.leave:IsShown() then
+        AR.EscAsk(false)
+        AR.EscNote("escape: stayed")
+        return "stay"
+    end
+    if S.state == "fight" and win.leave then
+        AR.EscAsk(true)
+        AR.EscNote("escape: asked, a fight is on")
+        return "ask"
+    end
+    AR.EscNote("escape: closed")
+    win:Hide()
+    return "close"
+end
+-- (the frame is shown exactly while the window is; by us, so no key)
+function AR.EscSync()
+    local p = AR.esc
+    if not p then return end
+    p.byUs = true
+    p:SetShown(win ~= nil and win:IsShown())
+    p.byUs = false
+end
+function AR.MakeEsc()
+    local p = CreateFrame("Frame", "MeniscusArenaEsc", UIParent)
+    p:SetSize(1, 1)
+    p:Hide()
+    p:SetScript("OnHide", function(self)
+        -- (put away by us, or unseen only because the whole interface is:
+        -- hidden with its parent, a frame still reads as shown)
+        if self.byUs or self:IsShown() then return end
+        pcall(AR.OnEscape)
+        -- (back up for the next press, once the game is done with its list)
+        if C_Timer and C_Timer.After then C_Timer.After(0, AR.EscSync) else AR.EscSync() end
+    end)
+    -- the question
+    local q = CreateFrame("Frame", nil, win)
+    q:SetSize(250, 86)
+    q:SetPoint("CENTER", win, "CENTER", 0, 0)
+    q:SetFrameLevel(win:GetFrameLevel() + 60)
+    q:EnableMouse(true)
+    ns.RoundedRect(q, -8, 0, 10, T.border[1], T.border[2], T.border[3], 1)
+    ns.RoundedRect(q, -7, 1, 9, FILL[1], FILL[2], FILL[3], 1)
+    q.title = text(q, 12, true)
+    q.title:SetPoint("TOP", q, "TOP", 0, -18)
+    q.title:SetText("Leave the fight?")
+    q.stay = ns.Pill(q, "Stay", function()
+        AR.EscAsk(false)
+        AR.EscNote("stayed, by the pill")
+    end, { h = 22, pad = 22, minW = 84 })
+    q.stay:SetPoint("BOTTOMLEFT", q, "BOTTOMLEFT", 16, 14)
+    q.go = ns.Pill(q, "Leave", function()
+        AR.EscAsk(false)
+        AR.EscNote("left the fight")
+        win:Hide()
+    end, { h = 22, pad = 22, minW = 84, primary = true })
+    q.go:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", -16, 14)
+    q:Hide()
+    win.leave = q
+    table.insert(UISpecialFrames, "MeniscusArenaEsc")
+    AR.esc = p
+end
 local function build()
     win = CreateFrame("Frame", "MeniscusArena", UIParent)
     win:SetSize(W, H)
@@ -6354,7 +6861,10 @@ local function build()
     end)
     win:SetPoint("CENTER", 0, 20)
     win:Hide()
-    table.insert(UISpecialFrames, "MeniscusArena")
+    -- (Escape: a frame of its own in the game's list, AR.MakeEsc; if that
+    -- can't be made, the window's own name as before, which only holds
+    -- where the docks are not running)
+    if not pcall(AR.MakeEsc) then table.insert(UISpecialFrames, "MeniscusArena") end
     ns.RoundedRect(win, -8, 0, 14, T.border[1], T.border[2], T.border[3], 1)
     ns.RoundedRect(win, -7, 1, 13, unpack(FILL))
     win.shell = ns:CreateShell(win)
@@ -6880,9 +7390,12 @@ local function build()
     win:SetScript("OnShow", function()
         pcall(fit)
         pcall(AR.RestLook)
+        AR.EscSync()
         AR:Refresh()
     end)
     win:SetScript("OnHide", function()
+        AR.EscAsk(false)
+        AR.EscSync()
         -- (a fight being shown is shown to its end unseen: it was settled when it began)
         if S.state == "fight" then pcall(AR.Go, AR) end
         -- (a card being carried is let go of, nowhere)
@@ -6939,11 +7452,18 @@ local function command(rest)
     if rest == "fanfare" then
         if not AR.db then return ns:Print("The arena is switched off.") end
         AR.db.fanfare = AR.db.fanfare == false
-        return ns:Print("A card found is shown on the screen: " .. (AR.db.fanfare and "on." or "off."))
+        return ns:Print("A card or an ability found is shown on the screen: " .. (AR.db.fanfare and "on." or "off."))
     end
     -- (a look at the show for a tier, with a card of yours: nothing is found)
     local tierWord = type(rest) == "string" and rest:match("^find%s*(.-)%s*$")
     if tierWord then
+        -- ("find ability", "find ability 3": the show for an ability, at a
+        -- level; nothing is found)
+        local lvWord = tierWord:lower():match("^ability%s*(%d*)$")
+        if lvWord then
+            if not AR.AbilFanfare({ d = AR.ABILS[math.random(#AR.ABILS)], lv = tonumber(lvWord) or 1 }, true) then ns:Print("The show could not be made.") end
+            return
+        end
         local a = AR.Bank()
         if not a or #a.deck == 0 then return ns:Print("There is no card in your deck to show yet.") end
         local q = tonumber(tierWord)

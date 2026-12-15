@@ -165,7 +165,7 @@ MinimalUIDB = { bestiary = {
   [20] = { n = "Rat", hi = 1, t = "Critter", ag = 1 },
   [21] = { n = "Grub", hi = 1, t = "Critter", ag = 1, hp = { [1] = 30 } },
   [22] = { n = "Pup", hi = 2, t = "Beast", ag = 1 },
-  [30] = { n = "Vendor", hi = 20, np = true, ro = { vendor = true } },
+  [30] = { n = "Vendor", hi = 20, np = true, ro = { vendor = true }, sub = "Physician" },
   [31] = { n = "Guard", hi = 30, ag = 2 },
   [32] = { n = "Skull", hi = -1, ag = 1 },
   [33] = { hi = 10 },
@@ -283,7 +283,7 @@ ex('k = AR.BookScale()')
 check('2a a creature: health as the book has it, its hardest hit held near its level', ev('AR.Fighter(10, k).hp') == 200 and ev('AR.Fighter(10, k).atk') == 20 and ev('AR.Fighter(18, k).atk') == ev('math.floor(1.8 * AR.BaseHit(9) + 0.5)'))
 check('2b one you only talk to is nobody\'s enemy', ev('AR.Fighter(30, k)') is None and ev('AR.Fighter(31, k)') is None)
 ex('v = AR.Fighter(30, k, true); h = AR.Fighter(35, k, true, 7); h2 = AR.Fighter(35, k, true)')
-check('2c but can be a card: it mends, at its level, or the one handed in, or five', ev('v.lvl') == 20 and ev('v.keys.mend') and ev('v.folk') and ev('h.lvl') == 7 and ev('h2.lvl') == 5 and ev('h2.keys.mend'))
+check('2c but can be a card, at its level, or the one handed in, or five; it can do one thing, by what the book says of it (section 31): a physician mends, a hermit of whom nothing is known does not', ev('v.lvl') == 20 and ev('v.keys.mend') and ev('v.fa') == 'mend' and ev('v.folk') and ev('h.lvl') == 7 and ev('h2.lvl') == 5 and not ev('h2.keys.mend') and ev('h2.fa') == 'calm' and ev('h2.keys.calm'))
 check('2d a creature does not mend; an elite guards, a rare does not', not ev('AR.Fighter(10, k).keys.mend') and ev('AR.Fighter(17, k).keys.guard') and not ev('AR.Fighter(19, k).keys.guard') and not ev('AR.Fighter(10, k).keys.guard'))
 check('2e no name, no level, a skull: no fighter', ev('AR.Fighter(32, k)') is None and ev('AR.Fighter(33, k)') is None and ev('AR.Fighter(34, k)') is None and ev('AR.Fighter(999, k)') is None)
 ex('p = AR.Friend({ n = "Pal", c = "PRIEST", l = 10 }, k); q = AR.Friend({ n = "Odd", c = "TINKER", l = 10 }, k); r = AR.Friend({ n = "Rog", c = "ROGUE", l = 4 }, 1)')
@@ -671,7 +671,7 @@ ex('GROUP = { { n = "", c = "PRIEST", l = 14 }, { n = "Friend Two", c = "ROGUE",
 check('8f someone who can\'t be read, an empty group, no group: the creature\'s card', ev('g4.id') == 10 and ev('g5.id') == 10 and ev('g6.id') == 10)
 ex('rolls = a.rolls; t1 = AR.TalkRoll(30, fixed(0.5)); t2 = AR.TalkRoll(30, fixed(0)); mid = a.rolls; t3 = AR.TalkRoll(35, fixed(1 / 60 - 0.001)); t3b = AR.TalkRoll(31, fixed(1 / 60)); t3c = AR.DROP.talk < 1 / 40 and AR.DROP.talk > 1 / 100; t4 = AR.TalkRoll(35, fixed(0))')
 check('8g someone talked to: one chance a day each, one in sixty (one in forty before; "decrease the odds of an NPC chat card award a bit"): fewer, and not next to never', ev('AR.DROP.talk') == 1 / 60 and ev('t3c') is True and ev('t1') is None and ev('t2') is None and ev('mid == rolls + 1') and ev('t3.id') == 35 and ev('t3b') is None and ev('t4') is None and ev('a.rolls == rolls + 3'))
-check('8h such a card mends, at the level it was found at', ev('t3.l') == 12 and ev('AR.OfCard(t3, 1).keys.mend') and ev('AR.OfCard(t3, 1).lvl') == 12 and ev('t3.n') == 'Hermit')
+check('8h such a card is at the level it was found at, and keeps what it can do', ev('t3.l') == 12 and ev('AR.OfCard(t3, 1).keys.calm') and ev('t3.fa') == 'calm' and ev('AR.OfCard(t3, 1).lvl') == 12 and ev('t3.n') == 'Hermit')
 ex('CLOCK = CLOCK + 86400; t5 = AR.TalkRoll(30, fixed(0)); t6 = AR.TalkRoll(30, fixed(0)); n = 0; for _ in pairs(a.talked) do n = n + 1 end')
 check('8i the next day it is a chance again, and yesterday\'s are forgotten', ev('t5.id') == 30 and ev('t6') is None and ev('n') == 1)
 ex('t7 = AR.TalkRoll(10, fixed(0)); t8 = AR.TalkRoll(999, fixed(0))')
@@ -2010,7 +2010,7 @@ check('18S a card of the party has its grip in the accent, its row ringed and li
       and ve('hogTile.edge.inset') == 0 and ve('hogTile.fill.inset') == 1, (ve('onE'), ve('onF'), ve('offF'), ve('overF')))
 arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
-      'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
+      'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier; an ability found is slammed down there too. /men arena fanfare turns that off, and /men arena find epic or find ability shows you one.' in arena_card and 'A card of someone you talked to can do one thing that fits their trade.' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain blows land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
       and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or a blow lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, who it is for, and the stat that feeds it. Point at one for what it does. A spell can't miss and reaches either row. The menu over the tray shows one school alone. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. It grows with the fights won using it." in arena_card and "that card gets points in a stat the spent one was good at, more for a higher tier. Or it is given up for one ability it came with, in the place of the points: the ability goes to your tray, at a higher level for a higher tier." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
@@ -2641,7 +2641,7 @@ fx('PRINTS = {}; ns.commands.arena("fanfare"); offSaid = PRINTS[#PRINTS]; offDb 
 fx('ns.commands.arena("find legendary"); sWord = F.tier.text; sShown = F.shown; sWho = F.card.f.card; sDeck = #a.deck; sLast = a.deck[#a.deck]; sQ = sLast.q; run(F.plan.total + 0.1); ns.commands.arena("find 2"); sWord2 = F.tier.text; run(F.plan.total + 0.1); ns.commands.arena("find"); sWord3 = F.tier.text; run(F.plan.total + 0.1); ns.commands.arena("find Rare"); sWord4 = F.tier.text; run(F.plan.total + 0.1)')
 fx('ns.commands.arena("fanfare"); onSaid = PRINTS[#PRINTS]; onDb = AR.db.fanfare; AR.Tell(epic); onShown = F.shown; run(F.plan.total + 0.1); opened = OPENED')
 check('22q "/men arena fanfare" turns the show off and on and says so; off, a find is told and nothing is shown',
-      fe('offSaid') == 'A card found is shown on the screen: off.' and fe('offDb') is False and fe('offShown') is False and fe('offWait') == 0 and 'A card!' in fe('offTold') and fe('onSaid') == 'A card found is shown on the screen: on.' and fe('onDb') is True and fe('onShown'), (fe('offSaid'), fe('offShown'), fe('onSaid')))
+      fe('offSaid') == 'A card or an ability found is shown on the screen: off.' and fe('offDb') is False and fe('offShown') is False and fe('offWait') == 0 and 'A card!' in fe('offTold') and fe('onSaid') == 'A card or an ability found is shown on the screen: on.' and fe('onDb') is True and fe('onShown'), (fe('offSaid'), fe('offShown'), fe('onSaid')))
 check('22r "/men arena find <tier>" plays the show for a tier, by its word or its number, with your newest card, though the show is switched off: nothing is found, the card itself is not changed, and the window is not opened; with no tier named it is the card\'s own',
       fe('sShown') and fe('sWord') == 'LEGENDARY' and fe('sWho ~= sLast') and fe('sWho.id == sLast.id') and fe('sDeck == n0') and fe('#a.deck == n0') and fe('sQ') == 4 and fe('sLast.q') == 4 and fe('sWord2') == 'Uncommon' and fe('sWord3') == 'EPIC' and fe('sWord4') == 'Rare' and not fe('MeniscusArena and MeniscusArena.shown'),
       (fe('sWord'), fe('sWord2'), fe('sWord3'), fe('sWord4'), fe('sQ')))
@@ -3765,6 +3765,279 @@ check('29b the speed\'s menu: a dropdown under "VS", in the room between the par
 check('29c "all equipped abilities": a card of two rules with a third ability slotted on it has a mark for each, what its rules use first and the one no rule uses last and faint; a card that can do nothing has none; the enemy\'s cards have none, a mage with a Bolt of its own neither (nothing of an enemy\'s cools)',
       ce('put2') is True and ce('rulesG') == 2 and ce('kG') == 'plague,bane,tempest*,-,-,-,-' and ce('aG') == '1,1,0.35' and ce('dG') == 3 and ce('kW') == '-,-,-,-,-,-,-' and ce('dW') == 0 and ce('foeK') != '' and ce('foeK').replace('-', '').replace(',', '').replace('0', '') == '' and ce('foeId') == 14 and ce('foeHas') == 'bolt' and ce('foeM') == '-,-,-,-,-,-,-0',
       (ce('kG'), ce('aG'), ce('dG'), ce('kW'), ce('foeK'), ce('foeId'), ce('foeHas'), ce('foeM')))
+
+# 30. AN ABILITY FOUND, SLAMMED ONTO THE SCREEN (0.1.1010). The player: "i need ability cards to also suffer some pomp
+# and celebration. i received one and didn't even realize it. let's also slam it onto the screen at the top left with
+# some chroma and flashes".
+wa = fresh(SCREEN, three=False)
+ae, ax = wa.eval, wa.execute
+ax(r"""
+function near(a, b, e) return math.abs(a - b) < (e or 0.001) end
+B, FN = AR.ABFAN, AR.FAN
+function AP(lv) return AR.AbFanPlan(lv) end
+grow = true; for lv = 2, 5 do local a, b = AP(lv - 1), AP(lv); for _, key in ipairs({ "sit", "beats", "rays", "sparks", "glow" }) do if b[key] < a[key] then grow = false end end; if not (b.total > a.total and b.sparks > a.sparks and b.rays > a.rays) then grow = false end end
+function pose(lv, t) local x, y, k, a, ph = AR.AbFanPose(AP(lv), t, 1920, 1080); return x and { x = x, y = y, k = k, a = a, ph = ph } or nil end
+p2 = AP(2); rx, ry = AR.AbFanRest(p2, 1920, 1080)
+a0 = pose(2, 0); a1 = pose(2, p2.fly * 0.5); a2 = pose(2, p2.fly - 1e-6); hit0 = pose(2, p2.fly); hitM = pose(2, p2.fly + B.squash / 2); hold = pose(2, p2.fly + B.squash + 0.01); still = pose(2, p2.fly + B.shake + 0.001)
+ease = pose(2, p2.fly + p2.hold + 0.1); sit = pose(2, p2.fly + p2.hold + p2.slide + 0.1); fade = pose(2, p2.total - p2.fade / 2); gone = pose(2, p2.total); before = pose(2, -0.1)
+-- (the fall: smaller every moment, and by more every moment; never under its size)
+falls, faster, last, lastD = true, true, nil, 0; for i = 0, 40 do local p = pose(2, p2.fly * i / 40.001); if last then local dk = last - p.k; if dk <= 0 then falls = false end; if dk <= lastD + 1e-12 then faster = false end; lastD = dk end; if p.k < p2.k - 1e-9 then falls = false end; last = p.k end
+-- (the shake: never further than its most, less and less)
+far, late = 0, 0; for i = 0, 200 do local t = p2.fly + B.shake * i / 200; local p = pose(2, t); local d = math.max(math.abs(p.x - rx), math.abs(p.y - ry)); if d > far then far = d end; if i >= 150 and d > late then late = d end end
+function split(t) return AR.AbFanSplit(p2, t) end function white(t) return AR.AbFanWhite(p2, t) end
+beat2 = AR.FanBeatAt(p2, 2)
+""")
+check('30a what a level adds to an ability\'s show: never less of anything, more rays and sparks and a longer sit with every level; two beats of light at the first level, four at the fifth; a level out of range is the nearest; the small card\'s size is the tray\'s',
+      ae('grow') and ae('#AR.ABPOMP') == ae('AR.ABIL_TOP') and ae('AP(1).beats') == 2 and ae('AP(5).beats') == 4 and ae('AP(5).sparks') == 32 and ae('AP(0).lv') == 1 and ae('AP(9).lv') == 5 and ae('AP(nil).lv') == 1 and ae('AP(2.7).lv') == 2 and ae('AP(3).abil') is True
+      and ae('near(p2.total, p2.fly + p2.hold + p2.slide + p2.sit + p2.fade)') and ae('p2.fly == B.slam') and ae('B.w == AR.Layout.acW and B.h == AR.Layout.acH') and ae('AP(5).beats <= #AR.POMP and AP(5).rays <= AR.POMP[5].rays and AP(5).sparks <= AR.POMP[5].sparks'))
+check('30b "slam it onto the screen at the top left": it comes unseen at 2.4 times its size, in its place from the first frame; it falls faster and faster and is down, at its own size, in 0.16 s; where it lands it gives (a tenth smaller at the most) and is jolted; the shake is never more than 8 pixels, dies away and is over in 0.35 s; then it stands at the top left, 40 pixels from both edges, through hold, ease and sit, and fades; nothing before and after',
+      ae('a0.ph') == 'slam' and ae('a0.a') == 0 and ae('near(a0.k, p2.k * B.from)') and ae('B.from') == 2.4 and ae('near(a0.x, rx) and near(a0.y, ry)') and ae('a1.a') == 1 and ae('a1.k < a0.k and a1.k > a2.k') and ae('near(a2.k, p2.k, 0.001)') and ae('falls') and ae('faster') and ae('B.slam') == 0.16
+      and ae('hit0.ph') == 'hit' and ae('near(hit0.k, p2.k)') and ae('hit0.y < ry') and ae('near(hitM.k, p2.k * 0.9)') and ae('hold.ph') == 'hold' and ae('hold.k == p2.k') and ae('far <= 8 + 1e-9 and far > 3') and ae('late < 1') and ae('still.x == rx and still.y == ry') and ae('B.shake') == 0.35
+      and ae('near(rx - B.w * p2.k / 2, -960 + 40)') and ae('near(ry + B.h * p2.k / 2, 540 - 40)') and ae('ease.ph') == 'ease' and ae('sit.ph') == 'sit' and ae('sit.x == rx and sit.y == ry and sit.k == p2.k and sit.a == 1') and ae('fade.ph') == 'fade' and ae('near(fade.a, 0.5)') and ae('gone') is None and ae('before') is None,
+      (ae('a0.k'), ae('a2.k'), ae('hitM.k'), ae('far'), ae('late'), ae('falls'), ae('faster')))
+check('30c the chroma and the flashes by the time alone: the two colours open as it falls, stand widest (14 pixels to each side) at the blow and are together again 0.7 s after; the card is all white at the blow and clear 0.22 s after; the second beat parts them and whitens it again, four tenths as much',
+      ae('split(0)') == 0 and ae('near(split(p2.fly / 2), 7)') and ae('near(split(p2.fly), 14)') and ae('split(p2.fly + 0.2) < 14 and split(p2.fly + 0.2) > 0') and ae('split(p2.fly + 0.29) > split(beat2 - 0.001)') and ae('near(split(beat2), 14 * 0.4, 0.2)') and ae('split(p2.fly + B.split + B.split) ') == 0 and ae('split(-1)') == 0
+      and ae('white(p2.fly - 0.001)') == 0 and ae('white(p2.fly)') == 1 and ae('white(p2.fly + 0.1) < 0.5') and ae('white(p2.fly + B.white + 0.01)') == 0 and ae('near(white(beat2), 0.4)') and ae('white(p2.total)') == 0,
+      (ae('split(p2.fly)'), ae('split(beat2)'), ae('white(beat2)')))
+# on the screen
+ax(r"""
+a = AR.Bank(); PRINTS = {}; heard(); later()
+it = AR.AbilNew(a, "venom"); it.lv = 2; tray0 = #a.abils; AR.TellAbil(it); F = MeniscusArenaFind; hA = heard(); told = PRINTS[#PRINTS]
+function run(s, step) local t = 0; step = step or 1 / 60; while t < s - 1e-9 do F.scripts.OnUpdate(F, math.min(step, s - t)); t = t + step end end
+function X(w) return w.point[4] * (w.scale or 1) end function Y(w) return w.point[5] * (w.scale or 1) end
+function lit(list) local n = 0; for _, tx in ipairs(list) do if tx.vcolor[4] > 0 then n = n + 1 end end; return n end
+A = F.abil; G = F.ghosts; pl = F.plan; col = AR.SCHOOL.venom.color; rx, ry = AR.AbFanRest(pl, 1920, 1080)
+first = { ph = F.phase, k = A.scale, a = A.alpha, x = X(A), y = Y(A), shown = F.shown, card = F.card.shown, abil = A.shown, name = A.name.text, lvl = A.lvl.text, item = A.item, word = F.abilName.text, wcol = F.abilName.color, say = F.abilSay.text, white = A.white.alpha, burst = F.burst.vcolor[4] }
+levels = { lights = F.lights.flevel, ghost = G[1].flevel, card = A.flevel, white = A.white.flevel }
+made = { mouse = A.mouse, click = A.scripts.OnClick, enter = A.scripts.OnEnter, nG = #G, nE = #A.ghosts, eBlend = A.ghosts[1].blend, eFile = A.ghosts[1].file, iFile = A.icon.file, parent = A.parent == F, gw = G[1].w, gh = G[1].h, fr = #F.fringe, frFile = F.fringe[1][1].file, frBlend = F.fringe[1][1].blend, wordsParent = F.abilWords.parent == F }
+it.lv = 5; kept = F.entry.item ~= it and F.entry.item.lv
+run(pl.fly * 0.5); mid = { k = A.scale, a = A.alpha, gl = X(G[1]), gr = X(G[2]), ga = G[1].alpha, x = X(A) }
+run(pl.fly * 0.5 + 0.001)
+blow = { ph = F.phase, k = A.scale, x = X(A), y = Y(A), gl = X(G[1]), gr = X(G[2]), gy = Y(G[1]), gk = G[1].scale, ga = G[1].alpha, el = A.ghosts[1].point[4], er = A.ghosts[2].point[4], eOn = A.ghosts[1].point[2] == A.disc, ea = A.ghosts[1].vcolor[4], ec1 = A.ghosts[1].vcolor, ec2 = A.ghosts[2].vcolor, white = A.white.alpha,
+  burst = F.burst.vcolor, bw = F.burst.w, lx = F.lights.point[4], ly = F.lights.point[5], ring = F.rings[1].vcolor[4], ringW = F.rings[1].w, ring2 = F.rings[2].vcolor[4], fr1 = F.fringe[1][1].vcolor, fr2 = F.fringe[1][2].vcolor, frW1 = F.fringe[1][1].w, frW2 = F.fringe[1][2].w, frLater = F.fringe[2][1].vcolor[4], wy = F.abilWords.point[5], wx = F.abilWords.point[4], wp = F.abilWords.point[1] }
+run(0.5); after = { burst = F.burst.vcolor, white = A.white.alpha, rays = lit(F.rays), sparks = lit(F.sparks), ring2 = F.rings[2].vcolor[4], fr2 = F.fringe[2][1].vcolor[4] }
+run(pl.hold + pl.slide); rest = { ph = F.phase, k = A.scale, x = X(A), y = Y(A), ga = G[1].alpha, ea = A.ghosts[1].vcolor[4], white = A.white.alpha, burst = F.burst.vcolor[4], fr = F.fringe[1][1].vcolor[4] + F.fringe[2][2].vcolor[4], wa = F.abilWords.alpha }
+run(pl.sit - 0.5 + 0.3); fading = { ph = F.phase, a = A.alpha, wa = F.abilWords.alpha, la = F.lights.alpha }; run(0.5); over = { shown = F.shown, plan = F.plan }
+""")
+if ae('MinimalUIDB.arenafanfail'): print('the ability fanfare: ' + str(ae('MinimalUIDB.arenafanfail')))
+check('30d an ability found ("i received one and didn\'t even realize it") is told and heard as before, and shown: on the show\'s own frame, its small card as the tray draws it (its name, its level), taking no mouse, in place of a creature\'s card; under where it rests its name with its level in its school\'s colour and "New ability"; the first frame is the slam\'s beginning: unseen, 2.4 times its size, nothing lit; what is shown is a copy (the one in the tray may grow meanwhile)',
+      'An ability! Venom +1' in ae('told') and ae('hA') != '' and ae('#a.abils') == ae('tray0') and ae('first.shown') is True and ae('first.card') is False and ae('first.abil') is True and ae('first.name') == 'Venom' and ae('first.lvl') == '+1' and ae('first.item.d') == 'venom' and ae('made.parent') is True and ae('made.mouse') is False and ae('made.click') is None and ae('made.enter') is None
+      and ae('first.word') == 'Venom +1' and ae('first.wcol[1] == col[1] and first.wcol[2] == col[2] and first.wcol[3] == col[3]') and ae('first.say') == 'New ability' and ae('made.wordsParent') is True and ae('first.ph') == 'slam' and ae('first.a') == 0 and ae('near(first.k, pl.k * 2.4)') and ae('near(first.x, rx, 0.01) and near(first.y, ry, 0.01)') and ae('first.white') == 0 and ae('first.burst') == 0
+      and ae('pl.lv') == 2 and ae('kept') == 2 and ae('MinimalUIDB.arenafan["shown: ability"]') == 1,
+      (ae('told'), ae('first.shown'), ae('first.card'), ae('first.name'), ae('first.lvl'), ae('first.word'), ae('first.ph'), ae('first.k'), ae('kept')))
+check('30e "some chroma": a red ghost of the card and a cyan one, as large as it and under it (over the lights), and one of each of its emblem on it, lit by adding; half way down they stand apart, red to the left and cyan to the right, the card still in its place; at the blow 14 pixels to each side, at the card\'s height and size, the emblem\'s by half as much on its disc; sitting, they are together and unseen',
+      ae('made.nG') == 2 and ae('made.nE') == 2 and ae('made.gw == AR.Layout.acW and made.gh == AR.Layout.acH') and ae('levels.ghost > levels.lights and levels.card > levels.ghost and levels.white > levels.card') and ae('made.eBlend') == 'ADD' and ae('made.eFile == made.iFile') and ae('made.eFile') is not None
+      and ae('AR.CHROMA[1][1] > 0.9 and AR.CHROMA[1][2] < 0.3 and AR.CHROMA[2][1] < 0.3 and AR.CHROMA[2][3] > 0.9') and ae('mid.gl < mid.x - 3 and mid.gr > mid.x + 3 and near(mid.x - mid.gl, mid.gr - mid.x, 0.01)') and ae('mid.ga > 0') and ae('near(mid.x, rx, 0.01)')
+      and ae('near(blow.x - blow.gl, 14, 0.3) and near(blow.gr - blow.x, 14, 0.3)') and ae('near(blow.gy, blow.y, 0.01)') and ae('blow.gk == blow.k') and ae('blow.ga > 0.8') and ae('blow.eOn') is True and ae('blow.el < 0 and blow.er > 0 and near(blow.er * blow.k, 7, 0.2)') and ae('blow.ea > 0.8')
+      and ae('blow.ec1[1] == AR.CHROMA[1][1] and blow.ec2[3] == AR.CHROMA[2][3]') and ae('rest.ga') == 0 and ae('rest.ea') == 0,
+      (ae('mid.gl'), ae('mid.x'), ae('mid.gr'), ae('blow.x - blow.gl'), ae('blow.er * blow.k'), ae('blow.ga'), ae('rest.ga')))
+check('30f "and flashes": at the blow the card is white and the light behind it white, wider than the card twice over, where the card rests (the lights do not shake with it); the first ring runs with a red ring inside it and a cyan one outside, the second not yet; half a second on the second flash is all but over, rays stand and sparks fly, the second ring has run with its two colours; sitting, nothing is white and no ring is lit',
+      ae('blow.ph') == 'hit' and ae('blow.white > 0.8') and ae('blow.burst[1] > 0.97 and blow.burst[2] > 0.97 and blow.burst[3] > 0.97 and blow.burst[4] > 0.6') and ae('blow.bw > AR.Layout.acH * pl.k * 2') and ae('near(blow.lx, rx, 0.01) and near(blow.ly, ry, 0.01)') and ae('blow.x ~= rx or blow.y ~= ry')
+      and ae('blow.ring > 0') and ae('blow.ring2') == 0 and ae('blow.fr1[4] > 0 and blow.fr2[4] > 0') and ae('blow.fr1[1] == AR.CHROMA[1][1] and blow.fr2[3] == AR.CHROMA[2][3]') and ae('blow.frW1 < blow.ringW and blow.frW2 > blow.ringW') and ae('blow.frLater') == 0 and ae('made.fr') == ae('#F.rings') and ae('made.frFile').endswith('halo.tga') and ae('made.frBlend') == 'ADD'
+      and ae('after.white < 0.02') and ae('after.rays') == 8 and ae('after.sparks > 0') and ae('after.ring2 > 0 and after.fr2 > 0') and ae('rest.white') == 0 and ae('rest.burst') == 0 and ae('rest.fr') == 0,
+      (ae('blow.white'), ae('blow.burst[4]'), ae('blow.ring'), ae('blow.frW1'), ae('blow.ringW'), ae('blow.frW2'), ae('after.rays'), ae('after.sparks')))
+check('30g it sits at the top left at its size, its words under it (they took no part in the blow), then fades, card, words and lights together, and the frame is put away',
+      ae('rest.ph') == 'sit' and ae('near(rest.x, rx, 0.01) and near(rest.y, ry, 0.01)') and ae('rest.k == pl.k') and ae('near(rest.x - AR.Layout.acW * rest.k / 2, -960 + 40, 0.5)') and ae('near(rest.y + AR.Layout.acH * rest.k / 2, 540 - 40, 0.5)') and ae('blow.wp') == 'TOP' and ae('near(blow.wx, rx, 0.01)') and ae('near(blow.wy, ry - AR.Layout.acH * pl.k / 2 - 8, 0.01)')
+      and ae('rest.wa') == 1 and ae('fading.ph') == 'fade' and ae('fading.a < 1 and fading.a > 0') and ae('fading.wa == fading.a and fading.la == fading.a') and ae('over.shown') is False and ae('over.plan') is None, (ae('rest.ph'), ae('rest.k'), ae('fading.ph'), ae('over.shown')))
+ax(r"""
+-- a kill that gives a card and an ability: the card first, the ability after it
+AR.ABIL_DROP = { kill = 1 }; deck0 = #a.deck; tray1 = #a.abils; PRINTS = {}
+function fixed(v) return function() return v end end
+kc, ki = AR.KillRoll(10, fixed(0)); both = { card = kc ~= nil, item = ki ~= nil, wait = #AR.fanQueue, cardOn = F.card.shown, abilOn = A.shown, who = F.card.f and F.card.f.card == kc, sit = F.plan.sit, isAbil = F.plan.abil }
+run(F.plan.total - F.t + 0.01); second = { abilOn = A.shown, cardOn = F.card.shown, isAbil = F.plan and F.plan.abil, d = A.item and A.item.d, want = ki and ki.d, wait = #AR.fanQueue, sit = F.plan and F.plan.sit, ph = F.phase }
+-- a card after an ability: the ability's part is put away
+c3 = AR.Add(a, { id = 12, q = 3 }); AR.ABIL_DROP = { kill = 0 }; run(F.plan.fly + 0.02); litFr = F.fringe[1][1].vcolor[4]; AR.Tell(c3); cut = F.plan.sit
+run(F.plan.total - F.t + 0.01); third = { abilOn = A.shown, cardOn = F.card.shown, who = F.card.f.card == c3, ghosts = G[1].shown or G[2].shown, words = F.abilWords.shown, fr = F.fringe[1][1].vcolor[4] + F.fringe[1][2].vcolor[4], isAbil = F.plan.abil, tier = F.tier.text }
+run(F.plan.total + 0.1); done3 = F.shown
+-- no more than six wait; an ability nobody knows is not shown
+for i = 1, 9 do AR.TellAbil(it) end; many = #AR.fanQueue; note = MinimalUIDB.arenafan["not shown: too many at once"]; AR.fanQueue = {}; run(F.plan.total + 0.1); unknown = AR.AbilFanfare({ d = "nothing" }); unknownNil = AR.AbilFanfare(nil); stillOff = F.shown
+-- switched off: told, not shown; the look at it is shown all the same and gives nothing
+ns.commands.arena("fanfare"); PRINTS = {}; AR.TellAbil(it); off = { shown = F.shown, wait = #AR.fanQueue, told = PRINTS[#PRINTS] }
+trayN = #a.abils; ns.commands.arena("find ability 3"); look = { shown = F.shown, abil = A.shown, lv = F.plan and F.plan.lv, tray = #a.abils, lvl = A.lvl.text, known = A.item and AR.ABIL[A.item.d] ~= nil }; run(F.plan.total + 0.1)
+ns.commands.arena("find ability"); look1 = F.plan and F.plan.lv; run(F.plan.total + 0.1); ns.commands.arena("fanfare")
+""")
+check('30h a kill that gives a card and an ability: the card is shown first and sits only a moment, the ability waits and then has the screen to itself, slammed, for its whole length; a card found while an ability is shown waits its turn too, and then the ability\'s card, its ghosts, its words and its coloured rings are put away',
+      ae('both.card') and ae('both.item') and ae('both.wait') == 1 and ae('both.cardOn') is True and ae('both.abilOn') is False and ae('both.who') is True and ae('both.sit') == 0.8 and not ae('both.isAbil')
+      and ae('second.abilOn') is True and ae('second.cardOn') is False and ae('second.isAbil') is True and ae('second.d == second.want') and ae('second.wait') == 0 and ae('second.sit == AR.ABPOMP[1].sit') and ae('second.ph') == 'slam'
+      and ae('litFr > 0') and ae('cut') == 0.8 and ae('third.abilOn') is False and ae('third.cardOn') is True and ae('third.who') is True and ae('third.ghosts') is False and ae('third.words') is False and ae('third.fr') == 0 and not ae('third.isAbil') and ae('third.tier') == 'Rare' and ae('done3') is False,
+      (ae('both.wait'), ae('both.cardOn'), ae('both.abilOn'), ae('both.sit'), ae('second.abilOn'), ae('second.ph'), ae('third.cardOn'), ae('third.fr')))
+check('30i no more than six wait; what is no ability is not shown; switched off ("/men arena fanfare") an ability is told and not shown; "/men arena find ability 3" plays the show at a level though it is off, and "find ability" at the first: nothing is found',
+      ae('many') == 6 and ae('note') == 2 and ae('unknown') is False and ae('unknownNil') is False and ae('stillOff') is False and ae('off.shown') is False and ae('off.wait') == 0 and 'An ability!' in ae('off.told')
+      and ae('look.shown') is True and ae('look.abil') is True and ae('look.lv') == 3 and ae('look.lvl') == '+2' and ae('look.tray == trayN') and ae('#a.abils == trayN') and ae('look.known') is True and ae('look1') == 1,
+      (ae('many'), ae('note'), ae('off.shown'), ae('look.shown'), ae('look.lv'), ae('look.lvl'), ae('look1')))
+# its part of the frame cannot be made: the cards are still shown
+wk = fresh(SCREEN, three=False)
+wk.execute(r"""
+a = AR.Bank(); it = AR.AbilNew(a, "bolt"); local rr = ns.RoundedRect; local n = 0
+ns.RoundedRect = function(f, ...) if BREAK then error("no paint") end return rr(f, ...) end
+c = AR.Add(a, { id = 12, q = 2 }); AR.Tell(c); F = MeniscusArenaFind; for _ = 1, 400 do if not F.plan then break end; F.scripts.OnUpdate(F, 0.25) end
+BREAK = true; PRINTS = {}; r1 = AR.AbilFanfare(it); told1 = (function() AR.TellAbil(it); return PRINTS[#PRINTS] end)(); shown1 = F.shown; why = MinimalUIDB.arenafanfail; dead = AR.fanAbilDead; BREAK = false
+r2 = AR.AbilFanfare(it); AR.Tell(c); shown2 = F.shown; card2 = F.card.shown; who2 = F.card.f.card == c
+""")
+check('30j the ability\'s part of the frame cannot be made: the ability is found and told all the same, nothing is shown and why is kept; no ability is tried again this session, and a card found is shown as ever',
+      wk.eval('r1') is False and 'An ability!' in wk.eval('told1') and wk.eval('shown1') is False and 'no paint' in str(wk.eval('why')) and wk.eval('dead') is True and wk.eval('r2') is False and wk.eval('shown2') is True and wk.eval('card2') is True and wk.eval('who2') is True,
+      (wk.eval('r1'), wk.eval('shown1'), str(wk.eval('why'))[:60], wk.eval('shown2')))
+
+# 31. WHAT A CARD OF SOMEONE YOU TALKED TO CAN DO (0.1.1010). The player: "i'd like to discontinue having all NPC
+# 'chat' card gains receive Mend, let's see if we can't use a bit of context to give them something more interesting,
+# if there's anything available for that in the data".
+wt = fresh(SCREEN, three=False)
+te2, tx2 = wt.eval, wt.execute
+tx2(r"""
+BK = MinimalUIDB.bestiary; a = AR.Bank()
+-- (every ability a title or a role can give, over the numbers 0 to 11, sorted)
+function pool(sub, ro) local set, out = {}, {}; for id = 0, 11 do set[AR.FolkAbil(id, sub, ro)] = true end; for d in pairs(set) do out[#out + 1] = d end; table.sort(out); return table.concat(out, ",") end
+function line(list) local t = {}; for i, d in ipairs(list) do t[i] = d end; table.sort(t); return table.concat(t, ",") end
+function sub(word) for _, l in ipairs(AR.FOLK_SUB) do if l[1] == word then return line(l[2]) end end end
+function role(word) for _, l in ipairs(AR.FOLK_ROLE) do if l[1] == word then return line(l[2]) end end end
+bad, mends, empty, lower = "", "", false, true
+for _, lists in ipairs({ AR.FOLK_SUB, AR.FOLK_ROLE }) do for _, l in ipairs(lists) do
+  if #l[2] == 0 then empty = true end; if l[1]:gsub("%%f%[%%A%]", "") ~= l[1]:gsub("%%f%[%%A%]", ""):lower() then lower = false end
+  for _, d in ipairs(l[2]) do if not AR.ABIL[d] then bad = bad .. d .. " " end; if d == "mend" then mends = mends .. l[1] .. "," end end
+end end
+for _, d in ipairs(AR.FOLK_ANY) do if not AR.ABIL[d] then bad = bad .. d .. " " end; if d == "mend" then mends = mends .. "any," end end
+same = AR.FolkAbil(7, "Innkeeper") == AR.FolkAbil(7, "Innkeeper") and AR.FolkAbil(7, "Innkeeper") == AR.FolkAbil(7, "INNKEEPER")
+odd = { AR.FolkAbil(nil, "Innkeeper"), AR.FolkAbil(-3, "Innkeeper"), AR.FolkAbil(2.9, "Innkeeper"), AR.FolkAbil(2, "Innkeeper"), AR.FolkAbil(5, nil, nil), AR.FolkAbil(5, 12, "x") }
+""")
+check('31a the lists: every ability a title or a role gives is one of ours, no line is empty, the words are lower case; Mend is among a physician\'s and a first-aid trainer\'s and nowhere else',
+      te2('bad') == '' and te2('empty') is False and te2('lower') is True and te2('mends') == 'physician,first aid,' and te2('#AR.FOLK_SUB > 40') and te2('#AR.FOLK_ANY') == 6)
+TITLES = [('Priest Trainer', 'priest trainer'), ('Innkeeper', 'innkeeper'), ('General Supplies', 'suppl'), ('Guild Master', 'guild'), ('Expert Enchanter', 'enchant'), ('Fishing Supplier', 'fish'),
+          ('Journeyman Blacksmith', 'smith'), ('Leather Armor Merchant', 'leather'), ('Cloth & Leather Armor Merchant', 'leather'), ('Heavy Armor Merchant', 'armor'), ('Armorer & Shieldcrafter', 'armor'),
+          ('Traveling Ranged Weapon Salesman', 'ranged'), ('Weapon Master', 'weapon master'), ('Weapons Merchant', 'weapon'), ('Gunsmith', 'gun'), ('Bowyer', '%f[%a]bow'), ('Bow & Gun Merchant', 'gun'),
+          ('Herbalism Trainer', 'herbal'), ('First Aid Trainer', 'first aid'), ('Ale and Wine', '%f[%a]wine'), ('Demon Trainer', 'demon trainer'), ('Pet Trainer', 'pet trainer'), ('Mining Trainer', 'mining'),
+          ("Miners' League", 'miner'), ('Cooking Trainer', 'cook'), ('Gryphon Master', 'gryphon'), ('Banker', 'banker'), ('Mage Trainer', 'mage trainer'), ('Warlock Trainer', 'warlock trainer'),
+          ('Skinner', 'skinn'), ('Expert Tailor', 'tailor'), ('Tabard Vendor', 'tabard'), ('Reagent Vendor', 'reagent'), ('Food & Drink Vendor', 'food'), ('Drunk', 'drunk'), ('The Argent Dawn', 'dawn'),
+          ('Journeyman Engineer', 'engineer'), ('Alchemy Supplies', 'alchem'), ('Trade Supplier', 'suppl'), ('Butcher', 'butcher'), ('Stable Master', 'stable'), ('Pale Ale', '%f[%a]ale%f[%A]')]
+wrong = [(t, w, wt.eval('pool(...)', t), wt.eval('sub(...)', w)) for t, w in TITLES if wt.eval('pool(...)', t) != wt.eval('sub(...)', w)]
+check('31b by its title, the narrower word first: a leather armor merchant is of leather and not of armor, a gunsmith of guns and not a smith, a ranged weapon salesman of the ranged (and no "ale" is read in "salesman"), a weapon master is not a weapon merchant, a herbalism trainer is of herbs; the six in the player\'s own deck each have a line',
+      wrong == [] and te2('pool("Priest Trainer")') == 'absolve,chorus,reprieve' and te2('pool("Innkeeper")') == 'boon,salve,thrive,vigil' and te2('pool("Fishing Supplier")') == 'hobble,tangle' and te2('pool("Expert Enchanter")') == 'attune,jinx,mirror,quicken', wrong[:3])
+check('31c the one its number picks: the same for the same one every time, whatever the title\'s case; each of a line\'s abilities for some number (above); a number that is none, below nought or broken still picks one of the line',
+      te2('same') is True and all(te2('AR.ABIL[odd[%d]] ~= nil' % i) for i in range(1, 7)) and te2('odd[3] == odd[4]') and te2('AR.FolkAbil(0, "Innkeeper")') == 'salve' and te2('AR.FolkAbil(1, "Innkeeper")') == 'boon' and te2('AR.FolkAbil(4, "Innkeeper")') == 'salve')
+check('31d no title, or one that says nothing: by what it is to you, an inn before all, repairs before a vendor, quests last; a title that says something wins over that; nothing known: one of six, none of them Mend',
+      te2('pool(nil, { inn = true, vendor = true, talk = true })') == te2('role("inn")') and te2('pool(nil, { repair = true, vendor = true })') == te2('role("repair")') and te2('pool("Sage", { vendor = true, quest = true })') == te2('role("vendor")')
+      and te2('pool(nil, { quest = true, talk = true })') == te2('role("quest")') and te2('pool(nil, { flight = true, quest = true })') == te2('role("flight")') and te2('pool("Innkeeper", { repair = true })') == te2('sub("innkeeper")')
+      and te2('pool(nil, { talk = true })') == te2('line(AR.FOLK_ANY)') and te2('pool(nil, nil)') == te2('line(AR.FOLK_ANY)') and te2('pool("Salesman", nil)') == te2('line(AR.FOLK_ANY)') and te2('pool(nil, { talk = true })') == 'boon,calm,fortune,jinx,omen,salve')
+tx2(r"""
+BK[700] = { n = "Brother Alms", hi = 20, t = "Humanoid", np = true, ro = { talk = true }, sub = "Priest Trainer" }   -- 700 % 3 = 1: chorus
+BK[701] = { n = "Smith Orrin", hi = 20, t = "Humanoid", np = true, ro = { repair = true, vendor = true }, sub = "Journeyman Blacksmith" }   -- 701 % 3 = 2: breach
+BK[702] = { n = "Magister Vell", hi = 20, t = "Humanoid", np = true, ro = { trainer = true }, sub = "Mage Trainer" }   -- 702 % 3 = 0: sear
+BK[703] = { n = "Old Tam", hi = 20, t = "Humanoid", ag = 2, ro = { quest = true } }   -- 703 % 5 = 3: aegis
+pr, sm, mg, tm = AR.Fighter(700, 1, true), AR.Fighter(701, 1, true), AR.Fighter(702, 1, true), AR.Fighter(703, 1, true)
+function can(f) return table.concat(AR.Abilities(f), ",") end
+function rules(f) local t = {}; for i, r in ipairs(AR.DefaultRules(f, 2)) do t[i] = r.w .. ":" .. r.d end; return table.concat(t, ",") end
+handed = AR.Fighter(700, 1, true, nil, "tangle"); handedBad = AR.Fighter(700, 1, true, nil, "nothing")
+""")
+check('31e such a card: one ability, by its title (a priest trainer a Chorus, a smith a Breach, a mage trainer a Sear, a quest giver with no title an Aegis), and not Mend; its rule is the ability\'s own; the stat its ability goes by is one it was born with (a healer\'s Spirit, a caster\'s Intellect, neither for a blow); anyone you talk to is still of Sorcery and fights from the back row; what its card kept is what it does, unless that is no ability',
+      te2('can(pr)') == 'chorus' and te2('can(sm)') == 'breach' and te2('can(mg)') == 'sear' and te2('can(tm)') == 'aegis' and te2('pr.fa') == 'chorus' and not te2('pr.keys.mend') and te2('rules(pr)') == 'any50:chorus' and te2('rules(sm)') == 'always:breach'
+      and te2('pr.born.spi') == 10 and te2('pr.born.int') == 5 and te2('mg.born.int >= 10') and te2('mg.born.spi') == 5 and te2('sm.born.spi') == 5 and te2('sm.born.int') == 5
+      and all(te2('%s.suit' % f) == 'sorcery' and te2('AR.Reach(%s)' % f) is True and te2('%s.folk' % f) is True for f in ('pr', 'sm', 'mg', 'tm')) and te2('can(handed)') == 'tangle' and te2('can(handedBad)') == 'chorus',
+      (te2('can(pr)'), te2('can(sm)'), te2('can(mg)'), te2('can(tm)'), te2('rules(pr)'), te2('rules(sm)'), te2('pr.born.spi'), te2('mg.born.int')))
+tx2(r"""
+-- found by talking: the card keeps what it can do; the book learns more later and the card stays as it is
+BK[704] = { n = "Quiet Wim", hi = 12, t = "Humanoid", np = true, ro = { talk = true } }   -- 704 % 6 = 2: boon
+function fixed(v) return function() return v end end
+c1 = AR.TalkRoll(704, fixed(0)); fa1 = c1 and c1.fa; f1 = AR.OfCard(c1, 1); can1 = can(f1)
+BK[704].sub = "Innkeeper"; f1b = AR.OfCard(c1, 1); can1b = can(f1b); fa1b = c1.fa
+c2 = AR.Add(a, { id = 704 }); f2 = AR.OfCard(c2, 1); can2 = can(f2); fa2 = c2.fa   -- 704 % 4 = 0: salve
+c2.fa = "nothing"; f2c = AR.OfCard(c2, 1); can2c = can(f2c); fa2c = c2.fa
+inn = table.concat(AR.Innate(c1, 1), ","); claims = table.concat(AR.Claims(a, c1, 1), ",")
+-- a card from before (it mended, and nothing was kept on it)
+old = AR.Add(a, { id = 700 }); old.fa = nil; old.r = { { w = "me50", d = "mend" }, { w = "always", d = "strike" } }; fo = AR.OfCard(old, 1)
+oldR = old.r[1].w .. ":" .. old.r[1].d .. "," .. old.r[2].w .. ":" .. old.r[2].d; oldFa = old.fa; oldCan = can(fo); oldRules = #fo.rules .. ":" .. fo.rules[1].d
+old2 = AR.Add(a, { id = 700 }); old2.fa = nil; fo2 = AR.OfCard(old2, 1); old2Rules = fo2.rules[1].w .. ":" .. fo2.rules[1].d; old2R = old2.r
+-- ... with a Mend slotted on it: that rule is the slotted Mend's
+old3 = AR.Add(a, { id = 700 }); old3.q = 3; old3.r = { { w = "me50", d = "mend" } }; old3.ab = { { u = 9001, d = "mend", lv = 1, xp = 0 } }; old3.fa = "nothing"; put = true; fo3 = AR.OfCard(old3, 1)
+old3R = old3.r[1].w .. ":" .. old3.r[1].d; old3Can = can(fo3); old3Fa = old3.fa
+-- a physician's old card: nothing to change
+old4 = AR.Add(a, { id = 30 }); old4.fa = nil; old4.r = { { w = "ally25", d = "mend" } }; fo4 = AR.OfCard(old4, 1); old4R = old4.r[1].w .. ":" .. old4.r[1].d; old4Fa = old4.fa
+-- a creature's card and a player's keep nothing
+wolf = AR.Add(a, { id = 10 }); AR.OfCard(wolf, 1); pal = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } }); fp = AR.OfCard(pal, 1)
+-- it fights with it
+smc = AR.Add(a, { id = 701 }); res = AR.Battle({ AR.OfCard(smc, 1), AR.OfCard(wolf, 1) }, AR.Fighter(13, 1), AR.Rng(5), true); used = 0; for _, e in ipairs(res.events or {}) do if e.a == 1 and e.d == "breach" then used = used + 1 end; if e.a == 1 and e.d == "mend" then used = -99 end end
+kinds = {}; for _, e in ipairs(res.events or {}) do if e.a == 1 then kinds[e.k] = (kinds[e.k] or 0) + 1 end end; ks = {}; for k, n in pairs(kinds) do ks[#ks + 1] = k end; table.sort(ks); ks = table.concat(ks, ",")
+""")
+check('31f found by talking, the card keeps what it can do (a quiet one of whom nothing is known: a Boon); the book learns its title later and the card is as it was, while a new card of the same one goes by the title; what a card kept that is no ability is picked anew; it is the card\'s own (locked) and what the card can be given up for',
+      te2('c1 ~= nil') and te2('can1') == 'boon' and te2('fa1b') == 'boon' and te2('can1b') == 'boon' and te2('can2') == 'salve' and te2('fa2') == 'salve' and te2('can2c') == 'salve' and te2('fa2c') == 'salve' and te2('inn') == 'boon' and te2('claims') == 'boon',
+      (te2('fa1'), te2('can1'), te2('can1b'), te2('can2'), te2('fa2c'), te2('inn'), te2('claims')))
+check('31g a card from before (it mended): it has its own now, a rule of its that said Mend says that, when the ability is of use, and its other rules stand; one with no rules of its own starts with the ability\'s; one with a Mend slotted keeps that rule for it and has both; a physician\'s is as it was; a creature\'s card and a player\'s keep nothing',
+      te2('oldFa') == 'chorus' and te2('oldR') == 'any50:chorus,always:strike' and te2('oldCan') == 'chorus' and te2('oldRules') == '2:chorus' and te2('old2Rules') == 'any50:chorus' and te2('old2R') is None
+      and te2('put') is True and te2('old3R') == 'me50:mend' and te2('old3Can') == 'mend,chorus' and te2('old3Fa') == 'chorus' and te2('old4R') == 'ally25:mend' and te2('old4Fa') == 'mend' and te2('wolf.fa') is None and te2('pal.fa') is None and te2('fp.keys.mend') is True,
+      (te2('oldFa'), te2('oldR'), te2('oldRules'), te2('old2Rules'), te2('old3R'), te2('old3Can'), te2('old4R')))
+check('31h it fights with it: in a fight a smith\'s card uses its Breach, and mends nobody', te2('smc.fa') == 'breach' and te2('used') >= 1, te2('used'))
+
+# 32. ESCAPE CLOSES THE WINDOW (0.1.1010). The player: "i also need the Escape key to close the window; it's currently
+# not. i'm good with putting a confirmation on there if a battle has commenced, but otherwise let's just close it on Escape".
+# (ESC: what the game does with the key, by its own code: every shown frame of its list is hidden; true if any was.)
+ESCAPE = r"""
+function ESC() local found = false; local n0 = #TIMERS; for _, name in ipairs(UISpecialFrames) do local f = _G[name]; if f and f:IsShown() then f:Hide(); found = true end end; for i = n0 + 1, #TIMERS do TIMERS[i]() end; return found end
+function listed(name) local n = 0; for _, v in ipairs(UISpecialFrames) do if v == name then n = n + 1 end end return n end
+function count(what) return (MinimalUIDB.arenaesc or {})[what] or 0 end
+function DOCKS() for i = #UISpecialFrames, 1, -1 do if UISpecialFrames[i] == "MeniscusArena" then table.remove(UISpecialFrames, i) end end end
+PEEKING = false
+"""
+wq = fresh()
+qe, qx = wq.eval, wq.execute
+qx(ESCAPE)
+qx(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); own0 = listed("MeniscusArena"); DOCKS(); win = MeniscusArena; a = AR.Bank(); E = MeniscusArenaEsc; Q = win.leave
+-- the whole interface hidden (a frame hidden with its parent still reads as shown): no key
+E.scripts.OnHide(E); for i = 1, #TIMERS do TIMERS[i]() end; veiled = { win = win.shown, up = E.shown, n = count("escape: closed") }
+made = { esc = listed("MeniscusArenaEsc"), own = listed("MeniscusArena"), E = E ~= nil and E.parent == UIParent, up = E.shown, q = Q.shown, qParent = Q.parent == win, qPoint = Q.point[1], qOn = Q.point[2] == win, qLevel = Q.flevel, wLevel = win:GetFrameLevel(), qMouse = Q.mouse, title = Q.title.text, stay = Q.stay.label, go = Q.go.label, primary = Q.go.primary, stayPrimary = Q.stay.primary }
+-- nothing is on: one press closes it; a press with it closed is not ours
+idle = { state = S.state, locked = AR.Locked(a), found = ESC(), win = win.shown, up = E.shown, closed = count("escape: closed"), again = ESC() }
+-- a foe revealed, no fight yet: one press closes it, and the party stays as it is, locked in
+ns.commands.arena(); win.go.onClick(); seen = { state = S.state, locked = AR.Locked(a), up = E.shown, party = #a.party }
+seen.found = ESC(); seen.win = win.shown; seen.q = Q.shown; seen.partyAfter = #a.party; seen.lockedAfter = AR.Locked(a)
+-- a fight is on: a press asks, and nothing else happens
+ns.commands.arena(); win.go.onClick(); fight = { state = S.state, up = E.shown }
+fight.found = ESC(); fight.win = win.shown; fight.q = Q.shown; fight.up2 = E.shown; fight.state2 = S.state; fight.asked = count("escape: asked, a fight is on")
+-- a second press is Stay
+stay = { found = ESC(), win = win.shown, q = Q.shown, up = E.shown, state = S.state, n = count("escape: stayed") }
+-- asked again, and Stay by its pill
+ESC(); pillQ = Q.shown; Q.stay.onClick(); pill = { was = pillQ, q = Q.shown, win = win.shown, state = S.state, n = count("stayed, by the pill"), up = E.shown }
+-- asked again, and the fight ends meanwhile: the question goes; then a press closes
+ESC(); n = 0; while S.state == "fight" and n < 3000 do AR.Tick(nil, AR.StepNow()); n = n + 1 end; ended = { state = S.state, q = Q.shown, win = win.shown }
+ended.found = ESC(); ended.winAfter = win.shown; ended.closed = count("escape: closed")
+""")
+check('32a a frame of its own stands in the game\'s list of what Escape hides, shown while the window is; the window\'s own name is not in the list (so the game can\'t close it past the question); the question: over the window\'s middle, above everything of it, taking the mouse, "Leave the fight?", Stay on the left and Leave, the light one, on the right; unseen until asked',
+      qe('made.esc') == 1 and qe('own0') == 0 and qe('made.own') == 0 and qe('made.E') is True and qe('made.up') is True and qe('made.q') is False and qe('made.qParent') is True and qe('made.qPoint') == 'CENTER' and qe('made.qOn') is True and qe('made.qLevel >= made.wLevel + 40') and qe('made.qMouse') is True
+      and qe('made.title') == 'Leave the fight?' and qe('made.stay') == 'Stay' and qe('made.go') == 'Leave' and qe('Q.go.opts.primary') is True and not qe('Q.stay.opts.primary') and qe('Q.stay.point[1]') == 'BOTTOMLEFT' and qe('Q.go.point[1]') == 'BOTTOMRIGHT')
+check('32b "otherwise let\'s just close it on Escape": with nothing on, one press closes the window and the game is told a window was closed (so its menu stays away); the frame goes with the window, and a press with the window closed is not ours; with a foe revealed and no fight begun, the same, and the party and the foe stay as they are',
+      qe('idle.state') == 'ready' and qe('idle.locked') is False and qe('idle.found') is True and qe('idle.win') is False and qe('idle.up') is False and qe('idle.closed') == 1 and qe('idle.again') is False
+      and qe('seen.locked') is True and qe('seen.state') == 'ready' and qe('seen.up') is True and qe('seen.found') is True and qe('seen.win') is False and qe('seen.q') is False and qe('seen.party') == 3 and qe('seen.partyAfter') == 3 and qe('seen.lockedAfter') is True,
+      (qe('idle.state'), qe('idle.found'), qe('idle.win'), qe('idle.again'), qe('seen.state'), qe('seen.found'), qe('seen.win')))
+check('32c "a confirmation on there if a battle has commenced": in a fight a press asks and closes nothing (the fight goes on, the frame is up again for the next press, the game is told the key was taken); a second press is Stay; so is the Stay pill',
+      qe('fight.state') == 'fight' and qe('fight.up') is True and qe('fight.found') is True and qe('fight.win') is True and qe('fight.q') is True and qe('fight.up2') is True and qe('fight.state2') == 'fight' and qe('fight.asked') == 1
+      and qe('stay.found') is True and qe('stay.win') is True and qe('stay.q') is False and qe('stay.up') is True and qe('stay.state') == 'fight' and qe('stay.n') == 1
+      and qe('pill.was') is True and qe('pill.q') is False and qe('pill.win') is True and qe('pill.state') == 'fight' and qe('pill.n') == 1 and qe('pill.up') is True,
+      (qe('fight.state'), qe('fight.found'), qe('fight.win'), qe('fight.q'), qe('fight.up2'), qe('stay.q'), qe('stay.n'), qe('pill.q')))
+check('32d the fight ends while the question is up: the question goes, and the next press closes the window at once',
+      qe('ended.state') != 'fight' and qe('ended.q') is False and qe('ended.win') is True and qe('ended.found') is True and qe('ended.winAfter') is False and qe('ended.closed') == 3, (qe('ended.state'), qe('ended.q'), qe('ended.winAfter'), qe('ended.closed')))
+qx('ns.commands.arena(); win:Hide(); n0 = count("escape: closed"); shut = { r = AR.OnEscape(), win = win.shown, n = count("escape: closed") - n0 }')
+check('32g the interface hidden as a whole (the frame goes unseen with it but was not hidden) is no key: the window stays; and a press that reaches a closed window does nothing',
+      qe('veiled.win') is True and qe('veiled.up') is True and qe('veiled.n') == 0 and qe('shut.r') is None and qe('shut.win') is False and qe('shut.n') == 0, (qe('veiled.win'), qe('veiled.n'), qe('shut.r'), qe('shut.n')))
+wl = fresh()
+le, lx = wl.eval, wl.execute
+lx(ESCAPE)
+lx(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); DOCKS(); win = MeniscusArena; a = AR.Bank(); E = MeniscusArenaEsc; Q = win.leave
+win.go.onClick(); win.go.onClick(); st0 = S.state; ESC(); asked = Q.shown
+Q.go.onClick(); left = { win = win.shown, q = Q.shown, up = E.shown, state = S.state, n = count("left the fight"), result = S.result ~= nil }
+ns.commands.arena(); back = { win = win.shown, q = Q.shown, up = E.shown, state = S.state }
+-- closed some other way with the question up: it is not up at the next opening
+for i = 1, 4 do if S.state ~= "fight" then win.go.onClick() end end; st1 = S.state; ESC(); q1 = Q.shown; win:Hide(); ns.commands.arena(); other = { q = Q.shown, win = win.shown, up = E.shown }
+-- hidden by us, the frame says nothing
+n0 = count("escape: closed") + count("escape: asked, a fight is on") + count("escape: stayed"); AR.EscSync(); win:Hide(); AR.EscSync(); quiet = count("escape: closed") + count("escape: asked, a fight is on") + count("escape: stayed") - n0
+""")
+check('32e Leave: the window closes, the question with it, and the fight is fought to its end unseen, as when the window is closed any other way; opened again, no question stands; a window closed by other means while the question was up opens without it; the frame put away by us is no key',
+      le('st0') == 'fight' and le('asked') is True and le('left.win') is False and le('left.q') is False and le('left.up') is False and le('left.state') != 'fight' and le('left.n') == 1 and le('left.result') is True
+      and le('back.win') is True and le('back.q') is False and le('back.up') is True and le('st1') == 'fight' and le('q1') is True and le('other.q') is False and le('other.win') is True and le('other.up') is True and le('quiet') == 0,
+      (le('st0'), le('asked'), le('left.win'), le('left.state'), le('back.q'), le('st1'), le('other.q'), le('quiet')))
+wn = fresh('local realCF = CreateFrame; function CreateFrame(kind, name, parent) if name == "MeniscusArenaEsc" then error("no frame") end; return realCF(kind, name, parent) end; ns.CreateFrame = CreateFrame\n')
+wn.execute(ESCAPE)
+wn.execute('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; up = win ~= nil and win.shown; own = listed("MeniscusArena"); esc = listed("MeniscusArenaEsc"); found = ESC(); after = win.shown; fail = MinimalUIDB.arenafail; fl = S.state')
+check('32f the frame can\'t be made: the window is built all the same, its own name stands in the game\'s list as before, and Escape hides it',
+      wn.eval('up') is True and wn.eval('own') == 1 and wn.eval('esc') == 0 and wn.eval('found') is True and wn.eval('after') is False and wn.eval('fail') is None, (wn.eval('up'), wn.eval('own'), wn.eval('found'), wn.eval('after')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

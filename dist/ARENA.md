@@ -53,6 +53,9 @@ shelf ...") and is not repeated here. Newest decisions first.
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
   The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
+- ESCAPE CLOSES THE WINDOW, AND ASKS FIRST IN A FIGHT (0.1.1010). See "Escape". UNSEEN IN GAME.
+- AN ABILITY FOUND IS SLAMMED ONTO THE SCREEN; A TALKED-TO CARD'S ABILITY GOES BY ITS TITLE
+  (0.1.1010). See "An ability found, slammed" and "What a talked-to card can do". UNSEEN IN GAME.
 - A SLOWER FIGHT WITH A SPEED MENU; A MARK FOR EVERY ABILITY, ITS TIMER RUNNING (0.1.1009).
   See "The pace; every ability's timer". UNSEEN IN GAME.
 - THE TRAY HAS A PANEL OF ITS OWN, under the deck's (0.1.1008; the rule of 0.1.1007 is
@@ -145,6 +148,151 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Escape (0.1.1010)
+
+The player: "i also need the Escape key to close the window; it's currently not. i'm good
+with putting a confirmation on there if a battle has commenced, but otherwise let's just
+close it on Escape".
+
+**Why it did not (read in Windows.lua, the main thread's; not changed).** The window's
+name was in the game's list of windows that Escape hides (`UISpecialFrames`). The docks
+take every window they manage OUT of that list one frame after it is built (`hook()`,
+`building`: `dropSpecial`) and close their windows through their own stand-in
+(`MeniscusEscProxy`), which only keeps windows whose name begins "MinimalUI" (`isOurs`).
+`MeniscusArena` was left on neither. The stand-in test has no docks, so it never showed.
+ALSO READ, not touched: the docks hook a window's OnShow / OnHide SCRIPTS for a name that
+is not "MinimalUI...", and `build()` sets its own scripts afterwards, which replaces them:
+the docks see the Arena's first opening only (they centre it and close the other windows
+then), and never its closing. `MeniscusTidy` (Extras.lua) has the same kind of name; whether
+Escape closes that one is the main thread's to look at.
+
+**Built (Arena.lua, "ESCAPE CLOSES THE WINDOW": `AR.MakeEsc`, `AR.OnEscape`, `AR.EscSync`,
+`AR.EscAsk`, `AR.EscNote`; `win.leave`).** A frame of our own, `MeniscusArenaEsc`, stands in
+the game's list (the docks do not know it) and is shown exactly while the window is. The
+game hiding it IS the key. Then:
+- no fight being shown: the window closes. With a foe revealed and the party locked in too
+  (CLAUDE'S READING of "if a battle has commenced": nothing is lost by closing then, the
+  meeting is kept with the deck).
+- a fight being shown: a small card over the window's middle, "Leave the fight?", Stay
+  (left) and Leave (right, the light one). Escape again is Stay. Leave closes the window;
+  the fight was settled when it began and is run to its end unseen, as when the window is
+  closed any other way. When the fight ends by itself the question goes.
+- Closing by the Bestiary pill or the command does not ask (not asked for).
+- The frame put away by us, or unseen because the whole interface is hidden, is no key.
+- If the frame cannot be made the window's own name goes in the list as before.
+- One press also closes whatever else the game closes on Escape in that press (the bags).
+
+**The record.** `MinimalUIDB.arenaesc` counts "escape: closed", "escape: asked, a fight is
+on", "escape: stayed", "stayed, by the pill", "left the fight". READ IT FIRST if Escape
+still does nothing: no count at all means the key never reached the frame.
+
+**Not known.** That the game's Escape reaches the frame as read (it is the docks' own way,
+which works for their windows). The wording and the card's look are Claude's.
+
+**The tests.** Section 32 (seven checks; the stand-in's Escape is the game's
+`CloseSpecialWindows` written down from its source, and the docks' taking of the name is
+played). 29 bugs put back, 25 caught. Not caught, four doubled safeguards: the frame
+put away by us taken for a key (a press on a closed window does nothing anyway), and three
+ways of leaving the question up (unhidden at its making, at Leave, at the window's closing:
+each drawing of the table puts it away when no fight is on, and closing ends the fight).
+
+**Unseen in game:** all of it.
+
+## An ability found, slammed (0.1.1010; tag `stage/before-ability-fanfare`)
+
+The player on 0.1.1009: "i need ability cards to also suffer some pomp and celebration. i
+received one and didn't even realize it. let's also slam it onto the screen at the top
+left with some chroma and flashes".
+
+Until now an ability found was a line in the chat and a sound.
+
+**As built** (`AR.ABFAN`, `AR.ABPOMP`, `AR.CHROMA`; `AR.AbFanPlan`, `AR.AbFanPose`,
+`AR.AbFanSplit`, `AR.AbFanWhite`; `AR.AbilFanfare`, `AR.FanAbilMake`, `AR.FanAbilShow`,
+`AR.FanAbilStep`, `AR.FanAbilOff`; the card's lights are `AR.FanLights` now, shared)
+
+- THE SAME FRAME AND THE SAME QUEUE as a card found (`AR.fanQueue`): the same place at
+  the top left, one thing at a time, six waiting at most, the same switch
+  (`/men arena fanfare`). A kill that gives both shows the card, shortly, then the ability.
+- THE SLAM: the ability's small card as the tray draws it, 2.8 times that size. It comes
+  at 2.4 times THAT and is down in 0.16 s, faster and faster; it gives a tenth where it
+  lands and shakes (8 px, over in 0.35 s). An ability's card has no creature's picture, so
+  it may change size every frame, which a card's may not (see 0.1.985).
+- THE CHROMA: a red ghost of the card to its left and a cyan one to its right, under it,
+  and one of each of its emblem on it: opening as it falls, 14 px apart at the blow,
+  together again 0.7 s after. Every ring of light has a red ring inside it and a cyan one
+  outside.
+- THE FLASHES: the card goes white at the blow (0.22 s), the light behind it is white at
+  the blow and the school's colour after; each later beat whitens and parts it again, four
+  tenths as much. Rays and sparks as a card's.
+- A LEVEL ADDS (`AR.ABPOMP`): two beats at the first level to four at the fifth, more
+  rays, more sparks, a longer sit (5 to 7 s).
+- Under where it rests: its name with its level in its school's colour, "New ability".
+- What is shown is a copy of the ability. `/men arena find ability` (or `find ability 3`)
+  plays it without giving one. Its part of the frame is made at the first ability found,
+  under pcall: a fault costs the show and never the ability, and cards are shown as ever.
+
+**Claude's picks:** every number; red and cyan for the chroma; that it shares the card's
+queue and is not shown beside a card; that a level adds pomp; the words under it; the
+look-at command. The sound is as it was (the "find" sound when it is told).
+
+**The tests.** Section 30 (ten checks): the plan, the slam by the time alone, the chroma
+and the flashes by the time alone, on the screen frame by frame, with a card before and
+after, switched off, the look, the part that cannot be made. 50 bugs put back, 47 caught
+at first. One miss was a real gap (a fall at an even speed passed: the check now asks that
+every step of the fall be longer than the one before, and catches it). The other two are
+doubled safeguards: showing the creature's card again after an ability
+(filling a card shows it anyway), and darkening the coloured rings when the ability's part
+is put away (they have always run out by then).
+
+**Unseen in game:** all of it. To look at first: whether the slam reads as a slam at
+0.16 s; whether red and cyan are the chroma meant; whether 2.8 times is the size wanted.
+
+## What a talked-to card can do (0.1.1010)
+
+The player on 0.1.1009: "also i'd like to discontinue having all NPC 'chat' card gains
+receive Mend, let's see if we can't use a bit of context to give them something more
+interesting, if there's anything available for that in the data".
+
+**What the data has.** The book keeps, of whoever you talk to, the line under its name
+(`r.sub`: "Priest Trainer", "Innkeeper", "Journeyman Blacksmith") and what it is to you
+(`r.ro`: inn, flight, trainer, vendor, repair, bank, auction, stable, quest, talk).
+MEASURED on the player's book: 241 such, 169 with a title, all with a role.
+
+**As built** (`AR.FOLK_SUB`, `AR.FOLK_ROLE`, `AR.FOLK_ANY`, `AR.FolkAbil`, `AR.FolkKeep`;
+`AR.Fighter` takes the card's own as a fifth argument)
+
+- ONE ability, as before, but which: the first line of `AR.FOLK_SUB` whose word stands in
+  the title (the narrower words first: a leather armor merchant is of leather, a gunsmith
+  of guns), else the first role of `AR.FOLK_ROLE` it has, else `AR.FOLK_ANY`. A line has
+  two to five abilities; its number picks one, so one smith is always the same and two
+  smiths need not be alike. Class trainers have their class's kind of thing, the trades
+  theirs (smiths Iron, cooks and innkeepers what feeds, enchanters what quickens, and so
+  on). Mend is left to physicians and first-aid trainers.
+- MEASURED with these lists on the player's book: 241 talked to, 169 with a title; 167 get
+  theirs by the title, 65 by what they do, 9 by neither; 49 different abilities among them.
+- THE CARD KEEPS IT (`card.fa`), from the first time it is looked at: the book may learn a
+  title later, and a card does not change under its owner.
+- A CARD FROM BEFORE is given its own the same way, and a rule of its that said Mend says
+  the new ability, with that ability's own "when". (So the six talked-to cards in the
+  player's deck change at the first look.)
+- The stat the ability goes by is one the card is born with (`f.schooled`): Spirit for
+  what heals, Intellect for a spell, neither for a blow.
+- UNCHANGED: anyone you talk to is of Sorcery and has reach, whatever they can do (the
+  three sources of cards are the three suits). A smith of Sorcery that braces is odd;
+  the player's to change.
+- It is the card's own: locked on it, and what the card can be given up for.
+
+**Claude's picks:** every line of the three lists; one ability and not two; that the pick
+goes by the creature's number; that old cards change too; that the suit stays.
+
+**Not built:** the zone, the vendor's wares or the quests as context; a second ability
+for the higher tiers.
+
+**The tests.** Section 31 (eight checks), 2c and 8h rewritten. 30 bugs put back (27 in
+the lists and the keeping, the fanfare's even fall, two sentences of the guide), each caught.
+
+**Unseen in game:** all of it.
 
 ## The pace; every ability's timer (0.1.1009; tag `stage/before-fight-pace`)
 
