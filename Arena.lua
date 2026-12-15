@@ -2274,13 +2274,13 @@ AR.POMP = {
 -- middle (0.6 at first, 0.96 since the player's "about 60% larger", 1.2
 -- since "increase the top-left card award preview by 25% please"); edge:
 -- how far the sitting card's left and top edges stand from the screen's;
--- up: how far over the screen's middle it is held, of the screen's height;
--- rise: how far under that it starts; hurry: how long one sits while
+-- (up and rise, how high it was held and from how low it came, went with
+-- the throw in 0.1.985); hurry: how long one sits while
 -- another waits; most: how many may wait; spin: the rays' turn. The slide
 -- was 0.55 s to the left's middle; to the top left it is a longer way and
 -- "drift" was the word, so 0.9.)
 -- (w, h: a card as made, the same numbers as CW and CH further down)
-AR.FAN = { fly = 0.32, slide = 0.9, fade = 0.6, beat = 0.3, flash = 0.55, rest = 1.2, edge = 40, up = 0.10, rise = 0.30, hurry = 0.8, most = 6, spin = 0.25, spark = 0.9, w = 186, h = 286 }
+AR.FAN = { fly = 0.32, slide = 0.9, fade = 0.6, beat = 0.3, flash = 0.55, rest = 1.2, edge = 40, hurry = 0.8, most = 6, spin = 0.25, spark = 0.9, w = 186, h = 286 }
 function AR.FanPlan(q)
     q = max(1, min(#AR.POMP, plain(q) and floor(q) or 1))
     local p, F = AR.POMP[q], AR.FAN
@@ -2302,31 +2302,31 @@ end
 -- Where the card is `t` seconds in, on a screen `sw` by `sh`: its middle
 -- from the screen's middle (right and up), its size, how strongly it is
 -- shown, and which moment this is. Nothing once it is over.
+-- IT APPEARS IN ITS PLACE AND NEVER MOVES (0.1.985). Until then it was
+-- thrown up in the screen's middle, held, and drifted to the top left
+-- growing (0.1.975). The player, after three trials had shown that a
+-- head-and-shoulders picture is hurt by any change of its frame's size:
+-- "if it's easier, we can just have the card pop at the top left corner
+-- and never move". So one place (the top left, AR.FAN.edge from both
+-- edges) and one size (its tier's, times AR.FAN.rest) from the first frame
+-- to the last; only how strongly it is shown changes. The moments keep the
+-- times they had, since the lights go by them: "pop" (plan.fly: it comes
+-- up out of nothing in a third of that), "hold" (the rays stand), "ease"
+-- (plan.slide: the rays close), "sit", "fade". The plan's fields keep
+-- their names from when the card flew and slid.
 function AR.FanPose(plan, t, sw, sh)
     if type(plan) ~= "table" or not plain(t) or t < 0 or t >= plan.total then return nil end
     local F = AR.FAN
-    local cy = sh * F.up
-    local small = plan.k * F.rest
-    -- (it sits in the screen's top left corner, AR.FAN.edge from both edges)
-    local lx, ly = -sw / 2 + F.edge + F.w * small / 2, sh / 2 - F.edge - F.h * small / 2
-    if t < plan.fly then
-        local u = t / plan.fly
-        local e = 1 - (1 - u) ^ 3
-        -- (thrown: it comes up fast, a little over its size, and settles)
-        return 0, cy - (1 - e) * sh * F.rise, plan.k * (0.3 + 0.7 * e) * (1 + 0.16 * math.sin(math.pi * u)), min(1, u * 3), "fly"
-    end
+    local k = plan.k * F.rest
+    local x, y = -sw / 2 + F.edge + F.w * k / 2, sh / 2 - F.edge - F.h * k / 2
+    if t < plan.fly then return x, y, k, min(1, t / plan.fly * 3), "pop" end
     t = t - plan.fly
-    if t < plan.hold then return 0, cy, plan.k, 1, "hold" end
+    if t < plan.hold then return x, y, k, 1, "hold" end
     t = t - plan.hold
-    if t < plan.slide then
-        local u = t / plan.slide
-        local e = u * u * (3 - 2 * u)
-        return lx * e, cy + (ly - cy) * e, plan.k + (small - plan.k) * e, 1, "slide"
-    end
+    if t < plan.slide then return x, y, k, 1, "ease" end
     t = t - plan.slide
-    if t < plan.sit then return lx, ly, small, 1, "sit" end
-    local u = (t - plan.sit) / plan.fade
-    return lx - 24 * u, ly, small, 1 - u, "fade"
+    if t < plan.sit then return x, y, k, 1, "sit" end
+    return x, y, k, 1 - (t - plan.sit) / plan.fade, "fade"
 end
 -- The lights, each a number worked out from the time alone.
 function AR.FanBeatAt(plan, b) return plan.fly + (b - 1) * AR.FAN.beat end
@@ -2811,18 +2811,19 @@ end
 -- is wider and wants a little chest). NOT KNOWN: whether a found card,
 -- shown larger, frames differently from a card of the board.
 AR.LOOKS = { bust = { zoom = 1, back = 1.7 }, whole = { zoom = 0, back = 1.3 } }
--- A CARD IS THE WHOLE FIGURE AGAIN (0.1.978). The player on 0.1.977, with
--- the same found card now showing an arm and a belt: "it's worse than
--- before. and i noticed that she started out with her face visible but
--- still zoomed in too far, then as the card moved, she pivoted and the
--- camera panned down some". Two reasoned fixes have missed, so nothing
--- more is reasoned: the bust is kept as a way (/men arena portrait) and is
--- no card's way until the trial below says what breaks it. READ meanwhile,
--- two things the found card does that a card of the board does not: its
--- picture is asked for while its frame is still hidden (AR.FanNext fills
--- the card and shows the frame after), and its size and place change at
--- every frame. Which of them it is, or neither, is NOT KNOWN.
-AR.LOOK_AT = { card = "whole", page = "whole" }
+-- A CARD IS HEAD AND SHOULDERS AGAIN (0.1.985). It was the whole figure
+-- from 0.1.978 while three trials looked for what cut a found card's head
+-- off ("it's worse than before ... as the card moved, she pivoted and the
+-- camera panned down some"). FOUND, seen and on record (dist/ARENA.md): a
+-- head-and-shoulders camera is worked out for the scale its frame has when
+-- the creature is asked for, and kept; a frame scaled afterwards shows the
+-- chest. A card of the board is at one size from its making; a found card
+-- grew and shrank at every frame, and since this version stands at one
+-- size (AR.FanPose). So: NEVER scale a card's frame, or a frame over it,
+-- after its creature was asked for; where that can't be helped, one
+-- AR.Resized afterwards (never at every frame: the picture is then not
+-- drawn at all). The whole figure is not hurt by a change of size.
+AR.LOOK_AT = { card = "bust", page = "whole" }
 local function lookNote(what)
     if not MinimalUIDB then return end
     local t = MinimalUIDB.arenalook
@@ -3428,8 +3429,26 @@ local function buildFan()
     f:SetScript("OnUpdate", function(_, dt) AR.FanStep(dt) end)
     return f
 end
--- One frame of the show: the card put where the time says, the lights as
--- strong as the time says. Over: the next find, or the frame put away.
+-- The show's card put at `x`, `y` (from the screen's middle) and size `k`:
+-- only when one of them differs from where it was last put. A show's card
+-- has one place and one size, so this acts once a show, BEFORE its
+-- creature is asked for (AR.FanNext): SEEN in the trials, a picture asked
+-- for in a frame that is then left at its scale is right, hidden or shown,
+-- anywhere on the screen; one whose frame is scaled afterwards is not.
+-- True when it was put.
+local function fanPut(f, x, y, k)
+    if f.kAt == k and f.xAt == x and f.yAt == y then return false end
+    f.kAt, f.xAt, f.yAt = k, x, y
+    local c = f.card
+    -- (a scaled frame's place is counted in its own units)
+    c:SetScale(k)
+    c:ClearAllPoints()
+    c:SetPoint("CENTER", UIParent, "CENTER", x / k, y / k)
+    return true
+end
+-- One frame of the show: the card as strongly shown as the time says, the
+-- lights as strong as the time says. Over: the next find, or the frame
+-- put away.
 function AR.FanStep(dt)
     local f = fan
     if not f or not f.plan then return end
@@ -3441,22 +3460,9 @@ function AR.FanStep(dt)
     if not x then return AR.FanNext() end
     f.phase = phase
     local c = f.card
-    -- (a scaled frame's place is counted in its own units)
-    c:SetScale(k)
-    c:ClearAllPoints()
-    c:SetPoint("CENTER", UIParent, "CENTER", x / k, y / k)
+    -- (nothing here unless the screen's size changed under the show)
+    fanPut(f, x, y, k)
     c:SetAlpha(a)
-    -- (a head-and-shoulders picture's camera is made anew once the card's
-    -- size has come to REST after changing, see AR.Resized; never while it
-    -- changes: a picture refreshed at every frame is not drawn at all)
-    if c.model then
-        if f.kAt ~= k then
-            f.kAt, f.kMoved = k, true
-        elseif f.kMoved then
-            f.kMoved = nil
-            if c.model.look == "bust" then AR.Resized(c.model) end
-        end
-    end
     if c.model and (f.camPhase ~= phase or t - (f.camAt or 0) >= AR.CAM_STEP) then
         f.camPhase, f.camAt = phase, t
         AR.CamNote(c.model, phase .. string.format(" t %.2f k %.2f", t, k))
@@ -3530,6 +3536,10 @@ function AR.FanNext()
             f.plan, f.t, f.col, f.entry = AR.FanPlan(q), 0, AR.TierColor(q), e
             if #AR.fanQueue > 0 then AR.FanCut(f.plan, 0) end
             f.camPhase, f.camAt = nil, 0
+            -- (its place and size first, its creature after: see fanPut)
+            local sw, sh = fanScreen()
+            local x, y, k = AR.FanPose(f.plan, 0, sw, sh)
+            if x then fanPut(f, x, y, k) end
             fillCard(f.card, fighter)
             f.tier:SetText(q >= 4 and tier.word:upper() or tier.word)
             f.tier:SetTextColor(f.col[1], f.col[2], f.col[3])

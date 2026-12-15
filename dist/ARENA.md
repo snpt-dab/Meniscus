@@ -21,12 +21,12 @@ shelf ...") and is not repeated here. Newest decisions first.
   mouse is. UNSEEN IN GAME.
 - THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
   vigor (0.1.977). UNSEEN IN GAME.
-- THE BUST, WHERE IT STANDS (trials of 0.1.978 and 0.1.981, SEEN and on record): a bust is hurt
-  by a change of its frame's scale after its creature arrived; ONE `RefreshCamera` cures it; a
-  refresh at EVERY frame leaves the picture undrawn. The camera's numbers go in step with the
-  scale. 0.1.984: a found card's bust is refreshed when its size comes to rest (wrong while
-  it moves); the third trial asks what can be done at every frame. Cards stay the whole
-  figure, which no resize hurts.
+- A FOUND CARD APPEARS AT THE TOP LEFT AND NEVER MOVES OR CHANGES SIZE (0.1.985, the player's
+  word); A CARD IS HEAD AND SHOULDERS AGAIN. THE RULE the trials found: never scale a card's
+  frame, or a frame over it, after its creature was asked for (one `AR.Resized` afterwards
+  where it can't be helped; never at every frame). UNSEEN IN GAME. Once the player says it
+  looks right, the trial and the camera record GO (`AR.Trial`, `AR.TRIAL`, `AR.CamLine`,
+  `AR.CamNote`, `AR.CamKeep`, the `camtest` command, checks 23j to 23k5).
 - VIGOR HAS ONE REST CLOCK FOR ALL CHARACTERS (0.1.980; `a.rest`): logging onto a character
   left at an inn no longer hands the deck all its vigor. UNSEEN IN GAME.
 - A RARE SPAWN'S CARD: 1 in 4 (0.1.978; 1 in 12 before), a rare elite's too; a boss still 1 in 6.
@@ -61,6 +61,56 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## A found card appears in its place; head and shoulders again (0.1.985; tag `stage/before-card-appears-in-place`)
+
+The player, before running the third trial: "if it's easier, we can just have the card pop at
+the top left corner and never move".
+
+It is easier, and it is CERTAIN where a cure at every frame was three guesses: the two trials
+showed a picture asked for in a frame that is then left at its scale to be right, shown or
+hidden, anywhere on the screen (0.1.978: pictures 1, 2, 4, 8, 9). Moving was never the fault;
+resizing was. So:
+
+- `AR.FanPose`: one place (the top left, `AR.FAN.edge` 40 from both edges) and one size (the
+  tier's `k` times `AR.FAN.rest` 1.2: what it sat at before) from the first frame to the last.
+  Only its strength changes: up from nothing in the first third of `plan.fly`, down through
+  `plan.fade`. The moments keep their TIMES, since the lights go by them, and are called "pop",
+  "hold", "ease" (the rays close), "sit", "fade"; the plan's fields keep the names `fly` and
+  `slide`. `AR.FAN.up` and `AR.FAN.rise` are gone, and the 24 units it slid left while fading.
+- `fanPut(f, x, y, k)`: the card is scaled and placed only when place or size differ from
+  where it was last put: once a show, in `AR.FanNext` BEFORE `fillCard` asks for the creature
+  (it was asked for at the size the last show left, then scaled). `AR.FanStep` only sets how
+  strongly it is shown. A find of the same tier right after puts nothing; one of another tier
+  is given its size once, before its asking.
+- The refresh at rest (0.1.984) is gone from the show: nothing is resized. `AR.Resized` stays
+  for the trial.
+- `AR.LOOK_AT.card = "bust"`: a card is head and shoulders again (1 / 1.7, the framing of the
+  trials' right pictures); the page is the whole figure. `/men arena portrait` flips the
+  cards to the whole figure and back.
+- Guide: "A card found appears at the top left of your screen and stays there a few seconds
+  ..." and "A card's picture is the creature's head and shoulders, its page's the whole
+  figure; /men arena portrait changes the cards to the whole figure and back."
+
+CLAUDE'S PICKS, said to the player: it comes up by fading in (a tenth of a second) with the
+flash, rings, rays and sparks around it there, and not by growing ("pop" read so, since any
+growing is what hurts the picture); the size is the one it sat at; the lights are as they were
+and so reach past the screen's edge at the corner.
+
+NOT COVERED: the screen's scale changed while a card is up or the window is open (the game's
+own model frames refresh their camera at `UI_SCALE_CHANGED`; ours do not listen). A screen
+that changes SIZE under a show has the card put again, with no refresh. The window's own
+scale is set at its making, before its cards.
+
+THE THIRD TRIAL was not run and is not needed for this. It would still say whether a picture
+can follow a changing frame, should the throw ever be wanted back.
+
+Tests: `dist/tests/arena_deck.py` 566 checks (22b to 22d, 22k to 22m for a card that stands
+still; section 23 for head and shoulders as a card's way; 23m, 23m2 the found card against the
+stand-in camera: it fits from the asking to the end with the frame never scaled, moved or
+refreshed; 18T the guide). 26 bugs put back (`mutpop_list.py` in the scratchpad): 25 caught,
+one a doubled safeguard (`fanPut` asks whether the size differs, and a size can't differ
+without the place differing).
 
 ## The bust: the second trial, and what a found card does meanwhile (0.1.984; tag `stage/before-refresh-at-rest`)
 
