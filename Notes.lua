@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [975] = {
+        "Arena: a card found now drifts up to the top left of your screen and sits there, larger than before and about three seconds longer.",
+    },
     [974] = {
         "A character who can hold a weapon in each hand now has an empty off hand counted: a one-handed weapon that could go there is marked as an upgrade on the character window's off-hand slot and its Crafts tab, in the professions window, in the bags and on loot.",
         "A one-hander that beats the main-hand weapon is still marked on the main hand. A second one of the weapon you hold counts for the empty off hand.",
@@ -936,7 +939,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

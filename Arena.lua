@@ -2163,7 +2163,11 @@ local MEDIA = "Interface/AddOns/Meniscus/Media/"
 -- off to the left to sit for a bit, with lights and flashing and etc for a
 -- bit, differing in pomp and circumstance depending on the quality of the
 -- card". So a find is five moments: the card FLIES up into the middle of
--- the screen, is HELD there, SLIDES to the left, SITS, and FADES. What a
+-- the screen, is HELD there, DRIFTS up to the top left, SITS, and FADES
+-- (0.1.975, the player on the first build, which sat small at the left's
+-- middle: "let's have the card drift up to the top left, and end up about
+-- 60% larger than it is finishing right now, and stay at the top left for
+-- about 3 seconds longer than it does now"). What a
 -- tier adds is AR.POMP: how big the card is thrown (k), how long it is
 -- held and sits, how many BEATS of light (a flash and a ring running
 -- outward, each AR.FAN.beat after the one before, the first as the card
@@ -2173,19 +2177,23 @@ local MEDIA = "Interface/AddOns/Meniscus/Media/"
 -- past the card are against the window recipe; set aside here by request,
 -- as in EX.Flash.) Every number is Claude's first go.
 AR.POMP = {
-    { k = 0.90, hold = 0.8, sit = 2.5, beats = 1, rays = 0, sparks = 0, glow = 0.45 },
-    { k = 1.00, hold = 1.0, sit = 3.0, beats = 1, rays = 6, sparks = 6, glow = 0.60 },
-    { k = 1.10, hold = 1.4, sit = 4.0, beats = 2, rays = 10, sparks = 12, glow = 0.75 },
-    { k = 1.20, hold = 1.9, sit = 5.0, beats = 3, rays = 14, sparks = 20, glow = 0.90 },
-    { k = 1.30, hold = 2.6, sit = 6.5, beats = 4, rays = 20, sparks = 32, glow = 1.00 },
+    { k = 0.90, hold = 0.8, sit = 5.5, beats = 1, rays = 0, sparks = 0, glow = 0.45 },
+    { k = 1.00, hold = 1.0, sit = 6.0, beats = 1, rays = 6, sparks = 6, glow = 0.60 },
+    { k = 1.10, hold = 1.4, sit = 7.0, beats = 2, rays = 10, sparks = 12, glow = 0.75 },
+    { k = 1.20, hold = 1.9, sit = 8.0, beats = 3, rays = 14, sparks = 20, glow = 0.90 },
+    { k = 1.30, hold = 2.6, sit = 9.5, beats = 4, rays = 20, sparks = 32, glow = 1.00 },
 }
 -- (fly, slide, fade: seconds; beat: from one flash to the next; flash: how
 -- long one lasts; rest: the card's size while it sits, of its size in the
--- middle; left: where it sits, of the screen's width from the left edge;
--- up / sitUp: how far over the screen's middle it is held and sits, of the
--- screen's height; rise: how far under that it starts; hurry: how long one
--- sits while another waits; most: how many may wait; spin: the rays' turn)
-AR.FAN = { fly = 0.32, slide = 0.55, fade = 0.6, beat = 0.3, flash = 0.55, rest = 0.6, left = 0.13, up = 0.10, sitUp = 0.05, rise = 0.30, hurry = 0.8, most = 6, spin = 0.25, spark = 0.9 }
+-- middle (0.6 at first, 0.96 since the player's "about 60% larger"); edge:
+-- how far the sitting card's left and top edges stand from the screen's;
+-- up: how far over the screen's middle it is held, of the screen's height;
+-- rise: how far under that it starts; hurry: how long one sits while
+-- another waits; most: how many may wait; spin: the rays' turn. The slide
+-- was 0.55 s to the left's middle; to the top left it is a longer way and
+-- "drift" was the word, so 0.9.)
+-- (w, h: a card as made, the same numbers as CW and CH further down)
+AR.FAN = { fly = 0.32, slide = 0.9, fade = 0.6, beat = 0.3, flash = 0.55, rest = 0.96, edge = 40, up = 0.10, rise = 0.30, hurry = 0.8, most = 6, spin = 0.25, spark = 0.9, w = 186, h = 286 }
 function AR.FanPlan(q)
     q = max(1, min(#AR.POMP, plain(q) and floor(q) or 1))
     local p, F = AR.POMP[q], AR.FAN
@@ -2211,8 +2219,9 @@ function AR.FanPose(plan, t, sw, sh)
     if type(plan) ~= "table" or not plain(t) or t < 0 or t >= plan.total then return nil end
     local F = AR.FAN
     local cy = sh * F.up
-    local lx, ly = -sw * (0.5 - F.left), sh * F.sitUp
     local small = plan.k * F.rest
+    -- (it sits in the screen's top left corner, AR.FAN.edge from both edges)
+    local lx, ly = -sw / 2 + F.edge + F.w * small / 2, sh / 2 - F.edge - F.h * small / 2
     if t < plan.fly then
         local u = t / plan.fly
         local e = 1 - (1 - u) ^ 3

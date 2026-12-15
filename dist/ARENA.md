@@ -16,8 +16,9 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
-- A CARD FOUND IS PLAYED ON THE SCREEN: thrown up into the middle, then sitting at the left,
-  with lights by its tier (0.1.973). Every number is Claude's. UNSEEN IN GAME.
+- A CARD FOUND IS PLAYED ON THE SCREEN: thrown up into the middle, then drifting to the top
+  left and sitting there, with lights by its tier (0.1.973; the top left, larger and longer in
+  0.1.975 at the player's word). UNSEEN IN GAME as changed.
 - PACKS: fights against three or four plain creatures of one kind in the place of a boss, chosen
   by a menu on the boss's side (0.1.972). A first go; every rule of it is Claude's. UNSEEN IN GAME.
 - A party of FIVE in a front and a back row, the round's order by Agility, a boss that strikes
@@ -44,6 +45,25 @@ deal, like a level up is, where the card is thrown onto the center of the screen
 then moved off to the left to sit for a bit, with lights and flashing and etc for a bit,
 differing in pomp and circumstance depending on the quality of the card". Before this a find
 was a line in the chat and a sound. Both are kept. Every number below is CLAUDE'S first go.
+
+### Changed in 0.1.975 (tag `stage/before-find-top-left`)
+
+The player, after 0.1.973 (whether from a look in game or from the description was not said):
+"let's have the card drift up to the top left, and end up about 60% larger than it is finishing
+right now, and stay at the top left for about 3 seconds longer than it does now". So:
+
+- It SITS in the screen's top left corner: its left and top edges `AR.FAN.edge` 40 from the
+  screen's (CLAUDE'S number; before: its middle 13 hundredths of the width from the left edge,
+  a twentieth of the height over the centre line).
+- Its size while it sits is `AR.FAN.rest` 0.96 of its held size (0.6 before; 0.6 times 1.6).
+  A legendary sits 232 by 357.
+- Every tier sits 3 s longer: 5.5 / 6.0 / 7.0 / 8.0 / 9.5 s (2.5 / 3.0 / 4.0 / 5.0 / 6.5).
+- The slide is 0.9 s (0.55): CLAUDE'S, unasked, for "drift" and the longer way.
+- NOT changed: while another find waits, one still sits 0.8 s at most.
+- `AR.FAN.w` / `.h` are a card's size as made, a second copy of `CW` / `CH` (declared further
+  down the file); check 22a holds them to the real ones.
+
+The moments and the table below are as built in 0.1.973 but for those numbers.
 
 ### What is played
 
@@ -99,6 +119,10 @@ The window recipe's "no glow bleed or halos" is set aside here by request, as in
   (tried, taken back out). The guide's Arena card names both commands.
 
 ### Tests
+
+0.1.975: 527 checks still; the put-back list brought up to date (100 entries), and the 31
+about the card's place, size and timing, the plan and the guide put back again, each caught
+(4 by a crash).
 
 `dist/tests/arena_deck.py` section 22 (527 checks in all): the plan by tier (22a), where the
 card is at every moment and that it never jumps or leaves the screen at sixty frames a second
