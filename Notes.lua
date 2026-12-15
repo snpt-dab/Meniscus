@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [974] = {
+        "A character who can hold a weapon in each hand now has an empty off hand counted: a one-handed weapon that could go there is marked as an upgrade on the character window's off-hand slot and its Crafts tab, in the professions window, in the bags and on loot.",
+        "A one-hander that beats the main-hand weapon is still marked on the main hand. A second one of the weapon you hold counts for the empty off hand.",
+        "For your other characters this starts once each has been played on this version.",
+    },
     [973] = {
         "Arena: a card found is now a moment. It is thrown up into the middle of your screen, then slides to the left and sits there a little before it fades.",
         "Arena: the better the card's tier, the more is made of it: bigger, longer, with flashes, rings, rays and sparks of light in the tier's colour.",

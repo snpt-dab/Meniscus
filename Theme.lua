@@ -960,6 +960,31 @@ end
 -- Answers are remembered per link until your gear or level changes.
 local upCache = {}
 local OFFHAND = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
+-- (0.1.974) Can a weapon be held in each hand? Asked on a rogue that had
+-- just learned to: "there's no indication on my character panel that
+-- there's a craftable upgrade for the offhand slot". A one-hander was only
+-- weighed against the off hand when a weapon was already held there, so an
+-- EMPTY off hand never got a mark. Who can is the game's to say
+-- (`CanDualWield()`, its own call; no class is named here). For another
+-- character of yours it is what that character wrote down when last played
+-- (`dw`, Alts.lua); none on file: no. A hidden answer keeps the last plain
+-- one. MinimalUIDB.dualwield: what the game last said, in a word.
+-- Returns can, and whether the game has given a plain answer this session.
+local dualKnown
+function ns.DualWields(who)
+    if who then return who.dw == true, true end
+    local f = _G.CanDualWield
+    local word
+    if type(f) ~= "function" then word = "the game has no such call"
+    else
+        local ok, r = pcall(f)
+        if not ok then word = "the call raised"
+        elseif issecretvalue(r) then word = "hidden"
+        else dualKnown = r and true or false; word = dualKnown and "yes" or "no" end
+    end
+    if MinimalUIDB and MinimalUIDB.dualwield ~= word then MinimalUIDB.dualwield = word end
+    return dualKnown == true, dualKnown ~= nil
+end
 local function gearLevel(link)
     local f = (C_Item and C_Item.GetDetailedItemLevelInfo) or _G.GetDetailedItemLevelInfo
     if not f then return nil end
@@ -1070,15 +1095,21 @@ local function judge(link, who)
         local emptyAt, beatAt, lowAt, lvlAt, unread
         local main = wornIn(who, 16)
         local mainLoc = main and equipLocOf(main)
+        -- (0.1.974) A spare hand: a one-hander, a weapon in the main hand
+        -- that is no two-hander, nothing in the off hand, and a character
+        -- who can hold a weapon in each. The off hand then counts, empty.
+        local spare = loc == "INVTYPE_WEAPON" and main ~= nil and mainLoc ~= "INVTYPE_2HWEAPON"
+            and not wornIn(who, 17) and (ns.DualWields(who)) or false
         for _, slot in ipairs(slots) do
             local worn = wornIn(who, slot)
             local count = true
             if slot == 17 then
                 if loc == "INVTYPE_WEAPON" then
                     -- A one-hander is only compared with the off hand when
-                    -- a weapon is held there (dual wielding).
+                    -- a weapon is held there (dual wielding), or when the
+                    -- hand is spare.
                     local wl = worn and equipLocOf(worn)
-                    count = wl == "INVTYPE_WEAPON" or wl == "INVTYPE_WEAPONOFFHAND"
+                    count = wl == "INVTYPE_WEAPON" or wl == "INVTYPE_WEAPONOFFHAND" or spare
                 elseif not worn and OFFHAND[loc] and mainLoc == "INVTYPE_2HWEAPON" then
                     count = false -- the off hand is empty because of a two-hander
                 end
@@ -1118,8 +1149,13 @@ local function judge(link, who)
         -- Armour lighter than your class's best is judged against what is
         -- actually worn: cloth can replace cloth (a shaman still in cloth,
         -- finding better cloth), but never the leather or mail already on.
-        if same then res = false
-        elseif empty then res, at, gain = true, emptyAt, newDps or newScore or new
+        -- (0.1.974) With a spare hand: a second one of what is in the
+        -- main hand is an upgrade (for the off hand), and a piece that
+        -- beats the main hand is marked THERE (the stronger weapon belongs
+        -- in the main hand; what was held moves over), every other usable
+        -- one-hander on the off hand.
+        if same and not spare then res = false
+        elseif empty and not (spare and beats) then res, at, gain = true, emptyAt, newDps or newScore or new
         elseif wrongArmor and heavierWorn then res = false
         elseif beats then res, at = true, beatAt
         elseif who and unread then return nil -- (a piece of theirs this game session has not read yet)

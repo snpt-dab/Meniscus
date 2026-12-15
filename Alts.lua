@@ -480,6 +480,13 @@ local function snapshot(fromChange, why)
     if okF and plainStr(side) then me.fa = side end
     local okA, best = pcall(ns.BestArmor)
     if okA and plainNum(best) then me.a = best end
+    -- (0.1.974: dw, whether it can hold a weapon in each hand, as the game
+    -- says it. Only a plain answer is written; a no takes the mark away.
+    -- Theme.lua's judging reads it for a one-hander and an empty off hand.)
+    if ns.DualWields then
+        local okD, dual, known = pcall(ns.DualWields)
+        if okD and known then me.dw = dual and true or nil end
+    end
     me.t = time()
     local g, any = {}, false
     for _, slot in ipairs(GEAR_SLOTS) do
@@ -1127,6 +1134,11 @@ function A:OnInit(db)
     for e in pairs(GLANCE) do pcall(ev.RegisterEvent, ev, e) end
     for e in pairs(LEAVE) do pcall(ev.RegisterEvent, ev, e) end
     pcall(ev.RegisterEvent, ev, "PLAYER_ENTERING_WORLD")
+    -- (0.1.974: a weapon in each hand, learned while playing. Which event
+    -- says so on this game is not known; the spells' own is heard, and
+    -- acted on only when the game's answer has changed.)
+    pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
+    local dualWas = ns.DualWields and select(2, pcall(ns.DualWields)) or false
     local snapQueued = false
     ev:SetScript("OnEvent", function(_, e)
         if e == "GET_ITEM_INFO_RECEIVED" then
@@ -1134,6 +1146,23 @@ function A:OnInit(db)
                 waiting = false
                 if mine and mine.pending then mine = nil end
                 fire()
+            end
+        elseif e == "SPELLS_CHANGED" then
+            local okD, dual = false, false
+            if ns.DualWields then okD, dual = pcall(ns.DualWields) end
+            dual = okD and dual or false
+            if dual == dualWas then return end
+            dualWas = dual
+            if not snapQueued then
+                snapQueued = true
+                C_Timer.After(1, function()
+                    snapQueued = false
+                    snap(false, "SPELLS_CHANGED")
+                    wipe(verdict)
+                    wipe(selfVerdict)
+                    mine = nil
+                    fire()
+                end)
             end
         elseif GLANCE[e] then
             glanceSoon(GLANCE[e])
