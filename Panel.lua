@@ -1910,7 +1910,7 @@ ns.commands.help = function()
         "/men cure show [disease | poison | curse | magic]  a sample of the cure pill and a chip, for 12 seconds",
         "/men bestiary  what you have learned of the creatures you have met, and of whoever you have talked to",
         "/men bestiary export  set your records down for sharing (then Share Bestiary.bat)",
-        { "arena", "/men arena  your deck of cards found in the world: build a party, set its rules, take on a boss" },
+        { "arena", "/men arena  your deck of cards found in the world: build a party, set its rules, venture into a zone" },
         { "arena", "/men arena sounds  the Arena's sounds on or off" },
         "/men bestiary hp <number>  your target's full health, as its frame shows it (replaces the estimate)",
         "/men notes [all]  what changed in the last ten versions (all: every version with notes)",

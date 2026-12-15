@@ -206,12 +206,36 @@ function fixed(...) local list, i = { ... }, 0; return function() i = i + 1; ret
 # three; they keep their three first cards, on a board of five, and a boss three level 1 cards can
 # beat (0.62 of its blows, twice a round, is the 1.25 once of before). The game as it ships, five
 # first cards, the boss made for five and a full party in two rows, is the first runtime and section 20.)
-def fresh(before='', three=True):
+# WHAT IS MET, FOR THE JOURNEYS. They were written when a boss was picked off a ladder of every
+# creature (Weaker and Stronger, gone with the zones). What a party meets in a zone is drawn by the
+# dice now (AR.Meet), so unless a runtime asks for the dice (`dice=True`: the zones' own section) they
+# are stood in for: what is met is the ladder's creature number MEET_AT, alone, as a boss (`RUNG(n)`
+# puts another up), or the creatures of MEET_IDS as a pack (`BAND(ids)`); the same again after a win,
+# as the ladder had it. Everything after the dice (the zone, what a.meet is made into, the board) is
+# the addon's own.
+LADDER = '''
+MEET_AT, MEET_IDS = 1, nil
+AR.MeetDice = AR.Meet
+function AR.Meet(zone, lvl, rng, pool)
+  if MEET_IDS then return { z = zone.name, ids = MEET_IDS } end
+  local lad = AR.ladder or AR.Ladder()
+  if #lad == 0 then return nil end
+  MEET_AT = math.max(1, math.min(#lad, MEET_AT))
+  return { z = zone.name, ids = { lad[MEET_AT].id }, lone = true }
+end
+function RUNG(n) if S.state ~= "ready" then return end MEET_AT, MEET_IDS = n, nil; AR.Bank().meet = nil; if MeniscusArena then AR:Refresh() end end
+function BAND(ids) if S.state ~= "ready" then return end MEET_IDS = ids; AR.Bank().meet = nil; if MeniscusArena then AR:Refresh() end end
+'''
+
+
+def fresh(before='', three=True, dice=False):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({})')
+    if not dice:
+        r.execute(LADDER)
     if three:
         r.execute('AR.STARTER = 3; AR.BOSS = { hp = 2.6, atk = 0.62 }')
     return r
@@ -553,8 +577,6 @@ check('7l a loss: no xp for anyone, the fallen spent (all its pips), the boss no
 ex('x3.xp = 25; cs, fs = AR.Party(a, k); res = { won = true, out = "win", fell = {}, left = {} }; xp3, rose3 = AR.Settle(a, cs, bossW, res, 0)')
 check('7m xp that fills the level raises it; a card whose last pip the fight took leaves its seat though it stood', ev('xp3') == 40 and ev('x3.lv') == 2 and ev('x3.xp') == 35 and ev('rose3[1]') == 1 and ev('a.beaten[11]') == 2 and ev('AR.Pips(x3)') == 0 and ev('#a.party') == 0)
 check('7n the deck as listed: in the order found, a spent card in its place', all(ev('AR.DeckList(a)[%d] == x%d' % (i, i)) for i in (1, 2, 3, 4, 5, 6)) and ev('#AR.DeckList(a)') == 6)
-ex('lad = AR.Ladder(); a.boss = nil; a.beaten = {}; r1 = AR.RungOf(a, lad); a.beaten[lad[1].id] = 1; a.beaten[lad[2].id] = 1; r3 = AR.RungOf(a, lad); a.boss = lad[7].id; r7 = AR.RungOf(a, lad); a.boss = 424242; rback = AR.RungOf(a, lad); for _, f in ipairs(lad) do a.beaten[f.id] = 1 end; rall = AR.RungOf(a, lad)')
-check('7o the boss on the table: the one chosen, else the first not beaten, else the first', ev('r1') == 1 and ev('r3') == 3 and ev('r7') == 7 and ev('rback') == 3 and ev('rall') == 1 and ev('AR.RungOf(a, {})') is None)
 
 # 8. Finding cards.
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); PRINTS = {}')
@@ -602,10 +624,10 @@ check('10a opened: the starter cards are given, said, seated and on the table; t
 ex('AR:Refresh(); lv1, lv4 = C[1].level.text or "", C[6].level.text or ""; own = AR.Bank().deck[1]; keepLv = own.lv; own.lv = 3; AR:Refresh(); b3 = C[1].badge.text; l3 = C[1].level.text or ""; own.lv = keepLv; AR:Refresh()')
 check('5a2 a card of yours has one level on its face, its own (the level its creature has in the world is not said: its numbers do not go by it); the boss says the level it has in the world',
       'Lv' not in ev('lv1') and ev('lv4').startswith('Lv ') and ev('b3') == 'Lv 3' and 'Lv' not in ev('l3'), (ev('lv1'), ev('lv4'), ev('b3'), ev('l3')))
-check('10b the first boss is the bottom of the ladder; its place is said', ev('S.rung') == 1 and ev('C[6].under.text') == 'Boss 1 of 13' and ev('C[6].f.id == AR.ladder[1].id') and ev('C[6].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
+check('10b what is met (here, by the stand-in for the dice: the weakest creature alone) is on the table as a boss; under it, what it is', ev('MEET_AT') == 1 and ev('C[6].under.text') == 'Alone' and ev('C[6].f.id == AR.ladder[1].id') and ev('a.meet.z == S.land.name') and ev('a.meet.lone') and ev('S.boss.zone') == 'Parts unknown' and ev('C[6].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
 check('10c with a party up the line under the sides says nothing: not the trial fights, not what a win is worth; under each card its level and xp, no risk', ev('win.line.text') == '' and not ev('saidAnywhere("is worth")') and not ev('saidAnywhere("xp for a win")') and all(ev('C[%d].under.text' % i) == 'Level 1 \u00b7 0/%d' % ev('AR.Need(1)') for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'), (ev('win.line.text'), ev('C[1].under.text')))
 check('10d the deck as a list: three rows, each with its grip in the accent and ringed, the level and the numbers apart', all(ev('TL[%d].shown' % i) and ev('gripOn(TL[%d])' % i) is True and ev('TL[%d].edge.c[4]' % i) > 0.5 for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == ev('AR.Layout.listRows') and ev('AR.Layout.listRows') == 31 and ev('TL[1].grip.dots[1].file').endswith('circle.tga') and ev('win.deckThumb.shown') is False)
-check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('RW[1].when.shown') and ev('win.weaker.shown') and ev('win.stronger.shown') and 'Click a card' in ev('win.rulesHint.text'))
+check('10e Fight is offered, and Move on under the boss; no page and so no rules until a card is clicked; Weaker and Stronger are gone, and the rules from under the boss', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('win.page.shown') and ev('win.moveOn.shown') and ev('win.moveOn.label') == 'Move on' and ev('win.weaker') is None and ev('win.stronger') is None and ev('win.rulesHint') is None and ev('win.rulesLabel') is None and ev('win.bossLabel') is None and ev('RW[1].when.parent == win.page.rbox'))
 # 10e2. Two sides (0.1.915: "side by side, with my party being on the left,
 # and the boss mob being on the right"), the party stacked and the sizes
 # changed (0.1.916: "let's have the party cards be vertically stacked instead
@@ -616,7 +638,7 @@ check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.
 ex('function K(f) return f.scale or 1 end function X(f) return f.point[4] * K(f) end function Y(f) return -f.point[5] * K(f) end function WD(f) return f.w * K(f) end function HT(f) return f.h * K(f) end')
 ex('function near(a, b) return math.abs(a - b) < 0.001 end')
 ex('PS, BS, LY = win.partySide, win.bossSide, AR.Layout')
-check('L1 each side is a frame of its own, headed; the party\'s by its two rows, the back one on the left', ev('PS ~= nil and BS ~= nil and PS ~= BS') and ev('PS.label.text') == 'BACK ROW' and ev('PS.front.text') == 'FRONT ROW' and ev('PS.front.point[4] > PS.label.point[4] + 100') and ev('BS.label.text') == 'THE BOSS' and ev('PS.shown') and ev('BS.shown'))
+check('L1 each side is a frame of its own, headed; the party\'s by its two rows, the back one on the left', ev('PS ~= nil and BS ~= nil and PS ~= BS') and ev('PS.label.text') == 'BACK ROW' and ev('PS.front.text') == 'FRONT ROW' and ev('PS.front.point[4] > PS.label.point[4] + 100') and ev('BS.label.text') == 'ZONE' and ev('PS.shown') and ev('BS.shown'))
 check('L2 the party is on the left and the boss on the right, with open room between', ev('X(PS) + PS.w + 60 <= X(BS)') and ev('X(PS) < X(BS)'), (ev('X(PS)'), ev('PS.w'), ev('X(BS)')))
 check('L3 a party card is three tenths smaller than a card as made, the boss three tenths larger',
       all(ev('near(WD(C[%d]), 186 * 0.7) and near(HT(C[%d]), 286 * 0.7)' % (i, i)) for i in (1, 2, 3)) and ev('near(WD(C[6]), 186 * 1.3) and near(HT(C[6]), 286 * 1.3)') and ev('C[1].w == 186 and C[6].w == 186 and C[1].h == 286'),
@@ -635,12 +657,11 @@ check('L6b words that stand on a side are a frame\'s that lies over the sides an
       ev('win.words ~= nil and win.words.kind') == 'Frame' and ev('win.words.flevel > PS.flevel and win.words.flevel > BS.flevel and win.words.flevel > win.deckSide.flevel') and ev('win.words.flevel < C[1].flevel')
       and all(ev('C[%d].under.parent == win.words' % i) for i in (1, 2, 3, 4, 5, 6)) and ev('win.empty.parent == win.words') and ev('PS.label.parent == PS and BS.label.parent == BS'))
 check('L7 the boss has its line under it and no rules beside it', ev('C[6].info == nil') and ev('C[6].under.point[1]') == 'TOP' and ev('C[6].under.point[3]') == 'BOTTOM' and ev('C[6].under.point[2] == C[6]')
-      and ev('Y(C[6]) + HT(C[6]) - C[6].under.point[5] + 12 <= Y(win.weaker)') and 'Boss ' in ev('C[6].under.text'), ev('C[6].under.text'))
-check('L8 the boss stands inside the boss side, with Weaker and Stronger under it, side by side, inside the side too',
-      ev('X(C[6]) >= X(BS) + 8 and X(C[6]) + WD(C[6]) + 8 <= X(BS) + BS.w') and ev('Y(C[6]) >= Y(BS) + 24') and ev('Y(win.weaker) >= Y(C[6]) + HT(C[6]) + 20') and ev('Y(win.weaker) + 22 + 8 <= Y(BS) + BS.h')
-      and ev('Y(win.weaker) == Y(win.stronger)') and ev('win.weaker.point[1]') == 'TOPLEFT' and ev('win.stronger.point[1]') == 'TOPRIGHT' and ev('X(win.weaker) >= X(BS) + 8') and ev('X(win.stronger) + 8 <= X(BS) + BS.w')
-      and ev('X(win.weaker) + win.weaker.opts.minW + 4 <= X(win.stronger) - win.stronger.opts.minW') and ev('win.weaker.parent == win and win.stronger.parent == win'),
-      (ev('Y(win.weaker)'), ev('Y(BS) + BS.h'), ev('X(win.weaker)'), ev('X(win.stronger)')))
+      and ev('Y(C[6]) + HT(C[6]) - C[6].under.point[5] + 12 <= Y(win.moveOn)') and ev('C[6].under.text') == 'Alone', ev('C[6].under.text'))
+check('L8 the boss stands inside the boss side, with Move on under it, one pill as wide as the boss\'s card, inside the side too',
+      ev('X(C[6]) >= X(BS) + 8 and X(C[6]) + WD(C[6]) + 8 <= X(BS) + BS.w') and ev('Y(C[6]) >= Y(BS) + 24') and ev('Y(win.moveOn) >= Y(C[6]) + HT(C[6]) + 20') and ev('Y(win.moveOn) + 22 + 8 <= Y(BS) + BS.h')
+      and ev('win.moveOn.point[1]') == 'TOPLEFT' and ev('near(X(win.moveOn), X(C[6]))') and ev('near(win.moveOn.opts.minW, WD(C[6]))') and ev('X(win.moveOn) + win.moveOn.opts.minW + 8 <= X(BS) + BS.w') and ev('win.moveOn.parent == win') and ev('near(Y(win.moveOn), LY.stepY)'),
+      (ev('Y(win.moveOn)'), ev('Y(BS) + BS.h'), ev('X(win.moveOn)'), ev('win.moveOn.opts.minW')))
 check('L9 VS stands in the middle of the room between the sides, level with the middle of the boss',
       ev('win.vs.text') == 'VS' and ev('win.vs.shown') and ev('win.vs.point[1]') == 'CENTER' and ev('near(X(win.vs), (X(PS) + PS.w + X(BS)) / 2)') and ev('near(Y(win.vs), Y(C[6]) + HT(C[6]) / 2)'), (ev('X(win.vs)'), ev('Y(win.vs)')))
 check('L10 nothing of the trial fights is shown: no chance beside the boss, and no text of the window says "trial", "in 100" or "of 100"',
@@ -667,14 +688,13 @@ check('L15b the list fills that side: a row under a row with nothing between two
 check('L15c its sorting stands in the side\'s heading, at the right, over the list and clear of the heading\'s words at their longest',
       ev('win.sort.point[1]') == 'TOPRIGHT' and ev('win.sort.kind') == 'Dropdown' and ev('near(win.sort.point[4], X(DK) + DK.w)') and ev('Y(win.sort) >= Y(DS) + 3') and ev('Y(win.sort) + 16 + 2 <= Y(DK)') and ev('win.sort.flevel > DS.flevel')
       and ev('DS.label.point[4]') + 6 * len('YOUR DECK  999   rest to recover') + 8 <= ev('win.sort.point[4] - X(DS)') - 110, (ev('win.sort.point[4]'), ev('Y(win.sort)'), ev('Y(DK)')))
-check('L16 the rules stand alone under the boss, edge to edge with its side, inside the window, over the line of words; a rule\'s two dropdowns at their least have room',
-      ev('Y(win.rulesLabel) == LY.lowY') and ev('Y(win.rulesLabel) >= Y(BS) + BS.h + 8') and all(ev('X(RW[%d].when) > X(win.rulesLabel)' % i) and ev('Y(RW[%d].when) >= Y(win.rulesLabel) + 14' % i) and ev('Y(RW[%d].when) == Y(RW[%d].act)' % (i, i)) for i in (1, 2, 3))
-      and ev('Y(RW[2].when) >= Y(RW[1].when) + 24 and Y(RW[3].when) >= Y(RW[2].when) + 24') and ev('Y(win.rulesHint) >= Y(RW[3].when) + 22') and ev('Y(win.rulesHint) + 26 <= Y(win.line)')
-      and ev('X(win.rulesLabel) + win.rulesHint.w <= win.w - X(DS) + 0.5') and ev('RW[1].act.point[1]') == 'TOPRIGHT' and ev('RW[1].act.point[3]') == 'TOPLEFT' and ev('near(RW[1].act.point[4], X(win.rulesLabel) + LY.rulesW)')
-      and ev('near(X(win.rulesLabel), X(BS))') and ev('near(LY.rulesW, BS.w)') and ev('near(RW[1].act.point[4], X(BS) + BS.w)') and ev('X(RW[1].when) - X(win.rulesLabel) + RW[1].when.opts.minW + 8 + RW[1].act.opts.minW <= LY.rulesW') and ev('RW[1].when.opts.minW') == 130 and ev('RW[1].act.opts.minW') == 86 and ev('X(win.rulesLabel) >= X(PS) + PS.w + 8') and ev('win.rulesHint.w == LY.rulesW') and ev('near(X(win.rulesLabel), LY.rulesX)'), (ev('Y(win.rulesHint)'), ev('Y(win.line)')))
+check('L16 the zone\'s own words stand alone under the boss (where the rules stood), edge to edge with its side, inside the window, with room over the line of words',
+      ev('Y(win.zoneLabel) == LY.lowY') and ev('Y(win.zoneLabel) >= Y(BS) + BS.h + 8') and ev('near(X(win.zoneLabel), X(BS))') and ev('near(X(win.zoneWords), X(BS))') and ev('Y(win.zoneWords) >= Y(win.zoneLabel) + 14')
+      and ev('win.zoneWords.w == LY.zoneW') and ev('near(LY.zoneW, BS.w)') and ev('near(X(win.zoneLabel), LY.zoneX)') and ev('X(win.zoneLabel) >= X(PS) + PS.w + 8') and ev('X(win.zoneLabel) + win.zoneWords.w <= win.w - X(DS) + 0.5')
+      and ev('Y(win.zoneWords) + 90 <= Y(win.line)') and ev('LY.rulesW') is None and ev('LY.rulesX') is None, (ev('Y(win.zoneWords)'), ev('Y(win.line)')))
 check('L17 the line of words is under both sides and over the foot', ev('Y(win.line) >= Y(PS) + PS.h + 4') and ev('Y(win.line) >= Y(BS) + BS.h + 4') and ev('Y(win.line) + 16 <= win.h - 50'), (ev('Y(win.line)'), ev('win.h')))
 ex('y0 = Y(C[2]); AR:Pick(2); y1 = Y(C[2]); AR:Pick(2); y2 = Y(C[2])')
-check('L18 a card picked for its rules rises, and stays clear of the card over it', ev('near(y1, y0 - 8 * 0.7)') and ev('near(y2, y0)') and ev('y1 >= Y(C[1]) + HT(C[1]) + 2'), (ev('y0'), ev('y1')))
+check('L18 a card whose page is open stands raised, and stays clear of the card over it; its page put away, it stands down', ev('near(y1, y0 - 8 * 0.7)') and ev('near(y2, y0)') and ev('y1 >= Y(C[1]) + HT(C[1]) + 2'), (ev('y0'), ev('y1')))
 ex('y0 = Y(C[1]); AR:Pick(1); y1 = Y(C[1]); AR:Pick(1)')
 check('L19 ... the first one clear of the heading', ev('y1 < y0') and ev('y1 >= Y(PS) + 18'), (ev('y0'), ev('y1')))
 check('L20 where a card stands and how large is one rule for the window and the fight',
@@ -700,22 +720,22 @@ ex('TL[4].scripts.OnClick(TL[4], "RightButton")')
 check('10i2 out again: three', ev('#a.party') == 3 and not ev('C[4].shown') and ev('gripOn(TL[4])') is False)
 # rules
 ex('C[1].scripts.OnClick(C[1])')
-check('10j a click on a card of the party shows its rules: as many rows as its tier has', ev('S.sel') == 1 and ev('RW[1].when.shown') and ev('RW[2].act.shown') and not ev('RW[3].when.shown') and not ev('RW[4].act.shown') and ev('#RW') == 4 and ev('RW[1].when.opts.get()') == 'always' and ev('RW[1].act.opts.get()') == 'none' and ev('C[1].name.text') in ev('win.rulesLabel.text'))
+check('10j a click on a card of the party opens its page, and its rules are on it: as many rows as its tier has', ev('S.pin == S.cards[1].u') and ev('win.page.shown') and ev('RW[1].when.shown') and ev('RW[2].act.shown') and not ev('RW[3].when.shown') and not ev('RW[4].act.shown') and ev('#RW') == 4 and ev('RW[1].when.opts.get()') == 'always' and ev('RW[1].act.opts.get()') == 'none' and ev('C[1].name.text') == ev('win.page.name.text'))
 check('10k the choices: every when; and what this card can do, with Strike, Withdraw and Nothing', ev('#RW[1].when.opts.options()') == 9 and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'strike', 'withdraw'])
 ex('sig0 = S.sig; RW[1].when.opts.set("me25"); RW[1].act.opts.set("withdraw")')
-check('10l a rule set is the card\'s own, is on the card, and the forecast is worked out anew', ev('S.cards[1].r[1].w') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig ~= sig0') and ev('S.sel') == 1 and ev('RW[1].act.opts.get()') == 'withdraw')
-ex('C[6].scripts.OnClick(C[6]); s4 = S.sel; C[1].scripts.OnClick(C[1])')
-check('10m the boss has no rules to set; a second click puts the rules away', ev('s4') == 1 and ev('S.sel') is None and not ev('RW[1].when.shown'))
-# the ladder
-ex('win.stronger.onClick(); r2 = S.rung; b2 = C[6].f.id; win.weaker.onClick(); win.weaker.onClick(); r1 = S.rung; AR:Rung(500); rtop = S.rung; AR:Rung(-3); rm = S.rung')
-check('10n Stronger and Weaker step along the ladder and stop at its ends', ev('r2') == 2 and ev('b2 == AR.ladder[2].id') and ev('r1') == 1 and ev('rtop') == 13 and ev('rm') == 10 and ev('a.boss == AR.ladder[10].id') and ev('C[6].under.text') == 'Boss 10 of 13')
-ex('AR:Rung(-9); oldLad = AR.ladder; CHANGE(10); AR:Refresh()')
-check('10o something learned: the ladder is made anew, the boss stays the one chosen', ev('S.rung') == 1 and ev('AR.ladder ~= nil') and ev('AR.ladder ~= oldLad') and ev('C[6].f.id == a.boss'))
+check('10l a rule set is the card\'s own, is on the card, and the forecast is worked out anew', ev('S.cards[1].r[1].w') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig ~= sig0') and ev('S.pin == S.cards[1].u') and ev('RW[1].act.opts.get()') == 'withdraw')
+ex('C[6].scripts.OnClick(C[6]); s4 = S.pin; C[1].scripts.OnClick(C[1])')
+check('10m the boss has no page and no rules to set; a second click on the card puts its page away, and the rules with it', ev('s4 == S.cards[1].u') and ev('S.pin') is None and not ev('win.page.shown'))
+# moving on
+ex('RUNG(2); b2 = C[6].f.id; m2 = a.meet; heardNo = nil; win.moveOn.onClick(); m3 = a.meet; RUNG(500); rtop = MEET_AT; RUNG(10)')
+check('10n Move on: what stood there is let go and the dice are asked again (here their stand-in answers the same, as a new meeting)', ev('b2 == AR.ladder[2].id') and ev('m3 ~= m2') and ev('m3.ids[1] == m2.ids[1]') and ev('rtop') == 13 and ev('a.meet.ids[1] == AR.ladder[10].id') and ev('C[6].f.id == AR.ladder[10].id'))
+ex('RUNG(1); m1 = a.meet; oldLad, oldLands = AR.ladder, AR.lands; CHANGE(10); AR:Refresh()')
+check('10o something learned: the ladder and the zones are made anew, what was met stays', ev('a.meet == m1') and ev('AR.ladder ~= nil') and ev('AR.ladder ~= oldLad') and ev('AR.lands ~= nil') and ev('AR.lands ~= oldLands') and ev('C[6].f.id == AR.ladder[1].id'))
 # a fight
 ex('S.cards[1].r = nil; AR:Refresh(); fights = a.fights; win.go.onClick()')
-check('10p Fight: worked out and settled at once, then shown', ev('S.state') == 'fight' and ev('a.fights == fights + 1') and ev('S.result ~= nil') and ev('win.go.label') == 'Skip' and not ev('win.weaker.shown') and ev('S.step') == ev('AR.StepTime(#S.result.events)'))
-ex('TL[1].scripts.OnClick(TL[1], "RightButton"); TL[4].scripts.OnClick(TL[4], "RightButton"); C[1].scripts.OnClick(C[1]); AR:Rung(1)')
-check('10q nothing can be changed while it is shown', ev('#a.party') == ev('#S.party') - (ev('(S.result.fell[1] and 1 or 0) + (S.result.fell[2] and 1 or 0) + (S.result.fell[3] and 1 or 0)')) and ev('S.sel') is None and ev('S.rung') == 1)
+check('10p Fight: worked out and settled at once, then shown', ev('S.state') == 'fight' and ev('a.fights == fights + 1') and ev('S.result ~= nil') and ev('win.go.label') == 'Skip' and not ev('win.moveOn.shown') and not ev('win.lands.shown') and ev('S.step') == ev('AR.StepTime(#S.result.events)'))
+ex('pin0, b0 = S.pin, S.boss.id; TL[1].scripts.OnClick(TL[1], "RightButton"); TL[4].scripts.OnClick(TL[4], "RightButton"); C[1].scripts.OnClick(C[1]); AR:MoveOn(); AR:Land("Elsewhere")')
+check('10q nothing can be changed while it is shown', ev('#a.party') == ev('#S.party') - (ev('(S.result.fell[1] and 1 or 0) + (S.result.fell[2] and 1 or 0) + (S.result.fell[3] and 1 or 0)')) and ev('S.pin == pin0') and ev('S.boss.id == b0') and ev('a.land') is None)
 ex('steps = 0; while S.state == "fight" and steps < 3000 do AR.Tick(nil, 0.42); steps = steps + 1 end')
 check('10r shown step by step to the end', ev('S.state') == 'over' and ev('steps') == ev('#S.result.events + 1') and ev('win.go.label') == 'Continue')
 check('10s the weakest boss falls to three starter cards: said, with the xp', ev('S.result.won') and 'is beaten' in ev('win.line.text') and str(ev('S.xp')) + ' xp' in ev('win.line.text') and ev('C[6].under.text') == 'BEATEN' and ev('C[6].alpha') < 1 and ev('C[6].model.anim') == 1)
@@ -725,7 +745,7 @@ check('10t2 health on the cards is as the fight left it', ev('okHp'))
 ex('win.go.onClick()')
 check('10u Continue: back to the deck, the table as before, the boss marked beaten', ev('S.state') == 'ready' and ev('C[6].alpha') == 1 and 'beaten 1' in ev('C[6].under.text') and ev('win.go.label') == 'Fight!' and ev('C[1].under.text').startswith('Level 1'))
 # a fight lost: the fallen leave the deck's living
-ex('AR:Rung(500); odds = S.cast.win; win.go.onClick(); win.go.onClick()')
+ex('RUNG(500); odds = S.cast.win; win.go.onClick(); win.go.onClick()')
 check('10v against the top of the ladder the forecast is hopeless, and Skip shows the whole fight at once', ev('odds') == 0 and ev('S.state') == 'over' and ev('S.result.out') == 'loss' and all(ev('C[%d].under.text' % i) == 'FALLEN' and ev('C[%d].alpha' % i) < 1 for i in (1, 2, 3)) and 'Fallen and spent' in ev('win.line.text') and 'for good' not in ev('win.line.text'))
 check('10w the fallen are spent: unseated, counted, dim and marked in their own places, and the deck says how stamina comes back', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('AR.Pips(S.cards[%d])' % i) == 0 and ev('S.cards[%d].dead' % i) is None for i in (1, 2, 3)) and ev('#a.deck') == 4 and ev('TL[4].card == extra') and ev('gripOn(TL[2])') is False and ev('TL[2].alpha') < 1 and not any(ev('TL[2].pips[%d].on' % n) for n in (1, 2, 3)) and ev('TL[4].alpha') == 1 and ev('gripOn(TL[4])') is False and 'rest to recover' in ev('win.deckLabel.text'), ev('win.deckLabel.text'))
 ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2], "RightButton")')
@@ -739,12 +759,12 @@ ex('pal = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }); AR:Ref
 check('10z a player\'s card: the class\'s emblem for a picture, its rules on it', ev('S.party[1].pc') and ev('C[1].emblem.shown') and ev('C[1].emblem.file') == 'emblem_PRIEST' and not ev('C[1].model.shown') and 'Player' in ev('C[1].kind.text') and 'Mend' in ev('C[1].rules.text') and not ev('C[2].emblem.shown'))
 ex('C[1].scripts.OnClick(C[1])')
 check('10aa and its choices are what a priest can do', [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'mend', 'bolt', 'strike', 'withdraw'] and ev('RW[1].act.opts.get()') == 'mend' and ev('RW[1].when.opts.get()') == 'any50')
-ex('AR:Rung(-500); f1 = a.fights; win.go.onClick(); win:Hide()')
+ex('RUNG(1); f1 = a.fights; win.go.onClick(); win:Hide()')
 check('10ab closed in a fight: it is over, settled once, and shown to its end on a table of two', ev('S.state') == 'over' and ev('a.fights == f1 + 1') and ev('#S.party') == 2 and ev('S.result.won') and ev('C[6].under.text') == 'BEATEN')
 ex('win:Show()')
 check('10ac opened again: the end of that fight still on the table until Continue', ev('S.state') == 'over' and ev('win.go.label') == 'Continue')
 ex('win.go.onClick(); CARDTIP = nil; GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); l1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); l4 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; TL[3].scripts.OnEnter(TL[3]); l3 = table.concat(GameTooltip.lines or {}, "\\n")')
-check('10ad tooltips: a card\'s tier, level, stamina and what it can do; a boss; a spent tile', 'Common' in ev('l1') and 'Card level' in ev('l1') and 'Vigor' in ev('l1') and 'Mend' in ev('l1') and 'Click for its rules and its page' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Vigor' not in ev('l4') and 'Spent' in ev('l3') and 'Click to seat' not in ev('l3') and 'Click to put it in the party' not in ev('l3'), ev('l3'))
+check('10ad tooltips: a card\'s tier, level, stamina and what it can do; a boss; a spent tile', 'Common' in ev('l1') and 'Card level' in ev('l1') and 'Vigor' in ev('l1') and 'Mend' in ev('l1') and 'Click for its page, where its rules are set' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Vigor' not in ev('l4') and 'Spent' in ev('l3') and 'Click to seat' not in ev('l3') and 'Click to put it in the party' not in ev('l3'), ev('l3'))
 # paging
 ex('for i = 1, 40 do AR.Add(a, { id = 11 }) end; AR:Refresh()')
 ex('ROWS = AR.Layout.listRows; n0 = #a.deck; function seen() local n = 0; for _, t in ipairs(TL) do if t.shown then n = n + 1 end end return n end')
@@ -780,7 +800,7 @@ check('10ag the foot says how rare a find is', 'chances so far' in ev('win.finds
 ex('before = #a.deck; local old = math.random; math.random = function() return 0 end; KILL(14); math.random = old')
 check('10ah a card found with the window up is in the deck at once', ev('#a.deck') == ev('before') + 1 and str(ev('#a.deck')) in ev('win.deckLabel.text'))
 # a foil
-ex('AR:Rung(500); AR.Tick(nil, 0.1)')
+ex('RUNG(500); AR.Tick(nil, 0.1)')
 check('10ai the boss shimmers, a plain card does not', ev('C[6].foil') and not ev('C[2].foil'))
 ex('ns.commands.arena()')
 check('10aj the command again closes it', not ev('win.shown'))
@@ -858,8 +878,8 @@ s4.execute('later() TL[1].scripts.OnClick(TL[1], "RightButton"); h1 = heard(); l
 check('13p a card taken out of the party and seated again: each has its sound', s4.eval('h1') == '835' and s4.eval('h2') == '838', (s4.eval('h1'), s4.eval('h2')))
 s4.execute('extra = AR.Add(a, { id = 13 }); e1 = AR.Add(a, { id = 11 }); e2 = AR.Add(a, { id = 12 }); AR.Seat(a, e1.u); AR.Seat(a, e2.u); AR:Refresh(); later() TL[4].scripts.OnClick(TL[4], "RightButton"); h3 = heard(); n3 = #a.party; AR.Unseat(a, e1.u); AR.Unseat(a, e2.u); table.remove(a.deck); table.remove(a.deck); AR:Refresh()')
 check('13q a sixth card refused has the sound of no', s4.eval('n3') == 5 and s4.eval('#a.party') == 3 and s4.eval('h3') == '879', s4.eval('h3'))
-s4.execute('later() AR:Pick(1); h4 = heard(); later() AR:Pick(1); heard(); later() AR:Rung(1); h5 = heard(); later() AR:Rung(-1); h6 = heard(); later() AR:Rung(-1); h7 = heard()')
-check('13r a card picked, another boss, and the ladder\'s end', s4.eval('h4') == '841' and s4.eval('h5') == '836' and s4.eval('h6') == '836' and s4.eval('h7') == '879', (s4.eval('h4'), s4.eval('h5'), s4.eval('h7')))
+s4.execute('later() AR:Pick(1); h4 = heard(); later() AR:Pick(1); heard(); later() AR:MoveOn(); h5 = heard(); later() AR:Land(S.land.name); h6 = heard(); later() AR:Land("No such zone"); h7 = heard(); landKept = AR.Bank().land')
+check('13r a card picked; Move on has the sound of another boss; the zone that is up chosen again, or a name that is no zone, the sound of no, and nothing is changed', s4.eval('h4') == '841' and s4.eval('h5') == '836' and s4.eval('h6') == '879' and s4.eval('h7') == '879' and s4.eval('landKept') is None, (s4.eval('h4'), s4.eval('h5'), s4.eval('h6'), s4.eval('h7')))
 s4.execute('later() AR:Fight(); h8 = heard()')
 check('13s Fight: the fight\'s opening sound, once', s4.eval('S.state') == 'fight' and s4.eval('h8') == '31584', s4.eval('h8'))
 WANT = {'hit': '1212', 'spell': '23287', 'miss': '1115', 'mend': '23291', 'guard': '7994', 'leave': '863', 'stun': '873', 'venom': '846', 'plague': '846', 'hex': '846', 'bane': '846', 'tick': '', 'skip': '', 'time': ''}
@@ -874,7 +894,7 @@ s4.execute('later() n0 = #TIMERS; AR:Go(); h9 = heard(); for i = n0 + 1, #TIMERS
 check('13v Skip: the steps skipped are not heard, the end is; a win in which nobody rose is the win alone', s4.eval('S.state') == 'over' and s4.eval('S.result.won') and s4.eval('h9') == '50111' and s4.eval('h10') == '', (s4.eval('h9'), s4.eval('h10')))
 s4.execute('later() AR:Go(); heard(); for _, c in ipairs(a.deck) do c.xp = 29 end; later() AR:Fight(); heard(); n0 = #TIMERS; later() AR:Go(); h11 = heard(); nt = #TIMERS - n0; for i = n0 + 1, #TIMERS do TIMERS[i]() end; h12 = heard()')
 check('13w a win in which a card rose: the win, and the rise a moment after (not with it)', s4.eval('S.result.won') and s4.eval('h11') == '50111' and s4.eval('nt') == 1 and s4.eval('h12') == '46893', (s4.eval('h11'), s4.eval('h12')))
-s4.execute('later() AR:Go(); AR:Rung(500); heard(); later() AR:Fight(); heard(); later() AR:Go(); h13 = heard()')
+s4.execute('later() AR:Go(); RUNG(500); heard(); later() AR:Fight(); heard(); later() AR:Go(); h13 = heard()')
 check('13x a loss has its own sound', s4.eval('S.result.out') == 'loss' and s4.eval('h13') == '43503', s4.eval('h13'))
 s4.execute('S.result.out = "time"; later() AR:Finish(); h14 = heard()')
 check('13y and so has time called', s4.eval('h14') == '12889', s4.eval('h14'))
@@ -1279,7 +1299,7 @@ check('16ak the table: a card shows its stamina as three pips on its picture, a 
 vx('GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); tipC = table.concat(GameTooltip.lines or {}, "\\n")')
 check('16ak2 a rested card\'s tooltip: its tier, and its vigor as a number; nothing about rest', 'Common' in ve('tipC') and 'Vigor | 3 of 3' in ve('tipC') and 'Stamina | 3' not in ve('tipC') and 'rest at an inn' not in ve('tipC') and 'Spent' not in ve('tipC'), ve('tipC'))
 check('16al a card is rimmed in its tier and says it at its foot; a Common one does not shimmer, the boss does', 'Common' in ve('C[1].num.text') and ve('C[1].q') == 1 and not ve('C[1].foil') and ve('C[6].q') is None and ve('C[6].foil') and 'Common' not in ve('C[6].num.text'))
-check('16al2 the boss card has no number at its foot: its place on the ladder is on the line under it, once', ve('C[6].num.text') == '' and 'Boss ' in (ve('C[6].under.text') or '') and '#' not in (ve('C[6].under.text') or ''))
+check('16al2 the boss card has no number at its foot, and none under it: the line under it says what it is', ve('C[6].num.text') == '' and ve('C[6].under.text') == 'Alone' and 'Boss ' not in ve('C[6].under.text'), ve('C[6].under.text'))
 vx('AR:Fight(); AR:Go()')
 check('16am after a fight what it cost is on the cards at once', all(lit('C[%d]' % i) == ([False] * 3 if ve('S.result.fell[%d]' % i) else [True, True, False]) for i in (1, 2, 3)), [lit('C[%d]' % i) for i in (1, 2, 3)])
 vx('AR:Go()')
@@ -1289,11 +1309,21 @@ check('16ao an Epic card shimmers, a Legendary one faster; each says its tier at
 check('16ap a tile above the lowest tier names its card in the tier\'s colour', abs(ve('TL[4].name.color[1]') - 0.64) < 1e-9 and abs(ve('TL[5].name.color[1]') - 1.0) < 1e-9 and ve('TL[5].name.color[2]') == 0.5 and ve('TL[1].name.color[1]') == 0.9)
 vx('ITEM_QUALITY_COLORS = { [4] = { r = 0.5, g = 0.25, b = 0.75 }, [1] = { r = 1, g = 1, b = 1 } }; c4 = AR.TierColor(4); c1 = AR.TierColor(1); c5 = AR.TierColor(5); ITEM_QUALITY_COLORS = nil')
 check('16aq the colour of a tier is the game\'s own where it has one; the lowest is always ours (the game\'s is plain white)', ve('c4[1]') == 0.5 and ve('c4[3]') == 0.75 and ve('c1[1]') == ve('AR.TIERS[1].color[1]') and ve('c5[1]') == 1.0 and ve('c5[2]') == 0.5)
-vx('AR:Pick(1); rows4 = 0; for i = 1, 4 do if RW[i].when.shown then rows4 = rows4 + 1 end end; hint4 = win.rulesHint.text; AR:Pick(1); a.party = { a.deck[1].u }; a.deck[1].st = nil; AR:Refresh(); AR:Pick(1); rows2 = 0; for i = 1, 4 do if RW[i].when.shown then rows2 = rows2 + 1 end end; hint2 = win.rulesHint.text; AR:Pick(1)')
-check('16ar the rules: four rows for an Epic card, two for a Common one, which is told there are more to be had', ve('rows4') == 4 and 'higher tier' not in ve('hint4') and ve('rows2') == 2 and 'higher tier' in ve('hint2'), (ve('rows4'), ve('rows2')))
+vx('PGR = win.page; function lay() return { h = PGR.rbox.h, hint = -PGR.rhint.point[5], ay = -PGR.abox.point[5], ny = -PGR.nbox.point[5], nh = PGR.nbox.h } end')
+vx('AR:Pick(1); rows4 = 0; for i = 1, 4 do if RW[i].when.shown then rows4 = rows4 + 1 end end; hint4 = PGR.rhint.text; l4 = lay(); AR:Pick(1); a.party = { a.deck[1].u }; a.deck[1].st = nil; AR:Refresh(); AR:Pick(1); rows2 = 0; for i = 1, 4 do if RW[i].when.shown then rows2 = rows2 + 1 end end; hint2 = PGR.rhint.text; l2 = lay(); AR:Pick(1)')
+check('16ar the rules, on the card\'s page: four rows for an Epic card, two for a Common one, which is told there are more to be had', ve('rows4') == 4 and 'higher tier' not in ve('hint4') and 'first rule that fits' in ve('hint4') and ve('rows2') == 2 and 'higher tier' in ve('hint2'), (ve('rows4'), ve('rows2')))
+check('16ar2 the rules\' card is as high as its rows need, the hint under the last row; the abilities and the notes stand under it, whatever its height, and the notes end over the page\'s foot with room for six lines at least',
+      ve('AR.RulesHigh(4)') == 26 + 4 * 26 + 18 and ve('AR.RulesHigh(2)') == 26 + 2 * 26 + 30 and ve('AR.RulesHigh(3)') == 26 + 3 * 26 + 30 and ve('AR.RulesHigh(0)') == ve('AR.RulesHigh(1)') and ve('AR.RulesHigh(9)') == ve('AR.RulesHigh(4)')
+      and all(ve('%s.h == AR.RulesHigh(%d)' % (l, k)) and ve('%s.hint == 26 + %d * 26 + 2' % (l, k)) and ve('%s.ay == PGR.rulesY + %s.h + 10' % (l, l)) and ve('%s.ny == %s.ay + PGR.abilH + 10' % (l, l)) and ve('%s.ny + %s.nh + 10 + PGR.footH <= AR.Layout.h + 0.5' % (l, l)) and ve('%s.nh >= 34 + 6 * 12' % l) for l, k in (('l4', 4), ('l2', 2)))
+      and ve('l2.nh == l4.nh + (l4.h - l2.h)') and ve('PGR.rbox.label.text') == 'RULES' and ve('PGR.rbox.parent == PGR') and ve('PGR.rhint.parent == PGR.rbox') and ve('PGR.rhint.w <= PGR.rbox.w - 20'),
+      (ve('l4.h'), ve('l2.h'), ve('l4.nh'), ve('l2.nh'), ve('l4.ay'), ve('l4.ny')))
+check('16ar3 a rule\'s row inside the rules\' card: its number, then when, then what, the two dropdowns at their least with room between them; rows a row apart',
+      all(ve('RW[%d].when.parent == PGR.rbox and RW[%d].act.parent == PGR.rbox and RW[%d].num.parent == PGR.rbox' % (i, i, i)) and ve('RW[%d].when.point[1]' % i) == 'TOPLEFT' and ve('RW[%d].act.point[1]' % i) == 'TOPRIGHT' and ve('RW[%d].act.point[3]' % i) == 'TOPRIGHT'
+          and ve('RW[%d].when.point[5] == RW[%d].act.point[5]' % (i, i)) and ve('RW[%d].when.point[5]' % i) == -(26 + (i - 1) * 26) and ve('RW[%d].num.point[4] + 12 <= RW[%d].when.point[4]' % (i, i)) for i in (1, 2, 3, 4))
+      and ve('RW[1].when.point[4] + RW[1].when.opts.minW + 8 + RW[1].act.opts.minW <= PGR.rbox.w + RW[1].act.point[4]') and ve('RW[1].when.opts.minW') == 130 and ve('RW[1].act.opts.minW') == 86 and ve('RW[1].act.point[4]') <= -8 and ve('PGR.rbox.w') == ve('AR.Layout.pageW') - 28)
 vx('pg = AR.PageOf(S.cards[1], AR.scale or 1); pl = {}; for i, l in ipairs(pg.stats) do pl[i] = l[2] .. " " .. l[3] .. " | " .. l[5] end; pgs = table.concat(pl, "\\n")')
 check('16ak3 ... and its two numbers; the five stats, what each comes to and what its abilities do are on its page, not here', 'Attack | 5' in ve('tipC') and 'Health | 30' in ve('tipC') and 'Strength' not in ve('tipC') and 'every blow lands harder' not in ve('tipC')
-      and 'Click for its rules and its page' in ve('tipC') and 'Strength 10 | a blow of 5' in ve('pgs') and 'Agility 10 | blows miss it 8 in 100' in ve('pgs') and 'Stamina 10 | 30 health' in ve('pgs') and 'Intellect 5 | no spell yet' in ve('pgs') and 'Spirit 5 | no Mend yet' in ve('pgs'), ve('tipC'))
+      and 'Click for its page, where its rules are set' in ve('tipC') and 'Strength 10 | a blow of 5' in ve('pgs') and 'Agility 10 | blows miss it 8 in 100' in ve('pgs') and 'Stamina 10 | 30 health' in ve('pgs') and 'Intellect 5 | no spell yet' in ve('pgs') and 'Spirit 5 | no Mend yet' in ve('pgs'), ve('tipC'))
 vx('GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); tipB = table.concat(GameTooltip.lines or {}, "\\n")')
 check('16ak4 the boss\'s tooltip keeps its two numbers and has no stats', 'Attack | ' in ve('tipB') and 'Health | ' in ve('tipB') and 'Strength' not in ve('tipB') and 'Spirit' not in ve('tipB'), ve('tipB'))
 vx('sl = AR.StatLines(AR.OfCard({ u = 80, id = 14, p = { int = 3 } }, 1), { u = 80, id = 14, p = { int = 3 } }); sv = AR.StatLines(AR.OfCard({ u = 81, id = 30 }, 1), { u = 81, id = 30 })')
@@ -1319,8 +1349,8 @@ check('16av offered for luck: gone, the lucky finds are counted at the window\'s
 vx('ep.p.str = 40; d3 = AR.Add(a, { id = 13 }); AR:Refresh(); spendOf(TL[6]); k1 = MENU.opts[1].key; nk = #MENU.opts')
 check('16aw a card with many points on it takes more: there is no most', ve('k1') == 'str:%d' % ve('ep.u') and ve('nk') == 4)
 vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); MENU = nil; spendOf(TL[6]); nk2 = #MENU.opts; AR:Pick(2); MENU = nil; spendOf(TL[6]); nk3 = #MENU.opts; k3 = MENU.opts[1].key; AR:Pick(2); AR:Pick(1); MENU = nil; spendOf(TL[1]); nk4 = #MENU.opts; k4 = MENU.opts[1].key; AR:Pick(1)')
-check('16aw2 with two in the party the menu has lines for both; with one\'s rules shown, for that one alone; a card of the party is itself spent on the others',
-      ve('nk2') == 7 and ve('nk3') == 4 and ve('k3') == 'str:%d' % ve('ep.u') and ve('nk4') == 3 and ve('k4') == 'str:%d' % ve('ep.u'), (ve('nk2'), ve('nk3'), ve('k3'), ve('nk4'), ve('k4')))
+check('16aw2 with two in the party the menu has lines for both, whichever card\'s page was open a moment before (until the rules moved to the page, a card picked for its rules narrowed the menu to itself); a card of the party is itself spent on the others',
+      ve('nk2') == 7 and ve('nk3') == 7 and ve('k3') == 'str:%d' % ve('a.deck[1].u') and ve('nk4') == 3 and ve('k4') == 'str:%d' % ve('ep.u') and ve('S.sel') is None, (ve('nk2'), ve('nk3'), ve('k3'), ve('nk4'), ve('k4')))
 vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); AR:Fight(); MENU = nil; nd = #a.deck; spendOf(TL[6]); m1 = MENU; AR:Spending(d3, "luck"); AR:Spending(d3, "str:" .. ep.u); nd2 = #a.deck; AR:Go(); AR:Go()')
 check('16ax nothing is spent or offered while a fight is shown', ve('m1') is None and ve('nd2 == nd'))
 vx('MENU = nil; spendOf(TL[6]); stale = MENU.pick; MENU.pick("luck"); nd3 = #a.deck; stale("luck"); stale("str:" .. ep.u); nd4 = #a.deck')
@@ -1376,9 +1406,9 @@ check('16ce4 the tiers\' tooltips, every number out of the tiers\' own table: an
       and all(ve('AR.Earned({ lv = AR.TIERS[%d].cap, q = %d })' % (q, q)) == n for q, n in ((1, 9), (2, 13), (3, 18), (4, 25), (5, 38))) and ve('AR.ShowTip(PG.tierRow, nil)') is False and ve('AR.ShowTip(PG.tierRow, {})') is False, (ve('tt(2)'), ve('tt(4)'), ve('tt(5)')))
 vx('GameTooltip.lines = nil; GameTooltip.shown = false; PG.rows[2].scripts.OnEnter(PG.rows[2]); tipR = GameTooltip.text .. " | " .. table.concat(GameTooltip.lines or {}, " | "); tipRup = GameTooltip.shown; PG.rows[2].scripts.OnLeave(PG.rows[2]); tipRoff = GameTooltip.shown; PG.tierRow.scripts.OnEnter(PG.tierRow); tipTup = GameTooltip.shown; PG.tierRow.scripts.OnLeave(PG.tierRow); tipToff = GameTooltip.shown; PG.close.scripts.OnClick(PG.close); pinX = S.pin; shownX = PG.shown')
 check('16ce a stat\'s tile pointed at says the stat and its number, what it does and what it comes to now, and the tooltip is SHOWN, and goes as the mouse leaves (the tier\'s line the same); the X puts the page away', ve('tipRup') is True and ve('tipRoff') is False and ve('tipTup') is True and ve('tipToff') is False and ve('tipR').startswith('Agility  10 | ') and 'How early in a round it acts, and how often a blow aimed at it misses.' in ve('tipR') and 'Now: blows miss it 8 in 100.' in ve('tipR') and 'points placed' not in ve('tipR') and ve('pinX') is None and ve('shownX') is False, ve('tipR'))
-vx('AR.Seat(a, kp.u); AR.Seat(a, ep.u); AR:Refresh(); iK = 0; for i, c in ipairs(S.cards) do if c == kp then iK = i end end; tipK = tipOf(C[iK]); C[iK].scripts.OnClick(C[iK]); pin1 = S.pin; sel1 = S.sel; C[iK].scripts.OnClick(C[iK]); pin2 = S.pin; sel2 = S.sel; C[6].scripts.OnClick(C[6]); pin3 = S.pin')
-check('16cf a click on a card of the party shows its rules and pins its page; again, the rules go and the page stays; the boss has no page; the card\'s tooltip says what each click does',
-      ve('pin1 == kp.u') and ve('sel1') == ve('iK') and ve('pin2 == kp.u') and ve('sel2') is None and ve('pin3 == kp.u') and 'Click for its rules and its page. Right-click to take it out of the party, or drag it to another place.' in ve('tipK'), ve('tipK'))
+vx('AR.Seat(a, kp.u); AR.Seat(a, ep.u); AR:Refresh(); iK = 0; for i, c in ipairs(S.cards) do if c == kp then iK = i end end; tipK = tipOf(C[iK]); C[iK].scripts.OnClick(C[iK]); pin1 = S.pin; up1 = C[iK].lift; rowsK = RW[1].when.shown and RW[1].when.parent == PG.rbox; C[iK].scripts.OnClick(C[iK]); pin2 = S.pin; up2 = C[iK].lift; shown2 = PG.shown; C[6].scripts.OnClick(C[6]); pin3 = S.pin; C[iK].scripts.OnClick(C[iK])')
+check('16cf a click on a card of the party opens its page, with its rules on it, and the card stands raised; again, and the page is put away and the card stands down; the boss has no page; the card\'s tooltip says what each click does',
+      ve('pin1 == kp.u') and ve('up1') == 8 and ve('rowsK') is True and ve('pin2') is None and ve('up2') == 0 and ve('shown2') is False and ve('pin3') is None and ve('S.pin == kp.u') and ve('S.sel') is None and 'Click for its page, where its rules are set. Right-click to take it out of the party, or drag it to another place.' in ve('tipK'), ve('tipK'))
 vx('n0 = #a.party; heard(); later(); C[6].scripts.OnClick(C[6], "RightButton"); nB = #a.party; C[iK].scripts.OnClick(C[iK], "RightButton"); nK = #a.party; inK = false; for _, u in ipairs(a.party) do if u == kp.u then inK = true end end; hK = heard(); pinK = S.pin; seatK = PG.seat.label; PG.seat.onClick(); nS = #a.party; seatS = PG.seat.label; PG.seat.onClick(); nT = #a.party; AR:Pin(kp); AR.Seat(a, kp.u); AR:Refresh()')
 check('16cf2 a right click on a card of the party takes it out (on the boss it does nothing) and its page stays; the pill at the page\'s foot puts it back and takes it out again, and names what it will do',
       ve('n0') == 2 and ve('nB') == 2 and ve('nK') == 1 and ve('inK') is False and ve('hK') != '' and ve('pinK == kp.u') and ve('seatK') == 'Put in the party' and ve('nS') == 2 and ve('seatS') == 'Take out of the party' and ve('nT') == 1 and ve('S.pin') is None, (ve('nK'), ve('seatK'), ve('nS'), ve('seatS'), ve('nT')))
@@ -1475,10 +1505,10 @@ check('16df1 a card carried over a row that has one: the row shows TWO places ab
 vx('hold(tileOf(q4), "front", 3, 3); xD0 = at(C[1], "front", 1, 3) and at(C[2], "front", 2, 3) and at(SF, "front", 3, 3); drop(tileOf(q4)); pD, rD = pty(), rws(); xD = at(C[1], "front", 1, 3) and at(C[2], "front", 2, 3) and at(C[3], "front", 3, 3) and at(C[4], "back", 1, 1); carry(tileOf(q5), "back", 2, 2); pF, rF = pty(), rws(); xF = at(C[4], "back", 1, 2) and at(C[5], "back", 2, 2); noteF = PS.note.text; oF = outl()')
 check('16df2 only a third card makes a row three long, filling the column; five carried in, each in the row and at the turn it was dropped on, and no empty place is drawn',
       ve('xD0') and ve('pD == us(q3, q1, q4, q2)') and ve('rD') == 'fffb' and ve('xD') and ve('pF == us(q3, q1, q4, q2, q5)') and ve('rF') == 'fffbb' and ve('xF') and ve('noteF') == '5 of 5' and ve('oF') == '- / -', (ve('pD'), ve('rD'), ve('pF'), ve('rF')))
-vx('win.line:SetText(""); heard(); later(); r6t = tileOf(q6); r6t.scripts.OnClick(r6t, "RightButton"); pF2 = pty(); lineF = win.line.text; hF = heard(); S.sel = 1; hold(r6t, "back", 1, 2); oG = outl(); aimG = win.aim.shown and at(win.aim, "back", 1, 2); stayG = at(C[4], "back", 1, 2) and at(C[5], "back", 2, 2) and at(C[1], "front", 1, 3); over("front", 3, 3); GH.scripts.OnUpdate(GH); aimG2 = win.aim.shown and at(win.aim, "front", 3, 3); over("back", 1, 2); GH.scripts.OnUpdate(GH); heard(); later(); drop(r6t); pG, rG = pty(), rws(); lineG = win.line.text; hG = heard(); grG = gripOn(tileOf(q2)); selG = S.sel; cG = S.cards[4] == q6; aimG3 = win.aim.shown')
-check('16dg the party is full: a right click on a sixth is refused, and it is said how to make room; carried over a row, no outline is drawn and nobody moves: a wash lies on the card the mouse is nearest to; let go, it takes that card\'s place and row, which is said; the card that was there is out; the rules shown are put away',
+vx('win.line:SetText(""); heard(); later(); r6t = tileOf(q6); r6t.scripts.OnClick(r6t, "RightButton"); pF2 = pty(); lineF = win.line.text; hF = heard(); hold(r6t, "back", 1, 2); oG = outl(); aimG = win.aim.shown and at(win.aim, "back", 1, 2); stayG = at(C[4], "back", 1, 2) and at(C[5], "back", 2, 2) and at(C[1], "front", 1, 3); over("front", 3, 3); GH.scripts.OnUpdate(GH); aimG2 = win.aim.shown and at(win.aim, "front", 3, 3); over("back", 1, 2); GH.scripts.OnUpdate(GH); heard(); later(); drop(r6t); pG, rG = pty(), rws(); lineG = win.line.text; hG = heard(); grG = gripOn(tileOf(q2)); cG = S.cards[4] == q6; aimG3 = win.aim.shown')
+check('16dg the party is full: a right click on a sixth is refused, and it is said how to make room; carried over a row, no outline is drawn and nobody moves: a wash lies on the card the mouse is nearest to; let go, it takes that card\'s place and row, which is said; the card that was there is out',
       ve('pF2 == us(q3, q1, q4, q2, q5)') and ve('lineF') == 'The party is full. Drag this card onto the one it should replace, or right-click one of the party to take it out.' and ve('hF') == '879' and ve('oG') == '- / -' and ve('aimG') is True and ve('stayG') and ve('aimG2') is True
-      and ve('pG == us(q3, q1, q4, q6, q5)') and ve('rG') == 'fffbb' and ve('lineG') == 'Witch takes the place of Kobold.' and ve('hG') != '' and '879' not in ve('hG') and ve('grG') is False and ve('selG') is None and ve('cG') and ve('aimG3') is False, (ve('lineF'), ve('oG'), ve('pG'), ve('lineG'), ve('hG')))
+      and ve('pG == us(q3, q1, q4, q6, q5)') and ve('rG') == 'fffbb' and ve('lineG') == 'Witch takes the place of Kobold.' and ve('hG') != '' and '879' not in ve('hG') and ve('grG') is False and ve('cG') and ve('aimG3') is False, (ve('lineF'), ve('oG'), ve('pG'), ve('lineG'), ve('hG')))
 vx('hold(C[1], "front", 3, 3); fromSeat = S.drag and S.drag.seat; fromCard = S.drag and S.drag.card == q3; xH0 = at(C[1], "front", 3, 3) and at(C[2], "front", 1, 3) and at(C[3], "front", 2, 3); oH = outl(); aimH = win.aim.shown; drop(C[1]); pH, rH = pty(), rws(); S.sel = 2; carry(C[1], "front", 1, 3); pH2 = pty(); selH = S.sel; S.sel = nil')
 vx('hold(C[4], "front", 2, 3); xI0 = at(C[4], "front", 2, 3) and at(C[2], "back", 1, 2) and at(C[5], "back", 2, 2) and at(C[1], "front", 1, 3); aimI = win.aim.shown; drop(C[4]); pI0, rI0 = pty(), rws(); hold(C[1], "back", 3, 3); xJ0 = at(C[1], "back", 3, 3) and at(C[2], "front", 1, 2) and at(C[3], "front", 2, 2) and at(C[4], "back", 1, 3); drop(C[1]); pJ0, rJ0 = pty(), rws(); xJ = at(C[1], "front", 1, 2) and at(C[2], "front", 2, 2) and at(C[5], "back", 3, 3); C[6].scripts.OnDragStart(C[6]); dBoss = S.drag')
 check('16dh a card of the party carried over its own row stands where it would, the others making room, and let go there has that turn; dropped on its own place nothing changes, the rules shown stay; carried onto a full row it changes places with the card at that turn, seat and row; carried to a row with room it joins it, and the row it left closes up about its middle; the boss can\'t be carried',
@@ -1499,10 +1529,10 @@ check('16dl the window closed while a card is carried: it is let go of nowhere, 
 vx('t2 = tileOf(q2); t2.scripts.OnDragStart(t2); over("front", 1, 2); for i, c in ipairs(a.deck) do if c == q2 then table.remove(a.deck, i) break end end; t2.scripts.OnDragStop(t2); pM = pty(); gM = GH.shown; over(nil); lone = { card = nil, scripts = t2.scripts }; t2.scripts.OnDragStart(lone); dM = S.drag')
 check('16dm a card gone from the deck while it is carried goes nowhere; a row with no card carries nothing', ve('pM == pI') and ve('gM') is False and ve('dM') is None)
 # THE BOARD CLEARED (0.1.977). The player: "let's also add a "clear board" option to quickly clear it all".
-vx('CL = win.clear; function hintAt() return win.bossLabel.point[2] == CL and "clear" or (win.bossLabel.point[2] == win.go and "fight" or "?") end; a.party = { q6.u, q4.u, q5.u, q1.u }; a.back = { [q5.u] = true, [q1.u] = true }; AR:Refresh(); clUp = CL.shown; clAt = hintAt(); clWords = CL.label; clLeft = CL.point[1] == "RIGHT" and CL.point[2] == win.go and CL.point[3] == "LEFT" and CL.point[4] < 0; clFoot = CL.parent == win.go.parent; clPrim = CL.opts.primary')
-vx('S.sel = 2; win.line:SetText(""); heard(); later(); rc = CL.onClick(); pc = pty(); nb = 0; for _ in pairs(a.back) do nb = nb + 1 end; lineC = win.line.text; hC = heard(); selC = S.sel; clUp2 = CL.shown; clAt2 = hintAt(); grC = gripOn(tileOf(q6)); shownC = 0; for i = 1, 5 do if C[i].shown then shownC = shownC + 1 end end; deckC = #a.deck; rc2 = AR:Clear(); lineC2 = win.line.text')
-check('16dn Clear board, a pill left of Fight while a party stands: a click and every card of the party is back in the deck (none lost), in no row, the rules shown put away, and it is said how many; with nobody on the board the pill is gone, the hint stands by Fight again, and clearing does nothing',
-      ve('clUp') is True and ve('clAt') == 'clear' and ve('clWords') == 'Clear board' and ve('clLeft') is True and ve('clFoot') is True and ve('clPrim') is None and ve('pc') == '' and ve('nb') == 0 and ve('lineC') == 'The board is cleared: 4 cards are back in your deck.' and ve('hC') != '' and '879' not in ve('hC') and ve('selC') is None and ve('clUp2') is False and ve('clAt2') == 'fight' and ve('grC') is False and ve('shownC') == 0 and ve('deckC') == ve('#a.deck') and ve('rc2') is False and ve('lineC2 == lineC'),
+vx('CL = win.clear; function hintAt() return win.feats.point[2] == CL and "clear" or (win.feats.point[2] == win.go and "fight" or "?") end; a.party = { q6.u, q4.u, q5.u, q1.u }; a.back = { [q5.u] = true, [q1.u] = true }; AR:Refresh(); clUp = CL.shown; clAt = hintAt(); clWords = CL.label; clLeft = CL.point[1] == "RIGHT" and CL.point[2] == win.go and CL.point[3] == "LEFT" and CL.point[4] < 0; clFoot = CL.parent == win.go.parent; clPrim = CL.opts.primary')
+vx('win.line:SetText(""); heard(); later(); rc = CL.onClick(); pc = pty(); nb = 0; for _ in pairs(a.back) do nb = nb + 1 end; lineC = win.line.text; hC = heard(); clUp2 = CL.shown; clAt2 = hintAt(); grC = gripOn(tileOf(q6)); shownC = 0; for i = 1, 5 do if C[i].shown then shownC = shownC + 1 end end; deckC = #a.deck; rc2 = AR:Clear(); lineC2 = win.line.text')
+check('16dn Clear board, a pill left of Fight while a party stands: a click and every card of the party is back in the deck (none lost), in no row, and it is said how many; with nobody on the board the pill is gone, the explorer\'s words stand by Fight again (the hint about Weaker and Stronger stood there, and is gone), and clearing does nothing',
+      ve('clUp') is True and ve('clAt') == 'clear' and ve('clWords') == 'Clear board' and ve('clLeft') is True and ve('clFoot') is True and ve('clPrim') is None and ve('pc') == '' and ve('nb') == 0 and ve('lineC') == 'The board is cleared: 4 cards are back in your deck.' and ve('hC') != '' and '879' not in ve('hC') and ve('clUp2') is False and ve('clAt2') == 'fight' and ve('grC') is False and ve('shownC') == 0 and ve('deckC') == ve('#a.deck') and ve('rc2') is False and ve('lineC2 == lineC'),
       (ve('clUp'), ve('clAt'), ve('pc'), ve('lineC'), ve('hC'), ve('clUp2'), ve('clAt2'), ve('shownC')))
 vx('a.party = { q6.u }; a.back = {}; AR:Refresh(); one = AR:Clear(); lineOne = win.line.text; a.party = { q6.u, q4.u }; AR:Refresh(); S.state = "fight"; AR:Refresh(); clF = CL.shown; rcF = AR:Clear(); pF9 = pty(); S.state = "ready"; AR:Refresh(); clR = CL.shown; noBank = AR.Bank; AR.Bank = function() return nil end; rcN = AR:Clear(); AR.Bank = noBank; pN = pty(); a.party = {}; AR:Refresh()')
 check('16do one card cleared is said as one; while a fight is shown the pill is away and nothing is cleared; with no deck to speak of, nothing',
@@ -1635,7 +1665,7 @@ UP, DOWN = signs('C').index(1) + 1, signs('C').index(-1) + 1
 check('17r up and green where it beats the boss, down and red where the boss beats it', xe('C[%d].suit.arrow.coord[3]' % UP) == 0 and xe('C[%d].suit.arrow.coord[4]' % UP) == 1 and xe('C[%d].suit.arrow.vcolor[2]' % UP) > xe('C[%d].suit.arrow.vcolor[1]' % UP)
       and xe('C[%d].suit.arrow.coord[3]' % DOWN) == 1 and xe('C[%d].suit.arrow.coord[4]' % DOWN) == 0 and xe('C[%d].suit.arrow.vcolor[1]' % DOWN) > xe('C[%d].suit.arrow.vcolor[2]' % DOWN))
 check('17s the tiles of the deck say the same, seated or not', [xe('TL[%d].suit.key' % i) for i in (1, 2, 3)] == KEYS and signs('TL') == want() and all(bool(xe('TL[%d].suit.arrow.shown' % i)) == (signs('TL')[i - 1] != 0) for i in (1, 2, 3)) and xe('TL[1].suit.disc') is None)
-xx('was = S.boss.suit; turns = 0; repeat AR:Rung(1); turns = turns + 1 until S.boss.suit ~= was or turns > 40')
+xx('was = S.boss.suit; turns = 0; repeat RUNG(MEET_AT + 1); turns = turns + 1 until S.boss.suit ~= was or turns > 40')
 check('17t another boss of another suit: the arrows turn with it', xe('S.boss.suit') != xe('was') and signs('C') == want() and signs('TL') == want() and xe('C[6].suit.key') == xe('S.boss.suit'), (xe('was'), xe('S.boss.suit'), signs('C')))
 UP, DOWN, EVEN = signs('C').index(1) + 1, signs('C').index(-1) + 1, signs('C').index(0) + 1
 xx('function tip(w) GameTooltip.lines = nil; w.scripts.OnEnter(w); return table.concat(GameTooltip.lines or {}, "\\n") end')
@@ -1842,10 +1872,10 @@ check('18S a card of the party has its grip in the accent, its row ringed and li
       ve('how') == 'in' and ve('inParty(hu)') is False and ve('onT') is True and ve('onE') > 0.5 and ve('offT') is False and ve('offE') == 0 and ve('onF') > ve('offF') and ve('overF') > ve('onF') and ve('backF') == ve('onF') and ve('hogTile.grip.dots[6].vcolor[1]') == 0.6 and ve('hogTile.grip.dots[6].vcolor[4]') == 0.55 and ve('hogTile.name.color[1]') != 0.9 and ve('TL[iP].name.color[1]') == 0.9 and ve('TL[iP].card == plain')
       and ve('hogTile.edge.inset') == 0 and ve('hogTile.fill.inset') == 1, (ve('onE'), ve('onF'), ve('offF'), ve('overF')))
 arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
-check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of packs, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
+check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen and what a party meets there, of Move on, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and 'up to five. The party stands in two rows' in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and 'changes Bosses to Packs: three or four plain creatures of one kind' in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Fight." in arena_card and 'meets what lives in that zone, near its own level: mostly a pack, three or four plain creatures, often of one kind' in arena_card and 'now and then an elite or a rare alone, a pack with a stranger from another zone, or something beyond your party' in arena_card and 'What you meet stands there until you beat it; Move on, under it, leaves it and finds something else.' in arena_card and "its five stats as tiles, its rules and what its abilities do. A card's rules, what it does and when, are set there between fights, and the first that fits is used each turn." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -2120,82 +2150,66 @@ check('21h one of a pack uses its tricks as often with a blow as a boss did when
 check('21i the words of a fight with a pack: one of it going down is beaten, and time is called on the pack',
       pe('AR.Words({ k = "down", t = 2 }, { mk("A", 9, 9), { name = "Wolf", foe = true }, { name = "Cub", foe = true } })') == 'Wolf is beaten!' and pe('AR.Words({ k = "down", t = 1 }, { mk("A", 9, 9), { name = "Wolf", foe = true } })') == 'A falls, spent.'
       and pe('AR.Words({ k = "time" }, { mk("A", 9, 9), { name = "Wolf", foe = true } })') == 'Time! The pack still stands.' and pe('AR.Words({ k = "time" }, { mk("A", 9, 9), mk("Boss", 9, 9) })') == 'Time! The boss still stands.' and pe('AR.Words({ k = "time" })') == 'Time! The boss still stands.')
-# the packs a book can field
+# what a pack is made of (the packs a book could field, a ladder of them, went with the zones: AR.Packs)
 px("""
 k = AR.BookScale(); pool = AR.Pool(); by = {}; for _, f in ipairs(pool) do by[f.id] = f end
-packs = AR.Packs(pool); named = {}; for _, p in ipairs(packs) do named[p.name] = (named[p.name] or 0) + 1 end
 function kind(id) local a, b, c, d = AR.KindOf(by[id]); return tostring(a) .. "|" .. tostring(b) .. "|" .. tostring(c) .. "|" .. tostring(d) end
-function packOf(id) for _, p in ipairs(packs) do if p.key:match("#(%d+)$") == tostring(id) then return p end end end
 function ids(p) local t = {}; for _, m in ipairs(p.list) do t[#t + 1] = m.id .. (m.row == "back" and "b" or "f") end; return table.concat(t, " ") end
-sorted, sized, near, numbered, made = true, true, true, true, true
-for i, p in ipairs(packs) do
-  if i > 1 and packs[i - 1].might > p.might then sorted = false end
-  if p.rung ~= i then numbered = false end
-  local lead = by[tonumber(p.key:match("#(%d+)$"))]
-  if #p.list ~= AR.PACK_MIN + lead.id % 2 then sized = false end
+wolves = AR.Pack("kw", "Wolf pack", { by[41], by[40], by[41], by[40] }); band = AR.Pack("kb", "Defias band", { by[43], by[42], by[42], by[43] })
+made = true
+for _, p in ipairs({ wolves, band }) do
   for _, m in ipairs(p.list) do
     local f = by[m.id]
-    if m.lvl < lead.lvl - AR.PACK_NEAR or m.lvl > lead.lvl then near = false end
-    if m.hp ~= math.max(1, math.floor(f.hp * AR.PACK.hp + 0.5)) or m.atk ~= math.max(1, math.floor(f.atk * AR.PACK.atk + 0.5)) or m.foe ~= true or m.boss or m == f then made = false end
+    if m.hp ~= math.max(1, math.floor(f.hp * AR.PACK.hp + 0.5)) or m.atk ~= math.max(1, math.floor(f.atk * AR.PACK.atk + 0.5)) or m.foe ~= true or m.boss or m.rung or m == f then made = false end
   end
 end
 """)
 check('21j what kind a creature is: a beast by its family, or by the last word of its name where none is on file; anything else by the first word of its name; someone you talk to, an elite or a rare is of no pack',
       pe('kind(40)') == 'beast:wolf|Wolf|pack|false' and pe('kind(48)') == 'beast:spider|Spider|pack|false' and pe('kind(46)') == 'beast:creeper|Creeper|pack|true' and pe('kind(42)') == 'humanoid:defias|Defias|band|true' and pe('kind(11)') == 'humanoid:kobold|Kobold|band|true'
       and pe('AR.KindOf(AR.Fighter(44, k))') is None and pe('AR.KindOf(AR.Fighter(19, k))') is None and pe('AR.KindOf(AR.Fighter(30, k, true))') is None and pe('AR.KindOf(nil)') is None and pe('AR.KindOf({})') is None, (pe('kind(40)'), pe('kind(46)'), pe('kind(42)')))
-check('21k the packs of a book: one for every plain creature of a kind, named for the kind (a beast\'s family is a pack, others a band); a word out of one creature\'s name alone is no kind',
-      pe('named["Wolf pack"]') == 3 and pe('named["Defias band"]') == 2 and pe('named["Creeper pack"]') == 2 and pe('named["Spider pack"]') == 2 and pe('named["Captain band"]') is None and pe('named["Kobold band"]') is None and pe('named["Pup pack"]') is None and pe('named["Ogre band"]') is None
-      and pe('#packs') == sum(pe('named[%r]' % nm) or 0 for nm in ('Wolf pack', 'Defias band', 'Creeper pack', 'Spider pack', 'Boar pack', 'Rat pack', 'Grub pack')), (pe('#packs'), pe('named["Wolf pack"]'), pe('named["Defias band"]')))
-check('21l they stand from the weakest to the strongest and are numbered so; three or four to a pack, by its leader\'s number; everyone in it within three levels under its leader; each a fighter of its own, twice its creature\'s health and half its blows, and no boss',
-      pe('sorted') and pe('numbered') and pe('sized') and pe('near') and pe('made') and pe('AR.PACK.hp') == 2.0 and pe('AR.PACK.atk') == 0.5 and pe('AR.PACK_MIN') == 3 and pe('AR.PACK_MAX') == 4 and pe('AR.PACK_NEAR') == 3, (pe('sorted'), pe('numbered'), pe('sized'), pe('near'), pe('made')))
+check('21l the ladder of packs is gone; one of a pack is a fighter of its own, twice its creature\'s health and half its blows, and no boss; a pack knows its name, its key and its leader\'s level',
+      pe('AR.Packs') is None and pe('AR.PackRungOf') is None and pe('AR.RungOf') is None and pe('AR.FOES') is None and pe('AR.Rung') is None and pe('AR.Foe') is None and pe('made') and pe('AR.PACK.hp') == 2.0 and pe('AR.PACK.atk') == 0.5 and pe('AR.PACK_MIN') == 3 and pe('AR.PACK_MAX') == 4 and pe('AR.PACK_NEAR') == 3
+      and pe('wolves.pack') and pe('wolves.name') == 'Wolf pack' and pe('wolves.key') == 'kw' and pe('wolves.lvl') == 6 and pe('#wolves.list') == 4)
 px('allM = AR.Pack("k", "Mage band", { by[43], by[43], by[43] }); twoM = AR.Pack("k3", "Mage band", { by[43], by[43] }); mixed = AR.Pack("k2", "Mixed", { by[42], by[43], by[40] })')
-check('21m who a pack is made of, and where each stands: the leader, then weaker ones of its kind, then the same again where there are too few; two to a row, those with reach behind, the front row first; a pack all of reach still has somebody in front',
-      pe('ids(packOf(41))') == '41f 40f 41b 40b' and pe('ids(packOf(40))') == '40f 40f 40b' and pe('ids(packOf(10))') == '10f 10f 10b' and pe('ids(packOf(43))') == '42f 42f 43b 43b' and pe('ids(packOf(42))') == '42f 42f 42b' and pe('ids(allM)') == '43f 43b 43b' and pe('ids(twoM)') == '43f 43f',
-      (pe('ids(packOf(41))'), pe('ids(packOf(43))'), pe('ids(allM)')))
+check('21m where each of a pack stands: two to a row, those with reach behind, the front row first; a pack all of reach still has somebody in front',
+      pe('ids(wolves)') == '41f 40f 41b 40b' and pe('ids(band)') == '42f 42f 43b 43b' and pe('ids(allM)') == '43f 43b 43b' and pe('ids(twoM)') == '43f 43f', (pe('ids(wolves)'), pe('ids(band)'), pe('ids(allM)')))
 px('function suited(i) local x = {}; for k2, v in pairs(by[42]) do x[k2] = v end; x.suit = AR.SUITS[i]; return x end; most = AR.Pack("k4", "M", { suited(1), suited(3), suited(3) }); tie = AR.Pack("k5", "T", { suited(3), suited(2) })')
-check('21n a pack has the suit most of it have (for the arrow on a card of yours), the earlier of the suits between equals', pe('most.suit == AR.SUITS[3]') and pe('tie.suit == AR.SUITS[2]') and pe('packOf(43).suit') in ('might', 'sorcery') and pe('allM.suit') == 'sorcery' and pe('mixed.suit') == pe('by[42].suit') and pe('packOf(40).suit') == pe('by[40].suit'), (pe('packOf(43).suit'), pe('mixed.suit')))
-px('a = AR.Bank(); r0 = AR.PackRungOf(a, packs); a.packs[packs[1].key] = 2; r1 = AR.PackRungOf(a, packs); a.pack = packs[3].key; r3 = AR.PackRungOf(a, packs); a.pack = "gone"; r4 = AR.PackRungOf(a, packs); a.pack = nil; a.packs = {}')
-px('s1 = AR.Signature({ mk("A", 9, 9) }, packs[1]); s2 = AR.Signature({ mk("A", 9, 9) }, packs[2]); sb = AR.Signature({ mk("A", 9, 9) }, mk("Boss", 9, 9))')
-px('cardsS = { AR.Add(a, { id = 21 }) }; won0 = a.won; AR.Settle(a, cardsS, packs[1], { won = true, fell = {}, left = {} }, 0.5); b1 = count and 0 or 0; nb = 0; for _ in pairs(a.beaten) do nb = nb + 1 end')
-check('21o which pack is up: the one chosen, else the first not beaten; a pack beaten is counted under its own name, not among the bosses; a pack foretold is not a boss foretold',
-      pe('r0') == 1 and pe('r1') == 2 and pe('r3') == 3 and pe('r4') == 2 and pe('a.packs[packs[1].key]') == 1 and pe('nb') == 0 and pe('a.won') == pe('won0') + 1 and pe('s1').startswith('pack,') and pe('s1 ~= s2') and not pe('sb').startswith('pack'), (pe('r0'), pe('r1'), pe('r3'), pe('r4'), pe('s1')))
+check('21n a pack has the suit most of it have (for the arrow on a card of yours), the earlier of the suits between equals', pe('most.suit == AR.SUITS[3]') and pe('tie.suit == AR.SUITS[2]') and pe('band.suit') in ('might', 'sorcery') and pe('allM.suit') == 'sorcery' and pe('mixed.suit') == pe('by[42].suit') and pe('wolves.suit') == pe('by[40].suit'), (pe('band.suit'), pe('mixed.suit')))
+px('a = AR.Bank(); s1 = AR.Signature({ mk("A", 9, 9) }, wolves); s2 = AR.Signature({ mk("A", 9, 9) }, band); sb = AR.Signature({ mk("A", 9, 9) }, mk("Boss", 9, 9))')
+px('cardsS = { AR.Add(a, { id = 21 }) }; won0 = a.won; AR.Settle(a, cardsS, wolves, { won = true, fell = {}, left = {} }, 0.5); nb = 0; for _ in pairs(a.beaten) do nb = nb + 1 end; nl = 0; for _ in pairs(a.lands) do nl = nl + 1 end')
+check('21o a pack beaten is counted under its own key where it has one, not among the bosses, and in no zone where it was met in none; a pack foretold is not a boss foretold',
+      pe('a.packs.kw') == 1 and pe('nb') == 0 and pe('nl') == 0 and pe('a.won') == pe('won0') + 1 and pe('s1').startswith('pack,') and pe('s1 ~= s2') and not pe('sb').startswith('pack'), (pe('nb'), pe('nl'), pe('s1')))
 # on the board
-px('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; a = AR.Bank(); BS, LY = win.bossSide, AR.Layout; FO = win.foes.opts')
+px('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; a = AR.Bank(); BS, LY = win.bossSide, AR.Layout; LO = win.lands.opts')
 px('function K(f) return f.scale or 1 end function X(f) return f.point[4] * K(f) end function Y(f) return -f.point[5] * K(f) end function WD(f) return f.w * K(f) end function HT(f) return f.h * K(f) end function near(a, b) return math.abs(a - b) < 0.001 end')
 if pe('MinimalUIDB.arenafail'): print('packs, the window: ' + str(pe('MinimalUIDB.arenafail')))
-px('keysF = {}; for _, o in ipairs(FO.options()) do keysF[#keysF + 1] = o.key .. "=" .. o.label end')
-check('21p bosses or packs is a dropdown in the heading of the boss\'s side; bosses at first, and nothing of a pack on the board',
-      pe('win.foes.kind') == 'Dropdown' and pe('table.concat(keysF, " ")') == 'boss=Bosses pack=Packs' and pe('FO.get()') == 'boss' and pe('S.mode') == 'boss' and pe('win.foes.shown') and pe('C[6].shown') and not any(pe('C[%d].shown' % i) for i in (7, 8, 9, 10))
-      and pe('BS.label.text') == 'THE BOSS' and pe('win.packLine.text') == '' and pe('win.foes.point[1]') == 'TOPRIGHT' and pe('near(win.foes.point[4], X(BS) + BS.w - 12)') and pe('-win.foes.point[5] >= Y(BS) + 3') and pe('-win.foes.point[5] + 16 <= Y(BS) + 28'))
-px('heard(); later(); FO.set("pack"); hP = heard(); p1 = S.boss; shownP = {}; for i = 7, 10 do shownP[#shownP + 1] = C[i].shown and "1" or "0" end')
+px('keysF = {}; for _, o in ipairs(LO.options()) do keysF[#keysF + 1] = o.key .. "=" .. o.label end')
+check('21p which zone is a dropdown in the heading of the boss\'s side, after the heading\'s word, each zone with its levels, and its menu stays inside the side; one alone is up at first (the stand-in for the dice), and nothing of a pack is on the board; Bosses or Packs is no choice any more',
+      pe('win.lands.kind') == 'Dropdown' and pe('table.concat(keysF, " ")') == 'Parts unknown=Parts unknown  1-12' and pe('LO.get()') == 'Parts unknown' and pe('win.lands.shown') and pe('win.foes') is None and pe('S.mode') is None and pe('C[6].shown') and not any(pe('C[%d].shown' % i) for i in (7, 8, 9, 10))
+      and pe('BS.label.text') == 'ZONE' and pe('win.packLine.text') == '' and pe('win.lands.point[1]') == 'TOPLEFT' and pe('X(win.lands) >= X(BS) + 12 + 6 * 4 + 8') and pe('X(win.lands) + LO.menuW <= X(BS) + BS.w') and pe('X(win.lands) + LO.minW <= X(BS) + BS.w - 12') and pe('-win.lands.point[5] >= Y(BS) + 3') and pe('-win.lands.point[5] + 16 <= Y(BS) + 28')
+      and pe('LO.options() == LO.options()'), pe('table.concat(keysF, " ")'))
+px('BAND({ 41, 40, 41, 40 }); p1 = S.boss; shownP = {}; for i = 7, 10 do shownP[#shownP + 1] = C[i].shown and "1" or "0" end')
 px('okAt = true; fc, bc = 0, 0; for j, m in ipairs(p1.list) do local c = C[6 + j]; local n; if m.row == "back" then bc = bc + 1; n = bc else fc = fc + 1; n = fc end; local x, y = LY.FoeAt(m.row, n); '
-   'if not (c.f == m and near(X(c), x) and near(Y(c), y) and K(c) == LY.qk and X(c) >= X(BS) + 8 and X(c) + WD(c) <= X(BS) + BS.w - 8 + 0.5 and Y(c) >= Y(BS) + 24 and Y(c) + HT(c) <= Y(win.weaker) - 8) then okAt = false end end')
-check('21q Packs chosen: the weakest pack is up, kept with the deck; its cards stand where the boss stood, the front row on the left and nearer your party, the row behind on the right, small enough for the side; the boss\'s card is put away; the side is headed with the pack\'s name and its place among the packs is said under it',
-      pe('S.mode') == 'pack' and pe('a.foe') == 'pack' and pe('FO.get()') == 'pack' and pe('p1 == AR.packs[1]') and pe('p1.list ~= nil') and not pe('C[6].shown') and pe('table.concat(shownP)') == ('1' * pe('#p1.list')).ljust(4, '0') and pe('okAt')
+   'if not (c.f == m and near(X(c), x) and near(Y(c), y) and K(c) == LY.qk and X(c) >= X(BS) + 8 and X(c) + WD(c) <= X(BS) + BS.w - 8 + 0.5 and Y(c) >= Y(BS) + 24 and Y(c) + HT(c) <= Y(win.moveOn) - 8) then okAt = false end end')
+check('21q a pack met: kept with the deck; its cards stand where the boss stood, the front row on the left and nearer your party, the row behind on the right, small enough for the side; the boss\'s card is put away; the side is still headed ZONE and what the pack is called is said under its cards',
+      pe('#a.meet.ids') == 4 and pe('a.meet.lone') is None and pe('p1.zone') == 'Parts unknown' and pe('p1.key') is None and pe('p1.list ~= nil') and not pe('C[6].shown') and pe('table.concat(shownP)') == ('1' * pe('#p1.list')).ljust(4, '0') and pe('okAt')
       and pe('LY.qk') == 0.62 and pe('nth(1, LY.FoeAt("back", 1)) > nth(1, LY.FoeAt("front", 1)) + WD(C[7])') and pe('nth(2, LY.FoeAt("front", 2)) >= nth(2, LY.FoeAt("front", 1)) + HT(C[7]) + 12') and pe('X(C[7]) > X(win.partySide) + win.partySide.w + 100')
-      and pe('BS.label.text') == pe('p1.name:upper()') and pe('win.packLine.text') == 'Pack 1 of %d' % pe('#AR.packs') and pe('hP') != '' and '879' not in pe('hP') and pe('C[7].badge.text') == 'Lv %d' % pe('p1.list[1].lvl') and pe('C[7].under.text') == '' and pe('win.vs.shown') and pe('win.go.enabled'),
+      and pe('BS.label.text') == 'ZONE' and pe('p1.name') == 'Wolf pack' and pe('win.packLine.text') == 'Wolf pack' and pe('C[7].badge.text') == 'Lv %d' % pe('p1.list[1].lvl') and pe('C[7].under.text') == '' and pe('win.vs.shown') and pe('win.go.enabled'),
       (pe('table.concat(shownP)'), pe('okAt'), pe('BS.label.text'), pe('win.packLine.text')))
-px('GameTooltip.lines = nil; C[7].scripts.OnEnter(C[7]); tipF = table.concat(GameTooltip.lines or {}, "\\n"); C[7].scripts.OnLeave(C[7]); C[7].scripts.OnClick(C[7]); selF = S.sel; C[7].scripts.OnDragStart(C[7]); dragF = S.drag; C[7].scripts.OnClick(C[7], "RightButton"); partyF = #a.party')
-check('21r one of a pack pointed at says what it is and what its row means; it has no rules to set, and is neither carried nor taken out',
-      'One of a pack' in pe('tipF') and 'it strikes once a round' in pe('tipF') and pe('AR.FoeRowWords(p1.list[1])') in pe('tipF') and 'A boss' not in pe('tipF') and 'Click for its rules' not in pe('tipF') and pe('selF') is None and pe('dragF') is None and pe('partyF') == 5
+px('GameTooltip.lines = nil; C[7].scripts.OnEnter(C[7]); tipF = table.concat(GameTooltip.lines or {}, "\\n"); C[7].scripts.OnLeave(C[7]); C[7].scripts.OnClick(C[7]); pinF = S.pin; C[7].scripts.OnDragStart(C[7]); dragF = S.drag; C[7].scripts.OnClick(C[7], "RightButton"); partyF = #a.party')
+check('21r one of a pack pointed at says what it is and what its row means; it has no page and no rules to set, and is neither carried nor taken out',
+      'One of a pack' in pe('tipF') and 'it strikes once a round' in pe('tipF') and pe('AR.FoeRowWords(p1.list[1])') in pe('tipF') and 'A boss' not in pe('tipF') and 'Click for its page' not in pe('tipF') and pe('pinF') is None and not pe('win.page.shown') and pe('dragF') is None and pe('partyF') == 5
       and pe('AR.FoeRowWords({ row = "back", suit = "sorcery" })') == 'Behind: only a spell reaches it while one of its pack stands in front.' and 'three tenths softer' in pe('AR.FoeRowWords({ row = "back" })') and pe('AR.FoeRowWords(nil)') == '', pe('tipF'))
-px('win.stronger.onClick(); r2 = S.rung; k2 = a.pack; l2 = win.packLine.text; AR:Rung(500); rTop = S.rung; win.weaker.onClick(); win.weaker.onClick(); AR:Rung(-500); rLow = S.rung; kLow = a.pack; bossKept = a.boss')
-check('21s Weaker and Stronger step along the packs and stop at their ends; the boss chosen before is left as it was', pe('r2') == 2 and pe('k2 == AR.packs[2].key') and pe('l2') == 'Pack 2 of %d' % pe('#AR.packs') and pe('rTop') == pe('#AR.packs') and pe('rLow') == 1 and pe('kLow == AR.packs[1].key') and pe('bossKept') is None)
 px('keepB = AR.Battle; AR.Battle = function(party, foe, rng, tell) local n = #party; local ev = {}; for j = 1, #foe.list do ev[#ev + 1] = { k = "hit", a = 1, t = n + j, dmg = 5, hp = 0 }; ev[#ev + 1] = { k = "down", t = n + j } end; return { out = "win", won = true, events = tell and ev or nil, rounds = 2, fell = {}, left = {} } end')
-px('S.sig = nil; AR:Refresh(); f0 = a.fights; win.go.onClick(); stF = S.state; FO.set("boss"); modeF, foeF = S.mode, a.foe; allN = #S.all; lineF = win.packLine.text; AR.Tick(nil, 5); AR.Tick(nil, 5); hp7 = C[7].hpFill.shown; u7 = C[7].under.text; said7 = win.line.text; win.go.onClick(); AR.Battle = keepB')
-check('21t2 while a fight is shown the choice between bosses and packs is left as it is', pe('modeF') == 'pack' and pe('foeF') == 'pack', (pe('modeF'), pe('foeF')))
-check('21t a pack fought: every one of it is in the fight beside your party; a blow lands on its own card, and one beaten is marked so; the pack down, the win is said of the pack and counted under it, with xp to the party',
+px('S.sig = nil; AR:Refresh(); b9 = S.boss; f0 = a.fights; win.go.onClick(); stF = S.state; AR:MoveOn(); RUNG(1); AR:Land("No such zone"); sameF, landF = S.boss == b9, a.land; allN = #S.all; lineF = win.packLine.text; AR.Tick(nil, 5); AR.Tick(nil, 5); hp7 = C[7].hpFill.shown; u7 = C[7].under.text; said7 = win.line.text; win.go.onClick(); AR.Battle = keepB')
+check('21t2 while a fight is shown what was met stays on the board and the zone is left as it is', pe('sameF') is True and pe('landF') is None, (pe('sameF'), pe('landF')))
+check('21t a pack fought: every one of it is in the fight beside your party; a blow lands on its own card, and one beaten is marked so; the pack down, the win is said of the pack and counted under its zone, with xp to the party, and what was met is met no more',
       pe('stF') == 'fight' and pe('allN') == 5 + pe('#p1.list') and pe('lineF') == '' and pe('hp7') is False and pe('u7') == 'BEATEN' and pe('said7') == pe('p1.list[1].name') + ' is beaten!' and pe('S.state') == 'over' and pe('S.result.won')
-      and pe('win.line.text').startswith('The ' + pe('p1.name') + ' is beaten! ') and all(pe('C[%d].under.text' % (6 + j)) == 'BEATEN' for j in range(1, pe('#p1.list') + 1)) and pe('a.packs[p1.key]') == 1 and pe('a.fights') == pe('f0') + 1 and pe('S.cards[1].xp') == pe('S.xp') and pe('S.xp') > 0,
+      and pe('win.line.text').startswith('The ' + pe('p1.name') + ' is beaten! ') and all(pe('C[%d].under.text' % (6 + j)) == 'BEATEN' for j in range(1, pe('#p1.list') + 1)) and pe('a.lands["Parts unknown"].w') == 1 and pe('a.lands["Parts unknown"].f') == 1 and pe('a.meet') is None and pe('a.fights') == pe('f0') + 1 and pe('S.cards[1].xp') == pe('S.xp') and pe('S.xp') > 0,
       (pe('stF'), pe('allN'), pe('u7'), pe('said7'), pe('win.line.text')))
-px('win.go.onClick(); lineC = win.packLine.text; a7 = C[7].alpha; FO.set("boss"); modeB = S.mode; shownB = {}; for i = 7, 10 do shownB[#shownB + 1] = C[i].shown and "1" or "0" end')
-check('21u Continue: the pack stands again, said to be beaten once; Bosses chosen again: the boss\'s card is back, the pack\'s are put away, and the side is the boss\'s',
-      pe('lineC') == 'Pack 1 of %d \u00b7 beaten 1' % pe('#AR.packs') and pe('a7') == 1 and pe('modeB') == 'boss' and pe('a.foe') is None and pe('C[6].shown') and pe('C[6].f.boss') and pe('table.concat(shownB)') == '0000' and pe('BS.label.text') == 'THE BOSS' and pe('win.packLine.text') == '' and 'Boss ' in pe('C[6].under.text'))
-wn = fresh('MinimalUIDB.bestiary = { [11] = MinimalUIDB.bestiary[11], [13] = MinimalUIDB.bestiary[13], [14] = MinimalUIDB.bestiary[14], [21] = MinimalUIDB.bestiary[21], [17] = MinimalUIDB.bestiary[17] }; MinimalUIDB.bestiary[21].t = "Humanoid"', three=False)
-wn.execute('ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); heard(); later(); win.foes.opts.set("pack"); hN = heard()')
-check('21v a book with nothing a pack could be made of: Packs chosen changes nothing, and it is said', wn.eval('#AR.packs') == 0 and wn.eval('S.mode') == 'boss' and wn.eval('a.foe') is None and wn.eval('win.line.text') == 'Your bestiary has no creatures yet that roam in a pack.' and wn.eval('hN') == '879' and wn.eval('AR.Cards[6].shown'))
-wn.execute('a.foe = "pack"; AR:Refresh()')
-check('21w a deck that says packs where the book has none is shown bosses', wn.eval('S.mode') == 'boss' and wn.eval('AR.Cards[6].shown') and wn.eval('win.foes.opts.get()') == 'boss')
+px('win.go.onClick(); lineC = win.packLine.text; a7 = C[7].alpha; m7 = a.meet; wordsC = win.zoneWords.text; RUNG(1); shownB = {}; for i = 7, 10 do shownB[#shownB + 1] = C[i].shown and "1" or "0" end')
+check('21u Continue: the dice are asked again (their stand-in: the same pack, a new meeting), and the zone\'s words say the fight won; one alone met next: the boss\'s card is back and the pack\'s are put away',
+      pe('lineC') == 'Wolf pack' and pe('a7') == 1 and pe('m7 ~= nil') and 'Fights here: 1 won of 1.' in pe('wordsC') and pe('C[6].shown') and pe('C[6].f.boss') and pe('table.concat(shownB)') == '0000' and pe('BS.label.text') == 'ZONE' and pe('win.packLine.text') == '' and pe('C[6].under.text') == 'Alone', (pe('lineC'), pe('wordsC')))
 
 wx('function has(s, w) return s:find(w, 1, true) ~= nil end; kw = {}; for _, k in ipairs(AR.KEYS) do kw[k[1]] = k[4] end')
 check('20u the words say the new rules: Guard is from the front row and for four blows, a Stun costs the boss two blows, what a card lays on the boss lasts by the round, Agility is also how early a card acts; a boss\'s tricks are said by the round, and its spell reaches the back row',
@@ -2425,6 +2439,246 @@ rx('UIParent.w = 1600; F.scripts.OnUpdate(F, 1 / 60); moved = { sets = sets, put
 check('23m2 the next find of the same tier is put nowhere anew; one of another tier is given its own size ONCE, before its creature is asked for, so its camera fits at once; a screen that changes size under a show has the card put again, once',
       re_('same.sets') == 0 and re_('same.puts') == 0 and re_('same.fit') and re_('other.sets') == 1 and re_('other.puts') == 1 and re_('other.asked') and re_('other.fit') and abs(re_('other.k') - 1.3 * 1.2) < 1e-9 and re_('after.sets') == 1 and re_('after.fit') and re_('moved.sets') == 2 and re_('moved.puts') == 2 and abs(re_('moved.x') - (-800 + 40)) < 0.5 and re_('moved2') == 2,
       (re_('same.sets'), re_('same.fit'), re_('other.sets'), re_('other.fit'), re_('other.k'), re_('moved.sets'), re_('moved.x')))
+
+# 24. Zones (0.1.991). The player, of Weaker and Stronger: "this "weaker stronger" concept is one i'm not a big fan
+# of; i think i would rather select a "zone" with level ranges and have the party venture into that zone and encounter
+# mobs generally from that zone, with randomized exceptions". Here the REAL dice are thrown (the journeys above have a
+# stand-in for them), on a book whose creatures have zones.
+ZB = """
+MinimalUIDB.bestiary = {
+  [101] = { n = "Young Wolf", hi = 1, t = "Beast", f = "Wolf", ag = 1, z = { Greenwood = true } },
+  [102] = { n = "Timber Wolf", hi = 2, t = "Beast", f = "Wolf", ag = 1, z = { Greenwood = true } },
+  [103] = { n = "Gray Wolf", hi = 4, t = "Beast", f = "Wolf", ag = 1, z = { Greenwood = true } },
+  [104] = { n = "Forest Spider", hi = 3, t = "Beast", f = "Spider", ag = 1, z = { Greenwood = true } },
+  [105] = { n = "Kobold Miner", hi = 5, t = "Humanoid", ag = 1, z = { Greenwood = true } },
+  [106] = { n = "Kobold Digger", hi = 6, t = "Humanoid", ag = 1, z = { Greenwood = true, Dustplain = true } },
+  [107] = { n = "Bandit", hi = 8, t = "Humanoid", ag = 1, z = { Greenwood = true } },
+  [108] = { n = "Old Greyback", hi = 5, t = "Beast", f = "Wolf", ag = 1, cl = "rare", z = { Greenwood = true } },
+  [109] = { n = "Hogger", hi = 8, t = "Humanoid", ag = 1, cl = "elite", z = { Greenwood = true } },
+  [110] = { n = "Lost Drake", hi = 30, t = "Dragonkin", ag = 1, z = { Greenwood = true } },
+  [201] = { n = "Plains Lion", hi = 10, t = "Beast", f = "Cat", ag = 1, z = { Dustplain = true } },
+  [202] = { n = "Plains Lioness", hi = 11, t = "Beast", f = "Cat", ag = 1, z = { Dustplain = true } },
+  [203] = { n = "Dust Vulture", hi = 12, t = "Beast", f = "Carrion Bird", ag = 1, z = { Dustplain = true } },
+  [204] = { n = "Raider", hi = 14, t = "Humanoid", ag = 1, z = { Dustplain = true } },
+  [205] = { n = "Raider Chief", hi = 16, t = "Humanoid", ag = 1, cl = "elite", z = { Dustplain = true } },
+  [301] = { n = "Hall Guard", hi = 15, t = "Humanoid", ag = 1, cl = "elite", z = { ["Deep Hall"] = "party" } },
+  [302] = { n = "Hall Warden", hi = 17, t = "Humanoid", ag = 1, cl = "elite", z = { ["Deep Hall"] = "party" } },
+  [303] = { n = "The Thane", hi = 20, t = "Humanoid", ag = 1, cl = "worldboss", z = { ["Deep Hall"] = "party" } },
+  [401] = { n = "Wanderer", hi = 3, t = "Humanoid", ag = 1 },
+  [501] = { n = "Innkeeper Bell", hi = 30, t = "Humanoid", np = true, ro = { inn = true }, z = { Greenwood = true } },
+}
+"""
+zr = fresh(ZB, three=False, dice=True)
+ze, zx = zr.eval, zr.execute
+zx("""
+pool = AR.Ladder(); by = {}; for _, f in ipairs(pool) do by[f.id] = f end
+lands = AR.Lands(pool); ln = {}; land = {}; for i, z in ipairs(lands) do ln[i] = z.name .. " " .. AR.LevelSpan(z); land[z.name] = z end
+function idsOf(t) local o = {}; for i, f in ipairs(t) do o[i] = f.id end; return table.concat(o, " ") end
+function lv(...) local o = {}; for i, l in ipairs({ ... }) do o[i] = { lvl = l, id = i } end; return o end
+function span(...) local lo, hi = AR.LandLevels(lv(...)); return tostring(lo) .. "-" .. tostring(hi) end
+function met(zone, lvl, ...) local m = AR.Meet(land[zone], lvl, fixed(...), pool); return m and (table.concat(m.ids, " ") .. " @" .. m.lv .. (m.lone and " lone" or "") .. (m.wild and " wild" or "") .. (m.stray and (" stray" .. m.stray) or "")) end
+G, D, H = land.Greenwood, land.Dustplain, land["Deep Hall"]
+""")
+check('24a the zones of a book, out of where its creatures were met, the lowest first, each with its levels; a creature met in two zones is in both; one with no zone on file is in "Parts unknown"; someone you talk to is in none',
+      ze('table.concat(ln, " | ")') == 'Greenwood 1-8 | Parts unknown 3 | Dustplain 10-16 | Deep Hall 15-20' and ze('AR.NOWHERE') == 'Parts unknown' and ze('G.has[106]') and ze('D.has[106]') and not ze('G.has[501]') and ze('by[501]') is None
+      and ze('idsOf(land["Parts unknown"].list)') == '401' and ze('idsOf(G.list)') == '101 102 104 103 105 108 106 107 109 110' and ze('idsOf(G.plain)') == '101 102 104 103 105 106 107 110' and ze('idsOf(G.ranked)') == '108 109'
+      and ze('idsOf(H.plain)') == '' and ze('idsOf(H.ranked)') == '301 302 303' and ze('idsOf(D.plain)') == '106 201 202 203 204', ze('table.concat(ln, " | ")'))
+check('24b a zone\'s levels: from the middle creature outward while the next is no more than three levels away, so one far stray above or below is left out (but can still be met); one creature, one level; none, none',
+      ze('G.lo') == 1 and ze('G.hi') == 8 and ze('D.lo') == 10 and ze('D.hi') == 16 and ze('span(1, 2, 3, 4, 5, 5, 6, 8, 8, 30)') == '1-8' and ze('span(6, 10, 11, 12, 14, 16)') == '10-16' and ze('span(1, 4, 7, 10)') == '1-10' and ze('span(1, 5, 6, 7, 11)') == '5-7'
+      and ze('span(7)') == '7-7' and ze('span()') == 'nil-nil' and ze('span(1, 14)') == '1-1' and ze('AR.MEET.gap') == 3 and ze('AR.LevelSpan({ lo = 3, hi = 3 })') == '3' and ze('AR.LevelSpan({ lo = 1, hi = 12 })') == '1-12'
+      and ze('AR.LevelWords(3, 3)') == 'level 3' and ze('AR.LevelWords(1, 12)') == 'level 1 to 12')
+zx('a0 = {}; pick0 = AR.LandOf(a0, lands).name; a0.land = "Dustplain"; pick1 = AR.LandOf(a0, lands).name; a0.land = "Gone"; pick2 = AR.LandOf(a0, lands).name; pick3 = AR.LandOf({ land = "X" }, {})')
+check('24c which zone is up: the one chosen; none chosen, or one the book no longer has: the lowest; a book with no zones: none', ze('pick0') == 'Greenwood' and ze('pick1') == 'Dustplain' and ze('pick2') == 'Greenwood' and ze('pick3') is None)
+check('24d how high a party stands: the mean of its cards\' own levels, to the nearest (a card with none counts as 1); nobody: nothing. A zone is met at the party\'s level held to the zone\'s own (nobody: its lowest)',
+      ze('AR.PartyLevel({ { clv = 2 }, { clv = 5 } })') == 4 and ze('AR.PartyLevel({ { clv = 3 }, { clv = 3 }, { clv = 4 } })') == 3 and ze('AR.PartyLevel({ {}, { clv = 8 } })') == 5 and ze('AR.PartyLevel({})') is None and ze('AR.PartyLevel(nil)') is None
+      and ze('AR.MeetLevel(G, 2)') == 2 and ze('AR.MeetLevel(G, 20)') == 8 and ze('AR.MeetLevel(D, 3)') == 10 and ze('AR.MeetLevel(D, nil)') == 10 and ze('AR.MeetLevel(D, 13)') == 13)
+check('24e what is met, the usual: a leader within two levels of the party, then two or three more, its own kind two times in three, else any plain creature of the zone, none above the leader nor more than three levels under it; the dice say which and how many',
+      ze('met("Greenwood", 2, 0.5, 0.3, 0.0, 0.1, 0.0, 0.9, 0.9, 0.5)') == '102 101 102 @2' and ze('met("Greenwood", 2, 0.5, 0.3, 0.99, 0.1, 0.0, 0.9, 0.9, 0.66, 0.9, 0.5)') == '102 101 102 102 @2' and ze('met("Greenwood", 2, 0.5, 0.3, 0.0, 0.67, 0.0, 0.9, 0.9, 0.5)') == '102 101 102 @2'
+      and ze('met("Greenwood", 2, 0.5, 0.99, 0.0, 0.9, 0.0, 0.9, 0.99, 0.5)') == '103 101 103 @2' and ze('met("Greenwood", 2, 0.5, 0.99, 0.0, 0.9, 0.5, 0.1, 0.99, 0.5)') == '103 104 103 @2' and ze('met("Greenwood", 2, 0.125, 0.0, 0.0, 0.9, 0.0, 0.9, 0.0, 0.5)') == '101 101 101 @2'
+      and ze('met("Greenwood", 2, 0.5, 0.99, 0.0, 0.6, 0.5, 0.67, 0.5, 0.5)') == '103 102 104 @2' and ze('AR.MEET.near') == 2 and abs(ze('AR.MEET.kin') - 2 / 3) < 1e-9,
+      (ze('met("Greenwood", 2, 0.5, 0.3, 0.0, 0.1, 0.0, 0.9, 0.9, 0.5)'), ze('met("Greenwood", 2, 0.5, 0.99, 0.0, 0.9, 0.0, 0.9, 0.99, 0.5)'), ze('met("Greenwood", 2, 0.5, 0.99, 0.0, 0.9, 0.5, 0.1, 0.99, 0.5)')))
+check('24f a party from outside the zone\'s levels meets it at the nearest of them: a high party the zone\'s top, a low one its bottom; where nothing plain is within two levels, the nearest there is',
+      ze('met("Greenwood", 40, 0.9, 0.5, 0.99, 0.99, 0.9, 0.0, 0.9, 0.99, 0.9, 0.5, 0.9)') == '107 105 107 106 @8' and ze('met("Dustplain", 1, 0.5, 0.0, 0.0, 0.1, 0.0, 0.1, 0.0, 0.5)') == '201 201 201 @10'
+      and ze('met("Parts unknown", 9, 0.5, 0.0, 0.0, 0.1, 0.0, 0.1, 0.0, 0.5)') == '401 401 401 @3',
+      (ze('met("Greenwood", 40, 0.9, 0.5, 0.99, 0.99, 0.9, 0.0, 0.9, 0.99, 0.9, 0.5, 0.9)'), ze('met("Dustplain", 1, 0.5, 0.0, 0.0, 0.1, 0.0, 0.1, 0.0, 0.5)')))
+check('24g an exception, one alone: one throw in six an elite or a rare of the zone stands there alone, as a boss, but only one from three levels under the party to two over; a low party is never thrown for it',
+      ze('met("Greenwood", 6, 0.16, 0.6)') == '109 @6 lone' and ze('met("Greenwood", 6, 0.16, 0.0)') == '108 @6 lone' and ze('met("Greenwood", 6, 0.17, 0.5, 0.0, 0.0, 0.9, 0.0, 0.9, 0.0, 0.5)') == '103 101 101 @6'
+      and ze('met("Greenwood", 3, 0.0, 0.0)') == '108 @3 lone' and ze('met("Greenwood", 2, 0.0, 0.0, 0.0, 0.9, 0.0, 0.9, 0.0, 0.5)') == '101 101 101 @2' and abs(ze('AR.MEET.lone') - 1 / 6) < 1e-9,
+      (ze('met("Greenwood", 6, 0.16, 0.6)'), ze('met("Greenwood", 6, 0.17, 0.5, 0.0, 0.0, 0.9, 0.0, 0.9, 0.0, 0.5)'), ze('met("Greenwood", 3, 0.0, 0.0)'), ze('met("Greenwood", 2, 0.0, 0.0, 0.0, 0.9, 0.0, 0.9, 0.0, 0.5)')))
+check('24h an exception, out of the party\'s depth: one throw in eight the leader is any plain creature the zone has, a far stray too, and it is marked where it is more than two levels from the party; its group is still made around it',
+      ze('met("Greenwood", 2, 0.12, 0.8, 0.99, 0.9, 0.0, 0.1, 0.0, 0.9, 0.5, 0.9)') == '107 105 107 106 @2 wild' and ze('met("Greenwood", 2, 0.12, 0.99, 0.0, 0.1, 0.0, 0.1, 0.0, 0.9)') == '110 110 110 @2 wild' and ze('met("Greenwood", 2, 0.12, 0.0, 0.0, 0.9, 0.0, 0.9, 0.0, 0.5)') == '101 101 101 @2'
+      and ze('met("Greenwood", 2, 0.13, 0.8, 0.0, 0.9, 0.0, 0.9, 0.0, 0.5)') == '103 101 101 @2' and ze('AR.MEET.wild') == 1 / 8,
+      (ze('met("Greenwood", 2, 0.12, 0.8, 0.99, 0.9, 0.0, 0.1, 0.0, 0.9, 0.5, 0.9)'), ze('met("Greenwood", 2, 0.12, 0.99, 0.0, 0.1, 0.0, 0.1, 0.0, 0.9)'), ze('met("Greenwood", 2, 0.13, 0.8, 0.0, 0.9, 0.0, 0.9, 0.0, 0.5)')))
+check('24i an exception, a stranger: one throw in six one of the group, never its leader, is a plain creature of ANOTHER zone, none above the leader nor more than three levels under; where the book has no such creature the group stays as it was',
+      ze('met("Dustplain", 11, 0.5, 0.5, 0.0, 0.1, 0.0, 0.1, 0.9, 0.16, 0.99, 0.0)') == '202 201 107 @11 stray3' and ze('met("Dustplain", 11, 0.5, 0.5, 0.0, 0.1, 0.0, 0.1, 0.9, 0.16, 0.0, 0.0)') == '202 107 202 @11 stray2'
+      and ze('met("Dustplain", 11, 0.5, 0.5, 0.0, 0.1, 0.0, 0.1, 0.9, 0.17, 0.0, 0.0)') == '202 201 202 @11' and ze('met("Dustplain", 16, 0.5, 0.5, 0.0, 0.0, 0.1, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0)') == '204 204 204 @16' and abs(ze('AR.MEET.stray') - 1 / 6) < 1e-9
+      and ze('met("Greenwood", 2, 0.5, 0.99, 0.99, 0.9, 0.0, 0.9, 0.0, 0.9, 0.0, 0.0, 0.99, 0.0)') == '103 101 101 401 @2 stray4',
+      (ze('met("Dustplain", 11, 0.5, 0.5, 0.0, 0.1, 0.0, 0.1, 0.9, 0.16, 0.99, 0.0)'), ze('met("Dustplain", 11, 0.5, 0.5, 0.0, 0.1, 0.0, 0.1, 0.9, 0.16, 0.0, 0.0)'), ze('met("Dustplain", 16, 0.5, 0.5, 0.0, 0.0, 0.1, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0)'), ze('met("Greenwood", 2, 0.5, 0.99, 0.99, 0.9, 0.0, 0.9, 0.0, 0.9, 0.0, 0.0, 0.99, 0.0)')))
+zx('syn = { name = "Syn", list = {}, plain = { { id = 1, lvl = 8 } }, ranked = { { id = 2, lvl = 4, rank = "elite" }, { id = 3, lvl = 9, rank = "elite" }, { id = 4, lvl = 11, rank = "elite" } }, lo = 4, hi = 11, has = {} }; syn.list = { syn.ranked[1], syn.plain[1], syn.ranked[2], syn.ranked[3] }')
+zx('s1 = AR.Meet(syn, 8, fixed(0.0, 0.0), {}); s2 = AR.Meet(syn, 8, fixed(0.0, 0.99), {}); s3 = AR.Meet(syn, 11, fixed(0.99, 0.5, 0.0, 0.0, 0.5), {}); s4 = AR.Meet(syn, 4, fixed(0.99, 0.5, 0.0, 0.0, 0.5), {})')
+check('24g2 one alone is never one more than three levels under the party nor more than two over it, whichever way the dice fall; a party with nothing plain within two levels meets the nearest plain creature there is, unmarked',
+      ze('s1.ids[1]') == 3 and ze('s2.ids[1]') == 3 and ze('s1.lone') and ze('table.concat(s3.ids, " ")') == '1 1 1' and ze('s3.wild') is None and ze('s3.lv') == 11 and ze('table.concat(s4.ids, " ")') == '1 1 1' and ze('s4.lv') == 4, (ze('s1.ids[1]'), ze('s2.ids[1]'), ze('table.concat(s3.ids, " ")')))
+zx('far = { name = "Far", list = { { id = 1, lvl = 10 }, { id = 2, lvl = 30 } }, plain = {}, ranked = { { id = 1, lvl = 10, rank = "elite" }, { id = 2, lvl = 30, rank = "elite" } }, lo = 10, hi = 30, has = {} }')
+zx('mFar = AR.Meet(far, 20, fixed(0.99), {}); mFar2 = AR.Meet(far, 20, fixed(0.0), {}); mFar3 = AR.Meet(far, 11, fixed(0.99), {})')
+check('24j a zone with nothing plain, a dungeon: always one alone, with no throw for it, one near the party where there is one and the nearest there is where not; no zone, or a zone with nothing in it: nothing is met',
+      ze('met("Deep Hall", 3, 0.0)') == '301 @15 lone' and ze('met("Deep Hall", 3, 0.99)') == '302 @15 lone' and ze('met("Deep Hall", 40, 0.99)') == '303 @20 lone' and ze('met("Deep Hall", 40, 0.0)') == '302 @20 lone'
+      and ze('mFar.ids[1]') == 2 and ze('mFar2.ids[1]') == 1 and ze('mFar.lone') and ze('mFar3.ids[1]') == 1 and ze('AR.Meet(nil, 3, fixed(0), pool)') is None and ze('AR.Meet({ name = "E", list = {}, plain = {}, ranked = {}, has = {} }, 3, fixed(0), pool)') is None,
+      (ze('met("Deep Hall", 3, 0.0)'), ze('met("Deep Hall", 40, 0.99)'), ze('mFar.ids[1]'), ze('mFar3.ids[1]')))
+zx("""
+bad, runs, seen = {}, 0, { lone = 0, wild = 0, stray = 0, three = 0, four = 0, kin = 0, mixed = 0 }
+local function isIn(list, id) for _, f in ipairs(list) do if f.id == id then return true end end end
+for _, z in ipairs(lands) do
+  for lvl = 0, 22 do
+    for seed = 1, 60 do
+      local m = AR.Meet(z, lvl > 0 and lvl or nil, AR.Rng(seed * 131 + lvl), pool); runs = runs + 1
+      local L = AR.MeetLevel(z, lvl > 0 and lvl or nil)
+      local function no(why) bad[#bad + 1] = z.name .. " " .. lvl .. " " .. seed .. ": " .. why end
+      if not m or m.z ~= z.name or m.lv ~= L then no("no meeting, or not this zone's at its level")
+      elseif m.lone then
+        seen.lone = seen.lone + 1
+        local f = by[m.ids[1]]
+        if #m.ids ~= 1 or not isIn(z.ranked, m.ids[1]) or m.wild or m.stray then no("one alone is one ranked creature of the zone")
+        elseif #z.plain > 0 and (f.lvl < L - 3 or f.lvl > L + 2) then no("one alone out of the party's reach") end
+      else
+        local lead = by[m.ids[1]]
+        if #m.ids == 3 then seen.three = seen.three + 1 elseif #m.ids == 4 then seen.four = seen.four + 1 else no("a group of " .. #m.ids) end
+        if not isIn(z.plain, lead.id) then no("a leader that is no plain creature of the zone") end
+        if m.wild then seen.wild = seen.wild + 1; if math.abs(lead.lvl - L) <= 2 then no("marked wild within two levels") end
+        else
+          local nearest = 99; for _, f in ipairs(z.plain) do nearest = math.min(nearest, math.abs(f.lvl - L)) end
+          if math.abs(lead.lvl - L) > math.max(2, nearest) then no("a leader far from the party, unmarked") end
+        end
+        local allKin = true
+        for n = 2, #m.ids do
+          local f = by[m.ids[n]]
+          if not f or f.lvl > lead.lvl or f.lvl < lead.lvl - 3 or AR.RANK[f.rank or ""] then no("a member above its leader, far under it, or ranked") end
+          if n == m.stray then if z.has[f.id] then no("a stranger that is of the zone") end
+          elseif not isIn(z.plain, f.id) then no("a member from elsewhere, unmarked") end
+          if AR.KindOf(f) ~= AR.KindOf(lead) then allKin = false end
+        end
+        if m.stray then seen.stray = seen.stray + 1; if m.stray < 2 or m.stray > #m.ids then no("the stranger's place") end end
+        if allKin then seen.kin = seen.kin + 1 else seen.mixed = seen.mixed + 1 end
+      end
+    end
+  end
+end
+""")
+check('24k the real dice, thrown %d times over every zone and every party level: every meeting keeps every rule above; each exception does happen and stays the exception; groups of three and of four, of one kind and mixed' % ze('runs'),
+      ze('#bad') == 0 and ze('runs') == 4 * 23 * 60 and ze('seen.lone') > 0 and ze('seen.wild') > 20 and ze('seen.stray') > 20 and ze('seen.three') > 300 and ze('seen.four') > 300 and ze('seen.kin') > 100 and ze('seen.mixed') > 100
+      and ze('seen.wild') < ze('runs') / 6 and ze('seen.stray') < ze('runs') / 5, (ze('#bad'), ze('bad[1]'), ze('seen.lone'), ze('seen.wild'), ze('seen.stray'), ze('seen.three'), ze('seen.four'), ze('seen.kin'), ze('seen.mixed')))
+zx('function nm(...) local t = {}; for i, id in ipairs({ ... }) do t[i] = by[id] end; return AR.MeetName(t) end')
+check('24l what a group is called: its kind\'s word where all are of one kind (a beast\'s family a pack, others a band); the creature\'s own name where all are the same creature and the word would come from that name alone; else a roaming band',
+      ze('nm(102, 101, 103)') == 'Wolf pack' and ze('nm(101, 101, 101)') == 'Wolf pack' and ze('nm(105, 106, 105)') == 'Kobold band' and ze('nm(107, 107, 107)') == 'Bandit' and ze('nm(110, 110, 110)') == 'Lost Drake' and ze('nm(102, 104, 101)') == 'Roaming band' and ze('nm(107, 105, 106)') == 'Roaming band' and ze('AR.MeetName({})') == '',
+      (ze('nm(102, 101, 103)'), ze('nm(105, 106, 105)'), ze('nm(107, 107, 107)'), ze('nm(110, 110, 110)'), ze('nm(107, 105, 106)')))
+zx("""
+fp = AR.MeetFoe({ z = "Dustplain", ids = { 202, 201, 107 }, stray = 3, wild = true }, D, by)
+fl = AR.MeetFoe({ z = "Greenwood", ids = { 109 }, lone = true }, G, by)
+fg = AR.MeetFoe({ z = "Dustplain", ids = { 202, 9999, 201 }, stray = 3 }, D, by)
+fs = AR.MeetFoe({ z = "Dustplain", ids = { 202, 107, 107 }, stray = 2 }, D, by)
+fo = AR.MeetFoe({ z = "Greenwood", ids = { 107, 401, 107 }, stray = 2 }, G, by)
+""")
+check('24m what was met as the foe of a fight: a group is a pack of fighters of its own, called after those of the zone, which knows its zone, its stranger by name and that it is out of the party\'s depth; one alone is a boss; a creature gone from the book is left out; met in another zone, all of it gone, or no meeting: no foe',
+      ze('fp.pack') and ze('#fp.list') == 3 and ze('fp.name') == 'Cat pack' and ze('fp.zone') == 'Dustplain' and ze('fp.stray') == 'Bandit' and ze('fp.wild') is True and ze('fp.key') is None and ze('fp.list[1].id') == 202 and ze('fp.list[1] ~= by[202]') and ze('fp.list[1].foe') is True
+      and ze('fl.boss') is True and ze('fl.list') is None and ze('fl.id') == 109 and ze('fl.zone') == 'Greenwood' and ze('fl.stray') is None and ze('fl.wild') is None and ze('fl ~= by[109]') and ze('fl.hp') == ze('math.max(1, math.floor(by[109].hp * AR.BOSS.hp + 0.5))')
+      and ze('#fg.list') == 2 and ze('fg.stray') == 'Plains Lion' and ze('fg.name') == 'Cat pack' and ze('fs.name') == 'Roaming band' and ze('fs.stray') == 'Bandit' and ze('fo.name') == 'Bandit' and ze('fo.stray') == 'Wanderer'
+      and ze('AR.MeetFoe({ z = "Greenwood", ids = { 202 } }, D, by)') is None and ze('AR.MeetFoe({ z = "Dustplain", ids = { 9999 } }, D, by)') is None and ze('AR.MeetFoe(nil, D, by)') is None and ze('AR.MeetFoe({ z = "Dustplain" }, D, by)') is None and ze('AR.MeetFoe({ z = "Dustplain", ids = { 202 } }, nil, by)') is None,
+      (ze('fp.name'), ze('fp.stray'), ze('fg.name'), ze('fg.stray'), ze('fs.name'), ze('fo.name')))
+zx('aw = AR.Bank(); aw.meet = { z = "Dustplain", ids = { 202 } }; cw = {}')
+zx('AR.Settle(aw, cw, fp, { won = false, fell = {}, left = {} }, 0.5); l1 = { f = aw.lands.Dustplain.f, w = aw.lands.Dustplain.w, meet = aw.meet ~= nil }; AR.Settle(aw, cw, fp, { won = true, fell = {}, left = {} }, 0.5); l2 = { f = aw.lands.Dustplain.f, w = aw.lands.Dustplain.w, meet = aw.meet ~= nil }')
+zx('aw.meet = { z = "Greenwood", ids = { 109 }, lone = true }; AR.Settle(aw, cw, fl, { won = true, fell = {}, left = {} }, 0.5); nP = 0; for _ in pairs(aw.packs) do nP = nP + 1 end')
+check('24n a fight settled: counted under its zone, fought and won; what was met and beaten is met no more, what won stays standing; one alone beaten is counted among the bosses as before, a group of a zone under no key of its own',
+      ze('l1.f') == 1 and ze('l1.w') is None and ze('l1.meet') is True and ze('l2.f') == 2 and ze('l2.w') == 1 and ze('l2.meet') is False and ze('aw.lands.Greenwood.f') == 1 and ze('aw.lands.Greenwood.w') == 1 and ze('aw.meet') is None and ze('aw.beaten[109]') == 1 and ze('nP') == 0 and ze('aw.won') == 2)
+zx('w1 = AR.LandWords({ lands = {} }, G, {}, nil); w2 = AR.LandWords({ lands = { Dustplain = { f = 3, w = 2 } } }, D, { { clv = 11 }, { clv = 12 } }, fp); w3 = AR.LandWords({ lands = { Greenwood = { f = 1 } } }, G, { { clv = 30 } }, fl); w4 = AR.LandWords({}, land["Parts unknown"], { { clv = 1 } }, nil)')
+check('24o a zone in words: how many kinds of creature you have met there and how many of rank; what a party of yours meets there at its level, held to the zone\'s; a stranger by name and a foe out of the party\'s depth, each on a line of its own; your fights there, once there are any',
+      ze('w1') == 'You have met 10 kinds of creature here, 2 of them elite or rare.\nA party meets creatures near its own level here, and now and then something else.'
+      and 'You have met 6 kinds of creature here, 1 of them elite or rare.\nYour party, about level 12, meets creatures of level 10 to 14 here, and now and then something else.\n' in ze('w2') and 'Bandit is a stranger here.|r\n' in ze('w2') and 'Not what a party of your level would look for.|r\nFights here: 2 won of 3.' in ze('w2')
+      and 'Your party, about level 30, meets creatures of level 6 to 8 here' in ze('w3') and 'stranger' not in ze('w3') and 'Not what' not in ze('w3') and ze('w3').endswith('Fights here: 0 won of 1.')
+      and ze('w4') == 'You have met 1 kind of creature here.\nYour party, about level 1, meets creatures of level 3 here, and now and then something else.', (ze('w1'), ze('w2'), ze('w3'), ze('w4')))
+# on the board, the dice counted and held in the hand
+zx("""
+CALLS, DICE = {}, nil
+local real = AR.Meet
+AR.Meet = function(zone, lvl, rng, pool) CALLS[#CALLS + 1] = zone.name .. ":" .. tostring(lvl); return real(zone, lvl, DICE or rng, pool) end
+local shell = ns.CreateShell
+function ns:CreateShell(w) local sh = shell(self, w); sh.SetSubtitle = function(me, words) me.subtitle = words end; return sh end
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank(); BS, LY, LO = win.bossSide, AR.Layout, win.lands.opts
+function K(f) return f.scale or 1 end function X(f) return f.point[4] * K(f) end function Y(f) return -f.point[5] * K(f) end
+function shownFoes() local t = {}; for i = 6, 10 do t[#t + 1] = C[i].shown and "1" or "0" end; return table.concat(t) end
+function opts() local t = {}; for _, o in ipairs(LO.options()) do t[#t + 1] = o.label end; return table.concat(t, " | ") end
+""")
+if ze('MinimalUIDB.arenafail'): print('zones, the window: ' + str(ze('MinimalUIDB.arenafail')))
+zx('nS = #a.party; cS = table.concat(CALLS, " "); blindS = a.meet.blind; a.party = {}; a.back = {}; AR:Refresh(); cE = table.concat(CALLS, " "); a.meet = nil; CALLS = {}; AR:Refresh()')
+check('24p0 a new deck\'s first cards stand on the board, and what they meet is met at their level; the board emptied, what was met still stands', ze('nS') == 5 and ze('cS') == 'Greenwood:1' and ze('blindS') is None and ze('cE') == 'Greenwood:1', (ze('nS'), ze('cS'), ze('cE')))
+zx('n0 = #a.party; c0 = table.concat(CALLS, " "); blind0 = a.meet and a.meet.blind; z0 = a.meet and a.meet.z')
+check('24p the board opened, nobody on it: the zones are in the menu over the boss\'s side, the lowest first, each with its levels, and the lowest is up, kept nowhere yet; something of it is met at its lowest level and stands on the board; under the side the zone\'s name, its levels and its words; the pill under the boss is Move on, as wide as the boss\'s card',
+      ze('n0') == 0 and ze('opts()') == 'Greenwood  1-8 | Parts unknown  3 | Dustplain  10-16 | Deep Hall  15-20' and ze('LO.get()') == 'Greenwood' and ze('a.land') is None and ze('c0') == 'Greenwood:nil' and ze('blind0') is True and ze('z0') == 'Greenwood' and ze('S.boss ~= nil') and ze('S.boss.zone') == 'Greenwood'
+      and ze('win.zoneLabel.text').startswith('GREENWOOD  ') and ze('win.zoneLabel.text').endswith('level 1 to 8|r') and ze('win.zoneWords.text').startswith('You have met 10 kinds of creature here, 2 of them elite or rare.\nA party meets creatures near its own level here')
+      and ze('win.zoneWords.w') == ze('LY.zoneW') and ze('X(win.zoneWords)') == ze('LY.zoneX') and ze('X(win.zoneLabel)') == ze('LY.zoneX') and ze('Y(win.zoneLabel)') == ze('LY.lowY') and ze('LY.zoneX >= X(BS)') and ze('LY.zoneX + LY.zoneW <= X(BS) + BS.w + 0.5') and ze('Y(win.zoneLabel) >= Y(BS) + BS.h + 8')
+      and ze('win.moveOn.label') == 'Move on' and ze('win.moveOn.shown') and ze('Y(win.moveOn)') == ze('LY.stepY') and ze('win.moveOn.opts.minW') == ze('LY.cardW * LY.bk') and ze('X(win.moveOn) + win.moveOn.opts.minW <= X(BS) + BS.w') and ze('win.weaker') is None and ze('win.stronger') is None and ze('win.rulesLabel') is None and ze('win.rulesHint') is None and ze('win.bossLabel') is None
+      and ze('win.shell.subtitle') == 'Build a party from your deck and venture into a zone.', (ze('n0'), ze('opts()'), ze('c0'), ze('win.zoneLabel.text'), ze('win.zoneWords.text')))
+zx("""
+k1 = AR.Add(a, { id = 103 }); k1.lv = 5; k2 = AR.Add(a, { id = 105 }); k2.lv = 7; k3 = AR.Add(a, { id = 104 })
+DICE = fixed(0.9, 0.5, 0.5, 0.0, 0.9, 0.0, 0.9, 0.0, 0.9)
+AR.Seat(a, k1.u); AR:Refresh(); c1 = table.concat(CALLS, " "); blind1 = a.meet.blind; m1 = a.meet; foe1 = S.boss
+AR.Seat(a, k2.u); AR:Refresh(); c2 = #CALLS; same2 = a.meet == m1 and S.boss.name == foe1.name
+AR:Refresh(); AR:Refresh(); c3 = #CALLS; words3 = win.zoneWords.text
+""")
+check('24q the first card on the board: what was met with nobody there is let go and the party meets something at ITS level; after that what was met stands, whoever joins or leaves and however often the board is drawn; the zone\'s words say the party\'s level and what it meets',
+      ze('c1') == 'Greenwood:nil Greenwood:5' and ze('blind1') is None and ze('c2') == 2 and ze('same2') is True and ze('c3') == 2 and 'Your party, about level 6, meets creatures of level 4 to 8 here' in ze('words3'), (ze('c1'), ze('blind1'), ze('c2'), ze('c3'), ze('words3')))
+zx("""
+heard(); later(); DICE = fixed(0.5, 0.5, 0.0, 0.1, 0.0, 0.1, 0.9, 0.16, 0.99, 0.0); LO.set("Dustplain"); hL = heard(); landL, zL, cL = a.land, a.meet.z, CALLS[#CALLS]
+lineL = win.packLine.text; shownL = shownFoes(); wordsL = win.zoneWords.text; labelL = win.zoneLabel.text; getL = LO.get(); headL = BS.label.text
+later(); n9 = #CALLS; LO.set("Dustplain"); hSame = heard(); nSame = #CALLS; later(); AR:Land("Nowhere at all"); hNo = heard(); landNo = a.land; nNo = #CALLS
+""")
+check('24r another zone chosen in the menu: kept with the deck, what stood in the one left is let go and the dice say what stands in this one, heard; a group with a stranger is called after its own and the stranger is said under the cards and in the zone\'s words; the zone that is up chosen again, or a name that is no zone: nothing is thrown, and it is heard',
+      ze('landL') == 'Dustplain' and ze('zL') == 'Dustplain' and ze('cL') == 'Dustplain:6' and ze('hL') == '836' and ze('lineL') == 'Cat pack · with a stranger' and ze('shownL') == '01110' and 'Bandit is a stranger here.' in ze('wordsL') and 'meets creatures of level 10 to 12 here' in ze('wordsL')
+      and ze('labelL').startswith('DUSTPLAIN  ') and ze('getL') == 'Dustplain' and ze('headL') == 'ZONE' and ze('hSame') == '879' and ze('nSame') == ze('n9') and ze('hNo') == '879' and ze('landNo') == 'Dustplain' and ze('nNo') == ze('n9'), (ze('cL'), ze('hL'), ze('lineL'), ze('shownL'), ze('wordsL'), ze('hSame'), ze('hNo')))
+zx("""
+heard(); later(); DICE = fixed(0.12, 0.99, 0.0, 0.1, 0.0, 0.1, 0.0, 0.9); mB = a.meet; win.moveOn.onClick(); hM = heard(); nM = #CALLS; cM = CALLS[#CALLS]; newM = a.meet ~= mB; wildM = S.boss.wild; wordsM = win.zoneWords.text; lineM = win.packLine.text; landM = a.land
+DICE = fixed(0.0); later(); LO.set("Deep Hall"); underH = C[6].under.text; shownH = shownFoes(); lineH = win.packLine.text; loneH = a.meet.lone; idH = S.boss.id
+""")
+check('24s Move on: what stands there is left unfought and the party meets something else in the same zone, heard; a foe out of the party\'s depth is said so in the zone\'s words. A zone of elites alone: one of them stands there as a boss, its rank under its card',
+      ze('hM') == '836' and ze('nM') == ze('n9') + 1 and ze('cM') == 'Dustplain:6' and ze('newM') is True and ze('wildM') is True and 'Not what a party of your level would look for.' in ze('wordsM') and ze('lineM') == 'Raider' and ze('landM') == 'Dustplain'
+      and ze('underH') == 'Elite' and ze('shownH') == '10000' and ze('lineH') == '' and ze('loneH') is True and ze('idH') == 301, (ze('hM'), ze('cM'), ze('wildM'), ze('lineM'), ze('underH'), ze('shownH'), ze('idH')))
+zx("""
+keepB = AR.Battle
+function rig(won) AR.Battle = function(party, foe, rng, tell) return { out = won and "win" or "loss", won = won, events = tell and {} or nil, rounds = 2, fell = {}, left = {} } end end
+LO.set("Greenwood"); DICE = fixed(0.9, 0.5, 0.5, 0.0, 0.9, 0.0, 0.9, 0.0, 0.9); AR:MoveOn(); mF = a.meet; idsF = table.concat(a.meet.ids, " "); nF = #CALLS
+rig(false); win.go.onClick(); stF = S.state; moveF = win.moveOn.shown; landsF = win.lands.shown; AR:MoveOn(); AR:Land("Dustplain"); LO.set("Dustplain"); keptF = a.meet == mF and a.land == "Greenwood" and #CALLS == nF
+guard = 0; while S.state ~= "ready" and guard < 9 do win.go.onClick(); guard = guard + 1 end
+lostSame = a.meet == mF and table.concat(a.meet.ids, " ") == idsF and #CALLS == nF; fLost = a.lands.Greenwood.f; wLost = a.lands.Greenwood.w
+rig(true); win.go.onClick(); goneW = a.meet == nil; nW = #CALLS
+guard = 0; while S.state ~= "ready" and guard < 9 do win.go.onClick(); guard = guard + 1 end
+newW = a.meet ~= nil and a.meet ~= mF and #CALLS == nF + 1; fWon, wWon = a.lands.Greenwood.f, a.lands.Greenwood.w; wordsW = win.zoneWords.text; subW = win.shell.subtitle; AR.Battle = keepB
+""")
+check('24t a fight in a zone: while it is shown Move on and the zones\' menu are put away and neither a move nor another zone is taken; lost, the same foe stands there again, nothing thrown; won, it is met no more and the party meets another once the board is back; the zone counts its fights, and its words and the window\'s say so',
+      ze('stF') == 'fight' and ze('moveF') is False and ze('landsF') is False and ze('keptF') is True and ze('lostSame') is True and ze('fLost') == 1 and ze('wLost') is None and ze('goneW') is True and ze('nW') == ze('nF') and ze('newW') is True and ze('fWon') == 2 and ze('wWon') == 1
+      and ze('wordsW').endswith('Fights here: 1 won of 2.') and ze('subW').startswith('1 of 2 fights won'), (ze('stF'), ze('moveF'), ze('keptF'), ze('lostSame'), ze('goneW'), ze('newW'), ze('wordsW'), ze('subW')))
+zx('a.land = "A zone the book forgot"; a.meet = { z = "A zone the book forgot", ids = { 101 } }; nG = #CALLS; AR:Refresh(); upG = S.land.name; zG = a.meet.z; cG = #CALLS; a.land = nil; a.meet = { z = "Greenwood", ids = { 9999 } }; AR:Refresh(); zG2 = a.meet.ids[1] ~= 9999; cG2 = #CALLS')
+check('24u a deck that names a zone the book no longer has is shown the lowest, and what it had met there is let go; a meeting of creatures the book no longer has is thrown anew', ze('upG') == 'Greenwood' and ze('zG') == 'Greenwood' and ze('cG') == ze('nG') + 1 and ze('zG2') is True and ze('cG2') == ze('nG') + 2)
+# the rules, on the page of whichever card's page is open
+zx("""
+PG = win.page; function tileOf(card) for i, b in ipairs(TL) do if b.card == card and b.shown then return b end end end
+function rowsUp() local n = 0; for i = 1, 4 do if RW[i].when.shown and RW[i].act.shown and RW[i].num.shown then n = n + 1 end end; return n end
+t3 = tileOf(k3); t3.scripts.OnClick(t3); pinD = S.pin == k3.u; inParty = false; for _, u in ipairs(a.party) do if u == k3.u then inParty = true end end
+rowsD = rowsUp(); slotsD = AR.SlotsOf(k3); boxD = PG.rbox.h; hintD = PG.rhint.text
+w0, d0 = AR.Slot(k3, PG.o.f, 1); heard(); later(); RW[1].when.opts.set("me50"); RW[1].act.opts.set("withdraw"); hSet = heard(); w1, d1 = AR.Slot(k3, PG.o.f, 1); getW, getD = RW[1].when.opts.get(), RW[1].act.opts.get()
+acts = {}; for _, o in ipairs(RW[1].act.opts.options()) do acts[#acts + 1] = o.key end; whens = #RW[1].when.opts.options()
+""")
+check('24v the rules are on the page of the card whose page is open, a card of the DECK too (not on the board): as many rows as its tier has rules, the card of rules as high as they need, and a rule chosen there is the card\'s; what it may do is Nothing, its own abilities, Strike and Withdraw',
+      ze('pinD') is True and ze('inParty') is False and ze('rowsD') == ze('slotsD') and ze('slotsD') == 2 and ze('boxD') == ze('AR.RulesHigh(2)') and 'first rule that fits' in ze('hintD') and 'A higher tier has more rules.' in ze('hintD') and 'between fights' not in ze('hintD')
+      and ze('w1') == 'me50' and ze('d1') == 'withdraw' and (ze('w0'), ze('d0')) != ('me50', 'withdraw') and ze('getW') == 'me50' and ze('getD') == 'withdraw' and ze('hSet') == '' and ze('acts[1]') == 'none' and ze('acts[#acts]') == 'withdraw' and ze('acts[#acts - 1]') == 'strike' and ze('whens') == ze('#AR.WHENS'),
+      (ze('rowsD'), ze('slotsD'), ze('boxD'), ze('hintD'), ze('w0'), ze('d0'), ze('w1'), ze('d1'), ze('hSet')))
+zx("""
+t1 = nil; for i, c in ipairs(S.cards) do if c == k1 then t1 = i end end
+C[t1].scripts.OnClick(C[t1]); pinP = S.pin == k1.u; RW[1].when.opts.set("always"); RW[1].act.opts.set("strike"); k1w, k1d = AR.Slot(k1, PG.o.f, 1); k3w, k3d = AR.Slot(k3, AR.PageOf(k3, AR.scale or 1).f, 1)
+rig(true); win.go.onClick(); stR = S.state; heard(); later(); RW[1].when.opts.set("me50"); hR = heard(); later(); RW[1].act.opts.set("withdraw"); hR2 = heard(); k1w2, k1d2 = AR.Slot(k1, PG.o.f, 1); hintR = PG.rhint.text; rowsR = rowsUp()
+guard = 0; while S.state ~= "ready" and guard < 9 do win.go.onClick(); guard = guard + 1 end
+AR.Battle = keepB; hintB = PG.rhint.text; PG.close.scripts.OnClick(PG.close); goneP = S.pin == nil and not PG.shown; getN, getN2 = RW[1].when.opts.get(), RW[1].act.opts.get(); RW[1].when.opts.set("me50"); k1w3 = AR.Slot(k1, AR.PageOf(k1, AR.scale or 1).f, 1)
+""")
+check('24w another card\'s page opened: the rows are that card\'s, and a rule set there leaves the first card\'s as they were; while a fight is shown the rows stay and say the rules, a choice made changes nothing, which is heard, and the hint says rules are set between fights; with no page open a choice changes no card',
+      ze('pinP') is True and ze('k1w') == 'always' and ze('k1d') == 'strike' and ze('k3w') == 'me50' and ze('k3d') == 'withdraw' and ze('stR') == 'fight' and ze('hR') == '879' and ze('hR2') == '879' and ze('k1w2') == 'always' and ze('k1d2') == 'strike' and 'Rules are set between fights.' in ze('hintR') and ze('rowsR') == ze('AR.SlotsOf(k1)')
+      and 'between fights' not in ze('hintB') and ze('goneP') is True and ze('getN') == 'always' and ze('getN2') == 'none' and ze('k1w3') == 'always', (ze('k1w'), ze('k1d'), ze('k3w'), ze('k3d'), ze('hR'), ze('hR2'), ze('hintR'), ze('getN'), ze('k1w3')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

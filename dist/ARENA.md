@@ -16,6 +16,13 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- ZONES IN THE PLACE OF WEAKER AND STRONGER (0.1.991): a menu of the book's zones over the
+  enemy's side, each with its levels; the party meets a group of that zone near its own
+  level, with three exceptions by the dice (one of rank alone, out of depth, a stranger);
+  what is met stands until beaten or left ("Move on", free). Both ladders and the Bosses /
+  Packs menu are GONE. The player's idea, every rule and number Claude's. UNSEEN IN GAME.
+- THE RULES ARE ON THE CARD'S PAGE (0.1.991), for whichever card's page is open, a deck
+  card's too; nothing of them is left on the board. UNSEEN IN GAME.
 - A ROW IS AS LONG AS ITS CARDS (0.1.977): no empty place is drawn; one card stands at its
   column's middle, two about it, three fill it; a card dropped on a row joins it where the
   mouse is. UNSEEN IN GAME.
@@ -53,6 +60,7 @@ shelf ...") and is not repeated here. Newest decisions first.
   0.1.975 at the player's word). UNSEEN IN GAME as changed.
 - PACKS: fights against three or four plain creatures of one kind in the place of a boss, chosen
   by a menu on the boss's side (0.1.972). A first go; every rule of it is Claude's. UNSEEN IN GAME.
+  The menu and the packs' ladder went with the zones: a pack is what a party meets in a zone now.
 - A party of FIVE in a front and a back row, the round's order by Agility, a boss that strikes
   twice a round (0.1.971): step 2 of the new game, BUILT. UNSEEN IN GAME.
 - Drag and drop in the place of the boxes: a click opens a card's page, a right click or a drop
@@ -69,6 +77,100 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Zones in the place of Weaker and Stronger; the rules on the card's page (0.1.991; tag `stage/before-zones`)
+
+The player, with a picture of the board on 0.1.990 (a wolf pack up, "Pack 1 of 172", Weaker
+and Stronger under it, RULES under those): "we need to move the Rules section and have it be
+in the panel for the unit i've opened the info panel for. also this "weaker stronger" concept
+is one i'm not a big fan of; i think i would rather select a "zone" with level ranges and
+have the party venture into that zone and encounter mobs generally from that zone, with
+randomized exceptions".
+
+MEASURED FIRST, on the player's own book, through the addon's own code (the bestiary's `z`
+field, `{ [zone] = true | the dungeon's kind }`, handed through by `B.view`): 271 creatures
+on the ladder, NONE without a zone, 8 in more than one, 20 zones. As `AR.Lands` makes them:
+Teldrassil 1-7 (12 plain), Dun Morogh 1-12 (42 plain, 6 of rank), Elwynn Forest 1-12 (37, 7),
+Westfall 10-20 (35, 1), The Barrens 11-20 (39, 1; one level 40 creature left out of its
+levels), Loch Modan 11-22 (32, 13); three dungeons (The Hall of Thanes 14-16 with nothing
+plain and 9 of rank, The Wailing Caverns 14-18 with 2 and 9, Ruins of Lordaeron 16-17 with 1
+and 6); and eleven places with one to four creatures (an inn, a mine, three cities, the edge
+of a zone barely entered). That is why a zone's levels leave strays out, why a zone of elites
+alone is always one alone, and why every zone is offered however small. 400 throws of the
+real dice for a party of level 1, 6, 12 and 20 in each: one alone about 1 in 6 where a rank
+is near the party and never where none is, a stranger about 1 in 6, a foe marked out of depth
+1 in 10 to 20 (the throw is 1 in 8; a leader that happens to be near is not marked), and
+never no meeting.
+
+THE RULES ARE ON THE PAGE (the player's word):
+- The four rows are children of a card "RULES" on the page (`win.page.rbox`), between the
+  stats and the abilities, for whichever card's page is open: a card of the party OR of the
+  deck (rules could only be set for a card on the board before). As many rows as the tier
+  has rules; the card is as high as they need (`AR.RulesHigh(slots)`), the abilities and the
+  notes move up under it and the notes take the room left. A hint under the last row: "The
+  first rule that fits is used each turn; else it strikes." (+ "A higher tier has more
+  rules."), and during a fight "Rules are set between fights." (a choice made then changes
+  nothing and is heard: `mayRule`).
+- CLAUDE'S PICKS, unasked: the page's picture went from 176 to 150 high and the abilities'
+  card from 196 to 150, to make the room. `S.sel` is GONE: a card of the party whose page is
+  open stands raised, and a second click on it puts the page away (it used to put the rules
+  away and keep the page). The Spend menu lists every card of the party now (it listed only
+  the card whose rules were shown, when one was).
+
+ZONES (the player's idea; EVERY rule and number below is CLAUDE'S, a first go):
+- GONE: Weaker / Stronger, both ladders (bosses and packs), the Bosses / Packs menu, "Boss 3
+  of 40", "Pack 1 of 172", shift for ten rungs: `AR.Packs`, `AR.PackRungOf`, `AR.RungOf`,
+  `AR:Rung`, `AR:Foe`, `AR.FOES`, `S.mode`, `S.rung`, `a.foe` / `a.pack` / `a.boss` (values on
+  file are read by nothing). `AR.Pack`, `AR.KindOf`, the pack's rows and the fight against a
+  list are kept: a group met in a zone IS a pack.
+- `AR.Lands(pool)`: the zones of the book, lowest first, each `{ name, lo, hi, list, plain,
+  ranked, has }`; a creature of two zones is in both; one with no zone is in "Parts unknown".
+  A zone's levels (`AR.LandLevels`): from the middle creature outward while the next is at
+  most `AR.MEET.gap` 3 levels away.
+- The menu in the heading of the enemy's side ("ZONE"; a dropdown, since it is a choice
+  among ways) lists every zone with its levels ("Elwynn Forest  1-12"); the one chosen is
+  kept with the deck (`a.land`); none chosen: the lowest.
+- WHAT IS MET (`AR.Meet(zone, party level, dice, pool)`), at the party's own level (the mean
+  of its cards' levels, `AR.PartyLevel`) held to the zone's levels: a leader within 2 levels
+  of that, then two or three more plain creatures of the zone, the leader's kind 2 times in
+  3, none above the leader nor more than 3 under it. So a level 1 party in a 1 to 12 zone
+  meets level 1 to 3, and grows into the rest; a high party in a low zone meets its top.
+- THE EXCEPTIONS, each by its own throw: 1 in 6 an elite or rare of the zone ALONE, as a
+  boss (only one from 3 levels under the party to 2 over; a zone with nothing plain always);
+  1 in 8 a leader of ANY level the zone has (`wild`: "Not what a party of your level would
+  look for."); 1 in 6 one of the group is a plain creature of ANOTHER zone (`stray`: "· with
+  a stranger" under the cards, "X is a stranger here." in the zone's words).
+- THE FOE IS SHOWN BEFORE THE FIGHT and stands until it is beaten or left (`a.meet`, kept
+  with the deck): the forecast, the suits' arrows and the rules can be set against it. A
+  fight WON: another is met. A fight LOST: the same one stands there again. "Move on" (the
+  pill under the enemy, where Weaker and Stronger stood) leaves it for another, FREE. What
+  was met with nobody on the board (`blind`) is thrown anew once for the first party.
+- Under the enemy's side, where the rules stood: the zone's name and levels and its words
+  (`AR.LandWords`): kinds met there, what your party meets at its level, the stranger, out of
+  depth, "Fights here: N won of M." (`a.lands[zone] = { f, w }`).
+- A group is called after those of the zone ("Wolf pack", "Defias band", the creature's own
+  name where all are one creature, else "Roaming band"; `AR.MeetName`).
+
+WHAT THE PLAYER MAY WANT OTHERWISE (asked in the reply, not decided): the foe hidden until
+Fight (a true venture: then the forecast and the arrows go too); Move on at a price (a pip
+of vigor) so that it is no free reroll; other odds; small places folded into a neighbour or
+left out; a zone's own elite as something to work up to (a zone "cleared").
+
+NOT DONE: nothing is earned for a zone beaten; a dungeon is a list of lone elites, not a run
+(the dungeon run with mana is step 4, not started); the signature card of an explored zone
+(0.1.934) is not tied to these zones.
+
+TESTS: `dist/tests/arena_deck.py`, 578 checks. The journeys written for the ladder keep a
+stand-in for the dice (`LADDER` in the test: `RUNG(n)` puts the ladder's nth creature up
+alone, `BAND(ids)` a group); section 24 throws the REAL dice on a book with zones (four
+zones, a creature in two, one in none, a far stray, a dungeon): the levels, each road of
+`AR.Meet` with the dice held, 5,520 throws of the real dice checked against every rule, the
+names, the foe, the settling, the words, the board, and the rules on a deck card's page.
+Bugs put back: 108 with `mutzone.py` / `mutzone_list.py` in the scratchpad (Arena.lua and the guide's card), 107 caught, seven of them by a crash of the test; the other is a doubled safeguard (a zone chosen lets go what stood in the one left, and `AR.MeetFoe` refuses a meeting of another zone anyway).
+
+UNSEEN IN GAME, all of it: the page with the rules' card (whether the two dropdowns and the
+hint sit well at 272 wide, whether the notes still have room on a Legendary card), the menu
+of twenty zones in the heading, the words under the enemy's side, how the fights feel.
 
 ## One framing for every card, the player's pick; the trial code taken out (0.1.990; tag `stage/before-one-framing`)
 
