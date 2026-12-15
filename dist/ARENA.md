@@ -21,10 +21,12 @@ shelf ...") and is not repeated here. Newest decisions first.
   mouse is. UNSEEN IN GAME.
 - THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
   vigor (0.1.977). UNSEEN IN GAME.
-- THE BUST'S CAUSE IS FOUND (trial of 0.1.978, SEEN): a picture whose frame is SCALED after its
-  creature arrived keeps the old camera. 0.1.981 makes a found card's camera anew at every
-  change of its size (`AR.Resized`); that this cures it is NOT SEEN: pictures 11 to 14 of the
-  trial say. Cards stay the whole figure until then.
+- THE BUST, WHERE IT STANDS (trials of 0.1.978 and 0.1.981, SEEN and on record): a bust is hurt
+  by a change of its frame's scale after its creature arrived; ONE `RefreshCamera` cures it; a
+  refresh at EVERY frame leaves the picture undrawn. The camera's numbers go in step with the
+  scale. 0.1.984: a found card's bust is refreshed when its size comes to rest (wrong while
+  it moves); the third trial asks what can be done at every frame. Cards stay the whole
+  figure, which no resize hurts.
 - VIGOR HAS ONE REST CLOCK FOR ALL CHARACTERS (0.1.980; `a.rest`): logging onto a character
   left at an inn no longer hands the deck all its vigor. UNSEEN IN GAME.
 - A RARE SPAWN'S CARD: 1 in 4 (0.1.978; 1 in 12 before), a rare elite's too; a boss still 1 in 6.
@@ -59,6 +61,80 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The bust: the second trial, and what a found card does meanwhile (0.1.984; tag `stage/before-refresh-at-rest`)
+
+The player on 0.1.981, with the screenshot of fifteen pictures: "done and reloaded".
+
+SEEN:
+
+- 11 larger, camera refreshed: RIGHT. 13 larger, both: RIGHT. 12 larger, framed again: WRONG
+  (as 3). So one `RefreshCamera` after a resize is the cure, and the framing has no part in it.
+- 14 changing, both at every frame: NOTHING DRAWN, an empty cell. 0.1.981 did exactly this to a
+  found card at every frame of its throw and its drift: that build's found cards were blank
+  while they moved. A fault of mine, shipped on a cure reasoned from the game's code and not
+  yet seen; nobody reported it (it was up for an hour).
+- 15 the whole figure made larger: right.
+
+ON RECORD (`arenacam`, this time written: 5 lines a picture):
+
+- The bust's camera at a frame of scale 0.78: at 0.70, -0.47, 1.17 looking at -0.02, 0.04, 1.11.
+  Made larger (1.01) with no refresh (3, 12): the SAME numbers, the picture the chest.
+  Refreshed (11, 13): at 0.90, -0.61, 1.52 looking at -0.03, 0.05, 1.45. Every number 1.3
+  times, as the scale. So the model is drawn in step with its frame's scale and a bust's camera
+  is worked out for the scale of the moment it is made, and kept.
+- 14: its numbers DO follow the scale at each reading (0.84 at 0.95, 0.87 at 0.97), the file
+  still reads, the frame says it is seen: and nothing is drawn. Which of its two calls stops
+  the drawing (the refresh, or the framing at every frame) is NOT KNOWN: picture 4 and 5 of the
+  third trial say.
+- The whole figure's camera reads 2.55, 0.03, 0.62 at both scales and the picture is right at
+  both. Why a whole figure needs no refresh is not known; it is SEEN.
+- The camera's calls answer for a camera that is not custom (`custom false`, numbers all the
+  same): 0.1.978's open question.
+- A creature the client has by heart arrives in the moment it is asked for (the "arrived" line
+  stands before the "asked" one, same time).
+
+BUILT:
+
+- `AR.FanStep`: a change of the card's size is remembered (`f.kAt`, `f.kMoved`); at the first
+  frame the size stands again (held in the middle; sitting at the top left) a card framed as a
+  BUST gets `AR.Resized` once. Nothing is asked of a picture while its size changes, and never
+  of a whole figure. So with `/men arena portrait` a found card is right while it is held and
+  while it sits, and WRONG while it flies in and while it drifts (it grows on the drift, so the
+  picture sinks toward the chest and comes back as it lands). Not good enough to be a card's
+  way: `AR.LOOK_AT.card` stays "whole".
+- `AR.CamKeep(m)`: a picture's camera as read now with the scale it was read at (`m.cam0`), kept
+  at a marked picture's arrival; for the trial's cures.
+- THE THIRD TRIAL (`AR.TRIAL`, ten pictures; the old fifteen are gone from the code, their
+  answers above and in the two sections under this one): 1 stands still (how it should look);
+  the rest change size at every frame. 2 nothing done. 3 refreshed and framed each frame (the
+  blank one, as a mark). 4 refreshed each frame. 5 framed each frame. 6 refreshed and framed
+  four times a second. 7 the model made smaller as the frame grows (`SetModelScale(kept scale /
+  scale now)`). 8 the camera taken over (`MakeCurrentCameraCustom`) and moved out by the law on
+  record (`SetCameraPosition` / `SetCameraTarget`, the kept numbers times scale now / kept
+  scale). 9 the picture's own frame scaled against its card (`m:SetScale(first / now)`), so it
+  stands at one scale while its box follows the card. 10 the whole figure, nothing done (a
+  found card as it is today, at every frame).
+  HOW TO READ: any of 7, 8, 9 looking like 1 at every size is a cure for every frame: take the
+  simplest that does (9, then 7, then 8) into `AR.FanStep` and make the bust a card's way.
+  9 right would also say a picture is drawn by its frame's SCALE and not its size in pixels.
+  4 drawn and 5 blank: the framing is what stops the drawing, and a refresh alone at every
+  frame would do. 6 flickering: a refresh costs a frame or more of picture. None right: the
+  bust can't follow a changing card; then the show holds the card at one size while its
+  picture is up (the player's call), or cards stay the whole figure.
+  ONE RUN A RELOAD is the clean reading: whether a camera taken over (8) is given back by
+  clearing the picture is not known.
+
+LESSON: a cure read from the game's code is a guess until seen, the same as one reasoned; it
+went onto the real card and the trial in one build, and the trial showed it broke the card.
+What is not seen goes into the trial ONLY.
+
+Tests: `dist/tests/arena_deck.py` 566 checks (23k to 23k5 rewritten for the third trial, against
+a stand-in camera that keeps the law on record: made for the scale of the asking or the
+refresh, fitting only at that scale; 23k4b a game that will not say where a camera is; 23m to
+23m3 the found card). 43 bugs put back (`mutrest2_list.py` in the scratchpad), each caught (4
+by a crash), two after a check was added for each. The stand-in cannot be blank: that a picture
+refreshed at every frame is not drawn is the game's, seen, and no test says it.
 
 ## The bust: the trial's answer, and the game's own cure (0.1.981; tag `stage/before-reframe-on-resize`)
 
