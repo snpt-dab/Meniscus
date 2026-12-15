@@ -20,6 +20,13 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [971] = {
+        "Arena: the party holds five now, in two rows. The boss's plain blows land on the front row; the back row is out of their reach while a card stands in front. A boss that casts reaches the back row all the same.",
+        "Arena: from the back row a card strikes three tenths softer unless it has reach (Sorcery cards and hunters). Drop a card on the place you want it; a right click puts a card with reach behind and the others in front.",
+        "Arena: each round the quickest acts first, by Agility, and the boss strikes twice. Bosses are made for a party of five now: a party of three will find them hard.",
+        "Arena: a card that falls in a fight you win still earns its xp and pays two pips of vigor, not all of them. A new deck begins with five cards.",
+        "Arena: Guard works only from the front row and takes the boss's next four blows. A Stun costs the boss two blows.",
+    },
     [970] = {
         "Arena: the boxes to tick are gone. Drag a card from your deck onto the board to put it in the party; dropped on a card that is already there, it takes that card's place. A small card follows the mouse while you carry it and the places light up.",
         "Arena: a click on a card in your deck opens its page. A right click puts it in the party or takes it out. Cards on the board can be dragged to another place, or back to the deck.",
@@ -914,7 +921,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

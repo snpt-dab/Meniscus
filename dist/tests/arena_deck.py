@@ -193,12 +193,18 @@ function fixed(...) local list, i = { ... }, 0; return function() i = i + 1; ret
 '''
 
 
-def fresh(before=''):
+# (`three`: the journeys below were written when a deck began with three cards and the party held
+# three; they keep their three first cards, on a board of five, and a boss three level 1 cards can
+# beat (0.62 of its blows, twice a round, is the 1.25 once of before). The game as it ships, five
+# first cards, the boss made for five and a full party in two rows, is the first runtime and section 20.)
+def fresh(before='', three=True):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({})')
+    if three:
+        r.execute('AR.STARTER = 3; AR.BOSS = { hp = 2.6, atk = 0.62 }')
     return r
 
 
@@ -214,7 +220,7 @@ def check(what, ok, extra=''):
         print(('ok   ' if ok else 'FAIL ') + what + ((' | got ' + str(extra)) if extra != '' and not ok else ''))
 
 
-rt = fresh()
+rt = fresh(three=False)
 ev, ex = rt.eval, rt.execute
 
 # 1. Numbers that can be had again.
@@ -298,7 +304,7 @@ check('4b a boss far too strong: everyone falls, a loss', not ev('r2.won') and e
 ex('before = dump(strong) .. dump(weakB); AR.Battle(strong, weakB, AR.Rng(8), true); after = dump(strong) .. dump(weakB)')
 check('4c nothing handed in is written to', ev('before == after'))
 check('4d without the telling there are no events, and the outcome is the same', ev('AR.Battle(strong, weakB, AR.Rng(3)).events') is None and ev('AR.Battle(strong, weakB, AR.Rng(3)).rounds') == ev('r1.rounds'))
-ex('even = mk("Boss", 1500, 60, { stun = "Stun", venom = true, plague = true, hex = true, sorcery = true })')
+ex('even = mk("Boss", 1500, 32, { stun = "Stun", venom = true, plague = true, hex = true, sorcery = true })')
 ex('neg, after, aims, skips, spells, ticks = false, false, true, 0, 0, 0; for s = 1, 80 do local res = AR.Battle(strong, even, AR.Rng(s), true); local t = tally(res, 3); if t.neg then neg = true end if t.afterDown then after = true end if not t.partyAims then aims = false end for _, e in ipairs(res.events) do if e.k == "skip" and e.a <= 3 then skips = skips + 1 end if e.k == "spell" and e.a == 4 then spells = spells + 1 end if e.k == "tick" and e.t <= 3 then ticks = ticks + 1 end end end')
 check('4e in eighty fights: health never under nothing, the fallen do nothing more, the party hits only the boss', not ev('neg') and not ev('after') and ev('aims'))
 check('4f a boss uses its own tricks by chance: turns lost, spells, poison', ev('skips') > 5 and ev('spells') > 20 and ev('ticks') > 20, (ev('skips'), ev('spells'), ev('ticks')))
@@ -350,7 +356,7 @@ for s = 1, 60 do
   local res = AR.Battle(pt, bossG, AR.Rng(s), true)
   local up, alive, seen = 0, true, false
   for _, e in ipairs(res.events) do
-    if e.k == "guard" then up = 2; guards = guards + 1; seen = true
+    if e.k == "guard" then up = 2 * AR.BLOWS; guards = guards + 1; seen = true
     elseif e.k == "down" and e.t == 1 then alive = false
     elseif e.a == 4 and (e.k == "hit" or e.k == "miss") then
       if up > 0 and alive then
@@ -365,7 +371,7 @@ for s = 1, 60 do
   end
 end
 ''')
-check('4k Guard: the boss\'s next two blows land on the guard, two fifths softer; after them the others are hit again, as hard as ever', ev('guards') > 30 and ev('okAim') and ev('soft') and ev('hardSeen') and ev('othersHit') > 20, (ev('guards'), ev('okAim'), ev('soft'), ev('hardSeen')))
+check('4k Guard: the boss\'s next four blows (two rounds of them) land on the guard, two fifths softer; after them the others are hit again, as hard as ever', ev('guards') > 30 and ev('okAim') and ev('soft') and ev('hardSeen') and ev('othersHit') > 20, (ev('guards'), ev('okAim'), ev('soft'), ev('hardSeen')))
 # stun
 ex('''
 skipAfter, tooMany, stuns = true, false, 0
@@ -373,19 +379,20 @@ for s = 1, 60 do
   local st3 = { { w = "always", d = "stun" } }
   local pt = { mk("A", 400, 20, { stun = true }, st3), mk("B", 400, 20, { stun = true }, st3), mk("C", 400, 20, { stun = true }, st3) }
   local res = AR.Battle(pt, mk("Boss", 3000, 40), AR.Rng(s), true)
-  local owed, skips = false, 0
+  local owed, skips = 0, 0
   for _, e in ipairs(res.events) do
-    if e.k == "stun" and e.t == 4 then if owed then tooMany = true end owed = true; stuns = stuns + 1
+    if e.k == "stun" and e.t == 4 then if owed > 0 then tooMany = true end owed = AR.BLOWS; stuns = stuns + 1
     elseif e.a == 4 then
-      if owed and e.k ~= "skip" then skipAfter = false end
+      if owed > 0 and e.k ~= "skip" then skipAfter = false end
+      if owed == 0 and e.k == "skip" then skipAfter = false end
       if e.k == "skip" then skips = skips + 1 end
-      owed = false
+      owed = math.max(0, owed - 1)
     end
   end
-  if skips > res.rounds / 3 + 1 then tooMany = true end
+  if skips > AR.BLOWS * (res.rounds / 3 + 1) then tooMany = true end
 end
 ''')
-check('4l Stun: the boss\'s next turn is lost; a boss just stunned can\'t be stunned again at once, however many try', ev('stuns') > 60 and ev('skipAfter') and not ev('tooMany'), (ev('stuns'), ev('skipAfter'), ev('tooMany')))
+check('4l Stun: the boss\'s next two blows are lost, and no more; a boss just stunned can\'t be stunned again at once, however many try', ev('stuns') > 60 and ev('skipAfter') and not ev('tooMany'), (ev('stuns'), ev('skipAfter'), ev('tooMany')))
 # bolt, venom, bane
 ex('''
 missB, bolts, strikesBetween, doses, tk, tkBad = false, 0, true, 0, 0, false
@@ -409,7 +416,7 @@ check('4m Bolt: a spell every other turn, never more and never a miss; Venom: th
 ex('''
 function falls(rules, keys, bossKeys)
   local pt = { mk("A", 400, 30, keys, rules), mk("B", 400, 30), mk("C", 400, 30) }
-  local c = AR.Forecast(pt, mk("Boss", 1500, 62, bossKeys), 11, 300)
+  local c = AR.Forecast(pt, mk("Boss", 1500, 33, bossKeys), 11, 300)
   return c.fall[1] + c.fall[2] + c.fall[3], c.win
 end
 plainF, plainW = falls({}, {})
@@ -503,7 +510,7 @@ check('6c never over the highest level; a card with no numbers yet starts at one
 ex('MinimalUIDB.arena = nil; a = AR.Bank()')
 check('7a an empty deck to begin with', ev('#a.deck') == 0 and ev('#a.party') == 0 and ev('a.fights') == 0 and ev('a.rolls') == 0 and ev('AR.Bank() == a'))
 ex('given = AR.Starter(a, AR.Pool())')
-check('7b the first time: the three weakest plain creatures, seated, not counted as finds', ev('given') == 3 and ev('#a.deck') == 3 and ev('#a.party') == 3 and ev('a.found') == 0 and ev('a.starter')
+check('7b the first time: the five weakest plain creatures, seated, not counted as finds', ev('given') == 5 and ev('AR.STARTER') == 5 and ev('#a.deck') == 5 and ev('#a.party') == 5 and ev('a.found') == 0 and ev('a.starter')
       and sorted(ev('a.deck[%d].id' % i) for i in (1, 2, 3)) == [20, 21, 22] and ev('a.deck[1].n') in ('Rat', 'Grub', 'Pup') and ev('a.deck[1].lv') == 1)
 ex('again = AR.Starter(a, AR.Ladder()); a.deck = {}; a.party = {}; none = AR.Starter(a, AR.Ladder())')
 check('7c once only, even with the deck empty again', ev('again') == 0 and ev('none') == 0 and ev('#a.deck') == 0)
@@ -511,24 +518,32 @@ ex('MinimalUIDB.arena = nil; a = AR.Bank(); r0 = AR.Starter(a, {}); r00 = a.star
 check('7d nothing to give: nothing given, and it can still come later; a ranked creature is no starter', ev('r0') == 0 and not ev('r00') and ev('rr1') == 0 and ev('#a.deck') == 0)
 ex('x1 = AR.Add(a, { id = 10 }); x2 = AR.Add(a, { id = 10 }); x3 = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } }); x4 = AR.Add(a, { id = 12 }); x5 = AR.Add(a, { id = 30, l = 20 })')
 check('7e a find is a card of its own with a number of its own: two of one creature are two cards', ev('x1.u ~= x2.u') and ev('#a.deck') == 5 and ev('a.found') == 5 and ev('x1.n') == 'Wolf' and ev('x3.n') == 'Pal' and ev('x3.pc.c') == 'PRIEST' and ev('x1.xp') == 0 and ev('AR.Find(a, x4.u) == x4') and ev('AR.Find(a, 999)') is None)
-check('7f seats: in, in, in, a fourth is refused because the party is full; out again', ev('AR.Seat(a, x1.u)') == 'in' and ev('AR.Seat(a, x2.u)') == 'in' and ev('AR.Seat(a, x3.u)') == 'in' and ev('nth(1, AR.Seat(a, x4.u))') is None and ev('nth(2, AR.Seat(a, x4.u))') == 'full' and ev('#a.party') == 3 and ev('AR.Seat(a, x2.u)') == 'out' and ev('#a.party') == 2)
+ex('x6 = AR.Add(a, { id = 11 }); a.found = a.found - 1')
+check('7f seats: five go in, a sixth is refused because the party is full; out again', all(ev('AR.Seat(a, x%d.u)' % i) == 'in' for i in (1, 2, 3, 4, 5)) and ev('AR.PARTY') == 5 and ev('nth(1, AR.Seat(a, x6.u))') is None and ev('nth(2, AR.Seat(a, x6.u))') == 'full' and ev('#a.party') == 5 and ev('AR.Seat(a, x2.u)') == 'out' and ev('#a.party') == 4)
+ex('rw = {}; for i, x in ipairs({ x1, x3, x4, x5 }) do rw[i] = AR.RowOf(a, x.u) end; AR.Seat(a, x2.u); h6 = AR.Home(a, x6); AR.Seat(a, x5.u); in6 = AR.Seat(a, x6.u); row6 = AR.RowOf(a, x6.u); b6 = a.back[x6.u]; AR.Seat(a, x6.u); gone6 = a.back[x6.u]')
+check('7f2 a card seated with no row named: one with reach (a priest, someone you talk to) stands behind, the others in front; with its row full it takes the other; out of the party it is in no row',
+      ev('table.concat(rw, ",")') == 'front,back,front,back' and ev('AR.ROW') == 3 and ev('h6') == 'back' and ev('in6') == 'in' and ev('row6') == 'back' and ev('b6') is True and ev('gone6') is None and ev('AR.Reach(AR.OfCard(x3, k))') and ev('AR.Reach(AR.OfCard(x5, k))') and not ev('AR.Reach(AR.OfCard(x1, k))')
+      and ev('AR.Reach(AR.Friend({ n = "Bow", c = "HUNTER", l = 5 }, k))') and not ev('AR.Reach(AR.Friend({ n = "Rog", c = "ROGUE", l = 5 }, k))') and not ev('AR.Reach(nil)'), (ev('table.concat(rw, ",")'), ev('h6'), ev('row6')))
+ex('AR.Seat(a, x2.u); AR.Seat(a, x4.u)')
+check('7f3 and two are left in the party', ev('#a.party') == 2 and ev('a.party[1]') == ev('x1.u') and ev('a.party[2]') == ev('x3.u'))
 ex('x4.st = 0; d1, why1 = AR.Seat(a, x4.u); d2, why2 = AR.Seat(a, 999); x4.st = nil')
 check('7g a spent card and an unknown one are not seated, and it is said which', ev('d1') is None and ev('why1') == 'spent' and ev('d2') is None and ev('why2') is None and ev('#a.party') == 2)
 ex('AR.Seat(a, x4.u); cs, fs = AR.Party(a, k)')
-check('7h the party as cards and fighters, in their seats', ev('#cs') == 3 and ev('cs[1] == x1') and ev('fs[1].name') == 'Wolf' and ev('fs[2].name') == 'Pal' and ev('fs[3].name') == 'Spider' and ev('fs[2].card == x3'))
+check('7h the party as cards and fighters, in their seats, each fighter with its row', ev('#cs') == 3 and ev('cs[1] == x1') and ev('fs[1].name') == 'Wolf' and ev('fs[2].name') == 'Pal' and ev('fs[3].name') == 'Spider' and ev('fs[2].card == x3') and ev('fs[1].row') == 'front' and ev('fs[2].row') == 'back' and ev('fs[3].row') == 'front'
+      and ev('dump(AR.Spots(fs))') == '{1={n=1,row=front},2={n=1,row=back},3={n=2,row=front}}', ev('dump(AR.Spots(fs))'))
 ex('x3.st = 0; a.party[#a.party + 1] = 999; cs, fs = AR.Party(a, k)')
 check('7i who can\'t fight any more is unseated', ev('#cs') == 2 and ev('#a.party') == 2 and ev('a.party[1]') == ev('x1.u') and ev('a.party[2]') == ev('x4.u'))
 ex('x3.st = nil; AR.Seat(a, x3.u); cs, fs = AR.Party(a, k); bossW = AR.Boss(AR.Fighter(11, k))')
 ex('res = { won = true, out = "win", fell = { [2] = true }, left = { [3] = true } }; xp, rose, spent = AR.Settle(a, cs, bossW, res, 0.5)')
-check('7j a win settled: the standing gain xp and a win, the fallen is spent and not dead, the one that left gets nothing; the fight cost each of the others one pip',
-      ev('xp') == 22 and ev('x1.xp') == 22 and ev('x1.w') == 1 and ev('AR.Pips(x4)') == 0 and ev('x4.dead') is None and ev('x4.by') is None and ev('x3.xp') == 0 and ev('x3.w') is None and ev('AR.Pips(x1)') == 2 and ev('AR.Pips(x3)') == 2
-      and ev('a.fights') == 1 and ev('a.won') == 1 and ev('a.fallen') == 1 and ev('a.beaten[11]') == 1 and ev('rose[1]') == 0 and ev('rose[2]') is None and ev('spent[2]') is True and ev('spent[1]') is None and ev('spent[3]') is None)
-check('7k and the spent one is out of the party', ev('#a.party') == 2 and ev('a.party[1]') == ev('x1.u') and ev('a.party[2]') == ev('x3.u'))
+check('7j a win settled: every card that stayed gains xp and a win, the one that FELL too, which pays two pips and is not spent; the one that left gets nothing; the fight cost each of the others one pip',
+      ev('xp') == 22 and ev('x1.xp') == 22 and ev('x1.w') == 1 and ev('AR.FALL') == 2 and ev('AR.Pips(x4)') == 1 and ev('x4.xp') == 22 and ev('x4.w') == 1 and ev('x4.dead') is None and ev('x4.by') is None and ev('x3.xp') == 0 and ev('x3.w') is None and ev('AR.Pips(x1)') == 2 and ev('AR.Pips(x3)') == 2
+      and ev('a.fights') == 1 and ev('a.won') == 1 and ev('a.fallen') == 1 and ev('a.beaten[11]') == 1 and ev('rose[1]') == 0 and ev('rose[2]') == 0 and ev('rose[3]') is None and ev('spent[2]') is None and ev('spent[1]') is None and ev('spent[3]') is None, (ev('AR.Pips(x4)'), ev('x4.xp')))
+check('7k and it keeps its seat', ev('#a.party') == 3 and ev('a.party[1]') == ev('x1.u') and ev('a.party[2]') == ev('x4.u') and ev('a.party[3]') == ev('x3.u'))
 ex('cs, fs = AR.Party(a, k); res = { won = false, out = "loss", fell = { [1] = true }, left = {} }; xp2 = AR.Settle(a, cs, bossW, res, 0.2)')
-check('7l a loss: no xp for anyone, the fallen spent, the boss not beaten again', ev('xp2') == 0 and ev('AR.Pips(x1)') == 0 and ev('x3.xp') == 0 and ev('AR.Pips(x3)') == 1 and ev('a.fights') == 2 and ev('a.won') == 1 and ev('a.beaten[11]') == 1 and ev('a.fallen') == 2 and ev('#a.party') == 1)
+check('7l a loss: no xp for anyone, the fallen spent (all its pips), the boss not beaten again; who has no pip left leaves, and is in no row', ev('xp2') == 0 and ev('AR.Pips(x1)') == 0 and ev('AR.Pips(x4)') == 0 and ev('nth(1, next(a.back))') == ev('x3.u') and ev('x3.xp') == 0 and ev('AR.Pips(x3)') == 1 and ev('a.fights') == 2 and ev('a.won') == 1 and ev('a.beaten[11]') == 1 and ev('a.fallen') == 2 and ev('#a.party') == 1)
 ex('x3.xp = 25; cs, fs = AR.Party(a, k); res = { won = true, out = "win", fell = {}, left = {} }; xp3, rose3 = AR.Settle(a, cs, bossW, res, 0)')
 check('7m xp that fills the level raises it; a card whose last pip the fight took leaves its seat though it stood', ev('xp3') == 40 and ev('x3.lv') == 2 and ev('x3.xp') == 35 and ev('rose3[1]') == 1 and ev('a.beaten[11]') == 2 and ev('AR.Pips(x3)') == 0 and ev('#a.party') == 0)
-check('7n the deck as listed: in the order found, a spent card in its place', all(ev('AR.DeckList(a)[%d] == x%d' % (i, i)) for i in (1, 2, 3, 4, 5)) and ev('#AR.DeckList(a)') == 5)
+check('7n the deck as listed: in the order found, a spent card in its place', all(ev('AR.DeckList(a)[%d] == x%d' % (i, i)) for i in (1, 2, 3, 4, 5, 6)) and ev('#AR.DeckList(a)') == 6)
 ex('lad = AR.Ladder(); a.boss = nil; a.beaten = {}; r1 = AR.RungOf(a, lad); a.beaten[lad[1].id] = 1; a.beaten[lad[2].id] = 1; r3 = AR.RungOf(a, lad); a.boss = lad[7].id; r7 = AR.RungOf(a, lad); a.boss = 424242; rback = AR.RungOf(a, lad); for _, f in ipairs(lad) do a.beaten[f.id] = 1 end; rall = AR.RungOf(a, lad)')
 check('7o the boss on the table: the one chosen, else the first not beaten, else the first', ev('r1') == 1 and ev('r3') == 3 and ev('r7') == 7 and ev('rback') == 3 and ev('rall') == 1 and ev('AR.RungOf(a, {})') is None)
 
@@ -567,17 +582,18 @@ check('9c a card\'s rules as lines', 'when anyone is under half' in ev('AR.RuleL
 check('9d a boss\'s own word for its stun; a line it says, never an emote', ev('AR.Tricks(AR.Fighter(13, k))[1][2]') == 'Fear' and ev('AR.Quote(13)') == 'You no take candle!' and ev('AR.Quote(10)') is None and ev('AR.Quote(12)') is None and ev('AR.Quote(nil)') is None)
 check('9e every ability and every when has its words', all(ev('AR.ABIL.%s.word ~= nil and AR.ABIL.%s.long ~= nil and AR.ABIL.%s.short ~= nil' % (d, d, d)) for d in ('strike', 'mend', 'guard', 'stun', 'bolt', 'venom', 'plague', 'hex', 'bane', 'withdraw')) and ev('#AR.WHENS') == 9 and all(ev('AR.WHEN[AR.WHENS[%d]][1] ~= nil and AR.WHEN[AR.WHENS[%d]][2] ~= nil' % (i, i)) for i in range(1, 10)))
 
-# 10. The window.
+# 10. The window. (A journey written for a party of three, kept as it was: three first cards, and a
+# boss three level 1 cards can beat. A full party of five on its two rows is section 20.)
 rt = fresh()
 ev, ex = rt.eval, rt.execute
 ex('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank()')
 if ev('MinimalUIDB.arenafail'): print('the window: ' + str(ev('MinimalUIDB.arenafail')))
-check('10a opened: the starter cards are given, said, seated and on the table; the boss in the fourth place', ev('win.shown') and ev('S.state') == 'ready' and ev('#a.deck') == 3 and ev('#S.party') == 3
-      and all(ev('C[%d].shown' % i) and ev('C[%d].f ~= nil' % i) for i in (1, 2, 3, 4)) and ev('C[4].f.boss') and ev('C[4].badge.text') == 'BOSS' and ev('C[1].badge.text') == 'Lv 1' and any('first 3 cards' in p for p in [ev('PRINTS[%d]' % i) for i in range(1, ev('#PRINTS') + 1)]))
-ex('AR:Refresh(); lv1, lv4 = C[1].level.text or "", C[4].level.text or ""; own = AR.Bank().deck[1]; keepLv = own.lv; own.lv = 3; AR:Refresh(); b3 = C[1].badge.text; l3 = C[1].level.text or ""; own.lv = keepLv; AR:Refresh()')
+check('10a opened: the starter cards are given, said, seated and on the table; the boss in the place after the party\'s five', ev('win.shown') and ev('S.state') == 'ready' and ev('#a.deck') == 3 and ev('#S.party') == 3
+      and all(ev('C[%d].shown' % i) and ev('C[%d].f ~= nil' % i) for i in (1, 2, 3, 6)) and ev('C[6].f.boss') and ev('C[6].badge.text') == 'BOSS' and ev('C[1].badge.text') == 'Lv 1' and any('first 3 cards' in p for p in [ev('PRINTS[%d]' % i) for i in range(1, ev('#PRINTS') + 1)]))
+ex('AR:Refresh(); lv1, lv4 = C[1].level.text or "", C[6].level.text or ""; own = AR.Bank().deck[1]; keepLv = own.lv; own.lv = 3; AR:Refresh(); b3 = C[1].badge.text; l3 = C[1].level.text or ""; own.lv = keepLv; AR:Refresh()')
 check('5a2 a card of yours has one level on its face, its own (the level its creature has in the world is not said: its numbers do not go by it); the boss says the level it has in the world',
       'Lv' not in ev('lv1') and ev('lv4').startswith('Lv ') and ev('b3') == 'Lv 3' and 'Lv' not in ev('l3'), (ev('lv1'), ev('lv4'), ev('b3'), ev('l3')))
-check('10b the first boss is the bottom of the ladder; its place is said', ev('S.rung') == 1 and ev('C[4].under.text') == 'Boss 1 of 13' and ev('C[4].f.id == AR.ladder[1].id') and ev('C[4].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
+check('10b the first boss is the bottom of the ladder; its place is said', ev('S.rung') == 1 and ev('C[6].under.text') == 'Boss 1 of 13' and ev('C[6].f.id == AR.ladder[1].id') and ev('C[6].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
 check('10c with a party up the line under the sides says nothing: not the trial fights, not what a win is worth; under each card its level and xp, no risk', ev('win.line.text') == '' and not ev('saidAnywhere("is worth")') and not ev('saidAnywhere("xp for a win")') and all(ev('C[%d].under.text' % i) == 'Level 1 \u00b7 0/%d' % ev('AR.Need(1)') for i in (1, 2, 3)) and ev('S.cast.win') == ev('AR.Forecast(S.party, S.boss, nth(2, AR.Signature(S.party, S.boss))).win'), (ev('win.line.text'), ev('C[1].under.text')))
 check('10d the deck as a list: three rows, each with its grip in the accent and ringed, the level and the numbers apart', all(ev('TL[%d].shown' % i) and ev('gripOn(TL[%d])' % i) is True and ev('TL[%d].edge.c[4]' % i) > 0.5 for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == ev('AR.Layout.listRows') and ev('AR.Layout.listRows') == 31 and ev('TL[1].grip.dots[1].file').endswith('circle.tga') and ev('win.deckThumb.shown') is False)
 check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('RW[1].when.shown') and ev('win.weaker.shown') and ev('win.stronger.shown') and 'Click a card' in ev('win.rulesHint.text'))
@@ -591,12 +607,12 @@ check('10e Fight is offered; no rules shown until a card is picked', ev('win.go.
 ex('function K(f) return f.scale or 1 end function X(f) return f.point[4] * K(f) end function Y(f) return -f.point[5] * K(f) end function WD(f) return f.w * K(f) end function HT(f) return f.h * K(f) end')
 ex('function near(a, b) return math.abs(a - b) < 0.001 end')
 ex('PS, BS, LY = win.partySide, win.bossSide, AR.Layout')
-check('L1 each side is a frame of its own, headed', ev('PS ~= nil and BS ~= nil and PS ~= BS') and ev('PS.label.text') == 'YOUR PARTY' and ev('BS.label.text') == 'THE BOSS' and ev('PS.shown') and ev('BS.shown'))
+check('L1 each side is a frame of its own, headed; the party\'s by its two rows, the back one on the left', ev('PS ~= nil and BS ~= nil and PS ~= BS') and ev('PS.label.text') == 'BACK ROW' and ev('PS.front.text') == 'FRONT ROW' and ev('PS.front.point[4] > PS.label.point[4] + 100') and ev('BS.label.text') == 'THE BOSS' and ev('PS.shown') and ev('BS.shown'))
 check('L2 the party is on the left and the boss on the right, with open room between', ev('X(PS) + PS.w + 60 <= X(BS)') and ev('X(PS) < X(BS)'), (ev('X(PS)'), ev('PS.w'), ev('X(BS)')))
 check('L3 a party card is three tenths smaller than a card as made, the boss three tenths larger',
-      all(ev('near(WD(C[%d]), 186 * 0.7) and near(HT(C[%d]), 286 * 0.7)' % (i, i)) for i in (1, 2, 3)) and ev('near(WD(C[4]), 186 * 1.3) and near(HT(C[4]), 286 * 1.3)') and ev('C[1].w == 186 and C[4].w == 186 and C[1].h == 286'),
-      (ev('WD(C[1])'), ev('WD(C[4])')))
-check('L4 the party is one column: the same place from the left, each card under the one before, clear of it',
+      all(ev('near(WD(C[%d]), 186 * 0.7) and near(HT(C[%d]), 286 * 0.7)' % (i, i)) for i in (1, 2, 3)) and ev('near(WD(C[6]), 186 * 1.3) and near(HT(C[6]), 286 * 1.3)') and ev('C[1].w == 186 and C[6].w == 186 and C[1].h == 286'),
+      (ev('WD(C[1])'), ev('WD(C[6])')))
+check('L4 three cards with no reach are one column, the front row\'s: the same place from the left, each card under the one before, clear of it',
       ev('near(X(C[1]), X(C[2])) and near(X(C[2]), X(C[3]))') and ev('Y(C[2]) >= Y(C[1]) + HT(C[1]) + 8') and ev('Y(C[3]) >= Y(C[2]) + HT(C[2]) + 8') and ev('near(Y(C[2]) - Y(C[1]), Y(C[3]) - Y(C[2]))'),
       [(ev('X(C[%d])' % i), ev('Y(C[%d])' % i)) for i in (1, 2, 3)])
 check('L5 the column stands inside the party side: under its heading, over its foot, clear of its edges',
@@ -605,30 +621,30 @@ check('L6 each party card has its line under it, as wide as the side allows, on 
       all(ev('C[%d].under.point[2] == C[%d]' % (i, i)) and ev('C[%d].under.point[1]' % i) == 'TOP' and ev('C[%d].under.point[3]' % i) == 'BOTTOM' and ev('C[%d].under.point[5] <= -3' % i)
           and ev('C[%d].under.w + 4 <= PS.w and C[%d].under.w >= WD(C[%d])' % (i, i, i)) and ev('C[%d].info == nil and C[%d].under.scale == nil' % (i, i)) and ev('#C[%d].under.text > 0' % i) for i in (1, 2, 3))
       and all(ev('Y(C[%d]) + HT(C[%d]) - C[%d].under.point[5] + 12 <= Y(C[%d]) - 8 * LY.pk' % (i, i, i, i + 1)) for i in (1, 2)) and ev('Y(C[3]) + HT(C[3]) - C[3].under.point[5] + 12 <= Y(PS) + PS.h - 4')
-      and ev('near(PS.w, WD(C[1]) + 24)') and ev('near(X(C[1]) - X(PS), X(PS) + PS.w - X(C[1]) - WD(C[1]))'), (ev('PS.w'), ev('WD(C[1])'), ev('C[1].under.w')))
+      and ev('near(PS.w, 2 * WD(C[1]) + LY.colGap + 24)') and ev('near(X(PS) + PS.w - X(C[1]) - WD(C[1]), 12)') and ev('near(X(C[1]) - X(PS), 12 + WD(C[1]) + LY.colGap)') and ev('C[1].under.w <= WD(C[1]) + LY.colGap'), (ev('PS.w'), ev('WD(C[1])'), ev('C[1].under.w')))
 check('L6b words that stand on a side are a frame\'s that lies over the sides and under the cards: a text of the window itself is drawn under a side\'s ground (seen in game: none of these lines showed)',
       ev('win.words ~= nil and win.words.kind') == 'Frame' and ev('win.words.flevel > PS.flevel and win.words.flevel > BS.flevel and win.words.flevel > win.deckSide.flevel') and ev('win.words.flevel < C[1].flevel')
-      and all(ev('C[%d].under.parent == win.words' % i) for i in (1, 2, 3, 4)) and ev('win.empty.parent == win.words') and ev('PS.label.parent == PS and BS.label.parent == BS'))
-check('L7 the boss has its line under it and no rules beside it', ev('C[4].info == nil') and ev('C[4].under.point[1]') == 'TOP' and ev('C[4].under.point[3]') == 'BOTTOM' and ev('C[4].under.point[2] == C[4]')
-      and ev('Y(C[4]) + HT(C[4]) - C[4].under.point[5] + 12 <= Y(win.weaker)') and 'Boss ' in ev('C[4].under.text'), ev('C[4].under.text'))
+      and all(ev('C[%d].under.parent == win.words' % i) for i in (1, 2, 3, 4, 5, 6)) and ev('win.empty.parent == win.words') and ev('PS.label.parent == PS and BS.label.parent == BS'))
+check('L7 the boss has its line under it and no rules beside it', ev('C[6].info == nil') and ev('C[6].under.point[1]') == 'TOP' and ev('C[6].under.point[3]') == 'BOTTOM' and ev('C[6].under.point[2] == C[6]')
+      and ev('Y(C[6]) + HT(C[6]) - C[6].under.point[5] + 12 <= Y(win.weaker)') and 'Boss ' in ev('C[6].under.text'), ev('C[6].under.text'))
 check('L8 the boss stands inside the boss side, with Weaker and Stronger under it, side by side, inside the side too',
-      ev('X(C[4]) >= X(BS) + 8 and X(C[4]) + WD(C[4]) + 8 <= X(BS) + BS.w') and ev('Y(C[4]) >= Y(BS) + 24') and ev('Y(win.weaker) >= Y(C[4]) + HT(C[4]) + 20') and ev('Y(win.weaker) + 22 + 8 <= Y(BS) + BS.h')
+      ev('X(C[6]) >= X(BS) + 8 and X(C[6]) + WD(C[6]) + 8 <= X(BS) + BS.w') and ev('Y(C[6]) >= Y(BS) + 24') and ev('Y(win.weaker) >= Y(C[6]) + HT(C[6]) + 20') and ev('Y(win.weaker) + 22 + 8 <= Y(BS) + BS.h')
       and ev('Y(win.weaker) == Y(win.stronger)') and ev('win.weaker.point[1]') == 'TOPLEFT' and ev('win.stronger.point[1]') == 'TOPRIGHT' and ev('X(win.weaker) >= X(BS) + 8') and ev('X(win.stronger) + 8 <= X(BS) + BS.w')
       and ev('X(win.weaker) + win.weaker.opts.minW + 4 <= X(win.stronger) - win.stronger.opts.minW') and ev('win.weaker.parent == win and win.stronger.parent == win'),
       (ev('Y(win.weaker)'), ev('Y(BS) + BS.h'), ev('X(win.weaker)'), ev('X(win.stronger)')))
 check('L9 VS stands in the middle of the room between the sides, level with the middle of the boss',
-      ev('win.vs.text') == 'VS' and ev('win.vs.shown') and ev('win.vs.point[1]') == 'CENTER' and ev('near(X(win.vs), (X(PS) + PS.w + X(BS)) / 2)') and ev('near(Y(win.vs), Y(C[4]) + HT(C[4]) / 2)'), (ev('X(win.vs)'), ev('Y(win.vs)')))
+      ev('win.vs.text') == 'VS' and ev('win.vs.shown') and ev('win.vs.point[1]') == 'CENTER' and ev('near(X(win.vs), (X(PS) + PS.w + X(BS)) / 2)') and ev('near(Y(win.vs), Y(C[6]) + HT(C[6]) / 2)'), (ev('X(win.vs)'), ev('Y(win.vs)')))
 check('L10 nothing of the trial fights is shown: no chance beside the boss, and no text of the window says "trial", "in 100" or "of 100"',
       ev('win.odds == nil and win.oddsNote == nil') and ev('#S.party') == 3 and ev('S.cast ~= nil') and not ev('saidAnywhere("[Tt]rial")') and not ev('saidAnywhere("in 100")') and not ev('saidAnywhere("of 100")'), (ev('saidAnywhere("[Tt]rial")'), ev('saidAnywhere("in 100")'), ev('saidAnywhere("of 100")')))
 ex('DS = win.deckSide')
-check('L11 the window holds it all, with the same margin left and right: three sides and the gaps between them, room for VS left of the boss and none right of it', ev('win.w') == ev('LY.w') and ev('win.h') == ev('LY.h') and ev('win.w <= 1000 and win.h <= 900') and ev('X(DS) >= 12')
+check('L11 the window holds it all, with the same margin left and right: three sides and the gaps between them, room for VS left of the boss and none right of it', ev('win.w') == ev('LY.w') and ev('win.h') == ev('LY.h') and ev('win.w <= 1140 and win.h <= 900') and ev('X(DS) >= 12')
       and ev('math.abs((win.w - (LY.rightX + LY.rightW)) - X(DS)) < 1') and ev('X(BS) + BS.w <= LY.rightX + LY.rightW') and ev('X(BS) >= LY.rightX')
       and ev('near(win.w, math.floor(X(DS) + DS.w + 16 + PS.w + 16 + LY.rightW + X(DS) + 0.5))') and ev('near(X(PS), X(DS) + DS.w + 16)') and ev('near(LY.rightX, X(PS) + PS.w + 16)')
-      and ev('near(X(BS) - LY.rightX, LY.room)') and ev('near(LY.rightX + LY.rightW, X(BS) + BS.w)') and ev('near(win.w - (X(BS) + BS.w), X(DS))') and ev('LY.room >= 120'), (ev('win.w'), ev('win.h')))
-check('L12 a side lies under its cards: side, empty seat, card', ev('PS.flevel < AR.Seats[1].flevel') and ev('AR.Seats[1].flevel < C[1].flevel') and ev('BS.flevel < C[4].flevel') and ev('PS.flevel > win:GetFrameLevel()'))
+      and ev('near(X(BS) - LY.rightX, LY.room)') and ev('near(LY.rightX + LY.rightW, X(BS) + BS.w)') and ev('math.abs(win.w - (X(BS) + BS.w) - X(DS)) < 1') and ev('LY.room >= 120'), (ev('win.w'), ev('win.h')))
+check('L12 a side lies under its cards: side, empty seat, card', ev('PS.flevel < AR.Seats[1].flevel') and ev('AR.Seats[1].flevel < C[1].flevel') and ev('BS.flevel < C[6].flevel') and ev('PS.flevel > win:GetFrameLevel()'))
 check('L13 an empty seat stands where its card does and is as large as the card is on the window',
       all(ev('near(X(AR.Seats[%d]), X(C[%d])) and near(Y(AR.Seats[%d]), Y(C[%d])) and near(WD(AR.Seats[%d]), WD(C[%d])) and near(HT(AR.Seats[%d]), HT(C[%d]))' % (i, i, i, i, i, i, i, i)) for i in (1, 2, 3)))
-check('L14 how many are seated is said in the party heading', ev('PS.note.text') == '3 of 3', ev('PS.note.text'))
+check('L14 how many are seated is said in the party heading', ev('PS.note.text') == '3 of 5', ev('PS.note.text'))
 ex('DK = win.deck; function RX(t) return X(DK) + t.point[4] end function RY(t) return Y(DK) - t.point[5] end')
 ex('xs, ys = {}, {}; nx, ny, tin = 0, 0, true; for i = 1, #TL do local x, y = RX(TL[i]), RY(TL[i]); if not xs[x] then xs[x] = true; nx = nx + 1 end; if not ys[y] then ys[y] = true; ny = ny + 1 end; '
    'if TL[i].parent ~= DK or x < X(DS) + 8 or x + TL[i].w + 8 > X(DS) + DS.w - 8 or y < Y(DS) + 24 or y + TL[i].h + 8 > Y(DS) + DS.h then tin = false end end')
@@ -654,7 +670,7 @@ check('L18 a card picked for its rules rises, and stays clear of the card over i
 ex('y0 = Y(C[1]); AR:Pick(1); y1 = Y(C[1]); AR:Pick(1)')
 check('L19 ... the first one clear of the heading', ev('y1 < y0') and ev('y1 >= Y(PS) + 18'), (ev('y0'), ev('y1')))
 check('L20 where a card stands and how large is one rule for the window and the fight',
-      all(ev('near(nth(1, LY.CardAt(%d)), X(C[%d])) and near(nth(2, LY.CardAt(%d)), Y(C[%d])) and nth(3, LY.CardAt(%d)) == K(C[%d])' % (i, i, i, i, i, i)) for i in (1, 2, 3, 4)) and ev('nth(1, LY.CardAt(5)) == nth(1, LY.CardAt(4))'))
+      all(ev('near(nth(1, LY.CardAt(%d)), X(C[%d])) and near(nth(2, LY.CardAt(%d)), Y(C[%d])) and nth(3, LY.CardAt(%d)) == K(C[%d])' % (i, i, i, i, i, i)) for i in (1, 2, 3, 6)) and ev('nth(1, LY.CardAt(7)) == nth(1, LY.CardAt(6))'))
 check('L21 a window too high or too wide for the screen is made smaller to fit, never under half; where both measures are read and there is room it grows, to AR.LARGER at most and no further than the screen holds; where one can\'t be read it never grows',
       ev('AR.Fit(1181, 853)') == 1 and ev('near(AR.Fit(768, 853), 744 / 853)') and ev('AR.Fit(300, 853)') == 0.5 and ev('AR.Fit(nil, 853)') == 1 and ev('AR.Fit(0, 853)') == 1 and ev('AR.Fit("x", 853)') == 1 and ev('win.scale') == 1
       and ev('near(AR.Fit(768, 853, 1365, 1306), 744 / 853)') and ev('near(AR.Fit(768, 853, 1024, 1306), 1000 / 1306)') and ev('AR.LARGER') == 1.2 and ev('AR.GROW') is None and ev('AR.Fit(2000, 853, 2000, 1306)') == 1.2 and ev('AR.Fit(4000, 853, 4000, 1306)') == 1.2 and ev('near(AR.Fit(1000, 853, 4000, 1306), 976 / 853)') and ev('near(AR.Fit(4000, 853, 1500, 1306), 1476 / 1306)') and ev('AR.Fit(877, 853, 4000, 1306)') == 1 and ev('AR.Fit(4000, 853)') == 1 and ev('AR.Fit(nil, 853, 4000, 1306)') == 1 and ev('AR.Fit(2000, 853, nil, 1306)') == 1 and ev('AR.Fit(2000, 853, 0, 1306)') == 1
@@ -671,20 +687,22 @@ check('10g a click on a seated tile takes it out: two cards, an empty seat', ev(
 ex('TL[2].scripts.OnClick(TL[2], "RightButton")')
 check('10h and a click on it again seats it, last', ev('#S.party') == 3 and ev('S.cards[3] == TL[2].card') and ev('C[3].shown'))
 ex('extra = AR.Add(a, { id = 13 }); AR:Refresh(); TL[4].scripts.OnClick(TL[4], "RightButton")')
-check('10i a full party takes no fourth, and says so', ev('#a.party') == 3 and ev('TL[4].shown') and ev('TL[4].card == extra') and 'full' in ev('win.line.text') and ev('gripOn(TL[4])') is False)
+check('10i a fourth goes in (the party holds five) and its row is said: the back one, the front being full; taken out again for what follows', ev('#a.party') == 4 and ev('TL[4].shown') and ev('TL[4].card == extra') and 'Thug stands in the back row' in ev('win.line.text') and ev('near(X(C[4]), X(C[1]) - WD(C[1]) - LY.colGap) and near(Y(C[4]), Y(C[1]))') and ev('gripOn(TL[4])') is True and ev('PS.note.text') == '4 of 5' and ev('C[4].shown') and ev('C[4].f.name') == 'Thug', ev('win.line.text'))
+ex('TL[4].scripts.OnClick(TL[4], "RightButton")')
+check('10i2 out again: three', ev('#a.party') == 3 and not ev('C[4].shown') and ev('gripOn(TL[4])') is False)
 # rules
 ex('C[1].scripts.OnClick(C[1])')
 check('10j a click on a card of the party shows its rules: as many rows as its tier has', ev('S.sel') == 1 and ev('RW[1].when.shown') and ev('RW[2].act.shown') and not ev('RW[3].when.shown') and not ev('RW[4].act.shown') and ev('#RW') == 4 and ev('RW[1].when.opts.get()') == 'always' and ev('RW[1].act.opts.get()') == 'none' and ev('C[1].name.text') in ev('win.rulesLabel.text'))
 check('10k the choices: every when; and what this card can do, with Strike, Withdraw and Nothing', ev('#RW[1].when.opts.options()') == 9 and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'strike', 'withdraw'])
 ex('sig0 = S.sig; RW[1].when.opts.set("me25"); RW[1].act.opts.set("withdraw")')
 check('10l a rule set is the card\'s own, is on the card, and the forecast is worked out anew', ev('S.cards[1].r[1].w') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig ~= sig0') and ev('S.sel') == 1 and ev('RW[1].act.opts.get()') == 'withdraw')
-ex('C[4].scripts.OnClick(C[4]); s4 = S.sel; C[1].scripts.OnClick(C[1])')
+ex('C[6].scripts.OnClick(C[6]); s4 = S.sel; C[1].scripts.OnClick(C[1])')
 check('10m the boss has no rules to set; a second click puts the rules away', ev('s4') == 1 and ev('S.sel') is None and not ev('RW[1].when.shown'))
 # the ladder
-ex('win.stronger.onClick(); r2 = S.rung; b2 = C[4].f.id; win.weaker.onClick(); win.weaker.onClick(); r1 = S.rung; AR:Rung(500); rtop = S.rung; AR:Rung(-3); rm = S.rung')
-check('10n Stronger and Weaker step along the ladder and stop at its ends', ev('r2') == 2 and ev('b2 == AR.ladder[2].id') and ev('r1') == 1 and ev('rtop') == 13 and ev('rm') == 10 and ev('a.boss == AR.ladder[10].id') and ev('C[4].under.text') == 'Boss 10 of 13')
+ex('win.stronger.onClick(); r2 = S.rung; b2 = C[6].f.id; win.weaker.onClick(); win.weaker.onClick(); r1 = S.rung; AR:Rung(500); rtop = S.rung; AR:Rung(-3); rm = S.rung')
+check('10n Stronger and Weaker step along the ladder and stop at its ends', ev('r2') == 2 and ev('b2 == AR.ladder[2].id') and ev('r1') == 1 and ev('rtop') == 13 and ev('rm') == 10 and ev('a.boss == AR.ladder[10].id') and ev('C[6].under.text') == 'Boss 10 of 13')
 ex('AR:Rung(-9); oldLad = AR.ladder; CHANGE(10); AR:Refresh()')
-check('10o something learned: the ladder is made anew, the boss stays the one chosen', ev('S.rung') == 1 and ev('AR.ladder ~= nil') and ev('AR.ladder ~= oldLad') and ev('C[4].f.id == a.boss'))
+check('10o something learned: the ladder is made anew, the boss stays the one chosen', ev('S.rung') == 1 and ev('AR.ladder ~= nil') and ev('AR.ladder ~= oldLad') and ev('C[6].f.id == a.boss'))
 # a fight
 ex('S.cards[1].r = nil; AR:Refresh(); fights = a.fights; win.go.onClick()')
 check('10p Fight: worked out and settled at once, then shown', ev('S.state') == 'fight' and ev('a.fights == fights + 1') and ev('S.result ~= nil') and ev('win.go.label') == 'Skip' and not ev('win.weaker.shown') and ev('S.step') == ev('AR.StepTime(#S.result.events)'))
@@ -692,20 +710,20 @@ ex('TL[1].scripts.OnClick(TL[1], "RightButton"); TL[4].scripts.OnClick(TL[4], "R
 check('10q nothing can be changed while it is shown', ev('#a.party') == ev('#S.party') - (ev('(S.result.fell[1] and 1 or 0) + (S.result.fell[2] and 1 or 0) + (S.result.fell[3] and 1 or 0)')) and ev('S.sel') is None and ev('S.rung') == 1)
 ex('steps = 0; while S.state == "fight" and steps < 3000 do AR.Tick(nil, 0.42); steps = steps + 1 end')
 check('10r shown step by step to the end', ev('S.state') == 'over' and ev('steps') == ev('#S.result.events + 1') and ev('win.go.label') == 'Continue')
-check('10s the weakest boss falls to three starter cards: said, with the xp', ev('S.result.won') and 'is beaten' in ev('win.line.text') and str(ev('S.xp')) + ' xp' in ev('win.line.text') and ev('C[4].under.text') == 'BEATEN' and ev('C[4].alpha') < 1 and ev('C[4].model.anim') == 1)
+check('10s the weakest boss falls to three starter cards: said, with the xp', ev('S.result.won') and 'is beaten' in ev('win.line.text') and str(ev('S.xp')) + ' xp' in ev('win.line.text') and ev('C[6].under.text') == 'BEATEN' and ev('C[6].alpha') < 1 and ev('C[6].model.anim') == 1)
 check('10t each card left standing shows what it earned, and has it', all(ev('C[%d].under.text' % i) in ('+' + str(ev('S.xp')) + ' xp', 'LEVEL UP') and ev('S.cards[%d].xp' % i) == ev('S.xp') for i in (1, 2, 3) if not ev('S.result.fell[%d]' % i)) and ev('a.won') == 1 and ev('a.beaten[AR.ladder[1].id]') == 1)
 ex('okHp = true; for i = 1, 3 do local last = S.party[i].hp; for _, e in ipairs(S.result.events) do if e.t == i and e.hp then last = e.hp end end if not S.result.fell[i] and math.abs(C[i].hpFill.w - C[i].hpW * last / S.party[i].hp) > 0.01 then okHp = false end end')
 check('10t2 health on the cards is as the fight left it', ev('okHp'))
 ex('win.go.onClick()')
-check('10u Continue: back to the deck, the table as before, the boss marked beaten', ev('S.state') == 'ready' and ev('C[4].alpha') == 1 and 'beaten 1' in ev('C[4].under.text') and ev('win.go.label') == 'Fight!' and ev('C[1].under.text').startswith('Level 1'))
+check('10u Continue: back to the deck, the table as before, the boss marked beaten', ev('S.state') == 'ready' and ev('C[6].alpha') == 1 and 'beaten 1' in ev('C[6].under.text') and ev('win.go.label') == 'Fight!' and ev('C[1].under.text').startswith('Level 1'))
 # a fight lost: the fallen leave the deck's living
 ex('AR:Rung(500); odds = S.cast.win; win.go.onClick(); win.go.onClick()')
 check('10v against the top of the ladder the forecast is hopeless, and Skip shows the whole fight at once', ev('odds') == 0 and ev('S.state') == 'over' and ev('S.result.out') == 'loss' and all(ev('C[%d].under.text' % i) == 'FALLEN' and ev('C[%d].alpha' % i) < 1 for i in (1, 2, 3)) and 'Fallen and spent' in ev('win.line.text') and 'for good' not in ev('win.line.text'))
 check('10w the fallen are spent: unseated, counted, dim and marked in their own places, and the deck says how stamina comes back', ev('#a.party') == 0 and ev('a.fallen') == 3 and all(ev('AR.Pips(S.cards[%d])' % i) == 0 and ev('S.cards[%d].dead' % i) is None for i in (1, 2, 3)) and ev('#a.deck') == 4 and ev('TL[4].card == extra') and ev('gripOn(TL[2])') is False and ev('TL[2].alpha') < 1 and not any(ev('TL[2].pips[%d].on' % n) for n in (1, 2, 3)) and ev('TL[4].alpha') == 1 and ev('gripOn(TL[4])') is False and 'rest to recover' in ev('win.deckLabel.text'), ev('win.deckLabel.text'))
 ex('win.go.onClick(); TL[2].scripts.OnClick(TL[2], "RightButton")')
-check('10x and can\'t be seated until it has rested, which is said; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'is spent' in ev('win.line.text') and 'rest' in ev('win.line.text') and ev('C[4].shown'), ev('win.line.text'))
+check('10x and can\'t be seated until it has rested, which is said; with nobody seated there is nothing to fight with', ev('#a.party') == 0 and not ev('C[1].shown') and not ev('win.go.enabled') and 'is spent' in ev('win.line.text') and 'rest' in ev('win.line.text') and ev('C[6].shown'), ev('win.line.text'))
 ex('S.pin = nil; AR:Refresh()')
-check('L22 nobody seated: the heading says so, the empty seats stand in the party side with nothing written beside them, VS stays, nothing is foretold', ev('win.partySide.note.text') == '0 of 3' and all(ev('AR.Seats[%d].shown' % i) and ev('C[%d].under.text' % i) == '' for i in (1, 2, 3)) and ev('win.vs.shown') and ev('win.odds == nil') and not ev('saidAnywhere("in 100")'), ev('win.partySide.note.text'))
+check('L22 nobody seated: the heading says so, the empty seats stand in the party side with nothing written beside them, VS stays, nothing is foretold', ev('win.partySide.note.text') == '0 of 5' and ev('#AR.Seats') == 6 and all(ev('AR.Seats[%d].shown' % i) for i in (1, 2, 3, 4, 5, 6)) and all(ev('C[%d].under.text' % i) == '' for i in (1, 2, 3, 4, 5)) and ev('win.vs.shown') and ev('win.odds == nil') and not ev('saidAnywhere("in 100")'), ev('win.partySide.note.text'))
 ex('f0 = a.fights; win.go.onClick()')
 check('10y Fight with an empty party does nothing', ev('S.state') == 'ready' and ev('a.fights == f0'))
 # a player's card on the table; closing mid-fight
@@ -714,10 +732,10 @@ check('10z a player\'s card: the class\'s emblem for a picture, its rules on it'
 ex('C[1].scripts.OnClick(C[1])')
 check('10aa and its choices are what a priest can do', [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'mend', 'bolt', 'strike', 'withdraw'] and ev('RW[1].act.opts.get()') == 'mend' and ev('RW[1].when.opts.get()') == 'any50')
 ex('AR:Rung(-500); f1 = a.fights; win.go.onClick(); win:Hide()')
-check('10ab closed in a fight: it is over, settled once, and shown to its end on a table of two', ev('S.state') == 'over' and ev('a.fights == f1 + 1') and ev('#S.party') == 2 and ev('S.result.won') and ev('C[4].under.text') == 'BEATEN')
+check('10ab closed in a fight: it is over, settled once, and shown to its end on a table of two', ev('S.state') == 'over' and ev('a.fights == f1 + 1') and ev('#S.party') == 2 and ev('S.result.won') and ev('C[6].under.text') == 'BEATEN')
 ex('win:Show()')
 check('10ac opened again: the end of that fight still on the table until Continue', ev('S.state') == 'over' and ev('win.go.label') == 'Continue')
-ex('win.go.onClick(); CARDTIP = nil; GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); l1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[4].scripts.OnEnter(C[4]); l4 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; TL[3].scripts.OnEnter(TL[3]); l3 = table.concat(GameTooltip.lines or {}, "\\n")')
+ex('win.go.onClick(); CARDTIP = nil; GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); l1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); l4 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; TL[3].scripts.OnEnter(TL[3]); l3 = table.concat(GameTooltip.lines or {}, "\\n")')
 check('10ad tooltips: a card\'s tier, level, stamina and what it can do; a boss; a spent tile', 'Common' in ev('l1') and 'Card level' in ev('l1') and 'Vigor' in ev('l1') and 'Mend' in ev('l1') and 'Click for its rules and its page' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Vigor' not in ev('l4') and 'Spent' in ev('l3') and 'Click to seat' not in ev('l3') and 'Click to put it in the party' not in ev('l3'), ev('l3'))
 # paging
 ex('for i = 1, 40 do AR.Add(a, { id = 11 }) end; AR:Refresh()')
@@ -755,7 +773,7 @@ ex('before = #a.deck; local old = math.random; math.random = function() return 0
 check('10ah a card found with the window up is in the deck at once', ev('#a.deck') == ev('before') + 1 and str(ev('#a.deck')) in ev('win.deckLabel.text'))
 # a foil
 ex('AR:Rung(500); AR.Tick(nil, 0.1)')
-check('10ai the boss shimmers, a plain card does not', ev('C[4].foil') and not ev('C[2].foil'))
+check('10ai the boss shimmers, a plain card does not', ev('C[6].foil') and not ev('C[2].foil'))
 ex('ns.commands.arena()')
 check('10aj the command again closes it', not ev('win.shown'))
 
@@ -830,8 +848,8 @@ s4 = fresh()
 s4.execute('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; a = AR.Bank(); heard()')
 s4.execute('later() TL[1].scripts.OnClick(TL[1], "RightButton"); h1 = heard(); later() TL[1].scripts.OnClick(TL[1], "RightButton"); h2 = heard()')
 check('13p a card taken out of the party and seated again: each has its sound', s4.eval('h1') == '835' and s4.eval('h2') == '838', (s4.eval('h1'), s4.eval('h2')))
-s4.execute('extra = AR.Add(a, { id = 13 }); AR:Refresh(); later() TL[4].scripts.OnClick(TL[4], "RightButton"); h3 = heard()')
-check('13q a fourth card refused has the sound of no', s4.eval('#a.party') == 3 and s4.eval('h3') == '879', s4.eval('h3'))
+s4.execute('extra = AR.Add(a, { id = 13 }); e1 = AR.Add(a, { id = 11 }); e2 = AR.Add(a, { id = 12 }); AR.Seat(a, e1.u); AR.Seat(a, e2.u); AR:Refresh(); later() TL[4].scripts.OnClick(TL[4], "RightButton"); h3 = heard(); n3 = #a.party; AR.Unseat(a, e1.u); AR.Unseat(a, e2.u); table.remove(a.deck); table.remove(a.deck); AR:Refresh()')
+check('13q a sixth card refused has the sound of no', s4.eval('n3') == 5 and s4.eval('#a.party') == 3 and s4.eval('h3') == '879', s4.eval('h3'))
 s4.execute('later() AR:Pick(1); h4 = heard(); later() AR:Pick(1); heard(); later() AR:Rung(1); h5 = heard(); later() AR:Rung(-1); h6 = heard(); later() AR:Rung(-1); h7 = heard()')
 check('13r a card picked, another boss, and the ladder\'s end', s4.eval('h4') == '841' and s4.eval('h5') == '836' and s4.eval('h6') == '836' and s4.eval('h7') == '879', (s4.eval('h4'), s4.eval('h5'), s4.eval('h7')))
 s4.execute('later() AR:Fight(); h8 = heard()')
@@ -1169,8 +1187,8 @@ big = { hp = 800, atk = 30, keys = {} }
 function plainOne() return { hp = 300, atk = 21, keys = {}, rules = {} } end
 h1 = tally({ plainOne(), { hp = 300, atk = 21, keys = { mend = true }, rules = { { w = "always", d = "mend" } }, heal = 37 } }, big)
 h2 = tally({ plainOne(), { hp = 300, atk = 21, keys = { mend = true }, rules = { { w = "always", d = "mend" } } } }, big)
-s1 = tally({ { hp = 300, atk = 21, spell = 42, keys = { sorcery = true }, rules = { { w = "always", d = "bolt" } } } }, { hp = 3000, atk = 20, keys = {} })
-s2 = tally({ { hp = 300, atk = 21, keys = { sorcery = true }, rules = { { w = "always", d = "bolt" } } } }, { hp = 3000, atk = 20, keys = {} })
+s1 = tally({ { hp = 300, atk = 21, spell = 42, keys = { sorcery = true }, rules = { { w = "always", d = "bolt" } } } }, { hp = 3000, atk = 2, keys = {} })
+s2 = tally({ { hp = 300, atk = 21, keys = { sorcery = true }, rules = { { w = "always", d = "bolt" } } } }, { hp = 3000, atk = 2, keys = {} })
 d1 = tally({ { hp = 300, atk = 21, keys = {}, rules = {}, dodge = 5 } }, { hp = 600, atk = 21, keys = {} })
 d2 = tally({ { hp = 300, atk = 21, keys = {}, rules = {}, dodge = -5 } }, { hp = 600, atk = 21, keys = {} })""")
 check('16aa9 in a fight a Mend gives what the mender\'s Spirit comes to (a fighter with no stats: three tenths of the mended one\'s health, as before); a Bolt lands by Intellect, a plain blow by Strength (with no Intellect given: by its blows, as before); an agile card is missed more',
@@ -1236,11 +1254,11 @@ def lit(expr):
 
 
 check('16ak the table: a card shows its stamina as three pips on its picture, a tile as three of its own; the boss has none',
-      all(lit('C[%d]' % i) == [True, True, True] and ve('C[%d].pips[1].shown' % i) for i in (1, 2, 3)) and not ve('C[4].pips[1].shown') and lit('TL[1]') == [True, True, True] and ve('TL[1].pips[3].shown') and ve('#C[1].pips') == 3 and ve('#TL[1].pips') == 3)
+      all(lit('C[%d]' % i) == [True, True, True] and ve('C[%d].pips[1].shown' % i) for i in (1, 2, 3)) and not ve('C[6].pips[1].shown') and lit('TL[1]') == [True, True, True] and ve('TL[1].pips[3].shown') and ve('#C[1].pips') == 3 and ve('#TL[1].pips') == 3)
 vx('GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); tipC = table.concat(GameTooltip.lines or {}, "\\n")')
 check('16ak2 a rested card\'s tooltip: its tier, and its vigor as a number; nothing about rest', 'Common' in ve('tipC') and 'Vigor | 3 of 3' in ve('tipC') and 'Stamina | 3' not in ve('tipC') and 'rest at an inn' not in ve('tipC') and 'Spent' not in ve('tipC'), ve('tipC'))
-check('16al a card is rimmed in its tier and says it at its foot; a Common one does not shimmer, the boss does', 'Common' in ve('C[1].num.text') and ve('C[1].q') == 1 and not ve('C[1].foil') and ve('C[4].q') is None and ve('C[4].foil') and 'Common' not in ve('C[4].num.text'))
-check('16al2 the boss card has no number at its foot: its place on the ladder is on the line under it, once', ve('C[4].num.text') == '' and 'Boss ' in (ve('C[4].under.text') or '') and '#' not in (ve('C[4].under.text') or ''))
+check('16al a card is rimmed in its tier and says it at its foot; a Common one does not shimmer, the boss does', 'Common' in ve('C[1].num.text') and ve('C[1].q') == 1 and not ve('C[1].foil') and ve('C[6].q') is None and ve('C[6].foil') and 'Common' not in ve('C[6].num.text'))
+check('16al2 the boss card has no number at its foot: its place on the ladder is on the line under it, once', ve('C[6].num.text') == '' and 'Boss ' in (ve('C[6].under.text') or '') and '#' not in (ve('C[6].under.text') or ''))
 vx('AR:Fight(); AR:Go()')
 check('16am after a fight what it cost is on the cards at once', all(lit('C[%d]' % i) == ([False] * 3 if ve('S.result.fell[%d]' % i) else [True, True, False]) for i in (1, 2, 3)), [lit('C[%d]' % i) for i in (1, 2, 3)])
 vx('AR:Go()')
@@ -1255,7 +1273,7 @@ check('16ar the rules: four rows for an Epic card, two for a Common one, which i
 vx('pg = AR.PageOf(S.cards[1], AR.scale or 1); pl = {}; for i, l in ipairs(pg.stats) do pl[i] = l[2] .. " " .. l[3] .. " | " .. l[5] end; pgs = table.concat(pl, "\\n")')
 check('16ak3 ... and its two numbers; the five stats, what each comes to and what its abilities do are on its page, not here', 'Attack | 5' in ve('tipC') and 'Health | 30' in ve('tipC') and 'Strength' not in ve('tipC') and 'every blow lands harder' not in ve('tipC')
       and 'Click for its rules and its page' in ve('tipC') and 'Strength 10 | a blow of 5' in ve('pgs') and 'Agility 10 | blows miss it 8 in 100' in ve('pgs') and 'Stamina 10 | 30 health' in ve('pgs') and 'Intellect 5 | no spell yet' in ve('pgs') and 'Spirit 5 | no Mend yet' in ve('pgs'), ve('tipC'))
-vx('GameTooltip.lines = nil; C[4].scripts.OnEnter(C[4]); tipB = table.concat(GameTooltip.lines or {}, "\\n")')
+vx('GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); tipB = table.concat(GameTooltip.lines or {}, "\\n")')
 check('16ak4 the boss\'s tooltip keeps its two numbers and has no stats', 'Attack | ' in ve('tipB') and 'Health | ' in ve('tipB') and 'Strength' not in ve('tipB') and 'Spirit' not in ve('tipB'), ve('tipB'))
 vx('sl = AR.StatLines(AR.OfCard({ u = 80, id = 14, p = { int = 3 } }, 1), { u = 80, id = 14, p = { int = 3 } }); sv = AR.StatLines(AR.OfCard({ u = 81, id = 30 }, 1), { u = 81, id = 30 })')
 check('16ak5 a caster\'s Intellect comes to its Bolt, a mender\'s Spirit to its Mend; the points spent on a stat are on its line', ve('sl[4][1]') == 'int' and ve('sl[4][3]') == 13 and ve('sl[4][4]') == 3 and ve('sl[4][5]') == 'a Bolt of 11' and ve('sl[1][4]') == 0
@@ -1322,11 +1340,11 @@ check('16cd points owed are placed on the page itself: a plus on every stat\'s r
       ve('owed0') == '2 to place' and ve('adds0') == 5 and ve('lineA') == 'Mage: a point of Spirit. 1 more to place.' and ve('hA') == '23291' and ve('mA') is None and ve('owed1') == '1 to place' and ve('r5') == '+1' and ve('kp.p.spi') == 1 and ve('kp.p.str') == 1
       and ve('kp.lp') == 3 and ve('owed2') == '' and ve('adds2') == 0 and ve('PG.shown') is True and ve('S.pin == kp.u'), (ve('owed0'), ve('adds0'), ve('lineA'), ve('owed1'), ve('kp.lp')))
 vx('GameTooltip.lines = nil; PG.rows[2].scripts.OnEnter(PG.rows[2]); tipR = table.concat(GameTooltip.lines or {}, " | "); PG.rows[2].scripts.OnLeave(PG.rows[2]); PG.close.scripts.OnClick(PG.close); pinX = S.pin; shownX = PG.shown')
-check('16ce a stat\'s tile pointed at says what the stat does and what it comes to now; the X puts the page away', 'How often a blow aimed at it misses.' in ve('tipR') and 'Now: blows miss it 8 in 100.' in ve('tipR') and ve('pinX') is None and ve('shownX') is False, ve('tipR'))
-vx('AR.Seat(a, kp.u); AR.Seat(a, ep.u); AR:Refresh(); iK = 0; for i, c in ipairs(S.cards) do if c == kp then iK = i end end; tipK = tipOf(C[iK]); C[iK].scripts.OnClick(C[iK]); pin1 = S.pin; sel1 = S.sel; C[iK].scripts.OnClick(C[iK]); pin2 = S.pin; sel2 = S.sel; C[4].scripts.OnClick(C[4]); pin3 = S.pin')
+check('16ce a stat\'s tile pointed at says what the stat does and what it comes to now; the X puts the page away', 'How early in a round it acts, and how often a blow aimed at it misses.' in ve('tipR') and 'Now: blows miss it 8 in 100.' in ve('tipR') and ve('pinX') is None and ve('shownX') is False, ve('tipR'))
+vx('AR.Seat(a, kp.u); AR.Seat(a, ep.u); AR:Refresh(); iK = 0; for i, c in ipairs(S.cards) do if c == kp then iK = i end end; tipK = tipOf(C[iK]); C[iK].scripts.OnClick(C[iK]); pin1 = S.pin; sel1 = S.sel; C[iK].scripts.OnClick(C[iK]); pin2 = S.pin; sel2 = S.sel; C[6].scripts.OnClick(C[6]); pin3 = S.pin')
 check('16cf a click on a card of the party shows its rules and pins its page; again, the rules go and the page stays; the boss has no page; the card\'s tooltip says what each click does',
       ve('pin1 == kp.u') and ve('sel1') == ve('iK') and ve('pin2 == kp.u') and ve('sel2') is None and ve('pin3 == kp.u') and 'Click for its rules and its page. Right-click to take it out of the party, or drag it to another place.' in ve('tipK'), ve('tipK'))
-vx('n0 = #a.party; heard(); later(); C[4].scripts.OnClick(C[4], "RightButton"); nB = #a.party; C[iK].scripts.OnClick(C[iK], "RightButton"); nK = #a.party; inK = false; for _, u in ipairs(a.party) do if u == kp.u then inK = true end end; hK = heard(); pinK = S.pin; seatK = PG.seat.label; PG.seat.onClick(); nS = #a.party; seatS = PG.seat.label; PG.seat.onClick(); nT = #a.party; AR:Pin(kp); AR.Seat(a, kp.u); AR:Refresh()')
+vx('n0 = #a.party; heard(); later(); C[6].scripts.OnClick(C[6], "RightButton"); nB = #a.party; C[iK].scripts.OnClick(C[iK], "RightButton"); nK = #a.party; inK = false; for _, u in ipairs(a.party) do if u == kp.u then inK = true end end; hK = heard(); pinK = S.pin; seatK = PG.seat.label; PG.seat.onClick(); nS = #a.party; seatS = PG.seat.label; PG.seat.onClick(); nT = #a.party; AR:Pin(kp); AR.Seat(a, kp.u); AR:Refresh()')
 check('16cf2 a right click on a card of the party takes it out (on the boss it does nothing) and its page stays; the pill at the page\'s foot puts it back and takes it out again, and names what it will do',
       ve('n0') == 2 and ve('nB') == 2 and ve('nK') == 1 and ve('inK') is False and ve('hK') != '' and ve('pinK == kp.u') and ve('seatK') == 'Put in the party' and ve('nS') == 2 and ve('seatS') == 'Take out of the party' and ve('nT') == 1 and ve('S.pin') is None, (ve('nK'), ve('seatK'), ve('nS'), ve('seatS'), ve('nT')))
 vx('kp.lv = 5; AR:Pin(kp); addsR = adds(); AR:Fight(); addsF = adds(); shownF = PG.shown; PG.rows[1].add.onClick(); lpF = kp.lp; AR:Go(); AR:Go(); addsB = adds()')
@@ -1355,42 +1373,64 @@ check('16cn the window let go at the screen\'s left edge: the page goes to its r
 vx('uid0 = a.uid; kpc = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } }); AR:Refresh(); askedP = PG.model.asked; AR:Pin(kpc); embP = PG.emblem.shown; fileP = PG.emblem.file; modP = PG.model.shown; kindP = PG.kind.text; askedP2 = PG.model.asked; AR:Pin(kr); embC = PG.emblem.shown; modC = PG.model.shown')
 check('16co a player\'s card has no figure: its page shows the class\'s emblem and asks the game for no creature; a creature\'s after it shows the creature again', ve('embP') is True and ve('fileP') == 'emblem_PRIEST' and ve('modP') is False and 'Player' in ve('kindP') and ve('askedP2') == ve('askedP') and ve('embC') is False and ve('modC') is True, (ve('fileP'), ve('kindP')))
 vx('AR:Pin(kr); for i = #a.deck, 1, -1 do if a.deck[i] == kr or a.deck[i] == kq or a.deck[i] == kpc then table.remove(a.deck, i) end end; AR:Refresh()')
-# drag and drop
-vx('a.party = {}; S.pin = nil; S.sel = nil; q1 = AR.Add(a, { id = 10 }); q2 = AR.Add(a, { id = 11 }); q3 = AR.Add(a, { id = 12 }); q4 = AR.Add(a, { id = 14 }); AR:Refresh(); function pty() return table.concat(a.party, ",") end; function us(...) local t = {}; for i, c in ipairs({ ... }) do t[i] = c.u end; return table.concat(t, ",") end')
-vx('r1 = AR.SeatAt(a, q1.u, 2); p1 = pty(); r2 = AR.SeatAt(a, q2.u, 3); p2 = pty(); r3, o3 = AR.SeatAt(a, q3.u, 1); p3 = pty(); r4 = AR.SeatAt(a, q3.u, 2); p4 = pty(); r5 = AR.SeatAt(a, q3.u, 2); p5 = pty(); r6 = AR.SeatAt(a, q2.u, 3); p6 = pty(); r7 = AR.SeatAt(a, q4.u, 3); p7 = pty(); r8, o8 = AR.SeatAt(a, q1.u, 2); p8 = pty()')
-check('16da a card put on a seat: a free one is taken (the next, whichever was meant); on a card of the party\'s seat that card leaves; one of the party changes places with the card there, with the last for a seat past them, and nothing on its own seat; a full party takes one more only in another\'s place',
-      ve('r1') == 'in' and ve('p1 == us(q1)') and ve('r2') == 'in' and ve('p2 == us(q1, q2)') and ve('r3') == 'in' and ve('o3 == q1.u') and ve('p3 == us(q3, q2)') and ve('r4') == 'moved' and ve('p4 == us(q2, q3)') and ve('r5') == 'same' and ve('p5 == us(q2, q3)')
-      and ve('r6') == 'moved' and ve('p6 == us(q3, q2)') and ve('r7') == 'in' and ve('p7 == us(q3, q2, q4)') and ve('r8') == 'in' and ve('o8 == q2.u') and ve('p8 == us(q3, q1, q4)'), [ve('p%d' % i) for i in range(1, 9)])
-vx('b1 = AR.SeatAt(a, q2.u, 0); b2 = AR.SeatAt(a, q2.u, 4); b3 = AR.SeatAt(a, q2.u, nil); b4 = AR.SeatAt(a, q2.u, "2"); b5 = AR.SeatAt(a, 99999, 1); q2.st = 0; b6, w6 = AR.SeatAt(a, q2.u, 1); q2.st = nil; pb = pty(); u1 = AR.Unseat(a, q1.u); pu = pty(); u2 = AR.Unseat(a, q1.u); a.party = {}; AR:Refresh()')
-check('16db no seat, no such seat, no such card: nothing; a spent card is refused and why is said; a card taken out is out, and one that was not in is nobody',
-      all(ve('b%d' % i) is None for i in range(1, 7)) and ve('w6') == 'spent' and ve('pb == us(q3, q1, q4)') and ve('u1') == 'out' and ve('pu == us(q3, q4)') and ve('u2') is None)
-vx('DZ = win.drops; GH = win.ghost; function over(z) for i, d in ipairs(DZ) do d.IsMouseOver = function() return z == i end end; win.deckSide.IsMouseOver = function() return z == "deck" end end; function washes() local t = {}; for i, d in ipairs(DZ) do t[i] = tostring(d.wash.c[4]) end; return table.concat(t, " ") end; function seatWords() return AR.Seats[1].words.text .. "/" .. AR.Seats[3].words.text end; over(nil)')
+# drag and drop, onto a board of two rows (the places by number: the front row's 1 to 3, the back row's 4 to 6)
+vx('a.party = {}; a.back = {}; S.pin = nil; S.sel = nil; q1 = AR.Add(a, { id = 10 }); q2 = AR.Add(a, { id = 11 }); q3 = AR.Add(a, { id = 12 }); q4 = AR.Add(a, { id = 14 }); q5 = AR.Add(a, { id = 13 }); q6 = AR.Add(a, { id = 16 }); AR:Refresh()')
+vx('function K(f) return f.scale or 1 end function X(f) return f.point[4] * K(f) end function Y(f) return -f.point[5] * K(f) end function near(a, b) return math.abs(a - b) < 0.001 end; PS, LY = win.partySide, AR.Layout')
+vx('function pty() return table.concat(a.party, ",") end; function us(...) local t = {}; for i, c in ipairs({ ... }) do t[i] = c.u end; return table.concat(t, ",") end; function rws() local t = {}; for i, u in ipairs(a.party) do t[i] = AR.RowOf(a, u):sub(1, 1) end; return table.concat(t) end')
+vx('r1 = AR.SeatAt(a, q1.u, "front", 2); p1, w1 = pty(), rws(); r2 = AR.SeatAt(a, q2.u, "back", 3); p2, w2 = pty(), rws(); r3, o3 = AR.SeatAt(a, q3.u, "front", 1); p3, w3 = pty(), rws(); r4 = AR.SeatAt(a, q3.u, "back", 1); p4, w4 = pty(), rws()')
+vx('r5 = AR.SeatAt(a, q3.u, "back", 1); r5b = AR.SeatAt(a, q3.u, "back", 3); p5, w5 = pty(), rws(); r6 = AR.SeatAt(a, q2.u, "back", 2); p6, w6 = pty(), rws(); r7 = AR.SeatAt(a, q4.u, "front", 3); p7, w7 = pty(), rws(); r7b = AR.SeatAt(a, q3.u, "back", 3); p7b, w7b = pty(), rws()')
+vx('AR.SeatAt(a, q5.u, "front", 2); AR.SeatAt(a, q1.u, "front", 3); p8, w8 = pty(), rws(); r8, y8 = AR.SeatAt(a, q6.u, "back", 3); p8b = pty(); r9, o9 = AR.SeatAt(a, q6.u, "back", 1); p9, w9 = pty(), rws(); gone9 = a.back[q2.u]')
+check('16da a card put on a place of a row: a free one is taken (the row\'s next, whichever was meant); on a card\'s place that card leaves; one of the party changes places with the card there, seat and row; on a free place it joins that row as its last; on its own place, or as its row\'s last on a free one of it, nothing',
+      ve('r1') == 'in' and ve('p1 == us(q1)') and ve('w1') == 'f' and ve('r2') == 'in' and ve('p2 == us(q1, q2)') and ve('w2') == 'fb' and ve('r3') == 'in' and ve('o3 == q1.u') and ve('p3 == us(q3, q2)') and ve('w3') == 'fb'
+      and ve('r4') == 'moved' and ve('p4 == us(q2, q3)') and ve('w4') == 'fb' and ve('r5') == 'same' and ve('r5b') == 'same' and ve('p5 == us(q2, q3)') and ve('w5') == 'fb' and ve('r6') == 'moved' and ve('p6 == us(q3, q2)') and ve('w6') == 'bb'
+      and ve('r7') == 'in' and ve('p7 == us(q3, q2, q4)') and ve('w7') == 'bbf' and ve('r7b') == 'moved' and ve('p7b == us(q2, q4, q3)') and ve('w7b') == 'bfb', [(ve('p%s' % i), ve('w%s' % i)) for i in (1, 2, 3, 4, 5, 6, 7, '7b')])
+check('16da2 five is the party: a sixth on a free place is refused as full, and takes a seat only in another\'s place, whose row it takes; the card that left is in no row',
+      ve('p8 == us(q2, q4, q3, q5, q1)') and ve('w8') == 'bfbff' and ve('r8') is None and ve('y8') == 'full' and ve('p8b == p8') and ve('r9') == 'in' and ve('o9 == q2.u') and ve('p9 == us(q6, q4, q3, q5, q1)') and ve('w9') == 'bfbff' and ve('gone9') is None, (ve('p8'), ve('w8'), ve('y8'), ve('p9'), ve('w9')))
+vx('bad = {}; for i, t in ipairs({ { "front", 0 }, { "front", 4 }, { "front" }, { "front", "2" }, { "side", 1 }, { nil, 1 }, { 2, 1 } }) do bad[#bad + 1] = tostring(AR.SeatAt(a, q4.u, t[1], t[2])) .. tostring(AR.SeatAt(a, q2.u, t[1], t[2])) end; b5 = AR.SeatAt(a, 99999, "front", 1); q2.st = 0; b6, y6 = AR.SeatAt(a, q2.u, "front", 1); q2.st = nil; pb = pty(); u1 = AR.Unseat(a, q3.u); pu, wu = pty(), rws(); bk = a.back[q3.u]; u2 = AR.Unseat(a, q3.u)')
+check('16db no place, no such place, no such row (for a card of the party and for one that is not), no such card: nothing; a spent card is refused and why is said; a card taken out is out and in no row, and one that was not in is nobody',
+      ve('table.concat(bad, " ")') == 'nilnil nilnil nilnil nilnil nilnil nilnil nilnil' and ve('b5') is None and ve('b6') is None and ve('y6') == 'spent' and ve('pb == us(q6, q4, q3, q5, q1)') and ve('u1') == 'out' and ve('pu == us(q6, q4, q5, q1)') and ve('wu') == 'bfff' and ve('bk') is None and ve('u2') is None, (ve('table.concat(bad, " ")'), ve('pu'), ve('wu')))
+vx('a.party = { q1.u, q2.u, q3.u, q4.u, q5.u }; a.back = { [q1.u] = true, [q2.u] = true, [q3.u] = true, [q4.u] = true, [99] = true }; cs, fs = AR.Party(a, 1); ov = rws(); stray = a.back[99]; sp = AR.Spots(fs); spots = {}; for i, x in ipairs(sp) do spots[i] = x.row:sub(1, 1) .. x.n end')
+check('16db2 a row never holds more than three: one too many stands in the other; nobody who is not of the party is in a row; where each stands is its row and its turn in it; the places have numbers, the front row\'s first',
+      ve('ov') == 'bbbff' and ve('stray') is None and ve('table.concat(spots, " ")') == 'b1 b2 b3 f1 f2' and ve('fs[4].row') == 'front' and ve('fs[1].row') == 'back' and ve('AR.SpotKey("front", 2)') == 2 and ve('AR.SpotKey("back", 1)') == 4
+      and ve('nth(1, AR.SpotOf(5))') == 'back' and ve('nth(2, AR.SpotOf(5))') == 2 and ve('nth(1, AR.SpotOf(3))') == 'front' and ve('nth(2, AR.SpotOf(3))') == 3 and ve('AR.SpotOf(0)') is None and ve('AR.SpotOf(7)') is None and ve('AR.SpotOf("x")') is None and ve('#AR.Spots(nil)') == 0, (ve('ov'), ve('table.concat(spots, " ")')))
+vx('a.party = {}; a.back = {}; AR:Refresh()')
+vx('DZ = win.drops; GH = win.ghost; function over(z) for i, d in ipairs(DZ) do d.IsMouseOver = function() return z == i end end; win.deckSide.IsMouseOver = function() return z == "deck" end end; function washes() local t = {}; for i, d in ipairs(DZ) do t[i] = tostring(d.wash.c[4]) end; return table.concat(t, " ") end; function seatWords() return AR.Seats[1].words.text .. "/" .. AR.Seats[4].words.text end; over(nil)')
 vx('GetCursorPosition = function() return 500, 400 end; DOWN = true; IsMouseButtonDown = function() return DOWN end; GH.GetEffectiveScale = function() return 2 end')
-vx('w0 = washes(); g0 = GH.shown; mouse0 = DZ[1].mouse; bt = tileOf(q1); bt.scripts.OnEnter(bt); heard(); later(); bt.scripts.OnDragStart(bt); dCard = S.drag and S.drag.card == q1; dSeat = S.drag and S.drag.seat; g1 = GH.shown; gName = GH.name.text; gSub = GH.sub.text; gEdge = GH.edge.c[1] == AR.TierColor(1)[1]; w1 = washes(); sw1 = seatWords(); h1 = heard(); tipUp = GameTooltip.shown')
-check('16dc a row of the deck held and dragged is carried: a small card of it is shown, with its name, level and numbers and ringed in its tier; every seat is washed faintly and an empty one says to drop it there; the tooltip goes',
-      ve('w0') == '0 0 0' and not ve('g0') and ve('dCard') and ve('dSeat') is None and ve('g1') is True and ve('gName') == 'Wolf' and ve('gSub').startswith('Lv 1  ·  5 / ') and ve('gEdge') and ve('w1') == '0.08 0.08 0.08' and ve('sw1') == 'Drop it here/Drop it here' and ve('h1') != '' and not ve('tipUp')
-      and ve('GH.strata') == 'TOOLTIP' and ve('GH.mouse') is False and ve('#DZ') == 3 and ve('mouse0') is False and ve('DZ[2].w') == ve('AR.Seats[2].w') and ve('DZ[2].point[4]') == ve('AR.Seats[2].point[4]'), (ve('gName'), ve('gSub'), ve('w1'), ve('sw1'), ve('h1')))
-vx('GH.scripts.OnUpdate(GH); gp1 = GH.point[1] .. " " .. GH.point[3] .. " " .. GH.point[4] .. " " .. GH.point[5]; wa = washes(); over(2); GH.scripts.OnUpdate(GH); wb = washes(); still = S.drag ~= nil; over(3); GH.scripts.OnUpdate(GH); wc = washes()')
-check('16dd the small card follows the mouse, and the seat under the mouse is washed strongly', ve('gp1') == 'LEFT BOTTOMLEFT 262 194' and ve('wa') == '0.08 0.08 0.08' and ve('wb') == '0.08 0.3 0.08' and ve('still') and ve('wc') == '0.08 0.08 0.3', (ve('gp1'), ve('wb'), ve('wc')))
-vx('heard(); later(); over(2); DOWN = false; GH.scripts.OnUpdate(GH); pA = pty(); gA = GH.shown; wA = washes(); swA = AR.Seats[3].words.text; dA = S.drag; hA = heard(); grA = gripOn(tileOf(q1)); bt.scripts.OnDragStop(bt); pA2 = pty(); DOWN = true')
-check('16de let go over a seat, the card is in the party (the next free seat, whichever was under the mouse); the small card and the washes go; a release heard twice does nothing more', ve('pA == us(q1)') and ve('gA') is False and ve('wA') == '0 0 0' and ve('swA') == 'An empty place' and ve('dA') is None and ve('hA') != '' and ve('grA') is True and ve('pA2 == us(q1)'), (ve('pA'), ve('wA'), ve('hA')))
-vx('function carry(from, z) from.scripts.OnDragStart(from); over(z); GH.scripts.OnUpdate(GH); from.scripts.OnDragStop(from); over(nil) end; carry(tileOf(q2), 3); carry(tileOf(q3), 3); pF = pty(); win.line:SetText(""); heard(); later(); r4t = tileOf(q4); r4t.scripts.OnClick(r4t, "RightButton"); pF2 = pty(); lineF = win.line.text; hF = heard()')
-check('16df three carried in: the party is full; a right click on a fourth is refused, and it is said how to make room', ve('pF == us(q1, q2, q3)') and ve('pF2 == us(q1, q2, q3)') and ve('lineF') == 'The party is full. Drag this card onto the one it should replace, or right-click one of the party to take it out.' and ve('hF') == '879', (ve('pF'), ve('lineF'), ve('hF')))
-vx('S.sel = 1; heard(); later(); carry(tileOf(q4), 2); pG = pty(); lineG = win.line.text; hG = heard(); grG = gripOn(tileOf(q2)); selG = S.sel; cG = S.cards[2] == q4')
-check('16dg a fourth dropped on a card of the full party takes its place, which is said; the card that was there is out; the rules shown are put away', ve('pG == us(q1, q4, q3)') and ve('lineG') == 'Mage takes the place of Kobold.' and ve('hG') != '' and '879' not in ve('hG') and ve('grG') is False and ve('selG') is None and ve('cG'), (ve('pG'), ve('lineG'), ve('hG')))
-vx('C[1].scripts.OnDragStart(C[1]); fromSeat = S.drag and S.drag.seat; fromCard = S.drag and S.drag.card == q1; over(3); GH.scripts.OnUpdate(GH); C[1].scripts.OnDragStop(C[1]); over(nil); pH = pty(); S.sel = 2; lineH0 = win.line.text; carry(C[1], 1); pH2 = pty(); selH = S.sel; C[4].scripts.OnDragStart(C[4]); dBoss = S.drag')
-check('16dh a card of the party dragged to another seat changes places with the card there; dropped on its own seat nothing changes, the rules shown stay; the boss can\'t be carried', ve('fromSeat') == 1 and ve('fromCard') and ve('pH == us(q3, q4, q1)') and ve('pH2 == us(q3, q4, q1)') and ve('selH') == 2 and ve('dBoss') is None, (ve('pH'), ve('pH2'), ve('selH')))
-vx('S.sel = nil; heard(); later(); carry(C[2], "deck"); pI = pty(); hI = heard(); carry(tileOf(q2), "deck"); pI2 = pty(); later(); heard(); carry(tileOf(q3), "deck"); pI2b = pty(); hI2b = heard(); carry(tileOf(q2), nil); pI3 = pty(); hI3 = heard(); carry(C[1], nil); pI4 = pty()')
-check('16di a card of the party dropped on the deck\'s side is out; a row dropped on the deck\'s side (the row of a card of the party too, and with no refusing sound), or anything dropped anywhere else, changes nothing', ve('pI == us(q3, q1)') and ve('hI') != '' and ve('pI2 == us(q3, q1)') and ve('pI2b == us(q3, q1)') and '879' not in ve('hI2b') and ve('pI3 == us(q3, q1)') and ve('pI4 == us(q3, q1)'), (ve('pI'), ve('pI3'), ve('hI3')))
+vx('w0 = washes(); sw0 = seatWords(); g0 = GH.shown; mouse0 = DZ[1].mouse; bt = tileOf(q1); bt.scripts.OnEnter(bt); heard(); later(); bt.scripts.OnDragStart(bt); dCard = S.drag and S.drag.card == q1; dSeat = S.drag and S.drag.seat; g1 = GH.shown; gName = GH.name.text; gSub = GH.sub.text; gEdge = GH.edge.c[1] == AR.TierColor(1)[1]; w1 = washes(); sw1 = seatWords(); h1 = heard(); tipUp = GameTooltip.shown')
+check('16dc a row of the deck held and dragged is carried: a small card of it is shown, with its name, level and numbers and ringed in its tier; every place of the two rows is washed faintly and an empty one says to drop it there (at rest it names its row); the tooltip goes',
+      ve('w0') == '0 0 0 0 0 0' and ve('sw0') == 'Front row/Back row' and not ve('g0') and ve('dCard') and ve('dSeat') is None and ve('g1') is True and ve('gName') == 'Wolf' and ve('gSub').startswith('Lv 1  ·  5 / ') and ve('gEdge') and ve('w1') == '0.08 0.08 0.08 0.08 0.08 0.08' and ve('sw1') == 'Drop it here/Drop it here' and ve('h1') != '' and not ve('tipUp')
+      and ve('GH.strata') == 'TOOLTIP' and ve('GH.mouse') is False and ve('#DZ') == 6 and ve('#AR.Seats') == 6 and ve('mouse0') is False and all(ve('DZ[%d].w' % i) == ve('AR.Seats[%d].w' % i) and ve('DZ[%d].point[4]' % i) == ve('AR.Seats[%d].point[4]' % i) and ve('DZ[%d].point[5]' % i) == ve('AR.Seats[%d].point[5]' % i) for i in (1, 2, 3, 4, 5, 6))
+      and ve('near(X(AR.Seats[4]), X(AR.Seats[1]) - AR.Seats[1].w - LY.colGap)') and ve('near(Y(AR.Seats[4]), Y(AR.Seats[1]))') and ve('near(X(AR.Seats[5]), X(AR.Seats[4]))') and ve('Y(AR.Seats[5]) > Y(AR.Seats[4])') and ve('near(nth(1, LY.SpotAt("back", 2)), X(AR.Seats[5]))') and ve('near(nth(2, LY.SpotAt("back", 2)), Y(AR.Seats[5]))')
+      and ve('X(AR.Seats[4]) >= X(PS) + 8') and ve('X(AR.Seats[1]) + AR.Seats[1].w + 8 <= X(PS) + PS.w'), (ve('gName'), ve('gSub'), ve('w1'), ve('sw1'), ve('h1')))
+vx('GH.scripts.OnUpdate(GH); gp1 = GH.point[1] .. " " .. GH.point[3] .. " " .. GH.point[4] .. " " .. GH.point[5]; wa = washes(); over(2); GH.scripts.OnUpdate(GH); wb = washes(); still = S.drag ~= nil; over(5); GH.scripts.OnUpdate(GH); wc = washes()')
+check('16dd the small card follows the mouse, and the place under the mouse is washed strongly', ve('gp1') == 'LEFT BOTTOMLEFT 262 194' and ve('wa') == '0.08 0.08 0.08 0.08 0.08 0.08' and ve('wb') == '0.08 0.3 0.08 0.08 0.08 0.08' and ve('still') and ve('wc') == '0.08 0.08 0.08 0.08 0.3 0.08', (ve('gp1'), ve('wb'), ve('wc')))
+vx('heard(); later(); over(2); DOWN = false; GH.scripts.OnUpdate(GH); pA, rA = pty(), rws(); gA = GH.shown; wA = washes(); swA = seatWords(); s1shown = AR.Seats[1].shown; xA = near(X(C[1]), X(AR.Seats[1])) and near(Y(C[1]), Y(AR.Seats[1])); dA = S.drag; hA = heard(); grA = gripOn(tileOf(q1)); bt.scripts.OnDragStop(bt); pA2 = pty(); DOWN = true')
+check('16de let go over a place of the front row, the card is in the party and in that row (its next free place, whichever was under the mouse), and stands there on the board; the small card and the washes go; a release heard twice does nothing more',
+      ve('pA == us(q1)') and ve('rA') == 'f' and ve('gA') is False and ve('wA') == '0 0 0 0 0 0' and ve('swA') == 'Front row/Back row' and ve('s1shown') is False and ve('xA') and ve('dA') is None and ve('hA') != '' and ve('grA') is True and ve('pA2 == us(q1)'), (ve('pA'), ve('wA'), ve('hA')))
+vx('function carry(from, z) from.scripts.OnDragStart(from); over(z); GH.scripts.OnUpdate(GH); from.scripts.OnDragStop(from); over(nil) end; carry(tileOf(q2), 5); pB, rB = pty(), rws(); xB = near(X(C[2]), X(AR.Seats[4])) and near(Y(C[2]), Y(AR.Seats[4])); tipB = AR.RowWords(S.party[2]); tipF = AR.RowWords(S.party[1]); carry(tileOf(q3), 3); carry(tileOf(q4), 6); carry(tileOf(q5), 3); pF, rF = pty(), rws()')
+vx('xF = near(X(C[3]), X(AR.Seats[2])) and near(X(C[4]), X(AR.Seats[5])) and near(Y(C[4]), Y(AR.Seats[5])) and near(Y(C[5]), Y(AR.Seats[3])); noteF = PS.note.text; emptyF = {}; for i = 1, 6 do emptyF[i] = AR.Seats[i].shown and "1" or "0" end')
+vx('win.line:SetText(""); heard(); later(); r6t = tileOf(q6); r6t.scripts.OnClick(r6t, "RightButton"); pF2 = pty(); lineF = win.line.text; hF = heard(); r6t.scripts.OnDragStart(r6t); wF = washes(); swF = AR.Seats[6].words.text; over(6); GH.scripts.OnUpdate(GH); wF6 = washes(); win.line:SetText(""); heard(); later(); r6t.scripts.OnDragStop(r6t); over(nil); pF3 = pty(); lineF3 = win.line.text; hF3 = heard()')
+check('16df let go over the back row, a card stands behind: in the left column, level with the front, and its tooltip says what each row means; five carried in, each in the row it was dropped on, and one place is left empty',
+      ve('pB == us(q1, q2)') and ve('rB') == 'fb' and ve('xB') and 'Back row' in ve('tipB') and 'three tenths softer' in ve('tipB') and ve('tipF') == 'Front row: the boss\'s blows land here.' and ve('pF == us(q1, q2, q3, q4, q5)') and ve('rF') == 'fbfbf' and ve('xF') and ve('noteF') == '5 of 5' and ve('table.concat(emptyF)') == '000001', (ve('pB'), ve('rB'), ve('pF'), ve('rF'), ve('table.concat(emptyF)')))
+check('16df2 the party is full: a right click on a sixth is refused, and it is said how to make room; carried, only the places with a card light up, the free one stays dark and keeps its row\'s name; let go there it is refused and said',
+      ve('pF2 == us(q1, q2, q3, q4, q5)') and ve('lineF') == 'The party is full. Drag this card onto the one it should replace, or right-click one of the party to take it out.' and ve('hF') == '879' and ve('wF') == '0.08 0.08 0.08 0.08 0.08 0' and ve('swF') == 'Back row' and ve('wF6') == '0.08 0.08 0.08 0.08 0.08 0'
+      and ve('pF3 == us(q1, q2, q3, q4, q5)') and ve('lineF3') == 'The party is full. Drop this card on the one it should replace.' and ve('hF3').endswith('879'), (ve('lineF'), ve('wF'), ve('swF'), ve('lineF3'), ve('hF3')))
+vx('S.sel = 1; heard(); later(); carry(tileOf(q6), 4); pG, rG = pty(), rws(); lineG = win.line.text; hG = heard(); grG = gripOn(tileOf(q2)); selG = S.sel; cG = S.cards[2] == q6')
+check('16dg a sixth dropped on a card of the full party takes its place and its row, which is said; the card that was there is out; the rules shown are put away', ve('pG == us(q1, q6, q3, q4, q5)') and ve('rG') == 'fbfbf' and ve('lineG') == 'Witch takes the place of Kobold.' and ve('hG') != '' and '879' not in ve('hG') and ve('grG') is False and ve('selG') is None and ve('cG'), (ve('pG'), ve('lineG'), ve('hG')))
+vx('C[1].scripts.OnDragStart(C[1]); fromSeat = S.drag and S.drag.seat; fromCard = S.drag and S.drag.card == q1; wH = washes(); over(5); GH.scripts.OnUpdate(GH); C[1].scripts.OnDragStop(C[1]); over(nil); pH, rH = pty(), rws(); S.sel = 2; carry(C[1], 1); pH2 = pty(); selH = S.sel; S.sel = nil; carry(C[1], 6); pH3, rH3 = pty(), rws(); freeH = AR.Seats[3].shown and not AR.Seats[6].shown; C[6].scripts.OnDragStart(C[6]); dBoss = S.drag')
+check('16dh a card of the party dragged onto another changes places with it, seat and row; dropped on its own place nothing changes, the rules shown stay; dragged to the free place of the other row it stands there, and its old row has the free place now (every place lit while it is carried); the boss can\'t be carried',
+      ve('fromSeat') == 1 and ve('fromCard') and ve('wH') == '0.08 0.08 0.08 0.08 0.08 0.08' and ve('pH == us(q4, q6, q3, q1, q5)') and ve('rH') == 'fbfbf' and ve('pH2 == pH') and ve('selH') == 2 and ve('pH3 == us(q6, q3, q1, q5, q4)') and ve('rH3') == 'bfbfb' and ve('freeH') and ve('dBoss') is None, (ve('pH'), ve('rH'), ve('pH3'), ve('rH3')))
+vx('S.sel = nil; heard(); later(); carry(C[2], "deck"); pI = pty(); hI = heard(); carry(tileOf(q2), "deck"); pI2 = pty(); later(); heard(); carry(tileOf(q1), "deck"); pI2b = pty(); hI2b = heard(); carry(tileOf(q2), nil); pI3 = pty(); hI3 = heard(); carry(C[1], nil); pI4 = pty()')
+check('16di a card of the party dropped on the deck\'s side is out; a row dropped on the deck\'s side (the row of a card of the party too, and with no refusing sound), or anything dropped anywhere else, changes nothing', ve('pI == us(q6, q1, q5, q4)') and ve('hI') != '' and ve('pI2 == pI') and ve('pI2b == pI') and '879' not in ve('hI2b') and ve('pI3 == pI') and ve('pI4 == pI'), (ve('pI'), ve('pI3'), ve('hI3')))
 vx('q2.st = 0; AR:Refresh(); heard(); later(); carry(tileOf(q2), 3); pJ = pty(); lineJ = win.line.text; hJ = heard(); q2.st = nil; AR:Refresh()')
-check('16dj a spent card dropped on a seat is refused, and why is said', ve('pJ == us(q3, q1)') and ve('lineJ') == 'Kobold is spent. Its vigor comes back while you rest at an inn or in a city.' and ve('hJ').endswith('879'), (ve('pJ'), ve('lineJ'), ve('hJ')))
+check('16dj a spent card dropped on a place is refused, and why is said', ve('pJ == pI') and ve('lineJ') == 'Kobold is spent. Its vigor comes back while you rest at an inn or in a city.' and ve('hJ').endswith('879'), (ve('pJ'), ve('lineJ'), ve('hJ')))
 vx('S.state = "fight"; t2 = tileOf(q2); t2.scripts.OnDragStart(t2); dF = S.drag; gF = GH.shown; S.state = "ready"; t2.scripts.OnDragStart(t2); over(3); S.state = "fight"; t2.scripts.OnDragStop(t2); S.state = "ready"; pK = pty(); gK = GH.shown; dK = S.drag; over(nil)')
-check('16dk while a fight is shown nothing is carried; a card let go once a fight is shown goes nowhere, and the small card is put away all the same', ve('dF') is None and not ve('gF') and ve('pK == us(q3, q1)') and ve('gK') is False and ve('dK') is None)
+check('16dk while a fight is shown nothing is carried; a card let go once a fight is shown goes nowhere, and the small card is put away all the same', ve('dF') is None and not ve('gF') and ve('pK == pI') and ve('gK') is False and ve('dK') is None)
 vx('t2 = tileOf(q2); t2.scripts.OnDragStart(t2); over(3); GH.scripts.OnUpdate(GH); wL = washes(); win.scripts.OnHide(win); dL = S.drag; gL = GH.shown; wL2 = washes(); t2.scripts.OnDragStop(t2); pL = pty(); over(nil)')
-check('16dl the window closed while a card is carried: it is let go of nowhere', ve('wL') == '0.08 0.08 0.3' and ve('dL') is None and ve('gL') is False and ve('wL2') == '0 0 0' and ve('pL == us(q3, q1)'), (ve('wL'), ve('wL2'), ve('pL')))
+check('16dl the window closed while a card is carried: it is let go of nowhere', ve('wL') == '0.08 0.08 0.3 0.08 0.08 0.08' and ve('dL') is None and ve('gL') is False and ve('wL2') == '0 0 0 0 0 0' and ve('pL == pI'), (ve('wL'), ve('wL2'), ve('pL')))
 vx('t2 = tileOf(q2); t2.scripts.OnDragStart(t2); over(3); for i, c in ipairs(a.deck) do if c == q2 then table.remove(a.deck, i) break end end; t2.scripts.OnDragStop(t2); pM = pty(); gM = GH.shown; over(nil); lone = { card = nil, scripts = t2.scripts }; t2.scripts.OnDragStart(lone); dM = S.drag')
-check('16dm a card gone from the deck while it is carried goes nowhere; a row with no card carries nothing', ve('pM == us(q3, q1)') and ve('gM') is False and ve('dM') is None)
-vx('GetCursorPosition, IsMouseButtonDown, GH.GetEffectiveScale = nil, nil, nil; for _, d in ipairs(DZ) do d.IsMouseOver = nil end; win.deckSide.IsMouseOver = nil; a.party = {}; for i = #a.deck, 1, -1 do local c = a.deck[i]; if c == q1 or c == q3 or c == q4 then table.remove(a.deck, i) end end; S.pin = nil; AR:Refresh()')
+check('16dm a card gone from the deck while it is carried goes nowhere; a row with no card carries nothing', ve('pM == pI') and ve('gM') is False and ve('dM') is None)
+vx('GetCursorPosition, IsMouseButtonDown, GH.GetEffectiveScale = nil, nil, nil; for _, d in ipairs(DZ) do d.IsMouseOver = nil end; win.deckSide.IsMouseOver = nil; a.party = {}; a.back = {}; for i = #a.deck, 1, -1 do local c = a.deck[i]; if c == q1 or c == q3 or c == q4 or c == q5 or c == q6 then table.remove(a.deck, i) end end; S.pin = nil; AR:Refresh()')
 # rest, with the window up
 vx('for _, card in ipairs(a.deck) do card.st, card.sr = 0, nil end; a.party = {}; RESTING = false; AR.RestLook(); AR:Refresh(); lineS = win.line.text; labS = win.deckLabel.text')
 check('16az every card spent and you not resting: said, and the deck says how stamina comes back', 'Your cards are spent' in ve('lineS') and 'rest to recover' in ve('labS') and not ve('win.go.enabled'), (ve('lineS'), ve('labS')))
@@ -1470,7 +1510,8 @@ check('17i a blow at the suit yours beats lands harder by the edge, and the boss
 check('17j at the suit that beats yours it is the other way round', ue('down.mine') == ue('blowOf(40, down.pace, 0.5, 0.85)') and ue('down.his') == ue('blowOf(60, down.pace, 0.5, 1.15)') and ue('down.ms') == -1 and ue('down.hs') == 1 and ue('down.mine') < ue('same.mine') and ue('down.his') > ue('same.his'))
 check('17k the same suit, or a fighter with none: every blow as it was before suits, and nothing marked',
       ue('same.mine') == ue('blowOf(40, same.pace, 0.5, 1)') and ue('same.his') == ue('blowOf(60, same.pace, 0.5, 1)') and ue('same.ms') is None and ue('same.hs') is None and ue('none.mine') == ue('same.mine') and ue('none.his') == ue('same.his') and ue('none.ms') is None)
-ux('vu, vs, vd = duel("might", "guile", { venom = true }, { { w = "always", d = "venom" } }, 0.2), duel("might", "might", { venom = true }, { { w = "always", d = "venom" } }, 0.2), duel("might", "sorcery", { venom = true }, { { w = "always", d = "venom" } }, 0.2)')
+# (the dice at 0.1: under the boss's chance to taint with a blow, which is half of AR.TAINT now that it strikes twice a round)
+ux('vu, vs, vd = duel("might", "guile", { venom = true }, { { w = "always", d = "venom" } }, 0.1), duel("might", "might", { venom = true }, { { w = "always", d = "venom" } }, 0.1), duel("might", "sorcery", { venom = true }, { { w = "always", d = "venom" } }, 0.1)')
 check('17l a poison bites by its giver\'s suit too: the card\'s on the boss, the boss\'s on the card',
       ue('vu.tickB') == ue('tickOf(40, vu.pace, 1.15)') and ue('vs.tickB') == ue('tickOf(40, vs.pace, 1)') and ue('vd.tickB') == ue('tickOf(40, vd.pace, 0.85)') and ue('vu.tickB') > ue('vs.tickB') > ue('vd.tickB')
       and ue('vu.tickC') == ue('tickOf(60, vu.pace, 0.85)') and ue('vs.tickC') == ue('tickOf(60, vs.pace, 1)') and ue('vd.tickC') == ue('tickOf(60, vd.pace, 1.15)'),
@@ -1479,7 +1520,7 @@ ux('''
 function odds(ps)
   local party = {}
   for i = 1, 3 do party[i] = mk("C" .. i, 300, 30); party[i].suit = ps end
-  local boss = mk("Boss", 980, 79); boss.suit = "might"
+  local boss = mk("Boss", 980, 40); boss.suit = "might"
   return AR.Forecast(party, boss, 5, 300).win
 end
 oS, oM, oG = odds("sorcery"), odds("might"), odds("guile")
@@ -1508,24 +1549,24 @@ def want():
     return [xe('AR.Stands("%s", S.boss.suit)' % k) for k in KEYS]
 
 
-check('17p every card on the table shows its suit, the boss too; the emblem is the suit\'s own', [xe('C[%d].suit.key' % i) for i in (1, 2, 3)] == KEYS and xe('C[4].suit.key') == xe('S.boss.suit') and xe('C[4].suit.key') in KEYS
-      and all(xe('C[%d].suit.icon.shown' % i) and xe('C[%d].suit.disc.shown' % i) for i in (1, 2, 3, 4)) and xe('C[1].suit.icon.file') == 'Interface/AddOns/Meniscus/Media/micro_stat_str.tga'
+check('17p every card on the table shows its suit, the boss too; the emblem is the suit\'s own', [xe('C[%d].suit.key' % i) for i in (1, 2, 3)] == KEYS and xe('C[6].suit.key') == xe('S.boss.suit') and xe('C[6].suit.key') in KEYS
+      and all(xe('C[%d].suit.icon.shown' % i) and xe('C[%d].suit.disc.shown' % i) for i in (1, 2, 3, 6)) and xe('C[1].suit.icon.file') == 'Interface/AddOns/Meniscus/Media/micro_stat_str.tga'
       and xe('C[2].suit.icon.file').endswith('micro_wpn_dagger.tga') and xe('C[3].suit.icon.file').endswith('micro_wpn_wand.tga') and xe('C[1].suit.icon.vcolor[1]') == xe('AR.SUIT.might.color[1]'))
 check('17q beside it an arrow against the boss on the table: one card is the answer, one is answered, one neither; the boss has none',
-      signs('C') == want() and sorted(signs('C')) == [-1, 0, 1] and all(bool(xe('C[%d].suit.arrow.shown' % i)) == (signs('C')[i - 1] != 0) for i in (1, 2, 3)) and xe('C[4].suit.sign') == 0 and not xe('C[4].suit.arrow.shown'), (signs('C'), want()))
+      signs('C') == want() and sorted(signs('C')) == [-1, 0, 1] and all(bool(xe('C[%d].suit.arrow.shown' % i)) == (signs('C')[i - 1] != 0) for i in (1, 2, 3)) and xe('C[6].suit.sign') == 0 and not xe('C[6].suit.arrow.shown'), (signs('C'), want()))
 UP, DOWN = signs('C').index(1) + 1, signs('C').index(-1) + 1
 check('17r up and green where it beats the boss, down and red where the boss beats it', xe('C[%d].suit.arrow.coord[3]' % UP) == 0 and xe('C[%d].suit.arrow.coord[4]' % UP) == 1 and xe('C[%d].suit.arrow.vcolor[2]' % UP) > xe('C[%d].suit.arrow.vcolor[1]' % UP)
       and xe('C[%d].suit.arrow.coord[3]' % DOWN) == 1 and xe('C[%d].suit.arrow.coord[4]' % DOWN) == 0 and xe('C[%d].suit.arrow.vcolor[1]' % DOWN) > xe('C[%d].suit.arrow.vcolor[2]' % DOWN))
 check('17s the tiles of the deck say the same, seated or not', [xe('TL[%d].suit.key' % i) for i in (1, 2, 3)] == KEYS and signs('TL') == want() and all(bool(xe('TL[%d].suit.arrow.shown' % i)) == (signs('TL')[i - 1] != 0) for i in (1, 2, 3)) and xe('TL[1].suit.disc') is None)
 xx('was = S.boss.suit; turns = 0; repeat AR:Rung(1); turns = turns + 1 until S.boss.suit ~= was or turns > 40')
-check('17t another boss of another suit: the arrows turn with it', xe('S.boss.suit') != xe('was') and signs('C') == want() and signs('TL') == want() and xe('C[4].suit.key') == xe('S.boss.suit'), (xe('was'), xe('S.boss.suit'), signs('C')))
+check('17t another boss of another suit: the arrows turn with it', xe('S.boss.suit') != xe('was') and signs('C') == want() and signs('TL') == want() and xe('C[6].suit.key') == xe('S.boss.suit'), (xe('was'), xe('S.boss.suit'), signs('C')))
 UP, DOWN, EVEN = signs('C').index(1) + 1, signs('C').index(-1) + 1, signs('C').index(0) + 1
 xx('function tip(w) GameTooltip.lines = nil; w.scripts.OnEnter(w); return table.concat(GameTooltip.lines or {}, "\\n") end')
 check('17u a card\'s tooltip: its suit in words, and how it stands against this boss; nothing of that for the one that neither beats nor is beaten',
       all(xe('AR.SuitWords("%s")' % KEYS[i - 1]) in xe('tip(C[%d])' % i) for i in (1, 2, 3)) and 'harder, and it is hit 15% softer' in xe('tip(C[%d])' % UP) and xe('S.boss.name') in xe('tip(C[%d])' % UP)
       and 'softer, and it is hit 15% harder' in xe('tip(C[%d])' % DOWN) and 'against' not in xe('tip(C[%d])' % EVEN) and 'harder, and it is hit' in xe('tip(TL[%d])' % UP), xe('tip(C[%d])' % UP))
-check('17v the boss\'s tooltip says its suit and no more of suits', xe('AR.SuitWords(S.boss.suit)') in xe('tip(C[4])') and 'against' not in xe('tip(C[4])'), xe('tip(C[4])'))
-xx('AR:Fight(); AR.Step({ k = "hit", a = %d, t = 4, dmg = 12, hp = 50, s = 1 }, true); f1 = C[4].floats[1].text; l1 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 9, hp = 41, s = -1 }, true); f2 = C[4].floats[2].text; l2 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 10, hp = 31 }, true); f3 = C[4].floats[3].text' % (UP, DOWN, EVEN))
+check('17v the boss\'s tooltip says its suit and no more of suits', xe('AR.SuitWords(S.boss.suit)') in xe('tip(C[6])') and 'against' not in xe('tip(C[6])'), xe('tip(C[6])'))
+xx('AR:Fight(); AR.Step({ k = "hit", a = %d, t = 4, dmg = 12, hp = 50, s = 1 }, true); f1 = C[6].floats[1].text; l1 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 9, hp = 41, s = -1 }, true); f2 = C[6].floats[2].text; l2 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 10, hp = 31 }, true); f3 = C[6].floats[3].text' % (UP, DOWN, EVEN))
 check('17w in the fight a blow the suits made harder is marked on its number, and the line says why', xe('f1') == '-12!' and ' beats ' in xe('l1') and xe('f2') == '-9' and ' blunts ' in xe('l2') and xe('f3') == '-10', (xe('f1'), xe('l1'), xe('f2'), xe('l2'), xe('f3')))
 check('17x the fight as played marks its own blows so', xe('(function() for _, e in ipairs(S.result.events) do if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == 4 and e.t == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= nil then return false end end return true end)()' % (UP, DOWN, EVEN)) is True)
 check('17y the guide says there are suits', 'Might beats Guile' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
@@ -1724,10 +1765,206 @@ check('18S a card of the party has its grip in the accent, its row ringed and li
       ve('how') == 'in' and ve('inParty(hu)') is False and ve('onT') is True and ve('onE') > 0.5 and ve('offT') is False and ve('offE') == 0 and ve('onF') > ve('offF') and ve('overF') > ve('onF') and ve('backF') == ve('onF') and ve('hogTile.grip.dots[6].vcolor[1]') == 0.6 and ve('hogTile.grip.dots[6].vcolor[4]') == 0.55 and ve('hogTile.name.color[1]') != 0.9 and ve('TL[iP].name.color[1]') == 0.9 and ve('TL[iP].card == plain')
       and ve('hogTile.edge.inset') == 0 and ve('hogTile.fill.inset') == 1, (ve('onE'), ve('onF'), ve('offF'), ve('overF')))
 arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
-check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated',
+check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and 'takes that card\'s place' in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
-      and 'Spend this card, at the foot of a card\'s page' in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'Spend this card, at the foot of a card\'s page' in arena_card and 'up to five. The party stands in two rows' in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
+      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
+
+# 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
+# typical functionality", then "Build five seats". A party of five in a front and a back row, the order
+# of a round by Agility, a boss that strikes twice a round. The game as it ships: five first cards,
+# the boss made for five.
+w5 = fresh(three=False)
+we, wx = w5.eval, w5.execute
+check('20a the numbers of the game as it ships: five in a party, three to a row, five first cards; the boss strikes twice a round, with six times a creature\'s health and seven tenths of its blows; from the back without reach a blow is seven tenths; a card fallen in a won fight pays two pips',
+      we('AR.PARTY') == 5 and we('AR.ROW') == 3 and we('AR.STARTER') == 5 and we('AR.BLOWS') == 2 and we('AR.BOSS.hp') == 6.0 and we('AR.BOSS.atk') == 0.7 and we('AR.FAR') == 0.7 and we('AR.FALL') == 2 and we('AR.ROUNDS') == 30)
+wx("""
+function fr(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function aims(party, boss, seeds)
+  local t = { frontPlain = 0, backPlain = 0, backSpell = 0, frontSpell = 0, backLate = 0 }
+  local B = #party + 1
+  for seed = 1, seeds do
+    local res = AR.Battle(party, boss, AR.Rng(seed), true)
+    local outs = {}
+    for _, e in ipairs(res.events) do
+      if e.k == "down" then outs[e.t] = true end
+      if e.k == "leave" then outs[e.a] = true end
+      if e.a == B and (e.k == "hit" or e.k == "miss" or e.k == "spell") then
+        local up = false
+        for i, f in ipairs(party) do if f.row ~= "back" and not outs[i] then up = true end end
+        local behind = party[e.t].row == "back"
+        if e.k == "spell" then
+          if behind and up then t.backSpell = t.backSpell + 1 elseif not behind then t.frontSpell = t.frontSpell + 1 end
+        elseif behind and up then t.backPlain = t.backPlain + 1
+        elseif behind then t.backLate = t.backLate + 1
+        else t.frontPlain = t.frontPlain + 1 end
+      end
+    end
+  end
+  return t
+end
+function four() return { fr("F1", 150, 5, "front"), fr("F2", 150, 5, nil), fr("K1", 4000, 5, "back"), fr("K2", 4000, 5, "back") } end
+plain = aims(four(), mk("Boss", 900000, 40), 20)
+caster = aims(four(), mk("Boss", 900000, 40, { sorcery = true }), 20)
+""")
+check('20b a plain blow of the boss lands only in the front row while a card stands there (a fighter with no row named is in front); with the front row down the back row is the front',
+      we('plain.backPlain') == 0 and we('plain.frontPlain') > 20 and we('plain.backLate') > 20 and we('plain.backSpell') == 0 and we('plain.frontSpell') == 0, (we('plain.backPlain'), we('plain.frontPlain'), we('plain.backLate')))
+check('20c a boss that casts reaches the back row with its spells, over the front row\'s heads; its plain blows still do not',
+      we('caster.backSpell') > 3 and we('caster.frontSpell') > 0 and we('caster.backPlain') == 0 and we('caster.frontPlain') > 10, (we('caster.backSpell'), we('caster.frontSpell'), we('caster.backPlain')))
+wx("""
+function firsts(party, boss, rng)
+  local res = AR.Battle(party, boss, rng or fixed(0.5), true)
+  local out = { ticks = {} }
+  for _, e in ipairs(res.events) do
+    if (e.k == "hit" or e.k == "spell") and e.a <= #party and not out[e.a] then out[e.a] = e.dmg end
+    if e.k == "tick" and e.t == #party + 1 then out.ticks[#out.ticks + 1] = e.dmg end
+  end
+  return out
+end
+function hitOf(atk, pace, soft) return math.max(1, math.floor(atk * (0.55 + 0.45 * 0.5) * pace * 1 * 1 * soft * 1)) end
+hunter = fr("H", 4000, 40, "back", 6); hunter.pc, hunter.cls, hunter.suit = true, "HUNTER", "guile"
+mage = fr("C", 4000, 40, "back", 7); mage.suit = "sorcery"
+rogue = fr("R", 4000, 40, "back", 5); rogue.pc, rogue.cls, rogue.suit = true, "ROGUE", "guile"
+P = { fr("A", 4000, 40, "front", 9), fr("B", 4000, 40, "back", 8), mage, hunter, rogue }
+dull = fr("Boss", 900000, 1, nil, 1)
+pc5 = AR.PaceOf({ P[1], P[2], P[3], P[4], P[5], dull })
+f5 = firsts(P, dull)
+alone = firsts({ fr("B", 4000, 40, "back", 8) }, dull); pc1 = AR.PaceOf({ P[2], dull })
+vf = firsts({ fr("V", 4000, 40, "front", 9, { venom = true }, { { w = "always", d = "venom" } }) }, dull)
+vb = firsts({ fr("A", 4000, 40, "front", 9), fr("V", 4000, 40, "back", 8, { venom = true }, { { w = "always", d = "venom" } }) }, dull)
+pc2 = AR.PaceOf({ P[1], P[2], dull })
+""")
+check('20d from the back row a card with no reach strikes seven tenths as hard; one with reach (Sorcery, or a hunter) at full strength, as from the front; a back row with nobody before it is the front and strikes in full',
+      we('f5[1]') == we('hitOf(40, pc5, 1)') and we('f5[2]') == we('hitOf(40, pc5, AR.FAR)') and we('f5[2]') < we('f5[1]') and we('f5[3]') == we('f5[1]') and we('f5[4]') == we('f5[1]') and we('f5[5]') == we('f5[2]')
+      and we('alone[1]') == we('hitOf(40, pc1, 1)') and we('AR.Reach(mage)') is True and we('AR.Reach(hunter)') is True and not we('AR.Reach(rogue)') and not we('AR.Reach(P[1])') and not we('AR.Reach(nil)'),
+      (we('f5[1]'), we('f5[2]'), we('f5[3]'), we('f5[4]'), we('f5[5]'), we('alone[1]')))
+check('20e a poison laid from the back row without reach bites seven tenths as hard too',
+      we('vf.ticks[1]') == we('math.max(1, math.floor(40 * AR.PaceOf({ P[1], dull }) * 0.25 * 1 * 1))') and we('vb.ticks[1]') == we('math.max(1, math.floor(40 * pc2 * 0.25 * 1 * AR.FAR))') and we('vb.ticks[1]') < we('vf.ticks[1]'), (we('vf.ticks[1]'), we('vb.ticks[1]')))
+wx("""
+function guards(party, boss, seeds, who, wall)
+  local t = { early = 0, late = 0, first = nil, wrong = 0, elsewhere = 0 }
+  local B = #party + 1
+  for seed = 1, seeds do
+    local res = AR.Battle(party, boss, AR.Rng(seed), true)
+    local down, left, acted = false, 0, false
+    for _, e in ipairs(res.events) do
+      if e.k == "down" and e.t == wall then down = true end
+      if e.a == who and not acted then acted = true; if seed == 1 then t.first = e.k end end
+      if e.k == "guard" and e.a == who then
+        if down then t.late = t.late + 1 else t.early = t.early + 1 end
+        left = 2 * AR.BLOWS
+      end
+      if e.a == B and (e.k == "hit" or e.k == "miss") then
+        if left > 0 then
+          if e.t ~= who then t.wrong = t.wrong + 1 end
+          left = left - 1
+        elseif e.t ~= who then t.elsewhere = t.elsewhere + 1 end
+      end
+    end
+  end
+  return t
+end
+G = { { guard = true }, { { w = "always", d = "guard" } } }
+gBack = guards({ fr("G", 900000, 5, "back", 9, G[1], G[2]), fr("F", 60, 5, "front", 8) }, fr("Boss", 900000, 5, nil, 1), 10, 1, 2)
+gFront = guards({ fr("G", 900000, 5, "front", 9, G[1], G[2]), fr("P", 900000, 5, "front", 8) }, fr("Boss", 900000, 40, nil, 1), 10, 1, 0)
+""")
+check('20f Guard is for the front row: a card behind others does not guard (it strikes) until nobody stands before it; in front it guards at its first turn',
+      we('gBack.early') == 0 and we('gBack.late') > 5 and we('gBack.first') in ('hit', 'miss') and we('gFront.first') == 'guard' and we('gFront.early') >= 10, (we('gBack.early'), we('gBack.late'), we('gBack.first'), we('gFront.first')))
+check('20g a guard takes the boss\'s next four blows, two rounds of them, and no more: every one of the four lands on the guard, and between two guards the boss strikes the other card too',
+      we('gFront.wrong') == 0 and we('gFront.elsewhere') > 20, (we('gFront.wrong'), we('gFront.elsewhere')))
+wx("""
+function actors(party, boss, rng, n)
+  local res = AR.Battle(party, boss, rng, true)
+  local t = {}
+  for _, e in ipairs(res.events) do
+    if e.a and (e.k == "hit" or e.k == "miss" or e.k == "spell" or e.k == "skip") and #t < n then t[#t + 1] = e.a end
+  end
+  return table.concat(t, ""), res
+end
+function two(a1, a2, ab) return { fr("C1", 900000, 5, "front", a1), fr("C2", 900000, 5, "front", a2) }, fr("Boss", 900000, 5, nil, ab) end
+p1, b1 = two(12, 2, 5); o1 = actors(p1, b1, fixed(0.5), 8)
+p2, b2 = two(2, 12, 20); o2 = actors(p2, b2, fixed(0.5), 8)
+p3, b3 = two(5, 5, 5); o3 = actors(p3, b3, fixed(0.9, 0.1, 0.5), 4)
+p4, b4 = two(5, 5, 5); o4 = actors(p4, b4, fixed(0.5, 0.9, 0.1, 0.5), 4)
+p5, b5 = two(AR.ORDINARY + 1, AR.ORDINARY - 1, nil); o5 = actors(p5, b5, fixed(0.5), 4)
+o6, r6 = actors({ fr("C1", 5000, 0, "front", 12), fr("C2", 5000, 0, "front", 2) }, fr("Boss", 5000, 0, nil, 5), fixed(0.5), 1000)
+""")
+check('20h a round goes by Agility, the quickest first; the boss acts in its turn like anyone, and its second blow comes when all have acted',
+      we('o1') == '13231323' and we('o2') == '32133213', (we('o1'), we('o2')))
+check('20i between equals the dice decide, anew each round; a fighter whose Agility is not known counts as ordinary',
+      we('o3') == '2313' and we('o4') == '3123' and we('o5') == '1323', (we('o3'), we('o4'), we('o5')))
+wx('n6 = { 0, 0, 0 }; for ch in o6:gmatch(".") do n6[tonumber(ch)] = n6[tonumber(ch)] + 1 end')
+check('20j the boss strikes twice in every round, each card once', we('r6.rounds') == 30 and we('r6.out') == 'time' and we('n6[3]') == 60 and we('n6[1]') == 30 and we('n6[2]') == 30, (we('r6.rounds'), we('n6[1]'), we('n6[3]')))
+wx("""
+function wear(keys, rules)
+  local card = fr("C", 900000, 40, "front", 12, keys, rules)
+  local away = fr("Z", 1, 1e9, "back", 20, nil, { { w = "always", d = "withdraw" } })
+  local boss = fr("Boss", 900000, 40, nil, 1)
+  local res = AR.Battle({ card, away }, boss, fixed(0.5), true)
+  local t = { blows = {}, tickAt = {}, pace = AR.PaceOf({ card, away, boss }) }
+  for _, e in ipairs(res.events) do
+    if e.a == 3 and e.k == "hit" then t.blows[#t.blows + 1] = e.dmg end
+    if e.a == 3 and e.k == "miss" then t.blows[#t.blows + 1] = 0 end
+    if e.k == "tick" and e.t == 3 then t.tickAt[#t.tickAt + 1] = #t.blows end
+  end
+  return t
+end
+pl = wear({ plague = true }, { { w = "always", d = "plague" } })
+vn = wear({ venom = true }, { { w = "always", d = "venom" } })
+soft, full = math.max(1, math.floor(40 * 0.775 * pl.pace * 1 * 0.7 * 1 * 1)), math.max(1, math.floor(40 * 0.775 * pl.pace * 1 * 1 * 1 * 1))
+""")
+check('20k what is laid on the boss wears off by the round, not by the blow: a plague softens three rounds of its blows, six of them, and the seventh is whole again',
+      we('pl.pace') == 1 and we('soft') == 21 and we('full') == 31 and all(we('pl.blows[%d]' % i) == we('soft') for i in range(1, 7)) and we('pl.blows[7]') == we('full') and we('pl.blows[8]') == we('full') and we('pl.blows[9]') == we('soft'), [we('pl.blows[%d]' % i) for i in range(1, 10)])
+check('20l a poison bites the boss once a round, at its first blow of it, three rounds running',
+      [we('vn.tickAt[%d]' % i) for i in range(1, 5)] == [0, 2, 4, 6], [we('vn.tickAt[%d]' % i) for i in range(1, 6)])
+wx("""
+function taints(roll)
+  local card = fr("C", 900000, 5, "front", 12)
+  local res = AR.Battle({ card }, fr("Boss", 900000, 5, nil, 1, { venom = true, stun = "Stun", plague = true, hex = true }), fixed(roll), true)
+  local t = {}
+  for _, e in ipairs(res.events) do if e.a == 2 and (e.k == "venom" or e.k == "stun" or e.k == "plague" or e.k == "hex") then t[e.k] = (t[e.k] or 0) + 1 end end
+  return t
+end
+t20, t10, t085 = taints(0.2), taints(0.1), taints(0.085)
+""")
+check('20m the boss\'s tricks come half as often with a blow, there being two blows a round: dice that would have poisoned before (under three tenths) no longer do; under fifteen in a hundred they do, and a stun under nine',
+      we('t20.venom') is None and we('t20.plague') is None and we('t20.hex') is None and we('t20.stun') is None and we('t10.venom') > 0 and we('t10.plague') > 0 and we('t10.hex') > 0 and we('t10.stun') is None and we('t085.stun') > 0
+      and we('AR.TAINT') == 0.30 and we('AR.STUN') == 0.18, (we('t10.venom'), we('t10.stun'), we('t085.stun')))
+wx('sg = { mk("A", 9, 9), mk("B", 9, 9) }; sg[1].u, sg[2].u = 1, 2; s0 = AR.Signature(sg, mk("Boss", 9, 9)); sg[2].row = "back"; s1 = AR.Signature(sg, mk("Boss", 9, 9)); sg[2].row = "front"; s2 = AR.Signature(sg, mk("Boss", 9, 9))')
+check('20n a card moved to the other row is another fight to foretell', we('s0 ~= s1') and we('s0 == s2') and '/b' in we('s1') and '/b' not in we('s0'))
+# the board as a new player meets it
+wx('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; a = AR.Bank(); PS, LY = win.partySide, AR.Layout')
+wx('function K(f) return f.scale or 1 end function X(f) return f.point[4] * K(f) end function Y(f) return -f.point[5] * K(f) end function near(a, b) return math.abs(a - b) < 0.001 end')
+if we('MinimalUIDB.arenafail'): print('five seats, the window: ' + str(we('MinimalUIDB.arenafail')))
+wx('okPlace, nf, nb, wf, wb = true, 0, 0, 0, 0; for i, u in ipairs(a.party) do local row = AR.RowOf(a, u); if row == "back" then nb = nb + 1 else nf = nf + 1 end; local n = row == "back" and nb or nf; local s = AR.Seats[AR.SpotKey(row, n)]; '
+   'local want = AR.Reach(S.party[i]) and "back" or "front"; if (want == "back" and wb >= 3) or (want == "front" and wf >= 3) then want = want == "back" and "front" or "back" end; if want == "back" then wb = wb + 1 else wf = wf + 1 end; if not (C[i].shown and near(X(C[i]), X(s)) and near(Y(C[i]), Y(s)) and S.party[i].row == row and want == row) then okPlace = false end end; free = 0; for k = 1, 6 do if AR.Seats[k].shown then free = free + 1 end end')
+check('20o opened for the first time: five first cards, all in the party, each in the row that suits it (with reach behind, the others in front; a row being full at three, the next stands in the other) and at its place on the board; one place is free; the boss is the card after them',
+      we('win.shown') and we('#a.deck') == 5 and we('#a.party') == 5 and we('#S.party') == 5 and we('okPlace') and we('nf') <= 3 and we('nb') <= 3 and we('nf + nb') == 5 and we('free') == 1 and we('PS.note.text') == '5 of 5'
+      and we('C[6].f.boss') and we('C[6].badge.text') == 'BOSS' and we('#C') == 6 and any('first 5 cards' in p for p in [we('PRINTS[%d]' % i) for i in range(1, we('#PRINTS') + 1)]), (we('nf'), we('nb'), we('free'), we('PS.note.text')))
+check('20p the board fits: both columns inside the party\'s side, the side clear of the boss\'s; the window is no smaller than made on a screen of 1920 by 1080, and on a narrow one it is fitted by its width',
+      all(we('X(C[%d]) >= X(PS) + 8 and X(C[%d]) + C[%d].w * K(C[%d]) + 8 <= X(PS) + PS.w' % (i, i, i, i)) for i in range(1, 6)) and we('X(PS) + PS.w + 60 <= X(win.bossSide)') and we('win.w') <= 1140 and we('AR.Fit(1080, win.h, 1920, win.w)') >= 1 and we('near(AR.Fit(2000, win.h, 1024, win.w), 1000 / win.w)'), (we('win.w'), we('win.h')))
+wx('GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); tip1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); tipB = table.concat(GameTooltip.lines or {}, "\\n"); C[6].scripts.OnLeave(C[6])')
+check('20q a party card\'s tooltip says what its row means; the boss\'s that it strikes twice a round and where its plain blows land',
+      we('AR.RowWords(S.party[1])') in we('tip1') and len(we('AR.RowWords(S.party[1])')) > 10 and 'It strikes twice a round. Its plain blows land on your front row.' in we('tipB') and we('AR.RowWords(nil)') == '', we('tipB'))
+wx('keepB = AR.Battle; AR.Battle = function(party, boss, rng, tell) return { out = "win", won = true, events = tell and {} or nil, rounds = 3, fell = { [2] = true }, left = {} } end')
+wx('S.sig = nil; AR:Refresh(); pips0 = {}; for i = 1, 5 do pips0[i] = AR.Pips(S.cards[i]) end; fell = S.cards[2]; win.go.onClick(); if S.state == "fight" then win.go.onClick() end; AR.Battle = keepB')
+check('20r a card that fell in a fight the party won: it earned with the rest and is marked so, it paid two pips where the others paid one, it keeps its place, it is counted as a fall and it is not said to be spent',
+      we('S.state') == 'over' and we('S.result.won') and we('C[2].under.text') == 'FELL \u00b7 +%d xp' % we('S.xp') and we('C[1].under.text') == '+%d xp' % we('S.xp') and we('fell.xp') == we('S.xp') and we('S.cards[1].xp') == we('S.xp')
+      and we('AR.Pips(fell)') == we('pips0[2]') - 2 and we('AR.Pips(S.cards[1])') == we('pips0[1]') - 1 and we('#a.party') == 5 and we('a.fallen') == 1 and 'to each card that stayed in the fight' in we('win.line.text') and 'Fallen and spent' not in we('win.line.text') and 'Out of vigor' not in we('win.line.text'),
+      (we('C[2].under.text'), we('AR.Pips(fell)'), we('pips0[2]'), we('win.line.text')))
+wx('win.go.onClick(); for i = #a.party, 1, -1 do AR.Unseat(a, a.party[i]) end; S.pin = nil; AR:Refresh()')
+check('20s with nobody in the party the board says what to do, and what the rows are for',
+      we('S.state') == 'ready' and we('#a.party') == 0 and we('PS.note.text') == '0 of 5' and we('saidAnywhere("Drag up to five cards from your deck onto the board: the front row takes the boss\'s blows, the back row is out of their reach.")') and not we('win.go.enabled'))
+wx('pinC = a.deck[1]; AR:Pin(pinC); pg = AR.Page; said = saidAnywhere(AR.Reach(AR.OfCard(pinC, AR.scale or 1)) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its blows land three tenths softer."); AR:Pin(pinC)')
+check('20t a card\'s page says whether it has reach', we('said'))
+
+wx('function has(s, w) return s:find(w, 1, true) ~= nil end; kw = {}; for _, k in ipairs(AR.KEYS) do kw[k[1]] = k[4] end')
+check('20u the words say the new rules: Guard is from the front row and for four blows, a Stun costs the boss two blows, what a card lays on the boss lasts by the round, Agility is also how early a card acts; a boss\'s tricks are said by the round, and its spell reaches the back row',
+      we('has(AR.ABIL.guard.long, "From the front row: the boss\'s next four blows must land on this card")') and we('has(AR.ABIL.stun.long, "costs the boss its next two blows")') and we('AR.ABIL.stun.short') == 'the boss loses two blows'
+      and we('has(AR.ABIL.venom.long, "three rounds running")') and we('has(AR.ABIL.plague.long, "for three rounds")') and we('has(AR.ABIL.hex.long, "for three rounds")') and we('has(AR.ABIL.bane.long, "two more rounds")')
+      and we('AR.STAT.agi.does') == 'How early in a round it acts, and how often a blow aimed at it misses.' and we('has(kw.stun, "About one round in five a blow of its")') and we('has(kw.venom, "About one round in three a blow of its")')
+      and we('has(kw.sorcery, "One blow in four it casts")') and we('has(kw.sorcery, "and that reaches your back row")'))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

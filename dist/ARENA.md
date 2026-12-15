@@ -16,6 +16,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- A party of FIVE in a front and a back row, the round's order by Agility, a boss that strikes
+  twice a round (0.1.971): step 2 of the new game, BUILT. UNSEEN IN GAME.
 - Drag and drop in the place of the boxes: a click opens a card's page, a right click or a drop
   seats it, spending is on the page (0.1.970). UNSEEN IN GAME.
 - A card's page is a panel beside the window (0.1.969; under the deck's list in 0.1.968, which
@@ -26,16 +28,118 @@ shelf ...") and is not repeated here. Newest decisions first.
   (0.1.966; the player on Hogger at 53 / 1158: "way too much for what this is"). UNSEEN IN GAME.
 - A card is five stats and any card can be spent on another for points (0.1.965): step 1
   of four of the new game (stats; the fight of five in two rows; schools and ability
-  cards; a run of rooms with mana). Steps 2 to 4 are drafts further down. UNSEEN IN GAME.
+  cards; a run of rooms with mana). Step 2 is built (above); steps 3 and 4 are drafts
+  further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
-## Rows: a party of five, front and back (DRAFT of 2026-12-14; NOTHING BUILT)
+## Five seats: two rows, turn order by Agility, the boss twice a round (0.1.971; `AR.PARTY`, `AR.ROW`, `AR.BLOWS`, `AR.FAR`, `AR.FALL`, `AR.Reach`, `AR.RowOf`, `AR.RowList`, `AR.Tidy`, `AR.Home`, `AR.SeatAt(a, u, row, n)`, `AR.Spots`, `AR.SpotKey`, `AR.SpotOf`, `AR.RowWords`, `a.back`, `AR.spots`, `S.taken`; tag `stage/before-five-seats`)
+
+The player, asked at the end of 0.1.970 "Should the party hold five now (the two-row fight),
+or stay at three?": "Build five seats". The draft below ("Rows") had four questions that were
+never answered, so every pick marked CLAUDE'S here is Claude's, made unasked, and was told to
+the player with the build. Any of them is theirs to change.
+
+### The fight (`AR.Battle`)
+
+- A fighter of the party carries `row` ("back", or anything else: the front). The deck keeps
+  it as `a.back[u] = true` for a card of the party that stands behind; `AR.Party` writes it
+  onto the fighters and never lets a row hold more than `AR.ROW` 3 (one too many stands in
+  the other); `AR.Tidy` drops anyone from `a.back` who is not in the party.
+- THE BOSS'S PLAIN BLOWS land on whoever guards, else on one of the cards "in front" by the
+  dice: the front row while any of it stands, else the back row (which is then the front in
+  everything: it is hit, strikes in full, may guard). A SPELL (a boss that casts: one blow
+  in four, decided before the target is picked) picks from everyone standing.
+- REACH (`AR.Reach(f)`): a Sorcery card, or a player's card of a hunter. From the back row
+  a card without it strikes `AR.FAR` 0.7 as hard, and so do the poison and the lingering
+  hurt it leaves. CLAUDE'S: reach by suit and class, no mark of its own on a card (it is
+  said in the card's tooltip and on its page; the draft's "a hunter needs a mark" is not built).
+- GUARD only from in front; it takes the boss's next `2 * AR.BLOWS` = four blows (two
+  rounds, as "two blows" was when the boss struck once). CLAUDE'S.
+- THE ROUND: everyone standing acts once, in the order of Agility (`AR.StatOf(f, "agi")`,
+  a fighter with none counts as `AR.ORDINARY`), the dice between equals, thrown anew each
+  round. The boss acts in its turn and `AR.BLOWS - 1` more times when all have acted.
+  (Before: a shuffled order.) Agility's line on the page says so.
+- THE BOSS TWICE A ROUND, so everything about it that was "a turn" had to be said again
+  (all CLAUDE'S): a STUN costs it `AR.BLOWS` blows (`bs.stunned` is a count for the boss; a
+  party card's `stunned` is still a yes or no); what a card lays on it (plague, hex) wears
+  off once a round, after its last blow, and a poison bites it once a round, at its first;
+  its own tricks (stun, venom, plague, hex) are rolled at `AR.STUN / AR.BLOWS` and
+  `AR.TAINT / AR.BLOWS` a blow, so about as often a round as before; its casting stays one
+  blow in four.
+- A FALL IN A WON FIGHT (`AR.Settle`): the card earns the xp like the standing and pays
+  `AR.FALL` 2 pips, not all; it keeps its seat while it has vigor. A lost fight is as
+  before. `a.fallen` still counts every fall. CLAUDE'S (the draft's rule 9 as proposed):
+  the front row falls in most fights it wins, and a card that takes the blows must be able
+  to grow.
+- NOT built, the draft's third question: cards do NOT lean by kind (a tank's health, a
+  caster's frailty). Stats and placed points are what make a card a tank today.
+
+### The numbers, measured on the player's real book (270 bosses on the ladder; scratch scripts, not kept)
+
+- With the boss as it was (2.6 health, 1.25 attack, one blow) three level 1 cards beat
+  rungs 1 to 4 a hundred times in a hundred and five walk over everything.
+- `AR.BOSS = { hp = 6.0, atk = 0.7 }` with two blows: five level 1 cards beat rungs 1 to 5
+  about 100 in 100 and rung 6 33 in 100 (where three stood under the old game); five
+  level 10 cards reach rung 213 (three reached 205); a blow of the boss is about 0.47 of a
+  card's health at the fair rung, a fight about 6.3 rounds. At 4.2 / 0.7 three level 1
+  cards still beat rung 1 89 in 100, but five reach rung 221: too far.
+- So the boss is MADE FOR FIVE: three level 1 cards beat rung 1 only 23 to 25 in 100.
+  Hence `AR.STARTER` 5 for a new deck. A deck of before is given nothing more (the player's
+  has six cards, all level 1, three in the party, 3 of 6 fights won, boss rung 1: its best
+  five reach about rung 14 to 17 now, as its best three did before; its best three alone
+  about rung 4). CLAUDE'S, all of it; the player was told a party of three is weak now.
+
+### The board
+
+- Six places for five cards (`AR.ROW * 2`): the party's side is two columns, the BACK ROW
+  on the left and the FRONT ROW on the right, nearer the boss (`spotAt(row, n)`,
+  `COL_GAP` 12, `PARTY_W` two cards wide; the window is 1128 wide, 142 more; `AR.Fit`
+  makes it smaller on a narrow screen as before). Places have numbers (`AR.SpotKey`: the
+  front row's 1 to 3, the back's 4 to 6; `AR.SpotOf` the other way). A card of the party
+  is drawn at its row's next place (`AR.spots` = `AR.Spots(S.party)`); the boss is
+  `cards[AR.PARTY + 1]`. An empty place says its row ("Front row" / "Back row").
+- ANY SPLIT up to three in a row (CLAUDE'S; the draft's first question). A drop names the
+  row: `AR.SeatAt(a, u, row, n)`: on a card, the two change places (seat AND row), or a card
+  from the deck takes that card's place and row; on a free place a card joins that row as
+  its last. With the party full a card from the deck lights only the places that hold a
+  card ("The party is full. Drop this card on the one it should replace.").
+- A right click (`AR.Seat`) puts a card in `AR.Home`: the back row for one with reach,
+  else the front; the other where that one is full. The line says the row it took.
+- After a won fight a card that fell reads "FELL · +N xp" (or "FELL · LEVEL UP") and is
+  not listed as spent unless it is out of vigor.
+- The line under a party card is no wider than a card and the gap now (it was as wide as
+  the side, which is two cards wide).
+
+### Tests
+
+`dist/tests/arena_deck.py`: 478 checks. The older journeys (sections 10 to 18) keep three
+first cards and a boss three can beat (`fresh()` sets `AR.STARTER = 3` and the boss to
+2.6 / 0.62 twice a round; `fresh(three=False)` is the game as it ships: the first runtime
+and section 20). Section 20 is this build: the rows (who is hit, 20b to 20e), Guard (20f,
+20g), the order (20h to 20j), what wears by the round (20k, 20l), the boss's tricks
+(20m), the board a new player meets (20o to 20t), the words (20u); 7f to 7n and 16da to
+16dm are the seats and the drag and drop on two rows. A FACT the checks had to learn: the
+fight's pace (`AR.PaceOf`) makes every fight about six blows long whatever the numbers, so
+a check that needs a long fight gives everybody an attack of nothing (every blow is 1) or
+adds a card of huge attack that withdraws at once (the pace is then 1).
+Bugs put back one at a time: 93 across the fight, the seats, the board and the words (the list is `mutfive_list.py` in the session's scratchpad, run with `mutfeats_head.txt` and `mutfeats_tail.txt` around it), each caught, ten by a crash of the test. The lists of before
+(`mutdrag_list.py` and older) name lines that have changed and are stale.
+
+### UNSEEN IN GAME, all of it
+
+The two columns and whether the window fits the player's screen; cards dragged between
+rows; a fight watched with the boss striking twice (the steps are shown one by one as
+before, so a round is longer to watch); "FELL · +N xp". NOT KNOWN: whether the boss's
+numbers feel right with real cards (they are measured on trial fights only).
+
+## Rows: a party of five, front and back (the DRAFT of 2026-12-14; BUILT in 0.1.971, see above for what was built and how it differs)
 
 The player: "let's switch this up to a 5-card party, with front-row back-row typical
 functionality. that should help define a "tank" position vs ranged. draft a first-go at
 rules for row positions please". What follows is Claude's draft; nothing of it is in
-Arena.lua. Do not build before the player has answered it.
+Arena.lua. Do not build before the player has answered it. (The player then said "Build
+five seats" without answering the four questions at its end: Claude's picks are above.)
 
 READ FIRST, in `AR.Battle` as it stands: one boss; each round everyone standing acts once
 in a shuffled order; the boss hits whoever guards, else ANYONE by the dice; a boss that
