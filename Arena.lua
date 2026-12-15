@@ -143,7 +143,10 @@ AR.TIERS = {
 -- 6, a boss 1 in 3, a talk 1 in 20): "let's lower all chances by 50%".
 -- `friend` is not how often a card is found but whose it is when one is,
 -- so it is as it was; so are the tiers' shares.
-AR.DROP = { kill = 1 / 50, talk = 1 / 40, friend = 0.25 }
+-- A TALK: 1 in 60 (0.1.977; 1 in 40 before). The player: "let's also
+-- decrease the odds of an NPC "chat" card award a bit". "A bit" read as a
+-- third fewer: Claude's number.
+AR.DROP = { kill = 1 / 50, talk = 1 / 60, friend = 0.25 }
 AR.FIND = {
     elite = { chance = 1 / 50, floor = 2 }, rare = { chance = 1 / 12, floor = 3 },
     rareelite = { chance = 1 / 12, floor = 3 }, worldboss = { chance = 1 / 6, floor = 4 },
@@ -1256,49 +1259,114 @@ function AR.Seat(a, u)
     setRow(a, u, row)
     return "in"
 end
--- A card dropped on place `n` of `row` ("front" or "back"). One of the
--- party already: it changes places (seat and row) with the card standing
--- there; on a free place it joins that row as its last. Else it takes the
--- place: a free one (the party not being full), or that of the card which
--- stood there, which leaves. Returns "in" (and the u of a card that left),
--- "moved", or "same" (dropped where it stood); nil for no such card or
--- place; nil, "spent"; nil, "full".
-function AR.SeatAt(a, u, row, n)
+-- A ROW IS AS LONG AS ITS CARDS (0.1.977). Until now a row was three
+-- places, drawn full or empty, and a card dropped on a card changed places
+-- with it or sent it away. The player: "instead of 6 slots, let's have 5,
+-- but have it adapt to where i drop the cards. if i drop one card on an
+-- empty board on either row, have it occupy the vertical center. all other
+-- placements stay hidden. if i drag a second card in and put it into the
+-- empty row, have it occupy that center, or if i go to place it in the same
+-- row as the first, then it switches to a 2-row (vertically centered)
+-- column. only if i place a third card in that row should it switch to 3
+-- row column." So a row has no empty places: it shows the cards it holds,
+-- centred, and a card dropped on a row JOINS it, at the turn the mouse is
+-- nearest to. Five cards, three to a row at most (Claude's reading of "5":
+-- the party as it was, with no sixth place drawn).
+-- What a drop of card `u` on `row` would be: "add" and how many the row
+-- then holds (the card joins it, or is one of it and takes another turn);
+-- "onto" and how many it holds (no room: the row full, or the party full
+-- and the card from the deck: it goes onto one of the row's cards); nil
+-- and why ("spent", "full"), nil alone for no such card or row.
+function AR.DropKind(a, u, row)
     local card = AR.Find(a, u)
-    if not card or (row ~= "front" and row ~= "back") or not plain(n) or n < 1 or n > AR.ROW then return nil end
-    local list = AR.RowList(a, row)
-    local there = list[floor(n)]
-    local at, its
-    for i, v in ipairs(a.party) do
-        if v == u then at = i end
-        if there and v == there then its = i end
+    if not card or (row ~= "front" and row ~= "back") then return nil end
+    local seated, m = false, 0
+    for _, v in ipairs(a.party) do
+        if v == u then seated = true elseif AR.RowOf(a, v) == row then m = m + 1 end
     end
-    if at then
-        if there == u then return "same" end
-        if there then
+    if not seated and AR.Pips(card) <= 0 then return nil, "spent" end
+    if m < AR.ROW and (seated or #a.party < AR.PARTY) then return "add", m + 1 end
+    if m > 0 then return "onto", m end
+    return nil, "full"
+end
+-- A card dropped on `row` at turn `n` (past the row's end: its last).
+-- "add": it stands at that turn of the row, the others after it one turn
+-- on. "onto": a card of the party changes places (seat and row) with the
+-- card at that turn; one from the deck takes its place, and that card
+-- leaves. Returns "in" (and the u of a card that left), "moved", or "same"
+-- (nothing changed); nil for no such card, row or turn; nil, "spent";
+-- nil, "full".
+function AR.SeatAt(a, u, row, n)
+    if not plain(n) or n < 1 or n > AR.ROW then return nil end
+    local kind, count = AR.DropKind(a, u, row)
+    if not kind then return nil, count end
+    n = min(floor(n), count)
+    local list, at = {}, nil
+    for i, v in ipairs(a.party) do
+        if v == u then at = i elseif AR.RowOf(a, v) == row then list[#list + 1] = v end
+    end
+    local function seatOf(v)
+        for i, w in ipairs(a.party) do if w == v then return i end end
+    end
+    if kind == "onto" then
+        local there = list[n]
+        local its = seatOf(there)
+        if at then
             local mine = AR.RowOf(a, u)
             a.party[at], a.party[its] = there, u
             setRow(a, u, row)
             setRow(a, there, mine)
             return "moved"
         end
-        if AR.RowOf(a, u) == row and list[#list] == u then return "same" end
-        table.remove(a.party, at)
-        a.party[#a.party + 1] = u
-        setRow(a, u, row)
-        return "moved"
-    end
-    if AR.Pips(card) <= 0 then return nil, "spent" end
-    if there then
         a.party[its] = u
         a.back[there] = nil
         setRow(a, u, row)
         return "in", there
     end
-    if #a.party >= AR.PARTY then return nil, "full" end
-    a.party[#a.party + 1] = u
+    local was = at and (table.concat(a.party, ",") .. AR.RowOf(a, u)) or nil
+    if at then table.remove(a.party, at) end
+    -- (before the card whose turn it takes; after the row's last; a row
+    -- with nobody else: the seat it had, or the party's last)
+    local pos
+    if list[n] then pos = seatOf(list[n])
+    elseif #list > 0 then pos = seatOf(list[#list]) + 1
+    else pos = at or (#a.party + 1) end
+    table.insert(a.party, min(pos, #a.party + 1), u)
     setRow(a, u, row)
-    return "in"
+    if not at then return "in" end
+    return (table.concat(a.party, ",") .. row) == was and "same" or "moved"
+end
+-- What the board would show were card `u` dropped on `row` at turn `n`,
+-- with nothing changed: { spots = { [u of a card of the party] = { row, n,
+-- of } }, hole = the place a card from the deck would take, aim = the u of
+-- the card it would send away }; nil where the drop would be refused.
+function AR.Peek(a, u, row, n)
+    if type(a) ~= "table" then return nil end
+    local b = { deck = a.deck, party = {}, back = {} }
+    local seated = false
+    for i, v in ipairs(a.party) do
+        b.party[i] = v
+        if v == u then seated = true end
+    end
+    for v, on in pairs(a.back) do b.back[v] = on end
+    local how, there = AR.SeatAt(b, u, row, n)
+    if not how then return nil end
+    local out = { spots = {}, how = how }
+    local count, seen = { front = 0, back = 0 }, { front = 0, back = 0 }
+    for _, v in ipairs(b.party) do
+        local r = AR.RowOf(b, v)
+        count[r] = count[r] + 1
+    end
+    for _, v in ipairs(b.party) do
+        local r = AR.RowOf(b, v)
+        seen[r] = seen[r] + 1
+        out.spots[v] = { row = r, n = seen[r], of = count[r] }
+    end
+    if not seated then
+        if there then out.aim = there else out.hole = out.spots[u] end
+        out.spots[u] = nil
+    end
+    return out
 end
 -- Out of the party: "out", or nothing for a card that was not in it.
 function AR.Unseat(a, u)
@@ -1337,7 +1405,8 @@ function AR.Party(a, k)
     end
     return cards, fighters
 end
--- Where each of a party stands: { { row, n (its place in the row) }, ... }.
+-- Where each of a party stands: { { row, n (its turn in the row), of (how
+-- many the row holds) }, ... }.
 function AR.Spots(fighters)
     local out, count = {}, { front = 0, back = 0 }
     for i, f in ipairs(fighters or {}) do
@@ -1345,6 +1414,7 @@ function AR.Spots(fighters)
         count[row] = count[row] + 1
         out[i] = { row = row, n = count[row] }
     end
+    for _, sp in ipairs(out) do sp.of = count[sp.row] end
     return out
 end
 -- The first time, with nothing in the deck: the AR.STARTER weakest plain
@@ -2185,7 +2255,8 @@ AR.POMP = {
 }
 -- (fly, slide, fade: seconds; beat: from one flash to the next; flash: how
 -- long one lasts; rest: the card's size while it sits, of its size in the
--- middle (0.6 at first, 0.96 since the player's "about 60% larger"); edge:
+-- middle (0.6 at first, 0.96 since the player's "about 60% larger", 1.2
+-- since "increase the top-left card award preview by 25% please"); edge:
 -- how far the sitting card's left and top edges stand from the screen's;
 -- up: how far over the screen's middle it is held, of the screen's height;
 -- rise: how far under that it starts; hurry: how long one sits while
@@ -2193,7 +2264,7 @@ AR.POMP = {
 -- was 0.55 s to the left's middle; to the top left it is a longer way and
 -- "drift" was the word, so 0.9.)
 -- (w, h: a card as made, the same numbers as CW and CH further down)
-AR.FAN = { fly = 0.32, slide = 0.9, fade = 0.6, beat = 0.3, flash = 0.55, rest = 0.96, edge = 40, up = 0.10, rise = 0.30, hurry = 0.8, most = 6, spin = 0.25, spark = 0.9, w = 186, h = 286 }
+AR.FAN = { fly = 0.32, slide = 0.9, fade = 0.6, beat = 0.3, flash = 0.55, rest = 1.2, edge = 40, up = 0.10, rise = 0.30, hurry = 0.8, most = 6, spin = 0.25, spark = 0.9, w = 186, h = 286 }
 function AR.FanPlan(q)
     q = max(1, min(#AR.POMP, plain(q) and floor(q) or 1))
     local p, F = AR.POMP[q], AR.FAN
@@ -2335,9 +2406,9 @@ local DECK_W, RH, RGAP = 330, 20, 1
 -- TWO ROWS (0.1.971): the party's side is two columns of AR.ROW places,
 -- the BACK row on the left and the FRONT row on the right, nearer the
 -- boss; a card stands at the place its row and its turn in the row give
--- it (AR.Spots), so the window is one card and COL_GAP wider. Six places
--- for a party of five: one is always free, which is what lets a card be
--- moved from one row to the other.
+-- it (AR.Spots), so the window is one card and COL_GAP wider. (Six places
+-- were drawn for a party of five until 0.1.977; none is drawn now: a row
+-- is as long as its cards, see AR.DropKind.)
 local COL_GAP = 12
 local PARTY_W = PAD + PW + COL_GAP + PW + PAD
 local PANEL_H = HEAD + PH * AR.ROW + GAP * (AR.ROW - 1) + UNDER_H + PAD
@@ -2399,17 +2470,22 @@ local LINE_Y = TOP + PANEL_H + 9
 local H = floor(TOP + PANEL_H + LINE_H + 12 + FOOT_H + 0.5)
 local RULES_X = BOSS_X
 -- (a place of the party's side, from the window's left and down from its
--- top: the back row is the left column, `n` counts from the top)
-local function spotAt(row, n)
-    return PARTY_X + PAD + (row == "back" and 0 or PW + COL_GAP), TOP + HEAD + (n - 1) * (PH + GAP)
+-- top: the back row is the left column, `n` counts from the top, and a
+-- row of `of` cards stands in the column's middle: one alone at half
+-- height, two about it, three filling it. `of` not given: three.)
+local function rowTop(of)
+    of = (plain(of) and of >= 1) and min(AR.ROW, floor(of)) or AR.ROW
+    return TOP + HEAD + (AR.ROW - of) * (PH + GAP) / 2
 end
--- The places by number: the front row's are 1 to AR.ROW, then the back's.
-function AR.SpotKey(row, n) return (row == "back" and AR.ROW or 0) + n end
-function AR.SpotOf(key)
-    if not plain(key) or key < 1 or key > AR.ROW * 2 then return nil end
-    key = floor(key)
-    if key > AR.ROW then return "back", key - AR.ROW end
-    return "front", key
+local function spotAt(row, n, of)
+    return PARTY_X + PAD + (row == "back" and 0 or PW + COL_GAP), rowTop(of) + (n - 1) * (PH + GAP)
+end
+-- The turn of a row of `count` cards nearest to a point `down` under the
+-- window's top (in the window's units); not known: the row's last.
+function AR.TurnAt(down, count)
+    count = (plain(count) and count >= 1) and min(AR.ROW, floor(count)) or 1
+    if not plain(down) then return count end
+    return max(1, min(count, floor((down - rowTop(count) + GAP / 2) / (PH + GAP)) + 1))
 end
 -- (where a card stands on the window and how large: one of the party at
 -- the place AR.spots gives its seat (not known: the front row, by its
@@ -2425,8 +2501,13 @@ local function cardAt(i)
         return x, y, QK
     end
     if i > AR.PARTY then return BOSS_X + PAD, TOP + HEAD, BK end
+    -- (while a card is carried over a row: where each would stand were
+    -- it let go there, AR.peek)
     local sp = AR.spots and AR.spots[i]
-    local x, y = spotAt(sp and sp.row or "front", sp and sp.n or min(i, AR.ROW))
+    local st = AR.State
+    local held = AR.peek and st and st.cards and st.cards[i]
+    sp = held and AR.peek.spots[held.u] or sp
+    local x, y = spotAt(sp and sp.row or "front", sp and sp.n or min(i, AR.ROW), sp and sp.of)
     return x, y, PK
 end
 -- (the window made smaller where the screen is not high enough for it, or,
@@ -2592,6 +2673,62 @@ function AR.StatLines(f, card)
     line("spi", f.keys.mend and ("a Mend of " .. f.heal) or "no Mend yet")
     return out
 end
+-- THE PAGE'S STATS ARE TILES WITH TOOLTIPS (0.1.977). Under the five
+-- tiles stood five lines, each stat's name and what it comes to ("Strength
+-- ... a blow of 5"). The player, with that part ringed in red: "can we
+-- consolidate this section into tooltipped stat cards instead of spelling
+-- out the stat effects? also, let's add a Tier/Quality line somewhere that
+-- has a tooltip about how that effects the card. we'll refine from there."
+-- So the lines are gone and a tile's tooltip says it all; and under Vigor
+-- stands a line "Tier" with the tier's word, whose tooltip is AR.TierTip.
+-- A tooltip here is a list of { words, r, g, b }, the first its title.
+local TIP_BODY, TIP_DIM = { 0.86, 0.89, 0.94 }, { 0.6, 0.6, 0.65 }
+local function tipLine(out, words, col) out[#out + 1] = { words, col[1], col[2], col[3] } end
+-- A stat's tile: `l` is one of AR.StatLines, `col` the stat's colour.
+function AR.StatTip(l, col)
+    local out = {}
+    local st = type(l) == "table" and AR.STAT[l[1] or ""] or nil
+    if not st then return out end
+    tipLine(out, st.word .. "  " .. tostring(l[3]), col or { 1, 1, 1 })
+    tipLine(out, st.does, TIP_BODY)
+    if l[5] then tipLine(out, "Now: " .. l[5] .. ".", TIP_BODY) end
+    if plain(l[4]) and l[4] > 0 then tipLine(out, l[4] .. " of it from points placed on this card.", { 0.95, 0.76, 0.34 }) end
+    return out
+end
+-- What a card's tier does for it, every number read from AR.TIERS.
+local NTH = { [2] = "second", [3] = "third", [4] = "fourth", [5] = "fifth" }
+function AR.TierTip(card)
+    local out = {}
+    if type(card) ~= "table" then return out end
+    local q, tier = AR.TierOf(card)
+    tipLine(out, tier.word, AR.TierColor(q))
+    local more = floor((tier.mul - 1) * 100 + 0.5)
+    tipLine(out, more > 0 and ("Health and attack " .. more .. "% over a Common card's.") or "Its creature's own health and attack, nothing added.", TIP_BODY)
+    tipLine(out, "It can reach level " .. tier.cap .. " and hold " .. tier.slots .. " rules.", TIP_BODY)
+    local up = tier.cap - 1
+    local pts = up + (tier.every and floor(up / tier.every) or 0)
+    tipLine(out, "A point to place at every level it rises"
+        .. (tier.every == 1 and ", and a second with each" or (tier.every and (", and one more at every " .. (NTH[tier.every] or (tier.every .. "th")) .. " level") or ""))
+        .. ": " .. pts .. " by level " .. tier.cap .. ".", TIP_BODY)
+    local pay = AR.PAY[q] or 1
+    if not card.z then
+        tipLine(out, "Spent on another card it gives " .. pay .. (pay == 1 and " point" or " points") .. "; offered for luck, " .. tier.luck .. " lucky finds.", TIP_BODY)
+    end
+    -- (in a hundred where that is a whole number, else in a thousand)
+    local share = tier.share * 100
+    local whole = math.abs(share - floor(share + 0.5)) < 1e-6
+    tipLine(out, "About " .. (whole and (floor(share + 0.5) .. " in 100") or (floor(share * 10 + 0.5) .. " in 1000")) .. " cards found are " .. tier.word .. ".", TIP_DIM)
+    return out
+end
+-- (a tooltip of that kind shown on `owner`)
+function AR.ShowTip(owner, lines)
+    if type(lines) ~= "table" or not lines[1] then return false end
+    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+    GameTooltip:SetText(lines[1][1], lines[1][2], lines[1][3], lines[1][4])
+    for i = 2, #lines do GameTooltip:AddLine(lines[i][1], lines[i][2], lines[i][3], lines[i][4], true) end
+    GameTooltip:Show()
+    return true
+end
 -- What a card can be spent on, as the lines of a menu: { key, label }.
 -- "<stat>:<u>" spends it on card <u> of the party for points of that stat
 -- (each stat it gives, each card seated; `only`: that card of the party
@@ -2635,7 +2772,8 @@ end
 -- SetPortraitZoom(0.6), head and shoulders; and this addon's unit frames
 -- set SetPortraitZoom and SetCamDistanceScale after every SetUnit, which
 -- is seen to work here. So a picture is framed one of two ways:
---   bust   the game's portrait at 0.6 (a CARD's small picture)
+--   bust   the game's portrait at 0.6 (a CARD's small picture; changed
+--          since, see under)
 --   whole  the whole figure, the camera 1.3 times as far (a PAGE's big
 --          picture): by the measure above the figure is then 0.81 of the
 --          box with its head 6 hundredths of the box under the top edge
@@ -2643,7 +2781,20 @@ end
 -- Which way a card is framed is Claude's pick; /men arena portrait flips
 -- it for a look (AR.db.portrait). `MinimalUIDB.arenalook` counts what was
 -- done and what could not be.
-AR.LOOKS = { bust = { zoom = 0.6, back = 1 }, whole = { zoom = 0, back = 1.3 } }
+-- THE BUST AIMS AT THE FACE (0.1.977). The player on 0.1.976, with a
+-- found card showing a woman from the neck to the hips: "did we go the
+-- wrong direction with the zoom?" For her, yes. 0.6 is a camera PART of
+-- the way from the whole figure to the face: where that lands differs by
+-- figure, and the game uses it in pictures taller than wide. In that same
+-- build's window a dwarf and a wolf came out head and shoulders and a
+-- night elf's head touched the top edge; this woman's was over it. So the
+-- bust is now what this addon's unit frames do for theirs, seen right in
+-- game for every race: the portrait camera itself (1: it looks AT the
+-- face, whatever the figure) drawn back for the shoulders. 1.7 times is
+-- Claude's number (the unit frames' round bust is 1.5; a card's picture
+-- is wider and wants a little chest). NOT KNOWN: whether a found card,
+-- shown larger, frames differently from a card of the board.
+AR.LOOKS = { bust = { zoom = 1, back = 1.7 }, whole = { zoom = 0, back = 1.3 } }
 AR.LOOK_AT = { card = "bust", page = "whole" }
 local function lookNote(what)
     if not MinimalUIDB then return end
@@ -3496,10 +3647,8 @@ function AR:Refresh()
                 if c.model then c.model.wants = nil end
             end
         end
-        -- (the places nobody stands at)
-        S.taken = {}
-        for i in ipairs(S.party) do S.taken[AR.SpotKey(AR.spots[i].row, AR.spots[i].n)] = true end
-        for key, seat in ipairs(seats) do seat:SetShown(not S.taken[key] and S.boss ~= nil) end
+        -- (no place is drawn that nobody stands at: an outline shows only
+        -- while a card is carried, AR.DragPaint)
         local bc = cards[AR.PARTY + 1]
         local pack = S.boss and S.boss.list
         -- (a pack: its cards in the boss's place, its name in the side's
@@ -3630,6 +3779,14 @@ function AR:Refresh()
     end
     -- the footer
     local canStep = ready and S.boss ~= nil
+    -- (the hint stands left of the Clear pill while that is there)
+    local canClear = ready and #(S.party or {}) > 0
+    if win.clearUp ~= canClear then
+        win.clearUp = canClear
+        win.clear:SetShown(canClear)
+        win.bossLabel:ClearAllPoints()
+        win.bossLabel:SetPoint("RIGHT", canClear and win.clear or win.go, "LEFT", -14, 0)
+    end
     win.weaker:SetShown(canStep)
     win.stronger:SetShown(canStep)
     win.bossLabel:SetShown(canStep)
@@ -3641,6 +3798,25 @@ function AR:Refresh()
     win.go:Repaint()
 end
 
+-- THE BOARD CLEARED (0.1.977). The player: "let's also add a "clear
+-- board" option to quickly clear it all". Every card of the party back in
+-- the deck, at once; a pill in the window's foot, left of Fight (Claude's
+-- place for it: the foot is where the window's actions are), shown while
+-- a party stands and no fight is on. True when something was cleared.
+function AR:Clear()
+    local a = AR.Bank()
+    if not a or not win or S.state ~= "ready" then return false end
+    local n = #a.party
+    if n == 0 then return false end
+    for i = n, 1, -1 do a.party[i] = nil end
+    for u in pairs(a.back) do a.back[u] = nil end
+    S.sel = nil
+    self:Refresh()
+    AR.Sound("unseat")
+    win.line:SetText("The board is cleared: " .. n .. (n == 1 and " card is" or " cards are") .. " back in your deck.")
+    win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+    return true
+end
 -- A card right-clicked (in the deck, or on the table): into the party or
 -- out of it.
 function AR:Toggle(card)
@@ -3665,9 +3841,9 @@ end
 -- checkboxes, and on left-click, open the info panel for the card.
 -- drag/drop or right-click adds the card to the board." A row of the deck
 -- or a card of the party held and dragged is CARRIED: a small card of it
--- follows the mouse (win.ghost) and the seats light up (win.drops, the
--- one under the mouse strongly). Let go over a seat it takes that seat
--- (AR.SeatAt: the card there leaves, or the two change places); a card of
+-- follows the mouse (win.ghost) and the board shows what letting go would
+-- give (AR.DragPaint). Let go over a row it joins that row (AR.SeatAt; no
+-- room: it goes onto a card of it); a card of
 -- the party let go over the deck's side is out; let go anywhere else,
 -- nothing. S.drag = { card, seat (it came from, of the party) }.
 function AR:DragStart(card, seat)
@@ -3681,33 +3857,90 @@ function AR:DragStart(card, seat)
     AR.DragPaint()
     AR.Sound("pick")
 end
--- Where the mouse is, of the places a carried card can be let go: a
--- place's number (AR.SpotKey), "deck", or nothing.
+-- How far under the window's top the mouse is, in the window's units;
+-- nothing where that can't be read.
+function AR.MouseDown()
+    if not win or not GetCursorPosition then return nil end
+    local ok, down = pcall(function()
+        local _, y = GetCursorPosition()
+        local k, top = win:GetEffectiveScale(), win:GetTop()
+        if not (plain(y) and plain(k) and plain(top)) or k <= 0 then return nil end
+        return top - y / k
+    end)
+    return ok and down or nil
+end
+-- Where the mouse is, of where a carried card can be let go: a row
+-- ("front" or "back") and the turn in it the mouse is nearest to (of the
+-- turns the row would have with the card: AR.DropKind), "deck", or nothing.
+local ROWS = { "front", "back" }
 function AR.DropAt()
     if not win then return nil end
-    for i, z in ipairs(win.drops) do
+    for _, row in ipairs(ROWS) do
+        local z = win.cols[row]
         local ok, over = pcall(z.IsMouseOver, z)
-        if ok and over then return i end
+        if ok and over then
+            local a, d = AR.Bank(), S.drag
+            local kind, count
+            if a and d then kind, count = AR.DropKind(a, d.card.u, row) end
+            return row, kind and AR.TurnAt(AR.MouseDown(), count) or 1
+        end
     end
     local ok, over = pcall(win.deckSide.IsMouseOver, win.deckSide)
     if ok and over then return "deck" end
 end
--- The places while a card is carried: washed in the accent, the one under
--- the mouse strongly, and an empty one says so. With the party full a card
--- from the deck can only take a card's place: the free place stays dark.
--- Drawn anew only when the place under the mouse changes.
+-- The board while a card is carried. Over a row, the board shows what
+-- letting go there would give (AR.Peek): the row's cards make room, a card
+-- of the party stands where it would, and for a card from the deck an
+-- OUTLINE marks the place it would take ("Drop it here"), or a wash lies on
+-- the card it would send away. A row with nobody in it that could take the
+-- card shows a dim outline at its middle, so there is somewhere to aim
+-- (Claude's, unasked; at rest no empty place is ever drawn). Drawn anew
+-- only when the row or the turn under the mouse changes.
 function AR.DragPaint()
     if not win then return end
     local d = S.drag
-    local at = d and AR.DropAt() or nil
-    local key = d and (at or "none") or "off"
+    local at, n
+    if d then at, n = AR.DropAt() end
+    local key = d and ((at or "none") .. (n or "")) or "off"
     if win.dropKey == key then return end
     win.dropKey = key
-    local full = d and not d.seat and #(S.party or {}) >= AR.PARTY
-    for i, z in ipairs(win.drops) do
-        local open = d and (not full or (S.taken and S.taken[i])) and true or false
-        z.wash(T.accent[1], T.accent[2], T.accent[3], open and (at == i and 0.30 or 0.08) or 0)
-        if seats[i] then seats[i].words:SetText(open and "Drop it here" or seats[i].idle) end
+    local a = d and AR.Bank() or nil
+    AR.peek = (a and (at == "front" or at == "back")) and AR.Peek(a, d.card.u, at, n) or nil
+    local peek = AR.peek
+    local held = { front = 0, back = 0 }
+    for i = 1, AR.PARTY do
+        local c, card = cards[i], S.cards and S.cards[i]
+        if c and c.f and card then
+            place(c)
+            local sp = (peek and peek.spots[card.u]) or (AR.spots and AR.spots[i])
+            if sp then held[sp.row] = held[sp.row] + 1 end
+        end
+    end
+    for _, row in ipairs(ROWS) do
+        local seat = seats[row]
+        local hole = peek and peek.hole and peek.hole.row == row and peek.hole or nil
+        local open = not hole and a and held[row] == 0 and AR.DropKind(a, d.card.u, row) == "add"
+        seat:SetShown((hole or open) and true or false)
+        if hole or open then
+            local x, y = spotAt(row, hole and hole.n or 1, hole and hole.of or 1)
+            seat:ClearAllPoints()
+            seat:SetPoint("TOPLEFT", win, "TOPLEFT", x, -y)
+            seat.words:SetText(hole and "Drop it here" or seat.idle)
+            seat.wash(T.accent[1], T.accent[2], T.accent[3], hole and 0.30 or 0.08)
+        end
+    end
+    -- (the card a carried one would send away)
+    local aim
+    if peek and peek.aim then
+        for i = 1, AR.PARTY do
+            if S.cards and S.cards[i] and S.cards[i].u == peek.aim then aim = AR.spots and AR.spots[i] end
+        end
+    end
+    win.aim:SetShown(aim ~= nil)
+    if aim then
+        local x, y = spotAt(aim.row, aim.n, aim.of)
+        win.aim:ClearAllPoints()
+        win.aim:SetPoint("TOPLEFT", win, "TOPLEFT", x, -y)
     end
 end
 -- The small card that follows the mouse.
@@ -3725,17 +3958,17 @@ end
 function AR:DragEnd()
     local d = S.drag
     if not d then return end
-    local at = AR.DropAt()
+    local at, n = AR.DropAt()
     S.drag = nil
     if win then
         win.ghost:Hide()
         AR.DragPaint()
     end
-    self:Drop(d.card, d.seat, at)
+    self:Drop(d.card, d.seat, at, n)
 end
--- A card let go at `at` (AR.DropAt); `seat` is the seat it was carried
--- from, for a card of the party.
-function AR:Drop(card, seat, at)
+-- A card let go at `at`, turn `n` (AR.DropAt); `seat` is the seat it was
+-- carried from, for a card of the party.
+function AR:Drop(card, seat, at, n)
     local a = AR.Bank()
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
     local name = card.n or "That card"
@@ -3743,9 +3976,8 @@ function AR:Drop(card, seat, at)
     if at == "deck" then
         if not seat then return end -- (from the list onto the list)
         how = AR.Unseat(a, card.u)
-    elseif plain(at) then
-        local row, n = AR.SpotOf(at)
-        local r1, r2 = AR.SeatAt(a, card.u, row, n)
+    elseif at == "front" or at == "back" then
+        local r1, r2 = AR.SeatAt(a, card.u, at, n)
         how = r1
         if not r1 then why = r2 end
         if r1 == "in" and r2 then
@@ -3810,7 +4042,7 @@ function AR.PageOf(card, k)
     local o = { f = f, card = card, name = card.n or f.name, q = q, tier = tier.word, lv = lv, pips = AR.Pips(card), owed = AR.Owed(card),
         level = top and ("Level " .. lv .. ", the highest for " .. tier.word) or ("Level " .. lv),
         xp = top and "" or (xp .. " of " .. need .. " xp"), share = top and 1 or max(0, min(1, xp / need)),
-        stats = AR.StatLines(f, card), abil = {}, notes = {} }
+        stats = AR.StatLines(f, card), tierTip = AR.TierTip(card), abil = {}, notes = {} }
     local parts = { tier.word, f.pc and "Player" or (f.folk and ((f.t or "Friend") .. ", friendly") or (f.t or "Creature")) }
     if AR.RANK_WORD[f.rank or ""] then parts[#parts + 1] = AR.RANK_WORD[f.rank] end
     if AR.SUIT[f.suit or ""] then parts[#parts + 1] = AR.SUIT[f.suit].word end
@@ -3861,6 +4093,9 @@ function AR.PageFill()
     p.xpFill:SetWidth(max(0.5, p.xpW * o.share))
     p.xpFill:SetShown(o.share > 0)
     setPips(p.pips, o.pips)
+    p.tierWord:SetText(o.tier)
+    p.tierWord:SetTextColor(tc[1], tc[2], tc[3])
+    p.tierRow.tip = o.tierTip
     -- (its picture: the creature itself, as on its card; a player's card
     -- has the class's emblem. Asked for again only when the card changes.)
     local who = (f.pc and "p" or "c") .. tostring(f.pc and f.cls or f.id)
@@ -3891,20 +4126,18 @@ function AR.PageFill()
     for i, r in ipairs(p.rows) do
         local l = o.stats[i]
         r:SetShown(l ~= nil)
-        r.line:SetShown(l ~= nil)
+        r.tip = nil
         if l then
             local st = PAGE_STAT[l[1]]
-            r.key, r.comes = l[1], l[5]
+            r.key, r.comes, r.name = l[1], l[5], l[2]
             r.short:SetText(st and st[1] or l[2])
             if st then
                 r.glyph:SetTexture(MEDIA .. st[3])
                 r.glyph:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
-                r.dot:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
             end
-            r.word:SetText(l[2])
             r.num:SetText(tostring(l[3]))
             r.plus:SetText(l[4] > 0 and ("+" .. l[4]) or "")
-            r.what:SetText(l[5])
+            r.tip = AR.StatTip(l, st and st[2] or T.text)
             r.add:SetShown(can)
         end
     end
@@ -4292,22 +4525,24 @@ local function build()
     win.vs = text(win, 22, true, GOLD)
     win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + HEAD + BH / 2))
     win.vs:SetText("VS")
-    for i = 1, AR.ROW * 2 do
+    -- (an outline for each row, seen only while a card is carried: the
+    -- place it would take; put where it is wanted by AR.DragPaint)
+    for _, row in ipairs(ROWS) do
         local seat = CreateFrame("Frame", nil, win)
-        local row, n = AR.SpotOf(i)
-        local sx, sy = spotAt(row, n)
+        local sx, sy = spotAt(row, 1, 1)
         seat.row, seat.idle = row, row == "back" and "Back row" or "Front row"
         seat:SetSize(PW, PH)
         seat:SetFrameLevel(win:GetFrameLevel() + 2)
         seat:SetPoint("TOPLEFT", win, "TOPLEFT", sx, -sy)
         ns.RoundedRect(seat, -8, 0, 11, 0.16, 0.16, 0.18, 1)
         ns.RoundedRect(seat, -7, 1.5, 10, 0.07, 0.07, 0.08, 1)
+        seat.wash = ns.RoundedRect(seat, -6, 0, 11, T.accent[1], T.accent[2], T.accent[3], 0)
         local words = text(seat, 10, false, T.textDim)
         words:SetPoint("CENTER")
         words:SetText(seat.idle)
         seat.words = words
         seat:Hide()
-        seats[i] = seat
+        seats[row] = seat
     end
     -- (the words that stand on a side: over the sides, under the cards)
     win.words = CreateFrame("Frame", nil, win)
@@ -4328,20 +4563,26 @@ local function build()
     })
     win.foes:SetPoint("TOPRIGHT", win, "TOPLEFT", BOSS_X + BOSS_W - PAD, -(TOP + 5))
     win.foes:SetFrameLevel(win:GetFrameLevel() + 3)
-    -- (where a carried card can be let go: a frame over each place of the
-    -- two rows, over its card or its empty place; it takes no mouse and is
-    -- seen only while a card is carried)
-    win.drops = {}
-    for i = 1, AR.ROW * 2 do
+    -- (where a carried card can be let go: each row's whole column, from
+    -- under the headings to the side's foot and half the gap between the
+    -- two to either hand; they take no mouse and are never seen)
+    win.cols = {}
+    for _, row in ipairs(ROWS) do
         local z = CreateFrame("Frame", nil, win)
-        local sx, sy = spotAt(AR.SpotOf(i))
-        z:SetSize(PW, PH)
-        z:SetPoint("TOPLEFT", win, "TOPLEFT", sx, -sy)
+        local sx = spotAt(row, 1)
+        z:SetSize(PW + COL_GAP, PANEL_H - HEAD)
+        z:SetPoint("TOPLEFT", win, "TOPLEFT", sx - COL_GAP / 2, -(TOP + HEAD))
         z:SetFrameLevel(win:GetFrameLevel() + 8)
         z:EnableMouse(false)
-        z.wash = ns.RoundedRect(z, 6, 0, 11, T.accent[1], T.accent[2], T.accent[3], 0)
-        win.drops[i] = z
+        win.cols[row] = z
     end
+    -- (the wash on a card that a carried one would send away)
+    win.aim = CreateFrame("Frame", nil, win)
+    win.aim:SetSize(PW, PH)
+    win.aim:SetFrameLevel(win:GetFrameLevel() + 8)
+    win.aim:EnableMouse(false)
+    ns.RoundedRect(win.aim, 6, 0, 11, T.accent[1], T.accent[2], T.accent[3], 0.30)
+    win.aim:Hide()
     -- (the card that follows the mouse: a small one, ringed in its tier,
     -- with the grip's dots; it takes no mouse either)
     do
@@ -4406,8 +4647,11 @@ local function build()
     -- and a height of its own: nothing hangs on how words wrap.
     do
         local IW = PAGE_W - PAGE_PAD * 2
-        local BAND_H, ART_H, STATS_H, ABIL_H = 58, 176, 196, 196
-        local TW, TH, TG, LH = 44, 54, 6, 16
+        -- (the stats' card was 196 high with a line for each stat under the
+        -- tiles; without them it is its heading, the tiles and the room
+        -- for a plus under each. What that frees goes to the notes.)
+        local BAND_H, ART_H, STATS_H, ABIL_H = 58, 176, 26 + 54 + 4 + 14 + 10, 196
+        local TW, TH, TG = 44, 54, 6
         local p = CreateFrame("Frame", nil, win)
         p:SetSize(PAGE_W, H)
         p:SetFrameLevel(win:GetFrameLevel() + 1)
@@ -4487,8 +4731,9 @@ local function build()
         -- (its level, the xp to the next as words and as a thin bar; its
         -- vigor, as the pips of its row)
         y = y + ART_H + 12
+        local LVL_H = 56
         local lvl = CreateFrame("Frame", nil, p)
-        lvl:SetSize(IW, 40)
+        lvl:SetSize(IW, LVL_H)
         lvl:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -y)
         p.level = text(lvl, 11, true)
         p.level:SetPoint("TOPLEFT", lvl, "TOPLEFT", 2, 0)
@@ -4512,17 +4757,30 @@ local function build()
         vig.label:SetText("Vigor")
         p.pips = makePips(vig, 6, 9, "RIGHT", -(AR.STAMINA - 1) * 9, 0)
         p.vig = vig
+        -- (its tier, under its vigor: the word in the tier's colour, and
+        -- what the tier does for the card when pointed at)
+        local tr = CreateFrame("Button", nil, lvl)
+        tr:SetSize(IW - 4, 14)
+        tr:SetPoint("TOPLEFT", lvl, "TOPLEFT", 2, -42)
+        tr.label = text(tr, 9, false, T.textDim)
+        tr.label:SetPoint("LEFT", tr, "LEFT", 0, 0)
+        tr.label:SetText("Tier")
+        p.tierWord = text(tr, 10, true)
+        p.tierWord:SetPoint("RIGHT", tr, "RIGHT", 0, 0)
+        p.tierWord:SetJustifyH("RIGHT")
+        tr:SetScript("OnEnter", function(self) AR.ShowTip(self, self.tip) end)
+        tr:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p.tierRow = tr
         -- (the stats: a tile each, as the character sheet's; under a tile a
-        -- plus while a point waits to be placed; under those, what each
-        -- stat comes to)
-        y = y + 40 + 10
+        -- plus while a point waits to be placed; what a stat comes to is
+        -- in its tile's tooltip)
+        y = y + LVL_H + 10
         local sb = box(y, STATS_H, "STATS")
         p.owed = text(sb, 9, true, GOLD)
         p.owed:SetPoint("TOPRIGHT", sb, "TOPRIGHT", -10, -8)
         p.sbox, p.rows = sb, {}
         local n = #AR.STATS
         local x0 = (IW - (n * TW + (n - 1) * TG)) / 2
-        local lineY = 26 + TH + 4 + 14 + 10
         for i in ipairs(AR.STATS) do
             local r = CreateFrame("Button", nil, sb)
             r:SetSize(TW, TH)
@@ -4542,31 +4800,7 @@ local function build()
             r.add = ns.Pill(sb, "+", function() if p.card and r.key then AR:Spending(p.card, "put:" .. r.key) end end, { h = 14, pad = 5, minW = TW, font = 10 })
             r.add:SetPoint("TOP", r, "BOTTOM", 0, -4)
             r.add:Hide()
-            -- (its line under the tiles: a dot in its colour, the stat's
-            -- name, what it comes to)
-            local line = CreateFrame("Frame", nil, sb)
-            line:SetSize(IW - 20, LH)
-            line:SetPoint("TOPLEFT", sb, "TOPLEFT", 10, -lineY - (i - 1) * LH)
-            r.dot = line:CreateTexture(nil, "ARTWORK")
-            r.dot:SetTexture("Interface/AddOns/Meniscus/Media/circle.tga")
-            r.dot:SetSize(5, 5)
-            r.dot:SetPoint("LEFT", line, "LEFT", 1, 0)
-            r.word = text(line, 10, false, T.textDim)
-            r.word:SetPoint("LEFT", line, "LEFT", 12, 0)
-            r.what = text(line, 10, false, { 0.86, 0.89, 0.94 })
-            r.what:SetPoint("RIGHT", line, "RIGHT", 0, 0)
-            r.what:SetJustifyH("RIGHT")
-            r.line = line
-            r:SetScript("OnEnter", function(self)
-                local st = self.key and AR.STAT[self.key]
-                if not st then return end
-                local col = PAGE_STAT[self.key] and PAGE_STAT[self.key][2] or T.text
-                GameTooltip:SetOwner(self, "ANCHOR_TOP")
-                GameTooltip:SetText(st.word, col[1], col[2], col[3])
-                GameTooltip:AddLine(st.does, 0.86, 0.89, 0.94, true)
-                if self.comes then GameTooltip:AddLine("Now: " .. self.comes .. ".", 0.6, 0.6, 0.65, true) end
-                GameTooltip:Show()
-            end)
+            r:SetScript("OnEnter", function(self) AR.ShowTip(self, self.tip) end)
             r:SetScript("OnLeave", function() GameTooltip:Hide() end)
             p.rows[i] = r
         end
@@ -4648,6 +4882,10 @@ local function build()
     win.weaker:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD, -STEP_Y)
     win.stronger = ns.Pill(win, "Stronger", function() AR:Rung(IsShiftKeyDown and IsShiftKeyDown() and 10 or 1) end, { h = 22, pad = 16, minW = stepW })
     win.stronger:SetPoint("TOPRIGHT", win, "TOPLEFT", BOSS_X + PAD + BW, -STEP_Y)
+    -- (the board cleared: a dark pill left of Fight, while a party stands)
+    win.clear = ns.Pill(foot, "Clear board", function() AR:Clear() end, { h = 24, pad = 14 })
+    win.clear:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
+    win.clear:Hide()
     win.bossLabel = text(foot, 10, false, T.textDim)
     win.bossLabel:SetPoint("RIGHT", win.go, "LEFT", -14, 0)
     win.bossLabel:SetText("Hold shift on Weaker or Stronger: ten rungs")

@@ -20,6 +20,15 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [977] = {
+        "Arena: the board has no empty slots any more. A row shows only the cards in it: one sits at the middle, two sit around the middle, three fill the column. Drop a card on a row and it joins it where you let go.",
+        "Arena: fixed a card's picture cutting off the head of some figures: the picture is now aimed at the face.",
+        "Arena: a Clear board button beside Fight takes every card off the board at once.",
+        "Arena: a card's page no longer spells out each stat under the tiles. Point at a stat's tile to see what it does and what it comes to.",
+        "Arena: a card's page has a Tier line; point at it to see what the tier does for the card.",
+        "Arena: a found card now rests a quarter larger at the top left.",
+        "Arena: talking to someone finds a card a little less often (1 in 60, was 1 in 40).",
+    },
     [976] = {
         "Arena: a card's picture is now the creature's head and shoulders, and a card's page shows the whole figure from further back. Before, the head was cut off in both.",
         "Arena: /men arena portrait switches the cards between head and shoulders and the whole figure.",
@@ -943,7 +952,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

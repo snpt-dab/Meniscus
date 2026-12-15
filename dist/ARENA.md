@@ -16,6 +16,15 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- A ROW IS AS LONG AS ITS CARDS (0.1.977): no empty place is drawn; one card stands at its
+  column's middle, two about it, three fill it; a card dropped on a row joins it where the
+  mouse is. UNSEEN IN GAME.
+- THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
+  vigor (0.1.977). UNSEEN IN GAME.
+- A CARD'S PICTURE AIMS AT THE FACE (0.1.977): the portrait camera itself, drawn back 1.7
+  times; 0.1.976's 0.6 cut a woman's head off on a found card. UNSEEN IN GAME.
+- CLEAR BOARD, a pill left of Fight (0.1.977); a talk finds a card 1 in 60 (was 40); the found
+  card rests at 1.2 of its held size, top left (was 0.96). UNSEEN IN GAME.
 - A PICTURE IS FRAMED (0.1.976): a card's is head and shoulders, a page's the whole figure
   with the camera further back. Until then the head was cut off. UNSEEN IN GAME.
 - A CARD FOUND IS PLAYED ON THE SCREEN: thrown up into the middle, then drifting to the top
@@ -39,6 +48,122 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The board grows with the cards; the page's stats as tooltips (0.1.977; tag `stage/before-page-tiles-board-grows`)
+
+The player on 0.1.976, with a picture of the window and a card's page, the page's five stat
+lines ringed in red. The pictures were SEEN framed in it: cards head and shoulders, the page
+the whole figure, no head cut off (not said in words).
+
+### The page
+
+"can we consolidate this section into tooltipped stat cards instead of spelling out the stat
+effects? also, let's add a Tier/Quality line somewhere that has a tooltip about how that
+effects the card. we'll refine from there."
+
+- The five lines under the tiles ("Strength ... a blow of 5") are GONE. A tile's tooltip
+  (`AR.StatTip`) says the stat and its number, what it does, "Now: ..." and, where points were
+  placed on it, how many of its number are those.
+- The stats' card is 108 high (196): heading, tiles, the room for a plus under each. What that
+  frees went to the notes' card (CLAUDE'S; nothing else was asked to grow).
+- Under Vigor a line "Tier" with the tier's word in its colour (`p.tierRow`, `p.tierWord`);
+  its tooltip (`AR.TierTip`, every number out of `AR.TIERS` and `AR.PAY`): health and attack
+  over a Common card's, the highest level and how many rules, the points it earns by levelling
+  and how many by its last level, what it gives spent or offered for luck (not for an earned
+  card), and about how many finds in 100 (or 1000) are of it. Its place and every word of it
+  are CLAUDE'S.
+- A tooltip here is a list of `{ words, r, g, b }`, the first its title; `AR.ShowTip` shows one.
+
+### The board
+
+"also, instead of 6 slots, let's have have 5, but have it adapt to where i drop the cards. if
+i drop one card on an empty board on either row, have it occupy the vertical center. all other
+placements stay hidden. if i drag a second card in and put it into the empty row, have it
+occupy that center, or if i go to place it in the same row as the first, then it switches to a
+2-row (vertically centered) column. only if i place a third card in that row should it switch
+to 3 row column. let me know if i need to clarify"
+
+READ AS (CLAUDE'S reading of "5"): the party of five as it was, three to a row at most, with no
+sixth place drawn. So:
+
+- **No empty place is drawn at rest.** A row shows the cards it holds, centred in its column
+  (`spotAt(row, n, of)`, `AR.Spots` gives each `of`): one at half height, two about it, three
+  filling it.
+- **A card dropped on a row JOINS it** (`AR.DropKind` "add", `AR.SeatAt`), at the turn the
+  mouse is nearest to (`AR.TurnAt`, `AR.MouseDown`), the others one turn on. Before, a card
+  dropped on a card changed places with it or sent it away. Its turn in the row is its turn
+  among that row's cards in the party's order.
+- **Where there is no room** (the row has three, or the party five and the card is from the
+  deck) it goes ONTO the card the mouse is nearest to ("onto"): one of the party changes places
+  with it, one from the deck takes its place and that card leaves. The rule of before, kept for
+  this case only.
+- **While a card is carried** (`AR.DragPaint`, `AR.Peek`, `AR.peek`) the board shows what
+  letting go would give: over a row its cards make room and an OUTLINE ("Drop it here") marks
+  the place; a card of the party stands where it would; onto a card, a wash lies on that card
+  (`win.aim`). Off the row everything is as it was.
+- CLAUDE'S, unasked: while a card is carried, a row with nobody in it shows a DIM outline at
+  its middle ("Front row" / "Back row"), so an empty board gives something to aim at. At rest
+  nothing is drawn. If "all other placements stay hidden" meant while carrying too, it is one
+  line in `AR.DragPaint` (`open`).
+- The whole column takes a drop (`win.cols`), not only a card's rectangle.
+- GONE: `AR.SpotKey`, `AR.SpotOf`, `S.taken`, `win.drops`, the six `AR.Seats` (two now, by row).
+- NOT changed: a right click still seats a card in the row that suits it, as its last; a
+  pack's own two rows are not centred.
+- Cards jump to their places; nothing glides. Not asked.
+
+### Three more, asked while this was being built
+
+"let's also add a "clear board" option to quickly clear it all
+
+let's also decrease the odds of an NPC "chat" card award a bit.
+
+increase the top-left card award preview by 25% please"
+
+- **Clear board** (`AR:Clear`, `win.clear`): a dark pill in the window's foot, left of Fight,
+  shown while a party stands and no fight is on. A click: every card of the party back in the
+  deck, in no row, the rules shown put away, and the line says how many. The hint about shift
+  stands left of the pill while it is there. Its place and its words are CLAUDE'S. No asking
+  "are you sure": nothing is lost, the cards are in the deck.
+- **A talk: 1 in 60** (`AR.DROP.talk`; 1 in 40 before, 1 in 20 before 0.1.958). "A bit" read as
+  a third fewer: the number is CLAUDE'S. Kills, rares and bosses as they were.
+- **The found card at rest: 1.2 of its held size** (`AR.FAN.rest`; 0.96 before, 0.6 at first).
+  It now GROWS a little as it drifts to the top left (it shrank before): at 1920 by 1080 about
+  246 by 378 with its left and top edges forty from the screen's. Not checked: that it stays
+  clear of the player's own frames on a small screen.
+
+### The bust again: "did we go the wrong direction with the zoom?"
+
+The player on 0.1.976, with a picture of a found Rare card: a woman shown from the neck to the
+hips, no head. For her, yes. READ first: `arenalook` of that session says "framed: card as
+bust" 50 and "framed: page as whole" 18, nothing refused: the framing asked for was given.
+In the SAME build's window (the picture of the request above) a dwarf and a wolf stood head and
+shoulders, a murloc whole, and a night elf's head touched the picture's top edge. So
+`SetPortraitZoom(0.6)` is not "head and shoulders" here: it is a camera part of the way from
+the whole figure to the face, where it lands differs by figure, and the game's own uses of it
+are pictures taller than wide (ours is wider than high).
+
+- NOW `AR.LOOKS.bust = { zoom = 1, back = 1.7 }`: the portrait camera itself, which looks at
+  the face whatever the figure, drawn back for the shoulders. It is what this addon's unit
+  frames do for their round bust (zoom 1, 1.5 times back), seen right in game for every race.
+  1.7 is CLAUDE'S number.
+- NOT KNOWN: whether a found card (shown larger, its size changing) frames differently from a
+  card of the board; the woman was not on the board in that picture. With the face as the aim
+  and room above it, a small difference no longer costs the head.
+- "SEEN framed ... no head cut off" a few lines up was true of that window's five cards only.
+- The whole figure on a page is unchanged, and was seen right.
+- LESSON: a number taken from the game's source is right for the SHAPE of picture the game
+  uses it in; a new look gets more than one figure looked at before it is called seen.
+
+### Tests
+
+`dist/tests/arena_deck.py`: 550 checks (16dn, 16do the clearing; 16da3, 16dj1 and the
+tooltip being shown, each for a planted bug the first run let through; 8g, 22c and section 23
+reworded). Bugs put back one at a time (`mutgrow_list.py` in the scratchpad): 123, of which 121
+make the test fail; the other two are the clearing's own emptying of the rows and of the
+rules shown, which the window's next drawing does again (a doubled safeguard). Rewritten: 16da to 16dm (the rule of a drop, the
+places, the turn under the mouse, the preview, then the window drag by drag in the player's
+own order: one card, the empty row, the same row, a third), L12, L13, L22, 20o; new 16ce2 to
+16ce4 (the tooltips).
 
 ## The pictures: heads cut off (0.1.976; tag `stage/before-picture-framing`)
 
