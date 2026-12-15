@@ -16,11 +16,16 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
-- THE FOE IS NOT KNOWN UNTIL FIGHT (0.1.992; "i'd rather have the random reveal"): between
-  fights a card face down stands on the enemy's side; the dice are thrown as Fight is
-  pressed, the foe turned up, and the first blow waits a second. Move on, the zone's words,
-  the words under the enemy's cards, the suit arrows and the rules' hint are GONE.
+- REVEAL, THEN FIGHT (0.1.994; the player on 0.1.992: ""reveal" need to lock into that
+  battle, but still have a window to shift tactics but not group members. then a "fight"
+  button will initiate battle"). One pill: Reveal throws the dice and shows the foe; from
+  then the party is LOCKED IN (`a.meet`, kept with the deck: closing the window or a reload
+  is no way out) until the fight is fought: nobody joins or leaves, rows and rules are
+  free. The same pill then says Fight. The one-second beat of 0.1.992 is gone.
   UNSEEN IN GAME.
+- THE FOE IS NOT KNOWN UNTIL REVEALED (0.1.992; "i'd rather have the random reveal"): until
+  then a card face down stands on the enemy's side. Move on, the zone's words, the words
+  under the enemy's cards, the suit arrows and the rules' hint are GONE.
 - LESS TEXT, the player's standing word (2026-12-15): "less text is better, it reads less
   like "AI wrote all this" and feels more deliberate if we keep things concise. think dark
   souls instead of fire emblem". No flavor text; say a thing once or not at all.
@@ -30,7 +35,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   The odds of the exceptions: "exception odds are fine" (the player, reading them; not from
   play). Both ladders and the Bosses / Packs menu are GONE.
 - THE RULES ARE ON THE CARD'S PAGE (0.1.991), for whichever card's page is open, a deck
-  card's too; nothing of them is left on the board. UNSEEN IN GAME.
+  card's too; nothing of them is left on the board. SEEN IN GAME 2026-12-15 on 0.1.992:
+  "the rules look fine where they are".
 - A ROW IS AS LONG AS ITS CARDS (0.1.977): no empty place is drawn; one card stands at its
   column's middle, two about it, three fill it; a card dropped on a row joins it where the
   mouse is. UNSEEN IN GAME.
@@ -90,6 +96,55 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Reveal locks the party in; Fight starts the battle (0.1.994; tag `stage/before-lock-in`)
+
+The player on 0.1.992, where one press of Fight threw the dice and fought: ""reveal" need to
+lock into that battle, but still have a window to shift tactics but not group members. then
+a "fight" button will initiate battle". And: "the rules look fine where they are" (the
+rules on a card's page, 0.1.991: SEEN). They asked for the other open items to be said
+plainly; that was done in the reply, nothing built for it.
+
+**As built**
+
+- `win.go` is one pill with four words: Reveal (nobody revealed), Fight! (locked in), Skip,
+  Continue. `AR:Go` calls `AR:Scout` or `AR:Fight`.
+- `AR:Scout`: the dice once (`AR.Meet`, the zone that is up, the party's level), the meeting
+  kept as `a.meet`, the board drawn, the sound of a boss. Asked again while locked: nothing.
+- `AR.Setup` reads `a.meet` back into `S.boss` at every drawing, so the foe stands through
+  a closed window and a reload. It lets the meeting go (and the party free) where the book
+  no longer has its creatures, the deck is in another zone, or nobody is on the board.
+- `AR.Locked(a)` is `a.meet` being there. While it is: `AR.Seat` and `AR.Unseat` answer
+  nil, "locked"; `AR.DropKind` refuses a card that is not of the party (so does the board's
+  preview, `AR.Peek`); `AR:Clear` and `AR:Land` do nothing; `AR.Pay` and `AR.Offer` refuse a
+  card OF THE PARTY. A refusal on the board is heard and says "Locked in." The zones' menu,
+  Clear board and the page's "Take out of the party" pill are put away.
+- Free while locked: a card of the party dropped on another place or row, rules, stat
+  points, a card of the DECK spent or offered.
+- `AR:Fight` needs the lock and the foe; it fights the trial fights (for what a win is
+  worth), the fight, settles, and clears `a.meet`. Lost or won, the next foe is a new Reveal.
+
+**Claude's picks**
+
+- One pill that changes its word, not two pills side by side.
+- "Tactics" read as rules AND places; "group members" as who is in the party.
+- The lock survives the window closing and a reload. Without that, closing the window
+  would be a free second throw.
+- No way to back out of a revealed foe. Not asked for; a retreat with a cost is an idea,
+  not built.
+- "Locked in." as the two words of a refusal. Nothing else on the board says it.
+- The beat before the first blow (0.1.992, Claude's) is gone: the foe is seen before Fight.
+- Spending a deck card on a card of the party, and placing stat points, stay possible
+  while locked. Arguably more than "tactics"; say so if it should be shut too.
+
+**The tests.** Section 24: 24p0 to 24t (576 checks). The older journeys still peek at the
+foe with nobody locked in, and their Fight reveals first, unheard (`PEEKING`, the wrappers
+round `AR.Fight` and `AR.Go` in the stand-in). 37 bugs put back one at a time
+(`mutlock_list.py` in the scratchpad): 35 caught, 10 of them by a crash. Of the other two,
+one was a line doing what the board's drawing already does (taken out) and one had no
+check (Fight with nobody revealed): a check was added and that bug then caught.
+
+**Unseen in game:** all of it.
 
 ## The foe hidden until Fight; less text (0.1.992; tag `stage/before-reveal`)
 

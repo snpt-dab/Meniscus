@@ -223,12 +223,19 @@ function AR.Meet(zone, lvl, rng, pool)
   MEET_AT = math.max(1, math.min(#lad, MEET_AT))
   return { z = zone.name, ids = { lad[MEET_AT].id }, lone = true }
 end
--- (PEEK: the enemy's side turned up as Fight turns it, with no fight. The journeys below were written when the
--- foe stood on the board before the fight, and still look at its cards between fights: while PEEKING, every
--- drawing of the board is followed by a peek. What the player sees between fights, a card face down and nobody
--- there, is section 24, which has the real dice and no peeking.)
+-- (PEEK: the enemy's side turned up with nobody locked in. The journeys below were written when the foe stood
+-- on the board before the fight and the party could still be changed: while PEEKING, every drawing of the board
+-- is followed by a peek, and Fight asked for with no foe revealed reveals one first, unheard. What the player
+-- sees, a card face down, then Reveal and the lock, then Fight, is section 24: the real dice, no peeking.)
 PEEKING = true
-function PEEK() if S.state ~= "ready" or not (MeniscusArena and S.land) then return end S.boss = AR.MeetFoe(AR.Meet(S.land, AR.PartyLevel(S.party), nil, AR.ladder), S.land, AR.byId); AR.foeSpots = AR.Spots(S.boss and S.boss.list or nil); AR.Reveal() end
+local fight = AR.Fight
+function AR:Fight()
+    if PEEKING and S.state == "ready" and not AR.Locked(AR.Bank()) then local snd = AR.Sound; AR.Sound = function() end; self:Scout(); AR.Sound = snd end
+    return fight(self)
+end
+local go = AR.Go
+function AR:Go() if PEEKING and S.state == "ready" and not AR.Locked(AR.Bank()) then return self:Fight() end return go(self) end
+function PEEK() if S.state ~= "ready" or not (MeniscusArena and S.land) or AR.Locked(AR.Bank()) then return end S.boss = AR.MeetFoe(AR.Meet(S.land, AR.PartyLevel(S.party), nil, AR.ladder), S.land, AR.byId); AR.foeSpots = AR.Spots(S.boss and S.boss.list or nil); AR.Reveal() end
 local draw = AR.Refresh
 function AR:Refresh() draw(self); if PEEKING then PEEK() end end
 function RUNG(n) if S.state ~= "ready" then return end MEET_AT, MEET_IDS = n, nil; if MeniscusArena then AR:Refresh() end end
@@ -635,7 +642,7 @@ check('5a2 a card of yours has one level on its face, its own (the level its cre
 check('10b what is met (here, by the stand-in for the dice: the weakest creature alone) is on the table as a boss once the side is turned up; nothing is written under it, and no meeting is kept with the deck', ev('MEET_AT') == 1 and ev('C[6].under.text') == '' and ev('C[6].f.id == AR.ladder[1].id') and ev('a.meet') is None and ev('S.boss.zone') == 'Parts unknown' and ev('C[6].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
 check('10c with a party up the line under the sides says nothing: not the trial fights, not what a win is worth; under each card its level and xp, no risk; no trial fight is fought before the foe is known', ev('win.line.text') == '' and not ev('saidAnywhere("is worth")') and not ev('saidAnywhere("xp for a win")') and all(ev('C[%d].under.text' % i) == 'Level 1 \u00b7 0/%d' % ev('AR.Need(1)') for i in (1, 2, 3)) and ev('S.cast') is None, (ev('win.line.text'), ev('C[1].under.text')))
 check('10d the deck as a list: three rows, each with its grip in the accent and ringed, the level and the numbers apart', all(ev('TL[%d].shown' % i) and ev('gripOn(TL[%d])' % i) is True and ev('TL[%d].edge.c[4]' % i) > 0.5 for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == ev('AR.Layout.listRows') and ev('AR.Layout.listRows') == 31 and ev('TL[1].grip.dots[1].file').endswith('circle.tga') and ev('win.deckThumb.shown') is False)
-check('10e Fight is offered; no page and so no rules until a card is clicked; nothing stands under the enemy\'s side: no Weaker or Stronger, no Move on, no words of the zone, no rules', ev('win.go.label') == 'Fight!' and ev('win.go.enabled') and not ev('win.page.shown') and ev('win.moveOn') is None and ev('win.zoneWords') is None and ev('win.zoneLabel') is None and ev('win.weaker') is None and ev('win.stronger') is None and ev('win.rulesHint') is None and ev('win.rulesLabel') is None and ev('win.bossLabel') is None and ev('RW[1].when.parent == win.page.rbox') and ev('AR.MoveOn') is None and ev('AR.LandWords') is None)
+check('10e Reveal is offered; no page and so no rules until a card is clicked; nothing stands under the enemy\'s side: no Weaker or Stronger, no Move on, no words of the zone, no rules', ev('win.go.label') == 'Reveal' and ev('win.go.enabled') and not ev('win.page.shown') and ev('win.moveOn') is None and ev('win.zoneWords') is None and ev('win.zoneLabel') is None and ev('win.weaker') is None and ev('win.stronger') is None and ev('win.rulesHint') is None and ev('win.rulesLabel') is None and ev('win.bossLabel') is None and ev('RW[1].when.parent == win.page.rbox') and ev('AR.MoveOn') is None and ev('AR.LandWords') is None)
 # 10e2. Two sides (0.1.915: "side by side, with my party being on the left,
 # and the boss mob being on the right"), the party stacked and the sizes
 # changed (0.1.916: "let's have the party cards be vertically stacked instead
@@ -739,14 +746,14 @@ ex('S.cards[1].r = nil; AR:Refresh(); fights = a.fights; win.go.onClick()')
 check('10p Fight: worked out and settled at once, then shown', ev('S.state') == 'fight' and ev('a.fights == fights + 1') and ev('S.result ~= nil') and ev('win.go.label') == 'Skip' and not ev('win.lands.shown') and not ev('win.veil.shown') and ev('S.step') == ev('AR.StepTime(#S.result.events)'))
 ex('pin0, b0 = S.pin, S.boss.id; TL[1].scripts.OnClick(TL[1], "RightButton"); TL[4].scripts.OnClick(TL[4], "RightButton"); C[1].scripts.OnClick(C[1]); AR:Land("Elsewhere")')
 check('10q nothing can be changed while it is shown', ev('#a.party') == ev('#S.party') - (ev('(S.result.fell[1] and 1 or 0) + (S.result.fell[2] and 1 or 0) + (S.result.fell[3] and 1 or 0)')) and ev('S.pin == pin0') and ev('S.boss.id == b0') and ev('a.land') is None)
-ex('clock0, at0 = S.clock, S.at; beat = 0; while S.at == 1 and S.clock + 0.42 < S.step and beat < 50 do AR.Tick(nil, 0.42); beat = beat + 1 end; atBeat = S.at; steps = 0; while S.state == "fight" and steps < 3000 do AR.Tick(nil, 0.42); steps = steps + 1 end')
-check('10r the foe turned up, the first blow waits a beat (a second: time to see who it is); then shown step by step to the end', ev('AR.REVEAL') == 1 and ev('clock0 == -AR.REVEAL') and ev('at0') == 1 and ev('beat') >= 2 and ev('atBeat') == 1 and ev('S.state') == 'over' and ev('steps') == ev('#S.result.events + 1') and ev('win.go.label') == 'Continue', (ev('clock0'), ev('beat'), ev('steps')))
+ex('clock0 = S.clock; steps = 0; while S.state == "fight" and steps < 3000 do AR.Tick(nil, 0.42); steps = steps + 1 end')
+check('10r shown step by step to the end, from the first moment (no beat before the first blow: the foe was seen before Fight)', ev('AR.REVEAL') is None and ev('clock0') == 0 and ev('S.state') == 'over' and ev('steps') == ev('#S.result.events + 1') and ev('win.go.label') == 'Continue', (ev('clock0'), ev('steps')))
 check('10s the weakest boss falls to three starter cards: said, with the xp', ev('S.result.won') and 'is beaten' in ev('win.line.text') and str(ev('S.xp')) + ' xp' in ev('win.line.text') and ev('C[6].under.text') == 'BEATEN' and ev('C[6].alpha') < 1 and ev('C[6].model.anim') == 1)
 check('10t each card left standing shows what it earned, and has it', all(ev('C[%d].under.text' % i) in ('+' + str(ev('S.xp')) + ' xp', 'LEVEL UP') and ev('S.cards[%d].xp' % i) == ev('S.xp') for i in (1, 2, 3) if not ev('S.result.fell[%d]' % i)) and ev('a.won') == 1 and ev('a.beaten[AR.ladder[1].id]') == 1)
 ex('okHp = true; for i = 1, 3 do local last = S.party[i].hp; for _, e in ipairs(S.result.events) do if e.t == i and e.hp then last = e.hp end end if not S.result.fell[i] and math.abs(C[i].hpFill.w - C[i].hpW * last / S.party[i].hp) > 0.01 then okHp = false end end')
 check('10t2 health on the cards is as the fight left it', ev('okHp'))
 ex('win.go.onClick()')
-check('10u Continue: back to the deck, the table as before; nothing is written under the enemy', ev('S.state') == 'ready' and ev('C[6].alpha') == 1 and ev('C[6].under.text') == '' and ev('win.go.label') == 'Fight!' and ev('C[1].under.text').startswith('Level 1'))
+check('10u Continue: back to the deck, the table as before; nothing is written under the enemy', ev('S.state') == 'ready' and ev('C[6].alpha') == 1 and ev('C[6].under.text') == '' and ev('win.go.label') == 'Reveal' and ev('a.meet') is None and ev('C[1].under.text').startswith('Level 1'))
 # a fight lost: the fallen leave the deck's living
 ex('RUNG(500); odds0 = S.cast; win.go.onClick(); odds = S.cast.win; win.go.onClick()')
 check('10v against the top of the ladder the trial fights are hopeless (fought as Fight is pressed, not before), and Skip shows the whole fight at once', ev('odds0') is None and ev('odds') == 0 and ev('S.state') == 'over' and ev('S.result.out') == 'loss' and all(ev('C[%d].under.text' % i) == 'FALLEN' and ev('C[%d].alpha' % i) < 1 for i in (1, 2, 3)) and 'Fallen and spent' in ev('win.line.text') and 'for good' not in ev('win.line.text'))
@@ -909,10 +916,10 @@ check('13aa a card found is heard with the window shut; nothing found, nothing h
 s5.execute('AR.db.sounds = false; ns.commands.arena(); later() AR:Go(); AR:Fight(); later() for i = 1, 60 do later() AR.Tick(nil, 1) end; AR.Tell({ n = "Rat" }); h4 = heard(); st = S.state')
 check('13ab switched off, a whole fight watched and a find make no sound', s5.eval('st') == 'over' and s5.eval('h4') == '' and s5.eval('asked()') == '', (s5.eval('st'), s5.eval('h4')))
 s6 = fresh()
-s6.execute('ns.commands.arena(); a = AR.Bank(); heard(); later() AR:Fight(); heard(); later(); AR.Tick(nil, AR.REVEAL); beatH = heard(); beatAt = S.at; kinds = {}; okSteps = true; '
+s6.execute('ns.commands.arena(); a = AR.Bank(); heard(); later() AR:Fight(); heard(); kinds = {}; okSteps = true; '
            'while S.state == "fight" do local e = S.result.events[S.at]; later(); AR.Tick(nil, 1); local h = heard(); if e then kinds[e.k] = true; '
            'local want = AR.SND_OF[e.k] and tostring(AR.SND[AR.SND_OF[e.k]][2]) or ""; if e.k == "down" then want = e.t == #S.all and "" or "17341" end; if h ~= want then okSteps = false; BAD = e.k .. ":" .. h end end end; hend = h')
-check('13ac a whole fight watched to its end: nothing in the beat before the first blow, then every step as it comes, then the outcome', s6.eval('beatH') == '' and s6.eval('beatAt') == 1 and s6.eval('okSteps') is True and s6.eval('kinds.hit') is True and s6.eval('S.state') == 'over', s6.eval('BAD'))
+check('13ac a whole fight watched to its end: every step as it comes, then the outcome', s6.eval('okSteps') is True and s6.eval('kinds.hit') is True and s6.eval('S.state') == 'over', s6.eval('BAD'))
 check('13ad the setting, its search words and the help line', '"Arena sounds", kind = "switch"' in panel and '["Arena sounds"] = "' in panel and '/men arena sounds' in panel and 'm.db.sounds = m.db.sounds == false' in panel)
 
 # 14. On the shelf (0.1.918): "let's table the whole arena thing and feature flag it and disable for now".
@@ -1862,10 +1869,10 @@ check('18S a card of the party has its grip in the accent, its row ringed and li
       ve('how') == 'in' and ve('inParty(hu)') is False and ve('onT') is True and ve('onE') > 0.5 and ve('offT') is False and ve('offE') == 0 and ve('onF') > ve('offF') and ve('overF') > ve('onF') and ve('backF') == ve('onF') and ve('hogTile.grip.dots[6].vcolor[1]') == 0.6 and ve('hogTile.grip.dots[6].vcolor[4]') == 0.55 and ve('hogTile.name.color[1]') != 0.9 and ve('TL[iP].name.color[1]') == 0.9 and ve('TL[iP].card == plain')
       and ve('hogTile.edge.inset') == 0 and ve('hogTile.fill.inset') == 1, (ve('onE'), ve('onF'), ve('offF'), ve('overF')))
 arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
-check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen and of a foe not shown until Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
+check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and 'up to five. The party stands in two rows' in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Fight." in arena_card and "Who you meet there is not shown until then: mostly a pack near your party's level, three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules and what its abilities do. A card's rules, what it does and when, are set there between fights, and the first that fits is used each turn." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves. Then press Fight." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules and what its abilities do. A card's rules, what it does and when, are set there between fights, and the first that fits is used each turn." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -2597,12 +2604,14 @@ function rig(won) AR.Battle = function(party, foe, rng, tell) return { out = won
 function back() local guard = 0; while S.state ~= "ready" and guard < 9 do win.go.onClick(); guard = guard + 1 end end
 function rested() for _, k in ipairs({ k1, k2 }) do k.st, k.sr = nil, nil; local on = false; for _, u in ipairs(a.party) do if u == k.u then on = true end end; if not on then AR.Seat(a, k.u) end end; AR:Refresh() end
 function unders() local t = {}; for i = 6, 10 do t[#t + 1] = C[i].under.text or "" end; return table.concat(t) end
-nS = #a.party; cS = #CALLS; bossS = S.boss; veilS = win.veil.shown; foesS = shownFoes(); goS = win.go.shown and win.go.enabled; vsS = win.vs.shown; landsS = win.lands.shown
-a.party = {}; a.back = {}; AR:Refresh(); goE = win.go.shown and not win.go.enabled; veilE = win.veil.shown; win.go.onClick(); AR:Fight(); stE = S.state; cE = #CALLS
+function foeIds() local t = {}; for j, m in ipairs(S.boss and (S.boss.list or { S.boss }) or {}) do t[j] = m.id end; return table.concat(t, " ") end
+function seatOf(k) for i, c in ipairs(S.cards) do if c == k then return i end end end
+nS = #a.party; cS = #CALLS; bossS = S.boss; veilS = win.veil.shown; foesS = shownFoes(); goS = win.go.shown and win.go.enabled; labelS = win.go.label; vsS = win.vs.shown; landsS = win.lands.shown
+a.party = {}; a.back = {}; AR:Refresh(); goE = win.go.shown and not win.go.enabled; veilE = win.veil.shown; win.go.onClick(); AR:Scout(); AR:Fight(); stE = S.state; cE = #CALLS
 """)
-check('24p0 a new deck\'s first cards stand on the board and NOBODY stands against them: no dice are thrown as the board opens, no foe is in the fight\'s state or on a card, and a card face down is where the foe will stand, with VS and Fight; the board emptied, Fight is dark and pressing it throws nothing',
-      ze('nS') == 5 and ze('cS') == 0 and ze('bossS') is None and ze('veilS') is True and ze('foesS') == '00000' and ze('goS') is True and ze('vsS') is True and ze('landsS') is True and ze('a.meet') is None
-      and ze('goE') is True and ze('veilE') is True and ze('stE') == 'ready' and ze('cE') == 0, (ze('nS'), ze('cS'), ze('veilS'), ze('foesS'), ze('goS'), ze('stE'), ze('cE')))
+check('24p0 a new deck\'s first cards stand on the board and NOBODY stands against them: no dice are thrown as the board opens, no foe is in the fight\'s state or on a card, and a card face down is where the foe will stand, with VS and a pill that says Reveal; the board emptied, the pill is dark and neither Reveal nor Fight does anything',
+      ze('nS') == 5 and ze('cS') == 0 and ze('bossS') is None and ze('veilS') is True and ze('foesS') == '00000' and ze('goS') is True and ze('labelS') == 'Reveal' and ze('vsS') is True and ze('landsS') is True and ze('a.meet') is None
+      and ze('goE') is True and ze('veilE') is True and ze('stE') == 'ready' and ze('cE') == 0, (ze('nS'), ze('cS'), ze('veilS'), ze('foesS'), ze('goS'), ze('labelS'), ze('stE'), ze('cE')))
 check('24p the zones are in the menu over the enemy\'s side, the lowest first, each with its levels, and the lowest is up, kept nowhere yet; the card face down is as large as the boss\'s card, in its place, inside the side, with one sign on it and no words; nothing stands under the side: no name, no words of the zone, no Move on',
       ze('opts()') == 'Greenwood  1-8 | Parts unknown  3 | Dustplain  10-16 | Deep Hall  15-20' and ze('LO.get()') == 'Greenwood' and ze('a.land') is None
       and ze('win.veil.w') == ze('LY.cardW * LY.bk') and ze('win.veil.h') == ze('LY.cardH * LY.bk') and ze('X(win.veil) >= X(BS) + 8') and ze('X(win.veil) + win.veil.w + 8 <= X(BS) + BS.w') and ze('Y(win.veil) >= Y(BS) + 24') and ze('Y(win.veil) + win.veil.h <= Y(BS) + BS.h') and ze('win.veil.mark.text') == '?' and ze('win.veil.parent == win')
@@ -2610,35 +2619,75 @@ check('24p the zones are in the menu over the enemy\'s side, the lowest first, e
       and ze('win.shell.subtitle') == 'Build a party from your deck and venture into a zone.', (ze('opts()'), ze('win.veil.w'), ze('win.veil.h'), ze('X(win.veil)'), ze('Y(win.veil)'), ze('unders()')))
 zx("""
 k1 = AR.Add(a, { id = 103 }); k1.lv = 5; k2 = AR.Add(a, { id = 105 }); k2.lv = 7; k3 = AR.Add(a, { id = 104 })
-AR.Seat(a, k1.u); AR:Refresh(); AR.Seat(a, k2.u); AR:Refresh(); AR:Refresh(); c1 = #CALLS; boss1 = S.boss; cast1 = S.cast; line1 = win.line.text
-DICE = fixed(0.9, 0.5, 0.5, 0.0, 0.9, 0.0, 0.9, 0.0, 0.9); rig(false); win.go.onClick()
-stQ = S.state; cQ = table.concat(CALLS, " "); foeQ = S.boss; zoneQ = S.boss and S.boss.zone; idsQ = {}; for j, m in ipairs(S.boss.list or { S.boss }) do idsQ[j] = m.id end; idsQ = table.concat(idsQ, " "); shownQ = shownFoes(); veilQ = win.veil.shown; undersQ = unders(); castQ = S.cast ~= nil; landsQ = win.lands.shown
+AR.Seat(a, k1.u); AR:Refresh(); AR.Seat(a, k2.u); AR:Refresh(); AR:Refresh(); AR:Fight(); stNo = S.state; c1 = #CALLS; boss1 = S.boss; clear1 = win.clear.shown
+DICE = fixed(0.9, 0.5, 0.5, 0.0, 0.9, 0.0, 0.9, 0.0, 0.9); rig(false); f0 = a.fights; heard(); later(); win.go.onClick(); hQ = heard()
+stQ = S.state; cQ = table.concat(CALLS, " "); zoneQ = S.boss and S.boss.zone; idsQ = foeIds(); meetQ = a.meet ~= nil and table.concat(a.meet.ids, " "); shownQ = shownFoes(); veilQ = win.veil.shown; undersQ = unders(); castQ = S.cast; landsQ = win.lands.shown
+labelQ = win.go.label; goQ = win.go.shown and win.go.enabled; clearQ = win.clear.shown; fQ = a.fights; lockedQ = AR.Locked(a)
 onQ = true; for j, m in ipairs(S.boss.list or {}) do if C[6 + j].f ~= m then onQ = false end end
-back(); cB = #CALLS; bossB = S.boss; shownB = shownFoes(); veilB = win.veil.shown; undersB = unders(); AR:Refresh(); AR:Refresh(); cB2 = #CALLS; fLost = a.lands.Greenwood.f; wLost = a.lands.Greenwood.w
+AR:Refresh(); AR:Refresh(); AR:Scout(); cQ2 = #CALLS; idsQ2 = foeIds(); shownQ2 = shownFoes()
 """)
-check('24q THE REVEAL. Cards put on the board and the board drawn again: nothing is thrown and nobody stands there. Fight pressed: the dice are thrown ONCE, in the zone that is up, at the party\'s own level, and what they met stands on the enemy\'s cards where the card face down was, with nothing written under them; the trial fights are fought then and not before',
-      ze('c1') == 0 and ze('boss1') is None and ze('cast1') is None and ze('stQ') == 'fight' and ze('cQ') == 'Greenwood:6' and ze('zoneQ') == 'Greenwood' and ze('shownQ') in ('01110', '01111') and ze('onQ') is True and ze('veilQ') is False and ze('undersQ') == '' and ze('castQ') is True and ze('landsQ') is False,
-      (ze('c1'), ze('stQ'), ze('cQ'), ze('idsQ'), ze('shownQ'), ze('veilQ'), ze('undersQ')))
-check('24q2 Continue after a fight LOST: the enemy\'s side is put away, the card face down is back and nobody stands there, however often the board is drawn; the foe that won does not wait there; the zone counts the fight',
-      ze('S.state') == 'ready' and ze('cB') == 1 and ze('bossB') is None and ze('shownB') == '00000' and ze('veilB') is True and ze('undersB') == '' and ze('cB2') == 1 and ze('fLost') == 1 and ze('wLost') is None and ze('a.meet') is None, (ze('cB'), ze('shownB'), ze('veilB'), ze('cB2')))
+check('24q REVEAL. Cards put on the board and the board drawn again: nothing is thrown and nobody stands there, and Fight asked for with nobody revealed does nothing. Reveal pressed: the dice are thrown ONCE, in the zone that is up, at the party\'s own level, and what they met stands on the enemy\'s cards where the card face down was, with nothing written under them, heard; no fight is fought yet, not a trial one either; the meeting is kept with the deck and the pill says Fight; drawn again or Reveal asked again: the same foe, nothing thrown',
+      ze('c1') == 0 and ze('stNo') == 'ready' and ze('boss1') is None and ze('clear1') is True and ze('hQ') == '836' and ze('stQ') == 'ready' and ze('cQ') == 'Greenwood:6' and ze('zoneQ') == 'Greenwood' and ze('meetQ') == ze('idsQ') and ze('shownQ') in ('01110', '01111') and ze('onQ') is True and ze('veilQ') is False and ze('undersQ') == ''
+      and ze('castQ') is None and ze('fQ') == ze('f0') and ze('lockedQ') is True and ze('labelQ') == 'Fight!' and ze('goQ') is True and ze('cQ2') == 1 and ze('idsQ2') == ze('idsQ') and ze('shownQ2') == ze('shownQ'),
+      (ze('c1'), ze('hQ'), ze('stQ'), ze('cQ'), ze('idsQ'), ze('meetQ'), ze('shownQ'), ze('veilQ'), ze('labelQ'), ze('cQ2')))
+zx("""
+p0 = table.concat(a.party, ","); s1 = seatOf(k1); row1 = AR.RowOf(a, k1.u)
+heard(); later(); AR:Toggle(k3); hIn = heard(); lineIn = win.line.text; later(); AR:Toggle(k1); hOut = heard(); lineOut = win.line.text
+win.line:SetText(""); later(); AR:Drop(k3, nil, "front", 1); hDrop = heard(); lineDrop = win.line.text; win.line:SetText(""); later(); AR:Drop(k1, s1, "deck"); hBack = heard(); lineBack = win.line.text
+clearL = AR:Clear(); seatL, whyL = AR.Seat(a, k3.u); outL, whyO = AR.Unseat(a, k1.u); peekL = AR.Peek(a, k3.u, "front", 1)
+later(); LO.set("Dustplain"); hLand = heard(); landL = a.land; lockMenu = win.lands.shown; lockClear = win.clear.shown
+kept = table.concat(a.party, ",") == p0 and #CALLS == 1
+other = row1 == "front" and "back" or "front"; later(); AR:Drop(k1, s1, other, 1); hMove = heard(); rowM = AR.RowOf(a, k1.u); stillM = #a.party == 2 and foeIds() == idsQ and #CALLS == 1
+pk = AR.Peek(a, k1.u, row1, 1) ~= nil
+C[seatOf(k1)].scripts.OnClick(C[seatOf(k1)]); PGL = win.page; seatPill = PGL.seat.shown; RW[1].when.opts.set("ally50"); RW[1].act.opts.set("strike"); ruleW, ruleD = AR.Slot(k1, PGL.o.f, 1); C[seatOf(k1)].scripts.OnClick(C[seatOf(k1)])
+gv = AR.Gives(AR.OfCard(k1, AR.scale or 1))[1]; payL = AR.Pay(a, k1.u, k3.u, gv, AR.scale or 1); deckL = AR.Find(a, k1.u) == k1
+""")
+check('24q1 LOCKED IN, from Reveal to the fight: nobody joins and nobody leaves. A card of the deck right-clicked or dropped on the board, a card of the party right-clicked or dragged back to the deck, Clear board, a card of the party spent: each refused, heard, and said in two words; the page has no pill to take a card out; the zones\' menu and Clear board are put away and no other zone is taken',
+      ze('hIn') == '879' and ze('lineIn') == 'Locked in.' and ze('hOut') == '879' and ze('lineOut') == 'Locked in.' and ze('hDrop') == '879' and ze('lineDrop') == 'Locked in.' and ze('hBack') == '879' and ze('lineBack') == 'Locked in.'
+      and ze('clearL') is False and ze('seatL') is None and ze('whyL') == 'locked' and ze('outL') is None and ze('whyO') == 'locked' and ze('peekL') is None and ze('hLand') == '879' and ze('landL') is None and ze('lockMenu') is False and ze('lockClear') is False
+      and ze('kept') is True and ze('seatPill') is False and ze('payL') is None and ze('deckL') is True, (ze('hIn'), ze('lineIn'), ze('hOut'), ze('hDrop'), ze('lineDrop'), ze('hBack'), ze('lineBack'), ze('hLand'), ze('kept')))
+check('24q1b what is still free while locked in, the tactics: a card of the party is moved to the other row, and a rule is set on its page; the foe stays who it is and nothing is thrown',
+      ze('hMove') != '879' and ze('rowM') == ze('other') and ze('stillM') is True and ze('pk') is True and ze('ruleW') == 'ally50' and ze('ruleD') == 'strike', (ze('hMove'), ze('rowM'), ze('other'), ze('ruleW'), ze('ruleD')))
+zx("""
+heard(); later(); win.go.onClick(); hF = heard(); stF = S.state; cF1 = #CALLS; meetF = a.meet; idsF = foeIds(); shownFq = shownFoes(); castF = S.cast ~= nil; fF = a.fights; clockF = S.clock
+back(); cB = #CALLS; bossB = S.boss; shownB = shownFoes(); veilB = win.veil.shown; undersB = unders(); labelB = win.go.label; AR:Refresh(); AR:Refresh(); cB2 = #CALLS; fLost = a.lands.Greenwood.f; wLost = a.lands.Greenwood.w
+rested(); freeB = AR.Seat(a, k3.u); AR.Seat(a, k3.u); AR:Refresh(); menuB = win.lands.shown; clearB = win.clear.shown
+""")
+check('24q2 FIGHT: the pill pressed again starts the fight against the very foe revealed, with nothing thrown; the trial fights are fought now; the meeting is no longer kept. Continue after a fight LOST: the enemy\'s side is put away, the card face down is back, the pill says Reveal, the foe that won does not wait there, and the party is free again; the zone counts the fight',
+      ze('stF') == 'fight' and ze('cF1') == 1 and ze('meetF') is None and ze('idsF') == ze('idsQ') and ze('shownFq') == ze('shownQ') and ze('castF') is True and ze('fF') == ze('f0') + 1 and ze('clockF') == 0
+      and ze('S.state') == 'ready' and ze('cB') == 1 and ze('bossB') is None and ze('shownB') == '00000' and ze('veilB') is True and ze('undersB') == '' and ze('labelB') == 'Reveal' and ze('cB2') == 1 and ze('fLost') == 1 and ze('wLost') is None and ze('a.meet') is None
+      and ze('freeB') == 'in' and ze('menuB') is True and ze('clearB') is True, (ze('stF'), ze('cF1'), ze('idsF'), ze('cB'), ze('shownB'), ze('veilB'), ze('labelB'), ze('freeB')))
 zx("""
 heard(); later(); LO.set("Dustplain"); hL = heard(); landL, cL, bossL, veilL = a.land, #CALLS, S.boss, win.veil.shown; getL = LO.get(); headL = BS.label.text
 later(); LO.set("Dustplain"); hSame = heard(); later(); AR:Land("Nowhere at all"); hNo = heard(); landNo = a.land; nNo = #CALLS
 rested(); DICE = fixed(0.5, 0.5, 0.0, 0.1, 0.0, 0.1, 0.9, 0.16, 0.99, 0.0); rig(true); win.go.onClick(); cF = CALLS[#CALLS]; nF = #CALLS; nameF = S.boss.name; shownF = shownFoes(); undersF = unders(); zonesF = {}; for j, m in ipairs(S.boss.list) do zonesF[j] = (D.has[m.id] and "D" or "-") end; zonesF = table.concat(zonesF)
+stRv = S.state; win.go.onClick(); stFt = S.state
 landsF = win.lands.shown; AR:Land("Greenwood"); LO.set("Greenwood"); keptF = a.land == "Dustplain" and #CALLS == nF and S.boss.name == nameF; AR:Refresh(); shownF2 = shownFoes()
 back(); fWon, wWon = a.lands.Dustplain.f, a.lands.Dustplain.w; subW = win.shell.subtitle; bossW = S.boss; veilW = win.veil.shown
 """)
-check('24r another zone chosen in the menu: kept with the deck and heard, and NOTHING is thrown for it; the zone that is up chosen again, or a name that is no zone: refused, and heard. The next fight is in the zone chosen: here a group with a stranger from another zone among it, of which nothing is said. While the fight is shown the menu is put away, no other zone is taken and the foe stays on the board; won, the zone and the window count it and the side is put away again',
+check('24r another zone chosen in the menu: kept with the deck and heard, and NOTHING is thrown for it; the zone that is up chosen again, or a name that is no zone: refused, and heard. Reveal is in the zone chosen: here a group with a stranger from another zone among it, of which nothing is said. While the fight is shown the menu is put away, no other zone is taken and the foe stays on the board; won, the zone and the window count it and the side is put away again',
       ze('landL') == 'Dustplain' and ze('cL') == 1 and ze('bossL') is None and ze('veilL') is True and ze('hL') == '836' and ze('getL') == 'Dustplain' and ze('headL') == 'ZONE' and ze('hSame') == '879' and ze('hNo') == '879' and ze('landNo') == 'Dustplain' and ze('nNo') == 1
-      and ze('cF') == 'Dustplain:6' and ze('nF') == 2 and ze('nameF') == 'Cat pack' and ze('shownF') == '01110' and ze('zonesF') == 'DD-' and ze('undersF') == '' and ze('landsF') is False and ze('keptF') is True and ze('shownF2') == '01110'
+      and ze('cF') == 'Dustplain:6' and ze('nF') == 2 and ze('nameF') == 'Cat pack' and ze('shownF') == '01110' and ze('zonesF') == 'DD-' and ze('undersF') == '' and ze('stRv') == 'ready' and ze('stFt') == 'fight' and ze('landsF') is False and ze('keptF') is True and ze('shownF2') == '01110'
       and ze('fWon') == 1 and ze('wWon') == 1 and ze('subW').startswith('1 of 2 fights won') and ze('bossW') is None and ze('veilW') is True, (ze('cL'), ze('hL'), ze('cF'), ze('nameF'), ze('shownF'), ze('zonesF'), ze('undersF'), ze('keptF'), ze('subW')))
 zx("""
-LO.set("Deep Hall"); rested(); DICE = fixed(0.0); rig(true); win.go.onClick(); underH = unders(); shownH = shownFoes(); idH = S.boss.id; bossH = S.boss.boss; back()
-rested(); DICE = fixed(0.99); win.go.onClick(); idH2 = S.boss.id; nH = #CALLS; back(); AR.Battle = keepB; rested()
-a.land = "A zone the book forgot"; a.meet = { z = "A zone the book forgot", ids = { 101 } }; AR:Refresh(); upG = S.land.name; meetG = a.meet; nG = #CALLS; a.land = nil; AR:Refresh()
+LO.set("Deep Hall"); rested(); DICE = fixed(0.0); rig(true); win.go.onClick(); underH = unders(); shownH = shownFoes(); idH = S.boss.id; bossH = S.boss.boss; win.go.onClick(); back()
+rested(); DICE = fixed(0.99); win.go.onClick(); idH2 = S.boss.id; nH = #CALLS
+gone = a.meet; a.meet = { z = "Deep Hall", ids = { 9999 }, lone = true }; AR:Refresh(); goneG = a.meet == nil and S.boss == nil and win.go.label == "Reveal" and win.veil.shown
+a.meet = gone; AR:Refresh(); againG = AR.Locked(a) and S.boss ~= nil and S.boss.id == idH2
+a.land = "Greenwood"; AR:Refresh(); zoneG = a.meet == nil and S.boss == nil
+a.land = "Deep Hall"; a.meet = gone; AR:Refresh(); pKeep, bKeep = a.party, a.back; a.party = {}; a.back = {}; AR:Refresh(); emptyG = a.meet == nil and S.boss == nil; a.party, a.back = pKeep, bKeep
+a.land = "A zone the book forgot"; AR:Refresh(); upG = S.land.name; nG = #CALLS; a.land = nil; AR.Battle = keepB; rested()
 """)
-check('24s a zone of elites alone: one of them stands there as a boss, on the boss\'s card, its rank not written under it; every fight is a throw of its own (another of them the next time, here). A deck that names a zone the book no longer has is shown the lowest, and a meeting a build before kept with the deck is dropped, with nothing thrown',
-      ze('underH') == '' and ze('shownH') == '10000' and ze('idH') == 301 and ze('bossH') is True and ze('idH2') in (302, 303) and ze('nH') == 4 and ze('upG') == 'Greenwood' and ze('meetG') is None and ze('nG') == 4, (ze('underH'), ze('shownH'), ze('idH'), ze('idH2'), ze('nH'), ze('upG')))
+check('24s a zone of elites alone: one of them is revealed as a boss, on the boss\'s card, its rank not written under it; every Reveal is a throw of its own (another of them the next time, here). A meeting kept with the deck is let go, and the party free again, where the book no longer has its creatures, where the deck is in another zone, or where nobody is left on the board; a deck that names a zone the book no longer has is shown the lowest',
+      ze('underH') == '' and ze('shownH') == '10000' and ze('idH') == 301 and ze('bossH') is True and ze('idH2') in (302, 303) and ze('nH') == 4 and ze('goneG') is True and ze('againG') is True and ze('zoneG') is True and ze('emptyG') is True and ze('upG') == 'Greenwood' and ze('nG') == 4,
+      (ze('underH'), ze('shownH'), ze('idH'), ze('idH2'), ze('nH'), ze('goneG'), ze('againG'), ze('zoneG'), ze('emptyG'), ze('upG')))
+zx("""
+kd1 = AR.Add(a, { id = 102 }); kd2 = AR.Add(a, { id = 102 }); twins = AR.Find(a, kd1.u) == kd1 and AR.Find(a, kd2.u) == kd2 and #AR.Copies(a, kd1) >= 1
+AR.Seat(a, kd1.u); AR:Refresh(); DICE = fixed(0.9, 0.5, 0.5, 0.0, 0.9, 0.0, 0.9, 0.0, 0.9); rig(true); win.go.onClick(); lockT = AR.Locked(a); luck0 = a.luck
+offL = AR.Offer(a, kd1.u); hereL = AR.Find(a, kd1.u) == kd1; offD = AR.Offer(a, kd2.u); goneD = AR.Find(a, kd2.u) == nil; nT = #a.party
+win.go.onClick(); back(); AR.Battle = keepB; AR.Seat(a, kd1.u); rested()
+""")
+check('24t locked in, a card of the party is not offered up for luck either; its twin in the deck is (the deck is not the party)', ze('twins') is True and ze('lockT') is True and ze('offL') is None and ze('hereL') is True and ze('offD') is not None and ze('goneD') is True and ze('nT') == 3 and ze('a.luck') > ze('luck0'), (ze('twins'), ze('lockT'), ze('offL'), ze('offD'), ze('nT')))
 # the rules, on the page of whichever card's page is open
 zx("""
 PG = win.page; function tileOf(card) for i, b in ipairs(TL) do if b.card == card and b.shown then return b end end end
@@ -2655,13 +2704,13 @@ check('24v the rules are on the page of the card whose page is open, a card of t
 zx("""
 t1 = nil; for i, c in ipairs(S.cards) do if c == k1 then t1 = i end end
 C[t1].scripts.OnClick(C[t1]); pinP = S.pin == k1.u; RW[1].when.opts.set("always"); RW[1].act.opts.set("strike"); k1w, k1d = AR.Slot(k1, PG.o.f, 1); k3w, k3d = AR.Slot(k3, AR.PageOf(k3, AR.scale or 1).f, 1)
-rig(true); win.go.onClick(); stR = S.state; heard(); later(); RW[1].when.opts.set("me50"); hR = heard(); later(); RW[1].act.opts.set("withdraw"); hR2 = heard(); k1w2, k1d2 = AR.Slot(k1, PG.o.f, 1); rowsR = rowsUp()
+rig(true); win.go.onClick(); stL = S.state; RW[1].when.opts.set("any50"); k1wL = AR.Slot(k1, PG.o.f, 1); win.go.onClick(); stR = S.state; heard(); later(); RW[1].when.opts.set("me50"); hR = heard(); later(); RW[1].act.opts.set("withdraw"); hR2 = heard(); k1w2, k1d2 = AR.Slot(k1, PG.o.f, 1); rowsR = rowsUp()
 back()
 AR.Battle = keepB; PG.close.scripts.OnClick(PG.close); goneP = S.pin == nil and not PG.shown; getN, getN2 = RW[1].when.opts.get(), RW[1].act.opts.get(); RW[1].when.opts.set("me50"); k1w3 = AR.Slot(k1, AR.PageOf(k1, AR.scale or 1).f, 1)
 """)
-check('24w another card\'s page opened: the rows are that card\'s, and a rule set there leaves the first card\'s as they were; while a fight is shown the rows stay and say the rules, a choice made changes nothing, which is heard; with no page open a choice changes no card',
-      ze('pinP') is True and ze('k1w') == 'always' and ze('k1d') == 'strike' and ze('k3w') == 'me50' and ze('k3d') == 'withdraw' and ze('stR') == 'fight' and ze('hR') == '879' and ze('hR2') == '879' and ze('k1w2') == 'always' and ze('k1d2') == 'strike' and ze('rowsR') == ze('AR.SlotsOf(k1)')
-      and ze('goneP') is True and ze('getN') == 'always' and ze('getN2') == 'none' and ze('k1w3') == 'always', (ze('k1w'), ze('k1d'), ze('k3w'), ze('k3d'), ze('hR'), ze('hR2'), ze('getN'), ze('k1w3')))
+check('24w another card\'s page opened: the rows are that card\'s, and a rule set there leaves the first card\'s as they were; a rule set after Reveal, before Fight, is taken; while a fight is shown the rows stay and say the rules, a choice made changes nothing, which is heard; with no page open a choice changes no card',
+      ze('pinP') is True and ze('k1w') == 'always' and ze('k1d') == 'strike' and ze('k3w') == 'me50' and ze('k3d') == 'withdraw' and ze('stL') == 'ready' and ze('k1wL') == 'any50' and ze('stR') == 'fight' and ze('hR') == '879' and ze('hR2') == '879' and ze('k1w2') == 'any50' and ze('k1d2') == 'strike' and ze('rowsR') == ze('AR.SlotsOf(k1)')
+      and ze('goneP') is True and ze('getN') == 'always' and ze('getN2') == 'none' and ze('k1w3') == 'any50', (ze('k1w'), ze('k1d'), ze('k3w'), ze('k3d'), ze('hR'), ze('hR2'), ze('getN'), ze('k1w3')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

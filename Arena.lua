@@ -1413,9 +1413,25 @@ function AR.Home(a, card)
     if #AR.RowList(a, want) >= AR.ROW then want = want == "back" and "front" or "back" end
     return want
 end
+-- LOCKED IN (0.1.994). The player: ""reveal" need to lock into that
+-- battle, but still have a window to shift tactics but not group members.
+-- then a "fight" button will initiate battle". While a foe is revealed
+-- (`a.meet`, kept with the deck so that closing the window or a reload is
+-- no way out) nobody joins or leaves the party: AR.Seat, AR.Unseat, a card
+-- of the deck dropped on the board (AR.DropKind), Clear board, and a card
+-- of the party spent or offered up are refused, "locked". Rules, and a
+-- card of the party moved to another place or row, are tactics: free.
+function AR.Locked(a) return type(a) == "table" and type(a.meet) == "table" end
+local function held(a, u)
+    if not AR.Locked(a) then return false end
+    for _, v in ipairs(a.party) do if v == u then return true end end
+    return false
+end
 -- A card into the party (in the row AR.Home gives it) or out of it: "in",
--- "out", or nil and why ("full", "spent"); nil alone for no such card.
+-- "out", or nil and why ("full", "spent", "locked"); nil alone for no such
+-- card.
 function AR.Seat(a, u)
+    if AR.Locked(a) then return nil, "locked" end
     for i, v in ipairs(a.party) do
         if v == u then
             table.remove(a.party, i)
@@ -1457,6 +1473,7 @@ function AR.DropKind(a, u, row)
     for _, v in ipairs(a.party) do
         if v == u then seated = true elseif AR.RowOf(a, v) == row then m = m + 1 end
     end
+    if not seated and AR.Locked(a) then return nil, "locked" end
     if not seated and AR.Pips(card) <= 0 then return nil, "spent" end
     if m < AR.ROW and (seated or #a.party < AR.PARTY) then return "add", m + 1 end
     if m > 0 then return "onto", m end
@@ -1515,7 +1532,7 @@ end
 -- the card it would send away }; nil where the drop would be refused.
 function AR.Peek(a, u, row, n)
     if type(a) ~= "table" then return nil end
-    local b = { deck = a.deck, party = {}, back = {} }
+    local b = { deck = a.deck, party = {}, back = {}, meet = a.meet }
     local seated = false
     for i, v in ipairs(a.party) do
         b.party[i] = v
@@ -1543,6 +1560,7 @@ function AR.Peek(a, u, row, n)
 end
 -- Out of the party: "out", or nothing for a card that was not in it.
 function AR.Unseat(a, u)
+    if AR.Locked(a) then return nil, "locked" end
     for i, v in ipairs(a.party) do
         if v == u then
             table.remove(a.party, i)
@@ -1711,6 +1729,7 @@ end
 function AR.Pay(a, fromU, intoU, stat, k)
     local from, into = AR.Find(a, fromU), AR.Find(a, intoU)
     if not (from and into) or from == into or from.z or not AR.STAT[stat or ""] then return nil end
+    if held(a, fromU) then return nil end
     local ff = AR.OfCard(from, k)
     local gives = false
     for _, s in ipairs(AR.Gives(ff)) do gives = gives or s == stat end
@@ -1734,7 +1753,7 @@ end
 -- finds it gave, or nil.
 function AR.Offer(a, u)
     local card = AR.Find(a, u)
-    if not card or card.z or #AR.Copies(a, card) == 0 then return nil end
+    if not card or card.z or #AR.Copies(a, card) == 0 or held(a, u) then return nil end
     local luck = (select(2, AR.TierOf(card))).luck
     takeOut(a, card)
     a.luck, a.offered = a.luck + luck, a.offered + 1
@@ -2713,10 +2732,6 @@ local NO_KIND = { 0.52, 0.52, 0.58 }
 -- (a rare creature is "Rare spawn" on a card: "Rare" alone is a tier now)
 AR.RANK_WORD = { elite = "Elite", rareelite = "Rare elite", rare = "Rare spawn", worldboss = "Boss" }
 AR.STEP, AR.STEP_MIN, AR.SHOW, AR.ANIM_ATTACK, AR.ANIM_DEATH = 0.42, 0.2, 14, 16, 1
--- (THE REVEAL'S BEAT, 0.1.992: who was met is turned up as Fight is
--- pressed, and the first blow waits this long, so there is time to see
--- who it is. Skip skips it too. The second is Claude's.)
-AR.REVEAL = 1
 -- A long fight is shown faster: AR.SHOW seconds in all, a step never
 -- quicker than AR.STEP_MIN nor slower than AR.STEP.
 function AR.StepTime(steps) return max(AR.STEP_MIN, min(AR.STEP, AR.SHOW / max(1, steps))) end
@@ -3803,12 +3818,13 @@ function AR.RowWords(f)
     return "Back row: out of reach of the boss's plain blows while the front row stands."
         .. (AR.Reach(f) and "" or " It has no reach: from here its own blows land three tenths softer.")
 end
--- The setup as it stands: the party's fighters and the zone. WHO IS MET
--- THERE IS NOT KNOWN UNTIL THE FIGHT (0.1.992; the player: "i'd rather
--- have the random reveal"): no foe stands on the board between fights, the
--- dice are thrown as Fight is pressed (AR:Fight), and nothing of a
--- meeting is kept with the deck (`a.meet`, of the version before, is read
--- by nothing).
+-- The setup as it stands: the party's fighters, the zone, and the foe once
+-- it is revealed. WHO IS MET IS NOT KNOWN UNTIL REVEAL IS PRESSED (0.1.992:
+-- "i'd rather have the random reveal"; 0.1.994: Reveal and Fight are two
+-- presses, AR:Scout and AR:Fight). Until then no foe stands on the board.
+-- Revealed, the meeting is kept with the deck (`a.meet`) and stands until
+-- it is fought; one whose creatures or zone the book no longer has, or
+-- with nobody left to fight it, is let go.
 function AR.Setup(a)
     AR.scale = AR.scale or AR.BookScale()
     AR.ladder = AR.ladder or AR.Ladder()
@@ -3816,14 +3832,17 @@ function AR.Setup(a)
     if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck: the weakest creatures you have met.") end
     S.cards, S.party = AR.Party(a, AR.scale)
     AR.spots = AR.Spots(S.party)
-    a.meet = nil -- (what the build before kept: dropped)
     AR.lands = AR.lands or AR.Lands(AR.ladder)
     if not AR.byId then
         AR.byId = {}
         for _, f in ipairs(AR.ladder) do AR.byId[f.id] = f end
     end
     S.land, S.boss, S.sig, S.cast = AR.LandOf(a, AR.lands), nil, nil, nil
-    AR.foeSpots = AR.Spots(nil)
+    if a.meet ~= nil then
+        S.boss = (#S.party > 0 and S.land) and AR.MeetFoe(a.meet, S.land, AR.byId) or nil
+        if not S.boss then a.meet = nil end
+    end
+    AR.foeSpots = AR.Spots(S.boss and S.boss.list or nil)
 end
 local function underWords(i)
     local card, f = S.cards[i], S.party[i]
@@ -3859,8 +3878,8 @@ function AR:Refresh()
         end
         -- (no place is drawn that nobody stands at: an outline shows only
         -- while a card is carried, AR.DragPaint)
-        -- (nobody stands on the enemy's side between fights: its cards are
-        -- put away, and a card face down is there, AR.Reveal turns it)
+        -- (the enemy's side: its cards put away, and a card face down
+        -- there, until a foe is revealed; then the foe on its cards)
         for j = 0, AR.PACK_MAX do
             local c = cards[AR.PARTY + 1 + j]
             c:Hide()
@@ -3868,6 +3887,7 @@ function AR:Refresh()
             if c.model then c.model.wants = nil end
             c.under:SetText("")
         end
+        if S.boss then AR.Reveal() end
         if not S.land then
             win.line:SetText("")
         elseif #S.party == 0 then
@@ -3891,7 +3911,7 @@ function AR:Refresh()
         win.partySide.note:SetText(S.land and (#S.party .. " of " .. AR.PARTY) or "")
     end
     win.empty:SetShown(ready and not S.land)
-    win.veil:SetShown(ready and S.land ~= nil)
+    win.veil:SetShown(ready and S.land ~= nil and not S.boss)
     win.vs:SetShown(S.land ~= nil or S.boss ~= nil)
     -- the deck: a list, the wheel moves it
     local list = AR.DeckList(a, AR.db and AR.db.deckSort or "found", AR.scale or 1)
@@ -3953,17 +3973,18 @@ function AR:Refresh()
         or (a.won .. " of " .. a.fights .. (a.fights == 1 and " fight won" or " fights won") .. (beaten > 0 and (" · " .. beaten .. (beaten == 1 and " boss beaten" or " bosses beaten")) or "")))
     -- the footer
     -- (the explorer's words stand left of the Clear pill while that is there)
-    local canClear = ready and #(S.party or {}) > 0
+    local locked = AR.Locked(a)
+    local canClear = ready and #(S.party or {}) > 0 and not locked
     if win.clearUp ~= canClear then
         win.clearUp = canClear
         win.clear:SetShown(canClear)
         win.feats:ClearAllPoints()
         win.feats:SetPoint("RIGHT", canClear and win.clear or win.go, "LEFT", -16, 0)
     end
-    win.lands:SetShown(ready and S.land ~= nil)
+    win.lands:SetShown(ready and S.land ~= nil and not locked)
     if win.lands.Refresh then win.lands:Refresh() end
     win.go:SetShown(S.land ~= nil or S.boss ~= nil)
-    win.go:SetLabel(ready and "Fight!" or (fighting and "Skip" or "Continue"))
+    win.go:SetLabel(ready and (locked and "Fight!" or "Reveal") or (fighting and "Skip" or "Continue"))
     win.go:SetEnabled(not ready or #(S.party or {}) > 0)
     win.go:Repaint()
 end
@@ -3975,7 +3996,7 @@ end
 -- a party stands and no fight is on. True when something was cleared.
 function AR:Clear()
     local a = AR.Bank()
-    if not a or not win or S.state ~= "ready" then return false end
+    if not a or not win or S.state ~= "ready" or AR.Locked(a) then return false end
     local n = #a.party
     if n == 0 then return false end
     for i = n, 1, -1 do a.party[i] = nil end
@@ -3999,7 +4020,7 @@ function AR:Toggle(card)
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
     end
     if not how and win then
-        win.line:SetText(why == "spent" and ((card.n or "That card") .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
+        win.line:SetText(why == "locked" and "Locked in." or why == "spent" and ((card.n or "That card") .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
             or "The party is full. Drag this card onto the one it should replace, or right-click one of the party to take it out.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
@@ -4143,7 +4164,7 @@ function AR:Drop(card, seat, at, n)
     local how, why, words
     if at == "deck" then
         if not seat then return end -- (from the list onto the list)
-        how = AR.Unseat(a, card.u)
+        how, why = AR.Unseat(a, card.u)
     elseif at == "front" or at == "back" then
         local r1, r2 = AR.SeatAt(a, card.u, at, n)
         how = r1
@@ -4159,7 +4180,7 @@ function AR:Drop(card, seat, at, n)
     self:Refresh()
     AR.Sound(how == "out" and "unseat" or (how and "seat" or "no"))
     if not how then
-        words = why == "spent" and (name .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
+        words = why == "locked" and "Locked in." or why == "spent" and (name .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
             or (why == "full" and "The party is full. Drop this card on the one it should replace.") or nil
     end
     if words then
@@ -4340,6 +4361,7 @@ function AR.PageFill()
     local seated = false
     for _, u in ipairs(a.party) do if u == card.u then seated = true end end
     p.seat:SetLabel(seated and "Take out of the party" or "Put in the party")
+    p.seat:SetShown(not AR.Locked(a))
     p.spend:SetShown(not card.z)
     AR.PagePlace()
     p:Show()
@@ -4426,15 +4448,15 @@ function AR:Land(name)
     for _, z in ipairs(AR.lands or {}) do
         if z.name == name then to = z end
     end
-    local moved = to ~= nil and to ~= S.land
+    local moved = to ~= nil and to ~= S.land and not AR.Locked(a)
     if moved then a.land = name end
     self:Refresh()
     AR.Sound(moved and "boss" or "no")
 end
--- The enemy's side turned up: what the dice met in the zone stands where
--- the card face down was (a pack's cards in its two rows, or one alone on
--- the boss's card). The side's cards were put away by the board's drawing
--- between fights, so only who is there is filled.
+-- The enemy's side turned up: the foe revealed stands where the card face
+-- down was (a pack's cards in its two rows, or one alone on the boss's
+-- card). The board's drawing puts the side's cards away first, so only
+-- who is there is filled.
 function AR.Reveal()
     local pack = S.boss and S.boss.list
     if pack then
@@ -4450,24 +4472,33 @@ function AR.Reveal()
         bc.lift = 0
         fillCard(bc, S.boss)
     end
-    win.veil:Hide()
 end
--- The fight is worked out and settled at once; what follows is the showing.
+-- "Reveal": the dice, thrown once: who the party meets in the zone that is
+-- up, at its own level. From here the party is locked in (AR.Locked) until
+-- the fight is fought. True when someone was met.
+function AR:Scout()
+    local a = AR.Bank()
+    if S.state ~= "ready" or not (a and S.land and S.party and #S.party > 0) or AR.Locked(a) then return false end
+    local meet = AR.Meet(S.land, AR.PartyLevel(S.party), AR.Rng(AR.Seed()), AR.ladder)
+    if not AR.MeetFoe(meet, S.land, AR.byId) then return false end
+    a.meet = meet
+    self:Refresh()
+    AR.Sound("boss")
+    return true
+end
+-- "Fight": against the foe revealed, with the rules and places as they
+-- stand now. The fight is worked out and settled at once; what follows is
+-- the showing. (The trial fights are fought here too: what a win is worth
+-- is counted from them.)
 function AR:Fight()
     local a = AR.Bank()
-    if S.state ~= "ready" or not (a and S.land and S.party and #S.party > 0) then return end
-    -- (the dice, now: who the party meets in the zone, at its own level.
-    -- The trial fights are fought against it once it is known: what a win
-    -- is worth is counted from them.)
-    S.boss = AR.MeetFoe(AR.Meet(S.land, AR.PartyLevel(S.party), AR.Rng(AR.Seed()), AR.ladder), S.land, AR.byId)
-    if not S.boss then return end
-    AR.foeSpots = AR.Spots(S.boss.list)
-    AR.Reveal()
+    if S.state ~= "ready" or not (AR.Locked(a) and S.boss and S.party and #S.party > 0) then return end
     local _, seed = AR.Signature(S.party, S.boss)
     S.cast = AR.Forecast(S.party, S.boss, seed)
     S.result = AR.Battle(S.party, S.boss, AR.Rng(AR.Seed()), true)
     S.xp, S.rose, S.spent = AR.Settle(a, S.cards, S.boss, S.result, S.cast and S.cast.win or 0.5)
-    S.state, S.at, S.clock = "fight", 1, -AR.REVEAL
+    a.meet = nil
+    S.state, S.at, S.clock = "fight", 1, 0
     S.step = AR.StepTime(#S.result.events)
     S.all = {}
     for i, f in ipairs(S.party) do S.all[i] = f end
@@ -4595,7 +4626,10 @@ function AR:Finish()
 end
 -- The button on the right: fight, skip to the end, or back to the deck.
 function AR:Go()
-    if S.state == "ready" then return self:Fight() end
+    if S.state == "ready" then
+        if AR.Locked(AR.Bank()) then return self:Fight() end
+        return self:Scout()
+    end
     if S.state == "fight" then
         local ev = S.result.events
         while S.at <= #ev do
