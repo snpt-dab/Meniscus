@@ -21,12 +21,16 @@ shelf ...") and is not repeated here. Newest decisions first.
   mouse is. UNSEEN IN GAME.
 - THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
   vigor (0.1.977). UNSEEN IN GAME.
-- THE FRAMING IS THE PLAYER'S TO PICK FROM A SHEET (0.1.987): `/men arena camtest [name]`
-  shows their own cards in six framings, A to F (`AR.SHEET.ways`; A is today's). WAITING for a
-  letter. When it comes: put that column's numbers in `AR.LOOKS.bust` (and its turn in
-  `AR.TURN`), then take out the sheet (`AR.SHEET`, `AR.SheetCards`, `AR.Sheet`, `m.raw`, the
-  command, checks 23k to 23k5) and the camera record (`AR.CamLine`, `AR.CamNote`, 23j to
-  23j4). The picture trials and `AR.CamKeep` are gone already.
+- THE FRAMING, PICKED BY THE PLAYER FROM THE SHEET (0.1.989): a PERSON 0.6 drawn back 1.25,
+  turned 0.45 (`AR.LOOKS.bust`); every OTHER creature the portrait camera drawn back 2.2, NOT
+  turned (`AR.LOOK_BEAST`). SEEN on the sheet of 0.1.987; unseen on cards. A person is a
+  friendly card the game calls a Humanoid or nothing (`AR.People`, Claude's pick).
+- WAITING: the player wants creatures MIRRORED. `AR.Mirror` (a camera of ours on the model's
+  other side) is on the sheet's column C and behind `/men arena mirror`, UNSEEN. If it is
+  right: make it the way of a creature's card (no switch), then take out the sheet
+  (`AR.SHEET`, `AR.SheetCards`, `AR.Sheet`, `m.raw`, `camtest`, checks 23k to 23k5) and the
+  camera record (`AR.CamLine`, `AR.CamNote`, 23j to 23j4). If not: READ `arenacam` (every
+  sheet picture writes its camera, tagged column, line and creature) before another try.
 - THE BUST IS 0.6 / 1 AGAIN (0.1.986): the framing SEEN right on a board with people and
   beasts (0.1.976). 1 / 1.7 (0.1.977 to 0.1.985) suits people only; SEEN wrong for a murloc, a
   gnoll and a snake. Do not change the two numbers without a board's screenshot.
@@ -70,6 +74,59 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The player's pick: people as B, creatures as F; the mirror on trial (0.1.989; tag `stage/before-people-and-creatures`)
+
+The player, with the sheet of 0.1.987 (a murloc, Hogger, three people, a wolf, a fourth
+person, each in six framings): "column B looks good for humanoids, for the others like the
+wolf, murloc, and hogger, column F would look good mirrored".
+
+SEEN ON THAT SHEET, beyond the pick:
+- Columns D and E are the same camera (1 / 1.7), D turned 0.45 and E not. In D the murloc is
+  half out at the right, Hogger and the wolf nearly gone; in E all three are whole. So THE
+  TURN is what threw beasts out of the portrait camera in 0.1.977 to 0.1.985: the guess of
+  0.1.986's section is right. People are the same in both but for the way they face.
+- Not turned, the portrait camera shows every creature in profile looking LEFT.
+- 0.6 (columns A, B) shows a wolf from behind its shoulder and is good for people only.
+
+DONE:
+- `AR.LOOKS.bust = { zoom = 0.6, back = 1.25, face = 0.45 }` (column B) for a person;
+  `AR.LOOK_BEAST = { zoom = 1, back = 2.2, face = 0 }` (column F) for every other creature;
+  `AR.LookFor(m)` gives a picture its look and that look's name ("bust", "beast", "whole").
+  The turn is the framing's to give now (`AR.Framing` calls `SetFacing`), so `/men arena
+  portrait` turns a creature as a whole figure is turned.
+- WHO IS A PERSON (`AR.People(f)`, kept on the picture as `m.people` when a card is filled):
+  a friendly card (`folk`) whose kind is "Humanoid" or not known. CLAUDE'S PICK, told to the
+  player: the game calls a murloc and a gnoll Humanoids too, and nothing on a card tells a
+  bandit from a kobold, so a HOSTILE Humanoid is framed as a creature. That suits a person
+  (column F's people are a small head and shoulders in profile), but a bandit will not match
+  the townsfolk. A rule by SHAPE (how far the head stands from the model's own axis, read
+  off the camera's aim) could tell them apart; the numbers for it are being written down by
+  the sheet from this version on. Not built on a guess.
+- THE MIRROR, NOT ON THE CARDS YET. A model's picture cannot be flipped; what can be had is
+  the creature seen from its other side. `AR.Mirror(m, back)`: read the game's camera and
+  aim, make the camera ours (`MakeCurrentCameraCustom`), put both across the model's middle
+  (y the other way) with the camera drawn back by US (the game's own drawing back set to 1,
+  since it is not known whether that still acts on a camera of ours: right either way).
+  Read for it: the trials' record (a woman: camera 0.90, -0.61, 1.52, aim -0.03, 0.05, 1.45,
+  so the model looks along x and z is up) and the game's own `Model_ApplyUICamera`. A camera
+  still where we put it is left alone (`m.mir`); a creature asked for anew has the game's
+  camera again (`m.mir` forgotten BEFORE the asking: a creature the game has ready arrives
+  inside the call. The stand-in found that: asked after, every such camera was mirrored
+  twice). Where it can't be had, the creature is framed as without it and the reason is
+  counted in `arenalook` ("mirror: ...").
+- The sheet (`/men arena camtest`) is three columns now: A people as on cards, B creatures as
+  on cards, C creatures mirrored. `/men arena mirror` (unlisted; `AR.db.mirror`) puts C on
+  the cards and takes it off: `AR.Reframe(true)` asks every card's creature anew.
+
+WHY NOT STRAIGHT ONTO THE CARDS: the lesson of 0.1.981. Three things about it are not seen:
+that a camera of ours draws at all on a card's picture, that y is the side-to-side axis for
+every model, and that the creature then stands in the middle. The switch lets the player have
+it the moment the sheet shows it right, with no build between.
+
+Tests: `dist/tests/arena_deck.py` 569 checks (23a to 23h the two looks; 23g2 four cards on one
+board; 23n to 23n3 the mirror against the stand-in camera; 23k to 23k5 the sheet). 37 bugs
+put back (`mutpc_list.py` in the scratchpad): 37 caught, 6 by a crash.
 
 ## 0.6 / 1 "still a bit off": a sheet to pick a framing from (0.1.987; tag `stage/before-framing-sheet`)
 

@@ -2821,7 +2821,21 @@ end
 -- a wolf, a gnoll) and on a card that stands still (trial of 0.1.978,
 -- picture 7: a woman from the head to the belt). Do not change these two
 -- numbers again without a screenshot of a board with people AND beasts.
-AR.LOOKS = { bust = { zoom = 0.6, back = 1 }, whole = { zoom = 0, back = 1.3 } }
+-- PEOPLE ONE WAY, EVERY OTHER CREATURE ANOTHER (0.1.989). The player,
+-- with the framing sheet of 0.1.987 in front of them (their party, a wolf
+-- and a murloc in six framings): "column B looks good for humanoids, for
+-- the others like the wolf, murloc, and hogger, column F would look good
+-- mirrored". B is 0.6 drawn back 1.25, turned 0.45; F is the portrait
+-- camera (1) drawn back 2.2, NOT turned. SEEN on that sheet: turned, the
+-- portrait camera loses a beast (columns D against E), so the turn was the
+-- fault of 1 / 1.7, not the camera. `face`: how far the model is turned.
+-- WHO IS "PEOPLE" is Claude's pick: a friendly card (`folk`) the game
+-- calls a Humanoid, or calls nothing. A murloc and a gnoll are Humanoids
+-- to the game and creatures to the player; nothing on a card tells a
+-- bandit from a kobold, so a hostile Humanoid is framed as a creature
+-- (which suits a person too: column F's people).
+AR.LOOKS = { bust = { zoom = 0.6, back = 1.25, face = 0.45 }, whole = { zoom = 0, back = 1.3, face = 0.45 } }
+AR.LOOK_BEAST = { zoom = 1, back = 2.2, face = 0 }
 -- A CARD IS HEAD AND SHOULDERS AGAIN (0.1.985). It was the whole figure
 -- from 0.1.978 while three trials looked for what cut a found card's head
 -- off ("it's worse than before ... as the card moved, she pivoted and the
@@ -2849,22 +2863,76 @@ function AR.LookOf(where)
     if where == "card" and AR.db and AR.LOOKS[AR.db.portrait or ""] then return AR.db.portrait end
     return AR.LOOK_AT[where] or "whole"
 end
+-- (how `m` is to be framed, and that way's name: a picture of the sheet by
+-- its own numbers; a card that shows no person as a creature)
+function AR.LookFor(m)
+    local key = AR.LookOf(m.where)
+    if type(m.raw) == "table" then return m.raw, key end
+    if key == "bust" and not m.people then return AR.LOOK_BEAST, "beast" end
+    return AR.LOOKS[key], key
+end
+-- A CREATURE SEEN FROM ITS OTHER SIDE ("mirrored", 0.1.989; on the sheet
+-- and behind /men arena mirror until it is SEEN). The portrait camera
+-- stands to one side of a head (read in the trials, a woman: camera 0.90,
+-- -0.61, 1.52, aimed at -0.03, 0.05, 1.45: the model looks along x, z is
+-- up), so every creature looks left. The same camera on the other side of
+-- the model's middle (y the other way, for camera and aim) shows it
+-- looking right. The game's own way to place a camera
+-- (Blizzard_SharedXML ModelFrames.lua, Model_ApplyUICamera):
+-- MakeCurrentCameraCustom, SetCameraPosition, SetCameraTarget. NOT KNOWN
+-- whether a camera of our own is still drawn back by SetCamDistanceScale,
+-- so that is put at 1 and the camera is drawn back HERE (`back`), which
+-- is right either way. True of a model not turned only. `m.mir`: where we
+-- last put it; a camera still there is ours and is left alone (asked
+-- twice, it would be put back where it came from).
+function AR.Mirror(m, back)
+    if type(m) ~= "table" or type(m.GetCameraPosition) ~= "function" or type(m.GetCameraTarget) ~= "function"
+        or type(m.MakeCurrentCameraCustom) ~= "function" or type(m.SetCameraPosition) ~= "function" or type(m.SetCameraTarget) ~= "function" then
+        lookNote("mirror: a picture has no such calls here")
+        return false
+    end
+    local ok1, px, py, pz = pcall(m.GetCameraPosition, m)
+    local ok2, tx, ty, tz = pcall(m.GetCameraTarget, m)
+    if not (ok1 and ok2 and plain(px) and plain(py) and plain(pz) and plain(tx) and plain(ty) and plain(tz)) then
+        lookNote("mirror: the camera's place can't be read")
+        return false
+    end
+    local w = m.mir
+    if w and abs(px - w[1]) < 1e-3 and abs(py - w[2]) < 1e-3 and abs(pz - w[3]) < 1e-3 and abs(tx - w[4]) < 1e-3 and abs(ty - w[5]) < 1e-3 and abs(tz - w[6]) < 1e-3 then return true end
+    back = plain(back) and back or 1
+    local nx, ny, nz = tx + (px - tx) * back, -(ty + (py - ty) * back), tz + (pz - tz) * back
+    if not (pcall(m.MakeCurrentCameraCustom, m) and pcall(m.SetCameraPosition, m, nx, ny, nz) and pcall(m.SetCameraTarget, m, tx, -ty, tz)) then
+        m.mir = nil
+        lookNote("mirror: the game would not take a camera of ours")
+        return false
+    end
+    m.mir = { nx, ny, nz, tx, -ty, tz }
+    lookNote("mirror: the camera put on the other side")
+    AR.CamNote(m, "mirrored")
+    return true
+end
 -- The picture `m` (a model's frame, `m.where` = "card" or "page") told how
 -- to frame what it shows. True when both calls were there and were taken.
 function AR.Framing(m, quiet)
     if type(m) ~= "table" then return false end
-    local key = AR.LookOf(m.where)
-    -- (`m.raw`: a picture of the trial, framed by its own two numbers)
-    local raw = type(m.raw) == "table" and m.raw or nil
-    local look = raw or AR.LOOKS[key]
+    local look, key = AR.LookFor(m)
+    local raw = type(m.raw) == "table"
     if type(m.SetPortraitZoom) ~= "function" or type(m.SetCamDistanceScale) ~= "function" then
         lookNote("not framed: a picture has no such call here")
         return false
     end
+    local mirror = (look.mirror or (key == "beast" and AR.db and AR.db.mirror)) and true or false
+    if type(m.SetFacing) == "function" then pcall(m.SetFacing, m, plain(look.face) and look.face or AR.TURN) end
     local ok = pcall(m.SetPortraitZoom, m, look.zoom)
-    ok = pcall(m.SetCamDistanceScale, m, look.back) and ok
+    ok = pcall(m.SetCamDistanceScale, m, mirror and 1 or look.back) and ok
+    local flipped = false
+    if ok and mirror then
+        flipped = AR.Mirror(m, look.back)
+        -- (not to be had: the same picture, looking the way it looks)
+        if not flipped then pcall(m.SetCamDistanceScale, m, look.back) end
+    end
     m.look = ok and key or nil
-    m.framedAs = ok and (tostring(look.zoom) .. "/" .. tostring(look.back)) or nil
+    m.framedAs = ok and (tostring(look.zoom) .. "/" .. tostring(look.back) .. (flipped and " mirrored" or "")) or nil
     if not raw and not quiet then lookNote(ok and ("framed: " .. tostring(m.where) .. " as " .. key) or "not framed: the game would not take it") end
     return ok
 end
@@ -2951,6 +3019,10 @@ function AR.Arrived(m)
     AR.CamNote(m, "arrived")
 end
 AR.TURN = 0.45
+-- (a card that shows a person: AR.LOOKS' note)
+function AR.People(f)
+    return type(f) == "table" and f.folk and (f.t == nil or f.t == "Humanoid") and true or false
+end
 local function askModel(m, id, try)
     local B = ns.Bestiary
     local r = B and B.view and B.view(id)
@@ -2959,11 +3031,12 @@ local function askModel(m, id, try)
         if plain(d) and (not look or d < look) then look = d end
     end
     local ok = false
+    -- (a new creature has the game's own camera again. Forgotten BEFORE the
+    -- asking: a creature the game has ready arrives inside the call, and
+    -- is framed there)
+    m.mir = nil
     if look and m.SetDisplayInfo then ok = pcall(m.SetDisplayInfo, m, look)
     elseif m.SetCreature then ok = pcall(m.SetCreature, m, id) end
-    -- (turned a little to one side; a picture of the framing sheet by its
-    -- own turn)
-    if ok and m.SetFacing then pcall(m.SetFacing, m, type(m.raw) == "table" and plain(m.raw.face) and m.raw.face or AR.TURN) end
     -- (after the asking, as the unit frames do: a frame cleared and asked
     -- anew is not trusted to have kept its framing)
     AR.Framing(m)
@@ -3345,6 +3418,7 @@ local function fillCard(c, f)
                 c.model:Hide()
             else
                 c.model:Show()
+                c.model.people = AR.People(f)
                 pcall(c.model.ClearModel, c.model)
                 askModel(c.model, f.id, 1)
             end
@@ -3553,12 +3627,20 @@ function AR.FanNext()
 end
 -- Every card's picture on the board and in the show framed anew (the way
 -- was changed). Returns how many.
-function AR.Reframe()
+-- (`anew`: every card's creature asked for again, which is what gives a
+-- picture the game's own camera back; one whose camera is ours always is)
+function AR.Reframe(anew)
     local n = 0
-    for _, c in ipairs(cards) do
-        if c.model and AR.Framing(c.model) then n = n + 1 end
+    local function one(m)
+        if not m then return end
+        if (anew or m.mir) and plain(m.wants) then
+            pcall(m.ClearModel, m)
+            askModel(m, m.wants, 1)
+            n = n + 1
+        elseif AR.Framing(m) then n = n + 1 end
     end
-    if fan and fan.card and fan.card.model and AR.Framing(fan.card.model) then n = n + 1 end
+    for _, c in ipairs(cards) do one(c.model) end
+    if fan and fan.card then one(fan.card.model) end
     return n
 end
 -- THE FRAMING SHEET (0.1.987; /men arena camtest; to go once a framing
@@ -3574,12 +3656,9 @@ end
 -- card's and standing still. `face`: how far the model is turned.
 AR.SHEET = { w = 168, h = 116, gapX = 14, gapY = 22, top = 78, foot = 24, rows = 8,
     ways = {
-        { key = "A", say = "as it is now", zoom = 0.6, back = 1, face = 0.45 },
-        { key = "B", say = "the same, further back", zoom = 0.6, back = 1.25, face = 0.45 },
-        { key = "C", say = "closer to the head", zoom = 0.8, back = 1.3, face = 0.45 },
-        { key = "D", say = "the face, turned", zoom = 1, back = 1.7, face = 0.45 },
-        { key = "E", say = "the face, not turned", zoom = 1, back = 1.7, face = 0 },
-        { key = "F", say = "the face, not turned, further back", zoom = 1, back = 2.2, face = 0 },
+        { key = "A", say = "people on cards now", zoom = 0.6, back = 1.25, face = 0.45 },
+        { key = "B", say = "creatures on cards now", zoom = 1, back = 2.2, face = 0 },
+        { key = "C", say = "creatures, mirrored", zoom = 1, back = 2.2, face = 0, mirror = true },
     } }
 -- The cards the sheet shows, in order: { card, fighter } each, AR.SHEET.rows
 -- at most, no creature twice, no player's card (it has no figure). First
@@ -3619,7 +3698,7 @@ local function buildSheet()
     dark:SetColorTexture(0, 0, 0, 0.88)
     root.title = text(root, 13, true)
     root.title:SetPoint("TOP", root, "TOP", 0, -20)
-    root.title:SetText("Your cards in six framings. Tell me the letter of the column you like, then click anywhere to close.")
+    root.title:SetText("A and B are how cards are framed now. If C shows creatures looking right, /men arena mirror puts it on your cards. Click anywhere to close.")
     local n = #Sh.ways
     local wide = n * Sh.w + (n - 1) * Sh.gapX
     root.heads, root.names, root.cells = {}, {}, {}
@@ -3644,7 +3723,8 @@ local function buildSheet()
             local m = CreateFrame("PlayerModel", nil, clip)
             m:SetAllPoints(clip)
             m.where, m.tag = "trial", way.key .. row
-            m.raw = { zoom = way.zoom, back = way.back, face = way.face }
+            m.raw = { zoom = way.zoom, back = way.back, face = way.face, mirror = way.mirror }
+            m.rec = true
             pcall(m.SetScript, m, "OnModelLoaded", AR.Arrived)
             cell.model, cell.way = m, way
             root.cells[row][col] = cell
@@ -3691,6 +3771,7 @@ function AR.Sheet(list)
             if e then
                 cell:Show()
                 m.wants = e.card.id
+                m.tag = cell.way.key .. row .. " " .. tostring(e.card.id)
                 pcall(m.ClearModel, m)
                 askModel(m, e.card.id, 1)
             else
@@ -5271,7 +5352,14 @@ local function command(rest)
         local list = AR.SheetCards(AR.Bank(), nil, who)
         if #list == 0 then return ns:Print("There is no card in your deck to try a picture with.") end
         if not AR.Sheet(list) then return ns:Print("The framing sheet could not be shown.") end
-        return ns:Print("Framing sheet: your cards in six framings. Say which column's letter you like, then click anywhere to close it.")
+        return ns:Print("Framing sheet: columns A and B are your cards as they are; C is creatures mirrored. Click anywhere to close it.")
+    end
+    -- (unlisted until it is seen: creatures on cards looking the other way)
+    if rest == "mirror" then
+        if not AR.db then return ns:Print("The arena is switched off.") end
+        AR.db.mirror = not AR.db.mirror or nil
+        pcall(AR.Reframe, true)
+        return ns:Print("Creatures on cards are mirrored: " .. (AR.db.mirror and "on." or "off."))
     end
     if rest == "fanfare" then
         if not AR.db then return ns:Print("The arena is switched off.") end
