@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [972] = {
+        "Arena: you can now fight packs as well as bosses. A menu over the boss changes Bosses to Packs: three or four plain creatures of one kind from your bestiary, wolves or a band of bandits.",
+        "Arena: each of a pack strikes once a round and stands in a front or a back row. Your cards go for the one in front with the least health left; the fight is won when all are down.",
+        "Arena: Weaker and Stronger step through the packs, and wins against a pack are counted apart from the bosses.",
+    },
     [971] = {
         "Arena: the party holds five now, in two rows. The boss's plain blows land on the front row; the back row is out of their reach while a card stands in front. A boss that casts reaches the back row all the same.",
         "Arena: from the back row a card strikes three tenths softer unless it has reach (Sorcery cards and hunters). Drop a card on the place you want it; a right click puts a card with reach behind and the others in front.",
@@ -921,7 +926,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

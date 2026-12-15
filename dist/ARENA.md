@@ -16,6 +16,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   with new find rates, duplicates folded in or offered for luck (0.1.929), and three suits
   (0.1.930), and the first earned cards: a zone explored gives its signature card
   (0.1.934). The other feats are not. All of it UNSEEN IN GAME.
+- PACKS: fights against three or four plain creatures of one kind in the place of a boss, chosen
+  by a menu on the boss's side (0.1.972). A first go; every rule of it is Claude's. UNSEEN IN GAME.
 - A party of FIVE in a front and a back row, the round's order by Agility, a boss that strikes
   twice a round (0.1.971): step 2 of the new game, BUILT. UNSEEN IN GAME.
 - Drag and drop in the place of the boxes: a click opens a card's page, a right click or a drop
@@ -32,6 +34,105 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Packs: a fight against several (0.1.972; `AR.FoesOf`, `AR.Battle(party, foe, ...)`, `AR.KindOf`, `AR.Pack`, `AR.Packs`, `AR.PACK`, `AR.PACK_MIN` / `_MAX` / `_ROW` / `_NEAR`, `AR.PackRungOf`, `AR:Foe`, `AR.FOES`, `AR.FoeRowWords`, `a.foe`, `a.pack`, `a.packs`, `AR.packs`, `AR.foeSpots`, `S.mode`, `win.foes`, `win.packLine`; tag `stage/before-packs`)
+
+The player, told of the five seats: "that's fine i'll refine as we go. also, let's make room for
+non-boss battles that include more than 1 enemy. roving packs of wolves, cultists, bandits, etc".
+So the picks of the five seats stand for now, and this is a FIRST GO at fights against several.
+Nothing more was said, so every rule and number below is CLAUDE'S, made unasked, told to the
+player with the build, and theirs to change.
+
+### The fight
+
+- The enemy's side of `AR.Battle` is a LIST (`AR.FoesOf(foe)`: a boss alone is a list of one;
+  a pack is `{ pack = true, key, name, list = { fighters }, suit, might, lvl, rung }`). Fighters
+  are numbered party 1..n, enemies n+1..N. A fight with one boss comes out to the number as it
+  did in 0.1.971 (all 478 checks of before pass unchanged but one stand-in line: the test's
+  hand-made "Boss" now carries `boss = true`, since THAT is what gives two blows a round).
+- Each enemy has its own state (stunned as a count of blows lost, wary, poison, weak, hexed) and
+  its own number of blows a round: `f.boss and AR.BLOWS or 1`. One of a pack strikes ONCE. Its
+  tricks come at `AR.STUN` / `AR.TAINT` over its OWN blows, so at the full chance (a boss: half
+  a blow, twice a round).
+- The enemies have rows too (`f.row`), by the party's rule: the back row is out of a plain
+  blow's reach while one of its side stands in front; from behind, one without reach strikes at
+  `AR.FAR`.
+- WHO A CARD STRIKES (CLAUDE'S): of the enemies it can reach (in front; anywhere with a Bolt)
+  the one with the LEAST HEALTH LEFT, the first between equals: the party finishes what it began.
+  There is no rule a player sets for this yet. Stun, poison, plague and hex go by the state of
+  that same enemy.
+- "The boss is under half" / "is high" (rules of a card) count the enemy side AS A WHOLE
+  (health left over health at the start, all of them).
+- Guard takes the next `2 * AR.BLOWS` enemy blows, whoever strikes them. Against a pack of four
+  that is one round, against a boss two: NOT rebalanced.
+- Won when every enemy is down. Time is called as before (`AR.ROUNDS`).
+
+### The packs of a book (`AR.Packs(pool)`)
+
+- A creature's KIND (`AR.KindOf`): a beast by its family (`f.f`), or by the LAST word of its
+  name where the book has no family for it; anything else by the FIRST word of its name
+  ("Defias", "Kobold", "Riverpaw"). Someone you talk to, an elite, a rare or a boss of the
+  world is of no pack. A word taken out of ONE creature's name alone is no kind ("Captain").
+- One pack for every plain creature, which LEADS it: itself, then weaker ones of its kind within
+  `AR.PACK_NEAR` 3 levels under it, the nearest in strength first, then the same again where
+  there are too few. Three or four (`AR.PACK_MIN + id % 2`): so a pack is the same pack every
+  time. Named "<Family> pack" for beasts, "<Word> band" for the rest; its key is kind and
+  leader ("beast:wolf#299").
+- One of a pack is its creature times `AR.PACK = { hp = 2.0, atk = 0.5 }` (a boss: 6.0 / 0.7
+  and two blows). Two to a row (`AR.PACK_ROW`): those with reach behind, and when a row is
+  full the next stands in the other, so a third wolf stands behind and strikes softer.
+- They stand from the weakest to the strongest by health times blows summed (`might`), like the
+  bosses' ladder, and are stepped through with Weaker / Stronger. Which is up: the one chosen
+  (`a.pack`), else the first not beaten. Wins are kept in `a.packs[key]`, apart from
+  `a.beaten` (bosses). The choice between bosses and packs is `a.foe` ("pack", or nothing).
+- KNOWN WART: the first word of a name is not always a kind. On the player's book: "Dark
+  band", "Minor band", "Tunnel band", "Harvest band", "Venture band" stand beside "Defias
+  band", "Murloc band", "Kobold band". A better source (the zone, a faction, a hand-kept list
+  of words) is the player's call.
+
+### Measured on the player's real book (270 bosses; five cards of the weakest five creatures)
+
+- 172 packs of 32 kinds, 88 of three and 84 of four. Wolf 15, Boar 19, Defias 11, Cat 10,
+  Murloc 9, Riverpaw 9, Spider 8, Frostmane 8, Stonesplinter 8, Kobold 7, Bear 7 ...
+- Five level 1 cards, wins in 100, the first twenty: bosses 100 100 100 100 100 30 90 42 27 90
+  95 65 32 0 ...; packs at 2.0 / 0.5: 100 100 97 100 100 100 100 97 55 97 27 25 7 57 7 0 ...
+  So the first packs are gentler than the first bosses and the wall comes at about the same
+  place. Five level 5 cards reach boss 96 of 270 and pack 67 of 172; five level 10 cards boss
+  213 and pack 158.
+- Tried and not taken: 1.7 / 0.5 (level 1 cards walk to pack 12), 1.5 / 0.45 and 1.3 / 0.4
+  (no wall in the first sixteen).
+
+### The board
+
+- A dropdown "Bosses / Packs" in the heading of the boss's side (a choice among ways, so
+  `ns.Dropdown`). Packs chosen where the book has none says so and changes nothing.
+- A pack's cards stand where the boss's card stood: up to four cards at 0.62 of a card
+  (115 by 177), two columns of two, the FRONT row on the left, nearer the party. They are
+  `cards[AR.PARTY + 2 ..]`; the boss's card is hidden meanwhile. The side is headed with the
+  pack's name, and "Pack N of M · beaten K" is written under the cards where a boss's place on
+  the ladder is.
+- One of a pack shows its creature's level in the badge, its tricks in the box, and in its
+  tooltip what it is and what its row means. It cannot be clicked into rules, carried or
+  taken out.
+- The arrow on a card of yours (how its suit stands) goes by the suit MOST of the pack have.
+  In the fight itself each blow goes by the suits of the two it is between.
+- In a fight a blow lands on its own card; "BEATEN" under each one down; the end says "The
+  Wolf pack is beaten!".
+
+### Tests
+
+`dist/tests/arena_deck.py` section 21 (503 checks in all): the fight with hand-made packs
+(21a to 21i), the packs of a book (21j to 21o), the board (21p to 21w). `guide_page.py`: 122.
+Bugs put back: `mutpack_list.py` with the runner in the scratchpad, 91 (two in the guide's
+card): 86 caught at the first run (13 by a crash of the test), the other five after a check was
+added for each (a stun that cost one of a pack two blows; a boss beside others losing its
+second blow to the first enemy; a beast's kind read off its name though its family is on
+file; the pack's suit taken from the first; the menu changing the side during a fight).
+
+### UNSEEN IN GAME
+
+All of it. First things to look at: whether four small cards read at that size, whether the
+model pictures load for all of them, the dropdown's place in the heading, and the pack names.
 
 ## Five seats: two rows, turn order by Agility, the boss twice a round (0.1.971; `AR.PARTY`, `AR.ROW`, `AR.BLOWS`, `AR.FAR`, `AR.FALL`, `AR.Reach`, `AR.RowOf`, `AR.RowList`, `AR.Tidy`, `AR.Home`, `AR.SeatAt(a, u, row, n)`, `AR.Spots`, `AR.SpotKey`, `AR.SpotOf`, `AR.RowWords`, `a.back`, `AR.spots`, `S.taken`; tag `stage/before-five-seats`)
 

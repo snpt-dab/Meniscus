@@ -95,6 +95,19 @@ AR.BOSS = { hp = 6.0, atk = 0.7 }
 AR.BLOWS, AR.FAR, AR.FALL = 2, 0.7, 2
 -- (AR.SLOTS is the most rules any card has: a card's tier says how many)
 AR.PARTY, AR.ROW, AR.SLOTS, AR.STARTER = 5, 3, 4, 5
+-- PACKS (0.1.972). The player: "let's make room for non-boss battles that
+-- include more than 1 enemy. roving packs of wolves, cultists, bandits,
+-- etc". So the enemy's side of a fight is a LIST (AR.FoesOf): a boss alone,
+-- as before, or a pack of AR.PACK_MIN to AR.PACK_MAX plain creatures of one
+-- kind (AR.KindOf: beasts by family, the others by the first word of
+-- their names: wolves, Defias, kobolds). One of a pack is its creature
+-- times AR.PACK, strikes ONCE a round, and stands in a front or a back
+-- row of AR.PACK_ROW like a card of yours (those with reach behind). A
+-- pack's members are within AR.PACK_NEAR levels of its strongest. Every
+-- number and rule of it is Claude's first go, unasked beyond the sentence
+-- above; measured on the player's book (dist/ARENA.md, "Packs").
+AR.PACK = { hp = 2.0, atk = 0.5 }
+AR.PACK_MIN, AR.PACK_MAX, AR.PACK_ROW, AR.PACK_NEAR = 3, 4, 2, 3
 -- (AR.GROW, 0.12 of a card's numbers a level, went in 0.1.966: a card
 -- level is a level of the game's own curve now, see AR.Build)
 AR.LEVEL_MAX, AR.NEED = 10, 30
@@ -609,6 +622,103 @@ function AR.Boss(f)
     return b
 end
 
+-- What kind a creature is, for a pack: a key, its word ("Wolf", "Defias"),
+-- what such a group is called, and whether the word is taken from its NAME
+-- (a beast with no family on file: the name's last word; anything else:
+-- its first). None for one that is no pack's: someone you talk to, an
+-- elite, a rare, a boss of the world.
+function AR.KindOf(f)
+    if type(f) ~= "table" or not str(f.name) or f.folk or AR.RANK[f.rank or ""] then return nil end
+    if f.t == "Beast" then
+        local word = str(f.f) and f.f or f.name:match("(%S+)%s*$")
+        if not word then return nil end
+        return "beast:" .. word:lower(), word, "pack", not str(f.f)
+    end
+    local word = f.name:match("^(%S+)")
+    if not word then return nil end
+    return (str(f.t) and f.t:lower() or "creature") .. ":" .. word:lower(), word, "band", true
+end
+-- A pack out of creatures (the strongest first; one may be there more than
+-- once): each a fighter of its own, made by AR.PACK, in its row. Those
+-- with reach stand behind, AR.PACK_ROW to a row, and somebody always stands
+-- in front; the front row comes first in the list.
+function AR.Pack(key, name, members)
+    local made, count, suits = {}, { front = 0, back = 0 }, {}
+    local hp, atk = 0, 0
+    for _, f in ipairs(members) do
+        local m = {}
+        for k, v in pairs(f) do m[k] = v end
+        m.hp, m.atk = max(1, floor(f.hp * AR.PACK.hp + 0.5)), max(1, floor(f.atk * AR.PACK.atk + 0.5))
+        m.spell = max(1, floor((f.spell or f.atk) * AR.PACK.atk + 0.5))
+        m.foe, m.boss, m.rung = true, nil, nil
+        local row = AR.Reach(m) and "back" or "front"
+        if count[row] >= AR.PACK_ROW then row = row == "back" and "front" or "back" end
+        count[row] = count[row] + 1
+        m.row = row
+        hp, atk = hp + m.hp, atk + m.atk
+        if m.suit then suits[m.suit] = (suits[m.suit] or 0) + 1 end
+        made[#made + 1] = m
+    end
+    if count.front == 0 then
+        for i = 1, min(AR.PACK_ROW, #made) do made[i].row = "front" end
+    end
+    local list = {}
+    for _, row in ipairs({ "front", "back" }) do
+        for _, m in ipairs(made) do
+            if m.row == row then list[#list + 1] = m end
+        end
+    end
+    -- (the pack's suit, for the arrow on a card of yours: the suit most of
+    -- it have, the earlier of AR.SUITS between equals)
+    local suit
+    for _, k in ipairs(AR.SUITS) do
+        if suits[k] and (not suit or suits[k] > suits[suit]) then suit = k end
+    end
+    return { pack = true, key = key, name = name, list = list, suit = suit, might = hp * atk, lvl = members[1] and members[1].lvl }
+end
+-- The packs your book can field, from the weakest to the strongest: one
+-- for every plain creature, which leads it, with others of its kind near
+-- its level (weaker ones, the nearest in strength first), and more of the
+-- same where there are not enough. Its size goes by its leader's number,
+-- so a pack is the same pack every time.
+function AR.Packs(pool)
+    local groups, keys = {}, {}
+    for _, f in ipairs(pool or AR.Pool()) do
+        local key, word, sort, named = AR.KindOf(f)
+        if key and plain(f.lvl) then
+            if not groups[key] then
+                groups[key] = { word = word, sort = sort, named = named, list = {} }
+                keys[#keys + 1] = key
+            end
+            local g = groups[key]
+            g.list[#g.list + 1] = f
+        end
+    end
+    local out = {}
+    for _, key in ipairs(keys) do
+        local g = groups[key]
+        table.sort(g.list, weakerFirst)
+        -- (a word out of ONE creature's name is no kind: "Captain", "Old")
+        for gi, lead in ipairs((g.named and #g.list < 2) and {} or g.list) do
+            local size = AR.PACK_MIN + (plain(lead.id) and lead.id or 0) % (AR.PACK_MAX - AR.PACK_MIN + 1)
+            local picked = { lead }
+            for j = gi - 1, 1, -1 do
+                if #picked >= size then break end
+                if g.list[j].lvl >= lead.lvl - AR.PACK_NEAR then picked[#picked + 1] = g.list[j] end
+            end
+            local have = #picked
+            for j = 1, size - have do picked[#picked + 1] = picked[(j - 1) % have + 1] end
+            out[#out + 1] = AR.Pack(key .. "#" .. tostring(lead.id), g.word .. " " .. g.sort, picked)
+        end
+    end
+    table.sort(out, function(x, y)
+        if x.might ~= y.might then return x.might < y.might end
+        return x.key < y.key
+    end)
+    for i, p in ipairs(out) do p.rung = i end
+    return out
+end
+
 -- What a card can be told to do. `key` is what the fighter must have;
 -- `cd` = it can be done once every so many of its turns; `when` is the
 -- rule it starts out with.
@@ -749,49 +859,75 @@ end
 --   { k = "time" }      the last round ran out with the boss standing
 -- Returns { out = "win" | "loss" | "time", won, events, rounds,
 --           fell = { [i] = true }, left = { [i] = true } }.
+function AR.FoesOf(foe)
+    if type(foe) == "table" and type(foe.list) == "table" then return foe.list end
+    return { foe }
+end
 function AR.Battle(party, boss, rng, tell)
     local n = #party
+    local foes = AR.FoesOf(boss)
     local all = {}
     for i = 1, n do all[i] = party[i] end
-    local B = n + 1
-    all[B] = boss
+    for j, f in ipairs(foes) do all[n + j] = f end
+    local N = #all
     local pace = AR.PaceOf(all)
     local st, ev = {}, tell and {} or nil
     for i, f in ipairs(all) do st[i] = { hp = f.hp, max = f.hp, tick = 0, tickDmg = 0, weak = 0, hexed = 0, guard = 0, wary = 0, cd = {} } end
-    local bs = st[B]
-    bs.stunned = 0
-    local standing, fell, left, round = n, {}, {}, 0
+    -- (an enemy's `stunned` is a count of the blows it loses, a card's a
+    -- yes or no; a boss strikes AR.BLOWS times a round, one of a pack once)
+    for i = n + 1, N do st[i].stunned, st[i].blows = 0, all[i].boss and AR.BLOWS or 1 end
+    local standing, alive, fell, left, round = n, N - n, {}, {}, 0
     local function say(e) if ev then ev[#ev + 1] = e end end
     local function out(i) return st[i].dead or st[i].gone end
     -- (rows: who stands behind, who has reach, how quick each is)
     local back, reach, quick = {}, {}, {}
-    for i = 1, n do back[i], reach[i] = party[i].row == "back", AR.Reach(party[i]) end
-    for i = 1, B do quick[i] = AR.StatOf(all[i], "agi") or AR.ORDINARY end
-    local function frontUp()
-        for i = 1, n do
+    for i = 1, N do back[i], reach[i] = all[i].row == "back", AR.Reach(all[i]) end
+    for i = 1, N do quick[i] = AR.StatOf(all[i], "agi") or AR.ORDINARY end
+    -- (`foe`: of the enemy's side, else of the party's)
+    local function frontUp(foe)
+        for i = foe and n + 1 or 1, foe and N or n do
             if not out(i) and not back[i] then return true end
         end
         return false
     end
-    -- (in the front row, or in the back with nobody left before it)
-    local function inFront(i) return not back[i] or not frontUp() end
+    -- (in the front row, or in the back with nobody of its side left before it)
+    local function inFront(i) return not back[i] or not frontUp(i > n) end
     local function far(a) return (not inFront(a) and not reach[a]) and AR.FAR or 1 end
     local function share(i) return st[i].hp / st[i].max end
+    -- (what is left of the enemy's side as a whole: the boss's own share
+    -- when there is one of it)
+    local function foeShare()
+        local hp, full = 0, 0
+        for i = n + 1, N do hp, full = hp + max(0, st[i].hp), full + st[i].max end
+        return hp / full
+    end
+    -- (who a card strikes: of the enemies it can reach, in front, or anywhere
+    -- with a spell, the one with the least health left, so that the party
+    -- finishes what it began; between equals the first)
+    local function aim(spell)
+        local t
+        for i = n + 1, N do
+            if not out(i) and (spell or inFront(i)) and (not t or st[i].hp < st[t].hp) then t = i end
+        end
+        return t
+    end
     -- (suits: how a's stands against t's, and what its blows are worth)
     local function stands(a, t) return AR.Stands(all[a].suit, all[t].suit) end
     local function edge(a, t) return 1 + AR.EDGE * stands(a, t) end
     local function drop(i)
         st[i].hp, st[i].dead = 0, true
-        if i ~= B then
+        if i <= n then
             standing = standing - 1
             fell[i] = true
+        else
+            alive = alive - 1
         end
         say({ k = "down", t = i, round = round })
     end
     local function holds(w, a)
         if w == "always" then return true end
-        if w == "boss50" then return share(B) < 0.5 end
-        if w == "bosshigh" then return share(B) >= 0.5 end
+        if w == "boss50" then return foeShare() < 0.5 end
+        if w == "bosshigh" then return foeShare() >= 0.5 end
         local line = (w == "any25" or w == "ally25" or w == "me25") and AR.NEAR_DEATH or 0.5
         if w == "me50" or w == "me25" then return share(a) < line end
         local others = w == "ally50" or w == "ally25"
@@ -800,19 +936,21 @@ function AR.Battle(party, boss, rng, tell)
         end
         return false
     end
-    local function usable(a, d)
+    -- (`t`: the enemy a plain blow of a's would land on)
+    local function usable(a, d, t)
         if d == "strike" or d == "withdraw" then return true end
         if not AR.ABIL[d] or not AR.Has(all[a], d) or (st[a].cd[d] or 0) > 0 then return false end
+        local him = st[t]
         if d == "mend" then
             for i = 1, n do
                 if not out(i) and st[i].hp < st[i].max then return true end
             end
             return false
         elseif d == "guard" then return st[a].guard == 0 and inFront(a)
-        elseif d == "stun" then return bs.wary == 0 and bs.stunned == 0
-        elseif d == "venom" or d == "bane" then return bs.tick == 0
-        elseif d == "plague" then return bs.weak == 0
-        elseif d == "hex" then return bs.hexed == 0 end
+        elseif d == "stun" then return him.wary == 0 and him.stunned == 0
+        elseif d == "venom" or d == "bane" then return him.tick == 0
+        elseif d == "plague" then return him.weak == 0
+        elseif d == "hex" then return him.hexed == 0 end
         return true
     end
     -- a blow of a's on t: true when it landed and t still stands
@@ -832,69 +970,75 @@ function AR.Battle(party, boss, rng, tell)
         end
         return true
     end
-    while standing > 0 and not bs.dead and round < AR.ROUNDS do
+    while standing > 0 and alive > 0 and round < AR.ROUNDS do
         round = round + 1
-        -- (the round's order: by Agility, the dice between equals; the
+        -- (the round's order: by Agility, the dice between equals; a
         -- boss's further blows come when all have acted)
-        local order, dice = {}, {}
-        for i = 1, B do
+        local order, dice, acted = {}, {}, {}
+        for i = 1, N do
             if not out(i) then order[#order + 1], dice[i] = i, rng() end
         end
         table.sort(order, function(x, y)
             if quick[x] ~= quick[y] then return quick[x] > quick[y] end
             return dice[x] < dice[y]
         end)
-        for _ = 2, AR.BLOWS do order[#order + 1] = B end
-        local bossActed = false
+        for i = n + 1, N do
+            if not out(i) then
+                for _ = 2, st[i].blows do order[#order + 1] = i end
+            end
+        end
         for _, a in ipairs(order) do
-            if standing <= 0 or bs.dead then break end
+            if standing <= 0 or alive <= 0 then break end
             local A, me = all[a], st[a]
-            -- (what wears off the boss does so once a round, at its turn)
-            local again = a == B and bossActed
-            if a == B then bossActed = true end
+            local foe = a > n
+            -- (what wears off an enemy does so once a round: a poison bites
+            -- at its first blow of the round, the rest goes after its last)
+            local again = foe and (acted[a] or 0) > 0
+            if foe then acted[a] = (acted[a] or 0) + 1 end
+            local last = foe and acted[a] >= me.blows
             if not out(a) and me.tick > 0 and not again then
                 me.tick = me.tick - 1
                 me.hp = me.hp - me.tickDmg
                 say({ k = "tick", t = a, dmg = me.tickDmg, hp = max(0, me.hp) })
                 if me.hp <= 0 then drop(a) end
             end
-            if not out(a) and standing > 0 and not bs.dead then
-                if a == B and me.wary > 0 and not again then me.wary = me.wary - 1 end
-                if a == B and me.stunned > 0 then
+            if not out(a) and standing > 0 and alive > 0 then
+                if foe and me.wary > 0 and not again then me.wary = me.wary - 1 end
+                if foe and me.stunned > 0 then
                     me.stunned = me.stunned - 1
                     say({ k = "skip", a = a })
-                elseif a ~= B and me.stunned then
+                elseif not foe and me.stunned then
                     me.stunned = false
                     say({ k = "skip", a = a })
-                elseif a == B then
+                elseif foe then
                     local spell = A.keys.sorcery and rng() < AR.CAST
                     local t
                     for i = 1, n do
                         if not out(i) and st[i].guard > 0 then t = i break end
                     end
                     if not t then
-                        local foes = {}
+                        local targets = {}
                         for i = 1, n do
-                            if not out(i) and (spell or inFront(i)) then foes[#foes + 1] = i end
+                            if not out(i) and (spell or inFront(i)) then targets[#targets + 1] = i end
                         end
-                        t = foes[1 + floor(rng() * #foes)]
+                        t = targets[1 + floor(rng() * #targets)]
                     end
                     local him = st[t]
-                    if blow(a, t, spell, him.guard > 0 and (1 - AR.GUARD) or 1) then
-                        if A.keys.stun and not him.stunned and rng() < AR.STUN / AR.BLOWS then
+                    if blow(a, t, spell, (him.guard > 0 and (1 - AR.GUARD) or 1) * far(a)) then
+                        if A.keys.stun and not him.stunned and rng() < AR.STUN / me.blows then
                             him.stunned = true
                             say({ k = "stun", a = a, t = t })
                         end
-                        if (A.keys.venom or A.keys.bane) and him.tick == 0 and rng() < AR.TAINT / AR.BLOWS then
+                        if (A.keys.venom or A.keys.bane) and him.tick == 0 and rng() < AR.TAINT / me.blows then
                             him.tick = A.keys.venom and 3 or 2
                             him.tickDmg = max(1, floor(A.atk * pace * (A.keys.venom and 0.25 or 0.2) * edge(a, t)))
                             say({ k = A.keys.venom and "venom" or "bane", a = a, t = t })
                         end
-                        if A.keys.plague and him.weak == 0 and rng() < AR.TAINT / AR.BLOWS then
+                        if A.keys.plague and him.weak == 0 and rng() < AR.TAINT / me.blows then
                             him.weak = 3
                             say({ k = "plague", a = a, t = t })
                         end
-                        if A.keys.hex and him.hexed == 0 and rng() < AR.TAINT / AR.BLOWS then
+                        if A.keys.hex and him.hexed == 0 and rng() < AR.TAINT / me.blows then
                             him.hexed = 3
                             say({ k = "hex", a = a, t = t })
                         end
@@ -902,7 +1046,7 @@ function AR.Battle(party, boss, rng, tell)
                     for i = 1, n do
                         if st[i].guard > 0 then st[i].guard = st[i].guard - 1 end
                     end
-                    if again or AR.BLOWS < 2 then
+                    if last then
                         if me.weak > 0 then me.weak = me.weak - 1 end
                         if me.hexed > 0 then me.hexed = me.hexed - 1 end
                     end
@@ -911,8 +1055,9 @@ function AR.Battle(party, boss, rng, tell)
                         if v > 0 then me.cd[d] = v - 1 end
                     end
                     local act = "strike"
+                    local near = aim(false)
                     for _, r in ipairs(A.rules or {}) do
-                        if holds(r.w, a) and usable(a, r.d) then act = r.d break end
+                        if holds(r.w, a) and usable(a, r.d, near) then act = r.d break end
                     end
                     local ab = AR.ABIL[act]
                     if ab and ab.cd then me.cd[act] = ab.cd end
@@ -932,20 +1077,24 @@ function AR.Battle(party, boss, rng, tell)
                     elseif act == "guard" then
                         me.guard = 2 * AR.BLOWS
                         say({ k = "guard", a = a })
-                    elseif blow(a, B, act == "bolt", far(a)) then
-                        if act == "stun" then
-                            bs.stunned, bs.wary = AR.BLOWS, AR.WARY
-                            say({ k = "stun", a = a, t = B })
-                        elseif act == "venom" or act == "bane" then
-                            bs.tick = act == "venom" and 3 or 2
-                            bs.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2) * edge(a, B) * far(a)))
-                            say({ k = act, a = a, t = B })
-                        elseif act == "plague" then
-                            bs.weak = 3
-                            say({ k = "plague", a = a, t = B })
-                        elseif act == "hex" then
-                            bs.hexed = 3
-                            say({ k = "hex", a = a, t = B })
+                    else
+                        local t = act == "bolt" and aim(true) or near
+                        local him = st[t]
+                        if blow(a, t, act == "bolt", far(a)) then
+                            if act == "stun" then
+                                him.stunned, him.wary = him.blows, AR.WARY
+                                say({ k = "stun", a = a, t = t })
+                            elseif act == "venom" or act == "bane" then
+                                him.tick = act == "venom" and 3 or 2
+                                him.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2) * edge(a, t) * far(a)))
+                                say({ k = act, a = a, t = t })
+                            elseif act == "plague" then
+                                him.weak = 3
+                                say({ k = "plague", a = a, t = t })
+                            elseif act == "hex" then
+                                him.hexed = 3
+                                say({ k = "hex", a = a, t = t })
+                            end
                         end
                     end
                     if me.weak > 0 then me.weak = me.weak - 1 end
@@ -954,7 +1103,7 @@ function AR.Battle(party, boss, rng, tell)
             end
         end
     end
-    local how = bs.dead and "win" or (standing <= 0 and "loss" or "time")
+    local how = alive <= 0 and "win" or (standing <= 0 and "loss" or "time")
     if how == "time" then say({ k = "time" }) end
     return { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left }
 end
@@ -1007,6 +1156,8 @@ end
 --              int, spi } (points spent on it; before the stats: pa, ph) } }
 --   party = { u, ... }   back = { [u] = true } (who of the party stands in
 --   the back row)   beaten = { [creature] = wins }   boss = creature
+--   foe = "pack" while packs are fought (none: bosses), pack = the key of
+--   the pack chosen, packs = { [a pack's key] = wins }
 --   fights, won, fallen, rolls (chances so far), found, uid, starter
 --   talked = { [creature] = day }, talkDay
 --   luck (lucky finds left), folded (cards spent on another), offered
@@ -1021,7 +1172,7 @@ function AR.Bank()
     if type(db) ~= "table" then return nil end
     if type(db.arena) ~= "table" then db.arena = {} end
     local a = db.arena
-    for _, key in ipairs({ "deck", "party", "back", "beaten", "talked", "inn", "earned" }) do
+    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "inn", "earned" }) do
         if type(a[key]) ~= "table" then a[key] = {} end
     end
     for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats" }) do
@@ -1253,7 +1404,11 @@ function AR.Settle(a, cards, boss, result, p)
     end
     if result.won then
         a.won = a.won + 1
-        if boss.id then a.beaten[boss.id] = (plain(a.beaten[boss.id]) and a.beaten[boss.id] or 0) + 1 end
+        if boss.list then
+            if boss.key then a.packs[boss.key] = (plain(a.packs[boss.key]) and a.packs[boss.key] or 0) + 1 end
+        elseif boss.id then
+            a.beaten[boss.id] = (plain(a.beaten[boss.id]) and a.beaten[boss.id] or 0) + 1
+        end
     end
     local keep = {}
     for _, u in ipairs(a.party) do
@@ -1715,7 +1870,7 @@ function AR.Words(e, all)
     elseif e.k == "miss" then return A .. " misses " .. D .. "."
     elseif e.k == "skip" then return A .. " is stunned and loses its turn."
     elseif e.k == "tick" then return D .. " suffers " .. e.dmg .. " more."
-    elseif e.k == "down" then return D .. (e.t == #all and " is beaten!" or " falls, spent.")
+    elseif e.k == "down" then return D .. ((e.t == #all or all[e.t].foe) and " is beaten!" or " falls, spent.")
     elseif e.k == "stun" then return D .. " is stunned!"
     elseif e.k == "venom" then return D .. " is poisoned."
     elseif e.k == "bane" then return D .. " is hurt and keeps hurting."
@@ -1724,7 +1879,7 @@ function AR.Words(e, all)
     elseif e.k == "mend" then return A .. " mends " .. (e.a == e.t and "itself" or D) .. " for " .. e.heal .. "."
     elseif e.k == "guard" then return A .. " steps in front of the others."
     elseif e.k == "leave" then return A .. " withdraws from the fight."
-    elseif e.k == "time" then return "Time! The boss still stands." end
+    elseif e.k == "time" then return (type(all) == "table" and all[#all] and all[#all].foe) and "Time! The pack still stands." or "Time! The boss still stands." end
     return ""
 end
 -- A boss's tricks, in the order they are written on its card:
@@ -1863,6 +2018,16 @@ function AR.LegacyLook()
 end
 -- Where on the ladder the boss stands: the one chosen last, else the first
 -- not yet beaten, else the first.
+-- The pack that is up: the one chosen, else the first not beaten yet.
+function AR.PackRungOf(a, packs)
+    for i, p in ipairs(packs) do
+        if p.key == a.pack then return i end
+    end
+    for i, p in ipairs(packs) do
+        if not a.packs[p.key] then return i end
+    end
+    return #packs > 0 and 1 or nil
+end
 function AR.RungOf(a, ladder)
     for i, f in ipairs(ladder) do
         if f.id == a.boss then return i end
@@ -1882,6 +2047,10 @@ end
 -- same setup is forecast the same.
 function AR.Signature(party, boss)
     local parts = { tostring(boss.id), tostring(boss.hp), tostring(boss.atk) }
+    if boss.list then
+        parts = { "pack" }
+        for _, m in ipairs(boss.list) do parts[#parts + 1] = tostring(m.id) .. "/" .. m.hp .. "/" .. m.atk .. (m.row == "back" and "/b" or "") end
+    end
     for _, f in ipairs(party) do
         parts[#parts + 1] = tostring(f.u) .. "/" .. f.hp .. "/" .. f.atk .. (f.row == "back" and "/b" or "")
         for _, r in ipairs(f.rules or {}) do parts[#parts + 1] = r.w .. ">" .. r.d end
@@ -2083,6 +2252,13 @@ local RIGHT_W = ROOM + BOSS_W
 local BOSS_X = RIGHT_X + ROOM
 local STEP_Y = TOP + HEAD + BH + UNDER_H + 8 -- (Weaker and Stronger, under the boss)
 local BOSS_H = STEP_Y - TOP + 22 + PAD
+-- (A PACK on the boss's side, 0.1.972: two columns of AR.PACK_ROW cards
+-- where the boss's one card stands, the FRONT row on the left, nearer
+-- your party; small enough that two fill the boss's width and height.)
+local QK = 0.62
+local QW, QH = CW * QK, CH * QK
+local QGAP = BW - 2 * QW
+local QSTEP = QH + (BH - AR.PACK_ROW * QH) / max(1, AR.PACK_ROW - 1)
 local W = floor(RIGHT_X + RIGHT_W + SIDE + 0.5)
 local LOW_Y = TOP + BOSS_H + 14
 local LINE_Y = TOP + PANEL_H + 9
@@ -2104,7 +2280,16 @@ end
 -- (where a card stands on the window and how large: one of the party at
 -- the place AR.spots gives its seat (not known: the front row, by its
 -- number), anything after the party in the boss's side)
+local function foeAt(row, n)
+    return BOSS_X + PAD + (row == "back" and QW + QGAP or 0), TOP + HEAD + (n - 1) * QSTEP
+end
 local function cardAt(i)
+    if i > AR.PARTY + 1 then
+        -- (one of a pack: the place AR.foeSpots gives it)
+        local sp = AR.foeSpots and AR.foeSpots[i - AR.PARTY - 1]
+        local x, y = foeAt(sp and sp.row or "front", sp and sp.n or 1)
+        return x, y, QK
+    end
     if i > AR.PARTY then return BOSS_X + PAD, TOP + HEAD, BK end
     local sp = AR.spots and AR.spots[i]
     local x, y = spotAt(sp and sp.row or "front", sp and sp.n or min(i, AR.ROW))
@@ -2130,7 +2315,7 @@ function AR.Fit(screenH, h, screenW, w)
     return max(0.5, k)
 end
 AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, rulesW = RULES_W, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
-    lowY = LOW_Y, deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, rulesX = RULES_X, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt }
+    lowY = LOW_Y, deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, rulesX = RULES_X, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
 local FOLK = { 0.56, 0.72, 0.92 }
@@ -2256,7 +2441,7 @@ end
 -- How a fighter's suit stands against the boss on the table (nothing for
 -- the boss itself, or with no boss).
 local function suitSign(f)
-    if not f or f.boss or not S.boss then return 0 end
+    if not f or f.boss or f.foe or not S.boss then return 0 end
     return AR.Stands(f.suit, S.boss.suit)
 end
 -- What a card's stats say of it, one line a stat: { key, word, number,
@@ -2438,11 +2623,11 @@ local function makeCard(i)
     -- under the card: its level and xp; in a fight, its fate
     -- (a text of `win.words`, the frame over the sides: one of the window
     -- itself is drawn under a side's ground and never seen)
-    c.under = text(win.words, i > AR.PARTY and 10 or 9, true, T.textDim)
-    c.under:SetPoint("TOP", c, "BOTTOM", 0, i > AR.PARTY and -5 or -4)
-    if i <= AR.PARTY then
+    c.under = text(win.words, i == AR.PARTY + 1 and 10 or 9, true, T.textDim)
+    c.under:SetPoint("TOP", c, "BOTTOM", 0, i == AR.PARTY + 1 and -5 or -4)
+    if i ~= AR.PARTY + 1 then
         -- (no wider than a card and the gap to the next column)
-        c.under:SetWidth(PW + COL_GAP - 4)
+        c.under:SetWidth(i <= AR.PARTY and PW + COL_GAP - 4 or QW + QGAP - 2)
         c.under:SetJustifyH("CENTER")
         c.under:SetWordWrap(false)
     end
@@ -2484,10 +2669,24 @@ function AR.CardTip(c)
     local function suitLines()
         if not suit then return end
         GameTooltip:AddLine(AR.SuitWords(f.suit), suit.color[1], suit.color[2], suit.color[3], true)
-        if not f.boss and S.boss then
+        if not f.boss and not f.foe and S.boss then
             local sign, words = AR.Stands(f.suit, S.boss.suit), AR.EdgeWords(f.suit, S.boss.suit, S.boss.name)
             if words then GameTooltip:AddLine(words, sign > 0 and GREEN[1] or RED[1], sign > 0 and GREEN[2] or RED[2], sign > 0 and GREEN[3] or RED[3], true) end
         end
+    end
+    if f.foe then
+        GameTooltip:AddLine("One of a pack: tougher than its card in your set, and it strikes once a round. Its tricks come by chance.", 0.86, 0.89, 0.94, true)
+        suitLines()
+        GameTooltip:AddDoubleLine("Attack", tostring(f.atk), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+        GameTooltip:AddDoubleLine("Health", tostring(f.hp), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
+        GameTooltip:AddLine(AR.FoeRowWords(f), 0.6, 0.6, 0.65, true)
+        for _, k in ipairs(AR.Tricks(f)) do
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(k[2], GOLD[1], GOLD[2], GOLD[3])
+            GameTooltip:AddLine(k[4], 0.86, 0.89, 0.94, true)
+        end
+        GameTooltip:Show()
+        return
     end
     if f.boss then
         GameTooltip:AddLine("A boss: far tougher than its card in your set, and it fights your whole party alone. Its tricks come by chance.", 0.86, 0.89, 0.94, true)
@@ -2598,7 +2797,8 @@ end
 -- A fighter onto a card of the table. The picture is asked for only when
 -- the card shows someone else than before.
 local function fillCard(c, f)
-    local who = (f.boss and "b" or "c") .. tostring(f.u or f.id)
+    local enemy = f.boss or f.foe
+    local who = (f.boss and "b" or (f.foe and "f" or "c")) .. tostring(f.u or f.id)
     c.f, c.card = f, f.card
     c:Show()
     c:SetAlpha(1)
@@ -2607,7 +2807,7 @@ local function fillCard(c, f)
     -- (a card of the deck is rimmed in its TIER's colour, its kind's colour
     -- staying in the banner and behind the figure; the two highest tiers
     -- shimmer, the highest faster. The boss keeps its kind's colour.)
-    local q = not f.boss and f.q or nil
+    local q = not enemy and f.q or nil
     local rim = q and AR.TierColor(q) or col
     c.col, c.rim, c.q = col, rim, q
     c.foil = (f.boss or (q or 0) >= 4) and true or false
@@ -2618,7 +2818,7 @@ local function fillCard(c, f)
     c.artFill(col[1] * 0.16 + 0.03, col[2] * 0.16 + 0.03, col[3] * 0.16 + 0.03, 1)
     c.spot:SetVertexColor(col[1], col[2], col[3], 0.28)
     c.name:SetText(f.name)
-    c.badge:SetText(f.boss and "BOSS" or ("Lv " .. (f.clv or 1)))
+    c.badge:SetText(f.boss and "BOSS" or ("Lv " .. (f.foe and f.lvl or f.clv or 1)))
     if f.pc then
         local word = f.cls and (f.cls:sub(1, 1) .. f.cls:sub(2):lower()) or "Adventurer"
         c.kind:SetText("Player · " .. word)
@@ -2632,7 +2832,7 @@ local function fillCard(c, f)
     -- a card of yours has one level, its own, in the badge: 0.1.966)
     c.level:SetText(f.boss and ("Lv " .. f.lvl .. (rw and ("  " .. hex(GOLD) .. rw .. "|r") or "")) or (rw and (hex(GOLD) .. rw .. "|r") or ""))
     local lines
-    if f.boss then
+    if enemy then
         lines = {}
         for n, k in ipairs(AR.Tricks(f)) do
             if n <= 3 then lines[#lines + 1] = hex(GOLD) .. k[2] .. "|r  " .. k[3] end
@@ -2641,7 +2841,7 @@ local function fillCard(c, f)
         lines = AR.RuleLines(f)
     end
     local quote = AR.Quote(f.id)
-    if #lines == 0 and not quote then lines[1] = hex(T.textDim) .. (f.boss and "No tricks. It just hits." or "No rules. It just strikes.") .. "|r" end
+    if #lines == 0 and not quote then lines[1] = hex(T.textDim) .. (enemy and "No tricks. It just hits." or "No rules. It just strikes.") .. "|r" end
     c.rules:SetText(table.concat(lines, "\n"))
     c.quote:SetText(quote and #lines <= 2 and ("\"" .. quote .. "\"") or "")
     -- (the foot: a card's tier, in its colour. A boss has nothing there: its
@@ -2650,7 +2850,7 @@ local function fillCard(c, f)
     c.num:SetText(q and (hex(rim) .. AR.TIERS[q].word .. "|r") or "")
     c.stats:SetText(f.atk .. " / " .. f.hp)
     setHealth(c, f.hp)
-    setPips(c.pips, not f.boss and f.card and AR.Pips(f.card) or nil)
+    setPips(c.pips, not enemy and f.card and AR.Pips(f.card) or nil)
     setSuit(c.suit, f.suit, suitSign(f))
     for _, fs in ipairs(c.floats) do fs:Hide() end
     if c.who ~= who then
@@ -2683,7 +2883,8 @@ end
 -- The fighter number `i` of the fight on the table: the party's cards are
 -- the first AR.PARTY, the boss's the one after them.
 local function cardOf(i)
-    if i == #S.party + 1 then return cards[AR.PARTY + 1] end
+    local j = i - #S.party
+    if j >= 1 then return cards[AR.PARTY + 1 + ((S.boss and S.boss.list) and j or 0)] end
     return cards[i]
 end
 
@@ -2834,6 +3035,13 @@ local function count(t)
     return n
 end
 -- A fighter's row in words, for a card of the party.
+-- What its row means for one of a pack.
+function AR.FoeRowWords(f)
+    if type(f) ~= "table" then return "" end
+    if f.row ~= "back" then return "In front: your cards strike the one of the front row with the least health left." end
+    return "Behind: only a spell reaches it while one of its pack stands in front."
+        .. (AR.Reach(f) and "" or " From there its blows land three tenths softer.")
+end
 function AR.RowWords(f)
     if type(f) ~= "table" then return "" end
     if f.row ~= "back" then return "Front row: the boss's blows land here." end
@@ -2848,8 +3056,17 @@ function AR.Setup(a)
     if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck: the weakest creatures you have met.") end
     S.cards, S.party = AR.Party(a, AR.scale)
     AR.spots = AR.Spots(S.party)
-    S.rung = AR.RungOf(a, AR.ladder)
-    S.boss = S.rung and AR.Boss(AR.ladder[S.rung]) or nil
+    AR.packs = AR.packs or AR.Packs(AR.ladder)
+    -- (bosses, or packs where those are chosen and the book can field one)
+    S.mode = (a.foe == "pack" and #AR.packs > 0) and "pack" or "boss"
+    if S.mode == "pack" then
+        S.rung = AR.PackRungOf(a, AR.packs)
+        S.boss = AR.packs[S.rung]
+    else
+        S.rung = AR.RungOf(a, AR.ladder)
+        S.boss = S.rung and AR.Boss(AR.ladder[S.rung]) or nil
+    end
+    AR.foeSpots = AR.Spots(S.boss and S.boss.list or nil)
     if S.sel and not S.cards[S.sel] then S.sel = nil end
     if S.boss and #S.party > 0 then
         local sig, seed = AR.Signature(S.party, S.boss)
@@ -2894,7 +3111,25 @@ function AR:Refresh()
         for i in ipairs(S.party) do S.taken[AR.SpotKey(AR.spots[i].row, AR.spots[i].n)] = true end
         for key, seat in ipairs(seats) do seat:SetShown(not S.taken[key] and S.boss ~= nil) end
         local bc = cards[AR.PARTY + 1]
-        if S.boss then
+        local pack = S.boss and S.boss.list
+        -- (a pack: its cards in the boss's place, its name in the side's
+        -- heading and its place among the packs under its cards)
+        for j = 1, AR.PACK_MAX do
+            local c, f = cards[AR.PARTY + 1 + j], pack and pack[j]
+            if f then
+                c.lift = 0
+                fillCard(c, f)
+            else
+                c:Hide()
+                c.f, c.who = nil, nil
+                if c.model then c.model.wants = nil end
+            end
+            c.under:SetText("")
+        end
+        win.bossSide.label:SetText(pack and S.boss.name:upper() or "THE BOSS")
+        local packWins = pack and a.packs[S.boss.key]
+        win.packLine:SetText(pack and ("Pack " .. S.rung .. " of " .. #AR.packs .. (packWins and (" · beaten " .. packWins) or "")) or "")
+        if S.boss and not pack then
             bc.lift = 0
             fillCard(bc, S.boss)
             local wins = S.boss.id and a.beaten[S.boss.id]
@@ -3008,6 +3243,8 @@ function AR:Refresh()
     win.weaker:SetShown(canStep)
     win.stronger:SetShown(canStep)
     win.bossLabel:SetShown(canStep)
+    win.foes:SetShown(canStep)
+    if win.foes.Refresh then win.foes:Refresh() end
     win.go:SetShown(S.boss ~= nil)
     win.go:SetLabel(ready and "Fight!" or (fighting and "Skip" or "Continue"))
     win.go:SetEnabled(not ready or #(S.party or {}) > 0)
@@ -3375,11 +3612,31 @@ end
 function AR:Rung(d)
     local a = AR.Bank()
     if not a or S.state ~= "ready" or not (AR.ladder and S.rung) then return end
-    local at = max(1, min(#AR.ladder, S.rung + d))
+    local pack = S.mode == "pack" and AR.packs
+    local at = max(1, min(#(pack or AR.ladder), S.rung + d))
     local moved = at ~= S.rung
-    a.boss = AR.ladder[at].id
+    if pack then a.pack = pack[at].key else a.boss = AR.ladder[at].id end
     self:Refresh()
     AR.Sound(moved and "boss" or "no")
+end
+-- Bosses or packs (`what`: "pack", else bosses). Nothing changes where the
+-- book can field no pack, which is said.
+AR.FOES = { { key = "boss", label = "Bosses" }, { key = "pack", label = "Packs" } }
+function AR:Foe(what)
+    local a = AR.Bank()
+    if not a or S.state ~= "ready" then return end
+    if what == "pack" and #(AR.packs or {}) == 0 then
+        if win then
+            win.line:SetText("Your bestiary has no creatures yet that roam in a pack.")
+            win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        end
+        AR.Sound("no")
+        return
+    end
+    local was = S.mode
+    a.foe = what == "pack" and "pack" or nil
+    self:Refresh()
+    AR.Sound(was ~= S.mode and "boss" or "no")
 end
 -- The fight is worked out and settled at once; what follows is the showing.
 function AR:Fight()
@@ -3391,8 +3648,9 @@ function AR:Fight()
     S.step = AR.StepTime(#S.result.events)
     S.all = {}
     for i, f in ipairs(S.party) do S.all[i] = f end
-    S.all[#S.all + 1] = S.boss
-    for i = 1, AR.PARTY + 1 do
+    for _, f in ipairs(AR.FoesOf(S.boss)) do S.all[#S.all + 1] = f end
+    win.packLine:SetText("")
+    for i = 1, #cards do
         local c = cards[i]
         if c.f then
             c.lift = 0
@@ -3437,7 +3695,7 @@ function AR.Step(e, quiet)
     elseif e.k == "down" then
         setHealth(D, 0)
         D:SetAlpha(0.38)
-        D.under:SetText(D == cards[AR.PARTY + 1] and "BEATEN" or "FALLEN")
+        D.under:SetText(e.t > #S.party and "BEATEN" or "FALLEN")
         D.under:SetTextColor(RED[1], RED[2], RED[3])
         if D.model then
             D.model.down = true
@@ -3450,7 +3708,7 @@ function AR.Step(e, quiet)
     -- down is the win's sound, a moment later)
     if not quiet then
         local key = AR.SND_OF[e.k]
-        if e.k == "down" and D ~= cards[AR.PARTY + 1] then key = "fall" end
+        if e.k == "down" and e.t <= #S.party then key = "fall" end
         if key then AR.Sound(key) end
     end
 end
@@ -3483,16 +3741,17 @@ function AR:Finish()
             c.under:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
         end
     end
+    local who = S.boss.list and ("The " .. S.boss.name) or S.boss.name
     local gone = (#lost > 0 and (" Fallen and spent: " .. table.concat(lost, ", ") .. ".") or "")
         .. (#tired > 0 and (" Out of vigor: " .. table.concat(tired, ", ") .. ".") or "")
     if res.out == "win" then
-        win.line:SetText(S.boss.name .. " is beaten! " .. S.xp .. " xp to each card that stayed in the fight." .. gone)
+        win.line:SetText(who .. " is beaten! " .. S.xp .. " xp to each card that stayed in the fight." .. gone)
         win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
     elseif res.out == "loss" then
-        win.line:SetText(S.boss.name .. " wins." .. gone)
+        win.line:SetText(who .. " wins." .. gone)
         win.line:SetTextColor(RED[1], RED[2], RED[3])
     else
-        win.line:SetText("Time is called with " .. S.boss.name .. " still standing. Nothing earned." .. gone)
+        win.line:SetText("Time is called with " .. (S.boss.list and ("the " .. S.boss.name) or S.boss.name) .. " still standing. Nothing earned." .. gone)
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
     self:Refresh()
@@ -3556,7 +3815,7 @@ function AR.Tick(_, dt)
             end
         end
     end
-    for i = 1, AR.PARTY + 1 do
+    for i = 1, #cards do
         local c = cards[i]
         if c.f then
             if c.dx ~= 0 or c.dy ~= 0 then
@@ -3664,7 +3923,21 @@ local function build()
     win.words = CreateFrame("Frame", nil, win)
     win.words:SetAllPoints(win)
     win.words:SetFrameLevel(win:GetFrameLevel() + 3)
-    for i = 1, AR.PARTY + 1 do cards[i] = makeCard(i) end
+    for i = 1, AR.PARTY + 1 + AR.PACK_MAX do cards[i] = makeCard(i) end
+    -- (where a pack stands among the packs: under its cards, where a boss's
+    -- place on the ladder is under its card)
+    win.packLine = text(win.words, 10, true, T.textDim)
+    win.packLine:SetPoint("TOP", win, "TOPLEFT", BOSS_X + PAD + BW / 2, -(TOP + HEAD + BH + 5))
+    -- (bosses or packs: a choice among ways, so a dropdown, in the heading
+    -- of the boss's side; kept with the deck)
+    win.foes = ns.Dropdown(win, {
+        options = function() return AR.FOES end,
+        get = function() return S.mode == "pack" and "pack" or "boss" end,
+        set = function(key) AR:Foe(key) end,
+        h = 16, font = 9, minW = 70, menuW = 100,
+    })
+    win.foes:SetPoint("TOPRIGHT", win, "TOPLEFT", BOSS_X + BOSS_W - PAD, -(TOP + 5))
+    win.foes:SetFrameLevel(win:GetFrameLevel() + 3)
     -- (where a carried card can be let go: a frame over each place of the
     -- two rows, over its card or its empty place; it takes no mouse and is
     -- seen only while a card is carried)
@@ -4215,7 +4488,7 @@ function AR:OnInit(db)
     if not B then return end
     -- (something learned changes who stands where on the ladder and what a
     -- card is worth; the setup on the table is worked out anew when shown)
-    if B.OnChange then pcall(B.OnChange, function() AR.ladder, AR.scale = nil, nil end) end
+    if B.OnChange then pcall(B.OnChange, function() AR.ladder, AR.scale, AR.packs = nil, nil, nil end) end
     if B.OnKill then pcall(B.OnKill, function(id)
         pcall(AR.KillRoll, id)
         pcall(AR.FeatKill)
