@@ -21,6 +21,9 @@ shelf ...") and is not repeated here. Newest decisions first.
   mouse is. UNSEEN IN GAME.
 - THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
   vigor (0.1.977). UNSEEN IN GAME.
+- THE BUST IS 0.6 / 1 AGAIN (0.1.986): the framing SEEN right on a board with people and
+  beasts (0.1.976). 1 / 1.7 (0.1.977 to 0.1.985) suits people only; SEEN wrong for a murloc, a
+  gnoll and a snake. Do not change the two numbers without a board's screenshot.
 - A FOUND CARD APPEARS AT THE TOP LEFT AND NEVER MOVES OR CHANGES SIZE (0.1.985, the player's
   word); A CARD IS HEAD AND SHOULDERS AGAIN. THE RULE the trials found: never scale a card's
   frame, or a frame over it, after its creature was asked for (one `AR.Resized` afterwards
@@ -61,6 +64,42 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The board's pictures wrong at 1 / 1.7: back to 0.6 / 1 (0.1.986; tag `stage/before-bust-back-to-06`)
+
+The player on 0.1.985, with the window: "these portraits look wrong now".
+
+SEEN on it (the first board ever seen at 1 / 1.7: 0.1.977's was never shown, and from 0.1.978
+cards were the whole figure): three people head and shoulders, standing a little right of the
+middle; a murloc and a gnoll (Hogger) at the picture's right edge with their faces cut by it;
+the boss, a snake, a tail's end in the bottom right corner of an otherwise empty picture.
+
+READ: `git show 79e3f24:Arena.lua` (0.1.976, whose board was seen right: a dwarf, a murloc, a
+night elf, a wolf, a gnoll): `bust = { zoom = 0.6, back = 1 }`, the same `SetFacing(0.45)` as
+now. The only thing that differs is the two numbers I changed in 0.1.977, to cure a woman's
+head cut on a FOUND card; that cut was the card's resizing, as the trials then showed. So the
+change cured nothing and broke the beasts, unseen for eight versions because cards were the
+whole figure from the next build on.
+
+WHY 1 / 1.7 throws a beast out of the picture is NOT KNOWN and not needed. A guess, marked as
+one: the portrait camera aims at where the head is with the model facing forward; we then turn
+the model (0.45), and a head that stands far from the model's own axis (a snout, a snake)
+swings out of the aim, while a person's stays over it.
+
+DONE: `AR.LOOKS.bust = { zoom = 0.6, back = 1 }`. The found card (standing still since 0.1.985)
+is framed the same: the trial of 0.1.978 showed a woman at 0.6 standing still from the head to
+the belt (picture 7).
+
+NOT SEEN: this board at 0.6 / 1 with these very cards; a snake at 0.6. In 0.1.976 a night
+elf's head touched the picture's top edge; if a head is cut again on a card that stands still,
+that is the framing's own and the next thing to try is `back` a little over 1 (1.1, 1.2) with
+a board's screenshot, not the portrait camera.
+
+LESSON: one screenshot of the thing a change is FOR is not enough; a change of framing is
+looked at on a board with people and beasts before it is called seen.
+
+Tests: `dist/tests/arena_deck.py` 566 checks (section 23's numbers); 2 bugs put back, both
+caught.
 
 ## A found card appears in its place; head and shoulders again (0.1.985; tag `stage/before-card-appears-in-place`)
 

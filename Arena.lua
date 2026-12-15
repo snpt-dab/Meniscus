@@ -2810,7 +2810,18 @@ end
 -- Claude's number (the unit frames' round bust is 1.5; a card's picture
 -- is wider and wants a little chest). NOT KNOWN: whether a found card,
 -- shown larger, frames differently from a card of the board.
-AR.LOOKS = { bust = { zoom = 1, back = 1.7 }, whole = { zoom = 0, back = 1.3 } }
+-- BACK TO 0.6 (0.1.986). That reasoning was wrong twice over. The woman's
+-- head was cut by her card being RESIZED after its creature was asked for
+-- (the trials; AR.LOOK_AT under this), never by 0.6. And the portrait
+-- camera itself suits people only: the player on 0.1.985, the first board
+-- seen with it, "these portraits look wrong now": three people right, a
+-- murloc and a gnoll at the right edge with their faces cut, and the boss,
+-- a snake, a tail's end in one corner of an empty picture. 0.6 / 1 is the
+-- framing SEEN RIGHT on a board (0.1.976: a dwarf, a murloc, a night elf,
+-- a wolf, a gnoll) and on a card that stands still (trial of 0.1.978,
+-- picture 7: a woman from the head to the belt). Do not change these two
+-- numbers again without a screenshot of a board with people AND beasts.
+AR.LOOKS = { bust = { zoom = 0.6, back = 1 }, whole = { zoom = 0, back = 1.3 } }
 -- A CARD IS HEAD AND SHOULDERS AGAIN (0.1.985). It was the whole figure
 -- from 0.1.978 while three trials looked for what cut a found card's head
 -- off ("it's worse than before ... as the card moved, she pivoted and the
