@@ -35,10 +35,18 @@ shelf ...") and is not repeated here. Newest decisions first.
   on the picture's lower edge: dark from the top as it is used, filling from the bottom
   turn by turn. Whole out of a fight, so it also says what the card does.
   SEEN IN GAME 2026-12-15 on 0.1.997: "the discs are good".
-- NOTES FOR STEP 3, the player's (2026-12-15; NOT BUILT, asked whether to build now):
-  "let's have "slotted" abilities that can be added to rules. FYI the rules are intended
-  to be similar to dragon age style rules." See "Slotted abilities; rules as in Dragon
-  Age" below.
+- A RULE PICKS ITS TARGET (0.1.999; the player: "rules that pick targets like DA
+  please"). A rule is "who, in what state: do this"; a Mend lands on the one of the party
+  it found, a blow or a spell on the enemy it found, among those the action can reach.
+  Fourteen choices: Always; Self, Ally, Party under half / near death; Enemy under half,
+  over half, least health, most health, hits hardest, not afflicted, back row.
+  UNSEEN IN GAME.
+- ABILITY SLOTS: DECIDED BY THE PLAYER 2026-12-15, NOT BUILT. Abilities from ALL classes
+  and creatures, mixed freely, found as random drops; a limited number of ability slots
+  of their own (apart from the rule rows; the count may go by tier, elite, boss, rare
+  spawn), locked as the BATTLE starts (not at Reveal); an ability is kept in an inventory,
+  not used up, put in and taken out between fights, and levelled on its own. See "Ability
+  slots: the player's answers" below.
 - IDEA FOR LATER, the player's (2026-12-15, after Flee shipped; NOT BUILT, not to start
   unasked): "we need an item or ability for cards to gain a "flee without consequence"
   ability imo". Belongs with step 3 (ability cards, ability slots). Open when it is
@@ -118,6 +126,89 @@ shelf ...") and is not repeated here. Newest decisions first.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
+## A rule picks its target (0.1.999; tag `stage/before-rules-pick-targets`)
+
+The player, asked which to build first: "rules that pick targets like DA please." (Earlier
+that day: "FYI the rules are intended to be similar to dragon age style rules.")
+
+**As built**
+
+- `AR.Battle`: `pick(w, a, spell)` took `holds`'s place. It answers whether rule `w` of
+  card `a` fits AND who it found: itself (Self), the worst off of those under the line
+  among the others (Ally) or among all of the party (Party), or an enemy. An enemy is
+  looked for among those the ACTION can reach: `spell` (a Bolt) anyone, a blow only who
+  stands in front (`inFront`), so "back row" with a blow finds nobody while someone
+  stands in front and the next rule is tried.
+- The enemy's choices: under half (the weakest of those under half), over half (the
+  healthiest of those at half or over), least health, most health, hits hardest (the
+  fighter's `atk`), not afflicted (no poison, plague or hex on it; the weakest of
+  those), back row (the weakest of those behind). Between equals the first.
+- What the action does with the one found: a Mend heals a party member found (`ally`),
+  else the worst off as before; a blow, a Bolt and the five blows with an effect go for
+  an enemy found (`tgt`), else where they went before (a blow the one in front with
+  least health, a Bolt the one with least health anywhere). A rule that finds someone
+  the action is not for only says WHEN ("Ally: near death: Guard", "Enemy: under half:
+  Mend"). `usable` is asked about the enemy the action will really land on.
+- CHANGED FOR CARDS ALREADY SET: "Boss under half" / "over half" looked at the enemy's
+  side as a whole (0.1.972, check 21g) and look at each enemy now; against a boss alone
+  it is the same. "Itself under half: Mend" mended the worst off and mends itself now;
+  "An ally ...: Mend" could mend itself and mends the worst off of the others now.
+- The words: the list's choices read "Who: state" (`AR.WHEN[w][1]`); a card's line is
+  the ability and two or three words (`[2]`), no "when". Keys kept (`any50`, `boss50`
+  ...): rules on file read as before. The Mend's long words say whom it heals.
+- The guide's card says a rule finds whom its action lands on.
+
+**Claude's picks**
+
+- The five further ways to find an enemy, and their words.
+- Which of several that fit is found (weakest of those under half; healthiest of those
+  over half; the worst off of a party's).
+- A rule whose finding does not suit its action still counts as a "when".
+- "Party" as the word for "anyone, itself too"; "Self" and "Ally" as in that game.
+- NOT built: a row switched off without being emptied; conditions on what an enemy is
+  DOING (whom it attacks, whether it casts); a card's starting rules still say "Always"
+  for a blow with an effect (a poisoner could start on "not afflicted").
+
+**The tests.** 9c, 9e, 9e2, 10k, 21g (reworded: each enemy, not the pack), 21g2 to 21g6
+(every blow of fights walked event by event against what the rule should find): 589
+checks. A test fight is kept long with a card that leaves in its first turn and has an
+attack beyond all: a blow is scaled to the fight's health over its attack, never under 1.
+25 bugs put back one at a time (`mutda_list.py`, then `mutda2_list.py`, in the
+scratchpad): 23 caught at first. The other two had no check (a Mend handed the ENEMY a
+rule found; "under half" finding the healthiest of several under half): a check was
+added for each, and both are caught.
+
+**Unseen in game:** all of it.
+
+## Ability slots: the player's answers (2026-12-15; NOTHING BUILT)
+
+Asked three things before any building, the player:
+
+1. Where ability cards come from (Claude had put: a beaten boss gives one of its own, a
+   creature that uses a skill on you can drop it): "this is going to limit things a good
+   deal. i want to mix abilities a lot, from all classes and mobs, and end up with random
+   drops so that i can really build unique cards. maybe have a limited number of ability
+   slots that is locked on battle start (not reveal)".
+2. Their own count, or the rule rows: "their own count, rule slots are their own. we may
+   want to look at a mix based on different variables (tier, elite, boss, rare spawn,
+   etc, whatever)".
+3. Taken out and kept, or used up: "inventoried, not spent. interchangeable outside of
+   combat and leveled up individually."
+
+So, decided: any card may hold any ability (no schools as a gate: this sets aside the
+whiteboard's "a stat opens a school"); abilities are found as random drops; ability slots
+are a count of their own; slots are free to change after Reveal and locked at Fight; an
+ability is a thing in an inventory with a level of its own.
+
+Open when it is built (Claude's list, not the player's): what the drop is rolled on and
+how often (the whiteboard's worry: a second kind of card in the same roll thins the
+creature cards); how an ability levels (the whiteboard: by fights won in which it was
+used, not by casts); whether a card keeps the abilities of its creature or class as now,
+beside the slotted ones; whether two cards can hold the same ability at once (one in
+the inventory, or as many as found); the count's numbers by tier and rank; the list of
+abilities beyond the eight (names and effects ours). The player's "flee without
+consequence" belongs in that list.
+
 ## Slotted abilities; rules as in Dragon Age (the player's NOTES of 2026-12-15; NOTHING BUILT)
 
 The player, after the cooldown discs: "more notes: let's have "slotted" abilities that can
@@ -148,7 +239,8 @@ be added to rules. FYI the rules are intended to be similar to dragon age style 
 - The player's earlier idea belongs here too: an item or ability for "flee without
   consequence".
 
-**Not to start without the player's word.** Asked in the reply of that day.
+**Not to start without the player's word.** Asked in the reply of that day; answered:
+the rules first (built, above), and three answers on the slots (above).
 
 ## What is cooling, on the card (0.1.997; tag `stage/before-cooldown-marks`)
 

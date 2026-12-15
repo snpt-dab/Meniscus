@@ -901,7 +901,7 @@ end
 AR.ABILS = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" }
 AR.ABIL = {
     strike = { word = "Strike", short = "a plain blow", long = "A plain blow at the boss." },
-    mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", long = "Heals whoever in the party is worst off: more, the higher this card's Spirit. Once every three turns." },
+    mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", long = "Heals the one its rule finds, else whoever is worst off: more, the higher this card's Spirit. Once every three turns." },
     guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the boss's blows", long = "From the front row: the boss's next four blows must land on this card, which takes two fifths less from them. Once every four turns." },
     stun = { key = "stun", word = "Stun", cd = 4, short = "the boss loses two blows", long = "A blow that, if it lands, costs the boss its next two blows. A boss just stunned shrugs off the next ones for a while. Once every four turns." },
     bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", long = "A spell that can't miss, as hard as this card's Intellect makes it. Every other turn." },
@@ -911,18 +911,36 @@ AR.ABIL = {
     bane = { key = "bane", word = "Bane", cd = 2, short = "a lingering hurt", long = "A blow that, if it lands, leaves a hurt that bites for two more rounds. Every other turn." },
     withdraw = { word = "Withdraw", short = "leaves the fight alive", long = "Leaves the fight alive. It earns nothing and can't come back in." },
 }
--- When a rule holds: { the choice's label, the words on the card }.
-AR.WHENS = { "always", "any50", "any25", "ally50", "ally25", "me50", "me25", "boss50", "bosshigh" }
+-- A RULE PICKS ITS TARGET (0.1.999). The player: "rules that pick targets
+-- like DA please" (of the rules: "intended to be similar to dragon age
+-- style rules"). A rule is "who, in what state: do this", read from the
+-- top, the first that fits is done, and what it does lands on the one it
+-- found where that is someone the action can land on: a Mend on the one
+-- of the party found, a blow or a spell on the enemy found. A rule that
+-- finds someone the action is not for (an ally, for a blow) only says
+-- WHEN, and the action goes where it would by itself (a Mend to the worst
+-- off, a blow to the one in front with least health left). An enemy is
+-- found among those the action can reach: a blow the front row, a Bolt
+-- anyone. { the choice's label, the words on the card }. The enemy's five
+-- further choices are Claude's; "Enemy: under half" and "over half" looked
+-- at the enemy's side as a whole until this version, and look at each
+-- enemy now.
+AR.WHENS = { "always", "me50", "me25", "ally50", "ally25", "any50", "any25", "boss50", "bosshigh", "foeweak", "foestrong", "foehard", "foeclean", "foeback" }
 AR.WHEN = {
     always = { "Always", "always" },
-    any50 = { "Anyone under half", "anyone is under half" },
-    any25 = { "Anyone near death", "anyone is near death" },
-    ally50 = { "An ally under half", "an ally is under half" },
-    ally25 = { "An ally near death", "an ally is near death" },
-    me50 = { "Itself under half", "it is under half" },
-    me25 = { "Itself near death", "it is near death" },
-    boss50 = { "Boss under half", "the boss is under half" },
-    bosshigh = { "Boss over half", "the boss is over half" },
+    me50 = { "Self: under half", "self under half" },
+    me25 = { "Self: near death", "self near death" },
+    ally50 = { "Ally: under half", "ally under half" },
+    ally25 = { "Ally: near death", "ally near death" },
+    any50 = { "Party: under half", "anyone under half" },
+    any25 = { "Party: near death", "anyone near death" },
+    boss50 = { "Enemy: under half", "enemy under half" },
+    bosshigh = { "Enemy: over half", "enemy over half" },
+    foeweak = { "Enemy: least health", "weakest enemy" },
+    foestrong = { "Enemy: most health", "healthiest enemy" },
+    foehard = { "Enemy: hits hardest", "hardest hitter" },
+    foeclean = { "Enemy: not afflicted", "unafflicted enemy" },
+    foeback = { "Enemy: back row", "enemy in back" },
 }
 function AR.Has(f, d)
     if d == "strike" or d == "withdraw" then return true end
@@ -1070,13 +1088,6 @@ function AR.Battle(party, boss, rng, tell)
     local function inFront(i) return not back[i] or not frontUp(i > n) end
     local function far(a) return (not inFront(a) and not reach[a]) and AR.FAR or 1 end
     local function share(i) return st[i].hp / st[i].max end
-    -- (what is left of the enemy's side as a whole: the boss's own share
-    -- when there is one of it)
-    local function foeShare()
-        local hp, full = 0, 0
-        for i = n + 1, N do hp, full = hp + max(0, st[i].hp), full + st[i].max end
-        return hp / full
-    end
     -- (who a card strikes: of the enemies it can reach, in front, or anywhere
     -- with a spell, the one with the least health left, so that the party
     -- finishes what it began; between equals the first)
@@ -1100,19 +1111,42 @@ function AR.Battle(party, boss, rng, tell)
         end
         say({ k = "down", t = i, round = round })
     end
-    local function holds(w, a)
+    -- Whether the rule `w` of a's fits, and WHO it found: one of the party
+    -- (a number up to n), an enemy (over n), or nobody ("always"). `spell`:
+    -- for an action that reaches any enemy; else those a blow can reach.
+    local function pick(w, a, spell)
         if w == "always" then return true end
-        if w == "boss50" then return foeShare() < 0.5 end
-        if w == "bosshigh" then return foeShare() >= 0.5 end
         local line = (w == "any25" or w == "ally25" or w == "me25") and AR.NEAR_DEATH or 0.5
-        if w == "me50" or w == "me25" then return share(a) < line end
-        local others = w == "ally50" or w == "ally25"
-        for i = 1, n do
-            if not out(i) and not (others and i == a) and share(i) < line then return true end
+        if w == "me50" or w == "me25" then
+            if share(a) < line then return true, a end
+            return false
         end
+        local t, best
+        if w == "any50" or w == "any25" or w == "ally50" or w == "ally25" then
+            -- (of the party: the worst off of those under the line)
+            local others = w == "ally50" or w == "ally25"
+            for i = 1, n do
+                if not out(i) and not (others and i == a) and share(i) < line and (not t or share(i) < share(t)) then t = i end
+            end
+        else
+            for i = n + 1, N do
+                if not out(i) and (spell or inFront(i)) then
+                    local v
+                    if w == "boss50" then v = share(i) < 0.5 and -st[i].hp
+                    elseif w == "bosshigh" then v = share(i) >= 0.5 and st[i].hp
+                    elseif w == "foeweak" then v = -st[i].hp
+                    elseif w == "foestrong" then v = st[i].hp
+                    elseif w == "foehard" then v = all[i].atk
+                    elseif w == "foeclean" then v = st[i].tick == 0 and st[i].weak == 0 and st[i].hexed == 0 and -st[i].hp
+                    elseif w == "foeback" then v = back[i] and -st[i].hp end
+                    if v and (not best or v > best) then t, best = i, v end
+                end
+            end
+        end
+        if t then return true, t end
         return false
     end
-    -- (`t`: the enemy a plain blow of a's would land on)
+    -- (`t`: the enemy the action would land on)
     local function usable(a, d, t)
         if d == "strike" or d == "withdraw" then return true end
         if not AR.ABIL[d] or not AR.Has(all[a], d) or (st[a].cd[d] or 0) > 0 then return false end
@@ -1230,10 +1264,19 @@ function AR.Battle(party, boss, rng, tell)
                     for d, v in pairs(me.cd) do
                         if v > 0 then me.cd[d] = v - 1 end
                     end
-                    local act = "strike"
+                    -- (`tgt`: the enemy the rule's action goes for; `ally`:
+                    -- the one of the party the rule found)
+                    local act, tgt, ally = "strike", nil, nil
                     local near = aim(false)
                     for _, r in ipairs(A.rules or {}) do
-                        if holds(r.w, a) and usable(a, r.d, near) then act = r.d break end
+                        local fits, who = pick(r.w, a, r.d == "bolt")
+                        if fits then
+                            local t = (who and who > n) and who or (r.d == "bolt" and aim(true) or near)
+                            if usable(a, r.d, t) then
+                                act, tgt, ally = r.d, t, (who and who <= n) and who or nil
+                                break
+                            end
+                        end
                     end
                     local ab = AR.ABIL[act]
                     if ab and ab.cd then me.cd[act] = ab.cd end
@@ -1246,9 +1289,11 @@ function AR.Battle(party, boss, rng, tell)
                         left[a] = true
                         say({ k = "leave", a = a })
                     elseif act == "mend" then
-                        local t
-                        for i = 1, n do
-                            if not out(i) and (not t or share(i) < share(t)) then t = i end
+                        local t = ally
+                        if not t then
+                            for i = 1, n do
+                                if not out(i) and (not t or share(i) < share(t)) then t = i end
+                            end
                         end
                         local heal = min(st[t].max - st[t].hp, max(1, A.heal or floor(st[t].max * AR.MEND)))
                         st[t].hp = st[t].hp + heal
@@ -1257,7 +1302,7 @@ function AR.Battle(party, boss, rng, tell)
                         me.guard = 2 * AR.BLOWS
                         say({ k = "guard", a = a })
                     else
-                        local t = act == "bolt" and aim(true) or near
+                        local t = tgt or (act == "bolt" and aim(true) or near)
                         local him = st[t]
                         if blow(a, t, act == "bolt", far(a)) then
                             if act == "stun" then
@@ -2799,7 +2844,7 @@ function AR.RuleLines(f)
     local lines = {}
     for _, r in ipairs(f.rules or {}) do
         local ab = AR.ABIL[r.d]
-        lines[#lines + 1] = hex(GOLD) .. ab.word .. "|r  " .. (r.w == "always" and ab.short or ("when " .. AR.WHEN[r.w][2]))
+        lines[#lines + 1] = hex(GOLD) .. ab.word .. "|r  " .. (r.w == "always" and ab.short or AR.WHEN[r.w][2])
     end
     return lines
 end

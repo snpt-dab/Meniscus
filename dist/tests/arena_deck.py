@@ -677,9 +677,15 @@ check('8l the bestiary\'s word of a kill or a talk is what rolls', ev('#a.deck')
 ex('all = { mk("A", 1, 1), mk("B", 1, 1), mk("Boss", 1, 1) }')
 check('9a every step has words', all(ev('AR.Words({ k = "%s", a = 1, t = 2, dmg = 5, heal = 6, round = 1 }, all)' % kk) != '' for kk in ('hit', 'spell', 'miss', 'skip', 'tick', 'down', 'stun', 'venom', 'bane', 'plague', 'hex', 'mend', 'guard', 'leave', 'time')) and ev('AR.Words({ k = "nonsense" }, all)') == '')
 check('9b a card that falls is spent, not gone; the boss is beaten; a card mends itself', 'spent' in ev('AR.Words({ k = "down", t = 2 }, all)') and 'for good' not in ev('AR.Words({ k = "down", t = 2 }, all)') and 'beaten' in ev('AR.Words({ k = "down", t = 3 }, all)') and 'itself' in ev('AR.Words({ k = "mend", a = 1, t = 1, heal = 3 }, all)') and 'mends B' in ev('AR.Words({ k = "mend", a = 1, t = 2, heal = 3 }, all)'))
-check('9c a card\'s rules as lines', 'when anyone is under half' in ev('AR.RuleLines(pf)[1]') and 'Mend' in ev('AR.RuleLines(pf)[1]') and 'never misses' in ev('AR.RuleLines(pf)[2]') and ev('#AR.RuleLines(wf)') == 0)
+check('9c a card\'s rules as lines: the ability, then who its rule looks for, in two or three words', ev('AR.RuleLines(pf)[1]').endswith('  anyone under half') and 'when' not in ev('AR.RuleLines(pf)[1]') and 'Mend' in ev('AR.RuleLines(pf)[1]') and 'never misses' in ev('AR.RuleLines(pf)[2]') and ev('#AR.RuleLines(wf)') == 0)
 check('9d a boss\'s own word for its stun; a line it says, never an emote', ev('AR.Tricks(AR.Fighter(13, k))[1][2]') == 'Fear' and ev('AR.Quote(13)') == 'You no take candle!' and ev('AR.Quote(10)') is None and ev('AR.Quote(12)') is None and ev('AR.Quote(nil)') is None)
-check('9e every ability and every when has its words', all(ev('AR.ABIL.%s.word ~= nil and AR.ABIL.%s.long ~= nil and AR.ABIL.%s.short ~= nil' % (d, d, d)) for d in ('strike', 'mend', 'guard', 'stun', 'bolt', 'venom', 'plague', 'hex', 'bane', 'withdraw')) and ev('#AR.WHENS') == 9 and all(ev('AR.WHEN[AR.WHENS[%d]][1] ~= nil and AR.WHEN[AR.WHENS[%d]][2] ~= nil' % (i, i)) for i in range(1, 10)))
+check('9e every ability and every when has its words', all(ev('AR.ABIL.%s.word ~= nil and AR.ABIL.%s.long ~= nil and AR.ABIL.%s.short ~= nil' % (d, d, d)) for d in ('strike', 'mend', 'guard', 'stun', 'bolt', 'venom', 'plague', 'hex', 'bane', 'withdraw')) and ev('#AR.WHENS') == 14 and all(ev('AR.WHEN[AR.WHENS[%d]][1] ~= nil and AR.WHEN[AR.WHENS[%d]][2] ~= nil' % (i, i)) for i in range(1, 15)))
+ex('labels = {}; for i, w in ipairs(AR.WHENS) do labels[i] = AR.WHEN[w][1] end; labels = table.concat(labels, " | "); nWhen = 0; for _ in pairs(AR.WHEN) do nWhen = nWhen + 1 end')
+ex('kept = AR.RulesOf({ u = 9, q = 2, r = { { w = "foehard", d = "bolt" }, { w = "nonsense", d = "bolt" }, { w = "foeback", d = "mend" } } }, pf); cq = { u = 98, id = 10, q = 2 }; AR.SetSlot(cq, pf, 1, "foeclean", "bolt"); cqW, cqD = AR.Slot(cq, pf, 1)')
+check('9e2 the choices as the list shows them: who the rule looks at, then in what state: itself, an ally, anyone of the party, an enemy; five further ways to find an enemy; each can be set on a card and is fought by, and a when that is none is not',
+      ev('labels') == 'Always | Self: under half | Self: near death | Ally: under half | Ally: near death | Party: under half | Party: near death | Enemy: under half | Enemy: over half | Enemy: least health | Enemy: most health | Enemy: hits hardest | Enemy: not afflicted | Enemy: back row'
+      and ev('nWhen') == 14 and ev('dump(kept)') == '{1={d=bolt,w=foehard},2={d=mend,w=foeback}}' and ev('cqW') == 'foeclean' and ev('cqD') == 'bolt' and ev('AR.RuleLines({ rules = kept })[1]').endswith('  hardest hitter') and 'the one its rule finds' in ev('AR.ABIL.mend.long'),
+      (ev('labels'), ev('nWhen'), ev('dump(kept)'), ev('cqW'), ev('AR.RuleLines({ rules = kept })[1]')))
 
 # 10. The window. (A journey written for a party of three, kept as it was: three first cards, and a
 # boss three level 1 cards can beat. A full party of five on its two rows is section 20.)
@@ -784,7 +790,7 @@ check('10i2 out again: three', ev('#a.party') == 3 and not ev('C[4].shown') and 
 # rules
 ex('C[1].scripts.OnClick(C[1])')
 check('10j a click on a card of the party opens its page, and its rules are on it: as many rows as its tier has', ev('S.pin == S.cards[1].u') and ev('win.page.shown') and ev('RW[1].when.shown') and ev('RW[2].act.shown') and not ev('RW[3].when.shown') and not ev('RW[4].act.shown') and ev('#RW') == 4 and ev('RW[1].when.opts.get()') == 'always' and ev('RW[1].act.opts.get()') == 'none' and ev('C[1].name.text') == ev('win.page.name.text'))
-check('10k the choices: every when; and what this card can do, with Strike, Withdraw and Nothing', ev('#RW[1].when.opts.options()') == 9 and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'strike', 'withdraw'])
+check('10k the choices: every when; and what this card can do, with Strike, Withdraw and Nothing', ev('#RW[1].when.opts.options()') == 14 and ev('RW[1].when.opts.options()[12].key') == 'foehard' and ev('RW[1].when.opts.options()[12].label') == 'Enemy: hits hardest' and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['none', 'strike', 'withdraw'])
 ex('sig0 = S.sig; RW[1].when.opts.set("me25"); RW[1].act.opts.set("withdraw")')
 check('10l a rule set is the card\'s own and is on the card (no trial fight is fought for it: the foe is not known yet)', ev('S.cards[1].r[1].w') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig') is None and ev('S.pin == S.cards[1].u') and ev('RW[1].act.opts.get()') == 'withdraw')
 ex('C[6].scripts.OnClick(C[6]); s4 = S.pin; C[1].scripts.OnClick(C[1])')
@@ -1974,7 +1980,7 @@ arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"Th
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and 'up to five. The party stands in two rows' in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are what it can do: one goes dark when used and fills again turn by turn." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules and what its abilities do. A card's rules, what it does and when, are set there between fights, and the first that fits is used each turn." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are what it can do: one goes dark when used and fills again turn by turn." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules and what its abilities do. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or a blow lands on the one it found." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -2242,8 +2248,175 @@ function taint(roll)
 end
 p20, p17 = taint(0.2), taint(0.17)
 """)
-check('21g "the boss is under half" counts the pack as a whole: with one of two down, the first blow on the other brings the pack under half',
-      pe('half.downs[1]') == 2 and pe('leftAt') is not None and pe('hitsY') == 1 and pe('half.res.out') == 'loss', (pe('half.downs[1]'), pe('hitsY')))
+check('21g "an enemy under half" looks at each enemy, not at the pack as a whole (it did until the rules picked targets): with one of two down, the first blow on the other brings the PACK under half and nothing happens; the second brings that enemy under half',
+      pe('half.downs[1]') == 2 and pe('leftAt') is not None and pe('hitsY') == 2 and pe('half.res.out') == 'loss', (pe('half.downs[1]'), pe('hitsY')))
+px("""
+function walk(party, foe, rng)
+  local res = AR.Battle(party, foe, rng, true)
+  local n = #party
+  local list = foe.list or { foe }
+  local hp, dead, blows, mends = {}, {}, {}, {}
+  for i, f in ipairs(party) do hp[i] = f.hp end
+  for j, f in ipairs(list) do hp[n + j] = f.hp end
+  for _, e in ipairs(res.events) do
+    if e.a and e.a <= n and e.t and e.t > n and (e.k == "hit" or e.k == "spell" or e.k == "miss") then
+      local snap = {}
+      for j = 1, #list do snap[j] = dead[n + j] and -1 or hp[n + j] end
+      blows[#blows + 1] = { a = e.a, t = e.t - n, k = e.k, hp = snap }
+    elseif e.k == "mend" then
+      local snap = {}
+      for i = 1, n do snap[i] = dead[i] and -1 or hp[i] / party[i].hp end
+      mends[#mends + 1] = { a = e.a, t = e.t, share = snap }
+    end
+    if e.hp and e.t then hp[e.t] = e.hp end
+    if e.k == "down" then dead[e.t] = true end
+  end
+  return blows, mends, res
+end
+-- (of the enemies alive that `ok` lets through: the one `better` likes most, the first between equals)
+function want(b, value, ok)
+  local t, best
+  for j, h in ipairs(b.hp) do
+    if h >= 0 and (not ok or ok(j, h)) then
+      local v = value(j, h)
+      if not best or v > best then t, best = j, v end
+    end
+  end
+  return t
+end
+function three() return foes(fr("X", 300, 1, "front", 9), fr("Y", 900, 1, "front", 8), fr("Z", 600, 1, "front", 7)) end
+function striker(rules, keys) return fr("S", 900000, 30, "front", 12, keys, rules) end
+-- (a blow is scaled to the fight's sum of health over its sum of attack, never under 1: one that leaves in its first turn, with an attack beyond all, makes every blow a plain one, so that an enemy takes many)
+function dummy() return fr("D", 1, 1e9, "back", 99, nil, { { w = "always", d = "withdraw" } }) end
+function tally(rules, value, ok, foe, keys, only)
+  local good, bad, n = 0, 0, 0
+  for s = 1, 6 do
+    local blows = walk({ striker(rules, keys), dummy() }, foe and foe() or three(), AR.Rng(s))
+    for _, b in ipairs(blows) do
+      if not only or only(b) then
+        n = n + 1
+        if b.t == want(b, value, ok) then good = good + 1 else bad = bad + 1 end
+      end
+    end
+  end
+  return good, bad, n
+end
+least = function(j, h) return -h end
+most = function(j, h) return h end
+gD, bD = tally(nil, least)
+gW, bW = tally({ { w = "foeweak", d = "strike" } }, least)
+gS, bS = tally({ { w = "foestrong", d = "strike" } }, most)
+gSasW = tally({ { w = "foestrong", d = "strike" } }, least)
+ATK = { 1, 9, 5 }
+hardFoes = function() return foes(fr("X", 300, 1, "front", 9), fr("Y", 900, 9, "front", 8), fr("Z", 600, 5, "front", 7)) end
+gH, bH = tally({ { w = "foehard", d = "strike" } }, function(j) return ATK[j] end, nil, hardFoes)
+FMAX = { 300, 900, 600 }
+-- over half: the healthiest of those at half or over; none: as a blow goes by itself
+overHalf = function(b) return want(b, most, function(j, h) return h / FMAX[j] >= 0.5 end) or want(b, least) end
+gO, bO, mixedO = 0, 0, 0
+for s = 1, 6 do
+  for _, b in ipairs((walk({ striker({ { w = "bosshigh", d = "strike" } }), dummy() }, three(), AR.Rng(s)))) do
+    if b.t == overHalf(b) then gO = gO + 1 else bO = bO + 1 end
+    if b.t ~= want(b, most) and b.t ~= want(b, least) then mixedO = mixedO + 1 end
+  end
+end
+-- under half first (the weakest of those), else the healthiest: told from a blow by itself where the one under half is not the weakest of all
+gU, bU, toldU = 0, 0, 0
+for s = 1, 6 do
+  for _, b in ipairs((walk({ striker({ { w = "boss50", d = "strike" }, { w = "foestrong", d = "strike" } }), dummy() }, three(), AR.Rng(s)))) do
+    local under = want(b, least, function(j, h) return h / FMAX[j] < 0.5 end)
+    local exp = under or want(b, most)
+    if b.t == exp then gU = gU + 1 else bU = bU + 1 end
+    if under and under ~= want(b, least) and b.t == under then toldU = toldU + 1 end
+  end
+end
+-- over half first, then under half: once every enemy is under half, the weakest of them
+gB, bB, lateB = 0, 0, 0
+local rounds = AR.ROUNDS
+AR.ROUNDS = 90
+for s = 1, 6 do
+  for _, b in ipairs((walk({ striker({ { w = "bosshigh", d = "strike" }, { w = "boss50", d = "strike" } }), dummy() }, three(), AR.Rng(s)))) do
+    local over = want(b, most, function(j, h) return h / FMAX[j] >= 0.5 end)
+    local alive = 0
+    for _, h in ipairs(b.hp) do if h >= 0 then alive = alive + 1 end end
+    if b.t == (over or want(b, least)) then gB = gB + 1 else bB = bB + 1 end
+    if not over and alive >= 2 and want(b, least) ~= want(b, most) then lateB = lateB + 1 end
+  end
+end
+AR.ROUNDS = rounds
+-- the back row: a Bolt reaches it, a blow does not while someone stands in front
+rows = function() return foes(fr("F", 600, 1, "front", 9), fr("B", 900, 1, "back", 8)) end
+spB, spF, stF, stB, meleeF, meleeB = 0, 0, 0, 0, 0, 0
+for s = 1, 6 do
+  for _, b in ipairs((walk({ striker({ { w = "foeback", d = "bolt" } }, { sorcery = true }), dummy() }, rows(), AR.Rng(s)))) do
+    if b.hp[1] >= 0 and b.hp[2] >= 0 then
+      if b.k == "spell" then if b.t == 2 then spB = spB + 1 else spF = spF + 1 end
+      else if b.t == 1 then stF = stF + 1 else stB = stB + 1 end end
+    end
+  end
+  for _, b in ipairs((walk({ striker({ { w = "foeback", d = "strike" } }), dummy() }, rows(), AR.Rng(s)))) do
+    if b.hp[1] >= 0 and b.hp[2] >= 0 then if b.t == 1 then meleeF = meleeF + 1 else meleeB = meleeB + 1 end end
+  end
+end
+-- not afflicted: the second poisoner goes for the one the first did not poison
+function second(w)
+  local other, same, cases = 0, 0, 0
+  for s = 1, 40 do
+    local party = { fr("V1", 900000, 30, "front", 12, { venom = true }, { { w = w, d = "venom" } }), fr("V2", 900000, 30, "front", 11, { venom = true }, { { w = w, d = "venom" } }) }
+    local res = AR.Battle(party, foes(fr("X", 900000, 1, "front", 3), fr("Y", 900000, 1, "front", 2)), AR.Rng(s), true)
+    local first, poisoned
+    for i, e in ipairs(res.events) do
+      if e.a and e.a <= 2 and e.t and e.t > 2 and (e.k == "hit" or e.k == "miss") then
+        if not first then
+          first = e.a
+          local nx = res.events[i + 1]
+          if e.k == "hit" and nx and nx.k == "venom" and nx.a == e.a then poisoned = e.t end
+        elseif e.a ~= first then
+          if poisoned then
+            cases = cases + 1
+            if e.t == poisoned then same = same + 1 else other = other + 1 end
+          end
+          break
+        end
+      end
+    end
+  end
+  return other, same, cases
+end
+oC, sC, nC = second("foeclean")
+oA, sA, nA = second("always")
+-- a Mend lands on the one its rule found
+function menders(w)
+  local selfN, otherN, okShare, worstOther = 0, 0, true, true
+  foeMends, notWorst = 0, 0
+  for s = 1, 30 do
+    local party = { fr("H", 400, 30, "front", 12, { mend = true }, { { w = w, d = "mend" } }), fr("B", 400, 40, "front", 11), fr("C", 400, 40, "front", 10) }
+    local _, mends = walk(party, mk("Boss", 1600, 40), AR.Rng(s))
+    for _, m in ipairs(mends) do
+      if m.t > 3 then foeMends = foeMends + 1; m.t = 1 end
+      for i = 1, 3 do if m.share[i] >= 0 and m.share[i] < m.share[m.t] then notWorst = notWorst + 1 end end
+      if m.t == m.a then selfN = selfN + 1 else otherN = otherN + 1 end
+      if m.share[m.t] >= 0.5 then okShare = false end
+      for i = 2, 3 do if m.t ~= 1 and m.share[i] >= 0 and m.share[i] < m.share[m.t] then worstOther = false end end
+    end
+  end
+  return selfN, otherN, okShare, worstOther
+end
+meS, meO, meOk = menders("me50")
+alS, alO, alOk, alWorst = menders("ally50")
+anS, anO, anOk = menders("any50")
+enS, enO = menders("foeweak"); enFoe, enWorst = foeMends, notWorst
+""")
+check('21g2 A RULE PICKS ITS TARGET. A blow by itself goes for the enemy in front with least health left, and "Enemy: least health" says the same; "most health" goes for the healthiest and "hits hardest" for the one whose blow is hardest, every blow, as the enemies fall',
+      pe('gD') > 30 and pe('bD') == 0 and pe('gW') > 30 and pe('bW') == 0 and pe('gS') > 30 and pe('bS') == 0 and pe('gSasW') < pe('gS') and pe('gH') > 30 and pe('bH') == 0, (pe('gD'), pe('bD'), pe('gW'), pe('bW'), pe('gS'), pe('bS'), pe('gSasW'), pe('gH'), pe('bH')))
+check('21g3 "Enemy: over half" goes for the healthiest of those at half or over (neither the healthiest of all nor the weakest, at times), and with none such the blow goes as by itself; "under half" for the weakest of those under half, where a blow by itself would have gone for another, and with every enemy under half the weakest of all',
+      pe('gO') > 30 and pe('bO') == 0 and pe('mixedO') > 0 and pe('gU') > 30 and pe('bU') == 0 and pe('toldU') > 0 and pe('gB') > 30 and pe('bB') == 0 and pe('lateB') > 0, (pe('gO'), pe('bO'), pe('mixedO'), pe('gU'), pe('bU'), pe('toldU'), pe('gB'), pe('bB'), pe('lateB')))
+check('21g4 an enemy is found among those the action can reach: "back row" with a Bolt goes for the one behind while its plain blows go for the one in front; with a blow the rule finds nobody while someone stands in front, and the blow goes there',
+      pe('spB') > 5 and pe('spF') == 0 and pe('stF') > 5 and pe('stB') == 0 and pe('meleeF') > 10 and pe('meleeB') == 0, (pe('spB'), pe('spF'), pe('stF'), pe('stB'), pe('meleeF'), pe('meleeB')))
+check('21g5 "not afflicted": of two poisoners, the second goes for the enemy the first did not poison; told always, it goes for the same one (and can only strike it)',
+      pe('nC') > 5 and pe('sC') == 0 and pe('oC') == pe('nC') and pe('nA') > 5 and pe('oA') == 0, (pe('oC'), pe('sC'), pe('nC'), pe('oA'), pe('sA'), pe('nA')))
+check('21g6 a Mend lands on the one its rule found: "Self" mends itself and nobody else, "Ally" the worst off of the OTHERS under half and never itself, "Party" whoever is worst off, itself too; never one at half or over; a rule that finds an ENEMY only says when: the Mend goes to the worst off of the party, never to the enemy',
+      pe('enS') + pe('enO') > 3 and pe('enFoe') == 0 and pe('enWorst') == 0 and pe('meS') > 3 and pe('meO') == 0 and pe('meOk') and pe('alO') > 3 and pe('alS') == 0 and pe('alOk') and pe('alWorst') and pe('anS') > 0 and pe('anO') > 0 and pe('anOk'), (pe('meS'), pe('meO'), pe('alS'), pe('alO'), pe('alWorst'), pe('anS'), pe('anO')))
 check('21h one of a pack uses its tricks as often with a blow as a boss did when it struck once: dice under three tenths poison, under eighteen in a hundred stun',
       pe('p20.venom') > 0 and pe('p20.stun') is None and pe('p17.stun') > 0, (pe('p20.venom'), pe('p17.stun')))
 check('21i the words of a fight with a pack: one of it going down is beaten, and time is called on the pack',
