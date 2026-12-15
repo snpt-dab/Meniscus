@@ -1072,18 +1072,18 @@ check('16b rest: five minutes of it give a pip back, what is over counts toward 
 wx('d = AR.Add(a, { id = 11 }); c.st, c.sr, d.st = 2, 100, 0; left = AR.RestLeft(c); g = AR.Rest(a, 200); bad = AR.Rest(a, -5) + AR.Rest(a, "x") + AR.Rest(a, 0)')
 check('16c each card rests for itself; no rest, or what is no time, gives nothing', we('left') == 200 and we('g') == 1 and we('c.st') is None and we('d.st') == 0 and we('d.sr') == 200 and we('bad') == 0)
 # whether you rest
-wx('a.inn = {}; c.st, c.sr, d.st, d.sr = 0, nil, nil, nil; AR.RestLook(); CLOCK = CLOCK + 1000; g = AR.RestLook()')
-check('16d not resting: time alone gives nothing back', we('AR.me') == 'Pal-Realm' and we('AR.resting') is False and we('g') == 0 and we('c.st') == 0 and we('c.sr') is None and we('a.inn["Pal-Realm"]') is None)
-wx('RESTING = true; fire(AR.Ears, "PLAYER_UPDATE_RESTING"); at = a.inn["Pal-Realm"]; st0 = c.st; CLOCK = CLOCK + 300; g = AR.RestLook()')
-check('16e resting begins when the game says so: counted from then on, nothing for the time before', we('AR.resting') is True and we('at') == we('CLOCK - 300') and we('st0') == 0 and we('g') == 1 and we('c.st') == 1 and we('a.inn["Pal-Realm"]') == we('CLOCK'))
+wx('a.rest = nil; c.st, c.sr, d.st, d.sr = 0, nil, nil, nil; AR.RestLook(); CLOCK = CLOCK + 1000; g = AR.RestLook()')
+check('16d not resting: time alone gives nothing back', we('AR.me') == 'Pal-Realm' and we('AR.resting') is False and we('g') == 0 and we('c.st') == 0 and we('c.sr') is None and we('a.rest') is None)
+wx('RESTING = true; fire(AR.Ears, "PLAYER_UPDATE_RESTING"); at = a.rest; st0 = c.st; CLOCK = CLOCK + 300; g = AR.RestLook()')
+check('16e resting begins when the game says so: counted from then on, nothing for the time before', we('AR.resting') is True and we('at') == we('CLOCK - 300') and we('st0') == 0 and we('g') == 1 and we('c.st') == 1 and we('a.rest') == we('CLOCK'))
 wx('CLOCK = CLOCK + 200; RESTING = false; fire(AR.Ears, "PLAYER_ENTERING_WORLD"); sr1 = c.sr; CLOCK = CLOCK + 5000; g = AR.RestLook()')
-check('16f resting ends (noticed as the world is entered, too): what was rested until then is kept, and nothing after', we('AR.resting') is False and we('sr1') == 200 and we('a.inn["Pal-Realm"]') is None and we('g') == 0 and we('c.st') == 1 and we('c.sr') == 200)
-wx('RESTING = true; AR.RestLook(); CLOCK = CLOCK + 50; HPMAX = 0; RESTING = false; fire(AR.Ears, "PLAYER_UPDATE_RESTING"); r1, i1 = AR.resting, a.inn["Pal-Realm"]; fire(AR.Ears, "PLAYER_LOGOUT"); r2, i2 = AR.resting, a.inn["Pal-Realm"]')
+check('16f resting ends (noticed as the world is entered, too): what was rested until then is kept, and nothing after', we('AR.resting') is False and we('sr1') == 200 and we('a.rest') is None and we('g') == 0 and we('c.st') == 1 and we('c.sr') == 200)
+wx('RESTING = true; AR.RestLook(); CLOCK = CLOCK + 50; HPMAX = 0; RESTING = false; fire(AR.Ears, "PLAYER_UPDATE_RESTING"); r1, i1 = AR.resting, a.rest; fire(AR.Ears, "PLAYER_LOGOUT"); r2, i2 = AR.resting, a.rest')
 check('16g leaving the game at an inn: the character is gone when the game is asked, so the last answer holds and the rest is counted up to the leaving',
       we('r1') is True and we('i1') == we('CLOCK') and we('r2') is True and we('i2') == we('CLOCK') and we('c.sr') == 250, (we('r1'), we('i1'), we('c.sr')))
 NOTE_R = '(MinimalUIDB.arenarest or {})["%s"]'
 check('16g2 what happened is on record in words', we(NOTE_R % 'resting began') == 2 and we(NOTE_R % 'resting ended') == 1 and we(NOTE_R % 'left while resting') == 1 and we(NOTE_R % 'left while not resting') is None)
-wx('CLOCK = CLOCK + 30; fire(AR.Ears, "PLAYER_LOGOUT"); sr3 = c.sr; HPMAX = 100; fire(AR.Ears, "PLAYER_LOGOUT"); r3, i3 = AR.resting, a.inn["Pal-Realm"]; HPMAX = 0')
+wx('CLOCK = CLOCK + 30; fire(AR.Ears, "PLAYER_LOGOUT"); sr3 = c.sr; HPMAX = 100; fire(AR.Ears, "PLAYER_LOGOUT"); r3, i3 = AR.resting, a.rest; HPMAX = 0')
 check('16g3 the leaving itself counts what was rested since the last look, and asks the game nothing (it would be told you rest nowhere)', we('sr3') == 280 and we('r3') is True and we('i3') == we('CLOCK'), (we('sr3'), we('r3'), we('i3')))
 
 
@@ -1092,19 +1092,32 @@ def back(arena, pre=''):
 
 
 ONE = '{ deck = { { u = 1, id = 10, st = 0 } }, uid = 1, rev = 2%s }'
-b1 = back(ONE % ', inn = { ["Pal-Realm"] = CLOCK - 3600 }', 'RESTING = true; ')
-check('16h back after an hour logged out at an inn: rested', b1.eval('AR.Pips(AR.Bank().deck[1])') == 3 and b1.eval('AR.Bank().inn["Pal-Realm"]') == b1.eval('CLOCK') and b1.eval(NOTE_R % 'came back rested: stamina given back') == 1)
-b2 = back(ONE % ', inn = { ["Other-Realm"] = CLOCK - 3600 }', 'RESTING = true; ')
-check('16i ... another character\'s rest is its own: nothing for this one, and the other\'s is left on file', b2.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b2.eval('AR.Bank().inn["Other-Realm"]') == b2.eval('CLOCK - 3600') and b2.eval('AR.Bank().inn["Pal-Realm"]') == b2.eval('CLOCK'))
+b1 = back(ONE % ', rest = CLOCK - 3600', 'RESTING = true; ')
+check('16h back after an hour logged out at an inn: rested', b1.eval('AR.Pips(AR.Bank().deck[1])') == 3 and b1.eval('AR.Bank().rest') == b1.eval('CLOCK') and b1.eval(NOTE_R % 'came back rested: stamina given back') == 1)
+# ONE CLOCK FOR ALL YOUR CHARACTERS (0.1.980). The player: "despite the cards being shared between characters, if i log over to an alternate character, the vigor pips all return. is this expected?"
+# The clock was kept per character, so one left at an inn went on resting for as long as it was not played.
+b2 = back(ONE % ', inn = { ["Pal-Realm"] = CLOCK - 115000, ["Other-Realm"] = CLOCK - 3600 }', 'RESTING = true; ')
+check('16i the report: logged onto a character left at an inn 32 hours ago, with a tired deck: nothing comes back at once; the clocks kept per character are let go, once, and that is on record; rest is counted from this login on',
+      b2.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b2.eval('AR.Bank().inn') is None and b2.eval('AR.Bank().rest') == b2.eval('CLOCK') and b2.eval(NOTE_R % 'the rest clocks kept for each character were let go') == 1 and b2.eval(NOTE_R % 'came back rested: stamina given back') is None,
+      (b2.eval('AR.Pips(AR.Bank().deck[1])'), b2.eval('AR.Bank().rest')))
+b2.execute('CLOCK = CLOCK + 300; g = AR.RestLook(); n = (MinimalUIDB.arenarest or {})["the rest clocks kept for each character were let go"]')
+check('16i2 ... and five minutes of resting there give a pip, as for anyone', b2.eval('g') == 1 and b2.eval('AR.Pips(AR.Bank().deck[1])') == 1 and b2.eval('n') == 1)
+b2b = fresh(REST.replace('"Pal-Realm"', '"Alt-Realm"') + 'RESTING = false; MinimalUIDB.arena = ' + ONE % ', rest = CLOCK - 3600')
+check('16i3 the clock is the deck\'s, not a character\'s: logged out at an inn on one and in on ANOTHER an hour later, away from any inn: the hour away counts, and nothing after',
+      'Alt-Realm' in REST.replace('"Pal-Realm"', '"Alt-Realm"') and b2b.eval('AR.me') == 'Alt-Realm' and b2b.eval('AR.Pips(AR.Bank().deck[1])') == 3 and b2b.eval('AR.Bank().rest') is None and b2b.eval(NOTE_R % 'came back rested: stamina given back') == 1, (b2b.eval('AR.me'), b2b.eval('AR.Pips(AR.Bank().deck[1])')))
+b2c = back(ONE % '', 'RESTING = true; ')
+b2c.execute('p0 = AR.Pips(AR.Bank().deck[1]); CLOCK = CLOCK + 200; fire(AR.Ears, "PLAYER_LOGOUT"); r1 = AR.Bank().rest; sr1 = AR.Bank().deck[1].sr')
+check('16i4 played away from an inn, tired, then over to a character AT an inn (the last one left while not resting): nothing at the login however long ago that was; its own resting counts from then, and is kept through its logout',
+      b2c.eval('p0') == 0 and b2c.eval('r1') == b2c.eval('CLOCK') and b2c.eval('sr1') == 200, (b2c.eval('p0'), b2c.eval('r1'), b2c.eval('sr1')))
 b3 = back(ONE % '', 'RESTING = true; ')
 check('16j ... logged out away from any inn: nothing, however long', b3.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b3.eval(NOTE_R % 'came back rested: stamina given back') is None)
-b4 = back(ONE % ', inn = { ["Pal-Realm"] = CLOCK - 400 }', 'RESTING = false; ')
-check('16k ... logged out at an inn and back where the game does not call it resting: the time away still counts, and none after', b4.eval('AR.Pips(AR.Bank().deck[1])') == 1 and b4.eval('AR.Bank().deck[1].sr') == 100 and b4.eval('AR.Bank().inn["Pal-Realm"]') is None)
-b5 = back(ONE % ', inn = { ["Pal-Realm"] = CLOCK + 900 }', 'RESTING = true; ')
-check('16l a clock that went backwards gives nothing and raises nothing', b5.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b5.eval('AR.Bank().inn["Pal-Realm"]') == b5.eval('CLOCK'))
-b6 = fresh('ns.CharKey = function() return "Pal-Realm" end; MinimalUIDB.arena = ' + ONE % ', inn = { ["Pal-Realm"] = CLOCK - 100 }')
+b4 = back(ONE % ', rest = CLOCK - 400', 'RESTING = false; ')
+check('16k ... logged out at an inn and back where the game does not call it resting: the time away still counts, and none after', b4.eval('AR.Pips(AR.Bank().deck[1])') == 1 and b4.eval('AR.Bank().deck[1].sr') == 100 and b4.eval('AR.Bank().rest') is None)
+b5 = back(ONE % ', rest = CLOCK + 900', 'RESTING = true; ')
+check('16l a clock that went backwards gives nothing and raises nothing', b5.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b5.eval('AR.Bank().rest') == b5.eval('CLOCK'))
+b6 = fresh('ns.CharKey = function() return "Pal-Realm" end; MinimalUIDB.arena = ' + ONE % ', rest = CLOCK - 100')
 b6.execute('CLOCK = CLOCK + 9000; g = AR.RestLook(); g2 = AR.RestLook()')
-check('16m a game with no way to ask whether you rest: no rest is counted from then on, and that is on record once', b6.eval('AR.Bank().inn["Pal-Realm"]') is None and b6.eval('g') == 0 and b6.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b6.eval(NOTE_R % 'the game has no way to ask whether you rest') == 1)
+check('16m a game with no way to ask whether you rest: no rest is counted from then on, and that is on record once', b6.eval('AR.Bank().rest') is None and b6.eval('g') == 0 and b6.eval('AR.Pips(AR.Bank().deck[1])') == 0 and b6.eval(NOTE_R % 'the game has no way to ask whether you rest') == 1)
 
 # tiers
 t = fresh(REST + 'MinimalUIDB.bestiary[40] = { n = "Warlord", hi = 20, t = "Humanoid", cl = "worldboss", ag = 1 }')

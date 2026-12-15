@@ -1179,7 +1179,7 @@ function AR.Bank()
     if type(db) ~= "table" then return nil end
     if type(db.arena) ~= "table" then db.arena = {} end
     local a = db.arena
-    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "inn", "earned" }) do
+    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned" }) do
         if type(a[key]) ~= "table" then a[key] = {} end
     end
     for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats" }) do
@@ -1562,9 +1562,19 @@ end
 
 -- REST. Stamina comes back only while YOU rest (the player: "rest to
 -- recover"): the game's own resting, at an inn or in a city, logged in or
--- out. `a.inn[character]` is the time that character's rest is counted up
--- to, there only while it rests; so a character that logs out at an inn has
--- rested when it comes back. READ in the game's source for this build, not
+-- out. `a.rest` is the time rest is counted up to, there only while you
+-- rest; so logging out at an inn you have rested when you come back.
+-- ONE CLOCK FOR ALL YOUR CHARACTERS (0.1.980). The player: "despite the
+-- cards being shared between characters, if i log over to an alternate
+-- character, the vigor pips all return. is this expected?" It was what
+-- the code did and nobody's intent: the clock was kept per character
+-- (`a.inn[character]`), so every character left at an inn went on resting
+-- for as long as it was not played, and logging onto it handed the shared
+-- deck hours of rest at once (on file that day: seven such clocks, one
+-- running 32 hours). Now the deck has one clock: it runs while the
+-- character you are ON rests, and through a logout made from a resting
+-- character until the next login, whoever logs in. The clocks of before
+-- are let go and give nothing. READ in the game's source for this build, not
 -- tried: `IsResting()` (PlayerScriptDocumentation.lua; the game's own xp bar
 -- and player frame ask it) and PLAYER_UPDATE_RESTING. At a real logout the
 -- character is already gone when PLAYER_LOGOUT comes (Alts.lua, 0.1.812),
@@ -1603,11 +1613,10 @@ end
 -- deck. Returns the pips given back.
 function AR.RestNow()
     local a = AR.Bank()
-    local key = AR.me
-    if not a or not key then return 0 end
-    local was, now = a.inn[key], time and time() or 0
+    if not a then return 0 end
+    local was, now = a.rest, time and time() or 0
     if not plain(was) then return 0 end
-    a.inn[key] = now
+    a.rest = now
     if now <= was then return 0 end
     return AR.Rest(a, now - was)
 end
@@ -1615,14 +1624,17 @@ end
 -- anew. `why`: "login" counts the time away. Returns the pips given back.
 function AR.RestLook(why)
     local a = AR.Bank()
-    local key = AR.me
-    if not a or not key then return 0 end
+    if not a then return 0 end
+    if a.inn ~= nil then
+        a.inn = nil
+        restNote("the rest clocks kept for each character were let go")
+    end
     local got = AR.RestNow()
     if why == "login" and got > 0 then restNote("came back rested: stamina given back") end
     local was = AR.resting
     local on = AR.Resting()
-    if on and not plain(a.inn[key]) then a.inn[key] = time and time() or 0 end
-    if not on then a.inn[key] = nil end
+    if on and not plain(a.rest) then a.rest = time and time() or 0 end
+    if not on then a.rest = nil end
     if was ~= nil and on ~= (was == true) then restNote(on and "resting began" or "resting ended") end
     return got
 end

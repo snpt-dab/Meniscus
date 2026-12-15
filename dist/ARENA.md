@@ -21,6 +21,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   mouse is. UNSEEN IN GAME.
 - THE PAGE'S STATS ARE TILES WITH TOOLTIPS, and a Tier line with a tooltip stands under the
   vigor (0.1.977). UNSEEN IN GAME.
+- VIGOR HAS ONE REST CLOCK FOR ALL CHARACTERS (0.1.980; `a.rest`): logging onto a character
+  left at an inn no longer hands the deck all its vigor. UNSEEN IN GAME.
 - A RARE SPAWN'S CARD: 1 in 4 (0.1.978; 1 in 12 before), a rare elite's too; a boss still 1 in 6.
 - THE BUST IS BROKEN ON A FOUND CARD AND NOT UNDERSTOOD (0.1.978): cards are the whole
   figure again; `/men arena camtest` shows one creature in ten pictures and
@@ -53,6 +55,38 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Vigor came back on logging onto another character (0.1.980; tag `stage/before-one-rest-clock`)
+
+The player on 0.1.978: "it looks like despite the cards being shared between characters, if i
+log over to an alternate character, the vigor pips all return. is this expected? i guess it's
+also possible that simply logging out does it, i haven't tested it."
+
+It was what the code did, and nobody's intent. READ: only `AR.Rest` gives vigor back, and it is
+fed by a clock. The deck is the account's but the clock was kept PER CHARACTER
+(`a.inn[character]`, with a check, 16i, that said so: "another character's rest is its own").
+A clock is there while its character rests and stays through a logout, so every character left
+at an inn went on resting for as long as it was not played; logging onto it counted all of
+that onto the shared deck (fifteen minutes fill a card). ON FILE that day: seven such clocks,
+running from under an hour to 32 hours, and 5 of 17 cards short of vigor as the last character
+left. `arenarest` held no "came back rested" at all: the file is written as a character
+LEAVES, so the login that gave the vigor back was not yet on disk. Read as agreeing, not proof.
+
+- NOW one clock, `a.rest`: it runs while the character you are ON rests, and through a logout
+  made from a resting character until the next login, whoever logs in (`AR.RestNow`,
+  `AR.RestLook`). `a.inn` is let go at the first look and gives nothing (`arenarest`: "the rest
+  clocks kept for each character were let go", once).
+- So: a tired deck taken to a character parked at an inn gets nothing at the login; that
+  character's resting counts from then. Logging out at an inn and back fifteen minutes later,
+  on any character, still fills a card: that is the rule as asked for ("rest to recover", logged
+  in or out), and it answers the player's second guess: yes, a plain logout at an inn does it,
+  given the time.
+- NOT covered: two game clients at once.
+- `AR.me` is still set and no longer used by the rest.
+
+Tests: `dist/tests/arena_deck.py` 562 checks (16d to 16m on the one clock; 16i the report, with
+the saved file's own shape; 16i2 to 16i4). Six bugs put back, each caught
+(`mutrest_list.py` in the scratchpad; two more entries there change nothing and are no test).
 
 ## The bust, the third report: a record and a trial, no fix (0.1.978; tag `stage/before-picture-trial`)
 
