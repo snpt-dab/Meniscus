@@ -203,6 +203,18 @@ AR.PAY = { 1, 2, 3, 5, 8 }
 -- What a card gives when it is spent: its tier's points, and the points it
 -- had earned by levelling and not placed (they are not lost with it).
 function AR.Worth(card) return (AR.PAY[(AR.TierOf(card))] or 1) + AR.Owed(card) end
+-- POINTS OR THE ABILITY (0.1.1007). The player, of what spending a card
+-- does with an ability it came with (lost with it until now): "i like the
+-- idea of having to choose stat points or the ability, with the higher tier
+-- cards being a bigger tradeoff. also if any cards start with multiple
+-- abilities, only choose one on spend." So a card with an ability of its
+-- own can be given up for that ability in the place of everything else:
+-- no points, no xp, nothing of what had been spent on it, and one ability
+-- alone where it has several. The ability comes into the tray at a level by
+-- the card's tier (AR.CLAIM_LV), since the points given up grow with the
+-- tier too (AR.PAY): that the level follows the tier is Claude's reading of
+-- "a bigger tradeoff", and the levels are Claude's.
+AR.CLAIM_LV = { 1, 2, 3, 4, 5 }
 AR.FOLD_XP = 15
 AR.MEND, AR.GUARD, AR.WARY, AR.NEAR_DEATH = 0.30, 0.40, 3, 0.25
 AR.FOLK_LEVEL = 5
@@ -2640,6 +2652,43 @@ function AR.Offer(a, u)
     a.luck, a.offered = a.luck + luck, a.offered + 1
     return luck
 end
+-- What a card came with: its abilities, less what is slotted on it.
+function AR.Innate(card, k)
+    local out = {}
+    local f = type(card) == "table" and AR.OfCard(card, k) or nil
+    if not f then return out end
+    for _, d in ipairs(AR.Abilities(f)) do
+        if not (f.slot and f.slot[d]) then out[#out + 1] = d end
+    end
+    return out
+end
+-- The level one of them has when the card is given up for it.
+function AR.ClaimLv(card)
+    return max(1, min(AR.ABIL_TOP, AR.CLAIM_LV[(AR.TierOf(card))] or 1))
+end
+-- Which of them a card can be given up for now: none of an earned card,
+-- nor of a card of a party locked in.
+function AR.Claims(a, card, k)
+    if type(card) ~= "table" or card.z or held(a, card.u) then return {} end
+    return AR.Innate(card, k)
+end
+-- A card given up for ONE ability it came with (`d`): the card is gone,
+-- with its points and its xp; the ability is in the tray at its tier's
+-- level. What was slotted on the card goes back to the tray as ever.
+-- Returns the ability, or nil (nothing is lost by the asking).
+function AR.Claim(a, u, d, k)
+    local card = AR.Find(a, u)
+    if not card or not AR.Slottable(d) then return nil end
+    local has = false
+    for _, x in ipairs(AR.Claims(a, card, k)) do has = has or x == d end
+    if not has then return nil end
+    local lv = AR.ClaimLv(card)
+    takeOut(a, card)
+    local item = AR.AbilNew(a, d)
+    item.lv = lv
+    a.folded = a.folded + 1
+    return item
+end
 
 -- REST. Stamina comes back only while YOU rest (the player: "rest to
 -- recover"): the game's own resting, at an inn or in a city, logged in or
@@ -3952,7 +4001,9 @@ function AR.TierTip(card)
         .. ": " .. pts .. " by level " .. tier.cap .. ".", TIP_BODY)
     local pay = AR.PAY[q] or 1
     if not card.z then
-        tipLine(out, "Spent on another card it gives " .. pay .. (pay == 1 and " point" or " points") .. "; offered for luck, " .. tier.luck .. " lucky finds.", TIP_BODY)
+        local lv = AR.CLAIM_LV[q] or 1
+        tipLine(out, "Spent on another card it gives " .. pay .. (pay == 1 and " point" or " points") .. ", or an ability it came with" .. (lv > 1 and (" at +" .. (lv - 1)) or "")
+            .. "; offered for luck, " .. tier.luck .. " lucky finds.", TIP_BODY)
     end
     -- (in a hundred where that is a whole number, else in a thousand)
     local share = tier.share * 100
@@ -3989,6 +4040,13 @@ function AR.SpendChoices(a, card, only, k)
                 out[#out + 1] = { key = key .. ":" .. u, label = "Spend on " .. (o.n or of.name) .. ": " .. n .. " " .. st.word
                     .. (AR.Same(card, o) and ", and its xp" or "") .. ((st.key and not of.keys[st.key]) and ("  (no use yet: " .. st.lack .. ")") or "") }
             end
+        end
+    end
+    -- (or one ability it came with, in the place of the points; `only`
+    -- asks about one card of the party, so not then)
+    if not only then
+        for _, d in ipairs(AR.Claims(a, card, k)) do
+            out[#out + 1] = { key = "abil:" .. d, label = "Take " .. AR.AbilWord({ d = d, lv = AR.ClaimLv(card) }) .. " for the tray" }
         end
     end
     if #AR.Copies(a, card) > 0 then
@@ -5468,7 +5526,12 @@ function AR.PageOf(card, k)
         local gives = {}
         for _, key in ipairs(AR.Gives(f)) do gives[#gives + 1] = AR.STAT[key].word end
         local n = AR.Worth(card)
-        note("Spent on a card of your party it gives " .. n .. (n == 1 and " point of " or " points of ") .. table.concat(gives, " or ") .. ".", T.textDim)
+        local own = {}
+        for _, d in ipairs(AR.Abilities(f)) do
+            if not (f.slot and f.slot[d]) then own[#own + 1] = AR.AbilWord({ d = d, lv = AR.ClaimLv(card) }) end
+        end
+        note("Spent on a card of your party it gives " .. n .. (n == 1 and " point of " or " points of ") .. table.concat(gives, " or ")
+            .. (#own > 0 and (", or " .. (#own > 1 and "one of " or "") .. table.concat(own, ", ") .. " for your tray") or "") .. ".", T.textDim)
     end
     -- (`own`: what it knows by itself, apart from what is slotted on it)
     o.own = {}
@@ -5801,7 +5864,13 @@ function AR:Spending(card, key)
         AR.Sound("fold")
         return
     end
-    if key == "luck" then
+    local claim = tostring(key):match("^abil:(.+)$")
+    if claim then
+        local item = AR.Claim(a, card.u, claim, AR.scale or 1)
+        if not item then return end
+        words = name .. " is spent. " .. AR.AbilWord(item) .. " is in your tray."
+        sound = "fold"
+    elseif key == "luck" then
         if not AR.Offer(a, card.u) then return end
         words = name .. " is offered up. Your next " .. a.luck .. (a.luck == 1 and " find rolls" or " finds roll") .. " for a tier twice and keep the better."
         sound = "fold"
@@ -6134,6 +6203,23 @@ function AR.MakeLanes()
     end
 end
 
+-- THE LINE BETWEEN THE CARDS AND THE ABILITIES (0.1.1007). The player:
+-- "let's add an obvious separator between the played cards and the ability
+-- cards." Read as the deck's list and the tray under it, which stood 8
+-- apart with nothing between. A light rule, two thick, from edge to edge of
+-- the deck's panel, in the middle of that gap. Its look is Claude's.
+function AR.MakeTraySep()
+    local gap = PANEL_H - PAD - TRAY_H - HEAD - LIST_H
+    local f = CreateFrame("Frame", nil, win)
+    f:SetSize(DECK_PW - 2, 2)
+    f:SetPoint("TOPLEFT", win, "TOPLEFT", DECK_X + 1, -(TOP + HEAD + LIST_H + floor((gap - 2) / 2)))
+    f:SetFrameLevel(win:GetFrameLevel() + 2)
+    f.line = f:CreateTexture(nil, "ARTWORK")
+    f.line:SetAllPoints(f)
+    f.line:SetColorTexture(1, 1, 1, 1)
+    f.line:SetVertexColor(0.30, 0.30, 0.34, 1)
+    win.traySep = f
+end
 local function build()
     win = CreateFrame("Frame", "MeniscusArena", UIParent)
     win:SetSize(W, H)
@@ -6325,6 +6411,7 @@ local function build()
     win.deck:EnableMouseWheel(true)
     win.deck:SetScript("OnMouseWheel", function(_, delta) AR:Scroll(delta) end)
     for i = 1, LIST_ROWS do tiles[i] = makeTile(i) end
+    AR.MakeTraySep()
     -- THE TRAY of abilities, under the list
     win.tray = CreateFrame("Frame", nil, win)
     win.tray:SetSize(DECK_W, TRAY_H)

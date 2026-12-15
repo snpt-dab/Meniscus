@@ -52,8 +52,10 @@ shelf ...") and is not repeated here. Newest decisions first.
   DATA, in ten schools, with fourteen statuses; a creature leans to its schools when it
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
-  The player on 0.1.1003, see "The ability card's header and marks". OPEN, asked back: what
-  spending a card does with the ability it came with. UNSEEN IN GAME.
+  The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
+- POINTS OR THE ABILITY; THE LINE OVER THE TRAY (0.1.1007). A card can be given up for one
+  ability it came with in the place of its points, the ability at a level by the card's
+  tier. See "Points or the ability". UNSEEN IN GAME.
 - ABILITY SLOTS (0.1.1000; the player: "Yes, build it"). An ability found is a thing of
   its own, kept in the bank or in a slot of a card: any card takes any of the eight. Slots
   by tier 1/1/2/2/3, one more for an elite's, a rare's or a world boss's card. Set on the
@@ -140,6 +142,49 @@ shelf ...") and is not repeated here. Newest decisions first.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
+## Points or the ability; the line over the tray (0.1.1007; tag `stage/before-claim-ability`)
+
+The player on 0.1.1006: "let's add an obvious separator between the played cards and the
+ability cards." / "i like the idea of having to choose stat points or the ability, with the
+higher tier cards being a bigger tradeoff. also if any cards start with multiple abilities,
+only choose one on spend." / "is the rest clock shown anywhere?"
+
+**As built**
+
+- POINTS OR THE ABILITY (`AR.Innate`, `AR.Claims`, `AR.ClaimLv`, `AR.CLAIM_LV`, `AR.Claim`;
+  the menu's key "abil:<ability>" in `AR.SpendChoices` and `AR:Spending`). A card's spend
+  menu has, after its lines of points and before luck, a line for each ability the card
+  came with: "Take Venom +2 for the tray". Picked: the card is gone, with its points, its
+  xp and everything that had been spent on it (no card of the party gets any of it); that
+  ONE ability is in the tray; what was slotted on the card goes back to the tray as ever.
+  It needs nobody in the party. Not for an earned card, nor for a card of a party locked
+  in. A card that came with none has no such line (most plain beasts).
+- THE TRADEOFF BY TIER: the points given up are the tier's (`AR.PAY`: 1, 2, 3, 5, 8), and
+  the ability comes at the tier's level (`AR.CLAIM_LV`: 1 to 5, so "+4" and four tenths
+  more from a Legendary card). The tier's tooltip and the page's note say it; the guide's
+  card has a sentence.
+- THE LINE (`AR.MakeTraySep`, `win.traySep`): a light rule, two thick, from edge to edge of
+  the deck's panel, in the middle of the 27 or so between the list and the tray's heading.
+  "The played cards" READ AS the deck's list, which the tray lies under.
+- THE REST CLOCK, answered and nothing built: the deck's heading says "rest to recover" or
+  "resting" while a card is short of vigor, and a card's page says how much rest until its
+  next pip. No clock runs on screen. Offered: the time to the next pip in the heading.
+
+**Claude's picks:** that the ability's LEVEL follows the tier (the player said only that a
+higher tier should be a bigger tradeoff; without it eight points always beat a first-level
+ability) and the levels themselves; that everything else the card had is lost with it;
+the words of the menu's line; the rule's look and that it runs edge to edge.
+
+**Not built:** a higher price for the ability in any other coin; xp to the same ability
+on the card kept (the whiteboard's third way).
+
+**The tests.** Section 28 (28a the line; 28b to 28i the choice), and 16ai2, 16at, 16aw,
+16aw2, 16cb, 16ce3, 16ce4, 18n, 18G, 18T brought to the new lines. 642 checks.
+28 bugs put back one at a time, each caught (27 at first: "the page names what is
+slotted" got a check; four by a crash of the test).
+
+**Unseen in game:** all of it.
+
 ## The ability card's header and marks; short tooltips; the filter; the lanes (0.1.1006; tag `stage/before-ability-header`)
 
 The player on 0.1.1003: "ability cards: let's add some icons to it. rounds for cooldown,
@@ -196,7 +241,7 @@ inside, please".
 four emblems for who it is for and the spiral for the turns; that the card keeps its size;
 the lanes' reading.
 
-**OPEN: what spending a card does with the ability it came with.** Today it is lost with
+**ANSWERED (the next version: "Points or the ability"): what spending a card does with the ability it came with.** Then it was lost with
 the card (what was SLOTTED on it goes back to the tray). Put to the player: (1) it comes
 loose into the tray, beside the points; (2) the menu offers it INSTEAD of the points
 (Claude's pick: points or the ability, a choice); (3) it feeds the same ability on the card
