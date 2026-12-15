@@ -41,12 +41,13 @@ shelf ...") and is not repeated here. Newest decisions first.
   Fourteen choices: Always; Self, Ally, Party under half / near death; Enemy under half,
   over half, least health, most health, hits hardest, not afflicted, back row.
   UNSEEN IN GAME.
-- ABILITY SLOTS: DECIDED BY THE PLAYER 2026-12-15, NOT BUILT. Abilities from ALL classes
-  and creatures, mixed freely, found as random drops; a limited number of ability slots
-  of their own (apart from the rule rows; the count may go by tier, elite, boss, rare
-  spawn), locked as the BATTLE starts (not at Reveal); an ability is kept in an inventory,
-  not used up, put in and taken out between fights, and levelled on its own. See "Ability
-  slots: the player's answers" below.
+- ABILITY SLOTS (0.1.1000; the player: "Yes, build it"). An ability found is a thing of
+  its own, kept in the bank or in a slot of a card: any card takes any of the eight. Slots
+  by tier 1/1/2/2/3, one more for an elite's, a rare's or a world boss's card. Set on the
+  card's page between fights, a party locked in by Reveal too. Levels 1 to 5 by fights won
+  using it, a tenth more a level. A kill throws for one apart from its card (1 in 30).
+  `/men arena ability` gives one at once (unlisted, for trying it out). EVERY NUMBER IS
+  CLAUDE'S. UNSEEN IN GAME. Only the eight abilities there were: no new ones yet.
 - IDEA FOR LATER, the player's (2026-12-15, after Flee shipped; NOT BUILT, not to start
   unasked): "we need an item or ability for cards to gain a "flee without consequence"
   ability imo". Belongs with step 3 (ability cards, ability slots). Open when it is
@@ -126,6 +127,58 @@ shelf ...") and is not repeated here. Newest decisions first.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
+## Ability slots (0.1.1000; tag `stage/before-ability-slots`)
+
+The player, to "Build ability slots next?": "Yes, build it". Their three answers are in the
+section under this one.
+
+**As built**
+
+- An ability found is `{ u, d, lv, xp }`: in the bank's `abils` while no card holds it, in
+  a card's `ab` (a list, in slot order) while one does. It MOVES between the two
+  (`AR.AbilPut`, `AR.AbilTake`), so `AR.OfCard` needs no bank; a card spent or offered
+  leaves its abilities in the bank (`takeOut`).
+- `AR.OfCard` gives a slotted ability to the fighter as its own are (`f.keys`), with
+  `f.alv[d]` its level and `f.slot[d]` the thing; from there the rules, the page's list,
+  the action choices and the card's marks treat it as any ability. What the card's
+  creature or class knows by itself stays (Claude's pick; the player was not asked).
+- Refused: one the card knows already, its own or slotted ("has"), except in the place of
+  one of the same name (a better Mend for a worse); more than it has slots for ("full").
+- Slots: `AR.AbilSlots(card, f)` = `AR.ASLOT_TIER` (1, 1, 2, 2, 3) and one more where the
+  creature has a rank of `AR.FIND` (elite, rare, rare elite, world boss), never over
+  `AR.ASLOTS` 4. The rule rows are untouched.
+- Locked at the fight: the page's discs go through `mayRule()` as the rule rows do (state
+  "ready" only, which a party locked in by Reveal still is); `AR:AbilPick` checks again.
+- Levels: `AR.AbilGain` after a fight WON that its card stayed in and used it in
+  (`AR.Battle` now returns `used`); 3, 6, 10, 15 such fights for levels 2 to 5. A level is
+  `AR.ABIL_LV` 0.1 more: of a Mend's healing, of the blow that carries a Bolt, Stun,
+  Venom, Plague, Hex or Bane, of what Venom and Bane do each turn, of what Guard takes off
+  a blow (never over nine tenths). Shown "Mend", "Mend +1" ... "Mend +4".
+- Found: `AR.KillRoll` throws a second time, apart from the card's (so cards are found as
+  often as before): `AR.ABIL_DROP` kill 1/30, elite 1/10, rare and rare elite 1/3, world
+  boss 1/2; then any of the eight, evenly, whatever the creature. Said in the chat.
+- The page: a disc for each slot at the right of the ABILITIES heading (the marks'
+  emblems; "+" for an empty one; "+n" beside a levelled one). A click opens a menu: what
+  the bank holds that the card does not know, by name then level; "Take out" last.
+- `/men arena ability`: one at random at once. Unlisted, for trying this out; to go.
+
+**Claude's picks:** every number above; that a card keeps its own abilities; that two of
+one name are two things (no merging); the "+n" naming; that a fight lost or left grows
+nothing; the discs on the page rather than a list of their own.
+
+**Not built:** new abilities beyond the eight (the player wants "all classes and mobs":
+that is a list to write, names and effects ours); a place to see the whole store of
+abilities (only the menu shows it); telling when an ability rose a level (`S.grew` is
+kept and shown nowhere); merging or giving up abilities; "flee without consequence".
+
+**The tests.** 25a to 25l, 603 checks. 49 bugs put back one at a time
+(`mutas_list.py`, then `mutas2_list.py`, in the scratchpad): 41 of 43 caught at first, three
+by a crash of the test. The two missed had no check (the cap of four; the menu offering
+what a card knows): checks 25a and 25f2 took them in, 25g2 was added for Guard's and
+Venom's levels, and the six of the second list are all caught.
+
+**Unseen in game:** all of it.
+
 ## A rule picks its target (0.1.999; tag `stage/before-rules-pick-targets`)
 
 The player, asked which to build first: "rules that pick targets like DA please." (Earlier
@@ -180,7 +233,7 @@ added for each, and both are caught.
 
 **Unseen in game:** all of it.
 
-## Ability slots: the player's answers (2026-12-15; NOTHING BUILT)
+## Ability slots: the player's answers (2026-12-15; built since, above)
 
 Asked three things before any building, the player:
 

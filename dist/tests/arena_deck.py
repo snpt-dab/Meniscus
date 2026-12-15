@@ -647,7 +647,7 @@ check('7m xp that fills the level raises it; a card whose last pip the fight too
 check('7n the deck as listed: in the order found, a spent card in its place', all(ev('AR.DeckList(a)[%d] == x%d' % (i, i)) for i in (1, 2, 3, 4, 5, 6)) and ev('#AR.DeckList(a)') == 6)
 
 # 8. Finding cards.
-ex('MinimalUIDB.arena = nil; a = AR.Bank(); PRINTS = {}')
+ex('MinimalUIDB.arena = nil; a = AR.Bank(); PRINTS = {}; AR.ABIL_DROP = { kill = 0 }')
 ex('k1 = AR.KillRoll(10, fixed(0.5)); k2 = AR.KillRoll(10, fixed(1 / 50)); k3 = AR.KillRoll(10, fixed(1 / 50 - 0.001))')
 check('8a a kill is a chance of one in fifty', ev('AR.DROP.kill') == 1 / 50 and ev('k1') is None and ev('k2') is None and ev('k3.id') == 10 and ev('a.rolls') == 3 and ev('a.found') == 1 and ev('#a.deck') == 1 and ev('k3.lv') == 1 and ev('k3.q') is None)
 check('8b and a find is said, with its tier', ev('#PRINTS') == 1 and 'Wolf' in ev('PRINTS[1]') and '/men arena' in ev('PRINTS[1]') and 'Common' in ev('PRINTS[1]'), ev('PRINTS[1]'))
@@ -1980,7 +1980,7 @@ arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"Th
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and 'up to five. The party stands in two rows' in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are what it can do: one goes dark when used and fills again turn by turn." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules and what its abilities do. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or a blow lands on the one it found." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are what it can do: one goes dark when used and fills again turn by turn." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules and what its abilities do. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or a blow lands on the one it found. A kill now and then gives an ability: any card can hold one in a slot on its page, it goes back to your store when taken out, and it grows with the fights won using it." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -2565,7 +2565,7 @@ c1 = P(3); AR.FanCut(c1, 0); c2 = P(3); AR.FanCut(c2, sitAt + 2); c3 = P(3); AR.
 check('22i another find waiting: the one on the screen sits no longer than eight tenths of a second in all; one that has sat longer goes now; one already fading is left as it is; a sit shorter than that is not made longer',
       fe('c1.sit') == 0.8 and fe('near(c1.total, sitAt + 0.8 + c1.fade)') and fe('near(c2.sit, 2)') and fe('near(c2.total, sitAt + 2 + c2.fade)') and fe('c3.sit') == 0.8 and fe('c4.sit == P(3).sit') and fe('c4.total == P(3).total') and fe('c5.sit') == 0.5)
 # on the screen
-fx('a = AR.Bank(); deck0 = #a.deck; PRINTS = {}; heard(); later(); found = AR.KillRoll(10, fixed(0)); F = MeniscusArenaFind; hK = heard()')
+fx('AR.ABIL_DROP = { kill = 0 }; a = AR.Bank(); deck0 = #a.deck; PRINTS = {}; heard(); later(); found = AR.KillRoll(10, fixed(0)); F = MeniscusArenaFind; hK = heard()')
 if fe('MinimalUIDB.arenafanfail'): print('the fanfare: ' + str(fe('MinimalUIDB.arenafanfail')))
 fx('q1, t1 = AR.TierOf(found); col1 = AR.TierColor(q1)')
 check('22j a kill gives a card: it is told in the chat and heard as before, and shown: a frame of the screen that takes no mouse, over the game\'s own, with the found card on it as the window draws a card (put where the show has it and nowhere on the board), its tier under it in the tier\'s colour, and "New card"',
@@ -2618,7 +2618,7 @@ we2 = fresh(SCREEN + 'MinimalUIDB.arena = { deck = {}, party = {} }', three=Fals
 we2.execute('a = AR.Bank(); a.deck = {}; PRINTS = {}; ns.commands.arena("find epic"); said = PRINTS[#PRINTS]')
 check('22t with no card in the deck there is nothing to show, and it is said', we2.eval('said') == 'There is no card in your deck to show yet.' and we2.eval('MeniscusArenaFind') is None, we2.eval('said'))
 wb = fresh(SCREEN + 'FAN_BROKEN = true', three=False)
-wb.execute('a = AR.Bank(); n0 = #a.deck; PRINTS = {}; c = AR.KillRoll(10, fixed(0)); told = PRINTS[#PRINTS]; fail = MinimalUIDB.arenafanfail; made1 = MADE; c2 = AR.KillRoll(12, fixed(0)); made2 = MADE; PRINTS = {}; ns.commands.arena("find epic"); saidB = PRINTS[#PRINTS]')
+wb.execute('AR.ABIL_DROP = { kill = 0 }; a = AR.Bank(); n0 = #a.deck; PRINTS = {}; c = AR.KillRoll(10, fixed(0)); told = PRINTS[#PRINTS]; fail = MinimalUIDB.arenafanfail; made1 = MADE; c2 = AR.KillRoll(12, fixed(0)); made2 = MADE; PRINTS = {}; ns.commands.arena("find epic"); saidB = PRINTS[#PRINTS]')
 check('22u a show that can\'t be made costs the show and never the card: the find is kept and told, the fault is on record, it is not tried again at every find, and the command says it could not be made',
       wb.eval('c ~= nil and c2 ~= nil') and wb.eval('#a.deck') == wb.eval('n0') + 2 and 'A card!' in wb.eval('told') and 'no frame' in str(wb.eval('fail')) and wb.eval('made1') == 1 and wb.eval('made2') == 1 and wb.eval('AR.fanDead') is True and wb.eval('#AR.fanQueue') == 0 and wb.eval('saidB') == 'The show could not be made.',
       (wb.eval('fail'), wb.eval('made1'), wb.eval('made2'), wb.eval('saidB')))
@@ -3015,6 +3015,138 @@ AR.Battle = keepB; PG.close.scripts.OnClick(PG.close); goneP = S.pin == nil and 
 check('24w another card\'s page opened: the rows are that card\'s, and a rule set there leaves the first card\'s as they were; a rule set after Reveal, before Fight, is taken; while a fight is shown the rows stay and say the rules, a choice made changes nothing, which is heard; with no page open a choice changes no card',
       ze('pinP') is True and ze('k1w') == 'always' and ze('k1d') == 'strike' and ze('k3w') == 'me50' and ze('k3d') == 'withdraw' and ze('stL') == 'ready' and ze('k1wL') == 'any50' and ze('stR') == 'fight' and ze('hR') == '879' and ze('hR2') == '879' and ze('k1w2') == 'any50' and ze('k1d2') == 'strike' and ze('rowsR') == ze('AR.SlotsOf(k1)')
       and ze('goneP') is True and ze('getN') == 'always' and ze('getN2') == 'none' and ze('k1w3') == 'any50', (ze('k1w'), ze('k1d'), ze('k3w'), ze('k3d'), ze('hR'), ze('hR2'), ze('getN'), ze('k1w3')))
+
+# 25. ABILITY SLOTS
+aw = fresh()
+ae, ax = aw.eval, aw.execute
+ax('a = AR.Bank(); n0 = #a.abils; tiers = {}; for q = 1, 5 do tiers[q] = AR.AbilSlots({ q = q }) end; tiers = table.concat(tiers, ","); ranked = {}; for i, r in ipairs({ "elite", "rare", "rareelite", "worldboss" }) do ranked[i] = AR.AbilSlots({ q = 1 }, { rank = r }) end; ranked = table.concat(ranked, ","); AR.ASLOT_TIER[5] = 4; capped = AR.AbilSlots({ q = 5 }, { rank = "rare" }); AR.ASLOT_TIER[5] = 3')
+check('25a ability slots are a count of their own, by tier, one more for a card of an elite, a rare or a world boss, never over four; the rule rows are as they were',
+      ae('tiers') == '1,1,2,2,3' and ae('ranked') == '2,2,2,2' and ae('AR.AbilSlots({ q = 5 }, { rank = "rare" })') == 4 and ae('AR.ASLOTS') == 4 and ae('capped') == 4 and ae('AR.AbilSlots({ q = 3 }, { rank = "nothing" })') == 2
+      and ae('AR.SlotsOf({ q = 1 })') == 2 and ae('AR.SlotsOf({ q = 5 })') == 4 and ae('n0') == 0, (ae('tiers'), ae('ranked')))
+ax('i1 = AR.AbilNew(a, "mend"); i2 = AR.AbilNew(a, "mend"); i3 = AR.AbilNew(a, "bolt"); bad = AR.AbilNew(a, "strike"); bad2 = AR.AbilNew(a, "nonsense")')
+check('25b an ability found is a thing of its own in the bank: its own number, level one; two of a name are two; a strike is no ability to find',
+      ae('#a.abils') == 3 and ae('i1.u ~= i2.u and i2.u ~= i3.u') and ae('i1.lv') == 1 and ae('i1.xp') == 0 and ae('i1.d') == 'mend' and ae('bad') is None and ae('bad2') is None and ae('a.auid') == 3)
+ax('w = AR.Add(a, { id = 10 }, true); w2 = AR.Add(a, { id = 10 }, true); r3 = AR.Add(a, { id = 10, q = 3 }, true); hl = AR.Add(a, { id = 30 }, true); f0 = AR.OfCard(w, 1); had0 = AR.Has(f0, "mend"); n0 = #AR.Abilities(f0)')
+ax('got = AR.AbilPut(a, w, i1.u); f1 = AR.OfCard(w, 1); AR.SetSlot(w, f1, 1, "me50", "mend"); f1 = AR.OfCard(w, 1); other = AR.OfCard(w2, 1)')
+ax('full, whyFull = AR.AbilPut(a, w, i3.u); hasI, whyHas = AR.AbilPut(a, hl, i2.u); gone, whyGone = AR.AbilPut(a, w, 999); AR.AbilPut(a, r3, i2.u); i4 = AR.AbilNew(a, "mend"); twice, whyTwice = AR.AbilPut(a, r3, i4.u); stray = AR.AbilPut(a, { u = 777, id = 10 }, i3.u)')
+check('25c any card takes any ability: slotted, a wolf knows Mend as a mender does (its rules can name it, it is among its abilities, at the ability\'s level) and the ability has left the bank; another card of the same creature does not know it',
+      ae('had0') is False and ae('got == i1') and ae('w.ab[1] == i1') and ae('AR.Has(f1, "mend")') is True and ae('#AR.Abilities(f1)') == ae('n0') + 1 and ae('f1.alv.mend') == 1 and ae('f1.slot.mend == i1') and ae('dump(f1.rules)') == '{1={d=mend,w=me50}}'
+      and ae('AR.Has(other, "mend")') is False and ae('other.alv') is None, (ae('had0'), ae('dump(f1.rules)')))
+check('25d ... and no more than it has slots for ("full"), none it knows already, its own or slotted ("has"), none that is not in the bank ("gone"), none on a card not in the deck',
+      ae('full') is None and ae('whyFull') == 'full' and ae('hasI') is None and ae('whyHas') == 'has' and ae('gone') is None and ae('whyGone') == 'gone' and ae('r3.ab[1] == i2') and ae('twice') is None and ae('whyTwice') == 'has' and ae('stray') is None
+      and ae('#a.abils') == 2 and ae('#w.ab') == 1 and ae('hl.ab == nil or #hl.ab == 0'), (ae('whyFull'), ae('whyHas'), ae('whyGone'), ae('whyTwice'), ae('#a.abils')))
+ax('i4.lv = 3; inB = #a.abils; sw, old = AR.AbilPut(a, w, i4.u, 1); fS = AR.OfCard(w, 1); sw2, old2 = AR.AbilPut(a, w, i3.u, 1); fS2 = AR.OfCard(w, 1)')
+check('25e a slot that holds one takes another in its place, a better one of the same name too, and what it held goes back to the bank',
+      ae('sw == i4') and ae('old == i1') and ae('fS.alv.mend') == 3 and ae('sw2 == i3') and ae('old2 == i4') and ae('w.ab[1] == i3') and ae('#w.ab') == 1 and ae('#a.abils') == ae('inB') and ae('AR.Has(fS2, "bolt")') is True and ae('AR.Has(fS2, "mend")') is False
+      and ae('#fS2.rules') == 0 and ae('select(2, AR.Slot(w, fS2, 1))') == 'none')
+ax('inB = #a.abils; tk = AR.AbilTake(a, w, 1); fT = AR.OfCard(w, 1); none = AR.AbilTake(a, w, 1); AR.AbilPut(a, w, i3.u); AR.Seat(a, w2.u); paid = AR.Pay(a, w.u, w2.u, "str", 1); backIn = false; for _, it in ipairs(a.abils) do if it == i3 then backIn = true end end')
+check('25f taken out, it is in the bank again and the card knows it no more; a card spent leaves what it had slotted in the bank ("inventoried, not spent")',
+      ae('tk == i3') and ae('#a.abils') == ae('inB') + 1 and ae('AR.Has(fT, "bolt")') is False and ae('none') is None and ae('paid ~= nil') and ae('AR.Find(a, w.u)') is None and ae('backIn') is True and ae('w.ab') is None)
+ax('''
+function kinds(card, held)
+  local f = AR.OfCard(card, 1)
+  local n, known, mends, take = 0, 0, 0, false
+  for _, o in ipairs(AR.AbilChoices(a, card, f, held)) do
+    if o.key == "take" then take = true else
+      n = n + 1
+      local u = tonumber(o.key:match("%d+"))
+      for _, it in ipairs(a.abils) do if it.u == u then if AR.Has(f, it.d) then known = known + 1 end; if it.d == "mend" then mends = mends + 1 end end end
+    end
+  end
+  return n, known, mends, take
+end
+AR.AbilNew(a, "venom")
+hN, hKnown, hMends, hTake = kinds(hl, nil)
+rN, rKnown, rMends, rTake = kinds(r3, nil)
+sN, sKnown, sMends, sTake = kinds(r3, r3.ab[1])
+''')
+check('25f2 what the menu of a slot offers: nothing the card knows, its own or slotted (a mender is offered no Mend); but in the place of a Mend, the other Mends too, and taking it out',
+      ae('hN') > 0 and ae('hKnown') == 0 and ae('hMends') == 0 and ae('hTake') is False and ae('rN') > 0 and ae('rMends') == 0 and ae('rKnown') == 0 and ae('sMends') >= 1 and ae('sTake') is True and ae('sN') == ae('rN') + ae('sMends'),
+      (ae('hN'), ae('hKnown'), ae('hMends'), ae('rN'), ae('rMends'), ae('sN'), ae('sMends')))
+ax('''
+function healer(lv) local f = mk("H", 400, 40, { mend = true }, { { w = "any50", d = "mend" } }); f.heal = 100; f.alv = lv and { mend = lv } or nil; return f end
+function firstOf(res, k, a) for _, e in ipairs(res.events) do if e.k == k and e.a == a then return e end end end
+seedM = nil
+function fightM(lv) return AR.Battle({ healer(lv), mk("T", 400, 40) }, mk("Boss", 1500, 32), AR.Rng(seedM), true) end
+for s = 1, 60 do seedM = s; if firstOf(fightM(nil), "mend", 1) then break end end
+m1, m3, m5 = fightM(nil), fightM(3), fightM(5)
+h1, h3, h5 = firstOf(m1, "mend", 1).heal, firstOf(m3, "mend", 1).heal, firstOf(m5, "mend", 1).heal
+function caster(lv) local f = mk("K", 400, 40, { sorcery = true }, { { w = "always", d = "bolt" } }); f.spell = 40; f.alv = lv and { bolt = lv } or nil; return f end
+seedB = nil
+function fightB(lv) return AR.Battle({ caster(lv), mk("T", 400, 40) }, mk("Boss", 1500, 32), AR.Rng(seedB), true) end
+for s = 1, 60 do seedB = s; local r = fightB(nil); local sp, ht = firstOf(r, "spell", 1), firstOf(r, "hit", 1); if sp and ht and sp.dmg >= 40 then break end end
+b1, b5 = fightB(nil), fightB(5)
+s1, s5 = firstOf(b1, "spell", 1).dmg, firstOf(b5, "spell", 1).dmg
+p1, p5 = firstOf(b1, "hit", 1).dmg, firstOf(b5, "hit", 1).dmg
+function guarder(lv) local f = mk("G", 4000, 40, { guard = true }, { { w = "always", d = "guard" } }); f.alv = lv and { guard = lv } or nil; return f end
+function onGuard(res) local on; for _, e in ipairs(res.events) do if e.k == "guard" and e.a == 1 then on = true elseif on and e.k == "hit" and e.t == 1 then return e.dmg end end end
+seedG = nil
+function fightG(lv) return AR.Battle({ guarder(lv) }, mk("Boss", 4000, 400), AR.Rng(seedG), true) end
+for s = 1, 60 do seedG = s; local d = onGuard(fightG(nil)); if d and d >= 100 then break end end
+gd1, gd5, gd99 = onGuard(fightG(nil)), onGuard(fightG(5)), onGuard(fightG(99))
+function poisoner(lv) local f = mk("V", 400, 40, { venom = true }, { { w = "always", d = "venom" } }); f.alv = lv and { venom = lv } or nil; return f end
+function firstTick(res) for _, e in ipairs(res.events) do if e.k == "tick" and e.t == 3 then return e.dmg end end end
+seedV = nil
+function fightV(lv) return AR.Battle({ poisoner(lv), mk("T", 400, 40) }, mk("Boss", 1500, 32), AR.Rng(seedV), true) end
+for s = 1, 60 do seedV = s; local d = firstTick(fightV(nil)); if d and d >= 10 then break end end
+tk1, tk5 = firstTick(fightV(nil)), firstTick(fightV(5))
+''')
+check('25g a level is a tenth more of what the ability does: a Mend of 100 heals 120 at its third level and 140 at its fifth; a Bolt lands four tenths harder at its fifth, and the plain blows between are what they were; the fight says who used what',
+      ae('h1') == 100 and ae('h3') == 120 and ae('h5') == 140 and abs(ae('s5') - ae('s1') * 1.4) <= 1 and ae('s1') >= 40 and ae('p1') == ae('p5') and ae('AR.AbilPower(1)') == 1 and ae('AR.AbilPower(nil)') == 1 and abs(ae('AR.AbilPower(5)') - 1.4) < 1e-9
+      and ae('m1.used[1].mend') is True and ae('m1.used[2]') is None and ae('b1.used[1].bolt') is True and ae('b1.used[1].strike') is None, (ae('h1'), ae('h3'), ae('h5'), ae('s1'), ae('s5'), ae('p1'), ae('p5')))
+check('25g2 ... a Guard takes a tenth more off a blow a level (four tenths, then 0.56 at its fifth), never over nine tenths; a Venom does a tenth more each turn',
+      ae('gd1') >= 100 and abs(ae('gd5') - ae('gd1') * 0.44 / 0.6) <= 2 and abs(ae('gd99') - ae('gd1') * 0.1 / 0.6) <= 2 and ae('tk1') >= 10 and abs(ae('tk5') - ae('tk1') * 1.4) <= 1, (ae('gd1'), ae('gd5'), ae('gd99'), ae('tk1'), ae('tk5')))
+ax('''
+g = { u = 1, d = "mend", lv = 1, xp = 0 }
+rises = {}
+for n = 1, 40 do if AR.AbilGain(g) then rises[#rises + 1] = n end end
+rises = table.concat(rises, ",")
+words = AR.AbilWord({ d = "mend", lv = 1 }) .. "|" .. AR.AbilWord({ d = "mend", lv = 3 }) .. "|" .. AR.AbilWord({ d = "bolt", lv = 99 }) .. "|" .. AR.AbilWord(nil)
+sc = AR.Add(a, { id = 10 }, true); sm = AR.AbilNew(a, "mend"); AR.AbilPut(a, sc, sm.u)
+boss = mk("Boss", 10, 1)
+function settle(won, used, left) local _, _, _, grew = AR.Settle(a, { sc }, boss, { won = won, fell = {}, left = left or {}, used = used }, 0.5); sc.st, sc.sr = nil, nil; return grew end
+settle(true, { { mend = true } }); x1 = sm.xp
+settle(true, { { bolt = true } }); settle(true, {}); settle(true, nil); x2 = sm.xp
+settle(false, { { mend = true } }); settle(true, { { mend = true } }, { true }); x3 = sm.xp
+settle(true, { { mend = true } }); gr = settle(true, { { mend = true } }); x4, l4 = sm.xp, sm.lv
+''')
+check('25h an ability levels by itself: by the fights WON in which its card used it, three for the second level, then six, ten and fifteen, to the fifth and no further; not by a fight lost, one it was not used in, or one its card left; "Mend", then "Mend +1"',
+      ae('rises') == '3,9,19,34' and ae('g.lv') == 5 and ae('g.xp') == 0 and ae('words') == 'Mend|Mend +2|Bolt +4|' and ae('x1') == 1 and ae('x2') == 1 and ae('x3') == 1 and ae('x4') == 0 and ae('l4') == 2 and ae('#gr') == 1 and ae('gr[1].item == sm') and ae('gr[1].i') == 1,
+      (ae('rises'), ae('words'), ae('x1'), ae('x2'), ae('x3'), ae('x4'), ae('l4')))
+ax('PRINTS = {}; nA, nD, rl = #a.abils, #a.deck, a.rolls; kc, ki = AR.KillRoll(10, fixed(0.5, 1 / 30 - 0.001, 0.999)); told = PRINTS[#PRINTS]; kc2, ki2 = AR.KillRoll(10, fixed(0.5, 1 / 30)); kc3, ki3 = AR.KillRoll(10, fixed(0.5, 0, 0)); kc4, ki4 = AR.KillRoll(10, fixed(0.5, 0, 0.126))')
+check('25i a kill throws for an ability apart from its throw for a card (one in thirty; one in ten of an elite, one in three of a rare, one in two of a world boss): any of the eight, whatever the creature; it is said in the chat, and no card comes with it',
+      ae('kc') is None and ae('ki.d') == 'bane' and ae('ki.lv') == 1 and ae('told') == 'An ability! Bane. (/men arena)' and ae('ki2') is None and ae('ki3.d') == 'mend' and ae('ki4.d') == 'guard' and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
+      and ae('AR.ABIL_DROP.kill') == 1 / 30 and ae('AR.ABIL_DROP.elite') == 1 / 10 and ae('AR.ABIL_DROP.rare') == 1 / 3 and ae('AR.ABIL_DROP.rareelite') == 1 / 3 and ae('AR.ABIL_DROP.worldboss') == 1 / 2 and ae('AR.DROP.kill') == 1 / 50, (ae('told'), ae('ki4.d')))
+# on the page
+ax('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; RW = AR.Rows; a = AR.Bank(); C[1].scripts.OnClick(C[1]); pg = win.page; SL = pg.aslots; c1 = S.cards[1]; f1 = AR.OfCard(c1, 1); nS = AR.AbilSlots(c1, f1)')
+ax('shownN = 0; for i = 1, #SL do if SL[i].shown then shownN = shownN + 1 end end; MENU = nil; heard(); SL[1].scripts.OnClick(SL[1]); m0 = MENU; line0 = win.line.text; h0 = heard()')
+check('25j the page has a disc for each ability slot of the card at the right of its abilities\' heading, an empty one a plus; with nothing in the bank a click says so and is heard',
+      ae('pg.shown') and ae('#SL') == 4 and ae('shownN') == ae('nS') and ae('nS') == 1 and ae('SL[1].parent == pg.abox') and ae('SL[1].point[1]') == 'TOPRIGHT' and ae('SL[1].point[4]') == -8 and ae('SL[1].plus.shown') and ae('SL[1].plus.text') == '+' and not ae('SL[1].icon.shown')
+      and ae('m0') is None and ae('line0') == 'No ability to slot.' and '879' in ae('h0'), (ae('shownN'), ae('nS'), ae('line0'), ae('h0')))
+ax('''
+dA, dB = nil, nil
+for _, d in ipairs(AR.ABILS) do if not AR.Has(f1, d) then if not dA then dA = d elseif not dB then dB = d end end end
+own = AR.Abilities(f1)[1]
+j1 = AR.AbilNew(a, dA); j2 = AR.AbilNew(a, dB); j2.lv = 3; jOwn = own and AR.AbilNew(a, own) or nil
+later(); heard(); SL[1].scripts.OnClick(SL[1]); owner1 = MENU.owner == SL[1]; labs = {}; for i, o in ipairs(MENU.opts) do labs[i] = o.label end; nOpts = #labs
+wantLabs = { AR.ABIL[dA].word, AR.ABIL[dB].word .. " +2" }; table.sort(wantLabs); table.sort(labs); labsOk = table.concat(labs, "|") == table.concat(wantLabs, "|")
+MENU.pick("put:" .. j2.u); hPut = heard(); acts = {}; for i, o in ipairs(RW[1].act.opts.options()) do acts[o.key] = true end
+GameTooltip.text = nil; SL[1].scripts.OnEnter(SL[1]); tip = GameTooltip.text
+''')
+check('25k a click on a slot opens a menu of what the bank holds that the card does not know, each by its name and level; one picked is slotted: its emblem on the disc, its level beside it, its name on the page\'s list and among what the card\'s rules can do',
+      ae('owner1') and ae('nOpts') == 2 and ae('labsOk') and ae('c1.ab[1] == j2') and ae('SL[1].icon.shown') and ae('SL[1].icon.file').endswith(ae('AR.MARK[dB][1]') + '.tga') and not ae('SL[1].plus.shown') and ae('SL[1].lvl.text') == '+2' and '841' in ae('hPut')
+      and (ae('AR.ABIL[dB].word') + ' +2') in ae('pg.abil.text') and ae('acts[dB]') is True and ae('acts[dA]') is None and ae('tip') == ae('AR.ABIL[dB].word') + ' +2', (ae('nOpts'), ae('table.concat(labs, "|")'), ae('SL[1].lvl.text'), ae('hPut'), ae('tip')))
+ax('''
+later(); heard(); SL[1].scripts.OnClick(SL[1]); labs2 = {}; for i, o in ipairs(MENU.opts) do labs2[i] = o.label end; last2 = labs2[#labs2]; n2 = #labs2
+MENU.pick("put:" .. j1.u); sw1 = c1.ab[1] == j1; back2 = false; for _, it in ipairs(a.abils) do if it == j2 then back2 = true end end; lvlSw = SL[1].lvl.text
+later(); heard(); SL[1].scripts.OnClick(SL[1]); MENU.pick("take"); hTake = heard(); emptied = #c1.ab == 0 and SL[1].plus.shown and not SL[1].icon.shown; inBank = #a.abils
+S.state = "fight"; MENU = nil; heard(); SL[1].scripts.OnClick(SL[1]); mF = MENU; hF = heard(); AR:AbilPick(c1, 1, "put:" .. j1.u); stillOut = #c1.ab == 0; S.state = "ready"
+a.meet = { ids = { 1 } }; lockPut = AR.AbilPut(a, c1, j1.u) == j1; a.meet = nil; AR.AbilTake(a, c1, 1)
+PRINTS = {}; nB = #a.abils; ns.commands.arena("ability"); cmdN = #a.abils - nB; cmdSaid = PRINTS[#PRINTS]
+''')
+check('25l a slot that holds one: another in its place, or "Take out", last; while a fight is shown a click does nothing and is heard, and nothing is put in behind the menu\'s back; a party locked in by Reveal can still be slotted ("locked on battle start (not reveal)"); the unlisted command gives an ability at once',
+      ae('last2') == 'Take out' and ae('n2') == 2 and ae('sw1') and ae('back2') is True and ae('lvlSw') == '' and '835' in ae('hTake') and ae('emptied') and ae('mF') is None and '879' in ae('hF') and ae('stillOut') and ae('lockPut') is True
+      and ae('cmdN') == 1 and ae('cmdSaid').startswith('An ability! '), (ae('last2'), ae('n2'), ae('hTake'), ae('hF'), ae('cmdSaid')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

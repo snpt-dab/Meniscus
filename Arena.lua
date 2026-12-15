@@ -1003,6 +1003,131 @@ function AR.SetSlot(card, f, i, w, d)
     if w and AR.WHEN[w] then card.r[i].w = w end
     if d and (d == "none" or (AR.ABIL[d] and AR.Has(f, d))) then card.r[i].d = d end
 end
+-- ABILITY SLOTS (0.1.1000). The player: "let's have "slotted" abilities that
+-- can be added to rules"; "i want to mix abilities a lot, from all classes
+-- and mobs, and end up with random drops so that i can really build unique
+-- cards. maybe have a limited number of ability slots that is locked on
+-- battle start (not reveal)"; "their own count, rule slots are their own. we
+-- may want to look at a mix based on different variables (tier, elite, boss,
+-- rare spawn, etc, whatever)"; "inventoried, not spent. interchangeable
+-- outside of combat and leveled up individually."
+-- An ability found is a thing of its own, { u, d, lv, xp }: in the bank's
+-- `abils` while no card holds it, in a card's `ab` while one does. A card
+-- with one slotted knows it as it knows its own (AR.Has), at the ability's
+-- level; any card takes any ability. Every number here is Claude's: slots by
+-- tier, one more for a card of an elite, a rare or a world boss; the levels,
+-- what one is worth and what it takes; how often a kill gives one.
+AR.ASLOTS = 4
+AR.ASLOT_TIER = { 1, 1, 2, 2, 3 }
+AR.ABIL_TOP, AR.ABIL_LV = 5, 0.1
+-- (fights won in which it was used, to rise from level i)
+AR.ABIL_NEED = { 3, 6, 10, 15 }
+AR.ABIL_DROP = { kill = 1 / 30, elite = 1 / 10, rare = 1 / 3, rareelite = 1 / 3, worldboss = 1 / 2 }
+function AR.Slottable(d)
+    for _, x in ipairs(AR.ABILS) do
+        if x == d then return true end
+    end
+    return false
+end
+function AR.AbilSlots(card, f)
+    local q = AR.TierOf(card)
+    return min(AR.ASLOTS, (AR.ASLOT_TIER[q] or 1) + ((type(f) == "table" and AR.FIND[f.rank or ""]) and 1 or 0))
+end
+function AR.AbilLv(item)
+    return max(1, min(AR.ABIL_TOP, (type(item) == "table" and plain(item.lv)) and floor(item.lv) or 1))
+end
+-- (its name: "Mend", and "Mend +2" at its third level)
+function AR.AbilWord(item)
+    local ab = type(item) == "table" and AR.ABIL[item.d]
+    if not ab then return "" end
+    local lv = AR.AbilLv(item)
+    return ab.word .. (lv > 1 and (" +" .. (lv - 1)) or "")
+end
+-- What an ability does at its level, against what it does at its first.
+function AR.AbilPower(lv)
+    return 1 + AR.ABIL_LV * ((plain(lv) and lv or 1) - 1)
+end
+function AR.AbilNew(a, d)
+    if not AR.Slottable(d) then return nil end
+    a.auid = a.auid + 1
+    local item = { u = a.auid, d = d, lv = 1, xp = 0 }
+    a.abils[#a.abils + 1] = item
+    return item
+end
+-- What a card holds in its slots, in their order.
+function AR.Slotted(card, f)
+    local out = {}
+    if type(card) ~= "table" or type(card.ab) ~= "table" then return out end
+    local n = AR.AbilSlots(card, f)
+    for _, item in ipairs(card.ab) do
+        if #out < n and type(item) == "table" and AR.Slottable(item.d) then out[#out + 1] = item end
+    end
+    return out
+end
+-- The ability `au` of the bank into a slot of `card`: a free one, or slot
+-- `at`, whose own goes back to the bank. Returns it (and the one that went
+-- back), or nil and why not: "gone", "has" (the card knows it already),
+-- "full".
+function AR.AbilPut(a, card, au, at)
+    if type(card) ~= "table" or AR.Find(a, card.u) ~= card then return nil end
+    local from
+    for i, item in ipairs(a.abils) do
+        if type(item) == "table" and item.u == au then from = i break end
+    end
+    local item = from and a.abils[from]
+    if not item or not AR.Slottable(item.d) then return nil, "gone" end
+    local f = AR.OfCard(card, 1)
+    if not f then return nil end
+    if type(card.ab) ~= "table" then card.ab = {} end
+    local old = at and card.ab[at] or nil
+    if AR.Has(f, item.d) and not (old and old.d == item.d) then return nil, "has" end
+    if not old and #card.ab >= AR.AbilSlots(card, f) then return nil, "full" end
+    table.remove(a.abils, from)
+    if old then
+        card.ab[at] = item
+        a.abils[#a.abils + 1] = old
+    else
+        card.ab[#card.ab + 1] = item
+    end
+    return item, old
+end
+-- Slot `i` of `card` emptied: what it held goes back to the bank.
+function AR.AbilTake(a, card, i)
+    if type(card) ~= "table" or AR.Find(a, card.u) ~= card or type(card.ab) ~= "table" or type(card.ab[i]) ~= "table" then return nil end
+    local item = table.remove(card.ab, i)
+    a.abils[#a.abils + 1] = item
+    return item
+end
+-- Used in a fight won: true when it rose a level.
+function AR.AbilGain(item)
+    local lv = AR.AbilLv(item)
+    item.lv = lv
+    if lv >= AR.ABIL_TOP then
+        item.xp = 0
+        return false
+    end
+    item.xp = (plain(item.xp) and item.xp or 0) + 1
+    if item.xp < AR.ABIL_NEED[lv] then return false end
+    item.lv, item.xp = lv + 1, 0
+    return true
+end
+-- What can go into a slot of `card`, as the lines of a menu: what the bank
+-- holds that the card does not know (by name, the highest level first), and
+-- for a slot that holds one (`held`), taking it out.
+function AR.AbilChoices(a, card, f, held)
+    local out, list = {}, {}
+    for _, item in ipairs(a.abils) do
+        if type(item) == "table" and AR.Slottable(item.d) and (not AR.Has(f, item.d) or (held and held.d == item.d)) then list[#list + 1] = item end
+    end
+    table.sort(list, function(x, y)
+        if x.d ~= y.d then return AR.ABIL[x.d].word < AR.ABIL[y.d].word end
+        if AR.AbilLv(x) ~= AR.AbilLv(y) then return AR.AbilLv(x) > AR.AbilLv(y) end
+        return x.u < y.u
+    end)
+    for _, item in ipairs(list) do out[#out + 1] = { key = "put:" .. item.u, label = AR.AbilWord(item) } end
+    if held then out[#out + 1] = { key = "take", label = "Take out" } end
+    return out
+end
 -- A card of the deck as a fighter: its creature (or player) at the card's
 -- own level, with the rules it fights by. nil for a card whose creature the
 -- book no longer knows.
@@ -1016,6 +1141,15 @@ function AR.OfCard(card, k)
     local lv = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1))
     AR.Build(f, (AR.Points(card)), tier.mul, lv)
     f.card, f.clv, f.u, f.q, f.pips = card, lv, card.u, q, AR.Pips(card)
+    -- (what is slotted on it: known to it as its own is, at its own level)
+    for _, item in ipairs(AR.Slotted(card, f)) do
+        local key = AR.ABIL[item.d].key
+        if not f.keys[key] then
+            f.keys[key] = true
+            f.alv, f.slot = f.alv or {}, f.slot or {}
+            f.alv[item.d], f.slot[item.d] = AR.AbilLv(item), item
+        end
+    end
     f.rules = AR.RulesOf(card, f)
     return f
 end
@@ -1146,6 +1280,12 @@ function AR.Battle(party, boss, rng, tell)
         if t then return true, t end
         return false
     end
+    -- (what a's ability `d` is worth for its level: a slotted one's)
+    local used = {}
+    local function power(a, d)
+        local lv = all[a].alv and all[a].alv[d]
+        return lv and AR.AbilPower(lv) or 1
+    end
     -- (`t`: the enemy the action would land on)
     local function usable(a, d, t)
         if d == "strike" or d == "withdraw" then return true end
@@ -1234,7 +1374,7 @@ function AR.Battle(party, boss, rng, tell)
                         t = targets[1 + floor(rng() * #targets)]
                     end
                     local him = st[t]
-                    if blow(a, t, spell, (him.guard > 0 and (1 - AR.GUARD) or 1) * far(a)) then
+                    if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a)) then
                         if A.keys.stun and not him.stunned and rng() < AR.STUN / me.blows then
                             him.stunned = true
                             say({ k = "stun", a = a, t = t })
@@ -1279,7 +1419,11 @@ function AR.Battle(party, boss, rng, tell)
                         end
                     end
                     local ab = AR.ABIL[act]
-                    if ab and ab.cd then me.cd[act] = ab.cd end
+                    if ab and ab.cd then
+                        me.cd[act] = ab.cd
+                        used[a] = used[a] or {}
+                        used[a][act] = true
+                    end
                     -- (the first thing said in this turn will carry what
                     -- is cooling now: the marks on the card, AR.Step)
                     local told = ev and #ev
@@ -1295,22 +1439,24 @@ function AR.Battle(party, boss, rng, tell)
                                 if not out(i) and (not t or share(i) < share(t)) then t = i end
                             end
                         end
-                        local heal = min(st[t].max - st[t].hp, max(1, A.heal or floor(st[t].max * AR.MEND)))
+                        local heal = min(st[t].max - st[t].hp, max(1, floor((A.heal or floor(st[t].max * AR.MEND)) * power(a, "mend") + 0.5)))
                         st[t].hp = st[t].hp + heal
                         say({ k = "mend", a = a, t = t, heal = heal, hp = st[t].hp })
                     elseif act == "guard" then
                         me.guard = 2 * AR.BLOWS
+                        me.cut = min(0.9, AR.GUARD * power(a, "guard"))
                         say({ k = "guard", a = a })
                     else
                         local t = tgt or (act == "bolt" and aim(true) or near)
                         local him = st[t]
-                        if blow(a, t, act == "bolt", far(a)) then
+                        local pw = power(a, act)
+                        if blow(a, t, act == "bolt", far(a) * pw) then
                             if act == "stun" then
                                 him.stunned, him.wary = him.blows, AR.WARY
                                 say({ k = "stun", a = a, t = t })
                             elseif act == "venom" or act == "bane" then
                                 him.tick = act == "venom" and 3 or 2
-                                him.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2) * edge(a, t) * far(a)))
+                                him.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2) * edge(a, t) * far(a) * pw))
                                 say({ k = act, a = a, t = t })
                             elseif act == "plague" then
                                 him.weak = 3
@@ -1334,7 +1480,7 @@ function AR.Battle(party, boss, rng, tell)
     end
     local how = alive <= 0 and "win" or (standing <= 0 and "loss" or "time")
     if how == "time" then say({ k = "time" }) end
-    return { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left }
+    return { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left, used = used }
 end
 -- What to expect: the share of AR.SIMS unseen fights the party wins, and
 -- for each card the share in which it falls.
@@ -1401,10 +1547,10 @@ function AR.Bank()
     if type(db) ~= "table" then return nil end
     if type(db.arena) ~= "table" then db.arena = {} end
     local a = db.arena
-    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned", "lands" }) do
+    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned", "lands", "abils" }) do
         if type(a[key]) ~= "table" then a[key] = {} end
     end
-    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats" }) do
+    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats", "auid" }) do
         if not plain(a[key]) then a[key] = 0 end
     end
     -- (the player: "i'm also reverting the idea of permanent death of
@@ -1722,7 +1868,7 @@ end
 -- { [i] = true } for each card now spent.
 function AR.Settle(a, cards, boss, result, p)
     a.fights = a.fights + 1
-    local xp, rose, spent = result.won and AR.XpFor(p) or 0, {}, {}
+    local xp, rose, spent, grew = result.won and AR.XpFor(p) or 0, {}, {}, {}
     for i, card in ipairs(cards) do
         if result.fell[i] then
             if result.won then
@@ -1737,6 +1883,13 @@ function AR.Settle(a, cards, boss, result, p)
         if result.won and not result.left[i] then
             rose[i] = AR.Gain(card, xp)
             card.w = (plain(card.w) and card.w or 0) + 1
+            -- (what it has slotted and used in this fight is nearer its next level)
+            local used = type(result.used) == "table" and result.used[i]
+            if used then
+                for _, item in ipairs(AR.Slotted(card, AR.OfCard(card, 1))) do
+                    if used[item.d] and AR.AbilGain(item) then grew[#grew + 1] = { i = i, item = item } end
+                end
+            end
         end
         if AR.Pips(card) <= 0 then spent[i] = true end
     end
@@ -1767,7 +1920,7 @@ function AR.Settle(a, cards, boss, result, p)
     end
     a.party = keep
     AR.Tidy(a)
-    return xp, rose, spent
+    return xp, rose, spent, grew
 end
 
 -- DUPLICATES. Two cards are of one kind when they are the same creature, or
@@ -1788,6 +1941,13 @@ function AR.Copies(a, card)
     return out
 end
 local function takeOut(a, card)
+    -- (what it had slotted is not lost with it: "inventoried, not spent")
+    if type(card.ab) == "table" then
+        for _, item in ipairs(card.ab) do
+            if type(item) == "table" then a.abils[#a.abils + 1] = item end
+        end
+        card.ab = nil
+    end
     for i = #a.deck, 1, -1 do
         if a.deck[i] == card then table.remove(a.deck, i) end
     end
@@ -1972,13 +2132,21 @@ function AR.FindTier(a, roll, least)
     a.luck = a.luck - 1
     return max(q, AR.TierRoll(roll, least)), true
 end
-function AR.KillRoll(id, roll)
-    local a = AR.Bank()
-    if not a or not plain(id) or id <= 0 then return nil end
-    roll = roll or dice
-    local f = AR.Fighter(id, 1)
-    if not f then return nil end
-    a.rolls = a.rolls + 1
+function AR.TellAbil(item)
+    if not item then return end
+    ns:Print("An ability! " .. AR.AbilWord(item) .. ". (/men arena)")
+    AR.Sound("find")
+end
+-- A kill's other throw, apart from the card's: an ability, any of them from
+-- any creature ("from all classes and mobs ... random drops"). Its own throw,
+-- so that a card is found as often as before.
+function AR.AbilRoll(a, f, roll)
+    if roll() >= (AR.ABIL_DROP[f.rank or ""] or AR.ABIL_DROP.kill) then return nil end
+    local item = AR.AbilNew(a, AR.ABILS[min(#AR.ABILS, floor(roll() * #AR.ABILS) + 1)])
+    AR.TellAbil(item)
+    return item
+end
+local function killCard(a, id, f, roll)
     local how = AR.FIND[f.rank or ""]
     if roll() >= (how and how.chance or AR.DROP.kill) then return nil end
     local pal = AR.GroupCard(roll)
@@ -1986,6 +2154,16 @@ function AR.KillRoll(id, roll)
     local card = AR.Add(a, pal and { pc = pal, q = q } or { id = id, q = q })
     AR.Tell(card, lucky)
     return card
+end
+function AR.KillRoll(id, roll)
+    local a = AR.Bank()
+    if not a or not plain(id) or id <= 0 then return nil end
+    roll = roll or dice
+    local f = AR.Fighter(id, 1)
+    if not f then return nil end
+    a.rolls = a.rolls + 1
+    local card = killCard(a, id, f, roll)
+    return card, AR.AbilRoll(a, f, roll)
 end
 function AR.TalkRoll(id, roll)
     local a = AR.Bank()
@@ -4462,7 +4640,7 @@ function AR.PageOf(card, k)
         local n = AR.Worth(card)
         note("Spent on a card of your party it gives " .. n .. (n == 1 and " point of " or " points of ") .. table.concat(gives, " or ") .. ".", T.textDim)
     end
-    for _, d in ipairs(AR.Abilities(f)) do o.abil[#o.abil + 1] = { AR.ABIL[d].word, AR.ABIL[d].long } end
+    for _, d in ipairs(AR.Abilities(f)) do o.abil[#o.abil + 1] = { (f.slot and f.slot[d]) and AR.AbilWord(f.slot[d]) or AR.ABIL[d].word, AR.ABIL[d].long } end
     return o
 end
 -- The page drawn for the card pinned, or put away: with none pinned, or
@@ -4568,6 +4746,26 @@ function AR.PageFill()
     local ab = {}
     for i, x in ipairs(o.abil) do ab[i] = hex(GOLD) .. x[1] .. "|r  " .. x[2] end
     p.abil:SetText(#ab > 0 and table.concat(ab, "\n\n") or "No abilities. It just strikes.")
+    -- (its ability slots: a disc for each at the heading's right; what one
+    -- holds as the emblem the card's marks use, its level beside it)
+    local held, slotsA = AR.Slotted(card, o.f), AR.AbilSlots(card, o.f)
+    for i, b in ipairs(p.aslots) do
+        local item = held[i]
+        b.item = item
+        b:SetShown(i <= slotsA)
+        if i <= slotsA then
+            b:ClearAllPoints()
+            b:SetPoint("TOPRIGHT", p.abox, "TOPRIGHT", -8 - (slotsA - i) * 24, -4)
+            local mk = item and AR.MARK[item.d]
+            b.icon:SetShown(mk and true or false)
+            if mk then
+                b.icon:SetTexture(MEDIA .. mk[1] .. ".tga")
+                b.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], 1)
+            end
+            b.plus:SetShown(not item)
+            b.lvl:SetText((item and AR.AbilLv(item) > 1) and ("+" .. (AR.AbilLv(item) - 1)) or "")
+        end
+    end
     local notes = {}
     for i, n in ipairs(o.notes) do notes[i] = hex(n[2]) .. n[1] .. "|r" end
     p.notes:SetText(table.concat(notes, "\n"))
@@ -4594,6 +4792,40 @@ end
 -- card of the party, or the one whose rules are shown alone; luck, for a
 -- card there is another of. (Until 0.1.970 a row's right click opened
 -- it; that click puts a card in the party now.)
+-- A slot of the open page's card clicked: what can go into it. As a rule
+-- is, a slot is set between fights, a party locked in or not: it is the
+-- FIGHT that locks them ("locked on battle start (not reveal)").
+function AR:AbilMenu(i, owner)
+    local a = AR.Bank()
+    local card, f = picked()
+    if not a or not card or not mayRule() then return end
+    local opts = AR.AbilChoices(a, card, f, AR.Slotted(card, f)[i])
+    if #opts == 0 or type(ns.OpenMenu) ~= "function" then
+        win.line:SetText("No ability to slot.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        AR.Sound("no")
+        return
+    end
+    ns.OpenMenu(owner, opts, nil, function(key) AR:AbilPick(card, i, key) end, 140, false, false)
+end
+function AR:AbilPick(card, i, key)
+    local a = AR.Bank()
+    if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
+    local held = AR.Slotted(card, AR.OfCard(card, 1))[i]
+    local got
+    if key == "take" then
+        got = held and AR.AbilTake(a, card, i)
+    else
+        local u = tonumber((tostring(key):match("^put:(%d+)$")))
+        got = u and AR.AbilPut(a, card, u, held and i or nil)
+    end
+    if not got then
+        AR.Sound("no")
+        return
+    end
+    self:Refresh()
+    AR.Sound(key == "take" and "unseat" or "pick")
+end
 function AR:SpendMenu(card, owner)
     local a = AR.Bank()
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
@@ -4711,7 +4943,7 @@ function AR:Fight()
     local _, seed = AR.Signature(S.party, S.boss)
     S.cast = AR.Forecast(S.party, S.boss, seed)
     S.result = AR.Battle(S.party, S.boss, AR.Rng(AR.Seed()), true)
-    S.xp, S.rose, S.spent = AR.Settle(a, S.cards, S.boss, S.result, S.cast and S.cast.win or 0.5)
+    S.xp, S.rose, S.spent, S.grew = AR.Settle(a, S.cards, S.boss, S.result, S.cast and S.cast.win or 0.5)
     a.meet = nil
     S.state, S.at, S.clock = "fight", 1, 0
     S.step = AR.StepTime(#S.result.events)
@@ -5297,6 +5529,30 @@ local function build()
         p.abil:SetWordWrap(true)
         if p.abil.SetSpacing then p.abil:SetSpacing(2) end
         p.abox = ab
+        p.aslots = {}
+        for i = 1, AR.ASLOTS do
+            local b = CreateFrame("Button", nil, ab)
+            b:SetSize(20, 20)
+            b:SetPoint("TOPRIGHT", ab, "TOPRIGHT", -8 - (AR.ASLOTS - i) * 24, -4)
+            b.disc = b:CreateTexture(nil, "ARTWORK")
+            b.disc:SetTexture(MEDIA .. "circle.tga")
+            b.disc:SetVertexColor(0.15, 0.15, 0.17, 1)
+            b.disc:SetAllPoints(b)
+            b.icon = b:CreateTexture(nil, "OVERLAY")
+            b.icon:SetSize(13, 13)
+            b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+            b.plus = text(b, 11, true, T.textDim)
+            b.plus:SetPoint("CENTER", b, "CENTER", 0, 0)
+            b.plus:SetText("+")
+            b.lvl = text(b, 8, true, GOLD)
+            b.lvl:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 4, -3)
+            b:SetScript("OnClick", function() AR:AbilMenu(i, b) end)
+            b:SetScript("OnEnter", function()
+                if b.item then AR.ShowTip(b, { { AR.AbilWord(b.item), 1, 1, 1 } }) end
+            end)
+            b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            p.aslots[i] = b
+        end
         -- (the rest, to the page's foot: whose signature, how its suit
         -- stands against the boss, spent, rest, what it gives when spent)
         y = y + ABIL_H + 10
@@ -5455,6 +5711,15 @@ local function command(rest)
         for k, v in pairs(a.deck[#a.deck]) do sample[k] = v end
         sample.q = max(1, min(#AR.TIERS, plain(q) and floor(q) or AR.TierOf(sample)))
         if not AR.Fanfare(sample, false, true) then ns:Print("The show could not be made.") end
+        return
+    end
+    -- (unlisted, while ability slots are tried out: an ability at once, as
+    -- a kill gives one)
+    if rest == "ability" then
+        local a = AR.Bank()
+        if not a then return ns:Print("The arena is switched off.") end
+        AR.TellAbil(AR.AbilNew(a, AR.ABILS[math.random(#AR.ABILS)]))
+        if win and win:IsShown() then AR:Refresh() end
         return
     end
     -- (unlisted: what the game's own achievements say, for the cards to be
