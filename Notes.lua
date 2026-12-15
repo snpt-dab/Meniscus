@@ -20,6 +20,13 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1006] = {
+        "Arena: an ability's small card has a header with its name, and marks for its cooldown, who it is for and its stat.",
+        "Arena: ability tooltips are short lines now, and no longer say \"boss\" where any enemy is meant.",
+        "Arena: an ability a card came with is locked to it.",
+        "Arena: a menu over the ability tray filters it by school.",
+        "Arena: the front and back rows are lanes, always drawn.",
+    },
     [1003] = {
         "Arena: a hundred abilities now, in ten schools: bleeds and burns, marks, wards, shields, drains, blows at every enemy, and more.",
         "Arena: a creature tends to drop abilities of its own kind (a beast's are of fang and venom, a caster's of storm and frost).",
@@ -1041,7 +1048,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

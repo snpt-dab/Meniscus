@@ -51,6 +51,9 @@ shelf ...") and is not repeated here. Newest decisions first.
 - A HUNDRED ABILITIES (0.1.1003): the eight of before and ninety-two new ones that are
   DATA, in ten schools, with fourteen statuses; a creature leans to its schools when it
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
+- THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
+  The player on 0.1.1003, see "The ability card's header and marks". OPEN, asked back: what
+  spending a card does with the ability it came with. UNSEEN IN GAME.
 - ABILITY SLOTS (0.1.1000; the player: "Yes, build it"). An ability found is a thing of
   its own, kept in the bank or in a slot of a card: any card takes any of the eight. Slots
   by tier 1/1/2/2/3, one more for an elite's, a rare's or a world boss's card. Set on the
@@ -136,6 +139,76 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The ability card's header and marks; short tooltips; the filter; the lanes (0.1.1006; tag `stage/before-ability-header`)
+
+The player on 0.1.1003: "ability cards: let's add some icons to it. rounds for cooldown,
+stat that affects it, etc. simplify text on all tooltips, don't add flavor text, keep it
+simple. ensure tooltips don't say "Boss" if it means any target. make any innate "came with
+the card" ability locked an immovable. let's whiteboard what "spending" the card does with
+this ability. clarify 60% drop rate please. if that means 3 out of every 5 fights drops an
+ability, then that's too much. maybe 25% and i'll see how that feels." / "card seat area -
+swimlanes for card seats for front and back, always visible." / "filter for abilities sounds
+good." / "redesign the ability cards so that they have their own header with the name
+inside, please".
+
+**As built**
+
+- THE CARD (`makeAbilCard`, `fillAbilCard`; still 60 by 66, so the tray and the page keep
+  their rows). A HEADER of its own (`b.head`, 16 high: round above, straight below, the
+  grain of the addon's header bands) in its school's colour, the name inside it. Under it
+  the emblem; the level ("+2") in the corner under the header. At its FOOT three marks: a
+  spiral and the turns between two uses (`b.turn`, `b.cd`); who it is for where that is
+  not one enemy (`b.to`, `AR.TO_MARK`: a skull every enemy, a figure an ally, the party's
+  emblem, an arrow itself); the stat that feeds it in that stat's colour (`b.stat`,
+  `AR.AbilStat`: Strength a blow and what a blow leaves, Intellect a spell, Spirit a
+  healing, a shield, a healing by the turn; none for a ward, a mark, a guard).
+- LOCKED: a card's own ability has a lock (`b.lock`), a plain edge and a dim name, takes
+  no drag and no click (as before), and its tooltip ends "Innate".
+- THE TOOLTIP (`AR.AbilTip`): the name and level; one line of facts (`AR.AbilHead`: school,
+  who, stat, "every N turns"); then a LINE for each thing it does (`ab.lines`), a few
+  words each, no sentence ("Blow 110%", "Can't miss", "Bleed 25% a round, 3 rounds",
+  "Mark: takes 20% more, 4 rounds", "Heal 150%", "Costs 15% health"). The old eight are
+  written the same way. Gone from the words: "if it lands", "the one its rule finds, else
+  whoever is worst off", "one just stunned shrugs it off for a while", "can't miss" on a
+  spell (the guide says it once). `ab.long` is the lines as one string.
+- NO "BOSS" WHERE ANY ENEMY IS MEANT: the old eight's words, a row's tooltip
+  (`AR.RowWords`), the empty board's line, the guide's sentence on the rows. "Boss" stays
+  where a boss is meant (its own tooltip, "the boss strikes twice", "Time! The boss still
+  stands.").
+- THE FILTER (`win.tray.filter`, `AR.FilterOpts`, `AR:AbilFilter`, `S.afilter`,
+  `AR.AbilList(a, school)`, `AR.AbilCounts`, `AR.SchoolOf`): a dropdown at the right of the
+  tray's heading (a choice among ways is a dropdown: the addon's rule): "All schools",
+  then each school in its colour with how many of it the bank holds. A school chosen
+  shows alone and the count reads "3 / 12". Not kept over a reload. (First built as ten
+  coloured dots, in the same hour; never shipped.)
+- THE LANES (`AR.MakeLanes`, `win.lanes`): a framed lane for each row, under its heading,
+  always drawn. READ AS the lanes being what is always seen: the cards still stand as the
+  player asked on 0.1.976 (a row as long as its cards, at its column's middle), and no
+  place is drawn for each of the three. If a drawn place for each seat was meant, the
+  cards would have to stand from the top instead: to ask.
+- THE DROP RATE, answered and NOT changed: the 0.6 is not how often an ability drops. It
+  is, of the abilities that do drop, the share that are of the creature's own schools
+  (`AR.ABIL_LEAN`). How often: `AR.ABIL_DROP`, 1 kill in 30, an elite 1 in 10, a rare 1
+  in 3, a world boss 1 in 2; nothing drops from an Arena fight.
+
+**Claude's picks:** every word of the new lines; the
+four emblems for who it is for and the spiral for the turns; that the card keeps its size;
+the lanes' reading.
+
+**OPEN: what spending a card does with the ability it came with.** Today it is lost with
+the card (what was SLOTTED on it goes back to the tray). Put to the player: (1) it comes
+loose into the tray, beside the points; (2) the menu offers it INSTEAD of the points
+(Claude's pick: points or the ability, a choice); (3) it feeds the same ability on the card
+kept (xp toward its level); (4) stays lost. Nothing built.
+
+**The tests.** 27a to 27e (header, marks, filter, lanes), 25k and 25q (tooltip, lock), 26b
+(the lines of twenty-nine abilities to the letter, the line of facts), 20u (no "boss").
+633 checks. 55 bugs put back one at a time, each caught (54 at first: "a filter keeps the
+tray scrolled" got a check; two by a crash of the test).
+
+**Unseen in game:** all of it. To look at first: whether nine-letter names fit the header,
+whether the marks at the foot can be told apart at that size.
 
 ## Abilities as small cards; the tray; drag and drop (0.1.1001; tag `stage/before-ability-cards`)
 

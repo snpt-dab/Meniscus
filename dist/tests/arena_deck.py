@@ -684,7 +684,7 @@ ex('labels = {}; for i, w in ipairs(AR.WHENS) do labels[i] = AR.WHEN[w][1] end; 
 ex('kept = AR.RulesOf({ u = 9, q = 2, r = { { w = "foehard", d = "bolt" }, { w = "nonsense", d = "bolt" }, { w = "foeback", d = "mend" } } }, pf); cq = { u = 98, id = 10, q = 2 }; AR.SetSlot(cq, pf, 1, "foeclean", "bolt"); cqW, cqD = AR.Slot(cq, pf, 1)')
 check('9e2 the choices as the list shows them: who the rule looks at, then in what state: itself, an ally, anyone of the party, an enemy; five further ways to find an enemy; each can be set on a card and is fought by, and a when that is none is not',
       ev('labels') == 'Always | Self: under half | Self: near death | Ally: under half | Ally: near death | Party: under half | Party: near death | Enemy: under half | Enemy: over half | Enemy: least health | Enemy: most health | Enemy: hits hardest | Enemy: not afflicted | Enemy: back row'
-      and ev('nWhen') == 14 and ev('dump(kept)') == '{1={d=bolt,w=foehard},2={d=mend,w=foeback}}' and ev('cqW') == 'foeclean' and ev('cqD') == 'bolt' and ev('AR.RuleLines({ rules = kept })[1]').endswith('  hardest hitter') and 'the one its rule finds' in ev('AR.ABIL.mend.long'),
+      and ev('nWhen') == 14 and ev('dump(kept)') == '{1={d=bolt,w=foehard},2={d=mend,w=foeback}}' and ev('cqW') == 'foeclean' and ev('cqD') == 'bolt' and ev('AR.RuleLines({ rules = kept })[1]').endswith('  hardest hitter') and 'Ally' in ev('AR.AbilHead("mend")'),
       (ev('labels'), ev('nWhen'), ev('dump(kept)'), ev('cqW'), ev('AR.RuleLines({ rules = kept })[1]')))
 
 # 10. The window. (A journey written for a party of three, kept as it was: three first cards, and a
@@ -1616,7 +1616,7 @@ check('16de let go over a row of an empty board, the card is in the party, in th
 vx('function carry(from, row, n, of) from.scripts.OnDragStart(from); over(row, n, of); GH.scripts.OnUpdate(GH); from.scripts.OnDragStop(from); over(nil) end; function hold(from, row, n, of) from.scripts.OnDragStart(from); over(row, n, of); GH.scripts.OnUpdate(GH) end; function drop(from) from.scripts.OnDragStop(from); over(nil) end')
 vx('hold(tileOf(q2), nil); oB0 = outl(); drop(tileOf(q2)); carry(tileOf(q2), "back", 1, 1); pB, rB = pty(), rws(); xB = at(C[2], "back", 1, 1) and at(C[1], "front", 1, 1); tipB = AR.RowWords(S.party[2]); tipF = AR.RowWords(S.party[1])')
 check('16df a second card let go over the empty row stands at THAT row\'s middle, level with the first (carried, only the empty row had an outline); its tooltip says what each row means',
-      ve('oB0') == '- / Back row 0.08' and ve('pB == us(q1, q2)') and ve('rB') == 'fb' and ve('xB') and 'Back row' in ve('tipB') and 'three tenths softer' in ve('tipB') and ve('tipF') == 'Front row: the boss\'s blows land here.', (ve('oB0'), ve('pB'), ve('rB')))
+      ve('oB0') == '- / Back row 0.08' and ve('pB == us(q1, q2)') and ve('rB') == 'fb' and ve('xB') and 'Back row' in ve('tipB') and 'three tenths softer' in ve('tipB') and ve('tipF') == 'Front row: the enemy\'s blows land here.', (ve('oB0'), ve('pB'), ve('rB')))
 vx('hold(tileOf(q3), "front", 2, 2); oC = outl(); c1C = at(C[1], "front", 1, 2); sC = at(SF, "front", 2, 2); c2C = at(C[2], "back", 1, 1); pC0 = pty(); over("front", 1, 2); GH.scripts.OnUpdate(GH); c1D = at(C[1], "front", 2, 2); sD = at(SF, "front", 1, 2); over(nil); GH.scripts.OnUpdate(GH); c1E = at(C[1], "front", 1, 1); oE = outl(); over("front", 1, 2); GH.scripts.OnUpdate(GH); drop(tileOf(q3)); pC, rC = pty(), rws(); xC = at(C[1], "front", 1, 2) and at(C[2], "front", 2, 2) and at(C[3], "back", 1, 1); oC2 = outl()')
 check('16df1 a card carried over a row that has one: the row shows TWO places about its middle, the card there making room and the outline at the turn the mouse is nearest to (above it or below); off the row again everything is as it was; let go, the row is two cards about the middle and the other row is untouched',
       ve('oC') == 'Drop it here 0.3 / -' and ve('c1C') and ve('sC') and ve('c2C') and ve('pC0 == us(q1, q2)') and ve('c1D') and ve('sD') and ve('c1E') and ve('oE') == '- / -' and ve('pC == us(q3, q1, q2)') and ve('rC') == 'ffb' and ve('xC') and ve('oC2') == '- / -', (ve('oC'), ve('oE'), ve('pC'), ve('rC')))
@@ -1979,8 +1979,8 @@ check('18S a card of the party has its grip in the accent, its row ringed and li
 arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
-      and 'Spend this card, at the foot of a card\'s page' in arena_card and 'up to five. The party stands in two rows' in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are what it can do: one goes dark when used and fills again turn by turn." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or a blow lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Point at one for what it does. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. It grows with the fights won using it." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain blows land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
+      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are what it can do: one goes dark when used and fills again turn by turn." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or a blow lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, who it is for, and the stat that feeds it. Point at one for what it does. A spell can't miss and reaches either row. The menu over the tray shows one school alone. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. It grows with the fights won using it." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -2167,7 +2167,7 @@ check('20r a card that fell in a fight the party won: it earned with the rest an
       (we('C[2].under.text'), we('AR.Pips(fell)'), we('pips0[2]'), we('win.line.text')))
 wx('win.go.onClick(); for i = #a.party, 1, -1 do AR.Unseat(a, a.party[i]) end; S.pin = nil; AR:Refresh()')
 check('20s with nobody in the party the board says what to do, and what the rows are for',
-      we('S.state') == 'ready' and we('#a.party') == 0 and we('PS.note.text') == '0 of 5' and we('saidAnywhere("Drag up to five cards from your deck onto the board: the front row takes the boss\'s blows, the back row is out of their reach.")') and not we('win.go.enabled'))
+      we('S.state') == 'ready' and we('#a.party') == 0 and we('PS.note.text') == '0 of 5' and we('saidAnywhere("Drag up to five cards from your deck onto the board: the front row takes the enemy\'s blows, the back row is out of their reach.")') and not we('win.go.enabled'))
 wx('pinC = a.deck[1]; AR:Pin(pinC); pg = AR.Page; said = saidAnywhere(AR.Reach(AR.OfCard(pinC, AR.scale or 1)) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its blows land three tenths softer."); AR:Pin(pinC)')
 check('20t a card\'s page says whether it has reach', we('said'))
 
@@ -2483,10 +2483,11 @@ px('PEEKING = false; win.go.onClick(); shownC = {}; for i = 6, 10 do shownC[#sho
 check('21u Continue: the enemy\'s side is put away again, nobody stands there and a card face down does; one alone met next: the boss\'s card is up and the pack\'s are put away, with nothing written under it',
       pe('table.concat(shownC)') == '00000' and pe('bossC') is None and pe('veilC') is True and pe('a7') == 1 and pe('C[6].shown') and pe('C[6].f.boss') and pe('table.concat(shownB)') == '0000' and pe('BS.label.text') == 'ZONE' and pe('C[6].under.text') == '', (pe('table.concat(shownC)'), pe('veilC')))
 
-wx('function has(s, w) return s:find(w, 1, true) ~= nil end; kw = {}; for _, k in ipairs(AR.KEYS) do kw[k[1]] = k[4] end')
-check('20u the words say the new rules: Guard is from the front row and for four blows, a Stun costs the boss two blows, what a card lays on the boss lasts by the round, Agility is also how early a card acts; a boss\'s tricks are said by the round, and its spell reaches the back row',
-      we('has(AR.ABIL.guard.long, "From the front row: the boss\'s next four blows must land on this card")') and we('has(AR.ABIL.stun.long, "costs the boss its next two blows")') and we('AR.ABIL.stun.short') == 'the boss loses two blows'
-      and we('has(AR.ABIL.venom.long, "three rounds running")') and we('has(AR.ABIL.plague.long, "for three rounds")') and we('has(AR.ABIL.hex.long, "for three rounds")') and we('has(AR.ABIL.bane.long, "two more rounds")')
+wx('function has(s, w) return s:find(w, 1, true) ~= nil end; kw = {}; for _, k in ipairs(AR.KEYS) do kw[k[1]] = k[4] end; noBoss = ""; for d, ab in pairs(AR.ABIL) do if (ab.short .. ab.long):lower():find("boss") then noBoss = noBoss .. d end end')
+check('20u the words say the new rules, and none of the old eight says "boss": Guard is from the front row and for four blows at two fifths less, a Stun costs a round, what a card lays on the enemy lasts by the round, Agility is also how early a card acts; a boss\'s tricks are said by the round, and its spell reaches the back row',
+      we('table.concat(AR.ABIL.guard.lines, "|")') == "Takes the enemy's next 4 blows, 40% softer|Front row only" and we('2 * AR.BLOWS') == 4 and we('AR.GUARD') == 0.4 and we('table.concat(AR.ABIL.stun.lines, "|")') == 'Blow|Stun: 1 round' and we('AR.ABIL.stun.short') == 'stuns'
+      and we('AR.ABIL.venom.lines[2]') == 'Poison 25% a round, 3 rounds' and we('AR.ABIL.plague.lines[2]') == 'Weak: hits 30% softer, 3 rounds' and we('AR.ABIL.hex.lines[2]') == 'Blind: misses more, 3 rounds' and we('AR.ABIL.bane.lines[2]') == 'Poison 20% a round, 2 rounds'
+      and we('noBoss') == ''
       and we('AR.STAT.agi.does') == 'How early in a round it acts, and how often a blow aimed at it misses.' and we('has(kw.stun, "About one round in five a blow of its")') and we('has(kw.venom, "About one round in three a blow of its")')
       and we('has(kw.sorcery, "One blow in four it casts")') and we('has(kw.sorcery, "and that reaches your back row")'))
 
@@ -3147,11 +3148,11 @@ AR:Refresh(); L = AR.AbilList(a); firstIs = TC[1].item == L[1]; tenth = TC[10].i
 sorted = true; for n = 2, #L do local x, y = L[n - 1], L[n]; if AR.ABIL[x.d].word > AR.ABIL[y.d].word or (x.d == y.d and AR.AbilLv(x) < AR.AbilLv(y)) then sorted = false end end
 t2 = tcOf(j2); t2ok = t2 and t2.name.text == AR.ABIL[dB].word and t2.lvl.text == "+2" and t2.icon.shown and t2.icon.file == "Interface/AddOns/Meniscus/Media/" .. AR.MARK[dB][1] .. ".tga" and t2.disc.shown and not t2.plus.shown
 t1 = tcOf(j1); t1lvl = t1 and t1.lvl.text
-GameTooltip.text, GameTooltip.lines = nil, nil; t2.scripts.OnEnter(t2); tipT, tipL = GameTooltip.text, GameTooltip.lines and GameTooltip.lines[1]
+GameTooltip.text, GameTooltip.lines = nil, nil; t2.scripts.OnEnter(t2); tipT, tipL = GameTooltip.text, table.concat(GameTooltip.lines or {}, " | ")
 TR.scripts.OnMouseWheel(TR, -1); top1 = S.atop; sixth = TC[1].item == L[6]; shown1 = shownOf(TC); TR.scripts.OnMouseWheel(TR, -1); top2 = S.atop; TR.scripts.OnMouseWheel(TR, 1); top3 = S.atop; TR.scripts.OnMouseWheel(TR, 1); top4 = S.atop
 ''')
-check('25k an ability is a small card: its emblem on a disc, its name, "+2" in the corner at its third level, what it does as its tooltip; the tray shows the bank\'s by name, the best of a name first, ten at a time, and the wheel moves it a row, stopping at the ends',
-      ae('m0') is None and ae('line0') == 'No ability to slot.' and '879' in ae('h0') and ae('#L') == 13 and ae('firstIs') and ae('tenth') and '13' in ae('lab13') and ae('sorted') and ae('t2ok') is True and ae('t1lvl') == '' and ae('tipT') == ae('AR.ABIL[dB].word') + ' +2' and ae('tipL') == ae('AR.ABIL[dB].long')
+check('25k an ability is a small card: its emblem on a disc, its name, "+2" in the corner at its third level, its tooltip its name and level, then its school, who it is for, its stat and how often, then a line for each thing it does; the tray shows the bank\'s by name, the best of a name first, ten at a time, and the wheel moves it a row, stopping at the ends',
+      ae('m0') is None and ae('line0') == 'No ability to slot.' and '879' in ae('h0') and ae('#L') == 13 and ae('firstIs') and ae('tenth') and '13' in ae('lab13') and ae('sorted') and ae('t2ok') is True and ae('t1lvl') == '' and ae('tipT') == ae('AR.ABIL[dB].word') + ' +2' and ae('tipL') == ae('AR.AbilHead(dB) .. " | " .. table.concat(AR.ABIL[dB].lines, " | ")')
       and ae('top1') == 1 and ae('sixth') and ae('shown1') == 8 and ae('top2') == 1 and ae('top3') == 0 and ae('top4') == 0 and ae('AR.TrayTop(13, 9, 5, 2)') == 1 and ae('AR.TrayTop(3, 5, 5, 2)') == 0 and ae('AR.TrayTop(13, -2, 5, 2)') == 0 and ae('AR.TrayTop(11, "x", 5, 2)') == 0 and ae('AR.TrayTop(11, 1, 5, 2)') == 1,
       (ae('line0'), ae('#L'), ae('lab13'), ae('t2ok'), ae('tipT'), ae('top1'), ae('shown1'), ae('top2')))
 ax('''
@@ -3208,9 +3209,9 @@ fh = AR.OfCard(hl, 1); dH = nil; for _, d in ipairs(AR.ABILS) do if not dH and n
 pgNow = AR.PageOf(hl, 1); ownStill = #pgNow.own == nO; listed = #pgNow.abil == nO + 1
 many = { own = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" } }
 ''')
-check('25q what a card knows by itself stands on its page as small cards too, before its slots, in rows of four: plain-edged, no level, not to be dragged or clicked, "Its own." in the tooltip under what it does; one slotted is not among them',
-      ae('onHl') and ae('nO') >= 1 and ae('shownOf(OW)') == ae('nO') and ae('ownOk') is True and ae('ownAt') and ae('slotAfter') and ae('ownTip') == ae('AR.ABIL[ownList[1]].word') and ae('ownLines').endswith('Its own.') and ae('AR.ABIL[ownList[1]].long') in ae('ownLines')
-      and ae('gaveH') and ae('SL[1].item == jH') and ae('edgeS') and ae('math.abs(o1.edge.c[1] - 0.2) < 0.001 and math.abs(o1.edge.c[3] - 0.22) < 0.001 and o1.edge.c[4] == 1') and ae('math.abs(SL[1].edge.c[1] - AR.MARK[dH][2][1] * 0.55) < 0.001') and ae('ownStill') and ae('listed'), (ae('onHl'), ae('nO'), ae('ownOk'), ae('ownAt'), ae('slotAfter'), ae('ownTip'), ae('ownLines'), ae('edgeS')))
+check('25q what a card knows by itself stands on its page as small cards too, before its slots, in rows of four: locked (a lock on it, plain-edged, no level, not to be dragged or clicked), "Innate" in the tooltip under what it does; one slotted is not among them',
+      ae('onHl') and ae('nO') >= 1 and ae('shownOf(OW)') == ae('nO') and ae('ownOk') is True and ae('ownAt') and ae('slotAfter') and ae('ownTip') == ae('AR.ABIL[ownList[1]].word') and ae('ownLines') == ae('AR.AbilHead(ownList[1]) .. " | " .. table.concat(AR.ABIL[ownList[1]].lines, " | ") .. " | Innate"') and ae('o1.lock.shown') is True and ae('o1.lock.file').endswith('micro_bound.tga') and not ae('SL[1].lock.shown') and ae('o1.scripts.OnDragStart') is None and ae('o1.scripts.OnClick') is None
+      and ae('gaveH') and ae('SL[1].item == jH') and ae('edgeS') and ae('math.abs(o1.edge.c[1] - 0.2) < 0.001 and math.abs(o1.edge.c[3] - 0.22) < 0.001 and o1.edge.c[4] == 1') and ae('math.abs(SL[1].edge.c[1] - AR.SCHOOL[AR.SchoolOf(dH)].color[1] * 0.55) < 0.001') and ae('ownStill') and ae('listed'), (ae('onHl'), ae('nO'), ae('ownOk'), ae('ownAt'), ae('slotAfter'), ae('ownTip'), ae('ownLines'), ae('edgeS')))
 ax('''
 x1 = AR.AbilNew(a, "hex"); x2 = AR.AbilNew(a, "bane"); r = AR.Add(a, { id = 10, q = 3 }, true)
 g1 = AR.AbilGive(a, x1, nil, nil, r); g2 = AR.AbilGive(a, x2, nil, nil, r); sw = AR.AbilGive(a, x1, r, 1, r, 2); swOk = r.ab[1] == x2 and r.ab[2] == x1
@@ -3269,56 +3270,65 @@ for _, d in ipairs(AR.ABILS) do
     ids[d], words[ab.word] = true, true
     if ab.art then
         arts = arts + 1
-        if ab.key ~= d or not AR.SCHOOL[ab.school] or not (ab.cd >= 2 and ab.cd <= 5) or not AR.WHEN[ab.when] or type(ab.short) ~= "string" or #ab.short < 3 or #ab.short > 30 or type(ab.long) ~= "string" or not ab.long:find("turns?%.$")
+        if ab.key ~= d or not AR.SCHOOL[ab.school] or not (ab.cd >= 2 and ab.cd <= 5) or not AR.WHEN[ab.when] or type(ab.short) ~= "string" or #ab.short < 3 or #ab.short > 30 or type(ab.long) ~= "string" or type(ab.lines) ~= "table" or #ab.lines < 1 or #ab.lines > 4
             or not AR.MARK[d] or AR.MARK[d][1] ~= ab.emblem or AR.MARK[d][2] ~= AR.SCHOOL[ab.school].color or not AR.Slottable(d) then bad = bad .. " " .. d end
         for _, o in ipairs(ab.on or {}) do if not AR.FX[o[1]] or type(o[2]) ~= "number" then bad = bad .. " fx:" .. d end end
         for _, o in ipairs(ab.me or {}) do if not AR.FX[o[1]] then bad = bad .. " me:" .. d end end
-        if ab.long:find("nil") or ab.long:find("  ") or ab.short:find("nil") then bad = bad .. " words:" .. d end
+        if ab.long:find("nil") or ab.long:find("  ") or ab.short:find("nil") or ab.long:lower():find("boss") then bad = bad .. " words:" .. d end
+        for _, l in ipairs(ab.lines) do if #l > 62 or l:find("%.$") then bad = bad .. " line:" .. d end end
     elseif not AR.OLD_SCHOOL[d] or ab.school ~= AR.OLD_SCHOOL[d] then bad = bad .. " old:" .. d end
 end
 bySchool = {}; for _, d in ipairs(AR.ABILS) do local sc = AR.ABIL[d].school; bySchool[sc] = (bySchool[sc] or 0) + 1 end
 schools = {}; for i, sc in ipairs(AR.SCHOOLS) do schools[i] = sc .. " " .. (bySchool[sc] or 0) end; schools = table.concat(schools, ", ")
 emblems = {}; for _, d in ipairs(AR.ABILS) do if AR.ABIL[d].art then emblems[#emblems + 1] = AR.ABIL[d].emblem end end; emblems = table.concat(emblems, " ")
 first8 = table.concat(AR.ABILS, ",", 1, 8)
-function L(d) return AR.ABIL[d].long end
+function L(d) return table.concat(AR.ABIL[d].lines, "|") end
+function Hd(d) return (AR.AbilHead(d):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 function Sh(d) return AR.ABIL[d].short end
 ''')
 MEDIA = os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media')
 check('26a A HUNDRED ABILITIES: the eight of before first and as they were, ninety-two more that are data; no id and no name twice; each has its school, a cooldown of two to five turns, the rule it starts with, an emblem that is a file in its school\'s colour, short and long words, and can be slotted',
-      be('#AR.ABILS') == 100 and be('arts') == 92 and be('bad') == '' and be('first8') == 'mend,guard,stun,bolt,venom,plague,hex,bane' and be('AR.ABIL.mend.art') is None and be('AR.ABIL.mend.long').startswith('Heals the one its rule finds')
+      be('#AR.ABILS') == 100 and be('arts') == 92 and be('bad') == '' and be('first8') == 'mend,guard,stun,bolt,venom,plague,hex,bane' and be('AR.ABIL.mend.art') is None and be('L("mend")') == 'Heal' 
       and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in be('emblems').split(' ')) and be('#AR.SCHOOLS') == 10 and be('schools') == 'fang 9, venom 11, iron 13, ember 8, frost 8, storm 11, grave 11, grace 11, wild 9, hex 9',
       (be('#AR.ABILS'), be('arts'), be('bad'), be('schools')))
-check('26b an ability\'s words are made from what it does: a blow and what it leaves; several blows; a spell on every enemy; what reaches the back row; what is harder on the weak; what a card does for itself, an ally, the party; what it costs; how often',
-      be('L("gash")') == "A blow. If it lands, the enemy bleeds for 25% of this card's attack, 3 rounds. Once every three turns."
-      and be('L("flurry")') == "Three blows (70% each). Once every three turns."
-      and be('L("pounce")') == "A blow that reaches the back row (130%). 140% of that on an enemy not yet hurt. Once every four turns."
-      and be('L("needle")') == "A blow that can't miss (110%). Every other turn."
-      and be('L("smoke")') == "Each enemy in front misses far more, 2 rounds. Once every four turns."
-      and be('L("tempest")') == "A spell that can't miss on every enemy (90%). Once every five turns."
-      and be('L("fester")') == "A blow (80%). Ends the poison on the enemy and deals what was left of it at once (150%). Once every three turns."
-      and be('L("deathblow")') == "A blow. 250% of that on an enemy under 30% of its health. Once every four turns."
-      and be('L("exploit")') == "A blow. 40% more for each affliction on the enemy. Every other turn."
-      and be('L("savage")') == "A blow. Harder, the less health this card has left: up to 200%. Once every three turns."
-      and be('L("leech")') == "A blow (90%). This card heals for 60% of the hurt done. Once every three turns."
-      and be('L("ram")') == "A blow that can't miss (60%). If it lands, the enemy loses a round. One just stunned shrugs it off for a while. Once every five turns."
-      and be('L("daze")') == "An enemy in front misses far more, 1 round, and loses a round. One just stunned shrugs it off for a while. Once every five turns."
-      and be('L("jinx")') == "An enemy, front or back, takes 20% more, 4 rounds. Once every three turns."
-      and be('L("crusher")') == "A blow (200%). This card then hits a third softer, 1 turn. Once every four turns."
-      and be('L("tithe")') == "A blow (180%). Costs this card 15% of its health. Once every three turns."
-      and be('L("brace")') == "This card takes 40% less, 2 turns. Once every four turns."
-      and be('L("bulwark")') == "From the front row: the enemy's next 5 blows must land on this card, which takes 45% less from them. Once every five turns."
-      and be('L("oath")') == "This card heals 30% of a Mend each turn, 3 turns. From the front row: the enemy's next 4 blows must land on this card, which takes 40% less from them. Once every five turns."
-      and be('L("reprieve")') == "The one its rule finds, else whoever is worst off, is healed 200% of a Mend. Once every five turns."
-      and be('L("boon")') == "The one its rule finds, else whoever hits hardest, hits 50% harder, 3 turns. Once every four turns."
-      and be('L("absolve")') == "The one its rule finds, else whoever is worst off, is healed 40% of a Mend, and is rid of its afflictions. Once every three turns."
-      and be('L("rally")') == "Each of the party has its other cooldowns 1 turn shorter. Once every five turns."
-      and be('L("aegis")') == "The one its rule finds, else whoever is worst off, gets a shield worth 120% of a Mend, 3 turns. Once every four turns."
-      and be('L("slip")') == "This card is missed 40 in 100 more often, 2 turns. Once every four turns."
-      and be('L("sear")') == "A spell that can't miss (70%). If it lands, the enemy burns for 20% of this card's spell, 2 rounds. Every other turn."
+check('26b an ability\'s words are made from what it does, a short line for each thing: a blow and what it leaves; several blows; a spell on every enemy; what reaches the back row; what is harder on the weak; what a card does for itself, an ally, the party; what it costs. No sentence, no full stop. The line under its name: its school, who it is for where that is not one enemy, the stat that feeds it, how often',
+      be('L("gash")') == "Blow|Bleed 25% a round, 3 rounds"
+      and be('L("flurry")') == "3 blows, 70% each"
+      and be('L("pounce")') == "Blow 130%|Reaches the back row|+40% over 90% health"
+      and be('L("needle")') == "Blow 110%|Can't miss"
+      and be('L("smoke")') == "Blind: misses more, 2 rounds"
+      and be('L("tempest")') == "Spell 90%"
+      and be('L("fester")') == "Blow 80%|Ends poison: deals the rest at once, 150%"
+      and be('L("reap")') == "Blow 80%|Ends poison, burn, bleed and rot: deals the rest at once, 130%"
+      and be('L("deathblow")') == "Blow|+150% under 30% health"
+      and be('L("exploit")') == "Blow|+40% per affliction"
+      and be('L("savage")') == "Blow|Up to +100% as its health drops"
+      and be('L("leech")') == "Blow 90%|Heals itself 60% of the damage"
+      and be('L("ram")') == "Blow 60%|Can't miss|Stun: 1 round"
+      and be('L("daze")') == "Stun: 1 round|Blind: misses more, 1 round"
+      and be('L("jinx")') == "Reaches the back row|Mark: takes 20% more, 4 rounds"
+      and be('L("wither")') == "Reaches the back row|Weak: hits 30% softer, 3 rounds|Mark: takes 15% more, 2 rounds"
+      and be('L("crusher")') == "Blow 200%|Self: hits 30% softer, 1 turn"
+      and be('L("tithe")') == "Blow 180%|Costs 15% health"
+      and be('L("brace")') == "Ward: takes 40% less, 2 turns"
+      and be('L("bulwark")') == "Takes the enemy's next 5 blows, 45% softer|Front row only"
+      and be('L("oath")') == "Regen 30% a turn, 3 turns|Takes the enemy's next 4 blows, 40% softer|Front row only"
+      and be('L("reprieve")') == "Heal 200%"
+      and be('L("boon")') == "Might: hits 50% harder, 3 turns"
+      and be('L("absolve")') == "Heal 40%|Cleanse"
+      and be('L("rally")') == "Other cooldowns 1 turn shorter"
+      and be('L("aegis")') == "Shield 120%, 3 turns"
+      and be('L("slip")') == "Blur: missed 40% more, 2 turns"
+      and be('L("sear")') == "Spell 70%|Burn 20% a round, 2 rounds"
+      and be('L("bolt")') == "Spell" and be('L("strike")') == "Blow" and be('AR.ABIL.gash.long') == "Blow. Bleed 25% a round, 3 rounds."
+      and be('Hd("gash")') == 'Fang  ·  Strength  ·  every 3 turns' and be('Hd("tempest")') == 'Storm  ·  All enemies  ·  Intellect  ·  every 5 turns' and be('Hd("sweep")') == 'Iron  ·  All in front  ·  Strength  ·  every 3 turns'
+      and be('Hd("boon")') == 'Grace  ·  Strongest ally  ·  every 4 turns' and be('Hd("chorus")') == 'Grace  ·  Party  ·  Spirit  ·  every 5 turns' and be('Hd("brace")') == 'Iron  ·  Self  ·  every 4 turns' and be('Hd("jinx")') == 'Hex  ·  every 3 turns'
+      and be('Hd("mend")') == 'Grace  ·  Ally  ·  Spirit  ·  every 3 turns' and be('Hd("guard")') == 'Iron  ·  Self  ·  every 4 turns' and be('Hd("bolt")') == 'Storm  ·  Intellect  ·  every 2 turns' and be('Hd("strike")') == 'Strength' and be('Hd("nope")') == ''
+      and be('AR.AbilStat(AR.ABIL.lace)') == 'str' and be('AR.AbilStat(AR.ABIL.wildfire)') == 'int' and be('AR.AbilStat(AR.ABIL.salve)') == 'spi' and be('AR.AbilStat(AR.ABIL.wither)') is None and be('AR.AbilStat(AR.ABIL.halo)') == 'spi' and be('AR.AbilStat(nil)') is None
       and be('Sh("gash")') == 'a blow, bleed' and be('Sh("maul")') == 'a hard blow' and be('Sh("flurry")') == '3 blows' and be('Sh("tempest")') == 'a spell, all' and be('Sh("ram")') == 'a blow, stuns' and be('Sh("jinx")') == 'mark'
       and be('Sh("brace")') == 'self: ward' and be('Sh("chorus")') == 'party: heal' and be('Sh("bulwark")') == 'takes the blows' and be('Sh("leech")') == 'a blow, drains' and be('Sh("fester")') == 'a blow, ends poison'
       and be('AR.ABIL.reprieve.when') == 'any50' and be('AR.ABIL.shed.when') == 'me50' and be('AR.ABIL.deathblow.when') == 'boss50' and be('AR.ABIL.gash.when') == 'always' and be('AR.ABIL.boon.when') == 'always',
-      (be('L("daze")'), be('L("oath")'), be('L("absolve")'), be('Sh("fester")'), be('Sh("gash")')))
+      (be('L("daze")'), be('L("oath")'), be('Hd("gash")'), be('Hd("strike")'), be('Sh("fester")'), be('Sh("gash")')))
 # blows
 bx('''
 r1 = run({ P("maul") }, E()); mauls = dmgs(r1, 1); maulK = kinds(r1, 1); usedM = r1.used[1] and r1.used[1].maul
@@ -3538,6 +3548,78 @@ d1 = roll(wolf, 0, 0.59, 0); d2 = roll(wolf, 0, 0.6, 0); d3 = roll(wolf, 0, 0.59
 check('26r what drops what: a creature leans to the schools of its kind and of what it does (a beast: fang, venom, wild; an undead caster: ember, frost, storm, grave, hex; a healer: iron, grace); six in ten of its abilities are of those, the rest any of the hundred; one of no known kind gives any',
       be('sch(wolf)') == 'fang,venom,wild' and be('sch(lich)') == 'ember,frost,storm,grave,hex' and be('sch(priest)') == 'iron,grace' and be('sch(odd)') == '' and be('#wp') == 29 and be('inSchools(wolf)') and be('inSchools(lich)') and be('AR.ABIL_LEAN') == 0.6
       and be('d1') == be('wp[1]') and be('d2') == 'mend' and be('d3') == be('wp[#wp]') and be('d4') == 'malice' and be('d5') == 'mend' and be('d6') is None and be('#AR.AbilPool(odd)') == 0, (be('sch(wolf)'), be('sch(lich)'), be('sch(priest)'), be('#wp'), be('d1'), be('d2'), be('d3'), be('d4'), be('d5')))
+
+# 27. The ability card's header and marks, the lock, the tray's filter, the lanes (0.1.1006). The player on
+# 0.1.1003: "ability cards: let's add some icons to it. rounds for cooldown, stat that affects it, etc. simplify
+# text on all tooltips ... make any innate 'came with the card' ability locked an immovable"; "card seat area -
+# swimlanes for card seats for front and back, always visible."; "filter for abilities sounds good."; "redesign
+# the ability cards so that they have their own header with the name inside, please".
+cw = fresh()
+ce, cx = cw.eval, cw.execute
+cx('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; a = AR.Bank(); LY = AR.Layout; TR = win.tray; TC = TR.cards; FL = TR.filter; FO = FL.opts; LN = win.lanes; DZ = win.cols')
+cx(r"""
+function shownOf(t) local n = 0; for i = 1, #t do if t[i].shown then n = n + 1 end end return n end
+function near(x, y) return math.abs(x - y) < 0.001 end
+IT = {}; for _, d in ipairs({ "gash", "tempest", "salve", "chorus", "brace", "jinx", "sweep", "mend", "guard", "bolt", "maul", "flurry" }) do IT[d] = AR.AbilNew(a, d) end
+IT.maul.lv = 3
+AR:Refresh()
+function cardOf(d) for _, b in ipairs(TC) do if b.shown and b.item and b.item.d == d then return b end end end
+function names() local t = {}; for _, b in ipairs(TC) do if b.shown then t[#t + 1] = AR.ABIL[b.item.d].word end end return table.concat(t, ",") end
+function ends(sv, w) return type(sv) == "string" and sv:sub(-#w) == w end
+function marks(b) return (b.turn.shown and ("t" .. b.cd.text) or "-") .. " " .. (b.to.shown and b.to.file:match("micro_([%w_]+)%.tga$") or "-") .. " " .. (b.stat.shown and b.stat.file:match("micro_([%w_]+)%.tga$") or "-") end
+function plain(sv) return (sv:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+function labels() local t = {}; for i, o in ipairs(FO.options()) do t[i] = o.key .. "=" .. plain(o.label) end return table.concat(t, "; ") end
+g, m3 = cardOf("gash"), cardOf("maul"); fang = AR.SCHOOL.fang.color
+C[1].scripts.OnClick(C[1]); pg = win.page; SL = pg.aslots; OW = pg.aown; c1 = S.cards[1]
+""")
+check('27a an ability card has a header of its own with the name inside: a band across its top, round above and straight below, in its school\'s colour with the addon\'s grain; the emblem under it and clear of the foot; the level in the corner under the header; an empty slot has no header',
+      ce('g.head.parent == g') and ce('g.head.w') == 58 and ce('g.head.h') == 16 and ce('LY.acHead') == 16 and ce('g.head.point[1]') == 'TOPLEFT' and ce('g.head.point[4]') == 1 and ce('g.head.point[5]') == -1 and ce('g.head.shown') is True
+      and ce('g.name.parent == g.head') and ce('g.name.text') == 'Gash' and ce('near(g.band.c[1], fang[1] * 0.3) and near(g.band.c[3], fang[3] * 0.3)') and ce('g.band.of == g.head') and ce('g.flat.parent == g.head') and ce('near(g.edge.c[1], fang[1] * 0.55)')
+      and ce('ends(g.grain.file, "noise.tga")') and ce('g.grain.alpha') == 0.07 and ce('g.grain.parent == g.head') and ce('g.disc.point[5]') == -20 and ce('g.disc.h') == 24 and ce('-g.disc.point[5] + g.disc.h <= g.h - g.turn.point[5] - g.turn.h')
+      and ce('g.h') == 66 and ce('g.w') == 60 and ce('m3.lvl.text') == '+2' and ce('m3.lvl.point[5]') == -20 and ce('g.lvl.text') == '' and ce('SL[1].item') is None and ce('SL[1].head.shown') is False and ce('SL[1].plus.shown') is True,
+      (ce('g.head.w'), ce('g.name.text'), ce('g.disc.point[5]'), ce('m3.lvl.text'), ce('SL[1].head.shown')))
+cx('mk = {}; for _, d in ipairs({ "gash", "salve", "chorus", "brace", "jinx", "bolt", "mend", "guard", "maul" }) do mk[d] = marks(cardOf(d)) end; strCol = g.stat.vcolor[1]; hearth = g.turn.file; AR:AbilFilter("storm"); mk.tempest = marks(cardOf("tempest")); AR:AbilFilter("iron"); mk.sweep = marks(cardOf("sweep")); first = TC[1].item.d; mk.first = marks(TC[1]); AR:AbilFilter("all"); files = {}; for _, f in pairs(AR.TO_MARK) do files[#files + 1] = f end; files = table.concat(files, " ")')
+check('27b its foot has three marks: a spiral with the turns between two uses; who it is for where that is not one enemy (a skull: every enemy; a figure: an ally; the party; an arrow: itself); the stat that feeds it in that stat\'s colour (Strength a blow, Intellect a spell, Spirit a healing), none where no stat does. An empty slot has none, and a card filled anew shows only its own',
+      ce('mk.gash') == 't3 - stat_str' and ce('mk.maul') == 't3 - stat_str' and ce('mk.salve') == 't3 character stat_spi' and ce('mk.chorus') == 't5 group stat_spi' and ce('mk.brace') == 't4 up -' and ce('mk.jinx') == 't3 - -' and ce('mk.bolt') == 't2 - stat_int'
+      and ce('mk.mend') == 't3 character stat_spi' and ce('mk.guard') == 't4 up -' and ce('mk.tempest') == 't5 skull stat_int' and ce('mk.sweep') == 't3 skull stat_str' and ce('first') == 'brace' and ce('mk.first') == 't4 up -' and ce('strCol') == 0.92
+      and ce('ends(hearth, "micro_hearth.tga")') and ce('marks(SL[1])') == '- - -' and ce('SL[1].cd.text') == '' and ce('S.afilter') is None
+      and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in ce('files').split(' ') + ['micro_hearth', 'micro_bound', 'micro_stat_str', 'micro_stat_int', 'micro_stat_spi', 'noise', 'circle']) and len(ce('files').split(' ')) == 4,
+      (ce('mk.gash'), ce('mk.salve'), ce('mk.chorus'), ce('mk.brace'), ce('mk.tempest'), ce('mk.sweep'), ce('mk.first'), ce('marks(SL[1])')))
+cx(r"""
+lab0 = TR.label.text; g0 = FO.get(); n0 = shownOf(TC); opts0 = labels(); same = FO.options() == FO.options(); fangCol = FO.options()[2].label:sub(1, 10)
+FO.set("iron"); f1 = S.afilter; g1 = FO.get(); nm1 = names(); lab1 = TR.label.text
+FO.set("all"); f2 = S.afilter; n2 = shownOf(TC); lab2 = TR.label.text
+TR.scripts.OnMouseWheel(TR, -1); top1 = S.atop; nmScrolled = names(); FO.set("grace"); top2 = S.atop; nm3 = names(); FO.set("all")
+FO.set("venom"); nV = shownOf(TC); labV = TR.label.text; FO.set("all")
+FO.set("grace"); AR:AbilFilter("nope"); fBad = S.afilter; AR:AbilFilter(nil); fNil = S.afilter; FO.set("all")
+by, all12 = AR.AbilCounts(a); byIron, byNone = by.iron, by.venom
+st = {}; for _, it in ipairs(AR.AbilList(a, "storm")) do st[#st + 1] = it.d end; st = table.concat(st, ",")
+put = AR.AbilPut(a, c1, IT.gash.u) == IT.gash; AR:Refresh(); by2, all11 = AR.AbilCounts(a); opts11 = labels(); AR.AbilTake(a, c1, 1); AR:Refresh()
+extra = {}; for i = 1, 9 do extra[i] = AR.AbilNew(a, "gash") end; AR:Refresh(); TR.scripts.OnMouseWheel(TR, -1); topL1 = S.atop; FO.set("fang"); topL2 = S.atop; nL = shownOf(TC); TR.scripts.OnMouseWheel(TR, -1); topL3 = S.atop; FO.set("all")
+for _, it in ipairs(extra) do for i = #a.abils, 1, -1 do if a.abils[i] == it then table.remove(a.abils, i) end end end; AR:Refresh()
+""")
+check('27c the tray\'s filter is a dropdown at the right of the tray\'s heading, clear of the count: all schools, then each school in the schools\' order and its colour, each with how many of it the bank holds (one slotted is not counted); one kept table; nothing filters at first',
+      ce('FL.kind') == 'Dropdown' and ce('FL.parent == TR') and ce('FL.point[1]') == 'TOPRIGHT' and ce('FL.point[4]') == 0 and ce('FL.point[5]') == -1 and ce('FO.h') == 16 and ce('-FL.point[5] + FO.h <= LY.trayHead') and ce('TR.w - FO.minW >= 150') and ce('FL.flevel > TR.flevel')
+      and ce('opts0') == 'all=All schools  12; fang=Fang  3; venom=Venom  0; iron=Iron  3; ember=Ember  0; frost=Frost  0; storm=Storm  2; grave=Grave  0; grace=Grace  3; wild=Wild  0; hex=Hex  1' and ce('same') is True and ce('fangCol') == '|cffe58c59'
+      and ce('g0') == 'all' and ce('n0') == 10 and '12' in ce('lab0') and '/' not in ce('lab0') and ce('opts11').startswith('all=All schools  11; fang=Fang  2;'), (ce('opts0'), ce('fangCol'), ce('g0'), ce('lab0'), ce('opts11')))
+check('27d a school chosen shows that school alone, by name, from the top (a long school too, which the wheel then moves), and the count says how many of how many; "All schools" shows every one again; a school the bank has none of shows nothing; what is no school changes nothing',
+      ce('f1') == 'iron' and ce('g1') == 'iron' and ce('nm1') == 'Brace,Guard,Sweep' and '3 / 12' in ce('lab1') and ce('f2') is None and ce('n2') == 10 and '/' not in ce('lab2') and ce('top1') == 1 and ce('nmScrolled').startswith('Guard,') and ce('top2') == 0 and ce('nm3') == 'Chorus,Mend,Salve' and ce('topL1') == 1 and ce('topL2') == 0 and ce('nL') == 10 and ce('topL3') == 1
+      and ce('nV') == 0 and '0 / 12' in ce('labV') and ce('fBad') == 'grace' and ce('fNil') == 'grace' and ce('byIron') == 3 and ce('byNone') is None and ce('all12') == 12 and ce('st') == 'bolt,tempest'
+      and ce('AR.SchoolOf("mend")') == 'grace' and ce('AR.SchoolOf("gash")') == 'fang' and ce('AR.SchoolOf("nope")') is None and ce('put') is True and ce('all11') == 11 and ce('by2.fang') == 2,
+      (ce('f1'), ce('nm1'), ce('lab1'), ce('top1'), ce('nmScrolled'), ce('nm3'), ce('labV'), ce('fBad'), ce('st'), ce('all11')))
+cx(r"""
+y0 = nth(2, LY.SpotAt("front", 1, 3)); step = nth(2, LY.SpotAt("front", 2, 3)) - y0; PWt, PHt = LY.cardW * LY.pk, LY.cardH * LY.pk
+function lane(r) local l = LN[r]; return { x = l.point[4], top = -l.point[5], w = l.w, h = l.h } end
+lf, lb = lane("front"), lane("back")
+shown1 = LN.front.shown and LN.back.shown
+for i = #a.party, 1, -1 do AR.Unseat(a, a.party[i]) end; S.pin = nil; AR:Refresh(); shown0 = LN.front.shown and LN.back.shown; nobody = #a.party
+""")
+check('27e THE LANES: one for each row, under its heading, always there (with a party and with nobody seated); as wide as a card with a margin, from the first place\'s top to the side\'s foot, so that three cards stand in it; inside the party\'s side, the two apart; under the outline of a carried card and under the cards; no mouse',
+      ce('shown1') is True and ce('shown0') is True and ce('nobody') == 0 and ce('LY.lanePad') == 4 and ce('near(lf.w, PWt + 8) and near(lb.w, PWt + 8)') and ce('near(lf.x, nth(1, LY.SpotAt("front", 1)) - 4)') and ce('near(lb.x, nth(1, LY.SpotAt("back", 1)) - 4)')
+      and ce('near(lf.top, y0 - 4) and near(lb.top, y0 - 4)') and ce('lf.top - LY.top >= 20') and ce('y0 + 2 * step + PHt <= lf.top + lf.h') and ce('lf.top + lf.h <= LY.top + LY.panelH - 4') and ce('lb.x >= LY.partyX + 4') and ce('lf.x + lf.w <= LY.partyX + LY.partyW - 4')
+      and ce('lb.x + lb.w <= lf.x') and ce('LN.front.flevel < AR.Seats.front.flevel and LN.front.flevel < C[1].flevel and LN.back.flevel < AR.Seats.back.flevel') and ce('LN.front.mouse') is False and ce('LN.back.mouse') is False and ce('LN.front.parent == win')
+      and ce('DZ.front.w >= lf.w') and ce('LN.front.row') == 'front' and ce('LN.back.row') == 'back',
+      (ce('lf.w'), ce('lf.x'), ce('lf.top'), ce('lf.h'), ce('lb.x'), ce('shown0')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

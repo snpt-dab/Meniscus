@@ -900,16 +900,16 @@ end
 -- rule it starts out with.
 AR.ABILS = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" }
 AR.ABIL = {
-    strike = { word = "Strike", short = "a plain blow", long = "A plain blow at the boss." },
-    mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", long = "Heals the one its rule finds, else whoever is worst off: more, the higher this card's Spirit. Once every three turns." },
-    guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the boss's blows", long = "From the front row: the boss's next four blows must land on this card, which takes two fifths less from them. Once every four turns." },
-    stun = { key = "stun", word = "Stun", cd = 4, short = "the boss loses two blows", long = "A blow that, if it lands, costs the boss its next two blows. A boss just stunned shrugs off the next ones for a while. Once every four turns." },
-    bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", long = "A spell that can't miss, as hard as this card's Intellect makes it. Every other turn." },
-    venom = { key = "venom", word = "Venom", cd = 3, short = "poisons the boss", long = "A blow that, if it lands, poisons the boss: a quarter of this card's attack, three rounds running. Once every three turns." },
-    plague = { key = "plague", word = "Plague", cd = 4, short = "the boss hits softer", long = "A blow that, if it lands, makes the boss hit a third softer for three rounds. Once every four turns." },
-    hex = { key = "hex", word = "Hex", cd = 4, short = "the boss misses more", long = "A blow that, if it lands, makes the boss miss far more often for three rounds. Once every four turns." },
-    bane = { key = "bane", word = "Bane", cd = 2, short = "a lingering hurt", long = "A blow that, if it lands, leaves a hurt that bites for two more rounds. Every other turn." },
-    withdraw = { word = "Withdraw", short = "leaves the fight alive", long = "Leaves the fight alive. It earns nothing and can't come back in." },
+    strike = { word = "Strike", short = "a plain blow", stat = "str", lines = { "Blow" } },
+    mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", to = "ally", stat = "spi", lines = { "Heal" } },
+    guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the blows", to = "self", lines = { "Takes the enemy's next 4 blows, 40% softer", "Front row only" } },
+    stun = { key = "stun", word = "Stun", cd = 4, short = "stuns", stat = "str", lines = { "Blow", "Stun: 1 round" } },
+    bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", stat = "int", lines = { "Spell" } },
+    venom = { key = "venom", word = "Venom", cd = 3, short = "poisons", stat = "str", lines = { "Blow", "Poison 25% a round, 3 rounds" } },
+    plague = { key = "plague", word = "Plague", cd = 4, short = "weakens", stat = "str", lines = { "Blow", "Weak: hits 30% softer, 3 rounds" } },
+    hex = { key = "hex", word = "Hex", cd = 4, short = "blinds", stat = "str", lines = { "Blow", "Blind: misses more, 3 rounds" } },
+    bane = { key = "bane", word = "Bane", cd = 2, short = "a lingering hurt", stat = "str", lines = { "Blow", "Poison 20% a round, 2 rounds" } },
+    withdraw = { word = "Withdraw", short = "leaves the fight alive", lines = { "Leaves the fight alive", "Earns nothing" } },
 }
 -- A HUNDRED ABILITIES (0.1.1003). The player: "we're going to need a
 -- shitload more abilities, i want to be able to create a really unique
@@ -1091,77 +1091,70 @@ local function span(n, foe)
     local w = foe and "round" or "turn"
     return n .. " " .. w .. (n == 1 and "" or "s")
 end
--- (what a status does to the one it is on, as the rest of a sentence)
-function AR.FxSays(o, spell, foe)
+-- WHAT AN ABILITY SAYS (0.1.1006). The player, of the tooltips of
+-- 0.1.1003 (whole sentences: "A blow that, if it lands, ..."): "simplify
+-- text on all tooltips, don't add flavor text, keep it simple". So an
+-- ability's words are LINES, one for each thing it does, a few words
+-- each (`ab.lines`), and who it is for, what stat feeds it and how often
+-- it can be done are facts apart (AR.AbilTo, AR.AbilStat, `ab.cd`), shown
+-- as marks on its small card and as one line of its tooltip.
+-- (a status, as a line: its name, what it does, how long)
+function AR.FxSays(o, spell, foe, bare)
     local k, n, v = o[1], o[2], o[3]
     local fx = AR.FX[k]
     local r = span(n, foe)
-    if fx.dot then return fx.verb .. " " .. pct(v) .. " of this card's " .. (spell and "spell" or "attack") .. ", " .. r end
-    if k == "weak" then return "hits a third softer, " .. r
-    elseif k == "blind" then return "misses far more, " .. r
-    elseif k == "mark" then return "takes " .. pct(v) .. " more, " .. r
-    elseif k == "seal" then return "has no spells or tricks, " .. r
-    elseif k == "ward" then return "takes " .. pct(v) .. " less, " .. r
-    elseif k == "might" then return "hits " .. pct(v) .. " harder, " .. r
-    elseif k == "blur" then return "is missed " .. floor(v * 100 + 0.5) .. " in 100 more often, " .. r
-    elseif k == "thorns" then return "returns " .. pct(v) .. " of each blow it takes, " .. r
-    elseif k == "shield" then return "gets a shield worth " .. pct(v) .. " of a Mend, " .. r
-    elseif k == "regen" then return "heals " .. pct(v) .. " of a Mend each turn, " .. r end
-    return ""
+    if fx.dot then return fx.word .. " " .. pct(v) .. " a " .. (foe and "round" or "turn") .. ", " .. r end
+    if k == "shield" then return "Shield " .. pct(v) .. ", " .. r end
+    if k == "regen" then return "Regen " .. pct(v) .. " a turn, " .. r end
+    local does = k == "weak" and "hits 30% softer" or k == "blind" and "misses more" or k == "mark" and ("takes " .. pct(v) .. " more")
+        or k == "seal" and "no spells or tricks" or k == "ward" and ("takes " .. pct(v) .. " less") or k == "might" and ("hits " .. pct(v) .. " harder")
+        or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of blows") or ""
+    return (bare and "" or (fx.word .. ": ")) .. does .. ", " .. r
 end
 function AR.ArtText(ab)
     local to = ab.to or "foe"
     local foe = to == "foe" or to == "foes"
-    local wide = ab.spell or ab.reach
     local out, tags = {}, {}
-    local says = {}
-    for _, o in ipairs(ab.on or {}) do says[#says + 1] = AR.FxSays(o, ab.spell, foe) end
     if foe then
         local each = to == "foes"
         if ab.hit then
             local n = ab.hits or 1
-            local s = n > 1 and (COUNT[n] .. (ab.spell and " spells" or " blows")) or (ab.spell and "A spell" or "A blow")
-            if ab.spell or ab.sure then s = s .. " that can't miss" end
-            if ab.reach and not each then s = s .. (ab.sure and " and" or " that") .. " reaches the back row" end
-            if each then s = s .. " on every enemy" .. (wide and "" or " in front") end
-            if ab.hit ~= 1 then s = s .. " (" .. pct(ab.hit) .. (n > 1 and " each" or "") .. ")" end
-            out[#out + 1] = s .. "."
+            local s = n > 1 and (n .. (ab.spell and " spells" or " blows")) or (ab.spell and "Spell" or "Blow")
+            if ab.hit ~= 1 then s = s .. (n > 1 and ", " or " ") .. pct(ab.hit) .. (n > 1 and " each" or "") end
+            out[#out + 1] = s
+            if ab.sure and not ab.spell then out[#out + 1] = "Can't miss" end
             tags[1] = (n > 1 and (n .. (ab.spell and " spells" or " blows")) or (ab.spell and "a spell" or (ab.hit >= 1.5 and "a hard blow" or "a blow"))) .. (each and ", all" or "")
         end
-        local who = each and ("Each enemy" .. (wide and "" or " in front")) or (ab.hit and "the enemy" or (wide and "An enemy, front or back," or "An enemy in front"))
+        if ((ab.reach and not ab.spell) or (ab.spell and not ab.hit)) and not each then out[#out + 1] = "Reaches the back row" end
         if ab.burst then
-            out[#out + 1] = "Ends " .. (ab.burst == "any" and "what lingers on the enemy" or ("the " .. AR.FX[ab.burst].word:lower() .. " on the enemy")) .. " and deals what was left of it at once" .. ((ab.burstX or 1) ~= 1 and (" (" .. pct(ab.burstX) .. ")") or "") .. "."
+            out[#out + 1] = "Ends " .. (ab.burst == "any" and "poison, burn, bleed and rot" or AR.FX[ab.burst].word:lower()) .. ": deals the rest at once" .. ((ab.burstX or 1) ~= 1 and (", " .. pct(ab.burstX)) or "")
             tags[#tags + 1] = "ends " .. (ab.burst == "any" and "what lingers" or AR.FX[ab.burst].word:lower())
         end
-        if ab.low then out[#out + 1] = pct(ab.low[2]) .. " of that on an enemy under " .. pct(ab.low[1]) .. " of its health." end
-        if ab.high then out[#out + 1] = pct(ab.high[2]) .. " of that on an enemy " .. (ab.high[1] >= 0.9 and "not yet hurt" or ("over " .. pct(ab.high[1]) .. " of its health")) .. "." end
-        if ab.per then out[#out + 1] = pct(ab.per) .. " more for each affliction on the enemy." end
-        if ab.fury then out[#out + 1] = "Harder, the less health this card has left: up to " .. pct(1 + ab.fury) .. "." end
+        if ab.low then out[#out + 1] = "+" .. pct(ab.low[2] - 1) .. " under " .. pct(ab.low[1]) .. " health" end
+        if ab.high then out[#out + 1] = "+" .. pct(ab.high[2] - 1) .. " over " .. pct(ab.high[1]) .. " health" end
+        if ab.per then out[#out + 1] = "+" .. pct(ab.per) .. " per affliction" end
+        if ab.fury then out[#out + 1] = "Up to +" .. pct(ab.fury) .. " as its health drops" end
         if ab.drain then
-            out[#out + 1] = "This card heals for " .. pct(ab.drain) .. " of the hurt done."
+            out[#out + 1] = "Heals itself " .. pct(ab.drain) .. " of the damage"
             tags[#tags + 1] = "drains"
         end
         if ab.stun then
-            local lose = "loses " .. (ab.stun == 1 and "a round" or (ab.stun .. " rounds"))
-            says[#says + 1] = lose
+            out[#out + 1] = "Stun: " .. span(ab.stun, true)
             table.insert(tags, ab.hit and 2 or 1, "stuns")
         end
-        if #says > 0 then
-            out[#out + 1] = (ab.hit and ("If it lands, " .. who .. " ") or (who .. " ")) .. table.concat(says, ", and ") .. "."
-            for _, o in ipairs(ab.on or {}) do
-                if #tags < 2 then tags[#tags + 1] = AR.FX[o[1]].word:lower() end
-            end
+        for _, o in ipairs(ab.on or {}) do
+            out[#out + 1] = AR.FxSays(o, ab.spell, true)
+            if #tags < 2 then tags[#tags + 1] = AR.FX[o[1]].word:lower() end
         end
-        if ab.stun then out[#out + 1] = "One just stunned shrugs it off for a while." end
     else
-        local who = to == "self" and "This card" or (to == "party" and "Each of the party" or ("The one its rule finds, else " .. (ab.pick == "strong" and "whoever hits hardest" or "whoever is worst off") .. ","))
-        local does = {}
-        if ab.heal then does[#does + 1] = "is healed " .. pct(ab.heal) .. " of a Mend" end
-        if ab.cleanse then does[#does + 1] = "is rid of its afflictions" end
-        if ab.cool then does[#does + 1] = "has its other cooldowns " .. span(ab.cool) .. " shorter" end
-        for _, s in ipairs(says) do does[#does + 1] = s end
-        if #does > 0 then out[#out + 1] = who .. " " .. table.concat(does, ", and ") .. "." end
-        if ab.guard then out[#out + 1] = "From the front row: the enemy's next " .. ab.guard[1] .. " blows must land on this card, which takes " .. pct(ab.guard[2]) .. " less from them." end
+        if ab.heal then out[#out + 1] = "Heal" .. (ab.heal ~= 1 and (" " .. pct(ab.heal)) or "") end
+        if ab.cleanse then out[#out + 1] = "Cleanse" end
+        if ab.cool then out[#out + 1] = "Other cooldowns " .. span(ab.cool) .. " shorter" end
+        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false) end
+        if ab.guard then
+            out[#out + 1] = "Takes the enemy's next " .. ab.guard[1] .. " blows, " .. pct(ab.guard[2]) .. " softer"
+            out[#out + 1] = "Front row only"
+        end
         local head = to == "self" and "self" or (to == "party" and "party" or "ally")
         if ab.guard then tags[#tags + 1] = "takes the blows" end
         if ab.heal then tags[#tags + 1] = head .. ": heal" end
@@ -1171,10 +1164,48 @@ function AR.ArtText(ab)
             if #tags < 2 then tags[#tags + 1] = (#tags == 0 and (head .. ": ") or "") .. AR.FX[o[1]].word:lower() end
         end
     end
-    if ab.cost then out[#out + 1] = "Costs this card " .. pct(ab.cost) .. " of its health." end
-    for _, o in ipairs(ab.me or {}) do out[#out + 1] = "This card then " .. AR.FxSays(o, ab.spell, false) .. "." end
-    out[#out + 1] = ab.cd == 2 and "Every other turn." or ("Once every " .. COUNT[ab.cd]:lower() .. " turns.")
-    return table.concat(tags, ", "), table.concat(out, " ")
+    if ab.cost then out[#out + 1] = "Costs " .. pct(ab.cost) .. " health" end
+    for _, o in ipairs(ab.me or {}) do out[#out + 1] = "Self: " .. AR.FxSays(o, ab.spell, false, not (AR.FX[o[1]].dot or o[1] == "shield" or o[1] == "regen")) end
+    return table.concat(tags, ", "), out
+end
+-- Who an ability is for, as words; nothing for the plain case, one enemy.
+function AR.AbilTo(ab)
+    local to = type(ab) == "table" and ab.to or "foe"
+    if to == "foes" then return (ab.spell or ab.reach) and "All enemies" or "All in front", "foes" end
+    if to == "ally" then return ab.pick == "strong" and "Strongest ally" or "Ally", "ally" end
+    if to == "party" then return "Party", "party" end
+    if to == "self" then return "Self", "self" end
+    return nil, "foe"
+end
+-- The stat that makes it worth more: Strength a blow and what a blow
+-- leaves, Intellect a spell, Spirit a healing and a shield. None for what
+-- is worth the same on any card (a ward, a mark, a guard).
+function AR.AbilStat(ab)
+    if type(ab) ~= "table" then return nil end
+    if not ab.art then return ab.stat end
+    local dot, heals = false, ab.heal and true or false
+    for _, list in ipairs({ ab.on or {}, ab.me or {} }) do
+        for _, o in ipairs(list) do
+            if AR.FX[o[1]].dot then dot = true end
+            if o[1] == "regen" or o[1] == "shield" then heals = true end
+        end
+    end
+    if ab.hit or dot then return ab.spell and "int" or "str" end
+    return heals and "spi" or nil
+end
+-- The line under its name: its school, who it is for, its stat, how often.
+function AR.AbilHead(d)
+    local ab = AR.ABIL[d]
+    if not ab then return "" end
+    local parts = {}
+    local sc = AR.SCHOOL[ab.school or AR.OLD_SCHOOL[d] or ""]
+    if sc then parts[#parts + 1] = string.format("|cff%02x%02x%02x%s|r", sc.color[1] * 255, sc.color[2] * 255, sc.color[3] * 255, sc.word) end
+    local who = AR.AbilTo(ab)
+    if who then parts[#parts + 1] = who end
+    local stat = AR.AbilStat(ab)
+    if stat then parts[#parts + 1] = AR.STAT[stat].word end
+    if ab.cd then parts[#parts + 1] = "every " .. ab.cd .. " turns" end
+    return table.concat(parts, "  ·  ")
 end
 -- (the rule a data ability starts out with)
 local function artWhen(ab)
@@ -1187,10 +1218,12 @@ for _, x in ipairs(AR.ARTS) do
     local d, ab = x[1], x[6]
     ab.art, ab.key, ab.word, ab.school, ab.emblem, ab.cd = true, d, x[2], x[3], "micro_" .. x[4], x[5]
     ab.when = artWhen(ab)
-    ab.short, ab.long = AR.ArtText(ab)
+    ab.short, ab.lines = AR.ArtText(ab)
     AR.ABIL[d] = ab
     AR.ABILS[#AR.ABILS + 1] = d
 end
+-- (`long`: its lines as one string, for whoever wants them so)
+for _, ab in pairs(AR.ABIL) do ab.long = table.concat(ab.lines, ". ") .. "." end
 -- A RULE PICKS ITS TARGET (0.1.999). The player: "rules that pick targets
 -- like DA please" (of the rules: "intended to be similar to dragon age
 -- style rules"). A rule is "who, in what state: do this", read from the
@@ -1392,10 +1425,27 @@ function AR.AbilGive(a, item, from, i, card, at)
 end
 -- What the bank holds, as its tray shows it: by name, the highest level
 -- first.
-function AR.AbilList(a)
+-- (`school`: those of that school alone, the tray's filter)
+function AR.SchoolOf(d)
+    local ab = AR.ABIL[d]
+    return ab and (ab.school or AR.OLD_SCHOOL[d]) or nil
+end
+-- How many the bank holds of each school, and in all.
+function AR.AbilCounts(a)
+    local by, n = {}, 0
+    for _, item in ipairs(a.abils) do
+        if type(item) == "table" and AR.Slottable(item.d) then
+            local sk = AR.SchoolOf(item.d)
+            if sk then by[sk] = (by[sk] or 0) + 1 end
+            n = n + 1
+        end
+    end
+    return by, n
+end
+function AR.AbilList(a, school)
     local list = {}
     for _, item in ipairs(a.abils) do
-        if type(item) == "table" and AR.Slottable(item.d) then list[#list + 1] = item end
+        if type(item) == "table" and AR.Slottable(item.d) and (not school or AR.SchoolOf(item.d) == school) then list[#list + 1] = item end
     end
     table.sort(list, function(x, y)
         if x.d ~= y.d then return AR.ABIL[x.d].word < AR.ABIL[y.d].word end
@@ -3489,6 +3539,7 @@ local DECK_W, RH, RGAP = 330, 20, 1
 -- is as long as its cards, see AR.DropKind.)
 local COL_GAP = 12
 local PARTY_W = PAD + PW + COL_GAP + PW + PAD
+local LANE_PAD, LANE_FOOT = 4, 6
 local PANEL_H = HEAD + PH * AR.ROW + GAP * (AR.ROW - 1) + UNDER_H + PAD
 local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
 -- THE ABILITY TRAY (0.1.1001). The player, of abilities kept in a menu: "i'd
@@ -3498,7 +3549,17 @@ local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
 -- its emblem, its name, its level), the bank's are laid out in a tray under
 -- the deck's list, which gave up rows for it, and a card's slots on its
 -- page are places for such cards. The sizes and the place are Claude's.
-local AC_W, AC_H, AC_GAP = 60, 66, 5
+-- ITS OWN HEADER, ITS MARKS (0.1.1006). The player: "redesign the ability
+-- cards so that they have their own header with the name inside", and
+-- "let's add some icons to it. rounds for cooldown, stat that affects it,
+-- etc." So: a band across its top in its school's colour with the name in
+-- it; under it the emblem; at its foot three marks: how often (a spiral
+-- and the turns), who it is for where that is not one enemy (AR.TO_MARK),
+-- and the stat that feeds it. A card's own ability has a lock and can't be
+-- carried ("make any innate 'came with the card' ability locked and
+-- immovable"). Which emblems, and where they stand: Claude's.
+local AC_W, AC_H, AC_GAP, AC_HEAD = 60, 66, 5, 16
+AR.TO_MARK = { foes = "micro_skull", ally = "micro_character", party = "micro_group", self = "micro_up" }
 local TRAY_COLS, TRAY_ROWS, TRAY_HEAD, TRAY_GAP = 5, 2, 20, 8
 local TRAY_H = TRAY_HEAD + TRAY_ROWS * AC_H + (TRAY_ROWS - 1) * AC_GAP
 local LIST_ROWS = floor((PANEL_H - HEAD - PAD + RGAP - TRAY_H - TRAY_GAP) / (RH + RGAP))
@@ -3611,7 +3672,7 @@ function AR.Fit(screenH, h, screenW, w)
     return max(0.5, k)
 end
 AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
-    deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, trayH = TRAY_H, trayGap = TRAY_GAP, trayCols = TRAY_COLS, trayRows = TRAY_ROWS, trayHead = TRAY_HEAD, acW = AC_W, acH = AC_H, acGap = AC_GAP, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
+    deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, trayH = TRAY_H, trayGap = TRAY_GAP, trayCols = TRAY_COLS, trayRows = TRAY_ROWS, trayHead = TRAY_HEAD, acW = AC_W, acH = AC_H, acHead = AC_HEAD, lanePad = LANE_PAD, laneFoot = LANE_FOOT, acGap = AC_GAP, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
 local FOLK = { 0.56, 0.72, 0.92 }
@@ -4658,22 +4719,58 @@ local function makeAbilCard(parent)
     b:SetSize(AC_W, AC_H)
     b.edge = ns.RoundedRect(b, -8, 0, 6, 0.2, 0.2, 0.22, 1)
     b.fill = ns.RoundedRect(b, -7, 1, 5, 0.06, 0.06, 0.07, 1)
+    -- (the header: round above, straight below, with the grain of the
+    -- addon's header bands)
+    b.head = CreateFrame("Frame", nil, b)
+    b.head:SetSize(AC_W - 2, AC_HEAD)
+    b.head:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    b.band = ns.RoundedRect(b.head, -6, 0, 5, 0.12, 0.12, 0.14, 1)
+    b.flat = b.head:CreateTexture(nil, "BACKGROUND", nil, -6)
+    b.flat:SetPoint("TOPLEFT", b.head, "TOPLEFT", 0, -AC_HEAD / 2)
+    b.flat:SetPoint("BOTTOMRIGHT", b.head, "BOTTOMRIGHT", 0, 0)
+    b.flat:SetColorTexture(0.12, 0.12, 0.14, 1)
+    b.grain = b.head:CreateTexture(nil, "BACKGROUND", nil, -5)
+    b.grain:SetTexture(MEDIA .. "noise.tga", "REPEAT", "REPEAT")
+    b.grain:SetPoint("TOPLEFT", b.head, "TOPLEFT", 2, -2)
+    b.grain:SetPoint("BOTTOMRIGHT", b.head, "BOTTOMRIGHT", -2, 0)
+    if b.grain.SetHorizTile then b.grain:SetHorizTile(true) end
+    if b.grain.SetVertTile then b.grain:SetVertTile(true) end
+    b.grain:SetAlpha(0.07)
+    b.name = text(b.head, 8, true)
+    b.name:SetPoint("LEFT", b.head, "LEFT", 2, 0)
+    b.name:SetPoint("RIGHT", b.head, "RIGHT", -2, 0)
+    b.name:SetJustifyH("CENTER")
+    b.name:SetWordWrap(false)
     b.disc = b:CreateTexture(nil, "ARTWORK")
     b.disc:SetTexture(MEDIA .. "circle.tga")
-    b.disc:SetSize(26, 26)
-    b.disc:SetPoint("TOP", b, "TOP", 0, -7)
+    b.disc:SetSize(24, 24)
+    b.disc:SetPoint("TOP", b, "TOP", 0, -(AC_HEAD + 4))
     b.disc:SetVertexColor(0.13, 0.13, 0.15, 1)
     b.icon = b:CreateTexture(nil, "OVERLAY")
-    b.icon:SetSize(16, 16)
+    b.icon:SetSize(15, 15)
     b.icon:SetPoint("CENTER", b.disc, "CENTER", 0, 0)
-    b.name = text(b, 8, true)
-    b.name:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -37)
-    b.name:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 4)
-    b.name:SetJustifyH("CENTER")
-    if b.name.SetJustifyV then b.name:SetJustifyV("TOP") end
-    b.name:SetWordWrap(true)
     b.lvl = text(b, 8, true, GOLD)
-    b.lvl:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -4)
+    b.lvl:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -(AC_HEAD + 4))
+    b.lock = b:CreateTexture(nil, "OVERLAY")
+    b.lock:SetTexture(MEDIA .. "micro_bound.tga")
+    b.lock:SetSize(9, 9)
+    b.lock:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -(AC_HEAD + 4))
+    b.lock:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+    -- (its foot)
+    b.turn = b:CreateTexture(nil, "ARTWORK")
+    b.turn:SetTexture(MEDIA .. "micro_hearth.tga")
+    b.turn:SetSize(10, 10)
+    b.turn:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 5, 5)
+    b.turn:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+    b.cd = text(b, 8, true, T.textDim)
+    b.cd:SetPoint("LEFT", b.turn, "RIGHT", 2, 0)
+    b.to = b:CreateTexture(nil, "ARTWORK")
+    b.to:SetSize(10, 10)
+    b.to:SetPoint("BOTTOM", b, "BOTTOM", 0, 5)
+    b.to:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+    b.stat = b:CreateTexture(nil, "ARTWORK")
+    b.stat:SetSize(10, 10)
+    b.stat:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -5, 5)
     b.plus = text(b, 16, true, T.textDim)
     b.plus:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.plus:SetText("+")
@@ -4683,29 +4780,51 @@ local function fillAbilCard(b, item, own)
     local ab = item and AR.ABIL[item.d]
     if not ab then item = nil end
     local mk = item and AR.MARK[item.d]
+    local sc = item and AR.SCHOOL[AR.SchoolOf(item.d) or ""]
     b.item, b.own = item, (item and own) and true or nil
+    b.head:SetShown(item ~= nil)
     b.disc:SetShown(item ~= nil)
     b.icon:SetShown(mk ~= nil)
-    local c = mk and mk[2] or T.textDim
+    local c = sc and sc.color or (mk and mk[2]) or T.textDim
     if mk then
         b.icon:SetTexture(MEDIA .. mk[1] .. ".tga")
-        b.icon:SetVertexColor(c[1], c[2], c[3], 1)
+        b.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], 1)
     end
     b.name:SetText(item and ab.word or "")
     b.lvl:SetText((item and AR.AbilLv(item) > 1) and ("+" .. (AR.AbilLv(item) - 1)) or "")
     b.plus:SetShown(item == nil)
-    -- (a card's own: a plain edge and a dim name; one found: the emblem's colour)
+    -- (a card's own: a lock, a plain edge and a dim name; one found: its
+    -- school's colour on the edge and in the header)
+    b.lock:SetShown(b.own == true)
     if item and not own then b.edge(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1) else b.edge(0.2, 0.2, 0.22, item and 1 or 0.6) end
+    local k = own and 0.16 or 0.30
+    b.band(c[1] * k, c[2] * k, c[3] * k, 1)
+    b.flat:SetColorTexture(c[1] * k, c[2] * k, c[3] * k, 1)
     local nc = own and T.textDim or T.text
     b.name:SetTextColor(nc[1], nc[2], nc[3])
+    -- (the foot: turns, who, stat)
+    b.turn:SetShown(item ~= nil and ab.cd ~= nil)
+    b.cd:SetText((item and ab.cd) and tostring(ab.cd) or "")
+    local _, tk = AR.AbilTo(ab)
+    local tm = item and AR.TO_MARK[tk]
+    b.to:SetShown(tm ~= nil)
+    if tm then b.to:SetTexture(MEDIA .. tm .. ".tga") end
+    local st = item and PAGE_STAT[AR.AbilStat(ab) or ""]
+    b.stat:SetShown(st and true or false)
+    if st then
+        b.stat:SetTexture(MEDIA .. st[3])
+        b.stat:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
+    end
 end
--- (its tooltip: its name and level, and what it does)
+-- (its tooltip: its name and level; its school, who it is for, its stat
+-- and how often; then a line for each thing it does)
 function AR.AbilTip(b)
     local item = b and b.item
     local ab = item and AR.ABIL[item.d]
     if not ab then return false end
-    local lines = { { b.own and ab.word or AR.AbilWord(item), 1, 1, 1 }, { ab.long, 0.72, 0.72, 0.76 } }
-    if b.own then lines[3] = { "Its own.", 0.5, 0.5, 0.54 } end
+    local lines = { { b.own and ab.word or AR.AbilWord(item), 1, 1, 1 }, { AR.AbilHead(item.d), 0.6, 0.6, 0.65 } }
+    for _, l in ipairs(ab.lines) do lines[#lines + 1] = { l, 0.86, 0.86, 0.9 } end
+    if b.own then lines[#lines + 1] = { "Innate", 0.5, 0.5, 0.54 } end
     return AR.ShowTip(b, lines)
 end
 local function makeTile(i)
@@ -4888,8 +5007,8 @@ function AR.FoeRowWords(f)
 end
 function AR.RowWords(f)
     if type(f) ~= "table" then return "" end
-    if f.row ~= "back" then return "Front row: the boss's blows land here." end
-    return "Back row: out of reach of the boss's plain blows while the front row stands."
+    if f.row ~= "back" then return "Front row: the enemy's blows land here." end
+    return "Back row: out of reach of the enemy's plain blows while the front row stands."
         .. (AR.Reach(f) and "" or " It has no reach: from here its own blows land three tenths softer.")
 end
 -- The setup as it stands: the party's fighters, the zone, and the foe once
@@ -4968,7 +5087,7 @@ function AR:Refresh()
             local fit = 0
             for _, card in ipairs(a.deck) do if AR.Pips(card) > 0 then fit = fit + 1 end end
             win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are spent. Their vigor comes back while you rest at an inn or in a city."
-                or "Drag up to five cards from your deck onto the board: the front row takes the boss's blows, the back row is out of their reach. A fight costs each a pip of vigor.")
+                or "Drag up to five cards from your deck onto the board: the front row takes the enemy's blows, the back row is out of their reach. A fight costs each a pip of vigor.")
         else
             -- NOTHING OF THE TRIAL FIGHTS IS SHOWN (0.1.952). The player:
             -- "let's remove all the 'test battle results' data and text in
@@ -5026,14 +5145,16 @@ function AR:Refresh()
         end
     end
     do
-        local abils = AR.AbilList(a)
+        local abils = AR.AbilList(a, S.afilter)
+        local _, all = AR.AbilCounts(a)
         S.atop = AR.TrayTop(#abils, S.atop, TRAY_COLS, TRAY_ROWS)
         for n, b in ipairs(win.tray.cards) do
             local item = abils[S.atop * TRAY_COLS + n]
             b:SetShown(item ~= nil)
             fillAbilCard(b, item)
         end
-        win.tray.label:SetText("ABILITIES  " .. hex(T.text) .. #abils .. "|r")
+        win.tray.label:SetText("ABILITIES  " .. hex(T.text) .. (S.afilter and (#abils .. " / " .. all) or all) .. "|r")
+        if win.tray.filter.Refresh then win.tray.filter:Refresh() end
     end
     local th, ty = AR.DeckThumb(#list, S.top, LIST_ROWS, LIST_H)
     win.deckThumb:SetShown(th ~= nil)
@@ -5601,6 +5722,27 @@ function AR:AbilDrop(item, from, i, kind, card, at)
         end
     end
 end
+-- The filter's choices: all, then each school in its colour, each with
+-- how many of it the bank holds. One kept table, written anew at each asking.
+local FILTER = {}
+function AR.FilterOpts(a)
+    local by, n = {}, 0
+    if a then by, n = AR.AbilCounts(a) end
+    FILTER[1] = FILTER[1] or { key = "all" }
+    FILTER[1].label = "All schools  " .. n
+    for i, sk in ipairs(AR.SCHOOLS) do
+        FILTER[i + 1] = FILTER[i + 1] or { key = sk }
+        FILTER[i + 1].label = hex(AR.SCHOOL[sk].color) .. AR.SCHOOL[sk].word .. "|r  " .. (by[sk] or 0)
+    end
+    return FILTER
+end
+-- The filter set: a school alone in the tray, from its top; "all": every one.
+function AR:AbilFilter(school)
+    if school ~= "all" and not AR.SCHOOL[school or ""] then return end
+    S.afilter = school ~= "all" and school or nil
+    S.atop = 0
+    self:Refresh()
+end
 -- A right click on an ability in the tray: into the card whose page is open.
 function AR:AbilQuick(item)
     local card = picked()
@@ -5969,6 +6111,29 @@ function AR.Tick(_, dt)
     end
 end
 
+-- THE LANES (0.1.1006). The player: "card seat area - swimlanes for card
+-- seats for front and back, always visible." A lane for each row, under
+-- its heading, from the first seat's top to the side's foot, drawn
+-- whether or not anybody stands in it. The cards in a lane stand as
+-- before (a row is as long as its cards, at the lane's middle): READ
+-- AS the lanes being what is always seen, not a drawn place for each
+-- of the three seats. Claude's reading.
+function AR.MakeLanes()
+    win.lanes = {}
+    for _, row in ipairs(ROWS) do
+        local lane = CreateFrame("Frame", nil, win)
+        local sx = spotAt(row, 1)
+        lane.row = row
+        lane:SetSize(PW + 2 * LANE_PAD, PANEL_H - HEAD + LANE_PAD - LANE_FOOT)
+        lane:SetPoint("TOPLEFT", win, "TOPLEFT", sx - LANE_PAD, -(TOP + HEAD - LANE_PAD))
+        lane:SetFrameLevel(win:GetFrameLevel() + 2)
+        lane:EnableMouse(false)
+        ns.RoundedRect(lane, -8, 0, 10, 0.14, 0.14, 0.16, 1)
+        ns.RoundedRect(lane, -7, 1, 9, 0.06, 0.06, 0.07, 1)
+        win.lanes[row] = lane
+    end
+end
+
 local function build()
     win = CreateFrame("Frame", "MeniscusArena", UIParent)
     win:SetSize(W, H)
@@ -6028,6 +6193,7 @@ local function build()
     win.vs = text(win, 22, true, GOLD)
     win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + HEAD + BH / 2))
     win.vs:SetText("VS")
+    AR.MakeLanes()
     -- (an outline for each row, seen only while a card is carried: the
     -- place it would take; put where it is wanted by AR.DragPaint)
     for _, row in ipairs(ROWS) do
@@ -6035,7 +6201,7 @@ local function build()
         local sx, sy = spotAt(row, 1, 1)
         seat.row, seat.idle = row, row == "back" and "Back row" or "Front row"
         seat:SetSize(PW, PH)
-        seat:SetFrameLevel(win:GetFrameLevel() + 2)
+        seat:SetFrameLevel(win:GetFrameLevel() + 3) -- (over its lane)
         seat:SetPoint("TOPLEFT", win, "TOPLEFT", sx, -sy)
         ns.RoundedRect(seat, -8, 0, 11, 0.16, 0.16, 0.18, 1)
         ns.RoundedRect(seat, -7, 1.5, 10, 0.07, 0.07, 0.08, 1)
@@ -6171,6 +6337,18 @@ local function build()
     end)
     win.tray.label = text(win.tray, 10, true, T.textDim)
     win.tray.label:SetPoint("TOPLEFT", win.tray, "TOPLEFT", 2, -3)
+    -- THE FILTER (0.1.1006; "filter for abilities sounds good"): which
+    -- school the tray shows. A choice among ways, so a dropdown (the
+    -- addon's rule), at the right of the tray's heading; each school with
+    -- how many of it the bank holds. Not kept over a reload.
+    win.tray.filter = ns.Dropdown(win.tray, {
+        options = function() return AR.FilterOpts(AR.Bank()) end,
+        get = function() return S.afilter or "all" end,
+        set = function(key) AR:AbilFilter(key) end,
+        h = 16, font = 9, minW = 104, menuW = 130,
+    })
+    win.tray.filter:SetPoint("TOPRIGHT", win.tray, "TOPRIGHT", 0, -1)
+    win.tray.filter:SetFrameLevel(win:GetFrameLevel() + 3)
     win.tray.cards = {}
     for n = 1, TRAY_COLS * TRAY_ROWS do
         local b = makeAbilCard(win.tray)
