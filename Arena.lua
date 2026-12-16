@@ -178,9 +178,23 @@ AR.STAT = {
     str = { word = "Strength", does = "How hard its blows land." },
     agi = { word = "Agility", does = "How early in a round it acts, and how often a blow aimed at it misses." },
     sta = { word = "Stamina", does = "Its health." },
-    int = { word = "Intellect", does = "How hard its Bolt lands.", key = "sorcery", lack = "it knows no spell" },
-    spi = { word = "Spirit", does = "How much its Mend heals.", key = "mend", lack = "it can't mend" },
+    int = { word = "Intellect", does = "How hard its spells land.", key = "sorcery", lack = "it has no spell" },
+    spi = { word = "Spirit", does = "How much it heals.", key = "mend", lack = "it has no healing" },
 }
+-- Whether a stat does anything for a fighter now. Intellect needs a spell
+-- and Spirit a healing: ANY it has, its own or slotted (0.1.1015; until
+-- then only a Bolt and a Mend counted, from before the ability cards, so a
+-- card with Tempest slotted was told "no spell yet").
+function AR.StatUsed(f, k)
+    local st = AR.STAT[k or ""]
+    if not st then return false end
+    if not st.key then return true end
+    if type(f) ~= "table" or type(f.keys) ~= "table" then return false end
+    for _, ab in pairs(AR.ABIL) do
+        if ab.key and f.keys[ab.key] and AR.AbilStat(ab) == k then return true end
+    end
+    return false
+end
 -- As a card is born: Stamina and Strength are its creature's health and hit
 -- against the ordinary ones of its level in the world; what casts has the Intellect of its
 -- Strength, AR.ORDINARY at least, what mends AR.ORDINARY Spirit, the rest
@@ -1316,14 +1330,54 @@ function AR.ArtText(ab)
     for _, o in ipairs(ab.me or {}) do out[#out + 1] = "Self: " .. AR.FxSays(o, ab.spell, false, not (AR.FX[o[1]].dot or o[1] == "shield" or o[1] == "regen")) end
     return table.concat(tags, ", "), out
 end
--- Who an ability is for, as words; nothing for the plain case, one enemy.
+-- Who an ability is for, as words, and the key of it.
+-- WHO IT IS CAST ON IS ALWAYS SAID (0.1.1015). The player: "let's add a bit
+-- to the ability cards so i know what they're doing and who it's cast on.
+-- i can't tell if some of these are cast on me, or cast on the enemies.
+-- also let's convert the Strength and other stats to their icons for the
+-- ability cards. we need to use icons where we can." Until now one enemy,
+-- the plain case, was said by NOTHING: no mark on the small card, no word
+-- in the tooltip, and the marks there were had one dim colour. Now every
+-- ability has its mark and its word, in the colour of the SIDE it is cast
+-- on (AR.SIDE: red the enemy's, green your own), with a mark beside it for
+-- what it does (AR.AbilDoes); and the tooltip's line says the stat and the
+-- turns as their emblems (AR.Ico). Which emblems, the colours and the
+-- places: Claude's.
+AR.SIDE = { foe = { 0.92, 0.38, 0.35 }, own = { 0.45, 0.85, 0.50 } }
 function AR.AbilTo(ab)
     local to = type(ab) == "table" and ab.to or "foe"
     if to == "foes" then return (ab.spell or ab.reach) and "All enemies" or "All in front", "foes" end
     if to == "ally" then return ab.pick == "strong" and "Strongest ally" or "Ally", "ally" end
     if to == "party" then return "Party", "party" end
     if to == "self" then return "Self", "self" end
-    return nil, "foe"
+    return "Enemy", "foe"
+end
+-- The side it is cast on: "foe" or "own".
+function AR.AbilSide(ab)
+    local _, key = AR.AbilTo(ab)
+    return (key == "foe" or key == "foes") and "foe" or "own"
+end
+-- What it does, as an emblem and a key: the first of these that it does.
+-- A guard; a healing; a spell; a blow; a cleansing; a stun; what it
+-- leaves (an affliction, a ward or shield, a mending, a boon); cooldowns.
+function AR.AbilDoes(d)
+    local ab = AR.ABIL[d or ""]
+    if not ab or d == "withdraw" then return nil end
+    if d == "guard" or ab.guard then return "micro_stat_guard", "guard" end
+    if d == "mend" or ab.heal then return "micro_stat_heal", "heal" end
+    if d == "bolt" or (ab.art and ab.hit and ab.spell) then return "micro_stat_spell", "spell" end
+    if not ab.art or ab.hit or ab.burst then return "micro_stat_melee", "blow" end
+    if ab.cleanse then return "micro_dispel_magic", "cleanse" end
+    if ab.stun then return "micro_wpn_mace", "stun" end
+    local o = (type(ab.on) == "table" and ab.on[1]) or (type(ab.me) == "table" and ab.me[1]) or nil
+    if o and AR.FX[o[1]] then
+        if AR.FX[o[1]].bad then return "micro_dispel_curse", "curse" end
+        if o[1] == "shield" or o[1] == "ward" then return "micro_stat_defense", "ward" end
+        if o[1] == "regen" then return "micro_stat_heal", "heal" end
+        return "micro_buff", "boon"
+    end
+    if ab.cool then return "micro_hearth", "cool" end
+    return nil
 end
 -- The stat that makes it worth more: Strength a blow and what a blow
 -- leaves, Intellect a spell, Spirit a healing and a shield. None for what
@@ -1341,18 +1395,24 @@ function AR.AbilStat(ab)
     if ab.hit or dot then return ab.spell and "int" or "str" end
     return heals and "spi" or nil
 end
--- The line under its name: its school, who it is for, its stat, how often.
+-- The line under its name: its school; who it is cast on, with the mark
+-- and in the colour of that side; the stat that feeds it, as its emblem;
+-- the turns between two uses, after the spiral.
 function AR.AbilHead(d)
     local ab = AR.ABIL[d]
     if not ab then return "" end
     local parts = {}
+    local ico = AR.Ico or function() return "" end
     local sc = AR.SCHOOL[ab.school or AR.OLD_SCHOOL[d] or ""]
     if sc then parts[#parts + 1] = string.format("|cff%02x%02x%02x%s|r", sc.color[1] * 255, sc.color[2] * 255, sc.color[3] * 255, sc.word) end
-    local who = AR.AbilTo(ab)
-    if who then parts[#parts + 1] = who end
-    local stat = AR.AbilStat(ab)
-    if stat then parts[#parts + 1] = AR.STAT[stat].word end
-    if ab.cd then parts[#parts + 1] = "every " .. ab.cd .. " turns" end
+    if d ~= "withdraw" then
+        local who, key = AR.AbilTo(ab)
+        local c, mark = AR.SIDE[AR.AbilSide(ab)], AR.TO_MARK and AR.TO_MARK[key] or nil
+        parts[#parts + 1] = ico(mark, c) .. (key == "foes" and ico(mark, c) or "") .. string.format(" |cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, who)
+    end
+    local stat = AR.PAGE_STAT and AR.PAGE_STAT[AR.AbilStat(ab) or ""] or nil
+    if stat then parts[#parts + 1] = ico(stat[3], stat[2]) end
+    if ab.cd then parts[#parts + 1] = ico("micro_hearth") .. " " .. ab.cd end
     return table.concat(parts, "  ·  ")
 end
 -- (the rule a data ability starts out with)
@@ -3879,6 +3939,14 @@ end
 -- copied. Three seats on the left, the boss on the right; under them the
 -- deck as a list, and the rules of the seat picked.
 local MEDIA = "Interface/AddOns/Meniscus/Media/"
+-- One of the addon's emblems inside a line of words, in a colour (none: the
+-- dim one of words), `size` high (12).
+function AR.Ico(file, c, size)
+    if not str(file) then return "" end
+    c = type(c) == "table" and c or { 0.6, 0.6, 0.65 }
+    size = plain(size) and size or 12
+    return string.format("|T%s%s.tga:%d:%d:0:0:64:64:0:64:0:64:%d:%d:%d|t", MEDIA, (file:gsub("%.tga$", "")), size, size, floor(c[1] * 255), floor(c[2] * 255), floor(c[3] * 255))
+end
 -- A CARD FOUND, PLAYED ON THE SCREEN (0.1.973). The player: "when cards
 -- are acquired, let's have it be a bigger deal, like a level up is, where
 -- the card is thrown onto the center of the screen shortly and then moved
@@ -4179,7 +4247,7 @@ local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
 -- carried ("make any innate 'came with the card' ability locked and
 -- immovable"). Which emblems, and where they stand: Claude's.
 local AC_W, AC_H, AC_GAP, AC_HEAD = 60, 66, 5, 16
-AR.TO_MARK = { foes = "micro_skull", ally = "micro_character", party = "micro_group", self = "micro_up" }
+AR.TO_MARK = { foe = "micro_skull", foes = "micro_skull", ally = "micro_character", party = "micro_group", self = "micro_up" }
 local TRAY_COLS, TRAY_ROWS, TRAY_HEAD = 5, 2, 20
 local TRAY_H = TRAY_HEAD + TRAY_ROWS * AC_H + (TRAY_ROWS - 1) * AC_GAP
 -- TWO PANELS, ONE OVER THE OTHER (0.1.1008). The player, of the rule that
@@ -4219,6 +4287,7 @@ local PAGE_STAT = {
     int = { "Int", { 0.42, 0.66, 1.00 }, "micro_stat_int.tga" },
     spi = { "Spi", { 0.76, 0.62, 0.96 }, "micro_stat_spi.tga" },
 }
+AR.PAGE_STAT = PAGE_STAT
 local PARTY_X = DECK_X + DECK_PW + 16
 local RIGHT_X = PARTY_X + PARTY_W + 16
 local ROOM = 140
@@ -4660,8 +4729,8 @@ function AR.StatLines(f, card)
     line("str", "a blow of " .. f.atk)
     line("agi", "blows miss it " .. floor(AR.MissAt(f) * 100 + 0.5) .. " in 100")
     line("sta", f.hp .. " health")
-    line("int", f.keys.sorcery and ("a Bolt of " .. floor(f.spell * 1.6 + 0.5)) or "no spell yet")
-    line("spi", f.keys.mend and ("a Mend of " .. f.heal) or "no Mend yet")
+    line("int", AR.StatUsed(f, "int") and ("a spell of " .. floor(f.spell * 1.6 + 0.5)) or "no spell yet")
+    line("spi", AR.StatUsed(f, "spi") and ("a healing of " .. f.heal) or "no healing yet")
     return out
 end
 -- THE PAGE'S STATS ARE TILES WITH TOOLTIPS (0.1.977). Under the five
@@ -4740,7 +4809,7 @@ function AR.SpendChoices(a, card, only, k)
             for _, key in ipairs(AR.Gives(f)) do
                 local st = AR.STAT[key]
                 out[#out + 1] = { key = key .. ":" .. u, label = "Spend on " .. (o.n or of.name) .. ": " .. n .. " " .. st.word
-                    .. (AR.Same(card, o) and ", and its xp" or "") .. ((st.key and not of.keys[st.key]) and ("  (no use yet: " .. st.lack .. ")") or "") }
+                    .. (AR.Same(card, o) and ", and its xp" or "") .. ((st.key and not AR.StatUsed(of, key)) and ("  (no use yet: " .. st.lack .. ")") or "") }
             end
         end
     end
@@ -5576,17 +5645,24 @@ local function makeAbilCard(parent)
     b.turn = b:CreateTexture(nil, "ARTWORK")
     b.turn:SetTexture(MEDIA .. "micro_hearth.tga")
     b.turn:SetSize(10, 10)
-    b.turn:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 5, 5)
+    b.turn:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 4, 5)
     b.turn:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
     b.cd = text(b, 8, true, T.textDim)
-    b.cd:SetPoint("LEFT", b.turn, "RIGHT", 2, 0)
+    b.cd:SetPoint("LEFT", b.turn, "RIGHT", 1, 0)
+    -- (what it does, then who it is cast on, as a pair in the side's
+    -- colour; a second skull behind the first where it is every enemy)
+    b.does = b:CreateTexture(nil, "ARTWORK")
+    b.does:SetSize(9, 9)
+    b.does:SetPoint("BOTTOM", b, "BOTTOM", -4, 5)
+    b.to2 = b:CreateTexture(nil, "BORDER")
+    b.to2:SetSize(9, 9)
+    b.to2:SetPoint("BOTTOM", b, "BOTTOM", 10, 5)
     b.to = b:CreateTexture(nil, "ARTWORK")
-    b.to:SetSize(10, 10)
-    b.to:SetPoint("BOTTOM", b, "BOTTOM", 0, 5)
-    b.to:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+    b.to:SetSize(9, 9)
+    b.to:SetPoint("BOTTOM", b, "BOTTOM", 6, 5)
     b.stat = b:CreateTexture(nil, "ARTWORK")
     b.stat:SetSize(10, 10)
-    b.stat:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -5, 5)
+    b.stat:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 5)
     b.plus = text(b, 16, true, T.textDim)
     b.plus:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.plus:SetText("+")
@@ -5623,8 +5699,21 @@ local function fillAbilCard(b, item, own)
     b.cd:SetText((item and ab.cd) and tostring(ab.cd) or "")
     local _, tk = AR.AbilTo(ab)
     local tm = item and AR.TO_MARK[tk]
+    local side = AR.SIDE[AR.AbilSide(ab)]
     b.to:SetShown(tm ~= nil)
-    if tm then b.to:SetTexture(MEDIA .. tm .. ".tga") end
+    b.to2:SetShown(tm ~= nil and tk == "foes")
+    if tm then
+        b.to:SetTexture(MEDIA .. tm .. ".tga")
+        b.to:SetVertexColor(side[1], side[2], side[3], 1)
+        b.to2:SetTexture(MEDIA .. tm .. ".tga")
+        b.to2:SetVertexColor(side[1], side[2], side[3], 0.55)
+    end
+    local dm = item and AR.AbilDoes(item.d) or nil
+    b.does:SetShown(dm ~= nil)
+    if dm then
+        b.does:SetTexture(MEDIA .. dm .. ".tga")
+        b.does:SetVertexColor(side[1], side[2], side[3], 1)
+    end
     local st = item and PAGE_STAT[AR.AbilStat(ab) or ""]
     b.stat:SetShown(st and true or false)
     if st then
@@ -6889,6 +6978,168 @@ function AR:Fight()
     AR.Sound("start")
 end
 -- One step of the fight shown on the cards (`quiet`: skipped through, unheard).
+-- A LEVEL RISING, ON THE BOARD (0.1.1015). The player: "we need fanfare
+-- around a card leveling up." Until now a level was the words "LEVEL UP"
+-- under the card and one sound, and an ability that grew by use (AR.AbilGain,
+-- S.grew) was shown NOWHERE. Now each card of the party that rose, or has an
+-- ability that grew, plays a show on itself as the fight ends, one after
+-- another (AR.LVUP.gap apart, the first with the level's sound): the card
+-- goes white and hops, two coloured copies of it part to the sides and
+-- close (AR.CHROMA, as an ability found), two gold rings widen behind it,
+-- and "LEVEL n" stands on its picture, large then settling, with what grew
+-- under it ("Gash +1"). A card with only an ability grown: the rings, a gold
+-- veil and the ability's name, no white and no hop. Under the switch of the
+-- shows (AR.FanOn). `/men arena levelup` plays it on the party at the table.
+-- All of how it looks: Claude's.
+AR.LVUP = { gap = 0.22, pop = 0.12, flash = 0.5, wash = 1.1, split = 0.4, apart = 10, ring = 0.75, ring2 = 0.2, hold = 1.3, fade = 0.4, hop = 16, big = 1.7 }
+-- What is seen `t` seconds into a card's show (`small`: only an ability
+-- grew): { white, wash, apart, scale, seen }; nothing before it and after.
+function AR.LvPose(t, small)
+    local L = AR.LVUP
+    if not plain(t) or t < 0 or t >= L.hold + L.fade then return nil end
+    local white = small and 0 or (t < L.pop and t / L.pop or max(0, 1 - (t - L.pop) / (L.flash - L.pop)))
+    return {
+        white = white,
+        wash = max(0, 1 - t / L.wash) * (small and 0.3 or 0.5),
+        apart = small and 0 or L.apart * max(0, 1 - t / L.split),
+        scale = t < L.pop and (L.big - (L.big - 1) * t / L.pop) or 1,
+        seen = t < L.hold and 1 or max(0, 1 - (t - L.hold) / L.fade),
+    }
+end
+-- Ring `i` at `t`: how wide (in the card's heights) and how strong.
+function AR.LvRing(t, i)
+    local L = AR.LVUP
+    local u = (t - (i - 1) * L.ring2) / L.ring
+    if not plain(t) or u < 0 or u >= 1 then return nil end
+    return 0.7 + 1.3 * u, (1 - u) * (1 - u)
+end
+function AR.LvMake(c)
+    if c.lvfx ~= nil then return c.lvfx end
+    c.lvfx = false
+    local L = { rings = {}, ghosts = {} }
+    local lv = c:GetFrameLevel()
+    for i, col in ipairs(AR.CHROMA) do
+        local g = CreateFrame("Frame", nil, c)
+        g:SetSize(CW, CH)
+        g:SetFrameLevel(max(0, lv - 1))
+        ns.RoundedRect(g, -8, 0, 11, col[1], col[2], col[3], 1)
+        g:Hide()
+        L.ghosts[i] = g
+    end
+    L.lights = CreateFrame("Frame", nil, c)
+    L.lights:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    L.lights:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+    L.lights:SetFrameLevel(max(0, lv - 1))
+    for i = 1, 2 do
+        local t = L.lights:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(MEDIA .. "halo.tga")
+        t:SetBlendMode("ADD")
+        t:SetPoint("CENTER", c, "CENTER", 0, 0)
+        t:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0)
+        L.rings[i] = t
+    end
+    L.white = CreateFrame("Frame", nil, c)
+    L.white:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    L.white:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+    L.white:SetFrameLevel(lv + 14)
+    L.paint = ns.RoundedRect(L.white, 0, 0, 11, 1, 1, 1, 1)
+    L.words = CreateFrame("Frame", nil, c)
+    L.words:SetSize(2, 2)
+    L.words:SetPoint("CENTER", c.over, "CENTER", 0, 0)
+    L.words:SetFrameLevel(lv + 15)
+    L.title = text(L.words, 16, true)
+    L.title:SetPoint("CENTER", L.words, "CENTER", 0, 6)
+    L.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    L.sub = text(L.words, 10, true)
+    L.sub:SetPoint("TOP", L.words, "CENTER", 0, -6)
+    L.sub:SetWidth(CW - 16)
+    L.sub:SetJustifyH("CENTER")
+    L.sub:SetTextColor(1, 0.93, 0.72)
+    L.lights:Hide()
+    L.white:Hide()
+    L.words:Hide()
+    c.lvfx = L
+    return L
+end
+function AR.LvOff(c)
+    local L = c and c.lvfx
+    if not L then return end
+    L.on = false
+    L.lights:Hide()
+    L.white:Hide()
+    L.words:Hide()
+    for _, g in ipairs(L.ghosts) do g:Hide() end
+end
+-- The show of card `c` begun, `delay` seconds from now. `lv`: the level it
+-- reached (none: only an ability grew); `words`: what grew.
+function AR.LvStart(c, lv, words, delay)
+    if type(c) ~= "table" or not c.f then return false end
+    local ok, L = pcall(AR.LvMake, c)
+    if not ok or not L then
+        if not ok and MinimalUIDB then MinimalUIDB.arenalvfail = tostring(L) end
+        return false
+    end
+    AR.LvOff(c)
+    L.t, L.who, L.small, L.begun = -((plain(delay) and delay > 0) and delay or 0), c.f, not plain(lv), false
+    L.title:SetText(plain(lv) and ("LEVEL " .. lv) or "")
+    L.sub:SetText(str(words) and words or "")
+    L.on = true
+    return true
+end
+-- Every frame, for a card whose show is on.
+function AR.LvStep(c, dt)
+    local L = c.lvfx
+    if not L or not L.on then return end
+    -- (somebody else on the card: the show was the other's)
+    if not c.f or not L.who or (c.f.u or c.f.id) ~= (L.who.u or L.who.id) then return AR.LvOff(c) end
+    L.t = L.t + ((plain(dt) and dt > 0) and dt or 0)
+    if L.t < 0 then return end
+    local p = AR.LvPose(L.t, L.small)
+    if not p then return AR.LvOff(c) end
+    if not L.begun then
+        L.begun = true
+        L.lights:Show()
+        L.white:Show()
+        L.words:Show()
+        if not L.small then c.dy = AR.LVUP.hop end
+    end
+    for i, g in ipairs(L.ghosts) do
+        g:SetShown(p.apart > 0)
+        g:ClearAllPoints()
+        g:SetPoint("CENTER", c, "CENTER", (i == 1 and -1 or 1) * p.apart, 0)
+        g:SetAlpha(min(1, p.apart / 3) * 0.9)
+    end
+    -- (white at the blow, gold after)
+    L.paint(GOLD[1] + (1 - GOLD[1]) * p.white, GOLD[2] + (1 - GOLD[2]) * p.white, GOLD[3] + (1 - GOLD[3]) * p.white, 1)
+    L.white:SetAlpha(max(p.white * 0.85, p.wash) * p.seen)
+    for i, t in ipairs(L.rings) do
+        local wide, strong = AR.LvRing(L.t, i)
+        if wide then t:SetSize(CH * wide, CH * wide) end
+        t:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], wide and strong * (L.small and 0.55 or 0.9) or 0)
+    end
+    L.words:SetScale(p.scale)
+    L.words:SetAlpha(p.seen)
+end
+-- As a won fight ends: the shows of the cards that rose or have an ability
+-- that grew, in the party's order. Returns how many. `sample`: only looked
+-- at (the command): every card at the table, as if it had risen a level.
+function AR.LvShow(sample)
+    if not (sample or AR.FanOn()) then return 0 end
+    local grown, n = {}, 0
+    for _, g in ipairs((not sample and S.grew) or {}) do
+        grown[g.i] = grown[g.i] or {}
+        grown[g.i][#grown[g.i] + 1] = AR.AbilWord(g.item)
+    end
+    for i = 1, #S.party do
+        local c, card = cards[i], S.cards and S.cards[i]
+        local rose = sample and 1 or (S.rose and S.rose[i] or 0)
+        if c and card and (rose > 0 or grown[i]) then
+            local lv = rose > 0 and ((plain(card.lv) and card.lv or 1) + (sample and 1 or 0)) or nil
+            if AR.LvStart(c, lv, grown[i] and table.concat(grown[i], "  ") or nil, (sample and 0 or AR.SND_LEVEL_AFTER) + n * AR.LVUP.gap) then n = n + 1 end
+        end
+    end
+    return n
+end
 function AR.Step(e, quiet)
     local A, D = e.a and cardOf(e.a), e.t and cardOf(e.t)
     if e.cd and A and A.marks then coolMarks(A, e.cd, quiet, AR.TurnAfter(S.result and S.result.events, S.at or 1, e.a)) end
@@ -7000,9 +7251,13 @@ function AR:Finish()
     -- (a fight ended by closing the window ends unheard)
     if win:IsShown() then
         AR.Sound(res.out == "win" and "win" or (res.out == "loss" and "loss" or "time"))
-        local rose = false
+        local rose = res.won and #(S.grew or {}) > 0
         for i in ipairs(S.party) do
             if res.won and S.rose and (S.rose[i] or 0) > 0 then rose = true end
+        end
+        if res.won then
+            local ok, err = pcall(AR.LvShow)
+            if not ok and MinimalUIDB then MinimalUIDB.arenalvfail = tostring(err) end
         end
         if rose then
             if C_Timer and C_Timer.After then
@@ -7081,6 +7336,14 @@ function AR.Tick(_, dt)
                 end
             end
             runMarks(c, dt, S.state == "fight", AR.StepNow())
+            if c.lvfx and c.lvfx.on then
+                -- (a fault in it ends that card's show, not the table)
+                local ok, err = pcall(AR.LvStep, c, dt)
+                if not ok then
+                    c.lvfx.on = false
+                    if MinimalUIDB then MinimalUIDB.arenalvfail = tostring(err) end
+                end
+            end
             if c.foil and c.rim then
                 local k = 0.5 + 0.5 * math.sin(S.now * (c.foilK or 2.2) + i * 1.3)
                 c.edge(c.rim[1] + (1 - c.rim[1]) * k * 0.75, c.rim[2] + (0.9 - c.rim[2]) * k * 0.75, c.rim[3] + (0.6 - c.rim[3]) * k * 0.75, 1)
@@ -8011,6 +8274,12 @@ local function command(rest)
         local ok, lines = pcall(AR.HeroReport, a)
         if not (a and ok) then return ns:Print("The heroes could not be read.") end
         for _, l in ipairs(lines) do ns:Print(l) end
+        return
+    end
+    if rest == "levelup" then
+        AR:Open()
+        local ok, n = pcall(AR.LvShow, true)
+        if not ok or n == 0 then ns:Print("No card at the table to show it on.") end
         return
     end
     if rest == "legacy" then

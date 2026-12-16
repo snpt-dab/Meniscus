@@ -53,6 +53,17 @@ shelf ...") and is not repeated here. Newest decisions first.
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
   The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
+- WHO AN ABILITY IS CAST ON, AND WHAT IT DOES, ON ITS CARD; A LEVEL RISING SHOWN ON THE
+  BOARD (0.1.1015). See "Who an ability is cast on" and "A level rising". UNSEEN IN GAME.
+- MEASURED 2026-12-15, the player: "some cards just kind of stop and don't do anything at
+  all towards the end of the battles". By the rules no standing card ever passes its turn
+  (264 fights replayed with the saved party): see "Who is doing what". NOTHING BUILT for it
+  yet: how a fight is shown is to be agreed first.
+- IDEA FOR LATER, the player's (2026-12-15; NOT BUILT, not to start unasked): "hitting
+  level 60 should give a legendary card for that character".
+- TO TALK ABOUT, the player's (2026-12-15): ability cards levelling by use, "skyrim-style"
+  (they already do, by fights WON: see "A level rising"); weapons in a card's hands (see
+  "Weapons in hand"); the text of the stat tooltips (the text pass).
 - FACTION HEROES (0.1.1014): a hero's card at Honored, Revered and Exalted with a faction,
   by a list of names kept in Arena.lua; never found by chance. See "Faction heroes".
   EVERY NAME IS CLAUDE'S AND UNSEEN IN THIS GAME. UNSEEN IN GAME.
@@ -156,6 +167,143 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Who an ability is cast on (0.1.1015; tag `stage/before-ability-who`)
+
+The player: "let's add a bit to the ability cards so i know what they're doing and who
+it's cast on. i can't tell if some of these are cast on me, or cast on the enemies. also
+let's convert the Strength and other stats to their icons for the ability cards. we need
+to use icons where we can."
+
+**What was wrong, read.** One enemy, the plain case, was said by nothing: no mark on the
+small card and no word in the tooltip (`AR.AbilTo` gave nil). The marks there were (every
+enemy, an ally, the party, itself) all had the one dim colour. The tooltip's line named
+the stat and the turns in words.
+
+**Now.**
+- `AR.AbilTo(ab)` always gives a word and a key ("Enemy", `foe`). `AR.AbilSide(ab)`: `foe`
+  or `own`. `AR.SIDE`: red for the enemy's side, green for your own.
+- `AR.AbilDoes(d)`: an emblem and a key for what it does, the first of: a guard, a healing,
+  a spell, a blow, a cleansing, a stun, then by what it leaves (a curse, a ward or shield,
+  a mending, a boon), then cooldowns. Of the 101 abilities: 31 blows, 22 spells, 13 curses,
+  12 boons, 9 healings, 7 wards, 3 guards, 3 of cooldowns, 1 stun.
+- The small card's foot, left to right: the spiral and the turns; WHAT (9 px); WHO (9 px;
+  a second, fainter skull behind the first where it is every enemy); the stat. What and
+  who are both in the side's colour. The turn mark and the stat each moved one unit
+  outward to make the room; the card did not grow.
+- The tooltip's line (`AR.AbilHead`): school; who, with its mark, in the side's colour;
+  the stat as its emblem in its colour; the spiral and the number. `AR.Ico(file, colour,
+  size)` writes one of the addon's emblems into a line (the game's picture-in-text, as
+  the coins in the bags do).
+
+**Claude's, unasked:** every emblem chosen, the two colours, the places, the skull for one
+enemy (doubled for all), no word for the stat at all in the tooltip.
+
+**Not known:** how 9 px marks read on the card in game.
+
+Section 37 of the test (seven checks).
+
+## A level rising (0.1.1015)
+
+The player: "we need fanfare around a card leveling up."
+
+**What there was.** The words "LEVEL UP" under the card and one sound. An ability that
+grew by use was shown NOWHERE: `AR.Settle` hands back `grew`, and nothing read it.
+
+**Abilities already level by use** (for the talk the player asked for: "we need to talk
+about ability card "use it to level it up", skyrim-style"): a slotted ability used in a
+fight WON gains one (`AR.AbilGain`), and rises after 3, 6, 10 and 15 such fights, to level
+5 at most; each level makes it a tenth stronger (`AR.ABIL_LV`). Not counted: how often it
+was used in the fight, or uses in a fight lost. Nothing on screen says any of this.
+
+**Now** (`AR.LVUP`, `AR.LvPose`, `AR.LvRing`, `AR.LvMake`, `AR.LvStart`, `AR.LvStep`,
+`AR.LvOff`, `AR.LvShow`). As a won fight ends, each card of the party that rose, or has an
+ability that grew, plays a show ON ITSELF, one after another (0.22 s apart, the first with
+the level's sound, 0.7 s after the win's): the card goes white and hops, two coloured
+copies of it part to the sides and close (the colours of an ability found), two gold
+rings widen behind it, and "LEVEL n" stands on its picture, large then settling, with
+what grew under it ("Gash +1"). 1.7 s in all. A card of which only an ability grew: the
+rings, a gold veil and the ability's name; no white, no copies, no hop. The level's sound
+is heard for a grown ability too. Under the switch of the shows (`/men arena fanfare`).
+`/men arena levelup` plays it on the party at the table (unlisted, for looking at it).
+A show that can't be made or faults costs that show only: `MinimalUIDB.arenalvfail`.
+
+**Claude's, unasked:** all of how it looks and its times; that it is on the board and not
+the big show at the screen's top left (five cards rising at once would queue five of
+those); that a grown ability rides the same show.
+
+Section 38 of the test (eleven checks). 60 bugs put back across this section and the
+one above: 59 caught at first (8 by a crash); the one that got through (a fault in the
+shows as a fight ends is not written down) got a check and is caught now.
+
+## A stat's tooltip counts any spell or healing (0.1.1015)
+
+The player: "we need to check the text on the stat tooltips, but this might be the text
+pass you've offered me." Checked, and one thing in them was FALSE, so that was mended now;
+the wording at large still waits for the text pass.
+
+**Read.** Intellect said "How hard its Bolt lands." and Spirit "How much its Mend heals.",
+and "Now:" went by a Bolt or a Mend of the card's own (`f.keys.sorcery`, `f.keys.mend`).
+Since the ability cards any spell lands by Intellect and any healing mends by Spirit
+(`AR.AbilStat`), so a card with Tempest slotted read "no spell yet", and spending a card
+on it said "(no use yet: it knows no spell)".
+
+**Now.** `AR.StatUsed(f, k)`: Strength, Agility and Stamina always; Intellect with any
+ability the card has that goes by Intellect, Spirit likewise. The words: "How hard its
+spells land." / "a spell of N" / "no spell yet" / "it has no spell"; "How much it heals."
+/ "a healing of N" / "no healing yet" / "it has no healing". The number after "a spell of"
+is still a Bolt's (the plain spell blow); an ability's own share of it is on its card.
+
+Section 39 of the test (three checks). 8 bugs put back, each caught (one after a check
+was added: the spend line).
+
+## Who is doing what (measured 2026-12-15; nothing built)
+
+The player: "we need to consider how we're illustrating attack behavior; i'm finding it
+difficult to keep up with who's doing what, and i'm also having a hard time figuring out
+why some cards just kind of stop and don't do anything at all towards the end of the
+battles. i don't think it's because of row issues, but i'm not sure because again, i
+can't really tell what's going on."
+
+**Measured.** The saved party (five cards, two in front, three behind with reach) fought
+264 meetings over the 22 zones in the stand-in, with a note added at every turn of a
+card of the party. 3,198 turns: in every one the card did something (a blow, a spell, an
+ability); 210 were a plain blow that missed. No turn was passed, in the first round or
+the last. The only ways a card does nothing by the rules: it has fallen, it withdrew, or
+it is stunned (said on the card).
+
+**Read: why it looks that way.** A fight is shown one EVENT at a time (0.5 to 0.75 s each:
+every blow, tick, mending and mark is its own step), so with nine cards a round is five to
+seven seconds, and a given card acts once in it. What marks the one acting is a hop of 6
+to 10 units that is gone in a few frames; nothing joins it to its target; the number
+rises on the target. A support card whose party is whole shows its ability's name once
+and nothing else. Late in a fight fewer enemies stand, so more of what happens is ticks
+and marks, and a card's own turn is easier to miss.
+
+**To agree before building:** how the one acting, its target and the kind of action are
+shown. Claude's proposal: the acting card stands raised and rimmed for its whole step; a
+streak runs from it to its target (red a blow, blue a spell, green a healing or boon);
+the target flashes; a card that is stunned, fallen or gone says so on itself all the
+time; a round's number over the middle lane.
+
+## Weapons in hand (read 2026-12-15; nothing built)
+
+The player: "are we able to have paperdolls hold weapons, swapping them out, holding
+specific weapons, etc?"
+
+**Read in the game's source.** A card's picture is a `PlayerModel` frame shown a creature
+(`SetCreature`, or `SetDisplayInfo` where a look is on file). That kind of frame has no
+call for an item. Two other kinds do: `DressUpModel` (`TryOn(link or appearance, hand
+slot)`, `Undress`, `UndressSlot`, `SetSheathed`, `SetItemTransmogInfo`), and
+`CinematicModel` (`EquipItem(itemID)`, `UnequipItems()`), which the game itself uses to
+arm a model shown by its look (`GarrisonMission_SetFollowerModelItems`).
+
+**Not known, and the source cannot say:** whether either call arms a creature's model on
+this game (a beast has no hands; a humanoid shown by `SetCreature` may already hold what
+the creature holds, and whether that can be taken away or swapped is unseen); what a
+card's framing does on those frame kinds. One trial in game settles it: a command that
+shows one humanoid card three ways with an item named, and writes down what each frame
+answered.
 
 ## Faction heroes (0.1.1014; tag `stage/before-faction-heroes`)
 
