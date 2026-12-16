@@ -7372,5 +7372,45 @@ check('59h a picture that holds a weapon is asked a movement of its weapon\'s ki
 check('59i the guide says it: a fight by the rules begins held, Step, Play, Pause, Skip',
       "A fight by the rules begins held: Step shows one turn and Play lets it run (Pause holds it again); Skip lets the rules finish it. A fight you close waits, held, until you come back." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
+# 59j. THE WAND'S HOLDER, FOUND (0.1.1047). The saved record after a fight on 0.1.1046: the picture that holds a weapon was asked 7 movements and told "a movement has ended" 23560 times, every frame, and at each it was set standing: the cast was gone a frame after it was asked.
+lx9(r"""
+AN = AR.ANIM; MinimalUIDB.arenaanimrun = nil
+function mdl9(key) local m = { sets = {}, animKey = key }; m.SetAnimation = function(self, id) self.sets[#self.sets + 1] = id end; return m end
+function sets(m) return table.concat(m.sets, " ") end
+-- standing, the word does nothing
+m1 = mdl9("t"); S.now = 100; AR.AnimEnded(m1); S.now = 102; AR.AnimEnded(m1); S.now = 104; AR.AnimEnded(m1); idle = { sets = sets(m1), storm = m1.storm, run = m1.finRun }
+-- asked: the word in its first moment is not heeded; after it, standing again, once
+c1 = { model = m1 }; okA = AR.AnimAsk(c1, 53); asked = { ok = okA, acting = m1.acting, t = m1.actT, sets = sets(m1) }
+AR.AnimRun(m1, AN.guard / 2); AR.AnimEnded(m1); early = { acting = m1.acting, sets = sets(m1) }
+AR.AnimRun(m1, AN.guard); AR.AnimEnded(m1); ended = { acting = m1.acting, t = m1.actT, sets = sets(m1) }
+AR.AnimEnded(m1); after = sets(m1)
+-- never told: after `most`
+AR.AnimAsk(c1, 17); AR.AnimRun(m1, AN.most - 0.1); notYet = m1.acting; AR.AnimRun(m1, 0.11); late = { acting = m1.acting, sets = sets(m1) }
+-- told every frame: its movements end by the clock
+m2 = mdl9("s"); for i = 1, AN.storm do S.now = 200 + i * 0.016; AR.AnimEnded(m2) end; almost = m2.storm; S.now = S.now + 0.016; AR.AnimEnded(m2); storm = { on = m2.storm, sets = sets(m2) }
+c2 = { model = m2 }; AR.AnimAsk(c2, 53); AR.AnimRun(m2, AN.guard + 0.1); AR.AnimEnded(m2); held = { acting = m2.acting, sets = sets(m2) }
+AR.AnimRun(m2, AN.len - AN.guard - 0.2); before = m2.acting; AR.AnimRun(m2, 0.11); timed = { acting = m2.acting, sets = sets(m2) }
+-- (slow ones, however many, are not that)
+m3 = mdl9(); for i = 1, 60 do S.now = 300 + i * AN.near * 1.5; AR.AnimEnded(m3) end; slow = m3.storm
+-- a beaten one: nothing
+m4 = mdl9(); m4.down = true; m4.acting, m4.actT = 53, 1; AR.AnimEnded(m4); downSets = sets(m4); AR.AnimRun(m4, 5); down = { sets = sets(m4), acting = m4.acting }
+r = MinimalUIDB.arenaanimrun; function row(k, ...) local t = {}; for i, w in ipairs({ ... }) do t[i] = tostring(r[k] and r[k][w]) end; return table.concat(t, " ") end
+cnt = { t = row("t", "done", "ended", "late", "timed", "storm"), s = row("s", "done", "ended", "late", "timed", "storm") }
+-- a card's own picture: its script, the fight's asking, the frame's clock, a card beaten
+pm = C[1].model; pm.down = false; pm.acting = nil; pm.storm = nil; calls = {}; pm.SetAnimation = function(self, id) calls[#calls + 1] = id end
+AR.Step({ k = "hit", a = 1, t = #S.party + 1, dmg = 1, hp = 20, by = 1, r = 1, tn = 120 }); stepped = { acting = pm.acting, calls = table.concat(calls, " ") }
+pm.scripts.OnAnimFinished(pm); scr1 = table.concat(calls, " "); pm.actT = AN.guard + 0.01; pm.scripts.OnAnimFinished(pm); scr2 = { calls = table.concat(calls, " "), acting = pm.acting }
+pm.acting, pm.actT, pm.storm = 16, 0, true; AR.Tick(nil, AN.len + 0.01); ticked = { acting = pm.acting, calls = table.concat(calls, " ") }
+pm.acting, pm.actT = 16, 0; AR.Step({ k = "down", t = 1, by = 1, r = 1, tn = 121 }); fell = { acting = pm.acting, down = pm.down }
+pm.SetAnimation = nil; pm.storm = nil
+""")
+check('59j a picture is set standing at the game\'s word "a movement has ended" only when it was ASKED a movement, and not in that movement\'s first moment: standing, the word does nothing (the wand\'s holder was told every frame, and set standing every frame); one told so every frame is known for it, and its movements end by the clock; one never told ends late; a beaten one is left; each is counted; and the fight, the cards\' pictures and the frame use it',
+      le9('idle.sets') == '' and le9('idle.storm') is None and le9('asked.ok') is True and le9('asked.acting') == 53 and le9('asked.t') == 0 and le9('asked.sets') == '53' and le9('early.acting') == 53 and le9('early.sets') == '53' and le9('ended.acting') is None and le9('ended.t') is None and le9('ended.sets') == '53 0' and le9('after') == '53 0'
+      and le9('notYet') == 17 and le9('late.acting') is None and le9('late.sets') == '53 0 17 0' and le9('almost') is None and le9('storm.on') is True and le9('storm.sets') == '' and le9('held.acting') == 53 and le9('held.sets') == '53' and le9('before') == 53 and le9('timed.acting') is None and le9('timed.sets') == '53 0'
+      and le9('slow') is None and le9('downSets') == '' and le9('down.sets') == '' and le9('down.acting') is None and le9('cnt.t') == '6 1 1 nil nil' and le9('cnt.s') == '22 nil nil 1 1' and le9('AN.guard') == 0.3 and le9('AN.len') == 1.1 and le9('AN.len') < le9('AN.most')
+      and le9('stepped.acting') == 16 and le9('stepped.calls') == '16' and le9('scr1') == '16' and le9('scr2.calls') == '16 0' and le9('scr2.acting') is None and le9('ticked.acting') is None and le9('ticked.calls') == '16 0 0' and le9('fell.acting') is None and le9('fell.down') is True
+      and SRC.count('SetScript("OnAnimFinished", function(self) AR.AnimEnded(self) end)') == 2,
+      (le9('idle.sets'), le9('asked.sets'), le9('early.sets'), le9('ended.sets'), le9('after'), le9('late.sets'), le9('almost'), le9('storm.on'), le9('held.sets'), le9('timed.sets'), le9('slow'), le9('down.sets'), le9('cnt.t'), le9('cnt.s'), le9('stepped.calls'), le9('scr1'), le9('scr2.calls'), le9('ticked.calls'), le9('fell.acting')))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

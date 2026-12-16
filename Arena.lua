@@ -5630,7 +5630,7 @@ local function makeCard(i, host)
     local okM, m = pcall(CreateFrame, "PlayerModel", nil, clip)
     if okM and m then
         m:SetAllPoints(clip)
-        m:SetScript("OnAnimFinished", function(self) pcall(AR.AnimCount, self, "done") if not self.down then pcall(self.SetAnimation, self, 0) end end)
+        m:SetScript("OnAnimFinished", function(self) AR.AnimEnded(self) end)
         m.where, m.home = "card", clip
         AR.Framing(m)
         -- (and once more when what was asked for has arrived: whether a
@@ -6084,11 +6084,68 @@ function AR.AnimNote(c, id, ok, err)
     t[key] = (t[key] and (t[key] .. " | ") or "") .. tostring(kind) .. ", asked " .. tostring(id) .. ": " .. (ok and "went through" or ("failed, " .. tostring(err)))
         .. ", has " .. (type(m.HasAnimation) == "function" and table.concat(has, " ") or "no HasAnimation")
 end
+-- FOUND (0.1.1047), read 2026-12-16 after a fight on 0.1.1046: "armed <n>
+-- wand" = asked 7, done 23560, and its movements "asked 16: went through |
+-- asked 53: went through"; the plain pictures: asked 12, done 197 and the
+-- like. So on the picture that holds a weapon the game says "a movement
+-- has ended" EVERY FRAME, and what was done at that word, for every
+-- picture and whatever it was doing, was to set it standing again: the
+-- cast was asked, and a frame later it was standing. (It did not arrive
+-- anew and was not handed its weapon again: neither is counted once.)
+-- Whether the game says it every frame of itself or only because it was
+-- set standing every frame is NOT known, so both are met:
+--  * a picture is set standing at that word only when it was ASKED a
+--    movement (`m.acting`), and not in the first `guard` of a second of
+--    it; standing, it is left alone;
+--  * a picture told so `storm` times running, less than `near` apart,
+--    while it stands, is one that is told every frame (`m.storm`): its
+--    movements are not ended by that word but after `len` seconds;
+--  * and a movement whose end is never told ends after `most`.
+-- Counted beside the rest (`arenaanimrun`): `ended` (by the game's word),
+-- `timed` (after `len`), `late` (after `most`), `storm` (found to be told
+-- every frame). The numbers: Claude's.
+AR.ANIM = { guard = 0.3, len = 1.1, most = 2.5, near = 0.1, storm = 20 }
+function AR.AnimAsk(c, id)
+    local m = c.model
+    m.acting, m.actT = id, 0
+    return pcall(m.SetAnimation, m, id)
+end
+function AR.AnimIdle(m, why)
+    m.acting, m.actT = nil, nil
+    pcall(m.SetAnimation, m, 0)
+    pcall(AR.AnimCount, m, why)
+end
+-- The game's word that a picture's movement has ended.
+function AR.AnimEnded(m)
+    pcall(AR.AnimCount, m, "done")
+    if m.down then return end
+    if not m.acting then
+        local now = AR.State.now or 0
+        m.finRun = (m.finAt and now - m.finAt < AR.ANIM.near) and (m.finRun or 0) + 1 or 0
+        m.finAt = now
+        if m.finRun >= AR.ANIM.storm and not m.storm then
+            m.storm = true
+            pcall(AR.AnimCount, m, "storm")
+        end
+        return
+    end
+    if m.storm or (m.actT or 0) < AR.ANIM.guard then return end
+    AR.AnimIdle(m, "ended")
+end
+-- Every frame, for a picture that was asked a movement.
+function AR.AnimRun(m, dt)
+    if m.down then
+        m.acting, m.actT = nil, nil
+        return
+    end
+    m.actT = (m.actT or 0) + dt
+    if m.actT >= (m.storm and AR.ANIM.len or AR.ANIM.most) then AR.AnimIdle(m, m.storm and "timed" or "late") end
+end
 function AR.AnimTry(id)
     local n = 0
     for _, c in ipairs(cards) do
         if c.f and c.model and c:IsShown() then
-            local ok, err = pcall(c.model.SetAnimation, c.model, id)
+            local ok, err = AR.AnimAsk(c, id)
             pcall(AR.AnimNote, c, id, ok, err)
             n = n + 1
         end
@@ -6186,7 +6243,7 @@ local function fillCard(c, f)
             end
         end
     elseif c.model and not f.pc then
-        c.model.down = false
+        c.model.down, c.model.acting = false, nil
         pcall(c.model.SetAnimation, c.model, 0)
     end
     if AR.FlipSide(c) then pcall(AR.BackFill, c, true) end
@@ -10019,7 +10076,7 @@ function AR.Step(e, quiet)
         float(D, (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. e.dmg .. ((e.s or 0) > 0 and "!" or "")), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }, true)
         if A.model then
             local move = AR.AnimFor(A)
-            local okA, errA = pcall(A.model.SetAnimation, A.model, move)
+            local okA, errA = AR.AnimAsk(A, move)
             pcall(AR.AnimNote, A, move, okA, errA)
         end
     elseif e.k == "miss" then
@@ -10072,7 +10129,7 @@ function AR.Step(e, quiet)
         D.under:SetText(e.t > #S.party and "Beaten" or "Fallen")
         D.under:SetTextColor(RED[1], RED[2], RED[3])
         if D.model then
-            D.model.down = true
+            D.model.down, D.model.acting = true, nil
             pcall(D.model.SetAnimation, D.model, AR.ANIM_DEATH)
         end
     end
@@ -10301,6 +10358,7 @@ function AR.Tick(_, dt)
                 end
             end
             runMarks(c, dt, S.state == "fight", AR.StepNow())
+            if c.model and c.model.acting then AR.AnimRun(c.model, dt) end
             if c.chips then AR.ChipsRun(c, dt) end
             if c.flipT ~= nil or c.backUp then
                 if S.state == "fight" then AR.FlipOff(c) else pcall(AR.FlipStep, c, dt) end
@@ -11737,7 +11795,7 @@ function AR.ArmPicture(c, want)
             local ok, d = pcall(CreateFrame, "DressUpModel", nil, parent)
             if ok and d and type(d.TryOn) == "function" then
                 if parent then d:SetAllPoints(parent) end
-                d:SetScript("OnAnimFinished", function(self) pcall(AR.AnimCount, self, "done") if not self.down then pcall(self.SetAnimation, self, 0) end end)
+                d:SetScript("OnAnimFinished", function(self) AR.AnimEnded(self) end)
                 d.where = first.where
                 AR.Framing(d)
                 pcall(d.SetScript, d, "OnModelLoaded", AR.Arrived)
