@@ -9092,8 +9092,9 @@ end
 --   THE STRIP, in the room between the sides: the round's number, then
 --     everyone in the order they act (`e.order`, which the fight sets on
 --     a round's first event); those done dim, the fallen struck out, the
---     one acting a larger row; then, faint, the round after (known where
---     the whole fight is: by the rules).
+--     one acting a larger row. (Until 0.1.1041 the round after stood under
+--     it, faint; and only the acting row said what it did: see THE
+--     ROUND'S PLAN.)
 --   A BEAT A TURN (`e.tn`): the acting row says who, what (the ability's
 --     mark and name) and to whom, and what came of it as it lands. The
 --     turn's events follow each other quickly, with ONE sound (a fall is
@@ -9105,7 +9106,7 @@ end
 --     unless that menu says by hand (AR.TURNS, "rules" again).
 -- `turn`, `sub`, `round`: of a step (the wait between two turns, between
 -- two events of one turn, and what a new round adds).
-AR.BEAT = { leaves = { venom = "poison", bane = "poison", plague = "weak", hex = "blind" }, turn = 2, sub = 0.3, round = 1.2, w = 128, rowH = 20, gap = 2, bigH = 58, top = 34, most = 20, done = 0.35, faint = 0.4, lit = 0.6 }
+AR.BEAT = { leaves = { venom = "poison", bane = "poison", plague = "weak", hex = "blind" }, turn = 2, sub = 0.3, round = 1.2, w = 128, rowH = 20, gap = 2, bigH = 58, top = 34, most = 20, done = 0.35, faint = 0.4, lit = 0.6, midH = 38, pip = 15, cardPip = 20, pipAt = 6, pipDone = 0.4 }
 AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27,
     order = { "stun", "poison", "burn", "bleed", "rot", "weak", "blind", "mark", "seal", "guard", "ward", "shield", "might", "blur", "thorns", "regen" },
     mark = {
@@ -9195,16 +9196,88 @@ function AR.StepNow()
     if e.r ~= p.r then return step * (B.turn + B.round) end
     return step * B.turn
 end
--- The round after the one event `at` is of: its order, where the fight
--- has got that far in the telling.
-function AR.NextOrder(ev, at)
-    local e = type(ev) == "table" and ev[at] or nil
-    if type(e) ~= "table" or not plain(e.r) then return nil end
-    for j = at + 1, #ev do
-        local v = ev[j]
-        if type(v) == "table" and plain(v.r) and v.r > e.r then return type(v.order) == "table" and v.order or nil end
+-- THE ROUND'S PLAN AND THE ORDER'S PIPS (0.1.1041). The player: "for the
+-- battle turns, i would like to have an order pip at the top left of each
+-- card, and have each card expanded. this isn't as interactive as octopath
+-- or other games would be, so i don't need to see the next round's order.
+-- but i do think it's interesting to see what the round's plan is, to see
+-- who will use which abilities." So:
+--   EVERY ROW of the strip is open: its number in the round's order (a
+--     pip at its top left), its name, and WHAT IT WILL DO: the ability's
+--     mark and name and whom it is for. Until 0.1.1041 only the row acting
+--     said so, and the others were a name. A row that has acted keeps what
+--     it did and what came of it.
+--   THE SAME PIP stands on the top left corner of each card at the table
+--     (AR.OrderPips): which turn of the round is that card's.
+--   THE ROUND AFTER is told no more (AR.NextOrder, the faint rows).
+-- Whose reading is whose: "each card expanded" is read as each ROW of the
+-- strip; the pips on both the rows and the table's cards, and the row's
+-- suit giving way to the pip, are Claude's.
+-- WHERE THE PLAN COMES FROM (AR.StripPlan): by the rules a fight is whole
+-- when it begins, so a turn still to come is read out of what will happen
+-- (AR.TurnOf), and is what that card DOES, not a guess. Two things are held
+-- back so the strip does not tell a blow before it lands: a turn that will
+-- be lost to a stun is blank until the card is stunned, and a card that
+-- will fall before its turn is blank. By hand nothing ahead is known, and a
+-- row says what it does when it has done it.
+function AR.StripPlan(R, ev, at)
+    if type(R) ~= "table" or type(ev) ~= "table" or not plain(at) then return 0 end
+    local n, x = 0, at
+    while type(ev[x]) == "table" and ev[x].r == R.r do
+        local v = ev[x]
+        if v.by ~= nil and v.k ~= "time" then
+            local o = AR.TurnOf(ev, x)
+            for _, row in ipairs(R.rows) do
+                if row.i == o.by and row.st == "wait" and (row.plan == nil or row.plan.tn == o.tn) then
+                    if not row.plan then n = n + 1 end
+                    row.plan = o
+                    break
+                end
+            end
+            x = o.last + 1
+        else
+            x = x + 1
+        end
     end
-    return nil
+    return n
+end
+-- What a row that waits says it will do: nothing for a turn that will be
+-- lost, unless the card is stunned already.
+function AR.PlanShown(x)
+    local o = type(x) == "table" and x.plan or nil
+    if type(o) ~= "table" then return nil end
+    if o.kind == "skip" then
+        local st = type(S.sts) == "table" and S.sts[x.i] or nil
+        if not (type(st) == "table" and st.stun) then return nil end
+    end
+    return o
+end
+-- A pip of the order: a disc with a number. `now`: the one acting, lit.
+function AR.PipMake(parent, size, font)
+    local p = CreateFrame("Frame", nil, parent)
+    p:SetSize(size, size)
+    p.edge = p:CreateTexture(nil, "ARTWORK", nil, 1)
+    p.edge:SetTexture(MEDIA .. "circle.tga")
+    p.edge:SetAllPoints(p)
+    p.disc = p:CreateTexture(nil, "ARTWORK", nil, 2)
+    p.disc:SetTexture(MEDIA .. "circle.tga")
+    p.disc:SetPoint("TOPLEFT", p, "TOPLEFT", 1.5, -1.5)
+    p.disc:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -1.5, 1.5)
+    p.num = text(p, font, true)
+    p.num:SetPoint("CENTER", p, "CENTER", 0, 0)
+    p:Hide()
+    return p
+end
+function AR.PipSet(p, n, st)
+    if not p then return false end
+    local now = st == "now"
+    p.edge:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    if now then p.disc:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1) else p.disc:SetVertexColor(0.05, 0.05, 0.06, 1) end
+    p.num:SetText(tostring(n))
+    if now then p.num:SetTextColor(0.05, 0.05, 0.06) else p.num:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+    p.n, p.st = n, st
+    p:Show()
+    return true
 end
 -- The strip's state from the event shown (number `at` of the fight's, or
 -- one made up): a round's first makes its rows; the one whose turn it is
@@ -9218,10 +9291,11 @@ function AR.StripStep(e, at)
     if type(e.order) == "table" or not R or R.r ~= e.r then
         R = { r = e.r, rows = {}, res = {}, fell = {} }
         for j, i in ipairs(type(e.order) == "table" and e.order or { e.by }) do R.rows[j] = { i = i, st = "wait" } end
-        R.next = mine and AR.NextOrder(ev, at) or nil
         R.lit = AR.BEAT.lit
         S.strip = R
     end
+    -- (what the rows still waiting will do, as far as the fight is told)
+    if mine then AR.StripPlan(R, ev, at) end
     if e.by ~= nil and (R.tn ~= e.tn or R.by ~= e.by or not R.cur) then
         -- (a turn begins: its row, the next of that fighter's still waiting)
         local found
@@ -9236,9 +9310,12 @@ function AR.StripStep(e, at)
         R.rows[found].st = "now"
         R.cur, R.tn, R.by, R.res = found, e.tn, e.by, {}
         R.turn = mine and AR.TurnOf(ev, at) or AR.TurnOf({ e }, 1)
+        -- (the row keeps what it did and what came of it)
+        R.rows[found].turn, R.rows[found].res = R.turn, R.res
     elseif R.asked then
         -- (the turn the table asked about: now it is known what it was)
         R.turn = mine and AR.TurnOf(ev, at) or AR.TurnOf({ e }, 1)
+        if R.cur and R.rows[R.cur] then R.rows[R.cur].turn = R.turn end
     end
     R.asked = nil
     if e.k == "down" and plain(e.t) then R.fell[e.t] = true end
@@ -9277,13 +9354,16 @@ function AR.StripMake()
         r.bar = r:CreateTexture(nil, "ARTWORK")
         r.bar:SetColorTexture(1, 1, 1, 1)
         r.bar:SetWidth(2)
+        -- (its turn's number; a skull in that place for one that fell)
+        r.pip = AR.PipMake(r, B.pip, 9)
+        r.pip:SetPoint("TOPLEFT", r, "TOPLEFT", 6, -2.5)
         r.icon = r:CreateTexture(nil, "ARTWORK")
         r.icon:SetSize(11, 11)
         r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -4.5)
         r.name = text(r, 9, true)
         -- (each line by its two TOP corners: a second anchor at the row's
         -- middle would stretch a line down a taller row, over the next)
-        r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 23, -5)
+        r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 26, -5)
         r.name:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -5)
         r.name:SetJustifyH("LEFT")
         r.name:SetWordWrap(false)
@@ -9300,16 +9380,16 @@ function AR.StripMake()
         r:Hide()
         P.rows[j] = r
     end
-    -- (between this round and the one after: a hairline)
-    P.rule = P:CreateTexture(nil, "ARTWORK")
-    P.rule:SetColorTexture(T.textDim[1], T.textDim[2], T.textDim[3], 0.35)
-    P.rule:SetSize(B.w - 24, 1)
-    P.rule:Hide()
     P:Hide()
     win.strip = P
     return P
 end
--- The strip drawn from its state.
+-- The strip drawn from its state. A row acting, and one that has acted,
+-- is three lines (its name; what it does and to whom; what came of it); one
+-- that waits is two (its name; what it will do); one that fell is its name.
+-- Where a round is too long for the strip's room, the rows that have acted
+-- fall back to their names (`P.tight` 1), and if that is not enough those
+-- that wait do too (2).
 function AR.StripPaint()
     local R = S.strip
     local P = AR.StripMake()
@@ -9319,60 +9399,113 @@ function AR.StripPaint()
         return false
     end
     local B, all = AR.BEAT, S.all or {}
+    local function high(st, lv)
+        if st == "out" or (lv >= 1 and st == "done") or (lv >= 2 and st == "wait") then return B.rowH end
+        return (st == "now" or st == "done") and B.bigH or B.midH
+    end
+    local function stOf(x) return (R.fell[x.i] and x.st ~= "now") and "out" or x.st end
+    local room, tight = AR.Layout.panelH - B.top, 0
+    for lv = 0, 2 do
+        local need = 0
+        for j, x in ipairs(R.rows) do
+            if j <= B.most then need = need + high(stOf(x), lv) + B.gap end
+        end
+        tight = lv
+        if need - B.gap <= room then break end
+    end
     local n, y = 0, 0
-    local function row(i, st, faint)
+    local function row(j, x, st)
         if n >= B.most then return end
         n = n + 1
+        local i = x.i
         local r, f = P.rows[n], all[i]
         local foe = i > #(S.party or {})
         local side = foe and RED or T.accent
         local now = st == "now"
+        local h = high(st, tight)
         r:ClearAllPoints()
         r:SetPoint("TOP", P, "TOP", 0, -y)
-        r:SetHeight(now and B.bigH or B.rowH)
-        y = y + (now and B.bigH or B.rowH) + B.gap
+        r:SetHeight(h)
+        y = y + h + B.gap
         r.bar:ClearAllPoints()
         r.bar:SetPoint("TOP" .. (foe and "RIGHT" or "LEFT"), r, "TOP" .. (foe and "RIGHT" or "LEFT"), foe and -2 or 2, -4)
         r.bar:SetPoint("BOTTOM" .. (foe and "RIGHT" or "LEFT"), r, "BOTTOM" .. (foe and "RIGHT" or "LEFT"), foe and -2 or 2, 4)
         r.bar:SetVertexColor(side[1], side[2], side[3], 1)
-        local suit = f and AR.SUIT[f.suit or ""] or nil
         if st == "out" then
             r.icon:SetTexture(MEDIA .. "micro_skull.tga")
             r.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
-        elseif suit then
-            r.icon:SetTexture(MEDIA .. suit.icon .. ".tga")
-            r.icon:SetVertexColor(suit.color[1], suit.color[2], suit.color[3], 1)
+            r.pip:Hide()
+        else
+            AR.PipSet(r.pip, j, st)
         end
-        r.icon:SetShown(st == "out" or suit ~= nil)
+        r.icon:SetShown(st == "out")
         r.name:SetText(f and str(f.name) and f.name or "")
         local nc = now and { 1, 1, 1 } or T.text
         r.name:SetTextColor(nc[1], nc[2], nc[3])
         if now then r.edge(GOLD[1], GOLD[2], GOLD[3], 1) else r.edge(0.2, 0.2, 0.22, 1) end
-        r.what:SetShown(now)
-        r.res:SetShown(now)
-        if now then
-            local word, mark, to = AR.TurnWords(R.turn, all)
-            r.what:SetText((mark and (AR.Ico(mark[1], mark[2], 11) .. " ") or "") .. (word or "") .. (to and (hex(T.textDim) .. "  >  |r" .. hex(T.text) .. to .. "|r") or ""))
-            r.res:SetText(table.concat(R.res, "  "))
+        -- (what it does: the turn itself once it has begun, the plan before)
+        local o
+        if now then o = R.turn elseif st == "done" then o = x.turn else o = AR.PlanShown(x) end
+        local says = ""
+        if h >= B.midH and o then
+            local word, mark, to = AR.TurnWords(o, all)
+            says = (mark and (AR.Ico(mark[1], mark[2], 11) .. " ") or "") .. (word or "") .. (to and (hex(T.textDim) .. "  >  |r" .. hex(T.text) .. to .. "|r") or "")
         end
-        r.st, r.i, r.faint = st, i, faint or nil
-        r:SetAlpha(faint and B.faint or ((st == "done" or st == "out") and B.done or 1))
+        r.what:SetText(says)
+        local wc = now and GOLD or T.text
+        r.what:SetTextColor(wc[1], wc[2], wc[3])
+        r.what:SetShown(h >= B.midH)
+        r.res:SetShown(h >= B.bigH)
+        if h >= B.bigH then r.res:SetText(table.concat((now and R.res) or x.res or {}, "  ")) end
+        r.st, r.i, r.n, r.plan = st, i, j, (st == "wait") and o or nil
+        r:SetAlpha((st == "done" or st == "out") and B.done or 1)
         r:Show()
     end
-    for _, x in ipairs(R.rows) do row(x.i, (R.fell[x.i] and x.st ~= "now") and "out" or x.st) end
-    local after = type(R.next) == "table" and #R.next > 0 and n < B.most
-    P.rule:SetShown(after)
-    if after then
-        P.rule:ClearAllPoints()
-        P.rule:SetPoint("TOP", P, "TOP", 0, -(y + 3))
-        y = y + 8 + B.gap
-        for _, i in ipairs(R.next) do row(i, "wait", true) end
-    end
+    for j, x in ipairs(R.rows) do row(j, x, stOf(x)) end
     for j = n + 1, #P.rows do P.rows[j]:Hide() end
-    P.shownRows = n
+    P.shownRows, P.tight = n, tight
     P:Show()
     win.vs:Hide()
+    AR.OrderPips()
     return true
+end
+-- THE ORDER ON THE TABLE: on the top left corner of each card that has a
+-- turn this round, the number of that turn (the next it has, where it has
+-- two; its last when all are done, dim); lit while it acts; none for a card
+-- that fell, and none outside a fight (the strip is painted as a fight
+-- ends, and that takes them down). One size on the screen whatever the
+-- card's (a party's card is drawn small, a pack's smaller, a boss's large).
+function AR.OrderPips()
+    local B = AR.BEAT
+    local R = S.state == "fight" and S.strip or nil
+    local of = {}
+    if R then
+        for j, x in ipairs(R.rows) do
+            local was = of[x.i]
+            if not R.fell[x.i] and (not was or was.st == "done") then of[x.i] = { n = j, st = x.st } end
+        end
+    end
+    local shown = 0
+    for _, c in ipairs(cards) do
+        if c.order then c.order:Hide() end
+    end
+    for i, o in pairs(of) do
+        local c = cardOf(i)
+        if c then
+            if not c.order then
+                c.order = AR.PipMake(c, B.cardPip, 11)
+                c.order:SetFrameLevel(c:GetFrameLevel() + 13)
+            end
+            local k = (plain(c.k) and c.k > 0) and c.k or 1
+            c.order:SetScale(1 / k)
+            c.order:ClearAllPoints()
+            c.order:SetPoint("CENTER", c, "TOPLEFT", B.pipAt * k, -B.pipAt * k)
+            AR.PipSet(c.order, o.n, o.st)
+            c.order:SetAlpha(o.st == "done" and B.pipDone or 1)
+            shown = shown + 1
+        end
+    end
+    return shown
 end
 -- What is on a card, as marks down the right of its picture under its
 -- suit: a disc, the status's mark in its colour, the turns left. `t`:
