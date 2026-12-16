@@ -74,6 +74,24 @@ shelf ...") and is not repeated here. Newest decisions first.
   side into the center and the kind of phases the card front into the back of it, then
   showing the back of the card." So the scale animation on a card DOES play on this
   game, and the back shows. Said as a description, not a complaint: nothing changed.
+- WEAPON CARDS, PROPOSED 2026-12-16 (the player: "Propose a design"); NOT ANSWERED, do
+  not build before it is. All of it Claude's:
+  - WHAT: a real weapon of the game with its own look, one to a card, in a slot of its
+    own (not an ability's); in the creature's hand on the picture.
+  - GOT: every weapon the player loots becomes a card, once an item (the game says a
+    looted item, its kind, its equip place and its quality; nothing of classic is
+    hard-coded). Quality is the tier's colour. Other way offered: only what was worn.
+  - DOES, one thing a kind, from what a fight already has: sword more attack; axe
+    Bleed; mace Stun; dagger and fist Agility; polearm Reach; bow, gun, crossbow and
+    thrown Reach and the enemy's back row; staff and wand spells and heals. Quality
+    says how much. By hand no new choice: it changes Strike.
+  - WHO: humanoid cards only (hands); a player's card holds one as an icon.
+  - WHERE: "Weapons" in the tray's filter, small cards as abilities are; dragged onto
+    a card or set on its page; named on its back.
+  - NOT IN THE FIRST: levelling a weapon, the off hand and shields, two-handers being
+    different, enemies armed.
+  - ORDER: (1) pictures become `DressUpModel` and hold a weapon by a command, falling
+    back to today's picture; (2) loot, tray, slot; (3) what it does in a fight.
 - WEAPONS IN HAND WORK ON `DressUpModel`, SETTLED (seen 2026-12-16: a card's creature
   and the player, both armed by `TryOn`). Weapon cards are to DESIGN WITH THE PLAYER,
   not to start unasked. See "Weapons in hand".
