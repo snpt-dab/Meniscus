@@ -112,11 +112,25 @@ HEALTH_PER_STAMINA, MANA_PER_INTELLECT = 10, 15
 function GetInventoryItemLink() return nil end
 TIP = { lines = {} }
 local function word(v) if HID[v] ~= nil then return "<hidden>" end return tostring(v) end
-function TIP:SetText(t) self.title = word(t) end
+-- As the game's: SetText begins the tooltip anew; a double line asked for
+-- on an empty tooltip IS its first row (name left, `right` on the right,
+-- both in the heading type). NOROW: a game that will not take a hidden
+-- figure as a row's right half (not known of the real one).
+NOROW = false
+function TIP:ClearLines() self.lines, self.title, self.right, self.headCol, self.rightCol = {}, nil, nil, nil, nil end
+function TIP:SetText(t, r, g, b) self:ClearLines() self.title = word(t) self.headCol = { r, g, b } end
 function TIP:AddLine(t, r, g, b) self.lines[#self.lines + 1] = word(t) .. ((r == 0.6 and g == 0.6) and " (dim)" or "") end
-function TIP:AddDoubleLine(l, r) self.lines[#self.lines + 1] = word(l) .. "=" .. word(r) end
+function TIP:AddDoubleLine(l, r, lr, lg, lb, rr, rg, rb)
+  if NOROW and HID[r] ~= nil then error("a hidden value is not taken here") end
+  if self.title == nil and #self.lines == 0 then
+    self.title, self.right, self.headCol, self.rightCol = word(l), word(r), { lr, lg, lb }, { rr, rg, rb }
+  else
+    self.lines[#self.lines + 1] = word(l) .. "=" .. word(r)
+  end
+end
+function tipTitle() return tostring(TIP.title) .. (TIP.right and (" | " .. TIP.right) or "") end
 function tipOf(section, label)
-  TIP.lines, TIP.title = {}, nil
+  TIP:ClearLines()
   local ok, d = pcall(STATS, "player")
   if not ok then return "ERROR " .. tostring(d) end
   local sec, hit = "?", nil
@@ -127,7 +141,7 @@ function tipOf(section, label)
   if not hit then return "NO ROW" end
   local ok2, e = pcall(hit.tooltip, TIP)
   if not ok2 then return "ERROR " .. tostring(e) end
-  return tostring(TIP.title) .. " / " .. table.concat(TIP.lines, " ~ ")
+  return tipTitle() .. " / " .. table.concat(TIP.lines, " ~ ")
 end
 function newCard()
   local c = { attrs = {}, corners = {}, radarScale = fontString(), set = {},
@@ -145,7 +159,8 @@ function newCard()
 end
 -- A tile's tooltip from the facts down, as both tiles write it.
 function attrTip(unit, i, tile)
-  TIP.lines, TIP.title = {}, nil
+  TIP:ClearLines()
+  TIP.title = "(a tile)"
   local ok, e = pcall(function()
     local base, pos, neg, fx, kept = C.AttrFacts(unit, i, tile.base, tile.eff, tile.pos, tile.neg)
     if rawtype(base) == "number" then TIP:AddDoubleLine("Base", base) end
@@ -263,7 +278,7 @@ check('tips, out of a fight: every row has one, none raises', not [k for k, v in
 check('tips, out of a fight: attack power says what it gives and where it comes from',
       out0[('Melee', 'Attack power')] == 'Melee attack power / Adds 7.0 damage per second to your melee attacks. ~   ~ Base=80 ~ From gear and buffs=+18', out0[('Melee', 'Attack power')])
 check('tips, out of a fight: damage per second, armor\'s share, the schools',
-      'Damage per second=20.7' in out0[('Melee', 'Damage')] and out0[('Defense', 'Armor')].startswith('Armor  882 / Takes ')
+      'Damage per second=20.7' in out0[('Melee', 'Damage')] and out0[('Defense', 'Armor')].startswith('Armor | 882 / Takes ')
       and 'Against level 18=' in out0[('Defense', 'Armor')] and 'Base=700' in out0[('Defense', 'Armor')] and 'Fire=40' in out0[('Spell', 'Bonus damage')]
       and 'While casting=5 / 5s' in out0[('Spell', 'Mana regen')], out0)
 check('tips, out of a fight: no note about a fight anywhere', not [k for k, v in out0.items() if 'fight' in v], out0)
@@ -285,7 +300,7 @@ lua.execute('FIGHT = false')
 out1 = tips()
 check('tips, after the fight: worked out anew from the new figures, no note',
       out1[('Melee', 'Attack power')] == 'Melee attack power / Adds 10.0 damage per second to your melee attacks. ~   ~ Base=80 ~ From gear and buffs=+60'
-      and out1[('Defense', 'Armor')].startswith('Armor  1200 / ') and 'Damage per second=26.7' in out1[('Melee', 'Damage')] and not [k for k, v in out1.items() if 'fight' in v], out1)
+      and out1[('Defense', 'Armor')].startswith('Armor | 1200 / ') and 'Damage per second=26.7' in out1[('Melee', 'Damage')] and not [k for k, v in out1.items() if 'fight' in v], out1)
 lua.execute('FIGHT = true')
 in4 = tips()
 check('tips, the next fight: by the reading before THAT fight', in4[('Melee', 'Attack power')] == out1[('Melee', 'Attack power')] + NOTE
@@ -309,10 +324,10 @@ P2 = STATTIP("Petrow", { "one" })
 ''')
 check('kept by its title less the figure at its end', ev('KEPTTIP("player", A1, false) == A1') and ev('KEPTTIP("player", A2, true) ~= A2 and KEPTTIP("player", A2, true) ~= A1'))
 ev('KEPTTIP("player", A2, true)(TIP)')
-check('... and the kept one keeps its own title', ev('TIP.title') == 'Armor  882')
+check('... and the kept one keeps its own title, name left and figure right', ev('tipTitle()') == 'Armor | 882', ev('tipTitle()'))
 check('... made once, not at every look', ev('KEPTTIP("player", A2, true) == KEPTTIP("player", A2, true)'))
 ev('A1(TIP)')
-lua.execute('TIP.lines = {} A1(TIP)')
+lua.execute('A1(TIP)')
 check('... and the tooltip it was kept from is left as it was made', ev('#TIP.lines') == 3 and 'As it stood' not in ' '.join(ev('TIP.lines').values()))
 check('a pet\'s row is never kept: another pet could be out', ev('KEPTTIP("pet", P1, false) == P1') and ev('KEPTTIP("pet", P2, true) == P2'))
 check('a tooltip not made by the sheet\'s own maker is handed back', ev('(function() local f = function() end return KEPTTIP("player", f, true) == f end)()') and ev('KEPTTIP("player", nil, true)') is None)
@@ -379,6 +394,42 @@ lua.execute('FIGHT = false')
 check('the tiles and the graph\'s corners both go by the kept facts', SRC.count('C.AttrFacts(self.unit or "player", self.index or i,') == 2
       and SRC.count('C.AttrTail(GameTooltip, fx, kept, a[3][1], a[3][2], a[3][3])') == 2 and 'pcall(attrEffects, self.index' not in SRC)
 check('a reading of the five is taken as a fight begins and ends', '        pcall(statsData, "player")\n        pcall(C.KeepAttrs)\n' in SRC)
+
+# 9. (0.1.1040) The top row: the name on the left, the figure on the right.
+lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)
+lua.execute('MinimalUIDB = {} FIGHT = false NOROW = false')
+def head(args):
+    lua.execute('TIP:ClearLines() TIP:AddLine("left over") HOW = C.TipHead(TIP, %s)' % args)
+    return (ev('HOW'), ev('tipTitle()'), ev('#TIP.lines'))
+check('top row: name left, figure right, no row under it', head('"Spirit", "50", 0.7, 0.5, 1') == ('row', 'Spirit | 50', 0), head('"Spirit", "50", 0.7, 0.5, 1'))
+check('... the name in the colour given, the figure white', list(ev('TIP.headCol').values()) == [0.7, 0.5, 1] and list(ev('TIP.rightCol').values()) == [1, 1, 1])
+check('... no colour given: white', head('"Armor", "882"')[1] == 'Armor | 882' and list(ev('TIP.headCol').values()) == [1, 1, 1])
+check('... what was on the tooltip before is gone', ev('#TIP.lines') == 0)
+check('top row: no figure, the name alone', head('"Spirit", nil, 0.7, 0.5, 1') == ('name', 'Spirit', 0) and list(ev('TIP.headCol').values()) == [0.7, 0.5, 1], head('"Spirit", nil, 0.7, 0.5, 1'))
+check('... a plain figure taken leaves no record', ev('MinimalUIDB.tiphead') is None)
+check('top row: a hidden figure goes to the game as it is, on the name\'s row', head('"Spirit", hide(50), 1, 1, 1') == ('row', 'Spirit | <hidden>', 0), head('"Spirit", hide(50), 1, 1, 1'))
+check('... and is counted', ev('MinimalUIDB.tiphead["a hidden figure: on the name\'s row"]') == 2, ev('MinimalUIDB.tiphead'))
+lua.execute('NOROW = true')
+check('top row, a game that will not take a hidden figure there: two rows, as it was', head('"Spirit", hide(50), 0.7, 0.5, 1') == ('two', 'Spirit', 1)
+      and ev('TIP.lines[1]') == '<hidden>' and list(ev('TIP.headCol').values()) == [0.7, 0.5, 1], (head('"Spirit", hide(50), 0.7, 0.5, 1'), ev('TIP.lines[1]')))
+check('... counted under its own words', ev('MinimalUIDB.tiphead["a hidden figure: not taken on the name\'s row, two rows as before"]') == 2, ev('MinimalUIDB.tiphead'))
+check('... a plain figure is still one row there', head('"Spirit", "50"') == ('row', 'Spirit | 50', 0))
+lua.execute('NOROW = false MinimalUIDB = nil')
+check('top row: no saved table yet, no error', head('"Spirit", hide(50)') == ('row', 'Spirit | <hidden>', 0))
+lua.execute('MinimalUIDB = {}')
+lua.execute('TIP:ClearLines() STATTIP("Armor  882", { "one" })(TIP)')
+check('a row\'s tooltip whose title ends in its figure: name left, figure right', ev('tipTitle()') == 'Armor | 882' and ev('#TIP.lines') == 1, ev('tipTitle()'))
+lua.execute('TIP:ClearLines() STATTIP("Melee attack power", { "one" })(TIP)')
+check('... a title with no figure is the title', ev('tipTitle()') == 'Melee attack power' and ev('#TIP.lines') == 1, ev('tipTitle()'))
+lua.execute('TIP:ClearLines() STATTIP("Against level 18", { "one" })(TIP)')
+check('... a number that is part of the name stays in it', ev('tipTitle()') == 'Against level 18', ev('tipTitle()'))
+lua.execute('TIP:ClearLines() STATTIP("Speed  1.91", {})(TIP)')
+check('... a figure with a point', ev('tipTitle()') == 'Speed | 1.91', ev('tipTitle()'))
+check('the tiles, the graph\'s corners and the resistances all write their top row so',
+      SRC.count('C.TipHead(GameTooltip, a[2], fmt(self.eff, "%d"), a[3][1], a[3][2], a[3][3])') == 2
+      and SRC.count('_NAME"] or (r[2] .. " Resistance")), fmt(self.value, "%d"), r[3][1], r[3][2], r[3][3])') == 1
+      and 'AddLine(fmt(self.eff' not in SRC and 'AddLine(fmt(self.value' not in SRC)
+check('... and each note of a tile comes after its top row', SRC.count('a[3][1], a[3][2], a[3][3])   -- (0.1.1040) name and figure on one row\n            if self.unknown then') == 2)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

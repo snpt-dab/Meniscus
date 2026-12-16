@@ -1068,8 +1068,11 @@ lua.execute('LIVE = { 30, 31, 32, 33, 34 } FILL(CARD, "target", nil, nil, {}, ni
 check('a unit the game tells: its own reading, nothing marked', lua.eval('said()') == '32 33 34 35 36' and lua.eval('flags("unknown")') == 'nil nil nil nil nil')
 TIPLINE = 'if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once."'
 check('both attribute tiles\' tooltips say why (the tiles and the graph\'s corners)', CHAR.count(TIPLINE) == 2, CHAR.count(TIPLINE))
-# (0.1.920: the line for someone looked at stands between the two)
-check('... each before the figure\'s own line', all(CHAR[i:].split('\n')[1].strip().startswith('if self.added then GameTooltip:AddLine(') and CHAR[i:].split('\n')[2].strip().startswith('if self.eff ~= nil')
+# (0.1.920: the line for someone looked at follows it. 0.1.1040: the figure
+# is on the top row with the name now, so both come right under that row.)
+check('... each right under the top row, the name and its figure', all(CHAR[i:].split('\n')[1].strip().startswith('if self.added then GameTooltip:AddLine(')
+      and CHAR[:i].rstrip().split('\n')[-1].strip().startswith('C.TipHead(GameTooltip, a[2], fmt(self.eff, "%d"),')
+      and not CHAR[i:].split('\n')[2].strip().startswith('if self.eff ~= nil')
       for i in [CHAR.index(TIPLINE), CHAR.rindex(TIPLINE)]))
 check('the graph\'s corner takes the mark from its tile', 'tile.index, tile.unknown = eff, pos, neg, src.unit, src.index, src.unknown' in CHAR)
 check('... and the mark of someone looked at', 'tile.added = src.added\n' in CHAR)

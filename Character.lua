@@ -990,9 +990,42 @@ local DIM, BODY = { 0.6, 0.6, 0.65 }, { 0.86, 0.86, 0.89 }
 -- (0.1.901) TIPS: what a tooltip was made from, so a row can keep it.
 -- A line { dim = "words" } is a note in the dim colour.
 local TIPS = setmetatable({}, { __mode = "k" })
+-- (0.1.1040) A stat tooltip's top row. Asked for with a picture of
+-- Spirit's ("Spirit", then "50" on a row of its own): "have the stat name
+-- left-aligned and the stat value right-aligned in the top row to save
+-- some vertical space". The game writes a tooltip's first row in its
+-- heading type on both sides (SharedTooltipTemplates.xml: textRight1Font
+-- is GameTooltipHeaderText), so the figure is that row's right half.
+-- NOT KNOWN: that the game takes a figure it hides in a fight as a row's
+-- right half (it does take one as a row of its own: seen). So the row is
+-- asked for under pcall, and where it is refused the tooltip is written
+-- as it was, on two rows. Record: MinimalUIDB.tiphead, hidden figures only.
+-- Returns "name" (no figure), "row" or "two".
+function C.TipHead(tip, name, value, r, g, b)
+    r, g, b = r or 1, g or 1, b or 1
+    if value == nil then tip:SetText(name, r, g, b) return "name" end
+    local hidden = secret(value) and true or false
+    local how = "row"
+    if tip.ClearLines then tip:ClearLines() end
+    if not pcall(tip.AddDoubleLine, tip, name, value, r, g, b, 1, 1, 1) then
+        how = "two"
+        tip:SetText(name, r, g, b)
+        tip:AddLine(value, 1, 1, 1)
+    end
+    if (hidden or how == "two") and type(MinimalUIDB) == "table" then
+        local d = MinimalUIDB.tiphead
+        if type(d) ~= "table" then d = {} MinimalUIDB.tiphead = d end
+        local k = (hidden and "a hidden figure: " or "a plain figure: ")
+            .. (how == "row" and "on the name's row" or "not taken on the name's row, two rows as before")
+        d[k] = (d[k] or 0) + 1
+    end
+    return how
+end
 local function statTip(title, lines)
+    -- A title that ends in its figure ("Armor  882"): name and figure.
+    local name, fig = title:match("^(.-)%s%s+([%d%.]+)$")
     local fn = function(tip)
-        tip:SetText(title, 1, 1, 1)
+        if fig then C.TipHead(tip, name, fig, 1, 1, 1) else tip:SetText(title, 1, 1, 1) end
         for _, ln in ipairs(lines) do
             if type(ln) == "table" then
                 if ln.dim then tip:AddLine(ln.dim, DIM[1], DIM[2], DIM[3], true)
@@ -2566,10 +2599,9 @@ local function makeStatsCard(page, top, pageH)
         tile:EnableMouse(true)
         tile:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(a[2], a[3][1], a[3][2], a[3][3])
+            C.TipHead(GameTooltip, a[2], fmt(self.eff, "%d"), a[3][1], a[3][2], a[3][3])   -- (0.1.1040) name and figure on one row
             if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once.", 0.6, 0.6, 0.65, true) end
             if self.added then GameTooltip:AddLine("Only what their gear and buffs add. The game does not tell another player's own figure.", 0.6, 0.6, 0.65, true) end
-            if self.eff ~= nil then GameTooltip:AddLine(fmt(self.eff, "%d"), 1, 1, 1) end
             -- (0.1.901: in a fight, by the figures kept from before it)
             local base, pos, neg, fx, kept = C.AttrFacts(self.unit or "player", self.index or i, self.base, self.eff, self.pos, self.neg)
             if plain(base) then GameTooltip:AddDoubleLine("Base", string.format("%d", base), 0.6, 0.6, 0.65, 1, 1, 1) end
@@ -2625,8 +2657,7 @@ local function makeStatsCard(page, top, pageH)
         chip:EnableMouse(true)
         chip:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText((_G["RESISTANCE" .. r[1] .. "_NAME"] or (r[2] .. " Resistance")), r[3][1], r[3][2], r[3][3])
-            if self.value ~= nil then GameTooltip:AddLine(fmt(self.value, "%d"), 1, 1, 1) end
+            C.TipHead(GameTooltip, (_G["RESISTANCE" .. r[1] .. "_NAME"] or (r[2] .. " Resistance")), fmt(self.value, "%d"), r[3][1], r[3][2], r[3][3])
             GameTooltip:Show()
         end)
         chip:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2790,10 +2821,9 @@ local function makeStatsCard(page, top, pageH)
         tile:EnableMouse(true)
         tile:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(a[2], a[3][1], a[3][2], a[3][3])
+            C.TipHead(GameTooltip, a[2], fmt(self.eff, "%d"), a[3][1], a[3][2], a[3][3])   -- (0.1.1040) name and figure on one row
             if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once.", 0.6, 0.6, 0.65, true) end
             if self.added then GameTooltip:AddLine("Only what their gear and buffs add. The game does not tell another player's own figure.", 0.6, 0.6, 0.65, true) end
-            if self.eff ~= nil then GameTooltip:AddLine(fmt(self.eff, "%d"), 1, 1, 1) end
             if plain(self.bare) then
                 GameTooltip:AddDoubleLine("Base", string.format("%d", self.bare), 0.6, 0.6, 0.65, 1, 1, 1)
                 if self.gear and self.gear > 0 then

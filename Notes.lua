@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1040] = {
+        "Character sheet: an attribute's tooltip now has its name on the left and its figure on the right of the top row, where the figure had a row of its own under the name.",
+        "The same for the resistances' tooltips and for Armor's.",
+    },
     [1039] = {
         "Arena: Fixed: a fight closed with the X no longer plays itself out at once. It waits, paused, where you left it.",
         "Arena: one format for the words of a fight: \"Stunned\", \"Miss\", \"Absorbed\". A stun is one word, on the card until the turn is lost.",
