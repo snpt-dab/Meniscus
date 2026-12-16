@@ -53,6 +53,9 @@ shelf ...") and is not repeated here. Newest decisions first.
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
   The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
+- FACTION HEROES (0.1.1014): a hero's card at Honored, Revered and Exalted with a faction,
+  by a list of names kept in Arena.lua; never found by chance. See "Faction heroes".
+  EVERY NAME IS CLAUDE'S AND UNSEEN IN THIS GAME. UNSEEN IN GAME.
 - THE ENEMY'S SIDE IS AS HIGH AS THE BOARD, ITS CARDS ABOUT THE MIDDLE; VS AT THE MIDDLE;
   THE SPEED'S MENU AT THE FOOT (0.1.1013). See "The enemy's side at full height". UNSEEN IN GAME.
 - A SEAT NOBODY RESTS IN IS DASHED (0.1.1012). See "A dashed outline". UNSEEN IN GAME.
@@ -153,6 +156,76 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Faction heroes (0.1.1014; tag `stage/before-faction-heroes`)
+
+The player: "let's do faction heroes as faction reputation grows. different heroes at
+different tiers of reputation, and ensure that random drops don't occur for those NPCs".
+
+**Read and measured first.**
+- The game has no call from a creature to the faction it is of: its reputation calls go by
+  the faction (`C_Reputation.GetNumFactions`, `GetFactionDataByIndex`, `GetFactionDataByID`;
+  a faction's data has its number, name and `reaction`), its unit calls say Alliance or
+  Horde and no more, and a unit's tooltip has no line for it.
+- The book keeps a faction only for what a kill paid (`r.rep`): five factions on file, all
+  goblin towns. Of the 255 it has talked to, eight have a rank, six of them gryphon
+  masters: no rule over the book finds a "hero".
+- The creatures' numbers on file are the old world's for the seven that could be checked
+  (Hogger 448, Gryan Stoutmantle 234, and five more). That says nothing of who stands
+  where in this game.
+- The standings' own list is not in the saved file, so the factions' names as this game
+  writes them are NOT measured, except the four goblin towns (from the kills' lines).
+
+**So: a list (Arena.lua `AR.HEROES`).** Each entry is a faction (`f`: its name, and other
+names it may go by) and, for each standing in `AR.HERO_AT`, the hero's name (a second name
+is another the same hero may go by). Eleven factions: Stormwind, Ironforge, Darnassus,
+Gnomeregan Exiles, Orgrimmar, Thunder Bluff, Undercity, Darkspear Trolls, Booty Bay,
+Ratchet, Gadgetzan. **EVERY NAME IN IT IS CLAUDE'S, from the old world's people, and
+unseen in this game.** A name the game never shows is a card never given.
+
+**The rules.**
+- `AR.HERO_AT = { [6] = 3, [7] = 4, [8] = 5 }`: the game's number for a standing -> the
+  card's tier. Honored a Rare card, Revered an Epic, Exalted a Legendary. A standing
+  reached at one stride gives every hero under it.
+- `AR.HeroLook`: at entering the world, as the window opens, a second after the game says
+  a standing changed (`UPDATE_FACTION`, many in a row are one look), and when a hero is
+  seen. A faction not in the game's list (its header folded shut) is asked for by its
+  number, kept from the last time it was told (`a.rep`).
+- The card needs the creature: from the book where it is in it (by name), else from the
+  Arena's own sight (`AR.HeroSee`, on `PLAYER_TARGET_CHANGED` and
+  `UPDATE_MOUSEOVER_UNIT`: number, level, rank and kind are kept in `a.heroSeen`, and
+  `AR.Fighter` makes a fighter of that sheet, `AR.HeroSheet`). The book keeps nobody merely
+  pointed at, and a king may have no window to talk through: hence the Arena's own sight.
+  Until then the card is OWED, said once ("Revered with X. Meet Y for the card.").
+- A hero's card is KEPT, as a zone's signature is (`AR.Kept(card)`: `card.z` or `card.h`):
+  not offered, not spent, not given up for an ability. On it: `h` the faction, `hs` the
+  standing.
+- NO CHANCE GIVES ONE (`AR.IsHero`): a kill throws for no card of a hero and counts as no
+  chance, a talk throws for none and does not spend the day's talk, and a zone's signature
+  is never a hero. Whatever your standing: the name alone decides.
+- Shown: the row's earned mark, a line in the card's tooltip and on its page, "Hero" on the
+  find's fanfare, the window's foot ("Heroes: 2 cards · 1 owed", listed in its tooltip).
+- `/men arena heroes` (unlisted): each faction the game told of, your standing, its heroes
+  (yours, owed, ahead). `MinimalUIDB.arenahero`: the last twelve looks, sights and cards in
+  words, with the standings told ("11 factions with heroes, 4 told by the game
+  (Stormwind 5, ...)"): READ IT FIRST: it says which of the list's faction names this game
+  knows.
+
+**Claude's, unasked:** every name; three standings and not four (whether a character
+begins Friendly with its own people is not known here, and a hero for nothing is no
+reward); the tiers; that a kill's throw for an ABILITY is as it was for a hero ("random
+drops ... for those NPCs" read as their cards); that a card of a hero found by chance
+BEFORE this stays as it is; that the bank is the account's, so any character's standing
+gives the hero once.
+
+**Not built, to ask:** heroes for other factions; a way to try it without the standing.
+
+**The tests.** Section 36 (seventeen checks, a made-up list of two factions). 58 bugs put back: 52
+caught at first; the six that got through (a faction's other name, a level the game will
+not say, a player with a hero's name, the command's look, the looks at entering the world
+and as the window opens) each got a check and are caught now.
+
+**Unseen in game:** all of it.
 
 ## The enemy's side at full height (0.1.1013; tag `stage/before-foe-side-height`)
 

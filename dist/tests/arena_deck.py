@@ -4235,5 +4235,189 @@ check('35c as the cards are placed: a pack of two and one (each column about the
       fe('packs.a and packs.b and packs.c and packs.d') is True and fe('boss.x and boss.y and boss.k') is True and fe('veil.x and veil.y and veil.w and veil.h') is True and fe('empty') is True and fe('side.h and side.top') is True,
       [fe(k) for k in ('packs.a', 'packs.b', 'packs.c', 'packs.d', 'boss.x', 'boss.y', 'veil.x', 'veil.y', 'empty', 'side.h', 'side.top')])
 
+# 36. FACTION HEROES (0.1.1014). The player: "let's do faction heroes as faction reputation grows. different heroes at
+# different tiers of reputation, and ensure that random drops don't occur for those NPCs". The game here tells standings
+# as its notes say it does (a count, a table for each place in the list, one by number); units are what a section makes them.
+REPGAME = r"""
+ALLREP, REPS = {}, {}
+function rep(id, name, r, header) local e = { id, name, r, header }; ALLREP[#ALLREP + 1] = e; REPS[#REPS + 1] = e; return e end
+function data(e) return e and { factionID = e[1], name = e[2], reaction = e[3], isHeader = e[4] or false, isHeaderWithRep = false } or nil end
+C_Reputation = {
+  GetNumFactions = function() return #REPS end,
+  GetFactionDataByIndex = function(i) return data(REPS[i]) end,
+  GetFactionDataByID = function(id) for _, e in ipairs(ALLREP) do if e[1] == id then return data(e) end end end,
+}
+UNITS = {}
+local un, ul = UnitName, UnitLevel
+function UnitName(u) local x = UNITS[u]; if x then return x.n end return un(u) end
+function UnitLevel(u) local x = UNITS[u]; if x then return x.l end return ul(u) end
+function UnitGUID(u) local x = UNITS[u]; return x and x.guid or nil end
+function UnitClassification(u) local x = UNITS[u]; return x and (x.cl or "normal") or nil end
+function UnitCreatureType(u) local x = UNITS[u]; return x and x.t or nil end
+function UnitIsPlayer(u) local x = UNITS[u]; return (x and x.player) and true or false end
+function npc(id) return "Creature-0-1-2-3-" .. id .. "-0000A" end
+function said() local s = table.concat(PRINTS, " || ") PRINTS = {} return s end
+function tick() local t = TIMERS; TIMERS = {}; for _, fn in ipairs(t) do fn() end return #t end
+function tip(w) GameTooltip.lines = nil; w.scripts.OnEnter(w); return table.concat(GameTooltip.lines or {}, "\n") end
+local b = MinimalUIDB.bestiary
+b[60] = { n = "Captain Brook", np = true, hi = 40, ro = { talk = true } }
+b[61] = { n = "Thane Ruk", lo = 62, hi = 62, cl = "worldboss", ag = 1, t = "Humanoid", k = 2, z = { ["Elwynn Forest"] = true } }
+b[62] = { n = "Hogger", lo = 11, hi = 11, t = "Humanoid", cl = "elite", ag = 1, k = 3, z = { ["Elwynn Forest"] = true } }
+"""
+HEROSET = r"""
+SHIPPED = AR.HEROES
+AR.HEROES = {
+  { f = { "Lakeside", "Lake Town" }, [6] = { "Captain Brook" }, [7] = { "Warden Ames", "Ames" }, [8] = { "Queen Ora" } },
+  { f = { "Hillfolk" }, [6] = { "Guard" }, [7] = { "Elder Moss" }, [8] = { "Thane Ruk" } },
+}
+AR.ABIL_DROP = { kill = 0 }
+a = AR.Bank(); PRINTS = {}; heard()
+function rec(k) return a.heroes[k] end
+function cardOf(k) return rec(k) and rec(k).u and AR.Find(a, rec(k).u) or nil end
+"""
+
+
+def heroes(more=''):
+    r = fresh(REPGAME + more)
+    r.execute(HEROSET)
+    return r
+
+
+wh = heroes()
+he, hx = wh.eval, wh.execute
+hx(r"""
+ok, twice, every = true, {}, 0
+for _, e in ipairs(SHIPPED) do
+  if not (type(e.f) == "table" and type(e.f[1]) == "string") then ok = false end
+  for s in pairs(AR.HERO_AT) do
+    if not (type(e[s]) == "table" and type(e[s][1]) == "string") then ok = false end
+    for _, name in ipairs(e[s] or {}) do every = every + 1; if twice[name] then ok = false end; twice[name] = true end
+  end
+end
+steps = table.concat(AR.HeroSteps(), ",")
+w6 = AR.StandingWord(6); FACTION_STANDING_LABEL7 = "Esteemed"; w7 = AR.StandingWord(7); FACTION_STANDING_LABEL7 = nil; w7b = AR.StandingWord(7); w9 = AR.StandingWord(9)
+set = AR.HeroNames()
+""")
+check('36a the list as shipped: eleven factions, each with a hero (a name at least) at Honored, Revered and Exalted, no name twice; the cards are Rare, Epic and Legendary; a standing is said in the game\'s own word where it has one',
+      he('ok') is True and he('#SHIPPED') == 11 and he('every') >= 33 and he('steps') == '6,7,8' and he('AR.HERO_AT[6]') == 3 and he('AR.HERO_AT[7]') == 4 and he('AR.HERO_AT[8]') == 5 and he('AR.HERO_AT[5]') is None
+      and he('w6') == 'Honored' and he('w7') == 'Esteemed' and he('w7b') == 'Revered' and he('w9') == 'Standing 9' and he('set["Ames"].s') == 7 and he('set["Ames"].e == AR.HEROES[1]') and he('set["Nobody"]') is None,
+      (he('ok'), he('#SHIPPED'), he('every'), he('steps'), he('w7')))
+hx(r"""
+rep(1, "Guilds", 4, true); L5 = rep(11, "Lakeside", 5); rep(12, "Other Folk", 8)
+st, nst = AR.Standings(); n0 = #a.deck; f0 = a.found
+g5 = AR.HeroLook("t"); p5 = said(); recs5 = next(a.heroes)
+L5[3] = 6; later(); g6 = AR.HeroLook("t"); p6 = said(); h6 = heard(); c6 = cardOf("Lakeside:6")
+g6b = AR.HeroLook("t"); p6b = said(); n6 = #a.deck; notes6 = table.concat(MinimalUIDB.arenahero, " || ")
+""")
+check('36b the standings as the game tells them, by the faction\'s name: its number and the standing; a header is no faction',
+      he('nst') == 2 and he('st.Lakeside.id') == 11 and he('st.Lakeside.r') == 5 and he('st["Other Folk"].r') == 8 and he('st.Guilds') is None)
+check('36c Friendly gives nothing; Honored gives that standing\'s hero at once where the book has them: a Rare card, marked as the faction\'s, said in one line with the great sound, not counted as a find; a second look gives no second',
+      he('g5') == 0 and he('p5') == '' and he('recs5') is None and he('g6') == 1 and he('c6.id') == 60 and he('c6.q') == 3 and he('c6.h') == 'Lakeside' and he('c6.hs') == 6 and he('c6.l') == 40 and he('c6.n') == 'Captain Brook'
+      and he('p6') == 'Honored with Lakeside! Captain Brook (|cff0070ddRARE|r) joins your deck. (/men arena)' and he('h6') != '' and he('h6') == he('(function() later(); AR.Sound("great"); return heard() end)()')
+      and he('a.found') == he('f0') and he('#a.deck') == he('n0') + 1 and he('g6b') == 0 and he('p6b') == '' and he('n6') == he('n0') + 1 and he('rec("Lakeside:6").id') == 60,
+      (he('g6'), he('p6'), he('h6')))
+hx(r"""
+L5[3] = 7; g7 = AR.HeroLook("t"); p7 = said(); told7 = rec("Lakeside:7").told; u7 = rec("Lakeside:7").u; g7b = AR.HeroLook("t"); p7b = said()
+UNITS.target = { n = "Somebody", guid = npc(700), l = 20 }; s1 = AR.HeroSee("target")
+UNITS.target = { n = "Ames", guid = "Player-1-0000A", l = 60, player = true }; s2 = AR.HeroSee("target")
+UNITS.target = { n = "Ames", guid = "Pet-0-1-2-3-777-0000A", l = 60 }; s3 = AR.HeroSee("target")
+UNITS.target = nil; s4 = AR.HeroSee("target"); seen0 = next(a.heroSeen); n7 = #a.deck
+UNITS.mouseover = { n = "Ames", guid = npc(777), l = 55, cl = "elite", t = "Humanoid" }
+regT, regM, regF = AR.Ears.events["PLAYER_TARGET_CHANGED"], AR.Ears.events["UPDATE_MOUSEOVER_UNIT"], AR.Ears.events["UPDATE_FACTION"]
+fire(AR.Ears, "UPDATE_MOUSEOVER_UNIT"); p8 = said(); c7 = cardOf("Lakeside:7"); f7 = c7 and AR.OfCard(c7, 1); sh = a.heroSeen[777]
+fire(AR.Ears, "UPDATE_MOUSEOVER_UNIT"); fire(AR.Ears, "PLAYER_TARGET_CHANGED"); n8 = #a.deck; p8b = said()
+""")
+check('36d Revered with a hero nobody has met: the card is owed, said once ("Meet <name> for the card."); somebody who is no hero, a player of a hero\'s name, a pet, nobody: not kept',
+      he('g7') == 0 and he('p7') == 'Revered with Lakeside. Meet Warden Ames for the card.' and he('told7') is True and he('u7') is None and he('g7b') == 0 and he('p7b') == ''
+      and he('s1') is False and he('s2') is False and he('s3') is False and he('s4') is False and he('seen0') is None and he('n7') == he('n0') + 1, (he('p7'), he('s1'), he('s2'), he('s3')))
+check('36e pointed at (the ears hear it), the hero is kept by the Arena itself, under another name it goes by too, and the card owed comes at once: an Epic, a fighter made of what was seen; seen again, nothing more',
+      he('regT') is True and he('regM') is True and he('regF') is True and he('sh.n') == 'Ames' and he('sh.l') == 55 and he('sh.cl') == 'elite' and he('sh.t') == 'Humanoid'
+      and he('p8') == 'Revered with Lakeside! Ames (|cffa335edEPIC|r) joins your deck. (/men arena)' and he('c7.id') == 777 and he('c7.q') == 4 and he('c7.h') == 'Lakeside' and he('c7.hs') == 7 and he('c7.l') == 55
+      and he('f7.name') == 'Ames' and he('f7.lvl') == 55 and he('f7.rank') == 'elite' and he('f7.folk') is True and he('AR.Fighter(777, 1)') is None and he('n8') == he('n0') + 2 and he('p8b') == '', (he('p8'), he('n8'), he('n0')))
+hx(r"""
+k0 = a.rolls; kc, ka = AR.KillRoll(61, fixed(0)); kr = a.rolls; pk = said(); kc2 = AR.KillRoll(62, fixed(0)); kr2 = a.rolls; said()
+AR.ABIL_DROP = { kill = 1, worldboss = 1 }; ab0 = #a.abils; kc3, ka3 = AR.KillRoll(61, fixed(0)); ab1 = #a.abils; AR.ABIL_DROP = { kill = 0 }; said(); heard()
+t60 = AR.TalkRoll(60, fixed(0)); day60 = a.talked[60]; t777 = AR.TalkRoll(777, fixed(0)); t30 = AR.TalkRoll(30, fixed(0)); day30 = a.talked[30]; said()
+zc = {}; for _, z in ipairs(AR.ZoneCards("Elwynn Forest")) do zc[#zc + 1] = z.name end; zc = table.concat(zc, ",")
+is = { AR.IsHero(61), AR.IsHero(60), AR.IsHero(777), AR.IsHero(62), AR.IsHero(30), AR.IsHero(4242), AR.IsHero(nil), AR.IsHero(62, "Queen Ora") }
+""")
+check('36f NO CHANCE GIVES A HERO ("ensure that random drops don\'t occur for those NPCs"): a hero killed throws for no card and counts as no chance, whatever the standing, while its throw for an ability is made as for anything; a hero talked to throws for none and the day\'s talk is not spent; the next creature and the next vendor are found as ever; a zone\'s signature is never a hero',
+      he('kc') is None and he('ka') is None and he('kr') == he('k0') and he('pk') == '' and he('kc2.id') == 62 and he('kr2') == he('k0') + 1 and he('kc3') is None and he('ka3') is not None and he('ab1') == he('ab0') + 1
+      and he('t60') is None and he('day60') is None and he('t777') is None and he('t30.id') == 30 and he('day30') is not None and he('zc') == 'Hogger'
+      and [he('is[%d]' % i) for i in range(1, 9)] == [True, True, True, False, False, False, False, True], (he('kc'), he('kr'), he('k0'), he('zc'), [he('is[%d]' % i) for i in range(1, 9)]))
+hx(r"""
+hero = cardOf("Lakeside:6"); other = AR.Add(a, { id = 60, l = 40 }); kept = { AR.Kept(hero), AR.Kept(other), AR.Kept({ z = "X" }), AR.Kept(nil) }
+off = AR.Offer(a, hero.u); cl = #AR.Claims(a, hero, 1); AR.Seat(a, cardOf("Lakeside:7").u); sc = #AR.SpendChoices(a, hero, nil, 1); words = AR.HeroWords(hero)
+offO = AR.Offer(a, other.u); stillHero = AR.Find(a, hero.u) == hero
+ns.commands.arena(); win = MeniscusArena; TL = AR.Tiles; row = nil; for i, b in ipairs(TL) do if b.card == hero then row = b end end
+mark = row and row.earned.shown; rt = row and tip(row) or ""; row.scripts.OnClick(row, "LeftButton"); pg = win.page; spend = pg.spend.shown; nt = {}; for _, n in ipairs(pg.notes or {}) do if n.shown and n.text then nt[#nt + 1] = n.text end end; nt = table.concat(nt, " | ")
+foot = win.feats.text; hit = win.featsHit.shown; ft = tip(win.featsHit); line = AR.HeroLine(a)
+""")
+check('36g a hero\'s card is KEPT, as a zone\'s signature is: not offered for luck, given up for nothing, spent on nobody (another card of the same creature is); its row has the earned mark, its tooltip and its page say whose hero it is and at which standing, and the page has no Spend',
+      [he('kept[%d]' % i) for i in range(1, 5)] == [True, False, True, False] and he('off') is None and he('cl') == 0 and he('sc') == 0 and he('offO') is not None and he('stillHero') is True
+      and he('words') == "A hero of Lakeside, earned at Honored. It can't be given up." and he('mark') is True and he('words') in he('rt') and he('spend') is False, (he('off'), he('cl'), he('sc'), he('mark'), he('spend'), he('rt')[:160]))
+check('36h the window\'s foot counts them in a few words, and pointed at lists each standing reached with its hero',
+      he('line') == 'Heroes: 2 cards' and he('foot') == 'Heroes: 2 cards' and he('hit') is True and 'Heroes' in he('ft') and 'Lakeside · Honored | Captain Brook' in he('ft') and 'Lakeside · Revered | Ames' in he('ft')
+      and he('AR.HeroLine({ heroes = {} })') == '' and he('AR.HeroLine({ heroes = { ["Lakeside:6"] = {}, ["Hillfolk:8"] = {}, ["Nowhere:6"] = {} }, deck = {} })') == 'Heroes: 2 owed', (he('line'), he('foot'), he('ft')))
+hx(r"""
+said(); heard(); H = rep(20, "Hillfolk", 8); nb = #a.deck; g9 = AR.HeroLook("t"); p9 = said(); cG, cT = cardOf("Hillfolk:6"), cardOf("Hillfolk:8"); fG = cG and AR.OfCard(cG, 1)
+foot2 = (function() AR:Refresh(); return win.feats.text end)(); ft2 = tip(win.featsHit)
+PRINTS = {}; ns.commands.arena("heroes"); rp = said()
+""")
+check('36i Exalted reached at one stride: every standing under it has its hero, each of its tier (a Legendary at Exalted, one you can also kill), the one not met owed; three lines are each said',
+      he('g9') == 2 and he('#a.deck') == he('nb') + 2 and he('cG.id') == 31 and he('cG.q') == 3 and he('fG.name') == 'Guard' and he('cT.id') == 61 and he('cT.q') == 5 and he('rec("Hillfolk:7").u') is None and he('rec("Hillfolk:7").told') is True
+      and he('p9') == 'Honored with Hillfolk! Guard (|cff0070ddRARE|r) joins your deck. (/men arena) || Revered with Hillfolk. Meet Elder Moss for the card. || Exalted with Hillfolk! Thane Ruk (|cffff7f00LEGENDARY|r) joins your deck. (/men arena)'
+      and he('foot2') == 'Heroes: 4 cards · 1 owed' and 'Hillfolk · Revered | owed' in he('ft2') and 'Meet Elder Moss.' in he('ft2'), (he('g9'), he('p9'), he('foot2')))
+check('36j /men arena heroes: each faction the game told of, your standing, and its heroes: yours, owed, or still ahead',
+      he('rp') == 'Lakeside, Revered: Honored Captain Brook (yours) · Revered Warden Ames (yours) · Exalted Queen Ora || Hillfolk, Exalted: Honored Guard (yours) · Revered Elder Moss (owed) · Exalted Thane Ruk (yours)', he('rp'))
+hx(r"""
+-- a faction under a header folded shut is not in the list: asked for by its number; a faction under its other name is the same
+REPS = { ALLREP[1], ALLREP[3] }; L5[3] = 8; g10 = AR.HeroLook("t"); p10 = said(); r10 = a.rep.Lakeside.r
+REPS = { ALLREP[1], rep(11, "Lake Town", 8) }; nd = #a.deck; g11 = AR.HeroLook("t"); p11 = said(); keys = 0; for k in pairs(a.heroes) do keys = keys + 1 end
+-- a standing that falls takes nothing back, and a card gone from the deck is not given again
+H[3] = 4; REPS = { H }; table.remove(a.deck); g12 = AR.HeroLook("t"); nd2 = #a.deck; r12 = a.rep.Hillfolk.r
+-- many at once
+tick(); t0 = #TIMERS; fire(AR.Ears, "UPDATE_FACTION"); fire(AR.Ears, "UPDATE_FACTION"); fire(AR.Ears, "UPDATE_FACTION"); tw = #TIMERS - t0; UNITS.target = { n = "Elder Moss", guid = npc(888), l = -1 }; H[3] = 8; a.heroSeen[888] = { n = "Elder Moss" }
+waiting = AR.heroWait; tick(); p13 = said(); cM = cardOf("Hillfolk:7"); t1 = #TIMERS; fire(AR.Ears, "UPDATE_FACTION"); again = #TIMERS - t1; tick()
+notes = table.concat(MinimalUIDB.arenahero, " || ")
+""")
+check('36k a faction not in the list (its header folded shut) is asked for by its number; under its other name it is the same faction, with no second card',
+      he('g10') == 0 and he('p10') == 'Exalted with Lakeside. Meet Queen Ora for the card.' and he('r10') == 8 and he('g11') == 0 and he('p11') == '' and he('#a.deck') >= he('nd') - 1 and he('keys') == 6, (he('g10'), he('p10'), he('g11'), he('keys')))
+check('36l a standing that falls takes nothing back and gives nothing; a hero\'s card that left the deck is not given a second time; a standing said to change three times is one look a moment on, which gives a card owed for a hero seen meanwhile (a level the game will not say: your own)',
+      he('g12') == 0 and he('nd2') == he('nd') - 1 and he('r12') == 4 and he('tw') == 1 and he('waiting') is True and he('again') == 1 and he('cM.id') == 888 and he('cM.l') == 12 and he('cM.q') == 4
+      and he('p13') == 'Revered with Hillfolk! Elder Moss (|cffa335edEPIC|r) joins your deck. (/men arena)', (he('g12'), he('tw'), he('again'), he('p13')))
+check('36m what was seen and done is on record in words, the last twelve',
+      he('#MinimalUIDB.arenahero') == 12 and he('notes6') == 't: 2 factions with heroes, 1 told by the game (Lakeside 5) || t: 2 factions with heroes, 1 told by the game (Lakeside 6) || given: Lakeside 6 = Captain Brook'
+      and 'owed: Lakeside 7' in he('notes') and 'seen: Ames' in he('notes') and 'given: Hillfolk 7 = Elder Moss' in he('notes') and 'a standing changed: 2 factions with heroes' in he('notes') and 'given: Lakeside 6' not in he('notes'), (he('notes6'), he('notes')))
+wm = heroes()
+me2, mx2 = wm.eval, wm.execute
+mx2(r"""
+rep(11, "Lakeside", 8); rep(20, "Hillfolk", 8); n0 = #a.deck; g = AR.HeroLook("t"); p = said(); h = heard()
+st = AR.Starter(a, AR.Pool())
+keep = C_Reputation; C_Reputation = nil; g2 = AR.HeroLook("t"); g3 = AR.HeroLook("t"); why = MinimalUIDB.arenahero[#MinimalUIDB.arenahero]; nn = #MinimalUIDB.arenahero
+C_Reputation = { GetNumFactions = function() error("no") end, GetFactionDataByIndex = function() end }; g4 = AR.HeroLook("t"); why4 = MinimalUIDB.arenahero[#MinimalUIDB.arenahero]
+C_Reputation = keep; keepDB = MinimalUIDB; MinimalUIDB = nil; g5 = AR.HeroLook("t"); s5 = AR.HeroSee("target"); i5 = AR.IsHero(61); MinimalUIDB = keepDB
+""")
+check('36n six standings found reached at one look: one line for all, with how many heroes join and how many are owed; a deck of heroes alone still gets its first cards',
+      me2('g') == 3 and me2('#a.deck') >= me2('n0') + 3 and me2('p') == '6 standings reached: 3 heroes join your deck, 3 are owed. (/men arena)' and me2('st') > 0, (me2('g'), me2('p'), me2('st')))
+check('36o a game without the reputation calls, or one that will not count its factions: nothing given, the reason on record once; with no saved settings a look and a sight do nothing and nobody is asked about faults nothing',
+      me2('g2') == 0 and me2('g3') == 0 and 'not there' in me2('why') and me2('g4') == 0 and 'no count' in me2('why4') and me2('g5') == 0 and me2('s5') is False and me2('i5') is False, (me2('why'), me2('why4'), me2('nn')))
+wo = heroes()
+oe, ox = wo.eval, wo.execute
+ox(r"""
+T2 = rep(11, "Lake Town", 6); g1 = AR.HeroLook("t"); c1 = cardOf("Lakeside:6"); said()
+UNITS.target = { n = "Ames", guid = npc(999), l = 60, player = true }; s1 = AR.HeroSee("target"); k1 = a.heroSeen[999]
+UNITS.target = { n = "Ames", guid = npc(998), l = -1, cl = "worldboss" }; s2 = AR.HeroSee("target"); k2 = a.heroSeen[998]
+H = rep(20, "Hillfolk", 6); n1 = #a.deck; fire(AR.Ears, "PLAYER_ENTERING_WORLD"); n2 = #a.deck; cW = cardOf("Hillfolk:6"); said()
+cB = cardOf("Hillfolk:8"); H[3] = 8; ns.commands.arena(); n3 = #a.deck; cO = cardOf("Hillfolk:8"); said(); MeniscusArena:Hide()
+T2[3] = 7; a.heroSeen[998] = nil; UNITS.target = nil; PRINTS = {}; ns.commands.arena("heroes"); rp = said(); r7 = rec("Lakeside:7")
+""")
+check('36p a faction the game tells only under its other name is that faction; a player with a hero\'s name is not kept even where the game numbers them as a creature; a level the game will not say is not kept',
+      oe('g1') == 1 and oe('c1.id') == 60 and oe('c1.h') == 'Lakeside' and oe('s1') is False and oe('k1') is None and oe('s2') is True and oe('k2.n') == 'Ames' and oe('k2.l') is None and oe('k2.cl') == 'worldboss',
+      (oe('g1'), oe('s1'), oe('s2'), oe('k2.l')))
+check('36q looked at as the world is entered and as the window opens, and before /men arena heroes answers',
+      oe('n2') == oe('n1') + 1 and oe('cW.id') == 31 and oe('cB') is None and oe('n3') > oe('n2') and oe('cO.id') == 61 and oe('r7.told') is True and 'Revered Warden Ames (owed)' in oe('rp') and 'Meet Warden Ames for the card.' in oe('rp'),
+      (oe('n1'), oe('n2'), oe('n3'), oe('rp')))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

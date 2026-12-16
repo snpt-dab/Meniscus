@@ -676,6 +676,8 @@ end
 function AR.Fighter(id, k, folk, lvlIf, fa)
     local B = ns.Bestiary
     local r = B and B.view and B.view(id)
+    -- (a faction's hero the Arena saw itself and the book has not: AR.HeroSheet)
+    if (type(r) ~= "table" or not str(r.n)) and AR.HeroSheet then r = AR.HeroSheet(id) end
     if type(r) ~= "table" or not str(r.n) then return nil end
     local isFolk = (r.np or r.ag == 2) and true or false
     if isFolk and not folk then return nil end
@@ -2333,12 +2335,17 @@ end
 --              done, u = its card (none: the card is owed), id = whose card,
 --              told = the owing has been said } }, feats (cards earned)
 --   and on an earned card: z = the zone it is the signature of
+--   heroes = { ["<faction>:<standing>"] = { t, u = its card (none: owed),
+--              id, got, told } }, heroSeen = { [creature] = { n, l, cl, t } }
+--   (a hero the Arena itself saw), rep = { [faction] = { id, r, n } } (as
+--   the game last told it); on a hero's card: h = the faction, hs = the
+--   standing it was earned at
 function AR.Bank()
     local db = MinimalUIDB
     if type(db) ~= "table" then return nil end
     if type(db.arena) ~= "table" then db.arena = {} end
     local a = db.arena
-    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned", "lands", "abils" }) do
+    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned", "lands", "abils", "heroes", "heroSeen", "rep" }) do
         if type(a[key]) ~= "table" then a[key] = {} end
     end
     for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats", "auid" }) do
@@ -2362,6 +2369,8 @@ function AR.Find(a, u)
         if card.u == u then return card end
     end
 end
+-- An EARNED card (a zone's signature, a faction's hero) is never given up.
+function AR.Kept(card) return type(card) == "table" and (card.z ~= nil or card.h ~= nil) end
 -- A new card in the deck. `spec` = { id, l } or { pc = { n, c, l } }, with
 -- `q` its tier (none: the lowest).
 function AR.Add(a, spec, given)
@@ -2632,7 +2641,7 @@ function AR.Starter(a, pool)
     -- (an earned card is no deck to play with: one who explored a zone
     -- before ever opening the arena still gets the first three)
     for _, card in ipairs(a.deck) do
-        if not (type(card) == "table" and card.z) then return 0 end
+        if not AR.Kept(card) then return 0 end
     end
     local list = {}
     for _, f in ipairs(pool or {}) do
@@ -2781,7 +2790,7 @@ end
 -- finds it gave, or nil.
 function AR.Offer(a, u)
     local card = AR.Find(a, u)
-    if not card or card.z or #AR.Copies(a, card) == 0 or held(a, u) then return nil end
+    if not card or AR.Kept(card) or #AR.Copies(a, card) == 0 or held(a, u) then return nil end
     local luck = (select(2, AR.TierOf(card))).luck
     takeOut(a, card)
     a.luck, a.offered = a.luck + luck, a.offered + 1
@@ -2804,7 +2813,7 @@ end
 -- Which of them a card can be given up for now: none of an earned card,
 -- nor of a card of a party locked in.
 function AR.Claims(a, card, k)
-    if type(card) ~= "table" or card.z or held(a, card.u) then return {} end
+    if type(card) ~= "table" or AR.Kept(card) or held(a, card.u) then return {} end
     return AR.Innate(card, k)
 end
 -- A card given up for ONE ability it came with (`d`): the card is gone,
@@ -3018,6 +3027,9 @@ function AR.KillRoll(id, roll)
     roll = roll or dice
     local f = AR.Fighter(id, 1)
     if not f then return nil end
+    -- (a faction's hero is earned by standing, never found: no throw for
+    -- its card. The throw for an ability is as for anything killed.)
+    if AR.IsHero(id, f.name) then return nil, AR.AbilRoll(a, f, roll) end
     a.rolls = a.rolls + 1
     local card = killCard(a, id, f, roll)
     return card, AR.AbilRoll(a, f, roll)
@@ -3026,6 +3038,8 @@ function AR.TalkRoll(id, roll)
     local a = AR.Bank()
     if not a or not plain(id) or id <= 0 then return nil end
     roll = roll or dice
+    -- (nor does a talk with a faction's hero throw for its card)
+    if AR.IsHero(id) then return nil end
     local day = floor((time and time() or 0) / 86400)
     if a.talkDay ~= day then a.talkDay, a.talked = day, {} end
     if a.talked[id] then return nil end
@@ -3103,7 +3117,7 @@ end
 function AR.ZoneCards(zone)
     local out = {}
     for id, r in pairs(bookOf() or {}) do
-        if plain(id) and id > 0 and type(r) == "table" and str(r.n) and type(r.z) == "table" and r.z[zone] ~= nil and plain(r.k) and r.k > 0 then
+        if plain(id) and id > 0 and type(r) == "table" and str(r.n) and type(r.z) == "table" and r.z[zone] ~= nil and plain(r.k) and r.k > 0 and not AR.IsHero(id, r.n) then
             local w = AR.SIGN[rankOf(r) or ""]
             local ok, f = pcall(AR.Fighter, id, 1)
             if w and ok and f then
@@ -3259,6 +3273,332 @@ function AR.FeatLine(a)
     end
     if cards + owed == 0 then return "" end
     return "Explorer: " .. (cards > 0 and (cards .. (cards == 1 and " card" or " cards")) or "") .. (cards > 0 and owed > 0 and " · " or "") .. (owed > 0 and (owed .. " owed") or "")
+end
+
+-- FACTION HEROES (0.1.1014). The player: "let's do faction heroes as
+-- faction reputation grows. different heroes at different tiers of
+-- reputation, and ensure that random drops don't occur for those NPCs".
+-- READ AND MEASURED FIRST: the game has no call from a creature to the
+-- faction it is of (its reputation calls go by the faction, its unit calls
+-- say Alliance or Horde and no more), and the book keeps a faction only
+-- for what a kill paid (five on file). So WHO a faction's heroes are is a
+-- list kept here, by the faction's name and the hero's (AR.HEROES), as
+-- AR.PICKS is for a zone's signature. EVERY NAME IN IT IS CLAUDE'S, from
+-- the old world's people, UNSEEN in this game (the creatures' numbers on
+-- file are the old world's for the seven that could be checked; that says
+-- nothing of who stands where today). A second name in a list is another
+-- name the same hero may go by. A name the game never shows is a card
+-- never given: /men arena heroes says who is waited for.
+-- A STANDING REACHED gives that standing's hero (AR.HERO_AT: the game's
+-- number for the standing -> the card's tier; Honored a Rare card, Revered
+-- an Epic, Exalted a Legendary: Claude's, and so is leaving Friendly out:
+-- whether a character begins Friendly with its own people is not known
+-- here). Never found, only earned, never given up, as a zone's signature
+-- card is. The card needs the creature: from the book where it is in it,
+-- else from the Arena's own sight of it (AR.HeroSee: a hero targeted or
+-- pointed at is kept; the book keeps nobody merely pointed at). Until
+-- then the card is OWED.
+-- NO CHANCE GIVES ONE OF THEM: a kill or a talk throws for no card of a
+-- hero (AR.IsHero), whatever your standing, and a zone's signature is
+-- never one. A kill's throw for an ABILITY is as it was (Claude's
+-- reading: "random drops ... for those NPCs" is their cards).
+AR.HERO_AT = { [6] = 3, [7] = 4, [8] = 5 }
+AR.STANDING = { [6] = "Honored", [7] = "Revered", [8] = "Exalted" }
+AR.HEROES = {
+    { f = { "Stormwind" }, [6] = { "General Marcus Jonathan" }, [7] = { "Highlord Bolvar Fordragon" }, [8] = { "Anduin Wrynn", "King Anduin Wrynn", "King Varian Wrynn", "Varian Wrynn" } },
+    { f = { "Ironforge" }, [6] = { "Senator Barin Redstone" }, [7] = { "High Explorer Magellas" }, [8] = { "King Magni Bronzebeard", "Magni Bronzebeard" } },
+    { f = { "Darnassus" }, [6] = { "Shandris Feathermoon" }, [7] = { "Arch Druid Fandral Staghelm", "Fandral Staghelm" }, [8] = { "Tyrande Whisperwind" } },
+    { f = { "Gnomeregan Exiles", "Gnomeregan" }, [6] = { "Tinkmaster Overspark" }, [7] = { "Master Mechanic Castpipe" }, [8] = { "High Tinker Mekkatorque" } },
+    { f = { "Orgrimmar" }, [6] = { "Nazgrel" }, [7] = { "Eitrigg" }, [8] = { "Thrall" } },
+    { f = { "Thunder Bluff" }, [6] = { "Baine Bloodhoof" }, [7] = { "Arch Druid Hamuul Runetotem", "Hamuul Runetotem" }, [8] = { "Cairne Bloodhoof" } },
+    { f = { "Undercity" }, [6] = { "Bethor Iceshard" }, [7] = { "Varimathras" }, [8] = { "Lady Sylvanas Windrunner", "Sylvanas Windrunner" } },
+    { f = { "Darkspear Trolls" }, [6] = { "Master Vornal" }, [7] = { "Master Gadrin" }, [8] = { "Vol'jin" } },
+    { f = { "Booty Bay" }, [6] = { "\"Sea Wolf\" MacKinley" }, [7] = { "Fleet Master Seahorn" }, [8] = { "Baron Revilgaz" } },
+    { f = { "Ratchet" }, [6] = { "Sputtervalve" }, [7] = { "Wharfmaster Dizzywig" }, [8] = { "Gazlowe" } },
+    { f = { "Gadgetzan" }, [6] = { "Senior Surveyor Fizzledowser" }, [7] = { "Chief Engineer Bilgewhizzle" }, [8] = { "Marin Noggenfogger" } },
+}
+-- What was seen and done is in MinimalUIDB.arenahero, in words (the last
+-- twelve).
+function AR.HeroNote(what)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    if type(db.arenahero) ~= "table" then db.arenahero = {} end
+    local t = db.arenahero
+    t[#t + 1] = what
+    while #t > 12 do table.remove(t, 1) end
+end
+-- The standings a hero comes at, the lowest first.
+function AR.HeroSteps()
+    local out = {}
+    for s in pairs(AR.HERO_AT) do out[#out + 1] = s end
+    table.sort(out)
+    return out
+end
+-- The game's own word for a standing.
+function AR.StandingWord(s)
+    local word = _G["FACTION_STANDING_LABEL" .. tostring(s)]
+    return str(word) and word or AR.STANDING[s] or ("Standing " .. tostring(s))
+end
+-- Every hero's name: [name] = { e = its faction's entry, s = the standing }.
+function AR.HeroNames()
+    if AR.heroSet and AR.heroOf == AR.HEROES then return AR.heroSet end
+    local set = {}
+    for _, e in ipairs(AR.HEROES) do
+        for s in pairs(AR.HERO_AT) do
+            for _, name in ipairs(type(e[s]) == "table" and e[s] or {}) do set[name] = { e = e, s = s } end
+        end
+    end
+    AR.heroSet, AR.heroOf = set, AR.HEROES
+    return set
+end
+-- A hero the Arena saw and the book has not, as the book would give it.
+function AR.HeroSheet(id)
+    local db = MinimalUIDB
+    local seen = type(db) == "table" and type(db.arena) == "table" and type(db.arena.heroSeen) == "table" and db.arena.heroSeen or nil
+    local s = seen and seen[id] or nil
+    if type(s) ~= "table" or not str(s.n) then return nil end
+    local lvl = (plain(s.l) and s.l >= 1) and s.l or nil
+    return { n = s.n, lo = lvl, hi = lvl, cl = str(s.cl) and s.cl or nil, t = str(s.t) and s.t or nil, np = true }
+end
+-- Whether a creature is one of the heroes (`name`: its name, where known).
+function AR.IsHero(id, name)
+    if not str(name) then
+        local B = ns.Bestiary
+        local ok, r = pcall(function() return B and B.view and B.view(id) end)
+        name = (ok and type(r) == "table") and r.n or nil
+        if not str(name) then
+            local s = AR.HeroSheet(id)
+            name = s and s.n or nil
+        end
+    end
+    return str(name) and AR.HeroNames()[name] ~= nil or false
+end
+-- A hero's card, in words.
+function AR.HeroWords(card)
+    return "A hero of " .. tostring(card.h) .. ", earned at " .. AR.StandingWord(card.hs) .. ". It can't be given up."
+end
+-- The standings as the game tells them: { [faction] = { id, r, name } }
+-- and how many; or nil and why not. (A faction under a header folded shut
+-- is not in the game's list: AR.HeroLook asks for those by number.)
+function AR.Standings()
+    local R = C_Reputation
+    if type(R) ~= "table" or type(R.GetNumFactions) ~= "function" or type(R.GetFactionDataByIndex) ~= "function" then
+        return nil, "the game's reputation calls are not there"
+    end
+    local okN, total = pcall(R.GetNumFactions)
+    if not okN or not plain(total) then return nil, "the game gave no count of factions" end
+    local out, n = {}, 0
+    for i = 1, min(total, 400) do
+        local ok, d = pcall(R.GetFactionDataByIndex, i)
+        if ok and type(d) == "table" and str(d.name) and plain(d.reaction) and not (d.isHeader == true and d.isHeaderWithRep ~= true) then
+            if not out[d.name] then n = n + 1 end
+            out[d.name] = { id = plain(d.factionID) and d.factionID or nil, r = d.reaction, name = d.name }
+        end
+    end
+    return out, n
+end
+-- Whose card a standing's hero is, now: the creature's number, or nil
+-- while nobody of those names is in the book or was seen. The name first
+-- in the list before a later one, the lowest number of a name.
+function AR.HeroId(a, names)
+    local want, best, bestAt = {}, nil, nil
+    for i, name in ipairs(type(names) == "table" and names or {}) do want[name] = i end
+    local function try(id, name)
+        local at = (plain(id) and id > 0 and str(name)) and want[name] or nil
+        if not at or (bestAt and (at > bestAt or (at == bestAt and id >= best))) then return end
+        local ok, f = pcall(AR.Fighter, id, 1, true)
+        if ok and f then best, bestAt = id, at end
+    end
+    for id, r in pairs(bookOf() or {}) do
+        if type(r) == "table" then try(id, r.n) end
+    end
+    for id, s in pairs(type(a.heroSeen) == "table" and a.heroSeen or {}) do
+        if type(s) == "table" then try(id, s.n) end
+    end
+    return best
+end
+-- A standing seen reached: its hero's card if the hero is known, else the
+-- owing is said (once). What is to be told goes into `lines`.
+function AR.HeroGive(a, e, s, rec, lines)
+    local fac, word = e.f[1], AR.StandingWord(s)
+    local id = AR.HeroId(a, e[s])
+    if not id then
+        if not rec.told then
+            rec.told = true
+            lines[#lines + 1] = { fac = fac, s = s, words = word .. " with " .. fac .. ". Meet " .. e[s][1] .. " for the card." }
+        end
+        return nil
+    end
+    local mine = (UnitLevel and select(2, pcall(UnitLevel, "player"))) or nil
+    local okF, f = pcall(AR.Fighter, id, 1, true, plain(mine) and mine or nil)
+    local card = AR.Add(a, { id = id, l = (okF and f) and f.lvl or nil, q = AR.HERO_AT[s] }, true)
+    card.h, card.hs = fac, s
+    rec.u, rec.id, rec.got = card.u, id, time and time() or 0
+    a.feats = a.feats + 1
+    local q, tier = AR.TierOf(card)
+    local c = AR.TierColor(q)
+    lines[#lines + 1] = { fac = fac, s = s, card = card, words = word .. " with " .. fac .. "! " .. (card.n or "Its hero") .. " ("
+        .. string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, tier.word:upper()) .. ") joins your deck. (/men arena)" }
+    return card
+end
+-- What a look brought, said: each line, or one line for many. Returns the
+-- cards given.
+function AR.HeroSay(lines)
+    if #lines == 0 then return 0 end
+    local given = 0
+    for _, l in ipairs(lines) do
+        if l.card then given = given + 1 end
+        AR.HeroNote(l.card and ("given: " .. l.fac .. " " .. l.s .. " = " .. (l.card.n or "?")) or ("owed: " .. l.fac .. " " .. l.s))
+    end
+    if #lines <= AR.FEAT_LINES then
+        for _, l in ipairs(lines) do ns:Print(l.words) end
+    else
+        local owed = #lines - given
+        ns:Print(#lines .. " standings reached: " .. given .. (given == 1 and " hero joins" or " heroes join") .. " your deck"
+            .. (owed > 0 and (", " .. owed .. (owed == 1 and " is" or " are") .. " owed") or "") .. ". (/men arena)")
+    end
+    if given > 0 then AR.Sound("great") end
+    for _, l in ipairs(lines) do
+        if l.card and AR.Fanfare then pcall(AR.Fanfare, l.card) end
+    end
+    if AR.Found then pcall(AR.Found) end
+    return given
+end
+-- The game asked how you stand with each faction that has heroes: a hero
+-- for every standing reached. Returns the cards given.
+function AR.HeroLook(why)
+    local a = AR.Bank()
+    if not a then return 0 end
+    local list, err = AR.Standings()
+    if not list then
+        if AR.heroLast ~= err then
+            AR.heroLast = err
+            AR.HeroNote((why or "look") .. ": " .. err)
+        end
+        return 0
+    end
+    local lines, told, steps, R = {}, {}, AR.HeroSteps(), C_Reputation
+    for _, e in ipairs(AR.HEROES) do
+        local fac, d = e.f[1], nil
+        for _, name in ipairs(e.f) do d = d or list[name] end
+        local was = type(a.rep[fac]) == "table" and a.rep[fac] or nil
+        -- (not in the list: under a header folded shut, asked for by number)
+        if not d and was and plain(was.id) and type(R.GetFactionDataByID) == "function" then
+            local ok, got = pcall(R.GetFactionDataByID, was.id)
+            if ok and type(got) == "table" and plain(got.reaction) then d = { id = was.id, r = got.reaction, name = str(got.name) and got.name or was.n } end
+        end
+        if d then
+            a.rep[fac] = { id = d.id or (was and was.id) or nil, r = d.r, n = d.name }
+            told[#told + 1] = fac .. " " .. d.r
+            for _, s in ipairs(steps) do
+                if d.r >= s and type(e[s]) == "table" and str(e[s][1]) then
+                    local key = fac .. ":" .. s
+                    local rec = a.heroes[key]
+                    if type(rec) ~= "table" then
+                        rec = { t = time and time() or 0 }
+                        a.heroes[key] = rec
+                    end
+                    if not rec.u then AR.HeroGive(a, e, s, rec, lines) end
+                end
+            end
+        end
+    end
+    local sum = #AR.HEROES .. " factions with heroes, " .. #told .. " told by the game" .. (#told > 0 and (" (" .. table.concat(told, ", ") .. ")") or "")
+    if AR.heroLast ~= sum then
+        AR.heroLast = sum
+        AR.HeroNote((why or "look") .. ": " .. sum)
+    end
+    return AR.HeroSay(lines)
+end
+-- A standing changed: one look a moment on, however many the game says.
+function AR.HeroSoon()
+    if AR.heroWait then return end
+    AR.heroWait = true
+    local function go()
+        AR.heroWait = nil
+        pcall(AR.HeroLook, "a standing changed")
+    end
+    if not (C_Timer and C_Timer.After and pcall(C_Timer.After, 1, go)) then go() end
+end
+-- Someone targeted or pointed at: a hero is kept (its number, level, rank
+-- and kind), and a card owed for it is given. Returns whether it was one.
+function AR.HeroSee(unit)
+    local a = AR.Bank()
+    if not a or type(UnitName) ~= "function" or type(UnitGUID) ~= "function" then return false end
+    local okN, name = pcall(UnitName, unit)
+    if not okN or not str(name) or not AR.HeroNames()[name] then return false end
+    local okP, isP = pcall(UnitIsPlayer, unit)
+    if not okP or secret(isP) or isP then return false end
+    local okG, guid = pcall(UnitGUID, unit)
+    if not okG or not str(guid) then return false end
+    local kind, num = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    local id = (kind == "Creature" or kind == "Vehicle") and tonumber(num) or nil
+    if not id or id <= 0 then return false end
+    local s, new = a.heroSeen[id], false
+    if type(s) ~= "table" then
+        s, new = {}, true
+        a.heroSeen[id] = s
+    end
+    s.n = name
+    local okL, lvl = pcall(UnitLevel, unit)
+    if okL and plain(lvl) and lvl >= 1 then s.l = lvl end
+    local okC, rank = pcall(UnitClassification, unit)
+    if okC and str(rank) then s.cl = rank ~= "normal" and rank or nil end
+    local okT, kindOf = pcall(UnitCreatureType, unit)
+    if okT and str(kindOf) then s.t = kindOf end
+    if new then
+        AR.HeroNote("seen: " .. name)
+        pcall(AR.HeroLook, "a hero seen")
+    end
+    return true
+end
+-- The standings reached, in the list's order: { fac, s, word, hero (the
+-- name waited for), name (its card's; none: owed), q }.
+function AR.HeroList(a)
+    local out = {}
+    for _, e in ipairs(AR.HEROES) do
+        for _, s in ipairs(AR.HeroSteps()) do
+            local rec = type(a.heroes) == "table" and a.heroes[e.f[1] .. ":" .. s] or nil
+            if type(rec) == "table" then
+                local card = rec.u and AR.Find(a, rec.u) or nil
+                local f = (not card and plain(rec.id)) and AR.Fighter(rec.id, 1, true) or nil
+                out[#out + 1] = { fac = e.f[1], s = s, word = AR.StandingWord(s), hero = type(e[s]) == "table" and e[s][1] or nil,
+                    name = rec.u and (card and card.n or (f and f.name) or "its card") or nil, q = card and (AR.TierOf(card)) or AR.HERO_AT[s] }
+            end
+        end
+    end
+    return out
+end
+-- The same in a few words, for the window's foot: "" with none reached.
+function AR.HeroLine(a)
+    local cards, owed = 0, 0
+    for _, h in ipairs(AR.HeroList(a)) do
+        if h.name then cards = cards + 1 else owed = owed + 1 end
+    end
+    if cards + owed == 0 then return "" end
+    return "Heroes: " .. (cards > 0 and (cards .. (cards == 1 and " card" or " cards")) or "") .. (cards > 0 and owed > 0 and " · " or "") .. (owed > 0 and (owed .. " owed") or "")
+end
+-- /men arena heroes: each faction the game told of, your standing, and
+-- its heroes (yours, owed, or still ahead).
+function AR.HeroReport(a)
+    local out = {}
+    for _, e in ipairs(AR.HEROES) do
+        local fac = e.f[1]
+        local d = type(a.rep[fac]) == "table" and a.rep[fac] or nil
+        if d and plain(d.r) then
+            local parts = {}
+            for _, s in ipairs(AR.HeroSteps()) do
+                local rec = a.heroes[fac .. ":" .. s]
+                local state = type(rec) == "table" and (rec.u and "yours" or "owed") or nil
+                if type(e[s]) == "table" and str(e[s][1]) then
+                    parts[#parts + 1] = AR.StandingWord(s) .. " " .. e[s][1] .. (state and (" (" .. state .. ")") or "")
+                end
+            end
+            out[#out + 1] = fac .. ", " .. AR.StandingWord(d.r) .. ": " .. table.concat(parts, " · ")
+        end
+    end
+    if #out == 0 then out[1] = "None of the factions with heroes is in your reputation list yet." end
+    return out
 end
 
 -- What happened, in words (the line under the cards). `all` = the party's
@@ -4362,7 +4702,7 @@ function AR.TierTip(card)
         .. (tier.every == 1 and ", and a second with each" or (tier.every and (", and one more at every " .. (NTH[tier.every] or (tier.every .. "th")) .. " level") or ""))
         .. ": " .. pts .. " by level " .. tier.cap .. ".", TIP_BODY)
     local pay = AR.PAY[q] or 1
-    if not card.z then
+    if not AR.Kept(card) then
         local lv = AR.CLAIM_LV[q] or 1
         tipLine(out, "Spent on another card it gives " .. pay .. (pay == 1 and " point" or " points") .. ", or an ability it came with" .. (lv > 1 and (" at +" .. (lv - 1)) or "")
             .. "; offered for luck, " .. tier.luck .. " lucky finds.", TIP_BODY)
@@ -4389,7 +4729,7 @@ end
 -- an earned card, and none of the first kind with nobody else seated.
 function AR.SpendChoices(a, card, only, k)
     local out = {}
-    if type(card) ~= "table" or card.z then return out end
+    if type(card) ~= "table" or AR.Kept(card) then return out end
     local f = AR.OfCard(card, k)
     local n = AR.Worth(card)
     -- (locked in, nothing is spent on a card of the party: AR.Pay)
@@ -4735,6 +5075,7 @@ function AR.CardTip(c)
         local tc = AR.TierColor(q)
         GameTooltip:AddLine(tier.word, tc[1], tc[2], tc[3])
         if str(card.z) then GameTooltip:AddLine("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD[1], GOLD[2], GOLD[3], true) end
+        if str(card.h) then GameTooltip:AddLine(AR.HeroWords(card), GOLD[1], GOLD[2], GOLD[3], true) end
         -- (A CARD OF YOURS SAYS LITTLE HERE SINCE 0.1.968: its page has the
         -- rest, see PAGE_W. Kept: what you pick a party by.)
         suitLines()
@@ -4768,7 +5109,7 @@ function AR.CardTip(c)
         if not c.tile then GameTooltip:AddLine(AR.RowWords(f), 0.86, 0.89, 0.94, true) end
         if c.tile and card then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(card.z and "Click for its page." or "Click for its page, where it can be spent on a card of your party.", 0.6, 0.6, 0.65, true)
+            GameTooltip:AddLine(AR.Kept(card) and "Click for its page." or "Click for its page, where it can be spent on a card of your party.", 0.6, 0.6, 0.65, true)
             if c.seated then GameTooltip:AddLine("Right-click to take it out of the party.", 0.6, 0.6, 0.65, true)
             elseif AR.Pips(card) > 0 then GameTooltip:AddLine("Right-click, or drag it onto the board, to put it in the party.", 0.6, 0.6, 0.65, true) end
             if c.dup then GameTooltip:AddLine("You have another of these: spent on that one it gives its xp too, or it can be offered for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
@@ -4802,6 +5143,22 @@ function AR.FeatTip(owner)
     if plain(AR.zones) and AR.zones > 0 then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(#list .. " of " .. AR.zones .. " zones explored.", 0.6, 0.6, 0.65)
+    end
+    -- (a faction's heroes, 0.1.1014: each standing reached, its hero or
+    -- who is waited for)
+    local heroes = AR.HeroList(a)
+    if #heroes > 0 then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Heroes", 1, 1, 1)
+        for _, h in ipairs(heroes) do
+            if h.name then
+                local tc = AR.TierColor(h.q)
+                GameTooltip:AddDoubleLine(h.fac .. " · " .. h.word, h.name, 0.86, 0.89, 0.94, tc[1], tc[2], tc[3])
+            else
+                GameTooltip:AddDoubleLine(h.fac .. " · " .. h.word, "owed", 0.86, 0.89, 0.94, GOLD[1], GOLD[2], GOLD[3])
+                GameTooltip:AddLine("Meet " .. tostring(h.hero) .. ".", 0.6, 0.6, 0.65, true)
+            end
+        end
     end
     GameTooltip:Show()
 end
@@ -5109,7 +5466,7 @@ function AR.FanNext()
             fillCard(f.card, fighter)
             f.tier:SetText(q >= 4 and tier.word:upper() or tier.word)
             f.tier:SetTextColor(f.col[1], f.col[2], f.col[3])
-            f.say:SetText(e.lucky and "A lucky find" or (str(e.card.z) and "Signature card" or "New card"))
+            f.say:SetText(e.lucky and "A lucky find" or (str(e.card.z) and "Signature card" or (str(e.card.h) and "Hero" or "New card")))
             f:Show()
             fanNote("shown: " .. tier.word)
             AR.FanStep(0)
@@ -5728,7 +6085,7 @@ function AR:Refresh()
             local f = AR.OfCard(card, AR.scale or 1)
             b.f, b.seated = f, seated[card.u] and true or false
             local others = #AR.Copies(a, card)
-            local won = str(card.z) and true or false
+            local won = AR.Kept(card)
             b.dup, b.dupOf = others > 0 and not won, others > 0 and won
             b.earned:SetShown(won)
             -- (a tier above the lowest names the card in its colour; a card
@@ -5777,7 +6134,8 @@ function AR:Refresh()
         .. (short > 0 and ("   " .. (AR.resting == true and (hex(GREEN) .. "resting|r") or "rest to recover")) or ""))
     win.finds:SetText("Cards are found on kills, talks and in groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found."
         .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or ""))
-    local explorer = AR.FeatLine(a)
+    local explorer, heroes = AR.FeatLine(a), AR.HeroLine(a)
+    if heroes ~= "" then explorer = explorer .. (explorer ~= "" and "   " or "") .. heroes end
     win.feats:SetText(explorer)
     win.featsHit:SetShown(explorer ~= "")
     local beaten = count(a.beaten)
@@ -6073,11 +6431,12 @@ function AR.PageOf(card, k)
     o.kind = table.concat(parts, " · ")
     local function note(words, col) o.notes[#o.notes + 1] = { words, col } end
     if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD) end
+    if str(card.h) then note(AR.HeroWords(card), GOLD) end
     note(AR.Reach(f) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its blows land three tenths softer.", T.textDim)
     if o.pips <= 0 then note("Spent. It can't fight until it has rested.", RED) end
     if o.pips < AR.STAMINA then note("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", T.textDim) end
     if card.w then note("Bosses beaten: " .. card.w .. ".", T.textDim) end
-    if not card.z then
+    if not AR.Kept(card) then
         local gives = {}
         for _, key in ipairs(AR.Gives(f)) do gives[#gives + 1] = AR.STAT[key].word end
         local n = AR.Worth(card)
@@ -6226,7 +6585,7 @@ function AR.PageFill()
     for _, u in ipairs(a.party) do if u == card.u then seated = true end end
     p.seat:SetLabel(seated and "Take out of the party" or "Put in the party")
     p.seat:SetShown(not AR.Locked(a))
-    p.spend:SetShown(not card.z)
+    p.spend:SetShown(not AR.Kept(card))
     AR.PagePlace()
     p:Show()
 end
@@ -6393,7 +6752,7 @@ function AR:SpendMenu(card, owner)
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
     local opts = AR.SpendChoices(a, card, nil, AR.scale or 1)
     if #opts == 0 or type(ns.OpenMenu) ~= "function" then
-        win.line:SetText(AR.Locked(a) and "Locked in." or card.z and "An earned card can't be given up. Other cards can be spent on it."
+        win.line:SetText(AR.Locked(a) and "Locked in." or AR.Kept(card) and "An earned card can't be given up. Other cards can be spent on it."
             or "A card is spent on a card of your party. Put the one you want to grow in the party first, then spend this one from its page.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("no")
@@ -7583,6 +7942,7 @@ function AR:Open()
         win:Hide()
     else
         pcall(AR.FeatLook, "the window opened")
+        pcall(AR.HeroLook, "the window opened")
         win:Show()
     end
 end
@@ -7643,6 +8003,16 @@ local function command(rest)
     end
     -- (unlisted: what the game's own achievements say, for the cards to be
     -- earned; see AR.LegacyLook)
+    -- (unlisted: how you stand with each faction that has heroes, and who
+    -- its heroes are; see AR.HEROES)
+    if rest == "heroes" then
+        pcall(AR.HeroLook, "asked")
+        local a = AR.Bank()
+        local ok, lines = pcall(AR.HeroReport, a)
+        if not (a and ok) then return ns:Print("The heroes could not be read.") end
+        for _, l in ipairs(lines) do ns:Print(l) end
+        return
+    end
     if rest == "legacy" then
         local ok, line = pcall(AR.LegacyLook)
         return ns:Print(ok and line or ("The game's achievements could not be read: " .. tostring(line)))
@@ -7777,7 +8147,7 @@ function AR:OnInit(db)
     local okE, ears = pcall(CreateFrame, "Frame")
     if okE and ears then
         AR.Ears = ears
-        for _, e in ipairs({ "PLAYER_UPDATE_RESTING", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "ACHIEVEMENT_EARNED" }) do pcall(ears.RegisterEvent, ears, e) end
+        for _, e in ipairs({ "PLAYER_UPDATE_RESTING", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "ACHIEVEMENT_EARNED", "UPDATE_FACTION", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }) do pcall(ears.RegisterEvent, ears, e) end
         ears:SetScript("OnEvent", function(_, e, a1)
             if e == "PLAYER_LOGOUT" then
                 pcall(AR.RestLeave)
@@ -7789,8 +8159,19 @@ function AR:OnInit(db)
                 pcall(AR.FeatLook, "an achievement earned", plain(a1) and a1 or nil)
                 return
             end
+            -- (a faction's heroes: a standing changed; someone targeted or
+            -- pointed at may be one of them)
+            if e == "UPDATE_FACTION" then
+                pcall(AR.HeroSoon)
+                return
+            end
+            if e == "PLAYER_TARGET_CHANGED" or e == "UPDATE_MOUSEOVER_UNIT" then
+                pcall(AR.HeroSee, e == "PLAYER_TARGET_CHANGED" and "target" or "mouseover")
+                return
+            end
             if e == "PLAYER_ENTERING_WORLD" then
                 pcall(AR.FeatLook, "entering the world")
+                pcall(AR.HeroLook, "entering the world")
                 -- (the pip on the map: made once, placed now and again when
                 -- the bars have settled)
                 pcall(AR.BuildPip)
