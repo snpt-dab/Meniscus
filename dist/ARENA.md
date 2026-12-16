@@ -104,6 +104,24 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A WEAPON'S NAME IS IN ITS HEADER; THE LINES UNDER A FIND CAN BE READ (0.1.1038). The
+  player, with a picture of a found wand shown large: "why is the name of this not in
+  the header? also, the "New Weapon" gray font is not visible at all underneath the
+  card." SEEN IN THE PICTURE: the small card's header an empty band in the tier's
+  colour, the name under the emblem, the power in the corner; under the card the name
+  again in green, and a grey line that can hardly be made out against the grass.
+  WHY THE HEADER WAS EMPTY (0.1.1028): a weapon's own name is longer than an ability's
+  and the header holds one short line, so it was put under the emblem on two lines.
+  NOW (`AR.ArmHead`, `AR.ARM_HEAD` = 22; AR.ArmFill; `b.wname` is gone): the name is in
+  the header as an ability's is; for a weapon the header is 22 high (16 for an
+  ability) and the name may take two lines at 7 (8 for an ability), the emblem and the
+  number that much lower. fillAbilCard puts the header back, the tray's cards being
+  both. CLAUDE'S: 22 and 7. A name longer than two lines is cut; the tooltip has it.
+  THE LINES UNDER A FIND (`AR.FanWords`, `AR.FAN_SAY`): both outlined, the second 11
+  (10 before) and a light grey (the dim grey of a window's labels before). For a
+  CARD's two lines too (its tier, "New card" or how it was got): same words, same
+  place, same fault, though the player named the weapon's only. UNSEEN.
+  Checks 47i, 47l, 47M rewritten, 20a1 new; 21 bugs planted, 21 caught.
 - WHAT A CARD CAME WITH GROWS TOO (0.1.1037; tag `stage/before-innate-levels`). The
   player: "regarding Innate abilities - is this going to be a burden on the card rather
   than a boon? innate abilities don't seem to have levelups, so while getting a cool

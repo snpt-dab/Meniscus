@@ -6021,6 +6021,7 @@ local function buildFan()
     f.tier:SetPoint("TOP", f.card, "BOTTOM", 0, -8)
     f.say = text(f.card, 10, false, T.textDim)
     f.say:SetPoint("TOP", f.tier, "BOTTOM", 0, -3)
+    AR.FanWords(f.tier, f.say)
     f:SetScript("OnUpdate", function(_, dt) AR.FanStep(dt) end)
     return f
 end
@@ -6321,7 +6322,7 @@ local function makeAbilCard(parent)
 end
 local function fillAbilCard(b, item, own)
     -- (no weapon's left on it: AR.ArmFill draws one after this)
-    if b.wname then b.wname:Hide() end
+    if b.armHead then AR.ArmHead(b, false) end
     b.arm, b.armSlot = nil, nil
     local ab = item and AR.ABIL[item.d]
     if not ab then item = nil end
@@ -6397,6 +6398,19 @@ end
 -- white sheet over it; a red and a cyan ring for every ring of light; its
 -- name and "New ability" under where it rests, on a frame that takes no
 -- part in the blow.
+-- THE LINES UNDER A FIND ARE READ AGAINST THE WORLD (0.1.1038). They
+-- were plain words, the second small and in the dim grey of a window's
+-- labels: fine on a dark panel, lost over grass. The player, with a
+-- picture of a found wand: "the "New Weapon" gray font is not visible at
+-- all underneath the card". So both are outlined, and the second is a
+-- size up and in a light grey (AR.FAN_SAY). For a card's two lines too
+-- ("New card", how it was got): the same words in the same place.
+AR.FAN_SAY = { size = 11, color = { 0.86, 0.86, 0.9 } }
+function AR.FanWords(name, say)
+    ns:SetFont(name, 14, "OUTLINE", true)
+    ns:SetFont(say, AR.FAN_SAY.size, "OUTLINE", false)
+    say:SetTextColor(AR.FAN_SAY.color[1], AR.FAN_SAY.color[2], AR.FAN_SAY.color[3])
+end
 function AR.FanAbilMake(f)
     if f.abil then return f.abil end
     local lv = f.lights:GetFrameLevel()
@@ -6444,6 +6458,7 @@ function AR.FanAbilMake(f)
     f.abilName:SetPoint("TOP", w, "TOP", 0, 0)
     f.abilSay = text(w, 10, false, T.textDim)
     f.abilSay:SetPoint("TOP", f.abilName, "BOTTOM", 0, -3)
+    AR.FanWords(f.abilName, f.abilSay)
     f.ghosts, f.fringe, f.abilWords, f.abil = ghosts, fringe, w, b
     return b
 end
@@ -10962,6 +10977,26 @@ end
 -- that stood in the head: "i'd rather see the name of the weapon rather
 -- than just Axe, Wand, Wand, etc."). The head is the colour alone. With
 -- none: as it was (`slot`: an empty slot for one, the plus dim).
+-- A WEAPON'S NAME IS IN ITS CARD'S HEADER (0.1.1038). Since 0.1.1028 it
+-- stood under the emblem and the header was an empty band: a weapon's own
+-- name is longer than an ability's, and the header holds one short line.
+-- The player, of a found one shown large: "why is the name of this not in
+-- the header?" So it is, as an ability's is: for a weapon the header is
+-- AR.ARM_HEAD high and its name may take two lines there, a size smaller;
+-- the emblem and the number stand that much lower. fillAbilCard puts the
+-- header back for an ability (the tray's cards are both). The height and
+-- the size: Claude's.
+AR.ARM_HEAD = 22
+function AR.ArmHead(b, on)
+    local h = on and AR.ARM_HEAD or AC_HEAD
+    b.armHead = on and true or nil
+    b.head:SetHeight(h)
+    ns:SetFont(b.name, on and 7 or 8, "", true)
+    b.name:SetWordWrap(on and true or false)
+    if b.name.SetMaxLines then b.name:SetMaxLines(on and 2 or 0) end
+    b.disc:SetPoint("TOP", b, "TOP", 0, -(h + 4))
+    b.lvl:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -(h + 4))
+end
 function AR.ArmFill(b, w, slot)
     local kind = type(w) == "table" and AR.ARM[w.k or ""] or nil
     if not kind then
@@ -10977,20 +11012,9 @@ function AR.ArmFill(b, w, slot)
     b.icon:SetTexture(MEDIA .. kind.icon .. ".tga")
     b.icon:SetVertexColor(c[1], c[2], c[3], 1)
     b.icon:Show()
-    b.name:SetText("")
-    if not b.wname then
-        b.wname = text(b, 7, false)
-        b.wname:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 3, 4)
-        b.wname:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 4)
-        b.wname:SetHeight(18)
-        b.wname:SetJustifyH("CENTER")
-        if b.wname.SetJustifyV then b.wname:SetJustifyV("MIDDLE") end
-        b.wname:SetWordWrap(true)
-        if b.wname.SetMaxLines then b.wname:SetMaxLines(2) end
-    end
-    b.wname:SetText(str(w.n) and w.n or kind.word)
-    b.wname:SetTextColor(T.text[1], T.text[2], T.text[3])
-    b.wname:Show()
+    AR.ArmHead(b, true)
+    b.name:SetText(str(w.n) and w.n or kind.word)
+    b.name:SetTextColor(T.text[1], T.text[2], T.text[3])
     b.lvl:SetText(tostring(AR.ArmPower(w.p)))
     b.edge(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1)
     b.band(c[1] * 0.30, c[2] * 0.30, c[3] * 0.30, 1)

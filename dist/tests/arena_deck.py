@@ -141,6 +141,8 @@ function M:GetStringWidth() return 50 end
 function M:SetEnabled(on) self.enabled = on and true or false end
 function M:IsEnabled() return self.enabled end
 function M:SetLabel(l) self.label = l end
+function M:SetWordWrap(on) self.wrap = on and true or false end
+function M:SetMaxLines(n) self.maxLines = n end
 function M:GetModelFileID() return 1 end
 function M:SetTextColor(r, g, b) self.color = { r, g, b } end
 function M:SetAnimation(a) self.anim = a end
@@ -2653,7 +2655,9 @@ c1 = P(3); AR.FanCut(c1, 0); c2 = P(3); AR.FanCut(c2, sitAt + 2); c3 = P(3); AR.
 check('22i another find waiting: the one on the screen sits no longer than eight tenths of a second in all; one that has sat longer goes now; one already fading is left as it is; a sit shorter than that is not made longer',
       fe('c1.sit') == 0.8 and fe('near(c1.total, sitAt + 0.8 + c1.fade)') and fe('near(c2.sit, 2)') and fe('near(c2.total, sitAt + 2 + c2.fade)') and fe('c3.sit') == 0.8 and fe('c4.sit == P(3).sit') and fe('c4.total == P(3).total') and fe('c5.sit') == 0.5)
 # on the screen
-fx('AR.ABIL_DROP = { kill = 0 }; a = AR.Bank(); deck0 = #a.deck; PRINTS = {}; heard(); later(); found = AR.KillRoll(10, fixed(0)); F = MeniscusArenaFind; hK = heard()')
+fx('AR.ABIL_DROP = { kill = 0 }; a = AR.Bank(); deck0 = #a.deck; PRINTS = {}; heard(); later(); found = AR.KillRoll(10, fixed(0)); F = MeniscusArenaFind; hK = heard(); under = F and (tostring(F.tier.fflags) .. ":" .. tostring(F.tier.fsize) .. " " .. tostring(F.say.fflags) .. ":" .. tostring(F.say.fsize) .. ":" .. table.concat(F.say.color, ","))')
+check('20a1 the two lines under a card found are read against the world: both outlined, the second a size up from the 10 it was and in a light grey ("the "New Weapon" gray font is not visible at all underneath the card": the same words in the same place)',
+      fe('under') == 'OUTLINE:14 OUTLINE:11:0.86,0.86,0.9', fe('under'))
 if fe('MinimalUIDB.arenafanfail'): print('the fanfare: ' + str(fe('MinimalUIDB.arenafanfail')))
 fx('q1, t1 = AR.TierOf(found); col1 = AR.TierColor(q1)')
 check('22j a kill gives a card: it is told in the chat and heard as before, and shown: a frame of the screen that takes no mouse, over the game\'s own, with the found card on it as the window draws a card (put where the show has it and nowhere on the board), its tier under it in the tier\'s colour, and "New card"',
@@ -5760,7 +5764,7 @@ function labels() local t = {}; for i, o in ipairs(FO.options()) do t[i] = o.key
 L0 = labels(); lastOpt = L0[#L0]; nOpts = #L0
 S.atop = 0; AR:InvTab("arms"); flt = S.inv; getW = FO.get(); lab = invHead()
 shown = 0; for _, b in ipairs(TC) do if b.shown then shown = shown + 1 end end
-b1 = TC[1]; b1arm = b1.arm and b1.arm.id; b1name = b1.wname.text; b1head = b1.name.text; b1nameOn = b1.wname.shown; b1wrap = b1.wname.wrap; b1lvl = b1.lvl.text; b1icon = b1.icon.file; b1item = b1.item; b3arm = TC[3].arm and TC[3].arm.id
+b1 = TC[1]; b1arm = b1.arm and b1.arm.id; b1name = b1.name.text; b1head = b1.head.h; b1nameOn = b1.head.shown; b1wrap = b1.name.wrap; b1font = b1.name.fsize; b1max = b1.name.maxLines; b1disc = b1.disc.point[5]; b1lvlAt = b1.lvl.point[5]; b1under = b1.wname; b1lvl = b1.lvl.text; b1icon = b1.icon.file; b1item = b1.item; b3arm = TC[3].arm and TC[3].arm.id
 function tipOf(b) GameTooltip.lines = nil; GameTooltip.text = nil; b.scripts.OnEnter(b); return (GameTooltip.text or "") .. "|" .. table.concat(GameTooltip.lines or {}, "|") end
 tip1 = tipOf(b1):gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""); tip1 = tip1
 tip3 = tipOf(TC[3]):gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""); tip3 = tip3
@@ -5770,7 +5774,7 @@ function GetTime() CLOCK = (CLOCK or 100) + 5; return CLOCK end
 TC[1].scripts.OnClick(TC[1], "RightButton"); noPage = heard() == NO; bowFree = arm(105) ~= nil
 function tileOf(u) for _, t in ipairs(TL) do if t.shown and t.card and t.card.u == u then return t end end end
 AR:Pin(thug); pg = win.page; slot = pg.wslot; slotShown = slot.shown; slotEmpty = slot.arm == nil and slot.armSlot == true; slotTip = tipOf(slot)
-heard(); TC[1].scripts.OnClick(TC[1], "RightButton"); sndOn = heard() == SEAT; onThug = thug.arm and thug.arm.id; slotArm = slot.arm and slot.arm.id; slotName = slot.wname.text; nTray = 0; for _, b in ipairs(TC) do if b.shown then nTray = nTray + 1 end end; lab2 = invHead()
+heard(); TC[1].scripts.OnClick(TC[1], "RightButton"); sndOn = heard() == SEAT; onThug = thug.arm and thug.arm.id; slotArm = slot.arm and slot.arm.id; slotName = slot.name.text; nTray = 0; for _, b in ipairs(TC) do if b.shown then nTray = nTray + 1 end end; lab2 = invHead()
 -- the page's slot stands among its abilities' cards, not on one of them
 pts = {}; clash = false; for _, b in ipairs(pg.aown) do if b.shown then pts[#pts + 1] = b end end; for _, b in ipairs(pg.aslots) do if b.shown then pts[#pts + 1] = b end end
 for _, b in ipairs(pts) do if b.point[4] == slot.point[4] and b.point[5] == slot.point[5] then clash = true end end; inBox = slot.point[2] == pg.abox
@@ -5791,12 +5795,12 @@ AR:Pin(thug); slot.scripts.OnDragStart(slot); dragFrom = S.wdrag and S.wdrag.car
 TC[1].scripts.OnDragStart(TC[1]); AR.AbilDropAt = function() return nil end; TC[1].scripts.OnDragStop(TC[1]); nowhere = thug.arm == nil and S.wdrag == nil
 AR.AbilDropAt = realAt; AR:Pin(thug)
 -- an ability carried is still an ability's; the schools show abilities again
-AR:InvTab("abils"); fltAll = S.inv; labAll = invHead(); armsLeft = 0; for _, b in ipairs(TC) do if b.arm or (b.wname and b.wname.shown) then armsLeft = armsLeft + 1 end end
-AR:InvTab("arms"); reName = TC[1].wname.shown and TC[1].wname.text
+AR:InvTab("abils"); fltAll = S.inv; labAll = invHead(); armsLeft = 0; for _, b in ipairs(TC) do if b.arm or b.armHead or b.head.h ~= 16 or b.name.wrap or b.name.fsize ~= 8 or (b.name.maxLines or 0) ~= 0 or (b.shown and (b.disc.point[5] ~= -20 or b.lvl.point[5] ~= -20)) then armsLeft = armsLeft + 1 end end
+AR:InvTab("arms"); reName = TC[1].head.h == AR.ARM_HEAD and TC[1].name.text
 """)
-check('47i "Weapons" is the tray\'s second tab, with how many are free (no choice of the filter any more); picked, the tray shows the free weapons as small cards: the kind\'s emblem, the weapon\'s own name under it ("i\'d rather see the name of the weapon rather than just Axe, Wand, Wand"), the power at the head, and no ability',
+check('47i "Weapons" is the tray\'s second tab, with how many are free (no choice of the filter any more); picked, the tray shows the free weapons as small cards: the kind\'s emblem, the weapon\'s own name ("i\'d rather see the name of the weapon rather than just Axe, Wand, Wand") in the header as an ability\'s is ("why is the name of this not in the header?"; under the emblem until 0.1.1038), on a header 22 high where it may take two lines at 7, the emblem and the power that much lower; and no ability',
       we7('lastOpt') == 'hex=Hex  0' and we7('nOpts') == 11 and we7('flt') == 'arms' and we7('getW') == 'all' and we7('lab').startswith('INVENTORY | Abilities  ') and we7('lab').endswith(' | [Weapons  7]') and we7('shown') == 7
-      and we7('b1arm') == 105 and we7('b1name') == 'Kings Bow' and we7('b1head') == '' and we7('b1nameOn') is True and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1lvl'), we7('b1icon')))
+      and we7('b1arm') == 105 and we7('b1name') == 'Kings Bow' and we7('b1head') == 22 and we7('AR.ARM_HEAD') == 22 and we7('b1nameOn') is True and we7('b1wrap') is True and we7('b1max') == 2 and we7('b1font') == 7 and we7('b1disc') == -26 and we7('b1lvlAt') == -26 and we7('b1under') is None and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1head'), we7('b1wrap'), we7('b1font'), we7('b1disc'), we7('b1lvlAt'), we7('b1lvl'), we7('b1icon')))
 check('47j a weapon\'s tooltip: its name, its kind, its power, and what it does in numbers; nothing else',
       we7('tip1') == 'Kings Bow|Bow|Power 5|Attack +10%|Full strength from the back row|Strike reaches the enemy\'s back row' and we7('tip3') == 'Hooked Axe|Axe|Power 3|Attack +6%|Strike: 25% to cause Bleed', (we7('tip1'), we7('tip3')))
 check('47k a right click on a weapon gives it to the card whose page is open (none open: a no); the page of a card with hands has a slot for one among its abilities\' cards, empty at first, that shows what it holds; a right click on the slot sends it back, a click shows the weapons in the tray; a beast\'s page has no slot and takes none, and the line says why',
@@ -6019,14 +6023,14 @@ dx7(r"""
 -- a weapon found is shown as an ability found is: its own small card, its name, "New weapon"
 MinimalUIDB.arena = nil; a = AR.Bank(); BAGS[0][1] = 105; AR.ArmsScan(); AR.fanQueue = {}; if MeniscusArenaFind then MeniscusArenaFind.plan = nil end
 w = AR.ArmNew(a, 105); okShow = AR.ArmFanfare(w, true); F = MeniscusArenaFind; A = F and F.abil
-show = F and A and { shown = F.shown, abil = A.shown, card = F.card.shown, arm = A.arm and A.arm.id, name = A.wname and A.wname.text, word = F.abilName.text, say = F.abilSay.text, ghost = A.ghosts[1].file, isCopy = F.entry.arm ~= w, lv = F.plan and F.plan.lv }
+show = F and A and { shown = F.shown, abil = A.shown, card = F.card.shown, arm = A.arm and A.arm.id, name = A.name.text, head = A.head.h, word = F.abilName.text, say = F.abilSay.text, sayFont = tostring(F.abilSay.fflags) .. ":" .. tostring(F.abilSay.fsize) .. ":" .. table.concat(F.abilSay.color, ","), nameFont = tostring(F.abilName.fflags) .. ":" .. tostring(F.abilName.fsize), ghost = A.ghosts[1].file, isCopy = F.entry.arm ~= w, lv = F.plan and F.plan.lv }
 col = AR.TierColor(5); colOk = show and F.abilName.color[1] == col[1] and F.abilName.color[2] == col[2]
 -- an ability shown after it on the same small card: no weapon's name left
-it = AR.AbilNew(a, "venom"); AR.fanQueue = {}; F.plan = nil; AR.AbilFanfare(it, true); after = { arm = A.arm, name = A.wname and A.wname.shown, say = F.abilSay.text, item = A.item and A.item.d }
+it = AR.AbilNew(a, "venom"); AR.fanQueue = {}; F.plan = nil; AR.AbilFanfare(it, true); after = { arm = A.arm, name = A.name.text, head = A.head.h, wrap = A.name.wrap, font = A.name.fsize, say = F.abilSay.text, item = A.item and A.item.d }
 """)
-check('47M a weapon found is shown as an ability found is: its small card with its name, its name again in its power\'s colour and "New weapon"; an ability shown after it leaves no weapon\'s name on the card',
-      de7('okShow') is True and de7('show.shown') is True and de7('show.abil') is True and de7('show.card') is False and de7('show.arm') == 105 and de7('show.name') == 'Kings Bow' and de7('show.word') == 'Kings Bow' and de7('show.say') == 'New weapon' and 'micro_wpn_bow' in de7('show.ghost') and de7('show.isCopy') is True and de7('show.lv') == 5 and de7('colOk') is True
-      and de7('after.name') is False and de7('after.arm') is None and de7('after.say') == 'New ability' and de7('after.item') == 'venom', (de7('okShow'), de7('show and show.name'), de7('show and show.say'), de7('show and show.ghost'), de7('after and after.name'), de7('after and after.arm')))
+check('47M a weapon found is shown as an ability found is: its small card with its name in the header, its name again in its power\'s colour and "New weapon", both outlined and the second in a light grey (read against the world: "the "New Weapon" gray font is not visible at all underneath the card"); an ability shown after it has its own header back',
+      de7('okShow') is True and de7('show.shown') is True and de7('show.abil') is True and de7('show.card') is False and de7('show.arm') == 105 and de7('show.name') == 'Kings Bow' and de7('show.head') == 22 and de7('show.word') == 'Kings Bow' and de7('show.say') == 'New weapon' and de7('show.sayFont') == 'OUTLINE:11:0.86,0.86,0.9' and de7('show.nameFont') == 'OUTLINE:14' and 'micro_wpn_bow' in de7('show.ghost') and de7('show.isCopy') is True and de7('show.lv') == 5 and de7('colOk') is True
+      and de7('after.name') == 'Venom' and de7('after.head') == 16 and de7('after.wrap') is False and de7('after.font') == 8 and de7('after.arm') is None and de7('after.say') == 'New ability' and de7('after.item') == 'venom', (de7('okShow'), de7('show and show.name'), de7('show and show.head'), de7('show and show.say'), de7('show and show.sayFont'), de7('show and show.nameFont'), de7('show and show.ghost'), de7('after and after.name'), de7('after and after.head'), de7('after and after.wrap'), de7('after and after.font'), de7('after and after.arm')))
 
 check('47G the guide says it: your weapons are under the inventory\'s Weapons tab, where they come from, who holds one and where, what each kind does, and what a card without hands has',
       'Your weapon cards are under the inventory\'s Weapons tab. A kill now and then gives one: one of the weapons that have been in your bags or hands, a stronger one more rarely, with its kind and one number, its power, from its quality.' in arena_card and 'becomes a weapon card' not in arena_card and 'A humanoid card holds one, in a slot on its page and in its hand on its picture' in arena_card
