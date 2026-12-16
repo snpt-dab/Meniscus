@@ -1783,7 +1783,15 @@ function AR.Battle(party, boss, rng, tell)
     -- yes or no; a boss strikes AR.BLOWS times a round, one of a pack once)
     for i = n + 1, N do st[i].stunned, st[i].blows = 0, all[i].boss and AR.BLOWS or 1 end
     local standing, alive, fell, left, round = n, N - n, {}, {}, 0
-    local function say(e) if ev then ev[#ev + 1] = e end end
+    -- (every event carries whose turn it is said in and the round's number:
+    -- `by`, `r`. For the table: AR.ActShow.)
+    local now = {}
+    local function say(e)
+        if ev then
+            e.by, e.r = now.a, now.r
+            ev[#ev + 1] = e
+        end
+    end
     local function out(i) return st[i].dead or st[i].gone end
     -- (rows: who stands behind, who has reach, how quick each is)
     local back, reach, quick = {}, {}, {}
@@ -2147,6 +2155,7 @@ function AR.Battle(party, boss, rng, tell)
     end
     while standing > 0 and alive > 0 and round < AR.ROUNDS do
         round = round + 1
+        now.r = round
         -- (the round's order: by Agility, the dice between equals; a
         -- boss's further blows come when all have acted)
         local order, dice, acted = {}, {}, {}
@@ -2164,6 +2173,7 @@ function AR.Battle(party, boss, rng, tell)
         end
         for _, a in ipairs(order) do
             if standing <= 0 or alive <= 0 then break end
+            now.a = a
             local A, me = all[a], st[a]
             local foe = a > n
             -- (what wears off an enemy does so once a round: a poison bites
@@ -2195,12 +2205,13 @@ function AR.Battle(party, boss, rng, tell)
             end
             if not out(a) and standing > 0 and alive > 0 then
                 if foe and me.wary > 0 and not again then me.wary = me.wary - 1 end
+                -- (`left`: the turns it will still lose)
                 if foe and me.stunned > 0 then
                     me.stunned = me.stunned - 1
-                    say({ k = "skip", a = a })
+                    say({ k = "skip", a = a, left = me.stunned })
                 elseif not foe and me.stunned then
                     me.stunned = false
-                    say({ k = "skip", a = a })
+                    say({ k = "skip", a = a, left = 0 })
                 elseif foe then
                     local spell = A.keys.sorcery and not me.fx.seal and rng() < AR.CAST
                     local t
@@ -2332,6 +2343,7 @@ function AR.Battle(party, boss, rng, tell)
         end
     end
     local how = alive <= 0 and "win" or (standing <= 0 and "loss" or "time")
+    now.a = nil
     if how == "time" then say({ k = "time" }) end
     return { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left, used = used }
 end
@@ -5236,7 +5248,7 @@ local function place(c)
     c:ClearAllPoints()
     -- (a scaled frame's place is counted in its own units)
     local x, y, k = cardAt(c.i)
-    c:SetPoint("TOPLEFT", win, "TOPLEFT", x / k + c.dx, -(y / k) + c.dy + c.lift)
+    c:SetPoint("TOPLEFT", win, "TOPLEFT", x / k + c.dx, -(y / k) + c.dy + c.lift + (c.rise or 0))
 end
 local function setHealth(c, hp)
     local share = c.f and c.f.hp > 0 and max(0, min(1, hp / c.f.hp)) or 0
@@ -6101,6 +6113,7 @@ function AR:Refresh()
     if not a then return end
     local ready, fighting = S.state == "ready", S.state == "fight"
     if ready then
+        pcall(AR.ActEnd, true)
         AR.Setup(a)
         for i = 1, AR.PARTY do
             local c, f = cards[i], S.party[i]
@@ -7140,7 +7153,246 @@ function AR.LvShow(sample)
     end
     return n
 end
+-- WHO IS DOING WHAT (0.1.1016). The player: "we need to consider how we're
+-- illustrating attack behavior; i'm finding it difficult to keep up with
+-- who's doing what, and i'm also having a hard time figuring out why some
+-- cards just kind of stop and don't do anything at all towards the end of
+-- the battles." MEASURED first (264 fights replayed with the saved party):
+-- no standing card ever passes its turn; what marked the one acting was a
+-- hop of a few units, and nothing joined it to its target. Proposed, and
+-- the player: "Build it". So, while a fight is watched step by step:
+--   the card whose TURN it is stands raised with a light rim, for as long
+--     as the turn's events are shown (every event carries `by`);
+--   a STREAK runs from the one acting to the one acted on, tapered, in the
+--     colour of what it is (AR.ACT.color: a blow red, a spell blue, a curse
+--     violet, a healing or boon green, a miss grey), from card edge to card
+--     edge, and as it arrives the target is washed in that colour a moment;
+--   a card that is STUNNED says so on its picture until the turn it loses;
+--   the ROUND's number stands over "VS".
+-- Skipped to the end, none of it plays. All the looks and times: Claude's.
+AR.ACT = { rise = 10, up = 0.1, down = 0.18, rim = 5, streak = 0.18, lead = 0.6, tail = 0.32, thick = 3.5, segs = 6, flash = 0.3,
+    color = { blow = { 0.96, 0.36, 0.32 }, spell = { 0.45, 0.68, 1 }, curse = { 0.74, 0.52, 0.96 }, good = { 0.45, 0.85, 0.50 }, miss = { 0.6, 0.6, 0.65 } } }
+-- What an event is, for the streak, and between whom: nothing where none
+-- is drawn (nobody else is acted on).
+function AR.ActKind(e)
+    if type(e) ~= "table" or not plain(e.a) or not plain(e.t) or e.a == e.t then return nil end
+    local k
+    if e.k == "hit" then k = "blow"
+    elseif e.k == "spell" then k = "spell"
+    elseif e.k == "miss" then k = "miss"
+    elseif e.k == "mend" then k = "good"
+    elseif e.k == "fx" and AR.FX[e.fx or ""] then k = AR.FX[e.fx].bad and "curse" or "good" end
+    if not k then return nil end
+    return k, e.a, e.t
+end
+-- Where the streak begins and ends: on the edges of the two cards, along
+-- the line between their middles. Nothing where they touch or overlap.
+function AR.ActEnds(ax, ay, aw, ah, tx, ty, tw, th)
+    local dx, dy = tx - ax, ty - ay
+    if dx == 0 and dy == 0 then return nil end
+    local function reach(w, h)
+        local sx, sy = dx ~= 0 and (w / 2) / abs(dx) or math.huge, dy ~= 0 and (h / 2) / abs(dy) or math.huge
+        return min(sx, sy)
+    end
+    local sa, sb = reach(aw, ah), reach(tw, th)
+    if sa + sb >= 1 then return nil end
+    return ax + dx * sa, ay + dy * sa, tx - dx * sb, ty - dy * sb
+end
+-- The streak `t` seconds on: how far its head has come and how far its
+-- tail (0 at the one acting, 1 at the target); nothing once it is in.
+function AR.ActPose(t)
+    local P = AR.ACT
+    if not plain(t) or t < 0 or t >= P.streak * P.lead + P.tail then return nil end
+    return min(1, t / P.streak), max(0, (t - P.streak * P.lead) / P.tail)
+end
+-- (the frame over the table: the streak's pieces, its head, the round)
+function AR.ActMake()
+    if win.act ~= nil then return win.act end
+    win.act = false
+    local F = CreateFrame("Frame", nil, win)
+    F:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
+    F:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, 0)
+    F:SetFrameLevel(win:GetFrameLevel() + 30)
+    F.segs = {}
+    for j = 1, AR.ACT.segs do
+        local l = F:CreateLine(nil, "ARTWORK")
+        l:SetThickness(AR.ACT.thick * (0.35 + 0.65 * j / AR.ACT.segs))
+        l:SetColorTexture(1, 1, 1, 1)
+        l:Hide()
+        F.segs[j] = l
+    end
+    F.head = F:CreateTexture(nil, "OVERLAY")
+    F.head:SetTexture(MEDIA .. "circle.tga")
+    F.head:SetSize(7, 7)
+    F.head:Hide()
+    F.round = text(F, 10, true, T.textDim)
+    F.round:SetPoint("BOTTOM", win.vs, "TOP", 0, 6)
+    F.round:Hide()
+    win.act = F
+    return F
+end
+-- (a card's own parts: the rim behind it, the wash over it, the word)
+function AR.ActCard(c)
+    if c.afx ~= nil then return c.afx end
+    c.afx = false
+    local A, P = {}, AR.ACT
+    A.rim = CreateFrame("Frame", nil, c)
+    A.rim:SetSize(CW + 2 * P.rim, CH + 2 * P.rim)
+    A.rim:SetPoint("CENTER", c, "CENTER", 0, 0)
+    A.rim:SetFrameLevel(max(0, c:GetFrameLevel() - 1))
+    ns.RoundedRect(A.rim, -8, 0, 11 + P.rim, 1, 0.95, 0.8, 1)
+    A.rim:SetAlpha(0)
+    A.rim:Hide()
+    A.flash = CreateFrame("Frame", nil, c)
+    A.flash:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    A.flash:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+    A.flash:SetFrameLevel(c:GetFrameLevel() + 13)
+    A.paint = ns.RoundedRect(A.flash, 0, 0, 11, 1, 1, 1, 1)
+    A.flash:SetAlpha(0)
+    A.flash:Hide()
+    A.state = text(c.over, 10, true, GOLD)
+    A.state:SetPoint("TOP", c.over, "TOP", 0, -24)
+    A.state:SetText("STUNNED")
+    A.state:Hide()
+    c.afx = A
+    return A
+end
+-- A card washed in a colour for a moment.
+function AR.ActFlash(c, col)
+    local ok, A = pcall(AR.ActCard, c)
+    if not ok or not A then return false end
+    A.paint(col[1], col[2], col[3], 1)
+    -- (so that its frames are run until the wash is gone)
+    c.riseTo = c.riseTo or 0
+    A.flashT = AR.ACT.flash
+    A.flash:SetAlpha(0.5)
+    A.flash:Show()
+    return true
+end
+-- Every frame, for a card of a fight: its rise and rim, its wash, its word.
+function AR.ActStep(c, dt)
+    local P = AR.ACT
+    dt = (plain(dt) and dt > 0) and dt or 0
+    local to, at = c.riseTo or 0, c.rise or 0
+    if at ~= to then
+        local d = P.rise * dt / (to > at and P.up or P.down)
+        at = to > at and min(to, at + d) or max(to, at - d)
+        c.rise = at
+        place(c)
+    end
+    local A = c.afx
+    if A == nil and (at > 0 or c.stunOn) then
+        local ok, got = pcall(AR.ActCard, c)
+        A = ok and got or false
+        if not ok then
+            c.afx = false
+            if MinimalUIDB then MinimalUIDB.arenaactfail = tostring(got) end
+        end
+    end
+    if not A then
+        if to == 0 and at == 0 then c.riseTo = nil end
+        return
+    end
+    A.rim:SetShown(at > 0)
+    A.rim:SetAlpha(at / P.rise * 0.95)
+    if A.flashT then
+        A.flashT = A.flashT - dt
+        if A.flashT <= 0 then
+            A.flashT = nil
+            A.flash:Hide()
+        else
+            A.flash:SetAlpha(0.5 * A.flashT / P.flash)
+        end
+    end
+    A.state:SetShown(c.stunOn == true)
+    -- (at rest: no more frames of it until the next event)
+    if to == 0 and at == 0 and not A.flashT and not c.stunOn then c.riseTo = nil end
+end
+-- The streak put away.
+function AR.ActStreakOff()
+    local F = win and win.act
+    if not F then return end
+    F.on = false
+    for _, l in ipairs(F.segs) do l:Hide() end
+    F.head:Hide()
+end
+-- A streak begun from card `A` to card `D`. Where they stand too near for
+-- one, the target is washed at once.
+function AR.ActStreak(kind, A, D)
+    local F, col = win.act, AR.ACT.color[kind]
+    if not F or not col or not A or not D then return false end
+    local ax, ay, ak = cardAt(A.i)
+    local tx, ty, tk = cardAt(D.i)
+    local x1, y1, x2, y2 = AR.ActEnds(ax + CW * ak / 2, ay + CH * ak / 2, CW * ak, CH * ak, tx + CW * tk / 2, ty + CH * tk / 2, CW * tk, CH * tk)
+    AR.ActStreakOff()
+    if not x1 then
+        if kind ~= "miss" then AR.ActFlash(D, col) end
+        return false
+    end
+    F.x1, F.y1, F.x2, F.y2, F.t, F.col, F.kind, F.to, F.hit, F.on = x1, y1, x2, y2, 0, col, kind, D, false, true
+    F.head:SetVertexColor(col[1], col[2], col[3], 1)
+    return true
+end
+-- Every frame while a streak is on (as fast as the fight is shown).
+function AR.ActRun(dt)
+    local F = win and win.act
+    if not F or not F.on then return end
+    local P = AR.ACT
+    F.t = F.t + ((plain(dt) and dt > 0) and dt or 0) * (AR.Speed())
+    local head, tail = AR.ActPose(F.t)
+    if head and head >= 1 and not F.hit then
+        F.hit = true
+        if F.kind ~= "miss" then AR.ActFlash(F.to, F.col) end
+    end
+    if not head then return AR.ActStreakOff() end
+    local dx, dy = F.x2 - F.x1, F.y2 - F.y1
+    for j, l in ipairs(F.segs) do
+        local u0, u1 = tail + (head - tail) * (j - 1) / P.segs, tail + (head - tail) * j / P.segs
+        l:SetStartPoint("TOPLEFT", win, F.x1 + dx * u0, -(F.y1 + dy * u0))
+        l:SetEndPoint("TOPLEFT", win, F.x1 + dx * u1, -(F.y1 + dy * u1))
+        l:SetVertexColor(F.col[1], F.col[2], F.col[3], 0.95 * (j / P.segs) ^ 1.5)
+        l:Show()
+    end
+    F.head:ClearAllPoints()
+    F.head:SetPoint("CENTER", win, "TOPLEFT", F.x1 + dx * head, -(F.y1 + dy * head))
+    F.head:SetShown(head < 1)
+end
+-- An event of the fight, for all of the above. `quiet`: skipped to the
+-- end, so only what must be right afterwards is kept.
+function AR.ActShow(e, quiet)
+    local ok, F = pcall(AR.ActMake)
+    if not ok then
+        if MinimalUIDB then MinimalUIDB.arenaactfail = tostring(F) end
+        F = false
+    end
+    if F and plain(e.r) then
+        F.round:SetText("ROUND " .. e.r)
+        F.round:Show()
+    end
+    local A, D = e.a and cardOf(e.a), e.t and cardOf(e.t)
+    if e.k == "stun" and D then D.stunOn = true
+    elseif e.k == "skip" and A then A.stunOn = (plain(e.left) and e.left > 0) or nil
+    elseif (e.k == "cleanse" or e.k == "down") and D then D.stunOn = nil end
+    if quiet then return end
+    local by = e.by and cardOf(e.by)
+    for i = 1, #cards do cards[i].riseTo = (by ~= nil and cards[i] == by) and AR.ACT.rise or 0 end
+    local kind, a, t = AR.ActKind(e)
+    if kind and F then AR.ActStreak(kind, cardOf(a), cardOf(t)) end
+end
+-- The fight is over, or the table is the deck's again: nobody acting,
+-- nobody stunned, no streak. `ready`: the round's number goes too.
+function AR.ActEnd(ready)
+    for i = 1, #cards do
+        local c = cards[i]
+        if c.riseTo ~= nil then c.riseTo = 0 end
+        c.stunOn = nil
+    end
+    AR.ActStreakOff()
+    if ready and win and win.act then win.act.round:Hide() end
+end
 function AR.Step(e, quiet)
+    local okAct, errAct = pcall(AR.ActShow, e, quiet)
+    if not okAct and MinimalUIDB then MinimalUIDB.arenaactfail = tostring(errAct) end
     local A, D = e.a and cardOf(e.a), e.t and cardOf(e.t)
     if e.cd and A and A.marks then coolMarks(A, e.cd, quiet, AR.TurnAfter(S.result and S.result.events, S.at or 1, e.a)) end
     if e.k == "hit" or e.k == "spell" then
@@ -7209,6 +7461,7 @@ end
 function AR:Finish()
     local res = S.result
     S.state = "over"
+    pcall(AR.ActEnd)
     local lost, tired = {}, {}
     for i, f in ipairs(S.party) do
         local c = cards[i]
@@ -7315,6 +7568,13 @@ function AR.Tick(_, dt)
             end
         end
     end
+    if win.act and win.act.on then
+        local ok, err = pcall(AR.ActRun, dt)
+        if not ok then
+            win.act.on = false
+            if MinimalUIDB then MinimalUIDB.arenaactfail = tostring(err) end
+        end
+    end
     for i = 1, #cards do
         local c = cards[i]
         if c.f then
@@ -7336,6 +7596,13 @@ function AR.Tick(_, dt)
                 end
             end
             runMarks(c, dt, S.state == "fight", AR.StepNow())
+            if c.riseTo ~= nil then
+                local ok, err = pcall(AR.ActStep, c, dt)
+                if not ok then
+                    c.riseTo = nil
+                    if MinimalUIDB then MinimalUIDB.arenaactfail = tostring(err) end
+                end
+            end
             if c.lvfx and c.lvfx.on then
                 -- (a fault in it ends that card's show, not the table)
                 local ok, err = pcall(AR.LvStep, c, dt)

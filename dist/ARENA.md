@@ -55,10 +55,11 @@ shelf ...") and is not repeated here. Newest decisions first.
   The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
 - WHO AN ABILITY IS CAST ON, AND WHAT IT DOES, ON ITS CARD; A LEVEL RISING SHOWN ON THE
   BOARD (0.1.1015). See "Who an ability is cast on" and "A level rising". UNSEEN IN GAME.
-- MEASURED 2026-12-15, the player: "some cards just kind of stop and don't do anything at
-  all towards the end of the battles". By the rules no standing card ever passes its turn
-  (264 fights replayed with the saved party): see "Who is doing what". NOTHING BUILT for it
-  yet: how a fight is shown is to be agreed first.
+- WHO IS DOING WHAT IN A FIGHT (0.1.1016): the card whose turn it is stands raised and
+  rimmed, a streak runs to its target, a stunned card says so, the round stands over VS.
+  The player: "some cards just kind of stop and don't do anything at all towards the end
+  of the battles"; measured (no standing card ever passes its turn), proposed, "Build it".
+  See "Who is doing what". UNSEEN IN GAME.
 - IDEA FOR LATER, the player's (2026-12-15; NOT BUILT, not to start unasked): "hitting
   level 60 should give a legendary card for that character".
 - TO TALK ABOUT, the player's (2026-12-15): ability cards levelling by use, "skyrim-style"
@@ -257,7 +258,7 @@ is still a Bolt's (the plain spell blow); an ability's own share of it is on its
 Section 39 of the test (three checks). 8 bugs put back, each caught (one after a check
 was added: the spend line).
 
-## Who is doing what (measured 2026-12-15; nothing built)
+## Who is doing what (0.1.1016; tag `stage/before-fight-display`)
 
 The player: "we need to consider how we're illustrating attack behavior; i'm finding it
 difficult to keep up with who's doing what, and i'm also having a hard time figuring out
@@ -280,11 +281,42 @@ rises on the target. A support card whose party is whole shows its ability's nam
 and nothing else. Late in a fight fewer enemies stand, so more of what happens is ticks
 and marks, and a card's own turn is easier to miss.
 
-**To agree before building:** how the one acting, its target and the kind of action are
-shown. Claude's proposal: the acting card stands raised and rimmed for its whole step; a
-streak runs from it to its target (red a blow, blue a spell, green a healing or boon);
-the target flashes; a card that is stunned, fallen or gone says so on itself all the
-time; a round's number over the middle lane.
+**Proposed by Claude, and the player: "Build it".** (`AR.ACT`, `AR.ActKind`, `AR.ActEnds`,
+`AR.ActPose`, `AR.ActMake`, `AR.ActCard`, `AR.ActFlash`, `AR.ActStep`, `AR.ActStreak`,
+`AR.ActRun`, `AR.ActShow`, `AR.ActEnd`.)
+- `AR.Battle` marks every event with whose turn it is said in (`by`) and the round (`r`);
+  a turn lost to a stun says how many more are lost (`left`). An unseen fight keeps no
+  events, so the forecast costs nothing more.
+- The card whose TURN it is rises 10 units in a tenth of a second with a light rim
+  behind it, and stays up for every event of its turn; it comes down as the next one
+  rises. (The hop at a blow is still there, on top.)
+- A STREAK from the one acting to the one acted on, for a blow, a spell, a miss, a
+  healing and what an ability leaves on somebody else: six pieces of the game's own line
+  (`CreateLine`, which the game uses itself), thin and faint at the tail, thick and
+  strong at the head, from card edge to card edge. Red a blow, blue a spell, violet a
+  curse, green a healing or boon, grey a miss. Head across in 0.18 s, tail drawn in after
+  it, gone by 0.43 s; as it arrives the target is washed in the colour for 0.3 s (not for
+  a miss). It runs as fast as the fight is shown. Cards that touch get the wash alone.
+- STUNNED on a card's picture from the stun to the last turn it loses (or a cleansing,
+  or its fall). Fallen and withdrawn were written under the card already.
+- ROUND n over "VS" while a fight is shown and after it; gone at the deck.
+- Skipped to the end, none of it plays. As a fight ends everybody comes down.
+- A game with no lines: no streak and no round, the rest as said; a fault anywhere costs
+  the display and not the fight (`MinimalUIDB.arenaactfail`: READ IT FIRST).
+
+**Claude's, unasked:** every colour, time and size; the violet for a curse (the proposal
+said three colours); that a poison's tick draws no streak; the word STUNNED; no switch
+to turn it off.
+
+**Not known:** how a line anchored to the window at offsets draws on this game (the
+game's own use anchors to a frame's corner with no offset; the offsets are in its docs);
+whether it is too much at 4x.
+
+Section 40 of the test (sixteen checks). 61 bugs put back one at a time: 53 caught at
+first (8 by a crash); eight got through (time called said in somebody's turn, a card's
+own lost turn, a wash that never fades, a streak's head left behind, a miss that washes,
+a skipped event that raises a card, a fault in the display, a card whose parts fail) and
+got checks 40d2, 40m2 and more in 40h, 40i, 40l; planted again, all eight caught.
 
 ## Weapons in hand (read 2026-12-15; nothing built)
 

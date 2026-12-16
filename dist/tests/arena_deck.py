@@ -95,6 +95,10 @@ function fire(f, e, ...) if f.events and f.events[e] and f.scripts.OnEvent then 
 function M:GetScript(n) return self.scripts[n] end
 function M:CreateFontString() return widget("FontString", nil, self) end
 function M:CreateTexture() return widget("Texture", nil, self) end
+function M:CreateLine() if LINES_BROKEN then error("no line") end; return widget("Line", nil, self) end
+function M:SetStartPoint(...) self.p1 = { ... } end
+function M:SetEndPoint(...) self.p2 = { ... } end
+function M:SetThickness(t) self.thick = t end
 function M:SetAlpha(a) self.alpha = a end
 function M:GetAlpha() return self.alpha end
 function M:SetWidth(w) self.w = w end
@@ -4630,6 +4634,174 @@ sp = { intMine = labelFor("int", card.u), spiMine = labelFor("spi", card.u), int
 check('39c spending a card for points: Intellect and Spirit are of use to the card with a spell and a healing slotted, and "no use yet" is said only of the card that has none',
       se_('sp.seated') and se_('sp.intMine') is not None and 'no use' not in se_('sp.intMine') and 'no use' not in se_('sp.spiMine') and '(no use yet: it has no spell)' in se_('sp.intOther') and '(no use yet: it has no healing)' in se_('sp.spiOther'),
       (se_('sp.intMine'), se_('sp.spiMine'), se_('sp.intOther'), se_('sp.spiOther')))
+
+# 40. WHO IS DOING WHAT (0.1.1016). The player: "we need to consider how we're illustrating attack behavior; i'm finding it
+# difficult to keep up with who's doing what"; proposed, and: "Build it".
+wy = fresh()
+ye_, yx_ = wy.eval, wy.execute
+yx_(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; LY = AR.Layout; P = AR.ACT; k = AR.BookScale()
+function near(p, q) return math.abs(p - q) < 0.001 end
+function kindOf(e) return (AR.ActKind(e)) end
+kd = { hit = kindOf({ k = "hit", a = 1, t = 4 }), spell = kindOf({ k = "spell", a = 4, t = 2 }), miss = kindOf({ k = "miss", a = 1, t = 4 }), mend = kindOf({ k = "mend", a = 2, t = 1 }),
+  selfMend = kindOf({ k = "mend", a = 2, t = 2 }), tick = kindOf({ k = "tick", t = 4 }), use = kindOf({ k = "use", a = 1 }), down = kindOf({ k = "down", t = 4 }), none = kindOf(nil), stun = kindOf({ k = "stun", a = 1, t = 4 }) }
+bad, good = nil, nil; for key, fx in pairs(AR.FX) do if fx.bad and not bad then bad = key elseif not fx.bad and not good then good = key end end
+kd.curse = kindOf({ k = "fx", a = 1, t = 4, fx = bad }); kd.boon = kindOf({ k = "fx", a = 1, t = 2, fx = good }); kd.odd = kindOf({ k = "fx", a = 1, t = 2, fx = "nope" })
+_, ka, kt = AR.ActKind({ k = "hit", a = 3, t = 5 })
+-- two cards side by side, one above the other, touching, the same place
+e1 = { AR.ActEnds(100, 100, 60, 80, 400, 100, 60, 80) }; e2 = { AR.ActEnds(100, 100, 60, 80, 100, 400, 60, 80) }; e3 = { AR.ActEnds(100, 100, 60, 80, 400, 300, 40, 50) }
+e4 = AR.ActEnds(100, 100, 60, 80, 150, 100, 60, 80); e5 = AR.ActEnds(100, 100, 60, 80, 100, 100, 60, 80)
+slope = (e3[4] - e3[2]) / (e3[3] - e3[1])
+h0, t0 = AR.ActPose(0); hA, tA = AR.ActPose(P.streak); hB, tB = AR.ActPose(P.streak * P.lead + P.tail / 2); pEnd = AR.ActPose(P.streak * P.lead + P.tail); pNeg = AR.ActPose(-1)
+""")
+check('40a what an event is, for the streak: a blow, a spell, a miss, a healing, a curse, a boon, and between whom; nothing where nobody else is acted on',
+      ye_('kd.hit') == 'blow' and ye_('kd.spell') == 'spell' and ye_('kd.miss') == 'miss' and ye_('kd.mend') == 'good' and ye_('kd.curse') == 'curse' and ye_('kd.boon') == 'good' and ye_('ka') == 3 and ye_('kt') == 5
+      and all(ye_('kd.' + x) is None for x in ('selfMend', 'tick', 'use', 'down', 'none', 'stun', 'odd')) and all(ye_('#AR.ACT.color.' + x) == 3 for x in ('blow', 'spell', 'curse', 'good', 'miss')),
+      (ye_('kd.hit'), ye_('kd.curse'), ye_('kd.boon')))
+check('40b the streak runs from card edge to card edge along the line between their middles; none where the cards touch or are one',
+      ye_('near(e1[1], 130)') and ye_('near(e1[2], 100)') and ye_('near(e1[3], 370)') and ye_('near(e1[4], 100)') and ye_('near(e2[1], 100)') and ye_('near(e2[2], 140)') and ye_('near(e2[4], 360)')
+      and ye_('near(slope, 200 / 300)') and ye_('e3[1] > 100') and ye_('e3[3] < 400') and ye_('near(e3[1], 130)') and ye_('e4') is None and ye_('e5') is None, (ye_('e1[1]'), ye_('e1[3]'), ye_('e3[1]'), ye_('e3[3]'), ye_('slope')))
+check('40c its head is there in a moment, its tail follows and it is gone into the target', ye_('h0') == 0 and ye_('t0') == 0 and ye_('hA') == 1 and ye_('tA') > 0 and ye_('tA') < 0.5 and ye_('hB') == 1 and ye_('near(tB, 0.5)') and ye_('pEnd') is None and ye_('pNeg') is None)
+yx_(r"""
+-- every event of a fight says whose turn and which round
+rog = AR.Friend({ n = "Rog", c = "ROGUE", l = 10 }, k); rog.row = "front"; rog.rules = { { w = "always", d = "stun" } }
+pal = AR.Friend({ n = "Pal", c = "PRIEST", l = 10 }, k); pal.row = "back"
+boss = AR.Boss(AR.Fighter(17, k))
+nEv, noBy, noR, back, wrongBy, skips, skipBad, lefts, timeBy, rounds = 0, 0, 0, 0, 0, 0, 0, {}, "none", 0
+for s = 1, 40 do
+  local res = AR.Battle({ rog, pal }, boss, AR.Rng(s), true)
+  local last = 0
+  for _, e in ipairs(res.events) do
+    nEv = nEv + 1
+    if e.k == "time" then timeBy = tostring(e.by) else
+      if type(e.by) ~= "number" or e.by < 1 or e.by > 3 then noBy = noBy + 1 end
+      if type(e.r) ~= "number" or e.r < 1 then noR = noR + 1 elseif e.r < last then back = back + 1 else last = e.r end
+      if (e.k == "hit" or e.k == "spell" or e.k == "miss" or e.k == "skip" or e.k == "use" or e.k == "guard") and e.a ~= e.by then wrongBy = wrongBy + 1 end
+      if e.k == "skip" then skips = skips + 1; if type(e.left) ~= "number" or e.left < 0 then skipBad = skipBad + 1 else lefts[e.left] = true end end
+    end
+  end
+  if last ~= res.rounds then rounds = rounds + 1 end
+end
+quietEv = AR.Battle({ rog, pal }, boss, AR.Rng(1)).events
+-- a boss that stuns: a card's own lost turn; and time called
+stunner = AR.Boss(AR.Fighter(17, k)); stunner.keys.stun = true
+mine, mineBad = 0, 0
+for s = 1, 60 do
+  for _, e in ipairs(AR.Battle({ rog, pal }, stunner, AR.Rng(s), true).events) do
+    if e.k == "skip" and e.a <= 2 then mine = mine + 1; if e.left ~= 0 then mineBad = mineBad + 1 end end
+  end
+end
+-- (a fight of one round that nobody wins: the first found)
+rounds0 = AR.ROUNDS; AR.ROUNDS = 1; tr = nil
+for s = 1, 200 do local got = AR.Battle({ rog, pal }, boss, AR.Rng(s), true); if got.out == "time" then tr = got; break end end
+AR.ROUNDS = rounds0
+tm = tr and tr.events[#tr.events] or {}; timed = { out = tr and tr.out, k = tm.k, by = tm.by, r = tm.r }
+""")
+check('40d2 a card\'s own lost turn says none are left; time called is said in nobody\'s turn, in the last round',
+      ye_('mine') > 0 and ye_('mineBad') == 0 and ye_('timed.out') == 'time' and ye_('timed.k') == 'time' and ye_('timed.by') is None and ye_('timed.r') == 1, (ye_('mine'), ye_('mineBad'), ye_('timed.out'), ye_('timed.by'), ye_('timed.r')))
+check('40d every event of a fight carries whose turn it is said in and the round\'s number, the rounds never going back and ending at the fight\'s last; a turn lost to a stun says how many more are lost (a boss of two blows: one, then none); an unseen fight keeps no events at all',
+      ye_('nEv') > 400 and ye_('noBy') == 0 and ye_('noR') == 0 and ye_('back') == 0 and ye_('wrongBy') == 0 and ye_('rounds') == 0 and ye_('skips') > 10 and ye_('skipBad') == 0 and ye_('lefts[0]') is True and ye_('lefts[1]') is True and ye_('quietEv') is None,
+      (ye_('nEv'), ye_('noBy'), ye_('noR'), ye_('back'), ye_('wrongBy'), ye_('rounds'), ye_('skips'), ye_('skipBad'), ye_('lefts[1]'), ye_('timeBy')))
+yx_(r"""
+RUNG(1); AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+st0 = S.state; S.clock = -100000
+B = C[AR.PARTY + 1]; nP = #S.party; foe = nP + 1
+function mid(c) local kk = c.k; return c.point[4] * kk + LY.cardW * kk / 2, -c.point[5] * kk + LY.cardH * kk / 2, LY.cardW * kk, LY.cardH * kk end
+ax, ay, aw, ah = mid(C[1]); bx, by, bw, bh = mid(B)
+want = { AR.ActEnds(ax, ay, aw, ah, bx, by, bw, bh) }
+y1 = C[1].point[5]
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 3, dmg = 1, hp = 1 })
+F = win.act
+now0 = { rise1 = C[1].riseTo, rise2 = C[2].riseTo, riseB = B.riseTo, on = F and F.on, round = F and F.round.text, roundUp = F and F.round.shown, roundAt = F and F.round.point[2] == win.vs, nseg = F and #F.segs }
+AR.Tick(nil, 0.03)
+A1 = C[1].afx
+f1 = { rise = C[1].rise, y = C[1].point[5], dy = C[1].dy, rim = A1 and A1.rim.shown, rimA = A1 and A1.rim.alpha, p1 = F.segs[1].p1, pN = F.segs[#F.segs].p2, col = F.segs[#F.segs].vcolor, thin = F.segs[1].thick, thick = F.segs[#F.segs].thick, a1 = F.segs[1].vcolor[4], aN = F.segs[#F.segs].vcolor[4], head = F.head.shown, seg = F.segs[1].shown, flashB = B.afx and B.afx.flash.shown }
+straight = true; for j = 1, #F.segs do local l = F.segs[j]; local u = (l.p2[3] - want[1]) / (want[3] - want[1]); if not near(-l.p2[4], want[2] + (want[4] - want[2]) * u) or l.p1[1] ~= "TOPLEFT" or l.p1[2] ~= win then straight = false end; if j > 1 and not near(l.p1[3], F.segs[j - 1].p2[3]) then straight = false end end
+AR.Tick(nil, 0.1); up = { rise = C[1].rise, y = C[1].point[5], dy = C[1].dy, rimA = C[1].afx.rim.alpha }
+AR.Tick(nil, 0.06); hit = { flash = B.afx and B.afx.flash.shown, alpha = B.afx and B.afx.flash.alpha, head = F.head.shown, on = F.on, tailX = F.segs[1].p1[3] }
+AR.Tick(nil, 0.1); fade = B.afx.flash.alpha
+for i = 1, 8 do AR.Tick(nil, 0.05) end
+gone = { on = F.on, seg = F.segs[1].shown or F.segs[#F.segs].shown, head = F.head.shown, flash = B.afx.flash.shown, restB = B.riseTo, rest2 = C[2].riseTo, still1 = C[1].riseTo }
+""")
+check('40e an event shown: the card whose turn it is, and no other, is on its way up; the round stands over "VS"',
+      ye_('st0') == 'fight' and ye_('now0.rise1') == ye_('P.rise') and ye_('now0.rise2') == 0 and ye_('now0.riseB') == 0 and ye_('now0.round') == 'ROUND 3' and ye_('now0.roundUp') and ye_('now0.roundAt') and ye_('now0.nseg') == ye_('P.segs') and ye_('now0.on') is True,
+      (ye_('st0'), ye_('now0.rise1'), ye_('now0.round'), ye_('now0.on')))
+check('40f it rises to its height in a tenth of a second, with a light rim growing behind it',
+      0 < ye_('f1.rise') < ye_('P.rise') and ye_('near(f1.y, y1 + f1.rise + f1.dy)') and ye_('f1.rim') and 0 < ye_('f1.rimA') < 0.95 and ye_('up.rise') == ye_('P.rise') and ye_('near(up.y, y1 + P.rise + up.dy)') and ye_('near(up.rimA, 0.95)'),
+      (ye_('f1.rise'), ye_('f1.y'), ye_('y1'), ye_('f1.rimA'), ye_('up.rise')))
+check('40g a blow\'s streak: red, in pieces end to end on the line from the one card\'s edge to the other\'s, thin and faint at its tail and thick and strong at its head',
+      ye_('near(f1.p1[3], want[1])') and ye_('near(-f1.p1[4], want[2])') and ye_('straight') and ye_('f1.pN[3]') > ye_('want[1]') and ye_('f1.pN[3]') < ye_('want[3]') and ye_('f1.col[1]') == ye_('P.color.blow[1]') and ye_('f1.col[2]') == ye_('P.color.blow[2]')
+      and ye_('f1.thin') < ye_('f1.thick') and ye_('f1.a1') < ye_('f1.aN') and ye_('f1.head') and ye_('f1.seg') and not ye_('f1.flashB'),
+      (ye_('f1.p1[3]'), ye_('want[1]'), ye_('straight'), ye_('f1.pN[3]'), ye_('want[3]'), ye_('f1.thin'), ye_('f1.thick')))
+check('40h as it arrives the target is washed in its colour and the tail draws in after it; then streak and wash are gone, and a card at rest is left alone until the next event while the one acting stays up',
+      ye_('hit.flash') and 0 < ye_('hit.alpha') <= 0.5 and 0 < ye_('fade') < ye_('hit.alpha') and not ye_('hit.head') and ye_('hit.on') and ye_('hit.tailX') > ye_('want[1]') and ye_('gone.on') is False and not ye_('gone.seg') and not ye_('gone.head') and not ye_('gone.flash')
+      and ye_('gone.restB') is None and ye_('gone.rest2') is None and ye_('gone.still1') == ye_('P.rise'), (ye_('hit.flash'), ye_('hit.alpha'), ye_('hit.tailX'), ye_('gone.on'), ye_('gone.restB'), ye_('gone.still1')))
+yx_(r"""
+-- the enemy's turn; a miss; a healing; a curse
+AR.Step({ k = "miss", a = foe, t = 2, by = foe, r = 3 }); AR.Tick(nil, 0.03)
+ms = { riseB = B.riseTo, rise1 = C[1].riseTo, col = F.segs[1].vcolor[1] == P.color.miss[1], from = F.segs[1].p1[3] > F.segs[#F.segs].p2[3] }
+AR.Tick(nil, 0.17); msFlash = C[2].afx and C[2].afx.flash.shown or false; msOn = F.on
+for i = 1, 10 do AR.Tick(nil, 0.05) end; down1 = C[1].rise
+AR.Step({ k = "mend", a = 2, t = 1, by = 2, r = 4, heal = 1, hp = 1 }); AR.Tick(nil, 0.03); md = { on = F.on, col = F.on and F.segs[1].vcolor[2] == P.color.good[2], round = F.round.text }
+for i = 1, 10 do AR.Tick(nil, 0.05) end; mdFlash = C[1].afx.paint ~= nil
+AR.Step({ k = "fx", a = 1, t = foe, by = 1, r = 4, fx = bad }); AR.Tick(nil, 0.03); cu = F.segs[1].vcolor[3] == P.color.curse[3]
+for i = 1, 10 do AR.Tick(nil, 0.05) end
+AR.Step({ k = "tick", t = foe, by = foe, r = 4, dmg = 1, hp = 1 }); AR.Tick(nil, 0.03); tk = { on = F.on, riseB = B.riseTo }
+-- stunned, on the card until the turn it loses
+AR.Step({ k = "stun", a = 1, t = foe, by = 1, r = 4 }); AR.Tick(nil, 0.03); s1 = { on = B.stunOn, word = B.afx.state.shown, text = B.afx.state.text }
+AR.Step({ k = "skip", a = foe, by = foe, r = 5, left = 1 }); AR.Tick(nil, 0.03); s2 = B.afx.state.shown
+AR.Step({ k = "skip", a = foe, by = foe, r = 5, left = 0 }); AR.Tick(nil, 0.03); s3 = B.afx.state.shown
+AR.Step({ k = "stun", a = foe, t = 2, by = foe, r = 5 }); AR.Tick(nil, 0.03); s4 = C[2].afx.state.shown
+AR.Step({ k = "cleanse", a = 3, t = 2, by = 3, r = 5 }); AR.Tick(nil, 0.03); s5 = C[2].afx.state.shown
+AR.Step({ k = "stun", a = foe, t = 2, by = foe, r = 5 }); AR.Tick(nil, 0.03)
+-- an event passed over (skipped to the end): nothing plays, the round is kept
+AR.ActEnd(); AR.ActShow({ k = "hit", a = 1, t = foe, by = 1, r = 6 }, true); qt = { rise = C[1].riseTo or 0, on = F.on, round = F.round.text }
+-- twice as fast: the streak too
+fast = AR.SPEEDS[#AR.SPEEDS]; AR.db.speed = fast.key
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 6, dmg = 1, hp = 1 }); AR.ActRun(0.01); tFast = F.t; AR.db.speed = nil
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 6, dmg = 1, hp = 1 }); AR.ActRun(0.01); tPlain = F.t
+-- skipped to the end
+headUp = F.head.shown
+S.clock = 0; win.go.onClick(); AR.Tick(nil, 0.01)
+ov = { head = F.head.shown, state = S.state, on = F.on, seg = F.segs[1].shown, rise1 = C[1].riseTo, stun2 = C[2].stunOn, round = F.round.shown, lastR = F.round.text == "ROUND " .. S.result.rounds }
+for i = 1, 10 do AR.Tick(nil, 0.05) end; ovDown = { rise = C[1].rise, word = C[2].afx.state.shown, rim = C[1].afx.rim.shown }
+win.go.onClick(); rd = { state = S.state, round = F.round.shown }
+""")
+check('40i the enemy\'s turn raises the enemy\'s card and lets the other down; a miss is a grey streak from the enemy with no wash; a healing is green, a curse violet; a tick of poison draws no streak',
+      ye_('ms.riseB') == ye_('P.rise') and ye_('ms.rise1') == 0 and ye_('ms.col') and ye_('ms.from') and ye_('msOn') is True and not ye_('msFlash') and ye_('down1') == 0 and ye_('md.on') and ye_('md.col') and ye_('md.round') == 'ROUND 4' and ye_('cu') and ye_('tk.on') is False and ye_('tk.riseB') == ye_('P.rise'),
+      (ye_('ms.riseB'), ye_('ms.col'), ye_('ms.from'), ye_('msFlash'), ye_('down1'), ye_('md.col'), ye_('cu'), ye_('tk.on')))
+check('40j a stunned card says STUNNED on its picture until the last turn it loses, or until it is cleansed', ye_('s1.on') is True and ye_('s1.word') and ye_('s1.text') == 'STUNNED' and ye_('s2') and not ye_('s3') and ye_('s4') and not ye_('s5'), (ye_('s1.word'), ye_('s2'), ye_('s3'), ye_('s4'), ye_('s5')))
+check('40k the streak runs as fast as the fight is shown', ye_('fast.k') > 1 and ye_('near(tFast, 0.01 * fast.k)') and ye_('near(tPlain, 0.01)'), (ye_('fast.k'), ye_('tFast'), ye_('tPlain')))
+check('40l an event passed over plays nothing and keeps the round; skipped to the end: no streak nor its head, nobody raised, nobody stunned, the last round standing; then the cards come down; back at the deck the round is gone',
+      ye_('qt.rise') == 0 and ye_('qt.on') is False and ye_('qt.round') == 'ROUND 6' and ye_('headUp') and not ye_('ov.head') and ye_('ov.state') == 'over' and ye_('ov.on') is False and not ye_('ov.seg') and ye_('ov.rise1') in (0, None) and ye_('ov.stun2') is None and ye_('ov.round') and ye_('ov.lastR') and ye_('ovDown.rise') == 0 and not ye_('ovDown.word') and not ye_('ovDown.rim')
+      and ye_('rd.state') == 'ready' and not ye_('rd.round'), (ye_('ov.state'), ye_('ov.on'), ye_('ov.rise1'), ye_('ov.round'), ye_('ov.lastR'), ye_('ovDown.rise'), ye_('rd.state'), ye_('rd.round')))
+wz2 = fresh('LINES_BROKEN = true')
+ze_, zx_ = wz2.eval, wz2.execute
+zx_(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards
+RUNG(1); AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+S.clock = -100000; foe = #S.party + 1
+ok1 = pcall(AR.Step, { k = "hit", a = 1, t = foe, by = 1, r = 1, dmg = 1, hp = 1 }); ok2 = pcall(AR.Tick, nil, 0.2)
+br = { act = win.act, fail = MinimalUIDB.arenaactfail, rise = C[1].rise, rim = C[1].afx and C[1].afx.rim.shown, line = win.line.text ~= nil }
+realCard = AR.ActCard; AR.ActCard = function(c) error("no card part") end; C[2].afx = nil
+ok3 = pcall(AR.Step, { k = "hit", a = 2, t = foe, by = 2, r = 1, dmg = 1, hp = 1 }); ok4 = pcall(AR.Tick, nil, 0.2); br2 = { rise = C[2].rise, fail = MinimalUIDB.arenaactfail }
+-- (it comes down again, its parts asked for once and no more)
+asked = 0; AR.ActCard = function(c) asked = asked + 1; error("no card part") end
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, dmg = 1, hp = 1 }); for i = 1, 8 do AR.Tick(nil, 0.05) end; br3 = { rise = C[2].rise, asked = asked }
+AR.ActCard = realCard
+-- a fault in the whole of it
+realShow = AR.ActShow; AR.ActShow = function() error("act show") end; MinimalUIDB.arenaactfail = nil
+okS = pcall(AR.Step, { k = "hit", a = 1, t = foe, by = 1, r = 1, dmg = 1, hp = 1 }); failS = MinimalUIDB.arenaactfail; AR.ActShow = realShow
+S.clock = 0; n = 0; while S.state == "fight" and n < 5000 do AR.Tick(nil, AR.StepNow()); n = n + 1 end; ended = S.state
+""")
+check('40m2 a card whose parts could not be made comes down again all the same, and they are not asked for anew; a fault in the whole display costs the display and not the step, and is written down',
+      ze_('br3.rise') == 0 and ze_('br3.asked') == 0 and ze_('okS') is True and 'act show' in (ze_('failS') or ''), (ze_('br3.rise'), ze_('br3.asked'), ze_('okS'), ze_('failS')))
+check('40m a game with no lines to draw: no streak and no round, the card still rises with its rim, the fight is shown to its end, and it is written down; a card whose parts can\'t be made still rises',
+      ze_('ok1') and ze_('ok2') and ze_('br.act') is False and 'no line' in (ze_('br.fail') or '') and ze_('br.rise') == ze_('AR.ACT.rise') and ze_('br.rim') and ze_('ok3') and ze_('ok4') and ze_('br2.rise') == ze_('AR.ACT.rise') and 'no card part' in (ze_('br2.fail') or '') and ze_('ended') == 'over',
+      (ze_('ok1'), ze_('br.act'), ze_('br.fail'), ze_('br.rise'), ze_('br2.rise'), ze_('br2.fail'), ze_('ended')))
+GUIDE_NOW = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('40n the guide says how a fight is shown: whose turn, the streak and its colours, the stun, the round',
+      "The card whose turn it is stands raised, and a streak runs from it to the one it acts on: red a blow, blue a spell, violet a curse, green a healing or a boon. A stunned card says so, and the round's number stands over VS." in GUIDE_NOW)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
