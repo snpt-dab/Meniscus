@@ -104,6 +104,32 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE FIGHT SOUNDS AS THE GAME'S OWN AUTO-BATTLES DO (0.1.1035; tag
+  `stage/before-fight-sounds`). Offered after the heal; the player: "swap them all
+  please". `AR.SND`: each of the adventures table's sounds is FIRST in its list, what it
+  took the place of after it: an attack `UI_ADVENTURES_DAMAGE_SWEETENER_MEDIUM`, a spell
+  `_DAMAGE_SWEETENER_LARGE`, a guard and a status that helps `_DEFENSIVE_SWEETENER`, a
+  status that harms `_AURA_APPLY`, a cleanse `_AURA_REMOVE` (its own moment now, no
+  longer a heal's), a card of yours down `_DEATH_FRIENDLY`, the win
+  `_ADVENTURE_SUCCESS_COMPLETE`, the loss `_ADVENTURE_FAILURE_COMPLETE`. NEW: an enemy
+  down while another stands is heard (`slain`, `_DEATH_ENEMY`; `S.sndDown` counts them,
+  begun anew by `AR.RoundEnd`); the last one down is still the win's. As they were, with
+  nothing of that set: a miss, a stun, a withdrawal, the start, the call of time; and the
+  table's sounds (seat, pick, no, a find). WHICH GOES WHERE IS CLAUDE'S, by their names
+  and by when the game's code plays them (Blizzard_AdventuresCompleteScreen.lua: the
+  "sweeteners" are played OVER a spell's own sound when it lands on several, so alone
+  they may be thin or heavy). ALL UNHEARD.
+  A SOUND THIS GAME LACKS IS NO SILENCE (`snd.answers`): `PlaySound` answers true when
+  it plays; a game that has answered once is taken to answer always, so from then no
+  answer is a refusal and the next of the list is played (before: no answer was always
+  "played", which would have made a missing sound a silence). INFERRED, not measured:
+  that this game answers nothing for a sound it lacks. The saved `arenasound` record now
+  says "the game answers" and, per moment, what was played and what it would not play:
+  READ IT after the player's next fight.
+  For real spell sounds: this build documents `C_ScriptedAnimations.
+  GetAllScriptedAnimationEffects()`, whose effects carry `startSoundKitID`,
+  `finishSoundKitID`, `loopingSoundKitID`: numbers of real effect sounds, to be had from
+  the game itself. Not probed, not built; an audition command would be the way.
 - A HEAL IS NO ANVIL (0.1.1034). The player: "do we have access to actual healing
   sounds, spell sounds, hunter's mark, etc? right now Regen sounds like an anvil being
   struck". A heal (Mend, Regen, a cleanse: `AR.SND.mend`) played the reforging sound,

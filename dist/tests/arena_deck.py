@@ -1049,17 +1049,17 @@ check('13f ... so with the sound back on it plays again', s1.eval('r') == 8459 a
 check('13g what was played and what was refused is on record by name', s1.eval(NOTE % 'start: played UI_PET_BATTLE_START') == 1 and s1.eval(NOTE % 'start: played PVP_THROUGH_QUEUE') == 3 and s1.eval(NOTE % 'start: the game would not play UI_PET_BATTLE_START') == 1
       and s1.eval(NOTE % 'start: the game would not play READY_CHECK') == 1, s1.eval(NOTE % 'start: played PVP_THROUGH_QUEUE'))
 s2 = fresh('ANSWERS = false')
-check('13h a game that answers nothing: the first is taken as played, the rest are not asked for', s2.eval('AR.Sound("win")') == 50111 and s2.eval('asked()') == '50111' and s2.eval('heard()') == '50111')
+check('13h a game that answers nothing: the first is taken as played, the rest are not asked for', s2.eval('AR.Sound("win")') == 165974 and s2.eval('asked()') == '165974' and s2.eval('heard()') == '165974')
 s2.execute('ANSWERS = true later() a1 = AR.Sound("hit") a2 = AR.Sound("hit") a3 = AR.Sound("miss") h1 = heard() later(0.05) a4 = AR.Sound("hit") later(0.05) a5 = AR.Sound("hit") h2 = heard()')
-check('13i one moment twice in an instant is one sound; another moment is its own; a tenth of a second on it sounds again', s2.eval('a1') == 1212 and s2.eval('a2') is None and s2.eval('a3') == 1115 and s2.eval('h1') == '1212,1115' and s2.eval('a4') is None and s2.eval('a5') == 1212 and s2.eval('h2') == '1212')
+check('13i one moment twice in an instant is one sound; another moment is its own; a tenth of a second on it sounds again', s2.eval('a1') == 165960 and s2.eval('a2') is None and s2.eval('a3') == 1115 and s2.eval('h1') == '165960,1115' and s2.eval('a4') is None and s2.eval('a5') == 165960 and s2.eval('h2') == '165960')
 s2.execute('later() SOUNDKIT.U_CHAT_SCROLL_BUTTON = 4242 m1 = AR.Sound("miss") f1 = AR.Sound("fall") SOUNDKIT.IG_BACKPACK_CLOSE = "x" l1 = AR.Sound("leave") SOUNDKIT = nil later() m2 = AR.Sound("miss") s2 = AR.Sound("start")')
-check('13j the game\'s own number for a name comes first; a name it lacks, or no list of names at all: the number written beside the name', s2.eval('m1') == 4242 and s2.eval('f1') == 17341 and s2.eval('l1') == 863 and s2.eval('m2') == 1115 and s2.eval('s2') == 31584)
+check('13j the game\'s own number for a name comes first; a name it lacks, or no list of names at all: the number written beside the name', s2.eval('m1') == 4242 and s2.eval('f1') == 165950 and s2.eval('l1') == 863 and s2.eval('m2') == 1115 and s2.eval('s2') == 31584)
 s2.execute('heard() later() PlaySound = function() error("no") end r1 = AR.Sound("start") PlaySound = nil r2 = AR.Sound("start")')
 check('13k a game whose call raises, or that has none: nothing, and nothing raised', s2.eval('r1') is None and s2.eval('r2') is None)
 s3 = fresh()
 s3.execute('ok = true; nk = 0; for key, list in pairs(AR.SND) do nk = nk + 1; if #list < 2 or #list % 2 ~= 0 then ok = false end; for i = 1, #list, 2 do if type(list[i]) ~= "string" or type(list[i + 1]) ~= "number" then ok = false end end end; '
            'for _, key in pairs(AR.SND_OF) do if not AR.SND[key] then ok = false end end')
-check('13l every moment has a list of names with their numbers; every step\'s sound is a moment', s3.eval('ok') is True and s3.eval('nk') == 22, s3.eval('nk'))
+check('13l every moment has a list of names with their numbers; every step\'s sound is a moment', s3.eval('ok') is True and s3.eval('nk') == 24, s3.eval('nk'))
 check('13m sounds are on unless switched off', s3.eval('AR.SoundOn()') is True)
 s3.execute('AR.db.sounds = false r = AR.Sound("start")')
 check('13n switched off: nothing is asked of the game', s3.eval('r') is None and s3.eval('asked()') == '' and s3.eval('AR.SoundOn()') is False)
@@ -1077,20 +1077,20 @@ s4.execute('later() AR:Pick(1); h4 = heard(); later() AR:Pick(1); heard(); later
 check('13r a card picked; the zone that is up chosen again, or a name that is no zone, has the sound of no, and nothing is changed', s4.eval('h4') == '841' and s4.eval('h5') == '836' and s4.eval('h6') == '879' and s4.eval('h7') == '879' and s4.eval('landKept') is None, (s4.eval('h4'), s4.eval('h5'), s4.eval('h6'), s4.eval('h7')))
 s4.execute('later() AR:Fight(); h8 = heard()')
 check('13s Fight: the fight\'s opening sound, once', s4.eval('S.state') == 'fight' and s4.eval('h8') == '31584', s4.eval('h8'))
-WANT = {'hit': '1212', 'spell': '23287', 'miss': '1115', 'mend': '169288', 'guard': '7994', 'leave': '863', 'stun': '873', 'venom': '846', 'plague': '846', 'hex': '846', 'bane': '846', 'tick': '', 'skip': '', 'time': ''}
+WANT = {'hit': '165960', 'spell': '165961', 'miss': '1115', 'mend': '169288', 'guard': '166780', 'leave': '863', 'stun': '873', 'venom': '165942', 'plague': '165942', 'hex': '165942', 'bane': '165942', 'tick': '', 'skip': '', 'time': ''}
 got = {}
 for k in WANT:
     s4.execute('later() AR.Step({ k = "%s", a = 1, t = #S.party + 1, dmg = 1, hp = 5, heal = 1 }); hk = heard()' % k)
     got[k] = s4.eval('hk')
 check('13t each step of a fight watched has its sound; a tick, a lost turn and the call of time have none', got == WANT, got)
 s4.execute('later() AR.Step({ k = "down", t = 1 }); d1 = heard(); later() AR.Step({ k = "down", t = #S.party + 1 }); d2 = heard()')
-check('13u a card of yours falling is heard; the boss going down is not (the win is, a moment later)', s4.eval('d1') == '17341' and s4.eval('d2') == '', (s4.eval('d1'), s4.eval('d2')))
+check('13u a card of yours falling is heard; the boss going down is not (the win is, a moment later)', s4.eval('d1') == '165950' and s4.eval('d2') == '', (s4.eval('d1'), s4.eval('d2')))
 s4.execute('later() n0 = #TIMERS; AR:Go(); h9 = heard(); for i = n0 + 1, #TIMERS do TIMERS[i]() end; h10 = heard()')
-check('13v Skip: the steps skipped are not heard, the end is; a win in which nobody rose is the win alone', s4.eval('S.state') == 'over' and s4.eval('S.result.won') and s4.eval('h9') == '50111' and s4.eval('h10') == '', (s4.eval('h9'), s4.eval('h10')))
+check('13v Skip: the steps skipped are not heard, the end is; a win in which nobody rose is the win alone', s4.eval('S.state') == 'over' and s4.eval('S.result.won') and s4.eval('h9') == '165974' and s4.eval('h10') == '', (s4.eval('h9'), s4.eval('h10')))
 s4.execute('later() AR:Go(); heard(); for _, c in ipairs(a.deck) do c.xp = 29 end; later() AR:Fight(); heard(); n0 = #TIMERS; later() AR:Go(); h11 = heard(); nt = #TIMERS - n0; for i = n0 + 1, #TIMERS do TIMERS[i]() end; h12 = heard()')
-check('13w a win in which a card rose: the win, and the rise a moment after (not with it)', s4.eval('S.result.won') and s4.eval('h11') == '50111' and s4.eval('nt') == 1 and s4.eval('h12') == '46893', (s4.eval('h11'), s4.eval('h12')))
+check('13w a win in which a card rose: the win, and the rise a moment after (not with it)', s4.eval('S.result.won') and s4.eval('h11') == '165974' and s4.eval('nt') == 1 and s4.eval('h12') == '46893', (s4.eval('h11'), s4.eval('h12')))
 s4.execute('later() AR:Go(); RUNG(500); heard(); later() AR:Fight(); heard(); later() AR:Go(); h13 = heard()')
-check('13x a loss has its own sound', s4.eval('S.result.out') == 'loss' and s4.eval('h13') == '43503', s4.eval('h13'))
+check('13x a loss has its own sound', s4.eval('S.result.out') == 'loss' and s4.eval('h13') == '165976', s4.eval('h13'))
 s4.execute('S.result.out = "time"; later() AR:Finish(); h14 = heard()')
 check('13y and so has time called', s4.eval('h14') == '12889', s4.eval('h14'))
 s5 = fresh()
@@ -3629,7 +3629,7 @@ skF = fstep(C[2], { k = "hit", a = NB, t = 2, dmg = 0, hp = 20, soak = 9 }); skF
 n1, n2, nb = S.all[1].name, S.all[2].name, S.all[NB].name
 ''')
 check('26q on the table: an ability used is its emblem and name over the card, and its name in the line; a status is its word over the one it lands on (an affliction with the curse\'s sound, a boon with the guard\'s); a healing by the turn, a cleansing and a price are shown; a blow says its ability; a blow a shield took whole reads "absorbed"',
-      te('useF').endswith('|t Howl') and te('AR.MARK.howl[1]') in te('useF') and te('useL') == te('n1 .. ": Howl."') and te('useH') == '' and te('fxF') == 'Bleed' and te('fxL') == te('nb .. " is bleeding."') and te('fxH') == '846' and te('bnF') == 'Ward' and te('bnL') == te('n2 .. " is warded."') and te('bnH') == '7994'
+      te('useF').endswith('|t Howl') and te('AR.MARK.howl[1]') in te('useF') and te('useL') == te('n1 .. ": Howl."') and te('useH') == '' and te('fxF') == 'Bleed' and te('fxL') == te('nb .. " is bleeding."') and te('fxH') == '165942' and te('bnF') == 'Ward' and te('bnL') == te('n2 .. " is warded."') and te('bnH') == '166780'
       and te('rgF') == '+7' and te('rgL') == te('n2 .. " recovers 7."') and te('rgH') == '169288' and te('clF') == 'Cleansed' and te('clL') == te('n2 .. " is cleansed."') and te('pyF') == '-9' and te('pyL') == te('n1 .. " pays 9 for Tithe."')
       and te('hitL') == te('"Maul: " .. n1 .. " hits " .. nb .. " for 12."') and te('skF') == 'absorbed' and te('skF2') == '-4', (te('useF'), te('useL'), te('fxL'), te('fxH'), te('bnH'), te('rgL'), te('clL'), te('pyL'), te('hitL'), te('skF'), te('skF2')))
 # what drops what
@@ -4651,7 +4651,7 @@ S.rose = {}; S.grew = {}; S.result = { out = "win", won = true, fell = {}, left 
 AR.LvOff(C[1]); heard(); n0 = #TIMERS; AR:Go(); heard(); nt0 = #TIMERS - n0; plainOn = C[1].lvfx.on
 """)
 check('38i a win in which only an ability grew: the level\'s sound a moment after the win\'s, and the card\'s lesser show; a win in which nothing rose: neither',
-      be_('hWin') == '50111' and be_('nt') == 1 and be_('hLv') == '46893' and be_('grewOn') is True and be_('grewSub') == 'Bolt +1' and be_('nt0') == 0 and be_('plainOn') is False, (be_('hWin'), be_('nt'), be_('hLv'), be_('grewSub'), be_('nt0')))
+      be_('hWin') == '165974' and be_('nt') == 1 and be_('hLv') == '46893' and be_('grewOn') is True and be_('grewSub') == 'Bolt +1' and be_('nt0') == 0 and be_('plainOn') is False, (be_('hWin'), be_('nt'), be_('hLv'), be_('grewSub'), be_('nt0')))
 GUIDE_NOW = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('38j the guide says both: what an ability\'s marks are, and that a level risen shows on the board',
       'what it does and who it is cast on (red on the enemy, green on your own)' in GUIDE_NOW and 'a card that rises a level flashes on the board' in GUIDE_NOW)
@@ -6312,7 +6312,7 @@ check('48m the marks follow the fight\'s telling: nothing said, nothing changed;
       re8('keep') == 'poison2 weak1' and re8('ch2') == 'poison1 ward3' and re8('chF2') == '' and re8('nMany') == 6 and re8('chMany') == 'stun1 poison2 burn3 bleed4 rot5 weak+' and re8('chOdd') == '' and re8('chF3') == 'bleed2' and re8('chF4') == '' and re8('ch5') == 'poison2'
       and re8('chOver') == '' and re8('stOver') == 'over' and re8('stsOver') is None and re8('chReady') == '', (re8('keep'), re8('ch2'), re8('chF2'), re8('chMany'), re8('chOdd'), re8('chF3'), re8('chF4'), re8('chOver')))
 check('48r one sound a turn, that of the first thing in it that has one: what follows in the turn is silent, the next turn sounds again; a fall of yours is always heard, and neither uses up the turn\'s sound nor is silenced by it; an older telling without turn numbers sounds event by event; a new fight begins anew',
-      [bool(re8('sn[%d]' % i)) for i in range(1, 12)] == [True, False, False, True, True, False, True, True, False, True, True] and re8('sn[5]') == '17341' and re8('sn[7]') == '17341' and re8('sn[1]') == re8('sn[8]') == '1212' and re8('snNew[1]') == '1212' and re8('snNew[2]') == '1212',
+      [bool(re8('sn[%d]' % i)) for i in range(1, 12)] == [True, False, False, True, True, False, True, True, False, True, True] and re8('sn[5]') == '165950' and re8('sn[7]') == '165950' and re8('sn[1]') == re8('sn[8]') == '165960' and re8('snNew[1]') == '165960' and re8('snNew[2]') == '165960',
       [re8('sn[%d]' % i) for i in range(1, 12)])
 check('48n every status the fight knows, and a stun and a guard, has a mark of its own, and every mark is a picture the addon has',
       re8('missing') == '' and re8('nOrder') == 16 and re8('nMark') == 16 and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in FILES) and len(FILES) == 16, (re8('missing'), re8('nOrder'), [f for f in FILES if not os.path.exists(os.path.join(MEDIA, f + '.tga'))]))
@@ -6746,8 +6746,48 @@ names = {}; for i = 1, #AR.SND.mend, 2 do names[#names + 1] = AR.SND.mend[i] .. 
 REFUSE = {}; realPlay = PlaySound; PlaySound = function(id, ch) if REFUSE[id] then return false end return realPlay(id, ch) end
 AR.SoundState.dead = {}; heard(); later(); s1 = AR.Sound("mend"); REFUSE[169288] = true; later(); s2 = AR.Sound("mend"); later(); s3 = AR.Sound("mend"); PlaySound = realPlay; AR.SoundState.dead = {}
 """)
-check('52a a heal sounds as the heal of the game\'s own auto-battles, and the reforging sound is not among a heal\'s any more (a card spent keeps it); regen and a cleanse sound as a heal does; a game that will not play it plays the next',
-      pe('names') == 'UI_ADVENTURES_HEAL_FOLLOWER=169288,JEWEL_CRAFTING_FINALIZE=10590' and pe('AR.SND_OF.mend') == 'mend' and pe('AR.SND_OF.regen') == 'mend' and pe('AR.SND_OF.cleanse') == 'mend' and pe('AR.SND.fold[1]') == 'UI_REFORGING_REFORGE'
+check('52a a heal sounds as the heal of the game\'s own auto-battles, and the reforging sound is not among a heal\'s any more (a card spent keeps it); regen sounds as a heal does; a game that will not play it plays the next',
+      pe('names') == 'UI_ADVENTURES_HEAL_FOLLOWER=169288,JEWEL_CRAFTING_FINALIZE=10590' and pe('AR.SND_OF.mend') == 'mend' and pe('AR.SND_OF.regen') == 'mend' and pe('AR.SND_OF.cleanse') == 'cleanse' and pe('AR.SND.fold[1]') == 'UI_REFORGING_REFORGE'
       and pe('s1') == 169288 and pe('s2') == 10590 and pe('s3') == 10590, (pe('names'), pe('s1'), pe('s2'), pe('s3')))
+
+# 53. THE FIGHT SOUNDS AS THE GAME'S OWN AUTO-BATTLES DO (0.1.1035). Offered after the heal ("Should I move the rest of the fight's sounds to the game's auto-battle set too?"), the player: "swap them all please". (Each step's sound: 13t, 26q, 48r.)
+wsn = fresh()
+ne, nx = wsn.eval, wsn.execute
+nx(r"""
+function listOf(k) local o = {}; for i = 1, #AR.SND[k], 2 do o[#o + 1] = AR.SND[k][i] .. "=" .. AR.SND[k][i + 1] end; return table.concat(o, ",") end
+function firstOf(k) return AR.SND[k][1] .. "=" .. AR.SND[k][2] end
+firsts = {}; for _, k in ipairs({ "hit", "spell", "mend", "guard", "curse", "cleanse", "fall", "slain", "win", "loss" }) do firsts[#firsts + 1] = k .. ":" .. firstOf(k) end; firsts = table.concat(firsts, " ")
+same = {}; for _, k in ipairs({ "miss", "stun", "leave", "start", "time" }) do same[#same + 1] = k .. ":" .. firstOf(k) end; same = table.concat(same, " ")
+-- what each took the place of is still in its list, after it
+olds = listOf("hit"):find("PUT_DOWN_SMALL_CHAIN=1212", 1, true) and listOf("spell"):find("UI_POWER_AURA_GENERIC=23287", 1, true) and listOf("guard"):find("ITEM_REPAIR=7994", 1, true) and listOf("curse"):find("IG_QUEST_LOG_ABANDON_QUEST=846", 1, true)
+    and listOf("fall"):find("LFG_DENIED=17341", 1, true) and listOf("win"):find("UI_RAID_BOSS_DEFEATED=50111", 1, true) and listOf("loss"):find("UI_GARRISON_MISSION_COMPLETE_MISSION_FAIL_STINGER=43503", 1, true) and true or false
+-- A GAME THAT HAS ANSWERED ONCE: nothing is a refusal, and the next of the list is played
+NILS = {}; realPlay = PlaySound; PlaySound = function(id, ch) if NILS[id] then ASKED[#ASKED + 1] = id; return nil end return realPlay(id, ch) end
+ans0 = AR.SoundState.answers; NILS[165960] = true; heard(); later(); q0 = AR.Sound("hit"); h0 = heard(); dead0 = AR.SoundState.dead[165960]
+later(); q1 = AR.Sound("start"); ans1 = AR.SoundState.answers; heard(); later(); q2 = AR.Sound("hit"); a2 = asked(); h2 = heard(); dead2 = AR.SoundState.dead[165960]; later(); q3 = AR.Sound("hit"); a3 = asked(); heard()
+noted = MinimalUIDB.arenasound["the game answers"]; refused = MinimalUIDB.arenasound["hit: the game would not play UI_ADVENTURES_DAMAGE_SWEETENER_MEDIUM"]
+-- (every one of a list unanswered: nothing, and nothing written off)
+NILS[165942] = true; NILS[846] = true; later(); q4 = AR.Sound("curse"); dead4 = AR.SoundState.dead[165942]; PlaySound = realPlay; NILS = {}; AR.SoundState.dead = {}
+-- IN A FIGHT WATCHED
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; fighting = S.state == "fight"; heard()
+later(); AR.Step({ k = "cleanse", a = 1, t = 1 }); hCl = heard()
+-- an enemy down while another stands is heard, the last one down is not (the win is); it is heard whatever the turn has sounded already, and uses up nothing of it
+foe = #S.party + 1; keepAll = S.all; S.all = {}; for i, f in ipairs(keepAll) do S.all[i] = f end; while #S.all - #S.party < 3 do S.all[#S.all + 1] = S.all[foe] end
+S.sndDown = nil; S.sndTurn = nil
+later(); AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 5, tn = 7 }); hHit = heard(); later(); AR.Step({ k = "down", t = foe, tn = 7 }); hD1 = heard(); later(); AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 5, tn = 7 }); hMute = heard()
+later(); AR.Step({ k = "down", t = foe, tn = 8 }); hD2 = heard(); later(); AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 5, tn = 8 }); hTurn = heard(); later(); AR.Step({ k = "down", t = foe, tn = 9 }); hD3 = heard(); downs = S.sndDown
+later(); AR.Step({ k = "down", t = 1, tn = 9 }); hMine = heard(); downsMine = S.sndDown
+AR.RoundEnd(); downsEnd = S.sndDown; S.all = keepAll
+""")
+check('53a the fight\'s sounds are the game\'s own auto-battle ones, each first in its list with what it took the place of after it: an attack, a spell, a heal, a guard or a status that helps, a status that harms, what takes them off, a card of yours down, an enemy down, the win, the loss; a miss, a stun, a withdrawal, the start and the call of time are as they were',
+      ne('firsts') == 'hit:UI_ADVENTURES_DAMAGE_SWEETENER_MEDIUM=165960 spell:UI_ADVENTURES_DAMAGE_SWEETENER_LARGE=165961 mend:UI_ADVENTURES_HEAL_FOLLOWER=169288 guard:UI_ADVENTURES_DEFENSIVE_SWEETENER=166780 curse:UI_ADVENTURES_AURA_APPLY=165942 cleanse:UI_ADVENTURES_AURA_REMOVE=165943 fall:UI_ADVENTURES_DEATH_FRIENDLY=165950 slain:UI_ADVENTURES_DEATH_ENEMY=165951 win:UI_ADVENTURES_ADVENTURE_SUCCESS_COMPLETE=165974 loss:UI_ADVENTURES_ADVENTURE_FAILURE_COMPLETE=165976'
+      and ne('same') == 'miss:U_CHAT_SCROLL_BUTTON=1115 stun:IG_CREATURE_AGGRO_SELECT=873 leave:IG_BACKPACK_CLOSE=863 start:UI_PET_BATTLE_START=31584 time:ALARM_CLOCK_WARNING_3=12889' and ne('olds') is True and ne('listOf("cleanse")').endswith('UI_ADVENTURES_HEAL_FOLLOWER=169288,JEWEL_CRAFTING_FINALIZE=10590'),
+      (ne('firsts'), ne('same'), ne('olds'), ne('listOf("cleanse")')))
+check('53b a sound this game does not have is no silence: a game that has answered once answers always, so from then no answer is a refusal and the next of the list is played, the refused one written off and on record; before any answer, no answer is taken for played (13h); a whole list unanswered is nothing, and nothing written off',
+      ne('ans0') is None and ne('q0') == 165960 and ne('h0') == '' and ne('dead0') is None and ne('q1') == 31584 and ne('ans1') is True and ne('q2') == 1212 and ne('a2') == '165960,1212' and ne('h2') == '1212' and ne('dead2') is True and ne('q3') == 1212 and ne('a3') == '1212'
+      and ne('noted') == 1 and ne('refused') == 1 and ne('q4') is None and ne('dead4') is None, (ne('ans0'), ne('q0'), ne('h0'), ne('q1'), ne('ans1'), ne('q2'), ne('a2'), ne('h2'), ne('q3'), ne('a3'), ne('noted'), ne('refused'), ne('q4')))
+check('53c in a fight watched a cleanse sounds as a status taken off; an enemy down while another stands is heard, whatever its turn has sounded already and using up nothing of the turn\'s one sound; the last enemy down is not heard (the win is, a moment later); a card of yours down is no enemy; the count begins anew with the next fight',
+      ne('fighting') is True and ne('hCl') == '165943' and ne('hHit') == '165960' and ne('hD1') == '165951' and ne('hMute') == '' and ne('hD2') == '165951' and ne('hTurn') == '165960' and ne('hD3') == '' and ne('downs') == 3 and ne('hMine') == '165950' and ne('downsMine') == 3 and ne('downsEnd') is None,
+      (ne('hCl'), ne('hHit'), ne('hD1'), ne('hMute'), ne('hD2'), ne('hTurn'), ne('hD3'), ne('downs'), ne('hMine'), ne('downsEnd')))
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

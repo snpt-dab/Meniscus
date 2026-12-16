@@ -4262,20 +4262,31 @@ end
 -- sound-effects volume rules it, and no sound there means none here.
 AR.SND = {
     start  = { "UI_PET_BATTLE_START", 31584, "PVP_THROUGH_QUEUE", 8459, "READY_CHECK", 8960 },
-    hit    = { "PUT_DOWN_SMALL_CHAIN", 1212, "IG_ABILITY_ICON_DROP", 838 },
-    spell  = { "UI_POWER_AURA_GENERIC", 23287, "MAP_PING", 3175 },
+    -- (0.1.1035, "swap them all please": the fight sounds as the game's own
+    -- auto-battles do, the adventures table's, each first in its list with
+    -- what it took the place of after it. Which of them goes where is
+    -- Claude's, by their names and by when the game's own code plays them
+    -- (Blizzard_AdventuresCompleteScreen.lua); unheard. A miss, a stun, a
+    -- withdrawal, the start and the call of time have none of that set.)
+    hit    = { "UI_ADVENTURES_DAMAGE_SWEETENER_MEDIUM", 165960, "PUT_DOWN_SMALL_CHAIN", 1212, "IG_ABILITY_ICON_DROP", 838 },
+    spell  = { "UI_ADVENTURES_DAMAGE_SWEETENER_LARGE", 165961, "UI_POWER_AURA_GENERIC", 23287, "MAP_PING", 3175 },
     miss   = { "U_CHAT_SCROLL_BUTTON", 1115 },
     -- (0.1.1034. The player: "right now Regen sounds like an anvil being
     -- struck": it was the reforging sound, which is one. First now the heal
     -- of the game's own auto-battles, the adventures table's; unheard too.)
     mend   = { "UI_ADVENTURES_HEAL_FOLLOWER", 169288, "JEWEL_CRAFTING_FINALIZE", 10590 },
-    guard  = { "ITEM_REPAIR", 7994, "KEY_RING_OPEN", 8938 },
+    -- (a guard, and a status that helps)
+    guard  = { "UI_ADVENTURES_DEFENSIVE_SWEETENER", 166780, "ITEM_REPAIR", 7994, "KEY_RING_OPEN", 8938 },
     stun   = { "IG_CREATURE_AGGRO_SELECT", 873 },
-    curse  = { "IG_QUEST_LOG_ABANDON_QUEST", 846 },
+    -- (a status that harms; and what takes them off)
+    curse  = { "UI_ADVENTURES_AURA_APPLY", 165942, "IG_QUEST_LOG_ABANDON_QUEST", 846 },
+    cleanse = { "UI_ADVENTURES_AURA_REMOVE", 165943, "UI_ADVENTURES_HEAL_FOLLOWER", 169288, "JEWEL_CRAFTING_FINALIZE", 10590 },
     leave  = { "IG_BACKPACK_CLOSE", 863 },
-    fall   = { "LFG_DENIED", 17341, "IG_QUEST_CANCEL", 879 },
-    win    = { "UI_RAID_BOSS_DEFEATED", 50111, "LFG_REWARDS", 17316, "IG_QUEST_LIST_COMPLETE", 878 },
-    loss   = { "UI_GARRISON_MISSION_COMPLETE_MISSION_FAIL_STINGER", 43503, "RAID_BOSS_EMOTE_WARNING", 12197, "IG_QUEST_LOG_ABANDON_QUEST", 846 },
+    fall   = { "UI_ADVENTURES_DEATH_FRIENDLY", 165950, "LFG_DENIED", 17341, "IG_QUEST_CANCEL", 879 },
+    -- (an enemy down while another stands; the last one down is the win's)
+    slain  = { "UI_ADVENTURES_DEATH_ENEMY", 165951 },
+    win    = { "UI_ADVENTURES_ADVENTURE_SUCCESS_COMPLETE", 165974, "UI_RAID_BOSS_DEFEATED", 50111, "LFG_REWARDS", 17316, "IG_QUEST_LIST_COMPLETE", 878 },
+    loss   = { "UI_ADVENTURES_ADVENTURE_FAILURE_COMPLETE", 165976, "UI_GARRISON_MISSION_COMPLETE_MISSION_FAIL_STINGER", 43503, "RAID_BOSS_EMOTE_WARNING", 12197, "IG_QUEST_LOG_ABANDON_QUEST", 846 },
     time   = { "ALARM_CLOCK_WARNING_3", 12889, "READY_CHECK", 8960 },
     level  = { "UI_GARRISON_COMMAND_TABLE_FOLLOWER_LEVEL_UP", 46893, "UI_AUTO_QUEST_COMPLETE", 23404, "IG_QUEST_LIST_COMPLETE", 878 },
     find   = { "UI_EPICLOOT_TOAST", 31578, "UI_BNET_TOAST", 18019, "LOOT_WINDOW_COIN_SOUND", 120 },
@@ -4290,7 +4301,7 @@ AR.SND = {
 }
 -- (what a step of the fight sounds like; a tick of poison, a turn lost to
 -- a stun and the call of time say nothing here)
-AR.SND_OF = { hit = "hit", spell = "spell", miss = "miss", mend = "mend", guard = "guard", leave = "leave", stun = "stun", venom = "curse", plague = "curse", hex = "curse", bane = "curse", regen = "mend", cleanse = "mend" }
+AR.SND_OF = { hit = "hit", spell = "spell", miss = "miss", mend = "mend", guard = "guard", leave = "leave", stun = "stun", venom = "curse", plague = "curse", hex = "curse", bane = "curse", regen = "mend", cleanse = "cleanse" }
 AR.SND_GAP, AR.SND_LEVEL_AFTER = 0.08, 0.7
 local snd = { dead = {}, last = {} }
 AR.SoundState = snd
@@ -4316,7 +4327,15 @@ function AR.Sound(key)
         local id = SOUNDKIT and plain(SOUNDKIT[list[i]]) and SOUNDKIT[list[i]] or list[i + 1]
         if not snd.dead[id] then
             local ok, played = pcall(PlaySound, id, "SFX")
-            if ok and played ~= false then
+            -- (A GAME THAT HAS ANSWERED ONCE ANSWERS ALWAYS, 0.1.1035: from
+            -- then nothing is a refusal, and the next of the list is tried.
+            -- So a sound this game does not have falls to the one it took
+            -- the place of, and is not a silence.)
+            if ok and played == true and not snd.answers then
+                snd.answers = true
+                sndNote("the game answers")
+            end
+            if ok and (played == true or (played == nil and not snd.answers)) then
                 snd.last[key] = now
                 -- (what was refused before it is not asked for again)
                 for n = first or i, i - 2, 2 do
@@ -9211,7 +9230,7 @@ end
 -- The fight is over (the strip stays, nobody acting, no marks), or the
 -- table is the deck's again (`ready`: the strip goes too).
 function AR.RoundEnd(ready)
-    S.paused, S.sts, S.sndTurn = nil, nil, nil
+    S.paused, S.sts, S.sndTurn, S.sndDown = nil, nil, nil, nil
     for i = 1, #cards do
         if cards[i].chips then AR.Chips(cards[i], nil) end
     end
@@ -9343,8 +9362,13 @@ function AR.Step(e, quiet)
         local key = AR.SND_OF[e.k]
         if e.k == "fx" then key = AR.FX[e.fx].bad and "curse" or "guard" end
         if e.k == "down" and e.t <= #S.party then key = "fall" end
+        if e.k == "down" and e.t > #S.party then
+            -- (an enemy down while another stands)
+            S.sndDown = (S.sndDown or 0) + 1
+            if S.sndDown < #(S.all or {}) - #S.party then key = "slain" end
+        end
         -- (ONE SOUND A TURN, its first: 0.1.1029; a fall is always heard)
-        if key and key ~= "fall" and e.tn ~= nil then
+        if key and key ~= "fall" and key ~= "slain" and e.tn ~= nil then
             if S.sndTurn == e.tn then key = nil else S.sndTurn = e.tn end
         end
         if key then AR.Sound(key) end
