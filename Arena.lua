@@ -2095,7 +2095,7 @@ function AR.Battle(party, boss, rng, tell, choose)
         elseif k == "weak" then s.weak = turns
         elseif k == "blind" then s.hexed = turns
         else s.fx[k] = { n = turns, v = v } end
-        say({ k = "fx", a = a, t = t, fx = k })
+        say({ k = "fx", a = a, t = t, fx = k, n = turns })
     end
     local function wear(s)
         for k, x in pairs(s.fx) do
@@ -2436,9 +2436,16 @@ function AR.Battle(party, boss, rng, tell, choose)
                     say({ k = "cleanse", a = a, t = t })
                 end
                 if ab.cool then
+                    local cut, left = false, {}
                     for k, v in pairs(s.cd) do
-                        if not (t == a and k == d) then s.cd[k] = max(0, v - ab.cool) end
+                        if not (t == a and k == d) then
+                            if v > 0 then cut = true end
+                            s.cd[k] = max(0, v - ab.cool)
+                        end
+                        left[k] = s.cd[k]
                     end
+                    -- (said only where something was cooling: 0.1.1045)
+                    if cut then say({ k = "cool", a = a, t = t, n = ab.cool, cds = left }) end
                 end
                 for _, o in ipairs(ab.on or {}) do put(a, t, o[1], o[2], worth(a, t, o[1], o[3], ab, pw)) end
             end
@@ -4108,6 +4115,7 @@ function AR.Words(e, all)
     elseif e.k == "fx" then return D .. " " .. AR.FX[e.fx].is .. "."
     elseif e.k == "regen" then return D .. " recovers " .. e.heal .. "."
     elseif e.k == "cleanse" then return D .. " is cleansed."
+    elseif e.k == "cool" then return D .. " is ready " .. e.n .. (e.n == 1 and " turn" or " turns") .. " sooner."
     elseif e.k == "pay" then return A .. " pays " .. e.dmg .. " for " .. AR.ABIL[e.d].word .. "."
     elseif e.k == "leave" then return A .. " withdraws from the fight."
     elseif e.k == "time" then return (type(all) == "table" and all[#all] and all[#all].foe) and "Time! The pack still stands." or "Time! The boss still stands." end
@@ -5171,6 +5179,28 @@ end
 -- too. The dark part is a dark disc in a child of a frame that clips, hung
 -- from the disc's top: a texture of the clipping frame itself would not
 -- be cut.)
+-- A DISC NAMES ITSELF, AND ITS NUMBER CAN BE READ (0.1.1045). The player,
+-- of the discs on a card's picture: "the little ability icon has no tooltip
+-- and the cooldown number is often illegible". The number stood 9 pt and
+-- plain over the ability's own emblem. Now, while an ability cools, its
+-- emblem is faint (AR.MARK_DIM) and the turns left stand over it larger
+-- and outlined (AR.MARK_NUM); and a disc pointed at shows the ability's
+-- tooltip as its small card does (AR.MarkTip), with "Ready in N turns"
+-- under it while it cools. It takes no click from the card under it. The
+-- numbers: Claude's.
+AR.MARK_NUM, AR.MARK_DIM = 12, 0.25
+function AR.MarkTip(owner, c, m)
+    local d = type(m) == "table" and m.key or nil
+    local ab = d and AR.ABIL[d]
+    if not ab then return false end
+    local f = type(c) == "table" and c.f or nil
+    local lv = (type(f) == "table" and type(f.alv) == "table" and plain(f.alv[d])) and f.alv[d] or 1
+    local rows = AR.AbilRows(d, lv > 1 and (ab.word .. " +" .. (lv - 1)) or nil, f, lv)
+    if AR.State.state == "fight" and plain(m.left) and m.left > 0 then
+        rows[#rows + 1] = { AR.Ico("micro_hearth", GOLD) .. " Ready in " .. m.left .. (m.left == 1 and " turn" or " turns"), GOLD[1], GOLD[2], GOLD[3] }
+    end
+    return AR.ShowTip(owner, rows)
+end
 local function makeMarks(c, art)
     local host = CreateFrame("Frame", nil, c)
     host:SetAllPoints(art)
@@ -5206,9 +5236,17 @@ local function makeMarks(c, art)
         m.veil:SetTexture(MEDIA .. "circle.tga")
         m.veil:SetVertexColor(0, 0, 0, 0.8)
         m.veil:SetAllPoints(inner)
-        m.num = text(top, 9, true, { 1, 1, 1 })
+        m.num = text(top, AR.MARK_NUM, true, { 1, 1, 1 })
+        ns:SetFont(m.num, AR.MARK_NUM, "OUTLINE", true)
         m.num:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
         m.num:SetText("")
+        m.hit = CreateFrame("Frame", nil, top)
+        m.hit:SetAllPoints(m.disc)
+        if m.hit.EnableMouse then m.hit:EnableMouse(true) end
+        if m.hit.SetMouseClickEnabled then pcall(m.hit.SetMouseClickEnabled, m.hit, false) end
+        m.hit:SetScript("OnEnter", function(self) AR.MarkTip(self, c, m) end)
+        m.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        m.hit:Hide()
         m.lvl, m.from, m.to, m.t, m.dur, m.left = 0, 0, 0, 0, 1, 0
         c.marks[n] = m
     end
@@ -5227,6 +5265,8 @@ local function setMarks(c, keys, idle)
         m.idle = (mk and idle and idle[d]) and true or nil
         m.disc:SetShown(mk ~= nil)
         m.icon:SetShown(mk ~= nil)
+        m.icon:SetAlpha(1)
+        m.hit:SetShown(mk ~= nil)
         if mk then
             m.icon:SetTexture(MEDIA .. mk[1] .. ".tga")
             m.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], m.idle and 0.35 or 1)
@@ -5249,6 +5289,7 @@ local function coolMarks(c, cd, snap, steps)
             m.to = snap and m.from or AR.CoolShare(m.key, max(0, left - 1))
             if snap then m.lvl = m.from end
             m.num:SetText(left > 0 and tostring(left) or "")
+            m.icon:SetAlpha(left > 0 and AR.MARK_DIM or 1)
             drawMark(m)
         end
     end
@@ -5275,11 +5316,13 @@ function AR.StatLines(f, card)
     if type(f) ~= "table" or type(f.stats) ~= "table" then return out end
     local pts = AR.Points(card)
     local function line(k, words) out[#out + 1] = { k, AR.STAT[k].word, AR.StatOf(f, k), pts[k], words } end
-    line("str", "Attack Base - " .. f.atk)
-    line("agi", "Dodge - " .. floor(AR.MissAt(f) * 100 + 0.5) .. "%")
-    line("sta", "Health - " .. f.hp)
-    line("int", AR.StatUsed(f, "int") and ("Spell Base - " .. floor(f.spell * 1.6 + 0.5)) or "No spell yet")
-    line("spi", AR.StatUsed(f, "spi") and ("Healing Base - " .. f.heal) or "No healing yet")
+    -- (no dash before the number, 0.1.1045; the player, of "Attack Base -
+    -- 12": "my dash is reading like a minus/negative. that's my bad")
+    line("str", "Attack Base " .. f.atk)
+    line("agi", "Dodge " .. floor(AR.MissAt(f) * 100 + 0.5) .. "%")
+    line("sta", "Health " .. f.hp)
+    line("int", AR.StatUsed(f, "int") and ("Spell Base " .. floor(f.spell * 1.6 + 0.5)) or "No spell yet")
+    line("spi", AR.StatUsed(f, "spi") and ("Healing Base " .. f.heal) or "No healing yet")
     return out
 end
 -- THE PAGE'S STATS ARE TILES WITH TOOLTIPS (0.1.977). Under the five
@@ -5309,7 +5352,7 @@ function AR.StatTip(l, col)
     tipLine(out, st.word .. "  " .. tostring(l[3]), col or { 1, 1, 1 })
     tipLine(out, st.does, TIP_BODY)
     if l[5] then tipLine(out, l[5], TIP_BODY) end
-    if plain(l[4]) and l[4] > 0 then tipLine(out, "Points placed - " .. l[4], { 0.95, 0.76, 0.34 }) end
+    if plain(l[4]) and l[4] > 0 then tipLine(out, "Points placed " .. l[4], { 0.95, 0.76, 0.34 }) end
     return out
 end
 -- What a card's tier does for it, every number read from AR.TIERS.
@@ -5475,8 +5518,10 @@ end
 -- (a picture's creature has arrived: framed once more)
 function AR.Arrived(m)
     AR.Framing(m)
-    -- (what it holds, now that it is there to hold it)
-    if m.arm then pcall(AR.ArmHold, m) end
+    pcall(AR.AnimCount, m, "arrived")
+    -- (what it holds, now that it is there to hold it; not without end:
+    -- see AR.ANIM_KIND)
+    if m.arm and (m.holds or 0) < AR.ARMS.holds then pcall(AR.ArmHold, m) end
 end
 local function askModel(m, id, try)
     local B = ns.Bestiary
@@ -5553,7 +5598,7 @@ local function makeCard(i, host)
     local okM, m = pcall(CreateFrame, "PlayerModel", nil, clip)
     if okM and m then
         m:SetAllPoints(clip)
-        m:SetScript("OnAnimFinished", function(self) if not self.down then pcall(self.SetAnimation, self, 0) end end)
+        m:SetScript("OnAnimFinished", function(self) pcall(AR.AnimCount, self, "done") if not self.down then pcall(self.SetAnimation, self, 0) end end)
         m.where, m.home = "card", clip
         AR.Framing(m)
         -- (and once more when what was asked for has arrived: whether a
@@ -5794,7 +5839,7 @@ local function place(c)
     c:ClearAllPoints()
     -- (a scaled frame's place is counted in its own units)
     local x, y, k = cardAt(c.i)
-    c:SetPoint("TOPLEFT", win, "TOPLEFT", x / k + c.dx, -(y / k) + c.dy + c.lift + (c.rise or 0))
+    c:SetPoint("TOPLEFT", win, "TOPLEFT", x / k + c.dx, -(y / k) + c.dy + c.lift + (c.rise or 0) + (c.lvUp or 0))
 end
 local function setHealth(c, hp)
     local share = c.f and c.f.hp > 0 and max(0, min(1, hp / c.f.hp)) or 0
@@ -5835,7 +5880,41 @@ end
 -- "Absorbed", "Beaten", "Fell · Level up"). And a stun is ONE word,
 -- "Stunned": it stands on the picture from the moment it lands (nothing
 -- rises beside it), and rises once as the turn is lost. Claude's.
-AR.FLOAT = { hp = 12, num = 14, word = 11, high = 20, pad = 9, ring = 0.7, fill = 0.9, dur = 1.6, fade = 0.4, rise = 34, side = 30, miss = { 0.95, 0.95, 1 } }
+-- ONE COLUMN, NEVER ONE OVER ANOTHER (0.1.1045). Each new one took a side
+-- in turn, 30 to the right, 30 to the left, at the same height: the third
+-- of three stood on the first, and two side by side overlapped wherever
+-- one was wider than 60. The player, with a picture of a triple hit: "the
+-- FCT stacks and looks bad ... the same thing is happening for [a card]
+-- when he casts Oath ... part of it is Regen and something else stacked
+-- behind the word Oath". Now all rise in ONE column over the picture's
+-- middle, and a new one PUSHES those already up so that each stands
+-- `gap` over the one under it (AR.FloatStack; they are raised there at
+-- `catch` a second, not at a jump). With all five up the oldest gives
+-- way. The numbers: Claude's.
+AR.FLOAT = { hp = 12, num = 14, word = 11, high = 20, pad = 9, ring = 0.7, fill = 0.9, dur = 1.6, fade = 0.4, rise = 34, base = 6, gap = 22, catch = 160, miss = { 0.95, 0.95, 1 } }
+-- (where one stands: by its age and by what it has been pushed; `shown`:
+-- as drawn now, its push still catching up)
+function AR.FloatY(fs, shown)
+    local FL = AR.FLOAT
+    return FL.base + (fs.t or 0) * FL.rise + ((shown and fs.pushed) or (not shown and fs.lift) or 0)
+end
+function AR.FloatStack(c, new)
+    local FL, up = AR.FLOAT, {}
+    for _, f in ipairs(c.floats) do
+        if f ~= new and f:IsShown() then up[#up + 1] = f end
+    end
+    table.sort(up, function(a, b) return AR.FloatY(a) < AR.FloatY(b) end)
+    local prev = AR.FloatY(new)
+    for _, f in ipairs(up) do
+        local y = AR.FloatY(f)
+        if y < prev + FL.gap then
+            f.lift = (f.lift or 0) + prev + FL.gap - y
+            y = prev + FL.gap
+        end
+        prev = y
+    end
+    return #up
+end
 function AR.FloatMake(parent, level)
     local FL = AR.FLOAT
     local p = CreateFrame("Frame", nil, parent)
@@ -5861,8 +5940,13 @@ function AR.FloatMake(parent, level)
     return p
 end
 local function float(c, words, col, big)
-    local p = c.floats[1]
+    local p
     for _, f in ipairs(c.floats) do if not f:IsShown() then p = f break end end
+    if not p then
+        -- (all up: the oldest gives way)
+        p = c.floats[1]
+        for _, f in ipairs(c.floats) do if (f.t or 0) > (p.t or 0) then p = f end end
+    end
     if c.floatBox then c.floatBox:SetScale(1 / ((plain(c.k) and c.k > 0) and c.k or 1)) end
     local size = big and AR.FLOAT.num or AR.FLOAT.word
     if p.fs.size ~= size then
@@ -5872,9 +5956,8 @@ local function float(c, words, col, big)
     p.fs:SetText(words)
     p.fs:SetTextColor(col[1], col[2], col[3])
     p.ring(col[1], col[2], col[3], AR.FLOAT.ring)
-    p.t = 0
-    p.x = (c.floatSide or 1) * AR.FLOAT.side
-    c.floatSide = -(c.floatSide or 1)
+    p.t, p.x, p.lift, p.pushed = 0, 0, 0, 0
+    AR.FloatStack(c, p)
     p:SetAlpha(1)
     p:Show()
 end
@@ -5892,11 +5975,64 @@ end
 -- whether the call went through, and which movements of 0..AR.ANIM_SPAN
 -- the picture says it has (HasAnimation). `/men arena anim <n>` asks
 -- movement n of every picture at the table, to be looked at.
+--
+-- READ 2026-12-16, after a fight with the wand's holder: "armed <n> wand" =
+-- "DressUpModel, asked 16: went through, has 0 1 3 4 5 ... 16 17 18 ... 46
+-- 48 49 ... 53 54 ...". So the picture HAS movement 16 and the asking went
+-- through, and still the player saw none. Why is not known. TRIED NOW
+-- (0.1.1045), a first go: a picture that holds a weapon is asked a
+-- movement of its weapon's kind (AR.ANIM_KIND, the first of them it says
+-- it has; 16 where it has none), since 16 is the bare-handed one and may
+-- not be played by a picture with a weapon out. The numbers are from
+-- memory of the game's list, not from its source: `/men arena anim <n>`
+-- shows any. AND MEASURED FURTHER, so that a second failure says why:
+-- `MinimalUIDB.arenaanimrun[key]` counts, for each kind of picture, how
+-- often a movement was `asked`, how often one came to its end (`done`:
+-- OnAnimFinished), how often the picture arrived anew (`arrived`) and was
+-- handed its weapon (`held`). Movements asked and none done, with many
+-- arrivals: the picture is being shown anew under the movement (handing it
+-- the weapon may make it arrive again, which hands it the weapon again);
+-- for that, a weapon is handed at most AR.ARMS.holds times a filling.
 AR.ANIM_SPAN = 160
+AR.ANIM_KIND = { sword = { 17 }, axe = { 17 }, mace = { 17 }, dagger = { 17 }, thrown = { 17 }, polearm = { 18 }, staff = { 18 }, wand = { 53, 54 }, bow = { 46 }, gun = { 49 }, crossbow = { 49, 46 } }
+function AR.AnimKey(c)
+    local m, f = c.model, c.f or {}
+    return ((c.armModel and m == c.armModel) and "armed " or "plain ") .. tostring(f.pc and "pc" or f.id or "?") .. " " .. tostring(type(f.arm) == "table" and f.arm.k or "-")
+end
+-- The movement card `c`'s picture is asked for an attack.
+function AR.AnimFor(c)
+    local m, f = c and c.model, c and c.f
+    if type(m) ~= "table" or type(f) ~= "table" then return AR.ANIM_ATTACK end
+    local kind = (c.armModel and m == c.armModel and type(f.arm) == "table") and f.arm.k or nil
+    if kind and type(m.HasAnimation) == "function" then
+        for _, id in ipairs(AR.ANIM_KIND[kind] or {}) do
+            local ok, yes = pcall(m.HasAnimation, m, id)
+            if ok and yes == true then return id end
+        end
+    end
+    return AR.ANIM_ATTACK
+end
+function AR.AnimCount(m, what, key)
+    if not MinimalUIDB or type(m) ~= "table" then return end
+    if key then m.animKey = key end
+    if not m.animKey then return end
+    local t = MinimalUIDB.arenaanimrun
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.arenaanimrun = t
+    end
+    local row = t[m.animKey]
+    if type(row) ~= "table" then
+        row = {}
+        t[m.animKey] = row
+    end
+    row[what] = (row[what] or 0) + 1
+end
 function AR.AnimNote(c, id, ok, err)
     if not MinimalUIDB or type(c) ~= "table" or not c.model then return end
     local m, f = c.model, c.f or {}
-    local key = ((c.armModel and m == c.armModel) and "armed " or "plain ") .. tostring(f.pc and "pc" or f.id or "?") .. " " .. tostring(type(f.arm) == "table" and f.arm.k or "-")
+    local key = AR.AnimKey(c)
+    AR.AnimCount(m, "asked", key)
     AR.animSeen = AR.animSeen or {}
     if AR.animSeen[key .. id] then return end
     AR.animSeen[key .. id] = true
@@ -8318,6 +8454,9 @@ function AR:Fight()
     AR.LiveStart(a, a.meet.seed)
     S.live.shown = true
     S.state, S.at, S.clock = "fight", 1, 0
+    -- (it begins HELD, a turn a click, unless it is fought by hand:
+    -- AR.START_HELD)
+    S.paused = (AR.START_HELD and not AR.ByHand()) and true or nil
     -- (by rules the whole fight is there to count; by hand only what came
     -- before the first asking, so a step takes its longest)
     S.step = AR.StepTime(#S.result.events)
@@ -8349,19 +8488,38 @@ end
 -- veil and the ability's name, no white and no hop. Under the switch of the
 -- shows (AR.FanOn). `/men arena levelup` plays it on the party at the table.
 -- All of how it looks: Claude's.
-AR.LVUP = { gap = 0.22, pop = 0.12, flash = 0.5, wash = 1.1, split = 0.4, apart = 10, ring = 0.75, ring2 = 0.2, hold = 1.3, fade = 0.4, hop = 16, big = 1.7 }
+-- MORE OF IT (0.1.1045). The player: "level ups for cards should have a bit
+-- more pomp, maybe raise the card up off the board a bit and have it
+-- chroma-flash like our celebrations do in meniscus". So the card RISES
+-- off the table (`rise`, in `up` of a second) and stays up for the show,
+-- coming down as it fades (the hop is gone); and as Extras.lua's flash
+-- does, the white and the two coloured copies come in BEATS (`beats`, a
+-- `beat` apart, each weaker by `ebb`), thrown wider than before (`apart`
+-- 24, was 10), with a ring of light for each beat. The numbers: Claude's.
+AR.LVUP = { gap = 0.22, pop = 0.12, flash = 0.5, wash = 1.1, split = 0.4, apart = 24, ring = 0.75, ring2 = 0.3, hold = 1.7, fade = 0.45, big = 1.7, beats = 3, beat = 0.3, ebb = 0.7, rise = 14, up = 0.18 }
 -- What is seen `t` seconds into a card's show (`small`: only an ability
 -- grew): { white, wash, apart, scale, seen }; nothing before it and after.
 function AR.LvPose(t, small)
     local L = AR.LVUP
     if not plain(t) or t < 0 or t >= L.hold + L.fade then return nil end
-    local white = small and 0 or (t < L.pop and t / L.pop or max(0, 1 - (t - L.pop) / (L.flash - L.pop)))
+    local white, apart = 0, 0
+    if not small then
+        for b = 0, L.beats - 1 do
+            local u, k = t - b * L.beat, L.ebb ^ b
+            if u >= 0 then
+                white = max(white, k * (u < L.pop and u / L.pop or max(0, 1 - (u - L.pop) / (L.flash - L.pop))))
+                apart = max(apart, k * L.apart * max(0, 1 - u / L.split))
+            end
+        end
+    end
+    local seen = t < L.hold and 1 or max(0, 1 - (t - L.hold) / L.fade)
     return {
         white = white,
         wash = max(0, 1 - t / L.wash) * (small and 0.3 or 0.5),
-        apart = small and 0 or L.apart * max(0, 1 - t / L.split),
+        apart = apart,
         scale = t < L.pop and (L.big - (L.big - 1) * t / L.pop) or 1,
-        seen = t < L.hold and 1 or max(0, 1 - (t - L.hold) / L.fade),
+        seen = seen,
+        up = small and 0 or min(1, t / L.up) * seen,
     }
 end
 -- Ring `i` at `t`: how wide (in the card's heights) and how strong.
@@ -8388,7 +8546,7 @@ function AR.LvMake(c)
     L.lights:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
     L.lights:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
     L.lights:SetFrameLevel(max(0, lv - 1))
-    for i = 1, 2 do
+    for i = 1, AR.LVUP.beats do
         local t = L.lights:CreateTexture(nil, "ARTWORK")
         t:SetTexture(MEDIA .. "halo.tga")
         t:SetBlendMode("ADD")
@@ -8427,6 +8585,11 @@ function AR.LvOff(c)
     L.white:Hide()
     L.words:Hide()
     for _, g in ipairs(L.ghosts) do g:Hide() end
+    -- (back on the table)
+    if c.lvUp then
+        c.lvUp = nil
+        if c.f and not c.free then pcall(place, c) end
+    end
 end
 -- The show of card `c` begun, `delay` seconds from now. `lv`: the level it
 -- reached (none: only an ability grew); `words`: what grew.
@@ -8459,7 +8622,11 @@ function AR.LvStep(c, dt)
         L.lights:Show()
         L.white:Show()
         L.words:Show()
-        if not L.small then c.dy = AR.LVUP.hop end
+    end
+    -- (off the table for as long as it lasts)
+    if not L.small then
+        c.lvUp = p.up * AR.LVUP.rise
+        if not c.free then place(c) end
     end
     for i, g in ipairs(L.ghosts) do
         g:SetShown(p.apart > 0)
@@ -9138,7 +9305,7 @@ end
 -- `turn`, `sub`, `round`: of a step (the wait between two turns, between
 -- two events of one turn, and what a new round adds).
 AR.BEAT = { leaves = { venom = "poison", bane = "poison", plague = "weak", hex = "blind" }, turn = 2, sub = 0.3, round = 1.2, w = 128, rowH = 20, gap = 2, bigH = 58, top = 34, most = 20, done = 0.35, faint = 0.4, lit = 0.6, midH = 38, pip = 15, cardPip = 20, pipAt = 6, pipDone = 0.4 }
-AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27,
+AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27, pop = 0.5, grow = 0.9, ring = 0.9,
     order = { "stun", "poison", "burn", "bleed", "rot", "weak", "blind", "mark", "seal", "guard", "ward", "shield", "might", "blur", "thorns", "regen" },
     mark = {
         stun = { "micro_star", { 0.95, 0.76, 0.34 }, "Stun", "Loses its turn" }, guard = { "micro_stat_defense", { 0.86, 0.89, 0.94 }, "Guard", "Takes the attacks, and less of them", "attack" },
@@ -9209,6 +9376,7 @@ function AR.TurnResult(e)
     elseif e.k == "stun" then return "Stunned", GOLD
     elseif AR.BEAT.leaves[e.k or ""] then return AR.FX[AR.BEAT.leaves[e.k]].word, GOLD
     elseif e.k == "cleanse" then return "Cleansed", GREEN
+    elseif e.k == "cool" then return AR.Ico("micro_hearth", GREEN) .. " -" .. tostring(e.n), GREEN
     elseif e.k == "down" then return AR.Ico("micro_skull", RED), RED end
     return nil
 end
@@ -9601,6 +9769,47 @@ end
 -- suit: a disc, the status's mark in its colour, the turns left. `t`:
 -- { status = turns } or nothing. Each names itself when pointed at, and
 -- takes no click from the card under it.
+-- WHAT IS PUT ON A CARD IS SEEN AS IT LANDS (0.1.1045). The player: "there's
+-- no indication that a buff is placed on anyone from what i can tell
+-- (regen, rally, quicken, etc)". There was one, late and quiet: the fight
+-- tells what is on each card only as a turn ENDS, so a mark came a beat
+-- after the thing, as a dark disc among the picture's others; the word
+-- that rose with it was under two others (see AR.FLOAT); and an ability
+-- that cuts cooldowns (Rally, Quicken) said nothing at all on those it was
+-- for. Now: the status's event carries its turns (`e.n`) and its mark is
+-- on the card AT that event (AR.StsAdd; the turn's end still sets all of
+-- them right); a mark that is new on a card SWELLS as it comes (`pop`,
+-- `grow`) and each has a ring in its own colour; and cooldowns cut are an
+-- event of their own ("cool": the discs of the one it was for count down
+-- at once, and a spiral with "-1" rises). The looks: Claude's.
+function AR.StsAdd(i, k, n)
+    if not (plain(i) and str(k) and plain(n) and n > 0) then return false end
+    local now = {}
+    for j, t in pairs(type(S.sts) == "table" and S.sts or {}) do now[j] = t end
+    local row = {}
+    for kk, v in pairs(type(now[i]) == "table" and now[i] or {}) do row[kk] = v end
+    row[k] = n
+    now[i] = row
+    S.sts = now
+    return true
+end
+function AR.ChipsRun(c, dt)
+    local H, n = AR.CHIP, 0
+    for _, b in ipairs(c.chips or {}) do
+        if b.popT then
+            b.popT = b.popT + dt
+            local u = b.popT / H.pop
+            if u >= 1 or not b:IsShown() then
+                b.popT = nil
+                b:SetScale(1)
+            else
+                b:SetScale(1 + H.grow * (1 - u) * (1 - u))
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
 function AR.Chips(c, t)
     if type(c) ~= "table" then return 0 end
     local H = AR.CHIP
@@ -9618,12 +9827,16 @@ function AR.Chips(c, t)
             b:SetSize(H.size, H.size)
             b:SetPoint("TOPRIGHT", c.over or c, "TOPRIGHT", H.x, H.y - (j - 1) * (H.size + H.gap))
             b:SetFrameLevel((c.over or c):GetFrameLevel() + 2)
-            b.disc = b:CreateTexture(nil, "ARTWORK")
+            b.edge = b:CreateTexture(nil, "ARTWORK", nil, 1)
+            b.edge:SetTexture(MEDIA .. "circle.tga")
+            b.edge:SetAllPoints(b)
+            b.disc = b:CreateTexture(nil, "ARTWORK", nil, 2)
             b.disc:SetTexture(MEDIA .. "circle.tga")
-            b.disc:SetVertexColor(0.05, 0.05, 0.06, 0.86)
-            b.disc:SetAllPoints(b)
+            b.disc:SetVertexColor(0.05, 0.05, 0.06, 1)
+            b.disc:SetPoint("TOPLEFT", b, "TOPLEFT", 1.5, -1.5)
+            b.disc:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1.5, 1.5)
             b.icon = b:CreateTexture(nil, "OVERLAY")
-            b.icon:SetSize(H.size - 7, H.size - 7)
+            b.icon:SetSize(H.size - 9, H.size - 9)
             b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
             b.num = text(b, 11, true)
             b.num:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
@@ -9640,11 +9853,16 @@ function AR.Chips(c, t)
                 local m = H.mark[k]
                 b.icon:SetTexture(MEDIA .. m[1] .. ".tga")
                 b.icon:SetVertexColor(m[2][1], m[2][2], m[2][3], 1)
+                b.edge:SetVertexColor(m[2][1], m[2][2], m[2][3], H.ring)
+                -- (new on this card: it swells as it comes)
+                if not (c.chipHad and c.chipHad[k]) then b.popT = 0 end
                 -- (the last place says there are more, where there are)
                 b.num:SetText((j == H.most and #list > H.most) and "+" or tostring(t[k]))
             end
         end
     end
+    c.chipHad = {}
+    for _, k in ipairs(list) do c.chipHad[k] = true end
     return min(#list, H.most)
 end
 function AR.ChipTip(b)
@@ -9670,13 +9888,15 @@ end
 function AR.RoundStep(e, quiet)
     if type(e) ~= "table" then return end
     AR.StripStep(e, S.at)
-    if type(e.sts) == "table" then S.sts = e.sts end
+    local landed = false
+    if type(e.sts) == "table" then S.sts = e.sts
+    elseif e.k == "fx" then landed = AR.StsAdd(e.t, e.fx, e.n) end
     if e.k == "down" and plain(e.t) and type(S.sts) == "table" then S.sts[e.t] = nil end
     if quiet then return end
     -- (a fault in the strip's drawing is written down; the marks are drawn)
     local ok, err = pcall(AR.StripPaint)
     if not ok and MinimalUIDB then MinimalUIDB.arenaroundfail = tostring(err) end
-    if type(e.sts) == "table" or e.k == "down" then AR.ChipsPaint() end
+    if type(e.sts) == "table" or e.k == "down" or landed then AR.ChipsPaint() end
 end
 -- The fight is over (the strip stays, nobody acting, no marks), or the
 -- table is the deck's again (`ready`: the strip goes too).
@@ -9698,6 +9918,14 @@ function AR.RoundEnd(ready)
     end
 end
 -- PAUSE and STEP: the fight held, and one turn of it shown at a click.
+-- A FIGHT BEGINS HELD (0.1.1045). The player: "i want the battle to start
+-- as step-through and if we want it to progress automatically, click a
+-- button to do so. so opposite of how it's working now". So a fight by the
+-- rules begins held: Step shows a turn, and the pill beside it, "Play",
+-- lets it run ("Pause" while it runs; "Resume" until now). A fight BY HAND
+-- begins running as before, since it stops at each of your cards anyway:
+-- Claude's.
+AR.START_HELD = true
 function AR.Pause(on)
     if S.state ~= "fight" then return false end
     if on == nil then on = not S.paused end
@@ -9734,7 +9962,7 @@ function AR.RoundControls()
     local on = S.state == "fight"
     win.pause:SetShown(on)
     win.stepOne:SetShown(on)
-    win.pause:SetLabel(S.paused and "Resume" or "Pause")
+    win.pause:SetLabel(S.paused and "Play" or "Pause")
 end
 -- (the two pills, over the way's menu)
 function AR.MakePause()
@@ -9758,8 +9986,9 @@ function AR.Step(e, quiet)
         setHealth(D, e.hp)
         float(D, (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. e.dmg .. ((e.s or 0) > 0 and "!" or "")), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }, true)
         if A.model then
-            local okA, errA = pcall(A.model.SetAnimation, A.model, AR.ANIM_ATTACK)
-            pcall(AR.AnimNote, A, AR.ANIM_ATTACK, okA, errA)
+            local move = AR.AnimFor(A)
+            local okA, errA = pcall(A.model.SetAnimation, A.model, move)
+            pcall(AR.AnimNote, A, move, okA, errA)
         end
     elseif e.k == "miss" then
         A.dy = 6
@@ -9788,6 +10017,10 @@ function AR.Step(e, quiet)
         float(D, "+" .. e.heal, GREEN, true)
     elseif e.k == "cleanse" then
         float(D, "Cleansed", GREEN)
+    elseif e.k == "cool" then
+        -- (its discs count down at once, and the spiral says by how much)
+        if D.marks and type(e.cds) == "table" then coolMarks(D, e.cds, quiet, AR.TurnAfter(S.result and S.result.events, S.at or 1, e.t)) end
+        float(D, AR.Ico("micro_hearth", GREEN, AR.FLOAT.word) .. " -" .. tostring(e.n), GREEN)
     elseif e.k == "pay" then
         setHealth(A, e.hp)
         float(A, "-" .. e.dmg, RED, true)
@@ -9917,11 +10150,57 @@ function AR:Go()
     S.state, S.result, S.sig, S.live, S.turn = "ready", nil, nil, nil, nil
     self:Refresh()
 end
+-- THE TABLE GLOWS WHILE A FIGHT IS ON (0.1.1045). The player: "when battle
+-- commences, i think we should have a red glow or something happen
+-- localized to the panel behind the cards, which resolves itself and fades
+-- upon battle end". A soft red light on each side's panel, over its lanes
+-- and under its cards, that comes up as the fight begins (`rise` seconds),
+-- breathes while it lasts (`breath` of its strength, every `pace`), and
+-- goes as it ends (`fall`). All its numbers: Claude's.
+AR.HEAT = { rise = 0.6, fall = 1.5, top = 0.34, breath = 0.3, pace = 2.4, inset = 6, col = { 0.95, 0.12, 0.08 } }
+function AR.HeatMake()
+    if not win then return nil end
+    if win.heat then return win.heat end
+    local H, list = AR.HEAT, {}
+    for _, p in ipairs({ win.partySide, win.bossSide }) do
+        local f = CreateFrame("Frame", nil, win)
+        f:SetPoint("TOPLEFT", p, "TOPLEFT", H.inset, -H.inset)
+        f:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -H.inset, H.inset)
+        f:SetFrameLevel(win:GetFrameLevel() + 3)
+        f.light = f:CreateTexture(nil, "ARTWORK")
+        -- (spot.tga: strongest in the panel's middle, nothing at its edge;
+        -- halo.tga is a ring, and would be a red oval's outline)
+        f.light:SetTexture(MEDIA .. "spot.tga")
+        f.light:SetBlendMode("ADD")
+        f.light:SetAllPoints(f)
+        f.light:SetVertexColor(H.col[1], H.col[2], H.col[3], 0)
+        f:Hide()
+        list[#list + 1] = f
+    end
+    win.heat = list
+    return list
+end
+-- Every frame: how strong it is now (0: gone).
+function AR.HeatStep(dt)
+    local H = AR.HEAT
+    local want, cur = S.state == "fight" and 1 or 0, S.heat or 0
+    if cur ~= want then
+        cur = want > cur and min(1, cur + dt / H.rise) or max(0, cur - dt / H.fall)
+        S.heat = cur
+    end
+    local a = cur * H.top * (1 - H.breath * (0.5 + 0.5 * math.sin((S.now or 0) * 2 * math.pi / H.pace)))
+    for _, f in ipairs(win and win.heat or {}) do
+        f:SetShown(cur > 0)
+        f.light:SetVertexColor(H.col[1], H.col[2], H.col[3], a)
+    end
+    return a
+end
 -- Every frame while the window is up: the fight's steps, the cards' moves,
 -- the numbers rising, a foil's shimmer.
 function AR.Tick(_, dt)
     if not win then return end
     S.now = (S.now or 0) + dt
+    if win.heat then AR.HeatStep(dt) end
     -- (stamina coming back while the window is up: looked at every few
     -- seconds, and the table drawn again when a pip is back or your
     -- resting began or ended)
@@ -9982,13 +10261,15 @@ function AR.Tick(_, dt)
                     if fs.t >= FL.dur then
                         fs:Hide()
                     else
+                        if (fs.pushed or 0) < (fs.lift or 0) then fs.pushed = min(fs.lift, (fs.pushed or 0) + dt * FL.catch) end
                         fs:ClearAllPoints()
-                        fs:SetPoint("CENTER", c.floatBox or c.over, "CENTER", fs.x, 6 + fs.t * FL.rise)
+                        fs:SetPoint("CENTER", c.floatBox or c.over, "CENTER", fs.x, AR.FloatY(fs, true))
                         fs:SetAlpha(fs.t < FL.dur - FL.fade and 1 or max(0, (FL.dur - fs.t) / FL.fade))
                     end
                 end
             end
             runMarks(c, dt, S.state == "fight", AR.StepNow())
+            if c.chips then AR.ChipsRun(c, dt) end
             if c.flipT ~= nil or c.backUp then
                 if S.state == "fight" then AR.FlipOff(c) else pcall(AR.FlipStep, c, dt) end
             end
@@ -10368,6 +10649,8 @@ local function build()
     win.partySide.front:SetPoint("TOPLEFT", win.partySide, "TOPLEFT", PAD + PW + COL_GAP + 2, -8)
     win.partySide.front:SetText("FRONT ROW")
     win.bossSide = side(BOSS_X, BOSS_W, BOSS_H, "ZONE")
+    -- (the red light of a fight, on both: a fault in it leaves the table)
+    pcall(AR.HeatMake)
     -- (VS in the room left of the boss, level with its card's middle)
     win.vs = text(win, 22, true, GOLD)
     win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -AR.Layout.midY)
@@ -10965,7 +11248,7 @@ AR.ARMS = {
         Staff = "staff", Bearclaw = "fist", Catclaw = "fist", Unarmed = "fist", Dagger = "dagger", Thrown = "thrown", Crossbow = "crossbow", Wand = "wand" },
     order = { "sword", "axe", "mace", "dagger", "fist", "polearm", "staff", "wand", "bow", "gun", "crossbow", "thrown" },
     hands = { "MAINHANDSLOT", "SECONDARYHANDSLOT", "RANGEDSLOT" },
-    top = 5, after = 0.6, soon = 1.5, tries = 4,
+    top = 5, after = 0.6, soon = 1.5, tries = 4, holds = 8,
     -- (which of the known ones a kill gives: a share by its power, the
     -- strongest the rarest. Claude's.)
     odds = { 16, 8, 4, 2, 1 },
@@ -11422,7 +11705,7 @@ function AR.ArmPicture(c, want)
             local ok, d = pcall(CreateFrame, "DressUpModel", nil, parent)
             if ok and d and type(d.TryOn) == "function" then
                 if parent then d:SetAllPoints(parent) end
-                d:SetScript("OnAnimFinished", function(self) if not self.down then pcall(self.SetAnimation, self, 0) end end)
+                d:SetScript("OnAnimFinished", function(self) pcall(AR.AnimCount, self, "done") if not self.down then pcall(self.SetAnimation, self, 0) end end)
                 d.where = first.where
                 AR.Framing(d)
                 pcall(d.SetScript, d, "OnModelLoaded", AR.Arrived)
@@ -11450,11 +11733,14 @@ function AR.ArmHold(m, id)
     if type(m) ~= "table" then return false end
     if id ~= nil then m.arm = id or nil end
     if not m.arm or type(m.TryOn) ~= "function" then return false end
+    m.holds = (m.holds or 0) + 1
+    pcall(AR.AnimCount, m, "held")
     local ok = pcall(m.TryOn, m, "item:" .. m.arm, "MAINHANDSLOT")
     if type(m.SetSheathed) == "function" then pcall(m.SetSheathed, m, false) end
     return ok
 end
 function AR.ArmHoldSoon(m, id)
+    if type(m) == "table" then m.holds = 0 end
     AR.ArmHold(m, id)
     if id and C_Timer and C_Timer.After then
         C_Timer.After(AR.ARMS.after, function() AR.ArmHold(m) end)

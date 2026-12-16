@@ -20,6 +20,16 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1045] = {
+        "Arena: a fight now starts held. Step shows one turn; Play lets it run, and Pause holds it again.",
+        "Arena: while a fight is on, the panels behind the cards glow red, and the glow fades when it ends.",
+        "Arena: a buff or other effect shows on its card the moment it lands, with a ring in its colour; shortened cooldowns show on the card they were for.",
+        "Fixed: Arena: damage and other numbers over a card no longer sit on top of each other; they rise in one column.",
+        "Arena: the small ability icons on a card have a tooltip, and the turns left on a cooldown are larger and outlined.",
+        "Arena: a card that levels up lifts off the board and flashes in three beats.",
+        "Arena: stat tooltips have no dash before the number (\"Attack Base 12\").",
+        "Arena: a card holding a weapon tries an attack movement of its weapon's kind (a first try at the wand that never swings).",
+    },
     [1044] = {
         "Arena: points waiting to be placed are now a gold mark on the corner of the card and of its Stats box, instead of the words \"to place\".",
         "Arena: a weapon's small card shows its kind (Wand, Bow) in the same header as an ability; its name is in the tooltip. An empty weapon slot is a sword with no plus.",
@@ -1197,7 +1207,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041, 1044 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041, 1044, 1045 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

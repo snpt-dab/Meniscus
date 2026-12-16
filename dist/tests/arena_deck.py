@@ -291,6 +291,8 @@ def fresh(before='', three=True, dice=False):
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
     r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
+    # (and every older check lets a fight run by itself: one that begins held, the way since 0.1.1045, is section 59's)
+    r.execute('START_HELD = AR.START_HELD; AR.START_HELD = false')
     if not dice:
         r.execute(LADDER)
     if three:
@@ -962,7 +964,7 @@ check('10ab closed in a fight (0.1.1039; "i just clicked the X on a paused battl
       ev('S.state') == 'fight' and ev('S.paused') is True and ev('S.at == at1') and ev('at1') > 1 and ev('at1 <= #S.result.events') and ev('a.fights == f1 + 1') and ev('#S.party') == 2 and ev('nUp2') <= 5, (ev('S.state'), ev('S.paused'), ev('at1'), ev('S.at'), ev('nUp2')))
 ex('win:Show(); back = { st = S.state, paused = S.paused, label = win.pause.label, on = win.pause.shown }; AR.Tick(nil, 5); still = S.at == at1; AR.Pause(false); AR.Tick(nil, 5); moved = S.at == at1 + 1; AR:Go()')
 check('10ac opened again: that fight where it was, still held (the pill says Resume), and it goes on from there when resumed; skipped, its end is on the table until Continue',
-      ev('back.st') == 'fight' and ev('back.paused') is True and ev('back.label') == 'Resume' and ev('back.on') is True and ev('still') is True and ev('moved') is True and ev('S.state') == 'over' and ev('S.result.won') and ev('C[6].under.text') == 'Beaten' and ev('win.go.label') == 'Continue',
+      ev('back.st') == 'fight' and ev('back.paused') is True and ev('back.label') == 'Play' and ev('back.on') is True and ev('still') is True and ev('moved') is True and ev('S.state') == 'over' and ev('S.result.won') and ev('C[6].under.text') == 'Beaten' and ev('win.go.label') == 'Continue',
       (ev('back.st'), ev('back.paused'), ev('back.label'), ev('still'), ev('moved'), ev('S.state'), ev('win.go.label')))
 ex('win.go.onClick(); CARDTIP = nil; GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); l1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); l4 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; TL[3].scripts.OnEnter(TL[3]); l3 = table.concat(GameTooltip.lines or {}, "\\n")')
 check('10ad tooltips say what a click does and no more (0.1.1024): a card of the party, a boss, a spent tile (which a right-click would not seat)', ev('l1') == 'Click: page\nRight-click: out of the party\nShift-click: flip' and ev('l4') == 'Click: flip' and ev('l3') == 'Click: page', (ev('l1'), ev('l4'), ev('l3')))
@@ -1531,12 +1533,12 @@ check('16ar3 a rule\'s row inside the rules\' card: its number (the grip it is d
       and all(ve('RW[%d].x.parent == PGR.rbox' % i) and ve('RW[%d].x.point[1]' % i) == 'TOPRIGHT' and ve('RW[%d].x.w' % i) == 16 and ve('RW[%d].x.point[4] - RW[%d].x.w >= RW[%d].act.point[4] + 4' % (i, i, i)) and ve('RW[%d].x.point[4]' % i) <= -8 and ve('RW[%d].grip.point[4] + RW[%d].grip.w <= RW[%d].when.point[4]' % (i, i, i)) for i in (1, 2, 3, 4)) and ve('PGR.rbox.w') == ve('AR.Layout.pageW') - 28)
 vx('pg = AR.PageOf(S.cards[1], AR.scale or 1); pl = {}; for i, l in ipairs(pg.stats) do pl[i] = l[2] .. " " .. l[3] .. " | " .. l[5] end; pgs = table.concat(pl, "\\n")')
 check('16ak3 ... nor its two numbers; the five stats, what each comes to and what its abilities do are on its page, not here', 'Attack' not in ve('tipC') and 'Health' not in ve('tipC') and 'Strength' not in ve('tipC') and 'every attack lands harder' not in ve('tipC')
-      and ve('tipC') == 'Click: page\nRight-click: out of the party\nShift-click: flip' and 'Strength 10 | Attack Base - 5' in ve('pgs') and 'Agility 10 | Dodge - 8%' in ve('pgs') and 'Stamina 10 | Health - 30' in ve('pgs') and 'Intellect 5 | No spell yet' in ve('pgs') and 'Spirit 5 | No healing yet' in ve('pgs'), ve('tipC'))
+      and ve('tipC') == 'Click: page\nRight-click: out of the party\nShift-click: flip' and 'Strength 10 | Attack Base 5' in ve('pgs') and 'Agility 10 | Dodge 8%' in ve('pgs') and 'Stamina 10 | Health 30' in ve('pgs') and 'Intellect 5 | No spell yet' in ve('pgs') and 'Spirit 5 | No healing yet' in ve('pgs'), ve('tipC'))
 vx('GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); tipB = table.concat(GameTooltip.lines or {}, "\\n")')
 check('16ak4 the boss\'s tooltip is the one thing a click does', ve('tipB') == 'Click: flip', ve('tipB'))
 vx('sl = AR.StatLines(AR.OfCard({ u = 80, id = 14, p = { int = 3 } }, 1), { u = 80, id = 14, p = { int = 3 } }); sv = AR.StatLines(AR.OfCard({ u = 81, id = 30 }, 1), { u = 81, id = 30 })')
-check('16ak5 a caster\'s Intellect comes to its Bolt, a mender\'s Spirit to its Mend; the points spent on a stat are on its line', ve('sl[4][1]') == 'int' and ve('sl[4][3]') == 13 and ve('sl[4][4]') == 3 and ve('sl[4][5]') == 'Spell Base - 11' and ve('sl[1][4]') == 0
-      and ve('sv[5][5]') == 'Healing Base - 29' and ve('sv[5][3]') == 10 and ve('#sl') == 5 and ve('#AR.StatLines(nil)') == 0, (ve('sl[4][5]'), ve('sv[5][5]')))
+check('16ak5 a caster\'s Intellect comes to its Bolt, a mender\'s Spirit to its Mend; the points spent on a stat are on its line', ve('sl[4][1]') == 'int' and ve('sl[4][3]') == 13 and ve('sl[4][4]') == 3 and ve('sl[4][5]') == 'Spell Base 11' and ve('sl[1][4]') == 0
+      and ve('sv[5][5]') == 'Healing Base 29' and ve('sv[5][3]') == 10 and ve('#sl') == 5 and ve('#AR.StatLines(nil)') == 0, (ve('sl[4][5]'), ve('sv[5][5]')))
 # spending and offering, from a tile (0.1.1033: a card is spent for points that wait, placed on any card's page)
 vx('function tileOf(card) for i, b in ipairs(TL) do if b.card == card and b.shown then return b end end end; function tipOf(b) GameTooltip.lines = nil; b.scripts.OnEnter(b); return table.concat(GameTooltip.lines or {}, " | ") end')
 vx('function addsOf() local n = 0; for _, r in ipairs(win.page.rows) do if r.add.shown then n = n + 1 end end; return n end; function menuKeys() local o = {}; for i, v in ipairs(MENU and MENU.opts or {}) do o[i] = v.key end; return table.concat(o, ",") end; function menuLabs() local o = {}; for i, v in ipairs(MENU and MENU.opts or {}) do o[i] = v.label end; return table.concat(o, " | ") end')
@@ -1594,7 +1596,7 @@ check('16ca a click on a row of the deck pins the card\'s page beside the window
       and ve('PG.w') == ve('AR.Layout.pageW') == 300 and ve('PG.h') == ve('AR.Layout.h') and ve('PG.parent == win') and ve('PG.side') == 'left',
       (ve('PG.name.text'), ve('PG.kind.text'), ve('PG.level.text'), ve('PG.xp.text'), ve('PG.xpFill.w'), ve('hPin')))
 check('16cb the page has the five stats as tiles, each knowing what it comes to (for its tooltip) and showing the points placed on it in gold; what it gives when spent (its own point and the one placed on it); and what its abilities do, in words',
-      ve('rowsOf()') == 'Strength 10 | Attack Base - 7\nAgility 10 | Dodge - 8%\nStamina 8 | Health - 37\nIntellect 11 +1 | Spell Base - 13\nSpirit 5 | No healing yet' and ve('(PG.owed.shown and (PG.owed.n .. " to place") or "")') == '' and ve('adds()') == 0
+      ve('rowsOf()') == 'Strength 10 | Attack Base 7\nAgility 10 | Dodge 8%\nStamina 8 | Health 37\nIntellect 11 +1 | Spell Base 13\nSpirit 5 | No healing yet' and ve('(PG.owed.shown and (PG.owed.n .. " to place") or "")') == '' and ve('adds()') == 0
       and 'Spent: 2 points.' in ve('PG.notes.text') and 'or Bolt' not in ve('PG.notes.text') and '|cff' in ve('PG.notes.text') and ve('PG.abil') is None and ve('PG.aown[1].shown') and ve('PG.aown[1].name.text') == 'Bolt' and ve('PG.aown[1].own') is True and not ve('PG.aown[2].shown'), (ve('rowsOf()'), ve('PG.notes.text'), ve('PG.aown[1].name.text')))
 vx('rows1 = 0; for _, t in ipairs(TL) do if t.shown then rows1 = rows1 + 1 end end; bt = tileOf(kp); MENU = nil; bt.scripts.OnClick(bt, "LeftButton"); mC = MENU; pinC = S.pin; shownC = PG.shown; cardC = PG.card')
 check('16cc while it is pinned the list has the rows it had; the row clicked again puts the page away; no menu', ve('rows1') == ve('rows0') and ve('mC') is None and ve('pinC') is None and ve('shownC') is False and ve('cardC') is None)
@@ -1605,8 +1607,8 @@ check('16cd points owed are placed on the page itself: a plus on every stat\'s r
 vx('tips = {}; for i, r in ipairs(PG.rows) do tips[i] = tipOf(r); tips[i] = GameTooltip.text .. " | " .. tips[i] end; GameTooltip.lines = nil; PG.tierRow.scripts.OnEnter(PG.tierRow); tipT = GameTooltip.text .. " | " .. table.concat(GameTooltip.lines or {}, " | "); upT = GameTooltip.shown; PG.tierRow.scripts.OnLeave(PG.tierRow); downT = GameTooltip.shown; tw = PG.tierWord.text; twc = PG.tierWord.color[1] == AR.TierColor(1)[1]; tl = PG.tierRow.label.text')
 vx('function Yp(f) local y, g = 0, f; while g and g ~= PG do y = y - (g.point and g.point[5] or 0); g = g.parent end; return y end')
 check('16ce2 every stat\'s tooltip: Strength, Stamina, Intellect and Spirit say what they come to; a stat with points placed on it says how many of its number are those',
-      ve('tips[1]').startswith('Strength  ') and 'Affects attack power | Attack Base - ' in ve('tips[1]') and 'Affects health | Health - ' in ve('tips[3]') and 'Affects spell power | Spell Base - ' in ve('tips[4]') and ve('tips[4]').endswith('Points placed - 1') and 'Now:' not in ve('tips[1]') and not ve('tips[3]').endswith('.')
-      and 'Affects healing power | No healing yet | Points placed - 1' in ve('tips[5]') and ve('#AR.StatTip(nil)') == 0 and ve('#AR.StatTip({ "nonsense" })') == 0, [ve('tips[%d]' % i) for i in (1, 3, 4, 5)])
+      ve('tips[1]').startswith('Strength  ') and 'Affects attack power | Attack Base ' in ve('tips[1]') and 'Affects health | Health ' in ve('tips[3]') and 'Affects spell power | Spell Base ' in ve('tips[4]') and ve('tips[4]').endswith('Points placed 1') and 'Now:' not in ve('tips[1]') and not ve('tips[3]').endswith('.')
+      and 'Affects healing power | No healing yet | Points placed 1' in ve('tips[5]') and ve('#AR.StatTip(nil)') == 0 and ve('#AR.StatTip({ "nonsense" })') == 0, [ve('tips[%d]' % i) for i in (1, 3, 4, 5)])
 check('16ce3 under the vigor stands the card\'s tier, the word in the tier\'s colour; pointed at, it says what the tier does for the card: its numbers, its highest level (no word of rules since 0.1.1032: the tier has no say in them), the points it earns, what it gives spent or offered, how rare it is',
       ve('tl') == 'Tier' and ve('tw') == 'Common' and ve('twc') and ve('upT') is True and ve('downT') is False and ve('Yp(PG.tierRow) >= Yp(PG.vig) + 12') and ve('Yp(PG.tierRow) + PG.tierRow.h <= Yp(PG.sbox) - 4') and ve('PG.tierRow.kind') == 'Button'
       and ve('tipT') == "Common | Its creature's own health and attack, nothing added. | It can reach level 10. | A point to place at every level it rises: 9 by level 10. | Spent, it gives 1 point; offered for luck, 2 lucky finds. | About 60 in 100 cards found are Common.", (ve('tipT'), ve('tw'), ve('Yp(PG.tierRow)'), ve('Yp(PG.vig)'), ve('Yp(PG.sbox)')))
@@ -1617,7 +1619,7 @@ check('16ce4 the tiers\' tooltips, every number out of the tiers\' own table: an
       and 'and a second with each: 38 by level 20.' in ve('tt(5)') and 'About 3 in 1000 cards found are Legendary.' in ve('tt(5)') and "Health and attack 25% over a Common card's." in ve('tt(5)') and 'Spent' not in ve('tt(5, "Elwynn")') and 'It can reach level 20' in ve('tt(5, "Elwynn")') and ve('ttc') and ve('#AR.TierTip(nil)') == 0
       and all(ve('AR.Earned({ lv = AR.TIERS[%d].cap, q = %d })' % (q, q)) == n for q, n in ((1, 9), (2, 13), (3, 18), (4, 25), (5, 38))) and ve('AR.ShowTip(PG.tierRow, nil)') is False and ve('AR.ShowTip(PG.tierRow, {})') is False, (ve('tt(2)'), ve('tt(4)'), ve('tt(5)')))
 vx('GameTooltip.lines = nil; GameTooltip.shown = false; PG.rows[2].scripts.OnEnter(PG.rows[2]); tipR = GameTooltip.text .. " | " .. table.concat(GameTooltip.lines or {}, " | "); tipRup = GameTooltip.shown; PG.rows[2].scripts.OnLeave(PG.rows[2]); tipRoff = GameTooltip.shown; PG.tierRow.scripts.OnEnter(PG.tierRow); tipTup = GameTooltip.shown; PG.tierRow.scripts.OnLeave(PG.tierRow); tipToff = GameTooltip.shown; PG.close.scripts.OnClick(PG.close); pinX = S.pin; shownX = PG.shown')
-check('16ce a stat\'s tile pointed at says the stat and its number, what it does and what it comes to now, and the tooltip is SHOWN, and goes as the mouse leaves (the tier\'s line the same); the X puts the page away', ve('tipRup') is True and ve('tipRoff') is False and ve('tipTup') is True and ve('tipToff') is False and ve('tipR').startswith('Agility  10 | ') and ve('tipR') == 'Agility  10 | Affects turn order and dodge | Dodge - 8%' and ve('pinX') is None and ve('shownX') is False, ve('tipR'))
+check('16ce a stat\'s tile pointed at says the stat and its number, what it does and what it comes to now, and the tooltip is SHOWN, and goes as the mouse leaves (the tier\'s line the same); the X puts the page away', ve('tipRup') is True and ve('tipRoff') is False and ve('tipTup') is True and ve('tipToff') is False and ve('tipR').startswith('Agility  10 | ') and ve('tipR') == 'Agility  10 | Affects turn order and dodge | Dodge 8%' and ve('pinX') is None and ve('shownX') is False, ve('tipR'))
 vx('AR.Seat(a, kp.u); AR.Seat(a, ep.u); AR:Refresh(); iK = 0; for i, c in ipairs(S.cards) do if c == kp then iK = i end end; tipK = tipOf(C[iK]); C[iK].scripts.OnClick(C[iK]); pin1 = S.pin; up1 = C[iK].lift; rowsK = RW[1].when.shown and RW[1].when.parent == PG.rbox; C[iK].scripts.OnClick(C[iK]); pin2 = S.pin; up2 = C[iK].lift; shown2 = PG.shown; C[6].scripts.OnClick(C[6]); pin3 = S.pin; C[iK].scripts.OnClick(C[iK])')
 check('16cf a click on a card of the party opens its page, with its rules on it, and the card stands raised; again, and the page is put away and the card stands down; the boss has no page; the card\'s tooltip says what each click does',
       ve('pin1 == kp.u') and ve('up1') == 8 and ve('rowsK') is True and ve('pin2') is None and ve('up2') == 0 and ve('shown2') is False and ve('pin3') is None and ve('S.pin == kp.u') and ve('S.sel') is None and ve('tipK') == 'Click: page | Right-click: out of the party | Shift-click: flip', ve('tipK'))
@@ -4098,7 +4100,7 @@ n0 = count("escape: closed") + count("escape: asked, a fight is on") + count("es
 """)
 check('32e Leave: the window closes, the question with it, and the fight waits where it was, held, as when the window is closed any other way (0.1.1039); opened again, no question stands and the pill says Resume; a window closed by other means while the question was up opens without it; the frame put away by us is no key',
       le('st0') == 'fight' and le('asked') is True and le('left.win') is False and le('left.q') is False and le('left.up') is False and le('left.state') == 'fight' and le('left.paused') is True and le('left.at') is True and le('left.n') == 1 and le('left.result') is True
-      and le('back.win') is True and le('back.q') is False and le('back.up') is True and le('back.state') == 'fight' and le('back.paused') is True and le('back.label') == 'Resume' and le('st1') == 'fight' and le('q1') is True and le('other.q') is False and le('other.win') is True and le('other.up') is True and le('quiet') == 0,
+      and le('back.win') is True and le('back.q') is False and le('back.up') is True and le('back.state') == 'fight' and le('back.paused') is True and le('back.label') == 'Play' and le('st1') == 'fight' and le('q1') is True and le('other.q') is False and le('other.win') is True and le('other.up') is True and le('quiet') == 0,
       (le('st0'), le('asked'), le('left.win'), le('left.state'), le('back.q'), le('st1'), le('other.q'), le('quiet')))
 wn = fresh('local realCF = CreateFrame; function CreateFrame(kind, name, parent) if name == "MeniscusArenaEsc" then error("no frame") end; return realCF(kind, name, parent) end; ns.CreateFrame = CreateFrame\n')
 wn.execute(ESCAPE)
@@ -4566,12 +4568,14 @@ MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
 function near(p, q) return math.abs(p - q) < 0.001 end
 p0, pPop, pMid, pEnd, pLate, pNeg = AR.LvPose(0), AR.LvPose(L.pop), AR.LvPose(L.flash), AR.LvPose(L.hold + L.fade / 2), AR.LvPose(L.hold + L.fade), AR.LvPose(-0.01)
 sPop, sMid = AR.LvPose(L.pop, true), AR.LvPose(0.3, true)
+pB2, pB2a, pOut, pUp = AR.LvPose(L.beat + L.pop), AR.LvPose(L.beat), AR.LvPose((L.beats - 1) * L.beat + L.flash), AR.LvPose(L.up)
 r1a, r1s = AR.LvRing(0, 1); r1b, r1t = AR.LvRing(L.ring * 0.5, 1); r1c = AR.LvRing(L.ring, 1); r2a = AR.LvRing(L.ring2 - 0.01, 2); r2b = AR.LvRing(L.ring2, 2)
 """)
-check('38a the show\'s moments: white rising to the blow and gone by the flash\'s end, the two copies parting and closing, the words large then at rest, all fading at the end; nothing before it and after. Only an ability grown: no white, no copies',
-      ve_('p0.white') == 0 and ve_('near(pPop.white, 1)') and ve_('pMid.white') == 0 and ve_('p0.apart') == ve_('L.apart') and ve_('pMid.apart') == 0 and ve_('near(p0.scale, L.big)') and ve_('pPop.scale') == 1 and ve_('p0.seen') == 1 and ve_('near(pEnd.seen, 0.5)')
+check('38a the show\'s moments: white rising to the blow, the two copies parting and closing, and both again at each BEAT, weaker (three beats, 0.1.1045: "chroma-flash like our celebrations do"), gone a flash after the last; the card up off the table within a moment and down as it fades; the words large then at rest, all fading at the end; nothing before it and after. Only an ability grown: no white, no copies, not raised',
+      ve_('p0.white') == 0 and ve_('near(pPop.white, 1)') and ve_('p0.apart') == ve_('L.apart') and ve_('L.apart') == 24 and ve_('L.beats') == 3 and ve_('L.ebb') == 0.7 and ve_('near(pB2.white, L.ebb)') and ve_('near(pB2a.apart, L.ebb * L.apart)') and ve_('pB2a.apart') > ve_('pMid.apart') and ve_('pMid.white') > 0
+      and ve_('pOut.white') == 0 and ve_('pOut.apart') == 0 and ve_('p0.up') == 0 and ve_('near(pUp.up, 1)') and ve_('near(pMid.up, 1)') and ve_('near(pEnd.up, 0.5)') and ve_('sPop.up') == 0 and ve_('L.rise') == 14 and ve_('L.hop') is None and ve_('near(p0.scale, L.big)') and ve_('pPop.scale') == 1 and ve_('p0.seen') == 1 and ve_('near(pEnd.seen, 0.5)')
       and ve_('pLate') is None and ve_('pNeg') is None and ve_('AR.LvPose(nil)') is None and ve_('sPop.white') == 0 and ve_('sPop.apart') == 0 and ve_('sMid.wash') > 0 and ve_('sMid.wash') < ve_('AR.LvPose(0.3).wash'),
-      (ve_('pPop.white'), ve_('pMid.apart'), ve_('pEnd.seen')))
+      (ve_('pPop.white'), ve_('pB2.white'), ve_('pB2a.apart'), ve_('pMid.apart'), ve_('pOut.white'), ve_('pUp.up'), ve_('pEnd.up'), ve_('pEnd.seen')))
 check('38b two rings widen and weaken, the second a moment after the first', ve_('near(r1a, 0.7)') and ve_('r1s') == 1 and ve_('r1b > r1a') and ve_('r1t < r1s') and ve_('r1c') is None and ve_('r2a') is None and ve_('near(r2b, 0.7)'))
 vx_(r"""
 RUNG(1)
@@ -4582,24 +4586,25 @@ heard(); win.go.onClick(); over = S.state
 won, rose = S.result.won, { S.rose[1] or 0, S.rose[2] or 0, S.rose[3] or 0 }
 fx = { C[1].lvfx, C[2].lvfx, C[3].lvfx }
 t1, t3 = fx[1] and fx[1].t, fx[3] and fx[3].t
-before = { on = fx[1].on, white = fx[1].white.shown, words = fx[1].words.shown, lights = fx[1].lights.shown, title = fx[1].title.text, dy = C[1].dy, heardNow = heard() }
+before = { on = fx[1].on, white = fx[1].white.shown, words = fx[1].words.shown, lights = fx[1].lights.shown, title = fx[1].title.text, dy = C[1].dy, rise = C[1].rise or 0, lift = C[1].lift, heardNow = heard(), y = C[1].point[5], up = C[1].lvUp, nrings = #fx[1].rings }
 -- (the beat before the first show)
 AR.Tick(nil, AR.SND_LEVEL_AFTER - 0.05); still = fx[1].white.shown
 AR.Tick(nil, 0.06)
-at1 = { white = fx[1].white.shown, words = fx[1].words.shown, lights = fx[1].lights.shown, dy = C[1].dy, scale = fx[1].words.scale, g1 = fx[1].ghosts[1].shown, g1x = fx[1].ghosts[1].point[4], g2x = fx[1].ghosts[2].point[4], ring = fx[1].rings[1].vcolor[4], three = fx[3].white.shown }
+at1 = { white = fx[1].white.shown, words = fx[1].words.shown, lights = fx[1].lights.shown, dy = C[1].dy, up = C[1].lvUp, y = C[1].point[5], y2 = C[2].point[5], scale = fx[1].words.scale, g1 = fx[1].ghosts[1].shown, g1x = fx[1].ghosts[1].point[4], g2x = fx[1].ghosts[2].point[4], ring = fx[1].rings[1].vcolor[4], three = fx[3].white.shown }
 AR.Tick(nil, L.gap); at3 = fx[3].white.shown
-AR.Tick(nil, 0.6); mid = { white = fx[1].white.alpha, g1 = fx[1].ghosts[1].shown, scale = fx[1].words.scale, words = fx[1].words.alpha }
+C[1].dx, C[1].dy = 0, 0; AR.Tick(nil, 0.6); mid = { up = C[1].lvUp, y = C[1].point[5], dy = C[1].dy, rise = C[1].rise or 0, lift = C[1].lift, white = fx[1].white.alpha, g1 = fx[1].ghosts[1].shown, scale = fx[1].words.scale, words = fx[1].words.alpha }
 for i = 1, 40 do AR.Tick(nil, 0.05) end
-done1 = { on = fx[1].on, white = fx[1].white.shown, words = fx[1].words.shown, lights = fx[1].lights.shown, g = fx[1].ghosts[1].shown or fx[1].ghosts[2].shown, on3 = fx[3].on }
+done1 = { up = C[1].lvUp, y = C[1].point[5], on = fx[1].on, white = fx[1].white.shown, words = fx[1].words.shown, lights = fx[1].lights.shown, g = fx[1].ghosts[1].shown or fx[1].ghosts[2].shown, on3 = fx[3].on }
 """)
 check('38c a won fight in which two cards rose: each has its show, the first after the beat the level\'s sound waits, the next a moment later; the card that did not rise has none',
       ve_('won') and ve_('rose[1]') == 1 and ve_('rose[2]') == 0 and ve_('rose[3]') == 1 and ve_('before.on') is True and ve_('fx[2]') is None and ve_('near(t1, -AR.SND_LEVEL_AFTER)') and ve_('near(t3, -AR.SND_LEVEL_AFTER - L.gap)')
       and not ve_('before.white') and not ve_('before.words') and not ve_('still') and ve_('before.title') == 'LEVEL 2' and ve_('S.cards[1].lv') == 2 and ve_('at1.white') and ve_('at1.words') and ve_('at1.lights') and not ve_('at1.three') and ve_('at3'),
       (ve_('rose[1]'), ve_('rose[3]'), ve_('t1'), ve_('t3'), ve_('before.title'), ve_('still'), ve_('at1.white'), ve_('at3')))
-check('38d as it begins the card hops, its two coloured copies stand apart to the left and the right, the words are large and a ring is lit; a moment on the copies are gone and the words at rest; then all of it is put away',
-      ve_('at1.dy') == ve_('L.hop') and ve_('at1.g1') and ve_('at1.g1x') < 0 < ve_('at1.g2x') and ve_('at1.scale') > 1 and ve_('at1.ring') > 0 and not ve_('mid.g1') and ve_('mid.scale') == 1 and ve_('mid.words') == 1
+check('38d as it begins the card starts up off the table (no hop any more), its two coloured copies stand apart to the left and the right, the words are large and a ring is lit, one ring for each beat; a moment on it stands its full rise over where it stood, the words at rest; then all of it is put away and the card is back where it was',
+      ve_('before.up') is None and ve_('before.nrings') == ve_('L.beats') and ve_('at1.dy') < ve_('before.dy') and ve_('at1.up') > 0 and ve_('at1.up') < ve_('L.rise') and ve_('at1.g1') and ve_('at1.g1x') < 0 < ve_('at1.g2x') and ve_('at1.scale') > 1 and ve_('at1.ring') > 0
+      and ve_('near(mid.up, L.rise)') and ve_('near(mid.y - before.y, L.rise + mid.dy)') and ve_('C[2].lvUp') is None and ve_('mid.scale') == 1 and ve_('mid.words') == 1 and ve_('done1.up') is None and ve_('near(done1.y, before.y)')
       and ve_('done1.on') is False and not ve_('done1.white') and not ve_('done1.words') and not ve_('done1.lights') and not ve_('done1.g') and ve_('done1.on3') is False,
-      (ve_('at1.dy'), ve_('at1.g1x'), ve_('at1.g2x'), ve_('at1.scale'), ve_('mid.scale'), ve_('done1.on')))
+      (ve_('at1.dy'), ve_('at1.up'), ve_('at1.g1x'), ve_('at1.g2x'), ve_('at1.scale'), ve_('mid.up'), ve_('mid.y'), ve_('before.y'), ve_('mid.dy'), ve_('before.dy'), ve_('mid.rise'), ve_('before.rise'), ve_('mid.scale'), ve_('done1.up'), ve_('done1.y'), ve_('done1.on')))
 vx_(r"""
 -- an ability that grew by use, with and without the card's own level
 it = { d = "gash", lv = 1, xp = 0 }; it2 = { d = "salve", lv = 2 }
@@ -4691,7 +4696,7 @@ check('39a Strength, Agility and Stamina are always of use; Intellect only with 
       se_('u0[1]') and se_('u0[2]') and se_('u0[3]') and se_('u0[4]') is False and se_('u0[5]') is False and se_('w0[1]') == 'No spell yet' and se_('w0[2]') == 'No healing yet' and se_('odd[1]') is False and se_('odd[2]') is False and se_('odd[3]') is False and se_('odd[4]') is True,
       (se_('u0[4]'), se_('u0[5]'), se_('w0[1]'), se_('w0[2]')))
 check('39b a spell slotted on it (no Bolt of its own): Intellect is of use and says what a spell comes to; a healing slotted (no Mend of its own): Spirit too. The words name no Bolt and no Mend',
-      se_('slotted1') and se_('u1[1]') is True and se_('u1[2]') is False and se_('w1[1]').startswith('Spell Base - ') and se_('w1[2]') == 'No healing yet' and se_('slotted2') and se_('u2[2]') is True and se_('w2[2]').startswith('Healing Base - ')
+      se_('slotted1') and se_('u1[1]') is True and se_('u1[2]') is False and se_('w1[1]').startswith('Spell Base ') and se_('w1[2]') == 'No healing yet' and se_('slotted2') and se_('u2[2]') is True and se_('w2[2]').startswith('Healing Base ')
       and se_('tI') == 'Affects spell power | ' + se_('w2[1]') and se_('tS') == 'Affects healing power | ' + se_('w2[2]') and not f1_has_old(SRC),
       (se_('slotted1'), se_('u1[1]'), se_('w1[1]'), se_('slotted2'), se_('w2[2]'), se_('tI'), se_('tS')))
 sx_(r"""
@@ -4700,7 +4705,7 @@ function comesTo(c, key) for _, l in ipairs(AR.StatLines(AR.OfCard(c, k), c)) do
 sp = { intMine = comesTo(card, "int"), spiMine = comesTo(card, "spi"), intOther = comesTo(other, "int"), spiOther = comesTo(other, "spi"), seated = AR.Find(a, card.u) == card, menu = #AR.SpendChoices(a, giver, k) }
 """)
 check('39c a point placed: Intellect and Spirit are of use to the card with a spell and a healing slotted, and its stat\'s tile says what they come to; "no spell yet", "no healing yet" is said only on the card that has none (until 0.1.1033: in the lines of the menu a card was spent by)',
-      se_('sp.seated') and se_('sp.menu') >= 1 and se_('sp.intMine').startswith('Spell Base - ') and se_('sp.spiMine').startswith('Healing Base - ') and se_('sp.intOther') == 'No spell yet' and se_('sp.spiOther') == 'No healing yet',
+      se_('sp.seated') and se_('sp.menu') >= 1 and se_('sp.intMine').startswith('Spell Base ') and se_('sp.spiMine').startswith('Healing Base ') and se_('sp.intOther') == 'No spell yet' and se_('sp.spiOther') == 'No healing yet',
       (se_('sp.intMine'), se_('sp.spiMine'), se_('sp.intOther'), se_('sp.spiOther')))
 
 # 40. WHO IS DOING WHAT (0.1.1016). The player: "we need to consider how we're illustrating attack behavior; i'm finding it
@@ -5537,7 +5542,7 @@ check('44q a fault in the fight as it goes on costs the hand and not the fight: 
       ve2_('broke.ok') is True and 'engine broke' in (ve2_('broke.fail') or '') and ve2_('broke.done') is True and ve2_('broke.fights') == ve2_('fl') + 1 and ve2_('broke.meet') is None and ve2_('broke.out') in ('win', 'loss', 'time') and ve2_('broke.at') and ve2_('brokeEnd') == 'over'
       and ve2_('okT') is True and 'no hand' in (ve2_('noHand.fail') or '') and ve2_('noHand.tray') is None and ve2_('noHand.turn') and ve2_('noHand.label').startswith('INVENTORY | [Abilities  ') and ve2_('okS') is True and ve2_('afterS') == 'over',
       (ve2_('broke.ok'), ve2_('broke.fail'), ve2_('broke.done'), ve2_('broke.fights'), ve2_('brokeEnd'), ve2_('noHand.fail'), ve2_('afterS')))
-check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu over the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. Skip lets the rules finish a fight; Pause holds it, and Step shows one turn." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu over the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. A fight by the rules begins held: Step shows one turn and Play lets it run (Pause holds it again); Skip lets the rules finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 # 45. "ATTACK", NOT "BLOW" (0.1.1022). The player: 'we have to change "blows" to "attacks" or something similar, everywhere'.
 import re as _re
@@ -6274,7 +6279,7 @@ while S.state == "fight" and n < 3000 do
 lastTurn = 0; do local seen = {}; for _, e in ipairs(ev) do if not seen[e.tn] then seen[e.tn] = true; lastTurn = lastTurn + 1 end end end; win.go.onClick()
 """)
 check('48k Pause holds the fight (nothing more is shown however long; the lit number of the round settles all the same) and says Resume; Step shows the whole of the next turn at once and holds; Resume lets it go on; Step in a fight that runs holds it; stepped to its end the fight ends as it would by itself; neither does a thing outside a fight, and a new fight is never held',
-      re8('p1.paused') is True and re8('p1.label') == 'Resume' and re8('p1.snd') is True and re8('held') is True and re8('litGone') is True and re8('settled') < 0.6 and re8('okStepN') is True and re8('multi') >= 1 and re8('turnsStepped') == re8('lastTurn') and re8('s1.n') == re8('nSame') and re8('s1.n') >= 1 and re8('s1.still') is True and re8('s1.nextOther') is True and re8('s1.clock') == 0 and re8('s1.now') is True and re8('held2') is True
+      re8('p1.paused') is True and re8('p1.label') == 'Play' and re8('p1.snd') is True and re8('held') is True and re8('litGone') is True and re8('settled') < 0.6 and re8('okStepN') is True and re8('multi') >= 1 and re8('turnsStepped') == re8('lastTurn') and re8('s1.n') == re8('nSame') and re8('s1.n') >= 1 and re8('s1.still') is True and re8('s1.nextOther') is True and re8('s1.clock') == 0 and re8('s1.now') is True and re8('held2') is True
       and re8('s2.at') > re8('s1.at') and re8('s2.still') is True and re8('p2.paused') is None and re8('p2.label') == 'Pause' and re8('went') is True and re8('s3') is True and re8('ended.state') == 'over' and re8('ended.paused') is None and re8('ended.pause') is False
       and re8('none.pause') is False and re8('none.step') == 0 and re8('none.finishes') == 0 and re8('none.paused') is None and re8('afterSkip.state') == 'over' and re8('afterSkip.paused') is None and re8('fresh2.state') == 'fight' and re8('fresh2.paused') is None and re8('fresh2.label') == 'Pause',
       (re8('p1.paused'), re8('held'), re8('litGone'), re8('settled'), re8('okStepN'), re8('BADSTEP'), re8('multi'), re8('s1.n'), re8('nSame'), re8('s1.nextOther'), re8('held2'), re8('s2.at'), re8('p2.paused'), re8('went'), re8('ended.state'), re8('ended.n'), re8('none.step'), re8('fresh2.paused')))
@@ -6561,7 +6566,7 @@ n1 = { text = f1.fs.text, size = f1.fs.fsize, flags = f1.fs.fflags, parent = f1.
 -- (each is a pill: a plate under the words, hung on their two ends, ringed in their colour)
 pl = f1.plate; n1p = { ends = pl.point[1] .. ":" .. tostring(pl.point[2] == f1.fs) .. ":" .. pl.point[3] .. ":" .. pl.point[4], np = pl.npoints, h = pl.h, of = pl.parent == f1, under = pl.flevel < f1.fs.parent.flevel, over = pl.flevel > f1.flevel and f1.flevel > D.floatBox.flevel,
   ring = table.concat(f1.ring.c, ","), ringOn = f1.ring.of == pl, ringRad = f1.ring.rad, back = table.concat(f1.back.c, ","), backOn = f1.back.of == pl, backRad = f1.back.rad, fsAt = f1.fs.point[1] == "CENTER" and f1.fs.point[2] == f1, shadow = f1.fs.shadow ~= nil, alpha = f1.alpha }
-AR.Step({ k = "miss", a = 1, t = foe, by = 1, r = 1, tn = 2 }); f2 = D.floats[2]; n2 = { text = f2.fs.text, size = f2.fs.fsize, flags = f2.fs.fflags, col = f2.fs.color[1] .. "," .. f2.fs.color[2] .. "," .. f2.fs.color[3], x = f2.x, ring = table.concat(f2.ring.c, ","), ring1 = table.concat(f1.ring.c, ",") }
+AR.Step({ k = "miss", a = 1, t = foe, by = 1, r = 1, tn = 2 }); f2 = D.floats[2]; col2 = { y1 = AR.FloatY(f1), y2 = AR.FloatY(f2), lift1 = f1.lift, lift2 = f2.lift }; n2 = { text = f2.fs.text, size = f2.fs.fsize, flags = f2.fs.fflags, col = f2.fs.color[1] .. "," .. f2.fs.color[2] .. "," .. f2.fs.color[3], x = f2.x, ring = table.concat(f2.ring.c, ","), ring1 = table.concat(f1.ring.c, ",") }
 AR.Step({ k = "fx", a = 1, t = foe, fx = "bleed", by = 1, r = 1, tn = 2 }); n3 = { text = D.floats[3].fs.text, size = D.floats[3].fs.fsize, ring = D.floats[3].ring.c[1] == D.floats[3].fs.color[1] and D.floats[3].ring.c[3] == D.floats[3].fs.color[3] and D.floats[3].fs.color[3] ~= 1 }
 AR.Step({ k = "use", a = 1, d = "howl", by = 1, r = 1, tn = 3 }); u = C[1].floats[1]; n4 = { text = u.fs.text, size = u.fs.fsize, box = C[1].floatBox.scale }
 AR.Step({ k = "tick", t = 1, by = 1, r = 1, tn = 3, dmg = 4, hp = 3 }); AR.Step({ k = "regen", t = 1, by = 1, r = 1, tn = 3, heal = 2, hp = 5 }); AR.Step({ k = "pay", a = 1, d = "howl", by = 1, r = 1, tn = 3, dmg = 1, hp = 4 })
@@ -6582,11 +6587,11 @@ check('49m the guide says it: the list of rules is added to, taken from and reor
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
       fe('hp0.text') == fe('hp0.want') and fe('AR.FLOAT.hp') == 12 and fe('hpK[1]') == 0.7 and fe('hp0.size') == 17 and fe('hpK[2]') > 1 and fe('hp0.sizeBoss') == 12 and fe('hpK[3]') < 0.7 and fe('hp0.sizePack') == round(12 / fe('hpK[3]')) and fe('hp0.flags') == 'OUTLINE' and fe('hp0.pt') == 'CENTER' and fe('hp0.lvl') is True and fe('foeFull') == fe('foeWant') and fe('hp1') == '41' and fe('hp2') == '8' and fe('hp3') == '0' and fe('hp4') == '0',
       (fe('hp0.text'), fe('hp0.want'), fe('hp0.size'), fe('hp0.sizeBoss'), fe('hp0.sizePack'), [fe('hpK[%d]' % i) for i in (1, 2, 3)], fe('hp0.flags'), fe('hp0.pt'), fe('foeFull'), fe('hp1'), fe('hp2'), fe('hp3'), fe('hp4')))
-check('49k what floats off a card is a PILL, as the addon\'s own combat numbers in the game are ("the FCT needs to be pills like in game... the fonts are large and still not super easy to read"): a dark round-ended plate under the words, hung on their two ends so it is as wide as they are, ringed in their colour; the words plain on it, a number 14 and a word 11 (26 and 20 before), on a frame that undoes the card\'s scale so that it is one size on every card; a miss is "Miss" in white, a status its word, an ability its emblem and name; five can float at once, to the left and the right in turn',
+check('49k what floats off a card is a PILL, as the addon\'s own combat numbers in the game are ("the FCT needs to be pills like in game... the fonts are large and still not super easy to read"): a dark round-ended plate under the words, hung on their two ends so it is as wide as they are, ringed in their colour; the words plain on it, a number 14 and a word 11 (26 and 20 before), on a frame that undoes the card\'s scale so that it is one size on every card; a miss is "Miss" in white, a status its word, an ability its emblem and name; five can float at once, in one column, each new one under those already up (to the left and the right in turn until 0.1.1045, where they stood on each other)',
       fe('n1.text') == '-12' and fe('n1.size') == 14 and fe('n1.flags') == '' and fe('n1p.shadow') is False and fe('n1.parent') is True and fe('n1.boxOn') is True and fe('n1.boxLvl') is True and fe('n1.nf') == 5 and fe('n1.shown') is True and fe('FL.num') == 14 and fe('FL.word') == 11
       and fe('n1p.ends') == 'RIGHT:true:RIGHT:9' and fe('n1p.np') == 2 and fe('n1p.h') == 20 and fe('n1p.of') is True and fe('n1p.under') is True and fe('n1p.over') is True and fe('n1p.ring') == '1,1,1,0.7' and fe('n1p.ringOn') is True and fe('n1p.ringRad') == 11
       and fe('n1p.back') == '0.05,0.05,0.06,0.9' and fe('n1p.backOn') is True and fe('n1p.backRad') == 10 and fe('n1p.fsAt') is True and fe('n1p.alpha') == 1 and fe('n2.ring') == '0.95,0.95,1,0.7' and fe('n2.ring1') == '1,1,1,0.7' and fe('n3.ring') is True
-      and fe('n2.text') == 'Miss' and fe('n2.size') == 11 and fe('n2.flags') == '' and fe('n2.col') == '0.95,0.95,1' and fe('n1.x') == -fe('n2.x') and abs(fe('n1.x')) == fe('FL.side') and fe('n3.text') == 'Bleed' and fe('n3.size') == 11 and fe('n4.text').endswith('|t Howl') and fe('n4.size') == 11
+      and fe('n2.text') == 'Miss' and fe('n2.size') == 11 and fe('n2.flags') == '' and fe('n2.col') == '0.95,0.95,1' and fe('n1.x') == 0 and fe('n2.x') == 0 and fe('FL.side') is None and fe('col2.lift2') == 0 and fe('col2.y2') == fe('FL.base') and abs(fe('col2.y1') - fe('col2.y2') - fe('FL.gap')) < 1e-9 and fe('FL.gap') == 22 and fe('FL.gap') > fe('FL.high') and fe('n3.text') == 'Bleed' and fe('n3.size') == 11 and fe('n4.text').endswith('|t Howl') and fe('n4.size') == 11
       and fe('mendF') == '+3:14' and fe('n5[1]') == '-4:14' and fe('n5[2]') == '+2:14' and fe('n5[3]') == '-1:14' and abs(fe('n1.box') * fe('D.k') - 1) < 1e-9 and abs(fe('kParty') * fe('C[1].k') - 1) < 1e-9 and fe('D.k') != fe('C[1].k'),
       (fe('n1.text'), fe('n1.size'), fe('n1.flags'), fe('n1.parent'), fe('n1.nf'), fe('n1p.ends'), fe('n1p.np'), fe('n1p.h'), fe('n1p.under'), fe('n1p.over'), fe('n1p.ring'), fe('n1p.ringRad'), fe('n1p.back'), fe('n1p.backRad'), fe('n1p.fsAt'), fe('n1p.shadow'), fe('n2.ring'), fe('n3.ring'), fe('n2.text'), fe('n2.size'), fe('n2.col'), fe('n1.x'), fe('n2.x'), fe('n3.text'), fe('n4.text'), fe('mendF'), [fe('n5[%d]' % i) for i in (1, 2, 3)], fe('n1.box'), fe('D.k'), fe('kParty'), fe('C[1].k')))
 check('49l it is there 1.6 s (it was 0.8), whole until the last 0.4, rising all the while on its own frame; then gone',
@@ -6974,7 +6979,7 @@ check('55d at its last level it grows no more; a card spent takes what it came w
 GUIDE55 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('55e the guide says it: either kind grows with use; what a card came with is lost with it, and nothing says it can be given up for one; a fight closed waits',
       "An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in GUIDE55 and "and its xp goes to another card of its creature if you have one. An ability it came with is lost with it. A card you have two of can be offered for luck instead." in GUIDE55
-      and "given up for one ability" not in GUIDE55 and "twin" not in GUIDE55.split('"A card game on your besti')[1].split('\n')[0] and "Pause holds it, and Step shows one turn. A fight you close waits, held, until you come back." in GUIDE55)
+      and "given up for one ability" not in GUIDE55 and "twin" not in GUIDE55.split('"A card game on your besti')[1].split('\n')[0] and "Play lets it run (Pause holds it again); Skip lets the rules finish it. A fight you close waits, held, until you come back." in GUIDE55)
 
 # 56. ONE FORMAT FOR A FIGHT'S WORDS; WHAT A PICTURE WAS ASKED TO DO (0.1.1039). The player: "i'm seeing these: * Stun * STUNNED * -stunned  we need to pick a format and stick with it."; "[a card of mine] is equipped now with a Shadow Wand, but isn't "using it". [it] just stands there and never actually slings the wand as if [it is] attacking. is this expected?"
 import re as re56
@@ -7144,7 +7149,7 @@ check('57g the guide says it: each in the order with its number, what it will do
 check('57f by hand nothing ahead is known: a row says what it does when it has done it, and those that wait are their names; nothing breaks on no strip, no fight or no pip',
       le7('handRows') == 'Strike  >  X||' and le7('bad0[1]') == 0 and le7('bad0[2]') == 0 and le7('bad0[3]') == 0 and le7('bad0[4]') is None and le7('bad0[5]') is None and le7('bad0[6]') is False, (le7('handRows'), [le7('bad0[%d]' % i) for i in range(1, 7)]))
 # 58. THE PAGE'S WORDS, AND POINTS TO PLACE AS A PIP (0.1.1044). The player, with pictures of the page: "ABILITIES is inaccurate now that we also have Weapons there", "this "one to place" text, let's change that
-# instead to the icon we use for the notification for talent point available and pip it on the corner of the panels where they read presently", "Spirit 10 / Affects healing power / Healing Base - 31",
+# instead to the icon we use for the notification for talent point available and pip it on the corner of the panels where they read presently", "Spirit 10 / Affects healing power / Healing Base - 31" (the dash went in 0.1.1045: "my dash is reading like a minus/negative"),
 # "Heals 200% Base (or something similar)", "we need to shift the icons up a pixel or 2", "all the "0 / 30 uses" labels i would like to instead say "to level"". (The weapon's small card: 47i, 47k, 47M.)
 lo = fresh()
 le8, lx8 = lo.eval, lo.execute
@@ -7212,11 +7217,152 @@ check('58f an ability\'s tooltip: a heal as its share of the Base, and "0 / 30 t
       (le8('tt'), le8('tips.tail'), le8('page.box'), le8('invHead()')))
 _says8 = le8('says').split('|')
 _code8 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
-check('58g a stat says what it AFFECTS, no full stop, then the number it comes to under that number\'s name ("Healing Base - 31"): Attack Base, Dodge in a hundred, Health, Spell Base and Healing Base, or that there is no spell or healing yet; a stat\'s tooltip is its name and number, those two lines, and "Points placed - N" where some are',
-      le8('does') == 'Affects attack power|Affects turn order and dodge|Affects health|Affects spell power|Affects healing power' and len(_says8) == 5 and _re8.match(r'^Attack Base - \d+$', _says8[0]) and _re8.match(r'^Dodge - \d+%$', _says8[1]) and _re8.match(r'^Health - \d+$', _says8[2])
-      and _re8.match(r'^Spell Base - \d+$', _says8[3]) and _says8[4] == 'No healing yet' and _re8.match(r'^No spell yet\|Healing Base - \d+$', le8('saysV')) and _re8.match(r'^Spirit  \d+ \| Affects healing power \| (No healing yet|Healing Base - \d+)( \| Points placed - \d+)?$', le8('statTip'))
+check('58g a stat says what it AFFECTS, no full stop, then the number it comes to under that number\'s name ("Healing Base 31"): Attack Base, Dodge in a hundred, Health, Spell Base and Healing Base, or that there is no spell or healing yet; a stat\'s tooltip is its name and number, those two lines, and "Points placed N" where some are',
+      le8('does') == 'Affects attack power|Affects turn order and dodge|Affects health|Affects spell power|Affects healing power' and len(_says8) == 5 and _re8.match(r'^Attack Base \d+$', _says8[0]) and _re8.match(r'^Dodge \d+%$', _says8[1]) and _re8.match(r'^Health \d+$', _says8[2])
+      and _re8.match(r'^Spell Base \d+$', _says8[3]) and _says8[4] == 'No healing yet' and _re8.match(r'^No spell yet\|Healing Base \d+$', le8('saysV')) and _re8.match(r'^Spirit  \d+ \| Affects healing power \| (No healing yet|Healing Base \d+)( \| Points placed \d+)?$', le8('statTip'))
       and not any(w in _code8 for w in ('"Now: "', 'of it from points placed', '"a healing of "', '"an attack of "', '"a spell of "', 'attacks miss it "', 'of its healing"')),
       (le8('does'), le8('says'), le8('saysV'), le8('statTip')))
+
+# 59. HOW A FIGHT FEELS (0.1.1045). The player: "the little ability icon has no tooltip and the cooldown number is often illegible"; "for some abilities like the wolf's equipped Flurry (triple hit) the FCT stacks and looks bad";
+# "there's no indication that a buff is placed on anyone from what i can tell (regen, rally, quicken, etc)"; "i want the battle to start as step-through and if we want it to progress automatically, click a button to do so";
+# "when battle commences, i think we should have a red glow or something happen localized to the panel behind the cards, which resolves itself and fades upon battle end"; and of the wand's holder that never swings. (A level risen: 38a, 38d.)
+bx(r"""
+ce = nil; for _, e in ipairs(r49.events) do if e.k == "cool" and not ce then ce = e end end
+cool = { n = count(r49, "cool"), mine = count(r49, "cool", 1), his = count(r49, "cool", 2), ev = ce and (ce.a .. ">" .. ce.t .. ":" .. ce.n .. ":" .. tostring(ce.cds and ce.cds.maul)), tn = ce and ce.tn ~= nil,
+  words = ce and AR.Words(ce, { { name = "Pal" }, { name = "Friend One" } }), res = ce and AR.TurnResult(ce) }
+r49b = run({ P("rally"), P(nil, nil, "A", 1000, 100, 60) }, E()); coolNone = count(r49b, "cool")
+fxN = nil; for _, e in ipairs(r44b.events) do if e.k == "fx" and not fxN then fxN = e.n end end
+""")
+check('59a an ability that cuts cooldowns says so on each it was for that had something cooling: an event "cool" with by how much and what is left of each; nothing for one with nothing cooling (the one who did it, a card with no ability used); in words, and in the strip a spiral and "-1"; and a status\'s event carries its turns',
+      be('cool.n') >= 1 and be('cool.mine') == 0 and be('cool.his') == be('cool.n') and be('cool.ev').startswith('1>2:1:') and be('cool.ev') != '1>2:1:nil' and be('cool.tn') is True and be('cool.words') == 'Friend One is ready 1 turn sooner.' and 'micro_hearth' in be('cool.res') and be('cool.res').endswith(' -1')
+      and be('coolNone') == 0 and be('fxN') >= 1, (be('cool.n'), be('cool.mine'), be('cool.his'), be('cool.ev'), be('cool.words'), be('cool.res'), be('coolNone'), be('fxN')))
+ff = fresh()
+le9, lx9 = ff.eval, ff.execute
+lx9(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; FL = AR.FLOAT; HT = AR.HEAT; CH = AR.CHIP
+function near(x, y, e) return math.abs(x - y) < (e or 1e-6) end
+function cardFor(i) local j = i - #S.party; if j >= 1 then return C[AR.PARTY + 1 + ((S.boss and S.boss.list) and j or 0)] end return C[i] end
+function tipOf(b) GameTooltip.text, GameTooltip.lines, GameTooltip.shown = nil, nil, false; b.scripts.OnEnter(b); local t = (GameTooltip.text or "") .. " | " .. table.concat(GameTooltip.lines or {}, " | "); b.scripts.OnLeave(b); return t end
+it9 = AR.AbilNew(a, "maul"); AR.AbilGive(a, it9, nil, nil, a.deck[2]); a.party = { a.deck[1].u, a.deck[2].u, a.deck[3].u }; a.back = {}; MEET_IDS = { 10, 12, 13 }
+-- THE GLOW, before any fight
+AR:Refresh(); AR.Tick(nil, 0.1)
+h1, h2 = win.heat[1], win.heat[2]
+heat0 = { n = #win.heat, on = h1.shown or h2.shown, s = S.heat or 0, a = h1.light.vcolor[4], at1 = h1.point[2] == win.partySide, at2 = h2.point[2] == win.bossSide, np = h1.npoints, x = h1.points[1][4], y = h1.points[1][5], x2 = h1.points[2][4], y2 = h1.points[2][5],
+  lvl = h1.flevel - win:GetFrameLevel(), file = h1.light.file, blend = h1.light.blend, parent = h1.parent == win, cardLvl = C[1].flevel - win:GetFrameLevel() }
+-- A FIGHT BY THE RULES BEGINS HELD
+held0 = { was = AR.START_HELD, default = START_HELD }; AR.START_HELD = START_HELD
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+start = { state = S.state, paused = S.paused, label = win.pause.label, pauseUp = win.pause.shown, stepUp = win.stepOne.shown, at = S.at }
+for i = 1, 40 do AR.Tick(nil, 0.2) end; waited = { at = S.at, state = S.state, paused = S.paused }
+-- (the glow came up while it waited, and breathes)
+heatUp = { s = S.heat, on = h1.shown and h2.shown, a = h1.light.vcolor[4], r = h1.light.vcolor[1], g = h1.light.vcolor[2], b = h1.light.vcolor[3] }
+lo, hi = 9, 0; for i = 1, 60 do AR.Tick(nil, 0.05); local v = h1.light.vcolor[4]; if v < lo then lo = v end; if v > hi then hi = v end end
+AR.Tick(nil, 0.001); S.heat = 0; AR.Tick(nil, HT.rise / 2); heatHalf = S.heat; AR.Tick(nil, HT.rise); heatFull = S.heat
+-- (Step: one turn; Play: it runs; Pause: held again)
+n1 = win.stepOne.onClick and (win.stepOne.onClick() or true); stepped = { at = S.at, paused = S.paused, label = win.pause.label }
+win.pause.onClick(); playing = { paused = S.paused, label = win.pause.label }; atP = S.at; for i = 1, 30 do AR.Tick(nil, 0.2) end; ran = S.at > atP
+win.pause.onClick(); again = { paused = S.paused, label = win.pause.label }
+-- A STATUS IS ON THE CARD AS IT LANDS
+D = cardFor(#S.party + 1); foe = #S.party + 1; for _, c in ipairs(C) do AR.Chips(c, nil) end; S.sts = nil
+function chipsOf(c) local t = {}; for _, b in ipairs(c.chips or {}) do if b.shown then t[#t + 1] = b.k .. "=" .. tostring(b.num.text) end end; return table.concat(t, ",") end
+AR.Step({ k = "fx", a = 1, t = 1, fx = "regen", n = 3, by = 1, r = 1, tn = 90 }); b1 = C[1].chips and C[1].chips[1]
+land = { chips = chipsOf(C[1]), pop = b1 and b1.popT, edge = b1 and b1.edge.vcolor[2], edgeA = b1 and b1.edge.vcolor[4], mark = CH.mark.regen[2][2], sts = S.sts and S.sts[1] and S.sts[1].regen }
+AR.Tick(nil, 0.1); popMid = b1.scale; AR.Tick(nil, CH.pop); popEnd = { scale = b1.scale, t = b1.popT }
+-- (a second on the same card: both; the first does not swell again; one with no turns told puts nothing)
+own = { regen = 3 }; S.sts = { [1] = own }; AR.Step({ k = "fx", a = 1, t = 1, fx = "might", n = 2, by = 1, r = 1, tn = 90 })
+two = { chips = chipsOf(C[1]), kept = own.might == nil, pop1 = C[1].chips[1].popT, k1 = C[1].chips[1].k, pop2 = C[1].chips[2].popT, k2 = C[1].chips[2].k }
+AR.Step({ k = "fx", a = 1, t = 2, fx = "ward", by = 1, r = 1, tn = 90 }); noN = chipsOf(C[2])
+-- (the turn's end sets them right; a skipped fight draws nothing)
+AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 50, by = 1, r = 1, tn = 90, sts = { [1] = { regen = 2 } } }); atEnd = chipsOf(C[1])
+addBad = { AR.StsAdd(nil, "regen", 2), AR.StsAdd(1, nil, 2), AR.StsAdd(1, "regen", 0), AR.StsAdd(1, "regen") }
+-- COOLDOWNS CUT: the discs of the one it was for count down at once, and a spiral with "-1" rises
+for _, c in ipairs(C) do for _, f in ipairs(c.floats) do f:Hide() end end
+M = C[2].marks; M1 = nil; for _, m in ipairs(M) do if m.key and not M1 then M1 = m end end; key = M1.key
+AR.Step({ k = "hit", a = 2, t = foe, dmg = 1, hp = 49, by = 2, r = 1, tn = 91, cd = { [key] = 3 } }); cd3 = { num = M1.num.text, dim = M1.icon.alpha, left = M1.left }
+for _, f in ipairs(C[2].floats) do f:Hide() end
+AR.Step({ k = "cool", a = 1, t = 2, n = 1, cds = { [key] = 2 }, by = 1, r = 1, tn = 92 }); fl = nil; for _, f in ipairs(C[2].floats) do if f.shown then fl = f end end
+cut = { num = M1.num.text, left = M1.left, float = fl and fl.fs.text, line = win.line.text }
+-- THE DISCS: a number that can be read, and a tooltip
+disc = { size = M1.num.fsize, flags = M1.num.fflags, hit = M1.hit ~= nil, mouse = M1.hit.mouse, up = M1.hit.shown, on = M1.hit.point == nil or true, clicks = M1.hit.clicks, word = AR.ABIL[key].word }
+tipCool = tipOf(M1.hit); tipGone = GameTooltip.shown
+AR.Step({ k = "hit", a = 2, t = foe, dmg = 1, hp = 48, by = 2, r = 1, tn = 93, cd = { [key] = 0 } }); cd0 = { num = M1.num.text, dim = M1.icon.alpha }; tipReady = tipOf(M1.hit)
+empty = nil; for _, m in ipairs(M) do if not m.key and not empty then empty = { hit = m.hit.shown, tip = AR.MarkTip(m.hit, C[2], m) } end end
+-- WHAT RISES: one column
+for _, c in ipairs(C) do for _, f in ipairs(c.floats) do f:Hide() end end
+function ys(c, shown) local t = {}; for _, f in ipairs(c.floats) do if f.shown then t[#t + 1] = AR.FloatY(f, shown) end end; table.sort(t); return t end
+function gaps(t) local g = 999; for i = 2, #t do g = math.min(g, t[i] - t[i - 1]) end; return g end
+function xs(c) local n = 0; for _, f in ipairs(c.floats) do if f.shown and f.x ~= 0 then n = n + 1 end end; return n end
+D.floats[5].t, D.floats[5].lift, D.floats[5].pushed = 0, 0, 0
+for i = 1, 3 do AR.Step({ k = "hit", a = 1, t = foe, dmg = 6 + i, hp = 40 - i, by = 1, r = 1, tn = 94 }) end
+three = { n = #ys(D), gap = gaps(ys(D)), off = xs(D), low = ys(D)[1], top = ys(D)[3], drawn = gaps(ys(D, true)) }
+AR.Tick(nil, 0.05); drawnSoon = gaps(ys(D, true)); for i = 1, 6 do AR.Tick(nil, 0.05) end; drawnLater = gaps(ys(D, true)); stillGap = gaps(ys(D))
+pts = {}; for _, f in ipairs(D.floats) do if f.shown then pts[#pts + 1] = f.point[5] end end; table.sort(pts); drawnPts = gaps(pts)
+-- (one ability that says three things of one card: its name, what it leaves, that it guards)
+for _, f in ipairs(C[1].floats) do f:Hide() end
+AR.Step({ k = "use", a = 1, d = "oath", by = 1, r = 1, tn = 95 }); AR.Step({ k = "fx", a = 1, t = 1, fx = "regen", n = 3, by = 1, r = 1, tn = 95 }); AR.Step({ k = "guard", a = 1, by = 1, r = 1, tn = 95 })
+oath = { n = #ys(C[1]), gap = gaps(ys(C[1])), off = xs(C[1]) }
+-- (a sixth: the oldest gives way)
+for i = 1, 3 do AR.Tick(nil, 0.01); AR.Step({ k = "hit", a = 1, t = foe, dmg = 20 + i, hp = 30 - i, by = 1, r = 1, tn = 96 }) end
+function textsOf(c) local t = {}; for _, f in ipairs(c.floats) do t[#t + 1] = f.fs.text end; table.sort(t); return table.concat(t, " ") end
+six = { n = #ys(D), gap = gaps(ys(D)), texts = textsOf(D) }
+AR.Tick(nil, 0.01); AR.Step({ k = "hit", a = 1, t = foe, dmg = 24, hp = 26, by = 1, r = 1, tn = 96 }); seven = { n = #ys(D), gap = gaps(ys(D)), texts = textsOf(D) }
+-- (and the fight asks a picture that holds a weapon its weapon's movement)
+mdl = C[1].model; oldArm, oldF = C[1].armModel, C[1].f.arm; asked9 = {}
+C[1].armModel = mdl; C[1].f.arm = { k = "wand" }; mdl.HasAnimation = function(self, id) return id == 54 end; mdl.SetAnimation = function(self, id) asked9[#asked9 + 1] = id end
+AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 25, by = 1, r = 1, tn = 97 }); C[1].f.arm = nil; AR.Step({ k = "spell", a = 1, t = foe, dmg = 1, hp = 24, by = 1, r = 1, tn = 98 })
+C[1].armModel = oldArm; C[1].f.arm = oldF; mdl.HasAnimation = nil; mdl.SetAnimation = nil; stepAsked = table.concat(asked9, " ")
+-- (one that has gone, left where it stood among those up, pushes nothing)
+for _, f in ipairs(D.floats) do f:Hide() end
+for i = 1, 3 do AR.Step({ k = "hit", a = 1, t = foe, dmg = 30 + i, hp = 20, by = 1, r = 1, tn = 99 }) end
+D.floats[5].t, D.floats[5].lift, D.floats[5].pushed = 0, 30, 30
+AR.Step({ k = "hit", a = 1, t = foe, dmg = 34, hp = 20, by = 1, r = 1, tn = 99 }); four = { n = #ys(D), top = ys(D)[4], gap = gaps(ys(D)) }
+-- THE FIGHT OVER: the glow goes
+AR:Go(); over = { state = S.state, s0 = S.heat }; AR.Tick(nil, HT.fall / 2); fadeHalf = { s = S.heat, on = h1.shown }; AR.Tick(nil, HT.fall); gone = { s = S.heat, on = h1.shown or h2.shown, a = h1.light.vcolor[4] }
+-- BY HAND a fight begins running, as before
+win.go.onClick(); AR.TURNS = HAND_WAY; for _, c in ipairs(a.deck) do c.st = nil end; a.party = { a.deck[1].u, a.deck[2].u, a.deck[3].u }; a.back = {}; AR:Refresh(); handTries = 0; while S.state ~= "fight" and handTries < 5 do win.go.onClick(); handTries = handTries + 1 end; hand = { state = S.state, paused = S.paused, by = AR.ByHand(), tries = handTries }
+-- THE MOVEMENT OF A PICTURE THAT HOLDS A WEAPON
+function pic(has) return { HasAnimation = function(self, id) return has[id] == true end } end
+function af(kind, has, plainPic) local m = pic(has); return AR.AnimFor({ model = m, armModel = (not plainPic) and m or pic({}), f = { arm = kind and { k = kind } or nil } }) end
+anim = { wand = af("wand", { [53] = true, [54] = true, [16] = true }), wand2 = af("wand", { [54] = true }), wandNone = af("wand", { [16] = true }), bow = af("bow", { [46] = true }), sword = af("sword", { [17] = true }), gun = af("gun", { [49] = true }), staff = af("staff", { [18] = true }),
+  plainPic = af("wand", { [53] = true }, true), bare = af(nil, { [53] = true }), fist = af("fist", { [17] = true }), nilC = AR.AnimFor(nil), noHas = AR.AnimFor({ model = {}, armModel = nil, f = { arm = { k = "wand" } } }), base = AR.ANIM_ATTACK }
+MinimalUIDB.arenaanimrun = nil; m9 = { arm = 5, TryOn = function() end }; AR.AnimCount(m9, "asked", "armed 9 wand"); AR.AnimCount(m9, "done"); AR.AnimCount(m9, "done"); AR.AnimCount({}, "done")
+AR.ArmHoldSoon(m9, 5); h0 = m9.holds; for i = 1, 20 do AR.Arrived(m9) end; capped = m9.holds; AR.ArmHoldSoon(m9, 5); reset = m9.holds
+mN = pic({ [53] = true }); cN = { model = mN, armModel = mN, f = { id = 7, arm = { k = "wand" } } }
+run9 = MinimalUIDB.arenaanimrun["armed 9 wand"]; counts = run9 and (run9.asked .. " " .. run9.done .. " " .. tostring(run9.arrived) .. " " .. tostring(run9.held)); keys9 = 0; for _ in pairs(MinimalUIDB.arenaanimrun) do keys9 = keys9 + 1 end
+AR.AnimNote(cN, 53, true); AR.AnimNote(cN, 53, true); noted = (MinimalUIDB.arenaanimrun["armed 7 wand"] or {}).asked
+""")
+check('59b a fight by the rules BEGINS HELD ("start as step-through ... click a button" for it to go by itself): nothing moves while it waits, the pill says Play, Step shows a turn and leaves it held, Play lets it run and says Pause, and Pause holds it again; a fight by hand begins running as before; every older check turns this off',
+      le9('held0.was') is False and le9('held0.default') is True and le9('start.state') == 'fight' and le9('start.paused') is True and le9('start.label') == 'Play' and le9('start.pauseUp') is True and le9('start.stepUp') is True and le9('waited.at') == le9('start.at') and le9('waited.state') == 'fight'
+      and le9('stepped.at') > le9('start.at') and le9('stepped.paused') is True and le9('stepped.label') == 'Play' and le9('playing.paused') is None and le9('playing.label') == 'Pause' and le9('ran') is True and le9('again.paused') is True and le9('again.label') == 'Play'
+      and le9('hand.state') == 'fight' and le9('hand.by') is True and le9('hand.paused') is None,
+      (le9('start.paused'), le9('start.label'), le9('waited.at'), le9('stepped.at'), le9('stepped.label'), le9('playing.label'), le9('ran'), le9('again.label'), le9('hand.state'), le9('hand.paused')))
+check('59c the table glows red while a fight is on: a soft light on each side\'s panel, inside its edge, over its lanes and under its cards; none before a fight; up within its rise as the fight begins (a held one too), breathing, never over its top; and gone within its fall once the fight is over',
+      le9('heat0.n') == 2 and not le9('heat0.on') and le9('heat0.s') == 0 and le9('heat0.a') == 0 and le9('heat0.at1') is True and le9('heat0.at2') is True and le9('heat0.np') == 2 and le9('heat0.x') == le9('HT.inset') and le9('heat0.y') == -le9('HT.inset') and le9('heat0.x2') == -le9('HT.inset') and le9('heat0.y2') == le9('HT.inset')
+      and le9('heat0.lvl') == 3 and le9('heat0.cardLvl') > 3 and le9('heat0.file').endswith('spot.tga') and os.path.exists(os.path.join(MEDIA, 'spot.tga')) and le9('heat0.blend') == 'ADD' and le9('heat0.parent') is True
+      and le9('heatUp.s') == 1 and le9('heatUp.on') is True and le9('heatUp.r') > 0.8 and le9('heatUp.g') < 0.3 and le9('heatUp.b') < 0.3 and le9('hi') <= le9('HT.top') + 1e-9 and le9('lo') >= le9('HT.top') * (1 - le9('HT.breath')) - 1e-9 and le9('hi') - le9('lo') > 0.05
+      and abs(le9('heatHalf') - 0.5) < 0.01 and le9('heatFull') == 1 and le9('over.state') == 'over' and le9('over.s0') == 1 and abs(le9('fadeHalf.s') - 0.5) < 0.01 and le9('fadeHalf.on') is True and le9('gone.s') == 0 and not le9('gone.on') and le9('gone.a') == 0,
+      (le9('heat0.n'), le9('heat0.on'), le9('heat0.lvl'), le9('heat0.cardLvl'), le9('heat0.file'), le9('heat0.blend'), le9('heatUp.s'), le9('heatUp.a'), le9('lo'), le9('hi'), le9('heatHalf'), le9('over.state'), le9('fadeHalf.s'), le9('gone.s'), le9('gone.on')))
+check('59d what is put on a card is on it AS IT LANDS: the status\'s mark with its turns at its own event (the fight says what is on each only as a turn ends), ringed in its colour, swelling as it comes and back to its size; a second beside it without the first swelling again; the table told by the fight is not written into; the turn\'s end sets them right; no turns told, no mark',
+      le9('land.chips') == 'regen=3' and le9('land.pop') == 0 and le9('land.edge') == le9('land.mark') and le9('land.edgeA') == le9('CH.ring') and le9('land.sts') == 3 and le9('popMid') > 1.2 and le9('popEnd.scale') == 1 and le9('popEnd.t') is None
+      and le9('two.chips') == 'might=2,regen=3' and le9('two.kept') is True and le9('two.k1') == 'might' and le9('two.k2') == 'regen' and le9('two.pop1') == 0 and le9('two.pop2') is None and le9('noN') == '' and le9('atEnd') == 'regen=2' and not any(le9('addBad[%d]' % i) for i in (1, 2, 3, 4)),
+      (le9('land.chips'), le9('land.pop'), le9('land.edge'), le9('popMid'), le9('popEnd.scale'), le9('two.chips'), le9('two.kept'), le9('two.k1'), le9('two.pop1'), le9('two.pop2'), le9('noN'), le9('atEnd')))
+check('59e cooldowns cut are seen on the one they were for: its discs say the turns left at once, a spiral and "-1" rises off it, and the line says it',
+      le9('cd3.num') == '3' and le9('cut.num') == '2' and le9('cut.left') == 2 and 'micro_hearth' in le9('cut.float') and le9('cut.float').endswith(' -1') and le9('cut.line').endswith(' is ready 1 turn sooner.'),
+      (le9('cd3.num'), le9('cut.num'), le9('cut.left'), le9('cut.float'), le9('cut.line')))
+check('59f a disc on a card\'s picture: while its ability cools the emblem is faint and the turns left stand over it, 12 and outlined (9 and plain before: "often illegible"); ready, the emblem is whole and there is no number; pointed at, it shows the ability\'s tooltip, with "Ready in N turns" under it while it cools, and it takes no click; an empty one shows nothing',
+      le9('disc.size') == 12 and le9('AR.MARK_NUM') == 12 and le9('disc.flags') == 'OUTLINE' and le9('cd3.dim') == le9('AR.MARK_DIM') and le9('AR.MARK_DIM') <= 0.3 and le9('cd0.num') == '' and le9('cd0.dim') == 1 and le9('disc.hit') is True and le9('disc.mouse') is True and le9('disc.up') is True
+      and le9('tipCool').startswith(le9('disc.word') + ' | ') and le9('tipCool').endswith(' Ready in 2 turns') and le9('tipGone') is False and le9('tipReady').startswith(le9('disc.word') + ' | ') and 'Ready in' not in le9('tipReady') and le9('empty.hit') is False and le9('empty.tip') is False,
+      (le9('disc.size'), le9('disc.flags'), le9('cd3.dim'), le9('cd0.num'), le9('cd0.dim'), le9('disc.mouse'), le9('tipCool')[-60:], le9('tipReady')[:40], le9('empty.hit'), le9('empty.tip')))
+check('59g what rises off a card rises in ONE column and never one over another: three hits in one turn stand a gap apart, none to a side, the newest lowest, and are drawn there within a moment; an ability that says three things of one card the same; a sixth takes the oldest one\'s place',
+      le9('three.n') == 3 and abs(le9('three.gap') - le9('FL.gap')) < 1e-9 and le9('three.off') == 0 and le9('three.low') == le9('FL.base') and abs(le9('three.top') - (le9('FL.base') + 2 * le9('FL.gap'))) < 1e-9 and le9('drawnLater') >= le9('FL.gap') - 1e-9 and le9('drawnPts') >= le9('FL.gap') - 1e-9 and le9('stillGap') >= le9('FL.gap') - 1e-9 and le9('FL.catch') >= 100
+      and le9('oath.n') == 3 and le9('oath.gap') >= le9('FL.gap') - 1e-9 and le9('oath.off') == 0 and le9('six.n') == 5 and le9('six.gap') >= le9('FL.gap') - 1e-9 and le9('six.texts') == '-21 -22 -23 -8 -9' and le9('seven.n') == 5 and le9('seven.texts') == '-21 -22 -23 -24 -9' and le9('seven.gap') >= le9('FL.gap') - 1e-9 and le9('four.n') == 4 and abs(le9('four.top') - (le9('FL.base') + 3 * le9('FL.gap'))) < 1e-9 and abs(le9('four.gap') - le9('FL.gap')) < 1e-9,
+      (le9('three.n'), le9('three.gap'), le9('three.off'), le9('three.low'), le9('three.drawn'), le9('drawnSoon'), le9('drawnLater'), le9('drawnPts'), le9('oath.n'), le9('oath.gap'), le9('three.top'), le9('six.n'), le9('six.gap'), le9('six.texts'), le9('seven.texts'), le9('four.n'), le9('four.top')))
+check('59h a picture that holds a weapon is asked a movement of its weapon\'s kind, the first of them it says it has, and the bare-handed one where it has none; a picture that holds none, the bare-handed one whatever its card holds; what is asked, done, arrived and handed over is counted for each kind of picture; and a weapon is handed over at most so often a filling',
+      le9('anim.wand') == 53 and le9('anim.wand2') == 54 and le9('anim.wandNone') == 16 and le9('anim.bow') == 46 and le9('anim.sword') == 17 and le9('anim.gun') == 49 and le9('anim.staff') == 18 and le9('anim.plainPic') == 16 and le9('anim.bare') == 16 and le9('anim.fist') == 16 and le9('anim.nilC') == 16 and le9('anim.noHas') == 16 and le9('anim.base') == 16
+      and le9('h0') == 1 and le9('capped') == le9('AR.ARMS.holds') and le9('AR.ARMS.holds') == 8 and le9('reset') == 1 and le9('counts') == '1 2 20 %d' % (le9('AR.ARMS.holds') + 1) and le9('keys9') == 1 and le9('noted') == 2 and le9('stepAsked') == '54 16',
+      tuple(le9('anim.' + k) for k in ('wand', 'wand2', 'wandNone', 'bow', 'sword', 'gun', 'staff', 'plainPic', 'bare', 'fist', 'noHas')) + (le9('h0'), le9('capped'), le9('reset'), le9('counts'), le9('keys9'), le9('noted'), le9('stepAsked')))
+check('59i the guide says it: a fight by the rules begins held, Step, Play, Pause, Skip',
+      "A fight by the rules begins held: Step shows one turn and Play lets it run (Pause holds it again); Skip lets the rules finish it. A fight you close waits, held, until you come back." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
