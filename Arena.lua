@@ -1731,6 +1731,10 @@ function AR.OfCard(card, k)
         end
     end
     f.rules = AR.RulesOf(card, f)
+    -- (its weapon, where it has hands for one: 0.1.1027)
+    if type(card.arm) == "table" and AR.ARM and AR.ARM[card.arm.k or ""] and AR.ArmFits(f) then f.arm = card.arm end
+    -- (and one without hands fights with what it was born with: its tier)
+    if AR.ArmFits and not AR.ArmFits(f) then f.wild = q end
     return f
 end
 
@@ -1813,8 +1817,13 @@ function AR.Battle(party, boss, rng, tell, choose)
     local function out(i) return st[i].dead or st[i].gone end
     -- (rows: who stands behind, who has reach, how quick each is)
     local back, reach, quick = {}, {}, {}
-    for i = 1, N do back[i], reach[i] = all[i].row == "back", AR.Reach(all[i]) end
-    for i = 1, N do quick[i] = AR.StatOf(all[i], "agi") or AR.ORDINARY end
+    -- (weapons, 0.1.1027: what each fighter's is worth, AR.ArmIn; a fighter
+    -- with none throws no dice for one, so a fight without weapons is the
+    -- fight it was)
+    local arm = {}
+    for i = 1, N do arm[i] = AR.ArmIn and AR.ArmIn(all[i]) or false end
+    for i = 1, N do back[i], reach[i] = all[i].row == "back", AR.Reach(all[i]) or (arm[i] and arm[i].reach) or false end
+    for i = 1, N do quick[i] = (AR.StatOf(all[i], "agi") or AR.ORDINARY) + (arm[i] and arm[i].quick or 0) end
     -- (`foe`: of the enemy's side, else of the party's)
     local function frontUp(foe)
         for i = foe and n + 1 or 1, foe and N or n do
@@ -2025,6 +2034,13 @@ function AR.Battle(party, boss, rng, tell, choose)
         for i = n + 1, N do
             if not out(i) and inFront(i) then front[#front + 1] = i end
         end
+        -- (a Strike with what shoots or is thrown: any enemy standing)
+        if arm[a] and arm[a].shot then
+            front = {}
+            for i = n + 1, N do
+                if not out(i) then front[#front + 1] = i end
+            end
+        end
         list[1] = { d = "strike", ok = #front > 0, foes = front }
         for _, d in ipairs(AR.Abilities(A)) do
             local ab = AR.ABIL[d]
@@ -2064,11 +2080,11 @@ function AR.Battle(party, boss, rng, tell, choose)
     local doing
     local function blow(a, t, spell, soft, sure)
         local A, me, him = all[a], st[a], st[t]
-        if not spell and not sure and rng() < AR.MissAt(all[t], me.hexed > 0) + val(t, "blur") then
+        if not spell and not sure and rng() < AR.MissAt(all[t], me.hexed > 0) + val(t, "blur") + (arm[t] and arm[t].dodge or 0) then
             say({ k = "miss", a = a, t = t, d = doing })
             return false
         end
-        local m = (1 + val(a, "might")) * (1 + val(t, "mark")) * (1 - val(t, "ward"))
+        local m = (1 + val(a, "might")) * (1 + val(t, "mark")) * (1 - val(t, "ward")) * (arm[a] and (spell and arm[a].spell or arm[a].atk) or 1)
         local dmg = max(1, floor((spell and A.spell or A.atk) * (0.55 + 0.45 * rng()) * pace * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m))
         local sh, soak = him.fx.shield, nil
         if sh then
@@ -2097,7 +2113,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     local function worth(a, t, k, v, ab, pw)
         local fx = AR.FX[k]
         if fx.dot then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a) * pw)) end
-        if k == "regen" or k == "shield" then return max(1, floor((all[a].heal or floor(st[t].max * AR.MEND)) * v * pw + 0.5)) end
+        if k == "regen" or k == "shield" then return max(1, floor((all[a].heal or floor(st[t].max * AR.MEND)) * v * pw * (arm[a] and arm[a].spell or 1) + 0.5)) end
         if fx.cap then return min(fx.cap, v * pw) end
         return fx.scales and v * pw or v
     end
@@ -2177,7 +2193,7 @@ function AR.Battle(party, boss, rng, tell, choose)
             for _, t in ipairs(list) do
                 local s = st[t]
                 if ab.heal and s.hp < s.max then
-                    local heal = min(s.max - s.hp, max(1, floor((A.heal or floor(s.max * AR.MEND)) * ab.heal * pw + 0.5)))
+                    local heal = min(s.max - s.hp, max(1, floor((A.heal or floor(s.max * AR.MEND)) * ab.heal * pw * (arm[a] and arm[a].spell or 1) + 0.5)))
                     s.hp = s.hp + heal
                     say({ k = "mend", a = a, t = t, heal = heal, hp = s.hp })
                 end
@@ -2341,7 +2357,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                         local def = { d = act, t = tgt, al = ally, r = round }
                         for _, o in ipairs(menu) do
                             if o.d == act then
-                                if o.foes and not def.t then def.t = ((act == "bolt" or (rab and rab.art and rab.spell)) and aim(true)) or near end
+                                if o.foes and not def.t then def.t = ((act == "bolt" or (rab and rab.art and rab.spell) or (act == "strike" and arm[a] and arm[a].shot)) and aim(true)) or near end
                                 if o.allies and not def.al then def.al = (rab and rab.art and whom(a, rab, nil)) or o.allies[1] end
                             end
                         end
@@ -2386,7 +2402,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                                 if not out(i) and (not t or share(i) < share(t)) then t = i end
                             end
                         end
-                        local heal = min(st[t].max - st[t].hp, max(1, floor((A.heal or floor(st[t].max * AR.MEND)) * power(a, "mend") + 0.5)))
+                        local heal = min(st[t].max - st[t].hp, max(1, floor((A.heal or floor(st[t].max * AR.MEND)) * power(a, "mend") * (arm[a] and arm[a].spell or 1) + 0.5)))
                         st[t].hp = st[t].hp + heal
                         say({ k = "mend", a = a, t = t, heal = heal, hp = st[t].hp })
                     elseif act == "guard" then
@@ -2394,10 +2410,19 @@ function AR.Battle(party, boss, rng, tell, choose)
                         me.cut = min(0.9, AR.GUARD * power(a, "guard"))
                         say({ k = "guard", a = a })
                     else
-                        local t = tgt or (act == "bolt" and aim(true) or near)
+                        local W = arm[a] or nil
+                        local t = tgt or ((act == "bolt" or (act == "strike" and W and W.shot)) and aim(true) or near)
                         local him = st[t]
                         local pw = power(a, act)
                         if blow(a, t, act == "bolt", far(a) * pw) then
+                            -- (a Strike with an axe or a mace)
+                            if act == "strike" and W and W.bleed and rng() < W.bleed then
+                                local B = AR.ARMS.fx.bleed
+                                put(a, t, "bleed", B[3], max(1, floor(A.atk * pace * B[4] * edge(a, t) * far(a))))
+                            elseif act == "strike" and W and W.stun and him.wary == 0 and him.stunned == 0 and rng() < W.stun then
+                                him.stunned, him.wary = him.blows, AR.WARY
+                                say({ k = "stun", a = a, t = t })
+                            end
                             if act == "stun" then
                                 him.stunned, him.wary = him.blows, AR.WARY
                                 say({ k = "stun", a = a, t = t })
@@ -2501,10 +2526,10 @@ function AR.Bank()
     if type(db) ~= "table" then return nil end
     if type(db.arena) ~= "table" then db.arena = {} end
     local a = db.arena
-    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned", "lands", "abils", "heroes", "heroSeen", "rep" }) do
+    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned", "lands", "abils", "heroes", "heroSeen", "rep", "arms", "armSeen" }) do
         if type(a[key]) ~= "table" then a[key] = {} end
     end
-    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats", "auid" }) do
+    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats", "auid", "wuid" }) do
         if not plain(a[key]) then a[key] = 0 end
     end
     -- (the player: "i'm also reverting the idea of permanent death of
@@ -2907,6 +2932,10 @@ local function takeOut(a, card)
             if type(item) == "table" then a.abils[#a.abils + 1] = item end
         end
         card.ab = nil
+    end
+    if type(card.arm) == "table" then
+        a.arms[#a.arms + 1] = card.arm
+        card.arm = nil
     end
     for i = #a.deck, 1, -1 do
         if a.deck[i] == card then table.remove(a.deck, i) end
@@ -5068,6 +5097,8 @@ end
 -- (a picture's creature has arrived: framed once more)
 function AR.Arrived(m)
     AR.Framing(m)
+    -- (what it holds, now that it is there to hold it)
+    if m.arm then pcall(AR.ArmHold, m) end
 end
 local function askModel(m, id, try)
     local B = ns.Bestiary
@@ -5082,6 +5113,8 @@ local function askModel(m, id, try)
     -- (after the asking, as the unit frames do: a frame cleared and asked
     -- anew is not trusted to have kept its framing)
     AR.Framing(m)
+    -- (asked anew, what it held is gone with what was shown: held again)
+    if m.arm then pcall(AR.ArmHold, m) end
     if (try or 1) < 3 and C_Timer and C_Timer.After then
         C_Timer.After((try or 1) == 1 and 0.4 or 1.2, function()
             if m.wants ~= id or not m:IsVisible() then return end
@@ -5143,7 +5176,7 @@ local function makeCard(i, host)
     if okM and m then
         m:SetAllPoints(clip)
         m:SetScript("OnAnimFinished", function(self) if not self.down then pcall(self.SetAnimation, self, 0) end end)
-        m.where = "card"
+        m.where, m.home = "card", clip
         AR.Framing(m)
         -- (and once more when what was asked for has arrived: whether a
         -- creature that comes late keeps the framing given before it is
@@ -5443,7 +5476,8 @@ local function fillCard(c, f)
     -- (the foot: a card's tier, in its colour. A boss has nothing there: its
     -- place on the ladder is on the line under its card, and a second number
     -- beside it, its number in the book, read as a mistake.)
-    c.num:SetText(q and (hex(rim) .. AR.TIERS[q].word .. "|r") or "")
+    local wk = (not enemy and f.arm) and AR.ARM[f.arm.k or ""] or nil
+    c.num:SetText((q and (hex(rim) .. AR.TIERS[q].word .. "|r") or "") .. (wk and ("  " .. AR.Ico(wk.icon, AR.TierColor(AR.ArmPower(f.arm.p)), 11)) or ""))
     c.stats:SetText(f.atk .. " / " .. f.hp)
     setHealth(c, f.hp)
     setPips(c.pips, not enemy and f.card and AR.Pips(f.card) or nil)
@@ -5452,8 +5486,12 @@ local function fillCard(c, f)
     -- takes turns to come back, so a mark on its card would never move)
     if enemy then setMarks(c, nil) else setMarks(c, AR.Marks(f)) end
     for _, fs in ipairs(c.floats) do fs:Hide() end
-    if c.who ~= who then
-        c.who = who
+    -- (what it holds, in its hand on the picture: AR.ArmPicture)
+    local wid = (not enemy and not f.pc and f.arm and plain(f.arm.id)) and f.arm.id or false
+    local okW, swapped = pcall(AR.ArmPicture, c, wid)
+    if not okW and MinimalUIDB then MinimalUIDB.arenaarmfail = tostring(swapped) end
+    if c.who ~= who or c.armed ~= wid or (okW and swapped) then
+        c.who, c.armed = who, wid
         c.emblem:Hide()
         if c.model then
             c.model.wants, c.model.down = f.id, false
@@ -5463,6 +5501,7 @@ local function fillCard(c, f)
                 c.model:Show()
                 pcall(c.model.ClearModel, c.model)
                 askModel(c.model, f.id, 1)
+                pcall(AR.ArmHoldSoon, c.model, wid)
             end
         end
         if f.pc and ns.ClassEmblem then
@@ -6027,6 +6066,7 @@ end
 -- (its tooltip: its name and level; its school, who it is for, its stat
 -- and how often; then a line for each thing it does)
 function AR.AbilTip(b)
+    if b and (b.arm or b.armSlot) then return AR.ArmTip(b) end
     local item = b and b.item
     local ab = item and AR.ABIL[item.d]
     if not ab then return false end
@@ -6371,7 +6411,7 @@ function AR:Refresh()
         okHand, errHand = pcall(AR.TurnTray, turn)
         if not okHand and MinimalUIDB then MinimalUIDB.arenaturnfail = tostring(errHand) end
     end
-    if not (turn and okHand) then
+    if not (turn and okHand) and not AR.ArmTray(a) then
         local abils = AR.AbilList(a, S.afilter)
         local _, all = AR.AbilCounts(a)
         S.atop = AR.TrayTop(#abils, S.atop, TRAY_COLS, TRAY_ROWS)
@@ -6379,7 +6419,7 @@ function AR:Refresh()
             local item = abils[S.atop * TRAY_COLS + n]
             b:SetShown(item ~= nil)
             fillAbilCard(b, item)
-            b.opt = nil
+            b.opt, b.arm, b.armSlot = nil, nil, nil
             b:SetAlpha(1)
             if b.wait then b.wait:Hide() end
         end
@@ -6697,6 +6737,7 @@ function AR.PageOf(card, k)
     if AR.SUIT[f.suit or ""] then parts[#parts + 1] = AR.SUIT[f.suit].word end
     o.kind = table.concat(parts, " · ")
     local function note(words, col) o.notes[#o.notes + 1] = { words, col } end
+    if plain(f.wild) then note("Natural " .. AR.ArmPower(f.wild) .. ": " .. AR.ArmWords(f.wild)[1] .. ".", T.textDim) end
     if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD) end
     if str(card.h) then note(AR.HeroWords(card), GOLD) end
     note(AR.Reach(f) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its attacks land three tenths softer.", T.textDim)
@@ -6832,8 +6873,9 @@ function AR.PageFill()
         b:SetPoint("TOPLEFT", p.abox, "TOPLEFT", 8 + (at % p.acols) * (AC_W + AC_GAP), -(22 + floor(at / p.acols) * (AC_H + AC_GAP)))
         at = at + 1
     end
+    local wsl = AR.ArmFits(o.f) and 1 or 0
     for i, b in ipairs(p.aown) do
-        local d = i <= #p.aown - slotsA and o.own[i] or nil
+        local d = i <= #p.aown - slotsA - wsl and o.own[i] or nil
         b:SetShown(d ~= nil)
         fillAbilCard(b, d and { d = d } or nil, true)
         if d then place(b) end
@@ -6841,8 +6883,10 @@ function AR.PageFill()
     for i, b in ipairs(p.aslots) do
         b:SetShown(i <= slotsA)
         fillAbilCard(b, i <= slotsA and held[i] or nil)
+        b.arm, b.armSlot = nil, nil
         if i <= slotsA then place(b) end
     end
+    AR.ArmSlotFill(p, card, o.f, place)
     local notes = {}
     for i, n in ipairs(o.notes) do notes[i] = hex(n[2]) .. n[1] .. "|r" end
     p.notes:SetText(table.concat(notes, "\n"))
@@ -6930,6 +6974,7 @@ function AR.AbilDropAt()
     if mouseOn(win.deckSide) or mouseOn(win.traySide) then return "tray" end
 end
 function AR:AbilDragEnd()
+    if S.wdrag then return AR:ArmDragEnd() end
     local d = S.adrag
     if not d then return end
     S.adrag = nil
@@ -6978,11 +7023,15 @@ function AR.FilterOpts(a)
         FILTER[i + 1] = FILTER[i + 1] or { key = sk }
         FILTER[i + 1].label = hex(AR.SCHOOL[sk].color) .. AR.SCHOOL[sk].word .. "|r  " .. (by[sk] or 0)
     end
+    -- (the weapons, last: 0.1.1027)
+    local wn = #AR.SCHOOLS + 2
+    FILTER[wn] = FILTER[wn] or { key = "weapons" }
+    FILTER[wn].label = "Weapons  " .. (a and #AR.ArmList(a) or 0)
     return FILTER
 end
 -- The filter set: a school alone in the tray, from its top; "all": every one.
 function AR:AbilFilter(school)
-    if school ~= "all" and not AR.SCHOOL[school or ""] then return end
+    if school ~= "all" and school ~= "weapons" and not AR.SCHOOL[school or ""] then return end
     S.afilter = school ~= "all" and school or nil
     S.atop = 0
     self:Refresh()
@@ -7291,7 +7340,7 @@ function AR.TurnTray(turn)
         local row = turn.list[turn.top * TRAY_COLS + n]
         b:SetShown(row ~= nil)
         fillAbilCard(b, row and row.item or nil)
-        b.opt = row
+        b.opt, b.arm, b.armSlot = row, nil, nil
         if row then
             local o = row.o
             b:SetAlpha(((o.ok and not turn.done) or turn.sel == row) and 1 or AR.HAND.dim)
@@ -7685,7 +7734,7 @@ function AR.BackOf(f, card, roll)
     end
     local owed = (not enemy and card) and AR.Owed(card) or 0
     local o = { name = f.name, web = AR.WebOf(f), how = how, mark = mark, quote = (not f.pc and f.id) and AR.QuoteAny(f.id, roll) or nil,
-        abils = #abils > 0 and abils or nil, owed = owed > 0 and owed or nil,
+        abils = #abils > 0 and abils or nil, owed = owed > 0 and owed or nil, arm = (not enemy and f.arm) or nil,
         lv = (enemy and f.lvl) or (not enemy and f.clv) or nil, atk = f.atk, hp = f.hp }
     if not (o.web or o.how or o.quote or o.abils) then return nil end
     return o
@@ -7767,6 +7816,10 @@ function AR.BackMake(c)
     B.owed = text(B, 9, true, GOLD)
     B.owed:SetWidth(CW - 24)
     B.owed:SetJustifyH("CENTER")
+    B.arm = text(B, 9, true)
+    B.arm:SetWidth(CW - 20)
+    B.arm:SetWordWrap(false)
+    B.arm:SetJustifyH("CENTER")
     B.how = text(B, 9, true, GOLD)
     B.how:SetWidth(CW - 24)
     B.how:SetJustifyH("CENTER")
@@ -7848,6 +7901,17 @@ function AR.BackFill(c, keep, roll)
         B.abils:SetPoint("TOP", B, "TOP", 0, y)
         B.abils:SetText(table.concat(names, "   "))
         y = y - tall(B.abils, P.row * math.ceil(#names / 3)) - 8
+    end
+    -- (what it holds: its kind's mark and its name, in its power's colour)
+    local wk = type(o.arm) == "table" and AR.ARM[o.arm.k or ""] or nil
+    B.arm:SetShown(wk ~= nil)
+    if wk then
+        local wc = AR.TierColor(AR.ArmPower(o.arm.p))
+        B.arm:ClearAllPoints()
+        B.arm:SetPoint("TOP", B, "TOP", 0, y)
+        B.arm:SetText(AR.Ico(wk.icon, wc, 10) .. " " .. (str(o.arm.n) and o.arm.n or wk.word))
+        B.arm:SetTextColor(wc[1], wc[2], wc[3])
+        y = y - P.row - 6
     end
     B.owed:SetShown(o.owed ~= nil)
     if o.owed then
@@ -8953,9 +9017,13 @@ local function build()
                 if button ~= "RightButton" then AR.TurnPick(self.opt) end
                 return
             end
+            if button == "RightButton" and self.arm then AR:ArmQuick(self.arm) return end
             if button == "RightButton" and self.item then AR:AbilQuick(self.item) end
         end)
-        b:SetScript("OnDragStart", function(self) if self.item and not self.opt then AR:AbilDragStart(self.item, nil, nil) end end)
+        b:SetScript("OnDragStart", function(self)
+            if self.arm and not self.opt then AR:ArmDragStart(self.arm, nil) return end
+            if self.item and not self.opt then AR:AbilDragStart(self.item, nil, nil) end
+        end)
         b:SetScript("OnDragStop", function() AR:AbilDragEnd() end)
         b:SetScript("OnEnter", function(self) AR.AbilTip(self) end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -9193,6 +9261,8 @@ local function build()
             b:SetScript("OnLeave", function() GameTooltip:Hide() end)
             p.aslots[i] = b
         end
+        -- (and one for a weapon, for a card with hands: 0.1.1027)
+        AR.ArmSlotMake(p, ab)
         -- (the rest, to the page's foot: whose signature, how its suit
         -- stands against the boss, spent, rest, what it gives when spent)
         y = y + ABIL_H + 10
@@ -9316,6 +9386,457 @@ function AR:Open()
         pcall(AR.FeatLook, "the window opened")
         pcall(AR.HeroLook, "the window opened")
         win:Show()
+    end
+end
+-- WEAPON CARDS (0.1.1027). The player, 2026-12-16, on the proposal: "Build
+-- it - and source = looted is good, humanoids only hold weapons is good
+-- (but think on how to balance this), effects = this is fine, i may adjust
+-- this a bit in the future, i haven't decided yet how to handled weapon
+-- stat sprawl, but i know i want the stats to be small and manageable".
+-- A WEAPON CARD is a real weapon of the game: its number, its name, its
+-- KIND (one of ours, AR.ARM, from the game's own name for it, AR.ARMS.of)
+-- and ONE number, its POWER, 1 to 5, from its quality. Nothing else of the
+-- item is kept. Every weapon that is in your bags or hands becomes one,
+-- once an item (AR.ArmsScan; nothing of any list of items is in here).
+-- Free ones lie in `a.arms`; a held one on its card (`card.arm`), one to a
+-- card, and only a card with hands holds one (AR.ArmFits). It is in the
+-- creature's hand on the picture (AR.ArmPicture: a DressUpModel, made for
+-- a card that holds one; every other card keeps the picture it had).
+AR.ARMS = {
+    of = { Axe1H = "axe", Axe2H = "axe", Bows = "bow", Guns = "gun", Mace1H = "mace", Mace2H = "mace", Polearm = "polearm", Sword1H = "sword", Sword2H = "sword", Warglaive = "sword",
+        Staff = "staff", Bearclaw = "fist", Catclaw = "fist", Unarmed = "fist", Dagger = "dagger", Thrown = "thrown", Crossbow = "crossbow", Wand = "wand" },
+    order = { "sword", "axe", "mace", "dagger", "fist", "polearm", "staff", "wand", "bow", "gun", "crossbow", "thrown" },
+    hands = { "MAINHANDSLOT", "SECONDARYHANDSLOT", "RANGEDSLOT" },
+    top = 5, after = 0.6, soon = 1.5, tries = 4,
+    -- WHAT A WEAPON DOES (AR.ArmIn), all of it from its ONE number, its
+    -- power P: every weapon `atk` more attack a point of P; a sword `edge`
+    -- more again; an axe's Strike that lands causes Bleed (`bleed`: the
+    -- chance at P = 0, more a point, turns, the share of its attack a
+    -- turn); a mace's stuns (`stun` a point); a dagger or fist acts
+    -- earlier (`quick` Agility a point, for the order alone) and is missed
+    -- more (`dodge` a point); a polearm fights from the back row at full
+    -- strength; what shoots or is thrown does too, and its Strike goes for
+    -- any enemy; a staff or wand makes spells and heals `lore` stronger a
+    -- point. A CARD WITHOUT HANDS has what it was born with (`f.wild`: its
+    -- tier, 1 to 5): it fights as if it held a sword of that power. So a
+    -- card with hands is the weaker one bare, the same with a sword of its
+    -- own tier, and ahead only by a better weapon than its tier or by
+    -- trading the sword's attack for another kind's trait.
+    -- All the numbers: Claude's, small on purpose (the player: "i want the
+    -- stats to be small and manageable").
+    fx = { atk = 0.02, edge = 0.02, bleed = { 0.10, 0.05, 2, 0.2 }, stun = 0.03, quick = 1, dodge = 0.015, lore = 0.04 },
+}
+AR.ARM_DOES = { edge = "More attack", bleed = "Attacks can cause Bleed", stun = "Attacks can Stun", quick = "Acts earlier, harder to hit",
+    reach = "Full strength from the back row", shot = "Reaches the enemy's back row", lore = "Stronger spells and heals" }
+AR.ARM = {
+    sword = { word = "Sword", icon = "micro_wpn_sword", does = "edge" }, axe = { word = "Axe", icon = "micro_wpn_axe", does = "bleed" },
+    mace = { word = "Mace", icon = "micro_wpn_mace", does = "stun" }, dagger = { word = "Dagger", icon = "micro_wpn_dagger", does = "quick" },
+    fist = { word = "Fist", icon = "micro_wpn_fist", does = "quick" }, polearm = { word = "Polearm", icon = "micro_wpn_polearm", does = "reach" },
+    staff = { word = "Staff", icon = "micro_wpn_staff", does = "lore" }, wand = { word = "Wand", icon = "micro_wpn_wand", does = "lore" },
+    bow = { word = "Bow", icon = "micro_wpn_bow", does = "shot" }, gun = { word = "Gun", icon = "micro_wpn_gun", does = "shot" },
+    crossbow = { word = "Crossbow", icon = "micro_wpn_crossbow", does = "shot" }, thrown = { word = "Thrown", icon = "micro_wpn_thrown", does = "shot" },
+}
+-- What a fighter's weapon (or what it was born with) is worth in a fight:
+-- { atk, spell (both a factor), quick, dodge, reach, shot, bleed, stun };
+-- nothing for a fighter with neither.
+function AR.ArmIn(f)
+    if type(f) ~= "table" then return nil end
+    local X = AR.ARMS.fx
+    local w = f.arm
+    local kind = type(w) == "table" and AR.ARM[w.k or ""] or nil
+    if not kind then
+        if plain(f.wild) and f.wild > 0 then return { atk = 1 + (X.atk + X.edge) * AR.ArmPower(f.wild), spell = 1 } end
+        return nil
+    end
+    local p = AR.ArmPower(w.p)
+    local o = { atk = 1 + X.atk * p, spell = 1, does = kind.does }
+    if kind.does == "edge" then o.atk = o.atk + X.edge * p
+    elseif kind.does == "bleed" then o.bleed = X.bleed[1] + X.bleed[2] * p
+    elseif kind.does == "stun" then o.stun = X.stun * p
+    elseif kind.does == "quick" then o.quick, o.dodge = X.quick * p, X.dodge * p
+    elseif kind.does == "reach" then o.reach = true
+    elseif kind.does == "shot" then o.reach, o.shot = true, true
+    elseif kind.does == "lore" then o.spell = 1 + X.lore * p end
+    return o
+end
+-- The same in words, a line each: for a weapon, or for a power alone
+-- (what a card without hands was born with).
+function AR.ArmWords(w)
+    local X, out = AR.ARMS.fx, {}
+    local function pct(x) return floor(x * 100 + 0.5) .. "%" end
+    local kind = type(w) == "table" and AR.ARM[w.k or ""] or nil
+    local p = AR.ArmPower(type(w) == "table" and w.p or w)
+    local does = kind and kind.does
+    out[1] = "Attack +" .. pct(X.atk * p + ((does == "edge" or not kind) and X.edge * p or 0))
+    if does == "bleed" then out[2] = "Strike: " .. pct(X.bleed[1] + X.bleed[2] * p) .. " to cause Bleed"
+    elseif does == "stun" then out[2] = "Strike: " .. pct(X.stun * p) .. " to Stun"
+    elseif does == "quick" then out[2] = "Acts earlier, missed " .. pct(X.dodge * p) .. " more"
+    elseif does == "reach" then out[2] = "Full strength from the back row"
+    elseif does == "shot" then out[2] = "Full strength from the back row"
+        out[3] = "Strike reaches the enemy's back row"
+    elseif does == "lore" then out[2] = "Spells and heals +" .. pct(X.lore * p) end
+    return out
+end
+-- A weapon's power from the game's number for its quality: 1 to 5.
+function AR.ArmPower(q)
+    return max(1, min(AR.ARMS.top, plain(q) and floor(q) or 1))
+end
+-- Our kind for an item: nothing for what is no weapon, or a kind of
+-- weapon that is none of ours (a fishing pole), or where the game has no
+-- names for kinds.
+function AR.ArmKind(id)
+    local E = type(Enum) == "table" and Enum or nil
+    local C = type(C_Item) == "table" and C_Item or nil
+    if not (E and C and type(E.ItemWeaponSubclass) == "table" and type(E.ItemClass) == "table" and type(C.GetItemInfoInstant) == "function") then return nil end
+    local ok, _, _, _, _, _, class, sub = pcall(C.GetItemInfoInstant, id)
+    if not ok or not plain(class) or class ~= E.ItemClass.Weapon or not plain(sub) then return nil end
+    for name, kind in pairs(AR.ARMS.of) do
+        if E.ItemWeaponSubclass[name] == sub then return kind end
+    end
+    return nil
+end
+-- An item looked at: a weapon not seen before becomes a card. Returns the
+-- card; nothing for anything else; false while the game has not fetched
+-- its name or quality (asked for, to be looked at again).
+function AR.ArmsSee(a, id)
+    if not plain(id) or id <= 0 or a.armSeen[id] then return nil end
+    local kind = AR.ArmKind(id)
+    if not kind then return nil end
+    local C = C_Item
+    local okQ, q = pcall(C.GetItemQualityByID or function() return nil end, id)
+    local okN, name = pcall(C.GetItemNameByID or function() return nil end, id)
+    if not (okQ and plain(q) and okN and str(name) and name ~= "") then
+        if type(C.RequestLoadItemDataByID) == "function" then pcall(C.RequestLoadItemDataByID, id) end
+        return false
+    end
+    a.wuid = a.wuid + 1
+    local w = { u = a.wuid, id = id, k = kind, p = AR.ArmPower(q), n = name }
+    a.arms[#a.arms + 1] = w
+    a.armSeen[id] = true
+    return w
+end
+-- Every item of your bags and hands looked at. Returns the new cards and
+-- how many are still to be fetched.
+function AR.ArmsScan()
+    local a = AR.Bank()
+    local found, wait = {}, 0
+    if not a then return found, wait end
+    local function see(id)
+        local w = AR.ArmsSee(a, id)
+        if w then found[#found + 1] = w elseif w == false then wait = wait + 1 end
+    end
+    local CC = type(C_Container) == "table" and C_Container or nil
+    if CC and type(CC.GetContainerNumSlots) == "function" and type(CC.GetContainerItemID) == "function" then
+        for bag = 0, (plain(NUM_BAG_SLOTS) and NUM_BAG_SLOTS or 4) do
+            local okS, slots = pcall(CC.GetContainerNumSlots, bag)
+            for slot = 1, (okS and plain(slots)) and slots or 0 do
+                local okI, id = pcall(CC.GetContainerItemID, bag, slot)
+                if okI then see(id) end
+            end
+        end
+    end
+    if type(GetInventorySlotInfo) == "function" and type(GetInventoryItemID) == "function" then
+        for _, name in ipairs(AR.ARMS.hands) do
+            local okS, slot = pcall(GetInventorySlotInfo, name)
+            if okS and plain(slot) then
+                local okI, id = pcall(GetInventoryItemID, "player", slot)
+                if okI then see(id) end
+            end
+        end
+    end
+    return found, wait
+end
+-- Looked at a moment after the bags changed (many changes, one look), and
+-- again while something is still to be fetched. What is new is said.
+function AR.ArmsSoon(try)
+    if AR.armsDue or not (C_Timer and C_Timer.After) then return false end
+    AR.armsDue = true
+    C_Timer.After(AR.ARMS.soon, function()
+        AR.armsDue = nil
+        local ok, found, wait = pcall(AR.ArmsScan)
+        if not ok then
+            if MinimalUIDB then MinimalUIDB.arenaarmfail = tostring(found) end
+            return
+        end
+        if #found == 1 then ns:Print("Weapon card: " .. found[1].n)
+        elseif #found > 1 then ns:Print(#found .. " weapon cards.") end
+        if #found > 0 and win and win:IsShown() and S.state == "ready" then AR:Refresh() end
+        if wait > 0 and (try or 1) < AR.ARMS.tries then AR.ArmsSoon((try or 1) + 1) end
+    end)
+    return true
+end
+-- Who holds a weapon: a card with hands. (Claude's rule, by the kind of
+-- creature the book says; a player's card too.)
+function AR.ArmFits(f)
+    return type(f) == "table" and (f.pc ~= nil or f.t == "Humanoid") and not f.boss and not f.foe or false
+end
+-- The free weapons, the strongest first, then by kind, then by name.
+function AR.ArmList(a)
+    local at, list = {}, {}
+    for i, k in ipairs(AR.ARMS.order) do at[k] = i end
+    for _, w in ipairs(a.arms) do
+        if type(w) == "table" and AR.ARM[w.k or ""] then list[#list + 1] = w end
+    end
+    table.sort(list, function(x, y)
+        if x.p ~= y.p then return x.p > y.p end
+        if x.k ~= y.k then return at[x.k] < at[y.k] end
+        if x.n ~= y.n then return tostring(x.n) < tostring(y.n) end
+        return x.u < y.u
+    end)
+    return list
+end
+-- A weapon given to a card: from the free ones, or from the card `from`
+-- that holds it. What the card held goes back to the free ones. Nothing,
+-- and why, where it can't be: "hands", "gone"; "same" where it holds it.
+function AR.ArmGive(a, w, from, card)
+    if type(w) ~= "table" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return nil, "gone" end
+    if card.arm == w then return "same" end
+    if not AR.ArmFits(AR.OfCard(card, AR.scale or 1)) then return nil, "hands" end
+    if from then
+        if AR.Find(a, from.u) ~= from or from.arm ~= w then return nil, "gone" end
+        from.arm = nil
+    else
+        local at
+        for i, x in ipairs(a.arms) do if x == w then at = i end end
+        if not at then return nil, "gone" end
+        table.remove(a.arms, at)
+    end
+    if type(card.arm) == "table" then a.arms[#a.arms + 1] = card.arm end
+    card.arm = w
+    return w
+end
+-- A card's weapon back among the free ones.
+function AR.ArmTake(a, card)
+    if type(card) ~= "table" or AR.Find(a, card.u) ~= card or type(card.arm) ~= "table" then return nil end
+    local w = card.arm
+    card.arm = nil
+    a.arms[#a.arms + 1] = w
+    return w
+end
+-- A weapon's tooltip, as an ability's: rows.
+function AR.ArmRows(w)
+    local kind = type(w) == "table" and AR.ARM[w.k or ""]
+    if not kind then return nil end
+    local c, body = AR.TierColor(AR.ArmPower(w.p)), { 0.86, 0.86, 0.9 }
+    local rows = {
+        { str(w.n) and w.n or kind.word, c[1], c[2], c[3] },
+        { AR.Ico(kind.icon, c) .. " " .. kind.word, c[1], c[2], c[3] },
+        { AR.Ico("micro_up", GOLD) .. " Power " .. AR.ArmPower(w.p), body[1], body[2], body[3] },
+    }
+    for i, l in ipairs(AR.ArmWords(w)) do
+        rows[#rows + 1] = { (i == 1 and AR.Ico("micro_stat_melee", { 0.96, 0.36, 0.32 }) or ("|T" .. MEDIA .. "blank.tga:12:12|t")) .. " " .. l, body[1], body[2], body[3] }
+    end
+    return rows
+end
+function AR.ArmTip(b)
+    local rows = AR.ArmRows(b and b.arm)
+    if not rows then
+        if b and b.armSlot then return AR.ShowTip(b, { { "Weapon", 0.6, 0.6, 0.65 } }) end
+        return false
+    end
+    return AR.ShowTip(b, rows)
+end
+-- A small card (as an ability's) showing a weapon: its kind's emblem and
+-- word in the colour of its power, the power at the head's right. With
+-- none: as it was (`slot`: an empty slot for one, the plus dim).
+function AR.ArmFill(b, w, slot)
+    local kind = type(w) == "table" and AR.ARM[w.k or ""] or nil
+    b.arm, b.armSlot = kind and w or nil, slot and true or nil
+    if not kind then return false end
+    fillAbilCard(b, nil)
+    local c = AR.TierColor(AR.ArmPower(w.p))
+    b.head:Show()
+    b.disc:Show()
+    b.plus:Hide()
+    b.icon:SetTexture(MEDIA .. kind.icon .. ".tga")
+    b.icon:SetVertexColor(c[1], c[2], c[3], 1)
+    b.icon:Show()
+    b.name:SetText(kind.word)
+    b.name:SetTextColor(T.text[1], T.text[2], T.text[3])
+    b.lvl:SetText(tostring(AR.ArmPower(w.p)))
+    b.edge(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1)
+    b.band(c[1] * 0.30, c[2] * 0.30, c[3] * 0.30, 1)
+    b.flat:SetColorTexture(c[1] * 0.30, c[2] * 0.30, c[3] * 0.30, 1)
+    return true
+end
+-- The tray as the weapons' (the filter's last choice): true when it was
+-- drawn so.
+function AR.ArmTray(a)
+    if S.afilter ~= "weapons" or not win then return false end
+    local list = AR.ArmList(a)
+    S.atop = AR.TrayTop(#list, S.atop, TRAY_COLS, TRAY_ROWS)
+    for n, b in ipairs(win.tray.cards) do
+        local w = list[S.atop * TRAY_COLS + n]
+        b:SetShown(w ~= nil)
+        fillAbilCard(b, nil)
+        AR.ArmFill(b, w)
+        b.opt = nil
+        b:SetAlpha(1)
+        if b.wait then b.wait:Hide() end
+    end
+    win.tray.label:SetText("WEAPONS  " .. hex(T.text) .. #list .. "|r")
+    win.tray.filter:SetShown(true)
+    if win.tray.filter.Refresh then win.tray.filter:Refresh() end
+    return true
+end
+-- A weapon carried (from the tray, or off the card `card`), and let go.
+function AR:ArmDragStart(w, card)
+    local a = AR.Bank()
+    if not a or not win or type(w) ~= "table" then return end
+    if S.state ~= "ready" then
+        AR.Sound("no")
+        return
+    end
+    S.wdrag = { w = w, card = card }
+    GameTooltip:Hide()
+    if ns.CloseMenu then pcall(ns.CloseMenu) end
+    fillAbilCard(win.aghost, nil)
+    AR.ArmFill(win.aghost, w)
+    win.aghost:Show()
+    AR.Sound("pick")
+end
+function AR:ArmDragEnd()
+    local d = S.wdrag
+    if not d then return end
+    S.wdrag = nil
+    if win then win.aghost:Hide() end
+    local kind, card = AR.AbilDropAt()
+    self:ArmDrop(d.w, d.card, kind, card)
+end
+-- `from`: the card that held it (none: the tray); `kind`, `card` as
+-- AR.AbilDropAt says.
+function AR:ArmDrop(w, from, kind, card)
+    local a = AR.Bank()
+    if not a or not win or type(w) ~= "table" then return end
+    if S.state ~= "ready" then
+        AR.Sound("no")
+        return
+    end
+    local got, why
+    if kind == "tray" then
+        if not from then return end
+        got = AR.ArmTake(a, from)
+    elseif kind == "card" then
+        got, why = AR.ArmGive(a, w, from, card)
+    else
+        return
+    end
+    if got == "same" then return end
+    self:Refresh()
+    AR.Sound(got and (kind == "tray" and "unseat" or "seat") or "no")
+    if not got and why == "hands" then
+        win.line:SetText("Only a humanoid holds a weapon.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    end
+end
+-- A right click on a weapon in the tray: to the card whose page is open.
+function AR:ArmQuick(w)
+    local p = win and win.page
+    if not (p and p.card and p:IsShown()) then
+        AR.Sound("no")
+        return
+    end
+    self:ArmDrop(w, nil, "card", p.card)
+end
+-- The page's slot for a weapon: a small card among its abilities', made
+-- with the page; shown for a card that holds one (AR.ArmSlotFill).
+function AR.ArmSlotMake(p, parent)
+    local b = makeAbilCard(parent)
+    if b.RegisterForClicks then pcall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
+    if b.RegisterForDrag then pcall(b.RegisterForDrag, b, "LeftButton") end
+    b:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            if self.arm and p.card then AR:ArmDrop(self.arm, p.card, "tray") end
+        elseif S.afilter ~= "weapons" then
+            -- (a click: the tray shows the weapons, to pick one from)
+            AR:AbilFilter("weapons")
+        end
+    end)
+    b:SetScript("OnDragStart", function(self) if self.arm and p.card then AR:ArmDragStart(self.arm, p.card) end end)
+    b:SetScript("OnDragStop", function() AR:AbilDragEnd() end)
+    b:SetScript("OnEnter", function(self) AR.ArmTip(self) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:Hide()
+    p.wslot = b
+    return b
+end
+-- Returns true where the card has a slot (it was placed by `place`).
+function AR.ArmSlotFill(p, card, f, place)
+    local b = p and p.wslot
+    if not b then return false end
+    local fits = AR.ArmFits(f)
+    b:SetShown(fits)
+    if not fits then
+        b.arm, b.armSlot = nil, nil
+        return false
+    end
+    fillAbilCard(b, nil)
+    if not AR.ArmFill(b, card.arm, true) then
+        -- (empty: the plus, and a sword faint behind it)
+        b.arm, b.armSlot = nil, true
+        b.icon:SetTexture(MEDIA .. "micro_wpn_sword.tga")
+        b.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 0.35)
+        b.icon:Show()
+    end
+    place(b)
+    return true
+end
+-- THE PICTURE OF A CARD THAT HOLDS A WEAPON. Seen in game 2026-12-16: a
+-- PlayerModel has no call for an item; a DressUpModel shown a card's
+-- creature takes `TryOn(item, hand)` and holds it. So such a card gets a
+-- second frame of that kind, made at its first weapon, and `c.model` is
+-- whichever of the two shows; a card with no weapon keeps its first frame
+-- untouched. Returns true when the frame shown changed. Where the second
+-- can't be made the first stays, and the weapon is on the card as its mark
+-- alone (`c.armModel = false`).
+function AR.ArmPicture(c, want)
+    local first = c.plainModel or c.model
+    if not first then return false end
+    c.plainModel = first
+    local m = first
+    if want then
+        if c.armModel == nil then
+            c.armModel = false
+            local parent = first.home
+            local ok, d = pcall(CreateFrame, "DressUpModel", nil, parent)
+            if ok and d and type(d.TryOn) == "function" then
+                if parent then d:SetAllPoints(parent) end
+                d:SetScript("OnAnimFinished", function(self) if not self.down then pcall(self.SetAnimation, self, 0) end end)
+                d.where = first.where
+                AR.Framing(d)
+                pcall(d.SetScript, d, "OnModelLoaded", AR.Arrived)
+                d:Hide()
+                c.armModel = d
+            elseif MinimalUIDB then
+                MinimalUIDB.arenaarmfail = "no picture that holds a weapon: " .. tostring(d)
+            end
+        end
+        if c.armModel then m = c.armModel end
+    end
+    if c.model == m then return false end
+    local old = c.model
+    old.wants, old.arm = nil, nil
+    pcall(old.ClearModel, old)
+    old:Hide()
+    m.wants, m.down = nil, false
+    c.model = m
+    return true
+end
+-- The weapon put in the hand of what a picture shows (`m.arm`: its
+-- number): now, and again a moment later and when the creature arrives,
+-- which may be after the asking.
+function AR.ArmHold(m, id)
+    if type(m) ~= "table" then return false end
+    if id ~= nil then m.arm = id or nil end
+    if not m.arm or type(m.TryOn) ~= "function" then return false end
+    local ok = pcall(m.TryOn, m, "item:" .. m.arm, "MAINHANDSLOT")
+    if type(m.SetSheathed) == "function" then pcall(m.SetSheathed, m, false) end
+    return ok
+end
+function AR.ArmHoldSoon(m, id)
+    AR.ArmHold(m, id)
+    if id and C_Timer and C_Timer.After then
+        C_Timer.After(AR.ARMS.after, function() AR.ArmHold(m) end)
     end
 end
 -- WEAPONS IN HAND: A TRIAL (0.1.1019). The player: "are we able to have
@@ -9689,12 +10210,18 @@ function AR:OnInit(db)
     local okE, ears = pcall(CreateFrame, "Frame")
     if okE and ears then
         AR.Ears = ears
-        for _, e in ipairs({ "PLAYER_UPDATE_RESTING", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "ACHIEVEMENT_EARNED", "UPDATE_FACTION", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }) do pcall(ears.RegisterEvent, ears, e) end
+        for _, e in ipairs({ "PLAYER_UPDATE_RESTING", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "ACHIEVEMENT_EARNED", "UPDATE_FACTION", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }) do pcall(ears.RegisterEvent, ears, e) end
         ears:SetScript("OnEvent", function(_, e, a1)
             if e == "PLAYER_LOGOUT" then
                 pcall(AR.RestLeave)
                 return
             end
+            -- (weapons: what is in the bags and hands is looked at)
+            if e == "BAG_UPDATE_DELAYED" or e == "PLAYER_EQUIPMENT_CHANGED" then
+                pcall(AR.ArmsSoon)
+                return
+            end
+            if e == "PLAYER_ENTERING_WORLD" then pcall(AR.ArmsSoon) end
             -- (a zone explored: the game says which achievement; and at
             -- every entering of the world what is done already is looked at)
             if e == "ACHIEVEMENT_EARNED" then

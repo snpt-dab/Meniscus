@@ -74,8 +74,41 @@ shelf ...") and is not repeated here. Newest decisions first.
   side into the center and the kind of phases the card front into the back of it, then
   showing the back of the card." So the scale animation on a card DOES play on this
   game, and the back shows. Said as a description, not a complaint: nothing changed.
-- WEAPON CARDS, PROPOSED 2026-12-16 (the player: "Propose a design"); NOT ANSWERED, do
-  not build before it is. All of it Claude's:
+- THE PLAYER AFTER A MATCH ON 0.1.1024 (2026-12-16), NOT BUILT, a proposal owed: "i
+  would really like to explore the concept of having octopath -type battles,
+  turn-based, but autobattler with rules, where it's played in rounds. i think it'll
+  make it easier to keep up with who's doing what. there are noises happening that i
+  have no idea what it means or what it's doing. it's hard to keep up with stat
+  ailments, heals, buffs, special attacks, etc." So BY HAND IS NOT WHAT WAS WANTED:
+  the rules play, and the SHOWING is the trouble (the order of a round is nowhere, a
+  status is a word that floats off, a sound has no name). Also asked: "i assume that
+  i don't need a rule to have my cards perform autostrike if there's no other ability
+  available?" True: a turn is a Strike unless a rule that fits says otherwise.
+  WHAT THE CODE DOES NOW (read 2026-12-16): every EVENT is a step of its own, 0.75 s
+  and a sound each (`AR.Tick`, `AR.Step`, `AR.SND_OF`), so one card's turn (the
+  ability's name, the hit, the status, the tick) is three or four equal beats that
+  look like three or four turns; the round's order is shown nowhere; a status is a
+  word that floats 0.8 s and is gone (only a stun stays on a card); "ROUND n" is a
+  small label. The engine already plays in rounds, the quickest first (`e.r`, `e.by`).
+  PROPOSED to the player the same day, all of it Claude's, NOT ANSWERED:
+  - a strip of small portraits along the top, this round in the order they act (the
+    one acting larger, those done dim, the stunned crossed), the next round faint
+    after a divider;
+  - one beat a TURN, not an event: the card rises, a plate says who does what to whom
+    in marks (portrait, the ability's emblem and name, the target's portrait), the
+    numbers and statuses land together, ONE sound, then a pause;
+  - a break between rounds: the round's number large, the strip made anew, and what
+    ticks at a round's start (poison, bleed, regen) as a beat of its own;
+  - statuses stay on the card as small marks with the turns left, named by a tooltip;
+  - a pause and a step (one turn a click) beside the speed; the rules play unless the
+    menu says by hand.
+  Not proposed: another game's own systems (its breaks, boosts and shields).
+- WEAPON CARDS, BUILT (0.1.1027; see "Weapon cards"). The player on the proposal
+  below: "Build it - and source = looted is good, humanoids only hold weapons is good
+  (but think on how to balance this), effects = this is fine, i may adjust this a bit
+  in the future, i haven't decided yet how to handled weapon stat sprawl, but i know i
+  want the stats to be small and manageable". NOTHING OF IT SEEN IN GAME but that a
+  DressUpModel holds an item (the trial). The proposal, all of it Claude's:
   - WHAT: a real weapon of the game with its own look, one to a card, in a slot of its
     own (not an ability's); in the creature's hand on the picture.
   - GOT: every weapon the player loots becomes a card, once an item (the game says a
@@ -220,6 +253,68 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Weapon cards (0.1.1027; tag `stage/before-weapons`)
+
+The player's go-ahead is quoted in "Where it stands". What was built, and which of it
+is Claude's pick (told to the player):
+
+- A WEAPON CARD is `{ u, id, k, p, n }`: the item's number, OUR kind (`AR.ARM`, twelve
+  of them, from the game's own NAME for the kind, `Enum.ItemWeaponSubclass`, never a
+  number written here), ONE number, its power 1 to 5 from its quality (`AR.ArmPower`),
+  and its name. Nothing else of the item is kept: no damage, speed, level or stats.
+  That is the answer to "weapon stat sprawl": there is one stat.
+- GOT (Claude's reading of "looted"): every weapon that is in your BAGS OR HANDS, once
+  an item (`a.armSeen`), looked at 1.5 s after `BAG_UPDATE_DELAYED`,
+  `PLAYER_EQUIPMENT_CHANGED` or entering the world (`AR.ArmsSoon`, `AR.ArmsScan`). Not
+  the loot line of the chat: that is a text to take apart, can be somebody else's,
+  and can be secret. So what you wear and carry at the first login becomes cards at
+  once, and a quest's or a vendor's weapon is a card too. An item the game has not
+  fetched is asked for and looked at again, four times at most.
+- WHO: `AR.ArmFits(f)`: a Humanoid by the book's own word, or a player's card; never
+  an enemy. One to a card (`card.arm`); the free ones lie in `a.arms`. A card that
+  leaves the deck gives its weapon back.
+- WHERE: "Weapons", the last choice of the tray's menu (`AR.ArmTray`); small cards as
+  abilities are (kind's emblem and word, power at the head, all in the colour of that
+  power's tier). Dragged onto a card of the board or the deck, or right-clicked onto
+  the card whose page is open; the page has one slot for it among the ability cards
+  (`p.wslot`), right-click or drag out to take it back. The card's foot shows the
+  kind's mark beside its tier; its back names the weapon.
+- THE PICTURE (`AR.ArmPicture`): a card that holds a weapon gets a SECOND frame, a
+  DressUpModel, made at its first weapon and standing in the first one's clip; `c.model`
+  is whichever shows. `TryOn("item:<id>", "MAINHANDSLOT")` and `SetSheathed(false)` at
+  the asking, when the creature arrives, and 0.6 s later. A card with no weapon keeps
+  the frame it always had: nothing changes for it. Where the second frame can't be
+  made or has no `TryOn`, the first stays and `MinimalUIDB.arenaarmfail` says so. A
+  player's card has no picture: its weapon is the mark at its foot alone.
+- WHAT IT DOES (`AR.ARMS.fx`, `AR.ArmIn`; every number Claude's), P its power:
+  every weapon +2% attack a point; sword +2% more; axe: a Strike that lands causes
+  Bleed 10% + 5% a point (2 turns, a fifth of its attack a turn); mace: a Strike stuns
+  3% a point (not one that is wary of stuns); dagger, fist: +1 Agility a point for the
+  round's order, missed 1.5% more a point; polearm: full strength from the back row;
+  bow, gun, crossbow, thrown: that, and Strike goes for the weakest enemy anywhere (by
+  hand: may be aimed at any); staff, wand: spells and heals +4% a point. Only Strike
+  and the plain numbers change: no new choice by hand, no new rule.
+- THE BALANCE the player asked to be thought on (Claude's): A CARD WITHOUT HANDS FIGHTS
+  AS IF IT HELD A SWORD OF ITS OWN TIER (`f.wild`; said in one line of its page's
+  notes, "Natural 3: Attack +12%."). So a humanoid is the WEAKER card bare, the same
+  with a sword of its own tier, and ahead only with a weapon better than its tier or
+  by giving up the sword's attack for another kind's trait. Weapons are finite (one
+  item, one card) and a beast needs none. Enemies have neither a weapon nor a natural
+  one: the fight's pace is made from both sides' numbers as before.
+- A fight with no weapon and no natural one throws no dice for weapons: it is the fight
+  it was (the 800 older checks stand unchanged but for the filter's new choice).
+- NOT BUILT (as proposed): a weapon levelling, off hands and shields, two-handers
+  being different, armed enemies.
+- CHECKS: section 47 of `dist/tests/arena_deck.py` (27 checks). 133 bugs put back,
+  one at a time: 131 failed a check at once; two did not (a two-handed sword read as
+  an axe; a picture asked for anew not given its weapon back) and got a check each
+  (every kind of the game's by its name; a creature that had not come), and failed
+  when put back again.
+- UNSEEN IN GAME, all of it. To look for first: do cards appear for what is in the
+  bags; does a humanoid card's creature hold the weapon on the board (the trial showed
+  a DressUpModel can; whether the card's framing still fits it is not known); does
+  the second frame flicker in when the party is redrawn.
 
 ## A quiet tooltip (0.1.1024; tag `stage/before-quiet-tooltip`)
 
