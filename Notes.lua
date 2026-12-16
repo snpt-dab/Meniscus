@@ -37,7 +37,7 @@ ns.NOTES = {
         "Arena: \"Blow\" is now \"Damage\", with its share always said.",
     },
     [1016] = {
-        "Arena: in a fight the card whose turn it is now stands raised with a light rim, and a streak runs from it to the one it acts on: red a blow, blue a spell, violet a curse, green a healing or a boon, grey a miss.",
+        "Arena: in a fight the card whose turn it is now stands raised with a light rim, and a streak runs from it to the one it acts on: red an attack, blue a spell, violet a curse, green a healing or a boon, grey a miss.",
         "Arena: a stunned card says STUNNED until the turn it loses, and the round's number stands over VS.",
     },
     [1015] = {
@@ -85,7 +85,7 @@ ns.NOTES = {
         "Arena: the front and back rows are lanes, always drawn.",
     },
     [1003] = {
-        "Arena: a hundred abilities now, in ten schools: bleeds and burns, marks, wards, shields, drains, blows at every enemy, and more.",
+        "Arena: a hundred abilities now, in ten schools: bleeds and burns, marks, wards, shields, drains, attacks at every enemy, and more.",
         "Arena: a creature tends to drop abilities of its own kind (a beast's are of fang and venom, a caster's of storm and frost).",
         "Arena: point at an ability's small card for exactly what it does.",
     },
@@ -100,7 +100,7 @@ ns.NOTES = {
         "Arena: ability slots by tier (1 to 3), one more for an elite's or rare's card; set between fights.",
     },
     [999] = {
-        "Arena: a rule now picks its target: a heal lands on the ally it found, a blow or spell on the enemy it found.",
+        "Arena: a rule now picks its target: a heal lands on the ally it found, an attack or spell on the enemy it found.",
         "Arena: new rule choices for enemies: least health, most health, hits hardest, not afflicted, back row.",
         "Arena: \"Enemy: under half\" and \"over half\" now look at each enemy, not the whole pack.",
     },
@@ -196,11 +196,11 @@ ns.NOTES = {
         "Arena: Weaker and Stronger step through the packs, and wins against a pack are counted apart from the bosses.",
     },
     [971] = {
-        "Arena: the party holds five now, in two rows. The boss's plain blows land on the front row; the back row is out of their reach while a card stands in front. A boss that casts reaches the back row all the same.",
+        "Arena: the party holds five now, in two rows. The boss's plain attacks land on the front row; the back row is out of their reach while a card stands in front. A boss that casts reaches the back row all the same.",
         "Arena: from the back row a card strikes three tenths softer unless it has reach (Sorcery cards and hunters). Drop a card on the place you want it; a right click puts a card with reach behind and the others in front.",
         "Arena: each round the quickest acts first, by Agility, and the boss strikes twice. Bosses are made for a party of five now: a party of three will find them hard.",
         "Arena: a card that falls in a fight you win still earns its xp and pays two pips of vigor, not all of them. A new deck begins with five cards.",
-        "Arena: Guard works only from the front row and takes the boss's next four blows. A Stun costs the boss two blows.",
+        "Arena: Guard works only from the front row and takes the boss's next four attacks. A Stun costs the boss two attacks.",
     },
     [970] = {
         "Arena: the boxes to tick are gone. Drag a card from your deck onto the board to put it in the party; dropped on a card that is already there, it takes that card's place. A small card follows the mouse while you carry it and the places light up.",
@@ -223,12 +223,12 @@ ns.NOTES = {
         "Arena: a card you spend on another also gives the points it had earned and never placed.",
     },
     [966] = {
-        "Arena: a card's health and blows now go by the card's own level, not by the level its creature has in the world. A level 1 card of a high creature or an elite is no longer far stronger than your other level 1 cards: it is a tougher card of level 1.",
+        "Arena: a card's health and attacks now go by the card's own level, not by the level its creature has in the world. A level 1 card of a high creature or an elite is no longer far stronger than your other level 1 cards: it is a tougher card of level 1.",
         "Arena: each card level now counts for more than it did, so levelling a card matters more. Bosses are as they were.",
         "Arena: a card shows one level on its face, its own.",
     },
     [965] = {
-        "Arena: every card now has five stats, on its tooltip: Strength (its blows), Agility (how often blows miss it), Stamina (its health), Intellect (its Bolt) and Spirit (its Mend).",
+        "Arena: every card now has five stats, on its tooltip: Strength (its attacks), Agility (how often attacks miss it), Stamina (its health), Intellect (its Bolt) and Spirit (its Mend).",
         "Arena: a Mend heals by the Spirit of the card that mends, where it used to heal three tenths of the mended card's health.",
         "Arena: any card can be spent on a card of your party: right-click it in your deck. It is gone, and the other card gets points in a stat the spent one was good at, more for a higher tier. This takes the place of folding in a duplicate, and a card has no most it can hold.",
         "Arena: the pips a fight costs are called vigor now, since Stamina is the stat for health.",
@@ -360,7 +360,7 @@ ns.NOTES = {
         "A deck you built is kept on file, untouched, in case the Arena comes back.",
     },
     [917] = {
-        "The Arena has sounds: a fight starting, blows, spells, misses, heals, guards, a card of yours falling, a win, a loss, a card levelling up, and a card found out in the world.",
+        "The Arena has sounds: a fight starting, attacks, spells, misses, heals, guards, a card of yours falling, a win, a loss, a card levelling up, and a card found out in the world.",
         "They are the game's own sounds, picked by name and not yet heard by the one who picked them: say which are wrong. Skipping a fight plays only its ending.",
         "Options, Windows, \"Arena sounds\" turns them off, and so does /men arena sounds. Their volume is the game's sound effects volume.",
     },
