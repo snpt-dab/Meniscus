@@ -4265,7 +4265,10 @@ AR.SND = {
     hit    = { "PUT_DOWN_SMALL_CHAIN", 1212, "IG_ABILITY_ICON_DROP", 838 },
     spell  = { "UI_POWER_AURA_GENERIC", 23287, "MAP_PING", 3175 },
     miss   = { "U_CHAT_SCROLL_BUTTON", 1115 },
-    mend   = { "UI_REFORGING_REFORGE", 23291, "JEWEL_CRAFTING_FINALIZE", 10590 },
+    -- (0.1.1034. The player: "right now Regen sounds like an anvil being
+    -- struck": it was the reforging sound, which is one. First now the heal
+    -- of the game's own auto-battles, the adventures table's; unheard too.)
+    mend   = { "UI_ADVENTURES_HEAL_FOLLOWER", 169288, "JEWEL_CRAFTING_FINALIZE", 10590 },
     guard  = { "ITEM_REPAIR", 7994, "KEY_RING_OPEN", 8938 },
     stun   = { "IG_CREATURE_AGGRO_SELECT", 873 },
     curse  = { "IG_QUEST_LOG_ABANDON_QUEST", 846 },

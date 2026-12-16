@@ -1077,7 +1077,7 @@ s4.execute('later() AR:Pick(1); h4 = heard(); later() AR:Pick(1); heard(); later
 check('13r a card picked; the zone that is up chosen again, or a name that is no zone, has the sound of no, and nothing is changed', s4.eval('h4') == '841' and s4.eval('h5') == '836' and s4.eval('h6') == '879' and s4.eval('h7') == '879' and s4.eval('landKept') is None, (s4.eval('h4'), s4.eval('h5'), s4.eval('h6'), s4.eval('h7')))
 s4.execute('later() AR:Fight(); h8 = heard()')
 check('13s Fight: the fight\'s opening sound, once', s4.eval('S.state') == 'fight' and s4.eval('h8') == '31584', s4.eval('h8'))
-WANT = {'hit': '1212', 'spell': '23287', 'miss': '1115', 'mend': '23291', 'guard': '7994', 'leave': '863', 'stun': '873', 'venom': '846', 'plague': '846', 'hex': '846', 'bane': '846', 'tick': '', 'skip': '', 'time': ''}
+WANT = {'hit': '1212', 'spell': '23287', 'miss': '1115', 'mend': '169288', 'guard': '7994', 'leave': '863', 'stun': '873', 'venom': '846', 'plague': '846', 'hex': '846', 'bane': '846', 'tick': '', 'skip': '', 'time': ''}
 got = {}
 for k in WANT:
     s4.execute('later() AR.Step({ k = "%s", a = 1, t = #S.party + 1, dmg = 1, hp = 5, heal = 1 }); hk = heard()' % k)
@@ -3630,7 +3630,7 @@ n1, n2, nb = S.all[1].name, S.all[2].name, S.all[NB].name
 ''')
 check('26q on the table: an ability used is its emblem and name over the card, and its name in the line; a status is its word over the one it lands on (an affliction with the curse\'s sound, a boon with the guard\'s); a healing by the turn, a cleansing and a price are shown; a blow says its ability; a blow a shield took whole reads "absorbed"',
       te('useF').endswith('|t Howl') and te('AR.MARK.howl[1]') in te('useF') and te('useL') == te('n1 .. ": Howl."') and te('useH') == '' and te('fxF') == 'Bleed' and te('fxL') == te('nb .. " is bleeding."') and te('fxH') == '846' and te('bnF') == 'Ward' and te('bnL') == te('n2 .. " is warded."') and te('bnH') == '7994'
-      and te('rgF') == '+7' and te('rgL') == te('n2 .. " recovers 7."') and te('rgH') == '23291' and te('clF') == 'Cleansed' and te('clL') == te('n2 .. " is cleansed."') and te('pyF') == '-9' and te('pyL') == te('n1 .. " pays 9 for Tithe."')
+      and te('rgF') == '+7' and te('rgL') == te('n2 .. " recovers 7."') and te('rgH') == '169288' and te('clF') == 'Cleansed' and te('clL') == te('n2 .. " is cleansed."') and te('pyF') == '-9' and te('pyL') == te('n1 .. " pays 9 for Tithe."')
       and te('hitL') == te('"Maul: " .. n1 .. " hits " .. nb .. " for 12."') and te('skF') == 'absorbed' and te('skF2') == '-4', (te('useF'), te('useL'), te('fxL'), te('fxH'), te('bnH'), te('rgL'), te('clL'), te('pyL'), te('hitL'), te('skF'), te('skF2')))
 # what drops what
 bx('''
@@ -6739,5 +6739,15 @@ check('51c a card\'s page counts its own points and the deck\'s; of a party lock
 check('51d spent from its page, a card\'s line says its points and what its twin got: the xp, and the levels it rose, heard as a level is; a card with no twin says its points alone',
       pe('lineUp') == 'Kobold is spent: 3 points to place. Its twin gets 105 xp and rises 2 levels.' and pe('lvUp') == 3 and not pe('hUp').endswith('23291') and '879' not in pe('hUp') and pe('hUp') != '' and pe('lineFlat') == 'Kobold is spent: 1 point to place. Its twin gets 15 xp.' and pe('hFlat').endswith('23291')
       and pe('lineLone') == 'Spider is spent: 1 point to place.' and pe('ptsEnd') == pe('ptsB') + 3 + 1 + 1, (pe('lineUp'), pe('lvUp'), pe('hUp'), pe('lineFlat'), pe('hFlat'), pe('lineLone'), pe('ptsEnd')))
+
+# 52. A HEAL IS NO ANVIL (0.1.1034). The player: "do we have access to actual healing sounds, spell sounds, hunter's mark, etc? right now Regen sounds like an anvil being struck". It was the reforging sound. (What each step sounds like: 13t, 26q.)
+px(r"""
+names = {}; for i = 1, #AR.SND.mend, 2 do names[#names + 1] = AR.SND.mend[i] .. "=" .. AR.SND.mend[i + 1] end; names = table.concat(names, ",")
+REFUSE = {}; realPlay = PlaySound; PlaySound = function(id, ch) if REFUSE[id] then return false end return realPlay(id, ch) end
+AR.SoundState.dead = {}; heard(); later(); s1 = AR.Sound("mend"); REFUSE[169288] = true; later(); s2 = AR.Sound("mend"); later(); s3 = AR.Sound("mend"); PlaySound = realPlay; AR.SoundState.dead = {}
+""")
+check('52a a heal sounds as the heal of the game\'s own auto-battles, and the reforging sound is not among a heal\'s any more (a card spent keeps it); regen and a cleanse sound as a heal does; a game that will not play it plays the next',
+      pe('names') == 'UI_ADVENTURES_HEAL_FOLLOWER=169288,JEWEL_CRAFTING_FINALIZE=10590' and pe('AR.SND_OF.mend') == 'mend' and pe('AR.SND_OF.regen') == 'mend' and pe('AR.SND_OF.cleanse') == 'mend' and pe('AR.SND.fold[1]') == 'UI_REFORGING_REFORGE'
+      and pe('s1') == 169288 and pe('s2') == 10590 and pe('s3') == 10590, (pe('names'), pe('s1'), pe('s2'), pe('s3')))
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

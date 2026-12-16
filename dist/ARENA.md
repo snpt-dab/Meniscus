@@ -104,6 +104,23 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A HEAL IS NO ANVIL (0.1.1034). The player: "do we have access to actual healing
+  sounds, spell sounds, hunter's mark, etc? right now Regen sounds like an anvil being
+  struck". A heal (Mend, Regen, a cleanse: `AR.SND.mend`) played the reforging sound,
+  picked by name in 0.1.917 and never heard by Claude; it IS an anvil. First in its list
+  now: `UI_ADVENTURES_HEAL_FOLLOWER` (169288), the heal of the game's own auto-battles
+  (the adventures table), named in this build's SoundKitConstants beside
+  `UI_ADVENTURES_AURA_APPLY`, `_AURA_REMOVE`, `_DEATH_FRIENDLY`, `_DEATH_ENEMY`,
+  `_DAMAGE_SWEETENER_MEDIUM` / `_LARGE`, `_DEFENSIVE_SWEETENER`, `_FINAL_DEATH`: a set
+  made for a fight like ours, NOT USED YET for the rest (offered to the player). UNHEARD:
+  if this game will not play 169288 and says nothing, a heal is silent; the saved
+  `arenasound` record says what was played. WHAT WAS FOUND about real spell sounds: the
+  game plays any sound it has by its number (`PlaySound`, and
+  `C_Sound.PlaySoundWithOptions` with a volume), but the interface's source names only
+  the sounds of its windows; a spell's number is in the game's data, not in that source,
+  so they have to be looked up outside and auditioned by ear (a `/men arena sound N`
+  command would do; proposed, not built). The saved record shows the game played every
+  sound asked of it so far, up to number 63971.
 - A CARD IS SPENT FOR POINTS THAT WAIT (0.1.1033; see the section of that name; tag
   `stage/before-spend-points`). The player, of the menu that listed every card of the
   party times every stat: "we need to adjust this "spend" as well. let's instead "spend"
