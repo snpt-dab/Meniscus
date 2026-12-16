@@ -6704,6 +6704,53 @@ end
 -- before (a row is as long as its cards, at the lane's middle). That
 -- version drew no place for a seat (Claude's reading, since corrected
 -- by the player): see THE SEATS' OUTLINES below.
+-- A DASHED OUTLINE (0.1.1012). The player: "let's make the positions dashed
+-- outlines until a card rests there". An outline here is a rounded shape
+-- in the rim's colour with a smaller one in the bed's colour over it
+-- (ns.RoundedRect twice), so there is no line to dash. The dashes are CUT:
+-- small patches in the lane's own colour laid over the rim along its four
+-- straight runs, as thick as the rim, never over a corner (the corners'
+-- arcs are the dashes there). Shown, the outline reads dashed; hidden, it
+-- is whole. A run of `run` units holds n dashes of AR.DASH.len with n + 1
+-- equal gaps, a gap at each end, next to the corner's arc.
+AR.DASH = { len = 9, gap = 6 }
+AR.LANE_FILL = { 0.06, 0.06, 0.07 }
+function AR.DashRuns(run)
+    local d = AR.DASH
+    if not plain(run) or run < d.len + 2 * d.gap then return 0, plain(run) and max(0, run) or 0 end
+    local n = floor((run - d.gap) / (d.len + d.gap))
+    return n, (run - n * d.len) / (n + 1)
+end
+-- The cuts for an outline on frame `f`, `w` by `h`, its rim `thick`, its
+-- corners `radius`, drawn at sublevel `sub` (over the rim and all that
+-- lies on it). Returns the list of patches.
+function AR.Dashes(f, w, h, thick, radius, sub)
+    local list, col = {}, AR.LANE_FILL
+    local function cut(point, x, y, pw, ph)
+        local t = f:CreateTexture(nil, "BACKGROUND", nil, sub)
+        t:SetColorTexture(col[1], col[2], col[3], 1)
+        t:SetSize(pw, ph)
+        t:SetPoint(point, f, point, x, y)
+        t.side = point
+        list[#list + 1] = t
+    end
+    local n, g = AR.DashRuns(w - 2 * radius)
+    for i = 0, n do
+        local x = radius + i * (AR.DASH.len + g)
+        cut("TOPLEFT", x, 0, g, thick)
+        cut("BOTTOMLEFT", x, 0, g, thick)
+    end
+    n, g = AR.DashRuns(h - 2 * radius)
+    for i = 0, n do
+        local y = radius + i * (AR.DASH.len + g)
+        cut("TOPLEFT", 0, -y, thick, g)
+        cut("TOPRIGHT", 0, -y, thick, g)
+    end
+    return list
+end
+function AR.DashShow(list, on)
+    for _, t in ipairs(type(list) == "table" and list or {}) do t:SetShown(on and true or false) end
+end
 function AR.MakeLanes()
     win.lanes = {}
     for _, row in ipairs(ROWS) do
@@ -6715,7 +6762,7 @@ function AR.MakeLanes()
         lane:SetFrameLevel(win:GetFrameLevel() + 2)
         lane:EnableMouse(false)
         ns.RoundedRect(lane, -8, 0, 10, 0.14, 0.14, 0.16, 1)
-        ns.RoundedRect(lane, -7, 1, 9, 0.06, 0.06, 0.07, 1)
+        ns.RoundedRect(lane, -7, 1, 9, AR.LANE_FILL[1], AR.LANE_FILL[2], AR.LANE_FILL[3], 1)
         win.lanes[row] = lane
         -- (its seats' outlines, AR.SeatsPaint: a frame a little larger
         -- than a card, so its rim shows around one standing in it)
@@ -6728,6 +6775,10 @@ function AR.MakeLanes()
             s:EnableMouse(false)
             ns.RoundedRect(s, -8, 0, 10, 0.21, 0.21, 0.24, 1)
             ns.RoundedRect(s, -7, 1, 9, 0.035, 0.035, 0.042, 1)
+            -- (dashed while nobody rests in it; a fault costs the dashes)
+            local ok, list = pcall(AR.Dashes, s, PW + 2 * AR.SLOT_OUT, PH + 2 * AR.SLOT_OUT, 1, 10, -6)
+            s.dashes = ok and list or nil
+            AR.DashShow(s.dashes, false)
             s:Hide()
             lane.slots[n] = s
         end
@@ -6747,28 +6798,35 @@ end
 -- be (AR.peek), the carried card's own place being the outline that says
 -- "Drop it here" (AR.DragPaint), which is not drawn twice.
 AR.SLOT_OUT = 2
--- How many seats each lane shows: { front =, back = }, 1 to AR.ROW.
+-- How many seats each lane shows: { front =, back = }, 1 to AR.ROW; and
+-- the lanes nobody stands in: { front = true / false, back = }.
 function AR.LaneSeats(spots, list, peek)
-    local of = { front = 0, back = 0 }
+    local of, none = { front = 0, back = 0 }, { front = true, back = true }
     for i, sp in ipairs(spots or {}) do
         local card = list and list[i]
         local p = (peek and card and peek.spots and peek.spots[card.u]) or sp
-        if type(p) == "table" and of[p.row] then of[p.row] = max(of[p.row], plain(p.of) and p.of or 1) end
+        if type(p) == "table" and of[p.row] then
+            of[p.row] = max(of[p.row], plain(p.of) and p.of or 1)
+            none[p.row] = false
+        end
     end
     local hole = peek and peek.hole
     if type(hole) == "table" and of[hole.row] then of[hole.row] = max(of[hole.row], plain(hole.of) and hole.of or 1) end
     for row, n in pairs(of) do of[row] = max(1, min(AR.ROW, floor(n))) end
-    return of
+    return of, none
 end
 function AR.SeatsPaint()
     if not (win and win.lanes) then return end
-    local of = AR.LaneSeats(AR.spots, S.cards, S.drag and AR.peek or nil)
+    local of, none = AR.LaneSeats(AR.spots, S.cards, S.drag and AR.peek or nil)
     for _, row in ipairs(ROWS) do
         local lane, seat = win.lanes[row], seats[row]
         local taken = (seat and seat:IsShown() and seat.of == of[row]) and seat.n or nil
         for n, s in ipairs(lane and lane.slots or {}) do
             local on = n <= of[row] and n ~= taken
             s:SetShown(on)
+            -- (dashed until a card rests there: the one seat of a lane
+            -- with nobody in it)
+            AR.DashShow(s.dashes, on and none[row])
             if on then
                 local x, y = spotAt(row, n, of[row])
                 s:ClearAllPoints()
@@ -6977,6 +7035,8 @@ local function build()
         ns.RoundedRect(seat, -8, 0, 11, 0.16, 0.16, 0.18, 1)
         ns.RoundedRect(seat, -7, 1.5, 10, 0.07, 0.07, 0.08, 1)
         seat.wash = ns.RoundedRect(seat, -6, 0, 11, T.accent[1], T.accent[2], T.accent[3], 0)
+        -- (a place nobody rests at yet: always dashed, AR.Dashes)
+        seat.dashes = select(2, pcall(AR.Dashes, seat, PW, PH, 1.5, 11, -5))
         local words = text(seat, 10, false, T.textDim)
         words:SetPoint("CENTER")
         words:SetText(seat.idle)

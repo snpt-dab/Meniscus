@@ -53,6 +53,7 @@ shelf ...") and is not repeated here. Newest decisions first.
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
   The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
+- A SEAT NOBODY RESTS IN IS DASHED (0.1.1012). See "A dashed outline". UNSEEN IN GAME.
 - EVERY SEAT IN A LANE HAS AN OUTLINE, FOR ONE, TWO OR THREE CARDS (0.1.1011). See "The
   seats' outlines". The ability drop chance was looked at and LEFT as it is. UNSEEN IN GAME.
 - ESCAPE CLOSES THE WINDOW, AND ASKS FIRST IN A FIGHT (0.1.1010). See "Escape". UNSEEN IN GAME.
@@ -150,6 +151,41 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## A dashed outline (0.1.1012; tag `stage/before-seat-dashes`)
+
+The player on 0.1.1011: "let's make the positions dashed outlines until a card rests there".
+
+**Read.** Of the places drawn, the ones nobody rests at are: the one seat of a lane with
+nobody in it, and, while a card is carried, the outline it would take ("Drop it here") and
+an empty row's aim. Those three are dashed now; a seat a card stands in is whole, as before.
+
+**How (Arena.lua "A DASHED OUTLINE": `AR.DASH`, `AR.LANE_FILL`, `AR.DashRuns`, `AR.Dashes`,
+`AR.DashShow`; `s.dashes`, `seat.dashes`).** An outline here is two rounded shapes, the
+rim's colour under the bed's, so there is no line to dash. The dashes are CUT: patches in
+the lane's own colour over the rim along its four straight runs, as thick as the rim (1
+for a seat, 1.5 for the drop outline), never over a corner; the corners' arcs are the
+dashes there. A run holds n dashes of 9 with n + 1 equal gaps (6 at least), a gap at each
+end. Shown, the outline reads dashed; hidden, whole. `AR.LaneSeats` hands back a second
+table, the lanes nobody stands in (or would, in a carry's preview). If the cuts cannot be
+made the outlines are whole and the window is built all the same.
+
+**Claude's, unasked:** dash 9 and gap 6; the corners left as arcs; the carried card's
+outline and the row's aim dashed too.
+
+**Not known.** That a cut lies exactly on the rim at every interface scale (both are placed
+from the same edge by the same number, but a rim one unit thick is under a pixel at small
+scales: a hairline of rim left beside a cut, or a cut a hair into the bed, is the thing to
+look for). If so: make the cut a little thicker and give an empty seat the lane's colour
+for its bed.
+
+**The tests.** Section 34 (four checks: the cuts' places on all four sides worked out from
+the frames, which seats are dashed at every count and in a carry, the cuts not made).
+25 bugs put back, 24 caught at first (3 by a crash); the miss was a real gap (a run too
+short for a dash was only tried at one length): the check now tries shorter ones and
+catches it.
+
+**Unseen in game:** all of it.
 
 ## The seats' outlines (0.1.1011; tag `stage/before-seat-outlines`)
 

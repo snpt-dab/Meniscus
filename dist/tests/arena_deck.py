@@ -104,6 +104,7 @@ function M:EnableMouseWheel(on) self.wheel = on end
 function M:GetWidth() return self.w or 100 end
 function M:SetPoint(...) self.point = { ... }; self.npoints = (self.npoints or 0) + 1 end
 function M:SetSize(w, h) self.w, self.h = w, h end
+function M:SetColorTexture(r, g, b, a) self.ctex = { r, g, b, a } end
 function M:SetScale(s) self.scale = s end
 function M:SetFrameLevel(l) self.flevel = l end
 function M:GetFrameLevel() return self.flevel or 1 end
@@ -4111,7 +4112,7 @@ over("front", 2, 2); GH.scripts.OnUpdate(GH); drop(t4); let = { f = fits("front"
 hold(C[1], "back", 1, 1); cross = { f = fits("front", 1), b = fits("back", 1), sf = SF.shown, sb = SB.shown }; drop(C[1]); crossed = { f = fits("front", 1), b = fits("back", 1), h = housed() }
 -- a fight: the seats stay as the party stood
 seat({ D[1], D[2] }, { D[3] }); AR:Scout(); AR:Fight(); st = S.state; inFight = { f = fits("front", 2), b = fits("back", 1) }
-k = 0; while S.state == "fight" and k < 5000 do AR.Tick(nil, AR.StepNow()); k = k + 1 end; AR:Go(); over = { st = S.state, f = fits("front", 2) or fits("front", 1) or fits("front", 3), k = shownIn("front") + shownIn("back") }
+k = 0; while S.state == "fight" and k < 5000 do AR.Tick(nil, AR.StepNow()); k = k + 1 end; AR:Go(); ended = { st = S.state, f = fits("front", 2) or fits("front", 1) or fits("front", 3), k = shownIn("front") + shownIn("back") }
 """)
 check('33d while a card is carried over a row the outlines are those of the row as it would be: its cards make room and stand in theirs, the carried card\'s own place is the outline that says "Drop it here" (not drawn twice); an empty row\'s aim stands in for its one outline; carried on to nowhere, the row as it is; let go, every card in an outline again; one of the party carried across: both lanes as they would be',
       se('carried.drag') is True and se('carried.f') is True and se('carried.cardMoved') is True and se('carried.hole') is True and se('carried.b') is True and se('carried.aim') is True
@@ -4119,7 +4120,7 @@ check('33d while a card is carried over a row the outlines are those of the row 
       and se('cross.f and cross.b') is True and not se('cross.sf') and not se('cross.sb') and se('crossed.f and crossed.b and crossed.h') is True,
       [se(k) for k in ('carried.drag', 'carried.f', 'carried.cardMoved', 'carried.hole', 'carried.b', 'carried.aim', 'nowhere.f', 'nowhere.fAim', 'nowhere.b', 'let.f', 'let.b', 'let.h', 'let.party', 'cross.f', 'cross.b', 'crossed.h')])
 check('33e in a fight the seats stay as the party stood; after it they are drawn again',
-      se('st') == 'fight' and se('inFight.f and inFight.b') is True and se('over.st') != 'fight' and se('over.f') is True and se('over.k >= 2'), (se('st'), se('inFight.f'), se('inFight.b'), se('over.st'), se('over.k')))
+      se('st') == 'fight' and se('inFight.f and inFight.b') is True and se('ended.st') != 'fight' and se('ended.f') is True and se('ended.k >= 2'), (se('st'), se('inFight.f'), se('inFight.b'), se('ended.st'), se('ended.k')))
 sx(r"""
 ls = AR.LaneSeats
 c0 = ls(nil); c1 = ls({ { row = "front", n = 1, of = 9 }, { row = "side", n = 1, of = 2 }, "x" }); c2 = ls({ { row = "back", n = 1 } }, nil, { hole = { row = "front", n = 2, of = 2 } })
@@ -4130,6 +4131,58 @@ slots0 = LN.front.slots; LN.front.slots = nil; okNone = pcall(AR.SeatsPaint); LN
 """)
 check('33f how many seats a lane shows: one with nobody, never more than three, a place in no row counted nowhere, a carried card\'s place counted, a card counted where it would stand; a fault in the outlines costs the outlines and not the window',
       se('counts') is True and se('okDraw') is True and se('shownStill') is True and se('okNone') is True, (se('c1.front'), se('c2.front'), se('c3.front'), se('c3.back'), se('okDraw')))
+
+# 34. A DASHED OUTLINE (0.1.1012). The player: "let's make the positions dashed outlines until a card rests there".
+sx(r"""
+-- (the cuts of one side of an outline, in order along it: { start, length, thickness })
+function side(list, name, flat)
+  local t = {}
+  for _, p in ipairs(list) do
+    local along = flat and p.w > p.h or (not flat and p.h > p.w)
+    if p.side == name and along then t[#t + 1] = flat and { p.point[4], p.w, p.h } or { -p.point[5], p.h, p.w } end
+  end
+  table.sort(t, function(x, y) return x[1] < y[1] end)
+  return t
+end
+-- (a side's cuts: from the corner's end to the other corner's start, a gap first and last, dashes of AR.DASH.len between, each cut `thick`)
+function dashed(t, len, radius, thick)
+  if #t < 2 then return false end
+  if not near(t[1][1], radius) or not near(t[#t][1] + t[#t][2], len - radius) then return false end
+  for i, c in ipairs(t) do
+    if not near(c[3], thick) or c[2] < AR.DASH.gap - 0.001 or not near(c[2], t[1][2]) then return false end
+    if i > 1 and not near(c[1] - (t[i - 1][1] + t[i - 1][2]), AR.DASH.len) then return false end
+  end
+  return true
+end
+function lit(list) local k = 0; for _, p in ipairs(list) do if p.shown then k = k + 1 end end return k end
+function lane3(p) return p.ctex and near(p.ctex[1], AR.LANE_FILL[1]) and near(p.ctex[2], AR.LANE_FILL[2]) and near(p.ctex[3], AR.LANE_FILL[3]) and p.ctex[4] == 1 end
+s1 = LN.front.slots[1]; dl = s1.dashes; W1, H1 = s1.w, s1.h
+shape = { n = #dl, top = dashed(side(dl, "TOPLEFT", true), W1, 10, 1), bottom = dashed(side(dl, "BOTTOMLEFT", true), W1, 10, 1), left = dashed(side(dl, "TOPLEFT", false), H1, 10, 1), right = dashed(side(dl, "TOPRIGHT", false), H1, 10, 1), ntop = #side(dl, "TOPLEFT", true), nleft = #side(dl, "TOPLEFT", false) }
+colour = true; for _, p in ipairs(dl) do if not (lane3(p) and p.parent == s1 and p.point[2] == s1) then colour = false end end
+all3 = true; for _, row in ipairs({ "front", "back" }) do for n = 1, 3 do local d = LN[row].slots[n].dashes; if not (type(d) == "table" and #d == #dl) then all3 = false end end end
+r1n, r1g = AR.DashRuns(114); r2n, r2g = AR.DashRuns(20); r3n, r3g = AR.DashRuns(nil); r4n, r4g = AR.DashRuns(21); r5n, r5g = AR.DashRuns(3); r6n, r6g = AR.DashRuns(-4)
+runs = { whole = near(r1n * AR.DASH.len + (r1n + 1) * r1g, 114) and r1n >= 3 and r1g >= AR.DASH.gap, short = r2n == 0 and near(r2g, 20) and r5n == 0 and near(r5g, 3) and r6n == 0 and r6g == 0, none = r3n == 0 and r3g == 0, least = r4n == 1 and near(r4g, 6) }
+-- nobody in a lane: its one seat is dashed; a card rests there: whole; gone again: dashed again
+seat({}, {}); e0 = { f = lit(LN.front.slots[1].dashes) == #dl, b = lit(LN.back.slots[1].dashes) == #dl, fs = LN.front.slots[1].shown }
+seat({ D[1] }, {}); e1 = { f = lit(LN.front.slots[1].dashes), b = lit(LN.back.slots[1].dashes) == #dl }
+seat({ D[1], D[2], D[3] }, { D[4] }); e3 = { f = lit(LN.front.slots[1].dashes) + lit(LN.front.slots[2].dashes) + lit(LN.front.slots[3].dashes), b = lit(LN.back.slots[1].dashes) }
+seat({}, { D[2], D[3] }); e2 = { f = lit(LN.front.slots[1].dashes) == #dl, b = lit(LN.back.slots[1].dashes) + lit(LN.back.slots[2].dashes) }
+-- the outline a carried card would take: always dashed (nobody rests there yet), cut as thick as its own rim
+sd = SF.dashes; drop1 = { n = #sd, top = dashed(side(sd, "TOPLEFT", true), SF.w, 11, 1.5), left = dashed(side(sd, "TOPLEFT", false), SF.h, 11, 1.5), lit = lit(sd) == #sd, back = type(SB.dashes) == "table" and lit(SB.dashes) == #SB.dashes and #SB.dashes == #sd }
+-- a card of the party carried to the empty row stands there in the preview: that seat is whole; the row it left shows its aim, dashed, in its seat's place
+seat({ D[1] }, {}); hold(C[1], "back", 1, 1); across = { b = lit(LN.back.slots[1].dashes), f = SF.shown and lit(SF.dashes) == #SF.dashes, bs = LN.back.slots[1].shown, fs = LN.front.slots[1].shown }; drop(C[1])
+""")
+check('34a an outline is dashed by CUTS: patches in the lane\'s own colour over the rim, as thick as the rim, on each of the four straight sides from one corner\'s end to the next corner\'s start, a gap first and last and dashes of one length between; every seat of both lanes has them; a run too short for a dash is one gap, and a run that just holds one has it in the middle',
+      se('shape.top and shape.bottom and shape.left and shape.right') is True and se('shape.n == 2 * shape.ntop + 2 * shape.nleft') and se('shape.ntop >= 4 and shape.nleft >= 6') and se('colour') is True and se('all3') is True
+      and se('runs.whole and runs.short and runs.none and runs.least') is True, [se(k) for k in ('shape.n', 'shape.ntop', 'shape.nleft', 'shape.top', 'shape.bottom', 'shape.left', 'shape.right', 'colour', 'all3', 'runs.whole', 'runs.short', 'runs.none', 'runs.least')])
+check('34b "dashed outlines until a card rests there": the one seat of a lane with nobody in it is dashed; with a card resting in it the outline is whole (one, two or three cards; the other lane on its own); empty again, dashed again',
+      se('e0.f and e0.b and e0.fs') is True and se('e1.f') == 0 and se('e1.b') is True and se('e3.f') == 0 and se('e3.b') == 0 and se('e2.f') is True and se('e2.b') == 0, [se(k) for k in ('e0.f', 'e0.b', 'e1.f', 'e1.b', 'e3.f', 'e3.b', 'e2.f', 'e2.b')])
+check('34c the outline a carried card would take is dashed too (nobody rests there yet), cut as thick as its own rim, in both rows; a card of the party carried to the empty row stands there in the preview, so that seat is whole, and the row it left shows its dashed aim in its seat\'s place',
+      se('drop1.n > 0 and drop1.top and drop1.left and drop1.lit and drop1.back') is True and se('across.b') == 0 and se('across.f and across.bs') is True and se('across.fs') is False, [se(k) for k in ('drop1.n', 'drop1.top', 'drop1.left', 'drop1.lit', 'drop1.back', 'across.b', 'across.f')])
+wd = fresh()
+wd.execute('PEEKING = false; AR.Dashes = function() error("no") end; MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); a.party = {}; a.back = {}; ok = pcall(AR.Refresh, AR); s1 = win.lanes.front.slots[1]; up = win.shown; one = s1.shown; d = s1.dashes; fail = MinimalUIDB.arenafail')
+check('34d the dashes can\'t be made: the window and the outlines are there all the same, whole',
+      wd.eval('ok') is True and wd.eval('up') is True and wd.eval('one') is True and wd.eval('d') is None and wd.eval('fail') is None, (wd.eval('ok'), wd.eval('up'), wd.eval('one'), wd.eval('fail')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
