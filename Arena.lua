@@ -5678,6 +5678,7 @@ function AR:Refresh()
     win.speed:SetShown(S.land ~= nil or S.boss ~= nil)
     -- (the fight is over: nothing is left to ask about)
     if win.leave and S.state ~= "fight" then win.leave:Hide() end
+    pcall(AR.SeatsPaint)
     if win.speed.Refresh then win.speed:Refresh() end
     -- the deck: a list, the wheel moves it
     local list = AR.DeckList(a, AR.db and AR.db.deckSort or "found", AR.scale or 1)
@@ -5882,8 +5883,9 @@ end
 -- OUTLINE marks the place it would take ("Drop it here"), or a wash lies on
 -- the card it would send away. A row with nobody in it that could take the
 -- card shows a dim outline at its middle, so there is somewhere to aim
--- (Claude's, unasked; at rest no empty place is ever drawn). Drawn anew
--- only when the row or the turn under the mouse changes.
+-- (Claude's, unasked). At rest the seats have outlines of their own
+-- (AR.SeatsPaint), which follow what is shown here. Drawn anew only
+-- when the row or the turn under the mouse changes.
 function AR.DragPaint()
     if not win then return end
     local d = S.drag
@@ -5909,6 +5911,7 @@ function AR.DragPaint()
         local hole = peek and peek.hole and peek.hole.row == row and peek.hole or nil
         local open = not hole and a and held[row] == 0 and AR.DropKind(a, d.card.u, row) == "add"
         seat:SetShown((hole or open) and true or false)
+        seat.n, seat.of = hole and hole.n or 1, hole and hole.of or 1
         if hole or open then
             local x, y = spotAt(row, hole and hole.n or 1, hole and hole.of or 1)
             seat:ClearAllPoints()
@@ -5930,6 +5933,7 @@ function AR.DragPaint()
         win.aim:ClearAllPoints()
         win.aim:SetPoint("TOPLEFT", win, "TOPLEFT", x, -y)
     end
+    pcall(AR.SeatsPaint)
 end
 -- The small card that follows the mouse.
 function AR.GhostFill(card)
@@ -6697,9 +6701,9 @@ end
 -- seats for front and back, always visible." A lane for each row, under
 -- its heading, from the first seat's top to the side's foot, drawn
 -- whether or not anybody stands in it. The cards in a lane stand as
--- before (a row is as long as its cards, at the lane's middle): READ
--- AS the lanes being what is always seen, not a drawn place for each
--- of the three seats. Claude's reading.
+-- before (a row is as long as its cards, at the lane's middle). That
+-- version drew no place for a seat (Claude's reading, since corrected
+-- by the player): see THE SEATS' OUTLINES below.
 function AR.MakeLanes()
     win.lanes = {}
     for _, row in ipairs(ROWS) do
@@ -6713,6 +6717,64 @@ function AR.MakeLanes()
         ns.RoundedRect(lane, -8, 0, 10, 0.14, 0.14, 0.16, 1)
         ns.RoundedRect(lane, -7, 1, 9, 0.06, 0.06, 0.07, 1)
         win.lanes[row] = lane
+        -- (its seats' outlines, AR.SeatsPaint: a frame a little larger
+        -- than a card, so its rim shows around one standing in it)
+        lane.slots = {}
+        for n = 1, AR.ROW do
+            local s = CreateFrame("Frame", nil, win)
+            s.row, s.n = row, n
+            s:SetSize(PW + 2 * AR.SLOT_OUT, PH + 2 * AR.SLOT_OUT)
+            s:SetFrameLevel(win:GetFrameLevel() + 3) -- (over its lane, under a card)
+            s:EnableMouse(false)
+            ns.RoundedRect(s, -8, 0, 10, 0.21, 0.21, 0.24, 1)
+            ns.RoundedRect(s, -7, 1, 9, 0.035, 0.035, 0.042, 1)
+            s:Hide()
+            lane.slots[n] = s
+        end
+    end
+end
+-- THE SEATS' OUTLINES (0.1.1011). The player: "fixed seat outlines in the
+-- lanes, but they need to be dynamic to fit 1, 2, or 3", then, with a
+-- drawing: "there should be 5 card positions ... the column on the left is
+-- used for single card or 3 cards. the column on the right is used only
+-- for 2 cards. but again, overlayed", and "so if no cards on in a lane,
+-- only the vertically center single slot shows". The five places are the
+-- ones the cards have stood at since the rows were centred (spotAt: one at
+-- the lane's middle, two about it, three filling it); what is new is that
+-- each is DRAWN: a lane shows an outline for every card standing in it, at
+-- the places that many take, and an empty lane one at its middle. While a
+-- card is carried over a row the outlines are those of the row as it would
+-- be (AR.peek), the carried card's own place being the outline that says
+-- "Drop it here" (AR.DragPaint), which is not drawn twice.
+AR.SLOT_OUT = 2
+-- How many seats each lane shows: { front =, back = }, 1 to AR.ROW.
+function AR.LaneSeats(spots, list, peek)
+    local of = { front = 0, back = 0 }
+    for i, sp in ipairs(spots or {}) do
+        local card = list and list[i]
+        local p = (peek and card and peek.spots and peek.spots[card.u]) or sp
+        if type(p) == "table" and of[p.row] then of[p.row] = max(of[p.row], plain(p.of) and p.of or 1) end
+    end
+    local hole = peek and peek.hole
+    if type(hole) == "table" and of[hole.row] then of[hole.row] = max(of[hole.row], plain(hole.of) and hole.of or 1) end
+    for row, n in pairs(of) do of[row] = max(1, min(AR.ROW, floor(n))) end
+    return of
+end
+function AR.SeatsPaint()
+    if not (win and win.lanes) then return end
+    local of = AR.LaneSeats(AR.spots, S.cards, S.drag and AR.peek or nil)
+    for _, row in ipairs(ROWS) do
+        local lane, seat = win.lanes[row], seats[row]
+        local taken = (seat and seat:IsShown() and seat.of == of[row]) and seat.n or nil
+        for n, s in ipairs(lane and lane.slots or {}) do
+            local on = n <= of[row] and n ~= taken
+            s:SetShown(on)
+            if on then
+                local x, y = spotAt(row, n, of[row])
+                s:ClearAllPoints()
+                s:SetPoint("TOPLEFT", win, "TOPLEFT", x - AR.SLOT_OUT, -(y - AR.SLOT_OUT))
+            end
+        end
     end
 end
 

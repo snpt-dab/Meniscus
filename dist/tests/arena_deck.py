@@ -4039,5 +4039,97 @@ wn.execute('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; u
 check('32f the frame can\'t be made: the window is built all the same, its own name stands in the game\'s list as before, and Escape hides it',
       wn.eval('up') is True and wn.eval('own') == 1 and wn.eval('esc') == 0 and wn.eval('found') is True and wn.eval('after') is False and wn.eval('fail') is None, (wn.eval('up'), wn.eval('own'), wn.eval('found'), wn.eval('after')))
 
+# 33. THE SEATS' OUTLINES (0.1.1011). The player: "fixed seat outlines in the lanes, but they need to be dynamic to fit 1, 2,
+# or 3"; "there should be 5 card positions ... the column on the left is used for single card or 3 cards. the column on the
+# right is used only for 2 cards. but again, overlayed"; "so if no cards on in a lane, only the vertically center single slot shows".
+ws = fresh()
+se, sx = ws.eval, ws.execute
+sx(r"""
+PEEKING = false
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); LN = win.lanes; LY = AR.Layout; C = AR.Cards; TL = AR.Tiles; DZ = win.cols; GH = win.ghost; SF, SB = AR.Seats.front, AR.Seats.back
+function K(f) return f.scale or 1 end function X(f) return f.point[4] * K(f) end function Y(f) return -f.point[5] * K(f) end function near(p, q) return math.abs(p - q) < 0.001 end
+PWt, PHt = LY.cardW * LY.pk, LY.cardH * LY.pk
+for _, id in ipairs({ 10, 11, 12 }) do AR.Add(a, { id = id, q = 1 }) end
+D = a.deck
+function seat(front, back) a.party = {}; a.back = {}; for _, c in ipairs(front) do a.party[#a.party + 1] = c.u end; for _, c in ipairs(back) do a.party[#a.party + 1] = c.u; a.back[c.u] = true end; AR:Refresh() end
+-- (a lane shows exactly the outlines of `of` cards, each two units outside the place a card takes; `skip`: but that one)
+function fits(row, of, skip)
+  for n, s in ipairs(LN[row].slots) do
+    local want = n <= of and n ~= skip
+    if (s.shown and true or false) ~= want then return false end
+    if want then local x, y = LY.SpotAt(row, n, of); if not (near(s.point[4], x - 2) and near(-s.point[5], y - 2) and s.point[2] == win) then return false end end
+  end
+  return true
+end
+function shownIn(row) local k = 0; for _, s in ipairs(LN[row].slots) do if s.shown then k = k + 1 end end return k end
+-- (every card of the party stands in an outline of its own row)
+function housed()
+  for i = 1, #S.party do
+    local c, row, ok = C[i], AR.spots[i].row, false
+    if not c.shown then return false end
+    for _, s in ipairs(LN[row].slots) do if s.shown and near(X(c), s.point[4] + 2) and near(Y(c), -s.point[5] + 2) then ok = true end end
+    if not ok then return false end
+  end
+  return true
+end
+function tileOf(card) for _, b in ipairs(TL) do if b.card == card and b.shown then return b end end end
+function over(row, n, of) for r, z in pairs(DZ) do z.IsMouseOver = function() return row == r end end; win.deckSide.IsMouseOver = function() return row == "deck" end; win.traySide.IsMouseOver = function() return false end; if n then local _, y = LY.SpotAt(row, n, of); AR.MouseDown = function() return y + 10 end else AR.MouseDown = function() return nil end end end
+GetCursorPosition = function() return 500, 400 end; IsMouseButtonDown = function() return true end; GH.GetEffectiveScale = function() return 2 end
+function hold(from, row, n, of) from.scripts.OnDragStart(from); over(row, n, of); GH.scripts.OnUpdate(GH) end
+function drop(from) from.scripts.OnDragStop(from); over(nil) end
+over(nil)
+s1 = LN.front.slots[1]
+made = { nf = #LN.front.slots, nb = #LN.back.slots, w = s1.w, h = s1.h, parent = s1.parent == win, mouse = s1.mouse, overLane = s1.flevel > LN.front.flevel, underCard = s1.flevel < C[1].flevel, out = AR.SLOT_OUT, pad = LY.lanePad }
+function yOf(n, of) return (select(2, LY.SpotAt("front", n, of))) end
+five = { mid = near(yOf(1, 1), yOf(2, 3)), up = near(yOf(1, 2), (yOf(1, 3) + yOf(2, 3)) / 2), down = near(yOf(2, 2), (yOf(2, 3) + yOf(3, 3)) / 2), apart = yOf(1, 3) < yOf(1, 2) and yOf(1, 2) < yOf(2, 3) and yOf(2, 3) < yOf(2, 2) and yOf(2, 2) < yOf(3, 3) }
+seat({}, {}); n0 = { f = fits("front", 1), b = fits("back", 1), mid = near(-LN.front.slots[1].point[5], yOf(2, 3) - 2), k = shownIn("front") + shownIn("back") }
+seat({ D[1] }, {}); n1 = { f = fits("front", 1), b = fits("back", 1), h = housed() }
+seat({ D[1], D[2] }, {}); n2 = { f = fits("front", 2), b = fits("back", 1), h = housed() }
+seat({ D[1], D[2], D[3] }, {}); n3 = { f = fits("front", 3), b = fits("back", 1), h = housed() }
+seat({ D[1], D[2], D[3] }, { D[4], D[5] }); n5 = { f = fits("front", 3), b = fits("back", 2), h = housed(), party = #S.party }
+seat({}, { D[1], D[2], D[3] }); nb = { f = fits("front", 1), b = fits("back", 3), h = housed() }
+seat({ D[2] }, { D[1] }); n11 = { f = fits("front", 1), b = fits("back", 1), h = housed() }
+""")
+check('33a an outline for each of a lane\'s three seats: a frame of the window\'s, two units larger than a card on every side (inside the lane\'s margin), over its lane and under a card, no mouse',
+      se('made.nf') == 3 and se('made.nb') == 3 and se('near(made.w, PWt + 4) and near(made.h, PHt + 4)') and se('made.parent') is True and se('made.mouse') is False and se('made.overLane') is True and se('made.underCard') is True and se('made.out') == 2 and se('made.out < made.pad'),
+      (se('made.nf'), se('made.w'), se('made.h'), se('made.mouse')))
+check('33b "there should be 5 card positions ... overlayed": one card stands where the middle of three does, two stand halfway between the places of three: five places in a lane, top to bottom',
+      se('five.mid') is True and se('five.up') is True and se('five.down') is True and se('five.apart') is True)
+check('33c "so if no cards on in a lane, only the vertically center single slot shows": nobody seated, each lane shows one outline at its middle; "dynamic to fit 1, 2, or 3": one card, one outline at the middle; two, the two halfway places; three, the three; and every card stands in an outline of its row (front and back, a full party of five, the back row alone, one in each)',
+      se('n0.f and n0.b and n0.mid') is True and se('n0.k') == 2 and se('n1.f and n1.b and n1.h') is True and se('n2.f and n2.b and n2.h') is True and se('n3.f and n3.b and n3.h') is True and se('n5.f and n5.b and n5.h') is True and se('n5.party') == 5
+      and se('nb.f and nb.b and nb.h') is True and se('n11.f and n11.b and n11.h') is True,
+      [se(k) for k in ('n0.f', 'n0.b', 'n0.mid', 'n1.f', 'n1.h', 'n2.f', 'n2.h', 'n3.f', 'n3.h', 'n5.f', 'n5.b', 'n5.h', 'nb.b', 'nb.h', 'n11.h')])
+sx(r"""
+-- a card from the deck carried over the front row, at its second turn: the row as it would be, two seats; the carried
+-- card's own is the outline that says so, not drawn twice; the empty back row's aim likewise
+seat({ D[1] }, {}); t4 = tileOf(D[4]); hold(t4, "front", 2, 2)
+carried = { drag = S.drag ~= nil, f = fits("front", 2, 2), cardMoved = near(Y(C[1]), yOf(1, 2)), hole = SF.shown and near(SF.point[4], (select(1, LY.SpotAt("front", 2, 2)))) and near(-SF.point[5], yOf(2, 2)), b = fits("back", 1, 1), aim = SB.shown }
+-- carried on to nowhere: the front row as it is; the back row's aim still stands in for its outline
+over(nil); GH.scripts.OnUpdate(GH); nowhere = { f = fits("front", 1), fAim = SF.shown, b = fits("back", 1, 1) }
+over("front", 2, 2); GH.scripts.OnUpdate(GH); drop(t4); let = { f = fits("front", 2), b = fits("back", 1), h = housed(), party = #a.party, sf = SF.shown, sb = SB.shown }
+-- one of the party carried to the other row: both lanes as they would be
+hold(C[1], "back", 1, 1); cross = { f = fits("front", 1), b = fits("back", 1), sf = SF.shown, sb = SB.shown }; drop(C[1]); crossed = { f = fits("front", 1), b = fits("back", 1), h = housed() }
+-- a fight: the seats stay as the party stood
+seat({ D[1], D[2] }, { D[3] }); AR:Scout(); AR:Fight(); st = S.state; inFight = { f = fits("front", 2), b = fits("back", 1) }
+k = 0; while S.state == "fight" and k < 5000 do AR.Tick(nil, AR.StepNow()); k = k + 1 end; AR:Go(); over = { st = S.state, f = fits("front", 2) or fits("front", 1) or fits("front", 3), k = shownIn("front") + shownIn("back") }
+""")
+check('33d while a card is carried over a row the outlines are those of the row as it would be: its cards make room and stand in theirs, the carried card\'s own place is the outline that says "Drop it here" (not drawn twice); an empty row\'s aim stands in for its one outline; carried on to nowhere, the row as it is; let go, every card in an outline again; one of the party carried across: both lanes as they would be',
+      se('carried.drag') is True and se('carried.f') is True and se('carried.cardMoved') is True and se('carried.hole') is True and se('carried.b') is True and se('carried.aim') is True
+      and se('nowhere.f') is True and not se('nowhere.fAim') and se('nowhere.b') is True and se('let.f and let.b and let.h') is True and se('let.party') == 2 and not se('let.sf') and not se('let.sb')
+      and se('cross.f and cross.b') is True and not se('cross.sf') and not se('cross.sb') and se('crossed.f and crossed.b and crossed.h') is True,
+      [se(k) for k in ('carried.drag', 'carried.f', 'carried.cardMoved', 'carried.hole', 'carried.b', 'carried.aim', 'nowhere.f', 'nowhere.fAim', 'nowhere.b', 'let.f', 'let.b', 'let.h', 'let.party', 'cross.f', 'cross.b', 'crossed.h')])
+check('33e in a fight the seats stay as the party stood; after it they are drawn again',
+      se('st') == 'fight' and se('inFight.f and inFight.b') is True and se('over.st') != 'fight' and se('over.f') is True and se('over.k >= 2'), (se('st'), se('inFight.f'), se('inFight.b'), se('over.st'), se('over.k')))
+sx(r"""
+ls = AR.LaneSeats
+c0 = ls(nil); c1 = ls({ { row = "front", n = 1, of = 9 }, { row = "side", n = 1, of = 2 }, "x" }); c2 = ls({ { row = "back", n = 1 } }, nil, { hole = { row = "front", n = 2, of = 2 } })
+c3 = ls({ { row = "front", n = 1, of = 1 } }, { { u = 7 } }, { spots = { [7] = { row = "back", n = 1, of = 1 } } })
+counts = (c0.front == 1 and c0.back == 1) and (c1.front == 3 and c1.back == 1) and (c2.front == 2 and c2.back == 1) and (c3.front == 1 and c3.back == 1)
+seat({ D[1] }, {}); real = AR.SeatsPaint; AR.SeatsPaint = function() error("no") end; okDraw = pcall(AR.Refresh, AR); shownStill = win.shown; AR.SeatsPaint = real
+slots0 = LN.front.slots; LN.front.slots = nil; okNone = pcall(AR.SeatsPaint); LN.front.slots = slots0
+""")
+check('33f how many seats a lane shows: one with nobody, never more than three, a place in no row counted nowhere, a carried card\'s place counted, a card counted where it would stand; a fault in the outlines costs the outlines and not the window',
+      se('counts') is True and se('okDraw') is True and se('shownStill') is True and se('okNone') is True, (se('c1.front'), se('c2.front'), se('c3.front'), se('c3.back'), se('okDraw')))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -53,6 +53,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
   The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
+- EVERY SEAT IN A LANE HAS AN OUTLINE, FOR ONE, TWO OR THREE CARDS (0.1.1011). See "The
+  seats' outlines". The ability drop chance was looked at and LEFT as it is. UNSEEN IN GAME.
 - ESCAPE CLOSES THE WINDOW, AND ASKS FIRST IN A FIGHT (0.1.1010). See "Escape". UNSEEN IN GAME.
 - AN ABILITY FOUND IS SLAMMED ONTO THE SCREEN; A TALKED-TO CARD'S ABILITY GOES BY ITS TITLE
   (0.1.1010). See "An ability found, slammed" and "What a talked-to card can do". UNSEEN IN GAME.
@@ -148,6 +150,48 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The seats' outlines (0.1.1011; tag `stage/before-seat-outlines`)
+
+The player: "first let's work on ability drop chance and fixed seat outlines in the lanes,
+but they need to be dynamic to fit 1, 2, or 3". Asked which way, they drew it: "there
+should be 5 card positions" (four lines on the left, three on the right, set half a card
+lower) "to demonstrate ^, but they overlay. the column on the left is used for single card
+or 3 cards. the column on the right is used only for 2 cards. but again, overlayed. they're
+split to illustrate the rows." And: "so if no cards on in a lane, only the vertically center
+single slot shows".
+
+**Read.** Those five places are where the cards have stood since the rows were centred
+(`spotAt(row, n, of)`: one at the lane's middle, two about it, three filling it). Nothing
+about where a card stands changed. What was missing is that a place was never DRAWN (0.1.1006
+drew the lanes only: "Claude's reading", now corrected by the player).
+
+**Built (Arena.lua "THE SEATS' OUTLINES": `lane.slots`, `AR.SLOT_OUT`, `AR.LaneSeats`,
+`AR.SeatsPaint`).** Each lane has three outline frames, a little larger than a card
+(`SLOT_OUT` 2 on every side, inside the lane's margin of 4), over the lane and under the
+cards: a hairline rim and a darker bed. Shown: as many as cards stand in the lane, at the
+places that many take; ONE at the middle of an empty lane. Drawn with the table and at
+every change of what a carried card is over. While a card is carried over a row the
+outlines are those of the row as it would be (`AR.peek`); the carried card's own place is
+the outline that already said "Drop it here", and an empty row's aim outline stands in for
+its one seat, so neither is drawn twice (`seat.n`, `seat.of`). In a fight the seats stay as
+the party stood. A fault costs the outlines and not the table.
+
+**Claude's, unasked:** the outline's look (rim 0.21 grey, bed darker than the lane, 2 units
+outside the card, no words in it); that the outlines follow a carried card's preview.
+
+**The ability drop chance.** Asked with numbers (1 kill in 30 now, elite 1 in 10, rare 1 in
+3, world boss 1 in 2; Arena fights none; one ability in the player's deck); the choice made
+on the card was "Leave it". NOT changed. Still open if they come back to it.
+
+**The tests.** Section 33 (six checks: the frames, the five places, every count in both
+lanes with every card in an outline, a carry, a fight, the counting and a fault). 28 bugs put back, 25 caught (2 by a crash). Not caught, three
+doubled safeguards: the drop outline asked whether it is of the lane's own layout (it always
+is), a peek asked for only while a card is carried (it is cleared when the carry ends), and
+the outlines hidden at their making (the first drawing of the table sets them).
+
+**Unseen in game:** all of it. To look at first: whether the rim reads around a card at
+all (it is two units), and whether an empty lane's one outline is what was meant.
 
 ## Escape (0.1.1010)
 
