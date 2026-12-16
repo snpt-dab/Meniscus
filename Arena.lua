@@ -175,8 +175,8 @@ AR.STAMINA, AR.REST = 3, 300
 -- the fight of five (0.1.971).
 AR.STATS = { "str", "agi", "sta", "int", "spi" }
 AR.STAT = {
-    str = { word = "Strength", does = "How hard its blows land." },
-    agi = { word = "Agility", does = "How early in a round it acts, and how often a blow aimed at it misses." },
+    str = { word = "Strength", does = "How hard its attacks land." },
+    agi = { word = "Agility", does = "How early in a round it acts, and how often an attack aimed at it misses." },
     sta = { word = "Stamina", does = "Its health." },
     int = { word = "Intellect", does = "How hard its spells land.", key = "sorcery", lack = "it has no spell" },
     spi = { word = "Spirit", does = "How much it heals.", key = "mend", lack = "it has no healing" },
@@ -1062,9 +1062,9 @@ end
 -- rule it starts out with.
 AR.ABILS = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" }
 AR.ABIL = {
-    strike = { word = "Strike", short = "a plain blow", stat = "str", lines = { "Damage 100%" } },
+    strike = { word = "Strike", short = "a plain attack", stat = "str", lines = { "Damage 100%" } },
     mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", to = "ally", stat = "spi", lines = { "Heal" } },
-    guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the blows", to = "self", lines = { "Takes the enemy's next 4 blows, 40% softer", "Front row only" } },
+    guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the attacks", to = "self", lines = { "Takes the enemy's next 4 attacks, 40% softer", "Front row only" } },
     stun = { key = "stun", word = "Stun", cd = 4, short = "stuns", stat = "str", lines = { "Damage 100%", "Stun: 1 round" } },
     bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", stat = "int", lines = { "Spell damage 100%" } },
     venom = { key = "venom", word = "Venom", cd = 3, short = "poisons", stat = "str", lines = { "Damage 100%", "Poison 25% a round, 3 rounds" } },
@@ -1273,7 +1273,7 @@ function AR.FxSays(o, spell, foe, bare)
     if k == "regen" then return "Regen " .. pct(v) .. " a turn, " .. r end
     local does = k == "weak" and "hits 30% softer" or k == "blind" and "misses more" or k == "mark" and ("takes " .. pct(v) .. " more")
         or k == "seal" and "no spells or tricks" or k == "ward" and ("takes " .. pct(v) .. " less") or k == "might" and ("hits " .. pct(v) .. " harder")
-        or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of blows") or ""
+        or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of attacks") or ""
     return (bare and "" or (fx.word .. ": ")) .. does .. ", " .. r
 end
 function AR.ArtText(ab)
@@ -1290,7 +1290,7 @@ function AR.ArtText(ab)
             s = s .. (n > 1 and ", " or " ") .. pct(ab.hit) .. (n > 1 and " each" or "")
             out[#out + 1] = s
             if ab.sure and not ab.spell then out[#out + 1] = "Can't miss" end
-            tags[1] = (n > 1 and (n .. (ab.spell and " spells" or " blows")) or (ab.spell and "a spell" or (ab.hit >= 1.5 and "a hard blow" or "a blow"))) .. (each and ", all" or "")
+            tags[1] = (n > 1 and (n .. (ab.spell and " spells" or " attacks")) or (ab.spell and "a spell" or (ab.hit >= 1.5 and "a hard attack" or "an attack"))) .. (each and ", all" or "")
         end
         if ((ab.reach and not ab.spell) or (ab.spell and not ab.hit)) and not each then out[#out + 1] = "Reaches the back row" end
         if ab.burst then
@@ -1319,11 +1319,11 @@ function AR.ArtText(ab)
         if ab.cool then out[#out + 1] = "Other cooldowns " .. span(ab.cool) .. " shorter" end
         for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false) end
         if ab.guard then
-            out[#out + 1] = "Takes the enemy's next " .. ab.guard[1] .. " blows, " .. pct(ab.guard[2]) .. " softer"
+            out[#out + 1] = "Takes the enemy's next " .. ab.guard[1] .. " attacks, " .. pct(ab.guard[2]) .. " softer"
             out[#out + 1] = "Front row only"
         end
         local head = to == "self" and "self" or (to == "party" and "party" or "ally")
-        if ab.guard then tags[#tags + 1] = "takes the blows" end
+        if ab.guard then tags[#tags + 1] = "takes the attacks" end
         if ab.heal then tags[#tags + 1] = head .. ": heal" end
         if ab.cleanse and #tags < 2 then tags[#tags + 1] = head .. ": cleanse" end
         if ab.cool and #tags < 2 then tags[#tags + 1] = head .. ": cooldowns" end
@@ -3795,12 +3795,12 @@ end
 -- A boss's tricks, in the order they are written on its card:
 -- { key, word, short, long }. It uses them by chance.
 AR.KEYS = {
-    { "stun", "Stun", "its target loses a turn", "About one round in five a blow of its costs its target its next turn." },
-    { "venom", "Venom", "poison, three turns", "About one round in three a blow of its poisons: a quarter of its attack, three turns running." },
-    { "plague", "Plague", "its target hits softer", "About one round in three a blow of its makes its target hit a third softer for three turns." },
-    { "hex", "Hex", "its target misses more", "About one round in three a blow of its makes its target miss far more often for three turns." },
-    { "sorcery", "Sorcery", "a spell that never misses", "One blow in four it casts: a much harder blow that can't miss, and that reaches your back row." },
-    { "bane", "Bane", "a lingering hurt", "About one round in three a blow of its leaves a hurt that bites for two more turns." },
+    { "stun", "Stun", "its target loses a turn", "About one round in five an attack of its costs its target its next turn." },
+    { "venom", "Venom", "poison, three turns", "About one round in three an attack of its poisons: a quarter of its attack, three turns running." },
+    { "plague", "Plague", "its target hits softer", "About one round in three an attack of its makes its target hit a third softer for three turns." },
+    { "hex", "Hex", "its target misses more", "About one round in three an attack of its makes its target miss far more often for three turns." },
+    { "sorcery", "Sorcery", "a spell that never misses", "One attack in four it casts: a much harder attack that can't miss, and that reaches your back row." },
+    { "bane", "Bane", "a lingering hurt", "About one round in three an attack of its leaves a hurt that bites for two more turns." },
 }
 function AR.Tricks(f)
     local out = {}
@@ -4876,8 +4876,8 @@ function AR.StatLines(f, card)
     if type(f) ~= "table" or type(f.stats) ~= "table" then return out end
     local pts = AR.Points(card)
     local function line(k, words) out[#out + 1] = { k, AR.STAT[k].word, AR.StatOf(f, k), pts[k], words } end
-    line("str", "a blow of " .. f.atk)
-    line("agi", "blows miss it " .. floor(AR.MissAt(f) * 100 + 0.5) .. " in 100")
+    line("str", "an attack of " .. f.atk)
+    line("agi", "attacks miss it " .. floor(AR.MissAt(f) * 100 + 0.5) .. " in 100")
     line("sta", f.hp .. " health")
     line("int", AR.StatUsed(f, "int") and ("a spell of " .. floor(f.spell * 1.6 + 0.5)) or "no spell yet")
     line("spi", AR.StatUsed(f, "spi") and ("a healing of " .. f.heal) or "no healing yet")
@@ -5321,8 +5321,8 @@ function AR.CardTip(c)
     end
     if f.boss then
         GameTooltip:AddLine("Click to turn it over.", 0.6, 0.6, 0.65, true)
-        GameTooltip:AddLine("In a fight every blow lands harder than on the card, so it is over in a few rounds.", 0.6, 0.6, 0.65, true)
-        GameTooltip:AddLine("It strikes twice a round. Its plain blows land on your front row.", 0.6, 0.6, 0.65, true)
+        GameTooltip:AddLine("In a fight every attack lands harder than on the card, so it is over in a few rounds.", 0.6, 0.6, 0.65, true)
+        GameTooltip:AddLine("It strikes twice a round. Its plain attacks land on your front row.", 0.6, 0.6, 0.65, true)
         for _, k in ipairs(AR.Tricks(f)) do
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(k[2], GOLD[1], GOLD[2], GOLD[3])
@@ -6238,13 +6238,13 @@ function AR.FoeRowWords(f)
     if type(f) ~= "table" then return "" end
     if f.row ~= "back" then return "In front: your cards strike the one of the front row with the least health left." end
     return "Behind: only a spell reaches it while one of its pack stands in front."
-        .. (AR.Reach(f) and "" or " From there its blows land three tenths softer.")
+        .. (AR.Reach(f) and "" or " From there its attacks land three tenths softer.")
 end
 function AR.RowWords(f)
     if type(f) ~= "table" then return "" end
-    if f.row ~= "back" then return "Front row: the enemy's blows land here." end
-    return "Back row: out of reach of the enemy's plain blows while the front row stands."
-        .. (AR.Reach(f) and "" or " It has no reach: from here its own blows land three tenths softer.")
+    if f.row ~= "back" then return "Front row: the enemy's attacks land here." end
+    return "Back row: out of reach of the enemy's plain attacks while the front row stands."
+        .. (AR.Reach(f) and "" or " It has no reach: from here its own attacks land three tenths softer.")
 end
 -- The setup as it stands: the party's fighters, the zone, and the foe once
 -- it is revealed. WHO IS MET IS NOT KNOWN UNTIL REVEAL IS PRESSED (0.1.992:
@@ -6323,7 +6323,7 @@ function AR:Refresh()
             local fit = 0
             for _, card in ipairs(a.deck) do if AR.Pips(card) > 0 then fit = fit + 1 end end
             win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are spent. Their vigor comes back while you rest at an inn or in a city."
-                or "Drag up to five cards from your deck onto the board: the front row takes the enemy's blows, the back row is out of their reach. A fight costs each a pip of vigor.")
+                or "Drag up to five cards from your deck onto the board: the front row takes the enemy's attacks, the back row is out of their reach. A fight costs each a pip of vigor.")
         else
             -- NOTHING OF THE TRIAL FIGHTS IS SHOWN (0.1.952). The player:
             -- "let's remove all the 'test battle results' data and text in
@@ -6724,7 +6724,7 @@ function AR.PageOf(card, k)
     local function note(words, col) o.notes[#o.notes + 1] = { words, col } end
     if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD) end
     if str(card.h) then note(AR.HeroWords(card), GOLD) end
-    note(AR.Reach(f) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its blows land three tenths softer.", T.textDim)
+    note(AR.Reach(f) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its attacks land three tenths softer.", T.textDim)
     if o.pips <= 0 then note("Spent. It can't fight until it has rested.", RED) end
     if o.pips < AR.STAMINA then note("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", T.textDim) end
     if card.w then note("Bosses beaten: " .. card.w .. ".", T.textDim) end

@@ -65,6 +65,14 @@ shelf ...") and is not repeated here. Newest decisions first.
   card"): the card turns over to its stats as a web, how it was got, and a line it says;
   a find says how under its tier. Each school has an emblem. See "The back of a card"
   and "An ability's tooltip is rows". UNSEEN IN GAME.
+- "ATTACK", NOT "BLOW" (0.1.1022). The player (2026-12-16): "we have to change "blows"
+  to "attacks" or something similar, everywhere". Done in everything the Arena says:
+  stats, abilities' lines and short words, keywords, tooltips, the board's hints, the
+  guide's card, and the Arena's lines in older patch notes. Check 45a keeps it out.
+  WRITE "attack" IN NEW TEXT. Not changed: the ability named Deathblow (a name, and
+  Claude's call: ask), the key `"blow"` and names inside the code, and the older
+  records below, which still say "blow" for the same thing. The card's number is
+  also called its attack ("a quarter of its attack"): one word for two things now.
 - A FIGHT IS FOUGHT BY HAND (0.1.1020). The player (2026-12-16): "can we make this
   turn-based instead of what it is now? maybe that'll help with the "i have no idea
   what's happening" part." The fight stops at each card of the party and asks; the rules
