@@ -2579,8 +2579,8 @@ check('21u Continue: the enemy\'s side is put away again, nobody stands there an
 
 wx('function has(s, w) return s:find(w, 1, true) ~= nil end; kw = {}; for _, k in ipairs(AR.KEYS) do kw[k[1]] = k[4] end; noBoss = ""; for d, ab in pairs(AR.ABIL) do if (ab.short .. ab.long):lower():find("boss") then noBoss = noBoss .. d end end')
 check('20u the words say the new rules, and none of the old eight says "boss": Guard is from the front row and for four blows at two fifths less, a Stun costs a round, what a card lays on the enemy lasts by the round, Agility is also how early a card acts; a boss\'s tricks are said by the round, and its spell reaches the back row',
-      we('table.concat(AR.ABIL.guard.lines, "|")') == "Takes the enemy's next 4 attacks, 40% softer|Front row only" and we('2 * AR.BLOWS') == 4 and we('AR.GUARD') == 0.4 and we('table.concat(AR.ABIL.stun.lines, "|")') == 'Damage 100%|Stun: 1 round' and we('AR.ABIL.stun.short') == 'stuns'
-      and we('AR.ABIL.venom.lines[2]') == 'Poison 25% a round, 3 rounds' and we('AR.ABIL.plague.lines[2]') == 'Weak: hits 30% softer, 3 rounds' and we('AR.ABIL.hex.lines[2]') == 'Blind: misses more, 3 rounds' and we('AR.ABIL.bane.lines[2]') == 'Poison 20% a round, 2 rounds'
+      we('table.concat(AR.ABIL.guard.lines, "|")') == "Takes the enemy's next 4 attacks, 40% softer|Front row only" and we('2 * AR.BLOWS') == 4 and we('AR.GUARD') == 0.4 and we('table.concat(AR.ABIL.stun.lines, "|")') == 'Damage 100% Base|Stun: 1 round' and we('AR.ABIL.stun.short') == 'stuns'
+      and we('AR.ABIL.venom.lines[2]') == 'Poison 25% Base a round, 3 rounds' and we('AR.ABIL.plague.lines[2]') == 'Weak: hits 30% softer, 3 rounds' and we('AR.ABIL.hex.lines[2]') == 'Blind: misses more, 3 rounds' and we('AR.ABIL.bane.lines[2]') == 'Poison 20% Base a round, 2 rounds'
       and we('noBoss') == ''
       and we('AR.STAT.agi.does') == 'Affects turn order and dodge' and we('has(kw.stun, "About one round in five an attack of its")') and we('has(kw.venom, "About one round in three an attack of its")')
       and we('has(kw.sorcery, "One attack in four it casts")') and we('has(kw.sorcery, "and that reaches your back row")'))
@@ -3399,24 +3399,24 @@ check('26a A HUNDRED ABILITIES: the eight of before first and as they were, nine
       and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in be('emblems').split(' ')) and be('#AR.SCHOOLS') == 10 and be('schools') == 'fang 9, venom 11, iron 13, ember 8, frost 8, storm 11, grave 11, grace 11, wild 9, hex 9',
       (be('#AR.ABILS'), be('arts'), be('bad'), be('schools')))
 check('26b an ability\'s words are made from what it does, a short line for each thing: a blow and what it leaves; several blows; a spell on every enemy; what reaches the back row; what is harder on the weak; what a card does for itself, an ally, the party; what it costs. No sentence, no full stop. The line under its name: its school, who it is for where that is not one enemy, the stat that feeds it, how often',
-      be('L("gash")') == "Damage 100%|Bleed 25% a round, 3 rounds"
-      and be('L("flurry")') == "3 hits, 70% each"
-      and be('L("pounce")') == "Damage 130%|Reaches the back row|+40% over 90% health"
-      and be('L("needle")') == "Damage 110%|Can't miss"
+      be('L("gash")') == "Damage 100% Base|Bleed 25% Base a round, 3 rounds"
+      and be('L("flurry")') == "3 hits, 70% Base each"
+      and be('L("pounce")') == "Damage 130% Base|Reaches the back row|+40% over 90% health"
+      and be('L("needle")') == "Damage 110% Base|Can't miss"
       and be('L("smoke")') == "Blind: misses more, 2 rounds"
-      and be('L("tempest")') == "Spell damage 90%"
-      and be('L("fester")') == "Damage 80%|Ends poison: deals the rest at once, 150%"
-      and be('L("reap")') == "Damage 80%|Ends poison, burn, bleed and rot: deals the rest at once, 130%"
-      and be('L("deathblow")') == "Damage 100%|+150% under 30% health"
-      and be('L("exploit")') == "Damage 100%|+40% per affliction"
-      and be('L("savage")') == "Damage 100%|Up to +100% as its health drops"
-      and be('L("leech")') == "Damage 90%|Heals itself 60% of the damage"
-      and be('L("ram")') == "Damage 60%|Can't miss|Stun: 1 round"
+      and be('L("tempest")') == "Spell damage 90% Base"
+      and be('L("fester")') == "Damage 80% Base|Ends poison: deals the rest at once, 150%"
+      and be('L("reap")') == "Damage 80% Base|Ends poison, burn, bleed and rot: deals the rest at once, 130%"
+      and be('L("deathblow")') == "Damage 100% Base|+150% under 30% health"
+      and be('L("exploit")') == "Damage 100% Base|+40% per affliction"
+      and be('L("savage")') == "Damage 100% Base|Up to +100% as its health drops"
+      and be('L("leech")') == "Damage 90% Base|Heals itself 60% of the damage"
+      and be('L("ram")') == "Damage 60% Base|Can't miss|Stun: 1 round"
       and be('L("daze")') == "Stun: 1 round|Blind: misses more, 1 round"
       and be('L("jinx")') == "Reaches the back row|Mark: takes 20% more, 4 rounds"
       and be('L("wither")') == "Reaches the back row|Weak: hits 30% softer, 3 rounds|Mark: takes 15% more, 2 rounds"
-      and be('L("crusher")') == "Damage 200%|Self: hits 30% softer, 1 turn"
-      and be('L("tithe")') == "Damage 180%|Costs 15% health"
+      and be('L("crusher")') == "Damage 200% Base|Self: hits 30% softer, 1 turn"
+      and be('L("tithe")') == "Damage 180% Base|Costs 15% health"
       and be('L("brace")') == "Ward: takes 40% less, 2 turns"
       and be('L("bulwark")') == "Takes the enemy's next 5 attacks, 45% softer|Front row only"
       and be('L("oath")') == "Regen 30% Base a turn, 3 turns|Takes the enemy's next 4 attacks, 40% softer|Front row only"
@@ -3426,8 +3426,8 @@ check('26b an ability\'s words are made from what it does, a short line for each
       and be('L("rally")') == "Other cooldowns 1 turn shorter"
       and be('L("aegis")') == "Shield 120% Base, 3 turns"
       and be('L("slip")') == "Blur: missed 40% more, 2 turns"
-      and be('L("sear")') == "Spell damage 70%|Burn 20% a round, 2 rounds"
-      and be('L("bolt")') == "Spell damage 100%" and be('L("strike")') == "Damage 100%" and be('AR.ABIL.gash.long') == "Damage 100%. Bleed 25% a round, 3 rounds."
+      and be('L("sear")') == "Spell damage 70% Base|Burn 20% Base a round, 2 rounds"
+      and be('L("bolt")') == "Spell damage 100% Base" and be('L("strike")') == "Damage 100% Base" and be('AR.ABIL.gash.long') == "Damage 100% Base. Bleed 25% Base a round, 3 rounds."
       and be('Hd("gash")') == '[school_fang] Fang  ·  [skull] Enemy  ·  [stat_str] Strength  ·  [hearth] 3 rounds' and be('Hd("tempest")') == '[school_storm] Storm  ·  [skull][skull] All enemies  ·  [stat_int] Intellect  ·  [hearth] 5 rounds' and be('Hd("sweep")') == '[school_iron] Iron  ·  [skull][skull] Front row  ·  [stat_str] Strength  ·  [hearth] 3 rounds'
       and be('Hd("boon")') == '[stat_holy_dmg] Grace  ·  [character] Strongest ally  ·  [hearth] 4 rounds' and be('Hd("chorus")') == '[stat_holy_dmg] Grace  ·  [group] Party  ·  [stat_spi] Spirit  ·  [hearth] 5 rounds' and be('Hd("brace")') == '[school_iron] Iron  ·  [up] Self  ·  [hearth] 4 rounds' and be('Hd("jinx")') == '[school_hex] Hex  ·  [skull] Enemy  ·  [hearth] 3 rounds'
       and be('Hd("mend")') == '[stat_holy_dmg] Grace  ·  [character] Ally  ·  [stat_spi] Spirit  ·  [hearth] 3 rounds' and be('Hd("guard")') == '[school_iron] Iron  ·  [up] Self  ·  [hearth] 4 rounds' and be('Hd("bolt")') == '[school_storm] Storm  ·  [skull] Enemy  ·  [stat_int] Intellect  ·  [hearth] 2 rounds' and be('Hd("strike")') == '[skull] Enemy  ·  [stat_str] Strength' and be('Hd("withdraw")') == '' and be('Hd("nope")') == ''
@@ -4547,9 +4547,9 @@ check('37d on the foot, in a row with none over another: the turns, what it does
 check('37e the tooltip is rows, each a mark and then its words: the school with its emblem; who, in the side\'s colour; the stat by its name; the rounds; then what it does, the first of those with the mark of what it does and the rest in the words\' column',
       we_('table.concat(Rows("gash"), " / ")').startswith('Gash / [school_fang] Fang / [skull] Enemy / [stat_str] Strength / [hearth] 3 rounds / [stat_melee] Damage ')
       and we_('table.concat(Rows("tempest"), " / ")').startswith('Tempest / [school_storm] Storm / [skull][skull] All enemies / [stat_int] Intellect / [hearth] 5 rounds / [stat_spell] Spell damage ')
-      and we_('table.concat(Rows("sweep"), " / ")') == 'Sweep / [school_iron] Iron / [skull][skull] Front row / [stat_str] Strength / [hearth] 3 rounds / [stat_melee] Damage 80%'
+      and we_('table.concat(Rows("sweep"), " / ")') == 'Sweep / [school_iron] Iron / [skull][skull] Front row / [stat_str] Strength / [hearth] 3 rounds / [stat_melee] Damage 80% Base'
       and we_('Hd("chorus")') == '[stat_holy_dmg] Grace  ·  [group] Party  ·  [stat_spi] Spirit  ·  [hearth] 5 rounds' and we_('Hd("brace")') == '[school_iron] Iron  ·  [up] Self  ·  [hearth] 4 rounds'
-      and we_('table.concat(Rows("ram"), " / ")').endswith("[stat_melee] Damage 60% / [] Can't miss / [] Stun: 1 round") and we_('Rows("strike")[#Rows("strike")]') == '[stat_melee] Damage 100%' and we_('Rows("bolt")[#Rows("bolt")]') == '[stat_spell] Spell damage 100%'
+      and we_('table.concat(Rows("ram"), " / ")').endswith("[stat_melee] Damage 60% Base / [] Can't miss / [] Stun: 1 round") and we_('Rows("strike")[#Rows("strike")]') == '[stat_melee] Damage 100% Base' and we_('Rows("bolt")[#Rows("bolt")]') == '[stat_spell] Spell damage 100% Base'
       and we_('table.concat(Rows("withdraw"), " / ")') == 'Withdraw / [] Leaves the fight alive / [] Earns nothing' and we_('Rows("gash", "Gash II")[1]') == 'Gash II' and we_('AR.AbilRows("nope")') is None
       and we_('AR.AbilRows("gash")[3][2]') == we_('AR.SIDE.foe[1]') and we_('AR.AbilRows("chorus")[3][2]') == we_('AR.SIDE.own[1]') and ':234:96:89|t' in we_('AR.AbilRows("gash")[3][1]') and we_('AR.AbilRows("gash")[2][2]') == we_('AR.SCHOOL.fang.color[1]')
       and len(we_('table.concat(schoolFiles, " ")').split(' ')) == 10 and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in we_('table.concat(schoolFiles, " ")').split(' ')) and not any('Blow' in we_('table.concat(Rows("%s"), " ")' % d) for d in ('gash', 'sweep', 'strike', 'stun', 'ram', 'crusher')),
@@ -6836,8 +6836,10 @@ F = { heal = 20 }
 function pc(v) return math.floor(v * 100 + 0.5) .. "%" end
 AP3 = AR.AbilPower(3); u1 = AR.HealUp(F, 1); u3 = AR.HealUp(F, 3); uNil3 = AR.HealUp(nil, 3); uNone = AR.HealUp(nil); uBare = AR.HealUp({}, 1); gone = AR.HealAmt
 FW = { heal = 20, arm = { u = 1, id = 1, k = "staff", p = 3 } }; sp = AR.ArmIn(FW).spell; uW = AR.HealUp(FW, 1); uW3 = AR.HealUp(FW, 3)
+aw = AR.ArmIn(FW).atk; hu = { none = AR.HitUp(nil), bare = AR.HitUp({}, 1), lv3 = AR.HitUp(F, 3), w = AR.HitUp(FW, 1), ws = AR.HitUp(FW, 1, true), w3 = AR.HitUp(FW, 3) }
 function L(d, f, lv) return table.concat(AR.AbilLines(d, f, lv), "|") end
-ln = { rep = L("reprieve", F, 1), rep3 = L("reprieve", F, 3), mend = L("mend", F, 1), aegis = L("aegis", F, 1), salve = L("salve", F, 1), bloom = L("bloom", F, 1), oath = L("oath", F, 1), bolt = L("bolt", F, 1), venom = L("venom", F, 1), guard = L("guard", F, 1), mend3 = L("mend", F, 3), aegis3 = L("aegis", F, 3), salve3 = L("salve", F, 3), repW = L("reprieve", FW, 1), bolt3 = L("bolt", F, 3), gash3 = L("gash", F, 3), gash0 = L("gash"),
+FS = { heal = 20, arm = { u = 2, id = 2, k = "sword", p = 3 } }; sw = { atk = AR.ArmIn(FS).atk, spell = AR.ArmIn(FS).spell, up = AR.HealUp(FS, 1), strike = L("strike", FS, 1), gash = L("gash", FS, 1), sear = L("sear", FS, 1), rep = L("reprieve", FS, 1) }
+ln = { rep = L("reprieve", F, 1), rep3 = L("reprieve", F, 3), mend = L("mend", F, 1), aegis = L("aegis", F, 1), salve = L("salve", F, 1), bloom = L("bloom", F, 1), oath = L("oath", F, 1), bolt = L("bolt", F, 1), venom = L("venom", F, 1), guard = L("guard", F, 1), mend3 = L("mend", F, 3), aegis3 = L("aegis", F, 3), salve3 = L("salve", F, 3), repW = L("reprieve", FW, 1), bolt3 = L("bolt", F, 3), gash3 = L("gash", F, 3), gash0 = L("gash"), venom3 = L("venom", F, 3), venomKept = table.concat(AR.ABIL.venom.lines, "|"), flurry = L("flurry", F, 1), flurry3 = L("flurry", F, 3), boltW = L("bolt", FW, 1), strike3 = L("strike", F, 3), stun3 = L("stun", F, 3), strikeW = L("strike", FW, 1), venomW = L("venom", FW, 1), gashW3 = L("gash", FW, 3), searW = L("sear", FW, 1), searW3 = L("sear", FW, 3),
   rep0 = L("reprieve"), mend0 = L("mend"), aegis0 = L("aegis"), salve0 = L("salve"), bloom0 = L("bloom"), bolt0 = L("bolt"), repNo = L("reprieve", {}, 1), same = AR.AbilLines("reprieve") == AR.ABIL.reprieve.lines, fresh = AR.AbilLines("reprieve", F, 3) ~= AR.ABIL.reprieve.lines, kept = table.concat(AR.ABIL.reprieve.lines, "|") }
 -- THE TOOLTIP: whose amounts
 function tip(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return table.concat(GameTooltip.lines or {}, " | ") end
@@ -6890,10 +6892,16 @@ for i = 1, 5 do AR.Step({ k = "skip", a = 1 }) end; nUp = 0; for _, f in ipairs(
 check('54a a healing is a share of the Healing Base ("Heals 200% Base", 0.1.1044; its amount before): the share is times the ability\'s level and a weapon\'s bonus to spells, as the fight works it out, and one for no card at the first level; the amounts\' own function is gone',
       pe('u1') == 1 and pe('u3') == pe('AP3') and pe('AP3') > 1 and pe('uNil3') == pe('AP3') and pe('uNone') == 1 and pe('uBare') == 1 and pe('gone') is None and pe('sp') > 1 and pe('uW') == pe('sp') and abs(pe('uW3') - pe('sp') * pe('AP3')) < 1e-9,
       (pe('u1'), pe('u3'), pe('AP3'), pe('uNil3'), pe('uNone'), pe('sp'), pe('uW'), pe('uW3')))
-check('54b an ability\'s lines say a heal, a regen and a shield as shares of the Base, the same for no card and for one at the first level with no weapon; at a higher level or with a weapon the share is that much more; damage is as it was at any level, and the lines kept for an ability are not written over',
+check('54b an ability\'s lines say a heal, a regen and a shield as shares of the Base, the same for no card and for one at the first level with no weapon; at a higher level or with a weapon the share is that much more; DAMAGE is a share of the Base too ("Add Base to damage", 0.1.1046), a hit, each of several hits and a hurt by the round, and the share is the one the fight uses at the ability\'s level and with the weapon\'s share for attacks, or for spells, in a hit\'s as the fight has it (not in a hurt by the round\'s); the lines kept for an ability are not written over',
       pe('ln.rep') == 'Heals 200% Base' and pe('ln.rep3') == 'Heals %s Base' % pe('pc(2 * AP3)') and pe('ln.rep3') != pe('ln.rep') and pe('ln.mend') == 'Heals 100% Base' and pe('ln.mend3') == 'Heals %s Base' % pe('pc(AP3)') and pe('ln.aegis') == 'Shield 120% Base, 3 turns' and pe('ln.aegis3') == 'Shield %s Base, 3 turns' % pe('pc(1.2 * AP3)')
       and pe('ln.salve') == 'Regen 50% Base a turn, 3 turns' and pe('ln.salve3') == 'Regen %s Base a turn, 3 turns' % pe('pc(0.5 * AP3)') and pe('ln.bloom') == 'Heals 60% Base|Regen 30% Base a turn, 2 turns' and pe('ln.repW') == 'Heals %s Base' % pe('pc(2 * sp)') and pe('ln.repW') != pe('ln.rep')
-      and pe('ln.oath').startswith('Regen 30% Base a turn, 3 turns|Takes the enemy') and pe('ln.bolt') == pe('ln.bolt0') and pe('ln.bolt3') == pe('ln.bolt0') and pe('ln.bolt') == 'Spell damage 100%' and pe('ln.gash3') == pe('ln.gash0') and pe('ln.venom') == 'Damage 100%|Poison 25% a round, 3 rounds' and pe('ln.guard').startswith('Takes the enemy')
+      and pe('ln.oath').startswith('Regen 30% Base a turn, 3 turns|Takes the enemy') and pe('ln.bolt') == pe('ln.bolt0') and pe('ln.bolt') == 'Spell damage 100% Base' and pe('ln.bolt3') == 'Spell damage %s Base' % pe('pc(AP3)') and pe('ln.bolt3') != pe('ln.bolt') and pe('aw') > 1 and pe('aw') != pe('sp') and pe('hu.none') == 1 and pe('hu.bare') == 1 and pe('hu.lv3') == pe('AP3') and pe('hu.w') == pe('aw') and pe('hu.ws') == pe('sp') and abs(pe('hu.w3') - pe('aw') * pe('AP3')) < 1e-9
+      and pe('ln.boltW') == 'Spell damage %s Base' % pe('pc(sp)') and pe('ln.strikeW') == 'Damage %s Base' % pe('pc(aw)') and pe('ln.venomW') == 'Damage %s Base|Poison 25%% Base a round, 3 rounds' % pe('pc(aw)') and pe('ln.gashW3') == 'Damage %s Base|Bleed %s Base a round, 3 rounds' % (pe('pc(aw * AP3)'), pe('pc(0.25 * AP3)'))
+      and pe('sw.spell') == 1 and pe('sw.up') == 1 and pe('sw.atk') > 1 and pe('sw.strike') == 'Damage %s Base' % pe('pc(sw.atk)') and pe('sw.gash') == 'Damage %s Base|Bleed 25%% Base a round, 3 rounds' % pe('pc(sw.atk)') and pe('sw.sear') == 'Spell damage 70% Base|Burn 20% Base a round, 2 rounds' and pe('sw.rep') == pe('ln.rep')
+      and pe('ln.searW') == 'Spell damage %s Base|Burn 20%% Base a round, 2 rounds' % pe('pc(0.7 * sp)') and pe('ln.searW3') == 'Spell damage %s Base|Burn %s Base a round, 2 rounds' % (pe('pc(0.7 * sp * AP3)'), pe('pc(0.2 * AP3)'))
+      and pe('ln.gash0') == 'Damage 100% Base|Bleed 25% Base a round, 3 rounds' and pe('ln.gash3') == 'Damage %s Base|Bleed %s Base a round, 3 rounds' % (pe('pc(AP3)'), pe('pc(0.25 * AP3)'))
+      and pe('ln.venom') == 'Damage 100% Base|Poison 25% Base a round, 3 rounds' and pe('ln.venom3') == 'Damage %s Base|Poison %s Base a round, 3 rounds' % (pe('pc(AP3)'), pe('pc(0.25 * AP3)')) and pe('ln.venomKept') == pe('ln.venom')
+      and re.match(r'^3 hits, \d+% Base each$', pe('ln.flurry').split('|')[0]) and pe('ln.flurry3') != pe('ln.flurry') and pe('ln.strike3') == 'Damage %s Base' % pe('pc(AP3)') and pe('ln.stun3') == 'Damage %s Base|Stun: 1 round' % pe('pc(AP3)') and pe('ln.guard').startswith('Takes the enemy')
       and pe('ln.rep0') == pe('ln.rep') and pe('ln.mend0') == pe('ln.mend') and pe('ln.aegis0') == pe('ln.aegis') and pe('ln.salve0') == pe('ln.salve') and pe('ln.bloom0') == pe('ln.bloom')
       and pe('ln.repNo') == pe('ln.rep0') and pe('ln.same') is True and pe('ln.fresh') is True and pe('ln.kept') == 'Heals 200% Base' and not any('of its healing' in pe('ln.' + k) for k in ('rep0', 'mend0', 'aegis0', 'salve0', 'bloom0', 'oath')),
       tuple(pe('ln.' + k) for k in ('rep', 'rep3', 'mend', 'mend3', 'aegis', 'aegis3', 'salve', 'salve3', 'bloom', 'repW', 'oath', 'bolt', 'bolt3', 'venom', 'rep0', 'mend0', 'repNo', 'same', 'fresh', 'kept')))

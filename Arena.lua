@@ -1073,15 +1073,15 @@ end
 -- rule it starts out with.
 AR.ABILS = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" }
 AR.ABIL = {
-    strike = { word = "Strike", short = "a plain attack", stat = "str", lines = { "Damage 100%" } },
+    strike = { word = "Strike", short = "a plain attack", stat = "str", lines = { "Damage 100% Base" } },
     mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", to = "ally", stat = "spi", lines = { "Heals 100% Base" } },
     guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the attacks", to = "self", lines = { "Takes the enemy's next 4 attacks, 40% softer", "Front row only" } },
-    stun = { key = "stun", word = "Stun", cd = 4, short = "stuns", stat = "str", lines = { "Damage 100%", "Stun: 1 round" } },
-    bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", stat = "int", lines = { "Spell damage 100%" } },
-    venom = { key = "venom", word = "Venom", cd = 3, short = "poisons", stat = "str", lines = { "Damage 100%", "Poison 25% a round, 3 rounds" } },
-    plague = { key = "plague", word = "Plague", cd = 4, short = "weakens", stat = "str", lines = { "Damage 100%", "Weak: hits 30% softer, 3 rounds" } },
-    hex = { key = "hex", word = "Hex", cd = 4, short = "blinds", stat = "str", lines = { "Damage 100%", "Blind: misses more, 3 rounds" } },
-    bane = { key = "bane", word = "Bane", cd = 2, short = "a lingering hurt", stat = "str", lines = { "Damage 100%", "Poison 20% a round, 2 rounds" } },
+    stun = { key = "stun", word = "Stun", cd = 4, short = "stuns", stat = "str", lines = { "Damage 100% Base", "Stun: 1 round" } },
+    bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", stat = "int", lines = { "Spell damage 100% Base" } },
+    venom = { key = "venom", word = "Venom", cd = 3, short = "poisons", stat = "str", lines = { "Damage 100% Base", "Poison 25% Base a round, 3 rounds" } },
+    plague = { key = "plague", word = "Plague", cd = 4, short = "weakens", stat = "str", lines = { "Damage 100% Base", "Weak: hits 30% softer, 3 rounds" } },
+    hex = { key = "hex", word = "Hex", cd = 4, short = "blinds", stat = "str", lines = { "Damage 100% Base", "Blind: misses more, 3 rounds" } },
+    bane = { key = "bane", word = "Bane", cd = 2, short = "a lingering hurt", stat = "str", lines = { "Damage 100% Base", "Poison 20% Base a round, 2 rounds" } },
     withdraw = { word = "Withdraw", short = "leaves the fight alive", lines = { "Leaves the fight alive", "Earns nothing" } },
 }
 -- A HUNDRED ABILITIES (0.1.1003). The player: "we're going to need a
@@ -1275,11 +1275,13 @@ end
 -- it can be done are facts apart (AR.AbilTo, AR.AbilStat, `ab.cd`), shown
 -- as marks on its small card and as one line of its tooltip.
 -- (a status, as a line: its name, what it does, how long)
-function AR.FxSays(o, spell, foe, bare, up)
+function AR.FxSays(o, spell, foe, bare, up, pw)
     local k, n, v = o[1], o[2], o[3]
     local fx = AR.FX[k]
     local r = span(n, foe)
-    if fx.dot then return fx.word .. " " .. pct(v) .. " a " .. (foe and "round" or "turn") .. ", " .. r end
+    -- (a hurt by the round: its share of the Attack or Spell Base, as a
+    -- hit's is: see AR.ArtText)
+    if fx.dot then return fx.word .. " " .. pct(v * (pw or 1)) .. " Base a " .. (foe and "round" or "turn") .. ", " .. r end
     -- (what comes of a card's healing: its share of the card's Healing
     -- Base, `up` times as much for the ability's level)
     if k == "shield" then return "Shield " .. pct(v * (up or 1)) .. " Base, " .. r end
@@ -1289,7 +1291,20 @@ function AR.FxSays(o, spell, foe, bare, up)
         or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of attacks") or ""
     return (bare and "" or (fx.word .. ": ")) .. does .. ", " .. r
 end
-function AR.ArtText(ab, up)
+-- DAMAGE IS A SHARE OF THE BASE TOO (0.1.1046). Asked "Should damage lines
+-- say "Base" too, like "Damage 160% Base"?", the player: "Add Base to
+-- damage". So "Damage 100% Base", "Spell damage 100% Base", "3 hits, 40%
+-- Base each", and a hurt by the round the same ("Poison 25% Base a
+-- round": Claude's, it is a share of the same number). AND THE SHARE IS
+-- THE ONE THE FIGHT USES AT THE ABILITY'S LEVEL (`pw`, AR.AbilPower: the
+-- fight has always multiplied a hit and a hurt by the round by it, and
+-- the line said the first level's share at every level): Claude's, after
+-- what a heal's line does; and a HIT's share has the weapon's bonus in
+-- it as a heal's has (`hw`, AR.HitUp: the fight multiplies every hit by
+-- the weapon's share for attacks or for spells; a hurt by the round it
+-- does not). What else a level strengthens (a ward's share, a guard's)
+-- is still said as at the first.
+function AR.ArtText(ab, up, pw, hw)
     local to = ab.to or "foe"
     local foe = to == "foe" or to == "foes"
     local out, tags = {}, {}
@@ -1300,7 +1315,7 @@ function AR.ArtText(ab, up)
             -- ("Damage", not "Blow", and its share always said, since
             -- 0.1.1017: the player, "i'm questioning the "Blow" term")
             local s = n > 1 and (n .. (ab.spell and " spells" or " hits")) or (ab.spell and "Spell damage" or "Damage")
-            s = s .. (n > 1 and ", " or " ") .. pct(ab.hit) .. (n > 1 and " each" or "")
+            s = s .. (n > 1 and ", " or " ") .. pct(ab.hit * (hw or pw or 1)) .. " Base" .. (n > 1 and " each" or "")
             out[#out + 1] = s
             if ab.sure and not ab.spell then out[#out + 1] = "Can't miss" end
             tags[1] = (n > 1 and (n .. (ab.spell and " spells" or " attacks")) or (ab.spell and "a spell" or (ab.hit >= 1.5 and "a hard attack" or "an attack"))) .. (each and ", all" or "")
@@ -1323,7 +1338,7 @@ function AR.ArtText(ab, up)
             table.insert(tags, ab.hit and 2 or 1, "stuns")
         end
         for _, o in ipairs(ab.on or {}) do
-            out[#out + 1] = AR.FxSays(o, ab.spell, true)
+            out[#out + 1] = AR.FxSays(o, ab.spell, true, nil, nil, pw)
             if #tags < 2 then tags[#tags + 1] = AR.FX[o[1]].word:lower() end
         end
     else
@@ -4454,14 +4469,31 @@ function AR.HealUp(f, lv)
     local arm = (type(f) == "table" and AR.ArmIn) and AR.ArmIn(f) or nil
     return AR.AbilPower(lv) * ((arm and plain(arm.spell)) and arm.spell or 1)
 end
+-- (a hit's: the level, and the weapon's share for attacks or for spells)
+function AR.HitUp(f, lv, spell)
+    local arm = (type(f) == "table" and AR.ArmIn) and AR.ArmIn(f) or nil
+    local w = arm and (spell and arm.spell or arm.atk) or nil
+    return AR.AbilPower(lv) * (plain(w) and w or 1)
+end
 function AR.AbilLines(d, f, lv)
     local ab = AR.ABIL[d or ""]
     if not ab then return nil end
-    local up = AR.HealUp(f, lv)
-    if up == 1 then return ab.lines end
+    local up, pw = AR.HealUp(f, lv), AR.AbilPower(lv)
+    local hw = AR.HitUp(f, lv, ab.spell or d == "bolt")
+    if up == 1 and pw == 1 and hw == 1 then return ab.lines end
     if d == "mend" then return { "Heals " .. pct(up) .. " Base" } end
-    if not ab.art then return ab.lines end
-    local _, lines = AR.ArtText(ab, up)
+    if not ab.art then
+        -- (the few whose lines are written out: their shares of the Base
+        -- at this level, on a copy)
+        if pw == 1 and hw == 1 then return ab.lines end
+        local out = {}
+        for i, l in ipairs(ab.lines) do
+            local by = l:find("amage ", 1, true) and hw or pw
+            out[i] = l:gsub("(%d+)%% Base", function(n) return pct(tonumber(n) / 100 * by) .. " Base" end)
+        end
+        return out
+    end
+    local _, lines = AR.ArtText(ab, up, pw, hw)
     return lines
 end
 function AR.AbilRows(d, title, f, lv)
