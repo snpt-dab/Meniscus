@@ -8862,7 +8862,163 @@ function AR:Open()
         win:Show()
     end
 end
+-- WEAPONS IN HAND: A TRIAL (0.1.1019). The player: "are we able to have
+-- paperdolls hold weapons, swapping them out, holding specific weapons,
+-- etc?", and when told what the source says and what it cannot: "let's try
+-- it, it'll open up some more depth if we can support weapon cards too". A
+-- card's picture is a PlayerModel, which has no call for an item; a
+-- DressUpModel has TryOn and a CinematicModel EquipItem, and whether either
+-- arms a CREATURE on this game the source cannot say. So `/men arena weapon`
+-- (with an item's link or number; without, what you hold in your main hand;
+-- `off` takes it away again) shows a sheet: a row for a card of your party
+-- (a humanoid, where there is one), a row for your target and a row for
+-- yourself, each in the three kinds of frame, and under each what the game
+-- answered. The same is kept in `MinimalUIDB.arenaweapon` (frame kinds,
+-- calls and answers; no name). Nothing in the Arena uses any of it yet.
+AR.WPN = { w = 150, h = 190, gap = 8, foot = 30, after = 0.6, kinds = { "PlayerModel", "DressUpModel", "CinematicModel" } }
+-- The item meant: its number and what to hand a frame for it.
+function AR.WeaponItem(arg)
+    local id = str(arg) and tonumber(arg:match("item:(%d+)") or arg:match("^%s*(%d+)%s*$")) or nil
+    local link = (id and str(arg) and arg:match("|H(item:[^|]+)|h")) or nil
+    if not id and type(GetInventoryItemLink) == "function" then
+        local ok, l = pcall(GetInventoryItemLink, "player", 16)
+        if ok and str(l) then id, link = tonumber(l:match("item:(%d+)")), l:match("|H(item:[^|]+)|h") end
+    end
+    if not id then return nil end
+    return id, link or ("item:" .. id)
+end
+-- Who is shown: { word, key, id, look } for a card of the party (a humanoid
+-- before any other), { word, key, unit } for your target and for you.
+function AR.WeaponSubjects()
+    local out, pick = {}, nil
+    local B = ns.Bestiary
+    for _, f in ipairs(S.party or {}) do
+        local r = plain(f.id) and B and B.view and B.view(f.id)
+        if type(r) == "table" and (not pick or (r.t == "Humanoid" and not pick.human)) then
+            local look
+            for d in pairs(type(r.dsp) == "table" and r.dsp or {}) do
+                if plain(d) and (not look or d < look) then look = d end
+            end
+            pick = { word = str(r.n) and r.n or "A card", key = "card " .. f.id, id = f.id, look = look, human = r.t == "Humanoid" }
+        end
+    end
+    if pick then out[#out + 1] = pick end
+    local okT, has = pcall(UnitExists or function() return false end, "target")
+    if okT and has then out[#out + 1] = { word = "Your target", key = "target", unit = "target" } end
+    out[#out + 1] = { word = "You", key = "you", unit = "player" }
+    return out
+end
+-- One picture of the sheet armed (or disarmed): what was called and what
+-- the game answered, as words.
+function AR.WeaponHold(m, id, link, off)
+    local said = {}
+    local function call(name, ...)
+        if type(m[name]) ~= "function" then return false end
+        local ok, res = pcall(m[name], m, ...)
+        said[#said + 1] = name .. (ok and (res ~= nil and (" = " .. tostring(res)) or " ok") or " FAULT")
+        return true
+    end
+    if off then
+        call("UnequipItems")
+        call("UndressSlot", 16)
+    else
+        call("TryOn", link, "MAINHANDSLOT")
+        call("EquipItem", id)
+        if #said > 0 then call("SetSheathed", false) end
+    end
+    if #said == 0 then said[1] = "no call for an item" end
+    local okF, file = pcall(m.GetModelFileID or function() return nil end, m)
+    said[#said + 1] = "model " .. ((okF and plain(file) and file > 0) and "there" or "not there")
+    return table.concat(said, ", ")
+end
+function AR.WeaponTrial(arg)
+    local off = arg == "off"
+    local id, link = AR.WeaponItem(arg)
+    if not id and not off then return false end
+    local W, P = AR.WPN, AR.wpn
+    if not P then
+        P = CreateFrame("Button", "MeniscusArenaWeapons", UIParent)
+        P:SetFrameStrata("DIALOG")
+        P:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        P.bg = P:CreateTexture(nil, "BACKGROUND")
+        P.bg:SetAllPoints()
+        P.bg:SetColorTexture(0.04, 0.04, 0.05, 0.97)
+        P.head = text(P, 11, true)
+        P.head:SetPoint("TOP", P, "TOP", 0, -8)
+        P:SetScript("OnClick", function(self) self:Hide() end)
+        P.cells = {}
+        AR.wpn = P
+    end
+    local subs = AR.WeaponSubjects()
+    P:SetSize(3 * W.w + 4 * W.gap, 28 + #subs * (W.h + W.foot + W.gap))
+    P.head:SetText(off and "Nothing in hand" or ("In hand: item " .. id))
+    for _, c in pairs(P.cells) do c.host:Hide() end
+    local rec = { item = id, off = off or nil, cells = {} }
+    if MinimalUIDB then MinimalUIDB.arenaweapon = rec end
+    P.run = (P.run or 0) + 1
+    local run = P.run
+    for r, sub in ipairs(subs) do
+        for k, kind in ipairs(W.kinds) do
+            local key = r * 10 + k
+            local c = P.cells[key]
+            if not c then
+                c = { kind = kind }
+                c.host = CreateFrame("Frame", nil, P)
+                c.host:SetSize(W.w, W.h + W.foot)
+                c.host:SetPoint("TOPLEFT", P, "TOPLEFT", W.gap + (k - 1) * (W.w + W.gap), -(28 + (r - 1) * (W.h + W.foot + W.gap)))
+                c.say = text(c.host, 8, false)
+                c.say:SetPoint("TOPLEFT", c.host, "TOPLEFT", 0, -W.h)
+                c.say:SetWidth(W.w)
+                c.say:SetJustifyH("LEFT")
+                local ok, m = pcall(CreateFrame, kind, nil, c.host)
+                if ok and m then
+                    m:SetSize(W.w, W.h - 2)
+                    m:SetPoint("TOP", c.host, "TOP", 0, 0)
+                    if m.EnableMouse then m:EnableMouse(false) end
+                    c.model = m
+                end
+                P.cells[key] = c
+            end
+            c.host:Show()
+            local line = { cell = key, kind = kind, who = sub.key }
+            rec.cells[#rec.cells + 1] = line
+            local m = c.model
+            if not m then
+                line.said = "no such frame"
+                c.say:SetText(kind .. "\n" .. line.said)
+            else
+                -- (who it shows; the item a moment later, the creature having to arrive first)
+                local shown = false
+                if sub.unit then shown = type(m.SetUnit) == "function" and pcall(m.SetUnit, m, sub.unit)
+                elseif sub.look and type(m.SetDisplayInfo) == "function" then shown = pcall(m.SetDisplayInfo, m, sub.look)
+                elseif type(m.SetCreature) == "function" then shown = pcall(m.SetCreature, m, sub.id) end
+                line.shown = shown and true or false
+                c.say:SetText(kind .. "\n" .. sub.word)
+                local function hold()
+                    if P.run ~= run then return end
+                    line.said = AR.WeaponHold(m, id, link, off)
+                    c.say:SetText(kind .. ": " .. sub.word .. "\n" .. line.said)
+                end
+                if C_Timer and C_Timer.After then C_Timer.After(W.after, hold) else hold() end
+            end
+        end
+    end
+    P:Show()
+    return true, #rec.cells
+end
 local function command(rest)
+    -- (weapons in hand, a trial: `weapon`, `weapon <item>`, `weapon off`)
+    local wpn = type(rest) == "string" and rest:match("^weapon%s*(.-)%s*$")
+    if wpn then
+        if not AR.db then return ns:Print("The arena is switched off.") end
+        local ok, did = pcall(AR.WeaponTrial, wpn)
+        if not ok then
+            if MinimalUIDB then MinimalUIDB.arenaweaponfail = tostring(did) end
+            return ns:Print("The trial could not be shown.")
+        end
+        if not did then return ns:Print("Hold a weapon in your main hand, or name one: /men arena weapon <item link or number>.") end
+        return
+    end
     if rest == "sounds" then
         if not AR.db then return ns:Print("The arena is switched off.") end
         AR.db.sounds = AR.db.sounds == false

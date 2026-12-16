@@ -53,13 +53,21 @@ RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, ROGUE = { r = 1, g = 0.9
 GROUP = nil -- { { n, c, l }, ... } while grouped
 function IsInGroup() return GROUP ~= nil end
 local function member(unit) local i = tonumber(unit:match("^party(%d)$")); return GROUP and i and GROUP[i] or nil end
-function UnitExists(unit) return member(unit) ~= nil end
+TARGET = nil -- true while you have a target
+function UnitExists(unit) if unit == "target" then return TARGET == true end return member(unit) ~= nil end
+MAINHAND = nil -- the link of what you hold
+function GetInventoryItemLink(unit, slot) if unit == "player" and slot == 16 then return MAINHAND end end
 function UnitName(unit) local m = member(unit); if m then return m.n, "Realm" end end
 function UnitClass(unit) local m = member(unit); if m then return "Class", m.c end end
 function UnitLevel(unit) if unit == "player" then return 12 end local m = member(unit); return m and m.l or 0 end
 local NOOP = function() end
 local M = {}
+LACKS = {} -- [frame kind] = { [method] = true }: a kind of frame without that call
+NOKIND = {} -- [frame kind] = true: no such kind of frame in this game
+TRYON = 0 -- what a TryOn answers
 local WM = { __index = function(t, k)
+  local lacks = rawget(t, "kind") and LACKS[rawget(t, "kind")]
+  if lacks and lacks[k] then return nil end
   local m = M[k]
   if m then return m end
   if type(k) == "string" and k:match("^%u") then return NOOP end
@@ -142,12 +150,18 @@ function M:SetBlendMode(m) self.blend = m end
 function M:SetVertexColor(r, g, b, a) self.vcolor = { r, g, b, a } end
 -- (SEQ: the order things were asked of a picture in)
 SEQ = 0
+function M:TryOn(link, slot) self.tried = { link, slot }; return TRYON end
+function M:EquipItem(id) self.equipped = id end
+function M:UnequipItems() self.equipped = nil; self.unequipped = true end
+function M:UndressSlot(slot) self.undressed = slot end
+function M:SetSheathed(on) self.sheathed = on end
+function M:SetUnit(unit) self.unit = unit end
 function M:SetCreature(id) self.asked = (self.asked or 0) + 1; self.creature = id; SEQ = SEQ + 1; self.askedAt = SEQ end
 function M:SetFacing(a) self.facing = a end
 function M:SetPortraitZoom(z) if ZOOM_BROKEN then error("no zoom") end; self.zoom = z; SEQ = SEQ + 1; self.zoomAt = SEQ end
 function M:SetCamDistanceScale(k) self.back = k; SEQ = SEQ + 1; self.backAt = SEQ end
 function M:RefreshCamera() if REFRESH_BROKEN then error("no refresh") end; self.refreshed = (self.refreshed or 0) + 1; SEQ = SEQ + 1; self.refreshAt = SEQ end
-function CreateFrame(kind, name, parent) return widget(kind, name, parent) end
+function CreateFrame(kind, name, parent) if NOKIND[kind] then error("Unknown frame type: " .. tostring(kind)) end return widget(kind, name, parent) end
 UIParent = widget("Frame")
 UIParent.w = 2400
 GameTooltip = widget("GameTooltip")
@@ -5085,6 +5099,76 @@ if C[1].lvfx then C[1].lvfx.on = false end; heard(); n0 = #TIMERS; AR:Go(); for 
 check('42d an ability that grew in a fight LOST is shown on its card as in a won one, with the level\'s sound; a lost fight in which nothing grew shows nothing',
       ue_('grewOn') is True and ue_('grewSub') == 'Bolt +1' and '46893' in (ue_('hLv') or '') and not ue_('noneOn') and '46893' not in (ue_('hNone') or ''), (ue_('grewOn'), ue_('grewSub'), ue_('hLv'), ue_('noneOn'), ue_('hNone')))
 check('42e the guide says it', "An ability grows by every use of it, in a fight won or lost; the gold line along its foot is how far it is." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+
+# 43. WEAPONS IN HAND, A TRIAL (0.1.1019). The player: "weapons in hand trial - let's try it, it'll open up some more depth if we can support weapon cards too".
+ww = fresh()
+we_, wx_ = ww.eval, ww.execute
+wx_(r"""
+LACKS.PlayerModel = { TryOn = true, EquipItem = true, UnequipItems = true, UndressSlot = true, SetSheathed = true }
+LACKS.DressUpModel = { EquipItem = true, UnequipItems = true }
+LACKS.CinematicModel = { TryOn = true, UndressSlot = true, SetSheathed = true }
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+i1a, i1b = AR.WeaponItem("12345"); i2a, i2b = AR.WeaponItem("|cff1eff00|Hitem:777:0:0|h[A Sword]|h|r"); i3 = AR.WeaponItem(""); i4 = AR.WeaponItem("sword"); i6 = AR.WeaponItem(nil)
+MAINHAND = "|cffffffff|Hitem:42::::|h[Stick]|h|r"; i5a, i5b = AR.WeaponItem("")
+MAINHAND = nil
+PRINTS = {}; ns.commands.arena("weapon"); none = { said = PRINTS[#PRINTS], made = MeniscusArenaWeapons ~= nil, rec = MinimalUIDB.arenaweapon }
+-- a humanoid among the party is the card shown
+hum = AR.Add(a, { id = 13 }, true); AR.Seat(a, hum.u); AR:Refresh()
+subs = AR.WeaponSubjects(); s1 = subs[1]; nSubs = #subs; lastKey = subs[#subs].key
+TARGET = true; subsT = AR.WeaponSubjects(); nT = #subsT; midKey = subsT[2].key; midUnit = subsT[2].unit
+n0 = #TIMERS; PRINTS = {}; ns.commands.arena("weapon 12345"); P = MeniscusArenaWeapons; rec = MinimalUIDB.arenaweapon
+before = { shown = P.shown, cells = #rec.cells, timers = #TIMERS - n0, said1 = rec.cells[1].said, head = P.head.text, prints = #PRINTS }
+for i = n0 + 1, #TIMERS do TIMERS[i]() end
+function cell(r, k) return P.cells[r * 10 + k] end
+function line(r, k) for _, l in ipairs(rec.cells) do if l.cell == r * 10 + k then return l end end end
+got = { pm = line(1, 1).said, du = line(1, 2).said, cm = line(1, 3).said, who1 = line(1, 1).who, who2 = line(2, 2).who, who3 = line(3, 3).who, kind2 = line(1, 2).kind,
+  tried = cell(1, 2).model.tried, eq = cell(1, 3).model.equipped, sheath = cell(1, 2).model.sheathed, unit2 = cell(2, 1).model.unit, unit3 = cell(3, 2).model.unit, cr = cell(1, 1).model.creature,
+  say = cell(1, 2).say.text, w = P.w, h = P.h, mouse = cell(1, 1).model.mouse, x2 = cell(1, 2).host.point[4], y2 = cell(2, 1).host.point[5] }
+names = true; for _, l in ipairs(rec.cells) do for k, v in pairs(l) do if type(v) == "string" and v:find("Thug") then names = false end end end
+""")
+check('43a the item meant: a number, a link, or with nothing named what you hold in your main hand; nothing where there is none, and then the command says what to do and shows nothing',
+      we_('i1a') == 12345 and we_('i1b') == 'item:12345' and we_('i2a') == 777 and we_('i2b') == 'item:777:0:0' and we_('i3') is None and we_('i4') is None and we_('i6') is None and we_('i5a') == 42 and we_('i5b') == 'item:42::::'
+      and 'Hold a weapon' in we_('none.said') and not we_('none.made') and we_('none.rec') is None, (we_('i1b'), we_('i2b'), we_('i5a'), we_('none.said')))
+check('43b who is shown: a card of your party (a humanoid before any other), your target where you have one, and you',
+      we_('s1.id') == 13 and we_('s1.human') is True and we_('s1.key') == 'card 13' and we_('nSubs') == 2 and we_('lastKey') == 'you' and we_('nT') == 3 and we_('midKey') == 'target' and we_('midUnit') == 'target', (we_('s1.id'), we_('nSubs'), we_('nT')))
+check('43c /men arena weapon <item> shows a sheet: each of them in the three kinds of frame, the item handed over a moment later by the call that kind has (TryOn and unsheathed, EquipItem), and a frame with no such call says so',
+      we_('before.shown') and we_('before.cells') == 9 and we_('before.timers') == 9 and we_('before.said1') is None and we_('before.head') == 'In hand: item 12345' and we_('before.prints') == 0
+      and we_('got.pm') == 'no call for an item, model there' and we_('got.du') == 'TryOn = 0, SetSheathed ok, model there' and we_('got.cm') == 'EquipItem ok, SetSheathed ok, model there'.replace(', SetSheathed ok', '')
+      and we_('got.tried[1]') == 'item:12345' and we_('got.tried[2]') == 'MAINHANDSLOT' and we_('got.eq') == 12345 and we_('got.sheath') is False and we_('got.unit2') == 'target' and we_('got.unit3') == 'player' and we_('got.cr') == 13
+      and we_('got.say') == 'DressUpModel: Thug\nTryOn = 0, SetSheathed ok, model there' and we_('got.w') == 3 * 150 + 4 * 8 and we_('got.h') == 28 + 3 * (190 + 30 + 8) and we_('got.mouse') is False and we_('got.x2') == 8 + 158 and we_('got.y2') == -(28 + 228),
+      (we_('before.cells'), we_('before.timers'), we_('got.pm'), we_('got.du'), we_('got.cm'), we_('got.say'), we_('got.w'), we_('got.h')))
+check('43d what each frame answered is kept for reading afterwards: the frame\'s kind, who (never a name), and the answer',
+      we_('got.who1') == 'card 13' and we_('got.who2') == 'target' and we_('got.who3') == 'you' and we_('got.kind2') == 'DressUpModel' and we_('rec.item') == 12345 and we_('names') is True, (we_('got.who1'), we_('got.who2'), we_('got.who3')))
+wx_(r"""
+-- off: taken away again by the call each kind has; a click puts the sheet away
+n0 = #TIMERS; ns.commands.arena("weapon off"); rec2 = MinimalUIDB.arenaweapon; for i = n0 + 1, #TIMERS do TIMERS[i]() end
+function line2(r, k) for _, l in ipairs(rec2.cells) do if l.cell == r * 10 + k then return l end end end
+off = { head = P.head.text, pm = line2(1, 1).said, du = line2(1, 2).said, cm = line2(1, 3).said, un = cell(1, 3).model.unequipped, slot = cell(1, 2).model.undressed, flag = rec2.off, made = #EVERY }
+-- asked twice quickly: the first asking's answers do not come after the second's
+n0 = #TIMERS; ns.commands.arena("weapon 5"); mid = #TIMERS; ns.commands.arena("weapon 6"); for i = mid + 1, #TIMERS do TIMERS[i]() end; for i = n0 + 1, mid do TIMERS[i]() end
+twice = { eq = cell(1, 3).model.equipped, tried = cell(1, 2).model.tried[1], frames = #EVERY - off.made }
+-- no target any more: its row is put away
+TARGET = nil; n0 = #TIMERS; ns.commands.arena("weapon 6"); for i = n0 + 1, #TIMERS do TIMERS[i]() end
+gone = { row3 = cell(3, 1).host.shown, row2 = cell(2, 1).host.shown, unit2 = cell(2, 2).model.unit, cells = #MinimalUIDB.arenaweapon.cells, h = P.h }
+P.scripts.OnClick(P); closed = P.shown
+""")
+check('43e "off" takes it away again by the call each kind has; asked again the sheet\'s frames are used again, and an earlier asking\'s answers never come after a later one\'s; a row with nobody to show is put away; a click puts the sheet away',
+      we_('off.head') == 'Nothing in hand' and we_('off.pm') == 'no call for an item, model there' and we_('off.du') == 'UndressSlot ok, model there' and we_('off.cm') == 'UnequipItems ok, model there' and we_('off.un') is True and we_('off.slot') == 16 and we_('off.flag') is True
+      and we_('twice.eq') == 6 and we_('twice.tried') == 'item:6' and we_('twice.frames') == 0 and we_('gone.row3') is False and we_('gone.row2') is True and we_('gone.unit2') == 'player' and we_('gone.cells') == 6 and we_('gone.h') == 28 + 2 * 228 and we_('closed') is False,
+      (we_('off.du'), we_('off.cm'), we_('twice.eq'), we_('twice.frames'), we_('gone.row3'), we_('gone.cells'), we_('closed')))
+wz = fresh()
+ze_, zx_ = wz.eval, wz.execute
+zx_(r"""
+NOKIND.CinematicModel = true
+MinimalUIDB.arena = nil; ns.commands.arena(); a = AR.Bank()
+n0 = #TIMERS; PRINTS = {}; ns.commands.arena("weapon 9"); for i = n0 + 1, #TIMERS do TIMERS[i]() end; rec = MinimalUIDB.arenaweapon
+noKind = nil; for _, l in ipairs(rec.cells) do if l.kind == "CinematicModel" then noKind = l.said end end
+okKind = nil; for _, l in ipairs(rec.cells) do if l.kind == "DressUpModel" then okKind = l.said end end
+realTrial = AR.WeaponTrial; AR.WeaponTrial = function() error("broken sheet") end; PRINTS = {}; ok = pcall(ns.commands.arena, "weapon 9"); said = PRINTS[#PRINTS]; fail = MinimalUIDB.arenaweaponfail; AR.WeaponTrial = realTrial
+opened = MeniscusArena and MeniscusArena.shown
+""")
+check('43f a kind of frame this game has not says so in its place and the others are tried all the same; a sheet that faults says so and is written down; the command never opens the Arena\'s window',
+      ze_('noKind') == 'no such frame' and 'TryOn' in ze_('okKind') and ze_('ok') is True and ze_('said') == 'The trial could not be shown.' and 'broken sheet' in ze_('fail'), (ze_('noKind'), ze_('okKind'), ze_('said'), ze_('fail')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

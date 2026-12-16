@@ -67,6 +67,9 @@ shelf ...") and is not repeated here. Newest decisions first.
   and "An ability's tooltip is rows". UNSEEN IN GAME.
 - AN ABILITY LEVELS BY EVERY USE (0.1.1018). The player (2026-12-16): "skyrim-style
   ability leveling - go for it". See "An ability levels by every use". UNSEEN IN GAME.
+- WEAPONS IN HAND, A TRIAL (0.1.1019): `/men arena weapon`. The player (2026-12-16):
+  "let's try it, it'll open up some more depth if we can support weapon cards too". See
+  "Weapons in hand". WAITING FOR THE PLAYER'S LOOK; nothing in the Arena uses it yet.
 - IDEA FOR LATER, the player's (2026-12-15; NOT BUILT, not to start unasked): "hitting
   level 60 should give a legendary card for that character".
 - TO TALK ABOUT, the player's (2026-12-15): the text of the stat tooltips (the text pass).
@@ -434,7 +437,7 @@ own lost turn, a wash that never fades, a streak's head left behind, a miss that
 a skipped event that raises a card, a fault in the display, a card whose parts fail) and
 got checks 40d2, 40m2 and more in 40h, 40i, 40l; planted again, all eight caught.
 
-## Weapons in hand (read 2026-12-15; nothing built)
+## Weapons in hand (read 2026-12-15; a trial command since 0.1.1019)
 
 The player: "are we able to have paperdolls hold weapons, swapping them out, holding
 specific weapons, etc?"
@@ -452,6 +455,32 @@ the creature holds, and whether that can be taken away or swapped is unseen); wh
 card's framing does on those frame kinds. One trial in game settles it: a command that
 shows one humanoid card three ways with an item named, and writes down what each frame
 answered.
+
+**The trial (0.1.1019).** The player, 2026-12-16: "weapons in hand trial - let's try it,
+it'll open up some more depth if we can support weapon cards too". `/men arena weapon`
+(`AR.WeaponTrial`, `AR.WeaponItem`, `AR.WeaponSubjects`, `AR.WeaponHold`; `AR.WPN`):
+- THE ITEM: a link (shift-click one into the line) or a number after the word; with
+  neither, what you hold in your main hand. `/men arena weapon off` takes it away again.
+- THE SHEET: a row for a card of your party (a humanoid where there is one, shown by its
+  look on file or its creature number as a card is), a row for your target if you have
+  one, a row for you; each in three frames, `PlayerModel` (what a card is now: the
+  control), `DressUpModel` (`TryOn(link, "MAINHANDSLOT")`, `SetSheathed(false)`),
+  `CinematicModel` (`EquipItem(number)`). The item is handed over 0.6 s after the
+  creature is asked for. Under each: the frame's kind, who, and what the calls answered
+  ("TryOn = 0" is the game's "worked"; "no call for an item"; "no such frame"). A click
+  puts the sheet away.
+- KEPT in `MinimalUIDB.arenaweapon` (frame kind, "card <number>" / "target" / "you",
+  the answers; no name) and a fault in `MinimalUIDB.arenaweaponfail`. READ BOTH after
+  the player's look, with what they SAW (an answer of "worked" is not a weapon seen).
+- What to ask the player: in which of the nine pictures a weapon is in the hand, and
+  whether the card's row looks like the card otherwise.
+
+**If it works** (to design then, not now): weapon cards as the player named them. The
+icon set has a mark for every weapon kind already (`micro_wpn_*`).
+
+Section 43 of the test (six checks). 20 bugs put back: 19 caught at first (4 by a
+crash); the one that got through (an earlier asking's answers coming after a later
+one's) got its check sharpened and is caught now.
 
 ## Faction heroes (0.1.1014; tag `stage/before-faction-heroes`)
 
