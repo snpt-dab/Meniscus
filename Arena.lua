@@ -58,8 +58,9 @@ local T = ns.Theme
 --     develop cards in a kind of dungeon crawler carl type way, so that i
 --     can spend cards to bump a point of spirit up slightly". A card is
 --     five numbers (AR.STATS) and its fight is worked out from them; ANY
---     card can be SPENT on another for points (AR.Pay), which takes the
---     place of folding in a duplicate. The pips a fight costs are "vigor"
+--     card can be SPENT for points (AR.Spend; since 0.1.1033 they wait
+--     in the deck for any card), which takes the place of folding in a
+--     duplicate. The pips a fight costs are "vigor"
 --     in every word the player reads (the code still says stamina, pips):
 --     Stamina is the stat for health. Step 1 of four: dist/ARENA.md.
 -- From "THE GAME" to "THE WINDOW" nothing makes a frame (the test runs it).
@@ -209,9 +210,9 @@ end
 -- Every number is Claude's.
 AR.ORDINARY, AR.UNSCHOOLED, AR.NIMBLE = 10, 5, 12
 AR.MEND_PT, AR.DODGE_PT, AR.DODGE_MIN, AR.DODGE_MAX = 0.06, 0.015, 0.02, 0.6
--- A card SPENT on another: the points it gives, by its tier (in a stat it
--- is itself ordinary or better at), and, where the two are one creature,
--- the xp it is worth beside its own, for each tier of it. No card has a
+-- A card SPENT: the points it gives, by its tier, and, where there is
+-- another card of its creature, the xp it is worth to that one beside its
+-- own, for each tier of it. No card has a
 -- most it can hold (before 0.1.965: ten, a twentieth each, of attack or
 -- health, and only from another of its own creature).
 AR.PAY = { 1, 2, 3, 5, 8 }
@@ -383,16 +384,37 @@ local function setPoints(card, p)
     for _, s in ipairs(AR.STATS) do if p[s] > 0 then keep[s] = p[s] end end
     card.p, card.pa, card.ph = keep, nil, nil
 end
--- One of the points a card is owed, placed on a stat: any of the five, the
--- player's pick, and for good. Returns the card and how many are left.
+-- THE DECK'S POINTS (0.1.1033). `a.pts`: the points of cards spent, which
+-- wait for any card as a level's points wait for their own (the player:
+-- "spend it for a stat point to be queued for use just like a level up is,
+-- and instead we select a card to spend it on (not in a pop up list)").
+-- How many can be placed on a card now: its own and the deck's; of the
+-- deck's none on a card of a party locked in (the player, 0.1.996, of
+-- spending on such a card: "block that too").
+function AR.ToPlace(a, card)
+    if type(card) ~= "table" then return 0 end
+    local pool = (type(a) == "table" and plain(a.pts) and a.pts > 0) and floor(a.pts) or 0
+    if pool > 0 and AR.Locked(a) then
+        for _, v in ipairs(a.party) do if v == card.u then pool = 0 end end
+    end
+    return AR.Owed(card) + pool
+end
+-- One of them placed on a stat: any of the five, the player's pick, and
+-- for good. A card's own points go first (Claude's pick: the deck's can go
+-- anywhere, so they are kept). Returns the card and how many are left.
 function AR.Place(a, u, stat)
     local card = AR.Find(a, u)
-    if not card or not AR.STAT[stat or ""] or AR.Owed(card) < 1 then return nil end
+    if not card or not AR.STAT[stat or ""] or AR.ToPlace(a, card) < 1 then return nil end
+    local own = AR.Owed(card) >= 1
     local p = AR.Points(card)
     p[stat] = p[stat] + 1
     setPoints(card, p)
-    card.lp = (plain(card.lp) and card.lp > 0 and floor(card.lp) or 0) + 1
-    return card, AR.Owed(card)
+    if own then
+        card.lp = (plain(card.lp) and card.lp > 0 and floor(card.lp) or 0) + 1
+    else
+        a.pts = a.pts - 1
+    end
+    return card, AR.ToPlace(a, card)
 end
 -- AN ELITE'S CARD IS A TOUGHER CARD, NOT A WALL (0.1.967; the player on a
 -- level 1 Hogger: "way too much for what this is"). Of what a creature has
@@ -470,18 +492,6 @@ end
 -- How often a blow at `f` misses (a spell never does).
 function AR.MissAt(f, hexed)
     return min(AR.DODGE_MAX, max(AR.DODGE_MIN, AR.MISS + (hexed and 0.35 or 0) + (type(f) == "table" and f.dodge or 0)))
-end
--- The stats a card gives when it is spent on another: those it is ordinary
--- or better at, in the order of AR.STATS; with none, its best one.
-function AR.Gives(f)
-    local out, best = {}, nil
-    if type(f) ~= "table" or type(f.stats) ~= "table" then return out end
-    for _, k in ipairs(AR.STATS) do
-        if AR.StatOf(f, k) >= AR.ORDINARY then out[#out + 1] = k end
-        if not best or f.stats[k] > f.stats[best] then best = k end
-    end
-    if #out == 0 and best then out[1] = best end
-    return out
 end
 -- A card's stamina: pips left (a card that never fought has them all).
 function AR.Pips(card)
@@ -2719,7 +2729,7 @@ function AR.Bank()
     for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned", "lands", "abils", "heroes", "heroSeen", "rep", "arms", "armKnown" }) do
         if type(a[key]) ~= "table" then a[key] = {} end
     end
-    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats", "auid", "wuid" }) do
+    for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats", "auid", "wuid", "pts" }) do
         if not plain(a[key]) then a[key] = 0 end
     end
     -- (0.1.1027 made a card of every weapon it saw, and 0.1.1028, which
@@ -3175,35 +3185,48 @@ local function takeOut(a, card)
     end
     AR.Tidy(a)
 end
--- Card `fromU` SPENT on card `intoU`: any two cards of the deck. The one
--- kept gets AR.PAY points for the other's tier on `stat`, which must be one
--- the other gives (AR.Gives); every point that had been spent on the other,
--- each on its own stat; and, where the two are one creature, xp: all the
--- other was ever given, and AR.FOLD_XP for each tier of it. An earned card
--- is never given up. Returns the card kept, the levels it rose, the points
--- it got, the xp; or nil (nothing is lost by the asking).
-function AR.Pay(a, fromU, intoU, stat, k)
-    local from, into = AR.Find(a, fromU), AR.Find(a, intoU)
-    if not (from and into) or from == into or from.z or not AR.STAT[stat or ""] then return nil end
-    if held(a, fromU) or held(a, intoU) then return nil end
-    local ff = AR.OfCard(from, k)
-    local gives = false
-    for _, s in ipairs(AR.Gives(ff)) do gives = gives or s == stat end
-    if not gives then return nil end
-    local q = AR.TierOf(from)
-    local p, fp = AR.Points(into), AR.Points(from)
-    local got = AR.Worth(from)
-    p[stat] = p[stat] + got
-    for _, s in ipairs(AR.STATS) do p[s], got = p[s] + fp[s], got + fp[s] end
-    setPoints(into, p)
-    local xp, rose = 0, 0
-    if AR.Same(from, into) then
-        xp = AR.XpOf(from) + AR.FOLD_XP * q
-        rose = AR.Gain(into, xp)
+-- The card of its kind a spent card's xp goes to: of the others of its
+-- creature the one that has been given the most, the first found among
+-- equals; none of a party locked in. (Claude's pick: until 0.1.1033 the xp
+-- went to the card it was spent ON, where that was of its kind.)
+function AR.Twin(a, card)
+    local best, most = nil, -1
+    for _, other in ipairs(AR.Copies(a, card)) do
+        local xp = AR.XpOf(other)
+        if not held(a, other.u) and xp > most then best, most = other, xp end
     end
-    takeOut(a, from)
+    return best
+end
+-- What a card gives when it is spent for points: what its tier is worth
+-- and what it had not placed (AR.Worth), and every point placed on it.
+function AR.SpendGives(card)
+    local _, had = AR.Points(card)
+    return AR.Worth(card) + had
+end
+-- A CARD SPENT (0.1.1033): it is gone, and its points wait in the deck
+-- (`a.pts`) to be placed on any card, as a level's points are. All the xp
+-- it was ever given, and AR.FOLD_XP for each tier of it, goes to another
+-- card of its creature where there is one (AR.Twin). What was slotted on it
+-- and the weapon it held are in the tray again (takeOut). An earned card is
+-- never given up, nor a card of a party locked in. Returns the points, the
+-- twin, the xp, the levels the twin rose; or nil (nothing is lost by the
+-- asking).
+-- (Until 0.1.1033 a card was spent ON a card of the party, for points of a
+-- stat the spent one was good at, picked from a menu of every card and
+-- stat. The player: "we need to adjust this "spend" as well".)
+function AR.Spend(a, u)
+    local card = AR.Find(a, u)
+    if not card or AR.Kept(card) or held(a, u) then return nil end
+    local got = AR.SpendGives(card)
+    local twin, xp, rose = AR.Twin(a, card), 0, 0
+    if twin then
+        xp = AR.XpOf(card) + AR.FOLD_XP * (AR.TierOf(card))
+        rose = AR.Gain(twin, xp)
+    end
+    takeOut(a, card)
+    a.pts = a.pts + got
     a.folded = a.folded + 1
-    return into, rose, got, xp
+    return got, twin, xp, rose
 end
 -- A card given up for luck: only one there is another of. Returns the lucky
 -- finds it gave, or nil.
@@ -5223,38 +5246,24 @@ function AR.ShowTip(owner, lines)
     GameTooltip:Show()
     return true
 end
--- What a card can be spent on, as the lines of a menu: { key, label }.
--- "<stat>:<u>" spends it on card <u> of the party for points of that stat
--- (each stat it gives, each card seated; `only`: that card of the party
--- alone); "luck" offers it, where there is another of its kind. Nothing for
--- an earned card, and none of the first kind with nobody else seated.
-function AR.SpendChoices(a, card, only, k)
+-- What a card can be given up for, as the lines of a menu: { key, label }.
+-- "pts": points that wait in the deck (AR.Spend); "abil:<d>": one ability
+-- it came with, in the place of the points; "luck", where there is another
+-- of its kind. Nothing for an earned card, nor for a card of a party
+-- locked in.
+function AR.SpendChoices(a, card, k)
     local out = {}
-    if type(card) ~= "table" or AR.Kept(card) then return out end
-    local f = AR.OfCard(card, k)
-    local n = AR.Worth(card)
-    -- (locked in, nothing is spent on a card of the party: AR.Pay)
-    for _, u in ipairs((f and not AR.Locked(a)) and a.party or {}) do
-        local o = AR.Find(a, u)
-        local of = o and o ~= card and (not only or only == u) and AR.OfCard(o, k) or nil
-        if of then
-            for _, key in ipairs(AR.Gives(f)) do
-                local st = AR.STAT[key]
-                out[#out + 1] = { key = key .. ":" .. u, label = "Spend on " .. (o.n or of.name) .. ": " .. n .. " " .. st.word
-                    .. (AR.Same(card, o) and ", and its xp" or "") .. ((st.key and not AR.StatUsed(of, key)) and ("  (no use yet: " .. st.lack .. ")") or "") }
-            end
-        end
-    end
-    -- (or one ability it came with, in the place of the points; `only`
-    -- asks about one card of the party, so not then)
-    if not only then
+    if type(card) ~= "table" or AR.Kept(card) or held(a, card.u) then return out end
+    local n = AR.SpendGives(card)
+    out[1] = { key = "pts", label = n .. (n == 1 and " point" or " points") .. (AR.Twin(a, card) and ", its xp to its twin" or "") }
+    do
         for _, d in ipairs(AR.Claims(a, card, k)) do
-            out[#out + 1] = { key = "abil:" .. d, label = "Take " .. AR.AbilWord({ d = d, lv = AR.ClaimLv(card) }) .. " for the tray" }
+            out[#out + 1] = { key = "abil:" .. d, label = AR.AbilWord({ d = d, lv = AR.ClaimLv(card) }) }
         end
     end
     if #AR.Copies(a, card) > 0 then
         local luck = (select(2, AR.TierOf(card))).luck
-        out[#out + 1] = { key = "luck", label = "Offer for luck: " .. luck .. " lucky finds" }
+        out[#out + 1] = { key = "luck", label = luck .. " lucky finds" }
     end
     return out
 end
@@ -7018,7 +7027,8 @@ function AR:Refresh()
     win.deckLabel:SetText("YOUR DECK  " .. hex(T.text) .. #a.deck .. "|r"
         .. (short > 0 and ("   " .. (AR.resting == true and (hex(GREEN) .. "resting|r") or "rest to recover")) or ""))
     win.finds:SetText("Cards are found on kills, talks and in groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found."
-        .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or ""))
+        .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or "")
+        .. (a.pts > 0 and ("  " .. hex(GOLD) .. AR.Ico("micro_up", GOLD, 10) .. " " .. a.pts .. " to place|r") or ""))
     local explorer, heroes = AR.FeatLine(a), AR.HeroLine(a)
     if heroes ~= "" then explorer = explorer .. (explorer ~= "" and "   " or "") .. heroes end
     win.feats:SetText(explorer)
@@ -7306,7 +7316,7 @@ function AR.PageOf(card, k)
     local top = lv >= tier.cap
     local need = AR.Need(lv)
     local xp = plain(card.xp) and card.xp or 0
-    local o = { f = f, card = card, name = card.n or f.name, q = q, tier = tier.word, lv = lv, pips = AR.Pips(card), owed = AR.Owed(card),
+    local o = { f = f, card = card, name = card.n or f.name, q = q, tier = tier.word, lv = lv, pips = AR.Pips(card), owed = AR.ToPlace(AR.Bank(), card),
         level = top and ("Level " .. lv .. ", the highest for " .. tier.word) or ("Level " .. lv),
         xp = top and "" or (xp .. " of " .. need .. " xp"), share = top and 1 or max(0, min(1, xp / need)),
         stats = AR.StatLines(f, card), tierTip = AR.TierTip(card), abil = {}, notes = {} }
@@ -7323,15 +7333,13 @@ function AR.PageOf(card, k)
     if o.pips < AR.STAMINA then note("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", T.textDim) end
     if card.w then note("Bosses beaten: " .. card.w .. ".", T.textDim) end
     if not AR.Kept(card) then
-        local gives = {}
-        for _, key in ipairs(AR.Gives(f)) do gives[#gives + 1] = AR.STAT[key].word end
-        local n = AR.Worth(card)
+        local n = AR.SpendGives(card)
         local own = {}
         for _, d in ipairs(AR.Abilities(f)) do
             if not (f.slot and f.slot[d]) then own[#own + 1] = AR.AbilWord({ d = d, lv = AR.ClaimLv(card) }) end
         end
-        note("Spent on a card of your party it gives " .. n .. (n == 1 and " point of " or " points of ") .. table.concat(gives, " or ")
-            .. (#own > 0 and (", or " .. (#own > 1 and "one of " or "") .. table.concat(own, ", ") .. " for your tray") or "") .. ".", T.textDim)
+        note("Spent: " .. n .. (n == 1 and " point" or " points")
+            .. (#own > 0 and (", or " .. (#own > 1 and "one of " or "") .. table.concat(own, ", ")) or "") .. ".", T.textDim)
     end
     -- (`own`: what it knows by itself, apart from what is slotted on it)
     o.own = {}
@@ -7466,10 +7474,11 @@ function AR:Pin(card)
     AR.Sound(S.pin and "seat" or "unseat")
 end
 -- "Spend this card" on a card's page: what the card can be spent on, as a
--- menu (the addon's one menu, opened upward from the page's foot): each
--- card of the party, or the one whose rules are shown alone; luck, for a
--- card there is another of. (Until 0.1.970 a row's right click opened
--- it; that click puts a card in the party now.)
+-- menu (the addon's one menu, opened upward from the page's foot): its
+-- points, an ability it came with, or luck for a card there is another of
+-- (AR.SpendChoices). The menu is also the asking twice: a card is gone for
+-- good. (Until 0.1.970 a row's right click opened it; that click puts a
+-- card in the party now.)
 -- A slot of the open page's card clicked: what can go into it. As a rule
 -- is, a slot is set between fights, a party locked in or not: it is the
 -- FIGHT that locks them ("locked on battle start (not reveal)").
@@ -7623,15 +7632,14 @@ end
 function AR:SpendMenu(card, owner)
     local a = AR.Bank()
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
-    local opts = AR.SpendChoices(a, card, nil, AR.scale or 1)
+    local opts = AR.SpendChoices(a, card, AR.scale or 1)
     if #opts == 0 or type(ns.OpenMenu) ~= "function" then
-        win.line:SetText(AR.Locked(a) and "Locked in." or AR.Kept(card) and "An earned card can't be given up. Other cards can be spent on it."
-            or "A card is spent on a card of your party. Put the one you want to grow in the party first, then spend this one from its page.")
+        win.line:SetText(AR.Kept(card) and "An earned card can't be given up." or "Locked in.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("no")
         return
     end
-    ns.OpenMenu(owner, opts, nil, function(key) AR:Spending(card, key) end, 300, false, true)
+    ns.OpenMenu(owner, opts, nil, function(key) AR:Spending(card, key) end, 200, false, true)
 end
 -- A line of that menu picked: the card is given up, and it is said what
 -- for.
@@ -7661,14 +7669,14 @@ function AR:Spending(card, key)
         if not AR.Offer(a, card.u) then return end
         words = name .. " is offered up. Your next " .. a.luck .. (a.luck == 1 and " find rolls" or " finds roll") .. " for a tier twice and keep the better."
         sound = "fold"
-    else
-        local stat, u = tostring(key):match("^(%a+):(%d+)$")
-        local into, rose, got, xp = AR.Pay(a, card.u, tonumber(u), stat, AR.scale or 1)
-        if not into then return end
-        words = name .. " is spent on " .. (into.n or "that card") .. ": " .. got .. (got == 1 and " point" or " points")
-            .. (got == AR.Worth(card) and (" of " .. AR.STAT[stat].word) or (", " .. AR.STAT[stat].word .. " and what had been spent on it"))
-            .. (xp > 0 and (", and " .. xp .. " xp") or "") .. (rose > 0 and (". It rose " .. rose .. (rose == 1 and " level." or " levels.")) or ".")
+    elseif key == "pts" then
+        local got, twin, xp, rose = AR.Spend(a, card.u)
+        if not got then return end
+        words = name .. " is spent: " .. got .. (got == 1 and " point" or " points") .. " to place."
+            .. (twin and (" Its twin gets " .. xp .. " xp" .. (rose > 0 and (" and rises " .. rose .. (rose == 1 and " level." or " levels.")) or ".")) or "")
         sound = rose > 0 and "level" or "fold"
+    else
+        return
     end
     self:Refresh()
     win.line:SetText(words)

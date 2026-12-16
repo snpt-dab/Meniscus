@@ -104,6 +104,25 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A CARD IS SPENT FOR POINTS THAT WAIT (0.1.1033; see the section of that name; tag
+  `stage/before-spend-points`). The player, of the menu that listed every card of the
+  party times every stat: "we need to adjust this "spend" as well. let's instead "spend"
+  it for a stat point to be queued for use just like a level up is, and instead we
+  select a card to spend it on (not in a pop up list). OR we spend it on a fake in-game
+  buff that increases card drop rates by 2% or something similar. i'm open to insights
+  or ideas or concerns", and: "we need to make sure that on "spend" that the ability is
+  transferred back to inventory, if any is equipped. same with gear". Built: the first
+  of the two. A spent card's points wait in the deck (`a.pts`) and are placed on ANY
+  card's page with the plus under a stat; the menu is three short lines (points, an
+  ability it came with, luck). The ability and the weapon already went back to the tray
+  on every way a card is given up (`takeOut`); now a check says so (51a). CLAUDE'S
+  PICKS, told to the player: the points are of no stat (the spent card no longer says
+  which); what was placed on the spent card comes back as points too; its xp goes by
+  itself to another card of its creature (`AR.Twin`); a card's own points are placed
+  before the deck's; none of the deck's on a card of a party locked in; the short menu
+  stays as the asking twice. NOT built, put to the player: the drop-rate buff (a kill's
+  find is 1 in 50, so "2%" added would double it; luck, which exists, is the same idea
+  by quality) and whether any card should be offerable for luck. NOT SEEN IN GAME.
 - THE RULES ARE A LIST, AND ABILITIES COME BEFORE STRIKES (0.1.1032; see the section of
   that name; tag `stage/before-open-rules`). Asked on 0.1.1031 whether a Strike rule
   should stop blocking the rules under it, the player: "change it. we really need to
@@ -316,6 +335,51 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## A card is spent for points that wait (0.1.1033; tag `stage/before-spend-points`)
+
+The player's words are under "Where it stands". This overturns "a card is spent ON a
+card of the party, for points of a stat the spent one is ordinary or better at"
+(0.1.965 on; `AR.Pay`, `AR.Gives`, both gone).
+
+- `a.pts`: the deck's points. `AR.Spend(a, u)`: the card is gone (`takeOut`), and
+  `AR.SpendGives(card)` points wait: its tier's (`AR.PAY`), what it had earned by
+  levelling and not placed (both `AR.Worth`), and every point placed on it. Returns
+  the points, the twin, the xp, the levels the twin rose. Never an earned card, nor a
+  card of a party locked in.
+- `AR.Twin(a, card)`: the other card of its creature that has been given the most xp
+  (the first found among equals; none of a party locked in). It gets all the xp the
+  spent one was ever given and `AR.FOLD_XP` for each tier of it. Before, the xp went to
+  the card it was spent on where that was of its kind; with nobody to spend ON, Claude
+  picked this over dropping it.
+- `AR.ToPlace(a, card)`: what the plus on a card's page can place: its own (`AR.Owed`)
+  and the deck's; of the deck's none on a card of a party locked in (the player,
+  0.1.996, of spending on such a card: "block that too"). `AR.Place(a, u, stat)` uses
+  the card's own first. `AR.PageOf(...).owed` is `AR.ToPlace`; a card's row ("Lv 3+")
+  and what stands under it on the board count its OWN alone, or every card would be
+  lit while a point waits.
+- The window's foot (`win.finds`): the mark of a level and "N to place", gold, while
+  any wait.
+- `AR.SpendChoices(a, card, k)` (no `only` any more): "pts" ("3 points", ", its xp to
+  its twin" where it has one), "abil:<d>" (the ability's name and level, no "Take ...
+  for the tray"), "luck" ("8 lucky finds"). The menu is 200 wide and opens with nobody
+  in the party too. It stays, short as it is, because a card is gone for good and the
+  menu is the asking twice.
+- The page's last note: "Spent: 3 points, or Venom +2."
+- "No use yet" (Intellect on a card with no spell) was said in the menu's lines; the
+  stat's tile on the page has said it all along ("no spell yet"), and that is where a
+  point is placed now.
+- What a spent card had slotted and the weapon it held: back in the tray, on every way
+  a card is given up (points, an ability it came with, luck). That was so since 0.1.1002
+  and 0.1.1027 (`takeOut`); the weapon had no check until 51a.
+
+Checks 16ab to 16ay, 16bd, 16cb, 16ch, 18n, 18o, 18G, 24q1, 24u, 25f, 28c to 28i, 39c
+rewritten; 51a to 51d new.
+52 bugs planted, 52 caught.
+
+NOT SEEN IN GAME. Where it may go wrong: that "N to place" at the window's foot is seen
+at all; that the points being of no stat makes which card is spent matter less than the
+player wants.
 
 ## The rules are a list, and abilities come before Strikes (0.1.1032; tag `stage/before-open-rules`)
 
