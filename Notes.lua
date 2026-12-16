@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1042] = {
+        "Fixed: an attribute's tooltip gave the total as its Base whenever there was a bonus (Spirit 50, Base 50, Bonus +10). Base is now the figure without the bonus or penalty.",
+        "Base is left out of a stat's tooltip when nothing is added or taken, since it only repeated the figure. It shows beside a bonus or a penalty. The same for Armor and attack power.",
+    },
     [1041] = {
         "Arena: every row of the turn order now says what that card will do this round, and to whom, before it acts.",
         "Arena: each row has its number in the order, and the same number is on the top left corner of its card.",

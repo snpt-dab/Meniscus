@@ -981,14 +981,16 @@ local GREEN = { 0.40, 0.85, 0.45, 1 }
 local C = {}
 local T = { text = { 1, 1, 1 }, textDim = { 0.5, 0.5, 0.5 } }
 local NO_GEAR = {}
-local function plain(v) return type(v) == "number" end
+local function plain(...) for i = 1, select("#", ...) do if type((select(i, ...))) ~= "number" then return false end end return true end
 local function call(fn, ...) if fn then return fn(...) end end
 local function buffColor(pos, neg) if (pos or 0) > 0 then return GREEN end end
 local function updateRadar(card, unit, gear) RADAR = gear end
 LIVE = nil
-function UnitStat(unit, i) if LIVE then return LIVE[i], LIVE[i] + 2, 2, 0 end return 0, 0, 0, -9 end
+-- (0.1.1042) As the game: stat, effective, bonus, penalty; the first is
+-- NOT the base (this stand-in gave the base there). LIVE is the base.
+function UnitStat(unit, i) if LIVE then return LIVE[i] + 2, LIVE[i] + 2, 2, 0 end return 0, 0, 0, -9 end
 function UnitResistance() return 0, 0, 0, 0 end
-""" + CHAR[O0:O1] + CHAR[CHAR.index('function C.NoPicture(tex)'):CHAR.index('do\n    local RAIL_W, CARD_H, CARD_GAP')] + """
+""" + CHAR[CHAR.index('function C.AttrBase(stat, pos, neg)'):CHAR.index("-- The lines under a tile's top row")] + CHAR[O0:O1] + CHAR[CHAR.index('function C.NoPicture(tex)'):CHAR.index('do\n    local RAIL_W, CARD_H, CARD_GAP')] + """
 OA, FILL, TEXT, DIM = C.OtherAttr, C.FillOtherCard, T.text, T.textDim
 NOPIC, FACE = C.NoPicture, C.TabFace
 function tile(mark)
@@ -1066,6 +1068,7 @@ check('nothing on file and nothing worn: "?" all round, with no bonus and no pen
       (lua.eval('said()'), lua.eval('flags("neg")')))
 lua.execute('LIVE = { 30, 31, 32, 33, 34 } FILL(CARD, "target", nil, nil, {}, nil, nil) LIVE = nil')
 check('a unit the game tells: its own reading, nothing marked', lua.eval('said()') == '32 33 34 35 36' and lua.eval('flags("unknown")') == 'nil nil nil nil nil')
+check('... and its base is the figure less its bonus, not the game\'s first value', lua.eval('flags("base")') == '30 31 32 33 34', lua.eval('flags("base")'))
 TIPLINE = 'if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once."'
 check('both attribute tiles\' tooltips say why (the tiles and the graph\'s corners)', CHAR.count(TIPLINE) == 2, CHAR.count(TIPLINE))
 # (0.1.920: the line for someone looked at follows it. 0.1.1040: the figure

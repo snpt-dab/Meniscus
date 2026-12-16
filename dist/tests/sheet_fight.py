@@ -96,7 +96,11 @@ local function fontString()
   return fs
 end
 -- (0.1.901) The five attributes, and a tooltip that writes down its lines.
-STAT = { { 20, 25, 5, 0 }, { 30, 28, 0, -2 }, { 40, 52, 12, 0 }, { 15, 15, 0, 0 }, { 18, 21, 3, 0 } }
+-- UnitStat: stat, effective, bonus, penalty. The FIRST value is not the
+-- base (0.1.1042; this stand-in gave the base there, as our code read it):
+-- the game's own tooltip writes the base as stat - bonus - penalty, and in
+-- the player's picture stat and effective were both 50 with a bonus of 10.
+STAT = { { 25, 25, 5, 0 }, { 28, 28, 0, -2 }, { 52, 52, 12, 0 }, { 15, 15, 0, 0 }, { 21, 21, 3, 0 } }
 UNITS = { player = true }
 function UnitStat(unit, i)
   if unit == "player" then return out(unpack(STAT[i])) end
@@ -163,9 +167,7 @@ function attrTip(unit, i, tile)
   TIP.title = "(a tile)"
   local ok, e = pcall(function()
     local base, pos, neg, fx, kept = C.AttrFacts(unit, i, tile.base, tile.eff, tile.pos, tile.neg)
-    if rawtype(base) == "number" then TIP:AddDoubleLine("Base", base) end
-    if rawtype(pos) == "number" and pos > 0 then TIP:AddDoubleLine("Bonus", pos) end
-    if rawtype(neg) == "number" and neg < 0 then TIP:AddDoubleLine("Penalty", neg) end
+    C.AttrLines(TIP, base, pos, neg)
     C.AttrTail(TIP, fx, kept, 1, 1, 1)
   end)
   if not ok then return "ERROR " .. tostring(e) end
@@ -349,13 +351,13 @@ lua.execute('CARD = newCard() UPATTRS(CARD, "player")')
 def tile(i): return ev('attrTip("player", %d, CARD.attrs[%d])' % (i, i))
 def vals(): return [ev('CARD.attrs[%d].value.text' % i) for i in range(1, 6)]
 STR0, AGI0, STA0 = tile(1), tile(2), tile(3)
-check('attributes, out of a fight: the tile and what it gives', vals() == ['25', '28', '52', '15', '21'] and STR0 == 'Base=20 ~ Bonus=5 ~   ~ Attack power=+50', (vals(), STR0))
+check('attributes, out of a fight: the tile and what it gives', vals() == ['25', '28', '52', '15', '21'] and STR0 == 'Base=20 ~ Bonus=+5 ~   ~ Attack power=+50', (vals(), STR0))
 check('... agility: its penalty, and every line of what it gives',
       AGI0 == 'Base=30 ~ Penalty=-2 ~   ~ Attack power=+56 ~ Crit chance=+1.40% ~ Dodge chance=+3.10%', AGI0)
 check('... no note about a fight', 'fight' not in STR0 + AGI0 + STA0)
 check('... the graph is drawn, and each corner knows base, gear and buffs', ev('CARD.radar.shapes.shown') is True and ev('CARD.corners[1].bare') == 20 and ev('CARD.corners[1].buff') == 5)
 col0 = [list(ev('CARD.attrs[%d].value.col' % i).values()) for i in (1, 2, 4)]
-lua.execute('FIGHT = true STAT[1] = { 20, 45, 25, 0 } UPATTRS(CARD, "player")')
+lua.execute('FIGHT = true STAT[1] = { 45, 45, 25, 0 } UPATTRS(CARD, "player")')
 check('attributes, in a fight: the tile\'s own figure is the live one, written by the game', vals() == ['45', '28', '52', '15', '21'], vals())
 check('attributes, in a fight: the live figures are hidden from us', ev('issecretvalue(CARD.attrs[1].eff)') is True)
 check('attributes, in a fight: the tooltip reads as before the fight, with the note',
@@ -377,14 +379,14 @@ UnitStat = real
 ''')
 check('attributes: a reading with only some of the four plain is not kept over a whole one', tile(1) == STR0 + NOTE, tile(1))
 lua.execute('FIGHT = false UPATTRS(CARD, "player")')
-check('attributes, after the fight: worked out anew, no note', tile(1) == 'Base=20 ~ Bonus=25 ~   ~ Attack power=+90' and ev('CARD.corners[1].buff') == 25, tile(1))
+check('attributes, after the fight: worked out anew, no note', tile(1) == 'Base=20 ~ Bonus=+25 ~   ~ Attack power=+90' and ev('CARD.corners[1].buff') == 25, tile(1))
 lua.execute('FIGHT = true UPATTRS(CARD, "player")')
-check('attributes, the next fight: by the reading before THAT fight', tile(1) == 'Base=20 ~ Bonus=25 ~   ~ Attack power=+90' + NOTE, tile(1))
+check('attributes, the next fight: by the reading before THAT fight', tile(1) == 'Base=20 ~ Bonus=+25 ~   ~ Attack power=+90' + NOTE, tile(1))
 # the reading taken as a fight begins, the sheet never opened
 lua.execute('FIGHT = false')
 lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)
 lua.execute('C.KeepAttrs() FIGHT = true CARD = newCard() UPATTRS(CARD, "player")')
-check('attributes: the sheet first opened in a fight goes by the reading taken as the fight began', tile(1) == 'Base=20 ~ Bonus=25 ~   ~ Attack power=+90' + NOTE
+check('attributes: the sheet first opened in a fight goes by the reading taken as the fight began', tile(1) == 'Base=20 ~ Bonus=+25 ~   ~ Attack power=+90' + NOTE
       and ev('CARD.radar.shapes.shown') is True, tile(1))
 # nothing ever read
 lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)
@@ -430,6 +432,44 @@ check('the tiles, the graph\'s corners and the resistances all write their top r
       and SRC.count('_NAME"] or (r[2] .. " Resistance")), fmt(self.value, "%d"), r[3][1], r[3][2], r[3][3])') == 1
       and 'AddLine(fmt(self.eff' not in SRC and 'AddLine(fmt(self.value' not in SRC)
 check('... and each note of a tile comes after its top row', SRC.count('a[3][1], a[3][2], a[3][3])   -- (0.1.1040) name and figure on one row\n            if self.unknown then') == 2)
+
+# 10. (0.1.1042) The base: what it is, and when it is worth a line.
+lua.execute('local T, C, call = T, C, ns.Call\n' + CHUNK)
+lua.execute('FIGHT = false STAT[5] = { 50, 50, 10, 0 } CARD = newCard() UPATTRS(CARD, "player")')
+check('the picture: Spirit 50 with a bonus of 10 has a base of 40, not 50', tile(5).startswith('Base=40 ~ Bonus=+10') and ev('CARD.attrs[5].base') == 40, tile(5))
+check('... and the graph\'s corner agrees', ev('CARD.corners[5].bare') == 40)
+check('an attribute with nothing added or taken: no Base line (it is the top row\'s figure again)', tile(4) == '' or not tile(4).startswith('Base'), tile(4))
+check('... its figure is still on the tile, and its base still known', vals()[3] == '15' and ev('CARD.attrs[4].base') == 15)
+check('a penalty alone: the base and the penalty', tile(2).startswith('Base=30 ~ Penalty=-2'), tile(2))
+check('the base by the game\'s own sum', ev('C.AttrBase(50, 10, 0)') == 40 and ev('C.AttrBase(28, 0, -2)') == 30 and ev('C.AttrBase(15, 0, 0)') == 15)
+check('... never under nothing, and nothing where a part can\'t be read', ev('C.AttrBase(5, 10, 0)') == 0 and ev('C.AttrBase(hide(50), 10, 0)') is None
+      and ev('C.AttrBase(50, hide(10), 0)') is None and ev('C.AttrBase(50, 10, nil)') is None and ev('C.AttrBase(nil, 0, 0)') is None)
+lua.execute('FIGHT = true UPATTRS(CARD, "player")')
+check('in a fight: the kept base is the true one too', tile(5).startswith('Base=40 ~ Bonus=+10') and NOTE in tile(5), tile(5))
+lua.execute('FIGHT = false UPATTRS(CARD, "player")')
+def lines(args):
+    lua.execute('TIP:ClearLines() TIP.title = "x" C.AttrLines(TIP, %s)' % args)
+    return ' ~ '.join(ev('TIP.lines').values())
+check('a tile\'s lines: bonus and penalty together', lines('40, 12, -3') == 'Base=40 ~ Bonus=+12 ~ Penalty=-3', lines('40, 12, -3'))
+check('... nothing added or taken: no line at all', lines('40, 0, 0') == '' and lines('40, nil, nil') == '')
+check('... someone else\'s tile with only what the gear adds: the bonus, no base', lines('nil, 3, 0') == 'Bonus=+3', lines('nil, 3, 0'))
+check('... hidden figures: no line, no error', lines('hide(40), hide(5), hide(0)') == '')
+check('a corner\'s base: only beside gear, buffs or a penalty', ev('C.CornerBase(40, 6, 0, 0)') is True and ev('C.CornerBase(40, 0, 4, 0)') is True and ev('C.CornerBase(40, 0, 0, -2)') is True
+      and ev('C.CornerBase(40, 0, 0, 0)') is False and ev('C.CornerBase(40, nil, nil, nil)') is False and ev('C.CornerBase(nil, 6, 0, 0)') is False and ev('C.CornerBase(40, 0, 0, hide(-2))') is False)
+lua.execute('NUM.ap = { 80, 0, 0 } NUM.armor = { 882, 882, 0, 0, 0 }')
+AP0, AR0 = ev('tipOf("Melee", "Attack power")'), ev('tipOf("Defense", "Armor")')
+check('a row with nothing added: no Base line, and no gap left hanging', AP0 == 'Melee attack power / Adds 5.7 damage per second to your melee attacks.', AP0)
+check('... Armor too', AR0.startswith('Armor | 882 / Takes ') and 'Base=' not in AR0 and not AR0.rstrip().endswith('~'), AR0)
+lua.execute('NUM.ap = { 80, 0, -6 } NUM.armor = { 700, 882, 0, 182, 0 }')
+AP1 = ev('tipOf("Melee", "Attack power")')
+check('... a debuff alone brings the base back', AP1.endswith('  ~ Base=80 ~ From debuffs=-6'), AP1)
+check('... and gear and buffs as before', 'Base=700 ~ From gear and buffs=+182' in ev('tipOf("Defense", "Armor")'), ev('tipOf("Defense", "Armor")'))
+lua.execute('NUM.ap = { 80, 18, 0 }')
+check('a tile goes by the shared lines, a corner by its own rule', SRC.count('            C.AttrLines(GameTooltip, base, pos, neg)\n') == 1
+      and SRC.count('            if C.CornerBase(self.bare, self.gear, self.buff, kneg) then\n') == 1 and 'if plain(self.bare) then\n                GameTooltip:AddDoubleLine("Base"' not in SRC)
+check('someone looked at: the base by the same sum', '            b0 = C.AttrBase(b0, pos, neg)' in SRC)
+check('nowhere is the game\'s first value kept as the base', 'tile.base, tile.eff, tile.pos, tile.neg = base, eff' not in SRC and 'k.base, k.eff, k.pos, k.neg, k.fx = base, eff, pos, neg, ok and fx or {}' in SRC
+      and '            base = C.AttrBase(base, pos, neg)\n            local ok, fx = pcall(attrEffects' in SRC)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

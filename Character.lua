@@ -1068,11 +1068,18 @@ local function keptTip(unit, tooltip, hidden)
     return h.fn
 end
 -- Base / bonus / penalty lines for a stat that comes as (base, +, -).
+-- (0.1.1042) Only where something is added or taken: alone, the base is
+-- the row's own figure said twice ("is Base necessary here? it just
+-- repeats the value"). The gap written before these lines goes with them.
 local function parts(lines, base, pos, neg)
-    if not plain(base) then return end
+    local up, down = plain(pos) and pos > 0, plain(neg) and neg < 0
+    if not plain(base) or not (up or down) then
+        if lines[#lines] == "" then lines[#lines] = nil end
+        return
+    end
     lines[#lines + 1] = { "Base", string.format("%d", base) }
-    if plain(pos) and pos > 0 then lines[#lines + 1] = { "From gear and buffs", string.format("+%d", pos) } end
-    if plain(neg) and neg < 0 then lines[#lines + 1] = { "From debuffs", string.format("%d", neg) } end
+    if up then lines[#lines + 1] = { "From gear and buffs", string.format("+%d", pos) } end
+    if down then lines[#lines + 1] = { "From debuffs", string.format("%d", neg) } end
 end
 -- Share of a physical hit that armor takes off, against an attacker of a
 -- given level (the game's own sum when it offers one).
@@ -1608,10 +1615,38 @@ end
 -- tooltip goes by the kept ones and says so; the tile's own figure stays
 -- the live one, written by the game.
 local ATTR_KEPT = {}
+-- (0.1.1042) An attribute's base. Seen with a picture: "Spirit 50", then
+-- "Base 50" and "Bonus +10". UnitStat's FIRST value is not the base: the
+-- game's own tooltip (PaperDollFrameStats.lua, PaperDollFrame_SetStatTooltip)
+-- writes the base as that value less the bonus and the penalty. Ours wrote
+-- the first value itself, so the base read as the total whenever there was
+-- a bonus. Nothing where any of the three can't be read.
+function C.AttrBase(stat, pos, neg)
+    if not plain(stat, pos, neg) then return nil end
+    return math.max(0, stat - pos - neg)
+end
+-- The lines under a tile's top row: base, bonus, penalty. The base only
+-- beside a bonus or a penalty: alone it is the top row's figure again
+-- ("is Base necessary here? it just repeats the value we have in the
+-- first row").
+function C.AttrLines(tip, base, pos, neg)
+    local up, down = plain(pos) and pos > 0, plain(neg) and neg < 0
+    if not (up or down) then return end
+    if plain(base) then tip:AddDoubleLine("Base", string.format("%d", base), 0.6, 0.6, 0.65, 1, 1, 1) end
+    if up then tip:AddDoubleLine("Bonus", string.format("+%d", pos), 0.6, 0.6, 0.65, GREEN[1], GREEN[2], GREEN[3]) end
+    if down then tip:AddDoubleLine("Penalty", string.format("%d", neg), 0.6, 0.6, 0.65, RED[1], RED[2], RED[3]) end
+end
+-- A graph corner's tooltip: its base is written only with a part from
+-- gear, from buffs, or a penalty beside it.
+function C.CornerBase(bare, gear, buff, neg)
+    if not plain(bare) then return false end
+    return (plain(gear) and gear > 0) or (plain(buff) and buff > 0) or (plain(neg) and neg < 0) or false
+end
 function C.KeepAttrs()
     for i = 1, 5 do
         local base, eff, pos, neg = call(UnitStat, "player", i)
         if plain(base, eff, pos, neg) then
+            base = C.AttrBase(base, pos, neg)
             local ok, fx = pcall(attrEffects, i, "player", eff)
             local k = ATTR_KEPT[i] or {}
             k.base, k.eff, k.pos, k.neg, k.fx = base, eff, pos, neg, ok and fx or {}
@@ -1718,7 +1753,7 @@ local function updateAttrs(card, unit)
     if (unit or "player") == "player" then pcall(C.KeepAttrs) end
     for i, tile in ipairs(card.attrs) do
         local base, eff, pos, neg = call(UnitStat, unit or "player", i)
-        tile.base, tile.eff, tile.pos, tile.neg = base, eff, pos, neg
+        tile.base, tile.eff, tile.pos, tile.neg = C.AttrBase(base, pos, neg), eff, pos, neg   -- (0.1.1042: the base, not the game's first value)
         tile.unit, tile.index, tile.unknown, tile.added = unit or "player", i, nil, nil
         tile.value:SetText(fmt(eff, "%d") or "0")
         local k = C.AttrKept(unit or "player", i, eff)
@@ -2604,13 +2639,7 @@ local function makeStatsCard(page, top, pageH)
             if self.added then GameTooltip:AddLine("Only what their gear and buffs add. The game does not tell another player's own figure.", 0.6, 0.6, 0.65, true) end
             -- (0.1.901: in a fight, by the figures kept from before it)
             local base, pos, neg, fx, kept = C.AttrFacts(self.unit or "player", self.index or i, self.base, self.eff, self.pos, self.neg)
-            if plain(base) then GameTooltip:AddDoubleLine("Base", string.format("%d", base), 0.6, 0.6, 0.65, 1, 1, 1) end
-            if plain(pos) and pos > 0 then
-                GameTooltip:AddDoubleLine("Bonus", string.format("+%d", pos), 0.6, 0.6, 0.65, GREEN[1], GREEN[2], GREEN[3])
-            end
-            if plain(neg) and neg < 0 then
-                GameTooltip:AddDoubleLine("Penalty", string.format("%d", neg), 0.6, 0.6, 0.65, RED[1], RED[2], RED[3])
-            end
+            C.AttrLines(GameTooltip, base, pos, neg)
             -- What it gives this character.
             C.AttrTail(GameTooltip, fx, kept, a[3][1], a[3][2], a[3][3])
             GameTooltip:Show()
@@ -2824,7 +2853,11 @@ local function makeStatsCard(page, top, pageH)
             C.TipHead(GameTooltip, a[2], fmt(self.eff, "%d"), a[3][1], a[3][2], a[3][3])   -- (0.1.1040) name and figure on one row
             if self.unknown then GameTooltip:AddLine("Not on file for this character yet. Play it once.", 0.6, 0.6, 0.65, true) end
             if self.added then GameTooltip:AddLine("Only what their gear and buffs add. The game does not tell another player's own figure.", 0.6, 0.6, 0.65, true) end
-            if plain(self.bare) then
+            -- (0.1.901: in a fight, by the figures kept from before it;
+            -- `bare`, `gear` and `buff` are then already made from them)
+            local _, kpos, kneg, fx, kept = C.AttrFacts(self.unit or "player", self.index or i, nil, self.eff, self.pos, self.neg)
+            -- (0.1.1042: the base only beside what is added or taken)
+            if C.CornerBase(self.bare, self.gear, self.buff, kneg) then
                 GameTooltip:AddDoubleLine("Base", string.format("%d", self.bare), 0.6, 0.6, 0.65, 1, 1, 1)
                 if self.gear and self.gear > 0 then
                     GameTooltip:AddDoubleLine("From gear", string.format("+%d", self.gear), 0.6, 0.6, 0.65, GREEN[1], GREEN[2], GREEN[3])
@@ -2833,9 +2866,6 @@ local function makeStatsCard(page, top, pageH)
                     GameTooltip:AddDoubleLine("From buffs", string.format("+%d", self.buff), 0.6, 0.6, 0.65, BUFF_BLUE[1], BUFF_BLUE[2], BUFF_BLUE[3])
                 end
             end
-            -- (0.1.901: in a fight, by the figures kept from before it;
-            -- `bare`, `gear` and `buff` are then already made from them)
-            local _, kpos, kneg, fx, kept = C.AttrFacts(self.unit or "player", self.index or i, nil, self.eff, self.pos, self.neg)
             if not plain(self.bare) and plain(kpos) and kpos > 0 then
                 GameTooltip:AddDoubleLine("Bonus", string.format("+%d", kpos), 0.6, 0.6, 0.65, GREEN[1], GREEN[2], GREEN[3])
             end
@@ -3109,6 +3139,7 @@ function C.FillOtherCard(card, unit, base, gear, rows, res, buff)
         tile.unknown, tile.added = nil, nil
         if plain(eff) and eff > 0 then
             col = buffColor(pos, neg) or T.text
+            b0 = C.AttrBase(b0, pos, neg)   -- (0.1.1042: the base, not the game's first value)
             tile.value:SetText(string.format("%d", eff))
         else
             -- (0.1.895) No figure of its own: "?" and what the gear adds in
