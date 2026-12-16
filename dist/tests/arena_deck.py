@@ -952,7 +952,7 @@ check('10ab closed in a fight: it is over, settled once, and shown to its end on
 ex('win:Show()')
 check('10ac opened again: the end of that fight still on the table until Continue', ev('S.state') == 'over' and ev('win.go.label') == 'Continue')
 ex('win.go.onClick(); CARDTIP = nil; GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); l1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); l4 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; TL[3].scripts.OnEnter(TL[3]); l3 = table.concat(GameTooltip.lines or {}, "\\n")')
-check('10ad tooltips: a card\'s tier, level, stamina and what it can do; a boss; a spent tile', 'Common' in ev('l1') and 'Card level' in ev('l1') and 'Vigor' in ev('l1') and 'Mend' in ev('l1') and 'Click for its page, where its rules are set' in ev('l1') and 'A boss' in ev('l4') and 'Beaten' in ev('l4') and 'Vigor' not in ev('l4') and 'Spent' in ev('l3') and 'Click to seat' not in ev('l3') and 'Click to put it in the party' not in ev('l3'), ev('l3'))
+check('10ad tooltips say what a click does and no more (0.1.1024): a card of the party, a boss, a spent tile (which a right-click would not seat)', ev('l1') == 'Click: page\nRight-click: out of the party\nShift-click: flip' and ev('l4') == 'Click: flip' and ev('l3') == 'Click: page', (ev('l1'), ev('l4'), ev('l3')))
 # paging
 ex('for i = 1, 40 do AR.Add(a, { id = 11 }) end; AR:Refresh()')
 ex('ROWS = AR.Layout.listRows; n0 = #a.deck; function seen() local n = 0; for _, t in ipairs(TL) do if t.shown then n = n + 1 end end return n end')
@@ -1485,7 +1485,7 @@ def lit(expr):
 check('16ak the table: a card shows its stamina as three pips on its picture, a tile as three of its own; the boss has none',
       all(lit('C[%d]' % i) == [True, True, True] and ve('C[%d].pips[1].shown' % i) for i in (1, 2, 3)) and not ve('C[6].pips[1].shown') and lit('TL[1]') == [True, True, True] and ve('TL[1].pips[3].shown') and ve('#C[1].pips') == 3 and ve('#TL[1].pips') == 3)
 vx('GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); tipC = table.concat(GameTooltip.lines or {}, "\\n")')
-check('16ak2 a rested card\'s tooltip: its tier, and its vigor as a number; nothing about rest', 'Common' in ve('tipC') and 'Vigor | 3 of 3' in ve('tipC') and 'Stamina | 3' not in ve('tipC') and 'rest at an inn' not in ve('tipC') and 'Spent' not in ve('tipC'), ve('tipC'))
+check('16ak2 a rested card\'s tooltip: nothing of its tier, its vigor or rest (they are on its face)', 'Common' not in ve('tipC') and 'Vigor' not in ve('tipC') and 'rest at an inn' not in ve('tipC') and 'Spent' not in ve('tipC'), ve('tipC'))
 check('16al a card is rimmed in its tier and says it at its foot; a Common one does not shimmer, the boss does', 'Common' in ve('C[1].num.text') and ve('C[1].q') == 1 and not ve('C[1].foil') and ve('C[6].q') is None and ve('C[6].foil') and 'Common' not in ve('C[6].num.text'))
 check('16al2 the boss card has no number at its foot, and nothing is written under it', ve('C[6].num.text') == '' and ve('C[6].under.text') == '', ve('C[6].under.text'))
 vx('AR:Fight(); AR:Go()')
@@ -1510,10 +1510,10 @@ check('16ar3 a rule\'s row inside the rules\' card: its number, then when, then 
           and ve('RW[%d].when.point[5] == RW[%d].act.point[5]' % (i, i)) and ve('RW[%d].when.point[5]' % i) == -(26 + (i - 1) * 26) and ve('RW[%d].num.point[4] + 12 <= RW[%d].when.point[4]' % (i, i)) for i in (1, 2, 3, 4))
       and ve('RW[1].when.point[4] + RW[1].when.opts.minW + 8 + RW[1].act.opts.minW <= PGR.rbox.w + RW[1].act.point[4]') and ve('RW[1].when.opts.minW') == 130 and ve('RW[1].act.opts.minW') == 86 and ve('RW[1].act.point[4]') <= -8 and ve('PGR.rbox.w') == ve('AR.Layout.pageW') - 28)
 vx('pg = AR.PageOf(S.cards[1], AR.scale or 1); pl = {}; for i, l in ipairs(pg.stats) do pl[i] = l[2] .. " " .. l[3] .. " | " .. l[5] end; pgs = table.concat(pl, "\\n")')
-check('16ak3 ... and its two numbers; the five stats, what each comes to and what its abilities do are on its page, not here', 'Attack | 5' in ve('tipC') and 'Health | 30' in ve('tipC') and 'Strength' not in ve('tipC') and 'every attack lands harder' not in ve('tipC')
-      and 'Click for its page, where its rules are set' in ve('tipC') and 'Strength 10 | an attack of 5' in ve('pgs') and 'Agility 10 | attacks miss it 8 in 100' in ve('pgs') and 'Stamina 10 | 30 health' in ve('pgs') and 'Intellect 5 | no spell yet' in ve('pgs') and 'Spirit 5 | no healing yet' in ve('pgs'), ve('tipC'))
+check('16ak3 ... nor its two numbers; the five stats, what each comes to and what its abilities do are on its page, not here', 'Attack' not in ve('tipC') and 'Health' not in ve('tipC') and 'Strength' not in ve('tipC') and 'every attack lands harder' not in ve('tipC')
+      and ve('tipC') == 'Click: page\nRight-click: out of the party\nShift-click: flip' and 'Strength 10 | an attack of 5' in ve('pgs') and 'Agility 10 | attacks miss it 8 in 100' in ve('pgs') and 'Stamina 10 | 30 health' in ve('pgs') and 'Intellect 5 | no spell yet' in ve('pgs') and 'Spirit 5 | no healing yet' in ve('pgs'), ve('tipC'))
 vx('GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); tipB = table.concat(GameTooltip.lines or {}, "\\n")')
-check('16ak4 the boss\'s tooltip keeps its two numbers and has no stats', 'Attack | ' in ve('tipB') and 'Health | ' in ve('tipB') and 'Strength' not in ve('tipB') and 'Spirit' not in ve('tipB'), ve('tipB'))
+check('16ak4 the boss\'s tooltip is the one thing a click does', ve('tipB') == 'Click: flip', ve('tipB'))
 vx('sl = AR.StatLines(AR.OfCard({ u = 80, id = 14, p = { int = 3 } }, 1), { u = 80, id = 14, p = { int = 3 } }); sv = AR.StatLines(AR.OfCard({ u = 81, id = 30 }, 1), { u = 81, id = 30 })')
 check('16ak5 a caster\'s Intellect comes to its Bolt, a mender\'s Spirit to its Mend; the points spent on a stat are on its line', ve('sl[4][1]') == 'int' and ve('sl[4][3]') == 13 and ve('sl[4][4]') == 3 and ve('sl[4][5]') == 'a spell of 11' and ve('sl[1][4]') == 0
       and ve('sv[5][5]') == 'a healing of 29' and ve('sv[5][3]') == 10 and ve('#sl') == 5 and ve('#AR.StatLines(nil)') == 0, (ve('sl[4][5]'), ve('sv[5][5]')))
@@ -1523,10 +1523,9 @@ check('16as "Spend this card" on a card\'s page with nobody in the party: no men
       ve('m0') is None and ve('pin0') and ve('line0') == 'A card is spent on a card of your party. Put the one you want to grow in the party first, then spend this one from its page.' and ve('h0').endswith('879')
       and ve('seat0') == 'Put in the party' and ve('sp0') is True and ve('sl0') == 'Spend this card', (ve('line0'), ve('h0'), ve('seat0')))
 vx('AR.Seat(a, ep.u); AR:Refresh(); n0 = #a.deck; spendOf(TL[6]); keys = {}; labs = {}; for i, o in ipairs(MENU.opts) do keys[i] = o.key; labs[i] = o.label end; labels = table.concat(labs, " | "); GameTooltip.lines = nil; TL[6].scripts.OnEnter(TL[6]); tip6 = table.concat(GameTooltip.lines or {}, " | "); GameTooltip.lines = nil; TL[1].scripts.OnEnter(TL[1]); tip1 = table.concat(GameTooltip.lines or {}, " | "); heard()')
-check('16at with a card in the party: the menu, opened upward from the page\'s pill, offers a point of each stat the card gives for the seated one, and luck where there are two; a row\'s tooltip says what each click does',
+check('16at with a card in the party: the menu, opened upward from the page\'s pill, offers a point of each stat the card gives for the seated one, and luck where there are two; a row\'s tooltip says what each click does and nothing of spending',
       ve('MENU.owner == win.page.spend') and ve('MENU.up') is True and not ve('MENU.left') and ve('TL[6].card == d1') and ve('table.concat(keys, ",")') == 'str:%d,agi:%d,sta:%d,abil:stun,luck' % (ve('ep.u'), ve('ep.u'), ve('ep.u')) and 'Spend on Thug: 1 Strength, and its xp' in ve('labels') and 'Take Stun for the tray' in ve('labels') and 'Agility' in ve('labels') and 'lucky finds' in ve('labels')
-      and ve('#a.deck == n0') and 'Click for its page, where it can be spent on a card of your party.' in ve('tip6') and 'Right-click, or drag it onto the board, to put it in the party.' in ve('tip6') and 'offered for luck' in ve('tip6')
-      and 'Click for its page, where it can be spent' in ve('tip1') and 'offered for luck' not in ve('tip1') and 'fold' not in ve('tip6')
+      and ve('#a.deck == n0') and ve('tip6') == 'Click: page | Right-click: into the party' and ve('tip1') == 'Click: page | Right-click: into the party'
       and ve('AR.PageOf(d1, AR.scale or 1).notes[#AR.PageOf(d1, AR.scale or 1).notes][1]') == 'Spent on a card of your party it gives 1 point of Strength or Agility or Stamina, or Stun for your tray.', (ve('labels'), ve('tip6')))
 vx('atk0 = AR.OfCard(ep, 1).stats.str; later(); MENU.pick("str:" .. ep.u); line1 = win.line.text; h1 = heard()')
 check('16au picked: the card is spent, gone from the deck and its tile, and it is said', ve('#a.deck == n0 - 1') and ve('ep.p.str') == 1 and ve('AR.OfCard(ep, 1).stats.str') == ve('atk0') + 1 and not ve('TL[6].shown') and ve('line1') == 'Thug is spent on Thug: 1 point of Strength, and 15 xp.' and ve('h1') == '23291', (ve('line1'), ve('h1')))
@@ -1547,8 +1546,8 @@ check('16ay a line of the menu picked twice gives the card up once', ve('nd3 == 
 vx('function tileOf(card) for i, b in ipairs(TL) do if b.card == card and b.shown then return b end end end; function tipOf(b) GameTooltip.lines = nil; b.scripts.OnEnter(b); return table.concat(GameTooltip.lines or {}, " | ") end')
 vx('function addsOf() local n = 0; for _, r in ipairs(win.page.rows) do if r.add.shown then n = n + 1 end end; return n end')
 vx('a.party = {}; S.pin = nil; for _, c in ipairs(a.deck) do c.lp = AR.Earned(c) end; gp = AR.Add(a, { id = 12 }); gp.lv = 3; AR:Refresh(); bt = tileOf(gp); lvl0 = bt.lvl.text; tipP = tipOf(bt); other = tileOf(a.deck[1]).lvl.text; MENU = nil; bt.scripts.OnClick(bt, "LeftButton"); pinP = S.pin == gp.u; owedP = win.page.owed.text; addsP = addsOf(); mP = MENU')
-check('16ba a card with points to place: its level in the list is gold with a plus, its tooltip says how many; a click on its row opens its page, which says how many wait and has a plus under every stat; no menu',
-      'Lv 3+' in ve('lvl0') and '|cff' in ve('lvl0') and '+' not in ve('other') and '2 points to place, earned by levelling.' in ve('tipP')
+check('16ba a card with points to place: its level in the list is gold with a plus (its tooltip says nothing of it: its back does); a click on its row opens its page, which says how many wait and has a plus under every stat; no menu',
+      'Lv 3+' in ve('lvl0') and '|cff' in ve('lvl0') and '+' not in ve('other') and 'to place' not in ve('tipP') and ve('tipP').startswith('Click: page')
       and ve('pinP') and ve('owedP') == '2 to place' and ve('addsP') == 5 and ve('mP') is None, (ve('lvl0'), ve('owedP'), ve('addsP')))
 vx('sta0 = AR.OfCard(gp, 1).stats.sta; heard(); later(); win.page.rows[3].add.onClick(); lineP = win.line.text; hP = heard(); owedQ = win.page.owed.text; addsQ = addsOf()')
 check('16bb the plus under a stat pressed: the point is on the card and said; while more wait the page says how many and keeps its pluses', ve('gp.p.sta') == 1 and ve('gp.lp') == 1 and ve('AR.OfCard(gp, 1).stats.sta') == ve('sta0') + 1 and ve('AR.Find(a, gp.u) == gp')
@@ -1596,7 +1595,7 @@ vx('GameTooltip.lines = nil; GameTooltip.shown = false; PG.rows[2].scripts.OnEnt
 check('16ce a stat\'s tile pointed at says the stat and its number, what it does and what it comes to now, and the tooltip is SHOWN, and goes as the mouse leaves (the tier\'s line the same); the X puts the page away', ve('tipRup') is True and ve('tipRoff') is False and ve('tipTup') is True and ve('tipToff') is False and ve('tipR').startswith('Agility  10 | ') and 'How early in a round it acts, and how often an attack aimed at it misses.' in ve('tipR') and 'Now: attacks miss it 8 in 100.' in ve('tipR') and 'points placed' not in ve('tipR') and ve('pinX') is None and ve('shownX') is False, ve('tipR'))
 vx('AR.Seat(a, kp.u); AR.Seat(a, ep.u); AR:Refresh(); iK = 0; for i, c in ipairs(S.cards) do if c == kp then iK = i end end; tipK = tipOf(C[iK]); C[iK].scripts.OnClick(C[iK]); pin1 = S.pin; up1 = C[iK].lift; rowsK = RW[1].when.shown and RW[1].when.parent == PG.rbox; C[iK].scripts.OnClick(C[iK]); pin2 = S.pin; up2 = C[iK].lift; shown2 = PG.shown; C[6].scripts.OnClick(C[6]); pin3 = S.pin; C[iK].scripts.OnClick(C[iK])')
 check('16cf a click on a card of the party opens its page, with its rules on it, and the card stands raised; again, and the page is put away and the card stands down; the boss has no page; the card\'s tooltip says what each click does',
-      ve('pin1 == kp.u') and ve('up1') == 8 and ve('rowsK') is True and ve('pin2') is None and ve('up2') == 0 and ve('shown2') is False and ve('pin3') is None and ve('S.pin == kp.u') and ve('S.sel') is None and 'Click for its page, where its rules are set. Right-click to take it out of the party, or drag it to another place.' in ve('tipK'), ve('tipK'))
+      ve('pin1 == kp.u') and ve('up1') == 8 and ve('rowsK') is True and ve('pin2') is None and ve('up2') == 0 and ve('shown2') is False and ve('pin3') is None and ve('S.pin == kp.u') and ve('S.sel') is None and ve('tipK') == 'Click: page | Right-click: out of the party | Shift-click: flip', ve('tipK'))
 vx('n0 = #a.party; heard(); later(); C[6].scripts.OnClick(C[6], "RightButton"); nB = #a.party; C[iK].scripts.OnClick(C[iK], "RightButton"); nK = #a.party; inK = false; for _, u in ipairs(a.party) do if u == kp.u then inK = true end end; hK = heard(); pinK = S.pin; seatK = PG.seat.label; PG.seat.onClick(); nS = #a.party; seatS = PG.seat.label; PG.seat.onClick(); nT = #a.party; AR:Pin(kp); AR.Seat(a, kp.u); AR:Refresh()')
 check('16cf2 a right click on a card of the party takes it out (on the boss it does nothing) and its page stays; the pill at the page\'s foot puts it back and takes it out again, and names what it will do',
       ve('n0') == 2 and ve('nB') == 2 and ve('nK') == 1 and ve('inK') is False and ve('hK') != '' and ve('pinK == kp.u') and ve('seatK') == 'Put in the party' and ve('nS') == 2 and ve('seatS') == 'Take out of the party' and ve('nT') == 1 and ve('S.pin') is None, (ve('nK'), ve('seatK'), ve('nS'), ve('seatS'), ve('nT')))
@@ -1845,9 +1844,9 @@ check('17q no arrow beside it, on a card of the board or a row of the deck, what
       sorted(want()) == [-1, 0, 1] and all(xe('C[%d].suit.arrow' % i) is None and xe('C[%d].suit.sign' % i) is None for i in (1, 2, 3, 6)) and all(xe('TL[%d].suit.arrow' % i) is None for i in (1, 2, 3)) and [xe('TL[%d].suit.key' % i) for i in (1, 2, 3)] == KEYS and xe('TL[1].suit.disc') is None, want())
 UP, DOWN, EVEN = want().index(1) + 1, want().index(-1) + 1, want().index(0) + 1
 xx('function tip(w) GameTooltip.lines = nil; w.scripts.OnEnter(w); return table.concat(GameTooltip.lines or {}, "\\n") end')
-check('17u a card\'s tooltip: its suit in words, and not how it stands against the foe, on the board or in the deck',
-      all(xe('AR.SuitWords("%s")' % KEYS[i - 1]) in xe('tip(C[%d])' % i) and 'against' not in xe('tip(C[%d])' % i) and 'harder' not in xe('tip(C[%d])' % i) and 'softer' not in xe('tip(C[%d])' % i) and 'against' not in xe('tip(TL[%d])' % i) for i in (1, 2, 3)), xe('tip(C[%d])' % UP))
-check('17v the boss\'s tooltip says its suit and no more of suits', xe('AR.SuitWords(S.boss.suit)') in xe('tip(C[6])') and 'against' not in xe('tip(C[6])'), xe('tip(C[6])'))
+check('17u a card\'s tooltip says nothing of suits, on the board or in the deck (a game rule: not on every card)',
+      all(xe('tip(C[%d])' % i) == 'Click: page\nRight-click: out of the party\nShift-click: flip' and 'beats' not in xe('tip(TL[%d])' % i) and 'against' not in xe('tip(TL[%d])' % i) and xe('tip(TL[%d])' % i).startswith('Click: page') for i in (1, 2, 3)) and 'beats' in xe('AR.SuitWords("%s")' % KEYS[0]), xe('tip(C[%d])' % UP))
+check('17v the boss\'s tooltip says nothing of suits either', xe('tip(C[6])') == 'Click: flip', xe('tip(C[6])'))
 xx('AR:Fight(); AR.Step({ k = "hit", a = %d, t = 4, dmg = 12, hp = 50, s = 1 }, true); f1 = C[6].floats[1].text; l1 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 9, hp = 41, s = -1 }, true); f2 = C[6].floats[2].text; l2 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 10, hp = 31 }, true); f3 = C[6].floats[3].text' % (UP, DOWN, EVEN))
 check('17w in the fight a blow the suits made harder is marked on its number, and the line says why', xe('f1') == '-12!' and ' beats ' in xe('l1') and xe('f2') == '-9' and ' blunts ' in xe('l2') and xe('f3') == '-10', (xe('f1'), xe('l1'), xe('f2'), xe('l2'), xe('f3')))
 check('17x the fight as played marks its own blows so', xe('(function() for _, e in ipairs(S.result.events) do if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == 4 and e.t == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= nil then return false end end return true end)()' % (UP, DOWN, EVEN)) is True)
@@ -2000,10 +1999,8 @@ check('18D opening the window looks: the card is there before a word is clicked,
 check('18E its tile carries the mark of a feat, in gold, and its name ends short of it; a found card of the same creature and a plain one carry none',
       ve('TL[iE].earned.shown') is True and ve('TL[iE].earned.file').endswith('micro_achievement.tga') and ve('TL[iE].earned.vcolor[1]') > ve('TL[iE].earned.vcolor[3]') and ve('TL[iE].earned.point[2]') >= ve('TL[iE].name.point[4]') + 2 and ve('TL[iE].earned.point[2]') + 10 + 4 <= ve('TL[iE].lvl.point[2]')
       and ve('TL[iF].earned.shown') is False and ve('TL[iP].earned.shown') is False)
-check('18F the tooltip of the earned card says whose signature it is and that it stays, and nothing of spending it; a found card of the same creature can be spent or offered, a plain one spent',
-      'The signature card of Elwynn Forest: earned by exploring all of it. It can\'t be given up.' in ve('tip(TL[iE])') and 'Click for its page.' in ve('tip(TL[iE])') and 'spen' not in ve('tip(TL[iE])') and 'offered for luck' not in ve('tip(TL[iE])')
-      and 'signature' not in ve('tip(TL[iF])') and 'Click for its page, where it can be spent on a card of your party.' in ve('tip(TL[iF])') and 'offered for luck' in ve('tip(TL[iF])')
-      and 'where it can be spent' in ve('tip(TL[iP])') and 'offered for luck' not in ve('tip(TL[iP])'), ve('tip(TL[iE])'))
+check('18F the tooltip of the earned card, of a found card of the same creature and of a plain one are the same: what a click does (whose signature it is stands on its back and its page)',
+      all(ve('tip(TL[%s])' % k) == 'Click: page\nRight-click: into the party' for k in ('iE', 'iF', 'iP')), ve('tip(TL[iE])'))
 vx('MENU = nil; n0 = #a.deck; keepP = a.party; a.party = {}; for _, c in ipairs(a.deck) do c.lp = AR.Earned(c) end; AR:Refresh(); heard(); win.line:SetText(""); spendOf(TL[iE]); m1 = MENU; pinE = S.pin == TL[iE].card.u; sp1 = win.page.spend.shown; l1 = win.line.text; AR:SpendMenu(TL[iE].card, win.page.spend); m1b = MENU; l1b = win.line.text; spendOf(TL[iP]); m2 = MENU; l2 = win.line.text; sp2 = win.page.spend.shown; spendOf(TL[iF]); m3 = MENU and #MENU.opts; k3 = MENU and MENU.opts[1].key; nt = AR.PageOf(TL[iE].card, AR.scale or 1).notes; a.party = keepP; S.pin = nil; AR:Refresh()')
 check('18G the earned card\'s page has no pill to spend it, and asked outright it is refused with the reason; a plain one with nobody in the party is told how spending goes; the found one can be offered for luck; the earned card\'s page says whose signature it is and nothing of what it gives when spent',
       ve('m1') is None and ve('pinE') and ve('sp1') is False and 'earned card' not in ve('l1') and ve('m1b') is None and ve('l1b') == "An earned card can't be given up. Other cards can be spent on it."
@@ -2014,7 +2011,7 @@ vx('GameTooltip.lines = nil; win.featsHit.scripts.OnEnter(win.featsHit); ft = ta
 check('18I pointed at, it lists every zone explored with its card or what the card waits for, and how many zones there are',
       'Explore every part of a zone and its signature card is yours' in ve('ft') and 'Elwynn Forest | Hogger' in ve('ft') and 'Durotar | owed' in ve('ft') and ve('AR.OwedWords("Durotar")') in ve('ft') and '2 of 7 zones explored.' in ve('ft'), ve('ft'))
 vx('C = AR.Cards; AR.Seat(a, TL[iE].card.u); AR:Refresh(); seat = nil; for i = 1, 3 do if C[i].card and C[i].card.z then seat = i end end')
-check('18J seated, its card on the table says the same in its tooltip', ve('seat') is not None and 'The signature card of Elwynn Forest' in ve('tip(C[seat])'))
+check('18J seated, its card on the table has the same three clicks, and its back says how it was got', ve('seat') is not None and ve('tip(C[seat])') == 'Click: page\nRight-click: out of the party\nShift-click: flip' and ve('AR.BackOf(C[seat].f, C[seat].card).how') == 'Explored Elwynn Forest', ve('seat') and ve('tip(C[seat])'))
 x2 = fresh(GAME)
 x2.execute('a = AR.Bank(); AR.Add(a, { id = 10 }); ns.commands.arena(); win = MeniscusArena')
 check('18K with nothing explored (or a game without the calls) the foot says nothing and nothing is there to point at; the fault is on record once',
@@ -2227,8 +2224,8 @@ check('20o opened for the first time: five first cards, all in the party, each i
 check('20p the board fits: both columns inside the party\'s side, the side clear of the boss\'s; the window is no smaller than made on a screen of 1920 by 1080, and on a narrow one it is fitted by its width',
       all(we('X(C[%d]) >= X(PS) + 8 and X(C[%d]) + C[%d].w * K(C[%d]) + 8 <= X(PS) + PS.w' % (i, i, i, i)) for i in range(1, 6)) and we('X(PS) + PS.w + 60 <= X(win.bossSide)') and we('win.w') <= 1140 and we('AR.Fit(1080, win.h, 1920, win.w)') >= 1 and we('near(AR.Fit(2000, win.h, 1024, win.w), 1000 / win.w)'), (we('win.w'), we('win.h')))
 wx('GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); tip1 = table.concat(GameTooltip.lines or {}, "\\n"); GameTooltip.lines = nil; C[6].scripts.OnEnter(C[6]); tipB = table.concat(GameTooltip.lines or {}, "\\n"); C[6].scripts.OnLeave(C[6])')
-check('20q a party card\'s tooltip says what its row means; the boss\'s that it strikes twice a round and where its plain blows land',
-      we('AR.RowWords(S.party[1])') in we('tip1') and len(we('AR.RowWords(S.party[1])')) > 10 and 'It strikes twice a round. Its plain attacks land on your front row.' in we('tipB') and we('AR.RowWords(nil)') == '', we('tipB'))
+check('20q a party card\'s tooltip and the boss\'s say nothing of rows (the words are kept, unused: AR.RowWords)',
+      we('tip1') == 'Click: page\nRight-click: out of the party\nShift-click: flip' and len(we('AR.RowWords(S.party[1])')) > 10 and we('tipB') == 'Click: flip' and we('AR.RowWords(nil)') == '', we('tipB'))
 wx('keepB = AR.Battle; AR.Battle = function(party, boss, rng, tell) return { out = "win", won = true, events = tell and {} or nil, rounds = 3, fell = { [2] = true }, left = {} } end')
 wx('S.sig = nil; AR:Refresh(); pips0 = {}; for i = 1, 5 do pips0[i] = AR.Pips(S.cards[i]) end; fell = S.cards[2]; win.go.onClick(); if S.state == "fight" then win.go.onClick() end; AR.Battle = keepB')
 check('20r a card that fell in a fight the party won: it earned with the rest and is marked so, it paid two pips where the others paid one, it keeps its place, it is counted as a fall and it is not said to be spent',
@@ -2539,8 +2536,8 @@ check('21q a pack met (the side turned up): its cards stand where the boss stood
       and pe('BS.label.text') == 'ZONE' and pe('p1.name') == 'Wolf pack' and pe('C[7].badge.text') == 'Lv %d' % pe('p1.list[1].lvl') and pe('C[7].under.text') == '' and pe('win.vs.shown') and pe('win.go.enabled'),
       (pe('table.concat(shownP)'), pe('okAt'), pe('BS.label.text')))
 px('GameTooltip.lines = nil; C[7].scripts.OnEnter(C[7]); tipF = table.concat(GameTooltip.lines or {}, "\\n"); C[7].scripts.OnLeave(C[7]); C[7].scripts.OnClick(C[7]); pinF = S.pin; C[7].scripts.OnDragStart(C[7]); dragF = S.drag; C[7].scripts.OnClick(C[7], "RightButton"); partyF = #a.party')
-check('21r one of a pack pointed at says what it is and what its row means; it has no page and no rules to set, and is neither carried nor taken out',
-      'One of a pack' in pe('tipF') and 'it strikes once a round' in pe('tipF') and pe('AR.FoeRowWords(p1.list[1])') in pe('tipF') and 'A boss' not in pe('tipF') and 'Click for its page' not in pe('tipF') and pe('pinF') is None and not pe('win.page.shown') and pe('dragF') is None and pe('partyF') == 5
+check('21r one of a pack pointed at says the one thing a click does; it has no page and no rules to set, and is neither carried nor taken out',
+      pe('tipF') == 'Click: flip' and pe('pinF') is None and not pe('win.page.shown') and pe('dragF') is None and pe('partyF') == 5
       and pe('AR.FoeRowWords({ row = "back", suit = "sorcery" })') == 'Behind: only a spell reaches it while one of its pack stands in front.' and 'three tenths softer' in pe('AR.FoeRowWords({ row = "back" })') and pe('AR.FoeRowWords(nil)') == '', pe('tipF'))
 px('keepB = AR.Battle; AR.Battle = function(party, foe, rng, tell) local n = #party; local ev = {}; for j = 1, #foe.list do ev[#ev + 1] = { k = "hit", a = 1, t = n + j, dmg = 5, hp = 0 }; ev[#ev + 1] = { k = "down", t = n + j } end; return { out = "win", won = true, events = tell and ev or nil, rounds = 2, fell = {}, left = {} } end')
 px('AR:Refresh(); f0 = a.fights; win.go.onClick(); b9 = S.boss; p1 = b9; stF = S.state; RUNG(1); AR:Land("No such zone"); AR:Refresh(); sameF, landF = S.boss == b9, a.land; allN = #S.all; AR.Tick(nil, 5); AR.Tick(nil, 5); hp7 = C[7].hpFill.shown; u7 = C[7].under.text; said7 = win.line.text; win.go.onClick(); AR.Battle = keepB')
@@ -4398,9 +4395,9 @@ ns.commands.arena(); win = MeniscusArena; TL = AR.Tiles; row = nil; for i, b in 
 mark = row and row.earned.shown; rt = row and tip(row) or ""; row.scripts.OnClick(row, "LeftButton"); pg = win.page; spend = pg.spend.shown; nt = {}; for _, n in ipairs(pg.notes or {}) do if n.shown and n.text then nt[#nt + 1] = n.text end end; nt = table.concat(nt, " | ")
 foot = win.feats.text; hit = win.featsHit.shown; ft = tip(win.featsHit); line = AR.HeroLine(a)
 """)
-check('36g a hero\'s card is KEPT, as a zone\'s signature is: not offered for luck, given up for nothing, spent on nobody (another card of the same creature is); its row has the earned mark, its tooltip and its page say whose hero it is and at which standing, and the page has no Spend',
+check('36g a hero\'s card is KEPT, as a zone\'s signature is: not offered for luck, given up for nothing, spent on nobody (another card of the same creature is); its row has the earned mark, its page says whose hero it is and at which standing (its tooltip only what a click does), and the page has no Spend',
       [he('kept[%d]' % i) for i in range(1, 5)] == [True, False, True, False] and he('off') is None and he('cl') == 0 and he('sc') == 0 and he('offO') is not None and he('stillHero') is True
-      and he('words') == "A hero of Lakeside, earned at Honored. It can't be given up." and he('mark') is True and he('words') in he('rt') and he('spend') is False, (he('off'), he('cl'), he('sc'), he('mark'), he('spend'), he('rt')[:160]))
+      and he('words') == "A hero of Lakeside, earned at Honored. It can't be given up." and he('mark') is True and he('rt').startswith('Click: page') and 'hero' not in he('rt') and he('spend') is False, (he('off'), he('cl'), he('sc'), he('mark'), he('spend'), he('rt')[:160]))
 check('36h the window\'s foot counts them in a few words, and pointed at lists each standing reached with its hero',
       he('line') == 'Heroes: 2 cards' and he('foot') == 'Heroes: 2 cards' and he('hit') is True and 'Heroes' in he('ft') and 'Lakeside · Honored | Captain Brook' in he('ft') and 'Lakeside · Revered | Ames' in he('ft')
       and he('AR.HeroLine({ heroes = {} })') == '' and he('AR.HeroLine({ heroes = { ["Lakeside:6"] = {}, ["Hillfolk:8"] = {}, ["Nowhere:6"] = {} }, deck = {} })') == 'Heroes: 2 owed', (he('line'), he('foot'), he('ft')))
@@ -4943,8 +4940,8 @@ check('41h under the web, how it was got with its mark, then a line it says in q
       ke_('txt.howUp') and ke_('txt.how').endswith(' Starting hand') and 'micro_collection' in ke_('txt.how') and ke_('txt.howY') < -150
       and ((ke_('want1') is None and not ke_('txt.quoteUp')) or (ke_('want1') is not None and ke_('txt.quoteUp') and ke_('txt.quote').startswith('"') and ke_('txt.quoteY') < ke_('txt.howY'))),
       (ke_('txt.how'), ke_('txt.howUp'), ke_('txt.quote'), ke_('txt.quoteUp'), ke_('want1')))
-check('41h2 the lines stand one under the other: the line it says 28 under how it was got; without a web both stand higher, and a line alone stands where "how" would',
-      ke_('lay3.how') == -188 and ke_('lay3.quote') == -216 and ke_('lay3.text') == '"Line"' and ke_('lay2.how') == -40 and ke_('lay2.quote') == -68 and not ke_('lay2.web') and ke_('lay1.quote') == -40 and not ke_('lay1.how'),
+check('41h2 the lines stand one under the other: the line it says 22 under how it was got; without a web both stand higher, and a line alone stands where "how" would',
+      ke_('lay3.how') == -180 and ke_('lay3.quote') == -202 and ke_('lay3.text') == '"Line"' and ke_('lay2.how') == -50 and ke_('lay2.quote') == -72 and not ke_('lay2.web') and ke_('lay1.quote') == -50 and not ke_('lay1.how'),
       (ke_('lay3.how'), ke_('lay3.quote'), ke_('lay2.how'), ke_('lay2.quote'), ke_('lay1.quote')))
 kx_(r"""
 -- drawn again as the same card: the back stays, and the line it says
@@ -5046,7 +5043,7 @@ check('41o a game with no animation to play: the faces change all the same; a ba
 GUIDE_41 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('41p the guide says it: a tooltip\'s rows, and turning a card over',
       "Point at one and each is a row of its own, with its school's emblem." in GUIDE_41
-      and "Shift-click a card of your party, or click an enemy's, to turn it over: its five stats as a web, how you came by it, and a line it says. A card just found turns over by itself." in GUIDE_41)
+      and "Shift-click a card of your party, or click an enemy's, to turn it over: its level, attack and health, its five stats as a web, what it can do, how you came by it, and a line it says. A card just found turns over by itself." in GUIDE_41)
 
 # 42. AN ABILITY LEVELS BY EVERY USE (0.1.1018). The player: "skyrim-style ability leveling - go for it".
 wu = fresh()
@@ -5519,6 +5516,101 @@ for _i, _l in enumerate(io.open(os.path.join(ADDON, 'Arena.lua'), encoding='utf-
 check('45a nothing the Arena says to the player calls it a "blow": an attack, everywhere (the guide\'s card too); the stat\'s words, an ability\'s short line and a keyword\'s say "attack"',
       _said == [] and not _re.search(r'\b[Bb]lows?\b', arena_card) and "the enemy's plain attacks land on the front row" in arena_card
       and we('AR.STAT.str.does') == 'How hard its attacks land.' and we('AR.ABIL.strike.short') == 'a plain attack' and we('AR.ABIL.guard.short') == 'takes the attacks', (_said[:4],))
+
+# 46. A CARD'S TOOLTIP IS WHAT A CLICK DOES; THE REST IS ON ITS BACK (0.1.1024). The player: 'we need to make the "tooltip" far less busy. most of that needs to be on the card back, and some of it isn't necessary at all.'
+wq = fresh()
+qe_, qx_ = wq.eval, wq.execute
+qx_(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TL = AR.Tiles; P = AR.FLIP
+function tipOf(c) GameTooltip.lines = nil; GameTooltip.text = nil; GameTooltip.shown = false; c.scripts.OnEnter(c); return { title = GameTooltip.text, lines = table.concat(GameTooltip.lines or {}, "|"), up = GameTooltip.shown } end
+function tileOf(u) for _, t in ipairs(TL) do if t.shown and t.card and t.card.u == u then return t end end end
+it = AR.AbilNew(a, "mend"); AR.AbilPut(a, S.cards[1], it.u); AR:Refresh()
+spare = AR.Add(a, { id = 13 }, true); tired = AR.Add(a, { id = 12 }, true); AR:Refresh(); AR.Tire(tired, true); AR:Refresh()
+pipsTired = AR.Pips(tired)
+r1 = tipOf(C[1]); name1 = C[1].f.name
+rIn = tipOf(tileOf(S.cards[1].u)); rOut = tipOf(tileOf(spare.u)); rSpent = tipOf(tileOf(tired.u)); spareName = tileOf(spare.u).f.name
+-- no back to show: no line for it
+realOf = AR.BackOf; AR.BackOf = function() return nil end; rNoBack = tipOf(C[1]); AR.BackOf = function() error("back broke") end; okB, rBroke = pcall(tipOf, C[1]); AR.BackOf = realOf
+realActs = AR.CardActs; AR.CardActs = function() error("acts broke") end; okA, rFault = pcall(tipOf, C[1]); AR.CardActs = realActs
+-- an enemy shown: the party is locked in
+MEET_IDS = { 10, 12, 13 }; AR:Refresh(); a.meet = { seed = 5 }; locked = AR.Locked(a); state1 = S.state
+E = C[AR.PARTY + 2]
+rLock = tipOf(C[1]); rFoe = tipOf(E); foeName = E.f.name; rTileLock = tipOf(tileOf(spare.u)); rTileIn = tipOf(tileOf(S.cards[1].u))
+AR.BackOf = function() return nil end; rFoeNone = tipOf(E); AR.BackOf = realOf
+-- in a fight nothing a click does (by rules: no turn asks)
+a.meet = nil; win.go.onClick(); state2 = S.state; rFight = tipOf(C[1]); rFoeFight = tipOf(E); rTileFight = tipOf(tileOf(spare.u))
+g = 0; while S.state == "fight" and g < 3000 do AR.Tick(nil, 10); g = g + 1 end; state3 = S.state
+rOver = tipOf(C[1]); rFoeOver = tipOf(E)
+-- a card the bestiary no longer knows keeps its one sentence
+gone = { card = { n = "Old One" }, scripts = {} }; GameTooltip.lines = nil; AR.CardTip(gone); rGone = { title = GameTooltip.text, lines = table.concat(GameTooltip.lines or {}, "|") }
+""")
+check('46a a card of the party pointed at: its name, and a short line for each thing a click does; nothing of its tier, suit, level, vigor, numbers, abilities or row',
+      qe_('r1.title') == qe_('name1') and qe_('r1.lines') == 'Click: page|Right-click: out of the party|Shift-click: flip' and qe_('r1.up') is True, (qe_('r1.title'), qe_('r1.lines')))
+check('46b a tile of the deck: its page, and by the right button into the party or out of it; a spent card has no such line (it would not be seated)',
+      qe_('rIn.lines') == 'Click: page|Right-click: out of the party' and qe_('rOut.lines') == 'Click: page|Right-click: into the party' and qe_('rOut.title') == qe_('spareName') and qe_('pipsTired') == 0 and qe_('rSpent.lines') == 'Click: page',
+      (qe_('rIn.lines'), qe_('rOut.lines'), qe_('rSpent.lines'), qe_('pipsTired')))
+check('46c only what a click does NOW: a card with nothing on its back has no line for turning (a back that faults neither, and costs no tooltip); a tooltip that can\'t be made is none, and no fault',
+      qe_('rNoBack.lines') == 'Click: page|Right-click: out of the party' and qe_('okB') is True and qe_('rBroke.lines') == 'Click: page|Right-click: out of the party' and qe_('okA') is True and qe_('rFault.up') is False and qe_('rFault.lines') == '',
+      (qe_('rNoBack.lines'), qe_('okB'), qe_('okA'), qe_('rFault.up')))
+check('46d with an enemy shown the party is locked in: no line for taking a card out or putting one in; an enemy\'s card says the one thing a click does, and nothing where it has no back',
+      qe_('locked') is True and qe_('state1') == 'ready' and qe_('rLock.lines') == 'Click: page|Shift-click: flip' and qe_('rFoe.title') == qe_('foeName') and qe_('rFoe.lines') == 'Click: flip' and qe_('rTileLock.lines') == 'Click: page' and qe_('rTileIn.lines') == 'Click: page'
+      and qe_('rFoeNone.up') is False and qe_('rFoeNone.lines') == '', (qe_('locked'), qe_('rLock.lines'), qe_('rFoe.lines'), qe_('rTileLock.lines'), qe_('rFoeNone.up')))
+check('46e in a fight a click on a card of the table does nothing, and it has no tooltip; a tile still opens its page; the fight over, a card turns again and that is all',
+      qe_('state2') == 'fight' and qe_('rFight.up') is False and qe_('rFight.lines') == '' and qe_('rFoeFight.up') is False and qe_('rTileFight.lines') == 'Click: page' and qe_('state3') == 'over' and qe_('rOver.lines') == 'Shift-click: flip' and qe_('rFoeOver.lines') == 'Click: flip',
+      (qe_('state2'), qe_('rFight.up'), qe_('rTileFight.lines'), qe_('state3'), qe_('rOver.lines'), qe_('rFoeOver.lines')))
+check('46f a card the bestiary no longer knows keeps its sentence', qe_('rGone.title') == 'Old One' and 'no longer knows this one' in qe_('rGone.lines'), (qe_('rGone.title'), qe_('rGone.lines')))
+wr = fresh()
+re_, rx_ = wr.eval, wr.execute
+rx_(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; P = AR.FLIP
+function bare(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+function names(o) local t = {} for _, x in ipairs(o and o.abils or {}) do t[#t + 1] = x[1] .. "=" .. x[2] end return table.concat(t, ",") end
+c1 = C[1]; o0 = AR.BackOf(c1.f, c1.card)
+it = AR.AbilNew(a, "mend"); AR.AbilPut(a, S.cards[1], it.u); it2 = AR.AbilNew(a, "bolt"); AR.AbilPut(a, S.cards[1], it2.u); AR:Refresh()
+o1 = AR.BackOf(c1.f, c1.card); want = (function() local t = {} for _, d in ipairs(AR.Abilities(c1.f)) do t[#t + 1] = d .. "=" .. AR.ABIL[d].word end return table.concat(t, ",") end)()
+S.cards[1].lv = 3; AR:Refresh(); o2 = AR.BackOf(c1.f, c1.card); owedIs = AR.Owed(S.cards[1]); atk3, hp3 = c1.f.atk, c1.f.hp
+-- an enemy: what it has by chance, the level it has in the world, nothing to place
+foe = { foe = true, id = 9001, name = "Foe", atk = 7, hp = 70, lvl = 11, clv = 2, keys = { venom = true, sorcery = true } }
+oF = AR.BackOf(foe); oBare = AR.BackOf({ foe = true, name = "Bare", atk = 1, hp = 2, lvl = 3, keys = {} }); oNoKeys = AR.BackOf({ name = "X", atk = 1, hp = 2 })
+-- a boss: how often it was beaten
+boss = { boss = true, id = 9002, name = "Big", atk = 9, hp = 99, lvl = 12, keys = {} }
+b0 = AR.BackOf(boss); a.beaten[9002] = 1; bOne = AR.BackOf(boss); a.beaten[9002] = 3; b3 = AR.BackOf(boss)
+-- drawn
+AR.FlipAsk(c1); B = c1.back; AR.BackFill(c1)
+nA = #o2.abils; rowsA = math.ceil(nA / 3)
+d = { line = bare(B.line.text), lineY = B.line.point[5], lineTop = B.line.point[1] .. ">" .. B.line.point[3], webY = B.web.point[5], abUp = B.abils.shown, ab = B.abils.text, abY = B.abils.point[5], owedUp = B.owed.shown, owed = B.owed.text, owedY = B.owed.point[5],
+  howUp = B.how.shown, howY = B.how.point[5] }
+S.cards[1].lv = 1; AR:Refresh(); AR.BackFill(c1); d1 = { owedUp = B.owed.shown, howY = B.how.point[5], line = bare(B.line.text) }
+-- how much of a line it says there is room for
+realOf = AR.BackOf
+function many(n) local t = {} for i = 1, n do t[i] = { "mend", "Mend" } end return t end
+AR.BackOf = function(f) return { name = "N", web = AR.WebOf(f), quote = "Line" } end; AR.BackFill(c1); q1 = { rows = B.quoteRows, up = B.quote.shown, y = B.quote.point[5], line = B.line.text, ab = B.abils.shown }
+AR.BackOf = function(f) return { name = "N", web = AR.WebOf(f), abils = many(6), owed = 2, how = "How", mark = "micro_skull", quote = "Line", lv = 1, atk = 2, hp = 3 } end; AR.BackFill(c1); q2 = { rows = B.quoteRows, up = B.quote.shown, y = B.quote.point[5] }
+AR.BackOf = function(f) return { name = "N", web = AR.WebOf(f), abils = many(12), owed = 2, how = "How", mark = "micro_skull", quote = "Line" } end; AR.BackFill(c1); q3 = { rows = B.quoteRows, up = B.quote.shown }
+AR.BackOf = function(f) return { name = "N", web = AR.WebOf(f), abils = many(12) } end; AR.BackFill(c1); q4 = { rows = B.quoteRows, up = B.quote.shown }
+-- (the game measuring a block itself: that height is the one used)
+B.abils.GetStringHeight = function() return 30 end
+AR.BackOf = function(f) return { name = "N", web = AR.WebOf(f), abils = many(2), how = "How", mark = "micro_skull" } end; AR.BackFill(c1); q5 = { howY = B.how.point[5] }
+B.abils.GetStringHeight = nil
+AR.BackOf = function(f) return { name = "N", abils = { { "sorcery", "Sorcery" }, { "nosuch", "Odd" } } } end; AR.BackFill(c1); q6 = { ab = B.abils.text, y = B.abils.point[5], web = B.web.shown }
+AR.BackOf = realOf
+""")
+check('46g on a card\'s back, from the tooltip: its level, attack and health; what it can do, by name; its points to place where it has some',
+      re_('o0.lv') == 1 and re_('o0.atk') == re_('c1.f.atk') and re_('o0.hp') == re_('c1.f.hp') and re_('o0.owed') is None and re_('names(o1)') == re_('want') and 'mend=Mend' in re_('want') and re_('owedIs') == 2 and re_('o2.owed') == 2 and re_('o2.lv') == 3,
+      (re_('o0.lv'), re_('o0.atk'), re_('names(o1)'), re_('want'), re_('o2.owed')))
+check('46h an enemy\'s back: the level it has in the world, what it does by chance, nothing to place; with nothing at all on it there is no back; a boss says how often it was beaten, with the skull',
+      re_('oF.lv') == 11 and re_('oF.atk') == 7 and re_('oF.hp') == 70 and re_('oF.owed') is None and re_('oF.how') is None and 'venom=Venom' in re_('names(oF)') and 'sorcery=Sorcery' in re_('names(oF)') and re_('oBare') is None and re_('oNoKeys') is None
+      and re_('b0') is None and re_('bOne.how') == 'Beaten 1 time' and re_('b3.how') == 'Beaten 3 times' and re_('b3.mark') == 'micro_skull' and re_('b3.lv') == 12, (re_('oF.lv'), re_('names(oF)'), re_('oBare'), re_('bOne and bOne.how'), re_('b3 and b3.how')))
+ABY = re_('P.under')
+check('46i drawn: a line under the name (level, attack, health), the web under it, then what it can do, each with its emblem, then the points to place with the mark of a level, then how it was got; a card with none to place has no such line and the rest stands higher',
+      re_('d.line') == 'Lv 3  ·  Atk %d  ·  HP %d' % (re_('atk3'), re_('hp3')) and re_('d.lineY') == -31 and re_('d.lineTop') == 'TOP>TOP' and re_('d.webY') == -110 and re_('d.abUp') is True and 'Mend' in re_('d.ab') and 'micro_stat_heal' in re_('d.ab')
+      and re_('d.abY') == ABY and re_('d.owedUp') is True and re_('d.owed').endswith(' 2 to place') and 'micro_up' in re_('d.owed') and re_('d.owedY') == ABY - 12 * re_('rowsA') - 8 and re_('d.howUp') is True and re_('d.howY') == re_('d.owedY') - 18
+      and re_('d1.owedUp') is False and re_('d1.howY') == re_('d.owedY') and re_('d1.line').startswith('Lv 1 '), (re_('d.line'), re_('d.lineY'), re_('d.webY'), re_('d.abY'), re_('d.owedY'), re_('d.howY'), re_('d1.howY')))
+check('46j a line it says gets the rows there is room for under the rest, and with no room it is not shown; a back with nothing known of level or numbers has an empty line and no fault; a block the game measures is as tall as it says; a trick with no emblem of its own is its name alone',
+      re_('q1.rows') == 7 and re_('q1.up') is True and re_('q1.y') == ABY and re_('q1.line') == '' and re_('q1.ab') is False and re_('q2.rows') == 1 and re_('q2.up') is True and re_('q2.y') == ABY - 24 - 8 - 18 - 22 and re_('q3.rows') < 1 and re_('q3.up') is False
+      and re_('q4.rows') is None and re_('q4.up') is False and re_('q5.howY') == ABY - 30 - 8 and 'micro_stat_spell' in re_('q6.ab') and re_('q6.ab').endswith('   Odd') and re_('q6.y') == re_('P.bare') and re_('q6.web') is False,
+      (re_('q1.rows'), re_('q1.y'), re_('q2.rows'), re_('q2.y'), re_('q3.rows'), re_('q3.up'), re_('q5.howY'), re_('q6.ab')))
+check('46k the guide says what is on a back', "to turn it over: its level, attack and health, its five stats as a web, what it can do, how you came by it, and a line it says." in arena_card)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -5256,6 +5256,38 @@ local function makeCard(i, host)
     return c
 end
 
+-- What a click on a card does now, a short line each (AR.TIP): a card of
+-- the table, an enemy's, a tile of the deck.
+AR.TIP = { page = "Click: page", out = "Right-click: out of the party", into = "Right-click: into the party", flip = "Shift-click: flip", foe = "Click: flip" }
+function AR.CardActs(c)
+    local f, card, out = c.f, c.card, {}
+    if type(f) ~= "table" then return out end
+    local ready, locked = S.state == "ready", AR.Locked(AR.Bank())
+    local flips = false
+    if not c.tile and S.state ~= "fight" then
+        local okB, back = pcall(AR.BackOf, f, card)
+        flips = okB and back ~= nil
+    end
+    if f.foe or f.boss then
+        if flips then out[1] = AR.TIP.foe end
+        return out
+    end
+    if c.tile then
+        if not card then return out end
+        out[1] = AR.TIP.page
+        if ready and not locked then
+            if c.seated then out[2] = AR.TIP.out
+            elseif AR.Pips(card) > 0 then out[2] = AR.TIP.into end
+        end
+        return out
+    end
+    if ready then
+        out[#out + 1] = AR.TIP.page
+        if card and not locked then out[#out + 1] = AR.TIP.out end
+    end
+    if flips then out[#out + 1] = AR.TIP.flip end
+    return out
+end
 -- A card's tooltip (a card on the table, or a tile of the deck).
 function AR.CardTip(c)
     local f, card = c.f, c.card
@@ -5268,83 +5300,26 @@ function AR.CardTip(c)
         end
         return
     end
-    ns.TipAnchor(c)
-    GameTooltip:SetText(f.name, 1, 1, 1)
-    -- (its suit)
-    local suit = AR.SUIT[f.suit or ""]
-    local function suitLines()
-        if not suit then return end
-        GameTooltip:AddLine(AR.SuitWords(f.suit), suit.color[1], suit.color[2], suit.color[3], true)
-    end
-    if f.foe then
-        GameTooltip:AddLine("One of a pack: tougher than its card in your set, and it strikes once a round. Its tricks come by chance.", 0.86, 0.89, 0.94, true)
-        suitLines()
-        GameTooltip:AddDoubleLine("Attack", tostring(f.atk), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
-        GameTooltip:AddDoubleLine("Health", tostring(f.hp), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
-        GameTooltip:AddLine(AR.FoeRowWords(f), 0.6, 0.6, 0.65, true)
-        for _, k in ipairs(AR.Tricks(f)) do
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(k[2], GOLD[1], GOLD[2], GOLD[3])
-            GameTooltip:AddLine(k[4], 0.86, 0.89, 0.94, true)
-        end
-        GameTooltip:Show()
+    -- A CARD'S TOOLTIP IS WHAT A CLICK DOES (0.1.1024). The player, with a
+    -- picture of a party card's (its tier, how it was got, its suit's rule,
+    -- level, vigor, attack, health, points to place, abilities, its row, and
+    -- three sentences of clicks): "we need to make the "tooltip" far less
+    -- busy. most of that needs to be on the card back, and some of it isn't
+    -- necessary at all. the "guile beats sorcery loses to might" is a game
+    -- rule, it doesn't need to be on every card. if anything, a tooltip
+    -- should read something like "click to open card page, right-click to
+    -- {toggle to/from board}, shift-click to flip" or similar, and that's
+    -- it." So: the name, and a short line for each thing a click does NOW
+    -- (AR.CardActs); with nothing to do, no tooltip. The rest is on the
+    -- card's face already or went to its back (AR.BackOf).
+    local okA, acts = pcall(AR.CardActs, c)
+    if not okA or #acts == 0 then
+        GameTooltip:Hide()
         return
     end
-    if f.boss then
-        GameTooltip:AddLine("A boss: far tougher than its card in your set, and it fights your whole party alone. Its tricks come by chance.", 0.86, 0.89, 0.94, true)
-        suitLines()
-        local a = AR.Bank()
-        local wins = a and f.id and a.beaten[f.id]
-        if wins then GameTooltip:AddLine("Beaten " .. wins .. (wins == 1 and " time." or " times."), GREEN[1], GREEN[2], GREEN[3]) end
-    elseif card then
-        local q, tier = AR.TierOf(card)
-        local tc = AR.TierColor(q)
-        GameTooltip:AddLine(tier.word, tc[1], tc[2], tc[3])
-        if str(card.z) then GameTooltip:AddLine("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD[1], GOLD[2], GOLD[3], true) end
-        if str(card.h) then GameTooltip:AddLine(AR.HeroWords(card), GOLD[1], GOLD[2], GOLD[3], true) end
-        -- (A CARD OF YOURS SAYS LITTLE HERE SINCE 0.1.968: its page has the
-        -- rest, see PAGE_W. Kept: what you pick a party by.)
-        suitLines()
-        local lv = f.clv or 1
-        GameTooltip:AddDoubleLine("Card level", tostring(lv), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
-        local pips = AR.Pips(card)
-        GameTooltip:AddDoubleLine("Vigor", pips .. " of " .. AR.STAMINA, 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
-        if pips <= 0 then
-            GameTooltip:AddLine("Spent. It can't fight until it has rested.", RED[1], RED[2], RED[3], true)
-        end
-    end
-    GameTooltip:AddDoubleLine("Attack", tostring(f.atk), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
-    GameTooltip:AddDoubleLine("Health", tostring(f.hp), 0.6, 0.6, 0.65, 0.86, 0.89, 0.94)
-    local owed = (not f.boss and card) and AR.Owed(card) or 0
-    if owed > 0 then
-        GameTooltip:AddLine(owed .. (owed == 1 and " point" or " points") .. " to place, earned by levelling.", GOLD[1], GOLD[2], GOLD[3], true)
-    end
-    if f.boss then
-        GameTooltip:AddLine("Click to turn it over.", 0.6, 0.6, 0.65, true)
-        GameTooltip:AddLine("In a fight every attack lands harder than on the card, so it is over in a few rounds.", 0.6, 0.6, 0.65, true)
-        GameTooltip:AddLine("It strikes twice a round. Its plain attacks land on your front row.", 0.6, 0.6, 0.65, true)
-        for _, k in ipairs(AR.Tricks(f)) do
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(k[2], GOLD[1], GOLD[2], GOLD[3])
-            GameTooltip:AddLine(k[4], 0.86, 0.89, 0.94, true)
-        end
-    else
-        local names = {}
-        for _, d in ipairs(AR.Abilities(f)) do names[#names + 1] = AR.ABIL[d].word end
-        if #names > 0 then GameTooltip:AddLine(table.concat(names, ", "), GOLD[1], GOLD[2], GOLD[3], true) end
-        if AR.Reach(f) then GameTooltip:AddLine("Reach: it fights from the back row at full strength.", 0.6, 0.6, 0.65, true) end
-        if not c.tile then GameTooltip:AddLine(AR.RowWords(f), 0.86, 0.89, 0.94, true) end
-        if c.tile and card then
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine(AR.Kept(card) and "Click for its page." or "Click for its page, where it can be spent on a card of your party.", 0.6, 0.6, 0.65, true)
-            if c.seated then GameTooltip:AddLine("Right-click to take it out of the party.", 0.6, 0.6, 0.65, true)
-            elseif AR.Pips(card) > 0 then GameTooltip:AddLine("Right-click, or drag it onto the board, to put it in the party.", 0.6, 0.6, 0.65, true) end
-            if c.dup then GameTooltip:AddLine("You have another of these: spent on that one it gives its xp too, or it can be offered for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
-        elseif not c.tile then
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Click for its page, where its rules are set. Right-click to take it out of the party, or drag it to another place. Shift-click turns it over.", 0.6, 0.6, 0.65, true)
-        end
-    end
+    ns.TipAnchor(c)
+    GameTooltip:SetText(f.name, 1, 1, 1)
+    for _, l in ipairs(acts) do GameTooltip:AddLine(l, 0.6, 0.6, 0.65) end
     GameTooltip:Show()
 end
 
@@ -7653,7 +7628,7 @@ end
 -- frame, the faces change all the same. The picture is put away for the
 -- turn (whether a creature's picture follows a frame drawn narrower is
 -- NOT KNOWN). All the looks, times and gestures: Claude's.
-AR.FLIP = { half = 0.13, wait = 1.2, read = 3.5, web = 46, out = 13 }
+AR.FLIP = { half = 0.13, wait = 1.2, read = 3.5, web = 46, out = 13, line = -31, webY = -110, under = -180, bare = -50, row = 12, foot = 14 }
 AR.WEB = { "str", "agi", "sta", "int", "spi" }
 AR.HOW = { kill = { "Defeated", "micro_skull" }, talk = { "Spoken to", "micro_chat" }, start = { "Starting hand", "micro_collection" },
     group = { "Fought beside you", "micro_group" }, hero = { nil, "micro_achievement" }, zone = { nil, "micro_achievement" } }
@@ -7692,8 +7667,27 @@ end
 function AR.BackOf(f, card, roll)
     if type(f) ~= "table" then return nil end
     local how, key = AR.HowGot(card)
-    local o = { name = f.name, web = AR.WebOf(f), how = how, mark = key and AR.HOW[key][2] or nil, quote = (not f.pc and f.id) and AR.QuoteAny(f.id, roll) or nil }
-    if not (o.web or o.how or o.quote) then return nil end
+    local mark = key and AR.HOW[key][2] or nil
+    local enemy = f.boss or f.foe
+    -- (0.1.1024, from the tooltip: a boss says how often it was beaten;
+    -- what a card can do, by name; its points to place; level, attack and
+    -- health in a line under the name)
+    if f.boss and not how then
+        local a = AR.Bank()
+        local wins = a and f.id and type(a.beaten) == "table" and a.beaten[f.id]
+        if plain(wins) and wins > 0 then how, mark = "Beaten " .. wins .. (wins == 1 and " time" or " times"), "micro_skull" end
+    end
+    local abils = {}
+    if enemy then
+        for _, k in ipairs(type(f.keys) == "table" and AR.Tricks(f) or {}) do abils[#abils + 1] = { k[1], k[2] } end
+    elseif type(f.keys) == "table" then
+        for _, d in ipairs(AR.Abilities(f)) do abils[#abils + 1] = { d, AR.ABIL[d].word } end
+    end
+    local owed = (not enemy and card) and AR.Owed(card) or 0
+    local o = { name = f.name, web = AR.WebOf(f), how = how, mark = mark, quote = (not f.pc and f.id) and AR.QuoteAny(f.id, roll) or nil,
+        abils = #abils > 0 and abils or nil, owed = owed > 0 and owed or nil,
+        lv = (enemy and f.lvl) or (not enemy and f.clv) or nil, atk = f.atk, hp = f.hp }
+    if not (o.web or o.how or o.quote or o.abils) then return nil end
     return o
 end
 -- (a card's back: a frame over all of its face)
@@ -7712,7 +7706,11 @@ function AR.BackMake(c)
     B.name:SetWordWrap(false)
     local web = CreateFrame("Frame", nil, B)
     web:SetSize(2, 2)
-    web:SetPoint("CENTER", B, "TOP", 0, -118)
+    web:SetPoint("CENTER", B, "TOP", 0, P.webY)
+    B.line = text(B, 9, false, T.textDim)
+    B.line:SetPoint("TOP", B, "TOP", 0, P.line)
+    B.line:SetWidth(CW - 20)
+    B.line:SetWordWrap(false)
     web.ux, web.uy, web.edge, web.tri, web.mark, web.num = {}, {}, {}, {}, {}, {}
     for i = 1, 5 do
         local ang = math.rad(90 - (i - 1) * 72)
@@ -7762,6 +7760,13 @@ function AR.BackMake(c)
         web.num[i] = n
     end
     B.web = web
+    B.abils = text(B, 9, true, GOLD)
+    B.abils:SetWidth(CW - 20)
+    B.abils:SetJustifyH("CENTER")
+    B.abils:SetSpacing(2)
+    B.owed = text(B, 9, true, GOLD)
+    B.owed:SetWidth(CW - 24)
+    B.owed:SetJustifyH("CENTER")
     B.how = text(B, 9, true, GOLD)
     B.how:SetWidth(CW - 24)
     B.how:SetJustifyH("CENTER")
@@ -7793,7 +7798,17 @@ function AR.BackFill(c, keep, roll)
     B.edge(rim[1], rim[2], rim[3], 1)
     B.name:SetText(o.name or "")
     B.name:SetTextColor(rim[1], rim[2], rim[3])
-    local y = -40
+    local dim, lit, parts = hex(T.textDim), hex(T.text), {}
+    if plain(o.lv) then parts[#parts + 1] = dim .. "Lv|r " .. lit .. o.lv .. "|r" end
+    if plain(o.atk) then parts[#parts + 1] = dim .. "Atk|r " .. lit .. o.atk .. "|r" end
+    if plain(o.hp) then parts[#parts + 1] = dim .. "HP|r " .. lit .. o.hp .. "|r" end
+    B.line:SetText(table.concat(parts, dim .. "  \194\183  |r"))
+    -- (a block's height as the game measures it; counted where it won't say)
+    local function tall(fs, guess)
+        local h = type(fs.GetStringHeight) == "function" and fs:GetStringHeight()
+        return (plain(h) and h > 0) and h or guess
+    end
+    local y = P.bare
     web:SetShown(o.web ~= nil)
     if o.web then
         local px, py = {}, {}
@@ -7819,19 +7834,43 @@ function AR.BackFill(c, keep, roll)
             web.mark[i]:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
             web.num[i]:SetText(tostring(o.web[i][2]))
         end
-        y = -188
+        y = P.under
+    end
+    -- (what it can do: each with its emblem, as on the small cards)
+    B.abils:SetShown(o.abils ~= nil)
+    if o.abils then
+        local names = {}
+        for i, ab in ipairs(o.abils) do
+            local m = AR.MARK[ab[1]] or (ab[1] == "sorcery" and AR.MARK.bolt) or nil
+            names[i] = (m and AR.Ico(m[1], m[2], 10) or "") .. ab[2]
+        end
+        B.abils:ClearAllPoints()
+        B.abils:SetPoint("TOP", B, "TOP", 0, y)
+        B.abils:SetText(table.concat(names, "   "))
+        y = y - tall(B.abils, P.row * math.ceil(#names / 3)) - 8
+    end
+    B.owed:SetShown(o.owed ~= nil)
+    if o.owed then
+        B.owed:ClearAllPoints()
+        B.owed:SetPoint("TOP", B, "TOP", 0, y)
+        B.owed:SetText(AR.Ico("micro_up", GOLD, 10) .. " " .. o.owed .. " to place")
+        y = y - P.row - 6
     end
     B.how:SetShown(o.how ~= nil)
     if o.how then
         B.how:ClearAllPoints()
         B.how:SetPoint("TOP", B, "TOP", 0, y)
         B.how:SetText(AR.Ico(o.mark, GOLD, 10) .. " " .. o.how)
-        y = y - 28
+        y = y - tall(B.how, P.row) - 10
     end
-    B.quote:SetShown(o.quote ~= nil)
-    if o.quote then
+    -- (a line it says: as many rows of it as there is room left for)
+    local rows = floor((CH - P.foot + y) / P.row)
+    B.quoteRows = o.quote and rows or nil
+    B.quote:SetShown(o.quote ~= nil and rows >= 1)
+    if o.quote and rows >= 1 then
         B.quote:ClearAllPoints()
         B.quote:SetPoint("TOP", B, "TOP", 0, y)
+        if type(B.quote.SetMaxLines) == "function" then B.quote:SetMaxLines(rows) end
         B.quote:SetText("\"" .. o.quote .. "\"")
     end
     return true

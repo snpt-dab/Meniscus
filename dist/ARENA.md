@@ -65,6 +65,15 @@ shelf ...") and is not repeated here. Newest decisions first.
   card"): the card turns over to its stats as a web, how it was got, and a line it says;
   a find says how under its tier. Each school has an emblem. See "The back of a card"
   and "An ability's tooltip is rows". UNSEEN IN GAME.
+- A CARD'S TOOLTIP IS WHAT A CLICK DOES (0.1.1024). The player (2026-12-16), with a
+  picture of a party card's: "we need to make the "tooltip" far less busy. most of that
+  needs to be on the card back, and some of it isn't necessary at all." Now: the name
+  and a short line per click. Abilities, points to place, level/attack/health went to
+  the back. WRITE NO MORE INTO A CARD'S TOOLTIP. See "A quiet tooltip". UNSEEN IN GAME.
+- THE FLIP AS THE PLAYER SAW IT (2026-12-16): "it flips both the right and the left
+  side into the center and the kind of phases the card front into the back of it, then
+  showing the back of the card." So the scale animation on a card DOES play on this
+  game, and the back shows. Said as a description, not a complaint: nothing changed.
 - WEAPONS IN HAND WORK ON `DressUpModel` (seen 2026-12-16, for a unit and the player;
   a card's creature by its look still unseen: the sheet had no card's row, fixed in
   0.1.1023). See "Weapons in hand".
@@ -193,6 +202,66 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## A quiet tooltip (0.1.1024; tag `stage/before-quiet-tooltip`)
+
+The player, 2026-12-16, with a picture of a party card's tooltip (name, tier, "The
+signature card of ...", the suit's rule, card level, vigor, attack, health, points to
+place, four abilities, what its row means, and three sentences of clicks): "first off
+we need to make the "tooltip" far less busy (attached). most of that needs to be on the
+card back, and some of it isn't necessary at all. the "guile beats sorcery loses to
+might" is a game rule, it doesn't need to be on every card. if anything, a tooltip
+should read something like "click to open card page, right-click to {toggle to/from
+board}, shift-click to flip" or similar, and that's it."
+
+**The tooltip** (`AR.CardTip`, `AR.CardActs`, `AR.TIP`): the card's name, then a short
+line for each thing a click does NOW, and nothing else. For every card: of the party,
+an enemy's, a tile of the deck.
+- A card of the party: "Click: page", "Right-click: out of the party", "Shift-click:
+  flip". An enemy's: "Click: flip". A tile: "Click: page" and "Right-click: into the
+  party" / "out of the party".
+- ONLY WHAT WORKS: no right-click line while the party is locked in or for a spent
+  tile; no flip line for a card with nothing on its back; in a fight a card of the
+  table has NO tooltip (no click does anything then); the fight over, only the flip.
+- The card the bestiary no longer knows keeps its one sentence.
+
+**Where each thing of the old tooltip is now:**
+- Tier, level, vigor, attack / health: on the card's FACE, as they were (foot, badge,
+  pips, the two numbers).
+- How it was got ("The signature card of ...", a hero's words): the back's "how" line
+  ("Explored <zone>", "<standing> with <faction>"), as since 0.1.1017. That it can't be
+  given up: its page.
+- What it can do, by name: the BACK, new (below).
+- Points to place: the BACK, new; also the gold "Lv 3+" in the deck and the page.
+- A boss's "Beaten N times": the BACK, in the "how" place with the skull.
+- DROPPED, said nowhere on a card now: the suit's rule ("Guile: beats Sorcery, loses to
+  Might": the player's word), what a row means, "Reach" (its page says it), "Spent. It
+  can't fight until it has rested" (its pips), "You have another of these" (the page's
+  Spend), "One of a pack ... / A boss ..." and "It strikes twice a round" (the guide),
+  and AN ENEMY'S TRICKS IN FULL ("About one round in three an attack of its poisons
+  ..."): the face keeps its short line ("Venom  poison, three turns"), the odds are
+  said nowhere now. `AR.SuitWords`, `AR.RowWords`, `AR.FoeRowWords` are still there
+  and no longer called.
+
+**The back** (`AR.BackOf`, `AR.BackFill`; `AR.FLIP.line / webY / under / bare / row /
+foot`), top to bottom: the name; a line "Lv 2 · Atk 9 · HP 89" (an enemy: the level it
+has in the world); the web (12 higher than it was); what it can do, each with its
+emblem, gold (an enemy: its tricks); "<mark> 2 to place"; how it was got; a line it
+says, in as many rows as there is room left for, and not at all with none. A card
+with only abilities to show has a back now.
+
+**Claude's, unasked:** the name kept as the tooltip's first line; the wording of the
+lines; no tooltip in a fight; which things went to the back and which were dropped
+(above: the player named only the suit's rule); "Atk" and "HP" as words (the icon set
+has no mark for health); a boss's wins on its back.
+
+**Not known:** how the back reads with all of it on (a card with five abilities, points
+to place, a long "how" and a line); whether the emblems inside a wrapped line break
+from their names at a line's end.
+
+Section 46 of the test (eleven checks); fifteen older checks pinned the old tooltip and
+say the new one now. 51 bugs put back: 50 caught (5 by a crash); the one that got
+through changes nothing (a value worked out for a tile, which never reads it).
 
 ## Turns by hand (0.1.1020; tag `stage/before-turns`)
 
