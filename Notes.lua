@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1018] = {
+        "Arena: an ability now grows by every use of it, in a fight won or lost (it was by fights won). The gold line along the foot of its small card, and the last row of its tooltip, say how far it is to its next level.",
+    },
     [1017] = {
         "Arena: a card now has a back. Shift-click a card of your party (or click an enemy's) to turn it over: its five stats as a web, how you came by it, and a line it says.",
         "Arena: a card just found says how you got it under its tier (\"Honored with Ironforge\", \"Defeated in Westfall\") and turns over by itself.",
@@ -1095,7 +1098,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

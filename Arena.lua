@@ -1526,8 +1526,12 @@ end
 AR.ASLOTS = 4
 AR.ASLOT_TIER = { 1, 1, 2, 2, 3 }
 AR.ABIL_TOP, AR.ABIL_LV = 5, 0.1
--- (fights won in which it was used, to rise from level i)
-AR.ABIL_NEED = { 3, 6, 10, 15 }
+-- (USES, to rise from level i. 0.1.1018; the player: "skyrim-style ability
+-- leveling - go for it". Until then it was fights WON in which it was used:
+-- 3, 6, 10, 15. An ability is used about twice in a fight, so a fight won
+-- is worth what it was; a fight lost counts now, and one used more often
+-- rises sooner. The numbers are Claude's.)
+AR.ABIL_NEED = { 6, 12, 20, 30 }
 AR.ABIL_DROP = { kill = 1 / 30, elite = 1 / 10, rare = 1 / 3, rareelite = 1 / 3, worldboss = 1 / 2 }
 function AR.Slottable(d)
     for _, x in ipairs(AR.ABILS) do
@@ -1660,18 +1664,31 @@ function AR.AbilTake(a, card, i)
     a.abils[#a.abils + 1] = item
     return item
 end
--- Used in a fight won: true when it rose a level.
-function AR.AbilGain(item)
+-- Used `n` times (once, where no number is given): true when it rose a
+-- level. What is over goes on to the next level.
+function AR.AbilGain(item, n)
     local lv = AR.AbilLv(item)
     item.lv = lv
     if lv >= AR.ABIL_TOP then
         item.xp = 0
         return false
     end
-    item.xp = (plain(item.xp) and item.xp or 0) + 1
-    if item.xp < AR.ABIL_NEED[lv] then return false end
-    item.lv, item.xp = lv + 1, 0
-    return true
+    item.xp = (plain(item.xp) and item.xp or 0) + ((plain(n) and n >= 0) and floor(n) or 1)
+    local rose = false
+    while lv < AR.ABIL_TOP and item.xp >= AR.ABIL_NEED[lv] do
+        item.xp, lv, rose = item.xp - AR.ABIL_NEED[lv], lv + 1, true
+    end
+    item.lv = lv
+    if lv >= AR.ABIL_TOP then item.xp = 0 end
+    return rose
+end
+-- How far an ability is to its next level: the uses it has and those it
+-- takes; nothing at its last level, and for what is no ability found.
+function AR.AbilUses(item)
+    if type(item) ~= "table" or not AR.ABIL[item.d] or not item.u then return nil end
+    local lv = AR.AbilLv(item)
+    if lv >= AR.ABIL_TOP then return nil end
+    return max(0, min(AR.ABIL_NEED[lv], plain(item.xp) and floor(item.xp) or 0)), AR.ABIL_NEED[lv]
 end
 -- What can go into a slot of `card`, as the lines of a menu: what the bank
 -- holds that the card does not know (by name, the highest level first), and
@@ -2268,7 +2285,7 @@ function AR.Battle(party, boss, rng, tell)
                     if ab and ab.cd then
                         me.cd[act] = ab.cd
                         used[a] = used[a] or {}
-                        used[a][act] = true
+                        used[a][act] = (used[a][act] or 0) + 1
                     end
                     -- (the first thing said in this turn will carry what
                     -- is cooling now: the marks on the card, AR.Step)
@@ -2741,12 +2758,15 @@ function AR.Settle(a, cards, boss, result, p)
         if result.won and not result.left[i] then
             rose[i] = AR.Gain(card, xp)
             card.w = (plain(card.w) and card.w or 0) + 1
-            -- (what it has slotted and used in this fight is nearer its next level)
-            local used = type(result.used) == "table" and result.used[i]
-            if used then
-                for _, item in ipairs(AR.Slotted(card, AR.OfCard(card, 1))) do
-                    if used[item.d] and AR.AbilGain(item) then grew[#grew + 1] = { i = i, item = item } end
-                end
+        end
+        -- (what it has slotted is nearer its next level by every use of it
+        -- in this fight, won or lost, whether its card stood to the end)
+        local used = type(result.used) == "table" and result.used[i]
+        if type(used) == "table" then
+            for _, item in ipairs(AR.Slotted(card, AR.OfCard(card, 1))) do
+                local times = used[item.d]
+                if times == true then times = 1 end
+                if plain(times) and times > 0 and AR.AbilGain(item, times) then grew[#grew + 1] = { i = i, item = item } end
             end
         end
         if AR.Pips(card) <= 0 then spent[i] = true end
@@ -5734,6 +5754,15 @@ local function makeAbilCard(parent)
     b.plus = text(b, 16, true, T.textDim)
     b.plus:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.plus:SetText("+")
+    -- (how far it is to its next level: a line along the foot, 0.1.1018)
+    b.useBg = b:CreateTexture(nil, "BORDER")
+    b.useBg:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 5, 2)
+    b.useBg:SetSize(AC_W - 10, 2)
+    b.useBg:SetColorTexture(1, 1, 1, 0.08)
+    b.use = b:CreateTexture(nil, "ARTWORK")
+    b.use:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 5, 2)
+    b.use:SetSize(1, 2)
+    b.use:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
     return b
 end
 local function fillAbilCard(b, item, own)
@@ -5753,6 +5782,10 @@ local function fillAbilCard(b, item, own)
     b.name:SetText(item and ab.word or "")
     b.lvl:SetText((item and AR.AbilLv(item) > 1) and ("+" .. (AR.AbilLv(item) - 1)) or "")
     b.plus:SetShown(item == nil)
+    local have, need = AR.AbilUses((item and not own) and item or nil)
+    b.useBg:SetShown(need ~= nil)
+    b.use:SetShown(need ~= nil and have > 0)
+    if need then b.use:SetWidth(max(1, (AC_W - 10) * have / need)) end
     -- (a card's own: a lock, a plain edge and a dim name; one found: its
     -- school's colour on the edge and in the header)
     b.lock:SetShown(b.own == true)
@@ -5940,6 +5973,9 @@ function AR.AbilTip(b)
     if not ab then return false end
     local lines = AR.AbilRows(item.d, b.own and ab.word or AR.AbilWord(item))
     if b.own then lines[#lines + 1] = { "Innate", 0.5, 0.5, 0.54 } end
+    -- (how far it is to its next level, in uses)
+    local have, need = AR.AbilUses((not b.own) and item or nil)
+    if need then lines[#lines + 1] = { AR.Ico("micro_up", GOLD) .. " " .. have .. " / " .. need .. " uses", 0.86, 0.89, 0.94 } end
     return AR.ShowTip(b, lines)
 end
 local function makeTile(i)
@@ -7850,11 +7886,12 @@ function AR:Finish()
     -- (a fight ended by closing the window ends unheard)
     if win:IsShown() then
         AR.Sound(res.out == "win" and "win" or (res.out == "loss" and "loss" or "time"))
-        local rose = res.won and #(S.grew or {}) > 0
+        -- (an ability grows by its uses in a fight lost too, 0.1.1018)
+        local rose = #(S.grew or {}) > 0
         for i in ipairs(S.party) do
             if res.won and S.rose and (S.rose[i] or 0) > 0 then rose = true end
         end
-        if res.won then
+        if res.won or rose then
             local ok, err = pcall(AR.LvShow)
             if not ok and MinimalUIDB then MinimalUIDB.arenalvfail = tostring(err) end
         end

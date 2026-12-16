@@ -65,11 +65,12 @@ shelf ...") and is not repeated here. Newest decisions first.
   card"): the card turns over to its stats as a web, how it was got, and a line it says;
   a find says how under its tier. Each school has an emblem. See "The back of a card"
   and "An ability's tooltip is rows". UNSEEN IN GAME.
+- AN ABILITY LEVELS BY EVERY USE (0.1.1018). The player (2026-12-16): "skyrim-style
+  ability leveling - go for it". See "An ability levels by every use". UNSEEN IN GAME.
 - IDEA FOR LATER, the player's (2026-12-15; NOT BUILT, not to start unasked): "hitting
   level 60 should give a legendary card for that character".
-- TO TALK ABOUT, the player's (2026-12-15): ability cards levelling by use, "skyrim-style"
-  (they already do, by fights WON: see "A level rising"); weapons in a card's hands (see
-  "Weapons in hand"); the text of the stat tooltips (the text pass).
+- TO TALK ABOUT, the player's (2026-12-15): the text of the stat tooltips (the text pass).
+  (Levelling by use and weapons in hand were answered 2026-12-16: both to be done.)
 - FACTION HEROES (0.1.1014): a hero's card at Honored, Revered and Exalted with a faction,
   by a list of names kept in Arena.lua; never found by chance. See "Faction heroes".
   EVERY NAME IS CLAUDE'S AND UNSEEN IN THIS GAME. UNSEEN IN GAME.
@@ -173,6 +174,32 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## An ability levels by every use (0.1.1018; tag `stage/before-turns`)
+
+The player, 2026-12-15: "we need to talk about ability card "use it to level it up",
+skyrim-style"; told what there was (a slotted ability gained one for a fight WON in which
+it was used, rising after 3, 6, 10 and 15, and nothing on screen said so); 2026-12-16:
+"skyrim-style ability leveling - go for it".
+
+- EVERY USE COUNTS, in a fight won or lost, whether the card stood to the end, fell or
+  withdrew: the fight's `used[i][d]` is a count now (it was a yes), and `AR.Settle` hands
+  it to `AR.AbilGain(item, n)` for every card. What is over goes on to the next level.
+- `AR.ABIL_NEED = { 6, 12, 20, 30 }` USES (was fights: 3, 6, 10, 15). An ability is used
+  about twice in a fight, so a fight won is worth what it was.
+- IT IS ON SCREEN (`AR.AbilUses`): a thin gold line along the foot of the small card, as
+  long as its share of the uses it takes, and a last row in its tooltip ("4 / 6 uses",
+  with the rising mark). Neither at the last level nor on a card's own ability.
+- An ability that grew in a fight LOST plays the show on its card, with the level's sound.
+- A count kept from before stands as it is (2 of 3 fights reads 2 of 6 uses).
+
+**Claude's, unasked:** the four numbers; that a fight lost and a card that fell count;
+the line and where it is; the row's words.
+
+Section 42 of the test (five checks; 25h, 25g, 25k and 26c reworded). 22 bugs put back:
+21 caught (1 by a crash); the one that got through changes nothing that can be seen (a
+second guard against the line on a card's own ability, which `AR.AbilUses` already
+refuses).
 
 ## The back of a card (0.1.1017; tag `stage/before-card-back`)
 

@@ -3149,26 +3149,31 @@ tk1, tk5 = firstTick(fightV(nil)), firstTick(fightV(5))
 ''')
 check('25g a level is a tenth more of what the ability does: a Mend of 100 heals 120 at its third level and 140 at its fifth; a Bolt lands four tenths harder at its fifth, and the plain blows between are what they were; the fight says who used what',
       ae('h1') == 100 and ae('h3') == 120 and ae('h5') == 140 and abs(ae('s5') - ae('s1') * 1.4) <= 1 and ae('s1') >= 40 and ae('p1') == ae('p5') and ae('AR.AbilPower(1)') == 1 and ae('AR.AbilPower(nil)') == 1 and abs(ae('AR.AbilPower(5)') - 1.4) < 1e-9
-      and ae('m1.used[1].mend') is True and ae('m1.used[2]') is None and ae('b1.used[1].bolt') is True and ae('b1.used[1].strike') is None, (ae('h1'), ae('h3'), ae('h5'), ae('s1'), ae('s5'), ae('p1'), ae('p5')))
+      and ae('m1.used[1].mend') >= 1 and ae('m1.used[2]') is None and ae('b1.used[1].bolt') >= 1 and ae('b1.used[1].strike') is None, (ae('h1'), ae('h3'), ae('h5'), ae('s1'), ae('s5'), ae('p1'), ae('p5')))
 check('25g2 ... a Guard takes a tenth more off a blow a level (four tenths, then 0.56 at its fifth), never over nine tenths; a Venom does a tenth more each turn',
       ae('gd1') >= 100 and abs(ae('gd5') - ae('gd1') * 0.44 / 0.6) <= 2 and abs(ae('gd99') - ae('gd1') * 0.1 / 0.6) <= 2 and ae('tk1') >= 10 and abs(ae('tk5') - ae('tk1') * 1.4) <= 1, (ae('gd1'), ae('gd5'), ae('gd99'), ae('tk1'), ae('tk5')))
 ax('''
 g = { u = 1, d = "mend", lv = 1, xp = 0 }
 rises = {}
-for n = 1, 40 do if AR.AbilGain(g) then rises[#rises + 1] = n end end
+for n = 1, 90 do if AR.AbilGain(g) then rises[#rises + 1] = n end end
 rises = table.concat(rises, ",")
 words = AR.AbilWord({ d = "mend", lv = 1 }) .. "|" .. AR.AbilWord({ d = "mend", lv = 3 }) .. "|" .. AR.AbilWord({ d = "bolt", lv = 99 }) .. "|" .. AR.AbilWord(nil)
 sc = AR.Add(a, { id = 10 }, true); sm = AR.AbilNew(a, "mend"); AR.AbilPut(a, sc, sm.u)
 boss = mk("Boss", 10, 1)
 function settle(won, used, left) local _, _, _, grew = AR.Settle(a, { sc }, boss, { won = won, fell = {}, left = left or {}, used = used }, 0.5); sc.st, sc.sr = nil, nil; return grew end
-settle(true, { { mend = true } }); x1 = sm.xp
-settle(true, { { bolt = true } }); settle(true, {}); settle(true, nil); x2 = sm.xp
-settle(false, { { mend = true } }); settle(true, { { mend = true } }, { true }); x3 = sm.xp
-settle(true, { { mend = true } }); gr = settle(true, { { mend = true } }); x4, l4 = sm.xp, sm.lv
+settle(true, { { mend = 1 } }); x1 = sm.xp
+settle(true, { { bolt = 3 } }); settle(true, {}); settle(true, nil); settle(true, { { mend = 0 } }); settle(true, { { mend = "x" } }); x2 = sm.xp
+settle(false, { { mend = 2 } }); x3 = sm.xp; settle(true, { { mend = true } }, { true }); x3b = sm.xp
+gr0 = settle(true, { { mend = 1 } }); x3c = sm.xp; gr = settle(false, { { mend = 4 } }); x4, l4 = sm.xp, sm.lv
+g2 = { u = 2, d = "mend", lv = 1, xp = 0 }; big = AR.AbilGain(g2, 40); g2lv, g2xp = g2.lv, g2.xp
+g3 = { u = 3, d = "mend", lv = 4, xp = 29 }; AR.AbilGain(g3, 5); g3lv, g3xp = g3.lv, g3.xp
+u1a, u1b = AR.AbilUses({ u = 1, d = "mend", lv = 1, xp = 4 }); u2a, u2b = AR.AbilUses({ u = 1, d = "mend", lv = 3, xp = 99 }); u3 = AR.AbilUses({ u = 1, d = "mend", lv = 5, xp = 0 }); u4 = AR.AbilUses({ d = "mend" }); u5 = AR.AbilUses(nil); u6a, u6b = AR.AbilUses({ u = 1, d = "mend" })
 ''')
-check('25h an ability levels by itself: by the fights WON in which its card used it, three for the second level, then six, ten and fifteen, to the fifth and no further; not by a fight lost, one it was not used in, or one its card left; "Mend", then "Mend +1"',
-      ae('rises') == '3,9,19,34' and ae('g.lv') == 5 and ae('g.xp') == 0 and ae('words') == 'Mend|Mend +2|Bolt +4|' and ae('x1') == 1 and ae('x2') == 1 and ae('x3') == 1 and ae('x4') == 0 and ae('l4') == 2 and ae('#gr') == 1 and ae('gr[1].item == sm') and ae('gr[1].i') == 1,
-      (ae('rises'), ae('words'), ae('x1'), ae('x2'), ae('x3'), ae('x4'), ae('l4')))
+check('25h an ability levels by itself, by every USE of it in a fight (0.1.1018; by fights won until then): six for the second level, then twelve, twenty and thirty, to the fifth and no further; a fight lost counts, and one its card left; not a fight it was not used in; what is over goes on to the next level; "Mend", then "Mend +1"',
+      ae('rises') == '6,18,38,68' and ae('g.lv') == 5 and ae('g.xp') == 0 and ae('words') == 'Mend|Mend +2|Bolt +4|' and ae('x1') == 1 and ae('x2') == 1 and ae('x3') == 3 and ae('x3b') == 4 and ae('#gr0') == 0 and ae('x3c') == 5 and ae('x4') == 3 and ae('l4') == 2
+      and ae('#gr') == 1 and ae('gr[1].item == sm') and ae('gr[1].i') == 1 and ae('big') is True and ae('g2lv') == 4 and ae('g2xp') == 2 and ae('g3lv') == 5 and ae('g3xp') == 0
+      and ae('table.concat(AR.ABIL_NEED, ",")') == '6,12,20,30' and ae('u1a') == 4 and ae('u1b') == 6 and ae('u2a') == 20 and ae('u2b') == 20 and ae('u3') is None and ae('u4') is None and ae('u5') is None and ae('u6a') == 0 and ae('u6b') == 6,
+      (ae('rises'), ae('words'), ae('x1'), ae('x2'), ae('x3'), ae('x3b'), ae('x3c'), ae('x4'), ae('l4'), ae('g2lv'), ae('g2xp')))
 ax('PRINTS = {}; nA, nD, rl = #a.abils, #a.deck, a.rolls; kc, ki = AR.KillRoll(10, fixed(0.5, 1 / 30 - 0.001, 0.999)); told = PRINTS[#PRINTS]; kc2, ki2 = AR.KillRoll(10, fixed(0.5, 1 / 30)); kc3, ki3 = AR.KillRoll(10, fixed(0.5, 0, 0)); kc4, ki4 = AR.KillRoll(10, fixed(0.5, 0, 0.126)); pool10 = AR.AbilPool(AR.Fighter(10, 1))')
 check('25i a kill throws for an ability apart from its throw for a card (one in thirty; one in ten of an elite, one in three of a rare, one in two of a world boss): any of the hundred, whatever the creature (the throw after the chance says whether it is one of the schools the creature leans to: 26r); it is said in the chat, and no card comes with it',
       ae('kc') is None and ae('ki.d') == 'malice' and ae('ki.lv') == 1 and ae('told') == 'An ability! Malice. (/men arena)' and ae('ki2') is None and ae('#pool10') > 8 and ae('ki3.d') == ae('pool10[1]') and ae('ki4.d') == ae('pool10[math.floor(0.126 * #pool10) + 1]') and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
@@ -3207,7 +3212,7 @@ GameTooltip.text, GameTooltip.lines = nil, nil; t2.scripts.OnEnter(t2); tipT, ti
 TR.scripts.OnMouseWheel(TR, -1); top1 = S.atop; sixth = TC[1].item == L[6]; shown1 = shownOf(TC); TR.scripts.OnMouseWheel(TR, -1); top2 = S.atop; TR.scripts.OnMouseWheel(TR, 1); top3 = S.atop; TR.scripts.OnMouseWheel(TR, 1); top4 = S.atop
 ''')
 check('25k an ability is a small card: its emblem on a disc, its name, "+2" in the corner at its third level, its tooltip its name and level, then its school, who it is for, its stat and how often, then a line for each thing it does; the tray shows the bank\'s by name, the best of a name first, ten at a time, and the wheel moves it a row, stopping at the ends',
-      ae('m0') is None and ae('line0') == 'No ability to slot.' and '879' in ae('h0') and ae('#L') == 13 and ae('firstIs') and ae('tenth') and '13' in ae('lab13') and ae('sorted') and ae('t2ok') is True and ae('t1lvl') == '' and ae('tipT') == ae('AR.ABIL[dB].word') + ' +2' and ae('tipL') == ae('(function() local r, o = AR.AbilRows(dB), {} for i = 2, #r do o[#o + 1] = r[i][1] end return table.concat(o, " | ") end)()')
+      ae('m0') is None and ae('line0') == 'No ability to slot.' and '879' in ae('h0') and ae('#L') == 13 and ae('firstIs') and ae('tenth') and '13' in ae('lab13') and ae('sorted') and ae('t2ok') is True and ae('t1lvl') == '' and ae('tipT') == ae('AR.ABIL[dB].word') + ' +2' and ae('tipL') == ae('(function() local r, o = AR.AbilRows(dB), {} for i = 2, #r do o[#o + 1] = r[i][1] end return table.concat(o, " | ") end)()') + ' | ' + ae('AR.Ico("micro_up", {0.95, 0.76, 0.34})') + ' 0 / 20 uses' 
       and ae('top1') == 1 and ae('sixth') and ae('shown1') == 8 and ae('top2') == 1 and ae('top3') == 0 and ae('top4') == 0 and ae('AR.TrayTop(13, 9, 5, 2)') == 1 and ae('AR.TrayTop(3, 5, 5, 2)') == 0 and ae('AR.TrayTop(13, -2, 5, 2)') == 0 and ae('AR.TrayTop(11, "x", 5, 2)') == 0 and ae('AR.TrayTop(11, 1, 5, 2)') == 1,
       (ae('line0'), ae('#L'), ae('lab13'), ae('t2ok'), ae('tipT'), ae('top1'), ae('shown1'), ae('top2')))
 ax('''
@@ -3395,7 +3400,7 @@ r2 = run({ P("flurry") }, E(), nil, 2); flur = dmgs(r2, 1)
 pa = P("arc"); pa.spell = 200; r3 = run({ pa }, E(), nil, 2); arcs = dmgs(r3, 1); arcKind = r3.events[2].k
 ''')
 check('26c a blow as hard as its ability says, said with its name, then the cooldown: Maul, two plain blows, Maul; several blows in a turn (Flurry three, Arc two spells from Intellect); what was used is kept for its levels',
-      be('mauls') == be('seq(B(1.6), B(), B(), B(1.6), B(), B())') and be('B(1.6)') == 124 and be('B()') == 77 and be('maulK') == 'hit:maul hit hit hit:maul hit hit' and be('usedM') is True
+      be('mauls') == be('seq(B(1.6), B(), B(), B(1.6), B(), B())') and be('B(1.6)') == 124 and be('B()') == 77 and be('maulK') == 'hit:maul hit hit hit:maul hit hit' and be('usedM') == 2
       and be('flur') == be('seq(B(0.7), B(0.7), B(0.7), B())') and be('arcs') == be('seq(BS(0.6, 1, 200), BS(0.6, 1, 200), B())') and be('arcKind') == 'spell', (be('mauls'), be('maulK'), be('flur'), be('arcs')))
 bx('''
 r4 = run({ P("stiletto", "foeback") }, foes(E("F"), E("Bk", "back")), nil, 1); stT = r4.events[2].t
@@ -5027,6 +5032,59 @@ GUIDE_41 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('41p the guide says it: a tooltip\'s rows, and turning a card over',
       "Point at one and each is a row of its own, with its school's emblem." in GUIDE_41
       and "Shift-click a card of your party, or click an enemy's, to turn it over: its five stats as a web, how you came by it, and a line it says. A card just found turns over by itself." in GUIDE_41)
+
+# 42. AN ABILITY LEVELS BY EVERY USE (0.1.1018). The player: "skyrim-style ability leveling - go for it".
+wu = fresh()
+ue_, ux_ = wu.eval, wu.execute
+ux_(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TR = win.tray; TC = TR.cards
+function tipOf(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return table.concat(GameTooltip.lines or {}, " | ") end
+function cardFor(item) for _, b in ipairs(TC) do if b.shown and b.item == item then return b end end end
+i1 = AR.AbilNew(a, "bolt"); i1.xp = 4
+i2 = AR.AbilNew(a, "mend"); i2.lv, i2.xp = 3, 5
+i3 = AR.AbilNew(a, "guard"); i3.lv = 5
+i4 = AR.AbilNew(a, "stun")
+AR:Refresh()
+b1, b2, b3, b4 = cardFor(i1), cardFor(i2), cardFor(i3), cardFor(i4)
+bar = { bg1 = b1.useBg.shown, on1 = b1.use.shown, w1 = b1.use.w, full = b1.useBg.w, h = b1.use.h, y = b1.use.point[5], x = b1.use.point[4], on2 = b2.use.shown, w2 = b2.use.w, bg3 = b3.useBg.shown, on3 = b3.use.shown, bg4 = b4.useBg.shown, on4 = b4.use.shown }
+t1, t2, t3, t4 = tipOf(b1), tipOf(b2), tipOf(b3), tipOf(b4)
+up = AR.Ico("micro_up", {0.95, 0.76, 0.34})
+pg = win.page; own = nil
+sp = AR.Add(a, { id = 12 }, true); S.pin = sp.u; AR:Refresh(); OW = pg.aown; SL = pg.aslots
+for _, b in ipairs(OW) do if b.shown and b.item then own = b end end
+ownBar = own and { bg = own.useBg.shown, on = own.use.shown, tip = tipOf(own) }
+empty = nil; for _, b in ipairs(SL) do if b.shown and not b.item then empty = b end end
+emptyBar = empty and { bg = empty.useBg.shown, on = empty.use.shown }
+""")
+check('42a how far an ability is to its next level is a thin gold line along the foot of its small card, as long as its share of the uses it takes; none at its last level, on a card\'s own ability or on an empty slot',
+      ue_('bar.bg1') and ue_('bar.on1') and abs(ue_('bar.w1') - 50 * 4 / 6) < 1e-6 and ue_('bar.full') == 50 and ue_('bar.h') == 2 and ue_('bar.y') == 2 and ue_('bar.x') == 5 and ue_('bar.on2') and abs(ue_('bar.w2') - 50 * 5 / 20) < 1e-6
+      and not ue_('bar.bg3') and not ue_('bar.on3') and ue_('bar.bg4') and not ue_('bar.on4') and ue_('ownBar ~= nil') and not ue_('ownBar.bg') and not ue_('ownBar.on') and ue_('emptyBar ~= nil') and not ue_('emptyBar.bg') and not ue_('emptyBar.on'),
+      (ue_('bar.bg1'), ue_('bar.on1'), ue_('bar.w1'), ue_('bar.w2'), ue_('bar.bg3'), ue_('bar.on4')))
+check('42b and its tooltip\'s last row says it in numbers, with a mark: "4 / 6 uses"; no such row at its last level or on a card\'s own',
+      ue_('t1').endswith(ue_('up') + ' 4 / 6 uses') and ue_('t2').endswith(ue_('up') + ' 5 / 20 uses') and 'uses' not in ue_('t3') and ue_('t4').endswith(ue_('up') + ' 0 / 6 uses') and 'uses' not in ue_('ownBar.tip') and 'Innate' in ue_('ownBar.tip')
+      and os.path.exists(os.path.join(MEDIA, 'micro_up.tga')), (ue_('t1'), ue_('t3'), ue_('ownBar.tip')))
+ux_(r"""
+-- a fight at the table: every use counts, whoever wins
+c1 = S.cards[1]; f1 = AR.OfCard(c1, 1)
+dU = nil; for _, d in ipairs({ "bolt", "stun", "venom", "hex", "plague", "bane" }) do if not dU and not AR.Has(f1, d) then dU = d end end
+iu = AR.AbilNew(a, dU); put = AR.AbilPut(a, c1, iu.u); c1.r = { { w = "always", d = dU } }
+function fight(rung) RUNG(rung); AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; local res = S.result; win.go.onClick(); if S.state == "over" then win.go.onClick() end; return res end
+r1 = fight(1); n1 = r1.used[1] and r1.used[1][dU] or 0; got1 = iu.xp + (iu.lv > 1 and AR.ABIL_NEED[1] or 0); out1 = r1.out
+""")
+check('42c in a fight at the table every use of a slotted ability is counted and brings it nearer its next level',
+      ue_('put ~= nil') and ue_('n1') >= 1 and ue_('got1') == ue_('n1') and ue_('iu.lv') <= 2, (ue_('dU'), ue_('n1'), ue_('got1'), ue_('iu.lv'), ue_('out1')))
+ux_(r"""
+-- a fight lost in which an ability grew: the show on its card, and the level's sound
+RUNG(1); AR:Refresh()
+S.rose = {}; S.grew = { { i = 1, item = { d = "bolt", lv = 2 } } }; S.xp = 0; S.spent = {}
+S.result = { out = "loss", won = false, fell = {}, left = {}, events = {}, used = {} }; S.at = 1; S.state = "fight"
+heard(); n0 = #TIMERS; AR:Go(); for i = n0 + 1, #TIMERS do TIMERS[i]() end; hLv = heard(); grewOn = C[1].lvfx and C[1].lvfx.on; grewSub = C[1].lvfx and C[1].lvfx.sub.text
+AR:Go(); S.rose = {}; S.grew = {}; S.result = { out = "loss", won = false, fell = {}, left = {}, events = {}, used = {} }; S.at = 1; S.state = "fight"
+if C[1].lvfx then C[1].lvfx.on = false end; heard(); n0 = #TIMERS; AR:Go(); for i = n0 + 1, #TIMERS do TIMERS[i]() end; hNone = heard(); noneOn = C[1].lvfx and C[1].lvfx.on
+""")
+check('42d an ability that grew in a fight LOST is shown on its card as in a won one, with the level\'s sound; a lost fight in which nothing grew shows nothing',
+      ue_('grewOn') is True and ue_('grewSub') == 'Bolt +1' and '46893' in (ue_('hLv') or '') and not ue_('noneOn') and '46893' not in (ue_('hNone') or ''), (ue_('grewOn'), ue_('grewSub'), ue_('hLv'), ue_('noneOn'), ue_('hNone')))
+check('42e the guide says it', "An ability grows by every use of it, in a fight won or lost; the gold line along its foot is how far it is." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
