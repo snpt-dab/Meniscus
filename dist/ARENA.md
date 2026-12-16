@@ -104,6 +104,30 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- WHAT A CARD CAME WITH GROWS TOO (0.1.1037; tag `stage/before-innate-levels`). The
+  player: "regarding Innate abilities - is this going to be a burden on the card rather
+  than a boon? innate abilities don't seem to have levelups, so while getting a cool
+  ability as an innate sounds good, really it sucks because then you can't slot that
+  ability and level it up to get stronger". TRUE OF THE CODE THEN: one a card came with
+  had no level (it fought at the first for ever), a card can't slot a second copy of
+  what it knows, and only giving the card up for it gave it a level (its tier's).
+  Offered: level by use as slotted ones do, kept on the card, the higher of the two
+  when given up. The player: "Yes, level them".
+  NOW (`AR.OwnItem`, `AR.OwnShown`; `card.al[d] = { d, lv, xp, own = true }`, there
+  only once the ability has been used): AR.Settle counts its uses in a fight, won or
+  lost, with AR.AbilGain and AR.ABIL_NEED as for a slotted one, and its rise is in
+  `S.grew` (so the card's show names it); AR.OfCard gives the fighter its level
+  (`f.alv`), so it hits and heals by AR.AbilPower like a slotted one; its small card on
+  the page keeps its lock and has "+N" and the line of uses, its tooltip its name with
+  the level, "Innate", then "n / m uses"; the hand of a fight by hand shows the same
+  thing. GIVEN UP FOR IT (`AR.ClaimLv(card, d)`, AR.Claim): the higher of the tier's
+  level and the one reached; its uses come with it where the level is its own.
+  CLAUDE'S, as offered: it starts at the FIRST level on every tier (so a Legendary's
+  still comes out of a claim at +4 while it fights at what it has earned). NOT DONE,
+  told to the player: nothing of it goes to a twin when its card is spent for points.
+  UNSEEN in game.
+  Checks 55a-55e; 25q, 42a, 42b brought in line. 31 bugs planted, 31 caught (two after
+  sharper checks; a third was a doubled safeguard in AR.OfCard, taken out).
 - PILLS, AMOUNTS, AN INVENTORY (0.1.1036; tag `stage/before-pills-inventory`). The
   player on 0.1.1035: "the FCT needs to be pills like in game i think. it's still odd,
   and the fonts are large and still not super easy to read. let's try pills instead
