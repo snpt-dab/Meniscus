@@ -20,6 +20,13 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1031] = {
+        "Arena: the numbers and words that float off a card in a fight are much larger and stay longer; a miss is MISS in white, and an ability shows its emblem with its name",
+        "Arena: a card's health left is a number on its gauge",
+        "Arena: an ability takes five times the uses to rise a level (30, 60, 100, 150)",
+        "Arena: a rule that can never be used, because a Strike that always fits stands over it, has a red number on the card's page and a dull line on the card; point at the number to see which rule is in the way",
+        "Arena: an ability that only works from the front row says FRONT ROW on its card",
+    },
     [1030] = {
         "Arena: the weapon cards handed out before weapons became drops are taken back, once. Those weapons can still drop from a kill.",
     },
@@ -1134,7 +1141,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

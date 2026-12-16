@@ -1448,6 +1448,47 @@ AR.WHEN = {
     foeclean = { "Enemy: not afflicted", "unafflicted enemy" },
     foeback = { "Enemy: back row", "enemy in back" },
 }
+-- A RULE NOTHING GETS PAST (0.1.1031). The player, after a fight on
+-- 0.1.1030: "hogger and emogg, in the front row, don't seem to use their
+-- abilities. they appeared to exclusively use Strike. [...] if the abilities
+-- have a row requirement, it should say so clearly on the card". Read from
+-- the saved deck and fought again thirty times: both had "Strike" at
+-- "Enemy: least health" as their FIRST rule. A Strike is never on a timer
+-- and that condition always finds someone, so the first rule fitted every
+-- turn and the three under it were never looked at. No row had a part in
+-- it. So that is SAID: a rule under such a one has its number in red on the
+-- page and says why when pointed at, and its disc on the card is faint.
+-- `AR.WHEN_SURE`: the conditions that always find someone while an enemy
+-- stands (AR.Battle's `pick`).
+AR.WHEN_SURE = { always = true, foeweak = true, foestrong = true, foehard = true }
+AR.RULE_DEAD = { 0.6, 0.34, 0.34 }
+function AR.RuleBlocks(w, d)
+    return (d == "strike" or d == "withdraw") and AR.WHEN_SURE[w or ""] == true
+end
+-- Of a list of rules ({ w, d }): the number of the first nothing gets past.
+function AR.RulesStop(rules)
+    for i, r in ipairs(type(rules) == "table" and rules or {}) do
+        if type(r) == "table" and AR.RuleBlocks(r.w, r.d) then return i end
+    end
+    return nil
+end
+-- Of a card's slots: { [slot never reached] = the slot that stops it }.
+function AR.RuleStops(card, f)
+    local out, stop = {}, nil
+    for i = 1, AR.SlotsOf(card) do
+        local w, d = AR.Slot(card, f, i)
+        if d ~= "none" then
+            if stop then out[i] = stop elseif AR.RuleBlocks(w, d) then stop = i end
+        end
+    end
+    return out
+end
+-- The row an ability needs its card to stand in: "front" for what takes the
+-- enemy's attacks (AR.Battle's `usable`), nothing for every other.
+function AR.RowNeed(d)
+    local ab = AR.ABIL[d or ""]
+    return (ab and (d == "guard" or ab.guard)) and "front" or nil
+end
 function AR.Has(f, d)
     if d == "strike" or d == "withdraw" then return true end
     local ab = AR.ABIL[d]
@@ -1531,7 +1572,13 @@ AR.ABIL_TOP, AR.ABIL_LV = 5, 0.1
 -- 3, 6, 10, 15. An ability is used about twice in a fight, so a fight won
 -- is worth what it was; a fight lost counts now, and one used more often
 -- rises sooner. The numbers are Claude's.)
-AR.ABIL_NEED = { 6, 12, 20, 30 }
+-- (0.1.1031; the player, on 0.1.1030: "we need to maybe make ability levelup
+-- xp costs about 5x what it is now. i don't want abilities leveling up after
+-- a single battle. 5x may not be enough either." They were 6, 12, 20, 30.
+-- The player's own party, fought thirty times from the saved deck, used an
+-- ability two to three and a half times a fight: so about 10, 20, 33 and 50
+-- fights a level now. What a held ability has counted stays counted.)
+AR.ABIL_NEED = { 30, 60, 100, 150 }
 AR.ABIL_DROP = { kill = 1 / 30, elite = 1 / 10, rare = 1 / 3, rareelite = 1 / 3, worldboss = 1 / 2 }
 function AR.Slottable(d)
     for _, x in ipairs(AR.ABILS) do
@@ -4715,9 +4762,17 @@ end
 -- A fighter's rules as the lines of its card.
 function AR.RuleLines(f)
     local lines = {}
-    for _, r in ipairs(f.rules or {}) do
+    -- (a rule under one nothing gets past: the whole line in a dull red,
+    -- see A RULE NOTHING GETS PAST)
+    local stop = AR.RulesStop(f.rules)
+    for i, r in ipairs(f.rules or {}) do
         local ab = AR.ABIL[r.d]
-        lines[#lines + 1] = hex(GOLD) .. ab.word .. "|r  " .. (r.w == "always" and ab.short or AR.WHEN[r.w][2])
+        local when = r.w == "always" and ab.short or AR.WHEN[r.w][2]
+        if stop and i > stop then
+            lines[#lines + 1] = hex(AR.RULE_DEAD) .. ab.word .. "  " .. when .. "|r"
+        else
+            lines[#lines + 1] = hex(GOLD) .. ab.word .. "|r  " .. when
+        end
     end
     return lines
 end
@@ -4830,7 +4885,9 @@ function AR.Marks(f)
             idle[d] = unused or nil
         end
     end
-    for _, r in ipairs(type(f.rules) == "table" and f.rules or {}) do add(r.d) end
+    -- (what stands under a rule nothing gets past is as good as in no rule)
+    local stop = AR.RulesStop(f.rules)
+    for i, r in ipairs(type(f.rules) == "table" and f.rules or {}) do add(r.d, (stop and i > stop) or nil) end
     if type(f.keys) == "table" then
         for _, d in ipairs(AR.Abilities(f)) do add(d, true) end
     end
@@ -5262,6 +5319,18 @@ local function makeCard(i, host)
     c.hpFill:SetPoint("BOTTOMLEFT", 1, 1)
     c.hpFill:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 1)
     c.hpW = CW - 18 - 2
+    -- (0.1.1031; the player: "we need a current HP value somewhere. in the
+    -- middle of the HP gauge is fine". On a frame of its own over the
+    -- gauge, outlined: the gauge is 5 high and the number stands over it.)
+    local hpOver = CreateFrame("Frame", nil, c)
+    hpOver:SetAllPoints(bar)
+    hpOver:SetFrameLevel(c:GetFrameLevel() + 11)
+    c.hpNum = hpOver:CreateFontString(nil, "OVERLAY")
+    -- (one size on the screen whatever the card's scale: a party's card is
+    -- drawn at 0.7 and a pack's smaller; a boss's larger card keeps its own)
+    ns:SetFont(c.hpNum, floor(AR.FLOAT.hp / min(1, (plain(c.k) and c.k > 0) and c.k or 1) + 0.5), "OUTLINE", true)
+    c.hpNum:SetTextColor(1, 1, 1)
+    c.hpNum:SetPoint("CENTER", bar, "CENTER", 0, 0)
     -- the line of kind and level
     c.kind = text(c, 9, false, T.textDim)
     c.kind:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 2, -6)
@@ -5299,8 +5368,23 @@ local function makeCard(i, host)
     over:SetAllPoints(art)
     over:SetFrameLevel(c:GetFrameLevel() + 12)
     c.floats = {}
-    for n = 1, 3 do
-        local fs = text(over, 15, true)
+    -- (their own frame, which undoes the card's scale: see `float`)
+    local okB, box = pcall(CreateFrame, "Frame", nil, over)
+    if okB and box then
+        box:SetAllPoints(over)
+        box:SetFrameLevel(c:GetFrameLevel() + 14)
+        c.floatBox = box
+    end
+    for n = 1, 5 do
+        local fs = text(c.floatBox or over, 15, true)
+        if c.floatBox then
+            ns:SetFont(fs, AR.FLOAT.word, "OUTLINE", true)
+            fs.size = AR.FLOAT.word
+            if fs.SetShadowOffset then
+                fs:SetShadowOffset(1.5, -1.5)
+                fs:SetShadowColor(0, 0, 0, 1)
+            end
+        end
         fs:SetPoint("CENTER")
         fs:Hide()
         c.floats[n] = fs
@@ -5477,14 +5561,32 @@ local function setHealth(c, hp)
     local col = share > 0.5 and GREEN or (share > 0.25 and GOLD or RED)
     c.hpFill:SetVertexColor(col[1], col[2], col[3], 1)
     c.hpFill:SetShown(share > 0)
+    if c.hpNum then c.hpNum:SetText(plain(hp) and tostring(max(0, floor(hp + 0.5))) or "") end
 end
-local function float(c, words, col)
+-- WHAT FLOATS OFF A CARD (0.1.1031). The player, on 0.1.1030: "the
+-- scrolling combat text and "miss" and etc is difficult to see. let's make
+-- that more obvious please". It was 15 pt in the CARD's own units (so 10 on
+-- a card of the party and 9 on one of a pack), without an outline, gone in
+-- 0.8 s, and a miss was grey. Now (Claude's numbers): outlined and
+-- shadowed, on a frame that undoes the card's scale so that it is the same
+-- size on every card, a number 26 pt and a word 20, there 1.6 s, a miss
+-- white and in capitals. `big`: a number.
+AR.FLOAT = { hp = 12, num = 26, word = 20, dur = 1.6, fade = 0.4, rise = 34, side = 30, miss = { 0.95, 0.95, 1 } }
+local function float(c, words, col, big)
     local fs = c.floats[1]
     for _, f in ipairs(c.floats) do if not f:IsShown() then fs = f break end end
+    if c.floatBox then
+        c.floatBox:SetScale(1 / ((plain(c.k) and c.k > 0) and c.k or 1))
+        local size = big and AR.FLOAT.num or AR.FLOAT.word
+        if fs.size ~= size then
+            fs.size = size
+            ns:SetFont(fs, size, "OUTLINE", true)
+        end
+    end
     fs:SetText(words)
     fs:SetTextColor(col[1], col[2], col[3])
     fs.t = 0
-    fs.x = (c.floatSide or 1) * 22
+    fs.x = (c.floatSide or 1) * AR.FLOAT.side
     c.floatSide = -(c.floatSide or 1)
     fs:Show()
 end
@@ -5994,6 +6096,18 @@ local function fillAbilCard(b, item, own)
         b.does:SetTexture(MEDIA .. dm .. ".tga")
         b.does:SetVertexColor(side[1], side[2], side[3], 1)
     end
+    -- (the row it needs, in words, between its emblem and its foot: the
+    -- player, "if the abilities have a row requirement, it should say so
+    -- clearly on the card")
+    local need = item and AR.RowNeed(item.d) or nil
+    if need and not b.rowTag then
+        b.rowTag = text(b, 7, true, GOLD)
+        b.rowTag:SetPoint("TOP", b, "TOP", 0, -(AC_HEAD + 29))
+    end
+    if b.rowTag then
+        b.rowTag:SetText(need == "front" and "FRONT ROW" or "")
+        b.rowTag:SetShown(need ~= nil)
+    end
     local st = item and PAGE_STAT[AR.AbilStat(ab) or ""]
     b.stat:SetShown(st and true or false)
     if st then
@@ -6294,8 +6408,44 @@ function AR.RulesHigh(slots)
     slots = (plain(slots) and slots >= 1) and min(AR.SLOTS, floor(slots)) or 1
     return RULE_Y + slots * RULE_STEP + 6
 end
+-- A rule's row on the page, marked where the rule cannot be used (see A
+-- RULE NOTHING GETS PAST): its number red and its menus dim where a rule
+-- over it always fits, its number gold where what it does needs the front
+-- row and the card stands in the back. `row.warn`, a frame over the number,
+-- says which when pointed at.
+function AR.RuleRowWarn(row, i, card, f)
+    local why, by
+    local _, d = AR.Slot(card, f, i)
+    local stop = AR.RuleStops(card, f)[i]
+    local a = AR.Bank()
+    if stop then why, by = "dead", stop
+    elseif d ~= "none" and AR.RowNeed(d) == "front" and a and a.back[card.u] then why = "row" end
+    row.warnWhy, row.warnBy = why, by
+    local col = why == "dead" and RED or (why and GOLD or T.textDim)
+    row.num:SetTextColor(col[1], col[2], col[3])
+    row.when:SetAlpha(why == "dead" and 0.4 or 1)
+    row.act:SetAlpha(why == "dead" and 0.4 or 1)
+    if why and not row.warn then
+        local w = CreateFrame("Frame", nil, row.host)
+        w:SetSize(20, 20)
+        w:SetPoint("CENTER", row.num, "CENTER", 0, 0)
+        w:SetFrameLevel(row.host:GetFrameLevel() + 4)
+        if w.EnableMouse then w:EnableMouse(true) end
+        w:SetScript("OnEnter", function(self)
+            if row.warnWhy == "dead" then
+                AR.ShowTip(self, { { "Never used", RED[1], RED[2], RED[3] }, { "Rule " .. tostring(row.warnBy) .. " always fits", 0.86, 0.86, 0.9 } })
+            elseif row.warnWhy == "row" then
+                AR.ShowTip(self, { { "Front row only", GOLD[1], GOLD[2], GOLD[3] } })
+            end
+        end)
+        w:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row.warn = w
+    end
+    if row.warn then row.warn:SetShown(why ~= nil) end
+    return why, by
+end
 local function makeRow(i, host)
-    local row = { whenOpts = {}, doOpts = {} }
+    local row = { whenOpts = {}, doOpts = {}, host = host }
     local y = -(RULE_Y + (i - 1) * RULE_STEP)
     row.num = text(host, 10, true, T.textDim)
     row.num:SetPoint("TOPLEFT", host, "TOPLEFT", 10, y - 5)
@@ -6954,6 +7104,10 @@ function AR.PageFill()
         if shown then
             if row.when.Refresh then row.when:Refresh() end
             if row.act.Refresh then row.act:Refresh() end
+            local okW, errW = pcall(AR.RuleRowWarn, row, i, card, f)
+            if not okW and MinimalUIDB then MinimalUIDB.arenarulefail = tostring(errW) end
+        elseif row.warn then
+            row.warn:Hide()
         end
     end
     if p.slots ~= slots then
@@ -8823,36 +8977,38 @@ function AR.Step(e, quiet)
         A.dy = 10
         D.dx = 7
         setHealth(D, e.hp)
-        float(D, (e.soak and e.dmg == 0) and "absorbed" or ("-" .. e.dmg .. ((e.s or 0) > 0 and "!" or "")), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 })
+        float(D, (e.soak and e.dmg == 0) and "absorbed" or ("-" .. e.dmg .. ((e.s or 0) > 0 and "!" or "")), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }, true)
         if A.model then pcall(A.model.SetAnimation, A.model, AR.ANIM_ATTACK) end
     elseif e.k == "miss" then
         A.dy = 6
-        float(D, "miss", T.textDim)
+        float(D, "MISS", AR.FLOAT.miss)
     elseif e.k == "tick" then
         setHealth(D, e.hp)
-        float(D, "-" .. e.dmg, GREEN)
+        float(D, "-" .. e.dmg, GREEN, true)
     elseif e.k == "skip" then
         float(A, "stunned", GOLD)
     elseif e.k == "mend" then
         A.dy = 6
         setHealth(D, e.hp)
-        float(D, "+" .. e.heal, GREEN)
+        float(D, "+" .. e.heal, GREEN, true)
     elseif e.k == "guard" then
         A.dy = 8
         float(A, "Guard", GOLD)
     elseif e.k == "use" then
         A.dy = 6
-        float(A, AR.ABIL[e.d].word, GOLD)
+        -- (the ability's emblem before its name: what a card does is the
+        -- thing most easily missed)
+        float(A, (AR.MARK[e.d] and (AR.Ico(AR.MARK[e.d][1], AR.MARK[e.d][2], AR.FLOAT.word) .. " ") or "") .. AR.ABIL[e.d].word, GOLD)
     elseif e.k == "fx" then
         float(D, AR.FX[e.fx].word, AR.FX[e.fx].bad and GOLD or GREEN)
     elseif e.k == "regen" then
         setHealth(D, e.hp)
-        float(D, "+" .. e.heal, GREEN)
+        float(D, "+" .. e.heal, GREEN, true)
     elseif e.k == "cleanse" then
         float(D, "Cleansed", GREEN)
     elseif e.k == "pay" then
         setHealth(A, e.hp)
-        float(A, "-" .. e.dmg, RED)
+        float(A, "-" .. e.dmg, RED, true)
     elseif e.k == "leave" then
         A:SetAlpha(0.38)
         A.under:SetText("Withdrew")
@@ -9032,12 +9188,13 @@ function AR.Tick(_, dt)
             for _, fs in ipairs(c.floats) do
                 if fs:IsShown() then
                     fs.t = fs.t + dt
-                    if fs.t >= 0.8 then
+                    local FL = AR.FLOAT
+                    if fs.t >= FL.dur then
                         fs:Hide()
                     else
                         fs:ClearAllPoints()
-                        fs:SetPoint("CENTER", c.over, "CENTER", fs.x, 6 + fs.t * 44)
-                        fs:SetAlpha(fs.t < 0.5 and 1 or max(0, 1 - (fs.t - 0.5) / 0.3))
+                        fs:SetPoint("CENTER", c.floatBox or c.over, "CENTER", fs.x, 6 + fs.t * FL.rise)
+                        fs:SetAlpha(fs.t < FL.dur - FL.fade and 1 or max(0, (FL.dur - fs.t) / FL.fade))
                     end
                 end
             end

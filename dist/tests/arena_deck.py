@@ -174,7 +174,7 @@ ns = { commands = {}, SHELL_H = 92, CreateFrame = CreateFrame, FEATURES = { aren
 function ns:NewModule(name) return { name = name } end
 function ns.Feature(name) return ns.FEATURES[name] == true end
 function ns:Print(s) PRINTS[#PRINTS + 1] = s end
-function ns:SetFont() end
+function ns:SetFont(fs, size, flags) if type(fs) == "table" then fs.fsize, fs.fflags = size, flags end end
 function ns.RoundedRect(f, sub, inset, rad, r, g, b, a) return setmetatable({ c = { r, g, b, a }, sub = sub, inset = inset, rad = rad, of = f }, { __call = function(self, r, g, b, a) self.c = { r, g, b, a } end }) end
 function ns.TipAnchor() end
 function ns.ClassEmblem(token) return "emblem_" .. tostring(token), 1, 1, 1 end
@@ -2049,7 +2049,7 @@ arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"Th
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier; an ability found is slammed down there too. /men arena fanfare turns that off, and /men arena find epic or find ability shows you one.' in arena_card and 'A card of someone you talked to can do one thing that fits their trade.' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain attacks land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The menu over the tray shows one school alone. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. It grows with the fights won using it." in arena_card and "that card gets points in a stat the spent one was good at, more for a higher tier. Or it is given up for one ability it came with, in the place of the points: the ability goes to your tray, at a higher level for a higher tier." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and none is spent on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The menu over the tray shows one school alone. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. It grows with every use in a fight, slowly." in arena_card and "that card gets points in a stat the spent one was good at, more for a higher tier. Or it is given up for one ability it came with, in the place of the points: the ability goes to your tray, at a higher level for a higher tier." in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -3089,6 +3089,8 @@ check('24w another card\'s page opened: the rows are that card\'s, and a rule se
 # 25. ABILITY SLOTS
 aw = fresh()
 ae, ax = aw.eval, aw.execute
+# (how levelling WORKS is checked here with the uses it took until 0.1.1030, six, twelve, twenty and thirty; what it takes now is pinned in 25h and 49a)
+ax('NEED_SHIPPED = table.concat(AR.ABIL_NEED, ","); AR.ABIL_NEED = { 6, 12, 20, 30 }')
 ax('a = AR.Bank(); n0 = #a.abils; tiers = {}; for q = 1, 5 do tiers[q] = AR.AbilSlots({ q = q }) end; tiers = table.concat(tiers, ","); ranked = {}; for i, r in ipairs({ "elite", "rare", "rareelite", "worldboss" }) do ranked[i] = AR.AbilSlots({ q = 1 }, { rank = r }) end; ranked = table.concat(ranked, ","); AR.ASLOT_TIER[5] = 4; capped = AR.AbilSlots({ q = 5 }, { rank = "rare" }); AR.ASLOT_TIER[5] = 3')
 check('25a ability slots are a count of their own, by tier, one more for a card of an elite, a rare or a world boss, never over four; the rule rows are as they were',
       ae('tiers') == '1,1,2,2,3' and ae('ranked') == '2,2,2,2' and ae('AR.AbilSlots({ q = 5 }, { rank = "rare" })') == 4 and ae('AR.ASLOTS') == 4 and ae('capped') == 4 and ae('AR.AbilSlots({ q = 3 }, { rank = "nothing" })') == 2
@@ -3183,10 +3185,10 @@ g2 = { u = 2, d = "mend", lv = 1, xp = 0 }; big = AR.AbilGain(g2, 40); g2lv, g2x
 g3 = { u = 3, d = "mend", lv = 4, xp = 29 }; AR.AbilGain(g3, 5); g3lv, g3xp = g3.lv, g3.xp
 u1a, u1b = AR.AbilUses({ u = 1, d = "mend", lv = 1, xp = 4 }); u2a, u2b = AR.AbilUses({ u = 1, d = "mend", lv = 3, xp = 99 }); u3 = AR.AbilUses({ u = 1, d = "mend", lv = 5, xp = 0 }); u4 = AR.AbilUses({ d = "mend" }); u5 = AR.AbilUses(nil); u6a, u6b = AR.AbilUses({ u = 1, d = "mend" })
 ''')
-check('25h an ability levels by itself, by every USE of it in a fight (0.1.1018; by fights won until then): six for the second level, then twelve, twenty and thirty, to the fifth and no further; a fight lost counts, and one its card left; not a fight it was not used in; what is over goes on to the next level; "Mend", then "Mend +1"',
+check('25h an ability levels by itself, by every USE of it in a fight (0.1.1018; by fights won until then): with six for the second level, then twelve, twenty and thirty (it takes five times that since 0.1.1031: 30, 60, 100, 150), to the fifth and no further; a fight lost counts, and one its card left; not a fight it was not used in; what is over goes on to the next level; "Mend", then "Mend +1"',
       ae('rises') == '6,18,38,68' and ae('g.lv') == 5 and ae('g.xp') == 0 and ae('words') == 'Mend|Mend +2|Bolt +4|' and ae('x1') == 1 and ae('x2') == 1 and ae('x3') == 3 and ae('x3b') == 4 and ae('#gr0') == 0 and ae('x3c') == 5 and ae('x4') == 3 and ae('l4') == 2
       and ae('#gr') == 1 and ae('gr[1].item == sm') and ae('gr[1].i') == 1 and ae('big') is True and ae('g2lv') == 4 and ae('g2xp') == 2 and ae('g3lv') == 5 and ae('g3xp') == 0
-      and ae('table.concat(AR.ABIL_NEED, ",")') == '6,12,20,30' and ae('u1a') == 4 and ae('u1b') == 6 and ae('u2a') == 20 and ae('u2b') == 20 and ae('u3') is None and ae('u4') is None and ae('u5') is None and ae('u6a') == 0 and ae('u6b') == 6,
+      and ae('NEED_SHIPPED') == '30,60,100,150' and ae('u1a') == 4 and ae('u1b') == 6 and ae('u2a') == 20 and ae('u2b') == 20 and ae('u3') is None and ae('u4') is None and ae('u5') is None and ae('u6a') == 0 and ae('u6b') == 6,
       (ae('rises'), ae('words'), ae('x1'), ae('x2'), ae('x3'), ae('x3b'), ae('x3c'), ae('x4'), ae('l4'), ae('g2lv'), ae('g2xp')))
 ax('PRINTS = {}; nA, nD, rl = #a.abils, #a.deck, a.rolls; kc, ki = AR.KillRoll(10, fixed(0.5, 1 / 30 - 0.001, 0.999)); told = PRINTS[#PRINTS]; kc2, ki2 = AR.KillRoll(10, fixed(0.5, 1 / 30)); kc3, ki3 = AR.KillRoll(10, fixed(0.5, 0, 0)); kc4, ki4 = AR.KillRoll(10, fixed(0.5, 0, 0.126)); pool10 = AR.AbilPool(AR.Fighter(10, 1))')
 check('25i a kill throws for an ability apart from its throw for a card (one in thirty; one in ten of an elite, one in three of a rare, one in two of a world boss): any of the hundred, whatever the creature (the throw after the chance says whether it is one of the schools the creature leans to: 26r); it is said in the chat, and no card comes with it',
@@ -3609,8 +3611,8 @@ _, hitL = fstep(C[6], { k = "hit", a = 1, t = NB, dmg = 12, hp = 50, d = "maul" 
 skF = fstep(C[2], { k = "hit", a = NB, t = 2, dmg = 0, hp = 20, soak = 9 }); skF2 = fstep(C[2], { k = "hit", a = NB, t = 2, dmg = 4, hp = 16, soak = 9 })
 n1, n2, nb = S.all[1].name, S.all[2].name, S.all[NB].name
 ''')
-check('26q on the table: an ability used is its name over the card and in the line; a status is its word over the one it lands on (an affliction with the curse\'s sound, a boon with the guard\'s); a healing by the turn, a cleansing and a price are shown; a blow says its ability; a blow a shield took whole reads "absorbed"',
-      te('useF') == 'Howl' and te('useL') == te('n1 .. ": Howl."') and te('useH') == '' and te('fxF') == 'Bleed' and te('fxL') == te('nb .. " is bleeding."') and te('fxH') == '846' and te('bnF') == 'Ward' and te('bnL') == te('n2 .. " is warded."') and te('bnH') == '7994'
+check('26q on the table: an ability used is its emblem and name over the card, and its name in the line; a status is its word over the one it lands on (an affliction with the curse\'s sound, a boon with the guard\'s); a healing by the turn, a cleansing and a price are shown; a blow says its ability; a blow a shield took whole reads "absorbed"',
+      te('useF').endswith('|t Howl') and te('AR.MARK.howl[1]') in te('useF') and te('useL') == te('n1 .. ": Howl."') and te('useH') == '' and te('fxF') == 'Bleed' and te('fxL') == te('nb .. " is bleeding."') and te('fxH') == '846' and te('bnF') == 'Ward' and te('bnL') == te('n2 .. " is warded."') and te('bnH') == '7994'
       and te('rgF') == '+7' and te('rgL') == te('n2 .. " recovers 7."') and te('rgH') == '23291' and te('clF') == 'Cleansed' and te('clL') == te('n2 .. " is cleansed."') and te('pyF') == '-9' and te('pyL') == te('n1 .. " pays 9 for Tithe."')
       and te('hitL') == te('"Maul: " .. n1 .. " hits " .. nb .. " for 12."') and te('skF') == 'absorbed' and te('skF2') == '-4', (te('useF'), te('useL'), te('fxL'), te('fxH'), te('bnH'), te('rgL'), te('clL'), te('pyL'), te('hitL'), te('skF'), te('skF2')))
 # what drops what
@@ -5050,6 +5052,7 @@ check('41p the guide says it: a tooltip\'s rows, and turning a card over',
 # 42. AN ABILITY LEVELS BY EVERY USE (0.1.1018). The player: "skyrim-style ability leveling - go for it".
 wu = fresh()
 ue_, ux_ = wu.eval, wu.execute
+ux_('AR.ABIL_NEED = { 6, 12, 20, 30 }')
 ux_(r"""
 MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TR = win.tray; TC = TR.cards
 function tipOf(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return table.concat(GameTooltip.lines or {}, " | ") end
@@ -6366,5 +6369,146 @@ GOT_Q = [re8('q[%d]' % i) for i in range(1, 16)]
 check('48q the strip\'s rows, event by event: the one acting, those done, those waiting; one that falls is struck out wherever it stood, but in its own turn; a boss\'s second turn is its second row; one the order did not name gets a row; a round nobody said the order of begins with the one acting; an older telling without turn numbers still goes by who acts; a card asked what it does is the acting row at once, and what it did is said there; never more rows than there is room for',
       GOT_Q == WANT_Q and re8('resN') == 2 and '-7' in re8('res0') and '-1' in re8('res1') and re8('hidAfter') is False and re8('qOld') == '3d 1d 3N'
       and re8('okAsk') is True and re8('ask1') == '1d 2N 3x 4w' and re8('askWhat') == '' and re8('ask2') == '1d 2N 3x 4w' and re8('okBad') is True and re8('ask4') == '2N 1w 4w' and 'Strike' in re8('askWhat2') and re8('askKind') == 'strike' and re8('ask3') == '2N 1w 4w' and re8('badAsk') is False and re8('okMost') is True and re8('mostRows') == re8('BT.most') and re8('hid') == 0 and re8('goneRows') is False, ([(i + 1, g, w) for i, (g, w) in enumerate(zip(GOT_Q, WANT_Q)) if g != w], re8('resN'), re8('res0'), re8('res1'), re8('hidAfter'), re8('qOld'), re8('ask1'), re8('askWhat'), re8('ask2'), re8('askWhat2'), re8('ask3'), re8('okMost'), re8('mostRows'), re8('goneRows')))
+
+# 49. WHAT A FIGHT SHOWS, AND WHY A RULE IS NOT USED (0.1.1031). The player, on 0.1.1030: "so the scrolling combat text and "miss" and etc is difficult to see. let's make that more obvious please"; "we need a current HP value somewhere. in the middle of the HP gauge is fine unless you have a better place in mind."; "we need to maybe make ability levelup xp costs about 5x what it is now. i don't want abilities leveling up after a single battle. 5x may not be enough either."; "hogger and emogg, in the front row, don't seem to use their abilities. they appeared to exclusively use Strike. [...] if the abilities have a row requirement, it should say so clearly on the card"
+wf = fresh()
+fe, fx_ = wf.eval, wf.execute
+fx_(r"""
+need = table.concat(AR.ABIL_NEED, ","); u1, u2 = AR.AbilUses({ u = 1, d = "mend", lv = 1, xp = 4 }); u3, u4 = AR.AbilUses({ u = 1, d = "mend", lv = 4, xp = 400 })
+g = { u = 2, d = "mend", lv = 1, xp = 0 }; rises = {}; for n = 1, 400 do if AR.AbilGain(g) then rises[#rises + 1] = n end end; rises = table.concat(rises, ",")
+-- A RULE NOTHING GETS PAST
+function B_(w, d) return AR.RuleBlocks(w, d) and "y" or "n" end
+blocks = B_("always", "strike") .. B_("foeweak", "strike") .. B_("foestrong", "strike") .. B_("foehard", "strike") .. B_("always", "withdraw") .. " "
+  .. B_("boss50", "strike") .. B_("bosshigh", "strike") .. B_("foeclean", "strike") .. B_("foeback", "strike") .. B_("me50", "strike") .. B_("me25", "withdraw") .. B_("ally25", "strike") .. B_("any50", "strike") .. " "
+  .. B_("always", "bolt") .. B_("foeweak", "stun") .. B_("always", "none") .. B_(nil, "strike") .. B_("always", nil)
+sure = {}; for w in pairs(AR.WHEN_SURE) do sure[#sure + 1] = w end; table.sort(sure); sure = table.concat(sure, ","); whens = 0; for _ in pairs(AR.WHEN) do whens = whens + 1 end
+stop = { AR.RulesStop({ { w = "foeweak", d = "strike" }, { w = "always", d = "stun" } }), AR.RulesStop({ { w = "always", d = "stun" }, { w = "boss50", d = "strike" }, { w = "always", d = "strike" }, { w = "always", d = "withdraw" } }) }
+stopNone = { AR.RulesStop({ { w = "always", d = "stun" }, { w = "foeback", d = "strike" } }), AR.RulesStop({}), AR.RulesStop(nil), AR.RulesStop({ "x", { w = "always" } }) }
+-- the fight agrees: such a card only ever strikes, and with the Strike last it uses what it has
+function uses(rules) local n, s = 0, 0; for seed = 1, 12 do local r = AR.Battle({ mk("H", 400, 30, { stun = true, plague = true }, rules) }, mk("Boss", 4000, 30), AR.Rng(seed), true)
+  for _, e in ipairs(r.events) do if e.a == 1 and (e.k == "stun" or e.k == "plague") then n = n + 1 end; if e.a == 1 and (e.k == "hit" or e.k == "miss") then s = s + 1 end end end return n, s end
+deadN, deadS = uses({ { w = "foeweak", d = "strike" }, { w = "foestrong", d = "stun" }, { w = "foehard", d = "plague" } })
+liveN, liveS = uses({ { w = "foestrong", d = "stun" }, { w = "foehard", d = "plague" }, { w = "foeweak", d = "strike" } })
+-- a card's slots: the ones never reached, and by which
+a = AR.Bank(); hc = AR.Add(a, { id = 13 }, true); hc.q = 5; hc.ab = { { u = 91, d = "plague", lv = 1, xp = 0 }, { u = 92, d = "twinfang", lv = 1, xp = 0 }, { u = 93, d = "guard", lv = 1, xp = 0 } }
+hf = AR.OfCard(hc); slots = AR.SlotsOf(hc); can = table.concat(AR.Abilities(hf), ",")
+function S_(card, f) local t, o = AR.RuleStops(card, f), {}; for i = 1, 4 do o[i] = tostring(t[i] or "-") end return table.concat(o, "") end
+hc.r = { { w = "foeweak", d = "strike" }, { w = "foestrong", d = "plague" }, { w = "foehard", d = "twinfang" }, { w = "always", d = "guard" } }; st1 = S_(hc, hf)
+hc.r = { { w = "foestrong", d = "plague" }, { w = "always", d = "none" }, { w = "always", d = "strike" }, { w = "always", d = "guard" } }; st2 = S_(hc, hf)
+hc.r = { { w = "foestrong", d = "plague" }, { w = "foehard", d = "twinfang" }, { w = "always", d = "guard" }, { w = "foeweak", d = "strike" } }; st3 = S_(hc, hf)
+hc.r = { { w = "boss50", d = "strike" }, { w = "always", d = "withdraw" }, { w = "always", d = "none" }, { w = "always", d = "guard" } }; st4 = S_(hc, hf)
+-- (a rule of something the card cannot do is nothing: it stops no one and is not marked)
+hc.r = { { w = "always", d = "bolt" }, { w = "foeweak", d = "strike" }, { w = "always", d = "bolt" }, { w = "always", d = "guard" } }; st5 = S_(hc, hf)
+hc.q = 1; hc.r = { { w = "foeweak", d = "strike" }, { w = "foestrong", d = "plague" }, { w = "foehard", d = "twinfang" }, { w = "always", d = "guard" } }; st6 = S_(hc, hf); slots1 = AR.SlotsOf(hc); hc.q = 5
+-- the row an ability needs
+rows = tostring(AR.RowNeed("guard")) .. "," .. tostring(AR.RowNeed("bulwark")) .. "," .. tostring(AR.RowNeed("oath")) .. "," .. tostring(AR.RowNeed("bolt")) .. "," .. tostring(AR.RowNeed("strike")) .. "," .. tostring(AR.RowNeed("nosuch")) .. "," .. tostring(AR.RowNeed(nil))
+fronts = {}; for _, d in ipairs(AR.ABILS) do if AR.RowNeed(d) then fronts[#fronts + 1] = d end end; guards = {}; for _, d in ipairs(AR.ABILS) do if d == "guard" or AR.ABIL[d].guard then guards[#guards + 1] = d end end
+fronts, guards = table.concat(fronts, ","), table.concat(guards, ",")
+-- the discs on a card: what stands under such a rule is faint, as what is in no rule
+function I_(f) local keys, idle = AR.Marks(f); local o = {}; for i, d in ipairs(keys) do o[i] = d .. (idle[d] and "-" or "+") end return table.concat(o, " ") end
+mk1 = I_({ keys = { stun = true, plague = true, guard = true }, rules = { { w = "foeweak", d = "strike" }, { w = "always", d = "stun" }, { w = "always", d = "plague" } } })
+mk2 = I_({ keys = { stun = true, plague = true, guard = true }, rules = { { w = "always", d = "stun" }, { w = "always", d = "strike" }, { w = "always", d = "plague" } } })
+mk3 = I_({ keys = { stun = true, plague = true, guard = true }, rules = { { w = "always", d = "stun" }, { w = "always", d = "plague" }, { w = "boss50", d = "strike" } } })
+-- the rules on a card's face: such a line is dull, whole
+function L_(rules) local t = AR.RuleLines({ rules = rules }); return table.concat(t, " / ") end
+ln1 = L_({ { w = "foeweak", d = "strike" }, { w = "always", d = "stun" } }); ln2 = L_({ { w = "always", d = "stun" }, { w = "foeweak", d = "strike" } }); dead = string.format("|cff%02x%02x%02x", AR.RULE_DEAD[1] * 255, AR.RULE_DEAD[2] * 255, AR.RULE_DEAD[3] * 255)
+""")
+check('49a an ability takes five times the uses it took to rise: 30, 60, 100 and 150 ("i don\'t want abilities leveling up after a single battle"); what one has counted is counted',
+      fe('need') == '30,60,100,150' and fe('u1') == 4 and fe('u2') == 30 and fe('u3') == 150 and fe('u4') == 150 and fe('rises') == '30,90,190,340', (fe('need'), fe('u1'), fe('u2'), fe('u3'), fe('rises')))
+check('49b a rule nothing gets past: a Strike or a Withdraw, which are never on a timer, under a condition that always finds someone (always, the weakest, the healthiest, the hardest hitter); no other is one, and no ability; of a list, the first such',
+      fe('blocks') == 'yyyyy nnnnnnnn nnnnn' and fe('sure') == 'always,foehard,foestrong,foeweak' and fe('whens') == 14 and fe('stop[1]') == 1 and fe('stop[2]') == 3 and fe('#stopNone') == 0, (fe('blocks'), fe('sure'), fe('whens'), fe('stop[1]'), fe('stop[2]')))
+check('49c the fight agrees (the player\'s own deck, read back: "Strike" at "Enemy: least health" first, three abilities under it): such a card only ever strikes; with the Strike last it uses what it has',
+      fe('deadN') == 0 and fe('deadS') > 5 and fe('liveN') > 10, (fe('deadN'), fe('deadS'), fe('liveN'), fe('liveS')))
+check('49d a card\'s slots never reached, and the slot that stops each: those under the first such rule; none where the Strike is last or under a condition; an empty slot and a rule of what the card cannot do are nothing; a slot its tier has not is not looked at',
+      fe('slots') == 4 and fe('can') == 'guard,stun,plague,twinfang' and fe('st1') == '-111' and fe('st2') == '---3' and fe('st3') == '----' and fe('st4') == '---2' and fe('st5') == '---2' and fe('slots1') < 4 and fe('st6') == '-1--'[:fe('slots1')].ljust(4, '-'),
+      (fe('slots'), fe('can'), fe('st1'), fe('st2'), fe('st3'), fe('st4'), fe('st5'), fe('slots1'), fe('st6')))
+check('49e the row an ability needs: the front for what takes the enemy\'s attacks (Guard, Bulwark, Oath), none for any other; every ability that guards is one of them',
+      fe('rows') == 'front,front,front,nil,nil,nil,nil' and fe('fronts') == fe('guards') and 'bulwark' in fe('fronts') and 'oath' in fe('fronts'), (fe('rows'), fe('fronts'), fe('guards')))
+check('49f on the card: the disc of what stands under such a rule is faint, as that of what is in no rule; and its line among the rules on the card\'s face is dull, the whole of it',
+      fe('mk1') == 'stun- plague- guard-' and fe('mk2') == 'stun+ plague- guard-' and fe('mk3') == 'stun+ plague+ guard-' and fe('ln1').count('|cff') == 2 and fe('ln1').endswith(fe('dead') + 'Stun  stuns|r') and not fe('ln1').startswith(fe('dead')) and 'Strike|r  weakest enemy' in fe('ln1') and fe('dead') not in fe('ln2') and fe('ln2').count('|cff') == 2,
+      (fe('mk1'), fe('mk2'), fe('mk3'), fe('ln1'), fe('ln2')))
+
+fx_(r"""
+-- ON THE PAGE: the rows of the rules
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; RW = AR.Rows; a = AR.Bank()
+pc = S.cards[1]; pc.q = 5; pc.ab = { { u = 91, d = "plague", lv = 1, xp = 0 }, { u = 92, d = "guard", lv = 1, xp = 0 } }
+pc.r = { { w = "foeweak", d = "strike" }, { w = "foestrong", d = "plague" }, { w = "always", d = "guard" }, { w = "always", d = "none" } }
+AR:Refresh(); C[1].scripts.OnClick(C[1]); pageUp = win.page.shown
+function W_(i) local r = RW[i]; return tostring(r.warnWhy) .. ":" .. tostring(r.warnBy) .. ":" .. tostring(r.when.alpha) .. ":" .. tostring(r.act.alpha) .. ":" .. tostring(r.warn ~= nil and r.warn.shown) .. ":" .. string.format("%.2f", r.num.color[1]) end
+function tipW(i) GameTooltip.lines = nil; GameTooltip.text = nil; local w = RW[i].warn; w.scripts.OnEnter(w); return (GameTooltip.text or "") .. "|" .. table.concat(GameTooltip.lines or {}, "|") end
+w1 = { W_(1), W_(2), W_(3), W_(4) }; tip2 = tipW(2); tip3 = tipW(3); warn2 = RW[2].warn; warnAt = warn2.point[2] == RW[2].num; warnMouse = warn2.scripts.OnLeave ~= nil; face = C[1].rules.text
+-- a row its tier has not shows no mark
+pc.q = 1; AR:Refresh(); fewer = { slots = AR.SlotsOf(pc), row3 = RW[3].when.shown, warn3 = RW[3].warn.shown, warn2 = RW[2].warn.shown }; pc.q = 5; AR:Refresh()
+-- set right: the Strike moved to the last row
+RW[1].act.opts.set("plague"); RW[1].when.opts.set("foestrong"); RW[2].act.opts.set("guard"); RW[2].when.opts.set("always"); RW[3].act.opts.set("strike"); RW[3].when.opts.set("foeweak")
+w2 = { W_(1), W_(2), W_(3), W_(4) }; face2 = C[1].rules.text
+-- what needs the front row, on a card standing in the back: its number gold, and it says so; not dim, for it is used once the front has fallen
+a.back[pc.u] = true; AR:Refresh(); w3 = { W_(1), W_(2), W_(3) }; tipRow = tipW(2); a.back[pc.u] = nil; AR:Refresh(); w4 = W_(2)
+-- a fault in it is written down and the page is drawn
+realWarn = AR.RuleRowWarn; AR.RuleRowWarn = function() error("warn broke") end; MinimalUIDB.arenarulefail = nil; okRef = pcall(function() AR:Refresh() end); AR.RuleRowWarn = realWarn; failNote = MinimalUIDB.arenarulefail; AR:Refresh()
+-- THE SMALL CARD of an ability that needs the front row says so
+a.abils = { { u = 95, d = "bulwark", lv = 1, xp = 0 }, { u = 96, d = "freeze", lv = 1, xp = 0 } }; AR:Refresh(); TC = win.tray.cards
+tags = {}; for _, b in ipairs(TC) do if b.item then tags[#tags + 1] = b.item.d .. "=" .. tostring(b.rowTag ~= nil and b.rowTag.shown and b.rowTag.text) end end; table.sort(tags); tags = table.concat(tags, " ")
+tagB = nil; for _, b in ipairs(TC) do if b.item and b.item.d == "bulwark" then tagB = b end end
+tag = tagB and { pt = tagB.rowTag.point[1], y = tagB.rowTag.point[5], size = tagB.rowTag.fsize, parent = tagB.rowTag.parent == tagB }
+-- the same card drawn again for another ability loses it
+a.abils = { { u = 96, d = "freeze", lv = 1, xp = 0 } }; AR:Refresh(); lost = true; for _, b in ipairs(TC) do if b.rowTag and b.rowTag.shown then lost = false end end
+""")
+RED_R, GOLD_R, DIM_R = '0.92', '0.95', '0.60'
+check('49g on the page, the rules of the player\'s own Hogger: the first row as it was; each row under it has its number in red, its two menus dim, and says "Never used", "Rule 1 always fits" when pointed at; the lines on the card\'s face are dull too',
+      fe('pageUp') is True and fe('w1[1]') == 'nil:nil:1:1:false:' + DIM_R and fe('w1[2]') == 'dead:1:0.4:0.4:true:' + RED_R and fe('w1[3]') == 'dead:1:0.4:0.4:true:' + RED_R and fe('w1[4]').startswith('nil:nil:1:1:') and fe('tip2') == 'Never used|Rule 1 always fits' and fe('tip3') == 'Never used|Rule 1 always fits'
+      and fe('warnAt') is True and fe('warnMouse') is True and fe('fewer.slots') == 2 and fe('fewer.row3') is False and fe('fewer.warn3') is False and fe('fewer.warn2') is True and fe('dead') + 'Plague' in fe('face') and fe('dead') + 'Guard' in fe('face'),
+      ([fe('w1[%d]' % i) for i in (1, 2, 3, 4)], fe('tip2'), fe('warnAt'), fe('face')))
+check('49h set right (the Strike last), nothing is marked and nothing dull; a rule of what needs the front row on a card standing in the back has its number gold and says "Front row only", and is not dim; a fault in the marking is written down and the page drawn',
+      fe('w2[1]') == 'nil:nil:1:1:false:' + DIM_R and fe('w2[2]') == 'nil:nil:1:1:false:' + DIM_R and fe('w2[3]') == 'nil:nil:1:1:false:' + DIM_R and fe('dead') not in fe('face2')
+      and fe('w3[2]') == 'row:nil:1:1:true:' + GOLD_R and fe('w3[1]').startswith('nil') and fe('w3[3]').startswith('nil') and fe('tipRow') == 'Front row only|' and fe('w4') == 'nil:nil:1:1:false:' + DIM_R and fe('okRef') is True and 'warn broke' in str(fe('failNote')),
+      ([fe('w2[%d]' % i) for i in (1, 2, 3)], [fe('w3[%d]' % i) for i in (1, 2, 3)], fe('tipRow'), fe('w4'), fe('okRef'), fe('failNote')))
+check('49i the small card of an ability that needs the front row says "FRONT ROW" between its emblem and its foot; one that does not has no such words, and a card drawn again for another ability loses them',
+      fe('tags') == 'bulwark=FRONT ROW freeze=false' and fe('tag.pt') == 'TOP' and fe('tag.y') == -(16 + 29) and fe('tag.size') == 7 and fe('tag.parent') is True and fe('lost') is True, (fe('tags'), fe('tag.pt'), fe('tag.y'), fe('tag.size'), fe('lost')))
+
+fx_(r"""
+-- THE HEALTH LEFT, as a number on the gauge
+MinimalUIDB.arena = nil; ns.commands.arena(); a = AR.Bank(); MEET_IDS = { 10, 12, 13 }; AR:Refresh()
+hpK = { C[1].k, C[AR.PARTY + 1].k, C[AR.PARTY + 2].k }
+hp0 = { text = C[1].hpNum.text, want = tostring(S.party[1].hp), size = C[1].hpNum.fsize, sizeBoss = C[AR.PARTY + 1].hpNum.fsize, sizePack = C[AR.PARTY + 2].hpNum.fsize, flags = C[1].hpNum.fflags, pt = C[1].hpNum.point[1], kind = C[1].hpNum.point[2].kind, lvl = C[1].hpNum.parent.flevel > C[1].flevel }
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; AR.Pause(true); foe = #S.party + 1
+function cardFor(i) local j = i - #S.party; if j >= 1 then return C[AR.PARTY + 1 + ((S.boss and S.boss.list) and j or 0)] end return C[i] end
+D = cardFor(foe); foeFull = D.hpNum.text; foeWant = tostring(S.all[foe].hp)
+function hide(c) for _, f in ipairs(c.floats) do f:Hide() end; c.floatSide = nil end
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 1, dmg = 12, hp = 41 }); hp1 = D.hpNum.text
+hide(C[1]); AR.Step({ k = "mend", a = 1, t = 1, by = 1, r = 1, tn = 1, heal = 3, hp = 7.6 }); hp2 = C[1].hpNum.text; mendF = C[1].floats[1].text .. ":" .. C[1].floats[1].fsize
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 1, dmg = 50, hp = 0 }); hp3 = D.hpNum.text; AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 1, dmg = 50, hp = -4 }); hp4 = D.hpNum.text
+-- WHAT FLOATS OFF A CARD
+FL = AR.FLOAT; hide(D); hide(C[1])
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 2, dmg = 12, hp = 41 }); f1 = D.floats[1]
+n1 = { text = f1.text, size = f1.fsize, flags = f1.fflags, parent = f1.parent == D.floatBox, box = D.floatBox.scale, x = f1.x, shown = f1.shown, nf = #D.floats, boxOn = D.floatBox.parent == D.over, boxLvl = D.floatBox.flevel > D.flevel }
+AR.Step({ k = "miss", a = 1, t = foe, by = 1, r = 1, tn = 2 }); f2 = D.floats[2]; n2 = { text = f2.text, size = f2.fsize, col = f2.color[1] .. "," .. f2.color[2] .. "," .. f2.color[3], x = f2.x }
+AR.Step({ k = "fx", a = 1, t = foe, fx = "bleed", by = 1, r = 1, tn = 2 }); n3 = { text = D.floats[3].text, size = D.floats[3].fsize }
+AR.Step({ k = "use", a = 1, d = "howl", by = 1, r = 1, tn = 3 }); u = C[1].floats[1]; n4 = { text = u.text, size = u.fsize, box = C[1].floatBox.scale }
+AR.Step({ k = "tick", t = 1, by = 1, r = 1, tn = 3, dmg = 4, hp = 3 }); AR.Step({ k = "regen", t = 1, by = 1, r = 1, tn = 3, heal = 2, hp = 5 }); AR.Step({ k = "pay", a = 1, d = "howl", by = 1, r = 1, tn = 3, dmg = 1, hp = 4 })
+n5 = { C[1].floats[2].text .. ":" .. C[1].floats[2].fsize, C[1].floats[3].text .. ":" .. C[1].floats[3].fsize, C[1].floats[4].text .. ":" .. C[1].floats[4].fsize }
+-- it is there 1.6 s (the fight held all the while), whole until the last 0.4, rising, on its own frame
+function at(dt) AR.Tick(nil, dt); return f1.shown, f1.alpha, f1.point[2] == D.floatBox, f1.point[5] end
+hide(D); AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 4, dmg = 5, hp = 30 }); atEv = S.at
+t1 = { at(0.5) }; t2 = { at(0.6) }; t3 = { at(0.3) }; t4 = { at(0.3) }; heldAt = S.at == atEv
+-- a card of the party and a boss's have each their own scale undone
+kParty = C[1].floatBox.scale
+AR:Go(); win.go.onClick()
+""")
+GUIDE49 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('49m the guide says it: a rule under a Strike or a Withdraw that always fits is never used and how that shows; the number on the gauge; FRONT ROW on an ability\'s card',
+      "A Strike or a Withdraw that always finds someone (always, or the weakest, the healthiest or the hardest-hitting enemy) fits every turn, so a rule under it is never used: its number is red on the page, its line dull on the card and its disc faint. Keep such a rule last." in GUIDE49
+      and "The number on a card's gauge is the health it has left." in GUIDE49 and "An ability that needs its card in the front row says FRONT ROW." in GUIDE49)
+check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
+      fe('hp0.text') == fe('hp0.want') and fe('AR.FLOAT.hp') == 12 and fe('hpK[1]') == 0.7 and fe('hp0.size') == 17 and fe('hpK[2]') > 1 and fe('hp0.sizeBoss') == 12 and fe('hpK[3]') < 0.7 and fe('hp0.sizePack') == round(12 / fe('hpK[3]')) and fe('hp0.flags') == 'OUTLINE' and fe('hp0.pt') == 'CENTER' and fe('hp0.lvl') is True and fe('foeFull') == fe('foeWant') and fe('hp1') == '41' and fe('hp2') == '8' and fe('hp3') == '0' and fe('hp4') == '0',
+      (fe('hp0.text'), fe('hp0.want'), fe('hp0.size'), fe('hp0.sizeBoss'), fe('hp0.sizePack'), [fe('hpK[%d]' % i) for i in (1, 2, 3)], fe('hp0.flags'), fe('hp0.pt'), fe('foeFull'), fe('hp1'), fe('hp2'), fe('hp3'), fe('hp4')))
+check('49k what floats off a card is outlined, on a frame that undoes the card\'s scale so that it is one size on every card: a number 26, a word 20; a miss is "MISS" in white, a status its word, an ability its emblem and name; five can float at once, to the left and the right in turn',
+      fe('n1.text') == '-12' and fe('n1.size') == 26 and fe('n1.flags') == 'OUTLINE' and fe('n1.parent') is True and fe('n1.boxOn') is True and fe('n1.boxLvl') is True and fe('n1.nf') == 5 and fe('n1.shown') is True and fe('FL.num') == 26 and fe('FL.word') == 20
+      and fe('n2.text') == 'MISS' and fe('n2.size') == 20 and fe('n2.col') == '0.95,0.95,1' and fe('n1.x') == -fe('n2.x') and abs(fe('n1.x')) == fe('FL.side') and fe('n3.text') == 'Bleed' and fe('n3.size') == 20 and fe('n4.text').endswith('|t Howl') and fe('n4.size') == 20
+      and fe('mendF') == '+3:26' and fe('n5[1]') == '-4:26' and fe('n5[2]') == '+2:26' and fe('n5[3]') == '-1:26' and abs(fe('n1.box') * fe('D.k') - 1) < 1e-9 and abs(fe('kParty') * fe('C[1].k') - 1) < 1e-9 and fe('D.k') != fe('C[1].k'),
+      (fe('n1.text'), fe('n1.size'), fe('n1.flags'), fe('n1.parent'), fe('n1.nf'), fe('n2.text'), fe('n2.size'), fe('n2.col'), fe('n1.x'), fe('n2.x'), fe('n3.text'), fe('n4.text'), [fe('n5[%d]' % i) for i in (1, 2, 3)], fe('n1.box'), fe('D.k'), fe('kParty'), fe('C[1].k')))
+check('49l it is there 1.6 s (it was 0.8), whole until the last 0.4, rising all the while on its own frame; then gone',
+      fe('FL.dur') == 1.6 and fe('FL.fade') == 0.4 and fe('t1[1]') is True and fe('t1[2]') == 1 and fe('t1[3]') is True and abs(fe('t1[4]') - (6 + 0.5 * fe('FL.rise'))) < 1e-9 and fe('t2[1]') is True and fe('t2[2]') == 1 and abs(fe('t2[4]') - (6 + 1.1 * fe('FL.rise'))) < 1e-9
+      and fe('t3[1]') is True and abs(fe('t3[2]') - 0.5) < 1e-9 and fe('t4[1]') is False and fe('heldAt') is True, ([fe('t%d[%d]' % (i, j)) for i in (1, 2, 3, 4) for j in (1, 2, 4)], fe('heldAt')))
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

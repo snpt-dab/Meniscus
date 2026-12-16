@@ -104,6 +104,26 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- WHAT A FIGHT SHOWS, AND WHY A RULE IS NOT USED (0.1.1031; see the section of that
+  name; tag `stage/before-fight-readout`). The player on 0.1.1030, four things: "so the
+  scrolling combat text and "miss" and etc is difficult to see. let's make that more
+  obvious please"; "we need a current HP value somewhere. in the middle of the HP gauge
+  is fine unless you have a better place in mind."; "we need to maybe make ability
+  levelup xp costs about 5x what it is now. i don't want abilities leveling up after a
+  single battle. 5x may not be enough either."; "hogger and emogg, in the front row,
+  don't seem to use their abilities. they appeared to exclusively use Strike. i don't
+  think i saw catherine ever use Tangle. if the abilities have a row requirement, it
+  should say so clearly on the card". READ FROM THE SAVED DECK AND REPLAYED (30 fights
+  through the real code): it is no row requirement. Both cards' first rule was "Strike"
+  at "Enemy: least health", which fits every turn, so the rules under it never ran
+  (Hogger 243 strikes and nothing else, Emogg 213). The third card DID use Tangle, 85
+  times in the 30 fights: the display hid it. Built: floating text larger and longer,
+  an ability's name with its emblem, "MISS" in white; the health left as a number on
+  the gauge; an ability takes 30, 60, 100, 150 uses to rise (five times); a rule that
+  can never be reached has a red number and dim menus on the page, a dull line on the
+  card and a faint disc; an ability that needs the front row says FRONT ROW on its
+  small card. NOTHING OF IT SEEN IN GAME. PROPOSED TO THE PLAYER, not built: that a
+  Strike rule should never stop the rules under it.
 - THE WEAPON CARDS 0.1.1027 HANDED OUT ARE TAKEN BACK (0.1.1030). Asked on 0.1.1029
   whether to keep them, the player: "Take them back". Once for a deck (`a.armBack = 1`,
   in `AR.Bank`) every weapon card there is goes, the free and those in a card's slot,
@@ -280,6 +300,63 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## What a fight shows, and why a rule is not used (0.1.1031; tag `stage/before-fight-readout`)
+
+The player's four points on 0.1.1030 are quoted under "Where it stands".
+
+**Why two cards only struck (measured, not guessed).** The saved deck was loaded into
+the test's stand-in and thirty fights were fought through `AR.Battle`. The two front-row
+cards had "Strike" at "Enemy: least health" as rule 1 and their abilities under it. A
+rule is tried in order and the first that fits is used; a Strike has no timer and that
+condition always finds an enemy; so rules 2 to 4 were never looked at. The only row
+requirement in the game is for what takes the enemy's attacks (Guard, and every ability
+with a `guard` effect: `usable` wants the card in front). A third card's Tangle was
+used about three times a fight; the player had not seen it.
+
+**A rule nothing gets past.**
+- `AR.WHEN_SURE` = always, foeweak, foestrong, foehard: the conditions that always find
+  someone. `AR.RuleBlocks(w, d)`: a Strike or a Withdraw under one of them.
+  `AR.RulesStop(rules)`: the first such rule's place. `AR.RuleStops(card, f)`: for a
+  card's slots, each one never reached and the slot that stops it (an empty slot and a
+  rule of something the card cannot do are nothing).
+- Shown in three places: on the page the row's number is red, its two menus at 0.4, and
+  a small frame over the number has the tooltip "Never used" / "Rule N always fits"
+  (`AR.RuleRowWarn`, called in a pcall; a fault goes to `MinimalUIDB.arenarulefail`); on
+  the card's face the line is dull red whole (`AR.RULE_DEAD`, in `AR.RuleLines`); and the
+  ability's disc is faint (`AR.Marks`), as for one in no rule.
+- NOT changed: how rules are read. PROPOSED to the player instead of built, their call:
+  a Strike rule never stops the rules under it (abilities are tried first, a Strike
+  rule only says whom a plain Strike hits). That would remove the trap; it also changes
+  what every existing rule list means.
+
+**The front row.** `AR.RowNeed(d)` is "front" for Guard and every guarding ability. Its
+small card says FRONT ROW (7 pt gold, between the emblem and the foot, `b.rowTag`). A
+rule of one on a card standing in the back row has a gold number and the tooltip "Front
+row only"; it is not dimmed, for it is used once the front has fallen.
+
+**The health left.** `c.hpNum`: outlined, white, centred on the gauge on a frame over
+it; set by `setHealth` (rounded, never under 0). The gauge is 5 high, so the number
+stands over it and a little past it above and below (a taller gauge would take the
+room from the rules box). `AR.FLOAT.hp` = 12 points ON THE SCREEN: the font is 12
+divided by the card's scale where that is under 1 (17 on a party's card at 0.7), and
+12 on a boss's larger card. Size and place are Claude's picks.
+
+**Floating text.** `AR.FLOAT = { num = 26, word = 20, dur = 1.6, fade = 0.4, rise = 34,
+side = 30, miss = white }`. Until now 15 pt on the card's own scaled frame for 0.8 s: on
+a party card (scale 0.7) that was about 10 pt. Now on `c.floatBox`, a frame that undoes
+the card's scale, so one size everywhere; numbers 26, words 20, outlined; a miss is
+"MISS" in white (was "miss" in grey); an ability's name carries its emblem; five can
+float at once (three). All sizes and times are Claude's picks.
+
+**Levelling.** `AR.ABIL_NEED = { 30, 60, 100, 150 }` (was 6, 12, 20, 30), the player's
+"about 5x". The replay measured 2 to 3.5 uses of an ability a fight, so roughly 10, 20,
+33 and 50 fights a level. What an ability had counted stays; one already risen keeps its
+level. The player: "5x may not be enough either": ask after some fights.
+
+Checks 49a to 49m; 25h, 25k, 26q, 42a, 42b brought in line. 67 bugs planted, 67 caught. NOTHING SEEN IN GAME: the
+sizes on a real screen, whether the number reads on a short gauge, whether five floats
+on one card crowd it.
 
 ## The fight in rounds (0.1.1029; tag `stage/before-rounds`)
 
