@@ -24,9 +24,9 @@ local T = ns.Theme
 --   Mend     someone you talk to; a healing class
 --   Guard    an elite or a boss; a class that carries a shield
 --   Withdraw every card: leave alive, earn nothing
--- A RULE is "when <this holds>, do <that>"; a card has as many as its tier
--- gives (AR.SLOTS at most) and uses the first that fits each turn, else it
--- strikes.
+-- A RULE is "when <this holds>, do <that>"; a card has a list of them, as
+-- long as you make it (see THE RULES ARE A LIST), and uses the first that
+-- fits each turn, else it strikes.
 --
 -- THE REWORK (0.1.929; the player, 2026-12-12 and 13; tag
 -- `stage/before-arena-rework`). Three things changed, each in the player's
@@ -94,7 +94,8 @@ local PLAIN_RANK = { hp = 1, atk = 1 }
 -- party of three and one blow a round; measured anew, see dist/ARENA.md.)
 AR.BOSS = { hp = 6.0, atk = 0.7 }
 AR.BLOWS, AR.FAR, AR.FALL = 2, 0.7, 2
--- (AR.SLOTS is the most rules any card has: a card's tier says how many)
+-- (AR.SLOTS: the most rules a card had until 0.1.1032, by its tier; of use
+-- now only to read a deck of before, see `a.rulesOpen` in AR.Bank)
 AR.PARTY, AR.ROW, AR.SLOTS, AR.STARTER = 5, 3, 4, 5
 -- PACKS (0.1.972). The player: "let's make room for non-boss battles that
 -- include more than 1 enemy. roving packs of wolves, cultists, bandits,
@@ -330,6 +331,7 @@ function AR.TierOf(card)
     return q, AR.TIERS[q]
 end
 function AR.CapOf(card) return (select(2, AR.TierOf(card))).cap end
+-- (how many rules a card's tier let it have until 0.1.1032)
 function AR.SlotsOf(card) return min(AR.SLOTS, (select(2, AR.TierOf(card))).slots) end
 -- The tier of a find: `roll` (0 to 1) laid along the shares, lowest tier
 -- first, and never under `least`.
@@ -1465,23 +1467,65 @@ AR.RULE_DEAD = { 0.6, 0.34, 0.34 }
 function AR.RuleBlocks(w, d)
     return (d == "strike" or d == "withdraw") and AR.WHEN_SURE[w or ""] == true
 end
--- Of a list of rules ({ w, d }): the number of the first nothing gets past.
-function AR.RulesStop(rules)
-    for i, r in ipairs(type(rules) == "table" and rules or {}) do
-        if type(r) == "table" and AR.RuleBlocks(r.w, r.d) then return i end
+-- THE RULES ARE A LIST, AND ABILITIES COME BEFORE STRIKES (0.1.1032). The
+-- player, told why two cards only struck and asked whether a Strike rule
+-- should stop blocking what stands under it: "change it. we really need to
+-- overhaul rules a bit anyway. i don't want to have rule limits; it needs to
+-- be an add/remove situation, and reorderable. agreed that Strike should be
+-- fallback if no other abilities are available, but maybe a toggle for that
+-- override would make more sense. (Prioritize ability casts over Strikes or
+-- similar)".
+--   A card's rules are a list of any length (`card.r`; nothing kept: one for
+--   each thing it can do, AR.DefaultRules). A rule is added, taken out and
+--   moved (AR.RuleAdd, AR.RuleDrop, AR.RuleMove); the tier has no say.
+--   THE ORDER THEY ARE TRIED IN (AR.RuleOrder): abilities first: every rule
+--   that is no Strike, as listed, then the Strike rules, as listed (a Strike
+--   rule then only says WHOM a plain attack goes for); or, for a card set so
+--   (`card.ro` = 1, the fighter's `asIs`), as listed, which is what it was
+--   until now. With no rule that fits a card strikes, as ever.
+--   A rule of something the card cannot do just now (its ability taken out)
+--   stays in `card.r`, is not shown and not used, and is back with the
+--   ability. An ability put on a card that has rules of its own gets a rule
+--   (AR.AbilGive).
+-- All names, the default (abilities first) and the rule an ability gets are
+-- Claude's.
+AR.RULE_MOST = 24 -- (a list that could not be scrolled through helps nobody)
+AR.RULE_WAYS = { { key = "first", label = "Abilities first" }, { key = "listed", label = "As listed" } }
+-- The places of a list of rules in the order they are tried.
+function AR.RuleOrder(rules, asIs)
+    local out = {}
+    rules = type(rules) == "table" and rules or {}
+    if asIs then
+        for i = 1, #rules do out[i] = i end
+        return out
     end
-    return nil
+    for i, r in ipairs(rules) do
+        if type(r) ~= "table" or r.d ~= "strike" then out[#out + 1] = i end
+    end
+    for i, r in ipairs(rules) do
+        if type(r) == "table" and r.d == "strike" then out[#out + 1] = i end
+    end
+    return out
 end
--- Of a card's slots: { [slot never reached] = the slot that stops it }.
-function AR.RuleStops(card, f)
+-- Of a list of rules ({ w, d }): { [a rule never reached] = the rule that
+-- stops it }, tried in their order.
+function AR.RulesDead(rules, asIs)
     local out, stop = {}, nil
-    for i = 1, AR.SlotsOf(card) do
-        local w, d = AR.Slot(card, f, i)
-        if d ~= "none" then
-            if stop then out[i] = stop elseif AR.RuleBlocks(w, d) then stop = i end
+    rules = type(rules) == "table" and rules or {}
+    for _, i in ipairs(AR.RuleOrder(rules, asIs)) do
+        local r = rules[i]
+        if type(r) == "table" then
+            if stop then out[i] = stop elseif AR.RuleBlocks(r.w, r.d) then stop = i end
         end
     end
     return out
+end
+-- The same of a card's rules as its page lists them.
+function AR.RuleStops(card, f)
+    return AR.RulesDead(AR.RuleList(card, f), AR.RuleAsIs(card))
+end
+function AR.RuleAsIs(card)
+    return type(card) == "table" and card.ro == 1 or false
 end
 -- The row an ability needs its card to stand in: "front" for what takes the
 -- enemy's attacks (AR.Battle's `usable`), nothing for every other.
@@ -1503,52 +1547,95 @@ function AR.Abilities(f)
     return out
 end
 -- The rules a card starts out with: each thing it can do, when it is of
--- use, as many as it has slots (`n`; the most where none is said).
-function AR.DefaultRules(f, n)
+-- use.
+function AR.DefaultRules(f)
     local out = {}
     for _, d in ipairs(AR.Abilities(f)) do
-        if #out < (n or AR.SLOTS) then out[#out + 1] = { w = AR.ABIL[d].when or "always", d = d } end
+        out[#out + 1] = { w = AR.ABIL[d].when or "always", d = d }
     end
     return out
 end
--- The rules a card fights by: its own where it has been given some (those
--- that say something it can do), else the ones it starts out with. Never
--- more than its tier has slots.
-function AR.RulesOf(card, f)
-    local slots = AR.SlotsOf(card)
-    if type(card.r) ~= "table" then return AR.DefaultRules(f, slots) end
+-- A card's rules as its page lists them: its own where it has been given
+-- some (those that say something it can do; `at`: the place in `card.r`),
+-- else the ones it starts out with.
+function AR.RuleList(card, f)
+    if type(card.r) ~= "table" then return AR.DefaultRules(f) end
     local out = {}
-    for i = 1, slots do
+    for i = 1, #card.r do
         local r = card.r[i]
-        if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and AR.Has(f, r.d) then out[#out + 1] = { w = r.w, d = r.d } end
+        if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and AR.Has(f, r.d) then out[#out + 1] = { w = r.w, d = r.d, at = i } end
     end
     return out
 end
--- Slot `i` as the editor shows it: when, do ("none" for an empty one, and
--- for one this card's tier does not have).
-function AR.Slot(card, f, i)
-    local r
-    if i > AR.SlotsOf(card) then return "always", "none" end
-    if type(card.r) == "table" then r = card.r[i] else r = AR.DefaultRules(f, AR.SlotsOf(card))[i] end
-    if type(r) ~= "table" or not AR.WHEN[r.w] then return "always", "none" end
-    return r.w, (AR.ABIL[r.d] and AR.Has(f, r.d)) and r.d or "none"
+-- The rules a card fights by.
+function AR.RulesOf(card, f)
+    local out = {}
+    for i, r in ipairs(AR.RuleList(card, f)) do out[i] = { w = r.w, d = r.d } end
+    return out
 end
--- A slot changed by hand: from then on the card's rules are its own.
-function AR.SetSlot(card, f, i, w, d)
-    if type(card.r) ~= "table" then
-        local own = {}
-        for n = 1, AR.SLOTS do
-            local w0, d0 = AR.Slot(card, f, n)
-            own[n] = { w = w0, d = d0 }
+-- Rule `i` as the page shows it: when, do ("none" where there is none).
+function AR.Slot(card, f, i)
+    local r = AR.RuleList(card, f)[i]
+    if not r then return "always", "none" end
+    return r.w, r.d
+end
+-- A list written as the card's own: what is shown, in its order, and after
+-- it what the card has a rule for and cannot do just now.
+function AR.RuleWrite(card, f, list)
+    local own = {}
+    for i, r in ipairs(list) do own[i] = { w = r.w, d = r.d } end
+    if type(card.r) == "table" then
+        for i = 1, #card.r do
+            local r = card.r[i]
+            if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and not AR.Has(f, r.d) then own[#own + 1] = { w = r.w, d = r.d } end
         end
-        card.r = own
     end
-    for n = 1, AR.SLOTS do
-        if type(card.r[n]) ~= "table" then card.r[n] = { w = "always", d = "none" } end
+    card.r = own
+    return own
+end
+-- A rule changed by hand: from then on the card's rules are its own.
+-- ("none" for what it does takes the rule out.)
+function AR.SetSlot(card, f, i, w, d)
+    local list = AR.RuleList(card, f)
+    local r = list[i]
+    if not r then return false end
+    if d == "none" then return AR.RuleDrop(card, f, i) end
+    if w and AR.WHEN[w] then r.w = w end
+    if d and AR.ABIL[d] and AR.Has(f, d) then r.d = d end
+    AR.RuleWrite(card, f, list)
+    return true
+end
+-- A rule added at the list's end: for the first thing the card can do that
+-- no rule of it says, when that is of use; with none left, a Strike at the
+-- enemy with the least health. Its place, or nothing where the list is full.
+function AR.RuleAdd(card, f)
+    local list = AR.RuleList(card, f)
+    if #list >= AR.RULE_MOST then return nil end
+    local has = {}
+    for _, r in ipairs(list) do has[r.d] = true end
+    local w, d = "foeweak", "strike"
+    for _, x in ipairs(AR.Abilities(f)) do
+        if not has[x] then w, d = AR.ABIL[x].when or "always", x break end
     end
-    if i < 1 or i > AR.SlotsOf(card) then return end
-    if w and AR.WHEN[w] then card.r[i].w = w end
-    if d and (d == "none" or (AR.ABIL[d] and AR.Has(f, d))) then card.r[i].d = d end
+    list[#list + 1] = { w = w, d = d }
+    AR.RuleWrite(card, f, list)
+    return #list
+end
+function AR.RuleDrop(card, f, i)
+    local list = AR.RuleList(card, f)
+    if not list[i] then return false end
+    table.remove(list, i)
+    AR.RuleWrite(card, f, list)
+    return true
+end
+-- Rule `from` put where rule `to` stands; those between move up or down one.
+function AR.RuleMove(card, f, from, to)
+    local list = AR.RuleList(card, f)
+    if not list[from] or not list[to] or from == to then return false end
+    local r = table.remove(list, from)
+    table.insert(list, to, r)
+    AR.RuleWrite(card, f, list)
+    return true
 end
 -- ABILITY SLOTS (0.1.1000). The player: "let's have "slotted" abilities that
 -- can be added to rules"; "i want to mix abilities a lot, from all classes
@@ -1665,6 +1752,15 @@ function AR.AbilGive(a, item, from, i, card, at)
     else
         card.ab[#card.ab + 1] = item
     end
+    -- (a card with rules of its own would not use it until one was made:
+    -- it gets one, at the list's end, unless a rule for it waited there)
+    if type(card.r) == "table" and AR.ABIL[item.d] then
+        local has = false
+        for n = 1, #card.r do
+            if type(card.r[n]) == "table" and card.r[n].d == item.d then has = true end
+        end
+        if not has then card.r[#card.r + 1] = { w = AR.ABIL[item.d].when or "always", d = item.d } end
+    end
     return item, old
 end
 -- What the bank holds, as its tray shows it: by name, the highest level
@@ -1778,6 +1874,7 @@ function AR.OfCard(card, k)
         end
     end
     f.rules = AR.RulesOf(card, f)
+    f.asIs = AR.RuleAsIs(card) or nil
     -- (its weapon, where it has hands for one: 0.1.1027)
     if type(card.arm) == "table" and AR.ARM and AR.ARM[card.arm.k or ""] and AR.ArmFits(f) then f.arm = card.arm end
     -- (and one without hands fights with what it was born with: its tier)
@@ -2413,23 +2510,32 @@ function AR.Battle(party, boss, rng, tell, choose)
                     -- the one of the party the rule found)
                     local act, tgt, ally = "strike", nil, nil
                     local near = aim(false)
-                    for _, r in ipairs(A.rules or {}) do
-                        -- (`wide`: what reaches any enemy, not the front row alone:
-                        -- its rule can find one behind. With no enemy found a
-                        -- spell goes for the weakest anywhere, as a Bolt does,
-                        -- and a blow that reaches for the weakest in front.)
-                        local rab = AR.ABIL[r.d]
-                        local cast = r.d == "bolt" or (rab and rab.art and rab.spell) or false
-                        local wide = cast or (rab and rab.art and rab.reach) or false
-                        local fits, who = pick(r.w, a, wide)
-                        if fits then
-                            local t = (who and who > n) and who or (cast and aim(true) or near)
-                            local al = (who and who <= n) and who or nil
-                            if usable(a, r.d, t, al) then
-                                act, tgt, ally = r.d, t, al
-                                break
+                    -- (0.1.1032, AR.RuleOrder written out: abilities first, then
+                    -- the Strike rules; a fighter `asIs`: once through, as listed)
+                    local found = false
+                    for pass = 1, (A.asIs and 1 or 2) do
+                        for _, r in ipairs(A.rules or {}) do
+                            if A.asIs or ((r.d == "strike") == (pass == 2)) then
+                                -- (`wide`: what reaches any enemy, not the front row alone:
+                                -- its rule can find one behind. With no enemy found a
+                                -- spell goes for the weakest anywhere, as a Bolt does,
+                                -- and a blow that reaches for the weakest in front.)
+                                local rab = AR.ABIL[r.d]
+                                local cast = r.d == "bolt" or (rab and rab.art and rab.spell) or false
+                                local wide = cast or (rab and rab.art and rab.reach) or false
+                                local fits, who = pick(r.w, a, wide)
+                                if fits then
+                                    local t = (who and who > n) and who or (cast and aim(true) or near)
+                                    local al = (who and who <= n) and who or nil
+                                    if usable(a, r.d, t, al) then
+                                        act, tgt, ally = r.d, t, al
+                                        found = true
+                                        break
+                                    end
+                                end
                             end
                         end
+                        if found then break end
                     end
                     -- (BY HAND: asked; what can't be done is not taken)
                     if choose then
@@ -2624,6 +2730,22 @@ function AR.Bank()
     -- dropped between 0.1.1028 and 0.1.1030 cannot be told from them and
     -- goes too. `armSeen`: 0.1.1027's list, of no use since.)
     a.armSeen = nil
+    -- (0.1.1032: the rules are a list. Once for a deck: a card's own rules
+    -- are cut to what its tier let it have until now and lose their empty
+    -- rows, so it fights by the same rules as before, tried abilities first.)
+    if a.rulesOpen ~= 1 then
+        a.rulesOpen = 1
+        for _, card in ipairs(a.deck or {}) do
+            if type(card) == "table" and type(card.r) == "table" then
+                local keep = {}
+                for i = 1, AR.SlotsOf(card) do
+                    local r = card.r[i]
+                    if type(r) == "table" and AR.WHEN[r.w or ""] and AR.ABIL[r.d or ""] then keep[#keep + 1] = { w = r.w, d = r.d } end
+                end
+                card.r = keep
+            end
+        end
+    end
     if a.armBack ~= 1 then
         a.armBack = 1
         local function learn(w)
@@ -4095,6 +4217,7 @@ function AR.Signature(party, boss)
     for _, f in ipairs(party) do
         parts[#parts + 1] = tostring(f.u) .. "/" .. f.hp .. "/" .. f.atk .. (f.row == "back" and "/b" or "")
         for _, r in ipairs(f.rules or {}) do parts[#parts + 1] = r.w .. ">" .. r.d end
+        if f.asIs then parts[#parts + 1] = "listed" end
     end
     local sig, seed = table.concat(parts, ","), 7
     for i = 1, #sig do seed = (seed * 31 + sig:byte(i)) % 2147483000 end
@@ -4760,20 +4883,26 @@ function AR.ColorOf(f)
     return AR.KIND[f.t or ""] or NO_KIND
 end
 -- A fighter's rules as the lines of its card.
+AR.FACE_RULES = 5
 function AR.RuleLines(f)
     local lines = {}
     -- (a rule under one nothing gets past: the whole line in a dull red,
     -- see A RULE NOTHING GETS PAST)
-    local stop = AR.RulesStop(f.rules)
-    for i, r in ipairs(f.rules or {}) do
+    local dead = AR.RulesDead(f.rules, f.asIs)
+    local rules = f.rules or {}
+    -- (the box holds five lines: a longer list ends in how many more)
+    local most = #rules > AR.FACE_RULES and AR.FACE_RULES - 1 or #rules
+    for i = 1, most do
+        local r = rules[i]
         local ab = AR.ABIL[r.d]
         local when = r.w == "always" and ab.short or AR.WHEN[r.w][2]
-        if stop and i > stop then
+        if dead[i] then
             lines[#lines + 1] = hex(AR.RULE_DEAD) .. ab.word .. "  " .. when .. "|r"
         else
             lines[#lines + 1] = hex(GOLD) .. ab.word .. "|r  " .. when
         end
     end
+    if #rules > most then lines[#lines + 1] = hex(T.textDim) .. "+" .. (#rules - most) .. "|r" end
     return lines
 end
 -- Stamina as pips: `n` of them lit, the rest dim; nothing shown for nil (a
@@ -4886,8 +5015,8 @@ function AR.Marks(f)
         end
     end
     -- (what stands under a rule nothing gets past is as good as in no rule)
-    local stop = AR.RulesStop(f.rules)
-    for i, r in ipairs(type(f.rules) == "table" and f.rules or {}) do add(r.d, (stop and i > stop) or nil) end
+    local dead = AR.RulesDead(f.rules, f.asIs)
+    for i, r in ipairs(type(f.rules) == "table" and f.rules or {}) do add(r.d, dead[i] and true or nil) end
     if type(f.keys) == "table" then
         for _, d in ipairs(AR.Abilities(f)) do add(d, true) end
     end
@@ -5067,7 +5196,7 @@ function AR.TierTip(card)
     tipLine(out, tier.word, AR.TierColor(q))
     local more = floor((tier.mul - 1) * 100 + 0.5)
     tipLine(out, more > 0 and ("Health and attack " .. more .. "% over a Common card's.") or "Its creature's own health and attack, nothing added.", TIP_BODY)
-    tipLine(out, "It can reach level " .. tier.cap .. " and hold " .. tier.slots .. " rules.", TIP_BODY)
+    tipLine(out, "It can reach level " .. tier.cap .. ".", TIP_BODY)
     local up = tier.cap - 1
     local pts = up + (tier.every and floor(up / tier.every) or 0)
     tipLine(out, "A point to place at every level it rises"
@@ -6400,19 +6529,108 @@ local function mayRule()
     AR.Sound("no")
     return false
 end
--- How high the page's rules card is for a card of so many rules: its
--- heading and a row for each. (No hint under them since 0.1.992: "less
--- text is better".)
+-- THE RULES ON THE PAGE (0.1.1032; see THE RULES ARE A LIST). A list of any
+-- length, `AR.RULE_ROWS` of it shown and the wheel for the rest (a thin
+-- thumb at the card's right says where). In the card's heading: the menu of
+-- the order they are tried in (AR.RULE_WAYS, a choice among ways, so a
+-- dropdown) and a "+" that adds a rule at the end. A row: its number, which
+-- is DRAGGED onto another row to move the rule there (a gold line says
+-- where it will land), when, what, and an x that takes the rule out.
+-- How high the card is for so many rules: its heading and a row for each
+-- shown. (No hint under them since 0.1.992: "less text is better".)
 local RULE_Y, RULE_STEP = 26, 26
-function AR.RulesHigh(slots)
-    slots = (plain(slots) and slots >= 1) and min(AR.SLOTS, floor(slots)) or 1
-    return RULE_Y + slots * RULE_STEP + 6
+AR.RULE_ROWS = 4
+function AR.RulesHigh(n)
+    n = (plain(n) and n >= 1) and min(AR.RULE_ROWS, floor(n)) or 1
+    return RULE_Y + n * RULE_STEP + 6
+end
+-- The rule row `i` of the page shows.
+function AR.RuleAt(i) return (S.rtop or 0) + i end
+function AR.RuleCount()
+    local card, f = picked()
+    return card and #AR.RuleList(card, f) or 0
+end
+-- The wheel over the rules: a row up or down, stopping at the ends.
+function AR.RuleScroll(delta)
+    local n = AR.RuleCount()
+    local top = max(0, min(max(0, n - AR.RULE_ROWS), (S.rtop or 0) + ((plain(delta) and delta > 0) and -1 or 1)))
+    if top == (S.rtop or 0) then return false end
+    S.rtop = top
+    AR:Refresh()
+    return true
+end
+function AR.RuleAddClick()
+    local card, f = picked()
+    if not card or not mayRule() then return end
+    local at = AR.RuleAdd(card, f)
+    if not at then
+        AR.Sound("no")
+        return
+    end
+    -- (the new rule is the last: the list is shown to its end)
+    S.rtop = max(0, at - AR.RULE_ROWS)
+    AR:Refresh()
+end
+function AR.RuleRemove(i)
+    local card, f = picked()
+    if not card or not mayRule() then return end
+    if AR.RuleDrop(card, f, AR.RuleAt(i)) then AR:Refresh() end
+end
+-- The shown row the mouse is over.
+function AR.RuleDragOver()
+    for i, row in ipairs(rows) do
+        if row.on then
+            local ok, over = pcall(row.zone.IsMouseOver, row.zone)
+            if ok and over then return i end
+        end
+    end
+    return nil
+end
+-- While a rule is dragged: a gold line on the row it would land on, at the
+-- edge it would land at (under a row further down, over one further up).
+function AR.RuleDragLook()
+    local over = S.rdrag and AR.RuleDragOver() or nil
+    for i, row in ipairs(rows) do
+        local to = AR.RuleAt(i)
+        local show = (over == i and to ~= S.rdrag) and true or false
+        if show then
+            local edge = to > S.rdrag and "BOTTOM" or "TOP"
+            row.line:ClearAllPoints()
+            row.line:SetPoint(edge .. "LEFT", row.zone, edge .. "LEFT", 6, 0)
+            row.line:SetPoint(edge .. "RIGHT", row.zone, edge .. "RIGHT", -6, 0)
+            row.lineAt = edge
+        end
+        row.line:SetShown(show)
+    end
+    return over
+end
+function AR.RuleDragStart(i)
+    local card, f = picked()
+    if not card or not mayRule() then return end
+    if not AR.RuleList(card, f)[AR.RuleAt(i)] then return end
+    S.rdrag = AR.RuleAt(i)
+    if rows[1] and rows[1].host then rows[1].host:SetScript("OnUpdate", AR.RuleDragLook) end
+    AR.RuleDragLook()
+    AR:Refresh()
+end
+function AR.RuleDragEnd()
+    local from = S.rdrag
+    local over = from and AR.RuleDragOver() or nil
+    S.rdrag = nil
+    if rows[1] and rows[1].host then rows[1].host:SetScript("OnUpdate", nil) end
+    AR.RuleDragLook()
+    local card, f = picked()
+    local moved = false
+    if from and over and card and S.state == "ready" then moved = AR.RuleMove(card, f, from, AR.RuleAt(over)) end
+    AR:Refresh()
+    return moved
 end
 -- A rule's row on the page, marked where the rule cannot be used (see A
 -- RULE NOTHING GETS PAST): its number red and its menus dim where a rule
--- over it always fits, its number gold where what it does needs the front
--- row and the card stands in the back. `row.warn`, a frame over the number,
--- says which when pointed at.
+-- tried before it always fits, its number gold where what it does needs the
+-- front row and the card stands in the back; the number of the rule being
+-- dragged is light. Pointed at, the number says which, and that it is
+-- dragged. (`i`: the rule's place in the list, not the row's on the page.)
 function AR.RuleRowWarn(row, i, card, f)
     local why, by
     local _, d = AR.Slot(card, f, i)
@@ -6422,34 +6640,74 @@ function AR.RuleRowWarn(row, i, card, f)
     elseif d ~= "none" and AR.RowNeed(d) == "front" and a and a.back[card.u] then why = "row" end
     row.warnWhy, row.warnBy = why, by
     local col = why == "dead" and RED or (why and GOLD or T.textDim)
+    if S.rdrag == i then col = T.text end
     row.num:SetTextColor(col[1], col[2], col[3])
     row.when:SetAlpha(why == "dead" and 0.4 or 1)
     row.act:SetAlpha(why == "dead" and 0.4 or 1)
-    if why and not row.warn then
-        local w = CreateFrame("Frame", nil, row.host)
-        w:SetSize(20, 20)
-        w:SetPoint("CENTER", row.num, "CENTER", 0, 0)
-        w:SetFrameLevel(row.host:GetFrameLevel() + 4)
-        if w.EnableMouse then w:EnableMouse(true) end
-        w:SetScript("OnEnter", function(self)
-            if row.warnWhy == "dead" then
-                AR.ShowTip(self, { { "Never used", RED[1], RED[2], RED[3] }, { "Rule " .. tostring(row.warnBy) .. " always fits", 0.86, 0.86, 0.9 } })
-            elseif row.warnWhy == "row" then
-                AR.ShowTip(self, { { "Front row only", GOLD[1], GOLD[2], GOLD[3] } })
-            end
-        end)
-        w:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        row.warn = w
-    end
-    if row.warn then row.warn:SetShown(why ~= nil) end
     return why, by
 end
+function AR.RuleGripTip(row)
+    local t = {}
+    if row.warnWhy == "dead" then
+        t[#t + 1] = { "Never used", RED[1], RED[2], RED[3] }
+        t[#t + 1] = { "Rule " .. tostring(row.warnBy) .. " always fits", 0.86, 0.86, 0.9 }
+    elseif row.warnWhy == "row" then
+        t[#t + 1] = { "Front row only", GOLD[1], GOLD[2], GOLD[3] }
+    end
+    t[#t + 1] = { "Drag to reorder", T.textDim[1], T.textDim[2], T.textDim[3] }
+    AR.ShowTip(row.grip, t)
+    return t
+end
+-- The heading's two controls, the thumb and the wheel.
+function AR.RulesHead(host)
+    host.way = ns.Dropdown(host, {
+        options = function() return AR.RULE_WAYS end,
+        get = function()
+            local card = picked()
+            return (card and AR.RuleAsIs(card)) and "listed" or "first"
+        end,
+        set = function(key)
+            local card = picked()
+            if not card or not mayRule() then return end
+            card.ro = key == "listed" and 1 or nil
+            AR:Refresh()
+        end,
+        h = 16, font = 9, minW = 104, menuW = 112 })
+    host.way:SetPoint("TOPRIGHT", host, "TOPRIGHT", -36, -5)
+    host.add = ns.Pill(host, "+", function() AR.RuleAddClick() end, { h = 16, pad = 6, minW = 22, font = 10 })
+    host.add:SetPoint("TOPRIGHT", host, "TOPRIGHT", -9, -5)
+    host.thumb = host:CreateTexture(nil, "OVERLAY")
+    host.thumb:SetColorTexture(1, 1, 1, 0.22)
+    host.thumb:SetWidth(3)
+    host.thumb:Hide()
+    if host.EnableMouseWheel then host:EnableMouseWheel(true) end
+    host:SetScript("OnMouseWheel", function(_, delta) AR.RuleScroll(delta) end)
+end
 local function makeRow(i, host)
-    local row = { whenOpts = {}, doOpts = {}, host = host }
+    local row = { whenOpts = {}, doOpts = {}, host = host, i = i }
     local y = -(RULE_Y + (i - 1) * RULE_STEP)
+    if i == 1 then AR.RulesHead(host) end
+    -- (the row's whole width: where a dragged rule is dropped)
+    row.zone = CreateFrame("Frame", nil, host)
+    row.zone:SetPoint("TOPLEFT", host, "TOPLEFT", 4, y + 2)
+    row.zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, y + 2)
+    row.zone:SetHeight(RULE_STEP)
+    row.line = row.zone:CreateTexture(nil, "OVERLAY")
+    row.line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
+    row.line:SetHeight(2)
+    row.line:Hide()
     row.num = text(host, 10, true, T.textDim)
-    row.num:SetPoint("TOPLEFT", host, "TOPLEFT", 10, y - 5)
+    row.num:SetPoint("TOPLEFT", host, "TOPLEFT", 8, y - 5)
     row.num:SetText(i .. ".")
+    row.grip = CreateFrame("Button", nil, host)
+    row.grip:SetSize(18, 22)
+    row.grip:SetPoint("TOPLEFT", host, "TOPLEFT", 3, y)
+    row.grip:SetFrameLevel(host:GetFrameLevel() + 4)
+    if row.grip.RegisterForDrag then pcall(row.grip.RegisterForDrag, row.grip, "LeftButton") end
+    row.grip:SetScript("OnDragStart", function() AR.RuleDragStart(i) end)
+    row.grip:SetScript("OnDragStop", function() AR.RuleDragEnd() end)
+    row.grip:SetScript("OnEnter", function() AR.RuleGripTip(row) end)
+    row.grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row.when = ns.Dropdown(host, {
         options = function()
             for n = #row.whenOpts, 1, -1 do row.whenOpts[n] = nil end
@@ -6459,20 +6717,19 @@ local function makeRow(i, host)
         get = function()
             local card, f = picked()
             if not card then return "always" end
-            return (AR.Slot(card, f, i))
+            return (AR.Slot(card, f, AR.RuleAt(i)))
         end,
         set = function(v)
             local card, f = picked()
             if not card or not mayRule() then return end
-            AR.SetSlot(card, f, i, v, nil)
+            AR.SetSlot(card, f, AR.RuleAt(i), v, nil)
             AR:Refresh()
         end,
-        h = 22, font = 10, minW = 130 })
-    row.when:SetPoint("TOPLEFT", host, "TOPLEFT", 26, y)
+        h = 22, font = 10, minW = 128 })
+    row.when:SetPoint("TOPLEFT", host, "TOPLEFT", 22, y)
     row.act = ns.Dropdown(host, {
         options = function()
             for n = #row.doOpts, 1, -1 do row.doOpts[n] = nil end
-            row.doOpts[1] = { key = "none", label = "Nothing" }
             local _, f = picked()
             for _, d in ipairs(f and AR.Abilities(f) or {}) do row.doOpts[#row.doOpts + 1] = { key = d, label = AR.ABIL[d].word } end
             row.doOpts[#row.doOpts + 1] = { key = "strike", label = "Strike" }
@@ -6482,18 +6739,84 @@ local function makeRow(i, host)
         get = function()
             local card, f = picked()
             if not card then return "none" end
-            local _, d = AR.Slot(card, f, i)
+            local _, d = AR.Slot(card, f, AR.RuleAt(i))
             return d
         end,
         set = function(v)
             local card, f = picked()
             if not card or not mayRule() then return end
-            AR.SetSlot(card, f, i, nil, v)
+            AR.SetSlot(card, f, AR.RuleAt(i), nil, v)
             AR:Refresh()
         end,
-        h = 22, font = 10, minW = 86 })
-    row.act:SetPoint("TOPRIGHT", host, "TOPRIGHT", -10, y)
+        h = 22, font = 10, minW = 84 })
+    row.act:SetPoint("TOPRIGHT", host, "TOPRIGHT", -30, y)
+    -- (the x: the rule taken out; dim until pointed at, as the page's own)
+    row.x = CreateFrame("Button", nil, host)
+    row.x:SetSize(16, 16)
+    row.x:SetPoint("TOPRIGHT", host, "TOPRIGHT", -9, y - 3)
+    row.x:SetFrameLevel(host:GetFrameLevel() + 4)
+    row.x.icon = row.x:CreateTexture(nil, "OVERLAY")
+    row.x.icon:SetSize(8, 8)
+    row.x.icon:SetPoint("CENTER")
+    row.x.icon:SetTexture(MEDIA .. "micro_clear.tga")
+    row.x.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+    row.x:SetScript("OnEnter", function(self) self.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1) end)
+    row.x:SetScript("OnLeave", function(self) self.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1) end)
+    row.x:SetScript("OnClick", function() AR.RuleRemove(i) end)
     return row
+end
+-- The page's rules card filled for a card: the rows from where the list is
+-- scrolled to, each marked; the thumb; and the card as high as the rows
+-- shown need, with what stands under it moved to suit.
+function AR.RulesPaint(p, card, f, pageH)
+    local n = #AR.RuleList(card, f)
+    if S.rcard ~= card.u then S.rcard, S.rtop, S.rdrag = card.u, 0, nil end
+    S.rtop = max(0, min(max(0, n - AR.RULE_ROWS), S.rtop or 0))
+    for i, row in ipairs(rows) do
+        local at = S.rtop + i
+        local shown = at <= n
+        row.on = shown
+        row.num:SetShown(shown)
+        row.when:SetShown(shown)
+        row.act:SetShown(shown)
+        row.x:SetShown(shown)
+        row.grip:SetShown(shown)
+        row.zone:SetShown(shown)
+        if shown then
+            row.num:SetText(at .. ".")
+            if row.when.Refresh then row.when:Refresh() end
+            if row.act.Refresh then row.act:Refresh() end
+            local okW, errW = pcall(AR.RuleRowWarn, row, at, card, f)
+            if not okW and MinimalUIDB then MinimalUIDB.arenarulefail = tostring(errW) end
+        end
+    end
+    local host = p.rbox
+    if host.way and host.way.Refresh then host.way:Refresh() end
+    if host.thumb then
+        local more = n > AR.RULE_ROWS
+        host.thumb:SetShown(more)
+        if more then
+            local track = AR.RULE_ROWS * RULE_STEP
+            local h = max(8, track * AR.RULE_ROWS / n)
+            host.thumb:SetHeight(h)
+            host.thumb:ClearAllPoints()
+            host.thumb:SetPoint("TOPRIGHT", host, "TOPRIGHT", -3, -(RULE_Y + (track - h) * S.rtop / (n - AR.RULE_ROWS)))
+        end
+    end
+    -- (AR.RulesHigh holds it between one row and AR.RULE_ROWS)
+    local rh = AR.RulesHigh(n)
+    if p.rulesH ~= rh then
+        p.rulesH = rh
+        p.rbox:SetHeight(rh)
+        local ay = p.rulesY + rh + 10
+        p.abox:ClearAllPoints()
+        p.abox:SetPoint("TOPLEFT", p, "TOPLEFT", p.pad, -ay)
+        local ny = ay + p.abilH + 10
+        p.nbox:ClearAllPoints()
+        p.nbox:SetPoint("TOPLEFT", p, "TOPLEFT", p.pad, -ny)
+        p.nbox:SetHeight(max(60, pageH - ny - 10 - p.footH))
+    end
+    return n
 end
 
 local function count(t)
@@ -7093,35 +7416,10 @@ function AR.PageFill()
             r.add:SetShown(can)
         end
     end
-    -- (its rules: a row for each rule its tier has; the card under them as
-    -- high as that needs, the abilities and the notes moved to suit)
-    local slots = AR.SlotsOf(card)
-    for i, row in ipairs(rows) do
-        local shown = i <= slots
-        row.num:SetShown(shown)
-        row.when:SetShown(shown)
-        row.act:SetShown(shown)
-        if shown then
-            if row.when.Refresh then row.when:Refresh() end
-            if row.act.Refresh then row.act:Refresh() end
-            local okW, errW = pcall(AR.RuleRowWarn, row, i, card, f)
-            if not okW and MinimalUIDB then MinimalUIDB.arenarulefail = tostring(errW) end
-        elseif row.warn then
-            row.warn:Hide()
-        end
-    end
-    if p.slots ~= slots then
-        p.slots = slots
-        local rh = AR.RulesHigh(slots)
-        p.rbox:SetHeight(rh)
-        local ay = p.rulesY + rh + 10
-        p.abox:ClearAllPoints()
-        p.abox:SetPoint("TOPLEFT", p, "TOPLEFT", p.pad, -ay)
-        local ny = ay + p.abilH + 10
-        p.nbox:ClearAllPoints()
-        p.nbox:SetPoint("TOPLEFT", p, "TOPLEFT", p.pad, -ny)
-        p.nbox:SetHeight(max(60, H - ny - 10 - p.footH))
-    end
+    -- (its rules: the list, see THE RULES ON THE PAGE; a fault in it is
+    -- written down and the rest of the page drawn)
+    local okR, errR = pcall(AR.RulesPaint, p, card, f, H)
+    if not okR and MinimalUIDB then MinimalUIDB.arenarulefail = tostring(errR) end
     -- (its abilities, as small cards in rows of four: its own first, as
     -- many as there is room for beside its slots; then its slots, an empty
     -- one a plus)
@@ -9949,15 +10247,15 @@ local function build()
             r:SetScript("OnLeave", function() GameTooltip:Hide() end)
             p.rows[i] = r
         end
-        -- (its rules: what it does, and when; as many rows as its tier
-        -- has rules, the card as high as they need, AR.RulesHigh, and what
-        -- stands under it moved at the fill)
+        -- (its rules: what it does, and when; AR.RULE_ROWS rows, the card
+        -- as high as the rows shown need, AR.RulesHigh, and what stands
+        -- under it moved at the fill)
         y = y + STATS_H + 10
-        local rb = box(y, AR.RulesHigh(AR.SLOTS), "RULES")
-        for i = 1, AR.SLOTS do rows[i] = makeRow(i, rb) end
+        local rb = box(y, AR.RulesHigh(AR.RULE_ROWS), "RULES")
+        for i = 1, AR.RULE_ROWS do rows[i] = makeRow(i, rb) end
         p.rbox, p.rulesY, p.abilH, p.pad = rb, y, ABIL_H, PAGE_PAD
         -- (what its abilities do, in words)
-        y = y + AR.RulesHigh(AR.SLOTS) + 10
+        y = y + AR.RulesHigh(AR.RULE_ROWS) + 10
         local ab = box(y, ABIL_H, "ABILITIES")
         -- (what the card knows by itself: a small card each, that stays;
         -- what each does is its tooltip. No words stand here any more.)

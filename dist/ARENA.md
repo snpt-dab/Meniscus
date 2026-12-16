@@ -104,6 +104,22 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE RULES ARE A LIST, AND ABILITIES COME BEFORE STRIKES (0.1.1032; see the section of
+  that name; tag `stage/before-open-rules`). Asked on 0.1.1031 whether a Strike rule
+  should stop blocking the rules under it, the player: "change it. we really need to
+  overhaul rules a bit anyway. i don't want to have rule limits; it needs to be an
+  add/remove situation, and reorderable. agreed that Strike should be fallback if no
+  other abilities are available, but maybe a toggle for that override would make more
+  sense. (Prioritize ability casts over Strikes or similar)". Built: a card's rules are
+  a list of any length (a "+" adds one, an x takes one out, a rule's number is dragged
+  onto another row; four rows shown, the wheel for the rest); the tier has no say in
+  rules any more; a card tries its abilities first and then its Strike rules, unless
+  its menu says "As listed". CLAUDE'S PICKS, told to the player: abilities first is
+  what a card does with nothing set (so the two cards that only struck now use their
+  abilities with no change by the player); the toggle is per card and a menu of two
+  ("Abilities first" / "As listed"); a Withdraw rule is NOT held back with the Strikes;
+  an ability put on a card that has rules of its own gets a rule; dragging to reorder;
+  a safety bound of 24 rules. NOTHING OF IT SEEN IN GAME: above all the dragging.
 - WHAT A FIGHT SHOWS, AND WHY A RULE IS NOT USED (0.1.1031; see the section of that
   name; tag `stage/before-fight-readout`). The player on 0.1.1030, four things: "so the
   scrolling combat text and "miss" and etc is difficult to see. let's make that more
@@ -122,8 +138,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   the gauge; an ability takes 30, 60, 100, 150 uses to rise (five times); a rule that
   can never be reached has a red number and dim menus on the page, a dull line on the
   card and a faint disc; an ability that needs the front row says FRONT ROW on its
-  small card. NOTHING OF IT SEEN IN GAME. PROPOSED TO THE PLAYER, not built: that a
-  Strike rule should never stop the rules under it.
+  small card. NOTHING OF IT SEEN IN GAME. Proposed then: that a Strike rule should never
+  stop the rules under it. ANSWERED "change it": the entry above.
 - THE WEAPON CARDS 0.1.1027 HANDED OUT ARE TAKEN BACK (0.1.1030). Asked on 0.1.1029
   whether to keep them, the player: "Take them back". Once for a deck (`a.armBack = 1`,
   in `AR.Bank`) every weapon card there is goes, the free and those in a card's slot,
@@ -301,6 +317,75 @@ shelf ...") and is not repeated here. Newest decisions first.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
 
+## The rules are a list, and abilities come before Strikes (0.1.1032; tag `stage/before-open-rules`)
+
+The player's words are under "Where it stands". This overturns two earlier decisions:
+rule rows by tier (0.1.991 / 0.1.1000: "their own count, rule slots are their own") and
+"the first that fits" read strictly down the list.
+
+**The list (`card.r`).**
+- Any length. Nothing kept (`card.r` nil): a rule for each thing the card can do
+  (`AR.DefaultRules(f)`, no longer cut to the tier's count). `AR.RuleList(card, f)` is
+  what the page lists (each entry's `at` is its place in `card.r`), `AR.RulesOf` what the
+  card fights by, `AR.Slot(card, f, i)` rule `i` ("none" past the end).
+- Edits rewrite the list (`AR.RuleWrite`): `AR.SetSlot` (when / what; "none" takes the
+  rule out), `AR.RuleAdd` (at the end: the first thing the card can do that no rule
+  says, when that is of use; else a Strike at the enemy with the least health),
+  `AR.RuleDrop`, `AR.RuleMove(card, f, from, to)` (the rule stands where `to` stood).
+- A rule of an ability taken OFF the card is kept in `card.r` after the rules there
+  are, not listed and not fought by, and is a rule again when the ability is back.
+- `AR.AbilGive`: an ability put on a card that has rules of its own gets a rule at the
+  end, unless one for it waited there. (Before, it did nothing until a row was set.)
+- `AR.RULE_MOST` = 24: a bound for safety, four times what any card can do today.
+- `AR.SLOTS` / `AR.SlotsOf` / the tiers' `slots` are only for reading a deck of before:
+  once (`a.rulesOpen = 1`, in `AR.Bank`) a card's own rules are cut to the rows its tier
+  let it have and lose their empty rows ("none"), so it fights by the same rules.
+- The tier's tooltip no longer says "and hold N rules".
+
+**The order they are tried in.** `AR.RuleOrder(rules, asIs)`: abilities first = every
+rule that is no Strike, as listed (a Withdraw among them), then the Strike rules, as
+listed; `asIs` = as listed. In `AR.Battle` it is written out as two passes over
+`A.rules` (one for a fighter with `asIs`). A card is "as listed" only when `card.ro`
+is 1 (`AR.RuleAsIs`); `AR.OfCard` gives the fighter `asIs`; `AR.Signature` ends such a
+fighter's part in "listed" so the forecast tells the two apart. With no rule that fits
+a card strikes, as ever (the player had asked, and it was so).
+- What is never reached follows the order: `AR.RulesDead(rules, asIs)` (in the place of
+  `AR.RulesStop`), `AR.RuleStops(card, f)`. Abilities first, a Strike that always fits
+  stops only the Strikes after it; a Withdraw that always fits stops everything listed
+  after it and every Strike. The red number, the dull line and the faint disc of
+  0.1.1031 go by it.
+- NOT held back with the Strikes: Withdraw. A card set to leave near death must do so
+  before it casts. Claude's pick.
+
+**On the page** (`AR.RulesPaint`, `makeRow`, `AR.RulesHead`).
+- `AR.RULE_ROWS` = 4 rows; the card of rules is as high as the rows shown; `S.rtop` is
+  how far the list is scrolled (the wheel, `AR.RuleScroll`; a thumb at the right when
+  there is more; back to the top for another card, `S.rcard`).
+- Heading, right of "RULES": the menu `AR.RULE_WAYS` ("Abilities first" / "As listed";
+  a choice among ways, so a dropdown) and a "+" pill (`AR.RuleAddClick`: the list is
+  then shown to its end).
+- A row: number (`row.grip` over it, a button that is DRAGGED: `AR.RuleDragStart` /
+  `AR.RuleDragLook` / `AR.RuleDragEnd`; `S.rdrag` is the rule held, its number light; a
+  gold line on the row under the mouse, at its foot when that is further down, says
+  where it lands; `row.zone` is the row's width for the drop), when, what (no
+  "Nothing" any more), and an x (`row.x`, `AR.RuleRemove`).
+- The number's tooltip: the warning of 0.1.1031 where there is one, then "Drag to
+  reorder".
+- All of it between fights only (heard as a refusal otherwise).
+- The card's face shows five lines of rules (`AR.FACE_RULES`); a longer list ends in
+  "+N".
+
+Checks 49b2 to 49h and 50a to 50n; 3b to 3h, 10j, 10k, 10aa, 16u2, 16u3, 16ar to 16ar3,
+16ce3, 16ce4, 24q1b, 24v, 24w, 25a, 25e, 29c brought in line.
+103 bugs planted: 95 caught at once, 6 after sharper checks, 2 were doubled safeguards
+and the code was made simpler (the card's height, the list's bound); 2 more planted
+after that, caught.
+
+NOT SEEN IN GAME, and where it may go wrong: the drag (that the grip takes it and not
+the window; that the wheel is heard over the rows); whether the two menus and the x
+fit the row (the menus are 128 and 84 wide at their least, 8 apart); four rows shown
+may feel few for a long list.
+
 ## What a fight shows, and why a rule is not used (0.1.1031; tag `stage/before-fight-readout`)
 
 The player's four points on 0.1.1030 are quoted under "Where it stands".
@@ -325,7 +410,8 @@ used about three times a fight; the player had not seen it.
   (`AR.RuleRowWarn`, called in a pcall; a fault goes to `MinimalUIDB.arenarulefail`); on
   the card's face the line is dull red whole (`AR.RULE_DEAD`, in `AR.RuleLines`); and the
   ability's disc is faint (`AR.Marks`), as for one in no rule.
-- NOT changed: how rules are read. PROPOSED to the player instead of built, their call:
+- (CHANGED in the build after this one, see "The rules are a list".) Not changed here:
+  how rules are read. PROPOSED to the player instead of built, their call:
   a Strike rule never stops the rules under it (abilities are tried first, a Strike
   rule only says whom a plain Strike hits). That would remove the trap; it also changes
   what every existing rule list means.
