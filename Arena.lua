@@ -2569,16 +2569,28 @@ function AR.Bank()
     for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats", "auid", "wuid" }) do
         if not plain(a[key]) then a[key] = 0 end
     end
-    -- (0.1.1027 made a card of every weapon it saw: those cards stay, and
-    -- what they are of is known)
-    if a.armSeen ~= nil then
-        a.armSeen = nil
+    -- (0.1.1027 made a card of every weapon it saw, and 0.1.1028, which
+    -- made them a kill's drop, let those stay. The player, asked on
+    -- 0.1.1029 whether to keep them: "Take them back". So ONCE (`armBack`)
+    -- every weapon card there is goes, the free and the held, and what
+    -- each was of stays known, so that a kill can give it. One that
+    -- dropped between 0.1.1028 and 0.1.1030 cannot be told from them and
+    -- goes too. `armSeen`: 0.1.1027's list, of no use since.)
+    a.armSeen = nil
+    if a.armBack ~= 1 then
+        a.armBack = 1
         local function learn(w)
-            if type(w) == "table" and plain(w.id) and AR.ARM and AR.ARM[w.k or ""] and not a.armKnown[w.id] then a.armKnown[w.id] = { k = w.k, p = w.p, n = w.n } end
+            if type(w) == "table" and plain(w.id) and str(w.k) and (not AR.ARM or AR.ARM[w.k]) and not a.armKnown[w.id] then a.armKnown[w.id] = { k = w.k, p = w.p, n = w.n } end
         end
-        for _, w in ipairs(a.arms) do learn(w) end
         for _, card in ipairs(a.deck) do
-            if type(card) == "table" then learn(card.arm) end
+            if type(card) == "table" and card.arm ~= nil then
+                learn(card.arm)
+                card.arm = nil
+            end
+        end
+        for i = #a.arms, 1, -1 do
+            learn(a.arms[i])
+            a.arms[i] = nil
         end
     end
     -- (the player: "i'm also reverting the idea of permanent death of

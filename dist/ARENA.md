@@ -104,6 +104,15 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE WEAPON CARDS 0.1.1027 HANDED OUT ARE TAKEN BACK (0.1.1030). Asked on 0.1.1029
+  whether to keep them, the player: "Take them back". Once for a deck (`a.armBack = 1`,
+  in `AR.Bank`) every weapon card there is goes, the free and those in a card's slot,
+  and what each was of stays in `a.armKnown`, so a kill can give it. Claude's, told to
+  the player: a card that DROPPED between 0.1.1028 and this build cannot be told from
+  the handed-out ones (a card has no mark of where it came from) and goes too. This
+  machine's saved file still held 0.1.1027's state when this was written (seven cards,
+  the old list, nothing known yet), so there it takes exactly the seven. Check 47K;
+  11 bugs planted, 11 caught. Not seen in game.
 - THE FIGHT IN ROUNDS, BUILT (0.1.1029; see "The fight in rounds"). The player: "build
   the rounds as proposed." A strip between the two sides (the round's number, everyone
   in the order they act, the acting row saying what, to whom and what came of it, the
@@ -412,6 +421,8 @@ is Claude's pick (told to the player):
     found is ("New weapon").
   - The cards 0.1.1027 handed out STAY (Claude's: nothing of the player's is taken
     away unasked; offered to take them back), and what they are of is known.
+    TAKEN BACK in 0.1.1030: asked on 0.1.1029 whether to keep them, the player said
+    "Take them back". See "Where it stands".
   - The small card shows the weapon's NAME on two lines under its emblem; its head is
     the power's colour alone, the kind is the emblem.
   - `/men arena weapon card`: one at once, a test aid to remove later.

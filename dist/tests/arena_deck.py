@@ -5964,10 +5964,16 @@ a.arms = {}; math.randomseed(11); for i = 1, 8000 do AR.KillRoll(10) end; many =
 b101, b102, b105, b107 = by[101] or 0, by[102] or 0, by[105] or 0, by[107] or 0
 -- one of a kind that is none of ours any more is never given
 a.armKnown[555] = { k = "nosuch", p = 1, n = "Odd" }; poolOdd = table.concat(AR.ArmPool(a), ","); a.armKnown[555] = nil
--- the cards 0.1.1027 handed out stay, and what they are of is known
-MinimalUIDB.arena = nil; b = AR.Bank(); c1 = AR.Add(b, { id = 13 }, true); c1.arm = { u = 2, id = 108, k = "staff", p = 2, n = "Tall Staff" }
-b.arms = { { u = 1, id = 109, k = "polearm", p = 2, n = "Pike" } }; b.armSeen = { [108] = true, [109] = true, [101] = true }; b.armKnown = {}; b = AR.Bank()
-mig = { seen = b.armSeen, pool = table.concat(AR.ArmPool(b), ","), free = #b.arms, held = c1.arm and c1.arm.id, n = b.armKnown[109] and b.armKnown[109].n, k = b.armKnown[108] and b.armKnown[108].k }
+-- the cards 0.1.1027 handed out are taken back, once, the free and the held; what they are of is known
+MinimalUIDB.arena = nil; b = AR.Bank(); newBack = b.armBack; c1 = AR.Add(b, { id = 13 }, true); c1.arm = { u = 2, id = 108, k = "staff", p = 2, n = "Tall Staff" }
+b.arms = { { u = 1, id = 109, k = "polearm", p = 2, n = "Pike" }, { u = 3, id = 109, k = "polearm", p = 2, n = "Pike" } }; b.armSeen = { [108] = true, [109] = true, [101] = true }; b.armKnown = {}; b.armBack = nil; b.wuid = 3; b = AR.Bank()
+mig = { seen = b.armSeen, back = b.armBack, pool = table.concat(AR.ArmPool(b), ","), free = #b.arms, held = c1.arm and c1.arm.id, n = b.armKnown[109] and b.armKnown[109].n, k = b.armKnown[108] and b.armKnown[108].k, p = b.armKnown[108] and b.armKnown[108].p, wuid = b.wuid }
+-- one that drops afterwards stays, whatever is loaded again, and its number is a new one
+dropped = AR.ArmNew(b, 109); AR.ArmNew(b, 108); c1.arm = table.remove(b.arms); b = AR.Bank(); b = AR.Bank(); kept = { free = #b.arms, held = c1.arm and c1.arm.id, u = dropped.u, pool = table.concat(AR.ArmPool(b), ",") }
+-- a deck that 0.1.1028 or 0.1.1029 already ran on (no old list, some known): the cards go all the same, the known stay known, none is learned twice
+MinimalUIDB.arena = nil; b = AR.Bank(); c2 = AR.Add(b, { id = 13 }, true); c2.arm = { u = 1, id = 105, k = "axe", p = 3, n = "Cleaver" }
+b.arms = { { u = 2, id = 101, k = "sword", p = 1, n = "Old Blade" }, { u = 3, id = 555, k = "nosuch", p = 1, n = "Odd" }, "junk" }; b.armKnown = { [101] = { k = "sword", p = 4, n = "Kept" } }; b.armBack = nil; b = AR.Bank()
+late = { free = #b.arms, held = c2.arm, pool = table.concat(AR.ArmPool(b), ","), keptP = b.armKnown[101].p, keptN = b.armKnown[101].n, odd = b.armKnown[555], deck = #b.deck }
 -- the test aid: one at once; with none known it says so
 b.armKnown = {}; BAGS = { [0] = {}, {}, {}, {}, {} }; b.arms = {}; PRINTS = {}; ns.commands.arena("weapon card"); aidNone = PRINTS[#PRINTS]; aidNoCard = #b.arms
 BAGS[0][1] = 102; PRINTS = {}; ns.commands.arena("weapon card"); aidGot = b.arms[1] and b.arms[1].id; aidSaid = PRINTS[#PRINTS]
@@ -5981,8 +5987,11 @@ check('47I a kill gives a weapon card one time in forty (an elite, a rare, more 
 check('47J which one: a share by its power, the strongest the rarest (16, 8, 4, 2, 1); over many kills about one in forty, most of them the weakest',
       de7('p0') == 101 and de7('p16a') == 101 and de7('p16b') == 102 and de7('p20a') == 102 and de7('p20b') == 105 and de7('p21') == 107 and de7('pEnd') == 107 and 140 < de7('many') < 265 and de7('b101') > de7('b102') > de7('b107') > 0 and de7('b107') >= de7('b105') and de7('poolOdd') == '101,102,105,107',
       (de7('p0'), de7('p16a'), de7('p16b'), de7('p20a'), de7('p20b'), de7('p21'), de7('pEnd'), de7('many'), de7('b101'), de7('b102'), de7('b105'), de7('b107')))
-check('47K the cards the build before handed out stay where they are, and what they are of is known; the old list of what was seen is gone',
-      de7('mig.seen') is None and de7('mig.pool') == '108,109' and de7('mig.free') == 1 and de7('mig.held') == 108 and de7('mig.n') == 'Pike' and de7('mig.k') == 'staff', (de7('mig.pool'), de7('mig.free'), de7('mig.held'), de7('mig.n')))
+check('47K the cards 0.1.1027 handed out are taken back ("Take them back"), the free and the held, once: what they were of is known, so a kill can give it; the old list of what was seen is gone; a card that drops afterwards stays; a deck 0.1.1028 already ran on loses them all the same; a new deck has nothing to lose and is not looked at again',
+      de7('newBack') == 1 and de7('mig.seen') is None and de7('mig.back') == 1 and de7('mig.pool') == '108,109' and de7('mig.free') == 0 and de7('mig.held') is None and de7('mig.n') == 'Pike' and de7('mig.k') == 'staff' and de7('mig.p') == 2 and de7('mig.wuid') == 3
+      and de7('kept.free') == 1 and de7('kept.held') == 108 and de7('kept.u') == 4 and de7('kept.pool') == '108,109'
+      and de7('late.free') == 0 and de7('late.held') is None and de7('late.pool') == '101,105' and de7('late.keptP') == 4 and de7('late.keptN') == 'Kept' and de7('late.odd') is None and de7('late.deck') == 1,
+      (de7('newBack'), de7('mig.back'), de7('mig.pool'), de7('mig.free'), de7('mig.held'), de7('mig.n'), de7('kept.free'), de7('kept.held'), de7('kept.u'), de7('late.free'), de7('late.held'), de7('late.pool'), de7('late.keptP'), de7('late.odd')))
 check('47L the test aid gives one of the known weapons at once, looking at the bags first; with none known it says so and gives none',
       'No weapon is known yet' in str(de7('aidNone')) and de7('aidNoCard') == 0 and de7('aidGot') == 102 and de7('aidSaid') == 'A weapon! Hooked Axe. (/men arena)', (de7('aidNone'), de7('aidGot'), de7('aidSaid')))
 
