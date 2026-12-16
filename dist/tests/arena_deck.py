@@ -44,6 +44,7 @@ function PlaySound(id, channel)
 end
 function heard() local s = table.concat(PLAYED, ",") PLAYED, ASKED, CHANNELS = {}, {}, {} return s end
 function asked() return table.concat(ASKED, ",") end
+function invHead() local TR = MeniscusArena.tray; local o = { TR.label.text }; for _, t in ipairs(TR.tabs or {}) do if t.shown ~= false then o[#o + 1] = t.selected and ("[" .. t.label .. "]") or t.label end end return table.concat(o, " | ") end
 function later(s) NOW = NOW + (s or 1) end
 -- "Spend this card" pressed on the card's page (pinned first, as a left click on its row does); nothing where the page has no such pill
 function spendOf(b) if not (b and b.card) then return end; if S.pin ~= b.card.u then b.scripts.OnClick(b, "LeftButton") end; local pg = win.page; if pg.shown and pg.card == b.card and pg.spend.shown then pg.spend.onClick() end end
@@ -1866,7 +1867,7 @@ xx('function tip(w) GameTooltip.lines = nil; w.scripts.OnEnter(w); return table.
 check('17u a card\'s tooltip says nothing of suits, on the board or in the deck (a game rule: not on every card)',
       all(xe('tip(C[%d])' % i) == 'Click: page\nRight-click: out of the party\nShift-click: flip' and 'beats' not in xe('tip(TL[%d])' % i) and 'against' not in xe('tip(TL[%d])' % i) and xe('tip(TL[%d])' % i).startswith('Click: page') for i in (1, 2, 3)) and 'beats' in xe('AR.SuitWords("%s")' % KEYS[0]), xe('tip(C[%d])' % UP))
 check('17v the boss\'s tooltip says nothing of suits either', xe('tip(C[6])') == 'Click: flip', xe('tip(C[6])'))
-xx('AR:Fight(); AR.Step({ k = "hit", a = %d, t = 4, dmg = 12, hp = 50, s = 1 }, true); f1 = C[6].floats[1].text; l1 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 9, hp = 41, s = -1 }, true); f2 = C[6].floats[2].text; l2 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 10, hp = 31 }, true); f3 = C[6].floats[3].text' % (UP, DOWN, EVEN))
+xx('AR:Fight(); AR.Step({ k = "hit", a = %d, t = 4, dmg = 12, hp = 50, s = 1 }, true); f1 = C[6].floats[1].fs.text; l1 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 9, hp = 41, s = -1 }, true); f2 = C[6].floats[2].fs.text; l2 = win.line.text; AR.Step({ k = "hit", a = %d, t = 4, dmg = 10, hp = 31 }, true); f3 = C[6].floats[3].fs.text' % (UP, DOWN, EVEN))
 check('17w in the fight a blow the suits made harder is marked on its number, and the line says why', xe('f1') == '-12!' and ' beats ' in xe('l1') and xe('f2') == '-9' and ' blunts ' in xe('l2') and xe('f3') == '-10', (xe('f1'), xe('l1'), xe('f2'), xe('l2'), xe('f3')))
 check('17x the fight as played marks its own blows so', xe('(function() for _, e in ipairs(S.result.events) do if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == 4 and e.t == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= nil then return false end end return true end)()' % (UP, DOWN, EVEN)) is True)
 check('17y the guide says there are suits', 'Might beats Guile' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
@@ -2066,7 +2067,7 @@ arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"Th
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier; an ability found is slammed down there too. /men arena fanfare turns that off, and /men arena find epic or find ability shows you one.' in arena_card and 'A card of someone you talked to can do one thing that fits their trade.' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain attacks land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The menu over the tray shows one school alone. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. It grows with every use in a fight, slowly." in arena_card and "gives it up for points, more for a higher tier: they wait, and are placed on any card\'s page with the plus under a stat, as the points of a level are. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. Or it is given up for one ability it came with, in the place of the points: the ability goes to your tray, at a higher level for a higher tier." in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and the boss strikes twice' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three or four creatures in a front and a back row of their own; now and then an elite or a rare alone." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The tray is your inventory: abilities under one tab, weapons under the other, and its menu shows one school, or one kind of weapon, alone. With a card's page open, a heal, a regen and a shield say what they would give on that card. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. It grows with every use in a fight, slowly." in arena_card and "gives it up for points, more for a higher tier: they wait, and are placed on any card\'s page with the plus under a stat, as the points of a level are. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. Or it is given up for one ability it came with, in the place of the points: the ability goes to your tray, at a higher level for a higher tier." in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each of a pack strikes once a round' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -3225,8 +3226,8 @@ nOwn = #AR.PageOf(c1, 1).own
 ''')
 check('25j the tray of abilities stands under the deck\'s list, inside its side: ten places for small cards, five in a row, none shown while the bank holds none, its heading with the count; the list has given up rows for it',
       ae('TR.parent == win') and ae('#TC') == 10 and ae('LY.trayCols') == 5 and ae('LY.trayRows') == 2 and ae('TC[1].w') == 60 and ae('TC[1].h') == 66 and ae('TC[2].point[4]') == 65 and ae('TC[6].point[4]') == 0 and ae('TC[6].point[5]') == ae('TC[1].point[5]') - 71
-      and ae('TC[1].point[5]') == -ae('LY.trayHead') and ae('TC[5].point[4] + TC[5].w <= TR.w') and ae('-TC[10].point[5] + TC[10].h <= TR.h') and ae('shownOf(TC)') == 0 and '0' in ae('TR.label.text') and 'ABILITIES' in ae('TR.label.text') and ae('TR.wheel') is True
-      and ae('-TR.point[5] >= -win.deck.point[5] + win.deck.h + 12 + LY.splitGap') and ae('LY.listRows') == 23, (ae('#TC'), ae('TR.label.text'), ae('LY.listRows')))
+      and ae('TC[1].point[5]') == -ae('LY.trayHead') and ae('TC[5].point[4] + TC[5].w <= TR.w') and ae('-TC[10].point[5] + TC[10].h <= TR.h') and ae('shownOf(TC)') == 0 and ae('invHead()') == 'INVENTORY | [Abilities  0] | Weapons  0' and ae('TR.wheel') is True
+      and ae('-TR.point[5] >= -win.deck.point[5] + win.deck.h + 12 + LY.splitGap') and ae('LY.listRows') == 23, (ae('#TC'), ae('invHead()'), ae('LY.listRows')))
 check('25j2 the page shows a card\'s abilities as small cards and no words: a place for each slot, an empty one a plus; a click on an empty one with nothing in the bank says so and is heard',
       ae('pg.shown') and ae('pg.abil') is None and ae('#SL') == 4 and ae('#OW') == 8 and ae('shownOf(SL)') == ae('nS') and ae('nS') == 1 and ae('shownOf(OW)') == ae('nOwn') and ae('SL[1].parent == pg.abox') and ae('SL[1].w') == 60 and ae('SL[1].point[1]') == 'TOPLEFT'
       and ae('SL[1].point[4]') == 8 + ae('nOwn') * 65 and ae('SL[1].point[5]') == -22 and ae('SL[1].plus.shown') and ae('SL[1].plus.text') == '+' and not ae('SL[1].icon.shown') and not ae('SL[1].disc.shown') and ae('SL[1].item') is None
@@ -3237,7 +3238,7 @@ dA, dB = nil, nil
 for _, d in ipairs(AR.ABILS) do if not AR.Has(f1, d) then if not dA then dA = d elseif not dB then dB = d end end end
 j1 = AR.AbilNew(a, dA); j2 = AR.AbilNew(a, dB); j2.lv = 3
 for n = 1, 11 do AR.AbilNew(a, AR.ABILS[(n % 8) + 1]) end
-AR:Refresh(); L = AR.AbilList(a); firstIs = TC[1].item == L[1]; tenth = TC[10].item == L[10]; lab13 = TR.label.text
+AR:Refresh(); L = AR.AbilList(a); firstIs = TC[1].item == L[1]; tenth = TC[10].item == L[10]; lab13 = invHead()
 sorted = true; for n = 2, #L do local x, y = L[n - 1], L[n]; if AR.ABIL[x.d].word > AR.ABIL[y.d].word or (x.d == y.d and AR.AbilLv(x) < AR.AbilLv(y)) then sorted = false end end
 t2 = tcOf(j2); t2ok = t2 and t2.name.text == AR.ABIL[dB].word and t2.lvl.text == "+2" and t2.icon.shown and t2.icon.file == "Interface/AddOns/Meniscus/Media/" .. AR.MARK[dB][1] .. ".tga" and t2.disc.shown and not t2.plus.shown
 t1 = tcOf(j1); t1lvl = t1 and t1.lvl.text
@@ -3251,7 +3252,7 @@ check('25k an ability is a small card: its emblem on a disc, its name, "+2" in t
 ax('''
 later(); heard(); t2 = tcOf(j2); t2.scripts.OnDragStart(t2); dragOn = S.adrag and S.adrag.item == j2 and S.adrag.card == nil; ghost1 = win.aghost.shown and win.aghost.name.text == AR.ABIL[dB].word and win.aghost.lvl.text == "+2"; hPick = heard()
 OVER = SL[1]; t2.scripts.OnDragStop(t2); OVER = nil; hDrop = heard()
-put1 = c1.ab[1] == j2 and not inBank(j2) and S.adrag == nil and not win.aghost.shown; slot1 = SL[1].item == j2 and SL[1].name.text == AR.ABIL[dB].word and SL[1].lvl.text == "+2" and SL[1].icon.shown and not SL[1].plus.shown; lab12 = TR.label.text
+put1 = c1.ab[1] == j2 and not inBank(j2) and S.adrag == nil and not win.aghost.shown; slot1 = SL[1].item == j2 and SL[1].name.text == AR.ABIL[dB].word and SL[1].lvl.text == "+2" and SL[1].icon.shown and not SL[1].plus.shown; lab12 = invHead()
 acts = {}; for i, o in ipairs(RW[1].act.opts.options()) do acts[o.key] = true end
 later(); heard(); carry(tcOf(j1), SL[1]); swapped = c1.ab[1] == j1 and inBank(j2) and #c1.ab == 1
 dup = AR.AbilNew(a, dA); AR:Refresh(); later(); heard(); carry(tcOf(dup), pg); hHas = heard(); lineHas = win.line.text; hasKept = inBank(dup) and #c1.ab == 1
@@ -3303,7 +3304,7 @@ pgNow = AR.PageOf(hl, 1); ownStill = #pgNow.own == nO; listed = #pgNow.abil == n
 many = { own = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" } }
 ''')
 check('25q what a card knows by itself stands on its page as small cards too, before its slots, in rows of four: locked (a lock on it, plain-edged, no level, not to be dragged or clicked), "Innate" in the tooltip under what it does; one slotted is not among them',
-      ae('onHl') and ae('nO') >= 1 and ae('shownOf(OW)') == ae('nO') and ae('ownOk') is True and ae('ownAt') and ae('slotAfter') and ae('ownTip') == ae('AR.ABIL[ownList[1]].word') and ae('ownLines') == ae('(function() local r, o = AR.AbilRows(ownList[1]), {} for i = 2, #r do o[#o + 1] = r[i][1] end return table.concat(o, " | ") .. " | Innate" end)()') and ae('o1.lock.shown') is True and ae('o1.lock.file').endswith('micro_bound.tga') and not ae('SL[1].lock.shown') and ae('o1.scripts.OnDragStart') is None and ae('o1.scripts.OnClick') is None
+      ae('onHl') and ae('nO') >= 1 and ae('shownOf(OW)') == ae('nO') and ae('ownOk') is True and ae('ownAt') and ae('slotAfter') and ae('ownTip') == ae('AR.ABIL[ownList[1]].word') and ae('ownLines') == ae('(function() local r, o = AR.AbilRows(ownList[1], nil, pg.o.f, 1), {} for i = 2, #r do o[#o + 1] = r[i][1] end return table.concat(o, " | ") .. " | Innate" end)()') and 'Heals ' in ae('ownLines') and ae('o1.lock.shown') is True and ae('o1.lock.file').endswith('micro_bound.tga') and not ae('SL[1].lock.shown') and ae('o1.scripts.OnDragStart') is None and ae('o1.scripts.OnClick') is None
       and ae('gaveH') and ae('SL[1].item == jH') and ae('edgeS') and ae('math.abs(o1.edge.c[1] - 0.2) < 0.001 and math.abs(o1.edge.c[3] - 0.22) < 0.001 and o1.edge.c[4] == 1') and ae('math.abs(SL[1].edge.c[1] - AR.SCHOOL[AR.SchoolOf(dH)].color[1] * 0.55) < 0.001') and ae('ownStill') and ae('listed'), (ae('onHl'), ae('nO'), ae('ownOk'), ae('ownAt'), ae('slotAfter'), ae('ownTip'), ae('ownLines'), ae('edgeS')))
 ax('''
 x1 = AR.AbilNew(a, "hex"); x2 = AR.AbilNew(a, "bane"); r = AR.Add(a, { id = 10, q = 3 }, true)
@@ -3409,12 +3410,12 @@ check('26b an ability\'s words are made from what it does, a short line for each
       and be('L("tithe")') == "Damage 180%|Costs 15% health"
       and be('L("brace")') == "Ward: takes 40% less, 2 turns"
       and be('L("bulwark")') == "Takes the enemy's next 5 attacks, 45% softer|Front row only"
-      and be('L("oath")') == "Regen 30% a turn, 3 turns|Takes the enemy's next 4 attacks, 40% softer|Front row only"
-      and be('L("reprieve")') == "Heal 200%"
+      and be('L("oath")') == "Regen 30% of its healing a turn, 3 turns|Takes the enemy's next 4 attacks, 40% softer|Front row only"
+      and be('L("reprieve")') == "Heal 200% of its healing"
       and be('L("boon")') == "Might: hits 50% harder, 3 turns"
-      and be('L("absolve")') == "Heal 40%|Cleanse"
+      and be('L("absolve")') == "Heal 40% of its healing|Cleanse"
       and be('L("rally")') == "Other cooldowns 1 turn shorter"
-      and be('L("aegis")') == "Shield 120%, 3 turns"
+      and be('L("aegis")') == "Shield 120% of its healing, 3 turns"
       and be('L("slip")') == "Blur: missed 40% more, 2 turns"
       and be('L("sear")') == "Spell damage 70%|Burn 20% a round, 2 rounds"
       and be('L("bolt")') == "Spell damage 100%" and be('L("strike")') == "Damage 100%" and be('AR.ABIL.gash.long') == "Damage 100%. Bleed 25% a round, 3 rounds."
@@ -3617,7 +3618,7 @@ tx2, te = tw.execute, tw.eval
 tx2('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; AR:Fight(); NB = #S.party + 1')
 tx2('''
 -- (a step, and the words that then float over card c)
-function fstep(c, e) for _, f in ipairs(c.floats) do f:Hide() end; later(); heard(); AR.Step(e); return c.floats[1].text, win.line.text, heard() end
+function fstep(c, e) for _, f in ipairs(c.floats) do f:Hide() end; later(); heard(); AR.Step(e); return c.floats[1].fs.text, win.line.text, heard() end
 useF, useL, useH = fstep(C[1], { k = "use", a = 1, d = "howl" })
 fxF, fxL, fxH = fstep(C[6], { k = "fx", a = 1, t = NB, fx = "bleed" })
 bnF, bnL, bnH = fstep(C[2], { k = "fx", a = 1, t = 2, fx = "ward" })
@@ -3684,11 +3685,11 @@ check('27b its foot has its marks: a spiral with the turns between two uses; who
       and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in ce('files').split(' ') + ['micro_hearth', 'micro_bound', 'micro_stat_str', 'micro_stat_int', 'micro_stat_spi', 'noise', 'circle']) and len(ce('files').split(' ')) == 5,
       (ce('mk.gash'), ce('mk.salve'), ce('mk.chorus'), ce('mk.brace'), ce('mk.tempest'), ce('mk.sweep'), ce('mk.first'), ce('marks(SL[1])')))
 cx(r"""
-lab0 = TR.label.text; g0 = FO.get(); n0 = shownOf(TC); opts0 = labels(); same = FO.options() == FO.options(); fangCol = FO.options()[2].label:sub(1, 10)
-FO.set("iron"); f1 = S.afilter; g1 = FO.get(); nm1 = names(); lab1 = TR.label.text
-FO.set("all"); f2 = S.afilter; n2 = shownOf(TC); lab2 = TR.label.text
+lab0 = invHead(); g0 = FO.get(); n0 = shownOf(TC); opts0 = labels(); same = FO.options() == FO.options(); fangCol = FO.options()[2].label:sub(1, 10)
+FO.set("iron"); f1 = S.afilter; g1 = FO.get(); nm1 = names(); lab1 = invHead()
+FO.set("all"); f2 = S.afilter; n2 = shownOf(TC); lab2 = invHead()
 TR.scripts.OnMouseWheel(TR, -1); top1 = S.atop; nmScrolled = names(); FO.set("grace"); top2 = S.atop; nm3 = names(); FO.set("all")
-FO.set("venom"); nV = shownOf(TC); labV = TR.label.text; FO.set("all")
+FO.set("venom"); nV = shownOf(TC); labV = invHead(); FO.set("all")
 FO.set("grace"); AR:AbilFilter("nope"); fBad = S.afilter; AR:AbilFilter(nil); fNil = S.afilter; FO.set("all")
 by, all12 = AR.AbilCounts(a); byIron, byNone = by.iron, by.venom
 st = {}; for _, it in ipairs(AR.AbilList(a, "storm")) do st[#st + 1] = it.d end; st = table.concat(st, ",")
@@ -3698,11 +3699,11 @@ for _, it in ipairs(extra) do for i = #a.abils, 1, -1 do if a.abils[i] == it the
 """)
 check('27c the tray\'s filter is a dropdown at the right of the tray\'s heading, clear of the count: all schools, then each school in the schools\' order and its colour, each with how many of it the bank holds (one slotted is not counted); one kept table; nothing filters at first',
       ce('FL.kind') == 'Dropdown' and ce('FL.parent == TR') and ce('FL.point[1]') == 'TOPRIGHT' and ce('FL.point[4]') == 0 and ce('FL.point[5]') == -1 and ce('FO.h') == 16 and ce('-FL.point[5] + FO.h <= LY.trayHead') and ce('TR.w - FO.minW >= 150') and ce('FL.flevel > TR.flevel')
-      and ce('opts0') == 'all=All schools  12; fang=Fang  3; venom=Venom  0; iron=Iron  3; ember=Ember  0; frost=Frost  0; storm=Storm  2; grave=Grave  0; grace=Grace  3; wild=Wild  0; hex=Hex  1; weapons=Weapons  0' and ce('same') is True and ce('fangCol') == '|cffe58c59'
+      and ce('opts0') == 'all=All schools  12; fang=Fang  3; venom=Venom  0; iron=Iron  3; ember=Ember  0; frost=Frost  0; storm=Storm  2; grave=Grave  0; grace=Grace  3; wild=Wild  0; hex=Hex  1' and ce('same') is True and ce('fangCol') == '|cffe58c59'
       and ce('g0') == 'all' and ce('n0') == 10 and '12' in ce('lab0') and '/' not in ce('lab0') and ce('opts11').startswith('all=All schools  11; fang=Fang  2;'), (ce('opts0'), ce('fangCol'), ce('g0'), ce('lab0'), ce('opts11')))
 check('27d a school chosen shows that school alone, by name, from the top (a long school too, which the wheel then moves), and the count says how many of how many; "All schools" shows every one again; a school the bank has none of shows nothing; what is no school changes nothing',
-      ce('f1') == 'iron' and ce('g1') == 'iron' and ce('nm1') == 'Brace,Guard,Sweep' and '3 / 12' in ce('lab1') and ce('f2') is None and ce('n2') == 10 and '/' not in ce('lab2') and ce('top1') == 1 and ce('nmScrolled').startswith('Guard,') and ce('top2') == 0 and ce('nm3') == 'Chorus,Mend,Salve' and ce('topL1') == 1 and ce('topL2') == 0 and ce('nL') == 10 and ce('topL3') == 1
-      and ce('nV') == 0 and '0 / 12' in ce('labV') and ce('fBad') == 'grace' and ce('fNil') == 'grace' and ce('byIron') == 3 and ce('byNone') is None and ce('all12') == 12 and ce('st') == 'bolt,tempest'
+      ce('f1') == 'iron' and ce('g1') == 'iron' and ce('nm1') == 'Brace,Guard,Sweep' and ce('lab1') == 'INVENTORY | [Abilities  12] | Weapons  0' and ce('f2') is None and ce('n2') == 10 and '/' not in ce('lab2') and ce('top1') == 1 and ce('nmScrolled').startswith('Guard,') and ce('top2') == 0 and ce('nm3') == 'Chorus,Mend,Salve' and ce('topL1') == 1 and ce('topL2') == 0 and ce('nL') == 10 and ce('topL3') == 1
+      and ce('nV') == 0 and ce('labV') == 'INVENTORY | [Abilities  12] | Weapons  0' and ce('fBad') == 'grace' and ce('fNil') == 'grace' and ce('byIron') == 3 and ce('byNone') is None and ce('all12') == 12 and ce('st') == 'bolt,tempest'
       and ce('AR.SchoolOf("mend")') == 'grace' and ce('AR.SchoolOf("gash")') == 'fang' and ce('AR.SchoolOf("nope")') is None and ce('put') is True and ce('all11') == 11 and ce('by2.fang') == 2,
       (ce('f1'), ce('nm1'), ce('lab1'), ce('top1'), ce('nmScrolled'), ce('nm3'), ce('labV'), ce('fBad'), ce('st'), ce('all11')))
 cx(r"""
@@ -3778,7 +3779,7 @@ nA2 = #a.abils; f1 = a.folded; wf1 = wfP.str + wfP.agi + wfP.sta + wfP.int + wfP
 nB = #a.abils; g2 = AR.Claim(a, gh.u, "bane", 1); nB2 = #a.abils; goneG = AR.Find(a, gh.u) == nil; again = AR.Claim(a, gh.u, "plague", 1); plagues = 0; for _, it in ipairs(a.abils) do if it.d == "plague" then plagues = plagues + 1 end end
 -- from the page's menu
 AR:Refresh(); heard(); win.line:SetText(""); MENU = nil; AR:SpendMenu(sp, win); keysM = lb(MENU.opts); nD3, nA3 = #a.deck, #a.abils; MENU.pick("abil:venom")
-line = win.line.text; lineC = win.line.color; snd = heard(); goneS = AR.Find(a, sp.u) == nil; last = a.abils[#a.abils]; lab = TR.label.text; nD4, nA4 = #a.deck, #a.abils
+line = win.line.text; lineC = win.line.color; snd = heard(); goneS = AR.Find(a, sp.u) == nil; last = a.abils[#a.abils]; lab = invHead(); nD4, nA4 = #a.deck, #a.abils
 FO.set("venom"); venomShown = shownOf(TC); venomName = TC[1].name.text; venomLv = TC[1].lvl.text; FO.set("all")
 -- with nobody seated, a card with an ability still has a menu; one without is told how spending goes
 a.party = {}; AR:Refresh(); MENU = nil; AR:SpendMenu(og, win); lone = MENU and lb(MENU.opts); MENU = nil; win.line:SetText(""); AR:SpendMenu(wf, win); wfMenu = MENU and lb(MENU.opts); told = win.line.text
@@ -5303,7 +5304,7 @@ nev0 = #S.result.events
 asked1 = toAsk(); T1 = S.turn
 shownN = 0; for _, b in ipairs(TC) do if b.shown then shownN = shownN + 1 end end
 ask1 = { a = T1.a, n = #T1.list, order = (function() local o = {} for _, r in ipairs(T1.list) do o[#o + 1] = r.o.d end return table.concat(o, ",") end)(), sel = T1.sel.o.d, def = T1.q.def.d, t = T1.t, deft = T1.q.def.t,
-  label = TR.label.text, filter = TR.filter.shown, shownN = shownN, at = S.at, nev = #S.result.events, rise = C[T1.a].riseTo, others = (C[2].riseTo or 0) + (C[3].riseTo or 0), snd = SND[#SND],
+  label = invHead(), filter = TR.filter.shown, shownN = shownN, at = S.at, nev = #S.result.events, rise = C[T1.a].riseTo, others = (C[2].riseTo or 0) + (C[3].riseTo or 0), snd = SND[#SND],
   boltEdge = gold(card("bolt")), strikeEdge = gold(card("strike")), boltItem = card("bolt").item == it, useLine = card("bolt").use.shown,
   alpha = card("bolt").alpha, name1 = TC[1].name.text, nameN = card("withdraw").name.text, rims = rims(), i1 = card("strike").icon.shown and card("strike").icon.file, iN = card("withdraw").icon.shown and card("withdraw").icon.file, round = win.act and win.act.round.text, roundUp = win.act and win.act.round.shown }
 tick(); tick(); waits = { at = S.at, turn = S.turn == T1, state = S.state, again = AR.TurnAsk(), same = S.turn == T1 }
@@ -5381,13 +5382,13 @@ tx_(r"""
 -- played to its end by hand: what is chosen at each asking is taken
 asks = 2; g = 0
 while S.state == "fight" and g < 400 do g = g + 1; if toAsk() then asks = asks + 1; local b; for _, x in ipairs(TC) do if x.shown and x.opt == S.turn.sel then b = x end end; click(b); if S.turn and not S.turn.done then click(b) end end end
-fin = { state = S.state, fights = a.fights, meet = a.meet, turn = S.turn, done = S.live and S.live.done, out = S.result.out, live = S.result.live, tray = TC[1].opt, alpha = TC[1].alpha, filter = TR.filter.shown, label = TR.label.text, rims = rims(),
+fin = { state = S.state, fights = a.fights, meet = a.meet, turn = S.turn, done = S.live and S.live.done, out = S.result.out, live = S.result.live, tray = TC[1].opt, alpha = TC[1].alpha, filter = TR.filter.shown, label = invHead(), rims = rims(),
   raised = (function() local n = 0 for i = 1, #C do if (C[i].riseTo or 0) > 0 then n = n + 1 end end return n end)(), xpNum = type(S.xp) == "number", used = S.result.used ~= nil }
 win.go.onClick(); back = { state = S.state, live = S.live, turn = S.turn, result = S.result }
 """)
 check('44l played to its end by hand the fight is settled once, when its last blow is worked out: one fight counted, the meeting let go, the hand put away and the tray the bank\'s again, nobody raised or rimmed; Continue leaves nothing of it behind',
       te_('fin.state') == 'over' and te_('fin.fights') == te_('f0') + 1 and te_('fin.meet') is None and te_('fin.turn') is None and te_('fin.done') is True and te_('fin.out') in ('win', 'loss', 'time') and te_('fin.live') is None and te_('fin.tray') is None and te_('fin.alpha') == 1
-      and te_('fin.filter') is True and 'ABILITIES' in te_('fin.label') and te_('fin.rims') == '' and te_('fin.raised') == 0 and te_('fin.xpNum') and te_('fin.used') and te_('back.state') == 'ready' and te_('back.live') is None and te_('back.turn') is None and te_('back.result') is None,
+      and te_('fin.filter') is True and te_('fin.label').startswith('INVENTORY | [Abilities  ') and te_('fin.rims') == '' and te_('fin.raised') == 0 and te_('fin.xpNum') and te_('fin.used') and te_('back.state') == 'ready' and te_('back.live') is None and te_('back.turn') is None and te_('back.result') is None,
       (te_('fin.state'), te_('fin.fights'), te_('f0'), te_('fin.out'), te_('fin.tray'), te_('fin.label'), te_('asks')))
 # a choice that can't be done now: a Mend with nobody hurt
 wn2 = fresh()
@@ -5514,7 +5515,7 @@ broke = { ok = ok, fail = MinimalUIDB.arenaturnfail, done = S.live.done, fights 
 g = 0; while S.state == "fight" and g < 50 do tick(); g = g + 1 end; brokeEnd = S.state; win.go.onClick()
 -- the hand can't be drawn: the tray stays the bank's, and it is written down
 MinimalUIDB.arenaturnfail = nil; RUNG(1); begin(); realTray = AR.TurnTray; AR.TurnTray = function() error("no hand") end
-okT = pcall(toAsk); noHand = { fail = MinimalUIDB.arenaturnfail, tray = TC[1].opt, turn = S.turn ~= nil, label = TR.label.text }; AR.TurnTray = realTray
+okT = pcall(toAsk); noHand = { fail = MinimalUIDB.arenaturnfail, tray = TC[1].opt, turn = S.turn ~= nil, label = invHead() }; AR.TurnTray = realTray
 okS = pcall(win.go.onClick); afterS = S.state
 """)
 check('44p a fight in hand left unfinished (a reload) keeps its foe and its dice: fought again it begins blow for blow as it did, and no fight was counted for the first',
@@ -5522,7 +5523,7 @@ check('44p a fight in hand left unfinished (a reload) keeps its foe and its dice
       (ve2_('seed1'), ve2_('n1'), ve2_('head1'), ve2_('again.head'), ve2_('again.fights'), ve2_('fl')))
 check('44q a fault in the fight as it goes on costs the hand and not the fight: written down, fought out by the rules and settled once; a hand that can\'t be drawn leaves the tray the bank\'s, written down, and Skip still ends the fight',
       ve2_('broke.ok') is True and 'engine broke' in (ve2_('broke.fail') or '') and ve2_('broke.done') is True and ve2_('broke.fights') == ve2_('fl') + 1 and ve2_('broke.meet') is None and ve2_('broke.out') in ('win', 'loss', 'time') and ve2_('broke.at') and ve2_('brokeEnd') == 'over'
-      and ve2_('okT') is True and 'no hand' in (ve2_('noHand.fail') or '') and ve2_('noHand.tray') is None and ve2_('noHand.turn') and 'ABILITIES' in ve2_('noHand.label') and ve2_('okS') is True and ve2_('afterS') == 'over',
+      and ve2_('okT') is True and 'no hand' in (ve2_('noHand.fail') or '') and ve2_('noHand.tray') is None and ve2_('noHand.turn') and ve2_('noHand.label').startswith('INVENTORY | [Abilities  ') and ve2_('okS') is True and ve2_('afterS') == 'over',
       (ve2_('broke.ok'), ve2_('broke.fail'), ve2_('broke.done'), ve2_('broke.fights'), ve2_('brokeEnd'), ve2_('noHand.fail'), ve2_('afterS')))
 check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu over the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. Skip lets the rules finish a fight; Pause holds it, and Step shows one turn." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
@@ -5753,11 +5754,11 @@ check('47h the free weapons in order: the strongest first, then by kind, then by
       we7('order') == '105,107,102,109,108,101,106' and we7('nList') == 7, (we7('order'), we7('nList')))
 
 wx7(r"""
--- THE TRAY: "Weapons", the filter's last choice
+-- THE TRAY: "Weapons", its second tab (the filter's last choice until 0.1.1036)
 FO = win.tray.filter.opts; TR = win.tray
 function labels() local t = {}; for i, o in ipairs(FO.options()) do t[i] = o.key .. "=" .. o.label:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end return t end
 L0 = labels(); lastOpt = L0[#L0]; nOpts = #L0
-S.atop = 0; FO.set("weapons"); flt = S.afilter; getW = FO.get(); lab = TR.label.text
+S.atop = 0; AR:InvTab("arms"); flt = S.inv; getW = FO.get(); lab = invHead()
 shown = 0; for _, b in ipairs(TC) do if b.shown then shown = shown + 1 end end
 b1 = TC[1]; b1arm = b1.arm and b1.arm.id; b1name = b1.wname.text; b1head = b1.name.text; b1nameOn = b1.wname.shown; b1wrap = b1.wname.wrap; b1lvl = b1.lvl.text; b1icon = b1.icon.file; b1item = b1.item; b3arm = TC[3].arm and TC[3].arm.id
 function tipOf(b) GameTooltip.lines = nil; GameTooltip.text = nil; b.scripts.OnEnter(b); return (GameTooltip.text or "") .. "|" .. table.concat(GameTooltip.lines or {}, "|") end
@@ -5769,14 +5770,14 @@ function GetTime() CLOCK = (CLOCK or 100) + 5; return CLOCK end
 TC[1].scripts.OnClick(TC[1], "RightButton"); noPage = heard() == NO; bowFree = arm(105) ~= nil
 function tileOf(u) for _, t in ipairs(TL) do if t.shown and t.card and t.card.u == u then return t end end end
 AR:Pin(thug); pg = win.page; slot = pg.wslot; slotShown = slot.shown; slotEmpty = slot.arm == nil and slot.armSlot == true; slotTip = tipOf(slot)
-heard(); TC[1].scripts.OnClick(TC[1], "RightButton"); sndOn = heard() == SEAT; onThug = thug.arm and thug.arm.id; slotArm = slot.arm and slot.arm.id; slotName = slot.wname.text; nTray = 0; for _, b in ipairs(TC) do if b.shown then nTray = nTray + 1 end end; lab2 = TR.label.text
+heard(); TC[1].scripts.OnClick(TC[1], "RightButton"); sndOn = heard() == SEAT; onThug = thug.arm and thug.arm.id; slotArm = slot.arm and slot.arm.id; slotName = slot.wname.text; nTray = 0; for _, b in ipairs(TC) do if b.shown then nTray = nTray + 1 end end; lab2 = invHead()
 -- the page's slot stands among its abilities' cards, not on one of them
 pts = {}; clash = false; for _, b in ipairs(pg.aown) do if b.shown then pts[#pts + 1] = b end end; for _, b in ipairs(pg.aslots) do if b.shown then pts[#pts + 1] = b end end
 for _, b in ipairs(pts) do if b.point[4] == slot.point[4] and b.point[5] == slot.point[5] then clash = true end end; inBox = slot.point[2] == pg.abox
 -- a right click on the slot: back to the tray
 heard(); slot.scripts.OnClick(slot, "RightButton"); sndOff = heard() == UNSEAT; offThug = thug.arm == nil; slotEmpty2 = slot.arm == nil and slot.shown
 -- a click on the slot: the tray shows the weapons (and takes nothing off the card)
-AR.ArmGive(a, blade, nil, thug); FO.set("all"); slot.scripts.OnClick(slot, "LeftButton"); clickFlt = S.afilter; clickKept = thug.arm == blade; AR.ArmTake(a, thug); AR:Refresh()
+AR.ArmGive(a, blade, nil, thug); AR:InvTab("abils"); tabBack = S.inv; slot.scripts.OnClick(slot, "LeftButton"); clickFlt = S.inv; clickKept = thug.arm == blade; AR.ArmTake(a, thug); AR:Refresh()
 -- a beast's page has no such slot
 AR:Pin(wolf); wolfSlot = slot.shown; heard(); TC[1].scripts.OnClick(TC[1], "RightButton"); sndWolf = heard() == NO; wolfArm2 = wolf.arm; line = win.line.text; AR:Pin(wolf)
 -- carried: from the tray onto a card of the board
@@ -5790,21 +5791,21 @@ AR:Pin(thug); slot.scripts.OnDragStart(slot); dragFrom = S.wdrag and S.wdrag.car
 TC[1].scripts.OnDragStart(TC[1]); AR.AbilDropAt = function() return nil end; TC[1].scripts.OnDragStop(TC[1]); nowhere = thug.arm == nil and S.wdrag == nil
 AR.AbilDropAt = realAt; AR:Pin(thug)
 -- an ability carried is still an ability's; the schools show abilities again
-FO.set("all"); fltAll = S.afilter; labAll = TR.label.text; armsLeft = 0; for _, b in ipairs(TC) do if b.arm or (b.wname and b.wname.shown) then armsLeft = armsLeft + 1 end end
-FO.set("weapons"); reName = TC[1].wname.shown and TC[1].wname.text
+AR:InvTab("abils"); fltAll = S.inv; labAll = invHead(); armsLeft = 0; for _, b in ipairs(TC) do if b.arm or (b.wname and b.wname.shown) then armsLeft = armsLeft + 1 end end
+AR:InvTab("arms"); reName = TC[1].wname.shown and TC[1].wname.text
 """)
-check('47i "Weapons" is the tray\'s filter\'s last choice, with how many are free; chosen, the tray shows the free weapons as small cards: the kind\'s emblem, the weapon\'s own name under it ("i\'d rather see the name of the weapon rather than just Axe, Wand, Wand"), the power at the head, and no ability',
-      we7('lastOpt') == 'weapons=Weapons  7' and we7('nOpts') == 12 and we7('flt') == 'weapons' and we7('getW') == 'weapons' and 'WEAPONS' in we7('lab') and '7' in we7('lab') and we7('shown') == 7
+check('47i "Weapons" is the tray\'s second tab, with how many are free (no choice of the filter any more); picked, the tray shows the free weapons as small cards: the kind\'s emblem, the weapon\'s own name under it ("i\'d rather see the name of the weapon rather than just Axe, Wand, Wand"), the power at the head, and no ability',
+      we7('lastOpt') == 'hex=Hex  0' and we7('nOpts') == 11 and we7('flt') == 'arms' and we7('getW') == 'all' and we7('lab').startswith('INVENTORY | Abilities  ') and we7('lab').endswith(' | [Weapons  7]') and we7('shown') == 7
       and we7('b1arm') == 105 and we7('b1name') == 'Kings Bow' and we7('b1head') == '' and we7('b1nameOn') is True and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1lvl'), we7('b1icon')))
 check('47j a weapon\'s tooltip: its name, its kind, its power, and what it does in numbers; nothing else',
       we7('tip1') == 'Kings Bow|Bow|Power 5|Attack +10%|Full strength from the back row|Strike reaches the enemy\'s back row' and we7('tip3') == 'Hooked Axe|Axe|Power 3|Attack +6%|Strike: 25% to cause Bleed', (we7('tip1'), we7('tip3')))
 check('47k a right click on a weapon gives it to the card whose page is open (none open: a no); the page of a card with hands has a slot for one among its abilities\' cards, empty at first, that shows what it holds; a right click on the slot sends it back, a click shows the weapons in the tray; a beast\'s page has no slot and takes none, and the line says why',
       we7('snd0') is True and we7('noPage') is True and we7('sndOn') is True and we7('sndOff') is True and we7('sndWolf') is True and we7('bowFree') is True and we7('slotShown') is True and we7('slotEmpty') is True and we7('slotTip') == 'Weapon|' and we7('onThug') == 105 and we7('slotArm') == 105 and we7('slotName') == 'Kings Bow' and we7('nTray') == 6 and '6' in we7('lab2')
-      and we7('clash') is False and we7('inBox') is True and we7('offThug') is True and we7('slotEmpty2') is True and we7('clickFlt') == 'weapons' and we7('clickKept') is True and we7('wolfSlot') is False and we7('wolfArm2') is None and we7('line') == 'Only a humanoid holds a weapon.',
+      and we7('clash') is False and we7('inBox') is True and we7('offThug') is True and we7('slotEmpty2') is True and we7('tabBack') is None and we7('clickFlt') == 'arms' and we7('clickKept') is True and we7('wolfSlot') is False and we7('wolfArm2') is None and we7('line') == 'Only a humanoid holds a weapon.',
       (we7('noPage'), we7('slotShown'), we7('slotEmpty'), we7('slotTip'), we7('onThug'), we7('slotName'), we7('nTray'), we7('clash'), we7('offThug'), we7('wolfSlot'), we7('line')))
 check('47l a weapon is carried as an ability is: from the tray onto a card, from the page\'s slot out to the tray; let go over nothing it stays where it was; the schools show abilities again, no weapon nor its name left on a tray card, and the weapons again show their names',
       we7('drag') == 105 and we7('ghost') is True and we7('ghostArm') == 105 and we7('dropped') == 105 and we7('ghost2') is False and we7('drag2') is None and we7('dragFrom') is True and we7('back') is True and we7('nowhere') is True
-      and we7('fltAll') is None and 'ABILITIES' in we7('labAll') and we7('armsLeft') == 0 and we7('reName') == 'Kings Bow', (we7('drag'), we7('ghost'), we7('dropped'), we7('dragFrom'), we7('back'), we7('nowhere'), we7('labAll'), we7('armsLeft')))
+      and we7('fltAll') is None and we7('labAll') == 'INVENTORY | [Abilities  0] | Weapons  7' and we7('armsLeft') == 0 and we7('reName') == 'Kings Bow', (we7('drag'), we7('ghost'), we7('dropped'), we7('dragFrom'), we7('back'), we7('nowhere'), we7('labAll'), we7('armsLeft')))
 
 wx7(r"""
 -- THE PICTURE: a card that holds a weapon gets a frame that can hold one
@@ -6027,8 +6028,8 @@ check('47M a weapon found is shown as an ability found is: its small card with i
       de7('okShow') is True and de7('show.shown') is True and de7('show.abil') is True and de7('show.card') is False and de7('show.arm') == 105 and de7('show.name') == 'Kings Bow' and de7('show.word') == 'Kings Bow' and de7('show.say') == 'New weapon' and 'micro_wpn_bow' in de7('show.ghost') and de7('show.isCopy') is True and de7('show.lv') == 5 and de7('colOk') is True
       and de7('after.name') is False and de7('after.arm') is None and de7('after.say') == 'New ability' and de7('after.item') == 'venom', (de7('okShow'), de7('show and show.name'), de7('show and show.say'), de7('show and show.ghost'), de7('after and after.name'), de7('after and after.arm')))
 
-check('47G the guide says it: the tray\'s menu shows your weapons, where they come from, who holds one and where, what each kind does, and what a card without hands has',
-      'The tray\'s menu shows your weapon cards instead. A kill now and then gives one: one of the weapons that have been in your bags or hands, a stronger one more rarely, with its kind and one number, its power, from its quality.' in arena_card and 'becomes a weapon card' not in arena_card and 'A humanoid card holds one, in a slot on its page and in its hand on its picture' in arena_card
+check('47G the guide says it: your weapons are under the inventory\'s Weapons tab, where they come from, who holds one and where, what each kind does, and what a card without hands has',
+      'Your weapon cards are under the inventory\'s Weapons tab. A kill now and then gives one: one of the weapons that have been in your bags or hands, a stronger one more rarely, with its kind and one number, its power, from its quality.' in arena_card and 'becomes a weapon card' not in arena_card and 'A humanoid card holds one, in a slot on its page and in its hand on its picture' in arena_card
       and 'an axe can cause Bleed, a mace can Stun' in arena_card and 'A card without hands fights as if it held a sword of its own tier.' in arena_card)
 
 # 48. THE FIGHT IN ROUNDS (0.1.1029). The player: "i would really like to explore the concept of having octopath -type battles, turn-based, but autobattler with rules, where it's played in rounds. i think it'll make it easier to keep up with who's doing what. there are noises happening that i have no idea what it means or what it's doing. it's hard to keep up with stat ailments, heals, buffs, special attacks, etc." and, on the proposal, "build the rounds as proposed."
@@ -6527,17 +6528,20 @@ function cardFor(i) local j = i - #S.party; if j >= 1 then return C[AR.PARTY + 1
 D = cardFor(foe); foeFull = D.hpNum.text; foeWant = tostring(S.all[foe].hp)
 function hide(c) for _, f in ipairs(c.floats) do f:Hide() end; c.floatSide = nil end
 AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 1, dmg = 12, hp = 41 }); hp1 = D.hpNum.text
-hide(C[1]); AR.Step({ k = "mend", a = 1, t = 1, by = 1, r = 1, tn = 1, heal = 3, hp = 7.6 }); hp2 = C[1].hpNum.text; mendF = C[1].floats[1].text .. ":" .. C[1].floats[1].fsize
+hide(C[1]); AR.Step({ k = "mend", a = 1, t = 1, by = 1, r = 1, tn = 1, heal = 3, hp = 7.6 }); hp2 = C[1].hpNum.text; mendF = C[1].floats[1].fs.text .. ":" .. C[1].floats[1].fs.fsize
 AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 1, dmg = 50, hp = 0 }); hp3 = D.hpNum.text; AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 1, dmg = 50, hp = -4 }); hp4 = D.hpNum.text
 -- WHAT FLOATS OFF A CARD
 FL = AR.FLOAT; hide(D); hide(C[1])
 AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 2, dmg = 12, hp = 41 }); f1 = D.floats[1]
-n1 = { text = f1.text, size = f1.fsize, flags = f1.fflags, parent = f1.parent == D.floatBox, box = D.floatBox.scale, x = f1.x, shown = f1.shown, nf = #D.floats, boxOn = D.floatBox.parent == D.over, boxLvl = D.floatBox.flevel > D.flevel }
-AR.Step({ k = "miss", a = 1, t = foe, by = 1, r = 1, tn = 2 }); f2 = D.floats[2]; n2 = { text = f2.text, size = f2.fsize, col = f2.color[1] .. "," .. f2.color[2] .. "," .. f2.color[3], x = f2.x }
-AR.Step({ k = "fx", a = 1, t = foe, fx = "bleed", by = 1, r = 1, tn = 2 }); n3 = { text = D.floats[3].text, size = D.floats[3].fsize }
-AR.Step({ k = "use", a = 1, d = "howl", by = 1, r = 1, tn = 3 }); u = C[1].floats[1]; n4 = { text = u.text, size = u.fsize, box = C[1].floatBox.scale }
+n1 = { text = f1.fs.text, size = f1.fs.fsize, flags = f1.fs.fflags, parent = f1.parent == D.floatBox, box = D.floatBox.scale, x = f1.x, shown = f1.shown, nf = #D.floats, boxOn = D.floatBox.parent == D.over, boxLvl = D.floatBox.flevel > D.flevel }
+-- (each is a pill: a plate under the words, hung on their two ends, ringed in their colour)
+pl = f1.plate; n1p = { ends = pl.point[1] .. ":" .. tostring(pl.point[2] == f1.fs) .. ":" .. pl.point[3] .. ":" .. pl.point[4], np = pl.npoints, h = pl.h, of = pl.parent == f1, under = pl.flevel < f1.fs.parent.flevel, over = pl.flevel > f1.flevel and f1.flevel > D.floatBox.flevel,
+  ring = table.concat(f1.ring.c, ","), ringOn = f1.ring.of == pl, ringRad = f1.ring.rad, back = table.concat(f1.back.c, ","), backOn = f1.back.of == pl, backRad = f1.back.rad, fsAt = f1.fs.point[1] == "CENTER" and f1.fs.point[2] == f1, shadow = f1.fs.shadow ~= nil, alpha = f1.alpha }
+AR.Step({ k = "miss", a = 1, t = foe, by = 1, r = 1, tn = 2 }); f2 = D.floats[2]; n2 = { text = f2.fs.text, size = f2.fs.fsize, flags = f2.fs.fflags, col = f2.fs.color[1] .. "," .. f2.fs.color[2] .. "," .. f2.fs.color[3], x = f2.x, ring = table.concat(f2.ring.c, ","), ring1 = table.concat(f1.ring.c, ",") }
+AR.Step({ k = "fx", a = 1, t = foe, fx = "bleed", by = 1, r = 1, tn = 2 }); n3 = { text = D.floats[3].fs.text, size = D.floats[3].fs.fsize, ring = D.floats[3].ring.c[1] == D.floats[3].fs.color[1] and D.floats[3].ring.c[3] == D.floats[3].fs.color[3] and D.floats[3].fs.color[3] ~= 1 }
+AR.Step({ k = "use", a = 1, d = "howl", by = 1, r = 1, tn = 3 }); u = C[1].floats[1]; n4 = { text = u.fs.text, size = u.fs.fsize, box = C[1].floatBox.scale }
 AR.Step({ k = "tick", t = 1, by = 1, r = 1, tn = 3, dmg = 4, hp = 3 }); AR.Step({ k = "regen", t = 1, by = 1, r = 1, tn = 3, heal = 2, hp = 5 }); AR.Step({ k = "pay", a = 1, d = "howl", by = 1, r = 1, tn = 3, dmg = 1, hp = 4 })
-n5 = { C[1].floats[2].text .. ":" .. C[1].floats[2].fsize, C[1].floats[3].text .. ":" .. C[1].floats[3].fsize, C[1].floats[4].text .. ":" .. C[1].floats[4].fsize }
+n5 = { C[1].floats[2].fs.text .. ":" .. C[1].floats[2].fs.fsize, C[1].floats[3].fs.text .. ":" .. C[1].floats[3].fs.fsize, C[1].floats[4].fs.text .. ":" .. C[1].floats[4].fs.fsize }
 -- it is there 1.6 s (the fight held all the while), whole until the last 0.4, rising, on its own frame
 function at(dt) AR.Tick(nil, dt); return f1.shown, f1.alpha, f1.point[2] == D.floatBox, f1.point[5] end
 hide(D); AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 4, dmg = 5, hp = 30 }); atEv = S.at
@@ -6554,11 +6558,13 @@ check('49m the guide says it: the list of rules is added to, taken from and reor
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
       fe('hp0.text') == fe('hp0.want') and fe('AR.FLOAT.hp') == 12 and fe('hpK[1]') == 0.7 and fe('hp0.size') == 17 and fe('hpK[2]') > 1 and fe('hp0.sizeBoss') == 12 and fe('hpK[3]') < 0.7 and fe('hp0.sizePack') == round(12 / fe('hpK[3]')) and fe('hp0.flags') == 'OUTLINE' and fe('hp0.pt') == 'CENTER' and fe('hp0.lvl') is True and fe('foeFull') == fe('foeWant') and fe('hp1') == '41' and fe('hp2') == '8' and fe('hp3') == '0' and fe('hp4') == '0',
       (fe('hp0.text'), fe('hp0.want'), fe('hp0.size'), fe('hp0.sizeBoss'), fe('hp0.sizePack'), [fe('hpK[%d]' % i) for i in (1, 2, 3)], fe('hp0.flags'), fe('hp0.pt'), fe('foeFull'), fe('hp1'), fe('hp2'), fe('hp3'), fe('hp4')))
-check('49k what floats off a card is outlined, on a frame that undoes the card\'s scale so that it is one size on every card: a number 26, a word 20; a miss is "MISS" in white, a status its word, an ability its emblem and name; five can float at once, to the left and the right in turn',
-      fe('n1.text') == '-12' and fe('n1.size') == 26 and fe('n1.flags') == 'OUTLINE' and fe('n1.parent') is True and fe('n1.boxOn') is True and fe('n1.boxLvl') is True and fe('n1.nf') == 5 and fe('n1.shown') is True and fe('FL.num') == 26 and fe('FL.word') == 20
-      and fe('n2.text') == 'MISS' and fe('n2.size') == 20 and fe('n2.col') == '0.95,0.95,1' and fe('n1.x') == -fe('n2.x') and abs(fe('n1.x')) == fe('FL.side') and fe('n3.text') == 'Bleed' and fe('n3.size') == 20 and fe('n4.text').endswith('|t Howl') and fe('n4.size') == 20
-      and fe('mendF') == '+3:26' and fe('n5[1]') == '-4:26' and fe('n5[2]') == '+2:26' and fe('n5[3]') == '-1:26' and abs(fe('n1.box') * fe('D.k') - 1) < 1e-9 and abs(fe('kParty') * fe('C[1].k') - 1) < 1e-9 and fe('D.k') != fe('C[1].k'),
-      (fe('n1.text'), fe('n1.size'), fe('n1.flags'), fe('n1.parent'), fe('n1.nf'), fe('n2.text'), fe('n2.size'), fe('n2.col'), fe('n1.x'), fe('n2.x'), fe('n3.text'), fe('n4.text'), [fe('n5[%d]' % i) for i in (1, 2, 3)], fe('n1.box'), fe('D.k'), fe('kParty'), fe('C[1].k')))
+check('49k what floats off a card is a PILL, as the addon\'s own combat numbers in the game are ("the FCT needs to be pills like in game... the fonts are large and still not super easy to read"): a dark round-ended plate under the words, hung on their two ends so it is as wide as they are, ringed in their colour; the words plain on it, a number 14 and a word 11 (26 and 20 before), on a frame that undoes the card\'s scale so that it is one size on every card; a miss is "MISS" in white, a status its word, an ability its emblem and name; five can float at once, to the left and the right in turn',
+      fe('n1.text') == '-12' and fe('n1.size') == 14 and fe('n1.flags') == '' and fe('n1p.shadow') is False and fe('n1.parent') is True and fe('n1.boxOn') is True and fe('n1.boxLvl') is True and fe('n1.nf') == 5 and fe('n1.shown') is True and fe('FL.num') == 14 and fe('FL.word') == 11
+      and fe('n1p.ends') == 'RIGHT:true:RIGHT:9' and fe('n1p.np') == 2 and fe('n1p.h') == 20 and fe('n1p.of') is True and fe('n1p.under') is True and fe('n1p.over') is True and fe('n1p.ring') == '1,1,1,0.7' and fe('n1p.ringOn') is True and fe('n1p.ringRad') == 11
+      and fe('n1p.back') == '0.05,0.05,0.06,0.9' and fe('n1p.backOn') is True and fe('n1p.backRad') == 10 and fe('n1p.fsAt') is True and fe('n1p.alpha') == 1 and fe('n2.ring') == '0.95,0.95,1,0.7' and fe('n2.ring1') == '1,1,1,0.7' and fe('n3.ring') is True
+      and fe('n2.text') == 'MISS' and fe('n2.size') == 11 and fe('n2.flags') == '' and fe('n2.col') == '0.95,0.95,1' and fe('n1.x') == -fe('n2.x') and abs(fe('n1.x')) == fe('FL.side') and fe('n3.text') == 'Bleed' and fe('n3.size') == 11 and fe('n4.text').endswith('|t Howl') and fe('n4.size') == 11
+      and fe('mendF') == '+3:14' and fe('n5[1]') == '-4:14' and fe('n5[2]') == '+2:14' and fe('n5[3]') == '-1:14' and abs(fe('n1.box') * fe('D.k') - 1) < 1e-9 and abs(fe('kParty') * fe('C[1].k') - 1) < 1e-9 and fe('D.k') != fe('C[1].k'),
+      (fe('n1.text'), fe('n1.size'), fe('n1.flags'), fe('n1.parent'), fe('n1.nf'), fe('n1p.ends'), fe('n1p.np'), fe('n1p.h'), fe('n1p.under'), fe('n1p.over'), fe('n1p.ring'), fe('n1p.ringRad'), fe('n1p.back'), fe('n1p.backRad'), fe('n1p.fsAt'), fe('n1p.shadow'), fe('n2.ring'), fe('n3.ring'), fe('n2.text'), fe('n2.size'), fe('n2.col'), fe('n1.x'), fe('n2.x'), fe('n3.text'), fe('n4.text'), fe('mendF'), [fe('n5[%d]' % i) for i in (1, 2, 3)], fe('n1.box'), fe('D.k'), fe('kParty'), fe('C[1].k')))
 check('49l it is there 1.6 s (it was 0.8), whole until the last 0.4, rising all the while on its own frame; then gone',
       fe('FL.dur') == 1.6 and fe('FL.fade') == 0.4 and fe('t1[1]') is True and fe('t1[2]') == 1 and fe('t1[3]') is True and abs(fe('t1[4]') - (6 + 0.5 * fe('FL.rise'))) < 1e-9 and fe('t2[1]') is True and fe('t2[2]') == 1 and abs(fe('t2[4]') - (6 + 1.1 * fe('FL.rise'))) < 1e-9
       and fe('t3[1]') is True and abs(fe('t3[2]') - 0.5) < 1e-9 and fe('t4[1]') is False and fe('heldAt') is True, ([fe('t%d[%d]' % (i, j)) for i in (1, 2, 3, 4) for j in (1, 2, 4)], fe('heldAt')))
@@ -6789,5 +6795,99 @@ check('53b a sound this game does not have is no silence: a game that has answer
 check('53c in a fight watched a cleanse sounds as a status taken off; an enemy down while another stands is heard, whatever its turn has sounded already and using up nothing of the turn\'s one sound; the last enemy down is not heard (the win is, a moment later); a card of yours down is no enemy; the count begins anew with the next fight',
       ne('fighting') is True and ne('hCl') == '165943' and ne('hHit') == '165960' and ne('hD1') == '165951' and ne('hMute') == '' and ne('hD2') == '165951' and ne('hTurn') == '165960' and ne('hD3') == '' and ne('downs') == 3 and ne('hMine') == '165950' and ne('downsMine') == 3 and ne('downsEnd') is None,
       (ne('hCl'), ne('hHit'), ne('hD1'), ne('hMute'), ne('hD2'), ne('hTurn'), ne('hD3'), ne('downs'), ne('hMine'), ne('downsEnd')))
+
+# 54. PILLS, AMOUNTS, AN INVENTORY (0.1.1036). The player: "the FCT needs to be pills like in game i think... let's try pills instead please. also, the answer is yes to the "heals x amount" rather than "200%" or whatever. it's too confusing as it is now. also let's do INVENTORY at the bottom of the deck roster instead of ABILITIES, and put ABILITIES and WEAPONS in there as tabs maybe, with filters for each". (The pill itself: 49k.)
+wpi = fresh()
+pe, px = wpi.eval, wpi.execute
+px(r"""
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TR = win.tray; TC = TR.cards; FO = TR.filter.opts; pg = win.page
+made = {}; for i, f in ipairs(C[1].floats) do made[i] = tostring(f.fs.fflags) .. ":" .. tostring(f.fs.fsize) .. ":" .. tostring(f.shown) end; made = table.concat(made, " ")
+-- A HEALING IS ITS AMOUNT
+F = { heal = 20 }
+h1 = AR.HealAmt(F, 1)(2); hMin = AR.HealAmt(F, 1)(0.001); h3 = AR.HealAmt(F, 3)(2); want3 = math.floor(20 * 2 * AR.AbilPower(3) + 0.5); noHeal = AR.HealAmt({}, 1); noF = AR.HealAmt(nil, 1)
+FW = { heal = 20, arm = { u = 1, id = 1, k = "staff", p = 3 } }; sp = AR.ArmIn(FW).spell; hW = AR.HealAmt(FW, 1)(2); wantW = math.floor(20 * 2 * sp + 0.5)
+function L(d, f, lv) return table.concat(AR.AbilLines(d, f, lv), "|") end
+ln = { rep = L("reprieve", F, 1), rep3 = L("reprieve", F, 3), mend = L("mend", F, 1), aegis = L("aegis", F, 1), salve = L("salve", F, 1), bloom = L("bloom", F, 1), oath = L("oath", F, 1), bolt = L("bolt", F, 1), venom = L("venom", F, 1), guard = L("guard", F, 1),
+  rep0 = L("reprieve"), mend0 = L("mend"), aegis0 = L("aegis"), salve0 = L("salve"), bloom0 = L("bloom"), bolt0 = L("bolt"), repNo = L("reprieve", {}, 1), same = AR.AbilLines("reprieve") == AR.ABIL.reprieve.lines, fresh = AR.AbilLines("reprieve", F, 1) ~= AR.ABIL.reprieve.lines }
+-- THE TOOLTIP: whose amounts
+function tip(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return table.concat(GameTooltip.lines or {}, " | ") end
+function has(sv, w) return sv:find(w, 1, true) ~= nil end
+it = AR.AbilNew(a, "reprieve"); it.lv = 3; AR:Refresh()
+tray0 = tip(TC[1]); c1 = a.deck[1]; AR:Pin(c1); f1 = pg.o.f; healOf = f1.heal; tray1 = tip(TC[1]); wantTray = "Heals " .. AR.HealAmt(f1, 3)(2); wantLv1 = "Heals " .. AR.HealAmt(f1, 1)(2)
+-- (slotted on the card: at the level the card has it at; what it knows by itself: at the first)
+AR.AbilGive(a, it, nil, nil, c1); AR:Refresh(); slotB = nil; for _, b in ipairs(pg.aslots) do if b.shown and b.item == it then slotB = b end end; slotTip = slotB and tip(slotB) or ""; alvOn = pg.o.f.alv and pg.o.f.alv.reprieve
+cast = { AR.TipCaster({ item = it }) }; castIs = cast[1] == pg.o.f; castOwn = { AR.TipCaster({ item = { u = 78, d = "mend", lv = 4 }, own = true }) }; castFresh = { AR.TipCaster({ item = { u = 77, d = "salve", lv = 4 } }) }
+AR:Pin(c1); closed = pg.card == nil; castNone = AR.TipCaster({ item = it })
+-- (a choice of the hand in a fight by hand: the card whose turn it is, not the page's)
+AR:Pin(c1); keep = { S.state, S.turn, S.party }; P2 = { heal = 7, alv = { reprieve = 2 } }
+S.state, S.turn, S.party = "fight", { a = 2 }, { { heal = 99 }, P2 }; hand = { AR.TipCaster({ opt = {}, item = { d = "reprieve" } }) }; handIs = hand[1] == P2; handPage = AR.TipCaster({ item = { d = "reprieve" } }) == pg.o.f
+S.state = "ready"; handOut = AR.TipCaster({ opt = {}, item = { d = "reprieve" } }); S.state, S.turn, S.party = keep[1], keep[2], keep[3]; AR:Pin(c1)
+-- THE TRAY IS THE INVENTORY
+for _, d in ipairs({ "bolt", "guard", "salve" }) do AR.AbilNew(a, d) end
+a.arms = { { u = 901, id = 101, k = "sword", p = 2, n = "Old Blade" }, { u = 902, id = 102, k = "axe", p = 3, n = "Hooked Axe" }, { u = 903, id = 103, k = "axe", p = 1, n = "Camp Axe" }, { u = 904, id = 104, k = "wand", p = 1, n = "Twig" } }
+function shown() local n = 0; for _, b in ipairs(TC) do if b.shown then n = n + 1 end end return n end
+function armsOf() local o = {}; for _, b in ipairs(TC) do if b.shown and b.arm then o[#o + 1] = b.arm.n end end return table.concat(o, ",") end
+function labels() local t = {}; for i, o in ipairs(FO.options()) do t[i] = o.key .. "=" .. o.label:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end return table.concat(t, "; ") end
+refreshes = 0; realRefresh = AR.Refresh; AR.Refresh = function(...) refreshes = refreshes + 1; return realRefresh(...) end
+nAb = #AR.AbilList(a); AR:Refresh(); T1, T2 = TR.tabs[1], TR.tabs[2]
+tabs = { n = #TR.tabs, kind = T1.kind .. "," .. T2.kind, of = T1.parent == TR and T2.parent == TR, h = T1.opts.h, font = T1.opts.font, minW = T1.opts.minW, at1 = T1.point[1] .. ":" .. tostring(T1.point[2] == TR.label) .. ":" .. T1.point[3] .. ":" .. T1.point[4],
+  at2 = T2.point[1] .. ":" .. tostring(T2.point[2] == T1) .. ":" .. T2.point[3] .. ":" .. T2.point[4], lvl = T1.flevel > TR.flevel and T2.flevel > TR.flevel, keys = T1.key .. "," .. T2.key }
+head0 = invHead(); sel0 = { T1.selected, T2.selected }; opts0 = labels(); get0 = FO.get(); filterOn0 = TR.filter.shown
+-- a school under the abilities' tab; the count on the tab stays the whole
+FO.set("grace"); headF = invHead(); nF = shown(); aF = S.afilter
+-- the weapons' tab
+S.atop = 1; r0 = refreshes; fr0 = TR.filter.refreshes or 0; T2.onClick(); r1 = refreshes; headW = invHead(); selW = { T1.selected, T2.selected }; inv1 = S.inv; top1 = S.atop; armsW = armsOf(); optsW = labels(); getW = FO.get(); itemsW = TC[1].item; fr = TR.filter.refreshes
+T2.onClick(); rSame = refreshes
+-- its own filter, a kind of weapon; the abilities' is not touched, and each refuses the other's keys
+FO.set("axe"); wf = S.wfilter; armsAxe = armsOf(); getAxe = FO.get(); headAxe = invHead(); aKept = S.afilter; FO.set("grace"); wfBad = S.wfilter; FO.set("weapons"); wfBad2 = S.wfilter; AR:AbilFilter(nil); wfNil = S.wfilter
+FO.set("wand"); S.atop = 3; FO.set("all"); wfAll = S.wfilter; topAll = S.atop; FO.set("axe")
+listAxe = #AR.ArmList(a, "axe"); listAll = #AR.ArmList(a); listNone = #AR.ArmList(a, "bow")
+-- back to the abilities: their school is still set, the weapons' kind kept for the next time
+T1.onClick(); headB = invHead(); invB = S.inv; getB = FO.get(); nB = shown(); FO.set("axe"); aBad = S.afilter; FO.set("weapons"); aBad2 = S.afilter; FO.set("all"); aAll = S.afilter; wKept = S.wfilter
+AR:InvTab("arms"); armsBack = armsOf(); AR:InvTab("nonsense"); invOdd = S.inv; AR:InvTab("arms")
+-- (a tab picked starts at its top, a long one too, whatever the other was wheeled to)
+FO.set("all"); for i = 1, 12 do a.arms[#a.arms + 1] = { u = 910 + i, id = 101, k = "sword", p = 1, n = "Spare " .. i } end; AR:InvTab("abils"); S.atop = 1; AR:InvTab("arms"); topLong = S.atop; nLong = shown(); for i = 1, 12 do table.remove(a.arms) end; FO.set("axe"); AR:Refresh()
+-- the hand of a fight by hand takes the tray's place: no tab, no filter; the tabs are back after
+AR.TurnTray({ list = {}, a = 1 }); handTabs = { T1.shown, T2.shown, TR.filter.shown }; AR:Refresh(); backTabs = { T1.shown, T2.shown, TR.filter.shown }
+AR.Refresh = realRefresh
+-- A PILL TAKEN AGAIN starts whole, in the new words' colour and size
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; fighting = S.state == "fight"
+D = C[1]; for _, f in ipairs(D.floats) do f:Hide() end; AR.Step({ k = "mend", a = 1, t = 1, heal = 3, hp = 9 }); p1 = D.floats[1]; ring1 = table.concat(p1.ring.c, ","); size1 = p1.fs.fsize; AR.Tick(nil, AR.FLOAT.dur - 0.2); faded = p1.alpha; p1:Hide()
+AR.Step({ k = "skip", a = 1 }); again = D.floats[1] == p1 and p1.shown; ring2 = table.concat(p1.ring.c, ","); size2 = p1.fs.fsize; alpha2 = p1.alpha; t2 = p1.t; words2 = p1.fs.text; col2 = table.concat(p1.fs.color, ",")
+-- (all five up: the first is taken again; a card laid anew has none)
+for i = 1, 5 do AR.Step({ k = "skip", a = 1 }) end; nUp = 0; for _, f in ipairs(D.floats) do if f.shown then nUp = nUp + 1 end end
+""")
+check('54a a healing is its amount: the card\'s healing, by the ability\'s share and its level and a weapon\'s bonus to spells, as the fight works it out, never less than 1; none for one with no healing of its own',
+      pe('h1') == 40 and pe('hMin') == 1 and pe('h3') == pe('want3') and pe('h3') > 40 and pe('noHeal') is None and pe('noF') is None and pe('sp') > 1 and pe('hW') == pe('wantW') and pe('hW') > 40,
+      (pe('h1'), pe('hMin'), pe('h3'), pe('want3'), pe('noHeal'), pe('sp'), pe('hW'), pe('wantW')))
+check('54b an ability\'s lines for a card that is known say what a heal, a regen and a shield give ("heals x amount"); for none they say whose share it is ("of its healing"), a plain heal just "Heal"; damage and the rest are as they were, and the lines kept for an ability are not written over',
+      pe('ln.rep') == 'Heals 40' and pe('ln.rep3') == 'Heals %d' % pe('want3') and pe('ln.mend') == 'Heals 20' and pe('ln.aegis') == 'Shield 24, 3 turns' and pe('ln.salve') == 'Regen 10 a turn, 3 turns' and pe('ln.bloom') == 'Heals 12|Regen 6 a turn, 2 turns'
+      and pe('ln.oath').startswith('Regen 6 a turn, 3 turns|Takes the enemy') and pe('ln.bolt') == pe('ln.bolt0') and pe('ln.bolt') == 'Spell damage 100%' and pe('ln.venom') == 'Damage 100%|Poison 25% a round, 3 rounds' and pe('ln.guard').startswith('Takes the enemy')
+      and pe('ln.rep0') == 'Heal 200% of its healing' and pe('ln.mend0') == 'Heal' and pe('ln.aegis0') == 'Shield 120% of its healing, 3 turns' and pe('ln.salve0') == 'Regen 50% of its healing a turn, 3 turns' and pe('ln.bloom0') == 'Heal 60% of its healing|Regen 30% of its healing a turn, 2 turns'
+      and pe('ln.repNo') == pe('ln.rep0') and pe('ln.same') is True and pe('ln.fresh') is True,
+      tuple(pe('ln.' + k) for k in ('rep', 'rep3', 'mend', 'aegis', 'salve', 'bloom', 'oath', 'bolt', 'venom', 'rep0', 'mend0', 'aegis0', 'salve0', 'bloom0', 'repNo', 'same', 'fresh')))
+check('54c whose amounts a tooltip says: with no page open, nobody\'s (the share); with one open, that card\'s, an ability of the tray at its own level, one slotted at the level the card has it at, one the card came with at the first; a choice of the hand in a fight by hand is the card\'s whose turn it is, whatever page is open, and nobody\'s outside a fight',
+      pe('has(tray0, "Heal 200% of its healing")') and not pe('has(tray0, "Heals ")') and pe('healOf') >= 1 and pe('has(tray1, wantTray)') and pe('wantTray') != pe('wantLv1') and not pe('has(tray1, "200%")') and pe('slotB ~= nil') and pe('has(slotTip, wantTray)') and pe('alvOn') == 3
+      and pe('castIs') is True and pe('cast[2]') == 3 and pe('castOwn[2]') == 1 and pe('castFresh[2]') == 4 and pe('closed') is True and pe('castNone') is None
+      and pe('handIs') is True and pe('hand[2]') == 2 and pe('handPage') is True and pe('handOut') is None,
+      (pe('tray0')[-60:], pe('tray1')[-60:], pe('wantTray'), pe('wantLv1'), pe('slotTip')[-60:], pe('alvOn'), pe('cast[2]'), pe('castOwn[2]'), pe('castFresh[2]'), pe('closed'), pe('castNone'), pe('handIs'), pe('hand[2]'), pe('handPage'), pe('handOut')))
+check('54d the tray is the INVENTORY: that heading, and beside it two tabs, pills, Abilities and Weapons, each with how many it holds, the one that is up lit; the menu at the right is the filter of the tab that is up, the schools under the abilities\' (and no "Weapons" among them)',
+      pe('tabs.n') == 2 and pe('tabs.kind') == 'Pill,Pill' and pe('tabs.of') is True and pe('tabs.h') == 16 and pe('tabs.font') == 9 and pe('tabs.minW') == 0 and pe('tabs.at1') == 'LEFT:true:RIGHT:8' and pe('tabs.at2') == 'LEFT:true:RIGHT:4' and pe('tabs.lvl') is True and pe('tabs.keys') == 'abils,arms'
+      and pe('head0') == 'INVENTORY | [Abilities  %d] | Weapons  4' % pe('nAb') and pe('sel0[1]') is True and pe('sel0[2]') is False and pe('opts0').startswith('all=All schools  %d; fang=Fang  0;' % pe('nAb')) and 'eapons' not in pe('opts0') and pe('opts0').count(';') == 10 and pe('get0') == 'all' and pe('filterOn0') is True
+      and pe('headF') == pe('head0') and pe('aF') == 'grace' and 0 < pe('nF') < pe('nAb'),
+      (pe('tabs.kind'), pe('tabs.at1'), pe('tabs.at2'), pe('tabs.keys'), pe('head0'), pe('opts0'), pe('get0'), pe('headF'), pe('nF'), pe('nAb')))
+check('54e the Weapons tab clicked: the tray shows the free weapons from the top, the tab lit, drawn once (and not again by a second click); its filter is the kinds of weapon, each with how many, "all" first; a kind chosen shows that kind alone and leaves the abilities\' school be; neither tab takes the other\'s choices, nor nothing',
+      pe('r1') == pe('r0') + 1 and pe('rSame') == pe('r1') and pe('headW') == 'INVENTORY | Abilities  %d | [Weapons  4]' % pe('nAb') and pe('selW[1]') is False and pe('selW[2]') is True and pe('inv1') == 'arms' and pe('top1') == 0 and pe('armsW') == 'Hooked Axe,Old Blade,Camp Axe,Twig' and pe('itemsW') is None and pe('fr') == pe('fr0') + 1
+      and pe('optsW') == 'all=All kinds  4; sword=Sword  1; axe=Axe  2; mace=Mace  0; dagger=Dagger  0; fist=Fist  0; polearm=Polearm  0; staff=Staff  0; wand=Wand  1; bow=Bow  0; gun=Gun  0; crossbow=Crossbow  0; thrown=Thrown  0' and pe('getW') == 'all'
+      and pe('wf') == 'axe' and pe('armsAxe') == 'Hooked Axe,Camp Axe' and pe('getAxe') == 'axe' and pe('headAxe') == pe('headW') and pe('aKept') == 'grace' and pe('wfBad') == 'axe' and pe('wfBad2') == 'axe' and pe('wfNil') == 'axe' and pe('wfAll') is None and pe('topAll') == 0
+      and pe('listAxe') == 2 and pe('listAll') == 4 and pe('listNone') == 0,
+      (pe('r0'), pe('r1'), pe('rSame'), pe('headW'), pe('inv1'), pe('top1'), pe('armsW'), pe('optsW'), pe('getW'), pe('wf'), pe('armsAxe'), pe('getAxe'), pe('aKept'), pe('wfBad'), pe('wfBad2'), pe('wfNil'), pe('wfAll'), pe('topAll'), pe('listAxe'), pe('listAll')))
+check('54f back on the Abilities tab the school chosen before is still set and the weapons\' kind is kept for the next time; a tab of no name is the abilities\'; in a fight by hand the hand takes the tray\'s place and neither tab nor filter shows, and they are back after',
+      pe('headB') == 'INVENTORY | [Abilities  %d] | Weapons  4' % pe('nAb') and pe('invB') is None and pe('getB') == 'grace' and pe('nB') == pe('nF') and pe('aBad') == 'grace' and pe('aBad2') == 'grace' and pe('aAll') is None and pe('wKept') == 'axe' and pe('armsBack') == 'Hooked Axe,Camp Axe' and pe('invOdd') is None and pe('topLong') == 0 and pe('nLong') == 10
+      and pe('handTabs[1]') is False and pe('handTabs[2]') is False and pe('handTabs[3]') is False and pe('backTabs[1]') is True and pe('backTabs[2]') is True and pe('backTabs[3]') is True,
+      (pe('headB'), pe('invB'), pe('getB'), pe('nB'), pe('aBad'), pe('aBad2'), pe('aAll'), pe('wKept'), pe('armsBack'), pe('invOdd'), [pe('handTabs[%d]' % i) for i in (1, 2, 3)], [pe('backTabs[%d]' % i) for i in (1, 2, 3)]))
+check('54g a pill is made plain, at a word\'s size, and hidden; taken again it starts whole: ringed in the new words\' colour, at their size, not faded as the last was; with all five up the first is taken again',
+      pe('made') == ' '.join([':11:false'] * 5) and pe('fighting') is True and pe('size1') == 14 and pe('ring1').endswith(',0.7') and pe('faded') < 1 and pe('again') is True and pe('size2') == 11 and pe('ring2') != pe('ring1') and pe('ring2').endswith(',0.7') and pe('ring2').startswith(pe('col2')) and pe('alpha2') == 1 and pe('t2') == 0 and pe('words2') == 'stunned' and pe('nUp') == 5,
+      (pe('made'), pe('fighting'), pe('size1'), pe('ring1'), pe('faded'), pe('again'), pe('size2'), pe('ring2'), pe('col2'), pe('alpha2'), pe('t2'), pe('words2'), pe('nUp')))
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

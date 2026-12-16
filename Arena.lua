@@ -1276,19 +1276,21 @@ end
 -- it can be done are facts apart (AR.AbilTo, AR.AbilStat, `ab.cd`), shown
 -- as marks on its small card and as one line of its tooltip.
 -- (a status, as a line: its name, what it does, how long)
-function AR.FxSays(o, spell, foe, bare)
+function AR.FxSays(o, spell, foe, bare, amt)
     local k, n, v = o[1], o[2], o[3]
     local fx = AR.FX[k]
     local r = span(n, foe)
     if fx.dot then return fx.word .. " " .. pct(v) .. " a " .. (foe and "round" or "turn") .. ", " .. r end
-    if k == "shield" then return "Shield " .. pct(v) .. ", " .. r end
-    if k == "regen" then return "Regen " .. pct(v) .. " a turn, " .. r end
+    -- (what comes of a card's healing: the amount itself where the card
+    -- is known, `amt`; else whose share it is)
+    if k == "shield" then return "Shield " .. (amt and amt(v) or (pct(v) .. " of its healing")) .. ", " .. r end
+    if k == "regen" then return "Regen " .. (amt and amt(v) or (pct(v) .. " of its healing")) .. " a turn, " .. r end
     local does = k == "weak" and "hits 30% softer" or k == "blind" and "misses more" or k == "mark" and ("takes " .. pct(v) .. " more")
         or k == "seal" and "no spells or tricks" or k == "ward" and ("takes " .. pct(v) .. " less") or k == "might" and ("hits " .. pct(v) .. " harder")
         or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of attacks") or ""
     return (bare and "" or (fx.word .. ": ")) .. does .. ", " .. r
 end
-function AR.ArtText(ab)
+function AR.ArtText(ab, amt)
     local to = ab.to or "foe"
     local foe = to == "foe" or to == "foes"
     local out, tags = {}, {}
@@ -1326,10 +1328,10 @@ function AR.ArtText(ab)
             if #tags < 2 then tags[#tags + 1] = AR.FX[o[1]].word:lower() end
         end
     else
-        if ab.heal then out[#out + 1] = "Heal" .. (ab.heal ~= 1 and (" " .. pct(ab.heal)) or "") end
+        if ab.heal then out[#out + 1] = amt and ("Heals " .. amt(ab.heal)) or ("Heal" .. (ab.heal ~= 1 and (" " .. pct(ab.heal) .. " of its healing") or "")) end
         if ab.cleanse then out[#out + 1] = "Cleanse" end
         if ab.cool then out[#out + 1] = "Other cooldowns " .. span(ab.cool) .. " shorter" end
-        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false) end
+        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, amt) end
         if ab.guard then
             out[#out + 1] = "Takes the enemy's next " .. ab.guard[1] .. " attacks, " .. pct(ab.guard[2]) .. " softer"
             out[#out + 1] = "Front row only"
@@ -1344,7 +1346,7 @@ function AR.ArtText(ab)
         end
     end
     if ab.cost then out[#out + 1] = "Costs " .. pct(ab.cost) .. " health" end
-    for _, o in ipairs(ab.me or {}) do out[#out + 1] = "Self: " .. AR.FxSays(o, ab.spell, false, not (AR.FX[o[1]].dot or o[1] == "shield" or o[1] == "regen")) end
+    for _, o in ipairs(ab.me or {}) do out[#out + 1] = "Self: " .. AR.FxSays(o, ab.spell, false, not (AR.FX[o[1]].dot or o[1] == "shield" or o[1] == "regen"), amt) end
     return table.concat(tags, ", "), out
 end
 -- Who an ability is for, as words, and the key of it.
@@ -4384,7 +4386,37 @@ end
 -- A list of { words, r, g, b } for AR.ShowTip, the first its title. That
 -- the stat is a row and not a mark beside the name: Claude's (one rule
 -- for every row).
-function AR.AbilRows(d, title)
+--
+-- A HEALING IS ITS AMOUNT (0.1.1036). The player, of "Heal 200%" on
+-- Reprieve: "how does this work? 200%?", and then: "the answer is yes to
+-- the "heals x amount" rather than "200%" or whatever. it's too confusing
+-- as it is now". The share was of the card's own healing (what its Spirit
+-- gives; its page says "a healing of N"), which the words never said. So
+-- where the card is known (`f`, with the ability at level `lv`) a heal, a
+-- regen and a shield say what they give, worked out as the fight does
+-- (AR.Battle: the card's healing, the share, the ability's level, a
+-- weapon's bonus to spells; never less than 1); where no card is known the
+-- share is still said, and now of what: "of its healing". The card is
+-- AR.TipCaster's: whose turn it is, in a fight by hand; else the card
+-- whose page is open. DAMAGE STAYS A SHARE: what a hit does depends on who
+-- is hit (its armour, its row), so no one number would be true.
+function AR.HealAmt(f, lv)
+    if type(f) ~= "table" or not plain(f.heal) then return nil end
+    local arm = AR.ArmIn and AR.ArmIn(f) or nil
+    local k = f.heal * AR.AbilPower(lv) * ((arm and plain(arm.spell)) and arm.spell or 1)
+    return function(share) return max(1, floor(k * share + 0.5)) end
+end
+function AR.AbilLines(d, f, lv)
+    local ab = AR.ABIL[d or ""]
+    if not ab then return nil end
+    local amt = AR.HealAmt(f, lv)
+    if not amt then return ab.lines end
+    if d == "mend" then return { "Heals " .. amt(1) } end
+    if not ab.art then return ab.lines end
+    local _, lines = AR.ArtText(ab, amt)
+    return lines
+end
+function AR.AbilRows(d, title, f, lv)
     local ab = AR.ABIL[d or ""]
     if not ab then return nil end
     local body = { 0.86, 0.86, 0.9 }
@@ -4404,7 +4436,7 @@ function AR.AbilRows(d, title)
     if ab.cd then row(AR.Ico("micro_hearth"), ab.cd .. (ab.cd == 1 and " round" or " rounds"), body) end
     local does = AR.AbilDoes(d)
     local blank = "|T" .. MEDIA .. "blank.tga:12:12|t"
-    for i, l in ipairs(ab.lines) do row((i == 1 and does) and AR.Ico(does, side) or blank, l, body) end
+    for i, l in ipairs(AR.AbilLines(d, f, lv)) do row((i == 1 and does) and AR.Ico(does, side) or blank, l, body) end
     return rows
 end
 -- A CARD FOUND, PLAYED ON THE SCREEN (0.1.973). The player: "when cards
@@ -5535,20 +5567,7 @@ local function makeCard(i, host)
         box:SetFrameLevel(c:GetFrameLevel() + 14)
         c.floatBox = box
     end
-    for n = 1, 5 do
-        local fs = text(c.floatBox or over, 15, true)
-        if c.floatBox then
-            ns:SetFont(fs, AR.FLOAT.word, "OUTLINE", true)
-            fs.size = AR.FLOAT.word
-            if fs.SetShadowOffset then
-                fs:SetShadowOffset(1.5, -1.5)
-                fs:SetShadowColor(0, 0, 0, 1)
-            end
-        end
-        fs:SetPoint("CENTER")
-        fs:Hide()
-        c.floats[n] = fs
-    end
+    for n = 1, 5 do c.floats[n] = AR.FloatMake(c.floatBox or over, c:GetFrameLevel() + 14) end
     c.over = over
     -- stamina: pips on the picture's corner, over the figure (a card of
     -- the deck only)
@@ -5731,24 +5750,61 @@ end
 -- shadowed, on a frame that undoes the card's scale so that it is the same
 -- size on every card, a number 26 pt and a word 20, there 1.6 s, a miss
 -- white and in capitals. `big`: a number.
-AR.FLOAT = { hp = 12, num = 26, word = 20, dur = 1.6, fade = 0.4, rise = 34, side = 30, miss = { 0.95, 0.95, 1 } }
+--
+-- EACH IS A PILL (0.1.1036). The player, of the 26 and 20 pt outlined
+-- words of 0.1.1031: "the FCT needs to be pills like in game i think. it's
+-- still odd, and the fonts are large and still not super easy to read.
+-- let's try pills instead please". "Like in game" is the addon's own
+-- combat numbers (Nameplates.lua, "A critical sits on a pill: dark, with a
+-- hairline ring in the number's own colour"), so that is what each is: a
+-- dark round-ended plate, a hairline ring in the words' colour, the words
+-- on it plain (no outline, no shadow: the plate is what they are read
+-- against). As there, the plate is a frame of its own UNDER the words',
+-- hung on the words' two ends, so it is as wide as they are with nothing
+-- measured. The sizes (a number 14, a word 11, the plate 20 high) and
+-- that every one has the plate, not the criticals alone: Claude's.
+AR.FLOAT = { hp = 12, num = 14, word = 11, high = 20, pad = 9, ring = 0.7, fill = 0.9, dur = 1.6, fade = 0.4, rise = 34, side = 30, miss = { 0.95, 0.95, 1 } }
+function AR.FloatMake(parent, level)
+    local FL = AR.FLOAT
+    local p = CreateFrame("Frame", nil, parent)
+    p:SetSize(10, FL.high)
+    p:SetPoint("CENTER")
+    p:SetFrameLevel(level + 1)
+    local plate = CreateFrame("Frame", nil, p)
+    plate:SetFrameLevel(level + 2)
+    local top = CreateFrame("Frame", nil, p)
+    top:SetAllPoints(p)
+    top:SetFrameLevel(level + 3)
+    p.fs = text(top, FL.word, true)
+    ns:SetFont(p.fs, FL.word, "", true)
+    p.fs.size = FL.word
+    p.fs:SetPoint("CENTER", p, "CENTER", 0, 0)
+    plate:SetHeight(FL.high)
+    plate:SetPoint("LEFT", p.fs, "LEFT", -FL.pad, 0)
+    plate:SetPoint("RIGHT", p.fs, "RIGHT", FL.pad, 0)
+    p.ring = ns.RoundedRect(plate, -7, -1, FL.high / 2 + 1, 1, 1, 1, FL.ring)
+    p.back = ns.RoundedRect(plate, -6, 0, FL.high / 2, 0.05, 0.05, 0.06, FL.fill)
+    p.plate = plate
+    p:Hide()
+    return p
+end
 local function float(c, words, col, big)
-    local fs = c.floats[1]
-    for _, f in ipairs(c.floats) do if not f:IsShown() then fs = f break end end
-    if c.floatBox then
-        c.floatBox:SetScale(1 / ((plain(c.k) and c.k > 0) and c.k or 1))
-        local size = big and AR.FLOAT.num or AR.FLOAT.word
-        if fs.size ~= size then
-            fs.size = size
-            ns:SetFont(fs, size, "OUTLINE", true)
-        end
+    local p = c.floats[1]
+    for _, f in ipairs(c.floats) do if not f:IsShown() then p = f break end end
+    if c.floatBox then c.floatBox:SetScale(1 / ((plain(c.k) and c.k > 0) and c.k or 1)) end
+    local size = big and AR.FLOAT.num or AR.FLOAT.word
+    if p.fs.size ~= size then
+        p.fs.size = size
+        ns:SetFont(p.fs, size, "", true)
     end
-    fs:SetText(words)
-    fs:SetTextColor(col[1], col[2], col[3])
-    fs.t = 0
-    fs.x = (c.floatSide or 1) * AR.FLOAT.side
+    p.fs:SetText(words)
+    p.fs:SetTextColor(col[1], col[2], col[3])
+    p.ring(col[1], col[2], col[3], AR.FLOAT.ring)
+    p.t = 0
+    p.x = (c.floatSide or 1) * AR.FLOAT.side
     c.floatSide = -(c.floatSide or 1)
-    fs:Show()
+    p:SetAlpha(1)
+    p:Show()
 end
 
 -- A fighter onto a card of the table. The picture is asked for only when
@@ -6448,7 +6504,8 @@ function AR.AbilTip(b)
     local item = b and b.item
     local ab = item and AR.ABIL[item.d]
     if not ab then return false end
-    local lines = AR.AbilRows(item.d, b.own and ab.word or AR.AbilWord(item))
+    local f, lv = AR.TipCaster(b)
+    local lines = AR.AbilRows(item.d, b.own and ab.word or AR.AbilWord(item), f, lv)
     if b.own then lines[#lines + 1] = { "Innate", 0.5, 0.5, 0.54 } end
     -- (how far it is to its next level, in uses)
     local have, need = AR.AbilUses((not b.own) and item or nil)
@@ -6552,6 +6609,24 @@ local function picked()
     local p = win and win.page
     if not (p and p.card and p.o) then return nil end
     return p.card, p.o.f
+end
+-- Whose amounts an ability's tooltip says (AR.HealAmt), and at what level
+-- of the ability: the card whose turn it is, for a choice of its hand;
+-- else the card whose page is open. The level is the one the card has it
+-- at; for one it has not (the tray's), the ability's own.
+function AR.TipCaster(b)
+    local f
+    if b.opt then
+        f = (S.state == "fight" and S.turn and S.party) and S.party[S.turn.a] or nil
+    else
+        local _, pf = picked()
+        f = pf
+    end
+    if type(f) ~= "table" then return nil end
+    local item = b.item
+    local lv = f.alv and item and f.alv[item.d or ""]
+    if not lv then lv = (item and item.u and not b.own) and AR.AbilLv(item) or 1 end
+    return f, lv
 end
 -- (a rule is set between fights only: while one is shown the rows say what
 -- the rules are and a choice made changes nothing, which is heard)
@@ -7022,7 +7097,6 @@ function AR:Refresh()
     end
     if not (turn and okHand) and not AR.ArmTray(a) then
         local abils = AR.AbilList(a, S.afilter)
-        local _, all = AR.AbilCounts(a)
         S.atop = AR.TrayTop(#abils, S.atop, TRAY_COLS, TRAY_ROWS)
         for n, b in ipairs(win.tray.cards) do
             local item = abils[S.atop * TRAY_COLS + n]
@@ -7032,9 +7106,7 @@ function AR:Refresh()
             b:SetAlpha(1)
             if b.wait then b.wait:Hide() end
         end
-        win.tray.label:SetText("ABILITIES  " .. hex(T.text) .. (S.afilter and (#abils .. " / " .. all) or all) .. "|r")
-        win.tray.filter:SetShown(true)
-        if win.tray.filter.Refresh then win.tray.filter:Refresh() end
+        AR.InvHead(a)
     end
     local th, ty = AR.DeckThumb(#list, S.top, LIST_ROWS, LIST_H)
     win.deckThumb:SetShown(th ~= nil)
@@ -7603,6 +7675,7 @@ end
 -- how many of it the bank holds. One kept table, written anew at each asking.
 local FILTER = {}
 function AR.FilterOpts(a)
+    if S.inv == "arms" then return AR.ArmFilterOpts(a) end
     local by, n = {}, 0
     if a then by, n = AR.AbilCounts(a) end
     FILTER[1] = FILTER[1] or { key = "all" }
@@ -7611,18 +7684,75 @@ function AR.FilterOpts(a)
         FILTER[i + 1] = FILTER[i + 1] or { key = sk }
         FILTER[i + 1].label = hex(AR.SCHOOL[sk].color) .. AR.SCHOOL[sk].word .. "|r  " .. (by[sk] or 0)
     end
-    -- (the weapons, last: 0.1.1027)
-    local wn = #AR.SCHOOLS + 2
-    FILTER[wn] = FILTER[wn] or { key = "weapons" }
-    FILTER[wn].label = "Weapons  " .. (a and #AR.ArmList(a) or 0)
     return FILTER
 end
--- The filter set: a school alone in the tray, from its top; "all": every one.
-function AR:AbilFilter(school)
-    if school ~= "all" and school ~= "weapons" and not AR.SCHOOL[school or ""] then return end
-    S.afilter = school ~= "all" and school or nil
+-- THE TRAY IS THE INVENTORY, ABILITIES AND WEAPONS ITS TABS (0.1.1036).
+-- Until now the weapons were the LAST CHOICE of the abilities' filter
+-- (0.1.1027), under the heading ABILITIES. The player: "let's do
+-- INVENTORY at the bottom of the deck roster instead of ABILITIES, and put
+-- ABILITIES and WEAPONS in there as tabs maybe, with filters for each".
+-- So the heading is INVENTORY, with two tabs beside it, each with how
+-- many it holds (`S.inv`: "arms" the weapons', else the abilities'); the
+-- menu at the right is the filter of the tab that is up, and each tab
+-- keeps its own (`S.afilter` a school, `S.wfilter` a kind of weapon). The
+-- tabs are pills (as the Bestiary's and the Quests' are), the one that is
+-- up lit. That the weapons' filter is by KIND (sword, axe...), and every
+-- kind listed with its count as the schools are: Claude's.
+AR.ARM_FILTER = {}
+function AR.ArmFilterOpts(a)
+    local F, by, n = AR.ARM_FILTER, {}, 0
+    for _, w in ipairs(a and a.arms or {}) do
+        if type(w) == "table" and AR.ARM[w.k or ""] then by[w.k], n = (by[w.k] or 0) + 1, n + 1 end
+    end
+    F[1] = F[1] or { key = "all" }
+    F[1].label = "All kinds  " .. n
+    for i, k in ipairs(AR.ARMS.order) do
+        F[i + 1] = F[i + 1] or { key = k }
+        F[i + 1].label = AR.ARM[k].word .. "  " .. (by[k] or 0)
+    end
+    return F
+end
+-- (what the menu shows as chosen: the filter of the tab that is up)
+function AR.FilterNow()
+    if S.inv == "arms" then return S.wfilter or "all" end
+    return S.afilter or "all"
+end
+-- The filter set, of the tab that is up: a school (or a kind of weapon)
+-- alone in the tray, from its top; "all": every one.
+function AR:AbilFilter(key)
+    if S.inv == "arms" then
+        if key ~= "all" and not AR.ARM[key or ""] then return end
+        S.wfilter = key ~= "all" and key or nil
+    else
+        if key ~= "all" and not AR.SCHOOL[key or ""] then return end
+        S.afilter = key ~= "all" and key or nil
+    end
     S.atop = 0
     self:Refresh()
+end
+-- A tab picked: "arms" the weapons, anything else the abilities.
+function AR:InvTab(which)
+    which = which == "arms" and "arms" or nil
+    if S.inv == which then return end
+    S.inv, S.atop = which, 0
+    self:Refresh()
+end
+-- The tray's heading, between fights: the tabs with their counts, the one
+-- that is up lit, and the filter.
+function AR.InvHead(a)
+    local TR = win.tray
+    TR.label:SetText("INVENTORY")
+    local _, na = AR.AbilCounts(a)
+    local nw = #AR.ArmList(a)
+    for _, t in ipairs(TR.tabs or {}) do
+        local arms = t.key == "arms"
+        t.selected = arms == (S.inv == "arms")
+        t:SetLabel((arms and "Weapons  " or "Abilities  ") .. (arms and nw or na), 0)
+        t:Repaint()
+        t:Show()
+    end
+    TR.filter:SetShown(true)
+    if TR.filter.Refresh then TR.filter:Refresh() end
 end
 -- A right click on an ability in the tray: into the card whose page is open.
 function AR:AbilQuick(item)
@@ -7951,6 +8081,7 @@ function AR.TurnTray(turn)
     local f = S.party and S.party[turn.a]
     TR.label:SetText(hex(GOLD) .. string.upper((f and str(f.name)) and f.name or "") .. "|r")
     TR.filter:SetShown(false)
+    for _, t in ipairs(TR.tabs or {}) do t:Hide() end
 end
 -- A card of the party is up: its choices are laid out, what its rules
 -- would do chosen, and the table waits.
@@ -9740,6 +9871,18 @@ function AR.PanelSkin(p)
 end
 -- THE TRAY'S OWN PANEL, under the deck's (see "TWO PANELS" above; 0.1.1007
 -- had a rule here, in one panel).
+-- (the inventory's two tabs, beside its heading: AR.InvHead)
+function AR.MakeInvTabs()
+    local TR = win.tray
+    TR.tabs = {}
+    for i, key in ipairs({ "abils", "arms" }) do
+        local t = ns.Pill(TR, key == "arms" and "Weapons" or "Abilities", function() AR:InvTab(key) end, { h = 16, font = 9, pad = 14, minW = 0 })
+        if i == 1 then t:SetPoint("LEFT", TR.label, "RIGHT", 8, 0) else t:SetPoint("LEFT", TR.tabs[i - 1], "RIGHT", 4, 0) end
+        t:SetFrameLevel(win:GetFrameLevel() + 3)
+        t.key = key
+        TR.tabs[i] = t
+    end
+end
 function AR.MakeTrayPanel()
     local p = CreateFrame("Frame", nil, win)
     p:SetSize(DECK_PW, TRAYP_H)
@@ -10057,17 +10200,19 @@ local function build()
     win.tray.label = text(win.tray, 10, true, T.textDim)
     win.tray.label:SetPoint("TOPLEFT", win.tray, "TOPLEFT", 2, -3)
     -- THE FILTER (0.1.1006; "filter for abilities sounds good"): which
-    -- school the tray shows. A choice among ways, so a dropdown (the
+    -- school the tray shows (or which kind of weapon, under the weapons'
+    -- tab: AR.FilterOpts). A choice among ways, so a dropdown (the
     -- addon's rule), at the right of the tray's heading; each school with
     -- how many of it the bank holds. Not kept over a reload.
     win.tray.filter = ns.Dropdown(win.tray, {
         options = function() return AR.FilterOpts(AR.Bank()) end,
-        get = function() return S.afilter or "all" end,
+        get = function() return AR.FilterNow() end,
         set = function(key) AR:AbilFilter(key) end,
         h = 16, font = 9, minW = 104, menuW = 130,
     })
     win.tray.filter:SetPoint("TOPRIGHT", win.tray, "TOPRIGHT", 0, -1)
     win.tray.filter:SetFrameLevel(win:GetFrameLevel() + 3)
+    AR.MakeInvTabs()
     win.tray.cards = {}
     for n = 1, TRAY_COLS * TRAY_ROWS do
         local b = makeAbilCard(win.tray)
@@ -10686,11 +10831,11 @@ function AR.ArmFits(f)
     return type(f) == "table" and (f.pc ~= nil or f.t == "Humanoid") and not f.boss and not f.foe or false
 end
 -- The free weapons, the strongest first, then by kind, then by name.
-function AR.ArmList(a)
+function AR.ArmList(a, kind)
     local at, list = {}, {}
     for i, k in ipairs(AR.ARMS.order) do at[k] = i end
     for _, w in ipairs(a.arms) do
-        if type(w) == "table" and AR.ARM[w.k or ""] then list[#list + 1] = w end
+        if type(w) == "table" and AR.ARM[w.k or ""] and (not kind or w.k == kind) then list[#list + 1] = w end
     end
     table.sort(list, function(x, y)
         if x.p ~= y.p then return x.p > y.p end
@@ -10792,11 +10937,11 @@ function AR.ArmFill(b, w, slot)
     b.flat:SetColorTexture(c[1] * 0.30, c[2] * 0.30, c[3] * 0.30, 1)
     return true
 end
--- The tray as the weapons' (the filter's last choice): true when it was
--- drawn so.
+-- The tray as the weapons' (its second tab, 0.1.1036; the filter's last
+-- choice before): true when it was drawn so.
 function AR.ArmTray(a)
-    if S.afilter ~= "weapons" or not win then return false end
-    local list = AR.ArmList(a)
+    if S.inv ~= "arms" or not win then return false end
+    local list = AR.ArmList(a, S.wfilter)
     S.atop = AR.TrayTop(#list, S.atop, TRAY_COLS, TRAY_ROWS)
     for n, b in ipairs(win.tray.cards) do
         local w = list[S.atop * TRAY_COLS + n]
@@ -10807,9 +10952,7 @@ function AR.ArmTray(a)
         b:SetAlpha(1)
         if b.wait then b.wait:Hide() end
     end
-    win.tray.label:SetText("WEAPONS  " .. hex(T.text) .. #list .. "|r")
-    win.tray.filter:SetShown(true)
-    if win.tray.filter.Refresh then win.tray.filter:Refresh() end
+    AR.InvHead(a)
     return true
 end
 -- A weapon carried (from the tray, or off the card `card`), and let go.
@@ -10880,9 +11023,9 @@ function AR.ArmSlotMake(p, parent)
     b:SetScript("OnClick", function(self, button)
         if button == "RightButton" then
             if self.arm and p.card then AR:ArmDrop(self.arm, p.card, "tray") end
-        elseif S.afilter ~= "weapons" then
+        else
             -- (a click: the tray shows the weapons, to pick one from)
-            AR:AbilFilter("weapons")
+            AR:InvTab("arms")
         end
     end)
     b:SetScript("OnDragStart", function(self) if self.arm and p.card then AR:ArmDragStart(self.arm, p.card) end end)

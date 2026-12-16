@@ -104,6 +104,47 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- PILLS, AMOUNTS, AN INVENTORY (0.1.1036; tag `stage/before-pills-inventory`). The
+  player on 0.1.1035: "the FCT needs to be pills like in game i think. it's still odd,
+  and the fonts are large and still not super easy to read. let's try pills instead
+  please. also, the answer is yes to the "heals x amount" rather than "200%" or
+  whatever. it's too confusing as it is now. also let's do INVENTORY at the bottom of
+  the deck roster instead of ABILITIES, and put ABILITIES and WEAPONS in there as tabs
+  maybe, with filters for each".
+  1. WHAT FLOATS OFF A CARD IS A PILL (`AR.FloatMake`, `float`, `AR.FLOAT`). "Like in
+  game" READ AS the addon's own combat numbers (Nameplates.lua: a critical sits on a
+  dark pill with a hairline ring in the number's colour). Each of a card's five is now
+  a holder frame with a plate UNDER the words' frame, hung on the words' two ends (as
+  wide as they are, nothing measured), ringed in the words' colour; the words plain (no
+  outline, no shadow). CLAUDE'S: a number 14 and a word 11 (26 and 20 since 0.1.1031),
+  the plate 20 high, and that EVERY one has the plate (in the world only criticals
+  do). Where they rise, how long, left and right in turn: as before. UNSEEN.
+  2. A HEALING IS ITS AMOUNT (`AR.HealAmt`, `AR.AbilLines`, `AR.TipCaster`;
+  `AR.ArtText` and `AR.FxSays` take the amount). "Heal 200%" was a share of the
+  card's own healing (Spirit; "a healing of N" on its page), which nothing said. A
+  heal, a regen and a shield now say what they GIVE where the card is known, worked
+  out as AR.Battle does (healing x share x the ability's level x a weapon's bonus to
+  spells, at least 1): "Heals 46", "Regen 12 a turn, 3 turns", "Shield 55, 3 turns".
+  The card: whose turn it is for a choice of the hand in a fight by hand; else the
+  card whose PAGE IS OPEN (so the tray's tooltips too say that card's amounts, an
+  ability of the tray at its own level). With no page open the share is still said,
+  now of what: "Heal 200% of its healing". CLAUDE'S: that wording, and that DAMAGE
+  STAYS A SHARE (what a hit does depends on who is hit, so no one number is true);
+  told to the player. NOT DONE: an end-to-end check that a fight's heal equals the
+  tooltip's number (the formula is restated in check 54a instead).
+  3. THE TRAY IS THE INVENTORY (`S.inv`, `S.wfilter`, `AR:InvTab`, `AR.InvHead`,
+  `AR.MakeInvTabs`, `AR.ArmFilterOpts`, `AR.FilterNow`; `AR.ArmList(a, kind)`). The
+  heading is INVENTORY; beside it two tabs (pills, the one up lit), "Abilities N" and
+  "Weapons N" (N the whole, whatever the filter); the menu at the right is the filter
+  of the tab that is up and each keeps its own: schools, and for weapons the KINDS
+  (CLAUDE'S: by kind, every kind listed with its count as the schools are). "Weapons"
+  is no choice of the abilities' filter any more (0.1.1027's). A click on a page's
+  weapon slot goes to the Weapons tab. In a fight by hand the hand takes the tray's
+  place, with no tab and no filter. The "3 / 12" beside the old heading is gone: the
+  menu's own label says the school's count. Guide: two sentences changed, one added.
+  Checks 54a-54g, 49k rewritten; older ones read the heading through `invHead()`.
+  60 bugs planted, 60 caught (two only after sharper checks: a pill's look as it is
+  made, and a long tab starting at its top).
 - THE FIGHT SOUNDS AS THE GAME'S OWN AUTO-BATTLES DO (0.1.1035; tag
   `stage/before-fight-sounds`). Offered after the heal; the player: "swap them all
   please". `AR.SND`: each of the adventures table's sounds is FIRST in its list, what it
