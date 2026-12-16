@@ -90,7 +90,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   look like three or four turns; the round's order is shown nowhere; a status is a
   word that floats 0.8 s and is gone (only a stun stays on a card); "ROUND n" is a
   small label. The engine already plays in rounds, the quickest first (`e.r`, `e.by`).
-  PROPOSED to the player the same day, all of it Claude's, NOT ANSWERED:
+  PROPOSED to the player the same day, all of it Claude's. ANSWERED the same day: "build
+  the rounds as proposed." Built in 0.1.1029 (see "The fight in rounds"). The proposal:
   - a strip of small portraits along the top, this round in the order they act (the
     one acting larger, those done dim, the stunned crossed), the next round faint
     after a divider;
@@ -103,6 +104,17 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE FIGHT IN ROUNDS, BUILT (0.1.1029; see "The fight in rounds"). The player: "build
+  the rounds as proposed." A strip between the two sides (the round's number, everyone
+  in the order they act, the acting row saying what, to whom and what came of it, the
+  round after faint), one beat and one sound a turn, a longer wait between rounds, what
+  is on a card kept on it as marks with the turns left, Pause and Step, and the rules
+  play unless the menu says by hand. NOTHING OF IT HAS BEEN SEEN IN GAME. Where the
+  build departs from the proposal (Claude's, told to the player): names with a side's
+  bar and a suit's mark, not portraits; the strip stands down the room between the
+  sides, not along the top; the "plate" is the acting row itself; a poison, bleed or
+  regen ticks at the start of the card's OWN turn (that is how the fight works), so it
+  is the first thing of that turn's beat and no beat of the round's break.
 - WEAPONS ARE DROPS, AND SHOW THEIR NAMES (0.1.1028; see "Weapon cards", its end). The
   player on 0.1.1027: "i think i'd rather see the name of the weapon rather than just
   Axe, Wand, Wand, etc." and "i don't like the idea of getting a weapon card for any
@@ -259,6 +271,77 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The fight in rounds (0.1.1029; tag `stage/before-rounds`)
+
+The player, after a match on 0.1.1024: "i would really like to explore the concept of
+having octopath -type battles, turn-based, but autobattler with rules, where it's played
+in rounds. i think it'll make it easier to keep up with who's doing what. there are
+noises happening that i have no idea what it means or what it's doing. it's hard to keep
+up with stat ailments, heals, buffs, special attacks, etc." On the proposal (see "Where
+it stands"): "build the rounds as proposed."
+
+The fight itself always went by rounds, the quickest first. What changed is the telling
+and the showing. All the numbers and every choice of form below are Claude's.
+
+THE FIGHT SAYS MORE (`AR.Battle`, only when it tells):
+- `e.tn` on every event: the number of the turn it was said in (1, 2, ...; a boss's
+  second attack of a round is a turn of its own; a number nobody said anything in is
+  skipped).
+- `e.order` on a round's FIRST event: the fighters in the order they act that round (a
+  boss that strikes twice stands in it twice, its second after all the others).
+- `e.sts` on the last event before each turn begins and on the fight's last:
+  `{ [fighter] = { status = count } }` of those standing; nothing of a zero. Names:
+  the fight's statuses by their own (`AR.FX`), the old ones as `poison` (ticks left),
+  `weak`, `blind`, a `stun` (a card's is 1, an enemy's the attacks it loses) and a
+  `guard` (the enemy attacks it still takes).
+- the question of a turn by hand has `def.order` and `def.tn` too.
+
+THE SHOWING (`AR.BEAT`, `AR.CHIP`; functions from `AR.TurnOf` to `AR.MakePause`):
+- THE STRIP (`win.strip`, `S.strip`, `AR.StripStep`, `AR.StripPaint`): in the room
+  between the sides (128 wide, from 34 under the sides' top). Over it "ROUND n" (15 pt,
+  gold, lit white for 0.6 s when it changes; it stood small over "VS", which gives way
+  while a strip stands). A row each, in the round's order: a bar of the side's colour
+  (a card's left, an enemy's right in red), the suit's mark, the name. Done: dim (0.35).
+  Fallen this round: a skull, dim. The one acting: a taller row edged gold with two more
+  lines, what it does (the ability's emblem and name, or Strike / Spell / Mend / Guard /
+  Stunned / Withdraws) and to whom (a name, or "all"), and what came of it as it lands
+  ("-34", "miss", "Bleed", "+20", a skull). Under a hairline, at 0.4, the round after
+  (by the rules the whole fight is known; by hand it is not, so none). At most 20 rows.
+  By hand the strip shows the order as soon as a card is asked (`AR.StripAsk`).
+- A BEAT A TURN (`AR.StepNow`): the wait before the next event is 0.3 of a step within
+  a turn, 2 steps between turns, 1.2 more where a round begins, 2 before the end. A step
+  is what it was (0.75 s, shorter in a long fight, divided by the speed), so a fight
+  takes about as long as before. A telling without turn numbers goes a step an event.
+- ONE SOUND A TURN: the first event of a turn that has a sound; a fall of yours is
+  always heard and does not count as the turn's.
+- STATUSES STAY (`AR.Chips`, `S.sts`): down the right of a card's picture under its
+  suit, a disc each with the status's mark in its colour and the count; at most six (the
+  sixth says "+"); in one order (`AR.CHIP.order`); each names itself, its count ("2
+  turns"; a guard "4 attacks") and what it does when pointed at, and takes no click from
+  the card. A fall takes them at once; the fight's end takes them all. The marks are
+  pictures the addon already had.
+- PAUSE and STEP (`win.pause`, `win.stepOne`, `S.paused`, `AR.Pause`, `AR.StepOne`):
+  two pills over the way's menu, in a fight only. Pause holds the fight's clock (cards
+  go on settling); Step shows the whole of the next turn and holds. Stepped past its
+  last event the fight ends, or asks, as it would by itself.
+- THE RULES PLAY (`AR.TURNS = "rules"`): whoever never chose in the menu now watches
+  the rules; a saved "By hand" is kept.
+- A fault in any of it is written to `MinimalUIDB.arenaroundfail` and the fight goes on;
+  a fault in the strip's drawing leaves the marks on the cards.
+
+NOT DONE, and why:
+- Portraits in the strip: twenty live models more on the window; names with marks
+  instead. Ask the player after the first look.
+- Ticks as a beat of the round's break: the fight applies them at the start of each
+  fighter's own turn, so they are the first thing of that turn's beat.
+- The old line of words under the board (`win.line`) and the floating numbers are as
+  they were.
+
+Checks: section 48 (48a to 48r), and 13ac, 40e, 40n, 44r changed with it. Put back:
+119 planted, 106 caught at once; 12 got sharper checks and were caught when planted
+again, 1 was no bug (two pills hidden twice; the second hiding removed). Six more
+planted with the sharper checks: 2 caught, 4 got sharper checks and were caught when planted again.
 
 ## Weapon cards (0.1.1027; tag `stage/before-weapons`)
 

@@ -1810,11 +1810,43 @@ function AR.Battle(party, boss, rng, tell, choose)
     local now = {}
     local function say(e)
         if ev then
-            e.by, e.r = now.a, now.r
+            e.by, e.r, e.tn = now.a, now.r, now.tn
+            -- (the first thing said in a round carries the round's order:
+            -- 0.1.1029, for the strip the table shows)
+            if now.order then e.order, now.order = now.order, nil end
             ev[#ev + 1] = e
         end
     end
     local function out(i) return st[i].dead or st[i].gone end
+    -- WHAT IS ON EACH (0.1.1029): { [fighter] = { status = turns left } } of
+    -- those still standing, set on the last event said before a turn
+    -- begins and on the fight's last (`e.sts`), so that the table can keep
+    -- a mark on a card for as long as the thing lasts. The fight's old
+    -- statuses under the names the new ones have, a stun and a guard too.
+    local function snap()
+        if not ev or #ev == 0 then return end
+        local res = {}
+        for i = 1, N do
+            local s = st[i]
+            if not out(i) then
+                local t
+                local function add(k, v)
+                    if plain(v) and v > 0 then
+                        t = t or {}
+                        t[k] = v
+                    end
+                end
+                add("poison", s.tick)
+                add("weak", s.weak)
+                add("blind", s.hexed)
+                add("guard", s.guard)
+                add("stun", s.stunned == true and 1 or s.stunned)
+                for k, x in pairs(s.fx) do add(k, x.n) end
+                res[i] = t
+            end
+        end
+        ev[#ev].sts = res
+    end
     -- (rows: who stands behind, who has reach, how quick each is)
     local back, reach, quick = {}, {}, {}
     -- (weapons, 0.1.1027: what each fighter's is worth, AR.ArmIn; a fighter
@@ -2242,9 +2274,11 @@ function AR.Battle(party, boss, rng, tell, choose)
                 for _ = 2, st[i].blows do order[#order + 1] = i end
             end
         end
+        now.order = order
         for _, a in ipairs(order) do
             if standing <= 0 or alive <= 0 then break end
-            now.a = a
+            snap()
+            now.a, now.tn = a, (now.tn or 0) + 1
             local A, me = all[a], st[a]
             local foe = a > n
             -- (what wears off an enemy does so once a round: a poison bites
@@ -2354,7 +2388,9 @@ function AR.Battle(party, boss, rng, tell, choose)
                     if choose then
                         local menu = options(a)
                         local rab = AR.ABIL[act]
-                        local def = { d = act, t = tgt, al = ally, r = round }
+                        -- (`order`, `tn`: the round's order and the turn's number,
+                        -- for the strip the table shows while it asks: 0.1.1029)
+                        local def = { d = act, t = tgt, al = ally, r = round, order = order, tn = now.tn }
                         for _, o in ipairs(menu) do
                             if o.d == act then
                                 if o.foes and not def.t then def.t = ((act == "bolt" or (rab and rab.art and rab.spell) or (act == "strike" and arm[a] and arm[a].shot)) and aim(true)) or near end
@@ -2454,6 +2490,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     local how = alive <= 0 and "win" or (standing <= 0 and "loss" or "time")
     now.a = nil
     if how == "time" then say({ k = "time" }) end
+    snap()
     return { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left, used = used }
 end
 -- What to expect: the share of AR.SIMS unseen fights the party wins, and
@@ -4634,7 +4671,8 @@ function AR.Speed()
     return 1, "1"
 end
 -- The seconds a step of the fight shown takes now.
-function AR.StepNow() return (AR.State.step or AR.STEP) / AR.Speed() end
+-- (how long the table waits before the next event: AR.StepNow, with THE
+-- FIGHT IN ROUNDS)
 
 local win, cards, seats, tiles, rows = nil, {}, {}, {}, {}
 AR.Cards, AR.Tiles, AR.Rows, AR.Seats = cards, tiles, rows, seats -- (the test; `tiles`: the rows of the deck's list)
@@ -6410,7 +6448,8 @@ function AR:Refresh()
     end
     win.empty:SetShown(ready and not S.land)
     win.veil:SetShown(ready and S.land ~= nil and not S.boss)
-    win.vs:SetShown(S.land ~= nil or S.boss ~= nil)
+    win.vs:SetShown((S.land ~= nil or S.boss ~= nil) and S.strip == nil)
+    if AR.RoundControls then AR.RoundControls() end
     win.speed:SetShown(S.land ~= nil or S.boss ~= nil)
     if win.turns then
         win.turns:SetShown(S.land ~= nil or S.boss ~= nil)
@@ -7257,7 +7296,7 @@ end
 -- rules finish it, and after a reload the same foe waits with the same
 -- dice (`a.meet.seed`), so leaving is no way to throw them again.
 -- All of how it looks, the clicks and the words are Claude's.
-AR.TURNS = "hand"
+AR.TURNS = "rules"
 AR.TURN_WAYS = { { key = "hand", label = "By hand" }, { key = "rules", label = "By rules" } }
 AR.HAND = { dim = 0.32, rim = 4, faint = 0.4, marks = { strike = "micro_wpn_sword", withdraw = "micro_flight" } }
 function AR.ByHand()
@@ -7443,6 +7482,8 @@ function AR.TurnAsk()
         F.round:SetText("ROUND " .. q.def.r)
         F.round:Show()
     end
+    local okS, errS = pcall(AR.StripAsk, q)
+    if not okS and MinimalUIDB then MinimalUIDB.arenaroundfail = tostring(errS) end
     AR.Sound("pick")
     AR:Refresh()
     pcall(AR.TurnPaint)
@@ -8147,8 +8188,10 @@ function AR.ActMake()
     F.head:SetTexture(MEDIA .. "circle.tga")
     F.head:SetSize(7, 7)
     F.head:Hide()
-    F.round = text(F, 10, true, T.textDim)
-    F.round:SetPoint("BOTTOM", win.vs, "TOP", 0, 6)
+    -- (0.1.1029: at the head of the room between the sides, over the strip;
+    -- it stood small over "VS")
+    F.round = text(F, 15, true, GOLD)
+    F.round:SetPoint("TOP", win, "TOPLEFT", (AR.Layout.partyX + AR.Layout.partyW + AR.Layout.bossX) / 2, -(AR.Layout.top + 8))
     F.round:Hide()
     win.act = F
     return F
@@ -8311,10 +8354,457 @@ function AR.ActEnd(ready)
     end
     AR.ActStreakOff()
     if ready and win and win.act then win.act.round:Hide() end
+    local okR, errR = pcall(AR.RoundEnd, ready)
+    if not okR and MinimalUIDB then MinimalUIDB.arenaroundfail = tostring(errR) end
+end
+-- THE FIGHT IN ROUNDS (0.1.1029). The player, after a match on 0.1.1024:
+-- "i would really like to explore the concept of having octopath -type
+-- battles, turn-based, but autobattler with rules, where it's played in
+-- rounds. i think it'll make it easier to keep up with who's doing what.
+-- there are noises happening that i have no idea what it means or what
+-- it's doing. it's hard to keep up with stat ailments, heals, buffs,
+-- special attacks, etc." And on the proposal: "build the rounds as
+-- proposed." The fight itself always went by rounds, the quickest first;
+-- what was wrong was the SHOWING: every event was a step of its own with a
+-- sound of its own, the round's order stood nowhere, and a status was a
+-- word that floated off. So (all of it Claude's):
+--   THE STRIP, in the room between the sides: the round's number, then
+--     everyone in the order they act (`e.order`, which the fight sets on
+--     a round's first event); those done dim, the fallen struck out, the
+--     one acting a larger row; then, faint, the round after (known where
+--     the whole fight is: by the rules).
+--   A BEAT A TURN (`e.tn`): the acting row says who, what (the ability's
+--     mark and name) and to whom, and what came of it as it lands. The
+--     turn's events follow each other quickly, with ONE sound (a fall is
+--     always heard), and then the table waits (AR.StepNow).
+--   A BREAK between rounds: a longer wait, the number lit.
+--   STATUSES STAY on a card: a mark each with the turns left (`e.sts`),
+--     named by its own tooltip (AR.Chips).
+--   PAUSE and STEP (a turn a click) over the way's menu. The rules play
+--     unless that menu says by hand (AR.TURNS, "rules" again).
+-- `turn`, `sub`, `round`: of a step (the wait between two turns, between
+-- two events of one turn, and what a new round adds).
+AR.BEAT = { leaves = { venom = "poison", bane = "poison", plague = "weak", hex = "blind" }, turn = 2, sub = 0.3, round = 1.2, w = 128, rowH = 20, gap = 2, bigH = 58, top = 34, most = 20, done = 0.35, faint = 0.4, lit = 0.6 }
+AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27,
+    order = { "stun", "poison", "burn", "bleed", "rot", "weak", "blind", "mark", "seal", "guard", "ward", "shield", "might", "blur", "thorns", "regen" },
+    mark = {
+        stun = { "micro_star", { 0.95, 0.76, 0.34 }, "Stun", "Loses its turn" }, guard = { "micro_stat_defense", { 0.86, 0.89, 0.94 }, "Guard", "Takes the attacks, and less of them", "attack" },
+        poison = { "micro_dispel_poison", { 0.45, 0.85, 0.35 } }, burn = { "micro_stat_fire_dmg", { 0.98, 0.55, 0.22 } }, bleed = { "micro_school_fang", { 0.92, 0.3, 0.3 } },
+        rot = { "micro_dispel_disease", { 0.7, 0.6, 0.35 } }, weak = { "micro_stat_str", { 0.75, 0.5, 0.85 } }, blind = { "micro_eye", { 0.75, 0.5, 0.85 } },
+        mark = { "micro_focus", { 0.92, 0.3, 0.3 } }, seal = { "micro_dispel_magic", { 0.75, 0.5, 0.85 } }, ward = { "micro_stat_resist", { 0.45, 0.7, 0.98 } },
+        shield = { "micro_stat_guard", { 0.86, 0.89, 0.94 } }, might = { "micro_stat_ap", { 0.95, 0.76, 0.34 } }, blur = { "micro_stat_agi", { 0.4, 0.85, 0.8 } },
+        thorns = { "micro_stat_nature", { 0.45, 0.85, 0.35 } }, regen = { "micro_stat_heal", { 0.45, 0.85, 0.35 } },
+    },
+}
+-- A turn of a fight: the events from number `i` on that were said in one
+-- fighter's turn, and what it came to:
+--   { by, r, first, last, kind = "strike" | "spell" | "mend" | "guard" |
+--     "skip" | "leave" | "use" | nil, d = the ability, t = the one it was
+--     for, many = how many it was for where more than one }
+function AR.TurnOf(ev, i)
+    local e = type(ev) == "table" and ev[i] or nil
+    if type(e) ~= "table" then return nil end
+    local j = i
+    while type(ev[j + 1]) == "table" and ev[j + 1].by == e.by and ev[j + 1].r == e.r and ev[j + 1].tn == e.tn and ev[j + 1].k ~= "time" do j = j + 1 end
+    local o = { by = e.by, r = e.r, tn = e.tn, first = i, last = j }
+    local KIND = { hit = "strike", miss = "strike", spell = "spell", mend = "mend", guard = "guard", skip = "skip", leave = "leave", use = "use" }
+    local seen, n = {}, 0
+    for x = i, j do
+        local v = ev[x]
+        if v.a ~= nil and v.a == o.by then
+            local k = KIND[v.k]
+            if k and (not o.kind or o.kind == "use") then o.kind = k end
+            if str(v.d) and AR.ABIL[v.d] then o.d = o.d or v.d end
+            if plain(v.t) and v.t ~= o.by and not seen[v.t] then
+                seen[v.t] = true
+                n = n + 1
+                o.t = o.t or v.t
+            end
+        end
+    end
+    if n > 1 then o.many = n end
+    return o
+end
+-- What a turn is called, its mark, and whom it was for.
+function AR.TurnWords(o, all)
+    if type(o) ~= "table" then return nil end
+    local ab = o.d and AR.ABIL[o.d] or nil
+    local foe = type(all) == "table" and all[o.by or 0] and (all[o.by].foe or all[o.by].boss) or false
+    local word, mark
+    if ab then word, mark = ab.word, AR.MARK[o.d]
+    elseif o.kind == "strike" then word, mark = "Strike", { "micro_wpn_sword", { 0.86, 0.89, 0.94 } }
+    elseif o.kind == "spell" then word, mark = (AR.ABIL.bolt and not foe) and AR.ABIL.bolt.word or "Spell", AR.MARK.bolt or { "micro_spell", { 0.62, 0.78, 0.96 } }
+    elseif o.kind == "mend" then word, mark = "Mend", AR.MARK.mend or { "micro_stat_heal", GREEN }
+    elseif o.kind == "guard" then word, mark = "Guard", { "micro_stat_defense", GOLD }
+    elseif o.kind == "skip" then word, mark = "Stunned", { "micro_star", GOLD }
+    elseif o.kind == "leave" then word, mark = "Withdraws", { "micro_flight", T.textDim } end
+    local to
+    if o.many then to = "all"
+    elseif o.t and type(all) == "table" and all[o.t] then to = all[o.t].name end
+    return word, mark, to
+end
+-- What an event of a turn came to, in a few characters and a colour; none
+-- for one that came to nothing worth a word.
+function AR.TurnResult(e)
+    if type(e) ~= "table" then return nil end
+    if e.k == "hit" or e.k == "spell" then return (e.soak and e.dmg == 0) and "absorbed" or ("-" .. tostring(e.dmg)), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }
+    elseif e.k == "miss" then return "miss", T.textDim
+    elseif e.k == "tick" or e.k == "pay" then return "-" .. tostring(e.dmg), e.k == "pay" and RED or GREEN
+    elseif e.k == "mend" or e.k == "regen" then return "+" .. tostring(e.heal), GREEN
+    elseif e.k == "fx" and AR.FX[e.fx or ""] then return AR.FX[e.fx].word, AR.FX[e.fx].bad and GOLD or GREEN
+    elseif e.k == "stun" then return "Stun", GOLD
+    elseif AR.BEAT.leaves[e.k or ""] then return AR.FX[AR.BEAT.leaves[e.k]].word, GOLD
+    elseif e.k == "cleanse" then return "Cleansed", GREEN
+    elseif e.k == "down" then return AR.Ico("micro_skull", RED), RED end
+    return nil
+end
+-- How long the table waits before the event that is next (`S.at`): a step
+-- as it was where the fight has not begun; between two turns `turn` steps,
+-- and `round` more where a round begins; within a turn `sub` of one.
+function AR.StepNow()
+    local st = AR.State
+    local step = (st.step or AR.STEP) / AR.Speed()
+    local ev = st.state == "fight" and type(st.result) == "table" and st.result.events or nil
+    local p = ev and plain(st.at) and ev[st.at - 1] or nil
+    if type(p) ~= "table" or p.tn == nil then return step end
+    local e, B = ev[st.at], AR.BEAT
+    if type(e) ~= "table" then return step * B.turn end
+    if e.tn == p.tn and e.k ~= "time" then return step * B.sub end
+    if e.r ~= p.r then return step * (B.turn + B.round) end
+    return step * B.turn
+end
+-- The round after the one event `at` is of: its order, where the fight
+-- has got that far in the telling.
+function AR.NextOrder(ev, at)
+    local e = type(ev) == "table" and ev[at] or nil
+    if type(e) ~= "table" or not plain(e.r) then return nil end
+    for j = at + 1, #ev do
+        local v = ev[j]
+        if type(v) == "table" and plain(v.r) and v.r > e.r then return type(v.order) == "table" and v.order or nil end
+    end
+    return nil
+end
+-- The strip's state from the event shown (number `at` of the fight's, or
+-- one made up): a round's first makes its rows; the one whose turn it is
+-- is `now`, those before it `done`; one that fell this round is in `fell`
+-- (drawn struck out, but while its own turn lasts).
+function AR.StripStep(e, at)
+    if type(e) ~= "table" or not plain(e.r) then return S.strip end
+    local ev = S.result and S.result.events or nil
+    local mine = ev and ev[at] == e
+    local R = S.strip
+    if type(e.order) == "table" or not R or R.r ~= e.r then
+        R = { r = e.r, rows = {}, res = {}, fell = {} }
+        for j, i in ipairs(type(e.order) == "table" and e.order or { e.by }) do R.rows[j] = { i = i, st = "wait" } end
+        R.next = mine and AR.NextOrder(ev, at) or nil
+        R.lit = AR.BEAT.lit
+        S.strip = R
+    end
+    if e.by ~= nil and (R.tn ~= e.tn or R.by ~= e.by or not R.cur) then
+        -- (a turn begins: its row, the next of that fighter's still waiting)
+        local found
+        for j = 1, #R.rows do
+            if R.rows[j].i == e.by and R.rows[j].st == "wait" then found = j break end
+        end
+        if not found then
+            R.rows[#R.rows + 1] = { i = e.by, st = "wait" }
+            found = #R.rows
+        end
+        for j = 1, found - 1 do R.rows[j].st = "done" end
+        R.rows[found].st = "now"
+        R.cur, R.tn, R.by, R.res = found, e.tn, e.by, {}
+        R.turn = mine and AR.TurnOf(ev, at) or AR.TurnOf({ e }, 1)
+    elseif R.asked then
+        -- (the turn the table asked about: now it is known what it was)
+        R.turn = mine and AR.TurnOf(ev, at) or AR.TurnOf({ e }, 1)
+    end
+    R.asked = nil
+    if e.k == "down" and plain(e.t) then R.fell[e.t] = true end
+    local word, col = AR.TurnResult(e)
+    if word and e.by ~= nil then R.res[#R.res + 1] = hex(col) .. word .. "|r" end
+    return R
+end
+-- By hand, a card of yours is asked what it does (`q`, the fight's
+-- question): the strip shows the round and that card's row as the one
+-- acting, before anything of its turn is said.
+function AR.StripAsk(q)
+    local d = type(q) == "table" and q.def or nil
+    if type(d) ~= "table" or not plain(d.r) or not plain(q.a) then return false end
+    local e = { by = q.a, r = d.r, tn = d.tn }
+    if not S.strip or S.strip.r ~= d.r then e.order = d.order end
+    local R = AR.StripStep(e)
+    R.asked = true
+    return AR.StripPaint()
+end
+-- The strip's frames: the round's number over rows; made when a fight is
+-- first shown.
+function AR.StripMake()
+    if win.strip ~= nil then return win.strip end
+    win.strip = false
+    local L, B = AR.Layout, AR.BEAT
+    local P = CreateFrame("Frame", nil, win)
+    P:SetSize(B.w, L.panelH - B.top)
+    P:SetPoint("TOP", win, "TOPLEFT", (L.partyX + L.partyW + L.bossX) / 2, -(L.top + B.top))
+    P:SetFrameLevel(win:GetFrameLevel() + 3)
+    P.rows = {}
+    for j = 1, B.most do
+        local r = CreateFrame("Frame", nil, P)
+        r:SetSize(B.w, B.rowH)
+        r.edge = ns.RoundedRect(r, -8, 0, 5, 0.2, 0.2, 0.22, 1)
+        r.fill = ns.RoundedRect(r, -7, 1, 4, 0.075, 0.075, 0.085, 1)
+        r.bar = r:CreateTexture(nil, "ARTWORK")
+        r.bar:SetColorTexture(1, 1, 1, 1)
+        r.bar:SetWidth(2)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(11, 11)
+        r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -4.5)
+        r.name = text(r, 9, true)
+        -- (each line by its two TOP corners: a second anchor at the row's
+        -- middle would stretch a line down a taller row, over the next)
+        r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 23, -5)
+        r.name:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -5)
+        r.name:SetJustifyH("LEFT")
+        r.name:SetWordWrap(false)
+        r.what = text(r, 9, true, GOLD)
+        r.what:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -22)
+        r.what:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -22)
+        r.what:SetJustifyH("LEFT")
+        r.what:SetWordWrap(false)
+        r.res = text(r, 9, true)
+        r.res:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -39)
+        r.res:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -39)
+        r.res:SetJustifyH("LEFT")
+        r.res:SetWordWrap(false)
+        r:Hide()
+        P.rows[j] = r
+    end
+    -- (between this round and the one after: a hairline)
+    P.rule = P:CreateTexture(nil, "ARTWORK")
+    P.rule:SetColorTexture(T.textDim[1], T.textDim[2], T.textDim[3], 0.35)
+    P.rule:SetSize(B.w - 24, 1)
+    P.rule:Hide()
+    P:Hide()
+    win.strip = P
+    return P
+end
+-- The strip drawn from its state.
+function AR.StripPaint()
+    local R = S.strip
+    local P = AR.StripMake()
+    if not P then return false end
+    if not R then
+        P:Hide()
+        return false
+    end
+    local B, all = AR.BEAT, S.all or {}
+    local n, y = 0, 0
+    local function row(i, st, faint)
+        if n >= B.most then return end
+        n = n + 1
+        local r, f = P.rows[n], all[i]
+        local foe = i > #(S.party or {})
+        local side = foe and RED or T.accent
+        local now = st == "now"
+        r:ClearAllPoints()
+        r:SetPoint("TOP", P, "TOP", 0, -y)
+        r:SetHeight(now and B.bigH or B.rowH)
+        y = y + (now and B.bigH or B.rowH) + B.gap
+        r.bar:ClearAllPoints()
+        r.bar:SetPoint("TOP" .. (foe and "RIGHT" or "LEFT"), r, "TOP" .. (foe and "RIGHT" or "LEFT"), foe and -2 or 2, -4)
+        r.bar:SetPoint("BOTTOM" .. (foe and "RIGHT" or "LEFT"), r, "BOTTOM" .. (foe and "RIGHT" or "LEFT"), foe and -2 or 2, 4)
+        r.bar:SetVertexColor(side[1], side[2], side[3], 1)
+        local suit = f and AR.SUIT[f.suit or ""] or nil
+        if st == "out" then
+            r.icon:SetTexture(MEDIA .. "micro_skull.tga")
+            r.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+        elseif suit then
+            r.icon:SetTexture(MEDIA .. suit.icon .. ".tga")
+            r.icon:SetVertexColor(suit.color[1], suit.color[2], suit.color[3], 1)
+        end
+        r.icon:SetShown(st == "out" or suit ~= nil)
+        r.name:SetText(f and str(f.name) and f.name or "")
+        local nc = now and { 1, 1, 1 } or T.text
+        r.name:SetTextColor(nc[1], nc[2], nc[3])
+        if now then r.edge(GOLD[1], GOLD[2], GOLD[3], 1) else r.edge(0.2, 0.2, 0.22, 1) end
+        r.what:SetShown(now)
+        r.res:SetShown(now)
+        if now then
+            local word, mark, to = AR.TurnWords(R.turn, all)
+            r.what:SetText((mark and (AR.Ico(mark[1], mark[2], 11) .. " ") or "") .. (word or "") .. (to and (hex(T.textDim) .. "  >  |r" .. hex(T.text) .. to .. "|r") or ""))
+            r.res:SetText(table.concat(R.res, "  "))
+        end
+        r.st, r.i, r.faint = st, i, faint or nil
+        r:SetAlpha(faint and B.faint or ((st == "done" or st == "out") and B.done or 1))
+        r:Show()
+    end
+    for _, x in ipairs(R.rows) do row(x.i, (R.fell[x.i] and x.st ~= "now") and "out" or x.st) end
+    local after = type(R.next) == "table" and #R.next > 0 and n < B.most
+    P.rule:SetShown(after)
+    if after then
+        P.rule:ClearAllPoints()
+        P.rule:SetPoint("TOP", P, "TOP", 0, -(y + 3))
+        y = y + 8 + B.gap
+        for _, i in ipairs(R.next) do row(i, "wait", true) end
+    end
+    for j = n + 1, #P.rows do P.rows[j]:Hide() end
+    P.shownRows = n
+    P:Show()
+    win.vs:Hide()
+    return true
+end
+-- What is on a card, as marks down the right of its picture under its
+-- suit: a disc, the status's mark in its colour, the turns left. `t`:
+-- { status = turns } or nothing. Each names itself when pointed at, and
+-- takes no click from the card under it.
+function AR.Chips(c, t)
+    if type(c) ~= "table" then return 0 end
+    local H = AR.CHIP
+    local list = {}
+    for _, k in ipairs(H.order) do
+        if type(t) == "table" and plain(t[k]) and t[k] > 0 and H.mark[k] then list[#list + 1] = k end
+    end
+    if #list == 0 and not c.chips then return 0 end
+    c.chips = c.chips or {}
+    for j = 1, max(#list, #c.chips) do
+        local k = j <= H.most and list[j] or nil
+        local b = c.chips[j]
+        if k and not b then
+            b = CreateFrame("Frame", nil, c.over or c)
+            b:SetSize(H.size, H.size)
+            b:SetPoint("TOPRIGHT", c.over or c, "TOPRIGHT", H.x, H.y - (j - 1) * (H.size + H.gap))
+            b:SetFrameLevel((c.over or c):GetFrameLevel() + 2)
+            b.disc = b:CreateTexture(nil, "ARTWORK")
+            b.disc:SetTexture(MEDIA .. "circle.tga")
+            b.disc:SetVertexColor(0.05, 0.05, 0.06, 0.86)
+            b.disc:SetAllPoints(b)
+            b.icon = b:CreateTexture(nil, "OVERLAY")
+            b.icon:SetSize(H.size - 7, H.size - 7)
+            b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+            b.num = text(b, 11, true)
+            b.num:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
+            if b.EnableMouse then b:EnableMouse(true) end
+            if b.SetMouseClickEnabled then pcall(b.SetMouseClickEnabled, b, false) end
+            b:SetScript("OnEnter", function(self) AR.ChipTip(self) end)
+            b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            c.chips[j] = b
+        end
+        if b then
+            b.k, b.n = k, k and t[k] or nil
+            b:SetShown(k ~= nil)
+            if k then
+                local m = H.mark[k]
+                b.icon:SetTexture(MEDIA .. m[1] .. ".tga")
+                b.icon:SetVertexColor(m[2][1], m[2][2], m[2][3], 1)
+                -- (the last place says there are more, where there are)
+                b.num:SetText((j == H.most and #list > H.most) and "+" or tostring(t[k]))
+            end
+        end
+    end
+    return min(#list, H.most)
+end
+function AR.ChipTip(b)
+    local m = b and b.k and AR.CHIP.mark[b.k]
+    if not m then return false end
+    local fx = AR.FX[b.k]
+    local is = m[4] or (fx and fx.is and (fx.is:sub(1, 1):upper() .. fx.is:sub(2))) or nil
+    -- (a guard lasts a number of the enemy's attacks, the rest turns)
+    local rows = { { (m[3] or (fx and fx.word) or b.k), m[2][1], m[2][2], m[2][3] }, { AR.Ico("micro_hearth") .. " " .. tostring(b.n) .. " " .. (m[5] or "turn") .. (b.n == 1 and "" or "s"), 0.86, 0.86, 0.9 } }
+    if is then rows[#rows + 1] = { is, 0.86, 0.86, 0.9 } end
+    return AR.ShowTip(b, rows)
+end
+-- Every card's marks from what the fight last said is on each.
+function AR.ChipsPaint()
+    local sts = S.sts
+    for i = 1, #(S.all or {}) do
+        local c = cardOf(i)
+        if c then AR.Chips(c, type(sts) == "table" and sts[i] or nil) end
+    end
+end
+-- An event of the fight, for the strip and the marks. `quiet`: skipped to
+-- the end, so the state alone is kept and nothing is drawn until the end.
+function AR.RoundStep(e, quiet)
+    if type(e) ~= "table" then return end
+    AR.StripStep(e, S.at)
+    if type(e.sts) == "table" then S.sts = e.sts end
+    if e.k == "down" and plain(e.t) and type(S.sts) == "table" then S.sts[e.t] = nil end
+    if quiet then return end
+    -- (a fault in the strip's drawing is written down; the marks are drawn)
+    local ok, err = pcall(AR.StripPaint)
+    if not ok and MinimalUIDB then MinimalUIDB.arenaroundfail = tostring(err) end
+    if type(e.sts) == "table" or e.k == "down" then AR.ChipsPaint() end
+end
+-- The fight is over (the strip stays, nobody acting, no marks), or the
+-- table is the deck's again (`ready`: the strip goes too).
+function AR.RoundEnd(ready)
+    S.paused, S.sts, S.sndTurn = nil, nil, nil
+    for i = 1, #cards do
+        if cards[i].chips then AR.Chips(cards[i], nil) end
+    end
+    AR.RoundControls()
+    local R = S.strip
+    if ready or not R then
+        S.strip = nil
+        if win and win.strip then win.strip:Hide() end
+    else
+        for _, row in ipairs(R.rows) do
+            if row.st == "now" then row.st = "done" end
+        end
+        AR.StripPaint()
+    end
+end
+-- PAUSE and STEP: the fight held, and one turn of it shown at a click.
+function AR.Pause(on)
+    if S.state ~= "fight" then return false end
+    if on == nil then on = not S.paused end
+    S.paused = on and true or nil
+    AR.RoundControls()
+    AR.Sound("pick")
+    return S.paused == true
+end
+function AR.StepOne()
+    if S.state ~= "fight" then return 0 end
+    S.paused = true
+    local ev, n = S.result.events, 0
+    local first = ev[S.at]
+    while ev[S.at] and (n == 0 or ev[S.at].tn == first.tn) do
+        AR.Step(ev[S.at])
+        S.at = S.at + 1
+        n = n + 1
+    end
+    S.clock = 0
+    -- (nothing left to show: the fight ends, or asks, as it would by itself)
+    if n == 0 then
+        local L = S.live
+        if L and not L.done then
+            if not L.ask then AR.LiveRest() elseif L.asked ~= L.ask then AR.TurnAsk() end
+        else
+            AR:Finish()
+        end
+    end
+    AR.RoundControls()
+    return n
+end
+function AR.RoundControls()
+    if not win or not win.pause then return end
+    local on = S.state == "fight"
+    win.pause:SetShown(on)
+    win.stepOne:SetShown(on)
+    win.pause:SetLabel(S.paused and "Resume" or "Pause")
+end
+-- (the two pills, over the way's menu)
+function AR.MakePause()
+    win.pause = ns.Pill(win, "Pause", function() AR.Pause() end, { h = 18, pad = 9, minW = 60 })
+    win.pause:SetPoint("BOTTOMRIGHT", win.turns, "TOP", -3, 8)
+    win.pause:SetFrameLevel(win:GetFrameLevel() + 3)
+    win.stepOne = ns.Pill(win, "Step", function() AR.StepOne() end, { h = 18, pad = 9, minW = 50 })
+    win.stepOne:SetPoint("BOTTOMLEFT", win.turns, "TOP", 3, 8)
+    win.stepOne:SetFrameLevel(win:GetFrameLevel() + 3)
 end
 function AR.Step(e, quiet)
     local okAct, errAct = pcall(AR.ActShow, e, quiet)
     if not okAct and MinimalUIDB then MinimalUIDB.arenaactfail = tostring(errAct) end
+    local okR, errR = pcall(AR.RoundStep, e, quiet)
+    if not okR and MinimalUIDB then MinimalUIDB.arenaroundfail = tostring(errR) end
     local A, D = e.a and cardOf(e.a), e.t and cardOf(e.t)
     if e.cd and A and A.marks then coolMarks(A, e.cd, quiet, AR.TurnAfter(S.result and S.result.events, S.at or 1, e.a)) end
     if e.k == "hit" or e.k == "spell" then
@@ -8376,6 +8866,10 @@ function AR.Step(e, quiet)
         local key = AR.SND_OF[e.k]
         if e.k == "fx" then key = AR.FX[e.fx].bad and "curse" or "guard" end
         if e.k == "down" and e.t <= #S.party then key = "fall" end
+        -- (ONE SOUND A TURN, its first: 0.1.1029; a fall is always heard)
+        if key and key ~= "fall" and e.tn ~= nil then
+            if S.sndTurn == e.tn then key = nil else S.sndTurn = e.tn end
+        end
         if key then AR.Sound(key) end
     end
 end
@@ -8482,7 +8976,15 @@ function AR.Tick(_, dt)
             if (ok and got > 0) or was ~= AR.resting then AR:Refresh() end
         end
     end
-    if S.state == "fight" then
+    -- (the round's number, lit a moment when it changes)
+    if S.strip and S.strip.lit and win.act and win.act.round then
+        local R = S.strip
+        R.lit = R.lit - dt
+        local k = max(0, R.lit) / AR.BEAT.lit
+        win.act.round:SetTextColor(GOLD[1] + (1 - GOLD[1]) * k, GOLD[2] + (1 - GOLD[2]) * k, GOLD[3] + (1 - GOLD[3]) * k)
+        if R.lit <= 0 then R.lit = nil end
+    end
+    if S.state == "fight" and not S.paused then
         S.clock = S.clock + dt
         if S.clock >= AR.StepNow() then
             local e, L = S.result.events[S.at], S.live
@@ -8723,6 +9225,11 @@ function AR.MakeTurns()
     })
     win.turns:SetPoint("BOTTOM", win.speed, "TOP", 0, 6)
     win.turns:SetFrameLevel(win:GetFrameLevel() + 3)
+    local okP, errP = pcall(AR.MakePause)
+    if not okP then
+        win.pause, win.stepOne = nil, nil
+        if MinimalUIDB then MinimalUIDB.arenaroundfail = tostring(errP) end
+    end
 end
 -- A panel's look: its edge and its fill.
 function AR.PanelSkin(p)

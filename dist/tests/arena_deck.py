@@ -155,6 +155,7 @@ function M:EquipItem(id) self.equipped = id end
 function M:UnequipItems() self.equipped = nil; self.unequipped = true end
 function M:UndressSlot(slot) self.undressed = slot end
 function M:SetSheathed(on) self.sheathed = on end
+function M:SetMouseClickEnabled(on) self.clicks = on end
 function M:SetUnit(unit) self.unit = unit end
 function M:SetCreature(id) self.asked = (self.asked or 0) + 1; self.creature = id; SEQ = SEQ + 1; self.askedAt = SEQ end
 function M:SetFacing(a) self.facing = a end
@@ -285,7 +286,7 @@ def fresh(before='', three=True, dice=False):
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
-    r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({}); HAND_WAY = AR.TURNS; AR.TURNS = "rules"')
+    r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
     if not dice:
         r.execute(LADDER)
     if three:
@@ -1095,9 +1096,10 @@ s5.execute('AR.db.sounds = false; ns.commands.arena(); later() AR:Go(); AR:Fight
 check('13ab switched off, a whole fight watched and a find make no sound', s5.eval('st') == 'over' and s5.eval('h4') == '' and s5.eval('asked()') == '', (s5.eval('st'), s5.eval('h4')))
 s6 = fresh()
 s6.execute('ns.commands.arena(); a = AR.Bank(); heard(); later() AR:Fight(); heard(); kinds = {}; okSteps = true; '
-           'while S.state == "fight" do local e = S.result.events[S.at]; later(); AR.Tick(nil, 1); local h = heard(); if e then kinds[e.k] = true; '
-           'local want = AR.SND_OF[e.k] and tostring(AR.SND[AR.SND_OF[e.k]][2]) or ""; if e.k == "down" then want = e.t == #S.all and "" or "17341" end; if h ~= want then okSteps = false; BAD = e.k .. ":" .. h end end end; hend = h')
-check('13ac a whole fight watched to its end: every step as it comes, then the outcome', s6.eval('okSteps') is True and s6.eval('kinds.hit') is True and s6.eval('S.state') == 'over', s6.eval('BAD'))
+           'turnHeard = {}; silenced = 0; '
+           'while S.state == "fight" do local e = S.result.events[S.at]; later(); AR.Tick(nil, AR.StepNow()); local h = heard(); if e then kinds[e.k] = true; '
+           'local want = AR.SND_OF[e.k] and tostring(AR.SND[AR.SND_OF[e.k]][2]) or ""; if want ~= "" then if turnHeard[e.tn] then want = ""; silenced = silenced + 1 else turnHeard[e.tn] = true end end; if e.k == "down" then want = e.t == #S.all and "" or "17341" end; if h ~= want then okSteps = false; BAD = e.k .. ":" .. h end end end; hend = h')
+check('13ac a whole fight watched to its end: ONE sound a turn, that of the first thing in it that has one (the player: "there are noises happening that i have no idea what it means"), a fall of yours always; then the outcome', s6.eval('okSteps') is True and s6.eval('kinds.hit') is True and s6.eval('S.state') == 'over', (s6.eval('BAD'), s6.eval('silenced')))
 check('13ad the setting, its search words and the help line', '"Arena sounds", kind = "switch"' in panel and '["Arena sounds"] = "' in panel and '/men arena sounds' in panel and 'm.db.sounds = m.db.sounds == false' in panel)
 
 # 14. On the shelf (0.1.918): "let's table the whole arena thing and feature flag it and disable for now".
@@ -4758,7 +4760,7 @@ want = { AR.ActEnds(ax, ay, aw, ah, bx, by, bw, bh) }
 y1 = C[1].point[5]
 AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 3, dmg = 1, hp = 1 })
 F = win.act
-now0 = { rise1 = C[1].riseTo, rise2 = C[2].riseTo, riseB = B.riseTo, on = F and F.on, round = F and F.round.text, roundUp = F and F.round.shown, roundAt = F and F.round.point[2] == win.vs, nseg = F and #F.segs }
+now0 = { rise1 = C[1].riseTo, rise2 = C[2].riseTo, riseB = B.riseTo, on = F and F.on, round = F and F.round.text, roundUp = F and F.round.shown, roundAt = F and F.round.point[1] == "TOP" and F.round.point[2] == win and F.round.point[4] == (AR.Layout.partyX + AR.Layout.partyW + AR.Layout.bossX) / 2 and F.round.point[5] == -(AR.Layout.top + 8), nseg = F and #F.segs }
 AR.Tick(nil, 0.03)
 A1 = C[1].afx
 f1 = { rise = C[1].rise, y = C[1].point[5], dy = C[1].dy, rim = A1 and A1.rim.shown, rimA = A1 and A1.rim.alpha, p1 = F.segs[1].p1, pN = F.segs[#F.segs].p2, col = F.segs[#F.segs].vcolor, thin = F.segs[1].thick, thick = F.segs[#F.segs].thick, a1 = F.segs[1].vcolor[4], aN = F.segs[#F.segs].vcolor[4], head = F.head.shown, seg = F.segs[1].shown, flashB = B.afx and B.afx.flash.shown }
@@ -4769,7 +4771,7 @@ AR.Tick(nil, 0.1); fade = B.afx.flash.alpha
 for i = 1, 8 do AR.Tick(nil, 0.05) end
 gone = { on = F.on, seg = F.segs[1].shown or F.segs[#F.segs].shown, head = F.head.shown, flash = B.afx.flash.shown, restB = B.riseTo, rest2 = C[2].riseTo, still1 = C[1].riseTo }
 """)
-check('40e an event shown: the card whose turn it is, and no other, is on its way up; the round stands over "VS"',
+check('40e an event shown: the card whose turn it is, and no other, is on its way up; the number of the round stands at the head of the room between the sides',
       ye_('st0') == 'fight' and ye_('now0.rise1') == ye_('P.rise') and ye_('now0.rise2') == 0 and ye_('now0.riseB') == 0 and ye_('now0.round') == 'ROUND 3' and ye_('now0.roundUp') and ye_('now0.roundAt') and ye_('now0.nseg') == ye_('P.segs') and ye_('now0.on') is True,
       (ye_('st0'), ye_('now0.rise1'), ye_('now0.round'), ye_('now0.on')))
 check('40f it rises to its height in a tenth of a second, with a light rim growing behind it',
@@ -4846,8 +4848,8 @@ check('40m a game with no lines to draw: no streak and no round, the card still 
       ze_('ok1') and ze_('ok2') and ze_('br.act') is False and 'no line' in (ze_('br.fail') or '') and ze_('br.rise') == ze_('AR.ACT.rise') and ze_('br.rim') and ze_('ok3') and ze_('ok4') and ze_('br2.rise') == ze_('AR.ACT.rise') and 'no card part' in (ze_('br2.fail') or '') and ze_('ended') == 'over',
       (ze_('ok1'), ze_('br.act'), ze_('br.fail'), ze_('br.rise'), ze_('br2.rise'), ze_('br2.fail'), ze_('ended')))
 GUIDE_NOW = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
-check('40n the guide says how a fight is shown: whose turn, the streak and its colours, the stun, the round',
-      "The card whose turn it is stands raised, and a streak runs from it to the one it acts on: red an attack, blue a spell, violet a curse, green a healing or a boon. A stunned card says so, and the round's number stands over VS." in GUIDE_NOW)
+check('40n the guide says how a fight is shown: whose turn, the streak and its colours, the stun; and (0.1.1029) the round with its order, the acting row, one sound a turn, the marks that stay',
+      "The card whose turn it is stands raised, and a streak runs from it to the one it acts on: red an attack, blue a spell, violet a curse, green a healing or a boon. A stunned card says so. Between the two sides stand the round's number and everyone in the order they act: those done dim, the one acting a larger row that says what it does, to whom, and what came of it; under a line, faintly, the round after. A turn makes one sound. What is on a card stays on its picture as a mark with the turns left: point at one for its name." in GUIDE_NOW)
 
 # 41. THE BACK OF A CARD (0.1.1017). The player: "let's also have the card "flip" over to show the power web graph like we have on
 # character cards, the acquisition method, a random quote from the target (if applicable), without forced text placeholders or
@@ -5503,7 +5505,7 @@ check('44q a fault in the fight as it goes on costs the hand and not the fight: 
       ve2_('broke.ok') is True and 'engine broke' in (ve2_('broke.fail') or '') and ve2_('broke.done') is True and ve2_('broke.fights') == ve2_('fl') + 1 and ve2_('broke.meet') is None and ve2_('broke.out') in ('win', 'loss', 'time') and ve2_('broke.at') and ve2_('brokeEnd') == 'over'
       and ve2_('okT') is True and 'no hand' in (ve2_('noHand.fail') or '') and ve2_('noHand.tray') is None and ve2_('noHand.turn') and 'ABILITIES' in ve2_('noHand.label') and ve2_('okS') is True and ve2_('afterS') == 'over',
       (ve2_('broke.ok'), ve2_('broke.fail'), ve2_('broke.done'), ve2_('broke.fights'), ve2_('brokeEnd'), ve2_('noHand.fail'), ve2_('afterS')))
-check('44r the guide says it', "A fight is fought by hand: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. The menu over the speed's hands the fight to the rules instead, and Skip lets them finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu over the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. Skip lets the rules finish a fight; Pause holds it, and Step shows one turn." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 # 45. "ATTACK", NOT "BLOW" (0.1.1022). The player: 'we have to change "blows" to "attacks" or something similar, everywhere'.
 import re as _re
@@ -6000,5 +6002,360 @@ check('47M a weapon found is shown as an ability found is: its small card with i
 check('47G the guide says it: the tray\'s menu shows your weapons, where they come from, who holds one and where, what each kind does, and what a card without hands has',
       'The tray\'s menu shows your weapon cards instead. A kill now and then gives one: one of the weapons that have been in your bags or hands, a stronger one more rarely, with its kind and one number, its power, from its quality.' in arena_card and 'becomes a weapon card' not in arena_card and 'A humanoid card holds one, in a slot on its page and in its hand on its picture' in arena_card
       and 'an axe can cause Bleed, a mace can Stun' in arena_card and 'A card without hands fights as if it held a sword of its own tier.' in arena_card)
+
+# 48. THE FIGHT IN ROUNDS (0.1.1029). The player: "i would really like to explore the concept of having octopath -type battles, turn-based, but autobattler with rules, where it's played in rounds. i think it'll make it easier to keep up with who's doing what. there are noises happening that i have no idea what it means or what it's doing. it's hard to keep up with stat ailments, heals, buffs, special attacks, etc." and, on the proposal, "build the rounds as proposed."
+wr = fresh()
+re8, rx8 = wr.eval, wr.execute
+rx8(r"""
+-- THE FIGHT SAYS A ROUND'S ORDER, A TURN'S NUMBER AND WHAT IS ON EACH
+function run(party, foe, seed) return AR.Battle(party, foe, AR.Rng(seed or 3), true) end
+A, B, Cc = mk("A", 4000, 40), mk("B", 4000, 40), mk("C", 4000, 40)
+res = run({ A, B, Cc }, mk("Boss", 40000, 10))
+ev = res.events
+-- every round's first event has the order; no other has one
+orders, bad, byRound = 0, false, {}
+for i, e in ipairs(ev) do
+  if e.r and not byRound[e.r] then byRound[e.r] = true; if type(e.order) ~= "table" then bad = "none at " .. i end; orders = orders + 1 elseif e.order then bad = "twice at " .. i end
+end
+first = ev[1]; ord1 = table.concat(first.order, ","); rounds = res.rounds
+-- everyone standing is in it once, and the boss, who strikes twice, twice: its second after all the others
+cnt = {}; for _, i in ipairs(first.order) do cnt[i] = (cnt[i] or 0) + 1 end; lastIs = first.order[#first.order]; nOrder = #first.order
+-- the turns: numbered from 1, never back; one fighter a turn; within a round in the order's order
+tnOk, prev, turns, byOk, seq = true, 0, 0, true, {}
+for i, e in ipairs(ev) do
+  if e.k ~= "time" then
+    if not e.tn or e.tn < prev then tnOk = false end
+    if e.tn ~= prev then turns = turns + 1; if e.r == 1 then seq[#seq + 1] = e.by end end
+    prev = e.tn
+  end
+end
+owner = {}; for _, e in ipairs(ev) do if e.tn then if owner[e.tn] and owner[e.tn] ~= e.by then byOk = false end; owner[e.tn] = e.by end end
+seq1 = table.concat(seq, ","); lastTn = prev
+-- the boss's two blows in a row are two turns
+twoTurns = false; for i = 2, #ev do if ev[i].by == 4 and ev[i - 1].by == 4 and ev[i].r == ev[i - 1].r and ev[i].tn ~= ev[i - 1].tn then twoTurns = true end end
+-- without the telling: nothing, as before
+quietOk = AR.Battle({ mk("A", 4000, 40) }, mk("Boss", 40000, 10), AR.Rng(3)).events == nil
+-- WHAT IS ON EACH: a venom, a guard, a stun
+function stsOf(evs, who, key) local out = {}; for _, e in ipairs(evs) do if e.sts then out[#out + 1] = tostring(e.sts[who] and e.sts[who][key] or 0) end end return table.concat(out, "") end
+-- (a seed of the first forty in which the venom took, and one in which the guard did)
+poison, guard, e2 = "", "", nil
+for s = 1, 40 do
+  local r = run({ mk("V", 400, 30, { venom = true }, { { w = "always", d = "venom" } }), mk("G", 400, 30, { guard = true }, { { w = "always", d = "guard" } }) }, mk("Boss", 4000, 30), s)
+  local p, g = stsOf(r.events, 3, "poison"), stsOf(r.events, 2, "guard")
+  if #p:gsub("0", "") > #poison:gsub("0", "") then poison = p; e2 = r.events end
+  if #g:gsub("0", "") > #guard:gsub("0", "") then guard = g end
+end
+-- the number on a poison is the ticks it has left: it never grows but where a new dose is said
+okDose = true; do local was = 0; for i, e in ipairs(e2) do
+  if e.k == "venom" and e.t == 3 then was = 99 end
+  if e.sts then local n = e.sts[3] and e.sts[3].poison or 0; if n > was then okDose = false end; was = n end end end
+zeros = 0; for _, e in ipairs(e2) do for _, t in pairs(e.sts or {}) do for _, v in pairs(t) do if v <= 0 then zeros = zeros + 1 end end end end
+-- it stands on a turn's last event only, and on the fight's last
+onLast, nSts, nTurns = true, 0, 0; for i, e in ipairs(e2) do
+  if e.sts then nSts = nSts + 1; if e2[i + 1] and e2[i + 1].tn == e.tn and e2[i + 1].k ~= "time" then onLast = false end end
+  if e.tn and (not e2[i + 1] or e2[i + 1].tn ~= e.tn) then nTurns = nTurns + 1 end end
+endHas = e2[#e2].sts ~= nil
+stun = ""; for s = 1, 40 do local r = run({ mk("S", 400, 30, { stun = true }, { { w = "always", d = "stun" } }) }, mk("Boss", 4000, 30), s); local x = stsOf(r.events, 2, "stun"); if #x:gsub("0", "") > #stun:gsub("0", "") then stun = x end end
+-- what an enemy leaves on a card: a stun (a card's is one turn), a weakness, a blindness
+cs, cw, cb, wrongW, wrongB = "", "", "", "", ""
+for s = 1, 60 do local r = run({ mk("T", 4000, 30) }, mk("Boss", 4000, 30, { stun = true, plague = true }), s)
+  local x, y = stsOf(r.events, 1, "stun"), stsOf(r.events, 1, "weak"); wrongB = wrongB .. stsOf(r.events, 1, "blind"):gsub("0", "")
+  if #x:gsub("0", "") > #cs:gsub("0", "") then cs = x end; if #y:gsub("0", "") > #cw:gsub("0", "") then cw = y end
+  r = run({ mk("T", 4000, 30) }, mk("Boss", 4000, 30, { hex = true }), s); local z = stsOf(r.events, 1, "blind"); wrongW = wrongW .. stsOf(r.events, 1, "weak"):gsub("0", "")
+  if #z:gsub("0", "") > #cb:gsub("0", "") then cb = z end end
+-- a new status of the fight's (a bleed from a gash) under its own name
+bl = ""; for s = 1, 40 do local r = run({ mk("Ga", 400, 30, { gash = true }, { { w = "always", d = "gash" } }) }, mk("Boss", 4000, 30), s); local x = stsOf(r.events, 2, "bleed"); if #x:gsub("0", "") > #bl:gsub("0", "") then bl = x end end
+-- one that has fallen is in nobody's list, though it fell guarding
+fellIn, fell = false, 0
+for s = 1, 30 do local r = run({ mk("W1", 5, 1, { guard = true }, { { w = "always", d = "guard" } }), mk("W2", 4000, 40) }, mk("Boss", 400000, 400), s); local g, d = false, false
+  for i, e in ipairs(r.events) do if e.k == "guard" and e.a == 1 then g = true end; if e.k == "down" and e.t == 1 then d = true; if g then fell = fell + 1 end end; if d and e.sts and e.sts[1] then fellIn = true end end end
+-- a fight that runs out of rounds: its last word carries what is on each too
+keepR = AR.ROUNDS; AR.ROUNDS = 2; rT = run({ mk("A", 400, 40), mk("B", 400, 40), mk("C", 400, 40) }, mk("Boss", 90000, 1), 1); AR.ROUNDS = keepR; timeEnd = { out = rT.out, k = rT.events[#rT.events].k, sts = rT.events[#rT.events].sts ~= nil }
+""")
+check('48a the fight says each round\'s order on the round\'s first event and nowhere else: everyone standing once, a boss that strikes twice a second time after all the others; without the telling there are no events, as before',
+      re8('bad') is False and re8('orders') == re8('rounds') and re8('nOrder') == 5 and re8('cnt[1]') == 1 and re8('cnt[2]') == 1 and re8('cnt[3]') == 1 and re8('cnt[4]') == 2 and re8('lastIs') == 4 and re8('quietOk') is True, (re8('bad'), re8('orders'), re8('rounds'), re8('ord1')))
+check('48b every event has its turn\'s number, from 1 and never back; a turn is one fighter\'s; the first round\'s turns come in the order said; a boss\'s two blows in a row are two turns',
+      re8('tnOk') is True and re8('byOk') is True and re8('seq1') == re8('ord1') and re8('twoTurns') is True and re8('lastTn') == re8('turns') and re8('ev[1].tn') == 1, (re8('tnOk'), re8('byOk'), re8('seq1'), re8('ord1'), re8('twoTurns'), re8('turns')))
+check('48c what is on each, with the turns left, on the last event of a turn and on the fight\'s last: a poison that runs down and is put on again, a guard, a stun, a bleed; a card\'s own stun, weakness and blindness; nobody fallen is in it, though it fell guarding; a fight that runs out of rounds says it on its last word',
+      '3' in re8('poison') and '2' in re8('poison') and '1' in re8('poison') and re8('okDose') is True and re.search('[1-9]', re8('guard')) and '0' in re8('guard') and re.search('[1-9]', re8('stun')) and '0' in re8('stun')
+      and re8('onLast') is True and re8('nSts') == re8('nTurns') and re8('endHas') is True and re8('fell') > 0 and re8('fellIn') is False
+      and re8('cs').replace('0', '') != '' and set(re8('cs')) <= set('01') and '3' in re8('cw') and '3' in re8('cb') and re8('wrongW') == '' and re8('wrongB') == '' and re8('zeros') == 0 and re.search('[1-9]', re8('bl')) and re8('timeEnd.out') == 'time' and re8('timeEnd.k') == 'time' and re8('timeEnd.sts') is True,
+      (re8('poison')[:24], re8('guard')[:24], re8('stun')[:24], re8('okDose'), re8('onLast'), re8('nSts'), re8('nTurns'), re8('endHas'), re8('fell'), re8('fellIn'), re8('cs')[:16], re8('cw')[:16], re8('cb')[:16], re8('bl')[:16], re8('timeEnd.out'), re8('timeEnd.k'), re8('timeEnd.sts')))
+
+rx8(r"""
+-- A TURN FROM ITS EVENTS
+function T_(list, i) local o = AR.TurnOf(list, i or 1); if not o then return "nil" end
+  return (o.kind or "-") .. " d=" .. tostring(o.d) .. " t=" .. tostring(o.t) .. " many=" .. tostring(o.many) .. " " .. o.first .. ".." .. o.last end
+t1 = T_({ { k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1 }, { k = "hit", a = 4, t = 1, by = 4, r = 1, tn = 2 } })
+t2 = T_({ { k = "tick", t = 1, by = 1, r = 1, tn = 1 }, { k = "use", a = 1, d = "gash", by = 1, r = 1, tn = 1 }, { k = "hit", a = 1, t = 4, d = "gash", by = 1, r = 1, tn = 1 }, { k = "fx", a = 1, t = 4, fx = "bleed", by = 1, r = 1, tn = 1 }, { k = "down", t = 4, by = 1, r = 1, tn = 1 } })
+t3 = T_({ { k = "spell", a = 2, t = 5, by = 2, r = 2, tn = 7 } })
+t4 = T_({ { k = "mend", a = 2, t = 1, by = 2, r = 2, tn = 7 } })
+t5 = T_({ { k = "use", a = 1, d = "sweep", by = 1, r = 1, tn = 1 }, { k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1 }, { k = "miss", a = 1, t = 5, by = 1, r = 1, tn = 1 }, { k = "hit", a = 1, t = 6, by = 1, r = 1, tn = 1 } })
+t6 = T_({ { k = "skip", a = 3, by = 3, r = 1, tn = 3 } }); t7 = T_({ { k = "leave", a = 3, by = 3, r = 1, tn = 3 } }); t8 = T_({ { k = "guard", a = 3, by = 3, r = 1, tn = 3 } })
+t9 = T_({ { k = "miss", a = 1, t = 4, by = 1, r = 1, tn = 1 }, { k = "time", by = 1, r = 1, tn = 1 } })
+-- a blow that also heals the striker is a strike at the one struck; a healing of oneself is for no one; what another does in my turn is not mine; two it was for are two
+tD = T_({ { k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1 }, { k = "mend", a = 1, t = 1, by = 1, r = 1, tn = 1 } }); tE = T_({ { k = "mend", a = 1, t = 1, by = 1, r = 1, tn = 1 } })
+tF = T_({ { k = "tick", t = 1, by = 1, r = 1, tn = 1 }, { k = "hit", a = 4, t = 2, by = 1, r = 1, tn = 1 }, { k = "spell", a = 1, t = 5, by = 1, r = 1, tn = 1 } }); tG = T_({ { k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1 }, { k = "hit", a = 1, t = 5, by = 1, r = 1, tn = 1 }, { k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1 } })
+-- two turns of one fighter in a row are two; a turn from its middle on
+tA = T_({ { k = "hit", a = 4, t = 1, by = 4, r = 1, tn = 5 }, { k = "hit", a = 4, t = 2, by = 4, r = 1, tn = 6 } }); tB = T_({ { k = "hit", a = 4, t = 1, by = 4, r = 1, tn = 5 }, { k = "hit", a = 4, t = 2, by = 4, r = 1, tn = 6 } }, 2)
+-- thorns hurt the striker: that is no target of its own
+tC = T_({ { k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1 }, { k = "tick", t = 1, by = 1, r = 1, tn = 1 } })
+tNil = T_({}, 1) .. T_(nil, 1)
+tH = T_({ { k = "use", a = 1, d = "sweep", by = 1, r = 1, tn = 1 }, { k = "hit", a = 1, t = 4, d = "gash", by = 1, r = 1, tn = 1 } })
+all = { { name = "Ann" }, { name = "Bo" }, { name = "Cy" }, { name = "Wolf", foe = true }, { name = "Rat", foe = true } }
+function W_(o) local w, m, to = AR.TurnWords(o, all); return tostring(w) .. "|" .. tostring(m and m[1]) .. "|" .. tostring(to) end
+w1 = W_({ by = 1, kind = "strike", t = 4 }); w2 = W_({ by = 1, kind = "strike", d = "gash", t = 4 }); w3 = W_({ by = 2, kind = "spell", t = 5 }); w3f = W_({ by = 4, kind = "spell", t = 1 })
+w4 = W_({ by = 2, kind = "mend", t = 1 }); w5 = W_({ by = 1, kind = "use", d = "sweep", t = 4, many = 3 }); w6 = W_({ by = 3, kind = "skip" }); w7 = W_({ by = 3, kind = "leave" }); w8 = W_({ by = 3, kind = "guard" }); wNil = AR.TurnWords(nil, all)
+gashWord, sweepWord, gashMark = AR.ABIL.gash.word, AR.ABIL.sweep.word, AR.MARK.gash and AR.MARK.gash[1]
+function R_(e) local w = AR.TurnResult(e); return tostring(w) end
+res_ = table.concat({ R_({ k = "hit", dmg = 34 }), R_({ k = "spell", dmg = 9 }), R_({ k = "hit", dmg = 0, soak = 5 }), R_({ k = "miss" }), R_({ k = "tick", dmg = 4 }), R_({ k = "mend", heal = 20 }), R_({ k = "regen", heal = 3 }), R_({ k = "fx", fx = "bleed" }),
+  R_({ k = "stun" }), R_({ k = "venom" }), R_({ k = "bane" }), R_({ k = "plague" }), R_({ k = "hex" }), R_({ k = "hit", dmg = 3, soak = 2 }), R_({ k = "pay", dmg = 7 }), R_({ k = "cleanse" }), R_({ k = "use", d = "gash" }), R_({ k = "guard" }), R_(nil) }, " ")
+downIs = R_({ k = "down", t = 1 })
+""")
+check('48d a turn from its events: a strike; an ability by its name with its hit, its status and a fall; a spell; a mend; one for many; a stun, a withdrawing, a guard; two turns of one fighter in a row are two; what the striker suffers itself is no target; the fight\'s last word is no part of a turn',
+      re8('t1') == 'strike d=nil t=4 many=nil 1..1' and re8('t2') == 'strike d=gash t=4 many=nil 1..5' and re8('t3') == 'spell d=nil t=5 many=nil 1..1' and re8('t4') == 'mend d=nil t=1 many=nil 1..1' and re8('t5') == 'strike d=sweep t=4 many=3 1..4'
+      and re8('t6') == 'skip d=nil t=nil many=nil 1..1' and re8('t7') == 'leave d=nil t=nil many=nil 1..1' and re8('t8') == 'guard d=nil t=nil many=nil 1..1' and re8('t9') == 'strike d=nil t=4 many=nil 1..1' and re8('tA').endswith('1..1') and re8('tB') == 'strike d=nil t=2 many=nil 2..2'
+      and re8('tC') == 'strike d=nil t=4 many=nil 1..2' and re8('tNil') == 'nilnil'
+      and re8('tH') == 'strike d=sweep t=4 many=nil 1..2' and re8('tD') == 'strike d=nil t=4 many=nil 1..2' and re8('tE') == 'mend d=nil t=nil many=nil 1..1' and re8('tF') == 'spell d=nil t=5 many=nil 1..3' and re8('tG') == 'strike d=nil t=4 many=2 1..3', (re8('t1'), re8('t2'), re8('t5'), re8('t9'), re8('tA'), re8('tB'), re8('tC'), re8('tD'), re8('tE'), re8('tF'), re8('tG')))
+check('48e what a turn is called, its mark, and whom it is for: "Strike" and a sword; an ability its own name and emblem; a card\'s spell by the ability\'s name, an enemy\'s "Spell"; "all" where it is for several; no one for a stun, a guard or a withdrawing',
+      re8('w1') == 'Strike|micro_wpn_sword|Wolf' and re8('w2') == '%s|%s|Wolf' % (re8('gashWord'), re8('gashMark')) and re8('w3').startswith(re8('AR.ABIL.bolt.word') + '|') and re8('w3').endswith('|Rat') and re8('w3f').startswith('Spell|') and re8('w3f').endswith('|Ann')
+      and re8('w4').startswith('Mend|') and re8('w4').endswith('|Ann') and re8('w5').startswith(re8('sweepWord') + '|') and re8('w5').endswith('|all') and re8('w6') == 'Stunned|micro_star|nil' and re8('w7') == 'Withdraws|micro_flight|nil' and re8('w8') == 'Guard|micro_stat_defense|nil' and re8('wNil') is None,
+      (re8('w1'), re8('w2'), re8('w3'), re8('w3f'), re8('w4'), re8('w5'), re8('w6'), re8('w7'), re8('w8')))
+check('48f what an event came to, in a few characters: what was taken or given back, a miss, a status by its name (what an enemy\'s touch leaves too), a fall as a skull; nothing for a thing that came to nothing itself',
+      re8('res_') == '-34 -9 absorbed miss -4 +20 +3 Bleed Stun Poison Poison Weak Blind -3 -7 Cleansed nil nil nil' and 'micro_skull' in re8('downIs'), (re8('res_'), re8('downIs')))
+
+rx8(r"""
+-- THE WAITS
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; LY = AR.Layout; BT = AR.BEAT
+keepDb = AR.db; AR.db = {}
+S.step = 0.6
+S.state = "fight"; S.result = { events = {
+  { k = "hit", by = 1, r = 1, tn = 1 }, { k = "fx", by = 1, r = 1, tn = 1 }, { k = "hit", by = 2, r = 1, tn = 2 }, { k = "hit", by = 2, r = 2, tn = 3 }, { k = "time", r = 2, tn = 3 } } }
+function waitAt(i) S.at = i; return AR.StepNow() end
+S.state = "ready"; wReady = waitAt(2); S.state = "fight"
+w = { waitAt(1), waitAt(2), waitAt(3), waitAt(4), waitAt(5), waitAt(6) }
+AR.db.speed = "2"; wFast = waitAt(3); AR.db.speed = nil
+-- events with no turn's number (an old telling): a step each, as it was
+S.result = { events = { { k = "hit", by = 1, r = 1 }, { k = "hit", by = 2, r = 1 } } }; wOld = waitAt(2)
+S.state = "ready"; S.result = nil; S.at = nil; AR.db = keepDb
+""")
+check('48g how long the table waits before the next event: a step where the fight has not begun and before its first; three tenths of one within a turn; two between turns; 1.2 more where a round begins; two before the end; the speed divides it; a telling without turns goes a step an event as it did',
+      re8('wReady') == 0.6 and re8('BT.turn') == 2 and re8('BT.sub') == 0.3 and re8('BT.round') == 1.2 and re8('w[1]') == 0.6 and abs(re8('w[2]') - 0.18) < 1e-9 and abs(re8('w[3]') - 1.2) < 1e-9 and abs(re8('w[4]') - 1.92) < 1e-9 and abs(re8('w[5]') - 1.2) < 1e-9 and abs(re8('w[6]') - 1.2) < 1e-9
+      and abs(re8('wFast') - 0.6) < 1e-9 and re8('wOld') == 0.6, ([re8('w[%d]' % i) for i in range(1, 7)], re8('wFast'), re8('wOld')))
+
+rx8(r"""
+-- THE STRIP, in a fight by the rules
+function rest() for _, c in ipairs(a.deck) do c.st = nil end; a.party = { a.deck[1].u, a.deck[2].u, a.deck[3].u }; a.back = {} end
+function cardFor(i) local j = i - #S.party; if j >= 1 then return C[AR.PARTY + 1 + ((S.boss and S.boss.list) and j or 0)] end return C[i] end
+defaultWay = DEFAULT_WAY; byHand0 = AR.ByHand()
+MEET_IDS = { 10, 12, 13 }; AR:Refresh(); vs0 = win.vs.shown; strip0 = win.strip; pause0 = win.pause.shown; step0 = win.stepOne.shown
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; st = S.state; ev = S.result.events
+pauseOn = win.pause.shown and win.stepOne.shown; pauseLab = win.pause.label; noStripYet = S.strip == nil
+AR.Tick(nil, AR.StepNow()); P = win.strip; R = S.strip; F = win.act; e1 = ev[1]
+function rowsOf() local t = {}; for j = 1, P.shownRows do local r = P.rows[j]; t[#t + 1] = r.i .. (r.faint and "f" or ({ now = "N", done = "d", out = "x", wait = "w" })[r.st]) end return table.concat(t, " ") end
+function nowRow() local n, at = 0, nil; for j = 1, P.shownRows do if P.rows[j].st == "now" and not P.rows[j].faint then n = n + 1; at = j end end return n, at end
+order1 = {}; for j, i in ipairs(e1.order) do order1[j] = i .. (i == e1.by and "N" or "w") end
+nextO = AR.NextOrder(ev, 1); want1 = table.concat(order1, " "); for _, i in ipairs(nextO or {}) do want1 = want1 .. " " .. i .. "f" end
+got1 = rowsOf(); nNow, at = nowRow(); big = P.rows[at]
+AR.Tick(nil, 0.01); litCol = F.round.color[3]
+lines = big.name.point[1] .. big.name.point[5] .. " " .. big.what.point[1] .. big.what.point[5] .. " " .. big.res.point[1] .. big.res.point[5]
+first = { shown = P.shown, vs = win.vs.shown, round = F.round.text, roundOn = F.round.shown, x = P.point[4], y = P.point[5], w = P.w, parent = P.parent == win, bigH = big.h, smallH = P.rows[at == 1 and 2 or 1].h, name = big.name.text, wantName = S.all[e1.by].name,
+  what = big.what.text, whatOn = big.what.shown, resOn = big.res.shown, otherWhat = P.rows[at == 1 and 2 or 1].what.shown, rule = P.rule.shown, faintA = P.rows[P.shownRows].alpha, alpha = big.alpha, lit = R.lit ~= nil }
+word1, mark1, to1 = AR.TurnWords(AR.TurnOf(ev, 1), S.all)
+-- the rows stand one under another, the acting one taller, none over another; the strip is in the room between the sides, clear of both
+ys = {}; okStack = true; y = 0; for j = 1, #e1.order do local r = P.rows[j]; if r.point[1] ~= "TOP" or r.point[5] ~= -y then okStack = false end; y = y + r.h + BT.gap end
+roomL, roomR = LY.partyX + LY.partyW, LY.bossX; inRoom = (P.point[4] - P.w / 2) > roomL and (P.point[4] + P.w / 2) < roomR
+-- a foe's bar on the right in red, a card's on the left
+foeRow, cardRow = nil, nil; for j = 1, P.shownRows do if P.rows[j].i > #S.party then foeRow = foeRow or P.rows[j] else cardRow = cardRow or P.rows[j] end end
+bars = { foe = foeRow.bar.point[1]:gsub("BOTTOM", "TOP"), card = cardRow.bar.point[1]:gsub("BOTTOM", "TOP"), foeRed = foeRow.bar.vcolor[1] > foeRow.bar.vcolor[3], icon = cardRow.icon.shown and cardRow.icon.file }
+-- through the whole fight: exactly one row is the acting one, and it is the fighter whose turn the event is of; never more rows than there is room for
+okNow, okCount, okRes, steps, resSeen, lastTn, sawOut, sawDone, lits = true, true, true, 0, 0, nil, false, false, 0
+while S.state == "fight" and steps < 4000 do
+  local e = ev[S.at]; AR.Tick(nil, AR.StepNow()); steps = steps + 1
+  if e and e.by and S.state == "fight" then
+    local n, j = nowRow(); if n ~= 1 or P.rows[j].i ~= e.by then okNow = false; BADNOW = S.at .. ":" .. rowsOf() end
+    if P.shownRows > BT.most then okCount = false end
+    if e.tn ~= lastTn then lastTn = e.tn; if #S.strip.res > 1 then okRes = false end end
+    if #S.strip.res > 0 then resSeen = resSeen + 1 end
+    for k = 1, P.shownRows do if P.rows[k].st == "out" then sawOut = true end; if P.rows[k].st == "done" then sawDone = true; if P.rows[k].alpha ~= BT.done then okNow = false end end end
+    if e.order and S.strip.lit then lits = lits + 1 end
+  end
+end
+over = { state = S.state, shown = P.shown, n = (nowRow()), rule = P.rule.shown, vs = win.vs.shown, pause = win.pause.shown, stepOne = win.stepOne.shown, round = F.round.text, rounds = S.result.rounds }
+win.go.onClick(); back = { state = S.state, strip = S.strip, shown = P.shown, vs = win.vs.shown, round = F.round.shown }
+""")
+check('48h the rules play unless the menu says by hand; before a fight there is no strip and no Pause; in one there is: the round\'s number at the head of the room between the sides, then everyone in the order they act, one under another, the acting one a taller row lit at its edge with its name, what it does and to whom, and the round after, faint, under a hairline; "VS" gives way',
+      re8('defaultWay') == 'rules' and re8('byHand0') is False and re8('vs0') is True and not re8('strip0') and re8('pause0') is False and re8('step0') is False and re8('st') == 'fight' and re8('pauseOn') is True and re8('pauseLab') == 'Pause' and re8('noStripYet') is True
+      and re8('got1') == re8('want1') and re8('nextO') is not None and re8('nNow') == 1 and re8('first.shown') is True and re8('first.vs') is False and re8('first.round') == 'ROUND 1' and re8('first.roundOn') is True and re8('first.parent') is True and re8('inRoom') is True and re8('first.y') == -(re8('LY.top') + re8('BT.top'))
+      and re8('first.bigH') == re8('BT.bigH') and re8('first.smallH') == re8('BT.rowH') and re8('first.name') == re8('first.wantName') and re8('word1') in re8('first.what') and re8('mark1[1]') in re8('first.what') and re8('to1') in re8('first.what') and re8('first.whatOn') is True and re8('first.resOn') is True and re8('first.otherWhat') is False
+      and re8('first.rule') is True and re8('first.faintA') == re8('BT.faint') and re8('first.alpha') == 1 and re8('first.lit') is True and re8('lines') == 'TOPRIGHT-5 TOPRIGHT-22 TOPRIGHT-39' and re8('BT.bigH') >= 39 + 12 and re8('litCol') > 0.9 and re8('okStack') is True,
+      (re8('defaultWay'), re8('got1'), re8('want1'), re8('first.round'), re8('first.what'), re8('inRoom'), re8('okStack'), re8('first.bigH'), re8('first.faintA')))
+check('48i a card\'s row has its bar on the left, an enemy\'s on the right in red, each its suit\'s mark; through a whole fight exactly one row is the acting one and it is the fighter whose turn the event is of; those done are dim, one fallen before its turn struck out; what came of a turn gathers on its row and begins anew with the next; a new round lights its number',
+      re8('bars.foe') == 'TOPRIGHT' and re8('bars.card') == 'TOPLEFT' and re8('bars.foeRed') is True and re8('bars.icon') and re8('okNow') is True and re8('okCount') is True and re8('okRes') is True and re8('resSeen') > 3 and re8('sawDone') is True and re8('lits') >= 1,
+      (re8('bars.foe'), re8('bars.card'), re8('okNow'), re8('BADNOW'), re8('okRes'), re8('resSeen'), re8('sawDone'), re8('sawOut'), re8('lits')))
+check('48j the fight over: the strip stays with nobody acting and no round after, the last round\'s number over it, Pause and Step gone; back at the table the strip and the number are gone and "VS" is back',
+      re8('over.state') == 'over' and re8('over.shown') is True and re8('over.n') == 0 and re8('over.rule') is False and re8('over.vs') is False and re8('over.pause') is False and re8('over.stepOne') is False and re8('over.round') == 'ROUND %d' % re8('over.rounds')
+      and re8('back.state') == 'ready' and re8('back.strip') is None and re8('back.shown') is False and re8('back.vs') is True and not re8('back.round'), (re8('over.state'), re8('over.n'), re8('over.round'), re8('back.state'), re8('back.shown'), re8('back.vs')))
+
+rx8(r"""
+-- PAUSE AND STEP
+rest(); MEET_IDS = { 10, 12, 13 }; AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; ev = S.result.events
+function GetTime() CLOCK = (CLOCK or 100) + 5; return CLOCK end
+AR.Tick(nil, AR.StepNow()); at1 = S.at
+heard(); win.pause.onClick(); p1 = { paused = S.paused, label = win.pause.label, snd = heard() ~= "" }
+for i = 1, 20 do AR.Tick(nil, 10) end; held = S.at == at1; litGone = S.strip.lit == nil; settled = win.act.round.color[3]
+-- the card still settles while the fight is held (what moves on a card is not the fight)
+-- Step: the whole of the next turn at once, and held still
+tnNext = ev[S.at].tn; nSame = 0; for j = S.at, #ev do if ev[j].tn == tnNext then nSame = nSame + 1 else break end end
+shown = AR.StepOne(); s1 = { n = shown, at = S.at, still = S.paused, nextOther = ev[S.at] == nil or ev[S.at].tn ~= tnNext, clock = S.clock, now = S.strip.tn == tnNext }
+for i = 1, 5 do AR.Tick(nil, 10) end; held2 = S.at == s1.at
+win.stepOne.onClick(); s2 = { at = S.at, still = S.paused }
+-- Resume: on it goes
+win.pause.onClick(); p2 = { paused = S.paused, label = win.pause.label }; AR.Tick(nil, AR.StepNow()); went = S.at > s2.at
+-- Step from a fight that runs: it holds it
+AR.StepOne(); s3 = S.paused
+-- Step by step to the end: the fight ends as it would by itself, and is held no more
+n = 0; while S.state == "fight" and n < 3000 do AR.StepOne(); n = n + 1 end; ended = { state = S.state, paused = S.paused, pause = win.pause.shown, n = n }
+-- neither does anything outside a fight
+finishes = 0; realFinish = AR.Finish; AR.Finish = function(...) finishes = finishes + 1; return realFinish(...) end
+none = { pause = AR.Pause(), step = AR.StepOne(), paused = S.paused, finishes = finishes }; AR.Finish = realFinish
+win.go.onClick(); rest(); AR:Refresh()
+-- a new fight is not held because the one before was
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; win.pause.onClick(); AR:Go(); afterSkip = { state = S.state, paused = S.paused }; win.go.onClick(); rest(); AR:Refresh()
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; fresh2 = { state = S.state, paused = S.paused, label = win.pause.label }
+-- a whole fight Step by Step: each click shows exactly the events of one turn
+ev = S.result.events; n = 0; okStepN, multi, turnsStepped = true, 0, 0
+while S.state == "fight" and n < 3000 do
+  local want = 0; if ev[S.at] then local tnQ = ev[S.at].tn; for j = S.at, #ev do if ev[j].tn == tnQ then want = want + 1 else break end end end
+  local got = AR.StepOne(); if got ~= want then okStepN = false; BADSTEP = got .. "/" .. want end; if got > 1 then multi = multi + 1 end; if got > 0 then turnsStepped = turnsStepped + 1 end; n = n + 1 end
+lastTurn = 0; do local seen = {}; for _, e in ipairs(ev) do if not seen[e.tn] then seen[e.tn] = true; lastTurn = lastTurn + 1 end end end; win.go.onClick()
+""")
+check('48k Pause holds the fight (nothing more is shown however long; the lit number of the round settles all the same) and says Resume; Step shows the whole of the next turn at once and holds; Resume lets it go on; Step in a fight that runs holds it; stepped to its end the fight ends as it would by itself; neither does a thing outside a fight, and a new fight is never held',
+      re8('p1.paused') is True and re8('p1.label') == 'Resume' and re8('p1.snd') is True and re8('held') is True and re8('litGone') is True and re8('settled') < 0.6 and re8('okStepN') is True and re8('multi') >= 1 and re8('turnsStepped') == re8('lastTurn') and re8('s1.n') == re8('nSame') and re8('s1.n') >= 1 and re8('s1.still') is True and re8('s1.nextOther') is True and re8('s1.clock') == 0 and re8('s1.now') is True and re8('held2') is True
+      and re8('s2.at') > re8('s1.at') and re8('s2.still') is True and re8('p2.paused') is None and re8('p2.label') == 'Pause' and re8('went') is True and re8('s3') is True and re8('ended.state') == 'over' and re8('ended.paused') is None and re8('ended.pause') is False
+      and re8('none.pause') is False and re8('none.step') == 0 and re8('none.finishes') == 0 and re8('none.paused') is None and re8('afterSkip.state') == 'over' and re8('afterSkip.paused') is None and re8('fresh2.state') == 'fight' and re8('fresh2.paused') is None and re8('fresh2.label') == 'Pause',
+      (re8('p1.paused'), re8('held'), re8('litGone'), re8('settled'), re8('okStepN'), re8('BADSTEP'), re8('multi'), re8('s1.n'), re8('nSame'), re8('s1.nextOther'), re8('held2'), re8('s2.at'), re8('p2.paused'), re8('went'), re8('ended.state'), re8('ended.n'), re8('none.step'), re8('fresh2.paused')))
+
+rx8(r"""
+-- STATUSES STAY ON A CARD
+rest(); MEET_IDS = { 10, 12, 13 }; AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+H = AR.CHIP; foe = #S.party + 1; c1 = cardFor(1); cf = cardFor(foe)
+chips0 = c1.chips
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 1, tn = 1, dmg = 1, hp = 1, sts = { [1] = { weak = 1, poison = 2 }, [foe] = { stun = 1 } } })
+function chipsOf(c) local t = {}; for _, b in ipairs(c.chips or {}) do if b.shown then t[#t + 1] = b.k .. b.num.text end end return table.concat(t, " ") end
+ch1, chF = chipsOf(c1), chipsOf(cf); b1 = c1.chips[1]
+made = { parent = b1.parent == c1.over, pt = b1.point[1], x = b1.point[4], y = b1.point[5], y2 = c1.chips[2].point[5], w = b1.w, icon = b1.icon.file, col = b1.icon.vcolor[2] > b1.icon.vcolor[1], clicks = b1.clicks, enter = b1.scripts.OnEnter ~= nil, lvl = b1.flevel > c1.over.flevel }
+function tipOf(b) GameTooltip.lines = nil; GameTooltip.text = nil; b.scripts.OnEnter(b); return ((GameTooltip.text or "") .. "|" .. table.concat(GameTooltip.lines or {}, "|")):gsub("|T.-|t ?", "") end
+tipP = tipOf(c1.chips[1]); tipW = tipOf(c1.chips[2]); tipS = tipOf(cf.chips[1])
+AR.Chips(c1, { guard = 4 }); tipG = tipOf(c1.chips[1]); AR.ChipsPaint()
+-- an event with nothing said of statuses changes none
+AR.Step({ k = "miss", a = foe, t = 1, by = foe, r = 1, tn = 2 }); keep = chipsOf(c1)
+-- the next telling: one runs down, one is gone, another comes
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 2, tn = 3, dmg = 1, hp = 1, sts = { [1] = { poison = 1, ward = 3 } } }); ch2, chF2 = chipsOf(c1), chipsOf(cf)
+-- more than there is room for: the last place says so; in the list's order whatever the table's
+many = {}; for i, k in ipairs(H.order) do many[k] = i end
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 2, tn = 4, dmg = 1, hp = 1, sts = { [1] = many } }); chMany = chipsOf(c1); nMany = 0; for _, b in ipairs(c1.chips) do if b.shown then nMany = nMany + 1 end end
+-- one that is no status of ours draws nothing
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 2, tn = 5, dmg = 1, hp = 1, sts = { [1] = { nosuch = 2, regen = 0 } } }); chOdd = chipsOf(c1)
+-- a fall takes its marks at once
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 2, tn = 6, dmg = 1, hp = 1, sts = { [1] = { poison = 2 }, [foe] = { bleed = 2 } } }); chF3 = chipsOf(cf); AR.Step({ k = "down", t = foe, by = 1, r = 2, tn = 6 }); chF4 = chipsOf(cf); ch5 = chipsOf(c1)
+-- every status the fight knows has a mark of its own that is on file
+missing = {}; for k in pairs(AR.FX) do if not H.mark[k] then missing[#missing + 1] = k end end; for _, k in ipairs(H.order) do if not H.mark[k] then missing[#missing + 1] = k end end; missing = table.concat(missing, ",")
+files = {}; for k, m in pairs(H.mark) do files[#files + 1] = m[1] end; nOrder = #H.order; nMark = 0; for _ in pairs(H.mark) do nMark = nMark + 1 end
+-- ONE SOUND A TURN
+heard(); function snd(e) e.by, e.r, e.dmg, e.hp, e.heal = e.by or 1, 3, 1, 1, 1; AR.Step(e); return heard() end
+sn = { snd({ k = "hit", a = 1, t = foe, tn = 20 }), snd({ k = "fx", a = 1, t = foe, fx = "bleed", tn = 20 }), snd({ k = "mend", a = 1, t = 1, tn = 20 }),
+  snd({ k = "hit", a = 1, t = foe, tn = 21 }), snd({ k = "down", t = 2, tn = 21 }), snd({ k = "mend", a = 1, t = 1, tn = 21 }),
+  snd({ k = "down", t = 3, tn = 22 }), snd({ k = "hit", a = 1, t = foe, tn = 22 }), snd({ k = "hit", a = 1, t = foe, tn = 22 }),
+  snd({ k = "hit", a = 1, t = foe }), snd({ k = "hit", a = 1, t = foe }) }
+-- skipped to the end: none left; back at the table: none
+stale = S.result.events[#S.result.events].tn
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 2, tn = 30, dmg = 1, hp = 1, sts = { [1] = { poison = 2 } } }); AR:Go(); chOver = chipsOf(c1); stOver = S.state; stsOver = S.sts; win.go.onClick(); chReady = chipsOf(c1)
+-- a new fight's turn sounds though its number is that of the last fight's last
+rest(); AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; heard(); foe = #S.party + 1
+snNew = { snd({ k = "hit", a = 1, t = foe, tn = 30 }), snd({ k = "hit", a = 1, t = foe, tn = stale }) }; AR:Go(); win.go.onClick()
+""")
+FILES = [f for f in wr.eval('files').values()]
+check('48l what is on a card stays on it: a mark each down the right of its picture under its suit, with the turns left, in one order; made at the first, on the card\'s overlay, taking no click from the card; each names itself, its turns and what it does',
+      not re8('chips0') and re8('ch1') == 'poison2 weak1' and re8('chF') == 'stun1' and re8('made.parent') is True and re8('made.pt') == 'TOPRIGHT' and re8('made.x') == re8('H.x') and re8('made.y') == re8('H.y') and re8('made.y2') == re8('H.y') - re8('H.size') - re8('H.gap') and re8('made.w') == re8('H.size')
+      and 'micro_dispel_poison' in re8('made.icon') and re8('made.col') is True and re8('made.clicks') is False and re8('made.enter') is True and re8('made.lvl') is True and re8('tipP') == 'Poison|2 turns|Is poisoned' and re8('tipW') == 'Weak|1 turn|Hits softer' and re8('tipS') == 'Stun|1 turn|Loses its turn' and re8('tipG') == 'Guard|4 attacks|Takes the attacks, and less of them',
+      (re8('ch1'), re8('chF'), re8('made.x'), re8('made.y'), re8('made.clicks'), re8('tipP'), re8('tipW'), re8('tipS')))
+check('48m the marks follow the fight\'s telling: nothing said, nothing changed; then one runs down, one goes, one comes; more than six and the sixth says so; what is no status of ours draws nothing; one that falls loses its marks at once; none is left when the fight is skipped to its end or the table is the deck\'s again',
+      re8('keep') == 'poison2 weak1' and re8('ch2') == 'poison1 ward3' and re8('chF2') == '' and re8('nMany') == 6 and re8('chMany') == 'stun1 poison2 burn3 bleed4 rot5 weak+' and re8('chOdd') == '' and re8('chF3') == 'bleed2' and re8('chF4') == '' and re8('ch5') == 'poison2'
+      and re8('chOver') == '' and re8('stOver') == 'over' and re8('stsOver') is None and re8('chReady') == '', (re8('keep'), re8('ch2'), re8('chF2'), re8('chMany'), re8('chOdd'), re8('chF3'), re8('chF4'), re8('chOver')))
+check('48r one sound a turn, that of the first thing in it that has one: what follows in the turn is silent, the next turn sounds again; a fall of yours is always heard, and neither uses up the turn\'s sound nor is silenced by it; an older telling without turn numbers sounds event by event; a new fight begins anew',
+      [bool(re8('sn[%d]' % i)) for i in range(1, 12)] == [True, False, False, True, True, False, True, True, False, True, True] and re8('sn[5]') == '17341' and re8('sn[7]') == '17341' and re8('sn[1]') == re8('sn[8]') == '1212' and re8('snNew[1]') == '1212' and re8('snNew[2]') == '1212',
+      [re8('sn[%d]' % i) for i in range(1, 12)])
+check('48n every status the fight knows, and a stun and a guard, has a mark of its own, and every mark is a picture the addon has',
+      re8('missing') == '' and re8('nOrder') == 16 and re8('nMark') == 16 and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in FILES) and len(FILES) == 16, (re8('missing'), re8('nOrder'), [f for f in FILES if not os.path.exists(os.path.join(MEDIA, f + '.tga'))]))
+
+rx8(r"""
+-- SKIPPED: the strip is the last round's, nobody acting; A FAULT in the strip stops nothing
+rest(); MEET_IDS = { 10, 12, 13 }; AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; P = win.strip
+paints = 0; realPaint = AR.StripPaint; AR.StripPaint = function() paints = paints + 1; return realPaint() end
+AR:Go(); AR.StripPaint = realPaint; sk = { paints = paints, state = S.state, r = S.strip and S.strip.r, rounds = S.result.rounds, shown = P.shown, n = (nowRow()), rows = P.shownRows }; win.go.onClick(); rest(); AR:Refresh()
+realPaint = AR.StripPaint; AR.StripPaint = function() error("strip broke") end; MinimalUIDB.arenaroundfail = nil
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+AR.Step({ k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 0, dmg = 1, hp = 1, sts = { [1] = { poison = 2 } } }); faultChip = chipsOf(cardFor(1)); faultNote = MinimalUIDB.arenaroundfail
+g = 0; while S.state == "fight" and g < 4000 do AR.Tick(nil, AR.StepNow()); g = g + 1 end
+fault = { state = S.state, note = MinimalUIDB.arenaroundfail, chip = faultChip, noteAtOnce = faultNote }; AR.StripPaint = realPaint; win.go.onClick(); rest(); AR:Refresh()
+-- BY HAND: the round after is not known, so none is shown; the strip is the same otherwise, and Step lets the table ask
+AR.TURNS = HAND_WAY; win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+AR.Pause(true); g = 0; while S.state == "fight" and not (S.live and S.live.ask and S.live.asked == S.live.ask) and g < 400 do AR.StepOne(); g = g + 1 end
+atAsk = S.at; AR.StepOne(); AR.StepOne(); P = win.strip
+nNowH, atH = nowRow(); asker = S.live.ask.a; MinimalUIDB.arenaroundfail = nil
+hand = { nNow = nNowH, nowIs = atH and P.rows[atH].i, asker = asker, what = atH and P.rows[atH].what.text, rows = P.shownRows, order = #S.live.ask.def.order, vs = win.vs.shown, steps = g, waits = S.at == atAsk and S.state == "fight", paused = S.paused, live = S.live ~= nil, asked = S.live and S.live.ask ~= nil, strip = S.strip ~= nil, next = S.strip and S.strip.next, rule = win.strip.rule.shown, round = win.act and win.act.round.text }
+-- what it then does is said on the same row, which is no second row of its own
+rowsAsk = rowsOf(); askTn = S.live.ask.def.tn; AR.Pause(false); AR.TurnDo(); didTn = S.result.events[atAsk] and S.result.events[atAsk].tn; AR.Tick(nil, AR.StepNow()); nNow2, at2 = nowRow()
+did = { rows = rowsOf(), nowIs = at2 and P.rows[at2].i, what = at2 and P.rows[at2].what.text, turn = S.strip.turn and S.strip.turn.kind, fail = MinimalUIDB.arenaroundfail }
+AR:Go(); win.go.onClick(); AR.TURNS = "rules"
+-- a saved choice of by hand is kept
+keepDb = AR.db; AR.db = { turns = "hand" }; savedHand = AR.ByHand(); AR.db = {}; savedNone = AR.ByHand(); AR.db = keepDb
+""")
+check('48o a fight skipped to its end shows the last round with nobody acting, drawn once; a fault in the strip is written down, the marks on the cards are drawn and the fight is fought and shown to its end all the same',
+      re8('sk.state') == 'over' and re8('sk.paints') == 1 and re8('fault.chip') == 'poison2' and 'strip broke' in str(re8('fault.noteAtOnce')) and re8('sk.r') == re8('sk.rounds') and re8('sk.shown') is True and re8('sk.n') == 0 and re8('sk.rows') >= 1 and re8('fault.state') == 'over' and 'strip broke' in str(re8('fault.note')), (re8('sk.state'), re8('sk.paints'), re8('fault.chip'), re8('sk.r'), re8('sk.rounds'), re8('sk.n'), re8('fault.state'), re8('fault.note')))
+check('48p by hand the strip stands too, without the round after (it is not fought yet); Step by Step the fight comes to its question and waits there; the card asked is the acting row before it has done a thing, and what it then does is said on that same row; the rules are what a new table plays by, and a choice of by hand that was saved is kept',
+      re8('hand.steps') < 400 and re8('hand.waits') is True and re8('hand.paused') is True and re8('hand.live') is True and re8('hand.asked') is True
+      and re8('hand.nNow') == 1 and re8('hand.nowIs') == re8('hand.asker') and re8('hand.what') == '' and re8('hand.rows') == re8('hand.order') and re8('hand.vs') is False
+      and re8('askTn') is not None and re8('askTn') == re8('didTn') and re8('did.rows') == re8('rowsAsk') and re8('did.nowIs') == re8('hand.asker') and re8('did.what') != '' and re8('did.turn') is not None and re8('did.fail') is None and re8('hand.strip') is True and re8('hand.next') is None and re8('hand.rule') is False and re8('hand.round') == 'ROUND 1' and re8('savedHand') is True and re8('savedNone') is False, (re8('hand.nNow'), re8('hand.nowIs'), re8('hand.asker'), re8('hand.what'), re8('hand.rows'), re8('hand.order'), re8('rowsAsk'), re8('did.rows'), re8('did.what'), re8('did.turn'), re8('did.fail'), re8('hand.steps'), re8('hand.waits'), re8('hand.paused'), re8('hand.live'), re8('hand.asked'), re8('hand.strip'), re8('hand.rule'), re8('hand.round'), re8('savedHand'), re8('savedNone'), re8('MinimalUIDB.arenaroundfail')))
+rx8(r"""
+-- THE STRIP'S ROWS, event by event
+S.result = nil; S.strip = nil; S.party = { { name = "A" }, { name = "B" }, { name = "C" } }; S.all = { { name = "A", suit = "might" }, { name = "B" }, { name = "C" }, { name = "X", foe = true } }
+function st_(e) AR.StripStep(e); AR.StripPaint(); return rowsOf() end
+q = {}
+q[1] = st_({ k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1, dmg = 7, order = { 1, 4, 2, 3, 4 } }); res0 = P.rows[1].res.text
+q[2] = st_({ k = "hit", a = 4, t = 2, by = 4, r = 1, tn = 2, dmg = 1 })
+q[3] = st_({ k = "down", t = 2, by = 4, r = 1, tn = 2 })
+q[4] = st_({ k = "hit", a = 3, t = 4, by = 3, r = 1, tn = 3, dmg = 1 })
+q[5] = st_({ k = "down", t = 1, by = 3, r = 1, tn = 3 })
+q[6] = st_({ k = "hit", a = 4, t = 3, by = 4, r = 1, tn = 4, dmg = 1 })
+q[7] = st_({ k = "down", t = 4, by = 4, r = 1, tn = 4 })
+q[8] = st_({ k = "hit", a = 3, t = 4, by = 3, r = 1, tn = 5, dmg = 1 })
+do local _, atR = nowRow(); res1 = P.rows[atR].res.text end
+q[9] = st_({ k = "hit", a = 3, t = 4, by = 3, r = 2, tn = 6, dmg = 1 }); hidAfter = P.rows[2].shown
+q[10] = st_({ k = "hit", a = 1, t = 4, by = 1, r = 2, dmg = 1 })
+q[11] = st_({ k = "miss", a = 1, t = 4, by = 1, r = 2 }); resN = #S.strip.res
+qOld = st_({ k = "hit", a = 3, t = 4, by = 3, r = 2, dmg = 1 })
+-- the table asks a card what it does: its row is the acting one and says nothing yet; then what it did is said on that row
+S.strip = nil; st_({ k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1, dmg = 1, order = { 1, 2, 3, 4 } }); st_({ k = "down", t = 3, by = 1, r = 1, tn = 1 })
+okAsk = AR.StripAsk({ a = 2, def = { r = 1, tn = 2, order = { 1, 2, 3, 4 } } }); ask1 = rowsOf(); askWhat = P.rows[2].what.text
+ask2 = st_({ k = "hit", a = 2, t = 4, by = 2, r = 1, tn = 2, dmg = 1 }); st_({ k = "down", t = 4, by = 2, r = 1, tn = 2 }); askWhat2 = P.rows[2].what.text; askKind = S.strip.turn.kind
+-- asked first in a round: the order comes with the question
+S.strip = nil; AR.StripAsk({ a = 2, def = { r = 4, tn = 9, order = { 2, 1, 4 } } }); ask3 = rowsOf()
+okBad, badAsk = pcall(function() return AR.StripAsk(nil) or AR.StripAsk({ a = 1 }) or AR.StripAsk({ a = 1, def = {} }) or AR.StripAsk({ def = { r = 1 } }) end); ask4 = rowsOf()
+S.strip = nil; q[12] = st_({ k = "hit", a = 4, t = 1, by = 4, r = 3, tn = 9, dmg = 1, order = { 4, 4, 1 } }); q[13] = st_({ k = "hit", a = 4, t = 1, by = 4, r = 3, tn = 10, dmg = 1 })
+-- an event of no round changes nothing
+q[14] = st_({ k = "hit", a = 1, t = 4, by = 1 }); q[15] = st_(nil)
+-- no more rows than there is room for; no strip, nothing shown
+S.strip = { r = 1, rows = {}, res = {}, fell = {}, next = {} }; for j = 1, 14 do S.strip.rows[j] = { i = 1 + j % 4, st = "wait" }; S.strip.next[j] = 1 + j % 4 end
+okMost = pcall(AR.StripPaint); mostRows = P.shownRows; hid = 0; for j = 1, #P.rows do if not P.rows[j].shown then hid = hid + 1 end end
+S.strip = nil; AR.StripPaint(); goneRows = P.shown
+S.party, S.all = {}, nil
+""")
+WANT_Q = ['1N 4w 2w 3w 4w', '1d 4N 2w 3w 4w', '1d 4N 2x 3w 4w', '1d 4d 2x 3N 4w', '1x 4d 2x 3N 4w', '1x 4d 2x 3d 4N', '1x 4x 2x 3d 4N', '1x 4x 2x 3d 4x 3N', '3N', '3d 1N', '3d 1N', '4N 4w 1w', '4d 4N 1w', '4d 4N 1w', '4d 4N 1w']
+GOT_Q = [re8('q[%d]' % i) for i in range(1, 16)]
+check('48q the strip\'s rows, event by event: the one acting, those done, those waiting; one that falls is struck out wherever it stood, but in its own turn; a boss\'s second turn is its second row; one the order did not name gets a row; a round nobody said the order of begins with the one acting; an older telling without turn numbers still goes by who acts; a card asked what it does is the acting row at once, and what it did is said there; never more rows than there is room for',
+      GOT_Q == WANT_Q and re8('resN') == 2 and '-7' in re8('res0') and '-1' in re8('res1') and re8('hidAfter') is False and re8('qOld') == '3d 1d 3N'
+      and re8('okAsk') is True and re8('ask1') == '1d 2N 3x 4w' and re8('askWhat') == '' and re8('ask2') == '1d 2N 3x 4w' and re8('okBad') is True and re8('ask4') == '2N 1w 4w' and 'Strike' in re8('askWhat2') and re8('askKind') == 'strike' and re8('ask3') == '2N 1w 4w' and re8('badAsk') is False and re8('okMost') is True and re8('mostRows') == re8('BT.most') and re8('hid') == 0 and re8('goneRows') is False, ([(i + 1, g, w) for i, (g, w) in enumerate(zip(GOT_Q, WANT_Q)) if g != w], re8('resN'), re8('res0'), re8('res1'), re8('hidAfter'), re8('qOld'), re8('ask1'), re8('askWhat'), re8('ask2'), re8('askWhat2'), re8('ask3'), re8('okMost'), re8('mostRows'), re8('goneRows')))
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
