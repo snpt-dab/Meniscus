@@ -520,6 +520,20 @@ def icons():
     I['coins'] = Icon().dot(15.0, 9.2, 5.0).dot(9.4, 14.6, 5.4).minus(Icon().ring(9.4, 14.6, 6.2, w=1.5))
     # (the mark that empties a search field: two strokes, drawn about ten pixels across)
     I['clear'] = Icon().line([(3.4, 3.4), (20.6, 20.6)], w=2.9).line([(20.6, 3.4), (3.4, 20.6)], w=2.9)
+    # The Arena's schools that no emblem above stands for (the others wear
+    # the solid school emblems): a fang, an anvil, a bolt of lightning.
+    fang = [(6.6, 4.8), (17.4, 4.8), (17.8, 9.4), (16.0, 14.0), (12.6, 18.0), (8.8, 20.2), (10.6, 15.4), (9.6, 11.4), (7.0, 8.4)]
+    I['school_fang'] = Icon().poly(fang).line(fang, w=1.4, close=True)
+    anvil = [(4.2, 8.2), (9.0, 6.8), (20.0, 6.8), (20.0, 10.2), (16.6, 11.8), (15.0, 14.2), (15.0, 15.6), (18.6, 17.2), (18.6, 19.6),
+             (6.4, 19.6), (6.4, 17.2), (10.0, 15.6), (10.0, 14.2), (8.6, 11.2), (4.2, 9.6)]
+    I['school_iron'] = Icon().poly(anvil).line(anvil, w=1.0, close=True)
+    bolt = [(10.6, 3.8), (16.4, 3.8), (13.2, 9.8), (17.8, 9.8), (8.4, 20.6), (10.8, 12.8), (6.4, 12.8)]
+    I['school_storm'] = Icon().poly(bolt).line(bolt, w=1.2, close=True)
+    # (and two made solid to stand beside those: the poison's drop filled,
+    # the eye with its pupil)
+    drop = [(12, 3.8), (16.6, 11.2), (17.4, 14.6), (15.6, 18.2), (12, 19.8), (8.4, 18.2), (6.6, 14.6), (7.4, 11.2)]
+    I['school_venom'] = Icon().poly(drop).line(drop, w=2.4, close=True)
+    I['school_hex'] = Icon().arc(12, 15.9, 8.9, 26, 154, w=2.0).arc(12, 8.1, 8.9, 206, 334, w=2.0).dot(12, 12, 2.7)
     return I
 
 

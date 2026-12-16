@@ -1062,15 +1062,15 @@ end
 -- rule it starts out with.
 AR.ABILS = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" }
 AR.ABIL = {
-    strike = { word = "Strike", short = "a plain blow", stat = "str", lines = { "Blow" } },
+    strike = { word = "Strike", short = "a plain blow", stat = "str", lines = { "Damage 100%" } },
     mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", to = "ally", stat = "spi", lines = { "Heal" } },
     guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the blows", to = "self", lines = { "Takes the enemy's next 4 blows, 40% softer", "Front row only" } },
-    stun = { key = "stun", word = "Stun", cd = 4, short = "stuns", stat = "str", lines = { "Blow", "Stun: 1 round" } },
-    bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", stat = "int", lines = { "Spell" } },
-    venom = { key = "venom", word = "Venom", cd = 3, short = "poisons", stat = "str", lines = { "Blow", "Poison 25% a round, 3 rounds" } },
-    plague = { key = "plague", word = "Plague", cd = 4, short = "weakens", stat = "str", lines = { "Blow", "Weak: hits 30% softer, 3 rounds" } },
-    hex = { key = "hex", word = "Hex", cd = 4, short = "blinds", stat = "str", lines = { "Blow", "Blind: misses more, 3 rounds" } },
-    bane = { key = "bane", word = "Bane", cd = 2, short = "a lingering hurt", stat = "str", lines = { "Blow", "Poison 20% a round, 2 rounds" } },
+    stun = { key = "stun", word = "Stun", cd = 4, short = "stuns", stat = "str", lines = { "Damage 100%", "Stun: 1 round" } },
+    bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", stat = "int", lines = { "Spell damage 100%" } },
+    venom = { key = "venom", word = "Venom", cd = 3, short = "poisons", stat = "str", lines = { "Damage 100%", "Poison 25% a round, 3 rounds" } },
+    plague = { key = "plague", word = "Plague", cd = 4, short = "weakens", stat = "str", lines = { "Damage 100%", "Weak: hits 30% softer, 3 rounds" } },
+    hex = { key = "hex", word = "Hex", cd = 4, short = "blinds", stat = "str", lines = { "Damage 100%", "Blind: misses more, 3 rounds" } },
+    bane = { key = "bane", word = "Bane", cd = 2, short = "a lingering hurt", stat = "str", lines = { "Damage 100%", "Poison 20% a round, 2 rounds" } },
     withdraw = { word = "Withdraw", short = "leaves the fight alive", lines = { "Leaves the fight alive", "Earns nothing" } },
 }
 -- A HUNDRED ABILITIES (0.1.1003). The player: "we're going to need a
@@ -1104,19 +1104,22 @@ AR.FX = {
     regen = { word = "Regen", is = "is recovering" },
 }
 -- THE SCHOOLS: what an ability's small card is edged in, and what kind of
--- creature tends to drop it (AR.LEANS).
+-- creature tends to drop it (AR.LEANS). `emblem` (0.1.1017): its mark in
+-- the tooltip, asked for as "can we additionally icon these in a
+-- simple-icon way that aligns with our icon set"; five drawn for it
+-- (dist/icons.py: school_*), five the solid school emblems the set had.
 AR.SCHOOLS = { "fang", "venom", "iron", "ember", "frost", "storm", "grave", "grace", "wild", "hex" }
 AR.SCHOOL = {
-    fang = { word = "Fang", color = { 0.90, 0.55, 0.35 } },
-    venom = { word = "Venom", color = { 0.62, 0.86, 0.36 } },
-    iron = { word = "Iron", color = { 0.80, 0.80, 0.86 } },
-    ember = { word = "Ember", color = { 1.00, 0.55, 0.25 } },
-    frost = { word = "Frost", color = { 0.55, 0.85, 1.00 } },
-    storm = { word = "Storm", color = { 0.58, 0.64, 1.00 } },
-    grave = { word = "Grave", color = { 0.66, 0.46, 0.86 } },
-    grace = { word = "Grace", color = { 1.00, 0.90, 0.50 } },
-    wild = { word = "Wild", color = { 0.45, 0.86, 0.52 } },
-    hex = { word = "Hex", color = { 0.72, 0.52, 0.95 } },
+    fang = { word = "Fang", color = { 0.90, 0.55, 0.35 }, emblem = "micro_school_fang" },
+    venom = { word = "Venom", color = { 0.62, 0.86, 0.36 }, emblem = "micro_school_venom" },
+    iron = { word = "Iron", color = { 0.80, 0.80, 0.86 }, emblem = "micro_school_iron" },
+    ember = { word = "Ember", color = { 1.00, 0.55, 0.25 }, emblem = "micro_stat_fire_dmg" },
+    frost = { word = "Frost", color = { 0.55, 0.85, 1.00 }, emblem = "micro_stat_frost_dmg" },
+    storm = { word = "Storm", color = { 0.58, 0.64, 1.00 }, emblem = "micro_school_storm" },
+    grave = { word = "Grave", color = { 0.66, 0.46, 0.86 }, emblem = "micro_stat_shadow_dmg" },
+    grace = { word = "Grace", color = { 1.00, 0.90, 0.50 }, emblem = "micro_stat_holy_dmg" },
+    wild = { word = "Wild", color = { 0.45, 0.86, 0.52 }, emblem = "micro_stat_nature_dmg" },
+    hex = { word = "Hex", color = { 0.72, 0.52, 0.95 }, emblem = "micro_school_hex" },
 }
 AR.OLD_SCHOOL = { mend = "grace", guard = "iron", stun = "iron", bolt = "storm", venom = "venom", plague = "grave", hex = "hex", bane = "grave" }
 for d, s in pairs(AR.OLD_SCHOOL) do AR.ABIL[d].school = s end
@@ -1281,8 +1284,10 @@ function AR.ArtText(ab)
         local each = to == "foes"
         if ab.hit then
             local n = ab.hits or 1
-            local s = n > 1 and (n .. (ab.spell and " spells" or " blows")) or (ab.spell and "Spell" or "Blow")
-            if ab.hit ~= 1 then s = s .. (n > 1 and ", " or " ") .. pct(ab.hit) .. (n > 1 and " each" or "") end
+            -- ("Damage", not "Blow", and its share always said, since
+            -- 0.1.1017: the player, "i'm questioning the "Blow" term")
+            local s = n > 1 and (n .. (ab.spell and " spells" or " hits")) or (ab.spell and "Spell damage" or "Damage")
+            s = s .. (n > 1 and ", " or " ") .. pct(ab.hit) .. (n > 1 and " each" or "")
             out[#out + 1] = s
             if ab.sure and not ab.spell then out[#out + 1] = "Can't miss" end
             tags[1] = (n > 1 and (n .. (ab.spell and " spells" or " blows")) or (ab.spell and "a spell" or (ab.hit >= 1.5 and "a hard blow" or "a blow"))) .. (each and ", all" or "")
@@ -1346,7 +1351,7 @@ end
 AR.SIDE = { foe = { 0.92, 0.38, 0.35 }, own = { 0.45, 0.85, 0.50 } }
 function AR.AbilTo(ab)
     local to = type(ab) == "table" and ab.to or "foe"
-    if to == "foes" then return (ab.spell or ab.reach) and "All enemies" or "All in front", "foes" end
+    if to == "foes" then return (ab.spell or ab.reach) and "All enemies" or "Front row", "foes" end
     if to == "ally" then return ab.pick == "strong" and "Strongest ally" or "Ally", "ally" end
     if to == "party" then return "Party", "party" end
     if to == "self" then return "Self", "self" end
@@ -1394,26 +1399,6 @@ function AR.AbilStat(ab)
     end
     if ab.hit or dot then return ab.spell and "int" or "str" end
     return heals and "spi" or nil
-end
--- The line under its name: its school; who it is cast on, with the mark
--- and in the colour of that side; the stat that feeds it, as its emblem;
--- the turns between two uses, after the spiral.
-function AR.AbilHead(d)
-    local ab = AR.ABIL[d]
-    if not ab then return "" end
-    local parts = {}
-    local ico = AR.Ico or function() return "" end
-    local sc = AR.SCHOOL[ab.school or AR.OLD_SCHOOL[d] or ""]
-    if sc then parts[#parts + 1] = string.format("|cff%02x%02x%02x%s|r", sc.color[1] * 255, sc.color[2] * 255, sc.color[3] * 255, sc.word) end
-    if d ~= "withdraw" then
-        local who, key = AR.AbilTo(ab)
-        local c, mark = AR.SIDE[AR.AbilSide(ab)], AR.TO_MARK and AR.TO_MARK[key] or nil
-        parts[#parts + 1] = ico(mark, c) .. (key == "foes" and ico(mark, c) or "") .. string.format(" |cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, who)
-    end
-    local stat = AR.PAGE_STAT and AR.PAGE_STAT[AR.AbilStat(ab) or ""] or nil
-    if stat then parts[#parts + 1] = ico(stat[3], stat[2]) end
-    if ab.cd then parts[#parts + 1] = ico("micro_hearth") .. " " .. ab.cd end
-    return table.concat(parts, "  ·  ")
 end
 -- (the rule a data ability starts out with)
 local function artWhen(ab)
@@ -2725,6 +2710,7 @@ function AR.Starter(a, pool)
     local n = 0
     for i = 1, min(AR.STARTER, #list) do
         local card = AR.Add(a, { id = list[i].id }, true)
+        card.how = "start"
         AR.Seat(a, card.u)
         n = n + 1
     end
@@ -3090,6 +3076,7 @@ local function killCard(a, id, f, roll)
     local pal = AR.GroupCard(roll)
     local q, lucky = AR.FindTier(a, roll, how and how.floor or 1)
     local card = AR.Add(a, pal and { pc = pal, q = q } or { id = id, q = q })
+    card.how, card.at = pal and "group" or "kill", AR.Where()
     AR.Tell(card, lucky)
     return card
 end
@@ -3123,6 +3110,7 @@ function AR.TalkRoll(id, roll)
     if roll() >= AR.DROP.talk then return nil end
     local q, lucky = AR.FindTier(a, roll, 1)
     local card = AR.Add(a, { id = id, l = f.lvl, q = q })
+    card.how, card.at = "talk", AR.Where()
     AR.Tell(card, lucky)
     return card
 end
@@ -3721,9 +3709,10 @@ function AR.Tricks(f)
     return out
 end
 -- Something it says, for the card's foot: a short line you understood.
-function AR.Quote(id)
+function AR.Quotes(id)
     local B = ns.Bestiary
     local r = id and B and B.view and B.view(id)
+    local out = {}
     for _, line in ipairs(type(r) == "table" and type(r.q) == "table" and r.q or {}) do
         if type(line) == "table" and str(line.t) and not line.u and line.k ~= "emote" and #line.t <= 64 then
             local words = line.t
@@ -3731,9 +3720,18 @@ function AR.Quote(id)
                 local ok, shown = pcall(B.Quotes.Show, words)
                 if ok and str(shown) then words = shown end
             end
-            if not words:find("%$") then return words end
+            if not words:find("%$") then out[#out + 1] = words end
         end
     end
+    return out
+end
+function AR.Quote(id) return AR.Quotes(id)[1] end
+-- (any one of them: the back of its card)
+function AR.QuoteAny(id, roll)
+    local list = AR.Quotes(id)
+    if #list == 0 then return nil end
+    local r = type(roll) == "function" and roll() or math.random()
+    return list[max(1, min(#list, floor((plain(r) and r or 0) * #list) + 1))]
 end
 -- The deck as it is listed. `how`: "found" (the order the cards were
 -- found in; also for a word not known), "party" (the party's first, in
@@ -3958,6 +3956,44 @@ function AR.Ico(file, c, size)
     c = type(c) == "table" and c or { 0.6, 0.6, 0.65 }
     size = plain(size) and size or 12
     return string.format("|T%s%s.tga:%d:%d:0:0:64:64:0:64:0:64:%d:%d:%d|t", MEDIA, (file:gsub("%.tga$", "")), size, size, floor(c[1] * 255), floor(c[2] * 255), floor(c[3] * 255))
+end
+-- AN ABILITY'S TOOLTIP IS ROWS (0.1.1017). Until now its second line held
+-- everything side by side ("Iron · skulls All in front · fist · spiral
+-- 3"). The player, with a picture of Sweep's: "let's have the tooltips
+-- show vertical row information instead of everything inline
+-- horizontally", and "let's remain consistent about whether we're using
+-- only icon or both icon and words". So: the SMALL CARD is marks alone
+-- (the player: "i do like all the icons being on the actual ability card
+-- though with no other text except the name of it"), and the TOOLTIP is
+-- a row for each fact, every row a mark and then its words: the school,
+-- who it is cast on (in the side's colour), the stat that feeds it, the
+-- rounds between two uses, then what it does (the first of those lines
+-- with the mark of what it does, the rest under it in the words' column).
+-- A list of { words, r, g, b } for AR.ShowTip, the first its title. That
+-- the stat is a row and not a mark beside the name: Claude's (one rule
+-- for every row).
+function AR.AbilRows(d, title)
+    local ab = AR.ABIL[d or ""]
+    if not ab then return nil end
+    local body = { 0.86, 0.86, 0.9 }
+    local rows = { { str(title) and title or ab.word, 1, 1, 1 } }
+    local function row(mark, words, c) rows[#rows + 1] = { mark .. " " .. words, c[1], c[2], c[3] } end
+    local sc = AR.SCHOOL[ab.school or AR.OLD_SCHOOL[d] or ""]
+    if sc then row(AR.Ico(sc.emblem, sc.color), sc.word, sc.color) end
+    local side = AR.SIDE[AR.AbilSide(ab)]
+    if d ~= "withdraw" then
+        local who, key = AR.AbilTo(ab)
+        local mark = AR.TO_MARK and AR.TO_MARK[key] or nil
+        row(AR.Ico(mark, side) .. (key == "foes" and AR.Ico(mark, side) or ""), who, side)
+    end
+    local sk = AR.AbilStat(ab)
+    local stat = AR.PAGE_STAT and AR.PAGE_STAT[sk or ""] or nil
+    if stat then row(AR.Ico(stat[3], stat[2]), AR.STAT[sk].word, body) end
+    if ab.cd then row(AR.Ico("micro_hearth"), ab.cd .. (ab.cd == 1 and " round" or " rounds"), body) end
+    local does = AR.AbilDoes(d)
+    local blank = "|T" .. MEDIA .. "blank.tga:12:12|t"
+    for i, l in ipairs(ab.lines) do row((i == 1 and does) and AR.Ico(does, side) or blank, l, body) end
+    return rows
 end
 -- A CARD FOUND, PLAYED ON THE SCREEN (0.1.973). The player: "when cards
 -- are acquired, let's have it be a bigger deal, like a level up is, where
@@ -5101,6 +5137,11 @@ local function makeCard(i, host)
             if self.i <= AR.PARTY and S.state == "ready" and S.cards[self.i] then AR:Toggle(S.cards[self.i]) end
             return
         end
+        -- (turned over: Shift and a click; an enemy's card by a plain one)
+        if self.i > AR.PARTY or (type(IsShiftKeyDown) == "function" and IsShiftKeyDown()) then
+            AR.FlipAsk(self)
+            return
+        end
         AR:Pick(self.i)
     end)
     c:SetScript("OnDragStart", function(self) if self.i <= AR.PARTY and S.cards[self.i] then AR:DragStart(S.cards[self.i], self.i) end end)
@@ -5175,6 +5216,7 @@ function AR.CardTip(c)
         GameTooltip:AddLine(owed .. (owed == 1 and " point" or " points") .. " to place, earned by levelling.", GOLD[1], GOLD[2], GOLD[3], true)
     end
     if f.boss then
+        GameTooltip:AddLine("Click to turn it over.", 0.6, 0.6, 0.65, true)
         GameTooltip:AddLine("In a fight every blow lands harder than on the card, so it is over in a few rounds.", 0.6, 0.6, 0.65, true)
         GameTooltip:AddLine("It strikes twice a round. Its plain blows land on your front row.", 0.6, 0.6, 0.65, true)
         for _, k in ipairs(AR.Tricks(f)) do
@@ -5196,7 +5238,7 @@ function AR.CardTip(c)
             if c.dup then GameTooltip:AddLine("You have another of these: spent on that one it gives its xp too, or it can be offered for luck.", GOLD[1], GOLD[2], GOLD[3], true) end
         elseif not c.tile then
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Click for its page, where its rules are set. Right-click to take it out of the party, or drag it to another place.", 0.6, 0.6, 0.65, true)
+            GameTooltip:AddLine("Click for its page, where its rules are set. Right-click to take it out of the party, or drag it to another place. Shift-click turns it over.", 0.6, 0.6, 0.65, true)
         end
     end
     GameTooltip:Show()
@@ -5277,6 +5319,7 @@ local function fillCard(c, f)
     c:Show()
     c:SetAlpha(1)
     c.dx, c.dy, c.downAt = 0, 0, nil
+    if c.who ~= who then AR.FlipOff(c) end
     local col = AR.ColorOf(f)
     -- (a card of the deck is rimmed in its TIER's colour, its kind's colour
     -- staying in the banner and behind the figure; the two highest tiers
@@ -5355,6 +5398,7 @@ local function fillCard(c, f)
         c.model.down = false
         pcall(c.model.SetAnimation, c.model, 0)
     end
+    if AR.FlipSide(c) then pcall(AR.BackFill, c, true) end
     if not c.free then place(c) end
 end
 
@@ -5500,6 +5544,11 @@ function AR.FanStep(dt)
     -- (nothing here unless the screen's size changed under the show)
     fanPut(f, x, y, k)
     c:SetAlpha(a)
+    if f.flipAt and t >= f.flipAt then
+        f.flipAt = nil
+        if phase == "sit" then pcall(AR.FlipTo, c, true) end
+    end
+    if c.flipT ~= nil then pcall(AR.FlipStep, c, dt) end
     AR.FanLights(f, plan, t, x, y, a, CH * k, f.col)
     -- (the two highest tiers' rim shimmers, as on the table)
     if c.foil and c.rim then
@@ -5544,10 +5593,17 @@ function AR.FanNext()
             local sw, sh = fanScreen()
             local x, y, k = AR.FanPose(f.plan, 0, sw, sh)
             if x then fanPut(f, x, y, k) end
+            AR.FlipOff(f.card)
             fillCard(f.card, fighter)
             f.tier:SetText(q >= 4 and tier.word:upper() or tier.word)
             f.tier:SetTextColor(f.col[1], f.col[2], f.col[3])
-            f.say:SetText(e.lucky and "A lucky find" or (str(e.card.z) and "Signature card" or (str(e.card.h) and "Hero" or "New card")))
+            -- (how it was got, where that is on file: 0.1.1017)
+            f.say:SetText(e.lucky and "A lucky find" or AR.HowGot(e.card) or "New card")
+            f.flipAt = nil
+            if #AR.fanQueue == 0 then
+                local okB, has = pcall(AR.BackOf, fighter, e.card)
+                if okB and has then f.flipAt = AR.FlipPlan(f.plan) end
+            end
             f:Show()
             fanNote("shown: " .. tier.word)
             AR.FanStep(0)
@@ -5882,8 +5938,7 @@ function AR.AbilTip(b)
     local item = b and b.item
     local ab = item and AR.ABIL[item.d]
     if not ab then return false end
-    local lines = { { b.own and ab.word or AR.AbilWord(item), 1, 1, 1 }, { AR.AbilHead(item.d), 0.6, 0.6, 0.65 } }
-    for _, l in ipairs(ab.lines) do lines[#lines + 1] = { l, 0.86, 0.86, 0.9 } end
+    local lines = AR.AbilRows(item.d, b.own and ab.word or AR.AbilWord(item))
     if b.own then lines[#lines + 1] = { "Innate", 0.5, 0.5, 0.54 } end
     return AR.ShowTip(b, lines)
 end
@@ -7153,6 +7208,297 @@ function AR.LvShow(sample)
     end
     return n
 end
+-- THE BACK OF A CARD (0.1.1017). The player, after a hero's card came at
+-- a login with one line of chat to say why ("why did i just randomly get
+-- a Senator Barin Redstone card"): "let's also have the card "flip" over
+-- to show the power web graph like we have on character cards, the
+-- acquisition method, a random quote from the target (if applicable),
+-- without forced text placeholders or explanations for if something is
+-- missing." So every card of the table and the card of a find has a BACK:
+--   its five stats as a web (a pentagon, the outer edge its highest stat,
+--     as on the character sheet: Character.lua's graph, whose way of
+--     drawing a filled wedge is used here);
+--   HOW IT WAS GOT (AR.HowGot): the standing reached, the zone explored,
+--     or, for a card found from this version on, "Defeated" / "Spoken to"
+--     / "Fought beside you" with the zone it happened in (`card.how`,
+--     `card.at`, written where the card is made), or "Starting hand";
+--   a line it SAYS, any one of those the bestiary has (AR.QuoteAny).
+-- What is not there is left out, with no words in its place; a card with
+-- none of the three does not turn. A card of a find turns by itself
+-- AR.FLIP.wait after it has come to rest and is shown AR.FLIP.read longer
+-- for it (not while another find waits). On the table: Shift-click (a
+-- plain click on an enemy's card, which did nothing); never in a fight.
+-- THE TURN is the game's own animation (the frame drawn narrower to
+-- nothing and wide again, AR.FLIP.half each way), the faces changed by
+-- our clock at the half; where the game has none, or draws none on a
+-- frame, the faces change all the same. The picture is put away for the
+-- turn (whether a creature's picture follows a frame drawn narrower is
+-- NOT KNOWN). All the looks, times and gestures: Claude's.
+AR.FLIP = { half = 0.13, wait = 1.2, read = 3.5, web = 46, out = 13 }
+AR.WEB = { "str", "agi", "sta", "int", "spi" }
+AR.HOW = { kill = { "Defeated", "micro_skull" }, talk = { "Spoken to", "micro_chat" }, start = { "Starting hand", "micro_collection" },
+    group = { "Fought beside you", "micro_group" }, hero = { nil, "micro_achievement" }, zone = { nil, "micro_achievement" } }
+-- The zone you stand in, by its name; nothing where the game won't say.
+function AR.Where()
+    if type(GetRealZoneText) ~= "function" then return nil end
+    local ok, z = pcall(GetRealZoneText)
+    return (ok and str(z) and z ~= "") and z or nil
+end
+-- How a card was got, in words, and the key of it; nothing where that is
+-- not on file (a card found before this version).
+function AR.HowGot(card)
+    if type(card) ~= "table" then return nil end
+    if str(card.h) then return AR.StandingWord(card.hs) .. " with " .. card.h, "hero" end
+    if str(card.z) then return "Explored " .. card.z, "zone" end
+    local how = card.how
+    if not (how and AR.HOW[how] and AR.HOW[how][1]) then how = type(card.pc) == "table" and "group" or nil end
+    if not how then return nil end
+    return AR.HOW[how][1] .. (str(card.at) and (" in " .. card.at) or ""), how
+end
+-- The five stats for the web: { key, value, its share of the highest };
+-- nothing for a fighter without them.
+function AR.WebOf(f)
+    if type(f) ~= "table" or type(f.stats) ~= "table" then return nil end
+    local out, top = {}, 0
+    for i, k in ipairs(AR.WEB) do
+        local v = AR.StatOf(f, k)
+        if not v then return nil end
+        out[i], top = { k, v }, max(top, v)
+    end
+    if top <= 0 then return nil end
+    for i = 1, #out do out[i][3] = out[i][2] / top end
+    return out
+end
+-- What stands on a card's back; nothing where there is nothing to show.
+function AR.BackOf(f, card, roll)
+    if type(f) ~= "table" then return nil end
+    local how, key = AR.HowGot(card)
+    local o = { name = f.name, web = AR.WebOf(f), how = how, mark = key and AR.HOW[key][2] or nil, quote = (not f.pc and f.id) and AR.QuoteAny(f.id, roll) or nil }
+    if not (o.web or o.how or o.quote) then return nil end
+    return o
+end
+-- (a card's back: a frame over all of its face)
+function AR.BackMake(c)
+    if c.back ~= nil then return c.back end
+    c.back = false
+    local P = AR.FLIP
+    local B = CreateFrame("Frame", nil, c)
+    B:SetAllPoints(c)
+    B:SetFrameLevel(c:GetFrameLevel() + 14)
+    B.edge = ns.RoundedRect(B, -8, 0, 11, 0.5, 0.5, 0.56, 1)
+    ns.RoundedRect(B, -7, 3, 9, 0.075, 0.075, 0.085, 1)
+    B.name = text(B, 11, true)
+    B.name:SetPoint("TOP", B, "TOP", 0, -16)
+    B.name:SetWidth(CW - 28)
+    B.name:SetWordWrap(false)
+    local web = CreateFrame("Frame", nil, B)
+    web:SetSize(2, 2)
+    web:SetPoint("CENTER", B, "TOP", 0, -118)
+    web.ux, web.uy, web.edge, web.tri, web.mark, web.num = {}, {}, {}, {}, {}, {}
+    for i = 1, 5 do
+        local ang = math.rad(90 - (i - 1) * 72)
+        web.ux[i], web.uy[i] = math.cos(ang), math.sin(ang)
+    end
+    local function line(layer, thick, r, g, b, a)
+        local l = web:CreateLine(nil, layer)
+        l:SetThickness(thick)
+        l:SetColorTexture(r, g, b, a)
+        return l
+    end
+    local bd = T.border
+    for ring = 1, 3 do
+        local r = P.web * ring / 3
+        for i = 1, 5 do
+            local j = i % 5 + 1
+            local l = line("BORDER", 1, bd[1], bd[2], bd[3], ring == 3 and 1 or 0.55)
+            l:SetStartPoint("CENTER", web, r * web.ux[i], r * web.uy[i])
+            l:SetEndPoint("CENTER", web, r * web.ux[j], r * web.uy[j])
+        end
+    end
+    web.fill = true
+    for i = 1, 5 do
+        local l = line("BORDER", 1, bd[1], bd[2], bd[3], 0.55)
+        l:SetStartPoint("CENTER", web, 0, 0)
+        l:SetEndPoint("CENTER", web, P.web * web.ux[i], P.web * web.uy[i])
+        -- (a filled wedge: a square with two corners on the middle and
+        -- two on the shape's corners)
+        local t = web:CreateTexture(nil, "BACKGROUND")
+        t:SetColorTexture(1, 1, 1, 1)
+        t:SetSize(4, 4)
+        t:SetPoint("CENTER", web, "CENTER")
+        if type(t.SetVertexOffset) ~= "function" then
+            web.fill = false
+            t:Hide()
+        end
+        web.tri[i] = t
+        web.edge[i] = line("ARTWORK", 1.4, 1, 1, 1, 1)
+        local m = web:CreateTexture(nil, "OVERLAY")
+        m:SetSize(10, 10)
+        local lx, ly = (P.web + P.out) * web.ux[i], (P.web + P.out) * web.uy[i]
+        local side = web.ux[i] > 0.3 and 1 or (web.ux[i] < -0.3 and -1 or 0)
+        m:SetPoint("CENTER", web, "CENTER", lx - (side == 0 and 8 or 0), ly)
+        web.mark[i] = m
+        local n = text(web, 9, true)
+        if side < 0 then n:SetPoint("RIGHT", m, "LEFT", -2, 0) else n:SetPoint("LEFT", m, "RIGHT", 2, 0) end
+        web.num[i] = n
+    end
+    B.web = web
+    B.how = text(B, 9, true, GOLD)
+    B.how:SetWidth(CW - 24)
+    B.how:SetJustifyH("CENTER")
+    B.quote = text(B, 9, false, T.textDim)
+    B.quote:SetWidth(CW - 28)
+    B.quote:SetJustifyH("CENTER")
+    B.quote:SetSpacing(2)
+    if B.EnableMouse then B:EnableMouse(false) end
+    B:Hide()
+    c.back = B
+    return B
+end
+-- The back written for who the card shows. `keep`: the same card drawn
+-- again keeps the line it says. False where there is nothing to show (or
+-- the back can't be made: `MinimalUIDB.arenabackfail`).
+function AR.BackFill(c, keep, roll)
+    local ok, B = pcall(AR.BackMake, c)
+    if not ok then
+        c.back = false
+        if MinimalUIDB then MinimalUIDB.arenabackfail = tostring(B) end
+        return false
+    end
+    if not B then return false end
+    local o = AR.BackOf(c.f, c.card, roll)
+    if not o then return false end
+    if keep and B.o and B.who == c.who then o.quote = B.o.quote end
+    B.o, B.who = o, c.who
+    local rim, P, web = c.rim or { 0.5, 0.5, 0.56 }, AR.FLIP, B.web
+    B.edge(rim[1], rim[2], rim[3], 1)
+    B.name:SetText(o.name or "")
+    B.name:SetTextColor(rim[1], rim[2], rim[3])
+    local y = -40
+    web:SetShown(o.web ~= nil)
+    if o.web then
+        local px, py = {}, {}
+        for i = 1, 5 do
+            local r = P.web * (0.12 + 0.88 * o.web[i][3])
+            px[i], py[i] = r * web.ux[i], r * web.uy[i]
+        end
+        for i = 1, 5 do
+            local j = i % 5 + 1
+            web.edge[i]:SetStartPoint("CENTER", web, px[i], py[i])
+            web.edge[i]:SetEndPoint("CENTER", web, px[j], py[j])
+            web.edge[i]:SetColorTexture(rim[1], rim[2], rim[3], 0.95)
+            if web.fill then
+                local t = web.tri[i]
+                t:SetVertexOffset(1, 2, -2)
+                t:SetVertexOffset(3, -2, -2)
+                t:SetVertexOffset(2, px[i] + 2, py[i] + 2)
+                t:SetVertexOffset(4, px[j] - 2, py[j] + 2)
+                t:SetVertexColor(rim[1], rim[2], rim[3], 0.30)
+            end
+            local st = AR.PAGE_STAT[o.web[i][1]]
+            web.mark[i]:SetTexture(MEDIA .. st[3])
+            web.mark[i]:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
+            web.num[i]:SetText(tostring(o.web[i][2]))
+        end
+        y = -188
+    end
+    B.how:SetShown(o.how ~= nil)
+    if o.how then
+        B.how:ClearAllPoints()
+        B.how:SetPoint("TOP", B, "TOP", 0, y)
+        B.how:SetText(AR.Ico(o.mark, GOLD, 10) .. " " .. o.how)
+        y = y - 28
+    end
+    B.quote:SetShown(o.quote ~= nil)
+    if o.quote then
+        B.quote:ClearAllPoints()
+        B.quote:SetPoint("TOP", B, "TOP", 0, y)
+        B.quote:SetText("\"" .. o.quote .. "\"")
+    end
+    return true
+end
+-- (the game's animation of the turn: narrower to nothing, then wide again)
+function AR.FlipAnim(c)
+    if c.flipAnim ~= nil then return c.flipAnim end
+    c.flipAnim = false
+    if type(c.CreateAnimationGroup) ~= "function" then return false end
+    local g = c:CreateAnimationGroup()
+    for n = 1, 2 do
+        local s = g:CreateAnimation("Scale")
+        s:SetOrder(n)
+        s:SetDuration(AR.FLIP.half)
+        s:SetOrigin("CENTER", 0, 0)
+        if n == 1 then
+            s:SetScaleFrom(1, 1)
+            s:SetScaleTo(0.03, 1)
+            s:SetSmoothing("IN")
+        else
+            s:SetScaleFrom(0.03, 1)
+            s:SetScaleTo(1, 1)
+            s:SetSmoothing("OUT")
+        end
+    end
+    c.flipAnim = g
+    return g
+end
+-- Which face a card shows, or is turning to: true for its back.
+function AR.FlipSide(c)
+    if c.flipTo ~= nil then return c.flipTo end
+    return c.backUp == true
+end
+-- A card set turning to its back (or its face). False where it shows
+-- that side already, or has nothing on its back.
+function AR.FlipTo(c, back, roll)
+    back = back and true or false
+    if AR.FlipSide(c) == back then return false end
+    if back and not AR.BackFill(c, false, roll) then return false end
+    c.flipTo, c.flipT = back, 0
+    if c.model then pcall(c.model.SetAlpha, c.model, 0) end
+    local ok, g = pcall(AR.FlipAnim, c)
+    if ok and g then
+        pcall(g.Stop, g)
+        pcall(g.Play, g)
+    end
+    return true
+end
+-- Every frame of a turn: the faces change at the half, and it is over at
+-- twice that.
+function AR.FlipStep(c, dt)
+    if c.flipT == nil then return end
+    local h = AR.FLIP.half
+    c.flipT = c.flipT + ((plain(dt) and dt > 0) and dt or 0)
+    if c.flipT >= h and (c.backUp == true) ~= c.flipTo then
+        c.backUp = c.flipTo
+        if c.back then c.back:SetShown(c.backUp) end
+    end
+    if c.flipT >= 2 * h then
+        c.flipT, c.flipTo = nil, nil
+        if c.model and not c.backUp then pcall(c.model.SetAlpha, c.model, 1) end
+    end
+end
+-- A card's face up at once (it shows someone else, or a fight begins).
+function AR.FlipOff(c)
+    if c.flipT == nil and not c.backUp then return end
+    c.flipT, c.flipTo, c.backUp = nil, nil, false
+    if c.back then c.back:Hide() end
+    if c.flipAnim then pcall(c.flipAnim.Stop, c.flipAnim) end
+    if c.model then pcall(c.model.SetAlpha, c.model, 1) end
+end
+-- A card of the table asked to turn over: not in a fight, and heard.
+function AR.FlipAsk(c)
+    if S.state == "fight" or not c.f then return false end
+    local ok, did = pcall(AR.FlipTo, c, not AR.FlipSide(c))
+    if not ok and MinimalUIDB then MinimalUIDB.arenabackfail = tostring(did) end
+    AR.Sound((ok and did) and "pick" or "no")
+    return (ok and did) and true or false
+end
+-- A find's show with a back to read: when it turns, the show made longer
+-- for it. Returns when.
+function AR.FlipPlan(plan)
+    plan.sit = plan.sit + AR.FLIP.read
+    plan.total = plan.fly + plan.hold + plan.slide + plan.sit + plan.fade
+    return plan.fly + plan.hold + plan.slide + AR.FLIP.wait
+end
 -- WHO IS DOING WHAT (0.1.1016). The player: "we need to consider how we're
 -- illustrating attack behavior; i'm finding it difficult to keep up with
 -- who's doing what, and i'm also having a hard time figuring out why some
@@ -7596,6 +7942,9 @@ function AR.Tick(_, dt)
                 end
             end
             runMarks(c, dt, S.state == "fight", AR.StepNow())
+            if c.flipT ~= nil or c.backUp then
+                if S.state == "fight" then AR.FlipOff(c) else pcall(AR.FlipStep, c, dt) end
+            end
             if c.riseTo ~= nil then
                 local ok, err = pcall(AR.ActStep, c, dt)
                 if not ok then

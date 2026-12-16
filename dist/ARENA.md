@@ -60,6 +60,11 @@ shelf ...") and is not repeated here. Newest decisions first.
   The player: "some cards just kind of stop and don't do anything at all towards the end
   of the battles"; measured (no standing card ever passes its turn), proposed, "Build it".
   See "Who is doing what". UNSEEN IN GAME.
+- A CARD HAS A BACK, AND AN ABILITY'S TOOLTIP IS ROWS (0.1.1017). The player, after a
+  hero's card came at a login ("why did i just randomly get a Senator Barin Redstone
+  card"): the card turns over to its stats as a web, how it was got, and a line it says;
+  a find says how under its tier. Each school has an emblem. See "The back of a card"
+  and "An ability's tooltip is rows". UNSEEN IN GAME.
 - IDEA FOR LATER, the player's (2026-12-15; NOT BUILT, not to start unasked): "hitting
   level 60 should give a legendary card for that character".
 - TO TALK ABOUT, the player's (2026-12-15): ability cards levelling by use, "skyrim-style"
@@ -168,6 +173,90 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The back of a card (0.1.1017; tag `stage/before-card-back`)
+
+**What was asked, 2026-12-16.** "why did i just randomly get a Senator Barin Redstone
+card when i logged in this morning?" READ in the saved file: the logins before read
+Ironforge at Friendly, that one at Honored, and the record said the hero was given: the
+feature of 0.1.1014 working, with one line of chat for a reason. Offered: the faction and
+standing in the fanfare. The player: "yes please, let's also have the card "flip" over to
+show the power web graph like we have on character cards, the acquisition method, a
+random quote from the target (if applicable), without forced text placeholders or
+explanations for if something is missing."
+
+**Built** (`AR.FLIP`, `AR.WEB`, `AR.HOW`, `AR.Where`, `AR.HowGot`, `AR.WebOf`,
+`AR.Quotes`, `AR.QuoteAny`, `AR.BackOf`, `AR.BackMake`, `AR.BackFill`, `AR.FlipAnim`,
+`AR.FlipSide`, `AR.FlipTo`, `AR.FlipStep`, `AR.FlipOff`, `AR.FlipAsk`, `AR.FlipPlan`):
+- THE BACK is a frame over all of a card's face (level + 14, no mouse), made at the
+  first turn: the name in the tier's colour; the five stats as a pentagon (Strength on
+  top, then clockwise Agility, Stamina, Intellect, Spirit; the outer edge is the card's
+  highest stat, as on the character sheet, whose way of drawing a filled wedge is used);
+  each corner its emblem and number; how it was got, in gold, with a mark; a line it
+  says, in quotes. What is not there is hidden, with no words in its place; a card with
+  none of the three does not turn (heard as a refusal).
+- HOW IT WAS GOT: a hero "Honored with Ironforge", a signature "Explored <zone>"; from
+  this version on a card keeps `how` ("kill", "talk", "start", "group") and `at` (the
+  zone you stood in, `GetRealZoneText`), so "Defeated in <zone>", "Spoken to in
+  <zone>", "Starting hand", "Fought beside you in <zone>". Cards found before say
+  nothing (a player's card says "Fought beside you", the only way one is got).
+- A LINE IT SAYS: any one of the bestiary's lines the face could show (understood, no
+  emote, 64 letters at most), by the dice at each turn; the same card drawn again keeps
+  it. The face still shows the first.
+- A FIND: under its tier stands how it was got in place of "New card" / "Hero" /
+  "Signature card" ("A lucky find" stays for a lucky one; "New card" where nothing is
+  on file). It turns over by itself 1.2 s after it has come to rest and is shown 3.5 s
+  longer for it; not while another find waits (a kill that gives a card AND an ability
+  is that case).
+- THE TABLE: Shift-click turns a card of the party (a plain click still opens its page);
+  a plain click turns an enemy's (it did nothing). Not in a fight; every back goes down
+  as a fight begins, and when a seat shows someone else.
+- THE TURN: the game's animation on the card's frame (drawn narrower to nothing and wide
+  again, 0.13 s each way), the faces changed at the half by our own clock, so where the
+  game plays nothing the faces change all the same. The creature's picture is put away
+  for the turn and comes back when the face is up again.
+
+**Claude's, unasked:** every look, time and place; the gestures; the words of each way
+a card is got; the zone with it; that a find turns by itself and waits for no click;
+the marks beside "how" (the feat's emblem for what is earned, a skull, a speech mark,
+the deck, the group).
+
+**Not known:** that an animation on a frame narrows its child frames here (if not, the
+faces just change); how the picture's absence for a quarter of a second reads; whether
+the web's numbers at the left corners run into the card's edge with three figures.
+`MinimalUIDB.arenabackfail`: READ IT FIRST if a card will not turn.
+
+Section 41 of the test (seventeen checks). 82 bugs put back across this section and the
+one below: 81 caught at first (6 by a crash); the one that got through (the line it says
+lying on the "how" line) got a check (41h2) and is caught now.
+
+## An ability's tooltip is rows (0.1.1017)
+
+The player, with a picture of Sweep's tooltip (its facts side by side on one line):
+"for ability cards, let's have the tooltips show vertical row information instead of
+everything inline horizontally", listing school ("can we additionally icon these in a
+simple-icon way that aligns with our icon set"), who, stat ("let's remain consistent
+about whether we're using only icon or both icon and words"), rounds, and "Damage
+strength 80% (i'm questioning the "Blow" term)"; and "i do like all the icons being on
+the actual ability card though with no other text except the name of it."
+
+- `AR.AbilRows(d, title)`: the name; then a row for each fact, EVERY row a mark and its
+  words: the school (its emblem, in its colour), who it is cast on (in the side's
+  colour; two skulls for all), the stat by its name, "N rounds", then what it does: the
+  first of those lines with the mark of what it does, the rest in the words' column
+  (a clear square of an emblem's width, `Media/blank.tga`). `AR.AbilHead` is gone.
+- The small card is unchanged: marks alone.
+- WORDS: "Blow" is "Damage", "Spell" is "Spell damage", and the share is always said
+  ("Damage 100%"); several are "3 hits, 70% each"; "All in front" is "Front row".
+- SCHOOL EMBLEMS (`AR.SCHOOL[k].emblem`): five drawn for it in `dist/icons.py`
+  (`school_fang`, `school_venom`, `school_iron`, `school_storm`, `school_hex`), five the
+  solid school emblems the set had (fire, frost, shadow, holy, nature for Ember, Frost,
+  Grave, Grace, Wild). Looked at on a rendered sheet at 64, 14 and 10 px.
+
+**Claude's, unasked:** the stat as a row of its own and not a mark beside the name
+(one rule for every row); the three words above; which emblem a school wears.
+
+Checks 37e, 26b, 27b and 20u reworded. In the bug tally of "The back of a card".
 
 ## Who an ability is cast on (0.1.1015; tag `stage/before-ability-who`)
 
@@ -308,9 +397,9 @@ and marks, and a card's own turn is easier to miss.
 said three colours); that a poison's tick draws no streak; the word STUNNED; no switch
 to turn it off.
 
-**Not known:** how a line anchored to the window at offsets draws on this game (the
-game's own use anchors to a frame's corner with no offset; the offsets are in its docs);
-whether it is too much at 4x.
+**Not known:** whether it is too much at 4x. (A line anchored to a frame at offsets is
+how the character sheet's graph is drawn, Character.lua, and the player has seen that
+graph: read 2026-12-16. The streak's lines are tinted every frame, the graph's are not.)
 
 Section 40 of the test (sixteen checks). 61 bugs put back one at a time: 53 caught at
 first (8 by a crash); eight got through (time called said in somebody's turn, a card's
