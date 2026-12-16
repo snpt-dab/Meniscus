@@ -65,6 +65,9 @@ shelf ...") and is not repeated here. Newest decisions first.
   card"): the card turns over to its stats as a web, how it was got, and a line it says;
   a find says how under its tier. Each school has an emblem. See "The back of a card"
   and "An ability's tooltip is rows". UNSEEN IN GAME.
+- WEAPONS IN HAND WORK ON `DressUpModel` (seen 2026-12-16, for a unit and the player;
+  a card's creature by its look still unseen: the sheet had no card's row, fixed in
+  0.1.1023). See "Weapons in hand".
 - "ATTACK", NOT "BLOW" (0.1.1022). The player (2026-12-16): "we have to change "blows"
   to "attacks" or something similar, everywhere". Done in everything the Arena says:
   stats, abilities' lines and short words, keywords, tooltips, the board's hints, the
@@ -575,10 +578,33 @@ it'll open up some more depth if we can support weapon cards too". `/men arena w
 - What to ask the player: in which of the nine pictures a weapon is in the hand, and
   whether the card's row looks like the card otherwise.
 
-**If it works** (to design then, not now): weapon cards as the player named them. The
-icon set has a mark for every weapon kind already (`micro_wpn_*`).
+**SEEN IN GAME, 2026-12-16** (a screenshot of the sheet, item 4568, the player's
+target a named gnoll, and the player; NO card's row, the party being empty):
+- `PlayerModel`: "no call for an item", as read. The player is drawn with what they
+  wear, sheathed.
+- `DressUpModel`: "TryOn = 0, SetSheathed ok", and THE WEAPON IS IN THE HAND, of the
+  creature shown by `SetUnit("target")` and of the player; framed as the PlayerModel
+  beside it is. This is the kind to use.
+- `CinematicModel`: "EquipItem ok". The player: "the third column is also holding
+  weapons, i can see it when they fidget, but the camera is busted in that column."
+  The picture stands at the frame's left edge, cut in half. That kind has a camera of
+  its own (`InitializeCamera(scale)`, `SetHeightFactor`, `SetTargetDistance`, as the
+  game's mission pages set it); the trial sets none. Not needed while DressUpModel
+  works.
+- STILL NOT SEEN: a creature shown AS A CARD IS (`SetDisplayInfo` / `SetCreature`,
+  no unit) armed by `TryOn`. That is what a weapon card needs. Since 0.1.1023 the
+  sheet finds its card in the deck as well (a humanoid before any other, the party's
+  first), so the row is there without a party. Ask for that row.
+- Also not seen: a creature that holds something of its own (is it replaced?), the
+  off hand, a two-hander, a ranged weapon, a beast.
 
-Section 43 of the test (six checks). 20 bugs put back: 19 caught at first (4 by a
+**If it works** (to design then, not now): weapon cards as the player named them. The
+icon set has a mark for every weapon kind already (`micro_wpn_*`). A card's picture
+would become a `DressUpModel` (it is a PlayerModel underneath: the calls a card makes
+now are all there).
+
+Section 43 of the test (seven checks; the stand-in card's: three bugs put back, two
+caught, the third showed the rule was better without its condition). 20 bugs put back: 19 caught at first (4 by a
 crash); the one that got through (an earlier asking's answers coming after a later
 one's) got its check sharpened and is caught now.
 

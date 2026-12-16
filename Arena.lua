@@ -9309,15 +9309,23 @@ end
 function AR.WeaponSubjects()
     local out, pick = {}, nil
     local B = ns.Bestiary
-    for _, f in ipairs(S.party or {}) do
-        local r = plain(f.id) and B and B.view and B.view(f.id)
+    local function try(id)
+        local r = plain(id) and B and B.view and B.view(id)
         if type(r) == "table" and (not pick or (r.t == "Humanoid" and not pick.human)) then
             local look
             for d in pairs(type(r.dsp) == "table" and r.dsp or {}) do
                 if plain(d) and (not look or d < look) then look = d end
             end
-            pick = { word = str(r.n) and r.n or "A card", key = "card " .. f.id, id = f.id, look = look, human = r.t == "Humanoid" }
+            pick = { word = str(r.n) and r.n or "A card", key = "card " .. id, id = id, look = look, human = r.t == "Humanoid" }
         end
+    end
+    for _, f in ipairs(S.party or {}) do try(f.id) end
+    -- (0.1.1023: the first sheet seen in game had no card's row, the party
+    -- being empty: the deck is looked through as well, for a humanoid the
+    -- party has not, or for any card where it has none)
+    local okA, a = pcall(AR.Bank)
+    for _, card in ipairs((okA and type(a) == "table" and type(a.deck) == "table") and a.deck or {}) do
+        if type(card) == "table" then try(card.id) end
     end
     if pick then out[#out + 1] = pick end
     local okT, has = pcall(UnitExists or function() return false end, "target")

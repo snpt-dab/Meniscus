@@ -5113,8 +5113,13 @@ i1a, i1b = AR.WeaponItem("12345"); i2a, i2b = AR.WeaponItem("|cff1eff00|Hitem:77
 MAINHAND = "|cffffffff|Hitem:42::::|h[Stick]|h|r"; i5a, i5b = AR.WeaponItem("")
 MAINHAND = nil
 PRINTS = {}; ns.commands.arena("weapon"); none = { said = PRINTS[#PRINTS], made = MeniscusArenaWeapons ~= nil, rec = MinimalUIDB.arenaweapon }
+-- nobody in the party: a card of the deck stands in, a humanoid before any other
+keptParty = S.party; S.party = {}; d0 = AR.WeaponSubjects()[1]
+humD = AR.Add(a, { id = 13 }, true); d1 = AR.WeaponSubjects()[1]
+S.party = { { id = 10 } }; d2 = AR.WeaponSubjects()[1]; S.party = { { id = 13 } }; AR.Add(a, { id = 14 }, true); d3 = AR.WeaponSubjects()[1]; S.party = keptParty
+realBank = AR.Bank; AR.Bank = function() error("no bank") end; S.party = {}; okNo, dNo = pcall(AR.WeaponSubjects); AR.Bank = realBank; S.party = keptParty
 -- a humanoid among the party is the card shown
-hum = AR.Add(a, { id = 13 }, true); AR.Seat(a, hum.u); AR:Refresh()
+hum = humD; AR.Seat(a, hum.u); AR:Refresh()
 subs = AR.WeaponSubjects(); s1 = subs[1]; nSubs = #subs; lastKey = subs[#subs].key
 TARGET = true; subsT = AR.WeaponSubjects(); nT = #subsT; midKey = subsT[2].key; midUnit = subsT[2].unit
 n0 = #TIMERS; PRINTS = {}; ns.commands.arena("weapon 12345"); P = MeniscusArenaWeapons; rec = MinimalUIDB.arenaweapon
@@ -5132,6 +5137,9 @@ check('43a the item meant: a number, a link, or with nothing named what you hold
       and 'Hold a weapon' in we_('none.said') and not we_('none.made') and we_('none.rec') is None, (we_('i1b'), we_('i2b'), we_('i5a'), we_('none.said')))
 check('43b who is shown: a card of your party (a humanoid before any other), your target where you have one, and you',
       we_('s1.id') == 13 and we_('s1.human') is True and we_('s1.key') == 'card 13' and we_('nSubs') == 2 and we_('lastKey') == 'you' and we_('nT') == 3 and we_('midKey') == 'target' and we_('midUnit') == 'target', (we_('s1.id'), we_('nSubs'), we_('nT')))
+check('43b2 with nobody in the party a card of the deck stands in on the sheet, a humanoid before any other; a party with no humanoid gives way to one in the deck, and a party\'s humanoid to none; and with no deck to read there is still a sheet (you, your target)',
+      we_('d0 ~= nil and d0.key ~= nil') and we_('d0.key').startswith('card ') and we_('d0.human') is False and we_('d1.id') == 13 and we_('d1.human') is True and we_('d1.key') == 'card 13' and we_('d2.id') == 13 and we_('d3.id') == 13 and we_('okNo') is True and we_('dNo[1].key') == 'you',
+      (we_('d0 and d0.key'), we_('d0 and d0.human'), we_('d1 and d1.key'), we_('okNo')))
 check('43c /men arena weapon <item> shows a sheet: each of them in the three kinds of frame, the item handed over a moment later by the call that kind has (TryOn and unsheathed, EquipItem), and a frame with no such call says so',
       we_('before.shown') and we_('before.cells') == 9 and we_('before.timers') == 9 and we_('before.said1') is None and we_('before.head') == 'In hand: item 12345' and we_('before.prints') == 0
       and we_('got.pm') == 'no call for an item, model there' and we_('got.du') == 'TryOn = 0, SetSheathed ok, model there' and we_('got.cm') == 'EquipItem ok, SetSheathed ok, model there'.replace(', SetSheathed ok', '')
