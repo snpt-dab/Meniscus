@@ -230,7 +230,6 @@ function AR.Worth(card) return (AR.PAY[(AR.TierOf(card))] or 1) + AR.Owed(card) 
 -- the card's tier (AR.CLAIM_LV), since the points given up grow with the
 -- tier too (AR.PAY): that the level follows the tier is Claude's reading of
 -- "a bigger tradeoff", and the levels are Claude's.
-AR.CLAIM_LV = { 1, 2, 3, 4, 5 }
 AR.FOLD_XP = 15
 AR.MEND, AR.GUARD, AR.WARY, AR.NEAR_DEATH = 0.30, 0.40, 3, 0.25
 AR.FOLK_LEVEL = 5
@@ -1848,10 +1847,9 @@ end
 -- (AR.AbilGain, AR.ABIL_NEED; AR.Settle), and its level is KEPT ON THE
 -- CARD: `card.al[d] = { d, lv, xp, own = true }`, there only once it has
 -- been used. It fights at that level (AR.OfCard: `f.alv`), shows it as a
--- slotted one does ("+2", the bar of uses, "n / m uses"), and a card given
--- up for it gives it at the HIGHER of that level and its tier's
--- (AR.ClaimLv). It starts at the first level on every tier: Claude's, as
--- offered. Not carried to a twin when its card is spent for points.
+-- slotted one does ("+2", the bar of uses, "n / m uses"). It starts at the
+-- first level on every tier: Claude's, as offered. It is never taken off
+-- its card, and is lost with it (0.1.1039).
 -- `make`: kept from now on (else nil where it has never been used).
 function AR.OwnItem(card, d, make)
     if type(card) ~= "table" or not AR.ABIL[d or ""] then return nil end
@@ -3304,39 +3302,13 @@ function AR.Innate(card, k)
     end
     return out
 end
--- The level one of them has when the card is given up for it: its tier's,
--- or the one `d` has reached on the card where that is higher (0.1.1037).
-function AR.ClaimLv(card, d)
-    local lv = max(1, min(AR.ABIL_TOP, AR.CLAIM_LV[(AR.TierOf(card))] or 1))
-    local own = d and AR.OwnItem(card, d) or nil
-    return max(lv, own and AR.AbilLv(own) or 1)
-end
--- Which of them a card can be given up for now: none of an earned card,
--- nor of a card of a party locked in.
-function AR.Claims(a, card, k)
-    if type(card) ~= "table" or AR.Kept(card) or held(a, card.u) then return {} end
-    return AR.Innate(card, k)
-end
--- A card given up for ONE ability it came with (`d`): the card is gone,
--- with its points and its xp; the ability is in the tray at its tier's
--- level. What was slotted on the card goes back to the tray as ever.
--- Returns the ability, or nil (nothing is lost by the asking).
-function AR.Claim(a, u, d, k)
-    local card = AR.Find(a, u)
-    if not card or not AR.Slottable(d) then return nil end
-    local has = false
-    for _, x in ipairs(AR.Claims(a, card, k)) do has = has or x == d end
-    if not has then return nil end
-    local lv = AR.ClaimLv(card, d)
-    -- (its uses toward the next come with it, where the level is its own)
-    local own = AR.OwnItem(card, d)
-    local xp = (own and AR.AbilLv(own) == lv and plain(own.xp)) and own.xp or 0
-    takeOut(a, card)
-    local item = AR.AbilNew(a, d)
-    item.lv, item.xp = lv, lv < AR.ABIL_TOP and xp or 0
-    a.folded = a.folded + 1
-    return item
-end
+-- WHAT A CARD CAME WITH IS NEVER TAKEN OFF IT (0.1.1039). From 0.1.1004
+-- a card could be given up for ONE ability it came with (AR.Claim, the
+-- menu's "abil:<d>"), at a level by its tier. The player, 2026-12-16:
+-- "innate should never be removed, spent, or salvaged. if a card is spent,
+-- the innate is lost with it." So there is no such choice any more: a card
+-- is spent for points or offered for luck, and what it came with, and the
+-- level that had reached (AR.OwnItem), goes with it.
 
 -- REST. Stamina comes back only while YOU rest (the player: "rest to
 -- recover"): the game's own resting, at an inn or in a city, logged in or
@@ -5341,9 +5313,7 @@ function AR.TierTip(card)
         .. ": " .. pts .. " by level " .. tier.cap .. ".", TIP_BODY)
     local pay = AR.PAY[q] or 1
     if not AR.Kept(card) then
-        local lv = AR.CLAIM_LV[q] or 1
-        tipLine(out, "Spent on another card it gives " .. pay .. (pay == 1 and " point" or " points") .. ", or an ability it came with" .. (lv > 1 and (" at +" .. (lv - 1)) or "")
-            .. "; offered for luck, " .. tier.luck .. " lucky finds.", TIP_BODY)
+        tipLine(out, "Spent, it gives " .. pay .. (pay == 1 and " point" or " points") .. "; offered for luck, " .. tier.luck .. " lucky finds.", TIP_BODY)
     end
     -- (in a hundred where that is a whole number, else in a thousand)
     local share = tier.share * 100
@@ -5361,20 +5331,23 @@ function AR.ShowTip(owner, lines)
     return true
 end
 -- What a card can be given up for, as the lines of a menu: { key, label }.
--- "pts": points that wait in the deck (AR.Spend); "abil:<d>": one ability
--- it came with, in the place of the points; "luck", where there is another
--- of its kind. Nothing for an earned card, nor for a card of a party
--- locked in.
+-- "pts": points that wait in the deck (AR.Spend); "luck", where there is
+-- another of its kind. Nothing for an earned card, nor for a card of a
+-- party locked in.
+function AR.NameOf(card, k)
+    if type(card) ~= "table" then return "card" end
+    if str(card.n) then return card.n end
+    local ok, f = pcall(AR.OfCard, card, k or 1)
+    return (ok and type(f) == "table" and str(f.name)) and f.name or "card"
+end
 function AR.SpendChoices(a, card, k)
     local out = {}
     if type(card) ~= "table" or AR.Kept(card) or held(a, card.u) then return out end
     local n = AR.SpendGives(card)
-    out[1] = { key = "pts", label = n .. (n == 1 and " point" or " points") .. (AR.Twin(a, card) and ", its xp to its twin" or "") }
-    do
-        for _, d in ipairs(AR.Claims(a, card, k)) do
-            out[#out + 1] = { key = "abil:" .. d, label = AR.AbilWord({ d = d, lv = AR.ClaimLv(card, d) }) }
-        end
-    end
+    -- ("its twin", until 0.1.1039; the player: "i don't understand what
+    -- twins means". It is another card of the same creature, so it is
+    -- called that, by its name.)
+    out[1] = { key = "pts", label = n .. (n == 1 and " point" or " points") .. (AR.Twin(a, card) and (", xp to another " .. AR.NameOf(card, k)) or "") }
     if #AR.Copies(a, card) > 0 then
         local luck = (select(2, AR.TierOf(card))).luck
         out[#out + 1] = { key = "luck", label = luck .. " lucky finds" }
@@ -5823,6 +5796,16 @@ end
 -- hung on the words' two ends, so it is as wide as they are with nothing
 -- measured. The sizes (a number 14, a word 11, the plate 20 high) and
 -- that every one has the plate, not the criticals alone: Claude's.
+-- ONE FORMAT (0.1.1039). The player: "i'm seeing these: Stun, STUNNED,
+-- -stunned. we need to pick a format and stick with it." There were three
+-- for one thing: "Stun" rose off a card as the stun landed, "STUNNED" stood
+-- on its picture while it waited, "stunned" rose as it lost its turn; and a
+-- miss was "MISS", a soak "absorbed". THE RULE NOW, for every word a fight
+-- puts on a card (what rises, what stands on the picture, what stands
+-- under it): a capital first, the rest small ("Stunned", "Miss",
+-- "Absorbed", "Beaten", "Fell · Level up"). And a stun is ONE word,
+-- "Stunned": it stands on the picture from the moment it lands (nothing
+-- rises beside it), and rises once as the turn is lost. Claude's.
 AR.FLOAT = { hp = 12, num = 14, word = 11, high = 20, pad = 9, ring = 0.7, fill = 0.9, dur = 1.6, fade = 0.4, rise = 34, side = 30, miss = { 0.95, 0.95, 1 } }
 function AR.FloatMake(parent, level)
     local FL = AR.FLOAT
@@ -5867,6 +5850,54 @@ local function float(c, words, col, big)
     p:Show()
 end
 
+-- WHAT A PICTURE WAS ASKED TO DO (0.1.1039). The player: "[a card of mine] is equipped
+-- now with a Shadow Wand, but isn't "using it". she just stands there and
+-- never actually slings the wand as if she's attacking. is this expected?"
+-- NOT EXPECTED, and not to be told from the code: every attack asks the one
+-- movement AR.ANIM_ATTACK of whichever picture shows (the one that holds a
+-- weapon is another kind of frame, AR.ArmPicture), and whether that frame
+-- has it, the source can't say (the numbers of the movements are not in
+-- it). So it is MEASURED: the first time each kind of picture is asked,
+-- `MinimalUIDB.arenaanim` gets a line under "plain|armed <creature's
+-- number or pc> <weapon's kind>": the frame's kind, the movement asked,
+-- whether the call went through, and which movements of 0..AR.ANIM_SPAN
+-- the picture says it has (HasAnimation). `/men arena anim <n>` asks
+-- movement n of every picture at the table, to be looked at.
+AR.ANIM_SPAN = 160
+function AR.AnimNote(c, id, ok, err)
+    if not MinimalUIDB or type(c) ~= "table" or not c.model then return end
+    local m, f = c.model, c.f or {}
+    local key = ((c.armModel and m == c.armModel) and "armed " or "plain ") .. tostring(f.pc and "pc" or f.id or "?") .. " " .. tostring(type(f.arm) == "table" and f.arm.k or "-")
+    AR.animSeen = AR.animSeen or {}
+    if AR.animSeen[key .. id] then return end
+    AR.animSeen[key .. id] = true
+    local has = {}
+    if type(m.HasAnimation) == "function" then
+        for n = 0, AR.ANIM_SPAN do
+            local okH, yes = pcall(m.HasAnimation, m, n)
+            if okH and yes == true then has[#has + 1] = n end
+        end
+    end
+    local t = MinimalUIDB.arenaanim
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.arenaanim = t
+    end
+    local kind = type(m.GetObjectType) == "function" and select(2, pcall(m.GetObjectType, m)) or "?"
+    t[key] = (t[key] and (t[key] .. " | ") or "") .. tostring(kind) .. ", asked " .. tostring(id) .. ": " .. (ok and "went through" or ("failed, " .. tostring(err)))
+        .. ", has " .. (type(m.HasAnimation) == "function" and table.concat(has, " ") or "no HasAnimation")
+end
+function AR.AnimTry(id)
+    local n = 0
+    for _, c in ipairs(cards) do
+        if c.f and c.model and c:IsShown() then
+            local ok, err = pcall(c.model.SetAnimation, c.model, id)
+            pcall(AR.AnimNote, c, id, ok, err)
+            n = n + 1
+        end
+    end
+    return n
+end
 -- A fighter onto a card of the table. The picture is asked for only when
 -- the card shows someone else than before.
 local function fillCard(c, f)
@@ -7503,12 +7534,7 @@ function AR.PageOf(card, k)
     if card.w then note("Bosses beaten: " .. card.w .. ".", T.textDim) end
     if not AR.Kept(card) then
         local n = AR.SpendGives(card)
-        local own = {}
-        for _, d in ipairs(AR.Abilities(f)) do
-            if not (f.slot and f.slot[d]) then own[#own + 1] = AR.AbilWord({ d = d, lv = AR.ClaimLv(card, d) }) end
-        end
-        note("Spent: " .. n .. (n == 1 and " point" or " points")
-            .. (#own > 0 and (", or " .. (#own > 1 and "one of " or "") .. table.concat(own, ", ")) or "") .. ".", T.textDim)
+        note("Spent: " .. n .. (n == 1 and " point" or " points") .. ".", T.textDim)
     end
     -- (`own`: what it knows by itself, apart from what is slotted on it)
     o.own = {}
@@ -7886,21 +7912,16 @@ function AR:Spending(card, key)
         AR.Sound("fold")
         return
     end
-    local claim = tostring(key):match("^abil:(.+)$")
-    if claim then
-        local item = AR.Claim(a, card.u, claim, AR.scale or 1)
-        if not item then return end
-        words = name .. " is spent. " .. AR.AbilWord(item) .. " is in your tray."
-        sound = "fold"
-    elseif key == "luck" then
+    if key == "luck" then
         if not AR.Offer(a, card.u) then return end
         words = name .. " is offered up. Your next " .. a.luck .. (a.luck == 1 and " find rolls" or " finds roll") .. " for a tier twice and keep the better."
         sound = "fold"
     elseif key == "pts" then
+        local other = AR.Twin(a, card) and AR.NameOf(card, AR.scale or 1) or nil
         local got, twin, xp, rose = AR.Spend(a, card.u)
         if not got then return end
         words = name .. " is spent: " .. got .. (got == 1 and " point" or " points") .. " to place."
-            .. (twin and (" Its twin gets " .. xp .. " xp" .. (rose > 0 and (" and rises " .. rose .. (rose == 1 and " level." or " levels.")) or ".")) or "")
+            .. (twin and (" Another " .. (other or "card") .. " gets " .. xp .. " xp" .. (rose > 0 and (" and rises " .. rose .. (rose == 1 and " level." or " levels.")) or ".")) or "")
         sound = rose > 0 and "level" or "fold"
     else
         return
@@ -8917,7 +8938,7 @@ function AR.ActCard(c)
     A.flash:Hide()
     A.state = text(c.over, 10, true, GOLD)
     A.state:SetPoint("TOP", c.over, "TOP", 0, -24)
-    A.state:SetText("STUNNED")
+    A.state:SetText("Stunned")
     A.state:Hide()
     c.afx = A
     return A
@@ -9147,12 +9168,13 @@ end
 -- for one that came to nothing worth a word.
 function AR.TurnResult(e)
     if type(e) ~= "table" then return nil end
-    if e.k == "hit" or e.k == "spell" then return (e.soak and e.dmg == 0) and "absorbed" or ("-" .. tostring(e.dmg)), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }
-    elseif e.k == "miss" then return "miss", T.textDim
+    -- (the same words, in the same format, as rise off the cards: AR.FLOAT)
+    if e.k == "hit" or e.k == "spell" then return (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. tostring(e.dmg)), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }
+    elseif e.k == "miss" then return "Miss", T.textDim
     elseif e.k == "tick" or e.k == "pay" then return "-" .. tostring(e.dmg), e.k == "pay" and RED or GREEN
     elseif e.k == "mend" or e.k == "regen" then return "+" .. tostring(e.heal), GREEN
     elseif e.k == "fx" and AR.FX[e.fx or ""] then return AR.FX[e.fx].word, AR.FX[e.fx].bad and GOLD or GREEN
-    elseif e.k == "stun" then return "Stun", GOLD
+    elseif e.k == "stun" then return "Stunned", GOLD
     elseif AR.BEAT.leaves[e.k or ""] then return AR.FX[AR.BEAT.leaves[e.k]].word, GOLD
     elseif e.k == "cleanse" then return "Cleansed", GREEN
     elseif e.k == "down" then return AR.Ico("micro_skull", RED), RED end
@@ -9511,16 +9533,19 @@ function AR.Step(e, quiet)
         A.dy = 10
         D.dx = 7
         setHealth(D, e.hp)
-        float(D, (e.soak and e.dmg == 0) and "absorbed" or ("-" .. e.dmg .. ((e.s or 0) > 0 and "!" or "")), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }, true)
-        if A.model then pcall(A.model.SetAnimation, A.model, AR.ANIM_ATTACK) end
+        float(D, (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. e.dmg .. ((e.s or 0) > 0 and "!" or "")), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }, true)
+        if A.model then
+            local okA, errA = pcall(A.model.SetAnimation, A.model, AR.ANIM_ATTACK)
+            pcall(AR.AnimNote, A, AR.ANIM_ATTACK, okA, errA)
+        end
     elseif e.k == "miss" then
         A.dy = 6
-        float(D, "MISS", AR.FLOAT.miss)
+        float(D, "Miss", AR.FLOAT.miss)
     elseif e.k == "tick" then
         setHealth(D, e.hp)
         float(D, "-" .. e.dmg, GREEN, true)
     elseif e.k == "skip" then
-        float(A, "stunned", GOLD)
+        float(A, "Stunned", GOLD)
     elseif e.k == "mend" then
         A.dy = 6
         setHealth(D, e.hp)
@@ -9547,13 +9572,16 @@ function AR.Step(e, quiet)
         A:SetAlpha(0.38)
         A.under:SetText("Withdrew")
         A.under:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
-    elseif e.k == "stun" or e.k == "venom" or e.k == "plague" or e.k == "hex" or e.k == "bane" then
-        local word = e.k == "stun" and "Stun" or (e.k == "venom" and "Venom") or (e.k == "plague" and "Plague") or (e.k == "hex" and "Hex") or "Bane"
+    elseif e.k == "stun" then
+        -- (said by the word that stands on its picture until the turn it
+        -- loses, AR.ActShow: no second word rises beside it)
+    elseif e.k == "venom" or e.k == "plague" or e.k == "hex" or e.k == "bane" then
+        local word = (e.k == "venom" and "Venom") or (e.k == "plague" and "Plague") or (e.k == "hex" and "Hex") or "Bane"
         float(D, word, GOLD)
     elseif e.k == "down" then
         setHealth(D, 0)
         D:SetAlpha(0.38)
-        D.under:SetText(e.t > #S.party and "BEATEN" or "FALLEN")
+        D.under:SetText(e.t > #S.party and "Beaten" or "Fallen")
         D.under:SetTextColor(RED[1], RED[2], RED[3])
         if D.model then
             D.model.down = true
@@ -9599,13 +9627,13 @@ function AR:Finish()
             lost[#lost + 1] = f.name
         elseif res.fell[i] then
             local rose = S.rose and S.rose[i] or 0
-            c.under:SetText(rose > 0 and "FELL · LEVEL UP" or ("FELL · +" .. S.xp .. " xp"))
+            c.under:SetText(rose > 0 and "Fell · Level up" or ("Fell · +" .. S.xp .. " xp"))
             c.under:SetTextColor((rose > 0 and GOLD or RED)[1], (rose > 0 and GOLD or RED)[2], (rose > 0 and GOLD or RED)[3])
         elseif res.left[i] then
             c.under:SetText("Withdrew")
         elseif res.won then
             local rose = S.rose and S.rose[i] or 0
-            c.under:SetText(rose > 0 and "LEVEL UP" or ("+" .. S.xp .. " xp"))
+            c.under:SetText(rose > 0 and "Level up" or ("+" .. S.xp .. " xp"))
             c.under:SetTextColor((rose > 0 and GOLD or GREEN)[1], (rose > 0 and GOLD or GREEN)[2], (rose > 0 and GOLD or GREEN)[3])
         else
             c.under:SetText("Still standing")
@@ -10636,8 +10664,20 @@ local function build()
     win:SetScript("OnHide", function()
         AR.EscAsk(false)
         AR.EscSync()
-        -- (a fight being shown is shown to its end unseen: it was settled when it began)
-        if S.state == "fight" then pcall(AR.Go, AR) end
+        -- A FIGHT CLOSED WAITS (0.1.1039). Until now it was shown to its end
+        -- unseen (AR:Go), every step of it at once: its numbers stood on
+        -- the cards of a hidden window and all rose together when it was
+        -- opened again. The player: "i just clicked the X on a paused
+        -- battle, and when i re-entered the arena panel, it's as if the
+        -- battle had resolved itself instantly (i saw a ton of FCT happen
+        -- simultaneously and the enemy team was defeated)". Now it is held
+        -- where it is, as by Pause, and Resume carries on with it. (The
+        -- clock is the window's own and stands still while it is hidden;
+        -- the pill is drawn again with the table, AR:Refresh.)
+        -- (not while a card of yours waits for your choice, in a fight by
+        -- hand: that holds it already, and a choice made on coming back is
+        -- shown at once. Claude's.)
+        if S.state == "fight" and not (S.turn and not S.turn.done) then S.paused = true end
         -- (a card being carried is let go of, nowhere)
         if S.drag then
             S.drag = nil
@@ -11375,6 +11415,12 @@ local function command(rest)
         if not did then return ns:Print("Hold a weapon in your main hand, or name one: /men arena weapon <item link or number>.") end
         return
     end
+    -- (a movement tried on the table's pictures: `anim <number>`)
+    local an = type(rest) == "string" and rest:match("^anim%s+(%d+)$")
+    if an then
+        local ok, n = pcall(AR.AnimTry, tonumber(an))
+        return ns:Print((ok and n > 0) and ("Movement " .. an .. " asked of " .. n .. (n == 1 and " picture." or " pictures.")) or "No card at the table to try it on.")
+    end
     if rest == "sounds" then
         if not AR.db then return ns:Print("The arena is switched off.") end
         AR.db.sounds = AR.db.sounds == false
@@ -11585,6 +11631,11 @@ function AR:OnInit(db)
         ears:SetScript("OnEvent", function(_, e, a1)
             if e == "PLAYER_LOGOUT" then
                 pcall(AR.RestLeave)
+                -- (a fight by hand left unfinished is finished by the rules
+                -- and settled, as it was when its window closed, until
+                -- 0.1.1039: it can't be walked away from for nothing. One by
+                -- rules was settled when it began. Claude's.)
+                pcall(AR.LiveRest)
                 return
             end
             -- (weapons: what is in the bags and hands is looked at)
