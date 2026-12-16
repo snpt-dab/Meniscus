@@ -741,11 +741,13 @@ check('L6b words that stand on a side are a frame\'s that lies over the sides an
       and all(ev('C[%d].under.parent == win.words' % i) for i in (1, 2, 3, 4, 5, 6)) and ev('win.empty.parent == win.words') and ev('PS.label.parent == PS and BS.label.parent == BS'))
 check('L7 the boss has its line under it and no rules beside it', ev('C[6].info == nil') and ev('C[6].under.point[1]') == 'TOP' and ev('C[6].under.point[3]') == 'BOTTOM' and ev('C[6].under.point[2] == C[6]')
       and ev('Y(C[6]) + HT(C[6]) - C[6].under.point[5] + 12 <= Y(BS) + BS.h') and ev('C[6].under.text') == '', ev('C[6].under.text'))
-check('L8 the boss stands inside the boss side, which ends under it and the line under it: nothing stands below',
-      ev('X(C[6]) >= X(BS) + 8 and X(C[6]) + WD(C[6]) + 8 <= X(BS) + BS.w') and ev('Y(C[6]) >= Y(BS) + 24') and ev('Y(BS) + BS.h >= Y(C[6]) + HT(C[6]) + 20') and ev('Y(BS) + BS.h <= Y(C[6]) + HT(C[6]) + 48') and ev('LY.stepY') is None and ev('LY.lowY') is None and ev('LY.zoneW') is None and ev('LY.zoneX') is None,
+check('L8 the boss stands inside the boss side, which is as high as the party\'s (0.1.1013: "increase the badguy side of the board to fit the full height of the board"), at the middle of its height: nothing else stands on it',
+      ev('X(C[6]) >= X(BS) + 8 and X(C[6]) + WD(C[6]) + 8 <= X(BS) + BS.w') and ev('Y(C[6]) >= Y(BS) + 24') and ev('Y(BS) + BS.h >= Y(C[6]) + HT(C[6]) + 20') and ev('near(BS.h, PS.h) and near(Y(BS), Y(PS))') and ev('near(Y(C[6]) + HT(C[6]) / 2, LY.midY)')
+      and ev('near(LY.midY, nth(2, LY.SpotAt("front", 1, 1)) + LY.cardH * LY.pk / 2)') and ev('LY.stepY') is None and ev('LY.lowY') is None and ev('LY.zoneW') is None and ev('LY.zoneX') is None,
       (ev('Y(C[6]) + HT(C[6])'), ev('Y(BS) + BS.h')))
-check('L9 VS stands in the middle of the room between the sides, level with the middle of the boss',
-      ev('win.vs.text') == 'VS' and ev('win.vs.shown') and ev('win.vs.point[1]') == 'CENTER' and ev('near(X(win.vs), (X(PS) + PS.w + X(BS)) / 2)') and ev('near(Y(win.vs), Y(C[6]) + HT(C[6]) / 2)'), (ev('X(win.vs)'), ev('Y(win.vs)')))
+check('L9 VS stands in the middle of the room between the sides, at the middle of the board\'s height ("vertically center the VS"): level with the middle of the boss and with the party\'s middle seat',
+      ev('win.vs.text') == 'VS' and ev('win.vs.shown') and ev('win.vs.point[1]') == 'CENTER' and ev('near(X(win.vs), (X(PS) + PS.w + X(BS)) / 2)') and ev('near(Y(win.vs), Y(C[6]) + HT(C[6]) / 2)') and ev('near(Y(win.vs), LY.midY)')
+      and ev('math.abs(Y(win.vs) - (Y(PS) + PS.h / 2)) <= 2'), (ev('X(win.vs)'), ev('Y(win.vs)')))
 check('L10 nothing of the trial fights is shown: no chance beside the boss, and no text of the window says "trial", "in 100" or "of 100"',
       ev('win.odds == nil and win.oddsNote == nil') and ev('#S.party') == 3 and not ev('saidAnywhere("[Tt]rial")') and not ev('saidAnywhere("in 100")') and not ev('saidAnywhere("of 100")'), (ev('saidAnywhere("[Tt]rial")'), ev('saidAnywhere("in 100")'), ev('saidAnywhere("of 100")')))
 ex('DS = win.deckSide')
@@ -2494,11 +2496,11 @@ check('21p which zone is a dropdown in the heading of the boss\'s side, after th
       and pe('BS.label.text') == 'ZONE' and pe('win.packLine') is None and pe('win.lands.point[1]') == 'TOPLEFT' and pe('X(win.lands) >= X(BS) + 12 + 6 * 4 + 8') and pe('X(win.lands) + LO.menuW <= X(BS) + BS.w') and pe('X(win.lands) + LO.minW <= X(BS) + BS.w - 12') and pe('-win.lands.point[5] >= Y(BS) + 3') and pe('-win.lands.point[5] + 16 <= Y(BS) + 28')
       and pe('LO.options() == LO.options()'), pe('table.concat(keysF, " ")'))
 px('BAND({ 41, 40, 41, 40 }); p1 = S.boss; shownP = {}; for i = 7, 10 do shownP[#shownP + 1] = C[i].shown and "1" or "0" end')
-px('okAt = true; fc, bc = 0, 0; for j, m in ipairs(p1.list) do local c = C[6 + j]; local n; if m.row == "back" then bc = bc + 1; n = bc else fc = fc + 1; n = fc end; local x, y = LY.FoeAt(m.row, n); '
+px('okAt = true; fc, bc = 0, 0; ofP = { front = 0, back = 0 }; for _, m in ipairs(p1.list) do ofP[m.row] = ofP[m.row] + 1 end; for j, m in ipairs(p1.list) do local c = C[6 + j]; local n; if m.row == "back" then bc = bc + 1; n = bc else fc = fc + 1; n = fc end; local x, y = LY.FoeAt(m.row, n, ofP[m.row], ofP.front == 0 or ofP.back == 0); '
    'if not (c.f == m and near(X(c), x) and near(Y(c), y) and K(c) == LY.qk and X(c) >= X(BS) + 8 and X(c) + WD(c) <= X(BS) + BS.w - 8 + 0.5 and Y(c) >= Y(BS) + 24 and Y(c) + HT(c) <= Y(BS) + BS.h - 8) then okAt = false end end')
 check('21q a pack met (the side turned up): its cards stand where the boss stood, the front row on the left and nearer your party, the row behind on the right, small enough for the side; the boss\'s card is put away; the side is still headed ZONE and nothing is written under its cards',
       pe('a.meet') is None and pe('p1.zone') == 'Parts unknown' and pe('p1.key') is None and pe('p1.list ~= nil') and not pe('C[6].shown') and pe('table.concat(shownP)') == ('1' * pe('#p1.list')).ljust(4, '0') and pe('okAt')
-      and pe('LY.qk') == 0.62 and pe('nth(1, LY.FoeAt("back", 1)) > nth(1, LY.FoeAt("front", 1)) + WD(C[7])') and pe('nth(2, LY.FoeAt("front", 2)) >= nth(2, LY.FoeAt("front", 1)) + HT(C[7]) + 12') and pe('X(C[7]) > X(win.partySide) + win.partySide.w + 100')
+      and pe('LY.qk') == 0.62 and pe('nth(1, LY.FoeAt("back", 1)) > nth(1, LY.FoeAt("front", 1)) + WD(C[7])') and pe('nth(2, LY.FoeAt("front", 2, 2)) >= nth(2, LY.FoeAt("front", 1, 2)) + HT(C[7]) + 12') and pe('X(C[7]) > X(win.partySide) + win.partySide.w + 100')
       and pe('BS.label.text') == 'ZONE' and pe('p1.name') == 'Wolf pack' and pe('C[7].badge.text') == 'Lv %d' % pe('p1.list[1].lvl') and pe('C[7].under.text') == '' and pe('win.vs.shown') and pe('win.go.enabled'),
       (pe('table.concat(shownP)'), pe('okAt'), pe('BS.label.text')))
 px('GameTooltip.lines = nil; C[7].scripts.OnEnter(C[7]); tipF = table.concat(GameTooltip.lines or {}, "\\n"); C[7].scripts.OnLeave(C[7]); C[7].scripts.OnClick(C[7]); pinF = S.pin; C[7].scripts.OnDragStart(C[7]); dragF = S.drag; C[7].scripts.OnClick(C[7], "RightButton"); partyF = #a.party')
@@ -3757,8 +3759,8 @@ RUNG(5); win.go.onClick(); foeId = S.boss and S.boss.id; foeHas = S.boss and tab
 """)
 check('29a the pace ("slow the battles down some"): a step takes three quarters of a second, a long fight is shown in 45 seconds in all, and no step is quicker than half a second',
       ce('AR.STEP') == 0.75 and ce('AR.STEP_MIN') == 0.5 and ce('AR.SHOW') == 45 and [ce('times[%d]' % i) for i in range(1, 7)] == [0.75, 0.75, 0.75, 0.6, 0.5, 0.5], [ce('times[%d]' % i) for i in range(1, 7)])
-check('29b the speed\'s menu: a dropdown under "VS", in the room between the party\'s side and the enemy\'s and clear of both, shown when "VS" is (11a2: and not when it is not); three speeds, the first chosen where nothing is kept; a choice is kept in the settings and takes at once: a step half as long, a quarter; what is no speed is the first',
-      ce('SPD.kind') == 'Dropdown' and ce('SPD.parent == win') and ce('SPD.point[1]') == 'TOP' and ce('near(SPD.point[4], VS.point[4])') and ce('-SPD.point[5] >= -VS.point[5] + 14') and ce('-SPD.point[5] + SO2.h <= -VS.point[5] + 60')
+check('29b the speed\'s menu: a dropdown at the foot of the room between the party\'s side and the enemy\'s (0.1.1013: "put the speed control at the bottom of the center vertical lane"; under "VS" until then), under "VS" and clear of both sides, shown when "VS" is (11a2: and not when it is not); three speeds, the first chosen where nothing is kept; a choice is kept in the settings and takes at once: a step half as long, a quarter; what is no speed is the first',
+      ce('SPD.kind') == 'Dropdown' and ce('SPD.parent == win') and ce('SPD.point[1]') == 'BOTTOM' and ce('near(SPD.point[4], VS.point[4])') and ce('near(-SPD.point[5], LY.top + LY.panelH - LY.pad)') and ce('-SPD.point[5] - SO2.h >= -VS.point[5] + 100') and ce('-SPD.point[5] <= PSD.point[5] * -1 + PSD.h')
       and ce('SPD.point[4] - SO2.minW / 2 >= PSD.point[4] + PSD.w + 8') and ce('SPD.point[4] + SO2.minW / 2 + 8 <= BSD.point[4]') and ce('shownSp') is True and ce('shownVs') is True
       and ce('spKeys') == '1,2,4' and ce('spLabs') == 'Speed 1x | Speed 2x | Speed 4x' and ce('spSame') is True and ce('g0') == '1' and ce('n0') == 0.6 and ce('kept2') == '2' and ce('g2') == '2' and ce('n2') == 0.3 and ce('n4') == 0.15 and ce('g4') == '4'
       and ce('gBad') == '1' and ce('nBad') == 0.6 and ce('nNone') == 0.75 and ce('gNoDb') == '1',
@@ -4183,6 +4185,55 @@ wd = fresh()
 wd.execute('PEEKING = false; AR.Dashes = function() error("no") end; MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); a.party = {}; a.back = {}; ok = pcall(AR.Refresh, AR); s1 = win.lanes.front.slots[1]; up = win.shown; one = s1.shown; d = s1.dashes; fail = MinimalUIDB.arenafail')
 check('34d the dashes can\'t be made: the window and the outlines are there all the same, whole',
       wd.eval('ok') is True and wd.eval('up') is True and wd.eval('one') is True and wd.eval('d') is None and wd.eval('fail') is None, (wd.eval('ok'), wd.eval('up'), wd.eval('one'), wd.eval('fail')))
+
+# 35. THE ENEMY'S SIDE AT FULL HEIGHT, ITS PLACES CENTRED (0.1.1013). The player: "increase the badguy side of the board to
+# fit the full height of the board, and vertically center the VS, and put the speed control at the bottom of the center
+# vertical lane, please. also rearrange the possible slot positions for the badguys so that however many pack mobs show up,
+# they can be centered as best as is possible". (L8, L9, 21q and 29b hold the side, VS, a real pack and the speed's menu.)
+wf = fresh()
+fe, fx = wf.eval, wf.execute
+fx(r"""
+PEEKING = false
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; LY = AR.Layout; C = AR.Cards; BS, PS = win.bossSide, win.partySide
+function near(p, q) return math.abs(p - q) < 0.001 end
+QW, QH = LY.cardW * LY.qk, LY.cardH * LY.qk; BWt, BHt = LY.cardW * LY.bk, LY.cardH * LY.bk
+sideMid = BS.point[4] + BS.w / 2; top, foot = LY.top + 28, LY.top + LY.panelH
+function col(row, of, alone) local t = {}; for n = 1, of do local x, y = LY.FoeAt(row, n, of, alone); t[n] = { x = x, y = y } end return t end
+-- (a column of `of`: every card at one x, evenly apart, its middle on the board's middle line, inside the side)
+function centred(row, of, alone)
+  local t = col(row, of, alone)
+  for n = 2, of do if not (near(t[n].x, t[1].x) and near(t[n].y - t[n - 1].y, t[2].y - t[1].y) and t[n].y > t[n - 1].y) then return false end end
+  return near((t[1].y + t[of].y + QH) / 2, LY.midY) and t[1].y >= top and t[of].y + QH <= foot - 12
+end
+each = {}; for of = 1, 6 do each[of] = centred("front", of, false) and centred("back", of, false) and centred("front", of, true) end
+gap2 = col("front", 2)[2].y - col("front", 2)[1].y; gap3 = col("front", 3)[2].y - col("front", 3)[1].y; gap5 = col("front", 5)[2].y - col("front", 5)[1].y; gap6 = col("front", 6)[2].y - col("front", 6)[1].y
+across = { pair = near((LY.FoeAt("front", 1, 1, false)) + QW + ((LY.FoeAt("back", 1, 1, false)) - (LY.FoeAt("front", 1, 1, false)) - QW) / 2, sideMid), frontLeft = (LY.FoeAt("front", 1, 1, false)) + QW <= (LY.FoeAt("back", 1, 1, false)),
+           alone = near((LY.FoeAt("front", 1, 1, true)) + QW / 2, sideMid) and near((LY.FoeAt("back", 2, 3, true)) + QW / 2, sideMid), inside = (LY.FoeAt("front", 1, 1, false)) >= BS.point[4] + 8 and (LY.FoeAt("back", 1, 1, false)) + QW <= BS.point[4] + BS.w - 8 }
+odd = { nx = nth(2, LY.FoeAt("front")), bad = nth(2, LY.FoeAt("front", "x", -3)), mid = LY.midY - QH / 2 }
+one = { none = AR.OneRow(nil), empty = AR.OneRow({}), f = AR.OneRow({ { row = "front" }, { row = "front" } }), b = AR.OneRow({ { row = "back" } }), both = AR.OneRow({ { row = "front" }, { row = "back" } }) }
+-- as the cards are placed: a pack of 2 and 1, of 2 and 2, of three in one row, one alone
+function placed(rows) local list = {}; for i, r in ipairs(rows) do list[i] = { row = r } end; AR.foeSpots = AR.Spots(list); local t = {}; for i = 1, #rows do local x, y, k = LY.CardAt(6 + i); t[i] = { x = x, y = y, k = k, row = rows[i] } end return t end
+function mids(t) local lo, hi = {}, {}; for _, p in ipairs(t) do lo[p.row] = math.min(lo[p.row] or 1e9, p.y); hi[p.row] = math.max(hi[p.row] or -1e9, p.y + QH) end; local out = {}; for r in pairs(lo) do out[r] = (lo[r] + hi[r]) / 2 end return out end
+p21 = placed({ "front", "front", "back" }); m21 = mids(p21); p22 = placed({ "front", "front", "back", "back" }); m22 = mids(p22); p3 = placed({ "front", "front", "front" }); m3 = mids(p3); p1 = placed({ "back" })
+packs = { a = near(m21.front, LY.midY) and near(m21.back, LY.midY) and near(p21[3].y + QH / 2, LY.midY) and p21[3].x > p21[1].x and p21[1].k == LY.qk,
+          b = near(m22.front, LY.midY) and near(m22.back, LY.midY) and near(p22[1].y, p22[3].y) and near(p22[2].y, p22[4].y),
+          c = near(m3.front, LY.midY) and near(p3[1].x + QW / 2, sideMid) and near(p3[2].y + QH / 2, LY.midY),
+          d = near(p1[1].x + QW / 2, sideMid) and near(p1[1].y + QH / 2, LY.midY) }
+AR.foeSpots = nil; bx, by, bk = LY.CardAt(6)
+boss = { x = near(bx + BWt / 2, sideMid), y = near(by + BHt / 2, LY.midY), k = bk == LY.bk }
+V = win.veil; veil = { x = near(V.point[4], bx), y = near(-V.point[5], by), w = near(V.w, BWt), h = near(V.h, BHt) }
+E = win.empty; empty = near(-E.point[5], LY.midY)
+side = { h = near(BS.h, PS.h) and near(LY.bossH, LY.panelH), top = near(BS.point[5], PS.point[5]) }
+""")
+check('35a "however many pack mobs show up, they can be centered as best as is possible": a column of one to six cards stands evenly apart with its middle on the board\'s middle line and inside the side; up to three stand a card and a gap apart, more stand closer to fit; a place asked for with nothing said is the middle one',
+      all(fe('each[%d]' % i) is True for i in range(1, 7)) and fe('near(gap2, LY.qStep) and near(gap3, LY.qStep)') and fe('gap5 < LY.qStep and gap6 < gap5 and gap6 > 0') and fe('near(odd.nx, odd.mid) and near(odd.bad, odd.mid)'),
+      [fe('each[%d]' % i) for i in range(1, 7)] + [fe('gap2'), fe('gap5'), fe('gap6'), fe('odd.nx'), fe('odd.mid')])
+check('35b across: two rows are two columns about the side\'s middle, the front row on the left (nearer your party), inside the side; a pack all in one row is ONE column at the side\'s middle; whether a pack is in one row (nobody: no)',
+      fe('across.pair and across.frontLeft and across.alone and across.inside') is True and fe('one.none') is False and fe('one.empty') is False and fe('one.f') is True and fe('one.b') is True and fe('one.both') is False,
+      [fe(k) for k in ('across.pair', 'across.frontLeft', 'across.alone', 'across.inside', 'one.none', 'one.f', 'one.both')])
+check('35c as the cards are placed: a pack of two and one (each column about the middle line, the one at it), of two and two (side by side), three in one row (one column at the side\'s middle), one alone (the side\'s very middle); the boss\'s card and the card face down stand at the side\'s middle both ways; the words of an empty book on the middle line; the side as high as the party\'s',
+      fe('packs.a and packs.b and packs.c and packs.d') is True and fe('boss.x and boss.y and boss.k') is True and fe('veil.x and veil.y and veil.w and veil.h') is True and fe('empty') is True and fe('side.h and side.top') is True,
+      [fe(k) for k in ('packs.a', 'packs.b', 'packs.c', 'packs.d', 'boss.x', 'boss.y', 'veil.x', 'veil.y', 'empty', 'side.h', 'side.top')])
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

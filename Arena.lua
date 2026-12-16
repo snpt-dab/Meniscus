@@ -3890,16 +3890,30 @@ local BOSS_W = BW + PAD * 2
 -- begins; VS keeps its room on the left.)
 local RIGHT_W = ROOM + BOSS_W
 local BOSS_X = RIGHT_X + ROOM
--- (the side ends under its card and the line under that: nothing stands
--- below it since 0.1.992, neither Move on nor the zone's words)
-local BOSS_H = HEAD + BH + UNDER_H + PAD
--- (A PACK on the boss's side, 0.1.972: two columns of AR.PACK_ROW cards
--- where the boss's one card stands, the FRONT row on the left, nearer
--- your party; small enough that two fill the boss's width and height.)
+-- (the side ended under its card and the line under that from 0.1.992
+-- to 0.1.1012)
+-- THE ENEMY'S SIDE IS AS HIGH AS THE BOARD (0.1.1013). The player:
+-- "increase the badguy side of the board to fit the full height of the
+-- board, and vertically center the VS, and put the speed control at the
+-- bottom of the center vertical lane, please. also rearrange the possible
+-- slot positions for the badguys so that however many pack mobs show up,
+-- they can be centered as best as is possible". So the side is the
+-- party's height; everything on it stands about ONE middle line, the
+-- middle of the height the party's three cards take (boardMid: the
+-- party's middle seat is on it too): the boss's card, the card face down
+-- before a foe is known, VS in the room between the sides. The speed's
+-- menu stands at that room's foot.
+local BOSS_H = PANEL_H
+-- (A PACK on the boss's side, 0.1.972: two columns of cards where the
+-- boss's one card stands, the FRONT row on the left, nearer your party;
+-- small enough that two fill the boss's width. Since 0.1.1013 a column is
+-- as long as its cards and stands about the middle line, as a row of the
+-- party does, QSTEP from card to card; and a pack all in one row stands
+-- at the side's middle across as well.)
 local QK = 0.62
 local QW, QH = CW * QK, CH * QK
 local QGAP = BW - 2 * QW
-local QSTEP = QH + (BH - AR.PACK_ROW * QH) / max(1, AR.PACK_ROW - 1)
+local QSTEP = QH + GAP
 local W = floor(RIGHT_X + RIGHT_W + SIDE + 0.5)
 local LINE_Y = TOP + PANEL_H + 9
 local H = floor(TOP + PANEL_H + LINE_H + 12 + FOOT_H + 0.5)
@@ -3924,17 +3938,36 @@ end
 -- (where a card stands on the window and how large: one of the party at
 -- the place AR.spots gives its seat (not known: the front row, by its
 -- number), anything after the party in the boss's side)
-local function foeAt(row, n)
-    return BOSS_X + PAD + (row == "back" and QW + QGAP or 0), TOP + HEAD + (n - 1) * QSTEP
+-- (the middle line of the board: half way down the height the party's
+-- three cards take)
+local function boardMid() return TOP + HEAD + (PH * AR.ROW + GAP * (AR.ROW - 1)) / 2 end
+-- (`n` of `of` in its row; `alone`: the pack stands in one row only. A
+-- column of more cards than the height holds at QSTEP stands closer.)
+local function foeAt(row, n, of, alone)
+    of = (plain(of) and of >= 1) and floor(of) or 1
+    n = (plain(n) and n >= 1) and n or 1
+    local room = PH * AR.ROW + GAP * (AR.ROW - 1)
+    local step = of > 1 and min(QSTEP, (room - QH) / (of - 1)) or 0
+    local x = BOSS_X + PAD + (alone and (BW - QW) / 2 or (row == "back" and QW + QGAP or 0))
+    return x, boardMid() - (QH + (of - 1) * step) / 2 + (n - 1) * step
+end
+-- Whether a pack stands in one row only (AR.Spots' list).
+function AR.OneRow(spots)
+    local row
+    for _, sp in ipairs(type(spots) == "table" and spots or {}) do
+        if row and sp.row ~= row then return false end
+        row = sp.row
+    end
+    return row ~= nil
 end
 local function cardAt(i)
     if i > AR.PARTY + 1 then
         -- (one of a pack: the place AR.foeSpots gives it)
         local sp = AR.foeSpots and AR.foeSpots[i - AR.PARTY - 1]
-        local x, y = foeAt(sp and sp.row or "front", sp and sp.n or 1)
+        local x, y = foeAt(sp and sp.row or "front", sp and sp.n or 1, sp and sp.of or 1, AR.OneRow(AR.foeSpots))
         return x, y, QK
     end
-    if i > AR.PARTY then return BOSS_X + PAD, TOP + HEAD, BK end
+    if i > AR.PARTY then return BOSS_X + PAD, boardMid() - BH / 2, BK end
     -- (while a card is carried over a row: where each would stand were
     -- it let go there, AR.peek)
     local sp = AR.spots and AR.spots[i]
@@ -3964,7 +3997,7 @@ function AR.Fit(screenH, h, screenW, w)
     return max(0.5, k)
 end
 AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
-    deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, trayH = TRAY_H, deckH = DECKP_H, trayPH = TRAYP_H, splitGap = SPLIT_GAP, trayCols = TRAY_COLS, trayRows = TRAY_ROWS, trayHead = TRAY_HEAD, acW = AC_W, acH = AC_H, acHead = AC_HEAD, lanePad = LANE_PAD, laneFoot = LANE_FOOT, acGap = AC_GAP, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt }
+    deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, trayH = TRAY_H, deckH = DECKP_H, trayPH = TRAYP_H, splitGap = SPLIT_GAP, trayCols = TRAY_COLS, trayRows = TRAY_ROWS, trayHead = TRAY_HEAD, acW = AC_W, acH = AC_H, acHead = AC_HEAD, lanePad = LANE_PAD, laneFoot = LANE_FOOT, acGap = AC_GAP, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt, midY = boardMid(), qStep = QSTEP, pad = PAD }
 local FILL = { 0.06, 0.06, 0.07, 0.97 }
 local GOLD, GREEN, RED = { 0.95, 0.76, 0.34 }, { 0.45, 0.85, 0.50 }, { 0.92, 0.38, 0.35 }
 local FOLK = { 0.56, 0.72, 0.92 }
@@ -6848,7 +6881,8 @@ function AR.MakeSpeed()
         end,
         h = 16, font = 9, minW = 78, menuW = 96,
     })
-    win.speed:SetPoint("TOP", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + HEAD + BH / 2 + 22))
+    -- (at the foot of the room between the sides, 0.1.1013; under VS until then)
+    win.speed:SetPoint("BOTTOM", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + PANEL_H - PAD))
     win.speed:SetFrameLevel(win:GetFrameLevel() + 3)
 end
 -- A panel's look: its edge and its fill.
@@ -7019,7 +7053,7 @@ local function build()
     win.bossSide = side(BOSS_X, BOSS_W, BOSS_H, "ZONE")
     -- (VS in the room left of the boss, level with its card's middle)
     win.vs = text(win, 22, true, GOLD)
-    win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + HEAD + BH / 2))
+    win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -AR.Layout.midY)
     win.vs:SetText("VS")
     AR.MakeSpeed()
     AR.MakeLanes()
@@ -7130,7 +7164,7 @@ local function build()
     -- boss's place, with no words; Claude's picture of "not known yet")
     win.veil = CreateFrame("Frame", nil, win)
     win.veil:SetSize(BW, BH)
-    win.veil:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD, -(TOP + HEAD))
+    win.veil:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD, -(AR.Layout.midY - BH / 2))
     ns.RoundedRect(win.veil, -8, 0, 12, 0.15, 0.15, 0.17, 1)
     ns.RoundedRect(win.veil, -7, 1, 11, 0.042, 0.042, 0.05, 1)
     win.veil.mark = text(win.veil, 44, true, T.textDim)
@@ -7139,7 +7173,7 @@ local function build()
     win.veil.mark:SetAlpha(0.5)
     win.veil:Hide()
     win.empty = text(win.words, 12, false, T.textDim)
-    win.empty:SetPoint("CENTER", win, "TOPLEFT", RIGHT_X + RIGHT_W / 2, -(TOP + HEAD + BH / 2))
+    win.empty:SetPoint("CENTER", win, "TOPLEFT", RIGHT_X + RIGHT_W / 2, -AR.Layout.midY)
     win.empty:SetText("The arena needs creatures from your bestiary. Go and meet some.")
     win.line = text(win, 11, false, T.textDim)
     win.line:SetPoint("TOP", win, "TOP", 0, -LINE_Y)

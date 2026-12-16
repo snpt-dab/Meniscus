@@ -53,6 +53,8 @@ shelf ...") and is not repeated here. Newest decisions first.
   drops one. Names, numbers and schools are all Claude's. UNSEEN IN GAME.
 - THE ABILITY CARD HAS A HEADER AND MARKS; SHORT TOOLTIPS; A FILTER; LANES (0.1.1006).
   The player on 0.1.1003, see "The ability card's header and marks". UNSEEN IN GAME.
+- THE ENEMY'S SIDE IS AS HIGH AS THE BOARD, ITS CARDS ABOUT THE MIDDLE; VS AT THE MIDDLE;
+  THE SPEED'S MENU AT THE FOOT (0.1.1013). See "The enemy's side at full height". UNSEEN IN GAME.
 - A SEAT NOBODY RESTS IN IS DASHED (0.1.1012). See "A dashed outline". UNSEEN IN GAME.
 - EVERY SEAT IN A LANE HAS AN OUTLINE, FOR ONE, TWO OR THREE CARDS (0.1.1011). See "The
   seats' outlines". The ability drop chance was looked at and LEFT as it is. UNSEEN IN GAME.
@@ -151,6 +153,46 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## The enemy's side at full height (0.1.1013; tag `stage/before-foe-side-height`)
+
+The player: "increase the badguy side of the board to fit the full height of the board, and
+vertically center the VS, and put the speed control at the bottom of the center vertical
+lane, please. also rearrange the possible slot positions for the badguys so that however
+many pack mobs show up, they can be centered as best as is possible".
+
+**Was.** The enemy's side ended under the boss's card (430 high against the party's 707),
+the boss and a pack's two columns hung from its top, VS stood level with the boss's middle
+(in the board's upper third) and the speed's menu right under VS.
+
+**Built (Arena.lua "THE ENEMY'S SIDE IS AS HIGH AS THE BOARD": `BOSS_H`, `boardMid`,
+`foeAt(row, n, of, alone)`, `AR.OneRow`, `QSTEP`; `AR.Layout.midY`, `qStep`, `pad`).**
+- The side is the party's height (`BOSS_H = PANEL_H`).
+- ONE middle line (`boardMid`): half way down the height the party's three cards take,
+  where the party's middle seat has its middle too. On it: the boss's card, the card face
+  down before a foe is known, the words of an empty book, and VS.
+- The speed's menu stands at the foot of the room between the sides (its bottom a pad
+  above the board's foot), under VS as before, only far lower.
+- A pack: each row is a column as long as its cards, about the middle line (one at it, two
+  about it, three filling it; a card and `GAP` apart, where 0.1.972 spread two over the
+  boss's height). More than the height holds at that step stand closer (`foeAt` squeezes
+  the step), so a longer row than today's two (`AR.PACK_ROW`) would still fit. Two rows are
+  two columns about the side's middle, the front row on the left; a pack all in ONE row is
+  one column at the side's middle (`AR.OneRow`).
+
+**Claude's, unasked:** the middle line being the cards' height's middle and not the
+panel's (one unit apart); the step of a card and 24; the one-row pack at the side's middle
+(no pack of today is in one row: a third member always goes behind); pack cards kept at
+their size (0.62), since the side's WIDTH is what holds two columns.
+
+**Not built, to ask:** lanes and seat outlines on the enemy's side; larger pack cards.
+The guide still says the menu is "under VS", which is true of where it is.
+
+**The tests.** L8, L9, 21q and 29b brought to the new places; section 35 (three checks:
+columns of one to six, across, and as the cards are placed for packs of 2+1, 2+2, three in
+a row and one alone, the boss, the card face down). 24 bugs put back, each caught (2 by a crash).
+
+**Unseen in game:** all of it.
 
 ## A dashed outline (0.1.1012; tag `stage/before-seat-dashes`)
 
