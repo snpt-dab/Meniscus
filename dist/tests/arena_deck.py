@@ -284,7 +284,8 @@ def fresh(before='', three=True, dice=False):
     r.execute(HEAD)
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
-    r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({})')
+    # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
+    r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({}); HAND_WAY = AR.TURNS; AR.TURNS = "rules"')
     if not dice:
         r.execute(LADDER)
     if three:
@@ -5169,6 +5170,335 @@ opened = MeniscusArena and MeniscusArena.shown
 """)
 check('43f a kind of frame this game has not says so in its place and the others are tried all the same; a sheet that faults says so and is written down; the command never opens the Arena\'s window',
       ze_('noKind') == 'no such frame' and 'TryOn' in ze_('okKind') and ze_('ok') is True and ze_('said') == 'The trial could not be shown.' and 'broken sheet' in ze_('fail'), (ze_('noKind'), ze_('okKind'), ze_('said'), ze_('fail')))
+
+# 44. TURNS BY HAND (0.1.1020). The player: "can we make this turn-based instead of what it is now? maybe that'll help with the "i have no idea what's happening" part."
+# The engine asks (AR.Battle's `choose`); the table lays a card's choices out in the tray's place and waits (AR.Live*, AR.Turn*).
+wg = fresh()
+ge_, gx_ = wg.eval, wg.execute
+gx_(r"""
+function fr(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function foes(...) return { pack = true, name = "Test pack", key = "t", list = { ... } } end
+function sig(res) local o = {} for _, e in ipairs(res.events) do o[#o + 1] = e.k .. ":" .. tostring(e.a) .. ">" .. tostring(e.t) .. "=" .. tostring(e.dmg or e.heal or "") end return table.concat(o, " ") end
+function party() return { fr("A", 1000, 100, "front", 90, { sorcery = true, stun = true }, { { w = "always", d = "stun" } }), fr("B", 1000, 100, "back", 80, { mend = true }, { { w = "any50", d = "mend" } }) } end
+function pack(keys) return foes(fr("E1", 600, 40, "front", 10, keys), fr("E2", 500, 40, "front", 9), fr("E3", 400, 40, "back", 8)) end
+function opt(menu, d) for _, o in ipairs(menu) do if o.d == d then return o end end end
+function L(t) return t and table.concat(t, ",") or "-" end
+r0 = AR.Battle(party(), pack(), AR.Rng(5), true)
+asks = {}
+r1 = AR.Battle(party(), pack(), AR.Rng(5), true, function(a, menu, def) asks[#asks + 1] = { a = a, menu = menu, def = def } return def.d, def.t, def.al end)
+same = sig(r0) == sig(r1) and r0.out == r1.out and r0.rounds == r1.rounds
+q1 = asks[1]; m1 = q1.menu
+first = { a = q1.a, n = #m1, d1 = m1[1].d, dn = m1[#m1].d, okn = m1[#m1].ok, strike = L(m1[1].foes), order = (function() local o = {} for _, x in ipairs(m1) do o[#o + 1] = x.d end return table.concat(o, ",") end)(),
+  stun = L(opt(m1, "stun").foes), bolt = L(opt(m1, "bolt").foes), stunOk = opt(m1, "stun").ok, def = q1.def.d, deft = q1.def.t, r = q1.def.r, noAllies = opt(m1, "bolt").allies == nil }
+qB = nil; for _, q in ipairs(asks) do if q.a == 2 and not qB then qB = q end end
+second = { order = (function() local o = {} for _, x in ipairs(qB.menu) do o[#o + 1] = x.d end return table.concat(o, ",") end)(), mendOk = opt(qB.menu, "mend").ok, allies = L(opt(qB.menu, "mend").allies), def = qB.def.d, deft = qB.def.t }
+cool = nil; for i = 2, #asks do local o = asks[i].a == 1 and opt(asks[i].menu, "stun"); if o and o.cd and not cool then cool = { cd = o.cd, ok = o.ok, foes = o.foes } end end
+perRound = true; seen = {}; for _, q in ipairs(asks) do local k = q.a .. ":" .. q.def.r; if seen[k] then perRound = false end; seen[k] = true end
+""")
+check('44a asked with a card of the party up, the fight hands over everything it could do: a strike first (for the enemy\'s front row), what it has in order (a spell for any enemy, a blow for the front row), leaving last; what its rules would pick, with the enemy that is for; and the round. Each card once a round',
+      ge_('first.a') == 1 and ge_('first.order') == 'strike,stun,bolt,withdraw' and ge_('first.strike') == '3,4' and ge_('first.stun') == '3,4' and ge_('first.bolt') == '3,4,5' and ge_('first.stunOk') is True and ge_('first.okn') is True and ge_('first.def') == 'stun'
+      and ge_('first.deft') == 4 and ge_('first.r') == 1 and ge_('first.noAllies') and ge_('second.order') == 'strike,mend,withdraw' and ge_('second.def') == 'strike' and ge_('second.deft') == 4 and ge_('second.mendOk') is False and ge_('second.allies') == '' and ge_('perRound') and ge_('#asks') >= 4,
+      (ge_('first.order'), ge_('first.strike'), ge_('first.bolt'), ge_('first.def'), ge_('first.deft'), ge_('second.order'), ge_('second.allies'), ge_('#asks')))
+check('44b answered with what the rules would pick every time, the fight is blow for blow the fight the rules fight; an ability just used says the turns it still cools and can\'t be chosen',
+      ge_('same') is True and ge_('#r0.events') > 10 and ge_('cool ~= nil') and ge_('cool.cd') >= 1 and ge_('cool.ok') is False and ge_('cool.foes') is None, (ge_('same'), ge_('#r0.events'), ge_('cool and cool.cd')))
+gx_(r"""
+function firstOf(res, a) for _, e in ipairs(res.events) do if e.a == a and (e.k == "hit" or e.k == "spell" or e.k == "miss" or e.k == "mend" or e.k == "leave") then return e end end end
+r2 = AR.Battle(party(), pack(), AR.Rng(5), true, function(a, menu, def) if a == 1 then return "bolt", 5 end return "strike", 3 end)
+eA, eB = firstOf(r2, 1), firstOf(r2, 2)
+mendFor = nil
+r3 = AR.Battle(party(), pack(), AR.Rng(5), true, function(a, menu, def)
+  if a == 2 and not mendFor then local o = opt(menu, "mend"); if o.ok then mendFor = o.allies[#o.allies]; mendList = L(o.allies); return "mend", nil, mendFor end end
+  return "strike", def.t or 3 end)
+mended = nil; for _, e in ipairs(r3.events) do if e.k == "mend" and e.a == 2 and not mended then mended = e.t end end
+r4 = AR.Battle(party(), pack(), AR.Rng(5), true, function(a, menu, def) if a == 2 then return "withdraw" end return def.d, def.t, def.al end)
+left4 = firstOf(r4, 2)
+bad = 0
+r5 = AR.Battle(party(), pack(), AR.Rng(5), true, function(a, menu, def) bad = bad + 1; local k = bad % 6
+  if k == 0 then return "nonsense" elseif k == 1 then return "strike", 99 elseif k == 2 then return nil elseif k == 3 then return "guard" elseif k == 4 then return "stun", 99 else return "mend", nil, 99 end end)
+same5 = sig(r5) == sig(r0)
+cooled = 0; r6 = AR.Battle(party(), pack(), AR.Rng(5), true, function(a, menu, def) if a == 1 then local o = opt(menu, "stun"); if o.cd then cooled = cooled + 1; return "stun", 3 end end return def.d, def.t, def.al end)
+same6 = sig(r6) == sig(r0)
+triedBad = 0
+r8 = AR.Battle(party(), pack(), AR.Rng(5), true, function(a, menu, def) if a == 2 then local o = opt(menu, "mend"); if o.ok then triedBad = triedBad + 1; return "mend", nil, 99 end end return def.d, def.t, def.al end)
+same8 = sig(r8) == sig(r0)
+function party3() return { fr("A", 1000, 100, "front", 90), fr("C", 1000, 100, "front", 85), fr("B", 1000, 100, "back", 80, { mend = true }, {}) } end
+function mendRun(seed, which)
+  local chosen
+  local r = AR.Battle(party3(), pack(), AR.Rng(seed), true, function(a, menu, def)
+    if a == 3 and not chosen then local o = opt(menu, "mend"); if o.ok and #o.allies >= 2 then chosen = o.allies[which]; return "mend", nil, chosen end end
+    return "strike", def.t end)
+  local got; for _, e in ipairs(r.events) do if e.k == "mend" and e.a == 3 and not got then got = e.t end end
+  return chosen, got
+end
+twoSeed, two = nil, nil
+for sd = 1, 60 do if not twoSeed then local c1, g1 = mendRun(sd, 1); if c1 then local c2, g2 = mendRun(sd, 2); twoSeed = sd; two = { c1 = c1, g1 = g1, c2 = c2, g2 = g2 } end end end
+evs, seenAt = {}, {}
+r7 = AR.Battle(party(), pack(), AR.Rng(5), evs, function(a, menu, def) seenAt[#seenAt + 1] = #evs; return def.d, def.t, def.al end)
+grows = true; for i = 2, #seenAt do if seenAt[i] <= seenAt[i - 1] then grows = false end end
+-- a stunned card is not asked
+skipSeed, askedStunned = nil, false
+for s = 1, 80 do
+  if not skipSeed then
+    local as = {}
+    local r = AR.Battle(party(), pack({ stun = true }), AR.Rng(s), true, function(a, menu, def) as[a .. ":" .. def.r] = true; return def.d, def.t, def.al end)
+    for _, e in ipairs(r.events) do if e.k == "skip" and e.a <= 2 then skipSeed = s; if as[e.a .. ":" .. e.r] then askedStunned = true end end end
+  end
+end
+""")
+check('44c the answer is what happens: a spell at an enemy in the back row, a strike at the enemy named, a Mend for the one of the party named, leaving',
+      ge_('eA.k') in ('spell', 'miss') and ge_('eA.t') == 5 and ge_('eB.k') in ('hit', 'miss') and ge_('eB.t') == 3 and ge_('mendFor ~= nil') and ge_('mended') == ge_('mendFor') and ge_('left4.k') == 'leave' and ge_('r4.left[2]') is True
+      and ge_('twoSeed ~= nil') and ge_('two.c1 ~= two.c2') and ge_('two.g1') == ge_('two.c1') and ge_('two.g2') == ge_('two.c2'),
+      (ge_('eA.k'), ge_('eA.t'), ge_('eB.t'), ge_('mendFor'), ge_('mended'), ge_('left4.k')))
+check('44d an answer that can\'t be done is not taken and the rules\' pick stands: no such thing, something the card has not, nobody it can be for, nothing at all, an ability still cooling',
+      ge_('same5') is True and ge_('bad') >= 4 and ge_('cooled') >= 1 and ge_('same6') is True and ge_('triedBad') >= 1 and ge_('same8') is True, (ge_('same5'), ge_('bad'), ge_('cooled'), ge_('same6'), ge_('triedBad'), ge_('same8')))
+check('44e the events can be set down in a list handed in, which holds all that has happened whenever the fight asks; a stunned card is not asked',
+      ge_('r7.events == evs') and ge_('#evs') == ge_('#r0.events') and ge_('grows') and ge_('#seenAt') >= 4 and ge_('skipSeed ~= nil') and ge_('askedStunned') is False, (ge_('#evs'), ge_('#seenAt'), ge_('skipSeed'), ge_('askedStunned')))
+
+wt = fresh()
+te_, tx_ = wt.eval, wt.execute
+tx_(r"""
+hw = HAND_WAY; ways = (function() local o = {} for _, w in ipairs(AR.TURN_WAYS) do o[#o + 1] = w.key .. "=" .. w.label end return table.concat(o, ",") end)()
+byRules = AR.ByHand(); AR.TURNS = HAND_WAY; byHand = AR.ByHand()
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TC = win.tray.cards; TR = win.tray
+it = AR.AbilNew(a, "bolt"); it.xp = 2; AR.AbilPut(a, S.cards[1], it.u); it2 = AR.AbilNew(a, "mend"); AR.AbilPut(a, S.cards[2], it2.u)
+MEET_IDS = { 10, 12, 13 }; AR:Refresh()
+f0, pips0, u1 = a.fights, AR.Pips(S.cards[1]), S.cards[1].u
+SND = {}; realSound = AR.Sound; AR.Sound = function(key) SND[#SND + 1] = key end
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+st0 = { state = S.state, live = S.live ~= nil, done = S.live.done, ask = S.live.ask ~= nil, meet = a.meet ~= nil, seed = a.meet and a.meet.seed, fights = a.fights, pips = AR.Pips(S.cards[1]), step = S.step, rlive = S.result.live, turn = S.turn,
+  tray1 = TC[1].opt, xp = S.xp }
+function tick() AR.Tick(nil, 10) end
+function toAsk() local g = 0; while S.state == "fight" and not (S.turn and not S.turn.done) and g < 3000 do tick(); g = g + 1 end; return S.state == "fight" and S.turn ~= nil and not S.turn.done end
+function card(d) for _, b in ipairs(TC) do if b.shown and b.opt and b.opt.o.d == d then return b end end end
+function click(b) b.scripts.OnClick(b, "LeftButton") end
+function rims() local o = {} for i = 1, #C do local R = C[i].tfx; if R and R.shown then o[#o + 1] = i .. (R.col[1] > R.col[2] and "r" or "g") .. (R.marked and "*" or "") .. ":" .. R.alpha end end return table.concat(o, " ") end
+function gold(b) return b.edge.c[1] == 0.95 and b.edge.c[2] == 0.76 end
+nev0 = #S.result.events
+asked1 = toAsk(); T1 = S.turn
+shownN = 0; for _, b in ipairs(TC) do if b.shown then shownN = shownN + 1 end end
+ask1 = { a = T1.a, n = #T1.list, order = (function() local o = {} for _, r in ipairs(T1.list) do o[#o + 1] = r.o.d end return table.concat(o, ",") end)(), sel = T1.sel.o.d, def = T1.q.def.d, t = T1.t, deft = T1.q.def.t,
+  label = TR.label.text, filter = TR.filter.shown, shownN = shownN, at = S.at, nev = #S.result.events, rise = C[T1.a].riseTo, others = (C[2].riseTo or 0) + (C[3].riseTo or 0), snd = SND[#SND],
+  boltEdge = gold(card("bolt")), strikeEdge = gold(card("strike")), boltItem = card("bolt").item == it, useLine = card("bolt").use.shown,
+  alpha = card("bolt").alpha, name1 = TC[1].name.text, nameN = card("withdraw").name.text, rims = rims(), i1 = card("strike").icon.shown and card("strike").icon.file, iN = card("withdraw").icon.shown and card("withdraw").icon.file, round = win.act and win.act.round.text, roundUp = win.act and win.act.round.shown }
+tick(); tick(); waits = { at = S.at, turn = S.turn == T1, state = S.state, again = AR.TurnAsk(), same = S.turn == T1 }
+tip = (function() GameTooltip.lines = nil; local b = card("bolt"); b.scripts.OnEnter(b); return #(GameTooltip.lines or {}) end)()
+foe1 = AR.PARTY + 2
+""")
+check('44f the way: by hand unless the rules are chosen (the test\'s older checks choose the rules); a fight by hand is fought as it is shown: begun, nothing is settled yet (no fight counted, no vigor spent, the party still locked in with its foe, the meeting\'s dice kept with it)',
+      te_('hw') == 'hand' and te_('ways') == 'hand=By hand,rules=By rules' and te_('byRules') is False and te_('byHand') is True and te_('st0.state') == 'fight' and te_('st0.live') and not te_('st0.done') and te_('st0.ask') and te_('st0.meet') and te_('st0.seed') > 0
+      and te_('st0.fights') == te_('f0') and te_('st0.pips') == te_('pips0') and te_('st0.step') == te_('AR.STEP') and te_('st0.rlive') is True and te_('st0.turn') is None and te_('st0.tray1') is None and te_('st0.xp') == 0,
+      (te_('hw'), te_('byHand'), te_('st0.state'), te_('st0.done'), te_('st0.fights'), te_('f0'), te_('st0.step')))
+check('44g what has happened so far is shown first; then the card that is up stands raised (it alone), its name heads the tray, and its choices lie in the tray\'s place as small cards: Strike, what it has, Withdraw; heard',
+      te_('asked1') and te_('ask1.at') == te_('ask1.nev') + 1 and te_('ask1.a') == 1 and te_('ask1.order') == 'strike,bolt,withdraw' and te_('ask1.shownN') == 3 and te_('ask1.rise') == te_('AR.ACT.rise') and te_('ask1.others') == 0
+      and te_('ask1.label').endswith(te_('string.upper(S.party[1].name)') + '|r') and te_('ask1.filter') is False and te_('ask1.name1') == 'Strike' and te_('ask1.nameN') == 'Withdraw' and te_('ask1.snd') == 'pick' and te_('ask1.boltItem') and te_('ask1.useLine') and te_('tip') >= 3
+      and te_('ask1.round') == 'ROUND 1' and te_('ask1.roundUp') and te_('ask1.i1').endswith('micro_wpn_sword.tga') and te_('ask1.iN').endswith('micro_flight.tga') and os.path.exists(os.path.join(MEDIA, 'micro_flight.tga')) and os.path.exists(os.path.join(MEDIA, 'micro_wpn_sword.tga')), (te_('asked1'), te_('ask1.at'), te_('ask1.nev'), te_('ask1.order'), te_('ask1.label'), te_('ask1.rise'), te_('ask1.snd'), te_('ask1.round')))
+R1, R2, R3 = (str(te_('foe1') + k) for k in range(3))
+check('44h what its rules would do is chosen from the start, edged gold, and who it is for is rimmed on the board: every enemy it can be for in red, the one the rules found bright; and the table waits',
+      te_('ask1.sel') == 'bolt' and te_('ask1.def') == 'bolt' and te_('ask1.boltEdge') and not te_('ask1.strikeEdge') and te_('ask1.t') == te_('ask1.deft') and te_('ask1.t') == 4 and te_('ask1.alpha') == 1 and te_('ask1.rims') == R1 + 'r*:1 ' + R2 + 'r:0.4 ' + R3 + 'r:0.4'
+      and te_('waits.at') == te_('ask1.at') and te_('waits.turn') and te_('waits.state') == 'fight' and te_('waits.again') is False and te_('waits.same'), (te_('ask1.sel'), te_('ask1.t'), te_('ask1.rims'), te_('waits.at')))
+tx_(r"""
+-- Strike: a first click chooses it (two it could be for), the rims change; a click on an enemy does it
+SND = {}; click(card("strike")); s1 = { sel = S.turn.sel.o.d, done = S.turn.done, rims = rims(), snd = SND[#SND], nev = #S.result.events, edge = gold(card("strike")), boltEdge = gold(card("bolt")), t = S.turn.t }
+-- a card it can't be for (the back row), one of the party: not taken, and the click does what it always did
+E3 = C[foe1 + 2]; took3 = AR.TurnClick(E3); tookOwn = AR.TurnClick(C[2]); still = not S.turn.done
+E2 = C[foe1 + 1]; nb = #S.result.events; S.clock = 0; E2.scripts.OnClick(E2, "LeftButton")
+s2 = { done = S.turn.done, more = #S.result.events > nb, rims = rims(), flipped = AR.FlipSide(E2), clock = S.clock >= AR.StepNow() }
+nb2 = #S.result.events; redo = AR.TurnDo(); redoSame = #S.result.events == nb2
+hit = nil; for i = nb + 1, #S.result.events do local e = S.result.events[i]; if e.a == 1 and not hit then hit = e end end
+dimmed = { strike = card("strike").alpha, bolt = card("bolt").alpha, wd = card("withdraw").alpha, still = card("strike").opt ~= nil }
+SND = {}; click(card("bolt")); late = { snd = SND[#SND], nev = #S.result.events }
+""")
+check('44i a click on another choice that could be for several chooses it (heard, gold, the rims now its own: the front row), and a click on an enemy it can be for does it for that one: the fight goes on at once; a card it can\'t be for is not taken',
+      te_('s1.sel') == 'strike' and not te_('s1.done') and te_('s1.rims') == R1 + 'r*:1 ' + R2 + 'r:0.4' and te_('s1.t') == 4 and te_('s1.snd') == 'pick' and te_('s1.nev') == te_('ask1.nev') and te_('s1.edge') and not te_('s1.boltEdge') and te_('took3') is False and te_('tookOwn') is False and te_('still')
+      and te_('s2.done') is True and te_('s2.more') and te_('s2.rims') == '' and te_('s2.flipped') is False and te_('s2.clock') and te_('hit.k') in ('hit', 'miss') and te_('hit.t') == 5 and te_('redo') is False and te_('redoSame'),
+      (te_('s1.sel'), te_('s1.rims'), te_('took3'), te_('s2.done'), te_('s2.rims'), te_('hit and hit.k'), te_('hit and hit.t')))
+check('44j the choice made, the hand stays until the next card is up, dim but for what was chosen, and takes no click',
+      te_('dimmed.strike') == 1 and te_('dimmed.bolt') == te_('AR.HAND.dim') and te_('dimmed.wd') == te_('AR.HAND.dim') and te_('dimmed.still') and te_('late.nev') == te_('#S.result.events') and te_('late.snd') is None, (te_('dimmed.strike'), te_('dimmed.bolt'), te_('late.snd')))
+# a pack whose weakest stands in the back row: the rules' bolt is for it
+wb = fresh()
+be2_, bx2_ = wb.eval, wb.execute
+bx2_(r"""
+AR.TURNS = HAND_WAY
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TC = win.tray.cards
+it = AR.AbilNew(a, "bolt"); AR.AbilPut(a, S.cards[1], it.u)
+MEET_IDS = { 12, 13, 10 }; AR:Refresh()
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+g = 0; while S.state == "fight" and not (S.turn and not S.turn.done) and g < 3000 do AR.Tick(nil, 10); g = g + 1 end
+function card(d) for _, b in ipairs(TC) do if b.shown and b.opt and b.opt.o.d == d then return b end end end
+function rims() local o = {} for i = 1, #C do local R = C[i].tfx; if R and R.shown then o[#o + 1] = i .. (R.col[1] > R.col[2] and "r" or "g") .. (R.marked and "*" or "") .. ":" .. R.alpha end end return table.concat(o, " ") end
+b1 = { a = S.turn.a, sel = S.turn.sel.o.d, t = S.turn.t, deft = S.turn.q.def.t, rims = rims() }
+local sc = card("strike"); sc.scripts.OnClick(sc, "LeftButton")
+b2 = { sel = S.turn.sel.o.d, t = S.turn.t, rims = rims(), done = S.turn.done }
+local bc = card("bolt"); bc.scripts.OnClick(bc, "LeftButton")
+b3 = { sel = S.turn.sel.o.d, t = S.turn.t, rims = rims() }
+""")
+check('44h2 the one marked is the one the rules found, wherever it stands (a bolt for the weakest, in the back row); another choice marks its own (a strike can\'t reach the back row: the first in front), and back again the rules\' own',
+      be2_('b1.sel') == 'bolt' and be2_('b1.t') == 6 and be2_('b1.deft') == 6 and be2_('b1.rims') == R1 + 'r:0.4 ' + R2 + 'r:0.4 ' + R3 + 'r*:1'
+      and be2_('b2.sel') == 'strike' and be2_('b2.t') == 4 and not be2_('b2.done') and be2_('b2.rims') == R1 + 'r*:1 ' + R2 + 'r:0.4' and be2_('b3.sel') == 'bolt' and be2_('b3.t') == 6 and be2_('b3.rims') == R1 + 'r:0.4 ' + R2 + 'r:0.4 ' + R3 + 'r*:1',
+      (be2_('b1.sel'), be2_('b1.t'), be2_('b1.rims'), be2_('b2.t'), be2_('b2.rims'), be2_('b3.t'), be2_('b3.rims')))
+tx_(r"""
+-- the next card up: Mend with nobody hurt can't be chosen; Withdraw asks twice
+asked2 = toAsk(); T2 = S.turn
+m = card("mend"); mo = m and m.opt.o
+ask2 = { a = T2.a, new = T2 ~= T1, rise = C[T2.a].riseTo, rise1 = C[1].riseTo or 0, mendOk = mo and mo.ok, mendAlpha = m and m.alpha }
+no = nil
+if mo and not mo.ok then SND = {}; nb = #S.result.events; click(m); no = { snd = SND[#SND], nev = #S.result.events == nb, sel = S.turn.sel.o.d } end
+SND = {}; click(card("withdraw")); w1 = { sel = S.turn.sel.o.d, done = S.turn.done, snd = SND[#SND], rims = rims() }
+nb = #S.result.events; click(card("withdraw")); w2 = { done = S.turn.done }
+left = nil; for i = nb + 1, #S.result.events do local e = S.result.events[i]; if e.k == "leave" then left = e.a end end
+""")
+check('44k the next card of the party up is asked in its turn, and it stands raised in the first one\'s place; Withdraw is chosen by the first click and done by the second',
+      te_('asked2') and te_('ask2.new') and te_('ask2.a') != 1 and te_('ask2.rise') == te_('AR.ACT.rise') and te_('ask2.rise1') == 0
+      and te_('w1.sel') == 'withdraw' and not te_('w1.done') and te_('w1.snd') == 'pick' and te_('w1.rims') == '' and te_('w2.done') is True and te_('left') == te_('ask2.a'),
+      (te_('asked2'), te_('ask2.a'), te_('ask2.new'), te_('ask2.rise'), te_('ask2.rise1'), te_('w1.sel'), te_('w1.done'), te_('w1.snd'), te_('w1.rims'), te_('w2.done'), te_('left')))
+tx_(r"""
+-- played to its end by hand: what is chosen at each asking is taken
+asks = 2; g = 0
+while S.state == "fight" and g < 400 do g = g + 1; if toAsk() then asks = asks + 1; local b; for _, x in ipairs(TC) do if x.shown and x.opt == S.turn.sel then b = x end end; click(b); if S.turn and not S.turn.done then click(b) end end end
+fin = { state = S.state, fights = a.fights, meet = a.meet, turn = S.turn, done = S.live and S.live.done, out = S.result.out, live = S.result.live, tray = TC[1].opt, alpha = TC[1].alpha, filter = TR.filter.shown, label = TR.label.text, rims = rims(),
+  raised = (function() local n = 0 for i = 1, #C do if (C[i].riseTo or 0) > 0 then n = n + 1 end end return n end)(), xpNum = type(S.xp) == "number", used = S.result.used ~= nil }
+win.go.onClick(); back = { state = S.state, live = S.live, turn = S.turn, result = S.result }
+""")
+check('44l played to its end by hand the fight is settled once, when its last blow is worked out: one fight counted, the meeting let go, the hand put away and the tray the bank\'s again, nobody raised or rimmed; Continue leaves nothing of it behind',
+      te_('fin.state') == 'over' and te_('fin.fights') == te_('f0') + 1 and te_('fin.meet') is None and te_('fin.turn') is None and te_('fin.done') is True and te_('fin.out') in ('win', 'loss', 'time') and te_('fin.live') is None and te_('fin.tray') is None and te_('fin.alpha') == 1
+      and te_('fin.filter') is True and 'ABILITIES' in te_('fin.label') and te_('fin.rims') == '' and te_('fin.raised') == 0 and te_('fin.xpNum') and te_('fin.used') and te_('back.state') == 'ready' and te_('back.live') is None and te_('back.turn') is None and te_('back.result') is None,
+      (te_('fin.state'), te_('fin.fights'), te_('f0'), te_('fin.out'), te_('fin.tray'), te_('fin.label'), te_('asks')))
+# a choice that can't be done now: a Mend with nobody hurt
+wn2 = fresh()
+ne2_, nx2_ = wn2.eval, wn2.execute
+nx2_(r"""
+AR.TURNS = HAND_WAY
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TC = win.tray.cards
+for i = 1, 3 do local it = AR.AbilNew(a, "mend"); AR.AbilPut(a, S.cards[i], it.u) end
+order = (function() local o = {} for _, r in ipairs(AR.TurnList({ a = 1, menu = { { d = "strike", ok = true }, { d = "mend", ok = false }, { d = "bolt", ok = true }, { d = "stun", ok = false, cd = 2 }, { d = "withdraw", ok = true } } })) do o[#o + 1] = r.o.d end return table.concat(o, ",") end)()
+function tick() AR.Tick(nil, 10) end
+function toAsk() local g = 0; while S.state == "fight" and not (S.turn and not S.turn.done) and g < 3000 do tick(); g = g + 1 end; return S.state == "fight" and S.turn ~= nil and not S.turn.done end
+function card(d) for _, b in ipairs(TC) do if b.shown and b.opt and b.opt.o.d == d then return b end end end
+SND = {}; AR.Sound = function(key) SND[#SND + 1] = key end
+found = nil
+for rung = 1, 3 do
+  if not found then
+    RUNG(rung); AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+    local g = 0
+    while S.state == "fight" and not found and g < 60 do
+      g = g + 1
+      if toAsk() then
+        local m = card("mend")
+        if m and not m.opt.o.ok and not m.opt.o.cd then
+          SND = {}; local nb = #S.result.events; local sel = S.turn.sel; m.scripts.OnClick(m, "LeftButton")
+          found = { alpha = m.alpha, snd = SND[#SND], same = #S.result.events == nb, sel = S.turn.sel == sel, done = S.turn.done, wait = m.wait and m.wait.shown, icon = m.icon.shown,
+            order = (function() local o = {} for _, r in ipairs(S.turn.list) do o[#o + 1] = r.o.d end return table.concat(o, ",") end)() }
+        else
+          local b; for _, x in ipairs(TC) do if x.shown and x.opt == S.turn.sel then b = x end end; b.scripts.OnClick(b, "LeftButton"); if S.turn and not S.turn.done then b.scripts.OnClick(b, "LeftButton") end
+        end
+      end
+    end
+    if not found then if S.state == "fight" then win.go.onClick() end; if S.state == "over" then win.go.onClick() end end
+  end
+end
+-- a Mend used cools: its turns stand on its card, its emblem put away
+cooling = nil
+for rung = 1, 6 do
+  if not cooling then
+    if S.state == "over" then win.go.onClick() end
+    if S.state == "ready" then RUNG(rung); AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end end
+    local g = 0
+    while S.state == "fight" and not cooling and g < 80 do
+      g = g + 1
+      if toAsk() then
+        local gc = card("mend")
+        if gc and gc.opt.o.cd then cooling = { n = gc.wait.text, up = gc.wait.shown, icon = gc.icon.shown, alpha = gc.alpha, cd = gc.opt.o.cd }
+        else
+          local b = (gc and gc.opt.o.ok) and gc or nil
+          if not b then for _, x in ipairs(TC) do if x.shown and x.opt == S.turn.sel then b = x end end end
+          b.scripts.OnClick(b, "LeftButton"); if S.turn and not S.turn.done then b.scripts.OnClick(b, "LeftButton") end
+        end
+      end
+    end
+  end
+end
+""")
+check('44k2 a choice that can\'t be done now (a Mend with nobody hurt) lies after those that can, dim, and a click on it is refused and heard; one still cooling shows its turns in its emblem\'s place',
+      ne2_('found ~= nil') and ne2_('found.alpha') == ne2_('AR.HAND.dim') and ne2_('found.snd') == 'no' and ne2_('found.same') and ne2_('found.sel') and not ne2_('found.done') and not ne2_('found.wait') and ne2_('found.order') == 'strike,mend,withdraw' and ne2_('order') == 'strike,bolt,mend,stun,withdraw'
+      and ne2_('cooling ~= nil') and ne2_('cooling.n') == str(ne2_('cooling.cd')) and ne2_('cooling.up') and ne2_('cooling.icon') is False and ne2_('cooling.alpha') == ne2_('AR.HAND.dim'),
+      (ne2_('found and found.alpha'), ne2_('found and found.snd'), ne2_('found and found.order'), ne2_('cooling and cooling.n'), ne2_('cooling and cooling.icon')))
+
+wv = fresh()
+ve2_, vx2_ = wv.eval, wv.execute
+vx2_(r"""
+AR.TURNS = HAND_WAY
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TC = win.tray.cards; TR = win.tray; TW = win.turns; SPD = win.speed
+function tick() AR.Tick(nil, 10) end
+function toAsk() local g = 0; while S.state == "fight" and not (S.turn and not S.turn.done) and g < 3000 do tick(); g = g + 1 end; return S.state == "fight" and S.turn ~= nil and not S.turn.done end
+-- (many fights of one party here: none of them costs its vigor)
+AR.Tire = function() end
+function begin() AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end end
+function head(n) local o = {} for i = 1, math.min(n, #S.result.events) do local e = S.result.events[i]; o[#o + 1] = e.k .. ":" .. tostring(e.a) .. ">" .. tostring(e.t) .. "=" .. tostring(e.dmg or "") end return table.concat(o, " ") end
+for i = 1, 3 do local it = AR.AbilNew(a, "bolt"); AR.AbilPut(a, S.cards[i], it.u); S.cards[i].r = { { w = "always", d = "bolt" } } end
+function sigOf(ev) local o = {} for _, e in ipairs(ev) do o[#o + 1] = e.k .. ":" .. tostring(e.a) .. ">" .. tostring(e.t) .. "=" .. tostring(e.dmg or "") end return table.concat(o, " ") end
+roundAt1 = nil
+function ask() local got = toAsk(); if got and S.at == 1 and not roundAt1 then roundAt1 = { text = win.act and win.act.round.text, up = win.act and win.act.round.shown } end; return got end
+menu = { kind = TW and TW.kind, get = TW and TW.opts.get(), opts = TW and #TW.opts.options(), anchor = TW and TW.point[2] == SPD and TW.point[1] .. ">" .. TW.point[3], y = TW and TW.point[5] }
+RUNG(1); menuUp = TW.shown
+-- Skip: the rules finish the fight in hand
+f0 = a.fights; begin(); ask(); nb = #S.result.events; seedS, PS, BS, skipDef = a.meet.seed, S.party, S.boss, S.turn.q.def.d
+win.go.onClick(); refS = AR.Battle(PS, BS, AR.Rng(seedS), true); sameSkip = sigOf(refS.events) == sigOf(S.result.events) and refS.out == S.result.out
+skip = { state = S.state, fights = a.fights, meet = a.meet, more = #S.result.events > nb, at = S.at == #S.result.events + 1, turn = S.turn, done = S.live.done, out = S.result.out, tray = TC[1].opt }
+win.go.onClick()
+-- the window closed in a fight in hand: the same
+RUNG(1); f1 = a.fights; begin(); toAsk(); win:Hide(); hid = { state = S.state, fights = a.fights, meet = a.meet }; win:Show(); if S.state == "over" then win.go.onClick() end
+-- the menu, in a fight: handed to the rules they finish it, and it is kept
+RUNG(1); f2 = a.fights; begin(); ask(); nb = #S.result.events; atB = S.at; seedW, PW, BW = a.meet.seed, S.party, S.boss
+TW.opts.set("rules"); refW = AR.Battle(PW, BW, AR.Rng(seedW), true); sameWay = sigOf(refW.events) == sigOf(S.result.events)
+way = { db = AR.db.turns, get = TW.opts.get(), by = AR.ByHand(), done = S.live.done, state = S.state, more = #S.result.events > nb, at = S.at == atB, fights = a.fights, turnDone = S.turn and S.turn.done, clock = S.clock >= AR.StepNow() }
+g = 0; while S.state == "fight" and g < 3000 do tick(); g = g + 1 end; wayEnd = { state = S.state, asked = S.turn }
+win.go.onClick()
+-- by rules a fight is whole the moment it begins, as it was
+realST = AR.StepTime; AR.StepTime = function(n) stepN = n; return 0.123 end
+RUNG(1); begin(); whole = { done = S.live.done, ask = S.live.ask, step = S.step == 0.123 and stepN == #S.result.events, meet = a.meet, live = S.result.live }; AR.StepTime = realST
+g = 0; while S.state == "fight" and g < 3000 do tick(); g = g + 1 end; wholeEnd = { state = S.state, turn = S.turn }; win.go.onClick()
+TW.opts.set("hand"); hand2 = { db = AR.db.turns, by = AR.ByHand() }
+""")
+check('44m the way is a menu over the speed\'s: By hand, By rules; shown with it',
+      ve2_('menu.kind') == 'Dropdown' and ve2_('menu.get') == 'hand' and ve2_('menu.opts') == 2 and ve2_('menu.anchor') == 'BOTTOM>TOP' and ve2_('menu.y') == 6 and ve2_('menuUp') is True, (ve2_('menu.get'), ve2_('menu.anchor'), ve2_('menuUp')))
+check('44n Skip lets the rules finish a fight in hand, blow for blow as they would have fought it: fought out, settled once, shown to its end; closing the window does the same. (And a card asked before anything has happened says the round all the same.)',
+      ve2_('skipDef') == 'bolt' and ve2_('sameSkip') is True and ve2_('roundAt1 ~= nil') and ve2_('roundAt1.text') == 'ROUND 1' and ve2_('roundAt1.up') is True and ve2_('skip.state') == 'over' and ve2_('skip.fights') == ve2_('f0') + 1 and ve2_('skip.meet') is None and ve2_('skip.more') and ve2_('skip.at') and ve2_('skip.turn') is None and ve2_('skip.done') is True and ve2_('skip.out') in ('win', 'loss', 'time')
+      and ve2_('skip.tray') is None and ve2_('hid.state') == 'over' and ve2_('hid.fights') == ve2_('f1') + 1 and ve2_('hid.meet') is None, (ve2_('skip.state'), ve2_('skip.fights'), ve2_('skip.out'), ve2_('hid.state'), ve2_('hid.fights')))
+check('44o "By rules" chosen in a fight in hand takes at once: the rules finish it (worked out and settled there and then, the showing goes on where it was and asks no more), and the choice is kept; by rules a fight is whole the moment it begins, as it always was; "By hand" again is kept too',
+      ve2_('way.db') == 'rules' and ve2_('sameWay') is True and ve2_('way.get') == 'rules' and ve2_('way.by') is False and ve2_('way.done') is True and ve2_('way.state') == 'fight' and ve2_('way.more') and ve2_('way.at') and ve2_('way.fights') == ve2_('f2') + 1 and ve2_('way.turnDone') is True and ve2_('way.clock')
+      and ve2_('wayEnd.state') == 'over' and ve2_('wayEnd.asked') is None and ve2_('whole.done') is True and ve2_('whole.ask') is None and ve2_('whole.step') and ve2_('whole.meet') is None and ve2_('whole.live') is None and ve2_('wholeEnd.state') == 'over' and ve2_('wholeEnd.turn') is None
+      and ve2_('hand2.db') == 'hand' and ve2_('hand2.by') is True, (ve2_('way.db'), ve2_('way.done'), ve2_('way.state'), ve2_('way.fights'), ve2_('f2'), ve2_('wayEnd.state'), ve2_('whole.done'), ve2_('whole.step')))
+vx2_(r"""
+-- a fight in hand left by a reload: the same foe waits, with the same dice
+function pickSel() local b; for _, x in ipairs(TC) do if x.shown and x.opt == S.turn.sel then b = x end end; b.scripts.OnClick(b, "LeftButton"); if S.turn and not S.turn.done then b.scripts.OnClick(b, "LeftButton") end end
+-- (a rung whose fight is still on after two choices)
+for rung = 1, 5 do
+  if not seed1 then
+    RUNG(rung); begin(); toAsk(); pickSel(); toAsk(); pickSel()
+    if toAsk() then seed1 = a.meet.seed; n1 = S.at - 1; head1 = head(n1); fl = a.fights
+    else if S.state == "fight" then win.go.onClick() end; win.go.onClick() end
+  end
+end
+S.state, S.result, S.live, S.turn = "ready", nil, nil, nil; AR:Refresh(); locked = AR.Locked(a)
+win.go.onClick(); toAsk(); pickSel(); toAsk(); pickSel(); toAsk(); again = { seed = a.meet.seed, head = head(n1), n = S.at - 1, fights = a.fights, state = S.state }
+-- a fault in the fight as it goes on: written down, fought out by the rules, settled once
+S.live.co = coroutine.create(function() error("engine broke") end)
+ok = pcall(pickSel)
+broke = { ok = ok, fail = MinimalUIDB.arenaturnfail, done = S.live.done, fights = a.fights, meet = a.meet, out = S.result.out, at = S.at == #S.result.events + 1 }
+g = 0; while S.state == "fight" and g < 50 do tick(); g = g + 1 end; brokeEnd = S.state; win.go.onClick()
+-- the hand can't be drawn: the tray stays the bank's, and it is written down
+MinimalUIDB.arenaturnfail = nil; RUNG(1); begin(); realTray = AR.TurnTray; AR.TurnTray = function() error("no hand") end
+okT = pcall(toAsk); noHand = { fail = MinimalUIDB.arenaturnfail, tray = TC[1].opt, turn = S.turn ~= nil, label = TR.label.text }; AR.TurnTray = realTray
+okS = pcall(win.go.onClick); afterS = S.state
+""")
+check('44p a fight in hand left unfinished (a reload) keeps its foe and its dice: fought again it begins blow for blow as it did, and no fight was counted for the first',
+      ve2_('seed1') > 0 and ve2_('locked') is True and ve2_('again.seed') == ve2_('seed1') and ve2_('n1') >= 2 and ve2_('again.head') == ve2_('head1') and ve2_('again.n') == ve2_('n1') and ve2_('again.fights') == ve2_('fl') and ve2_('again.state') == 'fight',
+      (ve2_('seed1'), ve2_('n1'), ve2_('head1'), ve2_('again.head'), ve2_('again.fights'), ve2_('fl')))
+check('44q a fault in the fight as it goes on costs the hand and not the fight: written down, fought out by the rules and settled once; a hand that can\'t be drawn leaves the tray the bank\'s, written down, and Skip still ends the fight',
+      ve2_('broke.ok') is True and 'engine broke' in (ve2_('broke.fail') or '') and ve2_('broke.done') is True and ve2_('broke.fights') == ve2_('fl') + 1 and ve2_('broke.meet') is None and ve2_('broke.out') in ('win', 'loss', 'time') and ve2_('broke.at') and ve2_('brokeEnd') == 'over'
+      and ve2_('okT') is True and 'no hand' in (ve2_('noHand.fail') or '') and ve2_('noHand.tray') is None and ve2_('noHand.turn') and 'ABILITIES' in ve2_('noHand.label') and ve2_('okS') is True and ve2_('afterS') == 'over',
+      (ve2_('broke.ok'), ve2_('broke.fail'), ve2_('broke.done'), ve2_('broke.fights'), ve2_('brokeEnd'), ve2_('noHand.fail'), ve2_('afterS')))
+check('44r the guide says it', "A fight is fought by hand: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. The menu over the speed's hands the fight to the rules instead, and Skip lets them finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

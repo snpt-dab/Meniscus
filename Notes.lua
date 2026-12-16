@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1020] = {
+        "Arena: a fight is now fought by hand, turn by turn. When a card of yours is up it stands raised and what it can do is laid out under your deck (where the ability tray is), with what its rules would do edged gold. Click a choice, then the card it is for; those it can be for are rimmed on the board.",
+        "Arena: a menu over the speed's chooses \"By hand\" or \"By rules\". By rules a fight plays by itself as before; Skip lets the rules finish a fight in hand.",
+    },
     [1019] = {
         "Arena: a trial for weapons in a card's hands. Type /men arena weapon while holding a weapon (or add an item's link or number): a sheet shows a card of your party, your target and you, each three ways, with what the game answered under each. /men arena weapon off takes the weapon away again; a click closes the sheet.",
     },
@@ -1101,7 +1105,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

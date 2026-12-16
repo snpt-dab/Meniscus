@@ -65,6 +65,11 @@ shelf ...") and is not repeated here. Newest decisions first.
   card"): the card turns over to its stats as a web, how it was got, and a line it says;
   a find says how under its tier. Each school has an emblem. See "The back of a card"
   and "An ability's tooltip is rows". UNSEEN IN GAME.
+- A FIGHT IS FOUGHT BY HAND (0.1.1020). The player (2026-12-16): "can we make this
+  turn-based instead of what it is now? maybe that'll help with the "i have no idea
+  what's happening" part." The fight stops at each card of the party and asks; the rules
+  are the suggestion. "By rules" in a menu is the fight of before. See "Turns by hand".
+  UNSEEN IN GAME.
 - AN ABILITY LEVELS BY EVERY USE (0.1.1018). The player (2026-12-16): "skyrim-style
   ability leveling - go for it". See "An ability levels by every use". UNSEEN IN GAME.
 - WEAPONS IN HAND, A TRIAL (0.1.1019): `/men arena weapon`. The player (2026-12-16):
@@ -177,6 +182,93 @@ shelf ...") and is not repeated here. Newest decisions first.
   further down, not to be begun without the player's word. UNSEEN IN GAME.
 - For the main thread: CLAUDE.md's Arena bullet describes 0.1.917 and is now out of date
   in: death (none), find rates, rule slots (by tier, four rows), the deck's fields.
+
+## Turns by hand (0.1.1020; tag `stage/before-turns`)
+
+The player, 2026-12-16: "also, can we make this turn-based instead of what it is now?
+maybe that'll help with the "i have no idea what's happening" part." Not asked back:
+taken as "I choose what my cards do, turn by turn", with the fight of before kept as a
+way in a menu, so that either reading of it is there.
+
+**What there was.** `AR:Fight` worked the whole fight out the moment it began
+(`AR.Battle`, to the end), settled it, and then showed its events on a clock.
+
+**The engine asks** (`AR.Battle(party, boss, rng, tell, choose)`). With `choose`, when a
+card of the party is up (and not stunned) the fight hands over everything it could do
+now and takes an answer:
+- `menu`: `{ d, ok, cd, foes, allies }` each: a strike first (for the enemy's front
+  row), what the card has in the order of `AR.ABILS`, leaving last. `foes` / `allies`
+  only where there is somebody to choose: a blow is for the front row, a spell or a
+  blow with reach for any enemy, a Mend for the hurt, a boon for whom it helps. An
+  ability still cooling says its turns and is not `ok`.
+- `def`: what the card's rules would pick (`d`, `t`, `al`) and the round.
+- An answer that can't be done is not taken: the rules' pick stands.
+- Answered with `def` every time, the fight is blow for blow the fight of the rules
+  (check 44b): nothing else in the engine changed.
+- `tell` may be the list the events are set down in.
+
+**The table** (`AR.TURNS`, `AR.TURN_WAYS`, `AR.HAND`, `AR.ByHand`, `AR.LiveStart`,
+`AR.LiveRun`, `AR.LiveRest`, `AR.TurnList`, `AR.TurnMark`, `AR.TurnPaint`,
+`AR.TurnTray`, `AR.TurnAsk`, `AR.TurnDo`, `AR.TurnPick`, `AR.TurnClick`, `AR.TurnWay`,
+`AR.MakeTurns`; state in `S.live` and `S.turn`):
+- The engine runs in a COROUTINE and stops where it asks. The table shows what has
+  happened so far, a step at a time as before (0.75 s at 1x, by the speed's menu), then
+  the card that is up stands raised and its choices are laid out.
+- THE HAND lies in the tray's place under the deck, as the small ability cards the tray
+  draws (the bank's abilities are of no use in a fight): Strike, what can be done, what
+  cannot (dim; a cooling one with its turns in its emblem's place), Withdraw. The
+  tray's heading is the card's name; the filter is put away. A slotted ability is drawn
+  from the thing itself: its level and its line of uses show. Strike and Withdraw
+  have an emblem each from the set (`AR.HAND.marks`: a sword, a wing).
+- WHAT THE RULES WOULD DO is chosen from the start, edged gold, and the one it is for
+  is marked. So the rules still matter: they are the suggestion, and a click on the
+  gold card (two, where it can be for several) plays the turn as they would.
+- A CLICK on a choice takes it. One that can be for several is chosen by the first
+  click: those it can be for are rimmed on the board (red an enemy, green one of the
+  party, the marked one bright, the rest faint), and a click on one does it; a second
+  click on the choice does it for the marked one. Anything else is done at once, but
+  Withdraw, which always takes two clicks. A card it can't be for takes the click as
+  it always did (a page opened).
+- The choice made, the hand stays, dim but for what was chosen, until the next card.
+- THE WAY'S MENU over the speed's: "By hand" (the way a new table starts with) or "By
+  rules" (`AR.db.turns`). By rules a fight is whole the moment it begins, as it was.
+  Chosen in a fight it takes at once: the rules finish it. Skip does the same for the
+  fight in hand, and so does closing the window.
+- SETTLED when the fight's last blow is worked out, which by hand is after the last
+  choice: until then no fight is counted, no vigor spent and the party stays locked in
+  with its foe. A reload in a fight by hand leaves the same foe waiting with the SAME
+  DICE (`a.meet.seed`, thrown once at the first Fight), so leaving is no way to throw
+  them again; what was chosen is not kept.
+- FAULTS: one in the engine as it goes on is written to `MinimalUIDB.arenaturnfail`
+  and the fight fought out by the rules from the top with the same dice; a hand that
+  can't be drawn leaves the tray the bank's (written to the same place), and Skip
+  still ends the fight. READ IT FIRST if a fight by hand stalls.
+
+**Claude's, unasked:** all of it but the wish: the reading of "turn-based" above; the
+hand in the tray's place; the rules as the suggestion; the clicks; the rims; "By hand"
+as the way a table starts with; where the menu stands; when a fight is settled; the
+same dice after a reload; that a fight left by closing the window is finished by the
+rules and not lost.
+
+**Not known:** how it plays. That a coroutine runs here as in plain Lua (it is the
+language's own; the game's source uses them). Whether the eye finds the hand at the
+lower left while the board is to the right: the other places thought of were a strip
+under the card that is up (it would cover the card under it, which may be the one to
+heal) and the room between the sides (one small card wide). The cooldown discs on a
+card clear by a count of steps to its next turn, which by hand is not known ahead:
+they may clear early and wait. No key does anything: a turn is all clicks.
+
+**Left out, to ask:** a key for "what the rules would do"; choosing among several of
+the party by a click on the hand alone; saying what an enemy is about to do.
+
+Section 44 of the test (20 checks); every older check fights by the rules (the
+test sets that way after the Arena is made). Put back: 79 bugs, one at a time. 67 were
+caught at once; ten got through and each got a sharper check (who is mended; an ally
+it can't be for; the rules finishing with their own pick; the marked one in the back
+row; a card asked twice; a choice taken twice; the round at the first asking; the
+next step shown at once; a new choice's own target; the rules' pick with its enemy)
+and is caught now; two changed nothing (one line said the same thing two ways, now
+written once).
 
 ## An ability levels by every use (0.1.1018; tag `stage/before-turns`)
 

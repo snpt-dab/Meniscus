@@ -1771,7 +1771,23 @@ function AR.FoesOf(foe)
     if type(foe) == "table" and type(foe.list) == "table" then return foe.list end
     return { foe }
 end
-function AR.Battle(party, boss, rng, tell)
+-- BY HAND (0.1.1020). The player: "can we make this turn-based instead of
+-- what it is now? maybe that'll help with the "i have no idea what's
+-- happening" part." With `choose` the fight ASKS what a card of the party
+-- does when its turn has come: `choose(a, menu, def)` is handed whose turn
+-- it is, everything it could do now and what its rules would pick, and
+-- answers `d, t, al` (the ability, the enemy it is for, the one of the
+-- party it is for). `menu` is a list of
+--   { d, ok, cd = turns it still cools, foes = { enemies it can be aimed
+--     at }, allies = { those of the party it can be given to } }
+-- a strike first, then what the card has in the order of AR.ABILS, leaving
+-- last; neither list where there is nobody to choose (itself, the whole
+-- party, a whole row). An answer that can't be done is not taken: the
+-- rules' pick stands. `def` = { d, t, al, r = the round }. A stunned card
+-- is not asked. Without `choose` the rules decide, as ever. `tell` may be
+-- the list the events are set down in (the table shows a fight by hand
+-- while it is still being fought: AR.LiveStart).
+function AR.Battle(party, boss, rng, tell, choose)
     local n = #party
     local foes = AR.FoesOf(boss)
     local all = {}
@@ -1779,7 +1795,7 @@ function AR.Battle(party, boss, rng, tell)
     for j, f in ipairs(foes) do all[n + j] = f end
     local N = #all
     local pace = AR.PaceOf(all)
-    local st, ev = {}, tell and {} or nil
+    local st, ev = {}, (type(tell) == "table" and tell) or (tell and {} or nil)
     for i, f in ipairs(all) do st[i] = { hp = f.hp, max = f.hp, tick = 0, tickDmg = 0, weak = 0, hexed = 0, guard = 0, wary = 0, cd = {}, fx = {} } end
     -- (an enemy's `stunned` is a count of the blows it loses, a card's a
     -- yes or no; a boss strikes AR.BLOWS times a round, one of a pack once)
@@ -2002,6 +2018,43 @@ function AR.Battle(party, boss, rng, tell)
         elseif d == "plague" then return him.weak == 0
         elseif d == "hex" then return him.hexed == 0 end
         return true
+    end
+    -- (BY HAND: everything `a` could do now, for the asking)
+    local function options(a)
+        local A, me, list, front = all[a], st[a], {}, {}
+        for i = n + 1, N do
+            if not out(i) and inFront(i) then front[#front + 1] = i end
+        end
+        list[1] = { d = "strike", ok = #front > 0, foes = front }
+        for _, d in ipairs(AR.Abilities(A)) do
+            local ab = AR.ABIL[d]
+            local o = { d = d, ok = false }
+            local cooling = me.cd[d] or 0
+            if cooling > 0 then
+                o.cd = cooling
+            else
+                local to = ab.art and (ab.to or "foe") or (d == "mend" and "ally" or (d == "guard" and "self" or "foe"))
+                if to == "foe" then
+                    local wide = d == "bolt" or (ab.art and (ab.spell or ab.reach))
+                    o.foes = {}
+                    for i = n + 1, N do
+                        if not out(i) and (wide or inFront(i)) and usable(a, d, i, nil) then o.foes[#o.foes + 1] = i end
+                    end
+                    o.ok = #o.foes > 0
+                elseif to == "ally" then
+                    o.allies = {}
+                    for i = 1, n do
+                        if (ab.art and helps(ab, i, a)) or (not ab.art and not out(i) and st[i].hp < st[i].max) then o.allies[#o.allies + 1] = i end
+                    end
+                    o.ok = #o.allies > 0
+                else
+                    o.ok = usable(a, d, nil, nil) and true or false
+                end
+            end
+            list[#list + 1] = o
+        end
+        list[#list + 1] = { d = "withdraw", ok = true }
+        return list
     end
     -- a blow of a's on t: true when it landed and t still stands
     -- (`sure`: a blow that can't miss. `doing`: the data ability the blow
@@ -2277,6 +2330,35 @@ function AR.Battle(party, boss, rng, tell)
                             local al = (who and who <= n) and who or nil
                             if usable(a, r.d, t, al) then
                                 act, tgt, ally = r.d, t, al
+                                break
+                            end
+                        end
+                    end
+                    -- (BY HAND: asked; what can't be done is not taken)
+                    if choose then
+                        local menu = options(a)
+                        local rab = AR.ABIL[act]
+                        local def = { d = act, t = tgt, al = ally, r = round }
+                        for _, o in ipairs(menu) do
+                            if o.d == act then
+                                if o.foes and not def.t then def.t = ((act == "bolt" or (rab and rab.art and rab.spell)) and aim(true)) or near end
+                                if o.allies and not def.al then def.al = (rab and rab.art and whom(a, rab, nil)) or o.allies[1] end
+                            end
+                        end
+                        local d, t, al = choose(a, menu, def)
+                        for _, o in ipairs(menu) do
+                            if o.d == d and o.ok then
+                                local fits = true
+                                if o.foes then
+                                    fits, al = false, nil
+                                    for _, i in ipairs(o.foes) do if i == t then fits = true end end
+                                elseif o.allies then
+                                    fits, t = false, nil
+                                    for _, i in ipairs(o.allies) do if i == al then fits = true end end
+                                else
+                                    t, al = nil, nil
+                                end
+                                if fits then act, tgt, ally = d, t, al end
                                 break
                             end
                         end
@@ -4930,7 +5012,7 @@ end
 -- another, with a camera of our own on a creature's far side to turn its
 -- head (0.1.989): the player, with all three side by side for a murloc, a
 -- gnoll, three people and a wolf: "A actually looks ok for everything in
--- this shot". A is 0.6 drawn back 1.25, turned AR.TURN. One framing for
+-- this shot". A is 0.6 drawn back 1.25, turned AR.HAND. One framing for
 -- every card. Do not change these numbers on reasoning: show the player
 -- their own cards in the framings side by side (git has the sheet:
 -- tag stage/before-one-framing, AR.Sheet) and let them pick.
@@ -5157,6 +5239,8 @@ local function makeCard(i, host)
             if self.i <= AR.PARTY and S.state == "ready" and S.cards[self.i] then AR:Toggle(S.cards[self.i]) end
             return
         end
+        -- (a turn asked: the one the chosen thing is for)
+        if AR.TurnClick(self) then return end
         -- (turned over: Shift and a click; an enemy's card by a plain one)
         if self.i > AR.PARTY or (type(IsShiftKeyDown) == "function" and IsShiftKeyDown()) then
             AR.FlipAsk(self)
@@ -6259,6 +6343,10 @@ function AR:Refresh()
     win.veil:SetShown(ready and S.land ~= nil and not S.boss)
     win.vs:SetShown(S.land ~= nil or S.boss ~= nil)
     win.speed:SetShown(S.land ~= nil or S.boss ~= nil)
+    if win.turns then
+        win.turns:SetShown(S.land ~= nil or S.boss ~= nil)
+        if win.turns.Refresh then win.turns:Refresh() end
+    end
     -- (the fight is over: nothing is left to ask about)
     if win.leave and S.state ~= "fight" then win.leave:Hide() end
     pcall(AR.SeatsPaint)
@@ -6301,7 +6389,14 @@ function AR:Refresh()
             b.f, b.dup, b.dupOf, b.seated = nil, nil, nil, nil
         end
     end
-    do
+    -- (a fight by hand: the tray's place is the hand of the card that is up)
+    local turn = fighting and S.turn or nil
+    local okHand, errHand = true, nil
+    if turn then
+        okHand, errHand = pcall(AR.TurnTray, turn)
+        if not okHand and MinimalUIDB then MinimalUIDB.arenaturnfail = tostring(errHand) end
+    end
+    if not (turn and okHand) then
         local abils = AR.AbilList(a, S.afilter)
         local _, all = AR.AbilCounts(a)
         S.atop = AR.TrayTop(#abils, S.atop, TRAY_COLS, TRAY_ROWS)
@@ -6309,8 +6404,12 @@ function AR:Refresh()
             local item = abils[S.atop * TRAY_COLS + n]
             b:SetShown(item ~= nil)
             fillAbilCard(b, item)
+            b.opt = nil
+            b:SetAlpha(1)
+            if b.wait then b.wait:Hide() end
         end
         win.tray.label:SetText("ABILITIES  " .. hex(T.text) .. (S.afilter and (#abils .. " / " .. all) or all) .. "|r")
+        win.tray.filter:SetShown(true)
         if win.tray.filter.Refresh then win.tray.filter:Refresh() end
     end
     local th, ty = AR.DeckThumb(#list, S.top, LIST_ROWS, LIST_H)
@@ -7053,19 +7152,303 @@ function AR:Scout()
     AR.Sound("boss")
     return true
 end
+-- TURNS BY HAND, AT THE TABLE (0.1.1020; the engine's part is AR.Battle's
+-- `choose`). The player: "can we make this turn-based instead of what it is
+-- now? maybe that'll help with the "i have no idea what's happening" part."
+-- Until now a fight was worked out whole the moment it began and then
+-- shown. Now it is FOUGHT WHILE IT IS SHOWN: the engine runs in a coroutine
+-- of its own and stops whenever a card of the party is up; the table shows
+-- what has happened so far, then lays that card's choices out and waits.
+--   THE HAND: in the tray's place under the deck, as the small ability
+--     cards the tray shows: Strike, everything the card has (what can't be
+--     used now dimmed, with the turns it still cools), Withdraw. The card
+--     whose turn it is stands raised, and its name heads the tray.
+--   WHAT ITS RULES WOULD DO is chosen from the start, edged gold, with its
+--     target marked: the rules are the suggestion now, not the decision.
+--   A CLICK on a choice takes it; where there are several it could be for,
+--     they are rimmed on the board (red an enemy, green one of yours, the
+--     marked one bright) and a click on one does it. A click on the choice
+--     again does it for the marked one. Withdraw always asks twice.
+--   THE MENU over the speed's: "By hand" or "By rules" (AR.TURN_WAYS, kept
+--     in the settings; a choice among ways, so a dropdown). By rules the
+--     fight is what it was. It takes at once in a fight: the rules finish
+--     it. "Skip" does the same for the fight in hand.
+-- A fight is settled (xp, vigor, the meeting let go) when its last blow is
+-- worked out, which by hand is when you have made your last choice. Until
+-- then the party stays locked in with its foe: closing the window lets the
+-- rules finish it, and after a reload the same foe waits with the same
+-- dice (`a.meet.seed`), so leaving is no way to throw them again.
+-- All of how it looks, the clicks and the words are Claude's.
+AR.TURNS = "hand"
+AR.TURN_WAYS = { { key = "hand", label = "By hand" }, { key = "rules", label = "By rules" } }
+AR.HAND = { dim = 0.32, rim = 4, faint = 0.4, marks = { strike = "micro_wpn_sword", withdraw = "micro_flight" } }
+function AR.ByHand()
+    return ((AR.db and AR.db.turns) or AR.TURNS) ~= "rules"
+end
+-- The fight goes on until it asks again (`S.live.ask`) or is over: then it
+-- is settled. A fault in it is written down and the fight fought out by
+-- the rules from the top, with the same dice.
+function AR.LiveRun(d, t, al)
+    local L = S.live
+    if not L or L.done then return false end
+    L.ask = nil
+    local ok, got = coroutine.resume(L.co, d, t, al)
+    if ok and coroutine.status(L.co) == "suspended" and type(got) == "table" and got.menu then
+        L.ask = got
+        return true
+    end
+    if not ok or type(got) ~= "table" or type(got.events) ~= "table" then
+        if MinimalUIDB then MinimalUIDB.arenaturnfail = tostring(got) end
+        got = AR.Battle(S.party, S.boss, AR.Rng(L.seed), true)
+        if L.shown then
+            for _, e in ipairs(got.events) do pcall(AR.Step, e, true) end
+            S.at = #got.events + 1
+        end
+    end
+    L.done = true
+    S.result = got
+    S.xp, S.rose, S.spent, S.grew = AR.Settle(L.a, S.cards, S.boss, got, S.cast and S.cast.win or 0.5)
+    L.a.meet = nil
+    return true
+end
+function AR.LiveStart(a, seed)
+    local L = { ev = {}, a = a, seed = seed }
+    S.live, S.turn = L, nil
+    S.result = { events = L.ev, fell = {}, left = {}, live = true }
+    S.xp, S.rose, S.spent, S.grew = 0, {}, {}, {}
+    local party, boss, dice = S.party, S.boss, AR.Rng(seed)
+    L.co = coroutine.create(function()
+        return AR.Battle(party, boss, dice, L.ev, function(i, menu, def)
+            if L.rest or not AR.ByHand() then return def.d, def.t, def.al end
+            return coroutine.yield({ a = i, menu = menu, def = def })
+        end)
+    end)
+    return AR.LiveRun()
+end
+-- The rules finish the fight in hand. True when there was one to finish.
+function AR.LiveRest()
+    local L = S.live
+    if not L or L.done then return false end
+    L.rest = true
+    local q = L.ask
+    if S.turn then S.turn.done = true end
+    pcall(AR.TurnPaint)
+    AR.LiveRun(q and q.def.d, q and q.def.t, q and q.def.al)
+    return true
+end
+-- What the hand shows for a question, in order: Strike, what can be done
+-- now, what cannot, Withdraw. { o = the engine's choice, item = what its
+-- small card is drawn from (the ability slotted, where it is one: its
+-- level and its line) }.
+function AR.TurnList(q)
+    local f = S.party and S.party[q.a]
+    local list, late, last = {}, {}, nil
+    for _, o in ipairs(q.menu) do
+        local row = { o = o, item = (f and f.slot and f.slot[o.d]) or { d = o.d } }
+        if o.d == "withdraw" then last = row
+        elseif o.d == "strike" or o.ok then list[#list + 1] = row
+        else late[#late + 1] = row end
+    end
+    for _, row in ipairs(late) do list[#list + 1] = row end
+    list[#list + 1] = last
+    return list
+end
+-- Who a choice is for when nobody has been clicked: the one the rules
+-- found, where it can be for them; else the first it can be for.
+function AR.TurnMark(turn, row)
+    local o, def = row and row.o, turn.q.def
+    if not o then return nil, nil end
+    local t, al
+    for _, i in ipairs(o.foes or {}) do
+        if i == def.t then t = i end
+    end
+    for _, i in ipairs(o.allies or {}) do
+        if i == def.al then al = i end
+    end
+    return t or (o.foes and o.foes[1]) or nil, al or (o.allies and o.allies[1]) or nil
+end
+-- The board while a turn is asked: a rim about every card the chosen thing
+-- can be for, the marked one bright. With no turn asked, none.
+function AR.TurnPaint()
+    local turn = S.turn
+    local o = turn and not turn.done and turn.sel and turn.sel.o
+    local can, marked = {}, nil
+    if o then
+        for _, i in ipairs(o.foes or o.allies or {}) do
+            local c = cardOf(i)
+            if c then can[c] = o.foes and RED or GREEN end
+        end
+        local m = (o.foes and turn.t) or (o.allies and turn.al) or nil
+        marked = m and cardOf(m) or nil
+    end
+    for i = 1, #cards do
+        local c = cards[i]
+        local col = can[c]
+        if col and c.tfx == nil then
+            c.tfx = false
+            local R = CreateFrame("Frame", nil, c)
+            R:SetSize(CW + 2 * AR.HAND.rim, CH + 2 * AR.HAND.rim)
+            R:SetPoint("CENTER", c, "CENTER", 0, 0)
+            R:SetFrameLevel(max(0, c:GetFrameLevel() - 1))
+            R.paint = ns.RoundedRect(R, -8, 0, 11 + AR.HAND.rim, 1, 1, 1, 1)
+            R:Hide()
+            c.tfx = R
+        end
+        local R = c.tfx
+        if R then
+            R:SetShown(col ~= nil)
+            R.col, R.marked = col, (col ~= nil and c == marked) or nil
+            if col then
+                R.paint(col[1], col[2], col[3], 1)
+                R:SetAlpha(c == marked and 1 or AR.HAND.faint)
+            end
+        end
+    end
+end
+-- The hand drawn in the tray's place (AR:Refresh, while a turn is on the
+-- table): each choice its small card; what can't be done now dim, a
+-- cooling one with its turns; the chosen one edged gold. Once the choice
+-- is made the hand stays, dim, until the next card is up.
+function AR.TurnTray(turn)
+    local TR = win.tray
+    turn.top = AR.TrayTop(#turn.list, turn.top, TRAY_COLS, TRAY_ROWS)
+    for n, b in ipairs(TR.cards) do
+        local row = turn.list[turn.top * TRAY_COLS + n]
+        b:SetShown(row ~= nil)
+        fillAbilCard(b, row and row.item or nil)
+        b.opt = row
+        if row then
+            local o = row.o
+            b:SetAlpha(((o.ok and not turn.done) or turn.sel == row) and 1 or AR.HAND.dim)
+            if turn.sel == row then b.edge(GOLD[1], GOLD[2], GOLD[3], 1) end
+            if not b.wait then
+                b.wait = text(b, 15, true)
+                b.wait:SetPoint("CENTER", b.disc, "CENTER", 0, 0)
+            end
+            b.wait:SetText(o.cd and tostring(o.cd) or "")
+            b.wait:SetShown(o.cd ~= nil)
+            -- (a strike and leaving have no emblem of their own in the tray)
+            local hm = AR.HAND.marks[o.d]
+            if hm then
+                b.icon:SetTexture(MEDIA .. hm .. ".tga")
+                b.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1)
+                b.icon:Show()
+            end
+            if o.cd then b.icon:Hide() end
+        end
+    end
+    local f = S.party and S.party[turn.a]
+    TR.label:SetText(hex(GOLD) .. string.upper((f and str(f.name)) and f.name or "") .. "|r")
+    TR.filter:SetShown(false)
+end
+-- A card of the party is up: its choices are laid out, what its rules
+-- would do chosen, and the table waits.
+function AR.TurnAsk()
+    local L = S.live
+    local q = L and L.ask
+    if not q or L.asked == q then return false end
+    L.asked = q
+    local turn = { a = q.a, q = q, list = AR.TurnList(q) }
+    for _, row in ipairs(turn.list) do
+        if row.o.d == q.def.d and row.o.ok then turn.sel = row end
+    end
+    for _, row in ipairs(turn.list) do
+        if not turn.sel and row.o.ok then turn.sel = row end
+    end
+    turn.t, turn.al = AR.TurnMark(turn, turn.sel)
+    S.turn = turn
+    local me = cardOf(q.a)
+    for i = 1, #cards do cards[i].riseTo = (me ~= nil and cards[i] == me) and AR.ACT.rise or 0 end
+    pcall(AR.ActStreakOff)
+    local okF, F = pcall(AR.ActMake)
+    if okF and F and F.round and plain(q.def.r) then
+        F.round:SetText("ROUND " .. q.def.r)
+        F.round:Show()
+    end
+    AR.Sound("pick")
+    AR:Refresh()
+    pcall(AR.TurnPaint)
+    return true
+end
+-- The chosen thing is done, for the one marked: the fight goes on.
+function AR.TurnDo()
+    local turn = S.turn
+    if not (turn and not turn.done and turn.sel and turn.sel.o.ok) then return false end
+    turn.done = true
+    pcall(AR.TurnPaint)
+    AR.LiveRun(turn.sel.o.d, turn.t, turn.al)
+    -- (what it did is shown at once)
+    S.clock = AR.StepNow()
+    AR:Refresh()
+    return true
+end
+-- A choice of the hand clicked. One that can be for several, and leaving,
+-- is chosen by the first click and done by the second (or by a click on
+-- who it is for); any other is done at once.
+function AR.TurnPick(row)
+    local turn = S.turn
+    if not (S.state == "fight" and turn and not turn.done and row and row.o) then return false end
+    local o = row.o
+    if not o.ok then
+        AR.Sound("no")
+        return false
+    end
+    local twice = o.d == "withdraw" or #(o.foes or o.allies or {}) > 1
+    if turn.sel ~= row then
+        turn.sel = row
+        turn.t, turn.al = AR.TurnMark(turn, row)
+        if twice then
+            AR.Sound("pick")
+            AR:Refresh()
+            pcall(AR.TurnPaint)
+            return true
+        end
+    end
+    return AR.TurnDo()
+end
+-- A card of the board clicked while a turn is asked: true when the chosen
+-- thing can be for it, and then it is done.
+function AR.TurnClick(c)
+    local turn = S.turn
+    local o = S.state == "fight" and turn and not turn.done and turn.sel and turn.sel.o
+    if not o then return false end
+    for _, i in ipairs(o.foes or o.allies or {}) do
+        if cardOf(i) == c then
+            if o.foes then turn.t = i else turn.al = i end
+            return AR.TurnDo()
+        end
+    end
+    return false
+end
+-- The way chosen in the menu takes at once: handed to the rules in a
+-- fight, they finish it.
+function AR.TurnWay()
+    local L = S.live
+    if S.state == "fight" and L and not L.done and L.ask and not AR.ByHand() then
+        local q = L.ask
+        if S.turn then S.turn.done = true end
+        pcall(AR.TurnPaint)
+        AR.LiveRun(q.def.d, q.def.t, q.def.al)
+        S.clock = AR.StepNow()
+    end
+end
 -- "Fight": against the foe revealed, with the rules and places as they
--- stand now. The fight is worked out and settled at once; what follows is
--- the showing. (The trial fights are fought here too: what a win is worth
--- is counted from them.)
+-- stand now. By rules the fight is worked out and settled at once, and
+-- what follows is the showing; by hand it is fought as it is shown (see
+-- TURNS BY HAND). (The trial fights are fought here too: what a win is
+-- worth is counted from them.)
 function AR:Fight()
     local a = AR.Bank()
     if S.state ~= "ready" or not (AR.Locked(a) and S.boss and S.party and #S.party > 0) then return end
     local _, seed = AR.Signature(S.party, S.boss)
     S.cast = AR.Forecast(S.party, S.boss, seed)
-    S.result = AR.Battle(S.party, S.boss, AR.Rng(AR.Seed()), true)
-    S.xp, S.rose, S.spent, S.grew = AR.Settle(a, S.cards, S.boss, S.result, S.cast and S.cast.win or 0.5)
-    a.meet = nil
+    -- (this meeting's dice, thrown once and kept with it)
+    if not plain(a.meet.seed) then a.meet.seed = AR.Seed() end
+    AR.LiveStart(a, a.meet.seed)
+    S.live.shown = true
     S.state, S.at, S.clock = "fight", 1, 0
+    -- (by rules the whole fight is there to count; by hand only what came
+    -- before the first asking, so a step takes its longest)
     S.step = AR.StepTime(#S.result.events)
     S.all = {}
     for i, f in ipairs(S.party) do S.all[i] = f end
@@ -7843,6 +8226,8 @@ end
 function AR:Finish()
     local res = S.result
     S.state = "over"
+    S.turn = nil
+    pcall(AR.TurnPaint)
     pcall(AR.ActEnd)
     local lost, tired = {}, {}
     for i, f in ipairs(S.party) do
@@ -7911,6 +8296,8 @@ function AR:Go()
         return self:Scout()
     end
     if S.state == "fight" then
+        -- (a fight in hand: the rules finish it)
+        AR.LiveRest()
         local ev = S.result.events
         while S.at <= #ev do
             AR.Step(ev[S.at], true)
@@ -7918,7 +8305,7 @@ function AR:Go()
         end
         return self:Finish()
     end
-    S.state, S.result, S.sig = "ready", nil, nil
+    S.state, S.result, S.sig, S.live, S.turn = "ready", nil, nil, nil, nil
     self:Refresh()
 end
 -- Every frame while the window is up: the fight's steps, the cards' moves,
@@ -7941,12 +8328,17 @@ function AR.Tick(_, dt)
     if S.state == "fight" then
         S.clock = S.clock + dt
         if S.clock >= AR.StepNow() then
-            S.clock = 0
-            local e = S.result.events[S.at]
+            local e, L = S.result.events[S.at], S.live
             if e then
+                S.clock = 0
                 AR.Step(e)
                 S.at = S.at + 1
+            elseif L and not L.done then
+                -- (all that has happened is shown: a card of yours is up,
+                -- and the table waits for you)
+                if not L.ask then AR.LiveRest() elseif L.asked ~= L.ask then AR.TurnAsk() end
             else
+                S.clock = 0
                 AR:Finish()
             end
         end
@@ -8160,6 +8552,21 @@ function AR.MakeSpeed()
     win.speed:SetPoint("BOTTOM", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + PANEL_H - PAD))
     win.speed:SetFrameLevel(win:GetFrameLevel() + 3)
 end
+-- THE WAY'S MENU, over the speed's: by hand or by rules (see TURNS BY HAND).
+function AR.MakeTurns()
+    win.turns = ns.Dropdown(win, {
+        options = function() return AR.TURN_WAYS end,
+        get = function() return AR.ByHand() and "hand" or "rules" end,
+        set = function(key)
+            if AR.db then AR.db.turns = key end
+            AR.TurnWay()
+            AR:Refresh()
+        end,
+        h = 16, font = 9, minW = 78, menuW = 96,
+    })
+    win.turns:SetPoint("BOTTOM", win.speed, "TOP", 0, 6)
+    win.turns:SetFrameLevel(win:GetFrameLevel() + 3)
+end
 -- A panel's look: its edge and its fill.
 function AR.PanelSkin(p)
     p.edge = ns.RoundedRect(p, -8, 0, 12, 0.15, 0.15, 0.17, 1)
@@ -8331,6 +8738,7 @@ local function build()
     win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -AR.Layout.midY)
     win.vs:SetText("VS")
     AR.MakeSpeed()
+    AR.MakeTurns()
     AR.MakeLanes()
     -- (an outline for each row, seen only while a card is carried: the
     -- place it would take; put where it is wanted by AR.DragPaint)
@@ -8473,7 +8881,11 @@ local function build()
     win.tray:SetFrameLevel(win:GetFrameLevel() + 2)
     win.tray:EnableMouseWheel(true)
     win.tray:SetScript("OnMouseWheel", function(_, delta)
-        S.atop = (S.atop or 0) - (delta or 0)
+        if S.state == "fight" and S.turn then
+            S.turn.top = (S.turn.top or 0) - (delta or 0)
+        else
+            S.atop = (S.atop or 0) - (delta or 0)
+        end
         AR:Refresh()
     end)
     win.tray.label = text(win.tray, 10, true, T.textDim)
@@ -8497,9 +8909,14 @@ local function build()
         if b.RegisterForClicks then pcall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
         if b.RegisterForDrag then pcall(b.RegisterForDrag, b, "LeftButton") end
         b:SetScript("OnClick", function(self, button)
+            -- (a choice of the hand, in a fight by hand)
+            if self.opt then
+                if button ~= "RightButton" then AR.TurnPick(self.opt) end
+                return
+            end
             if button == "RightButton" and self.item then AR:AbilQuick(self.item) end
         end)
-        b:SetScript("OnDragStart", function(self) if self.item then AR:AbilDragStart(self.item, nil, nil) end end)
+        b:SetScript("OnDragStart", function(self) if self.item and not self.opt then AR:AbilDragStart(self.item, nil, nil) end end)
         b:SetScript("OnDragStop", function() AR:AbilDragEnd() end)
         b:SetScript("OnEnter", function(self) AR.AbilTip(self) end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
