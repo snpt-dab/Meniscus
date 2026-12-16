@@ -9359,9 +9359,9 @@ function AR.WeaponSubjects()
         end
     end
     for _, f in ipairs(S.party or {}) do try(f.id) end
-    -- (0.1.1023: the first sheet seen in game had no card's row, the party
-    -- being empty: the deck is looked through as well, for a humanoid the
-    -- party has not, or for any card where it has none)
+    -- (0.1.1023: the deck is looked through as well, for a humanoid the
+    -- party has not, or for any card where it has none, so the sheet needs
+    -- no party)
     local okA, a = pcall(AR.Bank)
     for _, card in ipairs((okA and type(a) == "table" and type(a.deck) == "table") and a.deck or {}) do
         if type(card) == "table" then try(card.id) end

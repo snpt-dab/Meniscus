@@ -74,15 +74,15 @@ shelf ...") and is not repeated here. Newest decisions first.
   side into the center and the kind of phases the card front into the back of it, then
   showing the back of the card." So the scale animation on a card DOES play on this
   game, and the back shows. Said as a description, not a complaint: nothing changed.
-- WEAPONS IN HAND WORK ON `DressUpModel` (seen 2026-12-16, for a unit and the player;
-  a card's creature by its look still unseen: the sheet had no card's row, fixed in
-  0.1.1023). See "Weapons in hand".
+- WEAPONS IN HAND WORK ON `DressUpModel`, SETTLED (seen 2026-12-16: a card's creature
+  and the player, both armed by `TryOn`). Weapon cards are to DESIGN WITH THE PLAYER,
+  not to start unasked. See "Weapons in hand".
 - "ATTACK", NOT "BLOW" (0.1.1022). The player (2026-12-16): "we have to change "blows"
   to "attacks" or something similar, everywhere". Done in everything the Arena says:
   stats, abilities' lines and short words, keywords, tooltips, the board's hints, the
   guide's card, and the Arena's lines in older patch notes. Check 45a keeps it out.
-  WRITE "attack" IN NEW TEXT. Not changed: the ability named Deathblow (a name, and
-  Claude's call: ask), the key `"blow"` and names inside the code, and the older
+  WRITE "attack" IN NEW TEXT. Not changed: the ability named Deathblow (the player,
+  2026-12-16: "deathblow is fine to keep"), the key `"blow"` and names inside the code, and the older
   records below, which still say "blow" for the same thing. The card's number is
   also called its attack ("a quarter of its attack"): one word for two things now.
 - A FIGHT IS FOUGHT BY HAND (0.1.1020). The player (2026-12-16): "can we make this
@@ -647,25 +647,29 @@ it'll open up some more depth if we can support weapon cards too". `/men arena w
 - What to ask the player: in which of the nine pictures a weapon is in the hand, and
   whether the card's row looks like the card otherwise.
 
-**SEEN IN GAME, 2026-12-16** (a screenshot of the sheet, item 4568, the player's
-target a named gnoll, and the player; NO card's row, the party being empty):
+**SEEN IN GAME, 2026-12-16** (two screenshots of the sheet, item 4568, and the saved
+record read after the second: `who` = "card 448" three times, "you" three times; no
+target). The top row is A CARD'S CREATURE, shown as a card shows it (no unit).
 - `PlayerModel`: "no call for an item", as read. The player is drawn with what they
   wear, sheathed.
 - `DressUpModel`: "TryOn = 0, SetSheathed ok", and THE WEAPON IS IN THE HAND, of the
-  creature shown by `SetUnit("target")` and of the player; framed as the PlayerModel
-  beside it is. This is the kind to use.
+  card's creature and of the player. The player: "the center column is holding a
+  weapon, yes." SETTLED: this is the kind to use.
 - `CinematicModel`: "EquipItem ok". The player: "the third column is also holding
   weapons, i can see it when they fidget, but the camera is busted in that column."
   The picture stands at the frame's left edge, cut in half. That kind has a camera of
   its own (`InitializeCamera(scale)`, `SetHeightFactor`, `SetTargetDistance`, as the
-  game's mission pages set it); the trial sets none. Not needed while DressUpModel
-  works.
-- STILL NOT SEEN: a creature shown AS A CARD IS (`SetDisplayInfo` / `SetCreature`,
-  no unit) armed by `TryOn`. That is what a weapon card needs. Since 0.1.1023 the
-  sheet finds its card in the deck as well (a humanoid before any other, the party's
-  first), so the row is there without a party. Ask for that row.
-- Also not seen: a creature that holds something of its own (is it replaced?), the
-  off hand, a two-hander, a ranged weapon, a beast.
+  game's mission pages set it); the trial sets none. Not needed.
+- CLAUDE'S MISREADING, kept as a warning: after the first screenshot the top row was
+  taken for the player's target (its label was the creature's name; a target's label
+  is "Your target") and the player was told the card's row was missing and asked to
+  look again. The saved record said "card 448" all along. READ THE RECORD BEFORE
+  SAYING WHAT A PICTURE SHOWS. The deck stand-in of 0.1.1023 came of that; it is
+  harmless (the sheet needs no party) and stays.
+- Not seen, and not worth another trial (building the real thing answers them): a
+  creature that holds something of its own, the off hand, a two-hander, a ranged
+  weapon, a beast. In the screenshots the DressUpModel creature faces the front and
+  the PlayerModel one is turned: the trial sets no facing; a card sets its own.
 
 **If it works** (to design then, not now): weapon cards as the player named them. The
 icon set has a mark for every weapon kind already (`micro_wpn_*`). A card's picture
