@@ -177,11 +177,11 @@ AR.STAMINA, AR.REST = 3, 300
 -- the fight of five (0.1.971).
 AR.STATS = { "str", "agi", "sta", "int", "spi" }
 AR.STAT = {
-    str = { word = "Strength", does = "How hard its attacks land." },
-    agi = { word = "Agility", does = "How early in a round it acts, and how often an attack aimed at it misses." },
-    sta = { word = "Stamina", does = "Its health." },
-    int = { word = "Intellect", does = "How hard its spells land.", key = "sorcery", lack = "it has no spell" },
-    spi = { word = "Spirit", does = "How much it heals.", key = "mend", lack = "it has no healing" },
+    str = { word = "Strength", does = "Affects attack power" },
+    agi = { word = "Agility", does = "Affects turn order and dodge" },
+    sta = { word = "Stamina", does = "Affects health" },
+    int = { word = "Intellect", does = "Affects spell power", key = "sorcery", lack = "it has no spell" },
+    spi = { word = "Spirit", does = "Affects healing power", key = "mend", lack = "it has no healing" },
 }
 -- Whether a stat does anything for a fighter now. Intellect needs a spell
 -- and Spirit a healing: ANY it has, its own or slotted (0.1.1015; until
@@ -1074,7 +1074,7 @@ end
 AR.ABILS = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" }
 AR.ABIL = {
     strike = { word = "Strike", short = "a plain attack", stat = "str", lines = { "Damage 100%" } },
-    mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", to = "ally", stat = "spi", lines = { "Heal" } },
+    mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", to = "ally", stat = "spi", lines = { "Heals 100% Base" } },
     guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the attacks", to = "self", lines = { "Takes the enemy's next 4 attacks, 40% softer", "Front row only" } },
     stun = { key = "stun", word = "Stun", cd = 4, short = "stuns", stat = "str", lines = { "Damage 100%", "Stun: 1 round" } },
     bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", stat = "int", lines = { "Spell damage 100%" } },
@@ -1275,21 +1275,21 @@ end
 -- it can be done are facts apart (AR.AbilTo, AR.AbilStat, `ab.cd`), shown
 -- as marks on its small card and as one line of its tooltip.
 -- (a status, as a line: its name, what it does, how long)
-function AR.FxSays(o, spell, foe, bare, amt)
+function AR.FxSays(o, spell, foe, bare, up)
     local k, n, v = o[1], o[2], o[3]
     local fx = AR.FX[k]
     local r = span(n, foe)
     if fx.dot then return fx.word .. " " .. pct(v) .. " a " .. (foe and "round" or "turn") .. ", " .. r end
-    -- (what comes of a card's healing: the amount itself where the card
-    -- is known, `amt`; else whose share it is)
-    if k == "shield" then return "Shield " .. (amt and amt(v) or (pct(v) .. " of its healing")) .. ", " .. r end
-    if k == "regen" then return "Regen " .. (amt and amt(v) or (pct(v) .. " of its healing")) .. " a turn, " .. r end
+    -- (what comes of a card's healing: its share of the card's Healing
+    -- Base, `up` times as much for the ability's level)
+    if k == "shield" then return "Shield " .. pct(v * (up or 1)) .. " Base, " .. r end
+    if k == "regen" then return "Regen " .. pct(v * (up or 1)) .. " Base a turn, " .. r end
     local does = k == "weak" and "hits 30% softer" or k == "blind" and "misses more" or k == "mark" and ("takes " .. pct(v) .. " more")
         or k == "seal" and "no spells or tricks" or k == "ward" and ("takes " .. pct(v) .. " less") or k == "might" and ("hits " .. pct(v) .. " harder")
         or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of attacks") or ""
     return (bare and "" or (fx.word .. ": ")) .. does .. ", " .. r
 end
-function AR.ArtText(ab, amt)
+function AR.ArtText(ab, up)
     local to = ab.to or "foe"
     local foe = to == "foe" or to == "foes"
     local out, tags = {}, {}
@@ -1327,10 +1327,10 @@ function AR.ArtText(ab, amt)
             if #tags < 2 then tags[#tags + 1] = AR.FX[o[1]].word:lower() end
         end
     else
-        if ab.heal then out[#out + 1] = amt and ("Heals " .. amt(ab.heal)) or ("Heal" .. (ab.heal ~= 1 and (" " .. pct(ab.heal) .. " of its healing") or "")) end
+        if ab.heal then out[#out + 1] = "Heals " .. pct(ab.heal * (up or 1)) .. " Base" end
         if ab.cleanse then out[#out + 1] = "Cleanse" end
         if ab.cool then out[#out + 1] = "Other cooldowns " .. span(ab.cool) .. " shorter" end
-        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, amt) end
+        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, up) end
         if ab.guard then
             out[#out + 1] = "Takes the enemy's next " .. ab.guard[1] .. " attacks, " .. pct(ab.guard[2]) .. " softer"
             out[#out + 1] = "Front row only"
@@ -1847,7 +1847,7 @@ end
 -- (AR.AbilGain, AR.ABIL_NEED; AR.Settle), and its level is KEPT ON THE
 -- CARD: `card.al[d] = { d, lv, xp, own = true }`, there only once it has
 -- been used. It fights at that level (AR.OfCard: `f.alv`), shows it as a
--- slotted one does ("+2", the bar of uses, "n / m uses"). It starts at the
+-- slotted one does ("+2", the bar of uses, "n / m to level"). It starts at the
 -- first level on every tier: Claude's, as offered. It is never taken off
 -- its card, and is lost with it (0.1.1039).
 -- `make`: kept from now on (else nil where it has never been used).
@@ -4432,20 +4432,28 @@ end
 -- AR.TipCaster's: whose turn it is, in a fight by hand; else the card
 -- whose page is open. DAMAGE STAYS A SHARE: what a hit does depends on who
 -- is hit (its armour, its row), so no one number would be true.
-function AR.HealAmt(f, lv)
-    if type(f) ~= "table" or not plain(f.heal) then return nil end
-    local arm = AR.ArmIn and AR.ArmIn(f) or nil
-    local k = f.heal * AR.AbilPower(lv) * ((arm and plain(arm.spell)) and arm.spell or 1)
-    return function(share) return max(1, floor(k * share + 0.5)) end
+--
+-- A HEALING IS A SHARE OF THE HEALING BASE (0.1.1044). The player, once
+-- Spirit's tooltip read "Healing Base - 31", of "Heals 62" on Reprieve:
+-- "then this would make more sense the way you had it, but adjusted some
+-- ... Heals 200% Base (or something similar)". So a heal, a regen and a
+-- shield say their share again, and of what: "Heals 200% Base", "Shield
+-- 150% Base, 3 turns", "Regen 40% Base a turn, 3 turns". The share is the
+-- one the card would do it at (AR.HealUp): the ability's level and a
+-- weapon's bonus to spells are in it, so Base times the share is what it
+-- heals, and a level risen shows. That they are in it: Claude's.
+function AR.HealUp(f, lv)
+    local arm = (type(f) == "table" and AR.ArmIn) and AR.ArmIn(f) or nil
+    return AR.AbilPower(lv) * ((arm and plain(arm.spell)) and arm.spell or 1)
 end
 function AR.AbilLines(d, f, lv)
     local ab = AR.ABIL[d or ""]
     if not ab then return nil end
-    local amt = AR.HealAmt(f, lv)
-    if not amt then return ab.lines end
-    if d == "mend" then return { "Heals " .. amt(1) } end
+    local up = AR.HealUp(f, lv)
+    if up == 1 then return ab.lines end
+    if d == "mend" then return { "Heals " .. pct(up) .. " Base" } end
     if not ab.art then return ab.lines end
-    local _, lines = AR.ArtText(ab, amt)
+    local _, lines = AR.ArtText(ab, up)
     return lines
 end
 function AR.AbilRows(d, title, f, lv)
@@ -5267,11 +5275,11 @@ function AR.StatLines(f, card)
     if type(f) ~= "table" or type(f.stats) ~= "table" then return out end
     local pts = AR.Points(card)
     local function line(k, words) out[#out + 1] = { k, AR.STAT[k].word, AR.StatOf(f, k), pts[k], words } end
-    line("str", "an attack of " .. f.atk)
-    line("agi", "attacks miss it " .. floor(AR.MissAt(f) * 100 + 0.5) .. " in 100")
-    line("sta", f.hp .. " health")
-    line("int", AR.StatUsed(f, "int") and ("a spell of " .. floor(f.spell * 1.6 + 0.5)) or "no spell yet")
-    line("spi", AR.StatUsed(f, "spi") and ("a healing of " .. f.heal) or "no healing yet")
+    line("str", "Attack Base - " .. f.atk)
+    line("agi", "Dodge - " .. floor(AR.MissAt(f) * 100 + 0.5) .. "%")
+    line("sta", "Health - " .. f.hp)
+    line("int", AR.StatUsed(f, "int") and ("Spell Base - " .. floor(f.spell * 1.6 + 0.5)) or "No spell yet")
+    line("spi", AR.StatUsed(f, "spi") and ("Healing Base - " .. f.heal) or "No healing yet")
     return out
 end
 -- THE PAGE'S STATS ARE TILES WITH TOOLTIPS (0.1.977). Under the five
@@ -5286,14 +5294,22 @@ end
 local TIP_BODY, TIP_DIM = { 0.86, 0.89, 0.94 }, { 0.6, 0.6, 0.65 }
 local function tipLine(out, words, col) out[#out + 1] = { words, col[1], col[2], col[3] } end
 -- A stat's tile: `l` is one of AR.StatLines, `col` the stat's colour.
+-- THE WORDS OF A STAT (0.1.1044). They were sentences: "Spirit 10 / How
+-- much it heals. / Now: a healing of 31." The player, with that tooltip:
+-- "let's change the language on this (attached) and similarly anywhere
+-- else to which this would apply. Spirit 10 / Affects healing power /
+-- Healing Base - 31". So every stat says what it AFFECTS, then the number
+-- it comes to under that number's name: Attack Base, Dodge, Health, Spell
+-- Base, Healing Base. Those of the other four stats, and "Points placed -
+-- N" for the last line: Claude's, after the player's one.
 function AR.StatTip(l, col)
     local out = {}
     local st = type(l) == "table" and AR.STAT[l[1] or ""] or nil
     if not st then return out end
     tipLine(out, st.word .. "  " .. tostring(l[3]), col or { 1, 1, 1 })
     tipLine(out, st.does, TIP_BODY)
-    if l[5] then tipLine(out, "Now: " .. l[5] .. ".", TIP_BODY) end
-    if plain(l[4]) and l[4] > 0 then tipLine(out, l[4] .. " of it from points placed on this card.", { 0.95, 0.76, 0.34 }) end
+    if l[5] then tipLine(out, l[5], TIP_BODY) end
+    if plain(l[4]) and l[4] > 0 then tipLine(out, "Points placed - " .. l[4], { 0.95, 0.76, 0.34 }) end
     return out
 end
 -- What a card's tier does for it, every number read from AR.TIERS.
@@ -5322,11 +5338,24 @@ function AR.TierTip(card)
     return out
 end
 -- (a tooltip of that kind shown on `owner`)
+-- A TOOLTIP'S MARKS STAND HIGHER (0.1.1044). The player, of an ability's
+-- tooltip: "we need to shift the icons up a pixel or 2". A mark in a line
+-- of words is the game's own escape for a picture, and its fifth number
+-- moves it up or down; AR.TIP_UP is written there for every mark of a
+-- tooltip's lines (AR.TipUp). Which way a number above nought moves it is
+-- not in the game's source nor its wiki; the game's own uses (a picture
+-- larger than its line given -1 or -2) say up. UNSEEN: if they stand lower
+-- still, the number's sign is wrong. Two: Claude's.
+AR.TIP_UP = 2
+function AR.TipUp(words)
+    if not str(words) then return words end
+    return (words:gsub("(|T[^|]-%.tga:%d+:%d+:%d+:)0(:64:64:)", function(a, b) return a .. AR.TIP_UP .. b end))
+end
 function AR.ShowTip(owner, lines)
     if type(lines) ~= "table" or not lines[1] then return false end
     GameTooltip:SetOwner(owner, "ANCHOR_TOP")
-    GameTooltip:SetText(lines[1][1], lines[1][2], lines[1][3], lines[1][4])
-    for i = 2, #lines do GameTooltip:AddLine(lines[i][1], lines[i][2], lines[i][3], lines[i][4], true) end
+    GameTooltip:SetText(AR.TipUp(lines[1][1]), lines[1][2], lines[1][3], lines[1][4])
+    for i = 2, #lines do GameTooltip:AddLine(AR.TipUp(lines[i][1]), lines[i][2], lines[i][3], lines[i][4], true) end
     GameTooltip:Show()
     return true
 end
@@ -6353,7 +6382,6 @@ local function makeAbilCard(parent)
 end
 local function fillAbilCard(b, item, own)
     -- (no weapon's left on it: AR.ArmFill draws one after this)
-    if b.armHead then AR.ArmHead(b, false) end
     b.arm, b.armSlot = nil, nil
     local ab = item and AR.ABIL[item.d]
     if not ab then item = nil end
@@ -6613,9 +6641,11 @@ function AR.AbilTip(b)
     local f, lv = AR.TipCaster(b)
     local lines = AR.AbilRows(item.d, AR.AbilWord(item), f, lv)
     if b.own then lines[#lines + 1] = { "Innate", 0.5, 0.5, 0.54 } end
-    -- (how far it is to its next level, in uses: its own too, 0.1.1037)
+    -- (how far it is to its next level, in uses: its own too, 0.1.1037.
+    -- "n / m uses" until 0.1.1044; the player: "all the "0 / 30 uses"
+    -- labels i would like to instead say "to level"")
     local have, need = AR.AbilUses(item)
-    if need then lines[#lines + 1] = { AR.Ico("micro_up", GOLD) .. " " .. have .. " / " .. need .. " uses", 0.86, 0.89, 0.94 } end
+    if need then lines[#lines + 1] = { AR.Ico("micro_up", GOLD) .. " " .. have .. " / " .. need .. " to level", 0.86, 0.89, 0.94 } end
     return AR.ShowTip(b, lines)
 end
 local function makeTile(i)
@@ -6716,7 +6746,7 @@ local function picked()
     if not (p and p.card and p.o) then return nil end
     return p.card, p.o.f
 end
--- Whose amounts an ability's tooltip says (AR.HealAmt), and at what level
+-- Whose shares an ability's tooltip says (AR.HealUp), and at what level
 -- of the ability: the card whose turn it is, for a choice of its hand;
 -- else the card whose page is open. The level is the one the card has it
 -- at; for one it has not (the tray's), the ability's own.
@@ -6728,8 +6758,10 @@ function AR.TipCaster(b)
         local _, pf = picked()
         f = pf
     end
-    if type(f) ~= "table" then return nil end
     local item = b.item
+    -- (no card: the ability's own level still, 0.1.1044, so the tray's
+    -- tooltip says the same share whether a page is open or not)
+    if type(f) ~= "table" then return nil, (item and item.u and not b.own) and AR.AbilLv(item) or 1 end
     local lv = f.alv and item and f.alv[item.d or ""]
     if not lv then lv = (item and item.u and not b.own) and AR.AbilLv(item) or 1 end
     return f, lv
@@ -7080,8 +7112,6 @@ local function underWords(i)
     local card, f = S.cards[i], S.party[i]
     local lv = f.clv or 1
     local words = lv >= AR.CapOf(card) and ("Level " .. lv) or ("Level " .. lv .. " · " .. (card.xp or 0) .. "/" .. AR.Need(lv))
-    local owed = AR.Owed(card)
-    if owed > 0 then words = words .. " · " .. hex(GOLD) .. owed .. " to place|r" end
     return words
 end
 
@@ -7143,6 +7173,7 @@ function AR:Refresh()
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
         win.partySide.note:SetText(S.land and (#S.party .. " of " .. AR.PARTY) or "")
     end
+    AR.PointPips()
     win.empty:SetShown(ready and not S.land)
     win.veil:SetShown(ready and S.land ~= nil and not S.boss)
     win.vs:SetShown((S.land ~= nil or S.boss ~= nil) and S.strip == nil)
@@ -7228,7 +7259,7 @@ function AR:Refresh()
         .. (short > 0 and ("   " .. (AR.resting == true and (hex(GREEN) .. "resting|r") or "rest to recover")) or ""))
     win.finds:SetText("Cards are found on kills, talks and in groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found."
         .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or "")
-        .. (a.pts > 0 and ("  " .. hex(GOLD) .. AR.Ico("micro_up", GOLD, 10) .. " " .. a.pts .. " to place|r") or ""))
+        .. (a.pts > 0 and ("  " .. hex(GOLD) .. AR.Ico(AR.POINT.icon, GOLD, 10) .. " " .. a.pts .. "|r") or ""))
     local explorer, heroes = AR.FeatLine(a), AR.HeroLine(a)
     if heroes ~= "" then explorer = explorer .. (explorer ~= "" and "   " or "") .. heroes end
     win.feats:SetText(explorer)
@@ -7599,7 +7630,7 @@ function AR.PageFill()
             end
         end
     end
-    p.owed:SetText(o.owed > 0 and (o.owed .. " to place") or "")
+    AR.PointSet(p.owed, o.owed)
     local can = o.owed > 0 and S.state == "ready"
     for i, r in ipairs(p.rows) do
         local l = o.stats[i]
@@ -8733,7 +8764,7 @@ function AR.BackFill(c, keep, roll)
     if o.owed then
         B.owed:ClearAllPoints()
         B.owed:SetPoint("TOP", B, "TOP", 0, y)
-        B.owed:SetText(AR.Ico("micro_up", GOLD, 10) .. " " .. o.owed .. " to place")
+        B.owed:SetText(AR.Ico(AR.POINT.icon, GOLD, 10) .. " " .. o.owed)
         y = y - P.row - 6
     end
     B.how:SetShown(o.how ~= nil)
@@ -9253,6 +9284,65 @@ function AR.PlanShown(x)
     return o
 end
 -- A pip of the order: a disc with a number. `now`: the one acting, lit.
+-- POINTS TO PLACE ARE A PIP (0.1.1044). They were words: "1 to place" at
+-- the top right of a page's STATS, and "Level 2 · 2/60 · 1 to place" under
+-- a card at the table. The player, with both: "this "one to place" text,
+-- let's change that instead to the icon we use for the notification for
+-- talent point available and pip it on the corner of the panels where
+-- they read presently". That icon is Extras.lua's talent mark
+-- (micro_talent). So: a pip with it, gold, on the top right corner of the
+-- STATS box (how many wait is its tooltip) and of each card at the table
+-- that has points waiting, between fights (AR.PointPips; the order's pip
+-- has the top left in a fight). Where the words stood in a LINE (the deck's
+-- own points beside its finds, the row on a card's back) the mark and the
+-- number stand, no words. Claude's: the top right for a card (its words
+-- stood under it, in the middle); icon alone, no number in the pip; the
+-- sizes; and that the deck list's gold "Lv 2+" stays as it is.
+AR.POINT = { icon = "micro_talent", pip = 18, glyph = 11, at = 4, cardAt = 3, empty = 0.8 }
+function AR.PointPip(parent, size)
+    local p = AR.PipMake(parent, size, 8)
+    p.num:Hide()
+    p.glyph = p:CreateTexture(nil, "OVERLAY")
+    p.glyph:SetTexture(MEDIA .. AR.POINT.icon .. ".tga")
+    p.glyph:SetSize(AR.POINT.glyph, AR.POINT.glyph)
+    p.glyph:SetPoint("CENTER", p, "CENTER", 0, 0)
+    p.glyph:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    p.edge:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    p.disc:SetVertexColor(0.05, 0.05, 0.06, 1)
+    return p
+end
+function AR.PointSet(p, n)
+    if not p then return false end
+    n = (plain(n) and n > 0) and floor(n) or 0
+    p.n = n
+    p:SetShown(n > 0)
+    return n > 0
+end
+-- (on the cards at the table: only between fights, only the party's)
+function AR.PointPips()
+    local shown = 0
+    for _, c in ipairs(cards or {}) do
+        if c.toPlace then c.toPlace:Hide() end
+    end
+    if S.state ~= "ready" then return 0 end
+    for i = 1, AR.PARTY do
+        local c, card = cards[i], S.cards and S.cards[i]
+        local n = (c and card and S.party[i]) and AR.Owed(card) or 0
+        if n > 0 then
+            if not c.toPlace then
+                c.toPlace = AR.PointPip(c, AR.POINT.pip)
+                c.toPlace:SetFrameLevel(c:GetFrameLevel() + 13)
+            end
+            local k = (plain(c.k) and c.k > 0) and c.k or 1
+            c.toPlace:SetScale(1 / k)
+            c.toPlace:ClearAllPoints()
+            c.toPlace:SetPoint("CENTER", c, "TOPRIGHT", -AR.POINT.cardAt * k, -AR.POINT.cardAt * k)
+            AR.PointSet(c.toPlace, n)
+            shown = shown + 1
+        end
+    end
+    return shown
+end
 function AR.PipMake(parent, size, font)
     local p = CreateFrame("Frame", nil, parent)
     p:SetSize(size, size)
@@ -10635,8 +10725,12 @@ local function build()
         -- in its tile's tooltip)
         y = y + LVL_H + 10
         local sb = box(y, STATS_H, "STATS")
-        p.owed = text(sb, 9, true, GOLD)
-        p.owed:SetPoint("TOPRIGHT", sb, "TOPRIGHT", -10, -8)
+        -- (points that wait: a pip on its corner, AR.PointPip)
+        p.owed = AR.PointPip(sb, AR.POINT.pip)
+        p.owed:SetPoint("CENTER", sb, "TOPRIGHT", -AR.POINT.at, -AR.POINT.at)
+        p.owed:EnableMouse(true)
+        p.owed:SetScript("OnEnter", function(self) AR.ShowTip(self, { { (self.n or 0) .. " to place", GOLD[1], GOLD[2], GOLD[3] } }) end)
+        p.owed:SetScript("OnLeave", function() GameTooltip:Hide() end)
         p.sbox, p.rows = sb, {}
         local n = #AR.STATS
         local x0 = (IW - (n * TW + (n - 1) * TG)) / 2
@@ -10672,7 +10766,9 @@ local function build()
         p.rbox, p.rulesY, p.abilH, p.pad = rb, y, ABIL_H, PAGE_PAD
         -- (what its abilities do, in words)
         y = y + AR.RulesHigh(AR.RULE_ROWS) + 10
-        local ab = box(y, ABIL_H, "ABILITIES")
+        -- ("ABILITIES" until 0.1.1044; the player: "ABILITIES is inaccurate
+        -- now that we also have Weapons there". The word: Claude's.)
+        local ab = box(y, ABIL_H, "LOADOUT")
         -- (what the card knows by itself: a small card each, that stays;
         -- what each does is its tooltip. No words stand here any more.)
         p.aown, p.acols = {}, PAGE_COLS
@@ -11145,31 +11241,19 @@ function AR.ArmTip(b)
     return AR.ShowTip(b, rows)
 end
 -- A small card (as an ability's) showing a weapon: its kind's emblem in
--- the colour of its power, the power at the head's right, and ITS NAME
--- under the emblem on two lines (0.1.1028; the player on the kind's word
--- that stood in the head: "i'd rather see the name of the weapon rather
--- than just Axe, Wand, Wand, etc."). The head is the colour alone. With
--- none: as it was (`slot`: an empty slot for one, the plus dim).
--- A WEAPON'S NAME IS IN ITS CARD'S HEADER (0.1.1038). Since 0.1.1028 it
--- stood under the emblem and the header was an empty band: a weapon's own
--- name is longer than an ability's, and the header holds one short line.
--- The player, of a found one shown large: "why is the name of this not in
--- the header?" So it is, as an ability's is: for a weapon the header is
--- AR.ARM_HEAD high and its name may take two lines there, a size smaller;
--- the emblem and the number stand that much lower. fillAbilCard puts the
--- header back for an ability (the tray's cards are both). The height and
--- the size: Claude's.
-AR.ARM_HEAD = 22
-function AR.ArmHead(b, on)
-    local h = on and AR.ARM_HEAD or AC_HEAD
-    b.armHead = on and true or nil
-    b.head:SetHeight(h)
-    ns:SetFont(b.name, on and 7 or 8, "", true)
-    b.name:SetWordWrap(on and true or false)
-    if b.name.SetMaxLines then b.name:SetMaxLines(on and 2 or 0) end
-    b.disc:SetPoint("TOP", b, "TOP", 0, -(h + 4))
-    b.lvl:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -(h + 4))
-end
+-- the colour of its power, and the power at the head's right. The head is
+-- the colour alone. With none: as it was (`slot`: an empty slot for one).
+-- WHAT STANDS IN ITS HEAD has gone back and forth: the kind's word; then
+-- nothing, the weapon's own name under the emblem (0.1.1028, the player:
+-- "i'd rather see the name of the weapon rather than just Axe, Wand, Wand,
+-- etc."); then the name in a head made higher for two lines (0.1.1038:
+-- "why is the name of this not in the header?"). Now (0.1.1044), the
+-- player with the page's cards: "let's instead of Shadow Wand, have just
+-- the weapon type "Wand" in the header, and shape the header to match the
+-- ability header height", "leave everything else to the tooltip". So the
+-- head is an ability's and says the KIND; the name is the tooltip's title
+-- (AR.ArmRows), and under a weapon just found. The emblem and the power
+-- stay on the card: Claude's reading of "everything else".
 function AR.ArmFill(b, w, slot)
     local kind = type(w) == "table" and AR.ARM[w.k or ""] or nil
     if not kind then
@@ -11185,8 +11269,7 @@ function AR.ArmFill(b, w, slot)
     b.icon:SetTexture(MEDIA .. kind.icon .. ".tga")
     b.icon:SetVertexColor(c[1], c[2], c[3], 1)
     b.icon:Show()
-    AR.ArmHead(b, true)
-    b.name:SetText(str(w.n) and w.n or kind.word)
+    b.name:SetText(kind.word)
     b.name:SetTextColor(T.text[1], T.text[2], T.text[3])
     b.lvl:SetText(tostring(AR.ArmPower(w.p)))
     b.edge(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1)
@@ -11305,10 +11388,15 @@ function AR.ArmSlotFill(p, card, f, place)
     end
     fillAbilCard(b, nil)
     if not AR.ArmFill(b, card.arm, true) then
-        -- (empty: the plus, and a sword faint behind it)
+        -- (empty: a sword alone, dim. Until 0.1.1044 the plus of an empty
+        -- place stood over it, the sword faint behind; the player: "an
+        -- empty weapons slot has a tiny sword icon behind the plus sign,
+        -- making it difficult to distinguish what it is". No plus: that
+        -- is an empty place for an ability. Claude's.)
         b.arm, b.armSlot = nil, true
+        b.plus:Hide()
         b.icon:SetTexture(MEDIA .. "micro_wpn_sword.tga")
-        b.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 0.35)
+        b.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], AR.POINT.empty)
         b.icon:Show()
     end
     place(b)

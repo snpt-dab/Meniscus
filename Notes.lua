@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1044] = {
+        "Arena: points waiting to be placed are now a gold mark on the corner of the card and of its Stats box, instead of the words \"to place\".",
+        "Arena: a weapon's small card shows its kind (Wand, Bow) in the same header as an ability; its name is in the tooltip. An empty weapon slot is a sword with no plus.",
+        "Arena: stat tooltips are shorter (\"Affects healing power\", \"Healing Base - 31\"), and heals read as a share of it (\"Heals 200% Base\").",
+        "Arena: the card page's \"Abilities\" box is now \"Loadout\", an ability's progress reads \"to level\", and tooltip icons sit a little higher.",
+    },
     [1042] = {
         "Fixed: an attribute's tooltip gave the total as its Base whenever there was a bonus (Spirit 50, Base 50, Bonus +10). Base is now the figure without the bonus or penalty.",
         "Base is left out of a stat's tooltip when nothing is added or taken, since it only repeated the figure. It shows beside a bonus or a penalty. The same for Armor and attack power.",
@@ -1191,7 +1197,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041, 1044 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)
