@@ -103,6 +103,12 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- WEAPONS ARE DROPS, AND SHOW THEIR NAMES (0.1.1028; see "Weapon cards", its end). The
+  player on 0.1.1027: "i think i'd rather see the name of the weapon rather than just
+  Axe, Wand, Wand, etc." and "i don't like the idea of getting a weapon card for any
+  weapon i receive. i understand the limitation of only having weapon cards that match
+  with weapons i've seen/received, so i support that, but i think it should be random
+  drops just like everything else." Also: "build the rounds as proposed."
 - WEAPON CARDS, BUILT (0.1.1027; see "Weapon cards"). The player on the proposal
   below: "Build it - and source = looted is good, humanoids only hold weapons is good
   (but think on how to balance this), effects = this is fine, i may adjust this a bit
@@ -311,6 +317,24 @@ is Claude's pick (told to the player):
   an axe; a picture asked for anew not given its weapon back) and got a check each
   (every kind of the game's by its name; a creature that had not come), and failed
   when put back again.
+- CHANGED IN 0.1.1028 (the player's words are in "Where it stands"; tag
+  `stage/before-weapon-drops`):
+  - A weapon in your bags or hands is only KNOWN (`a.armKnown[id] = { k, p, n }`,
+    said nowhere). A KILL'S THIRD THROW (`AR.ArmRoll`, after the card's and the
+    ability's) gives a card of one of the known ones: 1 in 40, an elite 1 in 12, a
+    rare 1 in 4, a boss 1 in 2 (`AR.ARM_DROP`, Claude's: a little rarer than an
+    ability); which one by a share from its power, 16 / 8 / 4 / 2 / 1 (`AR.ARMS.odds`,
+    Claude's). The same weapon can drop again: another card. With none known there is
+    no throw. Told ("A weapon! <name>."), heard, and shown on the screen as an ability
+    found is ("New weapon").
+  - The cards 0.1.1027 handed out STAY (Claude's: nothing of the player's is taken
+    away unasked; offered to take them back), and what they are of is known.
+  - The small card shows the weapon's NAME on two lines under its emblem; its head is
+    the power's colour alone, the kind is the emblem.
+  - `/men arena weapon card`: one at once, a test aid to remove later.
+  - 41 bugs put back: 38 failed a check at once, two got a sharper check (a drop not
+    shown on the screen; a name not shown again after an ability used the card), one
+    was no bug (a condition that could not matter, taken out).
 - UNSEEN IN GAME, all of it. To look for first: do cards appear for what is in the
   bags; does a humanoid card's creature hold the weapon on the board (the trial showed
   a DressUpModel can; whether the card's framing still fits it is not known); does

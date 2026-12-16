@@ -5649,46 +5649,52 @@ nKinds = 0; for _ in pairs(AR.ARM) do nKinds = nKinds + 1 end; nOrder = #AR.ARMS
 f0, w0 = AR.ArmsScan(); n0 = #a.arms
 BAGS[0][1] = 101; BAGS[0][2] = 103; BAGS[1][3] = 102; BAGS[2][1] = 104; BAGS[4][4] = 107; WORN[16] = 105; WORN[18] = 106
 f1, w1 = AR.ArmsScan(); n1 = #f1
-got = {}; for _, w in ipairs(a.arms) do got[#got + 1] = w.id .. ":" .. w.k .. ":" .. w.p .. ":" .. w.n end; table.sort(got); got = table.concat(got, " ")
-us = {}; dup = false; for _, w in ipairs(a.arms) do if us[w.u] then dup = true end; us[w.u] = true end; wuid = a.wuid
-keysOf = {}; for k in pairs(a.arms[1]) do keysOf[#keysOf + 1] = k end; table.sort(keysOf); keysOf = table.concat(keysOf, ",")
-f2 = AR.ArmsScan(); n2 = #f2; nAfter = #a.arms
+got = {}; for _, id in ipairs(AR.ArmPool(a)) do local K = a.armKnown[id]; got[#got + 1] = id .. ":" .. K.k .. ":" .. K.p .. ":" .. K.n end; got = table.concat(got, " ")
+noCards = #a.arms; wuid0 = a.wuid
+keysOf = {}; for k in pairs(a.armKnown[101]) do keysOf[#keysOf + 1] = k end; table.sort(keysOf); keysOf = table.concat(keysOf, ",")
+f2 = AR.ArmsScan(); n2 = #f2; nAfter = #AR.ArmPool(a)
 -- one the game has not fetched: asked for, waited for, a card when it has come
-UNCACHED[108] = true; BAGS[3][1] = 108; f3, w3 = AR.ArmsScan(); n3 = #f3; asked = FETCH[#FETCH]; seen108 = a.armSeen[108]
+UNCACHED[108] = true; BAGS[3][1] = 108; f3, w3 = AR.ArmsScan(); n3 = #f3; asked = FETCH[#FETCH]; seen108 = a.armKnown[108]
 UNCACHED[108] = nil; f4, w4 = AR.ArmsScan(); n4 = #f4; k4 = f4[1] and f4[1].k
 -- a game without the calls: nothing, no fault
 realC, realE = C_Container, Enum; C_Container = nil; WORN[17] = 109; okNo, fNo = pcall(AR.ArmsScan); nNo = okNo and #fNo; C_Container = realC
 Enum = nil; BAGS[3][2] = 110; okE, fE = pcall(AR.ArmsScan); nE = okE and #fE; Enum = realE; WORN[17] = nil; BAGS[3][2] = nil
-for i = #a.arms, 1, -1 do if a.arms[i].id == 109 then a.armSeen[109] = nil; table.remove(a.arms, i) end end
+a.armKnown[109] = nil
+-- a card of a known weapon: its number, kind, power and name and a number of its own; another of the same item is another card; none of an unknown one
+cA = AR.ArmNew(a, 101); cB = AR.ArmNew(a, 101); twoCards = cA ~= cB and cA.u ~= cB.u and cA.id == 101 and cB.id == 101; cNo = AR.ArmNew(a, 999); cNil = AR.ArmNew(a, nil)
+cardKeys = {}; for k in pairs(cA) do cardKeys[#cardKeys + 1] = k end; table.sort(cardKeys); cardKeys = table.concat(cardKeys, ","); cardIs = cA.id .. ":" .. cA.k .. ":" .. cA.p .. ":" .. cA.n; nTwo = #a.arms
+a.arms = {}
+for _, id in ipairs(AR.ArmPool(a)) do AR.ArmNew(a, id) end
 """)
 check('47a our kind for an item from the game\'s own name for it: both swords a sword, an axe, a mace, a dagger, a staff, a bow, a polearm; what is no weapon, a fishing pole, a kind with no name of ours and an unknown item are none',
       we7('kinds') == '101=sword 102=axe 103=nil 104=nil 105=bow 106=mace 107=dagger 108=staff 109=polearm 111=nil 999=nil' and we7('bad') == '' and we7('nKinds') == 12 and we7('nOrder') == 12
       and we7('byName') == '0=axe 1=axe 2=bow 3=gun 4=mace 5=mace 6=polearm 7=sword 8=sword 9=sword 10=staff 11=fist 12=fist 13=fist 14=nil 15=dagger 16=thrown 17=nil 18=crossbow 19=wand 20=nil', (we7('kinds'), we7('bad'), we7('nKinds'), we7('byName')))
 check('47b a weapon\'s one number, its power, is its quality held between 1 and 5',
       we7('pw') == '1,1,2,3,4,5,5' and we7('pwOdd') == 1, (we7('pw'), we7('pwOdd')))
-check('47c every weapon in your bags (every bag) and hands becomes a card, once: its number, kind, power and name and nothing else of the item; no card for what is no weapon; looked at again, nothing new',
-      we7('#f0') == 0 and we7('n0') == 0 and we7('n1') == 5 and we7('got') == '101:sword:1:Old Blade 102:axe:3:Hooked Axe 105:bow:5:Kings Bow 106:mace:1:Grey Club 107:dagger:4:Thin Knife' and we7('dup') is False and we7('wuid') == 5 and we7('keysOf') == 'id,k,n,p,u' and we7('w1') == 0
-      and we7('n2') == 0 and we7('nAfter') == 5, (we7('n1'), we7('got'), we7('keysOf'), we7('n2')))
-check('47d one the game has not fetched yet is asked for and counted as waited for, and is a card once it has come; a game without the calls gives nothing and no fault',
+check('47c every weapon in your bags (every bag) and hands is KNOWN from then on, once: its kind, power and name and nothing else of the item; it is no card (the player: "it should be random drops just like everything else"); what is no weapon is not known; looked at again, nothing new',
+      we7('#f0') == 0 and we7('n0') == 0 and we7('n1') == 5 and we7('got') == '101:sword:1:Old Blade 102:axe:3:Hooked Axe 105:bow:5:Kings Bow 106:mace:1:Grey Club 107:dagger:4:Thin Knife' and we7('noCards') == 0 and we7('wuid0') == 0 and we7('keysOf') == 'k,n,p' and we7('w1') == 0
+      and we7('n2') == 0 and we7('nAfter') == 5, (we7('n1'), we7('got'), we7('noCards'), we7('keysOf'), we7('n2')))
+check('47c2 a card of a known weapon has its number, kind, power, name and a number of its own; another of the same item is another card; there is none of a weapon that is not known',
+      we7('twoCards') is True and we7('cardKeys') == 'id,k,n,p,u' and we7('cardIs') == '101:sword:1:Old Blade' and we7('nTwo') == 2 and we7('cNo') is None and we7('cNil') is None, (we7('twoCards'), we7('cardKeys'), we7('cardIs'), we7('nTwo')))
+check('47d one the game has not fetched yet is asked for and counted as waited for, and is known once it has come; a game without the calls gives nothing and no fault',
       we7('n3') == 0 and we7('w3') == 1 and we7('asked') == 108 and we7('seen108') is None and we7('n4') == 1 and we7('k4') == 'staff' and we7('w4') == 0 and we7('okNo') is True and we7('nNo') == 1 and we7('okE') is True and we7('nE') == 0, (we7('n3'), we7('w3'), we7('asked'), we7('n4'), we7('okNo'), we7('nNo'), we7('okE'), we7('nE')))
 
 wx7(r"""
 -- the bags change: looked at a moment later, once for many changes; what is new is said
 ears = AR.Ears; evs = {}; for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do evs[#evs + 1] = tostring(ears.events and ears.events[e]) end
 PRINTS = {}; TIMERS = {}; BAGS[3][3] = 109
-ears.scripts.OnEvent(ears, "BAG_UPDATE_DELAYED"); ears.scripts.OnEvent(ears, "BAG_UPDATE_DELAYED"); ears.scripts.OnEvent(ears, "PLAYER_EQUIPMENT_CHANGED"); nT = #TIMERS; before = #a.arms
-tick(); after = #a.arms; said = table.concat(PRINTS, "|"); nT2 = AR.armsDue == nil and 0 or 1; TIMERS = {}
--- two at once: a count; one still to be fetched: looked at again, a few times and no more
-for i = #a.arms, 1, -1 do if a.arms[i].id == 109 or a.arms[i].id == 108 then a.armSeen[a.arms[i].id] = nil; table.remove(a.arms, i) end end
-PRINTS = {}; ears.scripts.OnEvent(ears, "BAG_UPDATE_DELAYED"); tick(); said2 = table.concat(PRINTS, "|")
+ears.scripts.OnEvent(ears, "BAG_UPDATE_DELAYED"); ears.scripts.OnEvent(ears, "BAG_UPDATE_DELAYED"); ears.scripts.OnEvent(ears, "PLAYER_EQUIPMENT_CHANGED"); nT = #TIMERS; before = #AR.ArmPool(a); cards0 = #a.arms
+tick(); after = #AR.ArmPool(a); said = table.concat(PRINTS, "|"); nT2 = AR.armsDue == nil and 0 or 1; TIMERS = {}; cards1 = #a.arms
+-- one still to be fetched: looked at again, a few times and no more
+said2 = ""
 UNCACHED[110] = true; ITEM[110][2] = 3; BAGS[3][2] = 110; PRINTS = {}; ears.scripts.OnEvent(ears, "BAG_UPDATE_DELAYED"); rounds = 0; while #TIMERS > 0 and rounds < 20 do tick(); rounds = rounds + 1 end; said3 = table.concat(PRINTS, "|")
-UNCACHED[110] = nil; BAGS[3][2] = nil
+UNCACHED[110] = nil; BAGS[3][2] = nil; AR.ArmNew(a, 109)
 -- a fault in the looking is kept, and the next change is looked at all the same
 realScan = AR.ArmsScan; AR.ArmsScan = function() error("scan broke") end; MinimalUIDB.arenaarmfail = nil; okF = pcall(ears.scripts.OnEvent, ears, "BAG_UPDATE_DELAYED"); okT = pcall(tick); fail = MinimalUIDB.arenaarmfail; AR.ArmsScan = realScan
 again = AR.ArmsSoon(); TIMERS = {}; AR.armsDue = nil
 """)
-check('47e the bags or what you wear changing is looked at a moment later, once for many changes; a new weapon is said by name, several by their number; one not fetched is looked for again a few times and no more; a fault is kept and stops nothing',
-      we7('nT') == 1 and we7('after') == we7('before') + 1 and we7('said') == 'Weapon card: Pike' and we7('nT2') == 0 and we7('said2') == '2 weapon cards.' and we7('rounds') == we7('AR.ARMS.tries') and we7('said3') == ''
+check('47e the bags or what you wear changing is looked at a moment later, once for many changes; a weapon seen is known and nothing is said and no card made; one not fetched is looked for again a few times and no more; a fault is kept and stops nothing',
+      we7('nT') == 1 and we7('after') == we7('before') + 1 and we7('said') == '' and we7('cards1') == we7('cards0') and we7('nT2') == 0 and we7('said2') == '' and we7('rounds') == we7('AR.ARMS.tries') and we7('said3') == ''
       and we7('okF') is True and we7('okT') is True and 'scan broke' in str(we7('fail')) and we7('again') is True, (we7('nT'), we7('said'), we7('said2'), we7('rounds'), we7('said3'), we7('fail'), we7('again')))
 
 wx7(r"""
@@ -5732,7 +5738,7 @@ function labels() local t = {}; for i, o in ipairs(FO.options()) do t[i] = o.key
 L0 = labels(); lastOpt = L0[#L0]; nOpts = #L0
 S.atop = 0; FO.set("weapons"); flt = S.afilter; getW = FO.get(); lab = TR.label.text
 shown = 0; for _, b in ipairs(TC) do if b.shown then shown = shown + 1 end end
-b1 = TC[1]; b1arm = b1.arm and b1.arm.id; b1name = b1.name.text; b1lvl = b1.lvl.text; b1icon = b1.icon.file; b1item = b1.item; b3arm = TC[3].arm and TC[3].arm.id
+b1 = TC[1]; b1arm = b1.arm and b1.arm.id; b1name = b1.wname.text; b1head = b1.name.text; b1nameOn = b1.wname.shown; b1wrap = b1.wname.wrap; b1lvl = b1.lvl.text; b1icon = b1.icon.file; b1item = b1.item; b3arm = TC[3].arm and TC[3].arm.id
 function tipOf(b) GameTooltip.lines = nil; GameTooltip.text = nil; b.scripts.OnEnter(b); return (GameTooltip.text or "") .. "|" .. table.concat(GameTooltip.lines or {}, "|") end
 tip1 = tipOf(b1):gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""); tip1 = tip1
 tip3 = tipOf(TC[3]):gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""); tip3 = tip3
@@ -5742,7 +5748,7 @@ function GetTime() CLOCK = (CLOCK or 100) + 5; return CLOCK end
 TC[1].scripts.OnClick(TC[1], "RightButton"); noPage = heard() == NO; bowFree = arm(105) ~= nil
 function tileOf(u) for _, t in ipairs(TL) do if t.shown and t.card and t.card.u == u then return t end end end
 AR:Pin(thug); pg = win.page; slot = pg.wslot; slotShown = slot.shown; slotEmpty = slot.arm == nil and slot.armSlot == true; slotTip = tipOf(slot)
-heard(); TC[1].scripts.OnClick(TC[1], "RightButton"); sndOn = heard() == SEAT; onThug = thug.arm and thug.arm.id; slotArm = slot.arm and slot.arm.id; slotName = slot.name.text; nTray = 0; for _, b in ipairs(TC) do if b.shown then nTray = nTray + 1 end end; lab2 = TR.label.text
+heard(); TC[1].scripts.OnClick(TC[1], "RightButton"); sndOn = heard() == SEAT; onThug = thug.arm and thug.arm.id; slotArm = slot.arm and slot.arm.id; slotName = slot.wname.text; nTray = 0; for _, b in ipairs(TC) do if b.shown then nTray = nTray + 1 end end; lab2 = TR.label.text
 -- the page's slot stands among its abilities' cards, not on one of them
 pts = {}; clash = false; for _, b in ipairs(pg.aown) do if b.shown then pts[#pts + 1] = b end end; for _, b in ipairs(pg.aslots) do if b.shown then pts[#pts + 1] = b end end
 for _, b in ipairs(pts) do if b.point[4] == slot.point[4] and b.point[5] == slot.point[5] then clash = true end end; inBox = slot.point[2] == pg.abox
@@ -5763,21 +5769,21 @@ AR:Pin(thug); slot.scripts.OnDragStart(slot); dragFrom = S.wdrag and S.wdrag.car
 TC[1].scripts.OnDragStart(TC[1]); AR.AbilDropAt = function() return nil end; TC[1].scripts.OnDragStop(TC[1]); nowhere = thug.arm == nil and S.wdrag == nil
 AR.AbilDropAt = realAt; AR:Pin(thug)
 -- an ability carried is still an ability's; the schools show abilities again
-FO.set("all"); fltAll = S.afilter; labAll = TR.label.text; armsLeft = 0; for _, b in ipairs(TC) do if b.arm then armsLeft = armsLeft + 1 end end
-FO.set("weapons")
+FO.set("all"); fltAll = S.afilter; labAll = TR.label.text; armsLeft = 0; for _, b in ipairs(TC) do if b.arm or (b.wname and b.wname.shown) then armsLeft = armsLeft + 1 end end
+FO.set("weapons"); reName = TC[1].wname.shown and TC[1].wname.text
 """)
-check('47i "Weapons" is the tray\'s filter\'s last choice, with how many are free; chosen, the tray shows the free weapons as small cards: the kind\'s emblem and word, the power at the head, and no ability',
+check('47i "Weapons" is the tray\'s filter\'s last choice, with how many are free; chosen, the tray shows the free weapons as small cards: the kind\'s emblem, the weapon\'s own name under it ("i\'d rather see the name of the weapon rather than just Axe, Wand, Wand"), the power at the head, and no ability',
       we7('lastOpt') == 'weapons=Weapons  7' and we7('nOpts') == 12 and we7('flt') == 'weapons' and we7('getW') == 'weapons' and 'WEAPONS' in we7('lab') and '7' in we7('lab') and we7('shown') == 7
-      and we7('b1arm') == 105 and we7('b1name') == 'Bow' and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1lvl'), we7('b1icon')))
+      and we7('b1arm') == 105 and we7('b1name') == 'Kings Bow' and we7('b1head') == '' and we7('b1nameOn') is True and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1lvl'), we7('b1icon')))
 check('47j a weapon\'s tooltip: its name, its kind, its power, and what it does in numbers; nothing else',
       we7('tip1') == 'Kings Bow|Bow|Power 5|Attack +10%|Full strength from the back row|Strike reaches the enemy\'s back row' and we7('tip3') == 'Hooked Axe|Axe|Power 3|Attack +6%|Strike: 25% to cause Bleed', (we7('tip1'), we7('tip3')))
 check('47k a right click on a weapon gives it to the card whose page is open (none open: a no); the page of a card with hands has a slot for one among its abilities\' cards, empty at first, that shows what it holds; a right click on the slot sends it back, a click shows the weapons in the tray; a beast\'s page has no slot and takes none, and the line says why',
-      we7('snd0') is True and we7('noPage') is True and we7('sndOn') is True and we7('sndOff') is True and we7('sndWolf') is True and we7('bowFree') is True and we7('slotShown') is True and we7('slotEmpty') is True and we7('slotTip') == 'Weapon|' and we7('onThug') == 105 and we7('slotArm') == 105 and we7('slotName') == 'Bow' and we7('nTray') == 6 and '6' in we7('lab2')
+      we7('snd0') is True and we7('noPage') is True and we7('sndOn') is True and we7('sndOff') is True and we7('sndWolf') is True and we7('bowFree') is True and we7('slotShown') is True and we7('slotEmpty') is True and we7('slotTip') == 'Weapon|' and we7('onThug') == 105 and we7('slotArm') == 105 and we7('slotName') == 'Kings Bow' and we7('nTray') == 6 and '6' in we7('lab2')
       and we7('clash') is False and we7('inBox') is True and we7('offThug') is True and we7('slotEmpty2') is True and we7('clickFlt') == 'weapons' and we7('clickKept') is True and we7('wolfSlot') is False and we7('wolfArm2') is None and we7('line') == 'Only a humanoid holds a weapon.',
       (we7('noPage'), we7('slotShown'), we7('slotEmpty'), we7('slotTip'), we7('onThug'), we7('slotName'), we7('nTray'), we7('clash'), we7('offThug'), we7('wolfSlot'), we7('line')))
-check('47l a weapon is carried as an ability is: from the tray onto a card, from the page\'s slot out to the tray; let go over nothing it stays where it was; the schools show abilities again, no weapon left on a tray card',
+check('47l a weapon is carried as an ability is: from the tray onto a card, from the page\'s slot out to the tray; let go over nothing it stays where it was; the schools show abilities again, no weapon nor its name left on a tray card, and the weapons again show their names',
       we7('drag') == 105 and we7('ghost') is True and we7('ghostArm') == 105 and we7('dropped') == 105 and we7('ghost2') is False and we7('drag2') is None and we7('dragFrom') is True and we7('back') is True and we7('nowhere') is True
-      and we7('fltAll') is None and 'ABILITIES' in we7('labAll') and we7('armsLeft') == 0, (we7('drag'), we7('ghost'), we7('dropped'), we7('dragFrom'), we7('back'), we7('nowhere'), we7('labAll'), we7('armsLeft')))
+      and we7('fltAll') is None and 'ABILITIES' in we7('labAll') and we7('armsLeft') == 0 and we7('reName') == 'Kings Bow', (we7('drag'), we7('ghost'), we7('dropped'), we7('dragFrom'), we7('back'), we7('nowhere'), we7('labAll'), we7('armsLeft')))
 
 wx7(r"""
 -- THE PICTURE: a card that holds a weapon gets a frame that can hold one
@@ -5922,8 +5928,77 @@ check('47z a card without hands has what it was born with, its tier, and its pag
       fe7('wildT') is None and fe7('wildW') == fe7('qW') and ('Natural %d: Attack +%d%%.' % (fe7('qW'), 4 * fe7('qW'))) in fe7('nW') and 'Natural' not in fe7('nT') and fe7('foeWild') is None and fe7('foeArm') is None and fe7('oddArm') is None and fe7('oddWild') == fe7('qW'),
       (fe7('wildT'), fe7('wildW'), fe7('qW'), fe7('nW'), fe7('foeWild'), fe7('oddArm')))
 
+# 47 (drops). The player on 0.1.1027: "i don't like the idea of getting a weapon card for any weapon i receive. i understand the limitation of only having weapon cards that match with weapons i've seen/received, so i support that, but i think it should be random drops just like everything else."
+wd = fresh()
+de7, dx7 = wd.eval, wd.execute
+dx7(ITEMS)
+dx7(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+function counted(...) local r, n = fixed(...), 0; return function() n = n + 1; return r() end, function() return n end end
+wolf = AR.Fighter(10, 1); wolf.rank = nil
+-- no weapon known: no throw at all, and a kill is the kill it was
+r, nr = counted(0); none = AR.ArmRoll(a, wolf, r); throws0 = nr()
+r, nr = counted(0.99); kc0, ka0, kw0 = AR.KillRoll(10, r); killThrows0 = nr()
+-- four known: by their power the shares are 16, 4, 1 and 2 of 23
+BAGS[0][1] = 101; BAGS[0][2] = 102; BAGS[0][3] = 105; BAGS[0][4] = 107; AR.ArmsScan(); pool = table.concat(AR.ArmPool(a), ","); cards0 = #a.arms
+r, nr = counted(0.99); kc1, ka1, kw1 = AR.KillRoll(10, r); killThrows1 = nr()
+CH = AR.ARM_DROP.kill
+r, nr = counted(CH, 0); miss = AR.ArmRoll(a, wolf, r); throwsMiss = nr()
+function GetTime() CLOCK = (CLOCK or 100) + 5; return CLOCK end
+heard(); AR.Sound("find"); FIND = heard()
+PRINTS = {}; heard(); r, nr = counted(CH - 0.0001, 0); hit = AR.ArmRoll(a, wolf, r); throwsHit = nr(); told = PRINTS[#PRINTS]; snd = heard()
+hitIs = hit and (hit.id .. ":" .. hit.k .. ":" .. hit.p .. ":" .. hit.n); inFree = a.arms[#a.arms] == hit; cards1 = #a.arms
+FF = MeniscusArenaFind; shownArm = FF and FF.shown and FF.abil and FF.abil.shown and FF.abil.arm and FF.abil.arm.id
+function pickAt(x) local w = AR.ArmRoll(a, wolf, fixed(0, x)); return w and w.id end
+p0, p16a, p16b, p20a, p20b, p21, pEnd = pickAt(0), pickAt(15.9 / 23), pickAt(16.1 / 23), pickAt(19.9 / 23), pickAt(20.1 / 23), pickAt(21.1 / 23), pickAt(0.99999)
+-- the same again is another card
+again = AR.ArmRoll(a, wolf, fixed(0, 0)); two = again ~= hit and again.id == hit.id and again.u ~= hit.u
+-- an elite, a rare: more often
+eliteNo = AR.ArmRoll(a, { rank = "elite" }, fixed(AR.ARM_DROP.elite, 0)); eliteYes = AR.ArmRoll(a, { rank = "elite" }, fixed(AR.ARM_DROP.elite - 0.0001, 0)) ~= nil; rareYes = AR.ArmRoll(a, { rank = "rare" }, fixed(AR.ARM_DROP.rare - 0.0001, 0)) ~= nil
+-- a kill: its third throw, after the card's and the ability's
+before = #a.arms; kc2, ka2, kw2 = AR.KillRoll(10, fixed(0.99, 0.99, 0, 0)); third = kw2 and kw2.id; after = #a.arms
+-- over many kills: about one in forty, the weak ones far the most
+a.arms = {}; math.randomseed(11); for i = 1, 8000 do AR.KillRoll(10) end; many = #a.arms; by = {}; for _, w in ipairs(a.arms) do by[w.id] = (by[w.id] or 0) + 1 end
+b101, b102, b105, b107 = by[101] or 0, by[102] or 0, by[105] or 0, by[107] or 0
+-- one of a kind that is none of ours any more is never given
+a.armKnown[555] = { k = "nosuch", p = 1, n = "Odd" }; poolOdd = table.concat(AR.ArmPool(a), ","); a.armKnown[555] = nil
+-- the cards 0.1.1027 handed out stay, and what they are of is known
+MinimalUIDB.arena = nil; b = AR.Bank(); c1 = AR.Add(b, { id = 13 }, true); c1.arm = { u = 2, id = 108, k = "staff", p = 2, n = "Tall Staff" }
+b.arms = { { u = 1, id = 109, k = "polearm", p = 2, n = "Pike" } }; b.armSeen = { [108] = true, [109] = true, [101] = true }; b.armKnown = {}; b = AR.Bank()
+mig = { seen = b.armSeen, pool = table.concat(AR.ArmPool(b), ","), free = #b.arms, held = c1.arm and c1.arm.id, n = b.armKnown[109] and b.armKnown[109].n, k = b.armKnown[108] and b.armKnown[108].k }
+-- the test aid: one at once; with none known it says so
+b.armKnown = {}; BAGS = { [0] = {}, {}, {}, {}, {} }; b.arms = {}; PRINTS = {}; ns.commands.arena("weapon card"); aidNone = PRINTS[#PRINTS]; aidNoCard = #b.arms
+BAGS[0][1] = 102; PRINTS = {}; ns.commands.arena("weapon card"); aidGot = b.arms[1] and b.arms[1].id; aidSaid = PRINTS[#PRINTS]
+""")
+check('47H with no weapon known a kill throws no dice for one, and is the kill it was; with some known a kill has a third throw',
+      de7('none') is None and de7('throws0') == 0 and de7('kw0') is None and de7('killThrows1') == de7('killThrows0') + 1 and de7('kw1') is None and de7('pool') == '101,102,105,107' and de7('cards0') == 0, (de7('throws0'), de7('killThrows0'), de7('killThrows1'), de7('pool'), de7('cards0')))
+check('47I a kill gives a weapon card one time in forty (an elite, a rare, more often): one of the known ones, among the free, told by its name, heard as a find and shown on the screen; the same weapon again is another card',
+      de7('CH') == 1 / 40 and de7('miss') is None and de7('throwsMiss') == 1 and de7('throwsHit') == 2 and de7('hitIs') == '101:sword:1:Old Blade' and de7('inFree') is True and de7('cards1') == 1 and de7('told') == 'A weapon! Old Blade. (/men arena)' and de7('snd') == de7('FIND') and de7('snd') != '' and de7('shownArm') == 101
+      and de7('two') is True and de7('eliteNo') is None and de7('eliteYes') is True and de7('rareYes') is True and de7('AR.ARM_DROP.elite') > de7('CH') and de7('third') == 101 and de7('after') == de7('before') + 1 and de7('kc2') is None and de7('ka2') is None,
+      (de7('miss'), de7('throwsHit'), de7('hitIs'), de7('told'), de7('two'), de7('eliteYes'), de7('third')))
+check('47J which one: a share by its power, the strongest the rarest (16, 8, 4, 2, 1); over many kills about one in forty, most of them the weakest',
+      de7('p0') == 101 and de7('p16a') == 101 and de7('p16b') == 102 and de7('p20a') == 102 and de7('p20b') == 105 and de7('p21') == 107 and de7('pEnd') == 107 and 140 < de7('many') < 265 and de7('b101') > de7('b102') > de7('b107') > 0 and de7('b107') >= de7('b105') and de7('poolOdd') == '101,102,105,107',
+      (de7('p0'), de7('p16a'), de7('p16b'), de7('p20a'), de7('p20b'), de7('p21'), de7('pEnd'), de7('many'), de7('b101'), de7('b102'), de7('b105'), de7('b107')))
+check('47K the cards the build before handed out stay where they are, and what they are of is known; the old list of what was seen is gone',
+      de7('mig.seen') is None and de7('mig.pool') == '108,109' and de7('mig.free') == 1 and de7('mig.held') == 108 and de7('mig.n') == 'Pike' and de7('mig.k') == 'staff', (de7('mig.pool'), de7('mig.free'), de7('mig.held'), de7('mig.n')))
+check('47L the test aid gives one of the known weapons at once, looking at the bags first; with none known it says so and gives none',
+      'No weapon is known yet' in str(de7('aidNone')) and de7('aidNoCard') == 0 and de7('aidGot') == 102 and de7('aidSaid') == 'A weapon! Hooked Axe. (/men arena)', (de7('aidNone'), de7('aidGot'), de7('aidSaid')))
+
+dx7(r"""
+-- a weapon found is shown as an ability found is: its own small card, its name, "New weapon"
+MinimalUIDB.arena = nil; a = AR.Bank(); BAGS[0][1] = 105; AR.ArmsScan(); AR.fanQueue = {}; if MeniscusArenaFind then MeniscusArenaFind.plan = nil end
+w = AR.ArmNew(a, 105); okShow = AR.ArmFanfare(w, true); F = MeniscusArenaFind; A = F and F.abil
+show = F and A and { shown = F.shown, abil = A.shown, card = F.card.shown, arm = A.arm and A.arm.id, name = A.wname and A.wname.text, word = F.abilName.text, say = F.abilSay.text, ghost = A.ghosts[1].file, isCopy = F.entry.arm ~= w, lv = F.plan and F.plan.lv }
+col = AR.TierColor(5); colOk = show and F.abilName.color[1] == col[1] and F.abilName.color[2] == col[2]
+-- an ability shown after it on the same small card: no weapon's name left
+it = AR.AbilNew(a, "venom"); AR.fanQueue = {}; F.plan = nil; AR.AbilFanfare(it, true); after = { arm = A.arm, name = A.wname and A.wname.shown, say = F.abilSay.text, item = A.item and A.item.d }
+""")
+check('47M a weapon found is shown as an ability found is: its small card with its name, its name again in its power\'s colour and "New weapon"; an ability shown after it leaves no weapon\'s name on the card',
+      de7('okShow') is True and de7('show.shown') is True and de7('show.abil') is True and de7('show.card') is False and de7('show.arm') == 105 and de7('show.name') == 'Kings Bow' and de7('show.word') == 'Kings Bow' and de7('show.say') == 'New weapon' and 'micro_wpn_bow' in de7('show.ghost') and de7('show.isCopy') is True and de7('show.lv') == 5 and de7('colOk') is True
+      and de7('after.name') is False and de7('after.arm') is None and de7('after.say') == 'New ability' and de7('after.item') == 'venom', (de7('okShow'), de7('show and show.name'), de7('show and show.say'), de7('show and show.ghost'), de7('after and after.name'), de7('after and after.arm')))
+
 check('47G the guide says it: the tray\'s menu shows your weapons, where they come from, who holds one and where, what each kind does, and what a card without hands has',
-      'The tray\'s menu shows your weapons instead: every weapon that is in your bags or hands becomes a weapon card, once, with its kind and one number, its power, from its quality.' in arena_card and 'A humanoid card holds one, in a slot on its page and in its hand on its picture' in arena_card
+      'The tray\'s menu shows your weapon cards instead. A kill now and then gives one: one of the weapons that have been in your bags or hands, a stronger one more rarely, with its kind and one number, its power, from its quality.' in arena_card and 'becomes a weapon card' not in arena_card and 'A humanoid card holds one, in a slot on its page and in its hand on its picture' in arena_card
       and 'an axe can cause Bleed, a mace can Stun' in arena_card and 'A card without hands fights as if it held a sword of its own tier.' in arena_card)
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

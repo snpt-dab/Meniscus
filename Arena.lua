@@ -2526,11 +2526,23 @@ function AR.Bank()
     if type(db) ~= "table" then return nil end
     if type(db.arena) ~= "table" then db.arena = {} end
     local a = db.arena
-    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned", "lands", "abils", "heroes", "heroSeen", "rep", "arms", "armSeen" }) do
+    for _, key in ipairs({ "deck", "party", "back", "beaten", "packs", "talked", "earned", "lands", "abils", "heroes", "heroSeen", "rep", "arms", "armKnown" }) do
         if type(a[key]) ~= "table" then a[key] = {} end
     end
     for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats", "auid", "wuid" }) do
         if not plain(a[key]) then a[key] = 0 end
+    end
+    -- (0.1.1027 made a card of every weapon it saw: those cards stay, and
+    -- what they are of is known)
+    if a.armSeen ~= nil then
+        a.armSeen = nil
+        local function learn(w)
+            if type(w) == "table" and plain(w.id) and AR.ARM and AR.ARM[w.k or ""] and not a.armKnown[w.id] then a.armKnown[w.id] = { k = w.k, p = w.p, n = w.n } end
+        end
+        for _, w in ipairs(a.arms) do learn(w) end
+        for _, card in ipairs(a.deck) do
+            if type(card) == "table" then learn(card.arm) end
+        end
     end
     -- (the player: "i'm also reverting the idea of permanent death of
     -- cards". The fallen of a deck of before the rework come back, rested.)
@@ -3219,10 +3231,15 @@ function AR.KillRoll(id, roll)
     if not f then return nil end
     -- (a faction's hero is earned by standing, never found: no throw for
     -- its card. The throw for an ability is as for anything killed.)
-    if AR.IsHero(id, f.name) then return nil, AR.AbilRoll(a, f, roll) end
+    if AR.IsHero(id, f.name) then
+        local item = AR.AbilRoll(a, f, roll)
+        return nil, item, AR.ArmRoll(a, f, roll)
+    end
     a.rolls = a.rolls + 1
     local card = killCard(a, id, f, roll)
-    return card, AR.AbilRoll(a, f, roll)
+    -- (the ability's throw, then the weapon's: 0.1.1028)
+    local item = AR.AbilRoll(a, f, roll)
+    return card, item, AR.ArmRoll(a, f, roll)
 end
 function AR.TalkRoll(id, roll)
     local a = AR.Bank()
@@ -5680,7 +5697,7 @@ function AR.FanNext()
     local e = table.remove(AR.fanQueue, 1)
     while e do
         local fighter = not e.item and AR.OfCard(e.card, AR.BookScale())
-        local abil = e.item ~= nil and AR.ABIL[e.item.d or ""] ~= nil and not AR.fanAbilDead
+        local abil = ((e.item ~= nil and AR.ABIL[e.item.d or ""] ~= nil) or (e.arm ~= nil and AR.ARM[e.arm.k or ""] ~= nil)) and not AR.fanAbilDead
         if fighter or abil then
             if not fan then
                 local ok, got = pcall(buildFan)
@@ -5727,7 +5744,7 @@ function AR.FanNext()
             AR.FanStep(0)
             return true
         end
-        fanNote(e.item and "not shown: an ability" or "not shown: the bestiary does not know it")
+        fanNote((e.item or e.arm) and "not shown: an ability" or "not shown: the bestiary does not know it")
         e = table.remove(AR.fanQueue, 1)
     end
     if fan then fan:Hide() end
@@ -5770,6 +5787,17 @@ function AR.AbilFanfare(item, sample)
     AR.fanQueue[#AR.fanQueue + 1] = { item = { d = item.d, lv = item.lv, xp = item.xp } }
     if fan and fan.plan then
         AR.FanCut(fan.plan, fan.t)
+        return true
+    end
+    return AR.FanNext()
+end
+-- A weapon found, shown as an ability found is.
+function AR.ArmFanfare(w, sample)
+    if type(w) ~= "table" or not AR.ARM[w.k or ""] or AR.fanDead or AR.fanAbilDead or not (sample or AR.FanOn()) then return false end
+    if #AR.fanQueue >= AR.FAN.most then return false end
+    AR.fanQueue[#AR.fanQueue + 1] = { arm = { id = w.id, k = w.k, p = w.p, n = w.n } }
+    if AR.FanFrame and AR.FanFrame.plan then
+        AR.FanCut(AR.FanFrame.plan, AR.FanFrame.t)
         return true
     end
     return AR.FanNext()
@@ -5864,6 +5892,9 @@ local function makeAbilCard(parent)
     return b
 end
 local function fillAbilCard(b, item, own)
+    -- (no weapon's left on it: AR.ArmFill draws one after this)
+    if b.wname then b.wname:Hide() end
+    b.arm, b.armSlot = nil, nil
     local ab = item and AR.ABIL[item.d]
     if not ab then item = nil end
     local mk = item and AR.MARK[item.d]
@@ -5994,6 +6025,29 @@ function AR.FanAbilShow(f, e)
     if not ok or not b then
         if MinimalUIDB then MinimalUIDB.arenafanfail = tostring(b) end
         return false
+    end
+    -- (a weapon found: the same show, its own small card: 0.1.1028)
+    if e.arm then
+        local w, kind = e.arm, AR.ARM[e.arm.k]
+        f.plan, f.t, f.entry = AR.AbFanPlan(AR.ArmPower(w.p)), 0, e
+        f.col = AR.TierColor(AR.ArmPower(w.p))
+        if #AR.fanQueue > 0 then AR.FanCut(f.plan, 0) end
+        f.card:Hide()
+        AR.ArmFill(b, w)
+        for _, tx in ipairs(b.ghosts) do
+            tx:SetShown(true)
+            tx:SetTexture(MEDIA .. kind.icon .. ".tga")
+        end
+        f.abilName:SetText(str(w.n) and w.n or kind.word)
+        f.abilName:SetTextColor(f.col[1], f.col[2], f.col[3])
+        f.abilSay:SetText("New weapon")
+        b:Show()
+        f.abilWords:Show()
+        for _, g in ipairs(f.ghosts) do g:Show() end
+        f:Show()
+        fanNote("shown: weapon")
+        AR.FanStep(0)
+        return true
     end
     local sc, mk = AR.SCHOOL[AR.SchoolOf(item.d) or ""], AR.MARK[item.d]
     f.plan, f.t, f.entry = AR.AbFanPlan(AR.AbilLv(item)), 0, e
@@ -9396,8 +9450,14 @@ end
 -- A WEAPON CARD is a real weapon of the game: its number, its name, its
 -- KIND (one of ours, AR.ARM, from the game's own name for it, AR.ARMS.of)
 -- and ONE number, its POWER, 1 to 5, from its quality. Nothing else of the
--- item is kept. Every weapon that is in your bags or hands becomes one,
--- once an item (AR.ArmsScan; nothing of any list of items is in here).
+-- item is kept. A KILL NOW AND THEN GIVES ONE (0.1.1028; AR.ArmRoll), drawn
+-- from the weapons that have been in your bags or hands (`a.armKnown`,
+-- AR.ArmsScan; nothing of any list of items is in here). The player on
+-- 0.1.1027, which made a card of every weapon you had: "i don't like the
+-- idea of getting a weapon card for any weapon i receive. i understand the
+-- limitation of only having weapon cards that match with weapons i've
+-- seen/received, so i support that, but i think it should be random drops
+-- just like everything else."
 -- Free ones lie in `a.arms`; a held one on its card (`card.arm`), one to a
 -- card, and only a card with hands holds one (AR.ArmFits). It is in the
 -- creature's hand on the picture (AR.ArmPicture: a DressUpModel, made for
@@ -9408,6 +9468,9 @@ AR.ARMS = {
     order = { "sword", "axe", "mace", "dagger", "fist", "polearm", "staff", "wand", "bow", "gun", "crossbow", "thrown" },
     hands = { "MAINHANDSLOT", "SECONDARYHANDSLOT", "RANGEDSLOT" },
     top = 5, after = 0.6, soon = 1.5, tries = 4,
+    -- (which of the known ones a kill gives: a share by its power, the
+    -- strongest the rarest. Claude's.)
+    odds = { 16, 8, 4, 2, 1 },
     -- WHAT A WEAPON DOES (AR.ArmIn), all of it from its ONE number, its
     -- power P: every weapon `atk` more attack a point of P; a sword `edge`
     -- more again; an axe's Strike that lands causes Bleed (`bleed`: the
@@ -9495,11 +9558,12 @@ function AR.ArmKind(id)
     end
     return nil
 end
--- An item looked at: a weapon not seen before becomes a card. Returns the
--- card; nothing for anything else; false while the game has not fetched
--- its name or quality (asked for, to be looked at again).
+-- An item looked at: a weapon not seen before is KNOWN from now on (its
+-- kind, power and name), and no more than that: no card. Returns what is
+-- known of it; nothing for anything else; false while the game has not
+-- fetched its name or quality (asked for, to be looked at again).
 function AR.ArmsSee(a, id)
-    if not plain(id) or id <= 0 or a.armSeen[id] then return nil end
+    if not plain(id) or id <= 0 or a.armKnown[id] then return nil end
     local kind = AR.ArmKind(id)
     if not kind then return nil end
     local C = C_Item
@@ -9509,14 +9573,58 @@ function AR.ArmsSee(a, id)
         if type(C.RequestLoadItemDataByID) == "function" then pcall(C.RequestLoadItemDataByID, id) end
         return false
     end
+    a.armKnown[id] = { k = kind, p = AR.ArmPower(q), n = name }
+    return a.armKnown[id]
+end
+-- A card of a known weapon, among the free ones. Another of the same item
+-- is another card.
+function AR.ArmNew(a, id)
+    local K = plain(id) and a.armKnown[id] or nil
+    if type(K) ~= "table" or not AR.ARM[K.k or ""] then return nil end
     a.wuid = a.wuid + 1
-    local w = { u = a.wuid, id = id, k = kind, p = AR.ArmPower(q), n = name }
+    local w = { u = a.wuid, id = id, k = K.k, p = AR.ArmPower(K.p), n = K.n }
     a.arms[#a.arms + 1] = w
-    a.armSeen[id] = true
     return w
 end
--- Every item of your bags and hands looked at. Returns the new cards and
--- how many are still to be fetched.
+-- The known weapons' numbers, in order.
+function AR.ArmPool(a)
+    local out = {}
+    for id, K in pairs(a.armKnown) do
+        if plain(id) and type(K) == "table" and AR.ARM[K.k or ""] then out[#out + 1] = id end
+    end
+    table.sort(out)
+    return out
+end
+-- A KILL'S THIRD THROW, after the card's and the ability's: a weapon card,
+-- one of the known ones. With none known there is no throw at all. How
+-- often (Claude's): a little rarer than an ability.
+AR.ARM_DROP = { kill = 1 / 40, elite = 1 / 12, rare = 1 / 4, rareelite = 1 / 4, worldboss = 1 / 2 }
+function AR.ArmRoll(a, f, roll)
+    local pool = AR.ArmPool(a)
+    if #pool == 0 then return nil end
+    if roll() >= (AR.ARM_DROP[f.rank or ""] or AR.ARM_DROP.kill) then return nil end
+    local O, total = AR.ARMS.odds, 0
+    for _, id in ipairs(pool) do total = total + O[AR.ArmPower(a.armKnown[id].p)] end
+    local x, pick = roll() * total, pool[#pool]
+    for _, id in ipairs(pool) do
+        x = x - O[AR.ArmPower(a.armKnown[id].p)]
+        if x < 0 then
+            pick = id
+            break
+        end
+    end
+    local w = AR.ArmNew(a, pick)
+    AR.TellArm(w)
+    return w
+end
+function AR.TellArm(w)
+    if not w then return end
+    ns:Print("A weapon! " .. (str(w.n) and w.n or AR.ARM[w.k].word) .. ". (/men arena)")
+    AR.Sound("find")
+    if AR.ArmFanfare then pcall(AR.ArmFanfare, w) end
+end
+-- Every item of your bags and hands looked at. Returns what was learned
+-- and how many are still to be fetched.
 function AR.ArmsScan()
     local a = AR.Bank()
     local found, wait = {}, 0
@@ -9547,7 +9655,8 @@ function AR.ArmsScan()
     return found, wait
 end
 -- Looked at a moment after the bags changed (many changes, one look), and
--- again while something is still to be fetched. What is new is said.
+-- again while something is still to be fetched. Nothing is said: a weapon
+-- known is no find.
 function AR.ArmsSoon(try)
     if AR.armsDue or not (C_Timer and C_Timer.After) then return false end
     AR.armsDue = true
@@ -9558,9 +9667,6 @@ function AR.ArmsSoon(try)
             if MinimalUIDB then MinimalUIDB.arenaarmfail = tostring(found) end
             return
         end
-        if #found == 1 then ns:Print("Weapon card: " .. found[1].n)
-        elseif #found > 1 then ns:Print(#found .. " weapon cards.") end
-        if #found > 0 and win and win:IsShown() and S.state == "ready" then AR:Refresh() end
         if wait > 0 and (try or 1) < AR.ARMS.tries then AR.ArmsSoon((try or 1) + 1) end
     end)
     return true
@@ -9636,14 +9742,20 @@ function AR.ArmTip(b)
     end
     return AR.ShowTip(b, rows)
 end
--- A small card (as an ability's) showing a weapon: its kind's emblem and
--- word in the colour of its power, the power at the head's right. With
+-- A small card (as an ability's) showing a weapon: its kind's emblem in
+-- the colour of its power, the power at the head's right, and ITS NAME
+-- under the emblem on two lines (0.1.1028; the player on the kind's word
+-- that stood in the head: "i'd rather see the name of the weapon rather
+-- than just Axe, Wand, Wand, etc."). The head is the colour alone. With
 -- none: as it was (`slot`: an empty slot for one, the plus dim).
 function AR.ArmFill(b, w, slot)
     local kind = type(w) == "table" and AR.ARM[w.k or ""] or nil
-    b.arm, b.armSlot = kind and w or nil, slot and true or nil
-    if not kind then return false end
+    if not kind then
+        b.arm, b.armSlot = nil, slot and true or nil
+        return false
+    end
     fillAbilCard(b, nil)
+    b.arm, b.armSlot = w, slot and true or nil
     local c = AR.TierColor(AR.ArmPower(w.p))
     b.head:Show()
     b.disc:Show()
@@ -9651,8 +9763,20 @@ function AR.ArmFill(b, w, slot)
     b.icon:SetTexture(MEDIA .. kind.icon .. ".tga")
     b.icon:SetVertexColor(c[1], c[2], c[3], 1)
     b.icon:Show()
-    b.name:SetText(kind.word)
-    b.name:SetTextColor(T.text[1], T.text[2], T.text[3])
+    b.name:SetText("")
+    if not b.wname then
+        b.wname = text(b, 7, false)
+        b.wname:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 3, 4)
+        b.wname:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 4)
+        b.wname:SetHeight(18)
+        b.wname:SetJustifyH("CENTER")
+        if b.wname.SetJustifyV then b.wname:SetJustifyV("MIDDLE") end
+        b.wname:SetWordWrap(true)
+        if b.wname.SetMaxLines then b.wname:SetMaxLines(2) end
+    end
+    b.wname:SetText(str(w.n) and w.n or kind.word)
+    b.wname:SetTextColor(T.text[1], T.text[2], T.text[3])
+    b.wname:Show()
     b.lvl:SetText(tostring(AR.ArmPower(w.p)))
     b.edge(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1)
     b.band(c[1] * 0.30, c[2] * 0.30, c[3] * 0.30, 1)
@@ -9992,6 +10116,17 @@ function AR.WeaponTrial(arg)
     return true, #rec.cells
 end
 local function command(rest)
+    -- (unlisted, while weapon cards are tried out: one at once, as a kill
+    -- gives one)
+    if rest == "weapon card" then
+        local a = AR.Bank()
+        if not a then return ns:Print("The arena is switched off.") end
+        pcall(AR.ArmsScan)
+        local w = AR.ArmRoll(a, { rank = "worldboss" }, function() return math.random() * 0.49 end)
+        if not w then return ns:Print("No weapon is known yet: one has to have been in your bags or hands.") end
+        if win and win:IsShown() then AR:Refresh() end
+        return
+    end
     -- (weapons in hand, a trial: `weapon`, `weapon <item>`, `weapon off`)
     local wpn = type(rest) == "string" and rest:match("^weapon%s*(.-)%s*$")
     if wpn then
