@@ -1462,7 +1462,7 @@ AR.ARTS = {
     { "holdout", "Holdout", "grave", "bound", 0, { always = { { "ward", 0.3, last = true } } } },
     -- (grace)
     { "demonbane", "Demonbane", "grace", "stat_holy_dmg", 0, { always = { { "might", 0.25, vs = { "Demon", "Undead" } }, { "might", -0.08, kin = "Demon" } } } },
-    { "wellspring", "Wellspring", "grace", "stat_heal", 0, { always = { { "regen", 0.03 } } } },
+    { "wellspring", "Wellspring", "grace", "stat_heal", 0, { sta = true, always = { { "regen", 0.03 } } } },
     { "mercy", "Mercy", "grace", "role_healer", 0, { always = { { "heal", 0.2 } } } },
     { "shelter", "Shelter", "grace", "class_paladin", 0, { always = { { "ward", 0.05, to = "party" } } } },
     { "shepherd", "Shepherd", "grace", "class_priest", 0, { always = { { "regen", 0.02, to = "others" } } } },
@@ -1477,6 +1477,22 @@ AR.ARTS = {
     { "circle", "Binding Circle", "hex", "star", 0, { always = { { "ward", 0.08, to = "Demon" } } } },
     { "evileye", "Evil Eye", "hex", "eye", 0, { always = { { "onhit", { "mark", 2, 0.08 } } } } },
     { "darkbargain", "Dark Bargain", "hex", "bound", 0, { always = { { "might", 0.25 }, { "ward", -0.15 } } } },
+    -- FED BY STAMINA (0.1.1067). Asked "do we have any abilities that scale
+    -- with Stamina?" and told none, the player: "yes, add as many as you can
+    -- think of that doesn't start to bloat. i don't imagine we'll get as
+    -- many as the other types, but that's ok." `sta = true`: what it deals,
+    -- heals or shields is a share of the HEALTH ITS OWN CARD HAS AT THE
+    -- MOST, which is what Stamina gives; nothing of the fight's pace, of a
+    -- weapon or of another stat is in it, so its line is the number itself
+    -- ("Damage 50% of own Health"). Seven, last in the list so that no
+    -- older one moves: which, their names and every share are Claude's.
+    { "barge", "Barge", "iron", "armor_mail", 3, { sta = true, hit = 0.5 } },
+    { "hunker", "Hunker", "iron", "stat_defense", 4, { sta = true, to = "self", on = { { "shield", 3, 0.3 } } } },
+    { "palisade", "Palisade", "iron", "armor_plate", 5, { sta = true, to = "party", on = { { "shield", 2, 0.15 } } } },
+    { "overrun", "Overrun", "wild", "prof_hide", 5, { sta = true, to = "foes", hit = 0.25 } },
+    { "lickwounds", "Lick Wounds", "fang", "skin", 4, { sta = true, to = "self", heal = 0.3 } },
+    { "heft", "Heft", "iron", "stat_sta", 0, { sta = true, always = { { "heft", 0.04 } } } },
+    { "carapace", "Carapace", "wild", "armor_leather", 0, { sta = true, always = { { "open", { "shield", 3, 0.2 } } } } },
 }
 -- An ability's words, made from what it does: the short ones (a rule's
 -- line) and the long ones (its tooltip).
@@ -1494,8 +1510,9 @@ end
 -- it can be done are facts apart (AR.AbilTo, AR.AbilStat, `ab.cd`), shown
 -- as marks on its small card and as one line of its tooltip.
 -- (a status, as a line: its name, what it does, how long)
-function AR.FxSays(o, spell, foe, bare, up, pw)
+function AR.FxSays(o, spell, foe, bare, up, pw, of)
     local k, n, v = o[1], o[2], o[3]
+    of = of or " Base"
     local fx = AR.FX[k]
     local r = span(n, foe)
     -- (a hurt by the round: its share of the Attack or Spell Base, as a
@@ -1503,8 +1520,8 @@ function AR.FxSays(o, spell, foe, bare, up, pw)
     if fx.dot then return fx.word .. " " .. pct(v * (pw or 1)) .. " Base a " .. (foe and "round" or "turn") .. ", " .. r end
     -- (what comes of a card's healing: its share of the card's Healing
     -- Base, `up` times as much for the ability's level)
-    if k == "shield" then return "Shield " .. pct(v * (up or 1)) .. " Base, " .. r end
-    if k == "regen" then return "Regen " .. pct(v * (up or 1)) .. " Base a turn, " .. r end
+    if k == "shield" then return "Shield " .. pct(v * (up or 1)) .. of .. ", " .. r end
+    if k == "regen" then return "Regen " .. pct(v * (up or 1)) .. of .. " a turn, " .. r end
     local does = k == "weak" and "hits 30% softer" or k == "blind" and "misses more" or k == "mark" and ("takes " .. pct(v) .. " more")
         or k == "seal" and "no spells or tricks" or k == "ward" and ("takes " .. pct(v) .. " less") or k == "might" and ("hits " .. pct(v) .. " harder")
         or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of attacks") or ""
@@ -1528,7 +1545,8 @@ end
 --   "regen" (a share of its health each turn of its own), "heal" (heals
 --   more), "shrug" (what an enemy's attack would leave fails so often),
 --   "onhit" { status, turns, worth } (its plain Attacks leave it), "open"
---   { status, turns, worth } (it has it from its first turn);
+--   { status, turns, worth } (it has it from its first turn), "heft" (its
+--   attacks add a share of its own health: 0.1.1067);
 --   when: kin = kind (FOR EACH other of that kind in the party), nokin =
 --   kind (with none), row = "front" | "back" (its own seat), under / over
 --   = a share of its health, fury (by the health it has lost), turns = n
@@ -1550,7 +1568,8 @@ end
 AR.ALWAYS_PACE = 3
 AR.KIND_MANY = { Undead = "Undead", Dragonkin = "Dragonkin" }
 function AR.KindMany(kind) return AR.KIND_MANY[kind] or (kind .. "s") end
-function AR.AlwaysSays(e, pw, up)
+AR.OWN = " of own Health"
+function AR.AlwaysSays(e, pw, up, of)
     local k, v = e[1], e[2]
     pw = (type(v) == "number" and v < 0) and 1 or (pw or 1)
     local many = e.to ~= nil
@@ -1573,7 +1592,8 @@ function AR.AlwaysSays(e, pw, up)
     elseif k == "heal" then s = (many and "heal " or "Heals ") .. pct(v * pw) .. " more"
     elseif k == "shrug" then s = "Resists stun, poison, weak and blind: " .. pct(min(1, v * pw))
     elseif k == "onhit" then s = "Attacks leave " .. AR.FxSays(v, false, true, nil, nil, pw)
-    elseif k == "open" then s = "First turn: " .. AR.FxSays(v, false, false, nil, up) end
+    elseif k == "heft" then s = "Attacks add " .. pct(v * pw) .. AR.OWN
+    elseif k == "open" then s = "First turn: " .. AR.FxSays(v, false, false, nil, up, nil, of) end
     if not s then return "" end
     if e.fury then s = s .. " as its health drops" end
     if e.kin then s = s .. " for each other " .. e.kin .. " in the party" end
@@ -1738,9 +1758,10 @@ end
 function AR.ArtText(ab, up, pw, hw)
     if ab.always then
         local lines = {}
-        for i, e in ipairs(ab.always) do lines[i] = AR.AlwaysSays(e, pw, up) end
+        for i, e in ipairs(ab.always) do lines[i] = AR.AlwaysSays(e, pw, up, ab.sta and AR.OWN or nil) end
         return "always on", lines
     end
+    local of = ab.sta and AR.OWN or " Base"
     local to = ab.to or "foe"
     local foe = to == "foe" or to == "foes"
     local out, tags = {}, {}
@@ -1751,7 +1772,7 @@ function AR.ArtText(ab, up, pw, hw)
             -- ("Damage", not "Blow", and its share always said, since
             -- 0.1.1017: the player, "i'm questioning the "Blow" term")
             local s = n > 1 and (n .. (ab.spell and " spells" or " hits")) or (ab.spell and "Spell damage" or "Damage")
-            s = s .. (n > 1 and ", " or " ") .. pct(ab.hit * (hw or pw or 1)) .. " Base" .. (n > 1 and " each" or "")
+            s = s .. (n > 1 and ", " or " ") .. pct(ab.hit * (hw or pw or 1)) .. of .. (n > 1 and " each" or "")
             out[#out + 1] = s
             if ab.sure and not ab.spell then out[#out + 1] = "Can't miss" end
             tags[1] = (n > 1 and (n .. (ab.spell and " spells" or " attacks")) or (ab.spell and "a spell" or (ab.hit >= 1.5 and "a hard attack" or "an attack"))) .. (each and ", all" or "")
@@ -1778,10 +1799,10 @@ function AR.ArtText(ab, up, pw, hw)
             if #tags < 2 then tags[#tags + 1] = AR.FX[o[1]].word:lower() end
         end
     else
-        if ab.heal then out[#out + 1] = "Heals " .. pct(ab.heal * (up or 1)) .. " Base" end
+        if ab.heal then out[#out + 1] = "Heals " .. pct(ab.heal * (up or 1)) .. of end
         if ab.cleanse then out[#out + 1] = "Cleanse" end
         if ab.cool then out[#out + 1] = "Other cooldowns " .. span(ab.cool) .. " shorter" end
-        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, up) end
+        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, up, nil, of) end
         if ab.guard then
             out[#out + 1] = "Takes the enemy's next " .. ab.guard[1] .. " attacks, " .. pct(ab.guard[2]) .. " softer"
             out[#out + 1] = "Front row only"
@@ -1864,11 +1885,13 @@ function AR.AbilDoes(d)
     return nil
 end
 -- The stat that makes it worth more: Strength a blow and what a blow
--- leaves, Intellect a spell, Spirit a healing and a shield. None for what
+-- leaves, Intellect a spell, Spirit a healing and a shield, Stamina what
+-- is a share of its own health (`sta`: 0.1.1067). None for what
 -- is worth the same on any card (a ward, a mark, a guard).
 function AR.AbilStat(ab)
     if type(ab) ~= "table" then return nil end
     if not ab.art then return ab.stat end
+    if ab.sta then return "sta" end
     if ab.always then
         for _, e in ipairs(ab.always) do
             if e[1] == "onhit" and AR.FX[e[2][1]].dot then return "str" end
@@ -2921,7 +2944,10 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- a miss. Might, a mark and a ward make it harder or softer; a shield
     -- takes it first; thorns give a share of it back.)
     local doing
-    local function blow(a, t, spell, soft, sure)
+    -- (`base`: the blow is of this much and not of its Attack at the
+    -- fight's pace: an ability fed by Stamina, a share of its health.
+    -- A weapon's share is not in such a one.)
+    local function blow(a, t, spell, soft, sure, base)
         local A, me, him = all[a], st[a], st[t]
         if not spell and not sure and rng() < AR.MissAt(all[t], me.hexed > 0) + val(t, "blur") + (arm[t] and arm[t].dodge or 0)
             + AR.PassOf(st, t, "blur", a) + AR.PassOf(st, t, "agi", a) * AR.DODGE_PT - AR.PassOf(st, a, "aim", t) then
@@ -2929,8 +2955,13 @@ function AR.Battle(party, boss, rng, tell, choose)
             return false
         end
         local m = max(0.1, 1 + val(a, "might") + AR.PassOf(st, a, "might", t) + (spell and AR.PassOf(st, a, "spell", t) or 0)) * (1 + val(t, "mark"))
-            * (1 - min(0.9, val(t, "ward") + AR.PassOf(st, t, "ward", a))) * (arm[a] and (spell and arm[a].spell or arm[a].atk) or 1)
-        local dmg = max(1, floor((spell and A.spell or A.atk) * (0.55 + 0.45 * rng()) * pace * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m))
+            * (1 - min(0.9, val(t, "ward") + AR.PassOf(st, t, "ward", a))) * (base and 1 or (arm[a] and (spell and arm[a].spell or arm[a].atk) or 1))
+        local dice = 0.55 + 0.45 * rng()
+        local raw = (base or (spell and A.spell or A.atk)) * dice * (base and 1 or pace) * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m
+        -- (always on: its attacks add a share of its own health)
+        local hf = (not spell and not base) and AR.PassOf(st, a, "heft", t) or 0
+        if hf > 0 then raw = raw + me.max * hf * dice * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m end
+        local dmg = max(1, floor(raw))
         local sh, soak = him.fx.shield, nil
         if sh then
             soak = min(dmg, sh.v)
@@ -2967,6 +2998,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     local function worth(a, t, k, v, ab, pw)
         local fx = AR.FX[k]
         if fx.dot then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a, ab.spell or ab.reach) * pw)) end
+        if (k == "regen" or k == "shield") and ab.sta then return max(1, floor(st[a].max * v * pw * (1 + AR.PassOf(st, a, "heal")) + 0.5)) end
         if k == "regen" or k == "shield" then return max(1, floor((all[a].heal or floor(st[t].max * AR.MEND)) * v * pw * (arm[a] and arm[a].spell or 1) * (1 + AR.PassOf(st, a, "heal")) + 0.5)) end
         if fx.cap then return min(fx.cap, v * pw) end
         return fx.scales and v * pw or v
@@ -3016,7 +3048,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                     landed = false
                     for _ = 1, ab.hits or 1 do
                         if out(t) or out(a) then break end
-                        local _, dmg = blow(a, t, ab.spell, m, ab.sure)
+                        local _, dmg = blow(a, t, ab.spell, m, ab.sure, ab.sta and me.max or nil)
                         if dmg then landed, total = true, total + dmg end
                     end
                     landed = landed and not out(t)
@@ -3047,7 +3079,7 @@ function AR.Battle(party, boss, rng, tell, choose)
             for _, t in ipairs(list) do
                 local s = st[t]
                 if ab.heal and s.hp < s.max then
-                    local heal = min(s.max - s.hp, max(1, floor((A.heal or floor(s.max * AR.MEND)) * ab.heal * pw * (arm[a] and arm[a].spell or 1) * (1 + AR.PassOf(st, a, "heal")) + 0.5)))
+                    local heal = min(s.max - s.hp, max(1, floor((ab.sta and me.max or (A.heal or floor(s.max * AR.MEND))) * ab.heal * pw * (ab.sta and 1 or (arm[a] and arm[a].spell or 1)) * (1 + AR.PassOf(st, a, "heal")) + 0.5)))
                     s.hp = s.hp + heal
                     say({ k = "mend", a = a, t = t, heal = heal, hp = s.hp })
                 end
@@ -5429,6 +5461,7 @@ function AR.AbilLines(d, f, lv)
     if not ab then return nil end
     local up, pw = AR.HealUp(f, lv), AR.AbilPower(lv)
     local hw = AR.HitUp(f, lv, ab.spell or d == "bolt")
+    if ab.sta then up, hw = pw, pw end
     if up == 1 and pw == 1 and hw == 1 then return ab.lines end
     if d == "mend" then return { "Heals " .. pct(up) .. " Base" } end
     if not ab.art then

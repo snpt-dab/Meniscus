@@ -498,7 +498,7 @@ check('4k what is cooling is told with the fight: the first thing said in a card
       ev('okUse') and ev('okRun') and ev('okWho') and ev('okOwn') and not ev('early') and ev('tags') > 100 and ev('bolts') > 40 and ev('okBolt') and ev('quietR.events') is None,
       (ev('okUse'), ev('okRun'), ev('okWho'), ev('okOwn'), ev('early'), ev('tags'), ev('bolts'), ev('okBolt')))
 check('4l a mark for each thing a card can do that takes turns to come back, once each: what its rules name first, in the rules\' order, then the rest of what it has, those told apart as used by no rule; seven at most; every such ability has an emblem that is a file, and a colour, and nothing else has one but what is always on (0.1.1060); the dark share is the turns left of the turns it takes; where it should be is a straight way from one share to the next over the steps to the card\'s next turn; drawn, it never jumps: whole in a quarter second when used, and a sudden drop takes four tenths at most; the steps to a fighter\'s next turn are counted from the fight\'s list',
-      ev('marksA') == 'mend,bolt' and ev('marksN') == 0 and ev('noMark') == '' and all(os.path.exists(os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media', f + '.tga')) for f in ev('markFiles').split(' ')) and len(ev('markFiles').split(' ')) == 152
+      ev('marksA') == 'mend,bolt' and ev('marksN') == 0 and ev('noMark') == '' and all(os.path.exists(os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media', f + '.tga')) for f in ev('markFiles').split(' ')) and len(ev('markFiles').split(' ')) == 159
       and ev('AR.CoolShare("mend", 3)') == 1 and abs(ev('AR.CoolShare("mend", 2)') - 2 / 3) < 1e-9 and ev('AR.CoolShare("mend", 0)') == 0 and ev('AR.CoolShare("bolt", 1)') == 0.5 and ev('AR.CoolShare("mend", 9)') == 1 and ev('AR.CoolShare("strike", 1)') == 0 and ev('AR.CoolShare("mend", nil)') == 0 and ev('AR.CoolShare(nil, 1)') == 0
       and ev('mkAll') == 'venom,mend,stun,bolt' and ev('idles') == '0011' and ev('mkMost') == 7 and ev('AR.MARK_MOST') == 7
       and ev('AR.CoolAt(1, 0, 0, 4)') == 1 and ev('AR.CoolAt(1, 0, 2, 4)') == 0.5 and ev('AR.CoolAt(1, 0, 9, 4)') == 0 and ev('AR.CoolAt(1, 0, -1, 4)') == 1 and ev('AR.CoolAt(0.5, 0.5, 1, 0)') == 0.5 and abs(ev('AR.CoolAt(1, 2 / 3, 1, 2)') - 5 / 6) < 1e-9
@@ -3256,7 +3256,7 @@ check('25h an ability levels by itself, by every USE of it in a fight (0.1.1018;
       (ae('rises'), ae('words'), ae('x1'), ae('x2'), ae('x3'), ae('x3b'), ae('x3c'), ae('x4'), ae('l4'), ae('g2lv'), ae('g2xp')))
 ax('PRINTS = {}; nA, nD, rl = #a.abils, #a.deck, a.rolls; kc, ki = AR.KillRoll(10, fixed(0.5, 1 / 30 - 0.001, 0.999)); told = PRINTS[#PRINTS]; kc2, ki2 = AR.KillRoll(10, fixed(0.5, 1 / 30)); kc3, ki3 = AR.KillRoll(10, fixed(0.5, 0, 0)); kc4, ki4 = AR.KillRoll(10, fixed(0.5, 0, 0.126)); pool10 = AR.AbilPool(AR.Fighter(10, 1))')
 check('25i a kill throws for an ability apart from its throw for a card (one in thirty; one in ten of an elite, one in three of a rare, one in two of a world boss): any of the hundred, whatever the creature (the throw after the chance says whether it is one of the schools the creature leans to: 26r); it is said in the chat, and no card comes with it',
-      ae('kc') is None and ae('ki.d') == 'darkbargain' and ae('ki.lv') == 1 and ae('told') == 'An ability! Dark Bargain. (/men arena)' and ae('ki2') is None and ae('#pool10') > 8 and ae('ki3.d') == ae('pool10[1]') and ae('ki4.d') == ae('pool10[math.floor(0.126 * #pool10) + 1]') and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
+      ae('kc') is None and ae('ki.d') == 'carapace' and ae('ki.lv') == 1 and ae('told') == 'An ability! Carapace. (/men arena)' and ae('ki2') is None and ae('#pool10') > 8 and ae('ki3.d') == ae('pool10[1]') and ae('ki4.d') == ae('pool10[math.floor(0.126 * #pool10) + 1]') and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
       and ae('AR.ABIL_DROP.kill') == 1 / 30 and ae('AR.ABIL_DROP.elite') == 1 / 10 and ae('AR.ABIL_DROP.rare') == 1 / 3 and ae('AR.ABIL_DROP.rareelite') == 1 / 3 and ae('AR.ABIL_DROP.worldboss') == 1 / 2 and ae('AR.DROP.kill') == 1 / 50, (ae('told'), ae('ki4.d')))
 # on the page and in the tray
 ax('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank(); LY = AR.Layout; TR = win.tray; TC = TR.cards; C[1].scripts.OnClick(C[1]); pg = win.page; SL = pg.aslots; OW = pg.aown; c1 = S.cards[1]; f1 = AR.OfCard(c1, 1); nS = AR.AbilSlots(c1, f1)')
@@ -3431,9 +3431,9 @@ schoolFiles = {}; for _, k in ipairs(AR.SCHOOLS) do schoolFiles[#schoolFiles + 1
 function Sh(d) return AR.ABIL[d].short end
 ''')
 MEDIA = os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media')
-check('26a A HUNDRED ABILITIES: the eight of before first and as they were, ninety-two more that are data; no id and no name twice; each has its school, a cooldown of two to five turns (or none at all: the forty-six that are always on, 0.1.1060), the rule it starts with, an emblem that is a file in its school\'s colour, short and long words, and can be slotted',
-      be('#AR.ABILS') == 152 and be('arts') == 144 and be('bad') == '' and be('first8') == 'mend,guard,stun,bolt,venom,plague,hex,bane' and be('AR.ABIL.mend.art') is None and be('L("mend")') == 'Heals 100% Base' 
-      and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in be('emblems').split(' ')) and be('#AR.SCHOOLS') == 10 and be('schools') == 'fang 15, venom 16, iron 20, ember 12, frost 13, storm 15, grave 16, grace 17, wild 15, hex 13',
+check('26a A HUNDRED ABILITIES: the eight of before first and as they were, ninety-two more that are data; no id and no name twice; each has its school, a cooldown of two to five turns (or none at all: the forty-eight that are always on, 0.1.1060; seven fed by Stamina since 0.1.1067), the rule it starts with, an emblem that is a file in its school\'s colour, short and long words, and can be slotted',
+      be('#AR.ABILS') == 159 and be('arts') == 151 and be('bad') == '' and be('first8') == 'mend,guard,stun,bolt,venom,plague,hex,bane' and be('AR.ABIL.mend.art') is None and be('L("mend")') == 'Heals 100% Base' 
+      and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in be('emblems').split(' ')) and be('#AR.SCHOOLS') == 10 and be('schools') == 'fang 16, venom 16, iron 24, ember 12, frost 13, storm 15, grave 16, grace 17, wild 17, hex 13',
       (be('#AR.ABILS'), be('arts'), be('bad'), be('schools')))
 check('26b an ability\'s words are made from what it does, a short line for each thing: a blow and what it leaves; several blows; a spell on every enemy; what reaches the back row; what is harder on the weak; what a card does for itself, an ally, the party; what it costs. No sentence, no full stop. The line under its name: its school, who it is for where that is not one enemy, the stat that feeds it, how often',
       be('L("gash")') == "Damage 100% Base|Bleed 25% Base a round, 3 rounds"
@@ -3690,8 +3690,8 @@ wp = AR.AbilPool(wolf)
 d1 = roll(wolf, 0, 0.59, 0); d2 = roll(wolf, 0, 0.6, 0); d3 = roll(wolf, 0, 0.59, 0.999); d4 = roll(odd, 0, 0.999); d5 = roll(odd, 0, 0); d6 = roll(wolf, 0.99, 0, 0)
 ''')
 check('26r what drops what: a creature leans to the schools of its kind and of what it does (a beast: fang, venom, wild; an undead caster: ember, frost, storm, grave, hex; a healer: iron, grace); six in ten of its abilities are of those, the rest any of the hundred; one of no known kind gives any',
-      be('sch(wolf)') == 'fang,venom,wild' and be('sch(lich)') == 'ember,frost,storm,grave,hex' and be('sch(priest)') == 'iron,grace' and be('sch(odd)') == '' and be('#wp') == 46 and be('inSchools(wolf)') and be('inSchools(lich)') and be('AR.ABIL_LEAN') == 0.6
-      and be('d1') == be('wp[1]') and be('d2') == 'mend' and be('d3') == be('wp[#wp]') and be('d4') == 'darkbargain' and be('d5') == 'mend' and be('d6') is None and be('#AR.AbilPool(odd)') == 0, (be('sch(wolf)'), be('sch(lich)'), be('sch(priest)'), be('#wp'), be('d1'), be('d2'), be('d3'), be('d4'), be('d5')))
+      be('sch(wolf)') == 'fang,venom,wild' and be('sch(lich)') == 'ember,frost,storm,grave,hex' and be('sch(priest)') == 'iron,grace' and be('sch(odd)') == '' and be('#wp') == 49 and be('inSchools(wolf)') and be('inSchools(lich)') and be('AR.ABIL_LEAN') == 0.6
+      and be('d1') == be('wp[1]') and be('d2') == 'mend' and be('d3') == be('wp[#wp]') and be('d4') == 'carapace' and be('d5') == 'mend' and be('d6') is None and be('#AR.AbilPool(odd)') == 0, (be('sch(wolf)'), be('sch(lich)'), be('sch(priest)'), be('#wp'), be('d1'), be('d2'), be('d3'), be('d4'), be('d5')))
 
 # 27. The ability card's header and marks, the lock, the tray's filter, the lanes (0.1.1006). The player on
 # 0.1.1003: "ability cards: let's add some icons to it. rounds for cooldown, stat that affects it, etc. simplify
@@ -8458,7 +8458,7 @@ coven=Hits 9% harder for each other Demon in the party
 circle=Demons in the party: take 8% less
 evileye=Attacks leave Mark: takes 8% more, 2 rounds
 darkbargain=Hits 25% harder|Takes 15% more'''
-check('68k forty-six of them, by who is in the party first; each says what it does in a line or two, with its number', ke('nAlways') == 46 and ke('all46') == ALL46, ke('all46'))
+check('68k forty-eight of them (two fed by Stamina since 0.1.1067), by who is in the party first; each says what it does in a line or two, with its number', ke('nAlways') == 48 and ke('all46') == ALL46 + '\nheft=Attacks add 4% of own Health\ncarapace=First turn: Shield 20% of own Health, 3 turns', ke('all46'))
 check('68l its words at its level (a share grows, a penalty does not, Agility to a tenth); its tooltip says "Always on" where the rounds to come back stand, with a check; who it is for, on its own side; what it does; it has no cooldown, can be slotted, and nothing that is used is always on',
       ke('lv3') == 'Hits 10% harder for each other Beast in the party' and ke('lv5bane') == 'Hits 35% harder against Demons and Undead|Hits 8% softer for each other Demon in the party' and ke('lv5agi') == 'Agility +4.2' and ke('lv5tip') == 'Attacks leave Poison 17% Base a round, 2 rounds'
       and ke('rowsBond') == 'Pack Bond / [school_fang] Fang / [up] Self / [check] Always on / [buff] Hits 8% harder for each other Beast in the party' and ke('rowsAlpha') == 'Alpha / [school_fang] Fang / [group] Beasts / [check] Always on / [buff] Beasts in the party: hit 8% harder'
@@ -8763,6 +8763,61 @@ check('71d an affliction\'s name as it lands is in that colour too (Weak, Blind 
       and e69('old') == 'venom=%s | bane=%s | plague=%s | hex=%s' % (PO, PO, VI, VI)
       and e69('tr') == '-4 %s | -4 %s | -4 0.98 0.58 0.24 | -4 1.00 1.00 1.00 | Bleed %s | Ward %s | Poison %s | Weak %s | Stunned %s' % (CR, PO, CR, GR, PO, VI, GO)
       and e69('marks') == '%s | %s | 0.45 0.85 0.35 | %s | %s | 0.98 0.58 0.24 | 0.98 0.58 0.24' % (CR, PO, GO, GO), (e69('nm'), e69('old'), e69('tr'), e69('marks')))
+# 72. ABILITIES FED BY STAMINA (0.1.1067). Asked "do we have any abilities that scale with Stamina?" and told none, the player: "yes, add as many as you can
+# think of that doesn't start to bloat. i don't imagine we'll get as many as the other types, but that's ok."
+kx(r"""
+AR.HASTE.most = 1
+words72 = {}; for _, d in ipairs({ "barge", "hunker", "palisade", "overrun", "lickwounds", "heft", "carapace" }) do local ab = AR.ABIL[d]; words72[#words72 + 1] = ab.word .. " (" .. ab.school .. ", " .. tostring(ab.cd) .. "): " .. table.concat(ab.lines, "|") .. " / " .. ab.short .. " / " .. tostring(ab.when) end; words72 = table.concat(words72, "\n")
+stat72 = {}; for i, d in ipairs({ "barge", "hunker", "palisade", "overrun", "lickwounds", "heft", "carapace", "wellspring", "maul", "pyre", "reprieve", "aegis", "glaze", "shepherd", "thickhide", "guard" }) do stat72[i] = d .. "=" .. tostring(AR.AbilStat(AR.ABIL[d])) end; stat72 = table.concat(stat72, " ")
+function rowHas(d, w) for _, r in ipairs(AR.AbilRows(d)) do if r[1]:find(w, 1, true) then return true end end; return false end
+rowSta = tostring(rowHas("barge", "Stamina")) .. tostring(rowHas("carapace", "Stamina")) .. tostring(rowHas("maul", "Stamina")) .. tostring(rowHas("maul", "Strength"))
+-- the fight (constant dice: 0.775 of the most; an Attack of 100 lands 77)
+function P72(d, hp, atk, row, lv, arm, heal) local f = fr("P", hp or 1000, atk or 100, row or "front", 50, type(d) == "table" and d or { [d] = true }, { { w = "always", d = type(d) == "table" and d[0] or d } }); if lv then f.alv = { [type(d) == "table" and d[0] or d] = lv } end; f.arm = arm; f.heal = heal; return f end
+function took72(r, t) for _, e in ipairs(r.events) do if e.t == t and (e.k == "hit" or e.k == "spell") then return e.dmg .. "s" .. tostring(e.soak) end end end
+barge = first(go({ P72("barge") }, EN(), 1), 1); bargeWeak = first(go({ P72("barge", 1000, 1) }, EN(), 1), 1); bargeBig = first(go({ P72("barge", 2000) }, EN(), 1), 1)
+bargeBack = first(go({ ally("Beast"), P72("barge", 1000, 100, "back") }, EN(), 1), 2); bargeLv = first(go({ P72("barge", 1000, 100, "front", 3) }, EN(), 1), 1); lv3 = math.floor(1000 * 0.775 * 0.5 * AR.AbilPower(3))
+axe = { k = "axe", p = 3 }; bargeAxe = first(go({ P72("barge", 1000, 100, "front", nil, axe) }, EN(), 1), 1); maul0 = first(go({ P72("maul") }, EN(), 1), 1); maulAxe = first(go({ P72("maul", 1000, 100, "front", nil, axe) }, EN(), 1), 1)
+over = {}; do local r = go({ P72("overrun") }, foes(EN(), EN()), 1); for _, e in ipairs(r.events) do if e.a == 1 and e.k == "hit" then over[#over + 1] = e.t .. "=" .. e.dmg end end end; over = table.concat(over, " ")
+-- (an enemy of Attack 500 lands 387: what a shield takes of it)
+hunk = took72(go({ P72("hunker") }, EN(nil, 100000, 500), 1), 1); hunkSpi = took72(go({ P72("hunker", 1000, 100, "front", nil, { k = "staff", p = 3 }, 999) }, EN(nil, 100000, 500), 1), 1); hunkBig = took72(go({ P72("hunker", 2000) }, EN(nil, 100000, 500), 1), 1)
+hunkLv = took72(go({ P72("hunker", 1000, 100, "front", 3) }, EN(nil, 100000, 500), 1), 1); hunkLvWant = (387 - math.floor(300 * AR.AbilPower(3) + 0.5)) .. "s" .. math.floor(300 * AR.AbilPower(3) + 0.5)
+-- (a fight whose pace is far over 1: an Attack lands that many times harder, a hit of its health does not)
+do local p, e = P72("barge", 1000, 10), EN(nil, 100000, 10); pace72 = AR.PaceOf({ p, e }); bargePace = first(AR.Battle({ p }, e, K(0.5), true), 1); local q = P72("maul", 1000, 10); maulPace = first(AR.Battle({ q }, EN(nil, 100000, 10), K(0.5), true), 1) end
+aeg = took72(go({ P72("aegis", 1000, 100, "front", nil, nil, 100) }, EN(nil, 100000, 500), 1), 1); aegSpi = took72(go({ P72("aegis", 1000, 100, "front", nil, nil, 200) }, EN(nil, 100000, 500), 1), 1)
+pali = took72(go({ P72("palisade"), ally("Beast", "front", {}, 400) }, EN(nil, 100000, 500), 1), 2)
+lick = evs(go({ P72("lickwounds") }, EN(nil, 100000, 500), 2), "mend", 1); lickSpi = evs(go({ P72("lickwounds", 1000, 100, "front", nil, { k = "staff", p = 3 }, 999) }, EN(nil, 100000, 500), 2), "mend", 1); lickBig = evs(go({ P72("lickwounds", 3000) }, EN(nil, 100000, 500), 2), "mend", 1)
+-- (always on)
+function H72(keys, hp, rule, spell) local f = fr("P", hp or 1000, 100, "front", 50, keys, rule and { { w = "always", d = rule } } or {}); f.spell = spell; return f end
+heft = first(go({ H72({ heft = true }) }, EN(), 1), 1); heftBig = first(go({ H72({ heft = true }, 2000) }, EN(), 1), 1); heftBolt = first(go({ H72({ heft = true, sorcery = true }, 1000, "bolt", 100) }, EN(), 1), 1, "spell"); bolt72 = first(go({ H72({ sorcery = true }, 1000, "bolt", 100) }, EN(), 1), 1, "spell")
+heftBarge = first(go({ H72({ heft = true, barge = true }, 1000, "barge") }, EN(), 1), 1); heftMaul = first(go({ H72({ heft = true, maul = true }, 1000, "maul") }, EN(), 1), 1)
+cara = took72(go({ H72({ carapace = true }) }, EN(nil, 100000, 500), 1), 1); caraBig = took72(go({ H72({ carapace = true }, 2000) }, EN(nil, 100000, 500), 1), 1)
+-- its words at a level, with a weapon in hand
+fAxe = { arm = axe }; lines72 = table.concat(AR.AbilLines("barge", fAxe, 3), "|") .. " / " .. table.concat(AR.AbilLines("hunker", { arm = { k = "staff", p = 3 } }, 3), "|") .. " / " .. table.concat(AR.AbilLines("lickwounds", { arm = { k = "staff", p = 3 } }, 3), "|") .. " / " .. table.concat(AR.AbilLines("carapace", fAxe, 3), "|") .. " / " .. table.concat(AR.AbilLines("heft", fAxe, 3), "|")
+want72 = "Damage " .. math.floor(50 * AR.AbilPower(3) + 0.5) .. "% of own Health / Shield " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 turns / Heals " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health / First turn: Shield " .. math.floor(20 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 turns / Attacks add " .. math.floor(4 * AR.AbilPower(3) + 0.5) .. "% of own Health"
+maulLines = (AR.AbilLines("maul", fAxe, 1)[1] ~= AR.AbilLines("maul", {}, 1)[1])
+AR.HASTE.most = 1
+""")
+check('72a seven abilities fed by Stamina: five that are used (a hit, a hit on all, a shield of its own, a shield for the party, a healing of its own) and two that are always on; each says its share "of own Health" and not of a Base',
+      ke('words72') == """Barge (iron, 3): Damage 50% of own Health / an attack / always
+Hunker (iron, 4): Shield 30% of own Health, 3 turns / self: shield / always
+Palisade (iron, 5): Shield 15% of own Health, 2 turns / party: shield / always
+Overrun (wild, 5): Damage 25% of own Health / an attack, all / always
+Lick Wounds (fang, 4): Heals 30% of own Health / self: heal / me50
+Heft (iron, nil): Attacks add 4% of own Health / always on / always
+Carapace (wild, nil): First turn: Shield 20% of own Health, 3 turns / always on / always""", ke('words72'))
+check('72b they are marked with Stamina, on their tooltips too; so is Wellspring, which gives back a share of its own health; the others keep theirs (a hit Strength, a spell Intellect, a healing or a shield Spirit, the rest none)',
+      ke('stat72') == 'barge=sta hunker=sta palisade=sta overrun=sta lickwounds=sta heft=sta carapace=sta wellspring=sta maul=str pyre=int reprieve=spi aegis=spi glaze=spi shepherd=nil thickhide=nil guard=nil' and ke('rowSta') == 'truetruefalsetrue', (ke('stat72'), ke('rowSta')))
+check('72c a hit of one is a share of the health its card has at the most: the same whatever its Attack and whatever it holds (a Maul is harder with an axe), twice with twice the health, softer from the back row as any melee is, harder at a level; on all, each takes it; the fight\'s pace is not in it (a Maul\'s is)',
+      ke('barge') == 387 and ke('bargeWeak') == 387 and ke('bargeBig') == 775 and ke('bargeBack') == 271 and ke('bargeLv') == ke('lv3') > 387 and ke('bargeAxe') == 387 and ke('maulAxe') > ke('maul0') == 124 and ke('over') == '3=193 4=193' and ke('pace72') > 100 and ke('bargePace') == 387 and ke('maulPace') > 1000,
+      (ke('barge'), ke('bargeWeak'), ke('bargeBig'), ke('bargeBack'), ke('bargeLv'), ke('lv3'), ke('bargeAxe'), ke('maul0'), ke('maulAxe'), ke('over')))
+check('72d a shield and a healing of one are a share of ITS health too: no Spirit and no staff makes them more (an Aegis grows with Spirit), twice the health does; the party\'s shield is by the health of the one who casts it',
+      ke('hunk') == '87s300' and ke('hunkSpi') == '87s300' and ke('hunkLv') == ke('hunkLvWant') != '87s300' and ke('hunkBig') == '0s387' and ke('aeg') != ke('aegSpi') and ke('pali') == '237s150' and ke('lick') == '2:300' and ke('lickSpi') == '2:300' and ke('lickBig') == '2:387',
+      (ke('hunk'), ke('hunkSpi'), ke('hunkLv'), ke('hunkLvWant'), ke('pace72'), ke('bargePace'), ke('maulPace'), ke('hunkBig'), ke('aeg'), ke('aegSpi'), ke('pali'), ke('lick'), ke('lickSpi'), ke('lickBig')))
+check('72e always on: with Heft its attacks add a share of its health (an Attack of 100 with 1000 health lands 108, with 2000 health 139; a Maul has it too, 173 for 124), its spells do not, nor a hit that is of its health already; with Carapace it has a shield of a share of its health from its first turn',
+      ke('heft') == 108 and ke('heftBig') == 139 and ke('heftBolt') == ke('bolt72') == 124 and ke('heftBarge') == 387 and ke('heftMaul') == 173 and ke('cara') == '187s200' and ke('caraBig') == '0s387',
+      (ke('heft'), ke('heftBig'), ke('heftBolt'), ke('bolt72'), ke('heftBarge'), ke('heftMaul'), ke('cara'), ke('caraBig')))
+check('72f their words at a level: the share grown by the level alone, nothing of a weapon in it (a Maul\'s line has the axe\'s share)',
+      ke('lines72') == ke('want72') and ke('maulLines') is True, (ke('lines72'), ke('want72')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 
