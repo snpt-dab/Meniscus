@@ -1459,7 +1459,7 @@ for _, ab in pairs(AR.ABIL) do ab.long = table.concat(ab.lines, ". ") .. "." end
 -- further choices are Claude's; "Enemy: under half" and "over half" looked
 -- at the enemy's side as a whole until this version, and look at each
 -- enemy now.
-AR.WHENS = { "always", "me50", "me25", "ally50", "ally25", "any50", "any25", "boss50", "bosshigh", "foeweak", "foestrong", "foehard", "foeclean", "foeback" }
+AR.WHENS = { "always", "me50", "me25", "ally50", "ally25", "any50", "any25", "anyguard", "boss50", "bosshigh", "foeweak", "foestrong", "foehard", "foeclean", "foeback" }
 AR.WHEN = {
     always = { "Always", "always" },
     me50 = { "Self: under half", "self under half" },
@@ -1468,6 +1468,12 @@ AR.WHEN = {
     ally25 = { "Ally: near death", "ally near death" },
     any50 = { "Party: under half", "anyone under half" },
     any25 = { "Party: near death", "anyone near death" },
+    -- (0.1.1050. The player: "i need to expand the rules a bit to at least
+    -- include Party Member - Is Guarding so that i can heal them instead of
+    -- the other guy who's also at low health but not taking any more hits".
+    -- Whoever of the party guards, the acting card too; of two, the worse
+    -- off. What it is for goes to that one where it is of use to them.)
+    anyguard = { "Party: guarding", "whoever guards" },
     boss50 = { "Enemy: under half", "enemy under half" },
     bosshigh = { "Enemy: over half", "enemy over half" },
     foeweak = { "Enemy: least health", "weakest enemy" },
@@ -2152,7 +2158,11 @@ function AR.Battle(party, boss, rng, tell, choose)
             return false
         end
         local t, best
-        if w == "any50" or w == "any25" or w == "ally50" or w == "ally25" then
+        if w == "anyguard" then
+            for i = 1, n do
+                if not out(i) and st[i].guard > 0 and (not t or share(i) < share(t)) then t = i end
+            end
+        elseif w == "any50" or w == "any25" or w == "ally50" or w == "ally25" then
             -- (of the party: the worst off of those under the line)
             local others = w == "ally50" or w == "ally25"
             for i = 1, n do
@@ -2420,7 +2430,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                 if landed and not out(a) then
                     if ab.stun and him.wary == 0 and him.stunned == 0 then
                         him.stunned, him.wary = him.blows * ab.stun, AR.WARY
-                        say({ k = "stun", a = a, t = t })
+                        say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
                     end
                     for _, o in ipairs(ab.on or {}) do put(a, t, o[1], o[2], worth(a, t, o[1], o[3], ab, pw)) end
                 end
@@ -2467,7 +2477,7 @@ function AR.Battle(party, boss, rng, tell, choose)
             if ab.guard then
                 me.guard = ab.guard[1]
                 me.cut = min(0.9, ab.guard[2] * pw)
-                say({ k = "guard", a = a })
+                say({ k = "guard", a = a, n = me.guard })
             end
         end
         -- (what it leaves on the one who did it)
@@ -2554,20 +2564,20 @@ function AR.Battle(party, boss, rng, tell, choose)
                     if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a)) and not me.fx.seal then
                         if A.keys.stun and not him.stunned and rng() < AR.STUN / me.blows then
                             him.stunned = true
-                            say({ k = "stun", a = a, t = t })
+                            say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
                         end
                         if (A.keys.venom or A.keys.bane) and him.tick == 0 and rng() < AR.TAINT / me.blows then
                             him.tick = A.keys.venom and 3 or 2
                             him.tickDmg = max(1, floor(A.atk * pace * (A.keys.venom and 0.25 or 0.2) * edge(a, t)))
-                            say({ k = A.keys.venom and "venom" or "bane", a = a, t = t })
+                            say({ k = A.keys.venom and "venom" or "bane", a = a, t = t, n = him.tick })
                         end
                         if A.keys.plague and him.weak == 0 and rng() < AR.TAINT / me.blows then
                             him.weak = 3
-                            say({ k = "plague", a = a, t = t })
+                            say({ k = "plague", a = a, t = t, n = him.weak })
                         end
                         if A.keys.hex and him.hexed == 0 and rng() < AR.TAINT / me.blows then
                             him.hexed = 3
-                            say({ k = "hex", a = a, t = t })
+                            say({ k = "hex", a = a, t = t, n = him.hexed })
                         end
                     end
                     for i = 1, n do
@@ -2661,7 +2671,8 @@ function AR.Battle(party, boss, rng, tell, choose)
                         left[a] = true
                         say({ k = "leave", a = a })
                     elseif act == "mend" then
-                        local t = ally
+                        -- (one found by a rule who needs none: the worst off)
+                        local t = (ally and st[ally].hp < st[ally].max) and ally or nil
                         if not t then
                             for i = 1, n do
                                 if not out(i) and (not t or share(i) < share(t)) then t = i end
@@ -2673,7 +2684,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                     elseif act == "guard" then
                         me.guard = 2 * AR.BLOWS
                         me.cut = min(0.9, AR.GUARD * power(a, "guard"))
-                        say({ k = "guard", a = a })
+                        say({ k = "guard", a = a, n = me.guard })
                     else
                         local W = arm[a] or nil
                         local t = tgt or ((act == "bolt" or (act == "strike" and W and W.shot)) and aim(true) or near)
@@ -2686,21 +2697,21 @@ function AR.Battle(party, boss, rng, tell, choose)
                                 put(a, t, "bleed", B[3], max(1, floor(A.atk * pace * B[4] * edge(a, t) * far(a))))
                             elseif act == "strike" and W and W.stun and him.wary == 0 and him.stunned == 0 and rng() < W.stun then
                                 him.stunned, him.wary = him.blows, AR.WARY
-                                say({ k = "stun", a = a, t = t })
+                                say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
                             end
                             if act == "stun" then
                                 him.stunned, him.wary = him.blows, AR.WARY
-                                say({ k = "stun", a = a, t = t })
+                                say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
                             elseif act == "venom" or act == "bane" then
                                 him.tick = act == "venom" and 3 or 2
                                 him.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2) * edge(a, t) * far(a) * pw))
-                                say({ k = act, a = a, t = t })
+                                say({ k = act, a = a, t = t, n = him.tick })
                             elseif act == "plague" then
                                 him.weak = 3
-                                say({ k = "plague", a = a, t = t })
+                                say({ k = "plague", a = a, t = t, n = him.weak })
                             elseif act == "hex" then
                                 him.hexed = 3
-                                say({ k = "hex", a = a, t = t })
+                                say({ k = "hex", a = a, t = t, n = him.hexed })
                             end
                         end
                     end
@@ -4372,6 +4383,48 @@ local function sndNote(what)
     t[what] = (t[what] or 0) + 1
 end
 function AR.SoundOn() return AR.db ~= nil and AR.db.sounds ~= false end
+-- SOUNDS BY EAR (0.1.1050). The player: "the sounds are still off, so i'll
+-- do the sound auditions thing in a bit". The game plays any sound it has
+-- by its number, but the interface's source names only the sounds of its
+-- windows, so the numbers of real blows and spells are looked up outside
+-- and heard here: `/men arena sound <n>` plays number n; `/men arena sound
+-- <moment>` plays what a moment of the fight plays now; `/men arena sound
+-- <moment> <n>` plays n and KEEPS it as that moment's sound
+-- (`AR.db.sndPick`, played before the moment's own list; 0 lets it go);
+-- `/men arena sound` names the moments. What is kept then goes into AR.SND.
+function AR.SoundTry(words)
+    if not AR.db then return "The arena is switched off." end
+    local a, b = (type(words) == "string" and words or ""):match("^(%S*)%s*(%S*)$")
+    local function play(n)
+        if type(PlaySound) ~= "function" then return false end
+        local ok, played = pcall(PlaySound, n, "SFX")
+        return ok and played ~= false
+    end
+    if tonumber(a) and b == "" then
+        return play(tonumber(a)) and ("Sound " .. a .. ".") or ("Sound " .. a .. ": the game would not play it.")
+    end
+    if a ~= "" and AR.SND[a] then
+        if b == "" then
+            snd.last[a] = nil
+            local id = AR.Sound(a)
+            return a .. ": " .. (id and ("sound " .. tostring(id) .. ".") or "nothing was played.")
+        end
+        local n = tonumber(b)
+        if n then
+            if type(AR.db.sndPick) ~= "table" then AR.db.sndPick = {} end
+            if n <= 0 then
+                AR.db.sndPick[a] = nil
+                return a .. ": its own sound again."
+            end
+            AR.db.sndPick[a] = n
+            return a .. ": sound " .. b .. " from now on (0 lets it go)" .. (play(n) and "." or "; the game would not play it now.")
+        end
+    end
+    local keys = {}
+    for k in pairs(AR.SND) do keys[#keys + 1] = k end
+    table.sort(keys)
+    return "/men arena sound <number>, or <moment> <number> to keep it. Moments: " .. table.concat(keys, ", ") .. "."
+end
 -- The sound of a moment: the number played, or nothing.
 function AR.Sound(key)
     local list = AR.SND[key]
@@ -4379,6 +4432,16 @@ function AR.Sound(key)
     local now = GetTime and GetTime() or 0
     -- (the same moment twice in an instant is one sound)
     if snd.last[key] and now - snd.last[key] >= 0 and now - snd.last[key] < AR.SND_GAP then return nil end
+    -- (the one kept for this moment with `/men arena sound <moment> <n>`)
+    local kept = type(AR.db.sndPick) == "table" and AR.db.sndPick[key] or nil
+    if plain(kept) then
+        local ok, played = pcall(PlaySound, kept, "SFX")
+        if ok and played ~= false then
+            snd.last[key] = now
+            sndNote(key .. ": played the kept " .. kept)
+            return kept
+        end
+    end
     local first
     for i = 1, #list, 2 do
         local id = SOUNDKIT and plain(SOUNDKIT[list[i]]) and SOUNDKIT[list[i]] or list[i + 1]
@@ -5923,7 +5986,27 @@ end
 -- `gap` over the one under it (AR.FloatStack; they are raised there at
 -- `catch` a second, not at a jump). With all five up the oldest gives
 -- way. The numbers: Claude's.
-AR.FLOAT = { hp = 12, num = 14, word = 11, high = 20, pad = 9, ring = 0.7, fill = 0.9, dur = 1.6, fade = 0.4, rise = 34, base = 6, gap = 22, catch = 160, miss = { 0.95, 0.95, 1 } }
+-- PLAIN TEXT AGAIN, AND A HIT SAYS HOW IT STOOD (0.1.1050). The player:
+-- "replace the pills with normal FCT again and let me tweak it from there",
+-- and "the triangle weakness/strength thing needs to be more obvious by
+-- effect, instead of having the same color and size font with an
+-- exclamation point. maybe red for dmg vs weakness and gray for dmg vs
+-- strength". So: no plate behind the words, an outline on them (`flags`),
+-- still one column; a hit that had the better of its target's suit is RED
+-- and larger (`hardCol`, `hard`), one that had the worse of it GRAY and
+-- smaller (`softCol`, `soft`), with no mark after the number (AR.HitLook;
+-- the strip's result takes the same colour). The sizes are Claude's, the
+-- player's to change: `num` a number, `word` a word.
+AR.FLOAT = { hp = 12, num = 18, word = 14, hard = 24, soft = 13, high = 20, flags = "OUTLINE", dur = 1.6, fade = 0.4, rise = 34, base = 6, gap = 20, catch = 160, miss = { 0.95, 0.95, 1 }, hit = { 1, 1, 1 }, spell = { 0.62, 0.78, 0.96 }, hardCol = { 0.96, 0.24, 0.2 }, softCol = { 0.6, 0.6, 0.64 } }
+-- (a hit's colour and size: by how the striker's suit stood against the
+-- target's, `e.s`)
+function AR.HitLook(e)
+    local FL = AR.FLOAT
+    local s = (type(e) == "table" and plain(e.s)) and e.s or 0
+    if s > 0 then return FL.hardCol, FL.hard end
+    if s < 0 then return FL.softCol, FL.soft end
+    return (type(e) == "table" and e.k == "spell") and FL.spell or FL.hit, FL.num
+end
 -- (where one stands: by its age and by what it has been pushed; `shown`:
 -- as drawn now, its push still catching up)
 function AR.FloatY(fs, shown)
@@ -5953,21 +6036,10 @@ function AR.FloatMake(parent, level)
     p:SetSize(10, FL.high)
     p:SetPoint("CENTER")
     p:SetFrameLevel(level + 1)
-    local plate = CreateFrame("Frame", nil, p)
-    plate:SetFrameLevel(level + 2)
-    local top = CreateFrame("Frame", nil, p)
-    top:SetAllPoints(p)
-    top:SetFrameLevel(level + 3)
-    p.fs = text(top, FL.word, true)
-    ns:SetFont(p.fs, FL.word, "", true)
+    p.fs = text(p, FL.word, true)
+    ns:SetFont(p.fs, FL.word, FL.flags, true)
     p.fs.size = FL.word
     p.fs:SetPoint("CENTER", p, "CENTER", 0, 0)
-    plate:SetHeight(FL.high)
-    plate:SetPoint("LEFT", p.fs, "LEFT", -FL.pad, 0)
-    plate:SetPoint("RIGHT", p.fs, "RIGHT", FL.pad, 0)
-    p.ring = ns.RoundedRect(plate, -7, -1, FL.high / 2 + 1, 1, 1, 1, FL.ring)
-    p.back = ns.RoundedRect(plate, -6, 0, FL.high / 2, 0.05, 0.05, 0.06, FL.fill)
-    p.plate = plate
     p:Hide()
     return p
 end
@@ -5980,14 +6052,14 @@ local function float(c, words, col, big)
         for _, f in ipairs(c.floats) do if (f.t or 0) > (p.t or 0) then p = f end end
     end
     if c.floatBox then c.floatBox:SetScale(1 / ((plain(c.k) and c.k > 0) and c.k or 1)) end
-    local size = big and AR.FLOAT.num or AR.FLOAT.word
+    -- (`big`: a number's size; or a size of its own, as a hit's)
+    local size = plain(big) and big or (big and AR.FLOAT.num or AR.FLOAT.word)
     if p.fs.size ~= size then
         p.fs.size = size
-        ns:SetFont(p.fs, size, "", true)
+        ns:SetFont(p.fs, size, AR.FLOAT.flags, true)
     end
     p.fs:SetText(words)
     p.fs:SetTextColor(col[1], col[2], col[3])
-    p.ring(col[1], col[2], col[3], AR.FLOAT.ring)
     p.t, p.x, p.lift, p.pushed = 0, 0, 0, 0
     AR.FloatStack(c, p)
     p:SetAlpha(1)
@@ -6037,12 +6109,46 @@ function AR.AnimFor(c)
     if type(m) ~= "table" or type(f) ~= "table" then return AR.ANIM_ATTACK end
     local kind = (c.armModel and m == c.armModel and type(f.arm) == "table") and f.arm.k or nil
     if kind and type(m.HasAnimation) == "function" then
+        -- (the one kept for this kind with `/men arena anim <kind> <n>`)
+        local kept = AR.db and type(AR.db.animPick) == "table" and AR.db.animPick[kind] or nil
+        if plain(kept) then
+            local ok, yes = pcall(m.HasAnimation, m, kept)
+            if ok and yes == true then return kept end
+        end
         for _, id in ipairs(AR.ANIM_KIND[kind] or {}) do
             local ok, yes = pcall(m.HasAnimation, m, id)
             if ok and yes == true then return id end
         end
     end
     return AR.ANIM_ATTACK
+end
+-- A WAND THAT IS CAST LIKE A SPELL (0.1.1050). The player, once the wand's
+-- holder moved at all: "the wand-wielding card is now acting, but behaving
+-- as if she's casting a spell, not using a wand". It is: movement 53 is a
+-- spell's cast, picked for a wand from memory of the game's list, and
+-- which number is a wand's own shot is NOT KNOWN (the list is not in the
+-- game's source; the record says which numbers her picture has, not what
+-- they look like). So it is the player's eye that picks: `/men arena anim
+-- <n>` shows movement n on the table's pictures, and `/men arena anim
+-- <kind> <n>` shows it AND keeps it as that kind of weapon's attack
+-- (`AR.db.animPick`; 0 lets it go). The number to keep then goes into
+-- AR.ANIM_KIND.
+function AR.AnimKeep(kind, n)
+    if not AR.db then return "The arena is switched off." end
+    if not AR.ANIM_KIND[kind or ""] then
+        local kinds = {}
+        for k in pairs(AR.ANIM_KIND) do kinds[#kinds + 1] = k end
+        table.sort(kinds)
+        return "A weapon's kind is one of: " .. table.concat(kinds, ", ") .. "."
+    end
+    if type(AR.db.animPick) ~= "table" then AR.db.animPick = {} end
+    if not plain(n) or n <= 0 then
+        AR.db.animPick[kind] = nil
+        return "A " .. kind .. "'s attack is the usual movement again."
+    end
+    AR.db.animPick[kind] = n
+    pcall(AR.AnimTry, n)
+    return "A " .. kind .. "'s attack is movement " .. n .. " from now on (0 lets it go)."
 end
 function AR.AnimCount(m, what, key)
     if not MinimalUIDB or type(m) ~= "table" then return end
@@ -9394,7 +9500,10 @@ end
 -- `turn`, `sub`, `round`: of a step (the wait between two turns, between
 -- two events of one turn, and what a new round adds).
 AR.BEAT = { leaves = { venom = "poison", bane = "poison", plague = "weak", hex = "blind" }, turn = 2, sub = 0.3, round = 1.2, w = 128, rowH = 20, gap = 2, bigH = 58, top = 34, most = 20, done = 0.35, faint = 0.4, lit = 0.6, midH = 38, pip = 15, cardPip = 20, pipAt = 6, pipDone = 0.4 }
-AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27, pop = 0.5, grow = 0.9, ring = 0.9,
+AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27, pop = 0.5, grow = 0.9, ring = 0.9, num = 12,
+    -- (the fight's older events, and the mark each puts on a card as it is
+    -- said: 0.1.1050; a guard is on the one who guards)
+    lands = { stun = "stun", venom = "poison", bane = "poison", plague = "weak", hex = "blind", guard = "guard" },
     order = { "stun", "poison", "burn", "bleed", "rot", "weak", "blind", "mark", "seal", "guard", "ward", "shield", "might", "blur", "thorns", "regen" },
     mark = {
         stun = { "micro_star", { 0.95, 0.76, 0.34 }, "Stun", "Loses its turn" }, guard = { "micro_stat_defense", { 0.86, 0.89, 0.94 }, "Guard", "Takes the attacks, and less of them", "attack" },
@@ -9457,7 +9566,7 @@ end
 function AR.TurnResult(e)
     if type(e) ~= "table" then return nil end
     -- (the same words, in the same format, as rise off the cards: AR.FLOAT)
-    if e.k == "hit" or e.k == "spell" then return (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. tostring(e.dmg)), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }
+    if e.k == "hit" or e.k == "spell" then return (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. tostring(e.dmg)), (AR.HitLook(e))
     elseif e.k == "miss" then return "Miss", T.textDim
     elseif e.k == "tick" or e.k == "pay" then return "-" .. tostring(e.dmg), e.k == "pay" and RED or GREEN
     elseif e.k == "mend" or e.k == "regen" then return "+" .. tostring(e.heal), GREEN
@@ -9882,6 +9991,30 @@ function AR.StsAdd(i, k, n)
     S.sts = now
     return true
 end
+-- EVERY STATUS LANDS, THE OLDER ONES TOO (0.1.1050). The player: "i want to
+-- have debuffs also placed on cards please so for example i can see when
+-- something is hexed or stunned, with tooltips and counters for how many
+-- rounds it lasts". READ: the marks were there (AR.Chips: a disc down the
+-- right of the picture, its turns in the corner, named when pointed at),
+-- and since 0.1.1045 a status of the newer kind came AS it was put (an
+-- "fx" event). But a Stun, a Hex, a Venom, a Plague, a Bane and a Guard
+-- are the fight's older events: they carried no turns, so their mark came
+-- only as the turn ENDED, without the swell, under a name the ability does
+-- not have (a Hex leaves "Blind"). Now those events say their turns too
+-- (`e.n`) and put their mark at once (AR.CHIP.lands); the corner's number
+-- is outlined and a size up (`num`). WHAT THE PLAYER SAW IS NOT KNOWN
+-- (whether no mark at all, or one not noticed): `MinimalUIDB.arenachips`
+-- counts every mark that came onto a card, by its kind: READ IT if marks
+-- are still said to be missing.
+function AR.ChipNote(k)
+    if not MinimalUIDB or not str(k) then return end
+    local t = MinimalUIDB.arenachips
+    if type(t) ~= "table" then
+        t = {}
+        MinimalUIDB.arenachips = t
+    end
+    t[k] = (t[k] or 0) + 1
+end
 function AR.ChipsRun(c, dt)
     local H, n = AR.CHIP, 0
     for _, b in ipairs(c.chips or {}) do
@@ -9927,7 +10060,8 @@ function AR.Chips(c, t)
             b.icon = b:CreateTexture(nil, "OVERLAY")
             b.icon:SetSize(H.size - 9, H.size - 9)
             b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
-            b.num = text(b, 11, true)
+            b.num = text(b, H.num, true)
+            ns:SetFont(b.num, H.num, "OUTLINE", true)
             b.num:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
             if b.EnableMouse then b:EnableMouse(true) end
             if b.SetMouseClickEnabled then pcall(b.SetMouseClickEnabled, b, false) end
@@ -9944,7 +10078,10 @@ function AR.Chips(c, t)
                 b.icon:SetVertexColor(m[2][1], m[2][2], m[2][3], 1)
                 b.edge:SetVertexColor(m[2][1], m[2][2], m[2][3], H.ring)
                 -- (new on this card: it swells as it comes)
-                if not (c.chipHad and c.chipHad[k]) then b.popT = 0 end
+                if not (c.chipHad and c.chipHad[k]) then
+                    b.popT = 0
+                    AR.ChipNote(k)
+                end
                 -- (the last place says there are more, where there are)
                 b.num:SetText((j == H.most and #list > H.most) and "+" or tostring(t[k]))
             end
@@ -9979,7 +10116,8 @@ function AR.RoundStep(e, quiet)
     AR.StripStep(e, S.at)
     local landed = false
     if type(e.sts) == "table" then S.sts = e.sts
-    elseif e.k == "fx" then landed = AR.StsAdd(e.t, e.fx, e.n) end
+    elseif e.k == "fx" then landed = AR.StsAdd(e.t, e.fx, e.n)
+    elseif AR.CHIP.lands[e.k or ""] then landed = AR.StsAdd(e.k == "guard" and e.a or e.t, AR.CHIP.lands[e.k], e.n) end
     if e.k == "down" and plain(e.t) and type(S.sts) == "table" then S.sts[e.t] = nil end
     if quiet then return end
     -- (a fault in the strip's drawing is written down; the marks are drawn)
@@ -10073,7 +10211,8 @@ function AR.Step(e, quiet)
         A.dy = 10
         D.dx = 7
         setHealth(D, e.hp)
-        float(D, (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. e.dmg .. ((e.s or 0) > 0 and "!" or "")), e.k == "spell" and { 0.62, 0.78, 0.96 } or { 1, 1, 1 }, true)
+        local hitCol, hitSize = AR.HitLook(e)
+        float(D, (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. e.dmg), hitCol, hitSize)
         if A.model then
             local move = AR.AnimFor(A)
             local okA, errA = AR.AnimAsk(A, move)
@@ -12013,6 +12152,8 @@ local function command(rest)
         return
     end
     -- (a movement tried on the table's pictures: `anim <number>`)
+    local animKind, animN = (type(rest) == "string" and rest or ""):match("^anim%s+(%a+)%s+(%d+)$")
+    if animKind then return ns:Print(AR.AnimKeep(animKind, tonumber(animN))) end
     local an = type(rest) == "string" and rest:match("^anim%s+(%d+)$")
     if an then
         local ok, n = pcall(AR.AnimTry, tonumber(an))
@@ -12025,6 +12166,9 @@ local function command(rest)
         if AR.db.sounds then AR.Sound("start") end
         return
     end
+    -- (sounds by ear: `sound`, `sound <n>`, `sound <moment> [n]`)
+    local sw = type(rest) == "string" and (rest == "sound" and "" or rest:match("^sound%s+(.-)%s*$")) or nil
+    if sw then return ns:Print(AR.SoundTry(sw)) end
     -- (a card's picture as head and shoulders or as the whole figure: for
     -- a look at both; a page's picture is always the whole figure)
     local way = type(rest) == "string" and rest:match("^portrait%s*(.-)%s*$")
