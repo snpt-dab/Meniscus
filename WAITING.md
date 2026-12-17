@@ -2,7 +2,7 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-16, version 0.1.1069.
+Last updated: 2026-12-16, version 0.1.1073.
 
 ## Going through the list
 
@@ -32,6 +32,7 @@ Asked 2026-12-08: "keep track of how many i have left to go through". Rows are h
 
 ## Read from the saved record after your next reload (nothing for you to do)
 
+- Subzones (0.1.1072, the Arena thread's edit to the bestiary): after a session out in the world, bestiary records should hold `sz` (the subzone a creature was first seen in, with its zone; six at most each). None on file on 2026-12-17 (the saved file was of 0.1.1068). Nothing reads them yet.
 - The hunter's combat numbers (0.1.1066): three rare slips read in the record of 2026-12-17 were mended (a shot swapping numbers with a bite, a shot's number late beside an Arcane Shot, a Claw drawn as yours as the gun fired). At a later reload on the hunter `ctlog` should have no "shot line drawn as its own number (no hit was reported for it)", no "swing line, its report came later (+0.0x s)" beside a shot, and every Claw "pet's". Row 160's own record was read that day: it agrees with your word.
 - `debuffpill` (0.1.899, one line, written when it changes): where your debuffs over the orb stand by the cure pill: "<version>: the debuffs end short of the cure pill, to its left", "... begin past the cure pill, to its right", "the cure pill stands clear of the debuffs", "the cure pill's place could not be read (the debuffs on the orb's middle)", "no cure pill". "could not be read" with the pill overlapping means a hidden button's place is not told: then the pill's place must be handed over at its seating.
 - The Roster character whose tiles read "?" (0.1.895) is the one record with the keys `a c g l p t w` only: no `s`, `sb`, `rf`, `ri`, `hp`. After one login to it those should be there, and `rosterbase` should count it under "own". If a character played since 0.1.812 ever reads "?", its reading was not kept: look at `altleave` for that session before anything else.
