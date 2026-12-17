@@ -6549,17 +6549,15 @@ function AR.ColorOf(f)
     if f.folk then return FOLK end
     return AR.KIND[f.t or ""] or NO_KIND
 end
--- A fighter's rules as the lines of its card.
-AR.FACE_RULES = 5
+-- A fighter's rules as lines, every one (they stood on the card's face,
+-- five at most, until 0.1.1082; now in its tooltip, AR.CardTip).
 function AR.RuleLines(f)
     local lines = {}
     -- (a rule under one nothing gets past: the whole line in a dull red,
     -- see A RULE NOTHING GETS PAST)
     local dead = AR.RulesDead(f.rules, f.asIs)
     local rules = f.rules or {}
-    -- (the box holds five lines: a longer list ends in how many more)
-    local most = #rules > AR.FACE_RULES and AR.FACE_RULES - 1 or #rules
-    for i = 1, most do
+    for i = 1, #rules do
         local r = rules[i]
         local ab = AR.ABIL[r.d]
         local when = AR.RuleSay(r)
@@ -6569,8 +6567,47 @@ function AR.RuleLines(f)
             lines[#lines + 1] = hex(GOLD) .. ab.word .. "|r  " .. when
         end
     end
-    if #rules > most then lines[#lines + 1] = hex(T.textDim) .. "+" .. (#rules - most) .. "|r" end
     return lines
+end
+-- THE RULES ARE IN THE TOOLTIP, THE TOOLTIP BESIDE THE CARD (0.1.1082). The
+-- player, with a picture of a party card (five rule lines in its box, and
+-- "Level 2 · 10/60" under it): "the level underneath seems redundant, let's
+-- adjust the mouseover tooltip for cards to show up right beside the card,
+-- and move the rules from the card front to the tooltip instead. i like the
+-- little quote on the card like the kobold has". So a card's box holds the
+-- line it says and nothing else; what it does is in its tooltip: a card of
+-- yours its rules, an enemy's what it does (AR.Tricks: Claude's reading of
+-- "the rules" for an enemy, so every face is alike).
+AR.QUOTE_ROWS = 5
+function AR.CardLines(f)
+    if type(f) ~= "table" then return {} end
+    if f.boss or f.foe then
+        local lines = {}
+        for _, k in ipairs(AR.Tricks(f)) do lines[#lines + 1] = hex(GOLD) .. k[2] .. "|r  " .. k[3] end
+        return lines
+    end
+    return AR.RuleLines(f)
+end
+-- The tooltip's place: its top beside the card's top, to the card's right;
+-- to its left where the right would run off the screen (a tooltip's width
+-- is not known when it is placed: AR.TIP_ROOM is the room asked for).
+AR.TIP_GAP, AR.TIP_ROOM = 6, 260
+function AR.TipSide(c)
+    local r = type(c.GetRight) == "function" and c:GetRight() or nil
+    local k = type(c.GetEffectiveScale) == "function" and c:GetEffectiveScale() or nil
+    local uk, uw = UIParent:GetEffectiveScale(), UIParent:GetWidth()
+    if not (plain(r) and plain(k) and plain(uk) and plain(uw)) or uk <= 0 then return "right" end
+    return (r * k / uk + AR.TIP_GAP + AR.TIP_ROOM > uw) and "left" or "right"
+end
+function AR.TipBeside(c)
+    local ok, side = pcall(AR.TipSide, c)
+    GameTooltip:SetOwner(c, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints()
+    if ok and side == "left" then
+        GameTooltip:SetPoint("TOPRIGHT", c, "TOPLEFT", -AR.TIP_GAP, 0)
+    else
+        GameTooltip:SetPoint("TOPLEFT", c, "TOPRIGHT", AR.TIP_GAP, 0)
+    end
 end
 -- Stamina as pips: `n` of them lit, the rest dim; nothing shown for nil (a
 -- boss). (`p.on` is for the test: a texture does not say its colour.)
@@ -7180,23 +7217,20 @@ local function makeCard(i, host)
     c.kind:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 2, -6)
     c.level = text(c, 9, true, T.textDim)
     c.level:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", -2, -6)
-    -- the box: the card's rules (a boss's tricks), and a line it says
+    -- the box: a line it says (0.1.1082; its rules, and a boss's tricks,
+    -- went to the tooltip: AR.CardLines)
     local box = CreateFrame("Frame", nil, c)
     box:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -22)
     box:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -22)
     box:SetHeight(72)
     ns.RoundedRect(box, -6, 0, 6, 0.115, 0.115, 0.13, 1)
-    c.rules = text(box, 9, false)
-    c.rules:SetPoint("TOPLEFT", 7, -6)
-    c.rules:SetPoint("TOPRIGHT", -7, -6)
-    c.rules:SetJustifyH("LEFT")
-    c.rules:SetJustifyV("TOP")
-    c.rules:SetSpacing(2)
     c.quote = text(box, 9, false, T.textDim)
-    c.quote:SetPoint("BOTTOMLEFT", 7, 6)
-    c.quote:SetPoint("BOTTOMRIGHT", -7, 6)
-    c.quote:SetJustifyH("LEFT")
-    c.quote:SetHeight(22)
+    c.quote:SetPoint("TOPLEFT", 8, -6)
+    c.quote:SetPoint("BOTTOMRIGHT", -8, 6)
+    c.quote:SetJustifyH("CENTER")
+    c.quote:SetJustifyV("MIDDLE")
+    c.quote:SetSpacing(2)
+    if type(c.quote.SetMaxLines) == "function" then c.quote:SetMaxLines(AR.QUOTE_ROWS) end
     -- the foot: its number in your set, and attack over health
     c.num = text(c, 9, false, T.textDim)
     c.num:SetPoint("BOTTOMLEFT", 11, 11)
@@ -7308,7 +7342,7 @@ function AR.CardTip(c)
     local f, card = c.f, c.card
     if not f then
         if card then
-            ns.TipAnchor(c)
+            AR.TipBeside(c)
             GameTooltip:SetText(card.n or "A card", 1, 1, 1)
             GameTooltip:AddLine("Your bestiary no longer knows this one, so it can't fight.", 0.6, 0.6, 0.65, true)
             GameTooltip:Show()
@@ -7327,13 +7361,20 @@ function AR.CardTip(c)
     -- it." So: the name, and a short line for each thing a click does NOW
     -- (AR.CardActs); with nothing to do, no tooltip. The rest is on the
     -- card's face already or went to its back (AR.BackOf).
+    -- 0.1.1082: what the card does stands over those lines (AR.CardLines:
+    -- they left its face), and the tooltip is beside the card itself.
     local okA, acts = pcall(AR.CardActs, c)
-    if not okA or #acts == 0 then
+    local okL, lines = pcall(AR.CardLines, f)
+    if not okA then acts = {} end
+    if not okL then lines = {} end
+    if #acts == 0 and #lines == 0 then
         GameTooltip:Hide()
         return
     end
-    ns.TipAnchor(c)
+    AR.TipBeside(c)
     GameTooltip:SetText(f.name, 1, 1, 1)
+    for _, l in ipairs(lines) do GameTooltip:AddLine(l, 0.86, 0.89, 0.94) end
+    if #lines > 0 and #acts > 0 then GameTooltip:AddLine(" ") end
     for _, l in ipairs(acts) do GameTooltip:AddLine(l, 0.6, 0.6, 0.65) end
     GameTooltip:Show()
 end
@@ -7873,19 +7914,8 @@ local function fillCard(c, f)
     -- (a boss is its creature as it is in the world, and says that level;
     -- a card of yours has one level, its own, in the badge: 0.1.966)
     c.level:SetText(f.boss and ("Lv " .. f.lvl .. (rw and ("  " .. hex(GOLD) .. rw .. "|r") or "")) or (rw and (hex(GOLD) .. rw .. "|r") or ""))
-    local lines
-    if enemy then
-        lines = {}
-        for n, k in ipairs(AR.Tricks(f)) do
-            if n <= 3 then lines[#lines + 1] = hex(GOLD) .. k[2] .. "|r  " .. k[3] end
-        end
-    else
-        lines = AR.RuleLines(f)
-    end
     local quote = AR.Quote(f.id)
-    if #lines == 0 and not quote then lines[1] = hex(T.textDim) .. (enemy and "No tricks. It just hits." or "No rules. It just attacks.") .. "|r" end
-    c.rules:SetText(table.concat(lines, "\n"))
-    c.quote:SetText(quote and #lines <= 2 and ("\"" .. quote .. "\"") or "")
+    c.quote:SetText(quote and ("\"" .. quote .. "\"") or "")
     -- (the foot: a card's tier, in its colour. A boss has nothing there: its
     -- place on the ladder is on the line under its card, and a second number
     -- beside it, its number in the book, read as a mistake.)
@@ -9214,12 +9244,6 @@ function AR.Setup(a)
     end
     AR.foeSpots = AR.Spots(S.boss and S.boss.list or nil)
 end
-local function underWords(i)
-    local card, f = S.cards[i], S.party[i]
-    local lv = f.clv or 1
-    local words = lv >= AR.CapOf(card) and ("Level " .. lv) or ("Level " .. lv .. " · " .. (card.xp or 0) .. "/" .. AR.Need(lv))
-    return words
-end
 
 -- Everything on the window that follows the state.
 function AR:Refresh()
@@ -9236,7 +9260,9 @@ function AR:Refresh()
                 -- (the card whose page is open stands raised)
                 c.lift = (S.pin ~= nil and S.cards[i].u == S.pin) and 8 or 0
                 fillCard(c, f)
-                c.under:SetText(underWords(i))
+                -- (nothing under it: its level is in its badge, its xp on its
+                -- page; "Level 2 · 10/60" stood here until 0.1.1082)
+                c.under:SetText("")
                 c.under:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
             else
                 c:Hide()

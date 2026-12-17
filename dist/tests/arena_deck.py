@@ -143,6 +143,8 @@ function M:IsEnabled() return self.enabled end
 function M:SetLabel(l) self.label = l end
 function M:SetWordWrap(on) self.wrap = on and true or false end
 function M:SetMaxLines(n) self.maxLines = n end
+function M:SetJustifyH(v) self.justifyH = v end
+function M:SetJustifyV(v) self.justifyV = v end
 function M:GetModelFileID() return 1 end
 function M:SetTextColor(r, g, b) self.color = { r, g, b } end
 function M:SetAnimation(a) self.anim = a end
@@ -287,6 +289,9 @@ function BAND(ids) if S.state ~= "ready" then return end MEET_IDS = ids; if Meni
 
 
 OLD_DOOR = r"""
+-- (0.1.1082: what a card does stands in its tooltip, over what a click does. The older checks are of the clicks' lines alone: for them the tooltip is made without the others, and ruleTip(c) reads those with the real maker; section 79 is the tooltip whole.)
+CARD_LINES = AR.CardLines; AR.CardLines = function() return {} end
+function ruleTip(c) local t0, l0, s0 = GameTooltip.text, GameTooltip.lines, GameTooltip.shown; GameTooltip.text, GameTooltip.lines = nil, nil; local stub = AR.CardLines; AR.CardLines = CARD_LINES; c.scripts.OnEnter(c); AR.CardLines = stub; local out = table.concat(GameTooltip.lines or {}, "\n"); GameTooltip.text, GameTooltip.lines, GameTooltip.shown = t0, l0, s0; return out end
 function OldWords(r)
     if not r then return "always", "none" end
     local key = AR.RuleKey(r)
@@ -823,7 +828,7 @@ ex('AR:Refresh(); lv1, lv4 = C[1].level.text or "", C[6].level.text or ""; own =
 check('5a2 a card of yours has one level on its face, its own (the level its creature has in the world is not said: its numbers do not go by it); the boss says the level it has in the world',
       'Lv' not in ev('lv1') and ev('lv4').startswith('Lv ') and ev('b3') == 'Lv 3' and 'Lv' not in ev('l3'), (ev('lv1'), ev('lv4'), ev('b3'), ev('l3')))
 check('10b what is met (here, by the stand-in for the dice: the weakest creature alone) is on the table as a boss once the side is turned up; nothing is written under it, and no meeting is kept with the deck', ev('MEET_AT') == 1 and ev('C[6].under.text') == '' and ev('C[6].f.id == AR.ladder[1].id') and ev('a.meet') is None and ev('S.boss.zone') == 'Parts unknown' and ev('C[6].f.hp') == ev('math.floor(AR.ladder[1].hp * AR.BOSS.hp + 0.5)'))
-check('10c with a party up the line under the sides says nothing: not the trial fights, not what a win is worth; under each card its level and xp, no risk; no trial fight is fought before the foe is known', ev('win.line.text') == '' and not ev('saidAnywhere("is worth")') and not ev('saidAnywhere("xp for a win")') and all(ev('C[%d].under.text' % i) == 'Level 1 \u00b7 0/%d' % ev('AR.Need(1)') for i in (1, 2, 3)) and ev('S.cast') is None, (ev('win.line.text'), ev('C[1].under.text')))
+check('10c with a party up the line under the sides says nothing: not the trial fights, not what a win is worth; under each card nothing (0.1.1082: its level is in its badge), no risk; no trial fight is fought before the foe is known', ev('win.line.text') == '' and not ev('saidAnywhere("is worth")') and not ev('saidAnywhere("xp for a win")') and all(ev('C[%d].under.text' % i) == '' and ev('C[%d].badge.text' % i) == 'Lv 1' for i in (1, 2, 3)) and not ev('saidAnywhere("Level 1")') and ev('S.cast') is None, (ev('win.line.text'), ev('C[1].under.text')))
 check('10d the deck as a list: three rows, each with its grip in the accent and ringed, the level and the numbers apart', all(ev('TL[%d].shown' % i) and ev('gripOn(TL[%d])' % i) is True and ev('TL[%d].edge.c[4]' % i) > 0.5 for i in (1, 2, 3)) and not ev('TL[4].shown') and ev('TL[1].lvl.text') == 'Lv 1' and 'Lv' not in ev('TL[1].sub.text') and ev('#TL') == ev('AR.Layout.listRows') and ev('AR.Layout.listRows') == 23 and ev('TL[1].grip.dots[1].file').endswith('circle.tga') and ev('win.deckThumb.shown') is False)
 check('10e Reveal is offered; no page and so no rules until a card is clicked; nothing stands under the enemy\'s side: no Weaker or Stronger, no Move on, no words of the zone, no rules', ev('win.go.label') == 'Reveal' and ev('win.go.enabled') and not ev('win.page.shown') and ev('win.moveOn') is None and ev('win.zoneWords') is None and ev('win.zoneLabel') is None and ev('win.weaker') is None and ev('win.stronger') is None and ev('win.rulesHint') is None and ev('win.rulesLabel') is None and ev('win.bossLabel') is None and ev('RW[1].when.parent == win.page.rbox') and ev('AR.MoveOn') is None and ev('AR.LandWords') is None)
 # 10e2. Two sides (0.1.915: "side by side, with my party being on the left,
@@ -848,7 +853,7 @@ check('L5 the column stands inside the party side: under its heading, over its f
       ev('X(C[1]) >= X(PS) + 8') and ev('Y(C[1]) >= Y(PS) + 24') and ev('Y(C[3]) + HT(C[3]) + 8 <= Y(PS) + PS.h') and ev('X(C[1]) + WD(C[1]) + 8 <= X(PS) + PS.w'), (ev('Y(C[3]) + HT(C[3])'), ev('Y(PS) + PS.h')))
 check('L6 each party card has its line under it, as wide as the side allows, on one line, clear of the card below even when that one is raised, and of the side\'s foot; no rules are written beside a card',
       all(ev('C[%d].under.point[2] == C[%d]' % (i, i)) and ev('C[%d].under.point[1]' % i) == 'TOP' and ev('C[%d].under.point[3]' % i) == 'BOTTOM' and ev('C[%d].under.point[5] <= -3' % i)
-          and ev('C[%d].under.w + 4 <= PS.w and C[%d].under.w >= WD(C[%d])' % (i, i, i)) and ev('C[%d].info == nil and C[%d].under.scale == nil' % (i, i)) and ev('#C[%d].under.text > 0' % i) for i in (1, 2, 3))
+          and ev('C[%d].under.w + 4 <= PS.w and C[%d].under.w >= WD(C[%d])' % (i, i, i)) and ev('C[%d].info == nil and C[%d].under.scale == nil' % (i, i)) for i in (1, 2, 3))
       and all(ev('Y(C[%d]) + HT(C[%d]) - C[%d].under.point[5] + 12 <= Y(C[%d]) - 8 * LY.pk' % (i, i, i, i + 1)) for i in (1, 2)) and ev('Y(C[3]) + HT(C[3]) - C[3].under.point[5] + 12 <= Y(PS) + PS.h - 4')
       and ev('near(PS.w, 2 * WD(C[1]) + LY.colGap + 24)') and ev('near(X(PS) + PS.w - X(C[1]) - WD(C[1]), 12)') and ev('near(X(C[1]) - X(PS), 12 + WD(C[1]) + LY.colGap)') and ev('C[1].under.w <= WD(C[1]) + LY.colGap'), (ev('PS.w'), ev('WD(C[1])'), ev('C[1].under.w')))
 check('L6b words that stand on a side are a frame\'s that lies over the sides and under the cards: a text of the window itself is drawn under a side\'s ground (seen in game: none of these lines showed)',
@@ -922,7 +927,7 @@ check('10k the "+" pressed: a Strike at the enemy with the least health, the car
       ev('RW[1].when.shown') and ev('RW[1].act.shown') and ev('RW[1].x.shown') and not ev('RW[2].when.shown') and ev('RW[1].when.opts.get()') == 'foeweak' and ev('RW[1].act.opts.get()') == 'strike' and ev('RW[1].num.text') == '1.'
       and ev('#RW[1].when.opts.options()') == 17 and ev('RW[1].when.opts.options()[15].key') == 'foehard' and ev('RW[1].when.opts.options()[15].label') == 'Enemy: hits hardest' and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['strike', 'withdraw'])
 ex('sig0 = S.sig; RW[1].when.opts.set("me25"); RW[1].act.opts.set("withdraw")')
-check('10l a rule set is the card\'s own and is on the card (no trial fight is fought for it: the foe is not known yet)', ev('ow(S.cards[1].r[1])') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig') is None and ev('S.pin == S.cards[1].u') and ev('RW[1].act.opts.get()') == 'withdraw')
+check('10l a rule set is the card\'s own and is on the card (no trial fight is fought for it: the foe is not known yet)', ev('ow(S.cards[1].r[1])') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('ruleTip(C[1])') and 'near death' in ev('ruleTip(C[1])') and ev('C[1].rules') is None and ev('S.sig') is None and ev('S.pin == S.cards[1].u') and ev('RW[1].act.opts.get()') == 'withdraw')
 ex('C[6].scripts.OnClick(C[6]); s4 = S.pin; C[1].scripts.OnClick(C[1])')
 check('10m the boss has no page and no rules to set; a second click on the card puts its page away, and the rules with it', ev('s4 == S.cards[1].u') and ev('S.pin') is None and not ev('win.page.shown'))
 # the stand-in for the dice
@@ -942,7 +947,7 @@ check('10t each card left standing shows what it earned, and has it', all(ev('C[
 ex('okHp = true; for i = 1, 3 do local last = S.party[i].hp; for _, e in ipairs(S.result.events) do if e.t == i and e.hp then last = e.hp end end if not S.result.fell[i] and math.abs(C[i].hpFill.w - C[i].hpW * last / S.party[i].hp) > 0.01 then okHp = false end end')
 check('10t2 health on the cards is as the fight left it', ev('okHp'))
 ex('win.go.onClick()')
-check('10u Continue: back to the deck, the table as before; nothing is written under the enemy', ev('S.state') == 'ready' and ev('C[6].alpha') == 1 and ev('C[6].under.text') == '' and ev('win.go.label') == 'Reveal' and ev('a.meet') is None and ev('C[1].under.text').startswith('Level 1'))
+check('10u Continue: back to the deck, the table as before; nothing is written under the enemy', ev('S.state') == 'ready' and ev('C[6].alpha') == 1 and ev('C[6].under.text') == '' and ev('win.go.label') == 'Reveal' and ev('a.meet') is None and ev('C[1].under.text') == '')
 # a fight lost: the fallen leave the deck's living
 ex('RUNG(500); odds0 = S.cast; win.go.onClick(); odds = S.cast.win; win.go.onClick()')
 check('10v against the top of the ladder the trial fights are hopeless (fought as Fight is pressed, not before), and Skip shows the whole fight at once', ev('odds0') is None and ev('odds') == 0 and ev('S.state') == 'over' and ev('S.result.out') == 'loss' and all(ev('C[%d].under.text' % i) == 'Fallen' and ev('C[%d].alpha' % i) < 1 for i in (1, 2, 3)) and 'Fallen and spent' in ev('win.line.text') and 'for good' not in ev('win.line.text'))
@@ -955,7 +960,7 @@ ex('f0 = a.fights; win.go.onClick()')
 check('10y Fight with an empty party does nothing', ev('S.state') == 'ready' and ev('a.fights == f0'))
 # a player's card on the table; closing mid-fight
 ex('pal = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }); AR:Refresh(); TL[5].scripts.OnClick(TL[5], "RightButton"); TL[4].scripts.OnClick(TL[4], "RightButton")')
-check('10z a player\'s card: the class\'s emblem for a picture, its rules on it', ev('S.party[1].pc') and ev('C[1].emblem.shown') and ev('C[1].emblem.file') == 'emblem_PRIEST' and not ev('C[1].model.shown') and 'Player' in ev('C[1].kind.text') and 'Mend' in ev('C[1].rules.text') and not ev('C[2].emblem.shown'))
+check('10z a player\'s card: the class\'s emblem for a picture, its rules on it', ev('S.party[1].pc') and ev('C[1].emblem.shown') and ev('C[1].emblem.file') == 'emblem_PRIEST' and not ev('C[1].model.shown') and 'Player' in ev('C[1].kind.text') and 'Mend' in ev('ruleTip(C[1])') and not ev('C[2].emblem.shown'))
 ex('C[1].scripts.OnClick(C[1])')
 check('10aa and its choices are what a priest can do', [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['mend', 'bolt', 'strike', 'withdraw'] and ev('RW[1].act.opts.get()') == 'mend' and ev('RW[1].when.opts.get()') == 'any50')
 # the marks on a card, and a fight watched
@@ -6599,7 +6604,7 @@ check('49e the row an ability needs: the front for what takes the enemy\'s attac
 check('49f on the card: the disc of what is never reached is faint, as that of what is in no rule; and its line among the rules on the card\'s face is dull, the whole of it; abilities first a Strike over an ability dulls nothing; the face holds five lines, a longer list ending in how many more',
       fe('mk1') == 'stun+ plague+ guard-' and fe('mk1L') == 'stun- plague- guard-' and fe('mk2') == 'stun+ plague- guard-' and fe('mk2L') == 'stun+ plague- guard-' and fe('mk3') == 'stun+ plague+ guard-'
       and fe('ln1').count('|cff') == 2 and fe('ln1').endswith(fe('dead_') + 'Stun  stuns|r') and not fe('ln1').startswith(fe('dead_')) and 'Attack|r  weakest enemy' in fe('ln1') and fe('dead_') not in fe('ln1F') and fe('dead_') not in fe('ln2') and fe('ln2').count('|cff') == 2
-      and fe('AR.FACE_RULES') == 5 and fe('#lnLong') == 5 and fe('lnLong[5]').endswith('+3|r') and 'Withdraw' in fe('lnLong[4]') and fe('#lnFive') == 5 and 'Withdraw' in fe('lnFive[5]'),
+      and fe('AR.FACE_RULES') is None and fe('#lnLong') == 7 and 'Withdraw' in fe('lnLong[7]') and '+' not in fe('lnLong[7]') and fe('#lnFive') == 5 and 'Withdraw' in fe('lnFive[5]'),
       (fe('mk1'), fe('mk1L'), fe('mk2'), fe('mk2L'), fe('mk3'), fe('ln1'), fe('ln1F'), fe('#lnLong'), fe('lnLong[5]')))
 
 fx_(r"""
@@ -6612,13 +6617,13 @@ function W_(i) local r = RW[i]; return tostring(r.warnWhy) .. ":" .. tostring(r.
 function tipW(i) GameTooltip.lines = nil; GameTooltip.text = nil; local g = RW[i].grip; g.scripts.OnEnter(g); return (GameTooltip.text or "") .. "|" .. table.concat(GameTooltip.lines or {}, "|") end
 -- abilities first (nothing kept): the Strike over them stops nothing
 wayKeys = WAY.options()[1].key .. "=" .. WAY.options()[1].label .. "," .. WAY.options()[2].key .. "=" .. WAY.options()[2].label; way0 = WAY.get()
-w0 = { W_(1), W_(2), W_(3) }; tip0 = tipW(2); face0 = C[1].rules.text
+w0 = { W_(1), W_(2), W_(3) }; tip0 = tipW(2); face0 = ruleTip(C[1])
 -- as listed: the player's own Hogger, as it was
 WAY.set("listed"); wayL = WAY.get(); roL = pc.ro
-w1 = { W_(1), W_(2), W_(3) }; tip2 = tipW(2); tip3 = tipW(3); gripAt = RW[2].grip.parent == RB; gripMouse = RW[2].grip.scripts.OnLeave ~= nil and RW[2].grip.scripts.OnDragStart ~= nil and RW[2].grip.scripts.OnDragStop ~= nil; face = C[1].rules.text
+w1 = { W_(1), W_(2), W_(3) }; tip2 = tipW(2); tip3 = tipW(3); gripAt = RW[2].grip.parent == RB; gripMouse = RW[2].grip.scripts.OnLeave ~= nil and RW[2].grip.scripts.OnDragStart ~= nil and RW[2].grip.scripts.OnDragStop ~= nil; face = ruleTip(C[1])
 -- set right: the Strike moved to the last row
 RW[1].act.opts.set("plague"); RW[1].when.opts.set("foestrong"); RW[2].act.opts.set("guard"); RW[2].when.opts.set("always"); RW[3].act.opts.set("strike"); RW[3].when.opts.set("foeweak")
-w2 = { W_(1), W_(2), W_(3) }; face2 = C[1].rules.text
+w2 = { W_(1), W_(2), W_(3) }; face2 = ruleTip(C[1])
 -- what needs the front row, on a card standing in the back: its number gold, and it says so; not dim, for it is used once the front has fallen
 a.back[pc.u] = true; AR:Refresh(); w3 = { W_(1), W_(2), W_(3) }; tipRow = tipW(2); a.back[pc.u] = nil; AR:Refresh(); w4 = W_(2)
 -- back to abilities first: nothing kept
@@ -6681,7 +6686,7 @@ AR:Go(); win.go.onClick()
 """)
 GUIDE49 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('49m the guide says it: the list of rules is added to, taken from and reordered, abilities are tried first and a Strike rule says whom a plain attack goes for, the menu that has rules tried as listed, and what is then never used and how that shows; nothing of a tier holding more rules; the number on the gauge; FRONT ROW on an ability\'s card',
-      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule's number is dragged onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the second menu. A rule's & adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull on the card and its disc faint." in GUIDE49
+      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule's number is dragged onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the second menu. A rule's & adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE49
       and "holds more rules" not in GUIDE49 and "Keep such a rule last" not in GUIDE49 and "a higher tier is a little stronger, rises to a higher level, and earns extra points as it levels." in GUIDE49
       and "The number on a card's gauge is the health it has left." in GUIDE49 and "An ability that needs its card in the front row says FRONT ROW." in GUIDE49)
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
@@ -7306,7 +7311,7 @@ check('58a points that wait on a card are a pip on the top right corner of its p
       (le8('page.up'), le8('page.n'), le8('page.at'), le8('page.x'), le8('page.y'), le8('page.w'), le8('page.glyph'), le8('page.gw'), le8('page.num'), le8('page.text'), le8('page.mouse'), le8('tipOwed'), le8('one.n'), le8('tipOne'), le8('zero.up'), le8('other.up')))
 check('58b and on the top right corner of its card at the table, the same pip, one size on the screen whatever the card\'s, over the card and never in the way of the mouse; no words under the card; only a card with points of its own (the deck\'s points light none), none made for a card that never had any; it goes as the points are placed and is back when there are more',
       le8('none') == 0 and le8('made0') == 0 and le8('card.n') == 2 and le8('card.all') == 1 and le8('card.at') == 'CENTER>TOPRIGHT' and le8('card.on') is True and le8('card.parent') is True and abs(le8('card.x') + le8('PT.cardAt') * le8('card.k')) < 1e-9 and abs(le8('card.y') + le8('PT.cardAt') * le8('card.k')) < 1e-9 and le8('PT.cardAt') == 3
-      and le8('card.k') != 1 and abs(le8('card.scale') - 1 / le8('card.k')) < 1e-9 and le8('card.lvl') is True and le8('card.glyph').endswith('micro_talent.tga') and le8('card.gw') == 11 and le8('card.w') == 18 and le8('card.num') is False and not le8('card.mouse') and 'to place' not in le8('card.under') and le8('card.under').startswith('Level 3')
+      and le8('card.k') != 1 and abs(le8('card.scale') - 1 / le8('card.k')) < 1e-9 and le8('card.lvl') is True and le8('card.glyph').endswith('micro_talent.tga') and le8('card.gw') == 11 and le8('card.w') == 18 and le8('card.num') is False and not le8('card.mouse') and le8('card.under') == ''
       and le8('card.g') == '0.95,0.76' and le8('card.e') == '0.95,0.76' and le8('card.disc') < 0.1 and le8('deck.ups') == 1 and le8('one.card') == 1 and le8('zero.card') is False and le8('zero.all') == 0 and le8('other.card') == 2,
       (le8('none'), le8('made0'), le8('card.n'), le8('card.all'), le8('card.at'), le8('card.x'), le8('card.y'), le8('card.k'), le8('card.scale'), le8('card.lvl'), le8('card.under'), le8('card.g'), le8('deck.ups'), le8('one.card'), le8('zero.card'), le8('other.card')))
 check('58c in a fight no card has it (the order\'s pip has the other corner); back at the table every card of the party with points has it again; an enemy\'s card never',
@@ -9435,6 +9440,82 @@ check('78k the guide says it: a rule says what and whom, takes up to three condi
           "then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used",
           "An effect a card already has stays as it is when a weaker one of its kind is cast on it."))
       and "The & beside the plus" not in GUIDE78 and "second condition" not in GUIDE78 and "that always finds someone" not in GUIDE78, '')
+# 79. WHAT A CARD DOES IS IN ITS TOOLTIP, THE TOOLTIP BESIDE THE CARD, AND ITS FACE HOLDS A LINE IT SAYS (0.1.1082)
+t9 = fresh()
+te9, tx9 = t9.eval, t9.execute
+tx9(r"""
+AR.CardLines = CARD_LINES; ANCH = 0; ns.TipAnchor = function() ANCH = ANCH + 1 end
+GameTooltip.SetOwner = function(self, o, how) self.owner, self.how = o, how end
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TL = AR.Tiles
+function tipOf(c) GameTooltip.lines, GameTooltip.text, GameTooltip.shown, GameTooltip.owner, GameTooltip.point = nil, nil, false, nil, nil; c.scripts.OnEnter(c); local p = GameTooltip.point
+  return { title = GameTooltip.text, lines = table.concat(GameTooltip.lines or {}, "|"), n = #(GameTooltip.lines or {}), up = GameTooltip.shown, own = GameTooltip.owner == c, how = GameTooltip.how, at = p and (p[1] .. ">" .. p[3] .. " " .. p[4] .. "," .. p[5]) or nil, on = p and p[2] == c } end
+function bare(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+function tileOf(u) for _, t in ipairs(TL) do if t.shown and t.card and t.card.u == u then return t end end end
+ids = {}; for i = 1, #S.party do ids[i] = S.party[i].id .. ":" .. S.party[i].name .. ":" .. tostring(AR.Quote(S.party[i].id)) end; ids = table.concat(ids, " ")
+""")
+tx9(r"""
+-- a card of the party with a line it says and SEVEN rules (the face held five lines, and a line it says only beside two)
+thug = AR.Add(a, { id = 13 }, true); thug.q = 5; thug.ab = { { u = 81, d = "mend", lv = 1, xp = 0 }, { u = 82, d = "jinx", lv = 1, xp = 0 } }
+thug.r = { { d = "mend", to = "weak", c = { { s = "t", t = "hp", v = "lt50" } } }, { d = "jinx", c = {} }, { d = "strike", to = "weak", c = { { s = "me", t = "hp", v = "lt25" } } }, { d = "strike", to = "hard", c = { { s = "me", t = "hp", v = "lt50" } } }, { d = "withdraw", c = { { s = "all", t = "cool", v = 2 } } }, { d = "strike", c = {} }, { d = "withdraw", c = { { s = "me", t = "hp", v = "lt25" } } } }
+thug.ro = 1; AR.Seat(a, thug.u); AR:Refresh(); iT = 0; for i, u in ipairs(a.party) do if u == thug.u then iT = i end end; T_ = C[iT]
+face = { quote = T_.quote.text, rules = T_.rules, at = T_.quote.points[1][1] .. " " .. T_.quote.points[1][2] .. "," .. T_.quote.points[1][3] .. " / " .. T_.quote.points[2][1] .. " " .. T_.quote.points[2][2] .. "," .. T_.quote.points[2][3], n = #T_.quote.points, jh = T_.quote.justifyH, jv = T_.quote.justifyV, max = T_.quote.maxLines, under = T_.under.text, badge = T_.badge.text }
+tT = tipOf(T_); tT.bare = bare(tT.lines)
+face1 = { quote = C[1].quote.text, under = C[1].under.text }; t1 = tipOf(C[1])
+""")
+tx9(r"""
+-- a tile of the deck: the same lines over its own clicks
+spare = AR.Add(a, { id = 13 }, true); spare.r = { { d = "strike", to = "hard", c = {} } }; AR:Refresh(); tS = tipOf(tileOf(spare.u)); tS.bare = bare(tS.lines)
+-- near the screen's right edge: to the card's left; a place that can't be read: to its right, and no fault
+UIParent.GetEffectiveScale = function() return 1 end; T_.GetEffectiveScale = function() return 0.7 end
+function sideAt(r, w) UIParent.w = w; T_.GetRight = function() return r end; return AR.TipSide(T_) .. ":" .. tipOf(T_).at end
+sides = { sideAt(1000, 2400), sideAt(3000, 2400), sideAt(3048, 2400), sideAt(3049, 2400), sideAt(3200, 2400) }
+T_.GetRight = function() return nil end; sideNil = AR.TipSide(T_) .. ":" .. tipOf(T_).at; T_.GetRight = function() error("no place") end; okSide = pcall(function() sideErr = tipOf(T_).at end); T_.GetRight = nil; T_.GetEffectiveScale = nil; UIParent.GetEffectiveScale = nil
+gap = AR.TIP_GAP .. "/" .. AR.TIP_ROOM; anch = ANCH
+-- a card the bestiary has lost: its two lines, beside it too
+gone = { card = { n = "Old One" }, scripts = {} }; GameTooltip.lines, GameTooltip.point = nil, nil; AR.CardTip(gone); tGone = { title = GameTooltip.text, at = GameTooltip.point[1] .. ">" .. GameTooltip.point[3], on = GameTooltip.point[2] == gone, n = #GameTooltip.lines }
+-- faults: the lines can't be made: the clicks alone; neither: none
+real = AR.CardLines; AR.CardLines = function() error("lines broke") end; okF = pcall(function() tF = tipOf(T_) end); realA = AR.CardActs; AR.CardActs = function() error("acts broke") end; okF2 = pcall(function() tF2 = tipOf(T_) end)
+AR.CardLines = real; okF3 = pcall(function() tF3 = tipOf(T_) end); tF3.bare = bare(tF3.lines); AR.CardActs = realA
+-- the enemy shown: what each of them does, over its one click; a card of the party is locked in
+MEET_IDS = { 10, 12, 13 }; AR:Refresh(); a.meet = { seed = 5 }; AR:Refresh(); foes = {}
+for j = AR.PARTY + 1, AR.PARTY + 1 + AR.PACK_MAX do local c = C[j]; if c.shown and c.f then local tr = {}; for i, k in ipairs(AR.Tricks(c.f)) do tr[i] = k[2] .. "  " .. k[3] end; local t = tipOf(c)
+  foes[#foes + 1] = c.f.name .. "=" .. bare(t.lines) .. "=" .. table.concat(tr, "|") .. "=" .. tostring(c.quote.text) .. "=" .. tostring(c.rules) .. "=" .. tostring(t.at) end end; foes = table.concat(foes, " // ")
+tL = tipOf(T_); tL.bare = bare(tL.lines)
+-- in the fight: what a card does and no click; a card with no rule and nothing to click has none
+a.meet = nil; win.go.onClick(); st = S.state; tFi = tipOf(T_); tFi.bare = bare(tFi.lines); tF1 = tipOf(C[1]); for j = AR.PARTY + 1, AR.PARTY + 1 + AR.PACK_MAX do if C[j].shown and C[j].f and C[j].f.name == "Spider" then E = C[j] end end; tFE = tipOf(E); tFE.bare = bare(tFE.lines)
+-- the fight over: under each card what became of it, as ever; Continue: nothing again
+g = 0; while S.state == "fight" and g < 3000 do AR.Tick(nil, 10); g = g + 1 end; st2 = S.state; unders = {}; for i = 1, #S.party do unders[i] = C[i].under.text end; unders = table.concat(unders, "|"); win.go.onClick(); st3 = S.state; unders3 = {}; for i = 1, AR.PARTY do unders3[i] = tostring(C[i].under.text) end; unders3 = table.concat(unders3, "|")
+said = saidAnywhere and (tostring(saidAnywhere("It just")) .. tostring(saidAnywhere("Level 1 "))) or "?"
+""")
+LINES79 = 'Mend  anyone under half|Jinx  mark|Attack  weakest enemy, self near death|Attack  hardest hitter, self under half|Withdraw  party 2+ cooling|Attack  a plain attack|Withdraw  self near death'
+check('79a ON ITS FACE a card has a line it says and nothing else: the box holds it whole (both corners, in the middle), with seven rules on the card too (it stood only beside two lines or fewer); no text of rules is made; a card with no line on file has an empty box, and nowhere "It just attacks"; nothing under a card of the party before a fight, its level in its badge',
+      te9('face.quote') == '"You no take candle!"' and te9('face.rules') is None and te9('face.at') == 'TOPLEFT 8,-6 / BOTTOMRIGHT -8,6' and te9('face.n') == 2 and te9('face.jh') == 'CENTER' and te9('face.jv') == 'MIDDLE' and te9('face.max') == 5 and te9('AR.QUOTE_ROWS') == 5
+      and te9('face.under') == '' and te9('face.badge') == 'Lv 1' and te9('face1.quote') == '' and te9('face1.under') == '' and te9('said') == 'falsefalse' and te9('AR.FACE_RULES') is None,
+      (dict(te9('face')), dict(te9('face1')), te9('said')))
+check('79b IN ITS TOOLTIP: its name, then EVERY rule as a line (seven of seven, no "+3"), the one never reached dull, a gap, then what a click does; a card with no rule has the clicks alone, with no gap',
+      te9('tT.title') == 'Thug' and te9('tT.up') is True and te9('tT.bare') == LINES79 + '| |Click: page|Right-click: out of the party|Shift-click: flip' and te9('tT.n') == 11 and '|cff995656Withdraw  self near death|r' in te9('tT.lines') and '|cfff2c156Mend|r  anyone under half' in te9('tT.lines')
+      and te9('t1.lines') == 'Click: page|Right-click: out of the party|Shift-click: flip' and te9('t1.title') == 'Grub', (te9('tT.bare'), te9('t1.lines')))
+check('79c a tile of the deck: the same, its own rule over its own clicks',
+      te9('tS.title') == 'Thug' and te9('tS.bare') == 'Attack  hardest hitter| |Click: page|Right-click: into the party' and te9('tS.at') == 'TOPLEFT>TOPRIGHT 6,0' and te9('tS.on') is True and te9('tS.own') is True, dict(te9('tS')))
+check('79d THE TOOLTIP IS BESIDE THE CARD: its top left on the card\'s top right, six apart, the card its owner, no anchor of the game\'s; where that would leave under 260 to the screen\'s edge (the card\'s right edge in the screen\'s units), its top right on the card\'s top left; a place that can\'t be read, or a fault in reading it: to the right; the window\'s own anchor is asked by no card',
+      te9('tT.at') == 'TOPLEFT>TOPRIGHT 6,0' and te9('tT.on') is True and te9('tT.own') is True and te9('tT.how') == 'ANCHOR_NONE' and te9('gap') == '6/260'
+      and [te9('sides[%d]' % i) for i in (1, 2, 3, 4, 5)] == ['right:TOPLEFT>TOPRIGHT 6,0'] * 3 + ['left:TOPRIGHT>TOPLEFT -6,0'] * 2
+      and te9('sideNil') == 'right:TOPLEFT>TOPRIGHT 6,0' and te9('okSide') is True and te9('sideErr') == 'TOPLEFT>TOPRIGHT 6,0' and te9('anch') == 0
+      and te9('tGone.title') == 'Old One' and te9('tGone.at') == 'TOPLEFT>TOPRIGHT' and te9('tGone.on') is True and te9('tGone.n') == 1,
+      ([te9('sides[%d]' % i) for i in (1, 2, 3, 4, 5)], te9('sideNil'), te9('sideErr'), te9('anch'), dict(te9('tGone'))))
+check('79e a fault costs its part and not the tooltip: the lines can\'t be made, the clicks stand alone; neither, none; the clicks can\'t, the lines alone',
+      te9('okF') is True and te9('tF.lines') == 'Click: page|Right-click: out of the party|Shift-click: flip' and te9('okF2') is True and te9('tF2.up') is False and te9('tF2.lines') == '' and te9('okF3') is True and te9('tF3.bare') == LINES79 and te9('tF3.up') is True,
+      (te9('tF.lines'), te9('tF2.up'), te9('tF3.bare')))
+check('79f AN ENEMY\'S card: what it does is in its tooltip too (every one, as AR.Tricks gives them), over its one click; one that does nothing has the click alone; its face has the line it says, or nothing; the party, locked in, keeps its rules over fewer clicks',
+      te9('foes') == 'Wolf=Click: flip===nil=TOPLEFT>TOPRIGHT 6,0 // Spider=Venom  poison, three turns| |Click: flip=Venom  poison, three turns==nil=TOPLEFT>TOPRIGHT 6,0 // Thug=Fear  its target loses a turn| |Click: flip=Fear  its target loses a turn="You no take candle!"=nil=TOPLEFT>TOPRIGHT 6,0'
+      and te9('tL.bare').startswith(LINES79 + '| |Click: page'), (te9('foes'), te9('tL.bare')))
+check('79g IN A FIGHT a card still says what it does, with no click under it and no gap; one with no rule, and an enemy that does nothing more, have no tooltip; the fight over, under each card what became of it, as ever; then nothing again',
+      te9('st') == 'fight' and te9('tFi.bare') == LINES79 and te9('tFi.n') == 7 and te9('tF1.up') is False and te9('tFE.bare') == 'Venom  poison, three turns' and te9('tFE.title') == 'Spider'
+      and te9('st2') == 'over' and te9('unders') == 'Fallen|Fallen|Fallen|Fallen' and te9('st3') == 'ready' and te9('unders3') == '||||',
+      (te9('st'), te9('tFi.bare'), te9('tF1.up'), te9('tFE.bare'), te9('st2'), te9('unders'), te9('st3'), te9('unders3')))
+GUIDE79 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
+check('79h the guide says it: point at a card for what it does; a rule never reached is dull there; nothing of a line on the card',
+      "Point at a card for its rules, or at an enemy's for what it does; the line on a card's face is one it says." in GUIDE79 and "its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE79 and "its line dull on the card" not in GUIDE79, '')
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 
