@@ -152,6 +152,39 @@ end
 AR.PLACES = { worldboss = 6, elite = 3, rareelite = 3, rare = 2 }
 function AR.PlacesOf(f) return type(f) == "table" and AR.PLACES[f.rank or ""] or 1 end
 -- How often an enemy strikes in a round.
+-- ONE GUARD AT A TIME (0.1.1063). The player: "how can we mitigate 2 units
+-- guarding at the same time?" Two of the party guarding was a turn thrown
+-- away: the enemy strikes the FIRST that guards, and every attack counts
+-- one off EVERY guard, so the second ran out untouched. The fight does not
+-- use what would do nothing (a heal at full health, an affliction on one
+-- who carries it); so now: a Guard, and what guards as part of what it
+-- does (Bulwark, Oath), is not used while another of the party guards.
+-- No rule is needed for it. CLAUDE'S, in answer to the question.
+function AR.Guarded(st, n, but)
+    for i = 1, n do
+        local s = st[i]
+        if i ~= but and s.guard > 0 and not s.dead and not s.gone then return i end
+    end
+    return nil
+end
+-- HOW MANY ABILITIES OF THE PARTY ARE COOLING (0.1.1063), for the rules
+-- "Party: 2+ cooling" and "Party: 3+ cooling". The player: "how can we
+-- mitigate cards like [a card of mine] casting Rally when nobody has used
+-- any cooldowns yet (using Rule permutations i mean)?" The fight already
+-- kept Rally until SOMETHING was cooling; one cooldown a round old was
+-- enough. These two let a rule wait until more are.
+function AR.Cooling(st, n)
+    local c = 0
+    for i = 1, n do
+        local s = st[i]
+        if not s.dead and not s.gone then
+            for _, v in pairs(s.cd) do
+                if v > 0 then c = c + 1 end
+            end
+        end
+    end
+    return c
+end
 function AR.BlowsOf(f)
     if type(f) ~= "table" then return 1 end
     return (f.boss or (f.foe and AR.RANK[f.rank or ""] ~= nil)) and AR.BLOWS or 1
@@ -1883,7 +1916,7 @@ for _, ab in pairs(AR.ABIL) do ab.long = table.concat(ab.lines, ". ") .. "." end
 -- further choices are Claude's; "Enemy: under half" and "over half" looked
 -- at the enemy's side as a whole until this version, and look at each
 -- enemy now.
-AR.WHENS = { "always", "me50", "me25", "ally50", "ally25", "any50", "any25", "anyguard", "boss50", "bosshigh", "foeweak", "foestrong", "foehard", "foeclean", "foeback" }
+AR.WHENS = { "always", "me50", "me25", "ally50", "ally25", "any50", "any25", "anyguard", "cool2", "cool3", "boss50", "bosshigh", "foeweak", "foestrong", "foehard", "foeclean", "foeback" }
 -- "PARTY" IS "ANYONE" (0.1.1055). The player, of the menu: "what's the
 -- difference between Party: under half and Ally: under half?" An Ally's
 -- rule looks at the others of the party, never the card that acts; these
@@ -1903,6 +1936,10 @@ AR.WHEN = {
     -- Whoever of the party guards, the acting card too; of two, the worse
     -- off. What it is for goes to that one where it is of use to them.)
     anyguard = { "Anyone: guarding", "whoever guards" },
+    -- (0.1.1063: AR.Cooling. Nobody is found by them: what the rule does
+    -- goes where it goes by itself.)
+    cool2 = { "Party: 2+ cooling", "two or more cooling" },
+    cool3 = { "Party: 3+ cooling", "three or more cooling" },
     boss50 = { "Enemy: under half", "enemy under half" },
     bosshigh = { "Enemy: over half", "enemy over half" },
     foeweak = { "Enemy: least health", "weakest enemy" },
@@ -2643,6 +2680,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- for an action that reaches any enemy; else those a blow can reach.
     local function pick(w, a, spell)
         if w == "always" then return true end
+        if w == "cool2" or w == "cool3" then return AR.Cooling(st, n) >= (w == "cool2" and 2 or 3) end
         local line = (w == "any25" or w == "ally25" or w == "me25") and AR.NEAR_DEATH or 0.5
         if w == "me50" or w == "me25" then
             if share(a) < line then return true, a end
@@ -2736,7 +2774,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     end
     local function artUsable(a, ab, t, al)
         local to = ab.to or "foe"
-        if ab.guard and not (st[a].guard == 0 and inFront(a)) then return false end
+        if ab.guard and not (st[a].guard == 0 and inFront(a) and not AR.Guarded(st, n, a)) then return false end
         if to == "foe" then
             if not t then return false end
             local him = st[t]
@@ -2767,7 +2805,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                 if not out(i) and st[i].hp < st[i].max then return true end
             end
             return false
-        elseif d == "guard" then return st[a].guard == 0 and inFront(a)
+        elseif d == "guard" then return st[a].guard == 0 and inFront(a) and not AR.Guarded(st, n, a)
         elseif d == "stun" then return him.wary == 0 and him.stunned == 0
         elseif d == "venom" or d == "bane" then return him.tick == 0
         elseif d == "plague" then return him.weak == 0
@@ -6818,6 +6856,12 @@ end
 -- the strip's result takes the same colour). The sizes are Claude's, the
 -- player's to change: `num` a number, `word` a word.
 AR.FLOAT = { hp = 12, num = 18, word = 14, hard = 24, soft = 13, high = 20, flags = "OUTLINE", dur = 1.6, fade = 0.4, rise = 34, base = 6, gap = 20, catch = 160, miss = { 0.95, 0.95, 1 }, hit = { 1, 1, 1 }, spell = { 0.62, 0.78, 0.96 }, hardCol = { 0.96, 0.24, 0.2 }, softCol = { 0.6, 0.6, 0.64 } }
+-- A LINGERING HURT'S NUMBER (0.1.1063). The player: "when burning, the mobs
+-- take -1 dmg for example, but it's green font. this reads as heals". It
+-- was green since poison was the only one. Now AR.FLOAT.tick, an orange
+-- (Claude's pick: not a hit's white, not a spell's blue, not the red of a
+-- hit on a weakness, not the gold of a status's name).
+AR.FLOAT.tick = { 0.98, 0.58, 0.24 }
 -- (a hit's colour and size: by how the striker's suit stood against the
 -- target's, `e.s`)
 function AR.HitLook(e)
@@ -10708,7 +10752,7 @@ function AR.TurnResult(e)
     -- (the same words, in the same format, as rise off the cards: AR.FLOAT)
     if e.k == "hit" or e.k == "spell" then return (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. tostring(e.dmg)), (AR.HitLook(e))
     elseif e.k == "miss" then return "Miss", T.textDim
-    elseif e.k == "tick" or e.k == "pay" then return "-" .. tostring(e.dmg), e.k == "pay" and RED or GREEN
+    elseif e.k == "tick" or e.k == "pay" then return "-" .. tostring(e.dmg), e.k == "pay" and RED or AR.FLOAT.tick
     elseif e.k == "mend" or e.k == "regen" then return "+" .. tostring(e.heal), GREEN
     elseif e.k == "fx" and AR.FX[e.fx or ""] then return AR.FX[e.fx].word, AR.FX[e.fx].bad and GOLD or GREEN
     elseif e.k == "stun" then return "Stunned", GOLD
@@ -11359,7 +11403,7 @@ function AR.Step(e, quiet)
         float(D, "Miss", AR.FLOAT.miss)
     elseif e.k == "tick" then
         setHealth(D, e.hp)
-        float(D, "-" .. e.dmg, GREEN, true)
+        float(D, "-" .. e.dmg, AR.FLOAT.tick, true)
     elseif e.k == "skip" then
         float(A, "Stunned", GOLD)
     elseif e.k == "mend" then
@@ -11534,6 +11578,50 @@ end
 -- breathes while it lasts (`breath` of its strength, every `pace`), and
 -- goes as it ends (`fall`). All its numbers: Claude's.
 AR.HEAT = { rise = 0.6, fall = 1.5, top = 0.34, breath = 0.3, pace = 2.4, inset = 6, col = { 0.95, 0.12, 0.08 } }
+-- WHAT A ROW DOES, ON ITS HEADER (0.1.1063). The player: "can we add
+-- tooltips to the row headers to indicate what the row position does to
+-- attack types and incoming damage types?" Said as the fight has it
+-- (AR.Battle: `far`, `inFront`, `reach`, the enemy's targets): from the
+-- back a card's attacks AND spells land AR.FAR as hard unless it has reach
+-- (a Sorcery card, a hunter, a polearm or what shoots or is thrown); the
+-- enemy's attacks land in front while anyone stands there, its spells
+-- anywhere; a Guard is the front row's. The header is a line of text, so a
+-- frame lies over each for the pointer.
+function AR.RowTip(row)
+    local body, dim = { 0.86, 0.86, 0.9 }, T.textDim
+    local foe, own = AR.SIDE.foe, AR.SIDE.own
+    local function l(mark, col, words, c) return { AR.Ico(mark, col) .. " " .. words, (c or body)[1], (c or body)[2], (c or body)[3] } end
+    if row == "front" then
+        return { { "Front row", 1, 1, 1 },
+            l("micro_stat_melee", own, "Attacks and spells at full strength"),
+            l("micro_skull", foe, "Takes the enemy's attacks"),
+            l("micro_stat_spell", foe, "Enemy spells reach either row"),
+            l("micro_stat_guard", own, "Guard only from here") }
+    end
+    return { { "Back row", 1, 1, 1 },
+        l("micro_stat_melee", own, "Attacks and spells " .. floor((1 - AR.FAR) * 100 + 0.5) .. "% softer"),
+        l("micro_wpn_bow", own, "Full strength: Sorcery cards, hunters, polearm, bow, gun, crossbow, thrown", dim),
+        l("micro_skull", foe, "Not attacked while anyone stands in front"),
+        l("micro_stat_spell", foe, "Enemy spells reach either row"),
+        l("micro_up", own, "With the front row empty, this is the front row", dim) }
+end
+function AR.RowTipsMake()
+    local p = win and win.partySide
+    if not p or p.tips then return p and p.tips end
+    p.tips = {}
+    for row, fs in pairs({ back = p.label, front = p.front }) do
+        local f = CreateFrame("Frame", nil, p)
+        f:SetPoint("TOPLEFT", fs, "TOPLEFT", -4, 4)
+        f:SetPoint("BOTTOMRIGHT", fs, "BOTTOMRIGHT", 4, -4)
+        f:SetFrameLevel(p:GetFrameLevel() + 3)
+        f:EnableMouse(true)
+        f.row = row
+        f:SetScript("OnEnter", function(self) AR.ShowTip(self, AR.RowTip(self.row)) end)
+        f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p.tips[row] = f
+    end
+    return p.tips
+end
 function AR.HeatMake()
     if not win then return nil end
     if win.heat then return win.heat end
@@ -12028,6 +12116,8 @@ local function build()
     win.bossSide = side(BOSS_X, BOSS_W, BOSS_H, "ZONE")
     -- (the red light of a fight, on both: a fault in it leaves the table)
     pcall(AR.HeatMake)
+    -- (what each row does, on its header)
+    pcall(AR.RowTipsMake)
     -- (VS in the room left of the boss, level with its card's middle)
     win.vs = text(win, 22, true, GOLD)
     win.vs:SetPoint("CENTER", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -AR.Layout.midY)

@@ -740,12 +740,12 @@ check('9a every step has words', all(ev('AR.Words({ k = "%s", a = 1, t = 2, dmg 
 check('9b a card that falls is spent, not gone; the boss is beaten; a card mends itself', 'spent' in ev('AR.Words({ k = "down", t = 2 }, all)') and 'for good' not in ev('AR.Words({ k = "down", t = 2 }, all)') and 'beaten' in ev('AR.Words({ k = "down", t = 3 }, all)') and 'itself' in ev('AR.Words({ k = "mend", a = 1, t = 1, heal = 3 }, all)') and 'mends B' in ev('AR.Words({ k = "mend", a = 1, t = 2, heal = 3 }, all)'))
 check('9c a card\'s rules as lines: the ability, then who its rule looks for, in two or three words', ev('AR.RuleLines(pf)[1]').endswith('  anyone under half') and 'when' not in ev('AR.RuleLines(pf)[1]') and 'Mend' in ev('AR.RuleLines(pf)[1]') and 'never misses' in ev('AR.RuleLines(pf)[2]') and ev('#AR.RuleLines(wf)') == 0)
 check('9d a boss\'s own word for its stun; a line it says, never an emote', ev('AR.Tricks(AR.Fighter(13, k))[1][2]') == 'Fear' and ev('AR.Quote(13)') == 'You no take candle!' and ev('AR.Quote(10)') is None and ev('AR.Quote(12)') is None and ev('AR.Quote(nil)') is None)
-check('9e every ability and every when has its words', all(ev('AR.ABIL.%s.word ~= nil and AR.ABIL.%s.long ~= nil and AR.ABIL.%s.short ~= nil' % (d, d, d)) for d in ('strike', 'mend', 'guard', 'stun', 'bolt', 'venom', 'plague', 'hex', 'bane', 'withdraw')) and ev('#AR.WHENS') == 15 and all(ev('AR.WHEN[AR.WHENS[%d]][1] ~= nil and AR.WHEN[AR.WHENS[%d]][2] ~= nil' % (i, i)) for i in range(1, 16)))
+check('9e every ability and every when has its words', all(ev('AR.ABIL.%s.word ~= nil and AR.ABIL.%s.long ~= nil and AR.ABIL.%s.short ~= nil' % (d, d, d)) for d in ('strike', 'mend', 'guard', 'stun', 'bolt', 'venom', 'plague', 'hex', 'bane', 'withdraw')) and ev('#AR.WHENS') == 17 and all(ev('AR.WHEN[AR.WHENS[%d]][1] ~= nil and AR.WHEN[AR.WHENS[%d]][2] ~= nil' % (i, i)) for i in range(1, 18)))
 ex('labels = {}; for i, w in ipairs(AR.WHENS) do labels[i] = AR.WHEN[w][1] end; labels = table.concat(labels, " | "); nWhen = 0; for _ in pairs(AR.WHEN) do nWhen = nWhen + 1 end')
 ex('kept = AR.RulesOf({ u = 9, q = 2, r = { { w = "foehard", d = "bolt" }, { w = "nonsense", d = "bolt" }, { w = "foeback", d = "mend" } } }, pf); cq = { u = 98, id = 10, q = 2 }; AR.SetSlot(cq, pf, 1, "foeclean", "bolt"); cqW, cqD = AR.Slot(cq, pf, 1)')
-check('9e2 the choices as the list shows them: who the rule looks at, then in what state: itself, an ally, anyone of the party, an enemy; five further ways to find an enemy; each can be set on a card and is fought by, and a when that is none is not',
-      ev('labels') == 'Always | Self: under half | Self: near death | Ally: under half | Ally: near death | Anyone: under half | Anyone: near death | Anyone: guarding | Enemy: under half | Enemy: over half | Enemy: least health | Enemy: most health | Enemy: hits hardest | Enemy: not afflicted | Enemy: back row'
-      and ev('nWhen') == 15 and ev('dump(kept)') == '{1={d=bolt,w=foehard},2={d=mend,w=foeback}}' and ev('cqW') == 'foeclean' and ev('cqD') == 'bolt' and ev('AR.RuleLines({ rules = kept })[1]').endswith('  hardest hitter') and 'Ally' in ev('AR.AbilRows("mend")[3][1]'),
+check('9e2 the choices as the list shows them: who the rule looks at, then in what state: itself, an ally, anyone of the party, the party as a whole (how many of its abilities are cooling: 0.1.1063), an enemy; five further ways to find an enemy; each can be set on a card and is fought by, and a when that is none is not',
+      ev('labels') == 'Always | Self: under half | Self: near death | Ally: under half | Ally: near death | Anyone: under half | Anyone: near death | Anyone: guarding | Party: 2+ cooling | Party: 3+ cooling | Enemy: under half | Enemy: over half | Enemy: least health | Enemy: most health | Enemy: hits hardest | Enemy: not afflicted | Enemy: back row'
+      and ev('nWhen') == 17 and ev('dump(kept)') == '{1={d=bolt,w=foehard},2={d=mend,w=foeback}}' and ev('cqW') == 'foeclean' and ev('cqD') == 'bolt' and ev('AR.RuleLines({ rules = kept })[1]').endswith('  hardest hitter') and 'Ally' in ev('AR.AbilRows("mend")[3][1]'),
       (ev('labels'), ev('nWhen'), ev('dump(kept)'), ev('cqW'), ev('AR.RuleLines({ rules = kept })[1]')))
 
 # 10. The window. (A journey written for a party of three, kept as it was: three first cards, and a
@@ -857,7 +857,7 @@ check('10j a click on a card of the party opens its page, and its rules are on i
 ex('win.page.rbox.add.onClick()')
 check('10k the "+" pressed: a Strike at the enemy with the least health, the card having nothing else to do; the choices: every when; and what this card can do, with Strike and Withdraw (no "Nothing": the x takes a rule out)',
       ev('RW[1].when.shown') and ev('RW[1].act.shown') and ev('RW[1].x.shown') and not ev('RW[2].when.shown') and ev('RW[1].when.opts.get()') == 'foeweak' and ev('RW[1].act.opts.get()') == 'strike' and ev('RW[1].num.text') == '1.'
-      and ev('#RW[1].when.opts.options()') == 15 and ev('RW[1].when.opts.options()[13].key') == 'foehard' and ev('RW[1].when.opts.options()[13].label') == 'Enemy: hits hardest' and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['strike', 'withdraw'])
+      and ev('#RW[1].when.opts.options()') == 17 and ev('RW[1].when.opts.options()[15].key') == 'foehard' and ev('RW[1].when.opts.options()[15].label') == 'Enemy: hits hardest' and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['strike', 'withdraw'])
 ex('sig0 = S.sig; RW[1].when.opts.set("me25"); RW[1].act.opts.set("withdraw")')
 check('10l a rule set is the card\'s own and is on the card (no trial fight is fought for it: the foe is not known yet)', ev('S.cards[1].r[1].w') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig') is None and ev('S.pin == S.cards[1].u') and ev('RW[1].act.opts.get()') == 'withdraw')
 ex('C[6].scripts.OnClick(C[6]); s4 = S.pin; C[1].scripts.OnClick(C[1])')
@@ -6462,7 +6462,7 @@ g = { u = 2, d = "mend", lv = 1, xp = 0 }; rises = {}; for n = 1, 400 do if AR.A
 -- A RULE NOTHING GETS PAST
 function B_(w, d) return AR.RuleBlocks(w, d) and "y" or "n" end
 blocks = B_("always", "strike") .. B_("foeweak", "strike") .. B_("foestrong", "strike") .. B_("foehard", "strike") .. B_("always", "withdraw") .. " "
-  .. B_("boss50", "strike") .. B_("bosshigh", "strike") .. B_("foeclean", "strike") .. B_("foeback", "strike") .. B_("me50", "strike") .. B_("me25", "withdraw") .. B_("ally25", "strike") .. B_("any50", "strike") .. B_("anyguard", "strike") .. " "
+  .. B_("boss50", "strike") .. B_("bosshigh", "strike") .. B_("foeclean", "strike") .. B_("foeback", "strike") .. B_("me50", "strike") .. B_("me25", "withdraw") .. B_("ally25", "strike") .. B_("any50", "strike") .. B_("anyguard", "strike") .. B_("cool2", "strike") .. B_("cool3", "strike") .. " "
   .. B_("always", "bolt") .. B_("foeweak", "stun") .. B_("always", "none") .. B_(nil, "strike") .. B_("always", nil)
 sure = {}; for w in pairs(AR.WHEN_SURE) do sure[#sure + 1] = w end; table.sort(sure); sure = table.concat(sure, ","); whens = 0; for _ in pairs(AR.WHEN) do whens = whens + 1 end
 -- THE ORDER RULES ARE TRIED IN: abilities first (every rule that is no Strike, then the Strikes), or as listed
@@ -6517,7 +6517,7 @@ long = {}; for i = 1, 7 do long[i] = { w = "me25", d = "withdraw" } end; lnLong 
 check('49a an ability takes five times the uses it took to rise: 30, 60, 100 and 150 ("i don\'t want abilities leveling up after a single battle"); what one has counted is counted',
       fe('need') == '30,60,100,150' and fe('u1') == 4 and fe('u2') == 30 and fe('u3') == 150 and fe('u4') == 150 and fe('rises') == '30,90,190,340', (fe('need'), fe('u1'), fe('u2'), fe('u3'), fe('rises')))
 check('49b a rule nothing gets past: a Strike or a Withdraw, which are never on a timer, under a condition that always finds someone (always, the weakest, the healthiest, the hardest hitter); no other is one, and no ability',
-      fe('blocks') == 'yyyyy nnnnnnnnn nnnnn' and fe('sure') == 'always,foehard,foestrong,foeweak' and fe('whens') == 15, (fe('blocks'), fe('sure'), fe('whens')))
+      fe('blocks') == 'yyyyy nnnnnnnnnnn nnnnn' and fe('sure') == 'always,foehard,foestrong,foeweak' and fe('whens') == 17, (fe('blocks'), fe('sure'), fe('whens')))
 check('49b2 the order rules are tried in (0.1.1032: "agreed that Strike should be fallback if no other abilities are available"): abilities first: every rule that is no Strike as listed, a Withdraw among them, then the Strikes as listed; or as listed',
       [fe('ord[%d]' % i) for i in range(1, 7)] == ['2,3,5,1,4', '1,2,3,4,5', '', '', '1', '1,3,2'], [fe('ord[%d]' % i) for i in range(1, 7)])
 check('49b3 which of a list is never reached, and by which. As listed: all under the first such rule. Abilities first: a Strike that always fits stops only the Strikes after it, and a Withdraw that always fits everything after it and every Strike',
@@ -8498,6 +8498,65 @@ check('68n its small card: a check where the rounds to come back stand, and no n
 GUIDE68 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
 check('68o the guide says it: some abilities are always on, never used and without a cooldown, and what they go by',
       "Some are always on: never used and with no cooldown, they hold for as long as their card stands, a few of them for the whole party." in GUIDE68 and 'one of over a hundred and fifty, in ten schools' in GUIDE68, GUIDE68[:60])
+# 69. A LINGERING HURT'S COLOUR, WHAT A ROW DOES, ONE GUARD AT A TIME, RULES BY WHAT IS COOLING (0.1.1063). The player: "when
+# burning, the mobs take -1 dmg for example, but it's green font. this reads as heals"; "can we add tooltips to the row headers
+# to indicate what the row position does to attack types and incoming damage types?"; "how can we mitigate 2 units guarding at
+# the same time?"; "how can we mitigate cards like [a card of mine] casting Rally when nobody has used any cooldowns yet (using
+# Rule permutations i mean)?"
+kx(r"""
+AR.HASTE.most = 1
+function uses(res, a) local out = {}; for _, e in ipairs(res.events) do if e.a == a and e.by == a and (e.k == "guard" or e.k == "use" or e.k == "hit" or e.k == "mend") and not (e.k == "mend" and e.t ~= a and false) then local w = e.r .. (e.k == "guard" and "G" or (e.k == "use" and ("U" .. e.d) or (e.k == "hit" and "h" or ""))); if w ~= e.r .. "" and out[#out] ~= w then out[#out + 1] = w end end end; return table.concat(out, " ") end
+function guarder(agi, d, keys) local f = fr("G", 100000, 1, "front", agi, keys or { guard = true }, { { w = "always", d = d or "guard" } }); return f end
+-- two that would guard whenever they can: the second waits for the first's guard to be used up
+r = go({ guarder(60), guarder(50) }, EN(), 7); g1 = uses(r, 1); g2 = uses(r, 2)
+-- (against one that attacks twice a round a guard is used up in two rounds: then the other guards)
+function boss2() local b = mk("Boss", 100000, 50); b.row = "front"; b.stats = { agi = 10 }; return b end
+r = go({ guarder(60), guarder(50) }, boss2(), 7); b1 = uses(r, 1); b2 = uses(r, 2)
+both = 0; for _, e in ipairs(r.events) do if e.sts then local c = 0; for i = 1, 2 do if e.sts[i] and e.sts[i].guard then c = c + 1 end end; if c > 1 then both = both + 1 end end end
+r = go({ guarder(60) }, EN(), 7); alone = uses(r, 1)
+-- what guards as part of what it does, the same (Bulwark, Oath)
+r = go({ guarder(60), guarder(50, "bulwark", { bulwark = true }) }, EN(), 3); bul = uses(r, 2)
+r = go({ guarder(60, "oath", { oath = true }), guarder(50) }, EN(), 3); oathFirst = uses(r, 1); afterOath = uses(r, 2)
+-- one whose guarder has fallen or left guards
+w1 = fr("G", 30, 1, "front", 60, { guard = true }, { { w = "always", d = "guard" } }); r = go({ w1, guarder(5) }, EN(nil, 100000, 500), 2); fellG = r.fell[1]; afterFall = uses(r, 2)
+-- by hand: not offered while another guards
+okG = {}; r = go({ guarder(60), guarder(50) }, EN(), 2, nil, function(a, menu, def) for _, o in ipairs(menu) do if o.d == "guard" then okG[#okG + 1] = a .. (o.ok and "y" or "n") end end; return def.d, def.t, def.al end); okG = table.concat(okG, " ")
+gd = { AR.Guarded({ { guard = 2 }, { guard = 0 } }, 2), AR.Guarded({ { guard = 2 }, { guard = 0 } }, 2, 1), AR.Guarded({ { guard = 2, dead = true }, { guard = 1, gone = true }, { guard = 3 } }, 3), AR.Guarded({ { guard = 2 }, { guard = 3 } }, 1, 1) }
+-- RULES BY WHAT IS COOLING
+cl = { AR.Cooling({ { cd = { a = 2, b = 0 } }, { cd = { c = 1 } }, { cd = {} } }, 3), AR.Cooling({ { cd = { a = 2 }, dead = true }, { cd = { c = 1 }, gone = true }, { cd = { x = 1, y = 3, z = 0 } } }, 3), AR.Cooling({ { cd = { a = 1 } }, { cd = { b = 1 } } }, 1) }
+function rallier(w) return fr("R", 1000, 1, "back", 1, { rally = true }, { { w = w, d = "rally" } }) end
+function user(d, agi) return fr("U", 1000, 100, "front", agi, { [d] = true }, { { w = "always", d = d } }) end
+function rallies(w, n) local party = { rallier(w) }; local list = { "maul", "gash", "flurry" }; for i = 1, n do party[#party + 1] = user(list[i], 90 - i) end; local r = go(party, EN(), 2); for _, e in ipairs(r.events) do if e.k == "use" and e.d == "rally" then return e.r end end; return 0 end
+rl = { rallies("always", 0), rallies("always", 1), rallies("cool2", 1), rallies("cool2", 2), rallies("cool3", 2), rallies("cool3", 3) }
+lines = AR.RuleLines({ rules = { { w = "cool2", d = "rally" }, { w = "cool3", d = "rally" } } }); line2 = lines[1]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " / " .. lines[2]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+AR.HASTE.most = 1
+""")
+check('69a one guard at a time: of two who would guard whenever they can, the second waits until the first\'s guard is used up (alone, a card guards as before); what guards as part of what it does waits the same (Bulwark, Oath), and nobody guards behind an Oath; one whose guarder has fallen guards; a fight by hand does not offer it meanwhile',
+      ke('alone') == '1G 2h 3h 4h 5G 6h 7h' and ke('g1') == ke('alone') and ke('g2') == '1h 2h 3h 4h 5h 6h 7h' and ke('b1') == '1G 2h 3h 4h 5G 6h 7h' and ke('b2') == '1h 2h 3G 4h 5h 6h 7G' and ke('both') == 0
+      and ke('bul') == '1h 2h 3h' and ke('oathFirst') == '1Uoath 1G 2h 3h' and ke('afterOath') == '1h 2h 3h' and ke('fellG') is True and ke('afterFall') == '1G 2h'
+      and ke('okG') == '1y 2n 1n 2n' and [ke('gd[%d]' % i) for i in (1, 2, 3, 4)] == [1, None, 3, None], (ke('alone'), ke('g1'), ke('g2'), ke('b1'), ke('b2'), ke('both'), ke('bul'), ke('oathFirst'), ke('afterOath'), ke('fellG'), ke('afterFall'), ke('okG')))
+check('69b rules by what is cooling: "Party: 2+ cooling" and "Party: 3+ cooling" count the abilities of the party that are cooling (not those of the fallen or of one who left); a Rally under "Always" is cast as soon as one is, under the new ones only when two, or three, are; with nothing cooling it is never cast; their lines',
+      [ke('cl[%d]' % i) for i in (1, 2, 3)] == [2, 2, 1] and [ke('rl[%d]' % i) for i in range(1, 7)] == [0, 1, 0, 1, 0, 1] and ke('line2') == 'Rally  two or more cooling / Rally  three or more cooling' and ke('AR.WHEN.cool2[1]') == 'Party: 2+ cooling' and ke('AR.WHEN.cool3[1]') == 'Party: 3+ cooling',
+      ([ke('cl[%d]' % i) for i in (1, 2, 3)], [ke('rl[%d]' % i) for i in range(1, 7)], ke('line2')))
+x69(r"""
+MEET_IDS = { 21 }; AR:Refresh(); win.go.onClick(); AR.Pause(true); foe = #S.party + 1
+S.result.events = {}; AR.Step({ k = "tick", t = foe, by = foe, r = 1, dmg = 1, hp = 5, tn = 900 }); tickCol = nil; for _, c in ipairs(AR.Cards) do for _, f in ipairs(c.floats) do if f.shown and f.fs.text == "-1" then tickCol = string.format("%.2f %.2f %.2f", f.fs.color[1], f.fs.color[2], f.fs.color[3]) end end end
+later(); AR.Step({ k = "mend", a = 1, t = 1, by = 1, r = 1, heal = 1, hp = 5, tn = 901 }); healCol = nil; for _, c in ipairs(AR.Cards) do for _, f in ipairs(c.floats) do if f.shown and f.fs.text == "+1" then healCol = string.format("%.2f %.2f %.2f", f.fs.color[1], f.fs.color[2], f.fs.color[3]) end end end
+trW, trC = AR.TurnResult({ k = "tick", dmg = 4 }); trTick = trW .. string.format(" %.2f %.2f %.2f", trC[1], trC[2], trC[3]); trW, trC = AR.TurnResult({ k = "pay", dmg = 4 }); trPay = trW .. string.format(" %.2f %.2f %.2f", trC[1], trC[2], trC[3])
+function plainTip(lines) local t = {}; for i, x in ipairs(lines) do t[i] = (x[1]:gsub("|T[^|]-micro_([%w_]+)%.tga[^|]*|t", "[%1]")) end; return table.concat(t, " / ") end
+tipFront = plainTip(AR.RowTip("front")); tipBack = plainTip(AR.RowTip("back"))
+PS = win.partySide; GameTooltip.lines = nil; GameTooltip.text = nil; PS.tips.back.scripts.OnEnter(PS.tips.back); shownBack = tostring(GameTooltip.text) .. " / " .. #(GameTooltip.lines or {}); GameTooltip.lines = nil; PS.tips.front.scripts.OnEnter(PS.tips.front); shownFront = tostring(GameTooltip.text) .. " / " .. #(GameTooltip.lines or {})
+tips0 = PS.tips; again = AR.RowTipsMake() == tips0 and PS.tips == tips0; mouse = tostring(PS.tips.back.mouse) .. tostring(PS.tips.front.mouse)
+was = AR.FAR; AR.FAR = 0.5; tipHalf = plainTip(AR.RowTip("back")):match("spells (%d+%%)"); AR.FAR = was
+""")
+check('69c a lingering hurt\'s number is not a heal\'s green: an orange on the card and in the turn strip, a heal still green and what an ability costs still red',
+      e69('tickCol') == '0.98 0.58 0.24' and e69('healCol') == '0.45 0.85 0.50' and e69('trTick') == '-4 0.98 0.58 0.24' and e69('trPay') == '-4 0.92 0.38 0.35', (e69('tickCol'), e69('healCol'), e69('trTick'), e69('trPay')))
+check('69d the row headers say what a row does when pointed at: the front row hits at full strength, takes the enemy\'s attacks, and is where a Guard works; the back row hits 30% softer (the fight\'s own number) but for those with reach, is not attacked while anyone stands in front, and is reached by spells all the same',
+      e69('tipFront') == "Front row / [stat_melee] Attacks and spells at full strength / [skull] Takes the enemy's attacks / [stat_spell] Enemy spells reach either row / [stat_guard] Guard only from here"
+      and e69('tipBack') == "Back row / [stat_melee] Attacks and spells 30% softer / [wpn_bow] Full strength: Sorcery cards, hunters, polearm, bow, gun, crossbow, thrown / [skull] Not attacked while anyone stands in front / [stat_spell] Enemy spells reach either row / [up] With the front row empty, this is the front row"
+      and e69('shownBack').endswith(' / 5') and e69('shownFront').endswith(' / 4') and e69('again') is True and e69('tipHalf') == '50%', (e69('tipFront'), e69('tipBack'), e69('shownBack'), e69('shownFront'), e69('again'), e69('mouse'), e69('tipHalf')))
+check('69e the guide says it: a row\'s name says what the row does, and one guard at a time',
+      "Point at a row's name over the party for what the row does. Only one of the party guards at a time: a second Guard is kept until the first is used up." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244], '')
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 
