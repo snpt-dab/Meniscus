@@ -974,7 +974,7 @@ function darkOf(c) local t = {}; for n, m in ipairs(c.marks) do t[n] = m.clip.sh
 keysP = keysOf(C[1]); keysE = keysOf(C[6]); darkP = darkOf(C[1]); shownP = (M[1].disc.shown and M[1].icon.shown and M[2].disc.shown and M[2].icon.shown) and not (M[3].disc.shown or M[3].icon.shown or M[4].disc.shown or M[7].disc.shown); shownE = C[6].marks[1].disc.shown or C[6].marks[1].icon.shown
 numsP = M[1].num.text .. "|" .. M[2].num.text; numAt = M[1].num.point[2] == M[1].disc and M[1].num.point[1] == "CENTER" and M[1].num.parent ~= hostP0 and M[1].num.parent.flevel > hostP0.flevel and M[1].num.parent.parent == hostP0; idleP = (M[1].idle or M[2].idle) and true or false; alphaP = M[1].icon.vcolor[4]
 fileP = M[1].icon.file .. " " .. M[2].icon.file; colP = M[1].icon.vcolor[2] == AR.MARK.mend[2][2] and M[2].icon.vcolor[3] == AR.MARK.bolt[2][3]
-hostP = M[1].disc.parent; onCard = hostP.parent == C[1] and hostP.flevel == C[1].flevel + 10; atP = M[1].disc.point[1] == "TOPLEFT" and M[1].disc.point[3] == "TOPLEFT" and M[1].disc.point[2] == hostP and hostP.allOf == C[1].sayBox and C[1].sayBox ~= nil and C[1].sayBox == C[1].quote.parent and C[1].sayBox ~= C[1].floatBox and M[1].disc.point[4] == 60 and M[1].disc.point[5] == -25 and M[2].disc.point[4] == 60 + AR.MARK_STEP and M[1].disc.w == 22 and M[1].icon.w == 16 and #M == 7
+hostP = M[1].disc.parent; onCard = hostP.parent == C[1] and hostP.flevel == C[1].flevel + 10; atP = M[1].disc.point[1] == "TOPLEFT" and M[1].disc.point[3] == "TOPLEFT" and M[1].disc.point[2] == hostP and hostP.allOf == C[1].sayBox and C[1].sayBox ~= nil and C[1].sayBox == C[1].quote.parent and C[1].sayBox ~= C[1].floatBox and M[1].disc.point[4] == 60 and M[1].disc.point[5] == -14 and M[2].disc.point[4] == 60 + AR.MARK_STEP and M[1].disc.w == 22 and M[1].icon.w == 16 and #M == 7
 clipP = M[1].clip.point[2] == M[1].disc and M[1].clip.point[1]:sub(1, 3) == "TOP" and M[1].clip.point[3]:sub(1, 3) == "TOP" and M[1].clip.clips == true and M[1].veil.parent.parent == M[1].clip and M[1].veil.parent ~= M[1].clip
 snapK = {}; for _, k in ipairs(a.deck) do snapK[k] = { k.st, k.sr } end; fK, landK = a.fights, {}; for nm, t in pairs(a.lands) do landK[nm] = { t.f, t.w } end; meetAt = MEET_AT
 keepBt = AR.Battle; EVS = nil
@@ -9493,7 +9493,7 @@ said = saidAnywhere and (tostring(saidAnywhere("It just")) .. tostring(saidAnywh
 """)
 LINES79 = 'Mend  anyone under half|Jinx  mark|Attack  weakest enemy, self near death|Attack  hardest hitter, self under half|Withdraw  party 2+ cooling|Attack  a plain attack|Withdraw  self near death'
 check('79a ON ITS FACE a card has a line it says and no rule: the line is held by two corners, set in the middle (0.1.1083: under the card\'s discs, three rows at most; the whole box and five rows is 80c), with seven rules on the card too (it stood only beside two lines or fewer); no text of rules is made; a card with no line on file has an empty box, and nowhere "It just attacks"; nothing under a card of the party before a fight, its level in its badge',
-      te9('face.quote') == '"You no take candle!"' and te9('face.rules') is None and te9('face.at') == 'TOPLEFT 8,-33 / BOTTOMRIGHT -8,5' and te9('face.n') == 3 and te9('face.jh') == 'CENTER' and te9('face.jv') == 'MIDDLE' and te9('face.max') == 3 and te9('AR.QUOTE_ROWS') == 5
+      te9('face.quote') == '"You no take candle!"' and te9('face.rules') is None and te9('face.at') == 'TOPLEFT 8,-29 / BOTTOMRIGHT -8,21' and te9('face.n') == 3 and te9('face.jh') == 'CENTER' and te9('face.jv') == 'MIDDLE' and te9('face.max') == 2 and te9('AR.QUOTE_ROWS') == 5
       and te9('face.under') == '' and te9('face.badge') == 'Lv 1' and te9('face1.quote') == '' and te9('face1.under') == '' and te9('said') == 'falsefalse' and te9('AR.FACE_RULES') is None,
       (dict(te9('face')), dict(te9('face1')), te9('said')))
 check('79b IN ITS TOOLTIP: its name, then EVERY rule as a line (seven of seven, no "+3"), the one never reached dull, a gap, then what a click does; a card with no rule has the clicks alone, with no gap',
@@ -9556,15 +9556,15 @@ check('80a a row of discs in the box, 168 wide: centred, 27 from one to the next
 BOX80 = "the quote's own TOPLEFT>BOTTOMLEFT 0,-22 TOPRIGHT>BOTTOMRIGHT 0,-22 h72 under the bar under the picture; the discs on it"
 check('80b0 WHICH FRAME THE BOX IS (0.1.1085; seen in game on 0.1.1083: discs and the line it says stood on the PICTURE, the box under it empty, for the card\'s making has a second frame called "box", the rising numbers\', laid on the picture, and that one was handed over; the checks compared everything to the frame handed over and so passed): the frame the line it says was made in, the card\'s own, hung 22 under the health bar which hangs under the picture, 72 high, at the card\'s own scale; the discs\' frame lies on it; the numbers\' frame is another, still on the picture',
       de0('boxes') == ' | '.join([BOX80] * de0('nBoxes')) and de0('nBoxes') >= 3 and de0('floatsOn') is True and de0('boxOf(E)') == BOX80 and de0('boxOf(T_)') == BOX80, (de0('boxes'), de0('floatsOn')))
-check('80b THE DISCS STAND IN THE BOX UNDER THE PICTURE: a frame of the card laid on that box holds them; with a line it says the row is at the box\'s top and the line under it, clear of it, three rows at most; one no rule uses is faint as before; fewer discs on the same card are laid out again',
-      de0('fT.host') is True and de0('fT.keys') == 'mend,stun,jinx' and de0('fT.discs') == 'mend@46,-7 stun*@73,-7 jinx*@100,-7' and de0('fT.quote') == '"You no take candle!"' and de0('fT.at') == 'TOPLEFT 8,-33 / BOTTOMRIGHT -8,5' and 7 + 22 < 33 and de0('fT.max') == 3 and de0('fT.n') == 3 and de0('fT.says') is True
-      and de0('fT2.discs') == 'mend@60,-7 stun*@87,-7' and de0('fT2.n') == 2 and de0('fT2.at') == 'TOPLEFT 8,-33 / BOTTOMRIGHT -8,5', (dict(de0('fT')), dict(de0('fT2'))))
-check('80c with no line to say the row is in the box\'s middle; with no disc (an enemy\'s card, or a card that can do nothing) the line has the whole box and five rows; neither: an empty box',
-      de0('fG.discs') == 'mend@73,-25' and de0('fG.quote') == '' and de0('fG.says') is False and de0('fG.n') == 1
-      and de0('fE.discs') == '' and de0('fE.quote') == '"You no take candle!"' and de0('fE.at') == 'TOPLEFT 8,-6 / BOTTOMRIGHT -8,6' and de0('fE.max') == 5 and de0('fE.n') == 0
-      and de0('f0.discs') == '' and de0('f0.quote') == '' and de0('f0.at') == 'TOPLEFT 8,-6 / BOTTOMRIGHT -8,6' and de0('f0.n') == 0, (dict(de0('fG')), dict(de0('fE')), dict(de0('f0'))))
+check('80b THE DISCS STAND IN THE BOX UNDER THE PICTURE: a frame of the card laid on that box holds them; with a line it says the row is at the box\'s top and the line under it, clear of it, two rows at most (the places as they are since 0.1.1088, the row of stats along the bottom of the box: section 82); one no rule uses is faint as before; fewer discs on the same card are laid out again',
+      de0('fT.host') is True and de0('fT.keys') == 'mend,stun,jinx' and de0('fT.discs') == 'mend@46,-5 stun*@73,-5 jinx*@100,-5' and de0('fT.quote') == '"You no take candle!"' and de0('fT.at') == 'TOPLEFT 8,-29 / BOTTOMRIGHT -8,21' and 5 + 22 < 29 and de0('fT.max') == 2 and de0('fT.n') == 3 and de0('fT.says') is True
+      and de0('fT2.discs') == 'mend@60,-5 stun*@87,-5' and de0('fT2.n') == 2 and de0('fT2.at') == 'TOPLEFT 8,-29 / BOTTOMRIGHT -8,21', (dict(de0('fT')), dict(de0('fT2'))))
+check('80c with no line to say the row is in the box\'s middle; with no disc (an enemy\'s card, or a card that can do nothing) the line has all that the row of stats leaves and four rows; neither: the stats alone',
+      de0('fG.discs') == 'mend@73,-14' and de0('fG.quote') == '' and de0('fG.says') is False and de0('fG.n') == 1
+      and de0('fE.discs') == '' and de0('fE.quote') == '"You no take candle!"' and de0('fE.at') == 'TOPLEFT 8,-6 / BOTTOMRIGHT -8,21' and de0('fE.max') == 4 and de0('fE.n') == 0
+      and de0('f0.discs') == '' and de0('f0.quote') == '' and de0('f0.at') == 'TOPLEFT 8,-6 / BOTTOMRIGHT -8,21' and de0('f0.n') == 0, (dict(de0('fG')), dict(de0('fE')), dict(de0('f0'))))
 check('80d seven discs: 23 apart from 4, the last ending at 164 of 168; and a fault in the laying out costs the layout, not the card',
-      de0('seven') == '4,-7 27,-7 50,-7 73,-7 96,-7 119,-7 142,-7' and de0('back') == 'mend@60,-7 stun*@87,-7' and de0('okLay') is True and de0('nameLay') == 'Thug' and de0('shownLay') is True, (de0('seven'), de0('back'), de0('okLay'), de0('nameLay')))
+      de0('seven') == '4,-7 27,-7 50,-7 73,-7 96,-7 119,-7 142,-7' and de0('back') == 'mend@60,-5 stun*@87,-5' and de0('okLay') is True and de0('nameLay') == 'Thug' and de0('shownLay') is True, (de0('seven'), de0('back'), de0('okLay'), de0('nameLay')))
 GUIDE80 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
 check('80e the guide says where the discs are', "The discs under a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules." in GUIDE80 and "discs on a card's picture" not in GUIDE80, '')
 # 81. BOONS AND A GUARD LAST ROUNDS (0.1.1087). The player, after a fight against a pack: "it looks like, for example, the Guard buff that puts a shield on [a card of mine], is disappearing after his turn, instead of fading after the entire turn is over
@@ -9646,7 +9646,74 @@ check('81f the words: a boon says rounds, whoever it is for; an affliction on an
       and ue78('gw81') == "Takes the enemy's attacks for 2 rounds, 40% softer | Takes the enemy's attacks for 3 rounds, 45% softer | Takes the enemy's attacks for 2 rounds, 40% softer"
       and ue78('tips81') == '2 rounds|Takes the attacks, and less of them / 1 round|Takes the attacks, and less of them / 3 rounds|Hits harder / 1 round|Is hard to hit / 2 turns|Is poisoned / 1 turn|Hits softer',
       (ue78('w81'), ue78('gw81'), ue78('tips81')))
+# 82. THE STATS ARE A ROW OF CHIPS IN THE BOX; NO "FRIENDLY" (0.1.1088). The player, with a picture of the character sheet's resistances: "can we mimic this resistances row style for stats on the cards? in the same section as abilities, but
+# abilities row on top, stats row on bottom, and let's remove the "Friendly" tag and just leave Humanoid (or other creature types) in place there, assuming we don't want to generate icons for those as well".
+s2 = fresh()
+se2, sx2 = s2.eval, s2.execute
+sx2(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TH = ns.Theme
+function quoteAt(c) local p = c.quote.points; local a, b = p[#p - 1], p[#p]; return a[1] .. " " .. a[4] .. "," .. a[5] .. " / " .. b[1] .. " " .. b[4] .. "," .. b[5] .. (a[2] == c.sayBox and b[2] == c.sayBox and "" or " ELSEWHERE") end
+function discsAt(c) local t = {}; for i, m in ipairs(c.marks) do if m.disc.shown then local p = m.disc.point; t[#t + 1] = (m.key or "?") .. "@" .. p[4] .. "," .. p[5] end end; return table.concat(t, " ") end
+function seatOf(card) for i, u in ipairs(a.party) do if u == card.u then return C[i] end end end
+-- (the row: whose it is, where it hangs, how high; each chip: its stat, its number, where it begins)
+function rowOf(c) local h = c.statHost; local p1, p2 = h.points[1], h.points[2]
+  return (h.parent == c.sayBox and c.sayBox == c.quote.parent and h ~= c.markHost and "in the box" or "NOT IN THE BOX") .. " " .. p1[1] .. ">" .. p1[3] .. " " .. p1[4] .. "," .. p1[5] .. " " .. p2[1] .. ">" .. p2[3] .. " " .. p2[4] .. "," .. p2[5] .. " h" .. h.h
+    .. (p1[2] == c.sayBox and p2[2] == c.sayBox and "" or " ELSEWHERE") .. (h.shown and " shown" or " hidden") end
+function chipsOf(c) local h, t = c.statHost, {}; for i, ch in ipairs(c.statChips) do local p = ch.points[1]
+    t[i] = ch.k .. "=" .. tostring(ch.fs.text) .. "@" .. p[4] .. (p[1] == "LEFT" and p[3] == "LEFT" and p[2] == h and p[5] == 0 and ch.parent == h and #ch.points == 1 and "" or " ELSEWHERE") end; return table.concat(t, " ") end
+function wantOf(f) local x, w, step = AR.StatRowAt(AR.BOX_W); local t = {}; for i, k in ipairs(AR.STATS) do t[i] = k .. "=" .. tostring(AR.StatOf(f, k)) .. "@" .. (x + (i - 1) * step) end; return table.concat(t, " ") end
+function looksOf(c) local t = {}; for i, ch in ipairs(c.statChips) do local P, g, v = AR.PAGE_STAT[ch.k], ch.glyph, ch.glyph.vcolor; local gp, fp = g.points[1], ch.fs.points[1]
+    t[i] = ch.w .. "x" .. ch.h .. " " .. (g.file == "Interface/AddOns/Meniscus/Media/" .. P[3] and "its emblem" or "ANOTHER EMBLEM") .. " " .. g.w .. "x" .. g.h .. " " .. gp[1] .. " " .. gp[4] .. (gp[2] == ch and "" or " ELSEWHERE")
+      .. (v[1] == P[2][1] and v[2] == P[2][2] and v[3] == P[2][3] and " its colour" or " ANOTHER COLOUR") .. " n" .. ch.fs.fsize .. " " .. fp[1] .. " " .. fp[4] .. "," .. fp[5] .. (fp[2] == ch and "" or " ELSEWHERE") end; return table.concat(t, " | ") end
+function inksOf(c) local t = {}; for i, ch in ipairs(c.statChips) do local k = ch.fs.color; t[i] = (k[1] == TH.text[1] and k[2] == TH.text[2] and k[3] == TH.text[3]) and "w" or ((k[2] > k[1] and k[2] > k[3]) and "g" or "?") end; return table.concat(t) end
+at2 = table.concat({ AR.StatRowAt(AR.BOX_W) }, "/") .. " foot " .. AR.StatRowFoot() .. " of " .. AR.BOX_W .. "x" .. AR.BOX_H; order2 = table.concat(AR.STATS, ",")
+-- every card of the party as it stands (the starters: no line to say)
+rows2, chips2, want2, n2 = {}, {}, {}, #S.party; for i = 1, n2 do rows2[i] = rowOf(C[i]); chips2[i] = chipsOf(C[i]); want2[i] = wantOf(C[i].f) end
+rows2, chips2, want2 = table.concat(rows2, " | "), table.concat(chips2, " | "), table.concat(want2, " | "); looks2 = looksOf(C[1]); inks0 = inksOf(C[1]); some2 = C[1].statChips[1].fs.text
+mouse2 = tostring(C[1].statHost.mouse) .. tostring(C[1].statChips[1].mouse) .. tostring(C[1].statHost.scripts and C[1].statHost.scripts.OnEnter)
+-- points spent on two stats: those numbers are green, and the larger for it
+before2 = AR.StatOf(C[1].f, "agi"); S.cards[1].p = { agi = 2, spi = 1 }; AR:Refresh(); inks1 = inksOf(C[1]); after2 = AR.StatOf(C[1].f, "agi"); chipsP, wantP = chipsOf(C[1]), wantOf(C[1].f); S.cards[1].p = nil; AR:Refresh(); inks2 = inksOf(C[1])
+-- discs and a line it says over the row; discs alone; a line alone (an enemy's card, its own stats in the row)
+thug = AR.Add(a, { id = 13 }, true); thug.q = 5; thug.ab = { { u = 81, d = "mend", lv = 1, xp = 0 }, { u = 82, d = "jinx", lv = 1, xp = 0 } }; thug.r = { { d = "mend", c = {} } }; AR.Seat(a, thug.u); AR:Refresh(); T_ = seatOf(thug)
+layT = discsAt(T_) .. " ; " .. quoteAt(T_) .. " ; " .. tostring(T_.quote.maxLines) .. " ; " .. tostring(T_.faceStats); rowT = rowOf(T_)
+S.cards[1].ab = { { u = 83, d = "mend", lv = 1, xp = 0 } }; AR:Refresh(); layG = discsAt(C[1]) .. " ; " .. tostring(C[1].faceStats)
+-- (nothing of the three overlaps: the discs end over the line, the line over the row)
+clear2 = (5 + AR.MARK_D <= 29) and (AR.BOX_H - 21 <= AR.BOX_H - AR.STAT_CHIP.bottom - AR.STAT_CHIP.h) and (14 + AR.MARK_D <= AR.BOX_H - AR.StatRowFoot())
+-- a fighter with no stats at all: no row, and the box as it was before the row
+none2 = AR.StatRowFill(T_, {}, nil); hidN = T_.statHost.shown; AR.FaceLay(T_, 2, true, false); layN = discsAt(T_) .. " ; " .. quoteAt(T_) .. " ; " .. tostring(T_.quote.maxLines) .. " ; " .. tostring(T_.faceStats)
+AR.FaceLay(T_, 0, true, false); layN0 = quoteAt(T_) .. " ; " .. tostring(T_.quote.maxLines); AR.FaceLay(T_, 1, false, false); layN1 = discsAt(T_):match("^[^ ]+"); AR:Refresh(); backT = rowOf(T_)
+-- a fault in the row's filling: the card is filled all the same, laid out without a row
+real = AR.StatRowFill; AR.StatRowFill = function() error("row broke") end; okRow = pcall(function() AR:Refresh() end); nameRow = T_.name.text; layF = quoteAt(T_) .. " ; " .. tostring(T_.faceStats); AR.StatRowFill = real; AR:Refresh(); layB = quoteAt(T_)
+-- a card of one you only talk to: its kind, and no "Friendly"
+folk = AR.Add(a, { id = 30 }, true); AR.Seat(a, folk.u); AR:Refresh(); F_ = seatOf(folk); folk0 = tostring(F_.f.folk) .. "/" .. tostring(F_.f.t); kind0 = F_.kind.text; AR:Pin(folk); page0 = win.page.kind.text; AR:Pin(folk)
+MinimalUIDB.bestiary[30].t = "Humanoid"; AR:Refresh(); F_ = seatOf(folk); folkIs = tostring(F_.f.folk) .. "/" .. tostring(F_.f.t); kindF = F_.kind.text; kindT = T_.kind.text; chipsF, wantF = chipsOf(F_), wantOf(F_.f)
+AR:Pin(folk); kindPage = win.page.kind.text; AR:Pin(folk)
+-- an enemy's card
+MEET_IDS = { 10, 12, 13 }; AR:Refresh(); a.meet = { seed = 5 }; AR:Refresh(); for j = AR.PARTY + 1, AR.PARTY + 1 + AR.PACK_MAX do if C[j].shown and C[j].f and C[j].f.name == "Thug" then E = C[j] end end
+layE = discsAt(E) .. " ; " .. quoteAt(E) .. " ; " .. tostring(E.quote.maxLines); rowE = rowOf(E); chipsE, wantE = chipsOf(E), wantOf(E.f); inksE = inksOf(E)
+""")
+ROW82 = 'in the box BOTTOMLEFT>BOTTOMLEFT 0,3 BOTTOMRIGHT>BOTTOMRIGHT 0,3 h16 shown'
+check('82a THE STATS ARE A ROW OF CHIPS ALONG THE BOX\'S BOTTOM (0.1.1088): on every card of the party a frame of the box itself (the one the line it says was made in), 3 over its bottom edge and 16 high; five chips in the stats\' order, 31 wide and 33 apart from 3 (the last ends at 166 of 168), each saying that stat\'s number as the card\'s page has it',
+      se2('at2') == '3/31/33 foot 21 of 168x72' and se2('order2') == 'str,agi,sta,int,spi' and se2('n2') >= 3 and se2('rows2') == ' | '.join([ROW82] * se2('n2')) and se2('chips2') == se2('want2') and 'ELSEWHERE' not in se2('chips2') and 'nil' not in se2('chips2')
+      and se2('some2') not in (None, '') and 3 + 4 * 33 + 31 == 166, (se2('at2'), se2('rows2'), se2('chips2'), se2('want2')))
+CHIP82 = '31x16 its emblem 10x10 LEFT 3 its colour n9 CENTER 6,0'
+check('82b a chip is the sheet\'s resistance pill: the stat\'s own emblem in its own colour at its left, its number set by its middle in what the emblem leaves (never cut); it takes no mouse, the card under it keeps its clicks and its tooltip',
+      se2('looks2') == ' | '.join([CHIP82] * 5) and se2('mouse2') == 'nilnilnil', (se2('looks2'), se2('mouse2')))
+check('82c a number is white; green where points were spent on that stat (Agility and Spirit here), and the number is the larger for them; white again with the points gone',
+      se2('inks0') == 'wwwww' and se2('inks1') == 'wgwwg' and se2('after2') == se2('before2') + 2 and se2('chipsP') == se2('wantP') and se2('inks2') == 'wwwww', (se2('inks0'), se2('inks1'), se2('before2'), se2('after2'), se2('inks2')))
+check('82d ABILITIES ON TOP, STATS AT THE BOTTOM: with a line it says the discs are 5 under the box\'s top, the line between them and the row (two rows at most), the row where it is on every card; with no line the discs stand in the middle of what the row leaves; an enemy\'s card has its own stats in the row and the line over it (four rows); nothing overlaps',
+      se2('layT') == 'mend@46,-5 stun@73,-5 jinx@100,-5 ; TOPLEFT 8,-29 / BOTTOMRIGHT -8,21 ; 2 ; true' and se2('rowT') == ROW82 and se2('layG') == 'mend@73,-14 ; true' and se2('clear2') is True
+      and se2('layE') == ' ; TOPLEFT 8,-6 / BOTTOMRIGHT -8,21 ; 4' and se2('rowE') == ROW82 and se2('chipsE') == se2('wantE') and 'nil' not in se2('chipsE') and se2('inksE') == 'wwwww',
+      (se2('layT'), se2('rowT'), se2('layG'), se2('layE'), se2('rowE'), se2('chipsE'), se2('wantE'), se2('inksE')))
+check('82e a fighter with no stats has no row and the box as it was before the row (discs 7 down, the line from 33 to 5 over the bottom and three rows; with no disc the whole box and five; discs alone in the box\'s middle); a fault in the row\'s filling costs the row, not the card',
+      se2('none2') is False and se2('hidN') is False and se2('layN') == 'mend@60,-7 stun@87,-7 jinx@114,-7 ; TOPLEFT 8,-33 / BOTTOMRIGHT -8,5 ; 3 ; false' and se2('layN0') == 'TOPLEFT 8,-6 / BOTTOMRIGHT -8,6 ; 5' and se2('layN1') == 'mend@73,-25' and se2('backT') == ROW82
+      and se2('okRow') is True and se2('nameRow') == 'Thug' and se2('layF') == 'TOPLEFT 8,-33 / BOTTOMRIGHT -8,5 ; false' and se2('layB') == 'TOPLEFT 8,-29 / BOTTOMRIGHT -8,21',
+      (se2('none2'), se2('hidN'), se2('layN'), se2('layN0'), se2('layN1'), se2('backT'), se2('okRow'), se2('nameRow'), se2('layF'), se2('layB')))
+check('82f NO "FRIENDLY": the card of one you only talk to says its kind alone, as any creature\'s does ("Humanoid", as the Thug\'s), and so does its page; one whose kind the book does not have says "Friend"; it has its stats in the row like any card',
+      se2('folkIs') == 'true/Humanoid' and se2('kindF') == 'Humanoid' == se2('kindT') and se2('kindPage') == 'Common · Humanoid · Sorcery' and se2('folk0') == 'true/nil' and se2('kind0') == 'Friend' and se2('page0') == 'Common · Friend · Sorcery' and se2('chipsF') == se2('wantF') and 'nil' not in se2('chipsF'),
+      (se2('folkIs'), se2('kindF'), se2('kindT'), se2('kindPage'), se2('folk0'), se2('kind0'), se2('page0'), se2('chipsF')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('82g the guide says what the row is', "The row of chips under a card's discs is its five stats; a green number has points spent on it." in GUIDE60, None)
 check('81h the guide says how long they last', "A Guard and a boon last whole rounds from when they are given, whoever holds them; an affliction lasts its holder's own turns." in GUIDE60 and "next 4 attacks" not in GUIDE60, None)
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 

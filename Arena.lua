@@ -6777,21 +6777,96 @@ function AR.MarkRow(n, wide)
     if n > 1 then step = min(step, floor((wide - 2 * AR.MARK_PAD - AR.MARK_D) / (n - 1))) end
     return floor((wide - ((n - 1) * step + AR.MARK_D)) / 2 + 0.5), step
 end
--- The box laid out for `n` discs and a line it says, or not.
-function AR.FaceLay(c, n, says)
-    local host, q = c.markHost, c.quote
+-- THE STATS ARE A ROW OF CHIPS IN THE BOX (0.1.1088). The player, with a
+-- picture of the character sheet's resistances (a row of pills, each an
+-- emblem in its colour and a number): "can we mimic this resistances row
+-- style for stats on the cards? in the same section as abilities, but
+-- abilities row on top, stats row on bottom". So: five chips along the
+-- box's bottom edge, one a stat in AR.STATS' order, each the stat's emblem
+-- in its colour (AR.PAGE_STAT: the sheet's own) and its number
+-- (AR.StatOf); the discs above them, the line it says between the two (two
+-- rows of it; four with no disc). The row stands at one height on every
+-- card. Claude's, unasked: the sizes, and a number in green where points
+-- were spent on that stat (the sheet's green is a raised stat too).
+-- `left`: the emblem's inset; `room`: clear over the row; `top`: the
+-- discs' inset with a row under them; `under` / `rows`: the line's rows.
+AR.STAT_CHIP = { h = 16, gap = 2, side = 2, bottom = 3, icon = 10, left = 3, font = 9, room = 2, top = 5, under = 2, rows = 4 }
+-- The row in a box `wide`: the first chip's left edge, a chip's width, the
+-- step from one to the next.
+function AR.StatRowAt(wide)
+    local H, n = AR.STAT_CHIP, #AR.STATS
+    local w = floor((wide - 2 * H.side - (n - 1) * H.gap) / n)
+    return floor((wide - (n * w + (n - 1) * H.gap)) / 2 + 0.5), w, w + H.gap
+end
+-- How much of the box's height the row takes, from the bottom.
+function AR.StatRowFoot() return AR.STAT_CHIP.bottom + AR.STAT_CHIP.h + AR.STAT_CHIP.room end
+function AR.StatRowMake(c, box)
+    local H = AR.STAT_CHIP
+    local host = CreateFrame("Frame", nil, box)
+    host:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, H.bottom)
+    host:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, H.bottom)
+    host:SetHeight(H.h)
+    host:Hide()
+    local chips = {}
+    local x, w, step = AR.StatRowAt(AR.BOX_W)
+    for i, k in ipairs(AR.STATS) do
+        local P = AR.PAGE_STAT[k]
+        local chip = CreateFrame("Frame", nil, host)
+        chip:SetSize(w, H.h)
+        chip:SetPoint("LEFT", host, "LEFT", x + (i - 1) * step, 0)
+        ns.RoundedRect(chip, -4, 0, H.h / 2, T.border[1], T.border[2], T.border[3], 1)
+        ns.RoundedRect(chip, -3, 1, H.h / 2 - 1, 0.075, 0.075, 0.085, 1)
+        chip.glyph = chip:CreateTexture(nil, "ARTWORK")
+        chip.glyph:SetTexture(MEDIA .. P[3])
+        chip.glyph:SetSize(H.icon, H.icon)
+        chip.glyph:SetPoint("LEFT", chip, "LEFT", H.left, 0)
+        chip.glyph:SetVertexColor(P[2][1], P[2][2], P[2][3], 1)
+        -- (by its middle, in the middle of what the emblem leaves: a number
+        -- of three figures is never cut)
+        chip.fs = text(chip, H.font, true)
+        chip.fs:SetPoint("CENTER", chip, "CENTER", floor((H.left + H.icon) / 2), 0)
+        chip.k = k
+        chips[i] = chip
+    end
+    c.statHost, c.statChips = host, chips
+end
+-- The row filled for a fighter; `card`: its card in the deck, or none.
+-- Says whether there is a row to show.
+function AR.StatRowFill(c, f, card)
+    local host = c.statHost
+    if not host then return false end
+    local pts = card and AR.Points(card) or nil
+    local any = false
+    for _, chip in ipairs(c.statChips) do
+        local v = AR.StatOf(f, chip.k)
+        chip.fs:SetText(v and tostring(v) or "")
+        local col = (pts and pts[chip.k] > 0) and GREEN or T.text
+        chip.fs:SetTextColor(col[1], col[2], col[3])
+        any = any or v ~= nil
+    end
+    if any then host:Show() else host:Hide() end
+    return any
+end
+-- The box laid out for `n` discs and a line it says, or not; `stats`: the
+-- row of chips stands along its bottom.
+function AR.FaceLay(c, n, says, stats)
+    local host, q, H = c.markHost, c.quote, AR.STAT_CHIP
     local x, step = AR.MarkRow(n, AR.BOX_W)
-    local y = says and AR.MARK_TOP or floor((AR.BOX_H - AR.MARK_D) / 2)
+    local foot = stats and AR.StatRowFoot() or 0
+    local first = stats and H.top or AR.MARK_TOP
+    local y = says and first or floor((AR.BOX_H - foot - AR.MARK_D) / 2)
     for i, m in ipairs(c.marks or {}) do
         m.disc:ClearAllPoints()
         m.disc:SetPoint("TOPLEFT", host, "TOPLEFT", x + (i - 1) * step, -y)
     end
-    local top = n > 0 and (AR.MARK_TOP + AR.MARK_D + 4) or 6
+    local top = n > 0 and (first + AR.MARK_D + (stats and 2 or 4)) or 6
     q:ClearAllPoints()
     q:SetPoint("TOPLEFT", c.sayBox, "TOPLEFT", 8, -top)
-    q:SetPoint("BOTTOMRIGHT", c.sayBox, "BOTTOMRIGHT", -8, n > 0 and 5 or 6)
-    if type(q.SetMaxLines) == "function" then q:SetMaxLines(n > 0 and AR.QUOTE_UNDER or AR.QUOTE_ROWS) end
-    c.faceN, c.faceSays = n, says and true or false
+    q:SetPoint("BOTTOMRIGHT", c.sayBox, "BOTTOMRIGHT", -8, stats and foot or (n > 0 and 5 or 6))
+    if type(q.SetMaxLines) == "function" then
+        if stats then q:SetMaxLines(n > 0 and H.under or H.rows) else q:SetMaxLines(n > 0 and AR.QUOTE_UNDER or AR.QUOTE_ROWS) end
+    end
+    c.faceN, c.faceSays, c.faceStats = n, says and true or false, stats and true or false
 end
 -- What a card can do that takes turns to come back, and which of it no
 -- rule of the card uses.
@@ -7357,6 +7432,9 @@ local function makeCard(i, host)
     -- what it can do that takes turns to come back: in the box under the
     -- picture (c.sayBox)
     makeMarks(c, c.sayBox)
+    -- its five stats: a row of chips along the box's bottom
+    local okR, whyR = pcall(AR.StatRowMake, c, c.sayBox)
+    if not okR and MinimalUIDB then MinimalUIDB.arenastatrow = tostring(whyR) end
     -- under the card: its level and xp; in a fight, its fate
     -- (a text of `win.words`, the frame over the sides: one of the window
     -- itself is drawn under a side's ground and never seen)
@@ -8001,7 +8079,9 @@ local function fillCard(c, f)
         local word = f.cls and (f.cls:sub(1, 1) .. f.cls:sub(2):lower()) or "Adventurer"
         c.kind:SetText("Player · " .. word)
     elseif f.folk then
-        c.kind:SetText((f.t or "Friend") .. " · Friendly")
+        -- (0.1.1088; the player: "let's remove the "Friendly" tag and just
+        -- leave Humanoid (or other creature types) in place there")
+        c.kind:SetText(f.t or "Friend")
     else
         c.kind:SetText((f.t or "Creature") .. (f.f and (" · " .. f.f) or ""))
     end
@@ -8025,8 +8105,11 @@ local function fillCard(c, f)
     local discs, idle
     if not enemy then discs, idle = AR.Marks(f) end
     setMarks(c, discs, idle)
+    -- (its stats, in the box's bottom row; a card of the deck says which
+    -- have points spent on them)
+    local okS, stats = pcall(AR.StatRowFill, c, f, not enemy and f.card or nil)
     -- (a fault in the laying out leaves the box as it was made)
-    pcall(AR.FaceLay, c, discs and #discs or 0, quote ~= nil)
+    pcall(AR.FaceLay, c, discs and #discs or 0, quote ~= nil, okS and stats or false)
     for _, fs in ipairs(c.floats) do fs:Hide() end
     -- (what it holds, in its hand on the picture: AR.ArmPicture)
     local wid = (not enemy and not f.pc and f.arm and plain(f.arm.id)) and f.arm.id or false
@@ -9862,7 +9945,7 @@ function AR.PageOf(card, k)
         level = top and ("Level " .. lv .. ", the highest for " .. tier.word) or ("Level " .. lv),
         xp = top and "" or (xp .. " of " .. need .. " xp"), share = top and 1 or max(0, min(1, xp / need)),
         stats = AR.StatLines(f, card), tierTip = AR.TierTip(card), abil = {}, notes = {} }
-    local parts = { tier.word, f.pc and "Player" or (f.folk and ((f.t or "Friend") .. ", friendly") or (f.t or "Creature")) }
+    local parts = { tier.word, f.pc and "Player" or (f.t or (f.folk and "Friend" or "Creature")) }
     if AR.RANK_WORD[f.rank or ""] then parts[#parts + 1] = AR.RANK_WORD[f.rank] end
     if AR.SUIT[f.suit or ""] then parts[#parts + 1] = AR.SUIT[f.suit].word end
     o.kind = table.concat(parts, " · ")
