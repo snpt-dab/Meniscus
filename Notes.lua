@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1066] = {
+        "Hunter: three rare slips in the combat numbers. A shot landing with your pet's bite could still swap numbers with it; a shot landing in the same instant as your Arcane Shot showed its number over a second late; and your pet's Claw landing as your gun fired was shown as yours.",
+    },
     [1065] = {
         "Arena: a found ability or weapon is shown about 30% smaller.",
         "Arena: each affliction has its own colour for its damage and its name: bleed crimson, burn orange, poison yellow-green, rot ochre.",

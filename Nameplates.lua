@@ -2119,15 +2119,11 @@ local function buildNumbers()
                 lastHelp = now
                 return
             end
-            W.ownCast = now
-            local ok, can = pcall(UnitCanAttack, "player", "target")
-            if not ok or secret(can) or not can then return end
-            hits[#hits + 1] = now + 2.6 -- (a bolt thrown from far off is in the air well over a second: 1.2 lost those)
-            if #hits > 6 then table.remove(hits, 1) end
-            -- When an effect of yours may have gone on (its ticks are counted
-            -- from here). Not a wand or bow shot: those repeat every second
-            -- or two, and each one was moving the count, so no tick ever
-            -- fell on it.
+            -- (0.1.1066) Not a wand's or a bow's own shot: its line is a
+            -- "shot", never a "spell", so it says nothing about a spell's
+            -- line. Read in the record of 2026-12-17: the pet's Claw in the
+            -- instant of your Auto Shot's cast was drawn as yours. The two
+            -- come 1.6 s apart each, so once in step they stay so a while.
             local auto = false
             local fa = C_Spell and C_Spell.IsAutoRepeatSpell
             if fa then
@@ -2138,6 +2134,15 @@ local function buildNumbers()
                 local okN, n = pcall(C_Spell.GetSpellName, spellID)
                 auto = okN and not secret(n) and (n == "Shoot" or n == "Auto Shot")
             end
+            if not auto then W.ownCast = now end
+            local ok, can = pcall(UnitCanAttack, "player", "target")
+            if not ok or secret(can) or not can then return end
+            hits[#hits + 1] = now + 2.6 -- (a bolt thrown from far off is in the air well over a second: 1.2 lost those)
+            if #hits > 6 then table.remove(hits, 1) end
+            -- When an effect of yours may have gone on (its ticks are counted
+            -- from here). Not a wand or bow shot: those repeat every second
+            -- or two, and each one was moving the count, so no tick ever
+            -- fell on it. (`auto`: worked out above.)
             if not auto then
                 local function note(key)
                     local list = dots[key]
@@ -3012,23 +3017,32 @@ local function buildNumbers()
     -- moment for a line of its own. (Asked at once, a tick landing while a
     -- swing's line waited took that line, its own line went spare, and the
     -- swing's real report was then thrown away: seen.)
-    local function eSlow(h, now)
-        -- (0.1.1061) A shot's hit is reported in the instant of its line:
-        -- that line is this hit's, whatever older swing waits. Read in the
-        -- record of 2026-12-16, twice: the pet's bite had its line waiting
-        -- (its report comes up to a second on), your gun's shot landed, line
-        -- and hit in one instant, and the hit was given to the OLDEST line,
-        -- the bite's; the bite's own report then took the shot's line. So
-        -- the shot's number wore the paw and the bite's did not. Every shot
-        -- on that record with no swing waiting: "came with its hit".
+    -- A shot's hit is reported in the instant of its line: that line is this
+    -- hit's, whatever older swing waits (0.1.1061). Read in the record of
+    -- 2026-12-16, twice: the pet's bite had its line waiting (its report
+    -- comes up to a second on), your gun's shot landed, line and hit in one
+    -- instant, and the hit was given to the OLDEST line, the bite's; the
+    -- bite's own report then took the shot's line. So the shot's number
+    -- wore the paw and the bite's did not.
+    -- (0.1.1066, from the record of the day after, 29 shots: the hit came
+    -- 0.06 and 0.07 s behind its line twice, and at 0.06 the bite's line
+    -- took it as before: the instant is a tenth of a second now. And a shot
+    -- landing in the very instant of your Arcane Shot was let go as "the
+    -- empty half of a strike", its line drawn alone 1.6 s late: the sweep
+    -- asks here before it asks about a strike.)
+    local function eShot(h, now)
         for i = 1, #eLines do
             local L = eLines[i]
+            local dt = h.t - L.t
             if not L.used and not L.drawn and (L.kind == "shot" or L.kind == "shotmiss") and KCLASS[L.kind] == h.cls
-               and h.key == L.key and math.abs(h.t - L.t) <= 0.05 then
-                ePair(L, h, "came with its hit", now)
+               and h.key == L.key and dt >= -0.05 and dt <= 0.10 then
+                ePair(L, h, dt < 0.02 and "came with its hit" or "its report came later", now)
                 return true
             end
         end
+        return false
+    end
+    local function eSlow(h, now)
         -- (A line already drawn as its own number is only tried once no
         -- other fits: this hit is then that blow's late report, and is not
         -- drawn a second time.)
@@ -3115,6 +3129,8 @@ local function buildNumbers()
                 end
                 if got then
                     ePair(got, h, "the line came just behind it", now)
+                elseif eShot(h, now) then
+                    -- (a shot's own hit: no half of a strike. See eShot.)
                 elseif h.cls == "wound" and lastPaired and lastPaired ~= h and lastPaired.quick and not lastPaired.pet
                        and lastPaired.key == h.key and lastPaired.t >= h.t and lastPaired.t - h.t <= 0.15 then
                     -- (Heroic Strike and its like: an empty swing reported

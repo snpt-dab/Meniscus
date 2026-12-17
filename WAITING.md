@@ -2,7 +2,7 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-16, version 0.1.1062.
+Last updated: 2026-12-16, version 0.1.1066.
 
 ## Going through the list
 
@@ -32,7 +32,7 @@ Asked 2026-12-08: "keep track of how many i have left to go through". Rows are h
 
 ## Read from the saved record after your next reload (nothing for you to do)
 
-- Row 160 (0.1.1061), closed on your word with its record not yet on disk (the saved file read that day was still of 0.1.1059): after a reload on the hunter, `petwhose` should count "swing: the pet's, you were shooting" and "swing: a shot of yours just before, the shooting over (by the beats)", and `ctlog` should have no swing of yours marked "pet's (you were shooting)" after an "AUTOREPEAT ends", and every shot "came with its hit".
+- The hunter's combat numbers (0.1.1066): three rare slips read in the record of 2026-12-17 were mended (a shot swapping numbers with a bite, a shot's number late beside an Arcane Shot, a Claw drawn as yours as the gun fired). At a later reload on the hunter `ctlog` should have no "shot line drawn as its own number (no hit was reported for it)", no "swing line, its report came later (+0.0x s)" beside a shot, and every Claw "pet's". Row 160's own record was read that day: it agrees with your word.
 - `debuffpill` (0.1.899, one line, written when it changes): where your debuffs over the orb stand by the cure pill: "<version>: the debuffs end short of the cure pill, to its left", "... begin past the cure pill, to its right", "the cure pill stands clear of the debuffs", "the cure pill's place could not be read (the debuffs on the orb's middle)", "no cure pill". "could not be read" with the pill overlapping means a hidden button's place is not told: then the pill's place must be handed over at its seating.
 - The Roster character whose tiles read "?" (0.1.895) is the one record with the keys `a c g l p t w` only: no `s`, `sb`, `rf`, `ri`, `hp`. After one login to it those should be there, and `rosterbase` should count it under "own". If a character played since 0.1.812 ever reads "?", its reading was not kept: look at `altleave` for that session before anything else.
 - `petwhose` after 0.1.894: in a fight in melee beside the pet "swing: the pet's, by its beat" and "swing: yours, by your beat" should now count, and "swing: your speed can't be read (yours, as before)" only for a fight begun before any plain reading (a reload in a fight). If "can't be read" still counts in an ordinary fight, the speed is hidden as the fight begins too, and it must be read earlier (entering the world, a change of weapon).

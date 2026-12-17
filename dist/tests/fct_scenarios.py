@@ -980,5 +980,45 @@ run(2.5)
 ''', expect=lambda n, d: (any('engine #1: yours: swing line, its report came later (+0.33 s)' in x for x in n)
                           and any('engine #2: yours: shot line, its report came later (+0.55 s)' in x for x in n), str(whose(n)))))
 
+# AB. (0.1.1066) Three leftovers read in the record of 2026-12-17 (0.1.1063, the first session on the
+#     rule above).
+# AB1. (838.74) the pet's bite and your shot struck in one instant, the shot's hit six hundredths
+#      behind its line: it went to the bite's line, and the bite's report to the shot's
+results.append(scenario('AB1. a shot\'s hit six hundredths behind its line, a bite\'s line waiting: each its own', SHOOT + r'''
+shoots() begin()
+at(5.00) line("shot") both(30)
+at(10.00) line("swing") line("shot")
+at(10.06) both(31)
+at(10.43) both(12)
+run(2.5)
+''', expect=lambda n, d: (any('engine #2: yours: shot line, its report came later (+0.06 s)' in x for x in n)
+                          and any('engine #3: yours: swing line, its report came later (+0.43 s), pet\'s' in x for x in n), str(whose(n)))))
+
+# AB2. (732.21) your Arcane Shot and your gun's own shot land in one instant: the shot's hit was let
+#      go as "the empty half of a strike" and its line drawn alone 1.6 s late
+results.append(scenario('AB2. a shot landing in the instant of your Arcane Shot: no half of a strike, nothing late', SHOOT + r'''
+shoots() begin()
+at(10.00) owncast(3044)
+at(10.39) line("spell") hit("nameplate1", 30, 64) hit("target", 30, 64) line("shot") both(31)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:spell', 'you:shot'] and not any('empty half' in x or 'no hit was reported' in x for x in n), str(whose(n)))))
+
+# AB3. (733.56) the pet's Claw in the instant of your Auto Shot's cast was drawn as yours. A shot's
+#      cast says nothing about a spell's line; told by the game's own word for such a spell, or by name
+for how in ('C_Spell.IsAutoRepeatSpell = function(id) return id == 75 end',
+            'C_Spell.IsAutoRepeatSpell = nil; C_Spell.GetSpellName = function(id) return id == 75 and "Auto Shot" or ("Spell" .. id) end'):
+    results.append(scenario('AB3. the pet\'s Claw in the instant of your Auto Shot\'s cast: the pet\'s', SHOOT + how + r'''
+shoots() begin()
+at(10.00) owncast(75) claw()
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['pet:spell'], str(whose(n)))))
+
+# AB4. and a spell of your own cast in that instant is still yours (case T above, with the shot's cast too)
+results.append(scenario('AB4. your own spell cast in the instant of the pet\'s: still yours', SHOOT + 'C_Spell.IsAutoRepeatSpell = function(id) return id == 75 end' + r'''
+shoots() begin()
+at(10.00) owncast(75) owncast(3044) petcast() line("spell") hit("nameplate1", 30, 64) hit("target", 30, 64)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:spell'], str(whose(n)))))
+
 print('=' * 100)
 print('passed %d of %d' % (sum(1 for r in results if r), len(results)))
