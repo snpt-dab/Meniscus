@@ -3525,6 +3525,17 @@ function AR.XpFor(p)
     return floor(AR.XP_MIN + (AR.XP_MAX - AR.XP_MIN) * (1 - p) + 0.5)
 end
 function AR.Need(lv) return AR.NEED * lv end
+-- A CARD THAT FELL IN A WIN EARNS HALF (0.1.1078). The player: "is there any
+-- consequence to a card falling in battle if the remaining party
+-- triumphs? i feel like there should be SOME detriment to that card as a
+-- result". There was one, AR.FALL pips of vigor for the one a fight costs,
+-- and it earned what the standing earned ("a card that takes the blows
+-- must be able to grow": the front row falls in most fights it wins).
+-- Offered, and the player: "Half experience". Halves round up, so the
+-- least a win pays (AR.XP_MIN) is not nothing to the fallen.
+-- (1: the way of before, which the older checks were written down in.)
+AR.FALL_XP = 0.5
+function AR.FellXp(xp) return floor((plain(xp) and xp or 0) * AR.FALL_XP + 0.5) end
 -- Xp onto a card. Returns the levels it rose. Its tier says how high.
 function AR.Gain(card, xp)
     local cap = AR.CapOf(card)
@@ -4081,8 +4092,9 @@ end
 -- mid-fight changes nothing): it costs every card in it a pip of vigor; a
 -- card that fell pays AR.FALL of them in a won fight and all it had in a
 -- lost one. Every card of a win that did not withdraw gains `xp`, the
--- fallen too (the front row falls in most fights it wins: a card that
--- takes the blows must be able to grow). Who has no vigor left leaves its
+-- fallen half of it (AR.FellXp; all of it until 0.1.1078: the front row
+-- falls in most fights it wins, and a card that takes the blows must be
+-- able to grow). Who has no vigor left leaves its
 -- seat. Returns the xp, { [i] = levels risen }, and
 -- { [i] = true } for each card now spent.
 function AR.Settle(a, cards, boss, result, p)
@@ -4100,7 +4112,7 @@ function AR.Settle(a, cards, boss, result, p)
             AR.Tire(card)
         end
         if result.won and not result.left[i] then
-            rose[i] = AR.Gain(card, xp)
+            rose[i] = AR.Gain(card, result.fell[i] and AR.FellXp(xp) or xp)
             card.w = (plain(card.w) and card.w or 0) + 1
         end
         -- (what it has slotted is nearer its next level by every use of it
@@ -11927,6 +11939,7 @@ function AR:Finish()
     pcall(AR.TurnPaint)
     pcall(AR.ActEnd)
     local lost, tired = {}, {}
+    local fellWon = false
     for i, f in ipairs(S.party) do
         local c = cards[i]
         -- (what the fight cost is on the card now)
@@ -11938,7 +11951,8 @@ function AR:Finish()
             lost[#lost + 1] = f.name
         elseif res.fell[i] then
             local rose = S.rose and S.rose[i] or 0
-            c.under:SetText(rose > 0 and "Fell · Level up" or ("Fell · +" .. S.xp .. " xp"))
+            c.under:SetText(rose > 0 and "Fell · Level up" or ("Fell · +" .. AR.FellXp(S.xp) .. " xp"))
+            fellWon = true
             c.under:SetTextColor((rose > 0 and GOLD or RED)[1], (rose > 0 and GOLD or RED)[2], (rose > 0 and GOLD or RED)[3])
         elseif res.left[i] then
             c.under:SetText("Withdrew")
@@ -11955,7 +11969,7 @@ function AR:Finish()
     local gone = (#lost > 0 and (" Fallen and spent: " .. table.concat(lost, ", ") .. ".") or "")
         .. (#tired > 0 and (" Out of vigor: " .. table.concat(tired, ", ") .. ".") or "")
     if res.out == "win" then
-        win.line:SetText(who .. " is beaten! " .. S.xp .. " xp to each card that stayed in the fight." .. gone)
+        win.line:SetText(who .. " is beaten! " .. S.xp .. " xp to each card that stayed in the fight" .. ((fellWon and AR.FellXp(S.xp) ~= S.xp) and (", " .. AR.FellXp(S.xp) .. " to the fallen.") or ".") .. gone)
         win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
     elseif res.out == "loss" then
         win.line:SetText(who .. " wins." .. gone)
