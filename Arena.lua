@@ -1198,6 +1198,55 @@ function AR.MeetName(members)
     if oneCreature then return first.name end
     return "Roaming band"
 end
+-- WHAT IS MET IS A MATCH FOR FIVE CARDS NOTHING WAS DONE TO (0.1.1071). The
+-- player: "i want it to be that if i have 5 gray tier cards with no added
+-- abilities and no added weapons, and no rules set to focus-fire mobs,
+-- then i will likely lose. i want abilities and weapons and spending extra
+-- cards for stats and building rulesets to matter, and to set them
+-- improperly or not at all, to result in losses". MEASURED before it
+-- (dist/ARENA.md): such a party won 84 fights in 100, and what decided a
+-- fight was the dice of the pack: how many it was (3 to 6) and how its
+-- levels fell, its health times its attack anywhere from a third of the
+-- party's to three times it. So a pack (or a boss alone) is now brought to
+-- ONE strength: AR.FOE.power times that of AR.PARTY Common cards of the
+-- level it is met at with their levels' points spent and nothing else
+-- (AR.BarePower: all their health times all their attack, the number that
+-- told the fights apart), give or take `spread` by who is in it; its
+-- members keep how they compare with one another, and `split` of the
+-- change goes to health, the rest to attack. And a card whose rules do not
+-- say whom goes for ANY enemy in reach, not the weakest (AR.AIM, in
+-- AR.Battle). The three numbers are Claude's, chosen by the measurements.
+-- (nil / "weak": the way of before, which the older checks' fights were
+-- written down in.)
+AR.FOE = { power = 1.2, spread = 0.12, split = 0.4 }
+AR.AIM = "any"
+function AR.BarePower(lvl)
+    lvl = (plain(lvl) and lvl >= 1) and lvl or 1
+    local up = 1 + (lvl - 1) / (2 * AR.ORDINARY)
+    return (AR.PARTY * AR.BaseHealth(lvl) * AR.Squish(lvl) * up) * (AR.PARTY * AR.BaseHit(lvl) * up)
+end
+-- (`foe`: a pack or a boss just made, its fighters its own; `ids`: who is
+-- in it, for the spread)
+function AR.FoeMatch(foe, lvl, ids)
+    local F = AR.FOE
+    if not F or type(foe) ~= "table" then return foe end
+    local list = foe.list or { foe }
+    local hp, atk = 0, 0
+    for _, m in ipairs(list) do hp, atk = hp + m.hp, atk + m.atk end
+    if hp <= 0 or atk <= 0 then return foe end
+    local sum = 0
+    for _, id in ipairs(type(ids) == "table" and ids or {}) do sum = sum + (plain(id) and id or 0) * 31 end
+    local by = AR.BarePower(lvl) * F.power * (1 + F.spread * (2 * (sum % 100) / 100 - 1)) / (hp * atk)
+    local kh, ka = by ^ F.split, by ^ (1 - F.split)
+    hp, atk = 0, 0
+    for _, m in ipairs(list) do
+        m.hp, m.atk = max(1, floor(m.hp * kh + 0.5)), max(1, floor(m.atk * ka + 0.5))
+        if m.spell then m.spell = max(1, floor(m.spell * ka + 0.5)) end
+        hp, atk = hp + m.hp, atk + m.atk
+    end
+    if foe.list then foe.might = hp * atk end
+    return foe
+end
 -- What was met, as the foe of a fight: a boss, or a pack (AR.Pack), which
 -- knows its zone. None where it was met in another zone, or nothing of it
 -- is in the book any more.
@@ -1214,6 +1263,7 @@ function AR.MeetFoe(meet, zone, byId)
     end
     if #members == 0 then return nil end
     local foe = meet.lone and AR.Boss(members[1]) or AR.Pack(nil, AR.MeetName(#own > 0 and own or members), members)
+    AR.FoeMatch(foe, plain(meet.lv) and meet.lv or zone.lo, meet.ids)
     foe.zone = zone.name
     return foe
 end
@@ -2744,14 +2794,20 @@ function AR.Battle(party, boss, rng, tell, choose)
             if x.n <= 0 then s.fx[k] = nil end
         end
     end
-    -- (who a card strikes: of the enemies it can reach, in front, or anywhere
-    -- with a spell, the one with the least health left, so that the party
-    -- finishes what it began; between equals the first)
+    -- (who a card strikes where no rule of its says whom: of the enemies it
+    -- can reach, in front, or anywhere with a spell, ANY ONE, by the dice
+    -- (AR.AIM, 0.1.1071). Until then: the one with the least health left,
+    -- "so that the party finishes what it began", which is what a rule
+    -- "Enemy: least health" is for; between equals the first.)
     local function aim(spell)
-        local t
+        local t, list = nil, AR.AIM ~= "weak" and {} or nil
         for i = n + 1, N do
-            if not out(i) and (spell or inFront(i)) and (not t or st[i].hp < st[t].hp) then t = i end
+            if not out(i) and (spell or inFront(i)) then
+                if list then list[#list + 1] = i
+                elseif not t or st[i].hp < st[t].hp then t = i end
+            end
         end
+        if list and #list > 0 then t = list[min(#list, floor(rng() * #list) + 1)] end
         return t
     end
     -- (suits: how a's stands against t's, and what its blows are worth)
@@ -8628,7 +8684,7 @@ end
 -- What its row means for one of a pack.
 function AR.FoeRowWords(f)
     if type(f) ~= "table" then return "" end
-    if f.row ~= "back" then return "In front: your cards attack the one of the front row with the least health left." end
+    if f.row ~= "back" then return AR.AIM == "weak" and "In front: your cards attack the one of the front row with the least health left." or "In front: your cards attack any of the front row unless a rule says which." end
     return "Behind: only a spell reaches it while one of its pack stands in front."
         .. (AR.Reach(f) and "" or " From there its attacks land three tenths softer.")
 end
