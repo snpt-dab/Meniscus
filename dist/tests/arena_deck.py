@@ -366,6 +366,8 @@ def fresh(before='', three=True, dice=False):
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
     r.execute('BY_ROUND = AR.BY_ROUND; AR.BY_ROUND = false')
+    # (and a card's stats are its creature's, whatever its suit: the lean of 0.1.1089 is section 83's)
+    r.execute('SUIT_LEAN = AR.SUIT_LEAN; AR.SUIT_LEAN = false')
     # (and a condition's line takes no room under its rule, so the rules' card shows as many rows as when a rule was one line: a line for each condition, since 0.1.1081, is section 78's)
     r.execute('RULE_AND = AR.RULE_AND; AR.RULE_AND = 0')
     # (THE OLD FORM'S DOORWAY, for the older checks. Until 0.1.1081 a rule was { w, d, w2 } and the page's two calls were AR.Slot and AR.SetSlot. Both are written here on the new calls: a rule is READ as the old
@@ -9712,7 +9714,84 @@ check('82e a fighter with no stats has no row and the box as it was before the r
 check('82f NO "FRIENDLY": the card of one you only talk to says its kind alone, as any creature\'s does ("Humanoid", as the Thug\'s), and so does its page; one whose kind the book does not have says "Friend"; it has its stats in the row like any card',
       se2('folkIs') == 'true/Humanoid' and se2('kindF') == 'Humanoid' == se2('kindT') and se2('kindPage') == 'Common · Humanoid · Sorcery' and se2('folk0') == 'true/nil' and se2('kind0') == 'Friend' and se2('page0') == 'Common · Friend · Sorcery' and se2('chipsF') == se2('wantF') and 'nil' not in se2('chipsF'),
       (se2('folkIs'), se2('kindF'), se2('kindT'), se2('kindPage'), se2('folk0'), se2('kind0'), se2('page0'), se2('chipsF')))
+# 83. A CARD'S SUIT LEANS ITS STATS (0.1.1089). The player, of the row of stats on the cards: "does it make sense that these sorcerers have the same str that the other "classes" have?",
+# and offered stats by suit: "yes, by suit please".
+u3 = fresh()
+ue3, ux3 = u3.eval, u3.execute
+ux3(r"""
+knob83 = tostring(AR.SUIT_LEAN)
+L = SUIT_LEAN
+function keysOf(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return n end
+table83 = keysOf(L) .. " " .. keysOf(L.might) .. " " .. keysOf(L.guile) .. " " .. keysOf(L.sorcery) .. " " .. keysOf(L.sorcery.least) .. " might " .. L.might.str .. "/" .. L.might.sta .. " guile " .. L.guile.agi .. "/" .. L.guile.str .. " sorcery " .. L.sorcery.str .. "/" .. L.sorcery.int .. "/" .. L.sorcery.least.int
+MinimalUIDB.arena = nil; a = AR.Bank()
+function st(f) local t = {}; for _, k in ipairs(AR.STATS) do t[#t + 1] = string.format("%s %.2f", k, f.stats[k]) end; return table.concat(t, " ") end
+function nums(f) return f.atk .. "/" .. f.hp .. "/" .. tostring(f.spell) .. "/" .. tostring(f.heal) .. "/" .. tostring(f.dodge) end
+function was(card, k) AR.SUIT_LEAN = false; local f = AR.OfCard(card, k or 1); AR.SUIT_LEAN = L; return f end
+function now(card, k) AR.SUIT_LEAN = L; return AR.OfCard(card, k or 1) end
+kobold, wolf, mage, vendor = { u = 1, id = 11, lv = 1 }, { u = 2, id = 10, lv = 1 }, { u = 3, id = 14, lv = 1 }, { u = 4, id = 30, lv = 1 }
+k0, k1 = was(kobold), now(kobold); w0, w1 = was(wolf), now(wolf); m0, m1 = was(mage), now(mage); v0, v1 = was(vendor), now(vendor)
+suits = k1.suit .. " " .. w1.suit .. " " .. m1.suit .. " " .. v1.suit
+ordHp, ordAtk = AR.Ordinary(1, 1)
+function at(stat, ord, mul) return math.max(1, math.floor(stat / 10 * ord * (mul or 1) + 0.5)) end
+kNums = k1.atk == at(12, ordAtk) and k1.hp == at(k0.stats.sta + 1, ordHp) and k1.hp > k0.hp and k1.atk > k0.atk
+wNums = w1.atk == at(w0.stats.str + 1, ordAtk) and math.abs(w1.dodge - 0.06) < 1e-9 and math.abs(w0.dodge - 0.03) < 1e-9 and w1.hp == w0.hp
+mNums = m1.atk == at(7, ordAtk) and m1.spell == at(12, ordAtk) and m1.atk < m0.atk and m1.spell > m0.spell and m0.spell == m0.atk and m1.hp == m0.hp
+vNums = v1.atk == at(7, ordAtk) and v1.spell == at(12, ordAtk) and v0.spell == at(5, ordAtk) and v1.heal == v0.heal and v1.hp == v0.hp
+-- friends by their class
+war, pri, rog = now({ u = 5, pc = { n = "Pal", c = "WARRIOR", l = 10 }, lv = 1 }), now({ u = 6, pc = { n = "Pal", c = "PRIEST", l = 10 }, lv = 1 }), now({ u = 7, pc = { n = "Pal", c = "ROGUE", l = 10 }, lv = 1 })
+-- an enemy is its creature in the world, lean or none
+AR.SUIT_LEAN = false; e0 = { nums(AR.Fighter(11, 1)), nums(AR.Fighter(10, 1)), nums(AR.Fighter(14, 1)), st(AR.Fighter(14, 1)) }
+AR.SUIT_LEAN = L; eK, eW, eM = AR.Fighter(11, 1), AR.Fighter(10, 1), AR.Fighter(14, 1); e1 = { nums(eK), nums(eW), nums(eM), st(eM) }
+foeSame = e0[1] == e1[1] and e0[2] == e1[2] and e0[3] == e1[3] and e0[4] == e1[4] and eK.stats.str == eK.born.str and eM.stats.int == eM.born.int and eW.stats.agi == 12
+-- an elite: what it keeps over the ordinary first, then the lean
+function made(suit, hpX, atkX, keys) local f = { name = "Made Up", lvl = 10, hp = AR.BaseHealth(10) * hpX, atk = AR.BaseHit(10) * atkX, keys = keys or {} }; f.suit = suit; return AR.Shape(f, 10, 1) end
+el = AR.Build(made("might", 3, 2), nil, 1, 1); elite = st(el)
+-- a card that hits far under the ordinary: no stat under 1
+weakling = AR.Build(made("sorcery", 1, 0.2, { sorcery = true }), nil, 1, 1); weak = st(weakling) .. " atk " .. weakling.atk
+-- a caster that hits harder than is ordinary casts harder still
+strong = AR.Build(made("sorcery", 1, 3, { sorcery = true }), nil, 1, 1); strongS = st(strong)
+-- the points spent come on top, and the tier multiplies it all
+kp = now({ u = 8, id = 11, lv = 1, p = { str = 3, agi = 1 } }); points = st(kp)
+kq = now({ u = 9, id = 11, lv = 1, q = 3 }); tier = kq.atk == at(12, ordAtk, 1.12) and kq.stats.str == 12
+-- a level: the same stats against what is ordinary there
+k5 = now({ u = 10, id = 11, lv = 5 }); oh5, oa5 = AR.Ordinary(5, 1); lvl5 = k5.stats.str == 12 and k5.atk == at(12, oa5) and k5.hp == at(k0.stats.sta + 1, oh5)
+-- the one function
+lean = { AR.Leaned({ suit = "sorcery" }, "str", 2), AR.Leaned({ suit = "sorcery" }, "int", 5), AR.Leaned({ suit = "sorcery" }, "int", 30), AR.Leaned({ suit = "sorcery" }, "spi", 5), AR.Leaned({ suit = "guile" }, "sta", 10), AR.Leaned({ suit = "guile" }, "agi", 12),
+  AR.Leaned({ suit = "might" }, "int", 5), AR.Leaned({}, "str", 10), AR.Leaned(nil, "str", 10), AR.Leaned({ suit = "none" }, "str", 10), AR.Leaned({ suit = "might" }, "str", 10), AR.Leaned({ suit = "might" }, "sta", 10) }
+leanS = table.concat(lean, " ")
+AR.SUIT_LEAN = false; off = AR.Leaned({ suit = "might" }, "str", 10); AR.SUIT_LEAN = L
+-- on the card: the chips say the leaned numbers, and none is green for it
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+a.party = {}; a.back = {}; c1 = AR.Add(a, { id = 11 }); c2 = AR.Add(a, { id = 14 }); AR.Seat(a, c1.u); AR.Seat(a, c2.u); AR:Refresh()
+function seatOf(card) for i, u in ipairs(a.party) do if u == card.u then return C[i] end end end
+function chips(c) local t = {}; for i, ch in ipairs(c.statChips) do t[#t + 1] = ch.k .. "=" .. tostring(ch.fs.text) end; return table.concat(t, " ") end
+chipK, chipM = chips(seatOf(c1)), chips(seatOf(c2))
+lines = {}; for _, l in ipairs(AR.StatLines(seatOf(c1).f, c1)) do lines[#lines + 1] = l[1] .. ":" .. l[3] .. ":" .. l[4] .. ":" .. l[5] end; linesK = table.concat(lines, " | ")
+AR.SUIT_LEAN = false
+""")
+check('83a the older checks run without the lean; a suit leans a card: Might Strength 2 and Stamina 1 more, Guile Agility 2 and Strength 1 more, Sorcery Strength 3 less, Intellect 2 more and 10 at least before that; nothing else',
+      ue3('knob83') == 'false' and ue3('table83') == '3 2 2 3 1 might 2/1 guile 2/1 sorcery -3/2/10', (ue3('knob83'), ue3('table83')))
+check('83b a Might card: Strength 12 where it was 10, a point more Stamina, the rest as it was; its attack and health are those stats against what is ordinary at its level',
+      ue3('suits') == 'might guile sorcery sorcery' and ue3('st(k0)').startswith('str 10.00 agi 10.00') and ue3('k1.stats.str') == 12 and abs(ue3('k1.stats.sta - k0.stats.sta') - 1) < 1e-9
+      and ue3('k1.stats.agi') == 10 and ue3('k1.stats.int') == 5 and ue3('k1.stats.spi') == 5 and ue3('kNums') is True, (ue3('suits'), ue3('st(k0)'), ue3('st(k1)'), ue3('nums(k0)'), ue3('nums(k1)')))
+check('83c a Guile card: Agility 14 where it was 12 (missed 3 in 100 more often for it) and a point more Strength; its health as it was',
+      ue3('w0.stats.agi') == 12 and ue3('w1.stats.agi') == 14 and abs(ue3('w1.stats.str - w0.stats.str') - 1) < 1e-9 and ue3('w1.stats.sta == w0.stats.sta') and ue3('w1.stats.int') == 5 and ue3('wNums') is True, (ue3('st(w0)'), ue3('st(w1)'), ue3('nums(w1)')))
+check('83d a Sorcery card that casts: Strength 7 and Intellect 12 where both were 10, so its attack is less and its spell more than they were; a Sorcery card with no spell of its own has Intellect 12 too (it was 5), and what it heals is as it was',
+      ue3('st(m0)').startswith('str 10.00 agi 10.00') and ue3('m0.stats.int') == 10 and ue3('m1.stats.str') == 7 and ue3('m1.stats.int') == 12 and ue3('m1.stats.agi') == 10 and ue3('m1.stats.sta == m0.stats.sta') and ue3('mNums') is True
+      and ue3('v0.stats.int') == 5 and ue3('v1.stats.int') == 12 and ue3('v1.stats.str') == 7 and ue3('v1.stats.spi') == 10 and ue3('vNums') is True, (ue3('st(m0)'), ue3('st(m1)'), ue3('nums(m0)'), ue3('nums(m1)'), ue3('st(v1)'), ue3('nums(v1)')))
+check('83e a card of someone you were grouped with leans by its class\'s suit', ue3('war.suit .. pri.suit .. rog.suit') == 'mightsorceryguile' and ue3('st(war)') == 'str 12.00 agi 10.00 sta 11.00 int 5.00 spi 5.00'
+      and ue3('st(pri)') == 'str 7.00 agi 10.00 sta 10.00 int 12.00 spi 10.00' and ue3('st(rog)') == 'str 11.00 agi 14.00 sta 10.00 int 5.00 spi 5.00', (ue3('st(war)'), ue3('st(pri)'), ue3('st(rog)')))
+check('83f an enemy is its creature as it is in the world, with the lean or without: its attack, health, spell and stats', ue3('foeSame') is True, (ue3('e0[1]'), ue3('e1[1]'), ue3('e0[3]'), ue3('e1[3]'), ue3('e1[4]')))
+check('83g an elite keeps a quarter of what it has over the ordinary and THEN leans; a card that hits far under the ordinary has no stat under 1; a caster that hits three times as hard as is ordinary keeps a quarter of that for both and leans from there',
+      ue3('elite') == 'str 14.50 agi 10.00 sta 16.00 int 5.00 spi 5.00' and ue3('weak') == 'str 1.00 agi 10.00 sta 10.00 int 12.00 spi 5.00 atk 1' and ue3('strongS') == 'str 12.00 agi 10.00 sta 10.00 int 17.00 spi 5.00', (ue3('elite'), ue3('weak'), ue3('strongS')))
+check('83h the points spent on a card come on top of the lean, its tier multiplies what comes of it, and at a higher level the same stats are counted against what is ordinary there',
+      ue3('points').startswith('str 15.00 agi 11.00') and ue3('tier') is True and ue3('lvl5') is True, (ue3('points'), ue3('kq.atk'), ue3('k5.atk'), ue3('k5.hp')))
+check('83i the lean of one stat: never under 1, the least before the change, nothing for a stat or a suit not named, for no suit or no fighter; with the switch off nothing at all',
+      ue3('leanS') == '1 12 32 5 10 14 5 10 10 10 12 11' and ue3('off') == 10, (ue3('leanS'), ue3('off')))
+check('83j on the card the row of stats says the leaned numbers, and the page\'s lines say what they come to',
+      ue3('chipK') == 'str=12 agi=10 sta=11 int=5 spi=5' and ue3('chipM') == 'str=7 agi=10 sta=8 int=12 spi=5' and ue3('linesK').startswith('str:12:0:Attack Base 6 | agi:10:0:Dodge ') and ' | sta:11:0:Health 34 | ' in ue3('linesK'), (ue3('chipK'), ue3('chipM'), ue3('linesK')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
 check('82g the guide says what the row is', "The row of chips under a card's discs is its five stats; a green number has points spent on it." in GUIDE60, None)
 check('81h the guide says how long they last', "A Guard and a boon last whole rounds from when they are given, whoever holds them; an affliction lasts its holder's own turns." in GUIDE60 and "next 4 attacks" not in GUIDE60, None)
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)

@@ -285,6 +285,37 @@ end
 -- AR.DODGE_PT more often, never under AR.DODGE_MIN or over AR.DODGE_MAX.
 -- Every number is Claude's.
 AR.ORDINARY, AR.UNSCHOOLED, AR.NIMBLE = 10, 5, 12
+-- A CARD'S SUIT LEANS ITS STATS (0.1.1089). The player, of the row of
+-- stats on the cards: "does it make sense that these sorcerers have the
+-- same str that the other "classes" have?" It did not, and nobody had
+-- chosen it: a card's Strength is its creature's hit against the ordinary
+-- one, the book has no hit on file for any creature, so every plain card
+-- was born with 10, and a caster's Intellect is its Strength: it struck as
+-- hard as a fighter, cast harder, and from the back row. Offered stats by
+-- suit, the player: "yes, by suit please". So, ON A CARD ONLY (an enemy's
+-- attack and health are its creature's in the world, to the unit), after
+-- what an elite keeps (AR.Tempered) and before the points spent: each stat
+-- named here is that much more or less, and a Sorcery card has Intellect
+-- `least.int` at least before that, whether or not it has a spell yet (the
+-- suit of Intellect). A Guile card's Agility is AR.NIMBLE as ever, both
+-- sides, and this much more on a card. No stat under 1. So a plain card is
+-- born: Might Str 12 Sta 11; Guile Agi 14 Str 11; Sorcery Str 7 Int 12.
+-- The numbers are Claude's, chosen by the measurements (dist/ARENA.md):
+-- five plain cards of ONE suit won 2 to 5 in 100 as Might or Guile and 22
+-- to 29 as casters before; with these every suit wins 10 to 43.
+-- (false: the way of before, which the older checks were written down in.)
+AR.SUIT_LEAN = {
+    might = { str = 2, sta = 1 },
+    guile = { agi = 2, str = 1 },
+    sorcery = { str = -3, int = 2, least = { int = AR.ORDINARY } },
+}
+-- A card's stat as its suit leans it. `v`: the stat as born and tempered.
+function AR.Leaned(f, k, v)
+    local lean = AR.SUIT_LEAN and type(f) == "table" and AR.SUIT_LEAN[f.suit or ""] or nil
+    if not lean then return v end
+    if lean.least and lean.least[k] and v < lean.least[k] then v = lean.least[k] end
+    return max(1, v + (lean[k] or 0))
+end
 AR.MEND_PT, AR.DODGE_PT, AR.DODGE_MIN, AR.DODGE_MAX = 0.06, 0.015, 0.02, 0.6
 -- A card SPENT: the points it gives, by its tier, and, where there is
 -- another card of its creature, the xp it is worth to that one beside its
@@ -577,7 +608,7 @@ end
 function AR.Build(f, pts, mul, lv)
     local b, o, s = f.born, f.ord, {}
     mul = mul or 1
-    for _, k in ipairs(AR.STATS) do s[k] = (lv and AR.Tempered(k, b[k]) or b[k]) + (pts and pts[k] or 0) end
+    for _, k in ipairs(AR.STATS) do s[k] = (lv and AR.Leaned(f, k, AR.Tempered(k, b[k])) or b[k]) + (pts and pts[k] or 0) end
     f.stats = s
     f.dodge = (s.agi - AR.ORDINARY) * AR.DODGE_PT
     if lv then
