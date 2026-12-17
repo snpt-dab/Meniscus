@@ -111,6 +111,80 @@ function TS.Note(what)
     if type(t) ~= "table" then t = {}; MinimalUIDB.talentseat = t end
     t[what] = (t[what] or 0) + 1
 end
+-- THE RECORD OF A FIGHT (0.1.1079). Seen on 0.1.1077: "159 still behaves
+-- as it did before", and the counts held not one line for a click in a
+-- fight: nothing said whether the key ever reached our button, who showed
+-- the window, or where it stood. So, before anything else is tried, every
+-- step is written down in words, with the time: MinimalUIDB.talentseatlog
+-- (the last TS.LOG_MOST lines). A fight's first line is held back and
+-- written only if something happens in that fight, so that fights with no
+-- talents in them do not push the others out.
+TS.LOG_MOST = 40
+function TS.Log(line)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.talentseatlog
+    if type(t) ~= "table" then t = {}; MinimalUIDB.talentseatlog = t end
+    t[#t + 1] = string.format("%s %.2f: %s", tostring(ns.version or "?"), GetTime and GetTime() or 0, tostring(line))
+    while #t > TS.LOG_MOST do table.remove(t, 1) end
+end
+function TS.Say(line)
+    if TS.held then TS.Log(TS.held); TS.held = nil end
+    TS.Log(line)
+end
+local function seen(v)
+    if secret(v) then return "hidden" end
+    if type(v) == "number" then return string.format("%.1f", v) end
+    return tostring(v)
+end
+-- Where a window stands, and whether guarded code may move it, in words.
+function TS.Where(f)
+    if not f then return "not made" end
+    local ok, s = pcall(function()
+        local p, rel, rp, x, y
+        if f.GetPoint then p, rel, rp, x, y = f:GetPoint(1) end
+        local rn = "the screen"
+        if type(rel) == "table" then rn = rel.GetName and rel:GetName() or "a frame with no name" end
+        local pr, ex = f:IsProtected()
+        return string.format("%s, left %s bottom %s, %s point(s), the first %s to %s of %s by %s %s, scale %s, guarded %s",
+            f:IsShown() and "up" or "not up", seen(f:GetLeft()), seen(f:GetBottom()), tostring(f.GetNumPoints and f:GetNumPoints() or "?"),
+            seen(p), seen(rp), seen(rn), seen(x), seen(y), seen(f:GetScale()), pr and (ex and "itself" or "by what it holds") or "NO")
+    end)
+    return ok and s or "its place can't be read"
+end
+-- Who asked for it: the calls that led here, shortened to file, line, name.
+function TS.Stack()
+    if not debugstack then return "not known here" end
+    local ok, s = pcall(debugstack, 3, 18, 0)
+    if not ok or type(s) ~= "string" then return "not known" end
+    local out = {}
+    for line in s:gmatch("[^\n]+") do
+        local file, ln = line:match("([^/\\%[%]\"]+)%]?\"?%]?:(%d+):")
+        local fn = line:match("in function [`'<]([^'>`]+)")
+        if fn and fn:find("[/\\]") then fn = nil end
+        if file then out[#out + 1] = file .. ":" .. ln .. (fn and (" " .. fn) or "") end
+        if #out >= 14 then break end
+    end
+    if #out == 0 then return (s:gsub("\n", " | "):sub(1, 400)) end
+    return table.concat(out, " < "):sub(1, 900)
+end
+function TS.Shown(f)
+    if not InCombatLockdown() then return end
+    TS.Say("the window shows in a fight: " .. TS.Where(f) .. "; asked by: " .. TS.Stack())
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function() TS.Say("a frame after it showed: " .. TS.Where(f)) end)
+        C_Timer.After(0.5, function() TS.Say("half a second after it showed: " .. TS.Where(f)) end)
+    end
+end
+function TS.Hidden()
+    if InCombatLockdown() then TS.Say("the window hides in a fight") end
+end
+-- A click on one of our buttons, before it acts.
+function TS.Before(self, button, down)
+    if not InCombatLockdown() then return end
+    local f = _G.PlayerSpellsFrame
+    TS.Say((self and self.seatWho or "a button") .. ": a click arrives (" .. tostring(button) .. ", " .. (down and "the press" or "the release")
+        .. "); the window " .. (f and (f:IsShown() and "is up" or "is not up") or "is not made"))
+end
 -- The one guarded frame that holds the window and its place for the snippet.
 function TS.Header()
     if TS.header ~= nil then return TS.header or nil end
@@ -125,8 +199,9 @@ function TS.After(self)
     if not InCombatLockdown() then return end
     local who = self and self.seatWho or "a button"
     local f = _G.PlayerSpellsFrame
-    if not f or not f:IsShown() then return end
+    if not f or not f:IsShown() then TS.Say(who .. ": after the click the window " .. (f and "is not up" or "is not made")) return end
     local w = TS.want
+    TS.Say(who .. ": after the click the window is " .. TS.Where(f) .. "; asked for: " .. (w and (tostring(w.p) .. " " .. seen(w.x) .. " " .. seen(w.y)) or "nothing"))
     if not w then TS.Note(who .. ": opened in a fight, no place had been worked out") return end
     local ok, at = pcall(function()
         local b, l, r = f:GetBottom(), f:GetLeft(), f:GetRight()
@@ -139,19 +214,24 @@ function TS.After(self)
     if not ok or at == nil then TS.Note(who .. ": opened in a fight, its place can't be read") return end
     TS.Note(who .. (at and ": opened in a fight, found in its dock" or ": opened in a fight, NOT in its dock"))
 end
-function TS.Wrap(b, who)
+-- (0.1.1079: it says why when it does not wrap; before, five reasons ended
+-- in one silent "no". The two hooks are the caller's now, wrapped or not.)
+function TS.Wrap(b)
+    if not b then return false, "no button" end
+    if InCombatLockdown() then return false, "in a fight" end
+    if not SecureHandlerWrapScript then return false, "the game has no wrapping of a script" end
     local h = TS.Header()
-    if not h or not b or b.seatWho or InCombatLockdown() or not SecureHandlerWrapScript then return false end
+    if not h then return false, "no guarded frame to hold the place" end
     local ok, err = pcall(SecureHandlerWrapScript, b, "OnClick", h, TS.PRE, TS.POST)
     if not ok then TS.Note("a button could not be wrapped: " .. tostring(err)) return false end
-    b.seatWho = who or "a button"
-    b:HookScript("OnClick", TS.After)
+    b.seatWrapped = true
     return true
 end
 -- As a fight begins (before the lock): the window and its place are handed
 -- to the guarded frame, and the talents key to a button of ours.
 function TS.Arm()
     TS.want = nil
+    TS.held = nil
     if oldWay() then
         if TS.header and not InCombatLockdown() then TS.header:SetAttribute("seat-point", nil) end
         return false
@@ -162,9 +242,15 @@ function TS.Arm()
     local f = _G.PlayerSpellsFrame
     local p, x, y, side
     if f and ns.WindowSpot then p, x, y, side = ns.WindowSpot(f) end
+    if f and TS.hooked ~= f and f.HookScript then
+        TS.hooked = f
+        pcall(f.HookScript, f, "OnShow", TS.Shown)
+        pcall(f.HookScript, f, "OnHide", TS.Hidden)
+    end
     if not p then
         h:SetAttribute("seat-point", nil)
         TS.Note(f and "the docks have no place for it as a fight began" or "no talents window yet as a fight began")
+        if f then TS.held = "a fight begins: the docks have no place for the window, which is " .. TS.Where(f) end
         return false
     end
     if TS.ref ~= f then SecureHandlerSetFrameRef(h, "win", f); TS.ref = f end
@@ -176,12 +262,21 @@ function TS.Arm()
         TS.key = ns.TalentsClicker("MeniscusTalentsKey", UIParent, "the key") or false
         TS.keyOwner = CreateFrame("Frame")
     end
+    local k1, k2 = GetBindingKey("TOGGLETALENTS")
     if TS.key then
-        local k1, k2 = GetBindingKey("TOGGLETALENTS")
         if k1 then SetOverrideBindingClick(TS.keyOwner, false, k1, "MeniscusTalentsKey") end
         if k2 then SetOverrideBindingClick(TS.keyOwner, false, k2, "MeniscusTalentsKey") end
     end
     TS.Note("made ready as a fight began")
+    local does = "not asked"
+    if k1 and GetBindingAction then
+        local ok, a = pcall(GetBindingAction, k1, true)
+        does = ok and tostring(a) or "can't be read"
+    end
+    TS.held = "a fight begins: the window is " .. TS.Where(f) .. "; its place " .. tostring(p) .. " " .. seen(x) .. " " .. seen(y)
+        .. "; the key's button " .. (TS.key and (TS.key.seatWrapped and "made and wrapped" or "made, NOT wrapped") or "could not be made")
+        .. "; the talents command is on " .. (k1 and (tostring(k1) .. (k2 and (" and " .. tostring(k2)) or "")) or "NO key")
+        .. "; that key now does: " .. does
     return true
 end
 function TS.Disarm()
@@ -210,7 +305,12 @@ function ns.TalentsClicker(name, parent, who)
     b:SetAttribute("type", "click")
     b:SetAttribute("clickbutton", mb)
     b.target = mb
-    pcall(TS.Wrap, b, who)
+    b.seatWho = who or "a button"
+    local okw, wrapped, why = pcall(TS.Wrap, b)
+    if not okw then TS.Note(b.seatWho .. ": not wrapped (" .. tostring(wrapped) .. ")")
+    elseif not wrapped and why then TS.Note(b.seatWho .. ": not wrapped (" .. why .. ")") end
+    pcall(b.HookScript, b, "PreClick", TS.Before)
+    pcall(b.HookScript, b, "OnClick", TS.After)
     return b
 end
 

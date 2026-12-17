@@ -50,7 +50,7 @@ local function plain(fn, ...) local s = SECURE; SECURE = false; local ok, e = pc
 local W = {}
 W.__index = W
 function W:GetName() return self.name end
-function W:IsProtected() return self.guarded == true end
+function W:IsProtected() return self.guarded == true, self.guarded == true end
 function W:IsForbidden() return false end
 function W:IsShown() return self.shown end
 function W:GetAlpha() return self.alpha end
@@ -91,6 +91,8 @@ local function box(self)
     if p[1] == "TOPLEFT" then return p[3], sh + p[4] - self.h end
 end
 function W:GetLeft() return (box(self)) end
+function W:GetNumPoints() return #self.points end
+function W:GetPoint(i) local p = self.points[#self.points]; if not p then return nil end return p[1], type(p[5]) == "table" and p[5] or nil, p[2], p[3], p[4] end
 function W:GetBottom() local _, b = box(self) return b end
 function W:GetRight() local l = box(self) return l and l + self.w end
 function frame(name, guarded)
@@ -120,6 +122,9 @@ ns = { modules = {}, commands = {}, CreateFrame = CreateFrame, Call = function(f
 function ns:NewModule(name, d) local m = { db = d }; self.modules[name] = m; return m end
 function ns:Print(m) PRINTS[#PRINTS + 1] = m end
 function GetBindingKey(a) local k = KEYS[a] or {} return k[1], k[2] end
+function GetBindingAction(key, over) local b = over and BIND[key]; if b then return "CLICK " .. b.name .. ":LeftButton" end for a, k in pairs(KEYS) do if k[1] == key or k[2] == key then return a end end return "" end
+-- who asked: the game's words for the calls that led here
+function debugstack() return "[Interface/AddOns/Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua]:1234: in function 'ShowUIPanel'\n[Interface/AddOns/Blizzard_FrameXMLUtil/Mainline/PlayerSpellsUtil.lua]:131: in function <Interface/AddOns/Blizzard_FrameXMLUtil/Mainline/PlayerSpellsUtil.lua:107>\n[Interface/AddOns/Blizzard_FrameXML/SecureTemplates.lua]:562: in function 'handler'\n" end
 function SetOverrideBindingClick(owner, pri, key, name) if FIGHT then REFUSED = REFUSED + 1 error("blocked in a fight") end BIND[key] = { owner = owner, name = name } end
 function ClearOverrideBindings(owner) if FIGHT then REFUSED = REFUSED + 1 error("blocked in a fight") end for k, b in pairs(BIND) do if b.owner == owner then BIND[k] = nil end end end
 function SecureHandlerSetFrameRef(f, k, ref) if FIGHT then REFUSED = REFUSED + 1 error("blocked in a fight") end f.refs[k] = ref end
@@ -155,6 +160,7 @@ end
 -- a click on a guarded button of ours (the mouse's release, or a key given to it)
 function click(btn)
     local w, msg = btn.wrap, nil
+    btn:Fire("PreClick", "LeftButton", false)
     if w then
         local nb, m = snippet(w.pre, w.header, "self,button,down", btn, "LeftButton", false)
         if nb == false then return end
@@ -328,6 +334,62 @@ check('7b the first snippet lets the click through and asks for the second', rt.
 check('8a the pill and the mark say who they are', 'ns.TalentsClicker("MeniscusTalentsPill", tal, "the pill")' in SPELLS and 'ns.TalentsClicker("MeniscusTalentsMark", UIParent, "the mark")' in EXTRAS)
 check('8b the window is never shown, hidden or moved by plain code in this block',
       'PlayerSpellsFrame:Show' not in HEAD and 'ShowUIPanel' not in HEAD and 'HideUIPanel' not in HEAD and 'f:SetPoint' not in HEAD[HEAD.index('local TS = {}'):])
+
+# 9. the record of a fight, step by step (0.1.1079). Seen on 0.1.1077: "159 still behaves as it did before", and the counts of that session
+# held no line at all for a click in a fight: whether the key reached our button, who showed the window and where it stood were not on record.
+def log(rt):
+    return list((rt.eval('MinimalUIDB.talentseatlog') or {}).values()) if rt.eval('MinimalUIDB.talentseatlog') is not None else []
+
+
+rt = world()
+rt.execute('ns.version = "0.1.T" fight(true)')
+check('9a a fight begun is not written down by itself', log(rt) == [], log(rt))
+rt.execute('press("N")')
+lg = log(rt)
+check('9b the key pressed in a fight: the fight\'s first line is written then, with the window, its place, the button, the key and what the key now does',
+      len(lg) >= 1 and lg[0].startswith('0.1.T 100.00: a fight begins: the window is not up,') and '1 point(s)' in lg[0] and 'guarded itself' in lg[0] and 'its place BOTTOMLEFT 18.0 150.0' in lg[0]
+      and "the key's button made and wrapped" in lg[0] and 'the talents command is on N;' in lg[0] and lg[0].endswith('that key now does: CLICK MeniscusTalentsKey:LeftButton'), lg[:1])
+check('9c then the click as it arrives, the window as it shows with who asked for it, and where it stands after the click against what was asked for',
+      len(lg) >= 4 and lg[1].endswith('the key: a click arrives (LeftButton, the release); the window is not up')
+      and 'the window shows in a fight: up,' in lg[2] and 'the first TOP to TOP of UIParent by 0.0 -41.0' in lg[2]
+      and lg[2].endswith("asked by: UIParentPanelManager.lua:1234 ShowUIPanel < PlayerSpellsUtil.lua:131 < SecureTemplates.lua:562 handler")
+      and 'the key: after the click the window is up, left 18.0 bottom 150.0' in lg[3] and lg[3].endswith('asked for: BOTTOMLEFT 18.0 150.0'), lg[1:4])
+check('9d and where it stands a frame and half a second on', len(lg) == 6 and 'a frame after it showed: up, left 18.0 bottom 150.0' in lg[4] and 'half a second after it showed: up, left 18.0' in lg[5], lg[4:])
+rt.execute('press("N")')
+lg = log(rt)
+check('9e pressed again: the click, the window hiding, and that it is not up after', len(lg) == 9 and lg[6].endswith('a click arrives (LeftButton, the release); the window is up')
+      and lg[7].endswith('the window hides in a fight') and lg[8].endswith('the key: after the click the window is not up'), lg[6:])
+rt.execute('fight(false) press("N") press("N") click(MARK) click(MARK) fight(true) fight(false) fight(true) fight(false)')
+check('9f out of a fight nothing is written, and fights with no talents in them leave no line', len(log(rt)) == 9, log(rt)[9:])
+rt.execute('fight(true) micro()')
+lg = log(rt)
+check('9g the micro menu\'s own button in a fight: the fight\'s line and the showing, with no click of ours between', len(lg) == 13 and 'a fight begins' in lg[9] and 'the window shows in a fight' in lg[10]
+      and not any('a click arrives' in l for l in lg[9:]), lg[9:])
+rt = world(pre='KEYS = {}')
+rt.execute('fight(true) press("N")')
+lg = log(rt)
+check('9h the talents command on no key: said, and the press is the game\'s own, with no click of ours', len(lg) >= 2 and 'the talents command is on NO key; that key now does: not asked' in lg[0]
+      and 'the window shows in a fight' in lg[1] and not any('a click arrives' in l for l in lg) and rt.eval('at(TAL)') == MID, lg[:2])
+rt = world(pre='WRAPS_REFUSED = true')
+rt.execute('fight(true) press("N")')
+lg = log(rt)
+check('9i a button that could not be wrapped says so in the fight\'s line, and its click and where the window then stands are still written',
+      "the key's button made, NOT wrapped" in lg[0] and any('a click arrives' in l for l in lg) and any('after the click the window is up' in l and 'the first TOP to TOP' in l for l in lg), lg)
+rt = world(pre='SecureHandlerWrapScript = nil')
+check('9j a game with no wrapping at all: the button is made, and the reason is on record (it used to be a silent no)', rt.eval('MARK ~= nil') is True and rt.eval('notes("the mark: not wrapped (the game has no wrapping of a script)")') == 1, dict(rt.eval('MinimalUIDB.talentseat') or {}))
+rt = world()
+rt.execute('fight(true) for i = 1, 30 do press("N") end')
+check('9k the last forty lines are kept, the newest last', len(log(rt)) == 40 and log(rt)[-1].endswith('after the click the window is not up') or 'after it showed' in log(rt)[-1], (len(log(rt)), log(rt)[-1:]))
+rt = world()
+rt.execute('TAL.GetLeft = function() error("no") end fight(true) press("N")')
+check('9l a place that can\'t be read costs the words, not the click', rt.eval('TAL.shown') is True and any("its place can't be read" in l for l in log(rt)) and clean(rt), log(rt)[:2])
+rt = world(pre='debugstack = nil GetBindingAction = nil')
+rt.execute('fight(true) press("N")')
+check('9m a game that will not say who asked, or what a key does: said so, nothing breaks', any('asked by: not known here' in l for l in log(rt)) and 'that key now does: not asked' in log(rt)[0] and rt.eval('at(TAL)') == LEFT, log(rt)[:3])
+
+rt = world()
+rt.execute('fight(true) fight(false) MinimalUIDB.spellswinOld = true fight(true) click(MARK)')
+check('9n a fight\'s unwritten first line is not carried into a later fight that was not made ready', len(log(rt)) >= 1 and 'a fight begins' not in log(rt)[0] and 'the mark: a click arrives' in log(rt)[0], log(rt)[:2])
 
 print('\n%d checks, %d failed' % (len(RES), len(RES) - sum(RES)))
 sys.exit(0 if all(RES) else 1)
