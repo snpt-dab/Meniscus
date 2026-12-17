@@ -8287,22 +8287,38 @@ end
 -- How high the card is for so many rules: its heading and a row for each
 -- shown. (No hint under them since 0.1.992: "less text is better".)
 local RULE_Y, RULE_STEP = 26, 26
-AR.RULE_ROWS = 4
-function AR.RulesHigh(n)
-    n = (plain(n) and n >= 1) and min(AR.RULE_ROWS, floor(n)) or 1
-    return RULE_Y + n * RULE_STEP + 6
+-- THE RULES HAVE THE NOTES' ROOM (0.1.1077). The player, of the page: "let's
+-- pull the Notes section from this panel and use that space to increase
+-- the vertical space for the Rules section. Notes can go on the back of
+-- the card." Until then the rules' card was as high as its rows, four
+-- plain rows at most (two, with a second line each), the abilities moved
+-- under it and the notes took what was left. Now the rules' card reaches
+-- from the stats to the abilities, which stand over the page's foot, and
+-- neither moves: AR.RULE_ROOM is how high its rows may be together, as
+-- the page has it (AR.RuleRoom, at the page's making), AR.RULE_ROWS the
+-- plain rows that is. (AR.RULE_FILL off: the room of four plain rows, in
+-- which the older checks were written down.) The notes: AR.PageBackMake.
+AR.RULE_FILL = true
+AR.RULE_ROWS, AR.RULE_ROOM = 4, 4 * RULE_STEP
+function AR.RulesHigh() return RULE_Y + AR.RULE_ROOM + 6 end
+-- (`free`: how high the rules' card may be on the page. Returns how high
+-- it is.)
+function AR.RuleRoom(free)
+    local least = 4 * RULE_STEP
+    AR.RULE_ROOM = (AR.RULE_FILL and plain(free)) and max(least, floor(free - RULE_Y - 6)) or least
+    AR.RULE_ROWS = floor(AR.RULE_ROOM / RULE_STEP)
+    return AR.RulesHigh()
 end
 -- A ROW WITH A SECOND LINE IS HIGHER, THE CARD IS NOT (0.1.1064). A rule's
 -- second condition has a line of its own, AR.RULE_AND high (see A RULE'S
--- SECOND LINE). The page has no room to give: with four plain rows the
--- notes under the rules are at their least. So the rules keep the room of
--- AR.RULE_ROWS plain rows and show as many rows as fit in it, one at
--- least; the wheel and the thumb do the rest, as for a long list.
+-- SECOND LINE). The rules keep their room (AR.RULE_ROOM) and show as many
+-- rows as fit in it, one at least; the wheel and the thumb do the rest,
+-- as for a long list.
 AR.RULE_AND = 22
 function AR.RuleTall(r) return S.rand == true or (type(r) == "table" and r.w2 ~= nil) end
 -- From rule `top + 1`: how many rows are shown, and how high together.
 function AR.RuleFit(list, top)
-    local room, used, k = AR.RULE_ROWS * RULE_STEP, 0, 0
+    local room, used, k = AR.RULE_ROOM, 0, 0
     for at = top + 1, #list do
         local h = RULE_STEP + (AR.RuleTall(list[at]) and AR.RULE_AND or 0)
         if k > 0 and used + h > room then break end
@@ -8605,8 +8621,7 @@ local function makeRow(i, host)
     return row
 end
 -- The page's rules card filled for a card: the rows from where the list is
--- scrolled to, each marked; the thumb; and the card as high as the rows
--- shown need, with what stands under it moved to suit.
+-- scrolled to, each marked; and the thumb.
 function AR.RulesPaint(p, card, f, pageH)
     local list = AR.RuleList(card, f)
     local n = #list
@@ -8652,28 +8667,15 @@ function AR.RulesPaint(p, card, f, pageH)
         local more = showN < n
         host.thumb:SetShown(more)
         if more then
-            local track = AR.RULE_ROWS * RULE_STEP
+            local track = AR.RULE_ROOM
             local h = max(8, track * showN / n)
             host.thumb:SetHeight(h)
             host.thumb:ClearAllPoints()
             host.thumb:SetPoint("TOPRIGHT", host, "TOPRIGHT", -3, -(RULE_Y + (track - h) * S.rtop / max(1, topMost)))
         end
     end
-    -- (as high as the rows shown, between one plain row and AR.RULE_ROWS;
-    -- with more rules than are shown, as high as AR.RULE_ROWS plain rows,
-    -- so that it does not change as the list is scrolled)
-    local rh = showN < n and AR.RulesHigh(AR.RULE_ROWS) or (RULE_Y + max(RULE_STEP, high) + 6)
-    if p.rulesH ~= rh then
-        p.rulesH = rh
-        p.rbox:SetHeight(rh)
-        local ay = p.rulesY + rh + 10
-        p.abox:ClearAllPoints()
-        p.abox:SetPoint("TOPLEFT", p, "TOPLEFT", p.pad, -ay)
-        local ny = ay + p.abilH + 10
-        p.nbox:ClearAllPoints()
-        p.nbox:SetPoint("TOPLEFT", p, "TOPLEFT", p.pad, -ny)
-        p.nbox:SetHeight(max(60, pageH - ny - 10 - p.footH))
-    end
+    -- (the card is as high as its room whatever it holds, and nothing
+    -- under it moves: 0.1.1077)
     return n
 end
 
@@ -9306,6 +9308,8 @@ function AR.PageFill()
     local who = (f.pc and "p" or "c") .. tostring(f.pc and f.cls or f.id)
     if p.who ~= who then
         p.who = who
+        -- (another card: its face)
+        AR.FlipOff(p.art)
         p.emblem:Hide()
         if p.model then
             p.model.wants, p.model.down = f.id, false
@@ -9374,9 +9378,7 @@ function AR.PageFill()
         if i <= slotsA then place(b) end
     end
     AR.ArmSlotFill(p, card, o.f, place)
-    local notes = {}
-    for i, n in ipairs(o.notes) do notes[i] = hex(n[2]) .. n[1] .. "|r" end
-    p.notes:SetText(table.concat(notes, "\n"))
+    AR.PageBackFill(p, o)
     -- (its foot: a card of the party is taken out there, another put in;
     -- an earned card is never spent)
     local seated = false
@@ -10764,6 +10766,66 @@ function AR.FlipAsk(c)
     if not ok and MinimalUIDB then MinimalUIDB.arenabackfail = tostring(did) end
     AR.Sound((ok and did) and "pick" or "no")
     return (ok and did) and true or false
+end
+-- A CARD'S NOTES ARE ON THE BACK OF ITS PICTURE (0.1.1077; see THE RULES
+-- HAVE THE NOTES' ROOM). "The back of the card" is read by Claude as the
+-- page's own picture turned over, not the back of a card on the table
+-- (AR.BackOf): that one is 130 wide, has its web, abilities and the line
+-- it says on it already, and only a card seated in the party can be
+-- turned, while the notes say of ANY card that it is spent, when it has
+-- rested and what it gives. So: a click on the page's picture turns it
+-- (the turn of a card on the table: AR.FlipAnim, AR.FlipStep), the notes
+-- stand there as they stood in their box, and another card's page opens
+-- face up.
+AR.PAGE_TIP = { { AR.TIP.foe } }
+function AR.PageBackMake(p)
+    local art = p.art
+    local B = CreateFrame("Frame", nil, art)
+    B:SetAllPoints(art)
+    B:SetFrameLevel(art:GetFrameLevel() + 6)
+    ns.RoundedRect(B, -7, 1.5, 9, 0.075, 0.075, 0.085, 1)
+    p.notes = text(B, 9, false, T.textDim)
+    p.notes:SetPoint("TOPLEFT", B, "TOPLEFT", 12, -12)
+    p.notes:SetPoint("BOTTOMRIGHT", B, "BOTTOMRIGHT", -12, 10)
+    p.notes:SetJustifyH("LEFT")
+    if p.notes.SetJustifyV then p.notes:SetJustifyV("TOP") end
+    p.notes:SetWordWrap(true)
+    if p.notes.SetSpacing then p.notes:SetSpacing(2) end
+    if B.EnableMouse then B:EnableMouse(false) end
+    B:Hide()
+    art.back, art.model = B, p.model
+    local t = CreateFrame("Button", nil, art)
+    t:SetAllPoints(art)
+    t:SetFrameLevel(art:GetFrameLevel() + 8)
+    t:SetScript("OnClick", function() AR.PageTurn(p) end)
+    t:SetScript("OnEnter", function(self) AR.ShowTip(self, AR.PAGE_TIP) end)
+    t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    t:SetScript("OnUpdate", function(_, dt) AR.FlipStep(art, dt) end)
+    p.turn = t
+    return B
+end
+function AR.PageBackFill(p, o)
+    if not p.notes then return false end
+    local notes = {}
+    for i, n in ipairs(o.notes) do notes[i] = hex(n[2]) .. n[1] .. "|r" end
+    p.notes:SetText(table.concat(notes, "\n"))
+    return true
+end
+-- The page's picture asked to turn over, which is heard.
+function AR.PageTurn(p)
+    local c, did = type(p) == "table" and p.art or nil, false
+    if c and c.back and p.card then
+        c.flipTo, c.flipT = not AR.FlipSide(c), 0
+        if c.model then pcall(c.model.SetAlpha, c.model, 0) end
+        local ok, g = pcall(AR.FlipAnim, c)
+        if ok and g then
+            pcall(g.Stop, g)
+            pcall(g.Play, g)
+        end
+        did = true
+    end
+    AR.Sound(did and "pick" or "no")
+    return did
 end
 -- A find's show with a back to read: when it turns, the show made longer
 -- for it. Returns when.
@@ -12892,15 +12954,16 @@ local function build()
             r:SetScript("OnLeave", function() GameTooltip:Hide() end)
             p.rows[i] = r
         end
-        -- (its rules: what it does, and when; AR.RULE_ROWS rows, the card
-        -- as high as the rows shown need, AR.RulesHigh, and what stands
-        -- under it moved at the fill)
+        -- (its rules: what it does, and when; all the room between the
+        -- stats and the abilities, which stand over the page's foot:
+        -- AR.RuleRoom, and a row for each plain rule that fits in it)
         y = y + STATS_H + 10
-        local rb = box(y, AR.RulesHigh(AR.RULE_ROWS), "RULES")
+        local FOOT = 44
+        p.footH = FOOT
+        local rb = box(y, AR.RuleRoom(H - y - 10 - ABIL_H - 10 - FOOT), "RULES")
         for i = 1, AR.RULE_ROWS do rows[i] = makeRow(i, rb) end
         p.rbox, p.rulesY, p.abilH, p.pad = rb, y, ABIL_H, PAGE_PAD
-        -- (what its abilities do, in words)
-        y = y + AR.RulesHigh(AR.RULE_ROWS) + 10
+        y = y + AR.RulesHigh() + 10
         -- ("ABILITIES" until 0.1.1044; the player: "ABILITIES is inaccurate
         -- now that we also have Weapons there". The word: Claude's.)
         local ab = box(y, ABIL_H, "LOADOUT")
@@ -12938,20 +13001,10 @@ local function build()
         end
         -- (and one for a weapon, for a card with hands: 0.1.1027)
         AR.ArmSlotMake(p, ab)
-        -- (the rest, to the page's foot: whose signature, how its suit
-        -- stands against the boss, spent, rest, what it gives when spent)
-        y = y + ABIL_H + 10
-        local FOOT = 44
-        p.footH = FOOT
-        local nb = box(y, max(60, H - y - 10 - FOOT), "NOTES")
-        p.notes = text(nb, 9, false, T.textDim)
-        p.notes:SetPoint("TOPLEFT", nb, "TOPLEFT", 10, -26)
-        p.notes:SetPoint("BOTTOMRIGHT", nb, "BOTTOMRIGHT", -10, 8)
-        p.notes:SetJustifyH("LEFT")
-        if p.notes.SetJustifyV then p.notes:SetJustifyV("TOP") end
-        p.notes:SetWordWrap(true)
-        if p.notes.SetSpacing then p.notes:SetSpacing(2) end
-        p.nbox = nb
+        -- (its notes: whose signature, reach, spent, rest, what it gives
+        -- when spent. On the back of its picture since 0.1.1077:
+        -- AR.PageBackMake; a fault costs the notes, not the page)
+        if not pcall(AR.PageBackMake, p) and MinimalUIDB then MinimalUIDB.arenapagebackfail = true end
         -- (its foot, as a window's: into the party or out of it on the
         -- left; spending it on the right, a menu that opens upward)
         local okF, foot = pcall(function() return ns:CreateFooter(p, FOOT) end)
