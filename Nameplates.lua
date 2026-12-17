@@ -2081,8 +2081,10 @@ local function buildNumbers()
             pcall(meas.RegisterEvent, meas, e)
         end
         meas:SetScript("OnEvent", function(_, e)
-            if e == "START_AUTOREPEAT_SPELL" then ctNote("AUTOREPEAT begins")
-            elseif e == "STOP_AUTOREPEAT_SPELL" then ctNote("AUTOREPEAT ends")
+            -- (0.1.1061: whether you are shooting, for whose a swing is: see
+            -- "A shot, then into melee" at the line's handler)
+            if e == "START_AUTOREPEAT_SPELL" then W.repeatOn = true; ctNote("AUTOREPEAT begins")
+            elseif e == "STOP_AUTOREPEAT_SPELL" then W.repeatOn = false; ctNote("AUTOREPEAT ends")
             else
                 pcall(W.Paces) -- (0.1.894: kept for the fight, where they are hidden)
                 pcall(paces, e == "PLAYER_REGEN_DISABLED" and "a fight begins" or "the fight is over")
@@ -2825,7 +2827,8 @@ local function buildNumbers()
     --     spell. (An ASSUMPTION about this game's pets, from how the log
     --     names its lines; "/men ctlog" shows each decision.)
     --   * a SWING printed while you are shooting (a shot of yours in the
-    --     last SHOT_WINDOW seconds) is the pet's: you are not swinging.
+    --     last SHOT_WINDOW seconds, and since 0.1.1061 the game not having
+    --     said the shooting is over) is the pet's: you are not swinging.
     --   * else as before: on your own enemy with your attack on, yours.
     -- h nil: a line drawn with no hit to go by (only the second rule).
     local SHOT_WINDOW = 6 -- (a slow bow, with a long cast between two shots)
@@ -3010,6 +3013,22 @@ local function buildNumbers()
     -- swing's line waited took that line, its own line went spare, and the
     -- swing's real report was then thrown away: seen.)
     local function eSlow(h, now)
+        -- (0.1.1061) A shot's hit is reported in the instant of its line:
+        -- that line is this hit's, whatever older swing waits. Read in the
+        -- record of 2026-12-16, twice: the pet's bite had its line waiting
+        -- (its report comes up to a second on), your gun's shot landed, line
+        -- and hit in one instant, and the hit was given to the OLDEST line,
+        -- the bite's; the bite's own report then took the shot's line. So
+        -- the shot's number wore the paw and the bite's did not. Every shot
+        -- on that record with no swing waiting: "came with its hit".
+        for i = 1, #eLines do
+            local L = eLines[i]
+            if not L.used and not L.drawn and (L.kind == "shot" or L.kind == "shotmiss") and KCLASS[L.kind] == h.cls
+               and h.key == L.key and math.abs(h.t - L.t) <= 0.05 then
+                ePair(L, h, "came with its hit", now)
+                return true
+            end
+        end
         -- (A line already drawn as its own number is only tried once no
         -- other fits: this hit is then that blow's late report, and is not
         -- drawn a second time.)
@@ -3193,11 +3212,36 @@ local function buildNumbers()
                 W.Count("the pet's enemy: could not be asked for")
             end
             -- (see petBlow: a swing while your shots are going out)
+            -- A shot, then into melee (0.1.1061). The player: "i attack with
+            -- my gun, pet rushes in and attacks, then i close the distance
+            -- and engage in melee. both mine and my pets melee attacks show
+            -- as pet paw brown attacks". The record of that session: a shot
+            -- at 95.25, the game's word that the auto-repeat ended at 96.41,
+            -- your first swing at 97.00, and every swing until 101.25
+            -- "pet's (you were shooting)": the six seconds alone decided.
+            -- The two swings after them were crossed, no beat having been
+            -- kept meanwhile. So: a swing in those seconds is the pet's only
+            -- while the game has not said the shooting is over (W.repeatOn;
+            -- a game that never says either way: the six seconds, as
+            -- before), and the pet's beat is kept from it. Once the shooting
+            -- is over the beats decide (W.Beat: the pet's with your attack
+            -- off). Seen five fights of five in that record: the auto-repeat
+            -- ends before your first swing. NOT known: whether the game or
+            -- the attack key ends it.
             if kind == "shot" or kind == "shotmiss" then
                 lastShotAt = now
             else
-                L.firing = now - lastShotAt <= SHOT_WINDOW
-                if not L.firing then W.Beat(L, now) end
+                local shot = now - lastShotAt <= SHOT_WINDOW
+                L.firing = shot and W.repeatOn ~= false
+                if L.firing then
+                    if L.petKey ~= nil then
+                        W.petAt = now
+                        whoseCount("swing: the pet's, you were shooting")
+                    end
+                else
+                    if shot and L.petKey ~= nil then whoseCount("swing: a shot of yours just before, the shooting over (by the beats)") end
+                    W.Beat(L, now)
+                end
             end
             -- (A swing reported at once, its line a frame behind it: seen.)
             for i = #eHits, 1, -1 do

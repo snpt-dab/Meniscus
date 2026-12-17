@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1061] = {
+        "Fixed, hunter: after a gun or bow shot, your own melee swings were shown as your pet's (the paw) once you walked in beside it. They are told apart again as soon as you stop shooting.",
+        "Fixed, hunter: a shot landing while your pet's first bite was still on its way could swap numbers with it, the shot wearing the paw.",
+    },
     [1060] = {
         "Arena: some abilities are now always on. They are never used and have no cooldown: slotted on a card they hold for as long as it stands. 46 of them, among them ones that go by who is in the party (Pack Bond, Close Ranks, Coven, Demonbane), by the row, by health, and a few for the whole party.",
         "Arena: an always-on ability shows a check where the cooldown stands, and \"Always on\" in its tooltip. It needs no rule.",

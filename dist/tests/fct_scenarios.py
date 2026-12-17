@@ -777,5 +777,208 @@ run(2.5)
 counts()
 ''', expect=lambda n, d: (whose(n) == ['you:swing', 'you:swing', 'you:swing'] and counted(n, "swing: yours, by your beat") == 2, str(whose(n)) + tail(n))))
 
+# AA. (0.1.1061) A SHOT, THEN INTO MELEE. The player: "i attack with my gun, pet rushes in and attacks,
+#     then i close the distance and engage in melee. both mine and my pets melee attacks show as pet paw
+#     brown attacks"; melee begun before the pet arrives was right. The record of 2026-12-16 (the saved
+#     record's lines 90.92 to 102.98): one gun shot at 95.25, the game's "auto-repeat ends" at 96.41,
+#     the hunter's first swing at 97.00, and every swing's line until 101.25 "pet's (you were shooting)":
+#     the rule gave the pet every swing for six seconds after a shot. The two swings after that were
+#     crossed, since no beat had been kept meanwhile. Whose each blow was is told by the beats (the
+#     hunter's lines 1.7 s apart, reported 0.33 s on; the pet's 2.0 s apart, reported 0.43 to 1.00 s on).
+#     When the attack reads as on is NOT on the record: it is taken as on from the auto-repeat's end.
+SHOOT = MELEE0 + COUNTS + r'''
+WORLD.auto = false
+function tick() hit("nameplate1", 5, 8); hit("target", 5, 8); line("tick") end
+function arcane() owncast(3044); line("spell"); hit("nameplate1", 30, 64); hit("target", 30, 64) end
+function shoots() fire("START_AUTOREPEAT_SPELL") end
+function stops() fire("STOP_AUTOREPEAT_SPELL") end
+'''
+REC16 = SHOOT + r'''
+at(0.00) shoots()
+at(0.51) begin()
+at(1.54) owncast(1978)
+at(3.01) owncast(3044)
+at(3.69) line("spell") hit("nameplate1", 30, 64) hit("target", 30, 64)
+at(3.82) owncast(75)
+at(4.33) line("shot") both(31)
+at(4.54) line("swingmiss")
+at(4.80) claw()
+at(5.49) stops() WORLD.auto = true
+at(5.51) tick()
+at(5.53) both(0, "", "PARRY")
+at(5.62) petcast(2649)
+at(6.08) line("swing")
+at(6.38) claw()
+at(6.40) both(21)
+at(6.52) line("swing")
+at(6.95) both(12)
+at(7.79) line("swing")
+at(8.03) claw()
+at(8.11) both(22)
+at(8.49) tick() line("swing")
+at(8.92) both(13)
+at(9.50) line("swing")
+at(9.63) claw()
+at(9.83) both(23)
+at(10.54) line("swing")
+at(11.18) line("swing")
+at(11.30) both(14)
+at(11.31) claw()
+at(11.51) hit("nameplate1", 24, 1)
+at(12.06) over()
+run(2.5)
+counts()
+'''
+WANT_AA1 = ['you:spell', 'you:shot', 'pet:spell', 'you:tick', 'pet:swingmiss', 'pet:spell', 'you:swing', 'pet:swing', 'pet:spell',
+            'you:swing', 'you:tick', 'pet:swing', 'pet:spell', 'you:swing', 'pet:spell', 'pet:swing', 'you:swing']
+STOPPED = "swing: a shot of yours just before, the shooting over (by the beats)"
+FIRING = "swing: the pet's, you were shooting"
+def aa1(n, d):
+    w = whose(n)
+    return (w == WANT_AA1 and counted(n, FIRING) == 1 and counted(n, STOPPED) == 5,
+            'four swings yours, three and a parried one the pet\'s, in the record\'s order: ' + str(w) + tail(n))
+results.append(scenario('AA1. the recorded fight of 2026-12-16: one gun shot, then into melee beside the pet', REC16, expect=aa1))
+
+# AA2. the same day's last fight (lines 128.06 to 136.23): the pet's bite first, then the shot, and the
+#      auto-repeat's end four hundredths after the shot's line. The bite's line was still waiting for
+#      its report (a second on) as the shot landed, line and hit in one instant: the shot's hit was
+#      given to the bite's line and the bite's report to the shot's ("swing line, its report came
+#      later (+0.42 s), pet's", then "shot line, its report came later (+0.58 s)"). A shot's hit in the
+#      instant of its line is the shot's.
+REC16B = SHOOT + r'''
+at(0.00) begin()
+at(0.54) owncast(1978) shoots()
+at(2.06) arcane()
+at(3.02) line("swing")
+at(3.16) owncast(75)
+at(3.32) petcast(2649)
+at(3.44) line("shot") both(31)
+at(3.48) stops() WORLD.auto = true
+at(4.02) both(12)
+at(4.14) line("swing")
+at(4.27) tick()
+at(4.46) both(21)
+at(4.57) claw()
+at(4.96) line("swing")
+at(5.40) both(13)
+at(5.82) line("swing")
+at(6.15) claw()
+at(6.16) both(22)
+at(7.00) line("swing")
+at(8.17) over()
+run(2.5)
+'''
+WANT_AA2 = ['you:spell', 'you:shot', 'pet:swing', 'you:tick', 'you:swing', 'pet:spell', 'pet:swing', 'pet:spell', 'you:swing']
+def aa2(n, d):
+    shot = [x for x in n if 'engine #2: yours: shot line, came with its hit' in x]
+    bite = [x for x in n if 'engine #3: yours: swing line, its report came later (+1.00 s), pet\'s' in x]
+    return (whose(n) == WANT_AA2 and len(shot) == 1 and len(bite) == 1, str(whose(n)) + ' ' + str(shot) + str(bite))
+results.append(scenario('AA2. the recorded fight: the pet bites first, a shot, its auto-repeat ends at once, melee', REC16B, expect=aa2))
+
+# AA8. a swing of YOUR OWN waiting as a wand's or a gun's shot lands with its line: each keeps its own
+results.append(scenario('AA8. a swing waits, a shot lands with its line, the swing is reported later: each its own', SHOOT + r'''
+WORLD.auto = true
+begin()
+at(10.00) line("swing")
+at(10.20) line("shot") both(31)
+at(10.33) both(21)
+run(2.5)
+''', expect=lambda n, d: (any('engine #1: yours: shot line, came with its hit' in x for x in n)
+                          and any('engine #2: yours: swing line, its report came later (+0.33 s)' in x for x in n), str(whose(n)))))
+
+# AA3. while you were shooting the pet's beat is kept: its next bite, landing before your first swing,
+#      is the pet's (it was "no beat to go by yet", so yours)
+results.append(scenario('AA3. the pet\'s beat is kept while you shoot: its bite before your first swing is the pet\'s', SHOOT + r'''
+shoots() begin()
+at(1.00) line("shot") both(31)
+at(1.50) line("swing")
+at(1.93) both(12)
+at(2.00) stops() WORLD.auto = true
+at(3.50) line("swing")
+at(3.93) both(13)
+at(4.10) line("swing")
+at(4.43) both(21)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:shot', 'pet:swing', 'pet:swing', 'you:swing'], str(whose(n)))))
+
+# AA4. you go on shooting: every swing between your shots is the pet's, as before, attack counted as
+#      on or not
+for auto in ('true', 'false'):
+    results.append(scenario('AA4. the shooting goes on (attack read as %s): the swings are the pet\'s' % auto, SHOOT + r'''
+WORLD.auto = ''' + auto + r'''
+shoots() begin()
+at(1.00) line("shot") both(31)
+at(1.50) line("swing")
+at(1.93) both(12)
+at(2.70) line("shot") both(32)
+at(3.50) line("swing")
+at(3.93) both(13)
+at(4.40) line("shot") both(33)
+at(5.50) line("swing")
+at(5.93) both(14)
+run(2.5)
+counts()
+''', expect=lambda n, d: (whose(n) == ['you:shot', 'pet:swing', 'you:shot', 'pet:swing', 'you:shot', 'pet:swing']
+                          and counted(n, FIRING) == 3 and counted(n, STOPPED) == 0, str(whose(n)) + tail(n))))
+
+# AA5. the shooting stops and you do not swing (attack off): the bites are the pet's
+results.append(scenario('AA5. the shooting stops, your attack off: the swings are the pet\'s', SHOOT + r'''
+shoots() begin()
+at(1.00) line("shot") both(31)
+at(1.20) stops()
+at(1.50) line("swing")
+at(1.93) both(12)
+at(3.50) line("swing")
+at(3.93) both(13)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:shot', 'pet:swing', 'pet:swing'], str(whose(n)))))
+
+# AA6. shooting again after melee: the swings between the new shots are the pet's again (here one that
+#      falls on your own old beat, your attack still read as on)
+results.append(scenario('AA6. melee, then shooting again: the swings are the pet\'s again', SHOOT + r'''
+shoots() begin()
+at(1.00) line("shot") both(31)
+at(1.20) stops() WORLD.auto = true
+at(1.50) line("swing")
+at(1.83) both(21)
+at(2.00) shoots()
+at(2.50) line("shot") both(32)
+at(3.20) line("swing")
+at(3.63) both(12)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:shot', 'you:swing', 'you:shot', 'pet:swing'], str(whose(n)))))
+
+# AA7. a game that never says when shooting begins or ends: the six seconds after a shot, as before
+#      (cases N, O and Q above are the same game)
+results.append(scenario('AA7. no word of the auto-repeat at all: a swing in the six seconds after a shot is the pet\'s', SHOOT + r'''
+WORLD.auto = true
+begin()
+at(1.00) line("shot") both(31)
+at(3.00) line("swing")
+at(3.33) both(21)
+run(2.5)
+''', expect=lambda n, d: (whose(n) == ['you:shot', 'pet:swing'], str(whose(n)))))
+
+# AA9. two hits in the instant of one shot's line: the line is one hit's
+results.append(scenario('AA9. two hits in the instant of a shot\'s line: one of them is the shot\'s', SHOOT + r'''
+WORLD.auto = true
+begin()
+at(10.00) line("shot") both(31) hit("nameplate1", 7, 1)
+run(2.5)
+''', expect=lambda n, d: (sum(1 for x in n if 'yours: shot line' in x) == 1, str(whose(n)))))
+
+# AA10. outside that instant nothing is changed: a hit a quarter of a second after a shot's line goes
+#       to the oldest waiting line, the swing's
+results.append(scenario('AA10. a hit well after a shot\'s line, a swing waiting longer: the swing\'s, as before', SHOOT + r'''
+WORLD.auto = true
+begin()
+at(10.00) line("swing")
+at(10.10) line("shot")
+at(10.33) both(21)
+at(10.65) both(31)
+run(2.5)
+''', expect=lambda n, d: (any('engine #1: yours: swing line, its report came later (+0.33 s)' in x for x in n)
+                          and any('engine #2: yours: shot line, its report came later (+0.55 s)' in x for x in n), str(whose(n)))))
+
 print('=' * 100)
 print('passed %d of %d' % (sum(1 for r in results if r), len(results)))
