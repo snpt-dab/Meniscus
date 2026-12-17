@@ -6704,7 +6704,42 @@ end
 -- (the steps until then are counted from the fight's own list), and it
 -- runs at the fight's speed. A number on the mark says the turns left.
 -- The number and the faint mark are Claude's.
-AR.MARK_D, AR.MARK_STEP, AR.MARK_MOST, AR.MARK_FILL, AR.MARK_FALL = 18, 21, 7, 0.25, 0.4
+AR.MARK_D, AR.MARK_STEP, AR.MARK_MOST, AR.MARK_FILL, AR.MARK_FALL = 22, 27, 7, 0.25, 0.4
+-- THE DISCS STAND IN THE BOX UNDER THE PICTURE (0.1.1083). The player, the
+-- rules gone from a card's face to its tooltip: "now that we have the
+-- space, can we move some of the icons down there? abilities for example,
+-- would be easier to see cooldowns and etc if they were down in that space
+-- and perhaps a smidge larger". They stood 18 across on the picture's
+-- bottom left. Now: 22 across, in a row centred in the box (AR.MarkRow:
+-- AR.MARK_STEP from one to the next, closer where seven would not fit),
+-- the line the card says under them; with no line the row is in the box's
+-- middle, with no disc (an enemy's card) the line has the whole box
+-- (AR.FaceLay). The numbers are Claude's; only the abilities' discs moved.
+AR.MARK_PAD, AR.MARK_TOP, AR.MARK_ICON, AR.BOX_W, AR.BOX_H = 4, 7, 16, CW - 18, 72
+AR.QUOTE_UNDER = 3
+-- A row of `n` discs in a box `wide`: where the first begins, and the step.
+function AR.MarkRow(n, wide)
+    n = max(1, n)
+    local step = AR.MARK_STEP
+    if n > 1 then step = min(step, floor((wide - 2 * AR.MARK_PAD - AR.MARK_D) / (n - 1))) end
+    return floor((wide - ((n - 1) * step + AR.MARK_D)) / 2 + 0.5), step
+end
+-- The box laid out for `n` discs and a line it says, or not.
+function AR.FaceLay(c, n, says)
+    local host, q = c.markHost, c.quote
+    local x, step = AR.MarkRow(n, AR.BOX_W)
+    local y = says and AR.MARK_TOP or floor((AR.BOX_H - AR.MARK_D) / 2)
+    for i, m in ipairs(c.marks or {}) do
+        m.disc:ClearAllPoints()
+        m.disc:SetPoint("TOPLEFT", host, "TOPLEFT", x + (i - 1) * step, -y)
+    end
+    local top = n > 0 and (AR.MARK_TOP + AR.MARK_D + 4) or 6
+    q:ClearAllPoints()
+    q:SetPoint("TOPLEFT", c.sayBox, "TOPLEFT", 8, -top)
+    q:SetPoint("BOTTOMRIGHT", c.sayBox, "BOTTOMRIGHT", -8, n > 0 and 5 or 6)
+    if type(q.SetMaxLines) == "function" then q:SetMaxLines(n > 0 and AR.QUOTE_UNDER or AR.QUOTE_ROWS) end
+    c.faceN, c.faceSays = n, says and true or false
+end
 -- What a card can do that takes turns to come back, and which of it no
 -- rule of the card uses.
 function AR.Marks(f)
@@ -6768,7 +6803,7 @@ end
 -- tooltip as its small card does (AR.MarkTip), with "Ready in N turns"
 -- under it while it cools. It takes no click from the card under it. The
 -- numbers: Claude's.
-AR.MARK_NUM, AR.MARK_DIM = 12, 0.25
+AR.MARK_NUM, AR.MARK_DIM = 14, 0.25
 function AR.MarkTip(owner, c, m)
     local d = type(m) == "table" and m.key or nil
     local ab = d and AR.ABIL[d]
@@ -6781,10 +6816,11 @@ function AR.MarkTip(owner, c, m)
     end
     return AR.ShowTip(owner, rows)
 end
-local function makeMarks(c, art)
+local function makeMarks(c, box)
     local host = CreateFrame("Frame", nil, c)
-    host:SetAllPoints(art)
+    host:SetAllPoints(box)
     host:SetFrameLevel(c:GetFrameLevel() + 10)
+    c.markHost = host
     -- (the numbers: over the dark parts)
     local top = CreateFrame("Frame", nil, host)
     top:SetAllPoints(host)
@@ -6797,10 +6833,10 @@ local function makeMarks(c, art)
         m.disc:SetTexture(MEDIA .. "circle.tga")
         m.disc:SetVertexColor(0.05, 0.05, 0.06, 0.82)
         m.disc:SetSize(D, D)
-        m.disc:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 5 + (n - 1) * AR.MARK_STEP, 5)
+        m.disc:SetPoint("TOPLEFT", host, "TOPLEFT", AR.MARK_PAD + (n - 1) * AR.MARK_STEP, -AR.MARK_TOP)
         m.disc:Hide()
         m.icon = host:CreateTexture(nil, "OVERLAY")
-        m.icon:SetSize(13, 13)
+        m.icon:SetSize(AR.MARK_ICON, AR.MARK_ICON)
         m.icon:SetPoint("CENTER", m.disc, "CENTER", 0, 0)
         m.icon:Hide()
         m.clip = CreateFrame("Frame", nil, host)
@@ -7261,7 +7297,8 @@ local function makeCard(i, host)
     -- its suit, on the picture's other corner
     c.suit = makeSuit(over, 18, "TOPRIGHT", -5, -5, true)
     -- what it can do that takes turns to come back, on the lower edge
-    makeMarks(c, art)
+    c.sayBox = box
+    makeMarks(c, box)
     -- under the card: its level and xp; in a fight, its fate
     -- (a text of `win.words`, the frame over the sides: one of the window
     -- itself is drawn under a side's ground and never seen)
@@ -7927,7 +7964,11 @@ local function fillCard(c, f)
     setSuit(c.suit, f.suit)
     -- (the party's alone: an enemy fights by no rules and nothing of its
     -- takes turns to come back, so a mark on its card would never move)
-    if enemy then setMarks(c, nil) else setMarks(c, AR.Marks(f)) end
+    local discs, idle
+    if not enemy then discs, idle = AR.Marks(f) end
+    setMarks(c, discs, idle)
+    -- (a fault in the laying out leaves the box as it was made)
+    pcall(AR.FaceLay, c, discs and #discs or 0, quote ~= nil)
     for _, fs in ipairs(c.floats) do fs:Hide() end
     -- (what it holds, in its hand on the picture: AR.ArmPicture)
     local wid = (not enemy and not f.pc and f.arm and plain(f.arm.id)) and f.arm.id or false
