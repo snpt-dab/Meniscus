@@ -1155,7 +1155,7 @@ end
 -- rule it starts out with.
 AR.ABILS = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" }
 AR.ABIL = {
-    strike = { word = "Strike", short = "a plain attack", stat = "str", lines = { "Damage 100% Base" } },
+    strike = { word = "Attack", short = "a plain attack", stat = "str", lines = { "Damage 100% Base" } },
     mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", to = "ally", stat = "spi", lines = { "Heals 100% Base" } },
     guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the attacks", to = "self", lines = { "Takes the enemy's next 4 attacks, 40% softer", "Front row only" } },
     stun = { key = "stun", word = "Stun", cd = 4, short = "stuns", stat = "str", lines = { "Damage 100% Base", "Stun: 1 round" } },
@@ -1192,7 +1192,7 @@ AR.FX = {
     ward = { cap = 0.8, word = "Ward", is = "is warded" },
     might = { scales = true, word = "Might", is = "hits harder" },
     blur = { cap = 0.6, word = "Blur", is = "is hard to hit" },
-    thorns = { scales = true, word = "Thorns", is = "will strike back" },
+    thorns = { scales = true, word = "Thorns", is = "will hit back" },
     shield = { word = "Shield", is = "is shielded" },
     regen = { word = "Regen", is = "is recovering" },
 }
@@ -3553,11 +3553,13 @@ function AR.Spend(a, u)
     a.folded = a.folded + 1
     return got, twin, xp, rose
 end
--- A card given up for luck: only one there is another of. Returns the lucky
--- finds it gave, or nil.
+-- A card given up for luck. Returns the lucky finds it gave, or nil.
+-- (Until 0.1.1057 only a card there was another of. The player: "how do i
+-- offer a card for luck? all i see is Spend, and then it pops up offering
+-- 1 stat point. seems like "offering" should also be available?")
 function AR.Offer(a, u)
     local card = AR.Find(a, u)
-    if not card or AR.Kept(card) or #AR.Copies(a, card) == 0 or held(a, u) then return nil end
+    if not card or AR.Kept(card) or held(a, u) then return nil end
     local luck = (select(2, AR.TierOf(card))).luck
     takeOut(a, card)
     a.luck, a.offered = a.luck + luck, a.offered + 1
@@ -5831,10 +5833,10 @@ function AR.ShowTip(owner, lines)
     GameTooltip:Show()
     return true
 end
--- What a card can be given up for, as the lines of a menu: { key, label }.
--- "pts": points that wait in the deck (AR.Spend); "luck", where there is
--- another of its kind. Nothing for an earned card, nor for a card of a
--- party locked in.
+-- What a card can be given up for: { key, label, face (the short words of
+-- its button) }. "pts": points that wait in the deck (AR.Spend); "luck"
+-- (AR.Offer). Nothing for an earned card, nor for a card of a party locked
+-- in.
 function AR.NameOf(card, k)
     if type(card) ~= "table" then return "card" end
     if str(card.n) then return card.n end
@@ -5848,11 +5850,9 @@ function AR.SpendChoices(a, card, k)
     -- ("its twin", until 0.1.1039; the player: "i don't understand what
     -- twins means". It is another card of the same creature, so it is
     -- called that, by its name.)
-    out[1] = { key = "pts", label = n .. (n == 1 and " point" or " points") .. (AR.Twin(a, card) and (", xp to another " .. AR.NameOf(card, k)) or "") }
-    if #AR.Copies(a, card) > 0 then
-        local luck = (select(2, AR.TierOf(card))).luck
-        out[#out + 1] = { key = "luck", label = luck .. " lucky finds" }
-    end
+    local face = n .. (n == 1 and " point" or " points")
+    out[1] = { key = "pts", face = face, label = face .. (AR.Twin(a, card) and (", xp to another " .. AR.NameOf(card, k)) or "") }
+    out[2] = { key = "luck", label = (select(2, AR.TierOf(card))).luck .. " lucky finds" }
     return out
 end
 
@@ -6599,13 +6599,15 @@ end
 -- `timed` (after `len`), `late` (after `most`), `storm` (found to be told
 -- every frame). The numbers: Claude's.
 AR.ANIM = { guard = 0.3, len = 1.1, most = 2.5, near = 0.1, storm = 20 }
-function AR.AnimAsk(c, id)
+-- (`len`: how long this movement is, for a picture whose movements are
+-- ended by the clock)
+function AR.AnimAsk(c, id, len)
     local m = c.model
-    m.acting, m.actT = id, 0
+    m.acting, m.actT, m.actLen = id, 0, len
     return pcall(m.SetAnimation, m, id)
 end
 function AR.AnimIdle(m, why)
-    m.acting, m.actT = nil, nil
+    m.acting, m.actT, m.actLen = nil, nil, nil
     pcall(m.SetAnimation, m, m.rest or 0)
     pcall(AR.AnimCount, m, why)
 end
@@ -6633,7 +6635,76 @@ function AR.AnimRun(m, dt)
         return
     end
     m.actT = (m.actT or 0) + dt
-    if m.actT >= (m.storm and AR.ANIM.len or AR.ANIM.most) then AR.AnimIdle(m, m.storm and "timed" or "late") end
+    if m.actT >= (m.storm and (m.actLen or AR.ANIM.len) or max(AR.ANIM.most, m.actLen or 0)) then AR.AnimIdle(m, m.storm and "timed" or "late") end
+end
+-- A SPELL IS CAST, AND A WIN IS CHEERED (0.1.1057). The player: "can we
+-- also make sure that if someone is casting a spell, that they're doing
+-- their "cast spell" animation, it looks like some may be off a bit". READ:
+-- every hit, a spell's too, asked the picture for its weapon's attack or
+-- the unarmed one, and an ability that hits nobody (a heal, a ward, a
+-- curse) asked for nothing. From the movement list (wowdev.wiki/M2/
+-- AnimationList): 53 SpellCastDirected, 54 SpellCastOmni. NOW:
+--  * a spell's hit (the fight's `spell` event: Bolt, the hurtful spells, a
+--    Sorcery creature's own) is cast AT someone: 53, else 54;
+--  * an ability of a school of magic (AR.CAST_SCHOOL) that hits nobody is
+--    cast at an enemy the same way, and for one's own side the other way
+--    round (54, else 53); so is Mend;
+--  * a hit that is no spell is the weapon's or the bare hand's, as before
+--    (a wand's own shot too), and an ability of Fang, Venom or Iron that
+--    hits nobody moves nothing, as before.
+-- A picture with neither movement does what it did before. Which schools
+-- count as magic, and which cast is for whom: Claude's, from the names.
+-- "maybe we can do emote: cheer action at battle end and victory": a fight
+-- WON, each card of yours still standing cheers (68 EmoteCheer; a picture
+-- without it roars if it can, 74 or 55, else stands: Claude's), a moment
+-- after the last blow so that blow is seen out. UNSEEN, all of it.
+AR.ANIM_CAST = { at = { 53, 54 }, own = { 54, 53 } }
+AR.CAST_SCHOOL = { ember = true, frost = true, storm = true, grave = true, grace = true, wild = true, hex = true }
+AR.ANIM_CHEER = { 68, 74, 55 }
+AR.CHEER = { after = 0.5, len = 2.2 }
+-- How the fight's event `e` is cast: "at" (an enemy), "own" (one's own
+-- side), or nothing (no spell).
+function AR.CastHow(e)
+    if type(e) ~= "table" then return nil end
+    if e.k == "spell" then return "at" end
+    if e.k == "mend" then return "own" end
+    if e.k ~= "use" then return nil end
+    local ab = AR.ABIL[e.d or ""]
+    if not ab or not AR.CAST_SCHOOL[ab.school or ""] then return nil end
+    local to = ab.to or "foe"
+    return (to == "foe" or to == "foes") and "at" or "own"
+end
+-- The first of `ids` card `c`'s picture says it has; nothing with none.
+function AR.MoveOf(c, ids)
+    local m = c and c.model
+    if type(m) ~= "table" or type(m.HasAnimation) ~= "function" then return nil end
+    for _, id in ipairs(ids or {}) do
+        local ok, yes = pcall(m.HasAnimation, m, id)
+        if ok and yes == true then return id end
+    end
+    return nil
+end
+function AR.CastMove(c, e)
+    local how = AR.CastHow(e)
+    return how and AR.MoveOf(c, AR.ANIM_CAST[how]) or nil
+end
+-- Card `c`'s picture asked for movement `id` (nothing: left as it is).
+function AR.MoveShow(c, id, len)
+    if not id or type(c) ~= "table" or not c.model or c.model.down then return false end
+    local ok, err = AR.AnimAsk(c, id, len)
+    pcall(AR.AnimNote, c, id, ok, err)
+    return true
+end
+-- The fight `res` is won and still the one on the table: who stands of
+-- your cards cheers. Returns how many did.
+function AR.Cheer(res)
+    if type(res) ~= "table" or res.out ~= "win" or S.state ~= "over" or S.result ~= res then return 0 end
+    local n = 0
+    for i = 1, #(S.party or {}) do
+        local c = cards[i]
+        if c and c.f and not res.fell[i] and not res.left[i] and AR.MoveShow(c, AR.MoveOf(c, AR.ANIM_CHEER), AR.CHEER.len) then n = n + 1 end
+    end
+    return n
 end
 function AR.AnimTry(id)
     local n = 0
@@ -6694,7 +6765,7 @@ local function fillCard(c, f)
         lines = AR.RuleLines(f)
     end
     local quote = AR.Quote(f.id)
-    if #lines == 0 and not quote then lines[1] = hex(T.textDim) .. (enemy and "No tricks. It just hits." or "No rules. It just strikes.") .. "|r" end
+    if #lines == 0 and not quote then lines[1] = hex(T.textDim) .. (enemy and "No tricks. It just hits." or "No rules. It just attacks.") .. "|r" end
     c.rules:SetText(table.concat(lines, "\n"))
     c.quote:SetText(quote and #lines <= 2 and ("\"" .. quote .. "\"") or "")
     -- (the foot: a card's tier, in its colour. A boss has nothing there: its
@@ -7697,7 +7768,7 @@ local function makeRow(i, host)
             for n = #row.doOpts, 1, -1 do row.doOpts[n] = nil end
             local _, f = picked()
             for _, d in ipairs(f and AR.Abilities(f) or {}) do row.doOpts[#row.doOpts + 1] = { key = d, label = AR.ABIL[d].word } end
-            row.doOpts[#row.doOpts + 1] = { key = "strike", label = "Strike" }
+            row.doOpts[#row.doOpts + 1] = { key = "strike", label = AR.ABIL.strike.word }
             row.doOpts[#row.doOpts + 1] = { key = "withdraw", label = "Withdraw" }
             return row.doOpts
         end,
@@ -7793,7 +7864,7 @@ end
 -- What its row means for one of a pack.
 function AR.FoeRowWords(f)
     if type(f) ~= "table" then return "" end
-    if f.row ~= "back" then return "In front: your cards strike the one of the front row with the least health left." end
+    if f.row ~= "back" then return "In front: your cards attack the one of the front row with the least health left." end
     return "Behind: only a spell reaches it while one of its pack stands in front."
         .. (AR.Reach(f) and "" or " From there its attacks land three tenths softer.")
 end
@@ -8008,6 +8079,10 @@ function AR:Refresh()
     if win.teams then
         win.teams:SetShown(ready and not locked)
         if win.teams.Refresh then win.teams:Refresh() end
+    end
+    do
+        local okK, errK = pcall(AR.AskSync)
+        if not okK and MinimalUIDB then MinimalUIDB.arenaaskfail = tostring(errK) end
     end
     win.go:SetShown(S.land ~= nil or S.boss ~= nil)
     win.go:SetLabel(ready and (locked and "Fight!" or "Reveal") or (fighting and "Skip" or "Continue"))
@@ -8279,6 +8354,56 @@ function AR.PagePlace()
     if side == "left" then p:SetPoint("TOPRIGHT", win, "TOPLEFT", -PAGE_GAP, 0)
     else p:SetPoint("TOPLEFT", win, "TOPRIGHT", PAGE_GAP, 0) end
 end
+-- WHAT THE BESTIARY KNOWS OF A CARD'S CREATURE, on its page (0.1.1057).
+-- The player: "can we have the Notes section pull more from the bestiary?
+-- location, occupation, etc?" From the creature's record (yours and what
+-- ships with the addon, as the bestiary's own page reads it), a short line
+-- each, only where the book has it: what it does for a living (the line
+-- under its name, else its roles: Innkeeper, Vendor...), where it was
+-- found (the newest places it was spoken to, then the zones it was met in,
+-- AR.BOOK.places at most, "and N more"), its family, and how often you
+-- killed it and it you. Nothing for a player's card or a creature the book
+-- does not hold. Which facts, their order and their words: Claude's.
+AR.BOOK = { places = 3 }
+function AR.BookNotes(f)
+    local out = {}
+    local B = ns.Bestiary
+    local r = (type(f) == "table" and not f.pc and f.id ~= nil and B and B.view) and B.view(f.id) or nil
+    if type(r) ~= "table" then return out end
+    local job = str(r.sub) and r.sub or nil
+    if not job and type(B.NPC) == "table" and type(B.NPC.Roles) == "function" then
+        local words = {}
+        local ok, roles = pcall(B.NPC.Roles, r)
+        for _, role in ipairs((ok and type(roles) == "table") and roles or {}) do
+            if type(role) == "table" and role[1] ~= "talk" and str(role[2]) then words[#words + 1] = role[2] end
+        end
+        if #words > 0 then job = table.concat(words, ", ") end
+    end
+    if job then out[#out + 1] = "Occupation: " .. job .. "." end
+    local seen, places, more = {}, {}, 0
+    local function add(name)
+        if not str(name) or seen[name] then return end
+        seen[name] = true
+        if #places < AR.BOOK.places then places[#places + 1] = name else more = more + 1 end
+    end
+    if type(r.at) == "table" then
+        for i = #r.at, 1, -1 do
+            if type(r.at[i]) == "table" then add(r.at[i].s) end
+        end
+    end
+    local zones = {}
+    for name in pairs(type(r.z) == "table" and r.z or {}) do
+        if str(name) then zones[#zones + 1] = name end
+    end
+    table.sort(zones)
+    for _, name in ipairs(zones) do add(name) end
+    if #places > 0 then out[#out + 1] = "Found in: " .. table.concat(places, ", ") .. (more > 0 and (" and " .. more .. " more") or "") .. "." end
+    if str(r.f) then out[#out + 1] = "Family: " .. r.f .. "." end
+    local k, kd = plain(r.k) and r.k or 0, plain(r.kd) and r.kd or 0
+    if k > 0 then out[#out + 1] = "Killed " .. k .. (k == 1 and " time." or " times.") end
+    if kd > 0 then out[#out + 1] = "Killed you " .. kd .. (kd == 1 and " time." or " times.") end
+    return out
+end
 -- Everything a card's page says, as plain values (the test reads these):
 -- name, q, tier, kind (one dim line: tier, kind, rank, suit), level, xp,
 -- share (of the xp to the next level), pips, notes ({ words, colour }),
@@ -8303,10 +8428,11 @@ function AR.PageOf(card, k)
     if plain(f.wild) then note("Natural " .. AR.ArmPower(f.wild) .. ": " .. AR.ArmWords(f.wild)[1] .. ".", T.textDim) end
     if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD) end
     if str(card.h) then note(AR.HeroWords(card), GOLD) end
+    for _, words in ipairs(AR.BookNotes(f)) do note(words, T.textDim) end
     note(AR.Reach(f) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its attacks land three tenths softer.", T.textDim)
     if o.pips <= 0 then note("Spent. It can't fight until it has rested.", RED) end
     if o.pips < AR.STAMINA then note("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", T.textDim) end
-    if card.w then note("Bosses beaten: " .. card.w .. ".", T.textDim) end
+    if plain(card.w) and card.w > 0 then note("Fights won: " .. card.w .. ".", T.textDim) end
     if not AR.Kept(card) then
         local n = AR.SpendGives(card)
         note("Spent: " .. n .. (n == 1 and " point" or " points") .. ".", T.textDim)
@@ -8657,17 +8783,133 @@ function AR:AbilPick(card, i, key)
     self:Refresh()
     AR.Sound(key == "take" and "unseat" or "pick")
 end
+-- THE CARD IS SHOWN AND ASKED ABOUT (0.1.1057). The player: "when
+-- spending a card, we need a confirmation popup with the exact card we're
+-- spending". Until now a small menu opened from the page's foot, and its
+-- line, once clicked, was the giving up. NOW the window is veiled and a box
+-- shows the card itself (its own face, as on the table) over three pills:
+-- Keep on the left, and on the right what it can be given up for, luck and
+-- points (the light one). A click beside the box keeps the card too. The
+-- box goes when the fight's state or the page's card changes (AR.AskSync,
+-- at every Refresh). Where the box can't be made (`arenaaskfail`) the menu
+-- of before opens, so a card can still be spent. The look: Claude's.
+AR.ASK = { w = 300, pad = 14, k = 0.8, veil = 0.72, head = 34, foot = 48 }
+function AR.AskMake()
+    local K = AR.ASK
+    local k = CreateFrame("Button", nil, win)
+    k:SetAllPoints(win)
+    k:SetFrameStrata("DIALOG")
+    k:SetFrameLevel(win:GetFrameLevel() + 60)
+    k.veil = ns.RoundedRect(k, 0, 1, 11, 0, 0, 0, K.veil)
+    k:SetScript("OnClick", function() AR.AskOff(true) end)
+    k:SetScript("OnHide", function() k.of = nil end)
+    local box = CreateFrame("Frame", nil, k)
+    box:SetSize(K.w, K.head + CH * K.k + K.foot)
+    box:SetPoint("CENTER", k, "CENTER", 0, 0)
+    box:SetFrameLevel(k:GetFrameLevel() + 2)
+    if box.EnableMouse then box:EnableMouse(true) end
+    AR.PanelSkin(box)
+    k.box = box
+    k.title = text(box, 12, true)
+    k.title:SetPoint("TOP", box, "TOP", 0, -K.pad)
+    k.title:SetText("Spend this card?")
+    -- (its place and size before its creature is asked for: see fanPut)
+    k.card = makeCard(0, box)
+    k.card:SetScale(K.k)
+    k.card:SetPoint("TOP", box, "TOP", 0, -K.head / K.k)
+    k.pills = {}
+    k.keep = ns.Pill(box, "Keep", function() AR.AskOff(true) end, { h = 22, pad = 12, font = 10 })
+    k.keep:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", K.pad, K.pad)
+    k.pills.pts = ns.Pill(box, "", function() AR:AskPick("pts") end, { h = 22, pad = 12, font = 10, primary = true })
+    k.pills.pts:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -K.pad, K.pad)
+    k.pills.luck = ns.Pill(box, "", function() AR:AskPick("luck") end, { h = 22, pad = 12, font = 10 })
+    k.pills.luck:SetPoint("RIGHT", k.pills.pts, "LEFT", -6, 0)
+    k:Hide()
+    return k
+end
+-- The pills say what the card gives now.
+function AR.AskFill()
+    local k = win and win.ask
+    if not k or not k.of then return end
+    local by = {}
+    for _, o in ipairs(k.opts or {}) do by[o.key] = o end
+    for key, b in pairs(k.pills) do
+        if by[key] then b:SetLabel(by[key].face or by[key].label) end
+    end
+end
+-- The box shown for `card` with what it can be given up for; false where
+-- it can't be.
+function AR.AskShow(card, opts)
+    if not win then return false end
+    if win.ask == nil then
+        local ok, got = pcall(AR.AskMake)
+        win.ask = (ok and got) or false
+        if not win.ask and MinimalUIDB then MinimalUIDB.arenaaskfail = tostring(got) end
+    end
+    local k = win.ask
+    if not k then return false end
+    local ok, f = pcall(AR.OfCard, card, AR.scale or 1)
+    if not (ok and type(f) == "table") then return false end
+    k:Show()
+    local okF, err = pcall(fillCard, k.card, f)
+    if not okF then
+        k:Hide()
+        if MinimalUIDB then MinimalUIDB.arenaaskfail = tostring(err) end
+        return false
+    end
+    k.of, k.opts = card, opts
+    AR.AskFill()
+    return true
+end
+-- The box put away (`heard`: by the player's hand, the card kept).
+function AR.AskOff(heard)
+    local k = win and win.ask
+    if not k then return end
+    local was = k.of ~= nil
+    k.of = nil
+    k:Hide()
+    if heard and was then AR.Sound("unseat") end
+end
+-- At every Refresh: the box stays only for the card whose page is open,
+-- between fights, and says what that card gives now.
+function AR.AskSync()
+    local k = win and win.ask
+    if not k then return end
+    local card = k.of
+    if not card then
+        if k:IsShown() then k:Hide() end
+        return
+    end
+    local a = AR.Bank()
+    if not a or S.state ~= "ready" or S.pin ~= card.u then return AR.AskOff() end
+    -- (a card no longer in the deck gives nothing, and so has no box)
+    k.opts = AR.SpendChoices(a, card, AR.scale or 1)
+    if #k.opts == 0 then return AR.AskOff() end
+    AR.AskFill()
+end
+-- A pill of the box: the box goes, then the card is given up for that
+-- (with no box up there is no card, and nothing is).
+function AR:AskPick(key)
+    local k = win and win.ask
+    local card = k and k.of or nil
+    AR.AskOff()
+    AR:Spending(card, key)
+end
 function AR:SpendMenu(card, owner)
     local a = AR.Bank()
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
     local opts = AR.SpendChoices(a, card, AR.scale or 1)
-    if #opts == 0 or type(ns.OpenMenu) ~= "function" then
+    if #opts == 0 then
         win.line:SetText(AR.Kept(card) and "An earned card can't be given up." or "Locked in.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("no")
         return
     end
-    ns.OpenMenu(owner, opts, nil, function(key) AR:Spending(card, key) end, 200, false, true)
+    if AR.AskShow(card, opts) then
+        AR.Sound("pick")
+    elseif type(ns.OpenMenu) == "function" then
+        ns.OpenMenu(owner, opts, nil, function(key) AR:Spending(card, key) end, 200, false, true)
+    end
 end
 -- A line of that menu picked: the card is given up, and it is said what
 -- for.
@@ -8689,7 +8931,7 @@ function AR:Spending(card, key)
     end
     if key == "luck" then
         if not AR.Offer(a, card.u) then return end
-        words = name .. " is offered up. Your next " .. a.luck .. (a.luck == 1 and " find rolls" or " finds roll") .. " for a tier twice and keep the better."
+        words = name .. " is offered. Your next " .. a.luck .. (a.luck == 1 and " find rolls" or " finds roll") .. " for a tier twice and keep the better."
         sound = "fold"
     elseif key == "pts" then
         local other = AR.Twin(a, card) and AR.NameOf(card, AR.scale or 1) or nil
@@ -9964,7 +10206,7 @@ function AR.TurnWords(o, all)
     local foe = type(all) == "table" and all[o.by or 0] and (all[o.by].foe or all[o.by].boss) or false
     local word, mark
     if ab then word, mark = ab.word, AR.MARK[o.d]
-    elseif o.kind == "strike" then word, mark = "Strike", { "micro_wpn_sword", { 0.86, 0.89, 0.94 } }
+    elseif o.kind == "strike" then word, mark = AR.ABIL.strike.word, { "micro_wpn_sword", { 0.86, 0.89, 0.94 } }
     elseif o.kind == "spell" then word, mark = (AR.ABIL.bolt and not foe) and AR.ABIL.bolt.word or "Spell", AR.MARK.bolt or { "micro_spell", { 0.62, 0.78, 0.96 } }
     elseif o.kind == "mend" then word, mark = "Mend", AR.MARK.mend or { "micro_stat_heal", GREEN }
     elseif o.kind == "guard" then word, mark = "Guard", { "micro_stat_defense", GOLD }
@@ -10627,11 +10869,7 @@ function AR.Step(e, quiet)
         setHealth(D, e.hp)
         local hitCol, hitSize = AR.HitLook(e)
         float(D, (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. e.dmg), hitCol, hitSize)
-        if A.model then
-            local move = AR.AnimFor(A)
-            local okA, errA = AR.AnimAsk(A, move)
-            pcall(AR.AnimNote, A, move, okA, errA)
-        end
+        if A.model then AR.MoveShow(A, AR.CastMove(A, e) or AR.AnimFor(A)) end
     elseif e.k == "miss" then
         A.dy = 6
         float(D, "Miss", AR.FLOAT.miss)
@@ -10642,6 +10880,7 @@ function AR.Step(e, quiet)
         float(A, "Stunned", GOLD)
     elseif e.k == "mend" then
         A.dy = 6
+        AR.MoveShow(A, AR.CastMove(A, e))
         setHealth(D, e.hp)
         float(D, "+" .. e.heal, GREEN, true)
     elseif e.k == "guard" then
@@ -10649,6 +10888,7 @@ function AR.Step(e, quiet)
         float(A, "Guard", GOLD)
     elseif e.k == "use" then
         A.dy = 6
+        AR.MoveShow(A, AR.CastMove(A, e))
         -- (the ability's emblem before its name: what a card does is the
         -- thing most easily missed)
         float(A, (AR.MARK[e.d] and (AR.Ico(AR.MARK[e.d][1], AR.MARK[e.d][2], AR.FLOAT.word) .. " ") or "") .. AR.ABIL[e.d].word, GOLD)
@@ -10758,6 +10998,9 @@ function AR:Finish()
     -- (a fight ended by closing the window ends unheard)
     if win:IsShown() then
         AR.Sound(res.out == "win" and "win" or (res.out == "loss" and "loss" or "time"))
+        if res.out == "win" then
+            if C_Timer and C_Timer.After then C_Timer.After(AR.CHEER.after, function() pcall(AR.Cheer, res) end) else pcall(AR.Cheer, res) end
+        end
         -- (an ability grows by its uses in a fight lost too, 0.1.1018)
         local rose = #(S.grew or {}) > 0
         for i in ipairs(S.party) do
@@ -11962,12 +12205,12 @@ function AR.ArmWords(w)
     local p = AR.ArmPower(type(w) == "table" and w.p or w)
     local does = kind and kind.does
     out[1] = "Attack +" .. pct(X.atk * p + ((does == "edge" or not kind) and X.edge * p or 0))
-    if does == "bleed" then out[2] = "Strike: " .. pct(X.bleed[1] + X.bleed[2] * p) .. " to cause Bleed"
-    elseif does == "stun" then out[2] = "Strike: " .. pct(X.stun * p) .. " to Stun"
+    if does == "bleed" then out[2] = "Attack: " .. pct(X.bleed[1] + X.bleed[2] * p) .. " to cause Bleed"
+    elseif does == "stun" then out[2] = "Attack: " .. pct(X.stun * p) .. " to Stun"
     elseif does == "quick" then out[2] = "Acts earlier, missed " .. pct(X.dodge * p) .. " more"
     elseif does == "reach" then out[2] = "Full strength from the back row"
     elseif does == "shot" then out[2] = "Full strength from the back row"
-        out[3] = "Strike reaches the enemy's back row"
+        out[3] = "Attack reaches the enemy's back row"
     elseif does == "lore" then out[2] = "Spells and heals +" .. pct(X.lore * p) end
     return out
 end

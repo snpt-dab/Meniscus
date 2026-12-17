@@ -188,6 +188,8 @@ function ns.Pill(parent, label, onClick, opts) local b = widget("Pill", nil, par
 function ns.Dropdown(parent, o) local b = widget("Dropdown", nil, parent); b.opts = o; return b end
 MENU = nil
 function ns.OpenMenu(owner, opts, cur, pick, minW, left, up) MENU = { owner = owner, opts = opts, pick = pick, minW = minW, left = left, up = up } end
+-- (0.1.1057: "Spend this card" opens a box with the card, not a menu. The older checks read what it offers and pick from it as they did from the menu: a pick clicks the box's own pill while the box is up for that card, and is a late word to AR:Spending once it is not.)
+function askMenu() local k = win and win.ask; if k and k.shown and k.of then local card = k.of; MENU = { ask = true, opts = k.opts, pick = function(key) if win.ask.shown and win.ask.of == card then win.ask.pills[key].onClick() else AR:Spending(card, key) end end } end end
 
 -- the book
 MinimalUIDB = { bestiary = {
@@ -291,6 +293,7 @@ def fresh(before='', three=True, dice=False):
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
     r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
+    r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
     # (and every older check lets a fight run by itself: one that begins held, the way since 0.1.1045, is section 59's)
     r.execute('START_HELD = AR.START_HELD; AR.START_HELD = false')
     # (and every older check hears the game's own named sounds: the player's sound files, since 0.1.1051, are section 61's)
@@ -1100,7 +1103,7 @@ check('13u a card of yours falling is heard; the boss going down is not (the win
 s4.execute('later() n0 = #TIMERS; AR:Go(); h9 = heard(); for i = n0 + 1, #TIMERS do TIMERS[i]() end; h10 = heard()')
 check('13v Skip: the steps skipped are not heard, the end is; a win in which nobody rose is the win alone', s4.eval('S.state') == 'over' and s4.eval('S.result.won') and s4.eval('h9') == '165974' and s4.eval('h10') == '', (s4.eval('h9'), s4.eval('h10')))
 s4.execute('later() AR:Go(); heard(); for _, c in ipairs(a.deck) do c.xp = 29 end; later() AR:Fight(); heard(); n0 = #TIMERS; later() AR:Go(); h11 = heard(); nt = #TIMERS - n0; for i = n0 + 1, #TIMERS do TIMERS[i]() end; h12 = heard()')
-check('13w a win in which a card rose: the win, and the rise a moment after (not with it)', s4.eval('S.result.won') and s4.eval('h11') == '165974' and s4.eval('nt') == 1 and s4.eval('h12') == '46893', (s4.eval('h11'), s4.eval('h12')))
+check('13w a win in which a card rose: the win, and the rise a moment after (not with it)', s4.eval('S.result.won') and s4.eval('h11') == '165974' and s4.eval('nt') == 2 and s4.eval('h12') == '46893', (s4.eval('h11'), s4.eval('h12')))
 s4.execute('later() AR:Go(); RUNG(500); heard(); later() AR:Fight(); heard(); later() AR:Go(); h13 = heard()')
 check('13x a loss has its own sound', s4.eval('S.result.out') == 'loss' and s4.eval('h13') == '165976', s4.eval('h13'))
 s4.execute('S.result.out = "time"; later() AR:Finish(); h14 = heard()')
@@ -1479,18 +1482,18 @@ tx('y.lp = AR.Earned(y); for i, c in ipairs(a.deck) do if c == g7 then table.rem
 check('16ag3 the points owed are placed on the card\'s page and nowhere else: no menu lists them', te('AR.PlaceChoices') is None and te('AR.TileMenu') is None)
 tx('x5 = AR.Add(a, { id = 10 }); AR.Seat(a, x5.u); AR.Seat(a, y.u); AR.Spend(a, x5.u)')
 check('16ag a seated card spent leaves its seat; its twin stays in its own', te('#a.party') == 1 and te('a.party[1] == y.u'))
-tx('l0 = a.luck; o1 = AR.Offer(a, z.u); o2 = AR.Offer(a, 999); x6 = AR.Add(a, { id = 10, q = 4 }); n2 = #a.deck; o3 = AR.Offer(a, x6.u); o4 = AR.Offer(a, p.u); o5 = AR.Offer(a, y.u)')
-check('16ah a card offered for luck: only one there is another of; lucky finds by its tier; it is gone',
-      te('l0') == 0 and te('o1') is None and te('o2') is None and te('AR.Find(a, z.u) == z') and te('o3') == 16 and te('o4') == 2 and te('o5') is None and te('a.luck') == 18 and te('#a.deck') == te('n2') - 2 and te('a.offered') == 2 and te('AR.Find(a, x6.u)') is None and te('AR.Find(a, y.u) == y'))
+tx('l0 = a.luck; zl = AR.Add(a, { id = 12 }); nl = #AR.Copies(a, zl); o1 = AR.Offer(a, zl.u); goneL = AR.Find(a, zl.u) == nil; o2 = AR.Offer(a, 999); x6 = AR.Add(a, { id = 10, q = 4 }); n2 = #a.deck; o3 = AR.Offer(a, x6.u); o4 = AR.Offer(a, p.u); km = a.meet; a.meet = {}; o5 = AR.Offer(a, y.u); a.meet = km')
+check('16ah a card offered for luck: any card, one there is no other of too (0.1.1057; "seems like offering should also be available"); lucky finds by its tier; it is gone; no card that is not there, none of a party locked in',
+      te('l0') == 0 and te('nl') == 0 and te('o1') == 2 and te('goneL') is True and te('o2') is None and te('AR.Find(a, z.u) == z') and te('o3') == 16 and te('o4') == 2 and te('o5') is None and te('a.luck') == 20 and te('#a.deck') == te('n2') - 2 and te('a.offered') == 3 and te('AR.Find(a, x6.u)') is None and te('AR.Find(a, y.u) == y'))
 tx('a.luck = 1; PRINTS = {}; k1 = AR.KillRoll(10, fixed(0, 0.1, 0.9)); pk = PRINTS[#PRINTS]; l1 = a.luck; k2 = AR.KillRoll(10, fixed(0, 0.1, 0.9)); pk2 = PRINTS[#PRINTS]; a.luck = 1; k3 = AR.KillRoll(10, fixed(0, 0.9, 0.1)); a.luck = 2; k4 = AR.TalkRoll(30, fixed(0, 0.61, 0.5)); l4 = a.luck; k5 = AR.KillRoll(10, fixed(0.9)); l5 = a.luck')
 check('16ai a lucky find rolls its tier twice and keeps the better, whichever came first; it is said, and one lucky find is spent; with none left a find is as ever; a kill that is no find spends none',
       te('k1.q') == 3 and 'lucky' in te('pk') and te('l1') == 0 and te('k2.q') is None and 'lucky' not in te('pk2') and te('k3.q') == 3 and te('k4.q') == 2 and te('l4') == 1 and te('k5') is None and te('l5') == 1, (te('k1.q'), te('pk'), te('k3.q'), te('k4.q')))
 tx('function ks(t) local o = {} for i, v in ipairs(t) do o[i] = v.key end return table.concat(o, ",") end; function lb(t) local o = {} for i, v in ipairs(t) do o[i] = v.label end return table.concat(o, " | ") end')
 tx('lone = AR.SpendChoices(a, z, 1); two = AR.SpendChoices(a, p, 1); x7 = AR.Add(a, { id = 10, q = 3 }); x7.p = { agi = 2 }; same = AR.SpendChoices(a, x7, 1); kp = a.party; a.meet = {}; a.party = { x7.u }; heldC = #AR.SpendChoices(a, x7, 1); freeC = ks(AR.SpendChoices(a, z, 1)); a.meet = nil; a.party = kp; AR.Spend(a, x7.u)')
 check('16ai2 what a card can be given up for: its points; luck where there is another of it; nothing for a card of a party locked in (a card of the deck can be spent then too)',
-      te('ks(lone)') == 'pts' and te('ks(two)') == 'pts,luck' and te('ks(same)') == 'pts,luck' and te('heldC') == 0 and te('freeC') == 'pts' and te('#AR.SpendChoices(a, nil, 1)') == 0, (te('ks(lone)'), te('ks(two)'), te('ks(same)'), te('heldC'), te('freeC')))
+      te('ks(lone)') == 'pts,luck' and te('ks(two)') == 'pts,luck' and te('ks(same)') == 'pts,luck' and te('heldC') == 0 and te('freeC') == 'pts,luck' and te('#AR.SpendChoices(a, nil, 1)') == 0, (te('ks(lone)'), te('ks(two)'), te('ks(same)'), te('heldC'), te('freeC')))
 check('16ai3 a line says how many points (the card\'s tier, and what was placed on it) and that its xp goes to another card of its creature, by the creature\'s name, where there is one ("i don\'t understand what twins means"); luck by the finds; no line names a stat or an ability',
-      te('lb(lone)') == '1 point' and te('lb(same)') == '5 points, xp to another Wolf | 8 lucky finds' and te('lb(two)') == '1 point, xp to another Pal | 2 lucky finds' and 'twin' not in te('lb(same)') + te('lb(two)'), (te('lb(lone)'), te('lb(same)'), te('lb(two)')))
+      te('lb(lone)') == '1 point | 2 lucky finds' and te('lb(same)') == '5 points, xp to another Wolf | 8 lucky finds' and te('lb(two)') == '1 point, xp to another Pal | 2 lucky finds' and 'twin' not in te('lb(same)') + te('lb(two)'), (te('lb(lone)'), te('lb(same)'), te('lb(two)')))
 # a deck of before
 o = fresh('MinimalUIDB.arena = { deck = { { u = 1, id = 10, dead = true, by = "Kobold", lv = 3 }, { u = 2, id = 11 } }, uid = 2, fallen = 1, party = {} }')
 o.execute('a = AR.Bank(); s1 = AR.Seat(a, 1); a.deck[2].dead = true; AR.Bank()')
@@ -1551,7 +1554,7 @@ check('16as "Spend this card" on a card\'s page with nobody in the party: the me
       ve('k0').startswith('pts') and ve('pin0') and 'spent' not in ve('line0') and '879' not in ve('h0') and ve('seat0') == 'Put in the party' and ve('sp0') is True and ve('sl0') == 'Spend this card' and 'to place' not in ve('f0'), (ve('k0'), ve('line0'), ve('h0'), ve('seat0'), ve('f0')))
 vx('AR.Seat(a, ep.u); AR:Refresh(); n0 = #a.deck; MENU = nil; spendOf(TL[6]); keys = menuKeys(); labels = menuLabs(); mw = MENU.width; GameTooltip.lines = nil; TL[6].scripts.OnEnter(TL[6]); tip6 = table.concat(GameTooltip.lines or {}, " | "); GameTooltip.lines = nil; TL[1].scripts.OnEnter(TL[1]); tip1 = table.concat(GameTooltip.lines or {}, " | "); heard()')
 check('16at the menu, opened upward from the page\'s pill: two short lines and no more, whoever is seated: its points (and that its xp goes to another card of its creature), luck where there are two; none for the ability it came with; a row\'s tooltip says what each click does and nothing of spending; the page\'s last note says what it gives',
-      ve('MENU.owner == win.page.spend') and ve('MENU.up') is True and not ve('MENU.left') and ve('TL[6].card == d1') and ve('keys') == 'pts,luck' and ve('labels') == '1 point, xp to another Thug | 2 lucky finds'
+      ve('MENU.ask') is True and ve('win.ask.shown') is True and ve('win.ask.of == d1') and ve('TL[6].card == d1') and ve('keys') == 'pts,luck' and ve('labels') == '1 point, xp to another Thug | 2 lucky finds'
       and ve('#a.deck == n0') and ve('tip6') == 'Click: page | Right-click: into the party' and ve('tip1') == 'Click: page | Right-click: into the party'
       and ve('AR.PageOf(d1, AR.scale or 1).notes[#AR.PageOf(d1, AR.scale or 1).notes][1]') == 'Spent: 1 point.', (ve('keys'), ve('labels'), ve('tip6'), ve('AR.PageOf(d1, AR.scale or 1).notes[#AR.PageOf(d1, AR.scale or 1).notes][1]')))
 vx('xp0, str0 = AR.XpOf(ep), AR.OfCard(ep, 1).stats.str; later(); MENU.pick("pts"); line1 = win.line.text; h1 = heard(); f1 = win.finds.text; pts1 = a.pts; pg1 = win.page.shown; xp1 = AR.XpOf(ep)')
@@ -1566,7 +1569,7 @@ vx('dh = AR.Add(a, { id = 13 }); dh.p = { agi = 2 }; AR:Refresh(); MENU = nil; s
 check('16au2 what had been placed on the card waits with its own point, and that is counted in the menu and said; the twin rose a level by the xp, and the point of that level is placed before the deck\'s; a point of Stamina placed is a point of Stamina', ve('labH') == '3 points, xp to another Thug' and ve('AR.Find(a, dh.u)') is None and ve('line1b').startswith('Thug is spent: 3 points to place.') and ve('owedH') == '4 to place' and ve('owedH2') == '3 to place' and ve('ep.p.sta') == 1 and ve('ep.p.str') == 1 and ve('ep.p.agi') is None and ve('a.pts') == 3 and ve('AR.Owed(ep)') == 0,
       (ve('labH'), ve('line1b'), ve('owedH'), ve('owedH2'), ve('ep.p.sta'), ve('a.pts')))
 vx('d2 = AR.Add(a, { id = 13 }); AR:Refresh(); spendOf(TL[6]); later(); MENU.pick("luck"); line2 = win.line.text; f2 = win.finds.text')
-check('16av offered for luck: gone, the lucky finds are counted at the window\'s foot beside the points that wait, and it is said', ve('AR.Find(a, d2.u)') is None and ve('a.luck') == 2 and 'offered up' in ve('line2') and '2 lucky finds left' in ve('f2') and ve('f2').endswith(' 3|r') and 'micro_talent' in ve('f2') and ve('a.pts') == 3, (ve('line2'), ve('f2')))
+check('16av offered for luck: gone, the lucky finds are counted at the window\'s foot beside the points that wait, and it is said', ve('AR.Find(a, d2.u)') is None and ve('a.luck') == 2 and 'is offered.' in ve('line2') and '2 lucky finds left' in ve('f2') and ve('f2').endswith(' 3|r') and 'micro_talent' in ve('f2') and ve('a.pts') == 3, (ve('line2'), ve('f2')))
 vx('ep.p.str = 40; bt = tileOf(ep); if S.pin ~= ep.u then bt.scripts.OnClick(bt, "LeftButton") end; win.page.rows[1].add.onClick(); win.page.rows[1].add.onClick(); addsM = addsOf(); win.page.rows[1].add.onClick(); addsN = addsOf(); win.page.rows[1].add.onClick(); AR:Spending(ep, "put:str"); d3 = AR.Add(a, { id = 13 }); AR:Refresh(); spendOf(TL[6]); k1 = MENU.opts[1].key; nk = #MENU.opts')
 check('16aw a card with many points on it takes more: there is no most; with the last one placed the pluses are gone and nothing more is placed', ve('ep.p.str') == 43 and ve('a.pts') == 0 and ve('addsM') == 5 and ve('addsN') == 0 and ve('k1') == 'pts' and ve('nk') == 2, (ve('ep.p.str'), ve('a.pts'), ve('addsM'), ve('addsN'), ve('k1'), ve('nk')))
 vx('a.party = { a.deck[1].u, ep.u }; a.deck[1].st = nil; AR:Refresh(); MENU = nil; spendOf(TL[6]); nk2 = #MENU.opts; kk2 = menuKeys(); MENU = nil; spendOf(TL[1]); k4 = MENU.opts[1].key; S.pin = nil; AR:Refresh()')
@@ -2082,7 +2085,7 @@ arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"Th
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier; an ability found is slammed down there too. /men arena fanfare turns that off, and /men arena find epic or find ability shows you one.' in arena_card and 'A card of someone you talked to can do one thing that fits their trade.' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain attacks land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and a boss, an elite or a rare strikes twice. Each other enemy strikes once a round,' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three to six creatures in a front and a back row of their own. Now and then an elite or a rare leads the group and takes three of its six places (a rare two); a boss stands alone." in arena_card and "The menu between the two rows' headings keeps five parties: the board is kept in the one chosen as you change it, and choosing another puts its cards on the board." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The tray is your inventory: abilities under one tab, weapons under the other, and its menu shows one school, or one kind of weapon, alone. With a card's page open, a heal, a regen and a shield say what they would give on that card. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in arena_card and "gives it up for points, more for a higher tier: they wait, and are placed on any card\'s page with the plus under a stat, as the points of a level are. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. An ability it came with is lost with it. A card you have two of can be offered for luck instead." in arena_card and "given up for one ability" not in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each other enemy strikes once a round, your cards go for the one in front' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and a boss, an elite or a rare attacks twice. Each other enemy attacks once a round,' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three to six creatures in a front and a back row of their own. Now and then an elite or a rare leads the group and takes three of its six places (a rare two); a boss stands alone." in arena_card and "The menu between the two rows' headings keeps five parties: the board is kept in the one chosen as you change it, and choosing another puts its cards on the board." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of a hundred, in ten schools, and a creature leans to the schools of its own kind. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The tray is your inventory: abilities under one tab, weapons under the other, and its menu shows one school, or one kind of weapon, alone. With a card's page open, a heal, a regen and a shield say what they would give on that card. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in arena_card and "shows the card and asks before it is gone: Keep, its points, or luck. Points, more for a higher tier, wait and are placed on any card\'s page with the plus under a stat, as the points of a level are; luck makes your next finds roll for a tier twice and keep the better. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. An ability it came with is lost with it." in arena_card and "given up for one ability" not in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each other enemy attacks once a round, your cards go for the one in front' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -3102,7 +3105,7 @@ DICE = fixed(0.9, 0.5, 0.5, 0.0, 0.9, 0.0, 0.9, 0.0, 0.9); fU = a.fights; win.go
 flUp = FL.shown; clU = win.clear.shown; flAt = win.feats.point[2] == FL; flWords = FL.label; flLeft = FL.point[1] == "RIGHT" and FL.point[2] == win.go and FL.point[3] == "LEFT" and FL.point[4] == win.clear.point[4]; flFoot = FL.parent == win.go.parent; flPrim = FL.opts.primary
 nDeck = #a.deck; keepPts, lpK = a.pts, k1.lp; a.pts = 2; k1.lp = AR.Earned(k1); canParty = AR.ToPlace(a, k1); canDeck = AR.ToPlace(a, k3) - AR.Owed(k3); payU = AR.Place(a, k1.u, "str"); hereU = a.pts == 2 and #a.deck == nDeck; k1.lp = lpK; a.pts = keepPts; onU = #AR.SpendChoices(a, k1, SC); onDeck = spendOns()
 lone = nil; for _, c in ipairs(a.deck) do if not c.z and c ~= k1 and c ~= k2 and #AR.Copies(a, c) == 0 then lone = c end end
-twinU = lone ~= nil; MENU = nil; AR:SpendMenu(lone, win.go); menuLone = MENU ~= nil; MENU = nil; win.line:SetText(""); heard(); later(); AR:SpendMenu(k1, win.go); hSp = heard(); lineSp = win.line.text; menuK = MENU
+twinU = lone ~= nil; MENU = nil; AR:SpendMenu(lone, win.go); menuLone = MENU ~= nil and MENU.ask == true; AR.AskOff(); MENU = nil; win.line:SetText(""); heard(); later(); AR:SpendMenu(k1, win.go); hSp = heard(); lineSp = win.line.text; menuK = MENU
 """)
 check('24u locked in, none of the deck\'s points is placed on a card of the party ("block that too", said of spending a card on one): refused, and counted for a card of the deck alone; a card of the party has no menu to be spent by and says so in two words; a card of the deck is spent as ever. FLEE: with nobody revealed there is no such pill and fleeing does nothing; a foe revealed, Flee stands where Clear board stood, a dark pill left of Fight, the explorer\'s words left of it',
       ze('fl0') is False and ze('on0') > 0 and ze('r0') is False and ze('b0') is None and ze('h0') == '' and ze('line0') == '' and ze('pips0') == '%d,%d' % (ze('AR.STAMINA'), ze('AR.STAMINA'))
@@ -3798,7 +3801,7 @@ check('28a2 each holds its own: the list ends inside the deck\'s panel, the tray
 check('28b what a card came with: its abilities less what is slotted on it',
       ce('inn') == 'plague,bane;venom;;bolt;bolt,hex;guard;bolt' and ce('innSl') == 'bolt' and ce('#AR.Innate(nil, 1)') == 0, (ce('inn'), ce('innSl')))
 check('28c WHAT A CARD CAME WITH IS NEVER TAKEN OFF IT (0.1.1039; "innate should never be removed, spent, or salvaged. if a card is spent, the innate is lost with it."): the menu has no line for an ability, whatever the card came with, with nobody seated and with somebody: its points, and luck where there are two; nothing for an earned card',
-      ce('m_gh') == 'pts=1 point' and ce('m_sp') == 'pts=3 points' and ce('m_wf') == 1 and ce('m_ez') == 0
+      ce('m_gh') == 'pts=1 point | luck=2 lucky finds' and ce('m_sp') == 'pts=3 points | luck=8 lucky finds' and ce('m_wf') == 2 and ce('m_ez') == 0
       and ce('m_sp2') == ce('m_sp') and ce('m_dup') == 'pts=3 points, xp to another Spider | luck=8 lucky finds' and ce('m_mg') == 'pts=8 points, xp to another Mage | luck=32 lucky finds',
       (ce('m_gh'), ce('m_sp'), ce('m_sp2'), ce('m_dup'), ce('m_mg')))
 check('28d the card\'s page says what it gives in a line: its points, and nothing of an ability',
@@ -3832,7 +3835,7 @@ check('28h spent in its menu with another Spider in the deck: the line names tha
       and ce('goneS') is True and ce('nD4') == ce('nD3') - 1 and ce('nA4') == ce('nA3') and ce('venoms1') == ce('venoms0') and ce('dupAl') is None and ce('dupLv') in (None, 1) and ce('dupXp') > 0,
       (ce('keysM'), ce('line'), ce('snd'), ce('nA3'), ce('nA4'), ce('venoms0'), ce('venoms1'), ce('dupAl'), ce('dupLv'), ce('dupXp')))
 check('28i with nobody in the party a card has its menu all the same: its points, whatever it came with; nothing is told',
-      ce('lone') == 'pts=5 points' and ce('wfMenu') == 'pts=1 point' and ce('told') == '', (ce('lone'), ce('wfMenu'), ce('told')))
+      ce('lone') == 'pts=5 points | luck=16 lucky finds' and ce('wfMenu') == 'pts=1 point | luck=2 lucky finds' and ce('told') == '', (ce('lone'), ce('wfMenu'), ce('told')))
 
 # 29. THE PACE, THE SPEED'S MENU, EVERY ABILITY'S MARK (0.1.1009). The player: "let's slow the battles down some,
 # with a speed adjustment available for folks who want to speed things up."; "let's set a cooldown timer on all
@@ -4690,7 +4693,7 @@ S.rose = {}; S.grew = {}; S.result = { out = "win", won = true, fell = {}, left 
 AR.LvOff(C[1]); heard(); n0 = #TIMERS; AR:Go(); heard(); nt0 = #TIMERS - n0; plainOn = C[1].lvfx.on
 """)
 check('38i a win in which only an ability grew: the level\'s sound a moment after the win\'s, and the card\'s lesser show; a win in which nothing rose: neither',
-      be_('hWin') == '165974' and be_('nt') == 1 and be_('hLv') == '46893' and be_('grewOn') is True and be_('grewSub') == 'Bolt +1' and be_('nt0') == 0 and be_('plainOn') is False, (be_('hWin'), be_('nt'), be_('hLv'), be_('grewSub'), be_('nt0')))
+      be_('hWin') == '165974' and be_('nt') == 2 and be_('hLv') == '46893' and be_('grewOn') is True and be_('grewSub') == 'Bolt +1' and be_('nt0') == 1 and be_('plainOn') is False, (be_('hWin'), be_('nt'), be_('hLv'), be_('grewSub'), be_('nt0')))
 GUIDE_NOW = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('38j the guide says both: what an ability\'s marks are, and that a level risen shows on the board',
       'what it does and who it is cast on (red on the enemy, green on your own)' in GUIDE_NOW and 'a card that rises a level flashes on the board' in GUIDE_NOW)
@@ -5355,7 +5358,7 @@ check('44f the way: by hand unless the rules are chosen (the test\'s older check
       (te_('hw'), te_('byHand'), te_('st0.state'), te_('st0.done'), te_('st0.fights'), te_('f0'), te_('st0.step')))
 check('44g what has happened so far is shown first; then the card that is up stands raised (it alone), its name heads the tray, and its choices lie in the tray\'s place as small cards: Strike, what it has, Withdraw; heard',
       te_('asked1') and te_('ask1.at') == te_('ask1.nev') + 1 and te_('ask1.a') == 1 and te_('ask1.order') == 'strike,bolt,withdraw' and te_('ask1.shownN') == 3 and te_('ask1.rise') == te_('AR.ACT.rise') and te_('ask1.others') == 0
-      and te_('ask1.label').endswith(te_('string.upper(S.party[1].name)') + '|r') and te_('ask1.filter') is False and te_('ask1.name1') == 'Strike' and te_('ask1.nameN') == 'Withdraw' and te_('ask1.snd') == 'pick' and te_('ask1.boltItem') and te_('ask1.useLine') and te_('tip') >= 3
+      and te_('ask1.label').endswith(te_('string.upper(S.party[1].name)') + '|r') and te_('ask1.filter') is False and te_('ask1.name1') == 'Attack' and te_('ask1.nameN') == 'Withdraw' and te_('ask1.snd') == 'pick' and te_('ask1.boltItem') and te_('ask1.useLine') and te_('tip') >= 3
       and te_('ask1.round') == 'ROUND 1' and te_('ask1.roundUp') and te_('ask1.i1').endswith('micro_wpn_sword.tga') and te_('ask1.iN').endswith('micro_flight.tga') and os.path.exists(os.path.join(MEDIA, 'micro_flight.tga')) and os.path.exists(os.path.join(MEDIA, 'micro_wpn_sword.tga')), (te_('asked1'), te_('ask1.at'), te_('ask1.nev'), te_('ask1.order'), te_('ask1.label'), te_('ask1.rise'), te_('ask1.snd'), te_('ask1.round')))
 R1, R2, R3 = (str(te_('foe1') + k) for k in range(3))
 check('44h what its rules would do is chosen from the start, edged gold, and who it is for is rimmed on the board: every enemy it can be for in red, the one the rules found bright; and the table waits',
@@ -5847,7 +5850,7 @@ check('47i "Weapons" is the tray\'s second tab, with how many are free (no choic
       we7('lastOpt') == 'hex=Hex  0' and we7('nOpts') == 11 and we7('flt') == 'arms' and we7('getW') == 'all' and we7('lab').startswith('INVENTORY | Abilities  ') and we7('lab').endswith(' | [Weapons  7]') and we7('shown') == 7
       and we7('b1arm') == 105 and we7('b1name') == 'Bow' and we7('b1head') == 16 and we7('AR.ARM_HEAD') is None and we7('AR.ArmHead') is None and we7('b1nameOn') is True and we7('b1wrap') is False and we7('b1max') is None and we7('b1font') == 8 and we7('b1disc') == -20 and we7('b1lvlAt') == -20 and we7('b1under') is None and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1head'), we7('b1wrap'), we7('b1font'), we7('b1disc'), we7('b1lvlAt'), we7('b1lvl'), we7('b1icon')))
 check('47j a weapon\'s tooltip: its name, its kind, its power, and what it does in numbers; nothing else',
-      we7('tip1') == 'Kings Bow|Bow|Power 5|Attack +10%|Full strength from the back row|Strike reaches the enemy\'s back row' and we7('tip3') == 'Hooked Axe|Axe|Power 3|Attack +6%|Strike: 25% to cause Bleed', (we7('tip1'), we7('tip3')))
+      we7('tip1') == 'Kings Bow|Bow|Power 5|Attack +10%|Full strength from the back row|Attack reaches the enemy\'s back row' and we7('tip3') == 'Hooked Axe|Axe|Power 3|Attack +6%|Attack: 25% to cause Bleed', (we7('tip1'), we7('tip3')))
 check('47k a right click on a weapon gives it to the card whose page is open (none open: a no); the page of a card with hands has a slot for one among its abilities\' cards, empty at first, that shows what it holds; a right click on the slot sends it back, a click shows the weapons in the tray; a beast\'s page has no slot and takes none, and the line says why',
       we7('snd0') is True and we7('noPage') is True and we7('sndOn') is True and we7('sndOff') is True and we7('sndWolf') is True and we7('bowFree') is True and we7('slotShown') is True and we7('slotEmpty') is True and we7('slotLook.plus') is False and we7('slotLook.up') is True and we7('slotLook.icon').endswith('micro_wpn_sword.tga') and we7('slotLook.a') == we7('AR.POINT.empty') and we7('slotLook.a') >= 0.7 and we7('slotTip') == 'Weapon|' and we7('onThug') == 105 and we7('slotArm') == 105 and we7('slotName') == 'Bow' and we7('nTray') == 6 and '6' in we7('lab2')
       and we7('clash') is False and we7('inBox') is True and we7('offThug') is True and we7('slotEmpty2') is True and we7('tabBack') is None and we7('clickFlt') == 'arms' and we7('clickKept') is True and we7('wolfSlot') is False and we7('wolfArm2') is None and we7('line') == 'Only a humanoid holds a weapon.',
@@ -5964,7 +5967,7 @@ check('47q what a weapon is worth, from its kind and its one number: every weapo
 check('47r a fighter with no weapon and none born with is worth nothing more, nor one whose weapon is of no kind of ours; a card without hands is worth a sword of its tier and no trait; a held weapon goes before what it was born with',
       fe7('iNone') is None and fe7('iOdd') is None and fe7('iNil') is None and fe7('wildIs') == fe7('iSword')[:9] and fe7('wildPlain') is True and fe7('bothIs') == '1.02' and fe7('wild0') is None, (fe7('iNone'), fe7('iOdd'), fe7('wildIs'), fe7('wildPlain'), fe7('bothIs'), fe7('wild0')))
 check('47s the same in words, numbers and all: a line for the attack, and a line for what its kind does',
-      fe7('words') == 'sword: Attack +12%\naxe: Attack +6% / Strike: 25% to cause Bleed\nmace: Attack +6% / Strike: 9% to Stun\ndagger: Attack +6% / Acts earlier, missed 5% more\npolearm: Attack +6% / Full strength from the back row\nbow: Attack +6% / Full strength from the back row / Strike reaches the enemy\'s back row\nstaff: Attack +6% / Spells and heals +12%'
+      fe7('words') == 'sword: Attack +12%\naxe: Attack +6% / Attack: 25% to cause Bleed\nmace: Attack +6% / Attack: 9% to Stun\ndagger: Attack +6% / Acts earlier, missed 5% more\npolearm: Attack +6% / Full strength from the back row\nbow: Attack +6% / Full strength from the back row / Attack reaches the enemy\'s back row\nstaff: Attack +6% / Spells and heals +12%'
       and fe7('wordsWild') == 'Attack +16%', (fe7('words'), fe7('wordsWild')))
 check('47t in a fight, with the same dice: a sword of power 5 hits a fifth harder and changes nothing else; an axe of 5 a tenth harder; a card without hands of the highest tier as the sword; a weapon of no kind, or none, is the fight it was',
       abs(fe7('dSword') / fe7('dBare') - 1.2) < 0.005 and abs(fe7('dAxe') / fe7('dBare') - 1.1) < 0.005 and fe7('dWild') == fe7('dSword') and fe7('dOdd') is True and fe7('dFalse') is True and fe7('sameShape') is True, (fe7('dBare'), fe7('dSword'), fe7('dAxe'), fe7('dWild'), fe7('dOdd'), fe7('sameShape')))
@@ -6196,7 +6199,7 @@ check('48d a turn from its events: a strike; an ability by its name with its hit
       and re8('tC') == 'strike d=nil t=4 many=nil 1..2' and re8('tNil') == 'nilnil'
       and re8('tH') == 'strike d=sweep t=4 many=nil 1..2' and re8('tD') == 'strike d=nil t=4 many=nil 1..2' and re8('tE') == 'mend d=nil t=nil many=nil 1..1' and re8('tF') == 'spell d=nil t=5 many=nil 1..3' and re8('tG') == 'strike d=nil t=4 many=2 1..3', (re8('t1'), re8('t2'), re8('t5'), re8('t9'), re8('tA'), re8('tB'), re8('tC'), re8('tD'), re8('tE'), re8('tF'), re8('tG')))
 check('48e what a turn is called, its mark, and whom it is for: "Strike" and a sword; an ability its own name and emblem; a card\'s spell by the ability\'s name, an enemy\'s "Spell"; "all" where it is for several; no one for a stun, a guard or a withdrawing',
-      re8('w1') == 'Strike|micro_wpn_sword|Wolf' and re8('w2') == '%s|%s|Wolf' % (re8('gashWord'), re8('gashMark')) and re8('w3').startswith(re8('AR.ABIL.bolt.word') + '|') and re8('w3').endswith('|Rat') and re8('w3f').startswith('Spell|') and re8('w3f').endswith('|Ann')
+      re8('w1') == 'Attack|micro_wpn_sword|Wolf' and re8('w2') == '%s|%s|Wolf' % (re8('gashWord'), re8('gashMark')) and re8('w3').startswith(re8('AR.ABIL.bolt.word') + '|') and re8('w3').endswith('|Rat') and re8('w3f').startswith('Spell|') and re8('w3f').endswith('|Ann')
       and re8('w4').startswith('Mend|') and re8('w4').endswith('|Ann') and re8('w5').startswith(re8('sweepWord') + '|') and re8('w5').endswith('|all') and re8('w6') == 'Stunned|micro_star|nil' and re8('w7') == 'Withdraws|micro_flight|nil' and re8('w8') == 'Guard|micro_stat_defense|nil' and re8('wNil') is None,
       (re8('w1'), re8('w2'), re8('w3'), re8('w3f'), re8('w4'), re8('w5'), re8('w6'), re8('w7'), re8('w8')))
 check('48f what an event came to, in a few characters: what was taken or given back, a miss, a status by its name (what an enemy\'s touch leaves too), a fall as a skull; nothing for a thing that came to nothing itself',
@@ -6443,7 +6446,7 @@ WANT_Q = ['1N 4w 2w 3w 4w', '1d 4N 2w 3w 4w', '1d 4N 2x 3w 4w', '1d 4d 2x 3N 4w'
 GOT_Q = [re8('q[%d]' % i) for i in range(1, 16)]
 check('48q the strip\'s rows, event by event: the one acting, those done, those waiting; one that falls is struck out wherever it stood, but in its own turn; a boss\'s second turn is its second row; one the order did not name gets a row; a round nobody said the order of begins with the one acting; an older telling without turn numbers still goes by who acts; a card asked what it does is the acting row at once, and what it did is said there; never more rows than there is room for, and never taller than the strip\'s room: a long round folds the rows that have acted to their names, a longer one those that wait too',
       GOT_Q == WANT_Q and re8('resN') == 2 and '-7' in re8('res0') and '-1' in re8('res1') and re8('hidAfter') is False and re8('qOld') == '3d 1d 3N'
-      and re8('okAsk') is True and re8('ask1') == '1d 2N 3x 4w' and re8('askWhat') == '' and re8('ask2') == '1d 2N 3x 4w' and re8('okBad') is True and re8('ask4') == '2N 1w 4w' and 'Strike' in re8('askWhat2') and re8('askKind') == 'strike' and re8('ask3') == '2N 1w 4w' and re8('badAsk') is False and re8('okMost') is True and re8('mostRows') == re8('BT.most') and re8('hid') == 0 and re8('goneRows') is False
+      and re8('okAsk') is True and re8('ask1') == '1d 2N 3x 4w' and re8('askWhat') == '' and re8('ask2') == '1d 2N 3x 4w' and re8('okBad') is True and re8('ask4') == '2N 1w 4w' and 'Attack' in re8('askWhat2') and re8('askKind') == 'strike' and re8('ask3') == '2N 1w 4w' and re8('badAsk') is False and re8('okMost') is True and re8('mostRows') == re8('BT.most') and re8('hid') == 0 and re8('goneRows') is False
       and re8('fit0.tight') == 0 and re8('fit0.done') == re8('BT.bigH') and re8('fit0.now') == re8('BT.bigH') and re8('fit0.wait') == re8('BT.midH') and re8('fit0.doneRes') is True and re8('fit0.waitRes') is False and re8('fit0.tall') <= re8('room')
       and re8('fit1.tight') == 1 and re8('fit1.done') == re8('BT.rowH') and re8('fit1.now') == re8('BT.bigH') and re8('fit1.wait') == re8('BT.midH') and re8('fit1.doneWhat') is False and re8('fit1.waitWhat') is True and re8('fit1.tall') <= re8('room')
       and re8('fit2.tight') == 2 and re8('fit2.h1') == re8('BT.rowH') and re8('fit2.what') is False and re8('fit2.tall') <= re8('room') and 9 * (re8('BT.bigH') + re8('BT.gap')) <= re8('room'), ([(i + 1, g, w) for i, (g, w) in enumerate(zip(GOT_Q, WANT_Q)) if g != w], re8('resN'), re8('res0'), re8('res1'), re8('hidAfter'), re8('qOld'), re8('ask1'), re8('askWhat'), re8('ask2'), re8('askWhat2'), re8('ask3'), re8('okMost'), re8('mostRows'), re8('goneRows')))
@@ -6529,7 +6532,7 @@ check('49e the row an ability needs: the front for what takes the enemy\'s attac
       fe('rows') == 'front,front,front,nil,nil,nil,nil' and fe('fronts') == fe('guards') and 'bulwark' in fe('fronts') and 'oath' in fe('fronts'), (fe('rows'), fe('fronts'), fe('guards')))
 check('49f on the card: the disc of what is never reached is faint, as that of what is in no rule; and its line among the rules on the card\'s face is dull, the whole of it; abilities first a Strike over an ability dulls nothing; the face holds five lines, a longer list ending in how many more',
       fe('mk1') == 'stun+ plague+ guard-' and fe('mk1L') == 'stun- plague- guard-' and fe('mk2') == 'stun+ plague- guard-' and fe('mk2L') == 'stun+ plague- guard-' and fe('mk3') == 'stun+ plague+ guard-'
-      and fe('ln1').count('|cff') == 2 and fe('ln1').endswith(fe('dead_') + 'Stun  stuns|r') and not fe('ln1').startswith(fe('dead_')) and 'Strike|r  weakest enemy' in fe('ln1') and fe('dead_') not in fe('ln1F') and fe('dead_') not in fe('ln2') and fe('ln2').count('|cff') == 2
+      and fe('ln1').count('|cff') == 2 and fe('ln1').endswith(fe('dead_') + 'Stun  stuns|r') and not fe('ln1').startswith(fe('dead_')) and 'Attack|r  weakest enemy' in fe('ln1') and fe('dead_') not in fe('ln1F') and fe('dead_') not in fe('ln2') and fe('ln2').count('|cff') == 2
       and fe('AR.FACE_RULES') == 5 and fe('#lnLong') == 5 and fe('lnLong[5]').endswith('+3|r') and 'Withdraw' in fe('lnLong[4]') and fe('#lnFive') == 5 and 'Withdraw' in fe('lnFive[5]'),
       (fe('mk1'), fe('mk1L'), fe('mk2'), fe('mk2L'), fe('mk3'), fe('ln1'), fe('ln1F'), fe('#lnLong'), fe('lnLong[5]')))
 
@@ -6612,7 +6615,7 @@ AR:Go(); win.go.onClick()
 """)
 GUIDE49 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('49m the guide says it: the list of rules is added to, taken from and reordered, abilities are tried first and a Strike rule says whom a plain attack goes for, the menu that has rules tried as listed, and what is then never used and how that shows; nothing of a tier holding more rules; the number on the gauge; FRONT ROW on an ability\'s card',
-      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule's number is dragged onto another row to move it there. A card tries its abilities first, in their order, and strikes when none can be used: a Strike rule then only says whom it strikes. The menu beside the plus has it try every rule as listed instead; then a Strike or a Withdraw that always finds someone (always, or the weakest, the healthiest or the hardest-hitting enemy) fits every turn and a rule under it is never used: its number is red on the page, its line dull on the card and its disc faint." in GUIDE49
+      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule's number is dragged onto another row to move it there. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw that always finds someone (always, or the weakest, the healthiest or the hardest-hitting enemy) fits every turn and a rule under it is never used: its number is red on the page, its line dull on the card and its disc faint." in GUIDE49
       and "holds more rules" not in GUIDE49 and "Keep such a rule last" not in GUIDE49 and "a higher tier is a little stronger, rises to a higher level, and earns extra points as it levels." in GUIDE49
       and "The number on a card's gauge is the health it has left." in GUIDE49 and "An ability that needs its card in the front row says FRONT ROW." in GUIDE49)
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
@@ -6767,14 +6770,14 @@ r1 = AR.Spend(a, c1.u); back1 = inTray(it1, a.abils) and inTray(w1, a.arms) and 
 stuns0 = 0; for _, it in ipairs(a.abils) do if it.d == "stun" then stuns0 = stuns0 + 1 end end
 r3 = AR.Offer(a, c3.u); back3 = inTray(it3, a.abils) and inTray(w3, a.arms) and c3.ab == nil and c3.arm == nil
 -- ... and by the menu of its page
-AR:Refresh(); MENU = nil; bt = tileOf(c4); bt.scripts.OnClick(bt, "LeftButton"); PG.spend.onClick(); mw = MENU.minW; MENU.pick("pts"); back4 = inTray(it4, a.abils) and inTray(w4, a.arms) and c4.ab == nil and c4.arm == nil
+AR:Refresh(); MENU = nil; bt = tileOf(c4); bt.scripts.OnClick(bt, "LeftButton"); PG.spend.onClick(); mw = MENU.ask and win.ask.of == c4; MENU.pick("pts"); back4 = inTray(it4, a.abils) and inTray(w4, a.arms) and c4.ab == nil and c4.arm == nil
 nA2, nW2 = #a.abils, #a.arms; gone = AR.Find(a, c1.u) == nil and AR.Find(a, c3.u) == nil and AR.Find(a, c4.u) == nil
 -- and they go on another card at once
 again = AR.ArmGive(a, w1, nil, keepThug) == w1 and AR.AbilPut(a, keepThug, it4.u) == it4 and keepThug.arm == w1 and keepThug.ab[1] == it4
 """)
 check('51a "on spend the ability is transferred back to inventory, if any is equipped. same with gear": a card with an ability slotted and a weapon held, given up for points, for luck, or by the menu of its page: each time the card is gone and the ability and the weapon are in the tray, once, and go on another card at once; the Stun each came with is in no tray',
       pe('ok1') is True and pe('ok3') is True and pe('ok4') is True and pe('r1') == 1 and pe('r3') == 2 and pe('back1') is True and pe('back3') is True and pe('back4') is True and pe('stuns0') == 0
-      and pe('nA2') == pe('nA') + 3 and pe('nW2') == pe('nW') + 3 and pe('gone') is True and pe('again') is True and pe('mw') == 200, (pe('ok1'), pe('r1'), pe('r3'), pe('back1'), pe('stuns0'), pe('back3'), pe('back4'), pe('nA'), pe('nA2'), pe('nW'), pe('nW2'), pe('again'), pe('mw')))
+      and pe('nA2') == pe('nA') + 3 and pe('nW2') == pe('nW') + 3 and pe('gone') is True and pe('again') is True and pe('mw') is True, (pe('ok1'), pe('r1'), pe('r3'), pe('back1'), pe('stuns0'), pe('back3'), pe('back4'), pe('nA'), pe('nA2'), pe('nW'), pe('nW2'), pe('again'), pe('mw')))
 
 px(r"""
 -- THE DECK'S POINTS: counted whole and never under none; a deck of before has none
@@ -7016,7 +7019,7 @@ check('55d at its last level it grows no more; a card spent takes what it came w
       (ie('top.lv'), ie('top.xp'), ie('top.uses'), ie('top.gone'), ie('gotSp'), ie('lost.gone'), ie('lost.tray'), ie('lost.other'), ie('lost.lv')))
 GUIDE55 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('55e the guide says it: either kind grows with use; what a card came with is lost with it, and nothing says it can be given up for one; a fight closed waits',
-      "An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in GUIDE55 and "and its xp goes to another card of its creature if you have one. An ability it came with is lost with it. A card you have two of can be offered for luck instead." in GUIDE55
+      "An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in GUIDE55 and "and its xp goes to another card of its creature if you have one. An ability it came with is lost with it." in GUIDE55
       and "given up for one ability" not in GUIDE55 and "twin" not in GUIDE55.split('"A card game on your besti')[1].split('\n')[0] and "Play lets it run (Pause holds it again); Skip lets the rules finish it. A fight you close waits, held, until you come back." in GUIDE55)
 
 # 56. ONE FORMAT FOR A FIGHT'S WORDS; WHAT A PICTURE WAS ASKED TO DO (0.1.1039). The player: "i'm seeing these: * Stun * STUNNED * -stunned  we need to pick a format and stick with it."; "[a card of mine] is equipped now with a Shadow Wand, but isn't "using it". [it] just stands there and never actually slings the wand as if [it is] attacking. is this expected?"
@@ -7175,17 +7178,17 @@ check('57c THE ROUND\'S PLAN, through a whole fight by the rules: a row that wai
 check('57d the pips on the table follow the round: each card shows the next turn it has, lit while it acts (never two are), dim when it has none left, none once it has fallen; with the fight over no card has a pip (the strip keeps its numbers), nor back at the deck, nor after a fight skipped to its end',
       le7('okCards') is True and le7('okOneLit') is True and le7('litSteps') >= 5 and le7('over.state') == 'over' and le7('over.pips') == 0 and le7('over.rows') >= 1 and le7('over.rowPip') is True and le7('back.state') == 'ready' and le7('back.pips') == 0 and le7('skipped.state') == 'over' and le7('skipped.pips') == 0 and le7('BT.pipDone') < 1,
       (le7('okCards'), le7('okOneLit'), le7('bad'), le7('over.pips'), le7('back.pips'), le7('skipped.pips')))
-WANT_M = ['3N[Strike  >  A] 1w[] 2w[Mend  >  A] 3w[Spell  >  B]', '3d[Strike  >  A] 1N[Stunned] 2w[Mend  >  A] 3w[Spell  >  B]', '3d[Strike  >  A] 1d[Stunned] 2N[Mend  >  A] 3w[Spell  >  B]', '3d[Strike  >  A] 1d[Stunned] 2d[Mend  >  A] 3N[Spell  >  B]',
-          '3d[Strike  >  A] 1d[Stunned] 2x[] 3N[Spell  >  B]', '3N[Strike  >  A] 2w[] 1w[Strike  >  X]', '3d[Strike  >  A] 2d[] 1N[Strike  >  X]']
+WANT_M = ['3N[Attack  >  A] 1w[] 2w[Mend  >  A] 3w[Spell  >  B]', '3d[Attack  >  A] 1N[Stunned] 2w[Mend  >  A] 3w[Spell  >  B]', '3d[Attack  >  A] 1d[Stunned] 2N[Mend  >  A] 3w[Spell  >  B]', '3d[Attack  >  A] 1d[Stunned] 2d[Mend  >  A] 3N[Spell  >  B]',
+          '3d[Attack  >  A] 1d[Stunned] 2x[] 3N[Spell  >  B]', '3N[Attack  >  A] 2w[] 1w[Attack  >  X]', '3d[Attack  >  A] 2d[] 1N[Attack  >  X]']
 GOT_M = [le7('m[%d]' % i) for i in range(1, 8)]
 check('57e a round made up, row by row: a foe\'s two turns are two rows, each with its own plan; the turn a stun will take is blank until the stun is on the card, then says Stunned with its mark; a row done keeps its words and what came of it; one that fell is its name alone; a card named in the order that never acts is blank, whatever it does in a later round; the plan is made once, not again; a foe with two turns shows the first on its card, lit, while it acts, and the second once the first is done; on a boss\'s large card the pip is the same size on the screen; a card that has acted shows its number dim, one that fell none (its row a skull in the pip\'s place); a card asked by hand keeps on its row what it then did',
       GOT_M == WANT_M and le7('planned1') == 0 and le7('stunnedNow') == 'Stunned' and le7('markOn') is True and le7('res3') == '+5' and '-2' in le7('res1') and 'Stunned' in le7('res1')
-      and le7('xPip0') == '1:now' and le7('bigCard.k') > 1 and abs(le7('bigCard.scale') - 1 / le7('bigCard.k')) < 1e-9 and abs(le7('bigCard.x') - le7('BT.pipAt') * le7('bigCard.k')) < 1e-9 and le7('xPip[1]') == '4:wait' and le7('xPip[2]') == '2:now' and le7('xPip[3]') == '4:now' and le7('xPip[4]') == '2:done:%s' % le7('BT.pipDone') and le7('outRow.was') is True and le7('outRow.pip') is False and str(le7('outRow.skull')).endswith('micro_skull.tga') and le7('outRow.bPip') is False and le7('askedDone') == 'done|Strike  >  X|-4', ([(i + 1, g, w) for i, (g, w) in enumerate(zip(GOT_M, WANT_M)) if g != w], le7('planned1'), le7('stunnedNow'), le7('res3'), le7('res1'), le7('xPip0'), le7('bigCard.k'), le7('bigCard.scale'), [le7('xPip[%d]' % i) for i in (1, 2, 3, 4)], le7('outRow.pip'), le7('outRow.skull'), le7('outRow.bPip'), le7('askedDone')))
+      and le7('xPip0') == '1:now' and le7('bigCard.k') > 1 and abs(le7('bigCard.scale') - 1 / le7('bigCard.k')) < 1e-9 and abs(le7('bigCard.x') - le7('BT.pipAt') * le7('bigCard.k')) < 1e-9 and le7('xPip[1]') == '4:wait' and le7('xPip[2]') == '2:now' and le7('xPip[3]') == '4:now' and le7('xPip[4]') == '2:done:%s' % le7('BT.pipDone') and le7('outRow.was') is True and le7('outRow.pip') is False and str(le7('outRow.skull')).endswith('micro_skull.tga') and le7('outRow.bPip') is False and le7('askedDone') == 'done|Attack  >  X|-4', ([(i + 1, g, w) for i, (g, w) in enumerate(zip(GOT_M, WANT_M)) if g != w], le7('planned1'), le7('stunnedNow'), le7('res3'), le7('res1'), le7('xPip0'), le7('bigCard.k'), le7('bigCard.scale'), [le7('xPip[%d]' % i) for i in (1, 2, 3, 4)], le7('outRow.pip'), le7('outRow.skull'), le7('outRow.bPip'), le7('askedDone')))
 GUIDE57 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('57g the guide says it: each in the order with its number, what it will do and to whom, what came of it once it has acted, the same number on its card; and nothing of a round after',
       "everyone in the order they act, each with its number: what it will do and to whom, and once it has acted, what came of it. The same number is on the corner of its card." in GUIDE57 and "the round after" not in GUIDE57)
 check('57f by hand nothing ahead is known: a row says what it does when it has done it, and those that wait are their names; nothing breaks on no strip, no fight or no pip',
-      le7('handRows') == 'Strike  >  X||' and le7('bad0[1]') == 0 and le7('bad0[2]') == 0 and le7('bad0[3]') == 0 and le7('bad0[4]') is None and le7('bad0[5]') is None and le7('bad0[6]') is False, (le7('handRows'), [le7('bad0[%d]' % i) for i in range(1, 7)]))
+      le7('handRows') == 'Attack  >  X||' and le7('bad0[1]') == 0 and le7('bad0[2]') == 0 and le7('bad0[3]') == 0 and le7('bad0[4]') is None and le7('bad0[5]') is None and le7('bad0[6]') is False, (le7('handRows'), [le7('bad0[%d]' % i) for i in range(1, 7)]))
 # 58. THE PAGE'S WORDS, AND POINTS TO PLACE AS A PIP (0.1.1044). The player, with pictures of the page: "ABILITIES is inaccurate now that we also have Weapons there", "this "one to place" text, let's change that
 # instead to the icon we use for the notification for talent point available and pip it on the corner of the panels where they read presently", "Spirit 10 / Affects healing power / Healing Base - 31" (the dash went in 0.1.1045: "my dash is reading like a minus/negative"),
 # "Heals 200% Base (or something similar)", "we need to shift the icons up a pixel or 2", "all the "0 / 30 uses" labels i would like to instead say "to level"". (The weapon's small card: 47i, 47k, 47M.)
@@ -7347,7 +7350,7 @@ AR.Tick(nil, 0.01); AR.Step({ k = "hit", a = 1, t = foe, dmg = 24, hp = 26, by =
 -- (and the fight asks a picture that holds a weapon its weapon's movement)
 mdl = C[1].model; oldArm, oldF = C[1].armModel, C[1].f.arm; asked9 = {}
 C[1].armModel = mdl; C[1].f.arm = { k = "wand" }; mdl.HasAnimation = function(self, id) return id == 54 end; mdl.SetAnimation = function(self, id) asked9[#asked9 + 1] = id end
-AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 25, by = 1, r = 1, tn = 97 }); C[1].f.arm = nil; AR.Step({ k = "spell", a = 1, t = foe, dmg = 1, hp = 24, by = 1, r = 1, tn = 98 })
+AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 25, by = 1, r = 1, tn = 97 }); C[1].f.arm = nil; AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 24, by = 1, r = 1, tn = 98 })
 C[1].armModel = oldArm; C[1].f.arm = oldF; mdl.HasAnimation = nil; mdl.SetAnimation = nil; stepAsked = table.concat(asked9, " ")
 -- (one that has gone, left where it stood among those up, pushes nothing)
 for _, f in ipairs(D.floats) do f:Hide() end
@@ -7907,6 +7910,213 @@ win.go.onClick(); fightState = S.state; shownInFight = 0; for i = 7, 12 do if C[
 check('64f the table has a card for each of six: all six of a group of six are shown, each inside the enemy\'s panel, none over another, in two columns of three level with each other; the boss\'s own card is put away; a group of three after it leaves the other three put away; they stay for the fight',
       se6('nC') == 12 and se6('nFoes') == 6 and se6('st') == 'ready' and se6('ok6') is True and se6('inside') is True and se6('apart') is True and se6('cols') is True and se6('bossCard') is False and se6('shown3') == '0111000' and se6('fightState') == 'fight' and se6('shownInFight') == 6,
       (se6('nC'), se6('nFoes'), se6('ok6'), se6('inside'), se6('apart'), se6('cols'), se6('bossCard'), se6('fightState'), se6('shownInFight')))
+
+# 65. "ATTACK" FOR "STRIKE", SPELLS CAST, A WIN CHEERED, THE CARD SHOWN BEFORE IT IS SPENT, LUCK FOR ANY CARD, THE BOOK IN
+# THE NOTES (0.1.1057). The player: "let's change "Strike" to "Attack" so that it's more obvious what "Abilities First" does",
+# "can we also make sure that if someone is casting a spell, that they're doing their "cast spell" animation", "maybe we can do
+# emote: cheer action at battle end and victory", "when spending a card, we need a confirmation popup with the exact card we're
+# spending", "can we change the notes to not read "bosses beaten" because it's no longer just bosses", "how do i offer a card
+# for luck? ... seems like "offering" should also be available?", "can we have the Notes section pull more from the bestiary?
+# location, occupation, etc?"
+import re as re65
+s65 = fresh()
+x65, e65 = s65.execute, s65.eval
+ARENA65 = io.open(os.path.join(ADDON, 'Arena.lua'), encoding='utf-8').read()
+said65 = [l for l in ARENA65.split('\n') if not l.lstrip().startswith('--') and re65.search(r'"[^"]*\b[Ss]tr(ike|uck)s?\b[^"]*"', l.replace('"strike"', ''))]
+x65(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TL = AR.Tiles
+function tileOf(card) for i, b in ipairs(TL) do if b.card == card and b.shown then return b end end end
+word = AR.ABIL.strike.word
+function how(e) return tostring(AR.CastHow(e)) end
+hows = table.concat({ how({ k = "spell" }), how({ k = "mend" }), how({ k = "hit" }), how({ k = "miss" }), how({ k = "use", d = "wildfire" }), how({ k = "use", d = "numb" }), how({ k = "use", d = "jinx" }), how({ k = "use", d = "stoke" }), how({ k = "use", d = "salve" }), how({ k = "use", d = "thrive" }), how({ k = "use", d = "mirror" }),
+  how({ k = "use", d = "rally" }), how({ k = "use", d = "howl" }), how({ k = "use", d = "smoke" }), how({ k = "use", d = "guard" }), how({ k = "use", d = "nosuch" }), how({ k = "use" }), how(nil), how({ k = "guard" }), how({ k = "hit", d = "leech" }), how({ k = "fx", d = "wither" }) }, " ")
+schools = {}; for k in pairs(AR.SCHOOL) do schools[#schools + 1] = k .. (AR.CAST_SCHOOL[k] and "+" or "-") end; table.sort(schools); schools = table.concat(schools, " ")
+castOdd = 0; for k in pairs(AR.CAST_SCHOOL) do if not AR.SCHOOL[k] then castOdd = castOdd + 1 end end
+ALL = {}; for i = 0, 160 do ALL[i] = true end
+function pic(has) return { has = has, HasAnimation = function(self, id) return self.has[id] == true end } end
+function cm(has, e) return tostring(AR.CastMove({ model = pic(has) }, e)) end
+moves = table.concat({ cm(ALL, { k = "spell" }), cm(ALL, { k = "mend" }), cm({ [54] = true }, { k = "spell" }), cm({ [53] = true }, { k = "mend" }), cm({ [16] = true }, { k = "spell" }), cm(ALL, { k = "hit" }), tostring(AR.CastMove({ model = {} }, { k = "spell" })), tostring(AR.CastMove(nil, { k = "spell" })),
+  tostring(AR.CastMove({ model = { HasAnimation = function() error("no") end } }, { k = "spell" })), tostring(AR.CastMove({ model = { HasAnimation = function() return 1 end } }, { k = "spell" })) }, " ")
+lists = table.concat(AR.ANIM_CAST.at, ",") .. " " .. table.concat(AR.ANIM_CAST.own, ",") .. " " .. table.concat(AR.ANIM_CHEER, ",")
+-- (how long a movement asked with a length lasts)
+m = { SetAnimation = function(self, id) self.anim = id end }; c = { model = m }
+AR.AnimAsk(c, 68, 2.2); len1 = m.actLen; AR.AnimRun(m, 2.3); on1 = m.acting; AR.AnimRun(m, 0.3); off1 = m.acting; lenAfter = m.actLen
+m.storm = true; AR.AnimAsk(c, 68, 2.2); AR.AnimRun(m, 1.2); onS = m.acting; AR.AnimRun(m, 1.1); offS = m.acting
+AR.AnimAsk(c, 16); AR.AnimRun(m, 1.0); onP = m.acting; AR.AnimRun(m, 0.2); offP = m.acting
+m.storm = nil; AR.AnimAsk(c, 16, 4); AR.AnimRun(m, 3); onL = m.acting; AR.AnimRun(m, 1.1); offL = m.acting
+AR.AnimAsk(c, 16); AR.AnimRun(m, 2.4); onM = m.acting; AR.AnimRun(m, 0.2); offM = m.acting
+lens = { len1 = len1, on1 = on1, off1 = off1, lenAfter = lenAfter, onS = onS, offS = offS, onP = onP, offP = offP, onL = onL, offL = offL, onM = onM, offM = offM }
+""")
+check('65a the plain attack is called "Attack" wherever it is named: the ability\'s word, and no words of the Arena say "Strike" any more; the rule\'s key is the one saved rules have',
+      e65('word') == 'Attack' and said65 == [] and e65('AR.ABIL.strike ~= nil') and 'trike' not in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244], (e65('word'), said65[:2]))
+check('65b what is cast, and at whom: a spell\'s hit at an enemy, Mend on one\'s own; an ability of a school of magic that hits nobody at an enemy or on one\'s own by whom it is for; a plain hit, a miss, an ability of Fang, Iron or Venom, a guard, an ability that does not exist: nothing; seven schools are magic, three are not',
+      e65('hows') == 'at own nil nil at at at own own own own nil nil nil nil nil nil nil nil nil nil' and e65('schools') == 'ember+ fang- frost+ grace+ grave+ hex+ iron- storm+ venom- wild+' and e65('castOdd') == 0, (e65('hows'), e65('schools')))
+check('65c the movement: at an enemy 53, else 54; on one\'s own 54, else 53; a picture with neither, a hit, no picture, a picture that can\'t say or says something else than yes: none; a win is cheered with 68, else 74, else 55',
+      e65('moves') == '53 54 54 53 nil nil nil nil nil nil' and e65('lists') == '53,54 54,53 68,74,55', (e65('moves'), e65('lists')))
+check('65d a movement asked with a length: a picture whose movements end by the clock keeps it that long (2.2 s, not 1.1), one asked without keeps 1.1; a picture told by the game is ended at 2.5 at the latest, or at its length where that is longer; ended, the length is forgotten',
+      e65('lens.len1') == 2.2 and e65('lens.on1') == 68 and e65('lens.off1') is None and e65('lens.lenAfter') is None and e65('lens.onS') == 68 and e65('lens.offS') is None and e65('lens.onP') == 16 and e65('lens.offP') is None and e65('lens.onL') == 16 and e65('lens.offL') is None and e65('lens.onM') == 16 and e65('lens.offM') is None,
+      tuple(e65('lens.' + k) for k in ('len1', 'on1', 'off1', 'onS', 'offS', 'onP', 'offP', 'onL', 'offL', 'onM', 'offM')))
+# (at the table, in a fight)
+x65(r"""
+function dress(m, has) m.has = has; m.HasAnimation = function(self, id) return self.has[id] == true end; m.asked = {}; m.SetAnimation = function(self, id) self.asked[#self.asked + 1] = id; self.anim = id end end
+for _, c in ipairs(C) do if c.model then dress(c.model, ALL) end end
+function asked(i) local t = C[i].model.asked; local s = table.concat(t, ","); C[i].model.asked = {}; return s end
+MEET_IDS = { 21 }; AR:Refresh(); win.go.onClick(); AR.Pause(true); foe = #S.party + 1; foeAt = nil; for i = foe, #C do if C[i].f and not foeAt then foeAt = i end end
+if not C[foeAt].model.asked then dress(C[foeAt].model, ALL) end
+state1 = S.state; nParty = #S.party
+C[1].armModel = C[1].model; C[1].f.arm = { k = "wand" }
+for i = 1, 3 do asked(i) end; asked(foeAt)
+AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 25, tn = 201 }); wandHit = asked(1)
+AR.Step({ k = "spell", a = 1, t = foe, dmg = 1, hp = 24, tn = 202 }); wandSpell = asked(1)
+C[1].model.has = { [107] = true, [16] = true }; AR.Step({ k = "spell", a = 1, t = foe, dmg = 1, hp = 23, tn = 203 }); wandNoCast = asked(1); C[1].model.has = ALL
+AR.Step({ k = "use", a = 2, d = "salve", tn = 204 }); useOwn = asked(2)
+AR.Step({ k = "use", a = 2, d = "numb", tn = 205 }); useAt = asked(2)
+AR.Step({ k = "use", a = 2, d = "rally", tn = 206 }); useIron = asked(2)
+AR.Step({ k = "mend", a = 2, t = 1, heal = 3, hp = 20, tn = 207 }); mendAsk = asked(2)
+C[2].model.has = { [16] = true }; AR.Step({ k = "use", a = 2, d = "salve", tn = 208 }); useNone = asked(2); C[2].model.has = ALL
+C[3].model.down = true; AR.Step({ k = "use", a = 3, d = "salve", tn = 209 }); downAsk = asked(3); C[3].model.down = nil
+AR.Step({ k = "spell", a = foe, t = 1, dmg = 1, hp = 30, tn = 210 }); foeSpell = asked(foeAt)
+AR.Step({ k = "miss", a = 1, t = foe, tn = 211 }); missAsk = asked(1)
+C[1].armModel = nil; C[1].f.arm = nil
+-- THE FIGHT IS WON
+for i = 1, 3 do asked(i) end; n0 = #TIMERS; AR.Pause(false); AR:Go(); outW = S.result.out; stW = S.state; atOnce = asked(1) .. "|" .. asked(2) .. "|" .. asked(3); asked(foeAt)
+C[2].model.has = { [74] = true, [55] = true }; C[3].model.has = { [16] = true }
+for i = n0 + 1, #TIMERS do TIMERS[i]() end
+cheer = asked(1) .. "|" .. asked(2) .. "|" .. asked(3); cheerLen = C[1].model.actLen; foeCheer = asked(foeAt)
+C[2].model.has = { [55] = true }; n2 = AR.Cheer(S.result); roar = asked(2); asked(1); asked(3)
+res = S.result; keepF, keepL = res.fell[1], res.left[2]
+res.fell[1] = true; res.left[2] = true; C[3].model.has = ALL; nFell = AR.Cheer(res); fellAsk = asked(1) .. "|" .. asked(2) .. "|" .. asked(3); res.fell[1], res.left[2] = keepF, keepL
+C[1].model.down = true; nDown = AR.Cheer(res); downCheer = asked(1); C[1].model.down = nil; asked(2); asked(3)
+other = AR.Cheer({ out = "win", fell = {}, left = {} }); none = AR.Cheer(nil); res.out = "loss"; lossC = AR.Cheer(res); res.out = "time"; timeC = AR.Cheer(res); res.out = "win"
+S.state = "ready"; notOver = AR.Cheer(res); S.state = "over"; refused = asked(1) .. asked(2) .. asked(3)
+-- A FIGHT LOST: nobody cheers
+win.go.onClick(); stR = S.state; a.meet = nil; MEET_IDS = { 17, 17, 17 }; AR:Refresh(); win.go.onClick(); for i = 1, 3 do if C[i].model then C[i].model.has = ALL; asked(i) end end
+n1 = #TIMERS; AR:Go(); outL = S.result.out; for i = n1 + 1, #TIMERS do TIMERS[i]() end; lostAsk = ""; for i = 1, 3 do for _, id in ipairs(C[i].model.asked) do if id == 68 or id == 74 or id == 55 then lostAsk = lostAsk .. id end end end
+""")
+check('65e in a fight: a wand\'s holder shoots its wand for a plain hit (107) and CASTS a spell (53); with a picture that has no cast it does as before; an ability of a school of magic that hits nobody is cast, on one\'s own 54, at an enemy 53, and Mend 54; one of Iron moves nothing, nor a picture with no cast, nor one that is down; an enemy\'s spell is cast too; a miss asks nothing',
+      e65('state1') == 'fight' and e65('wandHit') == '107' and e65('wandSpell') == '53' and e65('wandNoCast') == '107' and e65('useOwn') == '54' and e65('useAt') == '53' and e65('useIron') == '' and e65('mendAsk') == '54' and e65('useNone') == '' and e65('downAsk') == '' and e65('foeSpell') == '53' and e65('missAsk') == '',
+      tuple(e65(k) for k in ('state1', 'wandHit', 'wandSpell', 'wandNoCast', 'useOwn', 'useAt', 'useIron', 'mendAsk', 'useNone', 'downAsk', 'foeSpell', 'missAsk')))
+check('65f a fight won: nobody cheers at the last blow, and a moment after it each card of yours that stands does (68, for 2.2 s), one whose picture has no cheer roars (74, then 55), one with none of them does nothing, and no enemy; a card that fell or withdrew does not, nor one whose picture is down',
+      e65('outW') == 'win' and e65('stW') == 'over' and '68' not in e65('atOnce') and e65('cheer') == '68|74|' and e65('cheerLen') == 2.2 and e65('foeCheer') == '' and e65('n2') == 2 and e65('roar') == '55' and e65('nFell') == 1 and e65('fellAsk') == '||68' and e65('nDown') == 2 and e65('downCheer') == '',
+      tuple(e65(k) for k in ('outW', 'stW', 'atOnce', 'cheer', 'cheerLen', 'foeCheer', 'n2', 'roar', 'nFell', 'fellAsk', 'nDown', 'downCheer')))
+check('65g nobody cheers for another fight than the one on the table, for none, for a loss or a fight called on time, or once the table is no longer at the fight\'s end; and after a fight LOST no card is asked to',
+      e65('other') == 0 and e65('none') == 0 and e65('lossC') == 0 and e65('timeC') == 0 and e65('notOver') == 0 and e65('refused') == '' and e65('stR') == 'ready' and e65('outL') == 'loss' and e65('lostAsk') == '',
+      tuple(e65(k) for k in ('other', 'none', 'lossC', 'timeC', 'notOver', 'refused', 'stR', 'outL', 'lostAsk')))
+
+# THE CARD SHOWN BEFORE IT IS SPENT
+s66 = fresh()
+x66, e66 = s66.execute, s66.eval
+x66(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TL = AR.Tiles; AR.SpendMenu = SPEND_MENU
+function tileOf(card) for i, b in ipairs(TL) do if b.card == card and b.shown then return b end end end
+function open(card) local b = tileOf(card); if S.pin ~= card.u then b.scripts.OnClick(b, "LeftButton") end; win.page.spend.onClick() end
+function pills() local k = win.ask; local t = {}; for _, key in ipairs({ "luck", "pts" }) do local b = k.pills[key]; t[#t + 1] = key .. "=" .. (b.shown and b.label or "-") end; return table.concat(t, " | ") end
+wolf = AR.Add(a, { id = 10, q = 3 }); spider = AR.Add(a, { id = 12 }); wolf2 = AR.Add(a, { id = 10 }); AR:Refresh(); heard(); MENU = nil
+n0 = #a.deck; noBox = win.ask == nil
+open(wolf); k = win.ask
+box = { up = k.shown, of = k.of == wolf, face = k.card.f and k.card.f.name, faceU = k.card.card == wolf, faceShown = k.card.shown, pills = pills(), title = k.title.text, strata = k.strata, over = k.parent == win, scale = k.card.scale, menu = MENU == nil, snd = heard(), deck = #a.deck == n0,
+  prim = k.pills.pts.opts.primary, luckPrim = k.pills.luck.opts.primary, keepPrim = k.keep.opts.primary, keep = k.keep.label, keepLeft = k.keep.point[1] == "BOTTOMLEFT", ptsRight = k.pills.pts.point[1] == "BOTTOMRIGHT", luckBy = k.pills.luck.point[2] == k.pills.pts, inBox = k.card.parent == k.box and k.keep.parent == k.box }
+-- Keep, and a click beside the box: the card stays
+k.keep.onClick(); kept = { up = k.shown, of = k.of, there = AR.Find(a, wolf.u) == wolf, snd = heard(), deck = #a.deck == n0, line = win.line.text }
+later(); open(wolf); reopen = heard(); later(); k.scripts.OnClick(k, "LeftButton"); beside = { up = k.shown, there = AR.Find(a, wolf.u) == wolf, snd = heard() }
+later(); AR.AskOff(true); silent = heard()
+-- (put away, it knows no card, whether or not its own hiding says so; and a card that is no longer in the deck has no box)
+open(wolf); onHide = k.scripts.OnHide; k.scripts.OnHide = nil; AR.AskOff(); ofAway = k.of; k.scripts.OnHide = onHide
+open(wolf); for i, c in ipairs(a.deck) do if c == wolf then table.remove(a.deck, i) break end end; goneFind = AR.Find(a, wolf.u); AR.AskSync(); goneUp = k.shown; a.deck[#a.deck + 1] = wolf; backFind = AR.Find(a, wolf.u) == wolf; AR:Refresh(); heard()
+-- another card: its own face and its own numbers
+open(spider); two = { of = k.of == spider, face = k.card.f.name, pills = pills() }
+-- (what it gives changes while the box is up: the pills say it at the next drawing)
+a.pts = 1; spider.lp = AR.Earned(spider); AR.Place(a, spider.u, "str"); AR:Refresh(); grown = pills(); stillUp = k.shown
+-- for its points (the box is away before the card is given up)
+pts0 = a.pts; realSp = AR.Spending; upAtSpend = nil; AR.Spending = function(self, card, key) upAtSpend = win.ask.shown; return realSp(self, card, key) end; k.pills.pts.onClick(); AR.Spending = realSp; spent = { up = k.shown, of = k.of, gone = AR.Find(a, spider.u) == nil, pts = a.pts - pts0, line = win.line.text, deck = #a.deck == n0 - 1 }
+-- for luck: a card there is no other of
+lone = AR.Add(a, { id = 13 }); AR:Refresh(); luck0 = a.luck; open(lone); loneP = pills(); k.pills.luck.onClick(); offered = { up = k.shown, gone = AR.Find(a, lone.u) == nil, luck = a.luck - luck0, line = win.line.text, copies = 0 }
+-- a pill clicked with no box up does nothing
+nD = #a.deck; AR:AskPick("pts"); AR:AskPick("luck"); idle = #a.deck == nD
+-- THE BOX GOES when the page shows another card, when the card is gone, when a fight is on
+open(wolf); b2 = tileOf(wolf2); b2.scripts.OnClick(b2, "LeftButton"); other = { up = k.shown, of = k.of, there = AR.Find(a, wolf.u) == wolf }
+open(wolf2); AR.Spend(a, wolf2.u); AR:Refresh(); goneUp = k.shown
+open(wolf); S.pin = nil; AR:Refresh(); unpinned = k.shown
+open(wolf); wasUp = k.shown; a.party = { a.deck[1].u, a.deck[2].u }; MEET_IDS = { 21 }; win.go.onClick(); inFight = { state = S.state, up = k.shown, of = k.of, there = AR.Find(a, wolf.u) == wolf }
+AR:AskPick("pts"); fightPick = AR.Find(a, wolf.u) == wolf
+AR:Go(); win.go.onClick(); backReady = S.state
+-- (a foe revealed locks the party in: the box of a card of the party goes, the card stays)
+PEEKING = false; a.meet = nil; MEET_IDS = { 21 }; AR.Seat(a, wolf.u); AR:Refresh(); open(wolf); upSeated = k.shown; win.go.onClick(); locked = { state = S.state, locked = AR.Locked(a), up = k.shown, there = AR.Find(a, wolf.u) == wolf }
+PEEKING = true; win.go.onClick(); AR:Go(); win.go.onClick(); AR.Unseat(a, wolf.u); AR:Refresh(); afterLock = S.state
+-- an earned card: no box, and it says why
+z = AR.Add(a, { id = 11 }, true); z.z = "Elwynn Forest"; AR:Refresh(); win.line:SetText(""); heard(); later(); AR:SpendMenu(z, win.page.spend); earned = { up = k.shown, line = win.line.text, snd = heard() }
+-- a window closed with the box up opens without it
+S.pin = nil; AR:Refresh(); open(wolf); k.scripts.OnHide(k); closedOf = k.of; AR:Refresh(); reopened = k.shown
+-- WHERE THE BOX CAN'T BE MADE the menu of before opens, and it is on record
+win.ask = nil; make = AR.AskMake; AR.AskMake = function() error("no box") end; MinimalUIDB.arenaaskfail = nil; MENU = nil
+S.pin = nil; AR:Refresh(); open(wolf); fb = { menu = MENU ~= nil and MENU.owner == win.page.spend, keys = MENU and (MENU.opts[1].key .. "," .. MENU.opts[2].key), rec = tostring(MinimalUIDB.arenaaskfail), ask = win.ask }
+MENU.pick("pts"); fbGone = AR.Find(a, wolf.u) == nil; AR.AskMake = make
+-- (a box that is made but can't show this card: the menu too)
+win.ask = nil; w3 = AR.Add(a, { id = 10 }); S.pin = nil; AR:Refresh(); MENU = nil; of = AR.OfCard; open(w3); AR.AskOff(); realOf = AR.OfCard
+AR.OfCard = function(card, k) if card == w3 and ASKING then return nil end return realOf(card, k) end; ASKING = true; MENU = nil; MinimalUIDB.arenaaskfail = nil; AR:SpendMenu(w3, win.page.spend); ASKING = nil; AR.OfCard = realOf; noFace = { menu = MENU ~= nil and MENU.owner == win.page.spend, up = win.ask.shown, rec = tostring(MinimalUIDB.arenaaskfail) }
+MENU = nil; MinimalUIDB.arenaaskfail = nil; realShow = win.ask.card.Show; win.ask.card.Show = function() error("no face") end; AR:SpendMenu(w3, win.page.spend); win.ask.card.Show = realShow; badFace = { menu = MENU ~= nil and MENU.owner == win.page.spend, up = win.ask.shown, of = win.ask.of, rec = tostring(MinimalUIDB.arenaaskfail), there = AR.Find(a, w3.u) == w3 }
+MENU = nil; AR:SpendMenu(w3, win.page.spend); again = { up = win.ask.shown, menu = MENU == nil }
+""")
+check('65h "Spend this card" on a card\'s page shows THAT card and asks: no card is gone, no menu; a veil over the window (above everything of it) with a box holding the card\'s own face, smaller, and three pills: Keep on the left, on the right its points (the light one) and, left of them, its luck; heard as a pick',
+      e66('noBox') is True and e66('box.up') is True and e66('box.of') is True and e66('box.face') == 'Wolf' and e66('box.faceU') is True and e66('box.faceShown') is True and e66('box.pills') == 'luck=8 lucky finds | pts=3 points' and e66('box.title') == 'Spend this card?' and e66('box.strata') == 'DIALOG' and e66('box.over') is True
+      and e66('box.scale') == e66('AR.ASK.k') and e66('AR.ASK.k') < 1 and e66('box.menu') is True and e66('box.snd') != '' and '879' not in e66('box.snd') and e66('box.deck') is True and e66('box.prim') is True and e66('box.luckPrim') is None and e66('box.keepPrim') is None and e66('box.keep') == 'Keep' and e66('box.keepLeft') is True and e66('box.ptsRight') is True and e66('box.luckBy') is True and e66('box.inBox') is True,
+      tuple(e66('box.' + k) for k in ('up', 'of', 'face', 'faceU', 'pills', 'title', 'strata', 'scale', 'menu', 'snd', 'prim', 'keep', 'keepLeft', 'ptsRight', 'luckBy', 'inBox')))
+check('65i Keep, or a click beside the box, puts it away with the card still in the deck and nothing said, heard once; putting away what is not up is silent; another card\'s box has its face and its own numbers (where another of its creature would get the xp the pill still says only the points), and the pills follow what the card gives while the box is up',
+      e66('kept.up') is False and e66('kept.of') is None and e66('kept.there') is True and e66('kept.snd') == '835' and e66('kept.deck') is True and e66('beside.up') is False and e66('beside.there') is True and e66('beside.snd') == '835' and e66('silent') == ''
+      and e66('two.of') is True and e66('two.face') == 'Spider' and e66('two.pills') == 'luck=2 lucky finds | pts=1 point' and e66('grown') == 'luck=2 lucky finds | pts=2 points' and e66('stillUp') is True,
+      (e66('kept.up'), e66('kept.there'), e66('kept.snd'), e66('beside.up'), e66('beside.snd'), e66('silent'), e66('two.face'), e66('two.pills'), e66('grown'), e66('stillUp')))
+check('65j the light pill: the card is gone, its points wait, it is said, the box is away; the other: a card there is no other of is offered for luck ("seems like offering should also be available"), and it is said; a pill\'s word with no box up does nothing',
+      e66('spent.up') is False and e66('upAtSpend') is False and e66('spent.of') is None and e66('spent.gone') is True and e66('spent.pts') == 2 and 'is spent: 2 points to place.' in e66('spent.line') and e66('spent.deck') is True
+      and e66('loneP') == 'luck=2 lucky finds | pts=1 point' and e66('offered.up') is False and e66('offered.gone') is True and e66('offered.luck') == 2 and e66('offered.line') == 'Thug is offered. Your next 2 finds roll for a tier twice and keep the better.' and e66('idle') is True,
+      (e66('spent.up'), e66('spent.gone'), e66('spent.pts'), e66('spent.line'), e66('loneP'), e66('offered.gone'), e66('offered.luck'), e66('offered.line'), e66('idle')))
+check('65k the box goes, and the card stays, when the page shows another card, when the page is put away, when the card leaves the deck, and when a fight begins (a pill\'s word then gives nothing up); an earned card gets no box and is told why; a window closed with the box up opens without it',
+      e66('other.up') is False and e66('other.of') is None and e66('other.there') is True and e66('goneUp') is False and e66('unpinned') is False and e66('wasUp') is True and e66('inFight.state') == 'fight' and e66('inFight.up') is False and e66('inFight.of') is None and e66('inFight.there') is True and e66('fightPick') is True and e66('backReady') == 'ready' and e66('upSeated') is True and e66('locked.state') == 'ready' and e66('locked.locked') is True and e66('locked.up') is False and e66('locked.there') is True and e66('afterLock') == 'ready'
+      and e66('earned.up') is False and e66('earned.line') == "An earned card can't be given up." and e66('earned.snd') == '879' and e66('closedOf') is None and e66('reopened') is False,
+      (e66('other.up'), e66('goneUp'), e66('unpinned'), e66('wasUp'), e66('inFight.state'), e66('inFight.up'), e66('fightPick'), e66('backReady'), e66('earned.up'), e66('earned.line'), e66('earned.snd'), e66('closedOf'), e66('reopened')))
+check('65l where the box can\'t be made the menu of before opens from the page\'s pill with the same two lines, a card is still spent by it, and why is on record',
+      e66('fb.menu') is True and e66('fb.keys') == 'pts,luck' and 'no box' in e66('fb.rec') and e66('fb.ask') is False and e66('fbGone') is True
+      and e66('reopen') == '841' and e66('ofAway') is None and e66('goneFind') is None and e66('goneUp') is False and e66('backFind') is True and e66('noFace.rec') == 'nil' and e66('noFace.menu') is True and e66('noFace.up') is False and e66('badFace.menu') is True and e66('badFace.up') is False and e66('badFace.of') is None and 'no face' in e66('badFace.rec') and e66('badFace.there') is True and e66('again.up') is True and e66('again.menu') is True,
+      (e66('fb.menu'), e66('fb.keys'), e66('fb.rec'), e66('fb.ask'), e66('fbGone'), e66('noFace.menu'), e66('noFace.up'), e66('badFace.menu'), e66('badFace.up'), e66('badFace.rec'), e66('again.up')))
+
+# THE BOOK IN A CARD'S NOTES, AND FIGHTS WON
+BEST65 = io.open(os.path.join(ADDON, 'Bestiary.lua'), encoding='utf-8').read()
+ROLES65 = BEST65[BEST65.index('NPC.ROLES = {'):BEST65.index('-- The one word for it in a list')]
+ROLES65 = ROLES65[:ROLES65.index('-- The window that opened says what it is')] + ROLES65[ROLES65.index('-- Its roles, most telling first'):]
+s67 = fresh()
+x67, e67 = s67.execute, s67.eval
+s67.execute('local NPC = {}; ns.Bestiary.NPC = NPC\n' + ROLES65)
+x67(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); BK = MinimalUIDB.bestiary
+function bn(f) return table.concat(AR.BookNotes(f), " | ") end
+BK[10].z = { ["Westfall"] = true, ["Elwynn Forest"] = true }; BK[10].k = 14; BK[10].kd = 1
+BK[30].z = { ["Stormwind City"] = true }; BK[30].at = { { m = 1, x = 10, y = 10, s = "Old Town" }, { m = 1, x = 500, y = 500, s = "Trade District" } }
+BK[35].ro = { inn = true, vendor = true, talk = true }; BK[35].z = { A = true, B = true, C = true, D = true, E = true }; BK[35].at = { { m = 2, x = 1, y = 1 } }
+BK[13].k = 1; BK[13].kd = 2; BK[13].z = { ["Deadmines"] = true }; BK[13].at = { { s = "Deadmines" } }
+notes = { wolf = bn({ id = 10 }), vendor = bn({ id = 30 }), hermit = bn({ id = 35 }), thug = bn({ id = 13 }), mage = bn({ id = 14 }), pc = bn({ id = 10, pc = { n = "Friend One" } }), unknown = bn({ id = 4242 }), none = bn(nil), noId = bn({}) }
+BK[35].ro = { talk = true }; talks = bn({ id = 35 })
+keepN = ns.Bestiary.NPC; ns.Bestiary.NPC = nil; BK[35].ro = { inn = true }; noRoles = bn({ id = 35 }); ns.Bestiary.NPC = keepN
+keepV = ns.Bestiary.view; ns.Bestiary.view = nil; noView = bn({ id = 10 }); ns.Bestiary.view = keepV
+-- on the page
+wolf = AR.Add(a, { id = 10 }); function pageNotes(card) local t = {}; for i, n in ipairs(AR.PageOf(card, 1).notes) do t[i] = n[1] end; return table.concat(t, " | ") end
+p0 = pageNotes(wolf); wolf.w = 3; p3 = pageNotes(wolf); wolf.w = 0; pZero = pageNotes(wolf); wolf.w = nil
+z = AR.Add(a, { id = 10 }, true); z.z = "Elwynn Forest"; pz = AR.PageOf(z, 1).notes; zSig, zBook = nil, nil; for i, n in ipairs(pz) do if n[1]:find("The signature card of Elwynn Forest", 1, true) then zSig = i end; if n[1] == "Found in: Elwynn Forest, Westfall." then zBook = i end end; zGold = pz[zSig][2] ~= pz[zBook][2]
+reachAt, bookAt = nil, nil; for i, n in ipairs(AR.PageOf(wolf, 1).notes) do if n[1]:find("reach", 1, true) and not reachAt then reachAt = i end; if n[1]:find("Found in", 1, true) then bookAt = i end end
+""")
+check('65m what the bestiary knows of a card\'s creature, a short line each and only where the book has it: its occupation (the line under its name, else its roles, never "Talks"), where it was found (the newest place it was spoken to first, then the zones it was met in, three at most and how many more, none twice), its family, how often you killed it and it you',
+      e67('notes.wolf') == 'Found in: Elwynn Forest, Westfall. | Family: Wolf. | Killed 14 times. | Killed you 1 time.' and e67('notes.vendor') == 'Occupation: Physician. | Found in: Trade District, Old Town, Stormwind City.'
+      and e67('notes.hermit') == 'Occupation: Innkeeper, Vendor. | Found in: A, B, C and 2 more.' and e67('notes.thug') == 'Found in: Deadmines. | Killed 1 time. | Killed you 2 times.' and e67('notes.mage') == '' and e67('talks') == 'Found in: A, B, C and 2 more.',
+      tuple(e67('notes.' + k) for k in ('wolf', 'vendor', 'hermit', 'thug', 'mage')) + (e67('talks'),))
+check('65n nothing for a player\'s card, a creature the book does not hold, no card at all; no roles where the bestiary has none to tell, and nothing where it can\'t be read',
+      e67('notes.pc') == '' and e67('notes.unknown') == '' and e67('notes.none') == '' and e67('notes.noId') == '' and e67('noRoles') == 'Found in: A, B, C and 2 more.' and e67('noView') == '',
+      (e67('notes.pc'), e67('notes.unknown'), e67('notes.none'), e67('notes.noId'), e67('noRoles'), e67('noView')))
+check('65o on the page they stand before what the card does in a fight and under an earned card\'s gold line; "Fights won" counts the fights a card won ("it\'s no longer just bosses"), said only once it has won one, and nothing of the Arena says "bosses beaten" of a card',
+      'Found in: Elwynn Forest, Westfall. | Family: Wolf. | Killed 14 times. | Killed you 1 time. | ' in e67('p0') and e67('bookAt') < e67('reachAt') and 'Fights won' not in e67('p0') and 'Fights won: 3.' in e67('p3') and 'Fights won' not in e67('pZero')
+      and e67('zBook') == e67('zSig') + 1 and e67('zGold') is True and 'Bosses beaten' not in ARENA65,
+      (e67('p0')[:120], e67('p3')[-60:], e67('zSig'), e67('zBook'), e67('bookAt'), e67('reachAt')))
+GUIDE65 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('65p the guide says it: the card is shown and asked about, Keep, points or luck, and what luck does; an Attack rule; nothing of a card you need two of',
+      "Spend this card, at the foot of a card's page, shows the card and asks before it is gone: Keep, its points, or luck. Points, more for a higher tier, wait and are placed on any card's page with the plus under a stat, as the points of a level are; luck makes your next finds roll for a tier twice and keep the better." in GUIDE65
+      and 'an Attack rule then only says whom it attacks' in GUIDE65 and 'A card you have two of' not in GUIDE65 and 'a boss, an elite or a rare attacks twice' in GUIDE65)
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
