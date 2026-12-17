@@ -4756,8 +4756,11 @@ end
 -- of the lower one while that is seen, and at its own disc otherwise
 -- (`_lay`), keeping its own distance from the map.
 --
--- Kept open is remembered for the character (MinimalUIDB.quickPin) and
--- opened again at the next login or reload, once there is something in it.
+-- Kept open lasts until a reload or a logout (0.1.1048; "pinning a quickpip
+-- menu open keeps it open forever until i close it. let's have it close on
+-- reload/logout"). From 0.1.959 it was written down for the character
+-- (MinimalUIDB.quickPin) and opened again at the next login: that table is
+-- thrown away at the first wiring and nothing writes it any more.
 -- MinimalUIDB.quickpin counts what happened, in words: READ IT FIRST.
 local FP = {}
 EX.FlyPin = FP
@@ -4765,7 +4768,7 @@ FP.GAP = 4
 -- what happened, on the row (self):
 --   "toggle"  a plain click on its disc      "pin"   a right click on its disc
 --   "away"    a thing on it was used, or a click elsewhere
---   "open"    kept open, from our own code   "lay"   nothing: places only
+--   "lay"     nothing: places only
 FP.OP = [[
     local op = ...
     local kept = self:GetAttribute("pinned")
@@ -4782,9 +4785,6 @@ FP.OP = [[
         end
     elseif op == "away" then
         if not kept then self:Hide() end
-    elseif op == "open" then
-        self:SetAttribute("pinned", true)
-        self:Show()
     end
     local hold = self:GetFrameRef("hold")
     if hold then
@@ -4824,21 +4824,12 @@ function FP.Note(what)
     if type(t) ~= "table" then t = {}; MinimalUIDB.quickpin = t end
     t[what] = (t[what] or 0) + 1
 end
--- this character's rows kept open, by the disc's name
-function FP.Book(make)
-    if not MinimalUIDB then return nil end
-    local all = MinimalUIDB.quickPin
-    if type(all) ~= "table" then
-        if not make then return nil end
-        all = {}; MinimalUIDB.quickPin = all
-    end
-    local key = ns.CharKey and ns:CharKey() or "?"
-    local mine = all[key]
-    if type(mine) ~= "table" then
-        if not make then return nil end
-        mine = {}; all[key] = mine
-    end
-    return mine
+-- what 0.1.959 to 0.1.1047 kept of rows left open: let go, once
+function FP.Forget()
+    if not MinimalUIDB or MinimalUIDB.quickPin == nil then return false end
+    MinimalUIDB.quickPin = nil
+    FP.Note("rows kept open by an older version: forgotten")
+    return true
 end
 -- From our plain code, out of a fight only: the same guarded code a click
 -- runs. False where it could not be done.
@@ -4853,9 +4844,8 @@ function FP.Run(fly, op)
 end
 -- A disc and its row made into one. `o`: name (the disc's), title, side,
 -- changed() (the disc is painted again). Hands back the table the row is
--- known by: anchor, fly, hold, catcher, kept (is it kept open), want (kept
--- open when last played: to be opened once there is something in it), x
--- (the disc's distance from the map's middle, set as it is placed).
+-- known by: anchor, fly, hold, catcher, kept (is it kept open), x (the
+-- disc's distance from the map's middle, set as it is placed).
 function FP.Wire(anchor, fly, btns, o)
     local w = { anchor = anchor, fly = fly, name = o.name, title = o.title or o.name, side = o.side or 1, kept = false }
     anchor:SetFrameRef("row", fly)
@@ -4897,21 +4887,16 @@ function FP.Wire(anchor, fly, btns, o)
         end)
     end
     -- Kept or let go: guarded code decides it (in a fight too), plain code
-    -- hears of it here, writes it down and has the disc painted.
+    -- hears of it here and has the disc painted.
     fly:HookScript("OnAttributeChanged", function(_, name, value)
         if name ~= "pinned" then return end
         local on = value and true or false
         if on == w.kept then return end
-        w.kept, w.want = on, nil
-        local book = FP.Book(on)
-        if book then book[w.name] = on or nil end
-        if not w.quiet then
-            FP.Note(w.title .. (on and ": kept open" or ": let go") .. (InCombatLockdown() and ", in a fight" or ""))
-        end
+        w.kept = on
+        FP.Note(w.title .. (on and ": kept open" or ": let go") .. (InCombatLockdown() and ", in a fight" or ""))
         if o.changed then pcall(o.changed) end
     end)
-    local book = FP.Book(false)
-    w.want = book and book[w.name] == true or nil
+    FP.Forget()
     return w
 end
 -- Two rows on one side: `up` stands on `low` while that is seen.
@@ -4943,13 +4928,6 @@ end
 function FP.After(w, n)
     if InCombatLockdown() then return end
     if n == 0 then FP.Run(w.fly, "away") end
-    if w.want and n > 0 then
-        w.want = nil
-        w.quiet = true
-        local ok = FP.Run(w.fly, "open")
-        w.quiet = nil
-        FP.Note(w.title .. (ok and ": opened again, kept open when last played" or ": could not be opened again"))
-    end
     FP.Seat(w)
 end
 -- ── end of a quickslot's row kept open ────────────────────────────────────

@@ -752,6 +752,33 @@ end
 -- Failing colours in what the tooltip gives, the level alone is checked.
 -- The tile's picture is washed red, as the game does in its own bags.
 -- Kept by the item's link; thrown away when you gain a level or a skill.
+--
+-- THE MOMENT'S RED LINES (0.1.1048). Reported: "all my items in my inventory
+-- were red-washed until i reloaded". ON RECORD in `cantwhy`: "Cannot be
+-- disenchanted" and "Cannot change equip status while in combat", two red
+-- lines the game writes on a bag slot's tooltip for the moment only: the
+-- first while Disenchant waits for its item, on whatever it can't take; the
+-- second in a fight. A verdict is kept by the link until a level, a skill
+-- or a reload, so a tile first judged in such a moment stayed red after it:
+-- and Disenchant pressed with the bags shut OPENS them (0.1.831), every tile
+-- judged under the waiting spell. So while a spell waits for an item, or a
+-- fight is on, the tooltip is not asked: what was judged before stands,
+-- anything else goes by its level alone and is not kept, and the tiles are
+-- looked at again once the moment is over (`B.cantOwed`, `B.CantSettle`,
+-- run from the look at a waiting spell, which also hears a fight end).
+-- MinimalUIDB.cantnow counts it, in words: READ IT FIRST.
+function B.CantNow()
+    if B.Aiming and B.Aiming() then return "a spell waits for an item" end
+    local lock = _G.InCombatLockdown
+    if lock and lock() then return "a fight" end
+    return nil
+end
+function B.CantSettle()
+    if not B.cantOwed or B.CantNow() then return false end
+    B.cantOwed = nil
+    if B.Refresh then pcall(B.Refresh, B) end
+    return true
+end
 local cantUse, cantN = {}, 0
 local function isRed(c)
     return type(c) == "table" and num(c.r) and num(c.g) and num(c.b) and c.r > 0.9 and c.g < 0.25 and c.b < 0.25
@@ -763,7 +790,19 @@ local function unusable(bag, slot, link)
     if have ~= nil then return have end
     local verdict, sure = false, false
     local TI = C_TooltipInfo
-    local data = TI and TI.GetBagItem and call(TI.GetBagItem, bag, slot)
+    -- (0.1.1048) not asked while its red lines may be the moment's
+    local now = B.CantNow()
+    if now then
+        B.cantOwed = true
+        local db = MinimalUIDB
+        if db then
+            local t = db.cantnow
+            if type(t) ~= "table" then t = {}; db.cantnow = t end
+            local k = "the tooltip not asked, by the level alone: " .. now
+            t[k] = (t[k] or 0) + 1
+        end
+    end
+    local data = not now and TI and TI.GetBagItem and call(TI.GetBagItem, bag, slot)
     local lines = type(data) == "table" and data.lines
     if type(lines) == "table" and #lines > 0 then
         local coloured = false
@@ -1535,6 +1574,8 @@ function B.AimLook()
     local open = ns.AimStep(aimSt, want, spell ~= nil)
     if open then aimNote("an item is wanted: " .. (spell and (spell .. ", the bags") or "the sheet")) end
     if open == "bags" and not InCombatLockdown() then B:Open() end
+    -- (0.1.1048: tiles not judged by their tooltips during the wait, or a fight)
+    if B.CantSettle then B.CantSettle() end
 end
 -- ── end of a spell that wants an item
 

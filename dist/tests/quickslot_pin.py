@@ -403,7 +403,7 @@ function bottom(k) local _, b = rect(W[k].fly) return b end
 function top(k) local _, b, _, h = rect(W[k].fly) return b + h end
 function right(k) local l, _, w = rect(W[k].fly) return l + w end
 function disc(k) local l, b, w, h = rect(W[k].anchor) return l, b, l + w, b + h end
-function book(k) local q = MinimalUIDB.quickPin return q and q["Made-Up"] and q["Made-Up"][k] or nil end
+function onfile() return MinimalUIDB.quickPin ~= nil end
 function notes(what) return (MinimalUIDB.quickpin or {})[what] or 0 end
 function clean() return #ERRORS == 0 and #REFUSED == 0 end
 function trouble() return table.concat(ERRORS, " / ") .. " | " .. table.concat(REFUSED, " / ") end
@@ -448,7 +448,7 @@ for where in ('out of a fight', 'in a fight'):
     else:
         check('1f out of a fight: a second click on the disc closes it', not ev(lua, 'open("potions")'))
     check('1g %s: nothing refused, no fault' % where, ev(lua, 'clean()'), ev(lua, 'trouble()'))
-    check('1h %s: nothing written down as kept' % where, ev(lua, 'book("Potions")') is None)
+    check('1h %s: nothing written down as kept' % where, not ev(lua, 'onfile()'))
 
 # ── 2. a right click keeps it open ──────────────────────────────────────────
 for where in ('out of a fight', 'in a fight'):
@@ -464,15 +464,15 @@ for where in ('out of a fight', 'in a fight'):
     r = ev(lua, 'elsewhere()')
     check('2d %s: a click elsewhere goes through and the row stays' % where, r == 'through' and ev(lua, 'open("potions")'), r)
     check('2e %s: no unseen button lies across the screen for a kept row' % where, ev(lua, 'catcher()') is None)
-    check('2f %s: written down for the character' % where, ev(lua, 'book("Potions")') is True)
+    check('2f %s: nothing of it written down (kept until a reload, no longer)' % where, not ev(lua, 'onfile()'))
     r = ev(lua, 'click(W.potions.anchor, "RightButton")')
     check('2g %s: a right click on the disc closes it and lets it go' % where,
-          r == 'taken' and not ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")') and ev(lua, 'book("Potions")') is None, r)
+          r == 'taken' and not ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")') and not ev(lua, 'onfile()'), r)
     check('2g2 %s: ... and the ring is plain again' % where, ev(lua, 'lit("potions")') is False)
     lua.execute('click(W.potions.anchor, "RightButton")')
     r = ev(lua, 'click(W.potions.anchor)')
     check('2h %s: kept again, then a plain click on the disc: closed and let go' % where,
-          r == 'taken' and not ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")') and ev(lua, 'book("Potions")') is None, r)
+          r == 'taken' and not ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")') and not ev(lua, 'onfile()'), r)
     lua.execute('click(W.potions.anchor)')
     check('2i %s: opened by a plain click after that: not kept, and closes at a click elsewhere' % where,
           ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")'))
@@ -572,7 +572,7 @@ home = ev(lua, 'disc("potions")')[3]
 lua.execute('BAG = { [200] = 3 } send("BAG_UPDATE_DELAYED")')
 check('5q no food left: its disc and row are gone, the potions\' row is at its own disc',
       not ev(lua, 'visible(W.food.anchor)') and not ev(lua, 'open("food")') and ev(lua, 'open("potions")') and abs(ev(lua, 'bottom("potions")') - home) < 1e-6)
-check('5r ... the food\'s row is still the kept one', ev(lua, 'kept("food")') and ev(lua, 'book("Food")') is True)
+check('5r ... the food\'s row is still the kept one', ev(lua, 'kept("food")') and not ev(lua, 'onfile()'))
 lua.execute('BAG = { [200] = 3, [101] = 2 } send("BAG_UPDATE_DELAYED")')
 check('5s food again: its row is back, open and kept, the potions\' on top of it',
       ev(lua, 'open("food")') and ev(lua, 'kept("food")') and ev(lua, 'apart("food", "potions")') and ev(lua, 'clean()'), ev(lua, 'trouble()'))
@@ -596,35 +596,41 @@ check('6b a row with none under it is never placed anew', ev(lua, '#W.profs.fly.
 lua.execute('fight(true) click(W.profs.anchor, "RightButton") click(W.profs.anchor, "RightButton") fight(false)')
 check('6c ... let go and kept again in a fight', ev(lua, 'open("profs")') and ev(lua, 'kept("profs")') and ev(lua, 'clean()'), ev(lua, 'trouble()'))
 
-# ── 7. remembered for the next login ────────────────────────────────────────
+# ── 7. kept until a reload or a logout, no longer ───────────────────────────
+# (0.1.1048; reported: "pinning a quickpip menu open keeps it open forever
+# until i close it. let's have it close on reload/logout")
 lua = world()
 lua.execute('BAG = { [200] = 3, [101] = 5 } both() click(W.potions.anchor, "RightButton")')
-check('7a kept: on file under the character and the disc', ev(lua, 'book("Potions")') is True and ev(lua, 'book("Food")') is None)
-DB = 'MinimalUIDB.quickPin = { ["Made-Up"] = { Potions = true } }'
+check('7a kept: open and kept, and nothing of it goes on file', ev(lua, 'open("potions")') and ev(lua, 'kept("potions")') and ev(lua, 'MinimalUIDB.quickPin') is None,
+      ev(lua, 'type(MinimalUIDB.quickPin)'))
+DB = 'MinimalUIDB.quickPin = { ["Made-Up"] = { Potions = true, Professions = true } }'
 lua = world(DB)
 lua.execute('BAG = { [200] = 3, [101] = 5 } both()')
-check('7b the next login: the potions\' row is open and kept, the food\'s closed', ev(lua, 'open("potions")') and ev(lua, 'kept("potions")') and not ev(lua, 'open("food")'))
-check('7c ... said once in the record, and not as a new keeping',
-      ev(lua, 'notes("Potions: opened again, kept open when last played")') == 1 and ev(lua, 'notes("Potions: kept open")') == 0,
+check('7b a login after an older version kept a row: every row closed and not kept',
+      not ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")') and not ev(lua, 'open("food")') and ev(lua, 'clean()'), ev(lua, 'trouble()'))
+check('7c ... what that version wrote is off the file, said once in the record',
+      ev(lua, 'MinimalUIDB.quickPin') is None and ev(lua, 'notes("rows kept open by an older version: forgotten")') == 1
+      and ev(lua, 'notes("Potions: kept open")') == 0 and ev(lua, 'notes("Potions: opened again, kept open when last played")') == 0,
       dict(ev(lua, 'MinimalUIDB.quickpin') or {}))
 lua.execute('send("BAG_UPDATE_DELAYED") send("BAG_UPDATE_DELAYED")')
-check('7d ... and only once', ev(lua, 'notes("Potions: opened again, kept open when last played")') == 1)
-lua.execute('click(W.potions.anchor) send("BAG_UPDATE_DELAYED")')
-check('7e closed by a click: it does not come back at the next change in the bags, and is off the file',
-      not ev(lua, 'open("potions")') and ev(lua, 'book("Potions")') is None)
+check('7d ... and no change in the bags opens it', not ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")'))
+lua.execute('click(W.potions.anchor, "RightButton") send("BAG_UPDATE_DELAYED")')
+check('7e a right click keeps it as ever, still with nothing on file', ev(lua, 'open("potions")') and ev(lua, 'kept("potions")') and ev(lua, 'MinimalUIDB.quickPin') is None)
 lua = world(DB)
 lua.execute('build("potions")')
-check('7f a login with no potions: no disc, nothing open, still on file', not ev(lua, 'visible(W.potions.anchor)') and not ev(lua, 'open("potions")') and ev(lua, 'book("Potions")') is True)
+check('7f a login with no potions: no disc, nothing open, the file let go all the same',
+      not ev(lua, 'visible(W.potions.anchor)') and not ev(lua, 'open("potions")') and ev(lua, 'MinimalUIDB.quickPin') is None)
 lua.execute('BAG = { [200] = 1 } send("BAG_UPDATE_DELAYED")')
-check('7g a potion found: the row opens, kept', ev(lua, 'open("potions")') and ev(lua, 'kept("potions")') and ev(lua, 'clean()'), ev(lua, 'trouble()'))
-lua = world('MinimalUIDB.quickPin = { ["Someone-Else"] = { Potions = true } }')
-lua.execute('BAG = { [200] = 3 } build("potions")')
-check('7h another character\'s keeping is not this one\'s', not ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")'))
+check('7g a potion found: the disc shows, its row stays closed', ev(lua, 'visible(W.potions.anchor)') and not ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")') and ev(lua, 'clean()'),
+      ev(lua, 'trouble()'))
 lua = world(DB)
-lua.execute('build("potions") FIGHT = true BAG = { [200] = 3 } send("BAG_UPDATE_DELAYED")')
-check('7i the bags known only once a fight\'s lock is on: nothing opened, nothing refused', not ev(lua, 'open("potions")') and ev(lua, 'clean()'), ev(lua, 'trouble()'))
-lua.execute('fight(false)')
-check('7j ... opened when the fight ends', ev(lua, 'open("potions")') and ev(lua, 'kept("potions")'), ev(lua, 'trouble()'))
+lua.execute('build("potions") FIGHT = true BAG = { [200] = 3 } send("BAG_UPDATE_DELAYED") fight(false)')
+check('7h the bags known only in a fight: nothing opened when it ends, nothing refused', not ev(lua, 'open("potions")') and not ev(lua, 'kept("potions")') and ev(lua, 'clean()'),
+      ev(lua, 'trouble()'))
+lua = world()
+lua.execute('BAG = { [200] = 3 } build("potions")')
+check('7i nothing on file: nothing said of forgetting', ev(lua, 'notes("rows kept open by an older version: forgotten")') == 0)
+check('7j the guarded code has no word left for opening a row kept', '"open"' not in ev(lua, 'EX.FlyPin.OP') and ev(lua, 'EX.FlyPin.Book') is None)
 
 # ── 8. a kept row emptied ───────────────────────────────────────────────────
 lua = world()
@@ -655,7 +661,7 @@ check('10a the disc\'s tooltip: its name, and what a right click does', tip[:1] 
 lua.execute('click(W.potions.anchor, "RightButton") TIP = {} W.potions.anchor.scripts.OnEnter(W.potions.anchor)')
 check('10b no tooltip over an open row', list(ev(lua, 'TIP').values()) == [])
 check('10c the guide has a card for it and the word\'s line says it',
-      '"Keeping a row open"' in GUIDE and 'Right-click a quickslot to keep its row open' in GUIDE and 'Right-click one to keep its row open' in GUIDE)
+      '"Keeping a row open"' in GUIDE and 'Right-click a quickslot to keep its row open' in GUIDE and 'a reload or a logout closes it' in GUIDE and 'when you next log in' not in GUIDE and 'Right-click one to keep its row open' in GUIDE)
 check('10d the snippets name nothing a snippet cannot have',
       all(w not in ev(lua, 'EX.FlyPin.OP') + ev(lua, 'EX.FlyPin.LAY') for w in ('SetShown', 'GetParent():', 'print', 'InCombatLockdown')))
 

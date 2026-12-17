@@ -147,7 +147,7 @@ ns.GUIDE = {
           "A quickslot on the map's right opens your professions' spells, with tracking spells such as Find Herbs beside them.",
           icon = "micro_profession", page = "bars" },
         { "Keeping a row open",
-          "Right-click a quickslot to keep its row open: it stays while you use things from it and click elsewhere, in a fight too, and is open again when you next log in. Click the quickslot to close it.",
+          "Right-click a quickslot to keep its row open: it stays while you use things from it and click elsewhere, in a fight too. Click the quickslot to close it; a reload or a logout closes it as well.",
           page = "bars" },
         { "Buttons you no longer press",
           "Meniscus counts your casts, and can list the spells on your bars you have not used in your last four days of play, with a button to take each off.",

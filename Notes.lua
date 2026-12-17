@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1048] = {
+        "A quickslot's row kept open by a right-click now closes at a reload or a logout. It used to be open again at the next login.",
+        "Fixed: every item in the bags could be washed red after Disenchant was pressed with the bags shut, and stay red until a reload.",
+        "Bags: a piece first looked at during a fight is no longer washed red for a line its tooltip only has in a fight.",
+    },
     [1047] = {
         "Fixed: Arena: a card holding a weapon never showed its attack. Its picture was being reset to standing every frame, which cancelled the movement as soon as it started.",
     },
