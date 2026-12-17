@@ -1270,7 +1270,17 @@ end
 -- AR.Battle). The three numbers are Claude's, chosen by the measurements.
 -- (nil / "weak": the way of before, which the older checks' fights were
 -- written down in.)
-AR.FOE = { power = 1.2, spread = 0.12, split = 0.4 }
+-- `lean` (0.1.1090): a suit leans a card's stats now (AR.SUIT_LEAN), so
+-- five plain cards are more than the yardstick says, and the packs were
+-- left as they were. Told so (a plain party of two Might and a Guile in
+-- front of two casters won 21 in 100 at level 1 before the lean and 52
+-- after), and asked whether the packs should be made stronger to match,
+-- the player: "Strengthen packs". So while the lean is on a pack (or a
+-- boss alone) is this much stronger again: 1.35 times the yardstick in
+-- all. Claude's number, by the measurements (dist/ARENA.md): the one at
+-- which the four plain parties measured win, between them, as often as
+-- before the lean.
+AR.FOE = { power = 1.2, spread = 0.12, split = 0.4, lean = 1.125 }
 AR.AIM = "any"
 function AR.BarePower(lvl)
     lvl = (plain(lvl) and lvl >= 1) and lvl or 1
@@ -1288,7 +1298,7 @@ function AR.FoeMatch(foe, lvl, ids)
     if hp <= 0 or atk <= 0 then return foe end
     local sum = 0
     for _, id in ipairs(type(ids) == "table" and ids or {}) do sum = sum + (plain(id) and id or 0) * 31 end
-    local by = AR.BarePower(lvl) * F.power * (1 + F.spread * (2 * (sum % 100) / 100 - 1)) / (hp * atk)
+    local by = AR.BarePower(lvl) * F.power * (AR.SUIT_LEAN and F.lean or 1) * (1 + F.spread * (2 * (sum % 100) / 100 - 1)) / (hp * atk)
     local kh, ka = by ^ F.split, by ^ (1 - F.split)
     hp, atk = 0, 0
     for _, m in ipairs(list) do

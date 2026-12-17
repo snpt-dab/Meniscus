@@ -9790,6 +9790,23 @@ check('83i the lean of one stat: never under 1, the least before the change, not
       ue3('leanS') == '1 12 32 5 10 14 5 10 10 10 12 11' and ue3('off') == 10, (ue3('leanS'), ue3('off')))
 check('83j on the card the row of stats says the leaned numbers, and the page\'s lines say what they come to',
       ue3('chipK') == 'str=12 agi=10 sta=11 int=5 spi=5' and ue3('chipM') == 'str=7 agi=10 sta=8 int=12 spi=5' and ue3('linesK').startswith('str:12:0:Attack Base 6 | agi:10:0:Dodge ') and ' | sta:11:0:Health 34 | ' in ue3('linesK'), (ue3('chipK'), ue3('chipM'), ue3('linesK')))
+# (0.1.1090: the packs with the lean. The player, told that plain parties win more often for it: "Strengthen packs".)
+ux3(r"""
+AR.HEALTH_HITS = HEALTH_HITS; AR.FOE = FOE
+function pack83(n, hp, atk) local l = {}; for i = 1, n do l[i] = { hp = hp * i, atk = atk } end; return { list = l, might = 0 } end
+function might83(f) local hp, atk = 0, 0; for _, m in ipairs(f.list or { f }) do hp, atk = hp + m.hp, atk + m.atk end; return hp * atk end
+function near83(x, y) return math.abs(x / y - 1) < 0.02 end
+yard = AR.BarePower(20) * 0.88
+AR.SUIT_LEAN = false; plainPack = might83(AR.FoeMatch(pack83(4, 100, 30), 20, {})); plainBoss = { hp = 50, atk = 5 }; AR.FoeMatch(plainBoss, 20, {})
+AR.SUIT_LEAN = L; leanPack = might83(AR.FoeMatch(pack83(4, 100, 30), 20, {})); leanBoss = { hp = 50, atk = 5 }; AR.FoeMatch(leanBoss, 20, {}); bareLean = AR.BarePower(20) * 0.88
+knobFoe = FOE.power .. "/" .. FOE.lean
+packs = near83(plainPack, yard * 1.2) and near83(leanPack, yard * 1.35) and near83(leanPack / plainPack, 1.125) and near83(might83(plainBoss), yard * 1.2) and near83(might83(leanBoss), yard * 1.35) and bareLean == yard
+-- (the way of before the packs were matched at all: no lean of theirs either)
+AR.FOE = nil; asIs83 = might83(AR.FoeMatch(pack83(4, 100, 30), 20, {})); AR.FOE = FOE
+AR.SUIT_LEAN = false; AR.FOE = nil; AR.HEALTH_HITS = nil
+""")
+check('83l with the lean a pack, and a boss alone, is brought to 1.125 times what it was brought to (1.35 times five ordinary cards in all); without the lean to what it was; the yardstick itself is as it was, and a pack not matched at all is as its creatures made it',
+      ue3('knobFoe') == '1.2/1.125' and ue3('packs') is True and ue3('asIs83') == (100 + 200 + 300 + 400) * 120, (ue3('knobFoe'), ue3('plainPack'), ue3('leanPack'), ue3('yard'), ue3('asIs83')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
 check('82g the guide says what the row is', "The row of chips under a card's discs is its five stats; a green number has points spent on it." in GUIDE60, None)
