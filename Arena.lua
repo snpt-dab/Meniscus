@@ -2482,7 +2482,7 @@ end
 --   { k = "hit" | "spell", a, t, dmg, hp, s }   { k = "miss", a, t }
 --     (s: 1 where the striker's suit beats the struck one's, -1 the other
 --      way round, nothing where suits do not come into it)
---   { k = "skip", a }   { k = "tick", t, dmg, hp }   { k = "down", t, round }
+--   { k = "skip", a }   { k = "tick", t, dmg, hp, fx }   { k = "down", t, round }
 --   { k = "stun" | "venom" | "plague" | "hex" | "bane", a, t }
 --   { k = "mend", a, t, heal, hp }   { k = "guard", a }   { k = "leave", a }
 --   { k = "time" }      the last round ran out with the boss standing
@@ -2955,7 +2955,7 @@ function AR.Battle(party, boss, rng, tell, choose)
         if th > 0 and dmg > 0 and not spell and not out(a) then
             local ret = max(1, floor(dmg * th))
             me.hp = me.hp - ret
-            say({ k = "tick", t = a, dmg = ret, hp = max(0, me.hp) })
+            say({ k = "tick", t = a, dmg = ret, hp = max(0, me.hp), fx = "thorns" })
             if me.hp <= 0 then drop(a) end
         end
         return not dead and not out(a), dmg
@@ -3002,7 +3002,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                     if left > 0 then
                         local dmg = max(1, floor(left * (ab.burstX or 1) * pw))
                         him.hp = him.hp - dmg
-                        say({ k = "tick", t = t, dmg = dmg, hp = max(0, him.hp) })
+                        say({ k = "tick", t = t, dmg = dmg, hp = max(0, him.hp), fx = ab.burst ~= "any" and ab.burst or nil })
                         if him.hp <= 0 then drop(t) end
                     end
                 end
@@ -3138,7 +3138,7 @@ function AR.Battle(party, boss, rng, tell, choose)
             if not out(a) and me.tick > 0 and not again then
                 me.tick = me.tick - 1
                 me.hp = me.hp - me.tickDmg
-                say({ k = "tick", t = a, dmg = me.tickDmg, hp = max(0, me.hp) })
+                say({ k = "tick", t = a, dmg = me.tickDmg, hp = max(0, me.hp), fx = "poison" })
                 if me.hp <= 0 then drop(a) end
             end
             if not again and next(me.fx) then
@@ -3146,7 +3146,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                     local x = me.fx[k]
                     if x and not out(a) then
                         me.hp = me.hp - x.v
-                        say({ k = "tick", t = a, dmg = x.v, hp = max(0, me.hp) })
+                        say({ k = "tick", t = a, dmg = x.v, hp = max(0, me.hp), fx = k })
                         if me.hp <= 0 then drop(a) end
                     end
                 end
@@ -5631,7 +5631,9 @@ AR.ABPOMP = {
 }
 -- (k: the small card's size on the screen, of its size in the tray; w, h:
 -- the small card as made, the same numbers as AC_W and AC_H further down)
-AR.ABFAN = { k = 2.8, from = 2.4, slam = 0.16, squash = 0.14, dent = 0.10, shake = 0.35, shakeBy = 8, split = 0.7, splitBy = 14, again = 0.4, white = 0.22, hold = 1.0, w = 60, h = 66 }
+-- (`k`: 2.8 until 0.1.1065. The player: "let's reduce ability and weapon
+-- cards in the acquisition toast by about 30% please".)
+AR.ABFAN = { k = 2.0, from = 2.4, slam = 0.16, squash = 0.14, dent = 0.10, shake = 0.35, shakeBy = 8, split = 0.7, splitBy = 14, again = 0.4, white = 0.22, hold = 1.0, w = 60, h = 66 }
 AR.CHROMA = { { 1, 0.12, 0.30 }, { 0.10, 0.90, 1 } }
 function AR.AbFanPlan(lv)
     lv = max(1, min(#AR.ABPOMP, plain(lv) and floor(lv) or 1))
@@ -10860,13 +10862,31 @@ AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27, pop = 0.5, grow = 0.9
     order = { "stun", "poison", "burn", "bleed", "rot", "weak", "blind", "mark", "seal", "guard", "ward", "shield", "might", "blur", "thorns", "regen" },
     mark = {
         stun = { "micro_star", { 0.95, 0.76, 0.34 }, "Stun", "Loses its turn" }, guard = { "micro_stat_defense", { 0.86, 0.89, 0.94 }, "Guard", "Takes the attacks, and less of them", "attack" },
-        poison = { "micro_dispel_poison", { 0.45, 0.85, 0.35 } }, burn = { "micro_stat_fire_dmg", { 0.98, 0.55, 0.22 } }, bleed = { "micro_school_fang", { 0.92, 0.3, 0.3 } },
+        poison = { "micro_dispel_poison", { 0.74, 0.86, 0.18 } }, burn = { "micro_stat_fire_dmg", { 0.98, 0.55, 0.22 } }, bleed = { "micro_school_fang", { 0.86, 0.08, 0.24 } },
         rot = { "micro_dispel_disease", { 0.7, 0.6, 0.35 } }, weak = { "micro_stat_str", { 0.75, 0.5, 0.85 } }, blind = { "micro_eye", { 0.75, 0.5, 0.85 } },
         mark = { "micro_focus", { 0.92, 0.3, 0.3 } }, seal = { "micro_dispel_magic", { 0.75, 0.5, 0.85 } }, ward = { "micro_stat_resist", { 0.45, 0.7, 0.98 } },
         shield = { "micro_stat_guard", { 0.86, 0.89, 0.94 } }, might = { "micro_stat_ap", { 0.95, 0.76, 0.34 } }, blur = { "micro_stat_agi", { 0.4, 0.85, 0.8 } },
         thorns = { "micro_stat_nature", { 0.45, 0.85, 0.35 } }, regen = { "micro_stat_heal", { 0.45, 0.85, 0.35 } },
     },
 }
+-- AN AFFLICTION'S OWN COLOUR (0.1.1065). The player, after a burn's number
+-- went from a heal's green to orange: "let's go further with font color and
+-- color the debuff fonts even further (bleed = crimson for example)". So
+-- what an affliction takes (`e.fx` of a "tick") and its name as it lands
+-- are written in the colour of its mark on the card (AR.CHIP.mark): a bleed
+-- crimson (asked for), a burn orange, a poison a yellow green that is no
+-- heal's green, a rot ochre; Weak, Blind and Seal violet, a Mark red, a
+-- Stun gold. What thorns give back is a hit's white. The colours but the
+-- crimson are Claude's. A boon's name stays green.
+function AR.FxCol(k)
+    local m = AR.CHIP.mark[k or ""]
+    return m and m[2] or GOLD
+end
+function AR.HurtCol(k)
+    if k == "thorns" then return AR.FLOAT.hit end
+    local fx = AR.FX[k or ""]
+    return (fx and fx.dot) and AR.FxCol(k) or AR.FLOAT.tick
+end
 -- A turn of a fight: the events from number `i` on that were said in one
 -- fighter's turn, and what it came to:
 --   { by, r, first, last, kind = "strike" | "spell" | "mend" | "guard" |
@@ -10921,11 +10941,11 @@ function AR.TurnResult(e)
     -- (the same words, in the same format, as rise off the cards: AR.FLOAT)
     if e.k == "hit" or e.k == "spell" then return (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. tostring(e.dmg)), (AR.HitLook(e))
     elseif e.k == "miss" then return "Miss", T.textDim
-    elseif e.k == "tick" or e.k == "pay" then return "-" .. tostring(e.dmg), e.k == "pay" and RED or AR.FLOAT.tick
+    elseif e.k == "tick" or e.k == "pay" then return "-" .. tostring(e.dmg), e.k == "pay" and RED or AR.HurtCol(e.fx)
     elseif e.k == "mend" or e.k == "regen" then return "+" .. tostring(e.heal), GREEN
-    elseif e.k == "fx" and AR.FX[e.fx or ""] then return AR.FX[e.fx].word, AR.FX[e.fx].bad and GOLD or GREEN
+    elseif e.k == "fx" and AR.FX[e.fx or ""] then return AR.FX[e.fx].word, AR.FX[e.fx].bad and AR.FxCol(e.fx) or GREEN
     elseif e.k == "stun" then return "Stunned", GOLD
-    elseif AR.BEAT.leaves[e.k or ""] then return AR.FX[AR.BEAT.leaves[e.k]].word, GOLD
+    elseif AR.BEAT.leaves[e.k or ""] then return AR.FX[AR.BEAT.leaves[e.k]].word, AR.FxCol(AR.BEAT.leaves[e.k])
     elseif e.k == "cleanse" then return "Cleansed", GREEN
     elseif e.k == "cool" then return AR.Ico("micro_hearth", GREEN) .. " -" .. tostring(e.n), GREEN
     elseif e.k == "down" then return AR.Ico("micro_skull", RED), RED end
@@ -11572,7 +11592,7 @@ function AR.Step(e, quiet)
         float(D, "Miss", AR.FLOAT.miss)
     elseif e.k == "tick" then
         setHealth(D, e.hp)
-        float(D, "-" .. e.dmg, AR.FLOAT.tick, true)
+        float(D, "-" .. e.dmg, AR.HurtCol(e.fx), true)
     elseif e.k == "skip" then
         float(A, "Stunned", GOLD)
     elseif e.k == "mend" then
@@ -11590,7 +11610,7 @@ function AR.Step(e, quiet)
         -- thing most easily missed)
         float(A, (AR.MARK[e.d] and (AR.Ico(AR.MARK[e.d][1], AR.MARK[e.d][2], AR.FLOAT.word) .. " ") or "") .. AR.ABIL[e.d].word, GOLD)
     elseif e.k == "fx" then
-        float(D, AR.FX[e.fx].word, AR.FX[e.fx].bad and GOLD or GREEN)
+        float(D, AR.FX[e.fx].word, AR.FX[e.fx].bad and AR.FxCol(e.fx) or GREEN)
     elseif e.k == "regen" then
         setHealth(D, e.hp)
         float(D, "+" .. e.heal, GREEN, true)
@@ -11612,7 +11632,7 @@ function AR.Step(e, quiet)
         -- loses, AR.ActShow: no second word rises beside it)
     elseif e.k == "venom" or e.k == "plague" or e.k == "hex" or e.k == "bane" then
         local word = (e.k == "venom" and "Venom") or (e.k == "plague" and "Plague") or (e.k == "hex" and "Hex") or "Bane"
-        float(D, word, GOLD)
+        float(D, word, AR.FxCol(AR.BEAT.leaves[e.k]))
     elseif e.k == "down" then
         setHealth(D, 0)
         D:SetAlpha(0.38)

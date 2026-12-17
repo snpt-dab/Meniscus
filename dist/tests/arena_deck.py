@@ -8721,6 +8721,48 @@ check('70j the guide says it: melee is softer from the back row and spells are n
           "From the back row a card's melee attacks land three tenths softer; its spells do not, nor do the attacks of one with reach, which Sorcery cards and hunters have.",
           "a staff or a wand strengthens spells and heals, and a wand attacks from the back row at full strength.",
           "The & beside the plus opens a second line under each rule for a second condition: both must hold, and two that look at the party (or two at the enemy) must hold of the same one.")), '')
+# 71. A SMALLER FIND, AN AFFLICTION'S OWN COLOUR (0.1.1065). The player: "let's reduce ability and weapon cards in the acquisition
+# toast by about 30% please"; "let's go further with font color and color the debuff fonts even further (bleed = crimson for example)".
+kx(r"""
+AR.HASTE.most = 1
+planK = AR.AbFanPlan(1).k; _, _, restK = AR.AbFanPose(AR.AbFanPlan(1), AR.AbFanPlan(1).fly + 0.5, 1920, 1080); wide = AR.ABFAN.w * planK
+-- what a lingering hurt is said to be: the first of each kind on the enemy
+function tickFx(keys, rules, t) local r = go({ fr("P", 1000, 100, "front", 50, keys, rules) }, EN(), 4); for _, e in ipairs(r.events) do if e.k == "tick" and e.t == (t or 3) then return tostring(e.fx) end end; return "none" end
+fxOf = {}; for i, d in ipairs({ "venom", "sear", "gash", "malice" }) do fxOf[i] = d .. "=" .. tickFx({ [d == "venom" and "venom" or d] = true }, { { w = "always", d = d } }) end; fxOf = table.concat(fxOf, " ")
+-- (what ends a poison deals the rest at once: said as a poison's; what ends any, as none's)
+function burstFx(d, first) local r = go({ fr("P", 1000, 100, "front", 50, { [first] = true, [d] = true }, { { w = "foeclean", d = first }, { w = "always", d = d } }) }, EN(), 4); local prev; for _, e in ipairs(r.events) do if (e.k == "hit" or e.k == "spell") and e.d == d and prev and prev.k == "tick" and prev.t == e.t then return tostring(prev.fx) end; prev = e end; return "none" end
+fxFlash = burstFx("flashover", "sear"); fxReap = burstFx("reap", "gash")
+-- (what thorns give back, on the one who struck)
+function thornFx() local r = go({ fr("P", 100000, 1, "front", 50, { barbs = true }, {}) }, EN(), 2); for _, e in ipairs(r.events) do if e.k == "tick" and e.t == 3 then return tostring(e.fx) end end; return "none" end
+fxThorn = thornFx()
+AR.HASTE.most = 1
+""")
+check('71a an ability\'s or a weapon\'s card in the find\'s show is three tenths smaller: twice its size, not 2.8 times; 120 wide at rest',
+      ke('planK') == 2.0 and ke('restK') == 2.0 and ke('wide') == 120 and abs(ke('planK') / 2.8 - 0.7) < 0.02, (ke('planK'), ke('restK'), ke('wide')))
+check('71b the fight says what a lingering hurt is: a poison, a burn, a bleed, a rot; what ends a burn deals the rest as a burn\'s, what ends any as none\'s; what thorns give back as thorns',
+      ke('fxOf') == 'venom=poison sear=burn gash=bleed malice=rot' and ke('fxFlash') == 'burn' and ke('fxReap') == 'nil' and ke('fxThorn') == 'thorns', (ke('fxOf'), ke('fxFlash'), ke('fxReap'), ke('fxThorn')))
+x69(r"""
+function colOf(c, words) for _, f in ipairs(c.floats) do if f.shown and f.fs.text == words then return string.format("%.2f %.2f %.2f", f.fs.color[1], f.fs.color[2], f.fs.color[3]) end end; for _, k in ipairs(AR.Cards) do for _, f in ipairs(k.floats) do if f.shown and f.fs.text == words then return string.format("%.2f %.2f %.2f", f.fs.color[1], f.fs.color[2], f.fs.color[3]) end end end end
+function c3(c) return string.format("%.2f %.2f %.2f", c[1], c[2], c[3]) end
+tk = {}; n0 = 20
+for i, k in ipairs({ "bleed", "burn", "poison", "rot", "thorns", "nonsense" }) do later(); AR.Step({ k = "tick", t = foe, by = foe, r = 1, dmg = n0 + i, hp = 5, tn = 910 + i, fx = k }); tk[i] = k .. "=" .. tostring(colOf(AR.Cards[foe], "-" .. (n0 + i))) end; tk = table.concat(tk, " | ")
+later(); AR.Step({ k = "tick", t = foe, by = foe, r = 1, dmg = 39, hp = 5, tn = 920 }); tkNone = colOf(AR.Cards[foe], "-39")
+nm = {}
+for i, k in ipairs({ "bleed", "burn", "poison", "rot", "weak", "blind", "mark", "seal", "ward", "regen" }) do later(); AR.Step({ k = "fx", a = 1, t = foe, by = 1, r = 1, fx = k, n = 2, tn = 930 + i }); nm[i] = k .. "=" .. tostring(colOf(AR.Cards[foe], AR.FX[k].word)) end; nm = table.concat(nm, " | ")
+old = {}
+for i, k in ipairs({ "venom", "bane", "plague", "hex" }) do later(); AR.Step({ k = k, a = 1, t = foe, by = 1, r = 1, n = 2, tn = 950 + i }); local word = (k == "venom" and "Venom") or (k == "plague" and "Plague") or (k == "hex" and "Hex") or "Bane"; old[i] = k .. "=" .. tostring(colOf(AR.Cards[foe], word)) end; old = table.concat(old, " | ")
+function trOf(e) local w, c = AR.TurnResult(e); return w .. " " .. c3(c) end
+tr = { trOf({ k = "tick", dmg = 4, fx = "bleed" }), trOf({ k = "tick", dmg = 4, fx = "poison" }), trOf({ k = "tick", dmg = 4 }), trOf({ k = "tick", dmg = 4, fx = "thorns" }), trOf({ k = "fx", fx = "bleed" }), trOf({ k = "fx", fx = "ward" }), trOf({ k = "venom" }), trOf({ k = "plague" }), trOf({ k = "stun" }) }; tr = table.concat(tr, " | ")
+marks = c3(AR.CHIP.mark.bleed[2]) .. " | " .. c3(AR.CHIP.mark.poison[2]) .. " | " .. c3(AR.CHIP.mark.regen[2]) .. " | " .. c3(AR.FxCol("nonsense")) .. " | " .. c3(AR.FxCol(nil)) .. " | " .. c3(AR.HurtCol("weak")) .. " | " .. c3(AR.HurtCol(nil))
+""")
+CR, OR, PO, RO, VI, GO, GR = '0.86 0.08 0.24', '0.98 0.55 0.22', '0.74 0.86 0.18', '0.70 0.60 0.35', '0.75 0.50 0.85', '0.95 0.76 0.34', '0.45 0.85 0.50'
+check('71c what an affliction takes is written in its own colour, the colour of its mark on the card: a bleed crimson, a burn orange, a poison a yellow green that is no heal\'s green, a rot ochre; what thorns give back a hit\'s white; one that says nothing of itself, or nonsense, the plain orange',
+      e69('tk') == 'bleed=%s | burn=%s | poison=%s | rot=%s | thorns=1.00 1.00 1.00 | nonsense=0.98 0.58 0.24' % (CR, OR, PO, RO) and e69('tkNone') == '0.98 0.58 0.24' and PO != GR and e69('healCol') == GR, (e69('tk'), e69('tkNone')))
+check('71d an affliction\'s name as it lands is in that colour too (Weak, Blind and Seal violet, a Mark red), an older ability\'s by what it leaves (a Venom a poison\'s, a Hex a Blind\'s); a boon\'s name stays green; the turn strip says the same',
+      e69('nm') == 'bleed=%s | burn=%s | poison=%s | rot=%s | weak=%s | blind=%s | mark=0.92 0.30 0.30 | seal=%s | ward=%s | regen=%s' % (CR, OR, PO, RO, VI, VI, VI, GR, GR)
+      and e69('old') == 'venom=%s | bane=%s | plague=%s | hex=%s' % (PO, PO, VI, VI)
+      and e69('tr') == '-4 %s | -4 %s | -4 0.98 0.58 0.24 | -4 1.00 1.00 1.00 | Bleed %s | Ward %s | Poison %s | Weak %s | Stunned %s' % (CR, PO, CR, GR, PO, VI, GO)
+      and e69('marks') == '%s | %s | 0.45 0.85 0.35 | %s | %s | 0.98 0.58 0.24 | 0.98 0.58 0.24' % (CR, PO, GO, GO), (e69('nm'), e69('old'), e69('tr'), e69('marks')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 
