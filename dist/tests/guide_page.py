@@ -361,12 +361,12 @@ check('... /men guide says so instead of failing', lua.eval('#PRINTED') == 1 and
 # ── On the shelf (0.1.918): a feature switched off in Core.lua's ns.FEATURES ──
 # The world above has no flags at all, which is "off".
 FLAGS = 'ns.FEATURES = { arena = %s } function ns.Feature(name) return ns.FEATURES[name] == true end'
-HELP = 'PRINTED = {} ns.commands.help() HELPN = 0 for _, l in ipairs(PRINTED) do if type(l) ~= "string" then HELPN = -100 elseif l:find("/men arena", 1, true) then HELPN = HELPN + 1 end end'
-ROW = 'ROWS = 0 for _, s in ipairs(STRINGS) do if s.text == "Arena sounds" then ROWS = ROWS + 1 end end'
+HELP = 'PRINTED = {} ns.commands.help() HELPN = 0 for _, l in ipairs(PRINTED) do if type(l) ~= "string" then HELPN = -100 elseif l:find("/men curios", 1, true) then HELPN = HELPN + 1 end end'
+ROW = 'ROWS = 0 for _, s in ipairs(STRINGS) do if s.text == "Curios sounds" then ROWS = ROWS + 1 end end'
 def shelf(flags):
     w = world(saved=flags)
     w.execute('open() clickNav("windows") ' + ROW + ' ' + HELP)
-    w.execute('B = searchBox() B:SetText("arena sounds") FOUND = 0 for _, s in ipairs(STRINGS) do if s.text == "Arena sounds" and s.shown ~= false then FOUND = FOUND + 1 end end')
+    w.execute('B = searchBox() B:SetText("arena sounds") FOUND = 0 for _, s in ipairs(STRINGS) do if s.text == "Curios sounds" and s.shown ~= false then FOUND = FOUND + 1 end end')
     return w
 off, on, none = shelf(FLAGS % 'false'), shelf(FLAGS % 'true'), shelf('')
 check('the shelf: on, the Arena has its setting on the Windows page and its two help lines', on.eval('ROWS') >= 1 and on.eval('HELPN') == 2, (on.eval('ROWS'), on.eval('HELPN')))
@@ -379,7 +379,7 @@ ns.ShelveSettings(PG, function(f) return f == "y" end)
 IT = PG[1].groups[1].items
 """)
 check('the shelf: a page loses the rows of what is off, keeps the rest in order', off.eval('#IT') == 4 and off.eval('IT[1][1]') == 'One' and off.eval('IT[2][1]') == 'Three' and off.eval('IT[3]') == 'words' and off.eval('IT[4][1]') == 'Four')
-check('the shelf: the row and both help lines are marked in Panel.lua', '{ "Arena sounds", kind = "switch", feature = "arena",' in PANEL and PANEL.count('{ "arena", "/men arena') == 2)
+check('the shelf: the row and both help lines are marked in Panel.lua', '{ "Curios sounds", kind = "switch", feature = "arena",' in PANEL and PANEL.count('{ "arena", "/men curios') == 2)
 
 # This machine's own switch (0.1.927): the saved file may say features = { arena = true }. It is read
 # after Panel.lua has run, so the rows wait for it (Core.lua's own ns.Shelve / ns.OpenShelf, run from that file).

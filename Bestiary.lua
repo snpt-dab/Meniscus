@@ -3818,7 +3818,7 @@ function B.JournalTabs(w, here)
     -- bestiary only, left of the two tabs.
     local AR = ns.Arena
     if here == "bestiary" and AR and AR.db and AR.Open then
-        local ar = ns.Pill(w, "Arena", function() w:Hide(); pcall(AR.Open, AR) end, opts)
+        local ar = ns.Pill(w, "Curios", function() w:Hide(); pcall(AR.Open, AR) end, opts)
         ar:SetPoint("RIGHT", qst, "LEFT", -6, 0)
         if w.shell and w.shell.Lift then w.shell:Lift(ar) end
         return ar

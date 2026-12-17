@@ -784,7 +784,7 @@ check('7n the deck as listed: in the order found, a spent card in its place', al
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); PRINTS = {}; AR.ABIL_DROP = { kill = 0 }')
 ex('k1 = AR.KillRoll(10, fixed(0.5)); k2 = AR.KillRoll(10, fixed(1 / 50)); k3 = AR.KillRoll(10, fixed(1 / 50 - 0.001))')
 check('8a a kill is a chance of one in fifty', ev('AR.DROP.kill') == 1 / 50 and ev('k1') is None and ev('k2') is None and ev('k3.id') == 10 and ev('a.rolls') == 3 and ev('a.found') == 1 and ev('#a.deck') == 1 and ev('k3.lv') == 1 and ev('k3.q') is None)
-check('8b and a find is said, with its tier', ev('#PRINTS') == 1 and 'Wolf' in ev('PRINTS[1]') and '/men arena' in ev('PRINTS[1]') and 'Common' in ev('PRINTS[1]'), ev('PRINTS[1]'))
+check('8b and a find is said, with its tier', ev('#PRINTS') == 1 and 'Wolf' in ev('PRINTS[1]') and '/men curios' in ev('PRINTS[1]') and 'Common' in ev('PRINTS[1]'), ev('PRINTS[1]'))
 ex('e1 = AR.KillRoll(17, fixed(1 / 50)); e2 = AR.KillRoll(17, fixed(1 / 50 - 0.001)); e3 = AR.KillRoll(19, fixed(1 / 3 - 0.001)); e4 = AR.KillRoll(19, fixed(1 / 3))')
 check('8c an elite is found as often as anything and is Uncommon at least; a rare spawn one time in three (one in twelve at first, then one in four; "25% to get a rare spawn\'s card should move up to 1/3"), a rare elite the same, Rare at least; a boss as it was', ev('AR.FIND.elite.chance == AR.DROP.kill') and ev('AR.FIND.rare.chance') == 1 / 3 and ev('AR.FIND.rareelite.chance') == 1 / 3 and ev('AR.FIND.worldboss.chance') == 1 / 6 and ev('e1') is None and ev('e2.id') == 17 and ev('e2.q') == 2 and ev('e3.id') == 19 and ev('e3.q') == 3 and ev('e4') is None)
 check('8c2 whose card it is in a group, and the tiers\' shares, are as they were before the chances were halved', ev('AR.DROP.friend') == 0.25 and [ev('AR.TIERS[%d].share' % q) for q in (1, 2, 3, 4, 5)] == [0.60, 0.27, 0.10, 0.027, 0.003])
@@ -1120,8 +1120,8 @@ check('11e a record of the betting table is taken as it is', r5.eval('#AR.Bank()
 toc, best, panel, guide, winl = read('Meniscus.toc'), read('Bestiary.lua'), read('Panel.lua'), read('Guide.lua'), read('Windows.lua')
 check('12a the file is loaded after the bestiary', 'Bestiary.lua\nArena.lua\n' in toc)
 check('12b the bestiary says a kill and a talk', 'function B.OnKill(fn)' in best and 'function B.OnTalk(fn)' in best and 'for _, fn in ipairs(B.killHeard) do pcall(fn, id, lvl) end' in best and 'for _, fn in ipairs(B.talkHeard) do pcall(fn, id, role) end' in best)
-check('12c the pill on the bestiary, the docks, the help line, the guide', 'ns.Pill(w, "Arena"' in best and 'MeniscusArena = "center"' in winl and '/men arena' in panel and '"The Arena"' in guide)
-check('12d the guide and the help speak of the deck, not of bets', 'bet' not in panel[panel.index('/men arena'):panel.index('/men arena') + 200].lower() and 'token' not in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)].lower() and 'gone for good' not in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)] and 'rest' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
+check('12c the pill on the bestiary, the docks, the help line, the guide', 'ns.Pill(w, "Curios"' in best and 'MeniscusArena = "center"' in winl and '/men curios' in panel and '"Curios"' in guide)
+check('12d the guide and the help speak of the deck, not of bets', 'bet' not in panel[panel.index('/men curios'):panel.index('/men curios') + 200].lower() and 'token' not in guide[guide.index('"Curios"'):guide.index('\n', guide.index('"Curios"') + 200)].lower() and 'gone for good' not in guide[guide.index('"Curios"'):guide.index('\n', guide.index('"Curios"') + 200)] and 'rest' in guide[guide.index('"Curios"'):guide.index('\n', guide.index('"Curios"') + 200)])
 
 # 13. Sounds (0.1.917): "are sounds possible for arenabattle?" ... "Yes, add them".
 NOTE = 'MinimalUIDB.arenasound and MinimalUIDB.arenasound["%s"]'
@@ -1154,7 +1154,7 @@ check('13m sounds are on unless switched off', s3.eval('AR.SoundOn()') is True)
 s3.execute('AR.db.sounds = false r = AR.Sound("start")')
 check('13n switched off: nothing is asked of the game', s3.eval('r') is None and s3.eval('asked()') == '' and s3.eval('AR.SoundOn()') is False)
 s3.execute('ns.commands.arena("sounds") p1 = PRINTS[#PRINTS] h1 = heard() later() ns.commands.arena("sounds") p2 = PRINTS[#PRINTS] h2 = heard()')
-check('13o the command switches them: on is said and heard, off is said', s3.eval('p1') == 'Arena sounds: on.' and s3.eval('h1') == '31584' and s3.eval('p2') == 'Arena sounds: off.' and s3.eval('h2') == '' and s3.eval('MeniscusArena') is None)
+check('13o the command switches them: on is said and heard, off is said', s3.eval('p1') == 'Curios sounds: on.' and s3.eval('h1') == '31584' and s3.eval('p2') == 'Curios sounds: off.' and s3.eval('h2') == '' and s3.eval('MeniscusArena') is None)
 
 # the window
 s4 = fresh()
@@ -1196,7 +1196,7 @@ s6.execute('ns.commands.arena(); a = AR.Bank(); heard(); later() AR:Fight(); hea
            'while S.state == "fight" do local e = S.result.events[S.at]; later(); AR.Tick(nil, AR.StepNow()); local h = heard(); if e then kinds[e.k] = true; '
            'local want = AR.SND_OF[e.k] and tostring(AR.SND[AR.SND_OF[e.k]][2]) or ""; if want ~= "" then if turnHeard[e.tn] then want = ""; silenced = silenced + 1 else turnHeard[e.tn] = true end end; if e.k == "down" then want = e.t == #S.all and "" or "17341" end; if h ~= want then okSteps = false; BAD = e.k .. ":" .. h end end end; hend = h')
 check('13ac a whole fight watched to its end: ONE sound a turn, that of the first thing in it that has one (the player: "there are noises happening that i have no idea what it means"), a fall of yours always; then the outcome', s6.eval('okSteps') is True and s6.eval('kinds.hit') is True and s6.eval('S.state') == 'over', (s6.eval('BAD'), s6.eval('silenced')))
-check('13ad the setting, its search words and the help line', '"Arena sounds", kind = "switch"' in panel and '["Arena sounds"] = "' in panel and '/men arena sounds' in panel and 'm.db.sounds = m.db.sounds == false' in panel)
+check('13ad the setting, its search words and the help line', '"Curios sounds", kind = "switch"' in panel and '["Curios sounds"] = "' in panel and '/men curios sounds' in panel and 'm.db.sounds = m.db.sounds == false' in panel)
 
 # 14. On the shelf (0.1.918): "let's table the whole arena thing and feature flag it and disable for now".
 # Everything above ran with the flag ON (the stand-in's); this is the addon as it ships.
@@ -1207,12 +1207,12 @@ o = fresh('ns.FEATURES.arena = false')
 check('14b off: the module has no settings, there is no command', o.eval('AR.db') is None and o.eval('ns.commands.arena') is None)
 check('14c off: nothing listens for kills, talks or what the book learns, so no card is ever found', o.eval('KILL') is None and o.eval('TALK') is None and o.eval('CHANGE') is None and o.eval('AR.Found') is None)
 o.execute('MinimalUIDB.arena = { deck = { { u = 1, n = "Rat" } }, party = { 1 }, fights = 3 }; r = AR.Sound("start"); AR.Tell(nil); AR:Open(); p = PRINTS[#PRINTS]')
-check('14d off: no sound is asked of the game, and opening it by hand says it is off and builds nothing', o.eval('r') is None and o.eval('asked()') == '' and o.eval('AR.SoundOn()') is False and o.eval('p') == 'The arena is switched off.' and o.eval('MeniscusArena') is None)
+check('14d off: no sound is asked of the game, and opening it by hand says it is off and builds nothing', o.eval('r') is None and o.eval('asked()') == '' and o.eval('AR.SoundOn()') is False and o.eval('p') == 'Curios is switched off.' and o.eval('MeniscusArena') is None)
 check('14e off: the deck on file is left as it was', o.eval('#MinimalUIDB.arena.deck') == 1 and o.eval('MinimalUIDB.arena.fights') == 3 and o.eval('MinimalUIDB.arena.party[1]') == 1)
 o2 = fresh('ns.Feature = nil')
-check('14f an addon with no flags at all: off', o2.eval('AR.db') is None and o2.eval('ns.commands.arena') is None and o2.eval('KILL') is None)
+check('14f an addon with no flags at all: off', o2.eval('AR.db') is None and o2.eval('ns.commands.arena') is None and o2.eval('ns.commands.curios') is None and o2.eval('KILL') is None)
 o3 = fresh()
-check('14g on: settings, the command, the ears', o3.eval('AR.db') is not None and o3.eval('type(ns.commands.arena)') == 'function' and o3.eval('type(KILL)') == 'function' and o3.eval('type(TALK)') == 'function')
+check('14g on: settings, the command, the ears', o3.eval('AR.db') is not None and o3.eval('type(ns.commands.arena)') == 'function' and o3.eval('ns.commands.curios == ns.commands.arena') is True and o3.eval('type(KILL)') == 'function' and o3.eval('type(TALK)') == 'function')
 
 # 19. The pip on the map: this machine's way in (0.1.956).
 WORLD = 'AR.Ears.scripts.OnEvent(AR.Ears, "PLAYER_ENTERING_WORLD")'
@@ -1234,7 +1234,7 @@ pp.execute('RIM = { 63, 16 }; for i = 1, n1 do TIMERS[i]() end; x2, y2 = P.point
 check('19e it is placed again a little later, when the bars have settled, and entering the world again makes no second one',
       pp.eval('n1') >= 1 and abs(pp.eval('x2') - 63 * K) < 0.001 and abs(pp.eval('y2') - 16 * K) < 0.001 and pp.eval('same'), (pp.eval('n1'), pp.eval('x2'), pp.eval('y2')))
 pp.execute('GameTooltip.lines = nil; P.scripts.OnEnter(P); ring1 = P.ring.vcolor[1]; tip = (GameTooltip.text or "") .. " / " .. table.concat(GameTooltip.lines or {}, " / "); over1 = P.over; P.scripts.OnLeave(P); ring2 = P.ring.vcolor[1]')
-check('19f under the mouse its ring is gold and it says what it is; left, the ring is the hairline again', 'The Arena' in pp.eval('tip') and 'open' in pp.eval('tip') and pp.eval('over1') is True and pp.eval('P.over') is False
+check('19f under the mouse its ring is gold and it says what it is; left, the ring is the hairline again', 'Curios' in pp.eval('tip') and 'open' in pp.eval('tip') and pp.eval('over1') is True and pp.eval('P.over') is False
       and abs(pp.eval('ring1') - 0.95) < 0.001 and pp.eval('ring2') == pp.eval('ns.Theme.border[1]') and pp.eval('ring1') != pp.eval('ring2'), pp.eval('tip'))
 pp.execute('P.scripts.OnClick(P); open1 = MeniscusArena ~= nil and MeniscusArena.shown; P.scripts.OnClick(P); open2 = MeniscusArena.shown; P.scripts.OnClick(P); open3 = MeniscusArena.shown')
 check('19g a click opens the window, another closes it, a third opens it again', pp.eval('open1') is True and pp.eval('open2') is False and pp.eval('open3') is True, (pp.eval('open1'), pp.eval('open2'), pp.eval('open3')))
@@ -1271,14 +1271,14 @@ real = L.LuaRuntime(unpack_returned_tuples=True)
 real.execute('ns = {}')
 real.execute(FLAG)
 check('14i the flag as shipped answers no; a feature never heard of: no', real.eval('ns.Feature("arena")') is False and real.eval('ns.Feature("nothing")') is False and real.eval('ns.Feature(nil)') is False)
-COUNT = 'local n, all = 0, 0; for _, tp in ipairs(ns.GUIDE) do for _, c in ipairs(tp.cards) do all = all + 1; if c[1] == "The Arena" or (c.cmd or ""):find("arena", 1, true) or c[2]:find("Arena", 1, true) then n = n + 1 end end end; return n, all'
+COUNT = 'local n, all = 0, 0; for _, tp in ipairs(ns.GUIDE) do for _, c in ipairs(tp.cards) do all = all + 1; if c[1] == "Curios" or (c.cmd or ""):find("curios", 1, true) or (c.cmd or ""):find("arena", 1, true) or c[2]:find("Arena", 1, true) or c[2]:find("Curios", 1, true) then n = n + 1 end end end; return n, all'
 g0, g1, g2 = book('Guide.lua', False), book('Guide.lua', True), book('Guide.lua', None)
 n0, all0 = g0.execute(COUNT)
 n1, all1 = g1.execute(COUNT)
 n2, all2 = g2.execute(COUNT)
 check('14j the guide: off, no card speaks of the Arena; on, its card is back; nothing else is lost', n0 == 0 and n1 == 1 and all1 == all0 + 1 and n2 == 0 and all2 == all0, (n0, n1, all0, all1))
 check('14k every card of a shelved feature names a flag that Core.lua has', g1.eval('(function() for _, tp in ipairs(ns.GUIDE) do for _, c in ipairs(tp.cards) do if c.feature and ns.FEATURES[c.feature] == nil then return false end end end return true end)()') is True)
-SAID = 'local out = {}; for v, lines in pairs(ns.NOTES) do for _, l in ipairs(lines) do if l:find("Arena", 1, true) or l:find("arena", 1, true) then out[#out + 1] = v end end end; table.sort(out); return table.concat(out, ",")'
+SAID = 'local out = {}; for v, lines in pairs(ns.NOTES) do for _, l in ipairs(lines) do if l:find("Arena", 1, true) or l:find("arena", 1, true) or l:find("Curios", 1, true) or l:find("curios", 1, true) then out[#out + 1] = v end end end; table.sort(out); return table.concat(out, ",")'
 t0, t1 = book('Notes.lua', False), book('Notes.lua', True)
 said0 = t0.execute(SAID)
 check('14l the notes: off, the versions that were all Arena are not shown and count as quiet; the map\'s note between them stays', all(t0.eval('ns.NOTES[%d]' % v) is None and t0.eval('ns.NOTES_QUIET[%d]' % v) is True for v in (912, 913, 915, 916, 917)) and t0.eval('ns.NOTES[914]') is not None)
@@ -1341,7 +1341,7 @@ check('15n the settings page hands its rows over the same way', 'if ns.Shelve th
 o4 = fresh(BLOCK + ' MinimalUIDB.features = { arena = true } ns.OpenShelf(MinimalUIDB)')
 check('15o this machine on: the module has its settings, the command, the ears', o4.eval('AR.db') is not None and o4.eval('type(ns.commands.arena)') == 'function' and o4.eval('type(KILL)') == 'function' and o4.eval('type(TALK)') == 'function')
 o5 = fresh(BLOCK + ' ns.OpenShelf(MinimalUIDB)')
-check('15p the saved file says nothing: the Arena is off as it ships', o5.eval('AR.db') is None and o5.eval('ns.commands.arena') is None and o5.eval('KILL') is None)
+check('15p the saved file says nothing: the Arena is off as it ships', o5.eval('AR.db') is None and o5.eval('ns.commands.arena') is None and o5.eval('ns.commands.curios') is None and o5.eval('KILL') is None)
 # the command
 m = machine('{ other = 1 }')
 m.execute('ns.FeatureCommand("arena on"); P1 = said(); ns.FeatureCommand(""); P2 = said()')
@@ -1860,7 +1860,7 @@ C_MajorFactions = { GetCurrentRenownLevel = function() return 0 end }
 Constants = { LegacyConsts = { LEGACY_REWARD_TRACK_FACTION_ID = 2802 } }
 ''')
 g.execute('ns.commands.arena("legacy"); p = PRINTS[#PRINTS]; L = MinimalUIDB.arenalegacy; all = table.concat(L, "\\n")')
-check('16bc /men arena legacy: what the game\'s own achievements say is counted, said and written down; the window is not opened',
+check('16bc /men curios legacy: what the game\'s own achievements say is counted, said and written down; the window is not opened',
       '2 categories' in g.eval('p') and '3 in all' in g.eval('p') and '1 done' in g.eval('p') and '2 about exploring' in g.eval('p') and g.eval('MeniscusArena') is None
       and 'gate' in g.eval('L[1]') and ': 0' in g.eval('L[1]') and 'Exploration: 2, done 1' in g.eval('all') and 'Explore Elwynn Forest [776] (done)' in g.eval('all') and 'Map Maker [777]' in g.eval('all')
       and 'Hero' not in g.eval('all') and 'Quests (under 96): 1, done 0' in g.eval('all'), (g.eval('p'), g.eval('all')))
@@ -1964,14 +1964,14 @@ check('17w in the fight a blow the suits made harder is RED and larger, one they
       and [xe('res[%d]' % i) for i in (1, 2, 3, 4)] == ['-12:0.96,0.24,0.2', '-9:0.6,0.6,0.64', '-10:1,1,1', '-7:0.62,0.78,0.96'] and xe('look0[2]') == 18 and xe('AR.FLOAT.hard') > xe('AR.FLOAT.num') > xe('AR.FLOAT.soft'),
       (xe('f1'), xe('k1'), xe('l1'), xe('f2'), xe('k2'), xe('l2'), xe('f3'), xe('k3'), xe('k4'), xe('k5'), [xe('res[%d]' % i) for i in (1, 2, 3, 4)]))
 check('17x the fight as played marks its own blows so', xe('(function() for _, e in ipairs(S.result.events) do if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == 4 and e.t == %d and e.s ~= 1 then return false end if (e.k == "hit" or e.k == "spell") and e.a == %d and e.s ~= nil then return false end end return true end)()' % (UP, DOWN, EVEN)) is True)
-check('17y the guide says there are suits', 'Might beats Guile' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
+check('17y the guide says there are suits', 'Might beats Guile' in guide[guide.index('"Curios"'):guide.index('\n', guide.index('"Curios"') + 200)])
 z = fresh('MinimalUIDB.bestiary = {}')
 z.execute('a = AR.Bank(); a.starter = true; AR.Add(a, { pc = { n = "Friend One", c = "ROGUE", l = 10 } }); ns.commands.arena(); TL = AR.Tiles')
 check('17z with nothing in the book a card has its suit all the same', z.eval('S.boss') is None and z.eval('TL[1].suit.key') == 'guile' and z.eval('TL[1].suit.arrow') is None and z.eval('TL[1].suit.icon.shown'))
 
 # 18. Explorer cards (0.1.934). The player: "how to leverage achievements to 'earn' cards. discover the whole
 # zone? earn a card that represents something happening in that zone's story ... (elwynn forest, Hogger, example)".
-# The game answers as it did on record (/men arena legacy, 2026-12-13): a list of categories, a count for each, and
+# The game answers as it did on record (/men curios legacy, 2026-12-13): a list of categories, a count for each, and
 # for an achievement its number, name, points, done, three of a date, its description, ..., earned by this character
 # (the thirteenth).
 GAME = r'''
@@ -2048,7 +2048,7 @@ check('18h what an owed card waits for, in words', we('AR.OwedWords("Elwynn Fore
 wx('n0, f0 = #a.deck, a.found; later(); AR.Sound("great"); great = heard(); later(); g = AR.FeatLook("a test"); p = said(); h = heard(); card = a.deck[#a.deck]')
 check('18i Elwynn Forest explored and Hogger killed: his card joins the deck, Epic, marked as that zone\'s; it is said, with the great find\'s sound',
       we('g') == 1 and we('#a.deck') == we('n0') + 1 and we('card.id') == 50 and we('card.q') == 4 and we('card.z') == 'Elwynn Forest' and we('card.n') == 'Hogger' and we('card.lv') == 1
-      and we('p').startswith('Elwynn Forest is explored! Hogger (') and 'EPIC' in we('p') and we('p').endswith('joins your deck as its signature card. (/men arena)') and ' || ' not in we('p') and we('h') == we('great') and we('h') != '', (we('p'), we('h')))
+      and we('p').startswith('Elwynn Forest is explored! Hogger (') and 'EPIC' in we('p') and we('p').endswith('joins your deck as its signature card. (/men curios)') and ' || ' not in we('p') and we('h') == we('great') and we('h') != '', (we('p'), we('h')))
 check('18j an earned card is not a find; the deck keeps which zone, which card, whose, and the game\'s number', we('a.found') == we('f0') and we('a.feats') == 1 and we('a.earned["Elwynn Forest"].u') == we('card.u') and we('a.earned["Elwynn Forest"].id') == 50
       and we('a.earned["Elwynn Forest"].a') == 776 and we('a.earned["Durotar"]') is None and we('AR.zones') == 7)
 wx('later(); g2 = AR.FeatLook("again"); p2 = said(); h2 = heard(); n2 = #a.deck')
@@ -2095,7 +2095,7 @@ check('18x entering the world looks too: Dun Morogh, done meanwhile, gives the r
 m = fresh(GAME)
 me, mx = m.eval, m.execute
 mx('game({ ex("Elwynn Forest", 776, true), ex("Durotar", 728, true), ex("Dun Morogh", 627, true), ex("The Barrens", 750, true), ex("Westfall", 802, true), ex("Loch Modan", 779, true, true), ex("Mulgore", 736, false) }); a = AR.Bank(); n0 = #a.deck; PRINTS = {}; heard(); later(); g = AR.FeatLook("t"); p = said(); h = heard()')
-check('18y six zones found explored at one look: one line for all, with how many cards and how many owed; one sound', me('g') == 4 and me('#a.deck') == me('n0') + 4 and me('p') == '6 zones are explored: 4 signature cards join your deck, 2 are owed. (/men arena)' and me('h') == me('(function() later(); AR.Sound("great"); return heard() end)()'), (me('p'), me('h')))
+check('18y six zones found explored at one look: one line for all, with how many cards and how many owed; one sound', me('g') == 4 and me('#a.deck') == me('n0') + 4 and me('p') == '6 zones are explored: 4 signature cards join your deck, 2 are owed. (/men curios)' and me('h') == me('(function() later(); AR.Sound("great"); return heard() end)()'), (me('p'), me('h')))
 check('18z each zone has the card the rule gives it', me('AR.Find(a, a.earned["Dun Morogh"].u).id') == 53 and me('AR.Find(a, a.earned["The Barrens"].u).id') == 56 and me('AR.Find(a, a.earned["Loch Modan"].u).id') == 59 and me('a.earned["Westfall"].u') is None and me('a.earned["Durotar"].told') is True
       and me('MinimalUIDB.arenafeat[1]') == 't: 7 zones to explore, 6 explored (1 by this character)' and me('#MinimalUIDB.arenafeat') == 7 and me('MinimalUIDB.arenafeat[3]') == 'owed: Durotar')
 mx('L = AR.FeatList(a)')
@@ -2157,12 +2157,12 @@ vx('AR:Toggle(hogTile.card); offT, offE, offF = gripOn(hogTile), hogTile.edge.c[
 check('18S a card of the party has its grip in the accent, its row ringed and lighter; out of the party none of the three; the row under the mouse is lighter still and goes back',
       ve('how') == 'in' and ve('inParty(hu)') is False and ve('onT') is True and ve('onE') > 0.5 and ve('offT') is False and ve('offE') == 0 and ve('onF') > ve('offF') and ve('overF') > ve('onF') and ve('backF') == ve('onF') and ve('hogTile.grip.dots[6].vcolor[1]') == 0.6 and ve('hogTile.grip.dots[6].vcolor[4]') == 0.55 and ve('hogTile.name.color[1]') != 0.9 and ve('TL[iP].name.color[1]') == 0.9 and ve('TL[iP].card == plain')
       and ve('hogTile.edge.inset') == 0 and ve('hogTile.fill.inset') == 1, (ve('onE'), ve('onF'), ve('offF'), ve('overF')))
-arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
+arena_card = guide[guide.index('"Curios"'):guide.index('\n', guide.index('"Curios"') + 200)]
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
-      'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier; an ability found is slammed down there too. /men arena fanfare turns that off, and /men arena find epic or find ability shows you one.' in arena_card and 'A card of someone you talked to can do one thing that fits their trade.' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
+      'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier; an ability found is slammed down there too. /men curios fanfare turns that off, and /men curios find epic or find ability shows you one.' in arena_card and 'A card of someone you talked to can do one thing that fits their trade.' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men curios portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men curios fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain attacks land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'its spells do not, nor do the attacks of one with reach, which Sorcery cards and hunters have' in arena_card
       and 'the quickest acts first, by Agility, and a boss, an elite or a rare attacks twice. Each other enemy attacks once a round,' in arena_card and "Choose a zone in the menu over the enemy's side and beside it the level to fight at, your party's own unless you choose another, and press Reveal: who you meet is shown, mostly a pack near that level" in arena_card and "The discs under a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three to six creatures in a front and a back row of their own. Now and then an elite or a rare leads the group and takes three of its six places (a rare two); a boss stands alone." in arena_card and "The menu between the two rows' headings keeps five parties: the board is kept in the one chosen as you change it, and choosing another puts its cards on the board." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. Click the picture to turn it over: the card's notes are on its back. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, and a creature leans to the schools of its own kind. A few go by the party: stronger or weaker for each other Beast, Demon or Humanoid in it (a player\'s card is a Humanoid). Some are always on: never used and with no cooldown, they hold for as long as their card stands, a few of them for the whole party. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses (a check where it is always on), what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The tray is your inventory: abilities under one tab, weapons under the other, and its menu shows one school, or one kind of weapon, alone. With a card's page open, a heal, a regen and a shield say what they would give on that card. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in arena_card and "shows the card and asks before it is gone: Keep, its points, or luck. Points, more for a higher tier, wait and are placed on any card\'s page with the plus under a stat, as the points of a level are; luck makes your next finds roll for a tier twice and keep the better. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. An ability it came with is lost with it." in arena_card and "given up for one ability" not in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each other enemy attacks once a round, your cards go for any enemy in front unless a rule says which' in arena_card and 'won when all of them are down' in arena_card and 'A card that falls in a fight you win earns half the xp and pays two pips; in a fight you lose it is spent.' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
-check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
+check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"Curios"'):guide.index('\n', guide.index('"Curios"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
 # typical functionality", then "Build five seats". A party of five in a front and a back row, the order
@@ -2791,9 +2791,9 @@ check('22p a signature card given for a zone explored is shown too, and says wha
 fx('PRINTS = {}; ns.commands.arena("fanfare"); offSaid = PRINTS[#PRINTS]; offDb = AR.db.fanfare; n0 = #a.deck; AR.Tell(epic); offShown = F.shown; offWait = #AR.fanQueue; offTold = PRINTS[#PRINTS]')
 fx('ns.commands.arena("find legendary"); sWord = F.tier.text; sShown = F.shown; sWho = F.card.f.card; sDeck = #a.deck; sLast = a.deck[#a.deck]; sQ = sLast.q; run(F.plan.total + 0.1); ns.commands.arena("find 2"); sWord2 = F.tier.text; run(F.plan.total + 0.1); ns.commands.arena("find"); sWord3 = F.tier.text; run(F.plan.total + 0.1); ns.commands.arena("find Rare"); sWord4 = F.tier.text; run(F.plan.total + 0.1)')
 fx('ns.commands.arena("fanfare"); onSaid = PRINTS[#PRINTS]; onDb = AR.db.fanfare; AR.Tell(epic); onShown = F.shown; run(F.plan.total + 0.1); opened = OPENED')
-check('22q "/men arena fanfare" turns the show off and on and says so; off, a find is told and nothing is shown',
+check('22q "/men curios fanfare" turns the show off and on and says so; off, a find is told and nothing is shown',
       fe('offSaid') == 'A card or an ability found is shown on the screen: off.' and fe('offDb') is False and fe('offShown') is False and fe('offWait') == 0 and 'A card!' in fe('offTold') and fe('onSaid') == 'A card or an ability found is shown on the screen: on.' and fe('onDb') is True and fe('onShown'), (fe('offSaid'), fe('offShown'), fe('onSaid')))
-check('22r "/men arena find <tier>" plays the show for a tier, by its word or its number, with your newest card, though the show is switched off: nothing is found, the card itself is not changed, and the window is not opened; with no tier named it is the card\'s own',
+check('22r "/men curios find <tier>" plays the show for a tier, by its word or its number, with your newest card, though the show is switched off: nothing is found, the card itself is not changed, and the window is not opened; with no tier named it is the card\'s own',
       fe('sShown') and fe('sWord') == 'LEGENDARY' and fe('sWho ~= sLast') and fe('sWho.id == sLast.id') and fe('sDeck == n0') and fe('#a.deck == n0') and fe('sQ') == 4 and fe('sLast.q') == 4 and fe('sWord2') == 'Uncommon' and fe('sWord3') == 'EPIC' and fe('sWord4') == 'Rare' and not fe('MeniscusArena and MeniscusArena.shown'),
       (fe('sWord'), fe('sWord2'), fe('sWord3'), fe('sWord4'), fe('sQ')))
 fx('ns.commands.arena(); win = MeniscusArena; C = AR.Cards; among = false; for i = 1, #C do if C[i] == F.card then among = true end end; AR:Toggle(found); seatedN = #a.party; AR.Tell(rare); winShown = win.shown; fShown = F.shown; c1f = C[1].f; run(F.plan.total + 0.1)')
@@ -2836,7 +2836,7 @@ check('23e the card a find is shown with is framed like a card: head and shoulde
 lx('PRINTS = {}; ns.commands.arena("portrait whole"); saidW = PRINTS[#PRINTS]; allW = true; for i = 1, #C do local m = C[i].model; if not (m.zoom == 0 and m.back == 1.3 and m.facing == 0.45) then allW = false end end; fanW = fm.zoom; pageW = pm.zoom; dbW = AR.db.portrait')
 lx('ns.commands.arena("portrait"); saidB = PRINTS[#PRINTS]; allB = true; for i = 1, #C do local m = C[i].model; if not (m.zoom == 0.6 and m.back == 1.25 and m.facing == 0.45) then allB = false end end; fanB = fm.zoom; dbB = AR.db.portrait; ns.commands.arena("portrait"); dbF = AR.db.portrait; ns.commands.arena("portrait bust"); dbB2 = AR.db.portrait')
 lx('n0 = #PRINTS; ns.commands.arena("portrait sideways"); saidBad = PRINTS[#PRINTS]; dbBad = AR.db.portrait; opened = MeniscusArena.shown')
-check('23f "/men arena portrait whole" frames every card on the board and in the show as the whole figure at once, turned as a whole figure is, and says so; the word alone flips it back and forth; "bust" names the other; a page stays the whole figure throughout; a word that is no way says the two ways and changes nothing',
+check('23f "/men curios portrait whole" frames every card on the board and in the show as the whole figure at once, turned as a whole figure is, and says so; the word alone flips it back and forth; "bust" names the other; a page stays the whole figure throughout; a word that is no way says the two ways and changes nothing',
       le('saidW') == "A card's picture: the whole figure." and le('allW') and le('fanW') == 0 and le('pageW') == 0 and le('dbW') == 'whole' and le('saidB') == "A card's picture: head and shoulders." and le('allB') and le('fanB') == 0.6 and le('dbB') == 'bust' and le('dbF') == 'whole' and le('dbB2') == 'bust'
       and le('saidBad') == "A card's picture can be: bust (head and shoulders) or whole (the whole figure)." and le('dbBad') == 'bust' and le('pm.zoom') == 0 and le('AR.LookOf("page")') == 'whole', (le('saidW'), le('allW'), le('saidB'), le('allB'), le('saidBad')))
 lx('AR.db.portrait = "whole"; nw = AR.Add(a, { id = 13 }); AR:Toggle(nw); AR:Refresh(); seatedZoom = nil; for i = 1, 5 do if C[i].f and C[i].f.card == nw then seatedZoom = C[i].model.zoom .. "/" .. C[i].model.back end end; AR.db.portrait = "nonsense"; lookN = AR.LookOf("card"); AR.db.portrait = nil')
@@ -3330,7 +3330,7 @@ check('25h an ability levels by itself, by every USE of it in a fight (0.1.1018;
       (ae('rises'), ae('words'), ae('x1'), ae('x2'), ae('x3'), ae('x3b'), ae('x3c'), ae('x4'), ae('l4'), ae('g2lv'), ae('g2xp')))
 ax('PRINTS = {}; nA, nD, rl = #a.abils, #a.deck, a.rolls; kc, ki = AR.KillRoll(10, fixed(0.5, 1 / 30 - 0.001, 0.999)); told = PRINTS[#PRINTS]; kc2, ki2 = AR.KillRoll(10, fixed(0.5, 1 / 30)); kc3, ki3 = AR.KillRoll(10, fixed(0.5, 0, 0)); kc4, ki4 = AR.KillRoll(10, fixed(0.5, 0, 0.126)); pool10 = AR.AbilPool(AR.Fighter(10, 1))')
 check('25i a kill throws for an ability apart from its throw for a card (one in thirty; one in ten of an elite, one in three of a rare, one in two of a world boss): any of the hundred, whatever the creature (the throw after the chance says whether it is one of the schools the creature leans to: 26r); it is said in the chat, and no card comes with it',
-      ae('kc') is None and ae('ki.d') == 'carapace' and ae('ki.lv') == 1 and ae('told') == 'An ability! Carapace. (/men arena)' and ae('ki2') is None and ae('#pool10') > 8 and ae('ki3.d') == ae('pool10[1]') and ae('ki4.d') == ae('pool10[math.floor(0.126 * #pool10) + 1]') and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
+      ae('kc') is None and ae('ki.d') == 'carapace' and ae('ki.lv') == 1 and ae('told') == 'An ability! Carapace. (/men curios)' and ae('ki2') is None and ae('#pool10') > 8 and ae('ki3.d') == ae('pool10[1]') and ae('ki4.d') == ae('pool10[math.floor(0.126 * #pool10) + 1]') and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
       and ae('AR.ABIL_DROP.kill') == 1 / 30 and ae('AR.ABIL_DROP.elite') == 1 / 10 and ae('AR.ABIL_DROP.rare') == 1 / 3 and ae('AR.ABIL_DROP.rareelite') == 1 / 3 and ae('AR.ABIL_DROP.worldboss') == 1 / 2 and ae('AR.DROP.kill') == 1 / 50, (ae('told'), ae('ki4.d')))
 # on the page and in the tray
 ax('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank(); LY = AR.Layout; TR = win.tray; TC = TR.cards; C[1].scripts.OnClick(C[1]); pg = win.page; SL = pg.aslots; OW = pg.aown; c1 = S.cards[1]; f1 = AR.OfCard(c1, 1); nS = AR.AbilSlots(c1, f1)')
@@ -4041,7 +4041,7 @@ check('30h a kill that gives a card and an ability: the card is shown first and 
       and ae('second.abilOn') is True and ae('second.cardOn') is False and ae('second.isAbil') is True and ae('second.d == second.want') and ae('second.wait') == 0 and ae('second.sit == AR.ABPOMP[1].sit') and ae('second.ph') == 'slam'
       and ae('litFr > 0') and ae('cut') == 0.8 and ae('third.abilOn') is False and ae('third.cardOn') is True and ae('third.who') is True and ae('third.ghosts') is False and ae('third.words') is False and ae('third.fr') == 0 and not ae('third.isAbil') and ae('third.tier') == 'Rare' and ae('done3') is False,
       (ae('both.wait'), ae('both.cardOn'), ae('both.abilOn'), ae('both.sit'), ae('second.abilOn'), ae('second.ph'), ae('third.cardOn'), ae('third.fr')))
-check('30i no more than six wait; what is no ability is not shown; switched off ("/men arena fanfare") an ability is told and not shown; "/men arena find ability 3" plays the show at a level though it is off, and "find ability" at the first: nothing is found',
+check('30i no more than six wait; what is no ability is not shown; switched off ("/men curios fanfare") an ability is told and not shown; "/men curios find ability 3" plays the show at a level though it is off, and "find ability" at the first: nothing is found',
       ae('many') == 6 and ae('note') == 2 and ae('unknown') is False and ae('unknownNil') is False and ae('stillOff') is False and ae('off.shown') is False and ae('off.wait') == 0 and 'An ability!' in ae('off.told')
       and ae('look.shown') is True and ae('look.abil') is True and ae('look.lv') == 3 and ae('look.lvl') == '+2' and ae('look.tray == trayN') and ae('#a.abils == trayN') and ae('look.known') is True and ae('look1') == 1,
       (ae('many'), ae('note'), ae('off.shown'), ae('look.shown'), ae('look.lv'), ae('look.lvl'), ae('look1')))
@@ -4490,7 +4490,7 @@ check('36b the standings as the game tells them, by the faction\'s name: its num
       he('nst') == 2 and he('st.Lakeside.id') == 11 and he('st.Lakeside.r') == 5 and he('st["Other Folk"].r') == 8 and he('st.Guilds') is None)
 check('36c Friendly gives nothing; Honored gives that standing\'s hero at once where the book has them: a Rare card, marked as the faction\'s, said in one line with the great sound, not counted as a find; a second look gives no second',
       he('g5') == 0 and he('p5') == '' and he('recs5') is None and he('g6') == 1 and he('c6.id') == 60 and he('c6.q') == 3 and he('c6.h') == 'Lakeside' and he('c6.hs') == 6 and he('c6.l') == 40 and he('c6.n') == 'Captain Brook'
-      and he('p6') == 'Honored with Lakeside! Captain Brook (|cff0070ddRARE|r) joins your deck. (/men arena)' and he('h6') != '' and he('h6') == he('(function() later(); AR.Sound("great"); return heard() end)()')
+      and he('p6') == 'Honored with Lakeside! Captain Brook (|cff0070ddRARE|r) joins your deck. (/men curios)' and he('h6') != '' and he('h6') == he('(function() later(); AR.Sound("great"); return heard() end)()')
       and he('a.found') == he('f0') and he('#a.deck') == he('n0') + 1 and he('g6b') == 0 and he('p6b') == '' and he('n6') == he('n0') + 1 and he('rec("Lakeside:6").id') == 60,
       (he('g6'), he('p6'), he('h6')))
 hx(r"""
@@ -4509,7 +4509,7 @@ check('36d Revered with a hero nobody has met: the card is owed, said once ("Mee
       and he('s1') is False and he('s2') is False and he('s3') is False and he('s4') is False and he('seen0') is None and he('n7') == he('n0') + 1, (he('p7'), he('s1'), he('s2'), he('s3')))
 check('36e pointed at (the ears hear it), the hero is kept by the Arena itself, under another name it goes by too, and the card owed comes at once: an Epic, a fighter made of what was seen; seen again, nothing more',
       he('regT') is True and he('regM') is True and he('regF') is True and he('sh.n') == 'Ames' and he('sh.l') == 55 and he('sh.cl') == 'elite' and he('sh.t') == 'Humanoid'
-      and he('p8') == 'Revered with Lakeside! Ames (|cffa335edEPIC|r) joins your deck. (/men arena)' and he('c7.id') == 777 and he('c7.q') == 4 and he('c7.h') == 'Lakeside' and he('c7.hs') == 7 and he('c7.l') == 55
+      and he('p8') == 'Revered with Lakeside! Ames (|cffa335edEPIC|r) joins your deck. (/men curios)' and he('c7.id') == 777 and he('c7.q') == 4 and he('c7.h') == 'Lakeside' and he('c7.hs') == 7 and he('c7.l') == 55
       and he('f7.name') == 'Ames' and he('f7.lvl') == 55 and he('f7.rank') == 'elite' and he('f7.folk') is True and he('AR.Fighter(777, 1)') is None and he('n8') == he('n0') + 2 and he('p8b') == '', (he('p8'), he('n8'), he('n0')))
 hx(r"""
 k0 = a.rolls; kc, ka = AR.KillRoll(61, fixed(0)); kr = a.rolls; pk = said(); kc2 = AR.KillRoll(62, fixed(0)); kr2 = a.rolls; said()
@@ -4543,9 +4543,9 @@ PRINTS = {}; ns.commands.arena("heroes"); rp = said()
 """)
 check('36i Exalted reached at one stride: every standing under it has its hero, each of its tier (a Legendary at Exalted, one you can also kill), the one not met owed; three lines are each said',
       he('g9') == 2 and he('#a.deck') == he('nb') + 2 and he('cG.id') == 31 and he('cG.q') == 3 and he('fG.name') == 'Guard' and he('cT.id') == 61 and he('cT.q') == 5 and he('rec("Hillfolk:7").u') is None and he('rec("Hillfolk:7").told') is True
-      and he('p9') == 'Honored with Hillfolk! Guard (|cff0070ddRARE|r) joins your deck. (/men arena) || Revered with Hillfolk. Meet Elder Moss for the card. || Exalted with Hillfolk! Thane Ruk (|cffff7f00LEGENDARY|r) joins your deck. (/men arena)'
+      and he('p9') == 'Honored with Hillfolk! Guard (|cff0070ddRARE|r) joins your deck. (/men curios) || Revered with Hillfolk. Meet Elder Moss for the card. || Exalted with Hillfolk! Thane Ruk (|cffff7f00LEGENDARY|r) joins your deck. (/men curios)'
       and he('foot2') == 'Heroes: 4 cards · 1 owed' and 'Hillfolk · Revered | owed' in he('ft2') and 'Meet Elder Moss.' in he('ft2'), (he('g9'), he('p9'), he('foot2')))
-check('36j /men arena heroes: each faction the game told of, your standing, and its heroes: yours, owed, or still ahead',
+check('36j /men curios heroes: each faction the game told of, your standing, and its heroes: yours, owed, or still ahead',
       he('rp') == 'Lakeside, Revered: Honored Captain Brook (yours) · Revered Warden Ames (yours) · Exalted Queen Ora || Hillfolk, Exalted: Honored Guard (yours) · Revered Elder Moss (owed) · Exalted Thane Ruk (yours)', he('rp'))
 hx(r"""
 -- a faction under a header folded shut is not in the list: asked for by its number; a faction under its other name is the same
@@ -4562,7 +4562,7 @@ check('36k a faction not in the list (its header folded shut) is asked for by it
       he('g10') == 0 and he('p10') == 'Exalted with Lakeside. Meet Queen Ora for the card.' and he('r10') == 8 and he('g11') == 0 and he('p11') == '' and he('#a.deck') >= he('nd') - 1 and he('keys') == 6, (he('g10'), he('p10'), he('g11'), he('keys')))
 check('36l a standing that falls takes nothing back and gives nothing; a hero\'s card that left the deck is not given a second time; a standing said to change three times is one look a moment on, which gives a card owed for a hero seen meanwhile (a level the game will not say: your own)',
       he('g12') == 0 and he('nd2') == he('nd') - 1 and he('r12') == 4 and he('tw') == 1 and he('waiting') is True and he('again') == 1 and he('cM.id') == 888 and he('cM.l') == 12 and he('cM.q') == 4
-      and he('p13') == 'Revered with Hillfolk! Elder Moss (|cffa335edEPIC|r) joins your deck. (/men arena)', (he('g12'), he('tw'), he('again'), he('p13')))
+      and he('p13') == 'Revered with Hillfolk! Elder Moss (|cffa335edEPIC|r) joins your deck. (/men curios)', (he('g12'), he('tw'), he('again'), he('p13')))
 check('36m what was seen and done is on record in words, the last twelve',
       he('#MinimalUIDB.arenahero') == 12 and he('notes6') == 't: 2 factions with heroes, 1 told by the game (Lakeside 5) || t: 2 factions with heroes, 1 told by the game (Lakeside 6) || given: Lakeside 6 = Captain Brook'
       and 'owed: Lakeside 7' in he('notes') and 'seen: Ames' in he('notes') and 'given: Hillfolk 7 = Elder Moss' in he('notes') and 'a standing changed: 2 factions with heroes' in he('notes') and 'given: Lakeside 6' not in he('notes'), (he('notes6'), he('notes')))
@@ -4576,7 +4576,7 @@ C_Reputation = { GetNumFactions = function() error("no") end, GetFactionDataByIn
 C_Reputation = keep; keepDB = MinimalUIDB; MinimalUIDB = nil; g5 = AR.HeroLook("t"); s5 = AR.HeroSee("target"); i5 = AR.IsHero(61); MinimalUIDB = keepDB
 """)
 check('36n six standings found reached at one look: one line for all, with how many heroes join and how many are owed; a deck of heroes alone still gets its first cards',
-      me2('g') == 3 and me2('#a.deck') >= me2('n0') + 3 and me2('p') == '6 standings reached: 3 heroes join your deck, 3 are owed. (/men arena)' and me2('st') > 0, (me2('g'), me2('p'), me2('st')))
+      me2('g') == 3 and me2('#a.deck') >= me2('n0') + 3 and me2('p') == '6 standings reached: 3 heroes join your deck, 3 are owed. (/men curios)' and me2('st') > 0, (me2('g'), me2('p'), me2('st')))
 check('36o a game without the reputation calls, or one that will not count its factions: nothing given, the reason on record once; with no saved settings a look and a sight do nothing and nobody is asked about faults nothing',
       me2('g2') == 0 and me2('g3') == 0 and 'not there' in me2('why') and me2('g4') == 0 and 'no count' in me2('why4') and me2('g5') == 0 and me2('s5') is False and me2('i5') is False, (me2('why'), me2('why4'), me2('nn')))
 wo = heroes()
@@ -4592,7 +4592,7 @@ T2[3] = 7; a.heroSeen[998] = nil; UNITS.target = nil; PRINTS = {}; ns.commands.a
 check('36p a faction the game tells only under its other name is that faction; a player with a hero\'s name is not kept even where the game numbers them as a creature; a level the game will not say is not kept',
       oe('g1') == 1 and oe('c1.id') == 60 and oe('c1.h') == 'Lakeside' and oe('s1') is False and oe('k1') is None and oe('s2') is True and oe('k2.n') == 'Ames' and oe('k2.l') is None and oe('k2.cl') == 'worldboss',
       (oe('g1'), oe('s1'), oe('s2'), oe('k2.l')))
-check('36q looked at as the world is entered and as the window opens, and before /men arena heroes answers',
+check('36q looked at as the world is entered and as the window opens, and before /men curios heroes answers',
       oe('n2') == oe('n1') + 1 and oe('cW.id') == 31 and oe('cB') is None and oe('n3') > oe('n2') and oe('cO.id') == 61 and oe('r7.told') is True and 'Revered Warden Ames (owed)' in oe('rp') and 'Meet Warden Ames for the card.' in oe('rp'),
       (oe('n1'), oe('n2'), oe('n3'), oe('rp')))
 
@@ -4742,7 +4742,7 @@ AR.db.fanfare = false; ns.commands.arena("levelup"); AR.db.fanfare = nil
 smp = { on = { C[1].lvfx.on, C[2].lvfx.on, C[3].lvfx.on }, t = { C[1].lvfx.title.text, C[2].lvfx.title.text, C[3].lvfx.title.text }, t0 = C[1].lvfx.t, kept = S.cards[1].lv == lvs[1], said = #PRINTS }
 AR.Tick(nil, 0.01); smpNow = C[1].lvfx.white.shown
 """)
-check('38g /men arena levelup plays it on every card at the table, at once, as if each had risen a level (the cards themselves untouched), though the shows are switched off',
+check('38g /men curios levelup plays it on every card at the table, at once, as if each had risen a level (the cards themselves untouched), though the shows are switched off',
       ve_('smp.on[1]') and ve_('smp.on[2]') and ve_('smp.on[3]') and ve_('smp.t[1]') == 'LEVEL ' + str(ve_('lvs[1] + 1')) and ve_('smp.t[3]') == 'LEVEL ' + str(ve_('lvs[3] + 1')) and ve_('smp.t0') == 0 and ve_('smp.kept') and ve_('smp.said') == 0 and ve_('smpNow'),
       (ve_('smp.t[1]'), ve_('smp.t0'), ve_('smp.said')))
 vb = fresh()
@@ -5276,7 +5276,7 @@ check('43b who is shown: a card of your party (a humanoid before any other), you
 check('43b2 with nobody in the party a card of the deck stands in on the sheet, a humanoid before any other; a party with no humanoid gives way to one in the deck, and a party\'s humanoid to none; and with no deck to read there is still a sheet (you, your target)',
       we_('d0 ~= nil and d0.key ~= nil') and we_('d0.key').startswith('card ') and we_('d0.human') is False and we_('d1.id') == 13 and we_('d1.human') is True and we_('d1.key') == 'card 13' and we_('d2.id') == 13 and we_('d3.id') == 13 and we_('okNo') is True and we_('dNo[1].key') == 'you',
       (we_('d0 and d0.key'), we_('d0 and d0.human'), we_('d1 and d1.key'), we_('okNo')))
-check('43c /men arena weapon <item> shows a sheet: each of them in the three kinds of frame, the item handed over a moment later by the call that kind has (TryOn and unsheathed, EquipItem), and a frame with no such call says so',
+check('43c /men curios weapon <item> shows a sheet: each of them in the three kinds of frame, the item handed over a moment later by the call that kind has (TryOn and unsheathed, EquipItem), and a frame with no such call says so',
       we_('before.shown') and we_('before.cells') == 9 and we_('before.timers') == 9 and we_('before.said1') is None and we_('before.head') == 'In hand: item 12345' and we_('before.prints') == 0
       and we_('got.pm') == 'no call for an item, model there' and we_('got.du') == 'TryOn = 0, SetSheathed ok, model there' and we_('got.cm') == 'EquipItem ok, SetSheathed ok, model there'.replace(', SetSheathed ok', '')
       and we_('got.tried[1]') == 'item:12345' and we_('got.tried[2]') == 'MAINHANDSLOT' and we_('got.eq') == 12345 and we_('got.sheath') is False and we_('got.unit2') == 'target' and we_('got.unit3') == 'player' and we_('got.cr') == 13
@@ -6129,7 +6129,7 @@ BAGS[0][1] = 102; PRINTS = {}; ns.commands.arena("weapon card"); aidGot = b.arms
 check('47H with no weapon known a kill throws no dice for one, and is the kill it was; with some known a kill has a third throw',
       de7('none') is None and de7('throws0') == 0 and de7('kw0') is None and de7('killThrows1') == de7('killThrows0') + 1 and de7('kw1') is None and de7('pool') == '101,102,105,107' and de7('cards0') == 0, (de7('throws0'), de7('killThrows0'), de7('killThrows1'), de7('pool'), de7('cards0')))
 check('47I a kill gives a weapon card one time in forty (an elite, a rare, more often): one of the known ones, among the free, told by its name, heard as a find and shown on the screen; the same weapon again is another card',
-      de7('CH') == 1 / 40 and de7('miss') is None and de7('throwsMiss') == 1 and de7('throwsHit') == 2 and de7('hitIs') == '101:sword:1:Old Blade' and de7('inFree') is True and de7('cards1') == 1 and de7('told') == 'A weapon! Old Blade. (/men arena)' and de7('snd') == de7('FIND') and de7('snd') != '' and de7('shownArm') == 101
+      de7('CH') == 1 / 40 and de7('miss') is None and de7('throwsMiss') == 1 and de7('throwsHit') == 2 and de7('hitIs') == '101:sword:1:Old Blade' and de7('inFree') is True and de7('cards1') == 1 and de7('told') == 'A weapon! Old Blade. (/men curios)' and de7('snd') == de7('FIND') and de7('snd') != '' and de7('shownArm') == 101
       and de7('two') is True and de7('eliteNo') is None and de7('eliteYes') is True and de7('rareYes') is True and de7('AR.ARM_DROP.elite') > de7('CH') and de7('third') == 101 and de7('after') == de7('before') + 1 and de7('kc2') is None and de7('ka2') is None,
       (de7('miss'), de7('throwsHit'), de7('hitIs'), de7('told'), de7('two'), de7('eliteYes'), de7('third')))
 check('47J which one: a share by its power, the strongest the rarest (16, 8, 4, 2, 1); over many kills about one in forty, most of them the weakest',
@@ -6141,7 +6141,7 @@ check('47K the cards 0.1.1027 handed out are taken back ("Take them back"), the 
       and de7('late.free') == 0 and de7('late.held') is None and de7('late.pool') == '101,105' and de7('late.keptP') == 4 and de7('late.keptN') == 'Kept' and de7('late.odd') is None and de7('late.deck') == 1,
       (de7('newBack'), de7('mig.back'), de7('mig.pool'), de7('mig.free'), de7('mig.held'), de7('mig.n'), de7('kept.free'), de7('kept.held'), de7('kept.u'), de7('late.free'), de7('late.held'), de7('late.pool'), de7('late.keptP'), de7('late.odd')))
 check('47L the test aid gives one of the known weapons at once, looking at the bags first; with none known it says so and gives none',
-      'No weapon is known yet' in str(de7('aidNone')) and de7('aidNoCard') == 0 and de7('aidGot') == 102 and de7('aidSaid') == 'A weapon! Hooked Axe. (/men arena)', (de7('aidNone'), de7('aidGot'), de7('aidSaid')))
+      'No weapon is known yet' in str(de7('aidNone')) and de7('aidNoCard') == 0 and de7('aidGot') == 102 and de7('aidSaid') == 'A weapon! Hooked Axe. (/men curios)', (de7('aidNone'), de7('aidGot'), de7('aidSaid')))
 
 dx7(r"""
 -- a weapon found is shown as an ability found is: its own small card, its name, "New weapon"
@@ -7151,7 +7151,7 @@ check('56c what a picture was asked to do is on record, once for each kind of pi
       fe6('nKeys') == 1 and fe6('key1') == 'plain %s -' % fe6('tostring(C[1].f.id)') and fe6('line1') == 'PlayerModel, asked 16: went through, has 0 16 60' and fe6('asked2') == 2 and fe6('anim1') == 16 and fe6('AR.ANIM_SPAN') == 160 and fe6('keys3') == 'armed %s wand | plain %s -' % (fe6('tostring(C[1].f.id)'), fe6('tostring(C[1].f.id)')), (fe6('nKeys'), fe6('key1'), fe6('line1'), fe6('asked2'), fe6('anim1'), fe6('keys3')))
 check('56d a picture that refuses the movement breaks no step, and that is on record with the game\'s words; one that can\'t be asked what it has says so',
       fe6('okStep') is True and fe6('line2').startswith('PlayerModel, asked 16: failed, ') and 'no such movement' in fe6('line2') and fe6('line2').endswith(', has no HasAnimation'), (fe6('okStep'), fe6('line2')))
-check('56e "/men arena anim <n>" asks movement n of every picture at the table and says of how many; each is on record once more, beside what was there; without a number it is no such command; no name is kept',
+check('56e "/men curios anim <n>" asks movement n of every picture at the table and says of how many; each is on record once more, beside what was there; without a number it is no such command; no name is kept',
       fe6('tried.anim') == 60 and fe6('tried.said') == 'Movement 60 asked of %d pictures.' % fe6('nUpC') and fe6('nUpC') >= 2 and fe6('nUpC') < fe6('#C') and fe6('tried.n') == fe6('nUpC') and fe6('tried.anim2') == 61 and fe6('recs') >= 1 and ', asked 60: went through, has 60 | ' in fe6('line3') and ', asked 61: went through, has 60' in fe6('line3')
       and fe6('notOne') is True and fe6('noName') is True, (fe6('tried.anim'), fe6('tried.said'), fe6('tried.n'), fe6('tried.anim2'), fe6('recs'), fe6('line3'), fe6('notOne')))
 check('56f a card\'s creature by its name, for "another <name>": the card\'s own name; the book\'s where the card has none; "card" for no card; never nothing',
@@ -8562,7 +8562,7 @@ function foot(b) return (b.turn.shown and b.turn.file:match("micro_([%w_]+)%.tga
 footBond = foot(cardOf("packbond")); footMaul = foot(cardOf("maul"))
 nB = #a.abils; ns.commands.arena("ability Quicksilver"); gotD = a.abils[#a.abils].d; nG = #a.abils; ns.commands.arena("ability nosuch"); nN = #a.abils; ns.commands.arena("ability"); nR = #a.abils
 """)
-check('68p to try one: "/men arena ability" with its name gives that one, an unknown name nothing, and without a name any, as before',
+check('68p to try one: "/men curios ability" with its name gives that one, an unknown name nothing, and without a name any, as before',
       e69('gotD') == 'quicksilver' and e69('nG') == e69('nB') + 1 and e69('nN') == e69('nG') and e69('nR') == e69('nG') + 1, (e69('gotD'), e69('nB'), e69('nG'), e69('nN'), e69('nR')))
 check('68m slotted on a card it is the card\'s as any ability is, and no rule is made for it (nor can one be set to it, nor is one that names it kept); Thick Hide\'s health is the card\'s own from the start, more at its level; a fight leaves it nearer its next level',
       e69('put1') is True and e69('rules1') == 0 and e69('has1') is True and e69('rulesOf1') == 0 and e69('hp1') == int(e69('hp0') * 1.12 + 0.5) and e69('hp5') == int(e69('hp0') * (1 + 0.12 * 1.4) + 0.5) and e69('listed') == 1 and e69('set') is True and e69('after') == 'strike' and e69('#card.r') == 0 and e69('xpA') == e69('xpB') + 2,
@@ -9807,6 +9807,23 @@ AR.SUIT_LEAN = false; AR.FOE = nil; AR.HEALTH_HITS = nil
 """)
 check('83l with the lean a pack, and a boss alone, is brought to 1.125 times what it was brought to (1.35 times five ordinary cards in all); without the lean to what it was; the yardstick itself is as it was, and a pack not matched at all is as its creatures made it',
       ue3('knobFoe') == '1.2/1.125' and ue3('packs') is True and ue3('asIs83') == (100 + 200 + 300 + 400) * 120, (ue3('knobFoe'), ue3('plainPack'), ue3('leanPack'), ue3('yard'), ue3('asIs83')))
+# 84. THE NAME IS CURIOS (0.1.1091). The player: "i've been feeling anti-"Arena" for a bit ... it's not really an arena anymore", and of the names put to them: "i like Curios", "yes, rename it to Curios".
+c4 = fresh()
+ce4, cx4 = c4.eval, c4.execute
+cx4('same = ns.commands.curios == ns.commands.arena and type(ns.commands.curios) == "function"; MinimalUIDB.arena = nil; ns.commands.curios(); up = MeniscusArena and MeniscusArena.shown; n0 = #PRINTS; ns.commands.curios("sounds"); said = PRINTS[#PRINTS]; ns.commands.arena("sounds"); said2 = PRINTS[#PRINTS]')
+off4 = fresh('ns.FEATURES.arena = false')
+code84 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
+card84 = guide[guide.index('        { "Curios",\n'):guide.index('feature = "arena" }')]
+check('84a /men curios is the command, and /men arena the same one still; it opens the window and its words say Curios; switched off there is neither',
+      ce4('same') is True and ce4('up') is True and ce4('said') == 'Curios sounds: off.' and ce4('said2') == 'Curios sounds: on.' and off4.eval('ns.commands.curios') is None and off4.eval('ns.commands.arena') is None, (ce4('same'), ce4('up'), ce4('said'), ce4('said2')))
+check('84b nothing a player reads in the game\'s file says Arena: no line of code has "the arena", "The Arena", "Arena sounds" or "/men arena" in it; the window and the pip\'s tooltip are named Curios, and a find points at /men curios',
+      'he arena' not in code84 and 'The Arena' not in code84 and 'Arena sounds' not in code84 and '/men arena' not in code84 and 'win.shell:SetTitle("Curios")' in code84 and 'GameTooltip:SetText("Curios", 1, 1, 1)' in code84
+      and code84.count('(/men curios)"') == 7 and code84.count('"Curios is switched off."') == 10 and '"Curios needs the bestiary."' in code84 and '"Curios needs creatures from your bestiary. Go and meet some."' in code84
+      and '"Curios could not be set up (the fault is on record)."' in code84, (code84.count('(/men curios)"'), code84.count('"Curios is switched off."')))
+check('84c the guide\'s card is titled Curios and every command in it is /men curios; the settings row, its search words (the old name finds it) and both help lines; the pill on the bestiary',
+      'Arena' not in card84 and '/men arena' not in guide and card84.count('/men curios') == 4 and 'cmd = "/men curios"' in card84
+      and '{ "Curios sounds", kind = "switch", feature = "arena",' in panel and '["Curios sounds"] = "arena audio' in panel and 'Arena sounds' not in panel and '/men arena' not in panel and "the Arena's" not in panel
+      and panel.count('{ "arena", "/men curios') == 2 and 'ns.Pill(w, "Curios", function()' in best and 'ns.Pill(w, "Arena"' not in best, (card84.count('/men curios'), panel.count('{ "arena", "/men curios')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
 check('82g the guide says what the row is', "The row of chips under a card's discs is its five stats; a green number has points spent on it." in GUIDE60, None)

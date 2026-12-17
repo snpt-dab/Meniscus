@@ -4891,7 +4891,7 @@ function AR.Tell(card, lucky)
     local q, tier = AR.TierOf(card)
     local c = AR.TierColor(q)
     local word = string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, q >= 4 and tier.word:upper() or tier.word)
-    ns:Print("A card! " .. (card.n or "Someone") .. " (" .. word .. ") joins your deck." .. (lucky and " A lucky find." or "") .. " (/men arena)")
+    ns:Print("A card! " .. (card.n or "Someone") .. " (" .. word .. ") joins your deck." .. (lucky and " A lucky find." or "") .. " (/men curios)")
     AR.Sound(q >= 4 and "great" or "find")
     if AR.Fanfare then pcall(AR.Fanfare, card, lucky) end
     if AR.Found then pcall(AR.Found, card) end
@@ -4907,7 +4907,7 @@ function AR.FindTier(a, roll, least)
 end
 function AR.TellAbil(item)
     if not item then return end
-    ns:Print("An ability! " .. AR.AbilWord(item) .. ". (/men arena)")
+    ns:Print("An ability! " .. AR.AbilWord(item) .. ". (/men curios)")
     AR.Sound("find")
     if AR.AbilFanfare then pcall(AR.AbilFanfare, item) end
 end
@@ -5118,7 +5118,7 @@ local function featGive(a, zone, rec, lines)
     local q, tier = AR.TierOf(card)
     local c = AR.TierColor(q)
     lines[#lines + 1] = { zone = zone, card = card, words = zone .. " is explored! " .. (card.n or "Its creature") .. " ("
-        .. string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, tier.word:upper()) .. ") joins your deck as its signature card. (/men arena)" }
+        .. string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, tier.word:upper()) .. ") joins your deck as its signature card. (/men curios)" }
     return card
 end
 -- What a look or a kill brought, said: each line, or one line for many (a
@@ -5135,7 +5135,7 @@ function AR.FeatSay(lines)
     else
         local owed = #lines - given
         ns:Print(#lines .. " zones are explored: " .. given .. (given == 1 and " signature card joins" or " signature cards join") .. " your deck"
-            .. (owed > 0 and (", " .. owed .. (owed == 1 and " is" or " are") .. " owed") or "") .. ". (/men arena)")
+            .. (owed > 0 and (", " .. owed .. (owed == 1 and " is" or " are") .. " owed") or "") .. ". (/men curios)")
     end
     if given > 0 then AR.Sound("great") end
     -- (each signature card given is shown, as many as may wait)
@@ -5381,7 +5381,7 @@ function AR.HeroGive(a, e, s, rec, lines)
     local q, tier = AR.TierOf(card)
     local c = AR.TierColor(q)
     lines[#lines + 1] = { fac = fac, s = s, card = card, words = word .. " with " .. fac .. "! " .. (card.n or "Its hero") .. " ("
-        .. string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, tier.word:upper()) .. ") joins your deck. (/men arena)" }
+        .. string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, tier.word:upper()) .. ") joins your deck. (/men curios)" }
     return card
 end
 -- What a look brought, said: each line, or one line for many. Returns the
@@ -5398,7 +5398,7 @@ function AR.HeroSay(lines)
     else
         local owed = #lines - given
         ns:Print(#lines .. " standings reached: " .. given .. (given == 1 and " hero joins" or " heroes join") .. " your deck"
-            .. (owed > 0 and (", " .. owed .. (owed == 1 and " is" or " are") .. " owed") or "") .. ". (/men arena)")
+            .. (owed > 0 and (", " .. owed .. (owed == 1 and " is" or " are") .. " owed") or "") .. ". (/men curios)")
     end
     if given > 0 then AR.Sound("great") end
     for _, l in ipairs(lines) do
@@ -5884,7 +5884,7 @@ end
 -- (`AR.db.sndPick`, played before the moment's own list; 0 lets it go);
 -- `/men arena sound` names the moments. What is kept then goes into AR.SND.
 function AR.SoundTry(words)
-    if not AR.db then return "The arena is switched off." end
+    if not AR.db then return "Curios is switched off." end
     local a, b = (type(words) == "string" and words or ""):match("^(%S*)%s*(%S*)$")
     -- (a number: tried as a kit, then as a sound file; "f" and a number: a
     -- file only. Answers "kit", "file" or nothing.)
@@ -5920,7 +5920,7 @@ function AR.SoundTry(words)
     local keys = {}
     for k in pairs(AR.SND) do keys[#keys + 1] = k end
     table.sort(keys)
-    return "/men arena sound <number>, or <moment> <number> to keep it. Moments: " .. table.concat(keys, ", ") .. "."
+    return "/men curios sound <number>, or <moment> <number> to keep it. Moments: " .. table.concat(keys, ", ") .. "."
 end
 -- The sound of a moment: the number played, or nothing.
 function AR.Sound(key)
@@ -7895,7 +7895,7 @@ end
 -- (`AR.db.animPick`; 0 lets it go). The number to keep then goes into
 -- AR.ANIM_KIND.
 function AR.AnimKeep(kind, n)
-    if not AR.db then return "The arena is switched off." end
+    if not AR.db then return "Curios is switched off." end
     if not AR.ANIM_KIND[kind or ""] then
         local kinds = {}
         for k in pairs(AR.ANIM_KIND) do kinds[#kinds + 1] = k end
@@ -13267,7 +13267,7 @@ local function build()
     ns.RoundedRect(win, -8, 0, 14, T.border[1], T.border[2], T.border[3], 1)
     ns.RoundedRect(win, -7, 1, 13, unpack(FILL))
     win.shell = ns:CreateShell(win)
-    win.shell:SetTitle("The Arena")
+    win.shell:SetTitle("Curios")
     win.shell:SetIcon("Interface/Icons/INV_Misc_Book_09")
     local back = ns.Pill(win, "Bestiary", function()
         win:Hide()
@@ -13430,7 +13430,7 @@ local function build()
     win.veil:Hide()
     win.empty = text(win.words, 12, false, T.textDim)
     win.empty:SetPoint("CENTER", win, "TOPLEFT", RIGHT_X + RIGHT_W / 2, -AR.Layout.midY)
-    win.empty:SetText("The arena needs creatures from your bestiary. Go and meet some.")
+    win.empty:SetText("Curios needs creatures from your bestiary. Go and meet some.")
     win.line = text(win, 11, false, T.textDim)
     win.line:SetPoint("TOP", win, "TOP", 0, -LINE_Y)
     win.line:SetWidth(W - 40)
@@ -13811,7 +13811,7 @@ local function build()
     win.finds:SetWordWrap(false)
     local tick = CreateFrame("Frame", nil, win)
     tick:SetScript("OnUpdate", function(self, dt)
-        if ns.Timed then ns.Timed("arena", AR.Tick, self, dt) else AR.Tick(self, dt) end
+        if ns.Timed then ns.Timed("curios", AR.Tick, self, dt) else AR.Tick(self, dt) end
     end)
     win:SetScript("OnShow", function()
         pcall(fit)
@@ -13851,14 +13851,14 @@ local function build()
 end
 
 function AR:Open()
-    if not self.db then return ns:Print("The arena is switched off.") end
-    if not (ns.Bestiary and ns.Bestiary.view) then return ns:Print("The arena needs the bestiary.") end
+    if not self.db then return ns:Print("Curios is switched off.") end
+    if not (ns.Bestiary and ns.Bestiary.view) then return ns:Print("Curios needs the bestiary.") end
     if not win then
         local ok, err = pcall(build)
         if not ok then
             if MinimalUIDB then MinimalUIDB.arenafail = tostring(err) end
             win = nil
-            return ns:Print("The arena could not be set up (the fault is on record).")
+            return ns:Print("Curios could not be set up (the fault is on record).")
         end
     end
     if win:IsShown() then
@@ -14049,7 +14049,7 @@ function AR.ArmRoll(a, f, roll)
 end
 function AR.TellArm(w)
     if not w then return end
-    ns:Print("A weapon! " .. (str(w.n) and w.n or AR.ARM[w.k].word) .. ". (/men arena)")
+    ns:Print("A weapon! " .. (str(w.n) and w.n or AR.ARM[w.k].word) .. ". (/men curios)")
     AR.Sound("find")
     if AR.ArmFanfare then pcall(AR.ArmFanfare, w) end
 end
@@ -14555,7 +14555,7 @@ local function command(rest)
     -- gives one)
     if rest == "weapon card" then
         local a = AR.Bank()
-        if not a then return ns:Print("The arena is switched off.") end
+        if not a then return ns:Print("Curios is switched off.") end
         pcall(AR.ArmsScan)
         local w = AR.ArmRoll(a, { rank = "worldboss" }, function() return math.random() * 0.49 end)
         if not w then return ns:Print("No weapon is known yet: one has to have been in your bags or hands.") end
@@ -14565,13 +14565,13 @@ local function command(rest)
     -- (weapons in hand, a trial: `weapon`, `weapon <item>`, `weapon off`)
     local wpn = type(rest) == "string" and rest:match("^weapon%s*(.-)%s*$")
     if wpn then
-        if not AR.db then return ns:Print("The arena is switched off.") end
+        if not AR.db then return ns:Print("Curios is switched off.") end
         local ok, did = pcall(AR.WeaponTrial, wpn)
         if not ok then
             if MinimalUIDB then MinimalUIDB.arenaweaponfail = tostring(did) end
             return ns:Print("The trial could not be shown.")
         end
-        if not did then return ns:Print("Hold a weapon in your main hand, or name one: /men arena weapon <item link or number>.") end
+        if not did then return ns:Print("Hold a weapon in your main hand, or name one: /men curios weapon <item link or number>.") end
         return
     end
     -- (a movement tried on the table's pictures: `anim <number>`)
@@ -14583,9 +14583,9 @@ local function command(rest)
         return ns:Print((ok and n > 0) and ("Movement " .. an .. " asked of " .. n .. (n == 1 and " picture." or " pictures.")) or "No card at the table to try it on.")
     end
     if rest == "sounds" then
-        if not AR.db then return ns:Print("The arena is switched off.") end
+        if not AR.db then return ns:Print("Curios is switched off.") end
         AR.db.sounds = AR.db.sounds == false
-        ns:Print("Arena sounds: " .. (AR.db.sounds and "on." or "off."))
+        ns:Print("Curios sounds: " .. (AR.db.sounds and "on." or "off."))
         if AR.db.sounds then AR.Sound("start") end
         return
     end
@@ -14596,7 +14596,7 @@ local function command(rest)
     -- a look at both; a page's picture is always the whole figure)
     local way = type(rest) == "string" and rest:match("^portrait%s*(.-)%s*$")
     if way then
-        if not AR.db then return ns:Print("The arena is switched off.") end
+        if not AR.db then return ns:Print("Curios is switched off.") end
         if way == "" then way = AR.LookOf("card") == "bust" and "whole" or "bust" end
         if not AR.LOOKS[way] then return ns:Print("A card's picture can be: bust (head and shoulders) or whole (the whole figure).") end
         AR.db.portrait = way
@@ -14604,7 +14604,7 @@ local function command(rest)
         return ns:Print("A card's picture: " .. (way == "bust" and "head and shoulders." or "the whole figure."))
     end
     if rest == "fanfare" then
-        if not AR.db then return ns:Print("The arena is switched off.") end
+        if not AR.db then return ns:Print("Curios is switched off.") end
         AR.db.fanfare = AR.db.fanfare == false
         return ns:Print("A card or an ability found is shown on the screen: " .. (AR.db.fanfare and "on." or "off."))
     end
@@ -14635,7 +14635,7 @@ local function command(rest)
     -- (and a named one, to try it: "/men arena ability packbond")
     if type(rest) == "string" and rest:match("^ability%s+%S+$") then
         local a = AR.Bank()
-        if not a then return ns:Print("The arena is switched off.") end
+        if not a then return ns:Print("Curios is switched off.") end
         local d = rest:match("^ability%s+(%S+)$"):lower()
         if not AR.Slottable(d) then return ns:Print("No such ability.") end
         AR.TellAbil(AR.AbilNew(a, d))
@@ -14644,7 +14644,7 @@ local function command(rest)
     end
     if rest == "ability" then
         local a = AR.Bank()
-        if not a then return ns:Print("The arena is switched off.") end
+        if not a then return ns:Print("Curios is switched off.") end
         AR.TellAbil(AR.AbilNew(a, AR.ABILS[math.random(#AR.ABILS)]))
         if win and win:IsShown() then AR:Refresh() end
         return
@@ -14761,7 +14761,7 @@ function AR.BuildPip()
     p:SetScript("OnEnter", function(self)
         self.Look(true)
         ns.TipAnchor(self)
-        GameTooltip:SetText("The Arena", 1, 1, 1)
+        GameTooltip:SetText("Curios", 1, 1, 1)
         GameTooltip:AddLine("Click to open it, and again to close it.", 0.86, 0.89, 0.94, true)
         GameTooltip:Show()
     end)
@@ -14786,7 +14786,16 @@ function AR:OnInit(db)
     if not (ns.Feature and ns.Feature("arena")) then return end
     self.db = db
     ns.commands = ns.commands or {}
+    -- THE NAME IS CURIOS (0.1.1091). The player: "i've been feeling
+    -- anti-"Arena" for a bit ... it's not really an arena anymore", asked
+    -- which way a name should lean: "toward the collection", then of the
+    -- names put to them: "i like Curios" and "yes, rename it to Curios".
+    -- So everything a player reads says Curios and /men curios; one of them
+    -- is still a card. /men arena goes on working, and the names in the
+    -- code (this file, AR, the saved deck's key, the switch) are as they
+    -- were: a deck on file is not touched.
     ns.commands.arena = command
+    ns.commands.curios = command
     -- (what the picture trials and the framing sheet kept, 0.1.978 to
     -- 0.1.989: they are gone, and so is their record)
     if MinimalUIDB then MinimalUIDB.arenacam, MinimalUIDB.arenacamfail = nil, nil end
