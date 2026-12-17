@@ -375,6 +375,12 @@ function AR.Reach(f)
     if type(f) ~= "table" then return false end
     return (f.suit == "sorcery" or (f.pc and f.cls == "HUNTER")) and true or false
 end
+-- The same with what it holds (a polearm, a wand, what shoots or is thrown).
+function AR.Reaches(f)
+    if AR.Reach(f) then return true end
+    local arm = AR.ArmIn and AR.ArmIn(f) or nil
+    return (arm and arm.reach) and true or false
+end
 -- How suit `mine` stands against suit `theirs`: 1 (mine beats it), -1 (it
 -- beats mine), 0 (the same suit, or one of them has none).
 function AR.Stands(mine, theirs)
@@ -1962,8 +1968,29 @@ AR.WHEN = {
 -- stands (AR.Battle's `pick`).
 AR.WHEN_SURE = { always = true, foeweak = true, foestrong = true, foehard = true }
 AR.RULE_DEAD = { 0.6, 0.34, 0.34 }
-function AR.RuleBlocks(w, d)
-    return (d == "strike" or d == "withdraw") and AR.WHEN_SURE[w or ""] == true
+function AR.RuleBlocks(w, d, w2)
+    return (d == "strike" or d == "withdraw") and AR.WHEN_SURE[w or ""] == true and (w2 == nil or AR.WHEN_SURE[w2] == true)
+end
+-- A RULE'S SECOND CONDITION (0.1.1064). The player: "do we need to do some
+-- logic maths for these, such as: cast Reprieve: guarding AND hp below
+-- half; or something like cast Guard: party is below half AND no one else
+-- is guarding"; offered one "and" a rule, no "or" (two rules are one
+-- already) and no brackets: "build the "and" and i think that'll likely
+-- cover what we need from the conditions for now." A rule is { w, d, w2 }.
+-- BOTH must hold. Where both look at the party, or both at the enemy
+-- (AR.WHEN_SIDE), they must hold of the SAME one, who is whom the rule
+-- found: "Anyone: guarding" and "Anyone: under half" is the one guarding
+-- who is under half. One that looks at nobody, or at the acting card alone
+-- ("gate"), is a yes or no beside the other. One of each side finds one of
+-- each: what the rule does goes where it goes. "Always" as a second says
+-- nothing and is none; so is the first said twice. All of it Claude's
+-- design, proposed and accepted.
+AR.WHEN_SIDE = { always = "gate", cool2 = "gate", cool3 = "gate", me50 = "gate", me25 = "gate",
+    ally50 = "party", ally25 = "party", any50 = "party", any25 = "party", anyguard = "party",
+    boss50 = "foe", bosshigh = "foe", foeweak = "foe", foestrong = "foe", foehard = "foe", foeclean = "foe", foeback = "foe" }
+AR.WHEN_SELF = { me50 = true, me25 = true }
+function AR.RuleAlso(w2, w)
+    return (type(w2) == "string" and w2 ~= "always" and w2 ~= w and AR.WHEN[w2]) and w2 or nil
 end
 -- THE RULES ARE A LIST, AND ABILITIES COME BEFORE STRIKES (0.1.1032). The
 -- player, told why two cards only struck and asked whether a Strike rule
@@ -2013,7 +2040,7 @@ function AR.RulesDead(rules, asIs)
     for _, i in ipairs(AR.RuleOrder(rules, asIs)) do
         local r = rules[i]
         if type(r) == "table" then
-            if stop then out[i] = stop elseif AR.RuleBlocks(r.w, r.d) then stop = i end
+            if stop then out[i] = stop elseif AR.RuleBlocks(r.w, r.d, AR.RuleAlso(r.w2, r.w)) then stop = i end
         end
     end
     return out
@@ -2061,44 +2088,48 @@ function AR.RuleList(card, f)
     local out = {}
     for i = 1, #card.r do
         local r = card.r[i]
-        if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and not AR.ABIL[r.d].always and AR.Has(f, r.d) then out[#out + 1] = { w = r.w, d = r.d, at = i } end
+        if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and not AR.ABIL[r.d].always and AR.Has(f, r.d) then out[#out + 1] = { w = r.w, d = r.d, at = i, w2 = AR.RuleAlso(r.w2, r.w) } end
     end
     return out
 end
 -- The rules a card fights by.
 function AR.RulesOf(card, f)
     local out = {}
-    for i, r in ipairs(AR.RuleList(card, f)) do out[i] = { w = r.w, d = r.d } end
+    for i, r in ipairs(AR.RuleList(card, f)) do out[i] = { w = r.w, d = r.d, w2 = r.w2 } end
     return out
 end
 -- Rule `i` as the page shows it: when, do ("none" where there is none).
 function AR.Slot(card, f, i)
     local r = AR.RuleList(card, f)[i]
     if not r then return "always", "none" end
-    return r.w, r.d
+    return r.w, r.d, r.w2
 end
 -- A list written as the card's own: what is shown, in its order, and after
 -- it what the card has a rule for and cannot do just now.
 function AR.RuleWrite(card, f, list)
     local own = {}
-    for i, r in ipairs(list) do own[i] = { w = r.w, d = r.d } end
+    for i, r in ipairs(list) do own[i] = { w = r.w, d = r.d, w2 = AR.RuleAlso(r.w2, r.w) } end
     if type(card.r) == "table" then
         for i = 1, #card.r do
             local r = card.r[i]
-            if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and not AR.Has(f, r.d) then own[#own + 1] = { w = r.w, d = r.d } end
+            if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and not AR.Has(f, r.d) then own[#own + 1] = { w = r.w, d = r.d, w2 = AR.RuleAlso(r.w2, r.w) } end
         end
     end
     card.r = own
     return own
 end
 -- A rule changed by hand: from then on the card's rules are its own.
--- ("none" for what it does takes the rule out.)
-function AR.SetSlot(card, f, i, w, d)
+-- ("none" for what it does takes the rule out. `w2`: its second condition;
+-- "none" for none. A first set to "Always" beside a second: the second is
+-- the rule's one condition.)
+function AR.SetSlot(card, f, i, w, d, w2)
     local list = AR.RuleList(card, f)
     local r = list[i]
     if not r then return false end
     if d == "none" then return AR.RuleDrop(card, f, i) end
     if w and AR.WHEN[w] then r.w = w end
+    if w2 ~= nil then r.w2 = AR.RuleAlso(w2) end
+    if r.w == "always" and r.w2 then r.w, r.w2 = r.w2, nil end
     if d and AR.ABIL[d] and not AR.ABIL[d].always and AR.Has(f, d) then r.d = d end
     AR.RuleWrite(card, f, list)
     return true
@@ -2612,7 +2643,13 @@ function AR.Battle(party, boss, rng, tell, choose)
     end
     -- (in the front row, or in the back with nobody of its side left before it)
     local function inFront(i) return not back[i] or not frontUp(i > n) end
-    local function far(a) return (not inFront(a) and not reach[a]) and AR.FAR or 1 end
+    -- ONLY MELEE IS SOFTER FROM THE BACK (0.1.1064). The player: "i would
+    -- rather ranged, spells and wands be normal damage in the back row, and
+    -- only melee be reduced from back row." Until then every hit of a card
+    -- without reach was, its spells too. `cast`: a spell, or an ability that
+    -- reaches any enemy (what reaches is thrown or leapt, not swung:
+    -- Claude's reading of "ranged"). A wand has reach now (AR.ARM.wand.far).
+    local function far(a, cast) return (cast or inFront(a) or reach[a]) and 1 or AR.FAR end
     local function share(i) return st[i].hp / st[i].max end
     -- THE STATUSES (0.1.1003; AR.FX). Three of them are the fight's old
     -- ones under their old names (poison = `tick`, weak, blind = `hexed`);
@@ -2675,45 +2712,67 @@ function AR.Battle(party, boss, rng, tell, choose)
         end
         say({ k = "down", t = i, round = round })
     end
-    -- Whether the rule `w` of a's fits, and WHO it found: one of the party
-    -- (a number up to n), an enemy (over n), or nobody ("always"). `spell`:
-    -- for an action that reaches any enemy; else those a blow can reach.
-    local function pick(w, a, spell)
+    -- Whether a rule of a's fits, and WHOM it found: an enemy, one of the
+    -- party, both or nobody ("always"). `spell`: for an action that reaches
+    -- any enemy; else those a blow can reach. `w2`: its second condition
+    -- (AND, 0.1.1064; see AR.WHEN_SIDE): both must hold, and two that look
+    -- at the party (or two at the enemy) must hold of the SAME one.
+    -- (what asks nobody, or the acting card alone)
+    local function yes(w, a)
         if w == "always" then return true end
         if w == "cool2" or w == "cool3" then return AR.Cooling(st, n) >= (w == "cool2" and 2 or 3) end
-        local line = (w == "any25" or w == "ally25" or w == "me25") and AR.NEAR_DEATH or 0.5
-        if w == "me50" or w == "me25" then
-            if share(a) < line then return true, a end
-            return false
+        return share(a) < (w == "me25" and AR.NEAR_DEATH or 0.5)
+    end
+    -- (`i` of the party)
+    local function mate(w, a, i)
+        if w == "anyguard" then return st[i].guard > 0 end
+        if (w == "ally50" or w == "ally25") and i == a then return false end
+        return share(i) < ((w == "any25" or w == "ally25") and AR.NEAR_DEATH or 0.5)
+    end
+    -- (`i` an enemy: nothing, or how much it is the one: the highest is taken)
+    local function enemy(w, i)
+        if w == "boss50" then return share(i) < 0.5 and -st[i].hp
+        elseif w == "bosshigh" then return share(i) >= 0.5 and st[i].hp
+        elseif w == "foeweak" then return -st[i].hp
+        elseif w == "foestrong" then return st[i].hp
+        elseif w == "foehard" then return all[i].atk
+        elseif w == "foeclean" then return afflicted(i) == 0 and -st[i].hp
+        elseif w == "foeback" then return back[i] and -st[i].hp end
+        return false
+    end
+    local function pick(w, a, spell, w2)
+        local s1, s2 = AR.WHEN_SIDE[w], w2 and AR.WHEN_SIDE[w2] or nil
+        if s1 == "gate" and not yes(w, a) then return false end
+        if s2 == "gate" and not yes(w2, a) then return false end
+        local t, al
+        if s1 == "party" or s2 == "party" then
+            -- (of the party: the worst off of those it holds of)
+            for i = 1, n do
+                if not out(i) and (s1 ~= "party" or mate(w, a, i)) and (s2 ~= "party" or mate(w2, a, i)) and (not al or share(i) < share(al)) then al = i end
+            end
+            if not al then return false end
         end
-        local t, best
-        if w == "anyguard" then
-            for i = 1, n do
-                if not out(i) and st[i].guard > 0 and (not t or share(i) < share(t)) then t = i end
-            end
-        elseif w == "any50" or w == "any25" or w == "ally50" or w == "ally25" then
-            -- (of the party: the worst off of those under the line)
-            local others = w == "ally50" or w == "ally25"
-            for i = 1, n do
-                if not out(i) and not (others and i == a) and share(i) < line and (not t or share(i) < share(t)) then t = i end
-            end
-        else
+        if s1 == "foe" or s2 == "foe" then
+            -- (which of two says who is taken first: the one that always
+            -- finds somebody, the first of two such)
+            local by = w
+            if s1 ~= "foe" or (s2 == "foe" and not AR.WHEN_SURE[w] and AR.WHEN_SURE[w2]) then by = w2 end
+            local best
             for i = n + 1, N do
                 if not out(i) and (spell or inFront(i)) then
-                    local v
-                    if w == "boss50" then v = share(i) < 0.5 and -st[i].hp
-                    elseif w == "bosshigh" then v = share(i) >= 0.5 and st[i].hp
-                    elseif w == "foeweak" then v = -st[i].hp
-                    elseif w == "foestrong" then v = st[i].hp
-                    elseif w == "foehard" then v = all[i].atk
-                    elseif w == "foeclean" then v = afflicted(i) == 0 and -st[i].hp
-                    elseif w == "foeback" then v = back[i] and -st[i].hp end
-                    if v and (not best or v > best) then t, best = i, v end
+                    local v1 = s1 ~= "foe" or enemy(w, i)
+                    local v2 = s2 ~= "foe" or enemy(w2, i)
+                    if v1 and v2 then
+                        local v = by == w and v1 or v2
+                        if not best or v > best then t, best = i, v end
+                    end
                 end
             end
+            if not t then return false end
         end
-        if t then return true, t end
-        return false
+        -- (a rule that looks at the acting card alone found that card)
+        if not al and not t and (AR.WHEN_SELF[w] or (w2 and AR.WHEN_SELF[w2])) then al = a end
+        return true, t, al
     end
     -- (what a's ability `d` is worth for its level: a slotted one's)
     local used = {}
@@ -2907,7 +2966,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- Mend gives, the rest a share.
     local function worth(a, t, k, v, ab, pw)
         local fx = AR.FX[k]
-        if fx.dot then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a) * pw)) end
+        if fx.dot then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a, ab.spell or ab.reach) * pw)) end
         if k == "regen" or k == "shield" then return max(1, floor((all[a].heal or floor(st[t].max * AR.MEND)) * v * pw * (arm[a] and arm[a].spell or 1) * (1 + AR.PassOf(st, a, "heal")) + 0.5)) end
         if fx.cap then return min(fx.cap, v * pw) end
         return fx.scales and v * pw or v
@@ -2949,7 +3008,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                 end
                 local landed, total = not out(t), 0
                 if ab.hit and not out(t) then
-                    local m = ab.hit * far(a) * pw
+                    local m = ab.hit * far(a, ab.spell or ab.reach) * pw
                     if ab.low and share(t) < ab.low[1] then m = m * ab.low[2] end
                     if ab.high and share(t) >= ab.high[1] then m = m * ab.high[2] end
                     if ab.per then m = m * (1 + ab.per * afflicted(t)) end
@@ -3133,7 +3192,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                         t = targets[1 + floor(rng() * #targets)]
                     end
                     local him = st[t]
-                    if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a)) and not me.fx.seal and not more then
+                    if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a, spell)) and not me.fx.seal and not more then
                         if A.keys.stun and not him.stunned and rng() < AR.STUN / me.blows and not AR.Shrugs(st, t, rng) then
                             him.stunned = true
                             say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
@@ -3185,10 +3244,9 @@ function AR.Battle(party, boss, rng, tell, choose)
                                 local rab = AR.ABIL[r.d]
                                 local cast = r.d == "bolt" or (rab and rab.art and rab.spell) or false
                                 local wide = cast or (rab and rab.art and rab.reach) or false
-                                local fits, who = pick(r.w, a, wide)
+                                local fits, foeAt, al = pick(r.w, a, wide, r.w2)
                                 if fits then
-                                    local t = (who and who > n) and who or (cast and aim(true) or near)
-                                    local al = (who and who <= n) and who or nil
+                                    local t = foeAt or (cast and aim(true) or near)
                                     if usable(a, r.d, t, al) then
                                         act, tgt, ally = r.d, t, al
                                         found = true
@@ -3266,7 +3324,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                         local t = tgt or ((act == "bolt" or (act == "strike" and W and W.shot)) and aim(true) or near)
                         local him = st[t]
                         local pw = power(a, act)
-                        if blow(a, t, act == "bolt", far(a) * pw) then
+                        if blow(a, t, act == "bolt", far(a, act == "bolt") * pw) then
                             -- (always on: what its Attacks leave, where it is not there yet)
                             if act == "strike" and me.pas then
                                 for _, p in ipairs(me.pas) do
@@ -5051,7 +5109,7 @@ function AR.Signature(party, boss)
     end
     for _, f in ipairs(party) do
         parts[#parts + 1] = tostring(f.u) .. "/" .. f.hp .. "/" .. f.atk .. (f.row == "back" and "/b" or "")
-        for _, r in ipairs(f.rules or {}) do parts[#parts + 1] = r.w .. ">" .. r.d end
+        for _, r in ipairs(f.rules or {}) do parts[#parts + 1] = r.w .. (r.w2 and ("+" .. r.w2) or "") .. ">" .. r.d end
         if f.asIs then parts[#parts + 1] = "listed" end
     end
     local sig, seed = table.concat(parts, ","), 7
@@ -5971,6 +6029,7 @@ function AR.RuleLines(f)
         local r = rules[i]
         local ab = AR.ABIL[r.d]
         local when = r.w == "always" and ab.short or AR.WHEN[r.w][2]
+        if r.w2 and AR.WHEN[r.w2] then when = (r.w == "always" and "" or (when .. " and ")) .. AR.WHEN[r.w2][2] end
         if dead[i] then
             lines[#lines + 1] = hex(AR.RULE_DEAD) .. ab.word .. "  " .. when .. "|r"
         else
@@ -8108,6 +8167,31 @@ function AR.RulesHigh(n)
     n = (plain(n) and n >= 1) and min(AR.RULE_ROWS, floor(n)) or 1
     return RULE_Y + n * RULE_STEP + 6
 end
+-- A ROW WITH A SECOND LINE IS HIGHER, THE CARD IS NOT (0.1.1064). A rule's
+-- second condition has a line of its own, AR.RULE_AND high (see A RULE'S
+-- SECOND LINE). The page has no room to give: with four plain rows the
+-- notes under the rules are at their least. So the rules keep the room of
+-- AR.RULE_ROWS plain rows and show as many rows as fit in it, one at
+-- least; the wheel and the thumb do the rest, as for a long list.
+AR.RULE_AND = 22
+function AR.RuleTall(r) return S.rand == true or (type(r) == "table" and r.w2 ~= nil) end
+-- From rule `top + 1`: how many rows are shown, and how high together.
+function AR.RuleFit(list, top)
+    local room, used, k = AR.RULE_ROWS * RULE_STEP, 0, 0
+    for at = top + 1, #list do
+        local h = RULE_STEP + (AR.RuleTall(list[at]) and AR.RULE_AND or 0)
+        if k > 0 and used + h > room then break end
+        used, k = used + h, k + 1
+    end
+    return k, used
+end
+-- The furthest a list is scrolled: the first place it is shown to its end from.
+function AR.RuleTopMost(list)
+    for top = 0, #list - 1 do
+        if top + AR.RuleFit(list, top) >= #list then return top end
+    end
+    return 0
+end
 -- The rule row `i` of the page shows.
 function AR.RuleAt(i) return (S.rtop or 0) + i end
 function AR.RuleCount()
@@ -8116,8 +8200,8 @@ function AR.RuleCount()
 end
 -- The wheel over the rules: a row up or down, stopping at the ends.
 function AR.RuleScroll(delta)
-    local n = AR.RuleCount()
-    local top = max(0, min(max(0, n - AR.RULE_ROWS), (S.rtop or 0) + ((plain(delta) and delta > 0) and -1 or 1)))
+    local card, f = picked()
+    local top = max(0, min(card and AR.RuleTopMost(AR.RuleList(card, f)) or 0, (S.rtop or 0) + ((plain(delta) and delta > 0) and -1 or 1)))
     if top == (S.rtop or 0) then return false end
     S.rtop = top
     AR:Refresh()
@@ -8131,8 +8215,9 @@ function AR.RuleAddClick()
         AR.Sound("no")
         return
     end
-    -- (the new rule is the last: the list is shown to its end)
-    S.rtop = max(0, at - AR.RULE_ROWS)
+    -- (the new rule is the last: the list is shown to its end; AR.RulesPaint
+    -- holds it to the furthest it can be scrolled)
+    S.rtop = at
     AR:Refresh()
 end
 function AR.RuleRemove(i)
@@ -8208,6 +8293,7 @@ function AR.RuleRowWarn(row, i, card, f)
     row.num:SetTextColor(col[1], col[2], col[3])
     row.when:SetAlpha(why == "dead" and 0.4 or 1)
     row.act:SetAlpha(why == "dead" and 0.4 or 1)
+    if row.also then row.also:SetAlpha(why == "dead" and 0.4 or 1) end
     return why, by
 end
 function AR.RuleGripTip(row)
@@ -8237,7 +8323,11 @@ function AR.RulesHead(host)
             AR:Refresh()
         end,
         h = 16, font = 9, minW = 104, menuW = 112 })
-    host.way:SetPoint("TOPRIGHT", host, "TOPRIGHT", -36, -5)
+    host.way:SetPoint("TOPRIGHT", host, "TOPRIGHT", -62, -5)
+    -- (the "&": every rule shows its second line, to be given a second
+    -- condition; pressed again, only the rules that have one do)
+    host.also = ns.Pill(host, "&", function() AR.RuleAlsoClick() end, { h = 16, pad = 6, minW = 22, font = 10 })
+    host.also:SetPoint("TOPRIGHT", host, "TOPRIGHT", -35, -5)
     host.add = ns.Pill(host, "+", function() AR.RuleAddClick() end, { h = 16, pad = 6, minW = 22, font = 10 })
     host.add:SetPoint("TOPRIGHT", host, "TOPRIGHT", -9, -5)
     host.thumb = host:CreateTexture(nil, "OVERLAY")
@@ -8246,6 +8336,64 @@ function AR.RulesHead(host)
     host.thumb:Hide()
     if host.EnableMouseWheel then host:EnableMouseWheel(true) end
     host:SetScript("OnMouseWheel", function(_, delta) AR.RuleScroll(delta) end)
+end
+-- A RULE'S SECOND LINE (0.1.1064; see A RULE'S SECOND CONDITION): "and" and
+-- a dropdown of every condition but "Always", "None" first. A row's one
+-- line is full (number, when, what, x), so the second condition has a line
+-- of its own under it: shown where the rule has one, and under every rule
+-- while the heading's "&" is pressed (S.rand). The layout is Claude's.
+function AR.RuleAlsoClick()
+    if not mayRule() then return end
+    S.rand = (not S.rand) and true or nil
+    AR.Sound("pick")
+    AR:Refresh()
+end
+function AR.RuleRowAlso(row, i, host)
+    row.alsoOpts = {}
+    row.andWord = text(host, 10, false, T.textDim)
+    row.andWord:SetText("and")
+    row.also = ns.Dropdown(host, {
+        options = function()
+            for n = #row.alsoOpts, 1, -1 do row.alsoOpts[n] = nil end
+            row.alsoOpts[1] = { key = "none", label = "None" }
+            for _, w in ipairs(AR.WHENS) do
+                if w ~= "always" then row.alsoOpts[#row.alsoOpts + 1] = { key = w, label = AR.WHEN[w][1] } end
+            end
+            return row.alsoOpts
+        end,
+        get = function()
+            local card, f = picked()
+            if not card then return "none" end
+            local _, _, w2 = AR.Slot(card, f, AR.RuleAt(i))
+            return w2 or "none"
+        end,
+        set = function(v)
+            local card, f = picked()
+            if not card or not mayRule() then return end
+            AR.SetSlot(card, f, AR.RuleAt(i), nil, nil, v)
+            AR:Refresh()
+        end,
+        h = 20, font = 10, minW = 128 })
+end
+-- A row put `y` under the box's top, `tall` with its second line.
+function AR.RuleRowPlace(row, y, tall)
+    local host = row.host
+    local function at(w, point, x, dy)
+        w:ClearAllPoints()
+        w:SetPoint(point, host, point, x, -y + dy)
+    end
+    row.zone:ClearAllPoints()
+    row.zone:SetPoint("TOPLEFT", host, "TOPLEFT", 4, -y + 2)
+    row.zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -y + 2)
+    row.zone:SetHeight(RULE_STEP + (tall and AR.RULE_AND or 0))
+    at(row.num, "TOPLEFT", 8, -5)
+    at(row.grip, "TOPLEFT", 3, 0)
+    at(row.when, "TOPLEFT", 22, 0)
+    at(row.act, "TOPRIGHT", -30, 0)
+    at(row.x, "TOPRIGHT", -9, -3)
+    at(row.andWord, "TOPLEFT", 24, -RULE_STEP - 3)
+    at(row.also, "TOPLEFT", 48, -RULE_STEP + 2)
+    row.y, row.tall = y, tall and true or false
 end
 local function makeRow(i, host)
     local row = { whenOpts = {}, doOpts = {}, host = host, i = i }
@@ -8327,18 +8475,33 @@ local function makeRow(i, host)
     row.x:SetScript("OnEnter", function(self) self.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1) end)
     row.x:SetScript("OnLeave", function(self) self.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1) end)
     row.x:SetScript("OnClick", function() AR.RuleRemove(i) end)
+    AR.RuleRowAlso(row, i, host)
+    AR.RuleRowPlace(row, -y, false)
     return row
 end
 -- The page's rules card filled for a card: the rows from where the list is
 -- scrolled to, each marked; the thumb; and the card as high as the rows
 -- shown need, with what stands under it moved to suit.
 function AR.RulesPaint(p, card, f, pageH)
-    local n = #AR.RuleList(card, f)
+    local list = AR.RuleList(card, f)
+    local n = #list
     if S.rcard ~= card.u then S.rcard, S.rtop, S.rdrag = card.u, 0, nil end
-    S.rtop = max(0, min(max(0, n - AR.RULE_ROWS), S.rtop or 0))
+    local topMost = AR.RuleTopMost(list)
+    S.rtop = max(0, min(topMost, S.rtop or 0))
+    local showN, high = AR.RuleFit(list, S.rtop)
+    local used = 0
     for i, row in ipairs(rows) do
         local at = S.rtop + i
-        local shown = at <= n
+        local shown = i <= showN
+        -- (its second line: where the rule has a second condition, and
+        -- under every rule while the heading's "&" is pressed)
+        local tall = shown and AR.RuleTall(list[at]) or false
+        AR.RuleRowPlace(row, RULE_Y + used, tall)
+        -- (a row there is no rule for keeps its place under the others)
+        used = used + RULE_STEP + (tall and AR.RULE_AND or 0)
+        row.andWord:SetShown(tall)
+        row.also:SetShown(tall)
+        if tall and row.also.Refresh then row.also:Refresh() end
         row.on = shown
         row.num:SetShown(shown)
         row.when:SetShown(shown)
@@ -8356,19 +8519,25 @@ function AR.RulesPaint(p, card, f, pageH)
     end
     local host = p.rbox
     if host.way and host.way.Refresh then host.way:Refresh() end
+    if host.also then
+        host.also.on = S.rand == true
+        if host.also.Repaint then host.also:Repaint() end
+    end
     if host.thumb then
-        local more = n > AR.RULE_ROWS
+        local more = showN < n
         host.thumb:SetShown(more)
         if more then
             local track = AR.RULE_ROWS * RULE_STEP
-            local h = max(8, track * AR.RULE_ROWS / n)
+            local h = max(8, track * showN / n)
             host.thumb:SetHeight(h)
             host.thumb:ClearAllPoints()
-            host.thumb:SetPoint("TOPRIGHT", host, "TOPRIGHT", -3, -(RULE_Y + (track - h) * S.rtop / (n - AR.RULE_ROWS)))
+            host.thumb:SetPoint("TOPRIGHT", host, "TOPRIGHT", -3, -(RULE_Y + (track - h) * S.rtop / max(1, topMost)))
         end
     end
-    -- (AR.RulesHigh holds it between one row and AR.RULE_ROWS)
-    local rh = AR.RulesHigh(n)
+    -- (as high as the rows shown, between one plain row and AR.RULE_ROWS;
+    -- with more rules than are shown, as high as AR.RULE_ROWS plain rows,
+    -- so that it does not change as the list is scrolled)
+    local rh = showN < n and AR.RulesHigh(AR.RULE_ROWS) or (RULE_Y + max(RULE_STEP, high) + 6)
     if p.rulesH ~= rh then
         p.rulesH = rh
         p.rbox:SetHeight(rh)
@@ -8957,7 +9126,7 @@ function AR.PageOf(card, k)
     if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD) end
     if str(card.h) then note(AR.HeroWords(card), GOLD) end
     for _, words in ipairs(AR.BookNotes(f)) do note(words, T.textDim) end
-    note(AR.Reach(f) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its attacks land three tenths softer.", T.textDim)
+    note(AR.Reaches(f) and "Reach: it attacks from the back row at full strength." or "No reach: from the back row its attacks land three tenths softer, its spells do not.", T.textDim)
     if o.pips <= 0 then note("Spent. It can't fight until it has rested.", RED) end
     if o.pips < AR.STAMINA then note("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", T.textDim) end
     if plain(card.w) and card.w > 0 then note("Fights won: " .. card.w .. ".", T.textDim) end
@@ -11582,8 +11751,10 @@ AR.HEAT = { rise = 0.6, fall = 1.5, top = 0.34, breath = 0.3, pace = 2.4, inset 
 -- tooltips to the row headers to indicate what the row position does to
 -- attack types and incoming damage types?" Said as the fight has it
 -- (AR.Battle: `far`, `inFront`, `reach`, the enemy's targets): from the
--- back a card's attacks AND spells land AR.FAR as hard unless it has reach
--- (a Sorcery card, a hunter, a polearm or what shoots or is thrown); the
+-- back what a card does hand to hand lands AR.FAR as hard unless it has
+-- reach (a Sorcery card, a hunter, a polearm, a wand, what shoots or is
+-- thrown), its spells at full strength (since 0.1.1064: until then they
+-- were softer too); the
 -- enemy's attacks land in front while anyone stands there, its spells
 -- anywhere; a Guard is the front row's. The header is a line of text, so a
 -- frame lies over each for the pointer.
@@ -11599,8 +11770,9 @@ function AR.RowTip(row)
             l("micro_stat_guard", own, "Guard only from here") }
     end
     return { { "Back row", 1, 1, 1 },
-        l("micro_stat_melee", own, "Attacks and spells " .. floor((1 - AR.FAR) * 100 + 0.5) .. "% softer"),
-        l("micro_wpn_bow", own, "Full strength: Sorcery cards, hunters, polearm, bow, gun, crossbow, thrown", dim),
+        l("micro_stat_melee", own, "Melee attacks " .. floor((1 - AR.FAR) * 100 + 0.5) .. "% softer"),
+        l("micro_stat_spell", own, "Spells at full strength"),
+        l("micro_wpn_bow", own, "Attacks at full strength: Sorcery cards, hunters, wand, polearm, bow, gun, crossbow, thrown", dim),
         l("micro_skull", foe, "Not attacked while anyone stands in front"),
         l("micro_stat_spell", foe, "Enemy spells reach either row"),
         l("micro_up", own, "With the front row empty, this is the front row", dim) }
@@ -12747,7 +12919,7 @@ AR.ARM = {
     sword = { word = "Sword", icon = "micro_wpn_sword", does = "edge" }, axe = { word = "Axe", icon = "micro_wpn_axe", does = "bleed" },
     mace = { word = "Mace", icon = "micro_wpn_mace", does = "stun" }, dagger = { word = "Dagger", icon = "micro_wpn_dagger", does = "quick" },
     fist = { word = "Fist", icon = "micro_wpn_fist", does = "quick" }, polearm = { word = "Polearm", icon = "micro_wpn_polearm", does = "reach" },
-    staff = { word = "Staff", icon = "micro_wpn_staff", does = "lore" }, wand = { word = "Wand", icon = "micro_wpn_wand", does = "lore" },
+    staff = { word = "Staff", icon = "micro_wpn_staff", does = "lore" }, wand = { word = "Wand", icon = "micro_wpn_wand", does = "lore", far = true },
     bow = { word = "Bow", icon = "micro_wpn_bow", does = "shot" }, gun = { word = "Gun", icon = "micro_wpn_gun", does = "shot" },
     crossbow = { word = "Crossbow", icon = "micro_wpn_crossbow", does = "shot" }, thrown = { word = "Thrown", icon = "micro_wpn_thrown", does = "shot" },
 }
@@ -12772,6 +12944,8 @@ function AR.ArmIn(f)
     elseif kind.does == "reach" then o.reach = true
     elseif kind.does == "shot" then o.reach, o.shot = true, true
     elseif kind.does == "lore" then o.spell = 1 + X.lore * p end
+    -- (a wand: its Attack is no swing; 0.1.1064, "ranged, spells and wands")
+    if kind.far then o.reach = true end
     return o
 end
 -- The same in words, a line each: for a weapon, or for a power alone
@@ -12790,6 +12964,7 @@ function AR.ArmWords(w)
     elseif does == "shot" then out[2] = "Full strength from the back row"
         out[3] = "Attack reaches the enemy's back row"
     elseif does == "lore" then out[2] = "Spells and heals +" .. pct(X.lore * p) end
+    if kind and kind.far then out[#out + 1] = "Full strength from the back row" end
     return out
 end
 -- A weapon's power from the game's number for its quality: 1 to 5.

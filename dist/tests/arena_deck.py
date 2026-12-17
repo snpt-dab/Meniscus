@@ -2086,7 +2086,7 @@ check('18S a card of the party has its grip in the accent, its row ringed and li
 arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)]
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier; an ability found is slammed down there too. /men arena fanfare turns that off, and /men arena find epic or find ability shows you one.' in arena_card and 'A card of someone you talked to can do one thing that fits their trade.' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
-      and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain attacks land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
+      and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain attacks land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'its spells do not, nor do the attacks of one with reach, which Sorcery cards and hunters have' in arena_card
       and 'the quickest acts first, by Agility, and a boss, an elite or a rare attacks twice. Each other enemy attacks once a round,' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three to six creatures in a front and a back row of their own. Now and then an elite or a rare leads the group and takes three of its six places (a rare two); a boss stands alone." in arena_card and "The menu between the two rows' headings keeps five parties: the board is kept in the one chosen as you change it, and choosing another puts its cards on the board." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, and a creature leans to the schools of its own kind. A few go by the party: stronger or weaker for each other Beast, Demon or Humanoid in it (a player\'s card is a Humanoid). Some are always on: never used and with no cooldown, they hold for as long as their card stands, a few of them for the whole party. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses (a check where it is always on), what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The tray is your inventory: abilities under one tab, weapons under the other, and its menu shows one school, or one kind of weapon, alone. With a card's page open, a heal, a regen and a shield say what they would give on that card. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in arena_card and "shows the card and asks before it is gone: Keep, its points, or luck. Points, more for a higher tier, wait and are placed on any card\'s page with the plus under a stat, as the points of a level are; luck makes your next finds roll for a tier twice and keep the better. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. An ability it came with is lost with it." in arena_card and "given up for one ability" not in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each other enemy attacks once a round, your cards go for the one in front' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
@@ -3174,7 +3174,7 @@ check('25d ... and no more than it has slots for ("full"), none it knows already
 ax('i4.lv = 3; inB = #a.abils; sw, old = AR.AbilPut(a, w, i4.u, 1); fS = AR.OfCard(w, 1); sw2, old2 = AR.AbilPut(a, w, i3.u, 1); fS2 = AR.OfCard(w, 1)')
 check('25e a slot that holds one takes another in its place, a better one of the same name too, and what it held goes back to the bank; on a card with rules of its own the new ability gets a rule (0.1.1032), and the rule of the one taken out is kept, unseen, for when it is back',
       ae('sw == i4') and ae('old == i1') and ae('fS.alv.mend') == 3 and ae('sw2 == i3') and ae('old2 == i4') and ae('w.ab[1] == i3') and ae('#w.ab') == 1 and ae('#a.abils') == ae('inB') and ae('AR.Has(fS2, "bolt")') is True and ae('AR.Has(fS2, "mend")') is False
-      and ae('#fS2.rules') == 1 and ae('fS2.rules[1].d') == 'bolt' and ae('select(2, AR.Slot(w, fS2, 1))') == 'bolt' and ae('select(2, AR.Slot(w, fS2, 2))') == 'none' and ae('#w.r') == 2 and ae('w.r[1].d') == 'mend' and ae('w.r[2].d') == 'bolt' and ae('w.r[2].w') == 'always', (ae('#fS2.rules'), ae('dump(w.r)')))
+      and ae('#fS2.rules') == 1 and ae('fS2.rules[1].d') == 'bolt' and ae('(select(2, AR.Slot(w, fS2, 1)))') == 'bolt' and ae('(select(2, AR.Slot(w, fS2, 2)))') == 'none' and ae('#w.r') == 2 and ae('w.r[1].d') == 'mend' and ae('w.r[2].d') == 'bolt' and ae('w.r[2].w') == 'always', (ae('#fS2.rules'), ae('dump(w.r)')))
 ax('inB = #a.abils; tk = AR.AbilTake(a, w, 1); fT = AR.OfCard(w, 1); none = AR.AbilTake(a, w, 1); AR.AbilPut(a, w, i3.u); AR.Seat(a, w2.u); paid = AR.Spend(a, w.u); backIn = false; for _, it in ipairs(a.abils) do if it == i3 then backIn = true end end')
 check('25f taken out, it is in the bank again and the card knows it no more; a card spent leaves what it had slotted in the bank ("inventoried, not spent")',
       ae('tk == i3') and ae('#a.abils') == ae('inB') + 1 and ae('AR.Has(fT, "bolt")') is False and ae('none') is None and ae('paid ~= nil') and ae('AR.Find(a, w.u)') is None and ae('backIn') is True and ae('w.ab') is None)
@@ -3643,7 +3643,7 @@ bx('''
 function sig(res) local out = {}; for i, e in ipairs(res.events) do out[i] = e.k .. (e.a or "") .. (e.t or "") .. (e.dmg or e.heal or "") end; return res.out .. res.rounds .. table.concat(out, " ") end
 function oldFight(seed)
     local a = fr("A", 420, 40, "front", 12, { mend = true, guard = true }, { { w = "any50", d = "mend" }, { w = "ally25", d = "guard" } })
-    local b = fr("B", 380, 44, "back", 15, { sorcery = true, venom = true, hex = true }, { { w = "foeclean", d = "venom" }, { w = "always", d = "bolt" }, { w = "always", d = "hex" } }); b.spell = 50
+    local b = fr("B", 380, 44, "back", 15, { sorcery = true, venom = true, hex = true }, { { w = "foeclean", d = "venom" }, { w = "always", d = "bolt" }, { w = "always", d = "hex" } }); b.spell = 35 -- (50 until 0.1.1064, when a spell from the back row was three tenths softer: 50 x 0.7)
     local c = fr("C", 400, 42, "front", 9, { stun = true, plague = true, bane = true }, { { w = "always", d = "stun" }, { w = "always", d = "plague" }, { w = "always", d = "bane" } })
     local boss = mk("Boss", 1500, 32, { venom = true, sorcery = true, stun = true }); boss.spell = 30
     return sig(AR.Battle({ a, b, c }, boss, AR.Rng(seed), true))
@@ -5909,7 +5909,7 @@ function W(k, p) return { u = 1, id = 1, k = k, p = p, n = "W" } end
 function inOf(k, p) local o = AR.ArmIn({ arm = W(k, p) }); if not o then return "nil" end
   return string.format("%.2f %.2f q%s d%.3f r%s s%s b%.2f st%.2f", o.atk, o.spell, tostring(o.quick or 0), o.dodge or 0, tostring(o.reach or false), tostring(o.shot or false), o.bleed or 0, o.stun or 0) end
 iSword, iAxe, iMace, iDagger, iFist, iPole, iBow, iStaff = inOf("sword", 3), inOf("axe", 3), inOf("mace", 4), inOf("dagger", 2), inOf("fist", 2), inOf("polearm", 1), inOf("bow", 5), inOf("staff", 2)
-iGun, iCross, iThrown, iWand = inOf("gun", 5) == iBow, inOf("crossbow", 5) == iBow, inOf("thrown", 5) == iBow, inOf("wand", 2) == iStaff
+iGun, iCross, iThrown, iWand = inOf("gun", 5) == iBow, inOf("crossbow", 5) == iBow, inOf("thrown", 5) == iBow, inOf("wand", 2)
 iNone, iOdd, iNil = AR.ArmIn({}), AR.ArmIn({ arm = W("nosuch", 3) }), AR.ArmIn(nil)
 wild3 = AR.ArmIn({ wild = 3 }); wildIs = wild3 and string.format("%.2f %.2f", wild3.atk, wild3.spell); wildPlain = wild3 and not (wild3.reach or wild3.shot or wild3.bleed or wild3.stun or wild3.quick or wild3.dodge)
 both = AR.ArmIn({ arm = W("axe", 1), wild = 5 }); bothIs = both and string.format("%.2f", both.atk); wild0 = AR.ArmIn({ wild = 0 })
@@ -5962,9 +5962,9 @@ sBare = firstHit(cast(nil), "spell"); sStaff = firstHit(cast(W("staff", 5)), "sp
 function mendOf(arm) local p = mk("A", 400000, 1, { mend = true }, { { w = "always", d = "mend" } }); p.heal = 1000; p.arm = arm; local res = AR.Battle({ p }, mk("Foe", 400000, 60000), AR.Rng(4), true); for _, e in ipairs(res.events) do if e.k == "mend" and e.a == 1 then return e.heal end end end
 hBare, hStaff = mendOf(nil), mendOf(W("staff", 5))
 """)
-check('47q what a weapon is worth, from its kind and its one number: every weapon 2% attack a point; a sword that again; an axe a chance of Bleed, a mace of a Stun; a dagger or fist quicker and missed more; a polearm reach; what shoots or is thrown reach and the back row; a staff or wand 4% to spells and heals a point; power is held to 5',
+check('47q what a weapon is worth, from its kind and its one number: every weapon 2% attack a point; a sword that again; an axe a chance of Bleed, a mace of a Stun; a dagger or fist quicker and missed more; a polearm reach; what shoots or is thrown reach and the back row; a staff or wand 4% to spells and heals a point, and a wand reach (0.1.1064); power is held to 5',
       fe7('iSword') == '1.12 1.00 q0 d0.000 rfalse sfalse b0.00 st0.00' and fe7('iAxe') == '1.06 1.00 q0 d0.000 rfalse sfalse b0.25 st0.00' and fe7('iMace') == '1.08 1.00 q0 d0.000 rfalse sfalse b0.00 st0.12' and fe7('iDagger') == '1.04 1.00 q2 d0.030 rfalse sfalse b0.00 st0.00' and fe7('iFist') == fe7('iDagger')
-      and fe7('iPole') == '1.02 1.00 q0 d0.000 rtrue sfalse b0.00 st0.00' and fe7('iBow') == '1.10 1.00 q0 d0.000 rtrue strue b0.00 st0.00' and fe7('iStaff') == '1.04 1.08 q0 d0.000 rfalse sfalse b0.00 st0.00' and fe7('iGun') is True and fe7('iCross') is True and fe7('iThrown') is True and fe7('iWand') is True and fe7('overIs') == '1.20',
+      and fe7('iPole') == '1.02 1.00 q0 d0.000 rtrue sfalse b0.00 st0.00' and fe7('iBow') == '1.10 1.00 q0 d0.000 rtrue strue b0.00 st0.00' and fe7('iStaff') == '1.04 1.08 q0 d0.000 rfalse sfalse b0.00 st0.00' and fe7('iGun') is True and fe7('iCross') is True and fe7('iThrown') is True and fe7('iWand') == '1.04 1.08 q0 d0.000 rtrue sfalse b0.00 st0.00' and fe7('overIs') == '1.20',
       (fe7('iSword'), fe7('iAxe'), fe7('iMace'), fe7('iDagger'), fe7('iPole'), fe7('iBow'), fe7('iStaff'), fe7('overIs')))
 check('47r a fighter with no weapon and none born with is worth nothing more, nor one whose weapon is of no kind of ours; a card without hands is worth a sword of its tier and no trait; a held weapon goes before what it was born with',
       fe7('iNone') is None and fe7('iOdd') is None and fe7('iNil') is None and fe7('wildIs') == fe7('iSword')[:9] and fe7('wildPlain') is True and fe7('bothIs') == '1.02' and fe7('wild0') is None, (fe7('iNone'), fe7('iOdd'), fe7('wildIs'), fe7('wildPlain'), fe7('bothIs'), fe7('wild0')))
@@ -6617,7 +6617,7 @@ AR:Go(); win.go.onClick()
 """)
 GUIDE49 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('49m the guide says it: the list of rules is added to, taken from and reordered, abilities are tried first and a Strike rule says whom a plain attack goes for, the menu that has rules tried as listed, and what is then never used and how that shows; nothing of a tier holding more rules; the number on the gauge; FRONT ROW on an ability\'s card',
-      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule's number is dragged onto another row to move it there. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw that always finds someone (always, or the weakest, the healthiest or the hardest-hitting enemy) fits every turn and a rule under it is never used: its number is red on the page, its line dull on the card and its disc faint." in GUIDE49
+      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule's number is dragged onto another row to move it there. The & beside the plus opens a second line under each rule for a second condition: both must hold, and two that look at the party (or two at the enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw that always finds someone (always, or the weakest, the healthiest or the hardest-hitting enemy) fits every turn and a rule under it is never used: its number is red on the page, its line dull on the card and its disc faint." in GUIDE49
       and "holds more rules" not in GUIDE49 and "Keep such a rule last" not in GUIDE49 and "a higher tier is a little stronger, rises to a higher level, and earns extra points as it levels." in GUIDE49
       and "The number on a card's gauge is the health it has left." in GUIDE49 and "An ability that needs its card in the front row says FRONT ROW." in GUIDE49)
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
@@ -6729,8 +6729,8 @@ wheel(-1); wheel(-1); topP = S.rtop; C[2].scripts.OnClick(C[2]); top2nd = S.rtop
 pc.r = {}; for i = 1, AR.RULE_MOST do pc.r[i] = { w = "me25", d = "withdraw" } end; AR:Refresh(); heard(); later(); RB.add.onClick(); hFull = heard(); nFull = #pc.r; pc.r = nil; AR:Refresh()
 """)
 RH = lambda k: 26 + k * 26 + 6
-check('50h on the page a row for each rule, the tier having no say (a Common card): its number, when, what, the x, the grip, and nothing of a row there is no rule for; the three menus are drawn anew at every fill; in the heading the menu of the order and the "+", right of the word RULES, and the wheel is the card\'s; with all the rules shown there is no thumb and the wheel does nothing',
-      oe('up') is True and oe('rows2') == '1.me25 2.me50' and oe('h2') == RH(2) and oe('th2') is False and oe('top2') == 0 and oe('head.way') == 'TOPRIGHT-36' and oe('head.add') == 'TOPRIGHT-9' and oe('head.addW') == 22 and oe('head.wheel') is True and oe('head.wayParent') is True and oe('head.addParent') is True and oe('head.thumbW') == 3
+check('50h on the page a row for each rule, the tier having no say (a Common card): its number, when, what, the x, the grip, and nothing of a row there is no rule for; the three menus are drawn anew at every fill; in the heading the menu of the order, the "&" (0.1.1064) and the "+", right of the word RULES, and the wheel is the card\'s; with all the rules shown there is no thumb and the wheel does nothing',
+      oe('up') is True and oe('rows2') == '1.me25 2.me50' and oe('h2') == RH(2) and oe('th2') is False and oe('top2') == 0 and oe('head.way') == 'TOPRIGHT-62' and oe('RB.also.point[1] .. RB.also.point[4]') == 'TOPRIGHT-35' and oe('RB.also.label') == '&' and oe('head.add') == 'TOPRIGHT-9' and oe('head.addW') == 22 and oe('head.wheel') is True and oe('head.wayParent') is True and oe('head.addParent') is True and oe('head.thumbW') == 3
       and oe('RB.label.text') == 'RULES' and oe('bare34') is True and oe('bare2') is False and all(oe('rf1[%d] == rf0[%d] + 1' % (i, i)) for i in (1, 2, 3)), (oe('rows2'), oe('bare34'), [oe('rf0[%d]' % i) for i in (1, 2, 3)], [oe('rf1[%d]' % i) for i in (1, 2, 3)], oe('h2'), oe('th2'), oe('head.way'), oe('head.add'), oe('head.wheel')))
 check('50i the "+" adds a rule at the end and shows it: a third row, a fourth, and the card of rules as high as four rows and no higher for a fifth, the list shown to its end with the thumb',
       oe('rows3') == '1.me25 2.me50 3.foeweak=strike' and oe('h3') == RH(3) and oe('rows4') == oe('rows3') + ' 4.foeweak=strike' and oe('h4') == RH(4) and oe('th4') is False and oe('rows5') == '2.me50 3.foeweak=strike 4.foeweak=strike 5.foeweak=strike' and oe('h5') == RH(4) and oe('top5') == 1 and oe('n5') == 5 and oe('th5') is True,
@@ -8547,16 +8547,180 @@ function plainTip(lines) local t = {}; for i, x in ipairs(lines) do t[i] = (x[1]
 tipFront = plainTip(AR.RowTip("front")); tipBack = plainTip(AR.RowTip("back"))
 PS = win.partySide; GameTooltip.lines = nil; GameTooltip.text = nil; PS.tips.back.scripts.OnEnter(PS.tips.back); shownBack = tostring(GameTooltip.text) .. " / " .. #(GameTooltip.lines or {}); GameTooltip.lines = nil; PS.tips.front.scripts.OnEnter(PS.tips.front); shownFront = tostring(GameTooltip.text) .. " / " .. #(GameTooltip.lines or {})
 tips0 = PS.tips; again = AR.RowTipsMake() == tips0 and PS.tips == tips0; mouse = tostring(PS.tips.back.mouse) .. tostring(PS.tips.front.mouse)
-was = AR.FAR; AR.FAR = 0.5; tipHalf = plainTip(AR.RowTip("back")):match("spells (%d+%%)"); AR.FAR = was
+was = AR.FAR; AR.FAR = 0.5; tipHalf = plainTip(AR.RowTip("back")):match("attacks (%d+%%)"); AR.FAR = was
 """)
 check('69c a lingering hurt\'s number is not a heal\'s green: an orange on the card and in the turn strip, a heal still green and what an ability costs still red',
       e69('tickCol') == '0.98 0.58 0.24' and e69('healCol') == '0.45 0.85 0.50' and e69('trTick') == '-4 0.98 0.58 0.24' and e69('trPay') == '-4 0.92 0.38 0.35', (e69('tickCol'), e69('healCol'), e69('trTick'), e69('trPay')))
-check('69d the row headers say what a row does when pointed at: the front row hits at full strength, takes the enemy\'s attacks, and is where a Guard works; the back row hits 30% softer (the fight\'s own number) but for those with reach, is not attacked while anyone stands in front, and is reached by spells all the same',
+check('69d the row headers say what a row does when pointed at: the front row hits at full strength, takes the enemy\'s attacks, and is where a Guard works; from the back row melee attacks are 30% softer (the fight\'s own number) and spells are not (0.1.1064), nor the attacks of those with reach; it is not attacked while anyone stands in front, and is reached by spells all the same',
       e69('tipFront') == "Front row / [stat_melee] Attacks and spells at full strength / [skull] Takes the enemy's attacks / [stat_spell] Enemy spells reach either row / [stat_guard] Guard only from here"
-      and e69('tipBack') == "Back row / [stat_melee] Attacks and spells 30% softer / [wpn_bow] Full strength: Sorcery cards, hunters, polearm, bow, gun, crossbow, thrown / [skull] Not attacked while anyone stands in front / [stat_spell] Enemy spells reach either row / [up] With the front row empty, this is the front row"
-      and e69('shownBack').endswith(' / 5') and e69('shownFront').endswith(' / 4') and e69('again') is True and e69('tipHalf') == '50%', (e69('tipFront'), e69('tipBack'), e69('shownBack'), e69('shownFront'), e69('again'), e69('mouse'), e69('tipHalf')))
+      and e69('tipBack') == "Back row / [stat_melee] Melee attacks 30% softer / [stat_spell] Spells at full strength / [wpn_bow] Attacks at full strength: Sorcery cards, hunters, wand, polearm, bow, gun, crossbow, thrown / [skull] Not attacked while anyone stands in front / [stat_spell] Enemy spells reach either row / [up] With the front row empty, this is the front row"
+      and e69('shownBack').endswith(' / 6') and e69('shownFront').endswith(' / 4') and e69('again') is True and e69('tipHalf') == '50%', (e69('tipFront'), e69('tipBack'), e69('shownBack'), e69('shownFront'), e69('again'), e69('mouse'), e69('tipHalf')))
 check('69e the guide says it: a row\'s name says what the row does, and one guard at a time',
       "Point at a row's name over the party for what the row does. Only one of the party guards at a time: a second Guard is kept until the first is used up." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244], '')
+# 70. ONLY MELEE IS SOFTER FROM THE BACK; A RULE'S SECOND CONDITION (0.1.1064). The player: "i would rather ranged, spells and wands
+# be normal damage in the back row, and only melee be reduced from back row. if we need to run some simulations and adjust maths
+# to accommodate, let me know. build the "and" and i think that'll likely cover what we need from the conditions for now."
+kx(r"""
+AR.HASTE.most = 1
+-- a card of attack 100, in the back behind an ally or in front, against one enemy
+function rowHit(row, keys, rules, arm, k) local p = fr("P", 1000, 100, row, 50, keys or {}, rules or {}); p.arm = arm; local r = go({ p, ally(nil, "front") }, EN(), 3); return first(r, 1, k or "hit"), r end
+function pair(keys, rules, arm, k) return tostring((rowHit("back", keys, rules, arm, k))) .. "/" .. tostring((rowHit("front", keys, rules, arm, k))) end
+function ticks(row, keys, rules) local _, r = rowHit(row, keys, rules); for _, e in ipairs(r.events) do if e.k == "tick" and e.t == 4 then return e.dmg end end end
+function tpair(d) return tostring(ticks("back", { [d] = true }, { { w = "always", d = d } })) .. "/" .. tostring(ticks("front", { [d] = true }, { { w = "always", d = d } })) end
+pPlain = pair()
+pBolt = pair({ sorcery = true }, { { w = "always", d = "bolt" } }, nil, "spell")
+pSear = pair({ sear = true }, { { w = "always", d = "sear" } }, nil, "spell")
+pMaul = pair({ maul = true }, { { w = "always", d = "maul" } })
+pPounce = pair({ pounce = true }, { { w = "always", d = "pounce" } })
+tSear = tpair("sear"); tGash = tpair("gash"); tVenom = tpair("venom")
+pWand = pair(nil, nil, { k = "wand", p = 1 }); pStaff = pair(nil, nil, { k = "staff", p = 1 }); pPole = pair(nil, nil, { k = "polearm", p = 1 }); pSword = pair(nil, nil, { k = "sword", p = 1 })
+-- the enemy's side: one in the back without reach, its attack and its spell
+function foeHit(row, casts) local e1 = fr("E1", 100000, 1, "front", 5); local e2 = fr("E2", 100000, 50, row, 10, casts and { sorcery = true } or {}); e2.spell = 50; local r = go({ fr("P", 100000, 1, "front", 50) }, foes(e1, e2), 2, casts and K(0.1) or K(0.5)); for _, e in ipairs(r.events) do if e.a == 4 and (e.k == "hit" or e.k == "spell") then return e.k .. e.dmg end end end
+fAtk = tostring(foeHit("back")) .. "/" .. tostring(foeHit("front")); fSpell = tostring(foeHit("back", true)) .. "/" .. tostring(foeHit("front", true))
+reaches = tostring(AR.Reaches({ suit = "sorcery" })) .. tostring(AR.Reaches({ arm = { k = "wand", p = 1 } })) .. tostring(AR.Reaches({ arm = { k = "bow", p = 1 } })) .. tostring(AR.Reaches({ arm = { k = "staff", p = 1 } })) .. tostring(AR.Reaches({})) .. tostring(AR.Reaches(nil))
+wandWords = table.concat(AR.ArmWords({ k = "wand", p = 2 }), " | "); staffWords = table.concat(AR.ArmWords({ k = "staff", p = 2 }), " | ")
+
+-- A RULE'S SECOND CONDITION, in the fight
+function heals(r, a) local out = {}; for _, e in ipairs(r.events) do if e.k == "mend" and e.a == a then out[#out + 1] = e.r .. ">" .. e.t end end; return table.concat(out, " ") end
+-- the guard is whole and another is hurt: G guards once somebody is under half, X (60 health) is hit in round 1, H acts last
+function s2(rule) local G = fr("G", 100000, 1, "front", 95, { guard = true }, { { w = "any50", d = "guard" } }); local X = fr("X", 60, 1, "front", 90); local H = fr("H", 1000, 1, "back", 2, { reprieve = true }, { rule }); H.heal = 10; return heals(go({ G, X, H }, EN(), 3), 3) end
+h_any = s2({ w = "any50", d = "reprieve" }); h_guard = s2({ w = "anyguard", d = "reprieve" }); h_both = s2({ w = "anyguard", w2 = "any50", d = "reprieve" }); h_both2 = s2({ w = "any50", w2 = "anyguard", d = "reprieve" })
+-- the guard is the one hurt (40 health, guarding from the start); `xk`: what the third of the party can do (an ability of its own, cooling once used)
+function s1(rule, xk) local G = fr("G", 40, 1, "front", 95, { guard = true }, { { w = "always", d = "guard" } }); local X = fr("X", 100000, 1, "front", 90, xk and { [xk] = true } or {}, xk and { { w = "always", d = xk } } or {}); local H = fr("H", 1000, 1, "back", 2, { reprieve = true }, { rule }); H.heal = 1; return heals(go({ G, X, H }, EN(), 2), 3) end
+g_both = s1({ w = "anyguard", w2 = "any50", d = "reprieve" }); g_ally = s1({ w = "anyguard", w2 = "ally50", d = "reprieve" }); g_near = s1({ w = "anyguard", w2 = "any25", d = "reprieve" })
+-- a yes or no beside it: the acting card's own health, what is cooling
+g_me = s1({ w = "anyguard", w2 = "me50", d = "reprieve" }); g_me2 = s1({ w = "me50", w2 = "anyguard", d = "reprieve" })
+g_cool = s1({ w = "anyguard", w2 = "cool2", d = "reprieve" }); g_cool1 = s1({ w = "cool2", w2 = "anyguard", d = "reprieve" }); g_coolY = s1({ w = "anyguard", w2 = "cool2", d = "reprieve" }, "maul"); g_coolY1 = s1({ w = "cool2", w2 = "anyguard", d = "reprieve" }, "maul"); g_cool3 = s1({ w = "anyguard", w2 = "cool3", d = "reprieve" }, "maul")
+-- of the enemy: whom the first Bolt goes for
+function pack4() return foes(fr("E1", 1000, 10, "front", 5), fr("E2", 2000, 90, "front", 5), fr("E3", 500, 50, "back", 5), fr("E4", 800, 20, "back", 5)) end
+function bolt(w, w2, extra) local C = fr("C", 100000, 100, "front", 50, { sorcery = true }, { { w = w, w2 = w2, d = "bolt" } }); local party = { C }; if extra then party[2] = extra end
+  local r = go(party, pack4(), 1)
+  local nP = #party; for _, e in ipairs(r.events) do if e.a == 1 and e.k == "spell" then return "E" .. (e.t - nP) end; if e.a == 1 and e.k == "hit" then return "hit" end end; return "none" end
+b = {}; for i, x in ipairs({ { "foeweak" }, { "foehard" }, { "foeback" }, { "foestrong" }, { "foehard", "foeback" }, { "foeback", "foehard" }, { "foeback", "foestrong" }, { "foestrong", "foeback" }, { "foeweak", "foehard" }, { "foehard", "foeweak" }, { "boss50", "foeback" }, { "bosshigh", "foeback" }, { "foeclean", "foestrong" } }) do b[i] = (x[2] and (x[1] .. "&" .. x[2]) or x[1]) .. "=" .. bolt(x[1], x[2]) end; b = table.concat(b, " ")
+-- one of each side: a Bolt at the enemy's back row once somebody guards
+function gNow() return fr("G", 100000, 1, "front", 95, { guard = true }, { { w = "always", d = "guard" } }) end function gNot() return fr("G", 100000, 1, "front", 95) end
+both1 = bolt("anyguard", "foeback", gNow()); both0 = bolt("anyguard", "foeback", gNot()); both2 = bolt("foehard", "anyguard", gNow()); both3 = bolt("foehard", "anyguard", gNot())
+-- the acting card's own health beside an enemy: it attacks until it is under half, then casts at the hardest hitter
+function mine(w, w2) local C = fr("C", 200, 100, "front", 50, { sorcery = true }, { { w = w, w2 = w2, d = "bolt" } }); local r = go({ C }, pack4(), 2); local out = {}; for _, e in ipairs(r.events) do if e.a == 1 and (e.k == "spell" or e.k == "hit") then out[#out + 1] = e.r .. e.k .. (e.t - 2) end end; return table.concat(out, " ") end
+mine1 = mine("me50", "foehard"); mine2 = mine("foehard", "me50"); mine0 = mine("foehard")
+-- what nothing gets past, the lines, the fight's signature
+function deadAt(rules) local d = AR.RulesDead(rules, true); local o = {}; for i = 1, #rules do o[i] = d[i] and tostring(d[i]) or "-" end; return table.concat(o) end
+dead = { deadAt({ { w = "foeweak", d = "strike" }, { w = "always", d = "guard" } }), deadAt({ { w = "foeweak", w2 = "cool2", d = "strike" }, { w = "always", d = "guard" } }), deadAt({ { w = "foeweak", w2 = "foehard", d = "strike" }, { w = "always", d = "guard" } }), deadAt({ { w = "foeweak", w2 = "always", d = "strike" }, { w = "always", d = "guard" } }) }
+blocks = tostring(AR.RuleBlocks("foeweak", "strike")) .. tostring(AR.RuleBlocks("foeweak", "strike", "me50")) .. tostring(AR.RuleBlocks("foeweak", "withdraw", "foestrong")) .. tostring(AR.RuleBlocks("me50", "strike", "foeweak"))
+function bare(x) return (x:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+lines = AR.RuleLines({ keys = { reprieve = true, guard = true }, rules = { { w = "anyguard", w2 = "any50", d = "reprieve" }, { w = "always", w2 = "cool2", d = "guard" }, { w = "foeweak", d = "strike" } } }); lines = bare(lines[1]) .. " / " .. bare(lines[2]) .. " / " .. bare(lines[3])
+function sigOf(w2) local f = fr("P", 100, 10, "front", 5, {}, { { w = "any50", w2 = w2, d = "strike" } }); f.u = 7; return AR.Signature({ f }, { id = 1, hp = 1, atk = 1 }) end
+sigs = tostring(sigOf(nil) == sigOf(nil)) .. tostring(sigOf(nil) == sigOf("anyguard")) .. tostring(sigOf("cool2") == sigOf("anyguard"))
+sides = {}; for _, w in ipairs(AR.WHENS) do sides[#sides + 1] = (AR.WHEN_SIDE[w] or "?"):sub(1, 1) end; sides = table.concat(sides)
+AR.HASTE.most = 1
+""")
+check('70a only melee is softer from the back row (a card of attack 100, back/front): its Attack and a melee ability (Maul) three tenths softer; a Bolt, a spell ability (Sear) and an ability that reaches any enemy (Pounce) the same from either row; what lingers follows what put it there (a Sear\'s burn the same, a Gash\'s bleed and a Venom softer)',
+      ke('pPlain') == '54/77' and ke('pBolt') == '124/124' and ke('pSear').split('/')[0] == ke('pSear').split('/')[1] and ke('pSear') != 'nil/nil' and ke('pMaul') == '86/124' and ke('pPounce') == '141/141'
+      and ke('tSear').split('/')[0] == ke('tSear').split('/')[1] and ke('tSear') != 'nil/nil' and int(ke('tGash').split('/')[0]) < int(ke('tGash').split('/')[1]) and int(ke('tVenom').split('/')[0]) < int(ke('tVenom').split('/')[1]),
+      (ke('pPlain'), ke('pBolt'), ke('pSear'), ke('pMaul'), ke('pPounce'), ke('tSear'), ke('tGash'), ke('tVenom')))
+check('70b a wand has reach: its holder attacks from the back row as from the front, as with a polearm; a staff or a sword does not; the wand\'s own words say so; an enemy in the back without reach attacks softer and casts at full strength',
+      ke('pWand') == '79/79' and ke('pPole') == '79/79' and ke('pStaff') == '55/79' and ke('pSword') == '56/80' and ke('reaches') == 'truetruetruefalsefalsefalse'
+      and ke('wandWords') == 'Attack +4% | Spells and heals +8% | Full strength from the back row' and ke('staffWords') == 'Attack +4% | Spells and heals +8%'
+      and ke('fAtk') == 'hit27/hit38' and ke('fSpell').split('/')[0] == ke('fSpell').split('/')[1] and ke('fSpell').startswith('spell'), (ke('pWand'), ke('pPole'), ke('pStaff'), ke('pSword'), ke('reaches'), ke('wandWords'), ke('fAtk'), ke('fSpell')))
+check('70c a rule\'s second condition, of the party: BOTH must hold of the SAME one. With the guard whole and another under half, "Anyone: under half" heals the hurt one, "Anyone: guarding" the guard, and the two together nobody, in either order; with the guard the one under half, the two together heal the guard',
+      ke('h_any') == '1>2' and ke('h_guard') == '2>1' and ke('h_both') == '' and ke('h_both2') == '' and ke('g_both') == '1>1' and ke('g_ally') == '1>1' and ke('g_near') == '',
+      (ke('h_any'), ke('h_guard'), ke('h_both'), ke('h_both2'), ke('g_both'), ke('g_ally'), ke('g_near')))
+check('70d one that looks at nobody, or at the acting card alone, is a yes or no beside the other: the healer not under half heals nobody; "Party: 2+ cooling" keeps it until two abilities of the party are cooling, "3+" until three',
+      ke('g_me') == '' and ke('g_me2') == '' and ke('g_cool') == '' and ke('g_cool1') == '' and ke('g_coolY') == '1>1' and ke('g_coolY1') == '1>1' and ke('g_cool3') == '' and ke('mine1') == ke('mine2') and ke('mine1').startswith('1hit') and '2spell2' in ke('mine1') and ke('mine0').startswith('1spell2'),
+      (ke('g_me'), ke('g_me2'), ke('g_cool'), ke('g_cool1'), ke('g_coolY'), ke('g_coolY1'), ke('g_cool3'), ke('mine1'), ke('mine2'), ke('mine0')))
+check('70e of the enemy: two conditions hold of the same one, and the one that always finds somebody says who is taken first (of two such, the first): the hardest hitter of the back row, the healthiest of the back row in either order, nobody where none is both; one of each side: a Bolt at the back row only once somebody guards',
+      ke('b') == 'foeweak=E3 foehard=E2 foeback=E3 foestrong=E2 foehard&foeback=E3 foeback&foehard=E3 foeback&foestrong=E4 foestrong&foeback=E4 foeweak&foehard=E3 foehard&foeweak=E2 boss50&foeback=hit bosshigh&foeback=E4 foeclean&foestrong=E2'
+      and ke('both1') == 'E3' and ke('both0') == 'hit' and ke('both2') == 'E2' and ke('both3') == 'hit', (ke('b'), ke('both1'), ke('both0'), ke('both2'), ke('both3')))
+check('70f a rule nothing gets past needs both its conditions to always find someone; the card\'s line names both ("Always" beside a second: the second alone); the fight\'s signature tells a second condition; every condition has a side',
+      [ke('dead[%d]' % i) for i in (1, 2, 3, 4)] == ['-1', '--', '-1', '-1'] and ke('blocks') == 'truefalsetruefalse' and ke('lines') == 'Reprieve  whoever guards and anyone under half / Guard  two or more cooling / Attack  weakest enemy'
+      and ke('sigs') == 'truefalsefalse' and ke('sides') == 'gggpppppggfffffff', ([ke('dead[%d]' % i) for i in (1, 2, 3, 4)], ke('blocks'), ke('lines'), ke('sigs'), ke('sides')))
+s70 = fresh()
+x70, e70 = s70.execute, s70.eval
+x70(r"""
+a = AR.Bank(); c = AR.Add(a, { id = 13 }, true); c.q = 5; c.ab = { { u = 91, d = "plague", lv = 1, xp = 0 }, { u = 93, d = "guard", lv = 1, xp = 0 } }
+f = AR.OfCard(c)
+function R_(t) local o = {}; for i = 1, #(t or {}) do o[i] = t[i].d .. "/" .. t[i].w .. (t[i].w2 and ("+" .. t[i].w2) or "") end; return table.concat(o, " ") end
+function V_() return R_(AR.RuleList(c, AR.OfCard(c))) end
+c.r = { { w = "any50", d = "guard" }, { w = "foeweak", d = "strike" } }
+AR.SetSlot(c, f, 1, nil, nil, "anyguard"); v1 = V_(); own1 = R_(c.r); _, _, s3 = AR.Slot(c, f, 1); _, _, s3b = AR.Slot(c, f, 2); _, _, s3c = AR.Slot(c, f, 9)
+AR.SetSlot(c, f, 1, "ally25", nil); v2 = V_()
+AR.SetSlot(c, f, 1, nil, "plague"); v3 = V_()
+AR.SetSlot(c, f, 1, nil, nil, "ally25"); v4 = V_()
+AR.SetSlot(c, f, 1, nil, nil, "cool2"); AR.SetSlot(c, f, 1, "always", nil); v5 = V_()
+AR.SetSlot(c, f, 1, nil, nil, "me50"); v6a = V_(); AR.SetSlot(c, f, 1, nil, nil, "none"); v6 = V_()
+AR.SetSlot(c, f, 1, nil, nil, "always"); v7 = V_(); AR.SetSlot(c, f, 1, nil, nil, "nonsense"); v8 = V_(); AR.SetSlot(c, f, 1, nil, nil, 5); v8b = V_()
+AR.SetSlot(c, f, 1, nil, nil, "anyguard"); AR.RuleMove(c, f, 1, 2); v9 = V_(); AR.RuleAdd(c, f); v10 = V_(); AR.RuleDrop(c, f, 1); v11 = V_()
+c.r[1].w2 = "nonsense"; v12 = V_(); c.r[1].w2 = "always"; v13 = V_(); c.r[1].w2 = c.r[1].w; v13b = V_(); c.r[1].w2 = "anyguard"; fought = R_(AR.OfCard(c).rules)
+keep = c.ab; c.ab = { keep[2] }; f2 = AR.OfCard(c); v14 = V_(); AR.RuleAdd(c, f2); own14 = R_(c.r); c.ab = keep; v15 = V_()
+also = { tostring(AR.RuleAlso("cool2")), tostring(AR.RuleAlso("always")), tostring(AR.RuleAlso("cool2", "cool2")), tostring(AR.RuleAlso(nil)), tostring(AR.RuleAlso("none")) }; also = table.concat(also, ",")
+""")
+check('70g a rule\'s second condition as it is kept: set on a rule and read back, kept when the first or what the rule does is changed, through a move, an add and a drop, and for a rule whose ability is off the card; "None", "Always", the first said twice or nonsense is none; a first set to "Always" beside a second leaves the second as the rule\'s one; the card fights by it',
+      e70('v1') == 'guard/any50+anyguard strike/foeweak' and e70('own1') == e70('v1') and e70('s3') == 'anyguard' and e70('s3b') is None and e70('s3c') is None and e70('v2') == 'guard/ally25+anyguard strike/foeweak' and e70('v3') == 'plague/ally25+anyguard strike/foeweak'
+      and e70('v4') == 'plague/ally25 strike/foeweak' and e70('v5') == 'plague/cool2 strike/foeweak' and e70('v6a') == 'plague/cool2+me50 strike/foeweak' and e70('v6') == 'plague/cool2 strike/foeweak' and e70('v7') == e70('v6') and e70('v8') == e70('v6') and e70('v8b') == e70('v6')
+      and e70('v9') == 'strike/foeweak plague/cool2+anyguard' and e70('v10') == 'strike/foeweak plague/cool2+anyguard guard/ally25' and e70('v11') == 'plague/cool2+anyguard guard/ally25'
+      and e70('v12') == 'plague/cool2 guard/ally25' and e70('v13') == e70('v12') and e70('v13b') == e70('v12') and e70('fought') == 'plague/cool2+anyguard guard/ally25'
+      and e70('v14') == 'guard/ally25' and e70('own14') == 'guard/ally25 stun/always plague/cool2+anyguard' and e70('v15') == e70('own14') and e70('also') == 'cool2,nil,nil,nil,nil',
+      (e70('v1'), e70('s3'), e70('v2'), e70('v3'), e70('v4'), e70('v5'), e70('v6a'), e70('v6'), e70('v9'), e70('v10'), e70('v11'), e70('v12'), e70('fought'), e70('v14'), e70('own14'), e70('v15'), e70('also')))
+p70 = fresh()
+px70, pe70 = p70.execute, p70.eval
+px70(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows; PG = win.page; RB = PG.rbox
+card = a.deck[1]; AR:Pin(card); pinned = PG.shown
+function rules(n, tall) card.r = {}; for i = 1, n do card.r[i] = { w = "me25", d = "withdraw", w2 = (tall or {})[i] and "cool2" or nil } end; S.rtop = 0; AR:Refresh() end
+function vis() local t = {}; for i = 1, 4 do if RW[i].when.shown then t[#t + 1] = RW[i].num.text .. (RW[i].also.shown and "&" or "") .. "@" .. (-RW[i].when.point[5]) end end; return table.concat(t, " ") .. " top" .. S.rtop .. (RB.thumb.shown and " thumb" or "") .. " h" .. RB.h end
+function fits() return -PG.nbox.point[5] + PG.nbox.h + 10 + PG.footH <= AR.Layout.h + 0.5 and PG.nbox.h >= 34 + 6 * 12 end
+rules(4); v0 = vis(); fit0 = fits(); on0 = RB.also.on; shown0 = tostring(RW[1].also.shown) .. tostring(RW[1].andWord.shown)
+opts = RW[1].also.opts.options(); nOpts = #opts; opt1 = opts[1].key .. "/" .. opts[1].label; hasAlways = false; for _, o in ipairs(opts) do if o.key == "always" then hasAlways = true end end; opt9 = opts[9].key .. "/" .. opts[9].label; get0 = RW[1].also.opts.get()
+-- the heading's "&": a second line under every rule; a second condition chosen; pressed again: only where there is one
+heard(); RB.also.onClick(); v1 = vis(); on1 = RB.also.on; fit1 = fits(); snd1 = heard()
+RW[1].also.opts.set("anyguard"); set1 = card.r[1].w2; get1 = RW[1].also.opts.get(); v1b = vis()
+RB.also.onClick(); v2 = vis(); on2 = RB.also.on; fit2 = fits()
+place = RW[1].also.point[1] .. RW[1].also.point[4] .. "," .. RW[1].also.point[5] .. " " .. RW[1].andWord.point[4] .. "," .. RW[1].andWord.point[5] .. " " .. tostring(RW[1].andWord.text) .. " zone" .. RW[1].zone.h .. "/" .. RW[2].zone.h .. " " .. tostring(RW[1].also.parent == RB) .. " minW" .. RW[1].also.opts.minW
+-- the wheel: to the end and back
+AR.RuleScroll(-1); v3 = vis(); more3 = AR.RuleScroll(-1)
+-- (scrolled: a row's dropdown is the rule's it shows, not the row's own number)
+RW[1].also.opts.set("cool3"); atRule = tostring(card.r[1].w2) .. "/" .. tostring(card.r[2].w2); got3 = RW[1].also.opts.get(); RW[1].also.opts.set("none"); S.rtop = 1; AR:Refresh()
+AR.RuleScroll(1); v4 = vis(); less4 = AR.RuleScroll(1)
+-- "None" takes it away
+RW[1].also.opts.set("none"); set5 = card.r[1].w2; v5 = vis()
+-- every mix of rules with and without one: the card of rules no higher than four plain rows, the notes with their room, a row at least shown, the list shown to its end from the furthest it is scrolled
+bad = {}
+for n = 1, 7 do for mask = 0, 2 ^ n - 1 do
+  local tall = {}; for i = 1, n do tall[i] = math.floor(mask / 2 ^ (i - 1)) % 2 == 1 end
+  rules(n, tall); local list = AR.RuleList(card, PG.o.f); local k0 = AR.RuleFit(list, 0); local top = AR.RuleTopMost(list); S.rtop = 99; AR:Refresh(); local kEnd = AR.RuleFit(list, S.rtop)
+  if RB.h > AR.RulesHigh(4) or not fits() or k0 < 1 or S.rtop ~= top or S.rtop + kEnd ~= n or (top > 0 and (top - 1) + AR.RuleFit(list, top - 1) >= n) then bad[#bad + 1] = n .. ":" .. mask end
+end end
+bad = table.concat(bad, " ")
+rules(7, { true, true, true }); v7 = vis(); AR.RuleScroll(-1); AR.RuleScroll(-1); v7b = vis(); for i = 1, 9 do AR.RuleScroll(-1) end; v7c = vis()
+fitN = { AR.RuleFit({ {}, {}, {}, {}, {} }, 0) }; fitT = { AR.RuleFit({ { w2 = "x" }, { w2 = "x" }, { w2 = "x" } }, 0) }; fitM = { AR.RuleFit({ { w2 = "x" }, {}, {}, {} }, 0) }; fitE = { AR.RuleFit({ {}, {} }, 5) }
+tm = { AR.RuleTopMost({}), AR.RuleTopMost({ {}, {}, {}, {} }), AR.RuleTopMost({ {}, {}, {}, {}, {} }), AR.RuleTopMost({ { w2 = "x" }, {}, {}, {} }), AR.RuleTopMost({ {}, {}, {}, { w2 = "x" } }) }
+-- (a row is shown even where one alone is higher than the room; a rule added is shown, whatever stands over it)
+wasAnd = AR.RULE_AND; AR.RULE_AND = 200; fitBig = AR.RuleFit({ { w2 = "x" }, {} }, 0); AR.RULE_AND = wasAnd
+rules(4, { true, true, true, true }); RB.add.onClick(); vAdd = vis(); nAdd = #card.r
+-- (the page's note on reach counts what the card holds)
+function reachNote() for _, x in ipairs(PG.o.notes) do if x[1]:find("^Reach") or x[1]:find("^No reach") then return x[1] end end end
+rules(1); bare0 = AR.Reach(PG.o.f); note0 = reachNote(); wasFits = AR.ArmFits; AR.ArmFits = function() return true end; wasArm = card.arm; card.arm = { k = "wand", p = 1 }; AR:Refresh(); note1 = reachNote(); card.arm = wasArm; AR.ArmFits = wasFits; AR:Refresh()
+-- a rule never reached: its second line dim with the rest; in a fight nothing is changed
+card.ro = 1; card.r = { { w = "always", d = "strike" }, { w = "me50", d = "withdraw", w2 = "cool2" } }; S.rtop = 0; AR:Refresh(); dim = tostring(RW[1].also.alpha) .. "/" .. tostring(RW[2].also.alpha) .. " " .. tostring(RW[2].when.alpha); card.ro = nil
+S.state = "fight"; heard(); RW[2].also.opts.set("cool3"); keptW2 = card.r[2].w2; RB.also.onClick(); onF = RB.also.on; sndF = heard(); S.state = "ready"
+""")
+check('70h on the page a rule\'s row has one line as before; the "&" in the heading opens a second line under every rule: "and" and a dropdown of every condition but "Always", "None" first; one chosen is the rule\'s second condition; pressed again only the rules that have one keep the line; "None" takes it away',
+      pe70('pinned') is True and pe70('v0') == '1.@26 2.@52 3.@78 4.@104 top0 h136' and pe70('on0') is False and pe70('shown0') == 'falsefalse' and pe70('nOpts') == 17 and pe70('opt1') == 'none/None' and pe70('hasAlways') is False and pe70('opt9') == 'cool2/Party: 2+ cooling' and pe70('get0') == 'none'
+      and pe70('v1') == '1.&@26 2.&@74 top0 thumb h136' and pe70('on1') is True and pe70('snd1') != '' and pe70('set1') == 'anyguard' and pe70('get1') == 'anyguard' and pe70('v1b') == pe70('v1')
+      and pe70('v2') == '1.&@26 2.@74 3.@100 top0 thumb h136' and pe70('on2') is False and pe70('place') == 'TOPLEFT48,-50 24,-55 and zone48/26 true minW128' and pe70('set5') is None and pe70('v5') == pe70('v0'),
+      (pe70('v0'), pe70('shown0'), pe70('nOpts'), pe70('opt1'), pe70('opt9'), pe70('v1'), pe70('on1'), pe70('set1'), pe70('v2'), pe70('place'), pe70('set5'), pe70('v5'), pe70('snd1')))
+check('70i a row with a second line is higher and the card of rules is not: it keeps the room of four plain rows, shows the rows that fit and the wheel does the rest; the notes under it keep their room whatever the rules (every mix of up to seven); a rule never reached is dim in both its lines; in a fight nothing is changed',
+      pe70('fit0') is True and pe70('fit1') is True and pe70('fit2') is True and pe70('bad') == '' and pe70('v3') == '2.@26 3.@52 4.@78 top1 thumb h136' and pe70('more3') is False and pe70('v4') == pe70('v2') and pe70('less4') is False
+      and pe70('v7') == '1.&@26 2.&@74 top0 thumb h136' and pe70('v7b') == '3.&@26 4.@74 5.@100 top2 thumb h136' and pe70('v7c') == '4.@26 5.@52 6.@78 7.@104 top3 thumb h136'
+      and [pe70('fitN[%d]' % i) for i in (1, 2)] == [4, 104] and [pe70('fitT[%d]' % i) for i in (1, 2)] == [2, 96] and [pe70('fitM[%d]' % i) for i in (1, 2)] == [3, 100] and [pe70('fitE[%d]' % i) for i in (1, 2)] == [0, 0]
+      and [pe70('tm[%d]' % i) for i in (1, 2, 3, 4, 5)] == [0, 0, 1, 1, 1] and pe70('dim') == '1/0.4 0.4' and pe70('keptW2') == 'cool2' and pe70('onF') is False and pe70('sndF') != '' and pe70('atRule') == 'anyguard/cool3' and pe70('got3') == 'cool3' and pe70('fitBig') == 1 and pe70('vAdd') == '4.&@26 5.@74 top3 thumb h136' and pe70('nAdd') == 5
+      and (pe70('bare0') is True or pe70('note0') == 'No reach: from the back row its attacks land three tenths softer, its spells do not.') and pe70('note1') == 'Reach: it attacks from the back row at full strength.',
+      (pe70('fit0'), pe70('fit1'), pe70('fit2'), pe70('bad')[:200], pe70('v3'), pe70('more3'), pe70('v4'), pe70('v7'), pe70('v7b'), pe70('v7c'), [pe70('tm[%d]' % i) for i in (1, 2, 3, 4, 5)], pe70('dim'), pe70('keptW2'), pe70('onF'), pe70('sndF'), pe70('atRule'), pe70('got3'), pe70('fitBig'), pe70('vAdd'), pe70('bare0'), pe70('note0'), pe70('note1')))
+check('70j the guide says it: melee is softer from the back row and spells are not, a wand attacks from there at full strength, and a rule takes a second condition',
+      all(x in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244] for x in (
+          "From the back row a card's melee attacks land three tenths softer; its spells do not, nor do the attacks of one with reach, which Sorcery cards and hunters have.",
+          "a staff or a wand strengthens spells and heals, and a wand attacks from the back row at full strength.",
+          "The & beside the plus opens a second line under each rule for a second condition: both must hold, and two that look at the party (or two at the enemy) must hold of the same one.")), '')
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 
