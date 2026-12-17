@@ -5687,6 +5687,10 @@ function AR.Arrived(m)
     -- (what it holds, now that it is there to hold it; not without end:
     -- see AR.ANIM_KIND)
     if m.arm and (m.holds or 0) < AR.ARMS.holds then pcall(AR.ArmHold, m) end
+    -- (a picture that arrives stands: in a fight, into its ready stance)
+    m.rest = nil
+    local c = m.owner
+    if type(c) == "table" then pcall(AR.Stance, c) end
 end
 local function askModel(m, id, try)
     local B = ns.Bestiary
@@ -6168,7 +6172,57 @@ end
 -- the weapon may make it arrive again, which hands it the weapon again);
 -- for that, a weapon is handed at most AR.ARMS.holds times a filling.
 AR.ANIM_SPAN = 160
-AR.ANIM_KIND = { sword = { 17 }, axe = { 17 }, mace = { 17 }, dagger = { 17 }, thrown = { 17 }, polearm = { 18 }, staff = { 18 }, wand = { 107, 53, 54 }, bow = { 46 }, gun = { 49 }, crossbow = { 49, 46 } }
+-- THE MOVEMENTS' NAMES, AND READY STANCES (0.1.1054). The player found the
+-- list the game's files do not hold: wowdev.wiki/M2/AnimationList, and it
+-- says of the five numbers they had picked out by eye what they saw (46
+-- AttackBow, 48 ReadyRifle, 49 AttackRifle, 107 AttackThrown "Shoot
+-- (Wand)", 108 ReadyThrown "Ready (Wand)"), so it is taken as right for
+-- this game. From it: 0 Stand, 1 Death, 16 AttackUnarmed, 17 Attack1H, 18
+-- Attack2H, 19 Attack2HL (a staff, a polearm), 25 ReadyUnarmed, 26 Ready1H,
+-- 27 Ready2H, 28 Ready2HL, 29 ReadyBow, 46 AttackBow, 48 ReadyRifle, 49
+-- AttackRifle, 53 SpellCastDirected, 54 SpellCastOmni, 85 Attack1HPierce,
+-- 107 AttackThrown, 108 ReadyThrown. So a dagger stabs (85), a staff and a
+-- polearm swing as the long ones do (19) and a thrown weapon is thrown
+-- (107), each with what it had before as the next try: Claude's, from the
+-- names, unseen. Asked whether a wand's and a gun's holder should stand in
+-- their ready stance through a fight, the player: "yes, ready stance. i'll
+-- get unarmed ready stance as well" (the list has it: 25). So WHILE A FIGHT
+-- IS ON every picture at the table RESTS in its ready stance and goes back
+-- to it after each movement (AR.ANIM_READY by what it holds, `none` with
+-- nothing in hand, enemies too; the first of the kind's that the picture
+-- says it has, else it stands as before), and stands again when the fight
+-- is over. `m.rest` is the stance a picture is in (nothing: standing).
+AR.ANIM_KIND = { sword = { 17 }, axe = { 17 }, mace = { 17 }, dagger = { 85, 17 }, thrown = { 107, 17 }, polearm = { 19, 18 }, staff = { 19, 18 }, wand = { 107, 53, 54 }, bow = { 46 }, gun = { 49 }, crossbow = { 49, 46 } }
+AR.ANIM_READY = { none = { 25 }, sword = { 26 }, axe = { 26 }, mace = { 26 }, dagger = { 26 }, thrown = { 108 }, polearm = { 28, 27 }, staff = { 28, 27 }, wand = { 108 }, bow = { 29 }, gun = { 48 }, crossbow = { 48, 29 } }
+-- The movement card `c`'s picture rests in: 0 is standing.
+function AR.StanceFor(c)
+    local m, f = c and c.model, c and c.f
+    if type(m) ~= "table" or type(f) ~= "table" or AR.State.state ~= "fight" or type(m.HasAnimation) ~= "function" then return 0 end
+    local kind = (c.armModel and m == c.armModel and type(f.arm) == "table") and f.arm.k or "none"
+    for _, id in ipairs(AR.ANIM_READY[kind] or AR.ANIM_READY.none) do
+        local ok, yes = pcall(m.HasAnimation, m, id)
+        if ok and yes == true then return id end
+    end
+    return 0
+end
+-- Card `c`'s picture put to rest as it should now (`anew`: asked of the
+-- picture even where it is the stance it was in). One that is down or in
+-- the middle of a movement is left to it, and rests so when that ends.
+function AR.Stance(c, anew)
+    local m = c and c.model
+    if type(m) ~= "table" then return nil end
+    local id = AR.StanceFor(c)
+    local was = m.rest or 0
+    m.rest = id ~= 0 and id or nil
+    if m.down or m.acting then return id end
+    if anew or id ~= was then pcall(m.SetAnimation, m, id) end
+    return id
+end
+function AR.StanceAll()
+    for _, c in ipairs(AR.Cards or {}) do
+        if c.f and c.model then pcall(AR.Stance, c) end
+    end
+end
 function AR.AnimKey(c)
     local m, f = c.model, c.f or {}
     return ((c.armModel and m == c.armModel) and "armed " or "plain ") .. tostring(f.pc and "pc" or f.id or "?") .. " " .. tostring(type(f.arm) == "table" and f.arm.k or "-")
@@ -6288,7 +6342,7 @@ function AR.AnimAsk(c, id)
 end
 function AR.AnimIdle(m, why)
     m.acting, m.actT = nil, nil
-    pcall(m.SetAnimation, m, 0)
+    pcall(m.SetAnimation, m, m.rest or 0)
     pcall(AR.AnimCount, m, why)
 end
 -- The game's word that a picture's movement has ended.
@@ -6396,11 +6450,12 @@ local function fillCard(c, f)
     local wid = (not enemy and not f.pc and f.arm and plain(f.arm.id)) and f.arm.id or false
     local okW, swapped = pcall(AR.ArmPicture, c, wid)
     if not okW and MinimalUIDB then MinimalUIDB.arenaarmfail = tostring(swapped) end
+    if c.model then c.model.owner = c end
     if c.who ~= who or c.armed ~= wid or (okW and swapped) then
         c.who, c.armed = who, wid
         c.emblem:Hide()
         if c.model then
-            c.model.wants, c.model.down = f.id, false
+            c.model.wants, c.model.down, c.model.rest = f.id, false, nil
             if f.pc then
                 c.model:Hide()
             else
@@ -6419,8 +6474,9 @@ local function fillCard(c, f)
             end
         end
     elseif c.model and not f.pc then
+        -- (standing again: the table is filled only out of a fight)
         c.model.down, c.model.acting = false, nil
-        pcall(c.model.SetAnimation, c.model, 0)
+        AR.Stance(c, true)
     end
     if AR.FlipSide(c) then pcall(AR.BackFill, c, true) end
     if not c.free then place(c) end
@@ -8737,6 +8793,7 @@ function AR:Fight()
         end
     end
     self:Refresh()
+    pcall(AR.StanceAll)
     AR.Sound("start")
 end
 -- One step of the fight shown on the cards (`quiet`: skipped through, unheard).
@@ -10369,6 +10426,7 @@ function AR:Finish()
     local res = S.result
     S.state = "over"
     S.turn = nil
+    pcall(AR.StanceAll)
     pcall(AR.TurnPaint)
     pcall(AR.ActEnd)
     local lost, tired = {}, {}
@@ -12038,6 +12096,9 @@ function AR.ArmHold(m, id)
     pcall(AR.AnimCount, m, "held")
     local ok = pcall(m.TryOn, m, "item:" .. m.arm, "MAINHANDSLOT")
     if type(m.SetSheathed) == "function" then pcall(m.SetSheathed, m, false) end
+    -- (whether being handed a weapon sets a picture standing is not known:
+    -- its ready stance is asked again)
+    if m.rest and not m.down and not m.acting then pcall(m.SetAnimation, m, m.rest) end
     return ok
 end
 function AR.ArmHoldSoon(m, id)

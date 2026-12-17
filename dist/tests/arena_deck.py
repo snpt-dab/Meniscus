@@ -7613,6 +7613,89 @@ check('61f by ear: a number the game will not play as a kit is played as a sound
 check('61g a wand\'s attack is movement 107 ("107 is wand cast action") where the picture has it, a spell\'s cast as before where it has not; a bow 46 and a gun 49, as the player saw them',
       le1('mv.first') == 107 and le1('mv.all') == 107 and le1('mv.no107') == 53 and le1('mv.bow') == 46 and le1('mv.gun') == 49 and le1('mv.none') == le1('AR.ANIM_ATTACK'), [le1('mv.' + k) for k in ('first', 'all', 'no107', 'bow', 'gun', 'none')])
 
+# 62. READY STANCES, AND THE MOVEMENTS BY THEIR NAMES (0.1.1054). Asked whether a wand's and a gun's holder should stand in their ready stance through a fight, the player: "yes, ready stance. i'll get unarmed ready stance as well", and of the movements' numbers: "oh, i found this. https://wowdev.wiki/M2/AnimationList".
+hi = fresh()
+le2, lx2 = hi.eval, hi.execute
+lx2(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+function list(t) return table.concat(t or {}, ",") end
+R, K = AR.ANIM_READY, AR.ANIM_KIND
+ready = {}; for _, k in ipairs({ "none", "sword", "axe", "mace", "dagger", "thrown", "polearm", "staff", "wand", "bow", "gun", "crossbow" }) do ready[#ready + 1] = k .. "=" .. list(R[k]) end; ready = table.concat(ready, " ")
+kinds = {}; for _, k in ipairs({ "sword", "axe", "mace", "dagger", "thrown", "polearm", "staff", "wand", "bow", "gun", "crossbow" }) do kinds[#kinds + 1] = k .. "=" .. list(K[k]) end; kinds = table.concat(kinds, " ")
+nReady = 0; for _ in pairs(R) do nReady = nReady + 1 end
+ALL = {}; for i = 0, 160 do ALL[i] = true end
+function dress(m, has) m.has = has; m.HasAnimation = function(self, id) return self.has[id] == true end; m.asks = 0; m.SetAnimation = function(self, id) self.asks = self.asks + 1; self.anim = id end end
+for _, c in ipairs(C) do if c.model then dress(c.model, ALL) end end
+function seen() local t = {}; for i, c in ipairs(C) do if c.f and c.model then t[#t + 1] = i .. ":" .. tostring(c.model.anim) .. "/" .. tostring(c.model.rest) end end return table.concat(t, " ") end
+-- (what a card would rest in, asked outright)
+function pic(has) return { has = has, HasAnimation = function(self, id) return self.has[id] == true end } end
+function sf(kind, has, plainPic) local m = pic(has); return AR.StanceFor({ model = m, armModel = (kind and not plainPic) and m or nil, f = { arm = kind and { k = kind } or nil } }) end
+out = { none = sf(nil, ALL), wand = sf("wand", ALL), noHas = AR.StanceFor({ model = {}, f = {} }), noF = AR.StanceFor({ model = pic(ALL) }), noC = AR.StanceFor(nil) }
+before = seen(); asks0 = C[1].model.asks
+-- THE FIGHT BEGINS
+C[2].model.has = { [0] = true, [16] = true }
+win.go.onClick(); AR.Pause(true); foe = #S.party + 1; D = nil; for i = foe, #C do if C[i].f and not D then D, foeAt = C[i], i end end
+if D.model and not D.model.has then dress(D.model, ALL); D.model.scripts.OnModelLoaded(D.model) end
+began = seen(); state1 = S.state; m1, m2, m3 = C[1].model, C[2].model, C[3].model
+inF = { none = sf(nil, ALL), lacks = sf(nil, { [0] = true, [26] = true }), wand = sf("wand", ALL), wandLacks = sf("wand", { [25] = true, [48] = true }), gun = sf("gun", ALL), bow = sf("bow", ALL), sword = sf("sword", ALL), axe = sf("axe", ALL), mace = sf("mace", ALL), dagger = sf("dagger", ALL),
+  staff = sf("staff", ALL), staff27 = sf("staff", { [27] = true, [26] = true }), polearm = sf("polearm", ALL), thrown = sf("thrown", ALL), xbow = sf("crossbow", ALL), xbow29 = sf("crossbow", { [29] = true }), odd = sf("fist", ALL), plainPic = sf("wand", ALL, true),
+  noHas = AR.StanceFor({ model = {}, f = {} }), raises = AR.StanceFor({ model = { HasAnimation = function() error("no") end }, f = {} }), says1 = AR.StanceFor({ model = { HasAnimation = function() return 1 end }, f = {} }) }
+-- (a table drawn again in a fight does not ask a stance it is in already)
+a1 = m1.asks; AR:Refresh(); AR:Refresh(); again = { asks = m1.asks - a1, anim = m1.anim, rest = m1.rest }
+a1 = m1.asks; AR.StanceAll(); AR.Stance(C[1]); all2 = m1.asks - a1; AR.Stance(C[1], true); anew = m1.asks - a1
+-- AN ATTACK, AND BACK TO THE STANCE
+AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 40, by = 1, r = 1, tn = 301 }); hit = { anim = m1.anim, rest = m1.rest, acting = m1.acting }
+AR.Stance(C[1], true); mid = { anim = m1.anim, rest = m1.rest }
+AR.Tick(nil, 0.2); AR.Tick(nil, AR.ANIM.most); back = { anim = m1.anim, acting = m1.acting }
+AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 39, by = 1, r = 1, tn = 302 }); AR.Tick(nil, AR.ANIM.guard + 0.05); m1.scripts.OnAnimFinished(m1); ended = { anim = m1.anim, acting = m1.acting }
+-- (one whose picture has no ready stance stands as before, attack and all)
+AR.Step({ k = "hit", a = 2, t = foe, dmg = 1, hp = 38, by = 2, r = 1, tn = 303 }); AR.Tick(nil, AR.ANIM.most + 0.1); plainOne = { anim = m2.anim, rest = m2.rest }
+-- (a movement tried by hand ends in the stance too)
+AR.AnimTry(60); tried = m3.anim; AR.Tick(nil, AR.ANIM.most + 0.1); triedBack = m3.anim
+-- (a picture that arrives in a fight goes into its stance; handed a weapon, it is asked it again)
+m3.anim, m3.rest = nil, nil; m3.scripts.OnModelLoaded(m3); arrived = { anim = m3.anim, rest = m3.rest }
+m3.anim = 0; m3.TryOn = false; AR.ArmHold(m3, 2092); noTry = m3.anim; m3.TryOn = function() return 0 end; AR.ArmHold(m3, 2092); held = m3.anim; m3.TryOn, m3.arm = nil, nil
+m3.anim = 0; m3.acting = 16; m3.TryOn = function() return 0 end; AR.ArmHold(m3, 2092); heldActing = m3.anim; m3.acting, m3.TryOn, m3.arm = nil, nil, nil; m3.anim = m3.rest
+stray = { rest = "x" }; okStray = pcall(AR.Arrived, stray); strayRest = stray.rest; other = { owner = C[1], rest = 26 }; k1 = m1.asks; AR.Arrived(other); otherAnim = other.anim; otherAsks = m1.asks - k1
+-- ONE FALLS: it stays down, whatever asks
+AR.Step({ k = "down", t = 3, by = foe, r = 1, tn = 304 }); fell = { anim = m3.anim, down = m3.down }; AR.StanceAll(); AR.Stance(C[3], true); fell.after = m3.anim; fell.rest = m3.rest
+-- THE FIGHT IS OVER: the living stand
+S.result.fell = S.result.fell or {}; AR:Finish(); over = { state = S.state, a1 = m1.anim, r1 = m1.rest, a2 = m2.anim, a3 = m3.anim, foe = D.model.anim, foeRest = D.model.rest, would = sf("wand", ALL) }
+-- (and a picture that arrives then asks nothing)
+k = m1.asks; m1.scripts.OnModelLoaded(m1); quiet = m1.asks - k
+win.go.onClick(); backAt = { state = S.state, a1 = C[1].model.anim, a3 = C[3].model.anim, down3 = C[3].model.down, r1 = C[1].model.rest }
+-- (a card that shows another than before: nothing of the old one's stance is left on its picture)
+C[1].who = "another"; C[1].model.rest = 26; AR:Refresh(); stale = C[1].model.rest
+-- AN ATTACK BY ITS WEAPON, by the list's names
+function af(kind, has) local m = pic(has); return AR.AnimFor({ model = m, armModel = m, f = { arm = { k = kind } } }) end
+mv = { dagger = af("dagger", ALL), dagger17 = af("dagger", { [17] = true }), staff = af("staff", ALL), staff18 = af("staff", { [18] = true }), polearm = af("polearm", ALL), thrown = af("thrown", ALL), thrown17 = af("thrown", { [17] = true }), sword = af("sword", ALL), wand = af("wand", ALL), bow = af("bow", ALL), gun = af("gun", ALL) }
+""")
+check('62a a ready stance for each kind of weapon and for an empty hand, by the list\'s names (25 bare, 26 one hand, 28 then 27 the long ones, 29 a bow, 48 a gun, 108 a wand and what is thrown); a dagger stabs, a staff and a polearm swing long, a thrown one is thrown, each with what it had before as its next try; the rest as they were',
+      le2('ready') == 'none=25 sword=26 axe=26 mace=26 dagger=26 thrown=108 polearm=28,27 staff=28,27 wand=108 bow=29 gun=48 crossbow=48,29' and le2('nReady') == 12
+      and le2('kinds') == 'sword=17 axe=17 mace=17 dagger=85,17 thrown=107,17 polearm=19,18 staff=19,18 wand=107,53,54 bow=46 gun=49 crossbow=49,46', (le2('ready'), le2('nReady'), le2('kinds')))
+check('62b out of a fight every picture stands, whatever it holds; in one it rests in the first stance of its kind that it has: bare 25, a wand 108, a gun 48, a bow 29, a sword, axe, mace or dagger 26, a staff or polearm 28 (27 where it lacks that), a crossbow 48 (29), an unknown kind as bare, a weapon on a picture that cannot hold it as bare; a picture with none of them, or that cannot say, stands',
+      [le2('out.' + k) for k in ('none', 'wand', 'noHas', 'noF', 'noC')] == [0] * 5
+      and [le2('inF.' + k) for k in ('none', 'lacks', 'wand', 'wandLacks', 'gun', 'bow', 'sword', 'axe', 'mace', 'dagger', 'staff', 'staff27', 'polearm', 'thrown', 'xbow', 'xbow29', 'odd', 'plainPic', 'noHas', 'raises', 'says1')]
+      == [25, 0, 108, 0, 48, 29, 26, 26, 26, 26, 28, 27, 28, 108, 48, 29, 25, 25, 0, 0, 0],
+      ([le2('out.' + k) for k in ('none', 'wand', 'noHas', 'noF', 'noC')], [le2('inF.' + k) for k in ('none', 'lacks', 'wand', 'wandLacks', 'gun', 'bow', 'sword', 'axe', 'mace', 'dagger', 'staff', 'staff27', 'polearm', 'thrown', 'xbow', 'xbow29', 'odd', 'plainPic', 'noHas', 'raises', 'says1')]))
+began = dict(p.split(':') for p in le2('began').split(' '))
+check('62c as a fight begins every picture at the table, yours and the enemy\'s, goes into its ready stance; one whose picture has none stands; before it they stood; the table drawn again asks nothing more, nor does asking twice, and asked anew it is',
+      le2('state1') == 'fight' and all(v == 'nil/nil' for v in dict(p.split(':') for p in le2('before').split(' ')).values()) and began['1'] == '25/25' and began['2'] == '0/nil' and began['3'] == '25/25' and began[str(le2('foeAt'))] == '25/25' and len(began) >= 4
+      and le2('again.asks') == 0 and le2('again.anim') == 25 and le2('again.rest') == 25 and le2('all2') == 0 and le2('anew') == 1, (le2('before'), le2('began'), le2('again.asks'), le2('all2'), le2('anew')))
+check('62d an attack is its own movement and ends IN the stance, by the clock or by the game\'s word, never standing; asked its stance in the middle of an attack a picture keeps attacking; one with no stance attacks and stands as before; a movement tried by hand ends in the stance too',
+      le2('hit.anim') == 16 and le2('hit.rest') == 25 and le2('hit.acting') == 16 and le2('mid.anim') == 16 and le2('mid.rest') == 25 and le2('back.anim') == 25 and le2('back.acting') is None and le2('ended.anim') == 25 and le2('ended.acting') is None
+      and le2('plainOne.anim') == 0 and le2('plainOne.rest') is None and le2('tried') == 60 and le2('triedBack') == 25,
+      (le2('hit.anim'), le2('mid.anim'), le2('back.anim'), le2('ended.anim'), le2('plainOne.anim'), le2('plainOne.rest'), le2('tried'), le2('triedBack')))
+check('62e a picture that arrives in a fight goes into its stance, and handed a weapon is asked it again (not in the middle of an attack, and not where it can hold nothing); a picture that is no card\'s, or not the one its card shows, is asked nothing',
+      le2('arrived.anim') == 25 and le2('arrived.rest') == 25 and le2('noTry') == 0 and le2('held') == 25 and le2('heldActing') == 0 and le2('okStray') is True and le2('strayRest') is None and le2('otherAnim') is None and le2('otherAsks') == 0,
+      (le2('arrived.anim'), le2('arrived.rest'), le2('noTry'), le2('held'), le2('heldActing'), le2('okStray'), le2('strayRest'), le2('otherAnim')))
+check('62f one that falls stays down whatever asks; the fight over, the living stand again and a picture arriving asks nothing; back at the deck everyone stands',
+      le2('fell.anim') == 1 and le2('fell.down') is True and le2('fell.after') == 1 and le2('fell.rest') == 25 and le2('over.state') == 'over' and le2('over.a1') == 0 and le2('over.r1') is None and le2('over.a2') == 0 and le2('over.a3') == 1 and le2('over.foe') == 0 and le2('over.foeRest') is None and le2('over.would') == 0
+      and le2('quiet') == 0 and le2('backAt.state') == 'ready' and le2('backAt.a1') == 0 and le2('backAt.a3') == 0 and le2('backAt.down3') is False and le2('backAt.r1') is None and le2('stale') is None,
+      ([le2('fell.' + k) for k in ('anim', 'down', 'after', 'rest')], [le2('over.' + k) for k in ('state', 'a1', 'r1', 'a2', 'a3', 'foe', 'foeRest', 'would')], le2('quiet'), [le2('backAt.' + k) for k in ('state', 'a1', 'a3', 'down3', 'r1')]))
+check('62g an attack by its weapon: a dagger 85 (17 where the picture lacks it), a staff and a polearm 19 (18), a thrown one 107 (17); a sword 17, a wand 107, a bow 46 and a gun 49 as they were',
+      [le2('mv.' + k) for k in ('dagger', 'dagger17', 'staff', 'staff18', 'polearm', 'thrown', 'thrown17', 'sword', 'wand', 'bow', 'gun')] == [85, 17, 19, 18, 19, 107, 17, 17, 107, 46, 49], [le2('mv.' + k) for k in ('dagger', 'dagger17', 'staff', 'staff18', 'polearm', 'thrown', 'thrown17', 'sword', 'wand', 'bow', 'gun')])
+
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 
