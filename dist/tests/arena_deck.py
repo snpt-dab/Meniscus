@@ -293,6 +293,8 @@ def fresh(before='', three=True, dice=False):
     r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
     # (and every older check lets a fight run by itself: one that begins held, the way since 0.1.1045, is section 59's)
     r.execute('START_HELD = AR.START_HELD; AR.START_HELD = false')
+    # (and every older check hears the game's own named sounds: the player's sound files, since 0.1.1051, are section 61's)
+    r.execute('SND_FILE = AR.SND_FILE; AR.SND_FILE = {}')
     if not dice:
         r.execute(LADDER)
     if three:
@@ -1067,7 +1069,7 @@ check('13k a game whose call raises, or that has none: nothing, and nothing rais
 s3 = fresh()
 s3.execute('ok = true; nk = 0; for key, list in pairs(AR.SND) do nk = nk + 1; if #list < 2 or #list % 2 ~= 0 then ok = false end; for i = 1, #list, 2 do if type(list[i]) ~= "string" or type(list[i + 1]) ~= "number" then ok = false end end end; '
            'for _, key in pairs(AR.SND_OF) do if not AR.SND[key] then ok = false end end')
-check('13l every moment has a list of names with their numbers; every step\'s sound is a moment', s3.eval('ok') is True and s3.eval('nk') == 24, s3.eval('nk'))
+check('13l every moment has a list of names with their numbers; every step\'s sound is a moment', s3.eval('ok') is True and s3.eval('nk') == 27, s3.eval('nk'))
 check('13m sounds are on unless switched off', s3.eval('AR.SoundOn()') is True)
 s3.execute('AR.db.sounds = false r = AR.Sound("start")')
 check('13n switched off: nothing is asked of the game', s3.eval('r') is None and s3.eval('asked()') == '' and s3.eval('AR.SoundOn()') is False)
@@ -7525,6 +7527,91 @@ check('60e sounds by ear: a number is played; a moment plays what it plays now; 
       and 'Moments:' in le0('s7.none') and ' hit,' in le0('s7.none') and 'Moments:' in le0('s7.nilW') and 'Moments:' in le0('s7.bad') and 'Moments:' in le0('s7.word') and le0('c4.heard') == '31584' and le0('c4.said') == 'Sound 31584.' and 'Moments:' in le0('c5')
       and le0('on0') is True and le0('off1') is False and le0('on2') is True and 'switched off' in le0('offS'),
       (le0('s1.said'), le0('s1.heard'), le0('s2.said'), le0('s2.heard'), le0('s3.said'), le0('s3.heard'), le0('s4.id'), le0('s4b.id'), le0('s5.id'), le0('s5.heard'), le0('s5b'), le0('s5c'), le0('s6.said'), le0('s6.id'), le0('s7.bad'), le0('c4.said'), le0('c4.heard'), le0('c5'), le0('off1'), le0('on2')))
+
+# 61. THE PLAYER'S OWN SOUNDS, AND THE WAND'S OWN MOVEMENT (0.1.1051). The player, having tried them: "46 is bow action / 48 is gun action ready stance / 49 is gun action kickback action / 108 is wand ready stance / 107 is wand cast action"; "sounds, to start: wand = 569185; unarmed, randomized: 3748783, 3748781, 3748773, 3748777; miss = 1302923; claws, randomized: 1332481, 1332478, 1332480, 1332475, 1332476; heal = 1696828; stun = 567833".
+hh = fresh()
+le1, lx1 = hh.eval, hh.execute
+lx1(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; AR.SND_FILE = SND_FILE; F = AR.SND_FILE
+function list(t) return table.concat(t or {}, ",") end
+files = { wand = list(F.wand), unarmed = list(F.unarmed), claws = list(F.claws), miss = list(F.miss), mend = list(F.mend), stun = list(F.stun), hit = F.hit, spell = F.spell }; nFiles = 0; for _ in pairs(F) do nFiles = nFiles + 1 end
+falls = AR.SND.wand == AR.SND.hit and AR.SND.unarmed == AR.SND.hit and AR.SND.claws == AR.SND.hit
+who = { wand = AR.HitSound({ arm = { k = "wand" }, t = "Humanoid" }), sword = AR.HitSound({ arm = { k = "sword" }, t = "Humanoid" }), beast = AR.HitSound({ t = "Beast" }), man = AR.HitSound({ t = "Humanoid" }), none = AR.HitSound({}), armedBeast = AR.HitSound({ t = "Beast", arm = { k = "axe" } }), wandBeast = AR.HitSound({ t = "Beast", arm = { k = "wand" } }), nilF = AR.HitSound(nil) }
+-- A GAME THAT PLAYS SOUND FILES
+FPLAYED, FMISS, FNIL = {}, {}, {}
+function PlaySoundFile(id, ch) if FNIL[id] then return nil end if FMISS[id] then return false end FPLAYED[#FPLAYED + 1] = id .. ":" .. tostring(ch); return true, 1 end
+function fheard() local s = table.concat(FPLAYED, " "); FPLAYED = {}; return s end
+function note(k) return MinimalUIDB.arenasound and MinimalUIDB.arenasound[k] end
+MinimalUIDB.arenasound = nil; AR.SoundState.dead = {}; heard(); later()
+w1 = { id = AR.Sound("wand"), file = fheard(), kit = heard(), note = note("wand: played file 569185") }
+rolls = {}; for i = 1, 4 do AR.SndRoll = function() return i end; later(); rolls[i] = AR.Sound("unarmed") end; rolls = list(rolls); fheard()
+AR.SndRoll = function() return 9 end; later(); over = AR.Sound("claws"); AR.SndRoll = function() return 0 end; later(); under = AR.Sound("claws"); fheard()
+rolled = {}; AR.SndRoll = function(n) rolled[#rolled + 1] = n; return 1 end; later(); AR.Sound("claws"); later(); AR.Sound("wand"); AR.SndRoll = function() return 1 end; rolled = list(rolled); fheard(); heard()
+later(); one = { mend = AR.Sound("mend") }; later(); one.stun = AR.Sound("stun"); later(); one.miss = AR.Sound("miss"); one.files = fheard(); one.kits = heard()
+later(); plainHit = { id = AR.Sound("hit"), file = fheard(), kit = heard() }; later(); plainSpell = { id = AR.Sound("spell"), file = fheard() }; heard()
+-- (the same moment twice in an instant is still one sound)
+later(); twice = { AR.Sound("wand"), AR.Sound("wand") }; fheard()
+-- A FILE THE GAME WILL NOT PLAY: as a kit; that refused too: the moment's own list
+FMISS[569185] = true; later(); asKit = { id = AR.Sound("wand"), file = fheard(), kit = heard(), no = note("wand: would not play file 569185"), yes = note("wand: played 569185 as a kit") }
+MISSING[569185] = true; later(); toList = { id = AR.Sound("wand"), file = fheard(), kit = heard() }; later(); hitNow = AR.Sound("hit"); heard(); MISSING[569185] = nil; FMISS[569185] = nil
+-- (a game that says nothing of a file: taken for played, until it has once said yes)
+AR.SoundState.fileAnswers = nil; FNIL[567833] = true; later(); quiet1 = AR.Sound("stun"); q1kit = heard(); later(); AR.Sound("wand"); fheard(); answers = AR.SoundState.fileAnswers; later(); quiet2 = { id = AR.Sound("stun"), kit = heard() }; FNIL[567833] = nil
+-- A GAME WITH NO CALL FOR A FILE
+realFile = PlaySoundFile; PlaySoundFile = nil; MinimalUIDB.arenasound = nil; later(); noCall = { id = AR.Sound("wand"), kit = heard(), note = note("no PlaySoundFile in this game"), kitNote = note("wand: played 569185 as a kit") }
+MISSING[569185] = true; later(); noCall2 = { id = AR.Sound("wand"), kit = heard() }; MISSING[569185] = nil; PlaySoundFile = realFile
+bad = { AR.SndPlay(nil), AR.SndPlay("x12"), AR.SndPlay("f"), AR.SndPlay({}), AR.SndPlay("12") }
+-- IN A FIGHT: a hit sounds as what it was made with
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; AR.Pause(true); foe = #S.party + 1; heard(); fheard(); AR.SndRoll = function() return 2 end
+function hitBy(f, tn) later(); local keep = C[1].f; if f then C[1].f = f end; AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 40, by = 1, r = 1, tn = tn }); C[1].f = keep; return fheard() .. "|" .. heard() end
+keepArm, keepT = C[1].f.arm, C[1].f.t
+function as(arm, t) local f = {}; for k, v in pairs(C[1].f) do f[k] = v end; f.arm, f.t = arm, t; return f end
+fight = { wand = hitBy(as({ k = "wand" }, "Humanoid"), 201), beast = hitBy(as(nil, "Beast"), 202), man = hitBy(as(nil, "Humanoid"), 203), sword = hitBy(as({ k = "sword" }, "Humanoid"), 204) }
+later(); AR.Step({ k = "miss", a = 1, t = foe, by = 1, r = 1, tn = 205 }); fight.miss = fheard(); later(); AR.Step({ k = "mend", a = 1, t = 1, heal = 2, hp = 9, by = 1, r = 1, tn = 206 }); fight.mend = fheard()
+later(); AR.Step({ k = "stun", a = 1, t = foe, n = 1, by = 1, r = 1, tn = 207 }); fight.stun = fheard(); later(); AR.Step({ k = "spell", a = 1, t = foe, dmg = 1, hp = 39, by = 1, r = 1, tn = 208 }); fight.spell = fheard() .. "|" .. heard()
+-- (an enemy's hit too; and one kept by hand still comes first)
+later(); AR.Step({ k = "hit", a = foe, t = 1, dmg = 1, hp = 8, by = foe, r = 1, tn = 209 }); fight.foe = fheard(); foeKind = AR.HitSound(S.all[foe])
+AR.db.sndPick = { wand = 777 }; fight.kept = hitBy(as({ k = "wand" }, "Humanoid"), 210); AR.db.sndPick = nil
+-- (a fight skipped to its end draws and sounds nothing)
+later(); AR.Step({ k = "hit", a = 1, t = foe, dmg = 1, hp = 38, by = 1, r = 1, tn = 211 }, true); fight.quiet = fheard() .. "|" .. heard(); AR:Go(); heard(); fheard()
+-- BY EAR: a number is tried as a kit, then as a file; "f" and a number is a file only
+MISSING[569185] = true; t1 = { said = AR.SoundTry("569185"), file = fheard(), kit = heard() }; MISSING[569185] = nil
+t2 = { said = AR.SoundTry("31584"), file = fheard(), kit = heard() }; t3 = { said = AR.SoundTry("f31584"), file = fheard(), kit = heard() }
+FMISS[5] = true; MISSING[5] = true; t4 = AR.SoundTry("5"); t4f = AR.SoundTry("f5"); FMISS[5] = nil; MISSING[5] = nil
+later(); t5 = { said = AR.SoundTry("hit f1234567"), kept = AR.db.sndPick.hit, file = fheard() }; later(); t5.id = AR.Sound("hit"); t5.again = fheard()
+MISSING[2345678] = true; later(); t6 = { said = AR.SoundTry("miss 2345678"), kept = AR.db.sndPick.miss, file = fheard() }; MISSING[2345678] = nil
+later(); t7 = { said = AR.SoundTry("stun 4321"), kept = AR.db.sndPick.stun, kit = heard(), file = fheard() }
+t8 = { said = AR.SoundTry("hit 0"), kept = AR.db.sndPick.hit, bad = AR.SoundTry("hit fx"), moments = AR.SoundTry("") }
+-- THE WAND'S OWN MOVEMENT
+function pic(has) return { HasAnimation = function(self, id) return has[id] == true end } end
+function af(kind, has) local m = pic(has); return AR.AnimFor({ model = m, armModel = m, f = { arm = { k = kind } } }) end
+mv = { first = AR.ANIM_KIND.wand[1], all = af("wand", { [107] = true, [108] = true, [53] = true, [54] = true }), no107 = af("wand", { [53] = true, [54] = true }), bow = af("bow", { [46] = true, [107] = true }), gun = af("gun", { [48] = true, [49] = true }), none = af("wand", {}) }
+""")
+check('61a the player\'s sounds, to the number: a wand, four for a bare hand and five for claws, a miss, a heal, a stun; nothing else has a file; each of the three new moments falls to a hit\'s list',
+      le1('files.wand') == '569185' and le1('files.unarmed') == '3748783,3748781,3748773,3748777' and le1('files.claws') == '1332481,1332478,1332480,1332475,1332476' and le1('files.miss') == '1302923' and le1('files.mend') == '1696828' and le1('files.stun') == '567833' and le1('files.hit') is None and le1('files.spell') is None and le1('nFiles') == 6 and le1('falls') is True,
+      (le1('files.wand'), le1('files.unarmed'), le1('files.claws'), le1('files.miss'), le1('files.mend'), le1('files.stun'), le1('nFiles'), le1('falls')))
+check('61b a hit\'s sound goes by who hits: with a wand the wand\'s, with any other weapon a hit\'s as before, with none claws for a beast and a bare hand for anyone else; a beast that holds something goes by what it holds',
+      le1('who.wand') == 'wand' and le1('who.sword') == 'hit' and le1('who.beast') == 'claws' and le1('who.man') == 'unarmed' and le1('who.none') == 'unarmed' and le1('who.armedBeast') == 'hit' and le1('who.wandBeast') == 'wand' and le1('who.nilF') == 'hit', [le1('who.' + k) for k in ('wand', 'sword', 'beast', 'man', 'none', 'armedBeast', 'wandBeast', 'nilF')])
+check('61c a moment with files plays one as a SOUND FILE, on the effects channel, and nothing else; of several, the one the dice name (asked for by how many there are; out of range is held within them; a single one asks no dice... it asks them of one); a moment with none plays its list as before; twice in an instant is one sound; written into the saved record',
+      le1('w1.id') == 569185 and le1('w1.file') == '569185:SFX' and le1('w1.kit') == '' and le1('w1.note') == 1 and le1('rolls') == '3748783,3748781,3748773,3748777' and le1('over') == 1332476 and le1('under') == 1332481 and le1('rolled') == '5,1'
+      and le1('one.mend') == 1696828 and le1('one.stun') == 567833 and le1('one.miss') == 1302923 and le1('one.files') == '1696828:SFX 567833:SFX 1302923:SFX' and le1('one.kits') == '' and le1('plainHit.file') == '' and le1('plainHit.kit') == str(le1('plainHit.id')) and le1('plainHit.id') < 500000 and le1('plainSpell.file') == ''
+      and le1('twice[1]') == 569185 and le1('twice[2]') is None,
+      (le1('w1.id'), le1('w1.file'), le1('w1.kit'), le1('w1.note'), le1('rolls'), le1('over'), le1('under'), le1('rolled'), le1('one.files'), le1('one.kits'), le1('plainHit.id'), le1('plainHit.file'), le1('plainHit.kit'), le1('twice[2]')))
+check('61d a file the game will not play is tried as a kit, and that refused too the moment\'s own list is played (a wand then sounds as a hit does); a game that says nothing of a file is taken to have played it until it has once said yes; a game with no call for a file: as a kit, then the list, and the record says so; what is no number plays nothing',
+      le1('asKit.id') == 569185 and le1('asKit.file') == '' and le1('asKit.kit') == '569185' and le1('asKit.no') == 1 and le1('asKit.yes') == 1 and le1('toList.id') == le1('hitNow') and le1('toList.kit') == str(le1('hitNow')) and le1('toList.file') == ''
+      and le1('quiet1') == 567833 and le1('q1kit') == '' and le1('answers') is True and le1('quiet2.id') == 567833 and le1('quiet2.kit') == '567833' and le1('noCall.id') == 569185 and le1('noCall.kit') == '569185' and le1('noCall.note') == 1 and le1('noCall.kitNote') == 1 and le1('noCall2.id') == le1('hitNow') and le1('noCall2.kit') == str(le1('hitNow'))
+      and [le1('bad[%d]' % i) for i in range(1, 6)] == [False] * 5,
+      (le1('asKit.id'), le1('asKit.file'), le1('asKit.kit'), le1('asKit.no'), le1('asKit.yes'), le1('toList.id'), le1('hitNow'), le1('toList.kit'), le1('quiet1'), le1('answers'), le1('quiet2.id'), le1('quiet2.kit'), le1('noCall.id'), le1('noCall.kit'), le1('noCall.note'), le1('noCall2.id'), [le1('bad[%d]' % i) for i in range(1, 6)]))
+check('61e in a fight watched: a hit with a wand is the wand\'s file, a beast\'s one of the claws\', a bare-handed one of the bare hand\'s, a sword\'s the hit as before; a miss, a heal and a stun their files; a spell as before; an enemy\'s hit by the same rule; one kept by hand comes first; a fight skipped sounds nothing',
+      le1('fight.wand') == '569185:SFX|' and le1('fight.beast') == '1332478:SFX|' and le1('fight.man') == '3748781:SFX|' and le1('fight.sword').startswith('|') and le1('fight.sword') != '|' and le1('fight.miss') == '1302923:SFX' and le1('fight.mend') == '1696828:SFX' and le1('fight.stun') == '567833:SFX'
+      and le1('fight.spell').startswith('|') and le1('fight.spell') != '|' and le1('fight.foe') == {'claws': '1332478:SFX', 'unarmed': '3748781:SFX'}[le1('foeKind')] and le1('fight.kept') == '|777' and le1('fight.quiet') == '|',
+      ([le1('fight.' + k) for k in ('wand', 'beast', 'man', 'sword', 'miss', 'mend', 'stun', 'spell', 'foe', 'kept', 'quiet')], le1('foeKind')))
+check('61f by ear: a number the game will not play as a kit is played as a sound file and said to be one; one it plays as a kit is a kit; "f" and a number is a file only; neither: said; kept for a moment as what it played as (a file, though typed without the f), and the fight then plays it so; a kit kept as a kit; 0 lets go; what is no number names the moments',
+      le1('t1.said') == 'Sound 569185 (a sound file).' and le1('t1.file') == '569185:SFX' and le1('t1.kit') == '' and le1('t2.said') == 'Sound 31584.' and le1('t2.file') == '' and le1('t2.kit') == '31584' and le1('t3.said') == 'Sound f31584 (a sound file).' and le1('t3.file') == '31584:SFX' and le1('t3.kit') == ''
+      and 'would not play' in le1('t4') and 'would not play' in le1('t4f') and le1('t5.kept') == 'f1234567' and le1('t5.file') == '1234567:SFX' and le1('t5.id') == 'f1234567' and le1('t5.again') == '1234567:SFX' and le1('t6.kept') == 'f2345678' and le1('t6.file') == '2345678:SFX' and 'would not' not in le1('t6.said')
+      and le1('t7.kept') == 4321 and le1('t7.kit') == '4321' and le1('t7.file') == '' and le1('t8.kept') is None and 'own sound' in le1('t8.said') and 'Moments:' in le1('t8.bad') and all(w in le1('t8.moments') for w in (' wand,', ' unarmed,', ' claws,', ' hit,')),
+      (le1('t1.said'), le1('t1.file'), le1('t2.said'), le1('t2.kit'), le1('t3.said'), le1('t3.file'), le1('t4'), le1('t4f'), le1('t5.said'), le1('t5.kept'), le1('t5.id'), le1('t6.said'), le1('t6.kept'), le1('t7.said'), le1('t7.kept'), le1('t8.said'), le1('t8.bad')))
+check('61g a wand\'s attack is movement 107 ("107 is wand cast action") where the picture has it, a spell\'s cast as before where it has not; a bow 46 and a gun 49, as the player saw them',
+      le1('mv.first') == 107 and le1('mv.all') == 107 and le1('mv.no107') == 53 and le1('mv.bow') == 46 and le1('mv.gun') == 49 and le1('mv.none') == le1('AR.ANIM_ATTACK'), [le1('mv.' + k) for k in ('first', 'all', 'no107', 'bow', 'gun', 'none')])
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)

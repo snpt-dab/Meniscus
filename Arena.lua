@@ -4367,6 +4367,35 @@ AR.SND = {
     boss   = { "IG_ABILITY_PAGE_TURN", 836 },
     pick   = { "IG_CHARACTER_INFO_TAB", 841 },
 }
+-- THE PLAYER'S OWN SOUNDS (0.1.1051). The player, having listened: "sounds,
+-- to start: wand = 569185; unarmed, randomized: 3748783, 3748781, 3748773,
+-- 3748777; miss = 1302923; claws, randomized: 1332481, 1332478, 1332480,
+-- 1332475, 1332476; heal = 1696828; stun = 567833". Numbers that large are
+-- sound FILES, not the kits PlaySound takes (ASSUMED from their size; the
+-- interface's source for this game names no call that plays a file, so
+-- whether `PlaySoundFile` is here is NOT KNOWN: the saved `arenasound`
+-- record says "played file N", "would not play file N" or "no
+-- PlaySoundFile in this game"). So each is tried as a file, then as a kit,
+-- and then the moment's list above is played as before. One of several by
+-- the dice. A HIT'S SOUND GOES BY WHO HITS (AR.HitSound; the rule is
+-- Claude's): with a wand "wand", with any other weapon "hit" as before,
+-- with none "claws" for a beast and "unarmed" for anyone else, on either
+-- side. Each of the three falls to a hit's list.
+AR.SND.wand, AR.SND.unarmed, AR.SND.claws = AR.SND.hit, AR.SND.hit, AR.SND.hit
+AR.SND_FILE = {
+    wand = { 569185 },
+    unarmed = { 3748783, 3748781, 3748773, 3748777 },
+    claws = { 1332481, 1332478, 1332480, 1332475, 1332476 },
+    miss = { 1302923 },
+    mend = { 1696828 },
+    stun = { 567833 },
+}
+function AR.HitSound(f)
+    if type(f) ~= "table" then return "hit" end
+    if type(f.arm) == "table" then return f.arm.k == "wand" and "wand" or "hit" end
+    return f.t == "Beast" and "claws" or "unarmed"
+end
+function AR.SndRoll(n) return math.random(n) end
 -- (what a step of the fight sounds like; a tick of poison, a turn lost to
 -- a stun and the call of time say nothing here)
 AR.SND_OF = { hit = "hit", spell = "spell", miss = "miss", mend = "mend", guard = "guard", leave = "leave", stun = "stun", venom = "curse", plague = "curse", hex = "curse", bane = "curse", regen = "mend", cleanse = "cleanse" }
@@ -4383,6 +4412,27 @@ local function sndNote(what)
     t[what] = (t[what] or 0) + 1
 end
 function AR.SoundOn() return AR.db ~= nil and AR.db.sounds ~= false end
+-- A sound by its number: a kit's (a number) or a sound file's ("f" and its
+-- number). Whether the game played it.
+function AR.SndPlay(ref)
+    local file = type(ref) == "string" and tonumber(ref:match("^f(%d+)$")) or nil
+    if file then
+        if type(PlaySoundFile) ~= "function" then
+            sndNote("no PlaySoundFile in this game")
+            return false
+        end
+        local ok, will = pcall(PlaySoundFile, file, "SFX")
+        if ok and will == true then snd.fileAnswers = true end
+        return (ok and (will == true or (will == nil and not snd.fileAnswers))) and true or false
+    end
+    if not plain(ref) or type(PlaySound) ~= "function" then return false end
+    local ok, played = pcall(PlaySound, ref, "SFX")
+    if ok and played == true and not snd.answers then
+        snd.answers = true
+        sndNote("the game answers")
+    end
+    return (ok and (played == true or (played == nil and not snd.answers))) and true or false
+end
 -- SOUNDS BY EAR (0.1.1050). The player: "the sounds are still off, so i'll
 -- do the sound auditions thing in a bit". The game plays any sound it has
 -- by its number, but the interface's source names only the sounds of its
@@ -4395,13 +4445,19 @@ function AR.SoundOn() return AR.db ~= nil and AR.db.sounds ~= false end
 function AR.SoundTry(words)
     if not AR.db then return "The arena is switched off." end
     local a, b = (type(words) == "string" and words or ""):match("^(%S*)%s*(%S*)$")
-    local function play(n)
-        if type(PlaySound) ~= "function" then return false end
-        local ok, played = pcall(PlaySound, n, "SFX")
-        return ok and played ~= false
+    -- (a number: tried as a kit, then as a sound file; "f" and a number: a
+    -- file only. Answers "kit", "file" or nothing.)
+    local function ref(w) return tonumber(w) ~= nil or w:match("^f%d+$") ~= nil end
+    local function play(w)
+        if tonumber(w) then
+            if AR.SndPlay(tonumber(w)) then return "kit" end
+            return AR.SndPlay("f" .. w) and "file" or nil
+        end
+        return AR.SndPlay(w) and "file" or nil
     end
-    if tonumber(a) and b == "" then
-        return play(tonumber(a)) and ("Sound " .. a .. ".") or ("Sound " .. a .. ": the game would not play it.")
+    if ref(a) and b == "" then
+        local how = play(a)
+        return how and ("Sound " .. a .. (how == "file" and " (a sound file)." or ".")) or ("Sound " .. a .. ": the game would not play it.")
     end
     if a ~= "" and AR.SND[a] then
         if b == "" then
@@ -4409,15 +4465,15 @@ function AR.SoundTry(words)
             local id = AR.Sound(a)
             return a .. ": " .. (id and ("sound " .. tostring(id) .. ".") or "nothing was played.")
         end
-        local n = tonumber(b)
-        if n then
+        if ref(b) then
             if type(AR.db.sndPick) ~= "table" then AR.db.sndPick = {} end
-            if n <= 0 then
+            if tonumber(b) and tonumber(b) <= 0 then
                 AR.db.sndPick[a] = nil
                 return a .. ": its own sound again."
             end
-            AR.db.sndPick[a] = n
-            return a .. ": sound " .. b .. " from now on (0 lets it go)" .. (play(n) and "." or "; the game would not play it now.")
+            local how = play(b)
+            AR.db.sndPick[a] = (how == "file" and tonumber(b)) and ("f" .. b) or (tonumber(b) or b)
+            return a .. ": sound " .. b .. " from now on (0 lets it go)" .. (how and "." or "; the game would not play it now.")
         end
     end
     local keys = {}
@@ -4434,12 +4490,26 @@ function AR.Sound(key)
     if snd.last[key] and now - snd.last[key] >= 0 and now - snd.last[key] < AR.SND_GAP then return nil end
     -- (the one kept for this moment with `/men arena sound <moment> <n>`)
     local kept = type(AR.db.sndPick) == "table" and AR.db.sndPick[key] or nil
-    if plain(kept) then
-        local ok, played = pcall(PlaySound, kept, "SFX")
-        if ok and played ~= false then
+    if kept and AR.SndPlay(kept) then
+        snd.last[key] = now
+        sndNote(key .. ": played the kept " .. tostring(kept))
+        return kept
+    end
+    -- (the player's own: a sound file, one of several by the dice; as a kit
+    -- where the game will not play it as a file)
+    local files = AR.SND_FILE[key]
+    if type(files) == "table" and #files > 0 then
+        local id = files[min(#files, max(1, AR.SndRoll(#files)))]
+        if AR.SndPlay("f" .. id) then
             snd.last[key] = now
-            sndNote(key .. ": played the kept " .. kept)
-            return kept
+            sndNote(key .. ": played file " .. id)
+            return id
+        end
+        sndNote(key .. ": would not play file " .. id)
+        if AR.SndPlay(id) then
+            snd.last[key] = now
+            sndNote(key .. ": played " .. id .. " as a kit")
+            return id
         end
     end
     local first
@@ -6098,7 +6168,7 @@ end
 -- the weapon may make it arrive again, which hands it the weapon again);
 -- for that, a weapon is handed at most AR.ARMS.holds times a filling.
 AR.ANIM_SPAN = 160
-AR.ANIM_KIND = { sword = { 17 }, axe = { 17 }, mace = { 17 }, dagger = { 17 }, thrown = { 17 }, polearm = { 18 }, staff = { 18 }, wand = { 53, 54 }, bow = { 46 }, gun = { 49 }, crossbow = { 49, 46 } }
+AR.ANIM_KIND = { sword = { 17 }, axe = { 17 }, mace = { 17 }, dagger = { 17 }, thrown = { 17 }, polearm = { 18 }, staff = { 18 }, wand = { 107, 53, 54 }, bow = { 46 }, gun = { 49 }, crossbow = { 49, 46 } }
 function AR.AnimKey(c)
     local m, f = c.model, c.f or {}
     return ((c.armModel and m == c.armModel) and "armed " or "plain ") .. tostring(f.pc and "pc" or f.id or "?") .. " " .. tostring(type(f.arm) == "table" and f.arm.k or "-")
@@ -10278,6 +10348,8 @@ function AR.Step(e, quiet)
     -- down is the win's sound, a moment later)
     if not quiet then
         local key = AR.SND_OF[e.k]
+        -- (a hit sounds as what it was made with: 0.1.1051)
+        if e.k == "hit" and A then key = AR.HitSound(A.f) end
         if e.k == "fx" then key = AR.FX[e.fx].bad and "curse" or "guard" end
         if e.k == "down" and e.t <= #S.party then key = "fall" end
         if e.k == "down" and e.t > #S.party then
