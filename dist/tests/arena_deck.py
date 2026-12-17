@@ -286,6 +286,54 @@ function BAND(ids) if S.state ~= "ready" then return end MEET_IDS = ids; if Meni
 '''
 
 
+OLD_DOOR = r"""
+function OldWords(r)
+    if not r then return "always", "none" end
+    local key = AR.RuleKey(r)
+    for _, w in ipairs(AR.WHENS) do
+        if AR.RuleKey({ w = w, d = r.d }) == key then return w, r.d end
+    end
+    for _, w in ipairs(AR.WHENS) do
+        for _, w2 in ipairs(AR.WHENS) do
+            if w ~= "always" and AR.RuleAlso(w2, w) and AR.RuleKey({ w = w, d = r.d, w2 = w2 }) == key then return w, r.d, w2 end
+        end
+    end
+    return "?", r.d
+end
+function dumpOld(list) local o = {} for i, r in ipairs(list or {}) do local w, d, w2 = OldWords(AR.RuleNew(r)); o[i] = { w = w, d = d, w2 = w2 } end return dump(o) end
+function ow(r) return (OldWords(AR.RuleNew(r))) end
+function ow2(r) local _, _, w2 = OldWords(AR.RuleNew(r)); return w2 end
+function AR.Slot(card, f, i) return OldWords(AR.RuleList(card, f)[i]) end
+function AR.SetSlot(card, f, i, w, d, w2)
+    local r = AR.RuleList(card, f)[i]
+    if not r then return false end
+    if d == "none" then return AR.RuleDrop(card, f, i) end
+    local w0, d0, w20 = OldWords(r)
+    if w and AR.WHEN[w] then w0 = w end
+    if w2 ~= nil then w20 = AR.RuleAlso(w2) end
+    if w0 == "always" and w20 then w0, w20 = w20, nil end
+    if d and AR.ABIL[d] and not AR.ABIL[d].always and AR.Has(f, d) then d0 = d end
+    local new = AR.RuleNew({ w = w0, d = d0, w2 = w20 })
+    return AR.RuleEdit(card, f, i, function(x) x.d, x.to, x.c = new.d, new.to, new.c end)
+end
+-- (and a row's old "when" menu: the older checks set a rule's condition through it. It reads and sets in the old words, and is refused during a fight as every menu of a row is; everything else asked of it is asked of the row's "what" menu.)
+do
+    local place0 = AR.RuleRowPlace
+    AR.RuleRowPlace = function(row, y, nc)
+        if not row.when then
+            local i = row.i
+            local function cur() local p = MeniscusArena and MeniscusArena.page; if not (p and p.card and p.o) then return nil end; return p.card, p.o.f end
+            row.when = setmetatable({ opts = {
+                minW = 0,
+                options = function() local o = {} for _, w in ipairs(AR.WHENS) do o[#o + 1] = { key = w, label = AR.WHEN[w][1] } end return o end,
+                get = function() local card, f = cur(); if not card then return "always" end return (AR.Slot(card, f, AR.RuleAt(i))) end,
+                set = function(v) local card, f = cur(); if not card then return end; if AR.State.state ~= "ready" then AR.Sound("no") return end; AR.SetSlot(card, f, AR.RuleAt(i), v, nil); AR:Refresh() end,
+            } }, { __index = function(_, k) return row.act[k] end })
+        end
+        return place0(row, y, nc)
+    end
+end
+"""
 def fresh(before='', three=True, dice=False):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
@@ -308,6 +356,13 @@ def fresh(before='', three=True, dice=False):
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
     r.execute('FALL_XP = AR.FALL_XP; AR.FALL_XP = 1')
+    # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
+    r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
+    # (and a condition's line takes no room under its rule, so the rules' card shows as many rows as when a rule was one line: a line for each condition, since 0.1.1081, is section 78's)
+    r.execute('RULE_AND = AR.RULE_AND; AR.RULE_AND = 0')
+    # (THE OLD FORM'S DOORWAY, for the older checks. Until 0.1.1081 a rule was { w, d, w2 } and the page's two calls were AR.Slot and AR.SetSlot. Both are written here on the new calls: a rule is READ as the old
+    # word whose reading (AR.RuleNew) is that very rule, the first such in the old menu's order, and SET by reading the old words into the new form. The new form itself is section 78's.)
+    r.execute(OLD_DOOR)
     # (and in every older check everyone acts once a round, a boss twice: further turns by Agility, since 0.1.1059, are section 67's)
     r.execute('HASTE_MOST = AR.HASTE.most; AR.HASTE.most = 1; ROUND_WORDS = AR.RoundWords; AR.RoundWords = function(r) return "ROUND " .. tostring(r) end')
     if not dice:
@@ -372,21 +427,21 @@ check('2m a boss is its creature made stronger, the creature untouched', ev('b.h
 
 # 3. Rules.
 ex('pf = AR.OfCard(cp, k); og = AR.OfCard({ u = 9, id = 17 }, k); wf = AR.OfCard(c1, k)')
-check('3a a card starts with a rule for each thing it can do', ev('dump(pf.rules)') == '{1={d=mend,w=any50},2={d=bolt,w=always}}' and ev('dump(og.rules)') == '{1={d=guard,w=ally25}}' and ev('#wf.rules') == 0, ev('dump(pf.rules)'))
+check('3a a card starts with a rule for each thing it can do', ev('dumpOld(pf.rules)') == '{1={d=mend,w=any50},2={d=bolt,w=always}}' and ev('dumpOld(og.rules)') == '{1={d=guard,w=ally25}}' and ev('#wf.rules') == 0, ev('dumpOld(pf.rules)'))
 ex('many = mk("Many", 100, 10, { mend = true, guard = true, stun = true, sorcery = true, venom = true })')
-check('3b one for each, however many, in the order of the list (four at most until 0.1.1032, fewer by its tier)', ev('dump(AR.DefaultRules(many))') == '{1={d=mend,w=any50},2={d=guard,w=ally25},3={d=stun,w=always},4={d=bolt,w=always},5={d=venom,w=always}}' and ev('dump(AR.DefaultRules(many, 2))') == ev('dump(AR.DefaultRules(many))') and ev('AR.SLOTS') == 4, ev('dump(AR.DefaultRules(many))'))
+check('3b one for each, however many, in the order of the list (four at most until 0.1.1032, fewer by its tier)', ev('dumpOld(AR.DefaultRules(many))') == '{1={d=mend,w=any50},2={d=guard,w=ally25},3={d=stun,w=always},4={d=bolt,w=always},5={d=venom,w=always}}' and ev('dumpOld(AR.DefaultRules(many, 2))') == ev('dumpOld(AR.DefaultRules(many))') and ev('AR.SLOTS') == 4, ev('dumpOld(AR.DefaultRules(many))'))
 check('3c what it has', ev('table.concat(AR.Abilities(many), ",")') == 'mend,guard,stun,bolt,venom' and ev('AR.Has(many, "strike")') and ev('AR.Has(many, "withdraw")') and not ev('AR.Has(many, "hex")') and not ev('AR.Has(many, "none")') and not ev('AR.Has(many, "nonsense")'))
 ex('own = { u = 7, id = 10, r = { { w = "me25", d = "withdraw" }, { w = "always", d = "mend" }, { w = "sometimes", d = "strike" } } }')
-check('3d its own rules: only what it can do and a when that is known, in order', ev('dump(AR.RulesOf(own, wf))') == '{1={d=withdraw,w=me25}}')
+check('3d its own rules: only what it can do and a when that is known, in order', ev('dumpOld(AR.RulesOf(own, wf))') == '{1={d=withdraw,w=me25}}')
 ex('own2 = { u = 8, q = 2, r = { { w = "always", d = "none" }, { w = "boss50", d = "bolt" }, { w = "any25", d = "mend" }, { w = "always", d = "strike" } } }')
-check('3e an empty row of before is skipped; the tier has no say in how many are read', ev('dump(AR.RulesOf(own2, pf))') == '{1={d=bolt,w=boss50},2={d=mend,w=any25},3={d=strike,w=always}}', ev('dump(AR.RulesOf(own2, pf))'))
+check('3e an empty row of before is skipped; the tier has no say in how many are read', ev('dumpOld(AR.RulesOf(own2, pf))') == '{1={d=bolt,w=boss50},2={d=mend,w=any25},3={d=strike,w=always}}', ev('dumpOld(AR.RulesOf(own2, pf))'))
 check('3f the editor sees the starting rules of an untouched card', ev('nth(1, AR.Slot(cp, pf, 1))') == 'any50' and ev('nth(2, AR.Slot(cp, pf, 1))') == 'mend' and ev('nth(2, AR.Slot(cp, pf, 3))') == 'none' and ev('cp.r') is None)
-ex('cp.q = 2; no3 = AR.SetSlot(cp, pf, 3, "me25", "withdraw"); r0 = cp.r; at3 = AR.RuleAdd(cp, pf); added = dump(cp.r); AR.SetSlot(cp, pf, 3, "me25", "withdraw")')
+ex('cp.q = 2; no3 = AR.SetSlot(cp, pf, 3, "me25", "withdraw"); r0 = cp.r; at3 = AR.RuleAdd(cp, pf); added = dumpOld(cp.r); AR.SetSlot(cp, pf, 3, "me25", "withdraw")')
 check('3g a rule that is not there is not set; one added (a Strike at the weakest, the card having a rule for all it can do) and changed by hand makes the rules the card\'s own, the others as they were',
-      ev('no3') is False and ev('r0') is None and ev('at3') == 3 and ev('added') == '{1={d=mend,w=any50},2={d=bolt,w=always},3={d=strike,w=foeweak}}' and ev('dump(cp.r)') == '{1={d=mend,w=any50},2={d=bolt,w=always},3={d=withdraw,w=me25}}', (ev('no3'), ev('at3'), ev('added'), ev('dump(cp.r)')))
+      ev('no3') is False and ev('r0') is None and ev('at3') == 3 and ev('added') == '{1={d=mend,w=any50},2={d=bolt,w=always},3={d=strike,w=foeweak}}' and ev('dumpOld(cp.r)') == '{1={d=mend,w=any50},2={d=bolt,w=always},3={d=withdraw,w=me25}}', (ev('no3'), ev('at3'), ev('added'), ev('dumpOld(cp.r)')))
 ex('AR.SetSlot(cp, pf, 1, nil, "guard"); AR.SetSlot(cp, pf, 2, "never", nil); no7 = AR.SetSlot(cp, pf, 7, "always", "strike"); AR.SetSlot(cp, pf, 2, nil, "none")')
-check('3h what it can\'t do, a when unknown and a rule it has not are refused; "none" takes a rule out', ev('no7') is False and ev('dump(cp.r)') == '{1={d=mend,w=any50},2={d=withdraw,w=me25}}', ev('dump(cp.r)'))
-check('3i and the card fights by them', ev('dump(AR.OfCard(cp, k).rules)') == '{1={d=mend,w=any50},2={d=withdraw,w=me25}}')
+check('3h what it can\'t do, a when unknown and a rule it has not are refused; "none" takes a rule out', ev('no7') is False and ev('dumpOld(cp.r)') == '{1={d=mend,w=any50},2={d=withdraw,w=me25}}', ev('dumpOld(cp.r)'))
+check('3i and the card fights by them', ev('dumpOld(AR.OfCard(cp, k).rules)') == '{1={d=mend,w=any50},2={d=withdraw,w=me25}}')
 ex('cp.r = nil; cp.q = nil')
 
 # 4. The fight.
@@ -753,7 +808,7 @@ ex('labels = {}; for i, w in ipairs(AR.WHENS) do labels[i] = AR.WHEN[w][1] end; 
 ex('kept = AR.RulesOf({ u = 9, q = 2, r = { { w = "foehard", d = "bolt" }, { w = "nonsense", d = "bolt" }, { w = "foeback", d = "mend" } } }, pf); cq = { u = 98, id = 10, q = 2 }; AR.SetSlot(cq, pf, 1, "foeclean", "bolt"); cqW, cqD = AR.Slot(cq, pf, 1)')
 check('9e2 the choices as the list shows them: who the rule looks at, then in what state: itself, an ally, anyone of the party, the party as a whole (how many of its abilities are cooling: 0.1.1063), an enemy; five further ways to find an enemy; each can be set on a card and is fought by, and a when that is none is not',
       ev('labels') == 'Always | Self: under half | Self: near death | Ally: under half | Ally: near death | Anyone: under half | Anyone: near death | Anyone: guarding | Party: 2+ cooling | Party: 3+ cooling | Enemy: under half | Enemy: over half | Enemy: least health | Enemy: most health | Enemy: hits hardest | Enemy: not afflicted | Enemy: back row'
-      and ev('nWhen') == 17 and ev('dump(kept)') == '{1={d=bolt,w=foehard},2={d=mend,w=foeback}}' and ev('cqW') == 'foeclean' and ev('cqD') == 'bolt' and ev('AR.RuleLines({ rules = kept })[1]').endswith('  hardest hitter') and 'Ally' in ev('AR.AbilRows("mend")[3][1]'),
+      and ev('nWhen') == 17 and ev('dumpOld(kept)') == '{1={d=bolt,w=foehard},2={d=mend,w=foeback}}' and ev('cqW') == 'foeclean' and ev('cqD') == 'bolt' and ev('AR.RuleLines({ rules = kept })[1]').endswith('  hardest hitter') and 'Ally' in ev('AR.AbilRows("mend")[3][1]'),
       (ev('labels'), ev('nWhen'), ev('dump(kept)'), ev('cqW'), ev('AR.RuleLines({ rules = kept })[1]')))
 
 # 10. The window. (A journey written for a party of three, kept as it was: three first cards, and a
@@ -867,7 +922,7 @@ check('10k the "+" pressed: a Strike at the enemy with the least health, the car
       ev('RW[1].when.shown') and ev('RW[1].act.shown') and ev('RW[1].x.shown') and not ev('RW[2].when.shown') and ev('RW[1].when.opts.get()') == 'foeweak' and ev('RW[1].act.opts.get()') == 'strike' and ev('RW[1].num.text') == '1.'
       and ev('#RW[1].when.opts.options()') == 17 and ev('RW[1].when.opts.options()[15].key') == 'foehard' and ev('RW[1].when.opts.options()[15].label') == 'Enemy: hits hardest' and [ev('RW[1].act.opts.options()[%d].key' % i) for i in range(1, ev('#RW[1].act.opts.options()') + 1)] == ['strike', 'withdraw'])
 ex('sig0 = S.sig; RW[1].when.opts.set("me25"); RW[1].act.opts.set("withdraw")')
-check('10l a rule set is the card\'s own and is on the card (no trial fight is fought for it: the foe is not known yet)', ev('S.cards[1].r[1].w') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig') is None and ev('S.pin == S.cards[1].u') and ev('RW[1].act.opts.get()') == 'withdraw')
+check('10l a rule set is the card\'s own and is on the card (no trial fight is fought for it: the foe is not known yet)', ev('ow(S.cards[1].r[1])') == 'me25' and ev('S.cards[1].r[1].d') == 'withdraw' and 'Withdraw' in ev('C[1].rules.text') and 'near death' in ev('C[1].rules.text') and ev('S.sig') is None and ev('S.pin == S.cards[1].u') and ev('RW[1].act.opts.get()') == 'withdraw')
 ex('C[6].scripts.OnClick(C[6]); s4 = S.pin; C[1].scripts.OnClick(C[1])')
 check('10m the boss has no page and no rules to set; a second click on the card puts its page away, and the rules with it', ev('s4 == S.cards[1].u') and ev('S.pin') is None and not ev('win.page.shown'))
 # the stand-in for the dice
@@ -1386,7 +1441,7 @@ tx('own4 = { u = 8, q = 4, r = { { w = "always", d = "none" }, { w = "boss50", d
 check('16u2 every rule is read whatever the tier (0.1.1032; until then four of a card whose tier had four and two of a Common one); the rows of the page are the rules there are',
       te('#AR.RulesOf(own4, f10)') == 3 and te('AR.RulesOf(own4, f10)[3].d') == 'strike' and te('#AR.RulesOf(own1, f10)') == 3 and te('nth(2, AR.Slot(own1, f10, 2))') == 'withdraw' and te('nth(2, AR.Slot(own4, f10, 2))') == 'withdraw' and te('nth(2, AR.Slot(own4, f10, 4))') == 'none')
 tx('c1 = { u = 7, id = 10 }; no3 = AR.SetSlot(c1, f10, 3, "always", "withdraw"); r0 = c1.r; AR.RuleAdd(c1, f10); AR.RuleAdd(c1, f10); AR.RuleAdd(c1, f10); AR.SetSlot(c1, f10, 3, "always", "withdraw"); AR.SetSlot(c1, f10, 2, "me25", "withdraw")')
-check('16u3 a rule that is not there can\'t be set; a Common card takes a third rule as any other', te('no3') is False and te('r0') is None and te('#c1.r') == 3 and te('c1.r[3].d') == 'withdraw' and te('c1.r[3].w') == 'always' and te('c1.r[2].d') == 'withdraw' and te('c1.r[2].w') == 'me25' and te('c1.r[1].d') == 'strike')
+check('16u3 a rule that is not there can\'t be set; a Common card takes a third rule as any other', te('no3') is False and te('r0') is None and te('#c1.r') == 3 and te('c1.r[3].d') == 'withdraw' and te('ow(c1.r[3])') == 'always' and te('c1.r[2].d') == 'withdraw' and te('ow(c1.r[2])') == 'me25' and te('c1.r[1].d') == 'strike')
 # finds
 tx('a = AR.Bank(); PRINTS = {}; heard()')
 tx('f1 = AR.KillRoll(10, fixed(0, 0.9)); p1 = PRINTS[#PRINTS]; h1 = heard(); later(); f2 = AR.KillRoll(10, fixed(0, 0.998)); p2 = PRINTS[#PRINTS]; h2 = heard(); later(); f3 = AR.KillRoll(10, fixed(0, 0.98)); h3 = heard()')
@@ -1543,11 +1598,12 @@ check('16ar2 the rules\' card is as high as its room whatever rules it holds (he
       and all(ve('%s.h == AR.RulesHigh()' % l) and ve('%s.ay == PGR.rulesY + %s.h + 10' % (l, l)) and ve('%s.ay + PGR.abilH + 10 + PGR.footH <= AR.Layout.h + 0.5' % l) for l in ('l4', 'l2', 'l7', 'l0', 'l1'))
       and ve('PGR.rbox.label.text') == 'RULES' and ve('PGR.rbox.parent == PGR'),
       (ve('l4.h'), ve('l2.h'), ve('l4.nh'), ve('l2.nh'), ve('l4.ay'), ve('l4.ny')))
-check('16ar3 a rule\'s row inside the rules\' card: its number (the grip it is dragged by over it), then when, then what, the two dropdowns at their least with room between them, then the x that takes it out; rows a row apart',
-      all(ve('RW[%d].when.parent == PGR.rbox and RW[%d].act.parent == PGR.rbox and RW[%d].num.parent == PGR.rbox' % (i, i, i)) and ve('RW[%d].when.point[1]' % i) == 'TOPLEFT' and ve('RW[%d].act.point[1]' % i) == 'TOPRIGHT' and ve('RW[%d].act.point[3]' % i) == 'TOPRIGHT'
-          and ve('RW[%d].when.point[5] == RW[%d].act.point[5]' % (i, i)) and ve('RW[%d].when.point[5]' % i) == -(26 + (i - 1) * 26) and ve('RW[%d].num.point[4] + 12 <= RW[%d].when.point[4]' % (i, i)) for i in (1, 2, 3, 4))
-      and ve('RW[1].when.point[4] + RW[1].when.opts.minW + 8 + RW[1].act.opts.minW <= PGR.rbox.w + RW[1].act.point[4]') and ve('RW[1].when.opts.minW') == 128 and ve('RW[1].act.opts.minW') == 84 and ve('RW[1].act.point[4]') <= -8
-      and all(ve('RW[%d].x.parent == PGR.rbox' % i) and ve('RW[%d].x.point[1]' % i) == 'TOPRIGHT' and ve('RW[%d].x.w' % i) == 16 and ve('RW[%d].x.point[4] - RW[%d].x.w >= RW[%d].act.point[4] + 4' % (i, i, i)) and ve('RW[%d].x.point[4]' % i) <= -8 and ve('RW[%d].grip.point[4] + RW[%d].grip.w <= RW[%d].when.point[4]' % (i, i, i)) for i in (1, 2, 3, 4)) and ve('PGR.rbox.w') == ve('AR.Layout.pageW') - 28)
+check('16ar3 a rule\'s row inside the rules\' card (0.1.1081: what, then whom): its number (the grip it is dragged by over it), then what it does, whom that goes to right after it, the two dropdowns at their least clear of the "&" that adds a condition, then the x that takes the rule out; rows a row apart',
+      all(ve('RW[%d].act.parent == PGR.rbox and RW[%d].to.parent == PGR.rbox and RW[%d].num.parent == PGR.rbox and RW[%d].plus.parent == PGR.rbox' % (i, i, i, i)) and ve('RW[%d].act.point[1]' % i) == 'TOPLEFT' and ve('RW[%d].act.point[4]' % i) == 22
+          and ve('RW[%d].to.point[1]' % i) == 'LEFT' and ve('RW[%d].to.point[2] == RW[%d].act' % (i, i)) and ve('RW[%d].to.point[3]' % i) == 'RIGHT' and ve('RW[%d].to.point[4]' % i) == 4
+          and ve('RW[%d].act.point[5]' % i) == -(26 + (i - 1) * 26) and ve('RW[%d].num.point[4] + 12 <= RW[%d].act.point[4]' % (i, i)) for i in (1, 2, 3, 4))
+      and ve('RW[1].act.point[4] + RW[1].act.opts.minW + RW[1].to.point[4] + RW[1].to.opts.minW <= PGR.rbox.w + RW[1].plus.point[4] - RW[1].plus.opts.minW') and ve('RW[1].act.opts.minW') == 84 and ve('RW[1].to.opts.minW') == 92 and ve('RW[1].plus.label') == '&'
+      and all(ve('RW[%d].x.parent == PGR.rbox' % i) and ve('RW[%d].x.point[1]' % i) == 'TOPRIGHT' and ve('RW[%d].x.w' % i) == 16 and ve('RW[%d].plus.point[1]' % i) == 'TOPRIGHT' and ve('RW[%d].plus.point[4] + 4 <= RW[%d].x.point[4] - RW[%d].x.w' % (i, i, i)) and ve('RW[%d].x.point[4]' % i) <= -8 and ve('RW[%d].grip.point[4] + RW[%d].grip.w <= RW[%d].act.point[4]' % (i, i, i)) for i in (1, 2, 3, 4)) and ve('PGR.rbox.w') == ve('AR.Layout.pageW') - 28)
 vx('pg = AR.PageOf(S.cards[1], AR.scale or 1); pl = {}; for i, l in ipairs(pg.stats) do pl[i] = l[2] .. " " .. l[3] .. " | " .. l[5] end; pgs = table.concat(pl, "\\n")')
 check('16ak3 ... nor its two numbers; the five stats, what each comes to and what its abilities do are on its page, not here', 'Attack' not in ve('tipC') and 'Health' not in ve('tipC') and 'Strength' not in ve('tipC') and 'every attack lands harder' not in ve('tipC')
       and ve('tipC') == 'Click: page\nRight-click: out of the party\nShift-click: flip' and 'Strength 10 | Attack Base 5' in ve('pgs') and 'Agility 10 | Dodge 8%' in ve('pgs') and 'Stamina 10 | Health 30' in ve('pgs') and 'Intellect 5 | No spell yet' in ve('pgs') and 'Spirit 5 | No healing yet' in ve('pgs'), ve('tipC'))
@@ -2528,8 +2584,8 @@ check('21g3 "Enemy: over half" goes for the healthiest of those at half or over 
       pe('gO') > 30 and pe('bO') == 0 and pe('mixedO') > 0 and pe('gU') > 30 and pe('bU') == 0 and pe('toldU') > 0 and pe('gB') > 30 and pe('bB') == 0 and pe('lateB') > 0, (pe('gO'), pe('bO'), pe('mixedO'), pe('gU'), pe('bU'), pe('toldU'), pe('gB'), pe('bB'), pe('lateB')))
 check('21g4 an enemy is found among those the action can reach: "back row" with a Bolt goes for the one behind while its plain blows go for the one in front; with a blow the rule finds nobody while someone stands in front, and the blow goes there',
       pe('spB') > 5 and pe('spF') == 0 and pe('stF') > 5 and pe('stB') == 0 and pe('meleeF') > 10 and pe('meleeB') == 0, (pe('spB'), pe('spF'), pe('stF'), pe('stB'), pe('meleeF'), pe('meleeB')))
-check('21g5 "not afflicted": of two poisoners, the second goes for the enemy the first did not poison; told always, it goes for the same one (and can only strike it)',
-      pe('nC') > 5 and pe('sC') == 0 and pe('oC') == pe('nC') and pe('nA') > 5 and pe('oA') == 0, (pe('oC'), pe('sC'), pe('nC'), pe('oA'), pe('sA'), pe('nA')))
+check('21g5 "not afflicted": of two poisoners, the second goes for the enemy the first did not poison; told always it does the same since 0.1.1081, a poison being of no use on one who carries it (until then it went for the same one and could only strike it)',
+      pe('nC') > 5 and pe('sC') == 0 and pe('oC') == pe('nC') and pe('nA') > 5 and pe('oA') == pe('nA'), (pe('oC'), pe('sC'), pe('nC'), pe('oA'), pe('sA'), pe('nA')))
 check('21g6 a Mend lands on the one its rule found: "Self" mends itself and nobody else, "Ally" the worst off of the OTHERS under half and never itself, "Party" whoever is worst off, itself too; never one at half or over; a rule that finds an ENEMY only says when: the Mend goes to the worst off of the party, never to the enemy',
       pe('enS') + pe('enO') > 3 and pe('enFoe') == 0 and pe('enWorst') == 0 and pe('meS') > 3 and pe('meO') == 0 and pe('meOk') and pe('alO') > 3 and pe('alS') == 0 and pe('alOk') and pe('alWorst') and pe('anS') > 0 and pe('anO') > 0 and pe('anOk'), (pe('meS'), pe('meO'), pe('alS'), pe('alO'), pe('alWorst'), pe('anS'), pe('anO')))
 check('21h one of a pack uses its tricks as often with a blow as a boss did when it struck once: dice under three tenths poison, under eighteen in a hundred stun',
@@ -3174,7 +3230,7 @@ ax('w = AR.Add(a, { id = 10 }, true); w2 = AR.Add(a, { id = 10 }, true); r3 = AR
 ax('got = AR.AbilPut(a, w, i1.u); f1 = AR.OfCard(w, 1); AR.SetSlot(w, f1, 1, "me50", "mend"); f1 = AR.OfCard(w, 1); other = AR.OfCard(w2, 1)')
 ax('full, whyFull = AR.AbilPut(a, w, i3.u); hasI, whyHas = AR.AbilPut(a, hl, i2.u); gone, whyGone = AR.AbilPut(a, w, 999); AR.AbilPut(a, r3, i2.u); i4 = AR.AbilNew(a, "mend"); twice, whyTwice = AR.AbilPut(a, r3, i4.u); stray = AR.AbilPut(a, { u = 777, id = 10 }, i3.u)')
 check('25c any card takes any ability: slotted, a wolf knows Mend as a mender does (its rules can name it, it is among its abilities, at the ability\'s level) and the ability has left the bank; another card of the same creature does not know it',
-      ae('had0') is False and ae('got == i1') and ae('w.ab[1] == i1') and ae('AR.Has(f1, "mend")') is True and ae('#AR.Abilities(f1)') == ae('n0') + 1 and ae('f1.alv.mend') == 1 and ae('f1.slot.mend == i1') and ae('dump(f1.rules)') == '{1={d=mend,w=me50}}'
+      ae('had0') is False and ae('got == i1') and ae('w.ab[1] == i1') and ae('AR.Has(f1, "mend")') is True and ae('#AR.Abilities(f1)') == ae('n0') + 1 and ae('f1.alv.mend') == 1 and ae('f1.slot.mend == i1') and ae('dumpOld(f1.rules)') == '{1={d=mend,w=me50}}'
       and ae('AR.Has(other, "mend")') is False and ae('other.alv') is None, (ae('had0'), ae('dump(f1.rules)')))
 check('25d ... and no more than it has slots for ("full"), none it knows already, its own or slotted ("has"), none that is not in the bank ("gone"), none on a card not in the deck',
       ae('full') is None and ae('whyFull') == 'full' and ae('hasI') is None and ae('whyHas') == 'has' and ae('gone') is None and ae('whyGone') == 'gone' and ae('r3.ab[1] == i2') and ae('twice') is None and ae('whyTwice') == 'has' and ae('stray') is None
@@ -3182,7 +3238,7 @@ check('25d ... and no more than it has slots for ("full"), none it knows already
 ax('i4.lv = 3; inB = #a.abils; sw, old = AR.AbilPut(a, w, i4.u, 1); fS = AR.OfCard(w, 1); sw2, old2 = AR.AbilPut(a, w, i3.u, 1); fS2 = AR.OfCard(w, 1)')
 check('25e a slot that holds one takes another in its place, a better one of the same name too, and what it held goes back to the bank; on a card with rules of its own the new ability gets a rule (0.1.1032), and the rule of the one taken out is kept, unseen, for when it is back',
       ae('sw == i4') and ae('old == i1') and ae('fS.alv.mend') == 3 and ae('sw2 == i3') and ae('old2 == i4') and ae('w.ab[1] == i3') and ae('#w.ab') == 1 and ae('#a.abils') == ae('inB') and ae('AR.Has(fS2, "bolt")') is True and ae('AR.Has(fS2, "mend")') is False
-      and ae('#fS2.rules') == 1 and ae('fS2.rules[1].d') == 'bolt' and ae('(select(2, AR.Slot(w, fS2, 1)))') == 'bolt' and ae('(select(2, AR.Slot(w, fS2, 2)))') == 'none' and ae('#w.r') == 2 and ae('w.r[1].d') == 'mend' and ae('w.r[2].d') == 'bolt' and ae('w.r[2].w') == 'always', (ae('#fS2.rules'), ae('dump(w.r)')))
+      and ae('#fS2.rules') == 1 and ae('fS2.rules[1].d') == 'bolt' and ae('(select(2, AR.Slot(w, fS2, 1)))') == 'bolt' and ae('(select(2, AR.Slot(w, fS2, 2)))') == 'none' and ae('#w.r') == 2 and ae('w.r[1].d') == 'mend' and ae('w.r[2].d') == 'bolt' and ae('ow(w.r[2])') == 'always', (ae('#fS2.rules'), ae('dump(w.r)')))
 ax('inB = #a.abils; tk = AR.AbilTake(a, w, 1); fT = AR.OfCard(w, 1); none = AR.AbilTake(a, w, 1); AR.AbilPut(a, w, i3.u); AR.Seat(a, w2.u); paid = AR.Spend(a, w.u); backIn = false; for _, it in ipairs(a.abils) do if it == i3 then backIn = true end end')
 check('25f taken out, it is in the bank again and the card knows it no more; a card spent leaves what it had slotted in the bank ("inventoried, not spent")',
       ae('tk == i3') and ae('#a.abils') == ae('inB') + 1 and ae('AR.Has(fT, "bolt")') is False and ae('none') is None and ae('paid ~= nil') and ae('AR.Find(a, w.u)') is None and ae('backIn') is True and ae('w.ab') is None)
@@ -4038,7 +4094,7 @@ BK[702] = { n = "Magister Vell", hi = 20, t = "Humanoid", np = true, ro = { trai
 BK[703] = { n = "Old Tam", hi = 20, t = "Humanoid", ag = 2, ro = { quest = true } }   -- 703 % 5 = 3: aegis
 pr, sm, mg, tm = AR.Fighter(700, 1, true), AR.Fighter(701, 1, true), AR.Fighter(702, 1, true), AR.Fighter(703, 1, true)
 function can(f) return table.concat(AR.Abilities(f), ",") end
-function rules(f) local t = {}; for i, r in ipairs(AR.DefaultRules(f, 2)) do t[i] = r.w .. ":" .. r.d end; return table.concat(t, ",") end
+function rules(f) local t = {}; for i, r in ipairs(AR.DefaultRules(f, 2)) do t[i] = ow(r) .. ":" .. r.d end; return table.concat(t, ",") end
 handed = AR.Fighter(700, 1, true, nil, "tangle"); handedBad = AR.Fighter(700, 1, true, nil, "nothing")
 """)
 check('31e such a card: one ability, by its title (a priest trainer a Chorus, a smith a Breach, a mage trainer a Sear, a quest giver with no title an Aegis), and not Mend; its rule is the ability\'s own; the stat its ability goes by is one it was born with (a healer\'s Spirit, a caster\'s Intellect, neither for a blow); anyone you talk to is still of Sorcery and fights from the back row; what its card kept is what it does, unless that is no ability',
@@ -4057,13 +4113,13 @@ c2.fa = "nothing"; f2c = AR.OfCard(c2, 1); can2c = can(f2c); fa2c = c2.fa
 inn = table.concat(AR.Innate(c1, 1), ",")
 -- a card from before (it mended, and nothing was kept on it)
 old = AR.Add(a, { id = 700 }); old.fa = nil; old.r = { { w = "me50", d = "mend" }, { w = "always", d = "strike" } }; fo = AR.OfCard(old, 1)
-oldR = old.r[1].w .. ":" .. old.r[1].d .. "," .. old.r[2].w .. ":" .. old.r[2].d; oldFa = old.fa; oldCan = can(fo); oldRules = #fo.rules .. ":" .. fo.rules[1].d
-old2 = AR.Add(a, { id = 700 }); old2.fa = nil; fo2 = AR.OfCard(old2, 1); old2Rules = fo2.rules[1].w .. ":" .. fo2.rules[1].d; old2R = old2.r
+oldR = ow(old.r[1]) .. ":" .. old.r[1].d .. "," .. ow(old.r[2]) .. ":" .. old.r[2].d; oldFa = old.fa; oldCan = can(fo); oldRules = #fo.rules .. ":" .. fo.rules[1].d
+old2 = AR.Add(a, { id = 700 }); old2.fa = nil; fo2 = AR.OfCard(old2, 1); old2Rules = ow(fo2.rules[1]) .. ":" .. fo2.rules[1].d; old2R = old2.r
 -- ... with a Mend slotted on it: that rule is the slotted Mend's
 old3 = AR.Add(a, { id = 700 }); old3.q = 3; old3.r = { { w = "me50", d = "mend" } }; old3.ab = { { u = 9001, d = "mend", lv = 1, xp = 0 } }; old3.fa = "nothing"; put = true; fo3 = AR.OfCard(old3, 1)
-old3R = old3.r[1].w .. ":" .. old3.r[1].d; old3Can = can(fo3); old3Fa = old3.fa
+old3R = ow(old3.r[1]) .. ":" .. old3.r[1].d; old3Can = can(fo3); old3Fa = old3.fa
 -- a physician's old card: nothing to change
-old4 = AR.Add(a, { id = 30 }); old4.fa = nil; old4.r = { { w = "ally25", d = "mend" } }; fo4 = AR.OfCard(old4, 1); old4R = old4.r[1].w .. ":" .. old4.r[1].d; old4Fa = old4.fa
+old4 = AR.Add(a, { id = 30 }); old4.fa = nil; old4.r = { { w = "ally25", d = "mend" } }; fo4 = AR.OfCard(old4, 1); old4R = ow(old4.r[1]) .. ":" .. old4.r[1].d; old4Fa = old4.fa
 -- a creature's card and a player's keep nothing
 wolf = AR.Add(a, { id = 10 }); AR.OfCard(wolf, 1); pal = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } }); fp = AR.OfCard(pal, 1)
 -- it fights with it
@@ -6468,7 +6524,7 @@ fx_(r"""
 need = table.concat(AR.ABIL_NEED, ","); u1, u2 = AR.AbilUses({ u = 1, d = "mend", lv = 1, xp = 4 }); u3, u4 = AR.AbilUses({ u = 1, d = "mend", lv = 4, xp = 400 })
 g = { u = 2, d = "mend", lv = 1, xp = 0 }; rises = {}; for n = 1, 400 do if AR.AbilGain(g) then rises[#rises + 1] = n end end; rises = table.concat(rises, ",")
 -- A RULE NOTHING GETS PAST
-function B_(w, d) return AR.RuleBlocks(w, d) and "y" or "n" end
+function B_(w, d) return AR.RuleBlocks({ w = w, d = d }) and "y" or "n" end
 blocks = B_("always", "strike") .. B_("foeweak", "strike") .. B_("foestrong", "strike") .. B_("foehard", "strike") .. B_("always", "withdraw") .. " "
   .. B_("boss50", "strike") .. B_("bosshigh", "strike") .. B_("foeclean", "strike") .. B_("foeback", "strike") .. B_("me50", "strike") .. B_("me25", "withdraw") .. B_("ally25", "strike") .. B_("any50", "strike") .. B_("anyguard", "strike") .. B_("cool2", "strike") .. B_("cool3", "strike") .. " "
   .. B_("always", "bolt") .. B_("foeweak", "stun") .. B_("always", "none") .. B_(nil, "strike") .. B_("always", nil)
@@ -6524,8 +6580,8 @@ long = {}; for i = 1, 7 do long[i] = { w = "me25", d = "withdraw" } end; lnLong 
 """)
 check('49a an ability takes five times the uses it took to rise: 30, 60, 100 and 150 ("i don\'t want abilities leveling up after a single battle"); what one has counted is counted',
       fe('need') == '30,60,100,150' and fe('u1') == 4 and fe('u2') == 30 and fe('u3') == 150 and fe('u4') == 150 and fe('rises') == '30,90,190,340', (fe('need'), fe('u1'), fe('u2'), fe('u3'), fe('rises')))
-check('49b a rule nothing gets past: a Strike or a Withdraw, which are never on a timer, under a condition that always finds someone (always, the weakest, the healthiest, the hardest hitter); no other is one, and no ability',
-      fe('blocks') == 'yyyyy nnnnnnnnnnn nnnnn' and fe('sure') == 'always,foehard,foestrong,foeweak' and fe('whens') == 17, (fe('blocks'), fe('sure'), fe('whens')))
+check('49b a rule nothing gets past: a Strike or a Withdraw, which are never on a timer, under a condition that always finds someone (always, the weakest, the healthiest, the hardest hitter; and, 0.1.1081, a Strike with no condition at all, which is a rule in the new form); no other is one, and no ability',
+      fe('blocks') == 'yyyyy nnnnnnnnnnn nnnyn' and fe('sure') == 'always,foehard,foestrong,foeweak' and fe('whens') == 17, (fe('blocks'), fe('sure'), fe('whens')))
 check('49b2 the order rules are tried in (0.1.1032: "agreed that Strike should be fallback if no other abilities are available"): abilities first: every rule that is no Strike as listed, a Withdraw among them, then the Strikes as listed; or as listed',
       [fe('ord[%d]' % i) for i in range(1, 7)] == ['2,3,5,1,4', '1,2,3,4,5', '', '', '1', '1,3,2'], [fe('ord[%d]' % i) for i in range(1, 7)])
 check('49b3 which of a list is never reached, and by which. As listed: all under the first such rule. Abilities first: a Strike that always fits stops only the Strikes after it, and a Withdraw that always fits everything after it and every Strike',
@@ -6625,7 +6681,7 @@ AR:Go(); win.go.onClick()
 """)
 GUIDE49 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('49m the guide says it: the list of rules is added to, taken from and reordered, abilities are tried first and a Strike rule says whom a plain attack goes for, the menu that has rules tried as listed, and what is then never used and how that shows; nothing of a tier holding more rules; the number on the gauge; FRONT ROW on an ability\'s card',
-      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule's number is dragged onto another row to move it there. The & beside the plus opens a second line under each rule for a second condition: both must hold, and two that look at the party (or two at the enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw that always finds someone (always, or the weakest, the healthiest or the hardest-hitting enemy) fits every turn and a rule under it is never used: its number is red on the page, its line dull on the card and its disc faint." in GUIDE49
+      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule's number is dragged onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the second menu. A rule's & adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull on the card and its disc faint." in GUIDE49
       and "holds more rules" not in GUIDE49 and "Keep such a rule last" not in GUIDE49 and "a higher tier is a little stronger, rises to a higher level, and earns extra points as it levels." in GUIDE49
       and "The number on a card's gauge is the health it has left." in GUIDE49 and "An ability that needs its card in the front row says FRONT ROW." in GUIDE49)
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
@@ -6647,7 +6703,7 @@ oe, ox = wo.eval, wo.execute
 ox(r"""
 a = AR.Bank(); c = AR.Add(a, { id = 13 }, true); c.q = 5; c.ab = { { u = 91, d = "plague", lv = 1, xp = 0 }, { u = 92, d = "twinfang", lv = 1, xp = 0 }, { u = 93, d = "guard", lv = 1, xp = 0 } }
 f = AR.OfCard(c); can = table.concat(AR.Abilities(f), ",")
-function R_(t) local o = {}; for i = 1, #(t or {}) do o[i] = t[i].d .. "/" .. t[i].w end; return table.concat(o, " ") end
+function R_(t) local o = {}; for i = 1, #(t or {}) do o[i] = t[i].d .. "/" .. ow(t[i]) end; return table.concat(o, " ") end
 function V_() return R_(AR.RuleList(c, AR.OfCard(c))) end
 -- nothing kept: a rule for each thing it can do
 v0 = V_(); r0 = c.r; at0 = AR.RuleList(c, f)[1].at
@@ -6697,7 +6753,7 @@ MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards;
 pc = S.cards[1]; pc.q = 1; WS = { "me25", "me50", "ally25", "ally50", "any25", "any50" }
 function six(n) pc.r = {}; for i = 1, n do pc.r[i] = { w = WS[i], d = "withdraw" } end; AR:Refresh() end
 function rowsNow() local o = {}; for i = 1, #RW do if RW[i].when.shown then o[#o + 1] = RW[i].num.text .. RW[i].when.opts.get() .. (RW[i].act.opts.get() ~= "withdraw" and ("=" .. RW[i].act.opts.get()) or "") .. ((RW[i].x.shown and RW[i].grip.shown and RW[i].zone.shown and RW[i].act.shown and RW[i].num.shown) and "" or "!") end end; return table.concat(o, " ") end
-function own() local o = {}; for i, r in ipairs(pc.r or {}) do o[i] = r.w .. (r.d ~= "withdraw" and ("=" .. r.d) or "") end; return table.concat(o, " ") end
+function own() local o = {}; for i, r in ipairs(pc.r or {}) do o[i] = ow(r) .. (r.d ~= "withdraw" and ("=" .. r.d) or "") end; return table.concat(o, " ") end
 function wheel(d) RB.scripts.OnMouseWheel(RB, d) end
 six(2); C[1].scripts.OnClick(C[1]); up = PG.shown; rows2 = rowsNow(); h2 = RB.h; th2 = RB.thumb.shown; wheel(-1); top2 = S.rtop
 function bare(i) local r = RW[i]; return not (r.when.shown or r.act.shown or r.num.shown or r.x.shown or r.grip.shown or r.zone.shown or r.line.shown) end; bare34 = bare(3) and bare(4); bare2 = bare(2)
@@ -6737,8 +6793,8 @@ wheel(-1); wheel(-1); topP = S.rtop; C[2].scripts.OnClick(C[2]); top2nd = S.rtop
 pc.r = {}; for i = 1, AR.RULE_MOST do pc.r[i] = { w = "me25", d = "withdraw" } end; AR:Refresh(); heard(); later(); RB.add.onClick(); hFull = heard(); nFull = #pc.r; pc.r = nil; AR:Refresh()
 """)
 RH = lambda k: 26 + k * 26 + 6
-check('50h on the page a row for each rule, the tier having no say (a Common card): its number, when, what, the x, the grip, and nothing of a row there is no rule for; the three menus are drawn anew at every fill; in the heading the menu of the order, the "&" (0.1.1064) and the "+", right of the word RULES, and the wheel is the card\'s; with all the rules shown there is no thumb and the wheel does nothing',
-      oe('up') is True and oe('rows2') == '1.me25 2.me50' and oe('h2') == RH(4) and oe('th2') is False and oe('top2') == 0 and oe('head.way') == 'TOPRIGHT-62' and oe('RB.also.point[1] .. RB.also.point[4]') == 'TOPRIGHT-35' and oe('RB.also.label') == '&' and oe('head.add') == 'TOPRIGHT-9' and oe('head.addW') == 22 and oe('head.wheel') is True and oe('head.wayParent') is True and oe('head.addParent') is True and oe('head.thumbW') == 3
+check('50h on the page a row for each rule, the tier having no say (a Common card): its number, what, the x, the grip, and nothing of a row there is no rule for; the menus are drawn anew at every fill; in the heading the menu of the order and the "+" (the "&" of 0.1.1064 is gone with 0.1.1081: each rule has its own), right of the word RULES, and the wheel is the card\'s; with all the rules shown there is no thumb and the wheel does nothing',
+      oe('up') is True and oe('rows2') == '1.me25 2.me50' and oe('h2') == RH(4) and oe('th2') is False and oe('top2') == 0 and oe('head.way') == 'TOPRIGHT-35' and oe('RB.also') is None and oe('head.add') == 'TOPRIGHT-9' and oe('head.addW') == 22 and oe('head.wheel') is True and oe('head.wayParent') is True and oe('head.addParent') is True and oe('head.thumbW') == 3
       and oe('RB.label.text') == 'RULES' and oe('bare34') is True and oe('bare2') is False and all(oe('rf1[%d] == rf0[%d] + 1' % (i, i)) for i in (1, 2, 3)), (oe('rows2'), oe('bare34'), [oe('rf0[%d]' % i) for i in (1, 2, 3)], [oe('rf1[%d]' % i) for i in (1, 2, 3)], oe('h2'), oe('th2'), oe('head.way'), oe('head.add'), oe('head.wheel')))
 check('50i the "+" adds a rule at the end and shows it: a third row, a fourth, and the card of rules as high as four rows and no higher for a fifth, the list shown to its end with the thumb',
       oe('rows3') == '1.me25 2.me50 3.foeweak=strike' and oe('h3') == RH(4) and oe('rows4') == oe('rows3') + ' 4.foeweak=strike' and oe('h4') == RH(4) and oe('th4') is False and oe('rows5') == '2.me50 3.foeweak=strike 4.foeweak=strike 5.foeweak=strike' and oe('h5') == RH(4) and oe('top5') == 1 and oe('n5') == 5 and oe('th5') is True,
@@ -7552,9 +7608,9 @@ check('60b so its mark is on the card AT that event, swelling as it comes, its t
       and le0('vn') == 'stun=2,poison=3,blind=3' and le0('pg') == 'stun=2,poison=3,weak=3,blind=3' and le0('bn') == 'poison=2' and le0('gd.own') == 'guard=4' and le0('gd.foe') == le0('pg') and le0('noN') == '' and le0('atEnd.foe') == 'blind=2' and le0('atEnd.own') == ''
       and le0('counted') == 'blind=1,guard=1,poison=2,stun=1,weak=1' and le0('noteNew') == 1,
       (le0('st.chips'), le0('st.pop'), le0('st.size'), le0('st.flags'), le0('st.own'), le0('hx'), le0('tipHex'), le0('vn'), le0('pg'), le0('bn'), le0('gd.own'), le0('gd.foe'), le0('noN'), le0('atEnd.foe'), le0('atEnd.own'), le0('counted'), le0('noteNew')))
-check('60c a rule for whoever guards ("Anyone: guarding", after the party\'s other two): a Mend under it goes to the one guarding whenever that one is hurt, also while another of the party has less health left (the rule for anyone under half heals that other one instead); with nobody guarding it does not fit; a guard at full health gets no healing of nothing: the worst off gets it',
-      le0('whenAt') == 8 and le0('AR.WHEN.anyguard[1]') == 'Anyone: guarding' and le0('gLine').endswith('  whoever guards')
-      and le0('tg.toG') > 20 and le0('tg.toX') == 0 and le0('tg.toH') == 0 and le0('tg.xLower') > 0 and le0('tg.noGuard') == 0 and le0('tg.zero') == 0 and le0('tg.fullG') > 0 and le0('th.toX') + le0('th.toH') > 0 and le0('th.noGuard') > 0,
+check('60c a rule for whoever guards ("Anyone: guarding", after the party\'s other two): a Mend under it goes to the one guarding whenever that one is hurt, also while another of the party has less health left (the rule for anyone under half heals that other one instead); with nobody guarding it does not fit; nor, since 0.1.1081, with a guard at full health (until then the worst off got it: the rule only said when)',
+      le0('whenAt') == 8 and le0('AR.WHEN.anyguard[1]') == 'Anyone: guarding' and le0('gLine').endswith('  anyone guarding')
+      and le0('tg.toG') > 20 and le0('tg.toX') == 0 and le0('tg.toH') == 0 and le0('tg.xLower') > 0 and le0('tg.noGuard') == 0 and le0('tg.zero') == 0 and le0('tg.fullG') == 0 and le0('th.toX') + le0('th.toH') > 0 and le0('th.noGuard') > 0,
       ([le0('tg.' + k) for k in ('toG', 'toX', 'toH', 'xLower', 'noGuard', 'zero', 'fullG')], [le0('th.' + k) for k in ('toG', 'toX', 'toH', 'noGuard')], le0('whenAt'), le0('gLine')))
 check('60d a movement kept for a weapon\'s kind is the one its holder is asked, where the picture has it (else the kind\'s own, as before), for that kind only and for the picture that holds the weapon only; 0 lets it go; a kind that is none is refused with the kinds named; the command shows it on the table and keeps it, and a bare number still only shows',
       le0('k0') == 53 and le0('k1.wand') == 85 and le0('k1.kept') == 85 and le0('k1.lacks') == 53 and le0('k1.sword') == 17 and le0('k1.plainPic') == le0('AR.ANIM_ATTACK') and 'movement 85' in le0('msg1') and le0('k2.wand') == 53 and le0('k2.kept') is None and 'usual' in le0('msg2')
@@ -8544,7 +8600,7 @@ check('69a one guard at a time: of two who would guard whenever they can, the se
       and ke('bul') == '1h 2h 3h' and ke('oathFirst') == '1Uoath 1G 2h 3h' and ke('afterOath') == '1h 2h 3h' and ke('fellG') is True and ke('afterFall') == '1G 2h'
       and ke('okG') == '1y 2n 1n 2n' and [ke('gd[%d]' % i) for i in (1, 2, 3, 4)] == [1, None, 3, None], (ke('alone'), ke('g1'), ke('g2'), ke('b1'), ke('b2'), ke('both'), ke('bul'), ke('oathFirst'), ke('afterOath'), ke('fellG'), ke('afterFall'), ke('okG')))
 check('69b rules by what is cooling: "Party: 2+ cooling" and "Party: 3+ cooling" count the abilities of the party that are cooling (not those of the fallen or of one who left); a Rally under "Always" is cast as soon as one is, under the new ones only when two, or three, are; with nothing cooling it is never cast; their lines',
-      [ke('cl[%d]' % i) for i in (1, 2, 3)] == [2, 2, 1] and [ke('rl[%d]' % i) for i in range(1, 7)] == [0, 1, 0, 1, 0, 1] and ke('line2') == 'Rally  two or more cooling / Rally  three or more cooling' and ke('AR.WHEN.cool2[1]') == 'Party: 2+ cooling' and ke('AR.WHEN.cool3[1]') == 'Party: 3+ cooling',
+      [ke('cl[%d]' % i) for i in (1, 2, 3)] == [2, 2, 1] and [ke('rl[%d]' % i) for i in range(1, 7)] == [0, 1, 0, 1, 0, 1] and ke('line2') == 'Rally  party 2+ cooling / Rally  party 3+ cooling' and ke('AR.WHEN.cool2[1]') == 'Party: 2+ cooling' and ke('AR.WHEN.cool3[1]') == 'Party: 3+ cooling',
       ([ke('cl[%d]' % i) for i in (1, 2, 3)], [ke('rl[%d]' % i) for i in range(1, 7)], ke('line2')))
 x69(r"""
 MEET_IDS = { 21 }; AR:Refresh(); win.go.onClick(); AR.Pause(true); foe = #S.party + 1
@@ -8614,7 +8670,7 @@ mine1 = mine("me50", "foehard"); mine2 = mine("foehard", "me50"); mine0 = mine("
 -- what nothing gets past, the lines, the fight's signature
 function deadAt(rules) local d = AR.RulesDead(rules, true); local o = {}; for i = 1, #rules do o[i] = d[i] and tostring(d[i]) or "-" end; return table.concat(o) end
 dead = { deadAt({ { w = "foeweak", d = "strike" }, { w = "always", d = "guard" } }), deadAt({ { w = "foeweak", w2 = "cool2", d = "strike" }, { w = "always", d = "guard" } }), deadAt({ { w = "foeweak", w2 = "foehard", d = "strike" }, { w = "always", d = "guard" } }), deadAt({ { w = "foeweak", w2 = "always", d = "strike" }, { w = "always", d = "guard" } }) }
-blocks = tostring(AR.RuleBlocks("foeweak", "strike")) .. tostring(AR.RuleBlocks("foeweak", "strike", "me50")) .. tostring(AR.RuleBlocks("foeweak", "withdraw", "foestrong")) .. tostring(AR.RuleBlocks("me50", "strike", "foeweak"))
+blocks = tostring(AR.RuleBlocks({ w = "foeweak", d = "strike" })) .. tostring(AR.RuleBlocks({ w = "foeweak", d = "strike", w2 = "me50" })) .. tostring(AR.RuleBlocks({ w = "foeweak", d = "withdraw", w2 = "foestrong" })) .. tostring(AR.RuleBlocks({ w = "me50", d = "strike", w2 = "foeweak" }))
 function bare(x) return (x:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 lines = AR.RuleLines({ keys = { reprieve = true, guard = true }, rules = { { w = "anyguard", w2 = "any50", d = "reprieve" }, { w = "always", w2 = "cool2", d = "guard" }, { w = "foeweak", d = "strike" } } }); lines = bare(lines[1]) .. " / " .. bare(lines[2]) .. " / " .. bare(lines[3])
 function sigOf(w2) local f = fr("P", 100, 10, "front", 5, {}, { { w = "any50", w2 = w2, d = "strike" } }); f.u = 7; return AR.Signature({ f }, { id = 1, hp = 1, atk = 1 }) end
@@ -8639,15 +8695,15 @@ check('70d one that looks at nobody, or at the acting card alone, is a yes or no
 check('70e of the enemy: two conditions hold of the same one, and the one that always finds somebody says who is taken first (of two such, the first): the hardest hitter of the back row, the healthiest of the back row in either order, nobody where none is both; one of each side: a Bolt at the back row only once somebody guards',
       ke('b') == 'foeweak=E3 foehard=E2 foeback=E3 foestrong=E2 foehard&foeback=E3 foeback&foehard=E3 foeback&foestrong=E4 foestrong&foeback=E4 foeweak&foehard=E3 foehard&foeweak=E2 boss50&foeback=hit bosshigh&foeback=E4 foeclean&foestrong=E2'
       and ke('both1') == 'E3' and ke('both0') == 'hit' and ke('both2') == 'E2' and ke('both3') == 'hit', (ke('b'), ke('both1'), ke('both0'), ke('both2'), ke('both3')))
-check('70f a rule nothing gets past needs both its conditions to always find someone; the card\'s line names both ("Always" beside a second: the second alone); the fight\'s signature tells a second condition; every condition has a side',
-      [ke('dead[%d]' % i) for i in (1, 2, 3, 4)] == ['-1', '--', '-1', '-1'] and ke('blocks') == 'truefalsetruefalse' and ke('lines') == 'Reprieve  whoever guards and anyone under half / Guard  two or more cooling / Attack  weakest enemy'
+check('70f a rule nothing gets past needs both its conditions to always find someone; the card\'s line names both ("Always" beside a second: the second alone; 0.1.1081: whom the action goes to is named once, its conditions after a comma); the fight\'s signature tells a second condition; every condition has a side',
+      [ke('dead[%d]' % i) for i in (1, 2, 3, 4)] == ['-1', '--', '-1', '-1'] and ke('blocks') == 'truefalsetruefalse' and ke('lines') == 'Reprieve  anyone guarding, under half / Guard  party 2+ cooling / Attack  weakest enemy'
       and ke('sigs') == 'truefalsefalse' and ke('sides') == 'gggpppppggfffffff', ([ke('dead[%d]' % i) for i in (1, 2, 3, 4)], ke('blocks'), ke('lines'), ke('sigs'), ke('sides')))
 s70 = fresh()
 x70, e70 = s70.execute, s70.eval
 x70(r"""
 a = AR.Bank(); c = AR.Add(a, { id = 13 }, true); c.q = 5; c.ab = { { u = 91, d = "plague", lv = 1, xp = 0 }, { u = 93, d = "guard", lv = 1, xp = 0 } }
 f = AR.OfCard(c)
-function R_(t) local o = {}; for i = 1, #(t or {}) do o[i] = t[i].d .. "/" .. t[i].w .. (t[i].w2 and ("+" .. t[i].w2) or "") end; return table.concat(o, " ") end
+function R_(t) local o = {}; for i = 1, #(t or {}) do o[i] = t[i].d .. "/" .. ow(t[i]) .. (ow2(t[i]) and ("+" .. ow2(t[i])) or "") end; return table.concat(o, " ") end
 function V_() return R_(AR.RuleList(c, AR.OfCard(c))) end
 c.r = { { w = "any50", d = "guard" }, { w = "foeweak", d = "strike" } }
 AR.SetSlot(c, f, 1, nil, nil, "anyguard"); v1 = V_(); own1 = R_(c.r); _, _, s3 = AR.Slot(c, f, 1); _, _, s3b = AR.Slot(c, f, 2); _, _, s3c = AR.Slot(c, f, 9)
@@ -8658,7 +8714,8 @@ AR.SetSlot(c, f, 1, nil, nil, "cool2"); AR.SetSlot(c, f, 1, "always", nil); v5 =
 AR.SetSlot(c, f, 1, nil, nil, "me50"); v6a = V_(); AR.SetSlot(c, f, 1, nil, nil, "none"); v6 = V_()
 AR.SetSlot(c, f, 1, nil, nil, "always"); v7 = V_(); AR.SetSlot(c, f, 1, nil, nil, "nonsense"); v8 = V_(); AR.SetSlot(c, f, 1, nil, nil, 5); v8b = V_()
 AR.SetSlot(c, f, 1, nil, nil, "anyguard"); AR.RuleMove(c, f, 1, 2); v9 = V_(); AR.RuleAdd(c, f); v10 = V_(); AR.RuleDrop(c, f, 1); v11 = V_()
-c.r[1].w2 = "nonsense"; v12 = V_(); c.r[1].w2 = "always"; v13 = V_(); c.r[1].w2 = c.r[1].w; v13b = V_(); c.r[1].w2 = "anyguard"; fought = R_(AR.OfCard(c).rules)
+-- (a card of before, its rule still in the old form on file)
+c.r[1] = { w = "cool2", d = "plague", w2 = "nonsense" }; v12 = V_(); c.r[1].w2 = "always"; v13 = V_(); c.r[1].w2 = c.r[1].w; v13b = V_(); c.r[1].w2 = "anyguard"; fought = R_(AR.OfCard(c).rules)
 keep = c.ab; c.ab = { keep[2] }; f2 = AR.OfCard(c); v14 = V_(); AR.RuleAdd(c, f2); own14 = R_(c.r); c.ab = keep; v15 = V_()
 also = { tostring(AR.RuleAlso("cool2")), tostring(AR.RuleAlso("always")), tostring(AR.RuleAlso("cool2", "cool2")), tostring(AR.RuleAlso(nil)), tostring(AR.RuleAlso("none")) }; also = table.concat(also, ",")
 """)
@@ -8672,63 +8729,88 @@ check('70g a rule\'s second condition as it is kept: set on a rule and read back
 p70 = fresh()
 px70, pe70 = p70.execute, p70.eval
 px70(r"""
-MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows; PG = win.page; RB = PG.rbox
+-- (0.1.1081: a line for EACH condition under its rule, where there was one "and" line; the checks of the old second line are these, said of the new lines)
+MinimalUIDB.arena = nil; AR.RULE_AND = RULE_AND; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows; PG = win.page; RB = PG.rbox; CL = RB.conds
 card = a.deck[1]; AR:Pin(card); pinned = PG.shown
-function rules(n, tall) card.r = {}; for i = 1, n do card.r[i] = { w = "me25", d = "withdraw", w2 = (tall or {})[i] and "cool2" or nil } end; S.rtop = 0; AR:Refresh() end
-function vis() local t = {}; for i = 1, 4 do if RW[i].when.shown then t[#t + 1] = RW[i].num.text .. (RW[i].also.shown and "&" or "") .. "@" .. (-RW[i].when.point[5]) end end; return table.concat(t, " ") .. " top" .. S.rtop .. (RB.thumb.shown and " thumb" or "") .. " h" .. RB.h end
+function rules(n, tall) card.r = {}; for i = 1, n do card.r[i] = { d = "withdraw", c = {} }; for k = 1, (type(tall) == "table" and (tonumber(tall[i]) or (tall[i] and 1)) or 0) do card.r[i].c[k] = { s = "all", t = "cool", v = k } end end; S.rtop = 0; AR:Refresh() end
+function linesOf(at) local k = 0; for _, l in ipairs(CL) do if l.on and l.at == at and l.who.shown and l.test.shown and l.x.shown then k = k + 1 end end; return k end
+function linesUp() local k = 0; for _, l in ipairs(CL) do if l.on or l.who.shown or l.test.shown or l.val.shown or l.x.shown then k = k + 1 end end; return k end
+function vis() local t = {}; for i = 1, 4 do if RW[i].act.shown then t[#t + 1] = RW[i].num.text .. string.rep("&", linesOf(S.rtop + i)) .. "@" .. (-RW[i].act.point[5]) end end; return table.concat(t, " ") .. " top" .. S.rtop .. (RB.thumb.shown and " thumb" or "") .. " h" .. RB.h end
 function fits() return RB.h == AR.RulesHigh() and -PG.abox.point[5] == PG.rulesY + RB.h + 10 and -PG.abox.point[5] + PG.abilH + 10 + PG.footH <= AR.Layout.h + 0.5 end
-rules(4); v0 = vis(); fit0 = fits(); on0 = RB.also.on; shown0 = tostring(RW[1].also.shown) .. tostring(RW[1].andWord.shown)
-opts = RW[1].also.opts.options(); nOpts = #opts; opt1 = opts[1].key .. "/" .. opts[1].label; hasAlways = false; for _, o in ipairs(opts) do if o.key == "always" then hasAlways = true end end; opt9 = opts[9].key .. "/" .. opts[9].label; get0 = RW[1].also.opts.get()
--- the heading's "&": a second line under every rule; a second condition chosen; pressed again: only where there is one
-heard(); RB.also.onClick(); v1 = vis(); on1 = RB.also.on; fit1 = fits(); snd1 = heard()
-RW[1].also.opts.set("anyguard"); set1 = card.r[1].w2; get1 = RW[1].also.opts.get(); v1b = vis()
-RB.also.onClick(); v2 = vis(); on2 = RB.also.on; fit2 = fits()
-place = RW[1].also.point[1] .. RW[1].also.point[4] .. "," .. RW[1].also.point[5] .. " " .. RW[1].andWord.point[4] .. "," .. RW[1].andWord.point[5] .. " " .. tostring(RW[1].andWord.text) .. " zone" .. RW[1].zone.h .. "/" .. RW[2].zone.h .. " " .. tostring(RW[1].also.parent == RB) .. " minW" .. RW[1].also.opts.minW
--- the wheel: to the end and back
+function menu(w) local t = {}; for i, o in ipairs(w.opts.options()) do t[i] = o.key .. "=" .. o.label .. (o.face and ("/" .. o.face) or "") end; return table.concat(t, ",") end
+rules(4); v0 = vis(); fit0 = fits(); up0 = linesUp(); plus0 = tostring(RW[1].plus.shown) .. tostring(RW[4].plus.shown) .. tostring(RW[1].to.shown); pool = #CL
+-- a rule's "&": a condition, on a line of its own under the rule
+heard(); RW[1].plus.onClick(); v1 = vis(); fit1 = fits(); snd1 = heard(); c1 = dump(card.r[1].c); n2 = #card.r[2].c
+L = CL[1]; place = L.who.point[1] .. L.who.point[4] .. "," .. L.who.point[5] .. " " .. L.test.point[1] .. tostring(L.test.point[2] == L.who) .. L.test.point[3] .. L.test.point[4] .. " " .. L.val.point[1] .. tostring(L.val.point[2] == L.test) .. L.val.point[3] .. L.val.point[4] .. " " .. L.x.point[1] .. L.x.point[4] .. "," .. L.x.point[5] .. " zone" .. RW[1].zone.h .. "/" .. RW[2].zone.h .. " " .. tostring(L.who.parent == RB and L.test.parent == RB and L.val.parent == RB and L.x.parent == RB) .. " at" .. L.at .. "." .. L.k
+whos = menu(L.who); tests = menu(L.test); vals = menu(L.val); get1 = L.who.opts.get() .. "/" .. L.test.opts.get() .. "/" .. L.val.opts.get()
+-- its three menus: who, what is asked, the answer; what no longer goes with a choice becomes the first that does
+L.who.opts.set("foe"); c2 = dump(card.r[1].c); testsFoe = menu(L.test)
+L.test.opts.set("row"); c3 = dump(card.r[1].c); valsRow = menu(L.val); valUp3 = L.val.shown
+L.test.opts.set("stun"); c4 = dump(card.r[1].c); valUp4 = L.val.shown
+L.who.opts.set("all"); L.test.opts.set("cool"); L.val.opts.set(3); c5 = dump(card.r[1].c); valsCool = menu(L.val)
+L.who.opts.set("foes"); c6 = dump(card.r[1].c)
+L.test.opts.set("has"); c7 = dump(card.r[1].c); fxN = #L.val.opts.options(); fx1 = L.val.opts.options()[1].key .. "=" .. L.val.opts.options()[1].label; fx3 = L.val.opts.options()[3].key .. "=" .. L.val.opts.options()[3].label
+-- three at most: the "&" goes with the third; a line's x takes its condition out
+RW[1].plus.onClick(); RW[1].plus.onClick(); v8 = vis(); n8 = #card.r[1].c; plus8 = RW[1].plus.shown; ys8 = (CL[2].y - CL[1].y) .. "," .. (CL[3].y - CL[2].y) .. " " .. CL[1].k .. CL[2].k .. CL[3].k; heard(); RW[1].plus.onClick(); n8b = #card.r[1].c; snd8 = heard()
+CL[2].who.opts.set("me"); CL[2].x.scripts.OnClick(CL[2].x); n9 = #card.r[1].c; c9 = dump(card.r[1].c); v9 = vis(); plus9 = RW[1].plus.shown
+CL[2].x.scripts.OnClick(CL[2].x); CL[1].x.scripts.OnClick(CL[1].x); v10 = vis(); up10 = linesUp(); c10 = dump(card.r[1].c)
+-- the wheel: to the end and back; scrolled, a row's "&" and a line are the rule's they show
+rules(4, { 1 }); v2 = vis(); fit2 = fits()
 AR.RuleScroll(-1); v3 = vis(); more3 = AR.RuleScroll(-1)
--- (scrolled: a row's dropdown is the rule's it shows, not the row's own number)
-RW[1].also.opts.set("cool3"); atRule = tostring(card.r[1].w2) .. "/" .. tostring(card.r[2].w2); got3 = RW[1].also.opts.get(); RW[1].also.opts.set("none"); S.rtop = 1; AR:Refresh()
+RW[1].plus.onClick(); atRule = #card.r[1].c .. "/" .. #card.r[2].c .. "/" .. #card.r[3].c; lineAt = CL[1].at .. "." .. CL[1].k; CL[1].test.opts.set("guard"); got3 = dump(card.r[2].c); CL[1].x.scripts.OnClick(CL[1].x); S.rtop = 1; AR:Refresh()
 AR.RuleScroll(1); v4 = vis(); less4 = AR.RuleScroll(1)
--- "None" takes it away
-RW[1].also.opts.set("none"); set5 = card.r[1].w2; v5 = vis()
--- every mix of rules with and without one: the card of rules no higher than four plain rows, the notes with their room, a row at least shown, the list shown to its end from the furthest it is scrolled
+-- every mix of rules with none to three conditions: the card of rules no higher than its room, the abilities with theirs, a row at least shown, the list shown to its end from the furthest it is scrolled, a line up for every condition of a rule shown and no other
 bad = {}
-for n = 1, 7 do for mask = 0, 2 ^ n - 1 do
-  local tall = {}; for i = 1, n do tall[i] = math.floor(mask / 2 ^ (i - 1)) % 2 == 1 end
-  rules(n, tall); local list = AR.RuleList(card, PG.o.f); local k0 = AR.RuleFit(list, 0); local top = AR.RuleTopMost(list); S.rtop = 99; AR:Refresh(); local kEnd = AR.RuleFit(list, S.rtop)
-  if RB.h ~= AR.RulesHigh() or not fits() or k0 < 1 or S.rtop ~= top or S.rtop + kEnd ~= n or (top > 0 and (top - 1) + AR.RuleFit(list, top - 1) >= n) then bad[#bad + 1] = n .. ":" .. mask end
+for n = 1, 4 do for mask = 0, 4 ^ n - 1 do
+  local tall = {}; for i = 1, n do tall[i] = math.floor(mask / 4 ^ (i - 1)) % 4 end
+  rules(n, tall); local list = AR.RuleList(card, PG.o.f); local k0 = AR.RuleFit(list, 0); local want0 = 0; for i = 1, k0 do want0 = want0 + tall[i] end; local up0_ = linesUp()
+  local top = AR.RuleTopMost(list); S.rtop = 99; AR:Refresh(); local kEnd = AR.RuleFit(list, S.rtop); local wantE = 0; for i = S.rtop + 1, S.rtop + kEnd do wantE = wantE + tall[i] end
+  if RB.h ~= AR.RulesHigh() or not fits() or k0 < 1 or S.rtop ~= top or S.rtop + kEnd ~= n or (top > 0 and (top - 1) + AR.RuleFit(list, top - 1) >= n) or up0_ ~= want0 or linesUp() ~= wantE then bad[#bad + 1] = n .. ":" .. mask end
 end end
 bad = table.concat(bad, " ")
-rules(7, { true, true, true }); v7 = vis(); AR.RuleScroll(-1); AR.RuleScroll(-1); v7b = vis(); for i = 1, 9 do AR.RuleScroll(-1) end; v7c = vis()
-fitN = { AR.RuleFit({ {}, {}, {}, {}, {} }, 0) }; fitT = { AR.RuleFit({ { w2 = "x" }, { w2 = "x" }, { w2 = "x" } }, 0) }; fitM = { AR.RuleFit({ { w2 = "x" }, {}, {}, {} }, 0) }; fitE = { AR.RuleFit({ {}, {} }, 5) }
-tm = { AR.RuleTopMost({}), AR.RuleTopMost({ {}, {}, {}, {} }), AR.RuleTopMost({ {}, {}, {}, {}, {} }), AR.RuleTopMost({ { w2 = "x" }, {}, {}, {} }), AR.RuleTopMost({ {}, {}, {}, { w2 = "x" } }) }
+rules(7, { 1, 1, 1 }); v7 = vis(); AR.RuleScroll(-1); AR.RuleScroll(-1); v7b = vis(); for i = 1, 9 do AR.RuleScroll(-1) end; v7c = vis()
+one = { c = { 1 } }; fitN = { AR.RuleFit({ {}, {}, {}, {}, {} }, 0) }; fitT = { AR.RuleFit({ one, one, one }, 0) }; fitM = { AR.RuleFit({ one, {}, {}, {} }, 0) }; fitE = { AR.RuleFit({ {}, {} }, 5) }; fit3 = { AR.RuleFit({ { c = { 1, 2, 3 } }, {} }, 0) }
+tm = { AR.RuleTopMost({}), AR.RuleTopMost({ {}, {}, {}, {} }), AR.RuleTopMost({ {}, {}, {}, {}, {} }), AR.RuleTopMost({ one, {}, {}, {} }), AR.RuleTopMost({ {}, {}, {}, one }) }
+high = AR.RuleHigh({}) .. "," .. AR.RuleHigh(one) .. "," .. AR.RuleHigh({ c = { 1, 2, 3 } }) .. "," .. AR.RuleHigh(nil)
 -- (a row is shown even where one alone is higher than the room; a rule added is shown, whatever stands over it)
-wasAnd = AR.RULE_AND; AR.RULE_AND = 200; fitBig = AR.RuleFit({ { w2 = "x" }, {} }, 0); AR.RULE_AND = wasAnd
-rules(4, { true, true, true, true }); RB.add.onClick(); vAdd = vis(); nAdd = #card.r
+wasAnd = AR.RULE_AND; AR.RULE_AND = 200; fitBig = AR.RuleFit({ one, {} }, 0); AR.RULE_AND = wasAnd
+rules(4, { 1, 1, 1, 1 }); RB.add.onClick(); vAdd = vis(); nAdd = #card.r
 -- (the page's note on reach counts what the card holds)
 function reachNote() for _, x in ipairs(PG.o.notes) do if x[1]:find("^Reach") or x[1]:find("^No reach") then return x[1] end end end
 rules(1); bare0 = AR.Reach(PG.o.f); note0 = reachNote(); wasFits = AR.ArmFits; AR.ArmFits = function() return true end; wasArm = card.arm; card.arm = { k = "wand", p = 1 }; AR:Refresh(); note1 = reachNote(); card.arm = wasArm; AR.ArmFits = wasFits; AR:Refresh()
--- a rule never reached: its second line dim with the rest; in a fight nothing is changed
-card.ro = 1; card.r = { { w = "always", d = "strike" }, { w = "me50", d = "withdraw", w2 = "cool2" } }; S.rtop = 0; AR:Refresh(); dim = tostring(RW[1].also.alpha) .. "/" .. tostring(RW[2].also.alpha) .. " " .. tostring(RW[2].when.alpha); card.ro = nil
-S.state = "fight"; heard(); RW[2].also.opts.set("cool3"); keptW2 = card.r[2].w2; RB.also.onClick(); onF = RB.also.on; sndF = heard(); S.state = "ready"
+-- a rule never reached: its lines dim with the rest; in a fight nothing is changed
+card.ro = 1; card.r = { { d = "strike", c = {} }, { d = "strike", to = "weak", c = { { s = "me", t = "hp", v = "lt50" }, { s = "all", t = "cool", v = 2 } } } }; S.rtop = 0; AR:Refresh()
+dim = tostring(RW[1].act.alpha) .. "/" .. tostring(RW[2].act.alpha) .. " " .. tostring(CL[1].who.alpha) .. "/" .. tostring(CL[1].test.alpha) .. "/" .. tostring(CL[2].val.alpha) .. " " .. tostring(RW[1].to.alpha) .. "/" .. tostring(RW[2].to.alpha); card.ro = nil
+-- (the rule over it given a condition: it is reached again, and lit)
+card.r[1] = { d = "withdraw", c = { { s = "me", t = "hp", v = "lt25" } } }; card.r[2].c[2] = nil; AR:Refresh(); lit = tostring(RW[2].act.alpha) .. "/" .. tostring(CL[2].who.alpha) .. "/" .. tostring(RW[2].to.alpha) .. " " .. CL[2].at .. "." .. CL[2].k
+later(); S.state = "fight"; heard(); CL[1].test.opts.set("guard"); CL[2].val.opts.set("lt25"); CL[1].who.opts.set("any"); sndF = heard(); later(); CL[1].x.scripts.OnClick(CL[1].x); RW[2].plus.onClick(); sndF2 = heard(); RW[1].to.opts.set("hard"); RW[2].to.opts.set("hard"); RW[2].act.opts.set("withdraw"); kept = dump(card.r); S.state = "ready"
 """)
-check('70h on the page a rule\'s row has one line as before; the "&" in the heading opens a second line under every rule: "and" and a dropdown of every condition but "Always", "None" first; one chosen is the rule\'s second condition; pressed again only the rules that have one keep the line; "None" takes it away',
-      pe70('pinned') is True and pe70('v0') == '1.@26 2.@52 3.@78 4.@104 top0 h136' and pe70('on0') is False and pe70('shown0') == 'falsefalse' and pe70('nOpts') == 17 and pe70('opt1') == 'none/None' and pe70('hasAlways') is False and pe70('opt9') == 'cool2/Party: 2+ cooling' and pe70('get0') == 'none'
-      and pe70('v1') == '1.&@26 2.&@74 top0 thumb h136' and pe70('on1') is True and pe70('snd1') != '' and pe70('set1') == 'anyguard' and pe70('get1') == 'anyguard' and pe70('v1b') == pe70('v1')
-      and pe70('v2') == '1.&@26 2.@74 3.@100 top0 thumb h136' and pe70('on2') is False and pe70('place') == 'TOPLEFT48,-50 24,-55 and zone48/26 true minW128' and pe70('set5') is None and pe70('v5') == pe70('v0'),
-      (pe70('v0'), pe70('shown0'), pe70('nOpts'), pe70('opt1'), pe70('opt9'), pe70('v1'), pe70('on1'), pe70('set1'), pe70('v2'), pe70('place'), pe70('set5'), pe70('v5'), pe70('snd1')))
-check('70i a row with a second line is higher and the card of rules is not: it keeps the room of four plain rows, shows the rows that fit and the wheel does the rest; the notes under it keep their room whatever the rules (every mix of up to seven); a rule never reached is dim in both its lines; in a fight nothing is changed',
-      pe70('fit0') is True and pe70('fit1') is True and pe70('fit2') is True and pe70('bad') == '' and pe70('v3') == '2.@26 3.@52 4.@78 top1 thumb h136' and pe70('more3') is False and pe70('v4') == pe70('v2') and pe70('less4') is False
+check('70h on the page a rule\'s row has one line; its "&" puts a condition on a line of its own under it: who (the menu\'s words, and shorter ones on the button), what is asked of them, the answer wanted, an x; a choice that no longer goes with another becomes the first that does, and what has no answer to choose shows no third menu; three conditions at most, the "&" gone with the third; a line\'s x takes its condition out',
+      pe70('pinned') is True and pe70('v0') == '1.@26 2.@52 3.@78 4.@104 top0 h136' and pe70('up0') == 0 and pe70('plus0') == 'truetruefalse' and pe70('pool') == 4
+      and pe70('v1') == '1.&@26 2.@74 3.@100 top0 thumb h136' and pe70('snd1') != '' and pe70('c1') == '{1={s=any,t=hp,v=lt50}}' and pe70('n2') == 0
+      and pe70('place') == 'TOPLEFT24,-53 LEFTtrueRIGHT3 LEFTtrueRIGHT3 TOPRIGHT-9,-54 zone48/26 true at1.1'
+      and pe70('whos') == 'me=Self/Self,ally=An ally/Ally,any=Anyone/Anyone,all=Whole party/Party,foe=An enemy/Enemy,foes=Every enemy/Enemies' and pe70('tests') == 'hp=Health,has=Has,lacks=Lacks,guard=Guarding,row=Row,cool=Cooling,stun=Stunned'
+      and pe70('vals') == 'lt50=Under half,lt25=Near death,ge50=Over half' and pe70('get1') == 'any/hp/lt50'
+      and pe70('c2') == '{1={s=foe,t=hp,v=lt50}}' and pe70('testsFoe') == 'hp=Health,has=Has,lacks=Lacks,row=Row,stun=Stunned' and pe70('c3') == '{1={s=foe,t=row,v=front}}' and pe70('valsRow') == 'front=Front,back=Back' and pe70('valUp3') is True
+      and pe70('c4') == '{1={s=foe,t=stun}}' and pe70('valUp4') is False and pe70('c5') == '{1={s=all,t=cool,v=3}}' and pe70('valsCool') == '1=1+,2=2+,3=3+' and pe70('c6') == '{1={s=foes,t=hp,v=lt50}}'
+      and pe70('c7') == '{1={s=foes,t=has,v=bad}}' and pe70('fxN') == 16 and pe70('fx1') == 'bad=Affliction' and pe70('fx3') == 'poison=Poison'
+      and pe70('v8') == '1.&&&@26 top0 thumb h136' and pe70('ys8') == '22,22 123' and pe70('n8') == 3 and pe70('plus8') is False and pe70('n8b') == 3 and pe70('snd8') != ''
+      and pe70('n9') == 2 and pe70('c9') == '{1={s=foes,t=has,v=bad},2={s=any,t=hp,v=lt50}}' and pe70('v9') == '1.&&@26 2.@96 top0 thumb h136' and pe70('plus9') is True and pe70('v10') == pe70('v0') and pe70('up10') == 0 and pe70('c10') == '{}',
+      (pe70('v0'), pe70('plus0'), pe70('pool'), pe70('v1'), pe70('c1'), pe70('place'), pe70('whos'), pe70('tests'), pe70('vals'), pe70('get1'), pe70('c2'), pe70('testsFoe'), pe70('c3'), pe70('c4'), pe70('valUp4'), pe70('c5'), pe70('valsCool'), pe70('c6'), pe70('c7'), pe70('fx3'), pe70('v8'), pe70('snd8'), pe70('c9'), pe70('v9'), pe70('v10'), pe70('up10')))
+check('70i a row with conditions is higher and the card of rules is not: it keeps its room, shows the rows that fit and the wheel does the rest; the abilities under it keep their place whatever the rules (every mix of up to four rules with none to three conditions), and a line is up for each condition of a rule shown and for no other; scrolled, a row\'s "&" and a line are of the rule they show; a rule never reached is dim in all its lines; in a fight nothing is changed',
+      pe70('fit0') is True and pe70('fit1') is True and pe70('fit2') is True and pe70('bad') == '' and pe70('v2') == '1.&@26 2.@74 3.@100 top0 thumb h136' and pe70('v3') == '2.@26 3.@52 4.@78 top1 thumb h136' and pe70('more3') is False and pe70('v4') == pe70('v2') and pe70('less4') is False
+      and pe70('atRule') == '1/1/0' and pe70('lineAt') == '2.1' and pe70('got3') == '{1={s=any,t=guard}}'
       and pe70('v7') == '1.&@26 2.&@74 top0 thumb h136' and pe70('v7b') == '3.&@26 4.@74 5.@100 top2 thumb h136' and pe70('v7c') == '4.@26 5.@52 6.@78 7.@104 top3 thumb h136'
-      and [pe70('fitN[%d]' % i) for i in (1, 2)] == [4, 104] and [pe70('fitT[%d]' % i) for i in (1, 2)] == [2, 96] and [pe70('fitM[%d]' % i) for i in (1, 2)] == [3, 100] and [pe70('fitE[%d]' % i) for i in (1, 2)] == [0, 0]
-      and [pe70('tm[%d]' % i) for i in (1, 2, 3, 4, 5)] == [0, 0, 1, 1, 1] and pe70('dim') == '1/0.4 0.4' and pe70('keptW2') == 'cool2' and pe70('onF') is False and pe70('sndF') != '' and pe70('atRule') == 'anyguard/cool3' and pe70('got3') == 'cool3' and pe70('fitBig') == 1 and pe70('vAdd') == '4.&@26 5.@74 top3 thumb h136' and pe70('nAdd') == 5
+      and [pe70('fitN[%d]' % i) for i in (1, 2)] == [4, 104] and [pe70('fitT[%d]' % i) for i in (1, 2)] == [2, 96] and [pe70('fitM[%d]' % i) for i in (1, 2)] == [3, 100] and [pe70('fitE[%d]' % i) for i in (1, 2)] == [0, 0] and [pe70('fit3[%d]' % i) for i in (1, 2)] == [1, 92]
+      and [pe70('tm[%d]' % i) for i in (1, 2, 3, 4, 5)] == [0, 0, 1, 1, 1] and pe70('high') == '26,48,92,26' and pe70('dim') == '1/0.4 0.4/0.4/0.4 1/0.4' and pe70('lit') == '1/1/1 2.1'
+      and pe70('kept') == '{1={c={1={s=me,t=hp,v=lt25}},d=withdraw},2={c={1={s=me,t=hp,v=lt50}},d=strike,to=weak}}' and pe70('sndF') != '' and pe70('sndF2') != '' and pe70('fitBig') == 1 and pe70('vAdd') == '4.&@26 5.@74 top3 thumb h136' and pe70('nAdd') == 5
       and (pe70('bare0') is True or pe70('note0') == 'No reach: from the back row its attacks land three tenths softer, its spells do not.') and pe70('note1') == 'Reach: it attacks from the back row at full strength.',
-      (pe70('fit0'), pe70('fit1'), pe70('fit2'), pe70('bad')[:200], pe70('v3'), pe70('more3'), pe70('v4'), pe70('v7'), pe70('v7b'), pe70('v7c'), [pe70('tm[%d]' % i) for i in (1, 2, 3, 4, 5)], pe70('dim'), pe70('keptW2'), pe70('onF'), pe70('sndF'), pe70('atRule'), pe70('got3'), pe70('fitBig'), pe70('vAdd'), pe70('bare0'), pe70('note0'), pe70('note1')))
-check('70j the guide says it: melee is softer from the back row and spells are not, a wand attacks from there at full strength, and a rule takes a second condition',
+      (pe70('fit0'), pe70('fit1'), pe70('fit2'), pe70('bad')[:200], pe70('v2'), pe70('v3'), pe70('more3'), pe70('v4'), pe70('atRule'), pe70('lineAt'), pe70('got3'), pe70('v7'), pe70('v7b'), pe70('v7c'), [pe70('tm[%d]' % i) for i in (1, 2, 3, 4, 5)], pe70('high'), pe70('dim'), pe70('lit'), pe70('kept'), pe70('sndF'), pe70('fitBig'), pe70('vAdd'), pe70('bare0'), pe70('note0'), pe70('note1')))
+check('70j the guide says it: melee is softer from the back row and spells are not, a wand attacks from there at full strength, and a rule takes conditions (0.1.1081: up to three, each on a line of its own)',
       all(x in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244] for x in (
           "From the back row a card's melee attacks land three tenths softer; its spells do not, nor do the attacks of one with reach, which Sorcery cards and hunters have.",
           "a staff or a wand strengthens spells and heals, and a wand attacks from the back row at full strength.",
-          "The & beside the plus opens a second line under each rule for a second condition: both must hold, and two that look at the party (or two at the enemy) must hold of the same one.")), '')
+          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the second menu. A rule's & adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.")), '')
 # 71. A SMALLER FIND, AN AFFLICTION'S OWN COLOUR (0.1.1065). The player: "let's reduce ability and weapon cards in the acquisition
 # toast by about 30% please"; "let's go further with font color and color the debuff fonts even further (bleed = crimson for example)".
 kx(r"""
@@ -8975,11 +9057,11 @@ nx(r"""
 AR.RULE_FILL = RULE_FILL
 sounds = {}; AR.Sound = function(k) sounds[#sounds + 1] = k end
 function heard() local s = table.concat(sounds, " "); sounds = {}; return s end
-MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows; PG = win.page; RB = PG.rbox; ART = PG.art; B = ART.back
+MinimalUIDB.arena = nil; AR.RULE_AND = RULE_AND; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows; PG = win.page; RB = PG.rbox; ART = PG.art; B = ART.back
 lay = { h = RB.h, room = AR.RULE_ROOM, rows = AR.RULE_ROWS, made = #RW, ay = -PG.abox.point[5], want = math.floor(AR.Layout.h - PG.rulesY - 10 - PG.abilH - 10 - PG.footH), nbox = PG.nbox, foot = -PG.abox.point[5] + PG.abilH + 10 + PG.footH - AR.Layout.h }
 card = a.deck[1]; AR:Pin(card); heard()
-function rules(n, tall) card.r = {}; for i = 1, n do card.r[i] = { w = "me25", d = "withdraw", w2 = (tall or {})[i] and "cool2" or nil } end; S.rtop = 0; AR:Refresh() end
-function shown() local k = 0; for i = 1, #RW do if RW[i].when.shown then k = k + 1 end end; return k end
+function rules(n, tall) card.r = {}; for i = 1, n do card.r[i] = { d = "withdraw", c = { (tall or {})[i] and { s = "all", t = "cool", v = 2 } or nil } } end; S.rtop = 0; AR:Refresh() end
+function shown() local k = 0; for i = 1, #RW do if RW[i].act.shown then k = k + 1 end end; return k end
 rules(AR.RULE_ROWS); all = { n = shown(), thumb = RB.thumb.shown, h = RB.h }
 rules(AR.RULE_ROWS + 3); more = { n = shown(), thumb = RB.thumb.shown, h = RB.h, ay = -PG.abox.point[5], thumbH = RB.thumb.h }
 tt = {}; for i = 1, 20 do tt[i] = true end; rules(20, tt); tall = { n = shown(), want = math.floor(AR.RULE_ROOM / (26 + 22)), thumb = RB.thumb.shown }
@@ -9007,7 +9089,7 @@ nNotes = #AR.PageOf(card, 1).notes
 check('76a the rules\' card reaches from the stats to the abilities, which end ten over the page\'s foot; no notes stand on the page; its rows have all of it but its heading: eight plain rows where four were, a row made for each',
       ne('lay.h') == ne('lay.want') and ne('lay.h') == 252 and ne('lay.room') == 252 - 26 - 6 and ne('lay.rows') == 8 and ne('lay.made') == 8 and ne('lay.ay') == ne('PG.rulesY') + 252 + 10 and ne('lay.foot') == 0 and ne('lay.nbox') is None
       and ne('AR.RulesHigh()') == 252 and ne('RULE_FILL') is True, {k: ne('lay.' + k) for k in ('h', 'room', 'rows', 'made', 'ay', 'want', 'foot')})
-check('76b eight plain rules are all shown, with no thumb; more, and the wheel and the thumb do the rest; with a second line each, four where two were; the card and the abilities under it stay where they are whatever it holds',
+check('76b eight plain rules are all shown, with no thumb; more, and the wheel and the thumb do the rest; with a condition\'s line under each, four where two were; the card and the abilities under it stay where they are whatever it holds',
       (ne('all.n'), ne('all.thumb'), ne('all.h')) == (8, False, 252) and (ne('more.n'), ne('more.thumb'), ne('more.h'), ne('more.ay')) == (8, True, 252, ne('lay.ay')) and abs(ne('more.thumbH') - 220 * 8 / 11) < 1e-6
       and (ne('tall.n'), ne('tall.want'), ne('tall.thumb')) == (4, 4, True) and (ne('few.n'), ne('few.h'), ne('few.ay'), ne('few.thumb')) == (2, 252, ne('lay.ay'), False),
       (ne('all.n'), ne('all.thumb'), ne('more.n'), ne('more.thumb'), ne('more.thumbH'), ne('tall.n'), ne('few.n'), ne('few.h'), ne('few.ay')))
@@ -9069,6 +9151,290 @@ check('77d on the board after a win: under the fallen card its half, under the s
       and qe('b2.u1') == '+4 xp' and qe('b2.line').endswith('is beaten! 4 xp to each card that stayed in the fight.') and qe('b3.u1') == 'Fell · +4 xp' and [qe('b3.got[%d]' % i) for i in (1, 2)] == [4, 4] and qe('b3.line').endswith('4 xp to each card that stayed in the fight.'),
       (qe('b1.xp'), [qe('b1.got[%d]' % i) for i in (1, 2)], qe('b1.u1'), qe('b1.u2'), qe('b1.line'), qe('b2.u1'), qe('b2.line'), qe('b3.u1'), qe('b3.line')))
 check('77e the guide says what a fall costs in a win', "A card that falls in a fight you win earns half the xp and pays two pips; in a fight you lose it is spent." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244], '')
+# 78. A RULE IS "USE THIS, ON WHOM, WHEN" (0.1.1081). The player, shown that a second Fortune takes the first one's place: "keep the stronger if we continue on this path. i think i would rather
+# explore the possibility of scaling up the rules system a bit", then: "i really just need this to be scalable [...] i would like to be able to set the target for Boon instead of having it default
+# to strongest group member. granular control and scalability, please, in a serviceable UI/UX". A rule is { d = what, to = whom, c = { up to three conditions, each who / what / answer } }; the old
+# form { w, d, w2 } is read into it. The older sections run the old words through that reading (OLD_DOOR); here the new form itself.
+ur = fresh()
+ue78, ux78 = ur.eval, ur.execute
+ux78(r'''
+AR.FX_KEEP = FX_KEEP
+function K(v) return function() return v end end
+function fr(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function foes(...) return { pack = true, name = "Test pack", key = "t", list = { ... } } end
+-- (a card that can do `ds` and fights by `rules`, given in the new form; an enemy; a card that leaves at once and whose attack makes the fight's pace 1)
+function C(name, ds, rules, hp, atk, row, agi) local keys = {}; for _, x in ipairs(ds) do keys[AR.ABIL[x] and AR.ABIL[x].key or x] = true end; return fr(name, hp or 1000, atk or 100, row or "front", agi or 20, keys, rules) end
+function E(name, row, hp, atk, keys, agi) return fr(name or "E", hp or 100000, atk or 60, row or "front", agi or 30, keys) end
+function dummy() return fr("D", 1, 1e9, "back", 99, nil, { { d = "withdraw", c = {} } }) end
+function run(party, foe, v, rounds)
+    party[#party + 1] = dummy()
+    local was = AR.ROUNDS; AR.ROUNDS = rounds or 6
+    local r = AR.Battle(party, foe, type(v) == "function" and v or K(v or 0.5), true)
+    AR.ROUNDS = was
+    return r
+end
+-- (whom a's events of kind k, of effect fx, went to, in order; what a did, in order)
+function tg(res, a, k, fx) local out = {}; for _, e in ipairs(res.events) do if e.a == a and e.k == k and (not fx or e.fx == fx) then out[#out + 1] = tostring(e.t) end end; return table.concat(out, ",") end
+function acts(res, a) local out = {}; for _, e in ipairs(res.events) do if e.a == a and (e.k == "hit" or e.k == "spell" or e.k == "miss" or e.k == "use" or e.k == "guard" or e.k == "mend" or e.k == "leave") then out[#out + 1] = e.k .. (e.d and (":" .. e.d) or "") .. (e.t and ("@" .. e.t) or "") end end; return table.concat(out, " ") end
+function N_(r) return dump(AR.RuleNew(r)) end
+function list(t) local o = {}; for i, x in ipairs(t or {}) do o[i] = tostring(x) end; return table.concat(o, ",") end
+''')
+# the model's tables
+ux78(r'''
+aims = {}; for _, d in ipairs({ "strike", "bolt", "jinx", "mend", "boon", "quicken", "guard", "rally", "fortune", "withdraw", "nosuch" }) do aims[#aims + 1] = d .. "=" .. tostring(AR.Aims(d)) end; aims = table.concat(aims, " ")
+picks = {}; for _, r in ipairs({ { d = "strike" }, { d = "jinx" }, { d = "mend" }, { d = "boon" }, { d = "quicken" }, { d = "boon", to = "weak" }, { d = "boon", to = "any" }, { d = "strike", to = "self" }, { d = "strike", to = "hard" }, { d = "rally", to = "weak" }, { d = "guard" } }) do picks[#picks + 1] = tostring(AR.PickOf(r)) end; picks = table.concat(picks, ",")
+whos = list(AR.CondWhos("boon")) .. " " .. list(AR.CondWhos("strike")) .. " " .. list(AR.CondWhos("withdraw")) .. " " .. list(AR.CondWhos("rally"))
+tests = list(AR.CondTests("boon", "t")) .. " " .. list(AR.CondTests("strike", "t")) .. " " .. list(AR.CondTests("boon", "me")) .. " " .. list(AR.CondTests("boon", "foe")) .. " " .. list(AR.CondTests("withdraw", "t")) .. " " .. list(AR.CondTests("boon", "all"))
+vals = list(AR.CondVals("hp")) .. " " .. list(AR.CondVals("row")) .. " " .. list(AR.CondVals("cool")) .. " " .. tostring(AR.CondVals("guard")) .. tostring(AR.CondVals("stun")) .. tostring(AR.CondVals("other")) .. tostring(AR.CondVals("nosuch")) .. " " .. tostring(AR.CondVals("has") == AR.FXVALS and AR.CondVals("lacks") == AR.FXVALS) .. #AR.FXVALS
+fxOk = true; for i = 3, #AR.FXVALS do if not AR.FX[AR.FXVALS[i]] then fxOk = false end end; fxAll = 0; for k in pairs(AR.FX) do fxAll = fxAll + 1 end
+words = true; for _, s in ipairs(AR.WHOS) do if not (AR.WHO[s] and AR.WHO[s][1] and AR.WHO[s][2] and AR.WHO[s][3]) then words = false end end; for _, t in ipairs(AR.TESTS) do if not (AR.TEST[t] and AR.TEST[t][1]) then words = false end; for _, v in ipairs(AR.CondVals(t) or {}) do if type(AR.ValWord(v)) ~= "string" or AR.ValWord(v) == tostring(v) and not AR.FX[v] then words = false end end end
+for _, kind in ipairs({ "foe", "ally" }) do for _, k in ipairs(AR.TO_LIST[kind]) do if not (AR.PICK[k] and AR.PICK[k][1] and AR.PICK[k][2] and AR.PICK[k][3]) then words = false end end end
+ok = {}; for _, x in ipairs({ { { s = "t", t = "guard" }, "boon" }, { { s = "t", t = "guard" }, "strike" }, { { s = "t", t = "hp", v = "lt50" }, "withdraw" }, { { s = "me", t = "other" }, "boon" }, { { s = "t", t = "other" }, "boon" }, { { s = "foe", t = "cool", v = 2 }, "boon" }, { { s = "all", t = "cool", v = 4 }, "boon" }, { { s = "all", t = "cool", v = 3 }, "boon" }, { { s = "any", t = "has", v = "blur" }, "strike" }, { { s = "any", t = "has", v = "nosuch" }, "strike" }, { { s = "any", t = "hp" }, "strike" }, { { s = "who", t = "hp", v = "lt50" }, "strike" }, { { s = "me", t = "what" }, "strike" }, { "x", "strike" }, { { s = "foe", t = "stun", v = "junk" }, "strike" } }) do ok[#ok + 1] = dump(AR.CondOk(x[1], x[2])) end; ok = table.concat(ok, " ")
+''')
+check('78a the model: only what goes to ONE has a whom (an enemy: any, least health, most health, hits hardest; one of the party: least health, most health, hits hardest, self), and the ability\'s own way where the rule says none or nonsense (an enemy: any; one of the party: the worst off, a Boon and a Quicken whoever hits hardest); a condition asks of the target (where there is one), the card itself, an ally, anyone, the whole party, an enemy, every enemy; what can be asked goes by the side (guarding and cooling of the party only, "not self" of a target of the party only); every choice has its words; a condition that cannot stand is none',
+      ue78('AR.RULE_CONDS') == 3 and ue78('aims') == 'strike=foe bolt=foe jinx=foe mend=ally boon=ally quicken=ally guard=nil rally=nil fortune=nil withdraw=nil nosuch=nil' and ue78('picks') == 'any,any,weak,hard,hard,weak,hard,any,hard,nil,nil'
+      and ue78('list(AR.TO_LIST.foe) .. " " .. list(AR.TO_LIST.ally)') == 'any,weak,strong,hard weak,strong,hard,self'
+      and ue78('whos') == 't,me,ally,any,all,foe,foes t,me,ally,any,all,foe,foes me,ally,any,all,foe,foes me,ally,any,all,foe,foes'
+      and ue78('tests') == 'hp,has,lacks,guard,row,cool,stun,other hp,has,lacks,row,stun hp,has,lacks,guard,row,cool,stun hp,has,lacks,row,stun  hp,has,lacks,guard,row,cool,stun'
+      and ue78('vals') == 'lt50,lt25,ge50 front,back 1,2,3 nilnilnilnil true16' and ue78('fxOk') is True and ue78('fxAll') == 14 and ue78('words') is True
+      and ue78('ok') == '{s=t,t=guard} nil nil nil {s=t,t=other} nil nil {s=all,t=cool,v=3} {s=any,t=has,v=blur} nil nil nil nil nil {s=foe,t=stun}',
+      (ue78('aims'), ue78('picks'), ue78('whos'), ue78('tests'), ue78('vals'), ue78('fxAll'), ue78('words'), ue78('ok')))
+# the old form read into the new
+OLD78 = [
+    ('{ w = "always", d = "boon" }', '{c={},d=boon}'),
+    ('{ w = "any50", d = "mend" }', '{c={1={s=t,t=hp,v=lt50}},d=mend}'),
+    ('{ w = "any50", d = "boon" }', '{c={1={s=t,t=hp,v=lt50}},d=boon,to=weak}'),
+    ('{ w = "ally25", d = "mend" }', '{c={1={s=t,t=hp,v=lt25},2={s=t,t=other}},d=mend}'),
+    ('{ w = "me50", d = "mend" }', '{c={1={s=me,t=hp,v=lt50}},d=mend,to=self}'),
+    ('{ w = "me25", d = "strike" }', '{c={1={s=me,t=hp,v=lt25}},d=strike}'),
+    ('{ w = "anyguard", d = "mend" }', '{c={1={s=t,t=guard}},d=mend}'),
+    ('{ w = "cool2", d = "rally" }', '{c={1={s=all,t=cool,v=2}},d=rally}'),
+    ('{ w = "cool3", d = "mend" }', '{c={1={s=all,t=cool,v=3}},d=mend}'),
+    ('{ w = "boss50", d = "strike" }', '{c={1={s=t,t=hp,v=lt50}},d=strike,to=weak}'),
+    ('{ w = "bosshigh", d = "bolt" }', '{c={1={s=t,t=hp,v=ge50}},d=bolt,to=strong}'),
+    ('{ w = "foeweak", d = "strike" }', '{c={},d=strike,to=weak}'),
+    ('{ w = "foestrong", d = "jinx" }', '{c={},d=jinx,to=strong}'),
+    ('{ w = "foehard", d = "strike" }', '{c={},d=strike,to=hard}'),
+    ('{ w = "foeclean", d = "jinx" }', '{c={1={s=t,t=lacks,v=bad}},d=jinx,to=weak}'),
+    ('{ w = "foeback", d = "strike" }', '{c={1={s=t,t=row,v=back}},d=strike,to=weak}'),
+    ('{ w = "boss50", d = "mend" }', '{c={1={s=foe,t=hp,v=lt50}},d=mend}'),
+    ('{ w = "foeweak", d = "mend" }', '{c={},d=mend}'),
+    ('{ w = "foeback", d = "withdraw" }', '{c={1={s=foe,t=row,v=back}},d=withdraw}'),
+    ('{ w = "any50", d = "guard" }', '{c={1={s=any,t=hp,v=lt50}},d=guard}'),
+    ('{ w = "ally25", d = "guard" }', '{c={1={s=ally,t=hp,v=lt25}},d=guard}'),
+    ('{ w = "any50", d = "mend", w2 = "anyguard" }', '{c={1={s=t,t=hp,v=lt50},2={s=t,t=guard}},d=mend}'),
+    ('{ w = "me50", d = "strike", w2 = "foeweak" }', '{c={1={s=me,t=hp,v=lt50}},d=strike,to=weak}'),
+    ('{ w = "boss50", d = "strike", w2 = "foehard" }', '{c={1={s=t,t=hp,v=lt50}},d=strike,to=hard}'),
+    ('{ w = "foehard", d = "strike", w2 = "foeback" }', '{c={1={s=t,t=row,v=back}},d=strike,to=hard}'),
+    ('{ w = "ally50", d = "guard", w2 = "anyguard" }', '{c={1={s=ally,t=hp,v=lt50},2={s=ally,t=guard}},d=guard}'),
+    ('{ w = "any50", d = "guard", w2 = "anyguard" }', '{c={1={s=any,t=hp,v=lt50},2={s=any,t=guard}},d=guard}'),
+    ('{ w = "ally50", d = "mend", w2 = "cool2" }', '{c={1={s=t,t=hp,v=lt50},2={s=all,t=cool,v=2},3={s=t,t=other}},d=mend}'),
+    ('{ w = "always", d = "strike", w2 = "me50" }', '{c={1={s=me,t=hp,v=lt50}},d=strike}'),
+    ('{ w = "never", d = "strike" }', 'nil'), ('{ w = "always", d = "nosuch" }', 'nil'), ('{ d = "nosuch", c = {} }', 'nil'), ('"x"', 'nil'), ('nil', 'nil'),
+    # (the new form: only what may stand in it is kept, three conditions at most, and a whom that is the ability's own way is not written)
+    ('{ d = "strike", to = "self", c = { { s = "t", t = "guard" }, { s = "t", t = "hp", v = "lt50" }, { s = "x", t = "hp", v = "lt50" }, { s = "me", t = "hp", v = "nope" } }, junk = 1 }', '{c={1={s=t,t=hp,v=lt50}},d=strike}'),
+    ('{ d = "boon", to = "hard" }', '{c={},d=boon}'), ('{ d = "boon", to = "self", c = "x" }', '{c={},d=boon,to=self}'), ('{ d = "strike", to = "any", c = {} }', '{c={},d=strike}'), ('{ d = "rally", to = "weak", c = { { s = "t", t = "hp", v = "lt50" } } }', '{c={},d=rally}'),
+    ('{ d = "withdraw", c = { { s = "me", t = "hp", v = "lt50" }, { s = "all", t = "cool", v = 1 }, { s = "foe", t = "stun" }, { s = "foes", t = "row", v = "front" }, { s = "any", t = "guard" } } }', '{c={1={s=me,t=hp,v=lt50},2={s=all,t=cool,v=1},3={s=foe,t=stun}},d=withdraw}'),
+]
+got78 = [ue78('N_(%s)' % a) for a, _ in OLD78]
+check('78b the old form read into the new, so a saved card fights as it did: what a condition said of the one the action lands on is a condition on the target and a whom (an enemy by the condition that said whom; one of the party: the worst off, and never the card itself where the condition was "an ally"); everything else a yes or no; a self condition alone sends what is for one of the party to the card itself; nonsense is no rule; the new form keeps only what may stand in it, three conditions at most',
+      got78 == [b for _, b in OLD78] and ue78('#AR.WHENS') == 17 and all(ue78('AR.OLD_COND[AR.WHENS[%d]] ~= nil' % i) for i in range(2, 18)), [(a, g) for (a, b), g in zip(OLD78, got78) if g != b])
+# whom: the player's own example, a Boon
+ux78(r'''
+function party(rules, back) return { C("A", { "boon" }, rules, 4000, 10, "front", 5), C("B", {}, {}, 300, 50, "front", 6), C("Cc", {}, {}, 1000, 300, back and "back" or "front", 7) } end
+function boon(rule, back, rounds) local r = run(party({ rule }, back), foes(E("X"), E("Y"), E("Z")), nil, rounds or 6); return tg(r, 1, "fx", "might") .. " | " .. acts(r, 1) end
+b0 = boon({ d = "boon", c = {} }); bW = boon({ d = "boon", to = "weak", c = {} }); bS = boon({ d = "boon", to = "strong", c = {} }); bH = boon({ d = "boon", to = "hard", c = {} }); bM = boon({ d = "boon", to = "self", c = {} }); bOld = boon({ w = "always", d = "boon" })
+-- conditions on the target: the choice is among those they hold of; with nobody, the rule does not fit
+bFront = boon({ d = "boon", c = { { s = "t", t = "row", v = "front" } } }, true); bBack = boon({ d = "boon", to = "weak", c = { { s = "t", t = "row", v = "back" } } }, true); bOther = boon({ d = "boon", to = "strong", c = { { s = "t", t = "other" } } })
+bNone = boon({ d = "boon", to = "self", c = { { s = "t", t = "row", v = "back" } } }); bGood = boon({ d = "boon", c = { { s = "t", t = "has", v = "good" } } }); bLacks = boon({ d = "boon", c = { { s = "t", t = "lacks", v = "might" } } })
+bHurt = boon({ d = "boon", c = { { s = "t", t = "hp", v = "lt50" } } })
+-- conditions on someone else: a yes or no, the target the rule's own
+gMe = boon({ d = "boon", c = { { s = "me", t = "hp", v = "ge50" } } }); gMeNo = boon({ d = "boon", c = { { s = "me", t = "hp", v = "lt50" } } }); gAny = boon({ d = "boon", c = { { s = "any", t = "hp", v = "lt50" } } })
+gFoe = boon({ d = "boon", c = { { s = "foe", t = "hp", v = "ge50" } } }); gFoes = boon({ d = "boon", c = { { s = "foes", t = "hp", v = "lt50" } } }); gAll = boon({ d = "boon", c = { { s = "all", t = "lacks", v = "might" } } }); gAllNo = boon({ d = "boon", c = { { s = "all", t = "row", v = "back" } } }); gAllHurt = boon({ d = "boon", c = { { s = "all", t = "hp", v = "lt50" } } })
+''')
+check('78c WHOM, the player\'s example: a Boon with nothing said goes to whoever hits hardest, as before; set to least health it goes to the worst off, to most health to the healthiest, to self to the card itself; a condition on the target narrows the choice (the hardest hitter of the front row; the one in back; the healthiest other than itself; the one under half) and with nobody it holds of the rule does not fit and the card attacks',
+      ue78('b0').startswith('3,3 | use:boon ') and ue78('bOld') == ue78('b0') and ue78('bH') == ue78('b0') and ue78('bW').startswith('2,') and ue78('bS').startswith('1,1 | use:boon ') and ue78('bM') == ue78('bS')
+      and ue78('bFront').startswith('2,') and ue78('bBack').startswith('3,3 | ') and ue78('bOther').startswith('3,') and ue78('bNone').startswith(' | hit@5 hit@5') and 'boon' not in ue78('bNone') and 'boon' not in ue78('bGood') and ue78('bLacks') == ue78('b0')
+      and ue78('bHurt').startswith('2,3 | hit@5 use:boon '),
+      (ue78('b0'), ue78('bW'), ue78('bS'), ue78('bM'), ue78('bFront'), ue78('bBack'), ue78('bOther'), ue78('bNone'), ue78('bGood'), ue78('bHurt')))
+check('78d a condition on someone else is a yes or no and leaves the target to the rule: the card itself over half (yes at once), under half (never); anyone under half (from the second round, and the Boon still goes to the hardest hitter) but the whole party under half never; an enemy over half; every enemy under half (never); the whole party without Might (yes whenever the Boon is ready, the last having run out); the whole party in back (never)',
+      ue78('gMe') == ue78('b0') and 'boon' not in ue78('gMeNo') and ue78('gAny').startswith('3,3 | hit@5 use:boon ') and 'boon' not in ue78('gAllHurt') and ue78('gFoe') == ue78('b0') and 'boon' not in ue78('gFoes') and ue78('gAll') == ue78('b0') and 'boon' not in ue78('gAllNo'),
+      (ue78('gMe'), ue78('gMeNo'), ue78('gAny'), ue78('gFoe'), ue78('gFoes'), ue78('gAll'), ue78('gAllNo')))
+# an enemy: among those the ability is of use on
+ux78(r'''
+function jinx(rule, rounds, more) local p = { C("J", { "jinx" }, { rule }, 4000, 10, "front", 5), C("B", {}, {}, 4000, 50, "front", 6) }; local r = run(p, foes(E("X", "front", nil, 60), E("Y", "front", nil, 80), E("Z", "back", nil, 70)), nil, rounds or 9); return tg(r, 1, "fx", "mark") .. " | " .. acts(r, 1) end
+j0 = jinx({ d = "jinx", c = {} }); jS = jinx({ d = "jinx", to = "strong", c = {} }); jH = jinx({ d = "jinx", to = "hard", c = {} }); jW = jinx({ d = "jinx", to = "weak", c = {} })
+jBack = jinx({ d = "jinx", c = { { s = "t", t = "row", v = "back" } } }); jHas = jinx({ d = "jinx", c = { { s = "t", t = "has", v = "mark" } } }); jClean = jinx({ d = "jinx", to = "hard", c = { { s = "t", t = "lacks", v = "bad" } } }); jOld = jinx({ w = "foeclean", d = "jinx" })
+function strike(rule, rounds) local p = { C("S", {}, { rule }, 4000, 10, "front", 5) }; local r = run(p, foes(E("X", "front", nil, 60), E("Y", "front", nil, 80), E("Z", "back", nil, 70)), nil, rounds or 3); return acts(r, 1) end
+-- (two with a Jinx: the second goes to the one the first left; with both of the front row marked the first reaches into the back row; with all three marked the second's rule does not fit)
+function jinx2(r1, r2, rounds) local p = { C("J", { "jinx" }, { r1 }, 4000, 10, "front", 5), C("J2", { "jinx" }, { r2 }, 4000, 50, "front", 4) }; local r = run(p, foes(E("X", "front", nil, 60), E("Y", "front", nil, 80), E("Z", "back", nil, 70)), nil, rounds or 4); return tg(r, 1, "fx", "mark") .. "/" .. tg(r, 2, "fx", "mark") .. " | " .. acts(r, 2) end
+jj = jinx2({ d = "jinx", c = {} }, { d = "jinx", c = {} })
+sH = strike({ d = "strike", to = "hard", c = {} }); sBack = strike({ d = "strike", to = "hard", c = { { s = "t", t = "row", v = "back" } } }); sFront = strike({ d = "strike", to = "hard", c = { { s = "t", t = "row", v = "front" } } }); sAny = strike({ d = "strike", c = {} })
+''')
+check('78e an enemy is chosen among those the ability is of use on: a Jinx with nothing said goes to one without its mark, then the next, the front row first (until now the one a plain attack had drawn was looked at alone, and the Jinx passed over if that one was marked); most health and hits hardest look at the whole reach; a condition on the target narrows it (the back row: that one, and not again while it is marked; "has the mark": never, the Jinx being of no use there); an attack set on the hardest hitter goes for the hardest it can reach, and with a target it cannot reach its rule does not fit',
+      ue78('j0').startswith('4,5,4 | use:jinx hit@4 ') and ue78('jW') == ue78('j0') and ue78('jOld') == ue78('j0') and ue78('jS').startswith('5,6,5 | ') and ue78('jH').startswith('5,6,5 | ') and ue78('jBack').startswith('6,6,6 | ') and ue78('jHas').startswith(' | hit@4 hit@4') and 'jinx' not in ue78('jHas') and ue78('jClean').startswith('5,6,5 | ')
+      and ue78('jj') == '4,6/5 | use:jinx hit@4 hit@4 hit@4'
+      and ue78('sH') == 'hit@4 hit@4 hit@4' and ue78('sFront') == ue78('sH') and ue78('sBack') == 'hit@3 hit@3 hit@3' and ue78('sAny') == ue78('sBack'),
+      (ue78('jj'), ue78('j0'), ue78('jW'), ue78('jS'), ue78('jH'), ue78('jBack'), ue78('jHas'), ue78('jClean'), ue78('sH'), ue78('sBack'), ue78('sFront'), ue78('sAny')))
+# every thing asked, each who
+ux78(r"""
+function two(ds1, r1, r2, rounds) local p = { C("P1", ds1, r1, 4000, 10, "front", 40), C("P2", {}, r2, 4000, 10, "front", 35) }; local r = run(p, foes(E("X"), E("Y")), nil, rounds or 4); return acts(r, 1) .. " | " .. acts(r, 2) end
+st1 = two({ "stun" }, { { d = "stun", c = {} } }, { { d = "withdraw", c = { { s = "foe", t = "stun" } } } }); st0 = two({}, {}, { { d = "withdraw", c = { { s = "foe", t = "stun" } } } }); stAll = two({ "stun" }, { { d = "stun", c = {} } }, { { d = "withdraw", c = { { s = "foes", t = "stun" } } } })
+function one(ds, rules, rounds) local p = { C("P1", ds, rules, 4000, 10, "front", 40) }; local r = run(p, foes(E("X"), E("Y")), nil, rounds or 4); return acts(r, 1) end
+cool1 = one({ "bolt" }, { { d = "withdraw", c = { { s = "me", t = "cool", v = 1 } } }, { d = "bolt", c = {} } }); cool2 = one({ "bolt" }, { { d = "withdraw", c = { { s = "me", t = "cool", v = 2 } } }, { d = "bolt", c = {} } })
+function mend(rule, rounds) local p = { C("M", { "mend" }, { rule }, 300, 10, "front", 5), C("B", {}, {}, 4000, 50, "back", 6) }; local r = run(p, foes(E("X"), E("Y")), nil, rounds or 4); return tg(r, 1, "mend") .. " | " .. acts(r, 1) end
+mSelf = mend({ d = "mend", c = {} }); mOther = mend({ d = "mend", c = { { s = "t", t = "other" } } }); mTo = mend({ d = "mend", to = "self", c = {} })
+-- (A, in front, is the one the enemy hurts; B and W, whose rule it is, stand in back)
+function three(rule, rounds) local p = { C("A", {}, {}, 300, 10, "front", 6), C("B", {}, {}, 4000, 50, "back", 7), C("W", {}, { rule }, 4000, 10, "back", 5) }; local r = run(p, foes(E("X"), E("Y")), nil, rounds or 3); return acts(r, 3) end
+function W_(...) return three({ d = "withdraw", c = { ... } }) end
+same1 = W_({ s = "any", t = "hp", v = "lt50" }, { s = "any", t = "row", v = "back" }); same2 = W_({ s = "any", t = "hp", v = "lt50" }, { s = "ally", t = "row", v = "back" })
+same3 = W_({ s = "ally", t = "hp", v = "lt50" }, { s = "ally", t = "row", v = "front" }); same4 = W_({ s = "ally", t = "hp", v = "lt50" }, { s = "ally", t = "row", v = "back" })
+foes1 = W_({ s = "foes", t = "row", v = "front" }); foes2 = W_({ s = "foes", t = "has", v = "bad" }); foe3 = W_({ s = "foe", t = "row", v = "back" }); all1 = W_({ s = "all", t = "row", v = "back" }); all2 = W_({ s = "all", t = "lacks", v = "bad" })
+me1 = W_({ s = "me", t = "row", v = "back" }); me2 = W_({ s = "me", t = "row", v = "front" })
+and3 = W_({ s = "me", t = "row", v = "back" }, { s = "foe", t = "hp", v = "ge50" }, { s = "any", t = "hp", v = "lt50" }); and3a = W_({ s = "me", t = "row", v = "front" }, { s = "foe", t = "hp", v = "ge50" }, { s = "any", t = "hp", v = "lt50" })
+and3b = W_({ s = "me", t = "row", v = "back" }, { s = "foe", t = "hp", v = "lt50" }, { s = "any", t = "hp", v = "lt50" }); and3c = W_({ s = "me", t = "row", v = "back" }, { s = "foe", t = "hp", v = "ge50" }, { s = "all", t = "hp", v = "lt50" })
+""")
+check('78f what is asked, of each: an enemy stunned (a card leaves once one is, never while none is; every enemy stunned: not with one of two); so many of the card\'s own abilities cooling (one after its Bolt, never two); "not self" (a Mend that may not go to the card itself is not cast while it alone is hurt; one set on self is); two conditions on "anyone" (or on "an ally") must hold of the SAME one, on different ones they need not; the whole party and every enemy mean each of them; the card itself; and of three conditions all must hold',
+      ue78('st1').endswith(' | leave') and 'leave' not in ue78('st0') and 'leave' not in ue78('stAll') and ue78('cool1') == 'spell@3 leave' and ue78('cool2') == 'spell@3 hit@3 spell@3 hit@3'
+      and ue78('mSelf').startswith('1,1 | mend@1 ') and ue78('mOther') == ' | hit@4 hit@4 hit@4' and ue78('mTo') == ue78('mSelf')
+      and ue78('same1') == 'hit@5 hit@5 hit@5' and ue78('same2') == 'hit@5 leave' and ue78('same3') == 'hit@5 leave' and ue78('same4') == ue78('same1')
+      and ue78('foes1') == 'leave' and ue78('foes2') == ue78('same1') and ue78('foe3') == ue78('same1') and ue78('all1') == ue78('same1') and ue78('all2') == 'leave' and ue78('me1') == 'leave' and ue78('me2') == ue78('same1')
+      and ue78('and3') == 'hit@5 leave' and ue78('and3a') == ue78('same1') and ue78('and3b') == ue78('same1') and ue78('and3c') == ue78('same1'),
+      (ue78('st1'), ue78('st0'), ue78('stAll'), ue78('cool1'), ue78('cool2'), ue78('mSelf'), ue78('mOther'), ue78('mTo'), ue78('same1'), ue78('same2'), ue78('same3'), ue78('same4'), ue78('foes1'), ue78('foes2'), ue78('foe3'), ue78('all1'), ue78('all2'), ue78('me1'), ue78('me2'), ue78('and3'), ue78('and3a'), ue78('and3b'), ue78('and3c')))
+ux78(r"""
+-- (F casts a Fortune first, a Blur on the whole party; W, slower, then leaves if its condition holds)
+function fx(cond, jinx) local p = { C("F", { jinx and "jinx" or "fortune" }, { { d = jinx and "jinx" or "fortune", c = {} } }, 4000, 10, "front", 40), C("W", {}, { { d = "withdraw", c = { cond } } }, 4000, 10, "front", 35) }; local r = run(p, foes(E("X"), E("Y")), nil, 2); return (acts(r, 2):find("leave") ~= nil) and "y" or "n" end
+has = fx({ s = "any", t = "has", v = "good" }) .. fx({ s = "any", t = "has", v = "bad" }) .. fx({ s = "any", t = "has", v = "blur" }) .. fx({ s = "any", t = "has", v = "might" }) .. fx({ s = "all", t = "has", v = "blur" }) .. fx({ s = "any", t = "lacks", v = "blur" }) .. fx({ s = "me", t = "lacks", v = "bad" }) .. fx({ s = "me", t = "has", v = "blur" }) .. fx({ s = "foe", t = "has", v = "good" })
+hasJ = fx({ s = "foe", t = "has", v = "bad" }, true) .. fx({ s = "foe", t = "has", v = "good" }, true) .. fx({ s = "foe", t = "has", v = "mark" }, true) .. fx({ s = "foes", t = "has", v = "mark" }, true) .. fx({ s = "foe", t = "lacks", v = "mark" }, true) .. fx({ s = "foes", t = "lacks", v = "bad" }, true) .. fx({ s = "any", t = "has", v = "bad" }, true)
+-- (a party of one, in front, beside the card that left from the back row: the whole party is in front; and the only one in back is the card itself, who is no ally of its own)
+function alone(cond, row) local p = { C("A", {}, {}, 4000, 10, "front", 40), C("W", {}, { { d = "withdraw", c = { cond } } }, 4000, 10, row or "front", 35) }; local r = run(p, foes(E("X"), E("Y")), nil, 2); return (acts(r, 2):find("leave") ~= nil) and "y" or "n" end
+gone = alone({ s = "all", t = "row", v = "front" }) .. alone({ s = "any", t = "row", v = "back" }) .. alone({ s = "ally", t = "row", v = "back" }, "back") .. alone({ s = "any", t = "row", v = "back" }, "back") .. alone({ s = "ally", t = "row", v = "front" }, "back")
+""")
+check('78f2 has and lacks, by kind and by name: after a Fortune anyone has a boon, none an affliction, anyone and everyone Blur, none Might, nobody lacks Blur; after a Jinx an enemy has an affliction and the mark, not every enemy, an enemy lacks it, not every enemy is without affliction; one who left or fell is not asked (the whole party is in front though the one who left stood in back); "an ally" is never the card itself',
+      ue78('has') == 'ynynynyyn' and ue78('hasJ') == 'ynynynn' and ue78('gone') == 'ynnyy', (ue78('has'), ue78('hasJ'), ue78('gone')))
+ux78(r"""
+-- (an enemy that stuns: with these dice its blow lands and stuns the one card in front; the card in back, slower than the enemy, is asked)
+function stunned(cond, keys) local p = { C("A", {}, {}, 4000, 10, "front", 5), C("W", {}, { { d = "withdraw", c = { cond } } }, 4000, 10, "back", 20) }; local r = run(p, foes(E("X", nil, nil, nil, keys)), 0.1, 3); return (acts(r, 2):find("leave") ~= nil) and "y" or "n" end
+stuns = stunned({ s = "ally", t = "stun" }, { stun = true }) .. stunned({ s = "ally", t = "stun" }, nil) .. stunned({ s = "any", t = "stun" }, { stun = true }) .. stunned({ s = "all", t = "stun" }, { stun = true }) .. stunned({ s = "me", t = "stun" }, { stun = true })
+""")
+check('78f3 stunned, asked of the party: an ally stunned by an enemy is seen (an ally, anyone), not where the enemy does not stun, not of the whole party, not of the card itself',
+      ue78('stuns') == 'ynynn', ue78('stuns'))
+# keep the stronger
+ux78(r"""
+-- (F1 casts a Fortune in the first round; in the second M has lost its Blur and F1, F2 and L have a turn of it left when F2 casts its own. Each event: who > on whom : the turns it says)
+function fort(lv1, lv2, keep) AR.FX_KEEP = keep; local p = { C("F1", { "fortune" }, { { d = "fortune", c = {} } }, 4000, 10, "front", 40), C("M", {}, {}, 4000, 10, "front", 35), C("F2", { "fortune" }, { { d = "fortune", c = {} } }, 4000, 10, "front", 20), C("L", {}, {}, 4000, 10, "front", 10) }; p[1].alv = { fortune = lv1 }; p[3].alv = { fortune = lv2 }; local r = run(p, foes(E("X", nil, nil, nil, nil, 1)), nil, 3); AR.FX_KEEP = FX_KEEP; local o = {}; for _, e in ipairs(r.events) do if e.k == "fx" and e.fx == "blur" then o[#o + 1] = e.a .. ">" .. e.t .. ":" .. e.n end end; return table.concat(o, " ") end
+f51k = fort(5, 1, true); f51 = fort(5, 1, false); f15k = fort(1, 5, true); f11k = fort(1, 1, true)
+""")
+check('78g KEEP THE STRONGER: a weaker Fortune cast over a stronger one\'s Blur leaves that Blur as it is, its turns too (the one who had lost it gets the new one); without the rule, as until now, the newer takes its place and its turns start anew; a stronger one, or one as strong, takes the place of what is there; the rule is on',
+      ue78('FX_KEEP') is True and ue78('f51k') == '1>1:3 1>2:2 1>3:2 1>4:2 3>1:1 3>2:2 3>3:1 3>4:1' and ue78('f51') == '1>1:3 1>2:2 1>3:2 1>4:2 3>1:2 3>2:2 3>3:3 3>4:2' and ue78('f15k') == ue78('f51') and ue78('f11k') == ue78('f51'),
+      (ue78('FX_KEEP'), ue78('f51k'), ue78('f51'), ue78('f15k'), ue78('f11k')))
+# a card's rules set by hand
+ux78(r"""
+a = AR.Bank(); c = AR.Add(a, { id = 13 }, true); c.q = 5; c.ab = { { u = 91, d = "boon", lv = 1, xp = 0 }, { u = 92, d = "jinx", lv = 1, xp = 0 }, { u = 93, d = "rally", lv = 1, xp = 0 } }
+f = AR.OfCard(c); can = table.concat(AR.Abilities(f), ",")
+function V_() local o = {}; for i, r in ipairs(AR.RuleList(c, AR.OfCard(c))) do o[i] = AR.RuleKey(r) end; return table.concat(o, " ") end
+function bools(t, n) local o = {}; for i = 1, n do o[i] = tostring(t[i]) end; return table.concat(o, ",") end
+v0 = V_(); r0 = c.r
+-- whom
+on1 = AR.RuleOn(c, f, 3, "weak"); v1 = V_(); own1 = type(c.r) == "table" and #c.r
+onBad = bools({ AR.RuleOn(c, f, 3, "any"), AR.RuleOn(c, f, 2, "weak"), AR.RuleOn(c, f, 99, "weak"), AR.RuleOn(c, f, 4, "self"), AR.RuleOn(c, f, 3, nil) }, 5); v1b = V_()
+AR.RuleOn(c, f, 4, "hard"); v2 = V_(); AR.RuleOn(c, f, 3, "hard"); v3 = V_(); stored3 = dump(c.r[3]); AR.RuleOn(c, f, 3, "self")
+-- conditions
+k1 = AR.CondAdd(c, f, 3); k2 = AR.CondAdd(c, f, 2); v4 = V_()
+k3 = AR.CondAdd(c, f, 3); k4 = AR.CondAdd(c, f, 3); k5 = AR.CondAdd(c, f, 3); n5 = #AR.RuleList(c, f)[3].c; k6 = AR.CondAdd(c, f, 99)
+s1 = AR.CondSet(c, f, 3, 1, "t", "guard"); s2 = AR.CondSet(c, f, 3, 2, "s", "me"); s3 = AR.CondSet(c, f, 3, 2, "t", "cool"); v5a = dump(AR.RuleList(c, f)[3].c[2]); s4 = AR.CondSet(c, f, 3, 2, "v", 3); s5 = AR.CondSet(c, f, 3, 3, "t", "other"); v5 = V_()
+s6 = AR.CondSet(c, f, 3, 3, "s", "me"); v6 = dump(AR.RuleList(c, f)[3].c[3]); s7 = AR.CondSet(c, f, 3, 1, "s", "foe"); v7 = dump(AR.RuleList(c, f)[3].c[1]); AR.CondSet(c, f, 3, 1, "v", "lt25"); s8 = AR.CondSet(c, f, 3, 1, "v", "junk"); v8 = dump(AR.RuleList(c, f)[3].c[1])
+v8b = V_(); setBad = bools({ AR.CondSet(c, f, 3, 1, "x", "hp"), AR.CondSet(c, f, 3, 1, "s", "nobody"), AR.CondSet(c, f, 3, 1, "t", "nosuch"), AR.CondSet(c, f, 3, 9, "t", "hp"), AR.CondSet(c, f, 99, 1, "t", "hp"), AR.CondSet(c, f, 2, 1, "s", "t"), AR.CondDrop(c, f, 3, 9), AR.CondDrop(c, f, 99, 1) }, 8); v8c = V_()
+-- what the rule does changed: whom and the conditions that can stand beside the new one stay
+AR.CondSet(c, f, 3, 1, "s", "t"); AR.CondSet(c, f, 3, 1, "t", "guard"); AR.CondSet(c, f, 3, 3, "s", "t"); v9 = V_()
+d1 = AR.RuleDo(c, f, 3, "jinx"); v10 = V_(); d2 = AR.RuleDo(c, f, 3, "rally"); v11 = V_(); d3 = AR.RuleDo(c, f, 4, "strike"); v12 = V_(); d3b = AR.RuleDo(c, f, 4, "jinx"); v12b = V_()
+doBad = bools({ AR.RuleDo(c, f, 3, "nosuch"), AR.RuleDo(c, f, 3, "mend"), AR.RuleDo(c, f, 99, "strike"), AR.RuleDo(c, f, 3, nil) }, 4); v12c = V_()
+dr = AR.CondDrop(c, f, 3, 1); v13 = V_(); d4 = AR.RuleDo(c, f, 1, "none"); v14 = V_(); p = AR.RuleAdd(c, f); v15 = V_(); p2 = AR.RuleAdd(c, f); v16 = V_(); mv = AR.RuleMove(c, f, 3, 1); v17 = V_(); fought = dump(AR.OfCard(c).rules[1]) .. " " .. dump(AR.OfCard(c).rules[2])
+-- a card's line, the fight's signature, a rule nothing gets past
+function say(r) return AR.RuleSay(r) end
+T_, H_ = { s = "t", t = "hp", v = "lt50" }, nil
+says = table.concat({ say({ d = "boon", to = "weak" }), say({ d = "boon", to = "self" }), say({ d = "boon", to = "strong" }), say({ d = "boon", to = "hard" }), say({ d = "boon", to = "weak", c = { T_ } }), say({ d = "boon", c = { T_ } }), say({ d = "boon", c = { T_, { s = "t", t = "other" } } }),
+  say({ d = "jinx", to = "weak", c = { { s = "t", t = "lacks", v = "bad" } } }), say({ d = "jinx", c = { { s = "t", t = "lacks", v = "bad" } } }), say({ d = "strike", to = "hard" }), say({ d = "strike", to = "strong", c = { { s = "t", t = "row", v = "back" } } }),
+  say({ d = "withdraw", c = { { s = "foes", t = "row", v = "front" } } }), say({ d = "withdraw", c = { { s = "me", t = "cool", v = 1 } } }), say({ d = "withdraw", c = { { s = "all", t = "cool", v = 2 } } }), say({ d = "withdraw", c = { { s = "any", t = "has", v = "good" } } }),
+  say({ d = "withdraw", c = { { s = "foe", t = "has", v = "poison" } } }), say({ d = "withdraw", c = { { s = "ally", t = "lacks", v = "blur" } } }), say({ d = "withdraw", c = { { s = "foe", t = "stun" } } }), say({ d = "withdraw", c = { { s = "any", t = "guard" } } }), say({ d = "withdraw", c = { { s = "foe", t = "has", v = "bad" } } }),
+  say({ d = "withdraw", c = { { s = "me", t = "hp", v = "lt25" }, { s = "foe", t = "hp", v = "ge50" } } }) }, " | ")
+plain = (say({ d = "boon" }) == AR.ABIL.boon.short) and (say({ d = "strike", c = {} }) == AR.ABIL.strike.short) and say("x") == ""
+line = AR.RuleLines({ rules = { { d = "boon", to = "weak", c = { T_ } } }, keys = { boon = true } })[1]
+keys = {}; kn = 0; for _, r in ipairs({ { d = "boon" }, { d = "boon", to = "weak" }, { d = "boon", to = "self" }, { d = "boon", c = { T_ } }, { d = "boon", c = { { s = "t", t = "hp", v = "lt25" } } }, { d = "boon", c = { { s = "me", t = "hp", v = "lt50" } } }, { d = "boon", c = { T_, { s = "t", t = "other" } } }, { d = "jinx" }, { d = "jinx", to = "weak" } }) do local k = AR.RuleKey(r); if not keys[k] then keys[k] = true; kn = kn + 1 end end
+keySame = AR.RuleKey({ w = "any50", d = "boon" }) == AR.RuleKey({ d = "boon", to = "weak", c = { T_ } }) and AR.RuleKey("x") == "?" and AR.RuleKey({ d = "boon", to = "hard" }) == AR.RuleKey({ d = "boon" })
+blocks = bools({ AR.RuleBlocks({ d = "strike", c = {} }), AR.RuleBlocks({ d = "strike", to = "hard", c = {} }), AR.RuleBlocks({ d = "withdraw", c = {} }), AR.RuleBlocks({ d = "strike", c = { { s = "me", t = "hp", v = "lt50" } } }), AR.RuleBlocks({ d = "strike", to = "weak", c = { { s = "t", t = "row", v = "back" } } }), AR.RuleBlocks({ d = "bolt", c = {} }), AR.RuleBlocks({ d = "boon", c = {} }), AR.RuleBlocks(nil) }, 8)
+-- A DECK OF BEFORE: once, every rule a card has is written in the new form (one that is none goes); a deck read again is left alone
+a.rulesForm = nil; m = AR.Add(a, { id = 13 }, true); m.r = { { w = "any50", d = "stun" }, { w = "never", d = "strike" }, "x", { d = "strike", to = "hard", c = {} }, { w = "foeweak", d = "bolt", w2 = "me50" } }; AR.Bank(); mig = dump(m.r); form = a.rulesForm
+m.r[1] = { w = "me50", d = "strike" }; AR.Bank(); again = dump(m.r[1]); read = dump(AR.OfCard(m).rules[1])
+""")
+check('78h a rule set by hand: whom (only one of the ability\'s own choices, and its own way is not written down), a condition added (of the target where there is one, else of anyone; three at most), each of its three parts set (what no longer goes with a choice becomes the first that does; nonsense is refused and nothing is changed), one taken out; a change of what the rule does keeps whom on the same side and the conditions that can stand beside the new one; a rule added, moved and dropped keeps all of it; the card fights by it',
+      ue78('can') == 'stun,rally,boon,jinx' and ue78('v0') == 'stun> rally> boon> jinx>' and ue78('r0') is None and ue78('on1') is True and ue78('v1') == 'stun> rally> boon>weak jinx>' and ue78('own1') == 4 and ue78('onBad') == 'false,false,false,false,false' and ue78('v1b') == ue78('v1')
+      and ue78('v2') == 'stun> rally> boon>weak jinx>hard' and ue78('v3') == 'stun> rally> boon> jinx>hard' and ue78('stored3') == '{c={},d=boon}'
+      and (ue78('k1'), ue78('k2'), ue78('k3'), ue78('k4'), ue78('k5'), ue78('n5'), ue78('k6')) == (1, 1, 2, 3, None, 3, None) and ue78('v4') == 'stun> rally>>any.hp.lt50 boon>self>t.hp.lt50 jinx>hard'
+      and all(ue78(x) is True for x in ('s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8')) and ue78('v5a') == '{s=me,t=cool,v=1}' and ue78('v5') == 'stun> rally>>any.hp.lt50 boon>self>t.guard>me.cool.3>t.other jinx>hard'
+      and ue78('v6') == '{s=me,t=hp,v=lt50}' and ue78('v7') == '{s=foe,t=hp,v=lt50}' and ue78('v8') == '{s=foe,t=hp,v=lt50}' and ue78('setBad') == 'false,false,false,false,false,false,false,false' and ue78('v8c') == ue78('v8b')
+      and ue78('v9') == 'stun> rally>>any.hp.lt50 boon>self>t.guard>me.cool.3>t.hp.lt50 jinx>hard' and ue78('d1') is True and ue78('v10') == 'stun> rally>>any.hp.lt50 jinx>>me.cool.3>t.hp.lt50 jinx>hard' and ue78('d2') is True and ue78('v11') == 'stun> rally>>any.hp.lt50 rally>>me.cool.3 jinx>hard'
+      and ue78('d3') is True and ue78('v12') == 'stun> rally>>any.hp.lt50 rally>>me.cool.3 strike>hard' and ue78('d3b') is True and ue78('v12b') == ue78('v11') and ue78('doBad') == 'false,false,false,false' and ue78('v12c') == ue78('v11')
+      and ue78('dr') is True and ue78('v13') == 'stun> rally>>any.hp.lt50 rally> jinx>hard' and ue78('d4') is True and ue78('v14') == 'rally>>any.hp.lt50 rally> jinx>hard' and ue78('p') == 4 and ue78('v15') == ue78('v14') + ' stun>' and ue78('p2') == 5 and ue78('v16') == ue78('v15') + ' boon>'
+      and ue78('mv') is True and ue78('v17') == 'jinx>hard rally>>any.hp.lt50 rally> stun> boon>' and ue78('fought') == '{c={},d=jinx,to=hard} {c={1={s=any,t=hp,v=lt50}},d=rally}',
+      (ue78('can'), ue78('v0'), ue78('v1'), ue78('onBad'), ue78('v2'), ue78('v3'), ue78('stored3'), ue78('v4'), ue78('v5a'), ue78('v5'), ue78('v6'), ue78('v7'), ue78('v8'), ue78('setBad'), ue78('v9'), ue78('v10'), ue78('v11'), ue78('v12'), ue78('v12b'), ue78('doBad'), ue78('v13'), ue78('v14'), ue78('v15'), ue78('v16'), ue78('v17'), ue78('fought')))
+check('78i a rule on a card, in two or three words: whom it goes to, then what must hold, the target named once; with neither, what the ability does; the fight\'s signature tells whom and every condition, and reads an old rule as its new form; a rule nothing gets past is an Attack or a Withdraw with no condition, whoever it goes for; a deck of before has every rule written in the new form once (what is none goes), and a rule in the old form met later is still read',
+      ue78('says') == 'worst off | self | healthiest | ' + ue78('AR.ABIL.boon.short') + ' | worst off, under half | anyone under half | anyone under half, not self | weakest enemy, unafflicted | unafflicted enemy | hardest hitter | healthiest enemy, in back | enemies in front | self 1+ cooling | party 2+ cooling | anyone has a boon | enemy has poison | ally lacks blur | enemy stunned | anyone guarding | afflicted enemy | self near death, enemy over half'
+      and ue78('plain') is True and ue78('line').endswith('  worst off, under half') and ue78('kn') == 9 and ue78('keySame') is True and ue78('blocks') == 'true,true,true,false,false,false,false,false'
+      and ue78('mig') == '{1={c={1={s=any,t=hp,v=lt50}},d=stun},2={c={},d=strike,to=hard},3={c={1={s=me,t=hp,v=lt50}},d=bolt,to=weak}}' and ue78('form') == 2 and ue78('again') == '{d=strike,w=me50}' and ue78('read') == '{c={1={s=me,t=hp,v=lt50}},d=strike}',
+      (ue78('says'), ue78('plain'), ue78('line'), ue78('kn'), ue78('keySame'), ue78('blocks'), ue78('mig'), ue78('form'), ue78('again'), ue78('read')))
+# the page
+pg78 = fresh()
+pe78, px78 = pg78.eval, pg78.execute
+px78(r"""
+MinimalUIDB.arena = nil; AR.RULE_AND = RULE_AND; AR.RULE_FILL = RULE_FILL; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows; PG = win.page; RB = PG.rbox; CL = RB.conds
+card = a.deck[1]; card.q = 5; card.r = nil; card.ab = { { u = 91, d = "boon", lv = 1, xp = 0 }, { u = 92, d = "jinx", lv = 1, xp = 0 }, { u = 93, d = "rally", lv = 1, xp = 0 } }; AR:Pin(card)
+function menu(w) local t = {}; for i, o in ipairs(w.opts.options()) do t[i] = o.key .. "=" .. o.label .. (o.face and ("/" .. o.face) or "") end; return table.concat(t, ",") end
+function linesOf(at) local k = 0; for _, l in ipairs(CL) do if l.on and l.at == at and l.who.shown and l.test.shown and l.x.shown then k = k + 1 end end; return k end
+function rowsNow() local o = {}; for i = 1, #RW do if RW[i].act.shown then o[#o + 1] = RW[i].num.text .. RW[i].act.opts.get() .. (RW[i].to.shown and ("/" .. tostring(RW[i].to.opts.get())) or "") .. string.rep("&", linesOf(S.rtop + i)) .. "@" .. (-RW[i].act.point[5]) end end; return table.concat(o, " ") end
+function row(d) for i = 1, #RW do if RW[i].act.shown and RW[i].act.opts.get() == d then return RW[i] end end end
+function at(d) for i, r in ipairs(AR.RuleList(card, PG.o.f)) do if r.d == d then return i end end end
+function lineOf(d, k) for _, l in ipairs(CL) do if l.on and l.at == at(d) and l.k == (k or 1) then return l end end end
+rows0 = rowsNow(); made = #RW .. "/" .. #CL; own0 = card.r
+B, J, R = row("boon"), row("jinx"), row("rally")
+toB = menu(B.to); toJ = menu(J.to); toR = tostring(R.to.shown) .. tostring(B.to.shown) .. tostring(J.to.shown); acts = menu(B.act)
+-- the player's example: the Boon's target set
+B.to.opts.set("weak"); got1 = B.to.opts.get(); kept1 = dump(card.r[at("boon")]); line1 = AR.RuleLines(AR.OfCard(card))[at("boon")]; rows1 = rowsNow()
+B.to.opts.set("self"); got2 = B.to.opts.get(); kept2 = dump(card.r[at("boon")]); B.to.opts.set("hard"); got3 = B.to.opts.get(); kept3 = dump(card.r[at("boon")]); B.to.opts.set("any"); got4 = B.to.opts.get()
+J.to.opts.set("strong"); gotJ = J.to.opts.get(); keptJ = dump(card.r[at("jinx")]); B.to.opts.set("weak")
+-- a condition's line under each: of the target where there is one
+B.plus.onClick(); J.plus.onClick(); R.plus.onClick(); rows2 = rowsNow(); conds = dump(card.r[at("boon")].c) .. " " .. dump(card.r[at("jinx")].c) .. " " .. dump(card.r[at("rally")].c)
+LB, LJ, LR = lineOf("boon"), lineOf("jinx"), lineOf("rally")
+whoB = menu(LB.who); whoR = menu(LR.who); testB = menu(LB.test); testJ = menu(LJ.test); testR = menu(LR.test); ys = LB.y - (-B.act.point[5]) .. "," .. LJ.y - (-J.act.point[5]) .. "," .. LR.y - (-R.act.point[5])
+LB.test.opts.set("guard"); LJ.test.opts.set("lacks"); condsB = dump(card.r[at("boon")].c) .. " " .. dump(card.r[at("jinx")].c); line2 = AR.RuleLines(AR.OfCard(card))[at("boon")] .. " / " .. AR.RuleLines(AR.OfCard(card))[at("jinx")]
+-- what a rule does changed on its row: whom and its conditions follow as far as they can; with no target there is no menu of whom
+iB = at("boon"); B.act.opts.set("jinx"); kept5 = dump(card.r[iB]); to5 = RW[iB].to.shown; RW[iB].act.opts.set("withdraw"); kept6 = dump(card.r[iB]); to6 = RW[iB].to.shown; n6 = linesOf(iB)
+-- scrolled, a row's two menus are of the rule it shows
+card.r = {}; for i = 1, 12 do card.r[i] = { d = "jinx", c = {} } end; S.rtop = 3; AR:Refresh(); top = S.rtop; num2 = RW[2].num.text
+RW[2].to.opts.set("hard"); RW[1].act.opts.set("boon"); scrolled = dump(card.r[5]) .. " " .. dump(card.r[4]) .. " " .. dump(card.r[2]) .. " " .. dump(card.r[1]) .. " " .. RW[2].to.opts.get() .. RW[1].act.opts.get()
+""")
+check('78j ON THE PAGE a rule is what, then whom: the menu of whom stands only beside what goes to one (a Boon: least health, most health, hits hardest, self, showing the Boon\'s own way until one is chosen; a Jinx: any enemy and three ways to choose; a Rally: none); a choice is the card\'s own from then and stands in its line; the "&" puts a condition\'s line under the rule, of the target where there is one, with what can be asked of that side; a change of what the rule does takes whom and the conditions as far as they can go',
+      pe78('made') == '8/10' and pe78('own0') is None and pe78('toB') == 'weak=Least health,strong=Most health,hard=Hits hardest,self=Self' and pe78('toJ') == 'any=Any enemy,weak=Least health,strong=Most health,hard=Hits hardest' and pe78('toR') == 'falsetruetrue'
+      and pe78('acts').endswith('strike=Attack,withdraw=Withdraw') and 'boon=Boon' in pe78('acts') and 'jinx=Jinx' in pe78('acts') and 'rally=Rally' in pe78('acts') and 'none' not in pe78('acts')
+      and '.boon/hard@' in pe78('rows0') and '.jinx/any@' in pe78('rows0') and '.rally@' in pe78('rows0') and '&' not in pe78('rows0')
+      and pe78('got1') == 'weak' and pe78('kept1') == '{c={},d=boon,to=weak}' and pe78('line1').endswith('  worst off') and '.boon/weak@' in pe78('rows1') and pe78('got2') == 'self' and pe78('kept2') == '{c={},d=boon,to=self}' and pe78('got3') == 'hard' and pe78('kept3') == '{c={},d=boon}' and pe78('got4') == 'hard'
+      and pe78('gotJ') == 'strong' and pe78('keptJ') == '{c={},d=jinx,to=strong}'
+      and pe78('conds') == '{1={s=t,t=hp,v=lt50}} {1={s=t,t=hp,v=lt50}} {1={s=any,t=hp,v=lt50}}' and '.boon/weak&@' in pe78('rows2') and '.jinx/strong&@' in pe78('rows2') and '.rally&@' in pe78('rows2') and pe78('ys') == '26,26,26'
+      and pe78('whoB') == 't=Target/Target,me=Self/Self,ally=An ally/Ally,any=Anyone/Anyone,all=Whole party/Party,foe=An enemy/Enemy,foes=Every enemy/Enemies' and pe78('whoR') == 'me=Self/Self,ally=An ally/Ally,any=Anyone/Anyone,all=Whole party/Party,foe=An enemy/Enemy,foes=Every enemy/Enemies'
+      and pe78('testB') == 'hp=Health,has=Has,lacks=Lacks,guard=Guarding,row=Row,cool=Cooling,stun=Stunned,other=Not self' and pe78('testJ') == 'hp=Health,has=Has,lacks=Lacks,row=Row,stun=Stunned' and pe78('testR') == 'hp=Health,has=Has,lacks=Lacks,guard=Guarding,row=Row,cool=Cooling,stun=Stunned'
+      and pe78('condsB') == '{1={s=t,t=guard}} {1={s=t,t=lacks,v=bad}}' and pe78('line2').endswith('  healthiest enemy, unafflicted') and '  worst off, guarding / ' in pe78('line2')
+      and pe78('kept5') == '{c={},d=jinx}' and pe78('to5') is True and pe78('kept6') == '{c={},d=withdraw}' and pe78('to6') is False and pe78('n6') == 0
+      and pe78('top') == 3 and pe78('num2') == '5.' and pe78('scrolled') == '{c={},d=jinx,to=hard} {c={},d=boon} {c={},d=jinx} {c={},d=jinx} hardboon',
+      (pe78('made'), pe78('rows0'), pe78('toB'), pe78('toJ'), pe78('toR'), pe78('acts'), pe78('got1'), pe78('kept1'), pe78('line1'), pe78('rows1'), pe78('kept2'), pe78('got3'), pe78('kept3'), pe78('got4'), pe78('keptJ'), pe78('conds'), pe78('rows2'), pe78('ys'), pe78('whoB'), pe78('whoR'), pe78('testB'), pe78('testJ'), pe78('testR'), pe78('condsB'), pe78('line2'), pe78('kept5'), pe78('to5'), pe78('kept6'), pe78('to6'), pe78('n6'), pe78('top'), pe78('num2'), pe78('scrolled')))
+GUIDE78 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
+check('78k the guide says it: a rule says what and whom, takes up to three conditions which must all hold, a condition on the target narrows the choice; a rule with no condition is the one nothing gets past; a weaker effect does not take a stronger one\'s place; nothing of the old second line',
+      all(x in GUIDE78 for x in (
+          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the second menu.",
+          "A rule's & adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold.",
+          "A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.",
+          "then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used",
+          "An effect a card already has stays as it is when a weaker one of its kind is cast on it."))
+      and "The & beside the plus" not in GUIDE78 and "second condition" not in GUIDE78 and "that always finds someone" not in GUIDE78, '')
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 

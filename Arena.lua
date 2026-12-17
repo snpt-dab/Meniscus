@@ -801,8 +801,8 @@ function AR.FolkKeep(card, d)
     for _, item in ipairs(type(card.ab) == "table" and card.ab or {}) do
         if type(item) == "table" and item.d == "mend" then return end
     end
-    for _, r in pairs(card.r) do
-        if type(r) == "table" and r.d == "mend" then r.d, r.w = d, AR.ABIL[d].when or "always" end
+    for k, r in pairs(card.r) do
+        if type(r) == "table" and r.d == "mend" then card.r[k] = AR.RuleFor(d) end
     end
 end
 -- A creature as a fighter: nil for one with no name or no level. One you
@@ -2072,8 +2072,10 @@ AR.WHEN = {
 -- stands (AR.Battle's `pick`).
 AR.WHEN_SURE = { always = true, foeweak = true, foestrong = true, foehard = true }
 AR.RULE_DEAD = { 0.6, 0.34, 0.34 }
-function AR.RuleBlocks(w, d, w2)
-    return (d == "strike" or d == "withdraw") and AR.WHEN_SURE[w or ""] == true and (w2 == nil or AR.WHEN_SURE[w2] == true)
+AR.FX_KEEP = true
+function AR.RuleBlocks(r)
+    r = AR.RuleNew(r)
+    return (r ~= nil and (r.d == "strike" or r.d == "withdraw") and #r.c == 0) or false
 end
 -- A RULE'S SECOND CONDITION (0.1.1064). The player: "do we need to do some
 -- logic maths for these, such as: cast Reprieve: guarding AND hp below
@@ -2095,6 +2097,217 @@ AR.WHEN_SIDE = { always = "gate", cool2 = "gate", cool3 = "gate", me50 = "gate",
 AR.WHEN_SELF = { me50 = true, me25 = true }
 function AR.RuleAlso(w2, w)
     return (type(w2) == "string" and w2 ~= "always" and w2 ~= w and AR.WHEN[w2]) and w2 or nil
+end
+-- A RULE IS "USE THIS, ON WHOM, WHEN" (0.1.1081). The player, shown that a
+-- second Fortune takes the first one's place and asked about it: "i think
+-- i would rather explore the possibility of scaling up the rules system a
+-- bit" (with a drawing of rules as "Use [ability] on [whom]" and lines of
+-- conditions under it), then: "i really just need this to be scalable
+-- [...] i'll defer to your understanding of how this already works, but i
+-- would like to be able to set the target for Boon instead of having it
+-- default to strongest group member. granular control and scalability,
+-- please, in a serviceable UI/UX".
+--   Until now a rule was { w, d, w2 }: one of seventeen conditions (AR.WHEN)
+--   that said WHEN and, by the way, WHOM ("Enemy: least health"), and a
+--   second of the same. Every new thing to ask would have been a line for
+--   each side it can be asked of, and whom an ability for the party went
+--   to could not be said at all (a Boon: whoever hits hardest).
+--   NOW a rule is { d = what, to = whom, c = { conditions } }:
+--   `to` (AR.PICK): whom of those it can go to. An enemy: any (the dice),
+--     least health, most health, hits hardest. One of the party: least
+--     health (by its share), most health, hits hardest, self. Nothing: the
+--     ability's own way (an enemy: any; one of the party: the worst off, or
+--     for a Boon and a Quicken whoever hits hardest). Only what goes to ONE
+--     has it (AR.Aims).
+--   `c`: up to AR.RULE_CONDS conditions, ALL of which must hold, each
+--     { s = who, t = what is asked, v = the answer wanted }:
+--     who (AR.WHO): t the target, me the card itself, ally another of the
+--       party, any anyone of the party, all the whole party, foe an enemy,
+--       foes every enemy.
+--     what (AR.TEST): hp its health, has / lacks an effect ("bad": any
+--       affliction, "good": any boon, or one by name), guard, row, cool
+--       (so many of its abilities cooling; of the whole party: of all of
+--       them together, as "Party: 2+ cooling" was), stun, other (the
+--       target is not the card itself).
+--   THE TARGET IS CHOSEN AMONG THOSE THE RULE CAN BE DONE TO: an enemy in
+--   reach the ability is of use on (an affliction with no blow is of no
+--   use on one who carries it), one of the party it is of use to, and of
+--   those the ones the target's conditions hold of; `to` picks among them.
+--   With nobody left the rule does not fit and the next is tried. (Until
+--   now an enemy was picked first and the rule passed over if the ability
+--   was of no use on that one, though it was on the next.) Conditions on
+--   anyone else are a yes or no; two that ask of "an ally" (or "anyone",
+--   or "an enemy") must hold of the SAME one, as two of a side did.
+--   The old form is still read (AR.RuleNew), so a saved card fights as it
+--   did: what its condition said of the one the action lands on is a
+--   condition on the target and a `to`, everything else a yes or no.
+-- The names, the lists and every word are Claude's; the drawing's own
+-- questions were put to the player with what the fight did, and answered
+-- "i'll defer".
+AR.RULE_CONDS = 3
+-- (whom: { in the menu, on a card for an enemy, on a card for one of the party })
+AR.TO_LIST = { foe = { "any", "weak", "strong", "hard" }, ally = { "weak", "strong", "hard", "self" } }
+AR.PICK = {
+    any = { "Any enemy", "", "" },
+    weak = { "Least health", "weakest enemy", "worst off" },
+    strong = { "Most health", "healthiest enemy", "healthiest" },
+    hard = { "Hits hardest", "hardest hitter", "hardest hitter" },
+    self = { "Self", "", "self" },
+}
+-- (who: { in the menu, on the button, on a card })
+AR.WHOS = { "t", "me", "ally", "any", "all", "foe", "foes" }
+AR.WHO = {
+    t = { "Target", "Target", "target" },
+    me = { "Self", "Self", "self" },
+    ally = { "An ally", "Ally", "ally" },
+    any = { "Anyone", "Anyone", "anyone" },
+    all = { "Whole party", "Party", "party" },
+    foe = { "An enemy", "Enemy", "enemy" },
+    foes = { "Every enemy", "Enemies", "enemies" },
+}
+-- (what is asked: `vals` the answers there are ("fx": AR.FXVALS), `side`
+-- the only side it can be asked of, `only` the only one)
+AR.TESTS = { "hp", "has", "lacks", "guard", "row", "cool", "stun", "other" }
+AR.TEST = {
+    hp = { "Health", vals = { "lt50", "lt25", "ge50" } },
+    has = { "Has", vals = "fx" },
+    lacks = { "Lacks", vals = "fx" },
+    guard = { "Guarding", side = "party" },
+    row = { "Row", vals = { "front", "back" } },
+    cool = { "Cooling", vals = { 1, 2, 3 }, side = "party" },
+    stun = { "Stunned" },
+    other = { "Not self", side = "party", only = "t" },
+}
+-- (an answer: { in the menu, on a card })
+AR.VAL = {
+    lt50 = { "Under half", "under half" }, lt25 = { "Near death", "near death" }, ge50 = { "Over half", "over half" },
+    front = { "Front", "in front" }, back = { "Back", "in back" },
+    [1] = { "1+", "1+" }, [2] = { "2+", "2+" }, [3] = { "3+", "3+" },
+    bad = { "Affliction", "affliction" }, good = { "Boon", "boon" },
+}
+AR.FXVALS = { "bad", "good", "poison", "burn", "bleed", "rot", "weak", "blind", "mark", "seal", "ward", "might", "blur", "thorns", "shield", "regen" }
+-- Whom what a card does lands on: "foe" one enemy, "ally" one of the party,
+-- nothing for what goes to all of a side, to the card itself or nowhere.
+function AR.Aims(d)
+    if d == "strike" then return "foe" end
+    local ab = AR.ABIL[d or ""]
+    if not ab or d == "withdraw" then return nil end
+    local to = ab.to or "foe"
+    return (to == "foe" or to == "ally") and to or nil
+end
+-- Whom a rule's action goes to: what the rule says, else the ability's own way.
+function AR.PickOf(r)
+    local kind = AR.Aims(r.d)
+    if not kind then return nil end
+    for _, k in ipairs(AR.TO_LIST[kind]) do
+        if k == r.to then return k end
+    end
+    if kind == "foe" then return "any" end
+    return AR.ABIL[r.d].pick == "strong" and "hard" or "weak"
+end
+-- The side a condition's "who" is of, in a rule that does `d`.
+function AR.WhoSide(s, d)
+    if s == "t" then
+        local kind = AR.Aims(d)
+        return kind and (kind == "foe" and "foe" or "party") or nil
+    end
+    if s == "foe" or s == "foes" then return "foe" end
+    return AR.WHO[s or ""] and "party" or nil
+end
+-- What a condition's menus offer: who, what of that one, which answers.
+function AR.CondWhos(d)
+    local out = {}
+    for _, s in ipairs(AR.WHOS) do
+        if AR.WhoSide(s, d) then out[#out + 1] = s end
+    end
+    return out
+end
+function AR.CondTests(d, s)
+    local out, side = {}, AR.WhoSide(s, d)
+    for _, t in ipairs(AR.TESTS) do
+        local T = AR.TEST[t]
+        if side and (not T.side or T.side == side) and (not T.only or T.only == s) then out[#out + 1] = t end
+    end
+    return out
+end
+function AR.CondVals(t)
+    local v = AR.TEST[t or ""] and AR.TEST[t].vals
+    return v == "fx" and AR.FXVALS or v or nil
+end
+-- A condition as it may stand in a rule that does `d` (a copy), or nothing.
+function AR.CondOk(c, d)
+    if type(c) ~= "table" or not AR.TEST[c.t or ""] then return nil end
+    local side, T = AR.WhoSide(c.s, d), AR.TEST[c.t]
+    if not side or (T.side and T.side ~= side) or (T.only and T.only ~= c.s) then return nil end
+    local vals, v = AR.CondVals(c.t), nil
+    if vals then
+        for _, x in ipairs(vals) do
+            if x == c.v then v = x end
+        end
+        if v == nil then return nil end
+    end
+    return { s = c.s, t = c.t, v = v }
+end
+-- THE OLD FORM READ INTO THE NEW. An old condition: { who it asked of, what,
+-- the answer, whom it sent the action to }.
+AR.OLD_COND = {
+    me50 = { "me", "hp", "lt50" }, me25 = { "me", "hp", "lt25" },
+    ally50 = { "ally", "hp", "lt50" }, ally25 = { "ally", "hp", "lt25" },
+    any50 = { "any", "hp", "lt50" }, any25 = { "any", "hp", "lt25" }, anyguard = { "any", "guard" },
+    cool2 = { "all", "cool", 2 }, cool3 = { "all", "cool", 3 },
+    boss50 = { "foe", "hp", "lt50", "weak" }, bosshigh = { "foe", "hp", "ge50", "strong" },
+    foeweak = { "foe", nil, nil, "weak" }, foestrong = { "foe", nil, nil, "strong" }, foehard = { "foe", nil, nil, "hard" },
+    foeclean = { "foe", "lacks", "bad", "weak" }, foeback = { "foe", "row", "back", "weak" },
+}
+-- A rule in the new form (a copy, with only what may stand in it), from
+-- either form; nothing for what is no rule. `to` is left out where it is
+-- the ability's own way.
+function AR.RuleNew(r)
+    if type(r) ~= "table" or not AR.ABIL[r.d or ""] then return nil end
+    local d = r.d
+    local kind = AR.Aims(d)
+    local out = { d = d, c = {} }
+    if r.w == nil then
+        out.to = r.to
+        for i = 1, type(r.c) == "table" and #r.c or 0 do
+            if #out.c < AR.RULE_CONDS then out.c[#out.c + 1] = AR.CondOk(r.c[i], d) end
+        end
+    else
+        if not AR.WHEN[r.w] then return nil end
+        local w2 = AR.RuleAlso(r.w2, r.w)
+        local s1, s2 = AR.WHEN_SIDE[r.w], w2 and AR.WHEN_SIDE[w2] or nil
+        local party = s1 == "party" or s2 == "party"
+        local others = r.w == "ally50" or r.w == "ally25" or w2 == "ally50" or w2 == "ally25"
+        -- (which of two that look at the enemy said whom: AR.Battle's old `pick`)
+        local by = r.w
+        if s1 ~= "foe" or (s2 == "foe" and not AR.WHEN_SURE[r.w] and AR.WHEN_SURE[w2]) then by = w2 end
+        for k = 1, 2 do
+            local w = k == 1 and r.w or w2
+            local o = w and AR.OLD_COND[w]
+            if o and o[2] then
+                local s = o[1]
+                if AR.WHEN_SIDE[w] == "party" then
+                    s = (kind == "ally" and "t") or (others and "ally") or s
+                elseif AR.WHEN_SIDE[w] == "foe" and kind == "foe" then
+                    s = "t"
+                end
+                out.c[#out.c + 1] = { s = s, t = o[2], v = o[3] }
+            end
+        end
+        if kind == "ally" then
+            if party then
+                out.to = "weak"
+                if others then out.c[#out.c + 1] = { s = "t", t = "other" } end
+            elseif AR.WHEN_SELF[r.w] or (w2 and AR.WHEN_SELF[w2]) then
+                out.to = "self"
+            end
+        elseif kind == "foe" and (s1 == "foe" or s2 == "foe") then
+            out.to = AR.OLD_COND[by][4]
+        end
+    end
+    if out.to ~= nil and AR.PickOf(out) ~= out.to then out.to = nil end
+    if out.to ~= nil and AR.PickOf({ d = d }) == out.to then out.to = nil end
+    return out
 end
 -- THE RULES ARE A LIST, AND ABILITIES COME BEFORE STRIKES (0.1.1032). The
 -- player, told why two cards only struck and asked whether a Strike rule
@@ -2144,7 +2357,7 @@ function AR.RulesDead(rules, asIs)
     for _, i in ipairs(AR.RuleOrder(rules, asIs)) do
         local r = rules[i]
         if type(r) == "table" then
-            if stop then out[i] = stop elseif AR.RuleBlocks(r.w, r.d, AR.RuleAlso(r.w2, r.w)) then stop = i end
+            if stop then out[i] = stop elseif AR.RuleBlocks(r) then stop = i end
         end
     end
     return out
@@ -2175,82 +2388,139 @@ function AR.Abilities(f)
     end
     return out
 end
+-- The rule an ability starts out with: when it is of use (`when`, in the
+-- old form's words).
+function AR.RuleFor(d)
+    return AR.RuleNew({ w = AR.ABIL[d].when or "always", d = d })
+end
 -- The rules a card starts out with: each thing it can do, when it is of
 -- use.
 function AR.DefaultRules(f)
     local out = {}
-    for _, d in ipairs(AR.Acts(f)) do
-        out[#out + 1] = { w = AR.ABIL[d].when or "always", d = d }
-    end
+    for _, d in ipairs(AR.Acts(f)) do out[#out + 1] = AR.RuleFor(d) end
     return out
 end
--- A card's rules as its page lists them: its own where it has been given
--- some (those that say something it can do; `at`: the place in `card.r`),
--- else the ones it starts out with.
+-- A card's rules as its page lists them, each in the new form: its own
+-- where it has been given some (those that say something it can do; `at`:
+-- the place in `card.r`), else the ones it starts out with.
 function AR.RuleList(card, f)
     if type(card.r) ~= "table" then return AR.DefaultRules(f) end
     local out = {}
     for i = 1, #card.r do
-        local r = card.r[i]
-        if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and not AR.ABIL[r.d].always and AR.Has(f, r.d) then out[#out + 1] = { w = r.w, d = r.d, at = i, w2 = AR.RuleAlso(r.w2, r.w) } end
+        local r = AR.RuleNew(card.r[i])
+        if r and not AR.ABIL[r.d].always and AR.Has(f, r.d) then
+            r.at = i
+            out[#out + 1] = r
+        end
     end
     return out
 end
 -- The rules a card fights by.
 function AR.RulesOf(card, f)
-    local out = {}
-    for i, r in ipairs(AR.RuleList(card, f)) do out[i] = { w = r.w, d = r.d, w2 = r.w2 } end
+    local out = AR.RuleList(card, f)
+    for _, r in ipairs(out) do r.at = nil end
     return out
-end
--- Rule `i` as the page shows it: when, do ("none" where there is none).
-function AR.Slot(card, f, i)
-    local r = AR.RuleList(card, f)[i]
-    if not r then return "always", "none" end
-    return r.w, r.d, r.w2
 end
 -- A list written as the card's own: what is shown, in its order, and after
 -- it what the card has a rule for and cannot do just now.
 function AR.RuleWrite(card, f, list)
     local own = {}
-    for i, r in ipairs(list) do own[i] = { w = r.w, d = r.d, w2 = AR.RuleAlso(r.w2, r.w) } end
+    for _, r in ipairs(list) do own[#own + 1] = AR.RuleNew(r) end
     if type(card.r) == "table" then
         for i = 1, #card.r do
-            local r = card.r[i]
-            if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and not AR.Has(f, r.d) then own[#own + 1] = { w = r.w, d = r.d, w2 = AR.RuleAlso(r.w2, r.w) } end
+            local r = AR.RuleNew(card.r[i])
+            if r and not AR.Has(f, r.d) then own[#own + 1] = r end
         end
     end
     card.r = own
     return own
 end
--- A rule changed by hand: from then on the card's rules are its own.
--- ("none" for what it does takes the rule out. `w2`: its second condition;
--- "none" for none. A first set to "Always" beside a second: the second is
--- the rule's one condition.)
-function AR.SetSlot(card, f, i, w, d, w2)
+-- A rule changed by hand (`change(rule)`; false from it: nothing is
+-- written): from then on the card's rules are its own.
+function AR.RuleEdit(card, f, i, change)
     local list = AR.RuleList(card, f)
     local r = list[i]
-    if not r then return false end
-    if d == "none" then return AR.RuleDrop(card, f, i) end
-    if w and AR.WHEN[w] then r.w = w end
-    if w2 ~= nil then r.w2 = AR.RuleAlso(w2) end
-    if r.w == "always" and r.w2 then r.w, r.w2 = r.w2, nil end
-    if d and AR.ABIL[d] and not AR.ABIL[d].always and AR.Has(f, d) then r.d = d end
+    if not r or change(r) == false then return false end
     AR.RuleWrite(card, f, list)
     return true
 end
+-- What rule `i` does ("none" takes the rule out). Whom it goes to is the
+-- new ability's own way where that goes to another side; a condition that
+-- cannot be asked beside it goes.
+function AR.RuleDo(card, f, i, d)
+    if d == "none" then return AR.RuleDrop(card, f, i) end
+    if not (d and AR.ABIL[d] and not AR.ABIL[d].always and AR.Has(f, d)) then return false end
+    return AR.RuleEdit(card, f, i, function(r)
+        if AR.Aims(d) ~= AR.Aims(r.d) then r.to = nil end
+        r.d = d
+    end)
+end
+-- Whom rule `i` goes to (AR.PICK; the ability's own way is not written down).
+function AR.RuleOn(card, f, i, to)
+    return AR.RuleEdit(card, f, i, function(r)
+        local kind, ok = AR.Aims(r.d), false
+        for _, k in ipairs(kind and AR.TO_LIST[kind] or {}) do
+            if k == to then ok = true end
+        end
+        if not ok then return false end
+        r.to = to
+    end)
+end
+-- A condition added to rule `i`: its place, or nothing where it has
+-- AR.RULE_CONDS. It asks of the target where there is one, else of anyone.
+function AR.CondAdd(card, f, i)
+    local at
+    local ok = AR.RuleEdit(card, f, i, function(r)
+        if #r.c >= AR.RULE_CONDS then return false end
+        r.c[#r.c + 1] = { s = AR.Aims(r.d) and "t" or "any", t = "hp", v = "lt50" }
+        at = #r.c
+    end)
+    return ok and at or nil
+end
+function AR.CondDrop(card, f, i, k)
+    return AR.RuleEdit(card, f, i, function(r)
+        if not r.c[k] then return false end
+        table.remove(r.c, k)
+    end)
+end
+-- One part of condition `k` of rule `i` set: `part` "s" who, "t" what, "v"
+-- the answer. What no longer goes with it becomes the first that does.
+function AR.CondSet(card, f, i, k, part, v)
+    return AR.RuleEdit(card, f, i, function(r)
+        local c = r.c[k]
+        if not c or (part ~= "s" and part ~= "t" and part ~= "v") then return false end
+        local was = c[part]
+        c[part] = v
+        if not AR.WhoSide(c.s, r.d) or not AR.TEST[c.t or ""] then
+            c[part] = was
+            return false
+        end
+        local ok = false
+        for _, t in ipairs(AR.CondTests(r.d, c.s)) do
+            if t == c.t then ok = true end
+        end
+        if not ok then c.t = "hp" end
+        local vals = AR.CondVals(c.t)
+        ok = false
+        for _, x in ipairs(vals or {}) do
+            if x == c.v then ok = true end
+        end
+        if not vals then c.v = nil elseif not ok then c.v = vals[1] end
+    end)
+end
 -- A rule added at the list's end: for the first thing the card can do that
--- no rule of it says, when that is of use; with none left, a Strike at the
--- enemy with the least health. Its place, or nothing where the list is full.
+-- no rule of it says, when that is of use; with none left, an Attack on
+-- the enemy with the least health. Its place, or nothing where the list is full.
 function AR.RuleAdd(card, f)
     local list = AR.RuleList(card, f)
     if #list >= AR.RULE_MOST then return nil end
     local has = {}
     for _, r in ipairs(list) do has[r.d] = true end
-    local w, d = "foeweak", "strike"
+    local new = { d = "strike", to = "weak" }
     for _, x in ipairs(AR.Acts(f)) do
-        if not has[x] then w, d = AR.ABIL[x].when or "always", x break end
+        if not has[x] then new = AR.RuleFor(x) break end
     end
-    list[#list + 1] = { w = w, d = d }
+    list[#list + 1] = new
     AR.RuleWrite(card, f, list)
     return #list
 end
@@ -2269,6 +2539,54 @@ function AR.RuleMove(card, f, from, to)
     table.insert(list, to, r)
     AR.RuleWrite(card, f, list)
     return true
+end
+-- An answer in words: in a menu, or (`onCard`) in a card's line.
+function AR.ValWord(v, onCard)
+    local V = AR.VAL[v]
+    if V then return V[onCard and 2 or 1] end
+    if AR.FX[v] then return onCard and AR.FX[v].word:lower() or AR.FX[v].word end
+    return tostring(v)
+end
+-- A condition in a card's words. `who`: the word for the one it asks of
+-- ("" where the line has said whom already).
+function AR.CondSay(c, who)
+    local t, lead = c.t, who ~= "" and (who .. " ") or ""
+    if t == "hp" then return lead .. AR.ValWord(c.v, true)
+    elseif t == "has" or t == "lacks" then
+        if c.v == "bad" then return (t == "has" and "afflicted" or "unafflicted") .. (who ~= "" and (" " .. who) or "") end
+        return lead .. (t == "has" and "has " or "lacks ") .. (c.v == "good" and "a boon" or AR.ValWord(c.v, true))
+    elseif t == "guard" or t == "stun" then return lead .. AR.TEST[t][1]:lower()
+    elseif t == "row" then return lead .. AR.ValWord(c.v, true)
+    elseif t == "cool" then return lead .. AR.ValWord(c.v, true) .. " cooling"
+    elseif t == "other" then return "not self" end
+    return ""
+end
+-- A rule in a card's words: whom, then what must hold; where it says
+-- neither, what the ability does.
+function AR.RuleSay(r)
+    r = AR.RuleNew(r)
+    if not r then return "" end
+    local kind, parts, said = AR.Aims(r.d), {}, false
+    if r.to and kind then
+        local w = AR.PICK[r.to][kind == "foe" and 2 or 3]
+        if w ~= "" then parts[1], said = w, true end
+    end
+    for _, c in ipairs(r.c) do
+        local who = AR.WHO[c.s][3]
+        -- (the target is named once: by whom it is, else at its first condition)
+        if c.s == "t" then who, said = said and "" or (kind == "foe" and "enemy" or "anyone"), true end
+        parts[#parts + 1] = AR.CondSay(c, who)
+    end
+    if #parts == 0 then return AR.ABIL[r.d].short end
+    return table.concat(parts, ", ")
+end
+-- A rule as one word of the fight's signature.
+function AR.RuleKey(r)
+    r = AR.RuleNew(r)
+    if not r then return "?" end
+    local parts = { r.d, r.to or "" }
+    for _, c in ipairs(r.c) do parts[#parts + 1] = c.s .. "." .. c.t .. (c.v ~= nil and ("." .. tostring(c.v)) or "") end
+    return table.concat(parts, ">")
 end
 -- ABILITY SLOTS (0.1.1000). The player: "let's have "slotted" abilities that
 -- can be added to rules"; "i want to mix abilities a lot, from all classes
@@ -2392,7 +2710,7 @@ function AR.AbilGive(a, item, from, i, card, at)
         for n = 1, #card.r do
             if type(card.r[n]) == "table" and card.r[n].d == item.d then has = true end
         end
-        if not has then card.r[#card.r + 1] = { w = AR.ABIL[item.d].when or "always", d = item.d } end
+        if not has then card.r[#card.r + 1] = AR.RuleFor(item.d) end
     end
     return item, old
 end
@@ -2787,7 +3105,13 @@ function AR.Battle(party, boss, rng, tell, choose)
         if k == "poison" then s.tick, s.tickDmg = turns, v
         elseif k == "weak" then s.weak = turns
         elseif k == "blind" then s.hexed = turns
-        else s.fx[k] = { n = turns, v = v } end
+        else
+            -- (0.1.1081: a stronger one already there stays as it is. The
+            -- player, told that a second Fortune takes the first one's
+            -- place: "keep the stronger".)
+            local x = s.fx[k]
+            if AR.FX_KEEP and x and x.v and v and x.v > v then turns = x.n else s.fx[k] = { n = turns, v = v } end
+        end
         say({ k = "fx", a = a, t = t, fx = k, n = turns })
     end
     local function wear(s)
@@ -2830,62 +3154,76 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- any enemy; else those a blow can reach. `w2`: its second condition
     -- (AND, 0.1.1064; see AR.WHEN_SIDE): both must hold, and two that look
     -- at the party (or two at the enemy) must hold of the SAME one.
-    -- (what asks nobody, or the acting card alone)
-    local function yes(w, a)
-        if w == "always" then return true end
-        if w == "cool2" or w == "cool3" then return AR.Cooling(st, n) >= (w == "cool2" and 2 or 3) end
-        return share(a) < (w == "me25" and AR.NEAR_DEATH or 0.5)
-    end
-    -- (`i` of the party)
-    local function mate(w, a, i)
-        if w == "anyguard" then return st[i].guard > 0 end
-        if (w == "ally50" or w == "ally25") and i == a then return false end
-        return share(i) < ((w == "any25" or w == "ally25") and AR.NEAR_DEATH or 0.5)
-    end
-    -- (`i` an enemy: nothing, or how much it is the one: the highest is taken)
-    local function enemy(w, i)
-        if w == "boss50" then return share(i) < 0.5 and -st[i].hp
-        elseif w == "bosshigh" then return share(i) >= 0.5 and st[i].hp
-        elseif w == "foeweak" then return -st[i].hp
-        elseif w == "foestrong" then return st[i].hp
-        elseif w == "foehard" then return all[i].atk
-        elseif w == "foeclean" then return afflicted(i) == 0 and -st[i].hp
-        elseif w == "foeback" then return back[i] and -st[i].hp end
+    -- (0.1.1081, A RULE IS "USE THIS, ON WHOM, WHEN": what a condition asks,
+    -- of `i`; `a`: the card that acts)
+    local function holds(c, i, a)
+        local t, v, s = c.t, c.v, st[i]
+        if t == "hp" then
+            local x = share(i)
+            if v == "lt25" then return x < AR.NEAR_DEATH elseif v == "ge50" then return x >= 0.5 end
+            return x < 0.5
+        elseif t == "has" or t == "lacks" then
+            local y = false
+            if v == "bad" then y = afflicted(i) > 0
+            elseif v == "good" then
+                for k in pairs(s.fx) do
+                    if AR.FX[k] and not AR.FX[k].bad then y = true end
+                end
+            else y = has(i, v) end
+            return (t == "has") == (y and true or false)
+        elseif t == "guard" then return s.guard > 0
+        elseif t == "row" then return (v == "back") == (back[i] and true or false)
+        elseif t == "cool" then
+            local k = 0
+            for _, x in pairs(s.cd or {}) do
+                if x > 0 then k = k + 1 end
+            end
+            return k >= v
+        elseif t == "stun" then return s.stunned == true or (type(s.stunned) == "number" and s.stunned > 0)
+        elseif t == "other" then return i ~= a end
         return false
     end
-    local function pick(w, a, spell, w2)
-        local s1, s2 = AR.WHEN_SIDE[w], w2 and AR.WHEN_SIDE[w2] or nil
-        if s1 == "gate" and not yes(w, a) then return false end
-        if s2 == "gate" and not yes(w2, a) then return false end
-        local t, al
-        if s1 == "party" or s2 == "party" then
-            -- (of the party: the worst off of those it holds of)
-            for i = 1, n do
-                if not out(i) and (s1 ~= "party" or mate(w, a, i)) and (s2 ~= "party" or mate(w2, a, i)) and (not al or share(i) < share(al)) then al = i end
-            end
-            if not al then return false end
+    -- (every condition of `r` that asks of `who` holds of `i`)
+    local function meets(r, who, i, a)
+        for _, c in ipairs(r.c) do
+            if c.s == who and not holds(c, i, a) then return false end
         end
-        if s1 == "foe" or s2 == "foe" then
-            -- (which of two says who is taken first: the one that always
-            -- finds somebody, the first of two such)
-            local by = w
-            if s1 ~= "foe" or (s2 == "foe" and not AR.WHEN_SURE[w] and AR.WHEN_SURE[w2]) then by = w2 end
-            local best
-            for i = n + 1, N do
-                if not out(i) and (spell or inFront(i)) then
-                    local v1 = s1 ~= "foe" or enemy(w, i)
-                    local v2 = s2 ~= "foe" or enemy(w2, i)
-                    if v1 and v2 then
-                        local v = by == w and v1 or v2
-                        if not best or v > best then t, best = i, v end
+        return true
+    end
+    -- (the conditions that ask of anyone but the target: each a yes or no;
+    -- those of "an ally", "anyone" or "an enemy" must hold of the same one)
+    local function gates(r, a)
+        local c = r.c
+        for k = 1, #c do
+            local s, first = c[k].s, true
+            for j = 1, k - 1 do
+                if c[j].s == s then first = false end
+            end
+            if s ~= "t" and first then
+                if s == "me" then
+                    if not meets(r, s, a, a) then return false end
+                elseif s == "all" or s == "foes" then
+                    for j = k, #c do
+                        if c[j].s == s then
+                            if s == "all" and c[j].t == "cool" then
+                                if AR.Cooling(st, n) < c[j].v then return false end
+                            else
+                                for i = s == "all" and 1 or n + 1, s == "all" and n or N do
+                                    if not out(i) and not holds(c[j], i, a) then return false end
+                                end
+                            end
+                        end
                     end
+                else
+                    local found = false
+                    for i = s == "foe" and n + 1 or 1, s == "foe" and N or n do
+                        if not found and not out(i) and not (s == "ally" and i == a) and meets(r, s, i, a) then found = true end
+                    end
+                    if not found then return false end
                 end
             end
-            if not t then return false end
         end
-        -- (a rule that looks at the acting card alone found that card)
-        if not al and not t and (AR.WHEN_SELF[w] or (w2 and AR.WHEN_SELF[w2])) then al = a end
-        return true, t, al
+        return true
     end
     -- (what a's ability `d` is worth for its level: a slotted one's)
     local used = {}
@@ -2983,6 +3321,59 @@ function AR.Battle(party, boss, rng, tell, choose)
         elseif d == "plague" then return him.weak == 0
         elseif d == "hex" then return him.hexed == 0 end
         return true
+    end
+    -- (rule `r` of `a`, in the new form: whether it fits now, and whom it
+    -- found: the enemy, or the one of the party. `near`: whom a plain
+    -- attack of this turn goes for where nothing says whom.)
+    local function rule(a, r, near)
+        local d = r.d
+        if d ~= "strike" and d ~= "withdraw" and (not AR.ABIL[d] or not AR.Has(all[a], d) or (st[a].cd[d] or 0) > 0) then return false end
+        if not gates(r, a) then return false end
+        local kind, to = AR.Aims(d), AR.PickOf(r)
+        if kind == "foe" then
+            local ab = AR.ABIL[d]
+            -- (`wide`: it reaches any enemy, not the front row alone. `far`:
+            -- and with nobody said it goes for any of them, as a spell and
+            -- a shot do; a blow that reaches goes for the front row first,
+            -- as it did before 0.1.1081.)
+            local far = d == "bolt" or (ab.art and ab.spell) or (d == "strike" and arm[a] and arm[a].shot) or false
+            local wide = far or (ab.art and ab.reach) or false
+            local any = to == "any"
+            local t, best, list, isNear
+            for pass = (any and wide and not far) and 1 or 2, 2 do
+                for i = n + 1, N do
+                    if not out(i) and (pass == 2 and wide or inFront(i)) and usable(a, d, i, nil) and meets(r, "t", i, a) then
+                        if any and AR.AIM ~= "weak" then
+                            list = list or {}
+                            list[#list + 1] = i
+                            if i == near and not far then isNear = true end
+                        else
+                            local v = (to == "strong" and st[i].hp) or (to == "hard" and all[i].atk) or -st[i].hp
+                            if not best or v > best then t, best = i, v end
+                        end
+                    end
+                end
+                if t or list then break end
+            end
+            -- (any of them, by the dice: the one this turn's plain attack
+            -- had drawn where that is one of them)
+            if list then t = isNear and near or list[min(#list, floor(rng() * #list) + 1)] end
+            if not t then return false end
+            return true, t, nil
+        elseif kind == "ally" then
+            local ab = AR.ABIL[d]
+            local t, best
+            for i = 1, n do
+                if (to ~= "self" or i == a) and ((ab.art and helps(ab, i, a)) or (not ab.art and not out(i) and st[i].hp < st[i].max)) and meets(r, "t", i, a) then
+                    local v = (to == "hard" and all[i].atk) or (to == "strong" and st[i].hp) or -share(i)
+                    if not best or v > best then t, best = i, v end
+                end
+            end
+            if not t or not usable(a, d, near, t) then return false end
+            return true, nil, t
+        end
+        if not usable(a, d, near, nil) then return false end
+        return true, nil, nil
     end
     -- (BY HAND: everything `a` could do now, for the asking)
     local function options(a)
@@ -3357,23 +3748,15 @@ function AR.Battle(party, boss, rng, tell, choose)
                     -- the Strike rules; a fighter `asIs`: once through, as listed)
                     local found = false
                     for pass = 1, (A.asIs and 1 or 2) do
-                        for _, r in ipairs(A.rules or {}) do
-                            if (A.asIs or ((r.d == "strike") == (pass == 2))) and (not more or r.d == "strike") then
-                                -- (`wide`: what reaches any enemy, not the front row alone:
-                                -- its rule can find one behind. With no enemy found a
-                                -- spell goes for the weakest anywhere, as a Bolt does,
-                                -- and a blow that reaches for the weakest in front.)
-                                local rab = AR.ABIL[r.d]
-                                local cast = r.d == "bolt" or (rab and rab.art and rab.spell) or false
-                                local wide = cast or (rab and rab.art and rab.reach) or false
-                                local fits, foeAt, al = pick(r.w, a, wide, r.w2)
+                        for _, r0 in ipairs(A.rules or {}) do
+                            -- (a rule in the old form is read into the new)
+                            local r = (type(r0) == "table" and r0.w == nil and type(r0.c) == "table") and r0 or AR.RuleNew(r0)
+                            if r and (A.asIs or ((r.d == "strike") == (pass == 2))) and (not more or r.d == "strike") then
+                                local fits, foeAt, al = rule(a, r, near)
                                 if fits then
-                                    local t = foeAt or (cast and aim(true) or near)
-                                    if usable(a, r.d, t, al) then
-                                        act, tgt, ally = r.d, t, al
-                                        found = true
-                                        break
-                                    end
+                                    act, tgt, ally = r.d, foeAt, al
+                                    found = true
+                                    break
                                 end
                             end
                         end
@@ -3614,8 +3997,22 @@ function AR.Bank()
                 local keep = {}
                 for i = 1, AR.SlotsOf(card) do
                     local r = card.r[i]
-                    if type(r) == "table" and AR.WHEN[r.w or ""] and AR.ABIL[r.d or ""] then keep[#keep + 1] = { w = r.w, d = r.d } end
+                    -- (0.1.1081: kept in the new form, AR.RuleNew)
+                    if AR.RuleNew(r) then keep[#keep + 1] = AR.RuleNew(r) end
                 end
+                card.r = keep
+            end
+        end
+    end
+    -- (0.1.1081: a rule is "use this, on whom, when". Once for a deck every
+    -- rule a card has is written in the new form, AR.RuleNew; one that
+    -- is none goes.)
+    if a.rulesForm ~= 2 then
+        a.rulesForm = 2
+        for _, card in ipairs(a.deck or {}) do
+            if type(card) == "table" and type(card.r) == "table" then
+                local keep = {}
+                for i = 1, #card.r do keep[#keep + 1] = AR.RuleNew(card.r[i]) end
                 card.r = keep
             end
         end
@@ -5243,7 +5640,7 @@ function AR.Signature(party, boss)
     end
     for _, f in ipairs(party) do
         parts[#parts + 1] = tostring(f.u) .. "/" .. f.hp .. "/" .. f.atk .. (f.row == "back" and "/b" or "")
-        for _, r in ipairs(f.rules or {}) do parts[#parts + 1] = r.w .. (r.w2 and ("+" .. r.w2) or "") .. ">" .. r.d end
+        for _, r in ipairs(f.rules or {}) do parts[#parts + 1] = AR.RuleKey(r) end
         if f.asIs then parts[#parts + 1] = "listed" end
     end
     local sig, seed = table.concat(parts, ","), 7
@@ -6165,8 +6562,7 @@ function AR.RuleLines(f)
     for i = 1, most do
         local r = rules[i]
         local ab = AR.ABIL[r.d]
-        local when = r.w == "always" and ab.short or AR.WHEN[r.w][2]
-        if r.w2 and AR.WHEN[r.w2] then when = (r.w == "always" and "" or (when .. " and ")) .. AR.WHEN[r.w2][2] end
+        local when = AR.RuleSay(r)
         if dead[i] then
             lines[#lines + 1] = hex(AR.RULE_DEAD) .. ab.word .. "  " .. when .. "|r"
         else
@@ -8321,18 +8717,18 @@ function AR.RuleRoom(free)
     AR.RULE_ROWS = floor(AR.RULE_ROOM / RULE_STEP)
     return AR.RulesHigh()
 end
--- A ROW WITH A SECOND LINE IS HIGHER, THE CARD IS NOT (0.1.1064). A rule's
--- second condition has a line of its own, AR.RULE_AND high (see A RULE'S
--- SECOND LINE). The rules keep their room (AR.RULE_ROOM) and show as many
--- rows as fit in it, one at least; the wheel and the thumb do the rest,
--- as for a long list.
+-- A ROW WITH CONDITIONS IS HIGHER, THE CARD IS NOT (0.1.1064; 0.1.1081: a
+-- line for each condition). A condition has a line of its own under its
+-- rule's, AR.RULE_AND high. The rules keep their room (AR.RULE_ROOM) and
+-- show as many rows as fit in it, one at least; the wheel and the thumb
+-- do the rest, as for a long list.
 AR.RULE_AND = 22
-function AR.RuleTall(r) return S.rand == true or (type(r) == "table" and r.w2 ~= nil) end
+function AR.RuleHigh(r) return RULE_STEP + ((type(r) == "table" and type(r.c) == "table") and #r.c or 0) * AR.RULE_AND end
 -- From rule `top + 1`: how many rows are shown, and how high together.
 function AR.RuleFit(list, top)
     local room, used, k = AR.RULE_ROOM, 0, 0
     for at = top + 1, #list do
-        local h = RULE_STEP + (AR.RuleTall(list[at]) and AR.RULE_AND or 0)
+        local h = AR.RuleHigh(list[at])
         if k > 0 and used + h > room then break end
         used, k = used + h, k + 1
     end
@@ -8435,7 +8831,8 @@ end
 -- dragged. (`i`: the rule's place in the list, not the row's on the page.)
 function AR.RuleRowWarn(row, i, card, f)
     local why, by
-    local _, d = AR.Slot(card, f, i)
+    local r = AR.RuleList(card, f)[i]
+    local d = r and r.d or "none"
     local stop = AR.RuleStops(card, f)[i]
     local a = AR.Bank()
     if stop then why, by = "dead", stop
@@ -8444,9 +8841,8 @@ function AR.RuleRowWarn(row, i, card, f)
     local col = why == "dead" and RED or (why and GOLD or T.textDim)
     if S.rdrag == i then col = T.text end
     row.num:SetTextColor(col[1], col[2], col[3])
-    row.when:SetAlpha(why == "dead" and 0.4 or 1)
     row.act:SetAlpha(why == "dead" and 0.4 or 1)
-    if row.also then row.also:SetAlpha(why == "dead" and 0.4 or 1) end
+    row.to:SetAlpha(why == "dead" and 0.4 or 1)
     return why, by
 end
 function AR.RuleGripTip(row)
@@ -8461,7 +8857,135 @@ function AR.RuleGripTip(row)
     AR.ShowTip(row.grip, t)
     return t
 end
--- The heading's two controls, the thumb and the wheel.
+-- THE RULES' ROWS (0.1.1081; see A RULE IS "USE THIS, ON WHOM, WHEN"). A
+-- rule's own line: its number (dragged to move it), WHAT it does, WHOM
+-- that goes to (only for what goes to one: an enemy or one of the party),
+-- an "&" that adds a condition, an x that takes the rule out. Under it a
+-- line for each condition, set in: who, what is asked of them, the answer
+-- wanted (where there is one to choose), and an x. Every part is a menu of
+-- its own, so a new thing to ask is a line in a table (AR.TEST, AR.WHO,
+-- AR.PICK) and no new row here. A menu is as wide as its words; each
+-- stands after the one before it. The condition lines are a pool of the
+-- card's (`host.conds`), given out from the top at every painting. The
+-- heading's "&" of 0.1.1064 (a second line under every rule) is gone:
+-- each rule has its own. The layout is Claude's.
+function AR.RuleCondAdd(i)
+    local card, f = picked()
+    if not card or not mayRule() then return end
+    local at = AR.RuleAt(i)
+    if not AR.CondAdd(card, f, at) then
+        AR.Sound("no")
+        return
+    end
+    AR.Sound("pick")
+    -- (the rule is still among those shown when it has grown)
+    local list = AR.RuleList(card, f)
+    while at > (S.rtop or 0) + AR.RuleFit(list, S.rtop or 0) and (S.rtop or 0) < at - 1 do S.rtop = (S.rtop or 0) + 1 end
+    AR:Refresh()
+end
+function AR.RuleCondRemove(line)
+    local card, f = picked()
+    if not card or not mayRule() or not line.at then return end
+    if AR.CondDrop(card, f, line.at, line.k) then AR:Refresh() end
+end
+-- (a small x, dim until pointed at)
+function AR.RuleX(host, click)
+    local x = CreateFrame("Button", nil, host)
+    x:SetSize(16, 16)
+    x:SetFrameLevel(host:GetFrameLevel() + 4)
+    x.icon = x:CreateTexture(nil, "OVERLAY")
+    x.icon:SetSize(8, 8)
+    x.icon:SetPoint("CENTER")
+    x.icon:SetTexture(MEDIA .. "micro_clear.tga")
+    x.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+    x:SetScript("OnEnter", function(self) self.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1) end)
+    x:SetScript("OnLeave", function(self) self.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1) end)
+    x:SetScript("OnClick", click)
+    return x
+end
+-- One line of the pool: `line.at` the rule it is of (its place in the
+-- list), `line.k` which of its conditions; nothing while it is not given out.
+function AR.RuleCondMake(host, j)
+    local line = { host = host, j = j, whoOpts = {}, testOpts = {}, valOpts = {} }
+    local function cur()
+        local card, f = picked()
+        if not card or not line.at then return nil end
+        local r = AR.RuleList(card, f)[line.at]
+        return card, f, r, r and r.c[line.k] or nil
+    end
+    local function set(part)
+        return function(v)
+            local card, f = cur()
+            if not card or not mayRule() then return end
+            AR.CondSet(card, f, line.at, line.k, part, v)
+            AR:Refresh()
+        end
+    end
+    line.who = ns.Dropdown(host, {
+        options = function()
+            local o = line.whoOpts
+            for n = #o, 1, -1 do o[n] = nil end
+            local _, _, r = cur()
+            for _, s in ipairs(r and AR.CondWhos(r.d) or {}) do o[#o + 1] = { key = s, label = AR.WHO[s][1], face = AR.WHO[s][2] } end
+            return o
+        end,
+        get = function()
+            local _, _, _, c = cur()
+            return c and c.s or nil
+        end,
+        set = set("s"), h = 18, font = 9, minW = 50 })
+    line.test = ns.Dropdown(host, {
+        options = function()
+            local o = line.testOpts
+            for n = #o, 1, -1 do o[n] = nil end
+            local _, _, r, c = cur()
+            for _, t in ipairs((r and c) and AR.CondTests(r.d, c.s) or {}) do o[#o + 1] = { key = t, label = AR.TEST[t][1] } end
+            return o
+        end,
+        get = function()
+            local _, _, _, c = cur()
+            return c and c.t or nil
+        end,
+        set = set("t"), h = 18, font = 9, minW = 50 })
+    line.test:SetPoint("LEFT", line.who, "RIGHT", 3, 0)
+    line.val = ns.Dropdown(host, {
+        options = function()
+            local o = line.valOpts
+            for n = #o, 1, -1 do o[n] = nil end
+            local _, _, _, c = cur()
+            for _, v in ipairs(c and AR.CondVals(c.t) or {}) do o[#o + 1] = { key = v, label = AR.ValWord(v) } end
+            return o
+        end,
+        get = function()
+            local _, _, _, c = cur()
+            return c and c.v or nil
+        end,
+        set = set("v"), h = 18, font = 9, minW = 50 })
+    line.val:SetPoint("LEFT", line.test, "RIGHT", 3, 0)
+    line.x = AR.RuleX(host, function() AR.RuleCondRemove(line) end)
+    return line
+end
+-- A line of the pool given to condition `k` of rule `at`, `y` under the
+-- box's top (`dim`: its rule is never reached); with no rule: put away.
+function AR.RuleCondPlace(line, y, at, k, c, dim)
+    line.at, line.k, line.y = at, at and k or nil, at and y or nil
+    local on = at ~= nil
+    line.on = on
+    line.who:SetShown(on)
+    line.test:SetShown(on)
+    line.val:SetShown(on and c ~= nil and AR.CondVals(c.t) ~= nil)
+    line.x:SetShown(on)
+    if not on then return end
+    line.who:ClearAllPoints()
+    line.who:SetPoint("TOPLEFT", line.host, "TOPLEFT", 24, -y - 1)
+    line.x:ClearAllPoints()
+    line.x:SetPoint("TOPRIGHT", line.host, "TOPRIGHT", -9, -y - 2)
+    for _, w in ipairs({ line.who, line.test, line.val }) do
+        w:SetAlpha(dim and 0.4 or 1)
+        if w.Refresh then w:Refresh() end
+    end
+end
+-- The heading's two controls, the thumb, the wheel and the pool of lines.
 function AR.RulesHead(host)
     host.way = ns.Dropdown(host, {
         options = function() return AR.RULE_WAYS end,
@@ -8476,11 +9000,7 @@ function AR.RulesHead(host)
             AR:Refresh()
         end,
         h = 16, font = 9, minW = 104, menuW = 112 })
-    host.way:SetPoint("TOPRIGHT", host, "TOPRIGHT", -62, -5)
-    -- (the "&": every rule shows its second line, to be given a second
-    -- condition; pressed again, only the rules that have one do)
-    host.also = ns.Pill(host, "&", function() AR.RuleAlsoClick() end, { h = 16, pad = 6, minW = 22, font = 10 })
-    host.also:SetPoint("TOPRIGHT", host, "TOPRIGHT", -35, -5)
+    host.way:SetPoint("TOPRIGHT", host, "TOPRIGHT", -35, -5)
     host.add = ns.Pill(host, "+", function() AR.RuleAddClick() end, { h = 16, pad = 6, minW = 22, font = 10 })
     host.add:SetPoint("TOPRIGHT", host, "TOPRIGHT", -9, -5)
     host.thumb = host:CreateTexture(nil, "OVERLAY")
@@ -8489,47 +9009,16 @@ function AR.RulesHead(host)
     host.thumb:Hide()
     if host.EnableMouseWheel then host:EnableMouseWheel(true) end
     host:SetScript("OnMouseWheel", function(_, delta) AR.RuleScroll(delta) end)
+    host.conds = {}
+    -- (as many lines as the room can show at once, and never more than
+    -- every row's full count)
+    for j = 1, min(AR.RULE_ROWS * AR.RULE_CONDS, max(AR.RULE_CONDS, floor(AR.RULE_ROOM / max(1, AR.RULE_AND)))) do
+        host.conds[j] = AR.RuleCondMake(host, j)
+        AR.RuleCondPlace(host.conds[j])
+    end
 end
--- A RULE'S SECOND LINE (0.1.1064; see A RULE'S SECOND CONDITION): "and" and
--- a dropdown of every condition but "Always", "None" first. A row's one
--- line is full (number, when, what, x), so the second condition has a line
--- of its own under it: shown where the rule has one, and under every rule
--- while the heading's "&" is pressed (S.rand). The layout is Claude's.
-function AR.RuleAlsoClick()
-    if not mayRule() then return end
-    S.rand = (not S.rand) and true or nil
-    AR.Sound("pick")
-    AR:Refresh()
-end
-function AR.RuleRowAlso(row, i, host)
-    row.alsoOpts = {}
-    row.andWord = text(host, 10, false, T.textDim)
-    row.andWord:SetText("and")
-    row.also = ns.Dropdown(host, {
-        options = function()
-            for n = #row.alsoOpts, 1, -1 do row.alsoOpts[n] = nil end
-            row.alsoOpts[1] = { key = "none", label = "None" }
-            for _, w in ipairs(AR.WHENS) do
-                if w ~= "always" then row.alsoOpts[#row.alsoOpts + 1] = { key = w, label = AR.WHEN[w][1] } end
-            end
-            return row.alsoOpts
-        end,
-        get = function()
-            local card, f = picked()
-            if not card then return "none" end
-            local _, _, w2 = AR.Slot(card, f, AR.RuleAt(i))
-            return w2 or "none"
-        end,
-        set = function(v)
-            local card, f = picked()
-            if not card or not mayRule() then return end
-            AR.SetSlot(card, f, AR.RuleAt(i), nil, nil, v)
-            AR:Refresh()
-        end,
-        h = 20, font = 10, minW = 128 })
-end
--- A row put `y` under the box's top, `tall` with its second line.
-function AR.RuleRowPlace(row, y, tall)
+-- A row put `y` under the box's top, with `nc` lines of conditions under it.
+function AR.RuleRowPlace(row, y, nc)
     local host = row.host
     local function at(w, point, x, dy)
         w:ClearAllPoints()
@@ -8538,60 +9027,41 @@ function AR.RuleRowPlace(row, y, tall)
     row.zone:ClearAllPoints()
     row.zone:SetPoint("TOPLEFT", host, "TOPLEFT", 4, -y + 2)
     row.zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -y + 2)
-    row.zone:SetHeight(RULE_STEP + (tall and AR.RULE_AND or 0))
+    row.zone:SetHeight(RULE_STEP + (nc or 0) * AR.RULE_AND)
     at(row.num, "TOPLEFT", 8, -5)
     at(row.grip, "TOPLEFT", 3, 0)
-    at(row.when, "TOPLEFT", 22, 0)
-    at(row.act, "TOPRIGHT", -30, 0)
+    at(row.act, "TOPLEFT", 22, 0)
+    at(row.plus, "TOPRIGHT", -29, -3)
     at(row.x, "TOPRIGHT", -9, -3)
-    at(row.andWord, "TOPLEFT", 24, -RULE_STEP - 3)
-    at(row.also, "TOPLEFT", 48, -RULE_STEP + 2)
-    row.y, row.tall = y, tall and true or false
+    row.y, row.nc = y, nc or 0
 end
 local function makeRow(i, host)
-    local row = { whenOpts = {}, doOpts = {}, host = host, i = i }
+    local row = { doOpts = {}, toOpts = {}, host = host, i = i }
     local y = -(RULE_Y + (i - 1) * RULE_STEP)
     if i == 1 then AR.RulesHead(host) end
-    -- (the row's whole width: where a dragged rule is dropped)
+    local function cur()
+        local card, f = picked()
+        if not card then return nil end
+        return card, f, AR.RuleList(card, f)[AR.RuleAt(i)]
+    end
+    -- (the row's whole height, its conditions too: where a dragged rule is dropped)
     row.zone = CreateFrame("Frame", nil, host)
-    row.zone:SetPoint("TOPLEFT", host, "TOPLEFT", 4, y + 2)
-    row.zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, y + 2)
     row.zone:SetHeight(RULE_STEP)
     row.line = row.zone:CreateTexture(nil, "OVERLAY")
     row.line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
     row.line:SetHeight(2)
     row.line:Hide()
     row.num = text(host, 10, true, T.textDim)
-    row.num:SetPoint("TOPLEFT", host, "TOPLEFT", 8, y - 5)
     row.num:SetText(i .. ".")
     row.grip = CreateFrame("Button", nil, host)
     row.grip:SetSize(18, 22)
-    row.grip:SetPoint("TOPLEFT", host, "TOPLEFT", 3, y)
     row.grip:SetFrameLevel(host:GetFrameLevel() + 4)
     if row.grip.RegisterForDrag then pcall(row.grip.RegisterForDrag, row.grip, "LeftButton") end
     row.grip:SetScript("OnDragStart", function() AR.RuleDragStart(i) end)
     row.grip:SetScript("OnDragStop", function() AR.RuleDragEnd() end)
     row.grip:SetScript("OnEnter", function() AR.RuleGripTip(row) end)
     row.grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    row.when = ns.Dropdown(host, {
-        options = function()
-            for n = #row.whenOpts, 1, -1 do row.whenOpts[n] = nil end
-            for _, w in ipairs(AR.WHENS) do row.whenOpts[#row.whenOpts + 1] = { key = w, label = AR.WHEN[w][1] } end
-            return row.whenOpts
-        end,
-        get = function()
-            local card, f = picked()
-            if not card then return "always" end
-            return (AR.Slot(card, f, AR.RuleAt(i)))
-        end,
-        set = function(v)
-            local card, f = picked()
-            if not card or not mayRule() then return end
-            AR.SetSlot(card, f, AR.RuleAt(i), v, nil)
-            AR:Refresh()
-        end,
-        h = 22, font = 10, minW = 128 })
-    row.when:SetPoint("TOPLEFT", host, "TOPLEFT", 22, y)
+    -- (what)
     row.act = ns.Dropdown(host, {
         options = function()
             for n = #row.doOpts, 1, -1 do row.doOpts[n] = nil end
@@ -8602,38 +9072,46 @@ local function makeRow(i, host)
             return row.doOpts
         end,
         get = function()
-            local card, f = picked()
-            if not card then return "none" end
-            local _, d = AR.Slot(card, f, AR.RuleAt(i))
-            return d
+            local _, _, r = cur()
+            return r and r.d or "none"
         end,
         set = function(v)
-            local card, f = picked()
+            local card, f = cur()
             if not card or not mayRule() then return end
-            AR.SetSlot(card, f, AR.RuleAt(i), nil, v)
+            AR.RuleDo(card, f, AR.RuleAt(i), v)
             AR:Refresh()
         end,
         h = 22, font = 10, minW = 84 })
-    row.act:SetPoint("TOPRIGHT", host, "TOPRIGHT", -30, y)
+    -- (whom: only for what goes to one)
+    row.to = ns.Dropdown(host, {
+        options = function()
+            for n = #row.toOpts, 1, -1 do row.toOpts[n] = nil end
+            local _, _, r = cur()
+            local kind = r and AR.Aims(r.d)
+            for _, k in ipairs(kind and AR.TO_LIST[kind] or {}) do row.toOpts[#row.toOpts + 1] = { key = k, label = AR.PICK[k][1] } end
+            return row.toOpts
+        end,
+        get = function()
+            local _, _, r = cur()
+            return r and AR.PickOf(r) or nil
+        end,
+        set = function(v)
+            local card, f = cur()
+            if not card or not mayRule() then return end
+            AR.RuleOn(card, f, AR.RuleAt(i), v)
+            AR:Refresh()
+        end,
+        h = 22, font = 10, minW = 92 })
+    row.to:SetPoint("LEFT", row.act, "RIGHT", 4, 0)
+    -- (one more condition)
+    row.plus = ns.Pill(host, "&", function() AR.RuleCondAdd(i) end, { h = 16, pad = 5, minW = 20, font = 9 })
     -- (the x: the rule taken out; dim until pointed at, as the page's own)
-    row.x = CreateFrame("Button", nil, host)
-    row.x:SetSize(16, 16)
-    row.x:SetPoint("TOPRIGHT", host, "TOPRIGHT", -9, y - 3)
-    row.x:SetFrameLevel(host:GetFrameLevel() + 4)
-    row.x.icon = row.x:CreateTexture(nil, "OVERLAY")
-    row.x.icon:SetSize(8, 8)
-    row.x.icon:SetPoint("CENTER")
-    row.x.icon:SetTexture(MEDIA .. "micro_clear.tga")
-    row.x.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
-    row.x:SetScript("OnEnter", function(self) self.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1) end)
-    row.x:SetScript("OnLeave", function(self) self.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1) end)
-    row.x:SetScript("OnClick", function() AR.RuleRemove(i) end)
-    AR.RuleRowAlso(row, i, host)
-    AR.RuleRowPlace(row, -y, false)
+    row.x = AR.RuleX(host, function() AR.RuleRemove(i) end)
+    AR.RuleRowPlace(row, -y, 0)
     return row
 end
 -- The page's rules card filled for a card: the rows from where the list is
--- scrolled to, each marked; and the thumb.
+-- scrolled to, each marked, its conditions' lines under it; and the thumb.
 function AR.RulesPaint(p, card, f, pageH)
     local list = AR.RuleList(card, f)
     local n = #list
@@ -8641,40 +9119,39 @@ function AR.RulesPaint(p, card, f, pageH)
     local topMost = AR.RuleTopMost(list)
     S.rtop = max(0, min(topMost, S.rtop or 0))
     local showN, high = AR.RuleFit(list, S.rtop)
-    local used = 0
+    local host = p.rbox
+    local used, j = 0, 0
     for i, row in ipairs(rows) do
         local at = S.rtop + i
         local shown = i <= showN
-        -- (its second line: where the rule has a second condition, and
-        -- under every rule while the heading's "&" is pressed)
-        local tall = shown and AR.RuleTall(list[at]) or false
-        AR.RuleRowPlace(row, RULE_Y + used, tall)
-        -- (a row there is no rule for keeps its place under the others)
-        used = used + RULE_STEP + (tall and AR.RULE_AND or 0)
-        row.andWord:SetShown(tall)
-        row.also:SetShown(tall)
-        if tall and row.also.Refresh then row.also:Refresh() end
+        local r = shown and list[at] or nil
+        local nc = r and #r.c or 0
+        AR.RuleRowPlace(row, RULE_Y + used, nc)
         row.on = shown
         row.num:SetShown(shown)
-        row.when:SetShown(shown)
         row.act:SetShown(shown)
+        row.to:SetShown(shown and AR.Aims(r.d) ~= nil)
+        row.plus:SetShown(shown and nc < AR.RULE_CONDS)
         row.x:SetShown(shown)
         row.grip:SetShown(shown)
         row.zone:SetShown(shown)
+        local why
         if shown then
             row.num:SetText(at .. ".")
-            if row.when.Refresh then row.when:Refresh() end
             if row.act.Refresh then row.act:Refresh() end
-            local okW, errW = pcall(AR.RuleRowWarn, row, at, card, f)
-            if not okW and MinimalUIDB then MinimalUIDB.arenarulefail = tostring(errW) end
+            if row.to.Refresh then row.to:Refresh() end
+            local okW, got = pcall(AR.RuleRowWarn, row, at, card, f)
+            if okW then why = got elseif MinimalUIDB then MinimalUIDB.arenarulefail = tostring(got) end
         end
+        for k = 1, nc do
+            j = j + 1
+            if host.conds and host.conds[j] then AR.RuleCondPlace(host.conds[j], RULE_Y + used + RULE_STEP + (k - 1) * AR.RULE_AND, at, k, r.c[k], why == "dead") end
+        end
+        -- (a row there is no rule for keeps its place under the others)
+        used = used + RULE_STEP + nc * AR.RULE_AND
     end
-    local host = p.rbox
+    for k = j + 1, host.conds and #host.conds or 0 do AR.RuleCondPlace(host.conds[k]) end
     if host.way and host.way.Refresh then host.way:Refresh() end
-    if host.also then
-        host.also.on = S.rand == true
-        if host.also.Repaint then host.also:Repaint() end
-    end
     if host.thumb then
         local more = showN < n
         host.thumb:SetShown(more)
