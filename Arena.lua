@@ -1069,11 +1069,10 @@ function AR.PartyLevel(party)
 end
 -- The level a party of level `lvl` meets its foes at in a zone: its own,
 -- held to the zone's levels (no party: the zone's lowest); or `want`, the
--- level chosen (AR:Level), where that is higher and the zone goes so high.
+-- level chosen (AR:Level), held to the zone's the same.
 function AR.MeetLevel(zone, lvl, want)
-    local L = max(zone.lo, min(zone.hi, plain(lvl) and lvl or zone.lo))
-    if plain(want) and want > L then L = min(zone.hi, floor(want)) end
-    return L
+    if plain(want) then return max(zone.lo, min(zone.hi, floor(want))) end
+    return max(zone.lo, min(zone.hi, plain(lvl) and lvl or zone.lo))
 end
 local function nearest(list, L)
     local best, out = nil, {}
@@ -9811,10 +9810,17 @@ end
 -- zones up a bit? do we have data enough in the bestiary to have subzones"
 -- (the book keeps a creature's zone and nothing finer: none yet, they are
 -- written down from this version on), and "Do both". So: a second menu
--- beside the zone's, from the party's own level to the zone's highest;
--- kept with the deck (`a.lvl`; nil = the party's own, which rises with
--- it), forgotten when another zone is chosen, and never under the party's
--- own level (Claude's: nobody asked for easier fights).
+-- beside the zone's; kept with the deck (`a.lvl`; nil = the party's own,
+-- which rises with it), forgotten when another zone is chosen.
+-- EVERY LEVEL OF THE ZONE (0.1.1074). It began at the party's own level
+-- (Claude's: "nobody asked for easier fights"). The player: "does this
+-- mean it doesn't DEFAULT to lower than my level? or that i can never
+-- select it at all? what if i get a new card i need to level up?", and
+-- "extend the list down to the zone's lowest level". So the list is the
+-- zone's levels, the party's own marked; a level chosen stands until
+-- another is, also once the party has risen past it (it may have been
+-- chosen for being lower). A win pays by how unlikely it was (AR.XpFor),
+-- so an easy level pays little.
 function AR.LevelNow(a, zone, party)
     if type(zone) ~= "table" then return nil end
     return AR.MeetLevel(zone, AR.PartyLevel(party), type(a) == "table" and a.lvl or nil)
@@ -9825,8 +9831,8 @@ function AR:Level(l)
     local z, moved = S.land, false
     if z and plain(l) and not AR.Locked(a) then
         local own = AR.MeetLevel(z, AR.PartyLevel(S.party))
-        if l >= own and l <= z.hi and l ~= AR.LevelNow(a, z, S.party) then
-            a.lvl, moved = l > own and l or nil, true
+        if l >= z.lo and l <= z.hi and l ~= AR.LevelNow(a, z, S.party) then
+            a.lvl, moved = l ~= own and l or nil, true
         end
     end
     self:Refresh()
@@ -9840,7 +9846,8 @@ function AR.LevelMake(w)
             local o, z = w.levelOpts, S.land
             for n = #o, 1, -1 do o[n] = nil end
             if z then
-                for l = AR.MeetLevel(z, AR.PartyLevel(S.party)), z.hi do o[#o + 1] = { key = l, label = "Level " .. l, face = "Lv " .. l } end
+                local own = AR.MeetLevel(z, AR.PartyLevel(S.party))
+                for l = z.lo, z.hi do o[#o + 1] = { key = l, label = "Level " .. l .. (l == own and "  party" or ""), face = "Lv " .. l } end
             end
             return o
         end,
