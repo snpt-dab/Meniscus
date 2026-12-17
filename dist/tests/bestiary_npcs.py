@@ -782,36 +782,66 @@ check("10e yours alone: on what is shown of a creature others know too, and neve
 
 # (0.1.1075, the main thread's: how many of a creature were first seen in each subzone, beside the subzone's zone, so that one seen once at a
 # place's edge can be told from those that live there. r.sn, a list of its own: r.sz is as the Arena thread wrote it.)
+# (0.1.1076: with six on file the least seen makes room for a new place, between equals the later by name. The Arena thread, of the six that
+# never gave way: "a later real home can never enter". So of the six camps above, each seen once, the fourth put out Thelsamar, the fifth Stone
+# Cairn Lake and the sixth the fifth; the mine, seen three times, stays.)
 ex("""
 function cnt(id, sub) local t = rec(id).sn; return type(t) == "table" and t[sub] or nil end
-c1 = { cnt(70, "Jasperlode Mine"), cnt(70, "Stone Cairn Lake"), cnt(70, "Thelsamar"), cnt(70, "Camp 3") }; c1none = cnt(70, "Camp 4")
-nKept = 0; for _ in pairs(rec(70).sn) do nKept = nKept + 1 end
+function lay(r) local t = {}; for k, z in pairs(r.sz or {}) do t[#t + 1] = k .. ":" .. tostring(type(r.sn) == "table" and r.sn[k] or nil) end; table.sort(t); return table.concat(t, " | ") end
+function kept(r) local n = 0; for _ in pairs(r.sn or {}) do n = n + 1 end; return n end
+p1, nKept = lay(rec(70)), kept(rec(70))
 before = CHANGES; one(70, "E1", "Jasperlode Mine"); fullCount, saidCount = cnt(70, "Jasperlode Mine"), CHANGES - before
 one(70, "E1", "Jasperlode Mine"); sameAgain = cnt(70, "Jasperlode Mine")
-one(70, "E2", "Camp 5"); refused, stillSix = cnt(70, "Camp 5"), rec(70).sz["Camp 5"]
-one(70, "E2b", ""); one(70, "E2c", "Elwynn Forest"); noPlace = cnt(70, "") or cnt(70, "Elwynn Forest")
-rec(70).sn = nil; one(70, "E3", "Thelsamar", "Loch Modan"); oldOne, oldOther, oldZone = cnt(70, "Thelsamar"), cnt(70, "Jasperlode Mine"), rec(70).sz["Thelsamar"]
-rec(70).sn = "x"; one(70, "E4", "Thelsamar", "Loch Modan"); spoilt = cnt(70, "Thelsamar")
-rec(70).sn["Thelsamar"] = "many"; one(70, "E5", "Thelsamar", "Loch Modan"); spoiltOne = cnt(70, "Thelsamar")
-one(70, "E5b", "Thelsamar", "Loch Modan"); goesOn = cnt(70, "Thelsamar")
-rec(70).sn["Stone Cairn Lake"] = 0; one(70, "E5c", "Stone Cairn Lake"); underOne = cnt(70, "Stone Cairn Lake")
+one(70, "E2b", ""); one(70, "E2c", "Elwynn Forest"); noPlace, p2 = cnt(70, "") or cnt(70, "Elwynn Forest"), lay(rec(70))
+before = CHANGES; one(70, "E2", "Camp 5"); p3, saidRoom, zoneRoom = lay(rec(70)), CHANGES - before, rec(70).sz["Camp 5"]
+
+f = {}; for _, k in ipairs({ "A", "B", "C", "D", "E", "F" }) do B.AddSub(f, "Z", k) end
+for i = 1, 3 do B.AddSub(f, "Z", "A"); B.AddSub(f, "Z", "B"); B.AddSub(f, "Z", "F") end; B.AddSub(f, "Z", "D")
+f0 = lay(f); madeRoom = B.AddSub(f, "Y", "Home"); f1, homeZone, goneE, goneEz, f1n = lay(f), f.sz["Home"], f.sn["E"], f.sz["E"], kept(f)
+B.AddSub(f, "Y", "Home"); B.AddSub(f, "Y", "Home"); B.AddSub(f, "Z", "Stray"); f2 = lay(f)
+B.AddSub(f, "Z", "Stray2"); f3 = lay(f)
+B.AddSub(f, "Z", "E"); f4, f4n = lay(f), kept(f)
+
+function six(sn) return { sz = { A = "Z", B = "Z", C = "Z", D = "Z", E = "Z", F = "Z" }, sn = sn } end
+g = six({ A = 2, B = 2, C = 2, D = 2, F = 2 }); B.AddSub(g, "Z", "G"); g1 = lay(g)
+g = six({ A = 2, B = 2, C = "many", D = 2, E = 2, F = 2 }); B.AddSub(g, "Z", "G"); g2 = lay(g)
+g = six({ A = 2, B = 0, C = 2, D = 2, E = 2, F = 2 }); B.AddSub(g, "Z", "G"); g3 = lay(g)
+g = six(nil); B.AddSub(g, "Z", "G"); g4 = lay(g)
+g = six({ A = 2, B = 2, C = 2, D = 2, E = 2, F = 2 }); g.sz["H"], g.sz["I"] = "Z", "Z"; B.AddSub(g, "Z", "G"); g5 = lay(g)
+was = B.SUB_MOST; B.SUB_MOST = 0; g = {}; none = B.AddSub(g, "Z", "G"); g6 = lay(g); B.SUB_MOST = was
+
+rec(70).sn = nil; one(70, "E3", "Camp 1"); oldOne, oldOther, oldZone = cnt(70, "Camp 1"), cnt(70, "Jasperlode Mine"), rec(70).sz["Camp 1"]
+rec(70).sn = "x"; one(70, "E4", "Camp 1"); spoilt = cnt(70, "Camp 1")
+rec(70).sn["Camp 1"] = "many"; one(70, "E5", "Camp 1"); spoiltOne = cnt(70, "Camp 1")
+one(70, "E5b", "Camp 1"); goesOn = cnt(70, "Camp 1")
+rec(70).sn["Camp 2"] = 0; one(70, "E5c", "Camp 2"); underOne = cnt(70, "Camp 2")
 IsInInstance = function() return true, "party" end; GetInstanceInfo = function() return "Deep Hall" end
-one(70, "E6", "Thelsamar"); insideCount = cnt(70, "Thelsamar")
+one(70, "E6", "Camp 1"); insideCount = cnt(70, "Camp 1")
 IsInInstance, GetInstanceInfo = nil, nil
 fresh = {}; madeNew, madeN = B.AddSub(fresh, "Z", "S"), fresh.sn and fresh.sn["S"]; madeAgain, madeN2 = B.AddSub(fresh, "Z", "S"), fresh.sn["S"]
 one(60, "E7", "The Smithy", "Far Zone"); viewN = B.view(60).sn and B.view(60).sn["The Smithy"]
 ns.commands.bestiary("export"); outSn, outThere2 = MinimalUIDB.bestiaryOut.r[70].sn, MinimalUIDB.bestiaryOut.r[70].n
 SPOT.sub, SPOT.zone = "Trade District", nil
 """)
-check('10f each one first seen in a subzone on file is counted there: three in the mine, one at each other place, none for a place not kept; a count for every place kept and no other',
-      [ev('c1[%d]' % i) for i in range(1, 5)] == [3, 1, 1, 1] and ev('c1none') is None and ev('nKept') == 6, ([ev('c1[%d]' % i) for i in range(1, 5)], ev('c1none'), ev('nKept')))
-check('10g with six places on file a known one still counts, and says nothing; the same one looked at again is not counted twice; a seventh place is neither kept nor counted; no subzone is none',
-      ev('fullCount') == 4 and ev('saidCount') == 0 and ev('sameAgain') == 4 and ev('refused') is None and ev('stillSix') is None and ev('noPlace') is None, (ev('fullCount'), ev('saidCount'), ev('sameAgain'), ev('refused'), ev('noPlace')))
-check('10h a place on file from before the counts stands for one seen: the next is the second, its zone as it was, the other places untouched; a spoilt list or number, or a number under one, is made anew and goes on',
-      ev('oldOne') == 2 and ev('oldOther') is None and ev('oldZone') == 'Loch Modan' and ev('spoilt') == 2 and ev('spoiltOne') == 2 and ev('goesOn') == 3 and ev('underOne') == 2, (ev('underOne'), ev('oldOne'), ev('oldOther'), ev('oldZone'), ev('spoilt'), ev('spoiltOne'), ev('goesOn')))
-check('10i never counted inside an instance; a new place begins at one and is the only thing said as a change',
+check('10f each one first seen in a subzone on file is counted there, and of the camps each later one took the place of the least seen, the later by name; the mine stays; a count for every place kept and no other',
+      ev('p1') == 'Camp 1:1 | Camp 2:1 | Camp 3:1 | Camp 4:1 | Camp 6:1 | Jasperlode Mine:3' and ev('nKept') == 6, (ev('p1'), ev('nKept')))
+check('10g with six places on file a known one still counts, puts nothing out and says nothing; the same one looked at again is not counted twice; no subzone is none and puts nothing out',
+      ev('fullCount') == 4 and ev('saidCount') == 0 and ev('sameAgain') == 4 and ev('noPlace') is None and ev('p2') == 'Camp 1:1 | Camp 2:1 | Camp 3:1 | Camp 4:1 | Camp 6:1 | Jasperlode Mine:4', (ev('fullCount'), ev('saidCount'), ev('sameAgain'), ev('noPlace'), ev('p2')))
+check('10h a new place with six on file comes in at one with its zone, said as a change, and the least seen goes',
+      ev('p3') == 'Camp 1:1 | Camp 2:1 | Camp 3:1 | Camp 4:1 | Camp 5:1 | Jasperlode Mine:4' and ev('saidRoom') == 1 and ev('zoneRoom') == 'Elwynn Forest', (ev('p3'), ev('saidRoom'), ev('zoneRoom')))
+check('10i a home found late comes in: the least seen makes room (of two seen once, the later by name) and its count goes with it',
+      ev('f0') == 'A:4 | B:4 | C:1 | D:2 | E:1 | F:4' and ev('madeRoom') is True and ev('f1') == 'A:4 | B:4 | C:1 | D:2 | F:4 | Home:1' and ev('homeZone') == 'Y' and ev('goneE') is None and ev('goneEz') is None and ev('f1n') == 6,
+      (ev('f0'), ev('madeRoom'), ev('f1'), ev('homeZone'), ev('goneE'), ev('f1n')))
+check('10j the home then stays and strays come and go: a stray puts out the least seen, the next stray the first; a place put out comes back at one',
+      ev('f2') == 'A:4 | B:4 | D:2 | F:4 | Home:3 | Stray:1' and ev('f3') == 'A:4 | B:4 | D:2 | F:4 | Home:3 | Stray2:1' and ev('f4') == 'A:4 | B:4 | D:2 | E:1 | F:4 | Home:3' and ev('f4n') == 6, (ev('f2'), ev('f3'), ev('f4'), ev('f4n')))
+check('10k making room: a place with no number, a spoilt one or one under one stands for one seen; with no numbers at all the later by name goes and none is made up; more than six on file come down to six; a most of nothing keeps nothing',
+      ev('g1') == 'A:2 | B:2 | C:2 | D:2 | F:2 | G:1' and ev('g2') == 'A:2 | B:2 | D:2 | E:2 | F:2 | G:1' and ev('g3') == 'A:2 | C:2 | D:2 | E:2 | F:2 | G:1' and ev('g4') == 'A:nil | B:nil | C:nil | D:nil | E:nil | G:1'
+      and ev('g5') == 'A:2 | B:2 | C:2 | D:2 | E:2 | G:1' and ev('none') is False and ev('g6') == '', (ev('g1'), ev('g2'), ev('g3'), ev('g4'), ev('g5'), ev('none'), ev('g6')))
+check('10l a place on file from before the counts stands for one seen: the next is the second, its zone as it was, the other places untouched; a spoilt list or number, or a number under one, is made anew and goes on',
+      ev('oldOne') == 2 and ev('oldOther') is None and ev('oldZone') == 'Elwynn Forest' and ev('spoilt') == 2 and ev('spoiltOne') == 2 and ev('goesOn') == 3 and ev('underOne') == 2, (ev('underOne'), ev('oldOne'), ev('oldOther'), ev('oldZone'), ev('spoilt'), ev('spoiltOne'), ev('goesOn')))
+check('10m never counted inside an instance; a new place begins at one and is the only thing said as a change',
       ev('insideCount') == 3 and ev('madeNew') is True and ev('madeN') == 1 and ev('madeAgain') is False and ev('madeN2') == 2, (ev('insideCount'), ev('madeNew'), ev('madeN'), ev('madeAgain'), ev('madeN2')))
-check('10j the counts are yours alone too: on what is shown, never set down for sharing', ev('viewN') == 2 and ev('outSn') is None and ev('outThere2') == 'Mine Kobold' and ev('B.OWN_ONLY.sn') is True, (ev('viewN'), ev('outSn'), ev('outThere2')))
+check('10n the counts are yours alone too: on what is shown, never set down for sharing', ev('viewN') == 2 and ev('outSn') is None and ev('outThere2') == 'Mine Kobold' and ev('B.OWN_ONLY.sn') is True, (ev('viewN'), ev('outSn'), ev('outThere2')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

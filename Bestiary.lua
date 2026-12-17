@@ -345,17 +345,35 @@ end
 -- left as it was written. A subzone on file from before the counts has no
 -- number: it stands for one. A count going up is no change to be said
 -- (nothing is drawn from it), so it answers false as before. Yours alone.
+-- MAKING ROOM (0.1.1076; the Arena thread, of the six that never gave way:
+-- "a creature that roams or lives in two zones fills its six with whatever
+-- was seen first, and a later real home can never enter"). With SUB_MOST on
+-- file the LEAST SEEN makes room for a new place, between equals the later
+-- by name, and its count goes with it. So a stray leaves at the next new
+-- place and where the creature lives stays; a place put out and met again
+-- begins at one.
 B.SUB_MOST = 6
+local function subSeen(r, sub)
+    local n = r.sn[sub]
+    return type(n) == "number" and n >= 1 and n or 1
+end
 function B.AddSub(r, z, sub)
     if not (type(r) == "table" and str(z) and str(sub)) or sub == z then return false end
     if type(r.sz) ~= "table" then r.sz = {} end
     if type(r.sn) ~= "table" then r.sn = {} end
     if r.sz[sub] ~= nil then
-        local n = r.sn[sub]
-        r.sn[sub] = (type(n) == "number" and n >= 1 and n or 1) + 1
+        r.sn[sub] = subSeen(r, sub) + 1
         return false
     end
-    if count(r.sz) >= B.SUB_MOST then return false end
+    while count(r.sz) >= B.SUB_MOST do
+        local out, least
+        for k in pairs(r.sz) do
+            local n = subSeen(r, k)
+            if out == nil or n < least or (n == least and tostring(k) > tostring(out)) then out, least = k, n end
+        end
+        if out == nil then return false end
+        r.sz[out], r.sn[out] = nil, nil
+    end
     r.sz[sub] = z
     r.sn[sub] = 1
     return true
