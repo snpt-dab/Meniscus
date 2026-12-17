@@ -7260,6 +7260,11 @@ local function makeCard(i, host)
     box:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -22)
     box:SetHeight(72)
     ns.RoundedRect(box, -6, 0, 6, 0.115, 0.115, 0.13, 1)
+    -- (kept by name HERE: further down this function a second local called
+    -- `box`, the frame of the rising numbers laid on the PICTURE, hides
+    -- this one. 0.1.1083 handed that one to the discs and the line it says,
+    -- and both stood on the picture: seen in game)
+    c.sayBox = box
     c.quote = text(box, 9, false, T.textDim)
     c.quote:SetPoint("TOPLEFT", 8, -6)
     c.quote:SetPoint("BOTTOMRIGHT", -8, 6)
@@ -7283,11 +7288,11 @@ local function makeCard(i, host)
     over:SetFrameLevel(c:GetFrameLevel() + 12)
     c.floats = {}
     -- (their own frame, which undoes the card's scale: see `float`)
-    local okB, box = pcall(CreateFrame, "Frame", nil, over)
-    if okB and box then
-        box:SetAllPoints(over)
-        box:SetFrameLevel(c:GetFrameLevel() + 14)
-        c.floatBox = box
+    local okB, fbox = pcall(CreateFrame, "Frame", nil, over)
+    if okB and fbox then
+        fbox:SetAllPoints(over)
+        fbox:SetFrameLevel(c:GetFrameLevel() + 14)
+        c.floatBox = fbox
     end
     for n = 1, 5 do c.floats[n] = AR.FloatMake(c.floatBox or over, c:GetFrameLevel() + 14) end
     c.over = over
@@ -7296,9 +7301,9 @@ local function makeCard(i, host)
     c.pips = makePips(over, 9, 12, "TOPLEFT", 6, -6)
     -- its suit, on the picture's other corner
     c.suit = makeSuit(over, 18, "TOPRIGHT", -5, -5, true)
-    -- what it can do that takes turns to come back, on the lower edge
-    c.sayBox = box
-    makeMarks(c, box)
+    -- what it can do that takes turns to come back: in the box under the
+    -- picture (c.sayBox)
+    makeMarks(c, c.sayBox)
     -- under the card: its level and xp; in a fight, its fate
     -- (a text of `win.words`, the frame over the sides: one of the window
     -- itself is drawn under a side's ground and never seen)
