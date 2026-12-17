@@ -31,7 +31,7 @@ def cut(s, a, b, after=0):
     return s[i:s.index(b, i + after)]
 HELP = cut(BOOK, "-- ── The game's own spells window is left to the game (0.1.824)", '\nend\n', BOOK.index('function ns.TalentsClicker') - BOOK.index("-- ── The game's own spells window is left to the game (0.1.824)")) + '\nend\n'
 FLOW = cut(BOOK, 'local function binding()', '-- ── Click casting: a binding follows the rank you train')
-PILL = cut(BOOK, '        local over = ns.TalentsClicker("MeniscusTalentsPill", tal)', '        anchor = tal')
+PILL = cut(BOOK, '        local over = ns.TalentsClicker("MeniscusTalentsPill", tal, "the pill")', '        anchor = tal')
 MARK = cut(EXTRAS, 'local function buildTalentMark()', '-- ── Training points waiting')
 CMD = cut(BOOK, 'ns.commands.spellswin = function(rest)', '\nend\n') + '\nend\n'
 SNAP = cut(CORE, '-- WHO PLACES THE BARS AS OURS (0.1.824', "-- WHAT OF THE GAME'S CARRIES OUR MARK (0.1.788")

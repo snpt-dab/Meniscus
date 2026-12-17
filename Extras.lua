@@ -5405,7 +5405,7 @@ local function buildTalentMark()
     -- is put where the mark is, out of a fight only, twice a second while
     -- the mark is up. The click below is the old way, reached where the
     -- button could not be made or is put aside.
-    local over = ns.TalentsClicker and ns.TalentsClicker("MeniscusTalentsMark", UIParent)
+    local over = ns.TalentsClicker and ns.TalentsClicker("MeniscusTalentsMark", UIParent, "the mark")
     local function old() return not over or (MinimalUIDB ~= nil and MinimalUIDB.spellswinOld == true) end
     chip.click = function()
         if InCombatLockdown() or not old() then return end

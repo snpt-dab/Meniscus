@@ -417,7 +417,7 @@ check('D5: "Filters" somewhere it can\'t be: the usual height', w.eval(p + '[5]'
 # the wiring outside the block (the window's look, its going, the events)
 check('D: the list updates the game sends are counted where they are heard, and the offer looked at', 'PF.updates = (PF.updates or 0) + 1' in SRC and 'pcall(PF.Again.Look)' in SRC)
 check('D: the announcements of a list are counted', 'PF.shows = (PF.shows or 0) + 1' in SRC)
-check("D: a fight's start and end are heard", '"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do' in SRC and 'pcall(PF.Again.Fight, e == "PLAYER_REGEN_DISABLED")' in SRC)
+check("D: a fight's start and end are heard", '"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED"' in SRC and 'pcall(PF.Again.Fight, e == "PLAYER_REGEN_DISABLED")' in SRC)
 check('D: the window gone, the offer goes', 'f:HookScript("OnHide", function() pcall(PF.Again.Withdraw) end)' in SRC)
 check("D: the button keeps to the pill at the window's own look", 'if ag and (ag.on or ag.up) then pcall(ag.Seat) end' in SRC)
 # (0.1.910: our own window for an NPC's list does set that filter, in the block before; the pet's code is what is meant)

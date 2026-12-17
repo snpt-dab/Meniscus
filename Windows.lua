@@ -74,29 +74,32 @@ local function dockBottom()
     return 150
 end
 
-local function place(f, side)
-    if locked(f) then pending[f] = "place" return end
-    if side == "pin" then side = PINNED[hooked[f]] or "right" end
-    seated[f] = side
+-- A side's place for a window: the corner (its own and the screen's) and how
+-- far from it, in the window's own units.
+local function spot(f, side)
     local s = f:GetScale()
     if not s or s <= 0 then s = 1 end
     local sh = UIParent:GetHeight()
     local h = (f:GetHeight() or 0) * s
-    seating[f] = true
-    f:ClearAllPoints()
     if side == "center" then
         local y = MAP_FLOOR + math.max(0, (sh - 10 - MAP_FLOOR - h) / 2)
         if y + h > sh - 10 then y = math.max(10, sh - 10 - h) end
-        f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, y / s)
-    else
-        local y = dockBottom()
-        if y + h > sh - 10 then y = math.max(10, sh - 10 - h) end
-        if side == "right" then
-            f:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -MARGIN / s, y / s)
-        else
-            f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", MARGIN / s, y / s)
-        end
+        return "BOTTOM", 0, y / s
     end
+    local y = dockBottom()
+    if y + h > sh - 10 then y = math.max(10, sh - 10 - h) end
+    if side == "right" then return "BOTTOMRIGHT", -MARGIN / s, y / s end
+    return "BOTTOMLEFT", MARGIN / s, y / s
+end
+
+local function place(f, side)
+    if locked(f) then pending[f] = "place" return end
+    if side == "pin" then side = PINNED[hooked[f]] or "right" end
+    seated[f] = side
+    local p, x, y = spot(f, side)
+    seating[f] = true
+    f:ClearAllPoints()
+    f:SetPoint(p, UIParent, p, x, y)
     seating[f] = nil
 end
 
@@ -261,6 +264,18 @@ function ns.WindowSeat(f)
     return true
 end
 function ns.WindowSeatedAt(f) return f and seated[f] or nil end
+-- (0.1.1052) Where a window of the docks' would be put if it opened now: the
+-- corner, how far from it in the window's own units, and the side. Nothing
+-- is moved. For the talents window, which guarded code of ours puts there
+-- in a fight (Spellbook.lua, "The talents window's place in a fight").
+function ns.WindowSpot(f)
+    local name = f and hooked[f]
+    if not name then return nil end
+    local side = guessSide(f, name)
+    if side == "pin" then side = PINNED[name] or "right" end
+    local p, x, y = spot(f, side)
+    return p, x, y, side
+end
 
 local function dropSpecial(name)
     for i = #UISpecialFrames, 1, -1 do

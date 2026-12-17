@@ -999,15 +999,88 @@ local function petName()
 end
 local petListeners = {}
 function ns.OnPetTrainList(fn) petListeners[#petListeners + 1] = fn end
+-- WHAT IS WRITTEN DOWN, AND WHAT IS NOT (0.1.1052). Seen on a tester's
+-- hunter: "the green mark shows up on login and shows a lot of abilities
+-- she's already learned". READ, two faults that add up:
+--   1. The first list of a login, got by ONE cast of Beast Training, calls
+--      every skill one the pet can learn, the known ones too (on record,
+--      0.1.889: "7 lines (7 can learn, 0 can't yet, 0 known)" where one was
+--      to learn). The mark's own first click casts twice and gets a right
+--      list (0.1.890); the spellbook or a bar casts once. That wrong list
+--      was written down like any other.
+--   2. A window that lists NOTHING was never written down (an empty list
+--      is also a window still filling), and a pet with nothing left to
+--      learn has an empty right list: so what fault 1 wrote stayed on file
+--      for good, and the mark came up from it at every login.
+-- Now: a list in which every line reads as one to learn, while it is the
+-- first of a login, not got by the mark's two casts, and nothing has been
+-- bought, is not written (FILE.Doubt; what is on file stays). And a window
+-- that lists nothing for a second, with "can learn" shown, takes the
+-- skills to learn off the list on file; those for a later level stay
+-- unless the window would list them too ("can't yet" shown).
+-- MinimalUIDB.petfile counts what was done, in words.
+local FILE = { WAIT = 0.9, RUN = 1.6 }
+TR.PetFile = FILE
+function FILE.Note(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.petfile
+    if type(t) ~= "table" then t = {}; MinimalUIDB.petfile = t end
+    t[what] = (t[what] or 0) + 1
+end
+function FILE.Filter(k)
+    if type(GetTrainerServiceTypeFilter) ~= "function" then return nil end
+    local ok, on = pcall(GetTrainerServiceTypeFilter, k)
+    if not ok or secret(on) then return nil end
+    return on and true or false
+end
+-- The time of the wrong list: the first list of a session that began with
+-- a login (FILE.fresh, from the module's events), the mark not having cast
+-- twice (ns.petTwiceAt, Extras.lua), nothing bought yet.
+function FILE.Doubt()
+    local pf = TR.PetFilter
+    return FILE.fresh == true and (pf and pf.openings or 0) <= 1 and ns.petTwiceAt == nil and ns.petBoughtAt == nil
+end
+-- The mark of the wrong list (the rule of PF.Suspect below): several lines,
+-- every one to learn.
+function FILE.Suspect(n, avail) return num(n) and n > 1 and avail == n end
+-- What is left of a list when the window lists nothing: the skills for a
+-- later level, unless the window would be listing those too.
+function FILE.Emptied(old, cantYetShown)
+    local new = {}
+    if not cantYetShown then
+        for _, e in ipairs(old) do
+            if type(e) == "table" and e.a ~= true then new[#new + 1] = e end
+        end
+    end
+    return new
+end
+function FILE.Empty(pet)
+    local now = GetTime()
+    if not FILE.emptyLast or now - FILE.emptyLast > FILE.RUN then FILE.emptyFirst = now end
+    FILE.emptyLast = now
+    if now - FILE.emptyFirst < FILE.WAIT then return false end
+    if FILE.Filter("available") ~= true then return false end
+    local book = petBook(false)
+    local old = book and book[pet]
+    if type(old) ~= "table" or #old == 0 then return false end
+    local new = FILE.Emptied(old, FILE.Filter("unavailable") == true)
+    if #new == #old then return false end
+    book[pet] = new
+    FILE.Note("the window lists nothing: the skills to learn taken off the list on file")
+    for _, fn in ipairs(petListeners) do pcall(fn) end
+    return true
+end
 local function petCache()
     if not TR.pass then return end
     local pet = petName()
     local n = type(GetNumTrainerServices) == "function" and call(GetNumTrainerServices) or 0
-    if not pet or not num(n) or n == 0 then return end
-    local list = {}
+    if not pet or not num(n) then return end
+    if n == 0 then FILE.Empty(pet) return end
+    local list, avail = {}, 0
     for i = 1, n do
         local okI, name, typ, _, req, sub = pcall(GetTrainerServiceInfo, i)
         local okC, cost = pcall(GetTrainerServiceCost, i)
+        if okI and typ == "available" then avail = avail + 1 end
         if okI and okC and type(name) == "string" and not secret(name) and typ ~= "used" and typ ~= "header"
             and num(cost) and cost > 0 then
             local free = true -- nothing but the pet's level in the way
@@ -1025,6 +1098,13 @@ local function petCache()
             list[#list + 1] = { n = name .. ((type(sub) == "string" and sub ~= "") and (" (" .. sub .. ")") or ""),
                                 c = cost, l = num(req) and req or 0, free = free, a = typ == "available" }
         end
+    end
+    if FILE.Doubt() and FILE.Suspect(n, avail) then
+        if not FILE.doubted then
+            FILE.doubted = true
+            FILE.Note("not written: the first list of a login, every line called one to learn")
+        end
+        return
     end
     local book = petBook(true)
     if not book then return end
@@ -1622,12 +1702,16 @@ function TR:OnInit(db)
     self.db = db
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "TRAINER_SHOW", "TRAINER_CLOSED", "TRAINER_UPDATE", "PLAYER_MONEY", "ADDON_LOADED",
-                         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+                         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     ev:SetScript("OnEvent", function(_, e, arg)
         if e == "ADDON_LOADED" then
             if arg == "Blizzard_TrainerUI" then ghost(_G.ClassTrainerFrame) end
+        elseif e == "PLAYER_ENTERING_WORLD" then
+            -- (0.1.1052: did this session begin with a login? The first
+            -- entering of the world says; for the pet's list on file.)
+            if TR.PetFile.fresh == nil then TR.PetFile.fresh = (arg == true) end
         elseif e == "TRAINER_SHOW" then
             PF.shows = (PF.shows or 0) + 1 -- (how often the game announced a list: the first list's watch says)
             -- Blizzard loads and shows its frame on this event too; ghost it next frame.

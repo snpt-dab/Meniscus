@@ -76,9 +76,131 @@ local function note(what)
     t[what] = (t[what] or 0) + 1
 end
 S.OldWay, S.Note = oldWay, note
+-- ── The talents window's place in a fight (0.1.1052) ─────────────────────
+-- Seen: "in combat the talents panel is kind of centered on the screen, when
+-- combat ends it moves to lower left, which is where it normally is". READ:
+-- the game's panel manager puts the window in the middle in the instant it
+-- shows it (UIParentPanelManager.lua, SetUIPanel; the window is registered
+-- "centerOrLeft"). The docks put it in its dock right after, but ordinary
+-- code may not move a guarded window in a fight, so there they only owe the
+-- move. Guarded code may (RestrictedFrames.lua: a handle's SetPoint is
+-- taken in a fight for a frame that is protected, by itself or through
+-- what it holds). So the click of ours that opens the window is wrapped:
+-- once the game has shown and placed it, a snippet puts it where the docks
+-- would, by numbers worked out as the fight began (before the lock).
+-- Covered: the Talents pill, the talent mark, and the talents key, which
+-- is given to a button of ours for the fight as the character's and the
+-- professions' keys are. NOT covered: the micro menu's own button (the
+-- window comes up in the middle as before), and another of the game's
+-- panels opening or closing in that fight (the manager places all of its
+-- windows again). MinimalUIDB.talentseat counts what happened, in words.
+local TS = {}
+ns.TalentSeat = TS
+TS.PRE = [[ return nil, "seat" ]]
+TS.POST = [[
+    if not PlayerInCombat() then return end
+    local w = owner:GetFrameRef("win")
+    local p = owner:GetAttribute("seat-point")
+    if not w or not p or not w:IsShown() then return end
+    w:ClearAllPoints()
+    w:SetPoint(p, "$screen", p, owner:GetAttribute("seat-x"), owner:GetAttribute("seat-y"))
+]]
+function TS.Note(what)
+    if not MinimalUIDB then return end
+    local t = MinimalUIDB.talentseat
+    if type(t) ~= "table" then t = {}; MinimalUIDB.talentseat = t end
+    t[what] = (t[what] or 0) + 1
+end
+-- The one guarded frame that holds the window and its place for the snippet.
+function TS.Header()
+    if TS.header ~= nil then return TS.header or nil end
+    if InCombatLockdown() then return nil end
+    local ok, h = pcall(CreateFrame, "Frame", "MeniscusTalentsSeat", UIParent, "SecureHandlerBaseTemplate")
+    TS.header = (ok and h) or false
+    if not TS.header then TS.Note("no guarded frame could be made") end
+    return TS.header or nil
+end
+-- After a click of ours in a fight: is the window where it was asked to be?
+function TS.After(self)
+    if not InCombatLockdown() then return end
+    local who = self and self.seatWho or "a button"
+    local f = _G.PlayerSpellsFrame
+    if not f or not f:IsShown() then return end
+    local w = TS.want
+    if not w then TS.Note(who .. ": opened in a fight, no place had been worked out") return end
+    local ok, at = pcall(function()
+        local b, l, r = f:GetBottom(), f:GetLeft(), f:GetRight()
+        if type(b) ~= "number" or type(l) ~= "number" or type(r) ~= "number" then return nil end
+        if secret(b) or secret(l) or secret(r) then return nil end
+        local edge = (w.p == "BOTTOMRIGHT") and (r - UIParent:GetRight() * UIParent:GetEffectiveScale() / f:GetEffectiveScale()) or l
+        if w.p == "BOTTOM" then return math.abs(b - w.y) < 1.5, b, l end
+        return math.abs(b - w.y) < 1.5 and math.abs(edge - w.x) < 1.5, b, edge
+    end)
+    if not ok or at == nil then TS.Note(who .. ": opened in a fight, its place can't be read") return end
+    TS.Note(who .. (at and ": opened in a fight, found in its dock" or ": opened in a fight, NOT in its dock"))
+end
+function TS.Wrap(b, who)
+    local h = TS.Header()
+    if not h or not b or b.seatWho or InCombatLockdown() or not SecureHandlerWrapScript then return false end
+    local ok, err = pcall(SecureHandlerWrapScript, b, "OnClick", h, TS.PRE, TS.POST)
+    if not ok then TS.Note("a button could not be wrapped: " .. tostring(err)) return false end
+    b.seatWho = who or "a button"
+    b:HookScript("OnClick", TS.After)
+    return true
+end
+-- As a fight begins (before the lock): the window and its place are handed
+-- to the guarded frame, and the talents key to a button of ours.
+function TS.Arm()
+    TS.want = nil
+    if oldWay() then
+        if TS.header and not InCombatLockdown() then TS.header:SetAttribute("seat-point", nil) end
+        return false
+    end
+    local h = TS.Header()
+    if not h then return false end
+    if InCombatLockdown() then TS.Note("not made ready (the fight's lock had begun)") return false end
+    local f = _G.PlayerSpellsFrame
+    local p, x, y, side
+    if f and ns.WindowSpot then p, x, y, side = ns.WindowSpot(f) end
+    if not p then
+        h:SetAttribute("seat-point", nil)
+        TS.Note(f and "the docks have no place for it as a fight began" or "no talents window yet as a fight began")
+        return false
+    end
+    if TS.ref ~= f then SecureHandlerSetFrameRef(h, "win", f); TS.ref = f end
+    h:SetAttribute("seat-point", p)
+    h:SetAttribute("seat-x", x)
+    h:SetAttribute("seat-y", y)
+    TS.want = { p = p, x = x, y = y, side = side }
+    if TS.key == nil then
+        TS.key = ns.TalentsClicker("MeniscusTalentsKey", UIParent, "the key") or false
+        TS.keyOwner = CreateFrame("Frame")
+    end
+    if TS.key then
+        local k1, k2 = GetBindingKey("TOGGLETALENTS")
+        if k1 then SetOverrideBindingClick(TS.keyOwner, false, k1, "MeniscusTalentsKey") end
+        if k2 then SetOverrideBindingClick(TS.keyOwner, false, k2, "MeniscusTalentsKey") end
+    end
+    TS.Note("made ready as a fight began")
+    return true
+end
+function TS.Disarm()
+    TS.want = nil
+    if TS.keyOwner and not InCombatLockdown() then ClearOverrideBindings(TS.keyOwner) end
+end
+do
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_REGEN_DISABLED")
+    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+    ev:SetScript("OnEvent", function(_, e)
+        if e == "PLAYER_REGEN_DISABLED" then pcall(TS.Arm) else pcall(TS.Disarm) end
+    end)
+end
+
 -- A secure button whose click is a click on the game's talents button (on
--- release). Nothing where that button is missing, or in a fight.
-function ns.TalentsClicker(name, parent)
+-- release). Nothing where that button is missing, or in a fight. `who`
+-- names it in the record of the window's place in a fight.
+function ns.TalentsClicker(name, parent, who)
     local mb = _G.TalentMicroButton or _G.PlayerSpellsMicroButton
     if type(mb) ~= "table" or not mb.Click or InCombatLockdown() then return nil end
     local ok, b = pcall(CreateFrame, "Button", name, parent, "SecureActionButtonTemplate")
@@ -88,6 +210,7 @@ function ns.TalentsClicker(name, parent)
     b:SetAttribute("type", "click")
     b:SetAttribute("clickbutton", mb)
     b.target = mb
+    pcall(TS.Wrap, b, who)
     return b
 end
 
@@ -1004,7 +1127,7 @@ local function build()
         -- file. The pill's own click above is the old way, reached only
         -- where this could not be made or is put aside. A child of the
         -- pill, so it stays over it whatever the band does with levels.
-        local over = ns.TalentsClicker("MeniscusTalentsPill", tal)
+        local over = ns.TalentsClicker("MeniscusTalentsPill", tal, "the pill")
         if over then
             over:SetAllPoints(tal)
             over:SetScript("OnEnter", function() local f = tal:GetScript("OnEnter"); if f then f(tal) end end)

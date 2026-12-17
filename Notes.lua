@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1052] = {
+        "Fixed: the talents window opened in a fight came up in the middle of the screen and moved to its place as the fight ended. Opened by the spellbook's Talents button, the mark above the console or the talents key, it now comes up in its place.",
+        "Fixed: the pet training mark could come up at every login for skills the pet already knows.",
+    },
     [1051] = {
         "Arena: a card holding a wand attacks with a wand's own movement.",
         "Arena: new sounds for a wand's hit, a bare-handed hit, a beast's claws, a miss, a heal and a stun.",
