@@ -1460,20 +1460,25 @@ for _, ab in pairs(AR.ABIL) do ab.long = table.concat(ab.lines, ". ") .. "." end
 -- at the enemy's side as a whole until this version, and look at each
 -- enemy now.
 AR.WHENS = { "always", "me50", "me25", "ally50", "ally25", "any50", "any25", "anyguard", "boss50", "bosshigh", "foeweak", "foestrong", "foehard", "foeclean", "foeback" }
+-- "PARTY" IS "ANYONE" (0.1.1055). The player, of the menu: "what's the
+-- difference between Party: under half and Ally: under half?" An Ally's
+-- rule looks at the others of the party, never the card that acts; these
+-- three at everyone, the acting card too. Offered "Anyone" for them, the
+-- word the card's own line already had: "yes, rename Party to Anyone".
 AR.WHEN = {
     always = { "Always", "always" },
     me50 = { "Self: under half", "self under half" },
     me25 = { "Self: near death", "self near death" },
     ally50 = { "Ally: under half", "ally under half" },
     ally25 = { "Ally: near death", "ally near death" },
-    any50 = { "Party: under half", "anyone under half" },
-    any25 = { "Party: near death", "anyone near death" },
+    any50 = { "Anyone: under half", "anyone under half" },
+    any25 = { "Anyone: near death", "anyone near death" },
     -- (0.1.1050. The player: "i need to expand the rules a bit to at least
     -- include Party Member - Is Guarding so that i can heal them instead of
     -- the other guy who's also at low health but not taking any more hits".
     -- Whoever of the party guards, the acting card too; of two, the worse
     -- off. What it is for goes to that one where it is of use to them.)
-    anyguard = { "Party: guarding", "whoever guards" },
+    anyguard = { "Anyone: guarding", "whoever guards" },
     boss50 = { "Enemy: under half", "enemy under half" },
     bosshigh = { "Enemy: over half", "enemy over half" },
     foeweak = { "Enemy: least health", "weakest enemy" },
