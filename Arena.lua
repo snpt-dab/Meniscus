@@ -308,6 +308,25 @@ function AR.Worth(card) return (AR.PAY[(AR.TierOf(card))] or 1) + AR.Owed(card) 
 -- "a bigger tradeoff", and the levels are Claude's.
 AR.FOLD_XP = 15
 AR.MEND, AR.GUARD, AR.WARY, AR.NEAR_DEATH = 0.30, 0.40, 3, 0.25
+-- BOONS AND A GUARD LAST ROUNDS (0.1.1087). The player, after a fight
+-- against a pack: "it looks like, for example, the Guard buff that puts a
+-- shield on [a card of mine], is disappearing after his turn, instead of
+-- fading after the entire turn is over ... i want buffs to be for the
+-- actual turn and not the card's turn". READ and replayed: a Guard was "the
+-- enemy's next 4 attacks" (written when the enemy was one boss with two
+-- blows: two rounds of it), so against a pack of five it was gone four
+-- enemy turns after it was raised, before the round was out; and a boon
+-- wore off at the end of its HOLDER'S own turn, so one given to a card
+-- that acts next was a turn shorter before any enemy had moved. Now both
+-- are counted in rounds from when they were put: one goes at the end of
+-- each later turn of the card that PUT it (so "a round" is every other
+-- fighter's turn once, whatever the order); where that card is gone, at
+-- the round's end. An affliction still goes by its holder's own turns (it
+-- bites, or spoils an attack, in them). A Guard: 2 rounds (AR.GUARD_ROUNDS:
+-- what four attacks were against one boss of two blows; Oath 2, Bulwark
+-- 3): Claude's numbers, as is the rule's shape. A guard's third number in
+-- the abilities' list is what it was in attacks (the older way).
+AR.BY_ROUND, AR.GUARD_ROUNDS = true, 2
 AR.FOLK_LEVEL = 5
 -- What a card of a player can do, by class: OUR game's rule, not the
 -- game's. A class not listed strikes.
@@ -1277,7 +1296,7 @@ AR.ABILS = { "mend", "guard", "stun", "bolt", "venom", "plague", "hex", "bane" }
 AR.ABIL = {
     strike = { word = "Attack", short = "a plain attack", stat = "str", lines = { "Damage 100% Base" } },
     mend = { key = "mend", word = "Mend", cd = 3, when = "any50", short = "heals the worst off", to = "ally", stat = "spi", lines = { "Heals 100% Base" } },
-    guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the attacks", to = "self", lines = { "Takes the enemy's next 4 attacks, 40% softer", "Front row only" } },
+    guard = { key = "guard", word = "Guard", cd = 4, when = "ally25", short = "takes the attacks", to = "self", lines = { "Takes the enemy's attacks for 2 rounds, 40% softer", "Front row only" } },
     stun = { key = "stun", word = "Stun", cd = 4, short = "stuns", stat = "str", lines = { "Damage 100% Base", "Stun: 1 round" } },
     bolt = { key = "sorcery", word = "Bolt", cd = 2, short = "a spell that never misses", stat = "int", lines = { "Spell damage 100% Base" } },
     venom = { key = "venom", word = "Venom", cd = 3, short = "poisons", stat = "str", lines = { "Damage 100% Base", "Poison 25% Base a round, 3 rounds" } },
@@ -1418,7 +1437,7 @@ AR.ARTS = {
     -- IRON
     { "sweep", "Sweep", "iron", "wpn_axe", 3, { to = "foes", hit = 0.8 } },
     { "breach", "Breach", "iron", "wpn_polearm", 4, { hit = 1, on = { { "mark", 3, 0.2 } } } },
-    { "bulwark", "Bulwark", "iron", "stat_defense", 5, { to = "self", guard = { 5, 0.45 } } },
+    { "bulwark", "Bulwark", "iron", "stat_defense", 5, { to = "self", guard = { 3, 0.45, 5 } } },
     { "brace", "Brace", "iron", "armor_plate", 4, { to = "self", on = { { "ward", 2, 0.4 } } } },
     { "riposte", "Riposte", "iron", "wpn_sword", 4, { to = "self", on = { { "thorns", 3, 0.5 } } } },
     { "deathblow", "Deathblow", "iron", "class_warrior", 4, { hit = 1, low = { 0.3, 2.5 } } },
@@ -1478,7 +1497,7 @@ AR.ARTS = {
     { "haven", "Haven", "grace", "stat_holy_dmg", 5, { to = "party", on = { { "shield", 2, 0.5 } } } },
     { "reprieve", "Reprieve", "grace", "revive", 5, { to = "ally", heal = 2 } },
     { "halo", "Halo", "grace", "stat_holy_dmg", 4, { to = "self", on = { { "ward", 2, 0.3 }, { "regen", 2, 0.4 } } } },
-    { "oath", "Oath", "grace", "class_paladin", 5, { to = "self", guard = { 4, 0.4 }, on = { { "regen", 3, 0.3 } } } },
+    { "oath", "Oath", "grace", "class_paladin", 5, { to = "self", guard = { 2, 0.4, 4 }, on = { { "regen", 3, 0.3 } } } },
     { "shun", "Shun", "grace", "stat_holy_dmg", 4, { spell = true, hit = 1.6, kin = { "Demon", -0.3 } } },
     -- WILD
     { "bramble", "Bramble", "wild", "stat_nature", 4, { to = "ally", on = { { "thorns", 3, 0.4 } } } },
@@ -1595,14 +1614,15 @@ function AR.FxSays(o, spell, foe, bare, up, pw, of)
     local k, n, v = o[1], o[2], o[3]
     of = of or " Base"
     local fx = AR.FX[k]
-    local r = span(n, foe)
+    -- (0.1.1087: a boon lasts ROUNDS, whoever holds it: AR.BY_ROUND)
+    local r = span(n, foe or not fx.bad)
     -- (a hurt by the round: its share of the Attack or Spell Base, as a
     -- hit's is: see AR.ArtText)
     if fx.dot then return fx.word .. " " .. pct(v * (pw or 1)) .. " Base a " .. (foe and "round" or "turn") .. ", " .. r end
     -- (what comes of a card's healing: its share of the card's Healing
     -- Base, `up` times as much for the ability's level)
     if k == "shield" then return "Shield " .. pct(v * (up or 1)) .. of .. ", " .. r end
-    if k == "regen" then return "Regen " .. pct(v * (up or 1)) .. of .. " a turn, " .. r end
+    if k == "regen" then return "Regen " .. pct(v * (up or 1)) .. of .. " a round, " .. r end
     local does = k == "weak" and "hits 30% softer" or k == "blind" and "misses more" or k == "mark" and ("takes " .. pct(v) .. " more")
         or k == "seal" and "no spells or tricks" or k == "ward" and ("takes " .. pct(v) .. " less") or k == "might" and ("hits " .. pct(v) .. " harder")
         or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of attacks") or ""
@@ -1885,7 +1905,7 @@ function AR.ArtText(ab, up, pw, hw)
         if ab.cool then out[#out + 1] = "Other cooldowns " .. span(ab.cool) .. " shorter" end
         for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, up, nil, of) end
         if ab.guard then
-            out[#out + 1] = "Takes the enemy's next " .. ab.guard[1] .. " attacks, " .. pct(ab.guard[2]) .. " softer"
+            out[#out + 1] = "Takes the enemy's attacks for " .. (ab.guard[1] == 1 and "a round" or span(ab.guard[1], true)) .. ", " .. pct(ab.guard[2]) .. " softer"
             out[#out + 1] = "Front row only"
         end
         local head = to == "self" and "self" or (to == "party" and "party" or "ally")
@@ -3101,7 +3121,9 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- turn, at whose end a turn of it goes: one more, so it lasts as said.)
     local function put(a, t, k, turns, v)
         local s = st[t]
-        if a == t then turns = turns + 1 end
+        -- (0.1.1087: a boon is the putter's, and counted in rounds: lapse)
+        local mine = AR.BY_ROUND and AR.FX[k] and not AR.FX[k].bad
+        if a == t and not mine then turns = turns + 1 end
         if k == "poison" then s.tick, s.tickDmg = turns, v
         elseif k == "weak" then s.weak = turns
         elseif k == "blind" then s.hexed = turns
@@ -3110,15 +3132,33 @@ function AR.Battle(party, boss, rng, tell, choose)
             -- player, told that a second Fortune takes the first one's
             -- place: "keep the stronger".)
             local x = s.fx[k]
-            if AR.FX_KEEP and x and x.v and v and x.v > v then turns = x.n else s.fx[k] = { n = turns, v = v } end
+            if AR.FX_KEEP and x and x.v and v and x.v > v then turns = x.n else s.fx[k] = { n = turns, v = v, by = mine and a or nil, r = mine and round or nil } end
         end
         say({ k = "fx", a = a, t = t, fx = k, n = turns })
     end
     local function wear(s)
         for k, x in pairs(s.fx) do
-            x.n = x.n - 1
-            if x.n <= 0 then s.fx[k] = nil end
+            if not x.by then
+                x.n = x.n - 1
+                if x.n <= 0 then s.fx[k] = nil end
+            end
         end
+    end
+    -- (what `a` put, a round shorter: every boon it gave, on whoever holds
+    -- it, and its own guard; not what was put in this very round)
+    local lapsedAt = {}
+    local function lapse(a)
+        lapsedAt[a] = round
+        for i = 1, N do
+            for k, x in pairs(st[i].fx) do
+                if x.by == a and x.r < round then
+                    x.n = x.n - 1
+                    if x.n <= 0 then st[i].fx[k] = nil end
+                end
+            end
+        end
+        local s = st[a]
+        if AR.BY_ROUND and s.guard > 0 and (s.guardR or 0) < round then s.guard = s.guard - 1 end
     end
     -- (who a card strikes where no rule of its says whom: of the enemies it
     -- can reach, in front, or anywhere with a spell, ANY ONE, by the dice
@@ -3587,7 +3627,8 @@ function AR.Battle(party, boss, rng, tell, choose)
                 for _, o in ipairs(ab.on or {}) do put(a, t, o[1], o[2], worth(a, t, o[1], o[3], ab, pw)) end
             end
             if ab.guard then
-                me.guard = ab.guard[1]
+                me.guard = AR.BY_ROUND and ab.guard[1] or ab.guard[3] or 4
+                me.guardR = round
                 me.cut = min(0.9, ab.guard[2] * pw)
                 say({ k = "guard", a = a, n = me.guard })
             end
@@ -3724,8 +3765,11 @@ function AR.Battle(party, boss, rng, tell, choose)
                             say({ k = "hex", a = a, t = t, n = him.hexed })
                         end
                     end
-                    for i = 1, n do
-                        if st[i].guard > 0 then st[i].guard = st[i].guard - 1 end
+                    -- (until 0.1.1087 a guard was a number of the enemy's attacks)
+                    if not AR.BY_ROUND then
+                        for i = 1, n do
+                            if st[i].guard > 0 then st[i].guard = st[i].guard - 1 end
+                        end
                     end
                     if last then
                         if me.weak > 0 then me.weak = me.weak - 1 end
@@ -3821,7 +3865,8 @@ function AR.Battle(party, boss, rng, tell, choose)
                         st[t].hp = st[t].hp + heal
                         say({ k = "mend", a = a, t = t, heal = heal, hp = st[t].hp })
                     elseif act == "guard" then
-                        me.guard = 2 * AR.BLOWS
+                        me.guard = AR.BY_ROUND and AR.GUARD_ROUNDS or 2 * AR.BLOWS
+                        me.guardR = round
                         me.cut = min(0.9, AR.GUARD * power(a, "guard"))
                         say({ k = "guard", a = a, n = me.guard })
                     else
@@ -3873,6 +3918,14 @@ function AR.Battle(party, boss, rng, tell, choose)
                     end
                 end
             end
+            -- (a turn of `a` is over, taken or lost to a stun: what it put is
+            -- a round shorter. Not a further turn, and of an enemy's blows
+            -- the round's last.)
+            if not out(a) and not more and (not foe or last) then lapse(a) end
+        end
+        -- (one who is gone has no turn: what it put goes by the round's end)
+        for a = 1, N do
+            if out(a) and lapsedAt[a] ~= round then lapse(a) end
         end
     end
     for a = 1, n do
@@ -11671,7 +11724,7 @@ AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27, pop = 0.5, grow = 0.9
     lands = { stun = "stun", venom = "poison", bane = "poison", plague = "weak", hex = "blind", guard = "guard" },
     order = { "stun", "poison", "burn", "bleed", "rot", "weak", "blind", "mark", "seal", "guard", "ward", "shield", "might", "blur", "thorns", "regen" },
     mark = {
-        stun = { "micro_star", { 0.95, 0.76, 0.34 }, "Stun", "Loses its turn" }, guard = { "micro_stat_defense", { 0.86, 0.89, 0.94 }, "Guard", "Takes the attacks, and less of them", "attack" },
+        stun = { "micro_star", { 0.95, 0.76, 0.34 }, "Stun", "Loses its turn" }, guard = { "micro_stat_defense", { 0.86, 0.89, 0.94 }, "Guard", "Takes the attacks, and less of them", "round" },
         poison = { "micro_dispel_poison", { 0.74, 0.86, 0.18 } }, burn = { "micro_stat_fire_dmg", { 0.98, 0.55, 0.22 } }, bleed = { "micro_school_fang", { 0.86, 0.08, 0.24 } },
         rot = { "micro_dispel_disease", { 0.7, 0.6, 0.35 } }, weak = { "micro_stat_str", { 0.75, 0.5, 0.85 } }, blind = { "micro_eye", { 0.75, 0.5, 0.85 } },
         mark = { "micro_focus", { 0.92, 0.3, 0.3 } }, seal = { "micro_dispel_magic", { 0.75, 0.5, 0.85 } }, ward = { "micro_stat_resist", { 0.45, 0.7, 0.98 } },
@@ -12279,8 +12332,9 @@ function AR.ChipTip(b)
     if not m then return false end
     local fx = AR.FX[b.k]
     local is = m[4] or (fx and fx.is and (fx.is:sub(1, 1):upper() .. fx.is:sub(2))) or nil
-    -- (a guard lasts a number of the enemy's attacks, the rest turns)
-    local rows = { { (m[3] or (fx and fx.word) or b.k), m[2][1], m[2][2], m[2][3] }, { AR.Ico("micro_hearth") .. " " .. tostring(b.n) .. " " .. (m[5] or "turn") .. (b.n == 1 and "" or "s"), 0.86, 0.86, 0.9 } }
+    -- (a guard and a boon last rounds, an affliction its holder's turns)
+    local unit = m[5] or ((fx and not fx.bad) and "round") or "turn"
+    local rows = { { (m[3] or (fx and fx.word) or b.k), m[2][1], m[2][2], m[2][3] }, { AR.Ico("micro_hearth") .. " " .. tostring(b.n) .. " " .. unit .. (b.n == 1 and "" or "s"), 0.86, 0.86, 0.9 } }
     if is then rows[#rows + 1] = { is, 0.86, 0.86, 0.9 } end
     return AR.ShowTip(b, rows)
 end

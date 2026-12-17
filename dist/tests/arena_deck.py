@@ -364,6 +364,8 @@ def fresh(before='', three=True, dice=False):
     r.execute('FALL_XP = AR.FALL_XP; AR.FALL_XP = 1')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
+    # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
+    r.execute('BY_ROUND = AR.BY_ROUND; AR.BY_ROUND = false')
     # (and a condition's line takes no room under its rule, so the rules' card shows as many rows as when a rule was one line: a line for each condition, since 0.1.1081, is section 78's)
     r.execute('RULE_AND = AR.RULE_AND; AR.RULE_AND = 0')
     # (THE OLD FORM'S DOORWAY, for the older checks. Until 0.1.1081 a rule was { w, d, w2 } and the page's two calls were AR.Slot and AR.SetSlot. Both are written here on the new calls: a rule is READ as the old
@@ -2661,8 +2663,8 @@ check('21u Continue: the enemy\'s side is put away again, nobody stands there an
       pe('table.concat(shownC)') == '00000' and pe('bossC') is None and pe('veilC') is True and pe('a7') == 1 and pe('C[6].shown') and pe('C[6].f.boss') and pe('table.concat(shownB)') == '0000' and pe('BS.label.text') == 'ZONE' and pe('C[6].under.text') == '', (pe('table.concat(shownC)'), pe('veilC')))
 
 wx('function has(s, w) return s:find(w, 1, true) ~= nil end; kw = {}; for _, k in ipairs(AR.KEYS) do kw[k[1]] = k[4] end; noBoss = ""; for d, ab in pairs(AR.ABIL) do if (ab.short .. ab.long):lower():find("boss") and d ~= "topple" then noBoss = noBoss .. d end end')
-check('20u the words say the new rules, and none of the old eight says "boss": Guard is from the front row and for four blows at two fifths less, a Stun costs a round, what a card lays on the enemy lasts by the round, Agility is also how early a card acts; a boss\'s tricks are said by the round, and its spell reaches the back row',
-      we('table.concat(AR.ABIL.guard.lines, "|")') == "Takes the enemy's next 4 attacks, 40% softer|Front row only" and we('2 * AR.BLOWS') == 4 and we('AR.GUARD') == 0.4 and we('table.concat(AR.ABIL.stun.lines, "|")') == 'Damage 100% Base|Stun: 1 round' and we('AR.ABIL.stun.short') == 'stuns'
+check('20u the words say the new rules, and none of the old eight says "boss": Guard is from the front row and for two rounds at two fifths less (0.1.1087; four blows until then), a Stun costs a round, what a card lays on the enemy lasts by the round, Agility is also how early a card acts; a boss\'s tricks are said by the round, and its spell reaches the back row',
+      we('table.concat(AR.ABIL.guard.lines, "|")') == "Takes the enemy's attacks for 2 rounds, 40% softer|Front row only" and we('2 * AR.BLOWS') == 4 and we('AR.GUARD') == 0.4 and we('table.concat(AR.ABIL.stun.lines, "|")') == 'Damage 100% Base|Stun: 1 round' and we('AR.ABIL.stun.short') == 'stuns'
       and we('AR.ABIL.venom.lines[2]') == 'Poison 25% Base a round, 3 rounds' and we('AR.ABIL.plague.lines[2]') == 'Weak: hits 30% softer, 3 rounds' and we('AR.ABIL.hex.lines[2]') == 'Blind: misses more, 3 rounds' and we('AR.ABIL.bane.lines[2]') == 'Poison 20% Base a round, 2 rounds'
       and we('noBoss') == ''
       and we('AR.STAT.agi.does') == 'Affects turn order, extra turns and dodge' and we('has(kw.stun, "About one round in five an attack of its")') and we('has(kw.venom, "About one round in three an attack of its")')
@@ -3524,15 +3526,15 @@ check('26b an ability\'s words are made from what it does, a short line for each
       and be('L("wither")') == "Reaches the back row|Weak: hits 30% softer, 3 rounds|Mark: takes 15% more, 2 rounds"
       and be('L("crusher")') == "Damage 200% Base|Self: hits 30% softer, 1 turn"
       and be('L("tithe")') == "Damage 180% Base|Costs 15% health"
-      and be('L("brace")') == "Ward: takes 40% less, 2 turns"
-      and be('L("bulwark")') == "Takes the enemy's next 5 attacks, 45% softer|Front row only"
-      and be('L("oath")') == "Regen 30% Base a turn, 3 turns|Takes the enemy's next 4 attacks, 40% softer|Front row only"
+      and be('L("brace")') == "Ward: takes 40% less, 2 rounds"
+      and be('L("bulwark")') == "Takes the enemy's attacks for 3 rounds, 45% softer|Front row only"
+      and be('L("oath")') == "Regen 30% Base a round, 3 rounds|Takes the enemy's attacks for 2 rounds, 40% softer|Front row only"
       and be('L("reprieve")') == "Heals 200% Base"
-      and be('L("boon")') == "Might: hits 50% harder, 3 turns"
+      and be('L("boon")') == "Might: hits 50% harder, 3 rounds"
       and be('L("absolve")') == "Heals 40% Base|Cleanse"
       and be('L("rally")') == "Other cooldowns 1 turn shorter"
-      and be('L("aegis")') == "Shield 120% Base, 3 turns"
-      and be('L("slip")') == "Blur: missed 40% more, 2 turns"
+      and be('L("aegis")') == "Shield 120% Base, 3 rounds"
+      and be('L("slip")') == "Blur: missed 40% more, 2 rounds"
       and be('L("sear")') == "Spell damage 70% Base|Burn 20% Base a round, 2 rounds"
       and be('L("bolt")') == "Spell damage 100% Base" and be('L("strike")') == "Damage 100% Base" and be('AR.ABIL.gash.long') == "Damage 100% Base. Bleed 25% Base a round, 3 rounds."
       and be('Hd("gash")') == '[school_fang] Fang  ·  [skull] Enemy  ·  [stat_str] Strength  ·  [hearth] 3 rounds' and be('Hd("tempest")') == '[school_storm] Storm  ·  [skull][skull] All enemies  ·  [stat_int] Intellect  ·  [hearth] 5 rounds' and be('Hd("sweep")') == '[school_iron] Iron  ·  [skull][skull] Front row  ·  [stat_str] Strength  ·  [hearth] 3 rounds'
@@ -6433,7 +6435,7 @@ snNew = { snd({ k = "hit", a = 1, t = foe, tn = 30 }), snd({ k = "hit", a = 1, t
 FILES = [f for f in wr.eval('files').values()]
 check('48l what is on a card stays on it: a mark each down the right of its picture under its suit, with the turns left, in one order; made at the first, on the card\'s overlay, taking no click from the card; each names itself, its turns and what it does',
       not re8('chips0') and re8('ch1') == 'poison2 weak1' and re8('chF') == 'stun1' and re8('made.parent') is True and re8('made.pt') == 'TOPRIGHT' and re8('made.x') == re8('H.x') and re8('made.y') == re8('H.y') and re8('made.y2') == re8('H.y') - re8('H.size') - re8('H.gap') and re8('made.w') == re8('H.size')
-      and 'micro_dispel_poison' in re8('made.icon') and re8('made.col') is True and re8('made.clicks') is False and re8('made.enter') is True and re8('made.lvl') is True and re8('tipP') == 'Poison|2 turns|Is poisoned' and re8('tipW') == 'Weak|1 turn|Hits softer' and re8('tipS') == 'Stun|1 turn|Loses its turn' and re8('tipG') == 'Guard|4 attacks|Takes the attacks, and less of them',
+      and 'micro_dispel_poison' in re8('made.icon') and re8('made.col') is True and re8('made.clicks') is False and re8('made.enter') is True and re8('made.lvl') is True and re8('tipP') == 'Poison|2 turns|Is poisoned' and re8('tipW') == 'Weak|1 turn|Hits softer' and re8('tipS') == 'Stun|1 turn|Loses its turn' and re8('tipG') == 'Guard|4 rounds|Takes the attacks, and less of them',
       (re8('ch1'), re8('chF'), re8('made.x'), re8('made.y'), re8('made.clicks'), re8('tipP'), re8('tipW'), re8('tipS')))
 check('48m the marks follow the fight\'s telling: nothing said, nothing changed; then one runs down, one goes, one comes; more than six and the sixth says so; what is no status of ours draws nothing; one that falls loses its marks at once; none is left when the fight is skipped to its end or the table is the deck\'s again',
       re8('keep') == 'poison2 weak1' and re8('ch2') == 'poison1 ward3' and re8('chF2') == '' and re8('nMany') == 6 and re8('chMany') == 'stun1 poison2 burn3 bleed4 rot5 weak+' and re8('chOdd') == '' and re8('chF3') == 'bleed2' and re8('chF4') == '' and re8('ch5') == 'poison2'
@@ -6998,9 +7000,9 @@ check('54a a healing is a share of the Healing Base ("Heals 200% Base", 0.1.1044
       pe('u1') == 1 and pe('u3') == pe('AP3') and pe('AP3') > 1 and pe('uNil3') == pe('AP3') and pe('uNone') == 1 and pe('uBare') == 1 and pe('gone') is None and pe('sp') > 1 and pe('uW') == pe('sp') and abs(pe('uW3') - pe('sp') * pe('AP3')) < 1e-9,
       (pe('u1'), pe('u3'), pe('AP3'), pe('uNil3'), pe('uNone'), pe('sp'), pe('uW'), pe('uW3')))
 check('54b an ability\'s lines say a heal, a regen and a shield as shares of the Base, the same for no card and for one at the first level with no weapon; at a higher level or with a weapon the share is that much more; DAMAGE is a share of the Base too ("Add Base to damage", 0.1.1046), a hit, each of several hits and a hurt by the round, and the share is the one the fight uses at the ability\'s level and with the weapon\'s share for attacks, or for spells, in a hit\'s as the fight has it (not in a hurt by the round\'s); the lines kept for an ability are not written over',
-      pe('ln.rep') == 'Heals 200% Base' and pe('ln.rep3') == 'Heals %s Base' % pe('pc(2 * AP3)') and pe('ln.rep3') != pe('ln.rep') and pe('ln.mend') == 'Heals 100% Base' and pe('ln.mend3') == 'Heals %s Base' % pe('pc(AP3)') and pe('ln.aegis') == 'Shield 120% Base, 3 turns' and pe('ln.aegis3') == 'Shield %s Base, 3 turns' % pe('pc(1.2 * AP3)')
-      and pe('ln.salve') == 'Regen 50% Base a turn, 3 turns' and pe('ln.salve3') == 'Regen %s Base a turn, 3 turns' % pe('pc(0.5 * AP3)') and pe('ln.bloom') == 'Heals 60% Base|Regen 30% Base a turn, 2 turns' and pe('ln.repW') == 'Heals %s Base' % pe('pc(2 * sp)') and pe('ln.repW') != pe('ln.rep')
-      and pe('ln.oath').startswith('Regen 30% Base a turn, 3 turns|Takes the enemy') and pe('ln.bolt') == pe('ln.bolt0') and pe('ln.bolt') == 'Spell damage 100% Base' and pe('ln.bolt3') == 'Spell damage %s Base' % pe('pc(AP3)') and pe('ln.bolt3') != pe('ln.bolt') and pe('aw') > 1 and pe('aw') != pe('sp') and pe('hu.none') == 1 and pe('hu.bare') == 1 and pe('hu.lv3') == pe('AP3') and pe('hu.w') == pe('aw') and pe('hu.ws') == pe('sp') and abs(pe('hu.w3') - pe('aw') * pe('AP3')) < 1e-9
+      pe('ln.rep') == 'Heals 200% Base' and pe('ln.rep3') == 'Heals %s Base' % pe('pc(2 * AP3)') and pe('ln.rep3') != pe('ln.rep') and pe('ln.mend') == 'Heals 100% Base' and pe('ln.mend3') == 'Heals %s Base' % pe('pc(AP3)') and pe('ln.aegis') == 'Shield 120% Base, 3 rounds' and pe('ln.aegis3') == 'Shield %s Base, 3 rounds' % pe('pc(1.2 * AP3)')
+      and pe('ln.salve') == 'Regen 50% Base a round, 3 rounds' and pe('ln.salve3') == 'Regen %s Base a round, 3 rounds' % pe('pc(0.5 * AP3)') and pe('ln.bloom') == 'Heals 60% Base|Regen 30% Base a round, 2 rounds' and pe('ln.repW') == 'Heals %s Base' % pe('pc(2 * sp)') and pe('ln.repW') != pe('ln.rep')
+      and pe('ln.oath').startswith('Regen 30% Base a round, 3 rounds|Takes the enemy') and pe('ln.bolt') == pe('ln.bolt0') and pe('ln.bolt') == 'Spell damage 100% Base' and pe('ln.bolt3') == 'Spell damage %s Base' % pe('pc(AP3)') and pe('ln.bolt3') != pe('ln.bolt') and pe('aw') > 1 and pe('aw') != pe('sp') and pe('hu.none') == 1 and pe('hu.bare') == 1 and pe('hu.lv3') == pe('AP3') and pe('hu.w') == pe('aw') and pe('hu.ws') == pe('sp') and abs(pe('hu.w3') - pe('aw') * pe('AP3')) < 1e-9
       and pe('ln.boltW') == 'Spell damage %s Base' % pe('pc(sp)') and pe('ln.strikeW') == 'Damage %s Base' % pe('pc(aw)') and pe('ln.venomW') == 'Damage %s Base|Poison 25%% Base a round, 3 rounds' % pe('pc(aw)') and pe('ln.gashW3') == 'Damage %s Base|Bleed %s Base a round, 3 rounds' % (pe('pc(aw * AP3)'), pe('pc(0.25 * AP3)'))
       and pe('sw.spell') == 1 and pe('sw.up') == 1 and pe('sw.atk') > 1 and pe('sw.strike') == 'Damage %s Base' % pe('pc(sw.atk)') and pe('sw.gash') == 'Damage %s Base|Bleed 25%% Base a round, 3 rounds' % pe('pc(sw.atk)') and pe('sw.sear') == 'Spell damage 70% Base|Burn 20% Base a round, 2 rounds' and pe('sw.rep') == pe('ln.rep')
       and pe('ln.searW') == 'Spell damage %s Base|Burn 20%% Base a round, 2 rounds' % pe('pc(0.7 * sp)') and pe('ln.searW3') == 'Spell damage %s Base|Burn %s Base a round, 2 rounds' % (pe('pc(0.7 * sp * AP3)'), pe('pc(0.2 * AP3)'))
@@ -8256,7 +8258,7 @@ check('66d what an ability is worth by the party: a share more for each other of
 check('66e six abilities go by the party, three stronger and three weaker with a Beast, a Demon or a Humanoid in it; each has its school and can be slotted; their lines say so in plain words, and no other ability has such a line',
       ke('six') == 'packhunt:fang:Beast:0.25:true:3 lonefang:fang:Beast:-0.25:true:4 muster:iron:Humanoid:0.2:true:5 pact:grave:Demon:0.25:true:3 shun:grace:Demon:-0.3:true:4 untamed:wild:Humanoid:-0.3:true:4' and ke('nKin') == 6
       and ke('L("packhunt")') == 'Damage 100% Base|25% more for each other Beast in the party' and ke('L("lonefang")') == 'Damage 200% Base|25% less for each other Beast in the party' and ke('L("shun")') == 'Spell damage 160% Base|30% less for each other Demon in the party'
-      and ke('L("pact")') == 'Spell damage 90% Base|Heals itself 50% of the damage|25% more for each other Demon in the party' and ke('L("muster")') == 'Might: hits 20% harder, 2 turns|20% more for each other Humanoid in the party' and ke('L("untamed")') == 'Might: hits 70% harder, 3 turns|30% less for each other Humanoid in the party'
+      and ke('L("pact")') == 'Spell damage 90% Base|Heals itself 50% of the damage|25% more for each other Demon in the party' and ke('L("muster")') == 'Might: hits 20% harder, 2 rounds|20% more for each other Humanoid in the party' and ke('L("untamed")') == 'Might: hits 70% harder, 3 rounds|30% less for each other Humanoid in the party'
       and 'in the party' not in ke('L("maul")') + ke('L("howl")') + ke('L("pyre")'), (ke('six'), ke('L("packhunt")'), ke('L("muster")'), ke('L("untamed")')))
 check('66f in a fight a hit goes by the party: Packhunt alone as written, a quarter more with a Beast beside it, half more with two (a Humanoid between them counts for nothing), double with four; a Demon, one of no kind, a Beast on the ENEMY\'s side and the card\'s own kind count for nothing; Lonefang at its full alone or among others, less with each Beast, a quarter at the least',
       ke('ph[1]') == ke('tostring(B(1))') and ke('ph[2]') == ke('tostring(B(1.25))') and ke('ph[3]') == ke('tostring(B(1.5))') and ke('ph[4]') == ke('ph[1]') and ke('ph[5]') == ke('ph[1]') and ke('ph[6]') == ke('ph[1]') and ke('ph[7]') == ke('tostring(B(2))')
@@ -8501,7 +8503,7 @@ kindle=Hits 8% harder for each other Elemental in the party
 singe=Attacks leave Burn 12% Base a round, 2 rounds
 smolder=Hits up to 30% harder as its health drops
 bonfire=Party: hit 5% harder
-glaze=First turn: Shield 80% Base, 3 turns
+glaze=First turn: Shield 80% Base, 3 rounds
 snowblind=Missed 10% more in the back row
 stillness=Hits 15% harder over 80% health
 permafrost=Takes 8% less
@@ -8528,13 +8530,13 @@ coven=Hits 9% harder for each other Demon in the party
 circle=Demons in the party: take 8% less
 evileye=Attacks leave Mark: takes 8% more, 2 rounds
 darkbargain=Hits 25% harder|Takes 15% more'''
-check('68k forty-eight of them (two fed by Stamina since 0.1.1067), by who is in the party first; each says what it does in a line or two, with its number', ke('nAlways') == 48 and ke('all46') == ALL46 + '\nheft=Attacks add 4% of own Health\ncarapace=First turn: Shield 20% of own Health, 3 turns', ke('all46'))
+check('68k forty-eight of them (two fed by Stamina since 0.1.1067), by who is in the party first; each says what it does in a line or two, with its number', ke('nAlways') == 48 and ke('all46') == ALL46 + '\nheft=Attacks add 4% of own Health\ncarapace=First turn: Shield 20% of own Health, 3 rounds', ke('all46'))
 check('68l its words at its level (a share grows, a penalty does not, Agility to a tenth); its tooltip says "Always on" where the rounds to come back stand, with a check; who it is for, on its own side; what it does; it has no cooldown, can be slotted, and nothing that is used is always on',
       ke('lv3') == 'Hits 10% harder for each other Beast in the party' and ke('lv5bane') == 'Hits 35% harder against Demons and Undead|Hits 8% softer for each other Demon in the party' and ke('lv5agi') == 'Agility +4.2' and ke('lv5tip') == 'Attacks leave Poison 17% Base a round, 2 rounds'
       and ke('rowsBond') == 'Pack Bond / [school_fang] Fang / [up] Self / [check] Always on / [buff] Hits 8% harder for each other Beast in the party' and ke('rowsAlpha') == 'Alpha / [school_fang] Fang / [group] Beasts / [check] Always on / [buff] Beasts in the party: hit 8% harder'
       and ke('rowsMaul') == 'Maul / [school_fang] Fang / [skull] Enemy / [stat_str] Strength / [hearth] 3 rounds / [stat_melee] Damage 160% Base'
       and ke('rowsTip') == 'Venomtip / [school_venom] Venom / [up] Self / [stat_str] Strength / [check] Always on / [dispel_curse] Attacks leave Poison 12% Base a round, 2 rounds'
-      and ke('rowsGlaze') == 'Glaze / [stat_frost_dmg] Frost / [up] Self / [stat_spi] Spirit / [check] Always on / [stat_defense] First turn: Shield 80% Base, 3 turns'
+      and ke('rowsGlaze') == 'Glaze / [stat_frost_dmg] Frost / [up] Self / [stat_spi] Spirit / [check] Always on / [stat_defense] First turn: Shield 80% Base, 3 rounds'
       and ke('tos') == 'Self>self>own Beasts>party>own Party>party>own Allies>party>own Its row>party>own Demons>party>own' and ke('does') == 'boon,ward,ward,ward,ward,ward,heal,heal,heal,heal,curse,boon,boon,boon' and ke('shorts') == 'always on|nil|always|nil|true',
       (ke('lv3'), ke('lv5bane'), ke('lv5agi'), ke('lv5tip'), ke('rowsBond'), ke('rowsAlpha'), ke('rowsMaul'), ke('rowsTip'), ke('rowsGlaze'), ke('tos'), ke('does'), ke('shorts')))
 s69 = fresh()
@@ -8889,18 +8891,18 @@ heftBarge = first(go({ H72({ heft = true, barge = true }, 1000, "barge") }, EN()
 cara = took72(go({ H72({ carapace = true }) }, EN(nil, 100000, 500), 1), 1); caraBig = took72(go({ H72({ carapace = true }, 2000) }, EN(nil, 100000, 500), 1), 1)
 -- its words at a level, with a weapon in hand
 fAxe = { arm = axe }; lines72 = table.concat(AR.AbilLines("barge", fAxe, 3), "|") .. " / " .. table.concat(AR.AbilLines("hunker", { arm = { k = "staff", p = 3 } }, 3), "|") .. " / " .. table.concat(AR.AbilLines("lickwounds", { arm = { k = "staff", p = 3 } }, 3), "|") .. " / " .. table.concat(AR.AbilLines("carapace", fAxe, 3), "|") .. " / " .. table.concat(AR.AbilLines("heft", fAxe, 3), "|")
-want72 = "Damage " .. math.floor(50 * AR.AbilPower(3) + 0.5) .. "% of own Health / Shield " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 turns / Heals " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health / First turn: Shield " .. math.floor(20 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 turns / Attacks add " .. math.floor(4 * AR.AbilPower(3) + 0.5) .. "% of own Health"
+want72 = "Damage " .. math.floor(50 * AR.AbilPower(3) + 0.5) .. "% of own Health / Shield " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 rounds / Heals " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health / First turn: Shield " .. math.floor(20 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 rounds / Attacks add " .. math.floor(4 * AR.AbilPower(3) + 0.5) .. "% of own Health"
 maulLines = (AR.AbilLines("maul", fAxe, 1)[1] ~= AR.AbilLines("maul", {}, 1)[1])
 AR.HASTE.most = 1
 """)
 check('72a seven abilities fed by Stamina: five that are used (a hit, a hit on all, a shield of its own, a shield for the party, a healing of its own) and two that are always on; each says its share "of own Health" and not of a Base',
       ke('words72') == """Barge (iron, 3): Damage 50% of own Health / an attack / always
-Hunker (iron, 4): Shield 30% of own Health, 3 turns / self: shield / always
-Palisade (iron, 5): Shield 15% of own Health, 2 turns / party: shield / always
+Hunker (iron, 4): Shield 30% of own Health, 3 rounds / self: shield / always
+Palisade (iron, 5): Shield 15% of own Health, 2 rounds / party: shield / always
 Overrun (wild, 5): Damage 25% of own Health / an attack, all / always
 Lick Wounds (fang, 4): Heals 30% of own Health / self: heal / me50
 Heft (iron, nil): Attacks add 4% of own Health / always on / always
-Carapace (wild, nil): First turn: Shield 20% of own Health, 3 turns / always on / always""", ke('words72'))
+Carapace (wild, nil): First turn: Shield 20% of own Health, 3 rounds / always on / always""", ke('words72'))
 check('72b they are marked with Stamina, on their tooltips too; so is Wellspring, which gives back a share of its own health; the others keep theirs (a hit Strength, a spell Intellect, a healing or a shield Spirit, the rest none)',
       ke('stat72') == 'barge=sta hunker=sta palisade=sta overrun=sta lickwounds=sta heft=sta carapace=sta wellspring=sta maul=str pyre=int reprieve=spi aegis=spi glaze=spi shepherd=nil thickhide=nil guard=nil' and ke('rowSta') == 'truetruefalsetrue', (ke('stat72'), ke('rowSta')))
 check('72c a hit of one is a share of the health its card has at the most: the same whatever its Attack and whatever it holds (a Maul is harder with an axe), twice with twice the health, softer from the back row as any melee is, harder at a level; on all, each takes it; the fight\'s pace is not in it (a Maul\'s is)',
@@ -8957,7 +8959,7 @@ check('73d and nothing is multiplied in a fight: an attack of 100 takes 77 on mi
 kx(r"""
 AR.HASTE.most = 1
 knob74 = tostring(FOE and FOE.power) .. "/" .. tostring(FOE and FOE.spread) .. "/" .. tostring(FOE and FOE.split) .. "/" .. tostring(AR.FOE) .. " " .. tostring(AIM) .. "/" .. tostring(AR.AIM)
-AR.HEALTH_HITS = HEALTH_HITS; AR.FOE = FOE
+AR.HEALTH_HITS = HEALTH_HITS; AR.FOE = FOE; AR.BY_ROUND = BY_ROUND
 bare1 = AR.BarePower(1); bare5 = AR.BarePower(5); bareNil = AR.BarePower(nil)
 function pack74(n, hp, atk, spell) local l = {}; for i = 1, n do l[i] = { hp = hp * i, atk = atk, spell = spell } end; return { list = l, might = 0 } end
 function mightOf(f) local hp, atk = 0, 0; for _, m in ipairs(f.list or { f }) do hp, atk = hp + m.hp, atk + m.atk end; return hp * atk end
@@ -9565,7 +9567,87 @@ check('80d seven discs: 23 apart from 4, the last ending at 164 of 168; and a fa
       de0('seven') == '4,-7 27,-7 50,-7 73,-7 96,-7 119,-7 142,-7' and de0('back') == 'mend@60,-7 stun*@87,-7' and de0('okLay') is True and de0('nameLay') == 'Thug' and de0('shownLay') is True, (de0('seven'), de0('back'), de0('okLay'), de0('nameLay')))
 GUIDE80 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
 check('80e the guide says where the discs are', "The discs under a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules." in GUIDE80 and "discs on a card's picture" not in GUIDE80, '')
+# 81. BOONS AND A GUARD LAST ROUNDS (0.1.1087). The player, after a fight against a pack: "it looks like, for example, the Guard buff that puts a shield on [a card of mine], is disappearing after his turn, instead of fading after the entire turn is over
+# ... i want buffs to be for the actual turn and not the card's turn". Replayed before anything was changed (81a's second half is that replay): a Guard was "the enemy's next 4 attacks", so the fifth of a pack of five struck past it in the very round
+# it was raised; and a boon wore off as its HOLDER'S own turn ended, so a card acting between the giver and the enemy had lost a turn of it before any enemy moved.
+ux78(r'''
+AR.BY_ROUND = BY_ROUND
+-- (what stood on the party's cards as each ENEMY turn began, a letter a card, round by round; and whom each enemy struck)
+function series(res, k, n) local out, cur, tn, r = {}, {}, nil, nil
+  for _, e in ipairs(res.events) do
+    if e.tn ~= tn then tn = e.tn
+      if e.by and e.by > n + 1 then local s = ""; for i = 1, n do s = s .. tostring(cur[i] and cur[i][k] or "-") end
+        if e.r ~= r then r = e.r; out[#out + 1] = "r" .. r .. ":" .. s else out[#out] = out[#out] .. "," .. s end end end
+    if e.sts then cur = e.sts end end
+  return table.concat(out, " ") end
+function struck(res, n) local out, r = {}, nil
+  for _, e in ipairs(res.events) do if e.a and e.a > n + 1 and (e.k == "hit" or e.k == "miss") then if e.r ~= r then r = e.r; out[#out + 1] = "r" .. r .. ":" end; out[#out] = out[#out] .. e.t end end
+  return table.concat(out, " ") end
+function sig(res) local out = {}; for _, e in ipairs(res.events) do out[#out + 1] = e.k .. "/" .. tostring(e.a) .. "/" .. tostring(e.t) .. "/" .. tostring(e.dmg) .. "/" .. tostring(e.hp) .. "/" .. tostring(e.k ~= "fx" and e.n or "") end; return table.concat(out, " ") end
+function pack5(atk) return foes(E("X1", nil, 4000, atk or 5, nil, 30), E("X2", nil, 4000, 5, nil, 29), E("X3", nil, 4000, 5, nil, 28), E("X4", nil, 4000, 5, nil, 27), E("X5", nil, 4000, 5, nil, 26)) end
+function guardRun(by, d, agi, rounds) AR.BY_ROUND = by; local r = run({ C("G", { d }, { { d = d, c = {} } }, 9000, 10, "front", agi), C("B", {}, {}, 9000, 10, "front", 5) }, pack5(), nil, rounds or 4); AR.BY_ROUND = BY_ROUND; return r end
+g1 = guardRun(true, "guard", 40); g1s, g1t = series(g1, "guard", 2), struck(g1, 2)
+g0 = guardRun(false, "guard", 40); g0s, g0t = series(g0, "guard", 2), struck(g0, 2)
+gl = guardRun(true, "guard", 1); gls, glt = series(gl, "guard", 2), struck(gl, 2)
+gb = guardRun(true, "bulwark", 40, 5); gbs, gbt = series(gb, "guard", 2), struck(gb, 2)
+go = guardRun(true, "oath", 40); gos, got = series(go, "guard", 2), struck(go, 2)
+gev = {}; for _, e in ipairs(g1.events) do if e.k == "guard" then gev[#gev + 1] = e.r .. ":" .. e.n end end; gev = table.concat(gev, " ")
+knob81 = tostring(BY_ROUND) .. "/" .. tostring(AR.GUARD_ROUNDS) .. "/" .. AR.ABIL.bulwark.guard[1] .. "," .. AR.ABIL.bulwark.guard[3] .. "/" .. AR.ABIL.oath.guard[1] .. "," .. AR.ABIL.oath.guard[3]
+-- (a boon for the party, Fortune: Blur for 2. F gives it first of all, M acts between F and the pack, L after the pack)
+function fortRun(by, agiF, hpF) AR.BY_ROUND = by
+  local F, M, L = C("F", { "fortune" }, { { d = "fortune", c = {} } }, hpF or 9000, 10, "front", agiF or 40), C("M", {}, {}, 9000, 10, "front", 35), C("L", {}, {}, 9000, 10, "front", 10)
+  -- (the first of the pack strikes the middle one of three: a giver who is to fall stands there)
+  local r = run(hpF and { M, F, L } or { F, M, L }, pack5(), nil, 4); AR.BY_ROUND = BY_ROUND; return r end
+f1, f0 = series(fortRun(true), "blur", 3), series(fortRun(false), "blur", 3)
+fLast = series(fortRun(true, 1), "blur", 3)
+-- (the giver falls in the first round, to the first of the pack: what it gave goes on by the round's end)
+fGone = series(fortRun(true, 40, 1), "blur", 3)
+-- (what a card gives itself, Frenzy: Might for 3. And an affliction, Plague: as many of ITS HOLDER'S turns as ever)
+function soloRun(by, d) AR.BY_ROUND = by; local r = run({ C("P", { d }, { { d = d, c = {} } }, 9000, 100, "front", 40) }, foes(E("X", nil, 1e6, 50, nil, 30)), nil, 6); AR.BY_ROUND = BY_ROUND; return r end
+fr1, fr0 = sig(soloRun(true, "frenzy")), sig(soloRun(false, "frenzy")); frN = select(2, fr1:gsub("hit/1/", ""))
+pl1, pl0 = sig(soloRun(true, "plague")), sig(soloRun(false, "plague"))
+mightSeen = series(soloRun(true, "frenzy"), "might", 1)
+-- (the words)
+w81 = table.concat({ AR.FxSays({ "might", 3, 0.5 }), AR.FxSays({ "might", 1, 0.5 }), AR.FxSays({ "regen", 3, 0.3 }), AR.FxSays({ "shield", 3, 1.2 }), AR.FxSays({ "weak", 3 }), AR.FxSays({ "weak", 3 }, false, true), AR.FxSays({ "poison", 3, 0.25 }), AR.FxSays({ "poison", 3, 0.25 }, false, true) }, " | ")
+gw81 = AR.ABIL.guard.lines[1] .. " | " .. AR.ABIL.bulwark.lines[1] .. " | " .. AR.ABIL.oath.lines[#AR.ABIL.oath.lines - 1]
+function tipOf(k, n) GameTooltip.lines = {}; AR.ChipTip({ k = k, n = n }); local out = {}; for _, l in ipairs(GameTooltip.lines) do out[#out + 1] = (tostring(l[1] or l):gsub("|T.-|t ?", "")) end; return table.concat(out, "|") end
+-- (a card quick enough for further turns: they are not turns of its own that shorten what it gave)
+function moreRun(agi) local was = AR.HASTE.most; AR.HASTE.most = HASTE_MOST; local r = run({ C("G", { "bulwark" }, { { d = "bulwark", c = {} } }, 9000, 10, "front", agi), C("B", {}, {}, 9000, 10, "front", 5) }, pack5(), nil, 5); AR.HASTE.most = was; return r end
+mr = moreRun(400); mrs = series(mr, "guard", 2); mrMore = 0; for _, e in ipairs(mr.events) do if e.more and e.by == 1 and (e.k == "hit" or e.k == "miss") then mrMore = mrMore + 1 end end
+-- (a giver that falls in the SECOND round, after its own turn there)
+function goneRun(hp) local F, M, L = C("F", { "fortune" }, { { d = "fortune", c = {} } }, hp, 10, "front", 40), C("M", {}, {}, 9000, 10, "front", 35), C("L", {}, {}, 9000, 10, "front", 10); return series(run({ M, F, L }, pack5(), nil, 4), "blur", 3) end
+fGone2 = goneRun(16)
+tips81 = tipOf("guard", 2) .. " / " .. tipOf("guard", 1) .. " / " .. tipOf("might", 3) .. " / " .. tipOf("blur", 1) .. " / " .. tipOf("poison", 2) .. " / " .. tipOf("weak", 1)
+AR.BY_ROUND = false
+''')
+check('81a A GUARD LASTS ROUNDS (0.1.1087; the player: "the Guard buff ... is disappearing after his turn, instead of fading after the entire turn is over"): against a pack of five every enemy of the round it is raised in and of the next strikes the guard, and the mark on the card says 2, then 1; as it was (the replay of the report), the fifth of the pack struck past it in the first round and the mark counted 4, 3, 2, 1 down within it',
+      ue78('g1t') == 'r1:11111 r2:11111 r3:22222 r4:22222' and ue78('g1s') == 'r1:2-,2-,2-,2-,2- r2:1-,1-,1-,1-,1- r3:--,--,--,--,-- r4:--,--,--,--,--' and ue78('gev') == '1:2'
+      and ue78('g0t') == 'r1:11112 r2:22222 r3:22222 r4:22222' and ue78('g0s') == 'r1:4-,3-,2-,1-,-- r2:--,--,--,--,-- r3:--,--,--,--,-- r4:--,--,--,--,--' and ue78('knob81') == 'true/2/3,5/2,4',
+      (ue78('g1t'), ue78('g1s'), ue78('gev'), ue78('g0t'), ue78('g0s'), ue78('knob81')))
+check('81b as long whenever in the round it is raised: by a card that acts LAST, the pack\'s next two rounds; a Bulwark three rounds, an Oath two',
+      ue78('glt') == 'r1:22222 r2:11111 r3:11111 r4:22222' and ue78('gls') == 'r1:--,--,--,--,-- r2:2-,2-,2-,2-,2- r3:1-,1-,1-,1-,1- r4:--,--,--,--,--'
+      and ue78('gbt') == 'r1:11111 r2:11111 r3:11111 r4:22222 r5:22222' and ue78('gbs').startswith('r1:3-,3-,3-,3-,3- r2:2-,2-,2-,2-,2- r3:1-,1-,1-,1-,1- r4:--') and ue78('got') == 'r1:11111 r2:11111 r3:22222 r4:22222',
+      (ue78('glt'), ue78('gls'), ue78('gbt'), ue78('gbs'), ue78('got')))
+check('81c A BOON LASTS ROUNDS, WHOEVER HOLDS IT: a Fortune (Blur for 2) is on every card for the pack\'s two rounds, the one acting between the giver and the pack too (as it was, that one had a turn less of it before any enemy moved and none in the second round); given by the card that acts last, the next two rounds',
+      ue78('f1') == 'r1:222,222,222,222,222 r2:111,111,111,111,111 r3:---,---,---,---,--- r4:---,---,---,---,---' and ue78('f0') == 'r1:212,212,212,212,212 r2:1-1,1-1,1-1,1-1,1-1 r3:---,---,---,---,--- r4:---,---,---,---,---'
+      and ue78('fLast') == 'r1:---,---,---,---,--- r2:222,222,222,222,222 r3:111,111,111,111,111 r4:---,---,---,---,---',
+      (ue78('f1'), ue78('f0'), ue78('fLast')))
+check('81d the giver gone (it gave first of all and fell to the first of the pack): what it gave goes on, a round shorter at each round\'s end, and ends',
+      ue78('fGone') == 'r1:222,2-2,2-2,2-2,2-2 r2:2-2,2-2,2-2,2-2,2-2 r3:1-1,1-1,1-1,1-1,1-1 r4:---,---,---,---,---', ue78('fGone'))
+check('81d2 a giver that falls in the second round after its own turn there: that turn has already made what it gave a round shorter, the round\'s end does not once more',
+      ue78('fGone2') == 'r1:222,222,222,222,222 r2:111,1-1,1-1,1-1,1-1 r3:1-1,1-1,1-1,1-1,1-1 r4:---,---,---,---,---', ue78('fGone2'))
+check('81g a card quick enough for further turns (ten of them in five rounds): its Bulwark still holds three rounds, a further turn is not a turn that shortens it',
+      ue78('mrs') == 'r1:3-,3-,3-,3-,3- r2:2-,2-,2-,2-,2- r3:1-,1-,1-,1-,1- r4:--,--,--,--,-- r5:--,--,--,--,--' and ue78('mrMore') == 10, (ue78('mrs'), ue78('mrMore')))
+check('81e what a card gives itself lasts as many of its own turns as ever (a Frenzy: the same fight to the number either way, its mark 3, 2, 1 at the enemy\'s turns), and an affliction goes by its holder\'s turns as ever (a Plague: the same fight either way)',
+      ue78('fr1') == ue78('fr0') and ue78('frN') >= 4 and ue78('pl1') == ue78('pl0') and 'plague' in ue78('pl1') and ue78('mightSeen').startswith('r1:3 r2:2 r3:1 r4:- r5:'),
+      (ue78('frN'), ue78('mightSeen'), ue78('fr1') == ue78('fr0'), ue78('pl1') == ue78('pl0')))
+check('81f the words: a boon says rounds, whoever it is for; an affliction on an enemy rounds, on a card turns; a Guard "for 2 rounds", a Bulwark 3, an Oath 2; a mark\'s tooltip says rounds for a guard and a boon, turns for an affliction',
+      ue78('w81') == 'Might: hits 50% harder, 3 rounds | Might: hits 50% harder, 1 round | Regen 30% Base a round, 3 rounds | Shield 120% Base, 3 rounds | Weak: hits 30% softer, 3 turns | Weak: hits 30% softer, 3 rounds | Poison 25% Base a turn, 3 turns | Poison 25% Base a round, 3 rounds'
+      and ue78('gw81') == "Takes the enemy's attacks for 2 rounds, 40% softer | Takes the enemy's attacks for 3 rounds, 45% softer | Takes the enemy's attacks for 2 rounds, 40% softer"
+      and ue78('tips81') == '2 rounds|Takes the attacks, and less of them / 1 round|Takes the attacks, and less of them / 3 rounds|Hits harder / 1 round|Is hard to hit / 2 turns|Is poisoned / 1 turn|Hits softer',
+      (ue78('w81'), ue78('gw81'), ue78('tips81')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('81h the guide says how long they last', "A Guard and a boon last whole rounds from when they are given, whoever holds them; an affliction lasts its holder's own turns." in GUIDE60 and "next 4 attacks" not in GUIDE60, None)
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
