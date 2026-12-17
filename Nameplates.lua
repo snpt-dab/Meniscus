@@ -3079,14 +3079,87 @@ local function buildNumbers()
     -- thrown out a moment before? Seen with Thunder Clap: both hits came
     -- first and their lines a quarter of a second later (the log runs
     -- behind now and then), and both numbers were lost.
+    -- (0.1.1086) A hit taken back was yours after all: it is no sign of a
+    -- stranger on your enemy, so what it raised is put back as it was.
+    local function eOwnAfterAll(h)
+        if h.raised and contested == h.raised then contested = h.before or 0 end
+        h.raised = nil
+    end
     local function eRescue(L, now)
         for i = 1, #eLate do
             local h = eLate[i]
             if not h.rescued and KCLASS[L.kind] == h.cls and L.t - h.t >= 0 and L.t - h.t <= (KAFTER[L.kind] and NP.TICK_LATE or 0.6) then
                 h.rescued, h.waiting = true, true
+                eOwnAfterAll(h)
                 ePair(L, h, "its line came late", now)
                 return true
             end
+        end
+        return false
+    end
+    -- (0.1.1086) A SHOT'S LINE THAT COMES LATE. Reported by a priest: "i
+    -- cast shadow word pain and then immediately toggled my wand, and it
+    -- looked like arcane FCT was happening for both for a bit". THE RECORD
+    -- of that session (`ctlog`), twice in four fights: a wand shot's hit
+    -- reported (665.51; 639.42) and its line 0.20 and 0.14 s BEHIND it. A
+    -- hit waits 0.07 s for a line, so it was let go ("not yours (no line of
+    -- yours for it)") and no number went up; the line, a slow kind, was
+    -- barred from taking back a hit just let go (the sweep's
+    -- `not KSLOW[L.kind]`), lived out its 1.6 s and was "drawn as its own
+    -- number (no hit was reported for it), dressed as your last shot" right
+    -- behind the NEXT shot's number (667.31 after 666.92; 641.16 after
+    -- 640.98): two arcane numbers together, the pain's tick between shots.
+    -- Every tick on that record was drawn in its own school.
+    -- NOW a shot's line takes back a wound let go up to NP.SHOT_LATE before
+    -- it: once no hit still waiting could be the line's own (eShot's
+    -- instant is over NP.SHOT_WAIT after the line, and none waiting fits
+    -- it), and only a hit of the school your shots were last paired with,
+    -- where that is known. The hit is drawn from its report. Not for a
+    -- swing's line (two strikers, and a swing's hit is the one that lags),
+    -- nor a missed shot's (never seen late).
+    NP.SHOT_LATE, NP.SHOT_WAIT = 0.4, 0.11
+    local function eShotLate(L, now)
+        if L.kind ~= "shot" or #eLate == 0 or now - L.t <= NP.SHOT_WAIT then return false end
+        for i = 1, #eHits do
+            local h = eHits[i]
+            local dt = h.t - L.t
+            if not h.done and h.cls == "wound" and h.key == L.key and dt >= -0.05 and dt <= 0.10 then return false end
+        end
+        local k = NP.lineSchool.shot
+        local s = k and now - k.t <= NP.SCHOOL_KEPT and k.s or nil
+        for i = 1, #eLate do
+            local h = eLate[i]
+            local dt = L.t - h.t
+            if not h.rescued and h.cls == "wound" and dt >= 0 and dt <= NP.SHOT_LATE and (s == nil or h.school == s) then
+                -- (It waits already: every hit kept for this was put to wait.)
+                h.rescued = true
+                eOwnAfterAll(h)
+                ePair(L, h, "its line came late", now)
+                return true
+            end
+        end
+        return false
+    end
+    -- (0.1.1086) THE SAME RECORD, 545.03 to 546.90: a tick's hit (school 32)
+    -- reported, its line 0.26 s behind it and in the very instant of a
+    -- shot's line; the shot's hit (64), 0.03 s on, was given to the TICK'S
+    -- line ("came with its line": a quick line of this moment is asked
+    -- first). So the tick's own hit was never drawn, and the shot's line,
+    -- left with no hit, was drawn alone 1.6 s late. NOW a wound of the
+    -- school your shots were last paired with, which is NOT the school your
+    -- ticks were last paired with, is left for a shot's line that waits in
+    -- this instant (eShot's own window); the tick's line then takes back
+    -- its hit a frame on (eRescue). Where either school is not known, or
+    -- they are the same, as before.
+    local function eShotNotTick(h, now)
+        if h.cls ~= "wound" or type(h.school) ~= "number" then return false end
+        local ks, kt = NP.lineSchool.shot, NP.lineSchool.tick
+        if not (ks and now - ks.t <= NP.SCHOOL_KEPT and ks.s == h.school) then return false end
+        if not (kt and now - kt.t <= NP.SCHOOL_KEPT and kt.s ~= h.school) then return false end
+        for i = 1, #eLines do
+            local L = eLines[i]
+            local dt = h.t - L.t
+            if not L.used and not L.drawn and L.kind == "shot" and h.key == L.key and dt >= -0.05 and dt <= 0.10 then return true end
         end
         return false
     end
@@ -3100,6 +3173,8 @@ local function buildNumbers()
             if L.used then
                 table.remove(eLines, i)
             elseif not KSLOW[L.kind] and now - L.t > 0.03 and #eLate > 0 and eRescue(L, now) then
+                table.remove(eLines, i)
+            elseif eShotLate(L, now) then
                 table.remove(eLines, i)
             elseif now - L.t > L.life then
                 table.remove(eLines, i)
@@ -3154,7 +3229,10 @@ local function buildNumbers()
                     end
                     -- (Somebody else's, as far as can be told: not the
                     -- empty half of a strike of your own.)
-                    if h.cls ~= "heal" and not (h.own and h.school == 1) then contested = h.t + 30 end
+                    if h.cls ~= "heal" and not (h.own and h.school == 1) then
+                        h.before, h.raised = contested, h.t + 30
+                        contested = h.t + 30
+                    end
                 end
             end
         end
@@ -3313,7 +3391,8 @@ local function buildNumbers()
         --    oldest first.
         for i = 1, #eLines do
             local L = eLines[i]
-            if not L.used and not KSLOW[L.kind] and KCLASS[L.kind] == h.cls and now - L.t <= (grouped and 0.05 or 0.15) then
+            if not L.used and not KSLOW[L.kind] and KCLASS[L.kind] == h.cls and now - L.t <= (grouped and 0.05 or 0.15)
+               and not (L.kind == "tick" and eShotNotTick(h, now)) then
                 -- (Heroic Strike and its like are reported as two hits, an
                 -- empty swing and then the strike. If the empty one took a
                 -- swing's line a moment ago, that line goes back.)

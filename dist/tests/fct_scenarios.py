@@ -1020,5 +1020,194 @@ at(10.00) owncast(75) owncast(3044) petcast() line("spell") hit("nameplate1", 30
 run(2.5)
 ''', expect=lambda n, d: (whose(n) == ['you:spell'], str(whose(n)))))
 
+# AC. (0.1.1086) A SHOT'S LINE THAT COMES LATE. A priest: "i cast shadow word pain and then immediately
+#     toggled my wand, and it looked like arcane FCT was happening for both for a bit". The record of
+#     that session, twice in four fights: a wand shot's hit reported and its line 0.20 and 0.14 s behind
+#     it. The hit was let go and no number went up; the line was drawn alone 1.6 s late, right behind the
+#     next shot's number. Every tick of that record was drawn in its own school.
+def numbers(d, *amounts):
+    return [count(d, 'manrope-700', 'amount(%d)' % a) for a in amounts]
+
+
+results.append(scenario('AC1. (the record, 665.51 to 667.31) a shot reported, its line 0.20 s behind, a tick, the next shot: three numbers, none late', WAND + r"""
+at(0.00) both(11, 64)
+at(0.20) line("shot")
+at(0.92) both(7, 32) line("tick")
+at(1.34) line("shot") both(13, 64)
+run(2.5)
+say("FIRST " .. dress("amount(11)")) say("TICK " .. dress("amount(7)")) say("NEXT " .. dress("amount(13)"))
+""", expect=lambda n, d: (numbers(d, 11, 7, 13) == [1, 1, 1] and count(d, 'digits', '|Ky') == 0 and said(n, 'FIRST ') == [ARCANE]
+                           and said(n, 'TICK ') == [SHADOW] and said(n, 'NEXT ') == [ARCANE] and any('shot line, its line came late' in x for x in n)
+                           and not any('no hit was reported for it' in x for x in n), '%s lines %d %s' % (numbers(d, 11, 7, 13), count(d, 'digits', '|Ky'), said(n, 'FIRST ')))))
+results.append(scenario('AC2. (the record, 639.42) the line 0.14 s behind, shots paired before it: the same', WAND + r"""
+at(0.00) line("shot")
+at(0.02) both(10, 64)
+at(1.50) both(11, 64)
+at(1.64) line("shot")
+at(3.00) line("shot")
+at(3.02) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 10, 11, 12) == [1, 1, 1] and count(d, 'digits', '|Ky') == 0 and any('shot line, its line came late' in x for x in n),
+                           '%s lines %d' % (numbers(d, 10, 11, 12), count(d, 'digits', '|Ky')))))
+results.append(scenario('AC3. a hit let go half a second before a shot\'s line is not that shot\'s', WAND + r"""
+at(0.00) both(11, 64)
+at(0.50) line("shot")
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 11) == [0] and count(d, 'digits', '|Ky') == 1 and not any('its line came late' in x for x in n), '%s lines %d' % (numbers(d, 11), count(d, 'digits', '|Ky')))))
+results.append(scenario('AC4. a hit of another school let go just before a shot\'s line: not the shot\'s, whose own hit follows', WAND + r"""
+at(0.00) line("shot")
+at(0.02) both(10, 64)
+at(1.50) both(7, 32)
+at(1.70) line("shot")
+at(1.78) both(12, 64)
+run(2.5)
+say("SHOT " .. dress("|Ky"))
+""", expect=lambda n, d: (numbers(d, 10, 7) == [1, 0] and numbers(d, 12)[0] + count(d, 'digits', '|Ky') == 1 and said(n, 'SHOT ') == [ARCANE]
+                           and any('#3: yours: shot line, its report came later' in x for x in n) and not any('its line came late' in x for x in n),
+                           '%s %s' % (numbers(d, 10, 7, 12), said(n, 'SHOT ')))))
+results.append(scenario('AC5. a let-go hit, then a shot\'s line whose own hit is a little behind it: the line keeps its own hit', WAND + r"""
+at(0.00) both(11, 64)
+at(0.20) line("shot")
+at(0.28) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 11) == [0] and numbers(d, 12)[0] + count(d, 'digits', '|Ky') == 1
+                           and any('#2: yours: shot line, its report came later' in x for x in n) and not any('its line came late' in x for x in n),
+                           str(numbers(d, 11, 12)))))
+results.append(scenario('AC6. a swing\'s line does not take back a hit let go before it', WAND + r"""
+at(0.00) both(11, 1)
+at(0.20) line("swing")
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 11) == [0] and not any('its line came late' in x for x in n), str(numbers(d, 11)))))
+results.append(scenario('AC7. the shot taken back was yours: the shots after it are drawn from their reports, as before it', WAND + r"""
+at(0.00) both(11, 64)
+at(0.20) line("shot")
+at(1.50) line("shot")
+at(1.52) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 11, 12) == [1, 1] and count(d, 'digits', '|Ky') == 0 and not any('this hit is taken for its report' in x for x in n),
+                           '%s lines %d' % (numbers(d, 11, 12), count(d, 'digits', '|Ky')))))
+results.append(scenario('AC8. a hit let go that stays let go is still the sign of a stranger', WAND + r"""
+at(0.00) both(11, 64)
+at(1.50) line("shot")
+at(1.52) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 11) == [0] and any('this hit is taken for its report' in x for x in n), '%s lines %d' % (numbers(d, 11, 12), count(d, 'digits', '|Ky')))))
+results.append(scenario('AC9. no shot paired yet (the fight\'s first): the late line takes the hit whatever its school', WAND + r"""
+at(0.00) both(11, 4)
+at(0.14) line("shot")
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 11) == [1] and count(d, 'digits', '|Ky') == 0, '%s lines %d' % (numbers(d, 11), count(d, 'digits', '|Ky')))))
+results.append(scenario('AC10. a tick let go, then a shot\'s line with no hit of its own (the blow that kills): the line is not given the tick', WAND + r"""
+at(0.00) line("shot")
+at(0.02) both(10, 64)
+at(1.50) both(7, 32)
+at(1.70) line("shot")
+run(2.5)
+say("SHOT " .. dress("|Ky"))
+""", expect=lambda n, d: (numbers(d, 10, 7) == [1, 0] and count(d, 'digits', '|Ky') == 1 and said(n, 'SHOT ') == [ARCANE]
+                           and not any('its line came late' in x for x in n), '%s lines %d %s' % (numbers(d, 10, 7), count(d, 'digits', '|Ky'), said(n, 'SHOT ')))))
+results.append(scenario('AC11. one hit, two late lines: the hit is taken back once, the second line stands alone', WAND + r"""
+at(0.00) both(11, 64)
+at(0.14) line("shot")
+at(0.30) line("shot")
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 11) == [1] and count(d, 'digits', '|Ky') == 1 and sum(1 for x in n if 'its line came late' in x) == 1,
+                           '%s lines %d' % (numbers(d, 11), count(d, 'digits', '|Ky')))))
+results.append(scenario('AC12. a tick taken back by its late line was yours too: the shot after it is drawn from its report', WAND + r"""
+at(0.00) both(7, 32)
+at(0.09) line("tick")
+at(1.50) line("shot")
+at(1.52) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 7, 12) == [1, 1] and count(d, 'digits', '|Ky') == 0 and not any('this hit is taken for its report' in x for x in n),
+                           '%s lines %d' % (numbers(d, 7, 12), count(d, 'digits', '|Ky')))))
+
+# (the same record, 545.03 to 546.90) a tick's line 0.26 s behind its hit and in the instant of a shot's
+# line: the shot's hit was given to the tick's line, the tick never drawn, the shot's line drawn late.
+KNOWN = r"""
+at(0.00) line("shot")
+at(0.02) both(10, 64)
+at(0.50) both(7, 32) line("tick")
+"""
+results.append(scenario('AC13. (the record, 545.03) a tick\'s late line in the instant of a shot\'s line: the tick shadow, the shot arcane, nothing late', WAND + KNOWN + r"""
+at(3.50) both(8, 32)
+at(3.76) line("tick") line("shot")
+at(3.79) both(12, 64)
+run(2.5)
+say("TICK " .. dress("amount(8)")) say("SHOT " .. dress("amount(12)"))
+""", expect=lambda n, d: (numbers(d, 10, 7, 8, 12) == [1, 1, 1, 1] and count(d, 'digits', '|Ky') == 0 and said(n, 'TICK ') == [SHADOW] and said(n, 'SHOT ') == [ARCANE]
+                           and any('tick line, its line came late' in x for x in n) and not any('no hit was reported for it' in x for x in n),
+                           '%s lines %d %s %s' % (numbers(d, 10, 7, 8, 12), count(d, 'digits', '|Ky'), said(n, 'TICK '), said(n, 'SHOT ')))))
+results.append(scenario('AC14. a tick\'s own hit just behind its line, a shot\'s line waiting too: the tick\'s line takes it', WAND + KNOWN + r"""
+at(3.76) line("tick") line("shot")
+at(3.79) both(8, 32)
+at(3.80) both(12, 64)
+run(2.5)
+say("TICK " .. dress("amount(8)")) say("SHOT " .. dress("amount(12)"))
+""", expect=lambda n, d: (numbers(d, 8, 12) == [1, 1] and said(n, 'TICK ') == [SHADOW] and said(n, 'SHOT ') == [ARCANE]
+                           and any('tick line, came with its line' in x for x in n), '%s %s %s' % (numbers(d, 8, 12), said(n, 'TICK '), said(n, 'SHOT ')))))
+results.append(scenario('AC15. no shot\'s line waiting: a hit behind a tick\'s line is that line\'s, as before', WAND + KNOWN + r"""
+at(3.76) line("tick")
+at(3.79) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (numbers(d, 12) == [1] and any('tick line, came with its line' in x for x in n), str(numbers(d, 12)))))
+results.append(scenario('AC16. no tick paired yet, so its school is not known: as before', WAND + r"""
+at(0.00) line("shot")
+at(0.02) both(10, 64)
+at(3.76) line("tick") line("shot")
+at(3.79) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (any('tick line, came with its line' in x for x in n), 'the tick line takes it')))
+results.append(scenario('AC17. ticks and shots of one school: as before', WAND + r"""
+at(0.00) line("shot")
+at(0.02) both(10, 32)
+at(0.50) both(7, 32) line("tick")
+at(3.76) line("tick") line("shot")
+at(3.79) both(12, 32)
+run(2.5)
+""", expect=lambda n, d: (any('#3: yours: tick line, came with its line' in x for x in n), 'the tick line takes it')))
+results.append(scenario('AC18. the shot\'s line of a second and a half ago does not hold a hit back from a tick\'s line', WAND + KNOWN + r"""
+at(2.20) line("shot")
+at(3.76) line("tick")
+at(3.79) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (any('tick line, came with its line' in x for x in n), 'the tick line takes it')))
+results.append(scenario('AC19. long after the last shot and tick were paired: their schools are no longer gone by', WAND + KNOWN + r"""
+at(40.00) line("tick") line("shot")
+at(40.03) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (any('tick line, came with its line' in x for x in n), 'the tick line takes it')))
+results.append(scenario('AC20. a spell\'s line and a shot\'s line in one instant: the hit is the spell\'s, as before', WAND + KNOWN + r"""
+at(3.76) line("spell") line("shot")
+at(3.79) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (any('spell line, came with its line' in x for x in n), 'the spell line takes it')))
+results.append(scenario('AC21. a hit of a third school behind a tick\'s line, a shot\'s line waiting: the tick\'s line takes it, as before', WAND + KNOWN + r"""
+at(3.76) line("tick") line("shot")
+at(3.79) both(12, 2)
+run(2.5)
+""", expect=lambda n, d: (any('tick line, came with its line' in x for x in n), 'the tick line takes it')))
+results.append(scenario('AC22. the shots\' school long out of date, the ticks\' fresh: not gone by', WAND + r"""
+at(0.00) line("shot")
+at(0.02) both(10, 64)
+at(35.00) both(7, 32) line("tick")
+at(38.00) line("tick") line("shot")
+at(38.03) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (any('#3: yours: tick line, came with its line' in x for x in n), 'the tick line takes it')))
+results.append(scenario('AC23. the ticks\' school long out of date, the shots\' fresh: not gone by', WAND + r"""
+at(0.00) both(7, 32) line("tick")
+at(35.00) line("shot")
+at(35.02) both(10, 64)
+at(38.00) line("tick") line("shot")
+at(38.03) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (any('#3: yours: tick line, came with its line' in x for x in n), 'the tick line takes it')))
+results.append(scenario('AC24. a swing\'s line waiting, not a shot\'s: the hit behind a tick\'s line is the tick\'s, as before', WAND + KNOWN + r"""
+at(3.76) line("swing") line("tick")
+at(3.79) both(12, 64)
+run(2.5)
+""", expect=lambda n, d: (any('tick line, came with its line' in x for x in n), 'the tick line takes it')))
+
 print('=' * 100)
 print('passed %d of %d' % (sum(1 for r in results if r), len(results)))

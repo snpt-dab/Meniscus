@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1086] = {
+        "Fixed a wand or bow shot whose number now and then went missing and then came up late, right behind the next shot's.",
+        "Fixed a tick of a spell like Shadow Word: Pain now and then not showing when a shot landed in the same moment.",
+    },
     [1085] = {
         "Arena: fixed the ability discs and the line a card says standing on its picture; they are in the box under it",
     },
