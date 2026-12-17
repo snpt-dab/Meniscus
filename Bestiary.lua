@@ -143,6 +143,7 @@ local function view(id)
     -- (0.1.875: who it is to talk to, where it stands and what it sells are
     -- yours alone: nothing of it is shared, so nothing of it is merged.)
     v.ro, v.sub, v.at, v.vs, v.vn, v.vt, v.np = own.ro, own.sub, own.at, own.vs, own.vn, own.vt, own.np
+    v.sz = own.sz -- (0.1.1072: where in its zones, yours alone for now)
     for _, key in ipairs({ "mana", "uc", "tame", "sk", "xp", "xl" }) do
         if own[key] ~= nil then v[key] = own[key] else v[key] = sh[key] end
     end
@@ -218,7 +219,7 @@ local function copy(t)
 end
 -- (What never leaves this machine: your kills and deaths, and since 0.1.875
 -- everything kept of who you talk to.)
-local OWN_ONLY = { k = true, kd = true, d = true, ro = true, sub = true, at = true, vs = true, vn = true, vt = true, np = true }
+local OWN_ONLY = { k = true, kd = true, d = true, ro = true, sub = true, at = true, vs = true, vn = true, vt = true, np = true, sz = true }
 B.OWN_ONLY = OWN_ONLY
 local function export()
     local all = MinimalUIDB and MinimalUIDB.bestiary
@@ -325,6 +326,24 @@ end
 -- come in it is still the name of the place you came from, and a whole
 -- dungeon was once filed under the city at its door), and what kind of
 -- instance it is; anywhere else, the zone.
+-- WHERE IN ITS ZONE A CREATURE WAS SEEN (0.1.1072; the Arena thread's, on the
+-- player's word). The player, of the Arena's zones: "can we split zones up
+-- a bit? do we have data enough in the bestiary to have subzones like
+-- Jasperlode Mine instead of elwynn forest spanning 14 levels". There was
+-- none: a creature had its zones (r.z), and only who you talk to a spot
+-- with its subzone (r.at). From here on r.sz = { [subzone] = the zone it
+-- lies in }, SUB_MOST at most, written where you stand as one is first
+-- seen, never inside an instance (its rooms' names are not places of a
+-- zone). Nothing reads it yet. Yours alone (OWN_ONLY): the shared book
+-- knows no such key. True when the record changed.
+B.SUB_MOST = 6
+function B.AddSub(r, z, sub)
+    if not (type(r) == "table" and str(z) and str(sub)) or sub == z then return false end
+    if type(r.sz) ~= "table" then r.sz = {} end
+    if r.sz[sub] ~= nil or count(r.sz) >= B.SUB_MOST then return false end
+    r.sz[sub] = z
+    return true
+end
 local function placeNow()
     if IsInInstance then
         local inside, kind = call(IsInInstance)
@@ -528,6 +547,7 @@ local function observe(unit)
             local had = r.z and r.z[z]
             addZone(r, z, zk)
             if r.z[z] ~= had then new = true end
+            if not zk and B.AddSub(r, z, call(GetSubZoneText)) then new = true end
         end
     end
     -- Its full health: only out of a fight will the game say (a hidden

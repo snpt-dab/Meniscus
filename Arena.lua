@@ -1068,9 +1068,12 @@ function AR.PartyLevel(party)
     return floor(sum / n + 0.5)
 end
 -- The level a party of level `lvl` meets its foes at in a zone: its own,
--- held to the zone's levels (no party: the zone's lowest).
-function AR.MeetLevel(zone, lvl)
-    return max(zone.lo, min(zone.hi, plain(lvl) and lvl or zone.lo))
+-- held to the zone's levels (no party: the zone's lowest); or `want`, the
+-- level chosen (AR:Level), where that is higher and the zone goes so high.
+function AR.MeetLevel(zone, lvl, want)
+    local L = max(zone.lo, min(zone.hi, plain(lvl) and lvl or zone.lo))
+    if plain(want) and want > L then L = min(zone.hi, floor(want)) end
+    return L
 end
 local function nearest(list, L)
     local best, out = nil, {}
@@ -1088,10 +1091,10 @@ local function oneOf(list, rng) return list[min(#list, floor(rng() * #list) + 1)
 -- wild = a leader from outside the party's levels, stray = which of `ids`
 -- is no creature of the zone }.
 -- `pool`: every creature of the book (strays come out of it).
-function AR.Meet(zone, lvl, rng, pool)
+function AR.Meet(zone, lvl, rng, pool, want)
     if type(zone) ~= "table" or #zone.list == 0 then return nil end
     local M = AR.MEET
-    local L = AR.MeetLevel(zone, lvl)
+    local L = AR.MeetLevel(zone, lvl, want)
     local meet = { z = zone.name, ids = {}, lv = L }
     -- (one of rank alone: only one near the party's level, so that a party
     -- of the first level does not walk into the zone's elite; a zone with
@@ -8896,6 +8899,10 @@ function AR:Refresh()
     end
     win.lands:SetShown(ready and S.land ~= nil and not locked)
     if win.lands.Refresh then win.lands:Refresh() end
+    if win.level then
+        win.level:SetShown(ready and S.land ~= nil and not locked)
+        if win.level.Refresh then win.level:Refresh() end
+    end
     if win.teams then
         win.teams:SetShown(ready and not locked)
         if win.teams.Refresh then win.teams:Refresh() end
@@ -9789,9 +9796,61 @@ function AR:Land(name)
         if z.name == name then to = z end
     end
     local moved = to ~= nil and to ~= S.land and not AR.Locked(a)
-    if moved then a.land = name end
+    if moved then a.land, a.lvl = name, nil end
     self:Refresh()
     AR.Sound(moved and "boss" or "no")
+end
+-- THE LEVEL A ZONE IS FOUGHT AT IS A CHOICE (0.1.1072). The player, of a
+-- built party winning nine fights in ten: "that seems iffy, but i guess we
+-- can go up to a higher leveled zone". It could not: a zone held what is
+-- met to the party's own level, the three zones of a party of level 2 all
+-- reach down to it, and the next one began at 6, where nothing is won
+-- (measured, dist/ARENA.md: one level up a built party wins three in four,
+-- two up two in five, three up none). The player then: "i'm open to
+-- adding a level choice if we can't make it more organic ... can we split
+-- zones up a bit? do we have data enough in the bestiary to have subzones"
+-- (the book keeps a creature's zone and nothing finer: none yet, they are
+-- written down from this version on), and "Do both". So: a second menu
+-- beside the zone's, from the party's own level to the zone's highest;
+-- kept with the deck (`a.lvl`; nil = the party's own, which rises with
+-- it), forgotten when another zone is chosen, and never under the party's
+-- own level (Claude's: nobody asked for easier fights).
+function AR.LevelNow(a, zone, party)
+    if type(zone) ~= "table" then return nil end
+    return AR.MeetLevel(zone, AR.PartyLevel(party), type(a) == "table" and a.lvl or nil)
+end
+function AR:Level(l)
+    local a = AR.Bank()
+    if not a or S.state ~= "ready" then return end
+    local z, moved = S.land, false
+    if z and plain(l) and not AR.Locked(a) then
+        local own = AR.MeetLevel(z, AR.PartyLevel(S.party))
+        if l >= own and l <= z.hi and l ~= AR.LevelNow(a, z, S.party) then
+            a.lvl, moved = l > own and l or nil, true
+        end
+    end
+    self:Refresh()
+    AR.Sound(moved and "boss" or "no")
+end
+-- (the menu: after the zone's, whatever that one's width)
+function AR.LevelMake(w)
+    w.levelOpts = {}
+    w.level = ns.Dropdown(w, {
+        options = function()
+            local o, z = w.levelOpts, S.land
+            for n = #o, 1, -1 do o[n] = nil end
+            if z then
+                for l = AR.MeetLevel(z, AR.PartyLevel(S.party)), z.hi do o[#o + 1] = { key = l, label = "Level " .. l, face = "Lv " .. l } end
+            end
+            return o
+        end,
+        get = function() return AR.LevelNow(AR.Bank(), S.land, S.party) end,
+        set = function(key) AR:Level(key) end,
+        h = 16, font = 9, minW = 40, menuW = 80,
+    })
+    w.level:SetPoint("LEFT", w.lands, "RIGHT", 6, 0)
+    w.level:SetFrameLevel(w:GetFrameLevel() + 3)
+    return w.level
 end
 -- The enemy's side turned up: the foe revealed stands where the card face
 -- down was (a pack's cards in its two rows, or one alone on the boss's
@@ -9819,7 +9878,7 @@ end
 function AR:Scout()
     local a = AR.Bank()
     if S.state ~= "ready" or not (a and S.land and S.party and #S.party > 0) or AR.Locked(a) then return false end
-    local meet = AR.Meet(S.land, AR.PartyLevel(S.party), AR.Rng(AR.Seed()), AR.ladder)
+    local meet = AR.Meet(S.land, AR.PartyLevel(S.party), AR.Rng(AR.Seed()), AR.ladder, a.lvl)
     if not AR.MeetFoe(meet, S.land, AR.byId) then return false end
     a.meet = meet
     self:Refresh()
@@ -12473,7 +12532,7 @@ local function build()
         options = function()
             local o = win.landOpts
             for n = #o, 1, -1 do o[n] = nil end
-            for _, z in ipairs(AR.lands or {}) do o[#o + 1] = { key = z.name, label = z.name .. "  " .. AR.LevelSpan(z) } end
+            for _, z in ipairs(AR.lands or {}) do o[#o + 1] = { key = z.name, label = z.name .. "  " .. AR.LevelSpan(z), face = z.name } end
             return o
         end,
         get = function() return S.land and S.land.name or nil end,
@@ -12482,6 +12541,8 @@ local function build()
     })
     win.lands:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD + 40, -(TOP + 5))
     win.lands:SetFrameLevel(win:GetFrameLevel() + 3)
+    -- (and at which level of it: AR.LevelMake; a fault costs the menu)
+    if not pcall(AR.LevelMake, win) and MinimalUIDB then MinimalUIDB.arenalevelfail = true end
     -- (the parties: a menu after the back row's heading; a fault in it
     -- costs the menu, not the window)
     local okT, errT = pcall(AR.TeamsMake, win)

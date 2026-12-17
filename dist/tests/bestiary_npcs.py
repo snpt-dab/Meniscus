@@ -750,5 +750,35 @@ ASKS = 0; found("last bit"); A1 = ASKS; B.SetQuery("last bit"); REFRESH = 0; arr
 check('9D a game without timers: asked for at once, drawn again at once', ev('A1') == 1 and ev('R1') == 1 and ev('found("last bit")') == 'Last One', (ev('A1'), ev('R1')))
 ex('B.SetQuery("")')
 
+# ── 10. Where in its zone a creature was seen (0.1.1072; the Arena thread's) ─
+# The player, of the Arena's zones: "can we split zones up a bit? do we have data enough in the bestiary to have subzones like Jasperlode Mine
+# instead of elwynn forest spanning 14 levels". There was none: written down from here on, read by nothing yet.
+ex("""
+function one(id, n, sub, zone) SPOT.sub, SPOT.zone = sub, zone or "Elwynn Forest"; NPCS = { target = { id = id, guid = "Creature-0-1-2-3-" .. id .. "-0000" .. n, name = "Mine Kobold", level = 8, kind = "Humanoid", react = 2, can = true } }; fire("PLAYER_TARGET_CHANGED") end
+function subs(id) local t = {}; for k, z in pairs(rec(id).sz or {}) do t[#t + 1] = k .. "=" .. z end; table.sort(t); return table.concat(t, " | ") end
+before = CHANGES; one(70, "A1", "Jasperlode Mine"); firstSub, saidSub, zoneSub = subs(70), CHANGES - before, rec(70).z["Elwynn Forest"]
+before = CHANGES; one(70, "A1", "Stone Cairn Lake"); sameOne = subs(70)
+one(70, "A2", "Jasperlode Mine"); before = CHANGES; one(70, "A3", "Jasperlode Mine"); sameSub, saidSame = subs(70), CHANGES - before
+one(70, "A4", ""); one(70, "A5", "Elwynn Forest"); one(70, "A6", nil); noSub = subs(70)
+before = CHANGES; one(70, "A7", "Stone Cairn Lake"); saidNew = CHANGES - before; one(70, "A8", "Thelsamar", "Loch Modan"); two = subs(70)
+for i = 1, 6 do one(70, "B" .. i, "Camp " .. i) end; most = 0; for _ in pairs(rec(70).sz) do most = most + 1 end
+IsInInstance = function() return true, "party" end; GetInstanceInfo = function() return "Deep Hall" end
+one(72, "C1", "The Long Room"); inside, insideZ = rec(72).sz, rec(72).z["Deep Hall"]
+IsInInstance, GetInstanceInfo = nil, nil
+odd = { B.AddSub(nil, "Z", "S"), B.AddSub({}, nil, "S"), B.AddSub({}, "Z", nil), B.AddSub({}, "Z", SECRET("S")), B.AddSub({ sz = "x" }, "Z", "S") }
+one(60, "D1", "The Smithy", "Far Zone"); viewSub = B.view(60).sz and B.view(60).sz["The Smithy"]; viewShared = B.view(60).shared
+ns.commands.bestiary("export"); outSz, outThere, keptSz = MinimalUIDB.bestiaryOut.r[70].sz, MinimalUIDB.bestiaryOut.r[70].n, subs(70) ~= ""
+SPOT.sub, SPOT.zone = "Trade District", nil
+""")
+check('10a a creature first seen: the subzone you stand in is written down with its zone', ev('firstSub') == 'Jasperlode Mine=Elwynn Forest' and ev('saidSub') >= 1 and ev('zoneSub') is True, (ev('firstSub'), ev('saidSub')))
+check('10b the same one seen again elsewhere adds nothing; another of its kind in the same subzone adds nothing and says nothing; no subzone, or one named as the zone, is none',
+      ev('sameOne') == 'Jasperlode Mine=Elwynn Forest' and ev('sameSub') == 'Jasperlode Mine=Elwynn Forest' and ev('saidSame') == 0 and ev('noSub') == 'Jasperlode Mine=Elwynn Forest', (ev('sameOne'), ev('sameSub'), ev('saidSame'), ev('noSub')))
+check('10c another of its kind elsewhere adds that place, which is said as a change, each with the zone it lies in; six at most',
+      ev('saidNew') == 1 and ev('two') == 'Jasperlode Mine=Elwynn Forest | Stone Cairn Lake=Elwynn Forest | Thelsamar=Loch Modan' and ev('most') == 6 and ev('B.SUB_MOST') == 6, (ev('two'), ev('most')))
+check('10d never inside an instance, whose zone is kept as before; nothing odd is written or breaks',
+      ev('inside') is None and ev('insideZ') == 'party' and [ev('odd[%d]' % i) for i in range(1, 6)] == [False, False, False, False, True], (ev('inside'), ev('insideZ'), [ev('odd[%d]' % i) for i in range(1, 6)]))
+check("10e yours alone: on what is shown of a creature others know too, and never set down for sharing", ev('viewSub') == 'Far Zone' and ev('viewShared') is True and ev('outSz') is None and ev('outThere') == 'Mine Kobold' and ev('keptSz') is True
+      and ev('B.OWN_ONLY.sz') is True, (ev('viewSub'), ev('viewShared'), ev('outSz'), ev('outThere')))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
