@@ -1237,6 +1237,40 @@ for d, s in pairs(AR.OLD_SCHOOL) do AR.ABIL[d].school = s end
 --   cleanse  takes afflictions (and a stun) off;  cool: cooldowns shorter
 --   guard  { the enemy's blows, the share taken off them }: as Guard
 --   pick   "strong": with no one found by the rule, the hardest hitter
+--   kin    { kind, share }: everything it does is that share more (under
+--          nothing: less) for each OTHER one of that kind on its side
+-- WHO IT IS PARTIED WITH (0.1.1058). The player: "let's add some ability
+-- cards in that give bonuses to "partied with {beasts|demons|humanoids}"
+-- or the inverse, "partied with {demons} reduces power by x" or whatever."
+-- CLAUDE'S, each unasked: that these are abilities a card USES, as every
+-- other is, with their strength going by the party (not something that is
+-- always on); the six of them, their names and numbers; that the others
+-- are counted as the fight begins, fallen later or not, never the card
+-- itself; that a player's card is a Humanoid (as for what holds a
+-- weapon); and that an ability never does less than AR.KIN_MIN of itself.
+-- A creature's kind is the game's own word for it, from the bestiary.
+AR.KIN_MIN = 0.25
+function AR.KinOf(f)
+    if type(f) ~= "table" then return nil end
+    return (str(f.t) and f.t) or (f.pc ~= nil and "Humanoid") or nil
+end
+-- For each who fights, how many others of its own side are of each kind
+-- (`n`: the party's size; set on what the fight keeps of each, `st`).
+function AR.KinCount(all, n, st)
+    for i = 1, #all do
+        local kin = {}
+        for j = (i <= n and 1 or n + 1), (i <= n and n or #all) do
+            local kind = j ~= i and AR.KinOf(all[j]) or nil
+            if kind then kin[kind] = (kin[kind] or 0) + 1 end
+        end
+        st[i].kin = kin
+    end
+end
+function AR.KinPower(ab, kin)
+    if type(ab) ~= "table" or type(ab.kin) ~= "table" then return 1 end
+    local with = type(kin) == "table" and kin[ab.kin[1]] or 0
+    return max(AR.KIN_MIN, 1 + ab.kin[2] * with)
+end
 AR.ARTS = {
     -- FANG
     { "gash", "Gash", "fang", "wpn_fist", 3, { hit = 1, on = { { "bleed", 3, 0.25 } } } },
@@ -1248,6 +1282,8 @@ AR.ARTS = {
     { "savage", "Savage", "fang", "skin", 3, { hit = 1, fury = 1 } },
     { "howl", "Howl", "fang", "group", 5, { to = "party", on = { { "might", 2, 0.25 } } } },
     { "jugular", "Jugular", "fang", "stat_melee", 4, { hit = 1.1, low = { 0.35, 1.8 } } },
+    { "packhunt", "Packhunt", "fang", "group", 3, { hit = 1, kin = { "Beast", 0.25 } } },
+    { "lonefang", "Lonefang", "fang", "class_hunter", 4, { hit = 2, kin = { "Beast", -0.25 } } },
     -- VENOM
     { "needle", "Needle", "venom", "wpn_dagger", 2, { hit = 1.1, sure = true } },
     { "fester", "Fester", "venom", "dispel_poison", 3, { hit = 0.8, burst = "poison", burstX = 1.5 } },
@@ -1271,6 +1307,7 @@ AR.ARTS = {
     { "ram", "Ram", "iron", "stat_str", 5, { hit = 0.6, sure = true, stun = 1 } },
     { "abandon", "Abandon", "iron", "wpn_axe", 3, { hit = 1.9, me = { { "mark", 2, 0.3 } } } },
     { "bellow", "Bellow", "iron", "class_warrior", 5, { to = "foes", on = { { "weak", 2 } } } },
+    { "muster", "Muster", "iron", "leader", 5, { to = "party", on = { { "might", 2, 0.2 } }, kin = { "Humanoid", 0.2 } } },
     -- EMBER
     { "sear", "Sear", "ember", "stat_fire", 2, { spell = true, hit = 0.7, on = { { "burn", 2, 0.2 } } } },
     { "cinder", "Cinder", "ember", "stat_fire", 3, { spell = true, hit = 0.5, on = { { "burn", 4, 0.2 } } } },
@@ -1310,6 +1347,7 @@ AR.ARTS = {
     { "harvest", "Harvest", "grave", "stat_shadow_dmg", 3, { hit = 1, low = { 0.5, 1.4 }, drain = 0.4 } },
     { "reap", "Reap", "grave", "skull", 4, { hit = 0.8, burst = "any", burstX = 1.3 } },
     { "bloodgift", "Bloodgift", "grave", "class_warlock", 4, { to = "ally", heal = 1.5, cost = 0.15 } },
+    { "pact", "Pact", "grave", "bound", 3, { spell = true, hit = 0.9, drain = 0.5, kin = { "Demon", 0.25 } } },
     -- GRACE
     { "salve", "Salve", "grace", "prof_aid", 3, { to = "ally", on = { { "regen", 3, 0.5 } } } },
     { "boon", "Boon", "grace", "buff", 4, { to = "ally", pick = "strong", on = { { "might", 3, 0.5 } } } },
@@ -1321,6 +1359,7 @@ AR.ARTS = {
     { "reprieve", "Reprieve", "grace", "revive", 5, { to = "ally", heal = 2 } },
     { "halo", "Halo", "grace", "stat_holy_dmg", 4, { to = "self", on = { { "ward", 2, 0.3 }, { "regen", 2, 0.4 } } } },
     { "oath", "Oath", "grace", "class_paladin", 5, { to = "self", guard = { 4, 0.4 }, on = { { "regen", 3, 0.3 } } } },
+    { "shun", "Shun", "grace", "stat_holy_dmg", 4, { spell = true, hit = 1.6, kin = { "Demon", -0.3 } } },
     -- WILD
     { "bramble", "Bramble", "wild", "stat_nature", 4, { to = "ally", on = { { "thorns", 3, 0.4 } } } },
     { "bloom", "Bloom", "wild", "prof_herb", 4, { to = "ally", heal = 0.6, on = { { "regen", 2, 0.3 } } } },
@@ -1331,6 +1370,7 @@ AR.ARTS = {
     { "spore", "Spore", "wild", "stat_nature_dmg", 3, { on = { { "poison", 3, 0.2 }, { "blind", 2 } } } },
     { "tremor", "Tremor", "wild", "class_shaman", 5, { to = "foes", hit = 0.6, sure = true } },
     { "shed", "Shed", "wild", "skin", 4, { to = "self", cleanse = true, heal = 0.5 } },
+    { "untamed", "Untamed", "wild", "skin", 4, { to = "self", on = { { "might", 3, 0.7 } }, kin = { "Humanoid", -0.3 } } },
     -- HEX
     { "jinx", "Jinx", "hex", "dispel_curse", 3, { reach = true, on = { { "mark", 4, 0.2 } } } },
     { "mute", "Mute", "hex", "dispel_magic", 4, { reach = true, on = { { "seal", 4 } } } },
@@ -1441,6 +1481,7 @@ function AR.ArtText(ab, up, pw, hw)
             if #tags < 2 then tags[#tags + 1] = (#tags == 0 and (head .. ": ") or "") .. AR.FX[o[1]].word:lower() end
         end
     end
+    if ab.kin then out[#out + 1] = pct(abs(ab.kin[2])) .. (ab.kin[2] > 0 and " more" or " less") .. " for each other " .. ab.kin[1] .. " in the party" end
     if ab.cost then out[#out + 1] = "Costs " .. pct(ab.cost) .. " health" end
     for _, o in ipairs(ab.me or {}) do out[#out + 1] = "Self: " .. AR.FxSays(o, ab.spell, false, not (AR.FX[o[1]].dot or o[1] == "shield" or o[1] == "regen"), amt) end
     return table.concat(tags, ", "), out
@@ -2110,6 +2151,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- (an enemy's `stunned` is a count of the blows it loses, a card's a
     -- yes or no; a boss strikes AR.BLOWS times a round, one of a pack once)
     for i = n + 1, N do st[i].stunned, st[i].blows = 0, AR.BlowsOf(all[i]) end
+    AR.KinCount(all, n, st)
     local standing, alive, fell, left, round = n, N - n, {}, {}, 0
     -- (every event carries whose turn it is said in and the round's number:
     -- `by`, `r`. For the table: AR.ActShow.)
@@ -2463,7 +2505,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- the party its rule found.
     local function perform(a, d, ab, tgt, al)
         local A, me = all[a], st[a]
-        local pw = power(a, d)
+        local pw = power(a, d) * AR.KinPower(ab, me.kin)
         local to = ab.to or "foe"
         doing = d
         if ab.cost then
@@ -4636,6 +4678,20 @@ function AR.HitSound(f)
     return f.t == "Beast" and "claws" or "unarmed"
 end
 function AR.SndRoll(n) return math.random(n) end
+-- A STUN IS HEARD IN THE HIT'S PLACE (0.1.1058). A turn has one sound, its
+-- first, so a hit that stunned sounded as a hit and the stun's own sound
+-- was never heard. Asked whether it should be ("Stun sound wins" / "Leave
+-- it"), the player: "stun sound instead of hit sound". `at`: where `e`
+-- stands in the fight's events; true where the same turn still stuns.
+function AR.StunIn(ev, at, e)
+    if type(ev) ~= "table" or type(e) ~= "table" or e.tn == nil or ev[at] ~= e then return false end
+    local i = at
+    while ev[i] and ev[i].tn == e.tn do
+        if ev[i].k == "stun" then return true end
+        i = i + 1
+    end
+    return false
+end
 -- (what a step of the fight sounds like; a tick of poison, a turn lost to
 -- a stun and the call of time say nothing here)
 AR.SND_OF = { hit = "hit", spell = "spell", miss = "miss", mend = "mend", guard = "guard", leave = "leave", stun = "stun", venom = "curse", plague = "curse", hex = "curse", bane = "curse", regen = "mend", cleanse = "cleanse" }
@@ -10943,7 +10999,11 @@ function AR.Step(e, quiet)
         end
         -- (ONE SOUND A TURN, its first: 0.1.1029; a fall is always heard)
         if key and key ~= "fall" and key ~= "slain" and e.tn ~= nil then
-            if S.sndTurn == e.tn then key = nil else S.sndTurn = e.tn end
+            if S.sndTurn == e.tn then key = nil
+            else
+                S.sndTurn = e.tn
+                if AR.StunIn(S.result and S.result.events, S.at, e) then key = "stun" end
+            end
         end
         if key then AR.Sound(key) end
     end
