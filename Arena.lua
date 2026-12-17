@@ -221,7 +221,7 @@ AR.STAMINA, AR.REST = 3, 300
 AR.STATS = { "str", "agi", "sta", "int", "spi" }
 AR.STAT = {
     str = { word = "Strength", does = "Affects attack power" },
-    agi = { word = "Agility", does = "Affects turn order and dodge" },
+    agi = { word = "Agility", does = "Affects turn order, extra turns and dodge" },
     sta = { word = "Stamina", does = "Affects health" },
     int = { word = "Intellect", does = "Affects spell power", key = "sorcery", lack = "it has no spell" },
     spi = { word = "Spirit", does = "Affects healing power", key = "mend", lack = "it has no healing" },
@@ -2138,6 +2138,61 @@ end
 -- is not asked. Without `choose` the rules decide, as ever. `tell` may be
 -- the list the events are set down in (the table shows a fight by hand
 -- while it is still being fought: AR.LiveStart).
+-- FURTHER TURNS BY AGILITY (0.1.1059). The player: "let's also have a
+-- round have an agility score based on whatever you think makes sense, but
+-- to where i could go all out in buffing a card's agility and have it
+-- fight twice or more in a round. ideas?" Proposed, and answered: a
+-- further turn is a "plain attack", enemies get them the same way ("yes"),
+-- and "cap works" (three turns a round). A ROUND'S AGILITY is the mean of
+-- everyone standing as it begins. Whoever is quicker than that saves up
+-- the difference, round by round, and for each whole round's Agility saved
+-- takes a further turn once all have acted: 15 against 10 a second turn
+-- every other round, 20 one every round, 30 two. Never more than
+-- AR.HASTE.most turns a round in all, and what can't be spent is not
+-- hoarded past one turn's worth. `order`: those standing, the quickest
+-- first; `st[i].bank`: what it has saved; `st[i].blows`: the turns an
+-- enemy of rank has anyway. Returns who takes a further turn, in the
+-- order they are taken (each one's first before anyone's second), and the
+-- round's Agility.
+-- CLAUDE'S, against what was proposed and agreed: a boss, an elite and a
+-- rare KEEP their two turns a round and can earn one more by this rule,
+-- where the proposal said the rule would take the place of the two. Read
+-- afterwards: a boss has ordinary Agility, so by the rule alone it would
+-- attack once a round, half as often as now, and a second turn earned by
+-- Agility is a plain attack with none of its tricks; and a stun and what
+-- wears off an enemy are counted in its two turns. The player's to
+-- overturn.
+AR.HASTE = { most = 3 }
+-- The round's number as the table writes it, with the round's Agility
+-- beside it (its emblem and the number, a tenth where it is not whole).
+function AR.RoundWords(r, ag)
+    local s = "ROUND " .. tostring(r)
+    if plain(ag) and ag > 0 then
+        local n = floor(ag * 10 + 0.5) / 10
+        s = s .. "  " .. AR.Ico("micro_stat_agi", { 0.58, 0.85, 0.42 }, 13) .. " " .. (n == floor(n) and string.format("%d", n) or string.format("%.1f", n))
+    end
+    return s
+end
+function AR.TurnsMore(order, quick, st)
+    local sum = 0
+    for _, i in ipairs(order) do sum = sum + quick[i] end
+    local tempo = #order > 0 and sum / #order or 0
+    local more, each = {}, {}
+    if tempo <= 0 then return more, tempo end
+    for _, i in ipairs(order) do
+        local s = st[i]
+        s.bank = (s.bank or 0) + max(0, quick[i] - tempo)
+        local k = max(0, min(AR.HASTE.most - (s.blows or 1), floor(s.bank / tempo + 1e-9)))
+        s.bank = min(tempo, s.bank - k * tempo)
+        each[i] = k
+    end
+    for pass = 1, AR.HASTE.most do
+        for _, i in ipairs(order) do
+            if each[i] >= pass then more[#more + 1] = i end
+        end
+    end
+    return more, tempo
+end
 function AR.Battle(party, boss, rng, tell, choose)
     local n = #party
     local foes = AR.FoesOf(boss)
@@ -2158,7 +2213,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     local now = {}
     local function say(e)
         if ev then
-            e.by, e.r, e.tn = now.a, now.r, now.tn
+            e.by, e.r, e.tn, e.ag, e.more = now.a, now.r, now.tn, now.ag, now.more
             -- (the first thing said in a round carries the round's order:
             -- 0.1.1029, for the strip the table shows)
             if now.order then e.order, now.order = now.order, nil end
@@ -2628,23 +2683,31 @@ function AR.Battle(party, boss, rng, tell, choose)
             if quick[x] ~= quick[y] then return quick[x] > quick[y] end
             return dice[x] < dice[y]
         end)
+        local standingNow = {}
+        for i, x in ipairs(order) do standingNow[i] = x end
         for i = n + 1, N do
             if not out(i) then
                 for _ = 2, st[i].blows do order[#order + 1] = i end
             end
         end
-        now.order = order
-        for _, a in ipairs(order) do
+        -- (and the further turns by Agility, last: AR.TurnsMore)
+        local main = #order
+        local further, tempo = AR.TurnsMore(standingNow, quick, st)
+        for _, i in ipairs(further) do order[#order + 1] = i end
+        now.order, now.ag = order, tempo
+        for at, a in ipairs(order) do
             if standing <= 0 or alive <= 0 then break end
             snap()
-            now.a, now.tn = a, (now.tn or 0) + 1
+            local more = at > main
+            now.a, now.tn, now.more = a, (now.tn or 0) + 1, more or nil
             local A, me = all[a], st[a]
             local foe = a > n
             -- (what wears off an enemy does so once a round: a poison bites
-            -- at its first blow of the round, the rest goes after its last)
-            local again = foe and (acted[a] or 0) > 0
+            -- at its first blow of the round, the rest goes after its last;
+            -- nothing bites or wears off in a further turn)
+            local again = more or (foe and (acted[a] or 0) > 0)
             if foe then acted[a] = (acted[a] or 0) + 1 end
-            local last = foe and acted[a] >= me.blows
+            local last = foe and not more and acted[a] >= me.blows
             if not out(a) and me.tick > 0 and not again then
                 me.tick = me.tick - 1
                 me.hp = me.hp - me.tickDmg
@@ -2670,14 +2733,18 @@ function AR.Battle(party, boss, rng, tell, choose)
             if not out(a) and standing > 0 and alive > 0 then
                 if foe and me.wary > 0 and not again then me.wary = me.wary - 1 end
                 -- (`left`: the turns it will still lose)
-                if foe and me.stunned > 0 then
-                    me.stunned = me.stunned - 1
+                -- (A FURTHER TURN is not taken by one that is stunned or
+                -- lost its turn this round, and costs it nothing)
+                if more and (me.lost == round or (foe and me.stunned > 0) or (not foe and me.stunned)) then
+                elseif foe and me.stunned > 0 then
+                    me.stunned, me.lost = me.stunned - 1, round
                     say({ k = "skip", a = a, left = me.stunned })
                 elseif not foe and me.stunned then
-                    me.stunned = false
+                    me.stunned, me.lost = false, round
                     say({ k = "skip", a = a, left = 0 })
                 elseif foe then
-                    local spell = A.keys.sorcery and not me.fx.seal and rng() < AR.CAST
+                    -- (a further turn: a plain attack, no spell, no tricks)
+                    local spell = not more and A.keys.sorcery and not me.fx.seal and rng() < AR.CAST
                     local t
                     for i = 1, n do
                         if not out(i) and st[i].guard > 0 then t = i break end
@@ -2690,7 +2757,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                         t = targets[1 + floor(rng() * #targets)]
                     end
                     local him = st[t]
-                    if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a)) and not me.fx.seal then
+                    if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a)) and not me.fx.seal and not more then
                         if A.keys.stun and not him.stunned and rng() < AR.STUN / me.blows then
                             him.stunned = true
                             say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
@@ -2718,8 +2785,12 @@ function AR.Battle(party, boss, rng, tell, choose)
                         wear(me)
                     end
                 else
-                    for d, v in pairs(me.cd) do
-                        if v > 0 then me.cd[d] = v - 1 end
+                    -- (a card's further turn: an Attack where its Attack rules
+                    -- send it; nothing cools, nothing is asked, nothing wears off)
+                    if not more then
+                        for d, v in pairs(me.cd) do
+                            if v > 0 then me.cd[d] = v - 1 end
+                        end
                     end
                     -- (`tgt`: the enemy the rule's action goes for; `ally`:
                     -- the one of the party the rule found)
@@ -2730,7 +2801,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                     local found = false
                     for pass = 1, (A.asIs and 1 or 2) do
                         for _, r in ipairs(A.rules or {}) do
-                            if A.asIs or ((r.d == "strike") == (pass == 2)) then
+                            if (A.asIs or ((r.d == "strike") == (pass == 2))) and (not more or r.d == "strike") then
                                 -- (`wide`: what reaches any enemy, not the front row alone:
                                 -- its rule can find one behind. With no enemy found a
                                 -- spell goes for the weakest anywhere, as a Bolt does,
@@ -2753,12 +2824,12 @@ function AR.Battle(party, boss, rng, tell, choose)
                         if found then break end
                     end
                     -- (BY HAND: asked; what can't be done is not taken)
-                    if choose then
+                    if choose and not more then
                         local menu = options(a)
                         local rab = AR.ABIL[act]
                         -- (`order`, `tn`: the round's order and the turn's number,
                         -- for the strip the table shows while it asks: 0.1.1029)
-                        local def = { d = act, t = tgt, al = ally, r = round, order = order, tn = now.tn }
+                        local def = { d = act, t = tgt, al = ally, r = round, order = order, tn = now.tn, ag = now.ag }
                         for _, o in ipairs(menu) do
                             if o.d == act then
                                 if o.foes and not def.t then def.t = ((act == "bolt" or (rab and rab.art and rab.spell) or (act == "strike" and arm[a] and arm[a].shot)) and aim(true)) or near end
@@ -2849,9 +2920,11 @@ function AR.Battle(party, boss, rng, tell, choose)
                         for d, v in pairs(me.cd) do cd[d] = v end
                         ev[told + 1].cd = cd
                     end
-                    if me.weak > 0 then me.weak = me.weak - 1 end
-                    if me.hexed > 0 then me.hexed = me.hexed - 1 end
-                    wear(me)
+                    if not more then
+                        if me.weak > 0 then me.weak = me.weak - 1 end
+                        if me.hexed > 0 then me.hexed = me.hexed - 1 end
+                        wear(me)
+                    end
                 end
             end
         end
@@ -4407,7 +4480,7 @@ function AR.Words(e, all)
         -- (a blow that suits made harder or softer says so)
         local sa, sd = AR.SUIT[all[e.a].suit or ""], AR.SUIT[all[e.t].suit or ""]
         local why = (e.s and sa and sd) and (e.s > 0 and (" " .. sa.word .. " beats " .. sd.word .. ".") or (" " .. sd.word .. " blunts " .. sa.word .. ".")) or ""
-        return ((e.d and AR.ABIL[e.d]) and (AR.ABIL[e.d].word .. ": ") or "") .. A .. (e.k == "hit" and " hits " or " casts at ") .. D .. " for " .. e.dmg .. "." .. why
+        return ((e.d and AR.ABIL[e.d]) and (AR.ABIL[e.d].word .. ": ") or "") .. A .. (e.k == "hit" and " hits " or " casts at ") .. D .. (e.more and " again" or "") .. " for " .. e.dmg .. "." .. why
     elseif e.k == "miss" then return A .. " misses " .. D .. "."
     elseif e.k == "skip" then return A .. " is stunned and loses its turn."
     elseif e.k == "tick" then return D .. " suffers " .. e.dmg .. " more."
@@ -9273,7 +9346,7 @@ function AR.TurnAsk()
     pcall(AR.ActStreakOff)
     local okF, F = pcall(AR.ActMake)
     if okF and F and F.round and plain(q.def.r) then
-        F.round:SetText("ROUND " .. q.def.r)
+        F.round:SetText(AR.RoundWords(q.def.r, q.def.ag))
         F.round:Show()
     end
     local okS, errS = pcall(AR.StripAsk, q)
@@ -10157,7 +10230,7 @@ function AR.ActShow(e, quiet)
         F = false
     end
     if F and plain(e.r) then
-        F.round:SetText("ROUND " .. e.r)
+        F.round:SetText(AR.RoundWords(e.r, e.ag))
         F.round:Show()
     end
     local A, D = e.a and cardOf(e.a), e.t and cardOf(e.t)

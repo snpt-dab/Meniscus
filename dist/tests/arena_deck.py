@@ -300,6 +300,8 @@ def fresh(before='', three=True, dice=False):
     r.execute('SND_FILE = AR.SND_FILE; AR.SND_FILE = {}')
     # (and every older check's enemies stand two to a row, as they did when its fights were written down: three to a row, since 0.1.1056, is section 63's)
     r.execute('PACK_ROW = AR.PACK_ROW; AR.PACK_ROW = 2')
+    # (and in every older check everyone acts once a round, a boss twice: further turns by Agility, since 0.1.1059, are section 67's)
+    r.execute('HASTE_MOST = AR.HASTE.most; AR.HASTE.most = 1; ROUND_WORDS = AR.RoundWords; AR.RoundWords = function(r) return "ROUND " .. tostring(r) end')
     if not dice:
         r.execute(LADDER)
     if three:
@@ -1626,7 +1628,7 @@ check('16ce4 the tiers\' tooltips, every number out of the tiers\' own table: an
       and 'and a second with each: 38 by level 20.' in ve('tt(5)') and 'About 3 in 1000 cards found are Legendary.' in ve('tt(5)') and "Health and attack 25% over a Common card's." in ve('tt(5)') and 'Spent' not in ve('tt(5, "Elwynn")') and 'It can reach level 20' in ve('tt(5, "Elwynn")') and ve('ttc') and ve('#AR.TierTip(nil)') == 0
       and all(ve('AR.Earned({ lv = AR.TIERS[%d].cap, q = %d })' % (q, q)) == n for q, n in ((1, 9), (2, 13), (3, 18), (4, 25), (5, 38))) and ve('AR.ShowTip(PG.tierRow, nil)') is False and ve('AR.ShowTip(PG.tierRow, {})') is False, (ve('tt(2)'), ve('tt(4)'), ve('tt(5)')))
 vx('GameTooltip.lines = nil; GameTooltip.shown = false; PG.rows[2].scripts.OnEnter(PG.rows[2]); tipR = GameTooltip.text .. " | " .. table.concat(GameTooltip.lines or {}, " | "); tipRup = GameTooltip.shown; PG.rows[2].scripts.OnLeave(PG.rows[2]); tipRoff = GameTooltip.shown; PG.tierRow.scripts.OnEnter(PG.tierRow); tipTup = GameTooltip.shown; PG.tierRow.scripts.OnLeave(PG.tierRow); tipToff = GameTooltip.shown; PG.close.scripts.OnClick(PG.close); pinX = S.pin; shownX = PG.shown')
-check('16ce a stat\'s tile pointed at says the stat and its number, what it does and what it comes to now, and the tooltip is SHOWN, and goes as the mouse leaves (the tier\'s line the same); the X puts the page away', ve('tipRup') is True and ve('tipRoff') is False and ve('tipTup') is True and ve('tipToff') is False and ve('tipR').startswith('Agility  10 | ') and ve('tipR') == 'Agility  10 | Affects turn order and dodge | Dodge 8%' and ve('pinX') is None and ve('shownX') is False, ve('tipR'))
+check('16ce a stat\'s tile pointed at says the stat and its number, what it does and what it comes to now, and the tooltip is SHOWN, and goes as the mouse leaves (the tier\'s line the same); the X puts the page away', ve('tipRup') is True and ve('tipRoff') is False and ve('tipTup') is True and ve('tipToff') is False and ve('tipR').startswith('Agility  10 | ') and ve('tipR') == 'Agility  10 | Affects turn order, extra turns and dodge | Dodge 8%' and ve('pinX') is None and ve('shownX') is False, ve('tipR'))
 vx('AR.Seat(a, kp.u); AR.Seat(a, ep.u); AR:Refresh(); iK = 0; for i, c in ipairs(S.cards) do if c == kp then iK = i end end; tipK = tipOf(C[iK]); C[iK].scripts.OnClick(C[iK]); pin1 = S.pin; up1 = C[iK].lift; rowsK = RW[1].when.shown and RW[1].when.parent == PG.rbox; C[iK].scripts.OnClick(C[iK]); pin2 = S.pin; up2 = C[iK].lift; shown2 = PG.shown; C[6].scripts.OnClick(C[6]); pin3 = S.pin; C[iK].scripts.OnClick(C[iK])')
 check('16cf a click on a card of the party opens its page, with its rules on it, and the card stands raised; again, and the page is put away and the card stands down; the boss has no page; the card\'s tooltip says what each click does',
       ve('pin1 == kp.u') and ve('up1') == 8 and ve('rowsK') is True and ve('pin2') is None and ve('up2') == 0 and ve('shown2') is False and ve('pin3') is None and ve('S.pin == kp.u') and ve('S.sel') is None and ve('tipK') == 'Click: page | Right-click: out of the party | Shift-click: flip', ve('tipK'))
@@ -2593,7 +2595,7 @@ check('20u the words say the new rules, and none of the old eight says "boss": G
       we('table.concat(AR.ABIL.guard.lines, "|")') == "Takes the enemy's next 4 attacks, 40% softer|Front row only" and we('2 * AR.BLOWS') == 4 and we('AR.GUARD') == 0.4 and we('table.concat(AR.ABIL.stun.lines, "|")') == 'Damage 100% Base|Stun: 1 round' and we('AR.ABIL.stun.short') == 'stuns'
       and we('AR.ABIL.venom.lines[2]') == 'Poison 25% Base a round, 3 rounds' and we('AR.ABIL.plague.lines[2]') == 'Weak: hits 30% softer, 3 rounds' and we('AR.ABIL.hex.lines[2]') == 'Blind: misses more, 3 rounds' and we('AR.ABIL.bane.lines[2]') == 'Poison 20% Base a round, 2 rounds'
       and we('noBoss') == ''
-      and we('AR.STAT.agi.does') == 'Affects turn order and dodge' and we('has(kw.stun, "About one round in five an attack of its")') and we('has(kw.venom, "About one round in three an attack of its")')
+      and we('AR.STAT.agi.does') == 'Affects turn order, extra turns and dodge' and we('has(kw.stun, "About one round in five an attack of its")') and we('has(kw.venom, "About one round in three an attack of its")')
       and we('has(kw.sorcery, "One attack in four it casts")') and we('has(kw.sorcery, "and that reaches your back row")'))
 
 # 22. A card found, played on the screen (0.1.973). The player: "when cards are acquired, let's have it be a bigger deal,
@@ -7259,7 +7261,7 @@ check('58f an ability\'s tooltip: a heal as its share of the Base, and "0 / 30 t
 _says8 = le8('says').split('|')
 _code8 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
 check('58g a stat says what it AFFECTS, no full stop, then the number it comes to under that number\'s name ("Healing Base 31"): Attack Base, Dodge in a hundred, Health, Spell Base and Healing Base, or that there is no spell or healing yet; a stat\'s tooltip is its name and number, those two lines, and "Points placed N" where some are',
-      le8('does') == 'Affects attack power|Affects turn order and dodge|Affects health|Affects spell power|Affects healing power' and len(_says8) == 5 and _re8.match(r'^Attack Base \d+$', _says8[0]) and _re8.match(r'^Dodge \d+%$', _says8[1]) and _re8.match(r'^Health \d+$', _says8[2])
+      le8('does') == 'Affects attack power|Affects turn order, extra turns and dodge|Affects health|Affects spell power|Affects healing power' and len(_says8) == 5 and _re8.match(r'^Attack Base \d+$', _says8[0]) and _re8.match(r'^Dodge \d+%$', _says8[1]) and _re8.match(r'^Health \d+$', _says8[2])
       and _re8.match(r'^Spell Base \d+$', _says8[3]) and _says8[4] == 'No healing yet' and _re8.match(r'^No spell yet\|Healing Base \d+$', le8('saysV')) and _re8.match(r'^Spirit  \d+ \| Affects healing power \| (No healing yet|Healing Base \d+)( \| Points placed \d+)?$', le8('statTip'))
       and not any(w in _code8 for w in ('"Now: "', 'of it from points placed', '"a healing of "', '"an attack of "', '"a spell of "', 'attacks miss it "', 'of its healing"')),
       (le8('does'), le8('says'), le8('saysV'), le8('statTip')))
@@ -8198,6 +8200,79 @@ check('66h what an ability gives goes by it: Muster\'s Might is a fifth for the 
 GUIDE66 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
 check('66i the guide says there are over a hundred abilities and that a few go by the party, a player\'s card being a Humanoid',
       "one of over a hundred, in ten schools" in GUIDE66 and "A few go by the party: stronger or weaker for each other Beast, Demon or Humanoid in it (a player's card is a Humanoid)." in GUIDE66 and 'one of a hundred' not in GUIDE66, GUIDE66[:60])
+# 67. FURTHER TURNS BY AGILITY (0.1.1059). The player: "let's also have a round have an agility score based on whatever you
+# think makes sense, but to where i could go all out in buffing a card's agility and have it fight twice or more in a round",
+# and of what was proposed: "1. plain attack 2. yes 3. cap works".
+kx(r"""
+AR.HASTE.most = HASTE_MOST
+function tm(order, quick, st, rounds) local out = {}; for _ = 1, rounds or 1 do local more, tempo = AR.TurnsMore(order, quick, st); out[#out + 1] = table.concat(more, "") .. "@" .. tostring(tempo) end; return table.concat(out, " ") end
+function S3() return { {}, {}, {}, {}, {}, {} } end
+st = S3(); slow = tm({ 1, 2, 3 }, { 15, 10, 5 }, st, 4); bankSlow = st[3].bank
+twenty = tm({ 1, 2, 3, 4, 5 }, { 20, 10, 10, 10, 0 }, S3(), 3)
+thirty = tm({ 1, 2, 3, 4, 5, 6 }, { 30, 10, 10, 10, 0, 0 }, S3(), 2)
+st = S3(); forty = tm({ 1, 2, 3, 4, 5, 6 }, { 40, 10, 10, 0, 0, 0 }, st, 3); bankForty = st[1].bank
+st = S3(); st[1].blows = 2; ranked = tm({ 1, 2, 3, 4, 5, 6 }, { 30, 10, 10, 10, 0, 0 }, st, 2)
+two = tm({ 1, 2, 3, 4, 5, 6 }, { 30, 20, 5, 5, 0, 0 }, S3(), 1)
+level = tm({ 1, 2, 3 }, { 10, 10, 10 }, S3(), 3)
+none = tm({}, {}, S3(), 1) .. " " .. tm({ 1, 2 }, { 0, 0 }, S3(), 1)
+AR.HASTE.most = 1; capOne = tm({ 1, 2, 3, 4, 5, 6 }, { 30, 10, 10, 10, 0, 0 }, S3(), 2); AR.HASTE.most = 2; capTwo = tm({ 1, 2, 3, 4, 5, 6 }, { 30, 10, 10, 10, 0, 0 }, S3(), 2); AR.HASTE.most = HASTE_MOST
+-- in a fight (the helpers' dummy stands last and leaves in round one)
+function go(party, foe, rounds, v, choose) party[#party + 1] = fr("D", 1, 1e9, "back", 1, nil, { { w = "always", d = "withdraw" } }); local was = AR.ROUNDS; AR.ROUNDS = rounds or 6; local r = AR.Battle(party, foe, type(v) == "function" and v or K(v or 0.5), true, choose); AR.ROUNDS = was; return r end
+function tl(res, a) local out = {}; for _, e in ipairs(res.events) do if e.a == a and e.by == a and (e.k == "hit" or e.k == "spell" or e.k == "miss" or e.k == "use" or e.k == "skip" or e.k == "guard") then out[#out + 1] = e.r .. (e.more and "+" or "") .. e.k .. (e.d and (":" .. e.d) or "") .. (e.dmg and ("=" .. e.dmg) or "") .. (e.t and (">" .. e.t) or "") end end; return table.concat(out, " ") end
+function orders(res) local out = {}; for _, e in ipairs(res.events) do if e.order then out[#out + 1] = table.concat(e.order, "") .. "@" .. string.format("%.2f", e.ag) end end; return table.concat(out, " ") end
+function Q(d, agi) return P(d, nil, nil, nil, nil, agi) end
+function W0() return fr("W", 1000, 1, "front", 1) end
+r = go({ Q("maul", 50) }, E(), 6); quick = tl(r, 1); quickOrd = orders(r)
+agAll = true; for _, e in ipairs(r.events) do if e.k ~= "time" and e.r and not e.ag then agAll = false end end
+-- (an enemy: stunned, it takes none and loses none; its further turns are plain attacks)
+r = go({ Q("ram", 10), W0(), W0() }, fr("E", 100000, 50, "front", 40), 4); stunned = tl(r, 5); stunOrd = orders(r)
+e = fr("E", 100000, 50, "front", 40, { sorcery = true }); e.spell = 50; was = AR.CAST; AR.CAST = 1; r = go({ Q("maul", 10), W0(), W0() }, e, 2); AR.CAST = was; caster = tl(r, 5)
+e = fr("E", 100000, 50, "front", 40, { venom = true }); was = AR.TAINT; AR.TAINT = 1; r = go({ Q("maul", 10), W0(), W0() }, e, 4); AR.TAINT = was
+vs = {}; for _, x in ipairs(r.events) do if x.k == "venom" then vs[#vs + 1] = x.r .. (x.more and "+" or "") end end; vs = table.concat(vs, " "); venomTurns = tl(r, 5)
+b = mk("Boss", 100000, 50); b.row = "front"; b.stats = { agi = 60 }; r = go({ Q("maul", 10), W0(), W0() }, b, 2); boss = tl(r, 5); bossOrd = orders(r)
+-- (a card: asked once a round by hand, its cooldowns and what is on it untouched by a further turn, its Attack rules aim it)
+asked = {}; r = go({ Q("maul", 50) }, E(), 4, nil, function(a, menu, def) if a == 1 then asked[#asked + 1] = def.r .. "@" .. string.format("%.2f", def.ag) end; return def.d, def.t, def.al end); asked = table.concat(asked, " "); byHand = tl(r, 1)
+r = go({ Q("frenzy", 50) }, E(), 6); buffed = tl(r, 1)
+p = Q("maul", 50); p.rules = { { w = "foestrong", d = "strike" } }; r = go({ p }, foes(fr("A", 100000, 10, "front", 10), fr("B", 50000, 90, "front", 10)), 3); ruled = tl(r, 1)
+p = Q("maul", 50); p.rules = {}; r = go({ p }, foes(fr("A", 100000, 10, "front", 10), fr("B", 50000, 90, "front", 10)), 3); unruled = tl(r, 1)
+-- (a card stunned loses its turn and takes no further one that round)
+-- (the enemy stuns it after its turn in round one; a guard then draws the enemy off, so nothing stuns it anew)
+e = fr("E", 100000, 50, "front", 10, { stun = true }); was = AR.STUN; AR.STUN = 2; r = go({ Q("maul", 60), fr("G", 100000, 1, "front", 5, { guard = true }, { { w = "always", d = "guard" } }) }, e, 3, 0.4); AR.STUN = was; cardStun = tl(r, 1); stunOrder = orders(r)
+-- (with two abilities ready, a further turn is still a plain attack; and a poison bites it once a round)
+r = go({ Q({ "maul", "gash" }, 50) }, E(), 3); twoAb = tl(r, 1)
+e = fr("E", 100000, 50, "front", 10, { venom = true }); was = AR.TAINT; AR.TAINT = 1; r = go({ Q("maul", 60), fr("W", 1000, 1, "back", 1) }, e, 4); AR.TAINT = was
+bites = {}; for _, x in ipairs(r.events) do if x.k == "tick" and x.t == 1 then bites[x.r] = (bites[x.r] or 0) + 1 end end; bitesBy = (bites[1] or 0) .. (bites[2] or 0) .. (bites[3] or 0) .. (bites[4] or 0); bitten = tl(r, 1)
+again = AR.Words({ k = "hit", a = 1, t = 2, dmg = 5, more = true }, { { name = "Pup" }, { name = "Rat" } }); once = AR.Words({ k = "hit", a = 1, t = 2, dmg = 5 }, { { name = "Pup" }, { name = "Rat" } })
+AR.HASTE.most = 1
+""")
+check('67a a round\'s Agility is the mean of everyone standing; whoever is quicker saves up the difference and takes a further turn for each whole round\'s Agility saved: 15 against 10 every other round, 20 every round, 30 two a round; the slower save nothing; with everyone level, or nobody there, nobody has one',
+      ke('slow') == '@10 1@10 @10 1@10' and ke('bankSlow') == 0 and ke('twenty') == '1@10 1@10 1@10' and ke('thirty') == '11@10 11@10' and ke('level') == '@10 @10 @10' and ke('none') == '@0 @0', (ke('slow'), ke('twenty'), ke('thirty'), ke('level'), ke('none')))
+check('67b three turns a round at the most, and what can\'t be spent is not hoarded past one turn\'s worth; an enemy of rank has its two turns and can earn one more; two quick ones take their first further turns before anyone\'s second; the cap can be set lower',
+      ke('forty') == '11@10 11@10 11@10' and ke('bankForty') == 10 and ke('ranked') == '1@10 1@10' and ke('two') == '121@10' and ke('capOne') == '@10 @10' and ke('capTwo') == '1@10 1@10' and ke('AR.HASTE.most') == 1 and ke('HASTE_MOST') == 3, (ke('forty'), ke('bankForty'), ke('ranked'), ke('two'), ke('capOne'), ke('capTwo')))
+check('67c in a fight a quick card attacks again when all have acted, in the rounds it has saved enough; the turn is said as a further one, a plain attack; its ability comes back by its own turns alone (Maul in rounds one and four); the round\'s order lists the further turn, and every event carries the round\'s Agility',
+      ke('quick') == '1hit:maul=124>3 1+hit=77>3 2hit=77>3 3hit=77>3 3+hit=77>3 4hit:maul=124>3 4+hit=77>3 5hit=77>3 6hit=77>3 6+hit=77>3' and ke('quickOrd') == '1321@20.33 13@30.00 131@30.00 131@30.00 13@30.00 131@30.00' and ke('agAll') is True, (ke('quick'), ke('quickOrd')))
+check('67d an enemy has them the same way: two further attacks a round at the cap; stunned after its turn it takes none that round, in the round it loses it takes none either, and the stun is not used up by them; a caster\'s further turns are plain attacks, and none of them poisons; a boss has its two and one more',
+      ke('stunned') == '1hit=38>2 2skip 3hit=38>2 3+hit=38>2 3+hit=38>2 4hit=38>2 4+hit=38>2 4+hit=38>2' and ke('caster') == '1spell=62>3 1+hit=38>2 1+hit=38>2 2spell=62>2 2+hit=38>2 2+hit=38>2'
+      and ke('vs') == '1 4' and ke('venomTurns').count('+hit') == 8 and ke('boss') == '1hit=38>2 1hit=38>2 1+hit=38>2 2hit=38>2 2hit=38>2 2+hit=38>2' and ke('bossOrd').startswith('5142355@'), (ke('stunned'), ke('caster'), ke('vs'), ke('boss'), ke('bossOrd')))
+check('67e a further turn asks nothing of a fight by hand (once a round, with the round\'s Agility), wears nothing off (Frenzy\'s three turns are three of its own), and goes where the card\'s Attack rules send it, else where an attack goes by itself',
+      ke('asked') == '1@20.33 2@30.00 3@30.00 4@30.00' and ke('byHand') == '1hit:maul=124>3 1+hit=77>3 2hit=77>3 3hit=77>3 3+hit=77>3 4hit:maul=124>3 4+hit=77>3'
+      and ke('buffed') == '1use:frenzy 1+hit=116>3 2hit=116>3 3hit=116>3 3+hit=116>3 4hit=116>3 4+hit=77>3 5use:frenzy 6hit=116>3 6+hit=116>3' and ke('ruled').count('>3') == ke('ruled').count('hit') and ke('ruled').count('+hit') >= 3 and ke('unruled').count('>4') == ke('unruled').count('hit') and ke('unruled').count('+hit') >= 3,
+      (ke('asked'), ke('byHand'), ke('buffed'), ke('ruled'), ke('unruled')))
+check('67f a card that is stunned loses its turn and takes no further one that round; the line of a further attack says "again"',
+      [t.split('=')[0] for t in ke('cardStun').split(' ')] == ['1hit:maul', '2skip', '3hit', '3+hit'] and ke('stunOrder') == '142311@19.00 1421@25.00 1421@25.00'
+      and [t.split('=')[0] for t in ke('twoAb').split(' ')][:3] == ['1hit:maul', '1+hit', '2hit:gash'] and ke('bitesBy') == '0111' and ke('bitten').count('+hit') >= 3 and ke('again') == 'Pup hits Rat again for 5.' and ke('once') == 'Pup hits Rat for 5.', (ke('cardStun'), ke('stunOrder'), ke('twoAb'), ke('bitesBy'), ke('bitten'), ke('again')))
+x68(r"""
+AR.RoundWords = ROUND_WORDS
+function plainRound(s) return (s:gsub("|T[^|]-micro_([%w_]+)%.tga[^|]*|t", "[%1]")) end
+rw = { plainRound(AR.RoundWords(3, 11.25)), plainRound(AR.RoundWords(3, 10)), plainRound(AR.RoundWords(12, 9.96)), AR.RoundWords(3, nil), AR.RoundWords(3, 0) }
+S.result.events = {}; AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 4, ag = 12.5, dmg = 1, hp = 20, tn = 400 }); label = plainRound(AR.ActMake().round.text)
+AR.Step({ k = "hit", a = 1, t = foe, by = 1, r = 5, dmg = 1, hp = 20, tn = 401 }); labelOld = AR.ActMake().round.text
+""")
+check('67g the round\'s Agility stands beside the round\'s number, with Agility\'s emblem, to a tenth where it is not whole; a telling without it shows the number alone; Agility\'s own line says extra turns',
+      e68('rw[1]') == 'ROUND 3  [stat_agi] 11.3' and e68('rw[2]') == 'ROUND 3  [stat_agi] 10' and e68('rw[3]') == 'ROUND 12  [stat_agi] 10' and e68('rw[4]') == 'ROUND 3' and e68('rw[5]') == 'ROUND 3' and e68('label') == 'ROUND 4  [stat_agi] 12.5' and e68('labelOld') == 'ROUND 5'
+      and e68('AR.STAT.agi.does') == 'Affects turn order, extra turns and dodge', (e68('rw[1]'), e68('rw[3]'), e68('label'), e68('labelOld')))
+check('67h the guide says what a round\'s Agility is, where it is shown, and what being quicker gives',
+      "A round has an Agility of its own, the average of everyone standing, shown beside the round's number: whoever is quicker saves up the difference and, for each full round's Agility saved, attacks once more when all have acted, three turns a round at most." in GUIDE66, GUIDE66[:40])
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 
