@@ -2910,6 +2910,7 @@ function AR.OfCard(card, k)
     local lv = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1))
     AR.Build(f, (AR.Points(card)), tier.mul, lv)
     f.card, f.clv, f.u, f.q, f.pips = card, lv, card.u, q, AR.Pips(card)
+    f.label = AR.Label(card)
     -- (what is slotted on it: known to it as its own is, at its own level)
     for _, item in ipairs(AR.Slotted(card, f)) do
         local key = AR.ABIL[item.d].key
@@ -4147,6 +4148,75 @@ function AR.Find(a, u)
 end
 -- An EARNED card (a zone's signature, a faction's hero) is never given up.
 function AR.Kept(card) return type(card) == "table" and (card.z ~= nil or card.h ~= nil) end
+-- A CARD'S LABEL (0.1.1092). The player: "i was thinking about adding a
+-- "rename" feature to a non-named card, but perhaps just for any card
+-- except ones that are given for non-mob kills and can be guaranteed named
+-- (like, don't rename Thrall, for example)", then: "lock rares, lock earned
+-- player cards. can we add a Display Name or Label field that is swapped
+-- in for "shown" values, while keeping the correct name in the background,
+-- so that lookups still work?" So: `card.label` is what a player reads in
+-- the place of the creature's name, on that ONE card; `card.n` and a
+-- fighter's `name` stay the creature's own, and everything that LOOKS A
+-- NAME UP goes on asking those (a pack's kind, AR.KindOf; a zone's
+-- signature, AR.PICKS; a hero, AR.IsHero; a friend's card, AR.Friend; what
+-- a creature says goes by its number). What is WRITTEN asks AR.Shown.
+-- No label for: an earned card (a zone's signature, a faction's hero), a
+-- friend's card (it is a player's name), a rare spawn. A boss of the world
+-- is locked with the rares: Claude's pick, it is one of a kind as they are.
+AR.NAMED_RANK = { rare = true, rareelite = true, worldboss = true }
+AR.LABEL_MOST = 20
+function AR.Label(card)
+    return (type(card) == "table" and str(card.label)) and card.label or nil
+end
+-- What is written for a card or a fighter: its label, else its own name.
+function AR.Shown(x)
+    if type(x) ~= "table" then return nil end
+    if str(x.label) then return x.label end
+    if str(x.name) then return x.name end
+    return str(x.n) and x.n or nil
+end
+-- Whether a card may be given a label (`f`: its fighter, where the caller
+-- has it).
+function AR.CanName(card, f)
+    if type(card) ~= "table" or AR.Kept(card) or type(card.pc) == "table" then return false end
+    if type(f) ~= "table" then
+        local ok, got = pcall(AR.OfCard, card, 1)
+        f = ok and got or nil
+    end
+    if type(f) ~= "table" then return false end
+    return not AR.NAMED_RANK[f.rank or ""]
+end
+-- What was typed, as a label: no colour or picture codes (the game reads a
+-- bar as the start of one), one space between words, AR.LABEL_MOST letters
+-- at most (whole letters, whatever the alphabet). Nothing left: none.
+function AR.CleanLabel(s)
+    if type(s) ~= "string" then return nil end
+    s = s:gsub("|", "")
+    s = s:gsub("%c", " ")
+    s = s:gsub("%s+", " ")
+    s = s:gsub("^ ", "")
+    local n, cut = 0, #s
+    for i = 1, #s do
+        local b = s:byte(i)
+        if b < 128 or b >= 192 then
+            n = n + 1
+            if n > AR.LABEL_MOST then cut = i - 1; break end
+        end
+    end
+    s = s:sub(1, cut)
+    s = s:gsub(" $", "")
+    if s == "" then return nil end
+    return s
+end
+-- Give a card its label. Empty, or the creature's own name: none, and the
+-- name is back. Answers whether it could, and the label it has now.
+function AR.SetLabel(card, s)
+    if not AR.CanName(card) then return false end
+    local l = AR.CleanLabel(s)
+    if l and l == card.n then l = nil end
+    card.label = l
+    return true, l
+end
 -- A new card in the deck. `spec` = { id, l } or { pc = { n, c, l } }, with
 -- `q` its tier (none: the lowest).
 function AR.Add(a, spec, given)
@@ -5547,7 +5617,7 @@ end
 -- What happened, in words (the line under the cards). `all` = the party's
 -- fighters and then the boss.
 function AR.Words(e, all)
-    local A, D = e.a and all[e.a].name, e.t and all[e.t].name
+    local A, D = e.a and AR.Shown(all[e.a]), e.t and AR.Shown(all[e.t])
     if e.k == "hit" or e.k == "spell" then
         -- (a blow that suits made harder or softer says so)
         local sa, sd = AR.SUIT[all[e.a].suit or ""], AR.SUIT[all[e.t].suit or ""]
@@ -5648,7 +5718,7 @@ function AR.DeckList(a, how, k)
                 local n = #AR.SUITS + 1
                 for i, sk in ipairs(AR.SUITS) do if f and f.suit == sk then n = i end end
                 key[card] = { n, -strength }
-            else key[card] = { tostring(card.n or (f and f.name) or "~"):lower() } end
+            else key[card] = { tostring(AR.Shown(card) or (f and f.name) or "~"):lower() } end
         end
         table.sort(out, function(x, y)
             local kx, ky = key[x], key[y]
@@ -7557,7 +7627,7 @@ function AR.CardTip(c)
     if not f then
         if card then
             AR.TipBeside(c)
-            GameTooltip:SetText(card.n or "A card", 1, 1, 1)
+            GameTooltip:SetText(AR.Shown(card) or "A card", 1, 1, 1)
             GameTooltip:AddLine("Your bestiary no longer knows this one, so it can't fight.", 0.6, 0.6, 0.65, true)
             GameTooltip:Show()
         end
@@ -7586,7 +7656,9 @@ function AR.CardTip(c)
         return
     end
     AR.TipBeside(c)
-    GameTooltip:SetText(f.name, 1, 1, 1)
+    GameTooltip:SetText(AR.Shown(f) or f.name, 1, 1, 1)
+    -- (a card with a label: the creature it is, first)
+    if f.label then GameTooltip:AddLine(f.name, 0.6, 0.6, 0.65) end
     for _, l in ipairs(lines) do GameTooltip:AddLine(l, 0.86, 0.89, 0.94) end
     if #lines > 0 and #acts > 0 then GameTooltip:AddLine(" ") end
     for _, l in ipairs(acts) do GameTooltip:AddLine(l, 0.6, 0.6, 0.65) end
@@ -8114,7 +8186,7 @@ local function fillCard(c, f)
     c.banner(col[1] * 0.42, col[2] * 0.42, col[3] * 0.42, 1)
     c.artFill(col[1] * 0.16 + 0.03, col[2] * 0.16 + 0.03, col[3] * 0.16 + 0.03, 1)
     c.spot:SetVertexColor(col[1], col[2], col[3], 0.28)
-    c.name:SetText(f.name)
+    c.name:SetText(AR.Shown(f))
     c.badge:SetText(f.boss and "BOSS" or ("Lv " .. (f.foe and f.lvl or f.clv or 1)))
     if f.pc then
         local word = f.cls and (f.cls:sub(1, 1) .. f.cls:sub(2):lower()) or "Adventurer"
@@ -9566,7 +9638,7 @@ function AR:Refresh()
             local q = AR.TierOf(card)
             local tc = AR.TierColor(q)
             local pips = AR.Pips(card)
-            b.name:SetText(card.n or (f and f.name) or "?")
+            b.name:SetText(AR.Shown(card) or (f and f.name) or "?")
             local nc = q > 1 and tc or T.text
             b.name:SetTextColor(nc[1], nc[2], nc[3])
             -- (points waiting to be placed: the level in gold with a plus)
@@ -9715,11 +9787,11 @@ function AR:Toggle(card)
     self:Refresh()
     AR.Sound(how == "in" and "seat" or (how == "out" and "unseat" or "no"))
     if how == "in" and win then
-        win.line:SetText((card.n or "That card") .. " stands in the " .. AR.RowOf(a, card.u) .. " row. Drag it to change its place.")
+        win.line:SetText((AR.Shown(card) or "That card") .. " stands in the " .. AR.RowOf(a, card.u) .. " row. Drag it to change its place.")
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
     end
     if not how and win then
-        win.line:SetText(why == "locked" and "Locked in." or why == "spent" and ((card.n or "That card") .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
+        win.line:SetText(why == "locked" and "Locked in." or why == "spent" and ((AR.Shown(card) or "That card") .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
             or "The party is full. Drag this card onto the one it should replace, or right-click one of the party to take it out.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
@@ -9844,7 +9916,7 @@ function AR.GhostFill(card)
     local f = AR.OfCard(card, AR.scale or 1)
     local tc = AR.TierColor((AR.TierOf(card)))
     g.edge(tc[1], tc[2], tc[3], 0.9)
-    g.name:SetText(card.n or (f and f.name) or "?")
+    g.name:SetText(AR.Shown(card) or (f and f.name) or "?")
     g.name:SetTextColor(tc[1], tc[2], tc[3])
     g.sub:SetText(f and ("Lv " .. (f.clv or 1) .. "  ·  " .. f.atk .. " / " .. f.hp) or "")
 end
@@ -9865,7 +9937,7 @@ end
 function AR:Drop(card, seat, at, n)
     local a = AR.Bank()
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
-    local name = card.n or "That card"
+    local name = AR.Shown(card) or "That card"
     local how, why, words
     if at == "deck" then
         if not seat then return end -- (from the list onto the list)
@@ -9982,11 +10054,15 @@ function AR.PageOf(card, k)
     local top = lv >= tier.cap
     local need = AR.Need(lv)
     local xp = plain(card.xp) and card.xp or 0
-    local o = { f = f, card = card, name = card.n or f.name, q = q, tier = tier.word, lv = lv, pips = AR.Pips(card), owed = AR.ToPlace(AR.Bank(), card),
+    local o = { f = f, card = card, name = AR.Shown(card) or f.name, real = AR.Label(card) and f.name or nil, canName = AR.CanName(card, f), q = q, tier = tier.word, lv = lv, pips = AR.Pips(card), owed = AR.ToPlace(AR.Bank(), card),
         level = top and ("Level " .. lv .. ", the highest for " .. tier.word) or ("Level " .. lv),
         xp = top and "" or (xp .. " of " .. need .. " xp"), share = top and 1 or max(0, min(1, xp / need)),
         stats = AR.StatLines(f, card), tierTip = AR.TierTip(card), abil = {}, notes = {} }
     local parts = { tier.word, f.pc and "Player" or (f.t or (f.folk and "Friend" or "Creature")) }
+    -- (a card with a label: the creature it is leads the line, in the
+    -- place of the tier's word, which the name's colour and the Tier row
+    -- say already; with both the line ran out of the page. Claude's pick.)
+    if o.real then parts[1] = o.real end
     if AR.RANK_WORD[f.rank or ""] then parts[#parts + 1] = AR.RANK_WORD[f.rank] end
     if AR.SUIT[f.suit or ""] then parts[#parts + 1] = AR.SUIT[f.suit].word end
     o.kind = table.concat(parts, " · ")
@@ -10020,6 +10096,10 @@ function AR.PageFill()
     local card = a and S.pin and AR.Find(a, S.pin) or nil
     local o = card and AR.PageOf(card, AR.scale or 1) or nil
     p.card, p.o = o and card or nil, o
+    if p.nameFor and not (o and card.u == p.nameFor and o.canName) then
+        if p.nameBox then p.nameBox:ClearFocus() end
+        AR.NameShut(p)
+    end
     if not o then
         S.pin = nil
         p.who = nil
@@ -10232,7 +10312,7 @@ function AR:AbilDrop(item, from, i, kind, card, at)
     self:Refresh()
     AR.Sound(got and (kind == "tray" and "unseat" or "seat") or "no")
     if not got then
-        local words = why == "has" and ((card.n or "That card") .. " knows " .. AR.ABIL[item.d].word .. " already.") or (why == "full" and "No free slot. Drop it on the one it should replace.") or nil
+        local words = why == "has" and ((AR.Shown(card) or "That card") .. " knows " .. AR.ABIL[item.d].word .. " already.") or (why == "full" and "No free slot. Drop it on the one it should replace.") or nil
         if words then
             win.line:SetText(words)
             win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
@@ -10482,7 +10562,7 @@ end
 function AR:Spending(card, key)
     local a = AR.Bank()
     if not a or not win or S.state ~= "ready" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return end
-    local name = card.n or "The card"
+    local name = AR.Shown(card) or "The card"
     local words, sound
     local put = tostring(key):match("^put:(%a+)$")
     if put then
@@ -10818,7 +10898,7 @@ function AR.TurnTray(turn)
         end
     end
     local f = S.party and S.party[turn.a]
-    TR.label:SetText(hex(GOLD) .. string.upper((f and str(f.name)) and f.name or "") .. "|r")
+    TR.label:SetText(hex(GOLD) .. string.upper(AR.Shown(f) or "") .. "|r")
     TR.filter:SetShown(false)
     for _, t in ipairs(TR.tabs or {}) do t:Hide() end
 end
@@ -11224,7 +11304,7 @@ function AR.BackOf(f, card, roll)
         for _, d in ipairs(AR.Abilities(f)) do abils[#abils + 1] = { d, AR.ABIL[d].word } end
     end
     local owed = (not enemy and card) and AR.Owed(card) or 0
-    local o = { name = f.name, web = AR.WebOf(f), how = how, mark = mark, quote = (not f.pc and f.id) and AR.QuoteAny(f.id, roll) or nil,
+    local o = { name = AR.Shown(f) or f.name, web = AR.WebOf(f), how = how, mark = mark, quote = (not f.pc and f.id) and AR.QuoteAny(f.id, roll) or nil,
         abils = #abils > 0 and abils or nil, owed = owed > 0 and owed or nil, arm = (not enemy and f.arm) or nil,
         lv = (enemy and f.lvl) or (not enemy and f.clv) or nil, atk = f.atk, hp = f.hp }
     if not (o.web or o.how or o.quote or o.abils) then return nil end
@@ -11918,7 +11998,7 @@ function AR.TurnWords(o, all)
     elseif o.kind == "leave" then word, mark = "Withdraws", { "micro_flight", T.textDim } end
     local to
     if o.many then to = "all"
-    elseif o.t and type(all) == "table" and all[o.t] then to = all[o.t].name end
+    elseif o.t and type(all) == "table" and all[o.t] then to = AR.Shown(all[o.t]) end
     return word, mark, to
 end
 -- What an event of a turn came to, in a few characters and a colour; none
@@ -12255,7 +12335,7 @@ function AR.StripPaint()
             AR.PipSet(r.pip, j, st)
         end
         r.icon:SetShown(st == "out")
-        r.name:SetText(f and str(f.name) and f.name or "")
+        r.name:SetText(AR.Shown(f) or "")
         local nc = now and { 1, 1, 1 } or T.text
         r.name:SetTextColor(nc[1], nc[2], nc[3])
         if now then r.edge(GOLD[1], GOLD[2], GOLD[3], 1) else r.edge(0.2, 0.2, 0.22, 1) end
@@ -12673,9 +12753,9 @@ function AR:Finish()
         setPips(c.pips, S.cards[i] and AR.Pips(S.cards[i]) or nil)
         -- (a card that fell in a WON fight earned with the rest and paid
         -- AR.FALL pips; in a lost one it is spent)
-        if not (res.fell[i] and not res.won) and S.spent and S.spent[i] then tired[#tired + 1] = f.name end
+        if not (res.fell[i] and not res.won) and S.spent and S.spent[i] then tired[#tired + 1] = AR.Shown(f) end
         if res.fell[i] and not res.won then
-            lost[#lost + 1] = f.name
+            lost[#lost + 1] = AR.Shown(f)
         elseif res.fell[i] then
             local rose = S.rose and S.rose[i] or 0
             c.under:SetText(rose > 0 and "Fell · Level up" or ("Fell · +" .. AR.FellXp(S.xp) .. " xp"))
@@ -13239,6 +13319,82 @@ function AR.MakeEsc()
     table.insert(UISpecialFrames, "MeniscusArenaEsc")
     AR.esc = p
 end
+-- A card's label, given on its page (0.1.1092): a click on the name puts a
+-- box in its place with the name in it, all of it marked; Enter keeps what
+-- is typed (nothing typed: the creature's own name again), Escape or a
+-- click elsewhere leaves it as it was. A card that can't have one (AR.CanName)
+-- has a name that does nothing. Pointed at: the creature a labelled card
+-- is, and the one word of what a click does.
+function AR:Rename(card, s)
+    local a = AR.Bank()
+    if not a or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return false end
+    local ok, l = AR.SetLabel(card, s)
+    if not ok then return false end
+    -- (the ones standing on the table are that card as it was read)
+    for _, f in pairs(type(S.party) == "table" and S.party or {}) do
+        if type(f) == "table" and f.card == card then f.label = l end
+    end
+    self:Refresh()
+    return true, l
+end
+function AR.NameShut(p)
+    local box = p and p.nameBox
+    if not box then return end
+    p.nameFor = nil
+    box:Hide()
+    p.name:SetAlpha(1)
+end
+function AR.NameOpen(p)
+    local o, box = p and p.o, p and p.nameBox
+    if not (box and o and o.canName and p.card) then return false end
+    p.nameFor = p.card.u
+    box:SetText(o.name or "")
+    p.name:SetAlpha(0)
+    box:Show()
+    box:SetFocus()
+    box:HighlightText()
+    GameTooltip:Hide()
+    return true
+end
+function AR.NameBox(p, band, wide)
+    local hit = CreateFrame("Button", nil, band)
+    hit:SetPoint("TOPLEFT", p.name, "TOPLEFT", -4, 4)
+    hit:SetPoint("BOTTOMRIGHT", p.name, "BOTTOMRIGHT", 0, -3)
+    hit:SetFrameLevel(band:GetFrameLevel() + 3)
+    hit:SetScript("OnClick", function() AR.NameOpen(p) end)
+    hit:SetScript("OnEnter", function(self)
+        local o = p.o
+        if not (o and o.canName) then return end
+        p.name:SetAlpha(0.8)
+        AR.ShowTip(self, o.real and { { o.real, 1, 1, 1 }, { "Rename", 0.6, 0.6, 0.65 } } or { { "Rename", 1, 1, 1 } })
+    end)
+    hit:SetScript("OnLeave", function()
+        if not p.nameFor then p.name:SetAlpha(1) end
+        GameTooltip:Hide()
+    end)
+    local box = CreateFrame("EditBox", nil, band)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(AR.LABEL_MOST)
+    box:SetSize(wide + 8, 24)
+    box:SetPoint("LEFT", p.name, "LEFT", -7, 0)
+    box:SetFrameLevel(band:GetFrameLevel() + 4)
+    box:SetTextInsets(7, 7, 0, 0)
+    ns:SetFont(box, 15, "", true)
+    box:SetTextColor(T.text[1], T.text[2], T.text[3])
+    ns.RoundedRect(box, -8, 0, 8, T.border[1], T.border[2], T.border[3], 1)
+    ns.RoundedRect(box, -7, 1, 7, 0.05, 0.05, 0.06, 1)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); AR.NameShut(p) end)
+    box:SetScript("OnEnterPressed", function(self)
+        local card, typed = p.card, self:GetText()
+        local mine = card and p.nameFor == card.u
+        self:ClearFocus()
+        AR.NameShut(p)
+        if mine then AR:Rename(card, typed) end
+    end)
+    box:SetScript("OnEditFocusLost", function() AR.NameShut(p) end)
+    box:Hide()
+    p.nameHit, p.nameBox = hit, box
+end
 local function build()
     win = CreateFrame("Frame", "MeniscusArena", UIParent)
     win:SetSize(W, H)
@@ -13585,6 +13741,10 @@ local function build()
         p.name:SetWidth(IW - 30)
         p.name:SetJustifyH("LEFT")
         p.name:SetWordWrap(false)
+        -- (the name is where a card is given its label: AR.NameBox; a fault
+        -- there costs the renaming and not the page)
+        local okN, errN = pcall(AR.NameBox, p, band, IW - 30)
+        if not okN then AR.db.namefail = tostring(errN) end
         p.kind = text(band, 10, false, T.textDim)
         p.kind:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -4)
         p.kind:SetWidth(IW - 4)

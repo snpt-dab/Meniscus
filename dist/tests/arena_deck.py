@@ -9824,7 +9824,80 @@ check('84c the guide\'s card is titled Curios and every command in it is /men cu
       'Arena' not in card84 and '/men arena' not in guide and card84.count('/men curios') == 4 and 'cmd = "/men curios"' in card84
       and '{ "Curios sounds", kind = "switch", feature = "arena",' in panel and '["Curios sounds"] = "arena audio' in panel and 'Arena sounds' not in panel and '/men arena' not in panel and "the Arena's" not in panel
       and panel.count('{ "arena", "/men curios') == 2 and 'ns.Pill(w, "Curios", function()' in best and 'ns.Pill(w, "Arena"' not in best, (card84.count('/men curios'), panel.count('{ "arena", "/men curios')))
+# 85. A CARD'S LABEL (0.1.1092). The player: "i was thinking about adding a "rename" feature to a non-named card ... (like, don't rename Thrall, for example)", then "lock rares, lock earned player cards. can we add a Display Name or Label field that is swapped in for "shown" values, while keeping the correct name in the background, so that lookups still work?"
+n5 = fresh('MinimalUIDB.bestiary[40] = { n = "Dragon", hi = 12, t = "Dragonkin", cl = "worldboss", ag = 1 }; MinimalUIDB.bestiary[41] = { n = "Rare Brute", hi = 12, t = "Giant", cl = "rareelite", ag = 1 }')
+ne, nx = n5.eval, n5.execute
+nx('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TL = AR.Tiles; PG = win.page; a.deck, a.party = {}, {}')
+nx('''kob = AR.Add(a, { id = 11 }); kob2 = AR.Add(a, { id = 11 }); ogre = AR.Add(a, { id = 17 }); vend = AR.Add(a, { id = 30 }); cat = AR.Add(a, { id = 19 }); brute = AR.Add(a, { id = 41 }); dragon = AR.Add(a, { id = 40 })
+pal = AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 10 } }); sig = AR.Add(a, { id = 13 }); sig.z = "Testwood"; hero = AR.Add(a, { id = 14 }); hero.h = "Faction:5"; gone = AR.Add(a, { id = 12 }); gone.id = 999
+function can(c) return AR.CanName(c) and "y" or "n" end
+who = can(kob) .. can(ogre) .. can(vend) .. can(cat) .. can(brute) .. can(dragon) .. can(pal) .. can(sig) .. can(hero) .. can(gone) .. can(nil)
+okCat, lCat = AR.SetLabel(cat, "Whiskers"); okPal = AR.SetLabel(pal, "Buddy"); okSig = AR.SetLabel(sig, "Mine"); okHero = AR.SetLabel(hero, "Mine"); okDragon = AR.SetLabel(dragon, "Mine"); okBrute = AR.SetLabel(brute, "Mine")
+locked = tostring(cat.label) .. tostring(pal.label) .. tostring(sig.label) .. tostring(hero.label) .. tostring(dragon.label) .. tostring(brute.label)''')
+check('85a who can be given a label: a creature from a kill, an elite, one you talk to; not a rare, a rare elite, a boss of the world, a friend, a signature card, a hero, nor a card the bestiary no longer knows; and a locked card is left unwritten',
+      ne('who') == 'yyynnnnnnnn' and ne('okCat') is False and ne('lCat') is None and ne('okPal') is False and ne('okSig') is False and ne('okHero') is False and ne('okDragon') is False and ne('okBrute') is False and ne('locked') == 'nil' * 6, (ne('who'), ne('locked')))
+nx('''cl = AR.CleanLabel
+c1 = cl("  Old   Biter  "); c2 = cl("|cffff0000Red|r"); c3 = cl("a|Tx.tga:0|tb"); c4 = cl("123456789012345678901234"); c5 = cl(""); c6 = cl("   "); c7 = cl(nil); c8 = cl(7); c9 = cl("one\\1two")
+e = "\\195\\169"; c10 = cl(string.rep(e, 25)); c11 = cl("1234567890123456789 x"); c12 = cl("||")''')
+check('85b what is typed, cleaned: one space between words and none at the ends, no bar of a colour or picture code, a line break a space, twenty letters at most (whole ones in any alphabet, no space left at the cut), nothing left is none',
+      ne('c1') == 'Old Biter' and ne('c2') == 'cffff0000Redr' and ne('c3') == 'aTx.tga:0tb' and ne('c4') == '12345678901234567890' and ne('c5') is None and ne('c6') is None and ne('c7') is None and ne('c8') is None and ne('c9') == 'one two'
+      and ne('#c10') == 40 and ne('c10 == string.rep(e, 20)') is True and ne('c11') == '1234567890123456789' and ne('c12') is None and ne('AR.LABEL_MOST') == 20, (ne('c1'), ne('c2'), ne('c4'), ne('#c10'), ne('c11')))
+nx('''ok1, l1 = AR.SetLabel(kob, " Old  Biter "); n1, lab1 = kob.n, kob.label; f = AR.OfCard(kob, 1); fname, flabel, shownF, shownC = f.name, f.label, AR.Shown(f), AR.Shown(kob)
+kind1 = AR.KindOf(f); f2 = AR.OfCard(kob2, 1); kind2 = AR.KindOf(f2); other = tostring(kob2.label) .. "/" .. tostring(f2.label) .. "/" .. AR.Shown(kob2) .. "/" .. AR.Shown(f2); twin = AR.NameOf(kob, 1)
+ok2, l2 = AR.SetLabel(kob, "Kobold"); same = tostring(kob.label); AR.SetLabel(kob, "X"); ok3, l3 = AR.SetLabel(kob, "  "); empty = tostring(kob.label); AR.SetLabel(kob, "X"); ok4 = AR.SetLabel(kob, nil); none = tostring(kob.label)
+foe = AR.Fighter(13, 1); shownFoe = AR.Shown(foe); shownNil = AR.Shown(nil); shownBare = AR.Shown({})''')
+check('85c the label is kept BESIDE the name: the card still knows its creature, its fighter too, and a pack still knows its kind by the creature; another card of the same creature has none; the creature itself typed, nothing typed or nothing at all takes the label away',
+      ne('ok1') is True and ne('l1') == 'Old Biter' and ne('n1') == 'Kobold' and ne('lab1') == 'Old Biter' and ne('fname') == 'Kobold' and ne('flabel') == 'Old Biter' and ne('shownF') == 'Old Biter' and ne('shownC') == 'Old Biter'
+      and ne('kind1') == ne('kind2') and ne('kind1') == 'humanoid:kobold' and ne('other') == 'nil/nil/Kobold/Kobold' and ne('twin') == 'Kobold'
+      and ne('ok2') is True and ne('l2') is None and ne('same') == 'nil' and ne('ok3') is True and ne('empty') == 'nil' and ne('ok4') is True and ne('none') == 'nil'
+      and ne('shownFoe') == 'Thug' and ne('shownNil') is None and ne('shownBare') is None, (ne('kind1'), ne('other'), ne('twin'), ne('same'), ne('empty')))
+nx('''function tileOf(card) for i, b in ipairs(TL) do if b.card == card and b.shown then return b end end end
+AR.SetLabel(kob, "Old Biter"); a.party = { kob.u, kob2.u, ogre.u }; AR:Refresh(); AR:Pin(kob)
+face = C[1].name.text; face2 = C[2].name.text; tile = tileOf(kob).name.text; tile2 = tileOf(kob2).name.text; pname, pkind, preal = PG.name.text, PG.kind.text, PG.o.real
+GameTooltip.lines = nil; C[1].scripts.OnEnter(C[1]); tipT, tipL = GameTooltip.text, (GameTooltip.lines or {})[1]; GameTooltip.lines = nil; C[2].scripts.OnEnter(C[2]); tip2T, tip2L = GameTooltip.text, (GameTooltip.lines or {})[1]
+all = { S.party[1], S.party[3], AR.Fighter(13, 1) }; all[3].foe = true
+w1 = AR.Words({ k = "miss", a = 1, t = 3 }, all); w2 = AR.Words({ k = "miss", a = 3, t = 1 }, all); w3 = AR.Words({ k = "stun", t = 1 }, all); w4 = AR.Words({ k = "miss", a = 2, t = 3 }, all)
+AR:Pin(kob2); p2name, p2kind, p2real = PG.name.text, PG.kind.text, PG.o.real''')
+check('85d the label is what is written: on the card, in the deck, as its tooltip\'s title (the creature the first line under it), on its page (the creature leading the line under the name, in the tier\'s place), in a fight\'s words; the other card of that creature reads as ever',
+      ne('face') == 'Old Biter' and ne('face2') == 'Kobold' and ne('tile') == 'Old Biter' and ne('tile2') == 'Kobold' and ne('pname') == 'Old Biter' and ne('preal') == 'Kobold' and ne('pkind').startswith('Kobold · Humanoid') and 'Common' not in ne('pkind')
+      and ne('tipT') == 'Old Biter' and ne('tipL') == 'Kobold' and ne('tip2T') == 'Kobold' and ne('tip2L') != 'Kobold'
+      and ne('w1') == 'Old Biter misses Thug.' and ne('w2') == 'Thug misses Old Biter.' and ne('w3') == 'Old Biter is stunned!' and ne('w4') == 'Ogre misses Thug.'
+      and ne('p2name') == 'Kobold' and ne('p2real') is None and ne('p2kind').startswith('Common · Humanoid'), (ne('face'), ne('tile'), ne('pkind'), ne('tipT'), ne('tipL'), ne('tip2L'), ne('w1'), ne('p2kind')))
+nx('''B, H = PG.nameBox, PG.nameHit; made = B ~= nil and H ~= nil and B.kind == "EditBox"; hid0 = B.shown; fail = AR.db.namefail
+AR:Pin(kob); AR:Pin(kob); if S.pin ~= kob.u then AR:Pin(kob) end
+GameTooltip.text = nil; GameTooltip.lines = nil; H.scripts.OnEnter(H); hovT, hovL = GameTooltip.text, table.concat(GameTooltip.lines or {}, "|"); H.scripts.OnLeave(H)
+H.scripts.OnClick(H); open1, txt1, for1, a1 = B.shown, B.text, PG.nameFor, PG.name.alpha
+B:SetText("  Gnasher  "); B.scripts.OnEnterPressed(B); shut1, lab2, pn2, a2, for2 = B.shown, kob.label, PG.name.text, PG.name.alpha, PG.nameFor; face3 = C[1].name.text; live = S.party[1].label
+H.scripts.OnClick(H); B:SetText("Nope"); B.scripts.OnEscapePressed(B); shut2, lab3, a3 = B.shown, kob.label, PG.name.alpha
+H.scripts.OnClick(H); B:SetText("Lost"); B.scripts.OnEditFocusLost(B); shut3, lab4 = B.shown, kob.label
+H.scripts.OnClick(H); B:SetText(""); B.scripts.OnEnterPressed(B); lab5, pn5, kind5 = tostring(kob.label), PG.name.text, PG.kind.text
+GameTooltip.text = nil; GameTooltip.lines = nil; H.scripts.OnEnter(H); hov2T, hov2L = GameTooltip.text, table.concat(GameTooltip.lines or {}, "|"); H.scripts.OnLeave(H)''')
+check('85e on the page: a click on the name puts a box there with the name in it; Enter keeps what is typed, on the card, the page, the table and the one standing there; Escape and a click elsewhere leave it; nothing typed is the creature\'s name again; pointed at, the name says the creature and "Rename"',
+      ne('made') is True and ne('hid0') is False and ne('fail') is None and ne('hovT') == 'Kobold' and ne('hovL') == 'Rename'
+      and ne('open1') is True and ne('txt1') == 'Old Biter' and ne('for1') == ne('kob.u') and ne('a1') == 0
+      and ne('shut1') is False and ne('lab2') == 'Gnasher' and ne('pn2') == 'Gnasher' and ne('a2') == 1 and ne('for2') is None and ne('face3') == 'Gnasher' and ne('live') == 'Gnasher'
+      and ne('shut2') is False and ne('lab3') == 'Gnasher' and ne('a3') == 1 and ne('shut3') is False and ne('lab4') == 'Gnasher'
+      and ne('lab5') == 'nil' and ne('pn5') == 'Kobold' and ne('kind5').startswith('Common · Humanoid') and ne('hov2T') == 'Rename' and ne('hov2L') == '',
+      (ne('made'), ne('fail'), ne('hovT'), ne('hovL'), ne('open1'), ne('txt1'), ne('a1'), ne('lab2'), ne('pn2'), ne('live'), ne('lab3'), ne('lab4'), ne('lab5'), ne('hov2T'), ne('hov2L')))
+nx('''AR:Pin(cat); if S.pin ~= cat.u then AR:Pin(cat) end; canP = PG.o.canName; GameTooltip.text = nil; H.scripts.OnEnter(H); hovC = GameTooltip.text; H.scripts.OnLeave(H); H.scripts.OnClick(H); openC, forC = B.shown, PG.nameFor
+AR:Pin(ogre); if S.pin ~= ogre.u then AR:Pin(ogre) end; H.scripts.OnClick(H); openO = B.shown; B:SetText("Big One"); AR:Pin(kob2); if S.pin ~= kob2.u then AR:Pin(kob2) end; shutO, forO, aO = B.shown, PG.nameFor, PG.name.alpha; B.scripts.OnEnterPressed(B); strayO, stray2 = tostring(ogre.label), tostring(kob2.label)
+AR:Pin(ogre); if S.pin ~= ogre.u then AR:Pin(ogre) end; H.scripts.OnClick(H); AR:Refresh(); AR.PageFill(); keptOpen = B.shown; AR:Pin(ogre); if S.pin == ogre.u then AR:Pin(ogre) end; shutAway = B.shown
+okR = AR:Rename(cat, "Tom"); okG = AR:Rename({ u = 999 }, "Ghost"); okO, lO = AR:Rename(ogre, "Big One"); ogreL = ogre.label
+out = AR.Add(a, { id = 11 }); table.remove(a.deck); okOut = AR:Rename(out, "Out"); outL = tostring(out.label)
+a.party = { kob.u, kob2.u, ogre.u }; AR:Refresh(); REFRESH = AR.Refresh; AR.Refresh = function() end; AR:Rename(kob, "Mid"); mid = S.party[1].label; AR.Refresh = REFRESH; AR:Rename(kob, "Old Biter")''')
+check('85f a locked card\'s name does nothing and says nothing; the box goes when another card\'s page is opened or the page is put away, and what was typed is then for no card; a redrawing of the same page leaves it open; a card not in the deck is not renamed',
+      ne('canP') is False and ne('hovC') is None and ne('openC') is False and ne('forC') is None and ne('openO') is True and ne('shutO') is False and ne('forO') is None and ne('aO') == 1 and ne('strayO') == 'nil' and ne('stray2') == 'nil'
+      and ne('keptOpen') is True and ne('shutAway') is False and ne('okR') is False and ne('okG') is False and ne('okOut') is False and ne('outL') == 'nil' and ne('mid') == 'Mid' and ne('okO') is True and ne('lO') == 'Big One' and ne('ogreL') == 'Big One',
+      (ne('canP'), ne('hovC'), ne('openC'), ne('openO'), ne('shutO'), ne('strayO'), ne('stray2'), ne('keptOpen'), ne('shutAway'), ne('okR'), ne('okG'), ne('okOut'), ne('mid')))
+nx('''AR.SetLabel(kob, "Zed"); AR.SetLabel(vend, "Able"); order = {}; for i, c in ipairs(AR.DeckList(a, "name", 1)) do order[#order + 1] = AR.Shown(c) end; order = table.concat(order, ","); iA, iZ = order:find("Able"), order:find("Zed")
+a.party = {}; S.state = "ready"; AR:Refresh(); AR:Toggle(kob); line = win.line.text''')
+code85 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
+check('85g sorted by name the deck goes by what is written; and no line of the game\'s file writes a card\'s or a fighter\'s own name where the label belongs',
+      ne('iA') == 1 and ne('iZ') > ne('iA') and ne('order').startswith('Able,') and ne('line').startswith('Zed ') and 'c.name:SetText(f.name)' not in code85 and 'GameTooltip:SetText(f.name' not in code85 and 'b.name:SetText(card.n' not in code85 and 'g.name:SetText(card.n' not in code85
+      and 'name = card.n or f.name' not in code85 and 'all[e.a].name' not in code85 and 'all[o.t].name' not in code85 and 'card.n or "That card"' not in code85 and 'card.n or "The card"' not in code85
+      and '] = f.name end' not in code85 and 'lost[#lost + 1] = f.name' not in code85 and 'f.label = AR.Label(card)' in code85, (ne('order'), ne('line')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('85h the guide says where a card is renamed and which keep their names', "at the tier for what it does for the card. Click a card's name on its page to rename the card; a rare, an earned card and a friend's card keep theirs. Every level" in GUIDE60)
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
 check('82g the guide says what the row is', "The row of chips under a card's discs is its five stats; a green number has points spent on it." in GUIDE60, None)
 check('81h the guide says how long they last', "A Guard and a boon last whole rounds from when they are given, whoever holds them; an affliction lasts its holder's own turns." in GUIDE60 and "next 4 attacks" not in GUIDE60, None)
