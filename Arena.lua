@@ -112,7 +112,50 @@ AR.PARTY, AR.ROW, AR.SLOTS, AR.STARTER = 5, 3, 4, 5
 -- (0.1.991: a pack is no longer one of a ladder of packs, each of one
 -- kind: it is what the party met in a zone, AR.Meet, mostly of one kind.)
 AR.PACK = { hp = 2.0, atk = 0.5 }
-AR.PACK_MIN, AR.PACK_MAX, AR.PACK_ROW, AR.PACK_NEAR = 3, 4, 2, 3
+-- A GROUP HAS SIX PLACES (0.1.1056). The player: "for mob groups, let's
+-- increase the count to a possible 6 mobs, with bosses counting as 6, and
+-- elites counting as 3". So a group is AR.PACK_MIN to AR.PACK_MAX (3 to 6)
+-- places, three to a row; a plain creature takes one, an elite three, a
+-- boss all six (AR.PLACES, AR.PlacesOf; a rare takes two: Claude's, it
+-- was not said). What follows from it, each Claude's:
+--  * a boss is met alone, as before (AR.Boss);
+--  * an elite or a rare is no longer met as a boss: it LEADS a group
+--    (`meet.led`) of three to six places like any other, takes its own
+--    of them, and plain creatures of the zone not above it take the rest
+--    (so an elite in a group of three places stands alone, as three plain
+--    ones would); in a zone with nothing plain (a dungeon) the group is
+--    full: two elites, mostly;
+--  * in a group one of rank is made as any other of it (AR.PACK on its
+--    own numbers, which carry its rank's) and STRIKES TWICE a round, as a
+--    boss does (AR.BlowsOf): two blows of an elite are what three plain
+--    ones strike, which is what makes it count for three.
+-- HOW OFTEN EACH SIZE (AR.PACK_ODDS, for 3, 4, 5 and 6 places: 3, 4, 2
+-- and 1 in ten; Claude's). MEASURED 2026-12-16 on the player's own book
+-- and deck (its five highest cards, all of level 2, against the three
+-- zones about their level, 400 meetings each): three plain ones are
+-- beaten 90 to 99 times in a hundred, four 90 to 95, five 77 to 81, SIX
+-- 39 to 66, and an elite with three 17 to 38 (few of those were met). So
+-- the large groups are the rare ones.
+AR.PACK_MIN, AR.PACK_MAX, AR.PACK_ROW, AR.PACK_NEAR = 3, 6, 3, 3
+AR.PACK_ODDS = { 3, 4, 2, 1 }
+-- How many places a group has, by one throw.
+function AR.PackSize(rng)
+    local sum = 0
+    for i = 1, AR.PACK_MAX - AR.PACK_MIN + 1 do sum = sum + (AR.PACK_ODDS[i] or 0) end
+    local r = rng() * sum
+    for i = 1, AR.PACK_MAX - AR.PACK_MIN + 1 do
+        r = r - (AR.PACK_ODDS[i] or 0)
+        if r < 0 then return AR.PACK_MIN + i - 1 end
+    end
+    return AR.PACK_MAX
+end
+AR.PLACES = { worldboss = 6, elite = 3, rareelite = 3, rare = 2 }
+function AR.PlacesOf(f) return type(f) == "table" and AR.PLACES[f.rank or ""] or 1 end
+-- How often an enemy strikes in a round.
+function AR.BlowsOf(f)
+    if type(f) ~= "table" then return 1 end
+    return (f.boss or (f.foe and AR.RANK[f.rank or ""] ~= nil)) and AR.BLOWS or 1
+end
 -- (AR.GROW, 0.12 of a card's numbers a level, went in 0.1.966: a card
 -- level is a level of the game's own curve now, see AR.Build)
 AR.LEVEL_MAX, AR.NEED = 10, 30
@@ -973,8 +1016,9 @@ end
 local function oneOf(list, rng) return list[min(#list, floor(rng() * #list) + 1)] end
 -- What a party of level `lvl` meets in a zone, by the dice: { z = the
 -- zone's name, ids = the creatures (the leader first), lv = the level it
--- was drawn at, lone = one of rank alone, wild = a leader from outside the
--- party's levels, stray = which of `ids` is no creature of the zone }.
+-- was drawn at, lone = a boss alone, led = one of rank leads the group,
+-- wild = a leader from outside the party's levels, stray = which of `ids`
+-- is no creature of the zone }.
 -- `pool`: every creature of the book (strays come out of it).
 function AR.Meet(zone, lvl, rng, pool)
     if type(zone) ~= "table" or #zone.list == 0 then return nil end
@@ -989,8 +1033,44 @@ function AR.Meet(zone, lvl, rng, pool)
         if f.lvl >= L - AR.PACK_NEAR and f.lvl <= L + M.near then lone[#lone + 1] = f end
     end
     if #zone.plain == 0 and #lone == 0 then lone = nearest(zone.ranked, L) end
+    local function places() return AR.PackSize(rng) end
     if #lone > 0 and (#zone.plain == 0 or rng() < M.lone) then
-        meet.lone, meet.ids[1] = true, oneOf(lone, rng).id
+        local head = oneOf(lone, rng)
+        meet.ids[1] = head.id
+        local used = AR.PlacesOf(head)
+        -- (a boss fills a group by itself)
+        if used >= AR.PACK_MAX then
+            meet.lone = true
+            return meet
+        end
+        -- (an elite or a rare leads: plain ones of the zone not above it
+        -- nor far under it for the places left; where there are none,
+        -- others of rank that fit (a boss never does), and in a zone with
+        -- nothing plain the group is full)
+        meet.led = true
+        local room = #zone.plain == 0 and AR.PACK_MAX or max(used, places())
+        local under, peers = {}, {}
+        for _, f in ipairs(zone.plain) do
+            if f.lvl <= head.lvl and f.lvl >= head.lvl - AR.PACK_NEAR then under[#under + 1] = f end
+        end
+        for _, f in ipairs(zone.ranked) do
+            if f.lvl <= head.lvl and f.lvl >= head.lvl - AR.PACK_NEAR then peers[#peers + 1] = f end
+        end
+        while used < room do
+            if #under > 0 then
+                meet.ids[#meet.ids + 1] = oneOf(under, rng).id
+                used = used + 1
+            else
+                local fit = {}
+                for _, f in ipairs(peers) do
+                    if used + AR.PlacesOf(f) <= room then fit[#fit + 1] = f end
+                end
+                if #fit == 0 then break end
+                local f = oneOf(fit, rng)
+                meet.ids[#meet.ids + 1] = f.id
+                used = used + AR.PlacesOf(f)
+            end
+        end
         return meet
     end
     local wild = rng() < M.wild
@@ -1005,7 +1085,7 @@ function AR.Meet(zone, lvl, rng, pool)
     end
     local lead = oneOf(cands, rng)
     if wild and abs(lead.lvl - L) > M.near then meet.wild = true end
-    local size = AR.PACK_MIN + min(AR.PACK_MAX - AR.PACK_MIN, floor(rng() * (AR.PACK_MAX - AR.PACK_MIN + 1)))
+    local size = places()
     local key = AR.KindOf(lead)
     local kin, any = {}, {}
     for _, f in ipairs(zone.plain) do
@@ -1038,6 +1118,8 @@ end
 function AR.MeetName(members)
     local first = members[1]
     if not first then return "" end
+    -- (a group led by one of rank is its leader's)
+    if AR.RANK[first.rank or ""] and #members > 1 then return "Band of " .. first.name end
     local key, word, sort, named = AR.KindOf(first)
     local oneKind, oneCreature = key ~= nil, true
     for _, f in ipairs(members) do
@@ -2027,7 +2109,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     for i, f in ipairs(all) do st[i] = { hp = f.hp, max = f.hp, tick = 0, tickDmg = 0, weak = 0, hexed = 0, guard = 0, wary = 0, cd = {}, fx = {} } end
     -- (an enemy's `stunned` is a count of the blows it loses, a card's a
     -- yes or no; a boss strikes AR.BLOWS times a round, one of a pack once)
-    for i = n + 1, N do st[i].stunned, st[i].blows = 0, all[i].boss and AR.BLOWS or 1 end
+    for i = n + 1, N do st[i].stunned, st[i].blows = 0, AR.BlowsOf(all[i]) end
     local standing, alive, fell, left, round = n, N - n, {}, {}, 0
     -- (every event carries whose turn it is said in and the round's number:
     -- `by`, `r`. For the table: AR.ActShow.)
@@ -2814,6 +2896,11 @@ function AR.Bank()
     for _, key in ipairs({ "fights", "won", "fallen", "rolls", "found", "uid", "luck", "folded", "offered", "feats", "auid", "wuid", "pts" }) do
         if not plain(a[key]) then a[key] = 0 end
     end
+    -- (the parties, 0.1.1056: the board as it stands is the first)
+    if type(a.teams) ~= "table" then
+        a.teams, a.team = {}, 1
+        AR.TeamKeep(a)
+    end
     -- (0.1.1027 made a card of every weapon it saw, and 0.1.1028, which
     -- made them a kill's drop, let those stay. The player, asked on
     -- 0.1.1029 whether to keep them: "Take them back". So ONCE (`armBack`)
@@ -2962,6 +3049,7 @@ function AR.Seat(a, u)
         if v == u then
             table.remove(a.party, i)
             a.back[u] = nil
+            AR.TeamKeep(a)
             return "out"
         end
     end
@@ -2972,6 +3060,7 @@ function AR.Seat(a, u)
     local row = AR.Home(a, card)
     a.party[#a.party + 1] = u
     setRow(a, u, row)
+    AR.TeamKeep(a)
     return "in"
 end
 -- A ROW IS AS LONG AS ITS CARDS (0.1.977). Until now a row was three
@@ -3032,11 +3121,13 @@ function AR.SeatAt(a, u, row, n)
             a.party[at], a.party[its] = there, u
             setRow(a, u, row)
             setRow(a, there, mine)
+            AR.TeamKeep(a)
             return "moved"
         end
         a.party[its] = u
         a.back[there] = nil
         setRow(a, u, row)
+        AR.TeamKeep(a)
         return "in", there
     end
     local was = at and (table.concat(a.party, ",") .. AR.RowOf(a, u)) or nil
@@ -3049,6 +3140,7 @@ function AR.SeatAt(a, u, row, n)
     else pos = at or (#a.party + 1) end
     table.insert(a.party, min(pos, #a.party + 1), u)
     setRow(a, u, row)
+    AR.TeamKeep(a)
     if not at then return "in" end
     return (table.concat(a.party, ",") .. row) == was and "same" or "moved"
 end
@@ -3091,6 +3183,7 @@ function AR.Unseat(a, u)
         if v == u then
             table.remove(a.party, i)
             a.back[u] = nil
+            AR.TeamKeep(a)
             return "out"
         end
     end
@@ -3106,6 +3199,9 @@ function AR.Party(a, k)
         local f = card and AR.Pips(card) > 0 and #cards < AR.PARTY and AR.OfCard(card, k) or nil
         if f then
             cards[#cards + 1], fighters[#fighters + 1], keep[#keep + 1] = card, f, u
+        elseif card and AR.Pips(card) <= 0 then
+            -- (spent: it rests, and is of its party still)
+            AR.TeamRest(a, u)
         end
     end
     a.party = keep
@@ -3121,6 +3217,141 @@ function AR.Party(a, k)
         fighters[i].row = row
     end
     return cards, fighters
+end
+-- SAVED PARTIES (0.1.1056). The player: "i also want to have saved
+-- "Parties", where the cards used for battle are saved in selectable group
+-- templates". Built as AR.TEAMS numbered parties ("Party 1" ...; the
+-- number of them, and that they are places kept by themselves with no
+-- Save to press, are Claude's): `a.teams[i] = { p = { the cards' u, in
+-- their seats }, b = { [u] = true for the back row } }`, `a.team` the one
+-- that is up. Whatever is done to the board (a card seated, moved, taken
+-- out) is written into the party that is up (AR.TeamKeep, from AR.Seat,
+-- AR.SeatAt and AR.Unseat); choosing another (AR.TeamPick) clears the
+-- board and seats that one's cards. A CARD THAT IS SPENT STAYS IN ITS
+-- PARTY: the board lets it go (AR.Party), the party does not: it is
+-- marked as resting (`t.r[u]`, AR.TeamRest) and seated again by itself
+-- once it can stand (AR.TeamBack, at every look at the setup while nobody
+-- is locked in). Only one so marked comes back: a card taken out by hand
+-- is out of the party; Clear board empties it; a card that leaves the deck
+-- leaves every party. Locked in, no other party can be chosen.
+AR.TEAMS = 5
+-- Which party is up, and its table (made where there is none).
+function AR.TeamAt(a)
+    if type(a.teams) ~= "table" then a.teams = {} end
+    local i = (plain(a.team) and a.team >= 1 and a.team <= AR.TEAMS) and floor(a.team) or 1
+    a.team = i
+    local t = a.teams[i]
+    if type(t) ~= "table" then
+        t = {}
+        a.teams[i] = t
+    end
+    if type(t.p) ~= "table" then t.p = {} end
+    if type(t.b) ~= "table" then t.b = {} end
+    if type(t.r) ~= "table" then t.r = {} end
+    return i, t
+end
+-- A card of the party that is up has left the board because it is spent.
+function AR.TeamRest(a, u)
+    if type(a) ~= "table" or type(a.teams) ~= "table" then return end
+    local _, t = AR.TeamAt(a)
+    for _, v in ipairs(t.p) do
+        if v == u then t.r[u] = true end
+    end
+end
+-- The board written into the party that is up: those on it, in their
+-- seats, then those of the party that rest (AR.TeamRest), while there is
+-- room.
+function AR.TeamKeep(a)
+    if type(a) ~= "table" or type(a.teams) ~= "table" or type(a.party) ~= "table" or type(a.back) ~= "table" then return end
+    local _, t = AR.TeamAt(a)
+    local p, b, r, on = {}, {}, {}, {}
+    for _, u in ipairs(a.party) do
+        p[#p + 1], on[u] = u, true
+        if a.back[u] then b[u] = true end
+    end
+    for _, u in ipairs(t.p) do
+        if not on[u] and t.r[u] and #p < AR.PARTY and AR.Find(a, u) then
+            p[#p + 1], on[u], r[u] = u, true, true
+            if t.b[u] then b[u] = true end
+        end
+    end
+    t.p, t.b, t.r = p, b, r
+end
+-- Those of the party that is up who rest and can stand again, seated in
+-- their rows and in their own seats (the board follows the party's order;
+-- a card on the board that the party does not know of stands after them):
+-- how many.
+function AR.TeamBack(a)
+    if type(a) ~= "table" or type(a.teams) ~= "table" or AR.Locked(a) then return 0 end
+    local _, t = AR.TeamAt(a)
+    local on, n = {}, 0
+    for _, u in ipairs(a.party) do on[u] = true end
+    for _, u in ipairs(t.p) do
+        if not on[u] and t.r[u] and #a.party < AR.PARTY then
+            local card = AR.Find(a, u)
+            if card and AR.Pips(card) > 0 then
+                a.party[#a.party + 1], on[u], t.r[u] = u, true, nil
+                setRow(a, u, t.b[u] and "back" or "front")
+                n = n + 1
+            end
+        end
+    end
+    if n > 0 then
+        local order, placed = {}, {}
+        for _, u in ipairs(t.p) do
+            if on[u] and not placed[u] then order[#order + 1], placed[u] = u, true end
+        end
+        for _, u in ipairs(a.party) do
+            if not placed[u] then order[#order + 1], placed[u] = u, true end
+        end
+        for i, u in ipairs(order) do a.party[i] = u end
+    end
+    return n
+end
+-- Party `i` chosen: how many of it stand on the board now and how many do
+-- not (spent); 0, "same" for the one that is up; nil, "locked"; nil alone
+-- for no such party.
+function AR.TeamPick(a, i)
+    if type(a) ~= "table" or type(a.teams) ~= "table" or not plain(i) or i < 1 or i > AR.TEAMS or i ~= floor(i) then return nil end
+    if AR.Locked(a) then return nil, "locked" end
+    if AR.TeamAt(a) == i then return 0, "same" end
+    -- (the board is the party's already: every change of it was written)
+    a.team = i
+    for n = #a.party, 1, -1 do a.party[n] = nil end
+    for u in pairs(a.back) do a.back[u] = nil end
+    -- (every card of it is asked to stand; who can't, rests)
+    local _, t = AR.TeamAt(a)
+    for _, u in ipairs(t.p) do t.r[u] = true end
+    local n = AR.TeamBack(a)
+    local away = 0
+    for _, u in ipairs(t.p) do
+        if AR.Find(a, u) then away = away + 1 end
+    end
+    return n, away - n
+end
+-- A card that has left the deck is of no party.
+function AR.TeamDrop(a, u)
+    for _, t in pairs(type(a.teams) == "table" and a.teams or {}) do
+        if type(t) == "table" and type(t.p) == "table" then
+            for i = #t.p, 1, -1 do
+                if t.p[i] == u then table.remove(t.p, i) end
+            end
+            if type(t.b) == "table" then t.b[u] = nil end
+            if type(t.r) == "table" then t.r[u] = nil end
+        end
+    end
+end
+-- The party that is up emptied (Clear board).
+function AR.TeamClear(a)
+    if type(a) ~= "table" or type(a.teams) ~= "table" then return end
+    local _, t = AR.TeamAt(a)
+    t.p, t.b, t.r = {}, {}, {}
+end
+-- What a party is called in the menu: its number, and how many it holds.
+function AR.TeamLabel(a, i)
+    local t = type(a) == "table" and type(a.teams) == "table" and a.teams[i] or nil
+    local n = (type(t) == "table" and type(t.p) == "table") and #t.p or 0
+    return "Party " .. i .. ": " .. (n == 0 and "empty" or (n .. (n == 1 and " card" or " cards")))
 end
 -- Where each of a party stands: { { row, n (its turn in the row), of (how
 -- many the row holds) }, ... }.
@@ -3233,7 +3464,8 @@ function AR.Settle(a, cards, boss, result, p)
     local keep = {}
     for _, u in ipairs(a.party) do
         local card = AR.Find(a, u)
-        if card and AR.Pips(card) > 0 then keep[#keep + 1] = u end
+        if card and AR.Pips(card) > 0 then keep[#keep + 1] = u
+        elseif card then AR.TeamRest(a, u) end
     end
     a.party = keep
     AR.Tidy(a)
@@ -3275,6 +3507,7 @@ local function takeOut(a, card)
     for i = #a.party, 1, -1 do
         if a.party[i] == card.u then table.remove(a.party, i) end
     end
+    AR.TeamDrop(a, card.u)
     AR.Tidy(a)
 end
 -- The card of its kind a spent card's xp goes to: of the others of its
@@ -5114,6 +5347,32 @@ function AR.Fit(screenH, h, screenW, w)
     if type(screenW) == "number" and screenW > 0 and type(w) == "number" then k, read = min(k, (screenW - 24) / w), read + 1 end
     if read < 2 then k = min(k, 1) end
     return max(0.5, k)
+end
+-- The parties' menu (AR.TEAMS; see "SAVED PARTIES"): after the word over
+-- the back row, as the zones' menu stands after the word over the enemy.
+-- (the button says the party's number alone: the room between the two
+-- rows' headings is 84 wide)
+AR.TEAM_MENU = { x = 68, w = 66, menuW = 130 }
+function AR.TeamsMake(w)
+    local M = AR.TEAM_MENU
+    w.teamOpts = {}
+    w.teams = ns.Dropdown(w, {
+        options = function()
+            local o, a = w.teamOpts, AR.Bank()
+            for n = #o, 1, -1 do o[n] = nil end
+            for i = 1, AR.TEAMS do o[#o + 1] = { key = i, label = AR.TeamLabel(a, i), face = "Party " .. i } end
+            return o
+        end,
+        get = function()
+            local a = AR.Bank()
+            return a and (AR.TeamAt(a)) or 1
+        end,
+        set = function(key) AR:Team(key) end,
+        h = 16, font = 9, minW = M.w, menuW = M.menuW,
+    })
+    w.teams:SetPoint("TOPLEFT", w, "TOPLEFT", PARTY_X + PAD + M.x, -(TOP + 5))
+    w.teams:SetFrameLevel(w:GetFrameLevel() + 3)
+    return w.teams
 end
 AR.Layout = { w = W, h = H, deckX = DECK_X, deckPW = DECK_PW, partyX = PARTY_X, partyW = PARTY_W, room = ROOM, panelH = PANEL_H, bossX = BOSS_X, bossW = BOSS_W, bossH = BOSS_H, top = TOP, rightX = RIGHT_X, rightW = RIGHT_W,
     deckW = DECK_W, rowH = RH, rowGap = RGAP, listRows = LIST_ROWS, trayH = TRAY_H, deckH = DECKP_H, trayPH = TRAYP_H, splitGap = SPLIT_GAP, trayCols = TRAY_COLS, trayRows = TRAY_ROWS, trayHead = TRAY_HEAD, acW = AC_W, acH = AC_H, acHead = AC_HEAD, lanePad = LANE_PAD, laneFoot = LANE_FOOT, acGap = AC_GAP, listH = LIST_H, pageW = PAGE_W, pageGap = PAGE_GAP, pk = PK, bk = BK, cardW = CW, cardH = CH, CardAt = cardAt, colGap = COL_GAP, SpotAt = spotAt, qk = QK, FoeAt = foeAt, midY = boardMid(), qStep = QSTEP, pad = PAD }
@@ -7556,6 +7815,7 @@ function AR.Setup(a)
     AR.ladder = AR.ladder or AR.Ladder()
     local given = AR.Starter(a, AR.ladder)
     if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck: the weakest creatures you have met.") end
+    pcall(AR.TeamBack, a)
     S.cards, S.party = AR.Party(a, AR.scale)
     AR.spots = AR.Spots(S.party)
     AR.lands = AR.lands or AR.Lands(AR.ladder)
@@ -7745,6 +8005,10 @@ function AR:Refresh()
     end
     win.lands:SetShown(ready and S.land ~= nil and not locked)
     if win.lands.Refresh then win.lands:Refresh() end
+    if win.teams then
+        win.teams:SetShown(ready and not locked)
+        if win.teams.Refresh then win.teams:Refresh() end
+    end
     win.go:SetShown(S.land ~= nil or S.boss ~= nil)
     win.go:SetLabel(ready and (locked and "Fight!" or "Reveal") or (fighting and "Skip" or "Continue"))
     win.go:SetEnabled(not ready or #(S.party or {}) > 0)
@@ -7763,9 +8027,27 @@ function AR:Clear()
     if n == 0 then return false end
     for i = n, 1, -1 do a.party[i] = nil end
     for u in pairs(a.back) do a.back[u] = nil end
+    AR.TeamClear(a)
     self:Refresh()
     AR.Sound("unseat")
     win.line:SetText("The board is cleared: " .. n .. (n == 1 and " card is" or " cards are") .. " back in your deck.")
+    win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+    return true
+end
+-- Another party chosen in the menu on the party's side. True when the
+-- board changed.
+function AR:Team(i)
+    local a = AR.Bank()
+    if not a or not win or S.state ~= "ready" then return false end
+    local n, away = AR.TeamPick(a, i)
+    if not n or away == "same" then
+        if away == "locked" then AR.Sound("no") end
+        return false
+    end
+    self:Refresh()
+    AR.Sound(n > 0 and "seat" or "unseat")
+    win.line:SetText((n == 0 and away == 0) and ("Party " .. i .. " is empty: cards put on the board are kept in it.")
+        or ("Party " .. i .. "." .. (away > 0 and (" " .. away .. (away == 1 and " card of it is spent." or " cards of it are spent.")) or "")))
     win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
     return true
 end
@@ -11066,6 +11348,10 @@ local function build()
     })
     win.lands:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD + 40, -(TOP + 5))
     win.lands:SetFrameLevel(win:GetFrameLevel() + 3)
+    -- (the parties: a menu after the back row's heading; a fault in it
+    -- costs the menu, not the window)
+    local okT, errT = pcall(AR.TeamsMake, win)
+    if not okT and MinimalUIDB then MinimalUIDB.arenateamfail = tostring(errT) end
     -- (where a carried card can be let go: each row's whole column, from
     -- under the headings to the side's foot and half the gap between the
     -- two to either hand; they take no mouse and are never seen)
