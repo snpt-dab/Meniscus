@@ -780,5 +780,38 @@ check('10d never inside an instance, whose zone is kept as before; nothing odd i
 check("10e yours alone: on what is shown of a creature others know too, and never set down for sharing", ev('viewSub') == 'Far Zone' and ev('viewShared') is True and ev('outSz') is None and ev('outThere') == 'Mine Kobold' and ev('keptSz') is True
       and ev('B.OWN_ONLY.sz') is True, (ev('viewSub'), ev('viewShared'), ev('outSz'), ev('outThere')))
 
+# (0.1.1075, the main thread's: how many of a creature were first seen in each subzone, beside the subzone's zone, so that one seen once at a
+# place's edge can be told from those that live there. r.sn, a list of its own: r.sz is as the Arena thread wrote it.)
+ex("""
+function cnt(id, sub) local t = rec(id).sn; return type(t) == "table" and t[sub] or nil end
+c1 = { cnt(70, "Jasperlode Mine"), cnt(70, "Stone Cairn Lake"), cnt(70, "Thelsamar"), cnt(70, "Camp 3") }; c1none = cnt(70, "Camp 4")
+nKept = 0; for _ in pairs(rec(70).sn) do nKept = nKept + 1 end
+before = CHANGES; one(70, "E1", "Jasperlode Mine"); fullCount, saidCount = cnt(70, "Jasperlode Mine"), CHANGES - before
+one(70, "E1", "Jasperlode Mine"); sameAgain = cnt(70, "Jasperlode Mine")
+one(70, "E2", "Camp 5"); refused, stillSix = cnt(70, "Camp 5"), rec(70).sz["Camp 5"]
+one(70, "E2b", ""); one(70, "E2c", "Elwynn Forest"); noPlace = cnt(70, "") or cnt(70, "Elwynn Forest")
+rec(70).sn = nil; one(70, "E3", "Thelsamar", "Loch Modan"); oldOne, oldOther, oldZone = cnt(70, "Thelsamar"), cnt(70, "Jasperlode Mine"), rec(70).sz["Thelsamar"]
+rec(70).sn = "x"; one(70, "E4", "Thelsamar", "Loch Modan"); spoilt = cnt(70, "Thelsamar")
+rec(70).sn["Thelsamar"] = "many"; one(70, "E5", "Thelsamar", "Loch Modan"); spoiltOne = cnt(70, "Thelsamar")
+one(70, "E5b", "Thelsamar", "Loch Modan"); goesOn = cnt(70, "Thelsamar")
+rec(70).sn["Stone Cairn Lake"] = 0; one(70, "E5c", "Stone Cairn Lake"); underOne = cnt(70, "Stone Cairn Lake")
+IsInInstance = function() return true, "party" end; GetInstanceInfo = function() return "Deep Hall" end
+one(70, "E6", "Thelsamar"); insideCount = cnt(70, "Thelsamar")
+IsInInstance, GetInstanceInfo = nil, nil
+fresh = {}; madeNew, madeN = B.AddSub(fresh, "Z", "S"), fresh.sn and fresh.sn["S"]; madeAgain, madeN2 = B.AddSub(fresh, "Z", "S"), fresh.sn["S"]
+one(60, "E7", "The Smithy", "Far Zone"); viewN = B.view(60).sn and B.view(60).sn["The Smithy"]
+ns.commands.bestiary("export"); outSn, outThere2 = MinimalUIDB.bestiaryOut.r[70].sn, MinimalUIDB.bestiaryOut.r[70].n
+SPOT.sub, SPOT.zone = "Trade District", nil
+""")
+check('10f each one first seen in a subzone on file is counted there: three in the mine, one at each other place, none for a place not kept; a count for every place kept and no other',
+      [ev('c1[%d]' % i) for i in range(1, 5)] == [3, 1, 1, 1] and ev('c1none') is None and ev('nKept') == 6, ([ev('c1[%d]' % i) for i in range(1, 5)], ev('c1none'), ev('nKept')))
+check('10g with six places on file a known one still counts, and says nothing; the same one looked at again is not counted twice; a seventh place is neither kept nor counted; no subzone is none',
+      ev('fullCount') == 4 and ev('saidCount') == 0 and ev('sameAgain') == 4 and ev('refused') is None and ev('stillSix') is None and ev('noPlace') is None, (ev('fullCount'), ev('saidCount'), ev('sameAgain'), ev('refused'), ev('noPlace')))
+check('10h a place on file from before the counts stands for one seen: the next is the second, its zone as it was, the other places untouched; a spoilt list or number, or a number under one, is made anew and goes on',
+      ev('oldOne') == 2 and ev('oldOther') is None and ev('oldZone') == 'Loch Modan' and ev('spoilt') == 2 and ev('spoiltOne') == 2 and ev('goesOn') == 3 and ev('underOne') == 2, (ev('underOne'), ev('oldOne'), ev('oldOther'), ev('oldZone'), ev('spoilt'), ev('spoiltOne'), ev('goesOn')))
+check('10i never counted inside an instance; a new place begins at one and is the only thing said as a change',
+      ev('insideCount') == 3 and ev('madeNew') is True and ev('madeN') == 1 and ev('madeAgain') is False and ev('madeN2') == 2, (ev('insideCount'), ev('madeNew'), ev('madeN'), ev('madeAgain'), ev('madeN2')))
+check('10j the counts are yours alone too: on what is shown, never set down for sharing', ev('viewN') == 2 and ev('outSn') is None and ev('outThere2') == 'Mine Kobold' and ev('B.OWN_ONLY.sn') is True, (ev('viewN'), ev('outSn'), ev('outThere2')))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

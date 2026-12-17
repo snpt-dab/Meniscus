@@ -144,6 +144,7 @@ local function view(id)
     -- yours alone: nothing of it is shared, so nothing of it is merged.)
     v.ro, v.sub, v.at, v.vs, v.vn, v.vt, v.np = own.ro, own.sub, own.at, own.vs, own.vn, own.vt, own.np
     v.sz = own.sz -- (0.1.1072: where in its zones, yours alone for now)
+    v.sn = own.sn -- (0.1.1075: and how many were first seen at each)
     for _, key in ipairs({ "mana", "uc", "tame", "sk", "xp", "xl" }) do
         if own[key] ~= nil then v[key] = own[key] else v[key] = sh[key] end
     end
@@ -219,7 +220,7 @@ local function copy(t)
 end
 -- (What never leaves this machine: your kills and deaths, and since 0.1.875
 -- everything kept of who you talk to.)
-local OWN_ONLY = { k = true, kd = true, d = true, ro = true, sub = true, at = true, vs = true, vn = true, vt = true, np = true, sz = true }
+local OWN_ONLY = { k = true, kd = true, d = true, ro = true, sub = true, at = true, vs = true, vn = true, vt = true, np = true, sz = true, sn = true }
 B.OWN_ONLY = OWN_ONLY
 local function export()
     local all = MinimalUIDB and MinimalUIDB.bestiary
@@ -335,13 +336,28 @@ end
 -- lies in }, SUB_MOST at most, written where you stand as one is first
 -- seen, never inside an instance (its rooms' names are not places of a
 -- zone). Nothing reads it yet. Yours alone (OWN_ONLY): the shared book
--- knows no such key. True when the record changed.
+-- knows no such key. True when a subzone was added.
+-- HOW MANY (0.1.1075; the main thread's, on the player's word): the
+-- subzone is where YOU stand as you first see one, so a wolf looked at from
+-- inside a town is filed under the town, and with the name alone that one
+-- weighed as much as the forty seen in the woods. r.sn = { [subzone] = how
+-- many were first seen there }, a list of its own beside r.sz, which is
+-- left as it was written. A subzone on file from before the counts has no
+-- number: it stands for one. A count going up is no change to be said
+-- (nothing is drawn from it), so it answers false as before. Yours alone.
 B.SUB_MOST = 6
 function B.AddSub(r, z, sub)
     if not (type(r) == "table" and str(z) and str(sub)) or sub == z then return false end
     if type(r.sz) ~= "table" then r.sz = {} end
-    if r.sz[sub] ~= nil or count(r.sz) >= B.SUB_MOST then return false end
+    if type(r.sn) ~= "table" then r.sn = {} end
+    if r.sz[sub] ~= nil then
+        local n = r.sn[sub]
+        r.sn[sub] = (type(n) == "number" and n >= 1 and n or 1) + 1
+        return false
+    end
+    if count(r.sz) >= B.SUB_MOST then return false end
     r.sz[sub] = z
+    r.sn[sub] = 1
     return true
 end
 local function placeNow()
