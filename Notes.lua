@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1060] = {
+        "Arena: some abilities are now always on. They are never used and have no cooldown: slotted on a card they hold for as long as it stands. 46 of them, among them ones that go by who is in the party (Pack Bond, Close Ranks, Coven, Demonbane), by the row, by health, and a few for the whole party.",
+        "Arena: an always-on ability shows a check where the cooldown stands, and \"Always on\" in its tooltip. It needs no rule.",
+    },
     [1059] = {
         "Arena: a round now has an Agility of its own (the average of everyone standing), shown beside the round's number. A card or enemy quicker than that saves up the difference and attacks once more when all have acted, up to three turns a round.",
         "Arena: an extra turn is a plain Attack: no ability, no cooldown moved, nothing worn off. Stunned, it is not taken.",
@@ -1268,7 +1272,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041, 1044, 1045, 1046, 1047, 1050, 1051, 1054, 1055, 1056, 1057, 1058, 1059 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041, 1044, 1045, 1046, 1047, 1050, 1051, 1054, 1055, 1056, 1057, 1058, 1059, 1060 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

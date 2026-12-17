@@ -492,13 +492,13 @@ many = { keys = {}, rules = {} }; for i = 1, 12 do many.rules[i] = { w = "always
 TA = { { a = 1, cd = {} }, { a = 2 }, { a = 1 }, { a = 1, cd = {} } }
 noMark = ""; for _, d in ipairs(AR.ABILS) do if AR.ABIL[d].cd and not (AR.MARK[d] and AR.MARK[d][1] and #AR.MARK[d][2] == 3) then noMark = noMark .. d end end
 markFiles = {}; for _, d in ipairs(AR.ABILS) do markFiles[#markFiles + 1] = AR.MARK[d][1] end; markFiles = table.concat(markFiles, " ")
-for d in pairs(AR.MARK) do if not (AR.ABIL[d] and AR.ABIL[d].cd) then noMark = noMark .. "+" .. d end end
+for d in pairs(AR.MARK) do if not (AR.ABIL[d] and (AR.ABIL[d].cd or AR.ABIL[d].always)) then noMark = noMark .. "+" .. d end end
 ''')
 check('4k what is cooling is told with the fight: the first thing said in a card\'s turn carries the turns left of each thing it has used (a table of its own each time), 3 as a Mend is used, one fewer each of its turns after, none when it is back; nothing before its first use, nothing of a card that has nothing to use; a Bolt 2 and 1 by turns; a fight not told of carries nothing',
       ev('okUse') and ev('okRun') and ev('okWho') and ev('okOwn') and not ev('early') and ev('tags') > 100 and ev('bolts') > 40 and ev('okBolt') and ev('quietR.events') is None,
       (ev('okUse'), ev('okRun'), ev('okWho'), ev('okOwn'), ev('early'), ev('tags'), ev('bolts'), ev('okBolt')))
-check('4l a mark for each thing a card can do that takes turns to come back, once each: what its rules name first, in the rules\' order, then the rest of what it has, those told apart as used by no rule; seven at most; every such ability has an emblem that is a file, and a colour, and nothing else has one; the dark share is the turns left of the turns it takes; where it should be is a straight way from one share to the next over the steps to the card\'s next turn; drawn, it never jumps: whole in a quarter second when used, and a sudden drop takes four tenths at most; the steps to a fighter\'s next turn are counted from the fight\'s list',
-      ev('marksA') == 'mend,bolt' and ev('marksN') == 0 and ev('noMark') == '' and all(os.path.exists(os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media', f + '.tga')) for f in ev('markFiles').split(' ')) and len(ev('markFiles').split(' ')) == 106
+check('4l a mark for each thing a card can do that takes turns to come back, once each: what its rules name first, in the rules\' order, then the rest of what it has, those told apart as used by no rule; seven at most; every such ability has an emblem that is a file, and a colour, and nothing else has one but what is always on (0.1.1060); the dark share is the turns left of the turns it takes; where it should be is a straight way from one share to the next over the steps to the card\'s next turn; drawn, it never jumps: whole in a quarter second when used, and a sudden drop takes four tenths at most; the steps to a fighter\'s next turn are counted from the fight\'s list',
+      ev('marksA') == 'mend,bolt' and ev('marksN') == 0 and ev('noMark') == '' and all(os.path.exists(os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media', f + '.tga')) for f in ev('markFiles').split(' ')) and len(ev('markFiles').split(' ')) == 152
       and ev('AR.CoolShare("mend", 3)') == 1 and abs(ev('AR.CoolShare("mend", 2)') - 2 / 3) < 1e-9 and ev('AR.CoolShare("mend", 0)') == 0 and ev('AR.CoolShare("bolt", 1)') == 0.5 and ev('AR.CoolShare("mend", 9)') == 1 and ev('AR.CoolShare("strike", 1)') == 0 and ev('AR.CoolShare("mend", nil)') == 0 and ev('AR.CoolShare(nil, 1)') == 0
       and ev('mkAll') == 'venom,mend,stun,bolt' and ev('idles') == '0011' and ev('mkMost') == 7 and ev('AR.MARK_MOST') == 7
       and ev('AR.CoolAt(1, 0, 0, 4)') == 1 and ev('AR.CoolAt(1, 0, 2, 4)') == 0.5 and ev('AR.CoolAt(1, 0, 9, 4)') == 0 and ev('AR.CoolAt(1, 0, -1, 4)') == 1 and ev('AR.CoolAt(0.5, 0.5, 1, 0)') == 0.5 and abs(ev('AR.CoolAt(1, 2 / 3, 1, 2)') - 5 / 6) < 1e-9
@@ -2087,7 +2087,7 @@ arena_card = guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"Th
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier; an ability found is slammed down there too. /men arena fanfare turns that off, and /men arena find epic or find ability shows you one.' in arena_card and 'A card of someone you talked to can do one thing that fits their trade.' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men arena portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men arena fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain attacks land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'unless it has reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and a boss, an elite or a rare attacks twice. Each other enemy attacks once a round,' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three to six creatures in a front and a back row of their own. Now and then an elite or a rare leads the group and takes three of its six places (a rare two); a boss stands alone." in arena_card and "The menu between the two rows' headings keeps five parties: the board is kept in the one chosen as you change it, and choosing another puts its cards on the board." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred, in ten schools, and a creature leans to the schools of its own kind. A few go by the party: stronger or weaker for each other Beast, Demon or Humanoid in it (a player\'s card is a Humanoid). Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses, what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The tray is your inventory: abilities under one tab, weapons under the other, and its menu shows one school, or one kind of weapon, alone. With a card's page open, a heal, a regen and a shield say what they would give on that card. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in arena_card and "shows the card and asks before it is gone: Keep, its points, or luck. Points, more for a higher tier, wait and are placed on any card\'s page with the plus under a stat, as the points of a level are; luck makes your next finds roll for a tier twice and keep the better. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. An ability it came with is lost with it." in arena_card and "given up for one ability" not in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each other enemy attacks once a round, your cards go for the one in front' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and a boss, an elite or a rare attacks twice. Each other enemy attacks once a round,' in arena_card and "Choose a zone in the menu over the enemy's side, each with its levels, and press Reveal: who you meet is shown, mostly a pack near your party's level" in arena_card and "The small discs on a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three to six creatures in a front and a back row of their own. Now and then an elite or a rare leads the group and takes three of its six places (a rare two); a boss stands alone." in arena_card and "The menu between the two rows' headings keeps five parties: the board is kept in the one chosen as you change it, and choosing another puts its cards on the board." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A kill now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, and a creature leans to the schools of its own kind. A few go by the party: stronger or weaker for each other Beast, Demon or Humanoid in it (a player\'s card is a Humanoid). Some are always on: never used and with no cooldown, they hold for as long as their card stands, a few of them for the whole party. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses (a check where it is always on), what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The tray is your inventory: abilities under one tab, weapons under the other, and its menu shows one school, or one kind of weapon, alone. With a card's page open, a heal, a regen and a shield say what they would give on that card. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in arena_card and "shows the card and asks before it is gone: Keep, its points, or luck. Points, more for a higher tier, wait and are placed on any card\'s page with the plus under a stat, as the points of a level are; luck makes your next finds roll for a tier twice and keep the better. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. An ability it came with is lost with it." in arena_card and "given up for one ability" not in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each other enemy attacks once a round, your cards go for the one in front' in arena_card and 'won when all of them are down' in arena_card and 'still earns its xp and pays two pips' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"The Arena"'):guide.index('\n', guide.index('"The Arena"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -2590,7 +2590,7 @@ px('PEEKING = false; win.go.onClick(); shownC = {}; for i = 6, 10 do shownC[#sho
 check('21u Continue: the enemy\'s side is put away again, nobody stands there and a card face down does; one alone met next: the boss\'s card is up and the pack\'s are put away, with nothing written under it',
       pe('table.concat(shownC)') == '00000' and pe('bossC') is None and pe('veilC') is True and pe('a7') == 1 and pe('C[6].shown') and pe('C[6].f.boss') and pe('table.concat(shownB)') == '0000' and pe('BS.label.text') == 'ZONE' and pe('C[6].under.text') == '', (pe('table.concat(shownC)'), pe('veilC')))
 
-wx('function has(s, w) return s:find(w, 1, true) ~= nil end; kw = {}; for _, k in ipairs(AR.KEYS) do kw[k[1]] = k[4] end; noBoss = ""; for d, ab in pairs(AR.ABIL) do if (ab.short .. ab.long):lower():find("boss") then noBoss = noBoss .. d end end')
+wx('function has(s, w) return s:find(w, 1, true) ~= nil end; kw = {}; for _, k in ipairs(AR.KEYS) do kw[k[1]] = k[4] end; noBoss = ""; for d, ab in pairs(AR.ABIL) do if (ab.short .. ab.long):lower():find("boss") and d ~= "topple" then noBoss = noBoss .. d end end')
 check('20u the words say the new rules, and none of the old eight says "boss": Guard is from the front row and for four blows at two fifths less, a Stun costs a round, what a card lays on the enemy lasts by the round, Agility is also how early a card acts; a boss\'s tricks are said by the round, and its spell reaches the back row',
       we('table.concat(AR.ABIL.guard.lines, "|")') == "Takes the enemy's next 4 attacks, 40% softer|Front row only" and we('2 * AR.BLOWS') == 4 and we('AR.GUARD') == 0.4 and we('table.concat(AR.ABIL.stun.lines, "|")') == 'Damage 100% Base|Stun: 1 round' and we('AR.ABIL.stun.short') == 'stuns'
       and we('AR.ABIL.venom.lines[2]') == 'Poison 25% Base a round, 3 rounds' and we('AR.ABIL.plague.lines[2]') == 'Weak: hits 30% softer, 3 rounds' and we('AR.ABIL.hex.lines[2]') == 'Blind: misses more, 3 rounds' and we('AR.ABIL.bane.lines[2]') == 'Poison 20% Base a round, 2 rounds'
@@ -3256,7 +3256,7 @@ check('25h an ability levels by itself, by every USE of it in a fight (0.1.1018;
       (ae('rises'), ae('words'), ae('x1'), ae('x2'), ae('x3'), ae('x3b'), ae('x3c'), ae('x4'), ae('l4'), ae('g2lv'), ae('g2xp')))
 ax('PRINTS = {}; nA, nD, rl = #a.abils, #a.deck, a.rolls; kc, ki = AR.KillRoll(10, fixed(0.5, 1 / 30 - 0.001, 0.999)); told = PRINTS[#PRINTS]; kc2, ki2 = AR.KillRoll(10, fixed(0.5, 1 / 30)); kc3, ki3 = AR.KillRoll(10, fixed(0.5, 0, 0)); kc4, ki4 = AR.KillRoll(10, fixed(0.5, 0, 0.126)); pool10 = AR.AbilPool(AR.Fighter(10, 1))')
 check('25i a kill throws for an ability apart from its throw for a card (one in thirty; one in ten of an elite, one in three of a rare, one in two of a world boss): any of the hundred, whatever the creature (the throw after the chance says whether it is one of the schools the creature leans to: 26r); it is said in the chat, and no card comes with it',
-      ae('kc') is None and ae('ki.d') == 'malice' and ae('ki.lv') == 1 and ae('told') == 'An ability! Malice. (/men arena)' and ae('ki2') is None and ae('#pool10') > 8 and ae('ki3.d') == ae('pool10[1]') and ae('ki4.d') == ae('pool10[math.floor(0.126 * #pool10) + 1]') and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
+      ae('kc') is None and ae('ki.d') == 'darkbargain' and ae('ki.lv') == 1 and ae('told') == 'An ability! Dark Bargain. (/men arena)' and ae('ki2') is None and ae('#pool10') > 8 and ae('ki3.d') == ae('pool10[1]') and ae('ki4.d') == ae('pool10[math.floor(0.126 * #pool10) + 1]') and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
       and ae('AR.ABIL_DROP.kill') == 1 / 30 and ae('AR.ABIL_DROP.elite') == 1 / 10 and ae('AR.ABIL_DROP.rare') == 1 / 3 and ae('AR.ABIL_DROP.rareelite') == 1 / 3 and ae('AR.ABIL_DROP.worldboss') == 1 / 2 and ae('AR.DROP.kill') == 1 / 50, (ae('told'), ae('ki4.d')))
 # on the page and in the tray
 ax('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank(); LY = AR.Layout; TR = win.tray; TC = TR.cards; C[1].scripts.OnClick(C[1]); pg = win.page; SL = pg.aslots; OW = pg.aown; c1 = S.cards[1]; f1 = AR.OfCard(c1, 1); nS = AR.AbilSlots(c1, f1)')
@@ -3410,11 +3410,11 @@ for _, d in ipairs(AR.ABILS) do
     ids[d], words[ab.word] = true, true
     if ab.art then
         arts = arts + 1
-        if ab.key ~= d or not AR.SCHOOL[ab.school] or not (ab.cd >= 2 and ab.cd <= 5) or not AR.WHEN[ab.when] or type(ab.short) ~= "string" or #ab.short < 3 or #ab.short > 30 or type(ab.long) ~= "string" or type(ab.lines) ~= "table" or #ab.lines < 1 or #ab.lines > 4
+        if ab.key ~= d or not AR.SCHOOL[ab.school] or not ((ab.always and ab.cd == nil) or (not ab.always and ab.cd >= 2 and ab.cd <= 5)) or not AR.WHEN[ab.when] or type(ab.short) ~= "string" or #ab.short < 3 or #ab.short > 30 or type(ab.long) ~= "string" or type(ab.lines) ~= "table" or #ab.lines < 1 or #ab.lines > 4
             or not AR.MARK[d] or AR.MARK[d][1] ~= ab.emblem or AR.MARK[d][2] ~= AR.SCHOOL[ab.school].color or not AR.Slottable(d) then bad = bad .. " " .. d end
         for _, o in ipairs(ab.on or {}) do if not AR.FX[o[1]] or type(o[2]) ~= "number" then bad = bad .. " fx:" .. d end end
         for _, o in ipairs(ab.me or {}) do if not AR.FX[o[1]] then bad = bad .. " me:" .. d end end
-        if ab.long:find("nil") or ab.long:find("  ") or ab.short:find("nil") or ab.long:lower():find("boss") then bad = bad .. " words:" .. d end
+        if ab.long:find("nil") or ab.long:find("  ") or ab.short:find("nil") or (ab.long:lower():find("boss") and d ~= "topple") then bad = bad .. " words:" .. d end
         for _, l in ipairs(ab.lines) do if #l > 62 or l:find("%.$") then bad = bad .. " line:" .. d end end
     elseif not AR.OLD_SCHOOL[d] or ab.school ~= AR.OLD_SCHOOL[d] then bad = bad .. " old:" .. d end
 end
@@ -3431,9 +3431,9 @@ schoolFiles = {}; for _, k in ipairs(AR.SCHOOLS) do schoolFiles[#schoolFiles + 1
 function Sh(d) return AR.ABIL[d].short end
 ''')
 MEDIA = os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media')
-check('26a A HUNDRED ABILITIES: the eight of before first and as they were, ninety-two more that are data; no id and no name twice; each has its school, a cooldown of two to five turns, the rule it starts with, an emblem that is a file in its school\'s colour, short and long words, and can be slotted',
-      be('#AR.ABILS') == 106 and be('arts') == 98 and be('bad') == '' and be('first8') == 'mend,guard,stun,bolt,venom,plague,hex,bane' and be('AR.ABIL.mend.art') is None and be('L("mend")') == 'Heals 100% Base' 
-      and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in be('emblems').split(' ')) and be('#AR.SCHOOLS') == 10 and be('schools') == 'fang 11, venom 11, iron 14, ember 8, frost 8, storm 11, grave 12, grace 12, wild 10, hex 9',
+check('26a A HUNDRED ABILITIES: the eight of before first and as they were, ninety-two more that are data; no id and no name twice; each has its school, a cooldown of two to five turns (or none at all: the forty-six that are always on, 0.1.1060), the rule it starts with, an emblem that is a file in its school\'s colour, short and long words, and can be slotted',
+      be('#AR.ABILS') == 152 and be('arts') == 144 and be('bad') == '' and be('first8') == 'mend,guard,stun,bolt,venom,plague,hex,bane' and be('AR.ABIL.mend.art') is None and be('L("mend")') == 'Heals 100% Base' 
+      and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in be('emblems').split(' ')) and be('#AR.SCHOOLS') == 10 and be('schools') == 'fang 15, venom 16, iron 20, ember 12, frost 13, storm 15, grave 16, grace 17, wild 15, hex 13',
       (be('#AR.ABILS'), be('arts'), be('bad'), be('schools')))
 check('26b an ability\'s words are made from what it does, a short line for each thing: a blow and what it leaves; several blows; a spell on every enemy; what reaches the back row; what is harder on the weak; what a card does for itself, an ally, the party; what it costs. No sentence, no full stop. The line under its name: its school, who it is for where that is not one enemy, the stat that feeds it, how often',
       be('L("gash")') == "Damage 100% Base|Bleed 25% Base a round, 3 rounds"
@@ -3690,8 +3690,8 @@ wp = AR.AbilPool(wolf)
 d1 = roll(wolf, 0, 0.59, 0); d2 = roll(wolf, 0, 0.6, 0); d3 = roll(wolf, 0, 0.59, 0.999); d4 = roll(odd, 0, 0.999); d5 = roll(odd, 0, 0); d6 = roll(wolf, 0.99, 0, 0)
 ''')
 check('26r what drops what: a creature leans to the schools of its kind and of what it does (a beast: fang, venom, wild; an undead caster: ember, frost, storm, grave, hex; a healer: iron, grace); six in ten of its abilities are of those, the rest any of the hundred; one of no known kind gives any',
-      be('sch(wolf)') == 'fang,venom,wild' and be('sch(lich)') == 'ember,frost,storm,grave,hex' and be('sch(priest)') == 'iron,grace' and be('sch(odd)') == '' and be('#wp') == 32 and be('inSchools(wolf)') and be('inSchools(lich)') and be('AR.ABIL_LEAN') == 0.6
-      and be('d1') == be('wp[1]') and be('d2') == 'mend' and be('d3') == be('wp[#wp]') and be('d4') == 'malice' and be('d5') == 'mend' and be('d6') is None and be('#AR.AbilPool(odd)') == 0, (be('sch(wolf)'), be('sch(lich)'), be('sch(priest)'), be('#wp'), be('d1'), be('d2'), be('d3'), be('d4'), be('d5')))
+      be('sch(wolf)') == 'fang,venom,wild' and be('sch(lich)') == 'ember,frost,storm,grave,hex' and be('sch(priest)') == 'iron,grace' and be('sch(odd)') == '' and be('#wp') == 46 and be('inSchools(wolf)') and be('inSchools(lich)') and be('AR.ABIL_LEAN') == 0.6
+      and be('d1') == be('wp[1]') and be('d2') == 'mend' and be('d3') == be('wp[#wp]') and be('d4') == 'darkbargain' and be('d5') == 'mend' and be('d6') is None and be('#AR.AbilPool(odd)') == 0, (be('sch(wolf)'), be('sch(lich)'), be('sch(priest)'), be('#wp'), be('d1'), be('d2'), be('d3'), be('d4'), be('d5')))
 
 # 27. The ability card's header and marks, the lock, the tray's filter, the lanes (0.1.1006). The player on
 # 0.1.1003: "ability cards: let's add some icons to it. rounds for cooldown, stat that affects it, etc. simplify
@@ -8199,7 +8199,7 @@ check('66h what an ability gives goes by it: Muster\'s Might is a fifth for the 
       and ke('un[1]') == ke('tostring(B(1, 1.7))') and ke('un[2]') == ke('tostring(B(1, 1 + 0.7 * 0.7))') and ke('un[3]') == ke('tostring(B(1, 1 + 0.7 * 0.25))'), ([ke('mu[%d]' % i) for i in range(1, 4)], [ke('un[%d]' % i) for i in range(1, 4)]))
 GUIDE66 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
 check('66i the guide says there are over a hundred abilities and that a few go by the party, a player\'s card being a Humanoid',
-      "one of over a hundred, in ten schools" in GUIDE66 and "A few go by the party: stronger or weaker for each other Beast, Demon or Humanoid in it (a player's card is a Humanoid)." in GUIDE66 and 'one of a hundred' not in GUIDE66, GUIDE66[:60])
+      "one of over a hundred and fifty, in ten schools" in GUIDE66 and "A few go by the party: stronger or weaker for each other Beast, Demon or Humanoid in it (a player's card is a Humanoid)." in GUIDE66 and 'one of a hundred' not in GUIDE66, GUIDE66[:60])
 # 67. FURTHER TURNS BY AGILITY (0.1.1059). The player: "let's also have a round have an agility score based on whatever you
 # think makes sense, but to where i could go all out in buffing a card's agility and have it fight twice or more in a round",
 # and of what was proposed: "1. plain attack 2. yes 3. cap works".
@@ -8273,6 +8273,231 @@ check('67g the round\'s Agility stands beside the round\'s number, with Agility\
       and e68('AR.STAT.agi.does') == 'Affects turn order, extra turns and dodge', (e68('rw[1]'), e68('rw[3]'), e68('label'), e68('labelOld')))
 check('67h the guide says what a round\'s Agility is, where it is shown, and what being quicker gives',
       "A round has an Agility of its own, the average of everyone standing, shown beside the round's number: whoever is quicker saves up the difference and, for each full round's Agility saved, attacks once more when all have acted, three turns a round at most." in GUIDE66, GUIDE66[:40])
+# 68. ABILITIES THAT ARE ALWAYS ON (0.1.1060). The player: "i think i meant "always on" for the buff abilities. let's build to
+# support "always on" and feel free to get creative and really expand our ability roster to accommodate this new dimension of
+# abilities", and "build out support for Passive ability cards".
+kx(r"""
+AR.HASTE.most = 1
+function PW(d, t, row, agi, hp) local f = fr("P", hp or 1000, 100, row or "front", agi or 50, type(d) == "table" and d or { [d] = true }, {}); f.t = t; return f end
+function ally(t, row, keys, hp, atk) local f = fr("A", hp or 1000, atk or 1, row or "front", 1, keys or {}, {}); f.t = t; return f end
+function EN(t, hp, atk, agi, keys, rank) local f = fr("E", hp or 100000, atk or 50, "front", agi or 10, keys); f.t = t; f.rank = rank; return f end
+function first(res, a, k) for _, e in ipairs(res.events) do if e.a == a and (e.k == (k or "hit")) then return e.dmg end end end
+function hits(res, a) local out = {}; for _, e in ipairs(res.events) do if e.a == a and e.k == "hit" then out[#out + 1] = e.dmg end end; return table.concat(out, ",") end
+function took(res, t) local out = {}; for _, e in ipairs(res.events) do if e.t == t and e.k == "hit" then out[#out + 1] = e.dmg end end; return table.concat(out, ",") end
+function evs(res, k, t) local out = {}; for _, e in ipairs(res.events) do if e.k == k and (not t or e.t == t) then out[#out + 1] = (e.r or 0) .. ":" .. (e.heal or e.dmg or e.fx or e.n or "") end end; return table.concat(out, " ") end
+function one(d, t, foe, others, rounds, lv) local p = PW(d, t); if lv then p.alv = { [d] = lv } end; local party = { p }; for _, o in ipairs(others or {}) do party[#party + 1] = o end; return go(party, foe or EN(), rounds or 2) end
+-- WHO IS IN THE PARTY: for each other of a kind, with none of a kind, worse for each
+plain0 = first(one({}, "Beast"), 1)
+kin0 = first(one("packbond", "Beast"), 1)
+kin2 = first(one("packbond", "Beast", nil, { ally("Beast"), ally("Beast"), ally("Demon") }), 1)
+kin2lv5 = first(one("packbond", "Beast", nil, { ally("Beast"), ally("Beast") }, 2, 5), 1)
+pc = ally(nil, "back"); pc.pc = { n = "Pal" }; kinPc = took(go({ PW("closeranks", "Humanoid", "front", 5), pc, kindless }, EN(), 2), 1); kinNone = took(go({ PW("closeranks", "Humanoid", "front", 5), kindless }, EN(), 2), 1)
+nokinYes = first(one("feral", "Beast", nil, { ally("Beast") }), 1); nokinNo = first(one("feral", "Beast", nil, { ally("Humanoid") }), 1)
+vsYes = first(one("demonbane", "Humanoid", EN("Demon")), 1); vsUndead = first(one("demonbane", "Humanoid", EN("Undead")), 1); vsNo = first(one("demonbane", "Humanoid", EN("Beast")), 1)
+vsWith = first(one("demonbane", "Humanoid", EN("Undead"), { ally("Demon"), ally("Demon") }), 1); softWith = first(one("demonbane", "Humanoid", EN("Beast"), { ally("Demon"), ally("Demon") }), 1)
+p = PW("demonbane", "Humanoid"); p.alv = { demonbane = 5 }; softLv5 = first(go({ p, ally("Demon"), ally("Demon") }, EN("Beast"), 2), 1)
+-- FOR OTHERS: a kind of the party, the party, its row; ended when its card falls
+b = ally("Beast", "front", {}, 1000, 100); r = go({ PW("alpha", "Humanoid"), b }, EN(), 2); alphaSelf = first(r, 1); alphaBeast = first(r, 2)
+b = ally("Beast", "front", {}, 1000, 100); r = go({ PW("alpha", "Beast"), b }, EN(), 2); alphaOwn = first(r, 1)
+b = ally("Beast", "front", {}, 1000, 100); r = go({ PW("bonfire", "Humanoid"), b }, EN(), 2); partySelf = first(r, 1); partyOther = first(r, 2)
+w1 = PW("phalanx", "Humanoid", "front", 5); w2 = ally("Beast", "front", {}, 100000, 1); r = go({ w1, w2 }, EN(), 6, function() return 0.99 end); rowTook = took(r, 2)
+w1 = PW("phalanx", "Humanoid", "back", 5); w2 = ally("Beast", "front", {}, 100000, 1); r = go({ w1, w2 }, EN(), 3, function() return 0.99 end); rowNot = took(r, 2)
+w1 = fr("P", 500, 1, "front", 5, { bonfire = true }, {}); b = ally("Beast", "front", {}, 100000, 100); r = go({ b, w1 }, EN(nil, 100000, 500), 3); auraGone = hits(r, 1); fellW = r.fell[2]
+shep = PW("shepherd", "Beast", "front", 5); r = go({ shep, ally("Beast", "front", {}, 1000) }, EN(nil, 100000, 50, 99, { barbs = true }), 3); shepOwn = evs(r, "regen", 1); shepOther = evs(r, "regen", 2); shepHit = evs(r, "tick", 1) .. " | " .. took(r, 2)
+-- WHEN: its row, its health, its first turns, the last standing, the fallen; the one it strikes
+rowBack = first(go({ PW("highground", "Beast", "back") }, EN(), 2), 1); rowFront = first(go({ PW("highground", "Beast", "front") }, EN(), 2), 1); backPlain = first(go({ PW({}, "Beast", "back") }, EN(), 2), 1)
+wardFront = took(go({ PW("vanguard", "Humanoid", "front", 5) }, EN(), 2), 1); wardBack = took(go({ PW("vanguard", "Humanoid", "back", 5) }, EN(), 2), 1); wardNone = took(go({ PW({}, "Humanoid", "front", 5) }, EN(), 2), 1)
+grit = took(go({ PW("grit", "Humanoid", "front", 5, 100) }, EN(nil, 100000, 50), 3), 1)
+over = hits(go({ PW("stillness", "Beast", "front", 50, 150) }, EN(nil, 100000, 50), 3), 1)
+fury = hits(go({ PW("smolder", "Beast", "front", 5, 100) }, EN(nil, 100000, 50), 2), 1)
+turns = hits(one("firstblood", "Beast", nil, nil, 4), 1)
+lastNo = took(go({ PW("holdout", "Beast", "front", 5), ally("Beast", "back") }, EN(), 2), 1); lastYes = took(go({ PW("holdout", "Beast", "front", 5) }, EN(), 2), 1)
+w1 = fr("A", 30, 1, "front", 1, {}, {}); w1.t = "Beast"; r = go({ PW("mourner", "Beast", "back", 5), w1 }, EN(nil, 100000, 500), 2); fallen = hits(r, 1); r.fell1 = r.fell[2]; fellA = r.fell[2]
+fallen0 = hits(go({ PW("mourner", "Beast", "front", 50), ally("Beast", "back") }, EN(), 1), 1)
+w1 = fr("A", 30, 1, "front", 99, {}, {}); w2 = fr("A", 30, 1, "front", 98, {}, {}); r = go({ w1, w2, PW("mourner", "Beast", "back", 5) }, mk("Boss", 100000, 500), 2); fallen2 = hits(r, 3); fell2 = tostring(r.fell[1]) .. tostring(r.fell[2])
+whenNobody = AR.PassWhen({ "regen", 0.1, rank = true }, { hp = 1, max = 1, turns = 0 }, {}, 1, nil); whenPlain = AR.PassWhen({ "regen", 0.1 }, { hp = 1, max = 1, turns = 0 }, {}, 1, nil)
+rankYes = first(one("topple", "Beast", EN(nil, 100000, 50, 10, nil, "elite")), 1); rankNo = first(one("topple", "Beast"), 1)
+b9 = mk("Boss", 100000, 50); b9.row = "front"; rankBoss = first(one("topple", "Beast", b9), 1)
+prey = hits(one("bloodscent", "Beast", EN(nil, 300, 50), nil, 3), 1)
+hurt = hits(one({ opportunist = true, venomtip = true }, "Beast", nil, nil, 3), 1); hurtNo = hits(one("opportunist", "Beast", nil, nil, 2), 1)
+-- WHAT: takes more, returns, heals itself, heals by the turn, heals more, spells, is missed, misses, resists
+r = go({ PW("darkbargain", "Humanoid", "front", 5) }, EN(), 2); bargainTook = took(r, 1); bargainHit = first(r, 1)
+thorn = evs(go({ PW("barbs", "Beast", "front", 5) }, EN(), 2), "tick", 3)
+leech = evs(go({ PW("gorge", "Beast", "front", 5) }, EN(), 3), "mend", 1); leechFull = evs(go({ PW("gorge", "Beast", "front", 50) }, EN(nil, 100000, 50, 1), 1), "mend", 1)
+regen = evs(go({ PW("wellspring", "Beast", "front", 5) }, EN(), 3), "regen", 1); regenFull = evs(go({ PW("wellspring", "Beast", "back", 5), ally("Beast") }, EN(), 2), "regen", 1)
+function healer(keys) local f = fr("H", 1000, 1, "back", 5, keys, { { w = "always", d = "mend" } }); f.heal = 100; return f end
+keys = { mend = true }; mend0 = evs(go({ healer(keys), ally("Beast", "front", {}, 5000) }, EN(nil, 100000, 1000), 2), "mend")
+keys = { mend = true, mercy = true }; mend1 = evs(go({ healer(keys), ally("Beast", "front", {}, 5000) }, EN(nil, 100000, 1000), 2), "mend")
+keys = { salve = true, mercy = true }; hl = healer(keys); hl.rules = { { w = "always", d = "salve" } }; salve1 = evs(go({ hl, ally("Beast", "front", {}, 5000) }, EN(nil, 100000, 1000), 3), "regen", 2)
+keys = { salve = true }; hl = healer(keys); hl.rules = { { w = "always", d = "salve" } }; salve0 = evs(go({ hl, ally("Beast", "front", {}, 5000) }, EN(nil, 100000, 1000), 3), "regen", 2)
+keys = { chorus = true, mercy = true }; hl = healer(keys); hl.rules = { { w = "always", d = "chorus" } }; chorus1 = evs(go({ hl, ally("Beast", "front", {}, 5000) }, EN(nil, 100000, 1000), 1), "mend")
+keys = { chorus = true }; hl = healer(keys); hl.rules = { { w = "always", d = "chorus" } }; chorus0 = evs(go({ hl, ally("Beast", "front", {}, 5000) }, EN(nil, 100000, 1000), 1), "mend")
+keys = { glaze = true, mercy = true }; hl = PW(keys, "Beast", "front", 5); hl.heal = 100; shieldUp = took(go({ hl }, EN(nil, 100000, 1000), 2), 1)
+keys = { glaze = true }; hl = PW(keys, "Beast", "front", 5); hl.heal = 100; shield0 = took(go({ hl }, EN(nil, 100000, 1000), 2), 1)
+function caster(keys) local f = fr("C", 1000, 100, "back", 50, keys, { { w = "always", d = "bolt" } }); f.spell = 100; return f end
+bolt0 = first(go({ caster({ sorcery = true }) }, EN(), 1), 1, "spell"); bolt1 = first(go({ caster({ sorcery = true, clarity = true }) }, EN(), 1), 1, "spell"); boltHit = first(go({ PW("clarity", "Beast") }, EN(), 1), 1)
+function misses(d, v, foeKeys) local r = go({ PW(d, "Beast", "front", 5) }, EN(), 1, function() return v end); local m = 0; for _, e in ipairs(r.events) do if e.k == "miss" and e.t == 1 then m = m + 1 end end; return m end
+blurYes = misses("elusive", 0.12); blurNo = misses({}, 0.12); blurOver = misses("elusive", 0.17)
+agiDodge = misses("quicksilver", 0.12); agiDodgeOver = misses("quicksilver", 0.13)
+function missBy(d, v) local e = EN(); e.dodge = 0.1; local r = go({ PW(d, "Beast") }, e, 1, function() return v end); local m = 0; for _, x in ipairs(r.events) do if x.k == "miss" and x.a == 1 then m = m + 1 end end; return m end
+aimNo = missBy({}, 0.15); aimYes = missBy("trueaim", 0.15); aimUnder = missBy("trueaim", 0.11)
+function stuns(d, v) local was = AR.STUN; AR.STUN = 2; local e = EN(nil, 100000, 50, 99, { stun = true }); local r = go({ PW(d, "Beast", "front", 5) }, e, 2, function() return v end); AR.STUN = was; local c = 0; for _, x in ipairs(r.events) do if x.k == "stun" and x.t == 1 then c = c + 1 end end; return c end
+shrugNo = stuns({}, 0.3); shrugYes = stuns("unshaken", 0.3); shrugOver = stuns("unshaken", 0.5)
+function taints(d, v) local was = AR.TAINT; AR.TAINT = 2; local e = EN(nil, 100000, 50, 99, { venom = true, plague = true, hex = true }); local r = go({ PW(d, "Beast", "front", 5) }, e, 1, function() return v end); AR.TAINT = was; local c = ""; for _, x in ipairs(r.events) do if (x.k == "venom" or x.k == "plague" or x.k == "hex") and x.t == 1 then c = c .. x.k:sub(1, 1) end end; return c end
+taintNo = taints({}, 0.3); taintYes = taints("unshaken", 0.3)
+-- WHAT ITS ATTACKS LEAVE, AND WHAT IT HAS FROM ITS FIRST TURN
+r = one("venomtip", "Beast", nil, nil, 4); onhit = evs(r, "fx", 3); ticks = evs(r, "tick", 3)
+p = PW("venomtip", "Beast"); p.alv = { venomtip = 5 }; tickLv5 = evs(go({ p }, EN(), 2), "tick", 3)
+onMark = hits(one("evileye", "Beast", nil, nil, 3), 1)
+keys = { venomtip = true, maul = true }; p = PW(keys, "Beast"); p.rules = { { w = "always", d = "maul" } }; r = go({ p }, EN(), 2); onAbility = evs(r, "fx", 3)
+keys = { venomtip = true, maul = true }; p = PW(keys, "Beast", "front", 50); p.rules = { { w = "always", d = "maul" } }
+c = caster({ sorcery = true, venomtip = true }); r = go({ c }, EN(), 1); onBolt = evs(r, "fx", 3) .. "|" .. tostring(first(r, 1, "spell"))
+AR.HASTE.most = HASTE_MOST; r = go({ p }, EN(), 1); AR.HASTE.most = 1; onMore = tl(r, 1); for _, e in ipairs(r.events) do if e.k == "fx" then onMore = onMore .. " | " .. e.fx .. (e.more and "+" or "") end end
+r = go({ PW("glaze", "Beast", "front", 5) }, EN(), 3); open = evs(r, "fx", 1); openTook = took(r, 1); openBy = nil; for _, e in ipairs(r.events) do if e.k == "fx" and e.t == 1 then openBy = e.by .. ":" .. e.a .. ":" .. e.r end end
+-- AGILITY: the order, a further turn, and by its health
+agiOrd = orders(go({ PW("quicksilver", "Beast", "front", 10) }, EN(nil, 100000, 50, 12), 2)); agiOrd0 = orders(go({ PW({}, "Beast", "front", 10) }, EN(nil, 100000, 50, 12), 2))
+agiParty = orders(go({ PW("tailwind", "Beast", "front", 10), ally("Beast", "back") }, EN(nil, 100000, 50, 11), 1))
+agiLow = orders(go({ PW("cornered", "Beast", "front", 10, 100) }, EN(nil, 100000, 50, 12), 3))
+AR.HASTE.most = HASTE_MOST; agiMore = tl(go({ PW("quicksilver", "Beast", "front", 12) }, EN(nil, 100000, 50, 10), 4), 1); agiMore0 = tl(go({ PW({}, "Beast", "front", 12) }, EN(nil, 100000, 50, 10), 4), 1); AR.HASTE.most = 1
+-- ITS LEVEL: counted as used by the turns its card took
+used7 = go({ PW("packbond", "Beast") }, EN(), 7).used[1].packbond; used2 = go({ PW("packbond", "Beast") }, EN(), 2).used[1].packbond; used3 = go({ PW("packbond", "Beast") }, EN(), 3).used[1].packbond
+usedNone = go({ PW({}, "Beast") }, EN(), 3).used[1]
+-- NOTHING A CARD DOES: no rule, nothing to choose by hand, never used
+f = PW({ packbond = true, maul = true, quicksilver = true }, "Beast")
+acts = table.concat(AR.Acts(f), ","); haveAll = table.concat(AR.Abilities(f), ","); defs = #AR.DefaultRules(f) .. AR.DefaultRules(f)[1].d
+menu = {}; go({ PW({ packbond = true, maul = true }, "Beast") }, EN(), 1, nil, function(a, m, def) if a == 1 then for _, o in ipairs(m) do menu[#menu + 1] = o.d end end; return def.d, def.t, def.al end); menu = table.concat(menu, ",")
+p = PW({ packbond = true }, "Beast"); p.rules = { { w = "always", d = "packbond" } }; r = go({ p }, EN(), 2); ruled = tl(r, 1)
+mk1, id1 = AR.Marks({ keys = { packbond = true, maul = true }, rules = { { w = "always", d = "maul" } } }); marks1 = table.concat(mk1, ",") .. " " .. tostring(id1.packbond) .. tostring(id1.maul)
+-- THE WORDS
+all46 = {}; for _, d in ipairs(AR.ALWAYS) do all46[#all46 + 1] = d .. "=" .. L(d) end; all46 = table.concat(all46, "\n"); nAlways = #AR.ALWAYS
+lv3 = L2 and "" or table.concat(AR.AbilLines("packbond", nil, 3), "|"); lv5bane = table.concat(AR.AbilLines("demonbane", nil, 5), "|"); lv5agi = table.concat(AR.AbilLines("quicksilver", nil, 5), "|"); lv5tip = table.concat(AR.AbilLines("venomtip", nil, 5), "|")
+function rowsOf(d) local t = {}; for i, x in ipairs(AR.AbilRows(d)) do t[i] = (x[1]:gsub("|T[^|]-micro_([%w_]+)%.tga[^|]*|t", "[%1]")) end; return table.concat(t, " / ") end
+rowsBond = rowsOf("packbond"); rowsAlpha = rowsOf("alpha"); rowsMaul = rowsOf("maul"); rowsTip = rowsOf("venomtip"); rowsGlaze = rowsOf("glaze")
+tos = {}; for _, d in ipairs({ "packbond", "alpha", "bonfire", "shepherd", "phalanx", "circle" }) do local w, k = AR.AbilTo(AR.ABIL[d]); tos[#tos + 1] = w .. ">" .. k .. ">" .. AR.AbilSide(AR.ABIL[d]) end; tos = table.concat(tos, " ")
+does = {}; for _, d in ipairs({ "packbond", "vanguard", "barbs", "unshaken", "elusive", "glaze", "thickhide", "wellspring", "gorge", "mercy", "venomtip", "quicksilver", "trueaim", "clarity" }) do local _, k = AR.AbilDoes(d); does[#does + 1] = k end; does = table.concat(does, ",")
+shorts = AR.ABIL.packbond.short .. "|" .. tostring(AR.ABIL.packbond.cd) .. "|" .. AR.ABIL.packbond.when .. "|" .. tostring(AR.ABIL.maul.always) .. "|" .. tostring(AR.Slottable("packbond"))
+""".replace('kindless', 'fr("K", 1000, 1, "back", 1, {}, {})'))
+B68 = lambda m: int(77.5 * m + 1e-9)
+T68 = lambda m: int(38.75 * m + 1e-9)
+check('68a an always-on ability that goes by who is in the party: Pack Bond hits 8% harder for each other Beast in it (none: as plain; two Beasts and a Demon: 16%), and more at its level; Close Ranks counts a player\'s card as a Humanoid and one of no kind as nothing; Feral holds with no Humanoid beside it',
+      ke('plain0') == 77 and ke('kin0') == 77 and ke('kin2') == B68(1.16) == 89 and ke('kin2lv5') == B68(1 + 0.16 * 1.4) == 94 and ke('kinPc') == '36,36' and ke('kinNone') == '38,38' and ke('nokinYes') == B68(1.2) == 93 and ke('nokinNo') == 77,
+      (ke('plain0'), ke('kin0'), ke('kin2'), ke('kin2lv5'), ke('kinPc'), ke('kinNone'), ke('nokinYes'), ke('nokinNo')))
+check('68b and the other way round: Demonbane hits a quarter harder against Demons and Undead, nothing more against a Beast, and 8% softer for each other Demon in the party; what makes a card worse does not grow with the ability\'s level',
+      ke('vsYes') == B68(1.25) == 96 and ke('vsUndead') == 96 and ke('vsNo') == 77 and ke('vsWith') == B68(1.09) == 84 and ke('softWith') == B68(0.84) == 65 and ke('softLv5') == 65, (ke('vsYes'), ke('vsNo'), ke('vsWith'), ke('softWith'), ke('softLv5')))
+check('68c what is for others: Alpha is for every Beast of the party (itself too when it is one, not a Humanoid that has it), Bonfire for the whole party, Phalanx for those in its own row; it ends when the card that has it falls; Shepherd heals the others and not itself',
+      ke('alphaSelf') == 77 and ke('alphaBeast') == B68(1.08) == 83 and ke('alphaOwn') == 83 and ke('partySelf') == B68(1.05) == 81 and ke('partyOther') == 81
+      and ke('rowTook') == '46,46,46,46,46,46' and ke('rowNot') == '49,49,49' and ke('fellW') is True and ke('auraGone') == '81,77,77'
+      and ke('shepHit') == '1:11 2:11 3:11 | 38,38,38' and ke('shepOwn') == '' and ke('shepOther') == '1:20 2:20 3:20',
+      (ke('alphaSelf'), ke('alphaBeast'), ke('alphaOwn'), ke('partySelf'), ke('partyOther'), ke('rowTook'), ke('rowNot'), ke('auraGone'), ke('shepOwn'), ke('shepOther'), ke('shepHit')))
+check('68d when it holds: in its own row (High Ground from the back, Vanguard in front), by its health (Grit under two fifths, Stillness over four fifths, Smolder by what it has lost), in its first two turns (First Blood), as the last standing (Holdout), for each of its side that fell (Mourner)',
+      ke('rowBack') == B68(1.12) == 86 and ke('rowFront') == 77 and ke('backPlain') == 77 and ke('wardFront') == '34,34' and ke('wardBack') == '38' and ke('wardNone') == '38,38' and ke('grit') == '38,38,31' and ke('over') == '89,77,77'
+      and ke('fury') == '86,95' and ke('turns') == '100,100,77,77' and ke('lastNo') == '38,38' and ke('lastYes') == '38,27' and ke('fallen') == '86,86' and ke('fellA') is True and ke('fallen0') == '77' and ke('fell2') == 'truetrue' and ke('fallen2').split(',')[-1] == str(B68(1.24)) == '96' and ke('whenNobody') == 0 and ke('whenPlain') == 1,
+      (ke('rowBack'), ke('rowFront'), ke('backPlain'), ke('wardFront'), ke('wardBack'), ke('wardNone'), ke('grit'), ke('over'), ke('fury'), ke('turns'), ke('lastNo'), ke('lastYes'), ke('fallen'), ke('fellA'), ke('fallen0'), ke('fell2'), ke('fallen2'), ke('whenNobody')))
+check('68e by the one it strikes: Topple against an elite or a boss, Bloodscent against one under half its health, Opportunist against one that carries an affliction',
+      ke('rankYes') == B68(1.15) == 89 and ke('rankBoss') == 89 and ke('rankNo') == 77 and ke('prey') == '77,77,93' and ke('hurt') == '77,93,77' and ke('hurtNo') == '77,77', (ke('rankYes'), ke('rankBoss'), ke('rankNo'), ke('prey'), ke('hurt'), ke('hurtNo')))
+check('68f what it can be: Dark Bargain hits a quarter harder and takes 15% more; Barbs return 15% of an attack; Gorge heals itself 15% of its damage (nothing at full health); Wellspring 3% of its health each turn; Mercy heals a fifth more, a Mend, an ability\'s healing and a shield alike; Clarity is for spells alone',
+      ke('bargainHit') == 96 and ke('bargainTook') == '44,44' and ke('thorn') == '1:5 2:5' and ke('leech') == '1:11 2:11 3:11' and ke('leechFull') == '' and ke('regen') == '1:30 2:30 3:30' and ke('regenFull') == ''
+      and ke('mend0') == '1:100' and ke('mend1') == '1:120' and ke('salve0') == '1:50 2:50 3:50' and ke('salve1') == '1:60 2:60 3:60' and ke('chorus0') == '1:50' and ke('chorus1') == '1:60'
+      and ke('shield0') == '775,695' and ke('shieldUp') == '775,679' and ke('bolt0') == 124 and ke('bolt1') == int(124 * 1.15) == 142 and ke('boltHit') == 77,
+      (ke('bargainHit'), ke('bargainTook'), ke('thorn'), ke('leech'), ke('leechFull'), ke('regen'), ke('regenFull'), ke('mend0'), ke('mend1'), ke('salve0'), ke('salve1'), ke('chorus0'), ke('chorus1'), ke('shield0'), ke('shieldUp'), ke('bolt0'), ke('bolt1'), ke('boltHit')))
+check('68g being missed and missing, and what an enemy\'s attack would leave: Elusive is missed 8% more, Agility from Quicksilver a little more (a point is what a point of Agility is), True Aim misses 6% less; Unshaken makes a stun and a poison, weakness or blinding fail two times in five',
+      (ke('blurNo'), ke('blurYes'), ke('blurOver'), ke('agiDodge'), ke('agiDodgeOver'), ke('aimNo'), ke('aimYes'), ke('aimUnder'), ke('shrugNo'), ke('shrugYes'), ke('shrugOver'), ke('taintNo'), ke('taintYes')) == (0, 1, 0, 1, 0, 1, 0, 1, 2, 0, 2, 'vph', ''),
+      (ke('blurNo'), ke('blurYes'), ke('blurOver'), ke('agiDodge'), ke('agiDodgeOver'), ke('aimNo'), ke('aimYes'), ke('aimUnder'), ke('shrugNo'), ke('shrugYes'), ke('shrugOver'), ke('taintNo'), ke('taintYes')))
+check('68h what its Attacks leave: Venomtip a poison of 12% Base for two rounds, put on anew when it is gone, more at its level; Evil Eye a mark; an ability\'s hit leaves none, an Attack in a further turn does; Glaze: a shield from its first turn, said in that turn',
+      ke('onhit') == '1:poison 3:poison' and ke('ticks') == '1:12 2:12 3:12 4:12' and ke('tickLv5') == '1:16 2:16' and ke('onMark') == '77,83,77' and ke('onAbility') == '2:poison' and ke('onBolt') == '|124' and ke('onMore') == '1hit:maul=124>3 1+hit=77>3 | poison+'
+      and ke('open') == '1:shield' and ke('openTook') == '38,0,0' and ke('openBy') == '1:1:1', (ke('onhit'), ke('ticks'), ke('tickLv5'), ke('onMark'), ke('onAbility'), ke('onBolt'), ke('onMore'), ke('open'), ke('openTook'), ke('openBy')))
+check('68i Agility that is always on counts in the round: Quicksilver puts its card before an enemy of 12, Tailwind is the whole party\'s, Cornered comes under half its health; and it earns further turns',
+      ke('agiOrd') == '132@8.67 13@12.50' and ke('agiOrd0') == '312@7.67 31@11.00' and ke('agiParty') == '1432@7.25' and ke('agiLow') == '312@7.67 31@11.00 13@14.00'
+      and ke('agiMore') == '1hit=77>3 2hit=77>3 3hit=77>3 4hit=77>3 4+hit=77>3' and ke('agiMore0') == '1hit=77>3 2hit=77>3 3hit=77>3 4hit=77>3', (ke('agiOrd'), ke('agiOrd0'), ke('agiParty'), ke('agiLow'), ke('agiMore'), ke('agiMore0')))
+check('68j it is nothing a card does: no rule is made for it, a rule naming it is not followed, a fight by hand does not offer it; its mark stands on the card with the others, not as one no rule uses; it counts as used once for every three turns its card took, once at the least',
+      ke('acts') == 'maul' and ke('haveAll') == 'maul,packbond,quicksilver' and ke('defs') == '1maul' and ke('menu') == 'strike,maul,withdraw' and ke('ruled') == '1hit=77>3 2hit=77>3' and ke('marks1') == 'maul,packbond nilnil'
+      and ke('used7') == 2 and ke('used2') == 1 and ke('used3') == 1 and ke('usedNone') is None, (ke('acts'), ke('haveAll'), ke('defs'), ke('menu'), ke('ruled'), ke('marks1'), ke('used7'), ke('used2'), ke('used3')))
+ALL46 = '''packbond=Hits 8% harder for each other Beast in the party
+alpha=Beasts in the party: hit 8% harder
+bloodscent=Hits 20% harder against enemies under 50% health
+topple=Hits 15% harder against elites, rares and bosses
+venomtip=Attacks leave Poison 12% Base a round, 2 rounds
+barbs=Returns 15% of attacks
+elusive=Missed 8% more
+firstblood=Hits 30% harder in its first 2 turns
+opportunist=Hits 20% harder against the afflicted
+closeranks=Takes 6% less for each other Humanoid in the party
+drill=Agility +1.5 for each other Humanoid in the party
+vanguard=Takes 12% less in the front row
+phalanx=Its row: take 6% less
+grit=Takes 20% less under 40% health
+unshaken=Resists stun, poison, weak and blind: 40%
+kindle=Hits 8% harder for each other Elemental in the party
+singe=Attacks leave Burn 12% Base a round, 2 rounds
+smolder=Hits up to 30% harder as its health drops
+bonfire=Party: hit 5% harder
+glaze=First turn: Shield 80% Base, 3 turns
+snowblind=Missed 10% more in the back row
+stillness=Hits 15% harder over 80% health
+permafrost=Takes 8% less
+clarity=Spells hit 15% harder
+quicksilver=Agility +3
+tailwind=Party: Agility +2
+highground=Hits 12% harder in the back row
+trueaim=Misses 6% less
+host=Takes 6% less for each other Undead in the party
+gorge=Heals itself 15% of its damage
+mourner=Hits 12% harder for each fallen ally
+holdout=Takes 30% less when the last standing
+demonbane=Hits 25% harder against Demons and Undead|Hits 8% softer for each other Demon in the party
+wellspring=Heals 3% health a turn
+mercy=Heals 20% more
+shelter=Party: take 5% less
+shepherd=Allies: heal 2% health a turn
+herd=Takes 6% less for each other Beast in the party
+feral=Hits 20% harder with no other Humanoid in the party
+swarm=Hits 10% harder for each other Critter in the party
+thickhide=Health +12%
+cornered=Agility +6 under 50% health
+coven=Hits 9% harder for each other Demon in the party
+circle=Demons in the party: take 8% less
+evileye=Attacks leave Mark: takes 8% more, 2 rounds
+darkbargain=Hits 25% harder|Takes 15% more'''
+check('68k forty-six of them, by who is in the party first; each says what it does in a line or two, with its number', ke('nAlways') == 46 and ke('all46') == ALL46, ke('all46'))
+check('68l its words at its level (a share grows, a penalty does not, Agility to a tenth); its tooltip says "Always on" where the rounds to come back stand, with a check; who it is for, on its own side; what it does; it has no cooldown, can be slotted, and nothing that is used is always on',
+      ke('lv3') == 'Hits 10% harder for each other Beast in the party' and ke('lv5bane') == 'Hits 35% harder against Demons and Undead|Hits 8% softer for each other Demon in the party' and ke('lv5agi') == 'Agility +4.2' and ke('lv5tip') == 'Attacks leave Poison 17% Base a round, 2 rounds'
+      and ke('rowsBond') == 'Pack Bond / [school_fang] Fang / [up] Self / [check] Always on / [buff] Hits 8% harder for each other Beast in the party' and ke('rowsAlpha') == 'Alpha / [school_fang] Fang / [group] Beasts / [check] Always on / [buff] Beasts in the party: hit 8% harder'
+      and ke('rowsMaul') == 'Maul / [school_fang] Fang / [skull] Enemy / [stat_str] Strength / [hearth] 3 rounds / [stat_melee] Damage 160% Base'
+      and ke('rowsTip') == 'Venomtip / [school_venom] Venom / [up] Self / [stat_str] Strength / [check] Always on / [dispel_curse] Attacks leave Poison 12% Base a round, 2 rounds'
+      and ke('rowsGlaze') == 'Glaze / [stat_frost_dmg] Frost / [up] Self / [stat_spi] Spirit / [check] Always on / [stat_defense] First turn: Shield 80% Base, 3 turns'
+      and ke('tos') == 'Self>self>own Beasts>party>own Party>party>own Allies>party>own Its row>party>own Demons>party>own' and ke('does') == 'boon,ward,ward,ward,ward,ward,heal,heal,heal,heal,curse,boon,boon,boon' and ke('shorts') == 'always on|nil|always|nil|true',
+      (ke('lv3'), ke('lv5bane'), ke('lv5agi'), ke('lv5tip'), ke('rowsBond'), ke('rowsAlpha'), ke('rowsMaul'), ke('rowsTip'), ke('rowsGlaze'), ke('tos'), ke('does'), ke('shorts')))
+s69 = fresh()
+x69, e69 = s69.execute, s69.eval
+x69(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); TR = win.tray; TC = TR.cards
+card = a.deck[1]; f0 = AR.OfCard(card, 1); hp0 = f0.hp; slots = AR.AbilSlots(card, f0)
+card.ab = {}; card.r = {}
+iHide = AR.AbilNew(a, "thickhide"); iBond = AR.AbilNew(a, "packbond"); iMaul = AR.AbilNew(a, "maul")
+put1 = AR.AbilPut(a, card, iHide.u) ~= nil; rules1 = #card.r
+f1 = AR.OfCard(card, 1); hp1 = f1.hp; has1 = f1.keys.thickhide; rulesOf1 = #f1.rules
+iHide.lv = 5; hp5 = AR.OfCard(card, 1).hp; iHide.lv = 1
+card.r = { { w = "always", d = "thickhide" }, { w = "always", d = "strike" } }; listed = #AR.RuleList(card, AR.OfCard(card, 1)); set = AR.SetSlot(card, AR.OfCard(card, 1), 1, "always", "thickhide"); after = card.r[1].d
+card.r = {}
+-- (what a fight makes of it: nearer its next level by the turns its card took)
+res = { won = false, out = "loss", fell = {}, left = {}, used = { { thickhide = 2 } } }; xpB = iHide.xp; AR.Settle(a, { card }, { id = 21, name = "Foe" }, res, 0.5); xpA = iHide.xp
+-- (the small card: a check where the rounds to come back stand, and no number)
+AR:Refresh()
+function cardOf(d) for _, b in ipairs(TC) do if b.shown and b.item and b.item.d == d then return b end end end
+function foot(b) return (b.turn.shown and b.turn.file:match("micro_([%w_]+)%.tga$") or "-") .. "|" .. b.cd.text .. "|" .. (b.to.shown and b.to.file:match("micro_([%w_]+)%.tga$") or "-") end
+footBond = foot(cardOf("packbond")); footMaul = foot(cardOf("maul"))
+nB = #a.abils; ns.commands.arena("ability Quicksilver"); gotD = a.abils[#a.abils].d; nG = #a.abils; ns.commands.arena("ability nosuch"); nN = #a.abils; ns.commands.arena("ability"); nR = #a.abils
+""")
+check('68p to try one: "/men arena ability" with its name gives that one, an unknown name nothing, and without a name any, as before',
+      e69('gotD') == 'quicksilver' and e69('nG') == e69('nB') + 1 and e69('nN') == e69('nG') and e69('nR') == e69('nG') + 1, (e69('gotD'), e69('nB'), e69('nG'), e69('nN'), e69('nR')))
+check('68m slotted on a card it is the card\'s as any ability is, and no rule is made for it (nor can one be set to it, nor is one that names it kept); Thick Hide\'s health is the card\'s own from the start, more at its level; a fight leaves it nearer its next level',
+      e69('put1') is True and e69('rules1') == 0 and e69('has1') is True and e69('rulesOf1') == 0 and e69('hp1') == int(e69('hp0') * 1.12 + 0.5) and e69('hp5') == int(e69('hp0') * (1 + 0.12 * 1.4) + 0.5) and e69('listed') == 1 and e69('set') is True and e69('after') == 'strike' and e69('#card.r') == 0 and e69('xpA') == e69('xpB') + 2,
+      (e69('put1'), e69('rules1'), e69('has1'), e69('rulesOf1'), e69('hp0'), e69('hp1'), e69('hp5'), e69('listed'), e69('after'), e69('xpB'), e69('xpA')))
+check('68n its small card: a check where the rounds to come back stand, and no number; one that is used has its rounds as before',
+      e69('footBond') == 'check||up' and e69('footMaul') == 'hearth|3|skull', (e69('footBond'), e69('footMaul')))
+GUIDE68 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
+check('68o the guide says it: some abilities are always on, never used and without a cooldown, and what they go by',
+      "Some are always on: never used and with no cooldown, they hold for as long as their card stands, a few of them for the whole party." in GUIDE68 and 'one of over a hundred and fifty, in ten schools' in GUIDE68, GUIDE68[:60])
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 

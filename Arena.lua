@@ -1380,6 +1380,64 @@ AR.ARTS = {
     { "enervate", "Enervate", "hex", "bound", 4, { spell = true, hit = 0.6, drain = 0.5, on = { { "weak", 2 } } } },
     { "fortune", "Fortune", "hex", "star", 5, { to = "party", on = { { "blur", 2, 0.25 } } } },
     { "malice", "Malice", "hex", "dispel_curse", 3, { spell = true, hit = 0.7, on = { { "rot", 3, 0.15 } } } },
+    -- ALWAYS ON (0.1.1060; see "ABILITIES THAT ARE ALWAYS ON"): a cooldown
+    -- of 0, and `always`. By who is in the party first, as asked.
+    -- (fang)
+    { "packbond", "Pack Bond", "fang", "group", 0, { always = { { "might", 0.08, kin = "Beast" } } } },
+    { "alpha", "Alpha", "fang", "leader", 0, { always = { { "might", 0.08, to = "Beast" } } } },
+    { "bloodscent", "Bloodscent", "fang", "stat_melee", 0, { always = { { "might", 0.2, prey = 0.5 } } } },
+    { "topple", "Topple", "fang", "stat_str", 0, { always = { { "might", 0.15, rank = true } } } },
+    -- (venom)
+    { "venomtip", "Venomtip", "venom", "dispel_poison", 0, { always = { { "onhit", { "poison", 2, 0.12 } } } } },
+    { "barbs", "Barbs", "venom", "wpn_thrown", 0, { always = { { "thorns", 0.15 } } } },
+    { "elusive", "Elusive", "venom", "class_rogue", 0, { always = { { "blur", 0.08 } } } },
+    { "firstblood", "First Blood", "venom", "wpn_dagger", 0, { always = { { "might", 0.3, turns = 2 } } } },
+    { "opportunist", "Opportunist", "venom", "potion", 0, { always = { { "might", 0.2, hurt = true } } } },
+    -- (iron)
+    { "closeranks", "Close Ranks", "iron", "armor_mail", 0, { always = { { "ward", 0.06, kin = "Humanoid" } } } },
+    { "drill", "Drill", "iron", "wpn_polearm", 0, { always = { { "agi", 1.5, kin = "Humanoid" } } } },
+    { "vanguard", "Vanguard", "iron", "armor_plate", 0, { always = { { "ward", 0.12, row = "front" } } } },
+    { "phalanx", "Phalanx", "iron", "stat_defense", 0, { always = { { "ward", 0.06, to = "row" } } } },
+    { "grit", "Grit", "iron", "stat_sta", 0, { always = { { "ward", 0.2, under = 0.4 } } } },
+    { "unshaken", "Unshaken", "iron", "stat_resist", 0, { always = { { "shrug", 0.4 } } } },
+    -- (ember)
+    { "kindle", "Kindle", "ember", "stat_fire", 0, { always = { { "might", 0.08, kin = "Elemental" } } } },
+    { "singe", "Singe", "ember", "stat_fire_dmg", 0, { always = { { "onhit", { "burn", 2, 0.12 } } } } },
+    { "smolder", "Smolder", "ember", "stat_fire", 0, { always = { { "might", 0.3, fury = true } } } },
+    { "bonfire", "Bonfire", "ember", "stat_fire_dmg", 0, { always = { { "might", 0.05, to = "party" } } } },
+    -- (frost)
+    { "glaze", "Glaze", "frost", "stat_frost", 0, { always = { { "open", { "shield", 3, 0.8 } } } } },
+    { "snowblind", "Snowblind", "frost", "stat_frost_dmg", 0, { always = { { "blur", 0.1, row = "back" } } } },
+    { "stillness", "Stillness", "frost", "stat_frost", 0, { always = { { "might", 0.15, over = 0.8 } } } },
+    { "permafrost", "Permafrost", "frost", "armor_plate", 0, { always = { { "ward", 0.08 } } } },
+    { "clarity", "Clarity", "frost", "stat_int", 0, { always = { { "spell", 0.15 } } } },
+    -- (storm)
+    { "quicksilver", "Quicksilver", "storm", "stat_agi", 0, { always = { { "agi", 3 } } } },
+    { "tailwind", "Tailwind", "storm", "flight", 0, { always = { { "agi", 2, to = "party" } } } },
+    { "highground", "High Ground", "storm", "stat_ranged", 0, { always = { { "might", 0.12, row = "back" } } } },
+    { "trueaim", "True Aim", "storm", "focus", 0, { always = { { "aim", 0.06 } } } },
+    -- (grave)
+    { "host", "Host", "grave", "skull", 0, { always = { { "ward", 0.06, kin = "Undead" } } } },
+    { "gorge", "Gorge", "grave", "stat_shadow", 0, { always = { { "leech", 0.15 } } } },
+    { "mourner", "Mourner", "grave", "stat_shadow_dmg", 0, { always = { { "might", 0.12, fallen = true } } } },
+    { "holdout", "Holdout", "grave", "bound", 0, { always = { { "ward", 0.3, last = true } } } },
+    -- (grace)
+    { "demonbane", "Demonbane", "grace", "stat_holy_dmg", 0, { always = { { "might", 0.25, vs = { "Demon", "Undead" } }, { "might", -0.08, kin = "Demon" } } } },
+    { "wellspring", "Wellspring", "grace", "stat_heal", 0, { always = { { "regen", 0.03 } } } },
+    { "mercy", "Mercy", "grace", "role_healer", 0, { always = { { "heal", 0.2 } } } },
+    { "shelter", "Shelter", "grace", "class_paladin", 0, { always = { { "ward", 0.05, to = "party" } } } },
+    { "shepherd", "Shepherd", "grace", "class_priest", 0, { always = { { "regen", 0.02, to = "others" } } } },
+    -- (wild)
+    { "herd", "Herd", "wild", "prof_hide", 0, { always = { { "ward", 0.06, kin = "Beast" } } } },
+    { "feral", "Feral", "wild", "skin", 0, { always = { { "might", 0.2, nokin = "Humanoid" } } } },
+    { "swarm", "Swarm", "wild", "stat_nature_dmg", 0, { always = { { "might", 0.1, kin = "Critter" } } } },
+    { "thickhide", "Thick Hide", "wild", "armor_leather", 0, { always = { { "hp", 0.12 } } } },
+    { "cornered", "Cornered", "wild", "stat_nature", 0, { always = { { "agi", 6, under = 0.5 } } } },
+    -- (hex)
+    { "coven", "Coven", "hex", "dispel_curse", 0, { always = { { "might", 0.09, kin = "Demon" } } } },
+    { "circle", "Binding Circle", "hex", "star", 0, { always = { { "ward", 0.08, to = "Demon" } } } },
+    { "evileye", "Evil Eye", "hex", "eye", 0, { always = { { "onhit", { "mark", 2, 0.08 } } } } },
+    { "darkbargain", "Dark Bargain", "hex", "bound", 0, { always = { { "might", 0.25 }, { "ward", -0.15 } } } },
 }
 -- An ability's words, made from what it does: the short ones (a rule's
 -- line) and the long ones (its tooltip).
@@ -1413,6 +1471,218 @@ function AR.FxSays(o, spell, foe, bare, up, pw)
         or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of attacks") or ""
     return (bare and "" or (fx.word .. ": ")) .. does .. ", " .. r
 end
+-- ABILITIES THAT ARE ALWAYS ON (0.1.1060). The player, of the six that go
+-- by who is in the party (0.1.1058, built as abilities a card USES): "i
+-- think i meant "always on" for the buff abilities. let's build to support
+-- "always on" and feel free to get creative and really expand our ability
+-- roster to accommodate this new dimension of abilities", and "build out
+-- support for Passive ability cards". So an ability may be one that is
+-- never used: it has no cooldown and no rule, takes a slot like any other,
+-- and works for as long as its card stands. In the data it is a row of
+-- AR.ARTS with a cooldown of 0 and `always = { effect, ... }`; an effect is
+-- { what, how much, ...when and for whom }:
+--   what: "might" (hits harder), "spell" (spells harder), "ward" (takes
+--   less), "blur" (missed more), "aim" (misses less), "thorns", "agi"
+--   (Agility: the round's order, further turns and being missed), "hp"
+--   (health: built into the card's own, AR.AlwaysBuild, so that its bar
+--   and its page know it), "leech" (heals itself a share of its damage),
+--   "regen" (a share of its health each turn of its own), "heal" (heals
+--   more), "shrug" (what an enemy's attack would leave fails so often),
+--   "onhit" { status, turns, worth } (its plain Attacks leave it), "open"
+--   { status, turns, worth } (it has it from its first turn);
+--   when: kin = kind (FOR EACH other of that kind in the party), nokin =
+--   kind (with none), row = "front" | "back" (its own seat), under / over
+--   = a share of its health, fury (by the health it has lost), turns = n
+--   (its first n turns), last (nobody else of its side stands), fallen
+--   (for each of its side that fell), and of the one it strikes or is
+--   struck by: vs = { kinds }, rank (an elite, a rare, a boss), prey = a
+--   share of health it is under, hurt (it carries an affliction);
+--   for whom (`to`): itself (none), "party", "others" (the party but
+--   itself), "row" (those in its row), or a kind ("Beast": every Beast of
+--   the party, itself too if it is one). What is for others ends when the
+--   card that has it falls.
+-- A share GROWS WITH THE ABILITY'S LEVEL as any ability's does
+-- (AR.AbilPower); what makes a card worse does not grow. CLAUDE'S, all of
+-- it but the request: the list, every number, that the six of 0.1.1058
+-- stay as they are beside the new ones, that an always-on ability counts
+-- as used once for every AR.ALWAYS_PACE turns its card took (so it levels
+-- about as fast as one that is used), and that an Attack in a further
+-- turn leaves what "onhit" leaves (it is a plain Attack).
+AR.ALWAYS_PACE = 3
+AR.KIND_MANY = { Undead = "Undead", Dragonkin = "Dragonkin" }
+function AR.KindMany(kind) return AR.KIND_MANY[kind] or (kind .. "s") end
+function AR.AlwaysSays(e, pw, up)
+    local k, v = e[1], e[2]
+    pw = (type(v) == "number" and v < 0) and 1 or (pw or 1)
+    local many = e.to ~= nil
+    local s
+    local function num(x)
+        x = floor(abs(x) * 10 + 0.5) / 10
+        return x == floor(x) and string.format("%d", x) or string.format("%.1f", x)
+    end
+    if k == "might" then
+        s = (many and "hit " or "Hits ") .. (e.fury and "up to " or "") .. pct(abs(v) * pw) .. (v < 0 and " softer" or " harder")
+    elseif k == "spell" then s = (many and "spells hit " or "Spells hit ") .. pct(v * pw) .. " harder"
+    elseif k == "ward" then s = (many and "take " or "Takes ") .. pct(abs(v) * pw) .. (v < 0 and " more" or " less")
+    elseif k == "blur" then s = (many and "missed " or "Missed ") .. pct(v * pw) .. " more"
+    elseif k == "aim" then s = (many and "miss " or "Misses ") .. pct(v * pw) .. " less"
+    elseif k == "thorns" then s = (many and "return " or "Returns ") .. pct(v * pw) .. " of attacks"
+    elseif k == "agi" then s = "Agility " .. (v < 0 and "-" or "+") .. num(v * pw)
+    elseif k == "hp" then s = "Health +" .. pct(v * pw)
+    elseif k == "leech" then s = (many and "heal " or "Heals itself ") .. pct(v * pw) .. " of " .. (many and "their" or "its") .. " damage"
+    elseif k == "regen" then s = (many and "heal " or "Heals ") .. pct(v * pw) .. " health a turn"
+    elseif k == "heal" then s = (many and "heal " or "Heals ") .. pct(v * pw) .. " more"
+    elseif k == "shrug" then s = "Resists stun, poison, weak and blind: " .. pct(min(1, v * pw))
+    elseif k == "onhit" then s = "Attacks leave " .. AR.FxSays(v, false, true, nil, nil, pw)
+    elseif k == "open" then s = "First turn: " .. AR.FxSays(v, false, false, nil, up) end
+    if not s then return "" end
+    if e.fury then s = s .. " as its health drops" end
+    if e.kin then s = s .. " for each other " .. e.kin .. " in the party" end
+    if e.nokin then s = s .. " with no other " .. e.nokin .. " in the party" end
+    if e.row then s = s .. " in the " .. e.row .. " row" end
+    if e.under then s = s .. " under " .. pct(e.under) .. " health" end
+    if e.over then s = s .. " over " .. pct(e.over) .. " health" end
+    if e.turns then s = s .. " in its first " .. span(e.turns) end
+    if e.last then s = s .. " when the last standing" end
+    if e.fallen then s = s .. " for each fallen ally" end
+    if e.vs then
+        local list = {}
+        for i, kind in ipairs(e.vs) do list[i] = AR.KindMany(kind) end
+        s = s .. " against " .. table.concat(list, " and ")
+    end
+    if e.rank then s = s .. " against elites, rares and bosses" end
+    if e.prey then s = s .. " against enemies under " .. pct(e.prey) .. " health" end
+    if e.hurt then s = s .. " against the afflicted" end
+    if e.to == "party" then s = "Party: " .. s
+    elseif e.to == "others" then s = "Allies: " .. s
+    elseif e.to == "row" then s = "Its row: " .. s
+    elseif e.to then s = AR.KindMany(e.to) .. " in the party: " .. s end
+    return s
+end
+-- What the fight keeps of each for it (`st[i]`): its side's first and last
+-- number, its kind, its row, whether it is of rank, the turns it has
+-- taken, and `pas`, its always-on effects at their level; `any` on all of
+-- a side where one of it has some. Returns whether anyone has.
+function AR.PassSet(all, n, st)
+    local side = {}
+    for i, f in ipairs(all) do
+        local s = st[i]
+        s.lo, s.hi = i <= n and 1 or n + 1, i <= n and n or #all
+        s.kind, s.back, s.turns = AR.KinOf(f), f.row == "back", 0
+        s.ranked = (f.boss or AR.RANK[f.rank or ""] ~= nil) and true or false
+        if type(f.keys) == "table" then
+            for _, d in ipairs(AR.ALWAYS) do
+                if f.keys[d] then
+                    local pw = AR.AbilPower(type(f.alv) == "table" and f.alv[d] or 1)
+                    s.pas = s.pas or {}
+                    for _, e in ipairs(AR.ABIL[d].always) do s.pas[#s.pas + 1] = { e = e, pw = pw, d = d } end
+                    side[s.lo] = true
+                end
+            end
+        end
+    end
+    for i = 1, #all do st[i].any = side[st[i].lo] or nil end
+    return next(side) ~= nil
+end
+-- How much of an effect holds now: 0 where its "when" is not met, else
+-- what it is to be multiplied by. `b`: what the fight keeps of the card
+-- that has it (number `j`); `o`: the one it strikes or is struck by.
+function AR.PassWhen(e, b, st, j, o)
+    local w = 1
+    if e.kin then w = w * ((b.kin and b.kin[e.kin]) or 0) end
+    if e.nokin and ((b.kin and b.kin[e.nokin]) or 0) > 0 then return 0 end
+    if e.row and (e.row == "back") ~= b.back then return 0 end
+    if e.under and not (b.hp / b.max < e.under) then return 0 end
+    if e.over and not (b.hp / b.max >= e.over) then return 0 end
+    if e.turns and b.turns > e.turns then return 0 end
+    if e.fury then w = w * max(0, 1 - b.hp / b.max) end
+    if e.last or e.fallen then
+        local up, down = 0, 0
+        for i = b.lo, b.hi do
+            if i ~= j then
+                if st[i].dead then down = down + 1 elseif not st[i].gone then up = up + 1 end
+            end
+        end
+        if e.last and up > 0 then return 0 end
+        if e.fallen then w = w * down end
+    end
+    if e.vs or e.rank or e.prey or e.hurt then
+        local t = o and st[o]
+        if not t then return 0 end
+        if e.vs then
+            local is = false
+            for _, kind in ipairs(e.vs) do
+                if t.kind == kind then is = true end
+            end
+            if not is then return 0 end
+        end
+        if e.rank and not t.ranked then return 0 end
+        if e.prey and not (t.hp / t.max < e.prey) then return 0 end
+        if e.hurt then
+            local bad = t.tick > 0 or t.weak > 0 or t.hexed > 0
+            for k in pairs(t.fx) do
+                if AR.FX[k] and AR.FX[k].bad then bad = true end
+            end
+            if not bad then return 0 end
+        end
+    end
+    return w
+end
+-- What `i` has of `k` just now, from its own always-on abilities and from
+-- those of its side that are for it.
+function AR.PassOf(st, i, k, o)
+    local s = st[i]
+    if not s.any then return 0 end
+    local sum = 0
+    for j = s.lo, s.hi do
+        local b = st[j]
+        if b.pas and not b.dead and not b.gone then
+            for _, p in ipairs(b.pas) do
+                local e = p.e
+                if e[1] == k then
+                    local to = e.to
+                    local mine
+                    if to == nil then mine = j == i
+                    elseif to == "party" then mine = true
+                    elseif to == "others" then mine = j ~= i
+                    elseif to == "row" then mine = b.back == s.back
+                    else mine = s.kind == to end
+                    if mine then
+                        local w = AR.PassWhen(e, b, st, j, o)
+                        if w ~= 0 then sum = sum + e[2] * w * (e[2] > 0 and p.pw or 1) end
+                    end
+                end
+            end
+        end
+    end
+    return sum
+end
+-- (whether what an enemy's attack would leave on `t` fails: a throw, and
+-- only where `t` has something that makes it fail)
+function AR.Shrugs(st, t, rng)
+    local v = AR.PassOf(st, t, "shrug")
+    return v > 0 and rng() < v
+end
+-- (health an always-on ability gives is the card's own from the start)
+function AR.AlwaysBuild(f)
+    local up = 0
+    for _, d in ipairs(AR.ALWAYS or {}) do
+        if f.keys[d] then
+            for _, e in ipairs(AR.ABIL[d].always) do
+                if e[1] == "hp" then up = up + e[2] * AR.AbilPower(type(f.alv) == "table" and f.alv[d] or 1) end
+            end
+        end
+    end
+    if up ~= 0 then f.hp = max(1, floor(f.hp * (1 + up) + 0.5)) end
+end
+-- What a card can DO beyond an Attack: what it has, less what is always on.
+function AR.Acts(f)
+    local out = {}
+    for _, d in ipairs(AR.Abilities(f)) do
+        if not AR.ABIL[d].always then out[#out + 1] = d end
+    end
+    return out
+end
 -- DAMAGE IS A SHARE OF THE BASE TOO (0.1.1046). Asked "Should damage lines
 -- say "Base" too, like "Damage 160% Base"?", the player: "Add Base to
 -- damage". So "Damage 100% Base", "Spell damage 100% Base", "3 hits, 40%
@@ -1427,6 +1697,11 @@ end
 -- does not). What else a level strengthens (a ward's share, a guard's)
 -- is still said as at the first.
 function AR.ArtText(ab, up, pw, hw)
+    if ab.always then
+        local lines = {}
+        for i, e in ipairs(ab.always) do lines[i] = AR.AlwaysSays(e, pw, up) end
+        return "always on", lines
+    end
     local to = ab.to or "foe"
     local foe = to == "foe" or to == "foes"
     local out, tags = {}, {}
@@ -1501,6 +1776,11 @@ end
 -- places: Claude's.
 AR.SIDE = { foe = { 0.92, 0.38, 0.35 }, own = { 0.45, 0.85, 0.50 } }
 function AR.AbilTo(ab)
+    if type(ab) == "table" and ab.always then
+        local to = ab.always[1].to
+        if to == nil then return "Self", "self" end
+        return (to == "party" and "Party") or (to == "others" and "Allies") or (to == "row" and "Its row") or AR.KindMany(to), "party"
+    end
     local to = type(ab) == "table" and ab.to or "foe"
     if to == "foes" then return (ab.spell or ab.reach) and "All enemies" or "Front row", "foes" end
     if to == "ally" then return ab.pick == "strong" and "Strongest ally" or "Ally", "ally" end
@@ -1519,6 +1799,15 @@ end
 function AR.AbilDoes(d)
     local ab = AR.ABIL[d or ""]
     if not ab or d == "withdraw" then return nil end
+    if ab.always then
+        local e = ab.always[1]
+        local k = e[1]
+        if k == "onhit" then return "micro_dispel_curse", "curse" end
+        if k == "open" then k = e[2][1] end
+        if k == "ward" or k == "thorns" or k == "shrug" or k == "blur" or k == "shield" then return "micro_stat_defense", "ward" end
+        if k == "hp" or k == "regen" or k == "leech" or k == "heal" then return "micro_stat_heal", "heal" end
+        return "micro_buff", "boon"
+    end
     if d == "guard" or ab.guard then return "micro_stat_guard", "guard" end
     if d == "mend" or ab.heal then return "micro_stat_heal", "heal" end
     if d == "bolt" or (ab.art and ab.hit and ab.spell) then return "micro_stat_spell", "spell" end
@@ -1541,6 +1830,13 @@ end
 function AR.AbilStat(ab)
     if type(ab) ~= "table" then return nil end
     if not ab.art then return ab.stat end
+    if ab.always then
+        for _, e in ipairs(ab.always) do
+            if e[1] == "onhit" and AR.FX[e[2][1]].dot then return "str" end
+            if e[1] == "open" and (e[2][1] == "shield" or e[2][1] == "regen") then return "spi" end
+        end
+        return nil
+    end
     local dot, heals = false, ab.heal and true or false
     for _, list in ipairs({ ab.on or {}, ab.me or {} }) do
         for _, o in ipairs(list) do
@@ -1558,9 +1854,14 @@ local function artWhen(ab)
     if to == "ally" or to == "party" then return (ab.heal or ab.cleanse) and "any50" or "always" end
     return ab.low and "boss50" or "always"
 end
+AR.ALWAYS = {}
 for _, x in ipairs(AR.ARTS) do
     local d, ab = x[1], x[6]
-    ab.art, ab.key, ab.word, ab.school, ab.emblem, ab.cd = true, d, x[2], x[3], "micro_" .. x[4], x[5]
+    ab.art, ab.key, ab.word, ab.school, ab.emblem, ab.cd = true, d, x[2], x[3], "micro_" .. x[4], x[5] > 0 and x[5] or nil
+    if ab.always then
+        ab.to = "self"
+        AR.ALWAYS[#AR.ALWAYS + 1] = d
+    end
     ab.when = artWhen(ab)
     ab.short, ab.lines = AR.ArtText(ab)
     AR.ABIL[d] = ab
@@ -1710,7 +2011,7 @@ end
 -- use.
 function AR.DefaultRules(f)
     local out = {}
-    for _, d in ipairs(AR.Abilities(f)) do
+    for _, d in ipairs(AR.Acts(f)) do
         out[#out + 1] = { w = AR.ABIL[d].when or "always", d = d }
     end
     return out
@@ -1723,7 +2024,7 @@ function AR.RuleList(card, f)
     local out = {}
     for i = 1, #card.r do
         local r = card.r[i]
-        if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and AR.Has(f, r.d) then out[#out + 1] = { w = r.w, d = r.d, at = i } end
+        if type(r) == "table" and AR.WHEN[r.w] and AR.ABIL[r.d] and not AR.ABIL[r.d].always and AR.Has(f, r.d) then out[#out + 1] = { w = r.w, d = r.d, at = i } end
     end
     return out
 end
@@ -1761,7 +2062,7 @@ function AR.SetSlot(card, f, i, w, d)
     if not r then return false end
     if d == "none" then return AR.RuleDrop(card, f, i) end
     if w and AR.WHEN[w] then r.w = w end
-    if d and AR.ABIL[d] and AR.Has(f, d) then r.d = d end
+    if d and AR.ABIL[d] and not AR.ABIL[d].always and AR.Has(f, d) then r.d = d end
     AR.RuleWrite(card, f, list)
     return true
 end
@@ -1774,7 +2075,7 @@ function AR.RuleAdd(card, f)
     local has = {}
     for _, r in ipairs(list) do has[r.d] = true end
     local w, d = "foeweak", "strike"
-    for _, x in ipairs(AR.Abilities(f)) do
+    for _, x in ipairs(AR.Acts(f)) do
         if not has[x] then w, d = AR.ABIL[x].when or "always", x break end
     end
     list[#list + 1] = { w = w, d = d }
@@ -1914,7 +2215,7 @@ function AR.AbilGive(a, item, from, i, card, at)
     end
     -- (a card with rules of its own would not use it until one was made:
     -- it gets one, at the list's end, unless a rule for it waited there)
-    if type(card.r) == "table" and AR.ABIL[item.d] then
+    if type(card.r) == "table" and AR.ABIL[item.d] and not AR.ABIL[item.d].always then
         local has = false
         for n = 1, #card.r do
             if type(card.r[n]) == "table" and card.r[n].d == item.d then has = true end
@@ -2076,6 +2377,7 @@ function AR.OfCard(card, k)
             end
         end
     end
+    AR.AlwaysBuild(f)
     f.rules = AR.RulesOf(card, f)
     f.asIs = AR.RuleAsIs(card) or nil
     -- (its weapon, where it has hands for one: 0.1.1027)
@@ -2207,6 +2509,8 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- yes or no; a boss strikes AR.BLOWS times a round, one of a pack once)
     for i = n + 1, N do st[i].stunned, st[i].blows = 0, AR.BlowsOf(all[i]) end
     AR.KinCount(all, n, st)
+    -- (what is always on: AR.PassSet, read where it counts by AR.PassOf)
+    AR.PassSet(all, n, st)
     local standing, alive, fell, left, round = n, N - n, {}, {}, 0
     -- (every event carries whose turn it is said in and the round's number:
     -- `by`, `r`. For the table: AR.ActShow.)
@@ -2258,7 +2562,10 @@ function AR.Battle(party, boss, rng, tell, choose)
     local arm = {}
     for i = 1, N do arm[i] = AR.ArmIn and AR.ArmIn(all[i]) or false end
     for i = 1, N do back[i], reach[i] = all[i].row == "back", AR.Reach(all[i]) or (arm[i] and arm[i].reach) or false end
-    for i = 1, N do quick[i] = (AR.StatOf(all[i], "agi") or AR.ORDINARY) + (arm[i] and arm[i].quick or 0) end
+    for i = 1, N do
+        st[i].agi0 = (AR.StatOf(all[i], "agi") or AR.ORDINARY) + (arm[i] and arm[i].quick or 0)
+        quick[i] = st[i].agi0
+    end
     -- (`foe`: of the enemy's side, else of the party's)
     local function frontUp(foe)
         for i = foe and n + 1 or 1, foe and N or n do
@@ -2481,7 +2788,7 @@ function AR.Battle(party, boss, rng, tell, choose)
             end
         end
         list[1] = { d = "strike", ok = #front > 0, foes = front }
-        for _, d in ipairs(AR.Abilities(A)) do
+        for _, d in ipairs(AR.Acts(A)) do
             local ab = AR.ABIL[d]
             local o = { d = d, ok = false }
             local cooling = me.cd[d] or 0
@@ -2519,11 +2826,13 @@ function AR.Battle(party, boss, rng, tell, choose)
     local doing
     local function blow(a, t, spell, soft, sure)
         local A, me, him = all[a], st[a], st[t]
-        if not spell and not sure and rng() < AR.MissAt(all[t], me.hexed > 0) + val(t, "blur") + (arm[t] and arm[t].dodge or 0) then
+        if not spell and not sure and rng() < AR.MissAt(all[t], me.hexed > 0) + val(t, "blur") + (arm[t] and arm[t].dodge or 0)
+            + AR.PassOf(st, t, "blur", a) + AR.PassOf(st, t, "agi", a) * AR.DODGE_PT - AR.PassOf(st, a, "aim", t) then
             say({ k = "miss", a = a, t = t, d = doing })
             return false
         end
-        local m = (1 + val(a, "might")) * (1 + val(t, "mark")) * (1 - val(t, "ward")) * (arm[a] and (spell and arm[a].spell or arm[a].atk) or 1)
+        local m = max(0.1, 1 + val(a, "might") + AR.PassOf(st, a, "might", t) + (spell and AR.PassOf(st, a, "spell", t) or 0)) * (1 + val(t, "mark"))
+            * (1 - min(0.9, val(t, "ward") + AR.PassOf(st, t, "ward", a))) * (arm[a] and (spell and arm[a].spell or arm[a].atk) or 1)
         local dmg = max(1, floor((spell and A.spell or A.atk) * (0.55 + 0.45 * rng()) * pace * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m))
         local sh, soak = him.fx.shield, nil
         if sh then
@@ -2536,7 +2845,16 @@ function AR.Battle(party, boss, rng, tell, choose)
         say({ k = spell and "spell" or "hit", a = a, t = t, dmg = dmg, hp = max(0, him.hp), s = s ~= 0 and s or nil, d = doing, soak = soak })
         local dead = him.hp <= 0
         if dead then drop(t) end
-        local th = val(t, "thorns")
+        -- (always on: a share of what it dealt, back as health)
+        if dmg > 0 and me.any and not out(a) and me.hp < me.max then
+            local lc = AR.PassOf(st, a, "leech", t)
+            if lc > 0 then
+                local heal = min(me.max - me.hp, max(1, floor(dmg * lc)))
+                me.hp = me.hp + heal
+                say({ k = "mend", a = a, t = a, heal = heal, hp = me.hp })
+            end
+        end
+        local th = val(t, "thorns") + AR.PassOf(st, t, "thorns", a)
         if th > 0 and dmg > 0 and not spell and not out(a) then
             local ret = max(1, floor(dmg * th))
             me.hp = me.hp - ret
@@ -2552,7 +2870,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     local function worth(a, t, k, v, ab, pw)
         local fx = AR.FX[k]
         if fx.dot then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a) * pw)) end
-        if k == "regen" or k == "shield" then return max(1, floor((all[a].heal or floor(st[t].max * AR.MEND)) * v * pw * (arm[a] and arm[a].spell or 1) + 0.5)) end
+        if k == "regen" or k == "shield" then return max(1, floor((all[a].heal or floor(st[t].max * AR.MEND)) * v * pw * (arm[a] and arm[a].spell or 1) * (1 + AR.PassOf(st, a, "heal")) + 0.5)) end
         if fx.cap then return min(fx.cap, v * pw) end
         return fx.scales and v * pw or v
     end
@@ -2632,7 +2950,7 @@ function AR.Battle(party, boss, rng, tell, choose)
             for _, t in ipairs(list) do
                 local s = st[t]
                 if ab.heal and s.hp < s.max then
-                    local heal = min(s.max - s.hp, max(1, floor((A.heal or floor(s.max * AR.MEND)) * ab.heal * pw * (arm[a] and arm[a].spell or 1) + 0.5)))
+                    local heal = min(s.max - s.hp, max(1, floor((A.heal or floor(s.max * AR.MEND)) * ab.heal * pw * (arm[a] and arm[a].spell or 1) * (1 + AR.PassOf(st, a, "heal")) + 0.5)))
                     s.hp = s.hp + heal
                     say({ k = "mend", a = a, t = t, heal = heal, hp = s.hp })
                 end
@@ -2677,6 +2995,9 @@ function AR.Battle(party, boss, rng, tell, choose)
         -- boss's further blows come when all have acted)
         local order, dice, acted = {}, {}, {}
         for i = 1, N do
+            if st[i].any then quick[i] = st[i].agi0 + AR.PassOf(st, i, "agi") end
+        end
+        for i = 1, N do
             if not out(i) then order[#order + 1], dice[i] = i, rng() end
         end
         table.sort(order, function(x, y)
@@ -2708,6 +3029,15 @@ function AR.Battle(party, boss, rng, tell, choose)
             local again = more or (foe and (acted[a] or 0) > 0)
             if foe then acted[a] = (acted[a] or 0) + 1 end
             local last = foe and not more and acted[a] >= me.blows
+            if not again then
+                me.turns = me.turns + 1
+                if me.pas and not out(a) then
+                    for _, p in ipairs(me.pas) do
+                        local o = p.e[2]
+                        if p.e[1] == "open" and me.turns == 1 then put(a, a, o[1], o[2], worth(a, a, o[1], o[3], AR.ABIL[p.d], p.pw)) end
+                    end
+                end
+            end
             if not out(a) and me.tick > 0 and not again then
                 me.tick = me.tick - 1
                 me.hp = me.hp - me.tickDmg
@@ -2726,6 +3056,14 @@ function AR.Battle(party, boss, rng, tell, choose)
                 local rg = me.fx.regen
                 if rg and not out(a) and me.hp < me.max then
                     local heal = min(me.max - me.hp, rg.v)
+                    me.hp = me.hp + heal
+                    say({ k = "regen", t = a, heal = heal, hp = me.hp })
+                end
+            end
+            if not again and me.any and not out(a) and me.hp < me.max then
+                local rg = AR.PassOf(st, a, "regen")
+                if rg > 0 then
+                    local heal = min(me.max - me.hp, max(1, floor(me.max * rg)))
                     me.hp = me.hp + heal
                     say({ k = "regen", t = a, heal = heal, hp = me.hp })
                 end
@@ -2758,20 +3096,20 @@ function AR.Battle(party, boss, rng, tell, choose)
                     end
                     local him = st[t]
                     if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a)) and not me.fx.seal and not more then
-                        if A.keys.stun and not him.stunned and rng() < AR.STUN / me.blows then
+                        if A.keys.stun and not him.stunned and rng() < AR.STUN / me.blows and not AR.Shrugs(st, t, rng) then
                             him.stunned = true
                             say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
                         end
-                        if (A.keys.venom or A.keys.bane) and him.tick == 0 and rng() < AR.TAINT / me.blows then
+                        if (A.keys.venom or A.keys.bane) and him.tick == 0 and rng() < AR.TAINT / me.blows and not AR.Shrugs(st, t, rng) then
                             him.tick = A.keys.venom and 3 or 2
                             him.tickDmg = max(1, floor(A.atk * pace * (A.keys.venom and 0.25 or 0.2) * edge(a, t)))
                             say({ k = A.keys.venom and "venom" or "bane", a = a, t = t, n = him.tick })
                         end
-                        if A.keys.plague and him.weak == 0 and rng() < AR.TAINT / me.blows then
+                        if A.keys.plague and him.weak == 0 and rng() < AR.TAINT / me.blows and not AR.Shrugs(st, t, rng) then
                             him.weak = 3
                             say({ k = "plague", a = a, t = t, n = him.weak })
                         end
-                        if A.keys.hex and him.hexed == 0 and rng() < AR.TAINT / me.blows then
+                        if A.keys.hex and him.hexed == 0 and rng() < AR.TAINT / me.blows and not AR.Shrugs(st, t, rng) then
                             him.hexed = 3
                             say({ k = "hex", a = a, t = t, n = him.hexed })
                         end
@@ -2878,7 +3216,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                                 if not out(i) and (not t or share(i) < share(t)) then t = i end
                             end
                         end
-                        local heal = min(st[t].max - st[t].hp, max(1, floor((A.heal or floor(st[t].max * AR.MEND)) * power(a, "mend") * (arm[a] and arm[a].spell or 1) + 0.5)))
+                        local heal = min(st[t].max - st[t].hp, max(1, floor((A.heal or floor(st[t].max * AR.MEND)) * power(a, "mend") * (arm[a] and arm[a].spell or 1) * (1 + AR.PassOf(st, a, "heal")) + 0.5)))
                         st[t].hp = st[t].hp + heal
                         say({ k = "mend", a = a, t = t, heal = heal, hp = st[t].hp })
                     elseif act == "guard" then
@@ -2891,6 +3229,13 @@ function AR.Battle(party, boss, rng, tell, choose)
                         local him = st[t]
                         local pw = power(a, act)
                         if blow(a, t, act == "bolt", far(a) * pw) then
+                            -- (always on: what its Attacks leave, where it is not there yet)
+                            if act == "strike" and me.pas then
+                                for _, p in ipairs(me.pas) do
+                                    local o = p.e[2]
+                                    if p.e[1] == "onhit" and not has(t, o[1]) then put(a, t, o[1], o[2], worth(a, t, o[1], o[3], AR.ABIL[p.d], p.pw)) end
+                                end
+                            end
                             -- (a Strike with an axe or a mace)
                             if act == "strike" and W and W.bleed and rng() < W.bleed then
                                 local B = AR.ARMS.fx.bleed
@@ -2927,6 +3272,12 @@ function AR.Battle(party, boss, rng, tell, choose)
                     end
                 end
             end
+        end
+    end
+    for a = 1, n do
+        if st[a].pas and st[a].turns > 0 then
+            used[a] = used[a] or {}
+            for _, p in ipairs(st[a].pas) do used[a][p.d] = max(1, floor(st[a].turns / AR.ALWAYS_PACE)) end
         end
     end
     local how = alive <= 0 and "win" or (standing <= 0 and "loss" or "time")
@@ -5015,7 +5366,8 @@ function AR.AbilRows(d, title, f, lv)
     local sk = AR.AbilStat(ab)
     local stat = AR.PAGE_STAT and AR.PAGE_STAT[sk or ""] or nil
     if stat then row(AR.Ico(stat[3], stat[2]), AR.STAT[sk].word, body) end
-    if ab.cd then row(AR.Ico("micro_hearth"), ab.cd .. (ab.cd == 1 and " round" or " rounds"), body) end
+    if ab.cd then row(AR.Ico("micro_hearth"), ab.cd .. (ab.cd == 1 and " round" or " rounds"), body)
+    elseif ab.always then row(AR.Ico("micro_check"), "Always on", body) end
     local does = AR.AbilDoes(d)
     local blank = "|T" .. MEDIA .. "blank.tga:12:12|t"
     for i, l in ipairs(AR.AbilLines(d, f, lv)) do row((i == 1 and does) and AR.Ico(does, side) or blank, l, body) end
@@ -5703,7 +6055,8 @@ function AR.Marks(f)
     local dead = AR.RulesDead(f.rules, f.asIs)
     for i, r in ipairs(type(f.rules) == "table" and f.rules or {}) do add(r.d, dead[i] and true or nil) end
     if type(f.keys) == "table" then
-        for _, d in ipairs(AR.Abilities(f)) do add(d, true) end
+        -- (what is always on is not "used by no rule": it has none to be in)
+        for _, d in ipairs(AR.Abilities(f)) do add(d, not AR.ABIL[d].always or nil) end
     end
     return out, idle
 end
@@ -7334,7 +7687,9 @@ local function fillAbilCard(b, item, own)
     local nc = own and T.textDim or T.text
     b.name:SetTextColor(nc[1], nc[2], nc[3])
     -- (the foot: turns, who, stat)
-    b.turn:SetShown(item ~= nil and ab.cd ~= nil)
+    -- (always on: a check where the rounds to come back stand, and no number)
+    b.turn:SetShown(item ~= nil and (ab.cd ~= nil or ab.always ~= nil))
+    b.turn:SetTexture(MEDIA .. ((item and ab.always) and "micro_check" or "micro_hearth") .. ".tga")
     b.cd:SetText((item and ab.cd) and tostring(ab.cd) or "")
     local _, tk = AR.AbilTo(ab)
     local tm = item and AR.TO_MARK[tk]
@@ -7896,7 +8251,7 @@ local function makeRow(i, host)
         options = function()
             for n = #row.doOpts, 1, -1 do row.doOpts[n] = nil end
             local _, f = picked()
-            for _, d in ipairs(f and AR.Abilities(f) or {}) do row.doOpts[#row.doOpts + 1] = { key = d, label = AR.ABIL[d].word } end
+            for _, d in ipairs(f and AR.Acts(f) or {}) do row.doOpts[#row.doOpts + 1] = { key = d, label = AR.ABIL[d].word } end
             row.doOpts[#row.doOpts + 1] = { key = "strike", label = AR.ABIL.strike.word }
             row.doOpts[#row.doOpts + 1] = { key = "withdraw", label = "Withdraw" }
             return row.doOpts
@@ -13009,6 +13364,16 @@ local function command(rest)
     end
     -- (unlisted, while ability slots are tried out: an ability at once, as
     -- a kill gives one)
+    -- (and a named one, to try it: "/men arena ability packbond")
+    if type(rest) == "string" and rest:match("^ability%s+%S+$") then
+        local a = AR.Bank()
+        if not a then return ns:Print("The arena is switched off.") end
+        local d = rest:match("^ability%s+(%S+)$"):lower()
+        if not AR.Slottable(d) then return ns:Print("No such ability.") end
+        AR.TellAbil(AR.AbilNew(a, d))
+        if win and win:IsShown() then AR:Refresh() end
+        return
+    end
     if rest == "ability" then
         local a = AR.Bank()
         if not a then return ns:Print("The arena is switched off.") end
