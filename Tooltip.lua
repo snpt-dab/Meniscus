@@ -984,6 +984,40 @@ function ns.TipOverFocus(fo, x, y)
     return t + TIP_OVER
 end
 
+-- Bag tiles in the tooltip's corner (0.1.1068). Seen, with a picture: a
+-- herb pouch's card stood in this corner (with separate bags, a card that
+-- does not fit the stack's height starts a new column to the LEFT of the
+-- bags, at the bottom), and the tooltip of a tile in it lay over the card:
+-- "i can't see what i'm doing". Given the corner (x: the tooltip's right
+-- edge, y: its bottom edge) and the frames that hold bag tiles, this is
+-- where the right edge goes instead: just left of every one of them that
+-- stands in the tooltip's column, the next column over too.
+local TIP_GAP = 8
+local function tipNum(v) return type(v) == "number" and not issecretvalue(v) end
+function ns.TipLeftOf(x, y, boxes)
+    if type(boxes) ~= "table" then return x end
+    local us = UIParent:GetEffectiveScale()
+    if not tipNum(us) then return x end
+    for _ = 1, 8 do
+        local moved = false
+        for i = 1, #boxes do
+            local f = boxes[i]
+            if f and f.IsShown and f:IsShown() and f.GetLeft then
+                local l, r, t, b, s = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom(), f:GetEffectiveScale()
+                if tipNum(l) and tipNum(r) and tipNum(t) and tipNum(b) and tipNum(s) then
+                    local k = s / us
+                    l, r, t, b = l * k, r * k, t * k, b * k
+                    if l - TIP_GAP < x and r > x - TIP_REACH and t > y and b < y + TIP_REACH then
+                        x, moved = l - TIP_GAP, true
+                    end
+                end
+            end
+        end
+        if not moved then break end
+    end
+    return x
+end
+
 -- Default tooltip position: with the console's wings up, tucked into the
 -- corner where the plate's top edge meets the right wing (the damage meter /
 -- objectives panel), instead of the screen's bottom-right corner. Only the
@@ -997,13 +1031,24 @@ local function consoleCorner(tip)
     if not (plate and plate:IsShown() and wing and wing:IsShown()) then return end
     local x, y = wing:GetLeft(), plate:GetTop()
     if not (x and y) then return end
+    x = x - 2
+    -- (bag tiles may be standing in this corner: then left of them)
+    local Bg = ns.modules.Bags
+    if Bg and Bg.TileBoxes then
+        local okB, boxes = pcall(Bg.TileBoxes)
+        local okX, nx = pcall(ns.TipLeftOf, x, y + 2, okB and boxes or nil)
+        if okX and type(nx) == "number" and nx < x then
+            x = nx
+            if MinimalUIDB then MinimalUIDB.tipcorner = (tonumber(MinimalUIDB.tipcorner) or 0) + 1 end
+        end
+    end
     -- (the focus frame may be standing in this corner: then on top of it)
     local UFm = ns.modules.UnitFrames
-    local ok, over = pcall(ns.TipOverFocus, UFm and UFm.focus, x - 2, y + 2)
+    local ok, over = pcall(ns.TipOverFocus, UFm and UFm.focus, x, y + 2)
     if ok and over then y = over - 2 end
     local k = UIParent:GetEffectiveScale() / tip:GetEffectiveScale()
     tip:ClearAllPoints()
-    tip:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", (x - 2) * k, (y + 2) * k)
+    tip:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", x * k, (y + 2) * k)
 end
 
 -- ── Cards inside a tooltip (0.1.803) ──────────────────────────────────────

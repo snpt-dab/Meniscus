@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1068] = {
+        "Fixed: with separate bags, a bag whose card starts a second column (a herb pouch, say) had its item tooltips lying on top of it. The tooltip now sits to the left of the bags when a bag's card stands in its corner.",
+    },
     [1067] = {
         "Arena: seven new abilities that work off Stamina. They deal, heal or shield a share of the card's own health: Barge, Overrun, Hunker, Palisade, Lick Wounds, and the always-on Heft and Carapace.",
     },

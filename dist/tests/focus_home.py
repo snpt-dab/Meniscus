@@ -250,5 +250,87 @@ rt = tips()
 rt.execute('PLATE.shown = false')
 check('7l no console: the tooltip is left where the game put it', rt.eval('corner()') is None)
 
+# 8. (0.1.1068) Bag tiles in the tooltip's corner. Seen, with a picture: with separate bags a herb pouch's
+#    card started a new column left of the bags, at the bottom, which is the corner the tooltip is put
+#    in, and the tooltip of a tile in it lay over the card. The corner here: the tooltip's right edge at
+#    1578, its bottom at 102. The bags' control card (no tiles) at 1400 to 1900; the stack above it
+#    from 1660; the pouch's card from 1152 to 1392.
+BAGS = r"""
+FO.shown = false
+STACK = frame(1660, 268, 1900, 520)
+POUCH = frame(1152, 110, 1392, 380)
+BOXES = { STACK }
+ns.modules.Bags = { TileBoxes = function() return BOXES end }
+MinimalUIDB = {}
+"""
+def bags(more=''):
+    rt = tips()
+    rt.execute(BAGS + more)
+    return rt
+rt = tips()
+rt.execute('FO.shown = false')
+check('8a no bags at all: the corner, as it was', rt.eval('corner()').x == 1578)
+rt = bags('BOXES = {}')
+check('8b the bags closed: the corner', rt.eval('corner()').x == 1578)
+rt = bags()
+check('8c the bags open, every card right of the corner: the corner', rt.eval('corner()').x == 1578 and rt.eval('MinimalUIDB.tipcorner') is None)
+rt = bags('BOXES = { STACK, POUCH }')
+pt = rt.eval('corner()')
+check('8d a card standing in the corner: the tooltip\'s right edge goes left of it', pt.x == 1152 - 8 and pt.y == 102 and pt.p == 'BOTTOMRIGHT', (pt.x, pt.y))
+check('8e so nothing of the tooltip is on the card', pt.x < rt.eval('POUCH.l'))
+check('8f and it is counted', rt.eval('MinimalUIDB.tipcorner') == 1)
+for order in ('{ STACK, POUCH, SECOND }', '{ SECOND, POUCH, STACK }'):
+    rt = bags('SECOND = frame(904, 110, 1144, 300) BOXES = ' + order)
+    check('8g a second column left of the first (listed %s): left of both' % order, rt.eval('corner()').x == 904 - 8, rt.eval('corner()').x)
+rt = bags('BOXES = { STACK, frame(1582, 110, 1650, 300) }')
+check('8h a card whose edge is just right of the tooltip\'s: the gap is kept', rt.eval('corner()').x == 1582 - 8, rt.eval('corner()').x)
+for what, box in (('far to the left, out of a tooltip\'s reach', 'frame(100, 110, 340, 380)'),
+                  ('far above the corner', 'frame(1152, 600, 1392, 800)'),
+                  ('under the corner', 'frame(1152, 10, 1392, 90)'),
+                  ('right of the corner', 'frame(1590, 110, 1800, 380)')):
+    rt = bags('BOXES = { STACK, ' + box + ' }')
+    check('8i a card %s: the corner' % what, rt.eval('corner()').x == 1578, rt.eval('corner()').x)
+rt = bags('POUCH.shown = false BOXES = { STACK, POUCH }')
+check('8j a card that is not up does not count', rt.eval('corner()').x == 1578)
+rt = bags('BOXES = { STACK, frame(576, 55, 696, 190, 2) }')
+check('8k a card drawn at another scale: by where it is on the screen', rt.eval('corner()').x == 1144, rt.eval('corner()').x)
+rt = bags('BOXES = { STACK, POUCH } GameTooltip.scale = 0.8')
+check('8l a tooltip drawn at another scale: its point in its own units', abs(rt.eval('corner()').x - 1144 / 0.8) < 1e-6)
+for what, mv in (('can\'t be read', 'POUCH.l = SECRET'), ('is not there yet', 'POUCH.l = nil')):
+    rt = bags('BOXES = { STACK, POUCH } ' + mv)
+    check('8m a card whose place %s: the corner, no error' % what, rt.eval('corner()').x == 1578)
+rt = bags('BAD = frame(1300, 110, 1500, 300) BAD.l = SECRET BOXES = { STACK, BAD, POUCH }')
+check('8m2 one card can\'t be read, another stands in the corner: left of the one that can', rt.eval('corner()').x == 1144, rt.eval('corner()').x)
+rt = bags('ns.modules.Bags.TileBoxes = function() error("no") end')
+check('8n the bags can\'t say where their tiles are: the corner, no error', rt.eval('corner()').x == 1578)
+rt = bags('BOXES = { STACK, POUCH } FO.shown = true')
+pt = rt.eval('corner()')
+check('8o the focus frame right of the moved tooltip: not climbed over', pt.x == 1144 and pt.y == 102, (pt.x, pt.y))
+rt = bags('BOXES = { STACK, POUCH } FO = frame(950, 106, 1130, 128) ns.modules.UnitFrames.focus = FO')
+pt = rt.eval('corner()')
+check('8p the focus frame where the tooltip moved to: over it', pt.x == 1144 and pt.y == 128 + 6, (pt.x, pt.y))
+
+# 9. Which frames hold bag tiles (Bags.lua, B.TileBoxes)
+BAGSRC = io.open(os.path.join(ADDON, 'Bags.lua'), encoding='utf-8').read()
+TILES = cut(BAGSRC, 'local tileBoxes = {}', '-- ── Footer / refresh')
+def boxes(mode, shown=True):
+    rt = L.LuaRuntime(unpack_returned_tuples=True)
+    rt.execute(TIPHEAD)
+    rt.execute('B = { db = { mode = "%s" } } win = frame(1400, 110, 1900, 260) win.shown = %s '
+               'cards = { [0] = frame(1660, 268, 1900, 400), [1] = frame(1660, 408, 1900, 520), [5] = frame(1152, 110, 1392, 380) } '
+               'cards[1].shown = false' % (mode, 'true' if shown else 'false'))
+    rt.execute(TILES)
+    return rt
+rt = boxes('separate', False)
+check('9a the bags closed: no frame', rt.eval('#B.TileBoxes()') == 0)
+rt = boxes('separate')
+rt.execute('T = B.TileBoxes() HAS = {} for _, f in ipairs(T) do HAS[f] = true end')
+check('9b separate bags: every card that is up', rt.eval('#T == 2 and HAS[cards[0]] and HAS[cards[5]]'))
+check('9c not a card that is put away, and not the control card', rt.eval('not HAS[cards[1]] and not HAS[win]'))
+rt.execute('cards[5].shown = false T2 = B.TileBoxes()')
+check('9d asked again: the same list, made anew', rt.eval('T2 == T and #T2 == 1 and T2[1] == cards[0]'))
+rt = boxes('combined')
+check('9e one bag window: the window itself', rt.eval('#B.TileBoxes() == 1 and B.TileBoxes()[1] == win'))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

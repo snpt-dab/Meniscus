@@ -1037,6 +1037,23 @@ function layout()
     end
 end
 
+-- Where the tiles are (0.1.1068), for a tooltip put in the console's
+-- corner (Tooltip.lua, `ns.TipLeftOf`): with separate bags every card that is
+-- up (the control card holds no tiles), else the window. One kept list.
+local tileBoxes = {}
+function B.TileBoxes()
+    for i = #tileBoxes, 1, -1 do tileBoxes[i] = nil end
+    if not (win and win:IsShown()) then return tileBoxes end
+    if B.db and B.db.mode == "separate" then
+        for _, card in pairs(cards) do
+            if card:IsShown() then tileBoxes[#tileBoxes + 1] = card end
+        end
+    else
+        tileBoxes[1] = win
+    end
+    return tileBoxes
+end
+
 -- ── Footer / refresh ──────────────────────────────────────────────────────
 local function moneyText(c)
     if not num(c) then return "" end
