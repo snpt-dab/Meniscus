@@ -512,6 +512,33 @@ end
 function AR.Ordinary(lvl, k)
     return max(1, floor((k or 1) * AR.BaseHealth(lvl) + 0.5)), max(1, AR.BaseHit(lvl))
 end
+-- AN ATTACK IS THE DAMAGE IT DEALS; HEALTH IS SQUISHED TO IT (0.1.1070).
+-- Until now a card said 7 attack and 52 health and its blow took 23: every
+-- attack and spell of a fight was multiplied by one number worked out from
+-- who was in it (AR.PaceOf, 2.9 to 4.6 for the player's party), because
+-- the game's health grows faster by the level than its hits do. Told so,
+-- the player: "i really feel like maybe the HP for the mobs should be
+-- scaled instead then, since that's obfuscated from the player. this makes
+-- sense technically, but it's confusing on its face, because the attack
+-- for cards is shown. can we squish all mob card HP to accommodate?
+-- obviously i don't want to squish everything so that my party always
+-- wins, but for level 1-3 ish i should still be able to win almost all of
+-- them". So nothing is multiplied in a fight any more, and EVERYONE'S
+-- health (a card's and an enemy's alike, or one side would never fall)
+-- and what Spirit heals are a share of what they were: at every level an
+-- ordinary creature has AR.HEALTH_HITS times the health an ordinary one
+-- hits for. A creature's SHAPE (its stats, how it compares with others of
+-- its level) is as it was. 3: MEASURED, the player's own fights are as
+-- long as they were, and a round shorter by level 10 (dist/ARENA.md); the
+-- number is Claude's.
+-- (nil: health as it is in the world and attacks at the fight's pace, the
+-- way of before, which the older checks' fights were written down in.)
+AR.HEALTH_HITS = 3
+function AR.Squish(lvl)
+    if not AR.HEALTH_HITS then return 1 end
+    lvl = (plain(lvl) and lvl >= 1) and lvl or 1
+    return AR.HEALTH_HITS * AR.BaseHit(lvl) / AR.BaseHealth(lvl)
+end
 -- A fighter's numbers from its stats: what it is born with (`f.born`), the
 -- points spent on it (`pts`, or none) and what its card's tier multiplies
 -- everything by (`mul`).
@@ -536,6 +563,7 @@ function AR.Build(f, pts, mul, lv)
     f.dodge = (s.agi - AR.ORDINARY) * AR.DODGE_PT
     if lv then
         local hp, atk = AR.Ordinary(lv, f.k)
+        hp = hp * AR.Squish(lv)
         local function at(stat, ord) return max(1, floor(stat / AR.ORDINARY * ord * mul + 0.5)) end
         f.hp, f.atk, f.spell = at(s.sta, hp), at(s.str, atk), at(s.int, atk)
         f.heal = max(1, floor(s.spi * AR.MEND_PT * hp * mul + 0.5))
@@ -544,9 +572,10 @@ function AR.Build(f, pts, mul, lv)
     -- as it is in the world: the numbers it was made with (points are a
     -- card's, and a card always has a level)
     local function of(base) return max(1, floor(base * mul + 0.5)) end
-    f.hp, f.atk = of(f.hp0), of(f.atk0)
+    local sq = AR.Squish(o.lvl or f.lvl)
+    f.hp, f.atk = of(f.hp0 * sq), of(f.atk0)
     f.spell = of(b.int == b.str and f.atk0 or b.int * o.atk / AR.ORDINARY)
-    f.heal = max(1, floor(b.spi * AR.MEND_PT * o.hp * mul + 0.5))
+    f.heal = max(1, floor(b.spi * AR.MEND_PT * o.hp * sq * mul + 0.5))
     return f
 end
 -- A fighter just made is given the stats it is born with. `lvl`: its level
@@ -554,7 +583,7 @@ end
 function AR.Shape(f, lvl, k)
     local ordHp, ordAtk = AR.Ordinary(lvl, k)
     f.k = k or 1
-    f.ord = { hp = ordHp, atk = ordAtk }
+    f.ord = { hp = ordHp, atk = ordAtk, lvl = lvl }
     f.hp0, f.atk0 = f.hp, f.atk
     local strength = AR.ORDINARY * f.atk / f.ord.atk
     f.born = {
@@ -2481,7 +2510,10 @@ end
 -- How much harder than its card a blow lands in THIS fight, so that it
 -- takes about AR.HITS blows to bring a fighter down whatever the levels.
 -- The same for everyone in the fight, and the same in the trial fights.
+-- NOT AT ALL since 0.1.1070: health is squished instead (AR.HEALTH_HITS),
+-- and an attack is the damage it deals.
 function AR.PaceOf(fighters)
+    if AR.HEALTH_HITS then return 1 end
     local hp, atk = 0, 0
     for _, f in ipairs(fighters) do hp, atk = hp + f.hp, atk + f.atk end
     if atk <= 0 then return 1 end

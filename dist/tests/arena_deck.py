@@ -300,6 +300,8 @@ def fresh(before='', three=True, dice=False):
     r.execute('SND_FILE = AR.SND_FILE; AR.SND_FILE = {}')
     # (and every older check's enemies stand two to a row, as they did when its fights were written down: three to a row, since 0.1.1056, is section 63's)
     r.execute('PACK_ROW = AR.PACK_ROW; AR.PACK_ROW = 2')
+    # (and in every older check health is as it is in the world and attacks land at the fight's pace: health squished to the attack, since 0.1.1070, is section 73's)
+    r.execute('HEALTH_HITS = AR.HEALTH_HITS; AR.HEALTH_HITS = nil')
     # (and in every older check everyone acts once a round, a boss twice: further turns by Agility, since 0.1.1059, are section 67's)
     r.execute('HASTE_MOST = AR.HASTE.most; AR.HASTE.most = 1; ROUND_WORDS = AR.RoundWords; AR.RoundWords = function(r) return "ROUND " .. tostring(r) end')
     if not dice:
@@ -8818,6 +8820,43 @@ check('72e always on: with Heft its attacks add a share of its health (an Attack
       (ke('heft'), ke('heftBig'), ke('heftBolt'), ke('bolt72'), ke('heftBarge'), ke('heftMaul'), ke('cara'), ke('caraBig')))
 check('72f their words at a level: the share grown by the level alone, nothing of a weapon in it (a Maul\'s line has the axe\'s share)',
       ke('lines72') == ke('want72') and ke('maulLines') is True, (ke('lines72'), ke('want72')))
+# 73. AN ATTACK IS THE DAMAGE; HEALTH IS SQUISHED TO IT (0.1.1070). The player: "i really feel like maybe the HP for the mobs should be scaled instead then, since that's
+# obfuscated from the player. this makes sense technically, but it's confusing on its face, because the attack for cards is shown. can we squish all mob card HP to accommodate?"
+kx(r"""
+AR.HASTE.most = 1
+knob73 = tostring(HEALTH_HITS) .. "/" .. tostring(AR.HEALTH_HITS); AR.HEALTH_HITS = HEALTH_HITS
+function near73(x, y) return math.abs(x - y) < 1e-9 end
+sq73 = near73(AR.Squish(1), 3 * 5 / 48) and near73(AR.Squish(10), 3 * AR.BaseHit(10) / AR.BaseHealth(10)) and near73(AR.Squish(nil), AR.Squish(1)) and near73(AR.Squish(0), AR.Squish(1))
+function born73(lvl, hpX, keys) local f = { name = "Made Up", hp = math.floor(AR.BaseHealth(lvl) * (hpX or 1) + 0.5), atk = AR.BaseHit(lvl), keys = keys or {} }; return AR.Shape(f, lvl, 1) end
+function says73(f) return f.atk .. "/" .. f.hp end
+w5 = born73(5); world5 = says73(w5); big5 = says73(born73(5, 2)); world1 = says73(born73(1)); world60 = says73(born73(60))
+c5 = born73(5); AR.Build(c5, nil, 1, 1); card1 = says73(c5); AR.Build(c5, nil, 1, 10); card10 = says73(c5); AR.Build(c5, nil, 1.25, 10); card10leg = says73(c5); AR.Build(c5, { str = 0, sta = AR.ORDINARY, agi = 0, int = 0, spi = 0 }, 1, 10); card10sta = says73(c5)
+-- (what Spirit heals is squished with it: a healer's, in the world and as a card)
+h5 = born73(5, 1, { mend = true }); healWorld = h5.heal; AR.Build(h5, nil, 1, 5); healCard = h5.heal
+pal = AR.Friend({ n = "Pal", c = "WARRIOR", l = 10 }, 1); palSays = says73(pal)
+-- the way of before, for the same ones
+AR.HEALTH_HITS = nil
+o5 = born73(5); old5 = says73(o5); oh5 = born73(5, 1, { mend = true }); oldHealWorld = oh5.heal; AR.Build(oh5, nil, 1, 5); oldHealCard = oh5.heal; oldSq = AR.Squish(5)
+oldPace = AR.PaceOf({ mk("A", 1000, 100), mk("Foe", 1000, 50) }); oldHit = first(AR.Battle({ mk("A", 1000, 100) }, mk("Foe", 1000, 50), K(0.5), true), 1)
+AR.HEALTH_HITS = HEALTH_HITS
+-- a fight: nothing is multiplied
+newPace = AR.PaceOf({ mk("A", 1000, 100), mk("Foe", 1000, 50) }); newHit = first(AR.Battle({ mk("A", 1000, 100) }, mk("Foe", 1000, 50), K(0.5), true), 1); newHitTop = first(AR.Battle({ mk("A", 1000, 100) }, mk("Foe", 1000, 50), K(0.9999), true), 1); newHit7 = first(AR.Battle({ mk("A", 100, 7) }, mk("Foe", 100, 5), K(0.5), true), 1)
+took73 = nil; for _, e in ipairs(AR.Battle({ mk("A", 1000, 100) }, mk("Foe", 1000, 50), K(0.5), true).events) do if e.k == "hit" and e.t == 1 and not took73 then took73 = e.dmg end end
+venom73 = nil; do local r = AR.Battle({ mk("A", 1000, 40, { venom = true }, { { w = "always", d = "venom" } }) }, mk("Foe", 1000, 5), K(0.5), true); for _, e in ipairs(r.events) do if e.k == "tick" and not venom73 then venom73 = e.dmg end end end
+AR.HEALTH_HITS = nil
+AR.HASTE.most = 1
+""")
+check('73a health is squished to the attack: at every level an ordinary creature has three times the health an ordinary one hits for (15 at level 1, 36 at level 5, 318 at level 60), its attack as it was; one of twice the health has twice that; the older checks run on the way of before',
+      ke('knob73') == '3/nil' and ke('sq73') is True and ke('world1') == '5/15' and ke('world5') == '12/36' and ke('big5') == '12/72' and ke('world60') == '106/318' and ke('old5') == '12/' + str(30 + 5 * 18 + int(25 * 0.9)) and ke('oldSq') == 1,
+      (ke('knob73'), ke('sq73'), ke('world1'), ke('world5'), ke('big5'), ke('world60'), ke('old5'), ke('oldSq')))
+check('73b a card is squished at its own level: the same creature as a card of level 1 has 5 and 15, of level 10 21 and 63; a tier\'s share and a point of Stamina count as before; a player\'s card the same',
+      ke('card1') == '5/15' and ke('card10') == '21/63' and ke('card10leg') == '26/79' and ke('card10sta') == '21/126' and ke('palSays') == '21/63', (ke('card1'), ke('card10'), ke('card10leg'), ke('card10sta'), ke('palSays')))
+check('73c what Spirit heals is squished by as much, in the world and on a card',
+      ke('oldHealWorld') > ke('healWorld') > 0 and abs(ke('healWorld') - ke('oldHealWorld') * 3 * 12 / 142) <= 0.5 and abs(ke('healCard') - ke('oldHealCard') * 3 * 12 / 142) <= 0.5 and ke('healCard') < ke('oldHealCard'),
+      (ke('healWorld'), ke('oldHealWorld'), ke('healCard'), ke('oldHealCard')))
+check('73d and nothing is multiplied in a fight: an attack of 100 takes 77 on middling dice and 99 on the best (one of 7 takes 5), the enemy\'s of 50 takes 38, a poison is its share of the attack; the way of before made the 77 well over twice that',
+      ke('newPace') == 1 and ke('newHit') == 77 and ke('newHitTop') == 99 and ke('newHit7') == 5 and ke('took73') == 38 and ke('venom73') == 10 and ke('oldPace') > 2 and ke('oldHit') == int(100 * 0.775 * ke('oldPace')) > 200,
+      (ke('newPace'), ke('newHit'), ke('newHitTop'), ke('newHit7'), ke('took73'), ke('venom73'), ke('oldPace'), ke('oldHit')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
 
