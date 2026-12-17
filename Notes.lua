@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1053] = {
+        "In a fight, your weapon enchant is now offered in the same place as your self buff: the self buff while it is missing, then the enchant once the buff is on and the enchant is missing. The party frames no longer sit a row higher for it. /men oneplace old gives the enchant its own pill again.",
+        "The one-place test plate below the middle of the screen is gone, with /men onetest.",
+    },
     [1052] = {
         "Fixed: the talents window opened in a fight came up in the middle of the screen and moved to its place as the fight ended. Opened by the spellbook's Talents button, the mark above the console or the talents key, it now comes up in its place.",
         "Fixed: the pet training mark could come up at every login for skills the pet already knows.",

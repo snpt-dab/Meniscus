@@ -99,6 +99,7 @@ function M:SetFrameLevel(n) assert(type(n) == "number") self.level = n end
 function M:SetClipsChildren(v) self.clips = v end
 function M:Hide() self.shown = false end
 function M:Show() self.shown = true end
+function M:IsShown() return self.shown end
 function M:EnableMouse(v) self.mouse = v end
 function M:RegisterEvent(e) EVENTS[e] = self end
 function M:RegisterUnitEvent(e) EVENTS[e] = self end
@@ -331,7 +332,7 @@ function M:CreateMaskTexture() return CreateFrame("MaskTexture", nil, self) end
 function M:CreateLine() return CreateFrame("Line", nil, self) end
 function M:AddMaskTexture() end
 function M:SetBlendMode() end
-function M:SetVertexColor(r, g, b, a) self.va = a end
+function M:SetVertexColor(r, g, b, a) self.va = a self.vn = (self.vn or 0) + 1 end
 function M:SetWordWrap() end
 function M:SetTextColor() end
 function M:SetThickness() end
@@ -467,7 +468,11 @@ check('with the enchant pill: that one stands a row over it, on the same middle'
 check('one over the other: this one still on the usual line, nothing of the two overlapping', fr[3] == 110 and br[3] >= fr[2], (fr, br))
 check('one buff, and no enchant known: one row is counted', G.QB.FightRows() == 1, G.QB.FightRows())
 lua.execute('KNOWN["Rockbiter Weapon"] = { spellID = 8017, iconID = 1 }')
-check('one buff and an enchant known: two rows are counted for the party to clear', G.QB.FightRows() == 2, G.QB.FightRows())
+# (0.1.1053: the enchant stands in the buff's place; a row of its own only the old way)
+check('one buff and an enchant known: still one row, the enchant in the buff\'s place', G.QB.FightRows() == 1, G.QB.FightRows())
+lua.execute('MinimalUIDB.oneplaceOld = true')
+check('the old way asked for: two rows are counted for the party to clear', G.QB.FightRows() == 2, G.QB.FightRows())
+lua.execute('MinimalUIDB.oneplaceOld = nil')
 lua.execute('SKIP["Weapon imbue"] = true')
 check('the enchant switched off by the player: one row again', G.QB.FightRows() == 1, G.QB.FightRows())
 lua.execute('SKIP["Weapon imbue"] = nil KNOWN["Rockbiter Weapon"] = nil')
@@ -511,7 +516,10 @@ check('two buffs: the first keeps the pill place', abs((f1[0] + f1[1]) / 2 - 100
 check('two buffs: the second stands a row over the first, on the same middle', abs((f2[0] + f2[1]) / 2 - 1000) < 0.01 and abs(f2[3] - f1[3] - G.QB.ROW_STEP) < 0.01, (f1, f2))
 check('two buffs: the enchant pill stands a row over the second, on the same middle', abs((br[0] + br[1]) / 2 - 1000) < 0.01 and abs(br[3] - f2[3] - G.QB.ROW_STEP) < 0.01, (f2, br))
 lua.execute('KNOWN["Rockbiter Weapon"] = { spellID = 8017, iconID = 1 }')
-check('two buffs and an enchant known: three rows counted', G.QB.FightRows() == 3, G.QB.FightRows())
+check('two buffs and an enchant known: two rows counted, the enchant in the first one\'s place', G.QB.FightRows() == 2, G.QB.FightRows())
+lua.execute('MinimalUIDB.oneplaceOld = true')
+check('two buffs and an enchant known, the old way: three rows', G.QB.FightRows() == 3, G.QB.FightRows())
+lua.execute('MinimalUIDB.oneplaceOld = nil')
 lua.execute('KNOWN["Rockbiter Weapon"] = nil')
 UFS = io.open(os.path.join(ADDON, 'UnitFrames.lua'), encoding='utf-8').read()
 room = L.LuaRuntime(unpack_returned_tuples=True)
@@ -606,103 +614,285 @@ rt, ok = session(made=WEARS % 4444)
 logged = [s for s in [rt.globals().MinimalUIDB['selffight'][i] for i in range(1, len(rt.globals().MinimalUIDB['selffight']) + 1)] if 'learned' in s]
 check('8m each number is written down once', logged == ['learned: Water Shield carries the number 4444'], logged)
 
-# 9. One place for two pills: the trial (0.1.907, /men onetest). The enchant's
-# casting button is hung on the container as the guard is, over the buff's.
-def rig(before=''):
+# 9. (0.1.1053) The weapon enchant in the self buff's place. Its casting
+# button is hung on the container as the guard is, over the buff's; its face
+# is under a clip the game opens with the buff on; whether the ENCHANT is
+# missing is read by us, in a fight too. The fight's start is run by the
+# file's own lines (the part of the event handler, and QB.FightLook).
+I1 = SRC.index('                local okC, c = pcall(fightCast)')
+I2 = SRC.index('                    pcall(QB.FightLook)\n                end\n', SRC.index('                fightCarried = okS and QB.SelfCarried() == true'))
+HANDLER = SRC[I1:I2] + '                    pcall(QB.FightLook)\n                end\n'
+I3 = SRC.index('        if e == "PLAYER_REGEN_ENABLED" and fightCarried then')
+OVER = SRC[I3:SRC.index('        end\n', I3)] + '        end\n'
+LOOK = SRC[SRC.index('function QB.FightLook()'):SRC.index('-- (force: a cast to set the pill up for as a fight begins, see above)')]
+RIG = r"""
+fightArmed, fightCarried = false, false
+IMBUED = true                       -- true: the enchant is on; false: missing; "x": can't be told
+function imbued() if IMBUED == "x" then error("no") end return IMBUED end
+FIGHTCAST = { spell = "Rockbiter Weapon", unit = "player", icon = 136086 }
+function fightCast() return FIGHTCAST end
+shown = {}
+function wipe(t) for k in pairs(t) do t[k] = nil end end
+function QB.Refresh(self, c)
+  btn:SetAttribute("type", "spell") btn:SetAttribute("spell", c.spell)
+  QB.Place() btn:Show()
+end
+LAID = 0
+ns.modules = { UnitFrames = { LayoutParty = function() LAID = LAID + 1 end } }
+""" + LOOK + """
+function begins()
+  if not InCombatLockdown() then
+""" + HANDLER + """
+  end
+  combat = true
+end
+function ends()
+  combat = false
+  local e = "PLAYER_REGEN_ENABLED"
+  QB.SelfDisarm()
+""" + OVER + """
+  if fightArmed then fightArmed = false btn:SetAttribute("type", nil) btn:Hide() end
+end
+function look() QB.FightLook() if QB.SelfMapLook then QB.SelfMapLook() end end
+"""
+def rig(before='', known=True, timers=True):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
-    r.execute('KNOWN["Rockbiter Weapon"] = { spellID = 8017, iconID = 136086 } ' + before)
+    r.execute(('KNOWN["Rockbiter Weapon"] = { spellID = 8017, iconID = 136086 } ' if known else '') + before)
     r.execute(CHUNK)
-    for f in list(r.globals().TIMERS.values()):
-        f()
-    r.execute('TIMERS = {} ON = nil game()')
+    r.execute(RIG)
+    if timers:
+        for f in list(r.globals().TIMERS.values()):
+            f()
+    r.execute('TIMERS = {} ON = nil game() btn:Hide()')
     return r
-def olog(r):
-    t = r.globals().MinimalUIDB['onetest']
+def rlog(r):
+    t = r.globals().MinimalUIDB['selffight']
     return [t[i] for i in range(1, len(t) + 1)] if t else []
 def who(r, x, y):
-    return r.eval('(function() local w = hit(%s, %s) return w and (w.name or w.kind) or "nothing" end)()' % (x, y))
+    return r.eval('(function() local w = hit(%s, %s) return w and (w.name or (w.mouse and not w.secure and "guard") or w.kind) or "nothing" end)()' % (x, y))
+def RR(r, name):
+    q = r.eval('rect(%s)' % name)
+    return [q[i] for i in range(1, 5)]
+def faces(r, sfx=''):
+    r.execute("""fB = find("FontString", function(w) return w.text == "Lightning Shield" end).parent
+fE = find("FontString", function(w) return w.text == "Rockbiter Weapon" and w.parent ~= btn end)
+fE = fE and fE.parent""")
+# what of a face is seen: its room under its clips, and nothing with a wrap or holder at no strength
+def sees(r, f):
+    w, h = r.eval('seen(%s)' % f)
+    faint = r.eval('(function() local q = %s while q do if q.alpha == 0 then return true end q = q.parent end return false end)()' % f)
+    return (0, 0) if faint else (w, h)
+def setb(r, on, imb=None):
+    if imb is not None:
+        r.execute('IMBUED = %s' % imb)
+    r.execute('ON = %s game() look()' % (on if on else 'nil'))
+def count(r, what):
+    return r.eval('MinimalUIDB.oneplace and MinimalUIDB.oneplace[%r] or 0' % what)
+
 rt = rig()
-check('9a nothing is built until asked for', rt.eval('MeniscusOneTest') is None and rt.eval('MinimalUIDB.onetest') is None)
-check('9b there is a command, and the help speaks of it', rt.eval('type(ns.commands.onetest)') == 'function'
-      and '"/men onetest [off]' in io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read())
-rt.execute('ns.commands.onetest("")')
-lg = olog(rt)
-check('9c built, the game refusing nothing', rt.eval('MeniscusOneTest ~= nil and QB.OneTest.ok == true') is True and not any('REFUSED' in s for s in lg), lg)
-check('9d it says which two spells', any(s == 'buff Lightning Shield | enchant Rockbiter Weapon' for s in lg), lg)
-check('9e kept on for the next login', rt.eval('MinimalUIDB.onetestOn') is True and 'look below the middle' in rt.eval('PRINTED[#PRINTED]'))
-check('9f the pills in use are not touched: their own container, their own buttons', rt.eval('MeniscusOneGate ~= MeniscusSelfBuffGate and MeniscusOneTestCast ~= MeniscusSelfBuffCast') is True)
-check('9g both buttons cast their own spell on you', rt.eval('MeniscusOneTestCast.attr.spell') == 'Lightning Shield' and rt.eval('MeniscusOneTestCast2.attr.spell') == 'Rockbiter Weapon'
-      and rt.eval('MeniscusOneTestCast.attr.type') == 'spell' and rt.eval('MeniscusOneTestCast2.attr.unit') == 'player')
-check('9h the enchant\'s button lies over the buff\'s', rt.eval('MeniscusOneTestCast2.level > MeniscusOneTestCast.level') is True)
-r0 = [rt.eval('rect(MeniscusOneTest)')[i] for i in range(1, 5)]
-mx, my = (r0[0] + r0[1]) / 2, (r0[2] + r0[3]) / 2
-# the buff missing
-rt.execute('ON = nil game()')
-e = [rt.eval('rect(MeniscusOneTestCast2)')[i] for i in range(1, 5)]
-check('9i buff missing: the enchant\'s button is a line one unit high at the top', abs((e[2] - e[3]) - 1) < 1e-6 and abs(e[2] - r0[2]) < 1e-6 and abs(e[0] - r0[0]) < 1e-6 and abs(e[1] - r0[1]) < 1e-6, e)
-check('9j and the buff\'s button takes a click on the spot', who(rt, mx, my) == 'MeniscusOneTestCast' and who(rt, r0[0] + 2, r0[3] + 1) == 'MeniscusOneTestCast' and who(rt, r0[1] - 1, r0[2] - 2) == 'MeniscusOneTestCast', who(rt, mx, my))
-def faceSeen(r, word):
-    return r.eval('(function() local w, h = seen(find("FontString", function(x) return x.text == "%s" end).parent) return w * h end)()' % word)
-check('9k the buff\'s face is seen whole, the enchant\'s not at all (a line)', faceSeen(rt, 'Lightning Shield') >= 190 * 22 - 1e-6 and faceSeen(rt, 'Rockbiter Weapon') <= 190 + 1e-6, (faceSeen(rt, 'Lightning Shield'), faceSeen(rt, 'Rockbiter Weapon')))
-# the buff on
-rt.execute('ON = 324 game()')
-e = [rt.eval('rect(MeniscusOneTestCast2)')[i] for i in range(1, 5)]
-check('9l buff on: the enchant\'s button is the whole spot', all(abs(e[i] - r0[i]) < 1e-6 for i in range(4)), (e, r0))
-check('9m and takes the click everywhere on it', who(rt, mx, my) == 'MeniscusOneTestCast2' and who(rt, r0[0] + 2, r0[3] + 1) == 'MeniscusOneTestCast2' and who(rt, r0[1] - 1, r0[2] - 2) == 'MeniscusOneTestCast2', who(rt, mx, my))
-check('9n the enchant\'s face is seen whole, the buff\'s not at all', faceSeen(rt, 'Rockbiter Weapon') >= 190 * 22 - 1e-6 and faceSeen(rt, 'Lightning Shield') == 0, (faceSeen(rt, 'Rockbiter Weapon'), faceSeen(rt, 'Lightning Shield')))
-check('9o outside the spot nothing of the rig takes the mouse', who(rt, r0[0] - 3, my) == 'nothing' and who(rt, r0[1] + 3, my) == 'nothing' and who(rt, mx, r0[3] - 3) == 'nothing' and who(rt, mx, r0[2] + 3) == 'nothing')
-# in a fight: the game sizes it; nothing of ours is asked of a casting button
-rt.execute('combat = true ON = nil game()')
-check('9p in a fight, the buff gone: the click is the buff\'s again', who(rt, mx, my) == 'MeniscusOneTestCast')
-rt.execute('ON = 324 game()')
-check('9q in a fight, the buff back: the enchant\'s', who(rt, mx, my) == 'MeniscusOneTestCast2')
-# the record of clicks
-rt.execute('combat = false ON = nil game() click(MeniscusOneTestCast) NOW = NOW + 0.2 EVENTS.UNIT_SPELLCAST_SUCCEEDED.script(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "x", 324)')
-lg = olog(rt)
-check('9r a click is written once, at the press, with what could be read', lg[-2:] == ['out of a fight, Lightning Shield missing: the buff\'s button took the click', '   then cast: Lightning Shield'], lg[-3:])
-rt.execute('ON = 324 game() NOW = NOW + 5 click(MeniscusOneTestCast2) NOW = NOW + 0.2 EVENTS.UNIT_SPELLCAST_SUCCEEDED.script(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "x", 8017)')
-lg = olog(rt)
-check('9s the other button, the buff on', lg[-2:] == ['out of a fight, Lightning Shield on: the enchant\'s button took the click', '   then cast: Rockbiter Weapon'], lg[-3:])
-check('9s2 two clicks so far, two lines: the release is not written', sum(1 for s in lg if 'took the click' in s) == 2, lg)
-rt.execute('click(MeniscusOneTestCast2) NOW = NOW + 30 EVENTS.UNIT_SPELLCAST_SUCCEEDED.script(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "x", 324)')
-lg = olog(rt)
-check('9s3 a click that cast nothing, and a cast half a minute on: not its outcome', lg[-1].endswith("the enchant's button took the click"), lg[-2:])
-k = len(lg)
-rt.execute('NOW = NOW + 30 EVENTS.UNIT_SPELLCAST_SUCCEEDED.script(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "x", 324)')
-check('9t a cast long after a click is not written as its outcome', len(olog(rt)) == k)
-rt.execute('combat = true click(MeniscusOneTestCast2) EVENTS.UNIT_SPELLCAST_SUCCEEDED.script(nil, "UNIT_SPELLCAST_SUCCEEDED", "player", "x", 9999)')
-lg = olog(rt)
-check('9u in a fight the buff is not read; a spell with no name is written by its number', lg[-2:] == ['in a fight: the enchant\'s button took the click', '   then cast: 9999'], lg[-3:])
-rt.execute('combat = false for _, f in ipairs(TIMERS) do f() end')
-check('9v its height is written down once', sum(1 for s in olog(rt) if s.startswith('the enchant\'s button\'s height reads: 22')) == 1, olog(rt)[-2:])
-# asked again, switched off, asked in a fight
-rt.execute('ns.commands.onetest("")')
-check('9w asked again: nothing made twice', rt.eval('(function() local c = 0 for _, w in ipairs(ALL) do if w.name == "MeniscusOneTestCast2" then c = c + 1 end end return c end)()') == 1)
-rt.execute('ns.commands.onetest("off")')
-check('9x off: put away, and not built at the next login', rt.eval('MeniscusOneTest.shown') is False and rt.eval('MinimalUIDB.onetestOn') is None)
-check('9y put away, nothing of it takes the mouse', who(rt, mx, my) == 'nothing')
-rt.execute('ns.commands.onetest("")')
-check('9y2 on again: shown', rt.eval('MeniscusOneTest.shown') is True and rt.eval('MinimalUIDB.onetestOn') is True)
-rt = rig()
-rt.execute('combat = true ns.commands.onetest("")')
-check('9z in a fight it is not built, and says so', rt.eval('MeniscusOneTest') is None and 'leave the fight' in rt.eval('PRINTED[#PRINTED]'))
-# a game that refuses a guarded frame on a container: said plainly, nothing half made takes the mouse
+lg = rlog(rt)
+check('9a made ahead of the first fight with the pill, the game refusing nothing',
+      rt.eval('MeniscusSelfBuffCastB ~= nil') is True and "the weapon enchant's part built" in lg and not any('REFUSED' in x for x in lg), lg)
+check('9b its button is put away until a fight has the enchant', rt.eval('MeniscusSelfBuffCastB.shown') is False)
+check('9c there is a command, and the help speaks of it', rt.eval('type(ns.commands.oneplace)') == 'function'
+      and '"/men oneplace [old | new]' in io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read())
+check('9d the trial is gone: no command, no rig, no help line', rt.eval('ns.commands.onetest') is None and rt.eval('QB.OneTest') is None
+      and 'onetest [off]' not in io.open(os.path.join(ADDON, 'Panel.lua'), encoding='utf-8').read() and 'MeniscusOneTest' not in SRC)
+check('9e one row is counted', rt.eval('QB.FightRows()') == 1 and rt.eval('QB.OnePlace()') is True)
+rt.execute('begins()')
+faces(rt)
+check('9f a fight begins: the enchant is taken by the buff\'s pill, the usual pill stands down',
+      rt.eval('fightCarried == true and fightArmed == false') is True and rt.eval('btn.shown') is False,
+      (rt.eval('fightCarried'), rt.eval('fightArmed'), rt.eval('btn.shown')))
+check('9f1 its key still casts the enchant on you (the pill itself not shown)', rt.eval('btn.attr.type') == 'spell' and rt.eval('btn.attr.spell') == 'Rockbiter Weapon'
+      and rt.eval('btn.attr.unit') == 'player')
+check('9f2 and is left where it stands, not raised a row', RR(rt, 'btn')[3] == 110, RR(rt, 'btn'))
+a = rt.eval('MeniscusSelfBuffCastB.attr')
+check('9g its button casts the enchant on you, and is there', a['type'] == 'spell' and a['spell'] == 'Rockbiter Weapon' and a['unit'] == 'player'
+      and rt.eval('MeniscusSelfBuffCastB.shown') is True)
+check('9h it lies over the buff\'s button and its guard', rt.eval('MeniscusSelfBuffCastB.level > MeniscusSelfBuffCast.level') is True)
+check('9i the enchant\'s face says the enchant, with its picture', rt.eval('fE ~= nil') is True
+      and rt.eval('find("Texture", function(w) return w.texture == 136086 and w.parent == fE end) ~= nil') is True)
+spot = RR(rt, 'MeniscusSelfBuffCast')
+W9, H9 = spot[1] - spot[0], spot[2] - spot[3]
+mx, my = (spot[0] + spot[1]) / 2, (spot[2] + spot[3]) / 2
+check('9j the pill stands where the usual pill does', abs(mx - 1000) < 0.01 and spot[3] == 110, spot)
+check('9k both faces lie on the one spot', RR(rt, 'fB') == spot and RR(rt, 'fE') == spot, (RR(rt, 'fB'), RR(rt, 'fE'), spot))
+corners = [(spot[0] + 0.5, spot[3] + 0.5), (spot[1] - 0.5, spot[3] + 0.5), (spot[0] + 0.5, spot[2] - 1.5), (spot[1] - 0.5, spot[2] - 1.5), (mx, my)]
+def all_who(r):
+    return sorted(set(who(r, x, y) for x, y in corners))
+# buff missing, enchant on
+setb(rt, None, 'true')
+check('9l buff missing, enchant on: the buff\'s face alone', sees(rt, 'fB') == (W9, H9) and 0 in sees(rt, 'fE'), (sees(rt, 'fB'), sees(rt, 'fE')))
+check('9m and the buff\'s button takes the click all over the spot', all_who(rt) == ['MeniscusSelfBuffCast'], all_who(rt))
+e = RR(rt, 'MeniscusSelfBuffCastB')
+check('9n the enchant\'s button is one unit high there, never less than nothing', e[2] - e[3] == 1 and e[1] - e[0] == W9, e)
+# buff missing, enchant missing: the buff first
+setb(rt, None, 'false')
+check('9o both missing: the buff\'s face alone, its button takes the click', sees(rt, 'fB') == (W9, H9) and 0 in sees(rt, 'fE')
+      and all_who(rt) == ['MeniscusSelfBuffCast'], (sees(rt, 'fB'), sees(rt, 'fE'), all_who(rt)))
+ce = RR(rt, 'fE.parent')
+check('9p both missing: the enchant\'s clip is a sliver left of everything, no size under nothing', ce[1] - ce[0] == 1 and ce[1] <= spot[0] - 22 and ce[2] > ce[3], ce)
+# buff on, enchant missing
+setb(rt, 324, 'false')
+check('9q buff on, enchant missing: the enchant\'s face alone, whole', sees(rt, 'fE') == (W9, H9) and 0 in sees(rt, 'fB'), (sees(rt, 'fE'), sees(rt, 'fB')))
+ce = RR(rt, 'fE.parent')
+check('9r its clip reaches the halo\'s 22 past every edge', ce[0] <= spot[0] - 22 and ce[1] >= spot[1] + 22 and ce[2] >= spot[2] + 22 and ce[3] <= spot[3] - 22, (ce, spot))
+check('9s and the enchant\'s button takes the click all over the spot', all_who(rt) == ['MeniscusSelfBuffCastB']
+      and who(rt, mx, spot[2] - 0.5) == 'MeniscusSelfBuffCastB', all_who(rt))
+check('9t exactly the spot', RR(rt, 'MeniscusSelfBuffCastB') == spot, RR(rt, 'MeniscusSelfBuffCastB'))
+# buff on, enchant on
+setb(rt, 324, 'true')
+check('9u both on: nothing is seen', 0 in sees(rt, 'fE') and 0 in sees(rt, 'fB'), (sees(rt, 'fE'), sees(rt, 'fB')))
+check('9v both on: the spot is dead to the mouse (a guard, no casting button)', all_who(rt) == ['guard'], all_who(rt))
+# all of it once more in the fight's own order, nothing guarded touched (the stand-in raises)
+check('9w the fight is on', rt.eval('combat') is True)
+setb(rt, None, 'false')
+st1 = (sees(rt, 'fB') == (W9, H9), all_who(rt))
+setb(rt, 324)
+st2 = (sees(rt, 'fE') == (W9, H9), all_who(rt))
+setb(rt, 324, 'true')
+st3 = (0 in sees(rt, 'fE'), all_who(rt))
+setb(rt, None)
+st4 = (sees(rt, 'fB') == (W9, H9), all_who(rt))
+check('9x in a fight: buff cast, then the enchant, then the buff lost again', st1 == (True, ['MeniscusSelfBuffCast']) and st2 == (True, ['MeniscusSelfBuffCastB'])
+      and st3 == (True, ['guard']) and st4 == (True, ['MeniscusSelfBuffCast']), (st1, st2, st3, st4))
+# whether the enchant is on can't be told: as if it were on
+setb(rt, 324, '"x"')
+check('9y the enchant can\'t be told: not offered, the spot dead', 0 in sees(rt, 'fE') and all_who(rt) == ['guard'], (sees(rt, 'fE'), all_who(rt)))
+# the world map
+setb(rt, 324, 'false')
+rt.execute('MAP = true look()')
+check('9z the map open: nothing seen, the spot dead', 0 in sees(rt, 'fE') and 0 in sees(rt, 'fB') and all_who(rt) == ['guard'], (sees(rt, 'fE'), all_who(rt)))
+rt.execute('MAP = false look()')
+check('9A the map closed: the enchant again', sees(rt, 'fE') == (W9, H9) and all_who(rt) == ['MeniscusSelfBuffCastB'], (sees(rt, 'fE'), all_who(rt)))
+# the light: the enchant's face is lit only while it can be seen
+def lit(r, f):
+    return r.eval('(function() local n = 0 for _, w in ipairs(ALL) do if w.parent == %s and w.vn then n = n + w.vn end end return n end)()' % f)
+def run_light(r):
+    r.execute('for i = 1, 5 do MeniscusSelfBuffLight.script(MeniscusSelfBuffLight, 0.02) end')
+e0, b0 = lit(rt, 'fE'), lit(rt, 'fB')
+run_light(rt)
+e1, b1 = lit(rt, 'fE'), lit(rt, 'fB')
+setb(rt, 324, 'true')
+run_light(rt)
+e2 = lit(rt, 'fE')
+check('9B the light plays on the enchant\'s face while it is offered, and rests while it is not', e1 > e0 and e2 == e1 and b1 > b0, (e0, e1, e2, b0, b1))
+# clicks are counted, once each
+rt.execute('click(MeniscusSelfBuffCastB) click(MeniscusSelfBuffCast) click(MeniscusSelfBuffCast)')
+check('9C who took a click is on record, a click counted once', count(rt, "in a fight: the enchant's button took a click") == 1
+      and count(rt, "in a fight: the buff's button took a click") == 2 and count(rt, "a fight began: the enchant in the buff's place") == 1,
+      [(k, v) for k, v in rt.eval('MinimalUIDB.oneplace').items()])
+# the fight ends; the next has no enchant to offer (no weapon, or it can't be told)
+rt.execute('ends()')
+check('9D after the fight: nothing there', rt.eval('MeniscusSelfBuff.shown') is False and all_who(rt) == ['nothing'], all_who(rt))
+check('9D2 and the key casts nothing until the usual looking says what', rt.eval('btn.attr.type') is None and rt.eval('fightCarried') is False)
+rt.execute('FIGHTCAST = nil begins()')
+setb(rt, 324, 'false')
+check('9E a fight with no enchant to offer: its button put away, the spot dead with the buff on, nothing seen',
+      rt.eval('MeniscusSelfBuffCastB.shown') is False and rt.eval('MeniscusSelfBuffCastB.attr.type') is None
+      and rt.eval('fightCarried') is False and all_who(rt) == ['guard'] and 0 in sees(rt, 'fE') and rt.eval('btn.attr.type') is None, (all_who(rt), sees(rt, 'fE')))
+setb(rt, None)
+check('9F and the buff is offered as ever', sees(rt, 'fB') == (W9, H9) and all_who(rt) == ['MeniscusSelfBuffCast'])
+rt.execute('ends() FIGHTCAST = { spell = "Rockbiter Weapon", unit = "player", icon = 136086 }')
+# the old way, asked for
+rt.execute('ns.commands.oneplace("old")')
+check('9G the old way asked for: kept, said, the party laid out again', rt.eval('MinimalUIDB.oneplaceOld') is True and 'its own pill' in rt.eval('PRINTED[#PRINTED]')
+      and rt.eval('LAID') == 1 and rt.eval('QB.FightRows()') == 2)
+rt.execute('begins()')
+br, fr = RR(rt, 'btn'), RR(rt, 'MeniscusSelfBuffCast')
+check('9H the old way: the usual pill has the enchant, a row over the buff\'s', rt.eval('fightArmed == true and fightCarried == false') is True
+      and rt.eval('btn.shown') is True and rt.eval('btn.attr.spell') == 'Rockbiter Weapon' and abs(br[3] - fr[3] - rt.eval('QB.ROW_STEP')) < 0.01, (br, fr))
+setb(rt, 324, 'false')
+check('9I the old way: the buff\'s pill has nothing of the enchant', rt.eval('MeniscusSelfBuffCastB.shown') is False and 0 in sees(rt, 'fE')
+      and who(rt, mx, my) == 'guard', (sees(rt, 'fE'), who(rt, mx, my)))
+check('9J and it is on record', count(rt, "a fight began: the enchant on its own pill, as asked") == 1)
+rt.execute('ends() ns.commands.oneplace("new")')
+check('9K back: forgotten, said, one row', rt.eval('MinimalUIDB.oneplaceOld') is None and "self buff's place" in rt.eval('PRINTED[#PRINTED]')
+      and rt.eval('LAID') == 2 and rt.eval('QB.FightRows()') == 1)
+rt.execute('ns.commands.oneplace("")')
+check('9L asked with no word: said, nothing changed or laid out', rt.eval('MinimalUIDB.oneplaceOld') is None and rt.eval('LAID') == 2)
+rt.execute('begins()')
+check('9M and the next fight has it in one place again', rt.eval('fightCarried == true and fightArmed == false') is True and rt.eval('MeniscusSelfBuffCastB.shown') is True)
+setb(rt, 324, 'false')
+a1 = (sees(rt, 'fE') == (W9, H9), all_who(rt))
+rt.execute('ends() begins()')
+setb(rt, 324, 'false')
+a2 = (sees(rt, 'fE') == (W9, H9), all_who(rt))
+check('9M2 the enchant missing at the end of one fight and through the next: offered in both', a1 == (True, ['MeniscusSelfBuffCastB']) and a2 == a1, (a1, a2))
+rt.execute('ends()')
+# set up and not yet looked at: dead to the mouse, nothing seen
+rt.execute('QB.SelfArm(false, FIGHTCAST) ON = 324 game()')
+check('9M3 set up, before the first look: the spot dead, nothing seen', all_who(rt) == ['guard'] and 0 in sees(rt, 'fE') and rt.eval('QB.SelfCarried()') is True, all_who(rt))
+rt.execute('QB.SelfDisarm() ON = nil game()')
+check('9M4 put away: nothing taken any more', rt.eval('QB.SelfCarried()') is False)
+# asked in a fight: nothing
+rt.execute('combat = true')
+check('9N asked in a fight: nothing taken, nothing touched', rt.eval('QB.SelfCarry()') is False and rt.eval('QB.SelfArm(false, FIGHTCAST)') is False and rt.eval('QB.SelfCarried()') is False)
+rt.execute('combat = false')
+
+# a game that refuses a guarded frame on a container: the enchant keeps its own pill
 rt = rig('REFUSE_GUARDED = true')
-rt.execute('ns.commands.onetest("")')
-lg = olog(rt)
-check('9A refused: the record names the step', any(s.startswith('THE TRIAL: the enchant\'s casting button, hung on the container: REFUSED') for s in lg) and rt.eval('QB.OneTest.ok') is None, lg)
-check('9B and the player is told to reload', 'refused' in rt.eval('PRINTED[#PRINTED]'), rt.eval('PRINTED[#PRINTED]'))
-check('9C the refused button is put away', rt.eval('MeniscusOneTestCast2.shown') is False)
-# a character with no weapon enchant: nothing to try
-rt = L.LuaRuntime(unpack_returned_tuples=True)
-rt.execute(HEAD)
-rt.execute(CHUNK)
-rt.execute('ns.commands.onetest("")')
-check('9D no weapon enchant known: not built, said, and not kept on', rt.eval('MeniscusOneTest') is None and 'no self buff and weapon enchant' in rt.eval('PRINTED[#PRINTED]') and rt.eval('MinimalUIDB.onetestOn') is None)
-# kept on: built by itself after a reload
-rt = rig('MinimalUIDB.onetestOn = true')
-check('9E kept on in the saved file: built a few seconds after login', rt.eval('MeniscusOneTest ~= nil and QB.OneTest.ok == true') is True)
+lg = rlog(rt)
+check('9O refused: the record names the step', any(x.startswith("the enchant's casting button, hung on the container: REFUSED") for x in lg)
+      and "the weapon enchant's part built" not in lg, lg)
+check('9P refused: the button is put away, two rows counted', rt.eval('MeniscusSelfBuffCastB.shown') is False and rt.eval('QB.OnePlace()') is False and rt.eval('QB.FightRows()') == 2)
+rt.execute('begins()')
+check('9Q refused: the usual pill has the enchant, a row up, as before', rt.eval('fightArmed == true and fightCarried == false') is True and rt.eval('btn.shown') is True
+      and abs(RR(rt, 'btn')[3] - RR(rt, 'MeniscusSelfBuffCast')[3] - rt.eval('QB.ROW_STEP')) < 0.01)
+faces(rt)
+setb(rt, None, 'false')
+st1 = who(rt, mx, my)
+setb(rt, 324)
+st2 = who(rt, mx, my)
+check('9R refused: the buff\'s pill works as it did', st1 == 'MeniscusSelfBuffCast' and st2 == 'guard' and rt.eval('fE') is None, (st1, st2))
+check('9S and it is on record', count(rt, "a fight began: the enchant on its own pill (its part in the buff's could not be made)") == 1)
+
+# no weapon enchant known: nothing of the part is made
+rt = rig(known=False)
+check('9T no weapon enchant known: no part made', rt.eval('MeniscusSelfBuffCastB') is None and rt.eval('QB.FightRows()') == 1)
+rt.execute('FIGHTCAST = nil begins()')
+check('9U and a fight is as ever', rt.eval('fightCarried == false and fightArmed == false') is True and rt.eval('MeniscusSelfBuff.shown') is True)
+rt.execute('ends()')
+# learned later: made as the next fight begins
+rt.execute('KNOWN["Rockbiter Weapon"] = { spellID = 8017, iconID = 136086 } FIGHTCAST = { spell = "Rockbiter Weapon", unit = "player", icon = 136086 } begins()')
+check('9V an enchant learned later: made and taken as the next fight begins', rt.eval('fightCarried') is True and rt.eval('MeniscusSelfBuffCastB.shown') is True)
+rt.execute('ends()')
+
+# no self buff at all: the enchant on the usual pill, as ever
+rt = rig('SKIP["Water Shield"] = true')
+rt.execute('begins()')
+check('9W no self buff: the usual pill has the enchant, one row', rt.eval('fightArmed == true and fightCarried == false') is True and rt.eval('btn.shown') is True
+      and rt.eval('QB.FightRows()') == 1 and RR(rt, 'btn')[3] == 110 and rt.eval('MinimalUIDB.oneplace') is None, RR(rt, 'btn'))
+
+# two self buffs: the enchant in the first one's place, the second a row up
+rt = rig('KNOWN["Totemic Test"] = { spellID = 777, iconID = 1 } CLASS_BUFFS.SHAMAN[3] = { name = "Totemic Test", self = true }')
+check('9X two buffs and the enchant: two rows', rt.eval('QB.FightRows()') == 2)
+rt.execute('begins()')
+faces(rt)
+rt.execute('f2 = find("FontString", function(w) return w.text == "Totemic Test" end).parent')
+check('9Y two buffs: the first has the enchant, the second has none of it', rt.eval('MeniscusSelfBuffCastB.shown') is True and rt.eval('MeniscusSelfBuffCastB2.shown') is False
+      and rt.eval('fightCarried') is True)
+s1, s2 = RR(rt, 'MeniscusSelfBuffCast'), RR(rt, 'MeniscusSelfBuffCast2')
+check('9Z two buffs: the second a row over the first', abs(s2[3] - s1[3] - rt.eval('QB.ROW_STEP')) < 0.01, (s1, s2))
+setb(rt, 324, 'false')
+m1, m2 = ((s1[0] + s1[1]) / 2, (s1[2] + s1[3]) / 2), ((s2[0] + s2[1]) / 2, (s2[2] + s2[3]) / 2)
+check('9Z2 first on, second and enchant missing: the enchant below, the second above, each its own button',
+      who(rt, *m1) == 'MeniscusSelfBuffCastB' and who(rt, *m2) == 'MeniscusSelfBuffCast2' and sees(rt, 'fE')[0] > 0 and sees(rt, 'f2')[0] > 0,
+      (who(rt, *m1), who(rt, *m2)))
+rt.execute('ends() SKIP["Water Shield"] = true begins()')
+check('9Z3 the first buff switched off: the second is the first now and takes the enchant; nothing left of the other',
+      rt.eval('MeniscusSelfBuffCastB2.shown') is True and rt.eval('MeniscusSelfBuffCastB2.attr.spell') == 'Rockbiter Weapon'
+      and rt.eval('MeniscusSelfBuff.shown') is False and rt.eval('fightCarried') is True and RR(rt, 'MeniscusSelfBuffCast2')[3] == 110)
+rt.execute('ends() SKIP["Water Shield"] = nil begins()')
+check('9Z4 and back: the second gives the enchant up', rt.eval('MeniscusSelfBuffCastB2.shown') is False and rt.eval('MeniscusSelfBuffCastB2.attr.type') is None
+      and rt.eval('MeniscusSelfBuffCastB.shown') is True)
+
+# a long enchant's name: the face is made wide enough for it
+r1 = rig()
+r2 = rig('KNOWN["Rockbiter Weapon"] = nil CLASS_BUFFS.SHAMAN[2].any = { "Flametongue Weapon Of Great Length" } KNOWN["Flametongue Weapon Of Great Length"] = { spellID = 9, iconID = 2 }', known=False)
+check('9Z5 a longer enchant name makes the pill wider', r2.eval('MeniscusSelfBuffCast.w') > r1.eval('MeniscusSelfBuffCast.w'), (r1.eval('MeniscusSelfBuffCast.w'), r2.eval('MeniscusSelfBuffCast.w')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

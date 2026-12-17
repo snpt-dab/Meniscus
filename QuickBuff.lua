@@ -1312,6 +1312,10 @@ local inEncounter = false
 -- (0.1.797: a guard of ours lies over it while it is unseen, see the end
 -- of buildButton. The spot is dead to the mouse then.)
 local fightArmed = false
+-- (0.1.1053) The enchant offered in a self buff's pill's place for this
+-- fight (see "THE WEAPON ENCHANT IN THE SAME PLACE"): this pill then
+-- stands down, and the look below goes to that pill.
+local fightCarried = false
 -- (0.1.709) The pill is drawn above the world map (it has to be high up,
 -- or the game's unseen bar holders take its clicks). So while the map is
 -- open the pill stands down, as if there were nothing to offer, and comes
@@ -1330,7 +1334,7 @@ local function mapWatch()
         local up = mapUp()
         if up and InCombatLockdown() then btn:SetAlpha(0) end
         if not up then btn:SetAlpha(btn.short and 0.4 or 1) end
-        if fightArmed and InCombatLockdown() then pcall(QB.FightLook) end
+        if (fightArmed or fightCarried) and InCombatLockdown() then pcall(QB.FightLook) end
         if QB.SelfMapLook then pcall(QB.SelfMapLook) end
         QB:Refresh()
     end
@@ -1351,6 +1355,11 @@ local function fightCast()
     end
 end
 function QB.FightLook()
+    if fightCarried then
+        local ok, cov = pcall(imbued)
+        if QB.SelfLook then QB.SelfLook(ok and cov == false) end
+        return
+    end
     if not fightArmed or not btn then return end
     local ok, cov = pcall(imbued)
     btn:SetAlpha((ok and cov == false and not mapUp()) and 1 or 0)
@@ -2194,8 +2203,15 @@ function QB:OnInit(db)
             -- or stay, set up for the weapon enchant (see fightArmed)
             if not InCombatLockdown() then
                 local okC, c = pcall(fightCast)
-                fightArmed = false
-                if okC and c then
+                fightArmed, fightCarried = false, false
+                -- (0.1.1053: with a self buff's pill to stand in, the
+                -- enchant is offered in that pill's place)
+                local ride = false
+                if okC and c and QB.SelfCarry then
+                    local okK, k = pcall(QB.SelfCarry)
+                    ride = okK and k == true
+                end
+                if okC and c and not ride then
                     wipe(shown)
                     local ok = pcall(QB.Refresh, QB, c)
                     if ok and btn:IsShown() then
@@ -2205,12 +2221,27 @@ function QB:OnInit(db)
                 end
                 if not fightArmed then btn:SetAttribute("type", nil); btn:Hide(); wipe(shown) end
                 -- (the pill for a self buff, see "SELF BUFF IN A FIGHT")
-                local okS, eS = pcall(QB.SelfArm, fightArmed)
+                local okS, eS = pcall(QB.SelfArm, fightArmed, ride and c or nil)
                 if not okS then QB.lastError = eS end
+                fightCarried = okS and QB.SelfCarried() == true
+                if fightCarried then
+                    -- (the pill's KEY casts the enchant in a fight, as it
+                    -- did when this pill was set up for it: a key reaches
+                    -- a button that is not shown)
+                    btn:SetAttribute("type", "spell")
+                    btn:SetAttribute("spell", c.spell)
+                    btn:SetAttribute("unit", c.unit)
+                    pcall(QB.FightLook)
+                end
             end
             return
         end
         if (e == "PLAYER_REGEN_ENABLED" or e == "ENCOUNTER_END") and QB.SelfDisarm then pcall(QB.SelfDisarm) end
+        if e == "PLAYER_REGEN_ENABLED" and fightCarried then
+            -- (the key's cast is taken back; the usual looking goes on)
+            fightCarried = false
+            if not InCombatLockdown() then btn:SetAttribute("type", nil) end
+        end
         if e == "PLAYER_REGEN_ENABLED" and fightArmed then
             -- (the fight is over: the usual looking takes it from here)
             -- (0.1.767, reported: it flashed for a split second as a
@@ -2229,7 +2260,7 @@ function QB:OnInit(db)
     local ticks = 0
     C_Timer.NewTicker(0.5, function()
         ticks = ticks + 1
-        if fightArmed then pcall(QB.FightLook) end
+        if fightArmed or fightCarried then pcall(QB.FightLook) end
         if dirty or ticks % 4 == 0 then
             dirty = false
             local ok, err = pcall(QB.Refresh, QB)
@@ -2340,6 +2371,26 @@ do -- SELF BUFF IN A FIGHT
         if not r[1] then say(what .. ": REFUSED " .. tostring(r[2])) return false end
         return true, r[2]
     end
+    -- (0.1.1053) What happened, counted in words: MinimalUIDB.oneplace.
+    -- Counts add up across sessions and are never begun anew.
+    local function note(what)
+        local db = MinimalUIDB
+        if type(db) ~= "table" then return end
+        if type(db.oneplace) ~= "table" then db.oneplace = {} end
+        db.oneplace[what] = (db.oneplace[what] or 0) + 1
+    end
+    -- (who took a click on the pill's spot: counted at the press)
+    local function took(which)
+        return function(_, _, down)
+            if down == false then return end
+            note((InCombatLockdown() and "in a fight: " or "out of a fight: ") .. which .. " button took a click")
+        end
+    end
+    -- The enchant in its own pill, a row up, as before 0.1.1053 (asked for
+    -- with /men oneplace old).
+    local function oldWay()
+        return type(MinimalUIDB) == "table" and MinimalUIDB.oneplaceOld == true
+    end
     -- The numbers a buff was seen to carry. (0.1.851) Kept in the saved
     -- file as well (MinimalUIDB.selfIDs[buff][number]), and looked for by
     -- walking your buffs, not by each exact name: see QB.Worn.
@@ -2411,90 +2462,31 @@ do -- SELF BUFF IN A FIGHT
         return w
     end
 
-    local function build(bf, spell, info)
-        if S.built or InCombatLockdown() then return end
-        S.built = true
-        S.ids = wantedIDs(bf)
-        local who = UnitName("player")
-        if secret(who) or type(who) ~= "string" then who = "you" end
-
-        local holder = CreateFrame("Frame", "MeniscusSelfBuff" .. sfx, UIParent)
-        holder:SetFrameStrata("HIGH")
-        holder:Hide()
-        S.holder = holder
-        local base = holder:GetFrameLevel()
-        -- (measured on a label of our own first: the face's width is fixed
-        -- from here on, wide enough for the longest of the buff's spells)
-        local probe = holder:CreateFontString(nil, "OVERLAY")
-        ns:SetFont(probe, 11, "", true)
-        local sw = 0
-        for _, n in ipairs(namesOf(bf)) do
-            if known(n) then sw = math.max(sw, width(probe, shortName(n))) end
-        end
-        local nw = width(probe, who)
-        probe:SetText("")
-        local d = H - 6
-        local W = math.max(math.floor(3 + d + 6 + sw + 24 + nw + H / 2 + 2 + 0.5), H * 3)
-        S.W = W
-        holder:SetSize(W + GAP + TAIL, H)
-        holder:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 110)
-
-        local sb = CreateFrame("Button", "MeniscusSelfBuffCast" .. sfx, holder, "SecureActionButtonTemplate")
-        S.sb = sb
-        if not try("cast button", function()
-            sb:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-            sb:SetSize(W, H)
-            sb:SetFrameLevel(base + 1)
-            sb:RegisterForClicks("AnyDown", "AnyUp")
-        end) then return end
-
-        local okG, gate = pcall(CreateFrame, "AuraContainer", "MeniscusSelfBuffGate" .. sfx, UIParent, "CustomAuraContainerTemplate")
-        if not okG or type(gate) ~= "table" or type(gate.AddAuraGroup) ~= "function" then
-            say("no aura container with groups (" .. tostring(gate) .. "): no self buff pill in a fight")
-            return
-        end
-        S.gate = gate
-        if not try("container", function()
-            gate:SetFrameStrata("HIGH")
-            gate:SetSize(1, 1)
-            -- Empty, it is 1 wide: it then ends SLACK short of the face.
-            gate:SetPoint("TOPLEFT", holder, "TOPLEFT", -(SLACK + 1), SLACK)
-            gate:SetFrameLevel(base + 4)
-            gate:SetUnit("player")
-            if gate.SetEditModePreviewEnabled then pcall(gate.SetEditModePreviewEnabled, gate, false) end
-        end) then return end
-        -- With the buff on it is this wide: it then ends GAP past the face.
-        local span = SLACK + 1 + W + GAP
-        local sized = 0
-        if not try("group by spell number", gate.AddAuraGroup, gate, "selfbuff", "HELPFUL", {
-            maxFrameCount = 1,
-            candidateFilters = { includeSpellIDs = S.ids },
-            -- (nothing to see on its button: only the room it takes counts)
-            initializeFrame = function(fr)
-                if pcall(fr.SetSize, fr, span, H) then sized = sized + 1 end
-                pcall(fr.EnableMouse, fr, false)
-            end,
-            layout = { elementWidth = span, elementHeight = H },
-        }) then return end
-        local okClip, clip = pcall(_G.CreateFrame, "Frame", nil, holder, "DisableUntrustedLayoutScriptsTemplate")
+    -- A FACE: the pill's look, drawn with textures on ONE frame under a clip
+    -- the game sizes (anchor(clip) hangs the clip on the container). parent:
+    -- the holder, or a plain frame of ours under it. Hands back its picture,
+    -- its label and its light (F.light(time, since), run by the pill's
+    -- clock; F.off = true while nothing of it can be seen).
+    local function face(pre, parent, holder, base, W, d, who, anchor)
+        local okClip, clip = pcall(_G.CreateFrame, "Frame", nil, parent, "DisableUntrustedLayoutScriptsTemplate")
         if not okClip or type(clip) ~= "table" then
-            say("no frame with the no-layout-scripts aspect (" .. tostring(clip) .. ")")
-            return
+            say(pre .. "no frame with the no-layout-scripts aspect (" .. tostring(clip) .. ")")
+            return nil
         end
-        if not try("clip anchored to the container", function()
+        if not try(pre .. "clip anchored to the container", function()
             clip:SetFrameLevel(base + 2)
             clip:SetClipsChildren(true)
-            clip:SetPoint("TOPLEFT", gate, "TOPRIGHT", 0, 0)
-            clip:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, -SLACK)
-        end) then pcall(clip.Hide, clip) return end
+            anchor(clip)
+        end) then pcall(clip.Hide, clip) return nil end
         local okV, vis = pcall(_G.CreateFrame, "Frame", nil, clip,
             "DisableUntrustedScriptsTemplate, DisableUntrustedLayoutScriptsTemplate")
         if not okV or type(vis) ~= "table" then
-            say("face frame refused (" .. tostring(vis) .. ")")
+            say(pre .. "face frame refused (" .. tostring(vis) .. ")")
             pcall(clip.Hide, clip)
-            return
+            return nil
         end
-        if not try("face", function()
+        local F = { clip = clip }
+        if not try(pre .. "face", function()
             vis:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
             vis:SetSize(W, H)
             vis:SetFrameLevel(base + 3)
@@ -2555,45 +2547,30 @@ do -- SELF BUFF IN A FIGHT
             end
             local rim = shape(0, 0, T.accent[1], T.accent[2], T.accent[3], 1)
             shape(2, 1.5, 0.06, 0.06, 0.07, 0.97)
-            -- The light moves by a clock on a frame of OURS (the holder's
-            -- child): no script may run on the face's own frame, but its
-            -- textures are ours to set. Should the game refuse, it stops
-            -- and says so once; the face stays as it stands.
-            local fx = CreateFrame("Frame", "MeniscusSelfBuffLight" .. sfx, holder)
-            local time, since, owed, dead = 0, 0, 0, false
-            fx:SetScript("OnUpdate", function(_, dt)
-                if dead then return end
-                owed = owed + dt
-                if owed < 0.0105 then return end
-                dt, owed = owed * 0.5, 0
-                time, since = time + dt, since + dt
-                local ok, e = pcall(function()
-                    local pull, alpha, boost = REST, FRINGE, 1
-                    if since >= EVERY then since = 0 end
-                    if since < 0.7 then
-                        local sn = math.sin(since / 0.7 * math.pi)
-                        pull = REST + (SWING - REST) * sn
-                        alpha = FRINGE + FRINGE_UP * sn
-                        boost = 1 + 0.5 * sn
-                    end
-                    for _, l in ipairs(lights) do
-                        shift(l.parts, l.dir * pull, -l.dir * pull * 0.22)
-                        fade(l.parts, alpha)
-                    end
-                    local breathe = 0.78 + 0.22 * math.sin(time * 2.4)
-                    local at = (time % WAVE) / WAVE * (#halo + 2) - 0.5
-                    for i, h in ipairs(halo) do
-                        local far = math.abs(i - at)
-                        local ring = far < 1.3 and (1 - far / 1.3) * 0.10 * (1 - (i - 1) / #halo * 0.55) or 0
-                        fade(h.parts, math.min(1, (h.a * breathe + ring) * boost))
-                    end
-                    fade(rim, 0.675 + 0.325 * math.cos(time * math.pi / 1.8))
-                end)
-                if not ok then
-                    dead = true
-                    say("the light stopped: " .. tostring(e))
+            -- The light: no script may run on the face's own frame, but its
+            -- textures are ours to set. The pill's clock (a frame of OURS,
+            -- the holder's child) calls this.
+            F.light = function(time, since)
+                local pull, alpha, boost = REST, FRINGE, 1
+                if since < 0.7 then
+                    local sn = math.sin(since / 0.7 * math.pi)
+                    pull = REST + (SWING - REST) * sn
+                    alpha = FRINGE + FRINGE_UP * sn
+                    boost = 1 + 0.5 * sn
                 end
-            end)
+                for _, l in ipairs(lights) do
+                    shift(l.parts, l.dir * pull, -l.dir * pull * 0.22)
+                    fade(l.parts, alpha)
+                end
+                local breathe = 0.78 + 0.22 * math.sin(time * 2.4)
+                local at = (time % WAVE) / WAVE * (#halo + 2) - 0.5
+                for i, h in ipairs(halo) do
+                    local far = math.abs(i - at)
+                    local ring = far < 1.3 and (1 - far / 1.3) * 0.10 * (1 - (i - 1) / #halo * 0.55) or 0
+                    fade(h.parts, math.min(1, (h.a * breathe + ring) * boost))
+                end
+                fade(rim, 0.675 + 0.325 * math.cos(time * math.pi / 1.8))
+            end
             local im = vis:CreateMaskTexture()
             im:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
             im:SetSize(d, d)
@@ -2603,7 +2580,7 @@ do -- SELF BUFF IN A FIGHT
             ic:SetPoint("LEFT", vis, "LEFT", 3, 0)
             ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             ic:AddMaskTexture(im)
-            S.icon = ic
+            F.icon = ic
             local function label()
                 local fs = vis:CreateFontString(nil, "OVERLAY")
                 ns:SetFont(fs, 11, "", true)
@@ -2611,20 +2588,127 @@ do -- SELF BUFF IN A FIGHT
                 fs:SetWordWrap(false)
                 return fs
             end
-            S.spellText = label()
-            S.spellText:SetPoint("LEFT", ic, "RIGHT", 6, 0)
+            F.spellText = label()
+            F.spellText:SetPoint("LEFT", ic, "RIGHT", 6, 0)
             -- (the arrow, drawn: the font has none)
             for _, ln in ipairs({ { 7, 0, 17, 0 }, { 17, 0, 13.5, 3.5 }, { 17, 0, 13.5, -3.5 } }) do
                 local l = vis:CreateLine(nil, "OVERLAY")
                 l:SetThickness(1.4)
                 l:SetColorTexture(unpack(T.textDim))
-                l:SetStartPoint("RIGHT", S.spellText, ln[1], ln[2])
-                l:SetEndPoint("RIGHT", S.spellText, ln[3], ln[4])
+                l:SetStartPoint("RIGHT", F.spellText, ln[1], ln[2])
+                l:SetEndPoint("RIGHT", F.spellText, ln[3], ln[4])
             end
             local nm = label()
-            nm:SetPoint("LEFT", S.spellText, "RIGHT", 24, 0)
+            nm:SetPoint("LEFT", F.spellText, "RIGHT", 24, 0)
             nm:SetText(who)
-        end) then pcall(clip.Hide, clip) return end
+        end) then pcall(clip.Hide, clip) return nil end
+        return F
+    end
+
+    local function build(bf, spell, info)
+        if S.built or InCombatLockdown() then return end
+        S.built = true
+        S.ids = wantedIDs(bf)
+        local who = UnitName("player")
+        if secret(who) or type(who) ~= "string" then who = "you" end
+
+        local holder = CreateFrame("Frame", "MeniscusSelfBuff" .. sfx, UIParent)
+        holder:SetFrameStrata("HIGH")
+        holder:Hide()
+        S.holder = holder
+        local base = holder:GetFrameLevel()
+        -- (measured on a label of our own first: the face's width is fixed
+        -- from here on, wide enough for the longest of the buff's spells)
+        local probe = holder:CreateFontString(nil, "OVERLAY")
+        ns:SetFont(probe, 11, "", true)
+        local sw = 0
+        for _, n in ipairs(namesOf(bf)) do
+            if known(n) then sw = math.max(sw, width(probe, shortName(n))) end
+        end
+        -- (0.1.1053: and of your weapon enchants, whose face is this wide too)
+        local _, cls = UnitClass("player")
+        for _, b in ipairs(CLASS_BUFFS[cls] or {}) do
+            if b.imbue then
+                for _, n in ipairs(namesOf(b)) do
+                    if known(n) then sw = math.max(sw, width(probe, shortName(n))) end
+                end
+            end
+        end
+        local nw = width(probe, who)
+        probe:SetText("")
+        local d = H - 6
+        local W = math.max(math.floor(3 + d + 6 + sw + 24 + nw + H / 2 + 2 + 0.5), H * 3)
+        S.W = W
+        holder:SetSize(W + GAP + TAIL, H)
+        holder:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 110)
+
+        local sb = CreateFrame("Button", "MeniscusSelfBuffCast" .. sfx, holder, "SecureActionButtonTemplate")
+        S.sb = sb
+        if not try("cast button", function()
+            sb:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+            sb:SetSize(W, H)
+            sb:SetFrameLevel(base + 1)
+            sb:RegisterForClicks("AnyDown", "AnyUp")
+        end) then return end
+        pcall(sb.HookScript, sb, "PreClick", took("the buff's"))
+
+        local okG, gate = pcall(CreateFrame, "AuraContainer", "MeniscusSelfBuffGate" .. sfx, UIParent, "CustomAuraContainerTemplate")
+        if not okG or type(gate) ~= "table" or type(gate.AddAuraGroup) ~= "function" then
+            say("no aura container with groups (" .. tostring(gate) .. "): no self buff pill in a fight")
+            return
+        end
+        S.gate = gate
+        if not try("container", function()
+            gate:SetFrameStrata("HIGH")
+            gate:SetSize(1, 1)
+            -- Empty, it is 1 wide: it then ends SLACK short of the face.
+            gate:SetPoint("TOPLEFT", holder, "TOPLEFT", -(SLACK + 1), SLACK)
+            gate:SetFrameLevel(base + 4)
+            gate:SetUnit("player")
+            if gate.SetEditModePreviewEnabled then pcall(gate.SetEditModePreviewEnabled, gate, false) end
+        end) then return end
+        -- With the buff on it is this wide: it then ends GAP past the face.
+        local span = SLACK + 1 + W + GAP
+        local sized = 0
+        if not try("group by spell number", gate.AddAuraGroup, gate, "selfbuff", "HELPFUL", {
+            maxFrameCount = 1,
+            candidateFilters = { includeSpellIDs = S.ids },
+            -- (nothing to see on its button: only the room it takes counts)
+            initializeFrame = function(fr)
+                if pcall(fr.SetSize, fr, span, H) then sized = sized + 1 end
+                pcall(fr.EnableMouse, fr, false)
+            end,
+            layout = { elementWidth = span, elementHeight = H },
+        }) then return end
+        local F = face("", holder, holder, base, W, d, who, function(clip)
+            clip:SetPoint("TOPLEFT", gate, "TOPRIGHT", 0, 0)
+            clip:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, -SLACK)
+        end)
+        if not F then return end
+        S.icon, S.spellText, S.faces = F.icon, F.spellText, { F }
+        S.base, S.who = base, who
+        -- The light moves by a clock on a frame of OURS (the holder's
+        -- child). Should the game refuse, it stops and says so once; the
+        -- face stays as it stands.
+        local fx = CreateFrame("Frame", "MeniscusSelfBuffLight" .. sfx, holder)
+        local time, since, owed, dead = 0, 0, 0, false
+        fx:SetScript("OnUpdate", function(_, dt)
+            if dead then return end
+            owed = owed + dt
+            if owed < 0.0105 then return end
+            dt, owed = owed * 0.5, 0
+            time, since = time + dt, since + dt
+            if since >= EVERY then since = 0 end
+            for _, f in ipairs(S.faces) do
+                if not f.off then
+                    local ok, e = pcall(f.light, time, since)
+                    if not ok then
+                        dead = true
+                        say("the light stopped: " .. tostring(e))
+                    end
+                end
+            end
+        end)
         -- (0.1.797) THE SPOT IS DEAD WHILE THE BUFF IS ON. The casting
         -- button lies there for the whole fight and took a click whether
         -- its face was seen or not (reported for the enchant's pill: an
@@ -2654,7 +2738,7 @@ do -- SELF BUFF IN A FIGHT
         -- unseen then, and a click on the map at its spot cast the buff)
         local mg = CreateFrame("Frame", nil, holder)
         mg:SetAllPoints(sb)
-        mg:SetFrameLevel(base + 6)
+        mg:SetFrameLevel(base + 9)
         mg:EnableMouse(true)
         mg:Hide()
         S.mapGuard = mg
@@ -2662,13 +2746,143 @@ do -- SELF BUFF IN A FIGHT
         say("built for " .. bf.name .. ": " .. sized .. " unseen buttons sized, face " .. W .. " wide")
     end
 
-    -- Made if it is not yet; is there a pill to show?
+
+    -- (0.1.1053) THE WEAPON ENCHANT IN THE SAME PLACE. Asked for 2026-12-09
+    -- ("behind" the self buff's pill, not a row over it); tried as a rig of
+    -- its own in 0.1.907 (/men onetest), and of that trial the player said
+    -- on 2026-12-16 "everything this touches is behaving as expected". What
+    -- that trial's record showed: the game made a casting button with the
+    -- no-layout-scripts aspect and let it be hung on the container; out of
+    -- a fight, with the buff on, that button took the click and the enchant
+    -- was cast. The fight's own lines were lost (the rig began its record
+    -- anew after a reload); no refusal is on record from that fight.
+    --   * S.eb: the enchant's casting button, hung as the guard S.block is:
+    --     one unit high while the buff is missing (the buff's button under
+    --     it takes the click), the whole spot while it is on. Shown only in
+    --     a fight in which the enchant is offered here.
+    --   * the enchant's face, under a clip between the holder's left and
+    --     the container's RIGHT edge: one unit wide, left of everything,
+    --     while the buff is missing, and over the face and its halo while
+    --     it is on. Its parent S.ewrap is a plain frame of ours: whether
+    --     the ENCHANT is missing can be read in a fight (the usual pill
+    --     goes by it), so its strength is ours to set.
+    --   * a guard over S.eb, hung the same way, under a plain frame S.egw
+    --     that is shown while the enchant is ON or the map is up: the spot
+    --     is then dead to the mouse, as the unseen pill's was (0.1.797).
+    -- Built out of a fight, once the pill itself stands and a weapon
+    -- enchant is known. Should the game refuse any part, S.eok stays unset
+    -- and the enchant keeps its own pill a row up.
+    local function buildEnchant()
+        if S.ebuilt or not S.ok or InCombatLockdown() then return end
+        S.ebuilt = true
+        local holder, gate, W, base = S.holder, S.gate, S.W, S.base
+        local function hung(f)
+            f:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+            f:SetPoint("BOTTOMRIGHT", gate, "BOTTOMLEFT", SLACK + 1 + W, -SLACK)
+        end
+        local okE, eb = pcall(CreateFrame, "Button", "MeniscusSelfBuffCastB" .. sfx, holder,
+            "SecureActionButtonTemplate, DisableUntrustedLayoutScriptsTemplate")
+        if not okE or type(eb) ~= "table" then
+            say("the enchant's part: no casting button with the no-layout-scripts aspect (" .. tostring(eb) .. ")")
+            return
+        end
+        if not try("the enchant's casting button", function()
+            eb:Hide()
+            eb:SetFrameLevel(base + 6)
+            eb:RegisterForClicks("AnyDown", "AnyUp")
+        end) or not try("the enchant's casting button, hung on the container", hung, eb) then
+            pcall(eb.Hide, eb)
+            return
+        end
+        local wrap = CreateFrame("Frame", nil, holder)
+        wrap:SetAllPoints(holder)
+        wrap:SetAlpha(0)
+        local F = face("the enchant's ", wrap, holder, base, W, H - 6, S.who, function(clip)
+            clip:SetPoint("TOPLEFT", holder, "TOPLEFT", -(SLACK + 1), SLACK)
+            clip:SetPoint("BOTTOMRIGHT", gate, "BOTTOMRIGHT", 0, -2 * SLACK)
+        end)
+        if not F then return end
+        F.off = true
+        local gw = CreateFrame("Frame", nil, holder)
+        gw:SetAllPoints(holder)
+        gw:Hide()
+        local okB, eg = pcall(_G.CreateFrame, "Frame", nil, gw, "DisableUntrustedLayoutScriptsTemplate")
+        if not (okB and type(eg) == "table" and try("guard over the enchant's casting button", function()
+            eg:SetFrameLevel(base + 7)
+            hung(eg)
+            eg:EnableMouse(true)
+        end)) then
+            if okB and type(eg) == "table" then pcall(eg.Hide, eg) end
+            pcall(F.clip.Hide, F.clip)
+            say("the enchant's part: no guard over its casting button, so left out")
+            return
+        end
+        pcall(eb.HookScript, eb, "PreClick", took("the enchant's"))
+        S.faces[#S.faces + 1] = F
+        S.eb, S.eface, S.ewrap, S.egw = eb, F, wrap, gw
+        S.eok = true
+        say("the weapon enchant's part built")
+    end
+    -- The enchant for this fight in this pill's place (c: what to cast), or
+    -- its part put away (nothing). Out of a fight only.
+    local function carry(c)
+        S.carrying = false
+        if not S.eok then return false end
+        local eb = S.eb
+        S.eseen = nil
+        S.ewrap:SetAlpha(0)
+        S.eface.off = true
+        S.egw:Hide()
+        if not c then
+            eb:SetAttribute("type", nil)
+            eb:Hide()
+            return false
+        end
+        eb:SetAttribute("type", "spell")
+        eb:SetAttribute("spell", c.spell)
+        eb:SetAttribute("unit", "player")
+        S.eface.icon:SetTexture(c.icon)
+        S.eface.spellText:SetText(shortName(c.spell))
+        eb:Show()
+        -- (dead to the mouse until a look says the enchant is missing)
+        S.egw:Show()
+        S.carrying = true
+        return true
+    end
+    -- In a fight, twice a second: is the enchant missing? Its face is then
+    -- seen (where the game opens its clip: with the buff on) and its
+    -- button takes the click; else nothing is seen and the guard lies over
+    -- the button. Nothing guarded is touched. (The world map needs no word
+    -- here: the holder is unseen while it is open, and S.mapGuard lies
+    -- over the whole spot, above this button.)
+    function S.elook(missing)
+        if not (S.eok and S.carrying) then return end
+        local on = (missing == true)
+        if S.eseen == on then return end
+        S.eseen = on
+        S.ewrap:SetAlpha(on and 1 or 0)
+        S.eface.off = not on
+        if on then S.egw:Hide() else S.egw:Show() end
+    end
+    -- Made if it is not yet; is there a pill to show? (0.1.1053: and the
+    -- enchant's part, once a weapon enchant is known.)
     function S.ready(bf, spell, info)
         if not S.built then build(bf, spell, info) end
+        if S.ok and not S.ebuilt and not InCombatLockdown() then
+            local _, cls = UnitClass("player")
+            for _, b in ipairs(CLASS_BUFFS[cls] or {}) do
+                if b.imbue and bestSpell(b) then
+                    local ok, e = pcall(buildEnchant)
+                    if not ok then say("the enchant's part: " .. tostring(e)) end
+                    break
+                end
+            end
+        end
         return S.ok and true or false
     end
-    -- Set up for this fight, its face's middle at x.
-    function S.arm(bf, spell, info, rel, rp, x, y)
+    -- Set up for this fight, its face's middle at x. c: the weapon enchant
+    -- to offer in this pill's place, or nothing.
+    function S.arm(bf, spell, info, rel, rp, x, y, c)
         sync(bf)
         S.icon:SetTexture(info.iconID)
         S.spellText:SetText(shortName(spell))
@@ -2679,6 +2893,7 @@ do -- SELF BUFF IN A FIGHT
         holder:ClearAllPoints()
         -- (the holder is wider than the face, to its right)
         holder:SetPoint("BOTTOM", rel, rp, x + (GAP + TAIL) / 2, y)
+        carry(c)
         S.mapLook()
         holder:Show()
     end
@@ -2719,16 +2934,63 @@ do -- SELF BUFF IN A FIGHT
     QB.ROW_STEP = H + 9
     -- How many pills can stand one over another in a fight: each self
     -- buff's, and the weapon enchant's.
+    -- (0.1.1053) With a self buff the enchant stands in the first one's
+    -- place and takes no row of its own, unless the old way is asked for
+    -- or the game refused the part that does it.
+    function QB.OnePlace()
+        if oldWay() then return false end
+        local e = eligible()[1]
+        if not e then return false end
+        local P = pills[e[1].name]
+        if P and P.ebuilt and not P.eok then return false end
+        return true
+    end
     function QB.FightRows()
         local n = #eligible()
         local _, cls = UnitClass("player")
         for _, bf in ipairs(CLASS_BUFFS[cls] or {}) do
-            if bf.imbue and not skipped(bf.name) and bestSpell(bf) then n = n + 1 break end
+            if bf.imbue and not skipped(bf.name) and bestSpell(bf) then
+                if not QB.OnePlace() then n = n + 1 end
+                break
+            end
         end
         return n
     end
-    function QB.SelfArm(withPill)
+    -- As a fight begins: can the first self buff's pill take the enchant?
+    function QB.SelfCarry()
         if InCombatLockdown() then return false end
+        local list = eligible()
+        if #list == 0 then return false end
+        if oldWay() then
+            note("a fight began: the enchant on its own pill, as asked")
+            return false
+        end
+        for _, e in ipairs(list) do
+            local P = pillFor(e[1])
+            if P.ready(e[1], e[2], e[3]) then
+                if P.eok then return true end
+                note("a fight began: the enchant on its own pill (its part in the buff's could not be made)")
+                return false
+            end
+        end
+        return false
+    end
+    -- In a fight: the enchant missing or not, told to the pill that has it.
+    function QB.SelfLook(missing)
+        for _, P in pairs(pills) do
+            if P.carrying then P.elook(missing) end
+        end
+    end
+    -- withPill: the usual pill is set up for the enchant and is raised over
+    -- the self buffs' pills. c: the enchant is offered in the first self
+    -- buff's place (then the usual pill is not set up at all). Hands back
+    -- whether any pill is up; QB.SelfCarried() says whether the enchant
+    -- was taken.
+    local carriedNow = false
+    function QB.SelfCarried() return carriedNow end
+    function QB.SelfArm(withPill, c)
+        if InCombatLockdown() then return false end
+        carriedNow = false
         local list = eligible()
         local live = {}
         for _, e in ipairs(list) do live[e[1].name] = true end
@@ -2739,12 +3001,16 @@ do -- SELF BUFF IN A FIGHT
         if QB.Place then pcall(QB.Place) end -- (where the pill sits now)
         if btn then p, rel, rp, x, y = btn:GetPoint(1) end
         if not (p and rel) or secret(x) or secret(y) then p, rel, rp, x, y = "BOTTOM", UIParent, "BOTTOM", 0, 110 end
-        local rows, any = 0, nil
+        local rows, any, carried = 0, nil, false
         for _, e in ipairs(list) do
             pcall(learn, e[1]) -- (what is on you as the fight begins, while it can be read)
             local P = pillFor(e[1])
             if P.ready(e[1], e[2], e[3]) then
-                P.arm(e[1], e[2], e[3], rel, rp, x, y + rows * QB.ROW_STEP)
+                P.arm(e[1], e[2], e[3], rel, rp, x, y + rows * QB.ROW_STEP, rows == 0 and c or nil)
+                if P.carrying then
+                    carried = true
+                    note("a fight began: the enchant in the buff's place")
+                end
                 rows, any = rows + 1, true
             end
         end
@@ -2752,10 +3018,12 @@ do -- SELF BUFF IN A FIGHT
             btn:ClearAllPoints()
             btn:SetPoint(p, rel, rp, x, y + rows * QB.ROW_STEP)
         end
+        carriedNow = carried
         return any or false
     end
     function QB.SelfDisarm()
         if InCombatLockdown() then return end
+        carriedNow = false
         for _, P in pairs(pills) do
             if P.holder then P.holder:Hide() end
         end
@@ -2974,263 +3242,25 @@ do
     end)
 end
 
--- ONE PLACE FOR TWO PILLS IN A FIGHT: A TRIAL (0.1.907, /men onetest).
--- Asked for 2026-12-09: the weapon enchant's pill "behind" the self buff's,
--- in one place, not a row over it (0.1.852) nor beside it (before). In a
--- fight a casting button can't be moved, hidden, relabelled or have its
--- mouse switched, and whether the buff is on can't be read. Two casting
--- buttons in one place therefore need the GAME to say which of them the
--- mouse reaches. It already says so for the "missing" pill's guard (S.block
--- above): a frame hung between the holder's top and the game's container's
--- bottom edge is a line one unit high while the buff is missing and covers
--- the spot while it is on. That guard is a plain frame. HERE THE SAME
--- FRAME IS A CASTING BUTTON, the enchant's, lying over the buff's:
---   buff missing: it is one unit high, the buff's button under it takes
---                 the click, the buff's face is seen (the clip, as now);
---   buff on:      it covers the spot and takes the click, and a second
---                 clip of the same size shows the enchant's face.
--- NOT KNOWN, and what the trial is for: (1) that a casting button may be
--- made with the no-layout-scripts aspect and anchored to an aura container
--- (the game's notes speak of "frames", and its checks on what is handed TO
--- a container refuse guarded ones); (2) that the container still sizes
--- itself in a fight with a guarded frame hung on it (a frame a guarded one
--- is anchored to is guarded with it); (3) that the button's place follows.
--- So it is a rig of its own, below the middle of the screen, with its own
--- container: the pills in use are not touched. MinimalUIDB.onetest says
--- what the game accepted as it was built and, for each click, who took it
--- and what was cast; refusals in a fight land in MinimalUIDB.errors.
-do
-    local W, H, SL, GP = 190, 22, 6, 6
-    local built, holder
-    local O = {}
-    QB.OneTest = O
-    local function build()
-        if built then return true end
-        if InCombatLockdown() then return false, "in a fight" end
-        if not MinimalUIDB then return false, "settings not loaded" end
-        local log = { "v" .. tostring(ns.version) .. " " .. date("%H:%M:%S") }
-        MinimalUIDB.onetest = log
-        local function say(str) if #log < 70 then log[#log + 1] = tostring(str):sub(1, 300) end end
-        local function try(what, fn, ...)
-            if type(fn) ~= "function" then say(what .. ": no such function") return false end
-            local r = { pcall(fn, ...) }
-            if not r[1] then say(what .. ": REFUSED " .. tostring(r[2])) return false end
-            say(what .. ": ok")
-            return true, r[2]
-        end
-        local _, cls = UnitClass("player")
-        local bf, spell, info, espell, einfo
-        for _, b in ipairs(CLASS_BUFFS[cls] or {}) do
-            local sp, inf = bestSpell(b)
-            if sp and inf then
-                if b.imbue then
-                    if not espell then espell, einfo = sp, inf end
-                elseif b.self and not spell then
-                    bf, spell, info = b, sp, inf
-                end
-            end
-        end
-        if not (spell and espell) then
-            say("needs a self buff and a weapon enchant known on this character: nothing to try")
-            return false, "this character has no self buff and weapon enchant to try it with"
-        end
-        built = true
-        -- The numbers that count as "the buff is on" (as the pill has them:
-        -- its spells you know, what it was seen to carry, what it carries now).
-        local ids = {}
-        for _, n in ipairs(namesOf(bf)) do
-            local inf = known(n)
-            if inf and type(inf.spellID) == "number" then ids[inf.spellID] = true end
-        end
-        local kept = type(MinimalUIDB.selfIDs) == "table" and MinimalUIDB.selfIDs[bf.name]
-        if type(kept) == "table" then
-            for id, v in pairs(kept) do if type(id) == "number" and v == true then ids[id] = true end end
-        end
-        if type(QB.Worn) == "function" then pcall(QB.Worn, "player", bf, ids) end
-        say("buff " .. spell .. " | enchant " .. espell)
-
-        holder = CreateFrame("Frame", "MeniscusOneTest", UIParent)
-        holder:SetSize(W, H)
-        holder:SetPoint("CENTER", UIParent, "CENTER", 0, -230)
-        holder:SetFrameStrata("HIGH")
-        local base = holder:GetFrameLevel()
-        local cap = holder:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        cap:SetPoint("BOTTOM", holder, "TOP", 0, 10)
-        cap:SetText("Meniscus test, one place: " .. spell .. " while it is missing, " .. espell .. " while it is on.")
-
-        -- The buff's casting button: there always, as in the pill.
-        local sb = CreateFrame("Button", "MeniscusOneTestCast", holder, "SecureActionButtonTemplate")
-        O.sb = sb
-        if not try("the buff's casting button", function()
-            sb:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-            sb:SetSize(W, H)
-            sb:SetFrameLevel(base + 1)
-            sb:RegisterForClicks("AnyDown", "AnyUp")
-            sb:SetAttribute("type", "spell")
-            sb:SetAttribute("spell", spell)
-            sb:SetAttribute("unit", "player")
-        end) then return false, "the buff's button could not be set up" end
-
-        local okG, gate = pcall(CreateFrame, "AuraContainer", "MeniscusOneGate", UIParent, "CustomAuraContainerTemplate")
-        if not okG or type(gate) ~= "table" or type(gate.AddAuraGroup) ~= "function" then
-            say("no aura container with groups (" .. tostring(gate) .. ")")
-            return false, "no aura container to be had"
-        end
-        O.gate = gate
-        if not try("container", function()
-            gate:SetFrameStrata("HIGH")
-            gate:SetSize(1, 1)
-            gate:SetPoint("TOPLEFT", holder, "TOPLEFT", -(SL + 1), SL)
-            gate:SetFrameLevel(base + 4)
-            gate:SetUnit("player")
-            if gate.SetEditModePreviewEnabled then pcall(gate.SetEditModePreviewEnabled, gate, false) end
-        end) then return false, "the container could not be set up" end
-        local span = SL + 1 + W + GP
-        if not try("group by spell number", gate.AddAuraGroup, gate, "selfbuff", "HELPFUL", {
-            maxFrameCount = 1,
-            candidateFilters = { includeSpellIDs = ids },
-            initializeFrame = function(fr)
-                pcall(fr.SetSize, fr, span, H)
-                pcall(fr.EnableMouse, fr, false)
-            end,
-            layout = { elementWidth = span, elementHeight = H },
-        }) then return false, "the game would not take the group" end
-
-        -- A face: a plate with a picture and a word, under a clip the game sizes.
-        local function face(what, r, g, b, pic, word, anchor)
-            local okC, clip = pcall(CreateFrame, "Frame", nil, holder, "DisableUntrustedLayoutScriptsTemplate")
-            if not okC or type(clip) ~= "table" then say(what .. ": no clip (" .. tostring(clip) .. ")") return nil end
-            if not try(what .. ", its clip", function()
-                clip:SetFrameLevel(base + 2)
-                clip:SetClipsChildren(true)
-                anchor(clip)
-            end) then pcall(clip.Hide, clip) return nil end
-            local okV, vis = pcall(CreateFrame, "Frame", nil, clip,
-                "DisableUntrustedScriptsTemplate, DisableUntrustedLayoutScriptsTemplate")
-            if not okV or type(vis) ~= "table" then say(what .. ": no face (" .. tostring(vis) .. ")") pcall(clip.Hide, clip) return nil end
-            if not try(what, function()
-                vis:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-                vis:SetSize(W, H)
-                vis:SetFrameLevel(base + 3)
-                local edge = vis:CreateTexture(nil, "BACKGROUND")
-                edge:SetAllPoints(vis)
-                edge:SetColorTexture(r, g, b, 1)
-                local bg = vis:CreateTexture(nil, "BORDER")
-                bg:SetPoint("TOPLEFT", vis, "TOPLEFT", 1, -1)
-                bg:SetPoint("BOTTOMRIGHT", vis, "BOTTOMRIGHT", -1, 1)
-                bg:SetColorTexture(0.07, 0.07, 0.08, 1)
-                local ic = vis:CreateTexture(nil, "ARTWORK")
-                ic:SetSize(H - 4, H - 4)
-                ic:SetPoint("LEFT", vis, "LEFT", 2, 0)
-                ic:SetTexture(pic)
-                ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-                local tx = vis:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                tx:SetPoint("LEFT", ic, "RIGHT", 6, 0)
-                tx:SetText(word)
-            end) then pcall(clip.Hide, clip) return nil end
-            return clip
-        end
-        -- (wide while the buff is missing: from the container's right edge)
-        O.miss = face("the buff's face", 0.36, 0.67, 1.00, info.iconID, spell, function(clip)
-            clip:SetPoint("TOPLEFT", gate, "TOPRIGHT", 0, 0)
-            clip:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, -SL)
-        end)
-        -- What hangs between the holder's top and the container's bottom
-        -- edge: one unit high while the buff is missing, the spot with it on.
-        local function hung(f)
-            f:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-            f:SetPoint("BOTTOMRIGHT", gate, "BOTTOMLEFT", SL + 1 + W, -SL)
-        end
-        O.on = face("the enchant's face", 0.95, 0.70, 0.30, einfo.iconID, espell, hung)
-
-        -- THE THING TRIED: the enchant's casting button, hung the same way.
-        local okE, eb = pcall(CreateFrame, "Button", "MeniscusOneTestCast2", holder,
-            "SecureActionButtonTemplate, DisableUntrustedLayoutScriptsTemplate")
-        if not okE or type(eb) ~= "table" then
-            say("THE TRIAL: a casting button with the no-layout-scripts aspect could not be made (" .. tostring(eb) .. ")")
-            return true, "refused"
-        end
-        O.eb = eb
-        if not try("THE TRIAL: the enchant's casting button, set up", function()
-            eb:SetFrameLevel(base + 5)
-            eb:RegisterForClicks("AnyDown", "AnyUp")
-            eb:SetAttribute("type", "spell")
-            eb:SetAttribute("spell", espell)
-            eb:SetAttribute("unit", "player")
-        end) or not try("THE TRIAL: the enchant's casting button, hung on the container", hung, eb) then
-            pcall(eb.Hide, eb)
-            return true, "refused"
-        end
-        O.ok = true
-
-        -- Who took a click, and what was cast then. Read at the press (the
-        -- cast has not landed yet); out of a fight the buff can be read.
-        local function took(which)
-            return function(_, _, down)
-                if down == false then return end
-                local where, state = "in a fight", ""
-                if not InCombatLockdown() then
-                    where = "out of a fight"
-                    local okW, n = pcall(QB.Worn, "player", bf)
-                    if okW and type(n) == "number" then state = ", " .. spell .. (n > 0 and " on" or " missing") end
-                end
-                O.clickAt = GetTime()
-                say(where .. state .. ": " .. which .. " button took the click")
-            end
-        end
-        pcall(sb.HookScript, sb, "PreClick", took("the buff's"))
-        pcall(eb.HookScript, eb, "PreClick", took("the enchant's"))
-        local ev = CreateFrame("Frame")
-        pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player")
-        ev:SetScript("OnEvent", function(_, _, _, _, id)
-            if not O.clickAt or GetTime() - O.clickAt > 1.5 then return end
-            O.clickAt = nil
-            local name = (type(id) == "number" and not secret(id) and C_Spell and C_Spell.GetSpellName)
-                and select(2, pcall(C_Spell.GetSpellName, id)) or nil
-            say("   then cast: " .. ((type(name) == "string" and not secret(name)) and name or tostring(id)))
-        end)
-        -- (what its height reads as, once: a guess at whether it follows)
-        C_Timer.After(1, function()
-            local okH, h = pcall(eb.GetHeight, eb)
-            say("the enchant's button's height reads: " .. ((not okH and "refused") or (secret(h) and "hidden") or tostring(h)))
-        end)
-        return true
+-- /men oneplace [old | new]: where the weapon enchant is offered in a fight
+-- for a character with a self buff (see "THE WEAPON ENCHANT IN THE SAME
+-- PLACE"). The trial of 0.1.907 (/men onetest) is gone; the tag
+-- stage/before-one-place has it.
+ns.commands.oneplace = function(rest)
+    if not MinimalUIDB then return end
+    rest = (rest or ""):match("^%s*(.-)%s*$")
+    if rest == "old" then
+        MinimalUIDB.oneplaceOld = true
+    elseif rest == "new" then
+        MinimalUIDB.oneplaceOld = nil
     end
-    O.Build = build
-    ns.commands.onetest = function(rest)
-        if not MinimalUIDB then return end
-        if InCombatLockdown() then return ns:Print("One-place test: leave the fight first.") end
-        rest = (rest or ""):match("^%s*(.-)%s*$")
-        if rest == "off" then
-            MinimalUIDB.onetestOn = nil
-            if holder then holder:Hide() end
-            return ns:Print("One-place test off.")
-        end
-        MinimalUIDB.onetestOn = true
-        if built then
-            if holder then holder:Show() end
-            return ns:Print("One-place test on: look below the middle of the screen.")
-        end
-        local ok, why = build()
-        if not ok then
-            MinimalUIDB.onetestOn = nil
-            return ns:Print("One-place test: could not be built (" .. tostring(why) .. ").")
-        end
-        if why == "refused" then
-            ns:Print("One-place test: the game refused the button that would make it work. /reload so I can read why.")
-        else
-            ns:Print("One-place test on: look below the middle of the screen. /men onetest off ends it.")
-        end
+    ns:Print(MinimalUIDB.oneplaceOld
+        and "In a fight your weapon enchant has its own pill, over your self buff's. /men oneplace new puts both in one place."
+        or "In a fight your weapon enchant is offered in your self buff's place once that buff is on. /men oneplace old gives it its own pill again.")
+    if rest == "old" or rest == "new" then
+        local U = ns.modules and ns.modules.UnitFrames
+        if U and U.LayoutParty then pcall(U.LayoutParty, U) end
     end
-    local function wanted() return MinimalUIDB and MinimalUIDB.onetestOn end
-    local ev = CreateFrame("Frame")
-    ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-    ev:SetScript("OnEvent", function()
-        if wanted() and not built then pcall(build) end
-    end)
-    C_Timer.After(4, function()
-        if wanted() then pcall(build) end
-    end)
 end
 
 -- /men quickbuff : what it would cast now and why nothing shows.
