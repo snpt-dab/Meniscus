@@ -9721,6 +9721,10 @@ function AR:Refresh()
     do
         local okK, errK = pcall(AR.AskSync)
         if not okK and MinimalUIDB then MinimalUIDB.arenaaskfail = tostring(errK) end
+        local okD, errD = pcall(AR.DiscardSync)
+        if not okD and MinimalUIDB then MinimalUIDB.arenadiscardfail = tostring(errD) end
+        local okC, errC = pcall(AR.ClearSync)
+        if not okC and MinimalUIDB then MinimalUIDB.arenaclearfail = tostring(errC) end
     end
     win.go:SetShown(S.land ~= nil or S.boss ~= nil)
     win.go:SetLabel(ready and (locked and "Fight!" or "Reveal") or (fighting and "Skip" or "Continue"))
@@ -13263,6 +13267,12 @@ function AR.OnEscape()
         AR.EscNote("escape: stayed")
         return "stay"
     end
+    -- (a card to spend or a thing to discard being asked about: Escape
+    -- keeps it, 0.1.1093)
+    if AR.BoxesOff() then
+        AR.EscNote("escape: a question put away")
+        return "stay"
+    end
     if S.state == "fight" and win.leave then
         AR.EscAsk(true)
         AR.EscNote("escape: asked, a fight is on")
@@ -13646,7 +13656,9 @@ local function build()
                 return
             end
             if button == "RightButton" and self.arm then AR:ArmQuick(self.arm) return end
-            if button == "RightButton" and self.item then AR:AbilQuick(self.item) end
+            if button == "RightButton" and self.item then AR:AbilQuick(self.item) return end
+            -- (the plain click: discard it? AR.DiscardAsk, 0.1.1093)
+            if button ~= "RightButton" and (self.arm or self.item) then AR:DiscardAsk(self.arm and "arm" or "abil", self.arm or self.item, self) end
         end)
         b:SetScript("OnDragStart", function(self)
             if self.arm and not self.opt then AR:ArmDragStart(self.arm, nil) return end
@@ -13941,6 +13953,12 @@ local function build()
     })
     win.sort:SetPoint("TOPRIGHT", win, "TOPLEFT", DECK_X + DECK_PW - PAD, -(TOP + 5))
     win.sort:SetFrameLevel(win:GetFrameLevel() + 3)
+    -- (the two clear pills, the deck's and the page's: AR.ClearMake; a
+    -- fault costs the pills, not the window)
+    do
+        local okC, errC = pcall(AR.ClearMake)
+        if not okC and MinimalUIDB then MinimalUIDB.arenaclearfail = tostring(errC) end
+    end
     -- the footer: the finds, the explorer's cards, the buttons
     local foot = ns:CreateFooter(win, FOOT_H)
     win.foot = foot
@@ -14445,6 +14463,293 @@ function AR:ArmQuick(w)
         return
     end
     self:ArmDrop(w, nil, "card", p.card)
+end
+-- THE SLOTS CLEARED, AND WHAT IS NOT WANTED DISCARDED (0.1.1093). The
+-- player: "let's make a button to clear all abilities and weapons from
+-- equipped slots, and also we need a way to spend or get rid of ability and
+-- weapon cards". Asked which slots, the open card's or every card's:
+-- "Both". Asked what a discarded one should give (told that abilities and
+-- weapons together drop about three times as often as cards, so luck or
+-- points for each would outweigh the cards' own): "Nothing".
+-- CLEAR: "Clear" on the page's LOADOUT heading empties that card's slots;
+-- "Clear slots" in the deck's heading empties every card's. Everything
+-- goes back to the inventory, nothing is lost, and a rule made for an
+-- ability waits on its card for the ability to come back. What a card
+-- came with is not in a slot and stays. Between fights only, a party
+-- locked in or not (as a slot is set). The deck's pill asks twice: the
+-- first click turns it into "Click again", and it is itself again once the
+-- mouse leaves it (Claude's: a slip there would cost a whole party's
+-- setting up; the page's pill does not ask). Each shows only while there
+-- is something to clear.
+-- DISCARD: a click on an ability or a weapon in the inventory veils the
+-- window and shows that very one over Keep and Discard (as a card spent is
+-- shown and asked about, 0.1.1057). Discarded, it is gone for good and
+-- gives nothing. One in a slot is taken out first. That it is the plain
+-- click, which did nothing until now: Claude's.
+-- ESCAPE puts such a question away, the card's too (AR.BoxesOff), before
+-- it closes the window: Claude's, unasked.
+function AR.Unslot(a, card)
+    if type(card) ~= "table" or AR.Find(a, card.u) ~= card then return 0 end
+    local n = 0
+    if type(card.ab) == "table" then
+        for _, item in ipairs(card.ab) do
+            if type(item) == "table" then
+                a.abils[#a.abils + 1] = item
+                n = n + 1
+            end
+        end
+        card.ab = nil
+    end
+    if type(card.arm) == "table" then
+        a.arms[#a.arms + 1] = card.arm
+        card.arm = nil
+        n = n + 1
+    end
+    return n
+end
+-- Every card of the deck: how many things came back, off how many cards.
+function AR.UnslotAll(a)
+    local n, cards = 0, 0
+    for _, card in ipairs(a.deck) do
+        local got = AR.Unslot(a, card)
+        if got > 0 then n, cards = n + got, cards + 1 end
+    end
+    return n, cards
+end
+-- How many things a card holds in its slots; with no card, the whole deck.
+function AR.SlotsHeld(a, card)
+    if card == nil then
+        local n = 0
+        for _, c in ipairs(a.deck) do n = n + AR.SlotsHeld(a, c) end
+        return n
+    end
+    if type(card) ~= "table" then return 0 end
+    local n = type(card.arm) == "table" and 1 or 0
+    if type(card.ab) == "table" then
+        for _, item in ipairs(card.ab) do
+            if type(item) == "table" then n = n + 1 end
+        end
+    end
+    return n
+end
+-- Where a free ability ("abil") or weapon ("arm") lies in the inventory;
+-- nothing for one that is in a slot, or gone.
+function AR.Loose(a, kind, thing)
+    local list = (kind == "arm" and a.arms) or (kind == "abil" and a.abils) or nil
+    if type(list) ~= "table" or type(thing) ~= "table" then return nil end
+    for i, x in ipairs(list) do
+        if x == thing then return i, list end
+    end
+    return nil
+end
+-- A free one discarded: gone for good, for nothing. Returns it.
+function AR.Discard(a, kind, thing)
+    local i, list = AR.Loose(a, kind, thing)
+    if not i then return nil end
+    table.remove(list, i)
+    return thing
+end
+-- (the deck's pill, asked a first time or not)
+function AR.ClearArm(on)
+    S.clearArmed = on and true or nil
+    local b = win and win.clearAll
+    if not b then return end
+    b.primary = on and true or nil
+    b:SetLabel(on and "Click again" or "Clear slots")
+    b:Repaint()
+end
+-- A clear pill clicked: `all` the deck's, else the page's.
+function AR:ClearSlots(all)
+    local a = AR.Bank()
+    if not a or not win then return end
+    if S.state ~= "ready" then
+        AR.Sound("no")
+        return
+    end
+    local n
+    if all then
+        if AR.SlotsHeld(a) == 0 then return end
+        if not S.clearArmed then
+            AR.ClearArm(true)
+            AR.Sound("pick")
+            return
+        end
+        -- (it is itself again at the Refresh under: with nothing left in a
+        -- slot the pill goes, and an asking with it, AR.ClearSync)
+        n = AR.UnslotAll(a)
+    else
+        local card = picked()
+        if not card then return end
+        n = AR.Unslot(a, card)
+    end
+    if n == 0 then return end
+    self:Refresh()
+    AR.Sound("unseat")
+end
+-- At every Refresh: each pill is there only while it has something to
+-- clear, between fights.
+function AR.ClearSync()
+    if not win then return end
+    local a = AR.Bank()
+    local ready = a ~= nil and S.state == "ready"
+    local b = win.clearAll
+    if b then
+        local on = ready and AR.SlotsHeld(a) > 0
+        if not on and S.clearArmed then AR.ClearArm(false) end
+        b:SetShown(on)
+    end
+    local p = win.page
+    local c = p and p.clearOne
+    if c then c:SetShown(ready and p.card ~= nil and AR.SlotsHeld(a, p.card) > 0) end
+end
+function AR.ClearMake()
+    local b = ns.Pill(win, "Clear slots", function() AR:ClearSlots(true) end, { h = 16, font = 9, pad = 14, minW = 0 })
+    b:SetPoint("RIGHT", win.sort, "LEFT", -6, 0)
+    b:SetFrameLevel(win:GetFrameLevel() + 3)
+    local enter, leave = b:GetScript("OnEnter"), b:GetScript("OnLeave")
+    b:SetScript("OnEnter", function(self)
+        if enter then enter(self) end
+        AR.ShowTip(self, { { "Every card's abilities and weapons return to the inventory.", 1, 1, 1 } })
+    end)
+    b:SetScript("OnLeave", function(self)
+        if leave then leave(self) end
+        GameTooltip:Hide()
+        if S.clearArmed then AR.ClearArm(false) end
+    end)
+    b:Hide()
+    win.clearAll = b
+    local p = win.page
+    if p and p.abox then
+        local c = ns.Pill(p.abox, "Clear", function() AR:ClearSlots(false) end, { h = 14, font = 9, pad = 12, minW = 0 })
+        c:SetPoint("TOPRIGHT", p.abox, "TOPRIGHT", -8, -5)
+        c:SetFrameLevel(p.abox:GetFrameLevel() + 3)
+        c:Hide()
+        p.clearOne = c
+    end
+end
+-- The box that asks about discarding: the very ability or weapon, as it
+-- lies in the inventory, over Keep and Discard. A click beside the box
+-- keeps it too. The look is the card's box's (AR.AskMake).
+AR.DISCARD = { w = 220, pad = 14, k = 1.6, veil = 0.72, head = 34, foot = 48 }
+function AR.DiscardMake()
+    local K = AR.DISCARD
+    local k = CreateFrame("Button", nil, win)
+    k:SetAllPoints(win)
+    k:SetFrameStrata("DIALOG")
+    k:SetFrameLevel(win:GetFrameLevel() + 60)
+    k.veil = ns.RoundedRect(k, 0, 1, 11, 0, 0, 0, K.veil)
+    k:SetScript("OnClick", function() AR.DiscardOff(true) end)
+    k:SetScript("OnHide", function() k.of, k.kind = nil, nil end)
+    local box = CreateFrame("Frame", nil, k)
+    box:SetSize(K.w, K.head + AC_H * K.k + K.foot)
+    box:SetPoint("CENTER", k, "CENTER", 0, 0)
+    box:SetFrameLevel(k:GetFrameLevel() + 2)
+    if box.EnableMouse then box:EnableMouse(true) end
+    AR.PanelSkin(box)
+    k.box = box
+    k.title = text(box, 12, true)
+    k.title:SetPoint("TOP", box, "TOP", 0, -K.pad)
+    k.title:SetText("Discard this?")
+    k.card = makeAbilCard(box)
+    k.card:SetScale(K.k)
+    k.card:SetPoint("TOP", box, "TOP", 0, -K.head / K.k)
+    k.card:SetScript("OnEnter", function(self) AR.AbilTip(self) end)
+    k.card:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    k.keep = ns.Pill(box, "Keep", function() AR.DiscardOff(true) end, { h = 22, pad = 12, font = 10 })
+    k.keep:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", K.pad, K.pad)
+    k.go = ns.Pill(box, "Discard", function() AR:DiscardPick() end, { h = 22, pad = 12, font = 10, primary = true })
+    k.go:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -K.pad, K.pad)
+    k:Hide()
+    return k
+end
+-- The box shown for a free ability or weapon; false where it can't be.
+function AR.DiscardShow(kind, thing)
+    if not win then return false end
+    if win.toss == nil then
+        local ok, got = pcall(AR.DiscardMake)
+        win.toss = (ok and got) or false
+        if not win.toss and MinimalUIDB then MinimalUIDB.arenadiscardfail = tostring(got) end
+    end
+    local k = win.toss
+    if not k then return false end
+    local ok, drawn = pcall(function()
+        fillAbilCard(k.card, kind == "abil" and thing or nil)
+        if kind == "arm" then return AR.ArmFill(k.card, thing) end
+        return k.card.item ~= nil
+    end)
+    if not (ok and drawn) then
+        k:Hide()
+        if not ok and MinimalUIDB then MinimalUIDB.arenadiscardfail = tostring(drawn) end
+        return false
+    end
+    k:Show()
+    k.of, k.kind = thing, kind
+    return true
+end
+-- The box put away (`heard`: by the player's hand, the thing kept).
+function AR.DiscardOff(heard)
+    local k = win and win.toss
+    if not k then return end
+    local was = k.of ~= nil
+    k.of, k.kind = nil, nil
+    k:Hide()
+    if heard and was then AR.Sound("unseat") end
+end
+-- At every Refresh: the box stays only between fights, for a thing still
+-- free in the inventory.
+function AR.DiscardSync()
+    local k = win and win.toss
+    if not k then return end
+    if not k.of then
+        if k:IsShown() then k:Hide() end
+        return
+    end
+    local a = AR.Bank()
+    if not a or S.state ~= "ready" or not AR.Loose(a, k.kind, k.of) then return AR.DiscardOff() end
+end
+-- An ability or a weapon of the inventory clicked: it is shown and asked
+-- about (where the box can't be made, a menu of one line asks).
+function AR:DiscardAsk(kind, thing, owner)
+    local a = AR.Bank()
+    if not a or not win or type(thing) ~= "table" then return end
+    if S.state ~= "ready" or not AR.Loose(a, kind, thing) then
+        AR.Sound("no")
+        return
+    end
+    GameTooltip:Hide()
+    if AR.DiscardShow(kind, thing) then
+        AR.Sound("pick")
+    elseif type(ns.OpenMenu) == "function" then
+        ns.OpenMenu(owner, { { key = "go", label = "Discard" } }, nil, function() AR:Discarding(kind, thing) end, 100, false, true)
+    end
+end
+-- The box's Discard: the box goes, then the thing does.
+function AR:DiscardPick()
+    local k = win and win.toss
+    local kind, thing = k and k.kind or nil, k and k.of or nil
+    AR.DiscardOff()
+    self:Discarding(kind, thing)
+end
+function AR:Discarding(kind, thing)
+    local a = AR.Bank()
+    if not a or not win or S.state ~= "ready" then return end
+    if not AR.Discard(a, kind, thing) then return end
+    self:Refresh()
+    AR.Sound("fold")
+end
+-- A question that is up (a card to spend, a thing to discard) put away,
+-- the thing kept: true when there was one. Escape asks this first.
+function AR.BoxesOff()
+    local up = false
+    if win and win.ask and win.ask.of then
+        AR.AskOff(true)
+        up = true
+    end
+    if win and win.toss and win.toss.of then
+        AR.DiscardOff(true)
+        up = true
+    end
+    return up
 end
 -- The page's slot for a weapon: a small card among its abilities', made
 -- with the page; shown for a card that holds one (AR.ArmSlotFill).

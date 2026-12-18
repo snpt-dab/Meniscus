@@ -9896,7 +9896,100 @@ check('85g sorted by name the deck goes by what is written; and no line of the g
       ne('iA') == 1 and ne('iZ') > ne('iA') and ne('order').startswith('Able,') and ne('line').startswith('Zed ') and 'c.name:SetText(f.name)' not in code85 and 'GameTooltip:SetText(f.name' not in code85 and 'b.name:SetText(card.n' not in code85 and 'g.name:SetText(card.n' not in code85
       and 'name = card.n or f.name' not in code85 and 'all[e.a].name' not in code85 and 'all[o.t].name' not in code85 and 'card.n or "That card"' not in code85 and 'card.n or "The card"' not in code85
       and '] = f.name end' not in code85 and 'lost[#lost + 1] = f.name' not in code85 and 'f.label = AR.Label(card)' in code85, (ne('order'), ne('line')))
+# 86. THE SLOTS CLEARED, AND WHAT IS NOT WANTED DISCARDED (0.1.1093). The player: "let's make a button to clear all abilities and weapons from equipped slots, and also we need a way to spend or get rid of ability and weapon cards"; asked which slots: "Both"; asked what a discarded one gives: "Nothing".
+n6 = fresh()
+ce, cx = n6.eval, n6.execute
+cx(ITEMS)
+cx('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TL = AR.Tiles; PG = win.page; TC = win.tray.cards; a.deck, a.party, a.abils, a.arms = {}, {}, {}, {}; BAGS[0][1] = 101; BAGS[0][2] = 102; AR.ArmsScan()')
+cx('''function inTray(x, list) local n = 0; for _, v in ipairs(list) do if v == x then n = n + 1 end end return n == 1 end
+function tcOf(x) for _, b in ipairs(TC) do if b.shown and (b.item == x or b.arm == x) then return b end end end
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function armed(d, q) local c = AR.Add(a, { id = 13, q = q }, true); local it = AR.AbilNew(a, d or "bolt"); AR.AbilPut(a, c, it.u); local w = AR.ArmNew(a, 101); AR.ArmGive(a, w, nil, c); return c, it, w end
+c1, it1, w1 = armed("bolt", 3); it1b = AR.AbilNew(a, "mend"); AR.AbilPut(a, c1, it1b.u); c1.r = { { w = "always", d = "bolt" } }; own = AR.OwnItem(c1, "stun", true); own.lv = 2
+c2, it2, w2 = armed(); bare = AR.Add(a, { id = 10 }, true); out = AR.Add(a, { id = 13 }); table.remove(a.deck); out.ab = { { u = 900, d = "bolt", lv = 1, xp = 0 } }
+held0 = { AR.SlotsHeld(a, c1), AR.SlotsHeld(a, c2), AR.SlotsHeld(a, bare), AR.SlotsHeld(a), AR.SlotsHeld(a, 7) }
+nOut = AR.Unslot(a, out); outKept = #out.ab; nBare = AR.Unslot(a, bare); nNil = AR.Unslot(a, nil)
+n1 = AR.Unslot(a, c1); back1 = inTray(it1, a.abils) and inTray(it1b, a.abils) and inTray(w1, a.arms) and c1.ab == nil and c1.arm == nil; rule1 = #c1.r == 1 and c1.r[1].d == "bolt"; own1 = c1.al.stun == own and own.lv == 2
+kept2 = c2.ab[1] == it2 and c2.arm == w2 and not inTray(it2, a.abils) and not inTray(w2, a.arms); again1 = AR.Unslot(a, c1); held1 = { AR.SlotsHeld(a, c1), AR.SlotsHeld(a) }''')
+check('86a one card\'s slots emptied: its abilities and its weapon lie in the inventory, once each; what it came with and its rules stay on it; another card is not touched, nor one that is not in the deck',
+      ce('held0[1]') == 3 and ce('held0[2]') == 2 and ce('held0[3]') == 0 and ce('held0[4]') == 5 and ce('held0[5]') == 0 and ce('nOut') == 0 and ce('outKept') == 1 and ce('nBare') == 0 and ce('nNil') == 0
+      and ce('n1') == 3 and ce('back1') is True and ce('rule1') is True and ce('own1') is True and ce('kept2') is True and ce('again1') == 0 and ce('held1[1]') == 0 and ce('held1[2]') == 2,
+      (ce('held0[1]'), ce('held0[4]'), ce('n1'), ce('back1'), ce('rule1'), ce('own1'), ce('kept2'), ce('nOut')))
+cx('''AR.AbilPut(a, c1, it1.u); AR.ArmGive(a, w1, nil, c1); c3, it3, w3 = armed("mend"); nA, nW = #a.abils, #a.arms
+n, cards = AR.UnslotAll(a); allBack = inTray(it1, a.abils) and inTray(w1, a.arms) and inTray(it2, a.abils) and inTray(w2, a.arms) and inTray(it3, a.abils) and inTray(w3, a.arms); grew = { #a.abils - nA, #a.arms - nW }
+left = AR.SlotsHeld(a); n2, cards2 = AR.UnslotAll(a); deckN = #a.deck''')
+check('86b every card\'s slots emptied: all of it in the inventory, once each, no card lost; asked again there is nothing',
+      ce('n') == 6 and ce('cards') == 3 and ce('allBack') is True and ce('grew[1]') == 3 and ce('grew[2]') == 3 and ce('left') == 0 and ce('n2') == 0 and ce('cards2') == 0 and ce('deckN') == 4, (ce('n'), ce('cards'), ce('allBack'), ce('grew[1]'), ce('grew[2]'), ce('left')))
+cx('''dup = AR.AbilNew(a, "bolt"); pts0, luck0, deck0 = a.pts, a.luck, #a.deck; nA, nW = #a.abils, #a.arms
+at = AR.Loose(a, "abil", it1); wrong = { AR.Discard(a, "arm", it1) == nil, AR.Discard(a, "abil", w1) == nil, AR.Discard(a, "none", it1) == nil, AR.Discard(a, "abil", nil) == nil, AR.Discard(a, "abil", { u = it1.u, d = "bolt" }) == nil, #a.abils == nA, #a.arms == nW }
+got = AR.Discard(a, "abil", it1); goneA = not inTray(it1, a.abils) and inTray(dup, a.abils) and inTray(it2, a.abils) and #a.abils == nA - 1; twice = AR.Discard(a, "abil", it1)
+gotW = AR.Discard(a, "arm", w1); goneW = not inTray(w1, a.arms) and inTray(w2, a.arms) and #a.arms == nW - 1
+AR.AbilPut(a, c2, it2.u); AR.ArmGive(a, w2, nil, c2); slotted = { AR.Discard(a, "abil", it2) == nil, AR.Discard(a, "arm", w2) == nil, c2.ab[1] == it2, c2.arm == w2, AR.Loose(a, "abil", it2) == nil }
+free = { a.pts - pts0, a.luck - luck0, #a.deck - deck0 }''')
+check('86c a free ability or weapon discarded: that very one is gone and no other (another of the same ability stays); one in a slot is not, nor one named by the wrong kind, nor a look-alike; and nothing is given for it',
+      ce('at') is not None and all(ce('wrong[%d]' % i) is True for i in range(1, 8)) and ce('got == it1') is True and ce('goneA') is True and ce('twice') is None and ce('gotW == w1') is True and ce('goneW') is True
+      and all(ce('slotted[%d]' % i) is True for i in range(1, 6)) and ce('free[1]') == 0 and ce('free[2]') == 0 and ce('free[3]') == 0, (ce('at'), ce('goneA'), ce('twice'), ce('goneW'), ce('free[1]'), ce('free[2]')))
+cx('''S.pin = nil; AR:Refresh(); P1, PA = PG.clearOne, win.clearAll; made = P1 ~= nil and PA ~= nil; fail = tostring(MinimalUIDB.arenaclearfail); labels = P1.label .. "|" .. PA.label
+pin(bare); AR:Refresh(); showBare = { P1.shown, PA.shown }; P1.onClick(); nothing = c2.ab[1] == it2 and S.clearArmed == nil
+pin(c2); AR.AbilPut(a, c3, it3.u); AR:Refresh(); show2 = { P1.shown, PA.shown }; heard(); P1.onClick(); h1 = heard(); one = { c2.ab == nil, c2.arm == nil, inTray(it2, a.abils), inTray(w2, a.arms), P1.shown, PA.shown, c3.ab ~= nil and c3.ab[1] == it3, S.clearArmed == nil }
+AR.AbilPut(a, c2, it2.u); AR.AbilPut(a, c3, it3.u); AR.ArmGive(a, w3, nil, c3); AR:Refresh(); S.state = "won"; heard(); P1.onClick(); PA.onClick(); PA.onClick(); hNo = heard(); inFight = { c2.ab ~= nil and c2.ab[1] == it2, c3.arm == w3, S.clearArmed == nil }
+AR.ClearSync(); hidFight = { P1.shown, PA.shown }; S.state = "ready"; AR:Refresh(); backUp = { P1.shown, PA.shown }''')
+check('86d on a card\'s page "Clear" empties that card\'s slots and no other\'s: there only while the card holds something, between fights; heard as a thing taken out',
+      ce('made') is True and ce('fail') == 'nil' and ce('labels') == 'Clear|Clear slots' and ce('showBare[1]') is False and ce('showBare[2]') is True and ce('nothing') is True and ce('show2[1]') is True and ce('h1') == '835', (ce('made'), ce('fail'), ce('labels'), ce('showBare[1]'), ce('show2[1]'), ce('h1')))
+check('86d2 ... and it is that card alone; in a fight neither pill is there nor does anything',
+      all(ce('one[%d]' % i) is True for i in range(1, 5)) and ce('one[5]') is False and ce('one[6]') is True and ce('one[7]') is True and ce('one[8]') is True and all(ce('inFight[%d]' % i) is True for i in range(1, 4)) and ce('hidFight[1]') is False and ce('hidFight[2]') is False and ce('backUp[1]') is True and ce('backUp[2]') is True,
+      ([ce('one[%d]' % i) for i in range(1, 9)], [ce('inFight[%d]' % i) for i in range(1, 4)], ce('hNo'), ce('hidFight[1]'), ce('hidFight[2]'), ce('backUp[1]'), ce('backUp[2]')))
+cx('''later(); heard(); PA.onClick(); hArm = heard(); first = { PA.label, PA.primary == true, S.clearArmed == true, c2.ab[1] == it2, c3.arm == w3 }
+PA.scripts.OnLeave(PA); left = { PA.label, PA.primary == nil, S.clearArmed == nil, c2.ab[1] == it2 }
+GameTooltip.text = nil; PA.scripts.OnEnter(PA); tip = GameTooltip.text
+later(); PA.onClick(); later(); PA.onClick(); hAll = heard(); all = { c2.ab == nil, c3.ab == nil, c3.arm == nil, inTray(it2, a.abils), inTray(it3, a.abils), inTray(w3, a.arms), PA.label == "Clear slots", S.clearArmed == nil, PA.shown == false, P1.shown == false }
+PA.onClick(); idle = { S.clearArmed == nil, PA.label }
+AR.AbilPut(a, c3, it3.u); AR:Refresh(); PA.onClick(); armed2 = S.clearArmed; AR.Unslot(a, c3); AR:Refresh(); let = { S.clearArmed == nil, PA.label, PA.shown }''')
+check('86e in the deck\'s heading "Clear slots" asks twice: the first click only turns it into "Click again", and it is itself again when the mouse leaves; the second empties every card; with nothing in any slot it is not there, and an asking lapses with it',
+      ce('first[1]') == 'Click again' and all(ce('first[%d]' % i) is True for i in range(2, 6)) and ce('left[1]') == 'Clear slots' and all(ce('left[%d]' % i) is True for i in range(2, 5)) and 'inventory' in (ce('tip') or '').lower()
+      and all(ce('all[%d]' % i) is True for i in range(1, 11)) and ce('hAll') == '841,835' and ce('hArm') == '841' and ce('idle[1]') is True and ce('idle[2]') == 'Clear slots'
+      and ce('armed2') is True and ce('let[1]') is True and ce('let[2]') == 'Clear slots' and ce('let[3]') is False,
+      (ce('first[1]'), ce('left[1]'), ce('tip'), [ce('all[%d]' % i) for i in range(1, 11)], ce('hArm'), ce('hAll'), ce('idle[2]'), ce('armed2'), ce('let[2]')))
+cx('''S.pin = nil; S.inv, S.afilter, S.atop = nil, nil, 0; AR:Refresh(); noBox = win.toss == nil; nA = #a.abils
+b = tcOf(it2); later(); heard(); b.scripts.OnClick(b, "LeftButton"); K = win.toss; up = { K ~= nil and K.shown, K.of == it2, K.kind, K.card.item == it2, K.card.arm == nil, K.title.text, K.keep.label, K.go.label, K.go.opts.primary == true, tostring(MinimalUIDB.arenadiscardfail) }; hUp = heard()
+later(); K.keep.onClick(); kept = { K.shown, K.of == nil, inTray(it2, a.abils), #a.abils == nA }; hKeep = heard()
+b.scripts.OnClick(b, "LeftButton"); K.scripts.OnClick(K); veil = { K.shown, inTray(it2, a.abils) }
+b.scripts.OnClick(b, "LeftButton"); AR:Refresh(); stays = K.shown and K.of == it2; later(); heard(); K.go.onClick(); hGo = heard(); gone = { K.shown, K.of == nil, not inTray(it2, a.abils), #a.abils == nA - 1, inTray(dup, a.abils), tcOf(it2) == nil }
+K.go.onClick(); K.keep.onClick(); idle = #a.abils == nA - 1
+pin(c3); AR:Refresh(); r = tcOf(it3); r.scripts.OnClick(r, "RightButton"); quick = { K.shown, c3.ab ~= nil and c3.ab[1] == it3 }; AR.Unslot(a, c3); S.pin = nil
+AR:InvTab("arms"); nW = #a.arms; wb = tcOf(w3); wb.scripts.OnClick(wb, "LeftButton"); upW = { K.shown, K.of == w3, K.kind, K.card.arm == w3, K.card.item == nil }; K.go.onClick(); goneW = { K.shown, not inTray(w3, a.arms), #a.arms == nW - 1, inTray(w2, a.arms), a.pts - pts0, a.luck - luck0 }
+AR:InvTab("abils")''')
+check('86f a click on an ability in the inventory shows that very one and asks: Keep, or a click beside the box, keeps it; Discard takes it out of the inventory for good and nothing else; a right click still slots it and asks nothing',
+      ce('noBox') is True and ce('up[1]') is True and ce('up[2]') is True and ce('up[3]') == 'abil' and ce('up[4]') is True and ce('up[5]') is True and ce('up[6]') == 'Discard this?' and ce('up[7]') == 'Keep' and ce('up[8]') == 'Discard' and ce('up[9]') is True and ce('up[10]') == 'nil'
+      and ce('kept[1]') is False and all(ce('kept[%d]' % i) is True for i in range(2, 5)) and ce('veil[1]') is False and ce('veil[2]') is True and ce('stays') is True
+      and ce('gone[1]') is False and all(ce('gone[%d]' % i) is True for i in range(2, 7)) and ce('idle') is True and ce('quick[1]') is False and ce('quick[2]') is True and ce('hGo') == '23291' and ce('hKeep') == '835' and ce('hUp') == '841',
+      ([ce('up[%d]' % i) for i in range(1, 11)], [ce('kept[%d]' % i) for i in range(1, 5)], ce('stays'), [ce('gone[%d]' % i) for i in range(1, 7)], ce('quick[1]'), ce('quick[2]'), ce('hUp'), ce('hKeep'), ce('hGo')))
+check('86g ... and a weapon the same, under its own tab; neither gives a point or a lucky find',
+      ce('upW[1]') is True and ce('upW[2]') is True and ce('upW[3]') == 'arm' and ce('upW[4]') is True and ce('upW[5]') is True and ce('goneW[1]') is False and ce('goneW[2]') is True and ce('goneW[3]') is True and ce('goneW[4]') is True and ce('goneW[5]') == 0 and ce('goneW[6]') == 0,
+      ([ce('upW[%d]' % i) for i in range(1, 6)], [ce('goneW[%d]' % i) for i in range(1, 7)]))
+cx('''AR:Refresh(); b = tcOf(it3); b.scripts.OnClick(b, "LeftButton"); AR.AbilPut(a, c3, it3.u); AR:Refresh(); slottedAway = { K.shown, K.of == nil, c3.ab[1] == it3 }; K.go.onClick(); safe = c3.ab[1] == it3
+AR.Unslot(a, c3); AR:Refresh(); b = tcOf(it3); b.scripts.OnClick(b, "LeftButton"); AR.AbilPut(a, c3, it3.u); K.go.onClick(); stale = { K.shown, K.of == nil, c3.ab[1] == it3 }
+AR.Unslot(a, c3); AR:Refresh(); b = tcOf(it3); b.scripts.OnClick(b, "LeftButton"); S.state = "won"; AR.DiscardSync(); fightAway = { K.shown, K.of == nil }; later(); heard(); AR:DiscardAsk("abil", it3, b); AR:Discarding("abil", it3); hF = heard(); inF = { K.shown, inTray(it3, a.abils) }; S.state = "ready"
+heard(); AR:DiscardAsk("abil", it2, b); AR:DiscardAsk("abil", nil, b); hGoneAsk = heard(); goneAsk = K.shown
+win.toss = nil; make = AR.DiscardMake; AR.DiscardMake = function() error("no box") end; MinimalUIDB.arenadiscardfail = nil; MENU = nil; AR:Refresh(); b = tcOf(it3); b.scripts.OnClick(b, "LeftButton")
+fb = { MENU ~= nil and MENU.owner == b, MENU and #MENU.opts, MENU and MENU.opts[1].label, tostring(MinimalUIDB.arenadiscardfail):find("no box") ~= nil, win.toss == false, inTray(it3, a.abils) }; MENU.pick("go"); fbGone = not inTray(it3, a.abils)
+AR.DiscardMake = make; win.toss = nil''')
+check('86h the box goes when the thing is slotted meanwhile or a fight begins, and its Discard then discards nothing; in a fight a click asks nothing; where the box can\'t be made a menu of one line asks, and the fault is on record',
+      ce('slottedAway[1]') is False and ce('slottedAway[2]') is True and ce('slottedAway[3]') is True and ce('safe') is True and ce('stale[1]') is False and ce('stale[2]') is True and ce('stale[3]') is True and ce('fightAway[1]') is False and ce('fightAway[2]') is True and ce('inF[1]') is False and ce('inF[2]') is True and ce('hF') == '879'
+      and ce('goneAsk') is False and ce('fb[1]') is True and ce('fb[2]') == 1 and ce('fb[3]') == 'Discard' and ce('fb[4]') is True and ce('fb[5]') is True and ce('fb[6]') is True and ce('fbGone') is True,
+      ([ce('slottedAway[%d]' % i) for i in range(1, 4)], ce('safe'), ce('fightAway[1]'), ce('inF[1]'), ce('inF[2]'), ce('hF'), ce('hGoneAsk'), [ce('fb[%d]' % i) for i in range(1, 7)], ce('fbGone')))
+cx('''function count(what) return (MinimalUIDB.arenaesc or {})[what] or 0 end
+it9 = AR.AbilNew(a, "guard"); AR:Refresh(); b = tcOf(it9); b.scripts.OnClick(b, "LeftButton"); K = win.toss; n0 = count("escape: a question put away"); r1 = AR.OnEscape(); esc1 = { r1, K.shown, win.shown, inTray(it9, a.abils), count("escape: a question put away") - n0 }
+spare = AR.Add(a, { id = 10 }); pin(spare); AR:Refresh(); AR:SpendMenu(spare, PG.spend); askUp = win.ask and win.ask.shown and win.ask.of == spare; r2 = AR.OnEscape(); esc2 = { r2, win.ask.shown, win.ask.of == nil, win.shown, AR.Find(a, spare.u) == spare }
+noneUp = AR.BoxesOff(); r3 = AR.OnEscape(); esc3 = { r3, win.shown }''')
+check('86i Escape with a question up (a thing to discard, a card to spend) puts the question away and keeps the thing; with none up it closes the window as before',
+      ce('esc1[1]') == 'stay' and ce('esc1[2]') is False and ce('esc1[3]') is True and ce('esc1[4]') is True and ce('esc1[5]') == 1 and ce('askUp') is True and ce('esc2[1]') == 'stay' and ce('esc2[2]') is False and ce('esc2[3]') is True and ce('esc2[4]') is True and ce('esc2[5]') is True
+      and ce('noneUp') is False and ce('esc3[1]') == 'close' and ce('esc3[2]') is False, ([ce('esc1[%d]' % i) for i in range(1, 6)], ce('askUp'), [ce('esc2[%d]' % i) for i in range(1, 6)], ce('noneUp'), ce('esc3[1]'), ce('esc3[2]')))
+code86 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
+check('86j the inventory\'s plain click is the asking, and both syncs and the pills\' making are guarded',
+      'if button ~= "RightButton" and (self.arm or self.item) then AR:DiscardAsk(self.arm and "arm" or "abil", self.arm or self.item, self) end' in code86 and 'pcall(AR.DiscardSync)' in code86 and 'pcall(AR.ClearSync)' in code86 and 'pcall(AR.ClearMake)' in code86, '')
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. Clear, on a card's page, empties that card's slots, and Clear slots, over the deck, every card's (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. A card's list of rules" in GUIDE60)
 check('85h the guide says where a card is renamed and which keep their names', "at the tier for what it does for the card. Click a card's name on its page to rename the card; a rare, an earned card and a friend's card keep theirs. Every level" in GUIDE60)
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
 check('82g the guide says what the row is', "The row of chips under a card's discs is its five stats; a green number has points spent on it." in GUIDE60, None)
