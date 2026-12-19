@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -10312,7 +10312,79 @@ code89 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--')
 check('89l the mission\'s box and button are made outside the window\'s own builder, under a guard, and looked at at the end of every redraw; a fault in any of it is kept',
       code89.count('pcall(AR.RunMake)') == 1 and code89.count('pcall(AR.RunSync)') == 1 and code89.count('pcall(AR.RunAfter,') == 1 and code89.count('pcall(AR.RunParty,') == 1 and code89.count('pcall(AR.RunFoe,') == 1 and code89.count('MinimalUIDB.arenarunfail = ') >= 4
       and code89.index('win.go:Repaint()\n    do\n        local okR, errR = pcall(AR.RunSync)') > 0, None)
+# 90. MORE OF A PACK ARRIVE IN A FIGHT THAT DRAGS (0.1.1101). The player: "why do we have a 30 round limit? that seems arbitrary to me", and "can we instead have reinforcement cards arrive for the mobs after 20 rounds?"
+ar = fresh(ZB, three=False, dice=True)
+ae0, ax0 = ar.eval, ar.execute
+ax0("""
+old90 = { AR.AID == nil, AR.ROUNDS == 30, type(AID) == "table" and AID.from, ROUNDS }
+AR.AID = AID; AR.ROUNDS = ROUNDS; AR.FOE = FOE; AR.PACK_ROW = PACK_ROW
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+function cr(id, hp, atk) local f = {}; for k, v in pairs(AR.Fighter(id, 1)) do f[k] = v end; f.hp, f.atk, f.spell = hp, atk, atk; return f end
+-- a. who may come
+three = AR.Pack(nil, "Three", { cr(103, 1e6, 1), cr(105, 1e6, 1), cr(104, 1e6, 1) })
+rows = { front = 0, back = 0 }; for _, m in ipairs(three.list) do rows[m.row] = rows[m.row] + 1 end; for _, m in ipairs(three.aid) do rows[m.row] = rows[m.row] + 1 end
+L = three.list
+packA = { #three.aid == 3, three.aid[1].aid == true and three.aid[1] ~= L[3], three.aid[1].name == L[3].name and three.aid[2].name == L[2].name and three.aid[3].name == L[1].name, rows.front == 3 and rows.back == 3, three.aid[1].hp == L[3].hp and three.aid[1].atk == L[3].atk, L[1].aid == nil }
+six = AR.Pack(nil, "Six", { cr(103, 1, 1), cr(105, 1e6, 1), cr(104, 1e6, 1), cr(103, 1e6, 1), cr(105, 1e6, 1), cr(104, 1e6, 1) })
+AR.AID = nil; bare = AR.Pack(nil, "Bare", { cr(103, 5, 1), cr(105, 5, 1) }); AR.AID = AID
+packA[7] = six.aid == nil and bare.aid == nil
+fm = AR.Pack(nil, "M", { AR.Fighter(103, 1), AR.Fighter(105, 1), AR.Fighter(104, 1) }); AR.FoeMatch(fm, 5, { 103, 105, 104 })
+packA[8] = fm.aid[1].hp == fm.list[3].hp and fm.aid[1].atk == fm.list[3].atk and fm.aid[3].hp == fm.list[1].hp
+-- b. in the fight
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true)
+P = { AR.OfCard(k1, 1), AR.OfCard(k2, 1) }; P[1].row, P[2].row = "front", "front"; P[1].hp, P[2].hp = 1e6, 1e6
+-- (a fight's blows are sized so that it lasts a few rounds whatever the health, AR.PaceOf: for one that drags, that is set aside here)
+PACE = AR.PaceOf; AR.PaceOf = function() return 1 end
+AR.ROUNDS = 24
+function joinsOf(r) local out = {}; for _, e in ipairs(r.events) do if e.k == "join" then out[#out + 1] = e end end return out end
+function head(r) local n = 0; for _, e in ipairs(r.events) do if e.r and e.r < 20 then n = n + 1 end end return n end
+ra = AR.Battle(P, three, AR.Rng(3), true); J = joinsOf(ra)
+AR.AID = nil; rb = AR.Battle(P, three, AR.Rng(3), true); AR.AID = AID
+same = head(ra) == head(rb) and head(ra) > 0; for i = 1, head(ra) do if ra.events[i].k ~= rb.events[i].k or ra.events[i].dmg ~= rb.events[i].dmg or ra.events[i].a ~= rb.events[i].a then same = false end end
+inOrder = false; for _, i in ipairs(J[1] and J[1].order or {}) do if i == 6 then inOrder = true end end
+acts6, early6 = 0, 0; for _, e in ipairs(ra.events) do if e.a == 6 then acts6 = acts6 + 1; if e.r < 20 then early6 = early6 + 1 end end end
+engA = { #J == 3, J[1].r == 20 and J[2].r == 21 and J[3].r == 22, J[1].t == 6 and J[2].t == 7 and J[3].t == 8, J[1].f == three.aid[1] and J[3].f == three.aid[3], J[1].hp == three.aid[1].hp, inOrder, J[1].by == nil, ra.out == "time" and ra.rounds == 24, same, #joinsOf(rb) == 0 and rb.out == "time", acts6 > 0 and early6 == 0 }
+-- (every place taken: one that fell is there again, fresh)
+r6 = AR.Battle(P, six, AR.Rng(3), true); J6 = joinsOf(r6)
+weak = nil; for i, f in ipairs(six.list) do if f.hp <= 2 then weak = 2 + i end end
+downs = 0; for _, e in ipairs(r6.events) do if e.k == "down" and e.t == weak and e.r < 20 then downs = downs + 1 end end
+engB = { downs == 1, #J6 >= 1, J6[1].r == 20, J6[1].t == weak, J6[1].f == nil, J6[1].hp == six.list[weak - 2].hp, r6.out == "time" }
+-- (a fight won is won, whoever might still have come; a boss alone has nobody)
+w3 = AR.Pack(nil, "W", { cr(103, 1, 1), cr(105, 1, 1), cr(104, 1, 1) }); rw = AR.Battle(P, w3, AR.Rng(3), true)
+AR.ROUNDS = 22; lone = AR.Boss(cr(104, 1e6, 1)); rl = AR.Battle(P, lone, AR.Rng(3), true)
+AR.ROUNDS = 19; r19 = AR.Battle(P, three, AR.Rng(3), true)
+AR.ROUNDS = ROUNDS; AR.PaceOf = PACE
+engC = { rw.out == "win" and rw.rounds < 20 and #joinsOf(rw) == 0 and w3.aid ~= nil, rl.out == "time" and #joinsOf(rl) == 0, #joinsOf(r19) == 0 and r19.out == "time" }
+words = AR.Words({ k = "join", t = 6 }, { P[1], P[2], L[1], L[2], L[3], three.aid[1] }) == AR.Shown(three.aid[1]) .. " joins the fight."
+-- c. on the table
+a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR:Refresh()
+S.boss = three; AR.foeSpots = AR.Spots(three.list); AR.Reveal()
+S.all = { S.party[1], S.party[2], L[1], L[2], L[3] }
+c4 = C[AR.PARTY + 1 + 4]; was4 = c4.shown ~= true
+AR.Step({ k = "join", t = 6, hp = three.aid[1].hp, f = three.aid[1], r = 20 }, true)
+tabA = { was4, c4.shown == true, c4.f == three.aid[1], S.all[6] == three.aid[1], #AR.foeSpots == 4, win.line.text == AR.Shown(three.aid[1]) .. " joins the fight.", MinimalUIDB.arenajoinfail == nil, c4.hpNum.text == tostring(three.aid[1].hp) }
+c1 = C[AR.PARTY + 2]
+AR.Step({ k = "down", t = 3, round = 3 }, true); fell1 = c1.hpNum.text == "0"
+AR.Step({ k = "join", t = 3, hp = 5, r = 21 }, true)
+tabB = { fell1, c1.hpNum.text == "5", c1.shown == true, c1.f == L[1], #AR.foeSpots == 4, MinimalUIDB.arenajoinfail == nil }
+AR.Step({ k = "join", t = 7, hp = 9, f = three.aid[2], r = 22 }); tabB[7] = C[AR.PARTY + 1 + 5].f == three.aid[2] and MinimalUIDB.arenajoinfail == nil and MinimalUIDB.arenaactfail == nil
+""")
+def all0(name, n):
+    return [ae0('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+def ok0(name, n):
+    return all(v is True for v in all0(name, n))
+check('90a the numbers: more arrive from round 20, any fight stops at 60 (the older checks keep 30 rounds and nobody arriving); a pack is made with those who may come: its own again, its last first, one for each place it leaves free, three to a row at most; a pack of six has none; they are brought to a match as the pack is',
+      all0('old90', 4) == [True, True, 20, 60] and ok0('packA', 8), (all0('old90', 4), all0('packA', 8)))
+check('90b in a fight that drags, one joins as each round begins from round 20, in a place of its own, in the round\'s order, and acts; until then the fight is to the blow what it was without; with every place taken nobody comes',
+      ok0('engA', 11), all0('engA', 11))
+check('90c with every place taken, one that fell is there again, fresh; a fight won before is won, whoever might have come; a boss alone has nobody; before round 20 nobody',
+      ok0('engB', 7) and ok0('engC', 3) and ae0('words') is True, (all0('engB', 7), all0('engC', 3), ae0('words')))
+check('90d on the table: the one who joins is on a card of its own, with its health, the pack\'s places counted anew, and the line says who; one that fell is on its card again; nothing faults, heard or unheard',
+      ok0('tabA', 8) and ok0('tabB', 7), (all0('tabA', 8), all0('tabB', 7)))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('90e the guide says that a fight that drags draws more of a pack, and from when', 'and the fight is won when all of them are down. A fight that drags draws more of a pack: from round 20 one more joins as each round begins, in a place the pack left free or in the place of one that fell.' in GUIDE60, None)
+code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
+check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
 check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "A mission gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. A mission is a road of zones, chosen in the zone's menu, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'A mission costs each card one pip of vigor a zone, and gives no ability.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
 check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)

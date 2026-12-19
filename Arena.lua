@@ -75,7 +75,19 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
 -- ── THE GAME ──────────────────────────────────────────────────────────────
 AR.SIMS = 200
-AR.ROUNDS, AR.HITS = 30, 6
+AR.ROUNDS, AR.HITS = 60, 6
+-- MORE OF A PACK ARRIVE IN A FIGHT THAT DRAGS (0.1.1101). The player, of a
+-- fight that stopped at 30 rounds with both sides standing: "why do we have
+-- a 30 round limit? that seems arbitrary to me", and then "can we instead
+-- have reinforcement cards arrive for the mobs after 20 rounds?" From round
+-- `from` on, as each round begins, one more of the pack's own joins it: in
+-- a place the pack left free (its side holds AR.PACK_MAX; AR.Pack makes
+-- those who may come, `aid`), else in the place of one that fell, fresh.
+-- With every place taken by one standing, nobody comes. A BOSS ALONE HAS
+-- NOBODY TO COME: its side is one card. AR.ROUNDS is still where any fight
+-- stops, so that none can hang the game, but twice as far out (60, was 30).
+-- Who comes (the pack's last first), one a round, and the 60: Claude's.
+AR.AID = { from = 20 }
 AR.MISS, AR.STUN, AR.TAINT, AR.CAST = 0.08, 0.18, 0.30, 0.25
 AR.RANK = { elite = { hp = 2.4, atk = 1.5 }, rareelite = { hp = 2.8, atk = 1.6 },
             rare = { hp = 1.3, atk = 1.15 }, worldboss = { hp = 5, atk = 2.2 } }
@@ -1023,7 +1035,24 @@ function AR.Pack(key, name, members)
     for _, k in ipairs(AR.SUITS) do
         if suits[k] and (not suit or suits[k] > suits[suit]) then suit = k end
     end
-    return { pack = true, key = key, name = name, list = list, suit = suit, might = hp * atk, lvl = members[1] and members[1].lvl }
+    -- (those who may come later, AR.AID: the pack's own again, its last
+    -- first, one for each place it leaves free, in the row with room)
+    local aid
+    if AR.AID and #list > 0 and #list < AR.PACK_MAX then
+        aid = {}
+        local rows = { front = 0, back = 0 }
+        for _, m in ipairs(list) do rows[m.row] = rows[m.row] + 1 end
+        for j = 1, AR.PACK_MAX - #list do
+            local from, m = list[#list - ((j - 1) % #list)], {}
+            for k, v in pairs(from) do m[k] = v end
+            local row = from.row
+            if rows[row] >= AR.PACK_ROW then row = row == "back" and "front" or "back" end
+            rows[row] = rows[row] + 1
+            m.row, m.aid = row, true
+            aid[#aid + 1] = m
+        end
+    end
+    return { pack = true, key = key, name = name, list = list, suit = suit, might = hp * atk, lvl = members[1] and members[1].lvl, aid = aid }
 end
 -- ZONES IN THE PLACE OF THE LADDERS (0.1.991). The player, of the two
 -- pills under the boss: "this "weaker stronger" concept is one i'm not a
@@ -1307,6 +1336,11 @@ function AR.FoeMatch(foe, lvl, ids)
         hp, atk = hp + m.hp, atk + m.atk
     end
     if foe.list then foe.might = hp * atk end
+    -- (those who may come later are a match the same)
+    for _, m in ipairs(type(foe.aid) == "table" and foe.aid or {}) do
+        m.hp, m.atk = max(1, floor(m.hp * kh + 0.5)), max(1, floor(m.atk * ka + 0.5))
+        if m.spell then m.spell = max(1, floor(m.spell * ka + 0.5)) end
+    end
     return foe
 end
 -- What was met, as the foe of a fight: a boss, or a pack (AR.Pack), which
@@ -1440,7 +1474,7 @@ function AR.KinCount(all, n, st)
     for i = 1, #all do
         local kin = {}
         for j = (i <= n and 1 or n + 1), (i <= n and n or #all) do
-            local kind = j ~= i and AR.KinOf(all[j]) or nil
+            local kind = (j ~= i and not st[j].away) and AR.KinOf(all[j]) or nil
             if kind then kin[kind] = (kin[kind] or 0) + 1 end
         end
         st[i].kin = kin
@@ -3058,15 +3092,23 @@ function AR.Battle(party, boss, rng, tell, choose)
     for j, f in ipairs(foes) do all[n + j] = f end
     local N = #all
     local pace = AR.PaceOf(all)
+    -- (those of a pack who may come later, AR.AID: fighters from the
+    -- start, away until they join; `here`: the enemies there at first)
+    local here = N - n
+    if AR.AID and type(boss) == "table" and type(boss.list) == "table" and type(boss.aid) == "table" then
+        for _, f in ipairs(boss.aid) do all[#all + 1] = f end
+        N = #all
+    end
     local st, ev = {}, (type(tell) == "table" and tell) or (tell and {} or nil)
     for i, f in ipairs(all) do st[i] = { hp = f.hp, max = f.hp, tick = 0, tickDmg = 0, weak = 0, hexed = 0, guard = 0, wary = 0, cd = {}, fx = {} } end
     -- (an enemy's `stunned` is a count of the blows it loses, a card's a
     -- yes or no; a boss strikes AR.BLOWS times a round, one of a pack once)
     for i = n + 1, N do st[i].stunned, st[i].blows = 0, AR.BlowsOf(all[i]) end
+    for i = n + here + 1, N do st[i].gone, st[i].away = true, true end
     AR.KinCount(all, n, st)
     -- (what is always on: AR.PassSet, read where it counts by AR.PassOf)
     AR.PassSet(all, n, st)
-    local standing, alive, fell, left, round = n, N - n, {}, {}, 0
+    local standing, alive, fell, left, round = n, here, {}, {}, 0
     -- (a mission's wounds, 0.1.1099: a card of the party begins at `hpNow`
     -- where it has one, and one at nothing lies out the whole fight)
     for i = 1, n do
@@ -3693,6 +3735,31 @@ function AR.Battle(party, boss, rng, tell, choose)
     while standing > 0 and alive > 0 and round < AR.ROUNDS do
         round = round + 1
         now.r = round
+        -- (one more of a pack joins: AR.AID)
+        local came, fresh
+        if AR.AID and round >= AR.AID.from and type(boss) == "table" and type(boss.list) == "table" then
+            for i = n + 1, N do
+                if st[i].away then
+                    came, fresh = i, true
+                    break
+                end
+            end
+            if not came then
+                for i = n + 1, N do
+                    if st[i].dead then
+                        came = i
+                        break
+                    end
+                end
+            end
+            if came then
+                local s = st[came]
+                s.away, s.gone, s.dead = nil, nil, nil
+                s.hp, s.tick, s.tickDmg, s.weak, s.hexed, s.guard, s.wary, s.cd, s.fx, s.stunned = s.max, 0, 0, 0, 0, 0, 0, {}, {}, 0
+                alive = alive + 1
+                AR.KinCount(all, n, st)
+            end
+        end
         -- (the round's order: by Agility, the dice between equals; a
         -- boss's further blows come when all have acted)
         local order, dice, acted = {}, {}, {}
@@ -3718,6 +3785,10 @@ function AR.Battle(party, boss, rng, tell, choose)
         local further, tempo = AR.TurnsMore(standingNow, quick, st)
         for _, i in ipairs(further) do order[#order + 1] = i end
         now.order, now.ag = order, tempo
+        if came then
+            now.a, now.more = nil, nil
+            say({ k = "join", t = came, hp = st[came].hp, f = fresh and all[came] or nil })
+        end
         for at, a in ipairs(order) do
             if standing <= 0 or alive <= 0 then break end
             snap()
@@ -5691,6 +5762,7 @@ function AR.Words(e, all)
     elseif e.k == "cool" then return D .. " is ready " .. e.n .. (e.n == 1 and " turn" or " turns") .. " sooner."
     elseif e.k == "pay" then return A .. " pays " .. e.dmg .. " for " .. AR.ABIL[e.d].word .. "."
     elseif e.k == "leave" then return A .. " withdraws from the fight."
+    elseif e.k == "join" then return D .. " joins the fight."
     elseif e.k == "time" then return (type(all) == "table" and all[#all] and all[#all].foe) and "Time! The pack still stands." or "Time! The boss still stands." end
     return ""
 end
@@ -12731,6 +12803,11 @@ function AR.MakePause()
     win.stepOne:SetFrameLevel(win:GetFrameLevel() + 3)
 end
 function AR.Step(e, quiet)
+    -- (one more of a pack: on its card before anything is said of it)
+    if e.k == "join" then
+        local okJ, errJ = pcall(AR.JoinShow, e, quiet)
+        if not okJ and MinimalUIDB then MinimalUIDB.arenajoinfail = tostring(errJ) end
+    end
     local okAct, errAct = pcall(AR.ActShow, e, quiet)
     if not okAct and MinimalUIDB then MinimalUIDB.arenaactfail = tostring(errAct) end
     local okR, errR = pcall(AR.RoundStep, e, quiet)
@@ -15035,6 +15112,34 @@ function AR.MergeMake()
     end)
     b:Hide()
     p.merge = b
+end
+-- One more of a pack joins, on the table (AR.AID): its card filled, in a
+-- place of its own or in the place of the one that fell, and the pack's
+-- cards moved to make room.
+function AR.JoinShow(e, quiet)
+    if type(e) ~= "table" or not plain(e.t) or type(S.all) ~= "table" or not S.party then return end
+    if type(e.f) == "table" then S.all[e.t] = e.f end
+    local f = S.all[e.t]
+    if not f then return end
+    local foes = {}
+    for i = #S.party + 1, #S.all do foes[#foes + 1] = S.all[i] end
+    AR.foeSpots = AR.Spots(foes)
+    for j = 1, #foes do
+        local c = cards[AR.PARTY + 1 + j]
+        if c then
+            if j == e.t - #S.party then
+                c.lift = 0
+                fillCard(c, f)
+                setHealth(c, plain(e.hp) and e.hp or f.hp)
+            end
+            if c.f then place(c) end
+        end
+    end
+    if not quiet then
+        local c = cards[AR.PARTY + 1 + (e.t - #S.party)]
+        if c and c.f then float(c, "Arrives", GOLD) end
+        AR.Sound("boss")
+    end
 end
 -- A MISSION: A RUN THROUGH WRITTEN ZONES, BESIDE FREE PLAY (0.1.1099; the
 -- whole of it in dist/ARENA.md). The player: "i'm starting to visualize
