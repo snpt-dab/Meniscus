@@ -9725,6 +9725,8 @@ function AR:Refresh()
         if not okD and MinimalUIDB then MinimalUIDB.arenadiscardfail = tostring(errD) end
         local okC, errC = pcall(AR.ClearSync)
         if not okC and MinimalUIDB then MinimalUIDB.arenaclearfail = tostring(errC) end
+        local okM, errM = pcall(AR.MergeSync)
+        if not okM and MinimalUIDB then MinimalUIDB.arenamergefail = tostring(errM) end
     end
     win.go:SetShown(S.land ~= nil or S.boss ~= nil)
     win.go:SetLabel(ready and (locked and "Fight!" or "Reveal") or (fighting and "Skip" or "Continue"))
@@ -13958,6 +13960,8 @@ local function build()
     do
         local okC, errC = pcall(AR.ClearMake)
         if not okC and MinimalUIDB then MinimalUIDB.arenaclearfail = tostring(errC) end
+        local okM, errM = pcall(AR.MergeMake)
+        if not okM and MinimalUIDB then MinimalUIDB.arenamergefail = tostring(errM) end
     end
     -- the footer: the finds, the explorer's cards, the buttons
     local foot = ns:CreateFooter(win, FOOT_H)
@@ -14659,6 +14663,21 @@ function AR.DiscardMake()
     k.keep:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", K.pad, K.pad)
     k.go = ns.Pill(box, "Discard", function() AR:DiscardPick() end, { h = 22, pad = 12, font = 10, primary = true })
     k.go:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -K.pad, K.pad)
+    -- (0.1.1097: a weapon that two more can go into)
+    k.merge = ns.Pill(box, "Merge", function() AR:MergeWeapon() end, { h = 22, pad = 12, font = 10 })
+    k.merge:SetPoint("BOTTOM", box, "BOTTOM", 0, K.pad)
+    do
+        local enter, leave = k.merge:GetScript("OnEnter"), k.merge:GetScript("OnLeave")
+        k.merge:SetScript("OnEnter", function(self)
+            if enter then enter(self) end
+            AR.ShowTip(self, { { "This weapon and two more of its kind and quality become one of the next quality.", 1, 1, 1 } })
+        end)
+        k.merge:SetScript("OnLeave", function(self)
+            if leave then leave(self) end
+            GameTooltip:Hide()
+        end)
+    end
+    k.merge:Hide()
     k:Hide()
     return k
 end
@@ -14684,6 +14703,10 @@ function AR.DiscardShow(kind, thing)
     end
     k:Show()
     k.of, k.kind = thing, kind
+    if k.merge then
+        local a = AR.Bank()
+        k.merge:SetShown(kind == "arm" and a ~= nil and #AR.ArmMates(a, thing) >= AR.MERGE - 1)
+    end
     return true
 end
 -- The box put away (`heard`: by the player's hand, the thing kept).
@@ -14750,6 +14773,155 @@ function AR.BoxesOff()
         up = true
     end
     return up
+end
+-- MERGING (0.1.1097). A friend's idea, brought by the player 2026-12-19:
+-- "one way to discard cards is to ... merge 3 or 5 (open for chat on that
+-- number) of a card into an upgraded version". Told the find rates (three
+-- Commons of one creature are about 250 kills of it), the player: "yes to
+-- merging by threes, weapons too", and of weapons: "let's do any 3 of a
+-- quality AND type (3 common daggers, e.g.)".
+-- A CARD: it and two more of its creature and its tier become ONE card of
+-- the next tier. The one merged INTO keeps all it has; of the others the
+-- two given the least xp go (Claude's): their xp goes to it, what was
+-- slotted on them back to the inventory, the points placed on them and
+-- owed to them to the deck. Never an earned card, a card of a party locked
+-- in, or the highest tier.
+-- A WEAPON: a free one and two more free ones of its kind and its power
+-- become that one, a power higher. It keeps its name.
+AR.MERGE = 3
+-- The cards that can go INTO `card`, the first to go first.
+function AR.MergeMates(a, card)
+    local out = {}
+    if type(a) ~= "table" or type(card) ~= "table" or AR.Kept(card) or held(a, card.u) then return out end
+    local q = AR.TierOf(card)
+    if q >= #AR.TIERS then return out end
+    local there = false
+    for i, other in ipairs(a.deck) do
+        if other == card then
+            there = true
+        elseif AR.Same(card, other) and not AR.Kept(other) and (AR.TierOf(other)) == q and not held(a, other.u) then
+            out[#out + 1] = { card = other, xp = AR.XpOf(other), i = i }
+        end
+    end
+    if not there then return {} end
+    table.sort(out, function(x, y)
+        if x.xp ~= y.xp then return x.xp < y.xp end
+        return x.i > y.i
+    end)
+    for i, e in ipairs(out) do out[i] = e.card end
+    return out
+end
+function AR.CanMerge(a, card) return #AR.MergeMates(a, card) >= AR.MERGE - 1 end
+-- Returns the card's new tier, the levels it rose and the points that came
+-- back to the deck; or nil (nothing is lost by the asking).
+function AR.Merge(a, u)
+    local card = type(a) == "table" and AR.Find(a, u) or nil
+    if not card then return nil end
+    local mates = AR.MergeMates(a, card)
+    if #mates < AR.MERGE - 1 then return nil end
+    local xp, pts = 0, 0
+    for i = 1, AR.MERGE - 1 do
+        local other = mates[i]
+        local _, had = AR.Points(other)
+        xp, pts = xp + AR.XpOf(other), pts + had + AR.Owed(other)
+        takeOut(a, other)
+    end
+    card.q = (AR.TierOf(card)) + 1
+    local rose = AR.Gain(card, xp)
+    a.pts = a.pts + pts
+    return card.q, rose, pts
+end
+-- The free weapons that can go into a free weapon.
+function AR.ArmMates(a, w)
+    local out = {}
+    if type(a) ~= "table" or type(w) ~= "table" or not AR.Loose(a, "arm", w) then return out end
+    local p = AR.ArmPower(w.p)
+    if p >= AR.ARMS.top or not AR.ARM[w.k or ""] then return out end
+    for _, x in ipairs(a.arms) do
+        if x ~= w and type(x) == "table" and x.k == w.k and AR.ArmPower(x.p) == p then out[#out + 1] = x end
+    end
+    return out
+end
+-- Returns the weapon's new power, or nil.
+function AR.ArmMerge(a, w)
+    local mates = AR.ArmMates(a, w)
+    if #mates < AR.MERGE - 1 then return nil end
+    for i = 1, AR.MERGE - 1 do AR.Discard(a, "arm", mates[i]) end
+    w.p = AR.ArmPower(w.p) + 1
+    return w.p
+end
+-- ON SCREEN. A card: "Merge" at the foot of its page, beside "Spend this
+-- card", there only while it can be merged; it asks for a second click
+-- (two cards go for good), and the asking is for THAT card: another page
+-- opened, or the mouse gone, and it is itself again. A weapon: "Merge" in
+-- the box a click on it opens (AR.DiscardMake), between Keep and Discard,
+-- there only while two more of its kind and power lie free.
+function AR.MergeArm(u)
+    S.mergeArmed = u or nil
+    local b = win and win.page and win.page.merge
+    if not b then return end
+    b.primary = u and true or nil
+    b:SetLabel(u and "Click again" or "Merge")
+    b:Repaint()
+end
+function AR:MergeCard()
+    local a = AR.Bank()
+    if not a or not win then return end
+    local card = picked()
+    if not card or S.state ~= "ready" or not AR.CanMerge(a, card) then
+        AR.Sound("no")
+        return
+    end
+    if S.mergeArmed ~= card.u then
+        AR.MergeArm(card.u)
+        AR.Sound("pick")
+        return
+    end
+    AR.MergeArm(nil)
+    if not AR.Merge(a, card.u) then return end
+    self:Refresh()
+    AR.Sound("level")
+end
+function AR:MergeWeapon()
+    local k = win and win.toss
+    local w = k and k.kind == "arm" and k.of or nil
+    AR.DiscardOff()
+    local a = AR.Bank()
+    if not a or not w or S.state ~= "ready" then return end
+    if not AR.ArmMerge(a, w) then
+        AR.Sound("no")
+        return
+    end
+    self:Refresh()
+    AR.Sound("level")
+end
+function AR.MergeSync()
+    if not win then return end
+    local p = win.page
+    local b = p and p.merge
+    if not b then return end
+    local a = AR.Bank()
+    local on = a ~= nil and S.state == "ready" and p.card ~= nil and AR.CanMerge(a, p.card)
+    if S.mergeArmed and not (on and p.card.u == S.mergeArmed) then AR.MergeArm(nil) end
+    b:SetShown(on)
+end
+function AR.MergeMake()
+    local p = win and win.page
+    if not (p and p.foot and p.spend) then return end
+    local b = ns.Pill(p.foot, "Merge", function() AR:MergeCard() end, { h = 22, pad = 12, font = 10 })
+    b:SetPoint("RIGHT", p.spend, "LEFT", -8, 0)
+    local enter, leave = b:GetScript("OnEnter"), b:GetScript("OnLeave")
+    b:SetScript("OnEnter", function(self)
+        if enter then enter(self) end
+        AR.ShowTip(self, { { "This card and two more of its creature and tier become one of the next tier.", 1, 1, 1 } })
+    end)
+    b:SetScript("OnLeave", function(self)
+        if leave then leave(self) end
+        GameTooltip:Hide()
+        if S.mergeArmed then AR.MergeArm(nil) end
+    end)
+    b:Hide()
+    p.merge = b
 end
 -- The page's slot for a weapon: a small card among its abilities', made
 -- with the page; shown for a card that holds one (AR.ArmSlotFill).

@@ -9988,8 +9988,90 @@ check('86i Escape with a question up (a thing to discard, a card to spend) puts 
 code86 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
 check('86j the inventory\'s plain click is the asking, and both syncs and the pills\' making are guarded',
       'if button ~= "RightButton" and (self.arm or self.item) then AR:DiscardAsk(self.arm and "arm" or "abil", self.arm or self.item, self) end' in code86 and 'pcall(AR.DiscardSync)' in code86 and 'pcall(AR.ClearSync)' in code86 and 'pcall(AR.ClearMake)' in code86, '')
+# 87. MERGING (0.1.1097). A friend's idea, brought by the player: "merge 3 or 5 (open for chat on that number) of a card into an upgraded version"; the player: "yes to merging by threes, weapons too", and of weapons: "let's do any 3 of a quality AND type (3 common daggers, e.g.)".
+n7 = fresh()
+me, mx = n7.eval, n7.execute
+mx(ITEMS)
+mx('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TL = AR.Tiles; PG = win.page; TC = win.tray.cards; a.deck, a.party, a.abils, a.arms = {}, {}, {}, {}; BAGS[0][1] = 101; BAGS[0][2] = 102; BAGS[0][3] = 105; BAGS[0][4] = 107; AR.ArmsScan()')
+mx('''function inTray(x, list) local n = 0; for _, v in ipairs(list) do if v == x then n = n + 1 end end return n == 1 end
+function inDeck(c) for _, v in ipairs(a.deck) do if v == c then return true end end return false end
+function tcOf(x) for _, b in ipairs(TC) do if b.shown and (b.item == x or b.arm == x) then return b end end end
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function ids(list) local o = {}; for i, c in ipairs(list) do o[i] = c.u end return table.concat(o, ",") end
+w1 = AR.Add(a, { id = 10 }, true); w1.lv, w1.xp = 5, 3
+w2 = AR.Add(a, { id = 10 }, true); w2.xp = 10
+w3 = AR.Add(a, { id = 10 }, true)
+w4 = AR.Add(a, { id = 10 }, true); w4.lv = 2
+up = AR.Add(a, { id = 10, q = 2 }, true); kob = AR.Add(a, { id = 11 }, true); kob2 = AR.Add(a, { id = 11 }, true)
+it = AR.AbilNew(a, "bolt"); AR.AbilPut(a, w2, it.u)
+mates = ids(AR.MergeMates(a, w3)); want = w2.u .. "," .. w4.u .. "," .. w1.u; can = { AR.CanMerge(a, w3), AR.CanMerge(a, up), AR.CanMerge(a, kob), AR.CanMerge(a, nil) }
+okKob = AR.Merge(a, kob.u); kobKept = inDeck(kob) and inDeck(kob2) and (AR.TierOf(kob)) == 1
+owed = AR.Owed(w2) + AR.Owed(w4); xpIn = AR.XpOf(w2) + AR.XpOf(w4); pts0, n0 = a.pts, #a.deck
+q, rose, pts = AR.Merge(a, w3.u)
+after = { q, (AR.TierOf(w3)), #a.deck - n0, inDeck(w3), inDeck(w1), inDeck(w2), inDeck(w4), inDeck(up), a.pts - pts0, pts, AR.XpOf(w3), inTray(it, a.abils), w2.ab == nil, rose, w3.lv }
+again = AR.Merge(a, w3.u); ghost = AR.Merge(a, 9999)''')
+check('87a three cards of one creature and one tier become one of the next tier: the one merged into stays, the two given the least xp go, their xp is its own, what was slotted on them and the points owed to them come back; a card of another tier or another creature is no part of it; with fewer than two more nothing happens',
+      me('mates') == me('want') and me('can[1]') is True and me('can[2]') is False and me('can[3]') is False and me('can[4]') is False and me('okKob') is None and me('kobKept') is True
+      and me('after[1]') == 2 and me('after[2]') == 2 and me('after[3]') == -2 and me('after[4]') is True and me('after[5]') is True and me('after[6]') is False and me('after[7]') is False and me('after[8]') is True
+      and me('after[9]') == me('owed') and me('after[10]') == me('owed') and me('owed') > 0 and me('after[11]') == me('xpIn') and me('xpIn') > 0 and me('after[12]') is True and me('after[13]') is True and me('after[14]') >= 1 and me('after[15]') == 1 + me('after[14]')
+      and me('again') is None and me('ghost') is None,
+      (me('mates'), me('want'), [me('can[%d]' % i) for i in range(1, 5)], me('okKob'), [me('after[%d]' % i) for i in range(1, 16)], me('owed'), me('xpIn'), me('again')))
+mx('''a.deck, a.party = {}, {}; t1 = AR.Add(a, { id = 10, q = 5 }, true); t2 = AR.Add(a, { id = 10, q = 5 }, true); t3 = AR.Add(a, { id = 10, q = 5 }, true); top = { #AR.MergeMates(a, t1), AR.Merge(a, t1.u) == nil, #a.deck }
+a.deck = {}; e1 = AR.Add(a, { id = 12 }, true); e2 = AR.Add(a, { id = 12 }, true); e3 = AR.Add(a, { id = 12 }, true); e4 = AR.Add(a, { id = 12 }, true); e1.z = "Elwynn Forest"
+earned = { #AR.MergeMates(a, e1), AR.Merge(a, e1.u) == nil, #AR.MergeMates(a, e2), ids(AR.MergeMates(a, e2)) == e4.u .. "," .. e3.u }
+a.party = { e2.u, e3.u }; a.meet = { foe = 1 }; locked = { #AR.MergeMates(a, e2), #AR.MergeMates(a, e4), AR.Merge(a, e4.u) == nil, #a.deck }; a.meet = nil; a.party = {}
+out = AR.Add(a, { id = 12 }, true); table.remove(a.deck); outside = { #AR.MergeMates(a, out), AR.Merge(a, out.u) == nil }
+okE = AR.Merge(a, e2.u); e1Stays = inDeck(e1) and (AR.TierOf(e1)) == 1 and (AR.TierOf(e2)) == 2''')
+check('87b never the highest tier, never an earned card (into it or out of it), never a card of a party locked in (into it or out of it), never a card that is not in the deck',
+      me('top[1]') == 0 and me('top[2]') is True and me('top[3]') == 3 and me('earned[1]') == 0 and me('earned[2]') is True and me('earned[3]') == 2 and me('earned[4]') is True
+      and me('locked[1]') == 0 and me('locked[2]') == 0 and me('locked[3]') is True and me('locked[4]') == 4 and me('outside[1]') == 0 and me('outside[2]') is True and me('okE') == 2 and me('e1Stays') is True,
+      ([me('top[%d]' % i) for i in range(1, 4)], [me('earned[%d]' % i) for i in range(1, 5)], [me('locked[%d]' % i) for i in range(1, 5)], me('outside[1]'), me('okE'), me('e1Stays')))
+mx('''a.deck, a.party, a.arms = {}, {}, {}; s1 = AR.ArmNew(a, 101); s2 = AR.ArmNew(a, 101); s3 = AR.ArmNew(a, 101); s4 = AR.ArmNew(a, 101); axe = AR.ArmNew(a, 102); b1 = AR.ArmNew(a, 105); b2 = AR.ArmNew(a, 105); b3 = AR.ArmNew(a, 105)
+thug = AR.Add(a, { id = 13 }, true); AR.ArmGive(a, s4, nil, thug)
+wm = { #AR.ArmMates(a, s1), #AR.ArmMates(a, axe), #AR.ArmMates(a, b1), #AR.ArmMates(a, s4), #AR.ArmMates(a, nil), AR.ArmMerge(a, axe) == nil, AR.ArmMerge(a, b1) == nil, AR.ArmMerge(a, s4) == nil, #a.arms }
+p = AR.ArmMerge(a, s2); wa = { p, s2.p, s2.n, s2.k, inTray(s2, a.arms), inTray(s1, a.arms), inTray(s3, a.arms), thug.arm == s4, s4.p, inTray(axe, a.arms), #a.arms, AR.ArmMerge(a, s2) == nil }
+n1 = AR.ArmNew(a, 101); n2 = AR.ArmNew(a, 101); mixed = { #AR.ArmMates(a, s2), #AR.ArmMates(a, n1), AR.ArmMerge(a, n1) == nil, #a.arms }
+s2.p = 3; m3 = #AR.ArmMates(a, s2); m3axe = #AR.ArmMates(a, axe)''')
+check('87c three free weapons of one kind and one power become one, a power higher, keeping its name: the one merged into stays and two others go; another kind, another power, one in a card\'s hands and the highest power are no part of it',
+      me('wm[1]') == 2 and me('wm[2]') == 0 and me('wm[3]') == 0 and me('wm[4]') == 0 and me('wm[5]') == 0 and me('wm[6]') is True and me('wm[7]') is True and me('wm[8]') is True and me('wm[9]') == 7
+      and me('wa[1]') == 2 and me('wa[2]') == 2 and me('wa[3]') == 'Old Blade' and me('wa[4]') == 'sword' and me('wa[5]') is True and me('wa[6]') is False and me('wa[7]') is False and me('wa[8]') is True and me('wa[9]') == 1 and me('wa[10]') is True and me('wa[11]') == 5 and me('wa[12]') is True
+      and me('m3') == 0 and me('m3axe') == 0 and me('mixed[1]') == 0 and me('mixed[2]') == 1 and me('mixed[3]') is True and me('mixed[4]') == 7,
+      ([me('wm[%d]' % i) for i in range(1, 10)], [me('wa[%d]' % i) for i in range(1, 13)], me('m3'), me('m3axe')))
+mx('''a.deck, a.party, a.arms, a.abils = {}, {}, {}, {}; g1 = AR.Add(a, { id = 10 }, true); g2 = AR.Add(a, { id = 10 }, true); g3 = AR.Add(a, { id = 10 }, true); h1 = AR.Add(a, { id = 12 }, true); h2 = AR.Add(a, { id = 12 }, true); h3 = AR.Add(a, { id = 12 }, true); lone = AR.Add(a, { id = 11 }, true)
+S.state = "ready"; AR:Refresh(); M = PG.merge; made = { M ~= nil, tostring(MinimalUIDB.arenamergefail), M and M.label }
+pin(lone); AR:Refresh(); hidLone = M.shown; pin(g1); AR:Refresh(); shownG = M.shown
+GameTooltip.text = nil; M.scripts.OnEnter(M); tip = GameTooltip.text
+later(); heard(); M.onClick(); hArm = heard(); first = { M.label, M.primary == true, S.mergeArmed == g1.u, #a.deck, (AR.TierOf(g1)) }
+M.scripts.OnLeave(M); left = { M.label, M.primary == nil, S.mergeArmed == nil }
+M.onClick(); pin(h1); AR:Refresh(); moved = { S.mergeArmed == nil, M.label, M.shown }; later(); M.onClick(); other = { S.mergeArmed == h1.u, #a.deck, (AR.TierOf(h1)) }; M.scripts.OnLeave(M)
+pin(g1); AR:Refresh(); later(); heard(); M.onClick(); later(); M.onClick(); hGo = heard(); done = { (AR.TierOf(g1)), #a.deck, inDeck(g1), M.shown, M.label, S.mergeArmed == nil, S.pin == g1.u }
+S.state = "fight"; AR:Refresh(); pin(h1); AR:Refresh(); inFight = M.shown; later(); heard(); M.onClick(); hNo = heard(); noFight = { #a.deck, S.mergeArmed == nil }; S.state = "ready"; AR:Refresh()''')
+check('87d on a card\'s page "Merge" is there only while the card has two more like it, between fights; it asks for a second click and says what it does; the asking is for that card: the mouse gone or another page opened and it is itself again; the second click merges and is heard',
+      me('made[1]') is True and me('made[2]') == 'nil' and me('made[3]') == 'Merge' and me('hidLone') is False and me('shownG') is True and 'next tier' in (me('tip') or '')
+      and me('first[1]') == 'Click again' and me('first[2]') is True and me('first[3]') is True and me('first[4]') == 7 and me('first[5]') == 1 and me('hArm') == '841'
+      and me('left[1]') == 'Merge' and me('left[2]') is True and me('left[3]') is True and me('moved[1]') is True and me('moved[2]') == 'Merge' and me('moved[3]') is True and me('other[1]') is True and me('other[2]') == 7 and me('other[3]') == 1
+      and me('done[1]') == 2 and me('done[2]') == 5 and me('done[3]') is True and me('done[4]') is False and me('done[5]') == 'Merge' and me('done[6]') is True and me('done[7]') is True and me('hGo') == '841,46893'
+      and me('inFight') is False and me('hNo') == '879' and me('noFight[1]') == 5 and me('noFight[2]') is True,
+      ([me('made[%d]' % i) for i in range(1, 4)], me('hidLone'), me('shownG'), me('tip'), [me('first[%d]' % i) for i in range(1, 6)], me('hArm'), [me('left[%d]' % i) for i in range(1, 4)], [me('moved[%d]' % i) for i in range(1, 4)], [me('other[%d]' % i) for i in range(1, 4)], [me('done[%d]' % i) for i in range(1, 8)], me('hGo'), me('inFight'), me('hNo')))
+mx('''S.pin = nil; a.arms, a.abils = {}, {}; d1 = AR.ArmNew(a, 101); d2 = AR.ArmNew(a, 101); d3 = AR.ArmNew(a, 101); ax = AR.ArmNew(a, 102); ab = AR.AbilNew(a, "bolt")
+S.inv, S.afilter, S.atop = nil, nil, 0; AR:Refresh(); b = tcOf(ab); b.scripts.OnClick(b, "LeftButton"); K = win.toss; onAbil = { K.shown, K.merge ~= nil, K.merge.shown, K.merge.label }; K.keep.onClick()
+AR:InvTab("arms"); wb = tcOf(ax); wb.scripts.OnClick(wb, "LeftButton"); onAxe = { K.shown, K.merge.shown }; K.keep.onClick()
+wb = tcOf(d2); wb.scripts.OnClick(wb, "LeftButton"); onBlade = { K.shown, K.merge.shown, K.of == d2 }; GameTooltip.text = nil; K.merge.scripts.OnEnter(K.merge); wtip = GameTooltip.text
+later(); heard(); K.merge.onClick(); hW = heard(); merged = { K.shown, K.of == nil, d2.p, inTray(d2, a.arms), #a.arms, inTray(ax, a.arms), tcOf(d2) ~= nil }
+wb = tcOf(d2); wb.scripts.OnClick(wb, "LeftButton"); now = { K.shown, K.merge.shown }; K.merge.onClick(); stale = { d2.p, #a.arms }; K.keep.onClick()
+AR:InvTab("abils")''')
+check('87e the box a click on a weapon opens has "Merge" between Keep and Discard only while two more of its kind and power lie free (never for an ability): a click merges, the box goes, and it is heard; with no two more left it is not there and does nothing',
+      me('onAbil[1]') is True and me('onAbil[2]') is True and me('onAbil[3]') is False and me('onAbil[4]') == 'Merge' and me('onAxe[1]') is True and me('onAxe[2]') is False
+      and me('onBlade[1]') is True and me('onBlade[2]') is True and me('onBlade[3]') is True and 'next quality' in (me('wtip') or '')
+      and me('merged[1]') is False and me('merged[2]') is True and me('merged[3]') == 2 and me('merged[4]') is True and me('merged[5]') == 2 and me('merged[6]') is True and me('merged[7]') is True and me('hW') == '46893'
+      and me('now[1]') is True and me('now[2]') is False and me('stale[1]') == 2 and me('stale[2]') == 2,
+      ([me('onAbil[%d]' % i) for i in range(1, 5)], me('onAxe[2]'), [me('onBlade[%d]' % i) for i in range(1, 4)], me('wtip'), [me('merged[%d]' % i) for i in range(1, 8)], me('hW'), me('now[2]'), [me('stale[%d]' % i) for i in range(1, 3)]))
+code87 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
+check('87f the pills are made outside the window\'s own builder, under a guard, and looked at with every redrawing',
+      'pcall(AR.MergeMake)' in code87 and 'pcall(AR.MergeSync)' in code87 and 'arenamergefail' in code87 and 'AR.MERGE = 3' in code87, None)
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
-check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. Clear, on a card's page, empties that card's slots, and Clear slots, over the deck, every card's (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. A card's list of rules" in GUIDE60)
+check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
+check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. Clear, on a card's page, empties that card's slots, and Clear slots, over the deck, every card's (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
 check('85h the guide says where a card is renamed and which keep their names', "at the tier for what it does for the card. Click a card's name on its page to rename the card; a rare, an earned card and a friend's card keep theirs. Every level" in GUIDE60)
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
 check('82g the guide says what the row is', "The row of chips under a card's discs is its five stats; a green number has points spent on it." in GUIDE60, None)
