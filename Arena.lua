@@ -7770,6 +7770,53 @@ end
 
 -- (`host`: a card that stands free of the window, as the one a find is
 -- shown with: a child of that frame, at its own size, taking no mouse)
+-- A CARD'S XP ON ITS FACE (0.1.1113; `AR.XPLINE = nil`: none). The player:
+-- "can we add an xp bar to the card faces so i can see it on the board?"
+-- Until 0.1.1082 the words "Level 2 · 10/60" stood under a card; since
+-- then its xp was on its page alone. A thin line right under the health
+-- gauge, as wide: how far the card is to its next level; a card at its
+-- last level has none, and an enemy's card never. In a colour of its own
+-- (the health gauge is green, gold and red by turns): Claude's.
+AR.XPLINE = { h = 3, gap = 2, col = { 0.64, 0.5, 0.95 }, track = 0.08 }
+-- (made on the card `c` under its health gauge `bar`, `w` wide)
+function AR.XpLineMake(c, bar, w)
+    local L = AR.XPLINE
+    if not L or not c or not bar or c.xpLine then return end
+    c.xpTrack = c:CreateTexture(nil, "BORDER")
+    c.xpTrack:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 1, -L.gap)
+    c.xpTrack:SetSize(w, L.h)
+    c.xpTrack:SetColorTexture(1, 1, 1, L.track)
+    c.xpLine = c:CreateTexture(nil, "ARTWORK")
+    c.xpLine:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 1, -L.gap)
+    c.xpLine:SetSize(1, L.h)
+    c.xpLine:SetColorTexture(L.col[1], L.col[2], L.col[3], 1)
+    c.xpW = w
+    c.xpTrack:Hide()
+    c.xpLine:Hide()
+end
+-- (what the card `c` shows of the fighter `f` it was filled with: the xp
+-- of your own card of it, where it has a level still to come. Only the
+-- party's cards on the board are ever asked: AR.XpLineAll; any other card
+-- keeps the line hidden as it was made.)
+function AR.XpLineSync(c, f)
+    if not c or not c.xpLine then return end
+    local a = (AR.XPLINE and type(f) == "table" and not f.boss and not f.foe and f.u) and AR.Bank() or nil
+    local card = a and AR.Find(a, f.u) or nil
+    local lv = (type(card) == "table" and plain(card.lv)) and floor(card.lv) or nil
+    local need = (lv and lv < AR.CapOf(card)) and AR.Need(lv) or nil
+    local have = need and max(0, min(need, plain(card.xp) and card.xp or 0)) or 0
+    c.xpTrack:SetShown(need ~= nil)
+    c.xpLine:SetShown(need ~= nil and have > 0)
+    if need then c.xpLine:SetWidth(max(1, c.xpW * have / need)) end
+end
+-- (every card of the party on the board, at each redraw: a fight's end
+-- redraws without filling the cards anew, and the xp has just moved)
+function AR.XpLineAll()
+    for i = 1, AR.PARTY do
+        local c = AR.Cards and AR.Cards[i]
+        if c and S.party and S.party[i] and c.f == S.party[i] then AR.XpLineSync(c, S.party[i]) end
+    end
+end
 local function makeCard(i, host)
     local c = CreateFrame("Button", nil, host or win)
     c:SetSize(CW, CH)
@@ -7839,6 +7886,7 @@ local function makeCard(i, host)
     c.hpFill:SetPoint("BOTTOMLEFT", 1, 1)
     c.hpFill:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 1)
     c.hpW = CW - 18 - 2
+    pcall(AR.XpLineMake, c, bar, c.hpW)
     -- (0.1.1031; the player: "we need a current HP value somewhere. in the
     -- middle of the HP gauge is fine". On a frame of its own over the
     -- gauge, outlined: the gauge is 5 high and the number stands over it.)
@@ -10132,6 +10180,8 @@ function AR:Refresh()
         if not okR and MinimalUIDB then MinimalUIDB.arenawherefail = tostring(errR) end
         -- (and the end of a fight, put away with it: AR.VICTORY)
         pcall(AR.EndSync)
+        -- (and each card's xp on its face: AR.XPLINE)
+        pcall(AR.XpLineAll)
     end
 end
 

@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -11184,7 +11184,52 @@ check('101h a real fight goes exactly as it did and says whose doing things were
       all(v is True for v in all101('realG', 10)), (all101('realG', 10), ce('CAME'), ce('seen.might'), ce('seen.guard'), ce('seen.miss'), ce('seen.skip')))
 check('101i on the report: a column Prevented, the bar a card\'s part beside the best one\'s under Contribution, the star on the best; without everyone\'s health, as before',
       all(v is True for v in all101('faceH', 7)), (all101('faceH', 7), ce('win.w'), ce('V.w')))
+# 102. A CARD'S XP ON ITS FACE (0.1.1113). The player: "can we add an xp bar to the card faces so i can see it on the board?"
+xr = fresh(ZB, three=False)
+ce, cx = xr.eval, xr.execute
+def all102(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+PEEKING = false
+function near(p, q) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < 0.001 end
+old102 = { AR.XPLINE == nil }
+AR.XPLINE = XPLINE; L = AR.XPLINE
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); k3 = AR.Add(a, { id = 104 }, true); a.party = { k1.u, k2.u, k3.u }
+k1.lv, k1.xp, k2.lv, k2.xp, k3.lv, k3.xp = 1, 0, 2, 5, AR.CapOf(k3), 0; S.state = "ready"; AR:Refresh()
+C1, C2, C3 = C[1], C[2], C[3]
+-- a. on a card of yours: a thin line under its health gauge, as wide, as far along as its xp to the next level
+W = C2.hpW
+lineA = { C2.xpLine ~= nil and C2.xpTrack.shown == true and C2.xpLine.shown == true, near(C2.xpLine.w, W * 5 / AR.Need(2)) and near(C2.xpTrack.w, W) and C2.xpLine.h == L.h and C2.xpTrack.h == L.h,
+  C2.xpLine.point[1] == "TOPLEFT" and C2.xpLine.point[2] == C2.hpFill.parent and C2.xpLine.point[3] == "BOTTOMLEFT" and C2.xpLine.point[4] == 1 and C2.xpLine.point[5] == -L.gap,
+  C2.xpLine.ctex[1] == L.col[1] and C2.xpLine.ctex[2] == L.col[2] and C2.xpLine.ctex[3] == L.col[3] and L.h + L.gap <= 5,
+  C1.xpTrack.shown == true and C1.xpLine.shown ~= true, C3.xpTrack.shown ~= true and C3.xpLine.shown ~= true }
+-- (more than the level takes fills it and no more; none at all is none; a card gone from the deck has no line)
+k2.xp = 9999; AR:Refresh(); lineA[7] = near(C2.xpLine.w, W)
+k2.xp = nil; AR:Refresh(); lineA[8] = C2.xpLine.shown ~= true and C2.xpTrack.shown == true
+k2.xp = 5; AR:Refresh(); AR.XpLineSync(C2, { u = "nobody" }); lineA[9] = C2.xpTrack.shown ~= true and C2.xpLine.shown ~= true
+AR.XpLineSync(C2, { u = k2.u, foe = true }); lineA[10] = C2.xpTrack.shown ~= true; AR.XpLineSync(C2, { u = k2.u, boss = true }); lineA[11] = C2.xpTrack.shown ~= true
+AR:Refresh(); lineA[12] = C2.xpLine.shown == true
+-- (a card that is not the party's, the enemy's first: made hidden, and nothing shows it)
+EC = C[AR.PARTY + 1]; lineA[13] = EC.xpTrack ~= nil and EC.xpTrack.shown == false and EC.xpLine.shown == false
+-- b. after a fight won it has moved; an enemy's card has none
+RES = { out = "win", won = true }
+AR.Battle = function(party, foe, rng, tell) local hp = {}; for i, f in ipairs(party) do hp[i] = f.hp end; return { out = RES.out, won = RES.won, events = tell and {} or nil, rounds = 2, fell = {}, left = {}, hp = hp, turns = {} } end
+for _, k in ipairs({ k1, k2, k3 }) do k.st, k.sr = nil, nil end; AR:Refresh(); win.go.onClick()
+foeB = true; nF = 0; for i = AR.PARTY + 1, #C do local c = C[i]; if c and c.shown and c.xpTrack then nF = nF + 1; if c.xpTrack.shown ~= false or c.xpLine.shown ~= false then foeB = false end end end
+win.go.onClick(); g = 0; while S.state == "fight" and g < 9 do win.go.onClick(); g = g + 1 end
+movedB = { S.state == "over" and S.xp > 0 and k2.lv == 2 and k2.xp == 5 + S.xp, near(C2.xpLine.w, W * k2.xp / AR.Need(2)), foeB == true and nF > 0 }
+-- c. the switch off: no line on any card
+AR.XPLINE = nil; AR:Refresh(); old102[2] = C2.xpTrack.shown ~= true and C2.xpLine.shown ~= true and C1.xpTrack.shown ~= true
+""")
+check('102a the older checks have no line; with the switch off no card shows one',
+      all(v is True for v in all102('old102', 2)), all102('old102', 2))
+check('102b a card of yours on the board has a thin line under its health gauge, as wide, as far along as its xp to the next level; none at its last level, none for an enemy or a card not in the deck',
+      all(v is True for v in all102('lineA', 13)), (all102('lineA', 13), ce('C2.xpLine and C2.xpLine.w'), ce('W')))
+check('102c after a fight won the line has moved with the xp gained; the enemy\'s cards have none',
+      all(v is True for v in all102('movedB', 3)), (all102('movedB', 3), ce('nF'), ce('S.state')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
 check('100g the guide says what a level\'s colour means', "a boss stands alone. A level's line in that menu is red, orange, yellow, green or grey by how many fights there your party would win, from next to none to nearly all." in GUIDE60)
 check('98e the guide says where the supplies are chosen', "Continue or a click beside it closes it. After a mission's fight won the report offers its three supplies in place of Continue." in GUIDE60)
