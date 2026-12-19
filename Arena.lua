@@ -10904,6 +10904,105 @@ function AR:Level(l)
     self:Refresh()
     AR.Sound(moved and "boss" or "no")
 end
+-- A LEVEL'S LINE IN THE COLOUR OF HOW HARD IT IS (0.1.1111). The menu marked
+-- the party's own level with the word "party"; the player, with a picture
+-- of it: "what does "Level 2 party" mean? none of the other choices say
+-- "party"", and then: "let's use font color instead. just like we use
+-- quest level font, enemy level font, etc". The game's five colours, then
+-- (its own table QuestDifficultyColors where it has one): red, orange,
+-- yellow, green, grey. BY WHAT, though: the game's rule goes by levels
+-- apart (red from 5 over, orange from 3, yellow down to 4 under), and
+-- MEASURED HERE a level is far more than that: a plain party of level 5
+-- won 0 fights in 120 one level up, 8 in 100 at its own and 99 in 100 one
+-- under; and what a party can do is its tiers, abilities, weapons and
+-- rules as much as its level (level 2: 7 in 100 plain, 83 in 100 a tier
+-- better). So a line is coloured by THE FIGHTS THIS PARTY WINS THERE
+-- (Claude's, against the letter of "just like"): `meets` meetings drawn
+-- for that level as Set out draws them (the same each time: the dice are
+-- seeded by the level), each fought `sims` times unseen; the share won
+-- under `steps`' first number is that colour, the rest grey. Worked out
+-- when the menu is OPENED, kept while the party is the same (AR.OddsKey);
+-- from the party's level upward until `stop` levels running were never
+-- won (the rest red), downward until `stop` were always won (the rest
+-- grey), `most` levels at most. AR.ODDS = nil is the word "party" again.
+AR.ODDS = { meets = 3, sims = 8, stop = 2, most = 9,
+    steps = { { 0.10, "impossible", { 1, 0.1, 0.1 } }, { 0.40, "verydifficult", { 1, 0.5, 0.25 } }, { 0.80, "difficult", { 1, 0.82, 0 } }, { 0.97, "standard", { 0.25, 0.75, 0.25 } } },
+    last = { "trivial", { 0.5, 0.5, 0.5 } } }
+-- The colour for a share `p` of fights won, and the game's name for it.
+function AR.OddsColor(p)
+    local O = AR.ODDS
+    if not O or not plain(p) then return nil end
+    local key, c = O.last[1], O.last[2]
+    for _, s in ipairs(O.steps) do
+        if p < s[1] then
+            key, c = s[2], s[3]
+            break
+        end
+    end
+    local g = type(QuestDifficultyColors) == "table" and QuestDifficultyColors[key] or nil
+    if type(g) == "table" and plain(g.r) and plain(g.g) and plain(g.b) then return { g.r, g.g, g.b }, key end
+    return c, key
+end
+-- The share of fights `party` wins against what zone `z` has at level `L`;
+-- nothing where nothing can be met.
+function AR.OddsAt(z, party, L)
+    local O = AR.ODDS
+    if not O or type(z) ~= "table" or type(party) ~= "table" or #party == 0 or not plain(L) then return nil end
+    local rng, won, n = AR.Rng(977 + L * 131), 0, 0
+    for k = 1, O.meets do
+        local meet = AR.Meet(z, L, rng, AR.ladder, L)
+        local foe = meet and AR.MeetFoe(meet, z, AR.byId) or nil
+        if foe then
+            local f = AR.Forecast(party, foe, 31 + L * 17 + k, O.sims)
+            won, n = won + (type(f) == "table" and plain(f.win) and f.win or 0), n + 1
+        end
+    end
+    return n > 0 and won / n or nil
+end
+-- What the shares are kept under: the zone and everything of the party
+-- that a fight goes by.
+function AR.OddsKey(z, party)
+    local parts = { tostring(z.name), tostring(z.lo), tostring(z.hi), tostring(party.relic) }
+    for _, f in ipairs(party) do
+        parts[#parts + 1] = tostring(f.u) .. "/" .. tostring(f.hp) .. "/" .. tostring(f.atk) .. "/" .. tostring(f.spell) .. (f.row == "back" and "/b" or "")
+        for _, d in ipairs(AR.Abilities(f) or {}) do parts[#parts + 1] = d .. tostring(type(f.alv) == "table" and f.alv[d] or "") end
+        for _, r in ipairs(f.rules or {}) do parts[#parts + 1] = AR.RuleKey(r) end
+        if type(f.arm) == "table" then parts[#parts + 1] = tostring(f.arm.u or f.arm.k) end
+    end
+    return table.concat(parts, ",")
+end
+-- The shares for every level of `z`, { [level] = share }: what is kept
+-- for this party, or (`work`) worked out now. `own`: the party's level
+-- there.
+function AR.OddsFor(z, party, own, work)
+    local O = AR.ODDS
+    if not O or type(z) ~= "table" or not plain(z.lo) or not plain(z.hi) or type(party) ~= "table" or #party == 0 then return nil end
+    local key = AR.OddsKey(z, party)
+    if S.odds and S.odds.key == key then return S.odds.by end
+    if not work then return nil end
+    local by, did = {}, 0
+    own = max(z.lo, min(z.hi, plain(own) and floor(own + 0.5) or z.lo))
+    local lost = 0
+    for L = own, z.hi do
+        if lost >= O.stop then
+            by[L] = 0
+        elseif did < O.most then
+            by[L], did = AR.OddsAt(z, party, L), did + 1
+            lost = by[L] == 0 and lost + 1 or 0
+        end
+    end
+    local sure = 0
+    for L = own - 1, z.lo, -1 do
+        if sure >= O.stop then
+            by[L] = 1
+        elseif did < O.most then
+            by[L], did = AR.OddsAt(z, party, L), did + 1
+            sure = by[L] == 1 and sure + 1 or 0
+        end
+    end
+    S.odds = { key = key, by = by, did = did }
+    return by
+end
 -- (the menu: after the zone's, whatever that one's width)
 function AR.LevelMake(w)
     w.levelOpts = {}
@@ -10913,7 +11012,16 @@ function AR.LevelMake(w)
             for n = #o, 1, -1 do o[n] = nil end
             if z then
                 local own = AR.MeetLevel(z, AR.PartyLevel(S.party))
-                for l = z.lo, z.hi do o[#o + 1] = { key = l, label = "Level " .. l .. (l == own and "  party" or ""), face = "Lv " .. l } end
+                -- (what this party wins at each level: worked out as the
+                -- menu opens, AR.OddsFor)
+                local okO, by = pcall(AR.OddsFor, z, S.party, own, w.levelAsk)
+                if not okO then
+                    if MinimalUIDB then MinimalUIDB.arenaoddsfail = tostring(by) end
+                    by = nil
+                end
+                for l = z.lo, z.hi do
+                    o[#o + 1] = { key = l, label = "Level " .. l .. ((not AR.ODDS and l == own) and "  party" or ""), face = "Lv " .. l, color = type(by) == "table" and AR.OddsColor(by[l]) or nil }
+                end
             end
             return o
         end,
@@ -10923,6 +11031,17 @@ function AR.LevelMake(w)
     })
     w.level:SetPoint("LEFT", w.lands, "RIGHT", 6, 0)
     w.level:SetFrameLevel(w:GetFrameLevel() + 3)
+    -- (only a click on it is worth the working out: the button's own
+    -- redraw asks for the same lines)
+    local click = w.level:GetScript("OnClick")
+    if type(click) == "function" then
+        w.level:SetScript("OnClick", function(self, ...)
+            w.levelAsk = true
+            local ok, err = pcall(click, self, ...)
+            w.levelAsk = nil
+            if not ok then error(err, 0) end
+        end)
+    end
     return w.level
 end
 -- The enemy's side turned up: the foe revealed stands where the card face

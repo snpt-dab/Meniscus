@@ -1942,6 +1942,7 @@ end
 --       Under the owner's right edge, or its left with `left`; over the
 --       owner with `up` (0.1.863: an owner at a window's foot). Again on
 --       the same owner closes it; so does a click anywhere else.
+--       An option's `color` { r, g, b }: its words in that colour (0.1.1111).
 --   ns.CloseMenu(); ns.CloseMenuOf(owner): only that owner's list
 --   ns.Dropdown(parent, o) -> a slim pill showing the current choice and a
 --       chevron. o.options() gives the list (hand back one kept table, not
@@ -2035,6 +2036,9 @@ do
             r.icon:SetShown(pic)
             r.dot:SetShown(selected and not pic)
             r.text:SetTextColor(unpack(selected and Theme.accent or Theme.text))
+            -- (0.1.1111) A line in a colour of its own (`color` { r, g, b }),
+            -- chosen or not: the dot still says which is chosen.
+            if type(o.color) == "table" then r.text:SetTextColor(o.color[1], o.color[2], o.color[3]) end
             -- (0.1.1105) A heading among the lines (`head`): dim, at the
             -- left edge, and not a choice: the mouse passes it by.
             local head = o.head and true or false

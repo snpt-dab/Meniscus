@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -10962,7 +10962,85 @@ check('99c the columns say Damage dealt, Healing, Damage taken and Level; the st
       all(v is True for v in all9('saidC', 6)), (all9('saidC', 6), le9('heads')))
 check('99d a level gained plays the player\'s sound file, and what stood for it where the game will not',
       all(v is True for v in all9('soundD', 3)), (all9('soundD', 3), le9('s1'), le9('s2')))
+# 100. A LEVEL'S LINE IN THE COLOUR OF HOW HARD IT IS (0.1.1111). The player: "what does "Level 2 party" mean? none of the other choices say "party"", then: "let's use font color instead. just like we use quest level font, enemy level font, etc".
+cr = fresh(ZB, three=False)
+ce, cx = cr.eval, cr.execute
+cx("""
+PEEKING = false
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+-- (the menu made again on a stand-in with a click of its own, as the real one has: it opens the list with the lines of that moment)
+DD0 = ns.Dropdown; ns.Dropdown = function(parent, o) local b = DD0(parent, o); b:SetScript("OnClick", function(self) ns.OpenMenu(self, o.options(), nil, function() end, 80, true) end); return b end
+LV0 = win.level; AR.LevelMake(win); ns.Dropdown = DD0; LV = win.level; LV0:Hide()
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); a.party = { k1.u, k2.u }; k1.lv, k2.lv = 5, 5; S.state = "ready"; AR:Refresh()
+function labels(o) local t = {}; for i, x in ipairs(o) do t[i] = x.label end return table.concat(t, ",") end
+old100 = { AR.ODDS == nil, string.find(labels(LV.opts.options()), "Level 5  party", 1, true) ~= nil, AR.OddsColor(0.5) == nil and AR.OddsAt(S.land, S.party, 3) == nil and AR.OddsFor(S.land, S.party, 5, true) == nil }
+AR.ODDS = ODDS; O = AR.ODDS; AR.FOE = FOE; AR.Meet = AR.MeetDice; AR.PACK_ROW = PACK_ROW; AR:Refresh(); Z = S.land
+-- a. the share won, as one of the game's five colours
+function col(p) local c, k = AR.OddsColor(p); return c and (k .. ":" .. c[1] .. "/" .. c[2] .. "/" .. c[3]) or "none" end
+colA = { col(0) == "impossible:1/0.1/0.1" and col(0.09) == col(0), col(0.1) == "verydifficult:1/0.5/0.25" and col(0.39) == col(0.1), col(0.4) == "difficult:1/0.82/0" and col(0.79) == col(0.4),
+  col(0.8) == "standard:0.25/0.75/0.25" and col(0.96) == col(0.8), col(0.97) == "trivial:0.5/0.5/0.5" and col(1) == col(0.97), col(nil) == "none" }
+QuestDifficultyColors = { impossible = { r = 0.9, g = 0.2, b = 0.3 }, trivial = { r = 0.4 } }
+colA[7] = col(0) == "impossible:0.9/0.2/0.3" and col(1) == "trivial:0.5/0.5/0.5"; QuestDifficultyColors = nil
+-- b. the share itself: the zone's own meetings at that level, a few fights each, the same every time
+FC, FORE = {}, AR.Forecast; AR.Forecast = function(party, foe, seed, sims) FC[#FC + 1] = { sims = sims, lv = foe.list and foe.list[1].mlv or foe.mlv, zone = foe.zone }; return FORE(party, foe, seed, sims) end
+k1.lv, k2.lv = 8, 8; k1.q, k2.q = 5, 5; AR:Refresh(); pLow = AR.OddsAt(Z, S.party, 1); nB = #FC; pLow2 = AR.OddsAt(Z, S.party, 1)
+k1.lv, k2.lv = 1, 1; k1.q, k2.q = 1, 1; AR:Refresh(); pHigh = AR.OddsAt(Z, S.party, 8)
+atB = { pLow == 1 and pLow2 == pLow, nB == O.meets and FC[1].sims == O.sims and FC[1].lv == 1 and FC[1].zone == Z.name, pHigh == 0 and FC[#FC].lv == 8, AR.OddsAt(Z, {}, 3) == nil and AR.OddsAt(nil, S.party, 3) == nil }
+-- (the dice of a level are that level's own, every time)
+RNG0 = AR.Rng; function seeds(L) local t = {}; AR.Rng = function(seed) t[#t + 1] = seed; return RNG0(seed) end; AR.OddsAt(Z, S.party, L); AR.Rng = RNG0; return t end
+s3a, s3b, s4 = seeds(3), seeds(3), seeds(4)
+atB[5] = #s3a > 1 and table.concat(s3a, ",") == table.concat(s3b, ",") and s3a[1] == 977 + 3 * 131 and s4[1] == 977 + 4 * 131
+-- c. every level's: upward until two running were never won, downward until two were always won, kept while the party is the same
+CALLS, AT = {}, AR.OddsAt; SHARE = { 1, 1, 1, 0.9, 0.5, 0, 0, 0.7 }
+AR.OddsAt = function(z, party, L) CALLS[#CALLS + 1] = L; return SHARE[L] end
+S.odds = nil; forC = { AR.OddsFor(Z, S.party, 5, nil) == nil and #CALLS == 0 }
+by = AR.OddsFor(Z, S.party, 5, true); order = table.concat(CALLS, ",")
+forC[2] = order == "5,6,7,4,3,2" and by[8] == 0 and by[1] == 1 and by[5] == 0.5 and by[4] == 0.9 and by[7] == 0
+forC[3] = AR.OddsFor(Z, S.party, 5, nil) == by and AR.OddsFor(Z, S.party, 5, true) == by and #CALLS == 6
+key0 = AR.OddsKey(Z, S.party); a.back = { [k2.u] = true }; AR:Refresh(); forC[4] = AR.OddsKey(Z, S.party) ~= key0 and AR.OddsFor(Z, S.party, 5, nil) == nil; a.back = {}; AR:Refresh()
+forC[5] = AR.OddsKey(Z, S.party) == key0; k1.lv = 2; AR:Refresh(); forC[6] = AR.OddsKey(Z, S.party) ~= key0; k1.lv = 1; AR:Refresh()
+S.odds = nil; CALLS = {}; O.most = 3; by3 = AR.OddsFor(Z, S.party, 5, true); forC[7] = table.concat(CALLS, ",") == "5,6,7" and by3[8] == 0 and by3[4] == nil and by3[1] == nil; O.most = 9
+S.odds = nil; CALLS = {}; SHARE = { 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5 }; O.most = 3; byM = AR.OddsFor(Z, S.party, 2, true); forC[10] = table.concat(CALLS, ",") == "2,3,4" and byM[5] == nil and byM[1] == nil; O.most = 9; SHARE = { 1, 1, 1, 0.9, 0.5, 0, 0, 0.7 }
+forC[11] = AR.OddsKey({ name = "Elsewhere", lo = Z.lo, hi = Z.hi }, S.party) ~= key0 and AR.OddsKey({ name = Z.name, lo = Z.lo, hi = Z.hi + 1 }, S.party) ~= key0
+S.odds = nil; CALLS = {}; byLo = AR.OddsFor(Z, S.party, 0, true); forC[8] = CALLS[1] == 1 and byLo[1] == 1; S.odds = nil; CALLS = {}; byHi = AR.OddsFor(Z, S.party, 99, true); forC[9] = CALLS[1] == 8 and CALLS[2] == 7
+-- d. the menu: no word "party"; worked out at a click on it, not at a redraw; each line in its colour, and kept
+S.odds = nil; CALLS = {}; AR:Refresh(); o0 = LV.opts.options()
+plainC = true; for _, x in ipairs(o0) do if x.color ~= nil then plainC = false end end
+menuD = { labels(o0) == "Level 1,Level 2,Level 3,Level 4,Level 5,Level 6,Level 7,Level 8", plainC and #CALLS == 0, o0[1].face == "Lv 1" }
+LV.scripts.OnClick(LV); M = MENU.opts
+own = AR.MeetLevel(Z, AR.PartyLevel(S.party)); right = #M == 8
+for i, x in ipairs(M) do local c = AR.OddsColor(S.odds.by[x.key]); if not (type(x.color) == "table" and c and x.color[1] == c[1] and x.color[2] == c[2] and x.color[3] == c[3]) then right = false end end
+menuD[4] = right and #CALLS > 0 and CALLS[1] == own and win.levelAsk == nil
+menuD[5] = M[1].color[1] == 0.5 and M[6].color[2] == 0.1 and M[5].color[2] == 0.82 and M[4].color[1] == 0.25
+nD = #CALLS; AR:Refresh(); o1 = LV.opts.options(); menuD[6] = #CALLS == nD and type(o1[5].color) == "table" and o1[5].color[2] == 0.82
+LV.scripts.OnClick(LV); menuD[7] = #CALLS == nD
+AR.OddsAt = function() error("no dice") end; S.odds = nil; LV.scripts.OnClick(LV); menuD[8] = win.levelAsk == nil and #MENU.opts == 8 and MENU.opts[1].color == nil and MinimalUIDB.arenaoddsfail ~= nil
+AR.OddsAt = AT; AR.Forecast = FORE
+""")
+def all10(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+check('100a the older checks keep the word: no colours, nothing worked out',
+      all(v is True for v in all10('old100', 3)), all10('old100', 3))
+check('100b the share of fights won as one of five colours: red under a tenth, orange under two fifths, yellow under four fifths, green under 97 in 100, grey from there; the game\'s own colour where it has one',
+      all(v is True for v in all10('colA', 7)), (all10('colA', 7), ce('col(0.5)')))
+check('100c the share is the zone\'s own meetings at that level, three of them fought eight times each unseen, the same every time: a strong party at the lowest wins all, a weak one at the highest none',
+      all(v is True for v in all10('atB', 5)), (all10('atB', 5), ce('pLow'), ce('pHigh'), ce('nB')))
+check('100d every level of the zone: from the party\'s own upward until two running were never won (the rest are none), downward until two were always won (the rest all), a most of levels worked out; kept while zone and party are the same, row, level and all',
+      all(v is True for v in all10('forC', 11)), (all10('forC', 11), ce('order')))
+check('100e the menu says "Level n" on every line and nothing else; a redraw works nothing out; a click on it does, once, and each line is in its colour, also at the next redraw; a fault in the working out leaves the menu plain',
+      all(v is True for v in all10('menuD', 8)), all10('menuD', 8))
+mr.execute("""
+ns.CloseMenu()
+ns.OpenMenu(owner, { { key = "a", label = "A", color = { 0.2, 0.3, 0.4 } }, { key = "b", label = "B", color = { 0.5, 0.6, 0.7 } }, { key = "c", label = "C" }, { key = "d", label = "D" } }, "a", function(k) PICKED = k end, 100, true)
+R = rows()
+tintM = { R[1].text.color[1] == 0.2 and R[1].text.color[3] == 0.4 and R[1].dot.shown == true, R[2].text.color[2] == 0.6 and R[2].dot.shown ~= true, R[3].text.color[1] == 1 and R[3].text.color[3] == 1 }
+ns.CloseMenu(); ns.OpenMenu(owner, { { key = "a", label = "A" }, { key = "c", label = "C" } }, "c", function(k) PICKED = k end, 100, true); R = rows()
+tintM[4] = R[1].text.color[1] == 1 and R[2].text.color[1] == 0 and R[2].text.color[3] == 1
+""")
+check('100f the shared menu: a line with a colour of its own is in it, chosen or not, and the dot still marks the chosen one; a line without is as before, and so is the next list',
+      all(mr.eval('tintM[%d]' % i) is True for i in range(1, 5)), [mr.eval('tintM[%d]' % i) for i in range(1, 5)])
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('100g the guide says what a level\'s colour means', "a boss stands alone. A level's line in that menu is red, orange, yellow, green or grey by how many fights there your party would win, from next to none to nearly all." in GUIDE60)
 check('98e the guide says where the supplies are chosen', "Continue or a click beside it closes it. After a mission's fight won the report offers its three supplies in place of Continue." in GUIDE60)
 check('97g the guide says both: a use worth the turns the ability takes to come back, and the report at the end of a fight',
       ' A use is worth the turns the ability takes to come back, so one used seldom grows as fast as one used often.' in GUIDE60 and " A fight's end opens a report: what each card did, a star on the one that did most, and what was won; Continue or a click beside it closes it." in GUIDE60)
