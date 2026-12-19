@@ -15345,14 +15345,17 @@ end
 -- the one that did most (harm and healing together) in a fight won, and
 -- under them what was won. Its button is the old "Continue"; a click
 -- beside the box puts it away to look at the table, where the old button
--- still stands.
+-- still stands. After a mission's fight won its three supplies stand in
+-- Continue's place (0.1.1109; the player: "move the supply choice into the
+-- report"): one click takes the supply and goes on. Put away without
+-- choosing, the old way is still there: Continue, then the supplies' box.
 --   WHO DID IT is read from the fight's events alone (AR.ReportOf): a hit
 -- and a spell are their maker's; a poison's or another lingering hurt's
 -- tick is whoever last put it on that enemy; a tick nobody of yours put
 -- there is nobody's. All the looks, times, words and what counts for the
 -- star: Claude's. AR.VICTORY = nil is the table as it was.
 AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE" }, size = 34, band = 72, into = 0.16, from = 1.5, hold = 1.3, out = 0.45,
-    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, w = 500, row = 22, bar = 94,
+    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, w = 500, row = 22, bar = 94, pick = 158,
     x = { star = 14, name = 32, nameW = 150, bar = 190, dealt = 328, healed = 376, taken = 424, got = 486 } }
 -- What is seen of the word `t` seconds in: how strong, and how large;
 -- nothing before it and after.
@@ -15545,6 +15548,30 @@ function AR.ReportMake()
     b.go = ns.Pill(box, "Continue", function() AR:Go() end, { h = 26, pad = 18 })
     b.go.primary = true
     b.go:SetPoint("BOTTOM", box, "BOTTOM", 0, 14)
+    -- (after a mission's fight won: its supplies in place of Continue,
+    -- AR:ReportPick; 0.1.1109)
+    b.pickHead = text(box, 9, true, T.textDim)
+    b.pickHead:SetPoint("BOTTOM", box, "BOTTOM", 0, 46)
+    b.pickHead:SetText("SUPPLIES")
+    b.picks = {}
+    for n = 1, 3 do
+        local p = ns.Pill(box, "Supply", function() AR:ReportPick(n) end, { h = 24, pad = 12, font = 10, minW = 104 })
+        p:SetPoint("BOTTOM", box, "BOTTOM", (n - 2) * V.pick + 14, 14)
+        p.pic = box:CreateTexture(nil, "ARTWORK")
+        p.pic:SetSize(22, 22)
+        p.pic:SetPoint("RIGHT", p, "LEFT", -6, 0)
+        p.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local enter, leave = p:GetScript("OnEnter"), p:GetScript("OnLeave")
+        p:SetScript("OnEnter", function(self)
+            if enter then enter(self) end
+            if self.tip then AR.ShowTip(self, { { self.tip, 1, 1, 1 } }) end
+        end)
+        p:SetScript("OnLeave", function(self)
+            if leave then leave(self) end
+            GameTooltip:Hide()
+        end)
+        b.picks[n] = p
+    end
     b:Hide()
     win.report = b
     return b
@@ -15597,9 +15624,37 @@ function AR.ReportShow(rep)
             y = y - 16
         end
     end
-    b.box:SetHeight(-y + 54)
+    -- (the supplies offered, where there are any: in place of Continue)
+    local offered = false
+    for k, p in ipairs(b.picks) do
+        local d = type(rep.picks) == "table" and AR.SUPPLY[rep.picks[k] or ""] or nil
+        p:SetShown(d ~= nil)
+        p.pic:SetShown(d ~= nil)
+        if d then
+            offered = true
+            p.tip = d.tip
+            p.pic:SetTexture("Interface\\Icons\\" .. d.icon)
+            p:SetLabel(d.word)
+            p:Repaint()
+        end
+    end
+    b.pickHead:SetShown(offered)
+    b.go:SetShown(not offered)
+    b.box:SetHeight(-y + 54 + (offered and 18 or 0))
     b.go:Repaint()
     b:Show()
+    return true
+end
+-- A supply taken on the report: the table again, and the supply with it.
+function AR:ReportPick(n)
+    local a = AR.Bank()
+    local run = a and AR.OnRun(a) or nil
+    if S.state ~= "over" or not run or run.gate or type(run.pick) ~= "table" or not AR.SUPPLY[run.pick[n] or ""] then
+        AR.Sound("no")
+        return false
+    end
+    self:Go()
+    self:RunPick(n)
     return true
 end
 -- The report put away (the fight's end stays on the table).
@@ -15619,6 +15674,12 @@ function AR.EndShow(res)
     for i = 1, #(S.party or {}) do
         local L = cards[i] and cards[i].lvfx
         if L and L.on and plain(L.t) then at = max(at, -L.t + AR.LVUP.hold + AR.LVUP.fade + V.after) end
+    end
+    -- (a mission's fight won: what it offers is chosen on the report)
+    do
+        local a = AR.Bank()
+        local run = a and AR.OnRun(a) or nil
+        if rep and res.out == "win" and run and not run.gate and type(run.pick) == "table" then rep.picks = { run.pick[1], run.pick[2], run.pick[3] } end
     end
     S.ending = { res = res, t = 0, rep = rep, at = at }
     if res.out == "win" then S.heat, S.glow = 1, "win" else S.glow = nil end

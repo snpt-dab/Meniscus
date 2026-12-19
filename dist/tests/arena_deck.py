@@ -10860,7 +10860,56 @@ check('97e a click beside the report puts it away for good and the fight\'s end 
       all(v is True for v in all7('awayE', 4)) and all(v is True for v in all7('lateF', 4)), (all7('awayE', 4), all7('lateF', 4)))
 check('97f a fight lost: DEFEAT across your own side in red, no gold light, no star, and the report all the same',
       all(v is True for v in all7('lostG', 6)), all7('lostG', 6))
+# 98. A MISSION'S SUPPLIES ON THE REPORT (0.1.1109). The player: "move the supply choice into the report."
+sr = fresh(ZB, three=False)
+se, sx = sr.eval, sr.execute
+sx("""
+PEEKING = false
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; LO = win.lands.opts
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); a.party = { k1.u, k2.u }; k1.lv, k2.lv = 8, 8; S.state = "ready"; AR:Refresh()
+AR.ROAD = ROAD; AR.VICTORY = VICTORY; V = AR.VICTORY; AR:Refresh(); LO.set("run:1")
+RES = { out = "win", won = true }
+AR.Battle = function(party, foe, rng, tell) local hp = {}; for i, f in ipairs(party) do hp[i] = RES.won and math.floor(f.hp / 2) or 0 end; return { out = RES.out, won = RES.won, events = tell and {} or nil, rounds = 2, fell = {}, left = {}, hp = hp, turns = {} } end
+function ticks(s) local g = 0; while g < s - 0.0001 do AR.Tick(nil, 0.05); g = g + 0.05 end end
+function play() win.go.onClick(); local g = 0; while S.state == "fight" and g < 9 do win.go.onClick(); g = g + 1 end end
+TAKEN = {}; RT = AR.RunTake; AR.RunTake = function(a2, key, cards) TAKEN[#TAKEN + 1] = key; return RT(a2, key, cards) end
+win.go.onClick(); play()
+-- a. a mission's fight won: its three supplies on the report, where Continue stood
+ticks(V.report + 0.2); B = win.report; box = win.runBox; offered = { a.run.pick[1], a.run.pick[2], a.run.pick[3] }
+onA = { S.state == "over" and type(a.run.pick) == "table", B.shown == true and B.go.shown ~= true and B.pickHead.shown == true and B.pickHead.text == "SUPPLIES", box.shown ~= true }
+same = true; for n = 1, 3 do local p = B.picks[n]; local d = AR.SUPPLY[offered[n]]; if not (p.shown == true and p.label == d.word and p.tip == d.tip and p.pic.shown == true and p.pic.file == "Interface\\\\Icons\\\\" .. d.icon and p.pic.point[2] == p) then same = false end end
+onA[4] = same and B.picks[1].point[4] < B.picks[2].point[4] and B.picks[2].point[4] < B.picks[3].point[4]
+-- b. one click: the supply taken and the table again, with no box after it
+B.picks[2].onClick()
+takeB = { S.state == "ready", #TAKEN == 1 and TAKEN[1] == offered[2], a.run.pick == nil, box.shown ~= true and B.shown ~= true, S.ending == nil, win.go.label == "Set out", AR:ReportPick(1) == false and #TAKEN == 1 }
+-- c. not chosen there: the old button, then the supplies' own box, as before
+win.go.onClick(); play(); ticks(V.report + 0.2); off2 = a.run.pick[1]
+oldC = { B.shown == true and B.picks[1].shown == true }
+B.scripts.OnClick(B); oldC[2] = B.shown ~= true and S.state == "over" and type(a.run.pick) == "table"
+win.go.onClick(); oldC[3] = S.state == "ready" and box.shown == true and box.title.text == "Supplies" and #TAKEN == 1
+oldC[5] = AR:ReportPick(1) == false and #TAKEN == 1 and S.state == "ready" and a.meet == nil and box.shown == true
+box.opt[1].onClick(); oldC[4] = #TAKEN == 2 and TAKEN[2] == off2 and box.shown ~= true
+-- d. home or on is no supply's choice; a fight lost offers none
+win.go.onClick(); play(); a.run.gate = true; AR.EndShow(S.result); gateD = { S.ending.rep.picks == nil }
+a.run.gate = nil; AR.EndShow(S.result); gateD[2] = type(S.ending.rep.picks) == "table" and #S.ending.rep.picks == 3
+a.run.gate = true; gateD[3] = AR:ReportPick(1) == false and S.state == "over"; a.run.gate = nil
+B.picks[1].onClick(); gateD[4] = S.state == "ready" and #TAKEN == 3
+RES = { out = "loss", won = false }; win.go.onClick(); play(); ticks(V.report + 0.2)
+gateD[5] = S.result.out == "loss" and B.shown == true and B.go.shown == true and B.pickHead.shown ~= true and B.picks[1].shown ~= true and B.picks[1].pic.shown ~= true and B.title.text == "DEFEAT"
+B.go.onClick(); gateD[6] = S.state == "ready" and AR.OnRun(a) == nil
+""")
+def all8(name, n):
+    return [se('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+check('98a a mission\'s fight won: the report offers its three supplies, with their pictures and what they do, where Continue stood, and the supplies\' own box stays away',
+      all(v is True for v in all8('onA', 4)), all8('onA', 4))
+check('98b one click on a supply there takes that one and is the table again: no box after it, and nothing to take twice',
+      all(v is True for v in all8('takeB', 7)), all8('takeB', 7))
+check('98c the report put away without choosing: the old button, then the supplies\' own box, as before',
+      all(v is True for v in all8('oldC', 5)), all8('oldC', 5))
+check('98d the choice of home or on is not offered as a supply, and a fight lost offers none: Continue',
+      all(v is True for v in all8('gateD', 6)), all8('gateD', 6))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('98e the guide says where the supplies are chosen', "Continue or a click beside it closes it. After a mission's fight won the report offers its three supplies in place of Continue." in GUIDE60)
 check('97g the guide says both: a use worth the turns the ability takes to come back, and the report at the end of a fight',
       ' A use is worth the turns the ability takes to come back, so one used seldom grows as fast as one used often.' in GUIDE60 and " A fight's end opens a report: what each card did, a star on the one that did most, and what was won; Continue or a click beside it closes it." in GUIDE60)
 check('96e the guide says Set out and no longer Reveal', 'and press Set out: who you meet is shown' in GUIDE60 and 'Reveal' not in GUIDE60, None)
