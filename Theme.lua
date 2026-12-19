@@ -1948,6 +1948,8 @@ end
 --       a new one each time), o.get() the current key, o.set(key) takes
 --       the pick. o.h (18), o.font (10), o.minW, o.menuW. b:Refresh() after
 --       the choice changes from elsewhere.
+--       An option with `head = true` is a heading among the lines: shown
+--       dim and never picked (the zones' menu of Curios: Missions, Free play).
 do
     local menu, catcher
     local ROW = 22
@@ -2033,6 +2035,15 @@ do
             r.icon:SetShown(pic)
             r.dot:SetShown(selected and not pic)
             r.text:SetTextColor(unpack(selected and Theme.accent or Theme.text))
+            -- (0.1.1105) A heading among the lines (`head`): dim, at the
+            -- left edge, and not a choice: the mouse passes it by.
+            local head = o.head and true or false
+            r:EnableMouse(not head)
+            r.text:SetPoint("LEFT", head and 10 or 24, 0)
+            if head then
+                r.text:SetTextColor(unpack(Theme.textDim))
+                r.hl(1, 1, 1, 0)
+            end
             r:Show()
         end
         for i = #opts + 1, #menu.rows do menu.rows[i]:Hide() end

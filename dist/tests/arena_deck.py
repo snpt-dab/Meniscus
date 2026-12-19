@@ -10217,7 +10217,7 @@ mixG = { #AR.ArmMates(a, s1) == 1, #AR.ArmMates(a, rw) == 0 }
 -- h. on the table
 a.arms = {}; a.roadWon = nil; a.meet = nil; k1.st, k2.st = nil, nil; a.party = { k1.u, k2.u }; S.state = "ready"; AR:Refresh()
 keys = {}; for i, o in ipairs(LO.options()) do keys[i] = o.key .. "=" .. o.label end
-menu = { keys[1] == "run:1=Mission: Elwynn Forest", keys[2] ~= nil and keys[2]:sub(1, 4) ~= "run:", LO.get() == S.land.name, win.go.label == "Reveal", win.quit.shown ~= true, win.runBox.shown ~= true }
+menu = { keys[1] == "#missions=MISSIONS" and keys[2] == "run:1=Elwynn Forest  5-11" and LO.options()[2].face == "Mission: Elwynn Forest", keys[3] == "#free=FREE PLAY" and keys[4] ~= nil and keys[4]:sub(1, 4) ~= "run:", LO.get() == S.land.name, win.go.label == "Reveal", win.quit.shown ~= true, win.runBox.shown ~= true }
 free = S.land.name
 LO.set("run:2"); menu[7] = a.mission == nil
 LO.set("run:1")
@@ -10610,6 +10610,44 @@ check('93e a relic is carried only if owned, and not changed on a mission; the p
       ok3('wearE', 6), all3('wearE', 6))
 check('93f the slot: hidden until a relic is owned; dim with none carried, the relic\'s picture with one; a click lists those owned, the others by their boss, and None; one not owned is not taken; its tooltip names it; no menu with a foe turned up; the Collar is said on the table',
       ok3('slotF', 11), (all3('slotF', 11), re3('table.concat(keys, "|")'), re3('win.relic.pic.file')))
+# 94. THE ZONES' MENU IN TWO SECTIONS (0.1.1105). The player, with a picture of the one list: "definitely want to split these out into sections, missions and free play in their own section".
+zr = fresh(ZB, three=False)
+ze, zx = zr.eval, zr.execute
+zx("""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); LO = win.lands.opts
+none = true; for _, o in ipairs(LO.options()) do if o.head or string.sub(tostring(o.key), 1, 1) == "#" then none = false end end
+AR.ROAD = ROAD
+k1 = AR.Add(a, { id = 103 }, true); a.party = { k1.u }; AR:Refresh()
+function list() local t = {}; for i, o in ipairs(LO.options()) do t[i] = tostring(o.key) .. "=" .. o.label .. (o.head and "!" or "") end return t end
+L1 = list(); free1 = 0; for i = 4, #L1 do if string.sub(L1[i], 1, 4) == "run:" or string.sub(L1[i], 1, 1) == "#" then free1 = free1 + 1 end end
+secA = { none, L1[1] == "#missions=MISSIONS!", L1[2] == "run:1=Elwynn Forest  5-11", L1[3] == "#free=FREE PLAY!", #L1 > 3 and free1 == 0, LO.options()[2].face == "Mission: Elwynn Forest" and LO.options()[2].head == nil }
+a.roadWon = { ["Elwynn Forest"] = 1, ["Westfall"] = 1 }; L2 = list()
+secA[7] = L2[2] == "run:1=Elwynn Forest  5-11" and L2[3] == "run:2=Westfall  11-20" and L2[4] == "run:3=Redridge Mountains  17-26" and L2[5] == "#free=FREE PLAY!"
+a.roadWon = nil; land0, m0 = S.land and S.land.name, a.mission
+LO.set("#missions"); LO.set("#free"); secA[8] = a.mission == m0 and (S.land and S.land.name) == land0
+LO.set("run:1"); secA[9] = a.mission == 1 and LO.get() == "run:1"
+LO.set("#free"); LO.set("#missions"); secA[11] = a.mission == 1 and LO.get() == "run:1"
+secA[10] = AR.RoadSpan({ lv = { 7 }, boss = { "X", "Beast", 7 } }) == "7" and AR.RoadSpan(nil) == "" and AR.RoadSpan({ lv = {}, boss = {} }) == ""
+""")
+check('94a the zones\' menu: with no mission, no headings; with one, MISSIONS, the missions that are open by zone and levels, FREE PLAY, then the zones; a heading is no choice; the button still says "Mission: ..."',
+      all(ze('secA[%d]' % i) is True for i in range(1, 12)), ([ze('secA[%d]' % i) for i in range(1, 12)], [ze('L1[%d]' % i) for i in range(1, 5)]))
+THEME94 = io.open(os.path.join(ADDON, 'Theme.lua'), encoding='utf-8').read()
+blk94 = THEME94[THEME94.index('do\n    local menu, catcher'):THEME94.index('-- \u2500\u2500 end of the dropdown')]
+mr = L.LuaRuntime(unpack_returned_tuples=True)
+mr.execute(HEAD)
+mr.execute('HL = 0; ns.RoundedRect = function() return function(r, g, b, al) HL = al end end; ns.SetFont = function() end; ns.EasePaint = function(_, f) return f end; UIParent = UIParent or widget("Frame")\n'
+           'local Theme = { border = { 1, 1, 1 }, accent = { 0, 0, 1 }, text = { 1, 1, 1 }, textDim = { 0.5, 0.5, 0.5 } }; local MEDIA = ""; local PILL_OFF, PILL_HOVER = { 0, 0, 0 }, { 0, 0, 0 }\n' + blk94 + '\n')
+mr.execute("""
+owner = widget("Button", nil, widget("Frame")); owner.GetParent = function(self) return self.parent end; PICKED = nil
+function rows() local t = {}; for _, w in ipairs(EVERY) do if w.kind == "Button" and w.scripts.OnClick and w.parent ~= nil and w ~= owner and w.hl then t[#t + 1] = w end end return t end
+ns.OpenMenu(owner, { { key = "#m", label = "MISSIONS", head = true }, { key = "a", label = "A" }, { key = "#f", label = "FREE PLAY", head = true }, { key = "b", label = "B" } }, "a", function(k) PICKED = k end, 100, true)
+R = rows()
+headM = { #R == 4, R[1].mouse == false and R[3].mouse == false, R[2].mouse == true and R[4].mouse == true, R[1].shown == true and R[1].text.point[2] == 10 and R[2].text.point[2] == 24 and R[1].text.text == "MISSIONS" }
+R[2].scripts.OnClick(R[2]); headM[5] = PICKED == "a"
+ns.OpenMenu(owner, { { key = "x", label = "X" } }, "x", function(k) PICKED = k end, 100, true); headM[6] = rows()[1].mouse == true
+""")
+check('94b the shared menu: a heading row is shown and the mouse passes it by; the lines between are choices as before; a row that was a heading is a choice again in the next list',
+      all(mr.eval('headM[%d]' % i) is True for i in range(1, 7)), [mr.eval('headM[%d]' % i) for i in range(1, 7)])
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic, chosen in the small square after FRONT ROW, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
 check('92f the guide says a weapon is its first wearer\'s, that a boss pays luck, that a fight at the round stop is fought again, and that an unmet creature hides what it does', "held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear, on" in GUIDE60 and "gives no ability. A boss also pays luck, more the further you press on, and at stake as the weapons are. A fight nobody has won by round 60 is fought again. What a creature you have never met does is hidden until you have fought it once." in GUIDE60, None)

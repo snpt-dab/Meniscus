@@ -13738,11 +13738,22 @@ local function build()
         options = function()
             local o = win.landOpts
             for n = #o, 1, -1 do o[n] = nil end
-            -- (the missions that are open, first: 0.1.1099)
+            -- (the missions that are open, first: 0.1.1099. In a section of
+            -- their own, and free play in another, since 0.1.1105: the
+            -- player, with a picture of the one list, "definitely want to
+            -- split these out into sections, missions and free play in
+            -- their own section". A heading is not a choice: `head`, which
+            -- the shared menu passes by. With no mission, no headings.)
             local a = AR.Bank()
+            local open = 0
             for i, z in ipairs(AR.ROAD or {}) do
-                if a and AR.RoadOpen(a, i) then o[#o + 1] = { key = "run:" .. i, label = "Mission: " .. z.zone, face = "Mission: " .. z.zone } end
+                if a and AR.RoadOpen(a, i) then
+                    if open == 0 then o[#o + 1] = { key = "#missions", label = "MISSIONS", head = true } end
+                    open = open + 1
+                    o[#o + 1] = { key = "run:" .. i, label = z.zone .. "  " .. AR.RoadSpan(z), face = "Mission: " .. z.zone }
+                end
             end
+            if open > 0 then o[#o + 1] = { key = "#free", label = "FREE PLAY", head = true } end
             for _, z in ipairs(AR.lands or {}) do o[#o + 1] = { key = z.name, label = z.name .. "  " .. AR.LevelSpan(z), face = z.name } end
             return o
         end,
@@ -15329,6 +15340,14 @@ function AR.RelicWear(a, k)
     a.relic = k
     return true
 end
+-- A written zone's levels, as a free zone's stand in the menu: from its
+-- first fight to its boss ("5-11").
+function AR.RoadSpan(z)
+    if type(z) ~= "table" or type(z.lv) ~= "table" or type(z.boss) ~= "table" then return "" end
+    local lo, hi = z.lv[1], z.boss[3]
+    if not plain(lo) or not plain(hi) then return "" end
+    return lo == hi and tostring(lo) or (lo .. "-" .. hi)
+end
 -- The relic of a zone's boss: its key, or nil.
 function AR.RelicOf(zi)
     local z = AR.RELICS and AR.ROAD and AR.ROAD[zi or 0]
@@ -15790,6 +15809,8 @@ function AR:Mission(i)
 end
 -- The zone's menu: a mission, or a zone of free play.
 function AR:LandPick(key)
+    -- (a heading of the menu is not a choice)
+    if type(key) == "string" and key:sub(1, 1) == "#" then return end
     local i = type(key) == "string" and tonumber(key:match("^run:(%d+)$")) or nil
     if i then return self:Mission(i) end
     local a = AR.Bank()
