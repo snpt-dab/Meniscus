@@ -10241,6 +10241,8 @@ box = win.runBox
 pickB = { S.state == "ready", box.shown == true, box.title.text == "Supplies", box.opt[1].shown and box.opt[1].label == AR.SUPPLY[a.run.pick[1]].word, box.opt[2].label == AR.SUPPLY[a.run.pick[2]].word, box.opt[3].shown and box.opt[3].label == AR.SUPPLY[a.run.pick[3]].word,
   S.party[1].hpNow == math.floor(S.party[1].hp / 2), win.quit.shown == true }
 win.go.onClick(); pickB[9] = a.meet == nil and S.state == "ready"
+pickB[13] = true; for n = 1, 3 do local o = box.opt[n]; if not (o.pic.shown == true and o.pic.file == "Interface\\\\Icons\\\\" .. AR.SUPPLY[a.run.pick[n]].icon and o.pic.point[1] == "RIGHT" and o.pic.point[2] == o) then pickB[13] = false end end
+icons = {}; for _, key in ipairs(AR.SUPPLIES) do icons[#icons + 1] = AR.SUPPLY[key].icon end; pickB[14] = table.concat(icons, ",") == "inv_misc_bandage_01,inv_firstaid_healingsalve,inv_potion_54,inv_potion_114,inv_stone_sharpeningstone_01"
 pickB[11] = C[1].hpNum ~= nil and C[1].hpNum.text == tostring(S.party[1].hpNow) and C[1].alpha == 1
 a.run.hp[k2.u] = 0; AR:Refresh(); pickB[12] = S.party[2].hpNow == 0 and C[2].alpha == 0.4 and C[2].hpNum.text == "0"; a.run.hp[k2.u] = nil; AR:Refresh()
 box.opt[1].scripts.OnEnter(box.opt[1]); pickB[10] = string.find(tostring(GameTooltip.text), AR.SUPPLY[a.run.pick[1]].tip, 1, true) ~= nil
@@ -10250,7 +10252,7 @@ a.run.step = 5; win.go.onClick()
 bossT = { S.boss ~= nil and S.boss.boss == true, S.boss and S.boss.name, win.go.label == "Fight!", win.line.text }
 play(); gateA = { a.run.gate == true, #a.arms == 1 and a.arms[1].run == true, box.shown ~= true }
 win.go.onClick()
-gateT = { box.shown == true, box.title.text, box.note.text, box.opt[1].label, box.opt[2].label, box.opt[2].primary == true, box.opt[3].shown ~= true }
+gateT = { box.shown == true, box.title.text, box.note.text, box.opt[1].label, box.opt[2].label, box.opt[2].primary == true, box.opt[3].shown ~= true, box.opt[1].pic.shown ~= true and box.opt[2].pic.shown ~= true and box.opt[3].pic.shown ~= true }
 pG = AR.Pips(k1); box.opt[2].onClick()
 onT = { a.run.zi == 2 and a.run.step == 1 and a.run.deep == 1, box.shown ~= true, AR.Pips(k1) == pG - 1, win.line.text }
 a.run.gate = true; AR:Refresh(); box.opt[1].onClick()
@@ -10296,13 +10298,13 @@ check('89g the supplies: only one that was offered, once; a bandage for the wors
 check('89h on the table: the missions that are open head the zone\'s menu; one chosen, the button says Set out and the line says the zone, its fights and its boss; a zone of free play chosen puts it away',
       ok9('menu', 7) and all9('pickT', 9) == [True, True, 'Set out', 'Elwynn Forest  \u00b7  5 fights  \u00b7  Hogger', True, True, True, True, True] and ok9('backT', 3),
       (all9('menu', 7), all9('pickT', 9), all9('backT', 3)))
-check('89i set out: the first foe is turned up, the zone\'s menu and Flee are away and Give up is there; the fight costs no vigor and asks for no ability; then a box offers three supplies, the cards show their wounds, nothing else goes on until one is taken',
-      all9('setT', 12) == [True, True, True, 'Fight!', True, True, True, True, 'Elwynn Forest  \u00b7  1 of 5', True, True, True] and ok9('overT', 7) and ok9('pickB', 12) and ok9('tookT', 3),
-      (all9('setT', 12), all9('overT', 7), all9('pickB', 12), all9('tookT', 3)))
+check('89i set out: the first foe is turned up, the zone\'s menu and Flee are away and Give up is there; the fight costs no vigor and asks for no ability; then a box offers three supplies, each with its picture (0.1.1100; home and on have none), the cards show their wounds, nothing else goes on until one is taken',
+      all9('setT', 12) == [True, True, True, 'Fight!', True, True, True, True, 'Elwynn Forest  \u00b7  1 of 5', True, True, True] and ok9('overT', 7) and ok9('pickB', 14) and ok9('tookT', 3),
+      (all9('setT', 12), all9('overT', 7), all9('pickB', 14), all9('tookT', 3)))
 check('89j the boss: beaten, the box asks home or on, with what was won; on is the next zone; home keeps the weapons and the mission stays chosen',
-      all9('bossT', 4) == [True, 'Hogger', True, 'Elwynn Forest  \u00b7  Hogger'] and ok9('gateA', 3) and all9('gateT', 7) == [True, 'Westfall', '1 weapon won', 'Go home', 'Press on', True, True]
+      all9('bossT', 4) == [True, 'Hogger', True, 'Elwynn Forest  \u00b7  Hogger'] and ok9('gateA', 3) and all9('gateT', 8) == [True, 'Westfall', '1 weapon won', 'Go home', 'Press on', True, True, True]
       and all9('onT', 4) == [True, True, True, 'Westfall  \u00b7  1 of 5  \u00b7  1 weapon won'] and all9('homeT', 8) == [True, True, '1 weapon brought home.', True, 'Set out', True, True, True],
-      (all9('bossT', 4), all9('gateA', 3), all9('gateT', 7), all9('onT', 4), all9('homeT', 8)))
+      (all9('bossT', 4), all9('gateA', 3), all9('gateT', 8), all9('onT', 4), all9('homeT', 8)))
 check('89k a fight lost says so and what went with it; Give up asks for a second click, and leaving the button takes the first back',
       all9('lostT', 5) == [True, True, True, 'The mission is lost. 1 weapon lost with it.', True] and all9('quitT', 7) == [True, True, True, True, 'Given up.', True, True],
       (all9('lostT', 5), all9('quitT', 7)))

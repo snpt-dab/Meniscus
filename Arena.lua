@@ -15076,12 +15076,17 @@ AR.ROAD = {
 -- are offered; how near the fight's level its leader is.
 AR.RUN = { arm = 1 / 4, mend = 0.25, up = 0.5, elixir = 0.10, tonic = 0.10, whet = 0.15, picks = 3, near = 2 }
 AR.SUPPLIES = { "bandage", "salve", "elixir", "tonic", "whetstone" }
+-- (0.1.1100: each with a picture, one of the game's own item icons, by its
+-- file's name. The player: "there's plenty of item icons here". The names
+-- are from a list of the game's icons; the two potions' are also named in
+-- this build's own source. That THIS client has the other three files is
+-- not measured: one it has not shows no picture.)
 AR.SUPPLY = {
-    bandage = { word = "Bandage", tip = "The card hurt worst is whole again. One that fell stands up at half." },
-    salve = { word = "Salve", tip = "Every card still standing gets a quarter of its health back." },
-    elixir = { word = "Elixir", tip = "Every card hits a tenth harder until the mission ends." },
-    tonic = { word = "Tonic", tip = "Every card has a tenth more health until the mission ends." },
-    whetstone = { word = "Whetstone", tip = "Every card with a weapon hits 15% harder until the mission ends." },
+    bandage = { word = "Bandage", icon = "inv_misc_bandage_01", tip = "The card hurt worst is whole again. One that fell stands up at half." },
+    salve = { word = "Salve", icon = "inv_firstaid_healingsalve", tip = "Every card still standing gets a quarter of its health back." },
+    elixir = { word = "Elixir", icon = "inv_potion_54", tip = "Every card hits a tenth harder until the mission ends." },
+    tonic = { word = "Tonic", icon = "inv_potion_114", tip = "Every card has a tenth more health until the mission ends." },
+    whetstone = { word = "Whetstone", icon = "inv_stone_sharpeningstone_01", tip = "Every card with a weapon hits 15% harder until the mission ends." },
 }
 -- The mission under way, kept with the deck: { zi = the zone, step = the
 -- fight that is next (past the zone's `lv`: its boss), deep = zones pressed
@@ -15489,10 +15494,12 @@ function AR.RunBox(want)
         b:Hide()
         return
     end
-    local function set(n, label, tip, primary)
+    local function set(n, label, tip, primary, icon)
         local p = b.opt[n]
         p:SetShown(label ~= nil)
+        p.pic:SetShown(label ~= nil and str(icon) and true or false)
         if not label then return end
+        if str(icon) then p.pic:SetTexture("Interface\\Icons\\" .. icon) end
         p.tip, p.primary = tip, primary and true or nil
         p:SetLabel(label)
         p:Repaint()
@@ -15510,7 +15517,7 @@ function AR.RunBox(want)
         b.note:SetText("")
         for n = 1, 3 do
             local d = type(run.pick) == "table" and AR.SUPPLY[run.pick[n] or ""] or nil
-            set(n, d and d.word or nil, d and d.tip or nil)
+            set(n, d and d.word or nil, d and d.tip or nil, nil, d and d.icon or nil)
         end
     end
     b:Show()
@@ -15522,7 +15529,7 @@ function AR.RunMake()
     b:SetFrameLevel(win:GetFrameLevel() + 55)
     b.veil = ns.RoundedRect(b, 0, 1, 11, 0, 0, 0, AR.DISCARD.veil)
     local box = CreateFrame("Frame", nil, b)
-    box:SetSize(230, 150)
+    box:SetSize(250, 150)
     box:SetPoint("CENTER", b, "CENTER", 0, 0)
     box:SetFrameLevel(b:GetFrameLevel() + 2)
     if box.EnableMouse then box:EnableMouse(true) end
@@ -15536,6 +15543,12 @@ function AR.RunMake()
     for n = 1, 3 do
         local p = ns.Pill(box, "Supply", function() AR:RunPick(n) end, { h = 24, pad = 14, font = 10, minW = 150 })
         p:SetPoint("TOP", box, "TOP", 0, -(48 + (n - 1) * 30))
+        -- (its picture, left of it)
+        p.pic = box:CreateTexture(nil, "ARTWORK")
+        p.pic:SetSize(22, 22)
+        p.pic:SetPoint("RIGHT", p, "LEFT", -6, 0)
+        p.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        p.pic:Hide()
         local enter, leave = p:GetScript("OnEnter"), p:GetScript("OnLeave")
         p:SetScript("OnEnter", function(self)
             if enter then enter(self) end
