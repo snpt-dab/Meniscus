@@ -88,6 +88,13 @@ AR.ROUNDS, AR.HITS = 60, 6
 -- stops, so that none can hang the game, but twice as far out (60, was 30).
 -- Who comes (the pack's last first), one a round, and the 60: Claude's.
 AR.AID = { from = 20 }
+-- A BOSS ALONE ENRAGES (0.1.1102). It has nobody to come: its side is one
+-- card. The player: "boss fight should enrage after a set number of
+-- rounds, that's passable because wow uses that for boss fights already".
+-- From round `from` its blows land `by` harder, and `by` more with every
+-- round after (half again, twice, two and a half times ...), so the fight
+-- ends. Both numbers: Claude's.
+AR.ENRAGE = { from = 20, by = 0.5 }
 AR.MISS, AR.STUN, AR.TAINT, AR.CAST = 0.08, 0.18, 0.30, 0.25
 AR.RANK = { elite = { hp = 2.4, atk = 1.5 }, rareelite = { hp = 2.8, atk = 1.6 },
             rare = { hp = 1.3, atk = 1.15 }, worldboss = { hp = 5, atk = 2.2 } }
@@ -3575,6 +3582,8 @@ function AR.Battle(party, boss, rng, tell, choose)
         -- (always on: its attacks add a share of its own health)
         local hf = (not spell and not base) and AR.PassOf(st, a, "heft", t) or 0
         if hf > 0 then raw = raw + me.max * hf * dice * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m end
+        -- (a boss enraged: AR.ENRAGE)
+        if me.rage then raw = raw * me.rage end
         local dmg = max(1, floor(raw))
         local sh, soak = him.fx.shield, nil
         if sh then
@@ -3785,6 +3794,14 @@ function AR.Battle(party, boss, rng, tell, choose)
         local further, tempo = AR.TurnsMore(standingNow, quick, st)
         for _, i in ipairs(further) do order[#order + 1] = i end
         now.order, now.ag = order, tempo
+        -- (a boss alone enrages: AR.ENRAGE; said the round it begins)
+        if AR.ENRAGE and round >= AR.ENRAGE.from and type(boss) == "table" and type(boss.list) ~= "table" then
+            for i = n + 1, N do st[i].rage = 1 + AR.ENRAGE.by * (round - AR.ENRAGE.from + 1) end
+            if round == AR.ENRAGE.from then
+                now.a, now.more = nil, nil
+                say({ k = "rage", t = n + 1 })
+            end
+        end
         if came then
             now.a, now.more = nil, nil
             say({ k = "join", t = came, hp = st[came].hp, f = fresh and all[came] or nil })
@@ -5763,6 +5780,7 @@ function AR.Words(e, all)
     elseif e.k == "pay" then return A .. " pays " .. e.dmg .. " for " .. AR.ABIL[e.d].word .. "."
     elseif e.k == "leave" then return A .. " withdraws from the fight."
     elseif e.k == "join" then return D .. " joins the fight."
+    elseif e.k == "rage" then return D .. " is enraged."
     elseif e.k == "time" then return (type(all) == "table" and all[#all] and all[#all].foe) and "Time! The pack still stands." or "Time! The boss still stands." end
     return ""
 end
@@ -12808,6 +12826,10 @@ function AR.Step(e, quiet)
         local okJ, errJ = pcall(AR.JoinShow, e, quiet)
         if not okJ and MinimalUIDB then MinimalUIDB.arenajoinfail = tostring(errJ) end
     end
+    if e.k == "rage" and not quiet then
+        local okG, errG = pcall(AR.RageShow, e)
+        if not okG and MinimalUIDB then MinimalUIDB.arenaragefail = tostring(errG) end
+    end
     local okAct, errAct = pcall(AR.ActShow, e, quiet)
     if not okAct and MinimalUIDB then MinimalUIDB.arenaactfail = tostring(errAct) end
     local okR, errR = pcall(AR.RoundStep, e, quiet)
@@ -15140,6 +15162,13 @@ function AR.JoinShow(e, quiet)
         if c and c.f then float(c, "Arrives", GOLD) end
         AR.Sound("boss")
     end
+end
+-- A boss enrages, on the table (AR.ENRAGE): the word over its card, heard.
+function AR.RageShow(e)
+    if type(e) ~= "table" or not plain(e.t) or not S.party then return end
+    local c = cardOf(e.t)
+    if c and c.f then float(c, "Enraged", RED) end
+    AR.Sound("boss")
 end
 -- A MISSION: A RUN THROUGH WRITTEN ZONES, BESIDE FREE PLAY (0.1.1099; the
 -- whole of it in dist/ARENA.md). The player: "i'm starting to visualize

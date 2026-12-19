@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -10317,7 +10317,7 @@ ar = fresh(ZB, three=False, dice=True)
 ae0, ax0 = ar.eval, ar.execute
 ax0("""
 old90 = { AR.AID == nil, AR.ROUNDS == 30, type(AID) == "table" and AID.from, ROUNDS }
-AR.AID = AID; AR.ROUNDS = ROUNDS; AR.FOE = FOE; AR.PACK_ROW = PACK_ROW
+AR.AID = AID; AR.ENRAGE = ENRAGE; AR.ROUNDS = ROUNDS; AR.FOE = FOE; AR.PACK_ROW = PACK_ROW
 MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
 function cr(id, hp, atk) local f = {}; for k, v in pairs(AR.Fighter(id, 1)) do f[k] = v end; f.hp, f.atk, f.spell = hp, atk, atk; return f end
 -- a. who may come
@@ -10381,7 +10381,50 @@ check('90c with every place taken, one that fell is there again, fresh; a fight 
       ok0('engB', 7) and ok0('engC', 3) and ae0('words') is True, (all0('engB', 7), all0('engC', 3), ae0('words')))
 check('90d on the table: the one who joins is on a card of its own, with its health, the pack\'s places counted anew, and the line says who; one that fell is on its card again; nothing faults, heard or unheard',
       ok0('tabA', 8) and ok0('tabB', 7), (all0('tabA', 8), all0('tabB', 7)))
+# 91. A BOSS ALONE ENRAGES (0.1.1102). The player: "boss fight should enrage after a set number of rounds, that's passable because wow uses that for boss fights already".
+er = fresh(ZB, three=False, dice=True)
+ee1, ex1 = er.eval, er.execute
+ex1("""
+old91 = { AR.ENRAGE == nil, type(ENRAGE) == "table" and ENRAGE.from, type(ENRAGE) == "table" and ENRAGE.by }
+AR.AID = AID; AR.ENRAGE = ENRAGE; AR.ROUNDS = ROUNDS; AR.FOE = FOE; AR.PACK_ROW = PACK_ROW
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+function cr(id, hp, atk) local f = {}; for k, v in pairs(AR.Fighter(id, 1)) do f[k] = v end; f.hp, f.atk, f.spell = hp, atk, atk; return f end
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true)
+P = { AR.OfCard(k1, 1), AR.OfCard(k2, 1) }; P[1].row, P[2].row = "front", "front"; P[1].hp, P[2].hp = 1e9, 1e9
+PACE = AR.PaceOf; AR.PaceOf = function() return 1 end
+lone = AR.Boss(cr(104, 1e9, 1000)); lone.keys = {}
+AR.ROUNDS = 26
+function rages(r) local out = {}; for _, e in ipairs(r.events) do if e.k == "rage" then out[#out + 1] = e end end return out end
+function head(r) local n = 0; for _, e in ipairs(r.events) do if e.r and e.r < 20 then n = n + 1 end end return n end
+function span(r, lo, hi) local least, most; for _, e in ipairs(r.events) do if e.k == "hit" and e.a == 3 and e.r >= lo and e.r <= hi then least = math.min(least or e.dmg, e.dmg); most = math.max(most or e.dmg, e.dmg) end end return least, most end
+ra = AR.Battle(P, lone, AR.Rng(3), true); R = rages(ra)
+AR.ENRAGE = nil; rb = AR.Battle(P, lone, AR.Rng(3), true); AR.ENRAGE = ENRAGE
+same = head(ra) == head(rb) and head(ra) > 0; for i = 1, head(ra) do if ra.events[i].k ~= rb.events[i].k or ra.events[i].dmg ~= rb.events[i].dmg then same = false end end
+lo0, hi0 = span(ra, 1, 19); lo20, hi20 = span(ra, 20, 20); lo25, hi25 = span(ra, 25, 26); loB, hiB = span(rb, 25, 26)
+rageA = { #R == 1, R[1].r == 20, R[1].t == 3, R[1].by == nil, R[1].order ~= nil, same, #rages(rb) == 0, hi0 ~= nil and lo25 ~= nil and lo25 > hi0, hi20 <= hi0 * 1.5 + 1 and hi20 > hi0 * 0.8, hiB <= hi0 * 1.05 + 1, ra.out == "time" }
+pack = AR.Pack(nil, "Three", { cr(103, 1e9, 1), cr(105, 1e9, 1), cr(104, 1e9, 1) }); rp = AR.Battle(P, pack, AR.Rng(3), true)
+AR.ROUNDS = 19; r19 = AR.Battle(P, lone, AR.Rng(3), true)
+AR.ROUNDS = ROUNDS; AR.PaceOf = PACE
+rageB = { #rages(rp) == 0, #rages(r19) == 0, AR.Words({ k = "rage", t = 3 }, { P[1], P[2], lone }) == AR.Shown(lone) .. " is enraged." }
+-- (a real one: a party that cannot be brought down by round 20 goes down soon after)
+P[1].hp, P[2].hp = 1500, 1500; real = AR.Boss(cr(104, 1e9, 10)); real.keys = {}; AR.PaceOf = function() return 1 end
+AR.ENRAGE = nil; rn = AR.Battle(P, real, AR.Rng(3), false); AR.ENRAGE = ENRAGE; rr = AR.Battle(P, real, AR.Rng(3), false); AR.PaceOf = PACE
+rageC = { rn.out == "time" and rn.rounds == 60, rr.out == "loss" and rr.rounds > 20 and rr.rounds < 60 }
+-- on the table
+a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR:Refresh()
+S.boss = lone; AR.foeSpots = AR.Spots(nil); AR.Reveal(); S.all = { S.party[1], S.party[2], lone }
+AR.Step({ k = "rage", t = 3, r = 20 }); line1 = win.line.text
+AR.Step({ k = "rage", t = 3, r = 20 }, true)
+tabR = { line1 == AR.Shown(lone) .. " is enraged.", MinimalUIDB.arenaragefail == nil, MinimalUIDB.arenaactfail == nil, C[AR.PARTY + 1].f == lone }
+""")
+def all1(name, n):
+    return [ee1('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+check('91a a boss alone enrages from round 20 (the older checks have no enrage): said once, that round, of the boss; until then the fight is to the blow what it was; its blows land half again as hard that round and more with every round after, and without the rule no harder than before',
+      all1('old91', 3) == [True, 20, 0.5] and all(v is True for v in all1('rageA', 11)), (all1('old91', 3), all1('rageA', 11), [ee1(n) for n in ('lo0', 'hi0', 'lo20', 'hi20', 'lo25', 'hi25', 'hiB')]))
+check('91b a pack does not enrage, nor a boss before round 20; a party the boss could not bring down in sixty rounds goes down soon after the twentieth; on the table the line says it and nothing faults',
+      all(v is True for v in all1('rageB', 3)) and all(v is True for v in all1('rageC', 2)) and all(v is True for v in all1('tabR', 4)), (all1('rageB', 3), all1('rageC', 2), all1('tabR', 4), ee1('rn.rounds'), ee1('rr.rounds'), ee1('rr.out')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('91c the guide says a boss alone enrages, and from when', "or in the place of one that fell. A boss alone enrages instead: from round 20 its attacks land harder with every round." in GUIDE60, None)
 check('90e the guide says that a fight that drags draws more of a pack, and from when', 'and the fight is won when all of them are down. A fight that drags draws more of a pack: from round 20 one more joins as each round begins, in a place the pack left free or in the place of one that fell.' in GUIDE60, None)
 code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
 check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
