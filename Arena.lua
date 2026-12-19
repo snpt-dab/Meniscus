@@ -1902,6 +1902,145 @@ function AR.PassOf(st, i, k, o)
     end
     return sum
 end
+-- (AR.PassOf by giver, 0.1.1112: what each of `i`'s side gives it of `k`
+-- just now, times `x`, added to `into[giver]`; only what adds. Returns
+-- what was added. For the report's shares, AR.CREDIT.)
+function AR.PassBy(st, i, k, o, into, x)
+    local s = st[i]
+    if not s.any then return 0 end
+    local sum = 0
+    for j = s.lo, s.hi do
+        local b = st[j]
+        if b.pas and not b.dead and not b.gone then
+            for _, p in ipairs(b.pas) do
+                local e = p.e
+                if e[1] == k then
+                    local to = e.to
+                    local mine
+                    if to == nil then mine = j == i
+                    elseif to == "party" then mine = true
+                    elseif to == "others" then mine = j ~= i
+                    elseif to == "row" then mine = b.back == s.back
+                    else mine = s.kind == to end
+                    if mine then
+                        local w = AR.PassWhen(e, b, st, j, o)
+                        local v = e[2] * w * (e[2] > 0 and p.pw or 1) * (x or 1)
+                        if v > 0 then into[j], sum = (into[j] or 0) + v, sum + v end
+                    end
+                end
+            end
+        end
+    end
+    return sum
+end
+-- WHAT EACH CARD DID FOR THE FIGHT (0.1.1112; `AR.CREDIT = nil`: the star
+-- goes by damage and healing as before). The player, told the star went to
+-- the most damage dealt and healing done: "count damage taken, damage
+-- mitigated, healing done, enemy likely output prevented (stuns, dmg
+-- reduction, etc). i would like to consider anything as contribution,
+-- weighted of course to what most determines the outcome of a battle", and
+-- then: "what about dodges? putting points into agility to dodge should
+-- probably count, as there's no health loss, no healing needed, etc".
+--   ONE MEASURE, health: a point taken off the enemy is worth one part in
+-- the enemy side's whole health, a point given back to the party or kept
+-- off it one part in the party's whole health (a fight is a race to empty
+-- the other side, so each point is its share of that side). Claude's.
+--   WHOSE IT IS is worked out where the hit is (it knows everything on
+-- it) and said on the fight's events, `cr`; nothing of it is thrown for,
+-- so a fight goes exactly as it did, and an unseen fight says nothing.
+--   `taken`: what a point of damage a card TOOK counts for, beside a point
+-- kept off (the party lost that health whoever took it; what standing in
+-- front adds is that it did not land on a weaker card, which cannot be
+-- measured: half is Claude's judgment, and the one made-up number here).
+--   `dice`: the middle of a hit's throw, for an attack that missed.
+AR.CREDIT = { taken = 0.5, dice = 0.775, weak = 0.3 }
+-- (the hurts left on `s`, by the round, that a cleansing takes off: no more
+-- than the health it has)
+function AR.DotsLeft(s)
+    local left = (s.tick or 0) * (s.tickDmg or 0)
+    for _, k in ipairs(AR.DOTS) do
+        local x = s.fx[k]
+        if x then left = left + (x.n or 0) * (x.v or 0) end
+    end
+    return min(left, max(0, s.hp))
+end
+-- A HIT's shares, for its event: { [who] = health }. `who`: a fighter (an
+-- always-on ability's giver), or the name of what did it (the report
+-- knows who put it on). The party's hit on an enemy (`a` <= `n` < `t`):
+-- what of `dmg` Might and Mark added. An enemy's on the party: what Ward,
+-- Weak and a Guard (`gc`, its cut) took off it, of what the card had to
+-- lose (`hb`: its health and shield before; `full`: the hit before the
+-- shield).
+function AR.HitCredit(st, n, a, t, spell, dmg, full, hb, gc)
+    local C = AR.CREDIT
+    if not C or (a <= n) == (t <= n) then return nil end
+    local me, him = st[a], st[t]
+    local w, sum, cr = {}, 0, nil
+    if a <= n then
+        local mt = me.fx.might and me.fx.might.v or 0
+        if mt > 0 then w.might, sum = mt, mt end
+        sum = sum + AR.PassBy(st, a, "might", t, w, 1) + (spell and AR.PassBy(st, a, "spell", t, w, 1) or 0)
+        local up = 1 + sum
+        local mk = him.fx.mark and him.fx.mark.v or 0
+        if mk > 0 then w.mark, sum, up = mk, sum + mk, up * (1 + mk) end
+        if sum <= 0 or dmg <= 0 then return nil end
+        local extra = dmg * (1 - 1 / up)
+        for k, v in pairs(w) do
+            if k ~= a then
+                cr = cr or {}
+                cr[k] = extra * v / sum
+            end
+        end
+        return cr
+    end
+    local wd = him.fx.ward and him.fx.ward.v or 0
+    if wd > 0 then w.ward, sum = wd, wd end
+    sum = sum + AR.PassBy(st, t, "ward", a, w, 1)
+    -- (as the hit has it: nine tenths at most)
+    local cut = min(0.9, sum)
+    if sum > 0 then
+        for k, v in pairs(w) do w[k] = v * cut / sum end
+    end
+    sum = cut
+    local keep = 1 - cut
+    if me.weak > 0 then w.weak, sum, keep = C.weak, sum + C.weak, keep * (1 - C.weak) end
+    if gc and gc > 0 then w.guard, sum, keep = gc, sum + gc, keep * (1 - gc) end
+    if sum <= 0 or keep <= 0 then return nil end
+    local saved = min(full / keep, hb) - min(full, hb)
+    if saved <= 0 then return nil end
+    for k, v in pairs(w) do
+        cr = cr or {}
+        cr[k] = saved * v / sum
+    end
+    return cr
+end
+-- AN ENEMY'S ATTACK THAT MISSED a card of the party: what it `would` have
+-- done, shared by what made it miss: the card's own dodging (`f` the card,
+-- `dodge` its weapon's), a Blind on the enemy, a Blur on the card, and
+-- what always-on abilities give. The part every attack misses by (AR.MISS)
+-- is nobody's.
+function AR.MissCredit(st, n, a, t, f, would, dodge)
+    if not AR.CREDIT or a <= n or t > n then return nil end
+    local me, him = st[a], st[t]
+    local base = AR.MissAt(f, false)
+    local luck = min(base, AR.MISS)
+    local w, sum = {}, luck
+    local own = base - luck + (dodge or 0)
+    if own > 0 then w[t], sum = own, sum + own end
+    local bl = me.hexed > 0 and AR.MissAt(f, true) - base or 0
+    if bl > 0 then w.blind, sum = bl, sum + bl end
+    local br = him.fx.blur and him.fx.blur.v or 0
+    if br > 0 then w.blur, sum = br, sum + br end
+    sum = sum + AR.PassBy(st, t, "blur", a, w, 1) + AR.PassBy(st, t, "agi", a, w, AR.DODGE_PT)
+    would = min(would, max(0, him.hp) + (him.fx.shield and him.fx.shield.v or 0))
+    if sum <= 0 or would <= 0 then return nil end
+    local cr
+    for k, v in pairs(w) do
+        cr = cr or {}
+        cr[k] = would * v / sum
+    end
+    return cr
+end
 -- (whether what an enemy's attack would leave on `t` fails: a throw, and
 -- only where `t` has something that makes it fail)
 function AR.Shrugs(st, t, rng)
@@ -3617,16 +3756,12 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- (`base`: the blow is of this much and not of its Attack at the
     -- fight's pace: an ability fed by Stamina, a share of its health.
     -- A weapon's share is not in such a one.)
-    local function blow(a, t, spell, soft, sure, base)
-        local A, me, him = all[a], st[a], st[t]
-        if not spell and not sure and rng() < AR.MissAt(all[t], me.hexed > 0) + val(t, "blur") + (arm[t] and arm[t].dodge or 0)
-            + AR.PassOf(st, t, "blur", a) + AR.PassOf(st, t, "agi", a) * AR.DODGE_PT - AR.PassOf(st, a, "aim", t) then
-            say({ k = "miss", a = a, t = t, d = doing })
-            return false
-        end
+    -- (how hard: everything on the hit but its throw, `dice`; apart since
+    -- 0.1.1112, so that an attack that missed can be valued, AR.CREDIT)
+    local function force(a, t, spell, soft, base, dice)
+        local A, me = all[a], st[a]
         local m = max(0.1, 1 + val(a, "might") + AR.PassOf(st, a, "might", t) + (spell and AR.PassOf(st, a, "spell", t) or 0)) * (1 + val(t, "mark"))
             * (1 - min(0.9, val(t, "ward") + AR.PassOf(st, t, "ward", a))) * (base and 1 or (arm[a] and (spell and arm[a].spell or arm[a].atk) or 1))
-        local dice = 0.55 + 0.45 * rng()
         local raw = (base or (spell and A.spell or A.atk)) * dice * (base and 1 or pace) * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m
         -- (always on: its attacks add a share of its own health)
         local hf = (not spell and not base) and AR.PassOf(st, a, "heft", t) or 0
@@ -3635,7 +3770,22 @@ function AR.Battle(party, boss, rng, tell, choose)
         if me.rage then raw = raw * me.rage end
         -- (the party's Banner: AR.RELICS)
         if me.zeal then raw = raw * (1 + me.zeal) end
-        local dmg = max(1, floor(raw))
+        return raw
+    end
+    -- (`gc`: the cut of the Guard that is in `soft`, for the report)
+    local function blow(a, t, spell, soft, sure, base, gc)
+        local me, him = st[a], st[t]
+        if not spell and not sure and rng() < AR.MissAt(all[t], me.hexed > 0) + val(t, "blur") + (arm[t] and arm[t].dodge or 0)
+            + AR.PassOf(st, t, "blur", a) + AR.PassOf(st, t, "agi", a) * AR.DODGE_PT - AR.PassOf(st, a, "aim", t) then
+            local e = { k = "miss", a = a, t = t, d = doing }
+            if ev and AR.CREDIT and a > n and t <= n then
+                e.cr = AR.MissCredit(st, n, a, t, all[t], max(1, floor(force(a, t, spell, soft, base, AR.CREDIT.dice))), arm[t] and arm[t].dodge or 0)
+            end
+            say(e)
+            return false
+        end
+        local dmg = max(1, floor(force(a, t, spell, soft, base, 0.55 + 0.45 * rng())))
+        local full, hb = dmg, max(0, him.hp) + (him.fx.shield and him.fx.shield.v or 0)
         local sh, soak = him.fx.shield, nil
         if sh then
             soak = min(dmg, sh.v)
@@ -3644,7 +3794,9 @@ function AR.Battle(party, boss, rng, tell, choose)
         end
         him.hp = him.hp - dmg
         local s = stands(a, t)
-        say({ k = spell and "spell" or "hit", a = a, t = t, dmg = dmg, hp = max(0, him.hp), s = s ~= 0 and s or nil, d = doing, soak = soak })
+        local e = { k = spell and "spell" or "hit", a = a, t = t, dmg = dmg, hp = max(0, him.hp), s = s ~= 0 and s or nil, d = doing, soak = soak }
+        if ev and AR.CREDIT then e.cr = AR.HitCredit(st, n, a, t, spell and true or false, dmg, full, hb, gc) end
+        say(e)
         local dead = him.hp <= 0
         if dead then drop(t) end
         -- (always on: a share of what it dealt, back as health)
@@ -3660,7 +3812,7 @@ function AR.Battle(party, boss, rng, tell, choose)
         if th > 0 and dmg > 0 and not spell and not out(a) then
             local ret = max(1, floor(dmg * th))
             me.hp = me.hp - ret
-            say({ k = "tick", t = a, dmg = ret, hp = max(0, me.hp), fx = "thorns" })
+            say({ k = "tick", t = a, dmg = ret, hp = max(0, me.hp), fx = "thorns", src = t })
             if me.hp <= 0 then drop(a) end
         end
         return not dead and not out(a), dmg
@@ -3708,7 +3860,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                     if left > 0 then
                         local dmg = max(1, floor(left * (ab.burstX or 1) * pw))
                         him.hp = him.hp - dmg
-                        say({ k = "tick", t = t, dmg = dmg, hp = max(0, him.hp), fx = ab.burst ~= "any" and ab.burst or nil })
+                        say({ k = "tick", t = t, dmg = dmg, hp = max(0, him.hp), fx = ab.burst ~= "any" and ab.burst or nil, src = a })
                         if him.hp <= 0 then drop(t) end
                     end
                 end
@@ -3758,12 +3910,14 @@ function AR.Battle(party, boss, rng, tell, choose)
                     say({ k = "mend", a = a, t = t, heal = heal, hp = s.hp })
                 end
                 if ab.cleanse and (afflicted(t) > 0 or s.stunned == true) then
+                    -- (what was still to come of its hurts: the report's)
+                    local saved = (ev and AR.CREDIT and a <= n and t <= n) and AR.DotsLeft(s) or 0
                     s.tick, s.weak, s.hexed = 0, 0, 0
                     if s.stunned == true then s.stunned = false end
                     for k in pairs(s.fx) do
                         if AR.FX[k] and AR.FX[k].bad then s.fx[k] = nil end
                     end
-                    say({ k = "cleanse", a = a, t = t })
+                    say({ k = "cleanse", a = a, t = t, saved = saved > 0 and saved or nil })
                 end
                 if ab.cool then
                     local cut, left = false, {}
@@ -3938,7 +4092,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                         t = targets[1 + floor(rng() * #targets)]
                     end
                     local him = st[t]
-                    if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a, spell)) and not me.fx.seal and not more then
+                    if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a, spell), nil, nil, him.guard > 0 and (him.cut or AR.GUARD) or nil) and not me.fx.seal and not more then
                         if A.keys.stun and not him.stunned and rng() < AR.STUN / me.blows and not AR.Shrugs(st, t, rng) then
                             him.stunned = true
                             say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
@@ -4136,6 +4290,13 @@ function AR.Battle(party, boss, rng, tell, choose)
     for a = 1, n do res.turns[a] = st[a].turns end
     -- (the health each card of the party ends with, for a mission)
     for a = 1, n do res.hp[a] = st[a].dead and 0 or max(0, st[a].hp) end
+    -- (the whole health of everyone who was there, for the report: AR.CREDIT)
+    if ev then
+        res.max = {}
+        for i = 1, N do
+            if not st[i].away then res.max[i] = st[i].max end
+        end
+    end
     return res
 end
 -- What to expect: the share of AR.SIMS unseen fights the party wins, and
@@ -15487,8 +15648,8 @@ end
 -- there is nobody's. All the looks, times, words and what counts for the
 -- star: Claude's. AR.VICTORY = nil is the table as it was.
 AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE" }, size = 34, band = 72, into = 0.16, from = 1.5, hold = 1.3, out = 0.45,
-    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, w = 626, row = 22, bar = 80, pick = 170, xpBar = 60,
-    x = { name = 34, nameW = 150, bar = 192, dealt = 314, healed = 366, taken = 438, lvl = 470, xp = 476, got = 612 } }
+    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, w = 712, row = 22, bar = 80, pick = 170, xpBar = 60,
+    x = { name = 34, nameW = 150, bar = 192, dealt = 330, healed = 382, prevented = 446, taken = 524, lvl = 556, xp = 562, got = 698 } }
 -- What is seen of the word `t` seconds in: how strong, and how large;
 -- nothing before it and after.
 function AR.WonPose(t)
@@ -15548,6 +15709,16 @@ end
 -- spoils }. A row a card of `party`: { name, q, dealt, healed, taken, fell,
 -- left, xp (earned), lv (risen to), mvp }. `with`: { xp, rose, cards, grew,
 -- found, told, boss } as the table has them when the fight is settled.
+--   WHAT A CARD DID (0.1.1112, AR.CREDIT; where the fight says everyone's
+-- whole health, `res.max`): a row has `prevented` too (damage kept off the
+-- party: what its Ward, Weak, Guard and Shield took off a hit, an attack
+-- that missed for its dodging, its Blind or its Blur, a turn its stun
+-- cost an enemy at that enemy's usual attack, the hurts its cleansing
+-- ended), and `score`: damage that took health off the enemy as a part of
+-- the enemy side's health, and healing, `prevented` and `taken` times
+-- AR.CREDIT.taken as parts of the party's. What a Might or a Mark added
+-- to another's hit is its giver's damage, not the hitter's. The star is
+-- the highest score; `top` is that score, `share` a row's part of all.
 function AR.ReportOf(res, party, with)
     if type(res) ~= "table" then return nil end
     with = type(with) == "table" and with or {}
@@ -15568,29 +15739,134 @@ function AR.ReportOf(res, party, with)
     local function add(i, key, v)
         if plain(i) and rows[i] and plain(v) and v > 0 then rows[i][key] = rows[i][key] + v end
     end
+    -- (AR.CREDIT: everyone's health as the fight goes, each side's whole)
+    local C = (AR.CREDIT and type(res.max) == "table") and AR.CREDIT or nil
+    local cur, PH, EH = {}, 0, 0
+    if C then
+        for i, v in pairs(res.max) do
+            if plain(i) and plain(v) and v > 0 then
+                cur[i] = v
+                if i <= n then PH = PH + v else EH = EH + v end
+            end
+        end
+        for i = 1, n do rows[i].prevented, rows[i].did, rows[i].soaked = 0, 0, 0 end
+    end
+    -- (what of `dmg` on `t` took health off it; `hp`: what it has after)
+    local function real(t, dmg, hp)
+        local had = plain(t) and cur[t] or nil
+        if plain(t) and plain(hp) and C then cur[t] = hp end
+        if not plain(dmg) then return 0 end
+        return had and min(dmg, had) or dmg
+    end
+    -- (whose a share named `k` is, on a hit of `a` on `t`: a fighter, or
+    -- whoever put that on)
+    local function whose(k, a, t)
+        if plain(k) then return k end
+        local A, B = by[a or 0] or {}, by[t or 0] or {}
+        if k == "might" then return A.might or a end
+        if k == "mark" then return B.mark end
+        if k == "ward" then return B.ward or t end
+        if k == "weak" then return A.weak end
+        if k == "blind" then return A.blind end
+        if k == "blur" then return B.blur or t end
+        if k == "guard" then return t end
+        return nil
+    end
+    -- (an enemy's attacks and what they did; who stunned it; turns lost)
+    local foeOut, foeHits, stunBy, lost = {}, {}, {}, {}
     for _, e in ipairs(res.events or {}) do
         local k = e.k
         if k == "hit" or k == "spell" then
-            if plain(e.t) and e.t > n then add(e.a, "dealt", e.dmg) end
+            local eff = real(e.t, e.dmg, e.hp)
+            if plain(e.t) and e.t > n then
+                local mine = plain(e.dmg) and e.dmg or 0
+                local part = mine > 0 and eff / mine or 0
+                if C and type(e.cr) == "table" then
+                    for key, v in pairs(e.cr) do
+                        local who = whose(key, e.a, e.t)
+                        if who ~= e.a and plain(who) and rows[who] and plain(v) and v > 0 then
+                            mine = mine - v
+                            add(who, "dealt", v)
+                            add(who, "did", v * part)
+                        end
+                    end
+                end
+                add(e.a, "dealt", mine)
+                if C then add(e.a, "did", mine * part) end
+            end
             add(e.t, "taken", e.dmg)
+            if C and plain(e.t) and e.t <= n and plain(e.a) and e.a > n then
+                add(e.t, "soaked", eff)
+                foeOut[e.a] = (foeOut[e.a] or 0) + eff + (plain(e.soak) and e.soak or 0)
+                foeHits[e.a] = (foeHits[e.a] or 0) + 1
+                for key, v in pairs(type(e.cr) == "table" and e.cr or {}) do add(whose(key, e.a, e.t), "prevented", v) end
+                add((by[e.t] and by[e.t].shield) or e.t, "prevented", e.soak)
+            end
+        elseif k == "miss" then
+            if C and plain(e.a) and e.a > n and plain(e.t) and e.t <= n then
+                foeHits[e.a] = (foeHits[e.a] or 0) + 1
+                for key, v in pairs(type(e.cr) == "table" and e.cr or {}) do add(whose(key, e.a, e.t), "prevented", v) end
+            end
         elseif k == "tick" then
+            local eff = real(e.t, e.dmg, e.hp)
             add(e.t, "taken", e.dmg)
-            if plain(e.t) and e.t > n and by[e.t] then add(by[e.t][e.fx or ""], "dealt", e.dmg) end
+            if plain(e.t) and e.t > n then
+                -- (what a card's Thorns gave back is whoever put them on;
+                -- hurts ended and dealt at once are the ender's)
+                local who
+                if C and e.fx == "thorns" and plain(e.src) then who = (by[e.src] and by[e.src].thorns) or e.src
+                elseif C and plain(e.src) then who = e.src
+                elseif by[e.t] then who = by[e.t][e.fx or ""] end
+                add(who, "dealt", e.dmg)
+                if C then add(who, "did", eff) end
+            elseif C then
+                add(e.t, "soaked", eff)
+            end
         elseif k == "venom" or k == "bane" then
             put(e.t, "poison", e.a)
+        elseif k == "plague" then
+            put(e.t, "weak", e.a)
+        elseif k == "hex" then
+            put(e.t, "blind", e.a)
         elseif k == "fx" then
             put(e.t, e.fx, e.a)
+        elseif k == "stun" then
+            if plain(e.t) and e.t > n then stunBy[e.t] = e.a end
+        elseif k == "skip" then
+            if C and plain(e.a) and e.a > n and stunBy[e.a] then lost[#lost + 1] = { stunBy[e.a], e.a } end
+        elseif k == "cleanse" then
+            if C then add(e.a, "prevented", e.saved) end
         elseif k == "pay" then
             add(e.a, "taken", e.dmg)
+            real(e.a, e.dmg, e.hp)
         elseif k == "mend" then
             add(e.a, "healed", e.heal)
+            real(e.t, 0, e.hp)
         elseif k == "regen" then
             add((by[e.t or 0] and by[e.t].regen) or e.t, "healed", e.heal)
+            real(e.t, 0, e.hp)
+        elseif k == "stand" or k == "join" then
+            real(e.t, 0, e.hp)
         end
     end
-    local top, best, most = 0, nil, 0
+    -- (a turn an enemy lost to a stun: what its attacks came to in this
+    -- fight, one with another; of one that never attacked, the enemy's)
+    if C then
+        local allOut, allHits = 0, 0
+        for f, c in pairs(foeHits) do allOut, allHits = allOut + (foeOut[f] or 0), allHits + c end
+        for _, l in ipairs(lost) do
+            local c = foeHits[l[2]] or 0
+            add(l[1], "prevented", c > 0 and (foeOut[l[2]] or 0) / c or (allHits > 0 and allOut / allHits or 0))
+        end
+    end
+    local top, best, most, all, high = 0, nil, 0, 0, 0
     for i = 1, n do
         local r = rows[i]
+        if C then
+            r.score = (EH > 0 and r.did / EH or 0) + (PH > 0 and (r.healed + r.prevented + C.taken * r.soaked) / PH or 0)
+            r.prevented = floor(r.prevented + 0.5)
+            all, high = all + r.score, max(high, r.score)
+        end
         r.dealt, r.healed, r.taken = floor(r.dealt + 0.5), floor(r.healed + 0.5), floor(r.taken + 0.5)
         if res.won and not r.left then r.xp = r.fell and AR.FellXp(with.xp) or (plain(with.xp) and with.xp or 0) end
         if type(with.rose) == "table" and (with.rose[i] or 0) > 0 then
@@ -15609,7 +15885,11 @@ function AR.ReportOf(res, party, with)
             end
         end
         most = max(most, r.dealt)
-        if r.dealt + r.healed > top then top, best = r.dealt + r.healed, i end
+        local did = C and r.score or (r.dealt + r.healed)
+        if did > top then top, best = did, i end
+    end
+    if C then
+        for i = 1, n do rows[i].share = all > 0 and rows[i].score / all or 0 end
     end
     if res.won and best then rows[best].mvp = true end
     local spoils, told = {}, type(with.told) == "table" and with.told or {}
@@ -15628,7 +15908,8 @@ function AR.ReportOf(res, party, with)
         end
     end
     local boss = type(with.boss) == "table" and with.boss or {}
-    return { out = res.out, foe = str(boss.name) and boss.name or "", rounds = plain(res.rounds) and res.rounds or 0, rows = rows, most = most, spoils = spoils }
+    return { out = res.out, foe = str(boss.name) and boss.name or "", rounds = plain(res.rounds) and res.rounds or 0, rows = rows, most = most, spoils = spoils,
+        top = C and high or nil }
 end
 function AR.ReportMake()
     if not win then return nil end
@@ -15654,12 +15935,17 @@ function AR.ReportMake()
     b.sub = text(box, 10, false, T.textDim)
     b.sub:SetPoint("TOP", b.title, "BOTTOM", 0, -4)
     b.heads = {}
-    for _, h in ipairs({ { "Damage dealt", X.dealt }, { "Healing", X.healed }, { "Damage taken", X.taken } }) do
+    for _, h in ipairs({ { "Damage dealt", X.dealt }, { "Healing", X.healed }, { "Prevented", X.prevented }, { "Damage taken", X.taken } }) do
         local fs = text(box, 9, false, T.textDim)
         fs:SetPoint("TOPRIGHT", box, "TOPLEFT", h[2], -58)
         fs:SetText(h[1])
         b.heads[#b.heads + 1] = fs
+        if h[1] == "Prevented" then b.prevHead = fs end
     end
+    -- (over the bar, where it is a card's part in the fight: AR.CREDIT)
+    b.barHead = text(box, 9, false, T.textDim)
+    b.barHead:SetPoint("TOPLEFT", box, "TOPLEFT", X.bar, -58)
+    b.barHead:SetText("Contribution")
     b.lvHead = text(box, 9, false, T.textDim)
     b.lvHead:SetPoint("TOP", box, "TOPLEFT", X.xp + V.xpBar / 2, -58)
     b.lvHead:SetText("Level")
@@ -15685,7 +15971,7 @@ function AR.ReportMake()
         r.bar = box:CreateTexture(nil, "ARTWORK")
         r.bar:SetSize(1, 4)
         r.bar:SetPoint("TOPLEFT", box, "TOPLEFT", X.bar, y - 4)
-        for _, k in ipairs({ "dealt", "healed", "taken", "lvl", "got" }) do
+        for _, k in ipairs({ "dealt", "healed", "prevented", "taken", "lvl", "got" }) do
             r[k] = text(box, 10, k == "dealt" or k == "got" or k == "lvl", k == "taken" and T.textDim or nil)
             r[k]:SetPoint("TOPRIGHT", box, "TOPLEFT", X[k], y)
         end
@@ -15760,13 +16046,18 @@ function AR.ReportShow(rep)
             r.star:SetShown(d.mvp == true)
             r.name:SetText(d.name)
             r.name:SetTextColor(tc[1] * dim, tc[2] * dim, tc[3] * dim)
-            r.bar:SetShown(d.dealt > 0)
-            r.bar:SetWidth(max(1, V.bar * (rep.most > 0 and d.dealt / rep.most or 0)))
+            -- (its part in the fight beside the best one's, AR.CREDIT; its
+            -- damage beside the most, without)
+            local part = rep.most > 0 and d.dealt / rep.most or 0
+            if rep.top then part = (rep.top > 0 and plain(d.score)) and d.score / rep.top or 0 end
+            r.bar:SetShown(part > 0)
+            r.bar:SetWidth(max(1, V.bar * part))
             if d.mvp then r.bar:SetColorTexture(V.gold[1], V.gold[2], V.gold[3], 1) else r.bar:SetColorTexture(0.78, 0.78, 0.84, 0.9) end
             r.dealt:SetText(tostring(d.dealt))
             r.healed:SetText(d.healed > 0 and tostring(d.healed) or "")
             r.healed:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
             r.taken:SetText(d.taken > 0 and tostring(d.taken) or "")
+            r.prevented:SetText((plain(d.prevented) and d.prevented > 0) and tostring(d.prevented) or "")
             local got, gc = "", T.textDim
             if d.left then got = "Withdrew"
             elseif d.lv then got, gc = (plain(d.lv) and ("Level " .. d.lv) or "Level up"), GOLD
@@ -15792,6 +16083,8 @@ function AR.ReportShow(rep)
             r.xpNew:SetPoint("TOPLEFT", b.box, "TOPLEFT", V.x.xp + max(0, whole - fresh), r.xpNew.y)
         end
     end
+    b.prevHead:SetShown(rep.top ~= nil)
+    b.barHead:SetShown(rep.top ~= nil)
     local y = -(74 + n * V.row + 8)
     for k, fs in ipairs(b.spoils) do
         local sp = rep.spoils[k]

@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -10940,7 +10940,7 @@ barB = { S.state == "over" and B.shown == true and xp > 0 and xp < AR.Need(2) - 
 -- (a card that rose: its new level in gold, all it has of the next new)
 barB[9] = (not rose1) or (R1.lvl.color[1] == 0.95 and math.abs(R1.xp.w - R1.xpNew.w) < 0.001)
 -- c. the columns' names, and the star before its card's name on its line
-saidC = { heads == "Damage dealt,Healing,Damage taken", B.lvHead.text == "Level" and B.lvHead.point[4] == X.xp + V.xpBar / 2, B.heads[3].point[1] == "TOPRIGHT" and B.heads[3].point[4] == X.taken,
+saidC = { heads == "Damage dealt,Healing,Prevented,Damage taken", B.lvHead.text == "Level" and B.lvHead.point[4] == X.xp + V.xpBar / 2, B.heads[4].point[1] == "TOPRIGHT" and B.heads[4].point[4] == X.taken and B.prevHead.shown ~= true and B.barHead.shown ~= true,
   R1.star.point[1] == "RIGHT" and R1.star.point[2] == R1.name and R1.star.point[3] == "LEFT" and R1.star.point[4] == -5 and R1.star.point[5] == 0, B.box.w == V.w and V.w >= X.got + 12 }
 B.go.onClick()
 -- (the report written by hand in a: the card that rose has its level in gold, the others not)
@@ -11039,7 +11039,153 @@ tintM[4] = R[1].text.color[1] == 1 and R[2].text.color[1] == 0 and R[2].text.col
 """)
 check('100f the shared menu: a line with a colour of its own is in it, chosen or not, and the dot still marks the chosen one; a line without is as before, and so is the next list',
       all(mr.eval('tintM[%d]' % i) is True for i in range(1, 5)), [mr.eval('tintM[%d]' % i) for i in range(1, 5)])
+# 101. WHAT EACH CARD DID FOR THE FIGHT (0.1.1112). The player, told the star went to the most damage dealt and healing done: "count damage taken, damage mitigated, healing done, enemy likely output prevented (stuns, dmg reduction, etc). i would like to consider anything as contribution, weighted of course to what most determines the outcome of a battle", then: "what about dodges? putting points into agility to dodge should probably count, as there's no health loss, no healing needed, etc", then: "Build it".
+kr = fresh(ZB, three=False)
+ce, cx = kr.eval, kr.execute
+def all101(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+PEEKING = false
+function near(p, q) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < 0.01 end
+function keysOf(t) local o = {}; for k in pairs(t or {}) do o[#o + 1] = tostring(k) end; table.sort(o); return table.concat(o, ",") end
+function mkF(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function crd(name, ds, rules, hp, atk, row, agi) local keys = {}; for _, x in ipairs(ds) do keys[AR.ABIL[x] and AR.ABIL[x].key or x] = true end; return mkF(name, hp or 1000, atk or 100, row or "front", agi or 20, keys, rules) end
+function foe1(name, row, hp, atk, keys, agi) return mkF(name or "E", hp or 100000, atk or 60, row or "front", agi or 30, keys) end
+function pack(...) return { pack = true, name = "Test pack", key = "t", list = { ... } } end
+function go(party, foe, seed, rounds, quiet) local was = AR.ROUNDS; AR.ROUNDS = rounds or 6; local r = AR.Battle(party, foe, AR.Rng(seed or 3), not quiet); AR.ROUNDS = was; return r end
+function said(res) local o = {}; for _, e in ipairs(res.events) do o[#o + 1] = e.k .. ":" .. tostring(e.a) .. ">" .. tostring(e.t) .. "=" .. tostring(e.dmg or e.heal) .. "/" .. tostring(e.hp) end; return table.concat(o, " ") end
+function party3() return { crd("Howler", { "howl" }, { { d = "howl", c = {} } }, 3000, 100, "front", 20), crd("Wall", { "guard" }, { { d = "guard", c = {} } }, 3000, 80, "front", 20), crd("Ram", { "ram" }, { { d = "ram", c = {} } }, 3000, 120, "back", 60) } end
+function foes2() return pack(foe1("X", "front", 4000, 90, { venom = true }, 30), foe1("Y", "front", 4000, 90, {}, 25)) end
+-- (a side by hand: two of the party, one enemy)
+function side() return { { any = true, lo = 1, hi = 2, fx = {}, weak = 0, hexed = 0, hp = 500, max = 500, back = false, turns = 1 }, { any = true, lo = 1, hi = 2, fx = {}, weak = 0, hexed = 0, hp = 400, max = 400, back = false, turns = 1 },
+  { any = false, lo = 3, hi = 3, fx = {}, weak = 0, hexed = 0, hp = 900, max = 900, back = false, turns = 1 } } end
+-- 0. the switch off: a fight says nobody's shares, a report has no such column
+old101 = { AR.CREDIT == nil }
+r0 = go(party3(), foes2(), 3); said0 = said(r0); crs = 0; for _, e in ipairs(r0.events) do if e.cr or e.saved then crs = crs + 1 end end
+old101[2] = crs == 0
+rp0 = AR.ReportOf({ out = "win", won = true, events = { { k = "hit", a = 1, t = 3, dmg = 50, hp = 50 }, { k = "mend", a = 2, t = 1, heal = 40 } }, rounds = 1, fell = {}, left = {}, max = { 100, 100, 300 } }, { { name = "Pal" }, { name = "Mate" } }, {})
+old101[3] = rp0.top == nil and rp0.rows[1].prevented == nil and rp0.rows[1].score == nil and rp0.rows[1].mvp == true and rp0.rows[2].mvp == nil
+st = side(); old101[4] = AR.HitCredit(st, 2, 1, 3, false, 150, 150, 900) == nil and AR.MissCredit(st, 2, 3, 1, { dodge = 0.12 }, 100, 0) == nil
+AR.CREDIT = CREDIT; CR = AR.CREDIT
+-- a. what always-on abilities give, by giver: what adds, and it sums to the whole
+st = side(); st[2].pas = { { e = { "might", 0.2, to = "party" }, pw = 1.5 } }; st[1].pas = { { e = { "might", 0.1 }, pw = 2 }, { e = { "might", -0.05 }, pw = 3 } }
+w = {}; got = AR.PassBy(st, 1, "might", 3, w, 1)
+byA = { near(got, 0.5) and near(w[2], 0.3) and near(w[1], 0.2), near(AR.PassOf(st, 1, "might", 3), 0.45), near(AR.PassBy(st, 2, "might", 3, {}, 2), 0.6), AR.PassBy(st, 3, "might", 1, {}, 1) == 0 }
+w = { [2] = 1 }; AR.PassBy(st, 1, "might", 3, w, 1); byA[5] = near(w[2], 1.3)
+-- b. the party's hit: what a Might and a Mark added is their givers', the hitter's own stays its own
+st = side(); st[1].fx.might = { v = 0.5 }; st[3].fx.mark = { v = 0.25 }; c = AR.HitCredit(st, 2, 1, 3, false, 150, 150, 900)
+hitB = { keysOf(c) == "mark,might" and near(c.might, 46.667) and near(c.mark, 23.333) }
+st = side(); st[2].pas = { { e = { "might", 0.3, to = "party" }, pw = 1 } }; st[1].pas = { { e = { "might", 0.2 }, pw = 1 } }; c = AR.HitCredit(st, 2, 1, 3, false, 150, 150, 900)
+hitB[2] = keysOf(c) == "2" and near(c[2], 30)
+st = side(); st[2].pas = { { e = { "spell", 0.5, to = "party" }, pw = 1 } }; c = AR.HitCredit(st, 2, 1, 3, true, 150, 150, 900)
+hitB[3] = AR.HitCredit(st, 2, 1, 3, false, 150, 150, 900) == nil and keysOf(c) == "2" and near(c[2], 50)
+st = side(); st[1].pas = { { e = { "might", 0.2 }, pw = 1 } }; hitB[4] = AR.HitCredit(st, 2, 1, 3, false, 150, 150, 900) == nil and AR.HitCredit(side(), 2, 1, 3, false, 150, 150, 900) == nil
+st = side(); st[1].fx.might = { v = 0.5 }; hitB[5] = AR.HitCredit(st, 2, 1, 2, false, 150, 150, 900) == nil and AR.HitCredit(st, 2, 1, 3, false, 0, 0, 900) == nil
+-- c. an enemy's hit: what Ward, Weak and a Guard took off it, of what the card had to lose
+st = side(); st[3].weak = 2; st[1].fx.ward = { v = 0.4 }; c = AR.HitCredit(st, 2, 3, 1, false, 30, 30, 1000, 0.4)
+cutC = { keysOf(c) == "guard,ward,weak" and near(c.ward, 32.38) and near(c.weak, 24.29) and near(c.guard, 32.38), near(c.ward + c.weak + c.guard, 30 / (0.6 * 0.7 * 0.6) - 30) }
+c = AR.HitCredit(st, 2, 3, 1, false, 30, 30, 50, 0.4); cutC[3] = near(c.ward + c.weak + c.guard, 20) and AR.HitCredit(st, 2, 3, 1, false, 30, 30, 20, 0.4) == nil
+st = side(); st[1].fx.ward = { v = 0.8 }; st[2].pas = { { e = { "ward", 0.4, to = "party" }, pw = 1 } }; c = AR.HitCredit(st, 2, 3, 1, false, 10, 10, 1000)
+cutC[4] = keysOf(c) == "2,ward" and near(c.ward, 60) and near(c[2], 30)
+st = side(); st[3].weak = 1; c = AR.HitCredit(st, 2, 3, 1, false, 70, 70, 1000); cutC[5] = keysOf(c) == "weak" and near(c.weak, 30) and AR.HitCredit(side(), 2, 3, 1, false, 70, 70, 1000) == nil and CR.weak == 0.3
+-- d. an enemy's attack that missed: what it would have done, by what made it miss; the part every attack misses by is nobody's
+f = { dodge = 0.12 }; st = side(); st[3].hexed = 2; st[1].fx.blur = { v = 0.4 }; c = AR.MissCredit(st, 2, 3, 1, f, 100, 0.05)
+missD = { AR.MISS == 0.08 and keysOf(c) == "1,blind,blur" and near(c[1], 17) and near(c.blind, 35) and near(c.blur, 40) }
+st[1].hp = 50; c = AR.MissCredit(st, 2, 3, 1, f, 100, 0.05); missD[2] = near(c[1], 8.5) and near(c.blind, 17.5) and near(c.blur, 20)
+st[1].fx.shield = { v = 25 }; c = AR.MissCredit(st, 2, 3, 1, f, 100, 0.05); missD[3] = near(c[1] + c.blind + c.blur, 69)
+st = side(); st[2].pas = { { e = { "agi", 10, to = "party" }, pw = 1 } }; c = AR.MissCredit(st, 2, 3, 1, { dodge = 0 }, 100, 0)
+missD[4] = keysOf(c) == "2" and near(c[2], 100 * 0.15 / 0.23) and AR.DODGE_PT == 0.015
+missD[5] = AR.MissCredit(side(), 2, 3, 1, { dodge = 0 }, 100, 0) == nil and AR.MissCredit(side(), 2, 1, 3, f, 100, 0) == nil and AR.MissCredit(side(), 2, 2, 1, f, 100, 0) == nil
+-- e. the hurts a cleansing ends: what was left of them, no more than the card's health
+s = { tick = 3, tickDmg = 4, hp = 100, fx = { burn = { n = 2, v = 5 }, bleed = { n = 1, v = 6 }, ward = { n = 3, v = 0.4 } } }
+leftE = { AR.DotsLeft(s) == 28, AR.DotsLeft({ tick = 3, tickDmg = 4, hp = 20, fx = {} }) == 12, AR.DotsLeft({ tick = 9, tickDmg = 4, hp = 20, fx = {} }) == 20, AR.DotsLeft({ tick = 0, tickDmg = 4, hp = 20, fx = {} }) == 0 }
+-- f. the report adds it up: one measure, health, each side's as a part of that side's whole
+ev = { { k = "fx", a = 2, t = 1, fx = "might" }, { k = "hit", a = 1, t = 3, dmg = 60, hp = 140, cr = { might = 20 } },
+  { k = "fx", a = 2, t = 3, fx = "mark" }, { k = "hit", a = 1, t = 3, dmg = 30, hp = 110, cr = { mark = 10, [2] = 5 } },
+  { k = "stun", a = 2, t = 4 }, { k = "skip", a = 4, left = 0 }, { k = "hit", a = 1, t = 4, dmg = 150, hp = 0 },
+  { k = "fx", a = 2, t = 1, fx = "ward" }, { k = "fx", a = 2, t = 1, fx = "shield" }, { k = "plague", a = 2, t = 3 }, { k = "hit", a = 3, t = 1, dmg = 20, hp = 80, soak = 5, cr = { ward = 8, weak = 6, guard = 4 } },
+  { k = "hex", a = 2, t = 3 }, { k = "miss", a = 3, t = 1, cr = { [1] = 7, blind = 9, blur = 3 } }, { k = "stun", a = 1, t = 3 }, { k = "skip", a = 3, left = 0 },
+  { k = "cleanse", a = 2, t = 1, saved = 11 }, { k = "fx", a = 2, t = 1, fx = "thorns" }, { k = "tick", t = 3, dmg = 10, hp = 100, fx = "thorns", src = 1 }, { k = "tick", t = 3, dmg = 6, hp = 94, src = 2 },
+  { k = "mend", a = 2, t = 1, heal = 15, hp = 95 }, { k = "tick", t = 1, dmg = 5, hp = 90, fx = "poison" }, { k = "pay", a = 1, d = "x", dmg = 3, hp = 87 } }
+function rpt(max, out) return AR.ReportOf({ out = out or "win", won = (out or "win") == "win", events = ev, rounds = 4, fell = {}, left = {}, max = max }, { { name = "Pal" }, { name = "Mate" } }, {}) end
+rp = rpt({ 100, 100, 200, 100 }); r1, r2 = rp.rows[1], rp.rows[2]
+s1, s2 = 155 / 300 + (26.5 + 0.5 * 25) / 200, 51 / 300 + (15 + 51.5) / 200
+sumF = { r1.dealt == 205 and r2.dealt == 51, r1.healed == 0 and r2.healed == 15, r1.taken == 28 and r2.taken == 0, r1.prevented == 27 and r2.prevented == 52, near(r1.did, 155) and near(r2.did, 51) and near(r1.soaked, 25),
+  math.abs(r1.score - s1) < 0.0001 and math.abs(r2.score - s2) < 0.0001, math.abs(rp.top - s1) < 0.0001 and math.abs(r1.share - s1 / (s1 + s2)) < 0.0001 and math.abs(r1.share + r2.share - 1) < 0.0001,
+  r1.mvp == true and r2.mvp == nil, rp.most == 205 }
+-- (what taking damage counts for is the one number of it; a fight lost has no star; the same fight without everyone's health is read as before)
+CR.taken = 0; sumF[10] = math.abs(rpt({ 100, 100, 200, 100 }).rows[1].score - (155 / 300 + 26.5 / 200)) < 0.0001; CR.taken = 0.5
+lo = rpt({ 100, 100, 200, 100 }, "loss"); sumF[11] = lo.rows[1].mvp == nil and lo.rows[2].mvp == nil and lo.top ~= nil
+pl = rpt(nil); sumF[12] = pl.top == nil and pl.rows[1].prevented == nil and pl.rows[1].dealt == 240 and pl.rows[2].dealt == 0
+-- (the star is the most done, not the most damage: a healer over a hitter where its healing is the larger part)
+ev = { { k = "hit", a = 1, t = 3, dmg = 50, hp = 250 }, { k = "mend", a = 2, t = 1, heal = 40, hp = 100 } }
+hl = rpt({ 100, 100, 300 }); sumF[13] = hl.rows[2].mvp == true and hl.rows[1].mvp == nil and hl.rows[1].dealt == 50
+-- (and one that only took the hits over one that did a little)
+ev = { { k = "hit", a = 1, t = 3, dmg = 20, hp = 280 }, { k = "hit", a = 3, t = 2, dmg = 60, hp = 40 } }
+tk = rpt({ 100, 100, 300 }); sumF[14] = tk.rows[2].mvp == true and near(tk.rows[2].score, 0.5 * 60 / 200) and near(tk.rows[1].score, 20 / 300)
+-- (health is followed through the fight: of a hit past an enemy's last health only what it had left counts)
+ev = { { k = "hit", a = 1, t = 3, dmg = 150, hp = 50 }, { k = "hit", a = 2, t = 3, dmg = 120, hp = 0 } }
+ov = rpt({ 100, 100, 200 }); sumF[15] = ov.rows[2].dealt == 120 and near(ov.rows[2].did, 50) and near(ov.rows[1].did, 150) and ov.rows[1].mvp == true
+-- g. a real fight: it goes exactly as it did, and says whose doing things were
+r1f = go(party3(), foes2(), 3); realG = { said(r1f) == said0, type(r1f.max) == "table" and r1f.max[1] == 3000 and r1f.max[4] == 4000 and r1f.max[6] == nil, go(party3(), foes2(), 3, 6, true).max == nil }
+AR.CREDIT = nil; f0 = AR.Forecast(party3(), foes2(), 5, 20); AR.CREDIT = CR; f1 = AR.Forecast(party3(), foes2(), 5, 20); realG[4] = f0.win == f1.win
+-- (one who was to come later and never came is not in the enemy's whole health; one who came is)
+AR.AID = AID; pk = foes2(); pk.aid = { foe1("Late", "front", 7000, 50, {}, 10) }
+late = go(party3(), pk, 3, 2); cameG = 0; for _, e in ipairs(late.events) do if e.k == "join" then cameG = cameG + 1 end end
+realG[9] = cameG == 0 and late.max[4] == 4000 and late.max[6] == nil
+pk = foes2(); pk.aid = { foe1("Late", "front", 7000, 50, {}, 10) }; AR.AID = { from = 3 }
+late = go(party3(), pk, 3, 5); cameG = 0; for _, e in ipairs(late.events) do if e.k == "join" then cameG = cameG + 1 end end
+realG[10] = cameG > 0 and late.max[6] == 7000; CAME = cameG; AR.AID = nil
+seen = { might = 0, guard = 0, miss = 0, skip = 0 }
+for _, sd in ipairs({ 3, 5, 8, 13 }) do
+  local p = party3(); for _, f in ipairs(p) do f.dodge = 0.3 end
+  local r = go(p, foes2(), sd, 8)
+  for _, e in ipairs(r.events) do
+    if (e.k == "hit") and e.a <= 3 and e.t > 3 and e.cr and e.cr.might and e.cr.might > 0 and e.cr.might < e.dmg then seen.might = seen.might + 1 end
+    if (e.k == "hit") and e.a > 3 and e.t <= 3 and e.cr and e.cr.guard and e.cr.guard > 0 then seen.guard = seen.guard + 1 end
+    if e.k == "miss" and e.a > 3 and e.cr and e.cr[e.t] and e.cr[e.t] > 0 and e.cr.luck == nil then seen.miss = seen.miss + 1 end
+    if e.k == "miss" and e.a <= 3 and e.cr then seen.miss = -99 end
+    if e.k == "skip" and e.a > 3 then seen.skip = seen.skip + 1 end
+  end
+  LAST = AR.ReportOf(r, p, {})
+  local dealt, sum = 0, 0
+  for _, e in ipairs(r.events) do if (e.k == "hit" or e.k == "spell") and e.a <= 3 and e.t > 3 then dealt = dealt + e.dmg end end
+  for i = 1, 3 do sum = sum + LAST.rows[i].dealt end
+  if math.abs(sum - dealt) > 3 then seen.might = -99 end
+end
+realG[5] = seen.might > 0; realG[6] = seen.guard > 0; realG[7] = seen.miss > 0; realG[8] = seen.skip > 0 and LAST.rows[3].prevented > 0 and LAST.rows[2].prevented > 0
+-- h. on the report: a column of it, the bar a card's part beside the best one's, the star on the best
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; AR.VICTORY = VICTORY; V = AR.VICTORY; X = V.x
+ev = { { k = "hit", a = 1, t = 3, dmg = 50, hp = 250 }, { k = "mend", a = 2, t = 1, heal = 40, hp = 100 }, { k = "hit", a = 3, t = 2, dmg = 10, hp = 90, cr = { guard = 6 } } }
+hl = rpt({ 100, 100, 300 }); AR.ReportShow(hl); B = win.report; R1, R2 = B.rows[1], B.rows[2]
+heads = {}; for _, h in ipairs(B.heads) do heads[#heads + 1] = h.text end
+faceH = { table.concat(heads, ",") == "Damage dealt,Healing,Prevented,Damage taken" and B.prevHead.shown == true and B.prevHead.point[1] == "TOPRIGHT" and B.prevHead.point[4] == X.prevented,
+  B.barHead.shown == true and B.barHead.text == "Contribution" and B.barHead.point[1] == "TOPLEFT" and B.barHead.point[4] == X.bar,
+  R2.prevented.text == "6" and R1.prevented.text == "" and R2.prevented.point[1] == "TOPRIGHT" and R2.prevented.point[4] == X.prevented,
+  R2.star.shown == true and R1.star.shown ~= true, near(R2.bar.w, V.bar) and near(R1.bar.w, V.bar * hl.rows[1].score / hl.rows[2].score) and R1.bar.shown == true,
+  X.dealt < X.healed and X.healed < X.prevented and X.prevented < X.taken and X.taken < X.lvl and X.bar + V.bar < X.dealt - 40 and B.box.w == V.w and V.w >= X.got + 12 and V.w <= win.w - 20 }
+pl = rpt(nil); AR.ReportShow(pl); faceH[7] = B.prevHead.shown ~= true and B.barHead.shown ~= true and R1.prevented.text == "" and near(R1.bar.w, V.bar) and R2.bar.shown ~= true
+""")
+check('101a the older checks have none of it: a fight says nobody\'s shares, the star is the most damage and healing',
+      all(v is True for v in all101('old101', 4)), all101('old101', 4))
+check('101b what always-on abilities give is known by giver: only what adds, times what was asked, and nothing of the other side',
+      all(v is True for v in all101('byA', 5)), all101('byA', 5))
+check('101c the party\'s hit: what a Might and a Mark added to it is their givers\' part, an always-on ability\'s its giver\'s, the hitter\'s own stays with it; a spell\'s boost only on a spell',
+      all(v is True for v in all101('hitB', 5)), all101('hitB', 5))
+check('101d an enemy\'s hit: what Ward, Weak and a Guard took off it, never more than the card had to lose; a Ward of nine tenths at most, shared by its givers',
+      all(v is True for v in all101('cutC', 5)), all101('cutC', 5))
+check('101e an enemy\'s attack that missed: what it would have done, to the card for its own dodging, to whoever blinded the enemy, to whoever blurred the card; the part every attack misses by is nobody\'s',
+      all(v is True for v in all101('missD', 5)), all101('missD', 5))
+check('101f the hurts a cleansing ends are what was left of them, no more than the card\'s health',
+      all(v is True for v in all101('leftE', 4)), all101('leftE', 4))
+check('101g the report adds it all up in health: damage as a part of the enemy side\'s, healing, what was kept off and half of what was taken as parts of the party\'s; the star on the most done',
+      all(v is True for v in all101('sumF', 15)), (all101('sumF', 15), ce('r1.prevented'), ce('r2.prevented'), ce('r1.dealt'), ce('r2.dealt')))
+check('101h a real fight goes exactly as it did and says whose doing things were: a Might, a Guard, a dodge, a stun',
+      all(v is True for v in all101('realG', 10)), (all101('realG', 10), ce('CAME'), ce('seen.might'), ce('seen.guard'), ce('seen.miss'), ce('seen.skip')))
+check('101i on the report: a column Prevented, the bar a card\'s part beside the best one\'s under Contribution, the star on the best; without everyone\'s health, as before',
+      all(v is True for v in all101('faceH', 7)), (all101('faceH', 7), ce('win.w'), ce('V.w')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
 check('100g the guide says what a level\'s colour means', "a boss stands alone. A level's line in that menu is red, orange, yellow, green or grey by how many fights there your party would win, from next to none to nearly all." in GUIDE60)
 check('98e the guide says where the supplies are chosen', "Continue or a click beside it closes it. After a mission's fight won the report offers its three supplies in place of Continue." in GUIDE60)
 check('97g the guide says both: a use worth the turns the ability takes to come back, and the report at the end of a fight',
