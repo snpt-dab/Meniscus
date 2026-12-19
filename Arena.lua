@@ -6083,6 +6083,10 @@ AR.SND_FILE = {
     miss = { 1302923 },
     mend = { 1696828 },
     stun = { 567833 },
+    -- (0.1.1110; the player: "level up sound: 569593 in case we need it for
+    -- levelups". Played first; what stood for it follows where the game
+    -- will not play it.)
+    level = { 569593 },
 }
 function AR.HitSound(f)
     if type(f) ~= "table" then return "hit" end
@@ -15345,7 +15349,16 @@ end
 -- the one that did most (harm and healing together) in a fight won, and
 -- under them what was won. Its button is the old "Continue"; a click
 -- beside the box puts it away to look at the table, where the old button
--- still stands. After a mission's fight won its three supplies stand in
+-- still stands. A CARD'S LEVEL IS A BAR THERE (0.1.1110; the player, with
+-- a picture of the first report: "i need to maybe have the current level
+-- and next level values at the left and right ends of what i assume is the
+-- XP column, respectively"): the level it has now, a bar of its xp to the
+-- next with what this fight gave brighter, the next level, and what it
+-- earned after them; at its last level the bar is full and no level
+-- follows. "Taken" is "Damage taken" ("i had to think on what "Taken"
+-- meant"; "Damage dealt" beside it: Claude's), and the star stands right
+-- before its card's name, on its line ("align the star icon a bit
+-- better"). After a mission's fight won its three supplies stand in
 -- Continue's place (0.1.1109; the player: "move the supply choice into the
 -- report"): one click takes the supply and goes on. Put away without
 -- choosing, the old way is still there: Continue, then the supplies' box.
@@ -15355,8 +15368,8 @@ end
 -- there is nobody's. All the looks, times, words and what counts for the
 -- star: Claude's. AR.VICTORY = nil is the table as it was.
 AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE" }, size = 34, band = 72, into = 0.16, from = 1.5, hold = 1.3, out = 0.45,
-    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, w = 500, row = 22, bar = 94, pick = 158,
-    x = { star = 14, name = 32, nameW = 150, bar = 190, dealt = 328, healed = 376, taken = 424, got = 486 } }
+    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, w = 626, row = 22, bar = 80, pick = 170, xpBar = 60,
+    x = { name = 34, nameW = 150, bar = 192, dealt = 314, healed = 366, taken = 438, lvl = 470, xp = 476, got = 612 } }
 -- What is seen of the word `t` seconds in: how strong, and how large;
 -- nothing before it and after.
 function AR.WonPose(t)
@@ -15464,6 +15477,18 @@ function AR.ReportOf(res, party, with)
         if type(with.rose) == "table" and (with.rose[i] or 0) > 0 then
             r.lv = (type(with.cards) == "table" and with.cards[i] and plain(with.cards[i].lv)) and with.cards[i].lv or true
         end
+        -- (where it stands now: its level, its xp and what the next takes;
+        -- no `need` at its last)
+        local card = type(with.cards) == "table" and with.cards[i] or nil
+        if type(card) == "table" and plain(card.lv) then
+            r.lvl = floor(card.lv)
+            if r.lvl < AR.CapOf(card) then
+                r.need = AR.Need(r.lvl)
+                r.have = max(0, min(r.need, plain(card.xp) and card.xp or 0))
+                -- (what of it this fight gave: all of it after a rise)
+                r.new = r.lv and r.have or max(0, min(r.have, r.xp or 0))
+            end
+        end
         most = max(most, r.dealt)
         if r.dealt + r.healed > top then top, best = r.dealt + r.healed, i end
     end
@@ -15510,12 +15535,15 @@ function AR.ReportMake()
     b.sub = text(box, 10, false, T.textDim)
     b.sub:SetPoint("TOP", b.title, "BOTTOM", 0, -4)
     b.heads = {}
-    for _, h in ipairs({ { "Damage", X.dealt }, { "Healing", X.healed }, { "Taken", X.taken } }) do
+    for _, h in ipairs({ { "Damage dealt", X.dealt }, { "Healing", X.healed }, { "Damage taken", X.taken } }) do
         local fs = text(box, 9, false, T.textDim)
         fs:SetPoint("TOPRIGHT", box, "TOPLEFT", h[2], -58)
         fs:SetText(h[1])
         b.heads[#b.heads + 1] = fs
     end
+    b.lvHead = text(box, 9, false, T.textDim)
+    b.lvHead:SetPoint("TOP", box, "TOPLEFT", X.xp + V.xpBar / 2, -58)
+    b.lvHead:SetText("Level")
     b.rows = {}
     for i = 1, AR.PARTY do
         local y = -(74 + (i - 1) * V.row)
@@ -15524,12 +15552,13 @@ function AR.ReportMake()
         r.star:SetSize(12, 12)
         r.star:SetTexture(MEDIA .. "micro_star.tga")
         r.star:SetVertexColor(V.gold[1], V.gold[2], V.gold[3], 1)
-        r.star:SetPoint("TOPLEFT", box, "TOPLEFT", X.star, y)
         r.name = text(box, 11, true)
         r.name:SetPoint("TOPLEFT", box, "TOPLEFT", X.name, y)
         r.name:SetWidth(X.nameW)
         r.name:SetJustifyH("LEFT")
         if r.name.SetWordWrap then r.name:SetWordWrap(false) end
+        -- (right before the name, on its line)
+        r.star:SetPoint("RIGHT", r.name, "LEFT", -5, 0)
         r.barBg = box:CreateTexture(nil, "BORDER")
         r.barBg:SetSize(V.bar, 4)
         r.barBg:SetPoint("TOPLEFT", box, "TOPLEFT", X.bar, y - 4)
@@ -15537,10 +15566,26 @@ function AR.ReportMake()
         r.bar = box:CreateTexture(nil, "ARTWORK")
         r.bar:SetSize(1, 4)
         r.bar:SetPoint("TOPLEFT", box, "TOPLEFT", X.bar, y - 4)
-        for _, k in ipairs({ "dealt", "healed", "taken", "got" }) do
-            r[k] = text(box, 10, k == "dealt" or k == "got", k == "taken" and T.textDim or nil)
+        for _, k in ipairs({ "dealt", "healed", "taken", "lvl", "got" }) do
+            r[k] = text(box, 10, k == "dealt" or k == "got" or k == "lvl", k == "taken" and T.textDim or nil)
             r[k]:SetPoint("TOPRIGHT", box, "TOPLEFT", X[k], y)
         end
+        -- (its xp to the next level: the whole of it, what is new of it
+        -- brighter, and the level that follows)
+        r.xpBg = box:CreateTexture(nil, "BORDER")
+        r.xpBg:SetSize(V.xpBar, 4)
+        r.xpBg:SetPoint("TOPLEFT", box, "TOPLEFT", X.xp, y - 4)
+        r.xpBg:SetColorTexture(1, 1, 1, 0.07)
+        r.xp = box:CreateTexture(nil, "ARTWORK")
+        r.xp:SetSize(1, 4)
+        r.xp:SetPoint("TOPLEFT", box, "TOPLEFT", X.xp, y - 4)
+        r.xp:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 0.4)
+        r.xpNew = box:CreateTexture(nil, "OVERLAY")
+        r.xpNew:SetSize(1, 4)
+        r.xpNew:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 1)
+        r.xpNew.y = y - 4
+        r.next = text(box, 10, false, T.textDim)
+        r.next:SetPoint("TOPLEFT", box, "TOPLEFT", X.xp + V.xpBar + 6, y)
         b.rows[i] = r
     end
     b.spoils = {}
@@ -15610,6 +15655,22 @@ function AR.ReportShow(rep)
             elseif d.fell then got, gc = "Fell", RED end
             r.got:SetText(got)
             r.got:SetTextColor(gc[1], gc[2], gc[3])
+            -- (its level, its xp to the next, the next)
+            local lc = d.lv and GOLD or T.text
+            r.lvl:SetShown(d.lvl ~= nil)
+            r.lvl:SetText(d.lvl and tostring(d.lvl) or "")
+            r.lvl:SetTextColor(lc[1] * dim, lc[2] * dim, lc[3] * dim)
+            r.xpBg:SetShown(d.lvl ~= nil)
+            r.next:SetShown(d.need ~= nil)
+            r.next:SetText(d.need and tostring(d.lvl + 1) or "")
+            local whole = d.lvl and (d.need and V.xpBar * d.have / d.need or V.xpBar) or 0
+            local fresh = d.need and V.xpBar * d.new / d.need or 0
+            r.xp:SetShown(whole >= 1)
+            r.xp:SetWidth(max(1, whole))
+            r.xpNew:SetShown(fresh >= 1)
+            r.xpNew:SetWidth(max(1, fresh))
+            r.xpNew:ClearAllPoints()
+            r.xpNew:SetPoint("TOPLEFT", b.box, "TOPLEFT", V.x.xp + max(0, whole - fresh), r.xpNew.y)
         end
     end
     local y = -(74 + n * V.row + 8)

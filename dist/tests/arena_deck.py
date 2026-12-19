@@ -7693,8 +7693,8 @@ function pic(has) return { HasAnimation = function(self, id) return has[id] == t
 function af(kind, has) local m = pic(has); return AR.AnimFor({ model = m, armModel = m, f = { arm = { k = kind } } }) end
 mv = { first = AR.ANIM_KIND.wand[1], all = af("wand", { [107] = true, [108] = true, [53] = true, [54] = true }), no107 = af("wand", { [53] = true, [54] = true }), bow = af("bow", { [46] = true, [107] = true }), gun = af("gun", { [48] = true, [49] = true }), none = af("wand", {}) }
 """)
-check('61a the player\'s sounds, to the number: a wand, four for a bare hand and five for claws, a miss, a heal, a stun; nothing else has a file; each of the three new moments falls to a hit\'s list',
-      le1('files.wand') == '569185' and le1('files.unarmed') == '3748783,3748781,3748773,3748777' and le1('files.claws') == '1332481,1332478,1332480,1332475,1332476' and le1('files.miss') == '1302923' and le1('files.mend') == '1696828' and le1('files.stun') == '567833' and le1('files.hit') is None and le1('files.spell') is None and le1('nFiles') == 6 and le1('falls') is True,
+check('61a the player\'s sounds, to the number: a wand, four for a bare hand and five for claws, a miss, a heal, a stun, and since 0.1.1110 a level gained; nothing else has a file; each of the three new moments falls to a hit\'s list',
+      le1('files.wand') == '569185' and le1('files.unarmed') == '3748783,3748781,3748773,3748777' and le1('files.claws') == '1332481,1332478,1332480,1332475,1332476' and le1('files.miss') == '1302923' and le1('files.mend') == '1696828' and le1('files.stun') == '567833' and le1('files.hit') is None and le1('files.spell') is None and le1('nFiles') == 7 and le1('falls') is True,
       (le1('files.wand'), le1('files.unarmed'), le1('files.claws'), le1('files.miss'), le1('files.mend'), le1('files.stun'), le1('nFiles'), le1('falls')))
 check('61b a hit\'s sound goes by who hits: with a wand the wand\'s, with any other weapon a hit\'s as before, with none claws for a beast and a bare hand for anyone else; a beast that holds something goes by what it holds',
       le1('who.wand') == 'wand' and le1('who.sword') == 'hit' and le1('who.beast') == 'claws' and le1('who.man') == 'unarmed' and le1('who.none') == 'unarmed' and le1('who.armedBeast') == 'hit' and le1('who.wandBeast') == 'wand' and le1('who.nilF') == 'hit', [le1('who.' + k) for k in ('wand', 'sword', 'beast', 'man', 'none', 'armedBeast', 'wandBeast', 'nilF')])
@@ -10908,6 +10908,60 @@ check('98c the report put away without choosing: the old button, then the suppli
       all(v is True for v in all8('oldC', 5)), all8('oldC', 5))
 check('98d the choice of home or on is not offered as a supply, and a fight lost offers none: Continue',
       all(v is True for v in all8('gateD', 6)), all8('gateD', 6))
+# 99. THE REPORT AFTER ITS FIRST LOOK IN GAME (0.1.1110). The player, with a picture of it: "i need to maybe have the current level and next level values at the left and right ends of what i assume is the XP column, respectively. also, "Damage Taken" or similar - i had to think on what "Taken" meant. align the star icon a bit better. level up sound: 569593 in case we need it for levelups."
+lr = fresh(ZB, three=False)
+le9, lx9 = lr.eval, lr.execute
+lx9("""
+PEEKING = false
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); k3 = AR.Add(a, { id = 104 }, true); a.party = { k1.u, k2.u, k3.u }
+k1.lv, k1.xp, k2.lv, k2.xp, k3.lv, k3.xp = 1, 0, 2, 5, AR.CapOf(k3), 0; S.state = "ready"; AR:Refresh()
+AR.VICTORY = VICTORY; V = AR.VICTORY; X = V.x
+RES = { out = "win", won = true }
+AR.Battle = function(party, foe, rng, tell) local hp = {}; for i, f in ipairs(party) do hp[i] = f.hp end; return { out = RES.out, won = RES.won, events = tell and {} or nil, rounds = 2, fell = {}, left = {}, hp = hp, turns = {} } end
+function ticks(s) local g = 0; while g < s - 0.0001 do AR.Tick(nil, 0.05); g = g + 0.05 end end
+function fightOut() for _, k in ipairs({ k1, k2, k3 }) do k.st, k.sr = nil, nil end; AR:Refresh(); win.go.onClick(); win.go.onClick(); local g = 0; while S.state == "fight" and g < 9 do win.go.onClick(); g = g + 1 end end
+-- a. what the report knows of a card's level, from the cards as the fight left them
+rp = AR.ReportOf({ out = "win", won = true, events = {}, rounds = 3, fell = { true }, left = {} }, { { name = "Pal" }, { name = "Friend One" }, { name = "Mate" } },
+  { xp = 12, rose = { 0, 1, 0 }, cards = { { lv = 3, xp = 10 }, { lv = 4, xp = 2 }, { lv = AR.CapOf({}), xp = 0 } } })
+AR.FALL_XP = 0.5; r1, r2, r3 = rp.rows[1], rp.rows[2], rp.rows[3]
+rowA = { r1.lvl == 3 and r1.need == AR.Need(3) and r1.have == 10, r1.new == math.min(10, r1.xp), r2.lvl == 4 and r2.lv == 4 and r2.have == 2 and r2.new == 2, r3.lvl == AR.CapOf({}) and r3.need == nil and r3.have == nil and r3.new == nil }
+-- b. on the table
+fightOut(); ticks(V.report + 0.2); B = win.report; R1, R2, R3 = B.rows[1], B.rows[2], B.rows[3]; xp = S.xp
+heads = {}; for _, h in ipairs(B.heads) do heads[#heads + 1] = h.text end; heads = table.concat(heads, ",")
+rose1 = (S.rose[1] or 0) > 0
+w2, n2 = V.xpBar * k2.xp / AR.Need(k2.lv), V.xpBar * xp / AR.Need(k2.lv)
+barB = { S.state == "over" and B.shown == true and xp > 0 and xp < AR.Need(2) - 5, R1.lvl.text == tostring(k1.lv) and R1.next.text == tostring(k1.lv + 1) and R1.next.shown == true,
+  R2.lvl.text == "2" and R2.next.text == "3" and k2.xp == 5 + xp, math.abs(R2.xp.w - w2) < 0.001 and math.abs(R2.xpNew.w - n2) < 0.001 and R2.xp.shown == true and R2.xpNew.shown == true,
+  R2.xpNew.point[1] == "TOPLEFT" and R2.xpNew.point[2] == B.box and math.abs(R2.xpNew.point[4] - (X.xp + w2 - n2)) < 0.001 and R2.xp.point[4] == X.xp,
+  R3.lvl.text == tostring(AR.CapOf(k3)) and R3.next.shown ~= true and R3.xp.w == V.xpBar and R3.xpNew.shown ~= true and R3.xpBg.shown == true,
+  R2.got.text == "+" .. xp .. " xp" and R2.got.point[4] == X.got and R2.lvl.point[1] == "TOPRIGHT" and R2.lvl.point[4] == X.lvl and R2.next.point[4] == X.xp + V.xpBar + 6,
+  B.rows[4].lvl.shown ~= true and B.rows[4].xpBg.shown ~= true and B.rows[4].next.shown ~= true and B.rows[4].xp.shown ~= true and B.rows[4].xpNew.shown ~= true }
+-- (a card that rose: its new level in gold, all it has of the next new)
+barB[9] = (not rose1) or (R1.lvl.color[1] == 0.95 and math.abs(R1.xp.w - R1.xpNew.w) < 0.001)
+-- c. the columns' names, and the star before its card's name on its line
+saidC = { heads == "Damage dealt,Healing,Damage taken", B.lvHead.text == "Level" and B.lvHead.point[4] == X.xp + V.xpBar / 2, B.heads[3].point[1] == "TOPRIGHT" and B.heads[3].point[4] == X.taken,
+  R1.star.point[1] == "RIGHT" and R1.star.point[2] == R1.name and R1.star.point[3] == "LEFT" and R1.star.point[4] == -5 and R1.star.point[5] == 0, B.box.w == V.w and V.w >= X.got + 12 }
+B.go.onClick()
+-- (the report written by hand in a: the card that rose has its level in gold, the others not)
+AR.ReportShow(rp); saidC[6] = B.rows[2].lvl.text == "4" and B.rows[2].lvl.color[1] == 0.95 and B.rows[3].lvl.color[1] ~= 0.95 and B.rows[2].next.text == "5"; B:Hide()
+-- d. a level gained sounds as the player's file; where the game will not play it, as before
+AR.SND_FILE = SND_FILE; FILES = {}; FILE_OK = true
+PlaySoundFile = function(id, ch) FILES[#FILES + 1] = id; return FILE_OK end
+later(5); heard(); s1 = AR.Sound("level"); f1 = table.concat(FILES, ",")
+later(5); heard(); FILE_OK = false; MISSING[569593] = true; s2 = AR.Sound("level"); MISSING[569593] = nil
+soundD = { #AR.SND_FILE.level == 1 and AR.SND_FILE.level[1] == 569593, s1 == 569593 and f1 == "569593", s2 == 46893 }
+""")
+def all9(name, n):
+    return [le9('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+check('99a the report knows where each card stands: its level, its xp, what the next level takes and what of it is new (all of it after a rise); at its last level nothing to come',
+      all(v is True for v in all9('rowA', 4)), all9('rowA', 4))
+check('99b a row shows it: the level now, a bar of the xp to the next with the fight\'s part brighter at its end, the level that follows, then what was earned; at the last level a full bar and no level after it; nothing for a card not there',
+      all(v is True for v in all9('barB', 9)), (all9('barB', 9), le9('xp')))
+check('99c the columns say Damage dealt, Healing, Damage taken and Level; the star stands right before its card\'s name, on its line; the box holds it all; a card that rose has its level in gold',
+      all(v is True for v in all9('saidC', 6)), (all9('saidC', 6), le9('heads')))
+check('99d a level gained plays the player\'s sound file, and what stood for it where the game will not',
+      all(v is True for v in all9('soundD', 3)), (all9('soundD', 3), le9('s1'), le9('s2')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('98e the guide says where the supplies are chosen', "Continue or a click beside it closes it. After a mission's fight won the report offers its three supplies in place of Continue." in GUIDE60)
 check('97g the guide says both: a use worth the turns the ability takes to come back, and the report at the end of a fight',
