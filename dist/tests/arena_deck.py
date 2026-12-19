@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -6159,7 +6159,7 @@ check('47M a weapon found is shown as an ability found is: its small card with i
       and de7('after.name') == 'Venom' and de7('after.head') == 16 and de7('after.wrap') is False and de7('after.font') == 8 and de7('after.arm') is None and de7('after.say') == 'New ability' and de7('after.item') == 'venom', (de7('okShow'), de7('show and show.name'), de7('show and show.head'), de7('show and show.say'), de7('show and show.sayFont'), de7('show and show.nameFont'), de7('show and show.ghost'), de7('after and after.name'), de7('after and after.head'), de7('after and after.wrap'), de7('after and after.font'), de7('after and after.arm')))
 
 check('47G the guide says it: your weapons are under the inventory\'s Weapons tab, where they come from, who holds one and where, what each kind does, and what a card without hands has',
-      'Your weapon cards are under the inventory\'s Weapons tab. A kill now and then gives one: one of the weapons that have been in your bags or hands, a stronger one more rarely, with its kind and one number, its power, from its quality.' in arena_card and 'becomes a weapon card' not in arena_card and 'A humanoid card holds one, in a slot on its page and in its hand on its picture' in arena_card
+      'Your weapon cards are under the inventory\'s Weapons tab. A mission gives them: one of the weapons that have been in your bags or hands, a stronger one more rarely, with its kind and one number, its power, from its quality.' in arena_card and 'becomes a weapon card' not in arena_card and 'A humanoid card holds one, in a slot on its page and in its hand on its picture' in arena_card
       and 'an axe can cause Bleed, a mace can Stun' in arena_card and 'A card without hands fights as if it held a sword of its own tier.' in arena_card)
 
 # 48. THE FIGHT IN ROUNDS (0.1.1029). The player: "i would really like to explore the concept of having octopath -type battles, turn-based, but autobattler with rules, where it's played in rounds. i think it'll make it easier to keep up with who's doing what. there are noises happening that i have no idea what it means or what it's doing. it's hard to keep up with stat ailments, heals, buffs, special attacks, etc." and, on the proposal, "build the rounds as proposed."
@@ -10080,7 +10080,7 @@ knob88 = { type(KILL_ALSO) == "table" and KILL_ALSO.abil, type(KILL_ALSO) == "ta
 MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; BAGS[0][1] = 101; AR.ArmsScan()
 function always() return 0 end
 old = { AR.KillRoll(103, always) }; oldGot = { old[1] ~= nil, old[2] ~= nil, old[3] ~= nil }
-AR.KILL_ALSO = KILL_ALSO; nA, nW = #a.abils, #a.arms; new = { AR.KillRoll(103, always) }; newGot = { new[1] ~= nil, new[2] == nil, new[3] ~= nil, #a.abils - nA, #a.arms - nW }
+AR.KILL_ALSO = KILL_ALSO; nA, nW = #a.abils, #a.arms; new = { AR.KillRoll(103, always) }; newGot = { new[1] ~= nil, new[2] == nil, new[3] == nil, #a.abils - nA, #a.arms - nW }
 AR.KILL_ALSO = nil; nW = #a.arms; bare = { AR.KillRoll(103, always) }; bareGot = { bare[1] ~= nil, bare[2] == nil, bare[3] == nil, #a.abils - nA, #a.arms - nW }
 AR.KILL_ALSO = KILL_ALSO
 AR.WIN_ABIL = WIN_ABIL
@@ -10106,9 +10106,9 @@ mid2 = fight(false); end2 = { S.state, S.found == nil, #told, #asked, asked[2][2
 AR.WinFind = function() error("boom") end; mid3 = fight(true); end3 = { S.state, S.found == nil, #told }
 AR.WinFind, AR.TellAbil = FIND, TELL
 """)
-check('88a a kill no longer throws for an ability; its card and its weapon as before (the older checks keep the throw of before, and no ability from a win)',
-      we8('knob88[1]') is False and we8('knob88[2]') is True and we8('knob88[3]') == 0.04 and we8('knob88[4]') == 0.30 and we8('knob88[5]') is True and we8('knob88[6]') == 0
-      and all(we8('oldGot[%d]' % i) is True for i in range(1, 4)) and all(we8('newGot[%d]' % i) is True for i in range(1, 4)) and we8('newGot[4]') == 0 and we8('newGot[5]') == 1
+check('88a a kill throws for its card and nothing else: no ability (0.1.1098) and no weapon (0.1.1099); the older checks keep the throws of before, and no ability from a win',
+      we8('knob88[1]') is False and we8('knob88[2]') is False and we8('knob88[3]') == 0.04 and we8('knob88[4]') == 0.30 and we8('knob88[5]') is True and we8('knob88[6]') == 0
+      and all(we8('oldGot[%d]' % i) is True for i in range(1, 4)) and all(we8('newGot[%d]' % i) is True for i in range(1, 4)) and we8('newGot[4]') == 0 and we8('newGot[5]') == 0
       and all(we8('bareGot[%d]' % i) is True for i in range(1, 4)) and we8('bareGot[4]') == 0 and we8('bareGot[5]') == 0,
       ([we8('knob88[%d]' % i) for i in range(1, 7)], [we8('oldGot[%d]' % i) for i in range(1, 4)], [we8('newGot[%d]' % i) for i in range(1, 6)], [we8('bareGot[%d]' % i) for i in range(1, 6)]))
 check('88b how often a win gives an ability: 1 in 25 where the win was sure, about 1 in 6 where it was even, 3 in 10 where it looked lost; more, the less likely the win',
@@ -10122,7 +10122,196 @@ check('88d on the table a fight worked out asks once, with the fight and how lik
       and we8('mid2[2]') is False and we8('end2[1]') == 'over' and we8('end2[2]') is True and we8('end2[3]') == 1 and we8('end2[4]') == 2 and we8('end2[5]') is False
       and we8('mid3[2]') is False and we8('end3[1]') == 'over' and we8('end3[2]') is True and we8('end3[3]') == 1,
       ([we8('mid1[%d]' % i) for i in range(1, 4)], [we8('end1[%d]' % i) for i in range(1, 10)], [we8('mid2[%d]' % i) for i in range(1, 4)], [we8('end2[%d]' % i) for i in range(1, 6)], [we8('mid3[%d]' % i) for i in range(1, 4)], [we8('end3[%d]' % i) for i in range(1, 4)]))
+# 89. A MISSION: A RUN THROUGH WRITTEN ZONES, BESIDE FREE PLAY (0.1.1099). The player: "let's build a prototype of everything we've concluded on so i can play it and refine from there."
+mr = fresh(ZB, three=False, dice=True)
+me9, mx9 = mr.eval, mr.execute
+mx9(ITEMS)
+mx9("""
+road0 = AR.ROAD == nil
+AR.ROAD = ROAD; AR.FOE = FOE; AR.KILL_ALSO = KILL_ALSO; AR.WIN_ABIL = WIN_ABIL
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; LO = win.lands.opts
+BAGS[0][1] = 101; BAGS[0][2] = 102; AR.ArmsScan()
+function seq(list) local i = 0; return function() i = i + 1; return list[((i - 1) % #list) + 1] end end
+function all(t, n) for i = 1, n do if t[i] ~= true then return i end end return true end
+-- a. the road
+open = { AR.RoadOpen(a, 1), AR.RoadOpen(a, 2), AR.RoadOpen(a, 4), AR.RoadOpen(a, nil) }
+a.roadWon = { ["Elwynn Forest"] = 1 }; open[5], open[6] = AR.RoadOpen(a, 2), AR.RoadOpen(a, 3); a.roadWon = nil
+Z = AR.ROAD[1]
+sp = AR.RoadFoe(Z.foes[1], -101, 1); kt = AR.RoadFoe(Z.foes[2], -102, 1); hg = AR.RoadFoe(Z.boss, -100, 1); vc = AR.RoadFoe(AR.ROAD[2].boss, -200, 1)
+foeA = { sp.id == 104, sp.written == nil, sp.keys.venom == true, AR.byId[104].keys.venom == nil, kt.id == -102, kt.written == true, kt.lvl == 6, kt.t == "Humanoid", kt.hp > 0 and kt.atk > 0, kt.suit ~= nil,
+  hg.id == 109, hg.keys.stun == "Stun", vc.id == -200, vc.rank == "elite", vc.keys.guard == true, vc.keys.venom == true and vc.keys.hex == true, vc.hp > kt.hp, AR.RoadFoe(nil) == nil }
+roadN = { #AR.ROAD, AR.ROAD[1].zone, AR.ROAD[1].boss[1], AR.ROAD[2].zone, AR.ROAD[2].boss[1], AR.ROAD[3].zone, #AR.ROAD[1].lv }
+-- b. setting out
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); k3 = AR.Add(a, { id = 104 }, true)
+a.party = {}; a.back = {}
+none = AR.RunStart(a, 1) == nil
+AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR:Refresh()
+shut = AR.RunStart(a, 2) == nil and a.run == nil
+p1 = AR.Pips(k1); run = AR.RunStart(a, 1)
+startB = { run == a.run, run.zi == 1, run.step == 1, run.deep == 0, AR.Pips(k1) == p1 - 1, AR.Pips(k2) == p1 - 1, AR.Pips(k3) == p1, AR.Locked(a), select(2, AR.Seat(a, k3.u)) == "locked", AR.RunStart(a, 1) == nil, AR.Escape(a, function() return 0 end) == nil, a.run ~= nil, AR.OnRun(a) == run, AR.OnRun({}) == nil }
+-- c. who is met
+meets = {}
+for step = 1, 5 do
+  run.step = step
+  local m = AR.RunMeet(a, seq({ 0.5, 0.2, 0.9 })); local foe = AR.RunFoe(a, m); local okIds = true
+  for _, n in ipairs(m.ids) do if not m.lone and not Z.foes[n] then okIds = false end end
+  meets[step] = { m.run == true and m.z == "Elwynn Forest" and m.zi == 1, m.lv, m.lone or false, #m.ids, okIds, foe ~= nil, foe and foe.list and #foe.list or 0, foe and foe.boss or false, foe and foe.road, foe and foe.name, m.lone and 0 or math.abs(Z.foes[m.ids[1]][3] - m.lv) }
+end
+run.step = 1
+badMeet = { AR.RunFoe(a, { run = true, zi = 1, z = "Westfall", ids = { 1 } }) == nil, AR.RunFoe(a, { zi = 1, z = "Elwynn Forest", ids = { 1 } }) == nil, AR.RunMeet({}, seq({ 0 })) == nil }
+-- d. wounds, in the fight itself
+P = { AR.OfCard(k1, 1), AR.OfCard(k2, 1) }; P[1].row, P[2].row = "front", "front"
+foe = AR.Boss(AR.Fighter(104, 1))
+r0 = AR.Battle(P, foe, AR.Rng(5), true)
+P[1].hpNow = 0; r1 = AR.Battle(P, foe, AR.Rng(5), true); acts = 0; for _, e in ipairs(r1.events) do if e.by == 1 then acts = acts + 1 end end
+P[1].hpNow = nil; P[2].hpNow = 1; r2 = AR.Battle(P, foe, AR.Rng(5), true)
+P[2].hpNow = P[2].hp + 50; r3 = AR.Battle(P, foe, AR.Rng(5), true)
+function ends(r) for i = 1, 2 do if (r.fell[i] and r.hp[i] ~= 0) or (not r.fell[i] and not r.left[i] and r.hp[i] <= 0) or r.hp[i] > P[i].hp then return i end end return true end
+wound = { type(r0.hp) == "table" and #r0.hp == 2, ends(r0), r0.left[1] == nil, r1.left[1] == true, r1.hp[1] == 0, r1.fell[1] == nil, acts == 0, r2.hp[2] <= 1, r3.hp[2] == r0.hp[2] and r3.out == r0.out }
+P[2].hpNow = nil
+Pw = { AR.OfCard(k1, 1) }; Pw[1].row = "front"; wk = AR.Boss(AR.Fighter(104, 1)); wk.atk, wk.spell, wk.hp = 1, 1, 1
+Pw[1].hpNow = Pw[1].hp + 50; r4 = AR.Battle(Pw, wk, AR.Rng(5), true); wound[10] = r4.won == true and r4.hp[1] <= Pw[1].hp and r4.hp[1] > 0
+-- e. after a fight
+a.meet = AR.RunMeet(a, seq({ 0.5 }))
+party = { { hp = 100 }, { hp = 200 } }
+t1 = AR.RunAfter(a, { k1, k2 }, party, { won = true, hp = { 50, 0 }, fell = { [2] = true }, left = {} }, seq({ 0.9, 0.1, 0.5, 0.9 }))
+afterE = { t1.over == nil, t1.arm == nil, t1.boss == nil, run.step == 2, run.hp[k1.u] == 0.5, run.hp[k2.u] == 0, table.concat(run.pick, ",") == "bandage,tonic,whetstone", #a.arms == 0 }
+run.pick = nil
+t2 = AR.RunAfter(a, { k1, k2 }, party, { won = true, hp = { 50, 0 }, fell = {}, left = {} }, seq({ 0.1, 0.0, 0.5 }))
+w2 = a.arms[#a.arms]
+armE = { t2.arm == w2, w2 ~= nil and w2.run == true, w2.id == 101, w2.p == AR.ArmPower(a.armKnown[101].p), run.won == 1, run.step == 3, #a.arms == 1 }
+at24 = AR.RunArm(a, seq({ 0.25 })) == nil and AR.RunArm(a, seq({ 0.2499, 0 })) ~= nil
+table.remove(a.arms); run.won = 1
+-- (one worn, one safe, one more at stake; then the fight is lost)
+k1.arm = table.remove(a.arms); safe = AR.ArmNew(a, 102); w3 = AR.RunArm(a, seq({ 0 }), true)
+t3 = AR.RunAfter(a, { k1, k2 }, party, { won = false, hp = { 0, 0 }, fell = {}, left = {} }, seq({ 0 }))
+lostE = { t3.over == "lost", t3.n == 2, a.run == nil, a.meet == nil, k1.arm == nil, #a.arms == 1 and a.arms[1] == safe, safe.run == nil, AR.Locked(a) == false, AR.RunAfter(a, { k1, k2 }, party, { won = true }, seq({ 0 })) == nil }
+-- (a boss beaten: a weapon for sure, the fallen up, home or on)
+k1.st, k2.st = nil, nil; run = AR.RunStart(a, 1); run.step = 5; run.deep = 2; a.meet = AR.RunMeet(a, seq({ 0.5 }))
+t4 = AR.RunAfter(a, { k1, k2 }, party, { won = true, hp = { 100, 0 }, fell = { [2] = true }, left = {} }, seq({ 0 }))
+bossE = { t4.boss == true, t4.arm ~= nil and t4.arm.run == true, t4.arm.p == math.min(AR.ARMS.top, AR.ArmPower(a.armKnown[t4.arm.id].p) + 2), a.roadWon["Elwynn Forest"] == 1, run.gate == true, t4.over == nil, run.hp[k2.u] == 0.5, run.hp[k1.u] == 1, run.pick == nil, run.step == 5 }
+pOn = AR.Pips(k1); on = AR.RunOn(a)
+onE = { on == run, run.zi == 2, run.step == 1, run.deep == 3, run.gate == nil, AR.Pips(k1) == pOn - 1, AR.RunOn(a) == nil }
+run.zi, run.step = 3, 5; a.meet = AR.RunMeet(a, seq({ 0.5 }))
+t5 = AR.RunAfter(a, { k1, k2 }, party, { won = true, hp = { 100, 100 }, fell = {}, left = {} }, seq({ 0 }))
+homeE = { t5.over == "home", t5.n == 2, a.run == nil, #a.arms == 3, a.arms[2].run == nil and a.arms[3].run == nil, a.roadWon["Redridge Mountains"] == 1, a.meet == nil }
+-- f. the supplies
+k1.st, k2.st = nil, nil; run = AR.RunStart(a, 1)
+run.hp = { [k1.u] = 0.5, [k2.u] = 0 }; run.pick = { "bandage", "salve", "elixir" }
+takeF = { AR.RunTake(a, "tonic", { k1, k2 }) == nil, run.pick ~= nil, AR.RunTake(a, "bandage", { k1, k2 }) == "bandage", run.hp[k2.u] == 0.5, run.hp[k1.u] == 0.5, run.pick == nil, AR.RunTake(a, "bandage", { k1, k2 }) == nil }
+run.hp[k1.u] = 0.3; run.pick = { "bandage" }; AR.RunTake(a, "bandage", { k1, k2 }); takeF[8] = run.hp[k1.u] == nil and run.hp[k2.u] == 0.5
+run.hp = { [k1.u] = 0.9, [k2.u] = 0, [k3.u] = 0.5 }; run.pick = { "salve" }; AR.RunTake(a, "salve", { k1, k2, k3 }); takeF[9] = run.hp[k1.u] == nil and run.hp[k2.u] == 0 and run.hp[k3.u] == 0.75
+for _, key in ipairs({ "elixir", "elixir", "tonic", "whetstone" }) do run.pick = { key }; AR.RunTake(a, key, { k1, k2 }) end
+takeF[10] = run.boon.elixir == 2 and run.boon.tonic == 1 and run.boon.whetstone == 1
+b1, b2 = AR.OfCard(k1, 1), AR.OfCard(k2, 1); f1, f2 = AR.OfCard(k1, 1), AR.OfCard(k2, 1); f2.arm = {}
+run.hp = { [k1.u] = 0.5, [k2.u] = 0 }; AR.RunParty(a, { k1, k2 }, { f1, f2 })
+function r5(v) return math.max(1, math.floor(v + 0.5)) end
+boonF = { f1.atk == r5(b1.atk * 1.2), f1.hp == r5(b1.hp * 1.1), f1.hpNow == r5(f1.hp * 0.5), f2.atk == r5(b2.atk * 1.35), f2.hpNow == 0, f1.atk > b1.atk and f2.atk > f1.atk * 0 }
+draw = AR.RunDraw(seq({ 0, 0, 0 })); drawF = { #draw == 3, draw[1] == "bandage" and draw[2] == "salve" and draw[3] == "elixir", #AR.SUPPLIES == 5 }
+for _, key in ipairs(AR.SUPPLIES) do if not (AR.SUPPLY[key] and AR.SUPPLY[key].word and AR.SUPPLY[key].tip) then drawF[3] = false end end
+pp = AR.RunPips({ k1, k3 }); k1.st, k3.st = 0, 0; AR.RunPips({ k1, k3 }, pp); pipF = { AR.Pips(k1) == AR.STAMINA - 1, k3.st == nil }
+-- g. what a mission won goes only with its like
+AR.RunEnd(a, "quit"); a.arms = {}
+s1 = AR.ArmNew(a, 101); s2 = AR.ArmNew(a, 101); rw = AR.ArmNew(a, 101); rw.run = true
+mixG = { #AR.ArmMates(a, s1) == 1, #AR.ArmMates(a, rw) == 0 }
+-- h. on the table
+a.arms = {}; a.roadWon = nil; a.meet = nil; k1.st, k2.st = nil, nil; a.party = { k1.u, k2.u }; S.state = "ready"; AR:Refresh()
+keys = {}; for i, o in ipairs(LO.options()) do keys[i] = o.key .. "=" .. o.label end
+menu = { keys[1] == "run:1=Mission: Elwynn Forest", keys[2] ~= nil and keys[2]:sub(1, 4) ~= "run:", LO.get() == S.land.name, win.go.label == "Reveal", win.quit.shown ~= true, win.runBox.shown ~= true }
+free = S.land.name
+LO.set("run:2"); menu[7] = a.mission == nil
+LO.set("run:1")
+pickT = { a.mission == 1, LO.get() == "run:1", win.go.label, win.line.text, win.lands.shown == true, win.quit.shown ~= true, win.runBox.shown ~= true, a.run == nil, win.level.shown ~= true }
+LO.set(free); backT = { a.mission == nil, win.go.label == "Reveal", LO.get() == free }
+LO.set("run:1")
+asked = 0; FIND = AR.WinFind; AR.WinFind = function() asked = asked + 1 end
+RES = { out = "win", won = true }
+AR.Battle = function(party, foe, rng, tell) local hp = {}; for i, f in ipairs(party) do hp[i] = RES.won and math.floor(f.hp / 2) or 0 end; return { out = RES.out, won = RES.won, events = tell and {} or nil, rounds = 2, fell = {}, left = {}, hp = hp } end
+win.go.onClick()
+setT = { a.run ~= nil and a.run.step == 1, type(a.meet) == "table" and a.meet.run == true, S.boss ~= nil, win.go.label, win.lands.shown ~= true, win.flee.shown ~= true, win.quit.shown == true, AR.Pips(k1) == AR.STAMINA - 1, win.line.text, a.run == MinimalUIDB.arena.run }
+k1.st = 0; AR:Refresh(); setT[11] = #S.party == 2 and S.boss ~= nil; k1.st = AR.STAMINA - 1; AR:Refresh()
+setT[12] = AR.Escape(a, function() return 0 end) == nil and type(a.meet) == "table" and AR:Flee() == false
+function play() win.go.onClick(); local g = 0; while S.state == "fight" and g < 9 do win.go.onClick(); g = g + 1 end end
+play()
+overT = { S.state == "over", a.run.step == 2, AR.Pips(k1) == AR.STAMINA - 1, asked == 0, a.meet == nil, win.runBox.shown ~= true, a.fights == 1 }
+-- (the first fight's own throw for a weapon is the game's dice: whatever it gave is put away, so that what follows can be counted)
+a.arms = {}; a.run.won = 0
+win.go.onClick()
+box = win.runBox
+pickB = { S.state == "ready", box.shown == true, box.title.text == "Supplies", box.opt[1].shown and box.opt[1].label == AR.SUPPLY[a.run.pick[1]].word, box.opt[2].label == AR.SUPPLY[a.run.pick[2]].word, box.opt[3].shown and box.opt[3].label == AR.SUPPLY[a.run.pick[3]].word,
+  S.party[1].hpNow == math.floor(S.party[1].hp / 2), win.quit.shown == true }
+win.go.onClick(); pickB[9] = a.meet == nil and S.state == "ready"
+pickB[11] = C[1].hpNum ~= nil and C[1].hpNum.text == tostring(S.party[1].hpNow) and C[1].alpha == 1
+a.run.hp[k2.u] = 0; AR:Refresh(); pickB[12] = S.party[2].hpNow == 0 and C[2].alpha == 0.4 and C[2].hpNum.text == "0"; a.run.hp[k2.u] = nil; AR:Refresh()
+box.opt[1].scripts.OnEnter(box.opt[1]); pickB[10] = string.find(tostring(GameTooltip.text), AR.SUPPLY[a.run.pick[1]].tip, 1, true) ~= nil
+took = a.run.pick[1]; box.opt[1].onClick()
+tookT = { a.run.pick == nil, box.shown ~= true, win.go.label == "Reveal" }
+a.run.step = 5; win.go.onClick()
+bossT = { S.boss ~= nil and S.boss.boss == true, S.boss and S.boss.name, win.go.label == "Fight!", win.line.text }
+play(); gateA = { a.run.gate == true, #a.arms == 1 and a.arms[1].run == true, box.shown ~= true }
+win.go.onClick()
+gateT = { box.shown == true, box.title.text, box.note.text, box.opt[1].label, box.opt[2].label, box.opt[2].primary == true, box.opt[3].shown ~= true }
+pG = AR.Pips(k1); box.opt[2].onClick()
+onT = { a.run.zi == 2 and a.run.step == 1 and a.run.deep == 1, box.shown ~= true, AR.Pips(k1) == pG - 1, win.line.text }
+a.run.gate = true; AR:Refresh(); box.opt[1].onClick()
+homeT = { a.run == nil, #a.arms == 1 and a.arms[1].run == nil, win.line.text, a.mission == 1, win.go.label, win.lands.shown == true, box.shown ~= true, win.quit.shown ~= true }
+-- (a fight lost)
+k1.st, k2.st = nil, nil; AR:Refresh(); win.go.onClick(); AR.RunArm(a, function() return 0 end, true); nA = #a.arms
+RES = { out = "loss", won = false }; play()
+lostT = { nA == 2, S.state == "over", a.run == nil, win.line.text, #a.arms == 1 }
+win.go.onClick()
+-- (giving up)
+RES = { out = "win", won = true }; k1.st, k2.st = nil, nil; AR:Refresh(); win.go.onClick()
+q0 = a.run ~= nil and win.quit.shown == true and win.quit.label == "Give up"
+win.quit.onClick(); q1 = a.run ~= nil and win.quit.label == "Click again"
+win.quit.scripts.OnLeave(win.quit); q2 = win.quit.label == "Give up" and a.run ~= nil
+win.quit.onClick(); win.quit.onClick()
+quitT = { q0, q1, q2, a.run == nil, win.line.text, win.quit.shown ~= true, a.meet == nil }
+AR.WinFind = FIND
+""")
+def all9(name, n):
+    return [me9('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+def ok9(name, n):
+    return all(v is True for v in all9(name, n))
+check('89a the road is written: three zones, each with its boss; a zone is open once the one before it is won; a creature you have met is the book\'s own with what is written added, one you have not is made from what is written, an elite one tough; the older checks have no road',
+      me9('road0') is True and [me9('open[%d]' % i) for i in range(1, 7)] == [True, False, False, False, True, False] and ok9('foeA', 18)
+      and all9('roadN', 7) == [3, 'Elwynn Forest', 'Hogger', 'Westfall', 'Edwin VanCleef', 'Redridge Mountains', 4],
+      (me9('road0'), [me9('open[%d]' % i) for i in range(1, 7)], all9('foeA', 18), all9('roadN', 7)))
+check('89b setting out: not with nobody, not into a zone that is not open; it costs each card of the party a pip, and from then on the party is locked in and there is no fleeing',
+      me9('none') is True and me9('shut') is True and ok9('startB', 14), (me9('none'), me9('shut'), all9('startB', 14)))
+check('89c who is met: four fights at the zone\'s written levels, three to six of its creatures each, the leader near the level, then the boss alone; nothing for a meeting of another zone or of free play',
+      all(me9('meets[%d][1]' % s) is True and me9('meets[%d][5]' % s) is True and me9('meets[%d][6]' % s) is True and me9('meets[%d][9]' % s) == 1 and me9('meets[%d][11]' % s) <= 2 for s in range(1, 6))
+      and [me9('meets[%d][2]' % s) for s in range(1, 6)] == [5, 6, 8, 9, 11] and [me9('meets[%d][3]' % s) for s in range(1, 6)] == [False, False, False, False, True]
+      and all(3 <= me9('meets[%d][4]' % s) <= 6 and me9('meets[%d][7]' % s) == me9('meets[%d][4]' % s) for s in range(1, 5))
+      and me9('meets[5][8]') is True and me9('meets[5][10]') == 'Hogger' and ok9('badMeet', 3),
+      ([[me9('meets[%d][%d]' % (s, i)) for i in range(1, 12)] for s in range(1, 6)], all9('badMeet', 3)))
+check('89d in the fight itself: a result tells the health each card ends with; a card begun at nothing lies out the whole fight, without a turn, and is not counted fallen; one begun hurt begins there; a number over its health changes nothing',
+      ok9('wound', 10), all9('wound', 10))
+check('89e after a fight won: the next fight, each card\'s health kept as a share, three different supplies offered, and by a throw (1 in 4) a weapon the deck knows, at stake; a fight lost ends the mission and loses what was won, worn or not, and nothing else',
+      ok9('afterE', 8) and ok9('armE', 7) and me9('at24') is True and ok9('lostE', 9), (all9('afterE', 8), all9('armE', 7), me9('at24'), all9('lostE', 9)))
+check('89f a boss beaten: the zone is won, a weapon for sure, one power better for every zone pressed on, the fallen stand up at half, and home or on is asked; on costs a pip and begins the next zone; the last zone\'s boss ends the mission with everything kept',
+      ok9('bossE', 10) and ok9('onE', 7) and ok9('homeE', 7), (all9('bossE', 10), all9('onE', 7), all9('homeE', 7)))
+check('89g the supplies: only one that was offered, once; a bandage for the worst hurt (whole, or up at half), a salve a quarter for those standing, an elixir a tenth on attacks, a tonic a tenth on health, a whetstone 15% for a card with a weapon; a mission\'s fights leave vigor as it was',
+      ok9('takeF', 10) and ok9('boonF', 6) and ok9('drawF', 3) and ok9('pipF', 2) and ok9('mixG', 2), (all9('takeF', 10), all9('boonF', 6), all9('drawF', 3), all9('pipF', 2), all9('mixG', 2)))
+check('89h on the table: the missions that are open head the zone\'s menu; one chosen, the button says Set out and the line says the zone, its fights and its boss; a zone of free play chosen puts it away',
+      ok9('menu', 7) and all9('pickT', 9) == [True, True, 'Set out', 'Elwynn Forest  \u00b7  5 fights  \u00b7  Hogger', True, True, True, True, True] and ok9('backT', 3),
+      (all9('menu', 7), all9('pickT', 9), all9('backT', 3)))
+check('89i set out: the first foe is turned up, the zone\'s menu and Flee are away and Give up is there; the fight costs no vigor and asks for no ability; then a box offers three supplies, the cards show their wounds, nothing else goes on until one is taken',
+      all9('setT', 12) == [True, True, True, 'Fight!', True, True, True, True, 'Elwynn Forest  \u00b7  1 of 5', True, True, True] and ok9('overT', 7) and ok9('pickB', 12) and ok9('tookT', 3),
+      (all9('setT', 12), all9('overT', 7), all9('pickB', 12), all9('tookT', 3)))
+check('89j the boss: beaten, the box asks home or on, with what was won; on is the next zone; home keeps the weapons and the mission stays chosen',
+      all9('bossT', 4) == [True, 'Hogger', True, 'Elwynn Forest  \u00b7  Hogger'] and ok9('gateA', 3) and all9('gateT', 7) == [True, 'Westfall', '1 weapon won', 'Go home', 'Press on', True, True]
+      and all9('onT', 4) == [True, True, True, 'Westfall  \u00b7  1 of 5  \u00b7  1 weapon won'] and all9('homeT', 8) == [True, True, '1 weapon brought home.', True, 'Set out', True, True, True],
+      (all9('bossT', 4), all9('gateA', 3), all9('gateT', 7), all9('onT', 4), all9('homeT', 8)))
+check('89k a fight lost says so and what went with it; Give up asks for a second click, and leaving the button takes the first back',
+      all9('lostT', 5) == [True, True, True, 'The mission is lost. 1 weapon lost with it.', True] and all9('quitT', 7) == [True, True, True, True, 'Given up.', True, True],
+      (all9('lostT', 5), all9('quitT', 7)))
+code89 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
+check('89l the mission\'s box and button are made outside the window\'s own builder, under a guard, and looked at at the end of every redraw; a fault in any of it is kept',
+      code89.count('pcall(AR.RunMake)') == 1 and code89.count('pcall(AR.RunSync)') == 1 and code89.count('pcall(AR.RunAfter,') == 1 and code89.count('pcall(AR.RunParty,') == 1 and code89.count('pcall(AR.RunFoe,') == 1 and code89.count('MinimalUIDB.arenarunfail = ') >= 4
+      and code89.index('win.go:Repaint()\n    do\n        local okR, errR = pcall(AR.RunSync)') > 0, None)
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "A mission gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. A mission is a road of zones, chosen in the zone's menu, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'A mission costs each card one pip of vigor a zone, and gives no ability.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
 check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
 check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. Clear, on a card's page, empties that card's slots, and Clear slots, over the deck, every card's (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)

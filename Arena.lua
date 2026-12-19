@@ -3067,6 +3067,15 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- (what is always on: AR.PassSet, read where it counts by AR.PassOf)
     AR.PassSet(all, n, st)
     local standing, alive, fell, left, round = n, N - n, {}, {}, 0
+    -- (a mission's wounds, 0.1.1099: a card of the party begins at `hpNow`
+    -- where it has one, and one at nothing lies out the whole fight)
+    for i = 1, n do
+        local at = all[i].hpNow
+        if plain(at) and at < st[i].hp then
+            st[i].hp = max(0, floor(at))
+            if st[i].hp <= 0 then st[i].dead, standing, left[i] = true, standing - 1, true end
+        end
+    end
     -- (every event carries whose turn it is said in and the round's number:
     -- `by`, `r`. For the table: AR.ActShow.)
     local now = {}
@@ -3980,7 +3989,10 @@ function AR.Battle(party, boss, rng, tell, choose)
     now.a = nil
     if how == "time" then say({ k = "time" }) end
     snap()
-    return { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left, used = used }
+    local res = { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left, used = used, hp = {} }
+    -- (the health each card of the party ends with, for a mission)
+    for a = 1, n do res.hp[a] = st[a].dead and 0 or max(0, st[a].hp) end
+    return res
 end
 -- What to expect: the share of AR.SIMS unseen fights the party wins, and
 -- for each card the share in which it falls.
@@ -4268,7 +4280,7 @@ end
 -- card of the party moved to another place or row, are tactics: free.
 -- (0.1.995, "block that too": nor is a card of the deck spent ON a card
 -- of the party.)
-function AR.Locked(a) return type(a) == "table" and type(a.meet) == "table" end
+function AR.Locked(a) return type(a) == "table" and (type(a.meet) == "table" or type(a.run) == "table") end
 local function held(a, u)
     if not AR.Locked(a) then return false end
     for _, v in ipairs(a.party) do if v == u then return true end end
@@ -4283,7 +4295,8 @@ end
 -- the pips paid (0: clean away), or nil where nobody is locked in.
 AR.FLEE = 1 / 2
 function AR.Escape(a, rng)
-    if not AR.Locked(a) then return nil end
+    -- (nor on a mission: its way out is to give up, AR:RunQuit)
+    if type(a) ~= "table" or type(a.meet) ~= "table" or type(a.run) == "table" then return nil end
     a.meet = nil
     if rng() >= AR.FLEE then return 0 end
     local n = 0
@@ -4450,12 +4463,15 @@ end
 -- many stands in the other).
 function AR.Party(a, k)
     local cards, fighters, keep = {}, {}, {}
+    -- (on a mission a card out of vigor stays: a mission's toll is paid as
+    -- each zone begins)
+    local on = type(a.run) == "table"
     for _, u in ipairs(a.party) do
         local card = AR.Find(a, u)
-        local f = card and AR.Pips(card) > 0 and #cards < AR.PARTY and AR.OfCard(card, k) or nil
+        local f = card and (on or AR.Pips(card) > 0) and #cards < AR.PARTY and AR.OfCard(card, k) or nil
         if f then
             cards[#cards + 1], fighters[#fighters + 1], keep[#keep + 1] = card, f, u
-        elseif card and AR.Pips(card) <= 0 then
+        elseif card and not on and AR.Pips(card) <= 0 then
             -- (spent: it rests, and is of its party still)
             AR.TeamRest(a, u)
         end
@@ -5031,7 +5047,7 @@ end
 -- pack is the best farm). The numbers are Claude's, from the pace of
 -- before: a pack is about five creatures and a kill was 1 in 30, so an
 -- even fight is about 1 win in 6.
-AR.KILL_ALSO = { abil = false, arm = true }
+AR.KILL_ALSO = { abil = false, arm = false }
 AR.WIN_ABIL = { least = 0.04, most = 0.30 }
 -- How often a win forecast at `p` (0 to 1) gives an ability.
 function AR.WinChance(p)
@@ -9560,6 +9576,10 @@ function AR.Setup(a)
     if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck: the weakest creatures you have met.") end
     pcall(AR.TeamBack, a)
     S.cards, S.party = AR.Party(a, AR.scale)
+    if type(a.run) == "table" then
+        local okR, errR = pcall(AR.RunParty, a, S.cards, S.party)
+        if not okR and MinimalUIDB then MinimalUIDB.arenarunfail = tostring(errR) end
+    end
     AR.spots = AR.Spots(S.party)
     AR.lands = AR.lands or AR.Lands(AR.ladder)
     if not AR.byId then
@@ -9568,7 +9588,13 @@ function AR.Setup(a)
     end
     S.land, S.boss, S.sig, S.cast = AR.LandOf(a, AR.lands), nil, nil, nil
     if a.meet ~= nil then
-        S.boss = (#S.party > 0 and S.land) and AR.MeetFoe(a.meet, S.land, AR.byId) or nil
+        if type(a.meet) == "table" and a.meet.run then
+            -- (a mission's: by what is written, AR.RunFoe)
+            local okF, foe = pcall(AR.RunFoe, a, a.meet)
+            S.boss = (#S.party > 0 and type(a.run) == "table" and okF) and foe or nil
+        else
+            S.boss = (#S.party > 0 and S.land) and AR.MeetFoe(a.meet, S.land, AR.byId) or nil
+        end
         if not S.boss then a.meet = nil end
     end
     AR.foeSpots = AR.Spots(S.boss and S.boss.list or nil)
@@ -9766,6 +9792,10 @@ function AR:Refresh()
     win.go:SetLabel(ready and (locked and "Fight!" or "Reveal") or (fighting and "Skip" or "Continue"))
     win.go:SetEnabled(not ready or #(S.party or {}) > 0)
     win.go:Repaint()
+    do
+        local okR, errR = pcall(AR.RunSync)
+        if not okR and MinimalUIDB then MinimalUIDB.arenarunfail = tostring(errR) end
+    end
 end
 
 -- THE BOARD CLEARED (0.1.977). The player: "let's also add a "clear
@@ -10807,10 +10837,22 @@ function AR.LiveRun(d, t, al)
     end
     L.done = true
     S.result = got
+    -- (a mission's fights cost no vigor of their own: its toll is paid as
+    -- each zone begins)
+    local onRun = type(L.a.run) == "table"
+    local pips = onRun and AR.RunPips(S.cards) or nil
     S.xp, S.rose, S.spent, S.grew = AR.Settle(L.a, S.cards, S.boss, got, S.cast and S.cast.win or 0.5)
-    -- (a win's own throw for an ability; told when the fight is over on
-    -- the table, AR:Finish)
-    do
+    if onRun then
+        AR.RunPips(S.cards, pips)
+        S.spent, S.found = {}, nil
+        -- (what the mission makes of it; told when the fight is over on the
+        -- table, AR:Finish. No ability is found on a mission.)
+        local okR, told = pcall(AR.RunAfter, L.a, S.cards, S.party, got, AR.Rng((plain(L.seed) and L.seed or 0) + 7))
+        S.ran = okR and told or nil
+        if not okR and MinimalUIDB then MinimalUIDB.arenarunfail = tostring(told) end
+    else
+        -- (a win's own throw for an ability; told when the fight is over on
+        -- the table, AR:Finish)
         local okW, item = pcall(AR.WinFind, L.a, got, S.cast and S.cast.win or 0.5)
         S.found = okW and item or nil
     end
@@ -12833,6 +12875,12 @@ function AR:Finish()
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
     self:Refresh()
+    -- (what the mission made of the fight, AR.RunAfter)
+    if S.ran then
+        local told = S.ran
+        S.ran = nil
+        pcall(AR.RunTell, told)
+    end
     -- (what the win gave, AR.WinFind)
     if S.found then
         local item = S.found
@@ -12866,7 +12914,10 @@ end
 -- The button on the right: fight, skip to the end, or back to the deck.
 function AR:Go()
     if S.state == "ready" then
-        if AR.Locked(AR.Bank()) then return self:Fight() end
+        local a = AR.Bank()
+        if a and type(a.meet) == "table" then return self:Fight() end
+        -- (a mission chosen or under way: its own next step)
+        if a and (type(a.run) == "table" or a.mission ~= nil) then return self:RunGo() end
         return self:Scout()
     end
     if S.state == "fight" then
@@ -13557,11 +13608,20 @@ local function build()
         options = function()
             local o = win.landOpts
             for n = #o, 1, -1 do o[n] = nil end
+            -- (the missions that are open, first: 0.1.1099)
+            local a = AR.Bank()
+            for i, z in ipairs(AR.ROAD or {}) do
+                if a and AR.RoadOpen(a, i) then o[#o + 1] = { key = "run:" .. i, label = "Mission: " .. z.zone, face = "Mission: " .. z.zone } end
+            end
             for _, z in ipairs(AR.lands or {}) do o[#o + 1] = { key = z.name, label = z.name .. "  " .. AR.LevelSpan(z), face = z.name } end
             return o
         end,
-        get = function() return S.land and S.land.name or nil end,
-        set = function(key) AR:Land(key) end,
+        get = function()
+            local a = AR.Bank()
+            if a and plain(a.mission) and AR.ROAD[a.mission] then return "run:" .. a.mission end
+            return S.land and S.land.name or nil
+        end,
+        set = function(key) AR:LandPick(key) end,
         h = 16, font = 9, minW = 120, menuW = 200,
     })
     win.lands:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD + 40, -(TOP + 5))
@@ -14022,6 +14082,11 @@ local function build()
     win.flee = ns.Pill(foot, "Flee", function() AR:Flee() end, { h = 24, pad = 14 })
     win.flee:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
     win.flee:Hide()
+    -- (a mission's box and its Give up, which stands in Flee's place: 0.1.1099)
+    do
+        local okR, errR = pcall(AR.RunMake)
+        if not okR and MinimalUIDB then MinimalUIDB.arenarunfail = tostring(errR) end
+    end
     -- (the explorer's cards in a few words, left of the pills; pointed at,
     -- it lists the zones)
     win.feats = text(foot, 9, true, GOLD)
@@ -14885,7 +14950,8 @@ function AR.ArmMates(a, w)
     local p = AR.ArmPower(w.p)
     if p >= AR.ARMS.top or not AR.ARM[w.k or ""] then return out end
     for _, x in ipairs(a.arms) do
-        if x ~= w and type(x) == "table" and x.k == w.k and AR.ArmPower(x.p) == p then out[#out + 1] = x end
+        -- (one won on a mission still under way goes only with its like)
+        if x ~= w and type(x) == "table" and x.k == w.k and AR.ArmPower(x.p) == p and (x.run and true or false) == (w.run and true or false) then out[#out + 1] = x end
     end
     return out
 end
@@ -14970,6 +15036,564 @@ function AR.MergeMake()
     b:Hide()
     p.merge = b
 end
+-- A MISSION: A RUN THROUGH WRITTEN ZONES, BESIDE FREE PLAY (0.1.1099; the
+-- whole of it in dist/ARENA.md). The player: "i'm starting to visualize
+-- having both a roguelike "ok we're ready to face this mission with these 5
+-- cards" mode and an adventure mode", and "what i don't want to do is
+-- divorce this game from its symbiosis with the actual game".
+--   THE ROAD is written by hand, a zone after a zone, each with what is
+-- fought there and its boss, who is there whether or not you have met him
+-- (a friend of the player's: it "shouldnt limit them"). A creature you HAVE
+-- met is the book's own; one you have not is made from what is written
+-- here (name, kind, level). EVERY NAME, KIND AND LEVEL BELOW IS A GUESS from
+-- the world as it was, not measured in this one.
+--   A ZONE is `lv` fights, each at its level, then the boss. A card keeps
+-- its wounds from fight to fight and one that falls lies out until the
+-- boss is beaten. After a fight won: one of three supplies (AR.SUPPLY), and
+-- now and then a weapon, a real one, yours if you walk out. After the boss:
+-- home with what was won, or on to the next zone with it still at stake. A
+-- fight lost, or giving up, loses what was won; xp is kept, and nothing
+-- brought in is ever lost. A mission's fights give no ability and cost no
+-- vigor of their own: each zone costs every card one pip as it begins.
+--   Every number, every supply and every boss's abilities: Claude's.
+AR.ROAD = {
+    { zone = "Elwynn Forest", lv = { 5, 6, 8, 9 },
+        boss = { "Hogger", "Humanoid", 11, rank = "elite", keys = { stun = "Stun" } },
+        foes = { { "Forest Spider", "Beast", 5, keys = { venom = true } }, { "Kobold Tunneler", "Humanoid", 6 }, { "Stonetusk Boar", "Beast", 6 }, { "Murloc", "Humanoid", 7 },
+            { "Defias Bandit", "Humanoid", 8 }, { "Riverpaw Runt", "Humanoid", 9 }, { "Prowler", "Beast", 9 } } },
+    { zone = "Westfall", lv = { 11, 13, 15, 17 },
+        boss = { "Edwin VanCleef", "Humanoid", 20, rank = "elite", keys = { venom = true, hex = true } },
+        foes = { { "Defias Trapper", "Humanoid", 12 }, { "Riverpaw Gnoll", "Humanoid", 13 }, { "Harvest Watcher", "Mechanical", 14 }, { "Goretusk", "Beast", 14 },
+            { "Defias Pillager", "Humanoid", 15, keys = { sorcery = true } }, { "Murloc Coastrunner", "Humanoid", 15 }, { "Fleshripper", "Beast", 17 }, { "Dust Devil", "Elemental", 18, keys = { sorcery = true } } } },
+    { zone = "Redridge Mountains", lv = { 17, 19, 21, 23 },
+        boss = { "Gath'Ilzogg", "Humanoid", 26, rank = "elite", keys = { stun = "Stun", bane = true } },
+        foes = { { "Redridge Mongrel", "Humanoid", 16 }, { "Tarantula", "Beast", 16, keys = { venom = true } }, { "Murloc Flesheater", "Humanoid", 18, keys = { plague = true } }, { "Dire Condor", "Beast", 19 },
+            { "Blackrock Grunt", "Humanoid", 21 }, { "Blackrock Shadowcaster", "Humanoid", 21, keys = { sorcery = true, hex = true } }, { "Shadowhide Gnoll", "Humanoid", 23 } } },
+}
+-- `arm`: how often a fight won gives a weapon (a boss always does); `mend`:
+-- a salve's share of health; `up`: the health one who fell stands up with;
+-- what an elixir, a tonic and a whetstone add, each time; how many supplies
+-- are offered; how near the fight's level its leader is.
+AR.RUN = { arm = 1 / 4, mend = 0.25, up = 0.5, elixir = 0.10, tonic = 0.10, whet = 0.15, picks = 3, near = 2 }
+AR.SUPPLIES = { "bandage", "salve", "elixir", "tonic", "whetstone" }
+AR.SUPPLY = {
+    bandage = { word = "Bandage", tip = "The card hurt worst is whole again. One that fell stands up at half." },
+    salve = { word = "Salve", tip = "Every card still standing gets a quarter of its health back." },
+    elixir = { word = "Elixir", tip = "Every card hits a tenth harder until the mission ends." },
+    tonic = { word = "Tonic", tip = "Every card has a tenth more health until the mission ends." },
+    whetstone = { word = "Whetstone", tip = "Every card with a weapon hits 15% harder until the mission ends." },
+}
+-- The mission under way, kept with the deck: { zi = the zone, step = the
+-- fight that is next (past the zone's `lv`: its boss), deep = zones pressed
+-- on, hp = { [card] = the share of its health left; none: whole }, boon =
+-- { [supply] = times }, won = weapons won, pick = the supplies offered,
+-- gate = the boss is beaten and home or on is asked }.
+function AR.OnRun(a) return type(a) == "table" and type(a.run) == "table" and a.run or nil end
+-- A zone of the road is open once the one before it has been won.
+function AR.RoadOpen(a, i)
+    if type(a) ~= "table" or not plain(i) or not AR.ROAD[i] then return false end
+    if i == 1 then return true end
+    local won = type(a.roadWon) == "table" and a.roadWon[AR.ROAD[i - 1].zone] or nil
+    return (plain(won) and won > 0) and true or false
+end
+-- A written creature as a fighter: the book's own of that name where you
+-- have met it (the weakest such), with what is written of its abilities
+-- added; else one made from what is written. `id`: the number a written one
+-- goes by (under nothing, so no creature's).
+function AR.RoadFoe(e, id, k)
+    if type(e) ~= "table" or not str(e[1]) then return nil end
+    local ladder = AR.ladder
+    if AR.roadOf ~= ladder or not AR.roadBy then
+        AR.roadBy, AR.roadOf = {}, ladder
+        for _, f in ipairs(ladder or {}) do
+            if str(f.name) and not f.folk and not AR.roadBy[f.name] then AR.roadBy[f.name] = f end
+        end
+    end
+    local real, f = AR.roadBy[e[1]], {}
+    if real then
+        for key, v in pairs(real) do f[key] = v end
+        f.keys = {}
+        for key, v in pairs(type(real.keys) == "table" and real.keys or {}) do f.keys[key] = v end
+        for key, v in pairs(type(e.keys) == "table" and e.keys or {}) do
+            if f.keys[key] == nil then f.keys[key] = v end
+        end
+        return f
+    end
+    local lvl, rank = (plain(e[3]) and e[3] >= 1) and e[3] or 1, str(e.rank) and e.rank or nil
+    local mul = AR.RANK[rank or ""] or PLAIN_RANK
+    f = { id = id, name = e[1], lvl = lvl, rank = rank, t = str(e[2]) and e[2] or nil, keys = {}, written = true }
+    for key, v in pairs(type(e.keys) == "table" and e.keys or {}) do f.keys[key] = v end
+    if AR.TOUGH[rank or ""] then f.keys.guard = true end
+    if f.keys.sorcery then f.mana = true end
+    f.hp = max(1, floor((k or 1) * AR.BaseHealth(lvl) * mul.hp + 0.5))
+    f.atk = max(1, floor(AR.BaseHit(lvl) * mul.atk + 0.5))
+    f.suit = AR.SuitOf(f)
+    return AR.Shape(f, lvl, k)
+end
+-- Who a mission meets next, by the dice: { run = true, z, zi, ids = which
+-- of the zone's written creatures (the leader first), lv, lone = the boss }.
+function AR.RunMeet(a, rng)
+    local run = AR.OnRun(a)
+    local z = run and AR.ROAD[run.zi or 0]
+    if not z then return nil end
+    local step = plain(run.step) and run.step or 1
+    if step > #z.lv then return { run = true, z = z.zone, zi = run.zi, ids = { 0 }, lv = z.boss[3], lone = true } end
+    local L, cands, best, nearest = z.lv[step], {}, nil, {}
+    for n, e in ipairs(z.foes) do
+        local d = abs(e[3] - L)
+        if d <= AR.RUN.near then cands[#cands + 1] = n end
+        if not best or d < best then best, nearest = d, { n }
+        elseif d == best then nearest[#nearest + 1] = n end
+    end
+    if #cands == 0 then cands = nearest end
+    local lead = cands[min(#cands, floor(rng() * #cands) + 1)]
+    local top, any = z.foes[lead][3], {}
+    for n, e in ipairs(z.foes) do
+        if e[3] <= top and e[3] >= top - AR.PACK_NEAR then any[#any + 1] = n end
+    end
+    local meet = { run = true, z = z.zone, zi = run.zi, ids = { lead }, lv = L }
+    for n = 2, AR.PackSize(rng) do meet.ids[n] = any[min(#any, floor(rng() * #any) + 1)] end
+    return meet
+end
+-- What a mission met, as the foe of a fight (as AR.MeetFoe makes one of
+-- free play).
+function AR.RunFoe(a, meet)
+    local z = (type(meet) == "table" and meet.run) and AR.ROAD[meet.zi or 0] or nil
+    if not z or z.zone ~= meet.z or type(meet.ids) ~= "table" then return nil end
+    local k, foe = AR.scale or 1, nil
+    if meet.lone then
+        local f = AR.RoadFoe(z.boss, -(meet.zi * 100), k)
+        if not f then return nil end
+        foe = AR.Boss(f)
+    else
+        local members = {}
+        for _, n in ipairs(meet.ids) do
+            local f = z.foes[n] and AR.RoadFoe(z.foes[n], -(meet.zi * 100 + n), k) or nil
+            if f then members[#members + 1] = f end
+        end
+        if #members == 0 then return nil end
+        foe = AR.Pack(nil, AR.MeetName(members), members)
+    end
+    AR.FoeMatch(foe, plain(meet.lv) and meet.lv or z.lv[1], meet.ids)
+    foe.road = meet.zi
+    return foe
+end
+-- A zone's toll: a pip of every card of the party.
+function AR.RunToll(a)
+    for _, u in ipairs(a.party) do
+        local card = AR.Find(a, u)
+        if card then AR.Tire(card) end
+    end
+end
+-- A mission begun at zone `i` with the party as it stands. Nil where it
+-- can't: locked in already, the zone not open, nobody in the party.
+function AR.RunStart(a, i)
+    if type(a) ~= "table" or AR.Locked(a) or not AR.RoadOpen(a, i) or #a.party == 0 then return nil end
+    a.run = { zi = i, step = 1, deep = 0, hp = {}, boon = {}, won = 0 }
+    AR.RunToll(a)
+    return a.run
+end
+-- The party's fighters as the mission has them: what its supplies add, and
+-- the health each begins the next fight with (`hpNow`).
+function AR.RunParty(a, cards, party)
+    local run = AR.OnRun(a)
+    if not run then return end
+    local B = type(run.boon) == "table" and run.boon or {}
+    for i, f in ipairs(party) do
+        local hit = 1 + (plain(B.elixir) and B.elixir or 0) * AR.RUN.elixir + ((f.arm and plain(B.whetstone)) and B.whetstone or 0) * AR.RUN.whet
+        if hit ~= 1 then
+            f.atk = max(1, floor(f.atk * hit + 0.5))
+            if plain(f.spell) then f.spell = max(1, floor(f.spell * hit + 0.5)) end
+        end
+        if plain(B.tonic) and B.tonic > 0 then f.hp = max(1, floor(f.hp * (1 + B.tonic * AR.RUN.tonic) + 0.5)) end
+        local share = cards[i] and type(run.hp) == "table" and run.hp[cards[i].u] or nil
+        if plain(share) then f.hpNow = share <= 0 and 0 or max(1, floor(f.hp * min(1, share) + 0.5)) end
+    end
+end
+-- The cards' vigor, taken down (`keep` nil) or put back as it was.
+function AR.RunPips(cards, keep)
+    if keep then
+        for i, card in ipairs(cards) do card.st = keep[i] or nil end
+        return keep
+    end
+    local out = {}
+    for i, card in ipairs(cards) do out[i] = card.st == nil and false or card.st end
+    return out
+end
+-- A weapon won: one of those the deck knows, as a kill used to give one,
+-- one power better for every zone pressed on, and AT STAKE (`run`) until
+-- the mission is walked out of. `sure`: no throw for whether.
+function AR.RunArm(a, rng, sure)
+    local run = AR.OnRun(a)
+    local pool = AR.ArmPool(a)
+    if not run or #pool == 0 then return nil end
+    if not sure and rng() >= AR.RUN.arm then return nil end
+    local O, total = AR.ARMS.odds, 0
+    for _, id in ipairs(pool) do total = total + O[AR.ArmPower(a.armKnown[id].p)] end
+    local x, pick = rng() * total, pool[#pool]
+    for _, id in ipairs(pool) do
+        x = x - O[AR.ArmPower(a.armKnown[id].p)]
+        if x < 0 then
+            pick = id
+            break
+        end
+    end
+    local w = AR.ArmNew(a, pick)
+    if not w then return nil end
+    w.p = min(AR.ARMS.top, w.p + (plain(run.deep) and run.deep or 0))
+    w.run = true
+    run.won = (plain(run.won) and run.won or 0) + 1
+    return w
+end
+-- Supplies to choose from: AR.RUN.picks of them, each once.
+function AR.RunDraw(rng)
+    local left, out = {}, {}
+    for i, key in ipairs(AR.SUPPLIES) do left[i] = key end
+    for _ = 1, min(AR.RUN.picks, #left) do out[#out + 1] = table.remove(left, min(#left, floor(rng() * #left) + 1)) end
+    return out
+end
+-- One of the supplies offered, taken (`cards`: the party's). Returns it.
+function AR.RunTake(a, key, cards)
+    local run = AR.OnRun(a)
+    if not run or type(run.pick) ~= "table" or not AR.SUPPLY[key] then return nil end
+    local offered = false
+    for _, k in ipairs(run.pick) do
+        if k == key then offered = true end
+    end
+    if not offered then return nil end
+    if key == "bandage" then
+        local worst, least
+        for _, card in ipairs(cards or {}) do
+            local share = plain(run.hp[card.u]) and run.hp[card.u] or 1
+            if not least or share < least then worst, least = card, share end
+        end
+        if worst then run.hp[worst.u] = least <= 0 and AR.RUN.up or nil end
+    elseif key == "salve" then
+        for _, card in ipairs(cards or {}) do
+            local share = run.hp[card.u]
+            if plain(share) and share > 0 then
+                share = share + AR.RUN.mend
+                run.hp[card.u] = share < 1 and share or nil
+            end
+        end
+    else
+        run.boon[key] = (plain(run.boon[key]) and run.boon[key] or 0) + 1
+    end
+    run.pick = nil
+    return key
+end
+-- The mission over: "home" keeps what was won, anything else loses it (a
+-- weapon a card took off for one of them is in the inventory, untouched).
+-- Returns how many weapons that was.
+function AR.RunEnd(a, how)
+    local run = AR.OnRun(a)
+    if not run then return nil end
+    local n = 0
+    for i = #a.arms, 1, -1 do
+        local w = a.arms[i]
+        if type(w) == "table" and w.run then
+            n = n + 1
+            if how == "home" then w.run = nil else table.remove(a.arms, i) end
+        end
+    end
+    for _, card in ipairs(a.deck) do
+        if type(card.arm) == "table" and card.arm.run then
+            n = n + 1
+            if how == "home" then card.arm.run = nil else card.arm = nil end
+        end
+    end
+    a.run = nil
+    if type(a.meet) == "table" and a.meet.run then a.meet = nil end
+    return n
+end
+-- On to the next zone, from a boss beaten.
+function AR.RunOn(a)
+    local run = AR.OnRun(a)
+    if not run or not run.gate or not AR.ROAD[run.zi + 1] then return nil end
+    run.zi, run.step, run.deep, run.gate = run.zi + 1, 1, (plain(run.deep) and run.deep or 0) + 1, nil
+    AR.RunToll(a)
+    return run
+end
+-- A mission's fight worked out (`party`: its fighters, `result`: AR.Battle's).
+-- Returns what to tell: { boss, zone, arm = a weapon won, over = "lost" or
+-- "home", n = weapons lost or brought home }.
+function AR.RunAfter(a, cards, party, result, rng)
+    local run, meet = AR.OnRun(a), type(a) == "table" and a.meet or nil
+    if not run or type(meet) ~= "table" or not meet.run or type(result) ~= "table" then return nil end
+    local told = { boss = meet.lone and true or nil, zone = meet.z }
+    for i, card in ipairs(cards) do
+        local f, h = party[i], type(result.hp) == "table" and result.hp[i] or nil
+        if f and plain(h) and f.hp > 0 then run.hp[card.u] = max(0, min(1, h / f.hp)) end
+    end
+    if not result.won then
+        told.over, told.n = "lost", AR.RunEnd(a, "lost")
+        return told
+    end
+    local z = AR.ROAD[run.zi]
+    if meet.lone then
+        if type(a.roadWon) ~= "table" then a.roadWon = {} end
+        a.roadWon[z.zone] = (plain(a.roadWon[z.zone]) and a.roadWon[z.zone] or 0) + 1
+        told.arm = AR.RunArm(a, rng, true)
+        -- (those who fell stand up)
+        for u, share in pairs(run.hp) do
+            if plain(share) and share <= 0 then run.hp[u] = AR.RUN.up end
+        end
+        if AR.ROAD[run.zi + 1] then
+            run.gate = true
+        else
+            told.over, told.n = "home", AR.RunEnd(a, "home")
+        end
+    else
+        run.step = (plain(run.step) and run.step or 1) + 1
+        told.arm = AR.RunArm(a, rng)
+        run.pick = AR.RunDraw(rng)
+    end
+    return told
+end
+
+-- THE MISSION ON THE TABLE. It is chosen in the zone's menu ("Mission:
+-- Elwynn Forest", above the zones of free play); the main button then
+-- sets out and turns up each fight in turn. A box asks after each fight
+-- won which supply to take, and after a boss whether to go home or press
+-- on; "Give up", in Flee's place, ends it (a second click).
+function AR.RunLine(a)
+    local run = AR.OnRun(a)
+    local z = AR.ROAD[(run and run.zi) or (type(a) == "table" and a.mission) or 0]
+    if not z then return "" end
+    if not run then return z.zone .. "  ·  " .. (#z.lv + 1) .. " fights  ·  " .. z.boss[1] end
+    local n = plain(run.won) and run.won or 0
+    return z.zone .. "  ·  " .. (run.step > #z.lv and z.boss[1] or (run.step .. " of " .. (#z.lv + 1)))
+        .. (n > 0 and ("  ·  " .. n .. (n == 1 and " weapon won" or " weapons won")) or "")
+end
+function AR:Mission(i)
+    local a = AR.Bank()
+    if not a or S.state ~= "ready" or AR.Locked(a) or (i ~= nil and not AR.RoadOpen(a, i)) then
+        AR.Sound("no")
+        return false
+    end
+    a.mission = i
+    self:Refresh()
+    AR.Sound("boss")
+    return true
+end
+-- The zone's menu: a mission, or a zone of free play.
+function AR:LandPick(key)
+    local i = type(key) == "string" and tonumber(key:match("^run:(%d+)$")) or nil
+    if i then return self:Mission(i) end
+    local a = AR.Bank()
+    if a and a.mission ~= nil and not AR.Locked(a) then
+        a.mission = nil
+        if S.land and S.land.name == key then
+            self:Refresh()
+            AR.Sound("boss")
+            return
+        end
+    end
+    return self:Land(key)
+end
+-- The main button with a mission chosen: it sets out, and turns up who is
+-- met next.
+function AR:RunGo()
+    local a = AR.Bank()
+    if not a or S.state ~= "ready" or type(a.meet) == "table" then return false end
+    local run = AR.OnRun(a)
+    if not run then run = AR.RunStart(a, a.mission) end
+    if not run or run.gate or run.pick then
+        AR.Sound("no")
+        return false
+    end
+    local meet = AR.RunMeet(a, AR.Rng(AR.Seed()))
+    if not meet or not AR.RunFoe(a, meet) then
+        AR.Sound("no")
+        return false
+    end
+    a.meet = meet
+    self:Refresh()
+    AR.Sound("boss")
+    return true
+end
+-- The box's pill `n`: a supply, or home (1) or on (2).
+function AR:RunPick(n)
+    local a = AR.Bank()
+    local run = a and AR.OnRun(a) or nil
+    if not run or S.state ~= "ready" then return end
+    if run.gate then
+        if n == 1 then
+            local kept = AR.RunEnd(a, "home") or 0
+            self:Refresh()
+            AR.Sound("great")
+            win.line:SetText(kept > 0 and (kept .. (kept == 1 and " weapon" or " weapons") .. " brought home.") or "Home.")
+        elseif n == 2 and AR.RunOn(a) then
+            self:Refresh()
+            AR.Sound("boss")
+        end
+        return
+    end
+    local key = type(run.pick) == "table" and run.pick[n] or nil
+    if key and AR.RunTake(a, key, S.cards) then
+        self:Refresh()
+        AR.Sound("mend")
+    else
+        AR.Sound("no")
+    end
+end
+function AR.RunQuitArm(on)
+    S.quitArmed = on and true or nil
+    local b = win and win.quit
+    if not b then return end
+    b.primary = on and true or nil
+    b:SetLabel(on and "Click again" or "Give up")
+    b:Repaint()
+end
+function AR:RunQuit()
+    local a = AR.Bank()
+    if not a or not AR.OnRun(a) or S.state ~= "ready" then
+        AR.Sound("no")
+        return
+    end
+    if not S.quitArmed then
+        AR.RunQuitArm(true)
+        AR.Sound("pick")
+        return
+    end
+    AR.RunQuitArm(nil)
+    local lost = AR.RunEnd(a, "quit") or 0
+    self:Refresh()
+    AR.Sound("loss")
+    win.line:SetText(lost > 0 and ("Given up. " .. lost .. (lost == 1 and " weapon" or " weapons") .. " left behind.") or "Given up.")
+end
+-- What the mission made of a fight, said as the fight ends on the table.
+function AR.RunTell(told)
+    if type(told) ~= "table" or not win then return end
+    for i, f in ipairs(S.party or {}) do
+        if f.hpNow == 0 and cards[i] then cards[i].under:SetText("Down") end
+    end
+    if told.arm then pcall(AR.TellArm, told.arm) end
+    local n = plain(told.n) and told.n or 0
+    if told.over == "lost" then
+        win.line:SetText("The mission is lost." .. (n > 0 and (" " .. n .. (n == 1 and " weapon" or " weapons") .. " lost with it.") or ""))
+        win.line:SetTextColor(RED[1], RED[2], RED[3])
+    elseif told.over == "home" then
+        win.line:SetText("The road ends here." .. (n > 0 and (" " .. n .. (n == 1 and " weapon" or " weapons") .. " brought home.") or ""))
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    end
+end
+-- The box: `want` "pick" (the supplies offered), "gate" (home or on), or
+-- nothing (put away).
+function AR.RunBox(want)
+    local b = win and win.runBox
+    if not b then return end
+    local a = AR.Bank()
+    local run = a and AR.OnRun(a) or nil
+    if not want or not run then
+        b:Hide()
+        return
+    end
+    local function set(n, label, tip, primary)
+        local p = b.opt[n]
+        p:SetShown(label ~= nil)
+        if not label then return end
+        p.tip, p.primary = tip, primary and true or nil
+        p:SetLabel(label)
+        p:Repaint()
+    end
+    if want == "gate" then
+        local on = AR.ROAD[run.zi + 1]
+        local n = plain(run.won) and run.won or 0
+        b.title:SetText(on and on.zone or "")
+        b.note:SetText(n .. (n == 1 and " weapon won" or " weapons won"))
+        set(1, "Go home", "What you won is yours.")
+        set(2, "Press on", "What you won stays at stake.", true)
+        set(3, nil)
+    else
+        b.title:SetText("Supplies")
+        b.note:SetText("")
+        for n = 1, 3 do
+            local d = type(run.pick) == "table" and AR.SUPPLY[run.pick[n] or ""] or nil
+            set(n, d and d.word or nil, d and d.tip or nil)
+        end
+    end
+    b:Show()
+end
+function AR.RunMake()
+    local b = CreateFrame("Button", nil, win)
+    b:SetAllPoints(win)
+    b:SetFrameStrata("DIALOG")
+    b:SetFrameLevel(win:GetFrameLevel() + 55)
+    b.veil = ns.RoundedRect(b, 0, 1, 11, 0, 0, 0, AR.DISCARD.veil)
+    local box = CreateFrame("Frame", nil, b)
+    box:SetSize(230, 150)
+    box:SetPoint("CENTER", b, "CENTER", 0, 0)
+    box:SetFrameLevel(b:GetFrameLevel() + 2)
+    if box.EnableMouse then box:EnableMouse(true) end
+    AR.PanelSkin(box)
+    b.box = box
+    b.title = text(box, 12, true)
+    b.title:SetPoint("TOP", box, "TOP", 0, -12)
+    b.note = text(box, 10, false, T.textDim)
+    b.note:SetPoint("TOP", b.title, "BOTTOM", 0, -4)
+    b.opt = {}
+    for n = 1, 3 do
+        local p = ns.Pill(box, "Supply", function() AR:RunPick(n) end, { h = 24, pad = 14, font = 10, minW = 150 })
+        p:SetPoint("TOP", box, "TOP", 0, -(48 + (n - 1) * 30))
+        local enter, leave = p:GetScript("OnEnter"), p:GetScript("OnLeave")
+        p:SetScript("OnEnter", function(self)
+            if enter then enter(self) end
+            if self.tip then AR.ShowTip(self, { { self.tip, 1, 1, 1 } }) end
+        end)
+        p:SetScript("OnLeave", function(self)
+            if leave then leave(self) end
+            GameTooltip:Hide()
+        end)
+        b.opt[n] = p
+    end
+    b:Hide()
+    win.runBox = b
+    win.quit = ns.Pill(win, "Give up", function() AR:RunQuit() end, { h = 24, pad = 14 })
+    win.quit:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
+    win.quit:SetFrameLevel(win.go:GetFrameLevel())
+    do
+        local leave = win.quit:GetScript("OnLeave")
+        win.quit:SetScript("OnLeave", function(self)
+            if leave then leave(self) end
+            if S.quitArmed then AR.RunQuitArm(nil) end
+        end)
+    end
+    win.quit:Hide()
+    return b
+end
+-- Everything of the mission that follows the state: at the end of every
+-- redraw (AR:Refresh).
+function AR.RunSync()
+    local a = AR.Bank()
+    if not a or not win or not win.runBox then return end
+    local run, ready, met = AR.OnRun(a), S.state == "ready", type(a.meet) == "table"
+    local chosen = run ~= nil or (plain(a.mission) and AR.ROAD[a.mission] ~= nil)
+    if ready and chosen then
+        if not met then
+            win.go:SetLabel(run and "Reveal" or "Set out")
+            win.go:Repaint()
+        end
+        win.line:SetText(AR.RunLine(a))
+        win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+        if win.level then win.level:Hide() end
+    end
+    if run then win.flee:Hide() end
+    win.quit:SetShown(ready and run ~= nil)
+    if S.quitArmed and not (ready and run) then AR.RunQuitArm(nil) end
+    AR.RunBox(ready and run and ((run.gate and "gate") or (run.pick and "pick")) or nil)
+    -- (the wounds, on the cards)
+    if ready and run then
+        for i, f in ipairs(S.party or {}) do
+            local c = cards[i]
+            if c and plain(f.hpNow) then
+                setHealth(c, f.hpNow)
+                if f.hpNow <= 0 then c:SetAlpha(0.4) end
+            end
+        end
+    end
+end
+
 -- The page's slot for a weapon: a small card among its abilities', made
 -- with the page; shown for a card that holds one (AR.ArmSlotFill).
 function AR.ArmSlotMake(p, parent)
