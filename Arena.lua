@@ -15287,7 +15287,18 @@ AR.ROAD = {
 -- a salve's share of health; `up`: the health one who fell stands up with;
 -- what an elixir, a tonic and a whetstone add, each time; how many supplies
 -- are offered; how near the fight's level its leader is.
-AR.RUN = { arm = 1 / 4, mend = 0.25, up = 0.5, elixir = 0.10, tonic = 0.10, whet = 0.15, picks = 3, near = 2, again = true, luck = 1 }
+AR.RUN = { arm = 1 / 4, mend = 0.25, up = 0.5, elixir = 0.10, tonic = 0.10, whet = 0.15, picks = 3, near = 2, again = true, luck = 1, under = 2 }
+-- A MISSION FAR OVER THE PARTY WARNS (0.1.1106; `AR.RUN.under`, nil: no
+-- warning). The player set out on the first mission (fights at 5 to 11)
+-- with cards of level 1 and 2: "i just set out on my first mission and i'm
+-- about to get clobbered. i guess we're supposed to free play to level up
+-- some before we set out?", and of the fix offered, the levels shown
+-- against the party's before setting out: "1 sounds good. it does say 5-11
+-- so that's my mistake, but a warning would be good too". So with a
+-- mission chosen and a party whose level (AR.PartyLevel, the mean) is
+-- `under` or more below its first fight's, the line says the mission's
+-- levels and the party's in red, and Set out asks a second click ("Set out
+-- anyway"). The second click and the number are Claude's.
 -- THREE MORE OF THE DRAFT, BUILT 0.1.1103 (each Claude's proposal, accepted
 -- with the rest on 2026-12-19; each its own switch):
 --   `AR.RUN.again`: a fight that reaches the round stop is not lost: the
@@ -15339,6 +15350,16 @@ function AR.RelicWear(a, k)
     if k ~= nil and not AR.RelicHas(a, k) then return nil, "none" end
     a.relic = k
     return true
+end
+-- Whether the party is well under the mission chosen, before setting out:
+-- the party's level and the first fight's, or nil.
+function AR.RunUnder(a, party)
+    if type(a) ~= "table" or not plain(AR.RUN.under) or AR.OnRun(a) then return nil end
+    local z = AR.ROAD and plain(a.mission) and AR.ROAD[a.mission] or nil
+    if not z then return nil end
+    local lv = AR.PartyLevel(party)
+    if not plain(lv) or not plain(z.lv[1]) or z.lv[1] - lv < AR.RUN.under then return nil end
+    return lv, z.lv[1]
 end
 -- A written zone's levels, as a free zone's stand in the menu: from its
 -- first fight to its boss ("5-11").
@@ -15803,6 +15824,7 @@ function AR:Mission(i)
         return false
     end
     a.mission = i
+    S.setArmed = nil
     self:Refresh()
     AR.Sound("boss")
     return true
@@ -15830,6 +15852,14 @@ function AR:RunGo()
     local a = AR.Bank()
     if not a or S.state ~= "ready" or type(a.meet) == "table" then return false end
     local run = AR.OnRun(a)
+    -- (far over the party: the first click only warns, AR.RunUnder)
+    if not run and not S.setArmed and AR.RunUnder(a, S.party) then
+        S.setArmed = true
+        self:Refresh()
+        AR.Sound("no")
+        return false
+    end
+    S.setArmed = nil
     if not run then run = AR.RunStart(a, a.mission) end
     if not run or run.gate or run.pick then
         AR.Sound("no")
@@ -16024,13 +16054,24 @@ function AR.RunSync()
     local run, ready, met = AR.OnRun(a), S.state == "ready", type(a.meet) == "table"
     local chosen = run ~= nil or (plain(a.mission) and AR.ROAD[a.mission] ~= nil)
     if ready and chosen then
+        -- (a mission far over the party: AR.RunUnder)
+        local lv = AR.RunUnder(a, S.party)
+        if not lv then S.setArmed = nil end
         if not met then
-            win.go:SetLabel(run and "Reveal" or "Set out")
+            win.go:SetLabel(run and "Reveal" or (S.setArmed and "Set out anyway" or "Set out"))
             win.go:Repaint()
         end
-        win.line:SetText(AR.RunLine(a))
-        win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+        if lv then
+            local z = AR.ROAD[a.mission]
+            win.line:SetText(z.zone .. "  ·  levels " .. AR.RoadSpan(z) .. "  ·  your party " .. lv)
+            win.line:SetTextColor(RED[1], RED[2], RED[3])
+        else
+            win.line:SetText(AR.RunLine(a))
+            win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+        end
         if win.level then win.level:Hide() end
+    else
+        S.setArmed = nil
     end
     if run then win.flee:Hide() end
     win.quit:SetShown(ready and run ~= nil)

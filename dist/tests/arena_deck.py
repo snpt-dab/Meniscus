@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; if AR.RUN then AR.RUN.again, AR.RUN.luck = nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -10648,7 +10648,44 @@ ns.OpenMenu(owner, { { key = "x", label = "X" } }, "x", function(k) PICKED = k e
 """)
 check('94b the shared menu: a heading row is shown and the mouse passes it by; the lines between are choices as before; a row that was a heading is a choice again in the next list',
       all(mr.eval('headM[%d]' % i) is True for i in range(1, 7)), [mr.eval('headM[%d]' % i) for i in range(1, 7)])
+# 95. A MISSION FAR OVER THE PARTY WARNS (0.1.1106). The player, having set out at level 1 and 2 on fights at 5 to 11: "a warning would be good too".
+wr = fresh(ZB, three=False)
+we, wx = wr.eval, wr.execute
+wx("""
+old95 = { AR.RUN.under == nil, RUN_UNDER }
+AR.ROAD = ROAD; AR.FOE = FOE; AR.RUN.under = RUN_UNDER; PEEKING = false
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); LO = win.lands.opts
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); a.party = { k1.u, k2.u }; S.state = "ready"; AR:Refresh()
+free = { AR.RunUnder(a, S.party) == nil, win.go.label ~= "Set out anyway" }
+LO.set("run:1")
+lv, first = AR.RunUnder(a, S.party)
+warnA = { lv == 1 and first == 5, win.go.label == "Set out", win.line.text == "Elwynn Forest  \\194\\183  levels 5-11  \\194\\183  your party 1", win.line.color ~= nil and win.line.color[1] > 0.8 and win.line.color[2] < 0.5 }
+pips = AR.Pips(k1); win.go.onClick()
+warnA[5] = a.run == nil and a.meet == nil and win.go.label == "Set out anyway" and AR.Pips(k1) == pips and S.setArmed == true
+AR:Refresh(); warnA[6] = win.go.label == "Set out anyway"
+LO.set("run:1"); warnA[7] = win.go.label == "Set out" and S.setArmed == nil
+win.go.onClick(); win.go.onClick()
+warnA[8] = type(a.run) == "table" and type(a.meet) == "table" and AR.Pips(k1) == pips - 1 and S.setArmed == nil
+warnA[9] = AR.RunUnder(a, S.party) == nil and string.find(win.line.text, "your party", 1, true) == nil
+-- (a party near enough: no warning, one click)
+AR.RunEnd(a, "quit"); a.meet = nil; k1.st, k2.st = nil, nil
+PL = AR.PartyLevel; AR.PartyLevel = function() return 4 end; AR:Refresh()
+nearB = { AR.RunUnder(a, S.party) == nil, win.go.label == "Set out", win.line.text == "Elwynn Forest  \\194\\183  5 fights  \\194\\183  Hogger" }
+AR.PartyLevel = function() return 3 end; AR:Refresh(); nearB[4] = select(2, AR.RunUnder(a, S.party)) == 5 and win.line.text == "Elwynn Forest  \\194\\183  levels 5-11  \\194\\183  your party 3"
+win.go.onClick(); AR.PartyLevel = function() return 6 end; AR:Refresh(); nearB[5] = S.setArmed == nil and win.go.label == "Set out"
+win.go.onClick(); nearB[6] = type(a.run) == "table"
+AR.RunEnd(a, "quit"); a.meet = nil; k1.st, k2.st = nil, nil; AR.PartyLevel = function() return 1 end
+AR.RUN.under = nil; AR:Refresh(); nearB[7] = AR.RunUnder(a, S.party) == nil and win.go.label == "Set out"; win.go.onClick(); nearB[8] = type(a.run) == "table"; AR.RUN.under = RUN_UNDER
+AR.RunEnd(a, "quit"); a.meet = nil; AR:Refresh(); win.go.onClick(); LO.set(S.land.name); nearB[9] = a.mission == nil and S.setArmed == nil and win.go.label ~= "Set out anyway"
+AR.PartyLevel = PL
+""")
+check('95a the older checks have no warning; with a mission chosen and a party two levels or more under its first fight, the line says the mission\'s levels and the party\'s, in red; the first click on Set out only turns it into "Set out anyway" and costs nothing; choosing the mission again puts that away; the second click sets out',
+      [we('old95[%d]' % i) for i in (1, 2)] == [True, 2] and all(we('free[%d]' % i) is True for i in (1, 2)) and all(we('warnA[%d]' % i) is True for i in range(1, 10)),
+      ([we('old95[%d]' % i) for i in (1, 2)], [we('warnA[%d]' % i) for i in range(1, 10)], we('win.line.text')))
+check('95b a party one level under is not warned and sets out at one click; two under is warned; a party that has grown since the first click is not asked again; with the switch off, never; leaving for free play puts it away',
+      all(we('nearB[%d]' % i) is True for i in range(1, 10)), [we('nearB[%d]' % i) for i in range(1, 10)])
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('95c the guide says a mission shows its levels and that Set out asks twice for a party well under', "whether you have met him or not. Its levels stand beside it in the menu, and Set out asks a second click when your party is two levels or more under its first fight. Your cards keep their wounds" in GUIDE60, None)
 check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic, chosen in the small square after FRONT ROW, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
 check('92f the guide says a weapon is its first wearer\'s, that a boss pays luck, that a fight at the round stop is fought again, and that an unmet creature hides what it does', "held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear, on" in GUIDE60 and "gives no ability. A boss also pays luck, more the further you press on, and at stake as the weapons are. A fight nobody has won by round 60 is fought again. What a creature you have never met does is hidden until you have fought it once." in GUIDE60, None)
 check('91c the guide says a boss alone enrages, and from when', "or in the place of one that fell. A boss alone enrages instead: from round 20 its attacks land harder with every round." in GUIDE60, None)
