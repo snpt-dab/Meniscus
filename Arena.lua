@@ -5018,6 +5018,38 @@ function AR.AbilRoll(a, f, roll)
     AR.TellAbil(item)
     return item
 end
+-- WHERE THINGS COME FROM (0.1.1098; the draft of 2026-12-19, see
+-- dist/ARENA.md). The player: "let's draft this with cards only" (what a
+-- real kill gives), and abilities from the fights of the table: "let's not
+-- try to tie ability drops to whether the enemy is using that ability,
+-- there's too many cool abilities that could drop to tie it to a target's
+-- loadout IMO". So a kill no longer throws for an ability (AR.KILL_ALSO:
+-- what a kill throws for beside its card; the weapon's throw stays until a
+-- run gives weapons), and a WON fight does: any ability of them all, more
+-- often the less likely the win looked ("the chance of an ability rises
+-- with how tough the pack was": Claude's, confirmed; otherwise the weakest
+-- pack is the best farm). The numbers are Claude's, from the pace of
+-- before: a pack is about five creatures and a kill was 1 in 30, so an
+-- even fight is about 1 win in 6.
+AR.KILL_ALSO = { abil = false, arm = true }
+AR.WIN_ABIL = { least = 0.04, most = 0.30 }
+-- How often a win forecast at `p` (0 to 1) gives an ability.
+function AR.WinChance(p)
+    local W = AR.WIN_ABIL
+    if type(W) ~= "table" then return 0 end
+    p = max(0, min(1, plain(p) and p or 0.5))
+    return W.least + (W.most - W.least) * (1 - p)
+end
+-- A fight's own throw: the ability found, in the tray and not yet told
+-- (the table tells it when the fight is over on it), or nil.
+function AR.WinFind(a, result, p, roll)
+    if type(a) ~= "table" or type(result) ~= "table" or not result.won then return nil end
+    local chance = AR.WinChance(p)
+    if chance <= 0 then return nil end
+    roll = roll or dice
+    if roll() >= chance then return nil end
+    return AR.AbilNew(a, AR.ABILS[min(#AR.ABILS, floor(roll() * #AR.ABILS) + 1)])
+end
 local function killCard(a, id, f, roll)
     local how = AR.FIND[f.rank or ""]
     if roll() >= (how and how.chance or AR.DROP.kill) then return nil end
@@ -5036,15 +5068,17 @@ function AR.KillRoll(id, roll)
     if not f then return nil end
     -- (a faction's hero is earned by standing, never found: no throw for
     -- its card. The throw for an ability is as for anything killed.)
+    local also = type(AR.KILL_ALSO) == "table" and AR.KILL_ALSO or {}
     if AR.IsHero(id, f.name) then
-        local item = AR.AbilRoll(a, f, roll)
-        return nil, item, AR.ArmRoll(a, f, roll)
+        local item = also.abil and AR.AbilRoll(a, f, roll) or nil
+        return nil, item, also.arm and AR.ArmRoll(a, f, roll) or nil
     end
     a.rolls = a.rolls + 1
     local card = killCard(a, id, f, roll)
-    -- (the ability's throw, then the weapon's: 0.1.1028)
-    local item = AR.AbilRoll(a, f, roll)
-    return card, item, AR.ArmRoll(a, f, roll)
+    -- (the ability's throw, then the weapon's: 0.1.1028; which of them a
+    -- kill still makes: AR.KILL_ALSO)
+    local item = also.abil and AR.AbilRoll(a, f, roll) or nil
+    return card, item, also.arm and AR.ArmRoll(a, f, roll) or nil
 end
 function AR.TalkRoll(id, roll)
     local a = AR.Bank()
@@ -10774,6 +10808,12 @@ function AR.LiveRun(d, t, al)
     L.done = true
     S.result = got
     S.xp, S.rose, S.spent, S.grew = AR.Settle(L.a, S.cards, S.boss, got, S.cast and S.cast.win or 0.5)
+    -- (a win's own throw for an ability; told when the fight is over on
+    -- the table, AR:Finish)
+    do
+        local okW, item = pcall(AR.WinFind, L.a, got, S.cast and S.cast.win or 0.5)
+        S.found = okW and item or nil
+    end
     L.a.meet = nil
     return true
 end
@@ -10782,6 +10822,7 @@ function AR.LiveStart(a, seed)
     S.live, S.turn = L, nil
     S.result = { events = L.ev, fell = {}, left = {}, live = true }
     S.xp, S.rose, S.spent, S.grew = 0, {}, {}, {}
+    S.found = nil
     local party, boss, dice = S.party, S.boss, AR.Rng(seed)
     L.co = coroutine.create(function()
         return AR.Battle(party, boss, dice, L.ev, function(i, menu, def)
@@ -12792,6 +12833,12 @@ function AR:Finish()
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
     self:Refresh()
+    -- (what the win gave, AR.WinFind)
+    if S.found then
+        local item = S.found
+        S.found = nil
+        pcall(AR.TellAbil, item)
+    end
     -- (a fight ended by closing the window ends unheard)
     if win:IsShown() then
         AR.Sound(res.out == "win" and "win" or (res.out == "loss" and "loss" or "time"))
