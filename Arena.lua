@@ -2722,6 +2722,34 @@ AR.ABIL_TOP, AR.ABIL_LV = 5, 0.1
 -- ability two to three and a half times a fight: so about 10, 20, 33 and 50
 -- fights a level now. What a held ability has counted stays counted.)
 AR.ABIL_NEED = { 30, 60, 100, 150 }
+-- A USE IS WORTH THE ROUNDS IT TAKES TO COME BACK (0.1.1108). The player:
+-- "abilities with shorter cooldowns are going to level faster than longer
+-- cooldown abilities. should the "uses" be multiplied by 5, and then become
+-- "xp" or something similar, and gain xp equal to the amount of cooldown
+-- rounds for the ability?" MEASURED FIRST: the found abilities cool 2, 3, 4
+-- or 5 turns (5, 27, 47 and 24 of them), so one of 2 could be used two and
+-- a half times as often as one of 5. So: a use gives the ability's `cd` in
+-- xp, and a level takes AR.ABIL_NEED times `per` (150, 300, 500, 750). One
+-- that is always on (no `cd`) counted a use every AR.ALWAYS_PACE turns and
+-- is worth that many. NEVER MORE IN A FIGHT THAN THE TURNS ITS CARD TOOK
+-- (Claude's): without that, one of 5 used on the last turn of a short fight
+-- would gain five turns' worth and the long ones would be the fast ones.
+-- KEPT AS IT WAS KEPT: `item.xp` stays in uses of old (a use of an ability
+-- of `cd` 5 is one, of 2 is two fifths), so nothing saved is rewritten and
+-- the switch off (AR.ABIL_XP = nil) is the old count again; only what is
+-- SHOWN is times `per` (AR.AbilUses).
+AR.ABIL_XP = { per = 5 }
+-- What `times` uses of `d` in a fight are worth to it, where its card took
+-- `turns` turns: in uses of old.
+function AR.AbilWorth(d, times, turns)
+    if times == true then times = 1 end
+    if not plain(times) or times <= 0 then return 0 end
+    local X, ab = AR.ABIL_XP, AR.ABIL[d or ""]
+    if not X or not ab then return times end
+    local xp = times * (plain(ab.cd) and ab.cd or AR.ALWAYS_PACE)
+    if plain(turns) and turns >= 1 then xp = min(xp, turns) end
+    return xp / X.per
+end
 AR.ABIL_DROP = { kill = 1 / 30, elite = 1 / 10, rare = 1 / 3, rareelite = 1 / 3, worldboss = 1 / 2 }
 function AR.Slottable(d)
     for _, x in ipairs(AR.ABILS) do
@@ -2872,13 +2900,16 @@ function AR.AbilGain(item, n)
         item.xp = 0
         return false
     end
-    item.xp = (plain(item.xp) and item.xp or 0) + ((plain(n) and n >= 0) and floor(n) or 1)
+    -- (a part of a use counts since a use is worth its `cd`: AR.ABIL_XP)
+    item.xp = (plain(item.xp) and item.xp or 0) + ((plain(n) and n >= 0) and (AR.ABIL_XP and floor(n * 1000 + 0.5) / 1000 or floor(n)) or 1)
+    item.xp = floor(item.xp * 1000 + 0.5) / 1000
     local rose = false
     while lv < AR.ABIL_TOP and item.xp >= AR.ABIL_NEED[lv] do
         item.xp, lv, rose = item.xp - AR.ABIL_NEED[lv], lv + 1, true
     end
     item.lv = lv
     if lv >= AR.ABIL_TOP then item.xp = 0 end
+    item.xp = floor(item.xp * 1000 + 0.5) / 1000
     return rose
 end
 -- WHAT A CARD CAME WITH GROWS TOO (0.1.1037). The player: "regarding
@@ -2921,7 +2952,9 @@ function AR.AbilUses(item)
     if type(item) ~= "table" or not AR.ABIL[item.d] or not (item.u or item.own) then return nil end
     local lv = AR.AbilLv(item)
     if lv >= AR.ABIL_TOP then return nil end
-    return max(0, min(AR.ABIL_NEED[lv], plain(item.xp) and floor(item.xp) or 0)), AR.ABIL_NEED[lv]
+    -- (shown as xp, AR.ABIL_XP: what is kept times `per`)
+    local per = AR.ABIL_XP and AR.ABIL_XP.per or 1
+    return max(0, min(AR.ABIL_NEED[lv] * per, plain(item.xp) and floor(item.xp * per + 0.0001) or 0)), AR.ABIL_NEED[lv] * per
 end
 -- What can go into a slot of `card`, as the lines of a menu: what the bank
 -- holds that the card does not know (by name, the highest level first), and
@@ -4097,7 +4130,10 @@ function AR.Battle(party, boss, rng, tell, choose)
     now.a = nil
     if how == "time" then say({ k = "time" }) end
     snap()
-    local res = { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left, used = used, hp = {} }
+    local res = { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left, used = used, hp = {}, turns = {} }
+    -- (the turns each card of the party took: what its abilities' uses
+    -- are worth at most, AR.AbilWorth)
+    for a = 1, n do res.turns[a] = st[a].turns end
     -- (the health each card of the party ends with, for a mission)
     for a = 1, n do res.hp[a] = st[a].dead and 0 or max(0, st[a].hp) end
     return res
@@ -4808,7 +4844,7 @@ function AR.Settle(a, cards, boss, result, p)
             for _, item in ipairs(AR.Slotted(card, f)) do
                 local times = used[item.d]
                 if times == true then times = 1 end
-                if plain(times) and times > 0 and AR.AbilGain(item, times) then grew[#grew + 1] = { i = i, item = item } end
+                if plain(times) and times > 0 and AR.AbilGain(item, AR.AbilWorth(item.d, times, type(result.turns) == "table" and result.turns[i] or nil)) then grew[#grew + 1] = { i = i, item = item } end
             end
             -- (and what it came with, the same: AR.OwnItem)
             for _, d in ipairs(f and AR.Abilities(f) or {}) do
@@ -4816,7 +4852,7 @@ function AR.Settle(a, cards, boss, result, p)
                 if times == true then times = 1 end
                 if not (f.slot and f.slot[d]) and plain(times) and times > 0 then
                     local item = AR.OwnItem(card, d, true)
-                    if AR.AbilGain(item, times) then grew[#grew + 1] = { i = i, item = item } end
+                    if AR.AbilGain(item, AR.AbilWorth(d, times, type(result.turns) == "table" and result.turns[i] or nil)) then grew[#grew + 1] = { i = i, item = item } end
                 end
             end
         end
@@ -9929,6 +9965,8 @@ function AR:Refresh()
         -- (and where the party is, with the menus away: AR.WhereSync)
         okR, errR = pcall(AR.WhereSync)
         if not okR and MinimalUIDB then MinimalUIDB.arenawherefail = tostring(errR) end
+        -- (and the end of a fight, put away with it: AR.VICTORY)
+        pcall(AR.EndSync)
     end
 end
 
@@ -13022,6 +13060,8 @@ function AR:Finish()
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
     self:Refresh()
+    -- (kept for the end's own show, AR.EndShow)
+    S.endOf = { told = S.ran, found = S.found }
     -- (what the mission made of the fight, AR.RunAfter)
     if S.ran then
         local told = S.ran
@@ -13057,6 +13097,11 @@ function AR:Finish()
             end
         end
     end
+    -- (the word, the light and the report: AR.VICTORY)
+    do
+        local okE, errE = pcall(AR.EndShow, res)
+        if not okE and MinimalUIDB then MinimalUIDB.arenaendfail = tostring(errE) end
+    end
 end
 -- The button on the right: fight, skip to the end, or back to the deck.
 function AR:Go()
@@ -13078,6 +13123,7 @@ function AR:Go()
         return self:Finish()
     end
     S.state, S.result, S.sig, S.live, S.turn = "ready", nil, nil, nil, nil
+    pcall(AR.EndOff)
     self:Refresh()
 end
 -- THE TABLE GLOWS WHILE A FIGHT IS ON (0.1.1045). The player: "when battle
@@ -13161,14 +13207,19 @@ end
 function AR.HeatStep(dt)
     local H = AR.HEAT
     local want, cur = S.state == "fight" and 1 or 0, S.heat or 0
+    -- (a fight won: the light goes out in gold, AR.VICTORY)
+    if want == 1 then S.glow = nil end
+    local V = S.glow == "win" and AR.VICTORY or nil
     if cur ~= want then
         cur = want > cur and min(1, cur + dt / H.rise) or max(0, cur - dt / H.fall)
         S.heat = cur
     end
     local a = cur * H.top * (1 - H.breath * (0.5 + 0.5 * math.sin((S.now or 0) * 2 * math.pi / H.pace)))
+    local col = V and V.gold or H.col
+    if V then a = min(1, cur * H.top * V.flare) end
     for _, f in ipairs(win and win.heat or {}) do
         f:SetShown(cur > 0)
-        f.light:SetVertexColor(H.col[1], H.col[2], H.col[3], a)
+        f.light:SetVertexColor(col[1], col[2], col[3], a)
     end
     return a
 end
@@ -13178,6 +13229,13 @@ function AR.Tick(_, dt)
     if not win then return end
     S.now = (S.now or 0) + dt
     if win.heat then AR.HeatStep(dt) end
+    if S.ending then
+        local okE, errE = pcall(AR.EndStep, dt)
+        if not okE then
+            S.ending = nil
+            if MinimalUIDB then MinimalUIDB.arenaendfail = tostring(errE) end
+        end
+    end
     -- (stamina coming back while the window is up: looked at every few
     -- seconds, and the table drawn again when a pip is back or your
     -- resting began or ended)
@@ -15268,6 +15326,337 @@ function AR.RageShow(e)
     local c = cardOf(e.t)
     if c and c.f then float(c, "Enraged", RED) end
     AR.Sound("boss")
+end
+-- THE END OF A FIGHT: A WORD, A LIGHT, A REPORT (0.1.1108). The player:
+-- "i'd like to do something about "victory" - it seems pretty boring right
+-- now. they do a kind of /cheer thing which is great and all, but nothing
+-- really does anything to indicate victory, and i'm not sure i need to do
+-- the "Continue" button at all, not sure what waiting for anything is going
+-- to do", and then: "maybe we could fix the "continue" problem by having an
+-- after-battle report popup to show things like cards leveling up, spoils,
+-- MVP, etc". So, as a fight ends on the table:
+--   THE WORD ("VICTORY", "DEFEAT", "STALEMATE") is struck across the side
+-- that lost (the enemy's for a fight nobody won), large, in gold or red,
+-- for `into + hold + out` seconds;
+--   THE LIGHT of the fight (AR.HEAT) goes out in gold where it was won;
+--   THE REPORT opens over the table `report` seconds in (later where a
+-- card's level show is still running): a row a card of the party with the
+-- harm it did, what it healed, what it took and what it earned, a star on
+-- the one that did most (harm and healing together) in a fight won, and
+-- under them what was won. Its button is the old "Continue"; a click
+-- beside the box puts it away to look at the table, where the old button
+-- still stands.
+--   WHO DID IT is read from the fight's events alone (AR.ReportOf): a hit
+-- and a spell are their maker's; a poison's or another lingering hurt's
+-- tick is whoever last put it on that enemy; a tick nobody of yours put
+-- there is nobody's. All the looks, times, words and what counts for the
+-- star: Claude's. AR.VICTORY = nil is the table as it was.
+AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE" }, size = 34, band = 72, into = 0.16, from = 1.5, hold = 1.3, out = 0.45,
+    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, w = 500, row = 22, bar = 94,
+    x = { star = 14, name = 32, nameW = 150, bar = 190, dealt = 328, healed = 376, taken = 424, got = 486 } }
+-- What is seen of the word `t` seconds in: how strong, and how large;
+-- nothing before it and after.
+function AR.WonPose(t)
+    local V = AR.VICTORY
+    if not V or not plain(t) or t < 0 or t >= V.into + V.hold + V.out then return nil end
+    if t < V.into then return t / V.into, V.from - (V.from - 1) * t / V.into end
+    if t < V.into + V.hold then return 1, 1 end
+    return max(0, 1 - (t - V.into - V.hold) / V.out), 1
+end
+function AR.WonMake()
+    if not win then return nil end
+    if win.won then return win.won end
+    local V = AR.VICTORY
+    local F = CreateFrame("Frame", nil, win)
+    F:SetFrameLevel(win:GetFrameLevel() + 40)
+    F:SetHeight(V.band)
+    F.shade = F:CreateTexture(nil, "BACKGROUND")
+    F.shade:SetAllPoints(F)
+    F.shade:SetColorTexture(0, 0, 0, 0.8)
+    F.lines = {}
+    for i, at in ipairs({ "TOP", "BOTTOM" }) do
+        local l = F:CreateTexture(nil, "BORDER")
+        l:SetHeight(1)
+        l:SetPoint(at .. "LEFT", F, at .. "LEFT", 0, 0)
+        l:SetPoint(at .. "RIGHT", F, at .. "RIGHT", 0, 0)
+        F.lines[i] = l
+    end
+    F.stamp = CreateFrame("Frame", nil, F)
+    F.stamp:SetSize(10, 10)
+    F.stamp:SetPoint("CENTER", F, "CENTER", 0, 0)
+    F.word = text(F.stamp, V.size, true)
+    F.word:SetPoint("CENTER", F.stamp, "CENTER", 0, 0)
+    F:Hide()
+    win.won = F
+    return F
+end
+-- The word for how a fight went (`out`), struck across the side that lost.
+function AR.WonShow(out)
+    local V = AR.VICTORY
+    local F = V and V.word[out or ""] and AR.WonMake() or nil
+    if not F then return false end
+    local side = out == "loss" and win.partySide or win.bossSide
+    local col = out == "win" and V.gold or (out == "loss" and RED or T.text)
+    F:ClearAllPoints()
+    F:SetPoint("LEFT", side, "LEFT", 6, 0)
+    F:SetPoint("RIGHT", side, "RIGHT", -6, 0)
+    F.out = out
+    F.word:SetText(V.word[out])
+    F.word:SetTextColor(col[1], col[2], col[3])
+    for _, l in ipairs(F.lines) do l:SetColorTexture(col[1], col[2], col[3], 0.55) end
+    F:SetAlpha(0)
+    F.stamp:SetScale(V.from)
+    F:Show()
+    return true
+end
+-- What the fight `res` was, for the report: { out, foe, rounds, rows, most,
+-- spoils }. A row a card of `party`: { name, q, dealt, healed, taken, fell,
+-- left, xp (earned), lv (risen to), mvp }. `with`: { xp, rose, cards, grew,
+-- found, told, boss } as the table has them when the fight is settled.
+function AR.ReportOf(res, party, with)
+    if type(res) ~= "table" then return nil end
+    with = type(with) == "table" and with or {}
+    local n, rows = #(party or {}), {}
+    for i = 1, n do
+        local f = party[i]
+        rows[i] = { name = AR.Shown(f) or "", q = f.q, dealt = 0, healed = 0, taken = 0,
+            fell = (res.fell and res.fell[i]) and true or false, left = (res.left and res.left[i]) and true or false }
+    end
+    -- (who last put what on whom: by[victim][mark] = maker)
+    local by = {}
+    local function put(t, k, a)
+        if plain(t) and plain(a) and k then
+            by[t] = by[t] or {}
+            by[t][k] = a
+        end
+    end
+    local function add(i, key, v)
+        if plain(i) and rows[i] and plain(v) and v > 0 then rows[i][key] = rows[i][key] + v end
+    end
+    for _, e in ipairs(res.events or {}) do
+        local k = e.k
+        if k == "hit" or k == "spell" then
+            if plain(e.t) and e.t > n then add(e.a, "dealt", e.dmg) end
+            add(e.t, "taken", e.dmg)
+        elseif k == "tick" then
+            add(e.t, "taken", e.dmg)
+            if plain(e.t) and e.t > n and by[e.t] then add(by[e.t][e.fx or ""], "dealt", e.dmg) end
+        elseif k == "venom" or k == "bane" then
+            put(e.t, "poison", e.a)
+        elseif k == "fx" then
+            put(e.t, e.fx, e.a)
+        elseif k == "pay" then
+            add(e.a, "taken", e.dmg)
+        elseif k == "mend" then
+            add(e.a, "healed", e.heal)
+        elseif k == "regen" then
+            add((by[e.t or 0] and by[e.t].regen) or e.t, "healed", e.heal)
+        end
+    end
+    local top, best, most = 0, nil, 0
+    for i = 1, n do
+        local r = rows[i]
+        r.dealt, r.healed, r.taken = floor(r.dealt + 0.5), floor(r.healed + 0.5), floor(r.taken + 0.5)
+        if res.won and not r.left then r.xp = r.fell and AR.FellXp(with.xp) or (plain(with.xp) and with.xp or 0) end
+        if type(with.rose) == "table" and (with.rose[i] or 0) > 0 then
+            r.lv = (type(with.cards) == "table" and with.cards[i] and plain(with.cards[i].lv)) and with.cards[i].lv or true
+        end
+        most = max(most, r.dealt)
+        if r.dealt + r.healed > top then top, best = r.dealt + r.healed, i end
+    end
+    if res.won and best then rows[best].mvp = true end
+    local spoils, told = {}, type(with.told) == "table" and with.told or {}
+    if told.relic and AR.RELICS and AR.RELICS[told.relic] then spoils[#spoils + 1] = { "micro_achievement", GOLD, AR.RELICS[told.relic].name } end
+    if type(told.arm) == "table" then
+        local w, kind = told.arm, AR.ARM[told.arm.k or ""]
+        spoils[#spoils + 1] = { kind and kind.icon or "micro_wpn_sword", T.text, str(w.n) and w.n or (kind and kind.word) or "Weapon" }
+    end
+    if type(with.found) == "table" and AR.ABIL[with.found.d or ""] then
+        spoils[#spoils + 1] = { AR.ABIL[with.found.d].emblem or "micro_spell", T.text, AR.AbilWord(with.found) }
+    end
+    if plain(told.luck) and told.luck > 0 then spoils[#spoils + 1] = { "micro_star", GOLD, told.luck .. (told.luck == 1 and " lucky find" or " lucky finds") } end
+    for _, g in ipairs(type(with.grew) == "table" and with.grew or {}) do
+        if type(g) == "table" and rows[g.i or 0] and type(g.item) == "table" then
+            spoils[#spoils + 1] = { "micro_up", GOLD, rows[g.i].name .. ": " .. AR.AbilWord(g.item) }
+        end
+    end
+    local boss = type(with.boss) == "table" and with.boss or {}
+    return { out = res.out, foe = str(boss.name) and boss.name or "", rounds = plain(res.rounds) and res.rounds or 0, rows = rows, most = most, spoils = spoils }
+end
+function AR.ReportMake()
+    if not win then return nil end
+    if win.report then return win.report end
+    local V = AR.VICTORY
+    local X = V.x
+    local b = CreateFrame("Button", nil, win)
+    b:SetAllPoints(win)
+    b:SetFrameStrata("DIALOG")
+    b:SetFrameLevel(win:GetFrameLevel() + 50)
+    b.veil = ns.RoundedRect(b, 0, 1, 11, 0, 0, 0, AR.DISCARD.veil)
+    -- (a click beside the box: put away, the table to look at)
+    b:SetScript("OnClick", function() AR.ReportOff() end)
+    local box = CreateFrame("Frame", nil, b)
+    box:SetSize(V.w, 200)
+    box:SetPoint("CENTER", b, "CENTER", 0, 0)
+    box:SetFrameLevel(b:GetFrameLevel() + 2)
+    if box.EnableMouse then box:EnableMouse(true) end
+    AR.PanelSkin(box)
+    b.box = box
+    b.title = text(box, 18, true)
+    b.title:SetPoint("TOP", box, "TOP", 0, -14)
+    b.sub = text(box, 10, false, T.textDim)
+    b.sub:SetPoint("TOP", b.title, "BOTTOM", 0, -4)
+    b.heads = {}
+    for _, h in ipairs({ { "Damage", X.dealt }, { "Healing", X.healed }, { "Taken", X.taken } }) do
+        local fs = text(box, 9, false, T.textDim)
+        fs:SetPoint("TOPRIGHT", box, "TOPLEFT", h[2], -58)
+        fs:SetText(h[1])
+        b.heads[#b.heads + 1] = fs
+    end
+    b.rows = {}
+    for i = 1, AR.PARTY do
+        local y = -(74 + (i - 1) * V.row)
+        local r = {}
+        r.star = box:CreateTexture(nil, "ARTWORK")
+        r.star:SetSize(12, 12)
+        r.star:SetTexture(MEDIA .. "micro_star.tga")
+        r.star:SetVertexColor(V.gold[1], V.gold[2], V.gold[3], 1)
+        r.star:SetPoint("TOPLEFT", box, "TOPLEFT", X.star, y)
+        r.name = text(box, 11, true)
+        r.name:SetPoint("TOPLEFT", box, "TOPLEFT", X.name, y)
+        r.name:SetWidth(X.nameW)
+        r.name:SetJustifyH("LEFT")
+        if r.name.SetWordWrap then r.name:SetWordWrap(false) end
+        r.barBg = box:CreateTexture(nil, "BORDER")
+        r.barBg:SetSize(V.bar, 4)
+        r.barBg:SetPoint("TOPLEFT", box, "TOPLEFT", X.bar, y - 4)
+        r.barBg:SetColorTexture(1, 1, 1, 0.07)
+        r.bar = box:CreateTexture(nil, "ARTWORK")
+        r.bar:SetSize(1, 4)
+        r.bar:SetPoint("TOPLEFT", box, "TOPLEFT", X.bar, y - 4)
+        for _, k in ipairs({ "dealt", "healed", "taken", "got" }) do
+            r[k] = text(box, 10, k == "dealt" or k == "got", k == "taken" and T.textDim or nil)
+            r[k]:SetPoint("TOPRIGHT", box, "TOPLEFT", X[k], y)
+        end
+        b.rows[i] = r
+    end
+    b.spoils = {}
+    for k = 1, 6 do b.spoils[k] = text(box, 10, false) end
+    b.go = ns.Pill(box, "Continue", function() AR:Go() end, { h = 26, pad = 18 })
+    b.go.primary = true
+    b.go:SetPoint("BOTTOM", box, "BOTTOM", 0, 14)
+    b:Hide()
+    win.report = b
+    return b
+end
+-- The report `rep` (AR.ReportOf), over the table.
+function AR.ReportShow(rep)
+    local V = AR.VICTORY
+    local b = V and type(rep) == "table" and AR.ReportMake() or nil
+    if not b then return false end
+    local col = rep.out == "win" and V.gold or (rep.out == "loss" and RED or T.text)
+    b.title:SetText(V.word[rep.out] or "")
+    b.title:SetTextColor(col[1], col[2], col[3])
+    b.sub:SetText(rep.foe .. ((rep.foe ~= "" and rep.rounds > 0) and "  ·  " or "") .. (rep.rounds > 0 and ("Round " .. rep.rounds) or ""))
+    local n = 0
+    for i, r in ipairs(b.rows) do
+        local d = rep.rows[i]
+        for _, w in pairs(r) do w:SetShown(d ~= nil) end
+        if d then
+            n = i
+            local tc = AR.TierColor(d.q or 1)
+            local dim = (d.fell or d.left) and 0.55 or 1
+            r.star:SetShown(d.mvp == true)
+            r.name:SetText(d.name)
+            r.name:SetTextColor(tc[1] * dim, tc[2] * dim, tc[3] * dim)
+            r.bar:SetShown(d.dealt > 0)
+            r.bar:SetWidth(max(1, V.bar * (rep.most > 0 and d.dealt / rep.most or 0)))
+            if d.mvp then r.bar:SetColorTexture(V.gold[1], V.gold[2], V.gold[3], 1) else r.bar:SetColorTexture(0.78, 0.78, 0.84, 0.9) end
+            r.dealt:SetText(tostring(d.dealt))
+            r.healed:SetText(d.healed > 0 and tostring(d.healed) or "")
+            r.healed:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+            r.taken:SetText(d.taken > 0 and tostring(d.taken) or "")
+            local got, gc = "", T.textDim
+            if d.left then got = "Withdrew"
+            elseif d.lv then got, gc = (plain(d.lv) and ("Level " .. d.lv) or "Level up"), GOLD
+            elseif d.xp and d.xp > 0 then got, gc = "+" .. d.xp .. " xp", d.fell and RED or GREEN
+            elseif d.fell then got, gc = "Fell", RED end
+            r.got:SetText(got)
+            r.got:SetTextColor(gc[1], gc[2], gc[3])
+        end
+    end
+    local y = -(74 + n * V.row + 8)
+    for k, fs in ipairs(b.spoils) do
+        local sp = rep.spoils[k]
+        fs:SetShown(sp ~= nil)
+        if sp then
+            fs:ClearAllPoints()
+            fs:SetPoint("TOPLEFT", b.box, "TOPLEFT", V.x.name, y)
+            fs:SetText(AR.Ico(sp[1], sp[2]) .. " " .. sp[3])
+            fs:SetTextColor(sp[2][1], sp[2][2], sp[2][3])
+            y = y - 16
+        end
+    end
+    b.box:SetHeight(-y + 54)
+    b.go:Repaint()
+    b:Show()
+    return true
+end
+-- The report put away (the fight's end stays on the table).
+function AR.ReportOff()
+    if win and win.report then win.report:Hide() end
+    if S.ending then S.ending.shown = true end
+end
+-- A fight has just ended on the table: the word, the light, and the report
+-- to come.
+function AR.EndShow(res)
+    local V, with = AR.VICTORY, type(S.endOf) == "table" and S.endOf or {}
+    S.endOf, S.ending = nil, nil
+    if not V or type(res) ~= "table" or not win then return false end
+    local rep = AR.ReportOf(res, S.party, { xp = S.xp, rose = S.rose, cards = S.cards, grew = S.grew, found = with.found, told = with.told, boss = S.boss })
+    -- (not before a card's level show is done)
+    local at = V.report
+    for i = 1, #(S.party or {}) do
+        local L = cards[i] and cards[i].lvfx
+        if L and L.on and plain(L.t) then at = max(at, -L.t + AR.LVUP.hold + AR.LVUP.fade + V.after) end
+    end
+    S.ending = { res = res, t = 0, rep = rep, at = at }
+    if res.out == "win" then S.heat, S.glow = 1, "win" else S.glow = nil end
+    AR.WonShow(res.out)
+    return true
+end
+-- Every frame while a fight's end is on the table.
+function AR.EndStep(dt)
+    local E = S.ending
+    if not E then return end
+    if S.state ~= "over" or S.result ~= E.res then return AR.EndOff() end
+    E.t = E.t + ((plain(dt) and dt > 0) and dt or 0)
+    local F = win and win.won
+    if F and F:IsShown() then
+        local seen, big = AR.WonPose(E.t)
+        if not seen then
+            F:Hide()
+        else
+            F:SetAlpha(seen)
+            F.stamp:SetScale(big)
+        end
+    end
+    if not E.shown and E.t >= E.at then
+        E.shown = true
+        AR.ReportShow(E.rep)
+    end
+end
+-- All of it away: the table goes on.
+function AR.EndOff()
+    S.ending, S.endOf = nil, nil
+    if win and win.won then win.won:Hide() end
+    if win and win.report then win.report:Hide() end
+end
+-- (at every redraw: away unless the fight it was for is still the one
+-- ended on the table)
+function AR.EndSync()
+    if S.ending and (S.state ~= "over" or S.result ~= S.ending.res) then AR.EndOff() end
+    if not S.ending and win and ((win.won and win.won:IsShown()) or (win.report and win.report:IsShown())) and S.state ~= "over" then AR.EndOff() end
 end
 -- A MISSION: A RUN THROUGH WRITTEN ZONES, BESIDE FREE PLAY (0.1.1099; the
 -- whole of it in dist/ARENA.md). The player: "i'm starting to visualize

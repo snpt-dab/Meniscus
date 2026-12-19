@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -10746,7 +10746,123 @@ check('96c with a foe turned up the heading says the zone and the level where th
       all(v is True for v in all6('whereC', 4)) and all(v is True for v in all6('runD', 5)), (all6('whereC', 4), all6('runD', 5), ue('W.text')))
 check('96d the tester\'s pill, left of Bestiary: every card of the deck rested at a click; made once',
       all(v is True for v in all6('pillE', 5)), all6('pillE', 5))
+# 97. THE END OF A FIGHT: A WORD, A LIGHT, A REPORT; AND AN ABILITY'S USE WORTH ITS COOLDOWN (0.1.1108). The player: "i'd like to do something about "victory" - it seems pretty boring right now", "maybe we could fix the "continue" problem by having an after-battle report popup to show things like cards leveling up, spoils, MVP, etc", and "abilities with shorter cooldowns are going to level faster than longer cooldown abilities".
+vr = fresh(ZB, three=False)
+ve, vx2 = vr.eval, vr.execute
+vx2("""
+PEEKING = false
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); a.party = { k1.u, k2.u }; k1.lv, k2.lv = 30, 30; a.lvl = 3; S.state = "ready"; AR:Refresh()
+function fightOut() k1.st, k1.sr, k2.st, k2.sr = nil, nil, nil, nil; AR:Refresh(); win.go.onClick(); win.go.onClick(); win.go.onClick() end
+function ticks(s) local g = 0; while g < s - 0.0001 do AR.Tick(nil, 0.05); g = g + 0.05 end end
+-- a. the switches off: the table as it was, a use a use
+fightOut()
+old97 = { AR.VICTORY == nil and AR.ABIL_XP == nil, S.state == "over" and S.result.out == "win", S.ending == nil and win.won == nil and win.report == nil, type(S.result.turns) == "table" and S.result.turns[1] > 0 }
+ticks(4); old97[5] = S.state == "over" and win.report == nil and S.glow == nil
+it = { d = "mend", u = 1, lv = 1, xp = 12 }; h0, n0 = AR.AbilUses(it); old97[6] = h0 == 12 and n0 == 30 and AR.AbilWorth("mend", 3, 2) == 3
+AR.AbilGain(it, 2.9); old97[7] = it.xp == 14
+win.go.onClick(); old97[8] = S.state == "ready"
+-- b. a use is worth its cooldown, and never more than the turns taken
+AR.ABIL_XP = ABIL_XP
+for d, ab in pairs(AR.ABIL) do if ab.art and ab.cd == 5 and not d5 then d5 = d end; if ab.art and ab.cd == 2 and not d2 then d2 = d end; if ab.always and not dA then dA = d end end
+worthB = { AR.ABIL_XP.per == 5, AR.AbilWorth(d5, 2, 10) == 2, AR.AbilWorth(d2, 5, 10) == 2, AR.AbilWorth(d5, 1, 3) == 0.6, AR.AbilWorth(d2, 1, 3) == 0.4, AR.AbilWorth(dA, 3, 9) == 1.8, AR.AbilWorth(d5, 0, 9) == 0, AR.AbilWorth(d5, true, 9) == 1, AR.AbilWorth(d5, 2, nil) == 2, AR.AbilWorth("nothing", 2, 9) == 2 }
+it2 = { d = d5, u = 2, lv = 1, xp = 29.8 }; rose = AR.AbilGain(it2, 0.4)
+it3 = { d = d5, u = 3, lv = 1, xp = 12.4 }; h3, n3 = AR.AbilUses(it3)
+gainB = { rose == true and it2.lv == 2 and it2.xp == 0.2, h3 == 62 and n3 == 150, AR.ABIL_NEED[1] == 30 }
+-- (through a fight settled: what each card came with has gained what its uses were worth)
+k1.al, k2.al = nil, nil; bolt = { u = 901, d = "bolt", lv = 1, xp = 0 }; k1.ab = { bolt }; fightOut(); R = S.result; sumB, anyB = true, 0
+for i, card in ipairs(S.cards) do
+  for d, times in pairs(R.used[i] or {}) do
+    local item = (d == "bolt" and i == 1) and bolt or (card.al and card.al[d])
+    if item then
+      anyB = anyB + 1
+      local want = math.floor(AR.AbilWorth(d, times, R.turns[i]) * 1000 + 0.5) / 1000
+      if item.lv == 1 and math.abs(item.xp - want) > 0.0001 then sumB = false end
+    end
+  end
+end
+gainB[4] = sumB and anyB > 0 and R.turns[1] > 0 and R.turns[2] > 0 and bolt.xp > 0 and bolt.xp == math.floor(math.min(R.used[1].bolt * 2, R.turns[1]) / 5 * 1000 + 0.5) / 1000; k1.ab = nil
+win.go.onClick()
+-- (and what a card came with, settled from a result written by hand: two uses in ten turns, and in one turn)
+ownD = nil; for _, id in ipairs({ 104, 105, 103, 109 }) do local f = AR.Fighter(id, 1); local ds = f and AR.Abilities(f) or {}; if not ownD and #ds > 0 then ownId, ownD = id, ds[1] end end
+k9 = AR.Add(a, { id = ownId }, true); k9.al = nil
+AR.Settle(a, { k9 }, { name = "X" }, { out = "loss", won = false, fell = {}, left = {}, used = { { [ownD] = 2 } }, turns = { 10 } }, 0.5)
+cdO = AR.ABIL[ownD].cd or AR.ALWAYS_PACE; o1 = k9.al and k9.al[ownD] and k9.al[ownD].xp
+AR.Settle(a, { k9 }, { name = "X" }, { out = "loss", won = false, fell = {}, left = {}, used = { { [ownD] = 2 } }, turns = { 1 } }, 0.5)
+gainB[5] = ownD ~= nil and o1 == math.min(2 * cdO, 10) / 5 and o1 ~= 2 and math.abs(k9.al[ownD].xp - o1 - 0.2) < 0.0001
+for i = #a.deck, 1, -1 do if a.deck[i] == k9 then table.remove(a.deck, i) end end; AR:Refresh()
+-- c. who did what, from the fight's events alone
+ev = { { k = "hit", a = 1, t = 3, dmg = 10 }, { k = "spell", a = 2, t = 3, dmg = 5 }, { k = "venom", a = 1, t = 4, n = 3 }, { k = "tick", t = 4, dmg = 3, fx = "poison" },
+  { k = "tick", t = 4, dmg = 2, fx = "burn" }, { k = "fx", a = 2, t = 4, fx = "burn", n = 2 }, { k = "tick", t = 4, dmg = 4, fx = "burn" }, { k = "hit", a = 3, t = 1, dmg = 7 },
+  { k = "mend", a = 2, t = 1, heal = 6 }, { k = "tick", t = 1, dmg = 2, fx = "poison" }, { k = "pay", a = 1, d = "x", dmg = 1 }, { k = "regen", t = 2, heal = 3 }, { k = "mend", a = 3, t = 3, heal = 50 }, { k = "miss", a = 1, t = 3 } }
+P2 = { { name = "Pal", q = 2 }, { name = "Friend One", q = 4, label = "Mate" } }
+AR.RELICS = RELICS; AR.FALL_XP = 0.5; rp = AR.ReportOf({ out = "win", won = true, events = ev, rounds = 7, fell = { true }, left = {} }, P2,
+  { xp = 12, rose = { 0, 1 }, cards = { { lv = 3 }, { lv = 9 } }, grew = { { i = 1, item = { d = "mend", lv = 2 } } }, found = { d = "guard", lv = 1 }, told = { relic = "collar", arm = { k = "axe", n = "Old Axe" }, luck = 2 }, boss = { name = "Wolves" } })
+r1, r2 = rp.rows[1], rp.rows[2]
+repC = { r1.dealt == 13 and r1.healed == 0 and r1.taken == 10, r2.dealt == 9 and r2.healed == 9 and r2.taken == 0, r2.mvp == true and r1.mvp == nil, r1.fell == true and r1.xp == 6 and r2.xp == 12, r2.lv == 9 and r1.lv == nil,
+  r1.name == "Pal" and r2.name == "Mate", rp.most == 13 and rp.rounds == 7 and rp.foe == "Wolves" and rp.out == "win" }
+sp = {}; for _, s in ipairs(rp.spoils) do sp[#sp + 1] = s[3] end; spoilsC = table.concat(sp, " | ")
+rl = AR.ReportOf({ out = "loss", won = false, events = ev, rounds = 7, fell = { true, true }, left = {} }, P2, { xp = 0 })
+repC[8] = rl.rows[1].mvp == nil and rl.rows[2].mvp == nil and rl.rows[1].xp == nil and #rl.spoils == 0 and rl.rows[2].dealt == 9
+-- d. on the table: the word across the enemy's side, the light in gold, the report after a moment
+AR.VICTORY = VICTORY; V = AR.VICTORY
+poseD = { AR.WonPose(-1) == nil, select(2, AR.WonPose(0)) == V.from, select(1, AR.WonPose(V.into / 2)) == 0.5, select(1, AR.WonPose(V.into + 0.1)) == 1 and select(2, AR.WonPose(V.into + 0.1)) == 1, AR.WonPose(V.into + V.hold + V.out) == nil }
+fightOut(); F = win.won; E = S.ending
+wonD = { S.state == "over" and S.result.out == "win", E ~= nil and E.res == S.result and E.at == V.report, F ~= nil and F.shown == true and F.word.text == "VICTORY", F.point[2] == win.bossSide, S.glow == "win" and S.heat == 1, win.report == nil or win.report.shown ~= true }
+AR.Tick(nil, 0.08); L = win.heat[1].light.vcolor
+wonD[7] = F.alpha == 0.5 and F.stamp.scale > 1 and L[1] == V.gold[1] and L[2] == V.gold[2] and L[4] > 0
+ticks(1); wonD[8] = F.alpha == 1 and F.stamp.scale == 1 and (win.report == nil or win.report.shown ~= true)
+ticks(V.report - 1.08 + 0.1); B = win.report
+dealt = {}; for i = 1, #S.party do dealt[i] = 0 end
+for _, e in ipairs(S.result.events) do if (e.k == "hit" or e.k == "spell") and e.a <= #S.party and e.t > #S.party then dealt[e.a] = dealt[e.a] + e.dmg end end
+stars, least = 0, true
+for i = 1, #S.party do
+  local r = B.rows[i]
+  if r.star.shown then stars = stars + 1 end
+  if tonumber(r.dealt.text) < math.floor(dealt[i] + 0.5) then least = false end
+end
+bestI = (tonumber(B.rows[1].dealt.text) + (tonumber(B.rows[1].healed.text) or 0) >= tonumber(B.rows[2].dealt.text) + (tonumber(B.rows[2].healed.text) or 0)) and 1 or 2
+boxD = { B ~= nil and B.shown == true and B.title.text == "VICTORY", B.sub.text == S.boss.name .. "  \\194\\183  Round " .. S.result.rounds, B.rows[1].name.text == AR.Shown(S.party[1]) and B.rows[2].name.text == AR.Shown(S.party[2]), B.rows[3].name.shown ~= true and B.rows[3].star.shown ~= true,
+  stars == 1 and B.rows[bestI].star.shown == true, least, B.rows[1].got.text == "+" .. S.xp .. " xp" or string.sub(B.rows[1].got.text, 1, 5) == "Level", B.go.label == "Continue" and B.go.primary == true, win.go.label == "Continue" }
+ticks(1); boxD[10] = F.shown ~= true and B.shown == true
+B.go.onClick(); boxD[11] = S.state == "ready" and B.shown ~= true and S.ending == nil and win.go.label == "Set out"
+AR.Tick(nil, 2); AR.Tick(nil, 0.05); boxD[12] = S.glow == "win" and (S.heat or 0) == 0
+-- e. a click beside the box puts it away and the table stays; the old button goes on
+fightOut(); ticks(V.report + 0.2); awayE = { B.shown == true }
+B.scripts.OnClick(B); awayE[2] = B.shown ~= true and S.state == "over" and S.ending ~= nil
+ticks(1); awayE[3] = B.shown ~= true
+win.go.onClick(); awayE[4] = S.state == "ready" and S.ending == nil
+-- f. a card's level show is seen out first; a redraw away from the fight's end puts all of it away; a fight begun takes the gold
+fightOut(); C[1].lvfx = { on = true, t = -0.7 }; AR.EndShow(S.result)
+lateF = { math.abs(S.ending.at - (0.7 + AR.LVUP.hold + AR.LVUP.fade + V.after)) < 0.0001 }
+C[1].lvfx = nil; ticks(V.report + 0.2); lateF[2] = B.shown ~= true
+S.state, S.result = "ready", nil; AR:Refresh(); lateF[3] = S.ending == nil and F.shown ~= true and B.shown ~= true
+win.go.onClick(); win.go.onClick(); AR.Tick(nil, 0.01); lateF[4] = S.state == "fight" and S.glow == nil and win.heat[1].light.vcolor[1] == AR.HEAT.col[1]
+win.go.onClick(); win.go.onClick()
+-- g. a fight lost: the word across your own side, in red, no gold and no star
+k1.lv, k2.lv = 1, 1; a.lvl = 8; k1.st, k1.sr, k2.st, k2.sr = nil, nil, nil, nil; AR:Refresh(); fightOut()
+lostG = { S.result.out == "loss", F.shown == true and F.word.text == "DEFEAT" and F.point[2] == win.partySide, S.glow == nil, F.word.color[1] == 0.92 }
+ticks(V.report + 0.2); st2 = 0; for i = 1, 2 do if B.rows[i].star.shown then st2 = st2 + 1 end end
+lostG[5] = B.shown == true and B.title.text == "DEFEAT" and st2 == 0 and B.rows[1].got.text == "Fell"
+win.go.onClick(); lostG[6] = S.state == "ready" and B.shown ~= true
+""")
+def all7(name, n):
+    return [ve('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+check('97a the older checks have neither: a fight ends as it did, a use is a use, and a fight\'s result says the turns each card took',
+      all(v is True for v in all7('old97', 8)), all7('old97', 8))
+check('97b a use is worth the ability\'s cooldown in fifths of a use of old (one always on: its pace), never more than the turns its card took, so one of 5 and one of 2 gain alike; what is kept is kept in the old count and shown times five; a fight settled gives each ability what its uses were worth',
+      all(v is True for v in all7('worthB', 10)) and all(v is True for v in all7('gainB', 5)), (all7('worthB', 10), all7('gainB', 5), ve('anyB'), ve('ownD'), ve('o1')))
+check('97c the report is read from the fight\'s events: a hit and a spell are their maker\'s, a lingering hurt\'s tick whoever last put it on that enemy, a tick nobody put there nobody\'s; healing its maker\'s; the star on the most harm and healing together in a fight won only; what was earned; the spoils in their order',
+      all(v is True for v in all7('repC', 8)) and ve('spoilsC') == "Chief's Collar | Old Axe | Guard | 2 lucky finds | Pal: Mend +1", (all7('repC', 8), ve('spoilsC')))
+check('97d a fight won on the table: VICTORY struck across the enemy\'s side, large then at rest; the light in gold; the report a moment later with a row a card, one star, and Continue, which is the table again',
+      all(v is True for v in all7('poseD', 5)) and all(v is True for v in all7('wonD', 8)) and all(v is True for v in all7('boxD', 12)), (all7('poseD', 5), all7('wonD', 8), all7('boxD', 12)))
+check('97e a click beside the report puts it away for good and the fight\'s end stays on the table; a card\'s level show is seen out before the report; a redraw away from the end puts all of it away; a fight begun is red again',
+      all(v is True for v in all7('awayE', 4)) and all(v is True for v in all7('lateF', 4)), (all7('awayE', 4), all7('lateF', 4)))
+check('97f a fight lost: DEFEAT across your own side in red, no gold light, no star, and the report all the same',
+      all(v is True for v in all7('lostG', 6)), all7('lostG', 6))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('97g the guide says both: a use worth the turns the ability takes to come back, and the report at the end of a fight',
+      ' A use is worth the turns the ability takes to come back, so one used seldom grows as fast as one used often.' in GUIDE60 and " A fight's end opens a report: what each card did, a star on the one that did most, and what was won; Continue or a click beside it closes it." in GUIDE60)
 check('96e the guide says Set out and no longer Reveal', 'and press Set out: who you meet is shown' in GUIDE60 and 'Reveal' not in GUIDE60, None)
 check('95c the guide says a mission shows its levels and that Set out asks twice for a party well under', "whether you have met him or not. Its levels stand beside it in the menu, and Set out asks a second click when your party is two levels or more under its first fight. Your cards keep their wounds" in GUIDE60, None)
 check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic, chosen in the small square after FRONT ROW, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
