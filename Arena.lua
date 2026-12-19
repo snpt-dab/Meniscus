@@ -6886,6 +6886,8 @@ AR.QUOTE_ROWS = 5
 function AR.CardLines(f)
     if type(f) ~= "table" then return {} end
     if f.boss or f.foe then
+        -- (on a mission, one never met and never fought: AR.SCOUT)
+        if f.veiled then return { "|cff9a9aa6Not met yet|r" } end
         local lines = {}
         for _, k in ipairs(AR.Tricks(f)) do lines[#lines + 1] = hex(GOLD) .. k[2] .. "|r  " .. k[3] end
         return lines
@@ -14514,6 +14516,23 @@ function AR.ArmList(a, kind)
     end)
     return list
 end
+-- A WEAPON IS THE CARD'S THAT WORE IT (0.1.1103; `AR.BIND`, nil: as it
+-- was). The player, 2026-12-17: "tell me how you feel about making the
+-- weapons and abilities bind on equip", then "bind on equip, for weapons?"
+-- Claude's answer, accepted with the rest on 2026-12-19: weapons only, and
+-- nothing is destroyed. Once a card wears a weapon it is that card's
+-- (`w.b`, the card): it can come off and wait in the inventory, be merged
+-- or discarded, but no other card wears it. One whose card is no longer in
+-- the deck is anyone's again. An ability stays free to move.
+AR.BIND = true
+-- The card a weapon is bound to (`from`: the card holding it now), or nil.
+function AR.ArmOwner(a, w, from)
+    if not AR.BIND or type(a) ~= "table" or type(w) ~= "table" then return nil end
+    local u = w.b
+    if u == nil and type(from) == "table" and from.arm == w then u = from.u end
+    if u == nil then return nil end
+    return AR.Find(a, u)
+end
 -- A weapon given to a card: from the free ones, or from the card `from`
 -- that holds it. What the card held goes back to the free ones. Nothing,
 -- and why, where it can't be: "hands", "gone"; "same" where it holds it.
@@ -14521,6 +14540,7 @@ function AR.ArmGive(a, w, from, card)
     if type(w) ~= "table" or type(card) ~= "table" or AR.Find(a, card.u) ~= card then return nil, "gone" end
     if card.arm == w then return "same" end
     if not AR.ArmFits(AR.OfCard(card, AR.scale or 1)) then return nil, "hands" end
+    if AR.ArmOwner(a, w, from) and AR.ArmOwner(a, w, from) ~= card then return nil, "bound" end
     if from then
         if AR.Find(a, from.u) ~= from or from.arm ~= w then return nil, "gone" end
         from.arm = nil
@@ -14530,8 +14550,12 @@ function AR.ArmGive(a, w, from, card)
         if not at then return nil, "gone" end
         table.remove(a.arms, at)
     end
-    if type(card.arm) == "table" then a.arms[#a.arms + 1] = card.arm end
+    if type(card.arm) == "table" then
+        if AR.BIND and card.arm.b == nil then card.arm.b = card.u end
+        a.arms[#a.arms + 1] = card.arm
+    end
     card.arm = w
+    if AR.BIND then w.b = card.u end
     return w
 end
 -- A card's weapon back among the free ones.
@@ -14539,6 +14563,8 @@ function AR.ArmTake(a, card)
     if type(card) ~= "table" or AR.Find(a, card.u) ~= card or type(card.arm) ~= "table" then return nil end
     local w = card.arm
     card.arm = nil
+    -- (one worn since before the rule is its wearer's as it comes off)
+    if AR.BIND and w.b == nil then w.b = card.u end
     a.arms[#a.arms + 1] = w
     return w
 end
@@ -14554,6 +14580,14 @@ function AR.ArmRows(w)
     }
     for i, l in ipairs(AR.ArmWords(w)) do
         rows[#rows + 1] = { (i == 1 and AR.Ico("micro_stat_melee", { 0.96, 0.36, 0.32 }) or ("|T" .. MEDIA .. "blank.tga:12:12|t")) .. " " .. l, body[1], body[2], body[3] }
+    end
+    -- (won on a mission and not home yet: lost with the mission)
+    if w.run then rows[#rows + 1] = { "At stake", RED[1], RED[2], RED[3] } end
+    -- (whose it is: AR.BIND)
+    local okO, own = pcall(AR.ArmOwner, AR.Bank(), w)
+    if okO and own then
+        local okF, f = pcall(AR.OfCard, own, 1)
+        rows[#rows + 1] = { AR.Ico("micro_bound", GOLD) .. " " .. ((okF and f and AR.Shown(f)) or AR.Shown(own) or "Bound"), GOLD[1], GOLD[2], GOLD[3] }
     end
     return rows
 end
@@ -14667,6 +14701,9 @@ function AR:ArmDrop(w, from, kind, card)
     AR.Sound(got and (kind == "tray" and "unseat" or "seat") or "no")
     if not got and why == "hands" then
         win.line:SetText("Only a humanoid holds a weapon.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    elseif not got and why == "bound" then
+        win.line:SetText("It is another card's.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
 end
@@ -15208,7 +15245,18 @@ AR.ROAD = {
 -- a salve's share of health; `up`: the health one who fell stands up with;
 -- what an elixir, a tonic and a whetstone add, each time; how many supplies
 -- are offered; how near the fight's level its leader is.
-AR.RUN = { arm = 1 / 4, mend = 0.25, up = 0.5, elixir = 0.10, tonic = 0.10, whet = 0.15, picks = 3, near = 2 }
+AR.RUN = { arm = 1 / 4, mend = 0.25, up = 0.5, elixir = 0.10, tonic = 0.10, whet = 0.15, picks = 3, near = 2, again = true, luck = 1 }
+-- THREE MORE OF THE DRAFT, BUILT 0.1.1103 (each Claude's proposal, accepted
+-- with the rest on 2026-12-19; each its own switch):
+--   `AR.RUN.again`: a fight that reaches the round stop is not lost: the
+-- same enemy again, the wounds as they are.
+--   `AR.RUN.luck`: a boss beaten also pays lucky finds (a find's tier
+-- thrown twice, the better kept), one for the first zone, two for the next
+-- pressed on to, and so on; at stake like the weapons until home.
+--   `AR.SCOUT`: what a written creature does is not shown (AR.CardLines)
+-- until you have met it in the game or fought it once on a mission
+-- (`a.roadSeen`). Its name is always shown, and nothing is held back by it.
+AR.SCOUT = true
 AR.SUPPLIES = { "bandage", "salve", "elixir", "tonic", "whetstone" }
 -- (0.1.1100: each with a picture, one of the game's own item icons, by its
 -- file's name. The player: "there's plenty of item icons here". The names
@@ -15249,6 +15297,7 @@ function AR.RoadFoe(e, id, k)
         end
     end
     local real, f = AR.roadBy[e[1]], {}
+    local seen = type(MinimalUIDB) == "table" and type(MinimalUIDB.arena) == "table" and type(MinimalUIDB.arena.roadSeen) == "table" and MinimalUIDB.arena.roadSeen or {}
     if real then
         for key, v in pairs(real) do f[key] = v end
         f.keys = {}
@@ -15267,6 +15316,7 @@ function AR.RoadFoe(e, id, k)
     f.hp = max(1, floor((k or 1) * AR.BaseHealth(lvl) * mul.hp + 0.5))
     f.atk = max(1, floor(AR.BaseHit(lvl) * mul.atk + 0.5))
     f.suit = AR.SuitOf(f)
+    if AR.SCOUT and not seen[e[1]] then f.veiled = true end
     return AR.Shape(f, lvl, k)
 end
 -- Who a mission meets next, by the dice: { run = true, z, zi, ids = which
@@ -15275,6 +15325,12 @@ function AR.RunMeet(a, rng)
     local run = AR.OnRun(a)
     local z = run and AR.ROAD[run.zi or 0]
     if not z then return nil end
+    -- (the same enemy again: a fight that reached the round stop)
+    if type(run.again) == "table" then
+        local m = run.again
+        run.again = nil
+        return m
+    end
     local step = plain(run.step) and run.step or 1
     if step > #z.lv then return { run = true, z = z.zone, zi = run.zi, ids = { 0 }, lv = z.boss[3], lone = true } end
     local L, cands, best, nearest = z.lv[step], {}, nil, {}
@@ -15441,6 +15497,8 @@ function AR.RunEnd(a, how)
             if how == "home" then card.arm.run = nil else card.arm = nil end
         end
     end
+    -- (and the lucky finds its bosses paid)
+    if how == "home" and plain(run.luck) and run.luck > 0 then a.luck = (plain(a.luck) and a.luck or 0) + run.luck end
     a.run = nil
     if type(a.meet) == "table" and a.meet.run then a.meet = nil end
     return n
@@ -15464,15 +15522,35 @@ function AR.RunAfter(a, cards, party, result, rng)
         local f, h = party[i], type(result.hp) == "table" and result.hp[i] or nil
         if f and plain(h) and f.hp > 0 then run.hp[card.u] = max(0, min(1, h / f.hp)) end
     end
+    local z = AR.ROAD[run.zi]
+    -- (fought once, it is known from now on: AR.SCOUT)
+    if AR.SCOUT and z then
+        if type(a.roadSeen) ~= "table" then a.roadSeen = {} end
+        if meet.lone then
+            a.roadSeen[z.boss[1]] = true
+        else
+            for _, n in ipairs(type(meet.ids) == "table" and meet.ids or {}) do
+                if z.foes[n] then a.roadSeen[z.foes[n][1]] = true end
+            end
+        end
+    end
     if not result.won then
+        if AR.RUN.again and result.out == "time" then
+            run.again = { run = true, z = meet.z, zi = meet.zi, ids = meet.ids, lv = meet.lv, lone = meet.lone }
+            told.again = true
+            return told
+        end
         told.over, told.n = "lost", AR.RunEnd(a, "lost")
         return told
     end
-    local z = AR.ROAD[run.zi]
     if meet.lone then
         if type(a.roadWon) ~= "table" then a.roadWon = {} end
         a.roadWon[z.zone] = (plain(a.roadWon[z.zone]) and a.roadWon[z.zone] or 0) + 1
         told.arm = AR.RunArm(a, rng, true)
+        if plain(AR.RUN.luck) and AR.RUN.luck > 0 then
+            told.luck = AR.RUN.luck * ((plain(run.deep) and run.deep or 0) + 1)
+            run.luck = (plain(run.luck) and run.luck or 0) + told.luck
+        end
         -- (those who fell stand up)
         for u, share in pairs(run.hp) do
             if plain(share) and share <= 0 then run.hp[u] = AR.RUN.up end
@@ -15480,6 +15558,7 @@ function AR.RunAfter(a, cards, party, result, rng)
         if AR.ROAD[run.zi + 1] then
             run.gate = true
         else
+            told.home = plain(run.luck) and run.luck or 0
             told.over, told.n = "home", AR.RunEnd(a, "home")
         end
     else
@@ -15558,10 +15637,12 @@ function AR:RunPick(n)
     if not run or S.state ~= "ready" then return end
     if run.gate then
         if n == 1 then
+            local luck = plain(run.luck) and run.luck or 0
             local kept = AR.RunEnd(a, "home") or 0
             self:Refresh()
             AR.Sound("great")
-            win.line:SetText(kept > 0 and (kept .. (kept == 1 and " weapon" or " weapons") .. " brought home.") or "Home.")
+            win.line:SetText((kept > 0 and (kept .. (kept == 1 and " weapon" or " weapons") .. " brought home.") or "Home.")
+                .. (luck > 0 and (" " .. luck .. (luck == 1 and " lucky find." or " lucky finds.")) or ""))
         elseif n == 2 and AR.RunOn(a) then
             self:Refresh()
             AR.Sound("boss")
@@ -15613,7 +15694,12 @@ function AR.RunTell(told)
         win.line:SetText("The mission is lost." .. (n > 0 and (" " .. n .. (n == 1 and " weapon" or " weapons") .. " lost with it.") or ""))
         win.line:SetTextColor(RED[1], RED[2], RED[3])
     elseif told.over == "home" then
-        win.line:SetText("The road ends here." .. (n > 0 and (" " .. n .. (n == 1 and " weapon" or " weapons") .. " brought home.") or ""))
+        local luck = plain(told.home) and told.home or 0
+        win.line:SetText("The road ends here." .. (n > 0 and (" " .. n .. (n == 1 and " weapon" or " weapons") .. " brought home.") or "")
+            .. (luck > 0 and (" " .. luck .. (luck == 1 and " lucky find." or " lucky finds.")) or ""))
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    elseif told.again then
+        win.line:SetText("Nobody won. The same enemy waits.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
 end
@@ -15642,7 +15728,8 @@ function AR.RunBox(want)
         local on = AR.ROAD[run.zi + 1]
         local n = plain(run.won) and run.won or 0
         b.title:SetText(on and on.zone or "")
-        b.note:SetText(n .. (n == 1 and " weapon won" or " weapons won"))
+        local luck = plain(run.luck) and run.luck or 0
+        b.note:SetText(n .. (n == 1 and " weapon won" or " weapons won") .. (luck > 0 and ("  ·  " .. luck .. (luck == 1 and " lucky find" or " lucky finds")) or ""))
         set(1, "Go home", "What you won is yours.")
         set(2, "Press on", "What you won stays at stake.", true)
         set(3, nil)

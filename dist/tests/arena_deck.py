@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; if AR.RUN then AR.RUN.again, AR.RUN.luck = nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -10423,15 +10423,95 @@ check('91a a boss alone enrages from round 20 (the older checks have no enrage):
       all1('old91', 3) == [True, 20, 0.5] and all(v is True for v in all1('rageA', 11)), (all1('old91', 3), all1('rageA', 11), [ee1(n) for n in ('lo0', 'hi0', 'lo20', 'hi20', 'lo25', 'hi25', 'hiB')]))
 check('91b a pack does not enrage, nor a boss before round 20; a party the boss could not bring down in sixty rounds goes down soon after the twentieth; on the table the line says it and nothing faults',
       all(v is True for v in all1('rageB', 3)) and all(v is True for v in all1('rageC', 2)) and all(v is True for v in all1('tabR', 4)), (all1('rageB', 3), all1('rageC', 2), all1('tabR', 4), ee1('rn.rounds'), ee1('rr.rounds'), ee1('rr.out')))
+# 92. FOUR OF CLAUDE'S PROPOSALS, ACCEPTED TOGETHER (0.1.1103). The player: "ok let's try everything as designed and proposed. consider everything you've offered as accepted, and we'll refine from here. leave anything that was implicitly accepted as revertible."
+qr2 = fresh(ZB, three=False, dice=True)
+qe2, qx2 = qr2.eval, qr2.execute
+qx2(ITEMS)
+qx2("""
+old92 = { AR.BIND == nil, AR.SCOUT == nil, AR.RUN.again == nil, AR.RUN.luck == nil, BIND, SCOUT, RUN_AGAIN, RUN_LUCK }
+AR.BIND = BIND; AR.SCOUT = SCOUT; AR.ROAD = ROAD; AR.RUN.again, AR.RUN.luck = RUN_AGAIN, RUN_LUCK; AR.FOE = FOE; AR.CardLines = CARD_LINES
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+BAGS[0][1] = 101; BAGS[0][2] = 102; AR.ArmsScan()
+function seq(list) local i = 0; return function() i = i + 1; return list[((i - 1) % #list) + 1] end end
+-- a. a weapon is the card's that wore it
+k1 = AR.Add(a, { id = 105 }, true); k2 = AR.Add(a, { id = 109 }, true); k3 = AR.Add(a, { id = 105 }, true)
+w = AR.ArmNew(a, 101); v = AR.ArmNew(a, 102)
+free0 = AR.ArmOwner(a, w) == nil and w.b == nil
+g1 = AR.ArmGive(a, w, nil, k1)
+bindA = { free0, g1 == w and w.b == k1.u and AR.ArmOwner(a, w) == k1 }
+r, why = AR.ArmGive(a, w, k1, k2); bindA[3] = r == nil and why == "bound" and k1.arm == w and k2.arm == nil
+t = AR.ArmTake(a, k1); r2, why2 = AR.ArmGive(a, w, nil, k2)
+bindA[4] = t == w and r2 == nil and why2 == "bound" and k2.arm == nil and AR.Loose(a, "arm", w) ~= nil
+rows = AR.ArmRows(w); bindA[5] = string.find(rows[#rows][1], "Kobold Miner", 1, true) ~= nil and string.find(AR.ArmRows(v)[#AR.ArmRows(v)][1], "Kobold Miner", 1, true) == nil
+S.state = "ready"; AR:ArmDrop(w, nil, "card", k2); bindA[6] = win.line.text == "It is another card's." and k2.arm == nil
+bindA[7] = AR.ArmGive(a, w, nil, k1) == w and k1.arm == w
+AR.ArmGive(a, v, nil, k1); bindA[8] = k1.arm == v and v.b == k1.u and w.b == k1.u and AR.Loose(a, "arm", w) ~= nil
+AR.Spend(a, k1.u); bindA[9] = AR.Find(a, k1.u) == nil and AR.ArmOwner(a, w) == nil and AR.ArmGive(a, w, nil, k2) == w and w.b == k2.u
+x = AR.ArmNew(a, 101); AR.BIND = nil; AR.ArmGive(a, x, nil, k3); moved = AR.ArmGive(a, x, k3, k2) == x and x.b == nil; AR.ArmGive(a, x, k2, k3); AR.BIND = BIND
+bindA[10] = moved and select(2, AR.ArmGive(a, x, k3, k2)) == "bound" and AR.ArmTake(a, k3) == x and x.b == k3.u
+bindA[11] = AR.Discard(a, "arm", x) == x
+z = AR.ArmNew(a, 101); AR.BIND = nil; AR.ArmGive(a, z, nil, k3); AR.BIND = BIND; z2 = AR.ArmNew(a, 102); AR.ArmGive(a, z2, nil, k3); bindA[13] = k3.arm == z2 and z.b == k3.u and select(2, AR.ArmGive(a, z, nil, k2)) == "bound"
+y = AR.ArmNew(a, 101); y.run = true; ry = AR.ArmRows(y); y.run = nil; bindA[12] = ry[#ry][1] == "At stake" and AR.ArmRows(y)[#AR.ArmRows(y)][1] ~= "At stake"; AR.Discard(a, "arm", y)
+-- b. the round stop on a mission: the same enemy again
+a.party = {}; a.back = {}; AR.Seat(a, k2.u); AR.Seat(a, k3.u); AR:Refresh()
+run = AR.RunStart(a, 1); a.meet = AR.RunMeet(a, seq({ 0.5, 0.2, 0.9 })); ids0 = table.concat(a.meet.ids, ","); lv0 = a.meet.lv
+party = { { hp = 100 }, { hp = 200 } }
+t1 = AR.RunAfter(a, { k2, k3 }, party, { won = false, out = "time", hp = { 50, 200 }, fell = {}, left = {} }, seq({ 0 }))
+againB = { t1.again == true, t1.over == nil, a.run == run, run.step == 1, run.hp[k2.u] == 0.5, run.pick == nil, type(run.again) == "table" }
+m2 = AR.RunMeet(a, seq({ 0.99 })); againB[8] = table.concat(m2.ids, ",") == ids0 and m2.lv == lv0 and m2.run == true and run.again == nil and AR.RunFoe(a, m2) ~= nil
+AR.RUN.again = nil; t2 = AR.RunAfter(a, { k2, k3 }, party, { won = false, out = "time", hp = { 50, 200 }, fell = {}, left = {} }, seq({ 0 })); AR.RUN.again = RUN_AGAIN
+againB[9] = t2.over == "lost" and a.run == nil
+k2.st, k3.st = nil, nil; run = AR.RunStart(a, 1); a.meet = AR.RunMeet(a, seq({ 0.5 }))
+t3 = AR.RunAfter(a, { k2, k3 }, party, { won = false, out = "loss", hp = { 0, 0 }, fell = {}, left = {} }, seq({ 0 })); againB[10] = t3.over == "lost" and t3.again == nil and a.run == nil
+-- c. a boss pays lucky finds
+luck0 = a.luck; k2.st, k3.st = nil, nil; run = AR.RunStart(a, 1); run.step = 5; a.meet = AR.RunMeet(a, seq({ 0.5 }))
+t4 = AR.RunAfter(a, { k2, k3 }, party, { won = true, out = "win", hp = { 100, 200 }, fell = {}, left = {} }, seq({ 0 }))
+luckC = { t4.luck == 1, run.luck == 1, a.luck == luck0, run.gate == true }
+S.state = "ready"; a.meet = nil; AR:Refresh(); luckC[5] = win.runBox.shown == true and win.runBox.note.text == "1 weapon won  \\194\\183  1 lucky find"
+AR.RunOn(a); run.step = 5; a.meet = AR.RunMeet(a, seq({ 0.5 }))
+t5 = AR.RunAfter(a, { k2, k3 }, party, { won = true, out = "win", hp = { 100, 200 }, fell = {}, left = {} }, seq({ 0 }))
+luckC[6] = t5.luck == 2 and run.luck == 3 and a.luck == luck0
+AR:Refresh(); win.runBox.opt[1].onClick(); luckC[7] = a.run == nil and a.luck == luck0 + 3 and win.line.text == "2 weapons brought home. 3 lucky finds."
+k2.st, k3.st = nil, nil; run = AR.RunStart(a, 1); run.luck = 5; AR.RunEnd(a, "quit"); luckC[8] = a.luck == luck0 + 3
+AR.RUN.luck = nil; k2.st, k3.st = nil, nil; run = AR.RunStart(a, 1); run.step = 5; a.meet = AR.RunMeet(a, seq({ 0.5 }))
+t6 = AR.RunAfter(a, { k2, k3 }, party, { won = true, out = "win", hp = { 100, 200 }, fell = {}, left = {} }, seq({ 0 })); AR.RUN.luck = RUN_LUCK
+luckC[9] = t6.luck == nil and run.luck == nil; AR.RunEnd(a, "quit"); a.meet = nil
+-- d. what an enemy never met does is not shown
+a.roadSeen = nil; Z = AR.ROAD[1]
+kt = AR.RoadFoe(Z.foes[2], -102, 1); sp = AR.RoadFoe(Z.foes[1], -101, 1); hg = AR.RoadFoe(Z.boss, -100, 1); vc = AR.RoadFoe(AR.ROAD[2].boss, -200, 1)
+pk = AR.Pack(nil, "T", { kt, kt, kt }); vb = AR.Boss(vc)
+scoutD = { kt.veiled == true, sp.veiled == nil, hg.veiled == nil, vc.veiled == true, pk.list[1].veiled == true and #AR.CardLines(pk.list[1]) == 1 and string.find(AR.CardLines(pk.list[1])[1], "Not met yet", 1, true) ~= nil,
+  vb.veiled == true and #AR.CardLines(vb) == 1, (AR.CardLines(AR.Boss(hg))[1] == nil or string.find(AR.CardLines(AR.Boss(hg))[1], "Not met yet", 1, true) == nil) and #AR.CardLines(AR.Boss(AR.RoadFoe(Z.boss, -100, 1))) == #AR.CardLines(AR.Boss(AR.Fighter(109, 1))) + 1 }
+k2.st, k3.st = nil, nil; run = AR.RunStart(a, 1); a.meet = { run = true, z = "Elwynn Forest", zi = 1, ids = { 2, 3 }, lv = 6 }
+AR.RunAfter(a, { k2, k3 }, party, { won = false, out = "loss", hp = { 0, 0 }, fell = {}, left = {} }, seq({ 0 }))
+kt2 = AR.RoadFoe(Z.foes[2], -102, 1); other = AR.RoadFoe(Z.foes[4], -104, 1)
+scoutD[8] = a.roadSeen["Kobold Tunneler"] == true and a.roadSeen["Stonetusk Boar"] == true and kt2.veiled == nil and other.veiled == true
+AR.SCOUT = nil; scoutD[9] = AR.RoadFoe(Z.foes[4], -104, 1).veiled == nil; AR.SCOUT = SCOUT
+""")
+def all2(name, n):
+    return [qe2('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+def ok2(name, n):
+    return all(v is True for v in all2(name, n))
+check('92a each of the four has its switch, on as shipped, and the older checks run with all four off',
+      all2('old92', 8) == [True, True, True, True, True, True, True, 1], all2('old92', 8))
+check('92b a weapon is the card\'s that wore it: no other card takes it, from the card or from the inventory, and the table says why; it comes off and goes back on its own card; its tooltip says whose; with its card gone it is anyone\'s; one worn since before the rule is bound as it comes off; it can still be discarded; one won on a mission and not home yet says it is at stake',
+      ok2('bindA', 13), all2('bindA', 13))
+check('92c on a mission a fight that reaches the round stop is not lost: the mission stands, the wounds are kept, nothing is offered, and the same enemy is met again; a fight lost is lost; without the switch the stop is a loss',
+      ok2('againB', 10), all2('againB', 10))
+check('92d a boss beaten pays lucky finds, one more for every zone pressed on, kept apart until home; the box says so; home pays them, giving up does not; without the switch none',
+      ok2('luckC', 9), (all2('luckC', 9), qe2('win.line.text')))
+check('92e what a written creature does is not shown until it is fought once on a mission; one the book has is shown whole; its name always; without the switch all are shown',
+      ok2('scoutD', 9), all2('scoutD', 9))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('92f the guide says a weapon is its first wearer\'s, that a boss pays luck, that a fight at the round stop is fought again, and that an unmet creature hides what it does', "held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear, on" in GUIDE60 and "gives no ability. A boss also pays luck, more the further you press on, and at stake as the weapons are. A fight nobody has won by round 60 is fought again. What a creature you have never met does is hidden until you have fought it once." in GUIDE60, None)
 check('91c the guide says a boss alone enrages, and from when', "or in the place of one that fell. A boss alone enrages instead: from round 20 its attacks land harder with every round." in GUIDE60, None)
 check('90e the guide says that a fight that drags draws more of a pack, and from when', 'and the fight is won when all of them are down. A fight that drags draws more of a pack: from round 20 one more joins as each round begins, in a place the pack left free or in the place of one that fell.' in GUIDE60, None)
 code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
 check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
-check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "A mission gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. A mission is a road of zones, chosen in the zone's menu, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'A mission costs each card one pip of vigor a zone, and gives no ability.",' in GUIDE60, None)
+check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "A mission gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. A mission is a road of zones, chosen in the zone's menu, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'A mission costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
 check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
-check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. Clear, on a card's page, empties that card's slots, and Clear slots, over the deck, every card's (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
+check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear, on a card's page, empties that card's slots, and Clear slots, over the deck, every card's (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
 check('85h the guide says where a card is renamed and which keep their names', "at the tier for what it does for the card. Click a card's name on its page to rename the card; a rare, an earned card and a friend's card keep theirs. Every level" in GUIDE60)
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
 check('82g the guide says what the row is', "The row of chips under a card's discs is its five stats; a green number has points spent on it." in GUIDE60, None)
