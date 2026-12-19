@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1107] = {
+        "Curios: an enemy's card now shows the level it fights at, which is the level you chose, instead of the creature's level in the world.",
+        "Curios: with enemies turned up, the heading shows the zone and level.",
+        "Curios: Reveal is now Set out.",
+        "Curios: a Reset vigor button for testing, left of Bestiary.",
+    },
     [1106] = {
         "Curios: a mission far above your party now warns you. The line under the table shows its levels against yours in red, and Set out asks for a second click.",
     },
@@ -1421,7 +1427,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041, 1044, 1045, 1046, 1047, 1050, 1051, 1054, 1055, 1056, 1057, 1058, 1059, 1060, 1063, 1064, 1065, 1067, 1070, 1071, 1072, 1074, 1077, 1078, 1081, 1082, 1083, 1085, 1087, 1088, 1089, 1090, 1091, 1092, 1093, 1097, 1098, 1099, 1100, 1101, 1102, 1103, 1104, 1105, 1106 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041, 1044, 1045, 1046, 1047, 1050, 1051, 1054, 1055, 1056, 1057, 1058, 1059, 1060, 1063, 1064, 1065, 1067, 1070, 1071, 1072, 1074, 1077, 1078, 1081, 1082, 1083, 1085, 1087, 1088, 1089, 1090, 1091, 1092, 1093, 1097, 1098, 1099, 1100, 1101, 1102, 1103, 1104, 1105, 1106, 1107 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

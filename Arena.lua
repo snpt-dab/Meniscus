@@ -1341,12 +1341,15 @@ function AR.FoeMatch(foe, lvl, ids)
         m.hp, m.atk = max(1, floor(m.hp * kh + 0.5)), max(1, floor(m.atk * ka + 0.5))
         if m.spell then m.spell = max(1, floor(m.spell * ka + 0.5)) end
         hp, atk = hp + m.hp, atk + m.atk
+        -- (the level it is a match for, which its card says: 0.1.1107)
+        if plain(lvl) then m.mlv = lvl end
     end
     if foe.list then foe.might = hp * atk end
     -- (those who may come later are a match the same)
     for _, m in ipairs(type(foe.aid) == "table" and foe.aid or {}) do
         m.hp, m.atk = max(1, floor(m.hp * kh + 0.5)), max(1, floor(m.atk * ka + 0.5))
         if m.spell then m.spell = max(1, floor(m.spell * ka + 0.5)) end
+        if plain(lvl) then m.mlv = lvl end
     end
     return foe
 end
@@ -8347,7 +8350,15 @@ local function fillCard(c, f)
     c.artFill(col[1] * 0.16 + 0.03, col[2] * 0.16 + 0.03, col[3] * 0.16 + 0.03, 1)
     c.spot:SetVertexColor(col[1], col[2], col[3], 0.28)
     c.name:SetText(AR.Shown(f))
-    c.badge:SetText(f.boss and "BOSS" or ("Lv " .. (f.foe and f.lvl or f.clv or 1)))
+    -- (AN ENEMY'S CARD SAYS THE LEVEL IT FIGHTS AT, 0.1.1107. The player,
+    -- with a picture of four owls marked Lv 6: "i selected Teldrassil level
+    -- 2, and this is the outcome". Measured: the four were as strong as a
+    -- pack of level 2 is made (AR.FoeMatch; their health and attack came to
+    -- 5472, level 2's match is 4813 to 6126, level 3's begins at 8732), and
+    -- only the badge said the creature's level in the world. Since a pack is
+    -- a match for the level chosen whatever its creatures are, that level
+    -- is the one to say: `mlv`. With no match made, the creature's own.)
+    c.badge:SetText(f.boss and "BOSS" or ("Lv " .. (f.foe and (f.mlv or f.lvl) or f.clv or 1)))
     if f.pc then
         local word = f.cls and (f.cls:sub(1, 1) .. f.cls:sub(2):lower()) or "Adventurer"
         c.kind:SetText("Player · " .. word)
@@ -8361,7 +8372,7 @@ local function fillCard(c, f)
     local rw = AR.RANK_WORD[f.rank or ""]
     -- (a boss is its creature as it is in the world, and says that level;
     -- a card of yours has one level, its own, in the badge: 0.1.966)
-    c.level:SetText(f.boss and ("Lv " .. f.lvl .. (rw and ("  " .. hex(GOLD) .. rw .. "|r") or "")) or (rw and (hex(GOLD) .. rw .. "|r") or ""))
+    c.level:SetText(f.boss and ("Lv " .. (f.mlv or f.lvl) .. (rw and ("  " .. hex(GOLD) .. rw .. "|r") or "")) or (rw and (hex(GOLD) .. rw .. "|r") or ""))
     local quote = AR.Quote(f.id)
     c.quote:SetText(quote and ("\"" .. quote .. "\"") or "")
     -- (the foot: a card's tier, in its colour. A boss has nothing there: its
@@ -9903,7 +9914,10 @@ function AR:Refresh()
         if not okM and MinimalUIDB then MinimalUIDB.arenamergefail = tostring(errM) end
     end
     win.go:SetShown(S.land ~= nil or S.boss ~= nil)
-    win.go:SetLabel(ready and (locked and "Fight!" or "Reveal") or (fighting and "Skip" or "Continue"))
+    -- ("Set out" was "Reveal" until 0.1.1107. The player: "let's also change
+    -- "Reveal" to something more adventurous. Set Out sounds fine for
+    -- everything, really.")
+    win.go:SetLabel(ready and (locked and "Fight!" or "Set out") or (fighting and "Skip" or "Continue"))
     win.go:SetEnabled(not ready or #(S.party or {}) > 0)
     win.go:Repaint()
     do
@@ -9912,6 +9926,9 @@ function AR:Refresh()
         -- (and the party's relic: AR.RELICS)
         okR, errR = pcall(AR.RelicSync)
         if not okR and MinimalUIDB then MinimalUIDB.arenarelicfail = tostring(errR) end
+        -- (and where the party is, with the menus away: AR.WhereSync)
+        okR, errR = pcall(AR.WhereSync)
+        if not okR and MinimalUIDB then MinimalUIDB.arenawherefail = tostring(errR) end
     end
 end
 
@@ -13672,6 +13689,7 @@ local function build()
     end, { h = 22, pad = 22, minW = 0 })
     back:SetPoint("TOPRIGHT", win, "TOPRIGHT", -20, -((ns.SHELL_H or 92) - 32))
     win.shell:Lift(back)
+    win.back = back
     -- the table: the party's side on the left, the boss's on the right
     local function side(x, w, h, label)
         local p = CreateFrame("Frame", nil, win)
@@ -14229,6 +14247,8 @@ local function build()
         if not okR and MinimalUIDB then MinimalUIDB.arenarunfail = tostring(errR) end
         okR, errR = pcall(AR.RelicMake)
         if not okR and MinimalUIDB then MinimalUIDB.arenarelicfail = tostring(errR) end
+        okR, errR = pcall(AR.TestMake)
+        if not okR and MinimalUIDB then MinimalUIDB.arenawherefail = tostring(errR) end
     end
     -- (the explorer's cards in a few words, left of the pills; pointed at,
     -- it lists the zones)
@@ -15397,6 +15417,48 @@ function AR.RelicShow(e, quiet)
     float(c, "Stands", GOLD)
     AR.Sound("mend")
 end
+-- WHERE, WITH THE MENUS AWAY (0.1.1107). The zone's menu and the level's
+-- are put away while a foe is turned up, and the heading said "ZONE" and
+-- nothing else. The player, with a picture: "there's no ZONE info at the
+-- top, just the word ZONE, after revealing the cards". So then the heading
+-- says the zone and the level in plain words, where the menus stood.
+function AR.WhereSync()
+    local side = win and win.bossSide
+    if not side then return end
+    if not side.where then
+        side.where = text(side, 10, false, T.text)
+        side.where:SetPoint("TOPLEFT", side, "TOPLEFT", PAD + 44, -8)
+    end
+    local a = AR.Bank()
+    local meet = a and type(a.meet) == "table" and a.meet or nil
+    if not meet or (win.lands and win.lands:IsShown()) then
+        side.where:Hide()
+        return
+    end
+    local zone = str(meet.z) and meet.z or (S.land and S.land.name) or ""
+    side.where:SetText((meet.run and "Mission: " or "") .. zone .. (plain(meet.lv) and ("  ·  Lv " .. meet.lv) or ""))
+    side.where:Show()
+end
+-- FOR TESTING (0.1.1107; `AR.TESTING`, nil: none of it). The player: "for
+-- now, give me a button to reset vigor pips while i test". A pill left of
+-- "Bestiary" at the window's head: every card of the deck rested, at any
+-- time. To go when the testing is done.
+AR.TESTING = true
+function AR:VigorFill()
+    local a = AR.Bank()
+    if not a then return false end
+    for _, card in ipairs(a.deck) do card.st, card.sr = nil, nil end
+    self:Refresh()
+    AR.Sound("mend")
+    return true
+end
+function AR.TestMake()
+    if not AR.TESTING or not win or win.vigorAll or not win.back then return end
+    local p = ns.Pill(win, "Reset vigor", function() AR:VigorFill() end, { h = 22, pad = 22, minW = 0 })
+    p:SetPoint("RIGHT", win.back, "LEFT", -8, 0)
+    if win.shell and win.shell.Lift then win.shell:Lift(p) end
+    win.vigorAll = p
+end
 -- THE SLOT: a small square after the front row's heading, shown once a
 -- relic is owned: the picture of the one carried, dim with none. A click
 -- lists those owned, the others by their boss's name, and "None".
@@ -16058,7 +16120,7 @@ function AR.RunSync()
         local lv = AR.RunUnder(a, S.party)
         if not lv then S.setArmed = nil end
         if not met then
-            win.go:SetLabel(run and "Reveal" or (S.setArmed and "Set out anyway" or "Set out"))
+            win.go:SetLabel(S.setArmed and "Set out anyway" or "Set out")
             win.go:Repaint()
         end
         if lv then
