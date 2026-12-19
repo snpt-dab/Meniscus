@@ -3107,6 +3107,8 @@ function AR.Battle(party, boss, rng, tell, choose)
         N = #all
     end
     local st, ev = {}, (type(tell) == "table" and tell) or (tell and {} or nil)
+    -- (the party's relic: AR.RELICS)
+    st.relic = AR.RELICS and type(party) == "table" and type(party.relic) == "string" and AR.RELICS[party.relic] and party.relic or nil
     for i, f in ipairs(all) do st[i] = { hp = f.hp, max = f.hp, tick = 0, tickDmg = 0, weak = 0, hexed = 0, guard = 0, wary = 0, cd = {}, fx = {} } end
     -- (an enemy's `stunned` is a count of the blows it loses, a card's a
     -- yes or no; a boss strikes AR.BLOWS times a round, one of a pack once)
@@ -3280,12 +3282,23 @@ function AR.Battle(party, boss, rng, tell, choose)
     local function stands(a, t) return AR.Stands(all[a].suit, all[t].suit) end
     local function edge(a, t) return 1 + AR.EDGE * stands(a, t) end
     local function drop(i)
+        -- (the Collar: the first of the party to fall stands again, once)
+        if i <= n and st.relic == "collar" and not st.stood then
+            st.stood = true
+            st[i].hp = max(1, floor(st[i].max * AR.RELICS.collar.up))
+            say({ k = "stand", t = i, hp = st[i].hp })
+            return
+        end
         st[i].hp, st[i].dead = 0, true
         if i <= n then
             standing = standing - 1
             fell[i] = true
         else
             alive = alive - 1
+            -- (the Banner: every enemy down, the party's attacks harder)
+            if st.relic == "banner" then
+                for j = 1, n do st[j].zeal = min(AR.RELICS.banner.most, (st[j].zeal or 0) + AR.RELICS.banner.by) end
+            end
         end
         say({ k = "down", t = i, round = round })
     end
@@ -3584,6 +3597,8 @@ function AR.Battle(party, boss, rng, tell, choose)
         if hf > 0 then raw = raw + me.max * hf * dice * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m end
         -- (a boss enraged: AR.ENRAGE)
         if me.rage then raw = raw * me.rage end
+        -- (the party's Banner: AR.RELICS)
+        if me.zeal then raw = raw * (1 + me.zeal) end
         local dmg = max(1, floor(raw))
         local sh, soak = him.fx.shield, nil
         if sh then
@@ -3779,6 +3794,8 @@ function AR.Battle(party, boss, rng, tell, choose)
             if not out(i) then order[#order + 1], dice[i] = i, rng() end
         end
         table.sort(order, function(x, y)
+            -- (the Compass: in round 1 the party before any enemy)
+            if round == 1 and st.relic == "compass" and (x <= n) ~= (y <= n) then return x <= n end
             if quick[x] ~= quick[y] then return quick[x] > quick[y] end
             return dice[x] < dice[y]
         end)
@@ -5781,6 +5798,7 @@ function AR.Words(e, all)
     elseif e.k == "leave" then return A .. " withdraws from the fight."
     elseif e.k == "join" then return D .. " joins the fight."
     elseif e.k == "rage" then return D .. " is enraged."
+    elseif e.k == "stand" then return D .. " stands again."
     elseif e.k == "time" then return (type(all) == "table" and all[#all] and all[#all].foe) and "Time! The pack still stands." or "Time! The boss still stands." end
     return ""
 end
@@ -9672,6 +9690,10 @@ function AR.Setup(a)
         local okR, errR = pcall(AR.RunParty, a, S.cards, S.party)
         if not okR and MinimalUIDB then MinimalUIDB.arenarunfail = tostring(errR) end
     end
+    do
+        local okK, rk = pcall(AR.RelicWorn, a)
+        S.party.relic = okK and rk or nil
+    end
     AR.spots = AR.Spots(S.party)
     AR.lands = AR.lands or AR.Lands(AR.ladder)
     if not AR.byId then
@@ -9887,6 +9909,9 @@ function AR:Refresh()
     do
         local okR, errR = pcall(AR.RunSync)
         if not okR and MinimalUIDB then MinimalUIDB.arenarunfail = tostring(errR) end
+        -- (and the party's relic: AR.RELICS)
+        okR, errR = pcall(AR.RelicSync)
+        if not okR and MinimalUIDB then MinimalUIDB.arenarelicfail = tostring(errR) end
     end
 end
 
@@ -12828,6 +12853,10 @@ function AR.Step(e, quiet)
         local okJ, errJ = pcall(AR.JoinShow, e, quiet)
         if not okJ and MinimalUIDB then MinimalUIDB.arenajoinfail = tostring(errJ) end
     end
+    if e.k == "stand" then
+        local okS, errS = pcall(AR.RelicShow, e, quiet)
+        if not okS and MinimalUIDB then MinimalUIDB.arenarelicfail = tostring(errS) end
+    end
     if e.k == "rage" and not quiet then
         local okG, errG = pcall(AR.RageShow, e)
         if not okG and MinimalUIDB then MinimalUIDB.arenaragefail = tostring(errG) end
@@ -14187,6 +14216,8 @@ local function build()
     do
         local okR, errR = pcall(AR.RunMake)
         if not okR and MinimalUIDB then MinimalUIDB.arenarunfail = tostring(errR) end
+        okR, errR = pcall(AR.RelicMake)
+        if not okR and MinimalUIDB then MinimalUIDB.arenarelicfail = tostring(errR) end
     end
     -- (the explorer's cards in a few words, left of the pills; pointed at,
     -- it lists the zones)
@@ -15257,6 +15288,151 @@ AR.RUN = { arm = 1 / 4, mend = 0.25, up = 0.5, elixir = 0.10, tonic = 0.10, whet
 -- until you have met it in the game or fought it once on a mission
 -- (`a.roadSeen`). Its name is always shown, and nothing is held back by it.
 AR.SCOUT = true
+-- THE PARTY'S RELIC (0.1.1104; `AR.RELICS`, nil: none of it). The player
+-- had asked for a third kind of thing beside abilities and weapons; Claude:
+-- one for the whole party, from bosses only, one slot on the party and
+-- none on a card ("i like this idea"). Proposed in full 2026-12-19 and
+-- answered "Build it", with one doubt, left as it is: "the war banner is
+-- useless against a boss ... if we can't swap that out during a RL run,
+-- then it kind of sucks except for i guess an easier time making it TO the
+-- boss. maybe i'm talking myself into it being ok after all."
+-- A relic changes how a fight goes and is never used up. Each written
+-- boss has one of its own and gives it the first time it is beaten, for
+-- sure; it is at stake like the weapons (`run.relics`) and the deck's once
+-- home (`a.relics`), never given twice. The party carries one (`a.relic`),
+-- changed between fights and not on a mission (AR.Locked); in free play
+-- too. Names, effects, numbers and pictures: Claude's.
+--   collar: the first of the party to fall in a fight stands again at
+-- `up` of its health, once (AR.Battle's `drop`).
+--   compass: in round 1 the party acts before any enemy (the round's sort).
+--   banner: each enemy down, the party's attacks `by` harder for the rest
+-- of the fight, to `most` (`st.zeal`, read where a blow is worked out).
+AR.RELICS = {
+    collar = { name = "Chief's Collar", icon = "inv_jewelry_necklace_02", boss = "Hogger", up = 0.25, line = "Once a fight, your first card to fall stands again at a quarter health" },
+    compass = { name = "Smuggler's Compass", icon = "inv_misc_pocketwatch_01", boss = "Edwin VanCleef", line = "In round 1 your cards act before any enemy" },
+    banner = { name = "War Banner", icon = "inv_banner_03", boss = "Gath'Ilzogg", by = 0.10, most = 0.50, line = "Each enemy that falls: your attacks 10% harder, up to 50%" },
+}
+AR.RELIC_ORDER = { "collar", "compass", "banner" }
+function AR.RelicHas(a, k)
+    return AR.RELICS ~= nil and type(a) == "table" and type(a.relics) == "table" and a.relics[k] == true and AR.RELICS[k] ~= nil
+end
+-- The one the party carries: its key, or nil.
+function AR.RelicWorn(a)
+    if type(a) ~= "table" or not str(a.relic) or not AR.RelicHas(a, a.relic) then return nil end
+    return a.relic
+end
+-- Carried (`k` nil: none). Not with a party locked in or on a mission.
+function AR.RelicWear(a, k)
+    if type(a) ~= "table" or not AR.RELICS then return nil, "none" end
+    if AR.Locked(a) then return nil, "locked" end
+    if k ~= nil and not AR.RelicHas(a, k) then return nil, "none" end
+    a.relic = k
+    return true
+end
+-- The relic of a zone's boss: its key, or nil.
+function AR.RelicOf(zi)
+    local z = AR.RELICS and AR.ROAD and AR.ROAD[zi or 0]
+    if not z then return nil end
+    for _, k in ipairs(AR.RELIC_ORDER) do
+        if AR.RELICS[k].boss == z.boss[1] then return k end
+    end
+    return nil
+end
+-- Those a mission has won, as words for the line (" Name." each), or "".
+function AR.RelicNames(run)
+    local s = ""
+    if not AR.RELICS or type(run) ~= "table" or type(run.relics) ~= "table" then return s end
+    for _, k in ipairs(AR.RELIC_ORDER) do
+        if run.relics[k] then s = s .. " " .. AR.RELICS[k].name .. "." end
+    end
+    return s
+end
+-- The Collar on the table: the card's health again, a word over it.
+function AR.RelicShow(e, quiet)
+    if type(e) ~= "table" or not plain(e.t) or not S.party then return end
+    local c = cardOf(e.t)
+    if not (c and c.f) then return end
+    if plain(e.hp) then setHealth(c, e.hp) end
+    if quiet then return end
+    float(c, "Stands", GOLD)
+    AR.Sound("mend")
+end
+-- THE SLOT: a small square after the front row's heading, shown once a
+-- relic is owned: the picture of the one carried, dim with none. A click
+-- lists those owned, the others by their boss's name, and "None".
+AR.RELIC_AT = { x = 72, size = 16 }
+function AR.RelicIcon(k)
+    return "Interface\\Icons\\" .. AR.RELICS[k].icon
+end
+function AR.RelicMake()
+    if not win or win.relic or not AR.RELICS then return end
+    local b = CreateFrame("Button", nil, win)
+    b:SetSize(AR.RELIC_AT.size, AR.RELIC_AT.size)
+    b:SetPoint("TOPLEFT", win, "TOPLEFT", PARTY_X + PAD + PW + COL_GAP + AR.RELIC_AT.x, -(TOP + 5))
+    b:SetFrameLevel(win:GetFrameLevel() + 3)
+    ns.RoundedRect(b, -6, -1, 4, 0.20, 0.20, 0.23, 1)
+    b.pic = b:CreateTexture(nil, "ARTWORK")
+    b.pic:SetAllPoints(b)
+    b:SetScript("OnClick", function() AR:RelicMenu() end)
+    b:SetScript("OnEnter", function(self) AR.RelicTip(self) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:Hide()
+    win.relic = b
+end
+function AR.RelicSync()
+    local b = win and win.relic
+    if not b then return end
+    local a, any = AR.Bank(), false
+    for _, k in ipairs(AR.RELICS and AR.RELIC_ORDER or {}) do
+        if AR.RelicHas(a, k) then any = true end
+    end
+    b:SetShown(any)
+    if not any then return end
+    local k = AR.RelicWorn(a)
+    if k then
+        b.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        if b.pic:SetTexture(AR.RelicIcon(k)) == false then b.pic:SetTexture(MEDIA .. "micro_legacy.tga") end
+        b.pic:SetAlpha(1)
+    else
+        b.pic:SetTexCoord(0, 1, 0, 1)
+        b.pic:SetTexture(MEDIA .. "micro_legacy.tga")
+        b.pic:SetAlpha(0.35)
+    end
+end
+function AR.RelicTip(b)
+    local a = AR.Bank()
+    local k = a and AR.RelicWorn(a)
+    local R = k and AR.RELICS[k]
+    if not R then return AR.ShowTip(b, { { "Relic", 0.6, 0.6, 0.65 } }) end
+    return AR.ShowTip(b, { { R.name, GOLD[1], GOLD[2], GOLD[3] }, { R.line, 0.86, 0.86, 0.9 } })
+end
+function AR:RelicMenu()
+    local a = AR.Bank()
+    if not a or not win or not win.relic or not AR.RELICS then return end
+    if S.state ~= "ready" or AR.Locked(a) then
+        AR.Sound("no")
+        return
+    end
+    local o = {}
+    for _, k in ipairs(AR.RELIC_ORDER) do
+        local R = AR.RELICS[k]
+        if AR.RelicHas(a, k) then
+            o[#o + 1] = { key = k, label = R.name, icon = AR.RelicIcon(k), iconElse = MEDIA .. "micro_legacy.tga" }
+        else
+            o[#o + 1] = { key = "?" .. k, label = R.boss, icon = MEDIA .. "micro_help.tga", tint = { 0.5, 0.5, 0.55 } }
+        end
+    end
+    o[#o + 1] = { key = "none", label = "None" }
+    ns.OpenMenu(win.relic, o, AR.RelicWorn(a) or "none", function(key) AR:RelicPick(key) end, 150, true)
+end
+function AR:RelicPick(key)
+    local a = AR.Bank()
+    if not a then return end
+    local k = key ~= "none" and key or nil
+    local ok = AR.RelicWear(a, k)
+    AR.Sound(ok and (k and "seat" or "unseat") or "no")
+    self:Refresh()
+end
 AR.SUPPLIES = { "bandage", "salve", "elixir", "tonic", "whetstone" }
 -- (0.1.1100: each with a picture, one of the game's own item icons, by its
 -- file's name. The player: "there's plenty of item icons here". The names
@@ -15499,6 +15675,16 @@ function AR.RunEnd(a, how)
     end
     -- (and the lucky finds its bosses paid)
     if how == "home" and plain(run.luck) and run.luck > 0 then a.luck = (plain(a.luck) and a.luck or 0) + run.luck end
+    -- (and their relics; the first is carried at once)
+    if how == "home" and AR.RELICS and type(run.relics) == "table" then
+        if type(a.relics) ~= "table" then a.relics = {} end
+        for _, k in ipairs(AR.RELIC_ORDER) do
+            if run.relics[k] then
+                a.relics[k] = true
+                if AR.RelicWorn(a) == nil then a.relic = k end
+            end
+        end
+    end
     a.run = nil
     if type(a.meet) == "table" and a.meet.run then a.meet = nil end
     return n
@@ -15547,6 +15733,13 @@ function AR.RunAfter(a, cards, party, result, rng)
         if type(a.roadWon) ~= "table" then a.roadWon = {} end
         a.roadWon[z.zone] = (plain(a.roadWon[z.zone]) and a.roadWon[z.zone] or 0) + 1
         told.arm = AR.RunArm(a, rng, true)
+        -- (and the boss's relic, the first time: AR.RELICS)
+        local rk = AR.RelicOf(run.zi)
+        if rk and not AR.RelicHas(a, rk) and not (type(run.relics) == "table" and run.relics[rk]) then
+            if type(run.relics) ~= "table" then run.relics = {} end
+            run.relics[rk] = true
+            told.relic = rk
+        end
         if plain(AR.RUN.luck) and AR.RUN.luck > 0 then
             told.luck = AR.RUN.luck * ((plain(run.deep) and run.deep or 0) + 1)
             run.luck = (plain(run.luck) and run.luck or 0) + told.luck
@@ -15559,6 +15752,7 @@ function AR.RunAfter(a, cards, party, result, rng)
             run.gate = true
         else
             told.home = plain(run.luck) and run.luck or 0
+            told.relics = AR.RelicNames(run)
             told.over, told.n = "home", AR.RunEnd(a, "home")
         end
     else
@@ -15638,11 +15832,12 @@ function AR:RunPick(n)
     if run.gate then
         if n == 1 then
             local luck = plain(run.luck) and run.luck or 0
+            local relics = AR.RelicNames(run)
             local kept = AR.RunEnd(a, "home") or 0
             self:Refresh()
             AR.Sound("great")
             win.line:SetText((kept > 0 and (kept .. (kept == 1 and " weapon" or " weapons") .. " brought home.") or "Home.")
-                .. (luck > 0 and (" " .. luck .. (luck == 1 and " lucky find." or " lucky finds.")) or ""))
+                .. (luck > 0 and (" " .. luck .. (luck == 1 and " lucky find." or " lucky finds.")) or "") .. relics)
         elseif n == 2 and AR.RunOn(a) then
             self:Refresh()
             AR.Sound("boss")
@@ -15696,7 +15891,11 @@ function AR.RunTell(told)
     elseif told.over == "home" then
         local luck = plain(told.home) and told.home or 0
         win.line:SetText("The road ends here." .. (n > 0 and (" " .. n .. (n == 1 and " weapon" or " weapons") .. " brought home.") or "")
-            .. (luck > 0 and (" " .. luck .. (luck == 1 and " lucky find." or " lucky finds.")) or ""))
+            .. (luck > 0 and (" " .. luck .. (luck == 1 and " lucky find." or " lucky finds.")) or "") .. (str(told.relics) and told.relics or ""))
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    elseif told.relic and AR.RELICS and AR.RELICS[told.relic] then
+        -- (a boss's relic, won and at stake until home)
+        win.line:SetText(AR.RELICS[told.relic].name .. ".")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     elseif told.again then
         win.line:SetText("Nobody won. The same enemy waits.")

@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; if AR.RUN then AR.RUN.again, AR.RUN.luck = nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; if AR.RUN then AR.RUN.again, AR.RUN.luck = nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -10502,13 +10502,122 @@ check('92d a boss beaten pays lucky finds, one more for every zone pressed on, k
       ok2('luckC', 9), (all2('luckC', 9), qe2('win.line.text')))
 check('92e what a written creature does is not shown until it is fought once on a mission; one the book has is shown whole; its name always; without the switch all are shown',
       ok2('scoutD', 9), all2('scoutD', 9))
+# 93. THE PARTY'S RELIC (0.1.1104). Claude's proposal, answered "Build it."
+rr3 = fresh(ZB, three=False, dice=True)
+re3, rx3 = rr3.eval, rr3.execute
+rx3("""
+old93 = { AR.RELICS == nil, type(RELICS) == "table" and RELICS.collar ~= nil and RELICS.compass ~= nil and RELICS.banner ~= nil }
+AR.RELICS = RELICS; AR.ROAD = ROAD; AR.FOE = FOE; AR.PACK_ROW = PACK_ROW; AR.RUN.luck = RUN_LUCK
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+function seq(list) local i = 0; return function() i = i + 1; return list[((i - 1) % #list) + 1] end end
+function cr(id, hp, atk) local f = {}; for k, v in pairs(AR.Fighter(id, 1)) do f[k] = v end; f.hp, f.atk, f.spell = hp, atk, atk; f.keys = {}; return f end
+function count(r, kind) local n = 0; for _, e in ipairs(r.events) do if e.k == kind then n = n + 1 end end return n end
+function first(r, kind) for i, e in ipairs(r.events) do if e.k == kind then return e, i end end end
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true)
+function party(hp, relic, atk) local P = { AR.OfCard(k1, 1), AR.OfCard(k2, 1) }; P[1].row, P[2].row = "front", "front"; P[1].hp, P[2].hp = hp, hp; P.relic = relic; if atk then for i = 1, 2 do P[i].atk, P[i].spell = atk, atk end end; return P end
+PACE = AR.PaceOf; AR.PaceOf = function() return 1 end
+-- a. the Collar
+killer = AR.Boss(cr(104, 1e9, 1e6)); killer.keys = {}
+rc = AR.Battle(party(100, "collar"), killer, AR.Rng(5), true); rn = AR.Battle(party(100, nil), killer, AR.Rng(5), true)
+ru = AR.Battle(party(100, "nope"), killer, AR.Rng(5), true)
+AR.RELICS = nil; ro = AR.Battle(party(100, "collar"), killer, AR.Rng(5), true); AR.RELICS = RELICS
+es, is = first(rc, "stand"); ed, id = first(rc, "down")
+collarA = { count(rc, "stand") == 1, es.t >= 1 and es.t <= 2 and es.hp == 25, is < id, count(rc, "down") == 2 and rc.out == "loss", count(rn, "stand") == 0 and count(rn, "down") == 2,
+  count(ru, "stand") == 0, count(ro, "stand") == 0, rc.rounds >= rn.rounds, AR.Words({ k = "stand", t = 1 }, { party(100)[1], party(100)[2], killer }) == AR.Shown(party(100)[1]) .. " stands again." }
+weak = AR.Boss(cr(104, 1e9, 1)); weak.keys = {}; rw = AR.Battle(party(1e6, "collar"), weak, AR.Rng(5), true); collarA[10] = count(rw, "stand") == 0
+rbn = AR.Battle(party(100, "banner"), killer, AR.Rng(5), true); collarA[12] = count(rbn, "stand") == 0 and count(rbn, "down") == 2
+-- b. the Compass
+function lead(r, round, n) for _, e in ipairs(r.events) do if e.r == round and e.order then for i = 1, n do if e.order[i] > n then return false end end return true end end end
+AR.ROUNDS = 3; firstC, firstN, secondC = 0, 0, 0
+for s = 1, 12 do
+  local pk = AR.Pack(nil, "T", { cr(103, 1e9, 1), cr(105, 1e9, 1), cr(104, 1e9, 1) })
+  local c = AR.Battle(party(1e9, "compass"), pk, AR.Rng(s), true); local p = AR.Battle(party(1e9, nil), pk, AR.Rng(s), true)
+  if lead(c, 1, 2) then firstC = firstC + 1 end; if lead(p, 1, 2) then firstN = firstN + 1 end; if lead(c, 2, 2) then secondC = secondC + 1 end
+end
+compassB = { firstC == 12, firstN < 12, secondC < 12 }
+-- c. the Banner
+AR.ROUNDS = 8
+function hits(relic, most) local m0 = RELICS.banner.most; RELICS.banner.most = most or m0
+  local pk = AR.Pack(nil, "T", { cr(103, 1e9, 1000), cr(105, 1, 1000), cr(104, 1, 1000) }); local r = AR.Battle(party(1e9, relic, 1000), pk, AR.Rng(9), true); RELICS.banner.most = m0; return r end
+hb, hp_, hc = hits("banner"), hits(nil), hits("banner", 0.15)
+function ratios(x, y, per, cap) local okAll, seen, downs, foe = true, {}, 0, true
+  if #x.events ~= #y.events then return false, seen end
+  for i, e in ipairs(x.events) do local p = y.events[i]
+    if e.k ~= p.k then return false, seen end
+    if e.k == "down" and e.t > 2 then downs = downs + 1 end
+    if (e.k == "hit" or e.k == "spell") and e.dmg and p.dmg then
+      if e.a <= 2 then local want = p.dmg * (1 + math.min(cap, per * downs)); seen[downs] = true; if math.abs(e.dmg - want) > 1.01 + want * 1e-9 then okAll = false end
+      elseif e.dmg ~= p.dmg then foe = false end
+    end
+  end
+  return okAll, seen, foe end
+okB, seenB, foeB = ratios(hb, hp_, 0.10, 0.50); okC, seenC = ratios(hc, hp_, 0.10, 0.15)
+bannerC = { okB == true, seenB[0] == true and seenB[2] == true, foeB == true, okC == true and seenC[2] == true, count(hb, "down") == 2 }
+hk = hits("collar"); okK, seenK, foeK = ratios(hk, hp_, 0, 0); bannerC[6] = okK == true and seenK[2] == true and foeK == true
+collarA[11] = count(hk, "stand") == 0 and count(hk, "down") == 2
+least = nil; for _, e in ipairs(hp_.events) do if e.k == "hit" and e.a <= 2 then least = math.min(least or e.dmg, e.dmg) end end; bannerC[7] = least ~= nil and least >= 100
+AR.ROUNDS = ROUNDS; AR.PaceOf = PACE
+-- d. won from a boss, kept at home, never twice
+bossOf = { AR.RelicOf(1), AR.RelicOf(2), AR.RelicOf(3), AR.RelicOf(4) }
+a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR:Refresh()
+hidden0 = win.relic ~= nil and win.relic.shown ~= true
+pp = { { hp = 100 }, { hp = 200 } }; won = { won = true, out = "win", hp = { 100, 200 }, fell = {}, left = {} }
+function boss(a) local run = AR.OnRun(a); run.step = 5; a.meet = AR.RunMeet(a, seq({ 0.5 })); return AR.RunAfter(a, { k1, k2 }, pp, won, seq({ 0 })) end
+run = AR.RunStart(a, 1); t1 = boss(a)
+winD = { t1.relic == "collar", run.relics.collar == true, AR.RelicHas(a, "collar") == false, AR.RelicWorn(a) == nil }
+S.state = "ready"; AR.RunTell(t1); winD[5] = win.line.text == "Chief's Collar."
+AR.RunEnd(a, "quit"); a.meet = nil; winD[6] = AR.RelicHas(a, "collar") == false and a.relic == nil
+k1.st, k2.st = nil, nil; run = AR.RunStart(a, 1); t2 = boss(a); AR.RunOn(a); t3 = boss(a)
+winD[7] = t2.relic == "collar" and t3.relic == "compass" and AR.RelicNames(run) == " Chief's Collar. Smuggler's Compass."
+a.meet = nil; AR:Refresh(); win.runBox.opt[1].onClick()
+winD[8] = a.run == nil and AR.RelicHas(a, "collar") and AR.RelicHas(a, "compass") and not AR.RelicHas(a, "banner") and AR.RelicWorn(a) == "collar"
+winD[9] = string.sub(win.line.text, -36) == " Chief's Collar. Smuggler's Compass."
+k1.st, k2.st = nil, nil; run = AR.RunStart(a, 1); t4 = boss(a); winD[10] = t4.relic == nil and run.relics == nil
+-- e. carried: not on a mission, only one owned
+wearE = { select(2, AR.RelicWear(a, "compass")) == "locked" }
+AR.RunEnd(a, "quit"); a.meet = nil; k1.st, k2.st = nil, nil
+wearE[2] = select(2, AR.RelicWear(a, "banner")) == "none" and AR.RelicWorn(a) == "collar"
+wearE[3] = AR.RelicWear(a, "compass") == true and AR.RelicWorn(a) == "compass"
+AR:Refresh(); wearE[4] = S.party.relic == "compass"
+wearE[5] = AR.RelicWear(a, nil) == true and AR.RelicWorn(a) == nil; AR:Refresh(); wearE[6] = S.party.relic == nil
+-- f. the slot
+slotF = { hidden0, win.relic.shown == true, win.relic.pic.file == "Interface/AddOns/Meniscus/Media/micro_legacy.tga" and win.relic.pic.alpha == 0.35 }
+S.state = "ready"; MENU = nil; win.relic.scripts.OnClick(win.relic)
+keys = {}; for i, o in ipairs(MENU.opts) do keys[i] = tostring(o.key) .. "=" .. tostring(o.label) end
+slotF[4] = table.concat(keys, "|") == "collar=Chief's Collar|compass=Smuggler's Compass|?banner=Gath'Ilzogg|none=None"
+MENU.pick("banner"); slotF[5] = AR.RelicWorn(a) == nil
+MENU.pick("?banner"); slotF[6] = AR.RelicWorn(a) == nil
+MENU.pick("compass"); slotF[7] = AR.RelicWorn(a) == "compass" and win.relic.pic.file == "Interface\\\\Icons\\\\inv_misc_pocketwatch_01" and win.relic.pic.alpha == 1 and S.party.relic == "compass"
+win.relic.scripts.OnEnter(win.relic); slotF[8] = GameTooltip.text == AR.TipUp("Smuggler's Compass")
+MENU.pick("none"); slotF[9] = AR.RelicWorn(a) == nil
+MENU.pick("collar"); a.meet = { ids = { 103 }, lv = 1 }; MENU = nil; win.relic.scripts.OnClick(win.relic); slotF[10] = MENU == nil; a.meet = nil
+S.boss = killer; AR.foeSpots = AR.Spots(nil); AR.Reveal(); S.all = { S.party[1], S.party[2], killer }
+AR.Step({ k = "stand", t = 1, hp = 25, r = 1 }); slotF[11] = win.line.text == AR.Shown(S.party[1]) .. " stands again." and MinimalUIDB.arenarelicfail == nil
+""")
+def all3(name, n):
+    return [re3('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+def ok3(name, n):
+    return all(v is True for v in all3(name, n))
+check('93a the older checks have no relics; the Collar: the first of the party to fall stands again at a quarter health, once, and the next fall is a fall; none without it, with an unknown one, with another relic, with the table gone, or when nobody falls; an enemy never stands again',
+      all3('old93', 2) == [True, True] and ok3('collarA', 12), (all3('old93', 2), all3('collarA', 12), re3('es.hp')))
+check('93b the Compass: in round 1 the party acts before any enemy, every time; without it not every time; round 2 is by Agility again',
+      ok3('compassB', 3), (all3('compassB', 3), re3('firstC'), re3('firstN'), re3('secondC')))
+check('93c the Banner: the party\'s attacks land a tenth harder for each enemy down, no harder before one is, never over the most; the enemy\'s attacks are what they were; another relic is no Banner',
+      ok3('bannerC', 7), (all3('bannerC', 7), re3('least')))
+check('93d each boss has its relic; a boss beaten gives it, at stake: the line names it, giving up loses it; home keeps them and the first is carried; never given twice',
+      [re3('bossOf[%d]' % i) for i in range(1, 5)] == ['collar', 'compass', 'banner', None] and ok3('winD', 10), ([re3('bossOf[%d]' % i) for i in range(1, 5)], all3('winD', 10), re3('win.line.text')))
+check('93e a relic is carried only if owned, and not changed on a mission; the party takes it to the fight; none is none',
+      ok3('wearE', 6), all3('wearE', 6))
+check('93f the slot: hidden until a relic is owned; dim with none carried, the relic\'s picture with one; a click lists those owned, the others by their boss, and None; one not owned is not taken; its tooltip names it; no menu with a foe turned up; the Collar is said on the table',
+      ok3('slotF', 11), (all3('slotF', 11), re3('table.concat(keys, "|")'), re3('win.relic.pic.file')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic, chosen in the small square after FRONT ROW, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
 check('92f the guide says a weapon is its first wearer\'s, that a boss pays luck, that a fight at the round stop is fought again, and that an unmet creature hides what it does', "held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear, on" in GUIDE60 and "gives no ability. A boss also pays luck, more the further you press on, and at stake as the weapons are. A fight nobody has won by round 60 is fought again. What a creature you have never met does is hidden until you have fought it once." in GUIDE60, None)
 check('91c the guide says a boss alone enrages, and from when', "or in the place of one that fell. A boss alone enrages instead: from round 20 its attacks land harder with every round." in GUIDE60, None)
 check('90e the guide says that a fight that drags draws more of a pack, and from when', 'and the fight is won when all of them are down. A fight that drags draws more of a pack: from round 20 one more joins as each round begins, in a place the pack left free or in the place of one that fell.' in GUIDE60, None)
 code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--'))
 check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
-check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "A mission gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. A mission is a road of zones, chosen in the zone's menu, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'A mission costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once.",' in GUIDE60, None)
+check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "A mission gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. A mission is a road of zones, chosen in the zone's menu, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'A mission costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once. A boss beaten for the first time also gives its relic' in GUIDE60 and 'for each enemy that falls.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
 check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
 check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear, on a card's page, empties that card's slots, and Clear slots, over the deck, every card's (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
