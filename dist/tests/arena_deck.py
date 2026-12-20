@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -12031,6 +12031,145 @@ check('110d the frames are put away with what they lie over; none with the switc
       all(v is True for v in all110('offD', 5)), all110('offD', 5))
 check('110e a card\'s part as a number after its line: its share of the party\'s whole in percent, the best one\'s gold, clear of the damage beside it; none without a score or with the switch off',
       all(v is True for v in all110('partE', 7)), (all110('partE', 7), ce('R[1].part.text'), ce('R[1].part.point[4]')))
+# 111. A TURN'S ROW OPENS ON A CLICK AND THE LIST SCROLLS; THE NUMBER BESIDE THE ROUND SAYS WHAT IT IS (0.1.1122). The player, with a picture of a round of eleven whose rows that had acted were their names alone: "if we're not going to keep these action cards open, let me click them to expand, and add a scrollbar that functions as needed"; and of the 11 beside "ROUND 1": "add a tooltip to the 11 so the player knows that that means please".
+so0 = fresh()
+so0.execute("""
+AR.CTL = CTL; AR.TARGET_LINES = TARGET_LINES
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena
+P0 = AR.StripMake(); F0 = AR.ActMake()
+old111 = { AR.STRIP_OPEN == nil and AR.ROUND_TIP == nil and type(STRIP_OPEN) == "table" and type(ROUND_TIP) == "table", P0.clip == nil and P0.thumb == nil and P0.wheel == nil and P0.rows[1].parent == P0 and P0.rows[1].scripts.OnMouseUp == nil,
+  AR.StripToggle(P0.rows[1]) == false and AR.StripScroll(-1) == false and F0.roundTip == nil and AR.RoundTip({}) == false }
+""")
+check('111a the older checks have a list that takes no click and does not scroll, and a round\'s heading that says nothing',
+      all(so0.eval('old111[%d]' % i) is True for i in (1, 2, 3)), [so0.eval('old111[%d]' % i) for i in (1, 2, 3)])
+so = fresh()
+ce, cx = so.eval, so.execute
+def all111(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+function near(p, q, e) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < (e or 0.001) end
+function bare(s) return (tostring(s or ""):gsub("|T.-|t", "*"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+AR.CTL = CTL; AR.TARGET_LINES = TARGET_LINES; AR.STRIP_OPEN = STRIP_OPEN; AR.ROUND_TIP = ROUND_TIP; O = AR.STRIP_OPEN; B = AR.BEAT; L = AR.Layout
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena
+-- (a room as the game's is: three hundred points under the controls)
+L.panelH = B.top + AR.CTL.row + 300
+room = L.panelH - B.top - AR.CTL.row
+S.result = nil; S.strip = nil; S.party = {}; S.all = {}
+for i = 1, 5 do S.party[i] = { name = "P" .. i }; S.all[i] = S.party[i] end
+for i = 6, 11 do S.all[i] = { name = "E" .. i, foe = true } end
+function ev(t) t.r, t.by = t.r or 1, t.by or t.a; return t end
+function step(e) AR.StripStep(e); AR.StripPaint() end
+function click(r) return r.scripts.OnMouseUp(r) end
+order = {}; for i = 1, 11 do order[i] = i end
+PM = AR.StripMake(); thumb0 = PM.thumb ~= nil and PM.thumb.shown == false
+step(ev({ k = "hit", a = 1, t = 6, dmg = 9, tn = 1, order = order })); P = win.strip; R = S.strip; RW = P.rows
+-- a. MADE: the rows in a frame that cuts them at the room's edges, each taking the mouse; the wheel; a thumb, put away
+madeA = { P.clip ~= nil and P.clip.parent == P and P.clip.allOf == P and P.clip.clips == true and P.wheel == true and type(P.scripts.OnMouseWheel) == "function",
+  RW[1].parent == P.clip and RW[20].parent == P.clip and RW[1].mouse == true and type(RW[1].scripts.OnMouseUp) == "function" and P.thumb ~= nil and P.thumb.w == O.bar and O.bar == 3 and O.wheel == 30 and thumb0 == true and PM == P }
+-- (the list as it shuts rows of itself: eleven with one acting and ten waiting do not fit, so those waiting are names)
+madeA[3] = P.tight == 2 and RW[1].h == B.bigH and RW[2].h == B.rowH and RW[1].big == true and RW[2].big == false and R.over == 0 and P.thumb.shown == false and R.scroll == 0
+-- b. a click on the one acting, on one that waits with no plan known, on a frame that is no row: nothing
+noB = { AR.StripToggle(RW[1]) == false and RW[1].h == B.bigH and R.rows[1].open == nil, AR.StripToggle(RW[2]) == false and R.rows[2].open == nil, AR.StripToggle(nil) == false and AR.StripToggle({ n = 99, st = "done" }) == false and AR.StripCan({}) == nil }
+-- c. turns pass: those that acted are names; A CLICK OPENS ONE (what it did, to whom, what came of it), brighter than its like; the others stay; a click again shuts it
+for j = 2, 6 do step(ev({ k = "hit", a = j, t = (j <= 5) and 6 or 1, dmg = j, tn = j })) end
+tightC = P.tight
+openC = { RW[6].st == "now" and RW[2].st == "done" and RW[2].h == B.rowH and RW[2].what.shown == false and RW[2].alpha == B.done and tightC >= 1 }
+RW[2].scripts.OnMouseUp(RW[2])
+openC[2] = R.rows[2].open == true and RW[2].h == B.bigH and RW[2].big == true and RW[2].what.shown == true and bare(RW[2].what.text):find("E6", 1, true) ~= nil and RW[2].res.shown == true and bare(RW[2].res.text) == "-2" and RW[2].alpha == O.lit and O.lit > B.done
+openC[3] = RW[3].h == B.rowH and RW[1].h == B.rowH and P.tight == tightC and RW[3].point[5] == -(B.rowH + B.gap + B.bigH + B.gap) and R.held == true
+openC[4] = AR.StripToggle(RW[2]) == true and R.rows[2].open == false and RW[2].h == B.rowH and RW[2].alpha == B.done and RW[2].what.shown == false and RW[3].point[5] == -2 * (B.rowH + B.gap)
+-- (one that waits with a plan known opens to its plan; shut again)
+R.rows[9].plan = R.rows[2].turn; AR.StripPaint(); w9 = RW[9].h
+openC[5] = w9 == B.rowH and AR.StripToggle(RW[9]) == true and RW[9].h == B.midH and RW[9].what.shown == true and RW[9].res.shown == false and RW[9].alpha == 1 and AR.StripToggle(RW[9]) == true and RW[9].h == B.rowH
+-- (one that fell after it acted opens to what it did; one that fell before it acted has nothing to open)
+R.fell[3] = true; R.fell[10] = true; AR.StripPaint()
+openC[6] = RW[3].st == "out" and RW[3].h == B.rowH and RW[10].st == "out" and AR.StripToggle(RW[10]) == false and AR.StripToggle(RW[3]) == true and RW[3].h == B.bigH and RW[3].what.shown == true and bare(RW[3].what.text):find("E6", 1, true) ~= nil and bare(RW[3].res.text) == "-3" and RW[3].icon.shown == true
+R.rows[10].open = true; AR.StripPaint(); openC[6] = openC[6] and RW[10].h == B.rowH; R.rows[10].open = nil
+AR.StripToggle(RW[3]); R.fell[3] = nil; R.fell[10] = nil; AR.StripPaint()
+-- (a turn begins: what was opened stays as it was put)
+R.rows[4].open = true; step(ev({ k = "hit", a = 7, t = 1, dmg = 7, tn = 7 })); openC[7] = RW[7].st == "now" and RW[4].h == B.bigH and R.rows[4].open == true and R.held == nil; R.rows[4].open = nil
+-- (the edge under the mouse is lighter where a click would do something, and as it was after)
+RW[2].scripts.OnEnter(RW[2]); e2 = RW[2].edge.c[1]; RW[2].scripts.OnLeave(RW[2]); e2b = RW[2].edge.c[1]; RW[7].scripts.OnEnter(RW[7]); e7 = RW[7].edge.c[1]; RW[7].scripts.OnLeave(RW[7]); e7b = RW[7].edge.c[1]
+openC[8] = e2 == O.edge[1] and e2b == 0.2 and near(e7, 0.95) and near(e7b, 0.95)
+-- d. MORE THAN THE ROOM: the list scrolls, with a thumb that is there only then
+for j = 1, 6 do R.rows[j].open = true end; R.held = true; R.scroll = 0; AR.StripPaint()
+need = 6 * B.bigH + B.bigH + 4 * B.rowH + 10 * B.gap
+scrollD = { need > room and R.over == need - room and R.scroll == 0 and RW[1].point[5] == 0 and P.thumb.shown == true,
+  near(P.thumb.h, math.max(O.min, room * room / need)) and P.thumb.point[1] == "TOPLEFT" and P.thumb.point[2] == P and P.thumb.point[3] == "TOPRIGHT" and P.thumb.point[4] == O.gap and P.thumb.point[5] == 0 }
+-- (rows wholly under the room are not there; one partly in it takes no click)
+last = nil; for j = 1, 11 do if RW[j].shown then last = j end end
+part = nil; for j = 1, 11 do if RW[j].shown and RW[j].inside == false then part = j end end
+scrollD[3] = last ~= nil and last < 11 and RW[11].shown == false and (part == nil or (RW[part].mouse == false and AR.StripToggle(RW[part]) == false)) and RW[1].inside == true and RW[1].mouse == true
+-- (the wheel: a notch down, the rows go up by it and the thumb down; held where it is put)
+moved = P.scripts.OnMouseWheel(P, -1)
+part = nil; for j = 2, 11 do if RW[j].shown and RW[j].inside == false then part = j end end
+scrollD[4] = part ~= nil and RW[part].mouse == false and AR.StripToggle(RW[part]) == false and RW[1].inside == false and RW[1].shown == true and RW[2].inside == true and RW[2].mouse == true and R.scroll == math.min(R.over, O.wheel) and RW[1].point[5] == R.scroll and RW[2].point[5] == R.scroll - (B.bigH + B.gap) and near(P.thumb.point[5], -((room - P.thumb.h) * R.scroll / R.over)) and R.held == true
+scrollD[5] = AR.StripScroll(1) == true and R.scroll == 0 and AR.StripScroll(1) == false and R.scroll == 0
+for k = 1, 40 do AR.StripScroll(-1) end
+scrollD[6] = R.scroll == R.over and AR.StripScroll(-1) == false and near(P.thumb.point[5], -(room - P.thumb.h)) and RW[11].shown == true and RW[11].inside == true and near(-RW[11].point[5] + RW[11].h, room) and RW[1].shown == false
+scrollD[7] = AR.StripScroll(nil) == false and AR.StripScroll("x") == false
+-- (THE ONE ACTING IS KEPT IN SIGHT: a turn begins and the list goes to it, from above and from below)
+AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1); AR.StripScroll(1)
+top0 = R.scroll
+step(ev({ k = "hit", a = 8, t = 1, dmg = 8, tn = 8 }))
+y8 = 6 * (B.bigH + B.gap) + B.rowH + B.gap
+scrollD[8] = top0 == 0 and RW[8].st == "now" and R.held == nil and near(R.scroll, math.min(R.over, y8 + B.bigH - room)) and RW[8].inside == true and near(-RW[8].point[5] + RW[8].h, room) and RW[8].shown == true
+R.scroll = R.over; R.held = nil; R.rows[8].st = "done"; R.rows[2].st = "now"; AR.StripPaint()
+scrollD[9] = near(R.scroll, B.bigH + B.gap) and RW[2].point[5] == 0; R.rows[2].st = "done"; R.rows[8].st = "now"
+-- (moved by hand, it stays as the turn's events come)
+AR.StripScroll(1); held0 = R.scroll; step(ev({ k = "fx", a = 8, t = 1, fx = "bleed", n = 2, tn = 8 })); scrollD[10] = R.scroll == held0 and R.held == true
+-- (what is opened is shut again: no more than the room, no thumb, the list at its top)
+for j = 1, 11 do R.rows[j].open = nil end; AR.StripPaint(); scrollD[11] = R.over == 0 and R.scroll == 0 and P.thumb.shown == false and RW[1].point[5] == 0 and AR.StripScroll(-1) == false
+-- e. A ROUND AFTER: nothing opened, nothing moved
+R.rows[1].open = true; step(ev({ k = "hit", a = 1, t = 6, dmg = 1, tn = 9, r = 2, order = { 1, 2, 3 } })); R2 = S.strip
+roundE = { R2 ~= R and R2.rows[1].open == nil and R2.scroll == 0 and R2.over == 0 and R2.held == nil and P.thumb.shown == false and RW[1].shown == true and RW[4].shown == false and RW[2].h == B.midH }
+-- (with room for all, a click shuts one that waits and opens it again)
+roundE[2] = AR.StripToggle(RW[2]) == true and R2.rows[2].open == false and RW[2].h == B.rowH and RW[3].point[5] == -(B.bigH + B.gap + B.rowH + B.gap)
+roundE[3] = AR.StripToggle(RW[2]) == true and R2.rows[2].open == true and RW[2].h == B.midH
+-- (one shut while it waited is open all the same when it acts)
+R2.rows[2].open = false; AR.StripPaint(); shutW = RW[2].h; step(ev({ k = "hit", a = 2, t = 6, dmg = 2, tn = 10, r = 2 }))
+roundE[4] = shutW == B.rowH and RW[2].st == "now" and RW[2].h == B.bigH and R2.rows[2].open == false
+-- (what the list shuts of itself is worked out without the clicks: a round of seven, three done, one acting, three waiting with their plans; two of the done opened need more than the room, and those waiting keep their plans)
+step(ev({ k = "hit", a = 1, t = 6, dmg = 1, tn = 11, r = 3, order = { 1, 2, 3, 4, 5, 6, 7 } })); for j = 2, 4 do step(ev({ k = "hit", a = j, t = 6, dmg = j, tn = 10 + j, r = 3 })) end
+R3 = S.strip; t3 = P.tight; AR.StripToggle(RW[1]); AR.StripToggle(RW[2])
+roundE[5] = t3 == 1 and P.tight == 1 and RW[1].h == B.bigH and RW[2].h == B.bigH and RW[3].h == B.rowH and RW[5].h == B.midH and RW[7].h == B.midH and R3.over == 2 * (B.bigH - B.rowH) - (room - (3 * B.rowH + B.bigH + 3 * B.midH + 6 * B.gap)) and R3.over > 0 and P.thumb.shown == true
+-- f. THE NUMBER BESIDE THE ROUND: a frame over the heading that takes no click says what it is, while the number is there
+F = AR.ActMake(); H = F.roundTip
+function tipOf(h) GameTooltip.text, GameTooltip.lines, GameTooltip.shown = nil, {}, false; h.scripts.OnEnter(h); local out = { tostring(GameTooltip.text) }; for _, l in ipairs(GameTooltip.lines) do out[#out + 1] = tostring(l[1] or l) end; return table.concat(out, "|"), GameTooltip.shown end
+AR.RoundSay(F, 1, 11); said1 = F.round.text == AR.RoundWords(1, 11) and F.ag == 11; F.round:Show(); t1, u1 = tipOf(H); H.scripts.OnLeave(H); d1 = GameTooltip.shown
+AR.RoundSay(F, 2, 0); said2 = F.round.text == AR.RoundWords(2, 0) and F.ag == nil; t2, u2 = tipOf(H); AR.RoundSay(F, 2, nil); said2 = said2 and F.ag == nil
+AR.RoundSay(F, 1, 11); F.round:Hide(); t3, u3 = tipOf(H); F.round:Show()
+-- (as the fight plays: the heading is written with the round's Agility)
+AR.ActShow({ k = "hit", a = 1, t = 6, dmg = 1, r = 3, ag = 12.5, by = 1, tn = 1 }, true); said3 = F.ag == 12.5 and F.round.text == AR.RoundWords(3, 12.5)
+W = AR.ROUND_TIP; AR.ROUND_TIP = nil; t4, u4 = tipOf(H); AR.ROUND_TIP = W
+tipF = { H ~= nil and H.parent == F and H.allOf == F.round and H.mouse == true and H.scripts.OnClick == nil and H.scripts.OnMouseUp == nil and AR.RoundTipMake(F) == H,
+  t1 == "Agility this round|The average of everyone standing.|A quicker card saves up the difference toward an extra turn." and u1 == true and d1 == false,
+  u2 == false and t2 == "nil" and bare(AR.RoundWords(1, 0)) == "ROUND 1" and said1 == true and said2 == true and said3 == true, u3 == false, u4 == false }
+""")
+check('111b the rows are in a frame that cuts them at the room\'s edges and take the mouse; the list takes the wheel; a thumb is made and put away; the list still shuts rows of itself to fit',
+      all(v is True for v in all111('madeA', 3)), (all111('madeA', 3), ce('P.tight'), ce('room')))
+check('111c a click on the one acting, on one that waits with no plan known, or on no row does nothing',
+      all(v is True for v in all111('noB', 3)), all111('noB', 3))
+check('111d a click opens a row that had acted (what it did, to whom, what came of it), brighter than its like, the others as they were, and a click again shuts it; one that waits opens to its plan; one that fell opens to what it did, and one that fell before it acted has nothing; what is opened stays as turns pass; the edge under the mouse is lighter where a click would do something',
+      all(v is True for v in all111('openC', 8)), (all111('openC', 8), ce('tightC'), ce('e2'), ce('e7')))
+check('111e more than the room: the list scrolls by the wheel to its ends and no further, with a thumb that is there only then and moves with it; rows out of the room are not there and one partly in it takes no click; the one acting is brought into sight as its turn begins, from above and from below; moved by hand it stays for that turn',
+      all(v is True for v in all111('scrollD', 11)), (all111('scrollD', 11), ce('need'), ce('room'), ce('R.over'), ce('R.scroll'), ce('last'), ce('part')))
+check('111f a round after: nothing opened and nothing moved; with room for all, a click shuts a row that waits and opens it again; one shut while it waited is open when it acts; what the list shuts of itself is worked out without the clicks',
+      all(v is True for v in all111('roundE', 5)), (all111('roundE', 5), ce('t3'), ce('P.tight'), ce('R3.over')))
+hh = fresh()
+hh.execute("""
+AR.ROUND_TIP = ROUND_TIP; AR.TURNS = HAND_WAY
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+MEET_IDS = { 10, 12, 13 }; AR:Refresh()
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+g = 0; while S.state == "fight" and not (S.turn and not S.turn.done) and g < 3000 do AR.Tick(nil, 10); g = g + 1 end
+F = win.act; q = S.turn and S.turn.q
+handG = { S.state == "fight" and q ~= nil and type(q.def.ag) == "number" and q.def.ag > 0, F ~= nil and F.ag == (q and q.def.ag) and F.round.text == AR.RoundWords(q.def.r, q.def.ag) and F.roundTip ~= nil }
+""")
+check('111h by hand: as a card is asked what it does, the heading is written with the round\'s Agility and can say so',
+      hh.eval('handG[1]') is True and hh.eval('handG[2]') is True, (hh.eval('handG[1]'), hh.eval('handG[2]'), hh.eval('S.state')))
+check('111g a frame over the round\'s heading, taking no click, says what the number beside it is: "Agility this round", the average of everyone standing, and what being quicker gives; nothing where there is no number, where the heading is put away, or with the switch off',
+      all(v is True for v in all111('tipF', 5)), (all111('tipF', 5), ce('t1'), ce('t2')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

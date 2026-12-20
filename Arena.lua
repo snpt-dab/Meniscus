@@ -11859,7 +11859,7 @@ function AR.TurnAsk()
     pcall(AR.ActStreakOff)
     local okF, F = pcall(AR.ActMake)
     if okF and F and F.round and plain(q.def.r) then
-        F.round:SetText(AR.RoundWords(q.def.r, q.def.ag))
+        AR.RoundSay(F, q.def.r, q.def.ag)
         F.round:Show()
     end
     local okS, errS = pcall(AR.StripAsk, q)
@@ -12640,6 +12640,36 @@ function AR.ActPose(t)
     if not plain(t) or t < 0 or t >= P.streak * P.lead + P.tail then return nil end
     return min(1, t / P.streak), max(0, (t - P.streak * P.lead) / P.tail)
 end
+-- THE NUMBER BESIDE THE ROUND SAYS WHAT IT IS (0.1.1122; `AR.ROUND_TIP =
+-- nil`: not). The player, of "ROUND 1" and an 11 after the Agility's
+-- emblem: "add a tooltip to the 11 so the player knows that that means
+-- please". It is the round's Agility (AR.TurnsMore: the mean of everyone
+-- standing; whoever is quicker saves up the difference toward a further
+-- turn). A frame over the heading, which takes no click, says so while
+-- the number is there. The words are this thread's.
+AR.ROUND_TIP = { "Agility this round", "The average of everyone standing.", "A quicker card saves up the difference toward an extra turn." }
+-- (the heading written: the round, and its Agility kept for the tooltip)
+function AR.RoundSay(F, r, ag)
+    F.round:SetText(AR.RoundWords(r, ag))
+    F.ag = (plain(ag) and ag > 0) and ag or nil
+end
+function AR.RoundTip(h)
+    local W, F = AR.ROUND_TIP, win and win.act
+    if not (W and F and F.round and F.round:IsShown() and F.ag) then return false end
+    return AR.ShowTip(h, { { W[1], GOLD[1], GOLD[2], GOLD[3] }, { W[2], 0.86, 0.86, 0.9 }, { W[3], 0.86, 0.86, 0.9 } })
+end
+function AR.RoundTipMake(F)
+    if not AR.ROUND_TIP or F.roundTip then return F.roundTip end
+    local h = CreateFrame("Frame", nil, F)
+    h:SetAllPoints(F.round)
+    h:SetFrameLevel(F:GetFrameLevel() + 1)
+    if h.EnableMouse then h:EnableMouse(true) end
+    if h.SetMouseClickEnabled then pcall(h.SetMouseClickEnabled, h, false) end
+    h:SetScript("OnEnter", function(self) AR.RoundTip(self) end)
+    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    F.roundTip = h
+    return h
+end
 -- (the frame over the table: the streak's pieces, its head, the round)
 function AR.ActMake()
     if win.act ~= nil then return win.act end
@@ -12665,6 +12695,7 @@ function AR.ActMake()
     F.round = text(F, 15, true, GOLD)
     F.round:SetPoint("TOP", win, "TOPLEFT", (AR.Layout.partyX + AR.Layout.partyW + AR.Layout.bossX) / 2, -(AR.Layout.top + 8))
     F.round:Hide()
+    pcall(AR.RoundTipMake, F)
     win.act = F
     return F
 end
@@ -12803,7 +12834,7 @@ function AR.ActShow(e, quiet)
         F = false
     end
     if F and plain(e.r) then
-        F.round:SetText(AR.RoundWords(e.r, e.ag))
+        AR.RoundSay(F, e.r, e.ag)
         F.round:Show()
     end
     local A, D = e.a and cardOf(e.a), e.t and cardOf(e.t)
@@ -13141,6 +13172,7 @@ function AR.StripStep(e, at)
         for j = 1, found - 1 do R.rows[j].st = "done" end
         R.rows[found].st = "now"
         R.cur, R.tn, R.by, R.res, R.subs = found, e.tn, e.by, {}, {}
+        R.held = nil
         R.turn = mine and AR.TurnOf(ev, at) or AR.TurnOf({ e }, 1)
         -- (the row keeps what it did and what came of it, and to whom)
         R.rows[found].turn, R.rows[found].res, R.rows[found].subs = R.turn, R.res, R.subs
@@ -13230,6 +13262,57 @@ end
 -- By hand, a card of yours is asked what it does (`q`, the fight's
 -- question): the strip shows the round and that card's row as the one
 -- acting, before anything of its turn is said.
+-- A ROW OPENS ON A CLICK, AND THE LIST SCROLLS (0.1.1122; `AR.STRIP_OPEN =
+-- nil`: neither). The player, with a picture of a round of eleven whose
+-- ten rows that had acted were their names alone: "if we're not going to
+-- keep these action cards open, let me click them to expand, and add a
+-- scrollbar that functions as needed". The list still shuts rows of itself
+-- to fit its room (`P.tight`); now a click on a row opens it (what it did,
+-- to whom, what came of it; one that waits, what it will do) or shuts an
+-- open one (`x.open`: true, false, nil for as the list has it; kept for
+-- the round), whatever the list would do. Where the rows then need more
+-- than the room, the list scrolls: by the wheel, with a thumb beside it
+-- that is there only then (`R.scroll`, `R.over`, in the room's points).
+-- The one acting is kept in sight as turns pass, until the list is moved
+-- or a row clicked (`R.held`), and again from the next turn. The row
+-- acting is always open; a row that has nothing to show (one that fell
+-- before it acted, one whose plan is not known) takes no click. A row
+-- partly out of the room takes none either: one cut off must not lie
+-- unseen over the buttons above. `wheel`: points a notch; `bar`, `gap`,
+-- `min`: the thumb; `lit`: an opened row's, where one done is dim. The
+-- following, the lighter edge under the mouse and the numbers: this
+-- thread's.
+AR.STRIP_OPEN = { wheel = 30, bar = 3, gap = 3, min = 14, lit = 0.9, edge = { 0.42, 0.42, 0.46 } }
+-- (the row of the round that the frame `r` shows, if a click can open or
+-- shut it)
+function AR.StripCan(r)
+    local R, O = S.strip, AR.STRIP_OPEN
+    local x = (O and R and type(r) == "table" and plain(r.n)) and R.rows[r.n] or nil
+    if not x or r.st == "now" or r.inside == false then return nil end
+    -- (nothing to open; one shut by a click opens again all the same)
+    if not r.big and x.open ~= false then
+        if r.st == "out" and not x.turn then return nil end
+        if r.st == "wait" and not AR.PlanShown(x) then return nil end
+    end
+    return x
+end
+function AR.StripToggle(r)
+    local x = AR.StripCan(r)
+    if not x then return false end
+    x.open = not r.big
+    S.strip.held = true
+    AR.StripPaint()
+    return true
+end
+function AR.StripScroll(delta)
+    local R, O = S.strip, AR.STRIP_OPEN
+    if not O or not R or not plain(delta) or not plain(R.over) or R.over <= 0 then return false end
+    local to = max(0, min(R.over, (R.scroll or 0) - delta * O.wheel))
+    if to == R.scroll then return false end
+    R.scroll, R.held = to, true
+    AR.StripPaint()
+    return true
+end
 function AR.StripAsk(q)
     local d = type(q) == "table" and q.def or nil
     if type(d) ~= "table" or not plain(d.r) or not plain(q.a) then return false end
@@ -13251,9 +13334,33 @@ function AR.StripMake()
     P:SetPoint("TOP", win, "TOPLEFT", (L.partyX + L.partyW + L.bossX) / 2, -(L.top + top))
     P:SetFrameLevel(win:GetFrameLevel() + 3)
     P.rows = {}
+    -- (AR.STRIP_OPEN: the rows in a frame that cuts them at the room's
+    -- edges, the wheel, the thumb beside the room)
+    local O = AR.STRIP_OPEN
+    if O then
+        P.clip = CreateFrame("Frame", nil, P)
+        P.clip:SetAllPoints(P)
+        if P.clip.SetClipsChildren then pcall(P.clip.SetClipsChildren, P.clip, true) end
+        if P.EnableMouseWheel then P:EnableMouseWheel(true) end
+        P:SetScript("OnMouseWheel", function(_, delta) AR.StripScroll(delta) end)
+        P.thumb = P:CreateTexture(nil, "OVERLAY")
+        P.thumb:SetColorTexture(1, 1, 1, 0.22)
+        P.thumb:SetWidth(O.bar)
+        P.thumb:Hide()
+    end
     for j = 1, B.most do
-        local r = CreateFrame("Frame", nil, P)
+        local r = CreateFrame("Frame", nil, P.clip or P)
         r:SetSize(B.w, B.rowH)
+        if O then
+            if r.EnableMouse then r:EnableMouse(true) end
+            r:SetScript("OnMouseUp", function(self) AR.StripToggle(self) end)
+            r:SetScript("OnEnter", function(self)
+                if AR.StripCan(self) then self.edge(O.edge[1], O.edge[2], O.edge[3], 1) end
+            end)
+            r:SetScript("OnLeave", function(self)
+                if self.st == "now" then self.edge(GOLD[1], GOLD[2], GOLD[3], 1) else self.edge(0.2, 0.2, 0.22, 1) end
+            end)
+        end
         r.edge = ns.RoundedRect(r, -8, 0, 5, 0.2, 0.2, 0.22, 1)
         r.fill = ns.RoundedRect(r, -7, 1, 4, 0.075, 0.075, 0.085, 1)
         r.bar = r:CreateTexture(nil, "ARTWORK")
@@ -13305,8 +13412,18 @@ function AR.StripPaint()
     end
     local B, all = AR.BEAT, S.all or {}
     -- (a row acting or done is as high as its lines: AR.StripLines)
-    local function high(st, lv, x)
-        if st == "out" or (lv >= 1 and st == "done") or (lv >= 2 and st == "wait") then return B.rowH end
+    -- (`own`: as the player has it, opened or shut by a click)
+    local O = AR.STRIP_OPEN
+    local function high(st, lv, x, own)
+        local open
+        if own and O and x and st ~= "now" then open = x.open end
+        if open == false then return B.rowH end
+        if st == "out" then
+            if not (open and x.turn) then return B.rowH end
+            st = "done"
+        elseif open == nil and ((lv >= 1 and st == "done") or (lv >= 2 and st == "wait")) then
+            return B.rowH
+        end
         if st ~= "now" and st ~= "done" then return B.midH end
         local Ls = x and AR.StripLines((st == "now" and R.subs) or x.subs, all) or nil
         return B.bigH + (Ls and (#Ls - 1) * B.lineH or 0)
@@ -13321,7 +13438,25 @@ function AR.StripPaint()
         tight = lv
         if need - B.gap <= room then break end
     end
-    local n, y = 0, 0
+    -- (each row's height and how far down the list it begins; what the
+    -- list needs beyond its room, and how far it is moved: AR.STRIP_OPEN)
+    local hs, ys, y, cur = {}, {}, 0, nil
+    for j, x in ipairs(R.rows) do
+        if j <= B.most then
+            local st = stOf(x)
+            hs[j], ys[j] = high(st, tight, x, true), y
+            y = y + hs[j] + B.gap
+            if st == "now" then cur = j end
+        end
+    end
+    local need = max(0, y - B.gap)
+    local over = O and max(0, need - room) or 0
+    local at = min(over, max(0, plain(R.scroll) and R.scroll or 0))
+    if O and cur and not R.held then
+        if ys[cur] < at then at = ys[cur] elseif ys[cur] + hs[cur] > at + room then at = min(over, ys[cur] + hs[cur] - room) end
+    end
+    R.scroll, R.over = at, over
+    local n = 0
     local function row(j, x, st)
         if n >= B.most then return end
         n = n + 1
@@ -13330,11 +13465,10 @@ function AR.StripPaint()
         local foe = i > #(S.party or {})
         local side = foe and RED or T.accent
         local now = st == "now"
-        local h = high(st, tight, x)
+        local h = hs[j]
         r:ClearAllPoints()
-        r:SetPoint("TOP", P, "TOP", 0, -y)
+        r:SetPoint("TOP", P, "TOP", 0, -(ys[j] - at))
         r:SetHeight(h)
-        y = y + h + B.gap
         r.bar:ClearAllPoints()
         r.bar:SetPoint("TOP" .. (foe and "RIGHT" or "LEFT"), r, "TOP" .. (foe and "RIGHT" or "LEFT"), foe and -2 or 2, -4)
         r.bar:SetPoint("BOTTOM" .. (foe and "RIGHT" or "LEFT"), r, "BOTTOM" .. (foe and "RIGHT" or "LEFT"), foe and -2 or 2, 4)
@@ -13353,7 +13487,7 @@ function AR.StripPaint()
         if now then r.edge(GOLD[1], GOLD[2], GOLD[3], 1) else r.edge(0.2, 0.2, 0.22, 1) end
         -- (what it does: the turn itself once it has begun, the plan before)
         local o
-        if now then o = R.turn elseif st == "done" then o = x.turn else o = AR.PlanShown(x) end
+        if now then o = R.turn elseif st == "done" or (st == "out" and h >= B.bigH) then o = x.turn else o = AR.PlanShown(x) end
         local says = ""
         if h >= B.midH and o then
             local word, mark, to = AR.TurnWords(o, all)
@@ -13368,12 +13502,26 @@ function AR.StripPaint()
         if h >= B.bigH then r.res:SetText(table.concat((now and R.res) or x.res or {}, "  ")) end
         AR.StripRowLines(r, Ls)
         r.st, r.i, r.n, r.plan = st, i, j, (st == "wait") and o or nil
-        r:SetAlpha((st == "done" or st == "out") and B.done or 1)
-        r:Show()
+        r:SetAlpha((st == "done" or st == "out") and ((O and x.open == true) and O.lit or B.done) or 1)
+        -- (one wholly out of the room is not there; one partly out takes
+        -- no click)
+        r.big = h > B.rowH
+        r.inside = ys[j] - at >= 0 and ys[j] - at + h <= room + 0.5
+        if O and r.EnableMouse then r:EnableMouse(r.inside) end
+        r:SetShown(not O or (ys[j] - at + h > 0 and ys[j] - at < room))
     end
     for j, x in ipairs(R.rows) do row(j, x, stOf(x)) end
     for j = n + 1, #P.rows do P.rows[j]:Hide() end
     P.shownRows, P.tight = n, tight
+    if P.thumb then
+        P.thumb:SetShown(over > 0)
+        if over > 0 then
+            local th = max(O.min, room * room / need)
+            P.thumb:SetHeight(th)
+            P.thumb:ClearAllPoints()
+            P.thumb:SetPoint("TOPLEFT", P, "TOPRIGHT", O.gap, -((room - th) * at / over))
+        end
+    end
     P:Show()
     win.vs:Hide()
     AR.OrderPips()
