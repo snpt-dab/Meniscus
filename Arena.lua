@@ -1492,7 +1492,21 @@ end
 -- all. Claude's number, by the measurements (dist/ARENA.md): the one at
 -- which the four plain parties measured win, between them, as often as
 -- before the lean.
-AR.FOE = { power = 1.2, spread = 0.12, split = 0.4, lean = 1.125 }
+-- EACH OF A GROUP IS WHAT IT IS, HOWEVER MANY COME (0.1.1129). The player,
+-- shown that at one level a group of three large ones beat every hand
+-- measured and one of six small ones lost to most (the one strength above
+-- shared out among fewer): "i want this randomized, not set up so that
+-- everything is the same fight just a different shape. i think the mobs
+-- should be what they are regardless of how many show up. if i get lucky
+-- and get a group of 3, great, some xp. if i get unlucky and get a group of
+-- 6, well crap, i'll do what i can and flee if it gets hairy." So the one
+-- strength is that of a group of `per` PLACES (AR.PlacesOf: a plain one
+-- takes one, a rare two, an elite three), and each of a group is made as
+-- one of such a group whatever the group's size: a group of three places
+-- has (3 / per) squared of that strength, one of six (6 / per) squared. A
+-- boss alone is as it was. `per` is Claude's number, by the measurements
+-- (dist/ARENA.md). nil: every group the one strength, as before.
+AR.FOE = { power = 1.2, spread = 0.12, split = 0.4, lean = 1.125, per = 4.5 }
 AR.AIM = "any"
 function AR.BarePower(lvl)
     lvl = (plain(lvl) and lvl >= 1) and lvl or 1
@@ -1511,6 +1525,12 @@ function AR.FoeMatch(foe, lvl, ids)
     local sum = 0
     for _, id in ipairs(type(ids) == "table" and ids or {}) do sum = sum + (plain(id) and id or 0) * 31 end
     local by = AR.BarePower(lvl) * F.power * (AR.SUIT_LEAN and F.lean or 1) * (1 + F.spread * (2 * (sum % 100) / 100 - 1)) / (hp * atk)
+    -- (each of a group is what it is: AR.FOE.per)
+    if foe.list and plain(F.per) and F.per > 0 then
+        local places = 0
+        for _, m in ipairs(list) do places = places + AR.PlacesOf(m) end
+        by = by * (places / F.per) ^ 2
+    end
     local kh, ka = by ^ F.split, by ^ (1 - F.split)
     hp, atk = 0, 0
     for _, m in ipairs(list) do

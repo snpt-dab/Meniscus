@@ -376,6 +376,7 @@ def fresh(before='', three=True, dice=False):
     # word whose reading (AR.RuleNew) is that very rule, the first such in the old menu's order, and SET by reading the old words into the new form. The new form itself is section 78's.)
     r.execute(OLD_DOOR)
     # (and in every older check everyone acts once a round, a boss twice: further turns by Agility, since 0.1.1059, are section 67's)
+    r.execute('FOE_PER = FOE.per; FOE.per = nil')
     r.execute('HASTE_MOST = AR.HASTE.most; AR.HASTE.most = 1; ROUND_WORDS = AR.RoundWords; AR.RoundWords = function(r) return "ROUND " .. tostring(r) end')
     if not dice:
         r.execute(LADDER)
@@ -12517,6 +12518,68 @@ check('116f said to one place where it is no whole number, and as a whole number
       all116('says', 9) == ['Recovering 1.4 health per round', 'Recovering 2 health per round', 'Recovering 0.3 health per round', 'Recovering 1.8 health per round', 'Recovering 1 health per round', 'Recovering 12 health per round',
                            'Stops the next 3 damage', 'Burning for 3 damage per round', 'nil']
       and all116('oldSay', 3) == ['Recovering 1 health per round', 'Recovering 2 health per round', 'Recovering 1 health per round'] and re6('shield') == '8', (all116('says', 9), all116('oldSay', 3), re6('shield')))
+# 117. EACH OF A GROUP IS WHAT IT IS, HOWEVER MANY COME (0.1.1129). The player: "i think the mobs should be what they are regardless of how many show up. if i get lucky and get a group of 3, great, some xp.
+# if i get unlucky and get a group of 6, well crap, i'll do what i can and flee if it gets hairy."
+gq = fresh()
+ge7, gx7 = gq.eval, gq.execute
+def all117(name, n):
+    return [ge7('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+gx7("""
+knob117 = tostring(FOE.per) .. "/" .. tostring(FOE_PER)
+AR.FOE = FOE
+-- (a group of `c` of one creature, `lead`: its first of that rank; the same ids' sum whatever the size, so the spread is the same)
+function group(c, per, lead, lvl)
+  FOE.per = per
+  local members, ids = {}, {}
+  for i = 1, c do members[i] = mk("e" .. i, 20, 8); members[i].rank = i == 1 and lead or nil; ids[i] = 0 end
+  ids[1] = 7
+  local foe = AR.FoeMatch(AR.Pack(nil, "Pk", members), lvl or 1, ids)
+  local l, hp, atk = AR.FoesOf(foe), 0, 0
+  for _, m in ipairs(l) do hp, atk = hp + m.hp, atk + m.atk end
+  FOE.per = nil
+  return { one = l[#l].hp .. "/" .. l[#l].atk, might = hp * atk, n = #l, said = foe.might, mlv = l[#l].mlv }
+end
+ones, ratio, before, sameOld = {}, {}, {}, {}
+for c = 3, 6 do
+  local now, old = group(c, FOE_PER), group(c, nil)
+  ones[#ones + 1] = now.one; before[#before + 1] = old.one
+  ratio[#ratio + 1] = math.abs(now.might / old.might / (c / FOE_PER) ^ 2 - 1) < 0.15
+  sameOld[#sameOld + 1] = math.abs(old.might / group(3, nil).might - 1) < 0.15
+end
+six, three = group(6, FOE_PER), group(3, FOE_PER)
+grows = six.might / three.might
+-- (one of rank takes more places: an elite three, a rare two)
+function led(lead, c, places) local now, old = group(c, FOE_PER, lead), group(c, nil, lead); return math.abs(now.might / old.might / (places / FOE_PER) ^ 2 - 1) < 0.15 end
+ranks = { led("elite", 3, 5), led("rare", 3, 4), led("elite", 1, 3), led(nil, 3, 3) }
+wrongPlaces = led("elite", 3, 3)
+-- (other sizes of one enemy; none or no number: as before)
+per6 = group(4, 6).one; per3 = group(4, 3).one; per0 = group(4, 0).one; perS = group(4, "x").one; perNil = group(4, nil).one
+-- (a boss alone is as it was)
+function alone(per) FOE.per = per; local b = AR.FoeMatch(AR.Boss(mk("Boss", 200, 9)), 1, { 7 }); FOE.per = nil; return b.hp .. "/" .. b.atk end
+bossNow, bossOld = alone(FOE_PER), alone(nil)
+-- (another level: each of a group still what it is)
+lv5 = { group(3, FOE_PER, nil, 5).one, group(6, FOE_PER, nil, 5).one, group(3, nil, nil, 5).one, group(6, nil, nil, 5).one }
+-- (those who may come later are made the same)
+AR.AID = AID
+do FOE.per = FOE_PER
+  local members = {}; for i = 1, 3 do members[i] = mk("e" .. i, 20, 8) end
+  local foe = AR.FoeMatch(AR.Pack(nil, "Pk", members), 1, { 7, 0, 0 })
+  local l = AR.FoesOf(foe)
+  later = (type(foe.aid) == "table" and #foe.aid > 0) and (foe.aid[1].hp .. "/" .. foe.aid[1].atk .. " " .. l[1].hp .. "/" .. l[1].atk) or "none"
+  FOE.per = nil end
+AR.AID = nil
+""")
+check('117a the older checks run with every group the one strength, as it was; the game has the size of one enemy set', ge7('knob117') == 'nil/4.5', ge7('knob117'))
+check('117b one of a group has the same health and attack whether three come or six, where every group was the one strength shared out before (fewer were larger); a group of six is four times a group of three',
+      len(set(all117('ones', 4))) == 1 and len(set(all117('before', 4))) == 4 and all117('sameOld', 4) == [True] * 4 and all117('ratio', 4) == [True] * 4 and abs(ge7('grows') - 4) < 0.5
+      and ge7('six.said') == ge7('six.might') and ge7('six.mlv') == 1, (all117('ones', 4), all117('before', 4), all117('sameOld', 4), all117('ratio', 4), ge7('grows')))
+check('117c the size of one enemy is that of a group of `per` places: at 6, one of four is what one of six was; at 3, what one of three was; none, nothing or no number: as before',
+      ge7('per6') == ge7('before[4]') and ge7('per3') == ge7('before[1]') and ge7('per0') == ge7('before[2]') and ge7('perS') == ge7('before[2]') and ge7('perNil') == ge7('before[2]'),
+      (ge7('per6'), ge7('per3'), ge7('per0'), ge7('perS'), ge7('perNil'), all117('before', 4)))
+check('117d one of rank takes its places: an elite with two is a group of five, a rare with two of four, an elite alone of three; counted as one each it would not fit', all117('ranks', 4) == [True] * 4 and ge7('wrongPlaces') is False,
+      (all117('ranks', 4), ge7('wrongPlaces')))
+check('117e a boss alone is as it was; at another level each of a group is still what it is; those who may come later are made as those there', ge7('bossNow') == ge7('bossOld') and ge7('lv5[1]') == ge7('lv5[2]') and ge7('lv5[3]') != ge7('lv5[4]')
+      and ge7('later') != 'none' and ge7('later').split(' ')[0] == ge7('later').split(' ')[1], (ge7('bossNow'), ge7('bossOld'), all117('lv5', 4), ge7('later')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
