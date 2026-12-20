@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -12660,6 +12660,167 @@ check('118g with `abil` off the drawn hand comes with what it has; with `random`
       h118('noAbil')[3:5] == ['11 13 15', '- - -'] and h118('weakest')[3:5] == ['20 21 22', 'rind sear shepherd'] and h118('none')[:3] == [0, 0, 0] and h118('none')[10] is None, (h118('noAbil'), h118('weakest'), h118('none')))
 check('118h the window opened on a fresh deck gives the hand and says so, with nothing of the weakest', se8('said118') == 'Your first 3 cards are in the deck.' and se8('opened.n') == 3 and se8('opened.seated') == 3 and se8('opened.starter') is True,
       (se8('said118'), se8('opened.n'), se8('opened.seated')))
+# 119. LEAVING BETWEEN ROUNDS (0.1.1131). The player: "we could allow fleeing between rounds to keep a fraction of xp, but no cards drop unless the encounter is won"; the terms offered (half the xp times the
+# share of the enemies' health gone, a pip each and the fallen two, nothing found, not on a mission), "3. yes".
+fq = fresh(ZB, three=False, dice=True)
+fe9, fx9 = fq.eval, fq.execute
+def all119(name, n):
+    return [fe9('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+fx9("""
+knob119 = tostring(AR.FLEE_MID) .. "/" .. tostring(FLEE_MID.xp) .. "/" .. tostring(FLEE_MID.sure)
+function fr(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+AR.HEALTH_HITS = HEALTH_HITS; AR.CTL = CTL; AR.ROUND_HOLD = ROUND_HOLD; AR.VICTORY = VICTORY
+-- THE ENGINE: asked at each round's end while both stand
+function eng(at, hp)
+  local asked = {}
+  local party = { fr("A", 60, 5, "front", 20), fr("B", 60, 5, "front", 15) }
+  local was = AR.ROUNDS; AR.ROUNDS = 30
+  local r = AR.Battle(party, fr("E", hp or 80, 4, "front", 10), AR.Rng(4), {}, nil, at and function(round) asked[#asked + 1] = round; return at ~= true and round == at end or nil)
+  AR.ROUNDS = was
+  local last
+  for _, e in ipairs(r.events) do if e.t == 3 and e.hp then last = e.hp end end
+  return { out = r.out, won = r.won, rounds = r.rounds, n = #r.events, asked = table.concat(asked, " "), dealt = r.dealt, by = last and (r.max[3] - math.max(0, last)) / r.max[3] or 0 }
+end
+plain0 = eng(nil); never = eng(true); two = eng(2); one = eng(1); lost = eng(nil, 100000)
+okDealt = math.abs(two.dealt - two.by) < 1e-9 and two.dealt > 0 and two.dealt < 1
+do local was = AR.ROUNDS; AR.ROUNDS = 3; local asked = {}
+  local r = AR.Battle({ fr("A", 60, 5, "front", 20) }, fr("E", 100000, 1, "front", 10), AR.Rng(4), {}, nil, function(round) asked[#asked + 1] = round; return false end)
+  AR.ROUNDS = was; timed = r.out .. " " .. table.concat(asked, " ") end
+-- WHAT IT IS WORTH
+AR.FLEE_MID = FLEE_MID
+worth = { AR.XpFor(0.5), AR.FledXp(0.5, 1), AR.FledXp(0.5, 0.5), AR.FledXp(0.5, 0), AR.FledXp(0.5, 7), AR.FledXp(0.5, -1), AR.FledXp(0.5, nil), AR.FledXp(0, 1), AR.FledXp(1, 1) }
+-- THE SETTLING
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+a.party = {}; a.back = {}; k1 = AR.Add(a, { id = 103 }); k2 = AR.Add(a, { id = 105 }); k3 = AR.Add(a, { id = 104 }); AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR.Seat(a, k3.u); AR:Refresh()
+function settle(out, dealt, p)
+  for _, k in ipairs({ k1, k2, k3 }) do k.xp, k.lv, k.st, k.w = 0, 1, nil, 0 end
+  local f0, w0 = a.fights, a.won
+  local xp, rose = AR.Settle(a, { k1, k2, k3 }, { id = 109 }, { out = out, won = out == "win", fell = { [1] = true }, left = { [3] = true }, dealt = dealt }, p or 0.5)
+  return { xp = xp, got = k1.xp .. " " .. k2.xp .. " " .. k3.xp, pips = AR.Pips(k1) .. " " .. AR.Pips(k2) .. " " .. AR.Pips(k3), wins = k1.w .. " " .. k2.w .. " " .. k3.w, fights = a.fights - f0, won = a.won - w0 }
+end
+sFled = settle("fled", 0.6); sNone = settle("fled", 0); sLoss = settle("loss", 0.6); sWin = settle("win", 1)
+AR.FLEE_MID = nil; sOff = settle("fled", 0.6); AR.FLEE_MID = FLEE_MID
+-- ON THE TABLE
+SEED = 2; AR.Seed = function() return SEED end
+function meet()
+  for _, k in ipairs({ k1, k2, k3 }) do k.xp, k.lv, k.st, k.w = 0, 1, nil, 0 end
+  a.meet = nil; a.party = {}; a.back = {}; local s1, w1 = AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR.Seat(a, k3.u); SEATED = tostring(s1) .. "/" .. tostring(w1) .. " pips " .. AR.Pips(k1) .. " found " .. tostring(AR.Find(a, k1.u) == k1) .. " deck " .. #a.deck .. " party " .. #a.party
+  a.meet = nil; S.state = "ready"; S.paused = nil; AR:Refresh(); local okS = AR:Scout()
+  if not a.meet then error("no meeting: " .. tostring(okS) .. " land " .. tostring(S.land and S.land.name) .. " party " .. tostring(S.party and #S.party) .. " locked " .. tostring(AR.Locked(a)) .. " state " .. tostring(S.state) .. " seated " .. tostring(SEATED)) end
+  f0, w0 = a.fights, a.won
+  AR:Fight()
+end
+function toHold() local g = 0; while S.state == "fight" and not S.paused and g < 4000 do AR.Tick(nil, AR.StepNow()); g = g + 1 end; return g end
+function roundNow() local r = 0; for _, e in ipairs(S.result.events) do if e.r and e.r > r then r = e.r end end; return r end
+function look() local L = S.live; return { st = S.state, wait = L and L.wait and L.wait.round or 0, done = L and L.done or false, meet = a.meet ~= nil, fights = a.fights - f0, paused = S.paused == true, left = #S.result.events - S.at + 1,
+  can = AR.FleeMidCan(), shown = win.fleeMid and win.fleeMid.shown or false, label = win.fleeMid and tostring(win.fleeMid.label):sub(1, 5) or "", prim = win.fleeMid and win.fleeMid.primary == true, tip = win.fleeMid and win.fleeMid.tip,
+  play = win.pause.primary == true, round = roundNow(), armed = S.fleeArmed == true } end
+-- (the whole fight as it is worked out at once, with these dice)
+function asRules(i, menu, def) return def.d, def.t, def.al end
+function meetWhole() meet(); local w = AR.Battle(S.party, S.boss, AR.Rng(a.meet.seed), {}, asRules); wholeN, wholeOut, wholeR = #w.events, w.out, w.rounds end
+SEED = 2
+meetWhole()
+start = look(); keepStep = AR.StepTime; AR.StepTime = function(n) return n end; meetWhole(); stepT = S.step == wholeN and #S.result.events < wholeN; AR.StepTime = keepStep; AR:Go(); AR:Go()
+meetWhole(); start = look()
+g1 = toHold(); held1 = look()
+-- (Play: the next round is fought and shown, and the fight holds again)
+r1 = AR:FleeMid(); asked = look(); AR.Pause(false); AR.Tick(nil, AR.StepNow()); going = look(); toHold(); held2 = look()
+-- (Step at a hold: the next round's first turn)
+AR.StepOne(); stepped = look()
+AR.Pause(false)
+-- (and away: the first click asks, the second leaves)
+toHold(); held3 = look(); c1 = AR:FleeMid(); armed = look(); c2 = AR:FleeMid(); gone = look()
+fledRes = { out = S.result.out, rounds = S.result.rounds, xp = S.xp, want = AR.FledXp(S.cast and S.cast.win or 0.5, S.result.dealt), dealt = S.result.dealt, line = win.line.text, word = win.won and win.won.word and win.won.word.text or "",
+  under = tostring(C[1].under.text) .. "|" .. tostring(C[2].under.text), got = k1.xp .. " " .. k2.xp .. " " .. k3.xp, pips = AR.Pips(k1) .. " " .. AR.Pips(k2) .. " " .. AR.Pips(k3), won = a.won - w0, found = S.found == nil and (S.endOf == nil or true),
+  log = MinimalUIDB.arenalog and MinimalUIDB.arenalog.list[#MinimalUIDB.arenalog.list] and MinimalUIDB.arenalog.list[#MinimalUIDB.arenalog.list].out or "none" }
+again = AR:FleeMid()
+rep = AR.ReportOf(S.result, S.party, { xp = S.xp, rose = S.rose, cards = S.cards, grew = S.grew, boss = S.boss })
+repSays = { out = rep and rep.out, title = rep and AR.VICTORY.word[rep.out], xp1 = rep and rep.rows and rep.rows[1] and rep.rows[1].xp }
+AR:Go()
+-- (fled with a card down: it earned with the rest and paid two pips, not all)
+SEED = 9; meetWhole(); n = 0; fellAt = nil
+while S.state == "fight" and n < 60 and not fellAt do toHold(); for i, e in ipairs(S.result.events) do if e.k == "down" and e.t and e.t <= 3 then fellAt = e.t end end; if not fellAt and S.state == "fight" then AR.Pause(false) end; n = n + 1 end
+canDown = AR.FleeMidCan(); AR:FleeMid(); AR:FleeMid(); kd = ({ k1, k2, k3 })[fellAt or 1]
+down = { st = S.state, out = S.result.out, fell = S.result.fell[fellAt or 0] == true, xp = S.xp, gotDown = kd.xp, pips = AR.Pips(kd), under = tostring(C[fellAt or 1].under.text), line = win.line.text, spent = S.spent and S.spent[fellAt or 0] or false, fallen = a.fallen }
+AR:Go(); SEED = 2
+-- (played through every hold: the fight it would have been at once)
+meetWhole(); n = 0; while S.state == "fight" and n < 200 do toHold(); if S.state == "fight" then AR.Pause(false) end; n = n + 1 end
+through = { out = S.result.out, n = #S.result.events, rounds = S.result.rounds, same = S.result.out == wholeOut and #S.result.events == wholeN and S.result.rounds == wholeR, fights = a.fights - f0 }
+-- (Skip from a hold: the rules finish it, the same fight)
+meetWhole(); toHold(); win.go.onClick(); skipped = { st = S.state, out = S.result.out, n = #S.result.events, same = S.result.out == wholeOut and #S.result.events == wholeN }
+-- (the window closed at a hold: the rules finish it)
+meet(); toHold(); win:Hide(); closed = { st = S.state, done = S.live.done == true, paused = S.paused == true, meet = a.meet ~= nil, fights = a.fights - f0 }; win:Show(); closedCan = AR.FleeMidCan(); AR:Go(); AR:Go()
+-- (by hand nothing waits between rounds; with the switch off the fight is worked out at once)
+AR.TURNS = HAND_WAY; meet(); byHand = look()
+n = 0; while S.live.ask and roundNow() < 3 and n < 200 do local q = S.live.ask; AR.LiveRun(q.def.d, q.def.t, q.def.al); n = n + 1 end
+handOn = { round = roundNow(), wait = S.live.wait ~= nil, ask = S.live.ask ~= nil }
+AR.TURNS = "rules"; AR.LiveRest(); AR:Go()
+-- (with no hold at a round's end the fight is shown straight through, a round at a time all the same)
+AR.ROUND_HOLD = nil; meetWhole(); toHold(); straight = { st = S.state, out = S.result.out, same = #S.result.events == wholeN, paused = S.paused == true }; AR:Go(); AR.ROUND_HOLD = ROUND_HOLD
+-- (a mission's fight is worked out at once, as it was)
+meet(); AR:Go(); a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR.Seat(a, k3.u); for _, k in ipairs({ k1, k2, k3 }) do k.st = nil end; a.meet = nil; S.state = "ready"; S.paused = nil; AR:Refresh(); AR:Scout()
+a.run = { hp = {}, zi = 1, step = 1, deep = 0 }; okRun, errRun = pcall(function() AR:Fight() end); onRun = { ok = okRun, done = S.live and S.live.done == true, wait = S.live and S.live.wait ~= nil, err = tostring(errRun) }; a.run = nil; a.meet = nil; pcall(function() AR:Go() end); S.state = "ready"
+AR.FLEE_MID = nil; meet(); off = look(); toHold(); offHeld = look(); offCan = AR:FleeMid(); AR:Go(); AR.FLEE_MID = FLEE_MID
+-- (without asking twice)
+FLEE_MID.sure = false; meet(); toHold(); q1 = AR:FleeMid(); quick = look(); FLEE_MID.sure = true
+""")
+def r119(k, fs):
+    return [fe9('%s.%s' % (k, f)) for f in fs]
+E = ('out', 'won', 'rounds', 'asked')
+LK = ('st', 'wait', 'done', 'meet', 'fights', 'paused', 'left', 'can', 'shown', 'label', 'prim', 'tip', 'play', 'round', 'armed')
+check('119a the older checks fight by rules all at once, as it was; the game lets the party leave between rounds for half the xp, asked twice',
+      fe9('knob119') == 'nil/0.5/true', fe9('knob119'))
+check('119b the engine asks at each round\'s end while both sides stand (not after the last blow, not when time is called), and a fight nobody leaves is the fight it was',
+      r119('plain0', E) == ['win', True, 14, ''] and r119('never', E) == ['win', True, 14, '1 2 3 4 5 6 7 8 9 10 11 12 13'] and fe9('never.n') == fe9('plain0.n') and fe9('timed') == 'time 1 2',
+      (r119('plain0', E), r119('never', E), fe9('never.n'), fe9('plain0.n'), fe9('timed')))
+check('119c left at a round\'s end: the fight is "fled", not won, and stops there; the result says how much of the enemies\' health is gone',
+      r119('two', E) == ['fled', False, 2, '1 2'] and r119('one', E) == ['fled', False, 1, '1'] and fe9('okDealt') is True and 0 < fe9('one.dealt') < fe9('two.dealt') < 1 and fe9('plain0.dealt') == 1 and fe9('two.n') < fe9('plain0.n'),
+      (r119('two', E), r119('one', E), fe9('okDealt'), fe9('one.dealt'), fe9('two.dealt'), fe9('plain0.dealt')))
+check('119d what leaving is worth: half the win\'s xp times the share of the enemies\' health gone, within nothing and all of it',
+      all119('worth', 9) == [22, 11, 6, 0, 11, 0, 0, 20, 2], all119('worth', 9))
+check('119e settled: each card that stayed earns it, the fallen with them and at two pips not all; no win is counted, for the deck or a card; the fight is counted; a card that withdrew earns nothing',
+      r119('sFled', ('xp', 'got', 'pips', 'wins', 'fights', 'won')) == [7, '7 7 0', '1 2 2', '0 0 0', 1, 0] and r119('sNone', ('xp', 'got', 'pips')) == [0, '0 0 0', '1 2 2'],
+      (r119('sFled', ('xp', 'got', 'pips', 'wins', 'fights', 'won')), r119('sNone', ('xp', 'got', 'pips'))))
+check('119f a fight lost and a fight won settle as they did; with the switch off a fled fight is a lost one',
+      r119('sLoss', ('xp', 'got', 'pips', 'wins', 'won')) == [0, '0 0 0', '0 2 2', '0 0 0', 0] and r119('sWin', ('xp', 'got', 'pips', 'wins', 'won')) == [22, '22 22 0', '1 2 2', '1 1 0', 1] and r119('sOff', ('xp', 'got', 'pips')) == [0, '0 0 0', '0 2 2'],
+      (r119('sLoss', ('xp', 'got', 'pips', 'wins', 'won')), r119('sWin', ('xp', 'got', 'pips', 'wins', 'won')), r119('sOff', ('xp', 'got', 'pips'))))
+check('119g at the table a fight by rules is fought a round at a time: at the Fight press only round 1 is there, nothing is settled and the meeting is kept; the showing keeps the pace of the whole fight; no way out while a round is being shown',
+      r119('start', LK)[:9] == ['fight', 1, False, True, 0, False, fe9('start.left'), False, False] and fe9('start.left') > 0 and fe9('stepT') is True and fe9('wholeR') == 14,
+      (r119('start', LK), fe9('stepT'), fe9('wholeR')))
+check('119h the round shown to its end, the fight holds and the way out stands beside Step as a mark',
+      r119('held1', LK) == ['fight', 1, False, True, 0, True, 0, True, True, '|TInt', False, 'Flee', True, 1, False], r119('held1', LK))
+check('119i the first click asks ("Sure?", lit, the tooltip says to click again) and leaves nothing; Play takes the question back and fights the next round, which holds again',
+      fe9('r1') == 'ask' and r119('asked', LK) == ['fight', 1, False, True, 0, True, 0, True, True, 'Sure?', True, 'Flee: click again', True, 1, True]
+      and r119('going', LK)[:9] == ['fight', 2, False, True, 0, False, fe9('going.left'), False, False] and fe9('going.armed') is False and fe9('going.left') > 0
+      and r119('held2', LK) == ['fight', 2, False, True, 0, True, 0, True, True, '|TInt', False, 'Flee', True, 2, False],
+      (fe9('r1'), r119('asked', LK), r119('going', LK), r119('held2', LK)))
+check('119j Step at a hold fights the next round and shows its first turn (no way out mid-round); to its end, the way out again',
+      r119('stepped', LK)[:9] == ['fight', 3, False, True, 0, True, fe9('stepped.left'), False, False] and fe9('stepped.left') > 0 and r119('held3', LK)[:9] == ['fight', 3, False, True, 0, True, 0, True, True],
+      (r119('stepped', LK), r119('held3', LK)))
+check('119k two clicks leave: the fight is over and settled, the meeting let go, the fight counted, the mark gone; a third click does nothing',
+      fe9('c1') == 'ask' and fe9('c2') is True and fe9('again') is False and r119('armed', LK)[9] == 'Sure?' and r119('gone', LK)[:9] == ['over', 0, True, False, 1, False, 0, False, False],
+      (fe9('c1'), fe9('c2'), fe9('again'), r119('armed', LK), r119('gone', LK)))
+fr9 = r119('fledRes', ('out', 'rounds', 'xp', 'want', 'line', 'word', 'under', 'got', 'pips', 'won'))
+check('119l what it gave: the xp for the health removed to each card, a pip each, no win; the line, the word over the table, the cards and the report say so',
+      fr9 == ['fled', 3, 1, 1, 'Fled. 1 xp to each card that stayed in the fight.', 'FLED', '+1 xp|+1 xp', '1 1 1', '2 2 2', 0] and 0 < fe9('fledRes.dealt') < 1 and r119('repSays', ('out', 'title', 'xp1')) == ['fled', 'FLED', 1],
+      (fr9, fe9('fledRes.dealt'), r119('repSays', ('out', 'title', 'xp1'))))
+dn = r119('down', ('st', 'out', 'fell', 'xp', 'gotDown', 'pips', 'under', 'line', 'spent'))
+check('119m fled with a card down: it earned with the rest, paid two pips and is not spent',
+      fe9('canDown') is True and dn == ['over', 'fled', True, 11, 11, 1, 'Fell · +11 xp', 'Fled. 11 xp to each card that stayed in the fight.', False], (fe9('canDown'), fe9('fellAt'), dn))
+check('119n played through every hold, and skipped from a hold, it is the fight it would have been all at once; the window closed at a hold keeps it held, unsettled',
+      r119('through', ('out', 'n', 'rounds', 'same', 'fights')) == ['win', fe9('wholeN'), 14, True, 1] and r119('skipped', ('st', 'out', 'n', 'same')) == ['over', 'win', fe9('wholeN'), True]
+      and r119('closed', ('st', 'done', 'paused', 'meet', 'fights')) == ['fight', False, True, True, 0] and fe9('closedCan') is True,
+      (r119('through', ('out', 'n', 'rounds', 'same', 'fights')), r119('skipped', ('st', 'out', 'n', 'same')), r119('closed', ('st', 'done', 'paused', 'meet', 'fights')), fe9('closedCan')))
+check('119o by hand nothing waits between rounds (Withdraw is that way\'s); with the switch off the fight is worked out and settled at the press and there is no way out',
+      r119('byHand', LK)[:3] == ['fight', 0, False] and fe9('byHand.can') is False and r119('off', LK)[:5] == ['fight', 0, True, False, 1] and fe9('offHeld.can') is False and fe9('offHeld.shown') is False and fe9('offCan') is False,
+      (r119('byHand', LK), r119('off', LK), r119('offHeld', LK), fe9('offCan')))
+check('119q by hand a round goes by with nothing waiting between; with no hold at a round\'s end the fight is shown straight through to the same end; a mission\'s fight is worked out at once',
+      r119('handOn', ('round', 'wait', 'ask')) == [3, False, True] and r119('straight', ('st', 'out', 'same', 'paused')) == ['over', 'win', True, False] and r119('onRun', ('ok', 'done', 'wait')) == [True, True, False],
+      (r119('handOn', ('round', 'wait', 'ask')), r119('straight', ('st', 'out', 'same', 'paused')), r119('onRun', ('ok', 'done', 'wait', 'err'))))
+G119 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('119r the guide says it in a sentence', 'Between rounds of a fight by rules you can flee too: part of the xp, nothing found.' in G119, '')
+check('119p with `sure` off one click leaves', fe9('q1') is True and r119('quick', LK)[:5] == ['over', 0, True, False, 1], (fe9('q1'), r119('quick', LK)))
+
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

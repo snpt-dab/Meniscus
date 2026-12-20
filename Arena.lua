@@ -3497,7 +3497,9 @@ function AR.TurnsMore(order, quick, st)
     end
     return more, tempo
 end
-function AR.Battle(party, boss, rng, tell, choose)
+-- (`pause`: asked at each round's end while both sides stand, with the
+-- round; true: the party leaves, and the fight is "fled": AR.FLEE_MID)
+function AR.Battle(party, boss, rng, tell, choose, pause)
     local n = #party
     local foes = AR.FoesOf(boss)
     local all = {}
@@ -4537,6 +4539,11 @@ function AR.Battle(party, boss, rng, tell, choose)
         for a = 1, N do
             if out(a) and lapsedAt[a] ~= round then lapse(a) end
         end
+        -- (the party may leave between rounds: AR.FLEE_MID)
+        if pause and standing > 0 and alive > 0 and round < AR.ROUNDS and pause(round) then
+            now.fled = true
+            break
+        end
     end
     for a = 1, n do
         if st[a].pas and st[a].turns > 0 then
@@ -4544,7 +4551,7 @@ function AR.Battle(party, boss, rng, tell, choose)
             for _, p in ipairs(st[a].pas) do used[a][p.d] = max(1, floor(st[a].turns / AR.ALWAYS_PACE)) end
         end
     end
-    local how = alive <= 0 and "win" or (standing <= 0 and "loss" or "time")
+    local how = now.fled and "fled" or (alive <= 0 and "win" or (standing <= 0 and "loss" or "time"))
     now.a = nil
     if how == "time" then say({ k = "time" }) end
     snap()
@@ -4554,6 +4561,18 @@ function AR.Battle(party, boss, rng, tell, choose)
     for a = 1, n do res.turns[a] = st[a].turns end
     -- (the health each card of the party ends with, for a mission)
     for a = 1, n do res.hp[a] = st[a].dead and 0 or max(0, st[a].hp) end
+    -- (how much of the health of the enemies that are there is gone: what
+    -- leaving is worth, AR.FledXp)
+    do
+        local had, has = 0, 0
+        for i = n + 1, N do
+            if not st[i].away then
+                had = had + st[i].max
+                if not st[i].dead then has = has + max(0, min(st[i].max, st[i].hp)) end
+            end
+        end
+        res.dealt = had > 0 and (had - has) / had or 0
+    end
     -- (the whole health of everyone who was there, for the report: AR.CREDIT)
     if ev then
         res.max = {}
@@ -4614,6 +4633,27 @@ AR.FALL_XP = 1
 -- fight. `always`: the same for what is always on (false: 1 at least, as it
 -- was). nil: all as before 0.1.1128. A Shield is one amount and stays whole.
 AR.REGEN = { frac = true, start = 0.5, always = true }
+-- LEAVING BETWEEN ROUNDS (0.1.1131). The player: "we could allow fleeing
+-- between rounds to keep a fraction of xp, but no cards drop unless the
+-- encounter is won", and of a group of six: "i'll do what i can and flee if
+-- it gets hairy". The terms are Claude's, offered and taken ("3. yes"):
+--  * a fight by rules is fought a round at a time now (AR.Battle's `pause`),
+--    and while it is held at a round's end the party may leave (the mark
+--    beside Play and Step; `sure`: it asks twice);
+--  * each card that stayed earns `xp` of what the win was worth times the
+--    share of the enemies' health that is gone (AR.FledXp), the fallen
+--    with them;
+--  * it costs what a fight costs, a pip each, and a fallen card AR.FALL of
+--    them as in a win, not all it had;
+--  * nothing is found, it is no win, and the meeting is let go.
+-- Not on a mission, and not by hand (Withdraw is that way's). nil: a fight
+-- by rules is worked out and settled at once, as before.
+AR.FLEE_MID = { xp = 0.5, sure = true }
+function AR.FledXp(p, dealt)
+    local F = AR.FLEE_MID
+    if not F or not plain(dealt) then return 0 end
+    return floor(AR.XpFor(p) * F.xp * min(1, max(0, dealt)) + 0.5)
+end
 -- What whole health `me` recovers this round of `v` a round.
 function AR.RegenStep(me, v)
     local acc = (me.racc or (AR.REGEN and AR.REGEN.start) or 0) + (plain(v) and v or 0)
@@ -5317,10 +5357,12 @@ end
 -- { [i] = true } for each card now spent.
 function AR.Settle(a, cards, boss, result, p)
     a.fights = a.fights + 1
-    local xp, rose, spent, grew = result.won and AR.XpFor(p) or 0, {}, {}, {}
+    -- (left between rounds: AR.FLEE_MID)
+    local fled = AR.FLEE_MID and result.out == "fled" or false
+    local xp, rose, spent, grew = result.won and AR.XpFor(p) or (fled and AR.FledXp(p, result.dealt) or 0), {}, {}, {}
     for i, card in ipairs(cards) do
         if result.fell[i] then
-            if result.won then
+            if result.won or fled then
                 for _ = 1, AR.FALL do AR.Tire(card) end
             else
                 AR.Tire(card, true)
@@ -5332,6 +5374,8 @@ function AR.Settle(a, cards, boss, result, p)
         if result.won and not result.left[i] then
             rose[i] = AR.Gain(card, result.fell[i] and AR.FellXp(xp) or xp)
             card.w = (plain(card.w) and card.w or 0) + 1
+        elseif fled and xp > 0 and not result.left[i] then
+            rose[i] = AR.Gain(card, result.fell[i] and AR.FellXp(xp) or xp)
         end
         -- (what it has slotted is nearer its next level by every use of it
         -- in this fight, won or lost, whether its card stood to the end)
@@ -11964,10 +12008,15 @@ end
 function AR.LiveRun(d, t, al)
     local L = S.live
     if not L or L.done then return false end
-    L.ask = nil
+    L.ask, L.wait = nil, nil
     local ok, got = coroutine.resume(L.co, d, t, al)
     if ok and coroutine.status(L.co) == "suspended" and type(got) == "table" and got.menu then
         L.ask = got
+        return true
+    end
+    -- (a round is fought and the next waits: AR.FLEE_MID)
+    if ok and coroutine.status(L.co) == "suspended" and type(got) == "table" and got.round then
+        L.wait = got
         return true
     end
     if not ok or type(got) ~= "table" or type(got.events) ~= "table" then
@@ -12023,6 +12072,10 @@ function AR.LiveStart(a, seed)
         return AR.Battle(party, boss, dice, L.ev, function(i, menu, def)
             if L.rest or not AR.ByHand() then return def.d, def.t, def.al end
             return coroutine.yield({ a = i, menu = menu, def = def })
+        end, function(round)
+            -- (by rules, off a mission: a round at a time, AR.FLEE_MID)
+            if not AR.FLEE_MID or L.rest or AR.ByHand() or type(a.run) == "table" then return false end
+            return coroutine.yield({ round = round }) == "flee"
         end)
     end)
     return AR.LiveRun()
@@ -12238,10 +12291,12 @@ function AR.TurnWay()
     end
 end
 -- "Fight": against the foe revealed, with the rules and places as they
--- stand now. By rules the fight is worked out and settled at once, and
--- what follows is the showing; by hand it is fought as it is shown (see
--- TURNS BY HAND). (The trial fights are fought here too: what a win is
--- worth is counted from them.)
+-- stand now. By rules the fight is fought a round at a time as it is
+-- shown, so that the party may leave between rounds (AR.FLEE_MID; without
+-- it, and on a mission, it is worked out and settled at once, and what
+-- follows is the showing); by hand it is fought as it is shown (see TURNS
+-- BY HAND). (The trial fights are fought here too: what a win is worth is
+-- counted from them.)
 function AR:Fight()
     local a = AR.Bank()
     if S.state ~= "ready" or not (AR.Locked(a) and S.boss and S.party and #S.party > 0) then return end
@@ -12258,6 +12313,12 @@ function AR:Fight()
     -- (by rules the whole fight is there to count; by hand only what came
     -- before the first asking, so a step takes its longest)
     S.step = AR.StepTime(#S.result.events)
+    -- (fought a round at a time, AR.FLEE_MID: its whole length is counted
+    -- apart, with the same dice, so that the showing keeps its pace)
+    if S.live.wait then
+        local okC, all = pcall(AR.Battle, S.party, S.boss, AR.Rng(a.meet.seed), {}, function(i, menu, def) return def.d, def.t, def.al end)
+        if okC and type(all) == "table" and type(all.events) == "table" then S.step = AR.StepTime(#all.events) end
+    end
     S.all = {}
     for i, f in ipairs(S.party) do S.all[i] = f end
     for _, f in ipairs(AR.FoesOf(S.boss)) do S.all[#S.all + 1] = f end
@@ -14119,6 +14180,37 @@ function AR.RoundHold(e, n)
     if not AR.ROUND_HOLD or AR.ByHand() or type(e) ~= "table" or type(n) ~= "table" then return false end
     return plain(e.r) and plain(n.r) and n.r > e.r or false
 end
+-- A round is shown to its end and the fight waits for the next (L.wait):
+-- held there, as a round's end is.
+function AR.WaitHold()
+    local L = S.live
+    if not L or L.done or not L.wait or not AR.ROUND_HOLD or AR.ByHand() then return false end
+    return not (S.result and S.result.events[S.at])
+end
+-- Whether the party may leave now: a fight by rules, held between rounds
+-- with all of it shown.
+function AR.FleeMidCan()
+    local L = S.live
+    if not AR.FLEE_MID or S.state ~= "fight" or not S.paused or not L or L.done or not L.wait then return false end
+    return not (S.result and S.result.events[S.at])
+end
+-- The mark beside Step: the first click asks, the second leaves. Returns
+-- "ask", true (gone) or false.
+function AR:FleeMid()
+    if not AR.FleeMidCan() then return false end
+    if AR.FLEE_MID.sure and not S.fleeArmed then
+        S.fleeArmed = true
+        AR.RoundControls()
+        AR.Sound("pick")
+        return "ask"
+    end
+    S.fleeArmed = nil
+    AR.LiveRun("flee")
+    local L = S.live
+    if not L or not L.done then return false end
+    self:Finish()
+    return true
+end
 function AR.Pause(on)
     if S.state ~= "fight" then return false end
     if on == nil then on = not S.paused end
@@ -14130,6 +14222,14 @@ end
 function AR.StepOne()
     if S.state ~= "fight" then return 0 end
     S.paused = true
+    -- (the round is shown to its end: the next is fought, AR.FLEE_MID)
+    do
+        local L = S.live
+        if not S.result.events[S.at] and L and not L.done and L.wait then
+            S.fleeArmed = nil
+            AR.LiveRun()
+        end
+    end
     local ev, n = S.result.events, 0
     local first = ev[S.at]
     while ev[S.at] and (n == 0 or ev[S.at].tn == first.tn) do
@@ -14142,7 +14242,8 @@ function AR.StepOne()
     if n == 0 then
         local L = S.live
         if L and not L.done then
-            if not L.ask then AR.LiveRest() elseif L.asked ~= L.ask then AR.TurnAsk() end
+            -- (held between rounds, AR.FLEE_MID: the next is fought at the next step)
+            if L.wait then elseif not L.ask then AR.LiveRest() elseif L.asked ~= L.ask then AR.TurnAsk() end
         else
             AR:Finish()
         end
@@ -14200,6 +14301,8 @@ function AR.CtlPlace()
     local fight = S.state == "fight" and win.pause ~= nil and win.stepOne ~= nil
     local all = (win.turns:GetWidth() or 0) + C.gap + (win.speed:GetWidth() or 0)
     if fight then all = all + C.gap + (win.pause:GetWidth() or 0) + C.gap + (win.stepOne:GetWidth() or 0) end
+    local flee = fight and win.fleeMid and win.fleeMid:IsShown()
+    if flee then all = all + C.gap + (win.fleeMid:GetWidth() or 0) end
     win.turns:ClearAllPoints()
     win.turns:SetPoint("TOPLEFT", win, "TOPLEFT", (L.partyX + L.partyW + L.bossX) / 2 - all / 2, -(L.top + C.y))
     win.speed:ClearAllPoints()
@@ -14209,6 +14312,10 @@ function AR.CtlPlace()
         win.pause:SetPoint("LEFT", win.speed, "RIGHT", C.gap, 0)
         win.stepOne:ClearAllPoints()
         win.stepOne:SetPoint("LEFT", win.pause, "RIGHT", C.gap, 0)
+    end
+    if win.fleeMid and win.stepOne then
+        win.fleeMid:ClearAllPoints()
+        win.fleeMid:SetPoint("LEFT", win.stepOne, "RIGHT", C.gap, 0)
     end
     return all
 end
@@ -14221,6 +14328,16 @@ function AR.RoundControls()
     if not C then
         win.pause:SetLabel(S.paused and "Play" or "Pause")
         return
+    end
+    -- (the way out between rounds: AR.FLEE_MID)
+    if win.fleeMid then
+        local can = AR.FleeMidCan()
+        if not can then S.fleeArmed = nil end
+        win.fleeMid:SetShown(can)
+        win.fleeMid.primary = (can and S.fleeArmed) or nil
+        win.fleeMid.tip = S.fleeArmed and "Flee: click again" or "Flee"
+        if S.fleeArmed then win.fleeMid:SetLabel("Sure?") else win.fleeMid:SetLabel(AR.Ico(AR.HAND.marks.withdraw, T.text, C.icon), C.pill) end
+        if win.fleeMid.Repaint then win.fleeMid:Repaint() end
     end
     local held = S.paused and true or false
     win.pause.primary = (on and held) or nil
@@ -14246,6 +14363,14 @@ function AR.MakePause()
     win.stepOne:SetLabel(AR.Ico("micro_step", T.text, C.icon), C.pill)
     AR.CtlHook(win.pause)
     AR.CtlHook(win.stepOne)
+    if AR.FLEE_MID then
+        win.fleeMid = ns.Pill(win, "Flee", function() AR:FleeMid() end, { h = C.h, pad = C.pad, minW = C.pill })
+        win.fleeMid:SetFrameLevel(win:GetFrameLevel() + 3)
+        win.fleeMid.tip = "Flee"
+        win.fleeMid:SetLabel(AR.Ico(AR.HAND.marks.withdraw, T.text, C.icon), C.pill)
+        win.fleeMid:Hide()
+        AR.CtlHook(win.fleeMid)
+    end
 end
 function AR.Step(e, quiet)
     -- (one more of a pack: on its card before anything is said of it)
@@ -14366,25 +14491,29 @@ function AR:Finish()
     pcall(AR.ActEnd)
     local lost, tired = {}, {}
     local fellWon = false
+    -- (`paid`: a fight won, or left between rounds, AR.FLEE_MID: the fallen
+    -- earned with the rest and are not spent)
+    local fled = AR.FLEE_MID and res.out == "fled" or false
+    local paid = res.won or fled
     for i, f in ipairs(S.party) do
         local c = cards[i]
         -- (what the fight cost is on the card now)
         setPips(c.pips, S.cards[i] and AR.Pips(S.cards[i]) or nil)
         -- (a card that fell in a WON fight earned with the rest and paid
         -- AR.FALL pips; in a lost one it is spent)
-        if not (res.fell[i] and not res.won) and S.spent and S.spent[i] then tired[#tired + 1] = AR.Shown(f) end
-        if res.fell[i] and not res.won then
+        if not (res.fell[i] and not paid) and S.spent and S.spent[i] then tired[#tired + 1] = AR.Shown(f) end
+        if res.fell[i] and not paid then
             lost[#lost + 1] = AR.Shown(f)
         elseif res.fell[i] then
             local rose = S.rose and S.rose[i] or 0
-            c.under:SetText(rose > 0 and "Fell · Level up" or ("Fell · +" .. AR.FellXp(S.xp) .. " xp"))
+            c.under:SetText(rose > 0 and "Fell · Level up" or ((fled and S.xp <= 0) and "Fell" or ("Fell · +" .. AR.FellXp(S.xp) .. " xp")))
             fellWon = true
             c.under:SetTextColor((rose > 0 and GOLD or RED)[1], (rose > 0 and GOLD or RED)[2], (rose > 0 and GOLD or RED)[3])
         elseif res.left[i] then
             c.under:SetText("Withdrew")
-        elseif res.won then
+        elseif paid then
             local rose = S.rose and S.rose[i] or 0
-            c.under:SetText(rose > 0 and "Level up" or ("+" .. S.xp .. " xp"))
+            c.under:SetText(rose > 0 and "Level up" or ((fled and S.xp <= 0) and "Fled" or ("+" .. S.xp .. " xp")))
             c.under:SetTextColor((rose > 0 and GOLD or GREEN)[1], (rose > 0 and GOLD or GREEN)[2], (rose > 0 and GOLD or GREEN)[3])
         else
             c.under:SetText("Still standing")
@@ -14400,6 +14529,9 @@ function AR:Finish()
     elseif res.out == "loss" then
         win.line:SetText(who .. " wins." .. gone)
         win.line:SetTextColor(RED[1], RED[2], RED[3])
+    elseif fled then
+        win.line:SetText("Fled." .. (S.xp > 0 and (" " .. S.xp .. " xp to each card that stayed in the fight.") or "") .. gone)
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     else
         win.line:SetText("Time is called with " .. (S.boss.list and ("the " .. S.boss.name) or S.boss.name) .. " still standing. Nothing earned." .. gone)
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
@@ -14421,14 +14553,14 @@ function AR:Finish()
     end
     -- (a fight ended by closing the window ends unheard)
     if win:IsShown() then
-        AR.Sound(res.out == "win" and "win" or (res.out == "loss" and "loss" or "time"))
+        AR.Sound(res.out == "win" and "win" or (res.out == "loss" and "loss" or (fled and "unseat" or "time")))
         if res.out == "win" then
             if C_Timer and C_Timer.After then C_Timer.After(AR.CHEER.after, function() pcall(AR.Cheer, res) end) else pcall(AR.Cheer, res) end
         end
         -- (an ability grows by its uses in a fight lost too, 0.1.1018)
         local rose = #(S.grew or {}) > 0
         for i in ipairs(S.party) do
-            if res.won and S.rose and (S.rose[i] or 0) > 0 then rose = true end
+            if paid and S.rose and (S.rose[i] or 0) > 0 then rose = true end
         end
         if res.won or rose then
             local ok, err = pcall(AR.LvShow)
@@ -14609,10 +14741,17 @@ function AR.Tick(_, dt)
                 S.clock = 0
                 AR.Step(e)
                 S.at = S.at + 1
-                if AR.RoundHold(e, S.result.events[S.at]) then
+                if AR.RoundHold(e, S.result.events[S.at]) or AR.WaitHold() then
                     S.paused = true
                     AR.RoundControls()
                 end
+            elseif L and not L.done and L.wait then
+                -- (a round shown to its end and not held, or let go on: the
+                -- next is fought, AR.FLEE_MID)
+                S.clock = 0
+                S.fleeArmed = nil
+                AR.LiveRun()
+                AR.RoundControls()
             elseif L and not L.done then
                 -- (all that has happened is shown: a card of yours is up,
                 -- and the table waits for you)
@@ -16751,7 +16890,7 @@ end
 -- tick is whoever last put it on that enemy; a tick nobody of yours put
 -- there is nobody's. All the looks, times, words and what counts for the
 -- star: Claude's. AR.VICTORY = nil is the table as it was.
-AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE" }, size = 34, band = 72, into = 0.16, from = 1.5, hold = 1.3, out = 0.45,
+AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE", fled = "FLED" }, size = 34, band = 72, into = 0.16, from = 1.5, hold = 1.3, out = 0.45,
     gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, across = true, part = true, w = 712, row = 22, bar = 80, pick = 170, xpBar = 60,
     top = 58, rule = 13, heads = 18, rows = 34,
     x = { name = 34, nameW = 150, bar = 192, dealt = 330, taken = 386, prevented = 456, healed = 512, lvl = 556, xp = 562, got = 698 } }
@@ -17297,7 +17436,7 @@ function AR.ReportOf(res, party, with)
             all, high = all + r.score, max(high, r.score)
         end
         r.dealt, r.healed, r.taken = floor(r.dealt + 0.5), floor(r.healed + 0.5), floor(r.taken + 0.5)
-        if res.won and not r.left then r.xp = r.fell and AR.FellXp(with.xp) or (plain(with.xp) and with.xp or 0) end
+        if (res.won or (AR.FLEE_MID and res.out == "fled")) and not r.left then r.xp = r.fell and AR.FellXp(with.xp) or (plain(with.xp) and with.xp or 0) end
         if type(with.rose) == "table" and (with.rose[i] or 0) > 0 then
             r.lv = (type(with.cards) == "table" and with.cards[i] and plain(with.cards[i].lv)) and with.cards[i].lv or true
         end
