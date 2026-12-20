@@ -3490,6 +3490,9 @@ function AR.Battle(party, boss, rng, tell, choose)
         N = #all
     end
     local st, ev = {}, (type(tell) == "table" and tell) or (tell and {} or nil)
+    -- (what each card's rules chose, turn by turn: AR.TRACE)
+    local trace = (ev and AR.TRACE) and {} or nil
+    if trace then trace.who = AR.TraceWho(all, n) end
     -- (the party's relic: AR.RELICS)
     st.relic = AR.RELICS and type(party) == "table" and type(party.relic) == "string" and AR.RELICS[party.relic] and party.relic or nil
     for i, f in ipairs(all) do st[i] = { hp = f.hp, max = f.hp, tick = 0, tickDmg = 0, weak = 0, hexed = 0, guard = 0, wary = 0, cd = {}, fx = {} } end
@@ -4356,16 +4359,16 @@ function AR.Battle(party, boss, rng, tell, choose)
                     local near = aim(false)
                     -- (0.1.1032, AR.RuleOrder written out: abilities first, then
                     -- the Strike rules; a fighter `asIs`: once through, as listed)
-                    local found = false
+                    local found, ri = false, 0
                     for pass = 1, (A.asIs and 1 or 2) do
-                        for _, r0 in ipairs(A.rules or {}) do
+                        for ri0, r0 in ipairs(A.rules or {}) do
                             -- (a rule in the old form is read into the new)
                             local r = (type(r0) == "table" and r0.w == nil and type(r0.c) == "table") and r0 or AR.RuleNew(r0)
                             if r and (A.asIs or ((r.d == "strike") == (pass == 2))) and (not more or r.d == "strike") then
                                 local fits, foeAt, al = rule(a, r, near)
                                 if fits then
                                     act, tgt, ally = r.d, foeAt, al
-                                    found = true
+                                    found, ri = true, ri0
                                     break
                                 end
                             end
@@ -4398,11 +4401,15 @@ function AR.Battle(party, boss, rng, tell, choose)
                                 else
                                     t, al = nil, nil
                                 end
-                                if fits then act, tgt, ally = d, t, al end
+                                if fits then
+                                    if d ~= def.d or t ~= def.t or al ~= def.al then ri = -1 end
+                                    act, tgt, ally = d, t, al
+                                end
                                 break
                             end
                         end
                     end
+                    if trace and a <= n then AR.TraceTurn(trace, round, a, ri, act, tgt, ally, near, st, n, N, more) end
                     local ab = AR.ABIL[act]
                     if ab and ab.cd then
                         me.cd[act] = ab.cd
@@ -4504,7 +4511,7 @@ function AR.Battle(party, boss, rng, tell, choose)
     now.a = nil
     if how == "time" then say({ k = "time" }) end
     snap()
-    local res = { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left, used = used, hp = {}, turns = {} }
+    local res = { out = how, won = how == "win", events = ev, rounds = round, fell = fell, left = left, used = used, hp = {}, turns = {}, trace = trace }
     -- (the turns each card of the party took: what its abilities' uses
     -- are worth at most, AR.AbilWorth)
     for a = 1, n do res.turns[a] = st[a].turns end
@@ -5349,6 +5356,69 @@ function AR.RecordKeep(rec)
     rec.n = log.n
     log.list[#log.list + 1] = rec
     while #log.list > R.most do table.remove(log.list, 1) end
+    return log
+end
+-- WHAT EACH CARD'S RULES CHOSE, TURN BY TURN (0.1.1126; `AR.TRACE = nil`:
+-- nothing kept). The player, of a card whose rules were "Attack, any enemy,
+-- target has Mark / Attack, least health / Omen, any enemy", abilities
+-- first: "it looks like [a card of mine] isn't abiding by the rules as
+-- i've set and understand them - he wasn't targeting the lowest health mob
+-- like everyone else, but there was no mark on a mob and Omen cooldown
+-- wasn't ready." READ AND REPLAYED before anything was changed: the rules
+-- on file are those of the picture; the party of that fight, by its rules
+-- on file, over 60 and 300 dice, the way a live fight runs: of thousands of
+-- that card's plain attacks NOT ONE went anywhere but to the least health
+-- in its reach or to a marked enemy. A fight keeps no account of its
+-- turns, so what was seen could not be read back. NOW IT CAN: for each
+-- turn of a card, one line: the round ("+": a further turn), the card's
+-- place in the party, the rule that fit by its place in the card's list
+-- ("norule": none did; "hand": chosen by hand), what it did and on whom
+-- (">7": the enemy at place 7; "~7": nobody said whom, the dice did;
+-- ">p2": one of the party), every enemy's health then ("x": down or not
+-- there yet) and which of them carried a Mark; and once for the fight,
+-- who stands at which place (`who`: AR.TraceWho). The last `fights`
+-- fights are kept in MinimalUIDB.arenatrace, newest last.
+-- A plain attack without something that shoots reaches the front row
+-- alone while one of it stands: "least health" is the least of THOSE.
+AR.TRACE = { fights = 5, most = 600 }
+function AR.TraceTurn(trace, round, a, ri, act, tgt, ally, near, st, n, N, more)
+    local T = AR.TRACE
+    if not T or type(trace) ~= "table" or #trace >= T.most then return end
+    local hp, mk = {}, {}
+    for i = n + 1, N do
+        local s = st[i]
+        hp[#hp + 1] = (s.dead or s.gone or s.away or s.hp <= 0) and "x" or tostring(floor(s.hp + 0.5))
+        if s.fx and s.fx.mark and not (s.dead or s.away) then mk[#mk + 1] = i end
+    end
+    local on = (tgt and (">" .. tgt)) or (ally and (">p" .. ally)) or ((act == "strike" and near) and ("~" .. near)) or ""
+    trace[#trace + 1] = "r" .. round .. (more and "+" or "") .. " p" .. a .. " " .. (ri > 0 and ("rule" .. ri) or (ri < 0 and "hand" or "norule"))
+        .. " " .. tostring(act) .. on .. " | " .. table.concat(hp, " ") .. (#mk > 0 and (" | mark " .. table.concat(mk, " ")) or "")
+end
+-- WHO IS WHO in those lines (asked the same day: "why are we not keeping
+-- names?"). There was no good reason: the file is the player's own and
+-- has every card's name already; what is never repeated is a PLAYER'S
+-- name, and a label is the player's own word for a card. So: a creature
+-- by its own name, a player's card by its class and level, a label never.
+function AR.TraceWho(all, n)
+    local out = {}
+    for i, f in ipairs(type(all) == "table" and all or {}) do
+        local name = type(f) ~= "table" and "?" or (f.pc and ((str(f.cls) and f.cls or "player") .. " " .. tostring(f.clv or f.lvl or "?"))) or (str(f.name) and f.name or "?")
+        out[i] = (i <= n and "p" or "") .. i .. " " .. name
+    end
+    return out
+end
+function AR.TraceKeep(res)
+    local T = AR.TRACE
+    if not T or type(res) ~= "table" or type(res.trace) ~= "table" or type(MinimalUIDB) ~= "table" then return nil end
+    local log = MinimalUIDB.arenatrace
+    if type(log) ~= "table" then
+        log = {}
+        MinimalUIDB.arenatrace = log
+    end
+    local who = res.trace.who
+    res.trace.who = nil
+    log[#log + 1] = { t = time and time() or 0, v = ns.version, out = res.out, r = res.rounds, who = who, turns = res.trace }
+    while #log > T.fights do table.remove(log, 1) end
     return log
 end
 -- DUPLICATES. Two cards are of one kind when they are the same creature, or
@@ -11817,6 +11887,7 @@ function AR.LiveRun(d, t, al)
         end)
         if not okL and MinimalUIDB then MinimalUIDB.arenalogfail = tostring(errL) end
     end
+    if AR.TRACE then pcall(AR.TraceKeep, got) end
     if onRun then
         AR.RunPips(S.cards, pips)
         S.spent, S.found = {}, nil

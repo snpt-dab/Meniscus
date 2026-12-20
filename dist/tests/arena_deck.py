@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -12353,6 +12353,97 @@ saysN[7] = r1:find("Reach: attacks from the back row at full strength.", 1, true
 """)
 check('114a no note of a card\'s page says "it" of the card: reach, no reach, spent, a zone\'s signature card, a faction\'s hero',
       all(qe('saysN[%d]' % i) is True for i in range(1, 8)), ([qe('saysN[%d]' % i) for i in range(1, 8)], qe('n1'), qe('n3'), qe('n4'), qe('n5')))
+# 115. WHAT EACH CARD'S RULES CHOSE, TURN BY TURN (0.1.1126). The player, of a card with the rules "Attack, any enemy, target has Mark / Attack, least health / Omen, any enemy": "it looks like [a card of mine] isn't abiding by the rules as i've set and understand them - he wasn't targeting the lowest health mob like everyone else, but there was no mark on a mob and Omen cooldown wasn't ready."
+tq = fresh()
+te5, tx5 = tq.eval, tq.execute
+def all115(name, n):
+    return [te5('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+tx5("""
+function fr(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+M = { d = "strike", c = { { s = "t", t = "has", v = "mark" } } }
+W = { d = "strike", to = "weak", c = {} }
+function party() return {
+  fr("O", 3000, 5, "back", 14, { omen = true }, { M, W, { d = "omen", c = {} } }),
+  fr("T", 3000, 5, "back", 12, { tangle = true }, { M, { d = "tangle", c = {} }, { d = "strike", c = {} } }),
+  fr("N", 4000, 6, "front", 10, nil, nil) } end
+function pack() local foes = {}; for i = 1, 3 do foes[i] = fr("e" .. i, 2000, 4, i <= 2 and "front" or "back", 5) end; return AR.Pack(nil, "Pk", foes) end
+function run(v, tell, choose, rounds) local was = AR.ROUNDS; AR.ROUNDS = rounds or 7; local r = AR.Battle(party(), pack(), AR.Rng(v or 3), tell, choose); AR.ROUNDS = was; return r end
+-- 0. the switch off (as the older checks have it): a fight keeps no account of its turns, and nothing is written
+r0 = run(3, true)
+old115 = { AR.TRACE == nil and type(TRACE) == "table" and TRACE.fights == 5 and TRACE.most == 600, r0.trace == nil, AR.TraceKeep({ trace = { "x" } }) == nil and MinimalUIDB.arenatrace == nil }
+t0 = {}; AR.TraceTurn(t0, 1, 1, 1, "strike", 4, nil, 4, {}, 3, 3, false); old115[4] = #t0 == 0
+AR.TRACE = TRACE
+-- a. A LINE FOR EVERY TURN OF A CARD: the round, the card, the rule that fit, what it did and on whom, every enemy's health then, who carried a Mark
+r = run(3, true); T = r.trace
+lineA = { type(T) == "table" and #T == 21, T[1] == "r1 p1 rule3 omen>4 | 4000 4000 4000", T[2] == "r1 p2 rule2 tangle>4 | 4000 4000 4000 | mark 4", T[3] == "r1 p3 norule strike~4 | 3434 4000 4000 | mark 4",
+  T[4] == "r2 p1 rule1 strike>4 | 2250 4000 4000 | mark 4", T[7] == "r3 p1 rule2 strike>4 | 1304 4000 4000", T[10] == "r4 p1 rule2 strike>5 | x 4000 4000", T[16] == "r6 p1 rule3 omen>5 | x 211 4000", T[21] == "r7 p3 norule strike~6 | x x 2792" }
+-- (the card of the report: with no Mark out and its Omen cooling, every plain attack of its is its second rule, on the least health in its reach)
+okO, seenO = true, 0
+for _, l in ipairs(T) do
+  local rule, on, hp, mk = l:match("^r%d+%+? p1 (%S+) strike>(%d+) | ([^|]+)(.*)$")
+  if rule then
+    seenO = seenO + 1
+    local list, low, at = {}, nil, nil
+    for w in hp:gmatch("%S+") do list[#list + 1] = w end
+    for j = 1, 2 do local v = tonumber(list[j]); if v and (not low or v < low) then low, at = v, 3 + j end end
+    if not low then low, at = tonumber(list[3]), 6 end
+    if mk:find("mark", 1, true) then if rule ~= "rule1" or not mk:find(" " .. on, 1, true) then okO = false end
+    elseif rule ~= "rule2" or tonumber(on) ~= at then okO = false end
+  end
+end
+lineA[10] = okO and seenO == 5
+-- b. KEPT ONLY WHERE A FIGHT IS TOLD (not for the many fights a forecast runs); no more lines than `most`
+r1 = AR.Battle(party(), pack(), AR.Rng(3)); AR.TRACE = { fights = 5, most = 4 }; r2 = run(3, true); AR.TRACE = TRACE
+keptB = { r1.trace == nil, #r2.trace == 4 and r2.trace[4] == T[4], run(3, {}).trace ~= nil }
+-- c. BY HAND: a turn chosen otherwise than the rules would is "hand"; one left as the rules had it keeps its rule
+rh = run(3, {}, function(i, menu, def) if i == 1 and def.r == 3 then return "strike", 5, nil end; return def.d, def.t, def.al end)
+handC = { rh.trace[7] == "r3 p1 hand strike>5 | 1304 4000 4000", rh.trace[1] == T[1] and rh.trace[4] == T[4] and rh.trace[3] == "r1 p3 norule strike>4 | 3434 4000 4000 | mark 4" }
+-- d. A FURTHER TURN is marked "+"; one of the party as the target is ">p"
+function quick() local p = party(); p[1].stats = { agi = 60 }; p[3] = fr("H", 4000, 6, "front", 10, { mend = true }, { { d = "mend", c = {} }, W }); return p end
+was = AR.ROUNDS; AR.ROUNDS = 8; AR.HASTE.most = HASTE_MOST; rq = AR.Battle(quick(), pack(), AR.Rng(5), true); AR.HASTE.most = 1; AR.ROUNDS = was
+plus, ally = false, false
+for _, l in ipairs(rq.trace) do if l:find("^r%d+%+ p1 rule%d strike>%d") then plus = true end; if l:find("^r%d+ p3 rule1 mend>p%d | ") then ally = true end end
+moreD = { plus, ally }
+-- (another thing on an enemy is no Mark: a Seal out, and no line says "mark")
+function sealers() return { fr("Q", 3000, 5, "back", 14, { mute = true }, { { d = "mute", c = {} }, W }), fr("N", 4000, 6, "front", 10, nil, { W }) } end
+was = AR.ROUNDS; AR.ROUNDS = 3; rs = AR.Battle(sealers(), pack(), AR.Rng(3), true); AR.ROUNDS = was
+sealed, said = false, false
+for _, e in ipairs(rs.events) do if e.k == "fx" and e.fx == "seal" then sealed = true end end
+for _, l in ipairs(rs.trace) do if l:find("mark", 1, true) then said = true end end
+moreD[3] = sealed and not said and #rs.trace == 6
+-- f. WHO IS WHO, once for the fight: a creature by its own name, a player's card by its class and level
+pw = party(); pw[3] = fr("Friend One", 4000, 6, "front", 10, nil, nil); pw[3].pc, pw[3].cls, pw[3].clv = true, "PRIEST", 10
+was = AR.ROUNDS; AR.ROUNDS = 2; rw = AR.Battle(pw, pack(), AR.Rng(3), true); AR.ROUNDS = was
+WH = rw.trace.who
+whoF = { type(WH) == "table" and #WH == 6 and WH[1] == "p1 O" and WH[2] == "p2 T" and WH[3] == "p3 PRIEST 10" and WH[4] == "4 e1" and WH[6] == "6 e3", #rw.trace == 6 and rw.trace[1]:find("^r1 p1 ") ~= nil,
+  table.concat(AR.TraceWho(nil, 0)) == "" and AR.TraceWho({ "x", { pc = true } }, 1)[1] == "p1 ?" and AR.TraceWho({ "x", { pc = true } }, 1)[2] == "2 player ?" }
+-- e. THE LAST FIGHTS ARE KEPT, newest last, with no names; a live fight settled leaves its own
+MinimalUIDB.arenatrace = nil; verWas = ns.version; ns.version = ns.version or "0.1.test"
+for i = 1, 7 do local tr = { "r1 p1 norule strike~4 | 1" }; tr.who = { "p1 A" .. i, "2 B" }; AR.TraceKeep({ out = "win", rounds = i, trace = tr }) end; LG = MinimalUIDB.arenatrace
+keepE = { #LG == 5 and LG[1].r == 3 and LG[5].r == 7 and LG[5].out == "win" and LG[5].v == ns.version and ns.version ~= nil and type(LG[5].t) == "number" and LG[5].turns[1] == "r1 p1 norule strike~4 | 1" and LG[5].who[1] == "p1 A7" and LG[5].who[2] == "2 B" and LG[5].turns.who == nil and #LG[5].turns == 1,
+  AR.TraceKeep(nil) == nil and AR.TraceKeep({}) == nil and #MinimalUIDB.arenatrace == 5 }
+MinimalUIDB.arenatrace = "x"; AR.TraceKeep({ out = "loss", rounds = 2, trace = {} }); keepE[3] = type(MinimalUIDB.arenatrace) == "table" and #MinimalUIDB.arenatrace == 1
+MinimalUIDB.arenatrace = nil; MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+k1 = AR.Add(a, { id = 13 }, true); k2 = AR.Add(a, { id = 10 }, true); k3 = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }, true); k1.label = "Stabby"; a.party = { k1.u, k2.u, k3.u }; MEET_IDS = { 10, 12, 13 }
+AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+names = { "Stabby", "Friend One" }; real1, pcAt = S.party[1].name, nil; for i, f in ipairs(S.party) do if f.pc then pcAt = i end end; foe1 = (S.boss.list or { S.boss })[1].name; nP = #S.party
+win.go.onClick(); res = S.result; if S.state == "over" then win.go.onClick() end
+LV = MinimalUIDB.arenatrace; E1 = LV and LV[1]
+whole = E1 and (table.concat(E1.turns, "\\n") .. "\\n" .. table.concat(E1.who or {}, "\\n")) or ""; clean = true; for _, nm in ipairs(names) do if type(nm) == "string" and nm ~= "" and whole:find(nm, 1, true) then clean = false end end
+keepE[4] = type(LV) == "table" and #LV == 1 and E1.out == res.out and E1.r == res.rounds and #E1.turns >= 2 and E1.turns[1]:find("^r1 p%d %S+ %S+ | ") ~= nil
+keepE[5] = clean and #names == 2 and E1.who[1] == "p1 " .. real1 and real1 ~= "Stabby" and pcAt ~= nil and E1.who[pcAt]:find("^p" .. pcAt .. " PRIEST %d+$") ~= nil and E1.who[nP + 1] == (nP + 1) .. " " .. foe1
+ns.version = verWas
+""")
+check('115a the older checks have a fight as it was: no account of its turns, nothing written', all(v is True for v in all115('old115', 4)), all115('old115', 4))
+check('115b a told fight keeps a line for every turn of a card: the round, the card, the rule that fit (or that none did), what it did and on whom, every enemy\'s health then and who carried a Mark; and the card of the report, with no Mark out and its Omen cooling, attacks by its second rule the least health in its reach every time',
+      all(v is True for v in all115('lineA', 10)), (all115('lineA', 10), te5('#T'), te5('T[1]'), te5('T[4]'), te5('T[7]'), te5('T[10]'), te5('T[16]'), te5('T[21]'), te5('seenO')))
+check('115c it is kept only where the fight is told, and no longer than its most', all(v is True for v in all115('keptB', 3)), all115('keptB', 3))
+check('115d a turn chosen by hand otherwise than the rules had it says "hand"; left as the rules had it, its rule', all(v is True for v in all115('handC', 2)), (all115('handC', 2), te5('rh.trace[7]')))
+check('115e a further turn is marked with a plus, and one of the party as the target is said so', all(v is True for v in all115('moreD', 3)), (all115('moreD', 3), te5('table.concat(rq.trace, " / "):sub(1, 400)')))
+check('115g who stands where is kept once for the fight: a creature by its own name, a player\'s card by its class and level',
+      all(v is True for v in all115('whoF', 3)), (all115('whoF', 3), te5('WH and table.concat(WH, " / ")')))
+check('115f the last five fights are kept, newest last, with the build, the outcome and who was who; a live fight settled leaves its own, with no label and no player\'s name in it',
+      all(v is True for v in all115('keepE', 5)), (all115('keepE', 5), te5('E1 and E1.turns[1]'), te5('E1 and table.concat(E1.who or {}, " / ")')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
