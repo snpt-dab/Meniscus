@@ -4556,7 +4556,13 @@ function AR.Need(lv) return AR.NEED * lv end
 -- Offered, and the player: "Half experience". Halves round up, so the
 -- least a win pays (AR.XP_MIN) is not nothing to the fallen.
 -- (1: the way of before, which the older checks were written down in.)
-AR.FALL_XP = 0.5
+-- ALL OF IT AGAIN (0.1.1127). The player, after the fight record was read
+-- (12 fights: in the 6 won, 6 of the front row's 12 cards fell and none of
+-- the back row's 18, so the front row levelled at half the pace for taking
+-- the attacks), and offered full xp for the front row alone: "full xp
+-- regardless, then, if a fight is ultimately won." What a fall costs in a
+-- win is the further pip of vigor (AR.FALL). 0.5: the half of 0.1.1078.
+AR.FALL_XP = 1
 function AR.FellXp(xp) return floor((plain(xp) and xp or 0) * AR.FALL_XP + 0.5) end
 -- Xp onto a card. Returns the levels it rose. Its tier says how high.
 function AR.Gain(card, xp)
