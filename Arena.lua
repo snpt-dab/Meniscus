@@ -336,6 +336,79 @@ function AR.Leaned(f, k, v)
     return max(1, v + (lean[k] or 0))
 end
 AR.MEND_PT, AR.DODGE_PT, AR.DODGE_MIN, AR.DODGE_MAX = 0.06, 0.015, 0.02, 0.6
+-- NO TWO CARDS OF A CREATURE ARE QUITE ALIKE (0.1.1119; `AR.VARY = nil`:
+-- alike, as before). The player: "let's add some slight variation to the
+-- card starting stats, like a margin of +-1 or so. maybe we have starting
+-- stats randomize but lean towards type, and add up to the same number for
+-- any starter card?" So a creature's card, as it comes into the deck, has
+-- a point moved from one stat to another, once or twice or (one time in
+-- five) not at all (`card.v`, { str = 1, spi = -1 }): no stat moves by
+-- more than one, what is gained is what is lost, so every card of a
+-- creature adds up to the same. What gains is drawn with its suit's stats
+-- `lean` times as likely as another (Might: Strength, Stamina; Guile:
+-- Agility, Strength; Sorcery, or any that casts: Intellect; any that
+-- mends: Spirit); what loses, evenly among the rest, none under `low`. So
+-- a roll can be a good one (a Might card with Strength for Spirit) or a
+-- poor one, which is the point of finding another. A player's card is its
+-- class's and does not vary; an enemy is its creature. Cards found before
+-- this have no roll and are as they were. The numbers and that reading of
+-- "the same number" are this thread's: the stats of two DIFFERENT
+-- creatures still add up differently, since a card's Stamina is its
+-- creature's health in the world.
+AR.VARY = { most = 2, none = 0.2, lean = 3, low = 2,
+    suits = { might = { str = true, sta = true }, guile = { agi = true, str = true }, sorcery = { int = true } } }
+-- (one of `list` drawn by its weight; `x`: 0 to 1)
+function AR.VaryPick(list, weight, x)
+    local sum = 0
+    for _, k in ipairs(list) do sum = sum + weight(k) end
+    if sum <= 0 then return nil end
+    local at, last = x * sum, nil
+    for _, k in ipairs(list) do
+        local w = weight(k)
+        if w > 0 then
+            last = k
+            if at < w then return k end
+            at = at - w
+        end
+    end
+    return last
+end
+-- What a card just made (`f`, its fighter as built) is found with; nil for
+-- none. `roll`: 0 to 1.
+function AR.VaryRoll(f, roll)
+    local V = AR.VARY
+    if not V or type(f) ~= "table" or type(f.stats) ~= "table" then return nil end
+    roll = roll or V.dice or math.random
+    local x = roll()
+    if x < V.none then return nil end
+    local n = min(V.most, 1 + floor((x - V.none) / (1 - V.none) * V.most))
+    local keys = type(f.keys) == "table" and f.keys or {}
+    local suit = V.suits[f.suit or ""] or {}
+    local function leans(k) return suit[k] or (k == "int" and keys.sorcery) or (k == "spi" and keys.mend) or false end
+    local v, used, any = {}, {}, false
+    for _ = 1, n do
+        local up = AR.VaryPick(AR.STATS, function(k) return used[k] and 0 or (leans(k) and V.lean or 1) end, roll())
+        if not up then break end
+        used[up] = true
+        local down = AR.VaryPick(AR.STATS, function(k) return (used[k] or (f.stats[k] or 0) - 1 < V.low) and 0 or 1 end, roll())
+        if not down then break end
+        used[down] = true
+        v[up], v[down], any = 1, -1, true
+    end
+    return any and v or nil
+end
+-- What a card was found with, as kept (`card.v`): a whole point up or down
+-- a stat, and nothing where what is kept is not that.
+function AR.VaryOf(card)
+    local v = AR.VARY and type(card) == "table" and type(card.v) == "table" and card.v or nil
+    if not v then return nil end
+    local out, any = {}, false
+    for _, k in ipairs(AR.STATS) do
+        local d = v[k]
+        if plain(d) and (d >= 1 or d <= -1) then out[k], any = d > 0 and 1 or -1, true end
+    end
+    return any and out or nil
+end
 -- A card SPENT: the points it gives, by its tier, and, where there is
 -- another card of its creature, the xp it is worth to that one beside its
 -- own, for each tier of it. No card has a
@@ -3190,7 +3263,12 @@ function AR.OfCard(card, k)
     if f.fa and card.fa ~= f.fa then AR.FolkKeep(card, f.fa) end
     local q, tier = AR.TierOf(card)
     local lv = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1))
-    AR.Build(f, (AR.Points(card)), tier.mul, lv)
+    -- (the points placed on it, and what it was found with: AR.VARY)
+    local pts, vary = AR.Points(card), AR.VaryOf(card)
+    if vary then
+        for k, d in pairs(vary) do pts[k] = (pts[k] or 0) + d end
+    end
+    AR.Build(f, pts, tier.mul, lv)
     f.card, f.clv, f.u, f.q, f.pips = card, lv, card.u, q, AR.Pips(card)
     f.label = AR.Label(card)
     -- (what is slotted on it: known to it as its own is, at its own level)
@@ -4610,6 +4688,8 @@ function AR.Add(a, spec, given)
     if plain(spec.q) and spec.q > 1 then card.q = (AR.TierOf(spec)) end
     local f = AR.OfCard(card, 1)
     card.n = f and f.name or nil
+    -- (a creature's card is found with a point or two moved: AR.VARY)
+    if f and not card.pc then card.v = AR.VaryRoll(f) end
     a.deck[#a.deck + 1] = card
     if not given then a.found = a.found + 1 end
     return card

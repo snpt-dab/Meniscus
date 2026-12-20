@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -11713,6 +11713,86 @@ check('106g a fight fought through: every acting row agrees with what its turn w
 G106 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('106h the guide says it: the speed\'s menu between the two sides, the way\'s beside it, and a line for each card a turn touched',
       "The speed's menu, between the two sides, plays a fight two or four times as fast." in G106 and "The menu beside the speed's gives it to your hand instead:" in G106 and "and once it has acted, what came of it, a line for each card it touched." in G106)
+# 107. NO TWO CARDS OF A CREATURE ARE QUITE ALIKE (0.1.1119). The player: "let's add some slight variation to the card starting stats, like a margin of +-1 or so. maybe we have starting stats randomize but lean towards type, and add up to the same number for any starter card?"
+vf = fresh()
+ce, cx = vf.eval, vf.execute
+def all107(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+old107 = { AR.VARY == nil, type(VARY) == "table" and VARY.most == 2 and VARY.none == 0.2 and VARY.lean == 3 and VARY.low == 2 }
+a = AR.Bank(); plainCard = AR.Add(a, { id = 13 }); old107[3] = plainCard.v == nil
+AR.VARY = VARY; V = AR.VARY
+function dice(list) local i = 0; return function() i = i + 1; used = i; return list[i] or 0 end end
+function keysOf(v) local t = {}; for _, k in ipairs(AR.STATS) do if v and v[k] then t[#t + 1] = k .. (v[k] > 0 and "+" or "-") end end; return table.concat(t, " ") end
+-- a. one drawn by its weight
+W = { str = 3, agi = 1, sta = 3, int = 1, spi = 1 }; function w(k) return W[k] end
+pickA = { AR.VaryPick(AR.STATS, w, 0) == "str", AR.VaryPick(AR.STATS, w, 2.9 / 9) == "str" and AR.VaryPick(AR.STATS, w, 3.1 / 9) == "agi" and AR.VaryPick(AR.STATS, w, 4.1 / 9) == "sta" and AR.VaryPick(AR.STATS, w, 7.5 / 9) == "int",
+  AR.VaryPick(AR.STATS, w, 0.999) == "spi" and AR.VaryPick(AR.STATS, w, 1) == "spi", AR.VaryPick(AR.STATS, function() return 0 end, 0.5) == nil,
+  AR.VaryPick(AR.STATS, function(k) return k == "sta" and 1 or 0 end, 0.99) == "sta", AR.VaryPick(AR.STATS, function(k) return k == "str" and 1 or 0 end, 1) == "str" and AR.VaryPick(AR.STATS, function(k) return (k == "str" or k == "agi") and 1 or 0 end, 1) == "agi" }
+-- b. the roll: none one time in five; else a point from one stat to another, once or twice; its suit's stats likelier to gain
+M = { suit = "might", keys = {}, stats = { str = 12, agi = 10, sta = 11, int = 5, spi = 5 } }
+rollB = { AR.VaryRoll(M, dice({ 0.1 })) == nil and used == 1, AR.VaryRoll(M, dice({ 0.19 })) == nil }
+v1 = AR.VaryRoll(M, dice({ 0.3, 0, 0.99 })); rollB[3] = keysOf(v1) == "str+ spi-" and used == 3
+v2 = AR.VaryRoll(M, dice({ 0.7, 0, 0.99, 0.3, 0 })); rollB[4] = keysOf(v2) == "str+ agi- sta+ spi-" and used == 5
+v3 = AR.VaryRoll(M, dice({ 0.999, 0.999, 0, 0.999, 0.999 })); rollB[5] = keysOf(v3) == "str- sta- int+ spi+"
+v4 = AR.VaryRoll(M, dice({ 0.59, 0, 0 })); v5 = AR.VaryRoll(M, dice({ 0.61, 0, 0, 0, 0 })); rollB[6] = keysOf(v4) == "str+ agi-" and keysOf(v5) == "str+ agi- sta+ int-"
+-- (none loses what would leave it under the least; where none can, nothing is moved)
+low = { suit = "might", keys = {}, stats = { str = 12, agi = 2, sta = 2, int = 2, spi = 3 } }
+v6 = AR.VaryRoll(low, dice({ 0.3, 0, 0 })); low.stats.spi = 2; v7 = AR.VaryRoll(low, dice({ 0.3, 0, 0 })); rollB[7] = keysOf(v6) == "str+ spi-" and v7 == nil
+-- (what casts leans to Intellect and what mends to Spirit, whatever its suit; a Guile card to Agility and Strength, a Sorcery card to Intellect)
+function ups(f, n) local c = { str = 0, agi = 0, sta = 0, int = 0, spi = 0 }; local dn = { str = 0, agi = 0, sta = 0, int = 0, spi = 0 }; local s = 7; local function r() s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648 end
+  local none, sums, big, twice = 0, true, true, 0
+  for _ = 1, n do local v = AR.VaryRoll(f, r); if not v then none = none + 1 else local t, m = 0, 0; for k, d in pairs(v) do t = t + d; if d ~= 1 and d ~= -1 then big = false end; if d > 0 then c[k] = c[k] + 1; m = m + 1 else dn[k] = dn[k] + 1 end end; if t ~= 0 then sums = false end; if m > 2 then big = false end; if m == 2 then twice = twice + 1 end end end
+  return c, none / n, sums, big, twice / n, dn end
+cM, noneM, sumM, bigM, twiceM, dM = ups(M, 3000)
+cG = ups({ suit = "guile", keys = {}, stats = M.stats }, 3000); cS = ups({ suit = "sorcery", keys = {}, stats = M.stats }, 3000); cC = ups({ suit = "might", keys = { sorcery = true, mend = true }, stats = M.stats }, 3000); cN = ups({ keys = {}, stats = M.stats }, 3000)
+leanC = { noneM > 0.16 and noneM < 0.24 and sumM == true and bigM == true and twiceM > 0.3 and twiceM < 0.5, cM.str > 1.8 * cM.agi and cM.sta > 1.8 * cM.int and cM.str > 1.8 * cM.spi,
+  cG.agi > 1.8 * cG.sta and cG.str > 1.8 * cG.int, cS.int > 1.8 * cS.str and cS.int > 1.8 * cS.agi, cC.int > 1.8 * cC.agi and cC.spi > 1.8 * cC.agi and cC.str > 1.8 * cC.agi,
+  cN.str < 1.3 * cN.spi and cN.spi < 1.3 * cN.str,
+  -- (what loses is drawn evenly among the rest: a suit's stats, which gain the most, lose the least)
+  dM.str < dM.int and dM.sta < dM.spi and dM.str < dM.agi and dM.int < 1.3 * dM.spi and dM.spi < 1.3 * dM.int }
+rollB[8] = AR.VaryRoll(nil, dice({ 0.5 })) == nil and AR.VaryRoll({ suit = "might" }, dice({ 0.5 })) == nil
+-- c. A CARD FOUND: its roll kept on it; its five stats add up to what every card of its creature adds up to, none more than one from it
+AR.VARY = nil; base = AR.OfCard({ u = 900, id = 13, lv = 1 }, 1); AR.VARY = VARY
+function sum(f) local t = 0; for _, k in ipairs(AR.STATS) do t = t + f.stats[k] end; return t end
+seed = 11; V.dice = function() seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 end
+same, near1, kinds, bare, hpUp, hpDown, nK = true, true, {}, 0, true, true, 0
+for i = 1, 60 do
+  local card = AR.Add(a, { id = 13 }); local f = AR.OfCard(card, 1)
+  if math.abs(sum(f) - sum(base)) > 1e-9 then same = false end
+  for _, k in ipairs(AR.STATS) do local d = f.stats[k] - base.stats[k]; if math.abs(d) > 1 + 1e-9 or math.abs(d - ((card.v or {})[k] or 0)) > 1e-9 then near1 = false end end
+  if not card.v then bare = bare + 1 else local key = keysOf(card.v); if not kinds[key] then kinds[key] = true; nK = nK + 1 end
+    if card.v.sta == 1 and f.hp < base.hp then hpUp = false end; if card.v.sta == -1 and f.hp > base.hp then hpDown = false end end
+end
+foundD = { same, near1, nK >= 5, bare >= 3 and bare <= 25, hpUp and hpDown }
+-- (a starter's card and any given one vary too; a player's card does not; an enemy is its creature)
+V.dice = dice({ 0.3, 0, 0.99 }); g = AR.Add(a, { id = 13 }, true); V.dice = dice({ 0.3, 0, 0.99 }); pal = AR.Add(a, { pc = { n = "Pal", c = "PRIEST", l = 10 } })
+foe = AR.Fighter(13, 1); foundD[6] = keysOf(g.v) ~= "" and pal.v == nil and foe.stats.str == AR.Fighter(13, 1).stats.str
+-- (the points placed on it are on top of what it was found with; a level changes neither)
+c1 = AR.Add(a, { id = 13 }, true); c1.v = { str = 1, spi = -1 }; f0 = AR.OfCard(c1, 1); c1.p = { str = 2 }; f1 = AR.OfCard(c1, 1); c1.lv = 3; f3 = AR.OfCard(c1, 1)
+foundD[7] = f0.stats.str == base.stats.str + 1 and f0.stats.spi == base.stats.spi - 1 and f1.stats.str == base.stats.str + 3 and f3.stats.str == f1.stats.str and f3.stats.spi == f0.stats.spi and f0.atk >= base.atk
+pts, n = AR.Points(c1); foundD[8] = pts.str == 2 and n == 2
+-- d. what is kept is a whole point up or down a stat, and nothing else is read; the switch off: every card as its creature
+c2 = AR.Add(a, { id = 13 }, true); c2.v = { str = 5, agi = "x", sta = -0.5, int = -3, foo = 1 }; vo = AR.VaryOf(c2); f2 = AR.OfCard(c2, 1)
+keptE = { keysOf(vo) == "str+ int-" and vo.str == 1 and vo.int == -1 and vo.foo == nil, f2.stats.str == base.stats.str + 1 and f2.stats.int == base.stats.int - 1 and f2.stats.sta == base.stats.sta,
+  AR.VaryOf({ v = {} }) == nil and AR.VaryOf({ v = "x" }) == nil and AR.VaryOf({}) == nil and AR.VaryOf(nil) == nil }
+AR.VARY = nil; fOff = AR.OfCard(c1, 1); c1.p = nil; fOff0 = AR.OfCard(c1, 1); offCard = AR.Add(a, { id = 13 })
+keptE[4] = AR.VaryOf(c1) == nil and fOff.stats.str == base.stats.str + 2 and fOff0.stats.str == base.stats.str and fOff0.stats.spi == base.stats.spi and offCard.v == nil and c1.v ~= nil
+AR.VARY = VARY
+""")
+check('107a the older checks have none of it; the game does: twice at most, none one time in five, a suit\'s stats three times as likely, none under 2',
+      all(v is True for v in all107('old107', 3)), all107('old107', 3))
+check('107b one drawn by its weight; the roll: none one time in five, else a point from one stat to another once or twice, no stat twice, none that would fall under the least, nothing where none can lose',
+      all(v is True for v in all107('pickA', 6)) and all(v is True for v in all107('rollB', 8)), (all107('pickA', 6), all107('rollB', 8), ce('keysOf(v2)'), ce('keysOf(v3)'), ce('keysOf(v5)')))
+check('107c over three thousand: what is gained is what is lost, never more than one a stat nor more than two gains; a Might card gains Strength and Stamina about three times as often, a Guile card Agility and Strength, a Sorcery card Intellect, what casts or mends Intellect or Spirit whatever its suit, one of no suit all alike',
+      all(v is True for v in all107('leanC', 7)), (all107('leanC', 7), ce('dM.str'), ce('dM.int'), ce('noneM'), ce('twiceM'), ce('cM.str'), ce('cM.agi')))
+check('107d sixty cards of one creature found: every one\'s five stats add up to the same, none more than one from its creature\'s, what is kept on the card is what it differs by, several kinds and some with none, health with Stamina; a given card varies too, a player\'s does not, an enemy is its creature; points placed are on top and a level changes neither',
+      all(v is True for v in all107('foundD', 8)), (all107('foundD', 8), ce('nK'), ce('bare')))
+check('107e what is kept is read as a whole point up or down a stat and nothing else; the switch off: every card as its creature, what was kept still kept',
+      all(v is True for v in all107('keptE', 4)), (all107('keptE', 4), ce('keysOf(vo)')))
+G107 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('107f the guide says it: no two cards of a creature quite alike',
+      "No two cards of a creature are quite alike: each is found with a point or two moved between its stats." in G107)
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
