@@ -16034,10 +16034,14 @@ function AR.ReportMake()
         r.xp = box:CreateTexture(nil, "ARTWORK")
         r.xp:SetSize(1, 4)
         r.xp:SetPoint("TOPLEFT", box, "TOPLEFT", X.xp, y - 4)
-        r.xp:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 0.4)
+        -- (in the colour of the line on a card's face, 0.1.1114; the
+        -- player: "make the report's xp bar violet to match". Green
+        -- until then, and without AR.XPLINE.)
+        local xc = AR.XPLINE and AR.XPLINE.col or GREEN
+        r.xp:SetColorTexture(xc[1], xc[2], xc[3], 0.4)
         r.xpNew = box:CreateTexture(nil, "OVERLAY")
         r.xpNew:SetSize(1, 4)
-        r.xpNew:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 1)
+        r.xpNew:SetColorTexture(xc[1], xc[2], xc[3], 1)
         r.xpNew.y = y - 4
         r.next = text(box, 10, false, T.textDim)
         r.next:SetPoint("TOPLEFT", box, "TOPLEFT", X.xp + V.xpBar + 6, y)

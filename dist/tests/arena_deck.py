@@ -11219,6 +11219,10 @@ for _, k in ipairs({ k1, k2, k3 }) do k.st, k.sr = nil, nil end; AR:Refresh(); w
 foeB = true; nF = 0; for i = AR.PARTY + 1, #C do local c = C[i]; if c and c.shown and c.xpTrack then nF = nF + 1; if c.xpTrack.shown ~= false or c.xpLine.shown ~= false then foeB = false end end end
 win.go.onClick(); g = 0; while S.state == "fight" and g < 9 do win.go.onClick(); g = g + 1 end
 movedB = { S.state == "over" and S.xp > 0 and k2.lv == 2 and k2.xp == 5 + S.xp, near(C2.xpLine.w, W * k2.xp / AR.Need(2)), foeB == true and nF > 0 }
+-- (the report's xp bar is in the line's colour: what a card has dimmer, what the fight gave full)
+AR.VICTORY = VICTORY; AR.ReportShow(AR.ReportOf({ out = "win", won = true, events = {}, rounds = 1, fell = {}, left = {} }, { { name = "Pal" } }, { xp = 3, rose = { 0 }, cards = { { lv = 2, xp = 5 } } }))
+RX = win.report.rows[1]
+movedB[4] = RX.xp.ctex[1] == L.col[1] and RX.xp.ctex[2] == L.col[2] and RX.xp.ctex[3] == L.col[3] and RX.xp.ctex[4] == 0.4 and RX.xpNew.ctex[1] == L.col[1] and RX.xpNew.ctex[3] == L.col[3] and RX.xpNew.ctex[4] == 1 and RX.xp.shown == true
 -- c. the switch off: no line on any card
 AR.XPLINE = nil; AR:Refresh(); old102[2] = C2.xpTrack.shown ~= true and C2.xpLine.shown ~= true and C1.xpTrack.shown ~= true
 """)
@@ -11226,8 +11230,8 @@ check('102a the older checks have no line; with the switch off no card shows one
       all(v is True for v in all102('old102', 2)), all102('old102', 2))
 check('102b a card of yours on the board has a thin line under its health gauge, as wide, as far along as its xp to the next level; none at its last level, none for an enemy or a card not in the deck',
       all(v is True for v in all102('lineA', 13)), (all102('lineA', 13), ce('C2.xpLine and C2.xpLine.w'), ce('W')))
-check('102c after a fight won the line has moved with the xp gained; the enemy\'s cards have none',
-      all(v is True for v in all102('movedB', 3)), (all102('movedB', 3), ce('nF'), ce('S.state')))
+check('102c after a fight won the line has moved with the xp gained; the enemy\'s cards have none; the report\'s xp bar is in the line\'s colour',
+      all(v is True for v in all102('movedB', 4)), (all102('movedB', 4), ce('nF'), ce('S.state')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
