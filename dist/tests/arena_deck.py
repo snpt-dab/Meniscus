@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -12457,6 +12457,66 @@ check('115g who stands where is kept once for the fight: a creature by its own n
       all(v is True for v in all115('whoF', 3)), (all115('whoF', 3), te5('WH and table.concat(WH, " / ")')))
 check('115f the last five fights are kept, newest last, with the build, the outcome and who was who; a live fight settled leaves its own, with no label and no player\'s name in it',
       all(v is True for v in all115('keepE', 5)), (all115('keepE', 5), te5('E1 and E1.turns[1]'), te5('E1 and table.concat(E1.who or {}, " / ")')))
+# 116. HEALTH RECOVERED BY THE ROUND KEEPS ITS FRACTIONS, AND VIGIL IS A FIFTH (0.1.1128). The player: "how can we nerf vigil and still scale it without forcing low level nerf?", then, offered both:
+# "do whatever you think is best based on the data and i'll see how it feels from there". Both are this thread's picks.
+rq = fresh()
+re6, rx6 = rq.eval, rq.execute
+def all116(name, n):
+    return [re6('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+rx6("""
+function fr(name, hp, atk, row, agi, keys, rules, heal) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; f.heal = heal; return f end
+AR.HEALTH_HITS = HEALTH_HITS; AR.BY_ROUND = BY_ROUND
+knob116 = tostring(AR.REGEN) .. "/" .. tostring(REGEN.frac) .. "/" .. tostring(REGEN.start) .. "/" .. tostring(REGEN.always)
+vigilRow = AR.ABIL.vigil.on[1][1] .. "/" .. AR.ABIL.vigil.on[1][2] .. "/" .. AR.ABIL.vigil.on[1][3] .. "/" .. tostring(AR.ABIL.vigil.cd or AR.ABIL.vigil.cool) .. "/" .. tostring(AR.ABIL.vigil.to)
+function steps(v, n, me) me = me or {}; local out = {}; for i = 1, n do out[#out + 1] = AR.RegenStep(me, v) end; return table.concat(out, " ") .. " (" .. string.format("%.2f", me.racc) .. ")" end
+-- (a fight: a healer in the back with Vigil, one in front who is hit every round and never whole, one in the back who is never hit)
+function fight(share, rounds, pass, hp, ehit)
+  local was = AR.ABIL.vigil.on[1][3]; AR.ABIL.vigil.on[1][3] = share or was
+  local party = { fr("V", 40, 1, "back", 30, pass and {} or { vigil = true }, pass and {} or { { d = "vigil", c = {} } }, 7), fr("T", hp or 400, 1, "front", 20, pass and { [pass] = true } or {}, {}), fr("B", 40, 1, "back", 15, {}, {}) }
+  local wasR = AR.ROUNDS; AR.ROUNDS = rounds or 5
+  local r = AR.Battle(party, fr("E", 4000, ehit or 6, "front", 10), AR.Rng(3), true)
+  AR.ROUNDS = wasR; AR.ABIL.vigil.on[1][3] = was
+  local heals, sum, least, put, others = {}, 0, 99, {}, 0
+  for _, e in ipairs(r.events) do
+    if e.k == "regen" and e.t == 2 then heals[#heals + 1] = e.heal; sum = sum + e.heal; least = math.min(least, e.heal) end
+    if e.k == "regen" and e.t ~= 2 then others = others + 1 end
+    if e.k == "fx" and e.fx == "regen" and e.t == 2 then put[#put + 1] = string.format("%.2f", e.v) end
+  end
+  return { heals = table.concat(heals, " "), sum = sum, least = least, put = table.concat(put, " "), others = others }
+end
+old20 = fight(0.2, 11); old25 = fight(0.25, 11)
+oldPass = fight(nil, 7, "wellspring", 11, 1); oldSay = { AR.MarkSays("regen", 1.4), AR.MarkSays("regen", 2), AR.MarkSays("regen", 0.3) }
+AR.REGEN = REGEN
+stepsA = { steps(1.4, 6), steps(1.75, 6), steps(0.33, 7), steps(2, 3), steps(0, 3), steps(nil, 2), steps(7.5, 4) }
+REGEN.start = 0; stepsB = { steps(1.4, 6), steps(0.33, 7), steps(0.5, 4) }; REGEN.start = 0.5
+new20 = fight(0.2, 11); new25 = fight(0.25, 11); asIs = fight(nil, 11); short = fight(); tiny = fight(0.05, 11)
+newPass = fight(nil, 7, "wellspring", 11, 1)
+REGEN.always = false; halfPass = fight(nil, 7, "wellspring", 11, 1); REGEN.always = true
+says = { AR.MarkSays("regen", 1.4), AR.MarkSays("regen", 2), AR.MarkSays("regen", 0.3), AR.MarkSays("regen", 1.75), AR.MarkSays("regen", 0.96), AR.MarkSays("regen", 12.04), AR.MarkSays("shield", 2.6), AR.MarkSays("burn", 2.6), tostring(AR.MarkSays("regen", 0)) }
+-- (a Shield is one amount and stays whole)
+do local party = { fr("V", 40, 1, "back", 30, { aegis = true }, { { d = "aegis", c = {} } }, 7), fr("T", 400, 1, "front", 20, {}, {}) }
+  local wasR = AR.ROUNDS; AR.ROUNDS = 2; local r = AR.Battle(party, fr("E", 4000, 6, "front", 10), AR.Rng(3), true); AR.ROUNDS = wasR
+  shield = {}; for _, e in ipairs(r.events) do if e.k == "fx" and e.fx == "shield" then shield[#shield + 1] = tostring(e.v) end end; shield = table.concat(shield, " ") end
+vigilLine = ""; for _, l in ipairs(AR.AbilLines("vigil", fr("V", 50, 1, "back", 1, { vigil = true }, {}, 7), 1) or {}) do vigilLine = vigilLine .. "|" .. tostring(type(l) == "table" and l[1] or l) end
+""")
+TINY116 = ['1 1', 2, 1, '0.35 0.35 0.35', 0]
+def f116(k):
+    return [re6('%s.%s' % (k, f)) for f in ('heals', 'sum', 'least', 'put', 'others')]
+check('116a the older checks run with whole numbers, as it was; the game has the fractions kept, a half put by at first, and what is always on kept the same way', re6('knob116') == 'nil/true/0.5/true', re6('knob116'))
+check('116b what is left over is kept for the next round: 1.4 a round gives 1 2 1 2 1 1, 1.75 gives 2 2 1 2 2 2, a third gives one every third round, a whole number itself, nothing nothing, 7.5 gives 8 7 8 7; with nothing put by at first the first round is rounded down',
+      all116('stepsA', 7) == ['1 2 1 2 1 1 (0.90)', '2 2 1 2 2 2 (0.00)', '0 1 0 0 1 0 0 (0.81)', '2 2 2 (0.50)', '0 0 0 (0.50)', '0 0 (0.50)', '8 7 8 7 (0.50)']
+      and all116('stepsB', 3) == ['1 1 2 1 2 1 (0.40)', '0 0 0 1 0 0 1 (0.31)', '0 1 0 1 (0.00)'], (all116('stepsA', 7), all116('stepsB', 3)))
+check('116c in a fight, the way it was: a fifth of a Healing Base of 7 is put on as 1 and gives 1 a round, a quarter as 2 and gives 2 (so a cut from a quarter to a fifth halved it)',
+      f116('old20') == ['1 1 1 1 1 1', 6, 1, '1.00 1.00 1.00', 0] and f116('old25') == ['2 2 2 2 2 2', 12, 2, '2.00 2.00 2.00', 0], (f116('old20'), f116('old25')))
+check('116d in a fight now: a fifth is put on as 1.4 and gives 1 2 1 2 1 1, a quarter as 1.75 and gives 2 2 1 2 2 2, what is left over carried from one Vigil to the next; no round says a recovery of nothing, with 0.35 a round either; those never hurt recover nothing; Vigil as the game has it is the fifth',
+      f116('new20') == ['1 2 1 2 1 1', 8, 1, '1.40 1.40 1.40', 0] and f116('new25') == ['2 2 1 2 2 2', 11, 1, '1.75 1.75 1.75', 0] and f116('asIs') == f116('new20') and f116('short') == ['1 2', 3, 1, '1.40', 0] and f116('tiny') == TINY116
+      and re6('vigilRow') == 'regen/3/0.2/5/party' and re6('vigilLine') == '|Regen 20% Base a round, 3 rounds', (f116('new20'), f116('new25'), f116('asIs'), f116('short'), f116('tiny'), re6('vigilRow'), re6('vigilLine')))
+check('116e what is always on: 3% of 11 health was 1 every round it was hurt, and is one every third round now; with `always` off it is as it was',
+      f116('oldPass') == ['1 1 1 1', 4, 1, '', 0] and f116('newPass') == ['1 1', 2, 1, '', 0] and f116('halfPass') == f116('oldPass'), (f116('oldPass'), f116('newPass'), f116('halfPass')))
+check('116f said to one place where it is no whole number, and as a whole number where it is one; a Shield and a hurt by the round as they were; the way it was says whole numbers; a Shield put on in a fight is whole',
+      all116('says', 9) == ['Recovering 1.4 health per round', 'Recovering 2 health per round', 'Recovering 0.3 health per round', 'Recovering 1.8 health per round', 'Recovering 1 health per round', 'Recovering 12 health per round',
+                           'Stops the next 3 damage', 'Burning for 3 damage per round', 'nil']
+      and all116('oldSay', 3) == ['Recovering 1 health per round', 'Recovering 2 health per round', 'Recovering 1 health per round'] and re6('shield') == '8', (all116('says', 9), all116('oldSay', 3), re6('shield')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

@@ -1756,7 +1756,10 @@ AR.ARTS = {
     { "aegis", "Aegis", "grace", "class_paladin", 4, { to = "ally", on = { { "shield", 3, 1.2 } } } },
     { "absolve", "Absolve", "grace", "class_priest", 3, { to = "ally", cleanse = true, heal = 0.4 } },
     { "chorus", "Chorus", "grace", "role_healer", 5, { to = "party", heal = 0.5 } },
-    { "vigil", "Vigil", "grace", "stat_spi", 5, { to = "party", on = { { "regen", 3, 0.25 } } } },
+    -- (0.1.1128, mine: a fifth of the Healing Base a round; a quarter until
+    -- then, which with the rounding was 2 a round on a level-1 card of 11
+    -- health, to every card hurt, for one turn in five: AR.REGEN)
+    { "vigil", "Vigil", "grace", "stat_spi", 5, { to = "party", on = { { "regen", 3, 0.2 } } } },
     { "haven", "Haven", "grace", "stat_holy_dmg", 5, { to = "party", on = { { "shield", 2, 0.5 } } } },
     { "reprieve", "Reprieve", "grace", "revive", 5, { to = "ally", heal = 2 } },
     { "halo", "Halo", "grace", "stat_holy_dmg", 4, { to = "self", on = { { "ward", 2, 0.3 }, { "regen", 2, 0.4 } } } },
@@ -4042,8 +4045,16 @@ function AR.Battle(party, boss, rng, tell, choose)
     local function worth(a, t, k, v, ab, pw)
         local fx = AR.FX[k]
         if fx.dot then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a, ab.spell or ab.reach) * pw)) end
-        if (k == "regen" or k == "shield") and ab.sta then return max(1, floor(st[a].max * v * pw * (1 + AR.PassOf(st, a, "heal")) + 0.5)) end
-        if k == "regen" or k == "shield" then return max(1, floor((all[a].heal or floor(st[t].max * AR.MEND)) * v * pw * (arm[a] and arm[a].spell or 1) * (1 + AR.PassOf(st, a, "heal")) + 0.5)) end
+        -- (AR.REGEN: what is recovered by the round is kept as it is)
+        local exact = k == "regen" and AR.REGEN and AR.REGEN.frac
+        if (k == "regen" or k == "shield") and ab.sta then
+            local x = st[a].max * v * pw * (1 + AR.PassOf(st, a, "heal"))
+            return exact and x or max(1, floor(x + 0.5))
+        end
+        if k == "regen" or k == "shield" then
+            local x = (all[a].heal or floor(st[t].max * AR.MEND)) * v * pw * (arm[a] and arm[a].spell or 1) * (1 + AR.PassOf(st, a, "heal"))
+            return exact and x or max(1, floor(x + 0.5))
+        end
         if fx.cap then return min(fx.cap, v * pw) end
         return fx.scales and v * pw or v
     end
@@ -4275,17 +4286,23 @@ function AR.Battle(party, boss, rng, tell, choose)
                 end
                 local rg = me.fx.regen
                 if rg and not out(a) and me.hp < me.max then
-                    local heal = min(me.max - me.hp, rg.v)
-                    me.hp = me.hp + heal
-                    say({ k = "regen", t = a, heal = heal, hp = me.hp })
+                    -- (AR.REGEN: the whole part now, the rest kept; nothing
+                    -- is put by while it is whole)
+                    local heal = min(me.max - me.hp, (AR.REGEN and AR.REGEN.frac) and AR.RegenStep(me, rg.v) or rg.v)
+                    if heal > 0 then
+                        me.hp = me.hp + heal
+                        say({ k = "regen", t = a, heal = heal, hp = me.hp })
+                    end
                 end
             end
             if not again and me.any and not out(a) and me.hp < me.max then
                 local rg = AR.PassOf(st, a, "regen")
                 if rg > 0 then
-                    local heal = min(me.max - me.hp, max(1, floor(me.max * rg)))
-                    me.hp = me.hp + heal
-                    say({ k = "regen", t = a, heal = heal, hp = me.hp })
+                    local heal = min(me.max - me.hp, (AR.REGEN and AR.REGEN.frac and AR.REGEN.always) and AR.RegenStep(me, me.max * rg) or max(1, floor(me.max * rg)))
+                    if heal > 0 then
+                        me.hp = me.hp + heal
+                        say({ k = "regen", t = a, heal = heal, hp = me.hp })
+                    end
                 end
             end
             if not out(a) and standing > 0 and alive > 0 then
@@ -4563,6 +4580,27 @@ function AR.Need(lv) return AR.NEED * lv end
 -- regardless, then, if a fight is ultimately won." What a fall costs in a
 -- win is the further pip of vigor (AR.FALL). 0.5: the half of 0.1.1078.
 AR.FALL_XP = 1
+-- HEALTH RECOVERED BY THE ROUND KEEPS ITS FRACTIONS (0.1.1128; mine, on the
+-- player's "do whatever you think is best based on the data"). Asked: "how
+-- can we nerf vigil and still scale it without forcing low level nerf?"
+-- What a Regen gave each round was rounded to a whole number and never
+-- under 1: a quarter of a level-1 card's 7 was 1.75, given as 2, and any
+-- smaller share gave 2 again or 1, so at level 1 a cut did nothing or
+-- halved it. What is always on was worse: 3% of 11 health is 0.33, given as
+-- 1 every round. Now the amount is kept as it is and each holder keeps what
+-- is left over (`racc`) for its next round: 1.4 a round gives 1, 2, 1, and a
+-- share means the same at every level. `start`: what a holder has put by at
+-- first, a half, so that the whole is neither rounded up nor down over a
+-- fight. `always`: the same for what is always on (false: 1 at least, as it
+-- was). nil: all as before 0.1.1128. A Shield is one amount and stays whole.
+AR.REGEN = { frac = true, start = 0.5, always = true }
+-- What whole health `me` recovers this round of `v` a round.
+function AR.RegenStep(me, v)
+    local acc = (me.racc or (AR.REGEN and AR.REGEN.start) or 0) + (plain(v) and v or 0)
+    local heal = floor(acc + 1e-9)
+    me.racc = acc - heal
+    return heal
+end
 function AR.FellXp(xp) return floor((plain(xp) and xp or 0) * AR.FALL_XP + 0.5) end
 -- Xp onto a card. Returns the levels it rose. Its tier says how high.
 function AR.Gain(card, xp)
@@ -13925,6 +13963,12 @@ function AR.MarkSays(k, v)
     local fx = AR.FX[k or ""]
     if not fx or not plain(v) or v <= 0 then return nil end
     local n = max(1, floor(v + 0.5))
+    -- (AR.REGEN: what is recovered by the round is no whole number any
+    -- more, and is said to one place: "1.4")
+    if k == "regen" and AR.REGEN and AR.REGEN.frac then
+        local t = floor(v * 10 + 0.5)
+        return "Recovering " .. (t % 10 == 0 and tostring(t / 10) or (floor(t / 10) .. "." .. (t % 10))) .. " health per round"
+    end
     if fx.dot then return fx.is:sub(4, 4):upper() .. fx.is:sub(5) .. " for " .. n .. " damage per round" end
     if k == "regen" then return "Recovering " .. n .. " health per round" end
     if k == "shield" then return "Stops the next " .. n .. " damage" end
