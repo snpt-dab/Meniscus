@@ -3793,11 +3793,11 @@ function labels() local t = {}; for i, o in ipairs(FO.options()) do t[i] = o.key
 g, m3 = cardOf("gash"), cardOf("maul"); fang = AR.SCHOOL.fang.color
 C[1].scripts.OnClick(C[1]); pg = win.page; SL = pg.aslots; OW = pg.aown; c1 = S.cards[1]
 """)
-check('27a an ability card has a header of its own with the name inside: a band across its top, round above and straight below, in its school\'s colour with the addon\'s grain; the emblem under it and clear of the foot; the level at the header\'s right end (0.1.1115: "put the +1 in the header please"; in the corner under it until then); an empty slot has no header',
+check('27a an ability card has a header of its own with the name inside: a band across its top, round above and straight below, in its school\'s colour with the addon\'s grain; the emblem under it and clear of the foot; the level in the header right after the name (0.1.1115: "put the +1 in the header please"; 0.1.1116: "Bolt +1", not "Bolt         +1"; in the corner under the header before); an empty slot has no header',
       ce('g.head.parent == g') and ce('g.head.w') == 58 and ce('g.head.h') == 16 and ce('LY.acHead') == 16 and ce('g.head.point[1]') == 'TOPLEFT' and ce('g.head.point[4]') == 1 and ce('g.head.point[5]') == -1 and ce('g.head.shown') is True
       and ce('g.name.parent == g.head') and ce('g.name.text') == 'Gash' and ce('near(g.band.c[1], fang[1] * 0.3) and near(g.band.c[3], fang[3] * 0.3)') and ce('g.band.of == g.head') and ce('g.flat.parent == g.head') and ce('near(g.edge.c[1], fang[1] * 0.55)')
       and ce('ends(g.grain.file, "noise.tga")') and ce('g.grain.alpha') == 0.07 and ce('g.grain.parent == g.head') and ce('g.disc.point[5]') == -20 and ce('g.disc.h') == 24 and ce('-g.disc.point[5] + g.disc.h <= g.h - g.turn.point[5] - g.turn.h')
-      and ce('g.h') == 66 and ce('g.w') == 60 and ce('m3.lvl.text') == '+2' and ce('m3.lvl.point[1]') == 'RIGHT' and ce('m3.lvl.point[2] == m3.head') is True and ce('m3.lvl.point[4]') == -3 and ce('m3.lvl.parent == m3.head') is True and ce('g.lvl.text') == '' and ce('SL[1].item') is None and ce('SL[1].head.shown') is False and ce('SL[1].plus.shown') is True,
+      and ce('g.h') == 66 and ce('g.w') == 60 and ce('m3.lvl.text') == '+2' and ce('m3.lvl.point[1]') == 'LEFT' and ce('m3.lvl.point[2] == m3.name') is True and ce('m3.lvl.point[3]') == 'RIGHT' and ce('m3.lvl.point[4]') == 3 and ce('m3.lvl.parent == m3.head') is True and ce('m3.name.text.find(m3.name.text, "|c", 1, true)') is None and ce('g.lvl.text') == '' and ce('SL[1].item') is None and ce('SL[1].head.shown') is False and ce('SL[1].plus.shown') is True,
       (ce('g.head.w'), ce('g.name.text'), ce('g.disc.point[5]'), ce('m3.lvl.text'), ce('SL[1].head.shown')))
 cx('mk = {}; for _, d in ipairs({ "gash", "salve", "chorus", "brace", "jinx", "bolt", "mend", "guard", "maul" }) do mk[d] = marks(cardOf(d)) end; strCol = g.stat.vcolor[1]; hearth = g.turn.file; AR:AbilFilter("storm"); mk.tempest = marks(cardOf("tempest")); AR:AbilFilter("iron"); mk.sweep = marks(cardOf("sweep")); first = TC[1].item.d; mk.first = marks(TC[1]); AR:AbilFilter("all"); files = {}; for _, f in pairs(AR.TO_MARK) do files[#files + 1] = f end; files = table.concat(files, " ")')
 check('27b its foot has its marks: a spiral with the turns between two uses; who it is cast on, always (a skull: an enemy; a figure: an ally; the party; an arrow: itself); the stat that feeds it in that stat\'s colour (Strength a blow, Intellect a spell, Spirit a healing), none where no stat does. An empty slot has none, and a card filled anew shows only its own',
@@ -5890,7 +5890,7 @@ function labels() local t = {}; for i, o in ipairs(FO.options()) do t[i] = o.key
 L0 = labels(); lastOpt = L0[#L0]; nOpts = #L0
 S.atop = 0; AR:InvTab("arms"); flt = S.inv; getW = FO.get(); lab = invHead()
 shown = 0; for _, b in ipairs(TC) do if b.shown then shown = shown + 1 end end
-b1 = TC[1]; b1arm = b1.arm and b1.arm.id; b1name = b1.name.text; b1head = b1.head.h; b1nameOn = b1.head.shown; b1wrap = b1.name.wrap; b1font = b1.name.fsize; b1max = b1.name.maxLines; b1disc = b1.disc.point[5]; b1lvlAt = b1.lvl.point[1] .. (b1.lvl.point[2] == b1.head and ":head" or ":card") .. b1.lvl.point[4] .. (b1.name.point[2] == b1.lvl and ":name" or ""); b1under = b1.wname; b1lvl = b1.lvl.text; b1icon = b1.icon.file; b1item = b1.item; b3arm = TC[3].arm and TC[3].arm.id
+b1 = TC[1]; b1arm = b1.arm and b1.arm.id; b1name = b1.name.text; b1head = b1.head.h; b1nameOn = b1.head.shown; b1wrap = b1.name.wrap; b1font = b1.name.fsize; b1max = b1.name.maxLines; b1disc = b1.disc.point[5]; b1lvlAt = b1.lvl.point[1] .. (b1.lvl.point[2] == b1.name and ":name" or ":other") .. b1.lvl.point[4] .. (b1.lvl.parent == b1.head and ":head" or "") .. ":" .. b1.name.point[1]; b1under = b1.wname; b1lvl = b1.lvl.text; b1icon = b1.icon.file; b1item = b1.item; b3arm = TC[3].arm and TC[3].arm.id
 function tipOf(b) GameTooltip.lines = nil; GameTooltip.text = nil; b.scripts.OnEnter(b); return (GameTooltip.text or "") .. "|" .. table.concat(GameTooltip.lines or {}, "|") end
 tip1 = tipOf(b1):gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""); tip1 = tip1
 tip3 = tipOf(TC[3]):gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""); tip3 = tip3
@@ -5926,7 +5926,7 @@ AR:InvTab("arms"); reName = TC[1].head.h == 16 and TC[1].name.text
 """)
 check('47i "Weapons" is the tray\'s second tab, with how many are free (no choice of the filter any more); picked, the tray shows the free weapons as small cards: the kind\'s emblem and, in a header as high as an ability\'s, the KIND\'s word (0.1.1044: "let\'s instead of Shadow Wand, have just the weapon type "Wand" in the header, and shape the header to match the ability header height"; its own name there, on a header 22 high, in 0.1.1038), the emblem and the power where an ability\'s are; and no ability',
       we7('lastOpt') == 'hex=Hex  0' and we7('nOpts') == 11 and we7('flt') == 'arms' and we7('getW') == 'all' and we7('lab').startswith('INVENTORY | Abilities  ') and we7('lab').endswith(' | [Weapons  7]') and we7('shown') == 7
-      and we7('b1arm') == 105 and we7('b1name') == 'Bow' and we7('b1head') == 16 and we7('AR.ARM_HEAD') is None and we7('AR.ArmHead') is None and we7('b1nameOn') is True and we7('b1wrap') is False and we7('b1max') is None and we7('b1font') <= 8 and we7('b1disc') == -20 and we7('b1lvlAt') == 'RIGHT:head-3:name' and we7('b1under') is None and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1head'), we7('b1wrap'), we7('b1font'), we7('b1disc'), we7('b1lvlAt'), we7('b1lvl'), we7('b1icon')))
+      and we7('b1arm') == 105 and we7('b1name') == 'Bow' and we7('b1head') == 16 and we7('AR.ARM_HEAD') is None and we7('AR.ArmHead') is None and we7('b1nameOn') is True and we7('b1wrap') is False and we7('b1max') is None and we7('b1font') <= 8 and we7('b1disc') == -20 and we7('b1lvlAt') == 'LEFT:name3:head:LEFT' and we7('b1under') is None and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1head'), we7('b1wrap'), we7('b1font'), we7('b1disc'), we7('b1lvlAt'), we7('b1lvl'), we7('b1icon')))
 check('47j a weapon\'s tooltip: its name, its kind, its power, and what it does in numbers; nothing else',
       we7('tip1') == 'Kings Bow|Bow|Power 5|Attack +10%|Full strength from the back row|Attack reaches the enemy\'s back row' and we7('tip3') == 'Hooked Axe|Axe|Power 3|Attack +6%|Attack: 25% to cause Bleed', (we7('tip1'), we7('tip3')))
 check('47k a right click on a weapon gives it to the card whose page is open (none open: a no); the page of a card with hands has a slot for one among its abilities\' cards, empty at first, that shows what it holds; a right click on the slot sends it back, a click shows the weapons in the tray; a beast\'s page has no slot and takes none, and the line says why',
@@ -8536,7 +8536,7 @@ evileye=Attacks leave Mark: takes 8% more, 2 rounds
 darkbargain=Hits 25% harder|Takes 15% more'''
 check('68k forty-eight of them (two fed by Stamina since 0.1.1067), by who is in the party first; each says what it does in a line or two, with its number', ke('nAlways') == 48 and ke('all46') == ALL46 + '\nheft=Attacks add 4% of own Health\ncarapace=First turn: Shield 20% of own Health, 3 rounds', ke('all46'))
 check('68l its words at its level (a share grows, a penalty does not, Agility to a tenth); its tooltip says "Always on" where the rounds to come back stand, with a check; who it is for, on its own side; what it does; it has no cooldown, can be slotted, and nothing that is used is always on',
-      ke('lv3') == 'Hits 10% harder for each other Beast in the party' and ke('lv5bane') == 'Hits 35% harder against Demons and Undead|Hits 8% softer for each other Demon in the party' and ke('lv5agi') == 'Agility +4.2' and ke('lv5tip') == 'Attacks leave Poison 17% Base a round, 2 rounds'
+      ke('lv3') == 'Hits 9.6% harder for each other Beast in the party' and ke('lv5bane') == 'Hits 35% harder against Demons and Undead|Hits 8% softer for each other Demon in the party' and ke('lv5agi') == 'Agility +4.2' and ke('lv5tip') == 'Attacks leave Poison 17% Base a round, 2 rounds'
       and ke('rowsBond') == 'Pack Bond / [school_fang] Fang / [up] Self / [check] Always on / [buff] Hits 8% harder for each other Beast in the party' and ke('rowsAlpha') == 'Alpha / [school_fang] Fang / [group] Beasts / [check] Always on / [buff] Beasts in the party: hit 8% harder'
       and ke('rowsMaul') == 'Maul / [school_fang] Fang / [skull] Enemy / [stat_str] Strength / [hearth] 3 rounds / [stat_melee] Damage 160% Base'
       and ke('rowsTip') == 'Venomtip / [school_venom] Venom / [up] Self / [stat_str] Strength / [check] Always on / [dispel_curse] Attacks leave Poison 12% Base a round, 2 rounds'
@@ -8895,7 +8895,7 @@ heftBarge = first(go({ H72({ heft = true, barge = true }, 1000, "barge") }, EN()
 cara = took72(go({ H72({ carapace = true }) }, EN(nil, 100000, 500), 1), 1); caraBig = took72(go({ H72({ carapace = true }, 2000) }, EN(nil, 100000, 500), 1), 1)
 -- its words at a level, with a weapon in hand
 fAxe = { arm = axe }; lines72 = table.concat(AR.AbilLines("barge", fAxe, 3), "|") .. " / " .. table.concat(AR.AbilLines("hunker", { arm = { k = "staff", p = 3 } }, 3), "|") .. " / " .. table.concat(AR.AbilLines("lickwounds", { arm = { k = "staff", p = 3 } }, 3), "|") .. " / " .. table.concat(AR.AbilLines("carapace", fAxe, 3), "|") .. " / " .. table.concat(AR.AbilLines("heft", fAxe, 3), "|")
-want72 = "Damage " .. math.floor(50 * AR.AbilPower(3) + 0.5) .. "% of own Health / Shield " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 rounds / Heals " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health / First turn: Shield " .. math.floor(20 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 rounds / Attacks add " .. math.floor(4 * AR.AbilPower(3) + 0.5) .. "% of own Health"
+want72 = "Damage " .. math.floor(50 * AR.AbilPower(3) + 0.5) .. "% of own Health / Shield " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 rounds / Heals " .. math.floor(30 * AR.AbilPower(3) + 0.5) .. "% of own Health / First turn: Shield " .. math.floor(20 * AR.AbilPower(3) + 0.5) .. "% of own Health, 3 rounds / Attacks add " .. (4 * AR.AbilPower(3)) .. "% of own Health"
 maulLines = (AR.AbilLines("maul", fAxe, 1)[1] ~= AR.AbilLines("maul", {}, 1)[1])
 AR.HASTE.most = 1
 """)
@@ -11270,7 +11270,7 @@ L2 = AR.UpCard(k1, 1); cardA[9] = L2[1][2] == 1 and L2[1][3] == 3 and lineOf(L2,
 -- b. what its last level changed on an ability: the words before the number that moved, and the number then and now
 f2 = AR.OfCard(k2, 1)
 function ab(d, lv) local o = {}; for _, l in ipairs(AR.UpAbil(f2, { d = d, lv = lv })) do o[#o + 1] = l[1] .. ":" .. tostring(l[2]) .. ">" .. tostring(l[3]) end; return table.concat(o, "|") end
-abilB = { ab("bolt", 2) == "Spell damage:100%>110%", ab("bolt", 3) == "Spell damage:110%>120%", ab("halo", 2) == "Regen:40%>44%", ab("ram", 2):match("^Damage:(%d+)%%>(%d+)%%$") ~= nil and select(2, ab("ram", 2):gsub("|", "")) == 0, ab("howl", 2) == "", ab("bolt", 1) == "", ab("aegis", 2) == "Shield:120%>132%" }
+abilB = { ab("bolt", 2) == "Spell damage:100%>110%", ab("bolt", 3) == "Spell damage:110%>120%", ab("halo", 2) == "Ward:30%>33%|Regen:40%>44%", ab("ram", 2):match("^Damage:(%d+)%%>(%d+)%%$") ~= nil and select(2, ab("ram", 2):gsub("|", "")) == 0, ab("howl", 2) == "Might:25%>28%", ab("bolt", 1) == "", ab("aegis", 2) == "Shield:120%>132%" }
 -- c. a line of it as words: the value then, an arrow, the value now brighter; a level's in gold; a word alone
 function hx(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
 u1, u2, u3 = AR.UpLine({ "Health", 69, 76 }), AR.UpLine({ "Level", 2, 3, gold = true }), AR.UpLine({ "+1 point to place", gold = true })
@@ -11315,14 +11315,19 @@ tblF = { table.concat(hs, ",") == "Dealt@" .. X.dealt .. ",Taken@" .. X.taken ..
   B.rule.point[2] == B.tbl and B.rule.point[4] == X.dealt - 30 and B.rule.point[5] == -V.rule and B.rule.w == X.healed - X.dealt + 30 and B.rule.h == 1 and V.rule < V.heads and V.heads < V.rows,
   B.heads[1].point[2] == B.tbl and B.heads[1].point[5] == -V.heads and B.barHead.point[2] == B.tbl and B.barHead.point[5] == -V.heads and B.lvHead.point[5] == -V.heads,
   R1.name.point[2] == B.tbl and R1.name.point[5] == -V.rows and B.rows[2].name.point[5] == -(V.rows + V.row) and R1.dealt.point[2] == B.tbl and R1.dealt.point[4] == X.dealt and R1.taken.point[4] == X.taken and R1.healed.point[4] == X.healed and R1.barBg.point[2] == B.tbl and R1.xpBg.point[2] == B.tbl }
--- g. an ability card's level stands in its header, at the right end; the name in the room left of it, smaller where it does not fit
-A = a1; A.lvl.GetStringWidth = function() return 10 end
+-- g. an ability card's level stands in its header right after its name, the two together in the middle; both a size smaller for each time they do not fit, to a least, and the name cut then
+A = a1; A.lvl.GetStringWidth = function() return 10 end; HG = AR.ABIL_HEAD
 function fit(perSize, lvl) A.name.GetUnboundedStringWidth = function(self) return self.fsize * perSize end; A.name.GetStringWidth = function() return 1 end; A.lvl:SetText(lvl or ""); AR.AbilHead(A, 58); return A.name.fsize end
-headG = { A.lvl.parent == A.head and A.lvl.point[1] == "RIGHT" and A.lvl.point[2] == A.head and A.lvl.point[4] == -AR.ABIL_HEAD.pad, fit(5, "+1") == 8, fit(5.5, "+1") == 7, fit(9, "+1") == AR.ABIL_HEAD.least and AR.ABIL_HEAD.least == 6,
-  A.name.point[1] == "RIGHT" and A.name.point[2] == A.lvl and A.name.point[3] == "LEFT" and A.name.point[4] == -AR.ABIL_HEAD.gap, fit(5.5, "") == 8 and A.name.point[2] == A.head and A.name.point[4] == -2, fit(6.8, "") == 7 and A.nameSize == 7 }
--- (a card filled says its level there, and the name makes room; a weapon's number too)
-fitG = {}; for i, x in ipairs({ { 5, 2 }, { 5, 1 } }) do A.name.GetUnboundedStringWidth = function(self) return self.fsize * x[1] end; AR.ReportShow(rpt({ xp = 3, rose = {}, cards = { k1, k2, k3 }, grew = { { i = 2, item = { d = "bolt", lv = x[2] } } } })); fitG[i] = tostring(A.lvl.text) .. "/" .. tostring(A.name.point[2].text) end
-headG[8] = fitG[1] == "+1/+1" and A.name.point[2] == A.head and A.lvl.text == ""
+headG = { A.lvl.parent == A.head and HG.gap == 3 and HG.size == 8 and HG.least == 6 }
+headG[2] = fit(5, "+1") == 8 and A.lvl.fsize == 8 and A.name.point[1] == "LEFT" and A.name.point[2] == A.head and A.name.point[3] == "LEFT" and near(A.name.point[4], 2 + (54 - (40 + 3 + 10)) / 2) and A.name.w == 0 and A.lvl.point[1] == "LEFT" and A.lvl.point[2] == A.name and A.lvl.point[3] == "RIGHT" and A.lvl.point[4] == 3
+headG[3] = fit(5.5, "+1") == 7 and A.lvl.fsize == 7 and near(A.name.point[4], 2 + (54 - (38.5 + 3 + 10)) / 2) and A.nameSize == 7
+headG[4] = fit(9, "+1") == 6 and A.lvl.fsize == 6 and A.name.w == 54 - 3 - 10 and A.name.point[4] == 2
+headG[5] = fit(5.5, "") == 8 and A.name.point[1] == "RIGHT" and A.name.point[2] == A.head and A.name.point[4] == -2 and A.name.w == 0
+headG[6] = fit(6.8, "") == 7 and A.nameSize == 7
+headG[7] = fit(5, "+1") == 8 and A.name.point[1] == "LEFT"
+-- (a card filled says its level there, its name still its name alone; one at its first level has the header to itself)
+fitG = {}; for i, x in ipairs({ { 5, 2 }, { 5, 1 } }) do A.name.GetUnboundedStringWidth = function(self) return self.fsize * x[1] end; AR.ReportShow(rpt({ xp = 3, rose = {}, cards = { k1, k2, k3 }, grew = { { i = 2, item = { d = "bolt", lv = x[2] } } } })); fitG[i] = tostring(A.lvl.text) .. "/" .. tostring(A.name.text) .. "/" .. tostring(A.name.point[1]) end
+headG[8] = fitG[1] == "+1/Bolt/LEFT" and fitG[2] == "/Bolt/RIGHT"
 -- (the lines under it now were a creature card's before: they are as wide as an ability's)
 headG[9] = P.caps[1].shown == true and P.caps[1].w == U.aslot - 4
 -- h. an ability of the card's own that grew says it is its own
@@ -11345,9 +11350,75 @@ check('103f on the report: LEVEL UP, each card that rose as its card at a pack\'
       all(v is True for v in all103('faceE', 11)), (all103('faceE', 11), ce('B.tbl.point[5]'), ce('top3'), ce('B.box.h')))
 check('103g the table: DAMAGE over a rule and under it Dealt, Taken, Prevented, Healed; all of it on the table\'s own frame, which moves as one',
       all(v is True for v in all103('tblF', 5)), (all103('tblF', 5), ce('table.concat(hs, ",")')))
-check('103h an ability card\'s level stands at its header\'s right end; the name takes the room left of it and is a size smaller for each time it does not fit, to a least; without a level the whole header',
+check('103h an ability card\'s level stands in its header right after its name ("Bolt +1"), the two in the middle; both a size smaller for each time they do not fit, to a least, the name cut then; without a level the name has the header',
       all(v is True for v in all103('headG', 9)), (all103('headG', 9), ce('fitG[1]'), ce('fitG[2]')))
 check('103i an ability of the card\'s own that grew is marked as its own', ce('ownH[1]') is True, ce('ownD'))
+# 104. EVERY SHARE THAT GROWS WITH AN ABILITY'S LEVEL SAYS SO (0.1.1116). On the report of 0.1.1115 a grown Howl had nothing to show: its line said the first level's share at every level, though the fight has always grown it. Offered; the player: "Write them in".
+lv = fresh(ZB, three=False)
+ce, cx = lv.eval, lv.execute
+def all104(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+AR.UPS = UPS
+a = AR.Bank(); k = AR.Add(a, { id = 103 }, true); f = AR.OfCard(k, 1)
+function L(d, lv) return table.concat(AR.AbilLines(d, f, lv) or {}, " / ") end
+-- a. whatever of an ability the fight grows with its level, its lines say: read from the data, every ability (the oldest ones all strike, and a strike grows)
+function grows(ab, d)
+  if ab.hit or ab.heal or ab.drain or ab.burst or ab.guard or d == "guard" or d == "mend" or d == "bolt" or d == "strike" or d == "venom" or d == "bane" or d == "stun" or d == "hex" or d == "plague" then return true end
+  local function fxg(o) local fx = AR.FX[o[1]]; return fx.dot or o[1] == "shield" or o[1] == "regen" or fx.scales or fx.cap end
+  for _, o in ipairs(ab.on or {}) do if fxg(o) then return true end end
+  for _, e in ipairs(ab.always or {}) do
+    if type(e[2]) == "number" and e[2] > 0 then return true end
+    if type(e[2]) == "table" and fxg(e[2]) then return true end
+  end
+  return false
+end
+mute, loud, nG, nS = {}, {}, 0, 0
+for d, ab in pairs(AR.ABIL) do
+  local same = L(d, 1) == L(d, 2)
+  if grows(ab, d) then nG = nG + 1; if same then mute[#mute + 1] = d end else nS = nS + 1; if not same then loud[#loud + 1] = d end end
+end
+table.sort(mute); table.sort(loud)
+-- b. the numbers are the fight's: a share times the level's power, a Ward and a Blur to their most, a guard to nine in ten
+P3, P5 = AR.AbilPower(3), AR.AbilPower(5)
+saysB = { L("howl", 2) == "Might: hits 28% harder, 2 rounds" and L("howl", 1) == "Might: hits 25% harder, 2 rounds", L("brace", 3) == "Ward: takes 48% less, 2 rounds", L("bramble", 2):find("returns 44%% of attacks") ~= nil, L("jinx", 3):find("takes 24%% more") ~= nil, L("fortune", 3) == "Blur: missed 30% more, 2 rounds",
+  AR.FxSays({ "ward", 2, 0.7 }, false, false, nil, nil, 1.4) == "Ward: takes 80% less, 2 rounds" and AR.FX.ward.cap == 0.8, AR.FxSays({ "blur", 2, 0.5 }, false, false, nil, nil, 1.4) == "Blur: missed 60% more, 2 rounds" and AR.FX.blur.cap == 0.6,
+  AR.FxSays({ "weak", 2 }, false, true, nil, nil, 1.4) == AR.FxSays({ "weak", 2 }, false, true) and AR.FxSays({ "might", 2, 0.5 }, false, false) == "Might: hits 50% harder, 2 rounds",
+  L("guard", 2) == "Takes the enemy's attacks for 2 rounds, 44% softer / Front row only" and L("guard", 5) == "Takes the enemy's attacks for 2 rounds, 56% softer / Front row only" and AR.GUARD == 0.4,
+  L("bulwark", 3):find("3 rounds, 54%% softer") ~= nil, L("leech", 2):find("Heals itself 66%% of the damage") ~= nil, L("fester", 2):find("at once, 165%%") ~= nil and L("fester", 1):find("at once, 150%%") ~= nil,
+  L("evileye", 2) == "Attacks leave Mark: takes 8.8% more, 2 rounds", L("stoke", 3):find("Costs 10%% health") ~= nil and L("muster", 3):find("^Might: hits 24%% harder, 2 rounds / 20%% more for each other Humanoid") ~= nil }
+-- (what it leaves on the one who did it does not grow in the fight, and does not grow in words)
+selfB = {}; for d, ab in pairs(AR.ABIL) do if ab.me then local l1, l3 = AR.AbilLines(d, f, 1), AR.AbilLines(d, f, 3); for i, l in ipairs(l1) do if l:find("^Self: ") and l ~= l3[i] then selfB[#selfB + 1] = d end end end end
+saysB[15] = #selfB == 0
+-- (and where no ability of the list has it yet: a first turn's Might, a guard at its most, the oldest Guard at its most)
+saysB[16] = AR.AlwaysSays({ "open", { "might", 2, 0.5 } }, 1.2) == "First turn: Might: hits 60% harder, 2 rounds"
+saysB[17] = table.concat(select(2, AR.ArtText({ to = "self", guard = { 2, 0.8, 4 } }, 1, 1.4, 1)), " / "):find("2 rounds, 90%% softer") ~= nil
+G0 = AR.GUARD; AR.GUARD = 0.8; saysB[18] = L("guard", 5):find("2 rounds, 90%% softer") ~= nil; AR.GUARD = G0
+-- c. a small share keeps one decimal, a whole one and one of ten or more none
+pctC = { AR.Pct(0.066) == "6.6%", AR.Pct(0.06) == "6%", AR.Pct(0.1) == "10%", AR.Pct(0.275) == "28%", AR.Pct(0.088) == "8.8%", AR.Pct(0.0996) == "10%", AR.Pct(0.095) == "9.5%", AR.Pct(0.022) == "2.2%", AR.Pct(0.132) == "13%",
+  L("heft", 2) == "Attacks add 4.4% of own Health" and L("heft", 1) == "Attacks add 4% of own Health", L("shepherd", 2) == "Allies: heal 2.2% health a turn", L("closeranks", 2) == "Takes 6.6% less for each other Humanoid in the party", L("thickhide", 2) == "Health +13%" }
+-- d. under a grown ability on the report: a status by its name, long words give way to what follows the number or to their first
+function ab(d, lv) local o = {}; for _, l in ipairs(AR.UpAbil(f, { d = d, lv = lv })) do o[#o + 1] = l[1] .. ":" .. tostring(l[2]) .. ">" .. tostring(l[3]) end; return table.concat(o, "|") end
+upD = { ab("howl", 2) == "Might:25%>28%", ab("guard", 2) == ":40%>44% softer", ab("alpha", 2) == ":8%>8.8% harder", ab("quicksilver", 2) == "Agility:+3>+3.3", ab("unshaken", 2) == "Resists:40%>44%", ab("thickhide", 2) == "Health:+12%>+13%",
+  ab("carapace", 2) == "Shield:20%>22%", ab("singe", 2) == "Burn:12%>13%", ab("closeranks", 2) == "Takes:6%>6.6%", ab("fester", 2) == "Damage:83%>92%|Ends:150%>165%", ab("rind", 2) == "Ward:20%>22%|Thorns:20%>22%", ab("calm", 2) == "" and ab("smoke", 3) == "",
+  ab("evileye", 3) == "Mark:8.8%>9.6%", AR.UPS.words == 13 }
+function hx(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
+w16 = AR.UpWords("3 hits, 40% Base each", 9, 12, "40%", "44%"); upD[16] = w16[1] == "3 hits" and w16[2] == "40%" and w16[3] == "44%" and ab("phalanx", 2) == "Its row: take:6%>6.6%"
+u0 = AR.UpLine({ "", "8%", "8.8% harder" }); upD[15] = u0:sub(1, 12) == hx(ns.Theme.textDim) .. "8%" and u0:find("8.8% harder|r", 1, true) ~= nil
+-- e. the switch off: as before
+SAYS = AR.LV_SAYS; AR.LV_SAYS = nil
+offE = { L("howl", 2) == L("howl", 1), L("guard", 3) == L("guard", 1), L("heft", 3) == "Attacks add 5% of own Health", L("leech", 2):find("Heals itself 60%% of the damage") ~= nil, L("bolt", 2) == "Spell damage 110% Base", L("fester", 2):find("at once, 150%%") ~= nil }
+AR.LV_SAYS = SAYS
+""")
+check('104a whatever of an ability the fight grows with its level, its lines say at its next level, every ability; and what does not grow reads the same',
+      ce('#mute') == 0 and ce('#loud') == 0 and ce('nG') > 100 and ce('nS') >= 8, (ce('table.concat(mute, ",")'), ce('table.concat(loud, ",")'), ce('nG'), ce('nS')))
+check('104b the numbers are the fight\'s own: a Might, a Mark and a Thorns their share times the level\'s power, a Ward and a Blur to their most, a guard\'s softening, what a drain heals, what is dealt at once; what does not grow (Weak, a cost, a kin\'s part, what it leaves on itself) stays',
+      all(v is True for v in all104('saysB', 18)), (all104('saysB', 18), ce('L("howl", 2)'), ce('L("guard", 2)'), ce('L("fester", 2)'), ce('table.concat(selfB, ",")')))
+check('104c a small share keeps one decimal where it is not whole ("6.6%"), so each level of it shows; ten and more are whole',
+      all(v is True for v in all104('pctC', 13)), (all104('pctC', 13), ce('L("heft", 2)'), ce('L("shepherd", 2)')))
+check('104d under a grown ability on the report: a status by its name alone, words too long for the place give way to what follows the number or to their first, a number with its sign',
+      all(v is True for v in all104('upD', 16)), (all104('upD', 16), ce('ab("guard", 2)'), ce('ab("alpha", 2)'), ce('ab("fester", 2)'), ce('ab("unshaken", 2)'), ce('ab("rind", 2)')))
+check('104e the switch off: the lines as they were', all(v is True for v in all104('offE', 6)), all104('offE', 6))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

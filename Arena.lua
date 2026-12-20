@@ -1695,10 +1695,32 @@ end
 -- it can be done are facts apart (AR.AbilTo, AR.AbilStat, `ab.cd`), shown
 -- as marks on its small card and as one line of its tooltip.
 -- (a status, as a line: its name, what it does, how long)
+-- EVERY SHARE THAT GROWS WITH AN ABILITY'S LEVEL SAYS SO (0.1.1116;
+-- `AR.LV_SAYS = nil`: as before). Until now a hit, a hurt by the round, a
+-- heal, a shield and a regen said their share at the ability's level, and
+-- everything else the first level's at every level, though the fight has
+-- always grown it: a Mark, a Might, a Thorns (`scales`), a Ward and a Blur
+-- (to their `cap`), what a drain heals, what is dealt at once of what
+-- lingers, how much softer a guard takes attacks. Seen on the report of
+-- 0.1.1115, where a grown Howl had nothing to show; offered, the player:
+-- "Write them in". The numbers are the fight's own (`worth`, `perform`).
+--   A SMALL SHARE KEEPS ONE DECIMAL (AR.Pct: under 10% and not whole,
+-- "Takes 6.6% less"), or a level of it would read as nothing: 6% is 7, 7,
+-- 8, 8 in whole numbers. CLAUDE'S.
+AR.LV_SAYS = true
+function AR.Pct(v)
+    local x = v * 100
+    if x < 10 and abs(x - floor(x + 0.5)) > 0.049 then return string.format("%.1f%%", x) end
+    return floor(x + 0.5) .. "%"
+end
 function AR.FxSays(o, spell, foe, bare, up, pw, of)
     local k, n, v = o[1], o[2], o[3]
     of = of or " Base"
     local fx = AR.FX[k]
+    -- (its share as the fight has it at the ability's level: `worth`)
+    local g = AR.LV_SAYS and pw or 1
+    local x = fx.cap and min(fx.cap, (v or 0) * g) or ((fx.scales and v) and v * g or v)
+    local P = AR.LV_SAYS and AR.Pct or pct
     -- (0.1.1087: a boon lasts ROUNDS, whoever holds it: AR.BY_ROUND)
     local r = span(n, foe or not fx.bad)
     -- (a hurt by the round: its share of the Attack or Spell Base, as a
@@ -1708,9 +1730,9 @@ function AR.FxSays(o, spell, foe, bare, up, pw, of)
     -- Base, `up` times as much for the ability's level)
     if k == "shield" then return "Shield " .. pct(v * (up or 1)) .. of .. ", " .. r end
     if k == "regen" then return "Regen " .. pct(v * (up or 1)) .. of .. " a round, " .. r end
-    local does = k == "weak" and "hits 30% softer" or k == "blind" and "misses more" or k == "mark" and ("takes " .. pct(v) .. " more")
-        or k == "seal" and "no spells or tricks" or k == "ward" and ("takes " .. pct(v) .. " less") or k == "might" and ("hits " .. pct(v) .. " harder")
-        or k == "blur" and ("missed " .. pct(v) .. " more") or k == "thorns" and ("returns " .. pct(v) .. " of attacks") or ""
+    local does = k == "weak" and "hits 30% softer" or k == "blind" and "misses more" or k == "mark" and ("takes " .. P(x) .. " more")
+        or k == "seal" and "no spells or tricks" or k == "ward" and ("takes " .. P(x) .. " less") or k == "might" and ("hits " .. P(x) .. " harder")
+        or k == "blur" and ("missed " .. P(x) .. " more") or k == "thorns" and ("returns " .. P(x) .. " of attacks") or ""
     return (bare and "" or (fx.word .. ": ")) .. does .. ", " .. r
 end
 -- ABILITIES THAT ARE ALWAYS ON (0.1.1060). The player, of the six that go
@@ -1759,27 +1781,28 @@ function AR.AlwaysSays(e, pw, up, of)
     local k, v = e[1], e[2]
     pw = (type(v) == "number" and v < 0) and 1 or (pw or 1)
     local many = e.to ~= nil
+    local P = AR.LV_SAYS and AR.Pct or pct
     local s
     local function num(x)
         x = floor(abs(x) * 10 + 0.5) / 10
         return x == floor(x) and string.format("%d", x) or string.format("%.1f", x)
     end
     if k == "might" then
-        s = (many and "hit " or "Hits ") .. (e.fury and "up to " or "") .. pct(abs(v) * pw) .. (v < 0 and " softer" or " harder")
-    elseif k == "spell" then s = (many and "spells hit " or "Spells hit ") .. pct(v * pw) .. " harder"
-    elseif k == "ward" then s = (many and "take " or "Takes ") .. pct(abs(v) * pw) .. (v < 0 and " more" or " less")
-    elseif k == "blur" then s = (many and "missed " or "Missed ") .. pct(v * pw) .. " more"
-    elseif k == "aim" then s = (many and "miss " or "Misses ") .. pct(v * pw) .. " less"
-    elseif k == "thorns" then s = (many and "return " or "Returns ") .. pct(v * pw) .. " of attacks"
+        s = (many and "hit " or "Hits ") .. (e.fury and "up to " or "") .. P(abs(v) * pw) .. (v < 0 and " softer" or " harder")
+    elseif k == "spell" then s = (many and "spells hit " or "Spells hit ") .. P(v * pw) .. " harder"
+    elseif k == "ward" then s = (many and "take " or "Takes ") .. P(abs(v) * pw) .. (v < 0 and " more" or " less")
+    elseif k == "blur" then s = (many and "missed " or "Missed ") .. P(v * pw) .. " more"
+    elseif k == "aim" then s = (many and "miss " or "Misses ") .. P(v * pw) .. " less"
+    elseif k == "thorns" then s = (many and "return " or "Returns ") .. P(v * pw) .. " of attacks"
     elseif k == "agi" then s = "Agility " .. (v < 0 and "-" or "+") .. num(v * pw)
-    elseif k == "hp" then s = "Health +" .. pct(v * pw)
-    elseif k == "leech" then s = (many and "heal " or "Heals itself ") .. pct(v * pw) .. " of " .. (many and "their" or "its") .. " damage"
-    elseif k == "regen" then s = (many and "heal " or "Heals ") .. pct(v * pw) .. " health a turn"
-    elseif k == "heal" then s = (many and "heal " or "Heals ") .. pct(v * pw) .. " more"
-    elseif k == "shrug" then s = "Resists stun, poison, weak and blind: " .. pct(min(1, v * pw))
+    elseif k == "hp" then s = "Health +" .. P(v * pw)
+    elseif k == "leech" then s = (many and "heal " or "Heals itself ") .. P(v * pw) .. " of " .. (many and "their" or "its") .. " damage"
+    elseif k == "regen" then s = (many and "heal " or "Heals ") .. P(v * pw) .. " health a turn"
+    elseif k == "heal" then s = (many and "heal " or "Heals ") .. P(v * pw) .. " more"
+    elseif k == "shrug" then s = "Resists stun, poison, weak and blind: " .. P(min(1, v * pw))
     elseif k == "onhit" then s = "Attacks leave " .. AR.FxSays(v, false, true, nil, nil, pw)
-    elseif k == "heft" then s = "Attacks add " .. pct(v * pw) .. AR.OWN
-    elseif k == "open" then s = "First turn: " .. AR.FxSays(v, false, false, nil, up, nil, of) end
+    elseif k == "heft" then s = "Attacks add " .. P(v * pw) .. AR.OWN
+    elseif k == "open" then s = "First turn: " .. AR.FxSays(v, false, false, nil, up, AR.LV_SAYS and pw or nil, of) end
     if not s then return "" end
     if e.fury then s = s .. " as its health drops" end
     if e.kin then s = s .. " for each other " .. e.kin .. " in the party" end
@@ -2090,6 +2113,8 @@ function AR.ArtText(ab, up, pw, hw)
     local to = ab.to or "foe"
     local foe = to == "foe" or to == "foes"
     local out, tags = {}, {}
+    -- (what else the level grows in the fight: AR.LV_SAYS)
+    local g = AR.LV_SAYS and pw or 1
     if foe then
         local each = to == "foes"
         if ab.hit then
@@ -2104,7 +2129,7 @@ function AR.ArtText(ab, up, pw, hw)
         end
         if ((ab.reach and not ab.spell) or (ab.spell and not ab.hit)) and not each then out[#out + 1] = "Reaches the back row" end
         if ab.burst then
-            out[#out + 1] = "Ends " .. (ab.burst == "any" and "poison, burn, bleed and rot" or AR.FX[ab.burst].word:lower()) .. ": deals the rest at once" .. ((ab.burstX or 1) ~= 1 and (", " .. pct(ab.burstX)) or "")
+            out[#out + 1] = "Ends " .. (ab.burst == "any" and "poison, burn, bleed and rot" or AR.FX[ab.burst].word:lower()) .. ": deals the rest at once" .. ((ab.burstX or 1) * g ~= 1 and (", " .. pct((ab.burstX or 1) * g)) or "")
             tags[#tags + 1] = "ends " .. (ab.burst == "any" and "what lingers" or AR.FX[ab.burst].word:lower())
         end
         if ab.low then out[#out + 1] = "+" .. pct(ab.low[2] - 1) .. " under " .. pct(ab.low[1]) .. " health" end
@@ -2112,7 +2137,7 @@ function AR.ArtText(ab, up, pw, hw)
         if ab.per then out[#out + 1] = "+" .. pct(ab.per) .. " per affliction" end
         if ab.fury then out[#out + 1] = "Up to +" .. pct(ab.fury) .. " as its health drops" end
         if ab.drain then
-            out[#out + 1] = "Heals itself " .. pct(ab.drain) .. " of the damage"
+            out[#out + 1] = "Heals itself " .. pct(ab.drain * g) .. " of the damage"
             tags[#tags + 1] = "drains"
         end
         if ab.stun then
@@ -2127,9 +2152,9 @@ function AR.ArtText(ab, up, pw, hw)
         if ab.heal then out[#out + 1] = "Heals " .. pct(ab.heal * (up or 1)) .. of end
         if ab.cleanse then out[#out + 1] = "Cleanse" end
         if ab.cool then out[#out + 1] = "Other cooldowns " .. span(ab.cool) .. " shorter" end
-        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, up, nil, of) end
+        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, up, AR.LV_SAYS and pw or nil, of) end
         if ab.guard then
-            out[#out + 1] = "Takes the enemy's attacks for " .. (ab.guard[1] == 1 and "a round" or span(ab.guard[1], true)) .. ", " .. pct(ab.guard[2]) .. " softer"
+            out[#out + 1] = "Takes the enemy's attacks for " .. (ab.guard[1] == 1 and "a round" or span(ab.guard[1], true)) .. ", " .. pct(min(0.9, ab.guard[2] * g)) .. " softer"
             out[#out + 1] = "Front row only"
         end
         local head = to == "self" and "self" or (to == "party" and "party" or "ally")
@@ -6497,6 +6522,7 @@ function AR.AbilLines(d, f, lv)
         for i, l in ipairs(ab.lines) do
             local by = l:find("amage ", 1, true) and hw or pw
             out[i] = l:gsub("(%d+)%% Base", function(n) return pct(tonumber(n) / 100 * by) .. " Base" end)
+            if AR.LV_SAYS and d == "guard" then out[i] = out[i]:gsub("%d+%% softer", pct(min(0.9, AR.GUARD * pw)) .. "%% softer") end
         end
         return out
     end
@@ -8960,28 +8986,45 @@ end
 -- AN ABILITY CARD'S LEVEL IN ITS HEADER (0.1.1115; `AR.ABIL_HEAD = nil`:
 -- under the header's right end, as before). The player, with a picture of
 -- a Bolt +1: "put the +1 in the header please; squish the font if needed".
--- At the header's right end, the name in the room left of it, a size
--- smaller for each time it does not fit, down to `least`. A weapon's
--- number stands there too (the same card).
-AR.ABIL_HEAD = { size = 8, least = 6, pad = 3, gap = 2 }
+-- Built at the header's right end, the name in the room left of it; the
+-- player, with a picture of that: "so instead of having this read as:
+-- Bolt         +1 let's have it read: Bolt+1 or Bolt +1 or Bolt 2".
+-- SO ONE PIECE (0.1.1116), "Bolt +1": the level right after the name, in
+-- gold, the two together in the header's middle ("Bolt +1" of the three:
+-- CLAUDE'S, it is how a grown ability is named everywhere else,
+-- AR.AbilWord). Both are a size smaller for each time they do not fit,
+-- down to `least`; a name too long even then is cut. A weapon's number
+-- stands there the same way, "Bow 5": it is the same card.
+AR.ABIL_HEAD = { size = 8, least = 6, gap = 3 }
 function AR.AbilHead(b, w)
     local H = AR.ABIL_HEAD
     if not H or type(b) ~= "table" or not b.lvl or not b.name or not b.head then return end
     local has = (b.lvl:GetText() or "") ~= ""
-    b.name:ClearAllPoints()
-    b.name:SetPoint("LEFT", b.head, "LEFT", 2, 0)
-    if has then b.name:SetPoint("RIGHT", b.lvl, "LEFT", -H.gap, 0) else b.name:SetPoint("RIGHT", b.head, "RIGHT", -2, 0) end
-    local room = w - 2 - (has and (H.pad + (b.lvl:GetStringWidth() or 0) + H.gap) or 2)
     -- (how wide the words are by themselves, not as cut to the room they
     -- have: GetStringWidth is the width as drawn)
     local wide = b.name.GetUnboundedStringWidth or b.name.GetStringWidth
-    local size = H.size
+    local function both() return (wide(b.name) or 0) + (has and (H.gap + (b.lvl:GetStringWidth() or 0)) or 0) end
+    local room, size = w - 4, H.size
     ns:SetFont(b.name, size, "", true)
-    while size > H.least and (wide(b.name) or 0) > room do
+    ns:SetFont(b.lvl, size, "", true)
+    while size > H.least and both() > room do
         size = size - 1
         ns:SetFont(b.name, size, "", true)
+        ns:SetFont(b.lvl, size, "", true)
     end
     b.nameSize = size
+    b.name:ClearAllPoints()
+    if not has then
+        b.name:SetWidth(0)
+        b.name:SetPoint("LEFT", b.head, "LEFT", 2, 0)
+        b.name:SetPoint("RIGHT", b.head, "RIGHT", -2, 0)
+        return
+    end
+    local all = both()
+    b.name:SetWidth(all > room and max(1, room - H.gap - (b.lvl:GetStringWidth() or 0)) or 0)
+    b.name:SetPoint("LEFT", b.head, "LEFT", 2 + max(0, (room - all) / 2), 0)
+    b.lvl:ClearAllPoints()
+    b.lvl:SetPoint("LEFT", b.name, "RIGHT", H.gap, 0)
 end
 local function makeAbilCard(parent)
     local b = CreateFrame("Button", nil, parent)
@@ -9020,7 +9063,7 @@ local function makeAbilCard(parent)
     b.icon:SetPoint("CENTER", b.disc, "CENTER", 0, 0)
     if AR.ABIL_HEAD then
         b.lvl = text(b.head, 8, true, GOLD)
-        b.lvl:SetPoint("RIGHT", b.head, "RIGHT", -AR.ABIL_HEAD.pad, 0)
+        b.lvl:SetPoint("LEFT", b.name, "RIGHT", AR.ABIL_HEAD.gap, 0)
     else
         b.lvl = text(b, 8, true, GOLD)
         b.lvl:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -(AC_HEAD + 4))
@@ -15807,7 +15850,7 @@ end
 -- lines reads differently (AR.AbilLines); one whose lines do not change
 -- with its level shows none (some of those do grow in the fight: their
 -- lines do not say it yet, noted before).
-AR.UPS = { k = 0.62, slot = 125, aslot = 140, most = 5, line = 12, head = 18, gap = 6, after = 12,
+AR.UPS = { k = 0.62, slot = 125, aslot = 140, most = 5, words = 13, line = 12, head = 18, gap = 6, after = 12,
     stats = { { "Health", "hp" }, { "Attack", "atk" }, { "Spell", "spell", "int" }, { "Healing", "heal", "spi" } } }
 -- (a line of it as words: "Health 69 > 76" with an arrow for >, the new
 -- value brighter; a word alone)
@@ -15815,7 +15858,7 @@ function AR.UpLine(l)
     if type(l) ~= "table" then return "" end
     local dim, lit = hex(l.gold and GOLD or T.textDim), hex(l.gold and GOLD or T.text)
     if l[2] == nil then return (l.dim and hex(T.textDim) or lit) .. tostring(l[1]) .. "|r" end
-    return dim .. tostring(l[1]) .. " " .. tostring(l[2]) .. "|r " .. AR.Ico("micro_right", l.gold and GOLD or T.textDim, 9) .. " " .. lit .. tostring(l[3]) .. "|r"
+    return dim .. (l[1] ~= "" and (tostring(l[1]) .. " ") or "") .. tostring(l[2]) .. "|r " .. AR.Ico("micro_right", l.gold and GOLD or T.textDim, 9) .. " " .. lit .. tostring(l[3]) .. "|r"
 end
 -- What rising from level `from` changed on `card`: lines { word, from,
 -- to }, and the card as a fighter now.
@@ -15844,18 +15887,36 @@ function AR.UpAbil(f, item)
     local a, b = AR.AbilLines(item.d, f, lv - 1) or {}, AR.AbilLines(item.d, f, lv) or {}
     for i = 1, #b do
         if a[i] and a[i] ~= b[i] then
-            local na, nb, at = {}, {}, {}
-            for s, n in a[i]:gmatch("()(%d+)%%") do na[#na + 1], at[#at + 1] = n, s end
-            for n in b[i]:gmatch("(%d+)%%") do nb[#nb + 1] = n end
+            local na, nb, at, to = {}, {}, {}, {}
+            for s, n, e in a[i]:gmatch("()(%+?%d[%d%.]*%%?)()") do na[#na + 1], at[#at + 1], to[#to + 1] = n, s, e end
+            for n in b[i]:gmatch("(%+?%d[%d%.]*%%?)") do nb[#nb + 1] = n end
             for j = 1, #na do
                 if nb[j] and na[j] ~= nb[j] then
-                    lines[#lines + 1] = { (a[i]:sub(1, at[j] - 1):gsub("%s+$", "")), na[j] .. "%", nb[j] .. "%" }
+                    lines[#lines + 1] = AR.UpWords(a[i], at[j], to[j], na[j], nb[j])
                     break
                 end
             end
         end
     end
     return lines
+end
+-- (what stands for a line there, in few words: the number at `s` to `e`
+-- of the line `l` was `was` and is `now`. A status by its name alone
+-- ("Ward: takes 30% less" is Ward); words too long for their place give
+-- way to what follows the number ("8% > 8.8% harder"), or to their first.)
+function AR.UpWords(l, s, e, was, now)
+    local w = l:sub(1, s - 1):gsub("[%s,:]+$", "")
+    local at, name
+    for _, fx in pairs(AR.FX) do
+        local p = w:find(fx.word, 1, true)
+        if p and (not at or p > at) then at, name = p, fx.word end
+    end
+    if name then return { name, was, now } end
+    local most = AR.UPS and AR.UPS.words or 13
+    if #w <= most then return { w, was, now } end
+    local tail = (l:sub(e):match("^%s*([^,]*)") or ""):gsub("%s+$", "")
+    if tail ~= "" and #tail <= most then return { "", was, now .. " " .. tail } end
+    return { (w:match("^(%S+)") or ""), was, now }
 end
 -- Everything that rose in the fight settled as `with` says (AR.ReportOf):
 -- { card, f, i, lines } a card, { item, own, i, of, lines } an ability;
