@@ -12713,7 +12713,8 @@ end
 function toHold() local g = 0; while S.state == "fight" and not S.paused and g < 4000 do AR.Tick(nil, AR.StepNow()); g = g + 1 end; return g end
 function roundNow() local r = 0; for _, e in ipairs(S.result.events) do if e.r and e.r > r then r = e.r end end; return r end
 function look() local L = S.live; return { st = S.state, wait = L and L.wait and L.wait.round or 0, done = L and L.done or false, meet = a.meet ~= nil, fights = a.fights - f0, paused = S.paused == true, left = #S.result.events - S.at + 1,
-  can = AR.FleeMidCan(), shown = win.fleeMid and win.fleeMid.shown or false, label = win.fleeMid and tostring(win.fleeMid.label):sub(1, 5) or "", prim = win.fleeMid and win.fleeMid.primary == true, tip = win.fleeMid and win.fleeMid.tip,
+  can = AR.FleeMidCan(), shown = win.fleeMid and win.fleeMid.shown or false, label = win.fleeMid and tostring(win.fleeMid.label):sub(1, 5) or "", prim = win.fleeMid and win.fleeMid.primary == true, tip = win.fleeMid and win.fleeMid.enabled == true,
+  foot = (win.footLeft == win.fleeMid and "flee") or (win.footLeft == win.go and "go") or "other", row = AR.CtlPlace(),
   play = win.pause.primary == true, round = roundNow(), armed = S.fleeArmed == true } end
 -- (the whole fight as it is worked out at once, with these dice)
 function asRules(i, menu, def) return def.d, def.t, def.al end
@@ -12768,6 +12769,7 @@ def r119(k, fs):
     return [fe9('%s.%s' % (k, f)) for f in fs]
 E = ('out', 'won', 'rounds', 'asked')
 LK = ('st', 'wait', 'done', 'meet', 'fights', 'paused', 'left', 'can', 'shown', 'label', 'prim', 'tip', 'play', 'round', 'armed')
+FT = ('shown', 'tip', 'label', 'prim', 'foot')
 check('119a the older checks fight by rules all at once, as it was; the game lets the party leave between rounds for half the xp, asked twice',
       fe9('knob119') == 'nil/0.5/true', fe9('knob119'))
 check('119b the engine asks at each round\'s end while both sides stand (not after the last blow, not when time is called), and a fight nobody leaves is the fight it was',
@@ -12784,21 +12786,22 @@ check('119e settled: each card that stayed earns it, the fallen with them and at
 check('119f a fight lost and a fight won settle as they did; with the switch off a fled fight is a lost one',
       r119('sLoss', ('xp', 'got', 'pips', 'wins', 'won')) == [0, '0 0 0', '0 2 2', '0 0 0', 0] and r119('sWin', ('xp', 'got', 'pips', 'wins', 'won')) == [22, '22 22 0', '1 2 2', '1 1 0', 1] and r119('sOff', ('xp', 'got', 'pips')) == [0, '0 0 0', '0 2 2'],
       (r119('sLoss', ('xp', 'got', 'pips', 'wins', 'won')), r119('sWin', ('xp', 'got', 'pips', 'wins', 'won')), r119('sOff', ('xp', 'got', 'pips'))))
-check('119g at the table a fight by rules is fought a round at a time: at the Fight press only round 1 is there, nothing is settled and the meeting is kept; the showing keeps the pace of the whole fight; no way out while a round is being shown',
-      r119('start', LK)[:9] == ['fight', 1, False, True, 0, False, fe9('start.left'), False, False] and fe9('start.left') > 0 and fe9('stepT') is True and fe9('wholeR') == 14,
+check('119g at the table a fight by rules is fought a round at a time: at the Fight press only round 1 is there, nothing is settled and the meeting is kept; the showing keeps the pace of the whole fight; Flee stands leftmost in the footer, dim while a round is being shown',
+      r119('start', LK)[:8] == ['fight', 1, False, True, 0, False, fe9('start.left'), False] and r119('start', FT) == [True, False, 'Flee', False, 'flee'] and fe9('start.left') > 0 and fe9('stepT') is True and fe9('wholeR') == 14,
       (r119('start', LK), fe9('stepT'), fe9('wholeR')))
-check('119h the round shown to its end, the fight holds and the way out stands beside Step as a mark',
-      r119('held1', LK) == ['fight', 1, False, True, 0, True, 0, True, True, '|TInt', False, 'Flee', True, 1, False], r119('held1', LK))
-check('119i the first click asks ("Sure?", lit, the tooltip says to click again) and leaves nothing; Play takes the question back and fights the next round, which holds again',
-      fe9('r1') == 'ask' and r119('asked', LK) == ['fight', 1, False, True, 0, True, 0, True, True, 'Sure?', True, 'Flee: click again', True, 1, True]
-      and r119('going', LK)[:9] == ['fight', 2, False, True, 0, False, fe9('going.left'), False, False] and fe9('going.armed') is False and fe9('going.left') > 0
-      and r119('held2', LK) == ['fight', 2, False, True, 0, True, 0, True, True, '|TInt', False, 'Flee', True, 2, False],
+check('119h the round shown to its end, the fight holds and Flee can be pressed; the row of marks under the round is as wide as it was with four',
+      r119('held1', LK) == ['fight', 1, False, True, 0, True, 0, True, True, 'Flee', False, True, True, 1, False] and fe9('held1.foot') == 'flee' and fe9('held1.row') == fe9('off.row') and fe9('held1.row') == fe9('start.row'),
+      (r119('held1', LK), fe9('held1.foot'), fe9('held1.row'), fe9('off.row'), fe9('start.row')))
+check('119i the first click asks ("Sure?", lit) and leaves nothing; Play takes the question back and fights the next round, which holds again',
+      fe9('r1') == 'ask' and r119('asked', LK) == ['fight', 1, False, True, 0, True, 0, True, True, 'Sure?', True, True, True, 1, True]
+      and r119('going', LK)[:8] == ['fight', 2, False, True, 0, False, fe9('going.left'), False] and r119('going', FT) == [True, False, 'Flee', False, 'flee'] and fe9('going.armed') is False and fe9('going.left') > 0
+      and r119('held2', LK) == ['fight', 2, False, True, 0, True, 0, True, True, 'Flee', False, True, True, 2, False],
       (fe9('r1'), r119('asked', LK), r119('going', LK), r119('held2', LK)))
 check('119j Step at a hold fights the next round and shows its first turn (no way out mid-round); to its end, the way out again',
-      r119('stepped', LK)[:9] == ['fight', 3, False, True, 0, True, fe9('stepped.left'), False, False] and fe9('stepped.left') > 0 and r119('held3', LK)[:9] == ['fight', 3, False, True, 0, True, 0, True, True],
+      r119('stepped', LK)[:8] == ['fight', 3, False, True, 0, True, fe9('stepped.left'), False] and r119('stepped', FT)[:2] == [True, False] and fe9('stepped.left') > 0 and r119('held3', LK)[:9] == ['fight', 3, False, True, 0, True, 0, True, True] and fe9('held3.tip') is True,
       (r119('stepped', LK), r119('held3', LK)))
-check('119k two clicks leave: the fight is over and settled, the meeting let go, the fight counted, the mark gone; a third click does nothing',
-      fe9('c1') == 'ask' and fe9('c2') is True and fe9('again') is False and r119('armed', LK)[9] == 'Sure?' and r119('gone', LK)[:9] == ['over', 0, True, False, 1, False, 0, False, False],
+check('119k two clicks leave: the fight is over and settled, the meeting let go, the fight counted, Flee gone from the footer; a third click does nothing',
+      fe9('c1') == 'ask' and fe9('c2') is True and fe9('again') is False and r119('armed', LK)[9] == 'Sure?' and r119('gone', LK)[:9] == ['over', 0, True, False, 1, False, 0, False, False] and fe9('gone.foot') == 'go',
       (fe9('c1'), fe9('c2'), fe9('again'), r119('armed', LK), r119('gone', LK)))
 fr9 = r119('fledRes', ('out', 'rounds', 'xp', 'want', 'line', 'word', 'under', 'got', 'pips', 'won'))
 check('119l what it gave: the xp for the health removed to each card, a pip each, no win; the line, the word over the table, the cards and the report say so',
@@ -12812,7 +12815,7 @@ check('119n played through every hold, and skipped from a hold, it is the fight 
       and r119('closed', ('st', 'done', 'paused', 'meet', 'fights')) == ['fight', False, True, True, 0] and fe9('closedCan') is True,
       (r119('through', ('out', 'n', 'rounds', 'same', 'fights')), r119('skipped', ('st', 'out', 'n', 'same')), r119('closed', ('st', 'done', 'paused', 'meet', 'fights')), fe9('closedCan')))
 check('119o by hand nothing waits between rounds (Withdraw is that way\'s); with the switch off the fight is worked out and settled at the press and there is no way out',
-      r119('byHand', LK)[:3] == ['fight', 0, False] and fe9('byHand.can') is False and r119('off', LK)[:5] == ['fight', 0, True, False, 1] and fe9('offHeld.can') is False and fe9('offHeld.shown') is False and fe9('offCan') is False,
+      r119('byHand', LK)[:3] == ['fight', 0, False] and fe9('byHand.can') is False and fe9('byHand.shown') is False and fe9('byHand.foot') == 'go' and fe9('off.foot') == 'go' and r119('off', LK)[:5] == ['fight', 0, True, False, 1] and fe9('offHeld.can') is False and fe9('offHeld.shown') is False and fe9('offCan') is False,
       (r119('byHand', LK), r119('off', LK), r119('offHeld', LK), fe9('offCan')))
 check('119q by hand a round goes by with nothing waiting between; with no hold at a round\'s end the fight is shown straight through to the same end; a mission\'s fight is worked out at once',
       r119('handOn', ('round', 'wait', 'ask')) == [3, False, True] and r119('straight', ('st', 'out', 'same', 'paused')) == ['over', 'win', True, False] and r119('onRun', ('ok', 'done', 'wait')) == [True, True, False],

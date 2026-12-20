@@ -4638,8 +4638,8 @@ AR.REGEN = { frac = true, start = 0.5, always = true }
 -- encounter is won", and of a group of six: "i'll do what i can and flee if
 -- it gets hairy". The terms are Claude's, offered and taken ("3. yes"):
 --  * a fight by rules is fought a round at a time now (AR.Battle's `pause`),
---    and while it is held at a round's end the party may leave (the mark
---    beside Play and Step; `sure`: it asks twice);
+--    and while it is held at a round's end the party may leave (Flee in
+--    the footer; `sure`: it asks twice);
 --  * each card that stayed earns `xp` of what the win was worth times the
 --    share of the enemies' health that is gone (AR.FledXp), the fallen
 --    with them;
@@ -10768,14 +10768,9 @@ function AR:Refresh()
     local locked = AR.Locked(a)
     local canClear = ready and #(S.party or {}) > 0 and not locked
     local canFlee = ready and locked
-    local left = canClear and win.clear or canFlee and win.flee or win.go
-    if win.footLeft ~= left then
-        win.footLeft = left
-        win.clear:SetShown(canClear)
-        win.flee:SetShown(canFlee)
-        win.feats:ClearAllPoints()
-        win.feats:SetPoint("RIGHT", left, "LEFT", -16, 0)
-    end
+    -- (in a fight one may leave between rounds, its Flee stands there too:
+    -- AR.FleeMidOn)
+    AR.FootLeft(canClear and win.clear or canFlee and win.flee or (AR.FleeMidOn() and win.fleeMid) or win.go, canClear, canFlee)
     win.lands:SetShown(ready and S.land ~= nil and not locked)
     if win.lands.Refresh then win.lands:Refresh() end
     if win.level then
@@ -14194,7 +14189,30 @@ function AR.FleeMidCan()
     if not AR.FLEE_MID or S.state ~= "fight" or not S.paused or not L or L.done or not L.wait then return false end
     return not (S.result and S.result.events[S.at])
 end
--- The mark beside Step: the first click asks, the second leaves. Returns
+-- Whether this is a fight the party may leave between rounds: its Flee
+-- stands in the footer for as long, dim while a round is being shown.
+function AR.FleeMidOn()
+    local L = S.live
+    return (AR.FLEE_MID and S.state == "fight" and win and win.fleeMid and L and not L.done and L.wait) and true or false
+end
+-- What stands leftmost of the footer's pills (`left`), with the explorer's
+-- words left of it.
+function AR.FootLeft(left, canClear, canFlee)
+    if not win or not left or win.footLeft == left then return false end
+    win.footLeft = left
+    win.clear:SetShown(canClear and true or false)
+    win.flee:SetShown(canFlee and true or false)
+    win.feats:ClearAllPoints()
+    win.feats:SetPoint("RIGHT", left, "LEFT", -16, 0)
+    return true
+end
+-- THE WAY OUT STANDS IN THE FOOTER (0.1.1132), where Flee stands before a
+-- fight, in words. It stood as a fifth mark beside Step for one build: the
+-- player, with a picture of the row reaching over both sides' edges: "the
+-- buttons are bleeding into the adjacent frames a bit when Flee is added
+-- in". The room between the sides is 156 wide, the row of five 160, and
+-- with "Sure?" on it 176; so the row keeps its four (Claude's pick, over
+-- narrowing them all). The first click asks, the second leaves. Returns
 -- "ask", true (gone) or false.
 function AR:FleeMid()
     if not AR.FleeMidCan() then return false end
@@ -14301,8 +14319,6 @@ function AR.CtlPlace()
     local fight = S.state == "fight" and win.pause ~= nil and win.stepOne ~= nil
     local all = (win.turns:GetWidth() or 0) + C.gap + (win.speed:GetWidth() or 0)
     if fight then all = all + C.gap + (win.pause:GetWidth() or 0) + C.gap + (win.stepOne:GetWidth() or 0) end
-    local flee = fight and win.fleeMid and win.fleeMid:IsShown()
-    if flee then all = all + C.gap + (win.fleeMid:GetWidth() or 0) end
     win.turns:ClearAllPoints()
     win.turns:SetPoint("TOPLEFT", win, "TOPLEFT", (L.partyX + L.partyW + L.bossX) / 2 - all / 2, -(L.top + C.y))
     win.speed:ClearAllPoints()
@@ -14312,10 +14328,6 @@ function AR.CtlPlace()
         win.pause:SetPoint("LEFT", win.speed, "RIGHT", C.gap, 0)
         win.stepOne:ClearAllPoints()
         win.stepOne:SetPoint("LEFT", win.pause, "RIGHT", C.gap, 0)
-    end
-    if win.fleeMid and win.stepOne then
-        win.fleeMid:ClearAllPoints()
-        win.fleeMid:SetPoint("LEFT", win.stepOne, "RIGHT", C.gap, 0)
     end
     return all
 end
@@ -14331,13 +14343,14 @@ function AR.RoundControls()
     end
     -- (the way out between rounds: AR.FLEE_MID)
     if win.fleeMid then
-        local can = AR.FleeMidCan()
+        local there, can = AR.FleeMidOn(), AR.FleeMidCan()
         if not can then S.fleeArmed = nil end
-        win.fleeMid:SetShown(can)
+        win.fleeMid:SetShown(there)
+        win.fleeMid:SetEnabled(can)
         win.fleeMid.primary = (can and S.fleeArmed) or nil
-        win.fleeMid.tip = S.fleeArmed and "Flee: click again" or "Flee"
-        if S.fleeArmed then win.fleeMid:SetLabel("Sure?") else win.fleeMid:SetLabel(AR.Ico(AR.HAND.marks.withdraw, T.text, C.icon), C.pill) end
+        win.fleeMid:SetLabel(S.fleeArmed and "Sure?" or "Flee")
         if win.fleeMid.Repaint then win.fleeMid:Repaint() end
+        if on then AR.FootLeft(there and win.fleeMid or win.go, false, false) end
     end
     local held = S.paused and true or false
     win.pause.primary = (on and held) or nil
@@ -14363,14 +14376,6 @@ function AR.MakePause()
     win.stepOne:SetLabel(AR.Ico("micro_step", T.text, C.icon), C.pill)
     AR.CtlHook(win.pause)
     AR.CtlHook(win.stepOne)
-    if AR.FLEE_MID then
-        win.fleeMid = ns.Pill(win, "Flee", function() AR:FleeMid() end, { h = C.h, pad = C.pad, minW = C.pill })
-        win.fleeMid:SetFrameLevel(win:GetFrameLevel() + 3)
-        win.fleeMid.tip = "Flee"
-        win.fleeMid:SetLabel(AR.Ico(AR.HAND.marks.withdraw, T.text, C.icon), C.pill)
-        win.fleeMid:Hide()
-        AR.CtlHook(win.fleeMid)
-    end
 end
 function AR.Step(e, quiet)
     -- (one more of a pack: on its card before anything is said of it)
@@ -15811,6 +15816,12 @@ local function build()
     win.flee = ns.Pill(foot, "Flee", function() AR:Flee() end, { h = 24, pad = 14 })
     win.flee:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
     win.flee:Hide()
+    -- (and in a fight, between rounds: AR.FLEE_MID)
+    if AR.FLEE_MID then
+        win.fleeMid = ns.Pill(foot, "Flee", function() AR:FleeMid() end, { h = 24, pad = 14 })
+        win.fleeMid:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
+        win.fleeMid:Hide()
+    end
     -- (a mission's box and its Give up, which stands in Flee's place: 0.1.1099)
     do
         local okR, errR = pcall(AR.RunMake)
