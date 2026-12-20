@@ -812,6 +812,70 @@ function AR.Rest(a, secs)
     end
     return got
 end
+-- WHAT VIGOR IS, WHERE ITS PIPS ARE (0.1.1124; `AR.VIGOR_TIP = nil`: no
+-- tooltip). The player asked "what's the cooldown on a vigor pip?" and, of
+-- the answer: "maybe we need to add a tooltip to the vigor pip section
+-- that says as much". The Vigor row of a card's page says, pointed at,
+-- what takes a pip and what gives one back, its numbers read from the
+-- rules themselves (AR.FALL, AR.REST), and for a card that is short how
+-- much rest its next pip is away. The words are this thread's.
+AR.VIGOR_TIP = { rows = true, pad = 3, h = 16 }
+function AR.VigorSays(card)
+    local body = { 0.86, 0.86, 0.9 }
+    local all = AR.FALL >= AR.STAMINA
+    local rows = {
+        { "Vigor", 1, 1, 1 },
+        { "A fight costs 1", body[1], body[2], body[3] },
+        { all and "Falling costs all" or ("Falling costs " .. AR.FALL .. " in a win, all in a loss"), body[1], body[2], body[3] },
+        { "A mission costs 1 a zone, not a fight", body[1], body[2], body[3] },
+        { "+1 per " .. AR.Span(AR.REST) .. " of rest at an inn or in a city, logged out too", 0.12, 1, 0 },
+    }
+    local left = type(card) == "table" and AR.RestLeft(card) or nil
+    if left then rows[#rows + 1] = { "Next after " .. AR.Span(left) .. " of rest", 1, 0.82, 0 } end
+    return rows
+end
+function AR.VigorTipMake(vig, p)
+    if not AR.VIGOR_TIP or type(vig) ~= "table" or not vig.SetScript then return end
+    vig:EnableMouse(true)
+    vig:SetScript("OnEnter", function(h)
+        if AR.VIGOR_TIP then AR.ShowTip(h, AR.VigorSays(type(p) == "table" and p.card or nil)) end
+    end)
+    vig:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+-- THE SAME OVER THE PIPS OF A ROW OF THE DECK (0.1.1124; `AR.VIGOR_TIP.rows
+-- = nil`: not there). The player: "add the same tooltip to the pips on the
+-- deck rows". A frame over the row's pips that takes the mouse's pointing
+-- and NOT its buttons (SetMouseClickEnabled: READ in the game's source for
+-- this build, SimpleScriptRegionAPIDocumentation.lua, and used by the
+-- game's own frames; not tried here), so a click or a drag begun on the
+-- pips is still the row's. Without that call the frame is not made: a row
+-- that can't be clicked on its pips would be worse than no tooltip. The
+-- row stays lit while the pips are pointed at.
+function AR.VigorHover(b)
+    local V = AR.VIGOR_TIP
+    if type(V) ~= "table" or not V.rows or type(b) ~= "table" or b.vigTip then return end
+    local t = CreateFrame("Frame", nil, b)
+    if not t.SetMouseClickEnabled then
+        t:Hide()
+        return
+    end
+    t:SetSize((AR.STAMINA - 1) * 7 + 5 + V.pad * 2, V.h)
+    t:SetPoint("RIGHT", b, "RIGHT", -8 + V.pad, 0)
+    t:SetFrameLevel(b:GetFrameLevel() + 2)
+    t:EnableMouse(true)
+    t:SetMouseClickEnabled(false)
+    t:SetScript("OnEnter", function(self)
+        b.over = true
+        AR.RowPaint(b)
+        if type(AR.VIGOR_TIP) == "table" and AR.VIGOR_TIP.rows and b.card then AR.ShowTip(self, AR.VigorSays(b.card)) end
+    end)
+    t:SetScript("OnLeave", function()
+        b.over = false
+        AR.RowPaint(b)
+        GameTooltip:Hide()
+    end)
+    b.vigTip = t
+end
 -- Seconds of rest until a card's next pip (nothing for a card not short).
 function AR.RestLeft(card)
     if AR.Pips(card) >= AR.STAMINA then return nil end
@@ -9699,6 +9763,7 @@ local function makeTile(i)
     b.sub:SetPoint("RIGHT", b, "RIGHT", -36, 0)
     b.sub:SetJustifyH("RIGHT")
     b.pips = makePips(b, 5, 7, "RIGHT", -8 - (AR.STAMINA - 1) * 7, 0)
+    pcall(AR.VigorHover, b)
     b.tile = true
     -- (the left button opens its page; the right one puts it in the party
     -- or takes it out; held and dragged, it is carried to a seat)
@@ -15254,6 +15319,7 @@ local function build()
         vig.label:SetText("Vigor")
         p.pips = makePips(vig, 6, 9, "RIGHT", -(AR.STAMINA - 1) * 9, 0)
         p.vig = vig
+        pcall(AR.VigorTipMake, vig, p)
         -- (its tier, under its vigor: the word in the tier's colour, and
         -- what the tier does for the card when pointed at)
         local tr = CreateFrame("Button", nil, lvl)

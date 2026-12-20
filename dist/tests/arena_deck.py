@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -12262,6 +12262,71 @@ check('112e the tooltip says what the level will bring, dim, until the ability h
       all(v is True for v in all112('hintD', 4)), (all112('hintD', 4), ce('tostring(h1)'), ce('tostring(m2)')))
 check('112f in a fight each leaves its one more thing at its second level, on whom it is for or on itself, as much as its line says, larger a level on; nothing at its first level; never an enemy\'s',
       all(v is True for v in all112('fightE', 12)), (all112('fightE', 12), ce('rl'), ce('tk')))
+# 113. WHAT VIGOR IS, WHERE ITS PIPS ARE (0.1.1124). The player: "what's the cooldown on a vigor pip?" and, of the answer: "maybe we need to add a tooltip to the vigor pip section that says as much"
+vg = fresh()
+ge, gx = vg.eval, vg.execute
+def all113(name, n):
+    return [ge('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+gx("""
+function says(card) local o = {}; for _, l in ipairs(AR.VigorSays(card)) do o[#o + 1] = l[1] end; return table.concat(o, " | ") end
+function tip(h) GameTooltip.text, GameTooltip.lines, GameTooltip.shown = nil, nil, nil; h.scripts.OnEnter(h); return tostring(GameTooltip.text) .. " | " .. table.concat(GameTooltip.lines or {}, " | ") end
+-- 0. the switch off (as the older checks have it): the Vigor row of a card's page takes no mouse and says nothing
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG0 = win.page
+old113 = { AR.VIGOR_TIP == nil and type(VIGOR_TIP) == "table" and VIGOR_TIP.rows == true, PG0.vig ~= nil and not PG0.vig.mouse and not (PG0.vig.scripts and PG0.vig.scripts.OnEnter) }
+TL0 = AR.Tiles; old113[4] = TL0[1] ~= nil and TL0[1].vigTip == nil; w1 = widget("Button"); AR.VigorHover(w1); old113[5] = w1.vigTip == nil
+w0 = widget("Frame"); AR.VigorTipMake(w0, {}); old113[3] = not w0.mouse and not (w0.scripts and w0.scripts.OnEnter)
+""")
+OLD113 = all113('old113', 5)
+vg2 = fresh()
+ge, gx = vg2.eval, vg2.execute
+gx("""
+AR.VIGOR_TIP = VIGOR_TIP
+function says(card) local o = {}; for _, l in ipairs(AR.VigorSays(card)) do o[#o + 1] = l[1] end; return table.concat(o, " | ") end
+function tip(h) GameTooltip.text, GameTooltip.lines, GameTooltip.shown = nil, nil, nil; h.scripts.OnEnter(h); return tostring(GameTooltip.text) .. " | " .. table.concat(GameTooltip.lines or {}, " | ") end
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page
+kp = AR.Add(a, { id = 14 }); AR:Refresh(); AR:Pin(kp)
+FULL = "Vigor | A fight costs 1 | Falling costs 2 in a win, all in a loss | A mission costs 1 a zone, not a fight | +1 per 5 min of rest at an inn or in a city, logged out too"
+-- a. THE WORDS: what takes a pip and what gives one back; a card with all its pips has no "next"
+saysA = { says(kp) == FULL, says(nil) == FULL, #AR.VigorSays(kp) == 5 }
+-- (a card that is short: how much rest its next pip is away, counting what it has rested)
+kp.st, kp.sr = 1, nil; s1 = says(kp); kp.sr = 120; s2 = says(kp); kp.sr = 280; s3 = says(kp)
+saysA[4] = s1 == FULL .. " | Next after 5 min of rest" and s2 == FULL .. " | Next after 3 min of rest" and s3 == FULL .. " | Next after 20 s of rest"
+r = AR.VigorSays(kp); saysA[5] = r[1][2] == 1 and r[1][3] == 1 and r[5][2] == 0.12 and r[5][3] == 1 and r[6][2] == 1 and r[6][3] == 0.82 and r[2][2] == 0.86
+-- (its numbers are the rules' own)
+fall, rest = AR.FALL, AR.REST; AR.FALL, AR.REST = 1, 600; kp.sr = nil; s4 = says(kp); AR.FALL = 3; s5 = says(kp); AR.FALL, AR.REST = fall, rest
+saysA[6] = s4:find("Falling costs 1 in a win, all in a loss", 1, true) ~= nil and s4:find("+1 per 10 min of rest", 1, true) ~= nil and s4:find("Next after 10 min of rest", 1, true) ~= nil and s5:find("| Falling costs all |", 1, true) ~= nil
+-- b. THE ROW of the page says it when pointed at, of the card the page shows; goes when left
+kp.st, kp.sr = 2, 240; AR:Refresh()
+t1 = tip(PG.vig); shown1 = GameTooltip.shown; PG.vig.scripts.OnLeave(PG.vig); shown2 = GameTooltip.shown
+kp.st, kp.sr = nil, nil; AR:Refresh(); t2 = tip(PG.vig)
+rowB = { PG.vig.mouse == true and PG.card == kp, t1 == FULL .. " | Next after 60 s of rest", shown1 == true and not shown2, t2 == FULL }
+-- (switched off while the window is up: nothing more is said)
+AR.VIGOR_TIP = nil; GameTooltip.text = nil; PG.vig.scripts.OnEnter(PG.vig); rowB[5] = GameTooltip.text == nil; AR.VIGOR_TIP = VIGOR_TIP
+-- (the pips are where they were)
+rowB[6] = PG.pips[1].on == true and PG.pips[3].on == true
+-- c. THE SAME OVER THE PIPS OF A ROW OF THE DECK: a frame over the pips that takes pointing and not the buttons; of the row's card; the row stays lit
+TL = AR.Tiles; k2 = AR.Add(a, { id = 12 }); k2.st, k2.sr = 1, 180; AR:Refresh()
+bt, bf = nil, nil; for _, t in ipairs(TL) do if t.shown and t.card == k2 then bt = t elseif t.shown and t.card == kp then bf = t end end
+h = bt.vigTip; V = AR.VIGOR_TIP
+deckC = { h ~= nil and h.parent == bt and h.mouse == true and h.clicks == false, h.w == (AR.STAMINA - 1) * 7 + 5 + 6 and h.h == 16 and h.point[1] == "RIGHT" and h.point[2] == bt and h.point[4] == -5 and h.flevel == bt:GetFrameLevel() + 2,
+  h.scripts.OnMouseUp == nil and h.scripts.OnClick == nil and h.scripts.OnDragStart == nil }
+bt.over = false; td = tip(h); deckC[4] = td == FULL .. " | Next after 2 min of rest" and GameTooltip.shown == true and bt.over == true
+h.scripts.OnLeave(h); deckC[5] = not GameTooltip.shown and bt.over == false
+deckC[6] = bf ~= nil and bf.vigTip ~= nil and bf.vigTip ~= h and tip(bf.vigTip) == FULL
+-- (a row with no card says nothing; made once; the rows switch off by themselves; not made where the buttons can't be let through)
+was = bt.card; bt.card = nil; GameTooltip.text = nil; h.scripts.OnEnter(h); deckC[7] = GameTooltip.text == nil; bt.card = was
+AR.VigorHover(bt); deckC[8] = bt.vigTip == h
+V.rows = nil; GameTooltip.text = nil; h.scripts.OnEnter(h); w2 = widget("Button"); AR.VigorHover(w2); deckC[9] = GameTooltip.text == nil and w2.vigTip == nil; V.rows = true
+w3 = widget("Button"); AR.VigorHover(w3); deckC[10] = w3.vigTip ~= nil
+lacked = LACKS.Frame; LACKS.Frame = { SetMouseClickEnabled = true }; w4 = widget("Button"); AR.VigorHover(w4); LACKS.Frame = lacked; deckC[11] = w4.vigTip == nil and w3.vigTip.kind == "Frame"
+""")
+check('113a the older checks have the Vigor row as it was: no mouse, nothing said', all(v is True for v in OLD113), OLD113)
+check('113b what vigor is, in words: a fight costs 1, falling 2 in a win and all in a loss, a mission 1 a zone, 1 comes back per 5 minutes of rest at an inn or in a city; a card that is short says how much rest its next pip is away; the numbers are the rules\' own',
+      all(v is True for v in all113('saysA', 6)), (all113('saysA', 6), ge('says(kp)'), ge('s2'), ge('s3'), ge('s4'), ge('s5')))
+check('113c the Vigor row of a card\'s page says it when pointed at, of the card the page shows, and it goes when left',
+      all(v is True for v in all113('rowB', 6)), (all113('rowB', 6), ge('t1'), ge('t2')))
+check('113d the pips of a row of the deck say the same when pointed at, of that row\'s card, through a frame that takes pointing and lets the buttons through; the row stays lit; not made where the buttons could not be let through',
+      all(v is True for v in all113('deckC', 11)), (all113('deckC', 11), ge('td'), ge('h.w'), ge('h.point[4]'), ge('tostring(h.flevel)')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
