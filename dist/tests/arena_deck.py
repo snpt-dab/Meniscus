@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -5655,7 +5655,7 @@ check('44q a fault in the fight as it goes on costs the hand and not the fight: 
       ve2_('broke.ok') is True and 'engine broke' in (ve2_('broke.fail') or '') and ve2_('broke.done') is True and ve2_('broke.fights') == ve2_('fl') + 1 and ve2_('broke.meet') is None and ve2_('broke.out') in ('win', 'loss', 'time') and ve2_('broke.at') and ve2_('brokeEnd') == 'over'
       and ve2_('okT') is True and 'no hand' in (ve2_('noHand.fail') or '') and ve2_('noHand.tray') is None and ve2_('noHand.turn') and ve2_('noHand.label').startswith('INVENTORY | [Abilities  ') and ve2_('okS') is True and ve2_('afterS') == 'over',
       (ve2_('broke.ok'), ve2_('broke.fail'), ve2_('broke.done'), ve2_('broke.fights'), ve2_('brokeEnd'), ve2_('noHand.fail'), ve2_('afterS')))
-check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu over the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. A fight by the rules begins held: Step shows one turn and Play lets it run (Pause holds it again); Skip lets the rules finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu over the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. A fight by the rules runs and stops itself at the end of each round: Play goes on, Step shows one turn (Pause holds it at once); Skip lets the rules finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 # 45. "ATTACK", NOT "BLOW" (0.1.1022). The player: 'we have to change "blows" to "attacks" or something similar, everywhere'.
 import re as _re
@@ -7098,7 +7098,7 @@ check('55d at its last level it grows no more; a card spent takes what it came w
 GUIDE55 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('55e the guide says it: either kind grows with use; what a card came with is lost with it, and nothing says it can be given up for one; a fight closed waits',
       "An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in GUIDE55 and "and its xp goes to another card of its creature if you have one. An ability it came with is lost with it." in GUIDE55
-      and "given up for one ability" not in GUIDE55 and "twin" not in GUIDE55.split('"A card game on your besti')[1].split('\n')[0] and "Play lets it run (Pause holds it again); Skip lets the rules finish it. A fight you close waits, held, until you come back." in GUIDE55)
+      and "given up for one ability" not in GUIDE55 and "twin" not in GUIDE55.split('"A card game on your besti')[1].split('\n')[0] and "(Pause holds it at once); Skip lets the rules finish it. A fight you close waits, held, until you come back." in GUIDE55)
 
 # 56. ONE FORMAT FOR A FIGHT'S WORDS; WHAT A PICTURE WAS ASKED TO DO (0.1.1039). The player: "i'm seeing these: * Stun * STUNNED * -stunned  we need to pick a format and stick with it."; "[a card of mine] is equipped now with a Shadow Wand, but isn't "using it". [it] just stands there and never actually slings the wand as if [it is] attacking. is this expected?"
 import re as re56
@@ -7369,7 +7369,7 @@ h1, h2 = win.heat[1], win.heat[2]
 heat0 = { n = #win.heat, on = h1.shown or h2.shown, s = S.heat or 0, a = h1.light.vcolor[4], at1 = h1.point[2] == win.partySide, at2 = h2.point[2] == win.bossSide, np = h1.npoints, x = h1.points[1][4], y = h1.points[1][5], x2 = h1.points[2][4], y2 = h1.points[2][5],
   lvl = h1.flevel - win:GetFrameLevel(), file = h1.light.file, blend = h1.light.blend, parent = h1.parent == win, cardLvl = C[1].flevel - win:GetFrameLevel() }
 -- A FIGHT BY THE RULES BEGINS HELD
-held0 = { was = AR.START_HELD, default = START_HELD }; AR.START_HELD = START_HELD
+held0 = { was = AR.START_HELD, default = START_HELD }; AR.START_HELD = true
 win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
 start = { state = S.state, paused = S.paused, label = win.pause.label, pauseUp = win.pause.shown, stepUp = win.stepOne.shown, at = S.at }
 for i = 1, 40 do AR.Tick(nil, 0.2) end; waited = { at = S.at, state = S.state, paused = S.paused }
@@ -7450,8 +7450,8 @@ mN = pic({ [53] = true }); cN = { model = mN, armModel = mN, f = { id = 7, arm =
 run9 = MinimalUIDB.arenaanimrun["armed 9 wand"]; counts = run9 and (run9.asked .. " " .. run9.done .. " " .. tostring(run9.arrived) .. " " .. tostring(run9.held)); keys9 = 0; for _ in pairs(MinimalUIDB.arenaanimrun) do keys9 = keys9 + 1 end
 AR.AnimNote(cN, 53, true); AR.AnimNote(cN, 53, true); noted = (MinimalUIDB.arenaanimrun["armed 7 wand"] or {}).asked
 """)
-check('59b a fight by the rules BEGINS HELD ("start as step-through ... click a button" for it to go by itself): nothing moves while it waits, the pill says Play, Step shows a turn and leaves it held, Play lets it run and says Pause, and Pause holds it again; a fight by hand begins running as before; every older check turns this off',
-      le9('held0.was') is False and le9('held0.default') is True and le9('start.state') == 'fight' and le9('start.paused') is True and le9('start.label') == 'Play' and le9('start.pauseUp') is True and le9('start.stepUp') is True and le9('waited.at') == le9('start.at') and le9('waited.state') == 'fight'
+check('59b (no longer how it begins since 0.1.1117, "revert it back to Play being the default": the switch is off, and is put on for this) a fight by the rules BEGINS HELD ("start as step-through ... click a button" for it to go by itself): nothing moves while it waits, the pill says Play, Step shows a turn and leaves it held, Play lets it run and says Pause, and Pause holds it again; a fight by hand begins running as before; every older check turns this off',
+      le9('held0.was') is False and le9('held0.default') is None and le9('start.state') == 'fight' and le9('start.paused') is True and le9('start.label') == 'Play' and le9('start.pauseUp') is True and le9('start.stepUp') is True and le9('waited.at') == le9('start.at') and le9('waited.state') == 'fight'
       and le9('stepped.at') > le9('start.at') and le9('stepped.paused') is True and le9('stepped.label') == 'Play' and le9('playing.paused') is None and le9('playing.label') == 'Pause' and le9('ran') is True and le9('again.paused') is True and le9('again.label') == 'Play'
       and le9('hand.state') == 'fight' and le9('hand.by') is True and le9('hand.paused') is None,
       (le9('start.paused'), le9('start.label'), le9('waited.at'), le9('stepped.at'), le9('stepped.label'), le9('playing.label'), le9('ran'), le9('again.label'), le9('hand.state'), le9('hand.paused')))
@@ -7480,8 +7480,8 @@ check('59h a picture that holds a weapon is asked a movement of its weapon\'s ki
       le9('anim.wand') == 53 and le9('anim.wand2') == 54 and le9('anim.wandNone') == 16 and le9('anim.bow') == 46 and le9('anim.sword') == 17 and le9('anim.gun') == 49 and le9('anim.staff') == 18 and le9('anim.plainPic') == 16 and le9('anim.bare') == 16 and le9('anim.fist') == 16 and le9('anim.nilC') == 16 and le9('anim.noHas') == 16 and le9('anim.base') == 16
       and le9('h0') == 1 and le9('capped') == le9('AR.ARMS.holds') and le9('AR.ARMS.holds') == 8 and le9('reset') == 1 and le9('counts') == '1 2 20 %d' % (le9('AR.ARMS.holds') + 1) and le9('keys9') == 1 and le9('noted') == 2 and le9('stepAsked') == '54 16',
       tuple(le9('anim.' + k) for k in ('wand', 'wand2', 'wandNone', 'bow', 'sword', 'gun', 'staff', 'plainPic', 'bare', 'fist', 'noHas')) + (le9('h0'), le9('capped'), le9('reset'), le9('counts'), le9('keys9'), le9('noted'), le9('stepAsked')))
-check('59i the guide says it: a fight by the rules begins held, Step, Play, Pause, Skip',
-      "A fight by the rules begins held: Step shows one turn and Play lets it run (Pause holds it again); Skip lets the rules finish it. A fight you close waits, held, until you come back." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('59i the guide says it: a fight by the rules runs and stops itself at each round\'s end ("begins held" until 0.1.1117), Play, Step, Pause, Skip',
+      "A fight by the rules runs and stops itself at the end of each round: Play goes on, Step shows one turn (Pause holds it at once); Skip lets the rules finish it. A fight you close waits, held, until you come back." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 # 59j. THE WAND'S HOLDER, FOUND (0.1.1047). The saved record after a fight on 0.1.1046: the picture that holds a weapon was asked 7 movements and told "a movement has ended" 23560 times, every frame, and at each it was set standing: the cast was gone a frame after it was asked.
 lx9(r"""
@@ -10841,7 +10841,7 @@ win.go.onClick(); win.go.onClick(); AR.Tick(nil, 0.01); lateF[4] = S.state == "f
 win.go.onClick(); win.go.onClick()
 -- g. a fight lost: the word across your own side, in red, no gold and no star
 k1.lv, k2.lv = 1, 1; a.lvl = 8; k1.st, k1.sr, k2.st, k2.sr = nil, nil, nil, nil; AR:Refresh(); fightOut()
-lostG = { S.result.out == "loss", F.shown == true and F.word.text == "DEFEAT" and F.point[2] == win.partySide, S.glow == nil, F.word.color[1] == 0.92 }
+lostG = { S.result.out == "loss", F.shown == true and F.word.text == "DEFEAT" and F.point[2] == win.bossSide, S.glow == nil, F.word.color[1] == 0.92 }
 ticks(V.report + 0.2); st2 = 0; for i = 1, 2 do if B.rows[i].star.shown then st2 = st2 + 1 end end
 lostG[5] = B.shown == true and B.title.text == "DEFEAT" and st2 == 0 and B.rows[1].got.text == "Fell"
 win.go.onClick(); lostG[6] = S.state == "ready" and B.shown ~= true
@@ -10858,7 +10858,7 @@ check('97d a fight won on the table: VICTORY struck across the enemy\'s side, la
       all(v is True for v in all7('poseD', 5)) and all(v is True for v in all7('wonD', 8)) and all(v is True for v in all7('boxD', 12)), (all7('poseD', 5), all7('wonD', 8), all7('boxD', 12)))
 check('97e a click beside the report puts it away for good and the fight\'s end stays on the table; a card\'s level show is seen out before the report; a redraw away from the end puts all of it away; a fight begun is red again',
       all(v is True for v in all7('awayE', 4)) and all(v is True for v in all7('lateF', 4)), (all7('awayE', 4), all7('lateF', 4)))
-check('97f a fight lost: DEFEAT across your own side in red, no gold light, no star, and the report all the same',
+check('97f a fight lost: DEFEAT across the table (your own side until 0.1.1117) in red, no gold light, no star, and the report all the same',
       all(v is True for v in all7('lostG', 6)), all7('lostG', 6))
 # 98. A MISSION'S SUPPLIES ON THE REPORT (0.1.1109). The player: "move the supply choice into the report."
 sr = fresh(ZB, three=False)
@@ -11271,12 +11271,20 @@ L2 = AR.UpCard(k1, 1); cardA[9] = L2[1][2] == 1 and L2[1][3] == 3 and lineOf(L2,
 f2 = AR.OfCard(k2, 1)
 function ab(d, lv) local o = {}; for _, l in ipairs(AR.UpAbil(f2, { d = d, lv = lv })) do o[#o + 1] = l[1] .. ":" .. tostring(l[2]) .. ">" .. tostring(l[3]) end; return table.concat(o, "|") end
 abilB = { ab("bolt", 2) == "Spell damage:100%>110%", ab("bolt", 3) == "Spell damage:110%>120%", ab("halo", 2) == "Ward:30%>33%|Regen:40%>44%", ab("ram", 2):match("^Damage:(%d+)%%>(%d+)%%$") ~= nil and select(2, ab("ram", 2):gsub("|", "")) == 0, ab("howl", 2) == "Might:25%>28%", ab("bolt", 1) == "", ab("aegis", 2) == "Shield:120%>132%" }
--- c. a line of it as words: the value then, an arrow, the value now brighter; a level's in gold; a word alone
-function hx(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
-u1, u2, u3 = AR.UpLine({ "Health", 69, 76 }), AR.UpLine({ "Level", 2, 3, gold = true }), AR.UpLine({ "+1 point to place", gold = true })
-T_ = ns.Theme or {}; DIM, LIT, GLD = hx(T_.textDim or { 0, 0, 0 }), hx(T_.text or { 0, 0, 0 }), hx({ 0.95, 0.76, 0.34 })
-lineC = { u1:find("Health 69", 1, true) ~= nil and u1:find("micro_right", 1, true) ~= nil and u1:find("76|r", 1, true) ~= nil and u1:find("Health 69", 1, true) < u1:find("micro_right", 1, true) and u1:find("micro_right", 1, true) < u1:find("76|r", 1, true),
-  u1:sub(1, 10) == DIM and u1:find(LIT .. "76|r", 1, true) ~= nil and DIM ~= LIT, u2:sub(1, 10) == GLD and u2:find(GLD .. "3|r", 1, true) ~= nil, u3 == GLD .. "+1 point to place|r", AR.UpLine({ "Pal", dim = true }) == DIM .. "Pal|r" and AR.UpLine(nil) == "" }
+-- c. a line under a card is pieces in a row: the words and the value then, the arrow a picture of its own on their middle line, the value now brighter; the row in the middle by its pieces' widths; a level's in gold; a word alone in the middle, cut to its place
+TH = ns.Theme
+Ra = AR.UpRow(B, {}, 300, 100, { "Health", 69, 76 }, 125); Rb = AR.UpRow(B, {}, 300, 112, { "Level", 2, 3, gold = true }, 125)
+Rc = AR.UpRow(B, {}, 300, 124, { "+1 point to place", gold = true }, 125); Rd = AR.UpRow(B, {}, 300, 136, { "Pal", dim = true }, 140); Re = AR.UpRow(B, {}, 300, 148, { "", "8%", "8.8% harder" }, 140)
+allW = 50 + U.agap + U.arrow + U.agap + 50
+lineC = { Ra.l.text == "Health 69" and Ra.r.text == "76" and Ra.a.shown == true and Ra.r.shown == true and Ra.a.file:find("micro_right", 1, true) ~= nil and Ra.a.w == U.arrow and Ra.a.h == U.arrow and U.arrow == 8 and U.agap == 3,
+  Ra.l.point[1] == "TOPLEFT" and Ra.l.point[2] == B.box and near(Ra.l.point[4], 300 - allW / 2) and Ra.l.point[5] == -100 and Ra.l.w == 0 and Ra.a.point[1] == "LEFT" and Ra.a.point[2] == Ra.l and Ra.a.point[3] == "RIGHT" and Ra.a.point[4] == U.agap and Ra.a.point[5] == 0 and Ra.r.point[1] == "LEFT" and Ra.r.point[2] == Ra.a and Ra.r.point[3] == "RIGHT" and Ra.r.point[4] == U.agap,
+  Ra.l.color[1] == TH.textDim[1] and Ra.r.color[1] == TH.text[1] and TH.textDim[1] ~= TH.text[1] and Ra.a.vcolor[1] == TH.textDim[1],
+  Rb.l.text == "Level 2" and Rb.r.text == "3" and near(Rb.l.color[1], 0.95) and near(Rb.r.color[2], 0.76) and near(Rb.a.vcolor[1], 0.95),
+  Rc.l.text == "+1 point to place" and Rc.l.point[1] == "TOP" and Rc.l.point[4] == 300 and Rc.l.point[5] == -124 and Rc.l.w == 121 and Rc.r.shown == false and Rc.a.shown == false and near(Rc.l.color[1], 0.95),
+  Rd.l.text == "Pal" and Rd.l.color[1] == TH.textDim[1] and Rd.l.w == 136, Re.l.text == "8%" and Re.r.text == "8.8% harder" }
+-- (a row used again: a word alone puts the arrow away, a change brings it back and frees the words' width)
+AR.UpRow(B, Ra, 300, 100, { "Pal", dim = true }, 125); lineC[8] = Ra.r.shown == false and Ra.a.shown == false and Ra.l.w == 121
+AR.UpRow(B, Ra, 300, 100, { "Health", 69, 76 }, 125); lineC[9] = Ra.r.shown == true and Ra.a.shown == true and Ra.l.w == 0 and Ra.l.point[1] == "TOPLEFT"
 -- d. the report knows what rose: each card that did, each ability that grew and whose; those are no lines among the spoils
 r1 = rpt(W1); sp1 = {}; for _, s in ipairs(r1.spoils) do sp1[#sp1 + 1] = s[3] end
 upsD = { #r1.ups == 4 and r1.ups[1].card == k1 and r1.ups[1].f.clv == 3 and r1.ups[1].lines[1][2] == 2 and r1.ups[2].card == k3 and r1.ups[2].lines[1][2] == 4,
@@ -11291,18 +11299,18 @@ upsD[6] = #rpt({ xp = 3, rose = { 0, 0, 0 }, cards = { k1, k2, k3 } }).ups == 0 
 AR.ReportShow(r1); P = B.ups; c1, c2, a1, a2 = P.cards[1], P.cards[2], P.abils[1], P.abils[2]
 CWk, CHk = c1.w * U.k, c1.h * U.k
 x0 = (V.w - 2 * U.slot) / 2; xa = (V.w - 2 * U.aslot) / 2; top1 = V.top + U.head; nl = math.max(#r1.ups[1].lines, #r1.ups[2].lines); top2 = top1 + CHk + U.gap + nl * U.line + U.after
-na = math.max(1 + #r1.ups[3].lines, 1 + #r1.ups[4].lines); top3 = top2 + a1.h + U.gap + na * U.line + U.after
+na = math.max(1 + #r1.ups[3].lines, 1 + #r1.ups[4].lines); RW = P.rows; n1, n2 = #r1.ups[1].lines, #r1.ups[2].lines; ia = n1 + n2 + 1; top3 = top2 + a1.h + U.gap + na * U.line + U.after
 faceE = { P.head.shown == true and P.head.text == "LEVEL UP" and P.head.point[1] == "TOP" and P.head.point[5] == -V.top,
-  c1.shown == true and c2.shown == true and P.cards[3] == nil and c1.scale == U.k and c1.f == r1.ups[1].f and c2.f == r1.ups[2].f and c1.badge.text == "Lv 3" and c2.badge.text == "Lv 5" and c1.parent == B.box,
+  c1.shown == true and c2.shown == true and P.cards[3] == nil and c1.scale == U.k and c1.f == r1.ups[1].f and c2.f == r1.ups[2].f and c1.badge.text == "Lv 3" and c2.badge.text == "Lv 5" and c1.parent == B.box and c1.free == true,
   c1.point[1] == "TOPLEFT" and c1.point[2] == B.box and near(c1.point[4] * U.k, x0 + U.slot / 2 - CWk / 2) and near(c1.point[5] * U.k, -top1) and near(c2.point[4] * U.k, x0 + 1.5 * U.slot - CWk / 2),
   c1.xpTrack ~= nil and c1.xpTrack.shown == true,
   a1.shown == true and a2.shown == true and a1.item.d == "bolt" and a2.item.d == "halo" and a2.own == true and a1.own == nil and a1.point[1] == "TOPLEFT" and near(a1.point[4], xa + U.aslot / 2 - a1.w / 2) and near(a2.point[4], xa + 1.5 * U.aslot - a1.w / 2) and U.aslot > U.slot and 5 * U.aslot <= V.w and near(a1.point[5], -top2),
-  P.caps[1].shown == true and P.caps[1].w == U.slot - 4 and P.caps[3].w == U.aslot - 4 and near(P.caps[3].point[4], xa + U.aslot / 2) and P.caps[1].point[1] == "TOP" and near(P.caps[1].point[4], x0 + U.slot / 2) and near(P.caps[1].point[5], -(top1 + CHk + U.gap)) and P.caps[1].text:find("Level 2", 1, true) ~= nil and P.caps[1].text:find("Health", 1, true) ~= nil and select(2, P.caps[1].text:gsub("\\n", "")) == #r1.ups[1].lines - 1,
-  P.caps[3].text:find("Mate", 1, true) ~= nil and P.caps[3].text:find("Spell damage 100%", 1, true) ~= nil and near(P.caps[3].point[5], -(top2 + a1.h + U.gap)) and P.caps[4].text:find("Pal", 1, true) ~= nil and P.caps[5] == nil,
+  RW[1].l.shown == true and RW[1].l.text == "Level 2" and RW[1].r.text == "3" and near(RW[1].l.point[4], x0 + U.slot / 2 - allW / 2) and near(RW[1].l.point[5], -(top1 + CHk + U.gap)) and RW[2].l.text:find("^Health ") ~= nil and near(RW[2].l.point[5], -(top1 + CHk + U.gap + U.line)) and RW[n1 + 1].l.text == "Level 4" and near(RW[n1 + 1].l.point[4], x0 + 1.5 * U.slot - allW / 2),
+  RW[ia].l.text == "Mate" and RW[ia].l.w == U.aslot - 4 and near(RW[ia].l.point[4], xa + U.aslot / 2) and near(RW[ia].l.point[5], -(top2 + a1.h + U.gap)) and RW[ia + 1].l.text == "Spell damage 100%" and RW[ia + 1].r.text == "110%" and near(RW[ia + 1].l.point[5], -(top2 + a1.h + U.gap + U.line)) and RW[ia + 2].l.text == "Pal" and #RW == n1 + n2 + 2 + 1 + #r1.ups[4].lines,
   B.tbl.point[1] == "TOPLEFT" and B.tbl.point[2] == B.box and near(B.tbl.point[5], -top3) and near(B.box.h, top3 + V.rows + 3 * V.row + 8 + 54) }
 -- (the next report, with nothing risen: all of it put away, the table where it was; one card alone stands in the middle)
 AR.ReportShow(rpt({ xp = 3, rose = { 0, 0, 0 }, cards = { k1, k2, k3 } }))
-faceE[9] = P.head.shown ~= true and c1.shown ~= true and c2.shown ~= true and a1.shown ~= true and P.caps[1].shown ~= true and P.caps[3].shown ~= true and B.tbl.point[5] == -V.top and near(B.box.h, V.top + V.rows + 3 * V.row + 8 + 54)
+faceE[9] = P.head.shown ~= true and c1.shown ~= true and c2.shown ~= true and a1.shown ~= true and RW[1].l.shown ~= true and RW[1].a.shown ~= true and RW[1].r.shown ~= true and RW[ia].l.shown ~= true and B.tbl.point[5] == -V.top and near(B.box.h, V.top + V.rows + 3 * V.row + 8 + 54)
 AR.ReportShow(rpt({ xp = 3, rose = { 0, 0, 1 }, cards = { k1, k2, k3 } }))
 faceE[10] = c1.shown == true and c2.shown ~= true and c1.f.card == k3 and near(c1.point[4] * U.k, V.w / 2 - CWk / 2) and a1.shown ~= true and near(B.tbl.point[5], -(V.top + U.head + CHk + U.gap + #AR.UpCard(k3, 4) * U.line + U.after))
 -- (a fault in it: the report all the same, without the section)
@@ -11329,7 +11337,7 @@ headG[7] = fit(5, "+1") == 8 and A.name.point[1] == "LEFT"
 fitG = {}; for i, x in ipairs({ { 5, 2 }, { 5, 1 } }) do A.name.GetUnboundedStringWidth = function(self) return self.fsize * x[1] end; AR.ReportShow(rpt({ xp = 3, rose = {}, cards = { k1, k2, k3 }, grew = { { i = 2, item = { d = "bolt", lv = x[2] } } } })); fitG[i] = tostring(A.lvl.text) .. "/" .. tostring(A.name.text) .. "/" .. tostring(A.name.point[1]) end
 headG[8] = fitG[1] == "+1/Bolt/LEFT" and fitG[2] == "/Bolt/RIGHT"
 -- (the lines under it now were a creature card's before: they are as wide as an ability's)
-headG[9] = P.caps[1].shown == true and P.caps[1].w == U.aslot - 4
+headG[9] = P.rows[1].l.shown == true and P.rows[1].l.text == "Mate" and P.rows[1].l.w == U.aslot - 4
 -- h. an ability of the card's own that grew says it is its own
 ownD = nil; for _, id in ipairs({ 104, 105, 103, 109 }) do local f = AR.Fighter(id, 1); local ds = f and AR.Abilities(f) or {}; if not ownD and #ds > 0 then ownId, ownD = id, ds[1] end end
 k9 = AR.Add(a, { id = ownId }, true); k9.al = nil
@@ -11342,8 +11350,8 @@ check('103b what a level changed on a card: its level then and now, each of heal
       all(v is True for v in all103('cardA', 10)), all103('cardA', 10))
 check('103c what its last level changed on an ability: the words before the number that moved, the number then and now; nothing where its lines read the same, nothing at its first level',
       all(v is True for v in all103('abilB', 7)), (all103('abilB', 7), ce('ab("bolt", 2)'), ce('ab("halo", 2)'), ce('ab("ram", 2)')))
-check('103d a line of it: the value then, an arrow, the value now brighter; a level\'s in gold; a word alone',
-      all(v is True for v in all103('lineC', 5)), (all103('lineC', 5), ce('u1')))
+check('103d a line under a card is pieces in a row: the value then, the arrow a picture of its own on their middle line (in the text and too high until 0.1.1117), the value now brighter; a level\'s in gold; a word alone in the middle',
+      all(v is True for v in all103('lineC', 9)), all103('lineC', 9))
 check('103e the report knows what rose: each card, each ability and whose, an own one as its own; they are no lines among the spoils; past five of a kind the rest are lines as before',
       all(v is True for v in all103('upsD', 6)), (all103('upsD', 6), ce('#r1.ups'), ce('table.concat(sp7, "|")')))
 check('103f on the report: LEVEL UP, each card that rose as its card at a pack\'s size with its lines under it, each ability as its small card with whose it is, the table under them; nothing risen, nothing shown; a fault leaves the report without the section',
@@ -11404,7 +11412,7 @@ upD = { ab("howl", 2) == "Might:25%>28%", ab("guard", 2) == ":40%>44% softer", a
   ab("evileye", 3) == "Mark:8.8%>9.6%", AR.UPS.words == 13 }
 function hx(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
 w16 = AR.UpWords("3 hits, 40% Base each", 9, 12, "40%", "44%"); upD[16] = w16[1] == "3 hits" and w16[2] == "40%" and w16[3] == "44%" and ab("phalanx", 2) == "Its row: take:6%>6.6%"
-u0 = AR.UpLine({ "", "8%", "8.8% harder" }); upD[15] = u0:sub(1, 12) == hx(ns.Theme.textDim) .. "8%" and u0:find("8.8% harder|r", 1, true) ~= nil
+w15 = AR.UpWords("Attacks add 4% of own Health", 13, 15, "4%", "4.4%"); upD[15] = w15[1] == "Attacks add" and w15[3] == "4.4%"
 -- e. the switch off: as before
 SAYS = AR.LV_SAYS; AR.LV_SAYS = nil
 offE = { L("howl", 2) == L("howl", 1), L("guard", 3) == L("guard", 1), L("heft", 3) == "Attacks add 5% of own Health", L("leech", 2):find("Heals itself 60%% of the damage") ~= nil, L("bolt", 2) == "Spell damage 110% Base", L("fester", 2):find("at once, 150%%") ~= nil }
@@ -11419,6 +11427,138 @@ check('104c a small share keeps one decimal where it is not whole ("6.6%"), so e
 check('104d under a grown ability on the report: a status by its name alone, words too long for the place give way to what follows the number or to their first, a number with its sign',
       all(v is True for v in all104('upD', 16)), (all104('upD', 16), ce('ab("guard", 2)'), ce('ab("alpha", 2)'), ce('ab("fester", 2)'), ce('ab("unshaken", 2)'), ce('ab("rind", 2)')))
 check('104e the switch off: the lines as they were', all(v is True for v in all104('offE', 6)), all104('offE', 6))
+# 105. AN ENEMY'S STATS SAY ITS NUMBERS; A FIGHT RUNS AND IS HELD AT EACH ROUND'S END; THE WORD ACROSS THE TABLE; A FREE CARD STANDS; WHAT CAN'T BE TAKEN BACK IS ASKED TWICE (0.1.1117). The player: "frostmane novice has the same stamina as rockjaw trogg, same level, but more HP. is this because the level isn't the real level? if there's nothing to do for the hp vs stamina value, then let's just no longer show the stat values on the mob cards"; "auto-pause after each round and let's revert it back to Play being the default instead of Step"; "the VICTORY announcement on the mob side of things looks like we're giving them the victory flag"; "there's something odd going on with the portrait, so that one of her body (right side) is missing or something"; "let's confirm adding a stat point since we can't undo it and it's permanent (apply this to pretty much any permanent action i'd say)".
+cf = fresh()
+ce, cx = cf.eval, cf.execute
+def all105(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+function near(p, q, e) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < (e or 0.001) end
+old105 = { AR.SURE == nil and AR.FOE_STATS == nil and AR.ROUND_HOLD == nil, START_HELD == nil and ROUND_HOLD == true and FOE_STATS == true and type(SURE) == "table" and SURE.point == true and SURE.bind == true and VICTORY.across == true }
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+-- e. WHAT CAN'T BE TAKEN BACK IS ASKED TWICE: a point
+thug = AR.Add(a, { id = 13 }, true); wolf = AR.Add(a, { id = 10 }, true); a.pts = 3; AR:Refresh(); AR:Pin(thug)
+RW = win.page.rows; R1, R2 = RW[1], RW[2]; k1, k2 = R1.key, R2.key
+function pt(card, k) return (AR.Points(card))[k] end
+p1, p2 = pt(thug, k1), pt(thug, k2)
+R1.add.onClick(); offE = { pt(thug, k1) == p1 + 1 and S.pointArmed == nil and R1.add.label == "+" and a.pts == 2 }
+AR.SURE = SURE
+R1.add.onClick()
+armE = { win.page.card == thug and R1.add.shown == true and pt(thug, k1) == p1 + 1 and a.pts == 2, S.pointArmed == thug.u .. ":" .. k1, R1.add.label == "Sure?" and R1.add.primary == true and R2.add.label == "+" and R2.add.primary == nil,
+  win.line.text == AR.STAT[k1].word .. " +1 can't be taken back." }
+-- (another stat's plus: the question is that one's now, nothing placed)
+R2.add.onClick(); armE[5] = S.pointArmed == thug.u .. ":" .. k2 and R1.add.label == "+" and R1.add.primary == nil and R2.add.label == "Sure?" and pt(thug, k2) == p2 and pt(thug, k1) == p1 + 1
+-- (moving off it takes the question back)
+R2.add.scripts.OnLeave(R2.add); armE[6] = S.pointArmed == nil and R2.add.label == "+" and R2.add.primary == nil
+R2.add.onClick(); R2.add.scripts.OnLeave(R2.add); R2.add.onClick(); armE[7] = pt(thug, k2) == p2 and S.pointArmed ~= nil; R2.add.scripts.OnLeave(R2.add)
+-- (twice places it)
+R1.add.onClick(); R1.add.onClick(); armE[8] = pt(thug, k1) == p1 + 2 and S.pointArmed == nil and R1.add.label == "+" and R1.add.primary == nil and a.pts == 1
+-- (asked, and then another card's page: taken back, and that card's plus places nothing at one click)
+R1.add.onClick(); AR:Pin(wolf); armE[9] = win.page.card == wolf and S.pointArmed == nil and R1.add.label == "+"
+w1 = pt(wolf, R1.key); R1.add.onClick(); armE[10] = pt(wolf, R1.key) == w1 and S.pointArmed == wolf.u .. ":" .. R1.key; AR.PointArm(nil)
+-- (only the weapon's question on: a point at once)
+AR.SURE = { bind = true }; R1.add.onClick(); armE[11] = pt(wolf, R1.key) == w1 + 1; AR.SURE = SURE
+-- f. a weapon worn for the first time is that card's for good: asked twice; its own card's again, not asked
+AR.BIND = BIND; AR:Pin(thug); w = { u = 9001, id = 105, k = "bow", p = 3, n = "Test Bow" }; w2 = { u = 9002, id = 105, k = "bow", p = 3, n = "Other Bow" }; a.arms[#a.arms + 1] = w; a.arms[#a.arms + 1] = w2
+AR:ArmQuick(w)
+bindF = { win.page.card == thug and thug.arm == nil and w.b == nil and S.bindArmed == "9001>" .. thug.u, win.line.text == "Once worn it is " .. AR.Shown(thug) .. "'s for good. Again to confirm." }
+AR:ArmQuick(w); bindF[3] = thug.arm == w and w.b == thug.u and S.bindArmed == nil
+AR:ArmDrop(w, thug, "tray"); bindF[4] = thug.arm == nil and w.b == thug.u; AR:ArmQuick(w); bindF[5] = thug.arm == w and S.bindArmed == nil
+-- (asked of one weapon, then another: that one is asked anew; asked, then something else done with a weapon: asked anew)
+AR:ArmDrop(w, thug, "tray"); AR:ArmQuick(w2); b6 = S.bindArmed; AR:ArmQuick(w); AR:ArmDrop(w, thug, "tray"); AR:ArmQuick(w2)
+bindF[6] = b6 == "9002>" .. thug.u and thug.arm == nil and w2.b == nil and S.bindArmed == "9002>" .. thug.u
+-- (one that can't hold it: the old no, no question)
+AR:Pin(wolf); AR:ArmQuick(w2); bindF[7] = S.bindArmed == nil and win.line.text == "Only a humanoid holds a weapon." and wolf.arm == nil
+-- (only the point's question on: worn at once)
+AR.SURE = { point = true }; AR:Pin(thug); AR:ArmQuick(w2); bindF[8] = thug.arm == w2 and w2.b == thug.u; AR.SURE = SURE
+-- (where a weapon is not bound by being worn, nothing is asked)
+AR:ArmDrop(w2, thug, "tray"); w3 = { u = 9003, id = 105, k = "bow", p = 3, n = "Third Bow" }; a.arms[#a.arms + 1] = w3; AR.BIND = nil; AR:ArmQuick(w3); bindF[9] = thug.arm == w3 and S.bindArmed == nil
+AR:ArmDrop(w3, thug, "tray"); AR:Pin(nil)
+-- a. AN ENEMY'S STATS SAY THE NUMBERS IT FIGHTS WITH
+AR.FOE = FOE; AR.FOE_STATS = FOE_STATS; AR.HEALTH_HITS = HEALTH_HITS
+kc = AR.Add(a, { id = 10, q = 1 }, true); a.party = { a.deck[1].u, a.deck[2].u, a.deck[3].u }; a.back = {}; MEET_IDS = { 10, 12, 13 }
+AR:Refresh(); win.go.onClick()
+L = S.boss and (S.boss.list or { S.boss }) or {}
+lv = L[1] and L[1].mlv
+saysA = { #L >= 2 and plain ~= 0 and type(lv) == "number" }
+okS, okSaid, okAgi, differs = true, true, true, false
+for _, m in ipairs(L) do
+  local H, A = AR.Ordinary(lv, m.k); H = H * AR.Squish(lv)
+  okS = okS and type(m.says) == "table" and near(m.says.sta, AR.ORDINARY * m.hp / H) and near(m.says.str, AR.ORDINARY * m.atk / A)
+  okSaid = okSaid and AR.StatSaid(m, "sta") == math.max(1, math.floor(m.says.sta + 0.5)) and AR.StatSaid(m, "str") == math.max(1, math.floor(m.says.str + 0.5))
+  okAgi = okAgi and AR.StatSaid(m, "agi") == AR.StatOf(m, "agi") and AR.StatSaid(m, "spi") == AR.StatOf(m, "spi") and AR.StatOf(m, "sta") == math.max(1, math.floor(m.stats.sta + 0.5))
+  if AR.StatSaid(m, "sta") ~= AR.StatOf(m, "sta") then differs = true end
+end
+saysA[2], saysA[3], saysA[4], saysA[5] = okS, okSaid, okAgi, differs
+-- (its card shows them)
+ec = C[AR.PARTY + (S.boss.list and 2 or 1)]; shown = true
+for _, chip in ipairs(ec.statChips) do shown = shown and chip.fs.text == tostring(AR.StatSaid(ec.f, chip.k)) end
+saysA[6] = shown and ec.f == L[1] and #ec.statChips == 5
+-- (the same sum a card of the player's is made by: its own health and attack read back are its own Stamina and Strength)
+pf = AR.OfCard(kc, AR.scale or 1); Hc, Ac = AR.Ordinary(pf.clv, pf.k); Hc = Hc * AR.Squish(pf.clv)
+back = AR.FoeSays({ hp = pf.hp, atk = pf.atk, k = pf.k, keys = {} }, pf.clv)
+saysA[7] = near(back.sta, pf.stats.sta, 5 / Hc + 0.001) and near(back.str, pf.stats.str, 5 / Ac + 0.001) and back.int == nil
+-- (one that casts: its Intellect from its spell; a level that is none: nothing; the switch off: as it was born)
+cast = AR.FoeSays({ hp = 40, atk = 6, spell = 9, k = 1, keys = { sorcery = true } }, 2); H2, A2 = AR.Ordinary(2, 1)
+saysA[8] = cast.int ~= nil and near(cast.int, AR.ORDINARY * 9 / A2) and AR.FoeSays({ hp = 40, atk = 6, spell = 9, k = 1, keys = {} }, 2).int == nil
+saysA[9] = AR.FoeSays({ hp = 40, atk = 6, k = 1, keys = {} }, nil) == nil and AR.FoeSays(nil, 2) == nil and AR.StatSaid({ stats = { sta = 12.4 } }, "sta") == 12 and AR.StatSaid({ stats = { sta = 12.4 }, says = { sta = 26.6 } }, "sta") == 27
+AR.FOE_STATS = nil; saysA[10] = AR.StatSaid(L[1], "sta") == AR.StatOf(L[1], "sta") and AR.FoeSays({ hp = 40, atk = 6, k = 1, keys = {} }, 2) == nil; AR.FOE_STATS = FOE_STATS
+-- (those who may come later say theirs too)
+pk = { list = { { hp = 30, atk = 4, k = 1, keys = {} }, { hp = 50, atk = 6, k = 1, keys = {} } }, aid = { { hp = 40, atk = 5, k = 1, keys = {} } } }; AR.FoeMatch(pk, 6, { 3 }); H6, A6 = AR.Ordinary(6, 1); H6 = H6 * AR.Squish(6)
+saysA[11] = type(pk.aid[1].says) == "table" and near(pk.aid[1].says.sta, AR.ORDINARY * pk.aid[1].hp / H6) and pk.aid[1].mlv == 6 and type(pk.list[2].says) == "table" and near(pk.list[2].says.str, AR.ORDINARY * pk.list[2].atk / A6)
+-- (two enemies of one level with the same Stamina have the same health, as near as whole numbers go: what the player asked)
+e1, e2 = pk.list[1], pk.list[2]; e2.hp = e1.hp; e2.says = AR.FoeSays(e2, 6); saysA[12] = AR.StatSaid(e1, "sta") == AR.StatSaid(e2, "sta") and AR.StatSaid(pk.aid[1], "sta") ~= AR.StatSaid(e1, "sta")
+-- b. A FIGHT RUNS, AND IS HELD AT EACH ROUND'S END
+AR.START_HELD = START_HELD; AR.ROUND_HOLD = ROUND_HOLD
+if S.state ~= "fight" then win.go.onClick() end
+ev = S.result.events
+runB = { S.state == "fight" and S.paused == nil and win.pause.label == "Pause" and win.pause.shown == true and win.stepOne.shown == true }
+function run() for i = 1, 600 do if S.paused or S.state ~= "fight" then return i end AR.Tick(nil, 1) end return 601 end
+function edge() return type(ev[S.at - 1]) == "table" and type(ev[S.at]) == "table" and type(ev[S.at - 1].r) == "number" and type(ev[S.at].r) == "number" and ev[S.at].r > ev[S.at - 1].r end
+changes = 0; for i = 2, #ev do if type(ev[i - 1].r) == "number" and type(ev[i].r) == "number" and ev[i].r > ev[i - 1].r then changes = changes + 1 end end
+run(); runB[2] = S.state == "fight" and S.paused == true and edge() and win.pause.label == "Play" and changes >= 1
+at1 = S.at; for i = 1, 20 do AR.Tick(nil, 1) end; runB[3] = S.at == at1
+-- (Step shows a turn of the next round and leaves it held; Play runs to that round's end)
+tn = ev[S.at].tn; win.stepOne.onClick(); runB[4] = S.paused == true and S.at > at1 and ev[S.at - 1].tn == tn
+holds, okEdge, guard = 1, true, 0
+while S.state == "fight" and guard < 80 do
+  guard = guard + 1; win.pause.onClick(); local playing = S.paused == nil; run()
+  if S.state == "fight" then holds = holds + 1; okEdge = okEdge and playing and S.paused == true and edge() end
+end
+runB[5] = S.state ~= "fight" and holds == changes and okEdge
+-- (by hand it is not held, nor with the switch off; and only where another round follows)
+BH = AR.ByHand; AR.ByHand = function() return true end; byHand = AR.RoundHold({ r = 1 }, { r = 2 }); AR.ByHand = BH
+runB[6] = byHand == false and AR.RoundHold({ r = 1 }, { r = 2 }) == true and AR.RoundHold({ r = 1 }, { r = 1 }) == false and AR.RoundHold({ r = 2 }, nil) == false and AR.RoundHold({}, { r = 2 }) == false and AR.RoundHold({ r = 3 }, { r = 2 }) == false
+AR.ROUND_HOLD = nil; runB[7] = AR.RoundHold({ r = 1 }, { r = 2 }) == false; AR.ROUND_HOLD = ROUND_HOLD
+-- c. THE WORD ACROSS THE WHOLE TABLE
+AR.VICTORY = VICTORY; V = AR.VICTORY; F = AR.WonMake(); pts = {}; F0 = F.SetPoint
+F.SetPoint = function(self, p, rel, ...) pts[#pts + 1] = p .. (rel == win.partySide and ":party" or (rel == win.bossSide and ":boss" or ":?")); return F0(self, p, rel, ...) end
+function word(out) pts = {}; AR.WonShow(out); return table.concat(pts, ",") end
+wordC = { word("win") == "LEFT:party,RIGHT:boss" and F.word.text == "VICTORY", word("loss") == "LEFT:party,RIGHT:boss" and F.word.text == "DEFEAT" }
+V.across = nil; wordC[3] = word("win") == "LEFT:boss,RIGHT:boss" and word("loss") == "LEFT:party,RIGHT:party"; V.across = true; F:Hide()
+-- d. A CARD THAT IS NOT AT THE TABLE STANDS, whatever it holds, a fight on or not
+state0 = S.state; S.state = "fight"
+m = { HasAnimation = function(self, id) return id == 108 or id == 25 end }
+at = { model = m, armModel = m, f = { arm = { k = "wand" } } }; free = { model = m, armModel = m, f = { arm = { k = "wand" } }, free = true }
+standD = { AR.StanceFor(at) == 108, AR.StanceFor(free) == 0, AR.StanceFor({ model = m, f = {} }) == 25 and AR.StanceFor({ model = m, f = {}, free = true }) == 0 }
+S.state = state0
+""")
+check('105a the older checks have none of it; the game does: a fight begins running, holds at a round\'s end, an enemy\'s stats are its numbers\', a point and a first wearing are asked twice, the word is across the table',
+      all(v is True for v in all105('old105', 2)), all105('old105', 2))
+check('105b an enemy matched to a level says the Stamina and Strength of the health and attack it fights with, against what is ordinary at the level its card says (the sum a card of yours is made by), one that casts its Intellect the same; Agility and Spirit as born; its card shows them; the fight still reads the stats it was born with; the switch off, as born',
+      all(v is True for v in all105('saysA', 12)), (all105('saysA', 12), ce('#L'), ce('lv')))
+check('105c a fight by the rules begins running and holds itself once a round\'s last turn is shown and another follows: the pill says Play; Step shows a turn; Play runs the next round; once for every round but the last; not by hand, not with the switch off',
+      all(v is True for v in all105('runB', 7)), (all105('runB', 7), ce('holds'), ce('changes'), ce('S.state')))
+check('105d the fight\'s word is across the whole table, the party\'s left edge to the enemy\'s right, won or lost; without `across`, the side that lost',
+      all(v is True for v in all105('wordC', 3)), all105('wordC', 3))
+check('105e a card that stands free of the table (the report\'s) stands whatever it holds while a fight is the state; one at the table takes its ready stance',
+      all(v is True for v in all105('standD', 3)), all105('standD', 3))
+check('105f a point is asked twice: the plus says "Sure?", the line says it can\'t be taken back, nothing is placed; another plus takes the question; moving off or another card\'s page takes it back; a second click places it; the switch off, at once',
+      ce('offE[1]') is True and all(v is True for v in all105('armE', 11)), (ce('offE[1]'), all105('armE', 11), ce('win.line.text')))
+check('105h the guide says it: a point placed stays placed, so the plus asks twice',
+      "(its level is gold with a plus while points wait). A point placed stays placed, so the plus asks twice." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('105g a weapon worn for the first time is asked twice (it is that card\'s for good), and the line says whose it will be; its own card\'s again is not asked; another weapon or anything else done with one asks anew; one that can\'t hold it gets the old no',
+      all(v is True for v in all105('bindF', 9)), (all105('bindF', 9), ce('win.line.text')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

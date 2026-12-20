@@ -668,6 +668,45 @@ function AR.StatOf(f, k)
     local v = type(f) == "table" and type(f.stats) == "table" and f.stats[k] or nil
     return v and max(1, floor(v + 0.5)) or nil
 end
+-- AN ENEMY'S STATS SAY THE NUMBERS IT FIGHTS WITH (0.1.1117; `AR.FOE_STATS
+-- = nil`: the stats it was born with, as before). The player, with a
+-- picture of a pack marked Lv 2 (a Frostmane Novice of Stamina 11 with 61
+-- health beside a Rockjaw Trogg of Stamina 11 with 43): "i still think the
+-- HP differences don't make a lot of sense re: stamina amounts on the
+-- mob-side of things ... is this because the level isn't the real level?
+-- if there's nothing to do for the hp vs stamina value, then let's just no
+-- longer show the stat values on the mob cards". READ in the player's own
+-- book: the Novice is a creature of level 4 with 94 health, the Trogg one
+-- of level 2 with 56. So yes: a creature's stats said how it compares
+-- with what is ordinary AT ITS OWN LEVEL IN THE WORLD (both a tenth over:
+-- 11), its health and attack came from the world's numbers, halved or
+-- doubled for a pack and brought to the pack's one strength (AR.FoeMatch),
+-- and the badge says the level it is a match for (0.1.1107). Three
+-- measures on one card. THERE IS SOMETHING TO DO, so the stats stay: an
+-- enemy's Stamina, Strength and (where it casts) Intellect are now read
+-- back from the health, attack and spell it fights with, against what is
+-- ordinary at the level its card says: the same sum a card of the
+-- player's is made by, so equal Stamina at equal level is equal health,
+-- on both sides of the table. NOTHING OF A FIGHT CHANGES: the stats are
+-- only what is shown (AR.StatSaid; the fight reads AR.StatOf). Agility and
+-- Spirit are as they were. CLAUDE'S, in place of taking them off.
+AR.FOE_STATS = true
+function AR.FoeSays(m, lvl)
+    if not AR.FOE_STATS or type(m) ~= "table" or not plain(lvl) or lvl < 1 then return nil end
+    local hp, atk = AR.Ordinary(lvl, m.k)
+    hp = hp * AR.Squish(lvl)
+    if not (plain(m.hp) and plain(m.atk) and hp > 0 and atk > 0) then return nil end
+    local s = { sta = AR.ORDINARY * m.hp / hp, str = AR.ORDINARY * m.atk / atk }
+    if plain(m.spell) and AR.StatUsed(m, "int") then s.int = AR.ORDINARY * m.spell / atk end
+    return s
+end
+-- A stat as a card SAYS it: an enemy matched to a level its numbers' own
+-- (`f.says`), anyone else's as AR.StatOf has it.
+function AR.StatSaid(f, k)
+    local s = (AR.FOE_STATS and type(f) == "table" and type(f.says) == "table") and f.says[k] or nil
+    if plain(s) then return max(1, floor(s + 0.5)) end
+    return AR.StatOf(f, k)
+end
 -- How often a blow at `f` misses (a spell never does).
 function AR.MissAt(f, hexed)
     return min(AR.DODGE_MAX, max(AR.DODGE_MIN, AR.MISS + (hexed and 0.35 or 0) + (type(f) == "table" and f.dodge or 0)))
@@ -1343,6 +1382,7 @@ function AR.FoeMatch(foe, lvl, ids)
         hp, atk = hp + m.hp, atk + m.atk
         -- (the level it is a match for, which its card says: 0.1.1107)
         if plain(lvl) then m.mlv = lvl end
+        m.says = AR.FoeSays(m, lvl)
     end
     if foe.list then foe.might = hp * atk end
     -- (those who may come later are a match the same)
@@ -1350,6 +1390,7 @@ function AR.FoeMatch(foe, lvl, ids)
         m.hp, m.atk = max(1, floor(m.hp * kh + 0.5)), max(1, floor(m.atk * ka + 0.5))
         if m.spell then m.spell = max(1, floor(m.spell * ka + 0.5)) end
         if plain(lvl) then m.mlv = lvl end
+        m.says = AR.FoeSays(m, lvl)
     end
     return foe
 end
@@ -7339,7 +7380,7 @@ function AR.StatRowFill(c, f, card)
     local pts = card and AR.Points(card) or nil
     local any = false
     for _, chip in ipairs(c.statChips) do
-        local v = AR.StatOf(f, chip.k)
+        local v = AR.StatSaid(f, chip.k)
         chip.fs:SetText(v and tostring(v) or "")
         local col = (pts and pts[chip.k] > 0) and GREEN or T.text
         chip.fs:SetTextColor(col[1], col[2], col[3])
@@ -7560,7 +7601,7 @@ function AR.StatLines(f, card)
     local out = {}
     if type(f) ~= "table" or type(f.stats) ~= "table" then return out end
     local pts = AR.Points(card)
-    local function line(k, words) out[#out + 1] = { k, AR.STAT[k].word, AR.StatOf(f, k), pts[k], words } end
+    local function line(k, words) out[#out + 1] = { k, AR.STAT[k].word, AR.StatSaid(f, k), pts[k], words } end
     -- (no dash before the number, 0.1.1045; the player, of "Attack Base -
     -- 12": "my dash is reading like a minus/negative. that's my bad")
     line("str", "Attack Base " .. f.atk)
@@ -8345,6 +8386,14 @@ AR.ANIM_READY = { none = { 25 }, sword = { 26 }, axe = { 26 }, mace = { 26 }, da
 function AR.StanceFor(c)
     local m, f = c and c.model, c and c.f
     if type(m) ~= "table" or type(f) ~= "table" or AR.State.state ~= "fight" or type(m.HasAnimation) ~= "function" then return 0 end
+    -- (A CARD THAT IS NOT AT THE TABLE STANDS, 0.1.1117: the report's card
+    -- of one that rose is filled while the fight is still the state, and
+    -- took its ready stance. The player, with a picture of it: "there's
+    -- something odd going on with the portrait, so that one of her body
+    -- (right side) is missing or something". She held a wand: a wand's
+    -- ready stance turns the body side on, one arm behind it. READ, not
+    -- seen: if the picture is still wrong, measure before another try.)
+    if c.free then return 0 end
     local kind = (c.armModel and m == c.armModel and type(f.arm) == "table") and f.arm.k or "none"
     for _, id in ipairs(AR.ANIM_READY[kind] or AR.ANIM_READY.none) do
         local ok, yes = pcall(m.HasAnimation, m, id)
@@ -10698,6 +10747,8 @@ function AR.PageFill()
             r.plus:SetText(l[4] > 0 and ("+" .. l[4]) or "")
             r.tip = AR.StatTip(l, st and st[2] or T.text)
             r.add:SetShown(can)
+            -- (a question left on another card's point is taken back)
+            if S.pointArmed and not (can and p.card and S.pointArmed:sub(1, #tostring(p.card.u) + 1) == tostring(p.card.u) .. ":") then AR.PointArm(nil) end
         end
     end
     -- (its rules: the list, see THE RULES ON THE PAGE; a fault in it is
@@ -11088,6 +11139,46 @@ function AR:SpendMenu(card, owner)
     elseif type(ns.OpenMenu) == "function" then
         ns.OpenMenu(owner, opts, nil, function(key) AR:Spending(card, key) end, 200, false, true)
     end
+end
+-- WHAT CAN'T BE TAKEN BACK IS ASKED TWICE (0.1.1117; `AR.SURE = nil`: at
+-- once, as before). The player: "let's confirm adding a stat point since
+-- we can't undo it and it's permanent (apply this to pretty much any
+-- permanent action i'd say)". WHAT IS FOR GOOD HERE, and how each is
+-- asked: a card spent or offered (a box with what it gives: was so), an
+-- ability or a weapon discarded (a box: was so), a merge ("Click again":
+-- was so), a mission left (twice: was so); and the two that were done at
+-- a click: A POINT PLACED (the plus turns into "Sure?", a second click
+-- places it, moving off it takes the question back) and A WEAPON WORN FOR
+-- THE FIRST TIME, which makes it that card's (AR.BIND: the line says so,
+-- and doing it again does it). CLAUDE'S: the way of each, after the merge's.
+AR.SURE = { point = true, bind = true }
+function AR.PointArm(id)
+    S.pointArmed = id or nil
+    local p = win and win.page
+    for _, r in ipairs(p and p.rows or {}) do
+        if r.add then
+            local on = id ~= nil and p.card ~= nil and r.key ~= nil and id == tostring(p.card.u) .. ":" .. r.key
+            r.add.primary = on or nil
+            r.add:SetLabel(on and "Sure?" or "+")
+            if r.add.Repaint then r.add:Repaint() end
+        end
+    end
+end
+function AR:PointAsk(card, key)
+    local a = AR.Bank()
+    if not (AR.SURE and AR.SURE.point) or not a or not win or S.state ~= "ready" or type(card) ~= "table" or not AR.STAT[key or ""] or AR.ToPlace(a, card) < 1 then
+        return self:Spending(card, "put:" .. tostring(key))
+    end
+    local id = tostring(card.u) .. ":" .. key
+    if S.pointArmed ~= id then
+        AR.PointArm(id)
+        win.line:SetText(AR.STAT[key].word .. " +1 can't be taken back.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        AR.Sound("pick")
+        return
+    end
+    AR.PointArm(nil)
+    return self:Spending(card, "put:" .. key)
 end
 -- A line of that menu picked: the card is given up, and it is said what
 -- for.
@@ -11945,7 +12036,7 @@ function AR.WebOf(f)
     if type(f) ~= "table" or type(f.stats) ~= "table" then return nil end
     local out, top = {}, 0
     for i, k in ipairs(AR.WEB) do
-        local v = AR.StatOf(f, k)
+        local v = AR.StatSaid(f, k)
         if not v then return nil end
         out[i], top = { k, v }, max(top, v)
     end
@@ -13263,7 +13354,20 @@ end
 -- lets it run ("Pause" while it runs; "Resume" until now). A fight BY HAND
 -- begins running as before, since it stops at each of your cards anyway:
 -- Claude's.
-AR.START_HELD = true
+-- IT RUNS AGAIN, AND IS HELD AT EACH ROUND'S END (0.1.1117). The player:
+-- "auto-pause after each round and let's revert it back to Play being the
+-- default instead of Step". So a fight begins running (AR.START_HELD =
+-- nil), and one by the rules stops itself once a round's last turn is
+-- shown and another round follows (AR.ROUND_HOLD; nil: it runs through):
+-- "Play" lets the next round run, Step still shows a turn. A fight by
+-- hand is not held: it stops at each of your cards anyway.
+AR.START_HELD = nil
+AR.ROUND_HOLD = true
+-- (`e` was just shown, `n` is what comes next)
+function AR.RoundHold(e, n)
+    if not AR.ROUND_HOLD or AR.ByHand() or type(e) ~= "table" or type(n) ~= "table" then return false end
+    return plain(e.r) and plain(n.r) and n.r > e.r or false
+end
 function AR.Pause(on)
     if S.state ~= "fight" then return false end
     if on == nil then on = not S.paused end
@@ -13673,6 +13777,10 @@ function AR.Tick(_, dt)
                 S.clock = 0
                 AR.Step(e)
                 S.at = S.at + 1
+                if AR.RoundHold(e, S.result.events[S.at]) then
+                    S.paused = true
+                    AR.RoundControls()
+                end
             elseif L and not L.done then
                 -- (all that has happened is shown: a card of yours is up,
                 -- and the table waits for you)
@@ -14595,9 +14703,15 @@ local function build()
             -- (the points placed on it, in the tile's corner)
             r.plus = text(r, 8, true, GOLD)
             r.plus:SetPoint("TOPRIGHT", r, "TOPRIGHT", -3, -3)
-            r.add = ns.Pill(sb, "+", function() if p.card and r.key then AR:Spending(p.card, "put:" .. r.key) end end, { h = 14, pad = 5, minW = TW, font = 10 })
+            r.add = ns.Pill(sb, "+", function() if p.card and r.key then AR:PointAsk(p.card, r.key) end end, { h = 14, pad = 5, minW = TW, font = 10 })
             r.add:SetPoint("TOP", r, "BOTTOM", 0, -4)
             r.add:Hide()
+            -- (asked twice, AR.SURE: moving off it takes the question back)
+            local addLeave = r.add:GetScript("OnLeave")
+            r.add:SetScript("OnLeave", function(self)
+                if addLeave then addLeave(self) end
+                if S.pointArmed then AR.PointArm(nil) end
+            end)
             r:SetScript("OnEnter", function(self) AR.ShowTip(self, self.tip) end)
             r:SetScript("OnLeave", function() GameTooltip:Hide() end)
             p.rows[i] = r
@@ -15218,10 +15332,24 @@ function AR:ArmDrop(w, from, kind, card)
         return
     end
     local got, why
+    -- (worn once it is that card's for good: asked twice, AR.SURE)
+    local sure = S.bindArmed
+    S.bindArmed = nil
     if kind == "tray" then
         if not from then return end
         got = AR.ArmTake(a, from)
     elseif kind == "card" then
+        if AR.SURE and AR.SURE.bind and AR.BIND and not from and w.b == nil and type(card) == "table" and card.arm ~= w and AR.Find(a, card.u) == card
+            and AR.ArmFits(AR.OfCard(card, AR.scale or 1)) then
+            local id = tostring(w.u) .. ">" .. tostring(card.u)
+            if sure ~= id then
+                S.bindArmed = id
+                win.line:SetText("Once worn it is " .. (AR.Shown(card) or "this card") .. "'s for good. Again to confirm.")
+                win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+                AR.Sound("pick")
+                return
+            end
+        end
         got, why = AR.ArmGive(a, w, from, card)
     else
         return
@@ -15774,7 +15902,7 @@ end
 -- there is nobody's. All the looks, times, words and what counts for the
 -- star: Claude's. AR.VICTORY = nil is the table as it was.
 AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE" }, size = 34, band = 72, into = 0.16, from = 1.5, hold = 1.3, out = 0.45,
-    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, w = 712, row = 22, bar = 80, pick = 170, xpBar = 60,
+    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, across = true, w = 712, row = 22, bar = 80, pick = 170, xpBar = 60,
     top = 58, rule = 13, heads = 18, rows = 34,
     x = { name = 34, nameW = 150, bar = 192, dealt = 330, taken = 386, prevented = 456, healed = 512, lvl = 556, xp = 562, got = 698 } }
 -- What is seen of the word `t` seconds in: how strong, and how large;
@@ -15814,6 +15942,12 @@ function AR.WonMake()
     return F
 end
 -- The word for how a fight went (`out`), struck across the side that lost.
+-- ACROSS THE WHOLE TABLE (0.1.1117; `AR.VICTORY.across = nil`: the side
+-- that lost). The player, with a picture of it over the enemy's side: "the
+-- VICTORY announcement on the mob side of things looks like we're giving
+-- them the victory flag". It is the fight's word, not a side's: from the
+-- party's left edge to the enemy's right. CLAUDE'S (over the party's side
+-- alone a DEFEAT would read as the same mistake the other way round).
 function AR.WonShow(out)
     local V = AR.VICTORY
     local F = V and V.word[out or ""] and AR.WonMake() or nil
@@ -15821,8 +15955,8 @@ function AR.WonShow(out)
     local side = out == "loss" and win.partySide or win.bossSide
     local col = out == "win" and V.gold or (out == "loss" and RED or T.text)
     F:ClearAllPoints()
-    F:SetPoint("LEFT", side, "LEFT", 6, 0)
-    F:SetPoint("RIGHT", side, "RIGHT", -6, 0)
+    F:SetPoint("LEFT", V.across and win.partySide or side, "LEFT", 6, 0)
+    F:SetPoint("RIGHT", V.across and win.bossSide or side, "RIGHT", -6, 0)
     F.out = out
     F.word:SetText(V.word[out])
     F.word:SetTextColor(col[1], col[2], col[3])
@@ -15850,15 +15984,56 @@ end
 -- lines reads differently (AR.AbilLines); one whose lines do not change
 -- with its level shows none (some of those do grow in the fight: their
 -- lines do not say it yet, noted before).
-AR.UPS = { k = 0.62, slot = 125, aslot = 140, most = 5, words = 13, line = 12, head = 18, gap = 6, after = 12,
+AR.UPS = { k = 0.62, slot = 125, aslot = 140, most = 5, words = 13, arrow = 8, agap = 3, line = 12, head = 18, gap = 6, after = 12,
     stats = { { "Health", "hp" }, { "Attack", "atk" }, { "Spell", "spell", "int" }, { "Healing", "heal", "spi" } } }
--- (a line of it as words: "Health 69 > 76" with an arrow for >, the new
--- value brighter; a word alone)
-function AR.UpLine(l)
-    if type(l) ~= "table" then return "" end
-    local dim, lit = hex(l.gold and GOLD or T.textDim), hex(l.gold and GOLD or T.text)
-    if l[2] == nil then return (l.dim and hex(T.textDim) or lit) .. tostring(l[1]) .. "|r" end
-    return dim .. (l[1] ~= "" and (tostring(l[1]) .. " ") or "") .. tostring(l[2]) .. "|r " .. AR.Ico("micro_right", l.gold and GOLD or T.textDim, 9) .. " " .. lit .. tostring(l[3]) .. "|r"
+-- A LINE UNDER A CARD IS PIECES IN A ROW (0.1.1117): "Health 16", the
+-- arrow, "21" brighter; a level's in gold; a word alone in the middle.
+-- Until now it was one piece of text with the arrow inside it, and the
+-- arrow stood high (the player, with a picture: "the icons are off pretty
+-- badly. (need to move those down)"). Which way such a picture is moved
+-- inside text is not known for this game, so it is not inside text any
+-- more: the arrow is a picture of its own between the two, on their
+-- middle line, and the row is set in the middle by its pieces' widths.
+function AR.UpRow(b, R, cx, y, l, w)
+    local U = AR.UPS
+    if not R.l then
+        R.l, R.r = text(b.box, 9, false), text(b.box, 9, false)
+        R.l:SetWordWrap(false)
+        R.r:SetWordWrap(false)
+        R.a = b.box:CreateTexture(nil, "ARTWORK")
+        R.a:SetTexture(MEDIA .. "micro_right")
+        R.a:SetSize(U.arrow, U.arrow)
+    end
+    local dim, lit = l.gold and GOLD or T.textDim, l.gold and GOLD or T.text
+    R.l:ClearAllPoints()
+    R.r:ClearAllPoints()
+    R.a:ClearAllPoints()
+    R.l:Show()
+    if l[2] == nil then
+        -- (a word alone: cut where it is wider than its place)
+        local c = l.dim and T.textDim or lit
+        R.l:SetText(tostring(l[1]))
+        R.l:SetTextColor(c[1], c[2], c[3])
+        R.l:SetWidth(w - 4)
+        R.l:SetJustifyH("CENTER")
+        R.l:SetPoint("TOP", b.box, "TOPLEFT", cx, -y)
+        R.r:Hide()
+        R.a:Hide()
+        return R
+    end
+    R.l:SetWidth(0)
+    R.l:SetText((l[1] ~= "" and (tostring(l[1]) .. " ") or "") .. tostring(l[2]))
+    R.l:SetTextColor(dim[1], dim[2], dim[3])
+    R.r:SetText(tostring(l[3]))
+    R.r:SetTextColor(lit[1], lit[2], lit[3])
+    R.a:SetVertexColor(dim[1], dim[2], dim[3], 1)
+    local all = (R.l:GetStringWidth() or 0) + U.agap + U.arrow + U.agap + (R.r:GetStringWidth() or 0)
+    R.l:SetPoint("TOPLEFT", b.box, "TOPLEFT", cx - all / 2, -y)
+    R.a:SetPoint("LEFT", R.l, "RIGHT", U.agap, 0)
+    R.r:SetPoint("LEFT", R.a, "RIGHT", U.agap, 0)
+    R.r:Show()
+    R.a:Show()
+    return R
 end
 -- What rising from level `from` changed on `card`: lines { word, from,
 -- to }, and the card as a fighter now.
@@ -15951,7 +16126,7 @@ end
 -- where what follows begins. With nothing risen: nothing, and `top`.
 function AR.UpsShow(b, rep, top)
     local U, V = AR.UPS, AR.VICTORY
-    b.ups = b.ups or { cards = {}, abils = {}, caps = {} }
+    b.ups = b.ups or { cards = {}, abils = {}, rows = {} }
     local P = b.ups
     if not P.head then
         P.head = text(b.box, 9, true, T.textDim)
@@ -15960,7 +16135,11 @@ function AR.UpsShow(b, rep, top)
     end
     for _, c in ipairs(P.cards) do c:Hide() end
     for _, a in ipairs(P.abils) do a:Hide() end
-    for _, fs in ipairs(P.caps) do fs:Hide() end
+    for _, R in ipairs(P.rows) do
+        R.l:Hide()
+        R.r:Hide()
+        R.a:Hide()
+    end
     local cs, as = {}, {}
     for _, u in ipairs((U and type(rep.ups) == "table") and rep.ups or {}) do
         if u.card and u.f then cs[#cs + 1] = u elseif u.item then as[#as + 1] = u end
@@ -15970,26 +16149,15 @@ function AR.UpsShow(b, rep, top)
     P.head:ClearAllPoints()
     P.head:SetPoint("TOP", b.box, "TOP", 0, -top)
     top = top + U.head
-    local nCap = 0
+    local nRow = 0
     -- (the lines under one, their middle at `cx`, from `y` down, `w` wide:
     -- an ability's are wider than its card, "Spell damage 100% > 110%")
     local function cap(cx, y, lines, w)
-        nCap = nCap + 1
-        local fs = P.caps[nCap]
-        if not fs then
-            fs = text(b.box, 9, false)
-            fs:SetJustifyH("CENTER")
-            if fs.SetJustifyV then fs:SetJustifyV("TOP") end
-            if fs.SetSpacing then fs:SetSpacing(2) end
-            P.caps[nCap] = fs
+        for i, l in ipairs(lines) do
+            nRow = nRow + 1
+            P.rows[nRow] = P.rows[nRow] or {}
+            AR.UpRow(b, P.rows[nRow], cx, y + (i - 1) * U.line, l, w)
         end
-        local out = {}
-        for i, l in ipairs(lines) do out[i] = AR.UpLine(l) end
-        fs:SetWidth(w - 4)
-        fs:ClearAllPoints()
-        fs:SetPoint("TOP", b.box, "TOPLEFT", cx, -y)
-        fs:SetText(table.concat(out, "\n"))
-        fs:Show()
         return #lines
     end
     if #cs > 0 then
