@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1134] = {
+        "Fixed: Shift and a click on an item in your bags no longer puts it on or uses it. With the chat box open, Shift and a left click writes the item's link into it.",
+        "Bags: with Shift, Ctrl or Alt held, a right click no longer uses an item and a left click no longer picks it up, as in the game's own bags. Shift and a right click still opens a clam or a chest.",
+    },
     [1133] = {
         "Curios: a card with no vigor left is now called exhausted, so \"spent\" only means a card you gave up. The box that asks before you give up a card now says the card is destroyed permanently and what the lucky finds and the points are; its left button reads Cancel.",
     },

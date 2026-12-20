@@ -12,7 +12,8 @@ local T = ns.Theme
 -- Using items from bags is a protected action on this client, so every tile
 -- is a SecureActionButton: right-click uses the item through Blizzard's
 -- secure "item" action ("bag slot"), which also sells at merchants. Left
--- click / drag / shift-click (link or split) are ordinary pickups.
+-- click / drag are ordinary pickups; a click with a key held (either
+-- button) links, splits or does nothing, as the game's own bags do.
 -- Secure tiles make their windows protected, so in combat ordinary addon code
 -- can't open, close or rearrange them. The bag keys click a secure handler
 -- (MinimalUIBagsToggle) that is allowed to show / hide them mid-fight; the
@@ -280,6 +281,81 @@ function B.AimAfter(self, down)
 end
 -- ── end of a click on a tile while a spell waits
 
+-- ── A click on a tile with a key held (0.1.1134) ─────────────────────────
+-- Reported: "we need to make sure we can shift+click an item in bags and
+-- have it write to the chat log like in vanilla. right now it equips it
+-- straight to the character". READ, ours against the game's: the game's own
+-- bag button sends EVERY click with a key held, either button, to one
+-- place (ContainerFrame.lua, `ContainerFrameItemButtonMixin:OnClick` ->
+-- `OnModifiedClick`): the item's link is handed to
+-- `HandleModifiedItemClick` (a link into the chat box that is open, the
+-- dressing room), else a stack is split, else NOTHING. Ours: the right
+-- button's use of the item is the attribute "*type2", and the star means
+-- "with any key held", so Shift and a right click used the item, which for
+-- gear is putting it on (and our own equipping of the very piece clicked
+-- ran for it too); and a left click with a key held that found no chat box
+-- open picked the item up. NOW as the game does: with a key held the right
+-- button has no action (the game's own word for "none here" under each
+-- key's name, so it holds in a fight too), and either button's click goes
+-- to `B.ModClick`: the game's handler, a split, or nothing. One thing kept
+-- from the game's own code: Shift and a right click on something that
+-- holds loot still opens it (out of a fight: the block is lifted for that
+-- one click). MinimalUIDB.bagmod counts each outcome in words.
+B.MOD_KEYS = { "shift-", "ctrl-", "alt-", "ctrl-shift-", "alt-shift-", "alt-ctrl-", "alt-ctrl-shift-" }
+function B.ModAttrs(b, open)
+    for i = 1, #B.MOD_KEYS do b:SetAttribute(B.MOD_KEYS[i] .. "type2", (not open) and "" or nil) end
+end
+function B.Held() -- a key is held for this click (the game's own test)
+    local ok, v = pcall(IsModifiedClick)
+    return ok and v and true or false
+end
+function B.ModNote(what)
+    if type(MinimalUIDB) ~= "table" then return end
+    local t = MinimalUIDB.bagmod
+    if type(t) ~= "table" then t = {}; MinimalUIDB.bagmod = t end
+    t[what] = (t[what] or 0) + 1
+end
+-- Before a right click is acted on (the press, out of a fight): something
+-- that holds loot, with the game's own key for it held, is opened as ever.
+function B.ModPre(self, info)
+    if self.modOpen then B.ModAttrs(self); self.modOpen = nil end
+    if not (B.Held() and type(info) == "table" and info.hasLoot == true) then return false end
+    local ok, loot = pcall(IsModifiedClick, "AUTOLOOTTOGGLE")
+    if not (ok and loot) then return false end
+    B.ModAttrs(self, true)
+    self.modOpen = true
+    return true
+end
+function B.ModPost(self)
+    if self.modOpen then B.ModAttrs(self); self.modOpen = nil end
+end
+-- The click itself, once the game has had its turn: "link", "split",
+-- "nothing".
+function B.ModClick(self, button, info)
+    local who = (button == "RightButton" and "right" or "left") .. " click, a key held: "
+    if type(info) ~= "table" then B.ModNote(who .. "an empty slot, nothing done") return "nothing" end
+    local link = info.hyperlink
+    if type(link) == "string" and not (issecretvalue and issecretvalue(link)) and HandleModifiedItemClick and HandleModifiedItemClick(link) then
+        B.ModNote(who .. "taken by the game (a link in the chat box, the dressing room)")
+        return "link"
+    end
+    local n = info.stackCount
+    local ok, split = pcall(IsModifiedClick, "SPLITSTACK")
+    if ok and split and type(n) == "number" and not (issecretvalue and issecretvalue(n)) and n > 1 and not CursorHasItem() and not info.isLocked then
+        if StackSplitFrame and StackSplitFrame.OpenStackSplitFrame then
+            StackSplitFrame:OpenStackSplitFrame(n, self, "BOTTOMRIGHT", "TOPRIGHT")
+        elseif OpenStackSplitFrame then
+            OpenStackSplitFrame(n, self, "BOTTOMRIGHT", "TOPRIGHT")
+        end
+        B.ModNote(who .. "a stack, the split box")
+        return "split"
+    end
+    local box = ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow()
+    B.ModNote(who .. "nothing done (" .. (box and "a chat box was open" or "no chat box was open") .. ")")
+    return "nothing"
+end
+-- ── end of a click on a tile with a key held
+
 local nameCount = 0
 local function newButton(bag, slot)
     local h = holderFor(bag)
@@ -296,6 +372,7 @@ local function newButton(bag, slot)
         if B.interact then b:SetAttribute("*type2", nil) else b:SetAttribute("*type2", "item") end
         b:SetAttribute("item", bag .. " " .. slot)
         B.AimAttrs(b, bag, slot)
+        B.ModAttrs(b)
     end
     b.SplitStack = splitStack
     -- A spell waiting for an item (Feed Pet, Disenchant): the game hands it
@@ -312,6 +389,11 @@ local function newButton(bag, slot)
         -- is switched off for this click and the clicked piece itself is
         -- equipped (OnClick, below). In combat attributes can't change, so
         -- there the game's own (by-name) equip still happens.
+        -- (0.1.1134: with a key held the right button uses nothing: see
+        -- "A click on a tile with a key held".)
+        if button == "RightButton" and self.bag >= 0 and down and not InCombatLockdown() then
+            B.ModPre(self, itemInfo(self.bag, self.slot))
+        end
         if button == "RightButton" and self.bag >= 0 and not B.interact and not InCombatLockdown() then
             if down then
                 -- (A release outside the tile skips PostClick: put back what
@@ -333,10 +415,19 @@ local function newButton(bag, slot)
             self:SetAttribute("*type2", self.savedType2 or nil)
             self.savedType2 = nil
         end
+        if not down and not InCombatLockdown() then B.ModPost(self) end
     end)
     b:HookScript("OnClick", function(self, button, down)
         if self.aimed then B.AimAfter(self, down) return end
         if down then return end
+        -- (0.1.1134) A key held: the game's handler, a split, or nothing,
+        -- for either button. (Not for what holds loot, opened just now; and
+        -- something on the cursor is still put down by a left click.)
+        if (button == "LeftButton" or button == "RightButton") and not self.modOpen and B.Held() then
+            local did = B.ModClick(self, button, itemInfo(self.bag, self.slot))
+            if did == "nothing" and button == "LeftButton" and CursorHasItem() then pickup(self.bag, self.slot) end
+            return
+        end
         if button == "RightButton" and self.equipThis then
             self.equipThis = nil
             if not CursorHasItem() and itemInfo(self.bag, self.slot) then
@@ -392,20 +483,6 @@ local function newButton(bag, slot)
             return
         end
         if button ~= "LeftButton" then return end
-        local info = itemInfo(self.bag, self.slot)
-        if IsModifiedClick() and info then
-            local link = info.hyperlink
-            if link and not secret(link) and HandleModifiedItemClick and HandleModifiedItemClick(link) then return end
-            local n = info.stackCount
-            if IsShiftKeyDown() and num(n) and n > 1 and not CursorHasItem() then
-                if StackSplitFrame and StackSplitFrame.OpenStackSplitFrame then
-                    StackSplitFrame:OpenStackSplitFrame(n, self, "BOTTOMRIGHT", "TOPRIGHT")
-                elseif OpenStackSplitFrame then
-                    OpenStackSplitFrame(n, self, "BOTTOMRIGHT", "TOPRIGHT")
-                end
-                return
-            end
-        end
         pickup(self.bag, self.slot)
     end)
     -- (a slip of the mouse while a spell waits for a click is not a drag)
