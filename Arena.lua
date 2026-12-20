@@ -5240,8 +5240,30 @@ end
 -- a boss is made for a full party, and three level 1 cards beat the first
 -- one 23 times in 100). (Cards are rare; without these there is
 -- nothing to play with for days.) Returns how many were given.
-function AR.Starter(a, pool)
+-- THE FIRST HAND IS DRAWN, AND EACH CARD OF IT COMES WITH ONE ABILITY
+-- (0.1.1130). MEASURED: the five weakest with nothing but their attacks won
+-- 0 of 900 fights at level 1 (stand-ins, dist/ARENA.md). The player:
+-- "someone just starting out (we probably need to have a random "pack" of 5
+-- cards on install of the addon) could have 5 commons, lose constantly,
+-- think "this addon is stupid", and uninstall it"; offered one ability
+-- each, drawn within a job (a heal, one that hits all, a stun or a guard):
+-- "needs to be randomized, not set. i want to have a tough fight with a new
+-- pack of common cards, but with rules refined and tuned just right, i
+-- should be able to scrape through a few random battles with level 1
+-- mobs." So, each Claude's reading of it:
+--  * `random`: the five are DRAWN from the plain creatures of the book, no
+--    creature twice while there are others (the weakest five until then);
+--  * `fill`: a book with fewer than five plain creatures still gives five,
+--    some of them twice (until then it gave as many as it had and no more,
+--    ever: a.starter);
+--  * `abil`: each comes with one ability, any of them all (AR.ABILS, as a
+--    won fight gives), in its slot; one the card cannot hold (it has it
+--    already) is drawn again, `tries` times.
+-- nil: the weakest, with what they have, as before.
+AR.START = { random = true, fill = true, abil = true, tries = 8 }
+function AR.Starter(a, pool, roll)
     if a.starter then return 0 end
+    roll = roll or math.random
     -- (an earned card is no deck to play with: one who explored a zone
     -- before ever opening the arena still gets the first three)
     for _, card in ipairs(a.deck) do
@@ -5253,13 +5275,34 @@ function AR.Starter(a, pool)
     end
     if #list == 0 then return 0 end
     table.sort(list, weakerFirst)
+    local ST = type(AR.START) == "table" and AR.START or {}
+    if ST.random then
+        -- (drawn: each place of the first five changes with one at or
+        -- after it)
+        for i = 1, min(AR.STARTER, #list - 1) do
+            local j = i + min(#list - i, floor(roll() * (#list - i + 1)))
+            list[i], list[j] = list[j], list[i]
+        end
+    end
     a.starter = true
-    local n = 0
-    for i = 1, min(AR.STARTER, #list) do
-        local card = AR.Add(a, { id = list[i].id }, true)
+    local n, have = 0, #list
+    for i = 1, ST.fill and AR.STARTER or min(AR.STARTER, have) do
+        local f = list[i] or list[min(have, floor(roll() * have) + 1)]
+        local card = AR.Add(a, { id = f.id }, true)
         card.how = "start"
         AR.Seat(a, card.u)
         n = n + 1
+        if ST.abil then
+            for _ = 1, plain(ST.tries) and ST.tries or 1 do
+                local item = AR.AbilNew(a, AR.ABILS[min(#AR.ABILS, floor(roll() * #AR.ABILS) + 1)])
+                if not item then break end
+                if AR.AbilGive(a, item, nil, nil, card) then break end
+                -- (not one this card can hold: it is not kept)
+                for k = #a.abils, 1, -1 do
+                    if a.abils[k] == item then table.remove(a.abils, k) end
+                end
+            end
+        end
     end
     return n
 end
@@ -10490,7 +10533,7 @@ function AR.Setup(a)
     AR.scale = AR.scale or AR.BookScale()
     AR.ladder = AR.ladder or AR.Ladder()
     local given = AR.Starter(a, AR.ladder)
-    if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck: the weakest creatures you have met.") end
+    if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck" .. ((type(AR.START) == "table" and AR.START.random) and "." or ": the weakest creatures you have met.")) end
     pcall(AR.TeamBack, a)
     S.cards, S.party = AR.Party(a, AR.scale)
     if type(a.run) == "table" then

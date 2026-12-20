@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -12580,6 +12580,86 @@ check('117d one of rank takes its places: an elite with two is a group of five, 
       (all117('ranks', 4), ge7('wrongPlaces')))
 check('117e a boss alone is as it was; at another level each of a group is still what it is; those who may come later are made as those there', ge7('bossNow') == ge7('bossOld') and ge7('lv5[1]') == ge7('lv5[2]') and ge7('lv5[3]') != ge7('lv5[4]')
       and ge7('later') != 'none' and ge7('later').split(' ')[0] == ge7('later').split(' ')[1], (ge7('bossNow'), ge7('bossOld'), all117('lv5', 4), ge7('later')))
+# 118. THE FIRST HAND IS DRAWN, AND EACH CARD OF IT COMES WITH ONE ABILITY (0.1.1130). The player: "someone just starting out (we probably need to have a random "pack" of 5 cards on install of the addon) could
+# have 5 commons, lose constantly, think "this addon is stupid", and uninstall it"; offered one ability each drawn within a job: "needs to be randomized, not set."
+sq = fresh()
+se8, sx8 = sq.eval, sq.execute
+def all118(name, n):
+    return [se8('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+sx8("""
+knob118 = tostring(AR.START) .. "/" .. tostring(START.random) .. "/" .. tostring(START.fill) .. "/" .. tostring(START.abil) .. "/" .. tostring(START.tries)
+function seq(list) local i = 0; return function() i = i + 1; return list[(i - 1) % #list + 1] end end
+function lcg(seed) local x = seed; return function() x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648 end end
+function at(d) for i, x in ipairs(AR.ABILS) do if x == d then return (i - 0.5) / #AR.ABILS end end end
+-- (a first hand of a fresh deck, with the dice `roll`, from `pool`: what it gave)
+function hand(roll, pool)
+  MinimalUIDB.arena = nil; local a = AR.Bank()
+  local given = AR.Starter(a, pool or AR.Pool(), roll)
+  local ids, abs, hows, seen, twice, held = {}, {}, {}, {}, 0, 0
+  for i, card in ipairs(a.deck) do
+    ids[i] = card.id; hows[#hows + 1] = tostring(card.how)
+    if seen[card.id] then twice = twice + 1 end; seen[card.id] = true
+    abs[i] = (type(card.ab) == "table" and card.ab[1]) and card.ab[1].d or "-"
+    if abs[i] ~= "-" and AR.Has(AR.OfCard(card, 1), abs[i]) then held = held + 1 end
+  end
+  table.sort(hows)
+  local sorted = {}; for i, v in ipairs(ids) do sorted[i] = v end; table.sort(sorted)
+  return { given = given, n = #a.deck, seated = #a.party, ids = table.concat(sorted, " "), abs = table.concat(abs, " "), how = (hows[1] or "") .. (hows[#hows] or ""), twice = twice, held = held, tray = #a.abils, found = a.found, starter = a.starter,
+    again = AR.Starter(a, pool or AR.Pool(), roll), slots = (a.deck[1] and type(a.deck[1].ab) == "table") and #a.deck[1].ab or 0, lv = a.deck[1] and a.deck[1].lv, a = a }
+end
+plainN = 0; for _, f in ipairs(AR.Pool()) do if not AR.RANK[f.rank or ""] then plainN = plainN + 1 end end
+old = hand(lcg(5))
+AR.START = START
+zero = hand(function() return 0 end)
+h1 = hand(lcg(5)); h2 = hand(lcg(6)); h3 = hand(lcg(7)); h1b = hand(lcg(5))
+-- (each ability is one of them all, and a card's rules use it)
+rulesUse = 0
+for _, card in ipairs(h1.a.deck) do
+  local f = AR.OfCard(card, 1)
+  for _, r in ipairs(AR.RuleList(card, f)) do if card.ab and card.ab[1] and r.d == card.ab[1].d then rulesUse = rulesUse + 1 end end
+end
+always1 = 0; for _, card in ipairs(h1.a.deck) do if card.ab and card.ab[1] and AR.ABIL[card.ab[1].d].always then always1 = always1 + 1 end end
+-- (a small book still gives five; `fill` off: as many as it has)
+two = {}; for _, f in ipairs(AR.Pool()) do if not AR.RANK[f.rank or ""] and #two < 2 then two[#two + 1] = f end end
+few = hand(lcg(9), two); one = hand(lcg(9), { two[1] })
+START.fill = false; fewOff = hand(lcg(9), two); START.fill = true
+-- (an ability the card has already is drawn again; none that fits in `tries`: none, and none kept)
+innate = nil; for _, f in ipairs(AR.Pool()) do if not AR.RANK[f.rank or ""] and not innate then for _, d in ipairs(AR.ABILS) do if AR.Has(f, d) then innate = { f = f, d = d } break end end end end
+other = nil; for _, d in ipairs(AR.ABILS) do if innate and not AR.Has(innate.f, d) and not other then other = d end end
+if innate then
+  START.fill = false
+  redraw = hand(seq({ at(innate.d), at(innate.d), at(other) }), { innate.f })
+  stuck = hand(seq({ at(innate.d) }), { innate.f })
+  START.tries = 1; once = hand(seq({ at(innate.d), at(other) }), { innate.f }); START.tries = 8
+  START.fill = true
+end
+START.abil = false; noAbil = hand(lcg(5)); START.abil = true
+START.random = false; weakest = hand(lcg(5)); START.random = true
+none = hand(lcg(5), {})
+-- (the window opened on a fresh deck: the hand, and what is said of it)
+MinimalUIDB.arena = nil; AR.ladder = nil; keepP = ns.Print; ns.Print = function(_, t) said118 = t end; ns.commands.arena(); ns.Print = keepP
+opened = { n = #AR.Bank().deck, seated = #AR.Bank().party, starter = AR.Bank().starter }
+""")
+def h118(k):
+    return [se8('%s and %s.%s' % (k, k, f)) for f in ('given', 'n', 'seated', 'ids', 'abs', 'how', 'twice', 'held', 'tray', 'found', 'starter', 'again', 'slots', 'lv')]
+check('118a the older checks run with the weakest and what they have, as it was; the game draws the hand, fills it from a small book, and gives each an ability, drawn again up to 8 times',
+      se8('knob118') == 'nil/true/true/true/8' and h118('old') == [3, 3, 3, '20 21 22', '- - -', 'startstart', 0, 0, 0, 0, True, 0, 0, 1], (se8('knob118'), h118('old')))
+check('118b a drawn hand: as many cards as the party\'s first hand, of creatures of the book, none twice, seated, level 1, not counted as finds, each with one ability in its slot which it now has, nothing left in the tray; once only',
+      se8('plainN') == 11 and h118('h1') == [3, 3, 3, '11 13 15', 'freeze clarity fester', 'startstart', 0, 3, 0, 0, True, 0, 1, 1], (se8('plainN'), h118('h1')))
+check('118c other dice, another hand and other abilities; the same dice, the same hand; the dice at nothing leave the weakest and give each the first ability',
+      h118('h2')[3:5] == ['12 13 21', 'glaze ram tangle'] and h118('h3')[3:5] == ['11 13 21', 'lickwounds packbond reprieve'] and h118('h1b') == h118('h1') and h118('zero')[3:5] == ['20 21 22', 'mend mend mend'],
+      (h118('h2'), h118('h3'), h118('h1b'), h118('zero')))
+check('118d a card\'s rules use what it was given (one that is always on needs no rule)', se8('rulesUse') == 2 and se8('always1') == 1, (se8('rulesUse'), se8('always1')))
+check('118e a book of two plain creatures still gives a full hand, one of them twice, and a book of one gives it three times; with `fill` off, as many as the book has',
+      h118('few') == [3, 3, 3, '10 11 11', 'hoarfrost sweep calm', 'startstart', 1, 3, 0, 0, True, 0, 1, 1] and h118('one')[:8] == [3, 3, 3, '10 10 10', 'mute sweep calm', 'startstart', 2, 3]
+      and h118('fewOff')[:8] == [2, 2, 2, '10 11', 'hoarfrost sweep', 'startstart', 0, 2], (h118('few'), h118('one'), h118('fewOff')))
+check('118f an ability the card has already is drawn again; none that fits in the tries, or one try alone: the card comes without, and nothing is kept in the tray',
+      se8('innate.d') == 'venom' and se8('other') == 'mend' and h118('redraw')[3:9] == ['12', 'mend', 'startstart', 0, 1, 0] and h118('stuck')[3:9] == ['12', '-', 'startstart', 0, 0, 0] and h118('once')[3:9] == ['12', '-', 'startstart', 0, 0, 0],
+      (se8('innate.d'), se8('other'), h118('redraw'), h118('stuck'), h118('once')))
+check('118g with `abil` off the drawn hand comes with what it has; with `random` off it is the weakest, each with an ability; an empty book gives nothing and the hand can still come',
+      h118('noAbil')[3:5] == ['11 13 15', '- - -'] and h118('weakest')[3:5] == ['20 21 22', 'rind sear shepherd'] and h118('none')[:3] == [0, 0, 0] and h118('none')[10] is None, (h118('noAbil'), h118('weakest'), h118('none')))
+check('118h the window opened on a fresh deck gives the hand and says so, with nothing of the weakest', se8('said118') == 'Your first 3 cards are in the deck.' and se8('opened.n') == 3 and se8('opened.seated') == 3 and se8('opened.starter') is True,
+      (se8('said118'), se8('opened.n'), se8('opened.seated')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
