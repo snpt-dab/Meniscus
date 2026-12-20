@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -2163,7 +2163,7 @@ arena_card = guide[guide.index('"Curios"'):guide.index('\n', guide.index('"Curio
 check('18T the guide speaks of the deck as a list whose cards are dragged or right-clicked into the party, of a click opening a card\'s page and of spending from the page; of no box to tick, no right-click menu, and of nobody being seated; of a party of five in two rows, of reach, of the round\'s order and the boss\'s two blows, of a zone chosen, of Reveal that shows the foe and locks the party in, then Fight, of no Move on and no arrows, of rules set on a card\'s page, of a find shown on the screen, and of what a fall costs in a win; it promises no odds',
       'list you can sort and scroll' in arena_card and 'A card found appears at the top left of your screen and stays there a few seconds, with more light the better its tier; an ability found is slammed down there too. /men curios fanfare turns that off, and /men curios find epic or find ability shows you one.' in arena_card and 'A card of someone you talked to can do one thing that fits their trade.' in arena_card and "A card's picture is the creature's head and shoulders, its page's the whole figure; /men curios portrait changes the cards to the whole figure and back." in arena_card and 'thrown' not in arena_card and 'drifts' not in arena_card and '/men curios fanfare turns that off' in arena_card and 'drag a card onto the board, or right-click it, to put it in your party' in arena_card and "A row is as long as its cards, three at most, and stands in the middle of its column: drop a card on a row and it joins it where you let go, the others making room." in arena_card and "Where there is no room it takes the place of the card you drop it on, or changes places with it." in arena_card and "Clear board, beside Fight, takes them all out at once." in arena_card and "Point at a stat's tile for what it comes to now, and at the tier for what it does for the card." in arena_card and 'what each comes to and what its abilities do' not in arena_card and 'Click a card in your deck (or a card of your party): its page opens beside the window' in arena_card
       and 'Spend this card, at the foot of a card\'s page' in arena_card and "up to five. The party stands in two rows, each in its lane: the enemy's plain attacks land on the front row" in arena_card and "(one that casts reaches it all the same)" in arena_card and 'up to three' not in arena_card and 'out of their reach while a card stands in front' in arena_card and 'its spells do not, nor do the attacks of one with reach, which Sorcery cards and hunters have' in arena_card
-      and 'the quickest acts first, by Agility, and a boss, an elite or a rare attacks twice. Each other enemy attacks once a round,' in arena_card and "Choose a zone in the menu over the enemy's side and beside it the level to fight at, your party's own unless you choose another, and press Set out: who you meet is shown, mostly a pack near that level" in arena_card and "The discs under a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The menu under VS plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three to six creatures in a front and a back row of their own. Now and then an elite or a rare leads the group and takes three of its six places (a rare two); a boss stands alone." in arena_card and "The menu between the two rows' headings keeps five parties: the board is kept in the one chosen as you change it, and choosing another puts its cards on the board." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. Click the picture to turn it over: the card's notes are on its back. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked. A few go by the party: stronger or weaker for each other Beast, Demon or Humanoid in it (a player\'s card is a Humanoid). Some are always on: never used and with no cooldown, they hold for as long as their card stands, a few of them for the whole party. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses (a check where it is always on), what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The tray is your inventory: abilities under one tab, weapons under the other, and its menu shows one school, or one kind of weapon, alone. With a card's page open, a heal, a regen and a shield say what they would give on that card. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in arena_card and "shows the card and asks before it is gone: Keep, its points, or luck. Points, more for a higher tier, wait and are placed on any card\'s page with the plus under a stat, as the points of a level are; luck makes your next finds roll for a tier twice and keep the better. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. An ability it came with is lost with it." in arena_card and "given up for one ability" not in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each other enemy attacks once a round, your cards go for any enemy in front unless a rule says which' in arena_card and 'won when all of them are down' in arena_card and 'A card that falls in a fight you win earns half the xp and pays two pips; in a fight you lose it is spent.' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
+      and 'the quickest acts first, by Agility, and a boss, an elite or a rare attacks twice. Each other enemy attacks once a round,' in arena_card and "Choose a zone in the menu over the enemy's side and beside it the level to fight at, your party's own unless you choose another, and press Set out: who you meet is shown, mostly a pack near that level" in arena_card and "The discs under a card's picture are everything it can do: one goes dark when used, says the turns left, and clears steadily until it is back; a faint one is used by none of the card's rules. The speed's menu, between the two sides, plays a fight two or four times as fast." in arena_card and "From then your party is locked in: its cards can still change places and rules, but none joins or leaves, and no point of a spent card is placed on them. Then press Fight, or Flee: one time in two that costs each card a pip of vigor." in arena_card and "three to six creatures in a front and a back row of their own. Now and then an elite or a rare leads the group and takes three of its six places (a rare two); a boss stands alone." in arena_card and "The menu between the two rows' headings keeps five parties: the board is kept in the one chosen as you change it, and choosing another puts its cards on the board." in arena_card and 'Move on' not in arena_card and 'arrow' not in arena_card and 'stranger' not in arena_card and 'stands there until' not in arena_card and "its five stats as tiles, its rules, and its abilities as small cards: point at one for what it does. Click the picture to turn it over: the card's notes are on its back. A card's rules are set there between fights. Each says who to look for and what to do; the first that fits is used each turn, and a heal or an attack lands on the one it found. A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked. A few go by the party: stronger or weaker for each other Beast, Demon or Humanoid in it (a player\'s card is a Humanoid). Some are always on: never used and with no cooldown, they hold for as long as their card stands, a few of them for the whole party. Its name stands in a header of its school's colour; the marks at its foot are the turns between two uses (a check where it is always on), what it does and who it is cast on (red on the enemy, green on your own), and the stat that feeds it. Point at one and each is a row of its own, with its school's emblem. A spell can't miss and reaches either row. The tray is your inventory: abilities under one tab, weapons under the other, and its menu shows one school, or one kind of weapon, alone. With a card's page open, a heal, a regen and a shield say what they would give on that card. Drag it onto a card, or onto a slot on a card's page; drag it back to the tray to take it out. An ability a card came with is locked to it. Either kind grows with every use in a fight, slowly." in arena_card and "shows the card and asks before it is gone: Keep, its points, or luck. Points, more for a higher tier, wait and are placed on any card\'s page with the plus under a stat, as the points of a level are; luck makes your next finds roll for a tier twice and keep the better. What it had slotted and the weapon it held go back to your tray, and its xp goes to another card of its creature if you have one. An ability it came with is lost with it." in arena_card and "given up for one ability" not in arena_card and "spends it on a card of your party" not in arena_card and "the spent one was good at" not in arena_card and 'Bosses to Packs' not in arena_card and 'Pick a boss' not in arena_card and 'Click a card of your party to set its rules' not in arena_card and 'Weaker' not in arena_card and 'Stronger' not in arena_card and 'Each other enemy attacks once a round, your cards go for any enemy in front unless a rule says which' in arena_card and 'won when all of them are down' in arena_card and 'A card that falls in a fight you win earns half the xp and pays two pips; in a fight you lose it is spent.' in arena_card and 'or changes places with it' in arena_card and 'Agility how early it acts' in arena_card and 'odds' not in arena_card and 'ticked' not in arena_card and 'right-click menu' not in arena_card and 'Open its page' not in arena_card and 'seat' not in arena_card.lower())
 check('18M the guide says how a signature card is earned', 'signature card' in guide[guide.index('"Curios"'):guide.index('\n', guide.index('"Curios"') + 200)])
 
 # 20. Five seats (0.1.971). The player: "let's switch this up to a 5-card party, with front-row back-row
@@ -4987,7 +4987,7 @@ check('40m a game with no lines to draw: no streak and no round, the card still 
       (ze_('ok1'), ze_('br.act'), ze_('br.fail'), ze_('br.rise'), ze_('br2.rise'), ze_('br2.fail'), ze_('ended')))
 GUIDE_NOW = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('40n the guide says how a fight is shown: whose turn, the streak and its colours, the stun; and (0.1.1029) the round with its order, the acting row, one sound a turn, the marks that stay',
-      "The card whose turn it is stands raised, and a streak runs from it to the one it acts on: red an attack, blue a spell, violet a curse, green a healing or a boon. A stunned card says so. Between the two sides stand the round's number and everyone in the order they act, each with its number: what it will do and to whom, and once it has acted, what came of it. The same number is on the corner of its card. A turn makes one sound. What is on a card stays on its picture as a mark with the turns left: point at one for its name." in GUIDE_NOW)
+      "The card whose turn it is stands raised, and a streak runs from it to the one it acts on: red an attack, blue a spell, violet a curse, green a healing or a boon. A stunned card says so. Between the two sides stand the round's number and everyone in the order they act, each with its number: what it will do and to whom, and once it has acted, what came of it, a line for each card it touched. The same number is on the corner of its card. A turn makes one sound. What is on a card stays on its picture as a mark with the turns left: point at one for its name." in GUIDE_NOW)
 
 # 41. THE BACK OF A CARD (0.1.1017). The player: "let's also have the card "flip" over to show the power web graph like we have on
 # character cards, the acquisition method, a random quote from the target (if applicable), without forced text placeholders or
@@ -5655,7 +5655,7 @@ check('44q a fault in the fight as it goes on costs the hand and not the fight: 
       ve2_('broke.ok') is True and 'engine broke' in (ve2_('broke.fail') or '') and ve2_('broke.done') is True and ve2_('broke.fights') == ve2_('fl') + 1 and ve2_('broke.meet') is None and ve2_('broke.out') in ('win', 'loss', 'time') and ve2_('broke.at') and ve2_('brokeEnd') == 'over'
       and ve2_('okT') is True and 'no hand' in (ve2_('noHand.fail') or '') and ve2_('noHand.tray') is None and ve2_('noHand.turn') and ve2_('noHand.label').startswith('INVENTORY | [Abilities  ') and ve2_('okS') is True and ve2_('afterS') == 'over',
       (ve2_('broke.ok'), ve2_('broke.fail'), ve2_('broke.done'), ve2_('broke.fights'), ve2_('brokeEnd'), ve2_('noHand.fail'), ve2_('afterS')))
-check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu over the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. A fight by the rules runs and stops itself at the end of each round: Play goes on, Step shows one turn (Pause holds it at once); Skip lets the rules finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu beside the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. A fight by the rules runs and stops itself at the end of each round: Play goes on, Step shows one turn (Pause holds it at once); Skip lets the rules finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 # 45. "ATTACK", NOT "BLOW" (0.1.1022). The player: 'we have to change "blows" to "attacks" or something similar, everywhere'.
 import re as _re
@@ -7264,7 +7264,7 @@ check('57e a round made up, row by row: a foe\'s two turns are two rows, each wi
       and le7('xPip0') == '1:now' and le7('bigCard.k') > 1 and abs(le7('bigCard.scale') - 1 / le7('bigCard.k')) < 1e-9 and abs(le7('bigCard.x') - le7('BT.pipAt') * le7('bigCard.k')) < 1e-9 and le7('xPip[1]') == '4:wait' and le7('xPip[2]') == '2:now' and le7('xPip[3]') == '4:now' and le7('xPip[4]') == '2:done:%s' % le7('BT.pipDone') and le7('outRow.was') is True and le7('outRow.pip') is False and str(le7('outRow.skull')).endswith('micro_skull.tga') and le7('outRow.bPip') is False and le7('askedDone') == 'done|Attack  >  X|-4', ([(i + 1, g, w) for i, (g, w) in enumerate(zip(GOT_M, WANT_M)) if g != w], le7('planned1'), le7('stunnedNow'), le7('res3'), le7('res1'), le7('xPip0'), le7('bigCard.k'), le7('bigCard.scale'), [le7('xPip[%d]' % i) for i in (1, 2, 3, 4)], le7('outRow.pip'), le7('outRow.skull'), le7('outRow.bPip'), le7('askedDone')))
 GUIDE57 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('57g the guide says it: each in the order with its number, what it will do and to whom, what came of it once it has acted, the same number on its card; and nothing of a round after',
-      "everyone in the order they act, each with its number: what it will do and to whom, and once it has acted, what came of it. The same number is on the corner of its card." in GUIDE57 and "the round after" not in GUIDE57)
+      "everyone in the order they act, each with its number: what it will do and to whom, and once it has acted, what came of it, a line for each card it touched. The same number is on the corner of its card." in GUIDE57 and "the round after" not in GUIDE57)
 check('57f by hand nothing ahead is known: a row says what it does when it has done it, and those that wait are their names; nothing breaks on no strip, no fight or no pip',
       le7('handRows') == 'Attack  >  X||' and le7('bad0[1]') == 0 and le7('bad0[2]') == 0 and le7('bad0[3]') == 0 and le7('bad0[4]') is None and le7('bad0[5]') is None and le7('bad0[6]') is False, (le7('handRows'), [le7('bad0[%d]' % i) for i in range(1, 7)]))
 # 58. THE PAGE'S WORDS, AND POINTS TO PLACE AS A PIP (0.1.1044). The player, with pictures of the page: "ABILITIES is inaccurate now that we also have Weapons there", "this "one to place" text, let's change that
@@ -11559,6 +11559,160 @@ check('105h the guide says it: a point placed stays placed, so the plus asks twi
       "(its level is gold with a plus while points wait). A point placed stays placed, so the plus asks twice." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 check('105g a weapon worn for the first time is asked twice (it is that card\'s for good), and the line says whose it will be; its own card\'s again is not asked; another weapon or anything else done with one asks anew; one that can\'t hold it gets the old no',
       all(v is True for v in all105('bindF', 9)), (all105('bindF', 9), ce('win.line.text')))
+# 106. A LINE FOR EACH ONE A TURN WAS ABOUT; THE FIGHT'S CONTROLS ARE ONE ROW OF MARKS (0.1.1118). The player, with pictures of two rows cut short ("-9 Burn -5 Burn -8 B..."): "is there a better and more readable way to represent these multi-targets?", and of the three ways drawn: "Build C, but let's also move the "By rules", "Speed x1", "Play", and "Step" buttons to make room. also, we can probably icon those."
+tf = fresh()
+ce, cx = tf.eval, tf.execute
+def all106(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+function near(p, q, e) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < (e or 0.001) end
+function bare(s) return (tostring(s or ""):gsub("|T.-|t", "*"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+old106 = { AR.CTL == nil and AR.TARGET_LINES == nil, type(CTL) == "table" and TARGET_LINES == true, AR.SPEEDS[1].face == nil and AR.TURN_WAYS[1].face == nil }
+AR.CTL = CTL; AR.TARGET_LINES = TARGET_LINES; K = AR.CTL; B = AR.BEAT; L = AR.Layout
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+mid = (L.partyX + L.partyW + L.bossX) / 2
+-- e. THE CONTROLS: the menus' faces are marks, their lists the words
+faceE = { AR.TURN_WAYS[1].key == "hand" and AR.TURN_WAYS[1].face:find("micro_pointer", 1, true) ~= nil and AR.TURN_WAYS[2].face:find("micro_journal", 1, true) ~= nil and AR.TURN_WAYS[1].label == "By hand" and AR.TURN_WAYS[2].label == "By rules",
+  AR.SPEEDS[1].face == "1x" and AR.SPEEDS[2].face == "2x" and AR.SPEEDS[3].face == "4x" and AR.SPEEDS[1].label == "Speed 1x",
+  win.speed.opts.minW == 0 and win.turns.opts.minW == 0 and win.speed.opts.h == K.h and win.turns.opts.h == K.h and K.h == 18 }
+-- (before a fight: the two menus in a row under the round's number, about the middle; no pills)
+win.turns.w, win.speed.w = 41, 42; S.state = "ready"; allR = AR.CtlPlace(); TW, SP = win.turns, win.speed
+placeE = { allR == 41 + K.gap + 42, TW.point[1] == "TOPLEFT" and TW.point[2] == win and TW.point[3] == "TOPLEFT" and near(TW.point[4], mid - allR / 2) and TW.point[5] == -(L.top + K.y),
+  SP.point[1] == "LEFT" and SP.point[2] == TW and SP.point[3] == "RIGHT" and SP.point[4] == K.gap and SP.point[5] == 0, K.y + K.h <= B.top + K.row and K.y >= 26 }
+AR.RoundControls(); placeE[5] = win.pause.shown == false and win.stepOne.shown == false and win.pause.primary == nil
+-- (the strip begins under the row and has the room to the panel's foot)
+P = AR.StripMake(); placeE[6] = P.h == L.panelH - B.top - K.row and P.point[5] == -(L.top + B.top + K.row) and near(P.point[4], mid)
+-- (in a fight: Play or Pause and Step after them, marks; the four about the middle, between the sides)
+S.state = "fight"; S.paused = nil; win.pause.w, win.stepOne.w = 24, 24; AR.RoundControls(); PZ, ST = win.pause, win.stepOne
+laidByItself = near(TW.point[4], mid - (41 + 42 + 24 + 24 + 3 * K.gap) / 2)
+allF = AR.CtlPlace()
+fightE = { PZ.shown == true and ST.shown == true and allF == 41 + 42 + 24 + 24 + 3 * K.gap and allF <= L.bossX - (L.partyX + L.partyW), near(TW.point[4], mid - allF / 2),
+  PZ.point[1] == "LEFT" and PZ.point[2] == SP and PZ.point[3] == "RIGHT" and PZ.point[4] == K.gap, ST.point[1] == "LEFT" and ST.point[2] == PZ and ST.point[3] == "RIGHT" and ST.point[4] == K.gap,
+  PZ.label:find("micro_pause", 1, true) ~= nil and PZ.label:find(":" .. K.icon .. ":" .. K.icon .. ":", 1, true) ~= nil and PZ.tip == "Pause" and PZ.primary == nil and ST.label:find("micro_step", 1, true) ~= nil and ST.tip == "Step",
+  PZ.opts.h == K.h and PZ.opts.minW == K.pill and ST.opts.minW == K.pill and bare(PZ.label) == "*" and bare(ST.label) == "*" and laidByItself == true }
+-- (held: Play, the light pill, its mark dark)
+S.paused = true; AR.RoundControls()
+fightE[7] = PZ.label:find("micro_play", 1, true) ~= nil and PZ.label:find(":20:20:22|t", 1, true) ~= nil and PZ.tip == "Play" and PZ.primary == true
+S.paused = nil; AR.RoundControls(); fightE[8] = PZ.primary == nil and PZ.label:find("micro_pause", 1, true) ~= nil
+S.paused = true; S.state = "over"; AR.RoundControls(); fightE[9] = PZ.primary == nil and PZ.shown == false; S.paused = nil
+-- (each says its name when pointed at; what it did before on being pointed at it still does)
+function tip(b) GameTooltip.text, GameTooltip.shown = nil, false; b.scripts.OnEnter(b); local t, up = GameTooltip.text, GameTooltip.shown; b.scripts.OnLeave(b); return t, up, GameTooltip.shown end
+t1, u1, d1 = tip(ST); S.state = "fight"; S.paused = true; AR.RoundControls(); t2 = tip(PZ); S.paused = nil; AR.RoundControls(); t3 = tip(PZ); t4 = tip(TW); t5 = tip(SP)
+hits = 0; wb = widget("Pill"); wb.scripts.OnEnter = function() hits = hits + 1 end; wb.scripts.OnLeave = function() hits = hits + 10 end; wb.tip = "Zed"; AR.CtlHook(wb); t6 = tip(wb)
+wn = widget("Pill"); AR.CtlHook(wn); t7, u7 = tip(wn)
+tipE = { t1 == "Step" and u1 == true and d1 == false, t2 == "Play" and t3 == "Pause", t4 == "By rules" and t5 == "Speed 1x", t6 == "Zed" and hits == 11, t7 == nil and u7 == false }
+-- a. WHAT A TURN CAME TO, BY THE ONE EACH WORD IS ABOUT
+S.result = nil; S.strip = nil; S.party = { { name = "A" }, { name = "B" }, { name = "C" } }
+S.all = { { name = "A" }, { name = "B" }, { name = "C" }, { name = "Dee", foe = true }, { name = "Eff", foe = true }, { name = "Gee", foe = true } }
+function ev(t) t.r, t.by = t.r or 1, t.by or t.a; return t end
+function step(e) AR.StripStep(e); AR.StripPaint() end
+step(ev({ k = "spell", a = 1, t = 4, dmg = 9, tn = 1, order = { 1, 2, 3, 4, 5, 6 } })); step(ev({ k = "fx", a = 1, t = 4, fx = "burn", n = 2, tn = 1 }))
+step(ev({ k = "spell", a = 1, t = 5, dmg = 5, tn = 1 })); step(ev({ k = "fx", a = 1, t = 5, fx = "burn", n = 2, tn = 1 }))
+step(ev({ k = "spell", a = 1, t = 6, dmg = 8, tn = 1 })); step(ev({ k = "down", t = 6, by = 1, tn = 1 }))
+R = S.strip; SB = R.subs; r1 = P.rows[1]
+subA = { #SB == 3 and SB[1].i == 4 and SB[2].i == 5 and SB[3].i == 6, #SB[1] == 2 and bare(SB[1][1]) == "-9" and bare(SB[1][2]) == "Burn" and #SB[3] == 2 and bare(SB[3][1]) == "-8" and bare(SB[3][2]) == "*",
+  #R.res == 6 and R.rows[1].subs == SB and R.rows[1].res == R.res }
+Ls = AR.StripLines(SB, S.all)
+subA[4] = #Ls == 3 and Ls[1][1] == "Dee" and bare(Ls[1][2]) == "-9 Burn" and Ls[2][1] == "Eff" and bare(Ls[2][2]) == "-5 Burn" and Ls[3][1] == "Gee" and bare(Ls[3][2]) == "-8 *"
+-- b. THE ROW: a line for each, the name left and dim, what it got right; as high as its lines; the one line put away
+T_ = ns.Theme
+rowB = { r1.st == "now" and r1.h == B.bigH + 2 * B.lineH and B.lineH == 12 and B.resY == 39, r1.res.shown == false and #r1.tl == 3,
+  r1.tl[1].n.shown == true and r1.tl[1].n.text == "Dee" and bare(r1.tl[1].v.text) == "-9 Burn" and r1.tl[2].n.text == "Eff" and bare(r1.tl[3].v.text) == "-8 *",
+  r1.tl[1].v.point[1] == "TOPRIGHT" and r1.tl[1].v.point[2] == r1 and r1.tl[1].v.point[3] == "TOPRIGHT" and r1.tl[1].v.point[4] == -6 and r1.tl[1].v.point[5] == -B.resY and r1.tl[2].v.point[5] == -(B.resY + B.lineH) and r1.tl[3].v.point[5] == -(B.resY + 2 * B.lineH),
+  r1.tl[1].n.point[1] == "TOPRIGHT" and r1.tl[1].n.point[2] == r1.tl[1].v and r1.tl[1].n.point[3] == "TOPLEFT" and r1.tl[1].n.point[4] == -4 and r1.tl[1].n.points[#r1.tl[1].n.points - 1][1] == "TOPLEFT" and r1.tl[1].n.points[#r1.tl[1].n.points - 1][4] == 8 and r1.tl[1].n.points[#r1.tl[1].n.points - 1][5] == -B.resY,
+  r1.tl[1].n.color[1] == T_.textDim[1] and r1.tl[1].n.wrap == false and r1.tl[1].v.wrap == false and r1.tl[1].v.justifyH == "RIGHT" and r1.tl[1].n.justifyH == "LEFT" }
+-- (the next turn, about one: its one line as before, no lines of its own; the row done keeps its lines, and the next row stands under all of them)
+step(ev({ k = "hit", a = 2, t = 4, dmg = 3, tn = 2 })); r2 = P.rows[2]
+rowB[7] = r2.st == "now" and r2.h == B.bigH and r2.res.shown == true and bare(r2.res.text) == "-3" and #(r2.tl or {}) == 0 and #S.strip.subs == 1 and AR.StripLines(S.strip.subs, S.all) == nil
+rowB[8] = r1.st == "done" and r1.h == B.bigH + 2 * B.lineH and r1.tl[3].n.shown == true and r1.res.shown == false and r2.point[5] == -(B.bigH + 2 * B.lineH + B.gap)
+-- (one that strikes and is hurt back: two lines, the one struck and itself)
+step(ev({ k = "hit", a = 3, t = 5, dmg = 4, tn = 3 })); step(ev({ k = "tick", t = 3, dmg = 2, fx = "thorns", by = 3, tn = 3 })); r3 = P.rows[3]
+rowB[9] = r3.h == B.bigH + B.lineH and #r3.tl == 2 and r3.tl[1].n.text == "Eff" and bare(r3.tl[1].v.text) == "-4" and r3.tl[2].n.text == "C" and bare(r3.tl[2].v.text) == "-2" and r3.res.shown == false
+-- (what the one acting does to itself with no target is its own: a guard)
+gs = { subs = {} }; AR.StripSub(gs, { k = "guard", a = 2, by = 2 }, "G"); AR.StripSub(gs, { k = "x", by = 2 }, "H"); AR.StripSub(gs, { k = "x" }, "I")
+rowB[10] = #gs.subs == 1 and gs.subs[1].i == 2 and #gs.subs[1] == 2 and AR.StripSub(nil, { t = 1 }, "x") == nil and AR.StripSub({}, { t = 1 }, "x") == nil
+-- c. A ROUND AFTER: the rows are used again; a turn about one puts the lines away
+step(ev({ k = "hit", a = 1, t = 4, dmg = 1, tn = 4, r = 2, order = { 1, 2, 3, 4, 5 } }))
+againC = { r1.st == "now" and r1.h == B.bigH and r1.res.shown == true and bare(r1.res.text) == "-1", r1.tl[1].n.shown == false and r1.tl[1].v.shown == false and r1.tl[3].n.shown == false and r1.tl[3].v.shown == false }
+-- (and the same turn then touches another: the lines are back, two of them)
+step(ev({ k = "hit", a = 1, t = 5, dmg = 2, tn = 4, r = 2 }))
+againC[6] = r1.h == B.bigH + B.lineH and r1.res.shown == false and r1.tl[1].n.shown == true and r1.tl[1].v.shown == true and r1.tl[2].n.shown == true and r1.tl[2].v.shown == true and r1.tl[3].n.shown == false and r1.tl[2].n.text == "Eff"
+-- (more than a row shows: the last line says how many more)
+many = {}; for i = 1, 9 do many[i] = { i = i, "w" .. i } end; LM = AR.StripLines(many, S.all)
+againC[3] = #LM == B.lines and B.lines == 7 and LM[6][2] == "w6" and LM[7][1] == "+3" and LM[7][2] == "" and #AR.StripLines({ { i = 1, "a" }, { i = 2, "b" } }, nil) == 2 and AR.StripLines({ { i = 1, "a" }, { i = 2, "b" } }, nil)[1][1] == ""
+-- (a round too long for the room: rows done fall back to their names, their lines put away)
+S.strip = { r = 1, rows = {}, res = {}, subs = {}, fell = {} }
+for j = 1, 14 do S.strip.rows[j] = { i = 1 + j % 4, st = j < 13 and "done" or (j == 13 and "now" or "wait"), subs = { { i = 4, "x" }, { i = 5, "y" }, { i = 6, "z" } }, res = { "x", "y", "z" } } end
+S.strip.subs = S.strip.rows[13].subs; S.strip.res = S.strip.rows[13].res; AR.StripPaint()
+againC[4] = P.tight >= 1 and P.rows[1].h == B.rowH and P.rows[1].tl[1].n.shown == false and P.rows[1].res.shown == false and P.rows[13].st == "now" and P.rows[13].h == B.bigH + 2 * B.lineH and P.rows[13].tl[3].n.shown == true
+-- (three rows done with lines and room for them: none falls back)
+S.strip = { r = 1, rows = {}, res = {}, subs = {}, fell = {} }
+for j = 1, 3 do S.strip.rows[j] = { i = j, st = j < 3 and "done" or "now", subs = { { i = 4, "x" }, { i = 5, "y" }, { i = 6, "z" } }, res = { "x" } } end
+S.strip.subs = S.strip.rows[3].subs; AR.StripPaint(); againC[5] = P.tight == 0 and P.rows[1].h == B.bigH + 2 * B.lineH and P.rows[2].point[5] == -(B.bigH + 2 * B.lineH + B.gap)
+-- (the room is the panel's less the round's number and the controls' row: a round that would fit without the row falls back)
+room = L.panelH - B.top - K.row; fitN, fitW = nil, nil
+for nd = 0, 12 do for nw = 0, 12 do local need = nd * (B.bigH + B.gap) + B.bigH + nw * (B.midH + B.gap); if not fitN and need > room and need <= room + K.row and nd >= 1 then fitN, fitW = nd, nw end end end
+S.strip = { r = 1, rows = {}, res = {}, subs = {}, fell = {} }
+for j = 1, fitN + 1 + fitW do S.strip.rows[j] = { i = 1 + j % 4, st = j <= fitN and "done" or (j == fitN + 1 and "now" or "wait"), res = { "x" } } end
+AR.StripPaint(); againC[7] = fitN ~= nil and P.tight >= 1 and P.rows[1].h == B.rowH
+-- (and it is counted with the lines: rows done that would fit with one line each and do not with three)
+linN = nil; for nd = 1, 12 do if not linN and (nd + 1) * (B.bigH + B.gap) - B.gap <= room and (nd + 1) * (B.bigH + 2 * B.lineH + B.gap) - B.gap > room then linN = nd end end
+S.strip = { r = 1, rows = {}, res = {}, subs = {}, fell = {} }
+for j = 1, linN + 1 do S.strip.rows[j] = { i = 1 + j % 3, st = j <= linN and "done" or "now", subs = { { i = 4, "x" }, { i = 5, "y" }, { i = 6, "z" } }, res = { "x" } } end
+S.strip.subs = S.strip.rows[linN + 1].subs; AR.StripPaint(); againC[8] = linN ~= nil and P.tight >= 1 and P.rows[1].h == B.rowH and P.rows[linN + 1].h == B.bigH + 2 * B.lineH
+S.strip = { r = 1, rows = {}, res = {}, subs = {}, fell = {} }
+for j = 1, 3 do S.strip.rows[j] = { i = j, st = j < 3 and "done" or "now", subs = { { i = 4, "x" }, { i = 5, "y" }, { i = 6, "z" } }, res = { "x" } } end
+S.strip.subs = S.strip.rows[3].subs
+-- d. THE SWITCH OFF: one line, as before
+AR.TARGET_LINES = nil; AR.StripPaint()
+offD = { AR.StripLines(S.strip.subs, S.all) == nil, P.rows[1].h == B.bigH and P.rows[1].res.shown == true and P.rows[1].tl[1].n.shown == false and P.rows[2].point[5] == -(B.bigH + B.gap) }
+AR.TARGET_LINES = TARGET_LINES
+-- (the controls' off: words on the pill, no row, faces gone)
+S.state = "fight"; S.paused = true; AR.CTL = nil; AR.RoundControls(); offD[3] = win.pause.label == "Play" and AR.CtlPlace() == false; S.paused = nil; AR.RoundControls(); offD[4] = win.pause.label == "Pause"
+AR.CtlFaces(); offD[5] = AR.SPEEDS[1].face == nil and AR.TURN_WAYS[2].face == nil; AR.CTL = CTL; AR.CtlFaces(); offD[6] = AR.SPEEDS[1].face == "1x"
+S.state = "ready"; S.strip = nil; AR.StripPaint(); S.party, S.all = {}, nil
+""")
+check('106a the older checks have neither; the game has both',
+      all(v is True for v in all106('old106', 3)), all106('old106', 3))
+check('106b what a turn came to is kept by the one each word is about (the one hit, marked or fallen), in the order first said; its lines: a name and what it got',
+      all(v is True for v in all106('subA', 4)), (all106('subA', 4), ce('#SB')))
+check('106c a turn about more than one has a line for each, the name left and dim and cut where what it got begins, what it got right, the row as high as its lines and its one line put away; a turn about one keeps its one line; a row done keeps its lines and the next stands under them; one that strikes and is hurt back: two lines; what it does to itself is its own',
+      all(v is True for v in all106('rowB', 10)), all106('rowB', 10))
+check('106d a round after uses the rows again and puts the lines away; more than seven: the last line says how many more; a round too long for the room: rows done fall back to their names, lines and all; the switch off: one line as before',
+      all(v is True for v in all106('againC', 8)) and all(v is True for v in all106('offD', 2)), (all106('againC', 8), all106('offD', 2), ce('fitN'), ce('fitW'), ce('linN')))
+check('106e the fight\'s controls are one row under the round\'s number, about the middle: the way\'s menu and the speed\'s with marks for faces and words in their lists; the strip begins under the row and reaches the panel\'s foot',
+      all(v is True for v in all106('faceE', 3)) and all(v is True for v in all106('placeE', 6)), (all106('faceE', 3), all106('placeE', 6)))
+check('106f in a fight Play or Pause and Step stand after the menus as marks, the four between the sides; held, Play is the light pill with a dark mark; each says its name when pointed at, and what it did before it still does; the switch off: words, as before',
+      all(v is True for v in all106('fightE', 9)) and all(v is True for v in all106('tipE', 5)) and all(ce('offD[%d]' % i) is True for i in range(3, 7)), (all106('fightE', 9), all106('tipE', 5), [ce('offD[%d]' % i) for i in range(3, 7)], ce('t4'), ce('t5')))
+# (a fight fought through: every row agrees with what its turn was about, and nothing faults; and a fault in the row costs the row, not the menus)
+cx("""
+AR.FOE = FOE; AR.HEALTH_HITS = HEALTH_HITS; AR.START_HELD = false
+AR.Add(a, { id = 13 }, true); AR.Add(a, { id = 10 }, true); AR.Add(a, { id = 12 }, true); a.party = { a.deck[1].u, a.deck[2].u, a.deck[3].u }; a.back = {}; MEET_IDS = { 10, 12, 13 }
+AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+turns, agree, withLines = 0, true, 0
+while S.state == "fight" and turns < 400 do
+  turns = turns + 1; AR.StepOne()
+  local R = S.strip
+  if S.state == "fight" and R and R.cur and P.rows[R.cur] and P.rows[R.cur].st == "now" then
+    local r, Ls = P.rows[R.cur], AR.StripLines(R.subs, S.all)
+    local n = 0; for _, s in ipairs(R.subs) do n = n + #s end
+    agree = agree and n == #R.res and ((Ls == nil and r.res.shown == true) or (Ls ~= nil and r.res.shown == false and r.tl[#Ls].n.shown == true and r.h == B.bigH + (#Ls - 1) * B.lineH))
+    if Ls then withLines = withLines + 1 end
+  end
+end
+foughtG = { S.state ~= "fight" and turns > 3, agree, MinimalUIDB.arenaroundfail == nil and MinimalUIDB.arenactlfail == nil }
+""")
+bf = fresh()
+bf.execute("""
+AR.CTL = CTL; nPlace = 0; AR.CtlPlace = function() nPlace = nPlace + 1; if nPlace == 1 then error("row broke") end return false end
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena
+brokeG = { tostring(MinimalUIDB.arenactlfail):find("row broke", 1, true) ~= nil, win.speed.point[1] == "BOTTOM" and win.speed.point[2] == win, win.turns.point[1] == "BOTTOM" and win.turns.point[2] == win.speed, win.pause ~= nil }
+""")
+check('106g a fight fought through: every acting row agrees with what its turn was about, and nothing faults; a fault in the controls\' row is written down and the menus stand where they stood',
+      all(v is True for v in all106('foughtG', 3)) and all(bf.eval('brokeG[%d]' % i) is True for i in range(1, 5)), (all106('foughtG', 3), ce('turns'), ce('withLines'), [bf.eval('brokeG[%d]' % i) for i in range(1, 5)]))
+G106 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('106h the guide says it: the speed\'s menu between the two sides, the way\'s beside it, and a line for each card a turn touched',
+      "The speed's menu, between the two sides, plays a fight two or four times as fast." in G106 and "The menu beside the speed's gives it to your hand instead:" in G106 and "and once it has acted, what came of it, a line for each card it touched." in G106)
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

@@ -12682,7 +12682,7 @@ end
 --     unless that menu says by hand (AR.TURNS, "rules" again).
 -- `turn`, `sub`, `round`: of a step (the wait between two turns, between
 -- two events of one turn, and what a new round adds).
-AR.BEAT = { leaves = { venom = "poison", bane = "poison", plague = "weak", hex = "blind" }, turn = 2, sub = 0.3, round = 1.2, w = 128, rowH = 20, gap = 2, bigH = 58, top = 34, most = 20, done = 0.35, faint = 0.4, lit = 0.6, midH = 38, pip = 15, cardPip = 20, pipAt = 6, pipDone = 0.4 }
+AR.BEAT = { leaves = { venom = "poison", bane = "poison", plague = "weak", hex = "blind" }, turn = 2, sub = 0.3, round = 1.2, w = 128, rowH = 20, gap = 2, bigH = 58, top = 34, most = 20, done = 0.35, faint = 0.4, lit = 0.6, midH = 38, resY = 39, lineH = 12, lines = 7, pip = 15, cardPip = 20, pipAt = 6, pipDone = 0.4 }
 AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27, pop = 0.5, grow = 0.9, ring = 0.9, num = 12,
     -- (the fight's older events, and the mark each puts on a card as it is
     -- said: 0.1.1050; a guard is on the one who guards)
@@ -12946,7 +12946,7 @@ function AR.StripStep(e, at)
     local mine = ev and ev[at] == e
     local R = S.strip
     if type(e.order) == "table" or not R or R.r ~= e.r then
-        R = { r = e.r, rows = {}, res = {}, fell = {} }
+        R = { r = e.r, rows = {}, res = {}, subs = {}, fell = {} }
         for j, i in ipairs(type(e.order) == "table" and e.order or { e.by }) do R.rows[j] = { i = i, st = "wait" } end
         R.lit = AR.BEAT.lit
         S.strip = R
@@ -12965,10 +12965,10 @@ function AR.StripStep(e, at)
         end
         for j = 1, found - 1 do R.rows[j].st = "done" end
         R.rows[found].st = "now"
-        R.cur, R.tn, R.by, R.res = found, e.tn, e.by, {}
+        R.cur, R.tn, R.by, R.res, R.subs = found, e.tn, e.by, {}, {}
         R.turn = mine and AR.TurnOf(ev, at) or AR.TurnOf({ e }, 1)
-        -- (the row keeps what it did and what came of it)
-        R.rows[found].turn, R.rows[found].res = R.turn, R.res
+        -- (the row keeps what it did and what came of it, and to whom)
+        R.rows[found].turn, R.rows[found].res, R.rows[found].subs = R.turn, R.res, R.subs
     elseif R.asked then
         -- (the turn the table asked about: now it is known what it was)
         R.turn = mine and AR.TurnOf(ev, at) or AR.TurnOf({ e }, 1)
@@ -12977,8 +12977,80 @@ function AR.StripStep(e, at)
     R.asked = nil
     if e.k == "down" and plain(e.t) then R.fell[e.t] = true end
     local word, col = AR.TurnResult(e)
-    if word and e.by ~= nil then R.res[#R.res + 1] = hex(col) .. word .. "|r" end
+    if word and e.by ~= nil then
+        R.res[#R.res + 1] = hex(col) .. word .. "|r"
+        AR.StripSub(R, e, R.res[#R.res])
+    end
     return R
+end
+-- A LINE FOR EACH ONE A TURN WAS ABOUT (0.1.1118; `AR.TARGET_LINES = nil`:
+-- one line, as before). The player, with pictures of two rows that read
+-- "-9 Burn -5 Burn -8 B..." and five "-1" marks cut short: "is there a
+-- better and more readable way to represent these multi-targets?", and of
+-- the three ways drawn (each thing once; totals; a line per target):
+-- "Build C". What came of a turn was one line, every event's word after
+-- the last, cut where the row ended; whose "-9" it was stood nowhere. Now
+-- the words are kept by the one each is about (`R.subs`: the one hit,
+-- healed, marked or fallen; the one acting for what it does to itself),
+-- in the order they were first said, and a turn that was about more than
+-- one has a line for each: the name left, dim, what it got right. A turn
+-- about one keeps its one line (the row's second line already names it).
+-- `lines`: the most a row shows, the last then saying how many more.
+AR.TARGET_LINES = true
+function AR.StripSub(R, e, w)
+    if type(R) ~= "table" or type(R.subs) ~= "table" or type(e) ~= "table" or w == nil then return nil end
+    local who = plain(e.t) and e.t or (plain(e.a) and e.a or e.by)
+    if who == nil then return nil end
+    for _, s in ipairs(R.subs) do
+        if s.i == who then
+            s[#s + 1] = w
+            return s
+        end
+    end
+    R.subs[#R.subs + 1] = { i = who, w }
+    return R.subs[#R.subs]
+end
+-- The lines of a turn, { name, what it got }; nil where it was about one.
+function AR.StripLines(subs, all)
+    if not AR.TARGET_LINES or type(subs) ~= "table" or #subs < 2 then return nil end
+    local most, out = AR.BEAT.lines, {}
+    for j, s in ipairs(subs) do
+        if j > most then break end
+        out[j] = { AR.Shown(type(all) == "table" and all[s.i] or nil) or "", table.concat(s, " ") }
+    end
+    if #subs > most then out[most] = { "+" .. (#subs - most + 1), "" } end
+    return out
+end
+-- (a row's lines drawn: each by its two top corners, the name cut where
+-- what it got begins)
+function AR.StripRowLines(r, L)
+    local B = AR.BEAT
+    r.tl = r.tl or {}
+    for k, ln in ipairs(L or {}) do
+        local t = r.tl[k]
+        if not t then
+            t = { n = text(r, 9, false, T.textDim), v = text(r, 9, true) }
+            t.n:SetJustifyH("LEFT")
+            t.n:SetWordWrap(false)
+            t.v:SetJustifyH("RIGHT")
+            t.v:SetWordWrap(false)
+            r.tl[k] = t
+        end
+        local y = -(B.resY + (k - 1) * B.lineH)
+        t.v:ClearAllPoints()
+        t.v:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, y)
+        t.v:SetText(ln[2])
+        t.n:ClearAllPoints()
+        t.n:SetPoint("TOPLEFT", r, "TOPLEFT", 8, y)
+        t.n:SetPoint("TOPRIGHT", t.v, "TOPLEFT", -4, 0)
+        t.n:SetText(ln[1])
+        t.n:Show()
+        t.v:Show()
+    end
+    for k = #(L or {}) + 1, #r.tl do
+        r.tl[k].n:Hide()
+        r.tl[k].v:Hide()
+    end
 end
 -- By hand, a card of yours is asked what it does (`q`, the fight's
 -- question): the strip shows the round and that card's row as the one
@@ -12998,9 +13070,10 @@ function AR.StripMake()
     if win.strip ~= nil then return win.strip end
     win.strip = false
     local L, B = AR.Layout, AR.BEAT
+    local top = B.top + (AR.CTL and AR.CTL.row or 0)
     local P = CreateFrame("Frame", nil, win)
-    P:SetSize(B.w, L.panelH - B.top)
-    P:SetPoint("TOP", win, "TOPLEFT", (L.partyX + L.partyW + L.bossX) / 2, -(L.top + B.top))
+    P:SetSize(B.w, L.panelH - top)
+    P:SetPoint("TOP", win, "TOPLEFT", (L.partyX + L.partyW + L.bossX) / 2, -(L.top + top))
     P:SetFrameLevel(win:GetFrameLevel() + 3)
     P.rows = {}
     for j = 1, B.most do
@@ -13056,16 +13129,19 @@ function AR.StripPaint()
         return false
     end
     local B, all = AR.BEAT, S.all or {}
-    local function high(st, lv)
+    -- (a row acting or done is as high as its lines: AR.StripLines)
+    local function high(st, lv, x)
         if st == "out" or (lv >= 1 and st == "done") or (lv >= 2 and st == "wait") then return B.rowH end
-        return (st == "now" or st == "done") and B.bigH or B.midH
+        if st ~= "now" and st ~= "done" then return B.midH end
+        local Ls = x and AR.StripLines((st == "now" and R.subs) or x.subs, all) or nil
+        return B.bigH + (Ls and (#Ls - 1) * B.lineH or 0)
     end
     local function stOf(x) return (R.fell[x.i] and x.st ~= "now") and "out" or x.st end
-    local room, tight = AR.Layout.panelH - B.top, 0
+    local room, tight = AR.Layout.panelH - B.top - (AR.CTL and AR.CTL.row or 0), 0
     for lv = 0, 2 do
         local need = 0
         for j, x in ipairs(R.rows) do
-            if j <= B.most then need = need + high(stOf(x), lv) + B.gap end
+            if j <= B.most then need = need + high(stOf(x), lv, x) + B.gap end
         end
         tight = lv
         if need - B.gap <= room then break end
@@ -13079,7 +13155,7 @@ function AR.StripPaint()
         local foe = i > #(S.party or {})
         local side = foe and RED or T.accent
         local now = st == "now"
-        local h = high(st, tight)
+        local h = high(st, tight, x)
         r:ClearAllPoints()
         r:SetPoint("TOP", P, "TOP", 0, -y)
         r:SetHeight(h)
@@ -13112,8 +13188,10 @@ function AR.StripPaint()
         local wc = now and GOLD or T.text
         r.what:SetTextColor(wc[1], wc[2], wc[3])
         r.what:SetShown(h >= B.midH)
-        r.res:SetShown(h >= B.bigH)
+        local Ls = h >= B.bigH and AR.StripLines((now and R.subs) or x.subs, all) or nil
+        r.res:SetShown(h >= B.bigH and not Ls)
         if h >= B.bigH then r.res:SetText(table.concat((now and R.res) or x.res or {}, "  ")) end
+        AR.StripRowLines(r, Ls)
         r.st, r.i, r.n, r.plan = st, i, j, (st == "wait") and o or nil
         r:SetAlpha((st == "done" or st == "out") and B.done or 1)
         r:Show()
@@ -13399,21 +13477,102 @@ function AR.StepOne()
     AR.RoundControls()
     return n
 end
+-- THE FIGHT'S CONTROLS ARE ONE ROW OF MARKS (0.1.1118; `AR.CTL = nil`: the
+-- two menus and the two pills in words, three rows at the foot of the room
+-- between the sides, as before). The player, choosing the line for each
+-- target: "let's also move the "By rules", "Speed x1", "Play", and "Step"
+-- buttons to make room. also, we can probably icon those." So: one row
+-- under the round's number, about the middle: the way's menu (a pointer:
+-- by hand; a book: by rules), the speed's ("1x"), and in a fight Play or
+-- Pause and Step as marks. Each says its name when pointed at. Play is the
+-- light pill while the fight is held, since it now holds itself at every
+-- round's end. The strip begins under the row and has the room's whole
+-- foot. Where the row stands and the marks are this thread's.
+AR.CTL = { row = 22, y = 30, h = 18, gap = 3, icon = 11, pill = 24, pad = 12, dark = { 0.08, 0.08, 0.09 },
+    ways = { hand = "micro_pointer", rules = "micro_journal" } }
+function AR.CtlFaces()
+    local C = AR.CTL
+    for _, o in ipairs(AR.SPEEDS) do o.face = C and (tostring(o.k) .. "x") or nil end
+    for _, o in ipairs(AR.TURN_WAYS) do o.face = C and AR.Ico(C.ways[o.key], T.text, C.icon) or nil end
+end
+-- (what one of them is called: a pill's `tip`, a menu's choice as its list has it)
+function AR.CtlTip(b)
+    local tip = b.tip
+    if not tip and type(b.opts) == "table" and type(b.opts.get) == "function" then
+        local ok, cur = pcall(b.opts.get)
+        for _, o in ipairs(b.opts.options()) do
+            if ok and o.key == cur then tip = o.label end
+        end
+    end
+    if not str(tip) then return false end
+    return AR.ShowTip(b, { { tip, 1, 1, 1 } })
+end
+function AR.CtlHook(b)
+    local enter, leave = b:GetScript("OnEnter"), b:GetScript("OnLeave")
+    b:SetScript("OnEnter", function(self)
+        if enter then enter(self) end
+        AR.CtlTip(self)
+    end)
+    b:SetScript("OnLeave", function(self)
+        if leave then leave(self) end
+        GameTooltip:Hide()
+    end)
+end
+-- (the row laid out by its pieces' widths: the two menus, and in a fight
+-- the two pills after them)
+function AR.CtlPlace()
+    local C = AR.CTL
+    if not C or not win or not win.speed or not win.turns then return false end
+    local L = AR.Layout
+    local fight = S.state == "fight" and win.pause ~= nil and win.stepOne ~= nil
+    local all = (win.turns:GetWidth() or 0) + C.gap + (win.speed:GetWidth() or 0)
+    if fight then all = all + C.gap + (win.pause:GetWidth() or 0) + C.gap + (win.stepOne:GetWidth() or 0) end
+    win.turns:ClearAllPoints()
+    win.turns:SetPoint("TOPLEFT", win, "TOPLEFT", (L.partyX + L.partyW + L.bossX) / 2 - all / 2, -(L.top + C.y))
+    win.speed:ClearAllPoints()
+    win.speed:SetPoint("LEFT", win.turns, "RIGHT", C.gap, 0)
+    if win.pause and win.stepOne then
+        win.pause:ClearAllPoints()
+        win.pause:SetPoint("LEFT", win.speed, "RIGHT", C.gap, 0)
+        win.stepOne:ClearAllPoints()
+        win.stepOne:SetPoint("LEFT", win.pause, "RIGHT", C.gap, 0)
+    end
+    return all
+end
 function AR.RoundControls()
     if not win or not win.pause then return end
     local on = S.state == "fight"
     win.pause:SetShown(on)
     win.stepOne:SetShown(on)
-    win.pause:SetLabel(S.paused and "Play" or "Pause")
+    local C = AR.CTL
+    if not C then
+        win.pause:SetLabel(S.paused and "Play" or "Pause")
+        return
+    end
+    local held = S.paused and true or false
+    win.pause.primary = (on and held) or nil
+    win.pause.tip = held and "Play" or "Pause"
+    win.pause:SetLabel(AR.Ico(held and "micro_play" or "micro_pause", held and C.dark or T.text, C.icon), C.pill)
+    if win.pause.Repaint then win.pause:Repaint() end
+    local okP, errP = pcall(AR.CtlPlace)
+    if not okP and MinimalUIDB then MinimalUIDB.arenactlfail = tostring(errP) end
 end
--- (the two pills, over the way's menu)
+-- (the two pills, over the way's menu; with AR.CTL beside the menus)
 function AR.MakePause()
-    win.pause = ns.Pill(win, "Pause", function() AR.Pause() end, { h = 18, pad = 9, minW = 60 })
-    win.pause:SetPoint("BOTTOMRIGHT", win.turns, "TOP", -3, 8)
+    local C = AR.CTL
+    win.pause = ns.Pill(win, "Pause", function() AR.Pause() end, C and { h = C.h, pad = C.pad, minW = C.pill } or { h = 18, pad = 9, minW = 60 })
     win.pause:SetFrameLevel(win:GetFrameLevel() + 3)
-    win.stepOne = ns.Pill(win, "Step", function() AR.StepOne() end, { h = 18, pad = 9, minW = 50 })
-    win.stepOne:SetPoint("BOTTOMLEFT", win.turns, "TOP", 3, 8)
+    win.stepOne = ns.Pill(win, "Step", function() AR.StepOne() end, C and { h = C.h, pad = C.pad, minW = C.pill } or { h = 18, pad = 9, minW = 50 })
     win.stepOne:SetFrameLevel(win:GetFrameLevel() + 3)
+    if not C then
+        win.pause:SetPoint("BOTTOMRIGHT", win.turns, "TOP", -3, 8)
+        win.stepOne:SetPoint("BOTTOMLEFT", win.turns, "TOP", 3, 8)
+        return
+    end
+    win.stepOne.tip = "Step"
+    win.stepOne:SetLabel(AR.Ico("micro_step", T.text, C.icon), C.pill)
+    AR.CtlHook(win.pause)
+    AR.CtlHook(win.stepOne)
 end
 function AR.Step(e, quiet)
     -- (one more of a pack: on its card before anything is said of it)
@@ -13991,6 +14150,7 @@ end
 -- THE SPEED'S MENU, under "VS" (see THE PACE). A choice among ways, so a
 -- dropdown; kept in the settings; it takes at once, in a fight too.
 function AR.MakeSpeed()
+    AR.CtlFaces()
     win.speed = ns.Dropdown(win, {
         options = function() return AR.SPEEDS end,
         get = function() return (select(2, AR.Speed())) end,
@@ -13998,10 +14158,11 @@ function AR.MakeSpeed()
             if AR.db then AR.db.speed = key end
             AR:Refresh()
         end,
-        h = 16, font = 9, minW = 78, menuW = 96,
+        h = AR.CTL and AR.CTL.h or 16, font = 9, minW = AR.CTL and 0 or 78, menuW = 96,
     })
-    -- (at the foot of the room between the sides, 0.1.1013; under VS until then)
-    win.speed:SetPoint("BOTTOM", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + PANEL_H - PAD))
+    -- (at the foot of the room between the sides, 0.1.1013; under VS until
+    -- then; with AR.CTL in the row at its head: AR.CtlPlace)
+    if not AR.CTL then win.speed:SetPoint("BOTTOM", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + PANEL_H - PAD)) end
     win.speed:SetFrameLevel(win:GetFrameLevel() + 3)
 end
 -- THE WAY'S MENU, over the speed's: by hand or by rules (see TURNS BY HAND).
@@ -14014,14 +14175,29 @@ function AR.MakeTurns()
             AR.TurnWay()
             AR:Refresh()
         end,
-        h = 16, font = 9, minW = 78, menuW = 96,
+        h = AR.CTL and AR.CTL.h or 16, font = 9, minW = AR.CTL and 0 or 78, menuW = 96,
     })
-    win.turns:SetPoint("BOTTOM", win.speed, "TOP", 0, 6)
+    if not AR.CTL then win.turns:SetPoint("BOTTOM", win.speed, "TOP", 0, 6) end
     win.turns:SetFrameLevel(win:GetFrameLevel() + 3)
     local okP, errP = pcall(AR.MakePause)
     if not okP then
         win.pause, win.stepOne = nil, nil
         if MinimalUIDB then MinimalUIDB.arenaroundfail = tostring(errP) end
+    end
+    if AR.CTL then
+        local okC, errC = pcall(function()
+            AR.CtlHook(win.turns)
+            AR.CtlHook(win.speed)
+            AR.CtlPlace()
+        end)
+        if not okC then
+            -- (a fault costs the row, not the menus: they stand where they stood)
+            if MinimalUIDB then MinimalUIDB.arenactlfail = tostring(errC) end
+            win.speed:ClearAllPoints()
+            win.speed:SetPoint("BOTTOM", win, "TOPLEFT", (PARTY_X + PARTY_W + BOSS_X) / 2, -(TOP + PANEL_H - PAD))
+            win.turns:ClearAllPoints()
+            win.turns:SetPoint("BOTTOM", win.speed, "TOP", 0, 6)
+        end
     end
 end
 -- A panel's look: its edge and its fill.
