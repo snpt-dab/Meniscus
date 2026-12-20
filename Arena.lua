@@ -3466,27 +3466,34 @@ function AR.Battle(party, boss, rng, tell, choose)
     -- statuses under the names the new ones have, a stun and a guard too.
     local function snap()
         if not ev or #ev == 0 then return end
-        local res = {}
+        -- (`e.amt`, 0.1.1121: what each is worth, where it has a number:
+        -- { [fighter] = { status = amount } }: AR.AMOUNTS)
+        local res, amt = {}, {}
         for i = 1, N do
             local s = st[i]
             if not out(i) then
-                local t
-                local function add(k, v)
+                local t, u
+                local function add(k, v, w)
                     if plain(v) and v > 0 then
                         t = t or {}
                         t[k] = v
+                        if plain(w) and w > 0 then
+                            u = u or {}
+                            u[k] = w
+                        end
                     end
                 end
-                add("poison", s.tick)
+                add("poison", s.tick, s.tickDmg)
                 add("weak", s.weak)
                 add("blind", s.hexed)
                 add("guard", s.guard)
                 add("stun", s.stunned == true and 1 or s.stunned)
-                for k, x in pairs(s.fx) do add(k, x.n) end
-                res[i] = t
+                for k, x in pairs(s.fx) do add(k, x.n, x.v) end
+                res[i], amt[i] = t, u
             end
         end
         ev[#ev].sts = res
+        ev[#ev].amt = amt
     end
     -- (rows: who stands behind, who has reach, how quick each is)
     local back, reach, quick = {}, {}, {}
@@ -3555,7 +3562,7 @@ function AR.Battle(party, boss, rng, tell, choose)
             local x = s.fx[k]
             if AR.FX_KEEP and x and x.v and v and x.v > v then turns = x.n else s.fx[k] = { n = turns, v = v, by = mine and a or nil, r = mine and round or nil } end
         end
-        say({ k = "fx", a = a, t = t, fx = k, n = turns })
+        say({ k = "fx", a = a, t = t, fx = k, n = turns, v = (k == "poison" and s.tickDmg) or (s.fx[k] and s.fx[k].v) or nil })
     end
     local function wear(s)
         for k, x in pairs(s.fx) do
@@ -4244,7 +4251,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                         if (A.keys.venom or A.keys.bane) and him.tick == 0 and rng() < AR.TAINT / me.blows and not AR.Shrugs(st, t, rng) then
                             him.tick = A.keys.venom and 3 or 2
                             him.tickDmg = max(1, floor(A.atk * pace * (A.keys.venom and 0.25 or 0.2) * edge(a, t)))
-                            say({ k = A.keys.venom and "venom" or "bane", a = a, t = t, n = him.tick })
+                            say({ k = A.keys.venom and "venom" or "bane", a = a, t = t, n = him.tick, v = him.tickDmg })
                         end
                         if A.keys.plague and him.weak == 0 and rng() < AR.TAINT / me.blows and not AR.Shrugs(st, t, rng) then
                             him.weak = 3
@@ -4386,7 +4393,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                             elseif act == "venom" or act == "bane" then
                                 him.tick = act == "venom" and 3 or 2
                                 him.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2) * edge(a, t) * far(a) * pw))
-                                say({ k = act, a = a, t = t, n = him.tick })
+                                say({ k = act, a = a, t = t, n = him.tick, v = him.tickDmg })
                             elseif act == "plague" then
                                 him.weak = 3
                                 say({ k = "plague", a = a, t = t, n = him.weak })
@@ -13427,8 +13434,16 @@ end
 -- `grow`) and each has a ring in its own colour; and cooldowns cut are an
 -- event of their own ("cool": the discs of the one it was for count down
 -- at once, and a spiral with "-1" rises). The looks: Claude's.
-function AR.StsAdd(i, k, n)
+function AR.StsAdd(i, k, n, v)
     if not (plain(i) and str(k) and plain(n) and n > 0) then return false end
+    -- (what it is worth, beside it: AR.AMOUNTS; none where the event has none)
+    local amt = {}
+    for j, t in pairs(type(S.amt) == "table" and S.amt or {}) do amt[j] = t end
+    local mine = {}
+    for kk, x in pairs(type(amt[i]) == "table" and amt[i] or {}) do mine[kk] = x end
+    mine[k] = plain(v) and v > 0 and v or nil
+    amt[i] = mine
+    S.amt = amt
     local now = {}
     for j, t in pairs(type(S.sts) == "table" and S.sts or {}) do now[j] = t end
     local row = {}
@@ -13479,7 +13494,7 @@ function AR.ChipsRun(c, dt)
     end
     return n
 end
-function AR.Chips(c, t)
+function AR.Chips(c, t, amt)
     if type(c) ~= "table" then return 0 end
     local H = AR.CHIP
     local list = {}
@@ -13518,6 +13533,7 @@ function AR.Chips(c, t)
         end
         if b then
             b.k, b.n = k, k and t[k] or nil
+            b.v = k and type(amt) == "table" and amt[k] or nil
             b:SetShown(k ~= nil)
             if k then
                 local m = H.mark[k]
@@ -13538,11 +13554,39 @@ function AR.Chips(c, t)
     for _, k in ipairs(list) do c.chipHad[k] = true end
     return min(#list, H.most)
 end
+-- WHAT A MARK DOES, WITH ITS NUMBER (0.1.1121; `AR.AMOUNTS = nil`: as it
+-- was). The player, of a Bleed that said "Is bleeding" and a Regen that
+-- said "Is recovering": "is there any way we can instead say "bleeding for
+-- N damage per round" "recovery N health per round"". READ: the fight knew
+-- the number (a hurt by the round: `fx.v`, a poison's `tickDmg`) and said
+-- only how long each thing lasts (`e.sts`). So it says the number beside
+-- it (`e.amt` on the same events, `v` on the event a thing lands with),
+-- the table keeps it (`S.amt`, AR.StsAdd), a mark holds it (`b.v`) and its
+-- tooltip's last line is written with it. "Per round" is true of both: a
+-- hurt takes its number and a Regen gives its own once in each round, in
+-- the holder's first turn of it. The others that have a number say it the
+-- same way (a Shield what it still stops, the shares as an ability's own
+-- line has them): this thread's. One without a number says what it said.
+AR.AMOUNTS = true
+function AR.MarkSays(k, v)
+    local fx = AR.FX[k or ""]
+    if not fx or not plain(v) or v <= 0 then return nil end
+    local n = max(1, floor(v + 0.5))
+    if fx.dot then return fx.is:sub(4, 4):upper() .. fx.is:sub(5) .. " for " .. n .. " damage per round" end
+    if k == "regen" then return "Recovering " .. n .. " health per round" end
+    if k == "shield" then return "Stops the next " .. n .. " damage" end
+    if k == "ward" then return "Takes " .. AR.Pct(v) .. " less" end
+    if k == "mark" then return "Takes " .. AR.Pct(v) .. " more" end
+    if k == "might" then return "Hits " .. AR.Pct(v) .. " harder" end
+    if k == "blur" then return "Missed " .. AR.Pct(v) .. " more" end
+    if k == "thorns" then return "Returns " .. AR.Pct(v) .. " of attacks" end
+    return nil
+end
 function AR.ChipTip(b)
     local m = b and b.k and AR.CHIP.mark[b.k]
     if not m then return false end
     local fx = AR.FX[b.k]
-    local is = m[4] or (fx and fx.is and (fx.is:sub(1, 1):upper() .. fx.is:sub(2))) or nil
+    local is = (AR.AMOUNTS and AR.MarkSays(b.k, b.v)) or m[4] or (fx and fx.is and (fx.is:sub(1, 1):upper() .. fx.is:sub(2))) or nil
     -- (a guard and a boon last rounds, an affliction its holder's turns)
     local unit = m[5] or ((fx and not fx.bad) and "round") or "turn"
     local rows = { { (m[3] or (fx and fx.word) or b.k), m[2][1], m[2][2], m[2][3] }, { AR.Ico("micro_hearth") .. " " .. tostring(b.n) .. " " .. unit .. (b.n == 1 and "" or "s"), 0.86, 0.86, 0.9 } }
@@ -13554,7 +13598,7 @@ function AR.ChipsPaint()
     local sts = S.sts
     for i = 1, #(S.all or {}) do
         local c = cardOf(i)
-        if c then AR.Chips(c, type(sts) == "table" and sts[i] or nil) end
+        if c then AR.Chips(c, type(sts) == "table" and sts[i] or nil, type(S.amt) == "table" and S.amt[i] or nil) end
     end
 end
 -- An event of the fight, for the strip and the marks. `quiet`: skipped to
@@ -13563,9 +13607,9 @@ function AR.RoundStep(e, quiet)
     if type(e) ~= "table" then return end
     AR.StripStep(e, S.at)
     local landed = false
-    if type(e.sts) == "table" then S.sts = e.sts
-    elseif e.k == "fx" then landed = AR.StsAdd(e.t, e.fx, e.n)
-    elseif AR.CHIP.lands[e.k or ""] then landed = AR.StsAdd(e.k == "guard" and e.a or e.t, AR.CHIP.lands[e.k], e.n) end
+    if type(e.sts) == "table" then S.sts, S.amt = e.sts, type(e.amt) == "table" and e.amt or nil
+    elseif e.k == "fx" then landed = AR.StsAdd(e.t, e.fx, e.n, e.v)
+    elseif AR.CHIP.lands[e.k or ""] then landed = AR.StsAdd(e.k == "guard" and e.a or e.t, AR.CHIP.lands[e.k], e.n, e.v) end
     if e.k == "down" and plain(e.t) and type(S.sts) == "table" then S.sts[e.t] = nil end
     if quiet then return end
     -- (a fault in the strip's drawing is written down; the marks are drawn)
@@ -13577,6 +13621,7 @@ end
 -- table is the deck's again (`ready`: the strip goes too).
 function AR.RoundEnd(ready)
     S.paused, S.sts, S.sndTurn, S.sndDown = nil, nil, nil, nil
+    S.amt = nil
     for i = 1, #cards do
         if cards[i].chips then AR.Chips(cards[i], nil) end
     end
@@ -16246,7 +16291,7 @@ end
 -- there is nobody's. All the looks, times, words and what counts for the
 -- star: Claude's. AR.VICTORY = nil is the table as it was.
 AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE" }, size = 34, band = 72, into = 0.16, from = 1.5, hold = 1.3, out = 0.45,
-    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, across = true, w = 712, row = 22, bar = 80, pick = 170, xpBar = 60,
+    gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, across = true, part = true, w = 712, row = 22, bar = 80, pick = 170, xpBar = 60,
     top = 58, rule = 13, heads = 18, rows = 34,
     x = { name = 34, nameW = 150, bar = 192, dealt = 330, taken = 386, prevented = 456, healed = 512, lvl = 556, xp = 562, got = 698 } }
 -- What is seen of the word `t` seconds in: how strong, and how large;
@@ -16328,7 +16373,7 @@ end
 -- lines reads differently (AR.AbilLines); one whose lines do not change
 -- with its level shows none (some of those do grow in the fight: their
 -- lines do not say it yet, noted before).
-AR.UPS = { k = 0.62, slot = 125, aslot = 140, most = 5, words = 13, arrow = 8, agap = 3, line = 12, head = 18, gap = 6, after = 12,
+AR.UPS = { k = 0.62, slot = 125, aslot = 140, most = 5, words = 13, arrow = 8, agap = 3, tips = true, line = 12, head = 18, gap = 6, after = 12,
     stats = { { "Health", "hp" }, { "Attack", "atk" }, { "Spell", "spell", "int" }, { "Healing", "heal", "spi" } } }
 -- A LINE UNDER A CARD IS PIECES IN A ROW (0.1.1117): "Health 16", the
 -- arrow, "21" brighter; a level's in gold; a word alone in the middle.
@@ -16460,11 +16505,65 @@ function AR.UpsOf(with, rows)
             local okF, f = pcall(AR.OfCard, cards[g.i or 0], AR.scale or 1)
             local ok, lines = pcall(AR.UpAbil, okF and f or nil, g.item)
             na = na + 1
-            ups[#ups + 1] = { item = g.item, own = g.own and true or nil, i = g.i, of = (rows and rows[g.i or 0]) and rows[g.i].name or "", lines = ok and lines or {} }
+            ups[#ups + 1] = { item = g.item, own = g.own and true or nil, i = g.i, of = (rows and rows[g.i or 0]) and rows[g.i].name or "", lines = ok and lines or {},
+                f = okF and type(f) == "table" and f or nil }
             asCard[g] = true
         end
     end
     return ups, asCard
+end
+-- WHAT ROSE CAN BE POINTED AT (0.1.1121; `AR.UPS.tips = nil`: not). The
+-- player, of an ability's card on the report: "add a mouseover tooltip for
+-- the cards please". The cards there take no mouse (a card of the table's
+-- make would be picked, dragged and turned by it; an ability's would be
+-- slotted), so a frame of its own lies over each, which takes no click and
+-- shows what the same card shows elsewhere: an ability its tooltip at the
+-- level it has reached, for the card that has it (AR.AbilRows); a card its
+-- name and what it does (AR.CardLines), and nothing of clicks, there being
+-- none. A fault shows no tooltip and is written down.
+function AR.UpTip(h)
+    local u = h and h.u
+    if type(u) ~= "table" then return false end
+    if type(u.item) == "table" then
+        local lines = AR.AbilRows(u.item.d, AR.AbilWord(u.item), u.f, AR.AbilLv(u.item))
+        if u.own then lines[#lines + 1] = { "Innate", 0.5, 0.5, 0.54 } end
+        return AR.ShowTip(h, lines)
+    end
+    local f = u.f
+    if type(f) ~= "table" then return false end
+    local okL, lines = pcall(AR.CardLines, f)
+    AR.TipBeside(h)
+    GameTooltip:SetText(AR.Shown(f) or f.name, 1, 1, 1)
+    if f.label then GameTooltip:AddLine(f.name, 0.6, 0.6, 0.65) end
+    for _, l in ipairs(okL and lines or {}) do GameTooltip:AddLine(l, 0.86, 0.89, 0.94) end
+    GameTooltip:Show()
+    return true
+end
+-- (the frame over the `n`th of them: `w` by `h` at `x`, `y` of the box)
+function AR.UpHover(b, P, n, u, x, y, w, h)
+    P.tips = P.tips or {}
+    local t = P.tips[n]
+    if not t then
+        t = CreateFrame("Frame", nil, b.box)
+        t:SetFrameLevel(b.box:GetFrameLevel() + 20)
+        if t.EnableMouse then t:EnableMouse(true) end
+        if t.SetMouseClickEnabled then pcall(t.SetMouseClickEnabled, t, false) end
+        t:SetScript("OnEnter", function(self)
+            local ok, err = pcall(AR.UpTip, self)
+            if not ok then
+                GameTooltip:Hide()
+                if MinimalUIDB then MinimalUIDB.arenaupsfail = tostring(err) end
+            end
+        end)
+        t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        P.tips[n] = t
+    end
+    t.u = u
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", b.box, "TOPLEFT", x, -y)
+    t:SetSize(w, h)
+    t:Show()
+    return t
 end
 -- The section of it on the report `b`, from `top` down its box. Returns
 -- where what follows begins. With nothing risen: nothing, and `top`.
@@ -16479,6 +16578,8 @@ function AR.UpsShow(b, rep, top)
     end
     for _, c in ipairs(P.cards) do c:Hide() end
     for _, a in ipairs(P.abils) do a:Hide() end
+    for _, t in ipairs(P.tips or {}) do t:Hide() end
+    local nTip = 0
     for _, R in ipairs(P.rows) do
         R.l:Hide()
         R.r:Hide()
@@ -16522,6 +16623,10 @@ function AR.UpsShow(b, rep, top)
             AR.FlipOff(c)
             fillCard(c, u.f)
             pcall(AR.XpLineSync, c, u.f)
+            if U.tips then
+                nTip = nTip + 1
+                pcall(AR.UpHover, b, P, nTip, u, cx - CW * k / 2, top, CW * k, CH * k)
+            end
             most = max(most, cap(cx, top + CH * k + U.gap, u.lines, U.slot))
         end
         top = top + CH * k + U.gap + most * U.line + U.after
@@ -16542,6 +16647,10 @@ function AR.UpsShow(b, rep, top)
             a:SetPoint("TOPLEFT", b.box, "TOPLEFT", cx - AC_W / 2, -top)
             fillAbilCard(a, u.item, u.own)
             a:Show()
+            if U.tips then
+                nTip = nTip + 1
+                pcall(AR.UpHover, b, P, nTip, u, cx - AC_W / 2, top, AC_W, AC_H)
+            end
             -- (whose it is, then what changed)
             local lines = { { u.of, dim = true } }
             for _, l in ipairs(u.lines) do lines[#lines + 1] = l end
@@ -16842,6 +16951,14 @@ function AR.ReportMake()
         r.bar = tbl:CreateTexture(nil, "ARTWORK")
         r.bar:SetSize(1, 4)
         r.bar:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar, y - 4)
+        -- (ITS PART AS A NUMBER, 0.1.1121; `AR.VICTORY.part = nil`: the
+        -- line alone. The player: "can we write in a contribution score
+        -- value?" Its share of the party's whole score, in percent, after
+        -- its line: the five add up to a hundred, and the line (beside the
+        -- best one's) says the same thing. That it is the share and not
+        -- the score itself is this thread's.)
+        r.part = text(tbl, 10, false, T.textDim)
+        r.part:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar + V.bar + 6, y)
         for _, k in ipairs({ "dealt", "healed", "prevented", "taken", "lvl", "got" }) do
             r[k] = text(tbl, 10, k == "dealt" or k == "got" or k == "lvl", k == "taken" and T.textDim or nil)
             r[k]:SetPoint("TOPRIGHT", tbl, "TOPLEFT", X[k], y)
@@ -16928,6 +17045,11 @@ function AR.ReportShow(rep)
             r.bar:SetShown(part > 0)
             r.bar:SetWidth(max(1, V.bar * part))
             if d.mvp then r.bar:SetColorTexture(V.gold[1], V.gold[2], V.gold[3], 1) else r.bar:SetColorTexture(0.78, 0.78, 0.84, 0.9) end
+            local says = V.part and rep.top and plain(d.share)
+            r.part:SetShown(says and true or false)
+            r.part:SetText(says and (floor(d.share * 100 + 0.5) .. "%") or "")
+            local pc = d.mvp and V.gold or T.textDim
+            r.part:SetTextColor(pc[1], pc[2], pc[3])
             r.dealt:SetText(tostring(d.dealt))
             r.healed:SetText(d.healed > 0 and tostring(d.healed) or "")
             r.healed:SetTextColor(GREEN[1], GREEN[2], GREEN[3])

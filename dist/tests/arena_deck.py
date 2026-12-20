@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -11886,6 +11886,151 @@ check('108f made of what it is given: a mission\'s zone and step, by hand, a rel
       all(v is True for v in all108('madeE', 5)), (all108('madeE', 5), ce('#r2.e'), ce('r2.p[1].st'), ce('r2.p[1].arm')))
 check('108g kept: counted, the newest last, the oldest dropped past the most; begun anew where what is saved is no list; nothing with the switch off; a fault in the record is written down and the fight is settled all the same',
       all(v is True for v in all108('keptF', 5)) and all(v is True for v in all108('faultG', 2)), (all108('keptF', 5), all108('faultG', 2)))
+# 109. A MARK SAYS WHAT IT DOES WITH ITS NUMBER (0.1.1121). The player, of a Bleed whose tooltip said "Is bleeding" and a Regen's "Is recovering": "is there any way we can instead say "bleeding for N damage per round" "recovery N health per round"".
+ma = fresh()
+ce, cx = ma.eval, ma.execute
+def all109(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+old109 = { AR.AMOUNTS == nil, AMOUNTS == true }
+function tip(k, n, v) GameTooltip.lines = {}; AR.ChipTip({ k = k, n = n, v = v }); local out = {}; for _, l in ipairs(GameTooltip.lines) do out[#out + 1] = (tostring(l[1] or l):gsub("|T.-|t ?", "")) end; return table.concat(out, "|") end
+old109[3] = tip("bleed", 3, 4) == "3 turns|Is bleeding" and tip("regen", 2, 6) == "2 rounds|Is recovering"
+function K(v) return function() return v end end
+function fr(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function dummy() return fr("D", 1, 1e9, "back", 99, nil, { { w = "always", d = "withdraw" } }) end
+function P(d, w, name, hp, atk, agi) local keys, rules = {}, {}; for _, x in ipairs(type(d) == "table" and d or { d }) do keys[x] = true; rules[#rules + 1] = { w = w or "always", d = x } end; return fr(name or "P", hp or 1000, atk or 100, "front", agi or 50, keys, rules) end
+function E(name, row, hp, atk, keys) return fr(name or "E", hp or 100000, atk or 50, row or "front", 10, keys) end
+function run(party, foe, v, rounds) party[#party + 1] = dummy(); local was = AR.ROUNDS; AR.ROUNDS = rounds or 6; local r = AR.Battle(party, foe, type(v) == "function" and v or K(v or 0.5), true); AR.ROUNDS = was; return r end
+function first(res, k, t, fx) for _, e in ipairs(res.events) do if e.k == k and e.t == t and (not fx or e.fx == fx) then return e end end end
+-- (what the fight last said a thing on `t` is worth, at each time it said how long it lasts; "-" where it gave no number)
+function said(res, t, k) local out = {}; for _, e in ipairs(res.events) do if e.sts and e.sts[t] and e.sts[t][k] then out[#out + 1] = tostring(e.amt and e.amt[t] and e.amt[t][k] or "-") end end; return table.concat(out, ",") end
+-- a. THE FIGHT SAYS WHAT EACH IS WORTH: as it lands, and each time it says how long it lasts
+r1 = run({ P("gash", nil, "G", 1000, 100, 60) }, E(), nil, 3); f1, t1 = first(r1, "fx", 3, "bleed"), first(r1, "tick", 3)
+r2 = run({ P("lace", nil, "L", 1000, 100, 60) }, E(), nil, 3); f2, t2 = first(r2, "fx", 3, "poison"), first(r2, "tick", 3)
+po = P("oath", nil, "O", 1000, 100, 60); po.heal = 40; r3 = run({ po }, E("E", "front", 100000, 200), nil, 3); f3, t3 = first(r3, "fx", 1, "regen"), first(r3, "regen", 1)
+saidB, saidP, saidR = said(r1, 3, "bleed"), said(r2, 3, "poison"), said(r3, 1, "regen")
+fightA = { f1 ~= nil and t1 ~= nil and f1.v == t1.dmg and f1.v > 1 and f1.n == 3, saidB ~= "" and saidB:gsub(tostring(f1.v), ""):gsub(",", "") == "",
+  f2 ~= nil and t2 ~= nil and f2.v == t2.dmg and f2.v > 1 and saidP ~= "" and saidP:gsub(tostring(f2.v), ""):gsub(",", "") == "",
+  f3 ~= nil and f3.v > 1 and t3 ~= nil and t3.heal <= f3.v and saidR ~= "" and saidR:gsub(tostring(f3.v), ""):gsub(",", "") == "" }
+-- (one with no number has none: a guard, and a Weak)
+gd = said(r3, 1, "guard"); fightA[5] = gd ~= "" and gd:gsub("-", ""):gsub(",", "") == ""
+-- (the older way a poison lands: from a creature whose attacks leave it)
+function dose(res, own) local v, t; for _, e in ipairs(res.events) do if e.k == "venom" and not v and ((e.a <= 2) == own) then v = e end; if e.k == "tick" and e.fx == "poison" and v and not t and e.t == v.t then t = e end end; return v, t end
+v4, t4 = dose(run({ fr("V", 100000, 100, "front", 60, { venom = true }, { { w = "always", d = "venom" } }) }, E(), nil, 4), true)
+v5, t5 = dose(run({ P("maul", nil, "M", 100000, 100, 60) }, E("V", "front", 100000, 50, { venom = true }), AR.Rng(7), 14), false)
+fightA[6] = v4 ~= nil and t4 ~= nil and v4.v == t4.dmg and v4.v > 1 and v5 ~= nil and t5 ~= nil and v5.v == t5.dmg and v5.v > 1
+-- b. THE TOOLTIP'S LAST LINE IS WRITTEN WITH IT
+AR.AMOUNTS = AMOUNTS
+tipB = { tip("bleed", 3, 4) == "3 turns|Bleeding for 4 damage per round", tip("regen", 2, 6) == "2 rounds|Recovering 6 health per round", tip("poison", 1, 3) == "1 turn|Poisoned for 3 damage per round",
+  tip("burn", 2, 9) == "2 turns|Burning for 9 damage per round" and tip("rot", 2, 5) == "2 turns|Rotting for 5 damage per round",
+  tip("shield", 3, 12) == "3 rounds|Stops the next 12 damage", tip("ward", 2, 0.3) == "2 rounds|Takes 30% less" and tip("mark", 2, 0.15) == "2 turns|Takes 15% more",
+  tip("might", 3, 0.088) == "3 rounds|Hits 8.8% harder" and tip("blur", 1, 0.2) == "1 round|Missed 20% more" and tip("thorns", 2, 0.25) == "2 rounds|Returns 25% of attacks",
+  -- (no number, or one that is none: what it said; one that has no number to say: what it said)
+  tip("bleed", 3) == "3 turns|Is bleeding" and tip("bleed", 3, 0) == "3 turns|Is bleeding" and tip("regen", 2, "x") == "2 rounds|Is recovering",
+  tip("weak", 1, 5) == "1 turn|Hits softer" and tip("stun", 1, 5) == "1 turn|Loses its turn" and tip("guard", 2, 5) == "2 rounds|Takes the attacks, and less of them" and tip("seal", 2, 1) == "2 turns|Is sealed",
+  tip("bleed", 3, 4.6) == "3 turns|Bleeding for 5 damage per round" and AR.MarkSays("nothing", 3) == nil and AR.MarkSays(nil, 3) == nil }
+-- c. THE TABLE KEEPS IT beside how long: as a thing lands, and whole each time the fight says all of it
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+k1 = AR.Add(a, { id = 13 }, true); k2 = AR.Add(a, { id = 10 }, true); a.party = { k1.u, k2.u }; MEET_IDS = { 10, 12, 13 }
+AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+S.sts, S.amt = nil, nil
+AR.StsAdd(2, "bleed", 3, 7); keptC = { S.sts[2].bleed == 3 and S.amt[2].bleed == 7 }
+A0 = S.amt; AR.StsAdd(2, "weak", 2); keptC[2] = S.amt[2].weak == nil and S.amt[2].bleed == 7 and S.sts[2].weak == 2 and S.amt ~= A0 and A0[2].weak == nil
+A1 = S.amt; AR.StsAdd(2, "burn", 2, 3); keptC[2] = keptC[2] and S.amt[2].burn == 3 and S.amt[2].bleed == 7 and A1[2].burn == nil and A1[2] ~= S.amt[2]; AR.StsAdd(2, "burn", 2)
+AR.StsAdd(1, "regen", 2, 5); keptC[3] = S.amt[1].regen == 5 and S.amt[2].bleed == 7
+-- (the same thing again without a number: the old number is not kept for it)
+AR.StsAdd(2, "bleed", 3); keptC[4] = S.amt[2].bleed == nil and S.sts[2].bleed == 3
+AR.StsAdd(2, "bleed", 0, 9); keptC[5] = S.amt[2].bleed == nil
+-- (as the fight plays: an event a thing lands with, then all of it)
+S.sts, S.amt = nil, nil
+AR.RoundStep({ k = "fx", a = 1, t = 1, fx = "bleed", n = 3, v = 9 }); b1 = C[1].chips and C[1].chips[1]
+keptC[6] = b1 ~= nil and b1.k == "bleed" and b1.n == 3 and b1.v == 9 and b1.shown == true
+GameTooltip.lines = {}; b1.scripts.OnEnter(b1); keptC[7] = tostring(GameTooltip.lines[#GameTooltip.lines][1] or GameTooltip.lines[#GameTooltip.lines]) == "Bleeding for 9 damage per round"
+AR.RoundStep({ k = "venom", a = 6, t = 2, n = 3, v = 4 }); b2 = C[2].chips and C[2].chips[1]; keptC[8] = b2 ~= nil and b2.k == "poison" and b2.v == 4
+SN = { [1] = { regen = 2, bleed = 1 } }; AM = { [1] = { regen = 5 } }
+AR.RoundStep({ k = "cool", a = 1, t = 1, n = 1, sts = SN, amt = AM }); bb, br = C[1].chips[1], C[1].chips[2]
+keptC[9] = S.sts == SN and S.amt == AM and bb.k == "bleed" and bb.v == nil and br.k == "regen" and br.v == 5 and br.n == 2 and (C[2].chips[1].shown ~= true)
+-- (all of it said without the numbers: none are kept from before)
+AR.RoundStep({ k = "cool", a = 1, t = 1, n = 1, sts = { [1] = { regen = 1 } } }); keptC[10] = S.amt == nil and C[1].chips[1].k == "regen" and C[1].chips[1].v == nil
+GameTooltip.lines = {}; C[1].chips[1].scripts.OnEnter(C[1].chips[1]); keptC[11] = tostring(GameTooltip.lines[#GameTooltip.lines][1] or GameTooltip.lines[#GameTooltip.lines]) == "Is recovering"
+-- (a fight over: nothing kept for the next)
+S.amt = { [1] = { regen = 5 } }; AR.RoundEnd(); keptC[12] = S.amt == nil and S.sts == nil
+""")
+check('109a the older checks read a mark as it read; the game writes the number',
+      all(v is True for v in all109('old109', 3)), all109('old109', 3))
+check('109b the fight says what each thing is worth as it lands and each time it says how long it lasts: a Bleed and a poison what they take each round, a Regen what it gives; a poison from a creature\'s attacks too; a guard has no number',
+      all(v is True for v in all109('fightA', 6)), (all109('fightA', 6), ce('saidB'), ce('saidP'), ce('saidR'), ce('gd')))
+check('109c "Bleeding for 4 damage per round", "Recovering 6 health per round"; a poison, a burn and a rot the same; a Shield what it still stops; the shares as an ability\'s line has them; without a number, and for a mark that has none, what it said',
+      all(v is True for v in all109('tipB', 10)), (all109('tipB', 10), ce('tip("bleed", 3, 4)'), ce('tip("regen", 2, 6)'), ce('tip("might", 3, 0.088)'), ce('tip("shield", 3, 12)')))
+check('109d the table keeps the number beside how long: as a thing lands (an older event too), whole when the fight says all of it, none left over where it gives none or a fight ends; the mark holds it and its tooltip says it',
+      all(v is True for v in all109('keptC', 12)), all109('keptC', 12))
+
+# 110. THE REPORT'S CARDS CAN BE POINTED AT; A CARD'S PART AS A NUMBER (0.1.1121). The player, with a picture of the report and an ability's card on it: "add a mouseover tooltip for the cards please, and also can we write in a contribution score value?"
+rq = fresh(ZB, three=False)
+ce, cx = rq.eval, rq.execute
+def all110(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+PEEKING = false
+function near(p, q) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < 0.001 end
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); k3 = AR.Add(a, { id = 104, q = 2 }, true); a.party = { k1.u, k2.u, k3.u }
+k1.lv, k1.xp, k2.lv, k2.xp, k3.lv, k3.xp = 3, 0, 2, 5, 5, 0; k3.label = "Biter"; S.state = "ready"; AR:Refresh()
+AR.VICTORY = VICTORY; V = AR.VICTORY; X = V.x; AR.UPS = UPS; U = AR.UPS
+function rpt(with) return AR.ReportOf({ out = "win", won = true, events = {}, rounds = 1, fell = {}, left = {} }, { { name = "Pal" }, { name = "Mate" }, { name = "Third" } }, with) end
+W1 = { xp = 3, rose = { 1, 0, 1 }, cards = { k1, k2, k3 }, grew = { { i = 2, item = { d = "bolt", lv = 2 } }, { i = 1, item = { d = "halo", lv = 3 }, own = true } } }
+r1 = rpt(W1); AR.ReportShow(r1); B = win.report; P = B.ups; T = P.tips; c1, a1 = P.cards[1], P.abils[1]
+CWk, CHk = c1.w * U.k, c1.h * U.k
+x0 = (V.w - 2 * U.slot) / 2; xa = (V.w - 2 * U.aslot) / 2; top1 = V.top + U.head; top2 = -a1.point[5]
+-- a. a frame over each card that rose: where the card is and as large, taking the mouse and no click
+overA = { U.tips == true and type(T) == "table" and #T == 4 and T[1].shown == true and T[4].shown == true, T[1].u == r1.ups[1] and T[2].u == r1.ups[2] and T[3].u == r1.ups[3] and T[4].u == r1.ups[4],
+  T[1].point[1] == "TOPLEFT" and T[1].point[2] == B.box and near(T[1].point[4], x0 + U.slot / 2 - CWk / 2) and near(T[1].point[5], -top1) and near(T[1].w, CWk) and near(T[1].h, CHk) and near(T[2].point[4], x0 + 1.5 * U.slot - CWk / 2),
+  near(T[3].point[4], xa + U.aslot / 2 - a1.w / 2) and near(T[3].point[5], -top2) and T[3].w == a1.w and T[3].h == a1.h and near(T[4].point[4], xa + 1.5 * U.aslot - a1.w / 2),
+  T[1].parent == B.box and T[1].mouse == true and T[3].mouse == true and T[1].scripts.OnClick == nil and T[1].flevel > c1.flevel and T[3].flevel > a1.flevel,
+  r1.ups[3].f ~= nil and r1.ups[3].f.name == AR.OfCard(k2, 1).name and r1.ups[4].f.name == AR.OfCard(k1, 1).name }
+-- b. an ability's: its tooltip at the level it has reached, for the card that has it; its own says so
+function shown(h) GameTooltip.text, GameTooltip.lines, GameTooltip.shown = nil, {}, false; h.scripts.OnEnter(h); local out = { tostring(GameTooltip.text) }; for _, l in ipairs(GameTooltip.lines) do out[#out + 1] = tostring(l[1] or l) end; return table.concat(out, "|") end
+function rowsOf(d, item, f, lv, own) local out = {}; for _, l in ipairs(AR.AbilRows(d, AR.AbilWord(item), f, lv)) do out[#out + 1] = AR.TipUp(l[1]) end; if own then out[#out + 1] = "Innate" end; return table.concat(out, "|") end
+AB0 = AR.AbilRows; seenF = {}; AR.AbilRows = function(d, t, f, lv) seenF[#seenF + 1] = f; return AB0(d, t, f, lv) end
+s3, s4 = shown(T[3]), shown(T[4]); AR.AbilRows = AB0
+abilB = { s3 == rowsOf("bolt", r1.ups[3].item, r1.ups[3].f, 2) and s3:find("Bolt", 1, true) ~= nil and GameTooltip.shown == true, s3 ~= rowsOf("bolt", r1.ups[3].item, r1.ups[3].f, 1) and s3:find("110%", 1, true) ~= nil,
+  s4 == rowsOf("halo", r1.ups[4].item, r1.ups[4].f, 3, true) and s4:find("|Innate", 1, true) ~= nil and s3:find("Innate", 1, true) == nil and seenF[1] == r1.ups[3].f and seenF[1] ~= nil and seenF[2] == r1.ups[4].f }
+T[3].scripts.OnLeave(T[3]); abilB[4] = GameTooltip.shown == false
+-- c. a card's: its name (a label first, its creature under it) and what it does, and no word of clicks
+CL0 = AR.CardLines; AR.CardLines = function(f) return { "Does a thing", f.name .. " does another" } end
+GameTooltip.shown = false; s1 = shown(T[1]); up1 = GameTooltip.shown; s2 = shown(T[2]); f1, f2 = r1.ups[1].f, r1.ups[2].f
+function linesOf(f) local out = {}; for _, l in ipairs(AR.CardLines(f)) do out[#out + 1] = l end; return out end
+cardC = { up1 == true and #linesOf(f1) == 2 and s1 == table.concat({ f1.name, unpack(linesOf(f1)) }, "|"), f2.label == "Biter" and s2 == table.concat({ "Biter", f2.name, unpack(linesOf(f2)) }, "|"), s1:lower():find("click", 1, true) == nil and s2:lower():find("click", 1, true) == nil }
+AR.CardLines = CL0
+-- d. put away with what they lie over; none with the switch off; a fault shows nothing and is written down
+AR.ReportShow(rpt({ xp = 3, rose = { 0, 0, 1 }, cards = { k1, k2, k3 } })); offD = { T[1].shown == true and T[1].u.card == k3 and T[2].shown == false and T[3].shown == false and T[4].shown == false }
+AR.ReportShow(rpt({ xp = 3, rose = { 0, 0, 0 }, cards = { k1, k2, k3 } })); offD[2] = T[1].shown == false
+U.tips = nil; AR.ReportShow(r1); offD[3] = T[1].shown == false and T[3].shown == false and P.cards[1].shown == true; U.tips = true
+AR.ReportShow(r1); UT = AR.UpTip; AR.UpTip = function() error("tip broke") end; MinimalUIDB.arenaupsfail = nil; GameTooltip.shown = true
+okF = pcall(T[1].scripts.OnEnter, T[1]); offD[4] = okF == true and GameTooltip.shown == false and tostring(MinimalUIDB.arenaupsfail):find("tip broke", 1, true) ~= nil; AR.UpTip = UT
+offD[5] = AR.UpTip(nil) == false and AR.UpTip({}) == false and AR.UpTip({ u = {} }) == false
+-- e. A CARD'S PART AS A NUMBER after its line: its share of the party's whole, in percent; the best one's gold
+R = B.rows; partE = { V.part == true and R[1].part ~= nil and R[1].part.shown == false and R[2].part.shown == false }
+r9 = rpt(W1); r9.top = 2; sh = { 0.5, 0.304, 0.196 }; for i = 1, 3 do r9.rows[i].score, r9.rows[i].share, r9.rows[i].mvp = sh[i] * 4, sh[i], i == 1 or nil end
+AR.ReportShow(r9); TH = ns.Theme
+partE[2] = R[1].part.shown == true and R[1].part.text == "50%" and R[2].part.text == "30%" and R[3].part.text == "20%" and R[4].part.shown == false
+partE[3] = R[1].part.point[1] == "TOPLEFT" and R[1].part.point[2] == B.tbl and R[1].part.point[4] == X.bar + V.bar + 6 and R[1].part.point[5] == -V.rows and R[2].part.point[5] == -(V.rows + V.row) and X.bar + V.bar + 6 + 28 <= X.dealt - 24
+partE[4] = near(R[1].part.color[1], V.gold[1]) and near(R[1].part.color[3], V.gold[3]) and R[2].part.color[1] == TH.textDim[1] and R[2].part.color[3] == TH.textDim[3]
+-- (no score kept: no number; the switch off: the line alone)
+r9.top = nil; AR.ReportShow(r9); partE[5] = R[1].part.shown == false and R[1].part.text == ""
+r9.top = 2; r9.rows[2].share = nil; AR.ReportShow(r9); partE[6] = R[1].part.shown == true and R[2].part.shown == false
+r9.rows[2].share = 0.304; V.part = nil; AR.ReportShow(r9); partE[7] = R[1].part.shown == false and R[1].bar.shown == true; V.part = true
+""")
+check('110a a frame lies over each card that rose on the report, where the card is and as large, over it, taking the mouse and no click; a grown ability knows the card that has it',
+      all(v is True for v in all110('overA', 6)), all110('overA', 6))
+check('110b pointed at, an ability\'s card shows its tooltip at the level it has reached, for the card that has it; a card\'s own says so; it goes as the mouse leaves',
+      all(v is True for v in all110('abilB', 4)), (all110('abilB', 4), ce('s3'), ce('s4')))
+check('110c pointed at, a card shows its name (a label first, its creature under it) and what it does, and no word of clicks',
+      all(v is True for v in all110('cardC', 3)), (all110('cardC', 3), ce('s1'), ce('s2')))
+check('110d the frames are put away with what they lie over; none with the switch off; a fault shows nothing and is written down',
+      all(v is True for v in all110('offD', 5)), all110('offD', 5))
+check('110e a card\'s part as a number after its line: its share of the party\'s whole in percent, the best one\'s gold, clear of the damage beside it; none without a score or with the switch off',
+      all(v is True for v in all110('partE', 7)), (all110('partE', 7), ce('R[1].part.text'), ce('R[1].part.point[4]')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
