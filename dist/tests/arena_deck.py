@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -12170,6 +12170,98 @@ check('111h by hand: as a card is asked what it does, the heading is written wit
       hh.eval('handG[1]') is True and hh.eval('handG[2]') is True, (hh.eval('handG[1]'), hh.eval('handG[2]'), hh.eval('S.state')))
 check('111g a frame over the round\'s heading, taking no click, says what the number beside it is: "Agility this round", the average of everyone standing, and what being quicker gives; nothing where there is no number, where the heading is put away, or with the switch off',
       all(v is True for v in all111('tipF', 5)), (all111('tipF', 5), ce('t1'), ce('t2')))
+# 112. A LEVEL THAT ADDS SOMETHING (0.1.1123). The player, of a Rally +1 that read as at its first level: "what are we going to do about feeling cheated with Rally doesn't level up into anything new?", and of two larger levels offered: "let's instead add additional behavior to it. don't decrease round counts, just add functionality. your pick."
+lf = fresh()
+ce, cx = lf.eval, lf.execute
+def all112(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+AR.UPS = UPS
+NINE = { "rally", "quicken", "calm", "smoke", "daze", "bellow", "numb", "dread", "mute" }
+function near(p, q) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < 0.0001 end
+function K(v) return function() return v end end
+function fr(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function dummy() return fr("D", 1, 1e9, "back", 99, nil, { { w = "always", d = "withdraw" } }) end
+function P(d, w, name, hp, atk, agi) local keys, rules = {}, {}; for _, x in ipairs(type(d) == "table" and d or { d }) do keys[x] = true; rules[#rules + 1] = { w = w or "always", d = x } end; return fr(name or "P", hp or 1000, atk or 100, "front", agi or 50, keys, rules) end
+function E(name, row, hp, atk, keys, rules) return fr(name or "E", hp or 100000, atk or 50, row or "front", 10, keys, rules) end
+function run(party, foe, v, rounds) party[#party + 1] = dummy(); local was = AR.ROUNDS; AR.ROUNDS = rounds or 6; local r = AR.Battle(party, foe, type(v) == "function" and v or K(v or 0.5), true); AR.ROUNDS = was; return r end
+function fxs(res, k) local o = {}; for _, e in ipairs(res.events) do if e.k == "fx" and (not k or e.fx == k) then o[#o + 1] = e.a .. ">" .. e.t .. ":" .. e.fx .. "/" .. tostring(e.v) end end; return table.concat(o, " ") end
+function fight(d, lv, rounds)
+  local party
+  if d == "rally" or d == "quicken" then party = { P(d, nil, "A", 1000, 100, 40), P("maul", nil, "M", 1000, 100, 60) } elseif d == "calm" then party = { P({ "maul", "calm" }) } else party = { P(d) } end
+  if lv then party[1].alv = { [d] = lv } end
+  return run(party, E(), nil, rounds or 3)
+end
+f = AR.OfCard(AR.Add(AR.Bank(), { id = 14 }, true), 1)
+-- 0. the switch off: the nine at their second level read and fight as at their first, and the report has nothing for them
+off = true; for _, d in ipairs(NINE) do
+  local l1, l2 = AR.AbilLines(d, f, 1), AR.AbilLines(d, f, 2)
+  if #l1 ~= #l2 or #AR.UpAbil(f, { d = d, lv = 2 }) ~= 0 or AR.GrowOf(AR.ABIL[d], 5) ~= nil or #AR.GrowSays(d, f, 2) ~= 0 then off = false end
+end
+old112 = { AR.LEVEL_FX == nil and type(LEVEL_FX) == "table" and LEVEL_FX.hint == true, off, fxs(fight("rally", 2), "might") == "" and fxs(fight("mute", 2), "mark") == "" and fxs(fight("smoke", 2), "blur") == "" }
+AR.LEVEL_FX = LEVEL_FX
+-- a. EACH OF THE NINE HAS ONE MORE THING from its second level; at its first it reads as it did
+want = { rally = "Might: hits 8.8% harder, 2 rounds", quicken = "Blur: missed 11% more, 2 rounds", calm = "Ward: takes 11% less, 2 rounds", smoke = "Self: missed 13% more, 2 rounds", daze = "Poison 13% Base a round, 2 rounds",
+  bellow = "Self: takes 11% less, 2 rounds", numb = "Self: Shield 33% Base, 2 rounds", dread = "Rot 11% Base a round, 2 rounds", mute = "Mark: takes 8.8% more, 2 rounds" }
+okA, sameA, growA, badA = true, true, true, ""
+for _, d in ipairs(NINE) do
+  local ab = AR.ABIL[d]
+  local l1, l2, l3, l5 = AR.AbilLines(d, f, 1), AR.AbilLines(d, f, 2), AR.AbilLines(d, f, 3), AR.AbilLines(d, f, 5)
+  if not (type(ab.grow) == "table" and ab.grow.lv == 2 and #l2 == #l1 + 1 and l2[#l2] == want[d]) then okA = false; badA = badA .. " " .. d .. "=" .. tostring(l2[#l2]) end
+  if l1 ~= ab.lines or AR.GrowOf(ab, 1) ~= nil or AR.GrowOf(ab, 2) ~= ab.grow or AR.GrowOf(ab, nil) ~= nil then sameA = false end
+  for i = 1, #l1 do if l2[i] ~= l1[i] then sameA = false end end
+  if not (#l3 == #l2 and l3[#l3] ~= l2[#l2] and l5[#l5] ~= l3[#l3]) then growA = false end
+end
+-- (and none of the others has: nothing but the nine)
+others = 0; for _, d in ipairs(AR.ABILS) do if AR.ABIL[d].grow then others = others + 1 end end
+nineA = { okA, sameA, growA, others == 9 and AR.GrowOf(AR.ABIL.bolt, 5) == nil and #AR.GrowSays("bolt", f, 2) == 0 and AR.GrowOf(nil, 2) == nil and #AR.GrowSays("nothing", f, 2) == 0,
+  AR.AbilLines("rally", f, 3)[2] == "Might: hits 9.6% harder, 2 rounds" and AR.AbilLines("rally", f, 5)[2] == "Might: hits 11% harder, 2 rounds" }
+-- b. NO ABILITY IS LEFT WITH A LEVEL THAT CHANGES NOTHING: every one of them all, at every level
+none = ""; for _, d in ipairs(AR.ABILS) do if AR.ABIL[d].art then for lv = 2, AR.ABIL_TOP do if #AR.UpAbil(f, { d = d, lv = lv }) == 0 then none = none .. " " .. d .. lv end end end end
+-- c. THE REPORT: "New: Might 8.8%" in gold as the level is reached; after it the thing by its name, then and now
+function up(d, lv) local o = {}; for _, l in ipairs(AR.UpAbil(f, { d = d, lv = lv })) do o[#o + 1] = l[1] .. (l[2] and (":" .. tostring(l[2]) .. ">" .. tostring(l[3])) or "") .. (l.gold and "*" or "") end; return table.concat(o, "|") end
+repC = { up("rally", 2) == "New: Might 8.8%*" and up("smoke", 2) == "New: Blur 13%*" and up("numb", 2) == "New: Shield 33%*" and up("daze", 2) == "New: Poison 13%*" and up("calm", 2) == "New: Ward 11%*",
+  up("rally", 3) == "Might:8.8%>9.6%" and up("smoke", 3) == "Blur:13%>14%" and up("bellow", 3) == "Ward:11%>12%" and up("numb", 4) == "Shield:36%>39%" and up("dread", 5) == "Rot:13%>14%",
+  up("bolt", 2) == "Spell damage:100%>110%" and up("rally", 1) == "" }
+-- (an ability with a share of its own and a thing added: each line by its own words, the added one by its name)
+AR.ABIL.gash.grow = { lv = 2, me = { { "blur", 2, 0.1 } } }; g2, g3 = up("gash", 2), up("gash", 3); AR.ABIL.gash.grow = nil
+repC[4] = g2 == "New: Blur 11%*|Damage:100%>110%|Bleed:25%>28%" and g3 == "Damage:110%>120%|Bleed:28%>30%|Blur:11%>12%"
+-- d. THE TOOLTIP says what the level will bring, dim, until it has it
+function rows(d, lv) local o = {}; for _, l in ipairs(AR.AbilRows(d, "T", f, lv)) do o[#o + 1] = (tostring(l[1]):gsub("^%[.-%]%s*", ""):gsub("^|T.-|t%s*", "")) .. (l[2] == 0.5 and "~" or "") end; return o end
+r1, r2 = rows("rally", 1), rows("rally", 2); h1 = nil; for _, l in ipairs(r1) do if l:find("+1: ", 1, true) then h1 = l end end; h2 = nil; for _, l in ipairs(r2) do if l:find("+1: ", 1, true) then h2 = l end end
+m2 = nil; for _, l in ipairs(r2) do if l:find("Might: hits 8.8%", 1, true) then m2 = l end end
+hintD = { h1 ~= nil and h1:find("+1: Might: hits 8.8% harder, 2 rounds~", 1, true) ~= nil and #r2 == #r1, h2 == nil and m2 ~= nil and m2:sub(-1) ~= "~", #rows("bolt", 1) == #rows("bolt", 2) }
+LEVEL_FX.hint = nil; hintD[4] = #rows("rally", 1) == #r1 - 1 and #rows("rally", 2) == #r2; LEVEL_FX.hint = true
+-- e. THE FIGHT: at its second level each leaves its one more thing, on whom it is for or on itself, as much as its line says; larger a level on; nothing at its first; never an enemy's
+r = fight("rally", 2); rl = fxs(r, "might")
+fightE = { rl:find("1>1:might/0.088", 1, true) ~= nil and rl:find("1>2:might/0.088", 1, true) ~= nil and fxs(fight("rally", 1), "might") == "" and fxs(fight("rally"), "might") == "" and fxs(fight("rally", 3), "might"):find("/0.096", 1, true) ~= nil,
+  fxs(fight("quicken", 2), "blur"):find("1>2:blur/0.11", 1, true) ~= nil and fxs(fight("quicken", 1), "blur") == "", fxs(fight("calm", 2), "ward"):find("1>1:ward/0.11", 1, true) ~= nil and fxs(fight("calm", 1), "ward") == "",
+  fxs(fight("smoke", 2), "blur"):find("1>1:blur/0.132", 1, true) ~= nil and fxs(fight("smoke", 2), "blur"):find(">3:", 1, true) == nil and fxs(fight("smoke", 1), "blur") == "",
+  fxs(fight("daze", 2), "poison"):find("1>3:poison/13", 1, true) ~= nil and fxs(fight("daze", 1), "poison") == "", fxs(fight("bellow", 2), "ward"):find("1>1:ward/0.11", 1, true) ~= nil and fxs(fight("bellow", 1), "ward") == "",
+  fxs(fight("numb", 2), "shield"):find("1>1:shield/", 1, true) ~= nil and fxs(fight("numb", 1), "shield") == "", fxs(fight("dread", 2), "rot"):find("1>3:rot/11", 1, true) ~= nil and fxs(fight("dread", 1), "rot") == "",
+  fxs(fight("mute", 2), "mark"):find("1>3:mark/0.088", 1, true) ~= nil and fxs(fight("mute", 1), "mark") == "" }
+-- (an enemy's abilities have no levels: a creature as the book makes it, and as a pack's, carries none)
+pk = AR.Pack(nil, "Pk", { AR.Fighter(10, 1), AR.Fighter(13, 1) }); noLv = AR.Fighter(10, 1).alv == nil and AR.Fighter(14, 1).alv == nil
+for _, m in ipairs(AR.FoesOf(pk)) do if m.alv ~= nil then noLv = false end end
+fightE[10] = noLv == true and #AR.FoesOf(pk) == 2
+-- (the poison a Daze leaves takes what its line says, each round)
+rd = fight("daze", 2, 4); tk = 0; for _, e in ipairs(rd.events) do if e.k == "tick" and e.fx == "poison" and e.t == 3 then tk = e.dmg end end; fightE[11] = tk == 13
+-- (by its own level, not another ability's on the same card)
+function mixed(lv, rest) local party = { P("rally", nil, "A", 1000, 100, 40), P("maul", nil, "M", 1000, 100, 60) }; party[1].alv = { rally = lv, maul = rest, bolt = rest, gash = rest, mend = rest, halo = rest }; return fxs(run(party, E(), nil, 3), "might") end
+fightE[12] = mixed(1, 5) == "" and mixed(2, 1):find("/0.088", 1, true) ~= nil
+""")
+check('112a the older checks have the nine as they were: at a second level they read and fight as at their first',
+      all(v is True for v in all112('old112', 3)), all112('old112', 3))
+check('112b each of the nine does one more thing from its second level (Rally: Might on the party; Quicken: Blur; Calm: Ward; Smoke: Blur on itself; Daze: a poison; Bellow: Ward on itself; Numb: a Shield on itself; Dread: a rot; Mute: a Mark), written as a line; at its first level it reads as it did; every level after makes it larger; no other ability has one',
+      all(v is True for v in all112('nineA', 5)), (all112('nineA', 5), ce('badA'), ce('others')))
+check('112c no ability is left with a level that changes nothing: every one of them, at every level, has something for the report',
+      ce('none') == '', ce('none'))
+check('112d the report says "New: Might 8.8%" in gold as the level is reached, and after it the thing by its name, then and now',
+      all(v is True for v in all112('repC', 4)), (all112('repC', 4), ce('g2'), ce('g3'), ce('up("rally", 2)'), ce('up("smoke", 3)'), ce('up("numb", 4)'), ce('up("dread", 5)')))
+check('112e the tooltip says what the level will bring, dim, until the ability has it; then the thing itself; nothing with the hint off',
+      all(v is True for v in all112('hintD', 4)), (all112('hintD', 4), ce('tostring(h1)'), ce('tostring(m2)')))
+check('112f in a fight each leaves its one more thing at its second level, on whom it is for or on itself, as much as its line says, larger a level on; nothing at its first level; never an enemy\'s',
+      all(v is True for v in all112('fightE', 12)), (all112('fightE', 12), ce('rl'), ce('tk')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

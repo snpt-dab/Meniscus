@@ -1625,9 +1625,9 @@ AR.ARTS = {
     -- VENOM
     { "needle", "Needle", "venom", "wpn_dagger", 2, { hit = 1.1, sure = true } },
     { "fester", "Fester", "venom", "dispel_poison", 3, { hit = 0.8, burst = "poison", burstX = 1.5 } },
-    { "smoke", "Smoke", "venom", "class_rogue", 4, { to = "foes", on = { { "blind", 2 } } } },
+    { "smoke", "Smoke", "venom", "class_rogue", 4, { to = "foes", on = { { "blind", 2 } }, grow = { lv = 2, me = { { "blur", 2, 0.12 } } } } },
     { "stiletto", "Stiletto", "venom", "wpn_thrown", 3, { hit = 1, reach = true, on = { { "bleed", 2, 0.2 } } } },
-    { "daze", "Daze", "venom", "potion", 5, { stun = 1, on = { { "blind", 1 } } } },
+    { "daze", "Daze", "venom", "potion", 5, { stun = 1, on = { { "blind", 1 } }, grow = { lv = 2, on = { { "poison", 2, 0.12 } } } } },
     { "lace", "Lace", "venom", "potion", 4, { on = { { "poison", 4, 0.3 } } } },
     { "twinfang", "Twinfang", "venom", "wpn_dagger", 3, { hit = 0.8, hits = 2 } },
     { "expose", "Expose", "venom", "eye", 4, { hit = 0.7, sure = true, on = { { "mark", 2, 0.2 } } } },
@@ -1641,10 +1641,10 @@ AR.ARTS = {
     { "riposte", "Riposte", "iron", "wpn_sword", 4, { to = "self", on = { { "thorns", 3, 0.5 } } } },
     { "deathblow", "Deathblow", "iron", "class_warrior", 4, { hit = 1, low = { 0.3, 2.5 } } },
     { "crusher", "Crusher", "iron", "wpn_mace", 4, { hit = 2, me = { { "weak", 1 } } } },
-    { "rally", "Rally", "iron", "leader", 5, { to = "party", cool = 1 } },
+    { "rally", "Rally", "iron", "leader", 5, { to = "party", cool = 1, grow = { lv = 2, on = { { "might", 2, 0.08 } } } } },
     { "ram", "Ram", "iron", "stat_str", 5, { hit = 0.6, sure = true, stun = 1 } },
     { "abandon", "Abandon", "iron", "wpn_axe", 3, { hit = 1.9, me = { { "mark", 2, 0.3 } } } },
-    { "bellow", "Bellow", "iron", "class_warrior", 5, { to = "foes", on = { { "weak", 2 } } } },
+    { "bellow", "Bellow", "iron", "class_warrior", 5, { to = "foes", on = { { "weak", 2 } }, grow = { lv = 2, me = { { "ward", 2, 0.1 } } } } },
     { "muster", "Muster", "iron", "leader", 5, { to = "party", on = { { "might", 2, 0.2 } }, kin = { "Humanoid", 0.2 } } },
     -- EMBER
     { "sear", "Sear", "ember", "stat_fire", 2, { spell = true, hit = 0.7, on = { { "burn", 2, 0.2 } } } },
@@ -1662,7 +1662,7 @@ AR.ARTS = {
     { "fracture", "Fracture", "frost", "stat_frost_dmg", 3, { spell = true, hit = 0.8, per = 0.35 } },
     { "sleet", "Sleet", "frost", "stat_frost_dmg", 4, { to = "foes", spell = true, hit = 0.6 } },
     { "hoarfrost", "Hoarfrost", "frost", "stat_frost", 5, { to = "party", on = { { "ward", 2, 0.25 } } } },
-    { "numb", "Numb", "frost", "stat_frost", 4, { spell = true, on = { { "blind", 2 }, { "weak", 2 } } } },
+    { "numb", "Numb", "frost", "stat_frost", 4, { spell = true, on = { { "blind", 2 }, { "weak", 2 } }, grow = { lv = 2, me = { { "shield", 2, 0.3 } } } } },
     { "shard", "Shard", "frost", "stat_frost_dmg", 2, { spell = true, hit = 0.8, low = { 0.5, 1.5 } } },
     -- STORM
     { "arc", "Arc", "storm", "stat_arcane_dmg", 3, { spell = true, hit = 0.6, hits = 2 } },
@@ -1670,18 +1670,18 @@ AR.ARTS = {
     { "jolt", "Jolt", "storm", "wpn_wand", 4, { spell = true, hit = 0.6, on = { { "seal", 2 } } } },
     { "static", "Static", "storm", "stat_arcane", 4, { to = "self", on = { { "thorns", 3, 0.6 } } } },
     { "overload", "Overload", "storm", "stat_arcane_dmg", 4, { spell = true, hit = 1.4, cost = 0.15 } },
-    { "quicken", "Quicken", "storm", "focus", 5, { to = "ally", cool = 2, pick = "strong" } },
+    { "quicken", "Quicken", "storm", "focus", 5, { to = "ally", cool = 2, pick = "strong", grow = { lv = 2, on = { { "blur", 2, 0.1 } } } } },
     { "attune", "Attune", "storm", "wpn_staff", 4, { to = "self", on = { { "might", 2, 0.8 } } } },
     { "rift", "Rift", "storm", "stat_arcane", 4, { spell = true, hit = 0.9, me = { { "blur", 1, 0.3 } } } },
     { "spark", "Spark", "storm", "spell", 2, { spell = true, hit = 0.75, high = { 0.5, 1.4 } } },
-    { "calm", "Calm", "storm", "class_mage", 5, { to = "self", cool = 3 } },
+    { "calm", "Calm", "storm", "class_mage", 5, { to = "self", cool = 3, grow = { lv = 2, on = { { "ward", 2, 0.1 } } } } },
     -- GRAVE
     { "leech", "Leech", "grave", "stat_shadow", 3, { hit = 0.9, drain = 0.6 } },
     { "siphon", "Siphon", "grave", "stat_shadow_dmg", 3, { spell = true, hit = 0.7, drain = 0.8 } },
     { "wither", "Wither", "grave", "stat_shadow", 4, { spell = true, on = { { "weak", 3 }, { "mark", 2, 0.15 } } } },
     { "decay", "Decay", "grave", "dispel_disease", 4, { on = { { "rot", 4, 0.32 } } } },
     { "tithe", "Tithe", "grave", "skull", 3, { hit = 1.8, cost = 0.15 } },
-    { "dread", "Dread", "grave", "class_warlock", 5, { spell = true, on = { { "seal", 3 }, { "weak", 2 } } } },
+    { "dread", "Dread", "grave", "class_warlock", 5, { spell = true, on = { { "seal", 3 }, { "weak", 2 } }, grow = { lv = 2, on = { { "rot", 2, 0.1 } } } } },
     { "harvest", "Harvest", "grave", "stat_shadow_dmg", 3, { hit = 1, low = { 0.5, 1.4 }, drain = 0.4 } },
     { "reap", "Reap", "grave", "skull", 4, { hit = 0.8, burst = "any", burstX = 1.3 } },
     { "bloodgift", "Bloodgift", "grave", "class_warlock", 4, { to = "ally", heal = 1.5, cost = 0.15 } },
@@ -1711,7 +1711,7 @@ AR.ARTS = {
     { "untamed", "Untamed", "wild", "skin", 4, { to = "self", on = { { "might", 3, 0.7 } }, kin = { "Humanoid", -0.3 } } },
     -- HEX
     { "jinx", "Jinx", "hex", "dispel_curse", 3, { reach = true, on = { { "mark", 4, 0.2 } } } },
-    { "mute", "Mute", "hex", "dispel_magic", 4, { reach = true, on = { { "seal", 4 } } } },
+    { "mute", "Mute", "hex", "dispel_magic", 4, { reach = true, on = { { "seal", 4 } }, grow = { lv = 2, on = { { "mark", 2, 0.08 } } } } },
     { "omen", "Omen", "hex", "eye", 5, { reach = true, on = { { "mark", 2, 0.5 } } } },
     { "mirror", "Mirror", "hex", "dispel_magic", 4, { to = "ally", on = { { "thorns", 2, 0.8 } } } },
     { "glare", "Glare", "hex", "eye", 3, { spell = true, hit = 0.5, on = { { "blind", 2 } } } },
@@ -3985,6 +3985,8 @@ function AR.Battle(party, boss, rng, tell, choose)
     local function perform(a, d, ab, tgt, al)
         local A, me = all[a], st[a]
         local pw = power(a, d) * AR.KinPower(ab, me.kin)
+        -- (what it does besides from a level on: AR.LEVEL_FX)
+        local grown = AR.GrowOf(ab, (A.alv and A.alv[d]) or 1)
         local to = ab.to or "foe"
         doing = d
         if ab.cost then
@@ -4041,6 +4043,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                         say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
                     end
                     for _, o in ipairs(ab.on or {}) do put(a, t, o[1], o[2], worth(a, t, o[1], o[3], ab, pw)) end
+                    for _, o in ipairs(grown and grown.on or {}) do put(a, t, o[1], o[2], worth(a, t, o[1], o[3], ab, pw)) end
                 end
             end
         else
@@ -4083,6 +4086,7 @@ function AR.Battle(party, boss, rng, tell, choose)
                     if cut then say({ k = "cool", a = a, t = t, n = ab.cool, cds = left }) end
                 end
                 for _, o in ipairs(ab.on or {}) do put(a, t, o[1], o[2], worth(a, t, o[1], o[3], ab, pw)) end
+                for _, o in ipairs(grown and grown.on or {}) do put(a, t, o[1], o[2], worth(a, t, o[1], o[3], ab, pw)) end
             end
             if ab.guard then
                 me.guard = AR.BY_ROUND and ab.guard[1] or ab.guard[3] or 4
@@ -4094,6 +4098,7 @@ function AR.Battle(party, boss, rng, tell, choose)
         -- (what it leaves on the one who did it)
         if not out(a) then
             for _, o in ipairs(ab.me or {}) do put(a, a, o[1], o[2], worth(a, a, o[1], o[3], ab, 1)) end
+            for _, o in ipairs(grown and grown.me or {}) do put(a, a, o[1], o[2], worth(a, a, o[1], o[3], ab, pw)) end
         end
         doing = nil
     end
@@ -6713,12 +6718,61 @@ function AR.HitUp(f, lv, spell)
     local w = arm and (spell and arm.spell or arm.atk) or nil
     return AR.AbilPower(lv) * (plain(w) and w or 1)
 end
+-- A LEVEL THAT ADDS SOMETHING (0.1.1123; `AR.LEVEL_FX = nil`: none). The
+-- player, of a Rally +1 whose tooltip read as at its first level: "what
+-- are we going to do about feeling cheated with Rally doesn't level up
+-- into anything new?" READ: a level makes shares 10% larger, and nine
+-- abilities have no share: everything they do is counted in whole turns
+-- (Rally, Quicken, Calm: cooldowns; Smoke, Daze, Bellow, Numb, Dread,
+-- Mute: Blind, Weak, Seal, a stun). Offered: two larger levels (a shorter
+-- cooldown, then a longer effect). The player: "let's instead add
+-- additional behavior to it. don't decrease round counts, just add
+-- functionality. your pick." So each of the nine does ONE MORE THING from
+-- its second level (`ab.grow = { lv, on = what it leaves on whom it is
+-- for, me = on the one who does it }`), and that thing has a share, so
+-- every level after makes it larger as a level does everywhere else:
+--   Rally: Might on the party.     Quicken: Blur on the one quickened.
+--   Calm: Ward on itself.          Smoke: Blur on itself.
+--   Daze: a poison.                Bellow: Ward on itself.
+--   Numb: a Shield on itself.      Dread: a rot.       Mute: a Mark.
+-- Which thing, how much and for how long are this thread's, small on
+-- purpose and NOT MEASURED in fights. Its line is written from that level
+-- (AR.AbilLines); before it the tooltip says what the level will bring
+-- (`hint`: "+1: ...", dim); the report says "New: Might 8.8%" as the level
+-- is reached (AR.UpAbil). An enemy's abilities have no levels: never
+-- theirs. What a rule takes for "of use" is as it was.
+AR.LEVEL_FX = { hint = true }
+function AR.GrowOf(ab, lv)
+    local g = (AR.LEVEL_FX and type(ab) == "table") and ab.grow or nil
+    return (type(g) == "table" and plain(lv) and lv >= g.lv) and g or nil
+end
+-- (its lines at level `lv`, as if it had it: { words, status })
+function AR.GrowSays(d, f, lv)
+    local ab, out = AR.ABIL[d or ""], {}
+    local g = (AR.LEVEL_FX and ab) and ab.grow or nil
+    if type(g) ~= "table" then return out end
+    local up, pw = AR.HealUp(f, lv), AR.AbilPower(lv)
+    local foe = (ab.to or "foe") == "foe" or ab.to == "foes"
+    for _, o in ipairs(g.on or {}) do
+        out[#out + 1] = { foe and AR.FxSays(o, ab.spell, true, nil, nil, pw) or AR.FxSays(o, ab.spell, false, nil, up, AR.LV_SAYS and pw or nil), o[1] }
+    end
+    for _, o in ipairs(g.me or {}) do
+        local whole = AR.FX[o[1]].dot or o[1] == "shield" or o[1] == "regen"
+        out[#out + 1] = { "Self: " .. AR.FxSays(o, ab.spell, false, not whole, up, AR.LV_SAYS and pw or nil), o[1] }
+    end
+    return out
+end
 function AR.AbilLines(d, f, lv)
     local ab = AR.ABIL[d or ""]
     if not ab then return nil end
     local up, pw = AR.HealUp(f, lv), AR.AbilPower(lv)
     local hw = AR.HitUp(f, lv, ab.spell or d == "bolt")
     if ab.sta then up, hw = pw, pw end
+    if AR.GrowOf(ab, lv) then
+        local _, lines = AR.ArtText(ab, up, pw, hw)
+        for _, l in ipairs(AR.GrowSays(d, f, lv)) do lines[#lines + 1] = l[1] end
+        return lines
+    end
     if up == 1 and pw == 1 and hw == 1 then return ab.lines end
     if d == "mend" then return { "Heals " .. pct(up) .. " Base" } end
     if not ab.art then
@@ -6758,6 +6812,10 @@ function AR.AbilRows(d, title, f, lv)
     local does = AR.AbilDoes(d)
     local blank = "|T" .. MEDIA .. "blank.tga:12:12|t"
     for i, l in ipairs(AR.AbilLines(d, f, lv)) do row((i == 1 and does) and AR.Ico(does, side) or blank, l, body) end
+    local G = AR.LEVEL_FX
+    if G and G.hint and type(ab.grow) == "table" and not AR.GrowOf(ab, lv or 1) then
+        for _, l in ipairs(AR.GrowSays(d, f, ab.grow.lv)) do row(blank, "+" .. (ab.grow.lv - 1) .. ": " .. l[1], { 0.5, 0.5, 0.54 }) end
+    end
     return rows
 end
 -- A CARD FOUND, PLAYED ON THE SCREEN (0.1.973). The player: "when cards
@@ -16596,6 +16654,14 @@ end
 function AR.UpAbil(f, item)
     local lv, lines = AR.AbilLv(item), {}
     if lv <= 1 then return lines end
+    -- (what it does from this level on: AR.LEVEL_FX)
+    local ab0 = AR.ABIL[item.d or ""]
+    if AR.LEVEL_FX and ab0 and type(ab0.grow) == "table" and ab0.grow.lv == lv then
+        for _, l in ipairs(AR.GrowSays(item.d, f, lv)) do
+            local num = l[1]:match("(%d[%d%.]*%%)")
+            lines[#lines + 1] = { "New: " .. AR.FX[l[2]].word .. (num and (" " .. num) or ""), gold = true }
+        end
+    end
     local a, b = AR.AbilLines(item.d, f, lv - 1) or {}, AR.AbilLines(item.d, f, lv) or {}
     for i = 1, #b do
         if a[i] and a[i] ~= b[i] then
@@ -16605,6 +16671,11 @@ function AR.UpAbil(f, item)
             for j = 1, #na do
                 if nb[j] and na[j] ~= nb[j] then
                     lines[#lines + 1] = AR.UpWords(a[i], at[j], to[j], na[j], nb[j])
+                    -- (what a level added, by its name: "Self: missed 13%
+                    -- more" is Blur; AR.LEVEL_FX)
+                    for _, l in ipairs(AR.LEVEL_FX and AR.GrowOf(ab0, lv) and AR.GrowSays(item.d, f, lv) or {}) do
+                        if l[1] == b[i] then lines[#lines] = { AR.FX[l[2]].word, na[j], nb[j] } end
+                    end
                     break
                 end
             end
