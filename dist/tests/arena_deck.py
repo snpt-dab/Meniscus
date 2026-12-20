@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -11793,6 +11793,99 @@ check('107e what is kept is read as a whole point up or down a stat and nothing 
 G107 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('107f the guide says it: no two cards of a creature quite alike',
       "No two cards of a creature are quite alike: each is found with a point or two moved between its stats." in G107)
+# 108. A RECORD OF EVERY FIGHT (0.1.1120). The player: "are you keeping logs of all these curios battles so you can do a balance pass later or assess the current balances?", and asked whether to: "Keep a record".
+lf = fresh()
+ce, cx = lf.eval, lf.execute
+def all108(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+old108 = { AR.RECORD == nil, type(RECORD) == "table" and RECORD.most == 300, MinimalUIDB.arenalog == nil }
+AR.FOE = FOE; AR.HEALTH_HITS = HEALTH_HITS; AR.CREDIT = CREDIT
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+k1 = AR.Add(a, { id = 13 }, true); k2 = AR.Add(a, { id = 10 }, true); k3 = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }, true)
+k1.label = "Stabby"; k2.lv = 2; a.party = { k1.u, k2.u, k3.u }; a.back = { [k3.u] = true }; MEET_IDS = { 10, 12, 13 }
+function fight() AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; win.go.onClick(); if S.state == "over" then win.go.onClick() end end
+-- (the switch off: a fight leaves nothing)
+fight(); old108[4] = MinimalUIDB.arenalog == nil and a.fights == 1
+-- a. A FIGHT SETTLED LEAVES ITS RECORD
+AR.RECORD = RECORD; ns.version = "0.1.test"
+for _, c in ipairs(a.deck) do c.st, c.sr = nil, nil end
+a.party = { k1.u, k2.u, k3.u }; a.back = { [k3.u] = true }; lv2 = k2.lv
+AR:Refresh(); win.go.onClick(); met = type(a.meet) == "table" and { lv = a.meet.lv, z = a.meet.z } or nil; if S.state ~= "fight" then win.go.onClick() end
+pre = { n = #S.party, hp1 = S.party[1].hp, atk1 = S.party[1].atk, lv2 = S.party[2].clv, foes = #(S.boss.list or { S.boss }), z = S.boss.zone, cast = S.cast and S.cast.win, lv = met and met.lv, meet = met ~= nil, names = {} }
+for _, f in ipairs(S.party) do pre.names[#pre.names + 1] = f.name; pre.names[#pre.names + 1] = AR.Shown(f) end
+for _, f in ipairs(S.boss.list or { S.boss }) do pre.names[#pre.names + 1] = f.name end
+pre.names[#pre.names + 1] = "Stabby"; pre.names[#pre.names + 1] = "Friend One"; pre.names[#pre.names + 1] = S.boss.name
+win.go.onClick(); res = S.result
+LOG = MinimalUIDB.arenalog; R = LOG and LOG.list[1]
+recA = { type(LOG) == "table" and LOG.n == 1 and #LOG.list == 1 and R.n == 1 and MinimalUIDB.arenalogfail == nil, R.out == res.out and R.r == res.rounds and R.v == "0.1.test" and type(R.t) == "number",
+  R.z == pre.z and R.z ~= nil and R.lv == pre.lv and R.lone == nil and R.hand == nil and R.cast == math.floor(pre.cast * 100 + 0.5) and R.run == nil,
+  #R.p == pre.n and #R.e == pre.foes }
+-- b. each card as it went in and how it came out
+P1, P2, P3 = R.p[1], R.p[2], R.p[3]
+function sts(f) local t = {}; for j, k in ipairs(AR.STATS) do t[j] = AR.StatOf(f, k) end; return table.concat(t, ",") end
+rep = AR.ReportOf(res, S.party, { boss = S.boss })
+cardB = { P1.id == 13 and P1.pc == nil and P2.id == 10 and P3.id == nil and P3.pc == "PRIEST", P1.lv == 1 and P2.lv == pre.lv2 and P2.lv == lv2 and P1.q == 1 and P1.s == S.party[1].suit,
+  P1.row == "f" and P3.row == "b" and P1.hp == pre.hp1 and P1.atk == pre.atk1 and P1.sp == S.party[1].spell and P1.st == sts(S.party[1]) and select(2, P1.st:gsub(",", "")) == 4,
+  P1.left == res.hp[1] and (P1.fell == true) == (res.fell[1] == true) and (P2.fell == true) == (res.fell[2] == true),
+  P1.d == math.floor(rep.rows[1].did + 0.5) and P1.tk == math.floor(rep.rows[1].soaked + 0.5) and P1.pv == math.floor(rep.rows[1].prevented + 0.5) and P1.hl == math.floor(rep.rows[1].healed + 0.5) and P1.sc == math.floor(rep.rows[1].share * 100 + 0.5),
+  P1.sc + P2.sc + P3.sc >= 98 and P1.sc + P2.sc + P3.sc <= 102 }
+-- (its abilities with their levels, and its weapon)
+ab = AR.Abilities(S.party[3]); cardB[7] = (#ab == 0 and P3.ab == nil) or (P3.ab ~= nil and P3.ab:find(ab[1], 1, true) == 1 and P3.ab:find("%d") ~= nil)
+-- c. each enemy: what it went in with, what it had left, whether it fell
+L = S.boss.list or { S.boss }; E1 = R.e[1]; fellN, downs = 0, 0
+for _, e in ipairs(R.e) do if e.fell then fellN = fellN + 1 end end
+for _, e in ipairs(res.events) do if e.k == "down" and e.t > pre.n then downs = downs + 1 end end
+foeC = { E1.id == L[1].id and E1.hp == L[1].hp and E1.atk == L[1].atk and E1.lv == (L[1].mlv or L[1].lvl) and E1.aid == nil, fellN == downs and (res.won ~= true or fellN == #R.e),
+  (E1.fell == true and E1.left == 0) or (E1.fell == nil and E1.left > 0 and E1.left <= E1.hp) }
+-- d. NO NAME IS KEPT: not a card's, not a label, not a player's, not an enemy's
+function strings(t, out) for k, v in pairs(t) do if type(v) == "table" then strings(v, out) elseif type(v) == "string" then out[#out + 1] = v end; if type(k) == "string" then out[#out + 1] = k end end; return out end
+all = strings(R, {}); leak = nil
+for _, s in ipairs(all) do for _, nm in ipairs(pre.names) do if type(nm) == "string" and nm ~= "" and s:find(nm, 1, true) then leak = nm end end end
+nameD = { leak == nil and #all > 20 and #pre.names >= 8 }
+-- e. made of what it is given: a lone boss, by hand, a mission's zone and step, a relic, one who joined later, one who left; nothing for nothing
+pa = { { id = 1, clv = 3, q = 2, suit = "might", row = "front", hp = 30, atk = 5, spell = 5, stats = { str = 10.4, agi = 10, sta = 9.6, int = 5, spi = 5 }, keys = {}, arm = { k = "bow", p = 3 } } }
+rs = { out = "loss", won = false, rounds = 7, hp = { 0 }, fell = { true }, left = {}, max = { 30, 50, nil, 20 },
+  events = { { k = "hit", a = 1, t = 2, dmg = 10, hp = 40, by = 1, r = 1, tn = 1 }, { k = "hit", a = 1, t = 4, dmg = 35, hp = 2, by = 1, r = 1, tn = 1 }, { k = "down", t = 4, by = 1, r = 1, tn = 1 } } }
+bs = { name = "Zed", zone = "Greenwood", list = { { id = 7, mlv = 4, hp = 50, atk = 6, rank = "elite" } }, aid = { { id = 8, mlv = 4, hp = 20, atk = 2 }, { id = 9, mlv = 4, hp = 20, atk = 2 } } }
+AID0 = AR.AID; AR.AID = AID
+r2 = AR.RecordOf(pa, bs, rs, { meet = { z = "Greenwood", lv = 4 }, cast = 0.336, hand = true, run = 2, step = 3, relic = "ember" })
+madeE = { r2.out == "loss" and r2.r == 7 and r2.lv == 4 and r2.z == "Greenwood" and r2.cast == 34 and r2.hand == true and r2.run == 2 and r2.step == 3 and r2.relic == "ember" and r2.lone == nil,
+  r2.p[1].st == "10,10,10,5,5" and r2.p[1].arm == "bow" .. tostring(AR.ArmPower(3)) and r2.p[1].fell == true and r2.p[1].left == 0 and r2.p[1].lv == 3 and r2.p[1].q == 2 and r2.p[1].d == 30,
+  #r2.e == 2 and r2.e[1].id == 7 and r2.e[1].left == 40 and r2.e[1].fell == nil and r2.e[1].rank == "elite" and r2.e[1].aid == nil and r2.e[2].id == 9 and r2.e[2].aid == true and r2.e[2].fell == true and r2.e[2].left == 0,
+  AR.RecordOf(pa, { id = 5, hp = 9, atk = 1, lvl = 3 }, rs, nil).lone == true and AR.RecordOf(pa, { id = 5, hp = 9, atk = 1, lvl = 3 }, rs).e[1].lv == 3,
+  AR.RecordOf(nil, bs, rs) == nil and AR.RecordOf(pa, nil, rs) == nil and AR.RecordOf(pa, bs, nil) == nil }
+AR.AID = AID0
+-- f. kept: counted, the newest last, the oldest dropped past the most; nothing with the switch off; a list that is no list is begun anew
+MinimalUIDB.arenalog = nil; AR.RECORD = { most = 3 }
+for i = 1, 5 do AR.RecordKeep({ tag = i }) end; LG = MinimalUIDB.arenalog
+keptF = { LG.n == 5 and #LG.list == 3 and LG.list[1].tag == 3 and LG.list[3].tag == 5 and LG.list[3].n == 5 and LG.list[1].n == 3 }
+MinimalUIDB.arenalog = "x"; AR.RecordKeep({ tag = 9 }); keptF[2] = type(MinimalUIDB.arenalog) == "table" and MinimalUIDB.arenalog.n == 1 and MinimalUIDB.arenalog.list[1].tag == 9
+MinimalUIDB.arenalog = { n = "x" }; AR.RecordKeep({ tag = 9 }); keptF[3] = MinimalUIDB.arenalog.n == 1
+AR.RECORD = nil; before = MinimalUIDB.arenalog.n; keptF[4] = AR.RecordKeep({ tag = 1 }) == nil and MinimalUIDB.arenalog.n == before and AR.RecordKeep(nil) == nil
+AR.RECORD = RECORD; keptF[5] = AR.RecordKeep(nil) == nil and AR.RecordKeep("x") == nil and MinimalUIDB.arenalog.n == before
+-- g. a fault in the record costs the record, not the fight
+RO = AR.RecordOf; AR.RecordOf = function() error("log broke") end; MinimalUIDB.arenalog = nil; MinimalUIDB.arenalogfail = nil
+if S.state == "over" then win.go.onClick() end
+for _, c in ipairs(a.deck) do c.st, c.sr = nil, nil end; a.party = { k1.u, k2.u, k3.u }; won0 = a.fights
+AR:Refresh(); win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end; win.go.onClick()
+faultG = { tostring(MinimalUIDB.arenalogfail):find("log broke", 1, true) ~= nil, S.state == "over" and a.fights == won0 + 1 and S.result ~= nil and MinimalUIDB.arenalog == nil }
+AR.RecordOf = RO
+""")
+check('108a the older checks keep no record and a fight with the switch off leaves none; the game keeps the last three hundred',
+      all(v is True for v in all108('old108', 4)), all108('old108', 4))
+check('108b a fight settled leaves one record: counted, when, the build, how it ended and in how many rounds, where and at what level, what was foretold; as many cards and enemies as fought',
+      all(v is True for v in all108('recA', 4)), (all108('recA', 4), ce('MinimalUIDB.arenalogfail')))
+check('108c each card as it went in (its creature\'s number, or its class for a player\'s; level before the fight, tier, suit, row, health, attack, spell, the five stats, abilities) and how it came out (health left, fallen, damage, taken, prevented, healed, its share, the shares a hundred between them)',
+      all(v is True for v in all108('cardB', 7)), (all108('cardB', 7), ce('P1.st'), ce('P1.sc'), ce('P2.sc'), ce('P3.sc'), ce('P3.ab')))
+check('108d each enemy: what it went in with, what it had left, whether it fell; as many fallen as the fight said',
+      all(v is True for v in all108('foeC', 3)), (all108('foeC', 3), ce('fellN'), ce('downs')))
+check('108e NO NAME IS KEPT: no card\'s name, no label, no player\'s name, no enemy\'s, anywhere in the record',
+      ce('nameD[1]') is True, (ce('leak'), ce('#all')))
+check('108f made of what it is given: a mission\'s zone and step, by hand, a relic, the forecast in whole percent, a weapon, one who joined later and fell, one who never came left out, a lone boss; nothing of nothing',
+      all(v is True for v in all108('madeE', 5)), (all108('madeE', 5), ce('#r2.e'), ce('r2.p[1].st'), ce('r2.p[1].arm')))
+check('108g kept: counted, the newest last, the oldest dropped past the most; begun anew where what is saved is no list; nothing with the switch off; a fault in the record is written down and the fight is settled all the same',
+      all(v is True for v in all108('keptF', 5)) and all(v is True for v in all108('faultG', 2)), (all108('keptF', 5), all108('faultG', 2)))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

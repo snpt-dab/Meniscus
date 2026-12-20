@@ -5196,6 +5196,85 @@ function AR.Settle(a, cards, boss, result, p)
     return xp, rose, spent, grew
 end
 
+-- A RECORD OF EVERY FIGHT (0.1.1120; `AR.RECORD = nil`: none kept). The
+-- player: "are you keeping logs of all these curios battles so you can do
+-- a balance pass later or assess the current balances?" Nothing was kept
+-- but how many were fought and won; what was measured was measured on
+-- fights the tests fight. Asked whether to keep one: "Keep a record". So
+-- each fight that is settled leaves a small table in the saved file
+-- (`MinimalUIDB.arenalog`: `n`, every fight ever counted; `list`, the last
+-- `most`, oldest first): when, the build, how it ended and in how many
+-- rounds, where and at what level, what was foretold (`cast`), by hand or
+-- not, the mission's zone and step; each card of the party as it went in
+-- (its creature's number or, for a player's card, its class; level, tier,
+-- suit, row, health, attack, spell, the five stats, its abilities with
+-- their levels, its weapon) and how it came out (health left, fallen, its
+-- damage, what it took, prevented and healed, its share of the report's
+-- score); each enemy the same, shorter. NO NAME IS KEPT: not a card's, not
+-- a label, not a player's. Read from the saved file after a reload or a
+-- logout (the game writes it only then). What is kept and how much are
+-- this thread's.
+AR.RECORD = { most = 300 }
+function AR.RecordOf(party, boss, res, with)
+    if type(res) ~= "table" or type(party) ~= "table" or type(boss) ~= "table" then return nil end
+    with = type(with) == "table" and with or {}
+    local meet = type(with.meet) == "table" and with.meet or {}
+    local n = #party
+    local function whole(v) return plain(v) and floor(v + 0.5) or nil end
+    local rec = { t = time and time() or 0, v = ns.version, out = res.out, r = res.rounds, z = boss.zone or meet.z, lv = meet.lv,
+        lone = (not boss.list) and true or nil, hand = with.hand and true or nil, cast = plain(with.cast) and floor(with.cast * 100 + 0.5) or nil,
+        run = with.run, step = with.step, relic = with.relic, p = {}, e = {} }
+    local okR, rep = pcall(AR.ReportOf, res, party, { boss = boss })
+    local rows = okR and type(rep) == "table" and type(rep.rows) == "table" and rep.rows or {}
+    for i, f in ipairs(party) do
+        local row, ab, st = rows[i] or {}, {}, {}
+        for _, d in ipairs(AR.Abilities(f) or {}) do ab[#ab + 1] = d .. tostring((type(f.alv) == "table" and plain(f.alv[d]) and f.alv[d]) or 1) end
+        for j, k in ipairs(AR.STATS) do st[j] = whole(type(f.stats) == "table" and f.stats[k] or nil) or 0 end
+        rec.p[i] = { id = (not f.pc) and f.id or nil, pc = f.pc and (str(f.cls) and f.cls or "?") or nil, lv = f.clv, q = f.q, s = f.suit, row = f.row == "back" and "b" or "f",
+            hp = f.hp, atk = f.atk, sp = f.spell, st = table.concat(st, ","), ab = #ab > 0 and table.concat(ab, ",") or nil,
+            arm = type(f.arm) == "table" and (tostring(f.arm.k) .. tostring(AR.ArmPower(f.arm.p))) or nil,
+            left = whole(type(res.hp) == "table" and res.hp[i] or nil), fell = (type(res.fell) == "table" and res.fell[i]) and true or nil,
+            gone = (type(res.left) == "table" and res.left[i]) and true or nil,
+            d = whole(row.did or row.dealt), tk = whole(row.soaked or row.taken), pv = whole(row.prevented), hl = whole(row.healed),
+            sc = plain(row.share) and floor(row.share * 100 + 0.5) or nil }
+    end
+    -- (the enemies: those there at first, then those who joined; what each
+    -- had left is the last the fight said of it)
+    local foes, left, fell = {}, {}, {}
+    for _, f in ipairs(AR.FoesOf(boss) or {}) do foes[#foes + 1] = f end
+    local here = #foes
+    for _, f in ipairs(type(boss.aid) == "table" and boss.aid or {}) do foes[#foes + 1] = f end
+    for _, e in ipairs(type(res.events) == "table" and res.events or {}) do
+        if plain(e.t) and e.t > n then
+            if plain(e.hp) then left[e.t] = e.hp end
+            if e.k == "down" then fell[e.t] = true end
+        end
+    end
+    for j, f in ipairs(foes) do
+        local i = n + j
+        local there = j <= here or (type(res.max) == "table" and res.max[i] ~= nil)
+        if there then
+            rec.e[#rec.e + 1] = { id = f.id, lv = f.mlv or f.lvl, rank = f.rank, hp = f.hp, atk = f.atk, sp = f.spell, row = f.row == "back" and "b" or "f",
+                left = fell[i] and 0 or whole(left[i] or f.hp), fell = fell[i] or nil, aid = j > here and true or nil }
+        end
+    end
+    return rec
+end
+-- (kept: the newest last, the oldest dropped past `most`)
+function AR.RecordKeep(rec)
+    local R = AR.RECORD
+    if not R or type(rec) ~= "table" or type(MinimalUIDB) ~= "table" then return nil end
+    local log = MinimalUIDB.arenalog
+    if type(log) ~= "table" or type(log.list) ~= "table" then
+        log = { n = 0, list = {} }
+        MinimalUIDB.arenalog = log
+    end
+    log.n = (plain(log.n) and log.n or 0) + 1
+    rec.n = log.n
+    log.list[#log.list + 1] = rec
+    while #log.list > R.most do table.remove(log.list, 1) end
+    return log
+end
 -- DUPLICATES. Two cards are of one kind when they are the same creature, or
 -- the same player.
 function AR.Same(x, y)
@@ -11594,6 +11673,15 @@ function AR.LiveRun(d, t, al)
     local onRun = type(L.a.run) == "table"
     local pips = onRun and AR.RunPips(S.cards) or nil
     S.xp, S.rose, S.spent, S.grew = AR.Settle(L.a, S.cards, S.boss, got, S.cast and S.cast.win or 0.5)
+    -- (and the fight is written down: AR.RECORD; a fault costs the record)
+    if AR.RECORD then
+        local okL, errL = pcall(function()
+            local run = type(L.a.run) == "table" and L.a.run or nil
+            AR.RecordKeep(AR.RecordOf(S.party, S.boss, got, { meet = L.a.meet, cast = S.cast and S.cast.win or nil, hand = AR.ByHand(),
+                run = run and run.zi or nil, step = run and run.step or nil, relic = type(S.party) == "table" and S.party.relic or nil }))
+        end)
+        if not okL and MinimalUIDB then MinimalUIDB.arenalogfail = tostring(errL) end
+    end
     if onRun then
         AR.RunPips(S.cards, pips)
         S.spent, S.found = {}, nil
