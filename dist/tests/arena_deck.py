@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -3793,11 +3793,11 @@ function labels() local t = {}; for i, o in ipairs(FO.options()) do t[i] = o.key
 g, m3 = cardOf("gash"), cardOf("maul"); fang = AR.SCHOOL.fang.color
 C[1].scripts.OnClick(C[1]); pg = win.page; SL = pg.aslots; OW = pg.aown; c1 = S.cards[1]
 """)
-check('27a an ability card has a header of its own with the name inside: a band across its top, round above and straight below, in its school\'s colour with the addon\'s grain; the emblem under it and clear of the foot; the level in the corner under the header; an empty slot has no header',
+check('27a an ability card has a header of its own with the name inside: a band across its top, round above and straight below, in its school\'s colour with the addon\'s grain; the emblem under it and clear of the foot; the level at the header\'s right end (0.1.1115: "put the +1 in the header please"; in the corner under it until then); an empty slot has no header',
       ce('g.head.parent == g') and ce('g.head.w') == 58 and ce('g.head.h') == 16 and ce('LY.acHead') == 16 and ce('g.head.point[1]') == 'TOPLEFT' and ce('g.head.point[4]') == 1 and ce('g.head.point[5]') == -1 and ce('g.head.shown') is True
       and ce('g.name.parent == g.head') and ce('g.name.text') == 'Gash' and ce('near(g.band.c[1], fang[1] * 0.3) and near(g.band.c[3], fang[3] * 0.3)') and ce('g.band.of == g.head') and ce('g.flat.parent == g.head') and ce('near(g.edge.c[1], fang[1] * 0.55)')
       and ce('ends(g.grain.file, "noise.tga")') and ce('g.grain.alpha') == 0.07 and ce('g.grain.parent == g.head') and ce('g.disc.point[5]') == -20 and ce('g.disc.h') == 24 and ce('-g.disc.point[5] + g.disc.h <= g.h - g.turn.point[5] - g.turn.h')
-      and ce('g.h') == 66 and ce('g.w') == 60 and ce('m3.lvl.text') == '+2' and ce('m3.lvl.point[5]') == -20 and ce('g.lvl.text') == '' and ce('SL[1].item') is None and ce('SL[1].head.shown') is False and ce('SL[1].plus.shown') is True,
+      and ce('g.h') == 66 and ce('g.w') == 60 and ce('m3.lvl.text') == '+2' and ce('m3.lvl.point[1]') == 'RIGHT' and ce('m3.lvl.point[2] == m3.head') is True and ce('m3.lvl.point[4]') == -3 and ce('m3.lvl.parent == m3.head') is True and ce('g.lvl.text') == '' and ce('SL[1].item') is None and ce('SL[1].head.shown') is False and ce('SL[1].plus.shown') is True,
       (ce('g.head.w'), ce('g.name.text'), ce('g.disc.point[5]'), ce('m3.lvl.text'), ce('SL[1].head.shown')))
 cx('mk = {}; for _, d in ipairs({ "gash", "salve", "chorus", "brace", "jinx", "bolt", "mend", "guard", "maul" }) do mk[d] = marks(cardOf(d)) end; strCol = g.stat.vcolor[1]; hearth = g.turn.file; AR:AbilFilter("storm"); mk.tempest = marks(cardOf("tempest")); AR:AbilFilter("iron"); mk.sweep = marks(cardOf("sweep")); first = TC[1].item.d; mk.first = marks(TC[1]); AR:AbilFilter("all"); files = {}; for _, f in pairs(AR.TO_MARK) do files[#files + 1] = f end; files = table.concat(files, " ")')
 check('27b its foot has its marks: a spiral with the turns between two uses; who it is cast on, always (a skull: an enemy; a figure: an ally; the party; an arrow: itself); the stat that feeds it in that stat\'s colour (Strength a blow, Intellect a spell, Spirit a healing), none where no stat does. An empty slot has none, and a card filled anew shows only its own',
@@ -5890,7 +5890,7 @@ function labels() local t = {}; for i, o in ipairs(FO.options()) do t[i] = o.key
 L0 = labels(); lastOpt = L0[#L0]; nOpts = #L0
 S.atop = 0; AR:InvTab("arms"); flt = S.inv; getW = FO.get(); lab = invHead()
 shown = 0; for _, b in ipairs(TC) do if b.shown then shown = shown + 1 end end
-b1 = TC[1]; b1arm = b1.arm and b1.arm.id; b1name = b1.name.text; b1head = b1.head.h; b1nameOn = b1.head.shown; b1wrap = b1.name.wrap; b1font = b1.name.fsize; b1max = b1.name.maxLines; b1disc = b1.disc.point[5]; b1lvlAt = b1.lvl.point[5]; b1under = b1.wname; b1lvl = b1.lvl.text; b1icon = b1.icon.file; b1item = b1.item; b3arm = TC[3].arm and TC[3].arm.id
+b1 = TC[1]; b1arm = b1.arm and b1.arm.id; b1name = b1.name.text; b1head = b1.head.h; b1nameOn = b1.head.shown; b1wrap = b1.name.wrap; b1font = b1.name.fsize; b1max = b1.name.maxLines; b1disc = b1.disc.point[5]; b1lvlAt = b1.lvl.point[1] .. (b1.lvl.point[2] == b1.head and ":head" or ":card") .. b1.lvl.point[4] .. (b1.name.point[2] == b1.lvl and ":name" or ""); b1under = b1.wname; b1lvl = b1.lvl.text; b1icon = b1.icon.file; b1item = b1.item; b3arm = TC[3].arm and TC[3].arm.id
 function tipOf(b) GameTooltip.lines = nil; GameTooltip.text = nil; b.scripts.OnEnter(b); return (GameTooltip.text or "") .. "|" .. table.concat(GameTooltip.lines or {}, "|") end
 tip1 = tipOf(b1):gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""); tip1 = tip1
 tip3 = tipOf(TC[3]):gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""); tip3 = tip3
@@ -5926,7 +5926,7 @@ AR:InvTab("arms"); reName = TC[1].head.h == 16 and TC[1].name.text
 """)
 check('47i "Weapons" is the tray\'s second tab, with how many are free (no choice of the filter any more); picked, the tray shows the free weapons as small cards: the kind\'s emblem and, in a header as high as an ability\'s, the KIND\'s word (0.1.1044: "let\'s instead of Shadow Wand, have just the weapon type "Wand" in the header, and shape the header to match the ability header height"; its own name there, on a header 22 high, in 0.1.1038), the emblem and the power where an ability\'s are; and no ability',
       we7('lastOpt') == 'hex=Hex  0' and we7('nOpts') == 11 and we7('flt') == 'arms' and we7('getW') == 'all' and we7('lab').startswith('INVENTORY | Abilities  ') and we7('lab').endswith(' | [Weapons  7]') and we7('shown') == 7
-      and we7('b1arm') == 105 and we7('b1name') == 'Bow' and we7('b1head') == 16 and we7('AR.ARM_HEAD') is None and we7('AR.ArmHead') is None and we7('b1nameOn') is True and we7('b1wrap') is False and we7('b1max') is None and we7('b1font') == 8 and we7('b1disc') == -20 and we7('b1lvlAt') == -20 and we7('b1under') is None and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1head'), we7('b1wrap'), we7('b1font'), we7('b1disc'), we7('b1lvlAt'), we7('b1lvl'), we7('b1icon')))
+      and we7('b1arm') == 105 and we7('b1name') == 'Bow' and we7('b1head') == 16 and we7('AR.ARM_HEAD') is None and we7('AR.ArmHead') is None and we7('b1nameOn') is True and we7('b1wrap') is False and we7('b1max') is None and we7('b1font') <= 8 and we7('b1disc') == -20 and we7('b1lvlAt') == 'RIGHT:head-3:name' and we7('b1under') is None and we7('b1lvl') == '5' and 'micro_wpn_bow' in we7('b1icon') and we7('b1item') is None and we7('b3arm') == 102, (we7('lastOpt'), we7('nOpts'), we7('lab'), we7('shown'), we7('b1arm'), we7('b1name'), we7('b1head'), we7('b1wrap'), we7('b1font'), we7('b1disc'), we7('b1lvlAt'), we7('b1lvl'), we7('b1icon')))
 check('47j a weapon\'s tooltip: its name, its kind, its power, and what it does in numbers; nothing else',
       we7('tip1') == 'Kings Bow|Bow|Power 5|Attack +10%|Full strength from the back row|Attack reaches the enemy\'s back row' and we7('tip3') == 'Hooked Axe|Axe|Power 3|Attack +6%|Attack: 25% to cause Bleed', (we7('tip1'), we7('tip3')))
 check('47k a right click on a weapon gives it to the card whose page is open (none open: a no); the page of a card with hands has a slot for one among its abilities\' cards, empty at first, that shows what it holds; a right click on the slot sends it back, a click shows the weapons in the tray; a beast\'s page has no slot and takes none, and the line says why',
@@ -10933,14 +10933,14 @@ rose1 = (S.rose[1] or 0) > 0
 w2, n2 = V.xpBar * k2.xp / AR.Need(k2.lv), V.xpBar * xp / AR.Need(k2.lv)
 barB = { S.state == "over" and B.shown == true and xp > 0 and xp < AR.Need(2) - 5, R1.lvl.text == tostring(k1.lv) and R1.next.text == tostring(k1.lv + 1) and R1.next.shown == true,
   R2.lvl.text == "2" and R2.next.text == "3" and k2.xp == 5 + xp, math.abs(R2.xp.w - w2) < 0.001 and math.abs(R2.xpNew.w - n2) < 0.001 and R2.xp.shown == true and R2.xpNew.shown == true,
-  R2.xpNew.point[1] == "TOPLEFT" and R2.xpNew.point[2] == B.box and math.abs(R2.xpNew.point[4] - (X.xp + w2 - n2)) < 0.001 and R2.xp.point[4] == X.xp,
+  R2.xpNew.point[1] == "TOPLEFT" and R2.xpNew.point[2] == B.tbl and math.abs(R2.xpNew.point[4] - (X.xp + w2 - n2)) < 0.001 and R2.xp.point[4] == X.xp,
   R3.lvl.text == tostring(AR.CapOf(k3)) and R3.next.shown ~= true and R3.xp.w == V.xpBar and R3.xpNew.shown ~= true and R3.xpBg.shown == true,
   R2.got.text == "+" .. xp .. " xp" and R2.got.point[4] == X.got and R2.lvl.point[1] == "TOPRIGHT" and R2.lvl.point[4] == X.lvl and R2.next.point[4] == X.xp + V.xpBar + 6,
   B.rows[4].lvl.shown ~= true and B.rows[4].xpBg.shown ~= true and B.rows[4].next.shown ~= true and B.rows[4].xp.shown ~= true and B.rows[4].xpNew.shown ~= true }
 -- (a card that rose: its new level in gold, all it has of the next new)
 barB[9] = (not rose1) or (R1.lvl.color[1] == 0.95 and math.abs(R1.xp.w - R1.xpNew.w) < 0.001)
 -- c. the columns' names, and the star before its card's name on its line
-saidC = { heads == "Damage dealt,Healing,Prevented,Damage taken", B.lvHead.text == "Level" and B.lvHead.point[4] == X.xp + V.xpBar / 2, B.heads[4].point[1] == "TOPRIGHT" and B.heads[4].point[4] == X.taken and B.prevHead.shown ~= true and B.barHead.shown ~= true,
+saidC = { heads == "Dealt,Taken,Prevented,Healed" and B.group.text == "DAMAGE", B.lvHead.text == "Level" and B.lvHead.point[4] == X.xp + V.xpBar / 2, B.heads[2].point[1] == "TOPRIGHT" and B.heads[2].point[4] == X.taken and B.prevHead.shown ~= true and B.barHead.shown ~= true,
   R1.star.point[1] == "RIGHT" and R1.star.point[2] == R1.name and R1.star.point[3] == "LEFT" and R1.star.point[4] == -5 and R1.star.point[5] == 0, B.box.w == V.w and V.w >= X.got + 12 }
 B.go.onClick()
 -- (the report written by hand in a: the card that rose has its level in gold, the others not)
@@ -10958,7 +10958,7 @@ check('99a the report knows where each card stands: its level, its xp, what the 
       all(v is True for v in all9('rowA', 4)), all9('rowA', 4))
 check('99b a row shows it: the level now, a bar of the xp to the next with the fight\'s part brighter at its end, the level that follows, then what was earned; at the last level a full bar and no level after it; nothing for a card not there',
       all(v is True for v in all9('barB', 9)), (all9('barB', 9), le9('xp')))
-check('99c the columns say Damage dealt, Healing, Damage taken and Level; the star stands right before its card\'s name, on its line; the box holds it all; a card that rose has its level in gold',
+check('99c the columns say Dealt, Taken, Prevented, Healed under DAMAGE, and Level; the star stands right before its card\'s name, on its line; the box holds it all; a card that rose has its level in gold',
       all(v is True for v in all9('saidC', 6)), (all9('saidC', 6), le9('heads')))
 check('99d a level gained plays the player\'s sound file, and what stood for it where the game will not',
       all(v is True for v in all9('soundD', 3)), (all9('soundD', 3), le9('s1'), le9('s2')))
@@ -11159,11 +11159,11 @@ MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; AR.VICTORY = 
 ev = { { k = "hit", a = 1, t = 3, dmg = 50, hp = 250 }, { k = "mend", a = 2, t = 1, heal = 40, hp = 100 }, { k = "hit", a = 3, t = 2, dmg = 10, hp = 90, cr = { guard = 6 } } }
 hl = rpt({ 100, 100, 300 }); AR.ReportShow(hl); B = win.report; R1, R2 = B.rows[1], B.rows[2]
 heads = {}; for _, h in ipairs(B.heads) do heads[#heads + 1] = h.text end
-faceH = { table.concat(heads, ",") == "Damage dealt,Healing,Prevented,Damage taken" and B.prevHead.shown == true and B.prevHead.point[1] == "TOPRIGHT" and B.prevHead.point[4] == X.prevented,
+faceH = { table.concat(heads, ",") == "Dealt,Taken,Prevented,Healed" and B.prevHead.shown == true and B.prevHead.point[1] == "TOPRIGHT" and B.prevHead.point[4] == X.prevented,
   B.barHead.shown == true and B.barHead.text == "Contribution" and B.barHead.point[1] == "TOPLEFT" and B.barHead.point[4] == X.bar,
   R2.prevented.text == "6" and R1.prevented.text == "" and R2.prevented.point[1] == "TOPRIGHT" and R2.prevented.point[4] == X.prevented,
   R2.star.shown == true and R1.star.shown ~= true, near(R2.bar.w, V.bar) and near(R1.bar.w, V.bar * hl.rows[1].score / hl.rows[2].score) and R1.bar.shown == true,
-  X.dealt < X.healed and X.healed < X.prevented and X.prevented < X.taken and X.taken < X.lvl and X.bar + V.bar < X.dealt - 40 and B.box.w == V.w and V.w >= X.got + 12 and V.w <= win.w - 20 }
+  X.dealt < X.taken and X.taken < X.prevented and X.prevented < X.healed and X.healed < X.lvl and X.bar + V.bar < X.dealt - 40 and B.box.w == V.w and V.w >= X.got + 12 and V.w <= win.w - 20 }
 pl = rpt(nil); AR.ReportShow(pl); faceH[7] = B.prevHead.shown ~= true and B.barHead.shown ~= true and R1.prevented.text == "" and near(R1.bar.w, V.bar) and R2.bar.shown ~= true
 """)
 check('101a the older checks have none of it: a fight says nobody\'s shares, the star is the most damage and healing',
@@ -11232,6 +11232,122 @@ check('102b a card of yours on the board has a thin line under its health gauge,
       all(v is True for v in all102('lineA', 13)), (all102('lineA', 13), ce('C2.xpLine and C2.xpLine.w'), ce('W')))
 check('102c after a fight won the line has moved with the xp gained; the enemy\'s cards have none; the report\'s xp bar is in the line\'s colour',
       all(v is True for v in all102('movedB', 4)), (all102('movedB', 4), ce('nF'), ce('S.state')))
+# 103. WHAT ROSE, AS ITS CARD; THE NUMBERS UNDER "DAMAGE"; AN ABILITY'S LEVEL IN ITS HEADER (0.1.1115). The player, with a picture of the report: "put the actual card on here and show the level up please, for any card type. anything that levels up. separate this into sections if needed. also, we're doing it again where we say "prevented" but it's confusing at first. let's just make a section for "Damage" and then have sub-columns under that with Taken, Prevented, Healed, etc", and with a picture of an ability card: "also, put the +1 in the header please; squish the font if needed. in the victory report, add the changes that occur as a result of levelup, if any. "from this value -> to this value"".
+ur = fresh(ZB, three=False)
+ce, cx = ur.eval, ur.execute
+def all103(name, n):
+    return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx("""
+PEEKING = false
+AR.XPLINE = XPLINE
+function near(p, q) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < 0.001 end
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); k3 = AR.Add(a, { id = 104, q = 2 }, true); a.party = { k1.u, k2.u, k3.u }
+k1.lv, k1.xp, k2.lv, k2.xp, k3.lv, k3.xp = 3, 0, 2, 5, 5, 0; S.state = "ready"; AR:Refresh()
+AR.VICTORY = VICTORY; V = AR.VICTORY; X = V.x
+function rpt(with) return AR.ReportOf({ out = "win", won = true, events = {}, rounds = 1, fell = {}, left = {} }, { { name = "Pal" }, { name = "Mate" }, { name = "Third" } }, with) end
+W1 = { xp = 3, rose = { 1, 0, 1 }, cards = { k1, k2, k3 }, grew = { { i = 2, item = { d = "bolt", lv = 2 } }, { i = 1, item = { d = "halo", lv = 3 }, own = true } } }
+-- 0. the switch off: a grown ability is a line among the spoils, nothing is shown as a card
+r0 = rpt(W1); sp0 = {}; for _, s in ipairs(r0.spoils) do sp0[#sp0 + 1] = s[3] end
+old103 = { AR.UPS == nil and r0.ups == nil, table.concat(sp0, "|") == "Mate: Bolt +1|Pal: Halo +2" }
+AR.ReportShow(r0); B = win.report; old103[3] = B.ups ~= nil and B.ups.head.shown ~= true and B.tbl.point[5] == -V.top
+AR.UPS = UPS; U = AR.UPS
+-- a. what a level changed on a card: its level, each number that moved, the points it has to place
+function copyAt(card, lv) local o = {}; for k, v in pairs(card) do o[k] = v end; o.lv = lv; return AR.OfCard(o, AR.scale or 1) end
+keys1 = 0; for _ in pairs(k1) do keys1 = keys1 + 1 end
+L1, F1 = AR.UpCard(k1, 2); was, now = copyAt(k1, 2), copyAt(k1, 3)
+function lineOf(L, w) for _, l in ipairs(L) do if l[1] == w then return l end end end
+keys1b = 0; for _ in pairs(k1) do keys1b = keys1b + 1 end
+cardA = { L1[1][1] == "Level" and L1[1][2] == 2 and L1[1][3] == 3 and L1[1].gold == true, was.hp ~= now.hp and lineOf(L1, "Health")[2] == was.hp and lineOf(L1, "Health")[3] == now.hp,
+  (was.atk == now.atk and lineOf(L1, "Attack") == nil) or (lineOf(L1, "Attack")[2] == was.atk and lineOf(L1, "Attack")[3] == now.atk),
+  (lineOf(L1, "Spell") ~= nil) == (AR.StatUsed(now, "int") and was.spell ~= now.spell), (lineOf(L1, "Healing") ~= nil) == (AR.StatUsed(now, "spi") and was.heal ~= now.heal),
+  L1[#L1][1] == "+1 point to place" and L1[#L1].gold == true and L1[#L1][2] == nil, F1.clv == 3 and F1.card == k1 and k1.lv == 3 and keys1 == keys1b }
+-- (an Uncommon card from its fourth level to its fifth: the point of the level and the one more of every fourth)
+L3 = AR.UpCard(k3, 4); cardA[8] = L3[#L3][1] == "+2 points to place" and L3[1][2] == 4 and L3[1][3] == 5
+-- (two levels at once: from the one it had)
+cardA[10] = #AR.UpCard(k1, k1.lv) == 1
+L2 = AR.UpCard(k1, 1); cardA[9] = L2[1][2] == 1 and L2[1][3] == 3 and lineOf(L2, "Health")[2] == copyAt(k1, 1).hp and L2[#L2][1] == "+2 points to place"
+-- b. what its last level changed on an ability: the words before the number that moved, and the number then and now
+f2 = AR.OfCard(k2, 1)
+function ab(d, lv) local o = {}; for _, l in ipairs(AR.UpAbil(f2, { d = d, lv = lv })) do o[#o + 1] = l[1] .. ":" .. tostring(l[2]) .. ">" .. tostring(l[3]) end; return table.concat(o, "|") end
+abilB = { ab("bolt", 2) == "Spell damage:100%>110%", ab("bolt", 3) == "Spell damage:110%>120%", ab("halo", 2) == "Regen:40%>44%", ab("ram", 2):match("^Damage:(%d+)%%>(%d+)%%$") ~= nil and select(2, ab("ram", 2):gsub("|", "")) == 0, ab("howl", 2) == "", ab("bolt", 1) == "", ab("aegis", 2) == "Shield:120%>132%" }
+-- c. a line of it as words: the value then, an arrow, the value now brighter; a level's in gold; a word alone
+function hx(c) return string.format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
+u1, u2, u3 = AR.UpLine({ "Health", 69, 76 }), AR.UpLine({ "Level", 2, 3, gold = true }), AR.UpLine({ "+1 point to place", gold = true })
+T_ = ns.Theme or {}; DIM, LIT, GLD = hx(T_.textDim or { 0, 0, 0 }), hx(T_.text or { 0, 0, 0 }), hx({ 0.95, 0.76, 0.34 })
+lineC = { u1:find("Health 69", 1, true) ~= nil and u1:find("micro_right", 1, true) ~= nil and u1:find("76|r", 1, true) ~= nil and u1:find("Health 69", 1, true) < u1:find("micro_right", 1, true) and u1:find("micro_right", 1, true) < u1:find("76|r", 1, true),
+  u1:sub(1, 10) == DIM and u1:find(LIT .. "76|r", 1, true) ~= nil and DIM ~= LIT, u2:sub(1, 10) == GLD and u2:find(GLD .. "3|r", 1, true) ~= nil, u3 == GLD .. "+1 point to place|r", AR.UpLine({ "Pal", dim = true }) == DIM .. "Pal|r" and AR.UpLine(nil) == "" }
+-- d. the report knows what rose: each card that did, each ability that grew and whose; those are no lines among the spoils
+r1 = rpt(W1); sp1 = {}; for _, s in ipairs(r1.spoils) do sp1[#sp1 + 1] = s[3] end
+upsD = { #r1.ups == 4 and r1.ups[1].card == k1 and r1.ups[1].f.clv == 3 and r1.ups[1].lines[1][2] == 2 and r1.ups[2].card == k3 and r1.ups[2].lines[1][2] == 4,
+  r1.ups[3].item.d == "bolt" and r1.ups[3].of == "Mate" and r1.ups[3].own == nil and r1.ups[3].lines[1][3] == "110%", r1.ups[4].item.d == "halo" and r1.ups[4].own == true and r1.ups[4].of == "Pal", #sp1 == 0 }
+-- (more than can be shown: the rest are lines as before; two levels at once are from the level it had)
+many = {}; for i = 1, 7 do many[i] = { i = 1, item = { d = "bolt", lv = 2 + (i % 4) } } end
+r7 = rpt({ xp = 3, rose = { 2, 0, 0 }, cards = { k1, k2, k3 }, grew = many }); sp7 = {}; for _, s in ipairs(r7.spoils) do sp7[#sp7 + 1] = s[3] end
+upsD[5] = #r7.ups == 1 + U.most and U.most == 5 and table.concat(sp7, "|") == "Pal: Bolt +3|Pal: Bolt +4" and r7.ups[1].lines[1][2] == 1
+-- (nothing rose: nothing; cards the book does not know are left out and nothing breaks)
+upsD[6] = #rpt({ xp = 3, rose = { 0, 0, 0 }, cards = { k1, k2, k3 } }).ups == 0 and #rpt({ xp = 3, rose = { 1 }, cards = { { lv = 3 } } }).ups == 0
+-- e. on the report: LEVEL UP, each card that rose as its card with what changed under it, then each ability as its small card; the table under them
+AR.ReportShow(r1); P = B.ups; c1, c2, a1, a2 = P.cards[1], P.cards[2], P.abils[1], P.abils[2]
+CWk, CHk = c1.w * U.k, c1.h * U.k
+x0 = (V.w - 2 * U.slot) / 2; xa = (V.w - 2 * U.aslot) / 2; top1 = V.top + U.head; nl = math.max(#r1.ups[1].lines, #r1.ups[2].lines); top2 = top1 + CHk + U.gap + nl * U.line + U.after
+na = math.max(1 + #r1.ups[3].lines, 1 + #r1.ups[4].lines); top3 = top2 + a1.h + U.gap + na * U.line + U.after
+faceE = { P.head.shown == true and P.head.text == "LEVEL UP" and P.head.point[1] == "TOP" and P.head.point[5] == -V.top,
+  c1.shown == true and c2.shown == true and P.cards[3] == nil and c1.scale == U.k and c1.f == r1.ups[1].f and c2.f == r1.ups[2].f and c1.badge.text == "Lv 3" and c2.badge.text == "Lv 5" and c1.parent == B.box,
+  c1.point[1] == "TOPLEFT" and c1.point[2] == B.box and near(c1.point[4] * U.k, x0 + U.slot / 2 - CWk / 2) and near(c1.point[5] * U.k, -top1) and near(c2.point[4] * U.k, x0 + 1.5 * U.slot - CWk / 2),
+  c1.xpTrack ~= nil and c1.xpTrack.shown == true,
+  a1.shown == true and a2.shown == true and a1.item.d == "bolt" and a2.item.d == "halo" and a2.own == true and a1.own == nil and a1.point[1] == "TOPLEFT" and near(a1.point[4], xa + U.aslot / 2 - a1.w / 2) and near(a2.point[4], xa + 1.5 * U.aslot - a1.w / 2) and U.aslot > U.slot and 5 * U.aslot <= V.w and near(a1.point[5], -top2),
+  P.caps[1].shown == true and P.caps[1].w == U.slot - 4 and P.caps[3].w == U.aslot - 4 and near(P.caps[3].point[4], xa + U.aslot / 2) and P.caps[1].point[1] == "TOP" and near(P.caps[1].point[4], x0 + U.slot / 2) and near(P.caps[1].point[5], -(top1 + CHk + U.gap)) and P.caps[1].text:find("Level 2", 1, true) ~= nil and P.caps[1].text:find("Health", 1, true) ~= nil and select(2, P.caps[1].text:gsub("\\n", "")) == #r1.ups[1].lines - 1,
+  P.caps[3].text:find("Mate", 1, true) ~= nil and P.caps[3].text:find("Spell damage 100%", 1, true) ~= nil and near(P.caps[3].point[5], -(top2 + a1.h + U.gap)) and P.caps[4].text:find("Pal", 1, true) ~= nil and P.caps[5] == nil,
+  B.tbl.point[1] == "TOPLEFT" and B.tbl.point[2] == B.box and near(B.tbl.point[5], -top3) and near(B.box.h, top3 + V.rows + 3 * V.row + 8 + 54) }
+-- (the next report, with nothing risen: all of it put away, the table where it was; one card alone stands in the middle)
+AR.ReportShow(rpt({ xp = 3, rose = { 0, 0, 0 }, cards = { k1, k2, k3 } }))
+faceE[9] = P.head.shown ~= true and c1.shown ~= true and c2.shown ~= true and a1.shown ~= true and P.caps[1].shown ~= true and P.caps[3].shown ~= true and B.tbl.point[5] == -V.top and near(B.box.h, V.top + V.rows + 3 * V.row + 8 + 54)
+AR.ReportShow(rpt({ xp = 3, rose = { 0, 0, 1 }, cards = { k1, k2, k3 } }))
+faceE[10] = c1.shown == true and c2.shown ~= true and c1.f.card == k3 and near(c1.point[4] * U.k, V.w / 2 - CWk / 2) and a1.shown ~= true and near(B.tbl.point[5], -(V.top + U.head + CHk + U.gap + #AR.UpCard(k3, 4) * U.line + U.after))
+-- (a fault in it: the report all the same, without the section)
+UPS0 = AR.UpsShow; AR.UpsShow = function(b, rep, top) if rep.ups then error("no") end; return UPS0(b, rep, top) end; MinimalUIDB.arenaupsfail = nil
+okF = AR.ReportShow(r1); faceE[11] = okF == true and B.shown == true and MinimalUIDB.arenaupsfail ~= nil and c1.shown ~= true and B.tbl.point[5] == -V.top; AR.UpsShow = UPS0
+-- f. the table: DAMAGE over a rule, under it Dealt, Taken, Prevented, Healed; every row on the table's own frame
+AR.ReportShow(r1); R1 = B.rows[1]; hs = {}; for _, h in ipairs(B.heads) do hs[#hs + 1] = h.text .. "@" .. h.point[4] end
+tblF = { table.concat(hs, ",") == "Dealt@" .. X.dealt .. ",Taken@" .. X.taken .. ",Prevented@" .. X.prevented .. ",Healed@" .. X.healed and X.dealt < X.taken and X.taken < X.prevented and X.prevented < X.healed and X.healed < X.lvl - 20,
+  B.group.text == "DAMAGE" and B.group.point[1] == "TOP" and B.group.point[2] == B.tbl and near(B.group.point[4], (X.dealt - 30 + X.healed) / 2) and B.group.point[5] == 0,
+  B.rule.point[2] == B.tbl and B.rule.point[4] == X.dealt - 30 and B.rule.point[5] == -V.rule and B.rule.w == X.healed - X.dealt + 30 and B.rule.h == 1 and V.rule < V.heads and V.heads < V.rows,
+  B.heads[1].point[2] == B.tbl and B.heads[1].point[5] == -V.heads and B.barHead.point[2] == B.tbl and B.barHead.point[5] == -V.heads and B.lvHead.point[5] == -V.heads,
+  R1.name.point[2] == B.tbl and R1.name.point[5] == -V.rows and B.rows[2].name.point[5] == -(V.rows + V.row) and R1.dealt.point[2] == B.tbl and R1.dealt.point[4] == X.dealt and R1.taken.point[4] == X.taken and R1.healed.point[4] == X.healed and R1.barBg.point[2] == B.tbl and R1.xpBg.point[2] == B.tbl }
+-- g. an ability card's level stands in its header, at the right end; the name in the room left of it, smaller where it does not fit
+A = a1; A.lvl.GetStringWidth = function() return 10 end
+function fit(perSize, lvl) A.name.GetUnboundedStringWidth = function(self) return self.fsize * perSize end; A.name.GetStringWidth = function() return 1 end; A.lvl:SetText(lvl or ""); AR.AbilHead(A, 58); return A.name.fsize end
+headG = { A.lvl.parent == A.head and A.lvl.point[1] == "RIGHT" and A.lvl.point[2] == A.head and A.lvl.point[4] == -AR.ABIL_HEAD.pad, fit(5, "+1") == 8, fit(5.5, "+1") == 7, fit(9, "+1") == AR.ABIL_HEAD.least and AR.ABIL_HEAD.least == 6,
+  A.name.point[1] == "RIGHT" and A.name.point[2] == A.lvl and A.name.point[3] == "LEFT" and A.name.point[4] == -AR.ABIL_HEAD.gap, fit(5.5, "") == 8 and A.name.point[2] == A.head and A.name.point[4] == -2, fit(6.8, "") == 7 and A.nameSize == 7 }
+-- (a card filled says its level there, and the name makes room; a weapon's number too)
+fitG = {}; for i, x in ipairs({ { 5, 2 }, { 5, 1 } }) do A.name.GetUnboundedStringWidth = function(self) return self.fsize * x[1] end; AR.ReportShow(rpt({ xp = 3, rose = {}, cards = { k1, k2, k3 }, grew = { { i = 2, item = { d = "bolt", lv = x[2] } } } })); fitG[i] = tostring(A.lvl.text) .. "/" .. tostring(A.name.point[2].text) end
+headG[8] = fitG[1] == "+1/+1" and A.name.point[2] == A.head and A.lvl.text == ""
+-- (the lines under it now were a creature card's before: they are as wide as an ability's)
+headG[9] = P.caps[1].shown == true and P.caps[1].w == U.aslot - 4
+-- h. an ability of the card's own that grew says it is its own
+ownD = nil; for _, id in ipairs({ 104, 105, 103, 109 }) do local f = AR.Fighter(id, 1); local ds = f and AR.Abilities(f) or {}; if not ownD and #ds > 0 then ownId, ownD = id, ds[1] end end
+k9 = AR.Add(a, { id = ownId }, true); k9.al = nil
+_, _, _, grewH = AR.Settle(a, { k9 }, { name = "X" }, { out = "loss", won = false, fell = {}, left = {}, used = { { [ownD] = 5000 } }, turns = { 50000 } }, 0.5)
+ownH = { ownD ~= nil and type(grewH) == "table" and #grewH == 1 and grewH[1].own == true and grewH[1].item.d == ownD and grewH[1].i == 1 }
+""")
+check('103a the older checks have none of it: a grown ability is a line among the spoils, no section on the report',
+      all(v is True for v in all103('old103', 3)), (all103('old103', 3), ce('table.concat(sp0, "|")')))
+check('103b what a level changed on a card: its level then and now, each of health, attack, spell and healing that moved (a spell and a healing only where it has one), and the points it has to place; the card itself is not written to',
+      all(v is True for v in all103('cardA', 10)), all103('cardA', 10))
+check('103c what its last level changed on an ability: the words before the number that moved, the number then and now; nothing where its lines read the same, nothing at its first level',
+      all(v is True for v in all103('abilB', 7)), (all103('abilB', 7), ce('ab("bolt", 2)'), ce('ab("halo", 2)'), ce('ab("ram", 2)')))
+check('103d a line of it: the value then, an arrow, the value now brighter; a level\'s in gold; a word alone',
+      all(v is True for v in all103('lineC', 5)), (all103('lineC', 5), ce('u1')))
+check('103e the report knows what rose: each card, each ability and whose, an own one as its own; they are no lines among the spoils; past five of a kind the rest are lines as before',
+      all(v is True for v in all103('upsD', 6)), (all103('upsD', 6), ce('#r1.ups'), ce('table.concat(sp7, "|")')))
+check('103f on the report: LEVEL UP, each card that rose as its card at a pack\'s size with its lines under it, each ability as its small card with whose it is, the table under them; nothing risen, nothing shown; a fault leaves the report without the section',
+      all(v is True for v in all103('faceE', 11)), (all103('faceE', 11), ce('B.tbl.point[5]'), ce('top3'), ce('B.box.h')))
+check('103g the table: DAMAGE over a rule and under it Dealt, Taken, Prevented, Healed; all of it on the table\'s own frame, which moves as one',
+      all(v is True for v in all103('tblF', 5)), (all103('tblF', 5), ce('table.concat(hs, ",")')))
+check('103h an ability card\'s level stands at its header\'s right end; the name takes the room left of it and is a size smaller for each time it does not fit, to a least; without a level the whole header',
+      all(v is True for v in all103('headG', 9)), (all103('headG', 9), ce('fitG[1]'), ce('fitG[2]')))
+check('103i an ability of the card\'s own that grew is marked as its own', ce('ownH[1]') is True, ce('ownD'))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

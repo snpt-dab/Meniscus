@@ -5013,7 +5013,7 @@ function AR.Settle(a, cards, boss, result, p)
                 if times == true then times = 1 end
                 if not (f.slot and f.slot[d]) and plain(times) and times > 0 then
                     local item = AR.OwnItem(card, d, true)
-                    if AR.AbilGain(item, AR.AbilWorth(d, times, type(result.turns) == "table" and result.turns[i] or nil)) then grew[#grew + 1] = { i = i, item = item } end
+                    if AR.AbilGain(item, AR.AbilWorth(d, times, type(result.turns) == "table" and result.turns[i] or nil)) then grew[#grew + 1] = { i = i, item = item, own = true } end
                 end
             end
         end
@@ -8957,6 +8957,32 @@ end
 -- An ability's small card: its emblem on a disc, its name under it, its
 -- level in the corner; edged in the emblem's colour. With nothing on it, an
 -- empty place: a plus.
+-- AN ABILITY CARD'S LEVEL IN ITS HEADER (0.1.1115; `AR.ABIL_HEAD = nil`:
+-- under the header's right end, as before). The player, with a picture of
+-- a Bolt +1: "put the +1 in the header please; squish the font if needed".
+-- At the header's right end, the name in the room left of it, a size
+-- smaller for each time it does not fit, down to `least`. A weapon's
+-- number stands there too (the same card).
+AR.ABIL_HEAD = { size = 8, least = 6, pad = 3, gap = 2 }
+function AR.AbilHead(b, w)
+    local H = AR.ABIL_HEAD
+    if not H or type(b) ~= "table" or not b.lvl or not b.name or not b.head then return end
+    local has = (b.lvl:GetText() or "") ~= ""
+    b.name:ClearAllPoints()
+    b.name:SetPoint("LEFT", b.head, "LEFT", 2, 0)
+    if has then b.name:SetPoint("RIGHT", b.lvl, "LEFT", -H.gap, 0) else b.name:SetPoint("RIGHT", b.head, "RIGHT", -2, 0) end
+    local room = w - 2 - (has and (H.pad + (b.lvl:GetStringWidth() or 0) + H.gap) or 2)
+    -- (how wide the words are by themselves, not as cut to the room they
+    -- have: GetStringWidth is the width as drawn)
+    local wide = b.name.GetUnboundedStringWidth or b.name.GetStringWidth
+    local size = H.size
+    ns:SetFont(b.name, size, "", true)
+    while size > H.least and (wide(b.name) or 0) > room do
+        size = size - 1
+        ns:SetFont(b.name, size, "", true)
+    end
+    b.nameSize = size
+end
 local function makeAbilCard(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(AC_W, AC_H)
@@ -8992,8 +9018,13 @@ local function makeAbilCard(parent)
     b.icon = b:CreateTexture(nil, "OVERLAY")
     b.icon:SetSize(15, 15)
     b.icon:SetPoint("CENTER", b.disc, "CENTER", 0, 0)
-    b.lvl = text(b, 8, true, GOLD)
-    b.lvl:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -(AC_HEAD + 4))
+    if AR.ABIL_HEAD then
+        b.lvl = text(b.head, 8, true, GOLD)
+        b.lvl:SetPoint("RIGHT", b.head, "RIGHT", -AR.ABIL_HEAD.pad, 0)
+    else
+        b.lvl = text(b, 8, true, GOLD)
+        b.lvl:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -(AC_HEAD + 4))
+    end
     b.lock = b:CreateTexture(nil, "OVERLAY")
     b.lock:SetTexture(MEDIA .. "micro_bound.tga")
     b.lock:SetSize(9, 9)
@@ -9053,6 +9084,7 @@ local function fillAbilCard(b, item, own)
     end
     b.name:SetText(item and ab.word or "")
     b.lvl:SetText((item and AR.AbilLv(item) > 1) and ("+" .. (AR.AbilLv(item) - 1)) or "")
+    pcall(AR.AbilHead, b, AC_W - 2)
     b.plus:SetShown(item == nil)
     local have, need = AR.AbilUses(item)
     b.useBg:SetShown(need ~= nil)
@@ -15085,6 +15117,7 @@ function AR.ArmFill(b, w, slot)
     b.name:SetText(kind.word)
     b.name:SetTextColor(T.text[1], T.text[2], T.text[3])
     b.lvl:SetText(tostring(AR.ArmPower(w.p)))
+    pcall(AR.AbilHead, b, b.head:GetWidth())
     b.edge(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1)
     b.band(c[1] * 0.30, c[2] * 0.30, c[3] * 0.30, 1)
     b.flat:SetColorTexture(c[1] * 0.30, c[2] * 0.30, c[3] * 0.30, 1)
@@ -15699,7 +15732,8 @@ end
 -- star: Claude's. AR.VICTORY = nil is the table as it was.
 AR.VICTORY = { word = { win = "VICTORY", loss = "DEFEAT", time = "STALEMATE" }, size = 34, band = 72, into = 0.16, from = 1.5, hold = 1.3, out = 0.45,
     gold = { 1, 0.8, 0.32 }, flare = 1.7, report = 1.9, after = 0.15, w = 712, row = 22, bar = 80, pick = 170, xpBar = 60,
-    x = { name = 34, nameW = 150, bar = 192, dealt = 330, healed = 382, prevented = 446, taken = 524, lvl = 556, xp = 562, got = 698 } }
+    top = 58, rule = 13, heads = 18, rows = 34,
+    x = { name = 34, nameW = 150, bar = 192, dealt = 330, taken = 386, prevented = 456, healed = 512, lvl = 556, xp = 562, got = 698 } }
 -- What is seen of the word `t` seconds in: how strong, and how large;
 -- nothing before it and after.
 function AR.WonPose(t)
@@ -15754,6 +15788,195 @@ function AR.WonShow(out)
     F.stamp:SetScale(V.from)
     F:Show()
     return true
+end
+-- WHAT ROSE, AS ITS CARD, AND WHAT THE RISE CHANGED (0.1.1115; `AR.UPS =
+-- nil`: a grown ability is a line among the spoils as before, a card's
+-- rise only "Level 3" in its row). The player, with a picture of the
+-- report: "put the actual card on here and show the level up please, for
+-- any card type. anything that levels up. separate this into sections if
+-- needed", and then: "in the victory report, add the changes that occur
+-- as a result of levelup, if any. "from this value -> to this value"".
+--   A section LEVEL UP over the table: every card of the party that rose,
+-- as its card (the size of a pack's on the board), and under it its level
+-- and each number the level changed; then every ability that grew, as its
+-- small card, with whose it is and what of its text changed. `most` of
+-- each; a grown ability past that is a line among the spoils.
+--   WHAT A LEVEL CHANGES ON A CARD is its health, its attack, its spell
+-- where it has one and its healing where it has one (AR.Build), and the
+-- points it has to place (AR.Earned). ON AN ABILITY: whatever of its
+-- lines reads differently (AR.AbilLines); one whose lines do not change
+-- with its level shows none (some of those do grow in the fight: their
+-- lines do not say it yet, noted before).
+AR.UPS = { k = 0.62, slot = 125, aslot = 140, most = 5, line = 12, head = 18, gap = 6, after = 12,
+    stats = { { "Health", "hp" }, { "Attack", "atk" }, { "Spell", "spell", "int" }, { "Healing", "heal", "spi" } } }
+-- (a line of it as words: "Health 69 > 76" with an arrow for >, the new
+-- value brighter; a word alone)
+function AR.UpLine(l)
+    if type(l) ~= "table" then return "" end
+    local dim, lit = hex(l.gold and GOLD or T.textDim), hex(l.gold and GOLD or T.text)
+    if l[2] == nil then return (l.dim and hex(T.textDim) or lit) .. tostring(l[1]) .. "|r" end
+    return dim .. tostring(l[1]) .. " " .. tostring(l[2]) .. "|r " .. AR.Ico("micro_right", l.gold and GOLD or T.textDim, 9) .. " " .. lit .. tostring(l[3]) .. "|r"
+end
+-- What rising from level `from` changed on `card`: lines { word, from,
+-- to }, and the card as a fighter now.
+function AR.UpCard(card, from)
+    local now = AR.OfCard(card, AR.scale or 1)
+    local old = {}
+    for k, v in pairs(card) do old[k] = v end
+    old.lv = from
+    local was = AR.OfCard(old, AR.scale or 1)
+    if not now or not was then return {}, now end
+    local lines = { { "Level", was.clv, now.clv, gold = true } }
+    for _, s in ipairs(AR.UPS.stats) do
+        local a, b = was[s[2]], now[s[2]]
+        if (not s[3] or AR.StatUsed(now, s[3])) and plain(a) and plain(b) and a ~= b then lines[#lines + 1] = { s[1], a, b } end
+    end
+    local pts = AR.Earned(card) - AR.Earned(old)
+    if pts > 0 then lines[#lines + 1] = { "+" .. pts .. (pts == 1 and " point to place" or " points to place"), gold = true } end
+    return lines, now
+end
+-- What its last level changed on the ability `item` of the fighter `f`:
+-- of each of its lines that reads differently, the words before the first
+-- number that changed, and that number then and now.
+function AR.UpAbil(f, item)
+    local lv, lines = AR.AbilLv(item), {}
+    if lv <= 1 then return lines end
+    local a, b = AR.AbilLines(item.d, f, lv - 1) or {}, AR.AbilLines(item.d, f, lv) or {}
+    for i = 1, #b do
+        if a[i] and a[i] ~= b[i] then
+            local na, nb, at = {}, {}, {}
+            for s, n in a[i]:gmatch("()(%d+)%%") do na[#na + 1], at[#at + 1] = n, s end
+            for n in b[i]:gmatch("(%d+)%%") do nb[#nb + 1] = n end
+            for j = 1, #na do
+                if nb[j] and na[j] ~= nb[j] then
+                    lines[#lines + 1] = { (a[i]:sub(1, at[j] - 1):gsub("%s+$", "")), na[j] .. "%", nb[j] .. "%" }
+                    break
+                end
+            end
+        end
+    end
+    return lines
+end
+-- Everything that rose in the fight settled as `with` says (AR.ReportOf):
+-- { card, f, i, lines } a card, { item, own, i, of, lines } an ability;
+-- and which of `with.grew` are among them.
+function AR.UpsOf(with, rows)
+    local U = AR.UPS
+    if not U or type(with) ~= "table" then return nil end
+    local cards, ups, asCard = type(with.cards) == "table" and with.cards or {}, {}, {}
+    local nc, na = 0, 0
+    for i, card in ipairs(cards) do
+        local r = type(with.rose) == "table" and with.rose[i] or 0
+        if plain(r) and r > 0 and type(card) == "table" and plain(card.lv) and nc < U.most then
+            local ok, lines, f = pcall(AR.UpCard, card, max(1, floor(card.lv) - r))
+            if ok and f then
+                nc = nc + 1
+                ups[#ups + 1] = { card = card, f = f, i = i, lines = lines }
+            end
+        end
+    end
+    for _, g in ipairs(type(with.grew) == "table" and with.grew or {}) do
+        if type(g) == "table" and type(g.item) == "table" and AR.ABIL[g.item.d or ""] and na < U.most then
+            local okF, f = pcall(AR.OfCard, cards[g.i or 0], AR.scale or 1)
+            local ok, lines = pcall(AR.UpAbil, okF and f or nil, g.item)
+            na = na + 1
+            ups[#ups + 1] = { item = g.item, own = g.own and true or nil, i = g.i, of = (rows and rows[g.i or 0]) and rows[g.i].name or "", lines = ok and lines or {} }
+            asCard[g] = true
+        end
+    end
+    return ups, asCard
+end
+-- The section of it on the report `b`, from `top` down its box. Returns
+-- where what follows begins. With nothing risen: nothing, and `top`.
+function AR.UpsShow(b, rep, top)
+    local U, V = AR.UPS, AR.VICTORY
+    b.ups = b.ups or { cards = {}, abils = {}, caps = {} }
+    local P = b.ups
+    if not P.head then
+        P.head = text(b.box, 9, true, T.textDim)
+        -- (the words a card says as it rises, as a heading)
+        P.head:SetText(string.upper("Level up"))
+    end
+    for _, c in ipairs(P.cards) do c:Hide() end
+    for _, a in ipairs(P.abils) do a:Hide() end
+    for _, fs in ipairs(P.caps) do fs:Hide() end
+    local cs, as = {}, {}
+    for _, u in ipairs((U and type(rep.ups) == "table") and rep.ups or {}) do
+        if u.card and u.f then cs[#cs + 1] = u elseif u.item then as[#as + 1] = u end
+    end
+    P.head:SetShown(#cs + #as > 0)
+    if #cs + #as == 0 then return top end
+    P.head:ClearAllPoints()
+    P.head:SetPoint("TOP", b.box, "TOP", 0, -top)
+    top = top + U.head
+    local nCap = 0
+    -- (the lines under one, their middle at `cx`, from `y` down, `w` wide:
+    -- an ability's are wider than its card, "Spell damage 100% > 110%")
+    local function cap(cx, y, lines, w)
+        nCap = nCap + 1
+        local fs = P.caps[nCap]
+        if not fs then
+            fs = text(b.box, 9, false)
+            fs:SetJustifyH("CENTER")
+            if fs.SetJustifyV then fs:SetJustifyV("TOP") end
+            if fs.SetSpacing then fs:SetSpacing(2) end
+            P.caps[nCap] = fs
+        end
+        local out = {}
+        for i, l in ipairs(lines) do out[i] = AR.UpLine(l) end
+        fs:SetWidth(w - 4)
+        fs:ClearAllPoints()
+        fs:SetPoint("TOP", b.box, "TOPLEFT", cx, -y)
+        fs:SetText(table.concat(out, "\n"))
+        fs:Show()
+        return #lines
+    end
+    if #cs > 0 then
+        local k, most = U.k, 0
+        local x0 = (V.w - #cs * U.slot) / 2
+        for j, u in ipairs(cs) do
+            -- (its size first and for good, its creature after: a picture
+            -- asked for in a frame scaled afterwards is wrong, fanPut)
+            local c = P.cards[j]
+            if not c then
+                c = makeCard(0, b.box)
+                c:SetScale(k)
+                P.cards[j] = c
+            end
+            local cx = x0 + (j - 0.5) * U.slot
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", b.box, "TOPLEFT", (cx - CW * k / 2) / k, -top / k)
+            AR.FlipOff(c)
+            fillCard(c, u.f)
+            pcall(AR.XpLineSync, c, u.f)
+            most = max(most, cap(cx, top + CH * k + U.gap, u.lines, U.slot))
+        end
+        top = top + CH * k + U.gap + most * U.line + U.after
+    end
+    if #as > 0 then
+        local most, slot = 0, U.aslot or U.slot
+        local x0 = (V.w - #as * slot) / 2
+        for j, u in ipairs(as) do
+            local a = P.abils[j]
+            if not a then
+                a = makeAbilCard(b.box)
+                a:SetFrameLevel(b.box:GetFrameLevel() + 2)
+                if a.EnableMouse then a:EnableMouse(false) end
+                P.abils[j] = a
+            end
+            local cx = x0 + (j - 0.5) * slot
+            a:ClearAllPoints()
+            a:SetPoint("TOPLEFT", b.box, "TOPLEFT", cx - AC_W / 2, -top)
+            fillAbilCard(a, u.item, u.own)
+            a:Show()
+            -- (whose it is, then what changed)
+            local lines = { { u.of, dim = true } }
+            for _, l in ipairs(u.lines) do lines[#lines + 1] = l end
+            most = max(most, cap(cx, top + AC_H + U.gap, lines, slot))
+        end
+        top = top + AC_H + U.gap + most * U.line + U.after
+    end
+    return top
 end
 -- What the fight `res` was, for the report: { out, foe, rounds, rows, most,
 -- spoils }. A row a card of `party`: { name, q, dealt, healed, taken, fell,
@@ -15942,6 +16165,12 @@ function AR.ReportOf(res, party, with)
         for i = 1, n do rows[i].share = all > 0 and rows[i].score / all or 0 end
     end
     if res.won and best then rows[best].mvp = true end
+    -- (what rose, as cards: AR.UPS)
+    local ups, asCard
+    if AR.UPS then
+        local okU, got, set = pcall(AR.UpsOf, with, rows)
+        if okU then ups, asCard = got, set elseif MinimalUIDB then MinimalUIDB.arenaupsfail = tostring(got) end
+    end
     local spoils, told = {}, type(with.told) == "table" and with.told or {}
     if told.relic and AR.RELICS and AR.RELICS[told.relic] then spoils[#spoils + 1] = { "micro_achievement", GOLD, AR.RELICS[told.relic].name } end
     if type(told.arm) == "table" then
@@ -15953,13 +16182,13 @@ function AR.ReportOf(res, party, with)
     end
     if plain(told.luck) and told.luck > 0 then spoils[#spoils + 1] = { "micro_star", GOLD, told.luck .. (told.luck == 1 and " lucky find" or " lucky finds") } end
     for _, g in ipairs(type(with.grew) == "table" and with.grew or {}) do
-        if type(g) == "table" and rows[g.i or 0] and type(g.item) == "table" then
+        if type(g) == "table" and rows[g.i or 0] and type(g.item) == "table" and not (asCard and asCard[g]) then
             spoils[#spoils + 1] = { "micro_up", GOLD, rows[g.i].name .. ": " .. AR.AbilWord(g.item) }
         end
     end
     local boss = type(with.boss) == "table" and with.boss or {}
     return { out = res.out, foe = str(boss.name) and boss.name or "", rounds = plain(res.rounds) and res.rounds or 0, rows = rows, most = most, spoils = spoils,
-        top = C and high or nil }
+        top = C and high or nil, ups = ups }
 end
 function AR.ReportMake()
     if not win then return nil end
@@ -15984,67 +16213,86 @@ function AR.ReportMake()
     b.title:SetPoint("TOP", box, "TOP", 0, -14)
     b.sub = text(box, 10, false, T.textDim)
     b.sub:SetPoint("TOP", b.title, "BOTTOM", 0, -4)
+    -- THE TABLE ON A FRAME OF ITS OWN (0.1.1115): it stands lower where
+    -- what rose is shown over it (AR.UPS). ITS NUMBERS UNDER ONE HEADING:
+    -- the player, with a picture of "Damage dealt, Healing, Prevented,
+    -- Damage taken": "we're doing it again where we say "prevented" but
+    -- it's confusing at first. let's just make a section for "Damage" and
+    -- then have sub-columns under that with Taken, Prevented, Healed, etc".
+    -- DAMAGE over a rule, and under it Dealt, Taken, Prevented, Healed.
+    local tbl = CreateFrame("Frame", nil, box)
+    tbl:SetSize(V.w, 10)
+    tbl:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -V.top)
+    tbl:SetFrameLevel(box:GetFrameLevel() + 1)
+    b.tbl = tbl
+    b.group = text(tbl, 9, true, T.textDim)
+    b.group:SetPoint("TOP", tbl, "TOPLEFT", (X.dealt - 30 + X.healed) / 2, 0)
+    b.group:SetText("DAMAGE")
+    b.rule = tbl:CreateTexture(nil, "BORDER")
+    b.rule:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.dealt - 30, -V.rule)
+    b.rule:SetSize(X.healed - X.dealt + 30, 1)
+    b.rule:SetColorTexture(1, 1, 1, 0.12)
     b.heads = {}
-    for _, h in ipairs({ { "Damage dealt", X.dealt }, { "Healing", X.healed }, { "Prevented", X.prevented }, { "Damage taken", X.taken } }) do
-        local fs = text(box, 9, false, T.textDim)
-        fs:SetPoint("TOPRIGHT", box, "TOPLEFT", h[2], -58)
+    for _, h in ipairs({ { "Dealt", X.dealt }, { "Taken", X.taken }, { "Prevented", X.prevented }, { "Healed", X.healed } }) do
+        local fs = text(tbl, 9, false, T.textDim)
+        fs:SetPoint("TOPRIGHT", tbl, "TOPLEFT", h[2], -V.heads)
         fs:SetText(h[1])
         b.heads[#b.heads + 1] = fs
         if h[1] == "Prevented" then b.prevHead = fs end
     end
     -- (over the bar, where it is a card's part in the fight: AR.CREDIT)
-    b.barHead = text(box, 9, false, T.textDim)
-    b.barHead:SetPoint("TOPLEFT", box, "TOPLEFT", X.bar, -58)
+    b.barHead = text(tbl, 9, false, T.textDim)
+    b.barHead:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar, -V.heads)
     b.barHead:SetText("Contribution")
-    b.lvHead = text(box, 9, false, T.textDim)
-    b.lvHead:SetPoint("TOP", box, "TOPLEFT", X.xp + V.xpBar / 2, -58)
+    b.lvHead = text(tbl, 9, false, T.textDim)
+    b.lvHead:SetPoint("TOP", tbl, "TOPLEFT", X.xp + V.xpBar / 2, -V.heads)
     b.lvHead:SetText("Level")
     b.rows = {}
     for i = 1, AR.PARTY do
-        local y = -(74 + (i - 1) * V.row)
+        local y = -(V.rows + (i - 1) * V.row)
         local r = {}
-        r.star = box:CreateTexture(nil, "ARTWORK")
+        r.star = tbl:CreateTexture(nil, "ARTWORK")
         r.star:SetSize(12, 12)
         r.star:SetTexture(MEDIA .. "micro_star.tga")
         r.star:SetVertexColor(V.gold[1], V.gold[2], V.gold[3], 1)
-        r.name = text(box, 11, true)
-        r.name:SetPoint("TOPLEFT", box, "TOPLEFT", X.name, y)
+        r.name = text(tbl, 11, true)
+        r.name:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.name, y)
         r.name:SetWidth(X.nameW)
         r.name:SetJustifyH("LEFT")
         if r.name.SetWordWrap then r.name:SetWordWrap(false) end
         -- (right before the name, on its line)
         r.star:SetPoint("RIGHT", r.name, "LEFT", -5, 0)
-        r.barBg = box:CreateTexture(nil, "BORDER")
+        r.barBg = tbl:CreateTexture(nil, "BORDER")
         r.barBg:SetSize(V.bar, 4)
-        r.barBg:SetPoint("TOPLEFT", box, "TOPLEFT", X.bar, y - 4)
+        r.barBg:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar, y - 4)
         r.barBg:SetColorTexture(1, 1, 1, 0.07)
-        r.bar = box:CreateTexture(nil, "ARTWORK")
+        r.bar = tbl:CreateTexture(nil, "ARTWORK")
         r.bar:SetSize(1, 4)
-        r.bar:SetPoint("TOPLEFT", box, "TOPLEFT", X.bar, y - 4)
+        r.bar:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar, y - 4)
         for _, k in ipairs({ "dealt", "healed", "prevented", "taken", "lvl", "got" }) do
-            r[k] = text(box, 10, k == "dealt" or k == "got" or k == "lvl", k == "taken" and T.textDim or nil)
-            r[k]:SetPoint("TOPRIGHT", box, "TOPLEFT", X[k], y)
+            r[k] = text(tbl, 10, k == "dealt" or k == "got" or k == "lvl", k == "taken" and T.textDim or nil)
+            r[k]:SetPoint("TOPRIGHT", tbl, "TOPLEFT", X[k], y)
         end
         -- (its xp to the next level: the whole of it, what is new of it
         -- brighter, and the level that follows)
-        r.xpBg = box:CreateTexture(nil, "BORDER")
+        r.xpBg = tbl:CreateTexture(nil, "BORDER")
         r.xpBg:SetSize(V.xpBar, 4)
-        r.xpBg:SetPoint("TOPLEFT", box, "TOPLEFT", X.xp, y - 4)
+        r.xpBg:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.xp, y - 4)
         r.xpBg:SetColorTexture(1, 1, 1, 0.07)
-        r.xp = box:CreateTexture(nil, "ARTWORK")
+        r.xp = tbl:CreateTexture(nil, "ARTWORK")
         r.xp:SetSize(1, 4)
-        r.xp:SetPoint("TOPLEFT", box, "TOPLEFT", X.xp, y - 4)
+        r.xp:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.xp, y - 4)
         -- (in the colour of the line on a card's face, 0.1.1114; the
         -- player: "make the report's xp bar violet to match". Green
         -- until then, and without AR.XPLINE.)
         local xc = AR.XPLINE and AR.XPLINE.col or GREEN
         r.xp:SetColorTexture(xc[1], xc[2], xc[3], 0.4)
-        r.xpNew = box:CreateTexture(nil, "OVERLAY")
+        r.xpNew = tbl:CreateTexture(nil, "OVERLAY")
         r.xpNew:SetSize(1, 4)
         r.xpNew:SetColorTexture(xc[1], xc[2], xc[3], 1)
         r.xpNew.y = y - 4
-        r.next = text(box, 10, false, T.textDim)
-        r.next:SetPoint("TOPLEFT", box, "TOPLEFT", X.xp + V.xpBar + 6, y)
+        r.next = text(tbl, 10, false, T.textDim)
+        r.next:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.xp + V.xpBar + 6, y)
         b.rows[i] = r
     end
     b.spoils = {}
@@ -16134,12 +16382,23 @@ function AR.ReportShow(rep)
             r.xpNew:SetShown(fresh >= 1)
             r.xpNew:SetWidth(max(1, fresh))
             r.xpNew:ClearAllPoints()
-            r.xpNew:SetPoint("TOPLEFT", b.box, "TOPLEFT", V.x.xp + max(0, whole - fresh), r.xpNew.y)
+            r.xpNew:SetPoint("TOPLEFT", b.tbl, "TOPLEFT", V.x.xp + max(0, whole - fresh), r.xpNew.y)
         end
     end
     b.prevHead:SetShown(rep.top ~= nil)
     b.barHead:SetShown(rep.top ~= nil)
-    local y = -(74 + n * V.row + 8)
+    -- (what rose, as its card, and the table under it: AR.UPS)
+    local top = V.top
+    local okU, got = pcall(AR.UpsShow, b, rep, top)
+    if okU and plain(got) then
+        top = got
+    else
+        if MinimalUIDB then MinimalUIDB.arenaupsfail = tostring(got) end
+        pcall(AR.UpsShow, b, {}, top)
+    end
+    b.tbl:ClearAllPoints()
+    b.tbl:SetPoint("TOPLEFT", b.box, "TOPLEFT", 0, -top)
+    local y = -(top + V.rows + n * V.row + 8)
     for k, fs in ipairs(b.spoils) do
         local sp = rep.spoils[k]
         fs:SetShown(sp ~= nil)
