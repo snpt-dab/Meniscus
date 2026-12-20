@@ -104,6 +104,10 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- NO "IT" OF A CARD IN ITS PAGE'S NOTES (0.1.1125; tag `stage/before-notes-no-pronoun`). The player, with a picture of a person's page ("Reach: it attacks from the back row at full strength."): "can we assign/know gender on these notes?" Offered: keep what the game says of a unit's sex as creatures are seen (UnitSex, not tried on a creature here), or notes that need no pronoun. The player: "Drop the pronoun".
+  - NOW: "Reach: attacks from the back row at full strength." / "No reach: from the back row attacks land three tenths softer, spells do not." / "Spent. Can't fight until rested." / "... earned by exploring all of it. Can't be given up." (a zone's card; "it" there is the zone) / "A hero of X, earned at Y. Can't be given up." (AR.HeroWords, so wherever that is said).
+  - NOT CHANGED: the tier's tooltip ("It can reach level 10."), the row words of a fight, the bestiary's ability lines: all still say "it" of a card or a creature. A check holds the page's notes to no pronoun (114a).
+  - Planted bugs: 8 of 8, all caught.
 - THE VIGOR ROW SAYS WHAT VIGOR IS (0.1.1124; tag `stage/before-vigor-tip`; `AR.VIGOR_TIP`, `AR.VigorSays`, `AR.VigorTipMake`, `AR.VigorHover`). The player: "what's the cooldown on a vigor pip?" and, of the answer: "maybe we need to add a tooltip to the vigor pip section that says as much".
   - BUILT: the Vigor row of a card's page, pointed at: "A fight costs 1", "Falling costs 2 in a win, all in a loss", "A mission costs 1 a zone, not a fight", "+1 per 5 min of rest at an inn or in a city, logged out too" (green), and for a card that is short "Next after 3 min of rest" (gold). The numbers are read from the rules (AR.FALL, AR.REST, AR.RestLeft). The words are this thread's.
   - NOT SAID there: that fleeing costs a pip half the time (AR.FLEE); that the clock is one for all characters. NOT DONE: the pips on a card of the board, which has the card's own tooltip.

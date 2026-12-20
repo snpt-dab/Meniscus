@@ -6044,7 +6044,7 @@ function AR.IsHero(id, name)
 end
 -- A hero's card, in words.
 function AR.HeroWords(card)
-    return "A hero of " .. tostring(card.h) .. ", earned at " .. AR.StandingWord(card.hs) .. ". It can't be given up."
+    return "A hero of " .. tostring(card.h) .. ", earned at " .. AR.StandingWord(card.hs) .. ". Can't be given up."
 end
 -- The standings as the game tells them: { [faction] = { id, r, name } }
 -- and how many; or nil and why not. (A faction under a header folded shut
@@ -10938,11 +10938,16 @@ function AR.PageOf(card, k)
     o.kind = table.concat(parts, " · ")
     local function note(words, col) o.notes[#o.notes + 1] = { words, col } end
     if plain(f.wild) then note("Natural " .. AR.ArmPower(f.wild) .. ": " .. AR.ArmWords(f.wild)[1] .. ".", T.textDim) end
-    if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. It can't be given up.", GOLD) end
+    if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. Can't be given up.", GOLD) end
     if str(card.h) then note(AR.HeroWords(card), GOLD) end
     for _, words in ipairs(AR.BookNotes(f)) do note(words, T.textDim) end
-    note(AR.Reaches(f) and "Reach: it attacks from the back row at full strength." or "No reach: from the back row its attacks land three tenths softer, its spells do not.", T.textDim)
-    if o.pips <= 0 then note("Spent. It can't fight until it has rested.", RED) end
+    -- (NO "IT" OF A CARD HERE, 0.1.1125. The player, with a picture of a
+    -- person's page that said "Reach: it attacks from the back row": "can
+    -- we assign/know gender on these notes?" Offered: keep what the game
+    -- says of a unit's sex as creatures are seen, or notes that need no
+    -- pronoun. The player: "Drop the pronoun".)
+    note(AR.Reaches(f) and "Reach: attacks from the back row at full strength." or "No reach: from the back row attacks land three tenths softer, spells do not.", T.textDim)
+    if o.pips <= 0 then note("Spent. Can't fight until rested.", RED) end
     if o.pips < AR.STAMINA then note("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", T.textDim) end
     if plain(card.w) and card.w > 0 then note("Fights won: " .. card.w .. ".", T.textDim) end
     if not AR.Kept(card) then

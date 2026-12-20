@@ -2351,7 +2351,7 @@ check('20r a card that fell in a fight the party won: it earned with the rest an
 wx('win.go.onClick(); for i = #a.party, 1, -1 do AR.Unseat(a, a.party[i]) end; S.pin = nil; AR:Refresh()')
 check('20s with nobody in the party the board says what to do, and what the rows are for',
       we('S.state') == 'ready' and we('#a.party') == 0 and we('PS.note.text') == '0 of 5' and we('saidAnywhere("Drag up to five cards from your deck onto the board: the front row takes the enemy\'s attacks, the back row is out of their reach.")') and not we('win.go.enabled'))
-wx('pinC = a.deck[1]; AR:Pin(pinC); pg = AR.Page; said = saidAnywhere(AR.Reach(AR.OfCard(pinC, AR.scale or 1)) and "Reach: it fights from the back row at full strength." or "No reach: from the back row its attacks land three tenths softer."); AR:Pin(pinC)')
+wx('pinC = a.deck[1]; AR:Pin(pinC); pg = AR.Page; said = saidAnywhere(AR.Reach(AR.OfCard(pinC, AR.scale or 1)) and "Reach: attacks from the back row at full strength%." or "No reach: from the back row attacks land three tenths softer, spells do not%."); AR:Pin(pinC)')
 check('20t a card\'s page says whether it has reach', we('said'))
 
 # 21. Packs (0.1.972). The player: "let's make room for non-boss battles that include more than 1 enemy.
@@ -4534,7 +4534,7 @@ foot = win.feats.text; hit = win.featsHit.shown; ft = tip(win.featsHit); line = 
 """)
 check('36g a hero\'s card is KEPT, as a zone\'s signature is: not offered for luck, given up for nothing, spent on nobody (another card of the same creature is); its row has the earned mark, its page says whose hero it is and at which standing (its tooltip only what a click does), and the page has no Spend',
       [he('kept[%d]' % i) for i in range(1, 5)] == [True, False, True, False] and he('off') is None and he('sc') == 0 and he('offO') is not None and he('stillHero') is True
-      and he('words') == "A hero of Lakeside, earned at Honored. It can't be given up." and he('mark') is True and he('rt').startswith('Click: page') and 'hero' not in he('rt') and he('spend') is False, (he('off'), he('sc'), he('mark'), he('spend'), he('rt')[:160]))
+      and he('words') == "A hero of Lakeside, earned at Honored. Can't be given up." and he('mark') is True and he('rt').startswith('Click: page') and 'hero' not in he('rt') and he('spend') is False, (he('off'), he('sc'), he('mark'), he('spend'), he('rt')[:160]))
 check('36h the window\'s foot counts them in a few words, and pointed at lists each standing reached with its hero',
       he('line') == 'Heroes: 2 cards' and he('foot') == 'Heroes: 2 cards' and he('hit') is True and 'Heroes' in he('ft') and 'Lakeside · Honored | Captain Brook' in he('ft') and 'Lakeside · Revered | Ames' in he('ft')
       and he('AR.HeroLine({ heroes = {} })') == '' and he('AR.HeroLine({ heroes = { ["Lakeside:6"] = {}, ["Hillfolk:8"] = {}, ["Nowhere:6"] = {} }, deck = {} })') == 'Heroes: 2 owed', (he('line'), he('foot'), he('ft')))
@@ -8816,7 +8816,7 @@ check('70i a row with conditions is higher and the card of rules is not: it keep
       and [pe70('fitN[%d]' % i) for i in (1, 2)] == [4, 104] and [pe70('fitT[%d]' % i) for i in (1, 2)] == [2, 96] and [pe70('fitM[%d]' % i) for i in (1, 2)] == [3, 100] and [pe70('fitE[%d]' % i) for i in (1, 2)] == [0, 0] and [pe70('fit3[%d]' % i) for i in (1, 2)] == [1, 92]
       and [pe70('tm[%d]' % i) for i in (1, 2, 3, 4, 5)] == [0, 0, 1, 1, 1] and pe70('high') == '26,48,92,26' and pe70('dim') == '1/0.4 0.4/0.4/0.4 1/0.4' and pe70('lit') == '1/1/1 2.1'
       and pe70('kept') == '{1={c={1={s=me,t=hp,v=lt25}},d=withdraw},2={c={1={s=me,t=hp,v=lt50}},d=strike,to=weak}}' and pe70('sndF') != '' and pe70('sndF2') != '' and pe70('fitBig') == 1 and pe70('vAdd') == '4.&@26 5.@74 top3 thumb h136' and pe70('nAdd') == 5
-      and (pe70('bare0') is True or pe70('note0') == 'No reach: from the back row its attacks land three tenths softer, its spells do not.') and pe70('note1') == 'Reach: it attacks from the back row at full strength.',
+      and (pe70('bare0') is True or pe70('note0') == 'No reach: from the back row attacks land three tenths softer, spells do not.') and pe70('note1') == 'Reach: attacks from the back row at full strength.',
       (pe70('fit0'), pe70('fit1'), pe70('fit2'), pe70('bad')[:200], pe70('v2'), pe70('v3'), pe70('more3'), pe70('v4'), pe70('atRule'), pe70('lineAt'), pe70('got3'), pe70('v7'), pe70('v7b'), pe70('v7c'), [pe70('tm[%d]' % i) for i in (1, 2, 3, 4, 5)], pe70('high'), pe70('dim'), pe70('lit'), pe70('kept'), pe70('sndF'), pe70('fitBig'), pe70('vAdd'), pe70('bare0'), pe70('note0'), pe70('note1')))
 check('70j the guide says it: melee is softer from the back row and spells are not, a wand attacks from there at full strength, and a rule takes conditions (0.1.1081: up to three, each on a line of its own)',
       all(x in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244] for x in (
@@ -9109,7 +9109,7 @@ check('76c the room is what the page has, less the heading, and never under four
       [ne('rr[%d]' % i) for i in range(1, 11)] == [136, 104, 136, 104, 300, 268, 10, 136, 104, 4], [ne('rr[%d]' % i) for i in range(1, 11)])
 check('76d the notes are written on the back of the page\'s picture: a frame over all of it, not shown, with the notes as they were (each in its colour); a button over that turns it, and says so',
       ne('back0.shown') is False and ne('back0.parent') is True and ne('back0.bparent') is True and ne('back0.turn') is True and ne('back0.model') is True and ne('back0.fail') is None and ne('back0.over') is True and ne('back0.pad') == '-12,10'
-      and ne('nNotes') >= 2 and ne('back0.text').count('\n') >= 1 and ne('back0.text').startswith('|cff') and 'each: it attacks' in ne('back0.text').replace('No reach: from the back row its attacks', 'each: it attacks') and ne('tipT') == 'Click: flip/',
+      and ne('nNotes') >= 2 and ne('back0.text').count('\n') >= 1 and ne('back0.text').startswith('|cff') and 'each: attacks' in ne('back0.text').replace('No reach: from the back row attacks', 'each: attacks') and ne('tipT') == 'Click: flip/',
       (ne('back0.shown'), ne('back0.parent'), ne('back0.turn'), ne('back0.model'), ne('back0.over'), ne('back0.pad'), ne('tipT'), ne('back0.text')))
 check('76e a click turns the picture: heard, the creature put out of sight, the back up at the half and the turn over at twice that; the same card drawn again stays turned; a click again and its face is back with the creature',
       (ne('t1.heard'), ne('t1.side'), ne('t1.shown'), ne('t1.alpha')) == ('pick', True, False, 0) and (ne('half.shown'), ne('half.up'), ne('half.turning')) == (True, True, True)
@@ -12327,6 +12327,32 @@ check('113c the Vigor row of a card\'s page says it when pointed at, of the card
       all(v is True for v in all113('rowB', 6)), (all113('rowB', 6), ge('t1'), ge('t2')))
 check('113d the pips of a row of the deck say the same when pointed at, of that row\'s card, through a frame that takes pointing and lets the buttons through; the row stays lit; not made where the buttons could not be let through',
       all(v is True for v in all113('deckC', 11)), (all113('deckC', 11), ge('td'), ge('h.w'), ge('h.point[4]'), ge('tostring(h.flevel)')))
+# 114. NO "IT" OF A CARD IN ITS PAGE'S NOTES (0.1.1125). The player, with a picture of a person's page ("Reach: it attacks from the back row at full strength."): "can we assign/know gender on these notes?", and of the two ways offered: "Drop the pronoun"
+np = fresh()
+qe, qx = np.eval, np.execute
+qx("""
+a = AR.Bank()
+function notes(card) local o = {}; for _, l in ipairs(AR.PageOf(card, 1).notes) do o[#o + 1] = l[1] end; return table.concat(o, " | ") end
+-- (a pronoun for the card itself: "it", "its", "It", "Its" as a word of their own; "all of it" is said of a zone and is let be)
+function pron(s) s = " " .. s:gsub("all of it", "all") .. " "; return s:find("[^%a][Ii]ts?[^%a]") ~= nil end
+c1 = AR.Add(a, { id = 14 }, true); c2 = AR.Add(a, { id = 10 }, true)
+n1, n2 = notes(c1), notes(c2)
+c2.st = 0; n3 = notes(c2); c2.st = nil
+c1.z = "Elwynn Forest"; n4 = notes(c1); c1.z = nil
+c1.h, c1.hs = "Lakeside", 6; n5 = notes(c1); hw = AR.HeroWords(c1); c1.h, c1.hs = nil, nil
+both = n1 .. " | " .. n2
+saysN = { both:find("Reach: attacks from the back row at full strength.", 1, true) ~= nil or both:find("No reach: from the back row attacks land three tenths softer, spells do not.", 1, true) ~= nil,
+  n3:find("Spent. Can't fight until rested.", 1, true) ~= nil and n3:find("Vigor comes back while you rest", 1, true) ~= nil,
+  n4:find("The signature card of Elwynn Forest: earned by exploring all of it. Can't be given up.", 1, true) ~= nil,
+  hw:find("^A hero of Lakeside, earned at .+%. Can't be given up%.$") ~= nil and n5:find(hw, 1, true) ~= nil,
+  not pron(n1) and not pron(n2) and not pron(n3) and not pron(n4) and not pron(n5),
+  pron("Reach: it attacks") and pron("Its spells") and pron("softer, its spells do not.") and not pron("all of it. Can't") and not pron("a city: the next") }
+-- (both reach sentences, whichever these two cards have)
+was = AR.Reaches; AR.Reaches = function() return true end; r1 = notes(c1); AR.Reaches = function() return false end; r2 = notes(c1); AR.Reaches = was
+saysN[7] = r1:find("Reach: attacks from the back row at full strength.", 1, true) ~= nil and r2:find("No reach: from the back row attacks land three tenths softer, spells do not.", 1, true) ~= nil and not pron(r1) and not pron(r2)
+""")
+check('114a no note of a card\'s page says "it" of the card: reach, no reach, spent, a zone\'s signature card, a faction\'s hero',
+      all(qe('saysN[%d]' % i) is True for i in range(1, 8)), ([qe('saysN[%d]' % i) for i in range(1, 8)], qe('n1'), qe('n3'), qe('n4'), qe('n5')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
