@@ -6503,7 +6503,7 @@ function AR.Words(e, all)
     elseif e.k == "miss" then return A .. " misses " .. D .. "."
     elseif e.k == "skip" then return A .. " is stunned and loses its turn."
     elseif e.k == "tick" then return D .. " suffers " .. e.dmg .. " more."
-    elseif e.k == "down" then return D .. ((e.t == #all or all[e.t].foe) and " is beaten!" or " falls, spent.")
+    elseif e.k == "down" then return D .. ((e.t == #all or all[e.t].foe) and " is beaten!" or " falls.")
     elseif e.k == "stun" then return D .. " is stunned!"
     elseif e.k == "venom" then return D .. " is poisoned."
     elseif e.k == "bane" then return D .. " is hurt and keeps hurting."
@@ -10651,7 +10651,7 @@ function AR:Refresh()
         elseif #S.party == 0 then
             local fit = 0
             for _, card in ipairs(a.deck) do if AR.Pips(card) > 0 then fit = fit + 1 end end
-            win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are spent. Their vigor comes back while you rest at an inn or in a city."
+            win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are exhausted. Their vigor comes back while you rest at an inn or in a city."
                 or "Drag up to five cards from your deck onto the board: the front row takes the enemy's attacks, the back row is out of their reach. A fight costs each a pip of vigor.")
         else
             -- NOTHING OF THE TRIAL FIGHTS IS SHOWN (0.1.952). The player:
@@ -10846,7 +10846,7 @@ function AR:Team(i)
     self:Refresh()
     AR.Sound(n > 0 and "seat" or "unseat")
     win.line:SetText((n == 0 and away == 0) and ("Party " .. i .. " is empty: cards put on the board are kept in it.")
-        or ("Party " .. i .. "." .. (away > 0 and (" " .. away .. (away == 1 and " card of it is spent." or " cards of it are spent.")) or "")))
+        or ("Party " .. i .. "." .. (away > 0 and (" " .. away .. (away == 1 and " card of it is exhausted." or " cards of it are exhausted.")) or "")))
     win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
     return true
 end
@@ -10877,7 +10877,7 @@ function AR:Toggle(card)
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
     end
     if not how and win then
-        win.line:SetText(why == "locked" and "Locked in." or why == "spent" and ((AR.Shown(card) or "That card") .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
+        win.line:SetText(why == "locked" and "Locked in." or why == "spent" and ((AR.Shown(card) or "That card") .. " is exhausted. Its vigor comes back while you rest at an inn or in a city.")
             or "The party is full. Drag this card onto the one it should replace, or right-click one of the party to take it out.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
@@ -11043,7 +11043,7 @@ function AR:Drop(card, seat, at, n)
     self:Refresh()
     AR.Sound(how == "out" and "unseat" or (how and "seat" or "no"))
     if not how then
-        words = why == "locked" and "Locked in." or why == "spent" and (name .. " is spent. Its vigor comes back while you rest at an inn or in a city.")
+        words = why == "locked" and "Locked in." or why == "spent" and (name .. " is exhausted. Its vigor comes back while you rest at an inn or in a city.")
             or (why == "full" and "The party is full. Drop this card on the one it should replace.") or nil
     end
     if words then
@@ -11163,7 +11163,7 @@ function AR.PageOf(card, k)
     -- says of a unit's sex as creatures are seen, or notes that need no
     -- pronoun. The player: "Drop the pronoun".)
     note(AR.Reaches(f) and "Reach: attacks from the back row at full strength." or "No reach: from the back row attacks land three tenths softer, spells do not.", T.textDim)
-    if o.pips <= 0 then note("Spent. Can't fight until rested.", RED) end
+    if o.pips <= 0 then note("Exhausted. Can't fight until rested.", RED) end
     if o.pips < AR.STAMINA then note("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", T.textDim) end
     if plain(card.w) and card.w > 0 then note("Fights won: " .. card.w .. ".", T.textDim) end
     if not AR.Kept(card) then
@@ -11532,7 +11532,31 @@ end
 -- box goes when the fight's state or the page's card changes (AR.AskSync,
 -- at every Refresh). Where the box can't be made (`arenaaskfail`) the menu
 -- of before opens, so a card can still be spent. The look: Claude's.
-AR.ASK = { w = 300, pad = 14, k = 0.8, veil = 0.72, head = 34, foot = 48 }
+-- "EXHAUSTED", AND THE BOX SAYS WHAT HAPPENS (0.1.1133). The player, of a
+-- card out of vigor being called "spent" on the fight's line while Spend
+-- is the giving up of a card: "rename "spent" in the fight line so it
+-- isn't confused with Spend. use "exhausted" or whatever the standard card
+-- game term is for it." So a card with no vigor is EXHAUSTED everywhere it
+-- is said, and "spent" is left to a card given up. (A card that falls now
+-- only "falls": whether it is exhausted is known at the fight's end.) And,
+-- with a picture of this box: "let's put a short blurb description on this
+-- panel that says specifically that the card will be destroyed permanently
+-- and what you'll received (what Lucky Find means (it doesn't say Offer
+-- anywhere) and what the 1 point is) and change "Keep" to "Cancel"". The
+-- words (AR.AskSays) are Claude's; `note`: the room they have, nil: none.
+AR.ASK = { w = 300, pad = 14, k = 0.8, veil = 0.72, head = 34, foot = 48, note = 74, noteGap = 8 }
+-- What the box says under the card: that it is gone, and what each pill
+-- gives.
+function AR.AskSays(a, card)
+    if type(card) ~= "table" then return "" end
+    local n, luck = AR.SpendGives(card), (select(2, AR.TierOf(card))).luck
+    local w, d = hex(T.text), hex(T.textDim)
+    local s = hex(RED) .. "The card is destroyed permanently.|r"
+    s = s .. "\n" .. w .. luck .. (luck == 1 and " lucky find" or " lucky finds") .. "|r" .. d .. ": the next " .. luck .. (luck == 1 and " card" or " cards") .. " you find roll quality twice and keep the better.|r"
+    s = s .. "\n" .. w .. n .. (n == 1 and " point" or " points") .. "|r" .. d .. ": " .. (n == 1 and "a stat point" or "stat points") .. " to place on any card."
+        .. ((type(a) == "table" and AR.Twin(a, card)) and (" Its xp goes to another " .. AR.NameOf(card, AR.scale or 1) .. ".") or "") .. "|r"
+    return s
+end
 function AR.AskMake()
     local K = AR.ASK
     local k = CreateFrame("Button", nil, win)
@@ -11543,7 +11567,7 @@ function AR.AskMake()
     k:SetScript("OnClick", function() AR.AskOff(true) end)
     k:SetScript("OnHide", function() k.of = nil end)
     local box = CreateFrame("Frame", nil, k)
-    box:SetSize(K.w, K.head + CH * K.k + K.foot)
+    box:SetSize(K.w, K.head + CH * K.k + (K.note and (K.noteGap + K.note) or 0) + K.foot)
     box:SetPoint("CENTER", k, "CENTER", 0, 0)
     box:SetFrameLevel(k:GetFrameLevel() + 2)
     if box.EnableMouse then box:EnableMouse(true) end
@@ -11557,7 +11581,16 @@ function AR.AskMake()
     k.card:SetScale(K.k)
     k.card:SetPoint("TOP", box, "TOP", 0, -K.head / K.k)
     k.pills = {}
-    k.keep = ns.Pill(box, "Keep", function() AR.AskOff(true) end, { h = 22, pad = 12, font = 10 })
+    if K.note then
+        k.note = text(box, 10, false, T.textDim)
+        k.note:SetPoint("TOPLEFT", box, "TOPLEFT", K.pad, -(K.head + CH * K.k + K.noteGap))
+        k.note:SetWidth(K.w - K.pad * 2)
+        k.note:SetJustifyH("LEFT")
+        k.note:SetJustifyV("TOP")
+        k.note:SetWordWrap(true)
+        if k.note.SetSpacing then k.note:SetSpacing(3) end
+    end
+    k.keep = ns.Pill(box, "Cancel", function() AR.AskOff(true) end, { h = 22, pad = 12, font = 10 })
     k.keep:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", K.pad, K.pad)
     k.pills.pts = ns.Pill(box, "", function() AR:AskPick("pts") end, { h = 22, pad = 12, font = 10, primary = true })
     k.pills.pts:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -K.pad, K.pad)
@@ -11574,6 +11607,10 @@ function AR.AskFill()
     for _, o in ipairs(k.opts or {}) do by[o.key] = o end
     for key, b in pairs(k.pills) do
         if by[key] then b:SetLabel(by[key].face or by[key].label) end
+    end
+    if k.note then
+        local ok, says = pcall(AR.AskSays, AR.Bank(), k.of)
+        k.note:SetText(ok and says or "")
     end
 end
 -- The box shown for `card` with what it can be given up for; false where
@@ -14526,7 +14563,7 @@ function AR:Finish()
         end
     end
     local who = S.boss.list and ("The " .. S.boss.name) or S.boss.name
-    local gone = (#lost > 0 and (" Fallen and spent: " .. table.concat(lost, ", ") .. ".") or "")
+    local gone = (#lost > 0 and (" Fallen and exhausted: " .. table.concat(lost, ", ") .. ".") or "")
         .. (#tired > 0 and (" Out of vigor: " .. table.concat(tired, ", ") .. ".") or "")
     if res.out == "win" then
         win.line:SetText(who .. " is beaten! " .. S.xp .. " xp to each card that stayed in the fight" .. ((fellWon and AR.FellXp(S.xp) ~= S.xp) and (", " .. AR.FellXp(S.xp) .. " to the fallen.") or ".") .. gone)
