@@ -3530,9 +3530,10 @@ end
 -- AR.KinOf). Every pairing and both numbers are Claude's, none from
 -- another game; the kinds are the nine of AR.KIND.
 -- (`even`: a hit within this much of a plain one has no arrow; `mark`,
--- `strip`, `face`: the size of an arrow or an emblem after a hit's number,
--- in the round's list, and on a card's line)
-AR.KIND_VS = { weak = 0.20, soft = 0.20, even = 0.05, mark = 14, strip = 10, face = 10, kinds = {
+-- `strip`: the size of an arrow or an emblem after a hit's number and in
+-- the round's list; `room`: how much higher a page's STATS box is for the
+-- row of pills, AR.VsPills)
+AR.KIND_VS = { weak = 0.20, soft = 0.20, even = 0.05, mark = 14, strip = 10, room = 22, kinds = {
     Beast = { weak = { "ember", "iron" }, soft = { "fang", "wild" } },
     Humanoid = { weak = { "venom", "grave" }, soft = { "iron", "hex" } },
     Undead = { weak = { "grace", "ember" }, soft = { "grave", "venom" } },
@@ -8223,22 +8224,92 @@ end
 -- yours its rules, an enemy's what it does (AR.Tricks: Claude's reading of
 -- "the rules" for an enemy, so every face is alike).
 AR.QUOTE_ROWS = 5
--- WHAT A KIND IS WEAK TO AND RESISTS, SHOWN (AR.KIND_VS). No words on a
--- card: an arrow up and the two schools' emblems, an arrow down and the two
--- it resists, at the right end of the line of its kind (`c.vs`) and after
--- a page's line. A card's tooltip names them, the same marks first. None
--- for a kind not in the table, nor for one not met yet on a mission.
-function AR.VsMarks(f, size)
-    local V = AR.KIND_VS
-    local row = (V and type(f) == "table" and not f.veiled) and AR.VsRow(AR.KinOf(f)) or nil
-    if not row then return "" end
-    local FL = AR.FLOAT
-    size = plain(size) and size or V.face
-    local s = AR.Ico("micro_up", FL.hardCol, size)
-    for _, k in ipairs(row.weak) do s = s .. AR.Ico(AR.SCHOOL[k].emblem, AR.SCHOOL[k].color, size) end
-    s = s .. " " .. AR.Ico("micro_down", FL.softCol, size)
-    for _, k in ipairs(row.soft) do s = s .. AR.Ico(AR.SCHOOL[k].emblem, AR.SCHOOL[k].color, size) end
-    return s
+-- WHAT A KIND IS WEAK TO AND RESISTS, SHOWN (AR.KIND_VS). In 0.1.1151 an
+-- arrow up and two emblems, an arrow down and two, at the right end of the
+-- line of a card's kind and after a page's line. The player, 0.1.1152,
+-- with a picture of the table and one of the character sheet's resistances:
+-- "let's remove the weaknesses and strengths for types from the card faces
+-- and leave that in the card maximize panel instead (we don't need it
+-- during combat for glance-reference), but let's add it as a section in
+-- with the primary stats, in the same format, with tooltips appropriate to
+-- it. they can be smaller than the regular stat cards, maybe similar to
+-- the difference between stats on the character panel and the resistance
+-- pills there". So: nothing on a face, nothing after the page's line; in
+-- the page's STATS, under the tiles and their pluses, a row of four pills,
+-- a school's emblem and what damage of it comes to on this card ("+20%",
+-- "-20%"; under the relic the party carries, what is left: "-4%"), each
+-- with a tooltip (the school; the kind's share; the relic's). The box is
+-- `room` higher for it. A card's TOOLTIP still names them (AR.VsLines):
+-- an enemy has no page, and it is the one place its row is said. Claude's:
+-- no heading over the pills, red for more and green for less, the number
+-- with the relic in it, and that the tooltip's rows stay.
+function AR.VsRoom() return AR.KIND_VS and (AR.KIND_VS.room or 22) or 0 end
+-- (a card's pills: { k, n (percent, signed), words, emblem, color, tip })
+function AR.VsPills(f, relic)
+    local V, out = AR.KIND_VS, {}
+    local kind = type(f) == "table" and AR.KinOf(f) or nil
+    local row = V and AR.VsRow(kind) or nil
+    if not row then return out end
+    local R = (str(relic) and AR.RELICS) and AR.RELICS[relic] or nil
+    local function add(k, way)
+        local sc = AR.SCHOOL[k]
+        local m = AR.KindVs(kind, k, relic)
+        local n = floor((m - 1) * 100 + 0.5)
+        local tip = { { sc.word, sc.color[1], sc.color[2], sc.color[3] } }
+        tip[2] = { kind .. ": takes " .. floor((way > 0 and V.weak or V.soft) * 100 + 0.5) .. "% " .. (way > 0 and "more" or "less"), 0.86, 0.89, 0.94 }
+        if R and type(R.resist) == "table" and R.resist[k] then
+            tip[3] = { R.name .. ": takes " .. floor((plain(R.by) and R.by or V.soft) * 100 + 0.5) .. "% less", GOLD[1], GOLD[2], GOLD[3] }
+        end
+        out[#out + 1] = { k = k, n = n, words = (n > 0 and "+" or "") .. n .. "%", emblem = sc.emblem, color = sc.color, tip = tip }
+    end
+    for _, k in ipairs(row.weak) do add(k, 1) end
+    for _, k in ipairs(row.soft) do add(k, -1) end
+    return out
+end
+-- (made once on the page, in its STATS box: `x0` and `w` the tiles' left
+-- end and width, `y` how far under the box's top)
+function AR.VsPillsMake(p, sb, x0, w, y)
+    if not AR.KIND_VS or type(p) ~= "table" or p.vsPills then return end
+    p.vsPills = {}
+    local n, gap = 4, 6
+    local pw = floor((w - (n - 1) * gap) / n)
+    for i = 1, n do
+        local b = CreateFrame("Button", nil, sb)
+        b:SetSize(pw, 18)
+        b:SetPoint("TOPLEFT", sb, "TOPLEFT", x0 + (i - 1) * (pw + gap), -y)
+        ns.RoundedRect(b, -4, 0, 9, T.border[1], T.border[2], T.border[3], 1)
+        ns.RoundedRect(b, -3, 1, 8, unpack(FILL))
+        b.glyph = b:CreateTexture(nil, "ARTWORK")
+        b.glyph:SetSize(11, 11)
+        b.glyph:SetPoint("LEFT", 7, 0)
+        b.num = text(b, 9, true)
+        b.num:SetPoint("RIGHT", -7, 0)
+        b:SetScript("OnEnter", function(self) if self.tip then AR.ShowTip(self, self.tip) end end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:Hide()
+        p.vsPills[i] = b
+    end
+end
+function AR.VsPillsFill(p, f)
+    local pills = type(p) == "table" and p.vsPills or nil
+    if not pills then return end
+    local a = AR.Bank()
+    local list = AR.VsPills(f, a and AR.RelicWorn(a) or nil)
+    for i, b in ipairs(pills) do
+        local x = list[i]
+        if x then
+            b.glyph:SetTexture(MEDIA .. x.emblem .. ".tga")
+            b.glyph:SetVertexColor(x.color[1], x.color[2], x.color[3], 1)
+            b.num:SetText(x.words)
+            local c = (x.n > 0 and RED) or (x.n < 0 and GREEN) or T.textDim
+            b.num:SetTextColor(c[1], c[2], c[3])
+            b.tip, b.key = x.tip, x.k
+            b:Show()
+        else
+            b.tip, b.key = nil, nil
+            b:Hide()
+        end
+    end
 end
 function AR.VsLines(f)
     local V = AR.KIND_VS
@@ -8251,20 +8322,6 @@ function AR.VsLines(f)
         return table.concat(t, ", ")
     end
     return { AR.Ico("micro_up", FL.hardCol) .. " " .. names(row.weak), AR.Ico("micro_down", FL.softCol) .. " " .. names(row.soft) }
-end
-function AR.VsShow(c, f)
-    if type(c) ~= "table" then return end
-    local marks = AR.VsMarks(f)
-    if marks == "" then
-        if c.vs then c.vs:Hide() end
-        return
-    end
-    if not c.vs then
-        c.vs = text(c, 9, false, T.textDim)
-        c.vs:SetPoint("TOPRIGHT", c.level, "TOPLEFT", -3, 0)
-    end
-    c.vs:SetText(marks)
-    c.vs:Show()
 end
 function AR.CardLines(f)
     if type(f) ~= "table" then return {} end
@@ -9205,9 +9262,9 @@ function AR.CardActs(c)
         end
         return out
     end
-    if ready then
+    if ready or (card and (S.state == "fight" or S.state == "over")) then
         out[#out + 1] = AR.TIP.page
-        if card and not locked then out[#out + 1] = AR.TIP.out end
+        if ready and card and not locked then out[#out + 1] = AR.TIP.out end
     end
     if flips then out[#out + 1] = AR.TIP.flip end
     return out
@@ -9829,8 +9886,6 @@ local function fillCard(c, f)
     else
         c.kind:SetText((f.t or "Creature") .. (f.f and (" · " .. f.f) or ""))
     end
-    -- (what its kind is weak to and resists: AR.KIND_VS)
-    pcall(AR.VsShow, c, f)
     local rw = AR.RANK_WORD[f.rank or ""]
     -- (a boss is its creature as it is in the world, and says that level;
     -- a card of yours has one level, its own, in the badge: 0.1.966)
@@ -11881,11 +11936,6 @@ function AR.PageOf(card, k)
     if AR.RANK_WORD[f.rank or ""] then parts[#parts + 1] = AR.RANK_WORD[f.rank] end
     if AR.SUIT[f.suit or ""] then parts[#parts + 1] = AR.SUIT[f.suit].word end
     o.kind = table.concat(parts, " · ")
-    -- (what its kind is weak to and resists: AR.KIND_VS)
-    if AR.KIND_VS and AR.VsMarks then
-        local marks = AR.VsMarks(f)
-        if marks ~= "" then o.kind = o.kind .. "  " .. marks end
-    end
     local function note(words, col) o.notes[#o.notes + 1] = { words, col } end
     if plain(f.wild) then note("Natural " .. AR.ArmPower(f.wild) .. ": " .. AR.ArmWords(f.wild)[1] .. ".", T.textDim) end
     if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. Can't be given up.", GOLD) end
@@ -11938,6 +11988,7 @@ function AR.PageFill()
     p.name:SetTextColor(tc[1], tc[2], tc[3])
     p.edge(tc[1], tc[2], tc[3], 0.55)
     p.kind:SetText(o.kind)
+    pcall(AR.VsPillsFill, p, f)
     p.level:SetText(o.level)
     p.xp:SetText(o.xp)
     p.xpFill:SetWidth(max(0.5, p.xpW * o.share))
@@ -12506,8 +12557,12 @@ function AR:Spending(card, key)
 end
 -- A card on the table clicked: its page opens, with its rules (again: the
 -- page is put away).
+-- (in a fight and after it too, 0.1.1152; the player: "left-clicking a
+-- card in combat right now doesn't do anything; let's make it so that the
+-- card panel still opens, please". What the page can change is held by its
+-- own rules: a rule, a slot and a point are set between fights.)
 function AR:Pick(i)
-    if S.state ~= "ready" or i > AR.PARTY or not (S.party and S.party[i]) then return end
+    if i > AR.PARTY or not (S.party and S.party[i]) then return end
     local card = S.cards and S.cards[i]
     if not card then return end
     S.pin = S.pin ~= card.u and card.u or nil
@@ -16448,7 +16503,7 @@ local function build()
         -- plus while a point waits to be placed; what a stat comes to is
         -- in its tile's tooltip)
         y = y + LVL_H + 10
-        local sb = box(y, STATS_H, "STATS")
+        local sb = box(y, STATS_H + AR.VsRoom(), "STATS")
         -- (points that wait: a pip on its corner, AR.PointPip)
         p.owed = AR.PointPip(sb, AR.POINT.pip)
         p.owed:SetPoint("CENTER", sb, "TOPRIGHT", -AR.POINT.at, -AR.POINT.at)
@@ -16493,10 +16548,12 @@ local function build()
             r:SetScript("OnLeave", function() GameTooltip:Hide() end)
             p.rows[i] = r
         end
+        -- (what its kind is weak to and resists: a row of pills, AR.VsPills)
+        pcall(AR.VsPillsMake, p, sb, x0, n * TW + (n - 1) * TG, 26 + TH + 4 + 14 + 6)
         -- (its rules: what it does, and when; all the room between the
         -- stats and the abilities, which stand over the page's foot:
         -- AR.RuleRoom, and a row for each plain rule that fits in it)
-        y = y + STATS_H + 10
+        y = y + STATS_H + AR.VsRoom() + 10
         local FOOT = 44
         p.footH = FOOT
         local rb = box(y, AR.RuleRoom(H - y - 10 - ABIL_H - 10 - FOOT), "RULES")

@@ -946,8 +946,8 @@ check('10o something learned: the ladder and the zones are made anew', ev('AR.la
 # a fight
 ex('S.cards[1].r = nil; AR:Refresh(); fights = a.fights; win.go.onClick()')
 check('10p Fight: worked out and settled at once, then shown', ev('S.state') == 'fight' and ev('a.fights == fights + 1') and ev('S.result ~= nil') and ev('win.go.label') == 'Skip' and not ev('win.lands.shown') and not ev('win.veil.shown') and ev('S.step') == ev('AR.StepTime(#S.result.events)'))
-ex('pin0, b0 = S.pin, S.boss.id; TL[1].scripts.OnClick(TL[1], "RightButton"); TL[4].scripts.OnClick(TL[4], "RightButton"); C[1].scripts.OnClick(C[1]); AR:Land("Elsewhere")')
-check('10q nothing can be changed while it is shown', ev('#a.party') == ev('#S.party') - (ev('(S.result.fell[1] and 1 or 0) + (S.result.fell[2] and 1 or 0) + (S.result.fell[3] and 1 or 0)')) and ev('S.pin == pin0') and ev('S.boss.id == b0') and ev('a.land') is None)
+ex('pin0, b0 = S.pin, S.boss.id; TL[1].scripts.OnClick(TL[1], "RightButton"); TL[4].scripts.OnClick(TL[4], "RightButton"); C[1].scripts.OnClick(C[1]); pinF = S.pin == S.cards[1].u; pageF = win.page.shown; C[1].scripts.OnClick(C[1]); AR:Land("Elsewhere")')
+check('10q nothing can be changed while it is shown (a card clicked: its page, since 0.1.1152, and away again by the next)', ev('pinF') is True and ev('pageF') is True and ev('#a.party') == ev('#S.party') - (ev('(S.result.fell[1] and 1 or 0) + (S.result.fell[2] and 1 or 0) + (S.result.fell[3] and 1 or 0)')) and ev('S.pin == pin0') and ev('S.boss.id == b0') and ev('a.land') is None)
 ex('clock0 = S.clock; steps = 0; while S.state == "fight" and steps < 3000 do AR.Tick(nil, AR.StepNow()); steps = steps + 1 end')
 check('10r shown step by step to the end, from the first moment (no beat before the first blow: the foe was seen before Fight)', ev('AR.REVEAL') is None and ev('clock0') == 0 and ev('S.state') == 'over' and ev('steps') == ev('#S.result.events + 1') and ev('win.go.label') == 'Continue', (ev('clock0'), ev('steps')))
 check('10s the weakest boss falls to three starter cards: said, with the xp', ev('S.result.won') and 'is beaten' in ev('win.line.text') and str(ev('S.xp')) + ' xp' in ev('win.line.text') and ev('C[6].under.text') == 'Beaten' and ev('C[6].alpha') < 1 and ev('C[6].model.anim') == 1)
@@ -5714,8 +5714,8 @@ check('46c only what a click does NOW: a card with nothing on its back has no li
 check('46d with an enemy shown the party is locked in: no line for taking a card out or putting one in; an enemy\'s card says the one thing a click does, and nothing where it has no back',
       qe_('locked') is True and qe_('state1') == 'ready' and qe_('rLock.lines') == 'Click: page|Shift-click: flip' and qe_('rFoe.title') == qe_('foeName') and qe_('rFoe.lines') == 'Click: flip' and qe_('rTileLock.lines') == 'Click: page' and qe_('rTileIn.lines') == 'Click: page'
       and qe_('rFoeNone.up') is False and qe_('rFoeNone.lines') == '', (qe_('locked'), qe_('rLock.lines'), qe_('rFoe.lines'), qe_('rTileLock.lines'), qe_('rFoeNone.up')))
-check('46e in a fight a click on a card of the table does nothing, and it has no tooltip; a tile still opens its page; the fight over, a card turns again and that is all',
-      qe_('state2') == 'fight' and qe_('rFight.up') is False and qe_('rFight.lines') == '' and qe_('rFoeFight.up') is False and qe_('rTileFight.lines') == 'Click: page' and qe_('state3') == 'over' and qe_('rOver.lines') == 'Shift-click: flip' and qe_('rFoeOver.lines') == 'Click: flip',
+check('46e in a fight a click on a card of the table opens its page (0.1.1152) and that is all; an enemy\'s does nothing, and it has no tooltip; a tile still opens its page; the fight over, a card turns again',
+      qe_('state2') == 'fight' and qe_('rFight.up') is True and qe_('rFight.lines') == 'Click: page' and qe_('rFoeFight.up') is False and qe_('rTileFight.lines') == 'Click: page' and qe_('state3') == 'over' and qe_('rOver.lines') == 'Click: page|Shift-click: flip' and qe_('rFoeOver.lines') == 'Click: flip',
       (qe_('state2'), qe_('rFight.up'), qe_('rTileFight.lines'), qe_('state3'), qe_('rOver.lines'), qe_('rFoeOver.lines')))
 check('46f a card the bestiary no longer knows keeps its sentence', qe_('rGone.title') == 'Old One' and 'no longer knows this one' in qe_('rGone.lines'), (qe_('rGone.title'), qe_('rGone.lines')))
 wr = fresh()
@@ -9537,8 +9537,8 @@ check('79e a fault costs its part and not the tooltip: the lines can\'t be made,
 check('79f AN ENEMY\'S card: what it does is in its tooltip too (every one, as AR.Tricks gives them), over its one click; one that does nothing has the click alone; its face has the line it says, or nothing; the party, locked in, keeps its rules over fewer clicks',
       te9('foes') == 'Wolf=Click: flip===nil=TOPLEFT>TOPRIGHT 6,0 // Spider=Venom  poison, three turns| |Click: flip=Venom  poison, three turns==nil=TOPLEFT>TOPRIGHT 6,0 // Thug=Fear  its target loses a turn| |Click: flip=Fear  its target loses a turn="You no take candle!"=nil=TOPLEFT>TOPRIGHT 6,0'
       and te9('tL.bare').startswith(LINES79 + '| |Click: page'), (te9('foes'), te9('tL.bare')))
-check('79g IN A FIGHT a card still says what it does, with no click under it and no gap; one with no rule, and an enemy that does nothing more, have no tooltip; the fight over, under each card what became of it, as ever; then nothing again',
-      te9('st') == 'fight' and te9('tFi.bare') == LINES79 and te9('tFi.n') == 7 and te9('tF1.up') is False and te9('tFE.bare') == 'Venom  poison, three turns' and te9('tFE.title') == 'Spider'
+check('79g IN A FIGHT a card still says what it does, over the one click it has (its page, 0.1.1152); one with no rule has the click alone, and an enemy that does nothing more has no tooltip; the fight over, under each card what became of it, as ever; then nothing again',
+      te9('st') == 'fight' and te9('tFi.bare') == LINES79 + '| |Click: page' and te9('tFi.n') == 9 and te9('tF1.lines') == 'Click: page' and te9('tFE.bare') == 'Venom  poison, three turns' and te9('tFE.title') == 'Spider'
       and te9('st2') == 'over' and te9('unders') == 'Fallen|Fallen|Fallen|Fallen' and te9('st3') == 'ready' and te9('unders3') == '||||',
       (te9('st'), te9('tFi.bare'), te9('tF1.up'), te9('tFE.bare'), te9('st2'), te9('unders'), te9('st3'), te9('unders3')))
 GUIDE79 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
@@ -13600,7 +13600,7 @@ function fight(kind, seed, relic, keys, party, suit)
 end
 function keysOf(t) local s = {}; for k in pairs(t) do s[#s + 1] = k end; table.sort(s); return table.concat(s, ",") end
 off = fight("Beast", 5)
-offS = { AR.KindVs("Beast", "ember") , select(2, AR.KindVs("Beast", "ember")), keysOf(off.kv), keysOf(off.up), #AR.RELIC_ORDER, AR.RELICS.charm == nil, AR.VsMarks and AR.VsMarks(P) or "", AR.HitWords({ dmg = 9, up = 1, kv = 1, sc = "ember" }), AR.CharmGive(a) }
+offS = { AR.KindVs("Beast", "ember") , select(2, AR.KindVs("Beast", "ember")), keysOf(off.kv), keysOf(off.up), #AR.RELIC_ORDER, AR.RELICS.charm == nil, #AR.VsPills(P) + AR.VsRoom() + (PG.vsPills and 1 or 0), AR.HitWords({ dmg = 9, up = 1, kv = 1, sc = "ember" }), AR.CharmGive(a) }
 AR.RELICS.charm = CHARM; offGive = { AR.CharmGive(a), a.relics == nil, a.charmed == nil }; AR.RELICS.charm = nil
 linesOff = #CARD_LINES(P)
 AR.KIND_VS = KIND_VS; AR.RELICS.charm = CHARM; AR.RELIC_ORDER[#AR.RELIC_ORDER + 1] = "charm"
@@ -13669,12 +13669,9 @@ keptR, keptW = a.relics, a.relic; a.relics = { collar = true }; a.relic = "colla
 R = AR.RELICS.charm
 -- e. shown: on a card, in its tooltip, on its page
 foeB = AR.Fighter(103, 1); foeB.t = "Beast"; foeB.foe = true
-mk = AR.VsMarks(foeB); ln = AR.VsLines(foeB)
-shown = { mk, cat(ln), AR.VsMarks({ t = "Nosuch" }), AR.VsMarks({ t = "Beast", veiled = true }), #AR.VsLines({ t = "Nosuch" }), AR.VsMarks(P), cat(CARD_LINES(foeB)), #CARD_LINES(P) - linesOff, AR.VsMarks(foeB, 20) ~= mk }
-card = nil; for _, c in ipairs(C) do if c.f == S.party[1] then card = c end end
-onCard = card and card.vs and { card.vs.text, card.vs.shown ~= false } or {}
-fake = { f = { t = "Nosuch" }, vs = card and card.vs, level = card and card.level }; AR.VsShow(fake, fake.f); hidden = card and card.vs and card.vs.shown
-AR.VsShow(card, card.f)
+ln = AR.VsLines(foeB)
+shown = { cat(ln), #AR.VsLines({ t = "Nosuch" }), #AR.VsLines({ t = "Beast", veiled = true }), cat(CARD_LINES(foeB)), #CARD_LINES(P) - linesOff, cat(AR.VsLines(P)) }
+faces = 0; for _, c in ipairs(C) do if c.vs then faces = faces + 1 end end
 AR:Pin(W); AR:Refresh(); pageKind = PG.o.kind
 -- f. a hit's words and look
 FL = AR.FLOAT
@@ -13687,8 +13684,8 @@ gr = {}; for _, d in ipairs({ "gleam", "daystar", "scour" }) do local ab = AR.AB
 nHurt = 0; for d, ab in pairs(AR.ABIL) do if ab.school == "grace" and ab.hit and (ab.to == nil or ab.to == "foe" or ab.to == "foes") then nHurt = nHurt + 1 end end
 """)
 UPI, DNI = 'micro_up.tga', 'micro_down.tga'
-check('132a older checks stand with no kinds (the knob off): a school comes to the same on any kind, a hit says nothing of it, no talisman is known or given, nothing is marked on a card',
-      ke1('knob132') is True and ke1('offS[1]') == 1 and ke1('offS[2]') == 0 and ke1('offS[3]') == 'nil' and ke1('offS[4]') == 'nil' and ke1('offS[5]') == 3 and ke1('offS[6]') is True and ke1('offS[7]') == '' and ke1('offS[8]') == '-9' and ke1('offS[9]') is False and [ke1('offGive[%d]' % i) for i in (1, 2, 3)] == [False, True, True],
+check('132a older checks stand with no kinds (the knob off): a school comes to the same on any kind, a hit says nothing of it, no talisman is known or given, a page has no pills and no room for them',
+      ke1('knob132') is True and ke1('offS[1]') == 1 and ke1('offS[2]') == 0 and ke1('offS[3]') == 'nil' and ke1('offS[4]') == 'nil' and ke1('offS[5]') == 3 and ke1('offS[6]') is True and ke1('offS[7]') == 0 and ke1('offS[8]') == '-9' and ke1('offS[9]') is False and [ke1('offGive[%d]' % i) for i in (1, 2, 3)] == [False, True, True],
       ([ke1('offS[%d]' % i) for i in range(1, 10)], [ke1('offGive[%d]' % i) for i in (1, 2, 3)]))
 check('132b the table: nine kinds (a Critter as a Beast), each weak to two schools (a fifth more) and resisting two others (a fifth less), even to the rest; every school is some kind\'s weakness; a kind not in it, no kind and no school are even; under the talisman a Humanoid\'s weakness comes to about even (no way said) and another kind\'s to a fifth less; another relic does nothing to it',
       ke1('tbl') is True and ke1('nKinds') == 9 and ke1('noWeak') == '' and [ke1('rule[%d]' % i) for i in (1, 2, 3)] == [1, 1, 1] and abs(ke1('rule[4]') - 1.2) < 1e-9 and ke1('rule[5]') is True
@@ -13711,12 +13708,11 @@ check('132e the first talisman: given once to a deck and carried where nothing i
       and ke1('R.line') == 'Your cards take 20% less from Venom and Grave' and ke1('R.resist.venom') is True and ke1('R.resist.grave') is True and ke1('R.by') == 0.2 and ke1('R.boss') is None,
       ([ke1('st1[%d]' % i) for i in range(1, 6)], [ke1('st2[%d]' % i) for i in range(1, 4)], ke1('lockedNow'), [ke1('st3[%d]' % i) for i in range(1, 4)], [ke1('st4[%d]' % i) for i in range(1, 4)], ke1('worn'), ke1('menu'), ke1('menuCur')))
 mk = ke1('shown[1]')
-check('132f shown without words: an arrow up and the two schools a kind is weak to, an arrow down and the two it resists, in that order; none for a kind not in the table or one not met yet; a card\'s tooltip names them after what it does; a person\'s card is a Humanoid; on the card at the right of its kind\'s line, hidden where there is none; after the page\'s line',
-      mk.count('.tga') == 6 and mk.index(UPI) < mk.index('micro_stat_fire_dmg') < mk.index('micro_school_iron') < mk.index(DNI) < mk.index('micro_school_fang') < mk.index('micro_stat_nature_dmg')
-      and 'Ember' in ke1('shown[2]') and ke1('shown[2]').index('Ember') < ke1('shown[2]').index('Iron') < ke1('shown[2]').index(DNI) < ke1('shown[2]').index('Fang') < ke1('shown[2]').index('Wild') and ke1('shown[3]') == '' and ke1('shown[4]') == '' and ke1('shown[5]') == 0
-      and 'micro_school_venom' in ke1('shown[6]') and ke1('shown[6]').index('micro_school_venom') < ke1('shown[6]').index(DNI) < ke1('shown[6]').index('micro_school_iron') and ke1('shown[7]').endswith(ke1('shown[2]')) and ke1('shown[8]') == 2 and ke1('shown[9]') is True
-      and ke1('onCard[1]') == ke1('shown[6]') and ke1('onCard[2]') is True and ke1('hidden') is False and ke1('pageKind').endswith('  ' + ke1('shown[6]')),
-      ([ke1('shown[%d]' % i) for i in range(1, 10)], ke1('onCard[1]'), ke1('hidden'), ke1('pageKind')))
+check('132f a card\'s tooltip names them after what it does: an arrow up and the two schools a kind is weak to, an arrow down and the two it resists; none for a kind not in the table or one not met yet; a person\'s card is a Humanoid; nothing of it on a card\'s face or after a page\'s line (0.1.1152: the page\'s pills, section 133)',
+      UPI in ke1('shown[1]') and ke1('shown[1]').index('Ember') < ke1('shown[1]').index('Iron') < ke1('shown[1]').index(DNI) < ke1('shown[1]').index('Fang') < ke1('shown[1]').index('Wild') and ke1('shown[2]') == 0 and ke1('shown[3]') == 0
+      and ke1('shown[4]').endswith(ke1('shown[1]')) and ke1('shown[5]') == 2 and ke1('shown[6]').index('Venom') < ke1('shown[6]').index('Grave') < ke1('shown[6]').index(DNI) < ke1('shown[6]').index('Iron') < ke1('shown[6]').index('Hex')
+      and ke1('faces') == 0 and '.tga' not in ke1('pageKind') and ke1('AR.VsMarks') is None and ke1('AR.VsShow') is None,
+      ([ke1('shown[%d]' % i) for i in range(1, 7)], ke1('faces'), ke1('pageKind')))
 check('132g a hit\'s words: the number, an arrow up or down for what the suits and the kind came to together, none for an even one, and the school\'s emblem where the kind had a part; nothing after "Absorbed"; smaller in the round\'s list; its colour goes by the same sum; the line under the cards says "Weak to" or "Resists" and the school',
       ke1('words[1]').startswith('-9|T') and UPI in ke1('words[1]') and ke1('words[1]').count('.tga') == 1 and ke1('words[2]').startswith('-4|T') and DNI in ke1('words[2]') and ke1('words[3]') == '-6' and ke1('words[4]') == '-6'
       and ke1('words[5]').count('.tga') == 2 and ke1('words[5]').index(UPI) < ke1('words[5]').index('micro_stat_fire_dmg') and ke1('words[6]') == 'Absorbed' and ':10:10:' in ke1('words[7]') and ':14:14:' in ke1('words[1]') and ':10:10:' in ke1('words[8]')
@@ -13726,6 +13722,73 @@ check('132g a hit\'s words: the number, an arrow up or down for what the suits a
 check('132h Grace has more that hurts: Gleam, Daystar and Scour, each of Grace and to be slotted; four in all with Shun; the arrow down is a file',
       ke1('gr') == 'gleam:grace:true:Spell damage 90% Base / Blind: misses more, 2 rounds | daystar:grace:true:Spell damage 45% Base / Heals itself 50% of the damage | scour:grace:true:Spell damage 90% Base / +25% per affliction' and ke1('nHurt') == 4
       and os.path.getsize(os.path.join(MEDIA, 'micro_down.tga')) == os.path.getsize(os.path.join(MEDIA, 'micro_up.tga')) and open(os.path.join(MEDIA, 'micro_down.tga'), 'rb').read() != open(os.path.join(MEDIA, 'micro_up.tga'), 'rb').read(), (ke1('gr'), ke1('nHurt')))
+# 133. A KIND'S WEAKNESSES ARE PILLS ON THE PAGE, NOT MARKS ON A FACE; A CARD CLICKED IN A FIGHT OPENS ITS PAGE (0.1.1152). The player: "let's remove the weaknesses and strengths for types from the card faces and leave that in the card maximize panel instead ... add it as a section in with the primary stats, in the same format, with tooltips appropriate to it. they can be smaller than the regular stat cards" and "left-clicking a card in combat right now doesn't do anything; let's make it so that the card panel still opens, please".
+pq = fresh(ZB, three=False)
+pe1, px1 = pq.eval, pq.execute
+px1(r"""
+AR.HEALTH_HITS = HEALTH_HITS; AR.KIND_VS = KIND_VS; AR.RELICS = RELICS; AR.RELICS.charm = CHARM; AR.RELIC_ORDER[#AR.RELIC_ORDER + 1] = "charm"
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page; C = AR.Cards; TL = AR.Tiles
+a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.arms = {}; a.meet = nil; a.relic = nil
+W = AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 5 } }, true)
+B = AR.Add(a, { id = 101 })
+AR.Seat(a, W.u); AR.Seat(a, B.u); AR:Refresh()
+function cat(t) return table.concat(t or {}, " / ") end
+function pills()
+  local o = {}
+  for i, b in ipairs(PG.vsPills) do
+    if b.shown then o[#o + 1] = b.key .. " " .. b.num.text .. " " .. (b.glyph.file or ""):match("([%w_]+)%.tga$") .. " " .. ((b.num.color[1] > b.num.color[2]) and "red" or "green") end
+  end
+  return cat(o)
+end
+function tipOn(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return tostring(GameTooltip.text) .. " | " .. table.concat(GameTooltip.lines or {}, " | ") end
+-- a. where they stand
+P1 = PG.vsPills[1]; P4 = PG.vsPills[4]; R1 = PG.rows[1]; R5 = PG.rows[#PG.rows]
+lay = { #PG.vsPills, PG.sbox.h, AR.VsRoom(), P1.parent == PG.sbox, P1.w, P1.h, P1.point[4], P1.point[5], P4.point[4] + P4.w, R1.point[4], R5.point[4] + R5.w, R1.h, P1.glyph.w, AR.RULE_ROWS, P1.point[5] - P1.h >= -(PG.sbox.h - 6) }
+-- b. a person's card, nothing carried
+AR:Pin(W); AR:Refresh(); hum = pills(); tipW = tipOn(PG.vsPills[1]); tipR = tipOn(PG.vsPills[3]); kindLine = PG.kind.text; colW = PG.vsPills[1].glyph.vcolor[1] == AR.SCHOOL.venom.color[1]
+-- c. the talisman carried, then another relic
+a.relics = { charm = true, collar = true }; a.relic = "charm"; AR:Refresh(); humC = pills(); tipC = tipOn(PG.vsPills[1]); tipC3 = tipOn(PG.vsPills[3])
+a.relic = "collar"; AR:Refresh(); humO = pills(); a.relic = nil
+-- d. a Beast's card; one of a kind not in the table; the page away and back
+AR:Pin(B); AR:Refresh(); beast = pills()
+real = AR.KinOf; AR.KinOf = function() return "Nosuch" end; AR:Refresh(); none = pills(); AR.KinOf = real; AR:Refresh(); back = pills()
+vals = AR.VsPills({ t = "Beast" }); bad = { #AR.VsPills(nil), #AR.VsPills({ t = "Nosuch" }), #vals, vals[1].n, vals[3].n, pcall(AR.VsPillsFill, nil, nil), pcall(AR.VsPillsFill, {}, nil) }
+AR:Pin(B)
+-- e. no marks on a face
+faces = 0; for _, c in ipairs(C) do if c.vs then faces = faces + 1 end end
+kinds = {}; for i = 1, 2 do kinds[i] = C[i].kind.text end
+-- f. a card clicked in a fight
+function tipOf(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return table.concat(GameTooltip.lines or {}, "|") end
+pinR = S.pin; win.go.onClick(); if S.state == "ready" then win.go.onClick() end; st = S.state
+E = nil; for j = AR.PARTY + 1, #C do if not E and C[j].shown and C[j].f then E = C[j] end end
+C[1].scripts.OnClick(C[1]); f1 = { S.pin == S.cards[1].u, win.page.shown, PG.card == S.cards[1], S.state, tipOf(C[1]):find("Click: page", 1, true) ~= nil, pills() ~= "" }
+C[2].scripts.OnClick(C[2]); f2 = { S.pin == S.cards[2].u, win.page.shown, PG.card == S.cards[2] }
+E.scripts.OnClick(E); f3 = { S.pin == S.cards[2].u }
+nParty = #a.party; C[2].scripts.OnClick(C[2], "RightButton"); f4 = { #a.party == nParty, S.pin == S.cards[2].u }
+C[2].scripts.OnClick(C[2]); f5 = { S.pin == nil, not win.page.shown, S.state }
+AR:Pick(AR.PARTY + 1); AR:Pick(5); f6 = { S.pin == nil }
+C[1].scripts.OnClick(C[1]); menuN = 0; realMenu = ns.OpenMenu; ns.OpenMenu = function() menuN = menuN + 1 end; AR:AbilMenu(1); ns.OpenMenu = realMenu; C[1].scripts.OnClick(C[1])
+g = 0; while S.state == "fight" and g < 3000 do AR.Tick(nil, 10); g = g + 1 end; st2 = S.state
+C[1].scripts.OnClick(C[1]); f7 = { S.pin == S.cards[1].u, win.page.shown }; C[1].scripts.OnClick(C[1])
+""")
+check('133a the page\'s STATS hold a row of four pills under the tiles and their pluses, the box that much higher: as wide together as the five tiles, a third of a tile high, an emblem of 11 in each; the rules keep four rows at least',
+      pe1('lay[1]') == 4 and pe1('lay[2]') == 108 + 22 and pe1('lay[3]') == 22 and pe1('lay[4]') is True and pe1('lay[5]') == 56 and pe1('lay[6]') == 18 and pe1('lay[7]') == pe1('lay[10]') and pe1('lay[8]') == -104
+      and pe1('lay[11]') - 2 <= pe1('lay[9]') <= pe1('lay[11]') and pe1('lay[12]') == 54 and pe1('lay[13]') == 11 and pe1('lay[14]') >= 4 and pe1('lay[15]') is True, [pe1('lay[%d]' % i) for i in range(1, 16)])
+check('133b a person\'s card: Venom and Grave +20% in red, Iron and Hex -20% in green, each with its school\'s emblem in the school\'s colour; a pill\'s tooltip: the school, and what the kind takes; the line of its kind has no marks',
+      pe1('hum') == 'venom +20% micro_school_venom red / grave +20% micro_stat_shadow_dmg red / iron -20% micro_school_iron green / hex -20% micro_school_hex green'
+      and pe1('tipW') == 'Venom | Humanoid: takes 20% more' and pe1('tipR') == 'Iron | Humanoid: takes 20% less' and '.tga' not in pe1('kindLine') and pe1('colW') is True, (pe1('hum'), pe1('tipW'), pe1('tipR'), pe1('kindLine')))
+check('133c the talisman carried: what is left of the two it softens (-4%, in green), and its line in their tooltips alone; another relic changes nothing',
+      pe1('humC') == 'venom -4% micro_school_venom green / grave -4% micro_stat_shadow_dmg green / iron -20% micro_school_iron green / hex -20% micro_school_hex green'
+      and pe1('tipC') == "Venom | Humanoid: takes 20% more | Wayfarer's Charm: takes 20% less" and pe1('tipC3') == 'Iron | Humanoid: takes 20% less' and pe1('humO') == pe1('hum'), (pe1('humC'), pe1('tipC'), pe1('tipC3'), pe1('humO')))
+check('133d a Beast\'s card has its own four; a kind not in the table has none shown, and they come back; nothing and a page without pills are no fault',
+      pe1('beast') == 'ember +20% micro_stat_fire_dmg red / iron +20% micro_school_iron red / fang -20% micro_school_fang green / wild -20% micro_stat_nature_dmg green' and pe1('none') == '' and pe1('back') == pe1('beast')
+      and [pe1('bad[%d]' % i) for i in range(1, 8)] == [0, 0, 4, 20, -20, True, True], (pe1('beast'), pe1('none'), [pe1('bad[%d]' % i) for i in range(1, 8)]))
+check('133e no card of the table has marks on its face, and the line of its kind is the kind alone',
+      pe1('faces') == 0 and pe1('kinds[1]').startswith('Player') and '|T' not in pe1('kinds[1]') and pe1('kinds[2]').startswith('Beast') and '|T' not in pe1('kinds[2]'), (pe1('faces'), pe1('kinds[1]'), pe1('kinds[2]')))
+check('133f IN A FIGHT a card clicked opens its page, pills and all, and the fight goes on; another card\'s takes its place; an enemy\'s card and the right button change nothing; the same card again puts it away; no card at that place: nothing; nothing can be slotted from it; the fight over, the same',
+      pe1('st') == 'fight' and pe1('pinR') is None and [pe1('f1[%d]' % i) for i in range(1, 7)] == [True, True, True, 'fight', True, True] and [pe1('f2[%d]' % i) for i in (1, 2, 3)] == [True, True, True] and pe1('f3[1]') is True
+      and [pe1('f4[%d]' % i) for i in (1, 2)] == [True, True] and [pe1('f5[%d]' % i) for i in (1, 2, 3)] == [True, True, 'fight'] and pe1('f6[1]') is True and pe1('menuN') == 0 and pe1('st2') == 'over' and [pe1('f7[%d]' % i) for i in (1, 2)] == [True, True],
+      (pe1('st'), [pe1('f1[%d]' % i) for i in range(1, 7)], [pe1('f2[%d]' % i) for i in (1, 2, 3)], pe1('f3[1]'), [pe1('f4[%d]' % i) for i in (1, 2)], [pe1('f5[%d]' % i) for i in (1, 2, 3)], pe1('menuN'), pe1('st2'), [pe1('f7[%d]' % i) for i in (1, 2)]))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
