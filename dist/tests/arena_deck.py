@@ -367,7 +367,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -15149,6 +15149,16 @@ check('151i THE ATTACK\'S LINE: a card that could hold a weapon and holds none: 
       l145('bare', 2, ze0) == ['Strength (Unarmed): Attack Base N', True] and ze0('sword') == 'Strength (Sword): Attack Base N' and ze0('staff') == 'Intellect (Staff): Attack Base N', (l145('bare', 2, ze0), ze0('sword'), ze0('staff')))
 check('151j ... a card that can hold none says the stat alone, as every card does with it switched off',
       ze0('beast') == 'Strength: Attack Base N' and ze0('plainLine') == 'Strength: Attack Base N', (ze0('beast'), ze0('plainLine')))
+
+# 152. THE RULES' BOX IS HEADED "PLAN" (0.1.1174). The player: "let's change the label "RULES" to "PLAN" instead, lends more to the reality that the player is configuring these than is bound by them". The older checks run with it off (fresh()).
+tp = fresh()
+tp.execute(r"""
+off152 = AR.PLAN_WORD == nil; AR.PLAN_WORD = PLAN_WORD
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; AR:Pin(S.cards[1])
+head152 = AR.Rows[1].host and AR.Rows[1].host.label and AR.Rows[1].host.label.text
+""")
+check('152a the box of a card\'s rules is headed "PLAN" on its page; with the word switched off it reads "RULES" as before',
+      tp.eval('off152') is True and tp.eval('PLAN_WORD') == 'PLAN' and tp.eval('head152') == 'PLAN', (tp.eval('off152'), tp.eval('head152')))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)

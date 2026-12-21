@@ -104,6 +104,15 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE RULES' BOX IS HEADED "PLAN" (0.1.1174; tag
+  `stage/before-plan-word`). The player: "let's change the label "RULES"
+  to "PLAN" instead, lends more to the reality that the player is
+  configuring these than is bound by them". `AR.PLAN_WORD = "PLAN"` (nil:
+  "RULES"), read where the box is made on a card's page. ONLY the
+  heading: a line of it is still "a rule" in the warnings ("Rule 2 always
+  fits"), the status lines, the guide, and the menu's "By rules"; whether
+  those follow is the player's word (told). Check 152a; its bug put back
+  and caught. UNSEEN IN GAME.
 - THE HAND STANDS BESIDE THE CARD WHOSE TURN IT IS; THE ATTACK SAYS WHAT
   IS IN THE CARD'S HANDS (0.1.1173; tag `stage/before-hand-on-board`).
   (1) The player: "how does "by hand" work? i couldn't figure out how to

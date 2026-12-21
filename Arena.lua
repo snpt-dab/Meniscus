@@ -14116,6 +14116,7 @@ end
 -- with the next card. The inventory stays the inventory. The panel's
 -- place, shape and gold edge: Claude's.
 AR.HAND_AT = { rows = 3, gap = 8, pad = 6, edge = 0.55 }
+AR.PLAN_WORD = "PLAN"
 function AR.HandSide(a)
     local sp = AR.spots and AR.spots[a]
     return (type(sp) == "table" and sp.row == "back") and "left" or "right"
@@ -18314,7 +18315,12 @@ local function build()
         y = y + STATS_H + AR.VsRoom() + 10
         local FOOT = 44
         p.footH = FOOT
-        local rb = box(y, AR.RuleRoom(H - y - 10 - ABIL_H - 10 - FOOT), "RULES")
+        -- (headed "PLAN" since 0.1.1174, AR.PLAN_WORD; nil: "RULES". The
+        -- player: "let's change the label "RULES" to "PLAN" instead, lends
+        -- more to the reality that the player is configuring these than is
+        -- bound by them". Only the heading: one of its lines is still a
+        -- rule, and the menu still says "By rules".)
+        local rb = box(y, AR.RuleRoom(H - y - 10 - ABIL_H - 10 - FOOT), AR.PLAN_WORD or "RULES")
         for i = 1, AR.RULE_ROWS do rows[i] = makeRow(i, rb) end
         p.rbox, p.rulesY, p.abilH, p.pad = rb, y, ABIL_H, PAGE_PAD
         y = y + AR.RulesHigh() + 10
