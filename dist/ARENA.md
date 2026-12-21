@@ -104,6 +104,18 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- "NEAR DEATH" IS CALLED "UNDER A QUARTER" (0.1.1184; tag
+  `stage/before-under-quarter`, set on the commit before it). SEEN IN
+  GAME 2026-12-21, a picture of a condition's Health menu (Under half,
+  Near death, Over half): "can we add support for under 25%?" It was
+  there: "Near death" is health under AR.NEAR_DEATH, 0.25, and its name
+  did not say so. AR.VAL.lt25 is { "Under a quarter", "under a quarter" }
+  now, in the menu and in a card's lines. Nothing of how it is judged
+  changes. The old form's labels (AR.WHEN: "Self: near death") are as
+  they were: no menu shows them. The checks that quote the words (10l,
+  70h, 78i, 79b to 79g) changed with them; with the old words 7 fail.
+  The word: Claude's ("Under 25%" was the other; this one goes with
+  "Under half").
 - PLANS SAVED UNDER A NAME AND SHARED (0.1.1183; tag
   `stage/before-shared-plans`; `AR.SHARED = { most = 12, name = 12 }`,
   nil: none and "Copy from" as it was). The player: "that "Copy from"

@@ -2922,7 +2922,10 @@ AR.TEST = {
 }
 -- (an answer: { in the menu, on a card })
 AR.VAL = {
-    lt50 = { "Under half", "under half" }, lt25 = { "Near death", "near death" }, ge50 = { "Over half", "over half" },
+    -- ("Under a quarter" since 0.1.1184: it was "Near death", and the player,
+    -- with a picture of the menu: "can we add support for under 25%?" It
+    -- was there, AR.NEAR_DEATH, under a name that did not say so.)
+    lt50 = { "Under half", "under half" }, lt25 = { "Under a quarter", "under a quarter" }, ge50 = { "Over half", "over half" },
     front = { "Front", "in front" }, back = { "Back", "in back" },
     [1] = { "1+", "1+" }, [2] = { "2+", "2+" }, [3] = { "3+", "3+" },
     bad = { "Affliction", "affliction" }, good = { "Boon", "boon" },
