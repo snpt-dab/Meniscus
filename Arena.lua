@@ -3710,6 +3710,8 @@ function AR.AbilSlots(card, f)
     return min(AR.ASLOTS, (AR.ASLOT_TIER[q] or 1) + ((type(f) == "table" and AR.FIND[f.rank or ""]) and 1 or 0))
 end
 function AR.AbilLv(item)
+    -- (an ability card whose level went to a card has none of its own: AR.SKILL_ON_CARD)
+    if AR.SKILL_ON_CARD and type(item) == "table" and item.given then return 1 end
     return max(1, min(AR.ABIL_TOP, (type(item) == "table" and plain(item.lv)) and floor(item.lv) or 1))
 end
 -- (its name: "Mend", and "Mend +2" at its third level)
@@ -3896,6 +3898,7 @@ end
 -- Used `n` times (once, where no number is given): true when it rose a
 -- level. What is over goes on to the next level.
 function AR.AbilGain(item, n)
+    if AR.SKILL_ON_CARD and type(item) == "table" and item.given then return false end
     local lv = AR.AbilLv(item)
     item.lv = lv
     if lv >= AR.ABIL_TOP then
@@ -3948,10 +3951,71 @@ end
 function AR.OwnShown(card, d)
     return AR.OwnItem(card, d) or { d = d, lv = 1, xp = 0, own = true }
 end
+-- WHAT A CARD HAS LEARNT OF AN ABILITY IS THE CARD'S (0.1.1186;
+-- AR.SKILL_ON_CARD, nil: a slotted ability's level is the ability card's,
+-- as it was). The player: "i think i'm starting to feel that maybe the
+-- "practice" and "skill" that cards get with their ability cards should be
+-- applied to their own card, not to the ability card itself. it's weird
+-- that i can detach an ability card from one creature card and then
+-- another creature somehow knows rank 2 of it." What it would mean was
+-- laid out (no more free handing round of a trained ability, a new card
+-- starts every ability at its first level, what is kept of what there is),
+-- and: "Build it". What a card came with was kept so already (`card.al`,
+-- AR.OwnItem); a SLOTTED ability's level and uses are kept there too now,
+-- by the ability, whether it is slotted just now or not: taken out, the
+-- card keeps what it learnt, and has it again with that ability; another
+-- card given the ability card begins at its first level.
+-- WHAT THERE WAS (AR.SkillTake): an ability card that had a level or uses
+-- gives them, ONCE, to the card it is slotted on (the first to slot one
+-- that lies free), where they are more than that card has of it, and is
+-- marked `given`; from then it has none of its own (AR.AbilLv, AR.AbilUses,
+-- AR.AbilGain). Its own numbers are left as they are, so the switch off is
+-- the old way again with what each ability card had. Two cards merged:
+-- the one that stays keeps the higher of each ability (AR.SkillFold).
+-- Claude's, told: all of the handing over, and the merge.
+AR.SKILL_ON_CARD = true
+function AR.SkillMore(lv, xp, lv2, xp2)
+    return lv > lv2 or (lv == lv2 and xp > xp2)
+end
+function AR.SkillTake(card, item)
+    if not AR.SKILL_ON_CARD or type(card) ~= "table" or type(item) ~= "table" or item.given or not item.u or not AR.ABIL[item.d or ""] then return false end
+    local lv, xp = AR.AbilLv(item), plain(item.xp) and item.xp or 0
+    if lv <= 1 and xp <= 0 then return false end
+    item.given = true
+    local s = AR.OwnItem(card, item.d, true)
+    if AR.SkillMore(lv, xp, AR.AbilLv(s), plain(s.xp) and s.xp or 0) then s.lv, s.xp = lv, xp end
+    return true
+end
+-- What holds the level and the uses of a slotted ability on its card: the
+-- card's own keeping of it (`make`: kept from now on), the ability card
+-- itself without the switch.
+function AR.SkillOf(card, item, make)
+    if not AR.SKILL_ON_CARD or type(card) ~= "table" or type(item) ~= "table" or not item.u or not AR.ABIL[item.d or ""] then return item end
+    AR.SkillTake(card, item)
+    return AR.OwnItem(card, item.d, make) or { d = item.d, lv = 1, xp = 0, own = true }
+end
+-- A card that goes into another: the one that stays keeps the higher of each ability.
+function AR.SkillFold(card, other)
+    if not AR.SKILL_ON_CARD or type(card) ~= "table" or type(other) ~= "table" or type(other.al) ~= "table" then return 0 end
+    local n = 0
+    for d, s in pairs(other.al) do
+        if AR.ABIL[d] and type(s) == "table" then
+            local lv, xp = AR.AbilLv(s), plain(s.xp) and s.xp or 0
+            local mine = AR.OwnItem(card, d)
+            if (lv > 1 or xp > 0) and (not mine or AR.SkillMore(lv, xp, AR.AbilLv(mine), plain(mine.xp) and mine.xp or 0)) then
+                mine = AR.OwnItem(card, d, true)
+                mine.lv, mine.xp = lv, xp
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
 -- How far an ability is to its next level: the uses it has and those it
 -- takes; nothing at its last level, and for what is no ability found.
 function AR.AbilUses(item)
     if type(item) ~= "table" or not AR.ABIL[item.d] or not (item.u or item.own) then return nil end
+    if AR.SKILL_ON_CARD and item.given then return nil end
     local lv = AR.AbilLv(item)
     if lv >= AR.ABIL_TOP then return nil end
     -- (shown as xp, AR.ABIL_XP: what is kept times `per`)
@@ -4018,7 +4082,7 @@ function AR.OfCard(card, k)
         if not f.keys[key] then
             f.keys[key] = true
             f.alv, f.slot = f.alv or {}, f.slot or {}
-            f.alv[item.d], f.slot[item.d] = AR.AbilLv(item), item
+            f.alv[item.d], f.slot[item.d] = AR.AbilLv(AR.SkillOf(card, item)), item
         end
     end
     -- (what it came with, at the level it has reached on this card)
@@ -6210,7 +6274,9 @@ function AR.Settle(a, cards, boss, result, p)
             for _, item in ipairs(AR.Slotted(card, f)) do
                 local times = used[item.d]
                 if times == true then times = 1 end
-                if plain(times) and times > 0 and AR.AbilGain(item, AR.AbilWorth(item.d, times, type(result.turns) == "table" and result.turns[i] or nil)) then grew[#grew + 1] = { i = i, item = item } end
+                -- (the card's own keeping of it gains: AR.SKILL_ON_CARD)
+                local kept = (plain(times) and times > 0) and AR.SkillOf(card, item, true) or item
+                if plain(times) and times > 0 and AR.AbilGain(kept, AR.AbilWorth(item.d, times, type(result.turns) == "table" and result.turns[i] or nil)) then grew[#grew + 1] = { i = i, item = kept } end
             end
             -- (and what it came with, the same: AR.OwnItem)
             for _, d in ipairs(f and AR.Abilities(f) or {}) do
@@ -10912,7 +10978,7 @@ local function makeAbilCard(parent)
     b.use:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
     return b
 end
-local function fillAbilCard(b, item, own)
+local function fillAbilCard(b, item, own, skill)
     -- (no weapon's left on it: AR.ArmFill draws one after this; nor a
     -- relic's: AR.RelicFill)
     b.arm, b.armSlot = nil, nil
@@ -10927,6 +10993,9 @@ local function fillAbilCard(b, item, own)
     local mk = item and AR.MARK[item.d]
     local sc = item and AR.SCHOOL[AR.SchoolOf(item.d) or ""]
     b.item, b.own = item, (item and own) and true or nil
+    -- (a slotted one's level and uses are its card's: AR.SKILL_ON_CARD)
+    b.skill = item and skill or nil
+    local sk = b.skill or item
     b.head:SetShown(item ~= nil)
     b.disc:SetShown(item ~= nil)
     b.icon:SetShown(mk ~= nil)
@@ -10936,10 +11005,10 @@ local function fillAbilCard(b, item, own)
         b.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], 1)
     end
     b.name:SetText(item and ab.word or "")
-    b.lvl:SetText((item and AR.AbilLv(item) > 1) and ("+" .. (AR.AbilLv(item) - 1)) or "")
+    b.lvl:SetText((item and AR.AbilLv(sk) > 1) and ("+" .. (AR.AbilLv(sk) - 1)) or "")
     pcall(AR.AbilHead, b, AC_W - 2)
     b.plus:SetShown(item == nil)
-    local have, need = AR.AbilUses(item)
+    local have, need = AR.AbilUses(sk)
     b.useBg:SetShown(need ~= nil)
     b.use:SetShown(need ~= nil and have > 0)
     if need then b.use:SetWidth(max(1, (AC_W - 10) * have / need)) end
@@ -11272,12 +11341,12 @@ function AR.AbilTip(b)
     local ab = item and AR.ABIL[item.d]
     if not ab then return false end
     local f, lv = AR.TipCaster(b)
-    local lines = AR.AbilRows(item.d, AR.AbilWord(item), f, lv)
+    local lines = AR.AbilRows(item.d, AR.AbilWord(b.skill or item), f, lv)
     if b.own then lines[#lines + 1] = { "Innate", 0.5, 0.5, 0.54 } end
     -- (how far it is to its next level, in uses: its own too, 0.1.1037.
     -- "n / m uses" until 0.1.1044; the player: "all the "0 / 30 uses"
     -- labels i would like to instead say "to level"")
-    local have, need = AR.AbilUses(item)
+    local have, need = AR.AbilUses(b.skill or item)
     if need then lines[#lines + 1] = { AR.Ico("micro_up", GOLD) .. " " .. have .. " / " .. need .. " to level", 0.86, 0.89, 0.94 } end
     return AR.ShowTip(b, lines)
 end
@@ -11637,7 +11706,13 @@ function AR.TipCaster(b)
     -- tooltip says the same share whether a page is open or not)
     if type(f) ~= "table" then return nil, (item and item.u and not b.own) and AR.AbilLv(item) or 1 end
     local lv = f.alv and item and f.alv[item.d or ""]
-    if not lv then lv = (item and item.u and not b.own) and AR.AbilLv(item) or 1 end
+    if not lv then
+        lv = (item and item.u and not b.own) and AR.AbilLv(item) or 1
+        -- (an ability the open card does not hold: what THAT card would do
+        -- with it, the level it has kept of it where that is more)
+        local kept = (AR.SKILL_ON_CARD and item and item.u and not b.own) and AR.OwnItem(f.card, item.d) or nil
+        if kept then lv = max(lv, AR.AbilLv(kept)) end
+    end
     return f, lv
 end
 -- (a rule is set between fights only: while one is shown the rows say what
@@ -13280,7 +13355,7 @@ function AR.PageOf(card, k)
     -- (`own`: what it knows by itself, apart from what is slotted on it)
     o.own = {}
     for _, d in ipairs(AR.Abilities(f)) do
-        o.abil[#o.abil + 1] = { AR.AbilWord((f.slot and f.slot[d]) or AR.OwnShown(card, d)), AR.ABIL[d].long }
+        o.abil[#o.abil + 1] = { AR.AbilWord((f.slot and f.slot[d] and AR.SkillOf(card, f.slot[d])) or AR.OwnShown(card, d)), AR.ABIL[d].long }
         if not (f.slot and f.slot[d]) then o.own[#o.own + 1] = d end
     end
     return o
@@ -13398,7 +13473,7 @@ function AR.PageFill()
     end
     for i, b in ipairs(p.aslots) do
         b:SetShown(i <= slotsA)
-        fillAbilCard(b, i <= slotsA and held[i] or nil)
+        fillAbilCard(b, i <= slotsA and held[i] or nil, nil, (i <= slotsA and held[i]) and AR.SkillOf(p.card, held[i]) or nil)
         b.arm, b.armSlot = nil, nil
         if i <= slotsA then place(b) end
     end
@@ -14396,7 +14471,7 @@ function AR.TurnList(q)
     local f = S.party and S.party[q.a]
     local list, late, last = {}, {}, nil
     for _, o in ipairs(q.menu) do
-        local row = { o = o, item = (f and f.slot and f.slot[o.d]) or (f and AR.OwnItem(f.card, o.d)) or { d = o.d } }
+        local row = { o = o, item = (f and f.slot and f.slot[o.d] and AR.SkillOf(f.card, f.slot[o.d])) or (f and AR.OwnItem(f.card, o.d)) or { d = o.d } }
         if o.d == "withdraw" then last = row
         elseif o.d == "strike" or o.ok then list[#list + 1] = row
         else late[#late + 1] = row end
@@ -19995,6 +20070,7 @@ function AR.Merge(a, u)
         local other = mates[i]
         local _, had = AR.Points(other)
         xp, pts = xp + AR.XpOf(other), pts + had + AR.Owed(other)
+        AR.SkillFold(card, other)
         takeOut(a, other)
     end
     card.q = (AR.TierOf(card)) + 1

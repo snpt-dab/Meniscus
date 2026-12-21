@@ -369,7 +369,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; SHARED = AR.SHARED; AR.SHARED = nil; RULE_BARE = AR.RULE_BARE; AR.RULE_BARE = nil; HEAT_ONE = AR.HEAT_ONE; AR.HEAT_ONE = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; SKILL_ON_CARD = AR.SKILL_ON_CARD; AR.SKILL_ON_CARD = nil; SHARED = AR.SHARED; AR.SHARED = nil; RULE_BARE = AR.RULE_BARE; AR.RULE_BARE = nil; HEAT_ONE = AR.HEAT_ONE; AR.HEAT_ONE = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -15471,6 +15471,73 @@ check('157o DELETE is asked twice, with how many cards keep its lines; then the 
 check('157p nothing of it during a fight; a plan there is not is not taken, the one the card is on is nothing new',
       l145('inFight', 4, qe) == [False, 2, False, 1] and l145('odd', 3, qe) == [False, False, True], (l145('inFight', 4, qe), l145('odd', 3, qe)))
 check('157q the guide says it, and no longer speaks of "Copy from"', "A plan can be saved under a name, in the menu over the rules, and shared" in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read() and 'Copy from' not in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+
+# 158. WHAT A CARD HAS LEARNT OF AN ABILITY IS THE CARD'S (0.1.1186). The player: "the "practice" and "skill" that cards get with their ability cards should be applied to their own card, not to the ability card itself. it's weird that i can detach an ability card from one creature card and then another creature somehow knows rank 2 of it"; what it means laid out: "Build it". The older checks run without (fresh(): the ability card's own level).
+tk = fresh(ZB, three=False, two=True, cards=True)
+ke8, kx8 = tk.eval, tk.execute
+kx8(r"""
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+a.deck = {}; a.party = {}; a.back = {}
+c1 = AR.Add(a, { id = 103, q = 5 }, true); c2 = AR.Add(a, { id = 105, q = 5 }, true); c3 = AR.Add(a, { id = 104, q = 5 }, true)
+function F(c) return AR.OfCard(c, 1) end
+function lvOf(c, d) local f = F(c); return f.alv and f.alv[d] or 0 end
+function al(c, d) local s = type(c.al) == "table" and c.al[d]; return s and (tostring(s.lv) .. "/" .. tostring(s.xp)) or "-" end
+function slotOf(c, d) for i, it in ipairs(c.ab or {}) do if it.d == d then return i end end end
+old = AR.AbilNew(a, "jinx"); old.lv, old.xp = 3, 12
+off158 = { AR.SKILL_ON_CARD == nil, AR.SkillOf(c1, old) == old, AR.SkillTake(c1, old), AR.AbilLv({ d = "jinx", u = 9, lv = 3, given = true }), AR.SkillFold(c1, { al = { jinx = { lv = 4, xp = 0 } } }), tostring(c1.al) }
+AR.SKILL_ON_CARD = SKILL_ON_CARD
+-- A NEW ABILITY, USED: the card's keeping of it gains, the ability card has nothing
+it = AR.AbilNew(a, "omen"); AR.AbilGive(a, it, nil, nil, c1)
+boss = AR.Boss(AR.Fighter(107, 1))
+res = { won = true, out = "win", fell = {}, left = {}, used = { { omen = 4 } }, turns = { 20 } }
+_, _, _, grew = AR.Settle(a, { c1 }, boss, res, 0.5)
+use1 = { al(c1, "omen"), it.lv, it.xp, tostring(it.given), lvOf(c1, "omen"), type(grew) == "table" and #grew }
+c1.al.omen.xp = 29.9; res.used = { { omen = 1 } }; _, _, _, grew = AR.Settle(a, { c1 }, boss, res, 0.5)
+rose = { al(c1, "omen"), lvOf(c1, "omen"), it.lv, it.xp, #grew, grew[1].item == c1.al.omen, AR.AbilWord(grew[1].item), grew[1].i }
+-- TAKEN OUT AND GIVEN TO ANOTHER: that one begins at the first level, and gains its own; back on the first card it is at what that one learnt
+AR.AbilTake(a, c1, slotOf(c1, "omen")); free = { al(c1, "omen"), lvOf(c1, "omen"), AR.AbilLv(it), AR.AbilWord(it) }
+AR.AbilGive(a, it, nil, nil, c2); res.used = { { omen = 2 } }; AR.Settle(a, { c2 }, boss, res, 0.5)
+other = { lvOf(c2, "omen"), al(c2, "omen"), al(c1, "omen"), it.lv, it.xp }
+AR.AbilTake(a, c2, slotOf(c2, "omen")); AR.AbilGive(a, it, nil, nil, c1); back = { lvOf(c1, "omen"), al(c1, "omen"), al(c2, "omen") }
+-- WHAT THERE WAS: an ability card with a level gives it ONCE to the first card that slots it
+before = { AR.AbilLv(old), AR.AbilWord(old), (AR.AbilUses(old)) }
+AR.AbilGive(a, old, nil, nil, c2); f2 = F(c2)
+took = { f2.alv.jinx, al(c2, "jinx"), old.given, AR.AbilLv(old), old.lv, old.xp, tostring((AR.AbilUses(old))), AR.AbilWord(old), AR.AbilGain(old, 500), old.lv }
+AR.AbilTake(a, c2, slotOf(c2, "jinx")); AR.AbilGive(a, old, nil, nil, c3); once = { lvOf(c3, "jinx"), al(c3, "jinx"), al(c2, "jinx") }
+-- (a card that knows more of it already keeps its own; one that knows less takes the ability card's)
+more = AR.AbilNew(a, "needle"); more.lv, more.xp = 2, 5; AR.OwnItem(c1, "needle", true).lv = 4; AR.AbilGive(a, more, nil, nil, c1); F(c1)
+less = AR.AbilNew(a, "venom"); less.lv, less.xp = 2, 5; s = AR.OwnItem(c3, "venom", true); s.lv, s.xp = 2, 4; AR.AbilGive(a, less, nil, nil, c3); F(c3)
+plain0 = AR.AbilNew(a, "mend"); AR.AbilGive(a, plain0, nil, nil, c3); F(c3)
+keep = { al(c1, "needle"), more.given, al(c3, "venom"), less.given, tostring(plain0.given), al(c3, "mend") }
+-- TWO CARDS MERGED: the one that stays keeps the higher of each
+m1 = AR.Add(a, { id = 101 }, true); m2 = AR.Add(a, { id = 101 }, true); m3 = AR.Add(a, { id = 101 }, true)
+m1.al = { jinx = { lv = 2, xp = 3 }, omen = { lv = 3, xp = 0 } }; m2.al = { jinx = { lv = 2, xp = 9 }, omen = { lv = 2, xp = 50 }, mend = { lv = 1, xp = 0 } }; m3.al = { needle = { lv = 1, xp = 7 } }
+q0 = AR.TierOf(m1); mq = AR.Merge(a, m1.u)
+fold = { mq == q0 + 1, al(m1, "jinx"), al(m1, "omen"), al(m1, "needle"), al(m1, "mend"), AR.Find(a, m2.u) == nil }
+-- ON THE PAGE: a slot shows the card's level of what it holds, and how far; the ability card in the inventory shows none of its own
+S.pin = c1.u; AR:Refresh(); p = win.page
+function tile(d) for _, b in ipairs(p.aslots) do if b.item and b.item.d == d then return b end end end
+bo, bn = tile("omen"), tile("needle")
+page = { bo.lvl.text, bo.item == it, bo.skill == c1.al.omen, bo.useBg.shown, bn.lvl.text, bn.useBg.shown }
+hand = AR.OfCard(c1, 1)
+tipLv = { select(2, AR.TipCaster(bo)) }
+S.pin = c2.u; AR:Refresh(); p = win.page; AR.AbilGive(a, AR.AbilNew(a, "blaze"), nil, nil, c2); AR:Refresh()
+fresh2 = { tile("blaze").lvl.text, tile("blaze").skill ~= nil, tile("blaze").useBg.shown }
+""")
+check('158a fresh() keeps it off for the older checks: an ability card\'s level is its own, nothing is handed over, a merge folds nothing', l145('off158', 6, ke8) == [True, True, False, 3, 0, 'nil'] and ke8('SKILL_ON_CARD') is True, l145('off158', 6, ke8))
+check('158b AN ABILITY USED: what its uses are worth goes to the CARD\'s keeping of it (4 uses of an Omen, capped by nothing: 4 uses-of-old), the ability card has nothing; and at 30 it is the card that rises, and the report\'s line is of that',
+      l145('use1', 6, ke8) == ['1/4', 1, 0, 'nil', 1, 0] and l145('rose', 8, ke8) == ['2/0.9', 2, 1, 0, 1, True, 'Omen +1', 1], (l145('use1', 6, ke8), l145('rose', 8, ke8)))
+check('158c TAKEN OUT, the card keeps what it learnt and the ability card is plain; ANOTHER card given it begins at its first level and gains its own; back on the first card it is at what that one learnt',
+      l145('free', 4, ke8) == ['2/0.9', 0, 1, 'Omen'] and l145('other', 5, ke8) == [1, '1/2', '2/0.9', 1, 0] and l145('back', 3, ke8) == [2, '2/0.9', '1/2'], (l145('free', 4, ke8), l145('other', 5, ke8), l145('back', 3, ke8)))
+check('158d WHAT THERE WAS: an ability card that had a level shows it while it lies free; the first card that slots it takes its level and uses, ONCE: the ability card is plain from then (its own numbers left for the switch off, and it gains nothing), and the next card to hold it begins at the first level',
+      l145('before', 3, ke8) == [3, 'Jinx +2', 12] and l145('took', 10, ke8) == [3, '3/12', True, 1, 3, 12, 'nil', 'Jinx', False, 3] and l145('once', 3, ke8) == [1, '-', '3/12'], (l145('before', 3, ke8), l145('took', 10, ke8), l145('once', 3, ke8)))
+check('158e a card that knows more of it than the ability card keeps its own, one that knows less takes the ability card\'s; a plain ability card is not marked and leaves nothing',
+      l145('keep', 6, ke8) == ['4/0', True, '2/5', True, 'nil', '-'], l145('keep', 6, ke8))
+check('158f TWO CARDS MERGED: the one that stays keeps the higher of each ability (the level first, then the uses), and what only the others had',
+      l145('fold', 6, ke8) == [True, '2/9', '3/0', '1/7', '-', True], l145('fold', 6, ke8))
+check('158g ON THE PAGE a slot shows the CARD\'s level of what it holds ("+1" over an ability card that has none) and how far it is; the tile is still the ability card; a new ability on another card shows none',
+      l145('page', 6, ke8) == ['+1', True, True, True, '+3', True] and l145('tipLv', 1, ke8) == [2] and l145('fresh2', 3, ke8) == ['', True, True], (l145('page', 6, ke8), l145('tipLv', 1, ke8), l145('fresh2', 3, ke8)))
+check('158h the guide says whose it is', "What it has grown is the card's, not the ability's" in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)

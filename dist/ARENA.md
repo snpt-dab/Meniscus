@@ -104,6 +104,37 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- WHAT A CARD HAS LEARNT OF AN ABILITY IS THE CARD'S (0.1.1186; tag
+  `stage/before-skill-on-card`; `AR.SKILL_ON_CARD = true`, nil: a slotted
+  ability's level is the ability card's, as it was). The player: "i think
+  i'm starting to feel that maybe the "practice" and "skill" that cards
+  get with their ability cards should be applied to their own card, not
+  to the ability card itself. it's weird that i can detach an ability
+  card from one creature card and then another creature somehow knows
+  rank 2 of it. can we add card skill rank to the cards that train in it?
+  what sort of balance issues will that make?" TOLD: a party left alone
+  is as before; what goes is handing a trained ability round (a level is
+  a tenth, +40% at the fifth), a new find begins every ability at its
+  first, about 113 fights to the fifth for each card and ability; what
+  there is would be handed over; merges keep the higher; swapping gets a
+  cost. "Build it". HOW: an innate's level was on the card already
+  (`card.al[d]`, AR.OwnItem); a slotted one's is kept there too now, by
+  the ability, slotted or not. AR.SkillOf(card, item, make) is what holds
+  it (AR.OfCard's `f.alv`, AR.Settle's gain and the report's line, a
+  page's slot through fillAbilCard's fourth argument and `b.skill`, the
+  tooltip, the hand's choices). AR.SkillTake: an ability card that had a
+  level or uses gives them ONCE to the card it is slotted on (the first
+  to slot one that lies free; where more than that card has) and is
+  marked `given`: from then AR.AbilLv is 1 for it, AR.AbilUses nothing,
+  AR.AbilGain nothing. ITS OWN `lv` AND `xp` ARE LEFT, so the switch off
+  is the old way again with what each ability card had (what cards learnt
+  meanwhile stays in `card.al`, unread). AR.SkillFold in AR.Merge: the
+  card that stays keeps the higher of each. The tooltip of an ability
+  card over an open page counts with the level THAT card has kept of it.
+  A guide sentence added. Checks 158a to 158h; 16 bugs put back, all
+  caught. NOT DONE, said: the pace (AR.ABIL_NEED) is as it was; a card's
+  page does not list what it has learnt of abilities it does not hold.
+  UNSEEN IN GAME: all of it.
 - "NEAR DEATH" AGAIN (0.1.1185). Told that "Near death" was the "under
   25%" asked for: "oh craps i didn't even consider "near death" - that's
   great. thanks! let's revert to near death please". AR.VAL.lt25 and the
