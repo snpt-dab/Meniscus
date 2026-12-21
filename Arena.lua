@@ -4918,15 +4918,46 @@ end
 --    earned card or a faction's hero (made, not found: Claude's). A deck
 --    begun after this has nothing to give then, so its first hand, drawn
 --    right after, stays as it is.
-AR.GIFT = { tries = 8, school = true, from = { "str", "sta", "agi" } }
+-- ONLY A CARD WITH NOTHING OF ITS OWN (0.1.1142; `lone`, nil: every card
+-- draws, as in 0.1.1140 and 0.1.1141). The player, the cards of the deck
+-- having drawn: "some of these cards already had innate abilities, and now
+-- they have 2. was that intended?" It was Claude's pick, and told wrong the
+-- turn before ("every card without an innate ability draws one"). Put to
+-- them: "Take it back". So a card whose creature (or class) can do
+-- something of its own draws nothing (AR.BornWith), and ONCE for a deck
+-- that drew under the older rule (`a.gifted` 1) what such a card drew is
+-- taken off it again, with the level it had reached on it: its stats are
+-- as before, since they are worked out from what it holds.
+AR.GIFT = { tries = 8, school = true, from = { "str", "sta", "agi" }, lone = true }
+-- What a card's creature (or class) can do by itself: not what is slotted
+-- on the card, not what it drew.
+function AR.BornWith(card)
+    if type(card) ~= "table" then return {} end
+    local f
+    if type(card.pc) == "table" then f = AR.Friend(card.pc, 1)
+    elseif plain(card.id) then f = AR.Fighter(card.id, 1, true, card.l, card.fa) end
+    return f and AR.Abilities(f) or {}
+end
+-- Once for a deck. Returns how many drew, and how many gave one back.
 function AR.GiftOld(a, roll)
-    if not AR.GIFT or type(a) ~= "table" or type(a.deck) ~= "table" or a.gifted then return 0 end
-    a.gifted = 1
-    local n = 0
+    local G = AR.GIFT
+    if not G or type(a) ~= "table" or type(a.deck) ~= "table" then return 0, 0 end
+    local was = a.gifted
+    if was == 2 or (was and not G.lone) then return 0, 0 end
+    a.gifted = G.lone and 2 or 1
+    local n, back = 0, 0
     for _, card in ipairs(a.deck) do
-        if type(card) == "table" and not AR.Kept(card) and AR.GiftRoll(card, roll) then n = n + 1 end
+        if type(card) == "table" and not AR.Kept(card) then
+            -- (also in a deck that never drew: a card found under the
+            -- older rule before the table was ever set up)
+            if card.gift ~= nil and #AR.BornWith(card) > 0 then
+                if type(card.al) == "table" then card.al[card.gift] = nil end
+                card.gift = nil
+                back = back + 1
+            elseif not was and AR.GiftRoll(card, roll) then n = n + 1 end
+        end
     end
-    return n
+    return n, back
 end
 function AR.GiftOf(card)
     if not AR.GIFT or type(card) ~= "table" then return nil end
@@ -4940,6 +4971,8 @@ function AR.GiftRoll(card, roll)
     roll = roll or math.random
     local f = AR.OfCard(card, 1)
     if not f then return nil end
+    -- (one whose creature can do something of its own draws nothing)
+    if G.lone and #AR.BornWith(card) > 0 then return nil end
     for _ = 1, plain(G.tries) and G.tries or 1 do
         local d = AR.ABILS[min(#AR.ABILS, floor(roll() * #AR.ABILS) + 1)]
         if d and not AR.Has(f, d) then
@@ -10715,8 +10748,9 @@ function AR.Setup(a)
     AR.ladder = AR.ladder or AR.Ladder()
     -- (once: the cards of before draw an ability of their own, AR.GIFT)
     do
-        local okG, drew = pcall(AR.GiftOld, a)
+        local okG, drew, back = pcall(AR.GiftOld, a)
         if okG and plain(drew) and drew > 0 then ns:Print(drew .. (drew == 1 and " card" or " cards") .. " in your deck drew an ability of " .. (drew == 1 and "its" or "their") .. " own.") end
+        if okG and plain(back) and back > 0 then ns:Print(back .. (back == 1 and " card that had an ability of its own gave back the one it drew." or " cards that had an ability of their own gave back the one they drew.")) end
     end
     local given = AR.Starter(a, AR.ladder)
     if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck" .. ((type(AR.START) == "table" and AR.START.random) and "." or ": the weakest creatures you have met.")) end

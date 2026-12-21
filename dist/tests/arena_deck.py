@@ -12961,9 +12961,12 @@ c2 = AR.Add(a, { id = 103 }, true); d2 = AR.GiftRoll(c2, seq(0.99999))
 c3 = AR.Add(a, { id = 103 }, true); d3 = AR.GiftRoll(c3, seq(0))
 draw = { d1, c1.gift, d2 == AR.ABILS[N], d3 == AR.ABILS[1], AR.GiftRoll(c1, seq(0)) == nil, c1.gift }
 -- (one its creature can do already is drawn again; with nothing else coming up, none)
+ROLLS = 0; l1 = AR.Add(a, { id = 109 }, true); lone = { GIFT.lone, AR.GiftRoll(l1, function() ROLLS = ROLLS + 1; return at(4) end) == nil, l1.gift == nil, ROLLS, #AR.BornWith(l1), AR.BornWith(l1)[1], #AR.BornWith(c1), #AR.BornWith(nil), #AR.BornWith(AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 5 } }, true)) }
+AR.GIFT = { tries = 8, school = true, from = GIFT.from }
 g1 = AR.Add(a, { id = 109 }, true); has109 = AR.Has(AR.OfCard(g1, 1), "guard"); dg = AR.GiftRoll(g1, seq(at(2), at(2), at(4))); again = { has109, dg, ROLLS }
 g2 = AR.Add(a, { id = 109 }, true); dn = AR.GiftRoll(g2, function() ROLLS = (ROLLS or 0) + 1; return at(2) end)
 ROLLS = 0; g3 = AR.Add(a, { id = 109 }, true); dn = AR.GiftRoll(g3, function() ROLLS = ROLLS + 1; return at(2) end); none = { dn == nil, g3.gift == nil, ROLLS }
+AR.GIFT = GIFT
 bad = { AR.GiftRoll(nil, always) == nil, AR.GiftOf(nil) == nil, AR.GiftOf({ gift = "nothing" }) == nil, AR.GiftOf({ gift = "strike" }) == nil, AR.GiftOf({ gift = 4 }) == nil }
 -- the card
 plain0 = AR.Add(a, { id = 103 }, true)
@@ -13009,10 +13012,11 @@ a.deck = {}; a.party = {}; a.back = {}; a.starter = nil; AR.START = START
 AR.Starter(a, AR.Pool()); hand = { #a.deck, true }
 for _, c in ipairs(a.deck) do if c.gift ~= nil then hand[2] = false end end
 """)
-check('122b the draw: any ability of them all, by the dice; kept on the card; a card that has one draws no other; one its creature can do already is drawn again, and with nothing else coming up in eight throws, none',
+check('122b the draw: any ability of them all, by the dice; kept on the card; a card that has one draws no other; a card whose creature can do something of its own draws nothing and throws no dice ("Take it back"); with that switched off, one its creature can do already is drawn again, and with nothing else coming up in eight throws, none',
       ge1('knob[1]') == 8 and ge1('knob[2]') is True and ge1('draw[1]') == 'bolt' and ge1('draw[2]') == 'bolt' and ge1('draw[3]') is True and ge1('draw[4]') is True and ge1('draw[5]') is True and ge1('draw[6]') == 'bolt'
-      and ge1('again[1]') is True and ge1('again[2]') == 'bolt' and ge1('again[3]') == 3 and ge1('none[1]') is True and ge1('none[2]') is True and ge1('none[3]') == 8 and all(ge1('bad[%d]' % i) is True for i in range(1, 6)),
-      ([ge1('draw[%d]' % i) for i in range(1, 7)], [ge1('again[%d]' % i) for i in range(1, 4)], [ge1('none[%d]' % i) for i in range(1, 4)], [ge1('bad[%d]' % i) for i in range(1, 6)]))
+      and ge1('again[1]') is True and ge1('again[2]') == 'bolt' and ge1('again[3]') == 3 and ge1('none[1]') is True and ge1('none[2]') is True and ge1('none[3]') == 8 and all(ge1('bad[%d]' % i) is True for i in range(1, 6))
+      and ge1('lone[1]') is True and ge1('lone[2]') is True and ge1('lone[3]') is True and ge1('lone[4]') == 0 and ge1('lone[5]') == 1 and ge1('lone[6]') == 'guard' and ge1('lone[7]') == 0 and ge1('lone[8]') == 0 and ge1('lone[9]') >= 1,
+      ([ge1('draw[%d]' % i) for i in range(1, 7)], [ge1('again[%d]' % i) for i in range(1, 4)], [ge1('none[%d]' % i) for i in range(1, 4)], [ge1('bad[%d]' % i) for i in range(1, 6)], [ge1('lone[%d]' % i) for i in range(1, 10)]))
 check('122c it is the card\'s own: known to it, listed with what it came with, in its rules, in no slot and not in the inventory; the card has as many slots as one without, a slot still takes another ability, and the same one cannot be slotted beside it',
       ge1('card[1]') is True and ge1('card[2]') is False and ge1('card[3]') == 'bolt' and ge1('card[4]') == 1 and ge1('card[5]') == 'bolt' and ge1('card[6]') == 0 and ge1('card[7]') == 0 and ge1('card[8]') == ge1('card[9]') and ge1('card[8]') >= 1 and ge1('card[10]') is True
       and ge1('slot[1]') is True and ge1('slot[2]') == 'has' and ge1('slot[3]') is True and ge1('slot[4]') == 1 and ge1('slot[5]') is True and ge1('slot[6]') is True and ge1('slot[7]') == 1 and ge1('slot[8]') == 'bolt',
@@ -13047,12 +13051,12 @@ PRINTS = {}
 n1 = AR.GiftOld(a, function() i = i + 1; return seq[i] or 0 end)
 once = { n1, x1.gift, x2.gift, x3.gift, x4.gift == nil, x5.gift == nil, x6.gift, a.gifted, i }
 late = AR.Add(a, { id = 108 }, true); n2 = AR.GiftOld(a, function() return 0 end); again = { n2, late.gift == nil }
-bad = { AR.GiftOld(nil), AR.GiftOld({}) }
+bad = { (AR.GiftOld(nil)), (AR.GiftOld({})) }
 -- when the table is set up: once, said once; a deck begun after this draws its first hand as before
 a.gifted = nil; x1.gift, x2.gift, x6.gift = nil, nil, nil; PRINTS = {}
 AR:Refresh(); said = {}
 for _, l in ipairs(PRINTS) do if tostring(l):find("drew an ability") then said[#said + 1] = tostring(l) end end
-set = { x1.gift ~= nil, x2.gift ~= nil, x6.gift ~= nil, x4.gift == nil, a.gifted, #said, said[1] }
+set = { x1.gift ~= nil, x2.gift ~= nil, x6.gift == nil, x4.gift == nil, a.gifted, #said, said[1] }
 PRINTS = {}; AR:Refresh(); n3 = 0; for _, l in ipairs(PRINTS) do if tostring(l):find("drew an ability") then n3 = n3 + 1 end end
 MinimalUIDB.arena = nil; AR.START = START; a2 = AR.Bank(); PRINTS = {}; AR:Refresh(); hand = { #a2.deck, a2.gifted, true }
 for _, c in ipairs(a2.deck) do if c.gift ~= nil then hand[3] = false end end
@@ -13060,14 +13064,61 @@ for _, l in ipairs(PRINTS) do if tostring(l):find("drew an ability") then hand[4
 """)
 check('123a switched off nothing is drawn and nothing is marked as done',
       oe1('off[1]') == 0 and oe1('off[2]') is True and oe1('off[3]') is True, [oe1('off[%d]' % i) for i in range(1, 4)])
-check('123b once for a deck every card that has none draws one, by the dice: a creature\'s card and a player\'s; not one that has one, not an earned card, not a faction\'s hero; a card that comes later is not given one by it',
-      oe1('once[1]') == 3 and oe1('once[2]') == 'bolt' and oe1('once[3]') == 'gash' and oe1('once[4]') == 'gash' and oe1('once[5]') is True and oe1('once[6]') is True and oe1('once[7]') == 'maul' and oe1('once[8]') == 1 and oe1('once[9]') == 3
+check('123b once for a deck every card that has none draws one, by the dice; not one that has one, not one whose class can do something of its own, not an earned card, not a faction\'s hero; a card that comes later is not given one by it',
+      oe1('once[1]') == 2 and oe1('once[2]') == 'bolt' and oe1('once[3]') == 'gash' and oe1('once[4]') == 'gash' and oe1('once[5]') is True and oe1('once[6]') is True and oe1('once[7]') is None and oe1('once[8]') == 2 and oe1('once[9]') == 2
       and oe1('again[1]') == 0 and oe1('again[2]') is True and oe1('bad[1]') == 0 and oe1('bad[2]') == 0,
       ([oe1('once[%d]' % i) for i in range(1, 10)], [oe1('again[%d]' % i) for i in range(1, 3)], [oe1('bad[%d]' % i) for i in range(1, 3)]))
 check('123c it is done when the table is set up, and said in one line, once; a deck begun after this has nothing to give, and its first hand, drawn right after, is as it was',
-      oe1('set[1]') is True and oe1('set[2]') is True and oe1('set[3]') is True and oe1('set[4]') is True and oe1('set[5]') == 1 and oe1('set[6]') == 1 and 'cards in your deck drew an ability of their own.' in (oe1('set[7]') or '')
-      and oe1('n3') == 0 and oe1('hand[1]') >= 1 and oe1('hand[2]') == 1 and oe1('hand[3]') is True and oe1('hand[4]') is None,
+      oe1('set[1]') is True and oe1('set[2]') is True and oe1('set[3]') is True and oe1('set[4]') is True and oe1('set[5]') == 2 and oe1('set[6]') == 1 and 'cards in your deck drew an ability of their own.' in (oe1('set[7]') or '')
+      and oe1('n3') == 0 and oe1('hand[1]') >= 1 and oe1('hand[2]') == 2 and oe1('hand[3]') is True and oe1('hand[4]') is None,
       ([oe1('set[%d]' % i) for i in range(1, 8)], oe1('n3'), [oe1('hand[%d]' % i) for i in range(1, 5)]))
+# 124. WHAT A CARD THAT HAD AN ABILITY OF ITS OWN DREW IS TAKEN BACK, ONCE (0.1.1142). The player: "some of these cards already had innate abilities, and now they have 2. was that intended?"; put to them: "Take it back".
+tq = fresh(ZB, three=False)
+te1, tx1 = tq.eval, tq.execute
+tx1("""
+AR.GIFT = GIFT
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+function deck()
+  a.deck = {}; a.party = {}; a.back = {}
+  t1 = AR.Add(a, { id = 109 }, true); base = AR.OfCard(t1, 1); t1.gift = "bolt"; t1.al = { bolt = { lv = 2, xp = 0 }, guard = { lv = 3, xp = 0 } }
+  t2 = AR.Add(a, { id = 103 }, true); t2.gift = "bolt"; t2.al = { bolt = { lv = 2, xp = 0 } }
+  t3 = AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 5 } }, true); t3.gift = "maul"
+  t4 = AR.Add(a, { id = 104 }, true)
+  t5 = AR.Add(a, { id = 109 }, true); t5.gift = "gash"; t5.z = "Greenwood"
+  a.gifted = 1
+end
+function sum(f) local t = 0; for _, k in ipairs(AR.STATS) do t = t + f.born[k] end; return t end
+deck(); two = { #AR.Innate(t1, 1), AR.OfCard(t1, 1).born.int }
+n, back = AR.GiftOld(a, function() return 0 end)
+f1 = AR.OfCard(t1, 1)
+took = { n, back, t1.gift == nil, t1.al.bolt == nil, t1.al.guard ~= nil and t1.al.guard.lv, #AR.Innate(t1, 1), AR.Innate(t1, 1)[1], f1.born.int == base.born.int and f1.born.str == base.born.str and f1.hp == base.hp,
+  t2.gift, t2.al.bolt ~= nil, t3.gift == nil, t4.gift == nil, t5.gift, a.gifted }
+n2, back2 = AR.GiftOld(a, function() return 0 end); again = { n2, back2 }
+-- (with that switched off nothing is taken)
+deck(); AR.GIFT = { tries = 8, school = true, from = GIFT.from }; n3, back3 = AR.GiftOld(a, function() return 0 end); keep = { n3, back3, t1.gift, a.gifted }; AR.GIFT = GIFT
+-- (at the table: once, said once)
+deck(); PRINTS = {}; AR:Refresh(); said = {}
+for _, l in ipairs(PRINTS) do if tostring(l):find("gave back") or tostring(l):find("drew an ability") then said[#said + 1] = tostring(l) end end
+PRINTS = {}; AR:Refresh(); n4 = 0; for _, l in ipairs(PRINTS) do if tostring(l):find("gave back") then n4 = n4 + 1 end end
+table4 = { t1.gift == nil, t3.gift == nil, t2.gift, #said, said[1], n4 }
+-- (a deck that never drew: the card found under the older rule gives its back, the others draw)
+deck(); a.gifted = nil; n5, back5 = AR.GiftOld(a, function() return 0 end); never = { n5, back5, t1.gift == nil, t3.gift == nil, t2.gift, t4.gift, a.gifted }
+-- (one card)
+deck(); t3.gift = nil; PRINTS = {}; AR:Refresh(); one = nil
+for _, l in ipairs(PRINTS) do if tostring(l):find("gave back") then one = tostring(l) end end
+""")
+check('124a once for a deck that drew under the older rule, what a card drew is taken off it where its creature or class can do something of its own, with the level it had reached; what the card came with stays, and its stats are as before; a card with nothing of its own keeps what it drew, an earned card is not touched, nothing new is drawn',
+      te1('two[1]') == 2 and te1('two[2]') == 10 and te1('took[1]') == 0 and te1('took[2]') == 2 and te1('took[3]') is True and te1('took[4]') is True and te1('took[5]') == 3 and te1('took[6]') == 1 and te1('took[7]') == 'guard' and te1('took[8]') is True
+      and te1('took[9]') == 'bolt' and te1('took[10]') is True and te1('took[11]') is True and te1('took[12]') is True and te1('took[13]') == 'gash' and te1('took[14]') == 2 and te1('again[1]') == 0 and te1('again[2]') == 0,
+      ([te1('two[%d]' % i) for i in range(1, 3)], [te1('took[%d]' % i) for i in range(1, 15)], [te1('again[%d]' % i) for i in range(1, 3)]))
+check('124b with that switched off nothing is taken and the deck is as it was marked; in a deck that never drew, a card found under the older rule gives its back too and the cards with nothing draw',
+      te1('keep[1]') == 0 and te1('keep[2]') == 0 and te1('keep[3]') == 'bolt' and te1('keep[4]') == 1
+      and te1('never[1]') == 1 and te1('never[2]') == 2 and te1('never[3]') is True and te1('never[4]') is True and te1('never[5]') == 'bolt' and te1('never[6]') == 'mend' and te1('never[7]') == 2,
+      ([te1('keep[%d]' % i) for i in range(1, 5)], [te1('never[%d]' % i) for i in range(1, 8)]))
+check('124c it is done when the table is set up and said in one line, once',
+      te1('table4[1]') is True and te1('table4[2]') is True and te1('table4[3]') == 'bolt' and te1('table4[4]') == 1 and '2 cards that had an ability of their own gave back the one they drew.' in (te1('table4[5]') or '') and te1('table4[6]') == 0
+      and '1 card that had an ability of its own gave back the one it drew.' in (te1('one') or ''),
+      ([te1('table4[%d]' % i) for i in range(1, 7)], te1('one')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
