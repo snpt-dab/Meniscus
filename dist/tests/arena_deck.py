@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -13441,6 +13441,132 @@ check('130e a weapon seen is asked and its cards say it; the weapons and cards o
       all(we1('seen[%d]' % i) is True for i in range(1, 6)) and all(we1('sync[%d]' % i) is True for i in range(1, 9)), ([we1('seen[%d]' % i) for i in range(1, 6)], [we1('sync[%d]' % i) for i in range(1, 9)]))
 check('130f Tempest hits each enemy for 75% (90 until now): by the round what Blaze and Sleet come to',
       abs(we1('tp.hit') - 0.75) < 1e-9 and we1('tp.cd') == 5 and abs(we1('tp.hit') * 1.6 / 5 - (0.45 * 1.6 + 0.24) / 4) < 1e-9 and abs(we1('AR.ABIL.sleet.hit') * 1.6 / 4 - 0.24) < 1e-9, (we1('tp.hit'), we1('tp.cd')))
+# 131. NUMBERS, NOT SHARES OF A BASE (0.1.1150). The player, with Blaze's tooltip: "can we do the math on these tooltips, instead of saying % of base? ... it would be way more useful to see the numbers rise when i added a point of INT."
+nq = fresh(ZB, three=False)
+ne1, nx1 = nq.eval, nq.execute
+nx1(r"""
+knob131 = AR.TIP_NUM == nil
+AR.HEALTH_HITS = HEALTH_HITS; AR.REGEN = REGEN; AR.LEVEL_FX = LEVEL_FX
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page
+a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.arms = {}; a.meet = nil
+W = AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 5 } }, true); W.p = { int = 6, spi = 3 }
+bz = AR.AbilNew(a, "blaze"); AR.AbilGive(a, bz, nil, nil, W)
+f0 = AR.OfCard(W, 1)
+function cat(t) return table.concat(t or {}, " / ") end
+off = { cat(AR.AbilLines("blaze", f0, 1)), cat(AR.AbilLines("mend", f0, 2)), cat(AR.AbilLines("venom", f0, 1)) }
+AR.TIP_NUM = TIP_NUM; AR.ATTACK_CARD = ATTACK_CARD; AR.POINT_SAYS = POINT_SAYS; AR.ARCANE = ARCANE
+f = AR.OfCard(W, 1)
+on = { cat(AR.AbilLines("blaze", f, 1)), cat(AR.AbilLines("blaze", f, 3)), cat(AR.AbilLines("blaze", nil, 1)), cat(AR.AbilLines("blaze", f, 1, true)), cat(AR.AbilLines("mend", f, 2)), cat(AR.AbilLines("venom", f, 1)), cat(AR.AbilLines("bolt", f, 1)), cat(AR.AbilLines("strike", f, 1)), cat(AR.AbilLines("stun", f, 2)) }
+-- (every ability there is: no share of a Base left with the card known, each as before without it)
+left, same, nAb = {}, true, 0
+for d, ab in pairs(AR.ABIL) do
+  nAb = nAb + 1
+  for _, lv in ipairs({ 1, 3 }) do
+    local l = cat(AR.AbilLines(d, f, lv))
+    if l:find(" Base", 1, true) or l:find(AR.OWN, 1, true) and not ab.always then left[#left + 1] = d .. ": " .. l end
+    AR.TIP_NUM = nil; local was = cat(AR.AbilLines(d, f, lv)); AR.TIP_NUM = TIP_NUM
+    if cat(AR.AbilLines(d, f, lv, true)) ~= was or cat(AR.AbilLines(d, nil, lv)) ~= cat(AR.AbilLines(d, nil, lv, true)) then same = false end
+  end
+end
+left = table.concat(left, " | ")
+-- (the kinds of line, each by an ability that has it)
+function firstWith(test) local ks = {}; for d in pairs(AR.ABIL) do ks[#ks + 1] = d end; table.sort(ks); for _, d in ipairs(ks) do if test(AR.ABIL[d], d) then return d end end end
+function fxOf(ab, list, k) for _, o in ipairs(ab[list] or {}) do if o[1] == k then return o end end end
+dShield = firstWith(function(ab) return ab.art and not ab.sta and not ab.always and (ab.to == "ally" or ab.to == "party" or ab.to == "self") and fxOf(ab, "on", "shield") end)
+dRegen = firstWith(function(ab) return ab.art and not ab.sta and not ab.always and fxOf(ab, "on", "regen") and ab.to ~= "foe" and ab.to ~= "foes" end)
+dHeal = firstWith(function(ab) return ab.art and not ab.sta and not ab.always and ab.heal end)
+dSta = firstWith(function(ab) return ab.art and ab.sta and not ab.always and (ab.heal or ab.hit) end)
+dHits = firstWith(function(ab) return ab.art and not ab.sta and (ab.hits or 1) > 1 and not ab.spell end)
+kinds = { dShield, dRegen, dHeal, dSta, dHits }
+said = {}; for i, d in ipairs(kinds) do said[i] = cat(AR.AbilLines(d, f, 1)) end
+oS, oR = fxOf(AR.ABIL[dShield], "on", "shield"), fxOf(AR.ABIL[dRegen], "on", "regen")
+abH, abSta, abHits = AR.ABIL[dHeal], AR.ABIL[dSta], AR.ABIL[dHits]
+-- (a stronger caster, so that a hurt by the round is no 1 whatever it is made from; a level; what it leaves on itself)
+big = {}; for k, v in pairs(f) do big[k] = v end; big.spell, big.atk = 40, 10
+bigS = { cat(AR.AbilLines("blaze", big, 1)), cat(AR.AbilLines("blaze", big, 3)), cat(AR.AbilLines(dShield, f, 3)) }
+_, selfL = AR.ArtText({ to = "foe", hit = 1, me = { { "shield", 2, 0.5 } } }, 1, 1, 1, { hit = 10, dot = 10, heal = 20, up = 1, pw = 1 })
+selfL = cat(selfL)
+-- b. the fight agrees: every Blaze of many fights inside what is said, both ends met, and the burn to the point
+a.party = {}; a.back = {}; AR.Seat(a, W.u); AR:Refresh()
+P = S.party[1]
+lo, hi, burns, nSp, outside = 1e9, 0, {}, 0, 0
+x = P.spell * 1.6 * 0.45; wantHi = math.max(1, math.floor(x - 1e-9)); wantLo = math.max(1, math.floor(x * 0.55)); wantBurn = math.max(1, math.floor(P.spell * 0.12))
+alo, ahi, nAt = 1e9, 0, 0; blo, bhi, nBo = 1e9, 0, 0
+for seed = 1, 60 do
+  local foe = AR.Fighter(103, 1); foe.hp = 400; foe.atk = 1; foe.spell = 1; foe.suit = P.suit; foe.keys = {}; foe.dodge = 0
+  local res = AR.Battle(S.party, foe, AR.Rng(seed), { events = true, log = true })
+  for _, e in ipairs(res.events or {}) do
+    if e.a == 1 and e.k == "spell" and e.d ~= "blaze" then nBo = nBo + 1; blo, bhi = math.min(blo, e.dmg), math.max(bhi, e.dmg) end
+    if e.a == 1 and e.k == "spell" and e.d == "blaze" then nSp = nSp + 1; lo, hi = math.min(lo, e.dmg), math.max(hi, e.dmg); if e.dmg < wantLo or e.dmg > wantHi then outside = outside + 1 end end
+    if e.k == "tick" and e.fx == "burn" then burns[e.dmg] = true end
+    if e.a == 1 and e.k == "hit" then nAt = nAt + 1; alo, ahi = math.min(alo, e.dmg), math.max(ahi, e.dmg) end
+  end
+end
+nBurn = 0; for _ in pairs(burns) do nBurn = nBurn + 1 end
+edge1 = AR.Edge(P.suit, P.suit)
+atk = cat(AR.AbilLines("strike", P, 1)); bolt = cat(AR.AbilLines("bolt", P, 1))
+-- c. the Attack's card, and an enemy's ability on its card
+AR:Pin(W); AR:Refresh()
+rowsA = {}; for i, r in ipairs(AR.AttackRows(PG.o.f)) do rowsA[i] = r[1] end; rowsA = cat(rowsA)
+foe = AR.Fighter(103, 1); foe.atk = 9; foe.spell = nil; foe.heal = nil
+foeS = { cat(AR.AbilLines("bolt", foe, 1)), cat(AR.AbilLines("mend", foe, 1)), cat(AR.AbilLines("venom", foe, 1)) }
+-- d. a staff: a spell's and a healing's numbers rise with it
+W.arm = { u = 950, id = 9950, k = "staff", p = 5, n = "Test staff" }; fS = AR.OfCard(W, 1)
+staff = { cat(AR.AbilLines("blaze", fS, 1)), AR.HitUp(fS, 1, true), cat(AR.AbilLines("mend", fS, 1)), AR.HealUp(fS, 1) }
+W.arm = { u = 951, id = 9951, k = "wand", p = 5, n = "Test wand" }; fW = AR.OfCard(W, 1)
+wand = { cat(AR.AbilLines("strike", fW, 1)), AR.HitUp(fW, 1, false), (AR.AttackBase(fW)) }
+W.arm = nil
+-- e. a level risen is said in shares still
+bz.lv = 2; fU = AR.OfCard(W, 1); up = {}; for i, r in ipairs(AR.UpAbil(fU, bz)) do up[i] = tostring(r[1]) .. " " .. tostring(r[2]) .. ">" .. tostring(r[3]) end; up = cat(up); bz.lv = 1
+dGrow = firstWith(function(ab, d) return type(ab.grow) == "table" and ab.grow.lv == 2 and AR.Slottable(d) and (AR.GrowSays(d, f, 2, true)[1] or { "" })[1]:find("%% Base") end)
+gi = AR.AbilNew(a, dGrow); gi.lv = 2; upG = {}; for i, r in ipairs(AR.UpAbil(f, gi)) do upG[i] = tostring(r[1]) end; upG = cat(upG)
+growNum = (AR.GrowSays(dGrow, f, 2)[1] or { "" })[1]
+-- f. the plus under a stat: the card's abilities too
+function rowsOf(key) local t = {}; for i, r in ipairs((AR.PointSays(W, key, 1)) or {}) do t[i] = r[1] .. "=" .. r[2] .. ">" .. r[3] end return cat(t) end
+pInt, pStr, pSpi = rowsOf("int"), rowsOf("str"), rowsOf("spi")
+W2 = {}; for k, v in pairs(W) do W2[k] = v end; W2.p = { int = 7, spi = 3 }; f2 = AR.OfCard(W2, 1)
+nextBlaze = cat(AR.AbilLines("blaze", f2, 1))
+AR.TIP_NUM = nil; pOff = rowsOf("int"); AR.TIP_NUM = TIP_NUM
+nums = { AR.NumRange(10), AR.NumRange(7.2), AR.NumRange(1), AR.NumRange(0.3), AR.NumRange(2), AR.NumFrac(1.44), AR.NumFrac(2), AR.NumFrac(0.96), AR.NumWhole(0.2), AR.NumWhole(6.5), AR.TipNums(nil, AR.ABIL.blaze, "blaze") == nil, AR.TipNums({}, AR.ABIL.blaze, "blaze") == nil }
+""")
+import math
+def rng_(x): hi = max(1, math.floor(x - 1e-9)); lo = min(hi, max(1, math.floor(x * 0.55))); return str(hi) if lo == hi else '%d-%d' % (lo, hi)
+def whole(x): return str(max(1, math.floor(x + 0.5)))
+def frac(x): t = math.floor(x * 10 + 0.5); return str(t // 10) if t % 10 == 0 else '%d.%d' % (t // 10, t % 10)
+SP, AT, HL, HP = ne1('f.spell'), ne1('f.atk'), ne1('f.heal'), ne1('f.hp')
+check('131a older checks stand on shares of a Base (the knob off): Blaze, Mend and Venom say them',
+      ne1('knob131') is True and ne1('off[1]') == 'Spell damage 45% Base / Burn 12% Base a round, 2 rounds' and ne1('off[2]') == 'Heals 110% Base' and ne1('off[3]') == 'Damage 100% Base / Poison 25% Base a round, 3 rounds', [ne1('off[%d]' % i) for i in (1, 2, 3)])
+check('131b with the card known a line says its numbers: a hit as the dice leave it, a hurt by the round, a healing; more at a higher level; with no card, or asked for shares, as before',
+      SP > AT and ne1('on[1]') == 'Spell damage %s / Burn %d a round, 2 rounds' % (rng_(SP * 1.6 * 0.45), max(1, math.floor(SP * 0.12))) and ne1('on[2]') == 'Spell damage %s / Burn %d a round, 2 rounds' % (rng_(SP * 1.6 * 0.45 * 1.2), max(1, math.floor(SP * 0.12 * 1.2)))
+      and ne1('on[3]') == ne1('off[1]') and ne1('on[4]') == ne1('off[1]') and ne1('on[5]') == 'Heals ' + whole(HL * 1.1) and ne1('on[6]') == 'Damage %s / Poison %d a round, 3 rounds' % (rng_(AT), max(1, math.floor(AT * 0.25)))
+      and ne1('on[7]') == 'Spell damage ' + rng_(SP * 1.6) and ne1('on[8]') == 'Damage ' + rng_(AT) and ne1('on[9]') == 'Damage %s / Stun: 1 round' % rng_(AT * 1.1),
+      ([ne1('on[%d]' % i) for i in range(1, 10)], SP, AT, HL))
+check('131c of every ability there is, none says a share of a Base once the card is known, and each says what it did without it',
+      ne1('nAb') > 90 and ne1('left') == '' and ne1('same') is True, (ne1('nAb'), ne1('left')[:600], ne1('same')))
+check('131d a shield, a regen (to one place), a healing, one of the card\'s own health and several hits: each its number',
+      all(ne1('kinds[%d]' % i) for i in range(1, 6))
+      and ('Shield %s, ' % whole(HL * ne1('oS[3]'))) in ne1('said[1]') and ('Regen %s a round, ' % frac(HL * ne1('oR[3]'))) in ne1('said[2]') and ('Heals ' + whole(HL * ne1('abH.heal'))) in ne1('said[3]')
+      and ((ne1('abSta.heal') and ('Heals ' + whole(HP * ne1('abSta.heal'))) in ne1('said[4]')) or (ne1('abSta.hit') and rng_(HP * ne1('abSta.hit')) in ne1('said[4]')))
+      and ('%d hits, %s each' % (ne1('abHits.hits'), rng_(AT * ne1('abHits.hit')))) in ne1('said[5]')
+      and ne1('bigS[1]') == 'Spell damage 15-28 / Burn 4 a round, 2 rounds' and ne1('bigS[2]') == 'Spell damage 19-34 / Burn 5 a round, 2 rounds' and ('Shield %s, ' % whole(HL * ne1('oS[3]') * 1.2)) in ne1('bigS[3]')
+      and whole(HL * ne1('oS[3]') * 1.2) != whole(HL * ne1('oS[3]')) and ne1('selfL').startswith('Damage 5-9 / Self: Shield 10, '),
+      ([ne1('kinds[%d]' % i) for i in range(1, 6)], [ne1('said[%d]' % i) for i in range(1, 6)], HL, HP, AT, [ne1('bigS[%d]' % i) for i in range(1, 4)], ne1('selfL')))
+check('131e the fight agrees: of sixty fights every Blaze lands inside what is said, both ends are met, the burn is the number said; the Attack\'s hits and the Bolt\'s likewise',
+      ne1('edge1') == 1 and ne1('nSp') > 60 and ne1('outside') == 0 and ne1('lo') == ne1('wantLo') and ne1('hi') == ne1('wantHi') and ne1('nBurn') == 1 and ne1('burns[wantBurn]') is True
+      and ne1('nAt') > 60 and ne1('atk') == 'Damage %d-%d' % (ne1('alo'), ne1('ahi')) and ne1('nBo') > 60 and ne1('bolt') == 'Spell damage %d-%d' % (ne1('blo'), ne1('bhi')),
+      (ne1('nSp'), ne1('outside'), ne1('lo'), ne1('hi'), ne1('wantLo'), ne1('wantHi'), ne1('nBurn'), ne1('wantBurn'), ne1('nAt'), ne1('alo'), ne1('ahi'), ne1('atk'), ne1('nBo'), ne1('blo'), ne1('bhi'), ne1('bolt')))
+check('131f the Attack\'s card says its hit; an enemy\'s ability its own numbers, and a healing it has no number for stays a share',
+      (' Damage ' + rng_(AT) + ' / ') in ne1('rowsA') and 'Base /' not in ne1('rowsA').replace('Attack Base', '') and ne1('foeS[1]') == 'Spell damage ' + rng_(9 * 1.6) and ne1('foeS[2]') == 'Heals 100% Base' and ne1('foeS[3]') == 'Damage %s / Poison 2 a round, 3 rounds' % rng_(9),
+      (ne1('rowsA'), [ne1('foeS[%d]' % i) for i in (1, 2, 3)]))
+check('131g a staff in hand: the spell\'s and the healing\'s numbers are the fight\'s with it; a wand: the Attack\'s are of Intellect',
+      ne1('staff[2]') > 1 and ne1('staff[1]').startswith('Spell damage %s / ' % rng_(SP * 1.6 * 0.45 * ne1('staff[2]'))) and ne1('staff[3]') == 'Heals ' + whole(HL * ne1('staff[4]')) and ne1('staff[1]') != ne1('on[1]') and ne1('wand[3]') == SP and ne1('wand[1]') == 'Damage ' + rng_(SP * ne1('wand[2]')), ([ne1('staff[%d]' % i) for i in range(1, 5)], [ne1('wand[%d]' % i) for i in range(1, 4)]))
+check('131h a level risen is still said as shares on the report, and what a level adds with its share; the tooltip says that as a number',
+      '%' in ne1('up') and '-' not in ne1('up').replace('>', '') and ne1('upG').startswith('New: ') and '%' in ne1('upG').split(' / ')[0] and '% Base' not in ne1('growNum') and ne1('growNum') != '', (ne1('up'), ne1('dGrow'), ne1('upG'), ne1('growNum')))
+check('131i the plus under a stat says what the card\'s abilities would come to: Blaze by its name, then the burn where it moves; a point of Strength moves neither; nothing of it with the knob off',
+      ('Blaze=' + ne1('on[1]').split(' / ')[0].replace('Spell damage ', '') + '>' + ne1('nextBlaze').split(' / ')[0].replace('Spell damage ', '')) in ne1('pInt') and ne1('nextBlaze') != ne1('on[1]') and 'Blaze' not in ne1('pStr') and 'Blaze' not in ne1('pSpi') and 'Blaze' not in ne1('pOff') and ne1('pOff') != '',
+      (ne1('pInt'), ne1('pStr'), ne1('pSpi'), ne1('pOff'), ne1('nextBlaze')))
+check('131j the numbers\' shapes: a whole hit never lands whole ("5-9" of 10), one number where both ends meet, never under 1, a regen to one place',
+      [ne1('nums[%d]' % i) for i in range(1, 13)] == ['5-9', '3-7', '1', '1', '1', '1.4', '2', '1', '1', '7', True, True], [ne1('nums[%d]' % i) for i in range(1, 13)])
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

@@ -681,6 +681,34 @@ function AR.PointSays(card, key, k)
             else out[#out + 1] = { "", tostring(l[5]), tostring(m[5]) } end
         end
     end
+    -- (and each of its abilities whose numbers the point would move:
+    -- AR.TIP_NUM. Its name before the first such line, the line's own
+    -- first words before another)
+    if AR.TIP_NUM and AR.Abilities and AR.AbilLines then
+        local tok = "[%d%.]+%-?[%d%.]*"
+        for _, d in ipairs(AR.Abilities(now) or {}) do
+            local ab = AR.ABIL[d]
+            local lv = (type(now.alv) == "table" and plain(now.alv[d])) and now.alv[d] or 1
+            local la, lb = ab and AR.AbilLines(d, now, lv) or {}, ab and AR.AbilLines(d, nxt, lv) or {}
+            local first = true
+            for i, l in ipairs(la) do
+                local m = lb[i]
+                if m and m ~= l then
+                    local nb, j = {}, 0
+                    for v in m:gmatch(tok) do nb[#nb + 1] = v end
+                    for s, v, e in l:gmatch("()(" .. tok .. ")()") do
+                        j = j + 1
+                        if nb[j] and nb[j] ~= v then
+                            local head = l:sub(1, s - 1):gsub("^Self: ", ""):gsub("[%s,:]+$", "")
+                            out[#out + 1] = { (first or head == "") and ab.word or head, v, nb[j] }
+                            first = false
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
     return out, idle
 end
 function AR.PointTip(owner, card, key)
@@ -2030,7 +2058,52 @@ function AR.Pct(v)
     if x < 10 and abs(x - floor(x + 0.5)) > 0.049 then return string.format("%.1f%%", x) end
     return floor(x + 0.5) .. "%"
 end
-function AR.FxSays(o, spell, foe, bare, up, pw, of)
+-- NUMBERS, NOT SHARES OF A BASE (0.1.1150; `AR.TIP_NUM = nil`: shares, as
+-- since 0.1.1044 and 0.1.1046). The player, with Blaze's tooltip ("Spell
+-- damage 45% Base / Burn 12% Base a round, 2 rounds"): "can we do the math
+-- on these tooltips, instead of saying % of base? i can't recall if i had
+-- it set this way with percents for a reason, or if i'm contradicting my
+-- earlier read on this, but it would be way more useful to see the numbers
+-- rise when i added a point of INT." (The record: a healing was its amount
+-- in 0.1.1031 by the player's word, and a share "of Base" again in
+-- 0.1.1044, so that it tied to the stat's "Healing Base N"; damage was
+-- never a number: "what a hit does depends on who is hit".) So where the
+-- card is known a line says what the fight would do, before whom it meets
+-- (no suit, no ward, no row): a hit as the dice leave it, "3-7" (`low`:
+-- the least of a hit, the 0.55 of AR.Battle's `blow`; its most is never
+-- the whole number itself, the dice stopping short of 1), a hurt by the
+-- round, a healing, a shield and a regen as the fight rounds them. With no
+-- card known (the inventory with no page open) the share is said still.
+-- The report of a level risen says shares still (AR.UpAbil). Claude's: the
+-- range and not one number, and all of the above but the asking.
+AR.TIP_NUM = { low = 0.55 }
+function AR.NumRange(x)
+    local T = AR.TIP_NUM or {}
+    local hi = max(1, floor(x - 1e-9))
+    local lo = min(hi, max(1, floor(x * (T.low or 0.55))))
+    return lo == hi and tostring(hi) or (lo .. "-" .. hi)
+end
+function AR.NumWhole(x) return tostring(max(1, floor(x + 0.5))) end
+function AR.NumFrac(x)
+    local t = floor(x * 10 + 0.5)
+    return t % 10 == 0 and tostring(t / 10) or (floor(t / 10) .. "." .. (t % 10))
+end
+-- (what the lines of the ability `d` are made from on the fighter `f`:
+-- `hit` what a whole hit is a share of, `dot` a hurt by the round, `heal`
+-- a healing; `up` and `pw` the ability's level as AR.AbilLines has them)
+function AR.TipNums(f, ab, d, up, pw)
+    if not AR.TIP_NUM or type(f) ~= "table" or type(ab) ~= "table" or not plain(f.atk) then return nil end
+    local spell = (ab.spell or d == "bolt") and true or false
+    local sp = plain(f.spell) and f.spell or f.atk
+    local N = { hit = spell and sp * 1.6 or f.atk, dot = spell and sp or f.atk, heal = plain(f.heal) and f.heal or nil, up = up, pw = pw }
+    if d == "strike" and AR.AttackBase then N.hit = (AR.AttackBase(f)) or N.hit end
+    if ab.sta then
+        N.heal = plain(f.hp) and f.hp or nil
+        N.hit = N.heal and N.heal * (spell and 1.6 or 1) or nil
+    end
+    return N
+end
+function AR.FxSays(o, spell, foe, bare, up, pw, of, N)
     local k, n, v = o[1], o[2], o[3]
     of = of or " Base"
     local fx = AR.FX[k]
@@ -2042,7 +2115,13 @@ function AR.FxSays(o, spell, foe, bare, up, pw, of)
     local r = span(n, foe or not fx.bad)
     -- (a hurt by the round: its share of the Attack or Spell Base, as a
     -- hit's is: see AR.ArtText)
+    if fx.dot and N and N.dot then return fx.word .. " " .. max(1, floor(N.dot * v * (N.pw or pw or 1))) .. " a " .. (foe and "round" or "turn") .. ", " .. r end
     if fx.dot then return fx.word .. " " .. pct(v * (pw or 1)) .. " Base a " .. (foe and "round" or "turn") .. ", " .. r end
+    if N and N.heal and k == "shield" then return "Shield " .. AR.NumWhole(N.heal * v * (N.up or up or 1)) .. ", " .. r end
+    if N and N.heal and k == "regen" then
+        local x = N.heal * v * (N.up or up or 1)
+        return "Regen " .. ((AR.REGEN and AR.REGEN.frac) and AR.NumFrac(x) or AR.NumWhole(x)) .. " a round, " .. r
+    end
     -- (what comes of a card's healing: its share of the card's Healing
     -- Base, `up` times as much for the ability's level)
     if k == "shield" then return "Shield " .. pct(v * (up or 1)) .. of .. ", " .. r end
@@ -2094,7 +2173,7 @@ AR.ALWAYS_PACE = 3
 AR.KIND_MANY = { Undead = "Undead", Dragonkin = "Dragonkin" }
 function AR.KindMany(kind) return AR.KIND_MANY[kind] or (kind .. "s") end
 AR.OWN = " of own Health"
-function AR.AlwaysSays(e, pw, up, of)
+function AR.AlwaysSays(e, pw, up, of, N)
     local k, v = e[1], e[2]
     pw = (type(v) == "number" and v < 0) and 1 or (pw or 1)
     local many = e.to ~= nil
@@ -2117,9 +2196,9 @@ function AR.AlwaysSays(e, pw, up, of)
     elseif k == "regen" then s = (many and "heal " or "Heals ") .. P(v * pw) .. " health a turn"
     elseif k == "heal" then s = (many and "heal " or "Heals ") .. P(v * pw) .. " more"
     elseif k == "shrug" then s = "Resists stun, poison, weak and blind: " .. P(min(1, v * pw))
-    elseif k == "onhit" then s = "Attacks leave " .. AR.FxSays(v, false, true, nil, nil, pw)
+    elseif k == "onhit" then s = "Attacks leave " .. AR.FxSays(v, false, true, nil, nil, pw, nil, N)
     elseif k == "heft" then s = "Attacks add " .. P(v * pw) .. AR.OWN
-    elseif k == "open" then s = "First turn: " .. AR.FxSays(v, false, false, nil, up, AR.LV_SAYS and pw or nil, of) end
+    elseif k == "open" then s = "First turn: " .. AR.FxSays(v, false, false, nil, up, AR.LV_SAYS and pw or nil, of, N) end
     if not s then return "" end
     if e.fury then s = s .. " as its health drops" end
     if e.kin then s = s .. " for each other " .. e.kin .. " in the party" end
@@ -2420,10 +2499,10 @@ end
 -- the weapon's share for attacks or for spells; a hurt by the round it
 -- does not). What else a level strengthens (a ward's share, a guard's)
 -- is still said as at the first.
-function AR.ArtText(ab, up, pw, hw)
+function AR.ArtText(ab, up, pw, hw, N)
     if ab.always then
         local lines = {}
-        for i, e in ipairs(ab.always) do lines[i] = AR.AlwaysSays(e, pw, up, ab.sta and AR.OWN or nil) end
+        for i, e in ipairs(ab.always) do lines[i] = AR.AlwaysSays(e, pw, up, ab.sta and AR.OWN or nil, N) end
         return "always on", lines
     end
     local of = ab.sta and AR.OWN or " Base"
@@ -2439,7 +2518,7 @@ function AR.ArtText(ab, up, pw, hw)
             -- ("Damage", not "Blow", and its share always said, since
             -- 0.1.1017: the player, "i'm questioning the "Blow" term")
             local s = n > 1 and (n .. (ab.spell and " spells" or " hits")) or (ab.spell and "Spell damage" or "Damage")
-            s = s .. (n > 1 and ", " or " ") .. pct(ab.hit * (hw or pw or 1)) .. of .. (n > 1 and " each" or "")
+            s = s .. (n > 1 and ", " or " ") .. ((N and N.hit) and AR.NumRange(N.hit * ab.hit * (hw or pw or 1)) or (pct(ab.hit * (hw or pw or 1)) .. of)) .. (n > 1 and " each" or "")
             out[#out + 1] = s
             if ab.sure and not ab.spell then out[#out + 1] = "Can't miss" end
             tags[1] = (n > 1 and (n .. (ab.spell and " spells" or " attacks")) or (ab.spell and "a spell" or (ab.hit >= 1.5 and "a hard attack" or "an attack"))) .. (each and ", all" or "")
@@ -2462,14 +2541,14 @@ function AR.ArtText(ab, up, pw, hw)
             table.insert(tags, ab.hit and 2 or 1, "stuns")
         end
         for _, o in ipairs(ab.on or {}) do
-            out[#out + 1] = AR.FxSays(o, ab.spell, true, nil, nil, pw)
+            out[#out + 1] = AR.FxSays(o, ab.spell, true, nil, nil, pw, nil, N)
             if #tags < 2 then tags[#tags + 1] = AR.FX[o[1]].word:lower() end
         end
     else
-        if ab.heal then out[#out + 1] = "Heals " .. pct(ab.heal * (up or 1)) .. of end
+        if ab.heal then out[#out + 1] = "Heals " .. ((N and N.heal) and AR.NumWhole(N.heal * ab.heal * (up or 1)) or (pct(ab.heal * (up or 1)) .. of)) end
         if ab.cleanse then out[#out + 1] = "Cleanse" end
         if ab.cool then out[#out + 1] = "Other cooldowns " .. span(ab.cool) .. " shorter" end
-        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, up, AR.LV_SAYS and pw or nil, of) end
+        for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, up, AR.LV_SAYS and pw or nil, of, N) end
         if ab.guard then
             out[#out + 1] = "Takes the enemy's attacks for " .. (ab.guard[1] == 1 and "a round" or span(ab.guard[1], true)) .. ", " .. pct(min(0.9, ab.guard[2] * g)) .. " softer"
             out[#out + 1] = "Front row only"
@@ -2485,7 +2564,7 @@ function AR.ArtText(ab, up, pw, hw)
     end
     if ab.kin then out[#out + 1] = pct(abs(ab.kin[2])) .. (ab.kin[2] > 0 and " more" or " less") .. " for each other " .. ab.kin[1] .. " in the party" end
     if ab.cost then out[#out + 1] = "Costs " .. pct(ab.cost) .. " health" end
-    for _, o in ipairs(ab.me or {}) do out[#out + 1] = "Self: " .. AR.FxSays(o, ab.spell, false, not (AR.FX[o[1]].dot or o[1] == "shield" or o[1] == "regen"), amt) end
+    for _, o in ipairs(ab.me or {}) do out[#out + 1] = "Self: " .. AR.FxSays(o, ab.spell, false, not (AR.FX[o[1]].dot or o[1] == "shield" or o[1] == "regen"), amt, nil, nil, N) end
     return table.concat(tags, ", "), out
 end
 -- Who an ability is for, as words, and the key of it.
@@ -7401,47 +7480,58 @@ function AR.GrowOf(ab, lv)
     return (type(g) == "table" and plain(lv) and lv >= g.lv) and g or nil
 end
 -- (its lines at level `lv`, as if it had it: { words, status })
-function AR.GrowSays(d, f, lv)
+function AR.GrowSays(d, f, lv, share)
     local ab, out = AR.ABIL[d or ""], {}
     local g = (AR.LEVEL_FX and ab) and ab.grow or nil
     if type(g) ~= "table" then return out end
     local up, pw = AR.HealUp(f, lv), AR.AbilPower(lv)
+    if ab.sta then up = pw end
+    local N = (not share and AR.TipNums) and AR.TipNums(f, ab, d, up, pw) or nil
     local foe = (ab.to or "foe") == "foe" or ab.to == "foes"
     for _, o in ipairs(g.on or {}) do
-        out[#out + 1] = { foe and AR.FxSays(o, ab.spell, true, nil, nil, pw) or AR.FxSays(o, ab.spell, false, nil, up, AR.LV_SAYS and pw or nil), o[1] }
+        out[#out + 1] = { foe and AR.FxSays(o, ab.spell, true, nil, nil, pw, nil, N) or AR.FxSays(o, ab.spell, false, nil, up, AR.LV_SAYS and pw or nil, nil, N), o[1] }
     end
     for _, o in ipairs(g.me or {}) do
         local whole = AR.FX[o[1]].dot or o[1] == "shield" or o[1] == "regen"
-        out[#out + 1] = { "Self: " .. AR.FxSays(o, ab.spell, false, not whole, up, AR.LV_SAYS and pw or nil), o[1] }
+        out[#out + 1] = { "Self: " .. AR.FxSays(o, ab.spell, false, not whole, up, AR.LV_SAYS and pw or nil, nil, N), o[1] }
     end
     return out
 end
-function AR.AbilLines(d, f, lv)
+-- (`share`: its lines as shares of a Base whatever is known of the card,
+-- for the report of a level risen)
+function AR.AbilLines(d, f, lv, share)
     local ab = AR.ABIL[d or ""]
     if not ab then return nil end
     local up, pw = AR.HealUp(f, lv), AR.AbilPower(lv)
     local hw = AR.HitUp(f, lv, ab.spell or d == "bolt")
     if ab.sta then up, hw = pw, pw end
+    local N = (not share and AR.TipNums) and AR.TipNums(f, ab, d, up, pw) or nil
     if AR.GrowOf(ab, lv) then
-        local _, lines = AR.ArtText(ab, up, pw, hw)
-        for _, l in ipairs(AR.GrowSays(d, f, lv)) do lines[#lines + 1] = l[1] end
+        local _, lines = AR.ArtText(ab, up, pw, hw, N)
+        for _, l in ipairs(AR.GrowSays(d, f, lv, share)) do lines[#lines + 1] = l[1] end
         return lines
     end
-    if up == 1 and pw == 1 and hw == 1 then return ab.lines end
-    if d == "mend" then return { "Heals " .. pct(up) .. " Base" } end
+    if not N and up == 1 and pw == 1 and hw == 1 then return ab.lines end
+    if d == "mend" then return { "Heals " .. ((N and N.heal) and AR.NumWhole(N.heal * up) or (pct(up) .. " Base")) } end
     if not ab.art then
         -- (the few whose lines are written out: their shares of the Base
         -- at this level, on a copy)
-        if pw == 1 and hw == 1 then return ab.lines end
+        if not N and pw == 1 and hw == 1 then return ab.lines end
         local out = {}
         for i, l in ipairs(ab.lines) do
-            local by = l:find("amage ", 1, true) and hw or pw
-            out[i] = l:gsub("(%d+)%% Base", function(n) return pct(tonumber(n) / 100 * by) .. " Base" end)
+            local hit = l:find("amage ", 1, true) and true or false
+            local by = hit and hw or pw
+            out[i] = l:gsub("(%d+)%% Base", function(n)
+                local x = tonumber(n) / 100 * by
+                if N and hit and N.hit then return AR.NumRange(N.hit * x) end
+                if N and not hit and N.dot then return tostring(max(1, floor(N.dot * x))) end
+                return pct(x) .. " Base"
+            end)
             if AR.LV_SAYS and d == "guard" then out[i] = out[i]:gsub("%d+%% softer", pct(min(0.9, AR.GUARD * pw)) .. "%% softer") end
         end
         return out
     end
-    local _, lines = AR.ArtText(ab, up, pw, hw)
+    local _, lines = AR.ArtText(ab, up, pw, hw, N)
     return lines
 end
 function AR.AbilRows(d, title, f, lv)
@@ -17673,12 +17763,12 @@ function AR.UpAbil(f, item)
     -- (what it does from this level on: AR.LEVEL_FX)
     local ab0 = AR.ABIL[item.d or ""]
     if AR.LEVEL_FX and ab0 and type(ab0.grow) == "table" and ab0.grow.lv == lv then
-        for _, l in ipairs(AR.GrowSays(item.d, f, lv)) do
+        for _, l in ipairs(AR.GrowSays(item.d, f, lv, true)) do
             local num = l[1]:match("(%d[%d%.]*%%)")
             lines[#lines + 1] = { "New: " .. AR.FX[l[2]].word .. (num and (" " .. num) or ""), gold = true }
         end
     end
-    local a, b = AR.AbilLines(item.d, f, lv - 1) or {}, AR.AbilLines(item.d, f, lv) or {}
+    local a, b = AR.AbilLines(item.d, f, lv - 1, true) or {}, AR.AbilLines(item.d, f, lv, true) or {}
     for i = 1, #b do
         if a[i] and a[i] ~= b[i] then
             local na, nb, at, to = {}, {}, {}, {}
@@ -17689,7 +17779,7 @@ function AR.UpAbil(f, item)
                     lines[#lines + 1] = AR.UpWords(a[i], at[j], to[j], na[j], nb[j])
                     -- (what a level added, by its name: "Self: missed 13%
                     -- more" is Blur; AR.LEVEL_FX)
-                    for _, l in ipairs(AR.LEVEL_FX and AR.GrowOf(ab0, lv) and AR.GrowSays(item.d, f, lv) or {}) do
+                    for _, l in ipairs(AR.LEVEL_FX and AR.GrowOf(ab0, lv) and AR.GrowSays(item.d, f, lv, true) or {}) do
                         if l[1] == b[i] then lines[#lines] = { AR.FX[l[2]].word, na[j], nb[j] } end
                     end
                     break
