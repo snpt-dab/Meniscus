@@ -1929,6 +1929,14 @@ AR.ARTS = {
     { "halo", "Halo", "grace", "stat_holy_dmg", 4, { to = "self", on = { { "ward", 2, 0.3 }, { "regen", 2, 0.4 } } } },
     { "oath", "Oath", "grace", "class_paladin", 5, { to = "self", guard = { 2, 0.4, 4 }, on = { { "regen", 3, 0.3 } } } },
     { "shun", "Shun", "grace", "stat_holy_dmg", 4, { spell = true, hit = 1.6, kin = { "Demon", -0.3 } } },
+    -- (0.1.1151, with AR.KIND_VS: Grace had one ability that hurts, so a
+    -- kind "weak to Grace" was weak to next to nothing. Three more; names,
+    -- numbers and what they do are Claude's, by the others of their kind:
+    -- Gleam after a spell with a status, Daystar after Sleet less what it
+    -- gives back, Scour after the ones that grow with afflictions.)
+    { "gleam", "Gleam", "grace", "stat_holy_dmg", 3, { spell = true, hit = 0.9, on = { { "blind", 2 } } } },
+    { "daystar", "Daystar", "grace", "class_priest", 4, { to = "foes", spell = true, hit = 0.45, drain = 0.5 } },
+    { "scour", "Scour", "grace", "class_paladin", 3, { spell = true, hit = 0.9, per = 0.25 } },
     -- WILD
     { "bramble", "Bramble", "wild", "stat_nature", 4, { to = "ally", on = { { "thorns", 3, 0.4 } } } },
     { "bloom", "Bloom", "wild", "prof_herb", 4, { to = "ally", heal = 0.6, on = { { "regen", 2, 0.3 } } } },
@@ -3506,6 +3514,57 @@ function AR.SchoolOf(d)
     local ab = AR.ABIL[d]
     return ab and (ab.school or AR.OLD_SCHOOL[d]) or nil
 end
+-- A CREATURE'S KIND AGAINST AN ABILITY'S SCHOOL (0.1.1151; `AR.KIND_VS =
+-- nil`: none of it). The player, with a picture of the ten schools' menu:
+-- "can we add weakness/strength gauges to mobs based on the "type"? would
+-- that add another layer of rock/paper/scissors that leaves the triangle
+-- in place without having to adapt that?", then "both weakness and
+-- resistance. i like it, let's draft it", and of the draft: "give me the
+-- bullet list of features and gameplay aspects first, then build it". The
+-- triangle is card against card; this is what is done against what it is
+-- done to. A kind is WEAK to two schools (`weak` more of the damage) and
+-- RESISTS two (`soft` less); any other, and a kind not in the table, is
+-- even. Only damage: a hit and a hurt by the round. The plain Attack has no
+-- school and is always even. BOTH WAYS: an enemy's ability meets a card's
+-- kind as a card's meets the enemy's (a person's card is a Humanoid,
+-- AR.KinOf). Every pairing and both numbers are Claude's, none from
+-- another game; the kinds are the nine of AR.KIND.
+-- (`even`: a hit within this much of a plain one has no arrow; `mark`,
+-- `strip`, `face`: the size of an arrow or an emblem after a hit's number,
+-- in the round's list, and on a card's line)
+AR.KIND_VS = { weak = 0.20, soft = 0.20, even = 0.05, mark = 14, strip = 10, face = 10, kinds = {
+    Beast = { weak = { "ember", "iron" }, soft = { "fang", "wild" } },
+    Humanoid = { weak = { "venom", "grave" }, soft = { "iron", "hex" } },
+    Undead = { weak = { "grace", "ember" }, soft = { "grave", "venom" } },
+    Demon = { weak = { "grace", "wild" }, soft = { "ember", "hex" } },
+    Elemental = { weak = { "storm", "hex" }, soft = { "fang", "venom" } },
+    Dragonkin = { weak = { "frost", "iron" }, soft = { "ember", "storm" } },
+    Giant = { weak = { "fang", "venom" }, soft = { "iron", "storm" } },
+    Mechanical = { weak = { "storm", "frost" }, soft = { "venom", "grave" } },
+} }
+AR.KIND_VS.kinds.Critter = AR.KIND_VS.kinds.Beast
+-- (a kind's row, or nil)
+function AR.VsRow(kind)
+    local V = AR.KIND_VS
+    return (V and str(kind)) and V.kinds[kind] or nil
+end
+-- What damage of `school` comes to on one of `kind`, and which way: 1
+-- harder, -1 softer, 0 even. `relic`: the one its party carries, where it
+-- is a card of the party (the first talisman: AR.RELICS.charm).
+function AR.KindVs(kind, school, relic)
+    local V = AR.KIND_VS
+    if not V or not str(school) then return 1, 0 end
+    local m, row = 1, AR.VsRow(kind)
+    if row then
+        for _, s in ipairs(row.weak) do if s == school then m = m * (1 + V.weak) end end
+        for _, s in ipairs(row.soft) do if s == school then m = m * (1 - V.soft) end end
+    end
+    local R = (str(relic) and AR.RELICS) and AR.RELICS[relic] or nil
+    if R and type(R.resist) == "table" and R.resist[school] then m = m * (1 - (plain(R.by) and R.by or V.soft)) end
+    -- (a weakness under the talisman comes to about even: no way said)
+    local ev = plain(V.even) and V.even or 0
+    return m, (m > 1 + ev and 1) or (m < 1 - ev and -1) or 0
+end
 -- How many the bank holds of each school, and in all.
 function AR.AbilCounts(a)
     local by, n = {}, 0
@@ -4003,6 +4062,12 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
     -- (suits: how a's stands against t's, and what its blows are worth)
     local function stands(a, t) return AR.Stands(all[a].suit, all[t].suit) end
     local function edge(a, t) return 1 + AR.EDGE * stands(a, t) end
+    -- (kinds: what `school` comes to on t, AR.KIND_VS; `st.sch` is the
+    -- school of what is being done)
+    local function vs(t, school)
+        if not AR.KIND_VS or not school then return 1, 0 end
+        return AR.KindVs(AR.KinOf(all[t]), school, t <= n and st.relic or nil)
+    end
     local function drop(i)
         -- (the Collar: the first of the party to fall stands again, once)
         if i <= n and st.relic == "collar" and not st.stood then
@@ -4312,7 +4377,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         local A, me = all[a], st[a]
         local m = max(0.1, 1 + val(a, "might") + AR.PassOf(st, a, "might", t) + (spell and AR.PassOf(st, a, "spell", t) or 0)) * (1 + val(t, "mark"))
             * (1 - min(0.9, val(t, "ward") + AR.PassOf(st, t, "ward", a))) * (base and 1 or (arm[a] and (spell and arm[a].spell or arm[a].atk) or 1))
-        local raw = (base or own or (spell and A.spell or A.atk)) * dice * (base and 1 or pace) * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m
+        local raw = (base or own or (spell and A.spell or A.atk)) * dice * (base and 1 or pace) * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m * (vs(t, st.sch))
         -- (always on: its attacks add a share of its own health)
         local hf = (not spell and not base) and AR.PassOf(st, a, "heft", t) or 0
         if hf > 0 then raw = raw + me.max * hf * dice * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m end
@@ -4345,6 +4410,14 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         him.hp = him.hp - dmg
         local s = stands(a, t)
         local e = { k = spell and "spell" or "hit", a = a, t = t, dmg = dmg, hp = max(0, him.hp), s = s ~= 0 and s or nil, d = doing, soak = soak }
+        -- (kinds: `kv` which way its school went on the one hit, `sc` that
+        -- school; `up`: the suits and the kind together)
+        if AR.KIND_VS then
+            local km, kv = vs(t, st.sch)
+            local net = edge(a, t) * km
+            if kv ~= 0 then e.kv, e.sc = kv, st.sch end
+            e.up = (net > 1 + AR.KIND_VS.even and 1) or (net < 1 - AR.KIND_VS.even and -1) or 0
+        end
         if ev and AR.CREDIT then e.cr = AR.HitCredit(st, n, a, t, spell and true or false, dmg, full, hb, gc) end
         say(e)
         local dead = him.hp <= 0
@@ -4373,7 +4446,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
     -- Mend gives, the rest a share.
     local function worth(a, t, k, v, ab, pw)
         local fx = AR.FX[k]
-        if fx.dot then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a, ab.spell or ab.reach) * pw)) end
+        if fx.dot then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a, ab.spell or ab.reach) * pw * (vs(t, ab.school)))) end
         -- (AR.REGEN: what is recovered by the round is kept as it is)
         local exact = k == "regen" and AR.REGEN and AR.REGEN.frac
         if (k == "regen" or k == "shield") and ab.sta then
@@ -4396,6 +4469,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         local grown = AR.GrowOf(ab, (A.alv and A.alv[d]) or 1)
         local to = ab.to or "foe"
         doing = d
+        st.sch = ab.school
         if ab.cost then
             local pay = min(me.hp - 1, max(1, floor(me.max * ab.cost)))
             if pay > 0 then
@@ -4508,6 +4582,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
             for _, o in ipairs(grown and grown.me or {}) do put(a, a, o[1], o[2], worth(a, a, o[1], o[3], ab, pw)) end
         end
         doing = nil
+        st.sch = nil
     end
     while standing > 0 and alive > 0 and round < AR.ROUNDS do
         round = round + 1
@@ -4661,14 +4736,18 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                         t = targets[1 + floor(rng() * #targets)]
                     end
                     local him = st[t]
-                    if blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a, spell), nil, nil, him.guard > 0 and (him.cut or AR.GUARD) or nil) and not me.fx.seal and not more then
+                    -- (its spell is a Bolt: of that school, AR.KIND_VS)
+                    st.sch = spell and AR.SchoolOf("bolt") or nil
+                    local hitOk = blow(a, t, spell, (him.guard > 0 and (1 - (him.cut or AR.GUARD)) or 1) * far(a, spell), nil, nil, him.guard > 0 and (him.cut or AR.GUARD) or nil)
+                    st.sch = nil
+                    if hitOk and not me.fx.seal and not more then
                         if A.keys.stun and not him.stunned and rng() < AR.STUN / me.blows and not AR.Shrugs(st, t, rng) then
                             him.stunned = true
                             say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
                         end
                         if (A.keys.venom or A.keys.bane) and him.tick == 0 and rng() < AR.TAINT / me.blows and not AR.Shrugs(st, t, rng) then
                             him.tick = A.keys.venom and 3 or 2
-                            him.tickDmg = max(1, floor(A.atk * pace * (A.keys.venom and 0.25 or 0.2) * edge(a, t)))
+                            him.tickDmg = max(1, floor(A.atk * pace * (A.keys.venom and 0.25 or 0.2) * edge(a, t) * (vs(t, AR.SchoolOf(A.keys.venom and "venom" or "bane")))))
                             say({ k = A.keys.venom and "venom" or "bane", a = a, t = t, n = him.tick, v = him.tickDmg })
                         end
                         if A.keys.plague and him.weak == 0 and rng() < AR.TAINT / me.blows and not AR.Shrugs(st, t, rng) then
@@ -4793,7 +4872,10 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                         local t = tgt or ((act == "bolt" or (act == "strike" and W and W.shot)) and aim(true) or near)
                         local him = st[t]
                         local pw = power(a, act)
-                        if blow(a, t, act == "bolt", far(a, act == "bolt") * pw, nil, nil, nil, (act == "strike" and W and W.int and A.spell) or nil) then
+                        st.sch = AR.SchoolOf(act)
+                        local hitOk = blow(a, t, act == "bolt", far(a, act == "bolt") * pw, nil, nil, nil, (act == "strike" and W and W.int and A.spell) or nil)
+                        st.sch = nil
+                        if hitOk then
                             -- (always on: what its Attacks leave, where it is not there yet)
                             if act == "strike" and me.pas then
                                 for _, p in ipairs(me.pas) do
@@ -4814,7 +4896,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                                 say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
                             elseif act == "venom" or act == "bane" then
                                 him.tick = act == "venom" and 3 or 2
-                                him.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2) * edge(a, t) * far(a) * pw))
+                                him.tickDmg = max(1, floor(A.atk * pace * (act == "venom" and 0.25 or 0.2) * edge(a, t) * far(a) * pw * (vs(t, AR.SchoolOf(act)))))
                                 say({ k = act, a = a, t = t, n = him.tick, v = him.tickDmg })
                             elseif act == "plague" then
                                 him.weak = 3
@@ -6947,6 +7029,7 @@ function AR.Words(e, all)
         -- (a blow that suits made harder or softer says so)
         local sa, sd = AR.SUIT[all[e.a].suit or ""], AR.SUIT[all[e.t].suit or ""]
         local why = (e.s and sa and sd) and (e.s > 0 and (" " .. sa.word .. " beats " .. sd.word .. ".") or (" " .. sd.word .. " blunts " .. sa.word .. ".")) or ""
+        if e.kv and AR.SCHOOL[e.sc or ""] then why = why .. (e.kv > 0 and " Weak to " or " Resists ") .. AR.SCHOOL[e.sc].word .. "." end
         return ((e.d and AR.ABIL[e.d]) and (AR.ABIL[e.d].word .. ": ") or "") .. A .. (e.k == "hit" and " hits " or " casts at ") .. D .. (e.more and " again" or "") .. " for " .. e.dmg .. "." .. why
     elseif e.k == "miss" then return A .. " misses " .. D .. "."
     elseif e.k == "skip" then return A .. " is stunned and loses its turn."
@@ -8140,6 +8223,49 @@ end
 -- yours its rules, an enemy's what it does (AR.Tricks: Claude's reading of
 -- "the rules" for an enemy, so every face is alike).
 AR.QUOTE_ROWS = 5
+-- WHAT A KIND IS WEAK TO AND RESISTS, SHOWN (AR.KIND_VS). No words on a
+-- card: an arrow up and the two schools' emblems, an arrow down and the two
+-- it resists, at the right end of the line of its kind (`c.vs`) and after
+-- a page's line. A card's tooltip names them, the same marks first. None
+-- for a kind not in the table, nor for one not met yet on a mission.
+function AR.VsMarks(f, size)
+    local V = AR.KIND_VS
+    local row = (V and type(f) == "table" and not f.veiled) and AR.VsRow(AR.KinOf(f)) or nil
+    if not row then return "" end
+    local FL = AR.FLOAT
+    size = plain(size) and size or V.face
+    local s = AR.Ico("micro_up", FL.hardCol, size)
+    for _, k in ipairs(row.weak) do s = s .. AR.Ico(AR.SCHOOL[k].emblem, AR.SCHOOL[k].color, size) end
+    s = s .. " " .. AR.Ico("micro_down", FL.softCol, size)
+    for _, k in ipairs(row.soft) do s = s .. AR.Ico(AR.SCHOOL[k].emblem, AR.SCHOOL[k].color, size) end
+    return s
+end
+function AR.VsLines(f)
+    local V = AR.KIND_VS
+    local row = (V and type(f) == "table" and not f.veiled) and AR.VsRow(AR.KinOf(f)) or nil
+    if not row then return {} end
+    local FL = AR.FLOAT
+    local function names(list)
+        local t = {}
+        for i, k in ipairs(list) do t[i] = hex(AR.SCHOOL[k].color) .. AR.SCHOOL[k].word .. "|r" end
+        return table.concat(t, ", ")
+    end
+    return { AR.Ico("micro_up", FL.hardCol) .. " " .. names(row.weak), AR.Ico("micro_down", FL.softCol) .. " " .. names(row.soft) }
+end
+function AR.VsShow(c, f)
+    if type(c) ~= "table" then return end
+    local marks = AR.VsMarks(f)
+    if marks == "" then
+        if c.vs then c.vs:Hide() end
+        return
+    end
+    if not c.vs then
+        c.vs = text(c, 9, false, T.textDim)
+        c.vs:SetPoint("TOPRIGHT", c.level, "TOPLEFT", -3, 0)
+    end
+    c.vs:SetText(marks)
+    c.vs:Show()
+end
 function AR.CardLines(f)
     if type(f) ~= "table" then return {} end
     if f.boss or f.foe then
@@ -8147,9 +8273,17 @@ function AR.CardLines(f)
         if f.veiled then return { "|cff9a9aa6Not met yet|r" } end
         local lines = {}
         for _, k in ipairs(AR.Tricks(f)) do lines[#lines + 1] = hex(GOLD) .. k[2] .. "|r  " .. k[3] end
+        for _, l in ipairs(AR.VsLines(f)) do lines[#lines + 1] = l end
         return lines
     end
-    return AR.RuleLines(f)
+    local lines = AR.RuleLines(f)
+    if AR.KIND_VS then
+        local out = {}
+        for i, l in ipairs(lines) do out[i] = l end
+        for _, l in ipairs(AR.VsLines(f)) do out[#out + 1] = l end
+        return out
+    end
+    return lines
 end
 -- The tooltip's place: its top beside the card's top, to the card's right;
 -- to its left where the right would run off the screen (a tooltip's width
@@ -9243,9 +9377,33 @@ AR.FLOAT.tick = { 0.98, 0.58, 0.24 }
 function AR.HitLook(e)
     local FL = AR.FLOAT
     local s = (type(e) == "table" and plain(e.s)) and e.s or 0
+    -- (with kinds: by what the suits and the kind came to together, `e.up`)
+    if type(e) == "table" and plain(e.up) then s = e.up end
     if s > 0 then return FL.hardCol, FL.hard end
     if s < 0 then return FL.softCol, FL.soft end
     return (type(e) == "table" and e.k == "spell") and FL.spell or FL.hit, FL.num
+end
+-- A HIT'S WORDS (AR.KIND_VS). Offered red and larger for a harder hit, as
+-- the suits do; the player: ""red and bigger" i think could be done like
+-- this too: "9^" or "4v" or just "6" for a straight hit, a as an example.
+-- if it's specific to school, then we could add the school icon beside the
+-- damage as well." So after the number an arrow up or down for what the
+-- suits and the kind came to together, and the school's emblem where the
+-- kind had a part. The colour and the size stay (AR.HitLook), now by the
+-- same sum: Claude's.
+function AR.HitWords(e, size)
+    if type(e) ~= "table" then return "" end
+    if e.soak and e.dmg == 0 then return "Absorbed" end
+    local words = "-" .. tostring(e.dmg)
+    local V, FL = AR.KIND_VS, AR.FLOAT
+    if not V then return words end
+    size = plain(size) and size or V.mark
+    local up = plain(e.up) and e.up or 0
+    if up > 0 then words = words .. AR.Ico("micro_up", FL.hardCol, size)
+    elseif up < 0 then words = words .. AR.Ico("micro_down", FL.softCol, size) end
+    local sc = e.kv and AR.SCHOOL[e.sc or ""] or nil
+    if sc then words = words .. AR.Ico(sc.emblem, sc.color, size) end
+    return words
 end
 -- (where one stands: by its age and by what it has been pushed; `shown`:
 -- as drawn now, its push still catching up)
@@ -9671,6 +9829,8 @@ local function fillCard(c, f)
     else
         c.kind:SetText((f.t or "Creature") .. (f.f and (" · " .. f.f) or ""))
     end
+    -- (what its kind is weak to and resists: AR.KIND_VS)
+    pcall(AR.VsShow, c, f)
     local rw = AR.RANK_WORD[f.rank or ""]
     -- (a boss is its creature as it is in the world, and says that level;
     -- a card of yours has one level, its own, in the badge: 0.1.966)
@@ -11134,6 +11294,8 @@ function AR.Setup(a)
     AR.ladder = AR.ladder or AR.Ladder()
     -- (once a session: which weapons are a caster's, AR.ARCANE)
     pcall(AR.ArmsLore, a)
+    -- (once: the first talisman, AR.KIND_VS)
+    pcall(AR.CharmGive, a)
     -- (once: the cards of before draw an ability of their own, AR.GIFT)
     do
         local okG, drew, back = pcall(AR.GiftOld, a)
@@ -11719,6 +11881,11 @@ function AR.PageOf(card, k)
     if AR.RANK_WORD[f.rank or ""] then parts[#parts + 1] = AR.RANK_WORD[f.rank] end
     if AR.SUIT[f.suit or ""] then parts[#parts + 1] = AR.SUIT[f.suit].word end
     o.kind = table.concat(parts, " · ")
+    -- (what its kind is weak to and resists: AR.KIND_VS)
+    if AR.KIND_VS and AR.VsMarks then
+        local marks = AR.VsMarks(f)
+        if marks ~= "" then o.kind = o.kind .. "  " .. marks end
+    end
     local function note(words, col) o.notes[#o.notes + 1] = { words, col } end
     if plain(f.wild) then note("Natural " .. AR.ArmPower(f.wild) .. ": " .. AR.ArmWords(f.wild)[1] .. ".", T.textDim) end
     if str(card.z) then note("The signature card of " .. card.z .. ": earned by exploring all of it. Can't be given up.", GOLD) end
@@ -13945,7 +14112,7 @@ end
 function AR.TurnResult(e)
     if type(e) ~= "table" then return nil end
     -- (the same words, in the same format, as rise off the cards: AR.FLOAT)
-    if e.k == "hit" or e.k == "spell" then return (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. tostring(e.dmg)), (AR.HitLook(e))
+    if e.k == "hit" or e.k == "spell" then return AR.HitWords(e, AR.KIND_VS and AR.KIND_VS.strip or nil), (AR.HitLook(e))
     elseif e.k == "miss" then return "Miss", T.textDim
     elseif e.k == "tick" or e.k == "pay" then return "-" .. tostring(e.dmg), e.k == "pay" and RED or AR.HurtCol(e.fx)
     elseif e.k == "mend" or e.k == "regen" then return "+" .. tostring(e.heal), GREEN
@@ -15012,7 +15179,7 @@ function AR.Step(e, quiet)
         D.dx = 7
         setHealth(D, e.hp)
         local hitCol, hitSize = AR.HitLook(e)
-        float(D, (e.soak and e.dmg == 0) and "Absorbed" or ("-" .. e.dmg), hitCol, hitSize)
+        float(D, (e.soak and e.dmg == 0) and "Absorbed" or AR.HitWords(e), hitCol, hitSize)
         if A.model then AR.MoveShow(A, AR.CastMove(A, e) or AR.AnimFor(A)) end
     elseif e.k == "miss" then
         A.dy = 6
@@ -18610,7 +18777,27 @@ AR.RELICS = {
     compass = { name = "Smuggler's Compass", icon = "inv_misc_pocketwatch_01", boss = "Edwin VanCleef", line = "In round 1 your cards act before any enemy" },
     banner = { name = "War Banner", icon = "inv_banner_03", boss = "Gath'Ilzogg", by = 0.10, most = 0.50, line = "Each enemy that falls: your attacks 10% harder, up to 50%" },
 }
-AR.RELIC_ORDER = { "collar", "compass", "banner" }
+-- THE FIRST TALISMAN (0.1.1151; AR.KIND_VS). Told that kinds both ways
+-- would make a school or two hurt nearly a whole deck, most cards being
+-- people, the player: "we could start the game on installation with a
+-- 5-card random pack and a starter talisman that gives resistance to
+-- whatever we say humanoids are weak to. that way once we level up enough
+-- we can diversify some by the time we add a new talisman to the
+-- inventory." So every deck has it from the start (those of before too:
+-- Claude's), carried unless another is; under it the party takes `by` less
+-- from the schools of `resist` (so a Humanoid comes out about even and
+-- another kind ahead: "gives resistance", read to the letter). Its name
+-- and picture: Claude's.
+AR.RELICS.charm = { name = "Wayfarer's Charm", icon = "inv_jewelry_talisman_01", by = 0.20, resist = { venom = true, grave = true }, line = "Your cards take 20% less from Venom and Grave" }
+AR.RELIC_ORDER = { "collar", "compass", "banner", "charm" }
+-- (once a deck: given, and carried where nothing is and no party is locked in)
+function AR.CharmGive(a)
+    if not AR.KIND_VS or not AR.RELICS or not AR.RELICS.charm or type(a) ~= "table" or a.charmed then return false end
+    if type(a.relics) ~= "table" then a.relics = {} end
+    a.relics.charm, a.charmed = true, true
+    if not AR.RelicWorn(a) and not AR.Locked(a) then a.relic = "charm" end
+    return true
+end
 function AR.RelicHas(a, k)
     return AR.RELICS ~= nil and type(a) == "table" and type(a.relics) == "table" and a.relics[k] == true and AR.RELICS[k] ~= nil
 end
@@ -18791,7 +18978,7 @@ function AR:RelicMenu()
         if AR.RelicHas(a, k) then
             o[#o + 1] = { key = k, label = R.name, icon = AR.RelicIcon(k), iconElse = MEDIA .. "micro_legacy.tga" }
         else
-            o[#o + 1] = { key = "?" .. k, label = R.boss, icon = MEDIA .. "micro_help.tga", tint = { 0.5, 0.5, 0.55 } }
+            if R.boss then o[#o + 1] = { key = "?" .. k, label = R.boss, icon = MEDIA .. "micro_help.tga", tint = { 0.5, 0.5, 0.55 } } end
         end
     end
     o[#o + 1] = { key = "none", label = "None" }

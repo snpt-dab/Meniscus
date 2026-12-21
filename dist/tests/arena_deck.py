@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -574,7 +574,7 @@ check('4k what is cooling is told with the fight: the first thing said in a card
       ev('okUse') and ev('okRun') and ev('okWho') and ev('okOwn') and not ev('early') and ev('tags') > 100 and ev('bolts') > 40 and ev('okBolt') and ev('quietR.events') is None,
       (ev('okUse'), ev('okRun'), ev('okWho'), ev('okOwn'), ev('early'), ev('tags'), ev('bolts'), ev('okBolt')))
 check('4l a mark for each thing a card can do that takes turns to come back, once each: what its rules name first, in the rules\' order, then the rest of what it has, those told apart as used by no rule; seven at most; every such ability has an emblem that is a file, and a colour, and nothing else has one but what is always on (0.1.1060); the dark share is the turns left of the turns it takes; where it should be is a straight way from one share to the next over the steps to the card\'s next turn; drawn, it never jumps: whole in a quarter second when used, and a sudden drop takes four tenths at most; the steps to a fighter\'s next turn are counted from the fight\'s list',
-      ev('marksA') == 'mend,bolt' and ev('marksN') == 0 and ev('noMark') == '' and all(os.path.exists(os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media', f + '.tga')) for f in ev('markFiles').split(' ')) and len(ev('markFiles').split(' ')) == 159
+      ev('marksA') == 'mend,bolt' and ev('marksN') == 0 and ev('noMark') == '' and all(os.path.exists(os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media', f + '.tga')) for f in ev('markFiles').split(' ')) and len(ev('markFiles').split(' ')) == 162
       and ev('AR.CoolShare("mend", 3)') == 1 and abs(ev('AR.CoolShare("mend", 2)') - 2 / 3) < 1e-9 and ev('AR.CoolShare("mend", 0)') == 0 and ev('AR.CoolShare("bolt", 1)') == 0.5 and ev('AR.CoolShare("mend", 9)') == 1 and ev('AR.CoolShare("strike", 1)') == 0 and ev('AR.CoolShare("mend", nil)') == 0 and ev('AR.CoolShare(nil, 1)') == 0
       and ev('mkAll') == 'venom,mend,stun,bolt' and ev('idles') == '0011' and ev('mkMost') == 7 and ev('AR.MARK_MOST') == 7
       and ev('AR.CoolAt(1, 0, 0, 4)') == 1 and ev('AR.CoolAt(1, 0, 2, 4)') == 0.5 and ev('AR.CoolAt(1, 0, 9, 4)') == 0 and ev('AR.CoolAt(1, 0, -1, 4)') == 1 and ev('AR.CoolAt(0.5, 0.5, 1, 0)') == 0.5 and abs(ev('AR.CoolAt(1, 2 / 3, 1, 2)') - 5 / 6) < 1e-9
@@ -3515,8 +3515,8 @@ function Sh(d) return AR.ABIL[d].short end
 ''')
 MEDIA = os.path.join(ADDON if os.path.isdir(os.path.join(ADDON, 'Media')) else os.path.join(HERE, '..', '..'), 'Media')
 check('26a A HUNDRED ABILITIES: the eight of before first and as they were, ninety-two more that are data; no id and no name twice; each has its school, a cooldown of two to five turns (or none at all: the forty-eight that are always on, 0.1.1060; seven fed by Stamina since 0.1.1067), the rule it starts with, an emblem that is a file in its school\'s colour, short and long words, and can be slotted',
-      be('#AR.ABILS') == 159 and be('arts') == 151 and be('bad') == '' and be('first8') == 'mend,guard,stun,bolt,venom,plague,hex,bane' and be('AR.ABIL.mend.art') is None and be('L("mend")') == 'Heals 100% Base' 
-      and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in be('emblems').split(' ')) and be('#AR.SCHOOLS') == 10 and be('schools') == 'fang 16, venom 16, iron 24, ember 12, frost 13, storm 15, grave 16, grace 17, wild 17, hex 13',
+      be('#AR.ABILS') == 162 and be('arts') == 154 and be('bad') == '' and be('first8') == 'mend,guard,stun,bolt,venom,plague,hex,bane' and be('AR.ABIL.mend.art') is None and be('L("mend")') == 'Heals 100% Base' 
+      and all(os.path.exists(os.path.join(MEDIA, f + '.tga')) for f in be('emblems').split(' ')) and be('#AR.SCHOOLS') == 10 and be('schools') == 'fang 16, venom 16, iron 24, ember 12, frost 13, storm 15, grave 16, grace 20, wild 17, hex 13',
       (be('#AR.ABILS'), be('arts'), be('bad'), be('schools')))
 check('26b an ability\'s words are made from what it does, a short line for each thing: a blow and what it leaves; several blows; a spell on every enemy; what reaches the back row; what is harder on the weak; what a card does for itself, an ally, the party; what it costs. No sentence, no full stop. The line under its name: its school, who it is for where that is not one enemy, the stat that feeds it, how often',
       be('L("gash")') == "Damage 100% Base|Bleed 25% Base a round, 3 rounds"
@@ -12658,19 +12658,19 @@ def h118(k):
 check('118a the older checks run with the weakest and what they have, as it was; the game draws the hand, fills it from a small book, and gives each an ability, drawn again up to 8 times',
       se8('knob118') == 'nil/true/true/true/8' and h118('old') == [3, 3, 3, '20 21 22', '- - -', 'startstart', 0, 0, 0, 0, True, 0, 0, 1], (se8('knob118'), h118('old')))
 check('118b a drawn hand: as many cards as the party\'s first hand, of creatures of the book, none twice, seated, level 1, not counted as finds, each with one ability in its slot which it now has, nothing left in the tray; once only',
-      se8('plainN') == 11 and h118('h1') == [3, 3, 3, '11 13 15', 'freeze clarity fester', 'startstart', 0, 3, 0, 0, True, 0, 1, 1], (se8('plainN'), h118('h1')))
+      se8('plainN') == 11 and h118('h1') == [3, 3, 3, '11 13 15', 'freeze permafrost fester', 'startstart', 0, 3, 0, 0, True, 0, 1, 1], (se8('plainN'), h118('h1')))
 check('118c other dice, another hand and other abilities; the same dice, the same hand; the dice at nothing leave the weakest and give each the first ability',
-      h118('h2')[3:5] == ['12 13 21', 'glaze ram tangle'] and h118('h3')[3:5] == ['11 13 21', 'lickwounds packbond reprieve'] and h118('h1b') == h118('h1') and h118('zero')[3:5] == ['20 21 22', 'mend mend mend'],
+      h118('h2')[3:5] == ['12 13 21', 'bonfire ram rind'] and h118('h3')[3:5] == ['11 13 21', 'lickwounds malice halo'] and h118('h1b') == h118('h1') and h118('zero')[3:5] == ['20 21 22', 'mend mend mend'],
       (h118('h2'), h118('h3'), h118('h1b'), h118('zero')))
 check('118d a card\'s rules use what it was given (one that is always on needs no rule)', se8('rulesUse') == 2 and se8('always1') == 1, (se8('rulesUse'), se8('always1')))
 check('118e a book of two plain creatures still gives a full hand, one of them twice, and a book of one gives it three times; with `fill` off, as many as the book has',
-      h118('few') == [3, 3, 3, '10 11 11', 'hoarfrost sweep calm', 'startstart', 1, 3, 0, 0, True, 0, 1, 1] and h118('one')[:8] == [3, 3, 3, '10 10 10', 'mute sweep calm', 'startstart', 2, 3]
-      and h118('fewOff')[:8] == [2, 2, 2, '10 11', 'hoarfrost sweep', 'startstart', 0, 2], (h118('few'), h118('one'), h118('fewOff')))
+      h118('few') == [3, 3, 3, '10 11 11', 'numb breach leech', 'startstart', 1, 3, 0, 0, True, 0, 1, 1] and h118('one')[:8] == [3, 3, 3, '10 10 10', 'jinx breach leech', 'startstart', 2, 3]
+      and h118('fewOff')[:8] == [2, 2, 2, '10 11', 'numb breach', 'startstart', 0, 2], (h118('few'), h118('one'), h118('fewOff')))
 check('118f an ability the card has already is drawn again; none that fits in the tries, or one try alone: the card comes without, and nothing is kept in the tray',
       se8('innate.d') == 'venom' and se8('other') == 'mend' and h118('redraw')[3:9] == ['12', 'mend', 'startstart', 0, 1, 0] and h118('stuck')[3:9] == ['12', '-', 'startstart', 0, 0, 0] and h118('once')[3:9] == ['12', '-', 'startstart', 0, 0, 0],
       (se8('innate.d'), se8('other'), h118('redraw'), h118('stuck'), h118('once')))
 check('118g with `abil` off the drawn hand comes with what it has; with `random` off it is the weakest, each with an ability; an empty book gives nothing and the hand can still come',
-      h118('noAbil')[3:5] == ['11 13 15', '- - -'] and h118('weakest')[3:5] == ['20 21 22', 'rind sear shepherd'] and h118('none')[:3] == [0, 0, 0] and h118('none')[10] is None, (h118('noAbil'), h118('weakest'), h118('none')))
+      h118('noAbil')[3:5] == ['11 13 15', '- - -'] and h118('weakest')[3:5] == ['20 21 22', 'bloom sear shepherd'] and h118('none')[:3] == [0, 0, 0] and h118('none')[10] is None, (h118('noAbil'), h118('weakest'), h118('none')))
 check('118h the window opened on a fresh deck gives the hand and says so, with nothing of the weakest', se8('said118') == 'Your first 3 cards are in the deck.' and se8('opened.n') == 3 and se8('opened.seated') == 3 and se8('opened.starter') is True,
       (se8('said118'), se8('opened.n'), se8('opened.seated')))
 # 119. LEAVING BETWEEN ROUNDS (0.1.1131). The player: "we could allow fleeing between rounds to keep a fraction of xp, but no cards drop unless the encounter is won"; the terms offered (half the xp times the
@@ -13567,6 +13567,165 @@ check('131i the plus under a stat says what the card\'s abilities would come to:
       (ne1('pInt'), ne1('pStr'), ne1('pSpi'), ne1('pOff'), ne1('nextBlaze')))
 check('131j the numbers\' shapes: a whole hit never lands whole ("5-9" of 10), one number where both ends meet, never under 1, a regen to one place',
       [ne1('nums[%d]' % i) for i in range(1, 13)] == ['5-9', '3-7', '1', '1', '1', '1.4', '2', '1', '1', '7', True, True], [ne1('nums[%d]' % i) for i in range(1, 13)])
+# 132. A CREATURE'S KIND AGAINST AN ABILITY'S SCHOOL (0.1.1151). The player: "can we add weakness/strength gauges to mobs based on the "type"? ..." and, of the draft, "give me the bullet list of features and gameplay aspects first, then build it".
+kq = fresh(ZB, three=False)
+ke1, kx1 = kq.eval, kq.execute
+kx1(r"""
+knob132 = AR.KIND_VS == nil and AR.RELICS == nil and CHARM ~= nil
+AR.HEALTH_HITS = HEALTH_HITS; AR.RELICS = RELICS; AR.CREDIT = CREDIT
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page; C = AR.Cards
+a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.arms = {}; a.meet = nil; a.relics = nil; a.relic = nil; a.charmed = nil
+W = AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 5 } }, true); W.p = { int = 30 }
+AR.AbilGive(a, AR.AbilNew(a, "blaze"), nil, nil, W)
+W3 = AR.Add(a, { pc = { n = "Friend One", c = "MAGE", l = 5 } }, true); AR.AbilGive(a, AR.AbilNew(a, "leech"), nil, nil, W3)
+AR.Seat(a, W3.u); AR:Refresh(); P3 = S.party[1]; P3.atk = 100; P3.hp = 5000; party3 = { P3 }
+a.party = {}; a.back = {}; AR.Seat(a, W.u); AR:Refresh(); P = S.party[1]; P.spell = 100; P.hp = 5000
+function cat(t) return table.concat(t or {}, " / ") end
+function fight(kind, seed, relic, keys, party, suit)
+  local foe = AR.Fighter(103, 1); foe.hp = 100000; foe.atk = 1; foe.spell = 1; foe.suit = suit or P.suit; foe.keys = keys or {}; foe.dodge = 0; foe.t = kind
+  local pp = party or S.party; pp.relic = relic
+  local res = AR.Battle(pp, foe, AR.Rng(seed), { events = true, log = true })
+  local o = { blaze = 0, bolt = 0, hit = 0, burn = 0, kv = {}, up = {}, sc = {}, n = 0, inSpell = 0, inHit = 0, poison = {}, inKv = {}, inSc = {} }
+  for _, e in ipairs(res.events or {}) do
+    if e.a == 1 and e.k == "spell" and e.d == "blaze" then o.blaze = o.blaze + e.dmg; o.kv[tostring(e.kv)] = true; o.sc[tostring(e.sc)] = true; o.up[tostring(e.up)] = true; o.n = o.n + 1 end
+    if e.a == 1 and e.d == "leech" and e.dmg then o.leech = (o.leech or 0) + e.dmg end
+    if e.a == 1 and e.k == "spell" and e.d ~= "blaze" then o.bolt = o.bolt + e.dmg; o.boltKv = e.kv; o.boltSc = e.sc end
+    if e.a == 1 and e.k == "hit" then o.hit = o.hit + e.dmg; o.hitKv = tostring(e.kv) .. tostring(e.sc) .. tostring(e.up) end
+    if e.k == "tick" and e.fx == "burn" then o.burn = e.dmg end
+    if e.a == 2 and e.k == "spell" then o.inSpell = o.inSpell + e.dmg; o.inKv[tostring(e.kv)] = true; o.inSc[tostring(e.sc)] = true end
+    if e.a == 2 and e.k == "hit" then o.inHit = o.inHit + e.dmg; o.inHitKv = e.kv end
+    if e.a == 2 and (e.k == "venom" or e.k == "bane") then o.poison[#o.poison + 1] = e.v end
+  end
+  return o
+end
+function keysOf(t) local s = {}; for k in pairs(t) do s[#s + 1] = k end; table.sort(s); return table.concat(s, ",") end
+off = fight("Beast", 5)
+offS = { AR.KindVs("Beast", "ember") , select(2, AR.KindVs("Beast", "ember")), keysOf(off.kv), keysOf(off.up), #AR.RELIC_ORDER, AR.RELICS.charm == nil, AR.VsMarks and AR.VsMarks(P) or "", AR.HitWords({ dmg = 9, up = 1, kv = 1, sc = "ember" }), AR.CharmGive(a) }
+AR.RELICS.charm = CHARM; offGive = { AR.CharmGive(a), a.relics == nil, a.charmed == nil }; AR.RELICS.charm = nil
+linesOff = #CARD_LINES(P)
+AR.KIND_VS = KIND_VS; AR.RELICS.charm = CHARM; AR.RELIC_ORDER[#AR.RELIC_ORDER + 1] = "charm"
+-- a. the table
+V = AR.KIND_VS; tbl, nKinds, weakOf = true, 0, {}
+for kind, row in pairs(V.kinds) do
+  nKinds = nKinds + 1
+  if #row.weak ~= 2 or #row.soft ~= 2 then tbl = false end
+  for _, s in ipairs(row.weak) do
+    weakOf[s] = (weakOf[s] or 0) + 1
+    local m, w = AR.KindVs(kind, s); if math.abs(m - 1.2) > 1e-9 or w ~= 1 or not AR.SCHOOL[s] then tbl = false end
+    for _, s2 in ipairs(row.soft) do if s2 == s then tbl = false end end
+  end
+  for _, s in ipairs(row.soft) do local m, w = AR.KindVs(kind, s); if math.abs(m - 0.8) > 1e-9 or w ~= -1 or not AR.SCHOOL[s] then tbl = false end end
+  for s in pairs(AR.SCHOOL) do
+    local inRow = false; for _, x in ipairs(row.weak) do if x == s then inRow = true end end; for _, x in ipairs(row.soft) do if x == s then inRow = true end end
+    if not inRow then local m, w = AR.KindVs(kind, s); if m ~= 1 or w ~= 0 then tbl = false end end
+  end
+  if not AR.KIND[kind] then tbl = false end
+end
+noWeak = {}; for s in pairs(AR.SCHOOL) do if not weakOf[s] then noWeak[#noWeak + 1] = s end end; noWeak = table.concat(noWeak, ",")
+rule = { AR.KindVs("Nosuch", "ember"), AR.KindVs(nil, "ember"), AR.KindVs("Beast", nil), AR.KindVs("Critter", "ember"), V.kinds.Critter == V.kinds.Beast, AR.KindVs("Humanoid", "venom", "charm"), select(2, AR.KindVs("Humanoid", "venom", "charm")), AR.KindVs("Beast", "venom", "charm"), select(2, AR.KindVs("Beast", "venom", "charm")), AR.KindVs("Humanoid", "venom", "collar"), AR.KindVs("Humanoid", "ember", "charm"), AR.KindVs("Undead", "grave", "charm") }
+-- b. a card's ability on an enemy: the same throws against a Beast (weak to Ember), a Dragonkin (resists it) and a Giant (neither; it resists Storm)
+be, dr, gi = fight("Beast", 5), fight("Dragonkin", 5), fight("Giant", 5)
+nk = fight(nil, 5)
+-- (the suits and the kind together: a Giant of the suit the card beats, a Beast of the suit that beats the card, a Dragonkin of the one it beats)
+won, lost = AR.SUIT[P.suit].beats, AR.Bane(P.suit)
+s1, s2, s3 = fight("Giant", 5, nil, nil, nil, won), fight("Beast", 5, nil, nil, nil, lost), fight("Dragonkin", 5, nil, nil, nil, won)
+sums = { keysOf(s1.kv), keysOf(s1.up), keysOf(s2.kv), keysOf(s2.up), keysOf(s3.kv), keysOf(s3.up), AR.Edge(P.suit, won) > 1, AR.Edge(P.suit, lost) < 1 }
+-- (the party's talisman is the party's: what a card does to an enemy is not softened by it)
+lh, lc, lg = fight("Humanoid", 5, nil, nil, party3), fight("Humanoid", 5, "charm", nil, party3), fight("Giant", 5, nil, nil, party3)
+own = { lh.leech == lc.leech and (lh.leech or 0) > 0, lh.leech / lg.leech }
+out = { be.blaze / gi.blaze, dr.blaze / gi.blaze, be.hit == gi.hit and dr.hit == gi.hit and gi.hit > 0, be.burn / gi.burn, dr.burn / gi.burn, keysOf(be.kv), keysOf(be.sc), keysOf(be.up), keysOf(dr.kv), keysOf(dr.up), keysOf(gi.kv), keysOf(gi.up), be.hitKv, gi.bolt / be.bolt, gi.boltKv, gi.boltSc, be.boltKv, be.n, off.blaze == gi.blaze and off.bolt == be.bolt, nk.blaze == gi.blaze and nk.bolt == be.bolt }
+-- c. both ways: an enemy's spell (a Bolt: Storm) and its poison (Venom) on a card by the card's kind; the talisman
+mech = {}; for k, v in pairs(P) do mech[k] = v end; mech.t = "Mechanical"; mech.pc = nil; mech.hp = 5000
+hum = {}; for k, v in pairs(P) do hum[k] = v end; hum.hp = 5000
+function inn(f, relic, keys, atk)
+  local foe = AR.Fighter(103, 1); foe.hp = 3000; foe.atk = atk or 40; foe.spell = atk or 40; foe.suit = f.suit; foe.keys = keys; foe.dodge = 0; foe.t = "Giant"
+  local pp = { f }; pp.relic = relic
+  local res = AR.Battle(pp, foe, AR.Rng(9), { events = true, log = true })
+  local o = { spell = 0, hit = 0, poison = nil, kv = {}, sc = {} }
+  for _, e in ipairs(res.events or {}) do
+    if e.a == 2 and e.k == "spell" then o.spell = o.spell + e.dmg; o.kv[tostring(e.kv)] = true; o.sc[tostring(e.sc)] = true end
+    if e.a == 2 and e.k == "hit" then o.hit = o.hit + e.dmg; if e.kv then o.hitKv = true end end
+    if e.a == 2 and (e.k == "venom" or e.k == "bane") and not o.poison then o.poison = e.v end
+  end
+  return o
+end
+AR.KIND_VS = nil; m0, h0 = inn(mech, nil, { sorcery = true }), inn(hum, nil, { venom = true }, 400); AR.KIND_VS = KIND_VS
+m1, h1, h2, h3 = inn(mech, nil, { sorcery = true }), inn(hum, nil, { venom = true }, 400), inn(hum, "charm", { venom = true }, 400), inn(hum, nil, { sorcery = true })
+hb = inn(hum, "charm", { bane = true }, 400); AR.KIND_VS = nil; hb0 = inn(hum, nil, { bane = true }, 400); AR.KIND_VS = KIND_VS
+-- (a Giant card: weak to Venom, even to Grave, so a Bane is not a Venom; and the enemy is never under the party's talisman: a Mechanical enemy resists Venom by itself alone)
+giant = {}; for k, v in pairs(hum) do giant[k] = v end; giant.t = "Giant"; giant.pc = nil
+gv, gb = inn(giant, nil, { venom = true }, 400), inn(giant, nil, { bane = true }, 400); AR.KIND_VS = nil; gv0, gb0 = inn(giant, nil, { venom = true }, 400), inn(giant, nil, { bane = true }, 400); AR.KIND_VS = KIND_VS
+gia = { gv.poison / gv0.poison, gb.poison / gb0.poison }
+both = { m1.spell / m0.spell, m1.hit == m0.hit and m0.hit > 0, keysOf(m1.kv), keysOf(m1.sc), m1.hitKv == nil, h1.poison / h0.poison, h2.poison / h0.poison, h0.poison, keysOf(h3.kv), hb.poison / hb0.poison, m0.spell > 0 }
+-- d. the first talisman: given once, carried where nothing is
+a.relics = nil; a.relic = nil; a.charmed = nil
+g1 = AR.CharmGive(a); st1 = { g1, a.relics.charm, a.relic, AR.RelicWorn(a), AR.CharmGive(a) }
+a.relics = { collar = true }; a.relic = "collar"; a.charmed = nil; g2 = AR.CharmGive(a); st2 = { g2, a.relics.charm, a.relic }
+a.relics = nil; a.relic = nil; a.charmed = nil; a.meet = { locked = true, seed = 3, list = {} }; lockedNow = AR.Locked(a); g3 = AR.CharmGive(a); st3 = { g3, a.relics.charm, a.relic }; a.meet = nil
+a.relics = nil; a.relic = nil; a.charmed = nil; AR.Setup(a); st4 = { a.relics and a.relics.charm, a.relic, a.charmed }
+AR:Refresh(); worn = S.party and S.party.relic
+menu = {}; realMenu = ns.OpenMenu; ns.OpenMenu = function(_, o, cur) for i, x in ipairs(o) do menu[i] = tostring(x.key) .. "=" .. tostring(x.label) end; menuCur = cur end; AR:RelicMenu(); menu = cat(menu)
+keptR, keptW = a.relics, a.relic; a.relics = { collar = true }; a.relic = "collar"; menu2 = {}; ns.OpenMenu = function(_, o) for i, x in ipairs(o) do menu2[i] = tostring(x.key) .. "=" .. tostring(x.label) end end; AR:RelicMenu(); menu2 = cat(menu2); a.relics, a.relic = keptR, keptW; ns.OpenMenu = realMenu
+R = AR.RELICS.charm
+-- e. shown: on a card, in its tooltip, on its page
+foeB = AR.Fighter(103, 1); foeB.t = "Beast"; foeB.foe = true
+mk = AR.VsMarks(foeB); ln = AR.VsLines(foeB)
+shown = { mk, cat(ln), AR.VsMarks({ t = "Nosuch" }), AR.VsMarks({ t = "Beast", veiled = true }), #AR.VsLines({ t = "Nosuch" }), AR.VsMarks(P), cat(CARD_LINES(foeB)), #CARD_LINES(P) - linesOff, AR.VsMarks(foeB, 20) ~= mk }
+card = nil; for _, c in ipairs(C) do if c.f == S.party[1] then card = c end end
+onCard = card and card.vs and { card.vs.text, card.vs.shown ~= false } or {}
+fake = { f = { t = "Nosuch" }, vs = card and card.vs, level = card and card.level }; AR.VsShow(fake, fake.f); hidden = card and card.vs and card.vs.shown
+AR.VsShow(card, card.f)
+AR:Pin(W); AR:Refresh(); pageKind = PG.o.kind
+-- f. a hit's words and look
+FL = AR.FLOAT
+words = { AR.HitWords({ dmg = 9, up = 1 }), AR.HitWords({ dmg = 4, up = -1 }), AR.HitWords({ dmg = 6, up = 0 }), AR.HitWords({ dmg = 6 }), AR.HitWords({ dmg = 9, up = 1, kv = 1, sc = "ember" }), AR.HitWords({ dmg = 0, soak = 3, up = 1 }), AR.HitWords({ dmg = 9, up = 1 }, 10), (AR.TurnResult({ k = "hit", dmg = 9, up = 1 })), AR.HitWords({ dmg = 7, up = 0, kv = -1, sc = "storm" }) }
+look = { (AR.HitLook({ k = "hit", s = -1, up = 1 })) == FL.hardCol, (AR.HitLook({ k = "hit", s = 1, up = -1 })) == FL.softCol, (AR.HitLook({ k = "hit", s = 1, up = 0 })) == FL.hit, (AR.HitLook({ k = "hit", s = 1 })) == FL.hardCol, (AR.HitLook({ k = "spell", up = 0 })) == FL.spell }
+all2 = { P, foeB }
+said = { AR.Words({ k = "spell", a = 1, t = 2, dmg = 9, kv = 1, sc = "ember", d = "blaze" }, all2), AR.Words({ k = "spell", a = 1, t = 2, dmg = 9, kv = -1, sc = "fang" }, all2), AR.Words({ k = "hit", a = 1, t = 2, dmg = 9 }, all2) }
+-- g. Grace has more that hurts
+gr = {}; for _, d in ipairs({ "gleam", "daystar", "scour" }) do local ab = AR.ABIL[d]; gr[#gr + 1] = d .. ":" .. tostring(ab and ab.school) .. ":" .. tostring(ab and AR.Slottable(d)) .. ":" .. cat(AR.AbilLines(d, nil, 1)) end; gr = table.concat(gr, " | ")
+nHurt = 0; for d, ab in pairs(AR.ABIL) do if ab.school == "grace" and ab.hit and (ab.to == nil or ab.to == "foe" or ab.to == "foes") then nHurt = nHurt + 1 end end
+""")
+UPI, DNI = 'micro_up.tga', 'micro_down.tga'
+check('132a older checks stand with no kinds (the knob off): a school comes to the same on any kind, a hit says nothing of it, no talisman is known or given, nothing is marked on a card',
+      ke1('knob132') is True and ke1('offS[1]') == 1 and ke1('offS[2]') == 0 and ke1('offS[3]') == 'nil' and ke1('offS[4]') == 'nil' and ke1('offS[5]') == 3 and ke1('offS[6]') is True and ke1('offS[7]') == '' and ke1('offS[8]') == '-9' and ke1('offS[9]') is False and [ke1('offGive[%d]' % i) for i in (1, 2, 3)] == [False, True, True],
+      ([ke1('offS[%d]' % i) for i in range(1, 10)], [ke1('offGive[%d]' % i) for i in (1, 2, 3)]))
+check('132b the table: nine kinds (a Critter as a Beast), each weak to two schools (a fifth more) and resisting two others (a fifth less), even to the rest; every school is some kind\'s weakness; a kind not in it, no kind and no school are even; under the talisman a Humanoid\'s weakness comes to about even (no way said) and another kind\'s to a fifth less; another relic does nothing to it',
+      ke1('tbl') is True and ke1('nKinds') == 9 and ke1('noWeak') == '' and [ke1('rule[%d]' % i) for i in (1, 2, 3)] == [1, 1, 1] and abs(ke1('rule[4]') - 1.2) < 1e-9 and ke1('rule[5]') is True
+      and abs(ke1('rule[6]') - 0.96) < 1e-9 and ke1('rule[7]') == 0 and abs(ke1('rule[8]') - 0.8) < 1e-9 and ke1('rule[9]') == -1 and abs(ke1('rule[10]') - 1.2) < 1e-9 and ke1('rule[11]') == 1 and abs(ke1('rule[12]') - 0.64) < 1e-9,
+      (ke1('tbl'), ke1('nKinds'), ke1('noWeak'), [ke1('rule[%d]' % i) for i in range(1, 13)]))
+check('132c in a fight, the same throws: a Blaze (Ember) does a fifth more to a Beast and a fifth less to a Dragonkin than to a Giant, its burn too; the plain Attack the same to all three; the hit says which way and the school, and its arrow goes by the suits and the kind together (the suit alone: an arrow and no school; a weakness against the worse suit: the school and no arrow); the party\'s talisman softens nothing a card does (a Leech, of Grave, on a Humanoid); a Bolt (Storm) is resisted by the Giant; with no kind known, and with the knob off, as against one that is even',
+      abs(ke1('out[1]') - 1.2) < 0.03 and abs(ke1('out[2]') - 0.8) < 0.03 and ke1('out[3]') is True and abs(ke1('out[4]') - 1.2) < 0.1 and abs(ke1('out[5]') - 0.8) < 0.1 and ke1('out[6]') == '1' and ke1('out[7]') == 'ember' and ke1('out[8]') == '1'
+      and ke1('out[9]') == '-1' and ke1('out[10]') == '-1' and ke1('out[11]') == 'nil' and ke1('out[12]') == '0' and ke1('out[13]') == 'nilnil0' and abs(ke1('out[14]') - 0.8) < 0.03 and ke1('out[15]') == -1 and ke1('out[16]') == 'storm' and ke1('out[17]') is None
+      and ke1('out[18]') > 3 and ke1('out[19]') is True and ke1('out[20]') is True
+      and [ke1('sums[%d]' % i) for i in range(1, 9)] == ['nil', '1', '1', '0', '-1', '-1', True, True] and ke1('own[1]') is True and abs(ke1('own[2]') - 1.2) < 0.03,
+      ([ke1('out[%d]' % i) for i in range(1, 21)], [ke1('sums[%d]' % i) for i in range(1, 9)], ke1('own[1]'), ke1('own[2]')))
+check('132d both ways: an enemy\'s spell is a Bolt and does a fifth more to a Mechanical card, its plain attacks the same; its poison a fifth more to a person\'s card, about even under the talisman (a Bane\'s too: Grave); a spell on a person\'s card is even; a Bane is of Grave and not of Venom (a Giant card: weak to the one alone)',
+      abs(ke1('both[1]') - 1.2) < 0.03 and ke1('both[2]') is True and ke1('both[3]') == '1' and ke1('both[4]') == 'storm' and ke1('both[5]') is True and abs(ke1('both[6]') - 1.2) < 0.02 and abs(ke1('both[7]') - 0.96) < 0.02 and ke1('both[8]') >= 50
+      and ke1('both[9]') == 'nil' and abs(ke1('both[10]') - 0.96) < 0.02 and ke1('both[11]') is True
+      and abs(ke1('gia[1]') - 1.2) < 0.02 and abs(ke1('gia[2]') - 1) < 0.02,
+      ([ke1('both[%d]' % i) for i in range(1, 12)], [ke1('gia[%d]' % i) for i in (1, 2)]))
+check('132e the first talisman: given once to a deck and carried where nothing is; a deck carrying another keeps that one; with a party locked in it is owned and not put on; opening the window gives it; the party fights under it; the menu has it; it says what it does',
+      [ke1('st1[%d]' % i) for i in range(1, 6)] == [True, True, 'charm', 'charm', False] and [ke1('st2[%d]' % i) for i in range(1, 4)] == [True, True, 'collar'] and ke1('lockedNow') is True and [ke1('st3[%d]' % i) for i in range(1, 4)] == [True, True, None]
+      and [ke1('st4[%d]' % i) for i in range(1, 4)] == [True, 'charm', True] and ke1('worn') == 'charm' and 'charm=Wayfarer\'s Charm' in ke1('menu') and '?charm' not in ke1('menu') and 'nil' not in ke1('menu').replace('none=None', '') and 'charm' not in ke1('menu2') and 'nil' not in ke1('menu2') and 'collar=' in ke1('menu2') and ke1('menuCur') == 'charm'
+      and ke1('R.line') == 'Your cards take 20% less from Venom and Grave' and ke1('R.resist.venom') is True and ke1('R.resist.grave') is True and ke1('R.by') == 0.2 and ke1('R.boss') is None,
+      ([ke1('st1[%d]' % i) for i in range(1, 6)], [ke1('st2[%d]' % i) for i in range(1, 4)], ke1('lockedNow'), [ke1('st3[%d]' % i) for i in range(1, 4)], [ke1('st4[%d]' % i) for i in range(1, 4)], ke1('worn'), ke1('menu'), ke1('menuCur')))
+mk = ke1('shown[1]')
+check('132f shown without words: an arrow up and the two schools a kind is weak to, an arrow down and the two it resists, in that order; none for a kind not in the table or one not met yet; a card\'s tooltip names them after what it does; a person\'s card is a Humanoid; on the card at the right of its kind\'s line, hidden where there is none; after the page\'s line',
+      mk.count('.tga') == 6 and mk.index(UPI) < mk.index('micro_stat_fire_dmg') < mk.index('micro_school_iron') < mk.index(DNI) < mk.index('micro_school_fang') < mk.index('micro_stat_nature_dmg')
+      and 'Ember' in ke1('shown[2]') and ke1('shown[2]').index('Ember') < ke1('shown[2]').index('Iron') < ke1('shown[2]').index(DNI) < ke1('shown[2]').index('Fang') < ke1('shown[2]').index('Wild') and ke1('shown[3]') == '' and ke1('shown[4]') == '' and ke1('shown[5]') == 0
+      and 'micro_school_venom' in ke1('shown[6]') and ke1('shown[6]').index('micro_school_venom') < ke1('shown[6]').index(DNI) < ke1('shown[6]').index('micro_school_iron') and ke1('shown[7]').endswith(ke1('shown[2]')) and ke1('shown[8]') == 2 and ke1('shown[9]') is True
+      and ke1('onCard[1]') == ke1('shown[6]') and ke1('onCard[2]') is True and ke1('hidden') is False and ke1('pageKind').endswith('  ' + ke1('shown[6]')),
+      ([ke1('shown[%d]' % i) for i in range(1, 10)], ke1('onCard[1]'), ke1('hidden'), ke1('pageKind')))
+check('132g a hit\'s words: the number, an arrow up or down for what the suits and the kind came to together, none for an even one, and the school\'s emblem where the kind had a part; nothing after "Absorbed"; smaller in the round\'s list; its colour goes by the same sum; the line under the cards says "Weak to" or "Resists" and the school',
+      ke1('words[1]').startswith('-9|T') and UPI in ke1('words[1]') and ke1('words[1]').count('.tga') == 1 and ke1('words[2]').startswith('-4|T') and DNI in ke1('words[2]') and ke1('words[3]') == '-6' and ke1('words[4]') == '-6'
+      and ke1('words[5]').count('.tga') == 2 and ke1('words[5]').index(UPI) < ke1('words[5]').index('micro_stat_fire_dmg') and ke1('words[6]') == 'Absorbed' and ':10:10:' in ke1('words[7]') and ':14:14:' in ke1('words[1]') and ':10:10:' in ke1('words[8]')
+      and ke1('words[9]').count('.tga') == 1 and 'micro_school_storm' in ke1('words[9]') and all(ke1('look[%d]' % i) is True for i in range(1, 6))
+      and ke1('said[1]').endswith(' Weak to Ember.') and ke1('said[2]').endswith(' Resists Fang.') and 'Weak' not in ke1('said[3]') and 'Resists' not in ke1('said[3]'),
+      ([ke1('words[%d]' % i) for i in range(1, 10)], [ke1('look[%d]' % i) for i in range(1, 6)], [ke1('said[%d]' % i) for i in range(1, 4)]))
+check('132h Grace has more that hurts: Gleam, Daystar and Scour, each of Grace and to be slotted; four in all with Shun; the arrow down is a file',
+      ke1('gr') == 'gleam:grace:true:Spell damage 90% Base / Blind: misses more, 2 rounds | daystar:grace:true:Spell damage 45% Base / Heals itself 50% of the damage | scour:grace:true:Spell damage 90% Base / +25% per affliction' and ke1('nHurt') == 4
+      and os.path.getsize(os.path.join(MEDIA, 'micro_down.tga')) == os.path.getsize(os.path.join(MEDIA, 'micro_up.tga')) and open(os.path.join(MEDIA, 'micro_down.tga'), 'rb').read() != open(os.path.join(MEDIA, 'micro_up.tga'), 'rb').read(), (ke1('gr'), ke1('nHurt')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
