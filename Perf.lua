@@ -442,32 +442,55 @@ restore:SetScript("OnEvent", function()
     if MinimalUIDB and MinimalUIDB.perfShown then buildBox(); box:Show() end
 end)
 
--- ── Dev reload pill ───────────────────────────────────────────────────────
--- Always-on Reload button in the top-left corner while Meniscus is in
--- development. /men reloadbtn hides or shows it (remembered).
+-- ── Dev reload button ─────────────────────────────────────────────────────
+-- Always-on Reload button while Meniscus is in development: a round button
+-- with our own picture in the bottom left corner of the screen (0.1.1170,
+-- asked for: "move the Reload button to the bottom left of the screen, make
+-- a round button and an icon for it"; until then a pill reading "Reload" in
+-- the top left corner). /men reloadbtn hides or shows it (remembered).
+local RELOAD = { D = 26, ICON = 14, X = 10, Y = 10,
+                 OFF = { 0.13, 0.13, 0.15, 0.95 }, OVER = { 0.20, 0.20, 0.23, 1 },
+                 DISC = "Interface/AddOns/Meniscus/Media/circle.tga",
+                 TEX = "Interface/AddOns/Meniscus/Media/micro_reload.tga" }
+ns.ReloadButton = RELOAD
 local reloadBtn
 local function buildReload()
     local b = CreateFrame("Button", "MinimalUIReload", UIParent)
-    b:SetSize(64, 22)
-    b:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 8, -8)
+    b:SetSize(RELOAD.D, RELOAD.D)
+    b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", RELOAD.X, RELOAD.Y)
     b:SetFrameStrata("DIALOG")
     b:SetClampedToScreen(true)
-    b.fs = b:CreateFontString(nil, "OVERLAY")
-    ns:SetFont(b.fs, 11, "", true)
-    b.fs:SetPoint("CENTER")
-    b.fs:SetText("Reload")
-    b.paint = ns.EasePaint(b, ns.RoundedRect(b, -6, 0, 11, 0.13, 0.13, 0.15, 0.95))
+    -- A hairline rim, the disc one unit inside it, the picture in the middle.
+    local rim = b:CreateTexture(nil, "BACKGROUND", nil, -7)
+    rim:SetTexture(RELOAD.DISC)
+    rim:SetAllPoints()
+    rim:SetVertexColor(T.border[1], T.border[2], T.border[3], 1)
+    local disc = b:CreateTexture(nil, "BACKGROUND", nil, -6)
+    disc:SetTexture(RELOAD.DISC)
+    disc:SetPoint("TOPLEFT", 1, -1)
+    disc:SetPoint("BOTTOMRIGHT", -1, 1)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(RELOAD.TEX)
+    icon:SetSize(RELOAD.ICON, RELOAD.ICON)
+    icon:SetPoint("CENTER")
+    b.icon = icon
+    b.paint = ns.EasePaint(b, function(r, g, bl, a) disc:SetVertexColor(r, g, bl, a) end)
     local function repaint(self)
-        if self.hover then
-            self.paint(0.20, 0.20, 0.23, 1)
-            self.fs:SetTextColor(unpack(T.text))
-        else
-            self.paint(0.13, 0.13, 0.15, 0.95)
-            self.fs:SetTextColor(unpack(T.textDim))
-        end
+        local c = self.hover and RELOAD.OVER or RELOAD.OFF
+        local t = self.hover and T.text or T.textDim
+        self.paint(c[1], c[2], c[3], c[4])
+        icon:SetVertexColor(t[1], t[2], t[3], 1)
     end
-    b:SetScript("OnEnter", function(self) self.hover = true; repaint(self) end)
-    b:SetScript("OnLeave", function(self) self.hover = false; repaint(self) end)
+    b:SetScript("OnEnter", function(self)
+        self.hover = true; repaint(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Reload UI")
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.hover = false; repaint(self)
+        GameTooltip:Hide()
+    end)
     b:SetScript("OnClick", function() ReloadUI() end)
     repaint(b)
     reloadBtn = b

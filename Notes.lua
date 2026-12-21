@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1170] = {
+        "The Reload button is now a small round button with an icon, in the bottom left corner of the screen.",
+    },
     [1169] = {
         "Curios: a card's page and an enemy's page stay on the screen. Where there is no room beside the window, the page moves in over the window's edge.",
     },

@@ -526,6 +526,17 @@ def icons():
     I['coins'] = Icon().dot(15.0, 9.2, 5.0).dot(9.4, 14.6, 5.4).minus(Icon().ring(9.4, 14.6, 6.2, w=1.5))
     # (the mark that empties a search field: two strokes, drawn about ten pixels across)
     I['clear'] = Icon().line([(3.4, 3.4), (20.6, 20.6)], w=2.9).line([(20.6, 3.4), (3.4, 20.6)], w=2.9)
+    # reload: the round Reload button at the bottom left of the screen
+    # (asked for: "make a round button and an icon for it"). Most of a ring,
+    # open at the right, ending in a solid arrowhead that points on round
+    # the way a clock's hand goes. Stout: it is drawn at 14 pixels.
+    # The ring's middle is a little left of and under the box's, so ring and
+    # head together sit in the middle of the disc.
+    ra, rr, ox, oy = math.radians(48), 7.3, 11.1, 12.7
+    ex, ey = ox + rr * math.cos(ra), oy - rr * math.sin(ra)       # where the ring ends
+    tx, ty = math.sin(ra), math.cos(ra)                           # the way it goes on from there
+    head = [(ex + tx * 5.6, ey + ty * 5.6), (ex - ty * 4.3, ey + tx * 4.3), (ex + ty * 4.3, ey - tx * 4.3)]
+    I['reload'] = Icon().arc(ox, oy, rr, 52, 318, w=2.7).poly(head).line(head, w=0.9, close=True)
     # The Arena's schools that no emblem above stands for (the others wear
     # the solid school emblems): a fang, an anvil, a bolt of lightning.
     fang = [(6.6, 4.8), (17.4, 4.8), (17.8, 9.4), (16.0, 14.0), (12.6, 18.0), (8.8, 20.2), (10.6, 15.4), (9.6, 11.4), (7.0, 8.4)]
