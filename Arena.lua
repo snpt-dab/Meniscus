@@ -7626,7 +7626,7 @@ end
 -- (`hint`: "+1: ...", dim); the report says "New: Might 8.8%" as the level
 -- is reached (AR.UpAbil). An enemy's abilities have no levels: never
 -- theirs. What a rule takes for "of use" is as it was.
-AR.LEVEL_FX = { hint = true }
+AR.LEVEL_FX = { hint = true, next = "Next level: " }
 function AR.GrowOf(ab, lv)
     local g = (AR.LEVEL_FX and type(ab) == "table") and ab.grow or nil
     return (type(g) == "table" and plain(lv) and lv >= g.lv) and g or nil
@@ -7710,7 +7710,12 @@ function AR.AbilRows(d, title, f, lv)
     for i, l in ipairs(AR.AbilLines(d, f, lv)) do row((i == 1 and does) and AR.Ico(does, side) or blank, l, body) end
     local G = AR.LEVEL_FX
     if G and G.hint and type(ab.grow) == "table" and not AR.GrowOf(ab, lv or 1) then
-        for _, l in ipairs(AR.GrowSays(d, f, ab.grow.lv)) do row(blank, "+" .. (ab.grow.lv - 1) .. ": " .. l[1], { 0.5, 0.5, 0.54 }) end
+        -- ("Next level: ..." since 0.1.1156; "+1: ..." until then, which
+        -- the player read as a thing Rally does now: "is this saying Rally
+        -- shortens cooldowns AND adds a might buff to everyone?" The words
+        -- are Claude's; `G.next = nil`: "+1: " as before)
+        local at = (G.next and ab.grow.lv - (lv or 1) == 1) and G.next or ("+" .. (ab.grow.lv - 1) .. ": ")
+        for _, l in ipairs(AR.GrowSays(d, f, ab.grow.lv)) do row(blank, at .. l[1], { 0.5, 0.5, 0.54 }) end
     end
     return rows
 end
@@ -10364,6 +10369,15 @@ end
 -- whom it goes to, its stat), which sat on the line; the emblem in the
 -- middle is where it was. By two: Claude's.
 AR.ABIL_FOOT = 7
+-- THE FOOT'S ICONS ARE ONE SIZE (0.1.1156; `AR.FOOT_ICON`: how big the two
+-- in the middle are; 9 until now, beside 10 for the rounds' swirl and the
+-- stat). The player, with a picture of Rally's card (a grey swirl for its
+-- rounds, then a green one for what it does: the same picture): "take a
+-- look at the bottom row of icons; the green swirl looks smaller and lower
+-- than the silver one". It was: 9 against 10, both standing on one line,
+-- so its middle sat half a unit lower. All four are 10 now, the pair in
+-- the middle a unit further apart so they do not touch.
+AR.FOOT_ICON = 10
 local function makeAbilCard(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(AC_W, AC_H)
@@ -10422,14 +10436,16 @@ local function makeAbilCard(parent)
     b.cd:SetPoint("LEFT", b.turn, "RIGHT", 1, 0)
     -- (what it does, then who it is cast on, as a pair in the side's
     -- colour; a second skull behind the first where it is every enemy)
+    local FI = AR.FOOT_ICON or 9
+    local wide = FI > 9 and 1 or 0
     b.does = b:CreateTexture(nil, "ARTWORK")
-    b.does:SetSize(9, 9)
-    b.does:SetPoint("BOTTOM", b, "BOTTOM", -4, FY)
+    b.does:SetSize(FI, FI)
+    b.does:SetPoint("BOTTOM", b, "BOTTOM", -4 - wide, FY)
     b.to2 = b:CreateTexture(nil, "BORDER")
-    b.to2:SetSize(9, 9)
+    b.to2:SetSize(FI, FI)
     b.to2:SetPoint("BOTTOM", b, "BOTTOM", 10, FY)
     b.to = b:CreateTexture(nil, "ARTWORK")
-    b.to:SetSize(9, 9)
+    b.to:SetSize(FI, FI)
     b.to:SetPoint("BOTTOM", b, "BOTTOM", 6, FY)
     b.stat = b:CreateTexture(nil, "ARTWORK")
     b.stat:SetSize(10, 10)
@@ -11045,26 +11061,36 @@ function AR.ShineMake(c)
     c.shine = { clip = clip, tx = tx, t = 0 }
     return c.shine
 end
--- A CARD LEANS TO THE MOUSE, AND ITS LIGHT WITH IT (0.1.1155; `AR.TILT =
--- nil`: none). The player, with a picture of the open card and its light:
--- "any way to make this interactive? like, have the card rock/lean towards
--- an edge depending on where the mouse is when the mouse is near it, and
--- have the reflection react accordingly? or is that too much?" READ in the
--- game's notes: nothing turns a FRAME in depth. One texture can be skewed
--- by its corners (SetVertexOffset, SimpleTextureBaseAPIDocumentation) and
--- turned flat (SetRotation); a card is a frame of frames, words and a
--- picture of a creature, and those would stay square. So the lean is made
--- of what can be had, all Claude's: between fights a card of the board
--- within `near` of the mouse (1) moves up to `shift` toward it, (2) its
--- creature turns up to `turn` to that side (the picture is a model:
--- SetFacing), (3) carries the light where the mouse is across it (as
--- bright as `light`, leaning up to `spin` with the mouse's height), and
--- (4) is shaded up to `shade` at the side away from the mouse (the same
--- soft spot, black, drawn over). All of it eased (`ease` a second), so a
--- card rocks as the mouse crosses it. The open card's crossing light
--- waits while the mouse is by and comes `every` seconds after it has
--- gone. In a fight nothing leans (a card moves by its turn there).
-AR.TILT = { near = 60, shift = 3, turn = 0.3, light = 0.5, spin = 0.35, shade = 0.3, wide = 1.7, ease = 9, rest = 0.004 }
+-- THE OPEN CARD LEANS TO THE MOUSE UNDER A FIXED LIGHT (0.1.1155, made
+-- over in 0.1.1156; `AR.TILT = nil`: none). The player, with a picture of
+-- the open card and its light: "any way to make this interactive? like,
+-- have the card rock/lean towards an edge depending on where the mouse is
+-- when the mouse is near it, and have the reflection react accordingly? or
+-- is that too much?" READ in the game's notes: nothing turns a FRAME in
+-- depth. One texture can be skewed by its corners (SetVertexOffset,
+-- SimpleTextureBaseAPIDocumentation) and turned flat (SetRotation); a card
+-- is a frame of frames, words and a picture of a creature, and those would
+-- stay square. So the lean is made of what can be had. 0.1.1155: every
+-- card of the board within 60 of the mouse moved 3 toward it, its creature
+-- turned 0.3, the light stood UNDER the mouse, leaning with its height,
+-- and a shade lay at the side away from the mouse. SEEN, the player:
+-- "that's a little too much movement and the reflection seems... rubbery.
+-- there should be a "fixed" light source effect. it should only
+-- reflect/move if it's "selected" and the panel is shown on the left, and
+-- we need to highlight the card in some way in both the roster and on
+-- board when the panel is shown". So now (the numbers Claude's): ONLY the
+-- party's card whose page is open, between fights, with the mouse on it
+-- or within `near`: (1) it moves up to `shift` toward the mouse, (2) its
+-- creature turns up to `turn` to that side, (3) the light comes from one
+-- place (`from`: up and to the left, a direction of length 1): the bright
+-- band stands upright at the card's middle and slides AGAINST the lean,
+-- up to `reach` of the card's width, brighter as the card leans to the
+-- light (`lit`: its share when flat), and (4) the shade lies at the corner
+-- away from the light, always there, and only as the card leans away from
+-- it. Eased (`ease` a second). The crossing light waits while the mouse
+-- is by and comes `every` seconds after it has gone. In a fight nothing
+-- leans (a card moves by its turn there).
+AR.TILT = { near = 24, shift = 1.5, turn = 0.15, light = 0.42, lit = 0.7, reach = 0.3, shade = 0.26, wide = 1.7, ease = 14, rest = 0.004, from = { -0.6, 0.8 } }
 -- How a card leans: the mouse and the card's edges in one measure. Hands
 -- back how far to each side (-1 left or down to 1 right or up, already
 -- less for a mouse that is only near) and how near (1 on the card, 0 from
@@ -11095,7 +11121,8 @@ function AR.TiltSet(c, x, y, s)
     if m and type(m.SetFacing) == "function" then pcall(m.SetFacing, m, AR.TURN + x * (TL and TL.turn or 0)) end
     if x == 0 and y == 0 and s == 0 then c.tilt, c.tiltX, c.tiltY = nil, nil, nil end
 end
--- Every frame: each card of the board toward the mouse, or back.
+-- Every frame: the open card toward the mouse; any other, and it too
+-- once the mouse or the page has gone, back.
 function AR.TiltStep(dt)
     local TL, list = AR.TILT, AR.Cards
     if not list then return end
@@ -11108,7 +11135,10 @@ function AR.TiltStep(dt)
         local c = list[i]
         local q = c.tilt
         local tx, ty, ts = 0, 0, 0
-        if cx and c.f and not c.free and c:IsShown() and type(c.GetLeft) == "function" and type(c.GetEffectiveScale) == "function" then
+        -- (only the party's card whose page is open)
+        local card = i <= AR.PARTY and S.cards and S.cards[i] or nil
+        local open = S.pin ~= nil and card ~= nil and card.u == S.pin
+        if cx and open and c.f and not c.free and c:IsShown() and type(c.GetLeft) == "function" and type(c.GetEffectiveScale) == "function" then
             local k, l, r, t, b = c:GetEffectiveScale(), c:GetLeft(), c:GetRight(), c:GetTop(), c:GetBottom()
             if plain(k) and k > 0 then
                 -- (its own lean is not counted into where it stands)
@@ -11129,24 +11159,67 @@ function AR.TiltStep(dt)
         end
     end
 end
--- The light of a leaning card `full` wide and `high` tall: its middle from
--- the left edge, its brightness and its lean; then the shade's middle
--- (from the left edge, and up from the middle) and its strength.
+-- The light of a leaning card `full` wide and `high` tall, the lamp in
+-- its one place: the band's middle from the left edge and its brightness;
+-- then the shade's middle (from the left edge, and up from the middle:
+-- the corner away from the lamp) and its strength.
 function AR.TiltLight(q, full, high)
     local TL = AR.TILT
     if not TL or type(q) ~= "table" or not plain(q.s) or q.s <= 0 or not plain(full) or not plain(high) then return nil end
-    local nx, ny = max(-1, min(1, q.x / q.s)), max(-1, min(1, q.y / q.s))
-    return (nx + 1) / 2 * full, TL.light * q.s, -TL.spin * ny * q.s, (1 - nx) / 2 * full, -ny * high / 2, TL.shade * q.s * max(abs(nx), abs(ny))
+    local L = TL.from
+    -- (how far it leans to the lamp: -1 away, 1 toward)
+    local d = max(-1, min(1, q.x * L[1] + q.y * L[2]))
+    return full * (0.5 - q.x * TL.reach), TL.light * max(0, q.s * TL.lit + d * (1 - TL.lit)),
+        L[1] < 0 and full or 0, L[2] > 0 and -high / 2 or high / 2, TL.shade * max(0, -d)
 end
--- Every frame: the light on the party's card whose page is open and on a
--- card that leans to the mouse (AR.TILT), none on the others.
+-- THE OPEN CARD IS FRAMED ON THE BOARD (0.1.1156; `AR.OPEN_CARD = nil`:
+-- none). The player: "we need to highlight the card in some way in both
+-- the roster and on board when the panel is shown". In the deck its row is
+-- ringed in white (AR.OPEN_ROW, 0.1.1153); on the board it had its lift
+-- and its light. Now a white frame stands around it, a gap off its own
+-- edge (which is its tier's colour, and a Common's is nearly white), in a
+-- fight too. `out`: how far the frame reaches past the card, `ring` its
+-- width. A frame under the card, so nothing of it lies on the card. The
+-- look is Claude's.
+AR.OPEN_CARD = { out = 5, ring = 2, a = 0.95 }
+function AR.OpenRing(c, on)
+    local O = AR.OPEN_CARD
+    local r = c.openRing
+    if on and not r and O then
+        r = CreateFrame("Frame", nil, c)
+        r:SetPoint("TOPLEFT", c, "TOPLEFT", -O.out, O.out)
+        r:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", O.out, -O.out)
+        r:SetFrameLevel(max(0, c:GetFrameLevel() - 1))
+        ns.RoundedRect(r, 0, 0, 11 + O.out, T.text[1], T.text[2], T.text[3], O.a)
+        ns.RoundedRect(r, 1, O.ring, 11 + O.out - O.ring, FILL[1], FILL[2], FILL[3], 1)
+        c.openRing = r
+    end
+    if r then r:SetShown(on and O ~= nil) end
+    c.openOn = (on and O ~= nil) or nil
+end
+-- Every frame: the frame around the party's card whose page is open.
+function AR.OpenStep()
+    local list = AR.Cards
+    if not list then return end
+    for i = 1, AR.PARTY do
+        local c = list[i]
+        if c then
+            local card = S.cards and S.cards[i]
+            local on = (AR.OPEN_CARD and S.pin ~= nil and card ~= nil and card.u == S.pin and c.f ~= nil and c:IsShown()) and true or nil
+            if on ~= c.openOn then AR.OpenRing(c, on) end
+        end
+    end
+end
+-- Every frame: the light on the party's card whose page is open: its
+-- crossing light, or the lamp's while it leans to the mouse (AR.TILT);
+-- none on the others.
 function AR.ShineStep(dt)
     local SH, list = AR.SHINE, AR.Cards
     if not list then return end
-    for i = 1, #list do
+    for i = 1, AR.PARTY do
         local c = list[i]
         if c then
-            local card = i <= AR.PARTY and S.cards and S.cards[i] or nil
+            local card = S.cards and S.cards[i] or nil
             local open = SH and S.pin ~= nil and card ~= nil and card.u == S.pin and c.f ~= nil and c:IsShown()
             local q = SH and AR.TILT and c.tilt or nil
             local by = q ~= nil and q.s > 0 and c.f ~= nil and c:IsShown()
@@ -11175,18 +11248,14 @@ function AR.ShineStep(dt)
                     end
                     sh.by = by or nil
                     local full, high = (c:GetWidth() or 0) - 2 * SH.inset, (c:GetHeight() or 200) - 2 * SH.inset
-                    local x, al, rot, dx, dy, dark
-                    if by then x, al, rot, dx, dy, dark = AR.TiltLight(q, full, high) else x, al = AR.ShineAt(sh.t, full) end
+                    local x, al, dx, dy, dark
+                    if by then x, al, dx, dy, dark = AR.TiltLight(q, full, high) else x, al = AR.ShineAt(sh.t, full) end
                     if x then
                         sh.tx:ClearAllPoints()
                         sh.tx:SetPoint("CENTER", sh.clip, "LEFT", x, 0)
                         sh.tx:SetVertexColor(1, 1, 1, al)
                     else
                         sh.tx:SetVertexColor(1, 1, 1, 0)
-                    end
-                    if (rot or 0) ~= (sh.rot or 0) and type(sh.tx.SetRotation) == "function" then
-                        sh.rot = rot or 0
-                        pcall(sh.tx.SetRotation, sh.tx, sh.rot)
                     end
                     if dark and dark > 0 then
                         local d = sh.shade
@@ -16019,8 +16088,9 @@ function AR.Tick(_, dt)
         local okL = pcall(AR.EliteStep, dt)
         if not okL then S.elite = nil end
     end
-    -- (a card of the board leans to the mouse: AR.TILT; then the light on
-    -- the open card of the party and on a leaning one: AR.SHINE)
+    -- (the open card of the party: its frame, AR.OPEN_CARD; its lean to
+    -- the mouse, AR.TILT; then its light, AR.SHINE)
+    pcall(AR.OpenStep)
     pcall(AR.TiltStep, dt)
     pcall(AR.ShineStep, dt)
     -- (the exhausted on their way back to the deck: AR.HOME)
