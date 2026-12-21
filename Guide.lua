@@ -262,7 +262,7 @@ ns.GUIDE = {
     } },
     { key = "profs", title = "Professions and notices", cards = {
         { "Professions window",
-          "Recipes by category, each with a dot for its skill-up odds and how many you can make; reagents as tiles showing what you have and need. Filters for Have materials and Skill-ups.",
+          "Recipes by category, each with a dot for its skill-up odds and how many you can make; reagents as tiles showing what you have and need. Filters for Have materials and Skill-ups. Shift-click a recipe, a reagent or the picture of what is made to link it in chat.",
           icon = "micro_profession", cmd = "/men prof blizz", page = "professions" },
         { "The padlock",
           "A recipe with a padlock on its row makes something that binds to you the moment it is made: you can't trade, mail or auction it, so you can't make it for anyone else. Its card says so in an amber band, and Create asks first, once per recipe each session. In another crafter's list it means they can't make it for you.",

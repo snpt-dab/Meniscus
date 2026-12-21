@@ -568,6 +568,110 @@ local function paintRow(r)
     end
 end
 
+-- ── A click with a key held: a link into the chat box ─────────────────────
+-- (0.1.1139) Reported: "shift+left click to link in chat doesn't work from
+-- our profession windows, for recipe materials specifically, or recipes
+-- themselves". READ: a material's tile asked the global `GetItemInfo` for
+-- its link, through a call that says nothing when handed nothing, and this
+-- game has no such global (it is `C_Item.GetItemInfo`): no link, ever. A
+-- recipe's row had no handling of a held key at all: the click picked the
+-- recipe. NOW as the game's own window does (Blizzard_ProfessionsTemplates:
+-- a row's left click with a key held hands `C_TradeSkillUI.GetRecipeLink`
+-- to `HandleModifiedItemClick` and does NOT pick the row; a material's
+-- link is `C_Item.GetItemInfo`'s second value; the made item's picture
+-- hands over the made item's link): the row, each material's tile and the
+-- picture of what is made. The game's handler writes a link only into a
+-- chat box that is open. Where the game gives no recipe link the made
+-- item's is used. MinimalUIDB.proflink counts every outcome in words.
+local LK = {}
+P.Link = LK
+function LK.Held()
+    local ok, v = pcall(IsModifiedClick)
+    return ok and v and true or false
+end
+function LK.Note(what)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    local t = db.proflink
+    if type(t) ~= "table" then t = {}; db.proflink = t end
+    t[what] = (t[what] or 0) + 1
+end
+local function lkStr(v) return type(v) == "string" and not (issecretvalue and issecretvalue(v)) and v ~= "" and v or nil end
+-- An item's link by its number (nil while the game does not know the item
+-- yet: it is asked for).
+function LK.Item(id)
+    local CI = C_Item
+    if not (id and CI and CI.GetItemInfo) then return nil end
+    local ok, _, link = pcall(CI.GetItemInfo, id)
+    link = ok and lkStr(link) or nil
+    if not link and CI.RequestLoadItemDataByID then pcall(CI.RequestLoadItemDataByID, id) end
+    return link
+end
+-- What a recipe makes, as a link.
+function LK.Made(id)
+    local TS = C_TradeSkillUI
+    if not (id and TS) then return nil end
+    if TS.GetRecipeOutputItemData then
+        local ok, out = pcall(TS.GetRecipeOutputItemData, id)
+        local link = ok and type(out) == "table" and lkStr(out.hyperlink) or nil
+        if link then return link end
+        if ok and type(out) == "table" and out.itemID then
+            link = LK.Item(out.itemID)
+            if link then return link end
+        end
+    end
+    if TS.GetRecipeItemLink then
+        local ok, link = pcall(TS.GetRecipeItemLink, id)
+        return ok and lkStr(link) or nil
+    end
+    return nil
+end
+-- A recipe's own link, and whether it is the made item's in its place.
+function LK.Recipe(id)
+    local TS = C_TradeSkillUI
+    if id and TS and TS.GetRecipeLink then
+        local ok, link = pcall(TS.GetRecipeLink, id)
+        link = ok and lkStr(link) or nil
+        if link then return link, false end
+    end
+    local link = LK.Made(id)
+    return link, link ~= nil
+end
+-- The link handed to the game: true when the game took it.
+function LK.Give(link, what)
+    if not link then
+        LK.Note(what .. ": the game gave no link for it")
+        return false
+    end
+    local ok, took = pcall(HandleModifiedItemClick, link)
+    if ok and took then
+        LK.Note(what .. ": taken by the game (a link in the chat box, the dressing room)")
+        return true
+    end
+    local box = ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow()
+    LK.Note(what .. ": not taken (" .. (box and "a chat box was open" or "no chat box was open") .. ")")
+    return false
+end
+-- The three clicks. Each answers true when a key was held (the click is
+-- then nothing else).
+function LK.Row(e)
+    if not (type(e) == "table" and not e.header and LK.Held()) then return false end
+    local link, made = LK.Recipe(e.id)
+    LK.Give(link, made and "recipe, by the link of what it makes" or "recipe")
+    return true
+end
+function LK.Tile(itemID)
+    if not (itemID and LK.Held()) then return false end
+    LK.Give(LK.Item(itemID), "material")
+    return true
+end
+function LK.Picture(e)
+    if not (type(e) == "table" and LK.Held()) then return false end
+    LK.Give(LK.Made(e.id), "what is made")
+    return true
+end
+-- ── end of a click with a key held
+
 local showDetail -- defined below
 
 local function makeRow(i)
@@ -664,6 +768,7 @@ local function makeRow(i)
     r:SetScript("OnClick", function(self)
         local e = self.entry
         if not e then return end
+        if LK.Row(e) then return end -- (a key held: its link, and the row is not picked)
         if e.header then
             P.db.collapsed[e.name] = not P.db.collapsed[e.name] or nil
             P:Refresh()
@@ -867,6 +972,9 @@ local function buildDetail()
         GameTooltip:Show()
     end)
     d.box:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    d.box:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" then LK.Picture(current) end
+    end)
     d.makes = text(d.box, 10, true)
     d.makes:SetPoint("BOTTOMRIGHT", -3, 3)
     -- (0.1.865) What it makes binds to its maker: a padlock on the picture's
@@ -1001,12 +1109,9 @@ local function buildDetail()
             GameTooltip:Show()
         end)
         t:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        t:SetScript("OnMouseUp", function(self)
+        t:SetScript("OnMouseUp", function(self, button)
             -- Shift-click links the reagent, like everywhere else.
-            if self.itemID and IsModifiedClick and IsModifiedClick("CHATLINK") then
-                local _, link = call(GetItemInfo, self.itemID)
-                if link then ChatEdit_InsertLink(link) end
-            end
+            if button == "LeftButton" then LK.Tile(self.itemID) end
         end)
         t:Hide()
         d.tiles[i] = t

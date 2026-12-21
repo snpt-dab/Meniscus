@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1139] = {
+        "Fixed: in the professions window, Shift and a left click on a recipe or on one of its materials now links it in chat (with the chat box open). The picture of what a recipe makes links the made item.",
+        "Professions: a click on a recipe with Shift, Ctrl or Alt held no longer picks that recipe, as in the game's own window.",
+    },
     [1138] = {
         "Trainer: a spell's tooltip now shows what changes from the rank you have also where the new rank adds an effect or is worded another way: new parts in green, changed numbers with their difference, your rank's text below.",
     },
