@@ -104,7 +104,7 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
-- THE ZONES' PICTURES AT HALF SIZE (0.1.NEXT; tag
+- THE ZONES' PICTURES AT HALF SIZE (0.1.1179; tag
   `stage/before-bg-half`). The player: "are these backgrounds something we
   could stylize in a way that simplifies them even more to save space?"
   Measured and told: blurred as they are, 512 by 256 differs from 1024 by
@@ -115,6 +115,12 @@ shelf ...") and is not repeated here. Newest decisions first.
   where they were 200 to 300. Against the shipped ones, scaled up: at most
   3 of 255. Nothing in the game's code changed (the picture is still two
   wide to one high). Checks 154a and 154a2 ask for the new size.
+  SHIPPED IN TWO COMMITS, Claude's slip: the first went out with a flag
+  the Arena's ship script does not know (`QUIET=1` is the main thread's;
+  ours is a note file whose one line is the word QUIET), so the pictures
+  were committed and pushed with no version stamped and no tester zip
+  built; the commit after it carries the version. No version has the
+  number of that first commit.
 - DUN MOROGH'S PICTURE (0.1.1177). The player, with a second shot (snow,
   firs, a lake): "Dun Morogh for a level i'm actually able to play".
   `Media/curios_bg_dun_morogh.tga`, a line in `AR.ZONE_BG.files`. The

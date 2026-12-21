@@ -15230,7 +15230,7 @@ AR.BgMake = function() error("again") end; pcall(AR.Tick, nil, 0.1); once = tost
 import struct as _st
 _bgp = os.path.join(ADDON, 'Media', 'curios_bg_loch_modan.tga')
 _hd = _st.unpack('<BBBHHBHHHHBB', open(_bgp, 'rb').read(18)) if os.path.exists(_bgp) else None
-check('154a THE SWITCH AND THE FILE: fresh() keeps the pictures off for the older checks (nothing is made); Loch Modan has one, a picture file of the addon, 512 by 256 (half size since 0.1.NEXT: "Half size") made as the others are (32 bit, from the top), and the file is as long as that',
+check('154a THE SWITCH AND THE FILE: fresh() keeps the pictures off for the older checks (nothing is made); Loch Modan has one, a picture file of the addon, 512 by 256 (half size since 0.1.1179: "Half size") made as the others are (32 bit, from the top), and the file is as long as that',
       l145('knob154', 4, be_) == [True, 'table', 'curios_bg_loch_modan', None] and l145('none0', 2, be_) == [True, None]
       and l145('file154', 3, be_) == ['Interface/AddOns/Meniscus/Media/curios_bg_loch_modan.tga', True, True]
       and _hd is not None and _hd[2] == 2 and _hd[8:] == (512, 256, 32, 40) and os.path.getsize(_bgp) == 18 + 512 * 256 * 4, (l145('knob154', 4, be_), l145('file154', 3, be_), _hd))
