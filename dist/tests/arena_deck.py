@@ -15156,7 +15156,11 @@ tp.execute(r"""
 off152 = AR.PLAN_WORD == nil; AR.PLAN_WORD = PLAN_WORD
 MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; AR:Pin(S.cards[1])
 head152 = AR.Rows[1].host and AR.Rows[1].host.label and AR.Rows[1].host.label.text
+function way152() local o = win.turns.opts.options(); return o[1].label .. "," .. o[2].label .. "," .. o[2].key end
+wayPlan = way152(); AR.PLAN_WORD = nil; wayOld = way152(); AR.PLAN_WORD = PLAN_WORD
 """)
+check('152b the fight menu\'s second way reads "By plan" with it (its key and "By hand" as they were), "By rules" with the word switched off',
+      tp.eval('wayPlan') == 'By hand,By plan,rules' and tp.eval('wayOld') == 'By hand,By rules,rules', (tp.eval('wayPlan'), tp.eval('wayOld')))
 check('152a the box of a card\'s rules is headed "PLAN" on its page; with the word switched off it reads "RULES" as before',
       tp.eval('off152') is True and tp.eval('PLAN_WORD') == 'PLAN' and tp.eval('head152') == 'PLAN', (tp.eval('off152'), tp.eval('head152')))
 

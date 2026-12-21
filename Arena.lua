@@ -17078,7 +17078,14 @@ end
 -- THE WAY'S MENU, over the speed's: by hand or by rules (see TURNS BY HAND).
 function AR.MakeTurns()
     win.turns = ns.Dropdown(win, {
-        options = function() return AR.TURN_WAYS end,
+        -- ("By plan" where the rules' box is headed "PLAN", AR.PLAN_WORD;
+        -- 0.1.1175, offered with the heading and answered: "Rename it")
+        options = function()
+            for _, o in ipairs(AR.TURN_WAYS) do
+                if o.key == "rules" then o.label = AR.PLAN_WORD and "By plan" or "By rules" end
+            end
+            return AR.TURN_WAYS
+        end,
         get = function() return AR.ByHand() and "hand" or "rules" end,
         set = function(key)
             if AR.db then AR.db.turns = key end
@@ -18318,8 +18325,8 @@ local function build()
         -- (headed "PLAN" since 0.1.1174, AR.PLAN_WORD; nil: "RULES". The
         -- player: "let's change the label "RULES" to "PLAN" instead, lends
         -- more to the reality that the player is configuring these than is
-        -- bound by them". Only the heading: one of its lines is still a
-        -- rule, and the menu still says "By rules".)
+        -- bound by them". The heading and the fight menu's "By plan"; one
+        -- of its lines is still a rule.)
         local rb = box(y, AR.RuleRoom(H - y - 10 - ABIL_H - 10 - FOOT), AR.PLAN_WORD or "RULES")
         for i = 1, AR.RULE_ROWS do rows[i] = makeRow(i, rb) end
         p.rbox, p.rulesY, p.abilH, p.pad = rb, y, ABIL_H, PAGE_PAD

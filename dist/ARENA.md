@@ -104,6 +104,19 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE FIGHT MENU SAYS "BY PLAN" (0.1.1175; tag `stage/before-by-plan`).
+  Offered with the heading below and answered: "Rename it". The label of
+  the way whose key is "rules" is set where the menu asks for its list
+  (AR.MakeTurns' `options`): "By plan" with `AR.PLAN_WORD`, "By rules"
+  without; its tooltip reads the same list. Key and saved setting
+  unchanged. Check 152b; two bugs put back, both caught. ASKED in the same
+  message and NOT built, awaiting the player's choice: a further turn by
+  Agility and cooldowns. As it stands (read): on a further turn nothing
+  cools and only an Attack is made. Options told: cooldowns also count
+  down on a further turn (Claude's pick); a further turn may use a ready
+  ability; both. Also asked: screenshots toned down for zone backgrounds:
+  possible (blur, darken, less colour, a vignette), needs a picture
+  library installed first (the player's OK asked).
 - THE RULES' BOX IS HEADED "PLAN" (0.1.1174; tag
   `stage/before-plan-word`). The player: "let's change the label "RULES"
   to "PLAN" instead, lends more to the reality that the player is
