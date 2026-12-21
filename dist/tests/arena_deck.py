@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -13254,6 +13254,82 @@ check('127d as the side stands: with two other Humanoids three higher, alone not
       ([be1('three[%d]' % i) for i in range(1, 4)], [be1('alone[%d]' % i) for i in range(1, 3)], [be1('mix[%d]' % i) for i in range(1, 4)]))
 check('127e nothing of a fight changes: the same fight with what is shown and without it; what a card was said to be given is taken off where nothing gives it any more',
       be1('with') == be1('without') and be1('bad[1]') is False and be1('bad[2]') is False and be1('bad[3]') is False and be1('bad[4]') is False and be1('bad[5]') is True, (be1('with'), be1('without'), [be1('bad[%d]' % i) for i in range(1, 6)]))
+# 128. THE ATTACK HAS A CARD; WHAT A POINT WOULD DO (0.1.1146). The player: "can we add a placeholder "attack" ability that's generic to type, that explains its scaling, strength and weakness in the triangle scheme, and locked, and that it's automatic?" and "it would also be nice, when spending stat points, for mouseover to show what effect the stat change will have if that stat is selected to have a point added to it".
+aq = fresh(ZB, three=False)
+ae1, ax1 = aq.eval, aq.execute
+ax1("""
+knob128 = AR.ATTACK_CARD == nil and AR.POINT_SAYS == nil
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page
+function tipOf(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); local s = (GameTooltip.text or "") .. " / " .. table.concat(GameTooltip.lines or {}, " / "); b.scripts.OnLeave(b); return s end
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end; AR:Refresh() end
+function shownOwn() local n, names = 0, {}; for _, b in ipairs(PG.aown) do if b.shown then n = n + 1; names[#names + 1] = b.name.text end end; return n, table.concat(names, ",") end
+a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.meet = nil
+W = AR.Add(a, { pc = { n = "Pal", c = "WARRIOR", l = 5 } }, true)
+M = AR.Add(a, { pc = { n = "Friend One", c = "MAGE", l = 5 } }, true)
+R = AR.Add(a, { pc = { n = "Friend Two", c = "ROGUE", l = 5 } }, true)
+pin(W); n0, names0 = shownOwn(); tip0 = tipOf(PG.rows[1].add)
+off = { n0, names0, PG.aown[1].isAttack == nil, tip0 }
+AR.ATTACK_CARD = ATTACK_CARD; AR.POINT_SAYS = POINT_SAYS; AR:Refresh()
+-- a. the card: first, locked, the suit's emblem; the card's own after it
+b = PG.aown[1]; n1, names1 = shownOwn(); f = PG.o.f
+face = { n1 == n0 + 1, names1 == "Attack," .. names0, b.isAttack == true, b.lock.shown == true, b.icon.shown == true, b.icon.file, b.useBg.shown ~= true, b.lvl.text == "", PG.aown[2].isAttack == nil, PG.aown[2].name.text, b.scripts.OnClick == nil and b.scripts.OnDragStart == nil }
+tipW = tipOf(b); atkW = f.atk
+pin(M); tipM = tipOf(PG.aown[1]); icoM = PG.aown[1].icon.file
+pin(R); tipR = tipOf(PG.aown[1]); icoR = PG.aown[1].icon.file
+-- (with a weapon the share says the weapon's)
+rowsBare = AR.AttackRows(nil); bare = {}; for i, r in ipairs(rowsBare) do bare[i] = r[1] end; bareS = table.concat(bare, " / ")
+-- (the card's own come first: where they fill the places the Attack has none)
+pin(W); o = PG.o; keepOwn = o.own; room = #PG.aown - AR.AbilSlots(W, o.f) - (AR.ArmFits(o.f) and 1 or 0)
+full = {}; for i = 1, room do full[i] = "guard" end
+realOf = AR.PageOf; AR.PageOf = function(card, k) local oo = realOf(card, k); if oo then oo.own = full end; return oo end
+AR:Refresh(); nF, namesF = shownOwn(); crowded = { nF == room, PG.aown[1].isAttack == nil, PG.aown[1].name.text }
+AR.PageOf = realOf; AR:Refresh()
+-- (nothing of a fight: the same fight with the card and without)
+foe = AR.Fighter(109, 1); AR.Seat(a, W.u); AR.Seat(a, M.u); AR:Refresh()
+function fight() local r = AR.Battle(S.party, foe, AR.Rng(5), {}); return r.out .. ":" .. r.rounds .. ":" .. table.concat(r.hp, ",") end
+with = fight(); AR.ATTACK_CARD = nil; AR:Refresh(); without = fight(); AR.ATTACK_CARD = ATTACK_CARD; AR:Refresh()
+-- b. what a point would do
+W.lp = nil; a.pts = 3; pin(W); f = PG.o.f
+says = {}
+for i, k in ipairs(AR.STATS) do
+  local rows, idle = AR.PointSays(W, k, AR.scale or 1); local parts = {}
+  for j, r in ipairs(rows) do parts[j] = r[1] .. "=" .. r[2] .. ">" .. r[3] end
+  says[k] = table.concat(parts, ";") .. (idle and (" [" .. idle .. "]") or "")
+end
+L = AR.StatLines(f, W); before = { L[1][3], f.atk, f.hp, L[2][5], AR.Points(W).str }
+-- (and it is what happens: the point placed, the page says the "would be")
+strRows = AR.PointSays(W, "str", AR.scale or 1); staRows = AR.PointSays(W, "sta", AR.scale or 1)
+untouched = AR.Points(W).str == before[5] and W.p == nil or (type(W.p) == "table" and (W.p.str or 0) == before[5])
+addTip = tipOf(PG.rows[1].add); addTip3 = tipOf(PG.rows[3].add); addTip4 = tipOf(PG.rows[4].add)
+AR.Place(a, W.u, "str"); AR:Refresh(); f2 = PG.o.f; L2 = AR.StatLines(f2, W)
+came = { tostring(L2[1][3]) == strRows[1][3], strRows[2] ~= nil and ("Attack Base " .. strRows[2][3]) == L2[1][5], tostring(before[1]) == strRows[1][2] }
+AR.Place(a, W.u, "sta"); AR:Refresh(); L3 = AR.StatLines(PG.o.f, W)
+came[4] = staRows[2] ~= nil and ("Health " .. staRows[2][3]) == L3[3][5]
+bad = { AR.PointSays(nil, "str") == nil, AR.PointSays(W, "luck") == nil, AR.PointSays(W, nil) == nil }
+""")
+check('128a older checks stand with no Attack card and no tooltip on the plus',
+      ae1('knob128') is True and ae1('off[3]') is True and 'Attack' not in ae1('off[2]') and ae1('off[4]') == ' / ', [ae1('off[%d]' % i) for i in range(1, 5)])
+check('128b the first card of the loadout is the Attack: locked, the emblem of the card\'s suit, no level and no line of uses, nothing to click or drag; the card\'s own abilities after it',
+      all(ae1('face[%d]' % i) is True for i in (1, 2, 3, 4, 5, 7, 8, 9, 11)) and ae1('face[6]').endswith('micro_stat_str.tga') and ae1('icoM').endswith('micro_wpn_wand.tga') and ae1('icoR').endswith('micro_wpn_dagger.tga') and ae1('face[10]') == 'Guard',
+      ([ae1('face[%d]' % i) for i in range(1, 12)], ae1('icoM'), ae1('icoR')))
+tW, tM, tR = ae1('tipW'), ae1('tipM'), ae1('tipR')
+check('128c its tooltip: the suit, an enemy, Strength with the card\'s Attack Base, the share a hit is, 15% more against the suit it beats and 15% less against the one that beats it, automatic, innate; by the card\'s suit',
+      tW.startswith('Attack / ') and ' Might / ' in tW and ' Enemy / ' in tW and ('Strength: Attack Base %d / ' % ae1('atkW')) in tW and 'Damage 100% Base / ' in tW and '15% more against Guile / ' in tW and '15% less against Sorcery / ' in tW
+      and 'Automatic: used on any turn no ability is / ' in tW and tW.endswith('Innate') and tW.index('Might') < tW.index('Enemy') < tW.index('Strength') < tW.index('Damage') < tW.index('more against') < tW.index('less against') < tW.index('Automatic')
+      and ' Sorcery / ' in tM and '15% more against Might / ' in tM and '15% less against Guile / ' in tM and ' Guile / ' in tR and '15% more against Sorcery / ' in tR and '15% less against Might / ' in tR
+      and 'against' not in ae1('bareS') and 'Strength / ' in ae1('bareS') and 'Automatic' in ae1('bareS'),
+      (tW, tM, tR, ae1('bareS')))
+check('128d the card\'s own abilities come first: where they fill every place there is no Attack card; and nothing of a fight changes with it',
+      all(ae1('crowded[%d]' % i) is True for i in (1, 2)) and ae1('crowded[3]') == 'Guard' and ae1('with') == ae1('without'), ([ae1('crowded[%d]' % i) for i in range(1, 4)], ae1('with'), ae1('without')))
+b0 = [ae1('before[%d]' % i) for i in range(1, 5)]
+check('128e what a point would do, by stat: the stat as it stands and one higher, and each number that moves with it (Attack Base, Dodge, Health); a stat the card has no use for yet says so; the card is not touched',
+      ae1('says.str').startswith('Strength=%d>%d;Attack Base=%d>' % (b0[0], b0[0] + 1, b0[1])) and ae1('says.sta').split(';')[1].startswith('Health=%d>' % b0[2]) and ae1('says.agi').startswith('Agility=') and ';Dodge=' in ae1('says.agi')
+      and ae1('says.int').startswith('Intellect=') and ae1('says.int').endswith('[No spell yet]') and ';' not in ae1('says.int') and ae1('says.spi').endswith('[No healing yet]') and ae1('untouched') is True and all(ae1('bad[%d]' % i) is True for i in range(1, 4)),
+      ([ae1('says.' + k) for k in ('str', 'agi', 'sta', 'int', 'spi')], b0, ae1('untouched')))
+check('128f and it is what happens: the point placed, the page says what the tooltip said; the plus under a stat says it when pointed at, headed by the stat',
+      all(ae1('came[%d]' % i) is True for i in range(1, 5)) and ae1('addTip').startswith('Strength +1 / Strength  %d ' % b0[0]) and ('%d / Attack Base  %d ' % (b0[0] + 1, b0[1])) in ae1('addTip') and 'micro_right' in ae1('addTip')
+      and ae1('addTip3').startswith('Stamina +1 / ') and ' / Health  ' in ae1('addTip3') and ae1('addTip4').startswith('Intellect +1 / ') and ae1('addTip4').endswith(' / No spell yet'),
+      ([ae1('came[%d]' % i) for i in range(1, 5)], ae1('addTip'), ae1('addTip3'), ae1('addTip4')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

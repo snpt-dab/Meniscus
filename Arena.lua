@@ -639,6 +639,61 @@ function AR.Place(a, u, stat)
     end
     return card, AR.ToPlace(a, card)
 end
+-- WHAT A POINT WOULD DO, BEFORE IT IS PLACED (0.1.1146; `AR.POINT_SAYS =
+-- nil`: no such tooltip). The player: "it would also be nice, when spending
+-- stat points, for mouseover to show what effect the stat change will have
+-- if that stat is selected to have a point added to it". So the plus under
+-- a stat's tile says, pointed at: the stat as it stands and as it would,
+-- and every number of the card that would change with it (Attack Base,
+-- Dodge, Health, Spell Base, Healing Base: the lines of the stats' own
+-- tooltips, AR.StatLines), each "was > would be". Worked out by placing
+-- the point on a COPY of the card and building it as the page does; the
+-- card is not touched. A stat that does nothing for the card yet says so
+-- ("No spell yet"). Returns { { words, was, now } ... }, the first the stat.
+AR.POINT_SAYS = true
+function AR.PointSays(card, key, k)
+    if not AR.POINT_SAYS or type(card) ~= "table" or not AR.STAT[key or ""] then return nil end
+    local copy = {}
+    for kk, v in pairs(card) do copy[kk] = v end
+    local p = AR.Points(copy)
+    p[key] = p[key] + 1
+    setPoints(copy, p)
+    local now, nxt = AR.OfCard(card, k), AR.OfCard(copy, k)
+    if not now or not nxt then return nil end
+    local A, B = AR.StatLines(now, card), AR.StatLines(nxt, copy)
+    local out, idle = {}, nil
+    local function tail(s) return tostring(s):match("^(.-)%s*(%-?[%d%.]+%%?)$") end
+    for i, l in ipairs(A) do
+        local m = B[i]
+        if m and l[1] == key then
+            table.insert(out, 1, { l[2], tostring(l[3]), tostring(m[3]) })
+            if l[5] == m[5] and not tail(l[5]) then idle = l[5] end
+        end
+    end
+    for i, l in ipairs(A) do
+        local m = B[i]
+        if m and l[5] ~= m[5] then
+            local w1, v1 = tail(l[5])
+            local w2, v2 = tail(m[5])
+            if w1 and w2 and w1 == w2 then out[#out + 1] = { w1, v1, v2 }
+            else out[#out + 1] = { "", tostring(l[5]), tostring(m[5]) } end
+        end
+    end
+    return out, idle
+end
+function AR.PointTip(owner, card, key)
+    local rows, idle = AR.PointSays(card, key, AR.scale or 1)
+    if not rows or not rows[1] then return false end
+    local st = AR.PAGE_STAT and AR.PAGE_STAT[key] or nil
+    local c = st and st[2] or { 1, 1, 1 }
+    local to = " " .. AR.Ico("micro_right", { 0.6, 0.6, 0.65 }, 10) .. " "
+    local lines = { { AR.STAT[key].word .. " +1", c[1], c[2], c[3] } }
+    for _, r in ipairs(rows) do
+        lines[#lines + 1] = { (r[1] ~= "" and (r[1] .. "  ") or "") .. r[2] .. to .. r[3], 0.86, 0.86, 0.9 }
+    end
+    if idle then lines[#lines + 1] = { idle, 0.5, 0.5, 0.54 } end
+    return AR.ShowTip(owner, lines)
+end
 -- AN ELITE'S CARD IS A TOUGHER CARD, NOT A WALL (0.1.967; the player on a
 -- level 1 Hogger: "way too much for what this is"). Of what a creature has
 -- over the ordinary in Strength, Stamina and Intellect, a card keeps
@@ -10232,8 +10287,59 @@ function AR.FanAbilStep(f, plan, t, sw, sh)
 end
 -- (its tooltip: its name and level; its school, who it is for, its stat
 -- and how often; then a line for each thing it does)
+-- THE ATTACK HAS A CARD (0.1.1146; `AR.ATTACK_CARD = nil`: none). The
+-- player: "can we add a placeholder "attack" ability that's generic to
+-- type, that explains its scaling, strength and weakness in the triangle
+-- scheme, and locked, and that it's automatic?" So the first card of a
+-- page's loadout is its Attack: the lock of what is the card's own, the
+-- emblem and colour of the card's SUIT ("generic to type": read as the
+-- three suits), nothing to drag or level. Its tooltip: the suit; whom it
+-- goes to; Strength and the card's Attack Base; the share of it a hit is
+-- (with a weapon's); what the suit is worth against the suit it beats and
+-- the one that beats it (AR.EDGE, which is true of everything the card
+-- does to an enemy: here is where it is said); and that it needs no rule.
+-- It takes a place only where the card's own abilities leave one (they
+-- come first). Nothing of a fight changes. The words: Claude's.
+AR.ATTACK_CARD = { d = "strike", auto = "Automatic: used on any turn no ability is" }
+function AR.AttackRows(f)
+    local A, ab = AR.ATTACK_CARD, AR.ABIL.strike
+    if not A or not ab then return nil end
+    local body = { 0.86, 0.86, 0.9 }
+    local rows = { { ab.word, 1, 1, 1 } }
+    local function row(mark, words, c) rows[#rows + 1] = { mark .. " " .. words, c[1], c[2], c[3] } end
+    local key = type(f) == "table" and (f.suit or AR.SuitOf(f)) or nil
+    local suit = AR.SUIT[key or ""]
+    if suit then row(AR.Ico(suit.icon, suit.color), suit.word, suit.color) end
+    local side = AR.SIDE.foe
+    local who, tk = AR.AbilTo(ab)
+    row(AR.Ico(AR.TO_MARK[tk], side), who, side)
+    local stat = AR.PAGE_STAT.str
+    row(AR.Ico(stat[3], stat[2]), AR.STAT.str.word .. ((type(f) == "table" and plain(f.atk)) and (": Attack Base " .. f.atk) or ""), body)
+    for _, l in ipairs(AR.AbilLines(A.d, f, 1) or {}) do row(AR.Ico((AR.AbilDoes(A.d)), side), l, body) end
+    if suit then
+        local won, lost = AR.SUIT[suit.beats], AR.SUIT[AR.Bane(key)]
+        row(AR.Ico(won.icon, won.color), pct(AR.EDGE) .. " more against " .. won.word, GREEN)
+        row(AR.Ico(lost.icon, lost.color), pct(AR.EDGE) .. " less against " .. lost.word, AR.SIDE.foe)
+    end
+    row(AR.Ico("micro_check"), A.auto, body)
+    rows[#rows + 1] = { "Innate", 0.5, 0.5, 0.54 }
+    return rows
+end
+-- (its face: the suit's emblem and colour where an ability has its own)
+function AR.AttackFace(b, f)
+    b.isAttack = true
+    local suit = AR.SUIT[type(f) == "table" and (f.suit or AR.SuitOf(f)) or ""]
+    if not suit then return end
+    local c = suit.color
+    b.icon:SetTexture(MEDIA .. suit.icon .. ".tga")
+    b.icon:SetVertexColor(c[1], c[2], c[3], 1)
+    b.icon:Show()
+    b.band(c[1] * 0.16, c[2] * 0.16, c[3] * 0.16, 1)
+    b.flat:SetColorTexture(c[1] * 0.16, c[2] * 0.16, c[3] * 0.16, 1)
+end
 function AR.AbilTip(b)
     if b and (b.arm or b.armSlot) then return AR.ArmTip(b) end
+    if b and b.isAttack then return AR.ShowTip(b, AR.AttackRows((AR.TipCaster(b)))) end
     local item = b and b.item
     local ab = item and AR.ABIL[item.d]
     if not ab then return false end
@@ -11613,10 +11719,16 @@ function AR.PageFill()
         at = at + 1
     end
     local wsl = AR.ArmFits(o.f) and 1 or 0
+    -- (the Attack's card first, where the card's own leave it a place: AR.ATTACK_CARD)
+    local roomA = #p.aown - slotsA - wsl
+    local atk = (AR.ATTACK_CARD and #o.own < roomA) and 1 or 0
     for i, b in ipairs(p.aown) do
-        local d = i <= #p.aown - slotsA - wsl and o.own[i] or nil
+        local d = i <= roomA and ((atk == 1 and i == 1) and AR.ATTACK_CARD.d or o.own[i - atk]) or nil
+        local isAtk = d ~= nil and atk == 1 and i == 1
         b:SetShown(d ~= nil)
-        fillAbilCard(b, d and AR.OwnShown(p.card, d) or nil, true)
+        b.isAttack = nil
+        fillAbilCard(b, d and (isAtk and { d = d } or AR.OwnShown(p.card, d)) or nil, true)
+        if isAtk then AR.AttackFace(b, o.f) end
         if d then place(b) end
     end
     for i, b in ipairs(p.aslots) do
@@ -16075,10 +16187,16 @@ local function build()
             r.add:SetPoint("TOP", r, "BOTTOM", 0, -4)
             r.add:Hide()
             -- (asked twice, AR.SURE: moving off it takes the question back)
-            local addLeave = r.add:GetScript("OnLeave")
+            local addLeave, addEnter = r.add:GetScript("OnLeave"), r.add:GetScript("OnEnter")
             r.add:SetScript("OnLeave", function(self)
                 if addLeave then addLeave(self) end
                 if S.pointArmed then AR.PointArm(nil) end
+                GameTooltip:Hide()
+            end)
+            -- (what the point would do: AR.POINT_SAYS)
+            r.add:SetScript("OnEnter", function(self)
+                if addEnter then addEnter(self) end
+                if p.card and r.key then pcall(AR.PointTip, self, p.card, r.key) end
             end)
             r:SetScript("OnEnter", function(self) AR.ShowTip(self, self.tip) end)
             r:SetScript("OnLeave", function() GameTooltip:Hide() end)
