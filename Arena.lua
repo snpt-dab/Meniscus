@@ -2884,7 +2884,7 @@ AR.PICK = {
     self = { "Self", "", "self" },
 }
 -- (who: { in the menu, on the button, on a card })
-AR.WHOS = { "t", "me", "ally", "any", "all", "foe", "foes" }
+AR.WHOS = { "t", "me", "ally", "noally", "any", "all", "foe", "nofoe", "foes" }
 AR.WHO = {
     t = { "Target", "Target", "target" },
     me = { "Self", "Self", "self" },
@@ -2893,7 +2893,20 @@ AR.WHO = {
     all = { "Whole party", "Party", "party" },
     foe = { "An enemy", "Enemy", "enemy" },
     foes = { "Every enemy", "Enemies", "enemies" },
+    nofoe = { "No enemy", "No enemy", "no enemy" },
+    noally = { "No ally", "No ally", "no ally" },
 }
+-- "NO ENEMY", "NO ALLY" (0.1.1166; AR.WHO_NONE, nil: not offered, and a
+-- condition that asks of one is no condition). The player: "i'm not sure
+-- how to do things like "mark an enemy only if no other enemies are
+-- marked" - so i think we're missing some capabilities". It could be said
+-- ("Every enemy, Lacks, Mark") and was not found; so the thing itself can
+-- be said: a condition on "No enemy" holds when it is true of NO enemy
+-- standing, on "No ally" of no OTHER card of the party standing (as "An
+-- ally" is another card). Two such conditions are each asked by itself.
+-- With nobody standing on that side it holds. The words, and that "No
+-- ally" leaves the card itself out: Claude's.
+AR.WHO_NONE = { nofoe = true, noally = true }
 -- (what is asked: `vals` the answers there are ("fx": AR.FXVALS), `side`
 -- the only side it can be asked of, `only` the only one)
 AR.TESTS = { "hp", "has", "lacks", "guard", "row", "cool", "stun", "other" }
@@ -2936,6 +2949,10 @@ function AR.PickOf(r)
 end
 -- The side a condition's "who" is of, in a rule that does `d`.
 function AR.WhoSide(s, d)
+    if s == "nofoe" or s == "noally" then
+        if not (AR.WHO_NONE and AR.WHO_NONE[s]) then return nil end
+        return s == "nofoe" and "foe" or "party"
+    end
     if s == "t" then
         local kind = AR.Aims(d)
         return kind and (kind == "foe" and "foe" or "party") or nil
@@ -3374,6 +3391,7 @@ function AR.CondSay(c, who)
     local t, lead = c.t, who ~= "" and (who .. " ") or ""
     if t == "hp" then return lead .. AR.ValWord(c.v, true)
     elseif t == "has" or t == "lacks" then
+        if c.v == "bad" and (c.s == "nofoe" or c.s == "noally") then return lead .. (t == "has" and "afflicted" or "unafflicted") end
         if c.v == "bad" then return (t == "has" and "afflicted" or "unafflicted") .. (who ~= "" and (" " .. who) or "") end
         return lead .. (t == "has" and "has " or "lacks ") .. (c.v == "good" and "a boon" or AR.ValWord(c.v, true))
     elseif t == "guard" or t == "stun" then return lead .. AR.TEST[t][1]:lower()
@@ -4199,6 +4217,15 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
             if s ~= "t" and first then
                 if s == "me" then
                     if not meets(r, s, a, a) then return false end
+                elseif s == "nofoe" or s == "noally" then
+                    -- (true of nobody standing on that side: AR.WHO_NONE)
+                    for j = k, #c do
+                        if c[j].s == s then
+                            for i = s == "noally" and 1 or n + 1, s == "noally" and n or N do
+                                if not out(i) and not (s == "noally" and i == a) and holds(c[j], i, a) then return false end
+                            end
+                        end
+                    end
                 elseif s == "all" or s == "foes" then
                     for j = k, #c do
                         if c[j].s == s then
@@ -8100,6 +8127,17 @@ local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
 -- Opened from the right-click menu of a row ("Open its page"), or by a
 -- right click on a card of the party. The deck's list keeps all its rows.
 local PAGE_W, PAGE_GAP, PAGE_PAD = 300, 10, (ns.CURIOS_GAPS_OLD and 14 or 12)
+-- A CARD'S PAGE IS WIDER (0.1.1166; AR.PAGE_WIDE, nil: 300 as before), for
+-- the rules written as sentences (AR.RULE_SAY): 340, which is what a rule's
+-- line needs with its longest words. An enemy's page keeps its 300. The
+-- page's parts are all as wide as the page; its small cards of abilities
+-- stand in its middle (AR.PageAx). The number is Claude's (the drawing
+-- shown to the player said "about 380"; 340 asks less of the screen's side).
+AR.PAGE_WIDE = 340
+function AR.PageW()
+    return (plain(AR.PAGE_WIDE) and AR.PAGE_WIDE > PAGE_W) and AR.PAGE_WIDE or PAGE_W
+end
+function AR.PageAx() return 8 + floor((AR.PageW() - PAGE_W) / 2) end
 -- (the five stats as the character sheet shows its own: Character.lua's
 -- ATTRS, which is that file's own; the same short words, colours, emblems)
 local PAGE_STAT = {
@@ -11431,6 +11469,7 @@ function AR.RuleRowWarn(row, i, card, f)
     return why, by
 end
 function AR.RuleGripTip(row)
+    if row.dots then AR.RuleGripLit(row, true) end
     local t = {}
     if row.warnWhy == "dead" then
         t[#t + 1] = { "Never used", RED[1], RED[2], RED[3] }
@@ -11444,6 +11483,133 @@ function AR.RuleGripTip(row)
     t[#t + 1] = { "Drag to reorder", T.textDim[1], T.textDim[2], T.textDim[3] }
     AR.ShowTip(row.grip, t)
     return t
+end
+-- A RULE READS AS A SENTENCE (0.1.1166; AR.RULE_SAY, nil: the rows of
+-- 0.1.1081 as they were). The player: "the rules are awkward to work
+-- with ... it's challenging to work with the rules themselves"; shown a
+-- drawing of rules as sentences with a grip, and asked: "Build the rules".
+-- Nothing of what a rule IS changes; its row says it: a GRIP of six dots
+-- before the number (the number was the handle, unmarked), WHAT it does,
+-- the word "on" and WHOM; under it "when" before its first condition and
+-- "and" before each further one; the pill that adds a condition says "+
+-- when" or "+ and" (it was "&"); a condition's who is written in full
+-- ("Every enemy", was "Enemies"). The drawing's "Use" before the ability
+-- is left out (less text, and the line's room), and the conditions stay a
+-- line each, not on the rule's own line: neither fits the page, even at
+-- AR.PAGE_WIDE. Claude's, told.
+AR.RULE_SAY = { on = "on", when = "when", also = "and", lead = 28, x = 30, num = 15 }
+function AR.RuleGripLit(row, lit)
+    local c = lit and T.text or T.textDim
+    for _, d in ipairs(row.dots or {}) do d:SetColorTexture(c[1], c[2], c[3], lit and 1 or 0.7) end
+end
+function AR.RuleSayMake(row)
+    local SY = AR.RULE_SAY
+    if not SY then return false end
+    row.onWord = text(row.host, 9, false, T.textDim)
+    row.onWord:SetText(SY.on)
+    row.onWord:SetPoint("LEFT", row.act, "RIGHT", 5, 0)
+    row.to:ClearAllPoints()
+    row.to:SetPoint("LEFT", row.onWord, "RIGHT", 5, 0)
+    row.grip:SetSize(24, 22)
+    row.dots = {}
+    for k = 0, 5 do
+        local d = row.grip:CreateTexture(nil, "OVERLAY")
+        d:SetSize(2, 2)
+        d:SetPoint("TOPLEFT", row.grip, "TOPLEFT", 3 + (k % 2) * 4, -(7 + floor(k / 2) * 4))
+        row.dots[k + 1] = d
+    end
+    AR.RuleGripLit(row, false)
+    return true
+end
+-- THE RULES OF ANOTHER CARD, COPIED (0.1.1166; AR.RULE_COPY, nil: no such
+-- pill). Drawn for the player as "Copy from card" and built at "Build the
+-- rules". "Copy from" in the rules' heading opens a menu of the deck's
+-- other cards that have rules OF THEIR OWN (not the ones a card starts
+-- with) of which this card can use at least one, each with how many; the
+-- one picked gives this card those rules, in their order, and its order of
+-- trying. A rule of something this card cannot do is left behind; this
+-- card's own rules for what it cannot do just now are kept, as ever
+-- (AR.RuleWrite). Where this card has rules of its own they are lost, so
+-- it is asked twice (`sure`): the same card picked again. Claude's: all of it.
+AR.RULE_COPY = { sure = true }
+function AR.RuleCopyList(card, f, from, ff)
+    local out = {}
+    if type(card) ~= "table" or type(from) ~= "table" or from == card or type(from.r) ~= "table" or type(f) ~= "table" or type(ff) ~= "table" then return out end
+    for _, r in ipairs(AR.RuleList(from, ff)) do
+        if AR.Has(f, r.d) and not AR.ABIL[r.d].always then
+            local c = AR.RuleNew(r)
+            if c then out[#out + 1] = c end
+        end
+    end
+    return out
+end
+function AR.RuleCopy(card, f, from, ff)
+    local list = AR.RuleCopyList(card, f, from, ff)
+    if #list == 0 then return false end
+    AR.RuleWrite(card, f, list)
+    card.ro = from.ro == 1 and 1 or nil
+    return #list
+end
+function AR.RuleCopyOpts(a, card, f)
+    local o = {}
+    for _, c in ipairs(a and a.deck or {}) do
+        if c ~= card and type(c) == "table" and type(c.r) == "table" then
+            local ok, ff = pcall(AR.OfCard, c, AR.scale or 1)
+            local n = (ok and type(ff) == "table") and #AR.RuleCopyList(card, f, c, ff) or 0
+            if n > 0 then o[#o + 1] = { key = c.u, label = (AR.Shown(c) or "Card") .. "  " .. n } end
+        end
+    end
+    table.sort(o, function(x, y)
+        if x.label ~= y.label then return x.label < y.label end
+        return tostring(x.key) < tostring(y.key)
+    end)
+    return o
+end
+function AR.RuleCopyMenu()
+    local card, f = picked()
+    local a = AR.Bank()
+    local host = win and win.page and win.page.rbox
+    if not (card and a and host and host.copy) or not mayRule() then return false end
+    local o = AR.RuleCopyOpts(a, card, f)
+    if #o == 0 then
+        AR.Sound("no")
+        win.line:SetText("No other card has rules of its own that this card can use.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        return false
+    end
+    ns.OpenMenu(host.copy, o, nil, function(key) AR.RuleCopyPick(key) end, 150, true)
+    return #o
+end
+function AR.RuleCopyPick(key)
+    local card, f = picked()
+    local a = AR.Bank()
+    if not (card and a) or not mayRule() then return false end
+    local from = AR.Find(a, key)
+    if type(from) ~= "table" or from == card then return false end
+    -- (nothing of that card's this one can use: said before anything is asked)
+    local ok, ff = pcall(AR.OfCard, from, AR.scale or 1)
+    if not (ok and type(ff) == "table") or #AR.RuleCopyList(card, f, from, ff) == 0 then
+        AR.Sound("no")
+        return false
+    end
+    local id = tostring(card.u) .. "<" .. tostring(key)
+    if AR.RULE_COPY and AR.RULE_COPY.sure and type(card.r) == "table" and S.copyArmed ~= id then
+        S.copyArmed = id
+        win.line:SetText("Replaces this card's rules with " .. (AR.Shown(from) or "that card") .. "'s. Again to confirm.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        AR.Sound("pick")
+        return "ask"
+    end
+    S.copyArmed = nil
+    local n = AR.RuleCopy(card, f, from, ff)
+    if not n then
+        AR.Sound("no")
+        return false
+    end
+    S.rtop = 0
+    AR.Sound("seat")
+    AR:Refresh()
+    return n
 end
 -- THE RULES' ROWS (0.1.1081; see A RULE IS "USE THIS, ON WHOM, WHEN"). A
 -- rule's own line: its number (dragged to move it), WHAT it does, WHOM
@@ -11514,7 +11680,7 @@ function AR.RuleCondMake(host, j)
             local o = line.whoOpts
             for n = #o, 1, -1 do o[n] = nil end
             local _, _, r = cur()
-            for _, s in ipairs(r and AR.CondWhos(r.d) or {}) do o[#o + 1] = { key = s, label = AR.WHO[s][1], face = AR.WHO[s][2] } end
+            for _, s in ipairs(r and AR.CondWhos(r.d) or {}) do o[#o + 1] = { key = s, label = AR.WHO[s][1], face = AR.RULE_SAY and AR.WHO[s][1] or AR.WHO[s][2] } end
             return o
         end,
         get = function()
@@ -11551,6 +11717,9 @@ function AR.RuleCondMake(host, j)
         set = set("v"), h = AR.Dz("pill", 18), font = 9, minW = 50 })
     line.val:SetPoint("LEFT", line.test, "RIGHT", 3, 0)
     line.x = AR.RuleX(host, function() AR.RuleCondRemove(line) end)
+    -- ("when" before a rule's first condition, "and" before the others: AR.RULE_SAY)
+    line.lead = text(host, 9, false, T.textDim)
+    line.lead:Hide()
     return line
 end
 -- A line of the pool given to condition `k` of rule `at`, `y` under the
@@ -11563,9 +11732,17 @@ function AR.RuleCondPlace(line, y, at, k, c, dim)
     line.test:SetShown(on)
     line.val:SetShown(on and c ~= nil and AR.CondVals(c.t) ~= nil)
     line.x:SetShown(on)
+    local SY = AR.RULE_SAY
+    if line.lead then line.lead:SetShown((on and SY) and true or false) end
     if not on then return end
+    if SY and line.lead then
+        line.lead:SetText(k == 1 and SY.when or SY.also)
+        line.lead:ClearAllPoints()
+        line.lead:SetPoint("TOPLEFT", line.host, "TOPLEFT", SY.x, -y - 5)
+        line.lead:SetAlpha(dim and 0.4 or 1)
+    end
     line.who:ClearAllPoints()
-    line.who:SetPoint("TOPLEFT", line.host, "TOPLEFT", 24, -y - 1)
+    line.who:SetPoint("TOPLEFT", line.host, "TOPLEFT", SY and (SY.x + SY.lead) or 24, -y - 1)
     line.x:ClearAllPoints()
     line.x:SetPoint("TOPRIGHT", line.host, "TOPRIGHT", -9, -y - 2)
     for _, w in ipairs({ line.who, line.test, line.val }) do
@@ -11591,6 +11768,10 @@ function AR.RulesHead(host)
     host.way:SetPoint("TOPRIGHT", host, "TOPRIGHT", -35, -5)
     host.add = ns.Pill(host, "+", function() AR.RuleAddClick() end, { h = 16, pad = 6, minW = 22, font = 10 })
     host.add:SetPoint("TOPRIGHT", host, "TOPRIGHT", -9, -5)
+    if AR.RULE_COPY then
+        host.copy = ns.Pill(host, "Copy from", function() AR.RuleCopyMenu() end, { h = 16, pad = 14, minW = 0, font = 9 })
+        host.copy:SetPoint("RIGHT", host.way, "LEFT", -4, 0)
+    end
     host.thumb = host:CreateTexture(nil, "OVERLAY")
     host.thumb:SetColorTexture(1, 1, 1, 0.22)
     host.thumb:SetWidth(3)
@@ -11616,9 +11797,10 @@ function AR.RuleRowPlace(row, y, nc)
     row.zone:SetPoint("TOPLEFT", host, "TOPLEFT", 4, -y + 2)
     row.zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -y + 2)
     row.zone:SetHeight(RULE_STEP + (nc or 0) * AR.RULE_AND)
-    at(row.num, "TOPLEFT", 8, -5)
+    local SY = row.dots and AR.RULE_SAY or nil
+    at(row.num, "TOPLEFT", SY and SY.num or 8, -5)
     at(row.grip, "TOPLEFT", 3, 0)
-    at(row.act, "TOPLEFT", 22, 0)
+    at(row.act, "TOPLEFT", SY and SY.x or 22, 0)
     at(row.plus, "TOPRIGHT", -29, -3)
     at(row.x, "TOPRIGHT", -9, -3)
     row.y, row.nc = y, nc or 0
@@ -11648,7 +11830,10 @@ local function makeRow(i, host)
     row.grip:SetScript("OnDragStart", function() AR.RuleDragStart(i) end)
     row.grip:SetScript("OnDragStop", function() AR.RuleDragEnd() end)
     row.grip:SetScript("OnEnter", function() AR.RuleGripTip(row) end)
-    row.grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row.grip:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        if row.dots then AR.RuleGripLit(row, false) end
+    end)
     -- (what)
     row.act = ns.Dropdown(host, {
         options = function()
@@ -11695,6 +11880,8 @@ local function makeRow(i, host)
     row.plus = ns.Pill(host, "&", function() AR.RuleCondAdd(i) end, { h = 16, pad = 5, minW = 20, font = 9 })
     -- (the x: the rule taken out; dim until pointed at, as the page's own)
     row.x = AR.RuleX(host, function() AR.RuleRemove(i) end)
+    -- (the sentence's words and the grip's dots)
+    pcall(AR.RuleSayMake, row)
     AR.RuleRowPlace(row, -y, 0)
     return row
 end
@@ -11703,7 +11890,7 @@ end
 function AR.RulesPaint(p, card, f, pageH)
     local list = AR.RuleList(card, f)
     local n = #list
-    if S.rcard ~= card.u then S.rcard, S.rtop, S.rdrag = card.u, 0, nil end
+    if S.rcard ~= card.u then S.rcard, S.rtop, S.rdrag, S.copyArmed = card.u, 0, nil, nil end
     local topMost = AR.RuleTopMost(list)
     S.rtop = max(0, min(topMost, S.rtop or 0))
     local showN, high = AR.RuleFit(list, S.rtop)
@@ -11720,6 +11907,8 @@ function AR.RulesPaint(p, card, f, pageH)
         row.act:SetShown(shown)
         row.to:SetShown(shown and AR.Aims(r.d) ~= nil)
         row.plus:SetShown(shown and nc < AR.RULE_CONDS)
+        if row.onWord then row.onWord:SetShown((shown and AR.Aims(r.d) ~= nil) and true or false) end
+        if row.dots and AR.RULE_SAY and shown and row.plus.SetLabel then row.plus:SetLabel(nc == 0 and ("+ " .. AR.RULE_SAY.when) or ("+ " .. AR.RULE_SAY.also), 0) end
         row.x:SetShown(shown)
         row.grip:SetShown(shown)
         row.zone:SetShown(shown)
@@ -12305,7 +12494,7 @@ function AR.PagePlace()
         local k = UIParent:GetEffectiveScale() / win:GetEffectiveScale()
         return win:GetLeft(), win:GetRight(), UIParent:GetWidth() * k
     end)
-    if ok then side = AR.PageSide(l, r, sw, PAGE_W + PAGE_GAP) end
+    if ok then side = AR.PageSide(l, r, sw, AR.PageW() + PAGE_GAP) end
     if p.side ~= side then
         p.side = side
         p:ClearAllPoints()
@@ -12511,7 +12700,7 @@ function AR.PageFill()
     local at = 0
     local function place(b)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", p.abox, "TOPLEFT", 8 + (at % p.acols) * (AC_W + AC_GAP), -(22 + floor(at / p.acols) * (AC_H + AC_GAP)))
+        b:SetPoint("TOPLEFT", p.abox, "TOPLEFT", (p.ax or 8) + (at % p.acols) * (AC_W + AC_GAP), -(22 + floor(at / p.acols) * (AC_H + AC_GAP)))
         at = at + 1
     end
     local wsl = AR.ArmFits(o.f) and 1 or 0
@@ -17503,7 +17692,7 @@ local function build()
     -- character sheet's tiles, abilities, notes). Every part has a place
     -- and a height of its own: nothing hangs on how words wrap.
     do
-        local IW = PAGE_W - PAGE_PAD * 2
+        local IW = AR.PageW() - PAGE_PAD * 2
         -- (the stats' card was 196 high with a line for each stat under the
         -- tiles; without them it is its heading, the tiles and the room
         -- for a plus under each. What that frees goes to the notes.)
@@ -17517,7 +17706,8 @@ local function build()
         local BAND_H, ART_H, STATS_H, ABIL_H = 58, 150, 26 + 54 + 4 + 14 + 10, 22 + 2 * AC_H + AC_GAP + 8
         local TW, TH, TG = 44, 54, 6
         local p = CreateFrame("Frame", nil, win)
-        p:SetSize(PAGE_W, H)
+        p:SetSize(AR.PageW(), H)
+        p.ax = AR.PageAx()
         p:SetFrameLevel(win:GetFrameLevel() + 1)
         p:EnableMouse(true)
         ns.RoundedRect(p, -8, 0, 14, T.border[1], T.border[2], T.border[3], 1)

@@ -361,6 +361,8 @@ def fresh(before='', three=True, dice=False, design=False):
     r.execute('OUTLINE = AR.OUTLINE; AR.OUTLINE = nil')
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
+    # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -6720,7 +6722,7 @@ AR:Go(); win.go.onClick()
 """)
 GUIDE49 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('49m the guide says it: the list of rules is added to, taken from and reordered, abilities are tried first and a Strike rule says whom a plain attack goes for, the menu that has rules tried as listed, and what is then never used and how that shows; nothing of a tier holding more rules; the number on the gauge; FRONT ROW on an ability\'s card',
-      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule's number is dragged onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the second menu. A rule's & adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE49
+      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule is dragged by the dots before its number onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. Copy from, over the rules, gives the card another card's rules that it can use; rules of its own are asked for twice. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE49
       and "holds more rules" not in GUIDE49 and "Keep such a rule last" not in GUIDE49 and "a higher tier is a little stronger, rises to a higher level, and earns extra points as it levels." in GUIDE49
       and "The number on a card's gauge is the health it has left." in GUIDE49 and "An ability that needs its card in the front row says FRONT ROW." in GUIDE49)
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
@@ -8849,7 +8851,7 @@ check('70j the guide says it: melee is softer from the back row and spells are n
       all(x in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244] for x in (
           "From the back row a card's melee attacks land three tenths softer; its spells do not, nor do the attacks of one with reach, which Sorcery cards and hunters have.",
           "a staff or a wand strengthens spells and heals, and a wand attacks from the back row at full strength.",
-          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the second menu. A rule's & adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.")), '')
+          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. Copy from, over the rules, gives the card another card's rules that it can use; rules of its own are asked for twice. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.")), '')
 # 71. A SMALLER FIND, AN AFFLICTION'S OWN COLOUR (0.1.1065). The player: "let's reduce ability and weapon cards in the acquisition
 # toast by about 30% please"; "let's go further with font color and color the debuff fonts even further (bleed = crimson for example)".
 kx(r"""
@@ -9481,8 +9483,8 @@ check('78j ON THE PAGE a rule is what, then whom: the menu of whom stands only b
 GUIDE78 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244]
 check('78k the guide says it: a rule says what and whom, takes up to three conditions which must all hold, a condition on the target narrows the choice; a rule with no condition is the one nothing gets past; a weaker effect does not take a stronger one\'s place; nothing of the old second line',
       all(x in GUIDE78 for x in (
-          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the second menu.",
-          "A rule's & adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold.",
+          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on.",
+          "A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. Copy from, over the rules, gives the card another card's rules that it can use; rules of its own are asked for twice.",
           "A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.",
           "then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used",
           "An effect a card already has stays as it is when a weaker one of its kind is cast on it."))
@@ -14569,6 +14571,131 @@ check('144h THE WAY BACK: with the knob off the two tabs stand again, the abilit
       l144('back', 2) == [True, True] and ve0('back[3]') == ' '.join(['a:freeze'] * 7), l144('back', 3))
 check('144i the guide says it: one grid, weapons first, and what the menu shows',
       'The tray is your inventory, one grid: weapons first, then abilities, and its menu shows only weapons, only abilities, one kind of weapon or one school.' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read() and 'Your weapon cards stand first in the inventory.' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), '')
+
+# 145. A RULE READS AS A SENTENCE; "NO ENEMY", "NO ALLY"; ANOTHER CARD'S RULES COPIED (0.1.1166). The player: "the rules are awkward to work with. additionally, i'm not sure how to do things like "mark an enemy only if no other enemies are marked" - so i think we're missing some capabilities, but also it's challenging to work with the rules themselves"; shown a drawing, then: "Build the rules". Four knobs, each off for the older checks: AR.RULE_SAY (the row's words and grip), AR.PAGE_WIDE (a card's page 340 wide), AR.WHO_NONE (the two new ones to ask of), AR.RULE_COPY (the pill and what it does).
+tw = fresh()
+we0, wx = tw.eval, tw.execute
+wx(r'''
+AR.FX_KEEP = FX_KEEP
+function K(v) return function() return v end end
+function fr(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function foes(...) return { pack = true, name = "Test pack", key = "t", list = { ... } } end
+function C(name, ds, rules, hp, atk, row, agi) local keys = {}; for _, x in ipairs(ds) do keys[AR.ABIL[x] and AR.ABIL[x].key or x] = true end; return fr(name, hp or 1000, atk or 100, row or "front", agi or 20, keys, rules) end
+function E(name, row, hp, atk, keys, agi) return fr(name or "E", hp or 100000, atk or 60, row or "front", agi or 30, keys) end
+function dummy() return fr("D", 1, 1e9, "back", 99, nil, { { d = "withdraw", c = {} } }) end
+function run(party, foe, v, rounds)
+    party[#party + 1] = dummy()
+    local was = AR.ROUNDS; AR.ROUNDS = rounds or 6
+    local r = AR.Battle(party, foe, type(v) == "function" and v or K(v or 0.5), true)
+    AR.ROUNDS = was
+    return r
+end
+function did(res, a) local out = {}; for _, e in ipairs(res.events) do if e.a == a and (e.k == "hit" or e.k == "spell" or e.k == "miss" or e.k == "use" or e.k == "guard" or e.k == "mend") then out[#out + 1] = (e.d or e.k) end end; return table.concat(out, " ") end
+function list(t) local o = {}; for i, x in ipairs(t or {}) do o[i] = tostring(x) end; return table.concat(o, ",") end
+knob145 = { AR.RULE_SAY == nil, AR.PAGE_WIDE == nil, AR.WHO_NONE == nil, AR.RULE_COPY == nil, AR.PageW(), list(AR.CondWhos("strike")), tostring(AR.CondOk({ s = "nofoe", t = "has", v = "mark" }, "strike")) }
+set145 = { type(RULE_SAY), PAGE_WIDE, type(WHO_NONE), type(RULE_COPY) }
+AR.WHO_NONE = WHO_NONE
+whos = list(AR.CondWhos("strike")) .. " " .. list(AR.CondWhos("rally"))
+tests = list(AR.CondTests("strike", "nofoe")) .. " " .. list(AR.CondTests("strike", "noally"))
+okc = dump(AR.CondOk({ s = "nofoe", t = "has", v = "mark" }, "strike")) .. " " .. tostring(AR.CondOk({ s = "nofoe", t = "guard" }, "strike")) .. " " .. dump(AR.CondOk({ s = "noally", t = "guard" }, "strike"))
+say = AR.RuleSay({ d = "expose", c = { { s = "nofoe", t = "has", v = "mark" } } }) .. "|" .. AR.RuleSay({ d = "strike", c = { { s = "noally", t = "hp", v = "lt50" } } }) .. "|" .. AR.RuleSay({ d = "strike", c = { { s = "nofoe", t = "has", v = "bad" } } })
+key = AR.RuleKey({ d = "expose", c = { { s = "nofoe", t = "has", v = "mark" } } })
+-- (two cards that can Expose; the quicker one goes first)
+lone = { { d = "expose", c = { { s = "nofoe", t = "has", v = "mark" } } }, { d = "strike", c = {} } }
+any = { { d = "expose", c = {} }, { d = "strike", c = {} } }
+r1 = AR.Battle and run({ C("A", { "expose" }, lone, nil, nil, nil, 40), C("B", { "expose" }, lone, nil, nil, nil, 20) }, foes(E("X"), E("Y")), 0.5, 4)
+r2 = run({ C("A", { "expose" }, any, nil, nil, nil, 40), C("B", { "expose" }, any, nil, nil, nil, 20) }, foes(E("X"), E("Y")), 0.5, 4)
+m1 = { did(r1, 1), did(r1, 2) }; m2 = { did(r2, 1), did(r2, 2) }
+-- (two cards that can Guard, each "when no ally is guarding"; and one alone, "when no ally is over half")
+gl = { { d = "guard", c = { { s = "noally", t = "guard" } } }, { d = "strike", c = {} } }
+r3 = run({ C("A", { "guard" }, gl, nil, nil, nil, 40), C("B", { "guard" }, gl, nil, nil, nil, 20) }, foes(E("X")), 0.5, 2)
+g3 = { did(r3, 1), did(r3, 2) }
+r4 = run({ C("A", { "guard" }, { { d = "guard", c = { { s = "noally", t = "hp", v = "ge50" } } }, { d = "strike", c = {} } }) }, foes(E("X")), 0.5, 1)
+g4 = did(r4, 1)
+-- (off: such a condition is no condition, and the rule is read without it)
+AR.WHO_NONE = nil; off = dump(AR.RuleNew({ d = "expose", c = { { s = "nofoe", t = "has", v = "mark" } } })); AR.WHO_NONE = WHO_NONE
+''')
+def l145(name, n, ev=None):
+    return [(ev or we0)('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+check('145a THE KNOBS: for the older checks a rule\'s row is as it was, the page 300 wide, nobody asks of "no enemy" (it is no condition), no rules are copied; the settings are all four',
+      l145('knob145', 7) == [True, True, True, True, 300, 't,me,ally,any,all,foe,foes', 'nil'] and l145('set145', 4) == ['table', 340, 'table', 'table'], (l145('knob145', 7), l145('set145', 4)))
+check('145b "NO ENEMY" AND "NO ALLY" can be asked of, beside the others, in any rule; of no enemy what is asked of an enemy, of no ally what is asked of one of the party (guarding, cooling too)',
+      we0('whos') == 't,me,ally,noally,any,all,foe,nofoe,foes me,ally,noally,any,all,foe,nofoe,foes' and we0('tests') == 'hp,has,lacks,row,stun hp,has,lacks,guard,row,cool,stun'
+      and we0('okc') == '{s=nofoe,t=has,v=mark} nil {s=noally,t=guard}', (we0('whos'), we0('tests'), we0('okc')))
+check('145c IN WORDS on a card: "no enemy has mark", "no ally under half", "no enemy afflicted"; and a word of its own in the fight\'s signature',
+      we0('say') == 'no enemy has mark|no ally under half|no enemy afflicted' and we0('key') == 'expose>>nofoe.has.mark', (we0('say'), we0('key')))
+check('145d THE PLAYER\'S OWN CASE, "mark an enemy only if no other enemies are marked": two cards with that rule, the quicker one marks, the other attacks instead while the mark stands, and marks once it is gone; with the plain rule both mark at once',
+      we0('m1[1]').split()[0] == 'expose' and we0('m1[2]').split()[0] == 'hit' and 'expose' in we0('m1[2]').split()[1:] and we0('m2[1]').split()[0] == 'expose' and we0('m2[2]').split()[0] == 'expose',
+      (l145('m1', 2), l145('m2', 2)))
+check('145e "NO ALLY" is no OTHER card of the party: of two cards that guard "when no ally is guarding" the second attacks; a card alone guards "when no ally is over half" though it is over half itself',
+      we0('g3[1]').split()[0] == 'guard' and we0('g3[2]').split()[0] == 'hit' and we0('g4').split()[0] == 'guard', (l145('g3', 2), we0('g4')))
+check('145f SWITCHED OFF such a condition is no condition: the rule is read without it', we0('off') == '{c={},d=expose}', we0('off'))
+ty = fresh(ZB, three=False)
+ye0, yx = ty.eval, ty.execute
+yx(r"""
+AR.RULE_SAY = RULE_SAY; AR.PAGE_WIDE = PAGE_WIDE; AR.WHO_NONE = WHO_NONE; AR.RULE_COPY = RULE_COPY
+ns.commands.arena(); win = MeniscusArena; RW = AR.Rows; a = AR.Bank()
+a.deck = {}; a.party = {}; a.back = {}
+c1 = AR.Add(a, { pc = { n = "Pal One", c = "WARRIOR", l = 9 } }, true); c2 = AR.Add(a, { pc = { n = "Pal Two", c = "WARRIOR", l = 9 } }, true); c3 = AR.Add(a, { pc = { n = "Pal Three", c = "WARRIOR", l = 9 } }, true)
+c1.ab = { { u = 401, d = "expose", lv = 1, xp = 0 } }; c2.ab = { { u = 402, d = "expose", lv = 1, xp = 0 }, { u = 403, d = "gash", lv = 1, xp = 0 } }
+AR:Refresh(); AR:Pin(c1)
+p = win.page; HB = p.rbox; f1 = p.o and p.o.f
+can = { AR.Has(f1, "expose"), AR.Has(f1, "gash") }
+c1.r = { { d = "expose", c = {} }, { d = "strike", c = {} } }; AR:Refresh()
+R1 = RW[1]
+page = { p.w, p.ax, HB.w, R1.dots and #R1.dots, R1.onWord and R1.onWord.text, R1.onWord and R1.onWord.shown, R1.to.point[2] == R1.onWord, R1.onWord.point[2] == R1.act, R1.act.point[4], R1.num.point[4], R1.grip.w }
+tile = p.aslots[1].point and p.aslots[1].point[4]
+plus0 = R1.plus.label
+-- (the grip lights when pointed at)
+dim = R1.dots[1].ctex and R1.dots[1].ctex[4]; R1.grip.scripts.OnEnter(R1.grip); lit = R1.dots[1].ctex and R1.dots[1].ctex[4]; R1.grip.scripts.OnLeave(R1.grip); dim2 = R1.dots[1].ctex and R1.dots[1].ctex[4]
+-- (a condition, then another)
+R1.plus.onClick(); L1 = HB.conds[1]
+cond1 = { L1.lead.shown, L1.lead.text, L1.lead.point[4], L1.who.point[4], R1.plus.label }
+faces = {}; for _, o in ipairs(L1.who.opts.options()) do faces[#faces + 1] = o.key .. "=" .. tostring(o.face) end; faces = table.concat(faces, ";")
+L1.who.opts.set("nofoe"); L1.test.opts.set("has"); L1.val.opts.set("mark")
+said = AR.RuleSay(AR.RuleList(c1, f1)[1])
+R1.plus.onClick(); L2 = HB.conds[2]
+cond2 = { L2.lead.shown, L2.lead.text, L1.lead.text, R1.plus.label }
+-- (a rule with no whom: no "on")
+AR.RuleDo(c1, f1, 2, "withdraw"); AR:Refresh(); noOn = { RW[2].to.shown, RW[2].onWord.shown }
+-- (copied, by the third card, which can only attack and withdraw: the second has rules of its own, the first none of its own)
+c1.r = nil; c2.r = { { d = "expose", c = {} }, { d = "strike", to = "weak", c = { { s = "nofoe", t = "has", v = "mark" } } }, { d = "withdraw", c = { { s = "me", t = "hp", v = "lt25" } } } }; c2.ro = 1
+AR:Pin(c3); f3 = win.page.o.f; can3 = { AR.Has(AR.OfCard(c2, AR.scale or 1), "expose"), AR.Has(f3, "expose") }
+pill = { HB.copy ~= nil, HB.copy and HB.copy.label, HB.copy and HB.copy.point[2] == HB.way }
+opts = {}; for _, o in ipairs(AR.RuleCopyOpts(a, c3, f3)) do opts[#opts + 1] = tostring(o.key == c2.u) .. ":" .. o.label end; opts = table.concat(opts, ";")
+got1 = AR.RuleCopyPick(c2.u); after1 = dump(c3.r); ro1 = c3.ro
+-- (it has rules of its own now: asked twice)
+c3.r[1].c = {}; before = dump(c3.r)
+got2 = AR.RuleCopyPick(c2.u); line2 = win.line.text; same2 = dump(c3.r) == before
+got3 = AR.RuleCopyPick(c2.u); after3 = dump(c3.r) == after1
+-- (asked, then another card's page and back: asked anew)
+c3.r[1].c = {}; AR.RuleCopyPick(c2.u); AR:Pin(c1); AR:Pin(c3); got4 = AR.RuleCopyPick(c2.u)
+-- (nothing to copy from a card with none of its own, from itself, or in a fight)
+none = { AR.RuleCopyPick(c1.u), AR.RuleCopyPick(c3.u), AR.RuleCopyPick(99999) }
+S.copyArmed = tostring(c3.u) .. "<" .. tostring(c2.u); S.state = "fight"; fight = AR.RuleCopyPick(c2.u); S.state = "ready"
+-- (the other card's rules are untouched)
+kept = dump(c2.r)
+""")
+check('145g THE PAGE is 340 wide and its parts with it; its small cards of abilities stand in its middle (the first slot one card in from 28, where it was one in from 8)',
+      l145('page', 3, ye0) == [340, 28, 312] and ye0('tile') == 28 + 65 and l145('can', 2, ye0) == [True, False], (l145('page', 3, ye0), ye0('tile'), l145('can', 2, ye0)))
+check('145h A RULE\'S ROW: a grip of six dots before the number, what it does, the word "on" and whom, each standing after the one before; the pill says "+ when"; the dots light while pointed at',
+      l145('page', 11, ye0)[3:] == [6, 'on', True, True, True, 30, 15, 24] and ye0('plus0') == '+ when' and ye0('dim') == 0.7 and ye0('lit') == 1 and ye0('dim2') == 0.7,
+      (l145('page', 11, ye0), ye0('plus0'), ye0('dim'), ye0('lit'), ye0('dim2')))
+check('145i A CONDITION\'S LINE begins "when", the next "and"; its who stands after the word and is written in full, "No enemy" and "No ally" among them; the pill then says "+ and"',
+      l145('cond1', 5, ye0) == [True, 'when', 30, 58, '+ and'] and l145('cond2', 4, ye0) == [True, 'and', 'when', '+ and']
+      and ye0('faces') == 't=Target;me=Self;ally=An ally;noally=No ally;any=Anyone;all=Whole party;foe=An enemy;nofoe=No enemy;foes=Every enemy' and ye0('said') == 'no enemy has mark',
+      (l145('cond1', 5, ye0), l145('cond2', 4, ye0), ye0('faces'), ye0('said')))
+check('145j A RULE WITH NO WHOM (Withdraw) has no "on"', l145('noOn', 2, ye0) == [False, False], l145('noOn', 2, ye0))
+check('145k "COPY FROM" stands in the rules\' heading, left of the order\'s menu; it offers the one other card with rules of its own, with how many of them this card can use (two of three: it cannot do the third\'s ability)',
+      l145('pill', 3, ye0) == [True, 'Copy from', True] and ye0('opts') == 'true:Pal Two  2' and l145('can3', 2, ye0) == [True, False], (l145('pill', 3, ye0), ye0('opts')))
+check('145l COPIED: the two rules this card can use, in their order, their conditions with them, and the order of trying; the rule of what it cannot do is left behind; the other card\'s rules are untouched',
+      ye0('got1') == 2 and ye0('after1') == '{1={c={1={s=nofoe,t=has,v=mark}},d=strike,to=weak},2={c={1={s=me,t=hp,v=lt25}},d=withdraw}}' and ye0('ro1') == 1
+      and ye0('kept') == '{1={c={},d=expose},2={c={1={s=nofoe,t=has,v=mark}},d=strike,to=weak},3={c={1={s=me,t=hp,v=lt25}},d=withdraw}}', (ye0('got1'), ye0('after1'), ye0('ro1'), ye0('kept')))
+check('145m RULES OF ITS OWN ARE ASKED FOR TWICE: the first pick changes nothing and says so, the same pick again copies; another card\'s page opened in between and it is asked anew',
+      ye0('got2') == 'ask' and 'Again to confirm' in str(ye0('line2')) and 'Pal Two' in str(ye0('line2')) and ye0('same2') is True and ye0('got3') == 2 and ye0('after3') is True and ye0('got4') == 'ask',
+      (ye0('got2'), ye0('line2'), ye0('same2'), ye0('got3'), ye0('after3'), ye0('got4')))
+check('145n NOTHING IS COPIED from a card with no rules of its own, from the card itself, from no card, or during a fight',
+      l145('none', 3, ye0) == [False, False, False] and ye0('fight') is False, (l145('none', 3, ye0), ye0('fight')))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)

@@ -104,6 +104,35 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE RULES AS SENTENCES; "NO ENEMY", "NO ALLY"; COPY FROM (0.1.1166; tag
+  `stage/before-rules-rework`). The player: "the rules are awkward to work
+  with. additionally, i'm not sure how to do things like "mark an enemy only
+  if no other enemies are marked" - so i think we're missing some
+  capabilities, but also it's challenging to work with the rules
+  themselves"; shown a drawing, then: "Build the rules". Four switches, each
+  nil for the older checks (`fresh()`), each its own way back:
+  `AR.RULE_SAY` (a row: a grip of six dots before the number, what, the
+  word "on", whom; a condition's line begins "when", the next "and"; the
+  pill that adds one says "+ when" / "+ and", was "&"; a condition's who is
+  written in full; `AR.RuleSayMake`, `AR.RuleGripLit`), `AR.PAGE_WIDE` 340
+  (a card's page only, `AR.PageW()`, `AR.PageAx()`; the enemy's page stays
+  300), `AR.WHO_NONE` (whos `nofoe` / `noally` in `AR.WHOS`, `AR.WHO`,
+  `AR.WhoSide`, the branch in the fight's `gates`, `AR.CondSay`: true of
+  NO enemy standing / no OTHER card of the party standing; each such
+  condition asked by itself; with nobody there it holds), `AR.RULE_COPY`
+  ("Copy from" in the rules' heading: `AR.RuleCopyList`, `AR.RuleCopy`,
+  `AR.RuleCopyOpts`, `AR.RuleCopyMenu`, `AR.RuleCopyPick`, `S.copyArmed`:
+  the deck's other cards with rules of their own of which this card can use
+  at least one; the rules it can use, their order, the order of trying;
+  rules of its own asked for twice). CLAUDE'S, told: no "Use" before the
+  ability, conditions a line each, 340 not the drawing's "about 380", "No
+  ally" leaves the card itself out, the x stays an x (no bin), Copy takes
+  only what the card can do. NOT built from the drawing: nothing else was
+  in it. Checks 145a to 145n; 20 bugs put back on the section, 19 caught at
+  once, the other ("a rule of what it cannot do is left behind") after the
+  copying card was made one that cannot do it. UNSEEN IN GAME: every width
+  is reasoned (the row's two menus, "on" and the pill within 316), and
+  whether 340 has room beside the window on the player's screen.
 - THE OUTLINE ICONS TAKEN BACK (0.1.1165). The player, having looked through them in game: "let's revert the icons; i looked through a bunch and i prefer the previous ones en masse." `AR.OUTLINE = nil` in the file: every picture is the addon's own again. `Media/curio/` (93 files) is removed from the repository and the tester zip; `dist/curio_icons.py` stays and writes it anew, and tag `stage/before-rules-rework` has the files. `AR.Art()` stays as the one place a picture's folder is decided. The word "Relic" and the one-grid inventory stay. DO NOT OFFER outline icons again. Test section 143 rewritten (3 checks).
 - ABILITIES AND WEAPONS IN ONE GRID (0.1.1164; tag `stage/before-inventory-merge`; `AR.INV_ONE`, `AR.InvKey`, `AR.InvList`, `AR.InvFilterOpts`, `AR.INV_FILTER`, `AR.InvTray`, `S.ifilter`). The player's list: "the inventory could maybe use a pass - Weapons is also easy to overlook"; drawn in the mockup as one grid with one menu; then, the drawing unanswered: "what are you waiting on word from me for, against the inventory merge?" (nothing but a yes was waited for; taken as one). With the knob on there are NO TABS (the two pills are hidden, `S.inv` is read by nothing): `AR.InvTray` fills the grid from `AR.InvList` = the weapons first (`AR.ArmList`'s order), then the abilities (`AR.AbilList`'s); a tile is a weapon's where what it holds has a kind and no ability. ONE menu (`AR.FilterOpts` / `FilterNow` / `AR:AbilFilter` go its way): "All N", "Weapons N", "Abilities N", then each kind of weapon and each school the bank HOLDS with its count, and the one chosen even at nothing; a kind and a school never share a key (`AR.InvKey`). Dragging, discarding, the quick right click and the hand's tray in a fight are per tile and untouched. CLAUDE'S, told: weapons first (few, and the ones overlooked), a menu of only what is held, "All" as its first word. `AR.INV_ONE = nil` is the two tabs of 0.1.1036 again. The guide's two sentences on the tabs are reworded. Test section 144 (9 checks; 13 bugs put back with `mutq.py`: 12 caught after one check was tightened, the other a doubled safeguard, now taken out). UNSEEN IN GAME.
 - CURIOS' OWN ICONS AS THIN OUTLINES, AND THE WORD IS RELIC (0.1.1163; tag `stage/before-outline-icons`; `AR.OUTLINE`, `AR.Art()`, `dist/curio_icons.py`, `Media/curio/`). The player, of the mockup's pictures: "i like your icons there - they look better than the ones in the addon already", then: "sorry, i switched to Talisman at some point. i like Relic better. Redraw what you can, please." THE WORD: the slot's head and its empty tooltip say "Relic", the guide says "the Relic slot"; nothing on screen says talisman. THE ICONS: all 93 small pictures Arena.lua names (the five stats, the suits, ten schools with their ringed second kind, the effects, twelve weapons, every ability's emblem, the controls and marks) are drawn anew by `dist/curio_icons.py`: strokes 2.2 wide on a 24 grid with round ends and joins, written like an SVG path (M L H V C S Q A Z, flattened and drawn by exact distance), 64 by 64, white with the shape in the alpha, into `Media/curio/` under the SAME file names as the addon's own in `Media/`. `AR.Art()` is the folder a picture is taken from (`AR.OUTLINE = "curio/"`; nil = the addon's own: the way back); 42 places in Arena.lua ask it, `AR.Ico` among them; the round masks, lights and grain stay on `MEDIA`. The main thread's `dist/icons.py` and the rest of the addon are untouched. The drawings are CLAUDE'S OWN, in the mockup's style; none is copied from the icon set the mockup used (fetching that set is a download and was not asked for). Looked at on rendered sheets at 43, 16 and 11 px beside the old ones (`dist/handoff/tools/sheet.py`, local) and six redrawn after the first look. Changed meaning-pictures, told: Strength is a BARBELL (a bent arm in thin outline came out as a blob), the cooldown is an ARROW COMING ROUND (was a spiral), Hex is an EYE WITH LASHES, Fang a single tooth, a school's lasting kind is the school's emblem small INSIDE A RING (was outline against solid), Storm a cloud with a bolt, Iron an anvil, the relic's empty mark a cut gem. A NEW picture's name needs a drawing in the script or shows as nothing: check 143d looks for a file for every name Arena.lua writes. Test section 143 (5 checks; 6 bugs put back with `mutq.py` on sections 142 and 143, each caught). UNSEEN IN GAME: how they read at the game's sizes and in its filtering is the player's to judge.
