@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1138] = {
+        "Trainer: a spell's tooltip now shows what changes from the rank you have also where the new rank adds an effect or is worded another way: new parts in green, changed numbers with their difference, your rank's text below.",
+    },
     [1137] = {
         "Curios: a new card is marked in gold in the deck until you left-click its row.",
         "Curios: a won free-play fight gives an ability about 1 time in 15 when the win was sure, 1 in 6 when it was even, 1 in 3 when it looked lost.",

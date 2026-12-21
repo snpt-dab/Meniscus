@@ -115,38 +115,242 @@ local function knownSpells()
     return known
 end
 
--- Same text with the numbers blanked: two ranks line up when these match.
-local function shape(s) return (s:gsub("%d+%.?%d*", "#")) end
-
--- Old vs new rank text, like an item's stat comparison. Returns:
---   new text with a green "(+15)" after each changed number (the number
---   itself keeps the line's color), and the old text with its changed
---   numbers in red. Nil when the texts don't line up or nothing changed.
-local function compareText(old, new)
-    if type(old) ~= "string" or type(new) ~= "string" or secret(old) or secret(new) then return end
-    if shape(old) ~= shape(new) then return end
+-- ── What changes from the rank you have ───────────────────────────────────
+-- Old against new rank text, like an item's stat comparison: the new text
+-- with a green "(+15)" after each changed number (the number itself keeps
+-- the line's colour), and the old text with its changed numbers in red.
+-- (0.1.1138) Reported with a picture of Mark of the Wild, Rank 2 against
+-- Rank 1: "i'm not seeing the value differential ... like i see for attack
+-- abilities". READ: the two texts were compared only when they were the
+-- same but for their numbers; a rank that ADDS something ("and all
+-- attributes by 3") or says its length another way ("1 hour" for "30 min")
+-- has other words and got nothing at all. Now such a pair is compared WORD
+-- BY WORD (`RK.Other`): words in the same order are lined up, a number
+-- between words that line up gets its "(+15)", words only the new rank has
+-- are green, words only the old rank has are red. A number whose very next
+-- word was swapped for another ("30 min" / "1 hour") is not subtracted: it
+-- is another measure. Texts with under half their words in common are not
+-- marked; the old rank's text is shown as it is. A rank whose text the game
+-- has not loaded yet is asked for and looked at again (`RK.Later`).
+-- WHICH of these Mark of the Wild was is NOT KNOWN (its Rank 1 text was not
+-- on file): MinimalUIDB.rankcmp counts how each comparison went, and
+-- MinimalUIDB.rankwords keeps the two texts of up to eight spells whose
+-- wording differed.
+local RK = {}
+TR.Rank = RK
+RK.NUM = "%d+%.?%d*"
+RK.GREEN, RK.RED, RK.END = "|cff5fd38a", "|cffe06060", "|r"
+RK.ALIKE = 0.5   -- words in common, of the shorter text, for a marking
+RK.TRIES, RK.WAIT = 4, 0.3
+local function rkPlain(v) return type(v) == "string" and not (issecretvalue and issecretvalue(v)) end
+-- The same text with the numbers blanked: two ranks line up when these match.
+function RK.Shape(s) return (s:gsub(RK.NUM, "#")) end
+-- A number as written, less a full stop that only ends the sentence.
+function RK.Cut(s)
+    if s:sub(-1) == "." then return s:sub(1, -2), "." end
+    return s, ""
+end
+function RK.Delta(v, was)
+    local d = v - was
+    return (d == math.floor(d)) and string.format("%+d", d) or string.format("%+.1f", d)
+end
+-- Two texts (or two words) of one shape. Nil when nothing changed.
+function RK.Same(old, new)
     local olds, news = {}, {}
-    for n in old:gmatch("%d+%.?%d*") do olds[#olds + 1] = tonumber(n) end
-    for n in new:gmatch("%d+%.?%d*") do news[#news + 1] = tonumber(n) end
+    for n in old:gmatch(RK.NUM) do olds[#olds + 1] = tonumber((RK.Cut(n))) end
+    for n in new:gmatch(RK.NUM) do news[#news + 1] = tonumber((RK.Cut(n))) end
     local i, changed = 0, false
-    local newOut = new:gsub("%d+%.?%d*", function(s)
+    local newOut = new:gsub(RK.NUM, function(s)
         i = i + 1
-        local v, was = tonumber(s), olds[i]
+        local body, stop = RK.Cut(s)
+        local v, was = tonumber(body), olds[i]
         if not (v and was) or v == was then return s end
         changed = true
-        local d = v - was
-        local ds = (d == math.floor(d)) and string.format("%+d", d) or string.format("%+.1f", d)
-        return string.format("%s |cff5fd38a(%s)|r", s, ds)
+        return body .. " " .. RK.GREEN .. "(" .. RK.Delta(v, was) .. ")" .. RK.END .. stop
     end)
     if not changed then return end
     i = 0
-    local oldOut = old:gsub("%d+%.?%d*", function(s)
+    local oldOut = old:gsub(RK.NUM, function(s)
         i = i + 1
-        if tonumber(s) == news[i] then return s end
-        return "|cffe06060" .. s .. "|r"
+        local body, stop = RK.Cut(s)
+        if tonumber(body) == news[i] then return s end
+        return RK.RED .. body .. RK.END .. stop
     end)
     return newOut, oldOut
 end
+-- A text as its words, each with the space before it and its shape.
+function RK.Words(s)
+    local out = {}
+    for sp, w in s:gmatch("(%s*)(%S+)") do out[#out + 1] = { sp = sp, w = w, k = RK.Shape(w) } end
+    return out
+end
+-- The longest run of words both have in the same order (by shape), the
+-- earliest pairing of equals. to[j] = the old word the new word j lines up
+-- with, from[i] the other way; and how many pairs.
+function RK.Match(a, b)
+    local n, m = #a, #b
+    local L = {}
+    for i = n + 1, 1, -1 do
+        local row = {}
+        L[i] = row
+        for j = m + 1, 1, -1 do
+            if i > n or j > m then row[j] = 0
+            elseif a[i].k == b[j].k then row[j] = L[i + 1][j + 1] + 1
+            else
+                local x, y = L[i + 1][j], row[j + 1]
+                row[j] = x >= y and x or y
+            end
+        end
+    end
+    local to, from, i, j = {}, {}, 1, 1
+    while i <= n and j <= m do
+        if a[i].k == b[j].k then to[j], from[i] = i, j; i, j = i + 1, j + 1
+        elseif L[i + 1][j] >= L[i][j + 1] then i = i + 1
+        else j = j + 1 end
+    end
+    return to, from, L[1] and L[1][1] or 0
+end
+-- Words written out, those marked `tint` in one coloured run each.
+function RK.Join(words, say, tint)
+    local out, open = {}, false
+    for i = 1, #words do
+        local t = words[i]
+        local s = say[i]
+        if s == true then
+            out[#out + 1] = t.sp .. (open and "" or tint) .. t.w
+            open = true
+        else
+            if open then out[#out + 1] = RK.END; open = false end
+            out[#out + 1] = t.sp .. (s or t.w)
+        end
+    end
+    if open then out[#out + 1] = RK.END end
+    return table.concat(out)
+end
+-- Two texts of other wording. Returns the new text marked, the old text
+-- marked; or nil and "apart" (too little in common), nil and "equal".
+function RK.Other(old, new)
+    local a, b = RK.Words(old), RK.Words(new)
+    if #a == 0 or #b == 0 then return nil, "apart" end
+    local to, from, pairs_ = RK.Match(a, b)
+    if pairs_ < RK.ALIKE * math.min(#a, #b) then return nil, "apart" end
+    local sayNew, sayOld, changed = {}, {}, false
+    for j = 1, #b do
+        local i = to[j]
+        if not i then
+            sayNew[j], changed = true, true
+        elseif a[i].w ~= b[j].w then
+            -- (the same place, another number. Not if the very next word was
+            -- swapped for another: "30 min" / "1 hour" is another measure.)
+            local swapped = a[i + 1] and b[j + 1] and not from[i + 1] and not to[j + 1]
+            -- (And a word that differs only by a full stop is no change.)
+            if swapped then
+                sayNew[j], sayOld[i], changed = true, true, true
+            else
+                local n, o = RK.Same(a[i].w, b[j].w)
+                if n then sayNew[j], sayOld[i], changed = n, o, true end
+            end
+        end
+    end
+    for i = 1, #a do
+        if not from[i] then sayOld[i], changed = true, true end
+    end
+    if not changed then return nil, "equal" end
+    return RK.Join(b, sayNew, RK.GREEN), RK.Join(a, sayOld, RK.RED)
+end
+-- The comparison: new text marked (or nil), old text (marked, or as it is),
+-- and how it went, in the record's words.
+RK.HOW = {
+    wait = "no text yet for one of the two ranks: the game was asked for it",
+    none = "no text for one of the two ranks",
+    same = "the same wording: numbers compared",
+    equal = "the two ranks read the same: nothing to mark",
+    other = "other wording: compared word by word",
+    apart = "other wording, too little in common: the old rank's text shown as it is",
+}
+function RK.Compare(old, new)
+    if not (rkPlain(old) and rkPlain(new)) then return nil, nil, "none" end
+    if old == "" or new == "" then return nil, nil, "wait" end
+    if RK.Shape(old) == RK.Shape(new) then
+        local n, o = RK.Same(old, new)
+        if n then return n, o, "same" end
+        return nil, nil, "equal"
+    end
+    local n, o = RK.Other(old, new)
+    if n then return n, o, "other" end
+    if o == "apart" then return nil, old, "apart" end
+    return nil, nil, "equal"
+end
+function RK.Note(how, name, old, new)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    local t = db.rankcmp
+    if type(t) ~= "table" then t = {}; db.rankcmp = t end
+    local what = RK.HOW[how] or tostring(how)
+    t[what] = (t[what] or 0) + 1
+    if (how == "other" or how == "apart") and rkPlain(name) then
+        local w = db.rankwords
+        if type(w) ~= "table" then w = {}; db.rankwords = w end
+        local n = 0
+        for _ in pairs(w) do n = n + 1 end
+        if w[name] or n < 8 then w[name] = old .. " || " .. new end
+    end
+end
+-- Written into a tooltip that already shows the new rank. `e` is the
+-- trainer's line (`have` = the rank you know: n, id), `describe` the game's
+-- call for a spell's text. Answers how it went (nil: nothing to compare).
+function RK.Write(tip, e, describe)
+    local have = e.have
+    if e.rank and rkPlain(e.rank) then
+        tip:AddLine(e.rank .. (have and have.n > 0 and ("  (you have Rank " .. have.n .. ")") or ""), 0.6, 0.6, 0.65)
+    end
+    if not (have and have.id and e.spellID and have.id ~= e.spellID and describe) then return nil end
+    local okO, old = pcall(describe, have.id)
+    local okN, new = pcall(describe, e.spellID)
+    old, new = okO and old or nil, okN and new or nil
+    local newOut, oldOut, how = RK.Compare(old, new)
+    RK.Note(how, e.name, old, new)
+    if newOut then
+        -- The changes go into the tooltip's own (yellow) description line.
+        local target, placed = RK.Shape(new), false
+        local name = tip.GetName and tip:GetName()
+        for l = 1, (name and tip:NumLines() or 0) do
+            local fs = _G[name .. "TextLeft" .. l]
+            local t = fs and fs:GetText()
+            if rkPlain(t) and RK.Shape(t) == target then
+                fs:SetText(newOut)
+                placed = true
+                break
+            end
+        end
+        if not placed then tip:AddLine(newOut, 1, 0.82, 0, true) end
+    end
+    if oldOut then
+        -- The rank you have follows below, what it loses in red.
+        tip:AddLine(" ")
+        tip:AddLine(have.n > 0 and ("Rank " .. have.n .. ":") or "What you know now:", 0.6, 0.6, 0.65)
+        tip:AddLine(oldOut, 0.85, 0.85, 0.88, true)
+    end
+    return how
+end
+-- A text not loaded yet: ask the game for both ranks and look again while
+-- the mouse is still on that row.
+function RK.Later(row, e, again)
+    row.rankTry = (row.rankTry or 0) + 1
+    if row.rankTry > RK.TRIES then return false end
+    local ask = C_Spell and C_Spell.RequestLoadSpellData
+    if ask then
+        pcall(ask, e.have.id)
+        pcall(ask, e.spellID)
+    end
+    C_Timer.After(RK.WAIT, function()
+        if row.entry ~= e then return end
+        local ok, mine = pcall(GameTooltip.IsOwned, GameTooltip, row)
+        if ok and mine then again(row) end
+    end)
+    return true
+end
+-- ── end of what changes from the rank you have
 
 -- ── Data ──────────────────────────────────────────────────────────────────
 -- A profession's own next level ("Expert Mining") is not one more recipe:
@@ -315,33 +519,8 @@ local function makeRow(i)
         ns.TipAnchor(self)
         if not pcall(GameTooltip.SetTrainerService, GameTooltip, e.index) then GameTooltip:SetText(e.name) end
         -- Rank, and what changes from the rank you have.
-        local have = e.have
-        if e.rank and not secret(e.rank) then
-            GameTooltip:AddLine(e.rank .. (have and have.n > 0 and ("  (you have Rank " .. have.n .. ")") or ""), 0.6, 0.6, 0.65)
-        end
-        if have and have.id and e.spellID and have.id ~= e.spellID then
-            local GD = C_Spell and C_Spell.GetSpellDescription
-            local newOut, oldOut = compareText(call(GD, have.id), call(GD, e.spellID))
-            if newOut then
-                -- The changes go into the tooltip's own (yellow) description
-                -- line; the rank you have follows below, its old numbers red.
-                local target = shape(call(GD, e.spellID))
-                local placed = false
-                for l = 1, GameTooltip:NumLines() do
-                    local fs = _G["GameTooltipTextLeft" .. l]
-                    local t = fs and fs:GetText()
-                    if type(t) == "string" and not secret(t) and shape(t) == target then
-                        fs:SetText(newOut)
-                        placed = true
-                        break
-                    end
-                end
-                if not placed then GameTooltip:AddLine(newOut, 1, 0.82, 0, true) end
-                GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(have.n > 0 and ("Rank " .. have.n .. ":") or "What you know now:", 0.6, 0.6, 0.65)
-                GameTooltip:AddLine(oldOut, 0.85, 0.85, 0.88, true)
-            end
-        end
+        local how = RK.Write(GameTooltip, e, C_Spell and C_Spell.GetSpellDescription)
+        if how == "wait" then RK.Later(self, e, self:GetScript("OnEnter")) else self.rankTry = nil end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function(self)
@@ -349,6 +528,7 @@ local function makeRow(i)
         if e and not e.header then
             self.ring(T.border[1], T.border[2], T.border[3], 1); self.fill(unpack(CARD))
         end
+        self.rankTry = nil
         GameTooltip:Hide()
     end)
     r:SetScript("OnClick", function(self)
