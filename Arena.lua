@@ -777,8 +777,55 @@ end
 -- (`f.says`), anyone else's as AR.StatOf has it.
 function AR.StatSaid(f, k)
     local s = (AR.FOE_STATS and type(f) == "table" and type(f.says) == "table") and f.says[k] or nil
-    if plain(s) then return max(1, floor(s + 0.5)) end
-    return AR.StatOf(f, k)
+    -- (and what the abilities that are always on give it as its side
+    -- stands: AR.STAT_BUFF)
+    local up = (AR.STAT_BUFF and type(f) == "table" and type(f.sb) == "table" and plain(f.sb[k])) and f.sb[k] or 0
+    if plain(s) then return max(1, floor(s + up + 0.5)) end
+    if up == 0 then return AR.StatOf(f, k) end
+    local v = type(f.stats) == "table" and f.stats[k] or nil
+    return v and max(1, floor(v + up + 0.5)) or nil
+end
+-- A STAT ON THE TABLE SAYS WHAT THE FIGHT WILL USE (0.1.1144; `AR.STAT_BUFF
+-- = nil`: the card's own, as before). The player, with a picture of a card
+-- of Agility 10 that has Drill ("Agility +1.5 for each other Humanoid in
+-- the party"): "i have 4 other humanoids in my party - this guy's AGI
+-- score should raise up to reflect the ability buff IMO". The fight has
+-- always counted it (who moves first, who is missed: AR.PassOf); the card
+-- said its own number. So a card standing on the table says its Agility
+-- with what the always-on abilities of its side give it AS THE SIDE
+-- STANDS: worked out by the fight's own sums (AR.PassSet, AR.KinCount,
+-- AR.PassOf) at full health before the first turn, so what needs a hurt
+-- card or a fallen one adds nothing yet. Its number is green, as one with
+-- points placed is, and its tooltip's dodge is counted from it. Agility is
+-- the one stat such an ability gives (`AR.STAT_BUFF.keys`). NOT on the
+-- card's page or in the deck's rows: those are the card by itself, where
+-- points are placed. Claude's: all of it. Nothing of a fight changes.
+AR.STAT_BUFF = { keys = { "agi" } }
+function AR.StatBuffs(list)
+    local B = AR.STAT_BUFF
+    if type(list) ~= "table" then return false end
+    for _, f in ipairs(list) do
+        if type(f) == "table" then f.sb = nil end
+    end
+    local n, st = #list, {}
+    if not B or n == 0 then return false end
+    for i, f in ipairs(list) do
+        if type(f) ~= "table" or not plain(f.hp) then return false end
+        st[i] = { hp = f.hp, max = f.hp, fx = {}, tick = 0, weak = 0, hexed = 0 }
+    end
+    if not AR.PassSet(list, n, st) then return false end
+    AR.KinCount(list, n, st)
+    local any = false
+    for i, f in ipairs(list) do
+        for _, k in ipairs(B.keys) do
+            local up = AR.PassOf(st, i, k)
+            if plain(up) and up ~= 0 then
+                f.sb = f.sb or {}
+                f.sb[k], any = up, true
+            end
+        end
+    end
+    return any
 end
 -- How often a blow at `f` misses (a spell never does).
 function AR.MissAt(f, hexed)
@@ -2835,6 +2882,98 @@ end
 -- The same of a card's rules as its page lists them.
 function AR.RuleStops(card, f)
     return AR.RulesDead(AR.RuleList(card, f), AR.RuleAsIs(card))
+end
+-- A RULE THE ONES ABOVE IT LEAVE NO TURN (0.1.1144; `AR.STARVE = nil`:
+-- none marked). The player: "is it going to become a weird contention
+-- between cooldowns and automation rules, to where a short cooldown
+-- happens often enough that if i have 4 abilities, maybe one on a higher
+-- number rule (lower on the priority list) will never fire?" It can: each
+-- turn a card takes the first rule that is ready and fits, an ability of
+-- cooldown 2 is ready every second turn, one of 3 every third, and where
+-- the rules above take every turn the ones under them are never looked at
+-- (2 and 2 over anything; 2, 3 and 4 over a fourth). Nothing said so. Told
+-- with the numbers, and asked whether to mark it: "Mark it". So such a
+-- rule is marked as one under a rule nothing gets past is: its number red,
+-- its menus dim, "Never used" when pointed at, with the rules that take
+-- the turns; dull red in the card's tooltip.
+-- ONLY WHAT IS CERTAIN IS MARKED. A rule is counted as taking its turn
+-- every time it is ready only where nothing can stop it (AR.AbilSure): it
+-- asks nothing (no condition), and what it does is a blow at an enemy that
+-- needs nothing of the enemy or of the card: not a stun (an enemy stunned
+-- is wary of the next), not an affliction with no blow to it, not a
+-- healing or a shield, nothing that needs the front row. Every other rule
+-- is taken to leave the turn free. The turns are played out from the
+-- fight's first, `turns` of them (a fight's most); a rule reached even
+-- once is not marked. An Attack rule is never marked by this: a card's
+-- further turn in a round is an Attack whatever is ready. Nothing in a
+-- fight makes a cooldown longer, so the fight can only be worse for the
+-- rule than this count. Claude's: all of it.
+AR.STARVE = { turns = 60 }
+function AR.AbilSure(d)
+    local ab = AR.ABIL[d or ""]
+    if type(ab) ~= "table" or ab.always or not plain(ab.cd) or ab.cd <= 0 then return false end
+    if not ab.art then return d == "bolt" end
+    local to = ab.to or "foe"
+    if (to ~= "foe" and to ~= "foes") or ab.guard or ab.stun or ab.burst then return false end
+    return (ab.hit or not ab.on) and true or false
+end
+-- Of a list of rules: { [a rule that gets no turn] = the rules that take
+-- them, in their places }.
+function AR.RulesStarved(rules, asIs)
+    local out, V = {}, AR.STARVE
+    rules = type(rules) == "table" and rules or {}
+    if type(V) ~= "table" then return out end
+    local order, dead = AR.RuleOrder(rules, asIs), AR.RulesDead(rules, asIs)
+    local sure, cd, reached, any = {}, {}, {}, false
+    for _, i in ipairs(order) do
+        local r = AR.RuleNew(rules[i])
+        if r and not dead[i] and #r.c == 0 and AR.AbilSure(r.d) then sure[i], any = r.d, true end
+    end
+    if not any then return out end
+    for _ = 1, plain(V.turns) and V.turns or 60 do
+        for d, v in pairs(cd) do
+            if v > 0 then cd[d] = v - 1 end
+        end
+        for _, i in ipairs(order) do
+            if dead[i] then break end
+            reached[i] = true
+            local d = sure[i]
+            if d and (cd[d] or 0) == 0 then
+                cd[d] = AR.ABIL[d].cd
+                break
+            end
+            if AR.RuleBlocks(rules[i]) then break end
+        end
+    end
+    for k, i in ipairs(order) do
+        local r = AR.RuleNew(rules[i])
+        if r and not reached[i] and not dead[i] and r.d ~= "strike" and r.d ~= "withdraw" then
+            local by = {}
+            for n = 1, k - 1 do
+                if sure[order[n]] then by[#by + 1] = order[n] end
+            end
+            table.sort(by)
+            out[i] = by
+        end
+    end
+    return out
+end
+-- Both: a rule under one nothing gets past, and one that gets no turn.
+function AR.RulesNever(rules, asIs)
+    local out = {}
+    for i, v in pairs(AR.RulesDead(rules, asIs)) do out[i] = v end
+    for i, v in pairs(AR.RulesStarved(rules, asIs)) do
+        if out[i] == nil then out[i] = v end
+    end
+    return out
+end
+-- "1 and 2", "1, 2 and 3".
+function AR.RuleNums(list)
+    local s = ""
+    for k, v in ipairs(type(list) == "table" and list or {}) do
+        s = s .. (k == 1 and "" or (k == #list and " and " or ", ")) .. tostring(v)
+    end
+    return s
 end
 function AR.RuleAsIs(card)
     return type(card) == "table" and card.ro == 1 or false
@@ -7814,8 +7953,8 @@ end
 function AR.RuleLines(f)
     local lines = {}
     -- (a rule under one nothing gets past: the whole line in a dull red,
-    -- see A RULE NOTHING GETS PAST)
-    local dead = AR.RulesDead(f.rules, f.asIs)
+    -- see A RULE NOTHING GETS PAST; and one that gets no turn, AR.STARVE)
+    local dead = AR.RulesNever(f.rules, f.asIs)
     local rules = f.rules or {}
     for i = 1, #rules do
         local r = rules[i]
@@ -8049,7 +8188,7 @@ function AR.StatRowFill(c, f, card)
     for _, chip in ipairs(c.statChips) do
         local v = AR.StatSaid(f, chip.k)
         chip.fs:SetText(v and tostring(v) or "")
-        local col = (pts and pts[chip.k] > 0) and GREEN or T.text
+        local col = ((pts and pts[chip.k] > 0) or (AR.STAT_BUFF and type(f) == "table" and type(f.sb) == "table" and plain(f.sb[chip.k]) and f.sb[chip.k] > 0)) and GREEN or T.text
         chip.fs:SetTextColor(col[1], col[2], col[3])
         any = any or v ~= nil
     end
@@ -8090,8 +8229,9 @@ function AR.Marks(f)
             idle[d] = unused or nil
         end
     end
-    -- (what stands under a rule nothing gets past is as good as in no rule)
-    local dead = AR.RulesDead(f.rules, f.asIs)
+    -- (what stands under a rule nothing gets past is as good as in no
+    -- rule; so is what gets no turn, AR.STARVE)
+    local dead = AR.RulesNever(f.rules, f.asIs)
     for i, r in ipairs(type(f.rules) == "table" and f.rules or {}) do add(r.d, dead[i] and true or nil) end
     if type(f.keys) == "table" then
         -- (what is always on is not "used by no rule": it has none to be in)
@@ -8272,7 +8412,9 @@ function AR.StatLines(f, card)
     -- (no dash before the number, 0.1.1045; the player, of "Attack Base -
     -- 12": "my dash is reading like a minus/negative. that's my bad")
     line("str", "Attack Base " .. f.atk)
-    line("agi", "Dodge " .. floor(AR.MissAt(f) * 100 + 0.5) .. "%")
+    -- (on the table: with what its side's always-on abilities give it, AR.STAT_BUFF)
+    local upAgi = (AR.STAT_BUFF and type(f.sb) == "table" and plain(f.sb.agi)) and f.sb.agi or 0
+    line("agi", "Dodge " .. floor(AR.MissAt(upAgi ~= 0 and { dodge = (f.dodge or 0) + upAgi * AR.DODGE_PT } or f) * 100 + 0.5) .. "%")
     line("sta", "Health " .. f.hp)
     line("int", AR.StatUsed(f, "int") and ("Spell Base " .. floor(f.spell * 1.6 + 0.5)) or "No spell yet")
     line("spi", AR.StatUsed(f, "spi") and ("Healing Base " .. f.heal) or "No healing yet")
@@ -9742,6 +9884,14 @@ function AR.AbilHead(b, w)
     b.lvl:ClearAllPoints()
     b.lvl:SetPoint("LEFT", b.name, "RIGHT", H.gap, 0)
 end
+-- AN ABILITY CARD'S FOOT STANDS CLEAR OF ITS LINE (0.1.1144; `AR.ABIL_FOOT`:
+-- how far over the card's lower edge the foot's icons stand; 5 until now,
+-- one over the line of its level). The player, with a picture of two
+-- cards of the loadout: "can we shift the icons up slightly on these
+-- ability cards?" Read as the row at the foot (cooldown, what it does,
+-- whom it goes to, its stat), which sat on the line; the emblem in the
+-- middle is where it was. By two: Claude's.
+AR.ABIL_FOOT = 7
 local function makeAbilCard(parent)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(AC_W, AC_H)
@@ -9793,7 +9943,8 @@ local function makeAbilCard(parent)
     b.turn = b:CreateTexture(nil, "ARTWORK")
     b.turn:SetTexture(MEDIA .. "micro_hearth.tga")
     b.turn:SetSize(10, 10)
-    b.turn:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 4, 5)
+    local FY = AR.ABIL_FOOT or 5
+    b.turn:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 4, FY)
     b.turn:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
     b.cd = text(b, 8, true, T.textDim)
     b.cd:SetPoint("LEFT", b.turn, "RIGHT", 1, 0)
@@ -9801,16 +9952,16 @@ local function makeAbilCard(parent)
     -- colour; a second skull behind the first where it is every enemy)
     b.does = b:CreateTexture(nil, "ARTWORK")
     b.does:SetSize(9, 9)
-    b.does:SetPoint("BOTTOM", b, "BOTTOM", -4, 5)
+    b.does:SetPoint("BOTTOM", b, "BOTTOM", -4, FY)
     b.to2 = b:CreateTexture(nil, "BORDER")
     b.to2:SetSize(9, 9)
-    b.to2:SetPoint("BOTTOM", b, "BOTTOM", 10, 5)
+    b.to2:SetPoint("BOTTOM", b, "BOTTOM", 10, FY)
     b.to = b:CreateTexture(nil, "ARTWORK")
     b.to:SetSize(9, 9)
-    b.to:SetPoint("BOTTOM", b, "BOTTOM", 6, 5)
+    b.to:SetPoint("BOTTOM", b, "BOTTOM", 6, FY)
     b.stat = b:CreateTexture(nil, "ARTWORK")
     b.stat:SetSize(10, 10)
-    b.stat:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 5)
+    b.stat:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, FY)
     b.plus = text(b, 16, true, T.textDim)
     b.plus:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.plus:SetText("+")
@@ -10384,14 +10535,18 @@ function AR.RuleRowWarn(row, i, card, f)
     local d = r and r.d or "none"
     local stop = AR.RuleStops(card, f)[i]
     local a = AR.Bank()
+    -- (the rules above it take every turn: AR.STARVE)
+    local starved = (not stop and AR.STARVE) and AR.RulesStarved(AR.RuleList(card, f), AR.RuleAsIs(card))[i] or nil
     if stop then why, by = "dead", stop
+    elseif starved then why, by = "starved", starved
     elseif d ~= "none" and AR.RowNeed(d) == "front" and a and a.back[card.u] then why = "row" end
     row.warnWhy, row.warnBy = why, by
-    local col = why == "dead" and RED or (why and GOLD or T.textDim)
+    local never = why == "dead" or why == "starved"
+    local col = never and RED or (why and GOLD or T.textDim)
     if S.rdrag == i then col = T.text end
     row.num:SetTextColor(col[1], col[2], col[3])
-    row.act:SetAlpha(why == "dead" and 0.4 or 1)
-    row.to:SetAlpha(why == "dead" and 0.4 or 1)
+    row.act:SetAlpha(never and 0.4 or 1)
+    row.to:SetAlpha(never and 0.4 or 1)
     return why, by
 end
 function AR.RuleGripTip(row)
@@ -10399,6 +10554,9 @@ function AR.RuleGripTip(row)
     if row.warnWhy == "dead" then
         t[#t + 1] = { "Never used", RED[1], RED[2], RED[3] }
         t[#t + 1] = { "Rule " .. tostring(row.warnBy) .. " always fits", 0.86, 0.86, 0.9 }
+    elseif row.warnWhy == "starved" then
+        t[#t + 1] = { "Never used", RED[1], RED[2], RED[3] }
+        t[#t + 1] = { "Rules " .. AR.RuleNums(row.warnBy) .. " take every turn", 0.86, 0.86, 0.9 }
     elseif row.warnWhy == "row" then
         t[#t + 1] = { "Front row only", GOLD[1], GOLD[2], GOLD[3] }
     end
@@ -10782,6 +10940,9 @@ function AR.Setup(a)
         if not S.boss then a.meet = nil end
     end
     AR.foeSpots = AR.Spots(S.boss and S.boss.list or nil)
+    -- (what each side's always-on abilities give its cards' stats, as shown)
+    pcall(AR.StatBuffs, S.party)
+    if S.boss then pcall(function() AR.StatBuffs(AR.FoesOf(S.boss)) end) end
 end
 
 -- Everything on the window that follows the state.

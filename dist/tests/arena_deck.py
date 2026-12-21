@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -13119,6 +13119,130 @@ check('124c it is done when the table is set up and said in one line, once',
       te1('table4[1]') is True and te1('table4[2]') is True and te1('table4[3]') == 'bolt' and te1('table4[4]') == 1 and '2 cards that had an ability of their own gave back the one they drew.' in (te1('table4[5]') or '') and te1('table4[6]') == 0
       and '1 card that had an ability of its own gave back the one it drew.' in (te1('one') or ''),
       ([te1('table4[%d]' % i) for i in range(1, 7)], te1('one')))
+# 125. A RULE THE ONES ABOVE IT LEAVE NO TURN IS MARKED (0.1.1144). The player: "is it going to become a weird contention between cooldowns and automation rules, to where a short cooldown happens often enough that if i have 4 abilities, maybe one on a higher number rule (lower on the priority list) will never fire?"; told it can, and asked: "Mark it".
+sq = fresh(ZB, three=False)
+se1, sx1 = sq.eval, sq.execute
+sx1("""
+knob125 = AR.STARVE == nil
+function R(...) local t = {}; for _, d in ipairs({ ... }) do t[#t + 1] = { d = d, c = {} } end; return t end
+function show(m) local ks, out = {}, {}; for i in pairs(m) do ks[#ks + 1] = i end; table.sort(ks); for _, i in ipairs(ks) do out[#out + 1] = i .. "<" .. (type(m[i]) == "table" and table.concat(m[i], "+") or tostring(m[i])) end; return table.concat(out, " ") end
+off = show(AR.RulesStarved(R("needle", "exploit", "gash")))
+AR.STARVE = STARVE
+cds = { AR.ABIL.needle.cd, AR.ABIL.exploit.cd, AR.ABIL.gash.cd, AR.ABIL.maul.cd, AR.ABIL.pounce.cd, AR.ABIL.tempest.cd, STARVE.turns }
+sure = { AR.AbilSure("bolt"), AR.AbilSure("needle"), AR.AbilSure("gash"), AR.AbilSure("tempest"), AR.AbilSure("stun"), AR.AbilSure("venom"), AR.AbilSure("mend"), AR.AbilSure("guard"), AR.AbilSure("frenzy"), AR.AbilSure("howl"), AR.AbilSure("daze"), AR.AbilSure("fester"), AR.AbilSure("heft"), AR.AbilSure("strike"), AR.AbilSure(nil), AR.AbilSure("lickwounds"), AR.AbilSure("rally"), AR.AbilSure("quicken"), AR.AbilSure("ram"), AR.AbilSure("freeze"), AR.AbilSure("smoke"), AR.AbilSure("jinx"), AR.AbilSure("omen") }
+s = {
+  show(AR.RulesStarved(R("needle", "exploit", "gash"))),
+  show(AR.RulesStarved(R("needle", "gash", "pounce", "tempest"))),
+  show(AR.RulesStarved(R("gash", "maul", "pounce", "tempest"))),
+  show(AR.RulesStarved(R("tempest", "pounce", "gash", "needle"))),
+  show(AR.RulesStarved(R("needle", "exploit", "strike"))),
+  show(AR.RulesStarved(R("stun", "needle", "exploit", "gash"))),
+  show(AR.RulesStarved(R("stun", "venom", "gash"))),
+  show(AR.RulesStarved(R("strike", "needle", "exploit", "gash"))),
+  show(AR.RulesStarved(R("needle", "exploit", "mend", "guard"))),
+  show(AR.RulesStarved(R("needle", "gash"))),
+  show(AR.RulesStarved(nil)), show(AR.RulesStarved({})),
+}
+-- (a rule that asks something leaves the turn free)
+cond = R("needle", "exploit", "gash"); cond[1] = { w = "any50", d = "needle" }; nc = #AR.RuleNew(cond[1]).c; s[13] = show(AR.RulesStarved(cond))
+-- (as listed: what stands under an Attack that always fits is that rule's, not this one's)
+listed = R("needle", "exploit", "gash", "strike", "pounce")
+s[14] = show(AR.RulesStarved(listed, true)); s[15] = show(AR.RulesDead(listed, true)); s[16] = show(AR.RulesNever(listed, true)); s[17] = show(AR.RulesStarved(R("strike", "needle", "exploit", "gash"), true))
+-- (how many turns are played out: one reached on the fourth is not marked)
+AR.STARVE = { turns = 3 }; s[18] = show(AR.RulesStarved(R("needle", "gash", "pounce"))); AR.STARVE = { turns = 4 }; s[19] = show(AR.RulesStarved(R("needle", "gash", "pounce"))); AR.STARVE = STARVE
+nums = { AR.RuleNums({ 1, 2 }), AR.RuleNums({ 1, 2, 3 }), AR.RuleNums({ 4 }), AR.RuleNums(nil) }
+-- on the page
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows
+a.deck = {}; a.party = {}; a.back = {}
+c = AR.Add(a, { id = 103, q = 5 }, true)
+for _, d in ipairs({ "needle", "exploit", "gash" }) do AR.AbilGive(a, AR.AbilNew(a, d), nil, nil, c) end
+c.r = R("needle", "exploit", "gash"); S.pin = c.u; AR:Refresh()
+f = AR.OfCard(c, 1)
+page = { #c.ab, tostring(RW[1].warnWhy), tostring(RW[2].warnWhy), tostring(RW[3].warnWhy), type(RW[3].warnBy) == "table" and table.concat(RW[3].warnBy, "+"), RW[3].act.alpha, RW[1].act.alpha, RW[3].num.color[1] > RW[1].num.color[1], RW[3].num.color[2] < RW[1].num.color[2] }
+tip = AR.RuleGripTip(RW[3]); tips = { tip[1][1], tip[2][1], tip[3][1], #tip, #AR.RuleGripTip(RW[1]) }
+lines = AR.RuleLines(f); dull = string.format("|cff%02x%02x%02x", AR.RULE_DEAD[1] * 255, AR.RULE_DEAD[2] * 255, AR.RULE_DEAD[3] * 255)
+line = { #lines, lines[3]:sub(1, #dull) == dull, lines[1]:sub(1, #dull) == dull }
+-- (the long one first: every rule gets its turns)
+c.r = R("gash", "needle", "exploit"); AR:Refresh(); fixed = { tostring(RW[1].warnWhy), tostring(RW[2].warnWhy), tostring(RW[3].warnWhy), RW[3].act.alpha }
+AR.STARVE = nil; c.r = R("needle", "exploit", "gash"); AR:Refresh(); none = { tostring(RW[3].warnWhy), RW[3].act.alpha }; AR.STARVE = STARVE
+""")
+check('125a older checks stand with nothing marked',
+      se1('knob125') is True and se1('off') == '', se1('off'))
+check('125b what takes its turn every time it is ready: a blow at an enemy that needs nothing of it; not a stun (with a blow or without), an affliction with no blow at one enemy or at all of them, a healing or a help to oneself or the party, a shield, what is always on, or an Attack',
+      all(se1('sure[%d]' % i) is True for i in range(1, 5)) and all(se1('sure[%d]' % i) is False for i in range(5, 24)) and [se1('cds[%d]' % i) for i in range(1, 8)] == [2, 2, 3, 3, 4, 5, 60],
+      ([se1('sure[%d]' % i) for i in range(1, 24)], [se1('cds[%d]' % i) for i in range(1, 8)]))
+check('125c a rule the ones above leave no turn, with the rules that take them: two of cooldown 2 over anything; 2, 3 and 4 over a fourth; not 3, 3, 4, 5; not the same four with the long ones first; an Attack rule is never marked; a rule that may not fit (a stun, a poison, a healing, a shield) is passed over and takes no turn; abilities are tried before an Attack listed first',
+      se1('s[1]') == '3<1+2' and se1('s[2]') == '4<1+2+3' and se1('s[3]') == '' and se1('s[4]') == '' and se1('s[5]') == '' and se1('s[6]') == '4<2+3' and se1('s[7]') == '' and se1('s[8]') == '4<2+3'
+      and se1('s[9]') == '3<1+2 4<1+2' and se1('s[10]') == '' and se1('s[11]') == '' and se1('s[12]') == '',
+      [se1('s[%d]' % i) for i in range(1, 13)])
+check('125d only what is certain: a rule that asks something leaves the turn free; as listed, what stands under an Attack that always fits is that rule\'s; a rule reached even once in the turns played out is not marked',
+      se1('nc') >= 1 and se1('s[13]') == '' and se1('s[14]') == '3<1+2' and se1('s[15]') == '5<4' and se1('s[16]') == '3<1+2 5<4' and se1('s[17]') == '' and se1('s[18]') == '3<1+2' and se1('s[19]') == ''
+      and [se1('nums[%d]' % i) for i in range(1, 5)] == ['1 and 2', '1, 2 and 3', '4', ''],
+      ([se1('s[%d]' % i) for i in range(13, 20)], se1('nc'), [se1('nums[%d]' % i) for i in range(1, 5)]))
+check('125e on the card\'s page its number is red and its menus dim, as under a rule nothing gets past; pointed at, "Never used" and the rules that take every turn; in the card\'s tooltip its line is dull red; with the long one first nothing is marked; switched off, nothing',
+      se1('page[1]') == 3 and se1('page[2]') == 'nil' and se1('page[3]') == 'nil' and se1('page[4]') == 'starved' and se1('page[5]') == '1+2' and se1('page[6]') == 0.4 and se1('page[7]') == 1 and se1('page[8]') is True and se1('page[9]') is True
+      and se1('tips[1]') == 'Never used' and se1('tips[2]') == 'Rules 1 and 2 take every turn' and se1('tips[3]') == 'Drag to reorder' and se1('tips[4]') == 3 and se1('tips[5]') == 1
+      and se1('line[1]') == 3 and se1('line[2]') is True and se1('line[3]') is False
+      and [se1('fixed[%d]' % i) for i in range(1, 5)] == ['nil', 'nil', 'nil', 1] and se1('none[1]') == 'nil' and se1('none[2]') == 1,
+      ([se1('page[%d]' % i) for i in range(1, 10)], [se1('tips[%d]' % i) for i in range(1, 6)], [se1('line[%d]' % i) for i in range(1, 4)], [se1('fixed[%d]' % i) for i in range(1, 5)], [se1('none[%d]' % i) for i in range(1, 3)]))
+# 126. AN ABILITY CARD'S FOOT STANDS CLEAR OF ITS LINE (0.1.1144). The player, with a picture of two cards of the loadout: "can we shift the icons up slightly on these ability cards?"
+fq = fresh(ZB, three=False)
+fe1, fx1 = fq.eval, fq.execute
+fx1("""
+ns.commands.arena(); win = MeniscusArena; b = win.tray.cards[1]
+foot = { AR.ABIL_FOOT, b.turn.point[5], b.does.point[5], b.to.point[5], b.to2.point[5], b.stat.point[5], b.useBg.point[5] + b.useBg.h, b.h + b.disc.point[5] - b.disc.h, b.turn.h, b.stat.h, b.disc.point[5], b.cd.point[2] == b.turn }
+""")
+check('126a the icons at an ability card\'s foot stand two higher than they did: three over the line of its level, and still under the emblem, which is where it was',
+      fe1('foot[1]') == 7 and all(fe1('foot[%d]' % i) == 7 for i in range(2, 7)) and fe1('foot[2]') - fe1('foot[7]') == 3 and fe1('foot[2]') + max(fe1('foot[9]'), fe1('foot[10]')) < fe1('foot[8]') and fe1('foot[11]') == -20 and fe1('foot[12]') is True,
+      [fe1('foot[%d]' % i) for i in range(1, 13)])
+# 127. A STAT ON THE TABLE SAYS WHAT THE FIGHT WILL USE (0.1.1144). The player, with a picture of a card of Agility 10 that has Drill ("Agility +1.5 for each other Humanoid in the party"): "i have 4 other humanoids in my party - this guy's AGI score should raise up to reflect the ability buff IMO".
+bq = fresh(ZB, three=False)
+be1, bx1 = bq.eval, bq.execute
+bx1("""
+knob127 = AR.STAT_BUFF == nil
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+function party(nn)
+  a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.meet = nil; P = {}
+  for i = 1, nn do P[i] = AR.Add(a, { pc = { n = "Pal " .. i, c = "WARRIOR", l = 5 } }, true); AR.Seat(a, P[i].u) end
+end
+function give(i, d) return AR.AbilGive(a, AR.AbilNew(a, d), nil, nil, P[i]) ~= nil end
+function chip(i) for _, ch in ipairs(C[i].statChips) do if ch.k == "agi" then return ch end end end
+function at(card) for i, c in ipairs(S.cards) do if c == card then return i end end end
+party(5); got = give(1, "drill"); AR:Refresh(); i1 = at(P[1])
+off = { got, S.party[i1].sb == nil, chip(i1).fs.text, AR.StatSaid(S.party[i1], "agi") }
+AR.STAT_BUFF = STAT_BUFF; AR:Refresh(); i1 = at(P[1]); i2 = at(P[2])
+base = AR.StatOf(S.party[i1], "agi")
+five = { S.party[i1].sb.agi, AR.StatSaid(S.party[i1], "agi") - base, chip(i1).fs.text == tostring(base + 6), chip(i1).fs.color[2] > chip(i1).fs.color[1], S.party[i2].sb == nil, chip(i2).fs.text == tostring(AR.StatOf(S.party[i2], "agi")), chip(i2).fs.color[1] == chip(i2).fs.color[2],
+  AR.StatSaid(AR.OfCard(P[1], 1), "agi") == AR.StatOf(AR.OfCard(P[1], 1), "agi"), AR.StatSaid(S.party[i1], "str") == AR.StatOf(S.party[i1], "str"), table.concat(STAT_BUFF.keys, ",") }
+-- (its tooltip: the number, and the dodge counted from it)
+L = AR.StatLines(S.party[i1], P[1]); f = S.party[i1]
+tipL = { L[2][1], L[2][3] - base, L[2][5], "Dodge " .. math.floor(AR.MissAt({ dodge = f.dodge + 6 * AR.DODGE_PT }) * 100 + 0.5) .. "%", "Dodge " .. math.floor(AR.MissAt(f) * 100 + 0.5) .. "%" }
+-- (as the side stands: two fewer of them)
+AR.Seat(a, P[4].u); AR.Seat(a, P[5].u); AR:Refresh(); i1 = at(P[1]); three = { #S.party, S.party[i1].sb.agi, chip(i1).fs.text == tostring(base + 3) }
+-- (alone: nothing)
+party(1); give(1, "drill"); AR:Refresh(); alone = { #S.party, S.party[1].sb == nil }
+-- (one for the whole party, one of its own, one that needs a hurt card)
+party(3); give(1, "tailwind"); give(2, "quicksilver"); give(3, "cornered"); AR:Refresh()
+mix = { S.party[at(P[1])].sb.agi, S.party[at(P[2])].sb.agi, S.party[at(P[3])].sb.agi }
+-- (any list; nothing of a fight reads it)
+stale = { sb = { agi = 9 }, hp = 5, keys = {} }; gave = AR.StatBuffs({ stale })
+bad = { AR.StatBuffs(nil), AR.StatBuffs({}), AR.StatBuffs({ {} }), gave, stale.sb == nil }
+party(5); give(1, "drill"); AR:Refresh(); foe = AR.Fighter(109, 1)
+function fight() local r = AR.Battle(S.party, foe, AR.Rng(7), {}); return r.out .. ":" .. r.rounds .. ":" .. table.concat(r.hp, ",") end
+with = fight(); for _, f in ipairs(S.party) do f.sb = nil end; without = fight()
+""")
+check('127a older checks stand with a card saying its own number',
+      be1('knob127') is True and be1('off[1]') is True and be1('off[2]') is True and be1('off[3]') == str(be1('off[4]')), [be1('off[%d]' % i) for i in range(1, 5)])
+check('127b on the table a card with Drill and four other Humanoids beside it says its Agility six higher, in green; the others say their own; the card by itself (its page, the deck) says its own; no other stat moves',
+      be1('five[1]') == 6 and be1('five[2]') == 6 and all(be1('five[%d]' % i) is True for i in range(3, 10)) and be1('five[10]') == 'agi',
+      [be1('five[%d]' % i) for i in range(1, 11)])
+check('127c its tooltip says the same number, and the dodge is counted from it',
+      be1('tipL[1]') == 'agi' and be1('tipL[2]') == 6 and be1('tipL[3]') == be1('tipL[4]') and be1('tipL[3]') != be1('tipL[5]'), [be1('tipL[%d]' % i) for i in range(1, 6)])
+check('127d as the side stands: with two other Humanoids three higher, alone nothing; an ability for the whole party gives each its two, one of the card\'s own its three, and one that needs a hurt card nothing yet (with the party\'s two)',
+      be1('three[1]') == 3 and be1('three[2]') == 3 and be1('three[3]') is True and be1('alone[1]') == 1 and be1('alone[2]') is True and be1('mix[1]') == 2 and be1('mix[2]') == 5 and be1('mix[3]') == 2,
+      ([be1('three[%d]' % i) for i in range(1, 4)], [be1('alone[%d]' % i) for i in range(1, 3)], [be1('mix[%d]' % i) for i in range(1, 4)]))
+check('127e nothing of a fight changes: the same fight with what is shown and without it; what a card was said to be given is taken off where nothing gives it any more',
+      be1('with') == be1('without') and be1('bad[1]') is False and be1('bad[2]') is False and be1('bad[3]') is False and be1('bad[4]') is False and be1('bad[5]') is True, (be1('with'), be1('without'), [be1('bad[%d]' % i) for i in range(1, 6)]))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
