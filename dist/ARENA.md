@@ -104,6 +104,10 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- "NEAR DEATH" AGAIN (0.1.1185). Told that "Near death" was the "under
+  25%" asked for: "oh craps i didn't even consider "near death" - that's
+  great. thanks! let's revert to near death please". AR.VAL.lt25 and the
+  checks are as before 0.1.1184. CLOSED: do not rename it again.
 - "NEAR DEATH" IS CALLED "UNDER A QUARTER" (0.1.1184; tag
   `stage/before-under-quarter`, set on the commit before it). SEEN IN
   GAME 2026-12-21, a picture of a condition's Health menu (Under half,
