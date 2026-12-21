@@ -104,6 +104,8 @@ function fire(f, e, ...) if f.events and f.events[e] and f.scripts.OnEvent then 
 function M:GetScript(n) return self.scripts[n] end
 function M:CreateFontString() return widget("FontString", nil, self) end
 function M:CreateTexture() return widget("Texture", nil, self) end
+function M:CreateMaskTexture() return widget("MaskTexture", nil, self) end
+function M:AddMaskTexture(m) self.masks = self.masks or {}; self.masks[#self.masks + 1] = m end
 function M:CreateLine() if LINES_BROKEN then error("no line") end; return widget("Line", nil, self) end
 function M:SetStartPoint(...) self.p1 = { ... } end
 function M:SetEndPoint(...) self.p2 = { ... } end
@@ -15182,6 +15184,7 @@ check('153b switched on, a further turn brings Maul a turn nearer: the same furt
 check('153c a card with no further turn is as before, switched on or off',
       ke('cmSlow') == ke('cmSlowOff') and '+' not in ke('cmSlow') and 'maul' in ke('cmSlow'), (ke('cmSlow'), ke('cmSlowOff')))
 
+# (154, since 0.1.1180: ONE picture across the whole board, on the window, the panels and rows' boxes seen through while it shows. The player, with a picture of it inside each panel: "can we have the entire board panel backgrounded with this please as one large background, not separately applied to each container?")
 # 154. THE ZONE'S PICTURE BEHIND A FIGHT (0.1.1176). The player: "can i provide "backgrounds" for the zones and have that fade in on "Set out", and then dissipate upon post-battle report?", and with the first screenshot: "here's Loch Modan". The older checks run with none (fresh()).
 tb = fresh(dice=True)
 be_, bx_ = tb.eval, tb.execute
@@ -15199,28 +15202,49 @@ ZONE_BG.files[land] = "curios_bg_loch_modan"
 AR.Tick(nil, 0.6); home = { win.bg == nil, S.bg, AR.Locked(a) }
 win.go.onClick(); setOut = { S.state, AR.Locked(a) }
 AR.Tick(nil, 0.6); B1, B2 = win.bg and win.bg[1], win.bg and win.bg[2]
-half = { S.bg, #win.bg, B1.shown, B2.shown, B1.file, B1.vcolor[4], B2.vcolor[4], B1.parent == win.partySide, B2.parent == win.bossSide }
+function all7(f) for _, t in ipairs(win.bg) do if not f(t) then return false end end return true end
+function veil() local P, Z, L = win.partySide, win.bossSide, win.lanes; return string.format("%.3f %.3f %.3f %.3f %.3f %.3f", P.fill.c[4], P.edge.c[4], Z.fill.c[4], Z.edge.c[4], L.back.fill.c[4], L.front.edge.c[4]) end
+half = { S.bg, #win.bg, all7(function(t) return t.shown == true end), all7(function(t) return t.parent == win end), B1.file, B1.vcolor[4], all7(function(t) return t.vcolor[4] == B1.vcolor[4] and t.file == B1.file end), veil() }
 AR.Tick(nil, 0.7); full = { S.bg, B1.vcolor[4], B1.vcolor[1], B1.vcolor[2], B1.vcolor[3] }
-function inner(p) return (p.w or 0) - 10, (p.h or 0) - 10 end
-pw, ph = inner(win.partySide); bw, bh = inner(win.bossSide)
-c1, c2 = B1.coord, B2.coord
+bx, by, sw, sh = AR.BgBox(); u0, v0, uw, vh = AR.BgCut(sw, sh, 1)
+P, Z = win.partySide, win.bossSide
+box = { bx == P.point[4], by == -P.point[5], bx + sw == Z.point[4] + Z.w, sh == P.h, sh == Z.h, sw > P.w + Z.w + 100 }
 function near(x, y) return math.abs(x - y) < 1e-9 end
-shape = { near((c1[2] - c1[1]) / pw * 2, (c1[4] - c1[3]) / ph), near((c2[2] - c2[1]) / bw * 2, (c2[4] - c2[3]) / bh), near(c1[3], c2[3]), near(c1[4], c2[4]), c1[1] >= 0 and c1[1] < c1[2], c2[1] > c1[2], c2[2] > c2[1] and c2[2] <= 1, c1[3] >= 0 and c1[4] <= 1,
-  near(c1[1], 1 - c2[2]) }
-gapU = (c2[1] - c1[2]) / ((c1[2] - c1[1]) / pw)
-pts = { B1.points[1][1], B1.points[1][4], B1.points[1][5], B1.points[2][1], B1.points[2][4], B1.points[2][5], B1.layer or B1.drawLayer }
+function px(t) return t.points[1][4] - bx, -t.points[1][5] - by end
+area, fit, shape, onWin = 0, true, true, true
+for _, t in ipairs(win.bg) do
+  local x, y = px(t); local c = t.coord
+  area = area + t.w * t.h
+  fit = fit and near(c[1], u0 + x / sw * uw) and near(c[2], u0 + (x + t.w) / sw * uw) and near(c[3], v0 + y / sh * vh) and near(c[4], v0 + (y + t.h) / sh * vh)
+  shape = shape and near((c[2] - c[1]) / t.w, (c[4] - c[3]) / t.h) and c[1] >= 0 and c[2] <= 1 and c[3] >= 0 and c[4] <= 1
+  onWin = onWin and t.points[1][1] == "TOPLEFT" and t.points[1][2] == win and t.points[1][3] == "TOPLEFT"
+end
+mid = win.bg[1]; mx, my = px(mid)
+parts = { area == sw * sh, fit, shape, onWin, mx == 0 and my == 12 and mid.w == sw and mid.h == sh - 24, mid.masks == nil }
+corners = {}
+for i = 4, 7 do
+  local t = win.bg[i]; local x, y = px(t); local m = t.masks and t.masks[1]
+  corners[#corners + 1] = string.format("%d,%d %dx%d mask %s %d@%d,%d", x == 0 and 0 or 1, y == 0 and 0 or 1, t.w, t.h, m and m.file:match("([%w_]+)%.tga$") or "none", m and m.w or 0, m and (m.points[1][4] - bx - (x == 0 and 0 or sw - 24)) or -1, m and (-m.points[1][5] - by - (y == 0 and 0 or sh - 24)) or -1)
+end
+corners = table.concat(corners, " | ")
+veilFull = veil()
 -- (the fight: it stays)
 win.go.onClick(); AR.Tick(nil, 0.1); fight = { S.state, S.bg, B1.shown, B1.vcolor[4] }
 -- (the report: it goes)
 win.go.onClick(); over = { S.state }
-AR.Tick(nil, 0.4); going = { S.bg, B1.shown, B1.vcolor[4] < 0.85 and B1.vcolor[4] > 0 }
-AR.Tick(nil, 0.5); gone = { S.bg, B1.shown, B2.shown, B1.vcolor[4] }
+AR.Tick(nil, 0.4); going = { S.bg, B1.shown, B1.vcolor[4] < 0.85 and B1.vcolor[4] > 0 }; veilGoing = veil()
+AR.Tick(nil, 0.5); gone = { S.bg, B1.shown, B2.shown, B1.vcolor[4] }; veilGone = veil()
+skinBack = { P.fill.c[1], P.edge.c[1], win.lanes.back.fill.c[1] == AR.LANE_FILL[1], win.lanes.back.edge.c[1] }
 AR.Tick(nil, 0.5); stays = { S.bg, B1.shown }
 -- (the cuts)
 function cut(sw, sh) local u, v, w, h = AR.BgCut(sw, sh, 2); return string.format("%.3f %.3f %.3f %.3f", u, v, w, h) end
 cuts = { cut(200, 100), cut(100, 100), cut(400, 100) }
 -- (a fight in a zone with no picture: none comes)
 ZONE_BG.files[land] = nil; S.state = "fight"; pcall(AR.Tick, nil, 0.1); noFileOut = { S.bg, B1.shown }; ZONE_BG.files[land] = "curios_bg_loch_modan"; S.state = "over"
+-- (a game that makes no masks: the corners' squares are left out, the rest is there)
+S.bg = nil; win.bg = nil; S.bgVeil = nil; S.bgFile = nil; S.state = "fight"; realMask = win.CreateMaskTexture; win.CreateMaskTexture = function() error("no masks") end
+okNM = pcall(AR.Tick, nil, 0.1); noMask = { okNM, #win.bg, win.bg[1].shown, win.bg[3].shown, win.bg[4].shown == true, win.bg[7].shown == true, win.bg[4].dead }
+win.CreateMaskTexture = realMask; S.state = "over"
 -- (a fault costs the picture, not the table)
 S.bg = nil; win.bg = nil; realMake = AR.BgMake; AR.BgMake = function() error("no picture today") end
 S.state = "fight"; ok154 = pcall(AR.Tick, nil, 0.1)
@@ -15243,12 +15267,17 @@ check('154a2 EVERY ZONE\'S PICTURE is a file of the addon made the same way: Dun
       be_('zones154') == 'Dun Morogh=curios_bg_dun_morogh,Loch Modan=curios_bg_loch_modan' and _bad154 == [], (be_('zones154'), _bad154))
 check('154b a zone with no picture has none, at home or in a fight; with one, nothing shows while the party is at home',
       be_('noFile[1]') is True and l145('home', 3, be_) == [True, None, False] and l145('noFileOut', 2, be_) == [0, False], (be_('noFile[1]'), l145('home', 3, be_), l145('noFileOut', 2, be_)))
-h154 = l145('half', 9, be_)
-check('154c SET OUT: the picture comes in over 1.2 seconds, the same file in both panels of the board (the party\'s and the zone\'s), eased, through the colour\'s strength',
-      l145('setOut', 2, be_) == ['ready', True] and h154[0] == 0.5 and h154[1:5] == [2, True, True, 'Interface/AddOns/Meniscus/Media/curios_bg_loch_modan.tga'] and abs(h154[5] - 0.425) < 1e-9 and h154[6] == h154[5] and h154[7:] == [True, True]
-      and l145('full', 5, be_) == [1, 0.85, 1, 1, 1], (l145('setOut', 2, be_), h154, l145('full', 5, be_)))
-check('154d ONE PICTURE SEEN THROUGH BOTH: neither panel pulls it out of shape (two to one), both show the same height of it, the zone\'s panel shows a part further right with the room between them left out, cut evenly from both sides; each lies 5 inside its panel, over the fill and under the panel\'s words',
-      l145('shape', 9, be_) == [True] * 9 and be_('gapU') > 100 and l145('pts', 6, be_) == ['TOPLEFT', 5, -5, 'BOTTOMRIGHT', -5, 5], (l145('shape', 9, be_), be_('gapU'), l145('pts', 6, be_)))
+h154 = l145('half', 8, be_)
+check('154c SET OUT: the picture comes in over 1.2 seconds, eased, through the colour\'s strength: seven parts on the window itself, all showing the one file at one strength; and the two panels and the two rows\' boxes are shown as much weaker as it is in',
+      l145('setOut', 2, be_) == ['ready', True] and h154[0] == 0.5 and h154[1:5] == [7, True, True, 'Interface/AddOns/Meniscus/Media/curios_bg_loch_modan.tga'] and abs(h154[5] - 0.425) < 1e-9 and h154[6] is True and h154[7] == '0.500 0.500 0.500 0.500 0.500 0.500'
+      and l145('full', 5, be_) == [1, 0.85, 1, 1, 1] and be_('veilFull') == '0.000 0.000 0.000 0.000 0.000 0.000', (l145('setOut', 2, be_), h154, l145('full', 5, be_), be_('veilFull')))
+check('154d ONE PICTURE ACROSS THE WHOLE BOARD: its box runs from the party\'s panel\'s left edge to the zone\'s panel\'s right edge, the room between them with it, as high as the panels; the seven parts cover it exactly once, each showing its own part of the one picture, none pulled out of shape (the picture is as wide as high), the middle band from edge to edge between the corners',
+      l145('box', 6, be_) == [True] * 6 and l145('parts', 6, be_) == [True] * 6, (l145('box', 6, be_), l145('parts', 6, be_)))
+check('154d2 ... and each corner is a square of 12 seen through a disc of 24 that lies in that corner; where the game makes no masks the corners are left out and the rest is drawn',
+      be_('corners') == '0,0 12x12 mask circle 24@0,0 | 1,0 12x12 mask circle 24@0,0 | 0,1 12x12 mask circle 24@0,0 | 1,1 12x12 mask circle 24@0,0'
+      and l145('noMask', 7, be_) == [True, 7, True, True, False, False, True], (be_('corners'), l145('noMask', 7, be_)))
+check('154d3 as the picture goes the panels and the rows\' boxes come back, and are their own colours again when it is gone',
+      be_('veilGoing') == '0.500 0.500 0.500 0.500 0.500 0.500' and be_('veilGone') == '1.000 1.000 1.000 1.000 1.000 1.000' and l145('skinBack', 4, be_) == [0.042, 0.15, True, 0.15], (be_('veilGoing'), be_('veilGone'), l145('skinBack', 4, be_)))
 check('154e it stays through the fight, goes over 0.8 seconds at the report, and is hidden when gone',
       l145('fight', 4, be_) == ['fight', 1, True, 0.85] and be_('over[1]') == 'over' and l145('going', 3, be_) == [0.5, True, True] and l145('gone', 4, be_) == [0, False, False, 0] and l145('stays', 2, be_) == [0, False],
       (l145('fight', 4, be_), be_('over[1]'), l145('going', 3, be_), l145('gone', 4, be_)))

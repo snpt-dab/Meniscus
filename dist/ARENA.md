@@ -104,6 +104,33 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- ONE PICTURE ACROSS THE WHOLE BOARD (0.1.1180; tag
+  `stage/before-bg-whole-board`). SEEN IN GAME 2026-12-21 on 0.1.1177 (a
+  picture of Dun Morogh's inside each panel, the rows' dark boxes over
+  most of it): "can we have the entire board panel backgrounded with this
+  please as one large background, not separately applied to each
+  container?" So Claude's pick of 0.1.1176 (inside the two panels, the
+  room between left out) is gone. NOW: `AR.BgBox()` (the board: the
+  party's panel's left edge to the zone's panel's right edge, the panels'
+  height), `AR.BgMake()` draws the picture ON THE WINDOW (layer BORDER:
+  over the window's fill, under every frame on it) in seven parts that do
+  not overlap (a band, one over and one under it, four corner squares of
+  `round` 12 each seen through a disc of `circle.tga`; a game that makes
+  no masks: corners left out, `t.dead`), `AR.BgVeil(k)` shows the two
+  panels' fill and edge and the two rows' boxes `k` of themselves
+  (`p.skinCol`, `lane.edge` / `lane.fill` / `lane.skinCol`; `panel` and
+  `lane` in AR.ZONE_BG: what is left of them at full, 0), called from
+  `AR.BgStep` when the strength changes (`S.bgVeil`). Words, cards and
+  the cards' places stay. `ratio` is 1: the board is as good as square
+  (808 by 793 on the picture seen), so the pictures are cut square from
+  the shots now and kept squeezed (512 by 256, drawn out by the game);
+  the script's `W, H` is the working shape, `xoff=` moves the cut
+  sideways. Both pictures made again (Loch Modan with a mean of 54).
+  Checks 154c to 154d3 rewritten; 14 bugs put back, each caught. UNSEEN
+  IN GAME: that a texture on the window in layer BORDER lies under the
+  panels; that a mask of ours cuts a corner round there; how words and
+  the fight's controls read on the picture; the two red lights of a fight
+  over it (still one per panel).
 - THE ZONES' PICTURES AT HALF SIZE (0.1.1179; tag
   `stage/before-bg-half`). The player: "are these backgrounds something we
   could stylize in a way that simplifies them even more to save space?"

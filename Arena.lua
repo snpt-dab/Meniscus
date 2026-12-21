@@ -16807,8 +16807,24 @@ end
 -- is fought) and goes over `fall` at the report. A zone with no picture
 -- in `files` (by the zone's name) has none. WHERE it is drawn, its
 -- strength and its pace: Claude's. A fault costs the picture, not the
--- table (`MinimalUIDB.arenabgfail`).
-AR.ZONE_BG = { rise = 1.2, fall = 0.8, top = 0.85, inset = 5, ratio = 2, files = { ["Loch Modan"] = "curios_bg_loch_modan", ["Dun Morogh"] = "curios_bg_dun_morogh" } }
+-- table (`MinimalUIDB.arenabgfail`). (WHERE: see "ONE PICTURE ACROSS THE
+-- WHOLE BOARD" below, which is what stands now.)
+-- ONE PICTURE ACROSS THE WHOLE BOARD (0.1.1180; until then inside each of
+-- the two panels, with the room between left out: Claude's pick). The
+-- player, with a picture of it in Dun Morogh: "can we have the entire
+-- board panel backgrounded with this please as one large background, not
+-- separately applied to each container?" So it is drawn on the WINDOW
+-- itself (a layer over the window's fill, under every frame on it), from
+-- the party's panel's left edge to the zone's panel's right edge, the
+-- room between them with it, its corners round (`round`; where the game
+-- makes no masks the corners' squares are left out). And while it shows,
+-- what stood between it and the eye is taken away by as much as it is
+-- in: the two panels' fill and edge (`panel`: what is left of them, 0
+-- none) and the two rows' boxes (`lane`). Their words, the cards and the
+-- cards' places stay. `ratio`: the shape of what a picture shows, the
+-- board's own (the file is kept two wide to one high, squeezed).
+AR.ZONE_BG = { rise = 1.2, fall = 0.8, top = 0.85, round = 12, ratio = 1, panel = 0, lane = 0,
+    files = { ["Loch Modan"] = "curios_bg_loch_modan", ["Dun Morogh"] = "curios_bg_dun_morogh" } }
 function AR.BgFile(land)
     local B = AR.ZONE_BG
     local key = B and type(land) == "table" and B.files[land.name or ""] or nil
@@ -16826,24 +16842,71 @@ function AR.BgCut(sw, sh, ratio)
     local vh = ratio / as
     return 0, (1 - vh) / 2, 1, vh
 end
+-- The board's box in the window: left, top (both from the window's top
+-- left corner), width, height.
+function AR.BgBox()
+    return PARTY_X, TOP, BOSS_X + BOSS_W - PARTY_X, PANEL_H
+end
+-- The picture, in seven parts that do not overlap: a band from edge to
+-- edge between the corners, one over and one under it between them, and a
+-- square in each corner cut round by a mask.
 function AR.BgMake()
     if win.bg then return win.bg end
     local B = AR.ZONE_BG
-    local x0, sw, sh = PARTY_X, BOSS_X + BOSS_W - PARTY_X, PANEL_H
+    local bx, by, sw, sh = AR.BgBox()
+    local r = B.round
     local u0, v0, uw, vh = AR.BgCut(sw, sh, B.ratio)
     local list = {}
-    for _, q in ipairs({ { win.partySide, PARTY_X, PARTY_W, PANEL_H }, { win.bossSide, BOSS_X, BOSS_W, BOSS_H } }) do
-        local p, px, pw, ph = q[1], q[2], q[3], q[4]
-        local t = p:CreateTexture(nil, "BORDER")
-        t:SetPoint("TOPLEFT", p, "TOPLEFT", B.inset, -B.inset)
-        t:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -B.inset, B.inset)
-        t:SetTexCoord(u0 + (px - x0 + B.inset) / sw * uw, u0 + (px - x0 + pw - B.inset) / sw * uw, v0 + B.inset / sh * vh, v0 + (ph - B.inset) / sh * vh)
+    local function part(x, y, w, h, mx, my)
+        local t = win:CreateTexture(nil, "BORDER")
+        t:SetSize(w, h)
+        t:SetPoint("TOPLEFT", win, "TOPLEFT", bx + x, -(by + y))
+        t:SetTexCoord(u0 + x / sw * uw, u0 + (x + w) / sw * uw, v0 + y / sh * vh, v0 + (y + h) / sh * vh)
         t:SetVertexColor(1, 1, 1, 0)
         t:Hide()
+        if mx then
+            -- (a corner: seen through a disc of the corner's radius)
+            local ok = pcall(function()
+                local m = win:CreateMaskTexture()
+                m:SetTexture(MEDIA .. "circle.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                m:SetSize(2 * r, 2 * r)
+                m:SetPoint("TOPLEFT", win, "TOPLEFT", bx + mx, -(by + my))
+                t:AddMaskTexture(m)
+                t.mask = m
+            end)
+            if not ok then t.dead = true end
+        end
         list[#list + 1] = t
+        return t
     end
+    part(0, r, sw, sh - 2 * r)
+    part(r, 0, sw - 2 * r, r)
+    part(r, sh - r, sw - 2 * r, r)
+    part(0, 0, r, r, 0, 0)
+    part(sw - r, 0, r, r, sw - 2 * r, 0)
+    part(0, sh - r, r, r, 0, sh - 2 * r)
+    part(sw - r, sh - r, r, r, sw - 2 * r, sh - 2 * r)
     win.bg = list
     return list
+end
+-- What stands over the picture, shown `k` of itself (1: as ever).
+function AR.BgVeil(k)
+    local B = AR.ZONE_BG
+    local kp, kl = 1 - (1 - k) * (1 - (B and B.panel or 0)), 1 - (1 - k) * (1 - (B and B.lane or 0))
+    for _, p in ipairs({ win.partySide, win.bossSide }) do
+        local C = p.skinCol
+        if C then
+            p.edge(C.edge[1], C.edge[2], C.edge[3], kp)
+            p.fill(C.fill[1], C.fill[2], C.fill[3], kp)
+        end
+    end
+    for _, lane in pairs(win.lanes or {}) do
+        local C = lane.skinCol
+        if C then
+            lane.edge(C.edge[1], C.edge[2], C.edge[3], kl)
+            lane.fill(C.fill[1], C.fill[2], C.fill[3], kl)
+        end
+    end
 end
 -- Every frame: how much of it shows now (0: none, and nothing is made).
 function AR.BgStep(dt)
@@ -16863,10 +16926,14 @@ function AR.BgStep(dt)
         S.bg = cur
     end
     -- (eased at both ends; through the vertex colour, as the fight's light)
-    local al = cur * cur * (3 - 2 * cur) * B.top
+    local e = cur * cur * (3 - 2 * cur)
     for _, t in ipairs(list) do
-        t:SetVertexColor(1, 1, 1, al)
-        t:SetShown(cur > 0)
+        t:SetVertexColor(1, 1, 1, e * B.top)
+        t:SetShown(cur > 0 and not t.dead)
+    end
+    if S.bgVeil ~= e then
+        S.bgVeil = e
+        AR.BgVeil(1 - e)
     end
     return true
 end
@@ -17082,8 +17149,9 @@ function AR.MakeLanes()
         lane:SetPoint("TOPLEFT", win, "TOPLEFT", sx - LANE_PAD, -(TOP + HEAD - LANE_PAD))
         lane:SetFrameLevel(win:GetFrameLevel() + 2)
         lane:EnableMouse(false)
-        ns.RoundedRect(lane, -8, 0, AR.Dz("round", 10), 0.15, 0.15, 0.17, 1)
-        ns.RoundedRect(lane, -7, 1, 9, AR.LANE_FILL[1], AR.LANE_FILL[2], AR.LANE_FILL[3], 1)
+        lane.edge = ns.RoundedRect(lane, -8, 0, AR.Dz("round", 10), 0.15, 0.15, 0.17, 1)
+        lane.fill = ns.RoundedRect(lane, -7, 1, 9, AR.LANE_FILL[1], AR.LANE_FILL[2], AR.LANE_FILL[3], 1)
+        lane.skinCol = { edge = { 0.15, 0.15, 0.17 }, fill = AR.LANE_FILL }
         win.lanes[row] = lane
         -- (its seats' outlines, AR.SeatsPaint: a frame a little larger
         -- than a card, so its rim shows around one standing in it)
@@ -17221,6 +17289,8 @@ end
 function AR.PanelSkin(p)
     p.edge = ns.RoundedRect(p, -8, 0, AR.Dz("round", 12), 0.15, 0.15, 0.17, 1)
     p.fill = ns.RoundedRect(p, -7, 1, AR.Dz("round", 12) - 1, 0.042, 0.042, 0.05, 1)
+    -- (its two colours, for whoever shows it weaker for a while: AR.BgVeil)
+    p.skinCol = { edge = { 0.15, 0.15, 0.17 }, fill = { 0.042, 0.042, 0.05 } }
 end
 -- THE TRAY'S OWN PANEL, under the deck's (see "TWO PANELS" above; 0.1.1007
 -- had a rule here, in one panel).
