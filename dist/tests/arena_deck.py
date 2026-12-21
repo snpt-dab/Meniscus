@@ -346,7 +346,8 @@ def fresh(before='', three=True, dice=False):
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
-    r.execute('AR = ns.Arena; S = AR.State; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
+    # (and in every older check vigor comes back only while you rest, a pip in five minutes, on a clock that runs on through a pip lost: eight minutes anywhere, five at an inn, the clock anew, since 0.1.1153, are section 135's; off before the login is counted)
+    r.execute('AR = ns.Arena; S = AR.State; REST8 = AR.REST; AR.REST = 300; REST_ANEW = AR.REST_ANEW; AR.REST_ANEW = nil; REST_ANY = AR.REST_ANY; AR.REST_ANY = nil; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
     # (and every older check lets a fight run by itself: one that begins held, the way since 0.1.1045, is section 59's)
     r.execute('START_HELD = AR.START_HELD; AR.START_HELD = false')
@@ -359,7 +360,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; SHINE = AR.SHINE; AR.SHINE = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -1070,7 +1071,7 @@ check('10af2b a page pinned is beside the window and takes nothing from the list
       and ev('thH') == max(16, int(ev('AR.Layout.listH') * ev('ROWS') / ev('n0') + 0.5)) and ev('back') == ev('ROWS') and ev('S.pin') is None and ev('AR.ListRows') is None and ev('AR.Layout.pageRows') is None, (ev('vis'), ev('tEnd'), ev('thEnd')))
 # sorted
 ex('SO = win.sort.opts; keys = {}; for _, o in ipairs(SO.options()) do keys[#keys + 1] = o.key end; same = SO.options() == SO.options(); g0 = SO.get()')
-check('10af3 the list is sorted by a dropdown: six ways, as found at first, one kept table', ev('table.concat(keys, " ")') == 'found party strong tier suit name' and ev('same') and ev('g0') == 'found')
+check('10af3 the list is sorted by a dropdown: seven ways (by level since 0.1.1153), as found at first, one kept table', ev('table.concat(keys, " ")') == 'found party strong level tier suit name' and ev('same') and ev('g0') == 'found')
 ex('S.top = 3; SO.set("strong"); g1 = SO.get(); top1 = S.top; kept = AR.db.deckSort; ok = true; local last; for i = 1, ROWS do local f = TL[i].f; local v = f.hp * f.atk; if last and v > last then ok = false end; last = v end')
 ex('L = AR.DeckList(a, "strong", AR.scale or 1); whole = #L == #a.deck; first = TL[1].card == L[1]')
 check('10af4 a way picked is kept in the settings, the list is at its top again and in that order: strongest first', ev('g1') == 'strong' and ev('kept') == 'strong' and ev('top1') == 0 and ev('ok') and ev('whole') and ev('first'))
@@ -1152,7 +1153,7 @@ check('13k a game whose call raises, or that has none: nothing, and nothing rais
 s3 = fresh()
 s3.execute('ok = true; nk = 0; for key, list in pairs(AR.SND) do nk = nk + 1; if #list < 2 or #list % 2 ~= 0 then ok = false end; for i = 1, #list, 2 do if type(list[i]) ~= "string" or type(list[i + 1]) ~= "number" then ok = false end end end; '
            'for _, key in pairs(AR.SND_OF) do if not AR.SND[key] then ok = false end end')
-check('13l every moment has a list of names with their numbers; every step\'s sound is a moment', s3.eval('ok') is True and s3.eval('nk') == 27, s3.eval('nk'))
+check('13l every moment has a list of names with their numbers; every step\'s sound is a moment', s3.eval('ok') is True and s3.eval('nk') == 28, s3.eval('nk'))
 check('13m sounds are on unless switched off', s3.eval('AR.SoundOn()') is True)
 s3.execute('AR.db.sounds = false r = AR.Sound("start")')
 check('13n switched off: nothing is asked of the game', s3.eval('r') is None and s3.eval('asked()') == '' and s3.eval('AR.SoundOn()') is False)
@@ -5190,7 +5191,8 @@ check('41o a game with no animation to play: the faces change all the same; a ba
 GUIDE_41 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('41p the guide says it: a tooltip\'s rows, and turning a card over',
       "Point at one and each is a row of its own, with its school's emblem." in GUIDE_41
-      and "Shift-click a card of your party, or click an enemy's, to turn it over: its level, attack and health, its five stats as a web, what it can do, how you came by it, and a line it says. A card just found turns over by itself." in GUIDE_41)
+      and "Shift-click a card on the board to turn it over: its level, attack and health, its five stats as a web, what it can do, how you came by it, and a line it says. A card just found turns over by itself. Click an enemy's card for its page: its stats, what it is weak to and resists, and what it does." in GUIDE_41
+      and "Vigor comes back with time: a pip every eight minutes, every five while you rest at an inn or in a city." in GUIDE_41)
 
 # 42. AN ABILITY LEVELS BY EVERY USE (0.1.1018). The player: "skyrim-style ability leveling - go for it".
 wu = fresh()
@@ -10968,7 +10970,7 @@ barB = { S.state == "over" and B.shown == true and xp > 0 and xp < AR.Need(2) - 
 barB[9] = (not rose1) or (R1.lvl.color[1] == 0.95 and math.abs(R1.xp.w - R1.xpNew.w) < 0.001)
 -- c. the columns' names, and the star before its card's name on its line
 saidC = { heads == "Dealt,Taken,Prevented,Healed" and B.group.text == "DAMAGE", B.lvHead.text == "Level" and B.lvHead.point[4] == X.xp + V.xpBar / 2, B.heads[2].point[1] == "TOPRIGHT" and B.heads[2].point[4] == X.taken and B.prevHead.shown ~= true and B.barHead.shown ~= true,
-  R1.star.point[1] == "RIGHT" and R1.star.point[2] == R1.name and R1.star.point[3] == "LEFT" and R1.star.point[4] == -5 and R1.star.point[5] == 0, B.box.w == V.w and V.w >= X.got + 12 }
+  R1.star.point[1] == "RIGHT" and R1.star.point[2] == R1.name and R1.star.point[3] == "LEFT" and R1.star.point[4] == -5 and R1.star.point[5] == 1.5, B.box.w == V.w and V.w >= X.got + 12 }
 B.go.onClick()
 -- (the report written by hand in a: the card that rose has its level in gold, the others not)
 AR.ReportShow(rp); saidC[6] = B.rows[2].lvl.text == "4" and B.rows[2].lvl.color[1] == 0.95 and B.rows[3].lvl.color[1] ~= 0.95 and B.rows[2].next.text == "5"; B:Hide()
@@ -13789,6 +13791,346 @@ check('133f IN A FIGHT a card clicked opens its page, pills and all, and the fig
       pe1('st') == 'fight' and pe1('pinR') is None and [pe1('f1[%d]' % i) for i in range(1, 7)] == [True, True, True, 'fight', True, True] and [pe1('f2[%d]' % i) for i in (1, 2, 3)] == [True, True, True] and pe1('f3[1]') is True
       and [pe1('f4[%d]' % i) for i in (1, 2)] == [True, True] and [pe1('f5[%d]' % i) for i in (1, 2, 3)] == [True, True, 'fight'] and pe1('f6[1]') is True and pe1('menuN') == 0 and pe1('st2') == 'over' and [pe1('f7[%d]' % i) for i in (1, 2)] == [True, True],
       (pe1('st'), [pe1('f1[%d]' % i) for i in range(1, 7)], [pe1('f2[%d]' % i) for i in (1, 2, 3)], pe1('f3[1]'), [pe1('f4[%d]' % i) for i in (1, 2)], [pe1('f5[%d]' % i) for i in (1, 2, 3)], pe1('menuN'), pe1('st2'), [pe1('f7[%d]' % i) for i in (1, 2)]))
+# 134. THE PARTY'S PARTS AS A WEB ON THE REPORT; AN ENEMY'S PAGE; AN ELITE ANNOUNCED; THE DECK BY LEVEL (0.1.1153). The player: "add a grid similar to this one (attached) to the after-battle report that shows contribution spread", "let's add a card panel for a left-click for mobs there as well", "let's have some drums or something happen ... and a flash of danger panache happen with an elite battle occurs", "is "Strongest" = Level? if not, can we add one to sort by Level?".
+wq = fresh(ZB, three=False)
+we1, wx1 = wq.eval, wq.execute
+wx1(r"""
+knob134 = AR.SPREAD == nil and AR.FOE_PAGE == nil and AR.ELITE == nil and AR.OPEN_ROW == nil
+function near(p, q, d) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < (d or 0.01) end
+function cat(t) return table.concat(t or {}, " / ") end
+AR.HEALTH_HITS = HEALTH_HITS; AR.VICTORY = VICTORY; AR.CREDIT = CREDIT; AR.UPS = UPS; AR.KIND_VS = KIND_VS; AR.RELICS = RELICS; AR.RELICS.charm = CHARM; AR.RELIC_ORDER[#AR.RELIC_ORDER + 1] = "charm"
+ev = { { k = "hit", a = 1, t = 3, dmg = 50, hp = 250 }, { k = "mend", a = 2, t = 1, heal = 40, hp = 100 } }
+function rpt(with) return AR.ReportOf({ out = "win", won = true, events = ev, rounds = 4, fell = {}, left = {}, max = { 100, 100, 300 } }, { { name = "Pal" }, { name = "Mate" } }, with or {}) end
+off = rpt(); offS = { off.spread == nil, AR.SpreadOf({ dealt = 1 }) == nil }
+AR.SPREAD = SPREAD; AR.FOE_PAGE = FOE_PAGE; AR.ELITE = ELITE; AR.OPEN_ROW = OPEN_ROW; SP = AR.SPREAD; V = AR.VICTORY
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page; C = AR.Cards; TL = AR.Tiles
+-- a. the party's score by kind
+r1 = rpt(); s = r1.spread
+function part(k) for _, o in ipairs(s) do if o[1] == k then return o end end end
+all = 50 / 300 + 40 / 200
+partsA = { #s, s[1][1] .. s[2][1] .. s[3][1] .. s[4][1], s[1][2] .. s[2][2] .. s[3][2] .. s[4][2], near(part("dealt")[3], (50 / 300) / all, 1e-6), near(part("healed")[3], (40 / 200) / all, 1e-6), part("taken")[3], part("prevented")[3],
+  near(part("healed")[4], 1, 1e-9), near(part("dealt")[4], (50 / 300) / (40 / 200), 1e-6), part("taken")[4] }
+ev[3] = { k = "hit", a = 3, t = 2, dmg = 10, hp = 90, cr = { guard = 6 } }
+ev[4] = { k = "hit", a = 2, t = 3, dmg = 400, hp = 0 }
+r2 = rpt(); s = r2.spread; sc, did, soak, dealt = 0, 0, 0, 0; for _, r in ipairs(r2.rows) do sc, did, soak, dealt = sc + r.score, did + r.did, soak + r.soaked, dealt + r.dealt end
+partsB = { near(s[1][3] + s[2][3] + s[3][3] + s[4][3], 1, 1e-9), near(part("dealt")[3], did / 300 / sc, 1e-6), near(part("taken")[3], AR.CREDIT.taken * soak / 200 / sc, 1e-6), near(part("prevented")[3], 6 / 200 / sc, 1e-6), part("taken")[3] > 0 }; overkill = { dealt, did }
+kept = AR.CREDIT.taken; AR.CREDIT.taken = 0; partsB[6] = rpt().spread[2][3] == 0; AR.CREDIT.taken = kept
+ev = {}; partsB[7] = rpt().spread == nil; partsB[8] = AR.SpreadOf(nil) == nil; partsB[9] = AR.SpreadOf({}) == nil
+x = AR.SpreadOf({ dealt = 3, taken = -5, healed = "x", prevented = 1 }); partsB[10] = x[1][3] == 0.75 and x[2][3] == 0 and x[3][3] == 0.25 and x[4][3] == 0 and x[3][4] == 1 / 3
+-- b. the web on the report
+ev = { { k = "hit", a = 1, t = 3, dmg = 50, hp = 250 }, { k = "mend", a = 2, t = 1, heal = 40, hp = 100 } }
+AR.ReportShow(r1); B = win.report; Wb = B.spread; top = -B.tbl.point[5]
+cy = math.max(top + SP.high, top + (V.rows + 2 * V.row) / 2 + 4)
+R = SP.r; rd = R * (SP.least + (1 - SP.least) * (50 / 300) / (40 / 200)); r0 = R * SP.least
+web = { Wb ~= nil and Wb.shown == true, B.box.w == V.w + SP.w, B.wide == V.w + SP.w, Wb.point[1] == "CENTER" and Wb.point[2] == B.box and Wb.point[3] == "TOPLEFT", Wb.point[4] == V.w + SP.w / 2 - 6, near(Wb.point[5], -cy),
+  #Wb.edge, Wb.word[1].text, Wb.word[2].text, Wb.word[3].text, Wb.word[4].text,
+  near(Wb.edge[1].p1[3], 0) and near(Wb.edge[1].p1[4], rd), near(Wb.edge[1].p2[3], r0) and near(Wb.edge[1].p2[4], 0), near(Wb.edge[3].p2[3], -R) and near(Wb.edge[3].p2[4], 0), near(Wb.edge[4].p2[4], rd),
+  near(Wb.tri[1].voff[2][1], 2) and near(Wb.tri[1].voff[2][2], rd + 2) and near(Wb.tri[1].voff[4][1], r0 - 2), Wb.edge[1].color and near(Wb.edge[1].color[1], V.gold[1]) or (Wb.edge[1].ctex and near(Wb.edge[1].ctex[1], V.gold[1])) or "?",
+  B.box.h >= cy + SP.high + 10, Wb.word[1].point[1] == "BOTTOM" and Wb.word[2].point[1] == "LEFT" and Wb.word[3].point[1] == "TOP" and Wb.word[4].point[1] == "RIGHT", near(Wb.word[1].point[5], R + SP.out) and near(Wb.word[2].point[4], R + SP.out) }
+-- (what rose stands in the middle of the wider box)
+kA = AR.Add(a, { id = 103 }, true); kB = AR.Add(a, { id = 105 }, true)
+r3 = rpt({ xp = 3, rose = { 0, 0 }, cards = { kA, kB }, grew = { { i = 1, item = { d = "bolt", lv = 2 } } } }); AR.ReportShow(r3)
+ab = B.ups and B.ups.abils and B.ups.abils[1]; mid = { ab ~= nil and ab.shown == true, ab and near(ab.point[4] + ab.w / 2, B.wide / 2, 0.6) }
+kA.lv = 3; r4 = rpt({ xp = 3, rose = { 1, 0 }, cards = { kA, kB } }); AR.ReportShow(r4); cd = B.ups and B.ups.cards and B.ups.cards[1]
+mid[3] = cd ~= nil and cd.shown == true; mid[4] = cd and cd.point[1] .. ":" .. tostring(near((cd.point[4] + cd.w / 2) * (cd.scale or 1), B.wide / 2, 1) or ((cd.point[4] + cd.w / 2) * (cd.scale or 1)))
+-- (none of it: no web, and the box as wide as it was)
+r1.spread = nil; AR.ReportShow(r1); none = { Wb.shown ~= true, B.box.w == V.w, B.wide == V.w }
+r1.spread = rpt().spread; AR.SPREAD = nil; AR.ReportShow(r1); none[4] = Wb.shown ~= true and B.box.w == V.w; AR.SPREAD = SPREAD
+bad = { pcall(AR.SpreadShow, nil, nil, 1, 1), pcall(AR.SpreadShow, B, { 1 }, 1, 1), Wb.shown ~= true, pcall(AR.SpreadMake, nil) }
+B:Hide()
+-- c. an enemy's page
+a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.arms = {}; a.meet = nil; a.relic = nil; a.relics = { charm = true }
+Wm = AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 5 } }, true); Bw = AR.Add(a, { id = 101 }); AR.Seat(a, Wm.u); AR.Seat(a, Bw.u); AR:Refresh()
+AR.byId[104].keys = { venom = true }; AR.byId[109].keys = { sorcery = true, stun = "Headbutt", hex = true, bane = true }; AR.byId[103].keys = {}
+a.meet = { z = S.land.name, ids = { 104, 109, 103 }, lv = 2, seed = 5 }; AR:Refresh()
+function cardOfId(id) for j = AR.PARTY + 1, #C do if C[j].shown and C[j].f and C[j].f.id == id then return C[j], j end end end
+E1, j1 = cardOfId(104); E2, j2 = cardOfId(109); E3, j3 = cardOfId(103)
+function tipOf(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return table.concat(GameTooltip.lines or {}, "|") end
+function tipOn(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return tostring(GameTooltip.text) .. " | " .. table.concat(GameTooltip.lines or {}, " | ") end
+tips = { tipOf(E1), cat(CARD_LINES(E1.f)), cat(CARD_LINES(C[1].f)):find("micro_up", 1, true) == nil, tipOf(E3) }
+pre = { win.foePage == nil, S.foePin == nil }
+E1.scripts.OnClick(E1); FP = win.foePage
+function rowsOf() local o = {}; for _, r in ipairs(FP.does) do if r.shown then o[#o + 1] = r.key .. ":" .. r.word.text .. ":" .. tostring(r.short.text) .. ":" .. (r.school.shown and r.school.file:match("([%w_]+)%.tga$") or "-") .. ":" .. (r.way.shown and (r.way.file:match("micro_(%a+)%.tga$") .. (r.way.vcolor[1] > r.way.vcolor[2] and "R" or "G")) or "-") end end; return cat(o) end
+function pillsOf() local o = {}; for _, b in ipairs(FP.vsPills) do if b.shown then o[#o + 1] = b.key .. " " .. b.num.text end end; return cat(o) end
+function tilesOf() local o = {}; for _, r in ipairs(FP.rows) do if r.shown then o[#o + 1] = r.short.text .. " " .. r.num.text end end; return cat(o) end
+f1 = E1.f
+open = { FP ~= nil and FP.shown == true, S.foePin[1] == j1 and S.foePin[2] == 104, FP.f == f1, FP.name.text, FP.kind.text, FP.level.text, FP.nums.text == "Atk " .. f1.atk .. "  ·  HP " .. f1.hp, FP.model.wants == 104,
+  FP.point[1] == "TOPLEFT" and FP.point[2] == win and FP.point[3] == "TOPRIGHT" and FP.point[4] > 0, PG.side, FP.side, FP.w == PG.w, FP.parent == win, #FP.rows, #FP.vsPills, FP.dbox.label.text, FP.sbox.label.text }
+st = AR.StatLines(f1, nil); wantTiles = {}; for i, l in ipairs(st) do wantTiles[i] = FP.rows[i].short.text .. " " .. tostring(l[3]) end
+does1 = rowsOf(); pills1 = pillsOf(); tiles1 = { tilesOf() == cat(wantTiles), #st, tipOn(FP.rows[3]):find("Health " .. f1.hp, 1, true) ~= nil }
+tipA = tipOn(FP.does[1]); tipV = tipOn(FP.does[2]); tipP = tipOn(FP.vsPills[1])
+high = { FP.dbox.h == 26 + 2 * AR.FOE_PAGE.row + 6, FP.h == FP.doesY + FP.dbox.h + 14, FP.h < win.h }
+-- (the talisman carried: the person is not weak to Venom any more and the Beast beside it resists it, so a green arrow down; with the person alone, none; the enemy's own pills are under no relic)
+a.relic = "charm"; AR:Refresh(); does1c = rowsOf(); pills1c = pillsOf(); tipVc = tipOn(FP.does[2])
+keptP = a.party; a.party = { Wm.u }; AR:Refresh(); does1d = rowsOf(); tipVd = tipOn(FP.does[2]); a.party = keptP; a.relic = nil; AR:Refresh(); does1e = rowsOf()
+-- (another's card: its page in the place; the same again: away)
+E2.scripts.OnClick(E2); f2 = E2.f
+two = { FP.shown == true, FP.f == f2, FP.name.text, FP.kind.text, S.foePin[1] == j2, FP.model.wants == 109 }
+does2 = rowsOf(); tipS = tipOn(FP.does[2]); high2 = FP.dbox.h == 26 + 5 * AR.FOE_PAGE.row + 6; pills2 = pillsOf(); a.relic = "charm"; AR:Refresh(); pills2c = pillsOf(); a.relic = nil; AR:Refresh()
+dd = AR.FoeDoes({ keys = { venom = true }, suit = "might" }, { { t = "Giant" }, { t = "Undead" }, "x" }, nil)[2]; mixed = { dd.way, dd.weak, dd.soft, #dd.tip, #AR.FoeDoes(nil), #AR.FoeDoes({ suit = "might" }, nil, nil) }
+E2.scripts.OnClick(E2); shut = { FP.shown ~= true, S.foePin == nil }
+E3.scripts.OnClick(E3); does3 = rowsOf(); suit3 = AR.SUIT[E3.f.suit].word; suit1 = AR.SUIT[f1.suit].word; suit2 = AR.SUIT[f2.suit].word; lvl1 = f1.mlv or f1.lvl; FP.close.scripts.OnClick(FP.close); shut[3] = FP.shown ~= true and S.foePin == nil
+-- (a card's page and an enemy's at once, each on its side; Shift and a click turns an enemy's card over and opens no page)
+C[1].scripts.OnClick(C[1]); E1.scripts.OnClick(E1); both = { PG.shown == true and FP.shown == true, PG.side ~= FP.side }
+C[1].scripts.OnClick(C[1]); E1.scripts.OnClick(E1)
+flipped = 0; realFlip = AR.FlipAsk; AR.FlipAsk = function(c) flipped = flipped + 1; return true end
+SHIFT = true; E1.scripts.OnClick(E1); SHIFT = false; shift = { flipped == 1, S.foePin == nil }
+E1.scripts.OnClick(E1); shift[3] = flipped == 1 and S.foePin ~= nil; E1.scripts.OnClick(E1)
+AR.FOE_PAGE = nil; E1.scripts.OnClick(E1); shift[4] = flipped == 2 and S.foePin == nil; tipOld = tipOf(E1) .. " // " .. cat(CARD_LINES(E1.f)); AR.FOE_PAGE = FOE_PAGE; AR.FlipAsk = realFlip
+-- (not met yet on a mission: no page; no card there: none; another creature at the place: away)
+E1.f.veiled = true; vt = tipOf(E1); E1.scripts.OnClick(E1); veil = { S.foePin == nil, FP.shown ~= true, AR:FoePick(99) == false, AR.FoePageOf(E1.f) == nil, vt }; E1.f.veiled = nil
+E1.scripts.OnClick(E1); a.meet = { z = S.land.name, ids = { 103 }, lv = 2, seed = 6 }; AR:Refresh(); gone = { FP.shown ~= true, S.foePin == nil }
+-- (the page on the other side when a card's is on the right)
+a.meet = { z = S.land.name, ids = { 104, 109, 103 }, lv = 2, seed = 5 }; AR:Refresh(); E1, j1 = cardOfId(104)
+PG.side = "right"; FP.side = nil; AR.FoePagePlace(); sides = { FP.side, FP.point[1], FP.point[3] }; PG.side = nil; AR.PagePlace(); sides[4] = PG.side; sides[5] = FP.side; sides[6] = FP.point[1]
+-- (in a fight: open, and away by the same click)
+win.go.onClick(); if S.state == "ready" then win.go.onClick() end; stF = S.state
+E1, j1 = cardOfId(104); E1.scripts.OnClick(E1); inF = { FP.shown == true, FP.f == E1.f, tipOf(E1):find("Click: page", 1, true) ~= nil, tipOf(E1):find("flip", 1, true) == nil }
+AR:Refresh(); inF[5] = FP.shown == true; E1.scripts.OnClick(E1); inF[6] = FP.shown ~= true
+g = 0; while S.state == "fight" and g < 3000 do AR.Tick(nil, 10); g = g + 1 end; AR.EndOff(); if win.report then win.report:Hide() end
+-- d. an elite announced
+function reparty() S.state = "ready"; a.meet = nil; a.deck = {}; a.party = {}; a.back = {}; for i = 1, 3 do local c = AR.Add(a, { pc = { n = "Pal " .. i, c = "WARRIOR", l = 9 } }, true); AR.Seat(a, c.u) end; AR:Refresh() end
+reparty()
+wolf, spider, hog = AR.Fighter(103, 1), AR.Fighter(104, 1), AR.Fighter(109, 1)
+of = { AR.EliteOf({ list = { wolf, spider } }) == nil, cat({ AR.EliteOf({ list = { wolf, hog } }) }), cat({ AR.EliteOf(hog) }), AR.EliteOf(nil) == nil, AR.EliteOf(wolf) == nil, hog.rank }
+bossy = AR.Fighter(103, 1); bossy.boss = true; of[7] = cat({ AR.EliteOf({ list = { hog, bossy } }) }); hog.veiled = true; k, nm = AR.EliteOf(hog); of[8] = k == "elite" and nm == nil; hog.veiled = nil
+rare = AR.Fighter(108, 1); of[9] = AR.EliteOf(rare) == nil and rare.rank == "rare"; of[10] = cat({ AR.EliteOf({ list = { bossy, hog } }) })
+E = AR.ELITE
+pose = { AR.ElitePose(-1) == nil, AR.ElitePose(E.into + E.hold + E.out) == nil, cat({ AR.ElitePose(0) }), cat({ AR.ElitePose(E.into) }), cat({ AR.ElitePose(E.beat) }), cat({ AR.ElitePose(E.beat + E.flash / 2) }), cat({ AR.ElitePose(E.into + E.hold + E.out / 2) }), AR.ElitePose("x") == nil }
+-- (Set out: the dice stood in for)
+realMeet = AR.Meet; later(); heard()
+AR.Meet = function() return { z = S.land.name, ids = { 103, 109 }, lv = 2 } end
+ok1 = AR:Scout(); EL = win.elite; snd1 = heard()
+call = { ok1, EL ~= nil and EL.shown == true, EL.word.text, EL.name.text, EL.alpha == 0, EL.stamp.scale == E.from, EL.glow.shown == true and EL.glow.alpha == 0, S.elite ~= nil and S.elite.t == 0 and S.elite.kind == "elite",
+  EL.point[1] == "RIGHT" and EL.point[2] == win.bossSide, EL.h == E.band, EL.word.color[1] == E.col[1] and EL.word.color[2] == E.col[2], EL.glow:GetFrameLevel() == EL:GetFrameLevel() - 1 }
+AR.Tick(nil, E.into / 2); step1 = { near(EL.alpha, 0.5), near(EL.stamp.scale, E.from - (E.from - 1) / 2), near(EL.glow.alpha, E.strong * (1 - (E.into / 2) / E.flash)) }
+AR.Tick(nil, E.into / 2 + 0.01); step2 = { EL.alpha == 1, EL.stamp.scale == 1, EL.shown == true }
+AR.Tick(nil, E.hold + E.out); step3 = { EL.shown ~= true, EL.glow.shown ~= true, S.elite == nil }
+-- (a pack with no elite: the page's turn, and no band; the fight begun: the band away)
+a.meet = nil; AR:Refresh(); later(); heard(); AR.Meet = function() return { z = S.land.name, ids = { 103, 104 }, lv = 2 } end
+ok2 = AR:Scout(); snd2 = heard(); plainM = { ok2, EL.shown ~= true, S.elite == nil }
+a.meet = nil; AR:Refresh(); later(); heard(); AR.Meet = function() return { z = S.land.name, ids = { 109 }, lv = 2, lone = true } end
+ok3 = AR:Scout(); snd3 = heard(); lone = { ok3, EL.shown == true, EL.word.text, EL.name.text }
+win.go.onClick(); AR.Tick(nil, 0.01); began = { S.state, EL.shown ~= true, S.elite == nil }
+g = 0; while S.state == "fight" and g < 3000 do AR.Tick(nil, 10); g = g + 1 end; AR.EndOff(); if win.report then win.report:Hide() end
+-- (switched off: the page's turn as ever; sounds off: the band without the sound)
+reparty(); later(); heard(); AR.ELITE = nil; ok4 = AR:Scout(); snd4 = heard(); offE = { ok4, EL.shown ~= true, AR.EliteOf(hog) == nil, AR.EliteCall() == false }; AR.ELITE = ELITE
+AR.Meet = realMeet
+sndList = cat(AR.SND.elite)
+-- e. the deck by level
+a.meet = nil; a.deck = {}; a.party = {}; a.back = {}
+d1 = AR.Add(a, { id = 103 }, true); d2 = AR.Add(a, { id = 105 }, true); d3 = AR.Add(a, { id = 110 }, true); d3.q = 3; d4 = AR.Add(a, { id = 104 }, true)
+d1.lv, d2.lv, d3.lv, d4.lv = 2, 5, 5, 1
+L = AR.DeckList(a, "level", 1); order = {}; for i, c in ipairs(L) do order[i] = (c == d1 and "d1") or (c == d2 and "d2") or (c == d3 and "d3") or "d4" end
+s2, s3 = AR.OfCard(d2, 1), AR.OfCard(d3, 1); first5 = (s2.hp * s2.atk >= s3.hp * s3.atk) and "d2 / d3" or "d3 / d2"; strict5 = s2.hp * s2.atk ~= s3.hp * s3.atk
+sorts = {}; for i, o in ipairs(AR.SORTS) do sorts[i] = o.key .. "=" .. o.label end
+-- f. the row of the card whose page is open
+AR.Seat(a, d1.u); AR:Refresh()
+function rowOf(card) for _, b in ipairs(TL) do if b.shown and b.card == card then return b end end end
+function ring(b) return (b.edge.c[4] or 0) == 0 and "none" or ((b.edge.c[1] == T.text[1] and b.edge.c[2] == T.text[2] and b.edge.c[4] == AR.OPEN_ROW.ring) and "white" or "blue") end
+T = ns.Theme
+b1, b2 = rowOf(d1), rowOf(d2); row0 = { ring(b1), ring(b2), b2.fill.c[1] }
+AR:Pin(d2); b1, b2 = rowOf(d1), rowOf(d2); row1 = { ring(b1), ring(b2), near(b2.fill.c[1], row0[3] + AR.OPEN_ROW.fill, 1e-6), b2.open == true, b1.open == nil }
+AR:Pin(d1); b1, b2 = rowOf(d1), rowOf(d2); row2 = { ring(b1), ring(b2), b1.grip.dots[1].vcolor[1] == T.accent[1], near(b2.fill.c[1], row0[3], 1e-6) }
+b1.scripts.OnEnter(b1); row2[5] = ring(b1); b1.scripts.OnLeave(b1)
+AR:Pin(d1); b1 = rowOf(d1); row3 = { ring(b1), S.pin == nil }
+AR:Pin(d2); AR.OPEN_ROW = nil; AR:Refresh(); row4 = { rowOf(d2).edge.c[4] == 0, rowOf(d2).open == nil }; AR.OPEN_ROW = OPEN_ROW; AR:Pin(d2)
+""")
+check('134a older checks stand with none of it (the knobs off): a report has no parts by kind',
+      we1('knob134') is True and we1('offS[1]') is True and we1('offS[2]') is True, (we1('knob134'), we1('offS[1]')))
+check('134b THE PARTY\'S SCORE BY KIND: four parts in the order of the table\'s columns (Dealt, Taken, Prevented, Healed), each its share of the party\'s whole score (damage of the enemy side\'s health, healing and what was prevented of the party\'s, what was taken times its weight) and its share of the largest; they add up to one; none where the party did nothing; a number that is none counts for nothing',
+      we1('partsA[1]') == 4 and we1('partsA[2]') == 'dealttakenpreventedhealed' and we1('partsA[3]') == 'DealtTakenPreventedHealed' and all(we1('partsA[%d]' % i) is True for i in (4, 5, 8, 9)) and we1('partsA[6]') == 0 and we1('partsA[7]') == 0 and we1('partsA[10]') == 0
+      and all(we1('partsB[%d]' % i) is True for i in range(1, 11)), ([we1('partsA[%d]' % i) for i in range(1, 11)], [we1('partsB[%d]' % i) for i in range(1, 11)]))
+check('134c THE WEB at the right of the table, the box that much wider: its middle in the middle of the added room, level with the table and never higher than its own height under what stands above; a word and its percent at each corner (top, right, bottom, left); a corner as far out as its part is of the largest, the largest at the edge, a part of nothing a little off the middle; filled and edged in the report\'s gold; the box high enough for it',
+      all(we1('web[%d]' % i) is True for i in (1, 2, 3, 4, 5, 6, 12, 13, 14, 15, 16, 17, 18, 19, 20)) and we1('web[7]') == 4 and we1('web[8]') == 'Dealt\n|cffffffff45%|r' and we1('web[9]') == 'Taken\n|cffffffff0%|r' and we1('web[10]') == 'Prevented\n|cffffffff0%|r' and we1('web[11]') == 'Healed\n|cffffffff55%|r',
+      [we1('web[%d]' % i) for i in range(1, 21)])
+check('134d what rose stands in the middle of the wider box; a report with no parts, and the switch off, have no web and the box as wide as before; a fault is none',
+      we1('mid[1]') is True and we1('mid[2]') is True and we1('mid[3]') is True and we1('mid[4]').endswith(':true') and all(we1('none[%d]' % i) is True for i in range(1, 5)) and we1('bad[1]') is True and we1('bad[2]') is True and we1('bad[3]') is True and we1('bad[4]') is True,
+      ([we1('mid[%d]' % i) for i in (1, 2, 3, 4)], [we1('none[%d]' % i) for i in range(1, 5)], [we1('bad[%d]' % i) for i in range(1, 5)]))
+check('134e AN ENEMY\'S CARD CLICKED opens its page at the window\'s right (a card\'s is at the left): its name, its kind, its level, attack and health, its picture asked for, five tiles that say what a card\'s page says of those stats, and four pills; its tooltip says the click and no longer the schools, nor does a card\'s of the party',
+      we1('pre[1]') is True and we1('pre[2]') is True and all(we1('open[%d]' % i) is True for i in (1, 2, 3, 7, 8, 9, 12, 13)) and we1('open[4]') == 'Forest Spider' and we1('open[5]') == 'Beast · Spider' and we1('open[6]') == 'Level %d' % we1('lvl1')
+      and we1('open[10]') == 'left' and we1('open[11]') == 'right' and we1('open[14]') == 5 and we1('open[15]') == 4 and we1('open[16]') == 'ABILITIES' and we1('open[17]') == 'STATS'
+      and we1('tiles1[1]') is True and we1('tiles1[2]') == 5 and we1('tiles1[3]') is True and we1('tips[1]') == 'Click: page|Shift-click: flip' and we1('tips[2]').endswith('Venom|r  poison, three turns') and '.tga' not in we1('tips[2]') and we1('tips[3]') is True and we1('tips[4]') == 'Click: page|Shift-click: flip'
+      and we1('pills1') == 'ember +20% / iron +20% / fang -20% / wild -20%' and we1('tipP') == 'Ember | Beast: takes 20% more',
+      ([we1('open[%d]' % i) for i in range(1, 18)], [we1('tiles1[%d]' % i) for i in (1, 2, 3)], [we1('tips[%d]' % i) for i in (1, 2, 3, 4)], we1('pills1'), we1('tipP')))
+check('134f WHAT IT DOES, a row each: its Attack with its suit and no school; a hurt with its school\'s emblem, and before it a red arrow up where a card seated is weak to that school (a person to Venom), none where the talisman carried evens it, a green one down where one resists and none is weak (weak wins where both are there); an enemy\'s own pills are under no relic of yours; an effect that hurts nobody has no school; the tooltips: the Attack\'s suit and what it beats, a hurt\'s words, its school and how many of your cards are weak to it or resist it; the box and the page as high as the rows',
+      we1('does1') == 'strike:Attack:' + we1('suit1') + ':-:- / venom:Venom:poison, three turns:micro_school_venom:upR'
+      and we1('does1c') == 'strike:Attack:' + we1('suit1') + ':-:- / venom:Venom:poison, three turns:micro_school_venom:downG' and we1('pills1c') == we1('pills1')
+      and we1('does1d') == 'strike:Attack:' + we1('suit1') + ':-:- / venom:Venom:poison, three turns:micro_school_venom:-' and we1('does1e') == we1('does1')
+      and we1('tipA').startswith('Attack | ') and ' more against ' in we1('tipA') and ' less against ' in we1('tipA') and we1('tipV').startswith('Venom | About one round in three') and we1('tipV').endswith('Venom | 1 of your cards is weak to Venom')
+      and we1('tipVc').endswith('Venom | 1 of your cards resists Venom') and we1('tipVd').endswith(' Venom') and 'your cards' not in we1('tipVd') and all(we1('high[%d]' % i) is True for i in (1, 2, 3))
+      and we1('does2') == 'strike:Attack:' + we1('suit2') + ':-:- / stun:Headbutt:its target loses a turn:-:- / hex:Hex:its target misses more:-:- / sorcery:Sorcery:a spell that never misses:micro_school_storm:- / bane:Bane:a lingering hurt:micro_stat_shadow_dmg:upR'
+      and we1('pills2') == 'venom +20% / grave +20% / iron -20% / hex -20%' and we1('pills2c') == we1('pills2') and [we1('mixed[%d]' % i) for i in range(1, 7)] == [1, 1, 1, 5, 0, 1]
+      and we1('high2') is True and we1('does3') == 'strike:Attack:' + we1('suit3') + ':-:-',
+      (we1('does1'), we1('does1c'), we1('does1d'), we1('tipA'), we1('tipV'), we1('tipVc'), we1('tipVd'), we1('does2'), we1('does3'), we1('pills2c'), [we1('mixed[%d]' % i) for i in range(1, 7)], [we1('high[%d]' % i) for i in (1, 2, 3)]))
+check('134g another enemy\'s card: its page in the place (an elite says so in its kind); the same card again, or the X: away; a card\'s page and an enemy\'s stand at once, on two sides; Shift and a click turns the card over and opens nothing; with the switch off a plain click turns it over as before and the tooltip names the schools; one not met yet has no page; another creature at the place: away; the page changes sides with a card\'s; in a fight it opens and stays through a redraw',
+      all(we1('two[%d]' % i) is True for i in (1, 2, 5, 6)) and we1('two[3]') == 'Hogger' and we1('two[4]') == 'Humanoid · Elite' and all(we1('shut[%d]' % i) is True for i in (1, 2, 3)) and we1('both[1]') is True and we1('both[2]') is True
+      and all(we1('shift[%d]' % i) is True for i in (1, 2, 3, 4)) and 'Click: flip' in we1('tipOld') and 'micro_up' in we1('tipOld') and all(we1('veil[%d]' % i) is True for i in (1, 2, 3, 4)) and 'Click: page' not in we1('veil[5]')
+      and we1('gone[1]') is True and we1('gone[2]') is True and [we1('sides[%d]' % i) for i in range(1, 7)] == ['left', 'TOPRIGHT', 'TOPLEFT', 'left', 'right', 'TOPLEFT'] and we1('stF') == 'fight' and all(we1('inF[%d]' % i) is True for i in range(1, 7)),
+      ([we1('two[%d]' % i) for i in range(1, 7)], [we1('shut[%d]' % i) for i in (1, 2, 3)], [we1('shift[%d]' % i) for i in (1, 2, 3, 4)], we1('tipOld'), [we1('veil[%d]' % i) for i in range(1, 6)], [we1('sides[%d]' % i) for i in range(1, 7)], we1('stF'), [we1('inF[%d]' % i) for i in range(1, 7)]))
+check('134h WHO IS ANNOUNCED: an elite among them by its name, a mission\'s boss over an elite, one not met yet without its name; a plain pack, a rare and nothing: nobody; what is seen of it: the band struck in, held and gone, the flash at its strongest on each of two beats',
+      we1('of[1]') is True and we1('of[2]') == 'elite / Hogger' and we1('of[3]') == 'elite / Hogger' and we1('of[4]') is True and we1('of[5]') is True and we1('of[6]') == 'elite' and we1('of[7]') == 'boss / Gray Wolf' and we1('of[8]') is True and we1('of[9]') is True and we1('of[10]') == 'boss / Gray Wolf'
+      and we1('pose[1]') is True and we1('pose[2]') is True and we1('pose[3]') == '0 / 1.9 / 0.38' and we1('pose[4]') == '1 / 1 / ' + ('%.14g' % (0.38 * (1 - 0.14 / 0.32))) and we1('pose[5]') == '1 / 1 / 0.38' and we1('pose[6]') == '1 / 1 / 0.19' and we1('pose[7]') == '0.5 / 1 / 0' and we1('pose[8]') is True,
+      ([we1('of[%d]' % i) for i in range(1, 11)], [we1('pose[%d]' % i) for i in range(1, 9)]))
+check('134i SET OUT ON AN ELITE: the band across the table, red, the word ELITE and the name, the window\'s flash under it, a boom in the place of the page\'s turn (the battleground\'s, then the raid\'s warnings); it comes in, holds and goes by the clock; a plain pack has the page\'s turn and no band; one alone is the table\'s boss and is called BOSS; gone as the fight begins; switched off, the page\'s turn as ever',
+      all(we1('call[%d]' % i) is True for i in (1, 2, 5, 6, 7, 8, 9, 10, 11, 12)) and we1('call[3]') == 'ELITE' and we1('call[4]') == 'Hogger' and we1('snd1') == '8459' and all(we1('step1[%d]' % i) is True for i in (1, 2, 3)) and all(we1('step2[%d]' % i) is True for i in (1, 2, 3))
+      and all(we1('step3[%d]' % i) is True for i in (1, 2, 3)) and we1('snd2') == '836' and all(we1('plainM[%d]' % i) is True for i in (1, 2, 3)) and we1('snd3') == '8459' and we1('lone[1]') is True and we1('lone[2]') is True and we1('lone[3]') == 'BOSS' and we1('lone[4]') == 'Hogger'
+      and we1('began[1]') == 'fight' and we1('began[2]') is True and we1('began[3]') is True and we1('snd4') == '836' and all(we1('offE[%d]' % i) is True for i in (1, 2, 3, 4)) and we1('sndList') == 'PVP_THROUGH_QUEUE / 8459 / RAID_WARNING / 8959 / RAID_BOSS_EMOTE_WARNING / 12197',
+      ([we1('call[%d]' % i) for i in range(1, 13)], we1('snd1'), [we1('step1[%d]' % i) for i in (1, 2, 3)], [we1('step2[%d]' % i) for i in (1, 2, 3)], [we1('step3[%d]' % i) for i in (1, 2, 3)], we1('snd2'), we1('snd3'), [we1('began[%d]' % i) for i in (1, 2, 3)], we1('snd4'), [we1('offE[%d]' % i) for i in (1, 2, 3, 4)]))
+check('134j THE DECK BY LEVEL: the highest first, the stronger first among those of one level; "Level" stands after "Strongest" in the menu',
+      we1('cat(order)') == we1('first5') + ' / d1 / d4' and we1('strict5') is True and we1('cat(sorts)') == 'found=As found / party=Party first / strong=Strongest / level=Level / tier=Tier / suit=Suit / name=Name', (we1('cat(order)'), we1('first5'), we1('cat(sorts)')))
+check('134k THE CARD WHOSE PAGE IS OPEN: its row in the deck ringed in white and its ground lighter; a card of the party under it keeps its blue dots, and gets its blue ring back as the page goes to another or away; pointed at, the ring stays; switched off, no mark',
+      [we1('row0[%d]' % i) for i in (1, 2)] == ['blue', 'none'] and [we1('row1[%d]' % i) for i in range(1, 6)] == ['blue', 'white', True, True, True] and [we1('row2[%d]' % i) for i in range(1, 6)] == ['white', 'none', True, True, 'white']
+      and [we1('row3[%d]' % i) for i in (1, 2)] == ['blue', True] and [we1('row4[%d]' % i) for i in (1, 2)] == [True, True],
+      ([we1('row0[%d]' % i) for i in (1, 2)], [we1('row1[%d]' % i) for i in range(1, 6)], [we1('row2[%d]' % i) for i in range(1, 6)], [we1('row3[%d]' % i) for i in (1, 2)], [we1('row4[%d]' % i) for i in (1, 2)]))
+wx1(r"""
+-- g. the light on the open card of the party
+knobS = AR.SHINE == nil; AR.SHINE = SHINE; SH = AR.SHINE
+function seatOf(card) for i = 1, AR.PARTY do if S.cards and S.cards[i] == card then return i end end end
+function lit() local n = 0; for i = 1, AR.PARTY do if C[i].shine and C[i].shine.on then n = n + 1 end end; return n end
+S.pin = nil; AR:Refresh(); AR.Tick(nil, 0.1); lit0 = lit()
+AR:Pin(d1); c1 = C[seatOf(d1)]; lift1 = c1.lift; AR.Tick(nil, 0.3); sh = c1.shine
+made = { sh ~= nil, sh and sh.clip.shown == true, sh and sh.clip.clips == true, sh and sh.tx.blend == "ADD", sh and tostring(sh.tx.file):find("spot.tga", 1, true) ~= nil, sh and sh.tx.w == SH.w, sh and sh.clip.parent == c1, sh and sh.clip:GetFrameLevel() == c1:GetFrameLevel() + SH.level, lit() }
+full = c1:GetWidth() - 2 * SH.inset
+at0 = { sh.tx.vcolor[4], near(sh.tx.point[4], -(SH.w / 2 + 7)), sh.t }
+AR.Tick(nil, SH.into + SH.cross / 2); mid = { near(sh.tx.vcolor[4], SH.a), near(sh.tx.point[4], full / 2, 0.01), sh.tx.point[1] == "CENTER" and sh.tx.point[2] == sh.clip and sh.tx.point[3] == "LEFT" }
+AR.Tick(nil, SH.cross / 2 + SH.out / 2); late = { near(sh.tx.vcolor[4], SH.a / 2), near(sh.tx.point[4], full + SH.w / 2 + 7) }
+AR.Tick(nil, 1); dark = sh.tx.vcolor[4]
+AR.Tick(nil, SH.every - (SH.cross / 2 + SH.out / 2) - 1); again = { near(sh.tx.vcolor[4], SH.a), near(sh.tx.point[4], full / 2, 0.01) }
+-- (the page away: no light, the card down; a card of the deck's page: none)
+AR:Pin(d1); AR.Tick(nil, 0.1); off1 = { sh.clip.shown == false, sh.on == nil, C[seatOf(d1)].lift == 0, lift1 }
+AR:Pin(d2); AR.Tick(nil, 0.1); deck = { S.pin == d2.u, lit() }
+-- (another card of the party: the light goes to it, from its beginning)
+AR.Seat(a, d3.u); AR:Refresh(); AR:Pin(d1); AR.Tick(nil, 0.1); AR.Tick(nil, 0.5); t1 = C[seatOf(d1)].shine.t
+AR:Pin(d3); AR.Tick(nil, 0.1); s3 = C[seatOf(d3)].shine; swap = { near(t1, 0.5), s3 ~= nil and s3.on == true, s3 and s3.t, C[seatOf(d1)].shine.on == nil, lit(), C[seatOf(d3)].lift, C[seatOf(d1)].lift }
+-- (where it is by the clock)
+function at(t, w) local x, al = AR.ShineAt(t, w); return tostring(x) .. ":" .. tostring(al) end
+clock = { at(0, 100), at(SH.into, 100), at(SH.into + SH.cross, 100), at(SH.into + SH.cross + SH.out, 100), at(SH.every - 0.01, 100), at("x", 100), at(1, nil), at(SH.into + SH.cross / 4, 100), at(SH.every + SH.into, 100) }
+-- (switched off: none; a fault is none)
+AR.SHINE = nil; AR.Tick(nil, 0.1); offS = { lit(), s3.clip.shown == false, at(0.5, 100) }; AR.SHINE = SHINE
+AR.Tick(nil, 0.1); back = lit()
+-- (in a fight too, with no lift)
+win.go.onClick(); if S.state == "ready" then win.go.onClick() end
+if S.pin ~= d3.u then AR:Pick(seatOf(d3)) end; AR.Tick(nil, 0.01)
+inFight = { S.state, S.pin == d3.u, lit(), C[seatOf(d3)].lift }
+""")
+check('134l THE OPEN CARD OF THE PARTY SHINES: raised as before, and the light of a skill-up\'s pill on it (the same picture, added, kept inside the card): up off the left edge, across, out off the right, and again after a while; none with no page, on a card of the deck\'s page, or switched off; it goes to another card of the party from its beginning; in a fight too, with no lift',
+      we1('knobS') is True and we1('lit0') == 0 and [we1('made[%d]' % i) for i in range(1, 10)] == [True] * 8 + [1] and we1('at0[1]') == 0 and we1('at0[2]') is True and we1('at0[3]') == 0
+      and [we1('mid[%d]' % i) for i in (1, 2, 3)] == [True] * 3 and [we1('late[%d]' % i) for i in (1, 2)] == [True] * 2 and we1('dark') == 0 and [we1('again[%d]' % i) for i in (1, 2)] == [True] * 2
+      and [we1('off1[%d]' % i) for i in (1, 2, 3, 4)] == [True, True, True, 8] and [we1('deck[%d]' % i) for i in (1, 2)] == [True, 0]
+      and [we1('swap[%d]' % i) for i in range(1, 8)] == [True, True, 0, True, 1, 8, 0]
+      and [we1('clock[%d]' % i) for i in range(1, 10)] == ['-30:0', '-30:0.55', '130:0.55', 'nil:nil', 'nil:nil', 'nil:nil', 'nil:nil', '-5:0.55', '-30:0.55']
+      and [we1('offS[%d]' % i) for i in (1, 2, 3)] == [0, True, 'nil:nil'] and we1('back') == 1 and [we1('inFight[%d]' % i) for i in (1, 2, 3, 4)] == ['fight', True, 1, 0],
+      ([we1('made[%d]' % i) for i in range(1, 10)], [we1('at0[%d]' % i) for i in (1, 2, 3)], [we1('mid[%d]' % i) for i in (1, 2, 3)], [we1('late[%d]' % i) for i in (1, 2)], we1('dark'), [we1('again[%d]' % i) for i in (1, 2)],
+       [we1('off1[%d]' % i) for i in (1, 2, 3, 4)], [we1('deck[%d]' % i) for i in (1, 2)], [we1('swap[%d]' % i) for i in range(1, 8)], [we1('clock[%d]' % i) for i in range(1, 10)], [we1('offS[%d]' % i) for i in (1, 2, 3)], we1('back'), [we1('inFight[%d]' % i) for i in (1, 2, 3, 4)]))
+# (the room the pills take on a card's page: its RULES start that much lower than on a page made without them)
+wq0 = fresh(ZB, three=False); wq0.execute('ns.commands.arena()')
+check('134m the pills have their room on a card\'s page: the rules start that much lower than on a page without them; what a blow did past the health left is no part of the web',
+      we1('PG.rulesY') - wq0.eval('MeniscusArena.page.rulesY') == we1('AR.VsRoom()') and we1('AR.VsRoom()') > 0 and we1('overkill[1]') > we1('overkill[2]') and we1('overkill[2]') > 0,
+      (we1('PG.rulesY'), wq0.eval('MeniscusArena.page.rulesY'), we1('AR.VsRoom()'), we1('overkill[1]'), we1('overkill[2]')))
+# 135 (the first half). EIGHT MINUTES A PIP ANYWHERE, FIVE AT AN INN OR IN A CITY, THE CLOCK ANEW AT A PIP LOST (0.1.1153). The player: "i would like for pip regeneration to take longer, maybe 8 mins instead of 5. right now it's happening very fast, way faster than 5 mins, so not sure what that's about." and, told why: "let's still do 8 mins and restart the clock, but faster if in an inn or in a city, not exclusively there, please".
+wv = fresh(REST)
+we3, wx3 = wv.eval, wv.execute
+wx3(r"""
+function near(p, q, d) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < (d or 0.01) end
+knobR = AR.REST == 300 and AR.REST_ANEW == nil and AR.REST_ANY == nil
+a = AR.Bank(); c = AR.Add(a, { id = 10 })
+-- (as it was: the clock ran on through a pip lost, so the pip came ten seconds after the fight)
+AR.Tire(c); AR.Rest(a, 290); AR.Tire(c); old = { c.sr, AR.Rest(a, 10), AR.Pips(c), AR.RestWords(), AR.RestPace(true) }
+c.st, c.sr = nil, nil
+AR.REST = REST8; AR.REST_ANEW = REST_ANEW; AR.REST_ANY = REST_ANY
+AR.Tire(c); g1 = AR.Rest(a, 479); g2 = AR.Rest(a, 1); new = { AR.REST, g1, g2, AR.Pips(c), AR.Span(AR.REST), AR.RestPace(true), AR.RestPace(false), AR.REST_ANY.inn, AR.RestWords() }
+AR.Tire(c); AR.Rest(a, 470); sr470 = c.sr; AR.Tire(c); anew = { c.sr == nil, AR.Pips(c), AR.Rest(a, 10), AR.Rest(a, 469), AR.RestLeft(c), AR.Rest(a, 1), AR.Pips(c), sr470 }
+c.st, c.sr = 2, 400; AR.Tire(c, true); fall = { c.st, c.sr == nil }
+-- (a mission's fight costs no vigor: nor does it start the clock over)
+c.st, c.sr = 2, 123; k = AR.RunPips({ c }); AR.Tire(c); mid = { c.st, c.sr == nil }; AR.RunPips({ c }, k); runK = { c.st, c.sr }
+c.st, c.sr = nil, nil; k = AR.RunPips({ c }); AR.Tire(c); AR.RunPips({ c }, k); runF = { c.st == nil, c.sr == nil }
+c.st, c.sr = 1, 50; AR.RunPips({ c }, { 2 }); runO = { c.st, c.sr }
+-- (away from any inn the clock runs: a pip in eight minutes)
+c.st, c.sr = 0, nil; a.rest, a.restInn = nil, nil; RESTING = false
+g0 = AR.RestLook(); at0 = { g0, a.rest == CLOCK, a.restInn == nil }
+CLOCK = CLOCK + 480; gW = AR.RestLook(); wild = { gW, AR.Pips(c), c.sr }
+-- (at an inn: a pip in five; what is left is said by the clock as it runs now)
+RESTING = true; AR.RestLook(); inn0 = a.restInn == true
+CLOCK = CLOCK + 300; gI = AR.RestLook(); inn = { gI, AR.Pips(c), near(c.sr or 0, 0, 1e-6) }
+CLOCK = CLOCK + 150; AR.RestLook(); leftInn = AR.RestLeft(c); says = AR.VigorSays(c); saysI = says[5][1] .. " | " .. says[6][1]
+RESTING = false; AR.RestLook(); leftWild = AR.RestLeft(c); says = AR.VigorSays(c); saysW = says[6][1]
+-- (the stretch since the last look is counted at the pace it began with)
+c.st, c.sr = 0, nil; RESTING = true; AR.RestLook(); CLOCK = CLOCK + 300; RESTING = false; gT = AR.RestLook(); CLOCK = CLOCK + 300; gT2 = AR.RestLook(); turn = { gT, gT2, c.sr }
+-- (logged out at an inn, back away from one: the time away at the inn's pace; logged out away from one: at the plain pace)
+c.st, c.sr = 0, nil; RESTING = true; AR.RestLook(); AR.RestLeave(); CLOCK = CLOCK + 600; RESTING = false; gL = AR.RestLook("login"); outInn = { gL, AR.Pips(c) }
+c.st, c.sr = 0, nil; AR.RestLook(); AR.RestLeave(); CLOCK = CLOCK + 960; gL2 = AR.RestLook("login"); outWild = { gL2, AR.Pips(c), a.rest == CLOCK }
+-- (that rule off: only while you rest, as before)
+AR.REST_ANY = nil; AR.RestLook(); offA = { a.rest == nil, AR.RestPace(true), AR.RestWords() }
+c.st, c.sr = 2, 100; offL = AR.RestLeft(c); AR.REST_ANY = REST_ANY
+""")
+check('135a EIGHT MINUTES A PIP, and a pip lost starts the card\'s clock over (as it was, a card 290 seconds into its rest that fought again had its pip ten seconds later); a fall too; a mission\'s fight, which costs no vigor, leaves the clock as it was',
+      we3('knobR') is True and [we3('old[%d]' % i) for i in (1, 2, 3, 4, 5)] == [290, 1, 2, 'comes back while you rest at an inn or in a city', 1]
+      and [we3('new[%d]' % i) for i in range(1, 10)] == [480, 0, 1, 3, '8 min', 1.6, 1, 300, 'comes back with time, faster at an inn or in a city']
+      and [we3('anew[%d]' % i) for i in range(1, 9)] == [True, 1, 0, 0, 1, 1, 2, 470] and [we3('fall[%d]' % i) for i in (1, 2)] == [0, True]
+      and [we3('mid[%d]' % i) for i in (1, 2)] == [1, True] and [we3('runK[%d]' % i) for i in (1, 2)] == [2, 123] and [we3('runF[%d]' % i) for i in (1, 2)] == [True, True] and [we3('runO[%d]' % i) for i in (1, 2)] == [2, 50],
+      ([we3('old[%d]' % i) for i in (1, 2, 3, 4, 5)], [we3('new[%d]' % i) for i in range(1, 10)], [we3('anew[%d]' % i) for i in range(1, 9)], [we3('fall[%d]' % i) for i in (1, 2)], [we3('mid[%d]' % i) for i in (1, 2)], [we3('runK[%d]' % i) for i in (1, 2)], [we3('runF[%d]' % i) for i in (1, 2)], [we3('runO[%d]' % i) for i in (1, 2)]))
+check('135a2 VIGOR COMES BACK ANYWHERE, FASTER AT AN INN OR IN A CITY: away from one the clock runs, a pip in eight minutes; at one, a pip in five; what is left is said by the clock as it runs now, and the tooltip says both paces; a stretch is counted at the pace it began with; logged out, at the pace of where you left; the rule off: only while you rest, as before',
+      [we3('at0[%d]' % i) for i in (1, 2, 3)] == [0, True, True] and [we3('wild[%d]' % i) for i in (1, 2, 3)] == [1, 1, 0] and we3('inn0') is True and [we3('inn[%d]' % i) for i in (1, 2, 3)] == [1, 2, True]
+      and we3('near(leftInn, 150, 1e-6)') is True and we3('near(leftWild, 240, 1e-6)') is True and we3('saysI') == '+1 per 8 min, per 5 min at an inn or in a city, logged out too | Next in 3 min' and we3('saysW') == 'Next in 4 min'
+      and we3('turn[1]') == 1 and we3('turn[2]') == 0 and we3('near(turn[3], 300, 1e-6)') is True and [we3('outInn[%d]' % i) for i in (1, 2)] == [2, 2] and [we3('outWild[%d]' % i) for i in (1, 2, 3)] == [2, 2, True]
+      and [we3('offA[%d]' % i) for i in (1, 2, 3)] == [True, 1, 'comes back while you rest at an inn or in a city'] and we3('offL') == 380,
+      ([we3('at0[%d]' % i) for i in (1, 2, 3)], [we3('wild[%d]' % i) for i in (1, 2, 3)], we3('inn0'), [we3('inn[%d]' % i) for i in (1, 2, 3)], we3('leftInn'), we3('leftWild'), we3('saysI'), we3('saysW'), [we3('turn[%d]' % i) for i in (1, 2, 3)],
+       [we3('outInn[%d]' % i) for i in (1, 2)], [we3('outWild[%d]' % i) for i in (1, 2, 3)], [we3('offA[%d]' % i) for i in (1, 2, 3)], we3('offL')))
+# 135 (the second half). AN EXHAUSTED CARD GOES BACK TO THE DECK (0.1.1153). The player: "i would like for, when a card is exhausted, that we do a kind of transition from the board back to the hand. it can be whatever is doable with your code and the game."
+wr = fresh(ZB, three=False)
+we2, wx2 = wr.eval, wr.execute
+wx2(r"""
+function near(p, q, d) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < (d or 0.01) end
+knob135 = AR.HOME == nil
+a = AR.Bank()
+-- b. the way back
+AR.HOME = HOME; H = AR.HOME; AR.REST_ANY = REST_ANY
+ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles
+a.deck = {}; a.party = {}; a.back = {}; a.meet = nil
+P = {}; for i = 1, 3 do P[i] = AR.Add(a, { pc = { n = "Pal " .. i, c = "WARRIOR", l = 9 } }, true); AR.Seat(a, P[i].u) end
+P[1].st, P[2].st = 1, 1; AR:Refresh(); lab = win.deckLabel.text:find("recovering", 1, true) ~= nil and win.deckLabel.text:find("rest to recover", 1, true) == nil
+win.go.onClick(); if S.state == "ready" then win.go.onClick() end
+g = 0; while S.state == "fight" and g < 3000 do AR.Tick(nil, 10); g = g + 1 end
+over = S.state; want = 0; for i = 1, 3 do if S.spent[i] then want = want + 1 end end
+-- (no place known for a card on the screen: nothing goes)
+bare = AR.HomeFrom() == nil
+for i = 1, 5 do local n = i; C[i].GetCenter = function() return 100 * n, 500 end; C[i].GetEffectiveScale = function() return 0.5 end end
+for j, b in ipairs(TL) do local n = j; b.GetCenter = function() return 900, 700 - 20 * n end; b.GetEffectiveScale = function() return 1 end end
+win.deckSide.GetCenter = function() return 880, 400 end; win.deckSide.GetEffectiveScale = function() return 1 end
+from = AR.HomeFrom(); fromN = from and #from or 0; from1 = from and { from[1].x0, from[1].y0, from[1].card == S.cards[1] or from[1].card == S.cards[2] or from[1].card == S.cards[3] }
+AR.HOME = nil; offF = AR.HomeFrom() == nil; AR.HOME = HOME
+heard(); AR:Go(); snd = heard(); h = S.home
+function rowOf(card) for j, b in ipairs(TL) do if b.shown and b.card == card then return b, j end end end
+fl = h and h.list[1]; g1 = fl and fl.g; row1, j1 = rowOf(fl and fl.card)
+went = { S.state, h ~= nil and h.n == want, #a.party == 3 - want, g1 ~= nil and g1.shown == true, g1 and g1.alpha == 0, g1 and g1.name.text == AR.Shown(fl.card), g1 and g1.strata == "TOOLTIP", g1 and g1.mouse == false,
+  fl and fl.x1 == 900 and fl.y1 == 700 - 20 * j1, fl and fl.row == row1, fl and fl.wait == 0, h and h.list[2].wait == H.gap, snd:find(tostring(AR.SND.unseat[2]), 1, true) ~= nil,
+  g1 and g1.point[1] == "CENTER" and g1.point[2] == UIParent and g1.point[3] == "BOTTOMLEFT" and near(g1.point[4], fl.x0) and near(g1.point[5], fl.y0), g1 and g1.w == H.w }
+-- (half way: between the two, raised by the arc, whole; the next one behind it)
+AR.Tick(nil, H.time / 2); g2 = h.list[2].g
+half = { near(g1.point[4], (fl.x0 + fl.x1) / 2), near(g1.point[5], (fl.y0 + fl.y1) / 2 + H.arc), near(g1.alpha, H.alpha), g2 ~= g1 and g2.shown == true, g2.alpha > 0, g2.point[4] < (h.list[2].x0 + h.list[2].x1) / 2 }
+-- (a scaled screen: the place is in the small card's own units)
+g1.GetEffectiveScale = function() return 2 end; AR.Tick(nil, 0); scaled = near(g1.point[4], (fl.x0 + fl.x1) / 4); g1.GetEffectiveScale = nil
+-- (landed: the small card away, its row lit gold, then as it was)
+AR.Tick(nil, H.time / 2 + H.glow / 2); land = { g1.shown == false, fl.lit == true, row1.edge.c[1] == 0.95, near(row1.edge.c[4], 0.5, 0.02), S.home ~= nil }
+AR.Tick(nil, H.gap + H.glow + 0.1); done = { S.home == nil, row1.edge.c[4] == 0, g2.shown == false }
+-- (a row scrolled out of sight: to the deck's panel, and no row lit)
+row1.shown = false; ok2 = AR.HomeGo({ { card = fl.card, x0 = 10, y0 = 20 } }); f2 = S.home and S.home.list[1]; far = { ok2, f2 and f2.x1 == 880 and f2.y1 == 400, f2 and f2.row == nil, win.home[1] == g1 }
+AR.Tick(nil, H.time + 0.01); far[5] = S.home == nil; row1.shown = true
+-- (a fight begun meanwhile: away; switched off: none; nobody: none)
+AR.HomeGo({ { card = fl.card, x0 = 10, y0 = 20 } }); S.state = "fight"; AR.HomeStep(0.01); cut = { S.home == nil, g1.shown == false }; S.state = "ready"
+AR.HOME = nil; offG = AR.HomeGo({ { card = fl.card, x0 = 10, y0 = 20 } }) == false and S.home == nil; AR.HOME = HOME
+none = AR.HomeGo({}) == false and AR.HomeGo(nil) == false
+mid0 = { AR.ScreenMid(nil) == nil, AR.ScreenMid({}) == nil, AR.ScreenMid({ GetCenter = function() return nil end, GetEffectiveScale = function() return 1 end }) == nil }
+""")
+check('135b AN EXHAUSTED CARD GOES BACK TO THE DECK: as the table is cleared, each card left with no vigor leaves its place as a small card (the dragged card\'s look, over everything, taking no mouse) for its row in the deck, one after another, with the sound of a card taken out; nothing where the screen gives no places, or switched off',
+      we2('knob135') is True and we2('over') == 'over' and we2('want') >= 2 and we2('bare') is True and we2('fromN') == we2('want') and [we2('from1[%d]' % i) for i in (1, 2, 3)] == [50, 250, True] and we2('offF') is True
+      and we2('lab') is True and we2('went[1]') == 'ready' and all(we2('went[%d]' % i) is True for i in range(2, 16)),
+      (we2('over'), we2('want'), we2('bare'), we2('fromN'), [we2('from1[%d]' % i) for i in (1, 2, 3)], [we2('went[%d]' % i) for i in range(1, 16)]))
+check('135c on its way: an arc between the two places, in the small card\'s own units on a scaled screen; landed, it is away and its row lights gold and goes back to what it was; a row out of sight: to the deck\'s panel, no row lit; a fight begun meanwhile, the switch off, nobody: none',
+      all(we2('half[%d]' % i) is True for i in range(1, 7)) and we2('scaled') is True and all(we2('land[%d]' % i) is True for i in range(1, 6)) and all(we2('done[%d]' % i) is True for i in (1, 2, 3))
+      and all(we2('far[%d]' % i) is True for i in range(1, 6)) and all(we2('cut[%d]' % i) is True for i in (1, 2)) and we2('offG') is True and we2('none') is True and all(we2('mid0[%d]' % i) is True for i in (1, 2, 3)),
+      ([we2('half[%d]' % i) for i in range(1, 7)], we2('scaled'), [we2('land[%d]' % i) for i in range(1, 6)], [we2('done[%d]' % i) for i in (1, 2, 3)], [we2('far[%d]' % i) for i in range(1, 6)], [we2('cut[%d]' % i) for i in (1, 2)], we2('offG'), we2('none')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

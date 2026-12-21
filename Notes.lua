@@ -20,6 +20,14 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1153] = {
+        "Curios: the report after a fight has a chart beside the table: how much of your party's contribution came from damage dealt, damage taken, damage prevented and healing.",
+        "Curios: click an enemy's card for its page, at the right of the window: its stats, what its type is weak to and resists, and what it does, with the school of each attack that hurts and whether your party is weak to it. Shift-click turns an enemy's card over now.",
+        "Curios: an elite or a boss is announced when it turns up: a red band with its name, a flash and a boom.",
+        "Curios: vigor now comes back everywhere, a pip every 8 minutes, every 5 at an inn or in a city. Losing a pip restarts that card's clock.",
+        "Curios: a card left with no vigor after a fight flies back to its row in the deck.",
+        "Curios: the card whose page is open is ringed in white in the deck, and shines on the board. The deck can be sorted by Level.",
+    },
     [1152] = {
         "Curios: what a creature's type is weak to and resists is off the card faces. It is on the card's page now, in STATS: a row of four small pills, each with a tooltip. A card's tooltip still names them.",
         "Curios: left-clicking one of your cards during a fight opens its page.",
@@ -1584,7 +1592,7 @@ ns.NOTES_QUIET = {
 -- (Core.lua, `ns.FEATURES`). While that feature is on the shelf they are
 -- not shown: nobody reads of a thing that is not there. (A version that
 -- also changed something else does not belong here: reword its note.)
-ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041, 1044, 1045, 1046, 1047, 1050, 1051, 1054, 1055, 1056, 1057, 1058, 1059, 1060, 1063, 1064, 1065, 1067, 1070, 1071, 1072, 1074, 1077, 1078, 1081, 1082, 1083, 1085, 1087, 1088, 1089, 1090, 1091, 1092, 1093, 1097, 1098, 1099, 1100, 1101, 1102, 1103, 1104, 1105, 1106, 1107, 1108, 1109, 1110, 1111, 1112, 1113, 1114, 1115, 1116, 1117, 1118, 1119, 1120, 1121, 1122, 1123, 1124, 1125, 1126, 1127, 1128, 1129, 1130, 1131, 1132, 1133, 1136, 1137, 1140, 1141, 1142, 1144, 1145, 1146, 1148, 1149, 1150, 1151, 1152 } }
+ns.NOTES_OF = { arena = { 912, 913, 915, 916, 917, 927, 929, 930, 934, 936, 938, 939, 941, 943, 951, 952, 953, 954, 956, 958, 965, 966, 967, 968, 969, 970, 971, 972, 973, 975, 976, 977, 978, 980, 981, 984, 985, 986, 987, 989, 990, 991, 992, 994, 995, 997, 999, 1000, 1001, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020, 1022, 1023, 1024, 1027, 1028, 1029, 1030, 1031, 1032, 1033, 1034, 1035, 1036, 1037, 1038, 1039, 1041, 1044, 1045, 1046, 1047, 1050, 1051, 1054, 1055, 1056, 1057, 1058, 1059, 1060, 1063, 1064, 1065, 1067, 1070, 1071, 1072, 1074, 1077, 1078, 1081, 1082, 1083, 1085, 1087, 1088, 1089, 1090, 1091, 1092, 1093, 1097, 1098, 1099, 1100, 1101, 1102, 1103, 1104, 1105, 1106, 1107, 1108, 1109, 1110, 1111, 1112, 1113, 1114, 1115, 1116, 1117, 1118, 1119, 1120, 1121, 1122, 1123, 1124, 1125, 1126, 1127, 1128, 1129, 1130, 1131, 1132, 1133, 1136, 1137, 1140, 1141, 1142, 1144, 1145, 1146, 1148, 1149, 1150, 1151, 1152, 1153 } }
 -- (Done once the saved file is read, where Core.lua has `ns.Shelve`: this
 -- machine may have the feature switched on for itself. Nothing is shown
 -- before that.)

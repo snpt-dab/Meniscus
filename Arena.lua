@@ -256,7 +256,36 @@ AR.FIND = {
     rareelite = { chance = 1 / 3, floor = 3 }, worldboss = { chance = 1 / 6, floor = 4 },
 }
 -- Stamina: pips a card, and the seconds of your own rest that give one back.
-AR.STAMINA, AR.REST = 3, 300
+-- EIGHT MINUTES A PIP, ANYWHERE; FIVE AT AN INN OR IN A CITY; THE CLOCK
+-- STARTS OVER AT A PIP LOST (0.1.1153). The player: "i would like for pip
+-- regeneration to take longer, maybe 8 mins instead of 5. right now it's
+-- happening very fast, way faster than 5 mins, so not sure what that's
+-- about." Told why (five minutes it was, at an inn or in a city only; but
+-- a card's clock ran from the moment it was first short and did not start
+-- over when it lost another pip, so a card four minutes into its rest
+-- that fought again had a pip back a minute after that fight), the
+-- player: "let's still do 8 mins and restart the clock, but faster if in
+-- an inn or in a city, not exclusively there, please".
+--   `AR.REST = 480` (300 before).
+--   `AR.REST_ANEW`: a pip lost starts the card's clock over (nil: it runs
+--   on, as before).
+--   `AR.REST_ANY = { inn = 300 }`: vigor comes back everywhere, logged out
+--   too, and while the game says you rest (an inn, a city) at a pip every
+--   `inn` seconds (nil: only while you rest, as before). HOW MUCH faster
+--   was not said: five minutes, the pace there was, is Claude's.
+AR.STAMINA, AR.REST = 3, 480
+AR.REST_ANEW = true
+AR.REST_ANY = { inn = 300 }
+-- How fast the clock runs: 1, or more while you rest (`inn`).
+function AR.RestPace(inn)
+    local R = AR.REST_ANY
+    if not R or not inn or not plain(R.inn) or R.inn <= 0 then return 1 end
+    return AR.REST / R.inn
+end
+-- How vigor comes back, in words (the end of a sentence).
+function AR.RestWords()
+    return AR.REST_ANY and "comes back with time, faster at an inn or in a city" or "comes back while you rest at an inn or in a city"
+end
 -- THE STATS (0.1.965). The player, after rows and roles had been
 -- whiteboarded: "can we do stats for the cards then? i don't necessarily
 -- want a card to have a "Mend" that does a flat 30%, i want to develop
@@ -925,6 +954,7 @@ end
 -- A fight's toll: one pip, or all of them (`all`: it was brought to nothing).
 function AR.Tire(card, all)
     card.st = all and 0 or max(0, AR.Pips(card) - 1)
+    if AR.REST_ANEW then card.sr = nil end
 end
 -- `secs` of your own rest, onto every card that is short. Returns the pips
 -- given back.
@@ -960,10 +990,11 @@ function AR.VigorSays(card)
         { "A fight costs 1", body[1], body[2], body[3] },
         { all and "Falling costs all" or ("Falling costs " .. AR.FALL .. " in a win, all in a loss"), body[1], body[2], body[3] },
         { "A mission costs 1 a zone, not a fight", body[1], body[2], body[3] },
-        { "+1 per " .. AR.Span(AR.REST) .. " of rest at an inn or in a city, logged out too", 0.12, 1, 0 },
+        { AR.REST_ANY and ("+1 per " .. AR.Span(AR.REST) .. ", per " .. AR.Span(AR.REST / AR.RestPace(true)) .. " at an inn or in a city, logged out too")
+            or ("+1 per " .. AR.Span(AR.REST) .. " of rest at an inn or in a city, logged out too"), 0.12, 1, 0 },
     }
     local left = type(card) == "table" and AR.RestLeft(card) or nil
-    if left then rows[#rows + 1] = { "Next after " .. AR.Span(left) .. " of rest", 1, 0.82, 0 } end
+    if left then rows[#rows + 1] = { AR.REST_ANY and ("Next in " .. AR.Span(left)) or ("Next after " .. AR.Span(left) .. " of rest"), 1, 0.82, 0 } end
     return rows
 end
 function AR.VigorTipMake(vig, p)
@@ -1011,7 +1042,8 @@ end
 -- Seconds of rest until a card's next pip (nothing for a card not short).
 function AR.RestLeft(card)
     if AR.Pips(card) >= AR.STAMINA then return nil end
-    return max(1, AR.REST - (plain(card.sr) and card.sr > 0 and card.sr or 0))
+    -- (by the clock as it runs now: AR.REST_ANY)
+    return max(1, (AR.REST - (plain(card.sr) and card.sr > 0 and card.sr or 0)) / AR.RestPace(AR.REST_ANY and AR.resting == true))
 end
 function AR.BaseHealth(l) return floor(30 + l * 18 + l * l * 0.9) end
 function AR.BaseHit(l) return floor(4 + l * 1.7) end
@@ -6253,7 +6285,8 @@ function AR.RestNow()
     if not plain(was) then return 0 end
     a.rest = now
     if now <= was then return 0 end
-    return AR.Rest(a, now - was)
+    -- (at the pace of where you were when it was last counted: `a.restInn`)
+    return AR.Rest(a, (now - was) * AR.RestPace(AR.REST_ANY and a.restInn == true))
 end
 -- A look: what was rested until now is counted, then the game is asked
 -- anew. `why`: "login" counts the time away. Returns the pips given back.
@@ -6268,8 +6301,14 @@ function AR.RestLook(why)
     if why == "login" and got > 0 then restNote("came back rested: stamina given back") end
     local was = AR.resting
     local on = AR.Resting()
-    if on and not plain(a.rest) then a.rest = time and time() or 0 end
-    if not on then a.rest = nil end
+    if AR.REST_ANY then
+        -- (the clock always runs; whether at the inn's pace from here on)
+        if not plain(a.rest) then a.rest = time and time() or 0 end
+        a.restInn = on or nil
+    else
+        if on and not plain(a.rest) then a.rest = time and time() or 0 end
+        if not on then a.rest = nil end
+    end
     if was ~= nil and on ~= (was == true) then restNote(on and "resting began" or "resting ended") end
     return got
 end
@@ -7105,7 +7144,7 @@ end
 -- "suit" (in the ring's order), "name". Cards alike in that stay in the
 -- order found. `k`: the book's scale (for strength).
 AR.SORTS = {
-    { key = "found", label = "As found" }, { key = "party", label = "Party first" }, { key = "strong", label = "Strongest" },
+    { key = "found", label = "As found" }, { key = "party", label = "Party first" }, { key = "strong", label = "Strongest" }, { key = "level", label = "Level" },
     { key = "tier", label = "Tier" }, { key = "suit", label = "Suit" }, { key = "name", label = "Name" },
 }
 function AR.DeckList(a, how, k)
@@ -7119,12 +7158,17 @@ function AR.DeckList(a, how, k)
             if sx ~= sy then return sx < sy end
             return at[x] < at[y]
         end)
-    elseif how == "strong" or how == "tier" or how == "suit" or how == "name" then
+    elseif how == "strong" or how == "level" or how == "tier" or how == "suit" or how == "name" then
         local key = {}
         for _, card in ipairs(out) do
             local f = AR.OfCard(card, k or 1)
             local strength = f and f.hp * f.atk or -1
             if how == "strong" then key[card] = { -strength }
+            -- (0.1.1153; the player, with a picture of the menu: "is
+            -- "Strongest" = Level? if not, can we add one to sort by
+            -- Level?" It is not: health times attack. By level, the
+            -- highest first, the stronger first among those of one level.)
+            elseif how == "level" then key[card] = { -((f and plain(f.clv) and f.clv) or (plain(card.lv) and card.lv) or 1), -strength }
             elseif how == "tier" then key[card] = { -(AR.TierOf(card)), -strength }
             elseif how == "suit" then
                 local n = #AR.SUITS + 1
@@ -8290,11 +8334,12 @@ function AR.VsPillsMake(p, sb, x0, w, y)
         p.vsPills[i] = b
     end
 end
-function AR.VsPillsFill(p, f)
+-- (`bare`: an enemy's, which is under no relic of the party's)
+function AR.VsPillsFill(p, f, bare)
     local pills = type(p) == "table" and p.vsPills or nil
     if not pills then return end
     local a = AR.Bank()
-    local list = AR.VsPills(f, a and AR.RelicWorn(a) or nil)
+    local list = AR.VsPills(f, (not bare and a) and AR.RelicWorn(a) or nil)
     for i, b in ipairs(pills) do
         local x = list[i]
         if x then
@@ -8330,14 +8375,19 @@ function AR.CardLines(f)
         if f.veiled then return { "|cff9a9aa6Not met yet|r" } end
         local lines = {}
         for _, k in ipairs(AR.Tricks(f)) do lines[#lines + 1] = hex(GOLD) .. k[2] .. "|r  " .. k[3] end
-        for _, l in ipairs(AR.VsLines(f)) do lines[#lines + 1] = l end
+        -- (on its page now: AR.FOE_PAGE)
+        if not AR.FOE_PAGE then
+            for _, l in ipairs(AR.VsLines(f)) do lines[#lines + 1] = l end
+        end
         return lines
     end
     local lines = AR.RuleLines(f)
     if AR.KIND_VS then
         local out = {}
         for i, l in ipairs(lines) do out[i] = l end
-        for _, l in ipairs(AR.VsLines(f)) do out[#out + 1] = l end
+        if not AR.FOE_PAGE then
+            for _, l in ipairs(AR.VsLines(f)) do out[#out + 1] = l end
+        end
         return out
     end
     return lines
@@ -9223,7 +9273,14 @@ local function makeCard(i, host)
         -- (a turn asked: the one the chosen thing is for)
         if AR.TurnClick(self) then return end
         -- (turned over: Shift and a click; an enemy's card by a plain one)
-        if self.i > AR.PARTY or (type(IsShiftKeyDown) == "function" and IsShiftKeyDown()) then
+        local shift = type(IsShiftKeyDown) == "function" and IsShiftKeyDown()
+        -- (an enemy's card: its page, AR.FOE_PAGE; turned over by Shift
+        -- and a click then, as a card of the party is)
+        if self.i > AR.PARTY and AR.FOE_PAGE and not shift then
+            AR:FoePick(self.i)
+            return
+        end
+        if self.i > AR.PARTY or shift then
             AR.FlipAsk(self)
             return
         end
@@ -9250,7 +9307,12 @@ function AR.CardActs(c)
         flips = okB and back ~= nil
     end
     if f.foe or f.boss then
-        if flips then out[1] = AR.TIP.foe end
+        if AR.FOE_PAGE then
+            if not f.veiled then out[#out + 1] = AR.TIP.page end
+            if flips then out[#out + 1] = AR.TIP.flip end
+        elseif flips then
+            out[1] = AR.TIP.foe
+        end
         return out
     end
     if c.tile then
@@ -10770,14 +10832,250 @@ local function makeTile(i)
 end
 -- A row's ground: lighter under the mouse and for a card of the party,
 -- which is also ringed.
+-- AN EXHAUSTED CARD GOES BACK TO THE DECK (0.1.1153; `AR.HOME = nil`: it
+-- is gone from the board at once, as before). The player: "i would like
+-- for, when a card is exhausted, that we do a kind of transition from the
+-- board back to the hand. it can be whatever is doable with your code and
+-- the game." As the table is cleared after a fight, each card of the party
+-- left with no vigor leaves its place as the small card a dragged card is,
+-- and goes in an arc to its row in the deck (to the deck's panel, where
+-- its row is scrolled out of sight), one after another; its row lights
+-- gold as it lands. The look and every number: Claude's.
+AR.HOME = { time = 0.55, gap = 0.09, arc = 26, alpha = 0.94, into = 0.12, out = 0.2, glow = 0.6, w = 200, h = 38 }
+-- A frame's middle on the screen, in the screen's own units.
+function AR.ScreenMid(f)
+    if type(f) ~= "table" or type(f.GetCenter) ~= "function" or type(f.GetEffectiveScale) ~= "function" then return nil end
+    local x, y = f:GetCenter()
+    local k = f:GetEffectiveScale()
+    if not (plain(x) and plain(y) and plain(k)) then return nil end
+    return x * k, y * k
+end
+-- Before the table is cleared: who goes back, and from where.
+function AR.HomeFrom()
+    if not AR.HOME or type(S.spent) ~= "table" or type(S.cards) ~= "table" then return nil end
+    local list = {}
+    for i = 1, AR.PARTY do
+        local card, c = S.cards[i], AR.Cards and AR.Cards[i]
+        if S.spent[i] and card and AR.Pips(card) <= 0 and c and c:IsShown() then
+            local x, y = AR.ScreenMid(c)
+            if x then list[#list + 1] = { card = card, x0 = x, y0 = y } end
+        end
+    end
+    return #list > 0 and list or nil
+end
+-- The small card that goes back (as the one that follows the mouse).
+function AR.HomeMake(n)
+    local H = AR.HOME
+    win.home = win.home or {}
+    local g = win.home[n]
+    if g then return g end
+    g = CreateFrame("Frame", nil, win)
+    g:SetSize(H.w, H.h)
+    g:SetFrameStrata("TOOLTIP")
+    g:EnableMouse(false)
+    g.edge = ns.RoundedRect(g, -8, 0, 8, 0.5, 0.5, 0.56, 1)
+    ns.RoundedRect(g, -7, 1.5, 7, 0.10, 0.10, 0.115, 1)
+    for d = 0, 5 do
+        local dot = g:CreateTexture(nil, "OVERLAY")
+        dot:SetTexture(MEDIA .. "circle.tga")
+        dot:SetSize(2.5, 2.5)
+        dot:SetPoint("TOPLEFT", g, "TOPLEFT", 10 + (d % 2) * 4.5, -13 - floor(d / 2) * 4.5)
+        dot:SetVertexColor(T.text[1], T.text[2], T.text[3], 0.8)
+    end
+    g.name = text(g, 11, true)
+    g.name:SetPoint("TOPLEFT", g, "TOPLEFT", 26, -7)
+    g.name:SetWidth(164)
+    g.name:SetJustifyH("LEFT")
+    g.name:SetWordWrap(false)
+    g.sub = text(g, 9, false, T.textDim)
+    g.sub:SetPoint("TOPLEFT", g.name, "BOTTOMLEFT", 0, -3)
+    g:Hide()
+    win.home[n] = g
+    return g
+end
+function AR.HomeOff()
+    for _, g in ipairs(win and win.home or {}) do g:Hide() end
+    local h = S.home
+    S.home = nil
+    for _, fl in ipairs(h and h.list or {}) do
+        if fl.lit and fl.row then pcall(AR.RowPaint, fl.row) end
+    end
+end
+-- Every frame while they go.
+function AR.HomeStep(dt)
+    local H, h = AR.HOME, S.home
+    if not h then return end
+    if not H or S.state ~= "ready" then return AR.HomeOff() end
+    h.t = h.t + (dt or 0)
+    local busy = false
+    for _, fl in ipairs(h.list) do
+        local g = fl.g
+        if g then
+            local p = (h.t - fl.wait) / H.time
+            if p < 0 then
+                busy = true
+            elseif p < 1 then
+                busy = true
+                local e = p * p * (3 - 2 * p)
+                local k = type(g.GetEffectiveScale) == "function" and g:GetEffectiveScale() or 1
+                if not plain(k) or k <= 0 then k = 1 end
+                g:ClearAllPoints()
+                g:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (fl.x0 + (fl.x1 - fl.x0) * e) / k, (fl.y0 + (fl.y1 - fl.y0) * e + H.arc * math.sin(math.pi * p)) / k)
+                g:SetAlpha(H.alpha * max(0, min(1, p / H.into, (1 - p) / H.out)))
+            else
+                if g:IsShown() then g:Hide() end
+                -- (its row lights as it lands)
+                local q = (h.t - fl.wait - H.time) / H.glow
+                local row = fl.row
+                if row and q < 1 and row:IsShown() and row.card == fl.card then
+                    busy = true
+                    fl.lit = true
+                    row.edge(GOLD[1], GOLD[2], GOLD[3], 1 - q)
+                elseif fl.lit then
+                    fl.lit = nil
+                    if row then pcall(AR.RowPaint, row) end
+                end
+            end
+        end
+    end
+    if not busy then AR.HomeOff() end
+end
+-- After it is cleared: where each goes, and off they go. Returns whether
+-- any does.
+function AR.HomeGo(list)
+    local H = AR.HOME
+    if not H or type(list) ~= "table" or not win then return false end
+    if S.home then AR.HomeOff() end
+    local n = 0
+    for _, fl in ipairs(list) do
+        local row
+        for _, b in ipairs(AR.Tiles or {}) do
+            if b:IsShown() and b.card == fl.card then row = b end
+        end
+        local x, y = AR.ScreenMid(row or win.deckSide)
+        if x then
+            n = n + 1
+            local g = AR.HomeMake(n)
+            local f = AR.OfCard(fl.card, AR.scale or 1)
+            local tc = AR.TierColor((AR.TierOf(fl.card)))
+            g.edge(tc[1], tc[2], tc[3], 0.9)
+            g.name:SetText(AR.Shown(fl.card) or (f and f.name) or "?")
+            g.name:SetTextColor(tc[1], tc[2], tc[3])
+            g.sub:SetText(f and ("Lv " .. (f.clv or 1) .. "  ·  " .. f.atk .. " / " .. f.hp) or "")
+            g:SetAlpha(0)
+            g:Show()
+            fl.x1, fl.y1, fl.g, fl.row, fl.wait = x, y, g, row, (n - 1) * H.gap
+        end
+    end
+    if n == 0 then return false end
+    S.home = { t = 0, list = list, n = n }
+    AR.Sound("unseat")
+    AR.HomeStep(0)
+    return true
+end
+-- THE OPEN CARD OF THE PARTY SHINES (0.1.1153; `AR.SHINE = nil`: no light).
+-- The player: "same for when i have a card selected in my hand, let's
+-- "lift" it a little (it looks like you're already kind of doing that) but
+-- also make it glossy/shiny like we do the profession level-up pills in
+-- FCT in meniscus". The light of a skill-up's pill (Loot.lua,
+-- L.SkillLight: the same picture, width, brightness and pace): it comes up
+-- off the card's left edge, crosses it and goes out off its right. Here it
+-- comes again every `every` seconds while the page is open (Claude's; a
+-- pill lives five seconds, a page stays). The lift is the one there was
+-- (8, between fights; in a fight a raised card is the one whose turn it
+-- is, so none there), the light in a fight too.
+AR.SHINE = { w = 46, a = 0.55, into = 0.15, cross = 0.8, out = 0.2, every = 4, inset = 3, tall = 1.4, level = 12 }
+-- Where the light is `t` seconds after the page opened, on a card `full`
+-- wide: its middle from the left edge and its brightness; nothing while it
+-- is out.
+function AR.ShineAt(t, full)
+    local SH = AR.SHINE
+    if not SH or not plain(t) or not plain(full) then return nil end
+    local s = t % SH.every
+    local whole = SH.into + SH.cross + SH.out
+    if s >= whole then return nil end
+    local x0, x1 = -(SH.w / 2 + 7), full + SH.w / 2 + 7
+    if s < SH.into then return x0, SH.a * s / SH.into end
+    if s < SH.into + SH.cross then
+        local k = (s - SH.into) / SH.cross
+        return x0 + (x1 - x0) * k * k * (3 - 2 * k), SH.a
+    end
+    return x1, SH.a * (whole - s) / SH.out
+end
+-- A card's light: kept inside the card's edge.
+function AR.ShineMake(c)
+    local SH = AR.SHINE
+    local clip = CreateFrame("Frame", nil, c)
+    clip:SetPoint("TOPLEFT", c, "TOPLEFT", SH.inset, -SH.inset)
+    clip:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -SH.inset, SH.inset)
+    clip:SetFrameLevel(c:GetFrameLevel() + SH.level)
+    clip:SetClipsChildren(true)
+    local tx = clip:CreateTexture(nil, "OVERLAY")
+    tx:SetTexture(MEDIA .. "spot.tga")
+    tx:SetBlendMode("ADD")
+    tx:SetSize(SH.w, (c:GetHeight() or 200) * SH.tall)
+    tx:SetVertexColor(1, 1, 1, 0)
+    clip:Hide()
+    c.shine = { clip = clip, tx = tx, t = 0 }
+    return c.shine
+end
+-- Every frame: the light on the party's card whose page is open, none on
+-- the others.
+function AR.ShineStep(dt)
+    local SH, list = AR.SHINE, AR.Cards
+    if not list then return end
+    for i = 1, AR.PARTY do
+        local c = list[i]
+        if c then
+            local card = S.cards and S.cards[i]
+            local on = SH and S.pin ~= nil and card ~= nil and card.u == S.pin and c.f ~= nil and c:IsShown()
+            local sh = c.shine
+            if on and not sh then sh = AR.ShineMake(c) end
+            if sh then
+                if not on then
+                    if sh.on then
+                        sh.on = nil
+                        sh.clip:Hide()
+                    end
+                else
+                    if not sh.on or sh.u ~= card.u then
+                        sh.on, sh.u, sh.t = true, card.u, 0
+                        sh.clip:Show()
+                    else
+                        sh.t = sh.t + (dt or 0)
+                    end
+                    local x, al = AR.ShineAt(sh.t, (c:GetWidth() or 0) - 2 * SH.inset)
+                    if x then
+                        sh.tx:ClearAllPoints()
+                        sh.tx:SetPoint("CENTER", sh.clip, "LEFT", x, 0)
+                        sh.tx:SetVertexColor(1, 1, 1, al)
+                    else
+                        sh.tx:SetVertexColor(1, 1, 1, 0)
+                    end
+                end
+            end
+        end
+    end
+end
+-- THE CARD WHOSE PAGE IS OPEN (0.1.1153; `AR.OPEN_ROW = nil`: no mark).
+-- The player, with a picture of the deck: "if a card panel is open on the
+-- left, we need a highlight (in the deck) around the card that's opened".
+-- Its row is ringed in white and its ground is lighter; a card of the
+-- party keeps its blue dots under the white ring. White and how much
+-- lighter: Claude's.
+AR.OPEN_ROW = { fill = 0.06, ring = 0.95 }
 function AR.RowPaint(b)
-    local v = (b.seated and 0.13 or 0.085) + (b.over and 0.035 or 0)
+    local O = AR.OPEN_ROW
+    local open = O and b.card and S.pin ~= nil and b.card.u == S.pin
+    b.open = open and true or nil
+    local v = (b.seated and 0.13 or 0.085) + (b.over and 0.035 or 0) + (open and O.fill or 0)
     -- (a card not looked at yet: the ground leans to gold, AR.UNSEEN)
     local fresh = AR.IsUnseen(b.card)
     local t = fresh and AR.UNSEEN.tint or nil
     b.fill(v + (t and t[1] or 0), v + (t and t[2] or 0), v + 0.01 + (t and t[3] or 0), 1)
     if b.newBar then b.newBar:SetShown(fresh) end
-    b.edge(T.accent[1], T.accent[2], T.accent[3], b.seated and 0.9 or 0)
+    if open then b.edge(T.text[1], T.text[2], T.text[3], O.ring)
+    else b.edge(T.accent[1], T.accent[2], T.accent[3], b.seated and 0.9 or 0) end
     local g = b.seated and T.accent or (b.over and T.text or T.textDim)
     for _, d in ipairs(b.grip.dots) do d:SetVertexColor(g[1], g[2], g[3], (b.seated or b.over) and 1 or 0.55) end
 end
@@ -11435,7 +11733,7 @@ function AR:Refresh()
         elseif #S.party == 0 then
             local fit = 0
             for _, card in ipairs(a.deck) do if AR.Pips(card) > 0 then fit = fit + 1 end end
-            win.line:SetText((#a.deck > 0 and fit == 0) and "Your cards are exhausted. Their vigor comes back while you rest at an inn or in a city."
+            win.line:SetText((#a.deck > 0 and fit == 0) and ("Your cards are exhausted. Their vigor " .. AR.RestWords() .. ".")
                 or "Drag up to five cards from your deck onto the board: the front row takes the enemy's attacks, the back row is out of their reach. A fight costs each a pip of vigor.")
         else
             -- NOTHING OF THE TRIAL FIGHTS IS SHOWN (0.1.952). The player:
@@ -11469,6 +11767,11 @@ function AR:Refresh()
     -- the deck: a list, the wheel moves it
     local list = AR.DeckList(a, AR.db and AR.db.deckSort or "found", AR.scale or 1)
     AR.PageFill()
+    -- (an enemy's page: AR.FOE_PAGE)
+    if AR.FOE_PAGE then
+        local okF, errF = pcall(AR.FoePageFill)
+        if not okF and MinimalUIDB then MinimalUIDB.arenafoepagefail = tostring(errF) end
+    end
     S.top = max(0, min(max(0, #list - LIST_ROWS), floor(S.top or 0)))
     local seated = {}
     for _, u in ipairs(a.party) do seated[u] = true end
@@ -11535,7 +11838,7 @@ function AR:Refresh()
     -- (the player's own words for how stamina comes back, while some card
     -- is short of it; green while you are resting)
     win.deckLabel:SetText("YOUR DECK  " .. hex(T.text) .. #a.deck .. "|r"
-        .. (short > 0 and ("   " .. (AR.resting == true and (hex(GREEN) .. "resting|r") or "rest to recover")) or ""))
+        .. (short > 0 and ("   " .. (AR.resting == true and (hex(GREEN) .. "resting|r") or (AR.REST_ANY and "recovering" or "rest to recover"))) or ""))
     win.finds:SetText("Cards are found on kills, talks and in groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found."
         .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or "")
         .. (a.pts > 0 and ("  " .. hex(GOLD) .. AR.Ico(AR.POINT.icon, GOLD, 10) .. " " .. a.pts .. "|r") or ""))
@@ -11661,7 +11964,7 @@ function AR:Toggle(card)
         win.line:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
     end
     if not how and win then
-        win.line:SetText(why == "locked" and "Locked in." or why == "spent" and ((AR.Shown(card) or "That card") .. " is exhausted. Its vigor comes back while you rest at an inn or in a city.")
+        win.line:SetText(why == "locked" and "Locked in." or why == "spent" and ((AR.Shown(card) or "That card") .. " is exhausted. Its vigor " .. AR.RestWords() .. ".")
             or "The party is full. Drag this card onto the one it should replace, or right-click one of the party to take it out.")
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
@@ -11827,7 +12130,7 @@ function AR:Drop(card, seat, at, n)
     self:Refresh()
     AR.Sound(how == "out" and "unseat" or (how and "seat" or "no"))
     if not how then
-        words = why == "locked" and "Locked in." or why == "spent" and (name .. " is exhausted. Its vigor comes back while you rest at an inn or in a city.")
+        words = why == "locked" and "Locked in." or why == "spent" and (name .. " is exhausted. Its vigor " .. AR.RestWords() .. ".")
             or (why == "full" and "The party is full. Drop this card on the one it should replace.") or nil
     end
     if words then
@@ -11856,11 +12159,14 @@ function AR.PagePlace()
         return win:GetLeft(), win:GetRight(), UIParent:GetWidth() * k
     end)
     if ok then side = AR.PageSide(l, r, sw, PAGE_W + PAGE_GAP) end
-    if p.side == side then return end
-    p.side = side
-    p:ClearAllPoints()
-    if side == "left" then p:SetPoint("TOPRIGHT", win, "TOPLEFT", -PAGE_GAP, 0)
-    else p:SetPoint("TOPLEFT", win, "TOPRIGHT", PAGE_GAP, 0) end
+    if p.side ~= side then
+        p.side = side
+        p:ClearAllPoints()
+        if side == "left" then p:SetPoint("TOPRIGHT", win, "TOPLEFT", -PAGE_GAP, 0)
+        else p:SetPoint("TOPLEFT", win, "TOPRIGHT", PAGE_GAP, 0) end
+    end
+    -- (an enemy's page hangs on the other side: AR.FOE_PAGE)
+    if AR.FoePagePlace then pcall(AR.FoePagePlace) end
 end
 -- WHAT THE BESTIARY KNOWS OF A CARD'S CREATURE, on its page (0.1.1057).
 -- The player: "can we have the Notes section pull more from the bestiary?
@@ -11948,7 +12254,8 @@ function AR.PageOf(card, k)
     -- pronoun. The player: "Drop the pronoun".)
     note(AR.Reaches(f) and "Reach: attacks from the back row at full strength." or "No reach: from the back row attacks land three tenths softer, spells do not.", T.textDim)
     if o.pips <= 0 then note("Exhausted. Can't fight until rested.", RED) end
-    if o.pips < AR.STAMINA then note("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest.", T.textDim) end
+    if o.pips < AR.STAMINA then note(AR.REST_ANY and ("Vigor " .. AR.RestWords() .. ": the next in " .. AR.Span(AR.RestLeft(card)) .. ".")
+        or ("Vigor comes back while you rest at an inn or in a city: the next after " .. AR.Span(AR.RestLeft(card)) .. " of rest."), T.textDim) end
     if plain(card.w) and card.w > 0 then note("Fights won: " .. card.w .. ".", T.textDim) end
     if not AR.Kept(card) then
         local n = AR.SpendGives(card)
@@ -12793,7 +13100,9 @@ function AR:Scout()
     if not AR.MeetFoe(meet, S.land, AR.byId) then return false end
     a.meet = meet
     self:Refresh()
-    AR.Sound("boss")
+    -- (an elite or a boss among them: announced, AR.ELITE)
+    local okE, called = pcall(AR.EliteCall)
+    if not (okE and called) then AR.Sound("boss") end
     return true
 end
 -- TURNS BY HAND, AT THE TABLE (0.1.1020; the engine's part is AR.Battle's
@@ -15436,9 +15745,12 @@ function AR:Go()
         end
         return self:Finish()
     end
+    -- (the exhausted go back to the deck: AR.HOME)
+    local okH, back = pcall(AR.HomeFrom)
     S.state, S.result, S.sig, S.live, S.turn = "ready", nil, nil, nil, nil
     pcall(AR.EndOff)
     self:Refresh()
+    if okH and back then pcall(AR.HomeGo, back) end
 end
 -- THE TABLE GLOWS WHILE A FIGHT IS ON (0.1.1045). The player: "when battle
 -- commences, i think we should have a red glow or something happen
@@ -15548,6 +15860,21 @@ function AR.Tick(_, dt)
         if not okE then
             S.ending = nil
             if MinimalUIDB then MinimalUIDB.arenaendfail = tostring(errE) end
+        end
+    end
+    -- (an elite announced: AR.ELITE)
+    if S.elite then
+        local okL = pcall(AR.EliteStep, dt)
+        if not okL then S.elite = nil end
+    end
+    -- (the light on the open card of the party: AR.SHINE)
+    pcall(AR.ShineStep, dt)
+    -- (the exhausted on their way back to the deck: AR.HOME)
+    if S.home then
+        local okH = pcall(AR.HomeStep, dt)
+        if not okH then
+            pcall(AR.HomeOff)
+            S.home = nil
         end
     end
     -- (stamina coming back while the window is up: looked at every few
@@ -16051,6 +16378,495 @@ function AR.NameBox(p, band, wide)
     box:SetScript("OnEditFocusLost", function() AR.NameShut(p) end)
     box:Hide()
     p.nameHit, p.nameBox = hit, box
+end
+-- AN ENEMY HAS A PAGE (0.1.1153; `AR.FOE_PAGE = nil`: none, an enemy's card
+-- turned over by a plain click as before, and what its kind is weak to in
+-- its tooltip). The player, with a picture of the window and its empty
+-- right: "the right side of the screen (empty space) - let's add a card
+-- panel for a left-click for mobs there as well, that will show
+-- information about them similar to how player cards are done in the left
+-- panel. it'll show mob abilities, strengths, weaknesses, attack damage
+-- types, etc - that way i can better determine which ones i'm effective
+-- against and which ones are really going to hurt me with certain damage
+-- types and etc. their S&W (strengths and weaknesses) icons and info can
+-- also move out to there". So: a click on an enemy's card opens its page
+-- on the side of the window a card's page is NOT on (the right, as a rule),
+-- the same click puts it away, and so does its X; in a fight too. On it:
+-- the band with its name and its kind; its picture; its level, attack and
+-- health; STATS, the five tiles of a card's page without the pluses, and
+-- under them the four pills of what its kind is weak to and resists
+-- (AR.VsPills, under no relic); ABILITIES, a row each: its Attack (its
+-- suit, of no school) and everything AR.Tricks says of it, a hurt among
+-- them with its school's emblem at the row's end, and before that an arrow
+-- up where a card seated in the party is weak to that school, an arrow
+-- down where one resists and none is weak. A row's tooltip: what it does,
+-- the school, and how many of your cards are weak to it or resist it.
+-- One not met yet on a mission has no page. A card's tooltip no longer
+-- names the schools (a card's own are on its page too). Its card turns
+-- over by Shift and a click now, as a card of the party does.
+--   Claude's: the layout, the arrows that count the party, the words of
+-- the tooltips, Shift for the turn, and that the tooltip's two rows went
+-- from the party's cards as well.
+AR.FOE_PAGE = { row = 22, rows = 7, label = "ABILITIES" }
+-- What an enemy does, a row each: { k, word, short, icon, color, school,
+-- way (1: a card of `party` is weak to the school; -1: one resists and
+-- none is weak), weak, soft, tip }.
+function AR.FoeDoes(f, party, relic)
+    local out = {}
+    if type(f) ~= "table" then return out end
+    local body = { 0.86, 0.89, 0.94 }
+    local key = f.suit or AR.SuitOf(f)
+    local suit = AR.SUIT[key or ""]
+    local tip = { { "Attack", 1, 1, 1 } }
+    if suit then
+        local won, lost = AR.SUIT[suit.beats], AR.SUIT[AR.Bane(key)]
+        tip[#tip + 1] = { AR.Ico(suit.icon, suit.color) .. " " .. suit.word, suit.color[1], suit.color[2], suit.color[3] }
+        tip[#tip + 1] = { AR.Ico(won.icon, won.color) .. " " .. pct(AR.EDGE) .. " more against " .. won.word, RED[1], RED[2], RED[3] }
+        tip[#tip + 1] = { AR.Ico(lost.icon, lost.color) .. " " .. pct(AR.EDGE) .. " less against " .. lost.word, GREEN[1], GREEN[2], GREEN[3] }
+    end
+    out[1] = { k = "strike", word = "Attack", short = suit and suit.word or "", icon = suit and suit.icon or "micro_wpn_sword", color = suit and suit.color or T.text, way = 0, weak = 0, soft = 0, tip = tip }
+    for _, k in ipairs(type(f.keys) == "table" and AR.Tricks(f) or {}) do
+        local m = AR.MARK[k[1]] or (k[1] == "sorcery" and AR.MARK.bolt) or nil
+        local school
+        if AR.KIND_VS then
+            school = (k[1] == "sorcery" and AR.SchoolOf("bolt")) or ((k[1] == "venom" or k[1] == "bane") and AR.SchoolOf(k[1])) or nil
+        end
+        local sc = school and AR.SCHOOL[school] or nil
+        local weak, soft = 0, 0
+        if sc then
+            for _, p in ipairs(type(party) == "table" and party or {}) do
+                if type(p) == "table" then
+                    local _, way = AR.KindVs(AR.KinOf(p), school, relic)
+                    if way > 0 then weak = weak + 1 elseif way < 0 then soft = soft + 1 end
+                end
+            end
+        end
+        local t = { { k[2], GOLD[1], GOLD[2], GOLD[3] }, { k[4], body[1], body[2], body[3] } }
+        if sc then
+            t[#t + 1] = { AR.Ico(sc.emblem, sc.color) .. " " .. sc.word, sc.color[1], sc.color[2], sc.color[3] }
+            if weak > 0 then t[#t + 1] = { weak .. " of your cards " .. (weak == 1 and "is" or "are") .. " weak to " .. sc.word, RED[1], RED[2], RED[3] } end
+            if soft > 0 then t[#t + 1] = { soft .. " of your cards " .. (soft == 1 and "resists " or "resist ") .. sc.word, GREEN[1], GREEN[2], GREEN[3] } end
+        end
+        out[#out + 1] = { k = k[1], word = k[2], short = k[3], icon = m and m[1] or "micro_spell", color = m and m[2] or T.text,
+            school = sc and school or nil, way = (weak > 0 and 1) or (soft > 0 and -1) or 0, weak = weak, soft = soft, tip = t }
+    end
+    return out
+end
+-- What stands on an enemy's page.
+function AR.FoePageOf(f)
+    if type(f) ~= "table" or not (f.foe or f.boss) or f.veiled then return nil end
+    local parts = { f.t or "Creature" }
+    if str(f.f) then parts[#parts + 1] = f.f end
+    if AR.RANK_WORD[f.rank or ""] and not f.boss then parts[#parts + 1] = AR.RANK_WORD[f.rank] end
+    local lvl = f.mlv or f.lvl
+    local a = AR.Bank()
+    local okS, stats = pcall(AR.StatLines, f, nil)
+    local okR, relic = pcall(AR.RelicWorn, a)
+    return { f = f, name = AR.Shown(f) or f.name or "", kind = table.concat(parts, " · "),
+        level = f.boss and (plain(lvl) and ("Boss  ·  Level " .. lvl) or "Boss") or ("Level " .. (plain(lvl) and lvl or 1)),
+        nums = "Atk " .. floor((f.atk or 0) + 0.5) .. "  ·  HP " .. floor((f.hp or 0) + 0.5),
+        stats = (okS and type(stats) == "table") and stats or {}, does = AR.FoeDoes(f, S.party, okR and relic or nil) }
+end
+function AR.FoePageMake()
+    if not win then return nil end
+    if win.foePage then return win.foePage end
+    local F = AR.FOE_PAGE
+    local IW = PAGE_W - PAGE_PAD * 2
+    local BAND_H, ART_H, TW, TH, TG = 58, 150, 44, 54, 6
+    local p = CreateFrame("Frame", nil, win)
+    p:SetSize(PAGE_W, H)
+    p:SetFrameLevel(win:GetFrameLevel() + 1)
+    p:EnableMouse(true)
+    ns.RoundedRect(p, -8, 0, 14, T.border[1], T.border[2], T.border[3], 1)
+    ns.RoundedRect(p, -7, 1, 13, unpack(FILL))
+    local okB, band = pcall(function() return ns:CreateBand(p) end)
+    if not (okB and band) then
+        band = CreateFrame("Frame", nil, p)
+        band:SetPoint("TOPLEFT", 1, -1)
+        band:SetPoint("TOPRIGHT", -1, -1)
+    end
+    band:SetHeight(BAND_H)
+    p.band = band
+    local function box(y, h, label)
+        local c = CreateFrame("Frame", nil, p)
+        c:SetSize(IW, h)
+        c:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -y)
+        ns.RoundedRect(c, -8, 0, 10, 0.15, 0.15, 0.17, 1)
+        ns.RoundedRect(c, -7, 1, 9, 0.042, 0.042, 0.05, 1)
+        c.label = text(c, 9, true, T.textDim)
+        c.label:SetPoint("TOPLEFT", c, "TOPLEFT", 10, -8)
+        c.label:SetText(label)
+        return c
+    end
+    local x = CreateFrame("Button", nil, band)
+    x:SetSize(22, 22)
+    x:SetPoint("TOPRIGHT", band, "TOPRIGHT", -8, -8)
+    x.icon = x:CreateTexture(nil, "OVERLAY")
+    x.icon:SetSize(10, 10)
+    x.icon:SetPoint("CENTER")
+    x.icon:SetTexture(MEDIA .. "micro_clear.tga")
+    x.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+    x:SetScript("OnEnter", function(self) self.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1) end)
+    x:SetScript("OnLeave", function(self) self.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1) end)
+    x:SetScript("OnClick", function()
+        S.foePin = nil
+        pcall(AR.FoePageFill)
+        AR.Sound("unseat")
+    end)
+    p.close = x
+    p.name = text(band, 15, true)
+    p.name:SetPoint("TOPLEFT", band, "TOPLEFT", PAGE_PAD + 2, -13)
+    p.name:SetWidth(IW - 30)
+    p.name:SetJustifyH("LEFT")
+    p.name:SetWordWrap(false)
+    p.kind = text(band, 10, false, T.textDim)
+    p.kind:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -4)
+    p.kind:SetWidth(IW - 4)
+    p.kind:SetJustifyH("LEFT")
+    p.kind:SetWordWrap(false)
+    -- (its picture)
+    local y = BAND_H + 12
+    local art = CreateFrame("Frame", nil, p)
+    art:SetSize(IW, ART_H)
+    art:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -y)
+    p.edge = ns.RoundedRect(art, -8, 0, 10, 0.2, 0.2, 0.22, 1)
+    ns.RoundedRect(art, -7, 1.5, 9, 0.042, 0.042, 0.05, 1)
+    local clip = CreateFrame("Frame", nil, art)
+    clip:SetPoint("TOPLEFT", 3, -3)
+    clip:SetPoint("BOTTOMRIGHT", -3, 3)
+    clip:SetClipsChildren(true)
+    local okM, m = pcall(CreateFrame, "PlayerModel", nil, clip)
+    if okM and m then
+        m:SetAllPoints(clip)
+        m:SetScript("OnAnimFinished", function(self) pcall(self.SetAnimation, self, 0) end)
+        m.where = "page"
+        AR.Framing(m)
+        pcall(m.SetScript, m, "OnModelLoaded", AR.Framing)
+        p.model = m
+    end
+    p.art = art
+    -- (its level; its attack and health)
+    y = y + ART_H + 12
+    p.level = text(p, 11, true)
+    p.level:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD + 2, -y)
+    p.nums = text(p, 10, false, T.textDim)
+    p.nums:SetPoint("TOPRIGHT", p, "TOPRIGHT", -(PAGE_PAD + 2), -(y + 1))
+    p.nums:SetJustifyH("RIGHT")
+    -- (its stats: the tiles of a card's page, with no point to place; under
+    -- them what its kind is weak to and resists, AR.VsPills)
+    y = y + 24
+    local room = AR.KIND_VS and 24 or 0
+    local sb = box(y, 26 + TH + 10 + room, "STATS")
+    p.sbox, p.rows = sb, {}
+    local n = #AR.STATS
+    local x0 = (IW - (n * TW + (n - 1) * TG)) / 2
+    for i in ipairs(AR.STATS) do
+        local r = CreateFrame("Button", nil, sb)
+        r:SetSize(TW, TH)
+        r:SetPoint("TOPLEFT", sb, "TOPLEFT", x0 + (i - 1) * (TW + TG), -26)
+        ns.RoundedRect(r, -4, 0, 7, T.border[1], T.border[2], T.border[3], 1)
+        ns.RoundedRect(r, -3, 1, 6, unpack(FILL))
+        r.glyph = r:CreateTexture(nil, "ARTWORK")
+        r.glyph:SetSize(17, 17)
+        r.glyph:SetPoint("TOP", 0, -6)
+        r.num = text(r, 13, true)
+        r.num:SetPoint("TOP", r.glyph, "BOTTOM", 0, -3)
+        r.short = text(r, 9, false, T.textDim)
+        r.short:SetPoint("BOTTOM", 0, 5)
+        r:SetScript("OnEnter", function(self) AR.ShowTip(self, self.tip) end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        p.rows[i] = r
+    end
+    pcall(AR.VsPillsMake, p, sb, x0, n * TW + (n - 1) * TG, 26 + TH + 8)
+    -- (what it does: a row each)
+    y = y + 26 + TH + 10 + room + 10
+    local db = box(y, 26 + F.rows * F.row + 6, F.label)
+    p.dbox, p.doesY, p.does = db, y, {}
+    for i = 1, F.rows do
+        local r = CreateFrame("Button", nil, db)
+        r:SetSize(IW - 20, F.row)
+        r:SetPoint("TOPLEFT", db, "TOPLEFT", 10, -(24 + (i - 1) * F.row))
+        r.glyph = r:CreateTexture(nil, "ARTWORK")
+        r.glyph:SetSize(13, 13)
+        r.glyph:SetPoint("LEFT", 0, 0)
+        r.word = text(r, 11, true)
+        r.word:SetPoint("LEFT", r, "LEFT", 19, 0)
+        r.short = text(r, 9, false, T.textDim)
+        r.short:SetPoint("LEFT", r.word, "RIGHT", 7, 0)
+        r.short:SetPoint("RIGHT", r, "RIGHT", -32, 0)
+        r.short:SetJustifyH("LEFT")
+        r.short:SetWordWrap(false)
+        -- (a hurt's school, and how the party meets it)
+        r.school = r:CreateTexture(nil, "ARTWORK")
+        r.school:SetSize(12, 12)
+        r.school:SetPoint("RIGHT", 0, 0)
+        r.way = r:CreateTexture(nil, "ARTWORK")
+        r.way:SetSize(10, 10)
+        r.way:SetPoint("RIGHT", r.school, "LEFT", -3, 0)
+        r:SetScript("OnEnter", function(self) AR.ShowTip(self, self.tip) end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r:Hide()
+        p.does[i] = r
+    end
+    p:Hide()
+    win.foePage = p
+    return p
+end
+-- (on the side of the window a card's page is not on)
+function AR.FoePagePlace()
+    local p = win and win.foePage
+    if not p then return end
+    if win.page and not win.page.side then
+        pcall(AR.PagePlace)
+        if p.side then return end
+    end
+    local side = (win.page and win.page.side == "right") and "left" or "right"
+    if p.side == side then return end
+    p.side = side
+    p:ClearAllPoints()
+    if side == "left" then p:SetPoint("TOPRIGHT", win, "TOPLEFT", -PAGE_GAP, 0)
+    else p:SetPoint("TOPLEFT", win, "TOPRIGHT", PAGE_GAP, 0) end
+end
+-- The page drawn for the enemy pinned (`S.foePin`: { the card's place, the
+-- creature }), or put away: with none pinned, or when another creature
+-- stands at that place, or none.
+function AR.FoePageFill()
+    local pin = AR.FOE_PAGE and S.foePin or nil
+    local c = pin and AR.Cards and AR.Cards[pin[1]] or nil
+    local f = (c and c:IsShown() and type(c.f) == "table" and c.f.id == pin[2]) and c.f or nil
+    local o = f and AR.FoePageOf(f) or nil
+    if not o then
+        S.foePin = nil
+        local p = win and win.foePage
+        if p then
+            p.f, p.o, p.who = nil, nil, nil
+            if p.model then p.model.wants = nil end
+            p:Hide()
+        end
+        return false
+    end
+    local p = AR.FoePageMake()
+    if not p then return false end
+    local F = AR.FOE_PAGE
+    p.f, p.o = f, o
+    local nc = f.boss and GOLD or T.text
+    p.name:SetText(o.name)
+    p.name:SetTextColor(nc[1], nc[2], nc[3])
+    p.kind:SetText(o.kind)
+    p.level:SetText(o.level)
+    p.nums:SetText(o.nums)
+    local who = "c" .. tostring(f.id)
+    if p.who ~= who then
+        p.who = who
+        if p.model then
+            p.model.wants, p.model.down = f.id, false
+            if f.id and not f.pc then
+                p.model:Show()
+                pcall(p.model.ClearModel, p.model)
+                pcall(askModel, p.model, f.id, 1)
+            else
+                p.model:Hide()
+            end
+        end
+    end
+    for i, r in ipairs(p.rows) do
+        local l = o.stats[i]
+        r:SetShown(l ~= nil)
+        r.tip = nil
+        if l then
+            local st = PAGE_STAT[l[1]]
+            r.key = l[1]
+            r.short:SetText(st and st[1] or l[2])
+            if st then
+                r.glyph:SetTexture(MEDIA .. st[3])
+                r.glyph:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
+            end
+            r.num:SetText(tostring(l[3]))
+            r.tip = AR.StatTip(l, st and st[2] or T.text)
+        end
+    end
+    pcall(AR.VsPillsFill, p, f, true)
+    local n = 0
+    for i, r in ipairs(p.does) do
+        local d = o.does[i]
+        r:SetShown(d ~= nil)
+        r.tip, r.key = d and d.tip or nil, d and d.k or nil
+        if d then
+            n = i
+            r.glyph:SetTexture(MEDIA .. d.icon .. ".tga")
+            r.glyph:SetVertexColor(d.color[1], d.color[2], d.color[3], 1)
+            r.word:SetText(d.word)
+            local wc = i == 1 and T.text or GOLD
+            r.word:SetTextColor(wc[1], wc[2], wc[3])
+            r.short:SetText(d.short or "")
+            local sc = d.school and AR.SCHOOL[d.school] or nil
+            r.school:SetShown(sc ~= nil)
+            if sc then
+                r.school:SetTexture(MEDIA .. sc.emblem .. ".tga")
+                r.school:SetVertexColor(sc.color[1], sc.color[2], sc.color[3], 1)
+            end
+            r.way:SetShown(sc ~= nil and d.way ~= 0)
+            if sc and d.way ~= 0 then
+                local ac = d.way > 0 and RED or GREEN
+                r.way:SetTexture(MEDIA .. (d.way > 0 and "micro_up" or "micro_down") .. ".tga")
+                r.way:SetVertexColor(ac[1], ac[2], ac[3], 1)
+            end
+        end
+    end
+    local dh = 26 + n * F.row + 6
+    p.dbox:SetHeight(dh)
+    p:SetHeight(p.doesY + dh + PAGE_PAD)
+    AR.FoePagePlace()
+    p:Show()
+    return true
+end
+-- An enemy's card clicked: its page, or away with it.
+function AR:FoePick(j)
+    if not AR.FOE_PAGE or not win then return false end
+    local c = AR.Cards and AR.Cards[j] or nil
+    local f = (c and type(c.f) == "table") and c.f or nil
+    if not f or not (f.foe or f.boss) or f.veiled then
+        AR.Sound("no")
+        return false
+    end
+    local same = S.foePin and S.foePin[1] == j and S.foePin[2] == f.id
+    S.foePin = (not same) and { j, f.id } or nil
+    local okF, errF = pcall(AR.FoePageFill)
+    if not okF and MinimalUIDB then MinimalUIDB.arenafoepagefail = tostring(errF) end
+    AR.Sound(S.foePin and "seat" or "unseat")
+    return true
+end
+-- AN ELITE IS ANNOUNCED (0.1.1153; `AR.ELITE = nil`: none, and the page's
+-- turn is heard as for any enemy). The player, with a picture of an old
+-- game's "... draws near!": "let's have some drums or something happen (if
+-- we can find audio for it) and a flash of danger panache happen with an
+-- elite battle occurs. something like this could also happen (attached) to
+-- where it's announced as an elite." So: as the enemy is turned up (Set
+-- out; on a mission each meeting), where one of them is an elite (elite,
+-- rare elite, world boss: AR.TOUGH) or a mission's boss: a band across the
+-- table as the fight's last word has (AR.WonMake), in red, the word ELITE
+-- or BOSS struck into it and the creature's name under it; the whole
+-- window flashes red, twice, a beat apart; and a sound in the place of the
+-- page's turn. It goes by itself and takes no click; gone as the fight
+-- begins.
+--   THE SOUND: the game's interface names no drum (SoundKitConstants). The
+-- nearest it names: the battleground's "through the queue" (PVP_THROUGH_
+-- QUEUE, a low boom), then the raid warning, then the boss's emote warning.
+-- UNHEARD here; a sound file's number from the player would go first, as
+-- theirs do in AR.SND_FILE.
+--   Claude's: BOSS for a mission's boss (not asked for), the words (ours:
+-- the rank and the name, no sentence), red, the two flashes, the times.
+AR.ELITE = { word = { elite = "ELITE", boss = "BOSS" }, size = 34, band = 84, into = 0.14, from = 1.9, hold = 1.25, out = 0.45, col = { 1, 0.22, 0.16 },
+    flash = 0.32, beat = 0.34, beats = 2, strong = 0.38 }
+AR.SND.elite = { "PVP_THROUGH_QUEUE", 8459, "RAID_WARNING", 8959, "RAID_BOSS_EMOTE_WARNING", 12197 }
+-- Which it is ("boss" over "elite"), and whose name; nothing for a meeting
+-- with neither.
+function AR.EliteOf(foe)
+    if not AR.ELITE or type(foe) ~= "table" then return nil end
+    local best, who
+    for _, f in ipairs(AR.FoesOf(foe)) do
+        if type(f) == "table" then
+            local k = (f.boss and "boss") or (AR.TOUGH[f.rank or ""] and "elite") or nil
+            if k and (not best or (k == "boss" and best ~= "boss")) then best, who = k, f end
+        end
+    end
+    if not best then return nil end
+    return best, (not who.veiled and (AR.Shown(who) or who.name)) or nil
+end
+-- What is seen `t` seconds in: how strong the band, how large the word,
+-- how strong the flash; nothing before it and after.
+function AR.ElitePose(t)
+    local E = AR.ELITE
+    if not E or not plain(t) or t < 0 or t >= E.into + E.hold + E.out then return nil end
+    local fl = 0
+    for k = 0, E.beats - 1 do
+        local u = t - k * E.beat
+        if u >= 0 and u < E.flash then fl = max(fl, E.strong * (1 - u / E.flash)) end
+    end
+    if t < E.into then return t / E.into, E.from - (E.from - 1) * t / E.into, fl end
+    if t < E.into + E.hold then return 1, 1, fl end
+    return max(0, 1 - (t - E.into - E.hold) / E.out), 1, fl
+end
+function AR.EliteMake()
+    if not win then return nil end
+    if win.elite then return win.elite end
+    local E = AR.ELITE
+    local col = E.col
+    local F = CreateFrame("Frame", nil, win)
+    F:SetFrameLevel(win:GetFrameLevel() + 40)
+    F:SetHeight(E.band)
+    F:SetPoint("LEFT", win.partySide, "LEFT", 6, 0)
+    F:SetPoint("RIGHT", win.bossSide, "RIGHT", -6, 0)
+    F.shade = F:CreateTexture(nil, "BACKGROUND")
+    F.shade:SetAllPoints(F)
+    F.shade:SetColorTexture(0, 0, 0, 0.8)
+    F.lines = {}
+    for i, at in ipairs({ "TOP", "BOTTOM" }) do
+        local l = F:CreateTexture(nil, "BORDER")
+        l:SetHeight(1)
+        l:SetPoint(at .. "LEFT", F, at .. "LEFT", 0, 0)
+        l:SetPoint(at .. "RIGHT", F, at .. "RIGHT", 0, 0)
+        l:SetColorTexture(col[1], col[2], col[3], 0.7)
+        F.lines[i] = l
+    end
+    F.stamp = CreateFrame("Frame", nil, F)
+    F.stamp:SetSize(10, 10)
+    F.stamp:SetPoint("CENTER", F, "CENTER", 0, 9)
+    F.word = text(F.stamp, E.size, true)
+    F.word:SetPoint("CENTER", F.stamp, "CENTER", 0, 0)
+    F.word:SetTextColor(col[1], col[2], col[3])
+    F.name = text(F, 13, true)
+    F.name:SetPoint("CENTER", F, "CENTER", 0, -24)
+    -- (the flash: over all of the window, under the band)
+    F.glow = CreateFrame("Frame", nil, win)
+    F.glow:SetAllPoints(win)
+    F.glow:SetFrameLevel(win:GetFrameLevel() + 39)
+    F.glow.tex = F.glow:CreateTexture(nil, "OVERLAY")
+    F.glow.tex:SetAllPoints(F.glow)
+    F.glow.tex:SetColorTexture(col[1], col[2], col[3], 1)
+    F.glow:Hide()
+    F:Hide()
+    win.elite = F
+    return F
+end
+function AR.EliteOff()
+    S.elite = nil
+    local F = win and win.elite
+    if F then
+        F:Hide()
+        F.glow:Hide()
+    end
+end
+-- As the enemy is turned up: announced where there is an elite or a boss
+-- among them. Says whether it was.
+function AR.EliteCall()
+    local E = AR.ELITE
+    if not E or not win then return false end
+    local kind, name = AR.EliteOf(S.boss)
+    local F = kind and AR.EliteMake() or nil
+    if not F then return false end
+    F.word:SetText(E.word[kind])
+    F.name:SetText(name or "")
+    F:SetAlpha(0)
+    F.stamp:SetScale(E.from)
+    F.glow:SetAlpha(0)
+    F.glow:Show()
+    F:Show()
+    S.elite = { t = 0, kind = kind, name = name }
+    AR.Sound("elite")
+    return true
+end
+function AR.EliteStep(dt)
+    local L = S.elite
+    if not L then return end
+    local F = win and win.elite
+    if not F or S.state ~= "ready" or not S.boss then return AR.EliteOff() end
+    L.t = L.t + ((plain(dt) and dt > 0) and dt or 0)
+    local seen, big, fl = AR.ElitePose(L.t)
+    if not seen then return AR.EliteOff() end
+    F:SetAlpha(seen)
+    F.stamp:SetScale(big)
+    F.glow:SetAlpha(fl)
 end
 local function build()
     win = CreateFrame("Frame", "MeniscusArena", UIParent)
@@ -18156,7 +18972,7 @@ function AR.UpsShow(b, rep, top)
     end
     if #cs > 0 then
         local k, most = U.k, 0
-        local x0 = (V.w - #cs * U.slot) / 2
+        local x0 = ((b.wide or V.w) - #cs * U.slot) / 2
         for j, u in ipairs(cs) do
             -- (its size first and for good, its creature after: a picture
             -- asked for in a frame scaled afterwards is wrong, fanPut)
@@ -18182,7 +18998,7 @@ function AR.UpsShow(b, rep, top)
     end
     if #as > 0 then
         local most, slot = 0, U.aslot or U.slot
-        local x0 = (V.w - #as * slot) / 2
+        local x0 = ((b.wide or V.w) - #as * slot) / 2
         for j, u in ipairs(as) do
             local a = P.abils[j]
             if not a then
@@ -18364,10 +19180,16 @@ function AR.ReportOf(res, party, with)
         end
     end
     local top, best, most, all, high = 0, nil, 0, 0, 0
+    -- (the party's score by what it was made of: AR.SPREAD)
+    local sum = { dealt = 0, taken = 0, prevented = 0, healed = 0 }
     for i = 1, n do
         local r = rows[i]
         if C then
             r.score = (EH > 0 and r.did / EH or 0) + (PH > 0 and (r.healed + r.prevented + C.taken * r.soaked) / PH or 0)
+            if EH > 0 then sum.dealt = sum.dealt + r.did / EH end
+            if PH > 0 then
+                sum.healed, sum.prevented, sum.taken = sum.healed + r.healed / PH, sum.prevented + r.prevented / PH, sum.taken + C.taken * r.soaked / PH
+            end
             r.prevented = floor(r.prevented + 0.5)
             all, high = all + r.score, max(high, r.score)
         end
@@ -18419,7 +19241,133 @@ function AR.ReportOf(res, party, with)
     end
     local boss = type(with.boss) == "table" and with.boss or {}
     return { out = res.out, foe = str(boss.name) and boss.name or "", rounds = plain(res.rounds) and res.rounds or 0, rows = rows, most = most, spoils = spoils,
-        top = C and high or nil, ups = ups }
+        top = C and high or nil, ups = ups, spread = (C and AR.SPREAD) and AR.SpreadOf(sum) or nil }
+end
+-- THE PARTY'S PARTS AS A WEB ON THE REPORT (0.1.1153; `AR.SPREAD = nil`:
+-- none, and the box as wide as before). The player, with a picture of the
+-- report and one of a card's back: "add a grid similar to this one
+-- (attached) to the after-battle report that shows contribution spread.
+-- this might help the player determine how to round out the group more.
+-- for example, in the screenshot i added, it might help me decide i need
+-- to get some "prevention" added to my party." So: the web of a card's
+-- back, with four corners in the place of five: Dealt, Taken, Prevented
+-- and Healed, in the order of the table's columns. What it measures is the
+-- CONTRIBUTION the table's lines and percents are made of (AR.CREDIT), of
+-- the whole party, by kind: damage as a part of the enemy side's health,
+-- healing and what was prevented as parts of the party's, what was taken
+-- times AR.CREDIT.taken; the four add up to a hundred. As on a card's
+-- back, the outer edge is the largest of them. It stands at the right of
+-- the table, the box `w` wider for it (and what rose is in the middle of
+-- the wider box). Claude's: what is measured (the score's parts and not
+-- the raw numbers, of which damage would always be all of it), the place,
+-- the percent under each word, gold, and no heading.
+AR.SPREAD = { w = 220, r = 42, out = 8, least = 0.06, high = 76,
+    parts = { { "dealt", "Dealt" }, { "taken", "Taken" }, { "prevented", "Prevented" }, { "healed", "Healed" } } }
+-- (`sum`: the party's score by kind. Returns a corner each: { key, word,
+-- its share of the whole, its share of the largest }; nothing where the
+-- party did nothing at all.)
+function AR.SpreadOf(sum)
+    local SP = AR.SPREAD
+    if not SP or type(sum) ~= "table" then return nil end
+    local all, top, out = 0, 0, {}
+    for i, p in ipairs(SP.parts) do
+        local v = plain(sum[p[1]]) and max(0, sum[p[1]]) or 0
+        out[i] = { p[1], p[2], v }
+        all, top = all + v, max(top, v)
+    end
+    if all <= 0 then return nil end
+    for _, o in ipairs(out) do o[3], o[4] = o[3] / all, o[3] / top end
+    return out
+end
+function AR.SpreadMake(b)
+    local SP = AR.SPREAD
+    if not SP or type(b) ~= "table" or b.spread or not b.box then return end
+    local web = CreateFrame("Frame", nil, b.box)
+    web:SetSize(2, 2)
+    web:SetFrameLevel(b.box:GetFrameLevel() + 2)
+    local n = #SP.parts
+    web.ux, web.uy, web.tri, web.edge, web.word = {}, {}, {}, {}, {}
+    for i = 1, n do
+        local ang = math.rad(90 - (i - 1) * 360 / n)
+        web.ux[i], web.uy[i] = math.cos(ang), math.sin(ang)
+    end
+    local function line(layer, thick, r, g, bl, al)
+        local l = web:CreateLine(nil, layer)
+        l:SetThickness(thick)
+        l:SetColorTexture(r, g, bl, al)
+        return l
+    end
+    local bd = T.border
+    for ring = 1, 3 do
+        local r = SP.r * ring / 3
+        for i = 1, n do
+            local j = i % n + 1
+            local l = line("BORDER", 1, bd[1], bd[2], bd[3], ring == 3 and 1 or 0.55)
+            l:SetStartPoint("CENTER", web, r * web.ux[i], r * web.uy[i])
+            l:SetEndPoint("CENTER", web, r * web.ux[j], r * web.uy[j])
+        end
+    end
+    web.fill = true
+    for i = 1, n do
+        local l = line("BORDER", 1, bd[1], bd[2], bd[3], 0.55)
+        l:SetStartPoint("CENTER", web, 0, 0)
+        l:SetEndPoint("CENTER", web, SP.r * web.ux[i], SP.r * web.uy[i])
+        -- (a filled wedge, as on a card's back: AR.BackMake)
+        local t = web:CreateTexture(nil, "BACKGROUND")
+        t:SetColorTexture(1, 1, 1, 1)
+        t:SetSize(4, 4)
+        t:SetPoint("CENTER", web, "CENTER")
+        if type(t.SetVertexOffset) ~= "function" then
+            web.fill = false
+            t:Hide()
+        end
+        web.tri[i] = t
+        web.edge[i] = line("ARTWORK", 1.4, 1, 1, 1, 1)
+        local fs = text(web, 9, false, T.textDim)
+        fs:SetJustifyH("CENTER")
+        local x, y = (SP.r + SP.out) * web.ux[i], (SP.r + SP.out) * web.uy[i]
+        local side = web.ux[i] > 0.3 and "LEFT" or (web.ux[i] < -0.3 and "RIGHT" or (web.uy[i] > 0 and "BOTTOM" or "TOP"))
+        fs:SetPoint(side, web, "CENTER", x, y)
+        web.word[i] = fs
+    end
+    web:Hide()
+    b.spread = web
+end
+-- (`list`: AR.SpreadOf's; its middle `cx` from the box's left and `cy`
+-- under its top. Says whether it is shown.)
+function AR.SpreadShow(b, list, cx, cy)
+    local SP, web = AR.SPREAD, type(b) == "table" and b.spread or nil
+    if not web then return false end
+    local n = #web.ux
+    if not (SP and type(list) == "table" and #list == n and plain(cx) and plain(cy)) then
+        web:Hide()
+        return false
+    end
+    local col = AR.VICTORY.gold
+    web:ClearAllPoints()
+    web:SetPoint("CENTER", b.box, "TOPLEFT", cx, -cy)
+    local px, py = {}, {}
+    for i, o in ipairs(list) do
+        local r = SP.r * (SP.least + (1 - SP.least) * o[4])
+        px[i], py[i] = r * web.ux[i], r * web.uy[i]
+    end
+    for i, o in ipairs(list) do
+        local j = i % n + 1
+        web.edge[i]:SetStartPoint("CENTER", web, px[i], py[i])
+        web.edge[i]:SetEndPoint("CENTER", web, px[j], py[j])
+        web.edge[i]:SetColorTexture(col[1], col[2], col[3], 0.95)
+        if web.fill then
+            local t = web.tri[i]
+            t:SetVertexOffset(1, 2, -2)
+            t:SetVertexOffset(3, -2, -2)
+            t:SetVertexOffset(2, px[i] + 2, py[i] + 2)
+            t:SetVertexOffset(4, px[j] - 2, py[j] + 2)
+            t:SetVertexColor(col[1], col[2], col[3], 0.30)
+        end
+        web.word[i]:SetText(o[2] .. "\n|cffffffff" .. floor(o[3] * 100 + 0.5) .. "%|r")
+    end
+    web:Show()
+    return true
 end
 function AR.ReportMake()
     if not win then return nil end
@@ -18491,8 +19439,10 @@ function AR.ReportMake()
         r.name:SetWidth(X.nameW)
         r.name:SetJustifyH("LEFT")
         if r.name.SetWordWrap then r.name:SetWordWrap(false) end
-        -- (right before the name, on its line)
-        r.star:SetPoint("RIGHT", r.name, "LEFT", -5, 0)
+        -- (right before the name, on its line; a little higher since
+        -- 0.1.1153, the player with a picture of it: "i think move the
+        -- star up a smidge")
+        r.star:SetPoint("RIGHT", r.name, "LEFT", -5, 1.5)
         r.barBg = tbl:CreateTexture(nil, "BORDER")
         r.barBg:SetSize(V.bar, 4)
         r.barBg:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.bar, y - 4)
@@ -18563,6 +19513,9 @@ function AR.ReportMake()
         end)
         b.picks[n] = p
     end
+    -- (the party's parts as a web: AR.SPREAD)
+    local okS, errS = pcall(AR.SpreadMake, b)
+    if not okS and MinimalUIDB then MinimalUIDB.arenaspreadfail = tostring(errS) end
     b:Hide()
     win.report = b
     return b
@@ -18631,6 +19584,11 @@ function AR.ReportShow(rep)
     end
     b.prevHead:SetShown(rep.top ~= nil)
     b.barHead:SetShown(rep.top ~= nil)
+    -- (the box wider where the party's parts stand beside the table: AR.SPREAD)
+    local SP = AR.SPREAD
+    local spread = (SP and b.spread and type(rep.spread) == "table") and rep.spread or nil
+    b.wide = V.w + (spread and SP.w or 0)
+    b.box:SetWidth(b.wide)
     -- (what rose, as its card, and the table under it: AR.UPS)
     local top = V.top
     local okU, got = pcall(AR.UpsShow, b, rep, top)
@@ -18670,7 +19628,15 @@ function AR.ReportShow(rep)
     end
     b.pickHead:SetShown(offered)
     b.go:SetShown(not offered)
-    b.box:SetHeight(-y + 54 + (offered and 18 or 0))
+    -- (the web: its middle level with the table's, never over what stands
+    -- above the table; the box as high as it needs)
+    local low = 0
+    if b.spread then
+        local cy = max(top + (SP and SP.high or 0), top + (V.rows + n * V.row) / 2 + 4)
+        local okS, shown = pcall(AR.SpreadShow, b, spread, V.w + (SP and SP.w or 0) / 2 - 6, cy)
+        if okS and shown then low = cy + SP.high + 10 end
+    end
+    b.box:SetHeight(max(low, -y + 54 + (offered and 18 or 0)))
     b.go:Repaint()
     b:Show()
     return true
@@ -19199,12 +20165,19 @@ function AR.RunParty(a, cards, party)
 end
 -- The cards' vigor, taken down (`keep` nil) or put back as it was.
 function AR.RunPips(cards, keep)
+    -- (and its rest's clock with it, which a pip lost starts over: AR.REST_ANEW)
     if keep then
-        for i, card in ipairs(cards) do card.st = keep[i] or nil end
+        for i, card in ipairs(cards) do
+            card.st = keep[i] or nil
+            if type(keep.sr) == "table" then card.sr = keep.sr[i] or nil end
+        end
         return keep
     end
-    local out = {}
-    for i, card in ipairs(cards) do out[i] = card.st == nil and false or card.st end
+    local out = { sr = {} }
+    for i, card in ipairs(cards) do
+        out[i] = card.st == nil and false or card.st
+        out.sr[i] = card.sr == nil and false or card.sr
+    end
     return out
 end
 -- A weapon won: one of those the deck knows, as a kill used to give one,
@@ -19448,7 +20421,9 @@ function AR:RunGo()
     end
     a.meet = meet
     self:Refresh()
-    AR.Sound("boss")
+    -- (an elite or a boss among them: announced, AR.ELITE)
+    local okE, called = pcall(AR.EliteCall)
+    if not (okE and called) then AR.Sound("boss") end
     return true
 end
 -- The box's pill `n`: a supply, or home (1) or on (2).
