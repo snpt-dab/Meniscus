@@ -7582,7 +7582,13 @@ local MEDIA = "Interface/AddOns/Meniscus/Media/"
 -- the lights, the noise) stay on MEDIA. A NEW picture's name needs its
 -- drawing in that script, or it shows as nothing: the test's section 143
 -- looks for a file for every name this file writes.
-AR.OUTLINE = "curio/"
+-- TAKEN BACK (0.1.1165). The player, having looked through them in game:
+-- "let's revert the icons; i looked through a bunch and i prefer the
+-- previous ones en masse." So the switch is off, every picture is the
+-- addon's own again, and the drawings are no longer shipped (Media/curio/
+-- is gone; dist/curio_icons.py writes it anew, and tag
+-- `stage/before-rules-rework` has the files). Do not offer them again.
+AR.OUTLINE = nil
 function AR.Art()
     if type(AR.OUTLINE) == "string" then return MEDIA .. AR.OUTLINE end
     return MEDIA

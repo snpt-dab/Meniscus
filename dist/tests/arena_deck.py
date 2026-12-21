@@ -357,7 +357,7 @@ def fresh(before='', three=True, dice=False, design=False):
     r.execute('ROW_TAG = AR.ROW_TAG; AR.ROW_TAG = nil')
     # (and the talisman is the small square after FRONT ROW, the inventory five columns: the slot of 0.1.1162 is section 142's)
     r.execute('RELIC_SLOT = AR.RELIC_SLOT; AR.RELIC_SLOT = nil')
-    # (and every picture is the addon's own: Curios' own outline drawings, since 0.1.1163, are section 143's)
+    # (the outline drawings of 0.1.1163 were taken back a build later: the switch is off in the file too, section 143)
     r.execute('OUTLINE = AR.OUTLINE; AR.OUTLINE = nil')
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
@@ -14487,53 +14487,31 @@ check('142f THE GRID BESIDE IT: nine abilities show eight, four to a row; the wh
       te('shown0') == 8 and te('shown1') == 5 and te('first1') == 205, (te('shown0'), te('shown1'), te('first1')))
 check('142g AS BEFORE WITH THE KNOB OFF: ten cards in five columns, the square made, no slot', l142('old', 5, te0) == [10, 5, True, True, 5], l142('old', 5, te0))
 
-# 143. CURIOS' OWN ICONS, THIN OUTLINES (0.1.1163). The player, of a mockup drawn with an outline icon set: "i like your icons there - they look better than the ones in the addon already", then: "Redraw what you can, please." Every small picture Curios shows is drawn anew by dist/curio_icons.py into Media/curio/ under the same file name; AR.Art() is the folder a picture is taken from (AR.OUTLINE; nil = the addon's own, the way of every older check). And the slot's word is "Relic" (the player: "i like Relic better").
+# 143. CURIOS' OWN ICONS AS THIN OUTLINES: BUILT (0.1.1163) AND TAKEN BACK (0.1.1165). The player, of a mockup drawn with an outline icon set: "i like your icons there - they look better than the ones in the addon already", then: "Redraw what you can, please."; having seen them in game: "let's revert the icons; i looked through a bunch and i prefer the previous ones en masse." AR.Art() is still the folder a picture is taken from, AR.OUTLINE is off, and the drawings are not shipped. And the slot's word is "Relic" (the player: "i like Relic better").
 tu = fresh(ZB, three=False)
 ue0, ux = tu.eval, tu.execute
 ux(r"""
-knob143 = { AR.OUTLINE == nil, OUTLINE, AR.Art() }
-AR.OUTLINE = OUTLINE; on143 = AR.Art()
+knob143 = { AR.OUTLINE == nil, OUTLINE == nil, AR.Art() }
 AR.RELIC_SLOT = RELIC_SLOT; AR.RELICS = RELICS
 ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); TR = win.tray; RS = win.relicSlot
 a.relic = nil; a.abils = { { u = 301, d = "freeze", lv = 1, xp = 0 } }; S.atop = 0; AR:Refresh()
 card = nil; for _, b in ipairs(TR.cards) do if b.shown and b.item then card = card or b end end
 seen = { RS.pic.file, card and card.icon and card.icon.file, AR.Ico("micro_star"), RS.word.text }
-masks = 0; for _, b in ipairs(TR.cards) do for k, v in pairs(b) do if type(v) == "table" and v.file == "Interface/AddOns/Meniscus/Media/circle.tga" then masks = masks + 1 end end end
--- (the way back)
-AR.OUTLINE = nil; AR:Refresh(); AR.RelicSlotSync()
-back = { RS.pic.file, card and card.icon and card.icon.file, AR.Ico("micro_star") }
-AR.OUTLINE = OUTLINE
+-- (the switch still does what it says, for the day the folder is written anew)
+AR.OUTLINE = "curio/"; other = AR.Art(); AR.OUTLINE = nil
 """)
 def l143(name, n):
     return [ue0('%s[%d]' % (name, i)) for i in range(1, n + 1)]
 M143, C143 = 'Interface/AddOns/Meniscus/Media/', 'Interface/AddOns/Meniscus/Media/curio/'
-check('143a THE KNOB: for the older checks a picture is taken from the addon\'s own folder; the setting is the folder of Curios\' own',
-      l143('knob143', 3) == [True, 'curio/', M143] and ue0('on143') == C143, (l143('knob143', 3), ue0('on143')))
-check('143b ON SCREEN: the slot\'s empty mark, an ability card\'s emblem and a mark written among words all come from Curios\' folder; the slot is headed "Relic"',
-      l143('seen', 2) == [C143 + 'micro_legacy.tga', C143 + 'micro_stat_frost_dmg.tga'] and ('|T' + C143 + 'micro_star.tga:') in ue0('seen[3]') and ue0('seen[4]') == 'Relic', l143('seen', 4))
-check('143c THE WAY BACK: with the knob off the same three are the addon\'s own again',
-      l143('back', 2) == [M143 + 'micro_legacy.tga', M143 + 'micro_stat_frost_dmg.tga'] and ('|T' + M143 + 'micro_star.tga:') in ue0('back[3]'), l143('back', 3))
+check('143a THE SWITCH IS OFF: as the file ships, a picture is taken from the addon\'s own folder (the player: "i prefer the previous ones en masse"); switched on it names the folder of the outline drawings',
+      l143('knob143', 3) == [True, True, M143] and ue0('other') == C143, (l143('knob143', 3), ue0('other')))
+check('143b ON SCREEN: the slot\'s empty mark, an ability card\'s emblem and a mark written among words are the addon\'s own; the slot is headed "Relic"',
+      l143('seen', 2) == [M143 + 'micro_legacy.tga', M143 + 'micro_stat_frost_dmg.tga'] and ('|T' + M143 + 'micro_star.tga:') in ue0('seen[3]') and ue0('seen[4]') == 'Relic', l143('seen', 4))
 SRC143 = io.open(os.path.join(ADDON, 'Arena.lua'), encoding='utf-8').read()
 NAMES143 = set(re.findall(r'micro_([a-z0-9_]+)', SRC143)) | set(re.findall(r'^\s*\{\s*"\w+",\s*"[^"]+",\s*"\w+",\s*"([a-z_0-9]+)",', SRC143, re.M))
-def file143(name):
-    p = os.path.join(ADDON, 'Media', 'curio', 'micro_%s.tga' % name)
-    if not os.path.exists(p): return 'no file'
-    b = open(p, 'rb').read()
-    if b[:18] != bytes([0, 0, 2]) + bytes(9) + bytes([64, 0, 64, 0, 32, 40]) or len(b) != 18 + 64 * 64 * 4: return 'not a 64 by 64 picture of ours'
-    al = b[18 + 3::4]
-    full = sum(1 for v in al if v > 200)
-    edge = sum(1 for i, v in enumerate(al) if v > 0 and (i % 64 in (0, 63) or i // 64 in (0, 63)))
-    if full < 60: return 'next to nothing drawn (%d)' % full
-    if full > 64 * 64 * 0.45: return 'a blob (%d)' % full
-    if edge: return 'runs off the edge (%d)' % edge
-    if not os.path.exists(os.path.join(ADDON, 'Media', 'micro_%s.tga' % name)): return 'no picture of the addon\'s own to go back to'
-    return None
-BAD143 = sorted((n, file143(n)) for n in NAMES143 if file143(n))
-check('143d EVERY PICTURE Arena.lua names (its own words and every ability\'s emblem) has its drawing in Curios\' folder: a 64 by 64 picture, something drawn, no blob, nothing off the edge, and the addon\'s own to go back to',
-      len(NAMES143) >= 90 and BAD143 == [], (len(NAMES143), BAD143[:6]))
-check('143e NOTHING that is no icon moved: the round shapes, the lights and the grain are still asked of the addon\'s own folder, and no picture\'s path is written from that folder any more',
-      ue0('masks') > 0 and len(re.findall(r'MEDIA \.\. "(?:circle|halo|noise|spot)\.tga"', SRC143)) >= 18 and re.findall(r'MEDIA \.\. "micro_', SRC143) == [] and len(re.findall(r'AR\.Art\(\) \.\. ', SRC143)) >= 41,
-      (ue0('masks'), len(re.findall(r'AR\.Art\(\) \.\. ', SRC143))))
+BAD143 = sorted(n for n in NAMES143 if not os.path.exists(os.path.join(ADDON, 'Media', 'micro_%s.tga' % n)))
+check('143c EVERY PICTURE Arena.lua names (its own words and every ability\'s emblem) is a file of the addon\'s own; the outline drawings are not shipped',
+      len(NAMES143) >= 90 and BAD143 == [] and not os.path.exists(os.path.join(ADDON, 'Media', 'curio')), (len(NAMES143), BAD143[:6], os.path.exists(os.path.join(ADDON, 'Media', 'curio'))))
 
 # 144. ABILITIES AND WEAPONS IN ONE GRID (0.1.1164). The player: "the inventory could maybe use a pass - Weapons is also easy to overlook"; drawn for them as one grid with one menu, and of that: "what are you waiting on word from me for, against the inventory merge?" No tabs; the weapons first, then the abilities; one menu: all, only weapons, only abilities, each kind of weapon and each school the bank holds (AR.INV_ONE; nil = the two tabs, the way of every older check).
 tv = fresh(ZB, three=False)
