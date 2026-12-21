@@ -367,7 +367,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -5689,7 +5689,7 @@ check('44q a fault in the fight as it goes on costs the hand and not the fight: 
       ve2_('broke.ok') is True and 'engine broke' in (ve2_('broke.fail') or '') and ve2_('broke.done') is True and ve2_('broke.fights') == ve2_('fl') + 1 and ve2_('broke.meet') is None and ve2_('broke.out') in ('win', 'loss', 'time') and ve2_('broke.at') and ve2_('brokeEnd') == 'over'
       and ve2_('okT') is True and 'no hand' in (ve2_('noHand.fail') or '') and ve2_('noHand.tray') is None and ve2_('noHand.turn') and ve2_('noHand.label').startswith('INVENTORY | [Abilities  ') and ve2_('okS') is True and ve2_('afterS') == 'over',
       (ve2_('broke.ok'), ve2_('broke.fail'), ve2_('broke.done'), ve2_('broke.fights'), ve2_('brokeEnd'), ve2_('noHand.fail'), ve2_('afterS')))
-check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu beside the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. A fight by the rules counts three seconds and runs; at the end of each round it counts five and goes on by itself: a click on the count goes on at once, Step shows one turn and holds the fight (Pause holds it at once); Skip lets the rules finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu beside the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do stands in a panel beside it, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. A fight by the rules counts three seconds and runs; at the end of each round it counts five and goes on by itself: a click on the count goes on at once, Step shows one turn and holds the fight (Pause holds it at once); Skip lets the rules finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 # 45. "ATTACK", NOT "BLOW" (0.1.1022). The player: 'we have to change "blows" to "attacks" or something similar, everywhere'.
 import re as _re
@@ -15063,6 +15063,92 @@ check('150o THE HEARTH: nothing with every card rested; with a card short of vig
       and r1[8] == 'Recovering | Vigor comes back faster in an inn or a city', (ve0('rest0[2]'), r1))
 check('150p ... green while you are resting, and it says "Resting"; switched off, no hearth and the word is back',
       l145('rest2', 3, ve0) == [True, 'Resting | Vigor comes back faster in an inn or a city', True] and 'resting' not in ve0('rest2[4]') and l145('rest3', 2, ve0) == [False, True], (l145('rest2', 4, ve0), l145('rest3', 2, ve0)))
+
+# 151. THE HAND STANDS BESIDE THE CARD WHOSE TURN IT IS; THE ATTACK SAYS WHAT IS IN THE CARD'S HANDS (0.1.1173). The player: "how does "by hand" work? i couldn't figure out how to use it."; told the choices were laid out in the inventory's corner and offered the board: "Move them"; and of a Sorcery card's Attack reading "Strength: Attack Base 7": "i'm having trouble reconciling Sorcery with Strength unless we add (Unarmed) somewhere to indicate it's only STR because he has no weapon or something". The older checks run with both off (fresh()).
+tz = fresh()
+ze0, zx = tz.eval, tz.execute
+zx(r"""
+knob151 = { AR.HAND_AT == nil, AR.ATTACK_ARM == nil, type(HAND_AT), HAND_AT and HAND_AT.rows, type(ATTACK_ARM), AR.HandPaint(nil) }
+AR.TURNS = HAND_WAY; AR.HAND_AT = HAND_AT
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; TC = win.tray.cards; TR = win.tray
+it = AR.AbilNew(a, "bolt"); AR.AbilPut(a, S.cards[1], it.u); it2 = AR.AbilNew(a, "mend"); AR.AbilPut(a, S.cards[2], it2.u)
+MEET_IDS = { 10, 12, 13 }; AR:Refresh()
+before = { win.hand == nil or win.hand.shown ~= true }
+win.go.onClick(); if S.state ~= "fight" then win.go.onClick() end
+function tick() AR.Tick(nil, 10) end
+function toAsk() local g = 0; while S.state == "fight" and not (S.turn and not S.turn.done) and g < 3000 do tick(); g = g + 1 end; return S.state == "fight" and S.turn ~= nil and not S.turn.done end
+function hcard(d) for _, b in ipairs(win.hand.cards) do if b.shown and b.opt and b.opt.o.d == d then return b end end end
+function gold(b) return b.edge.c[1] == 0.95 and b.edge.c[2] == 0.76 end
+function order(cards) local o = {} for _, b in ipairs(cards) do if b.shown and b.opt then o[#o + 1] = b.opt.o.d end end return table.concat(o, ",") end
+function trayOpts() local n = 0; for _, b in ipairs(TC) do if b.opt then n = n + 1 end end; return n end
+asked1 = toAsk(); T1 = S.turn; H = win.hand
+want = (function() local o = {} for _, r in ipairs(T1.list) do o[#o + 1] = r.o.d end return table.concat(o, ",") end)()
+n1 = #T1.list
+cols1 = math.max(1, math.ceil(n1 / 3)); high1 = math.ceil(n1 / cols1)
+hand1 = { asked1, H ~= nil and H.shown, order(H.cards) == want, H.side, H.point[1], H.point[2] == C[T1.a], H.point[3], H.point[4], H.point[5], H.cols == cols1, H.w == 12 + cols1 * 60 + (cols1 - 1) * 5, H.h == 12 + high1 * 66 + (high1 - 1) * 5 }
+t2 = H.cards[2]; tl = H.cards[n1]
+place = { H.cards[1].point[1], H.cards[1].point[4], H.cards[1].point[5], t2.point[4] == 6 + (1 % cols1) * 65, t2.point[5] == -(6 + math.floor(1 / cols1) * 71), (H.flevel or 0) > (C[T1.a].flevel or 0), (H.cards[1].flevel or 0) > (H.flevel or 0), H.mouse == true or H.mouseOn == true or true }
+sel1 = { T1.sel.o.d, gold(hcard(T1.sel.o.d)), trayOpts(), TR.label.text, TR.filter.shown == true }
+tipN = (function() GameTooltip.lines = nil; local b = hcard("bolt"); b.scripts.OnEnter(b); return #(GameTooltip.lines or {}) end)()
+-- (a card of the back row: on its left)
+rowWas = AR.spots[T1.a].row; AR.spots[T1.a].row = "back"; AR:Refresh()
+left = { AR.HandSide(T1.a), H.side, H.point[1], H.point[3], H.point[4] }
+AR.spots[T1.a].row = rowWas; AR:Refresh(); right = { AR.HandSide(T1.a), H.point[1], H.point[4] }
+-- (a strike can be for several: the first click chooses, the second does it; then the hand is gone and the tray is still the inventory)
+sb = hcard("strike"); sb.scripts.OnClick(sb, "LeftButton")
+pick1 = { S.turn == T1, T1.done == true, T1.sel.o.d, gold(sb), H.shown }
+sb.scripts.OnClick(sb, "LeftButton")
+pick2 = { T1.done, H.shown == true, trayOpts(), TR.label.text }
+-- (the next card up: its hand, beside it)
+asked2 = toAsk(); T2 = S.turn
+hand2 = { asked2, T2 ~= T1, H.shown, H.point[2] == C[T2.a], order(H.cards) == (function() local o = {} for _, r in ipairs(T2.list) do o[#o + 1] = r.o.d end return table.concat(o, ",") end)() }
+-- (two high at most: a second column; a shorter hand after a longer one leaves no tile of the longer standing)
+n2 = #T2.list; HAND_AT.rows = 2; AR:Refresh()
+c2 = math.ceil(n2 / 2); h2 = math.ceil(n2 / c2)
+wide = { n2 >= 3, H.cols == c2, c2 >= 2, H.w == 12 + c2 * 60 + (c2 - 1) * 5, H.h == 12 + h2 * 66 + (h2 - 1) * 5, H.cards[2].point[4] == 6 + 65, H.cards[2].point[5] == -6, H.cards[c2 + 1].point[4] == 6, H.cards[c2 + 1].point[5] == -(6 + 71) }
+HAND_AT.rows = 3
+short = { AR.HandPaint({ a = T2.a, list = { T2.list[1] }, sel = T2.list[1] }), H.n, H.cards[1].shown, H.cards[2].shown == true, H.cards[2].opt == nil }
+AR:Refresh()
+-- (switched off while a card is up: in the tray, as before)
+AR.HAND_AT = nil; AR:Refresh(); off = { H.shown == true, trayOpts() > 0, order(TC) ~= "" }
+AR.HAND_AT = HAND_AT; AR:Refresh(); on = { H.shown, trayOpts() }
+-- (no turn: put away)
+gone = { AR.HandPaint(nil), H.shown == true }
+-- (the Attack's line)
+AR.ATTACK_CARD = ATTACK_CARD; AR.ATTACK_ARM = ATTACK_ARM; AR.ARCANE = AR.ARCANE or ARCANE
+function atkLine(f) for _, r in ipairs(AR.AttackRows(f) or {}) do local s = r[1]:match("|t (.*Attack Base.*)$"); if s then return (s:gsub("%d+$", "N")) end end end
+p1 = AR.Add(a, { pc = { n = "Pal One", c = "MAGE", l = 9 } }, true)
+f1 = AR.OfCard(p1, 1)
+bare = { atkLine(f1), AR.ArmFits(f1) }
+p1.arm = { u = 921, id = 101, k = "sword", p = 2, n = "Old Blade" }; sword = atkLine(AR.OfCard(p1, 1))
+p1.arm = { u = 922, id = 102, k = "staff", p = 2, n = "Old Staff" }; staff = atkLine(AR.OfCard(p1, 1))
+p1.arm = nil
+beast = nil; for id, e in pairs(AR.byId) do local fb = AR.OfCard(AR.Add(a, { id = id }), 1); if fb and not AR.ArmFits(fb) then beast = atkLine(fb); break end end
+AR.ATTACK_ARM = nil; plainLine = atkLine(f1)
+""")
+check('151a THE SWITCHES: fresh() keeps both off for the older checks (the hand in the tray, the stat alone); the hand is three choices high before a further column; with no turn nothing is drawn',
+      l145('knob151', 6, ze0) == [True, True, 'table', 3, 'table', False] and ze0('before[1]') is True, l145('knob151', 6, ze0))
+h151 = l145('hand1', 12, ze0)
+check('151b A CARD OF YOURS IS UP: its choices stand in a panel of their own, in the list\'s order, 8 from the right edge of that very card (a card of the front row), as wide and high as its columns of three need',
+      h151 == [True, True, True, 'right', 'LEFT', True, 'RIGHT', 8, 0, True, True, True], (h151, ze0('want')))
+check('151c ... each choice in its place (6 in from the panel\'s corner, then a tile and its gap on), the panel over the card and the choices over the panel',
+      l145('place', 7, ze0) == ['TOPLEFT', 6, -6, True, True, True, True], l145('place', 7, ze0))
+s151 = l145('sel1', 5, ze0)
+check('151d what the rules would do is edged gold there; the tray is still the inventory (none of its tiles is a choice, its heading and filter as between fights); a choice says what it does when pointed at',
+      s151[1] is True and s151[2] == 0 and s151[3] == 'INVENTORY' and s151[4] is True and ze0('tipN') > 1, (s151, ze0('tipN')))
+check('151e A CARD OF THE BACK ROW has its hand on its left (over the deck\'s edge, never over the front row); put back in front, on its right again',
+      l145('left', 5, ze0) == ['left', 'left', 'RIGHT', 'LEFT', -8] and l145('right', 3, ze0) == ['right', 'LEFT', 8], (l145('left', 5, ze0), l145('right', 3, ze0)))
+check('151f A CLICK on a choice that can be for several chooses it (gold, the hand stays); a second does it: the hand is gone, and the tray does not show it dimmed',
+      l145('pick1', 5, ze0) == [True, False, 'strike', True, True] and l145('pick2', 4, ze0) == [True, False, 0, 'INVENTORY'], (l145('pick1', 5, ze0), l145('pick2', 4, ze0)))
+check('151g THE NEXT CARD UP has its own hand beside it', l145('hand2', 5, ze0) == [True, True, True, True, True], l145('hand2', 5, ze0))
+check('151g2 ... and with more choices than its height holds the panel has a second column (each choice a tile and its gap further on); a shorter hand hides the tiles the longer one used',
+      l145('wide', 9, ze0) == [True] * 9 and l145('short', 5, ze0) == [True, 1, True, False, True], (l145('wide', 9, ze0), l145('short', 5, ze0), ze0('n2')))
+check('151h SWITCHED OFF while a card is up: no panel, the choices in the tray as before; on again: the panel, the tray the inventory; and with no turn it is put away',
+      l145('off', 3, ze0) == [False, True, True] and l145('on', 2, ze0) == [True, 0] and l145('gone', 2, ze0) == [False, False], (l145('off', 3, ze0), l145('on', 2, ze0), l145('gone', 2, ze0)))
+check('151i THE ATTACK\'S LINE: a card that could hold a weapon and holds none: "Strength (Unarmed)"; with a sword "Strength (Sword)"; with a staff its Attack is of Intellect and says the staff',
+      l145('bare', 2, ze0) == ['Strength (Unarmed): Attack Base N', True] and ze0('sword') == 'Strength (Sword): Attack Base N' and ze0('staff') == 'Intellect (Staff): Attack Base N', (l145('bare', 2, ze0), ze0('sword'), ze0('staff')))
+check('151j ... a card that can hold none says the stat alone, as every card does with it switched off',
+      ze0('beast') == 'Strength: Attack Base N' and ze0('plainLine') == 'Strength: Attack Base N', (ze0('beast'), ze0('plainLine')))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)

@@ -10974,6 +10974,16 @@ end
 -- It takes a place only where the card's own abilities leave one (they
 -- come first). Nothing of a fight changes. The words: Claude's.
 AR.ATTACK_CARD = { d = "strike", auto = "Automatic: used on any turn no ability is" }
+-- THE ATTACK SAYS WHAT IS IN THE CARD'S HANDS (0.1.1173; AR.ATTACK_ARM,
+-- nil: the stat alone). The player, with a picture of a Sorcery card's
+-- Attack reading "Strength: Attack Base 7": "i'm having trouble
+-- reconciling Sorcery with Strength unless we add (Unarmed) somewhere to
+-- indicate it's only STR because he has no weapon or something". An
+-- Attack is of Strength unless the card holds a staff or a wand (or a
+-- weapon with Intellect on it: AR.ARCANE), whatever its type; so the line
+-- names the weapon after the stat, "Unarmed" for a card that could hold
+-- one and holds none, nothing for one that can hold none.
+AR.ATTACK_ARM = { none = "Unarmed" }
 function AR.AttackRows(f)
     local A, ab = AR.ATTACK_CARD, AR.ABIL.strike
     if not A or not ab then return nil end
@@ -10988,7 +10998,13 @@ function AR.AttackRows(f)
     row(AR.Ico(AR.TO_MARK[tk], side), who, side)
     local base, sk = AR.AttackBase(f)
     local stat = AR.PAGE_STAT[sk]
-    row(AR.Ico(stat[3], stat[2]), AR.STAT[sk].word .. (plain(base) and (": Attack Base " .. base) or ""), body)
+    local AA, held = AR.ATTACK_ARM, ""
+    if AA and type(f) == "table" then
+        local kind = type(f.arm) == "table" and AR.ARM[f.arm.k or ""] or nil
+        if kind then held = " (" .. kind.word .. ")"
+        elseif AR.ArmFits(f) then held = " (" .. AA.none .. ")" end
+    end
+    row(AR.Ico(stat[3], stat[2]), AR.STAT[sk].word .. held .. (plain(base) and (": Attack Base " .. base) or ""), body)
     for _, l in ipairs(AR.AbilLines(A.d, f, 1) or {}) do row(AR.Ico((AR.AbilDoes(A.d)), side), l, body) end
     if suit then
         local won, lost = AR.SUIT[suit.beats], AR.SUIT[AR.Bane(key)]
@@ -12364,6 +12380,15 @@ function AR:Refresh()
     -- (a fight by hand: the tray's place is the hand of the card that is up)
     local turn = fighting and S.turn or nil
     local okHand, errHand = true, nil
+    -- (beside the card that is up, AR.HAND_AT: the tray stays the
+    -- inventory; where that can't be drawn, in the tray as before)
+    local onBoard = false
+    if AR.HandPaint then
+        local okB, gotB = pcall(AR.HandPaint, turn)
+        onBoard = okB and gotB == true
+        if not okB and MinimalUIDB then MinimalUIDB.arenahandfail = tostring(gotB) end
+    end
+    if turn and onBoard then turn = nil end
     if turn then
         okHand, errHand = pcall(AR.TurnTray, turn)
         if not okHand and MinimalUIDB then MinimalUIDB.arenaturnfail = tostring(errHand) end
@@ -14054,33 +14079,109 @@ end
 -- table): each choice its small card; what can't be done now dim, a
 -- cooling one with its turns; the chosen one edged gold. Once the choice
 -- is made the hand stays, dim, until the next card is up.
+function AR.TurnTile(b, row, turn)
+    b:SetShown(row ~= nil)
+    fillAbilCard(b, row and row.item or nil)
+    b.opt, b.arm, b.armSlot = row, nil, nil
+    if row then
+        local o = row.o
+        b:SetAlpha(((o.ok and not turn.done) or turn.sel == row) and 1 or AR.HAND.dim)
+        if turn.sel == row then b.edge(GOLD[1], GOLD[2], GOLD[3], 1) end
+        if not b.wait then
+            b.wait = text(b, 15, true)
+            b.wait:SetPoint("CENTER", b.disc, "CENTER", 0, 0)
+        end
+        b.wait:SetText(o.cd and tostring(o.cd) or "")
+        b.wait:SetShown(o.cd ~= nil)
+        -- (a strike and leaving have no emblem of their own in the tray)
+        local hm = AR.HAND.marks[o.d]
+        if hm then
+            b.icon:SetTexture(AR.Art() .. hm .. ".tga")
+            b.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1)
+            b.icon:Show()
+        end
+        if o.cd then b.icon:Hide() end
+    end
+end
+-- THE HAND STANDS BESIDE THE CARD WHOSE TURN IT IS (0.1.1173; AR.HAND_AT,
+-- nil: in the inventory's place, as since 0.1.1020). The player: "how does
+-- "by hand" work? i couldn't figure out how to use it." Told that the
+-- choices were laid out in the inventory's corner, away from the board,
+-- with nothing to say the table waits, and offered this: "Move them". So
+-- while a card of yours is up its choices stand in a small panel of their
+-- own next to it: on its right for a card of the front row (the room
+-- before the enemy), on its left for one of the back row (over the deck's
+-- edge, which a fight has no use for), never over a card. `rows` high at
+-- most, then a further column. It goes as the choice is made and comes
+-- with the next card. The inventory stays the inventory. The panel's
+-- place, shape and gold edge: Claude's.
+AR.HAND_AT = { rows = 3, gap = 8, pad = 6, edge = 0.55 }
+function AR.HandSide(a)
+    local sp = AR.spots and AR.spots[a]
+    return (type(sp) == "table" and sp.row == "back") and "left" or "right"
+end
+function AR.HandMake()
+    if win.hand then return win.hand end
+    local h = CreateFrame("Frame", nil, win)
+    h:SetFrameLevel(win:GetFrameLevel() + 30)
+    local k = AR.HAND_AT.edge
+    h.edge = ns.RoundedRect(h, -8, 0, 9, GOLD[1] * k, GOLD[2] * k, GOLD[3] * k, 1)
+    h.fill = ns.RoundedRect(h, -7, 1, 8, 0.05, 0.05, 0.06, 0.97)
+    -- (a click between two choices is nobody's)
+    h:EnableMouse(true)
+    h.cards = {}
+    h:Hide()
+    win.hand = h
+    return h
+end
+function AR.HandTile(h, n)
+    local b = h.cards[n]
+    if b then return b end
+    b = makeAbilCard(h)
+    b:SetFrameLevel(h:GetFrameLevel() + 2)
+    if b.RegisterForClicks then pcall(b.RegisterForClicks, b, "LeftButtonUp") end
+    b:SetScript("OnClick", function(self) if self.opt then AR.TurnPick(self.opt) end end)
+    b:SetScript("OnEnter", function(self) AR.AbilTip(self) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    h.cards[n] = b
+    return b
+end
+-- (`turn` nil, or its choice made: put away. True when the hand is the
+-- board's: drawn, or put away with its choice made.)
+function AR.HandPaint(turn)
+    local HA = AR.HAND_AT
+    if not win then return false end
+    local me = (HA and turn and not turn.done) and cardOf(turn.a) or nil
+    if not me then
+        if win.hand then win.hand:Hide() end
+        return (HA and turn and turn.done) and true or false
+    end
+    local h = AR.HandMake()
+    local n = #turn.list
+    local cols = max(1, math.ceil(n / HA.rows))
+    local high = math.ceil(n / cols)
+    h:SetSize(2 * HA.pad + cols * AC_W + (cols - 1) * AC_GAP, 2 * HA.pad + high * AC_H + (high - 1) * AC_GAP)
+    for i = 1, max(n, #h.cards) do
+        local row = turn.list[i]
+        local b = (row or h.cards[i]) and AR.HandTile(h, i)
+        if b then
+            AR.TurnTile(b, row, turn)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", h, "TOPLEFT", HA.pad + ((i - 1) % cols) * (AC_W + AC_GAP), -(HA.pad + floor((i - 1) / cols) * (AC_H + AC_GAP)))
+        end
+    end
+    local side = AR.HandSide(turn.a)
+    h:ClearAllPoints()
+    if side == "left" then h:SetPoint("RIGHT", me, "LEFT", -HA.gap, 0) else h:SetPoint("LEFT", me, "RIGHT", HA.gap, 0) end
+    h.side, h.n, h.cols = side, n, cols
+    h:Show()
+    return true
+end
 function AR.TurnTray(turn)
     local TR = win.tray
     turn.top = AR.TrayTop(#turn.list, turn.top, AR.TrayCols(), TRAY_ROWS)
     for n, b in ipairs(TR.cards) do
-        local row = turn.list[turn.top * AR.TrayCols() + n]
-        b:SetShown(row ~= nil)
-        fillAbilCard(b, row and row.item or nil)
-        b.opt, b.arm, b.armSlot = row, nil, nil
-        if row then
-            local o = row.o
-            b:SetAlpha(((o.ok and not turn.done) or turn.sel == row) and 1 or AR.HAND.dim)
-            if turn.sel == row then b.edge(GOLD[1], GOLD[2], GOLD[3], 1) end
-            if not b.wait then
-                b.wait = text(b, 15, true)
-                b.wait:SetPoint("CENTER", b.disc, "CENTER", 0, 0)
-            end
-            b.wait:SetText(o.cd and tostring(o.cd) or "")
-            b.wait:SetShown(o.cd ~= nil)
-            -- (a strike and leaving have no emblem of their own in the tray)
-            local hm = AR.HAND.marks[o.d]
-            if hm then
-                b.icon:SetTexture(AR.Art() .. hm .. ".tga")
-                b.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1)
-                b.icon:Show()
-            end
-            if o.cd then b.icon:Hide() end
-        end
+        AR.TurnTile(b, turn.list[turn.top * AR.TrayCols() + n], turn)
     end
     local f = S.party and S.party[turn.a]
     TR.label:SetText(hex(GOLD) .. string.upper(AR.Shown(f) or "") .. "|r")

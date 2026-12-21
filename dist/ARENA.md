@@ -104,6 +104,34 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE HAND STANDS BESIDE THE CARD WHOSE TURN IT IS; THE ATTACK SAYS WHAT
+  IS IN THE CARD'S HANDS (0.1.1173; tag `stage/before-hand-on-board`).
+  (1) The player: "how does "by hand" work? i couldn't figure out how to
+  use it." Told how (the choices lay in the inventory's place, a corner
+  away from the board, and nothing said the table waits) and offered the
+  board: "Move them". `AR.HAND_AT = { rows, gap, pad, edge }` (nil: in the
+  tray, as since 0.1.1020), `AR.HandSide(a)`, `AR.HandMake()` (`win.hand`,
+  a child of the window at its level + 30, gold-edged), `AR.HandTile`,
+  `AR.HandPaint(turn)` (true when the hand is the board's: drawn, or put
+  away with its choice made), `AR.TurnTile(b, row, turn)` (one choice's
+  tile, shared with the tray's way). The panel stands 8 from the card that
+  is up: on its right for the front row, on its left for the back row;
+  three choices high, then a further column; gone as the choice is made.
+  The tray stays the inventory through a fight by hand. A fault in it
+  falls back to the tray (`MinimalUIDB.arenahandfail`). (2) With a picture
+  of a Sorcery card's Attack reading "Strength: Attack Base 7": "i'm
+  having trouble reconciling Sorcery with Strength unless we add (Unarmed)
+  somewhere to indicate it's only STR because he has no weapon or
+  something". `AR.ATTACK_ARM = { none = "Unarmed" }` (nil: the stat
+  alone): the Attack's stat line names the weapon's kind after the stat,
+  "Unarmed" for a card that could hold one (AR.ArmFits) and holds none,
+  nothing for a card that can hold none. The guide's sentence on fighting
+  by hand says "in a panel beside it". Checks 151a to 151j; 14 bugs put
+  back, each caught after one check was added (151g2). UNSEEN IN GAME:
+  whether the panel clears the middle of the board (the round's number,
+  the controls) for a front-row card and lies over the deck's rows for a
+  back-row one; whether a card with five or more choices (two columns)
+  reaches the enemy's side.
 - A RELIC IS A TILE OF THE INVENTORY; A HEARTH IN THE DECK'S HEADING; AN
   ABILITY SAYS WHEN IT IS HELD BACK (0.1.1172; tag
   `stage/before-relic-tiles`). Three things from one message of the
