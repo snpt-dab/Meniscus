@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1143] = {
+        "Fixed: the comparison beside an item opened from a chat link no longer flickers while the mouse is on that item's card.",
+        "That comparison now has the dark look of the other tooltips.",
+    },
     [1142] = {
         "Curios: a card that already has an ability of its own no longer draws a second one. Cards that drew a second one in the last build give it back the next time you open Curios; cards that had nothing keep theirs.",
     },

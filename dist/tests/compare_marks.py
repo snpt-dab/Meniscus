@@ -552,5 +552,212 @@ fill(FOUR) afterTick_("tick")
 whole_units('cut')
 whole_units('raw')
 
+
+# 28. (0.1.1143) The card a chat link opens. Reported: an item linked in
+#     chat, clicked, its card pointed at: "icons flash over and over just
+#     like we saw in the auction house a while ago". The game's own code
+#     (ItemRef.lua): that card has a pair of comparison cards of its own,
+#     ItemRefShoppingTooltip1 / 2, and while the mouse is on it its OnUpdate
+#     fills them anew every 0.2 s. Here the looks are hung by the addon's own
+#     code (TT.HangLooks) on stand-in frames, and the game's tick runs as a
+#     script of the chat link's card, frame by frame; what is DRAWN is
+#     checked at every frame. The main tooltip is not up.
+REF = r"""
+FRAMES = {}
+local function scripted(f)
+  f.scripts = {}
+  function f:HookScript(what, fn) self.scripts[what] = self.scripts[what] or {} table.insert(self.scripts[what], fn) end
+  function f:SetScript(what, fn) self.scripts[what] = { fn } end
+  function f:run(what) for _, fn in ipairs(self.scripts[what] or {}) do fn(self) end end
+  return f
+end
+local meterFrame = CreateFrame
+function CreateFrame(kind, name, parent)
+  local fr = scripted(meterFrame())
+  fr.parent = parent
+  if parent then FRAMES[#FRAMES + 1] = fr end
+  return fr
+end
+function owner(name, shown)
+  local f = scripted({ name = name, shown = shown })
+  function f:IsShown() return self.shown end
+  _G[name] = f
+  return f
+end
+main = owner("GameTooltip", false)
+ref = owner("ItemRefTooltip", true)
+card = newTip("ShoppingTooltip1")          ShoppingTooltip1 = card          card.shown = false
+c1 = newTip("ItemRefShoppingTooltip1")     ItemRefShoppingTooltip1 = c1     c1.shown = false
+c2 = newTip("ItemRefShoppingTooltip2")     ItemRefShoppingTooltip2 = c2     c2.shown = false
+ITEM = { "Brass-studded Bracers", "Soulbound", "Wrist", "45 Armor", "Durability 20 / 20", "Sell Price: 44" }
+LATE = {}
+-- one card filled by the game's Lua: the item's lines, our look at the
+-- item (mid-fill, and once more a frame later), then the gains and losses,
+-- each followed by our hook on the line's writer
+function fillCard(tip, deltas, seen)
+  tip:clear()
+  if not DOWN then tip.shown = true end   -- (DOWN: a card filled while it is not up)
+  for _, s in ipairs(ITEM) do tip:add(s) end
+  markStats_(tip)
+  LATE[#LATE + 1] = tip
+  if #deltas > 0 then
+    tip:add(" ")
+    tip:add(ITEM_DELTA_DESCRIPTION)
+    for _, s in ipairs(deltas) do tip:add(s) if seen then TT.LineWritten(tip, s) end end
+  end
+end
+-- GameTooltip_ShowCompareItem: the pair filled, then our hook on the
+-- refill's end; BLIND: and once more by a road none of our hooks see
+function compare(pair, deltas)
+  for _, tip in ipairs(pair) do fillCard(tip, deltas[tip], true) end
+  TT.CardsRefilled()
+  if BLIND then for _, tip in ipairs(pair) do fillCard(tip, deltas[tip], false) end end
+end
+DT, HOVER, PAIR, DELTAS, FILLS = 0.1, false, { c1 }, {}, 0
+ref.timer = 0
+-- the game's own script on the chat link's card (ItemRefTooltipMixin:OnUpdate)
+ref:SetScript("OnUpdate", function(self)
+  if not HOVER then return end
+  self.timer = self.timer - DT
+  if self.timer > 0 then return end
+  self.timer = 0.2
+  FILLS = FILLS + 1
+  compare(PAIR, DELTAS)
+end)
+-- the main tooltip's own tick, rebuilding itself and its card (the auction house)
+main:SetScript("OnUpdate", function() if MAINFILL then compare({ card }, DELTAS) end end)
+if TT.HangLooks then
+  TT.HangLooks()
+  HUNG = true
+else
+  -- the code before: the main tooltip's pair only, by name
+  main:HookScript("OnUpdate", function() afterTick_("tick") end)
+  main:HookScript("OnShow", function() afterTick_("show") end)
+  CreateFrame("Frame", nil, card):SetScript("OnUpdate", function() afterTick_("card") end)
+  TT.LineWritten = markDeltaLine_
+  function TT.CardsRefilled()
+    for _, nm in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+      if _G[nm] then markStats_(_G[nm], true) end
+    end
+  end
+end
+-- One frame. order: whose OnUpdate runs first, the tooltips' or the cards'
+-- own frames (the game does not say). Returns what is wrong when drawn.
+function frame(order)
+  local late = LATE
+  LATE = {}
+  for _, tip in ipairs(late) do if tip.shown then markStats_(tip, true) end end
+  local function owners()
+    for _, f in ipairs({ main, ref }) do if f.shown then f:run("OnUpdate") end end
+  end
+  local function children()
+    for _, f in ipairs(FRAMES) do if f.parent.shown then f:run("OnUpdate") end end
+  end
+  if order == "cards first" then children() owners() else owners() children() end
+  local out = {}
+  for _, tip in ipairs({ card, c1, c2 }) do
+    if tip.shown then
+      local bad = drawn(tip, DELTAS[tip] or {})
+      if bad ~= "" then out[#out + 1] = tip.name .. ": " .. bad end
+    end
+  end
+  return table.concat(out, " | ")
+end
+function frames(count, order)
+  local faults, bad = 0, ""
+  for i = 1, count do
+    local f = frame(order)
+    if f ~= "" then faults = faults + 1 if bad == "" then bad = "frame " .. i .. ": " .. f end end
+  end
+  return faults, bad
+end
+function leave() HOVER = false for _, tip in ipairs({ c1, c2 }) do tip.shown = false end end
+function looks(what)
+  local t = MinimalUIDB.cmplook
+  return type(t) == "table" and t[what] or 0
+end
+TWO = { "|cff00ff00+18|r Armor", "|cff00ff00+2|r Strength" }
+ONE = { "|cffff2020-3|r Agility" }
+"""
+lua3 = L.LuaRuntime(unpack_returned_tuples=True)
+lua3.execute(HEAD)
+lua3.execute('function load_chunk()\n' + CHUNK + """
+markStats_, afterTick_, markDeltaLine_ = markStats, afterTick, markDeltaLine
+function PADNOW() return PAD end
+end
+load_chunk()""" + REF)
+g3 = lua3.globals()
+check('the looks are hung by the addon\'s own code', g3.HUNG is True)
+for order in ('tooltips first', 'cards first'):
+    lua3.execute('leave() ref.timer = 0 HOVER = true PAIR = { c1 } DELTAS = { [c1] = TWO } BLIND = false FILLS = 0')
+    faults, bad = lua3.eval('frames(12, "%s")' % order)
+    check('%s: the mouse on a chat link\'s card: right at every drawn frame' % order, faults == 0 and g3.FILLS == 6, (faults, g3.FILLS, bad))
+    check('%s: an emblem at the front of each gain line' % order, lua3.eval('where(c1)') == '09:micro_shield@0 10:micro_arm@0', lua3.eval('where(c1)'))
+    lua3.execute('BLIND = true FILLS = 0')
+    faults, bad = lua3.eval('frames(12, "%s")' % order)
+    check('%s: with a second fill none of our hooks see: right at every drawn frame' % order, faults == 0 and g3.FILLS == 6, (faults, bad))
+    lua3.execute('PAIR = { c1, c2 } DELTAS = { [c1] = TWO, [c2] = ONE } FILLS = 0')
+    faults, bad = lua3.eval('frames(12, "%s")' % order)
+    check('%s: two pieces compared (rings): both cards right at every drawn frame' % order, faults == 0 and g3.FILLS == 6, (faults, bad))
+    check('%s: the second card\'s emblem' % order, lua3.eval('where(c2)') == '09:micro_bolt@0', lua3.eval('where(c2)'))
+    lua3.execute('BLIND = false')
+# the record says which look had to put a card right
+check('the record: the chat link\'s card put right at the tick\'s end', lua3.eval('looks("ItemRefShoppingTooltip1: put right at the tick\'s end")') >= 6, lua3.eval('looks("ItemRefShoppingTooltip1: put right at the tick\'s end")'))
+check('the record: the second card too', lua3.eval('looks("ItemRefShoppingTooltip2: put right at the tick\'s end")') >= 6)
+# the frames between the game's fills cost nothing
+lua3.execute('leave() ref.timer = 0 HOVER = true PAIR = { c1 } DELTAS = { [c1] = TWO } frame() frame() WROTE = 0 ref.timer = 99 L0 = c1.laidOut')
+faults, bad = lua3.eval('frames(20)')
+check('frames between two fills: nothing written, nothing laid out', faults == 0 and g3.WROTE == 0 and lua3.eval('c1.laidOut == L0'), (faults, g3.WROTE))
+# a piece with no gains or losses: looked at after every fill, nothing to put right
+lua3.execute('function total() local n = 0 for _, v in pairs(MinimalUIDB.cmplook) do n = n + v end return n end'
+             ' leave() ref.timer = 0 HOVER = true BLIND = true DELTAS = { [c1] = {} } frame() T0 = total()')
+faults, bad = lua3.eval('frames(8)')
+check('no gains or losses: right when drawn, and the record counts nothing put right', faults == 0 and lua3.eval('total() == T0'), (faults, bad, lua3.eval('total() - T0')))
+lua3.execute('BLIND = false DELTAS = { [c1] = TWO }')
+# the mouse leaves: the pair is taken down and left alone
+lua3.execute('leave() WROTE = 0')
+faults, bad = lua3.eval('frames(5)')
+check('the mouse gone: the cards down, nothing written', faults == 0 and g3.WROTE == 0, (faults, g3.WROTE))
+# each of the looks alone puts a fill right before it is drawn
+lua3.execute('BLIND = false c1.shown = true compare({ c1 }, { [c1] = TWO }) LATE = {}')
+check('the game\'s own refill ended: right before any other look', lua3.eval('drawn(c1, TWO)') == '', lua3.eval('drawn(c1, TWO)'))
+lua3.execute('c1.shown = false DOWN = true compare({ c1 }, { [c1] = TWO }) DOWN = false c1.shown = true LATE = {}')
+check('and so for a card not yet up again at that moment', lua3.eval('drawn(c1, TWO)') == '', lua3.eval('drawn(c1, TWO)'))
+lua3.execute('BLIND = true c1.shown = true compare({ c1 }, { [c1] = TWO }) LATE = {}')
+bad = lua3.eval('drawn(c1, TWO)')
+check('the second fill alone leaves plain words under the emblems (this test can fail)', 'no gap' in bad, bad)
+lua3.execute('for _, f in ipairs(FRAMES) do if f.parent == c1 then f:run("OnUpdate") end end')
+check('the card\'s own frame puts it right', lua3.eval('drawn(c1, TWO)') == '', lua3.eval('drawn(c1, TWO)'))
+check('the record: put right at the card\'s own frame', lua3.eval('looks("ItemRefShoppingTooltip1: put right at the card\'s own frame")') == 1)
+lua3.execute('compare({ c1 }, { [c1] = TWO }) LATE = {} ref:run("OnShow")')
+check('and so does the chat link\'s card coming up', lua3.eval('drawn(c1, TWO)') == '', lua3.eval('drawn(c1, TWO)'))
+lua3.execute('N = 0 for _, f in ipairs(FRAMES) do if f.parent == c1 or f.parent == card then N = N + 1 end end')
+check('one frame of its own on each pair\'s first card, none on the second', g3.N == 2 and len(g3.FRAMES) == 2, (g3.N, len(g3.FRAMES)))
+# the main tooltip's pair as before, with a chat link's card open beside it
+lua3.execute('leave() BLIND = true main.shown = true MAINFILL = true DELTAS = { [card] = TWO }')
+for order in ('tooltips first', 'cards first'):
+    faults, bad = lua3.eval('frames(6, "%s")' % order)
+    check('%s: the main tooltip\'s card, rebuilt at every frame: right when drawn' % order, faults == 0 and lua3.eval('where(card)') == '09:micro_shield@0 10:micro_arm@0', (faults, bad))
+lua3.execute('MAINFILL = false main.shown = false card.shown = false BLIND = false')
+# what counts as a card
+check('the line hook knows all four cards and no other tooltip', all(lua3.eval('TT.IsCard("%s")' % nm) for nm in
+      ('ShoppingTooltip1', 'ShoppingTooltip2', 'ItemRefShoppingTooltip1', 'ItemRefShoppingTooltip2'))
+      and not lua3.eval('TT.IsCard("GameTooltip")') and not lua3.eval('TT.IsCard("ItemRefTooltip")'))
+lua3.execute('other = newTip("ItemRefTooltip") other:add("x") other:add("|cff00ff00+2|r Strength") TT.LineWritten(other, "|cff00ff00+2|r Strength")')
+check('the chat link\'s card itself gets nothing from the line hook', lua3.eval('where(other)') == '' and lua3.eval('other:line(2).text') == '|cff00ff00+2|r Strength')
+lua3.execute('c1.__menDirty = nil c2.__menDirty = nil ns.commands.cmpcols("")')
+check('/men cmpcols: the chat link\'s cards are looked at anew as well', lua3.eval('c1.__menDirty == true and c2.__menDirty == true'))
+# a game with no chat link card, or one that will not be hooked: no error
+lua3.execute('ItemRefTooltip = nil ItemRefShoppingTooltip1 = nil OK = pcall(TT.HangLooks)')
+check('no chat link card in the game: the looks are hung all the same', g3.OK is True)
+lua3.execute('ItemRefTooltip = { HookScript = function() error("refused") end } OK = pcall(TT.HangLooks)')
+check('a tooltip that refuses the hook: no error', g3.OK is True)
+# the rest of the file: both pairs dressed, the looks hung at the start
+REST = SRC[B:]
+check('the file: both of the chat link\'s cards are among the tooltips dressed', '"ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2",' in SRC[:A])
+check('the file: the looks are hung at the start, the refill followed for every card',
+      REST.count('TT.HangLooks()') == 1 and 'hooksecurefunc, TooltipComparisonManager, "RefreshItems", TT.CardsRefilled)' in REST)
+check('the file: nothing goes by the main pair\'s name alone any more', 'find("^ShoppingTooltip")' not in SRC and 'IS_CARD[name] and not self.__menMarking' in REST)
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

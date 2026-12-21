@@ -10,6 +10,7 @@ local T = ns.Theme
 local TT = ns:NewModule("Tooltip", { enabled = true })
 
 local TIPS = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2",
+               "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2",
                "EmbeddedItemTooltip", "WorldMapTooltip", "QuestScrollFrameTooltip" }
 
 local function zero(obj)
@@ -394,6 +395,21 @@ end
 -- five times a second there) and on the main tooltip coming up: afterTick.)
 local GAP_PX = 18    -- room in front of the words: the emblem and a little air
 local PAD = "      " -- that room, in blanks; counted again from the font's own measure
+-- (0.1.1143) THE COMPARISON CARDS, every pair of them. Reported: an item
+-- linked in chat, clicked, its card pointed at: "icons flash over and over
+-- just like we saw in the auction house a while ago". Read in the game's
+-- source (ItemRef.lua): the card a chat link opens has a pair of its own,
+-- ItemRefShoppingTooltip1 / 2, and while the mouse is on that card its
+-- OnUpdate fills the pair anew every 0.2 s (GameTooltip_ShowCompareItem).
+-- Everything below went by the main tooltip's pair BY NAME, so on the other
+-- pair only the late road ran (the item post-call's next frame): plain
+-- words under the old emblems for one drawn frame, five times a second.
+-- The game's source names no third pair.
+local CARDS = { "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2" }
+local IS_CARD = {}
+for k = 1, #CARDS do IS_CARD[CARDS[k]] = true end
+-- Who fills a pair at its own tick, and the pair's first card.
+local OWNERS = { { "GameTooltip", "ShoppingTooltip1" }, { "ItemRefTooltip", "ItemRefShoppingTooltip1" } }
 -- (0.1.827) THE WORDS IN ONE COLUMN. Reported with a screenshot of the
 -- card: "why are the stat icons and values scattered a bit". Measured on
 -- it: the four emblems share one middle and the four numbers one left edge,
@@ -663,7 +679,7 @@ end
 local function markDeltaLine(tip, text)
     if TT.db and TT.db.statMarks == true then return end -- (emblems for words: markStats' own way)
     local name = tip and tip.GetName and tip:GetName()
-    if type(name) ~= "string" or not name:find("^ShoppingTooltip") then return end
+    if type(name) ~= "string" or not IS_CARD[name] then return end
     if type(text) ~= "string" or issecretvalue(text) then return end
     local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     local stat = plain:match("^[+-][%d,%.]+%s+(.+)$")
@@ -785,7 +801,7 @@ end
 -- losses in one column (new), or where the game put them (old).
 ns.commands.cmpcols = function(rest)
     if rest == "old" then MinimalUIDB.cmpcolsOld = true elseif rest == "new" then MinimalUIDB.cmpcolsOld = nil end
-    for _, nm in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
+    for _, nm in ipairs(CARDS) do
         if _G[nm] then _G[nm].__menDirty = true end
     end
     ns:Print("Comparison card: the words after the numbers " .. (MinimalUIDB.cmpcolsOld == true
@@ -815,7 +831,16 @@ end
 -- the game's own tooltip tick), "show" (the main tooltip came up), "card"
 -- (a frame of the card's own, should neither of those have run after the
 -- refill). Counts of what each had to put right go into the watch's record.
-local CARDS = { "ShoppingTooltip1", "ShoppingTooltip2" }
+-- (MinimalUIDB.cmplook: how often each card had to be put right, and from
+-- where: "<card>: put right at the tick's end" and so on.)
+local LOOKS = { tick = "the tick's end", show = "its tooltip coming up", card = "the card's own frame" }
+local function lookNote(name, where)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    if type(db.cmplook) ~= "table" then db.cmplook = {} end
+    local what = name .. ": put right at " .. (LOOKS[where] or tostring(where))
+    db.cmplook[what] = (db.cmplook[what] or 0) + 1
+end
 local function afterTick(where)
     for k = 1, #CARDS do
         local tip = _G[CARDS[k]]
@@ -823,6 +848,7 @@ local function afterTick(where)
             local okS, is = pcall(stale, tip)
             if not okS or is then
                 local okM, did, wide = pcall(markStats, tip, true)
+                if okM and did then lookNote(CARDS[k], where) end
                 if TT.trace then
                     TT.trace(CARDS[k] .. " looked at whole (" .. where .. "): wrote=" .. tostring(okM and did)
                         .. (okM and "" or " FAILED " .. tostring(did)))
@@ -837,6 +863,52 @@ local function afterTick(where)
         end
     end
 end
+-- The game's own refill of a pair has ended (TooltipComparisonManager:
+-- RefreshItems): each card is whole, so this look may sweep.
+-- (0.1.788: shown or not. In the auction house the card is taken down and
+-- refilled five times a second, and is not yet up again at this point;
+-- waiting for "shown" left the emblems to the late road, and they went on
+-- blinking there.)
+function TT.CardsRefilled()
+    for k = 1, #CARDS do
+        local name = CARDS[k]
+        local tip = _G[name]
+        if tip and not tip.__menMarking then
+            local okM, did = pcall(markStats, tip, true)
+            if TT.trace then TT.trace(name .. " refill: marked=" .. tostring(okM and did) .. " shown=" .. tostring(tip:IsShown())) end
+            if okM and did and tip:IsShown() then
+                tip.__menMarking = true
+                pcall(tip.Show, tip)
+                tip.__menMarking = nil
+            end
+        end
+    end
+end
+-- (0.1.795) The look that lands before the frame is drawn hangs on the end
+-- of the tick of whoever fills a pair (the main tooltip, which rebuilds
+-- itself and its cards in the auction house; 0.1.1143: the chat link's
+-- card, which refills its own pair), on that tooltip coming up, and on a
+-- frame of the pair's first card. Each only asks `stale`.
+local function tickLook()
+    if ns.Timed then ns.Timed("comparison emblems", afterTick, "tick") else afterTick("tick") end
+end
+local function showLook() afterTick("show") end
+local function cardLook() afterTick("card") end
+function TT.HangLooks()
+    for k = 1, #OWNERS do
+        local owner, first = _G[OWNERS[k][1]], _G[OWNERS[k][2]]
+        if owner and owner.HookScript then
+            pcall(owner.HookScript, owner, "OnUpdate", tickLook)
+            pcall(owner.HookScript, owner, "OnShow", showLook)
+        end
+        if first then
+            local ok, own = pcall(CreateFrame, "Frame", nil, first)
+            if ok and own and own.SetScript then own:SetScript("OnUpdate", cardLook) end
+        end
+    end
+end
+TT.LineWritten = markDeltaLine
+TT.IsCard = function(name) return IS_CARD[name] == true end
 
 -- (0.1.722, redone 0.1.723) An item that teaches a spell (a grimoire, a
 -- book) says only "Use: Teaches Imp Blood Pact (Rank 1)": what the spell does
@@ -1289,7 +1361,7 @@ function TT:OnInit(db)
         if tip then
             tip:HookScript("OnShow", function(self)
                 style(self); zero(self.NineSlice)
-                if name:find("^ShoppingTooltip") and not self.__menMarking then
+                if IS_CARD[name] and not self.__menMarking then
                     C_Timer.After(0, function()
                         if not self:IsShown() then return end
                         local okM, did = pcall(markStats, self, true)
@@ -1394,38 +1466,11 @@ function TT:OnInit(db)
         end)
     end
     if type(TooltipComparisonManager) == "table" and type(TooltipComparisonManager.RefreshItems) == "function" then
-        pcall(hooksecurefunc, TooltipComparisonManager, "RefreshItems", function()
-            for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2" }) do
-                local tip = _G[name]
-                -- (0.1.788: shown or not. In the auction house the card is
-                -- taken down and refilled five times a second, and is not
-                -- yet up again at this point; waiting for "shown" left the
-                -- emblems to the late road, and they went on blinking there.)
-                if tip and not tip.__menMarking then
-                    -- (the card is whole here, so this look may sweep)
-                    local okM, did = pcall(markStats, tip, true)
-                    if TT.trace then TT.trace(name .. " refill: marked=" .. tostring(okM and did) .. " shown=" .. tostring(tip:IsShown())) end
-                    if okM and did and tip:IsShown() then
-                        tip.__menMarking = true
-                        pcall(tip.Show, tip)
-                        tip.__menMarking = nil
-                    end
-                end
-            end
-        end)
+        pcall(hooksecurefunc, TooltipComparisonManager, "RefreshItems", TT.CardsRefilled)
     end
-    -- (0.1.795) After the game's own tooltip tick, which is what rebuilds
-    -- the tooltip (and with it the card, twice over) in the auction house;
-    -- when the main tooltip comes up, the last thing a fresh mouse-over
-    -- does; and from a frame of the card's own. Each only asks `stale`.
-    GameTooltip:HookScript("OnUpdate", function()
-        if ns.Timed then ns.Timed("comparison emblems", afterTick, "tick") else afterTick("tick") end
-    end)
-    GameTooltip:HookScript("OnShow", function() afterTick("show") end)
-    if _G.ShoppingTooltip1 then
-        local own = CreateFrame("Frame", nil, _G.ShoppingTooltip1)
-        own:SetScript("OnUpdate", function() afterTick("card") end)
-    end
+    -- (who looks at a card before the frame is drawn: "The comparison
+    -- cards, every pair of them" above)
+    TT.HangLooks()
     if TooltipDataProcessor and Enum and Enum.TooltipDataType then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tip) pcall(onUnit, tip) end)
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data) pcall(onItem, tip, data) end)
