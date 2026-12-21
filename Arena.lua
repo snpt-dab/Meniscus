@@ -3356,8 +3356,13 @@ function AR.OfCard(card, k)
         if not f.keys[ab.key] then f.keys[ab.key], f.gift = true, gift end
         if AR.GIFT.school and type(f.born) == "table" then
             local st = AR.AbilStat(ab)
-            if st == "int" then f.born.int = max(f.born.int, AR.ORDINARY, f.born.str)
-            elseif st == "spi" then f.born.spi = max(f.born.spi, AR.ORDINARY) end
+            local rise = (st == "int" or st == "spi") and AR.ORDINARY - f.born[st] or 0
+            if rise > 0 then
+                f.born[st] = AR.ORDINARY
+                -- (and the others pay for it, an equal part each)
+                local from = type(AR.GIFT.from) == "table" and AR.GIFT.from or {}
+                for _, k in ipairs(from) do f.born[k] = max(1, f.born[k] - rise / #from) end
+            end
         end
     end
     local q, tier = AR.TierOf(card)
@@ -4895,7 +4900,34 @@ end
 -- (`school`: a card of Intellect 5 drawn a spell would hold a dud); not the
 -- first hand (each of those has one in its slot), not an earned card or a
 -- faction's hero (those are made, not found), not a card already in a deck.
-AR.GIFT = { tries = 8, school = true }
+-- PAID FOR, AND THE CARDS OF BEFORE (0.1.1141). The player: ""the card
+-- gets the stat to use it" is fine as long as other stats are reduced to
+-- account for the stat move. let's do it, please give my existing cards
+-- an ability, and random. i like how [a card of mine] has an innate
+-- ability that's FRONT ROW ONLY but he's a sorcerer - it makes it fun to
+-- mix it up, but randomly." So:
+--  * `from`: what the stat rises by is taken from these, an equal part
+--    each, so what the card was born with adds up to what it did. The stat
+--    rises to the ordinary (10) and no further (0.1.1140 took Intellect to
+--    the card's Strength; a move that large would cost a strong card most
+--    of what it is). A card that has the stat already moves nothing. Which
+--    stats pay is Claude's: the three every card fights with. `from = nil`:
+--    nothing is paid.
+--  * ONCE for a deck (`a.gifted`), every card in it that has none draws
+--    one, any of them all: AR.GiftOld, when the table is set up. Not an
+--    earned card or a faction's hero (made, not found: Claude's). A deck
+--    begun after this has nothing to give then, so its first hand, drawn
+--    right after, stays as it is.
+AR.GIFT = { tries = 8, school = true, from = { "str", "sta", "agi" } }
+function AR.GiftOld(a, roll)
+    if not AR.GIFT or type(a) ~= "table" or type(a.deck) ~= "table" or a.gifted then return 0 end
+    a.gifted = 1
+    local n = 0
+    for _, card in ipairs(a.deck) do
+        if type(card) == "table" and not AR.Kept(card) and AR.GiftRoll(card, roll) then n = n + 1 end
+    end
+    return n
+end
 function AR.GiftOf(card)
     if not AR.GIFT or type(card) ~= "table" then return nil end
     local d = card.gift
@@ -10681,6 +10713,11 @@ end
 function AR.Setup(a)
     AR.scale = AR.scale or AR.BookScale()
     AR.ladder = AR.ladder or AR.Ladder()
+    -- (once: the cards of before draw an ability of their own, AR.GIFT)
+    do
+        local okG, drew = pcall(AR.GiftOld, a)
+        if okG and plain(drew) and drew > 0 then ns:Print(drew .. (drew == 1 and " card" or " cards") .. " in your deck drew an ability of " .. (drew == 1 and "its" or "their") .. " own.") end
+    end
     local given = AR.Starter(a, AR.ladder)
     if given > 0 then ns:Print("Your first " .. given .. (given == 1 and " card is" or " cards are") .. " in the deck" .. ((type(AR.START) == "table" and AR.START.random) and "." or ": the weakest creatures you have met.")) end
     pcall(AR.TeamBack, a)

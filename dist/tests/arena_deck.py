@@ -12954,7 +12954,7 @@ a.deck = {}; a.party = {}; a.back = {}
 N = #AR.ABILS
 function at(i) return (i - 0.5) / N end
 function seq(...) local t, i = { ... }, 0; return function() i = i + 1; ROLLS = i; return t[i] or 0 end end
-knob = { GIFT.tries, GIFT.school }
+knob = { GIFT.tries, GIFT.school, table.concat(GIFT.from, ",") }
 -- the draw
 c1 = AR.Add(a, { id = 103 }, true); d1 = AR.GiftRoll(c1, seq(at(4)))
 c2 = AR.Add(a, { id = 103 }, true); d2 = AR.GiftRoll(c2, seq(0.99999))
@@ -12980,6 +12980,23 @@ cm = AR.Add(a, { id = 103 }, true); cm.gift = "mend"; cs = AR.Add(a, { id = 103 
 fm, fs = AR.OfCard(cm, 1), AR.OfCard(cs, 1)
 stat = { AR.StatOf(f0, "int"), AR.StatOf(f1, "int"), AR.StatOf(f0, "spi"), AR.StatOf(fm, "spi"), AR.StatOf(fm, "int"), AR.StatOf(fs, "int"), AR.StatOf(fs, "spi"), f1.spell > f0.spell, fm.heal > f0.heal, f1.hp == f0.hp, f1.atk == f0.atk }
 AR.GIFT = { tries = 8 }; fu = AR.OfCard(c1, 1); unsch = { AR.Has(fu, "bolt"), AR.StatOf(fu, "int") }; AR.GIFT = GIFT
+function sum(f) local t = 0; for _, k in ipairs(AR.STATS) do t = t + f.born[k] end; return t end
+function near(x, y) return math.abs(x - y) < 1e-9 end
+paid = { near(sum(f1), sum(f0)), near(sum(fm), sum(f0)), near(sum(fs), sum(f0)), near(f0.born.str - f1.born.str, 5 / 3), near(f0.born.sta - f1.born.sta, 5 / 3), near(f0.born.agi - f1.born.agi, 5 / 3), f1.born.spi == f0.born.spi,
+    near(f0.born.str - fm.born.str, 5 / 3), fm.born.int == f0.born.int, f1.hp < f0.hp, f1.atk < f0.atk, fs.hp == f0.hp and fs.atk == f0.atk and fs.born.agi == f0.born.agi }
+-- (a card that has the stat already moves nothing)
+pm = AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 5 } }, true); p0 = AR.OfCard(pm, 1); pm.gift = "mend"; pm2 = AR.OfCard(pm, 1); pm.gift = "gash"; pm3 = AR.OfCard(pm, 1)
+has = { p0.born.int >= 10, near(pm2.born.int, p0.born.int - 0) or pm2.born.int == p0.born.int, near(pm2.born.spi, 10), near(sum(pm2), sum(p0)), near(sum(pm3), sum(p0)), pm3.born.str == p0.born.str }
+INT = nil; for _, d in ipairs(AR.ABILS) do if not INT and d ~= "bolt" and AR.AbilStat(AR.ABIL[d]) == "int" then INT = d end end
+pm.gift = INT; pm4 = AR.OfCard(pm, 1)
+has[7], has[8], has[9], has[10] = INT ~= nil, AR.Has(pm4, INT), pm4.born.int == p0.born.int and pm4.born.str == p0.born.str and pm4.born.agi == p0.born.agi, near(sum(pm4), sum(p0))
+-- (a strong card's spell goes by the ordinary, not by its Strength)
+big = AR.Add(a, { id = 108 }, true); b0 = AR.OfCard(big, 1); big.gift = "bolt"; b1 = AR.OfCard(big, 1)
+has[11], has[12], has[13] = b0.born.str > 11, near(b1.born.int, 10), near(sum(b1), sum(b0))
+-- (nothing paid: the stat still rises)
+AR.GIFT = { tries = 8, school = true }; fn = AR.OfCard(c1, 1); free = { AR.StatOf(fn, "int"), fn.hp == f0.hp, fn.atk == f0.atk, near(sum(fn), sum(f0) + 5) }; AR.GIFT = GIFT
+-- (a stat is never brought under 1)
+AR.GIFT = { tries = 8, school = true, from = { "agi" } }; c1b = AR.OfCard(c1, 1); one = { near(c1b.born.agi, f0.born.agi - 5), c1b.born.str == f0.born.str }; AR.GIFT = GIFT
 -- it rises on its card
 it = AR.OwnItem(c1, "bolt", true); it.lv = 3; rise = { it.own, AR.OfCard(c1, 1).alv.bolt }
 -- found
@@ -13000,16 +13017,57 @@ check('122c it is the card\'s own: known to it, listed with what it came with, i
       ge1('card[1]') is True and ge1('card[2]') is False and ge1('card[3]') == 'bolt' and ge1('card[4]') == 1 and ge1('card[5]') == 'bolt' and ge1('card[6]') == 0 and ge1('card[7]') == 0 and ge1('card[8]') == ge1('card[9]') and ge1('card[8]') >= 1 and ge1('card[10]') is True
       and ge1('slot[1]') is True and ge1('slot[2]') == 'has' and ge1('slot[3]') is True and ge1('slot[4]') == 1 and ge1('slot[5]') is True and ge1('slot[6]') is True and ge1('slot[7]') == 1 and ge1('slot[8]') == 'bolt',
       ([ge1('card[%d]' % i) for i in range(1, 11)], [ge1('slot[%d]' % i) for i in range(1, 9)]))
-check('122d the stat its ability goes by is one the card was born with: a spell brings Intellect from 5 to its Strength at least, a healing brings Spirit to 10, a blow changes neither; health and attack are as without; with that switched off the ability is known and the stat is not raised',
-      ge1('stat[1]') == 5 and ge1('stat[2]') >= 10 and ge1('stat[3]') == 5 and ge1('stat[4]') >= 10 and ge1('stat[5]') == 5 and ge1('stat[6]') == 5 and ge1('stat[7]') == 5 and all(ge1('stat[%d]' % i) is True for i in range(8, 12))
-      and ge1('unsch[1]') is True and ge1('unsch[2]') == 5,
-      ([ge1('stat[%d]' % i) for i in range(1, 12)], [ge1('unsch[%d]' % i) for i in range(1, 3)]))
+check('122d the stat its ability goes by is one the card was born with, PAID FOR by the others ("fine as long as other stats are reduced to account for the stat move"): a spell brings Intellect from 5 to 10, a healing brings Spirit to 10, and Strength, Stamina and Agility each give a third of the five, so the card adds up to what it did; a blow moves nothing; a card that has the stat already moves nothing; a strong card\'s spell goes by the ordinary, not by its Strength',
+      ge1('knob[3]') == 'str,sta,agi' and ge1('stat[1]') == 5 and ge1('stat[2]') == 10 and ge1('stat[3]') == 5 and ge1('stat[4]') == 10 and ge1('stat[5]') == 5 and ge1('stat[6]') == 5 and ge1('stat[7]') == 5 and ge1('stat[8]') is True and ge1('stat[9]') is True
+      and all(ge1('paid[%d]' % i) is True for i in range(1, 13)) and ge1('has[1]') is True and all(ge1('has[%d]' % i) is True for i in range(3, 14)),
+      ([ge1('stat[%d]' % i) for i in range(1, 10)], [ge1('paid[%d]' % i) for i in range(1, 13)], [ge1('has[%d]' % i) for i in range(1, 14)]))
+check('122d2 with nothing to pay from, the stat rises and nothing is taken; with the stat not given, the ability is known and the stat is not raised; what pays is by the list',
+      ge1('free[1]') == 10 and ge1('free[2]') is True and ge1('free[3]') is True and ge1('free[4]') is True and ge1('unsch[1]') is True and ge1('unsch[2]') == 5 and ge1('one[1]') is True and ge1('one[2]') is True,
+      ([ge1('free[%d]' % i) for i in range(1, 5)], [ge1('unsch[%d]' % i) for i in range(1, 3)], [ge1('one[%d]' % i) for i in range(1, 3)]))
 check('122e a card found by a kill has drawn one, and nothing came into the inventory with it; a card given, and the cards of the first hand, have not; both finders draw (a kill, with someone of the group; a talk)',
       ge1('found[1]') is True and ge1('found[2]') == 'mend' and ge1('found[3]') == 'kill' and ge1('found[4]') is True and ge1('found[5]') == 0 and ge1('found[6]') == 1 and ge1('found[7]') >= 10 and ge1('found[8]') is True
       and ge1('hand[1]') >= 1 and ge1('hand[2]') is True and SRC.count('pcall(AR.GiftRoll, card, roll)') == 2,
       ([ge1('found[%d]' % i) for i in range(1, 9)], [ge1('hand[%d]' % i) for i in range(1, 3)], SRC.count('pcall(AR.GiftRoll, card, roll)')))
 check('122f it rises with use on its own card, as what a card came with does',
       ge1('rise[1]') is True and ge1('rise[2]') == 3, [ge1('rise[%d]' % i) for i in range(1, 3)])
+# 123. THE CARDS OF BEFORE DRAW ONE TOO, ONCE (0.1.1141). The player: "let's do it, please give my existing cards an ability, and random."
+oq = fresh(ZB, three=False)
+oe1, ox1 = oq.eval, oq.execute
+ox1("""
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+a.deck = {}; a.party = {}; a.back = {}
+x1 = AR.Add(a, { id = 103 }, true)
+off = { AR.GiftOld(a, function() return 0 end), a.gifted == nil, x1.gift == nil }
+AR.GIFT = GIFT
+N = #AR.ABILS; function at(i) return (i - 0.5) / N end
+x2 = AR.Add(a, { id = 104 }, true); x3 = AR.Add(a, { id = 105 }, true); x3.gift = "gash"; x4 = AR.Add(a, { id = 106 }, true); x4.z = "Greenwood"; x5 = AR.Add(a, { id = 107 }, true); x5.h = 1
+x6 = AR.Add(a, { pc = { n = "Pal", c = "MAGE", l = 5 } }, true)
+seq = { at(4), at(9), at(10) }; i = 0
+PRINTS = {}
+n1 = AR.GiftOld(a, function() i = i + 1; return seq[i] or 0 end)
+once = { n1, x1.gift, x2.gift, x3.gift, x4.gift == nil, x5.gift == nil, x6.gift, a.gifted, i }
+late = AR.Add(a, { id = 108 }, true); n2 = AR.GiftOld(a, function() return 0 end); again = { n2, late.gift == nil }
+bad = { AR.GiftOld(nil), AR.GiftOld({}) }
+-- when the table is set up: once, said once; a deck begun after this draws its first hand as before
+a.gifted = nil; x1.gift, x2.gift, x6.gift = nil, nil, nil; PRINTS = {}
+AR:Refresh(); said = {}
+for _, l in ipairs(PRINTS) do if tostring(l):find("drew an ability") then said[#said + 1] = tostring(l) end end
+set = { x1.gift ~= nil, x2.gift ~= nil, x6.gift ~= nil, x4.gift == nil, a.gifted, #said, said[1] }
+PRINTS = {}; AR:Refresh(); n3 = 0; for _, l in ipairs(PRINTS) do if tostring(l):find("drew an ability") then n3 = n3 + 1 end end
+MinimalUIDB.arena = nil; AR.START = START; a2 = AR.Bank(); PRINTS = {}; AR:Refresh(); hand = { #a2.deck, a2.gifted, true }
+for _, c in ipairs(a2.deck) do if c.gift ~= nil then hand[3] = false end end
+for _, l in ipairs(PRINTS) do if tostring(l):find("drew an ability") then hand[4] = true end end
+""")
+check('123a switched off nothing is drawn and nothing is marked as done',
+      oe1('off[1]') == 0 and oe1('off[2]') is True and oe1('off[3]') is True, [oe1('off[%d]' % i) for i in range(1, 4)])
+check('123b once for a deck every card that has none draws one, by the dice: a creature\'s card and a player\'s; not one that has one, not an earned card, not a faction\'s hero; a card that comes later is not given one by it',
+      oe1('once[1]') == 3 and oe1('once[2]') == 'bolt' and oe1('once[3]') == 'gash' and oe1('once[4]') == 'gash' and oe1('once[5]') is True and oe1('once[6]') is True and oe1('once[7]') == 'maul' and oe1('once[8]') == 1 and oe1('once[9]') == 3
+      and oe1('again[1]') == 0 and oe1('again[2]') is True and oe1('bad[1]') == 0 and oe1('bad[2]') == 0,
+      ([oe1('once[%d]' % i) for i in range(1, 10)], [oe1('again[%d]' % i) for i in range(1, 3)], [oe1('bad[%d]' % i) for i in range(1, 3)]))
+check('123c it is done when the table is set up, and said in one line, once; a deck begun after this has nothing to give, and its first hand, drawn right after, is as it was',
+      oe1('set[1]') is True and oe1('set[2]') is True and oe1('set[3]') is True and oe1('set[4]') is True and oe1('set[5]') == 1 and oe1('set[6]') == 1 and 'cards in your deck drew an ability of their own.' in (oe1('set[7]') or '')
+      and oe1('n3') == 0 and oe1('hand[1]') >= 1 and oe1('hand[2]') == 1 and oe1('hand[3]') is True and oe1('hand[4]') is None,
+      ([oe1('set[%d]' % i) for i in range(1, 8)], oe1('n3'), [oe1('hand[%d]' % i) for i in range(1, 5)]))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
