@@ -355,6 +355,8 @@ def fresh(before='', three=True, dice=False, design=False):
     r.execute('DESIGN = AR.DESIGN; AR.DESIGN = nil')
     # (and the words for a row stand 29 under an ability card's head, its emblem as on every card: their own room, since 0.1.1160, is section 140's)
     r.execute('ROW_TAG = AR.ROW_TAG; AR.ROW_TAG = nil')
+    # (and the talisman is the small square after FRONT ROW, the inventory five columns: the slot of 0.1.1162 is section 142's)
+    r.execute('RELIC_SLOT = AR.RELIC_SLOT; AR.RELIC_SLOT = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -14423,6 +14425,64 @@ check('141j WHO IS HIT FLINCHES: the struck card\'s picture is asked movement 9 
       (ue('h9'), ue('h8'), ue('h10'), ue('hNone'), ue('hSpell')[:2], ue('hSoak'), ue('hMiss')[:4], ue('hOff'), ue('hKill')[:4]) == ('9/16', '8/16', '10/16', 'nil/16', '9/', 'nil/16', 'nil/', 'nil/16', 'nil/'),
       (ue('h9'), ue('h8'), ue('h10'), ue('hNone'), ue('hSpell'), ue('hSoak'), ue('hMiss'), ue('hOff'), ue('hKill')))
 
+# 142. THE TALISMAN HAS A SLOT IN THE INVENTORY (0.1.1162, a prototype). The player, of the small square after FRONT ROW: "the talisman slot is odd and small, and probably easy to overlook"; then: "for talisman, let's see if we can fit it into the Inventory section as a slottable item there. build a prototype i can see in the game."
+ts = fresh(ZB, three=False)
+te0, tx = ts.eval, ts.execute
+tx(r"""
+knob142 = { AR.RELIC_SLOT == nil, type(RELIC_SLOT), RELIC_SLOT and RELIC_SLOT.cols, AR.TrayCols() }
+-- (as before: five columns, the square, no slot)
+AR.RELICS = RELICS; ns.commands.arena(); win = MeniscusArena; LY = AR.Layout
+old = { #win.tray.cards, win.tray.cols, win.relic ~= nil, win.relicSlot == nil, AR.TrayCols() }
+""")
+ts2 = fresh(ZB, three=False)
+te, tx = ts2.eval, ts2.execute
+tx(r"""
+AR.RELIC_SLOT = RELIC_SLOT; AR.DESIGN = DESIGN; AR.RELICS = RELICS
+ns.commands.arena(); win = MeniscusArena; LY = AR.Layout; a = AR.Bank(); TR = win.tray; RS = win.relicSlot
+made = { #TR.cards, TR.cols, win.relic == nil, RS ~= nil, AR.TrayCols() }
+function at(b) return { x = b.point[4], y = -b.point[5], w = b.w, h = b.h } end
+c1, c4, c5, c8, sl = at(TR.cards[1]), at(TR.cards[4]), at(TR.cards[5]), at(TR.cards[8]), at(RS)
+gap = sl.x - (c4.x + c4.w); inside = sl.x + sl.w <= LY.deckW; rows = { c1.y, c5.y, sl.y, c8.y + c8.h, sl.y + sl.h }
+level = RS:GetFrameLevel() > TR:GetFrameLevel()
+-- (nothing carried: it stands there, dim, "None")
+a.relics = nil; a.relic = nil; AR:Refresh()
+none = { RS.shown ~= false, RS.word.text, RS.name.text, RS.pic.file, RS.pic.alpha, RS.key == nil }
+RS.scripts.OnEnter(RS); noneTip = GameTooltip.text; RS.scripts.OnLeave(RS)
+-- (one carried: its picture and its name)
+a.relics = { collar = true, compass = true }; a.relic = "compass"; AR:Refresh()
+worn = { RS.name.text, RS.pic.file, RS.pic.alpha, RS.key, RS.name.wrap == true, RS.name.w }
+RS.scripts.OnEnter(RS); wornTip = GameTooltip.text; RS.scripts.OnLeave(RS)
+-- (a click: the menu, on the slot; a pick changes what the slot shows)
+S = AR.S or S; MENU = nil; realOpen = ns.OpenMenu; ns.OpenMenu = function(owner, opts, cur, pick) MENU = { owner = owner, cur = cur, pick = pick, n = #opts, keys = {} }; for i, o in ipairs(opts) do MENU.keys[i] = o.key end end
+RS.scripts.OnClick(RS); menu = { MENU ~= nil and MENU.owner == RS, MENU and MENU.cur, MENU and table.concat(MENU.keys, " ") }
+MENU.pick("collar"); AR:Refresh(); picked = { AR.RelicWorn(a), RS.name.text, RS.key }
+MENU.pick("none"); AR:Refresh(); off = { AR.RelicWorn(a) == nil, RS.name.text, RS.pic.alpha }
+-- (a party locked in: no menu)
+a.relic = "collar"; a.meet = { ids = { 103 }, lv = 1 }; MENU = nil; RS.scripts.OnClick(RS); locked = MENU == nil; a.meet = nil
+ns.OpenMenu = realOpen
+-- (the grid: four to a row, the ninth ability on the second page)
+a.abils = {}; for i = 1, 9 do a.abils[i] = { u = 200 + i, d = "freeze", lv = 1, xp = 0 } end; S.atop = 0; AR:Refresh()
+shown0 = 0; for _, b in ipairs(TR.cards) do if b.shown and b.item then shown0 = shown0 + 1 end end
+TR.scripts.OnMouseWheel(TR, -1); shown1 = 0; first1 = nil; for i, b in ipairs(TR.cards) do if b.shown and b.item then shown1 = shown1 + 1; first1 = first1 or b.item.u end end
+""")
+def l142(name, n, ev=None):
+    return [(ev or te)('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+check('142a THE KNOB: for the older checks the inventory is five columns with the small square and no slot; the setting is four columns',
+      l142('knob142', 4, te0)[:3] == [True, 'table', 4], l142('knob142', 4, te0))
+check('142b THE SLOT IS MADE IN THE INVENTORY: eight cards in four columns, no square after FRONT ROW, the slot in the fifth column\'s place: a card\'s gap from the fourth, as wide as a card, from the first row\'s top to the second row\'s bottom, inside the panel, over the tray',
+      l142('made', 5) == [8, 4, True, True, 4] and te('gap') == 5 and te('sl.w') == te('c1.w') == 60 and te('inside') is True and te('rows[3]') == te('rows[1]') and te('rows[5]') == te('rows[4]') and te('c5.y') > te('c1.y') and te('c5.x') == te('c1.x') and te('level') is True,
+      (l142('made', 5), te('gap'), te('sl.x'), te('sl.w'), te('sl.h'), l142('rows', 5), te('level')))
+check('142c WITH NOTHING CARRIED the slot still stands: headed "Talisman", "None" under a dim mark; pointed at, it says "Talisman"',
+      l142('none', 6) == [True, 'Talisman', 'None', 'Interface/AddOns/Meniscus/Media/micro_legacy.tga', 0.35, True] and 'Talisman' in str(te('noneTip')), (l142('none', 6), te('noneTip')))
+check('142d WITH ONE CARRIED: its picture at full strength and its name, wrapped inside the slot; pointed at, its name and what it does',
+      l142('worn', 6) == ["Smuggler's Compass", 'Interface\\Icons\\inv_misc_pocketwatch_01', 1, 'compass', True, 54] and "Smuggler's Compass" in str(te('wornTip')), (l142('worn', 6), te('wornTip')))
+check('142e A CLICK OPENS THE MENU ON THE SLOT with what is carried marked; a pick changes the slot, "None" empties it; no menu with a party locked in',
+      l142('menu', 2) == [True, 'compass'] and 'collar' in te('menu[3]') and 'none' in te('menu[3]') and l142('picked', 3) == ['collar', "Chief's Collar", 'collar'] and l142('off', 3) == [True, 'None', 0.35] and te('locked') is True,
+      (l142('menu', 3), l142('picked', 3), l142('off', 3), te('locked')))
+check('142f THE GRID BESIDE IT: nine abilities show eight, four to a row; the wheel brings the second row up and the ninth with it',
+      te('shown0') == 8 and te('shown1') == 5 and te('first1') == 205, (te('shown0'), te('shown1'), te('first1')))
+check('142g AS BEFORE WITH THE KNOB OFF: ten cards in five columns, the square made, no slot', l142('old', 5, te0) == [10, 5, True, True, 5], l142('old', 5, te0))
+
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
@@ -14432,7 +14492,7 @@ check('97g the guide says both: a use worth the turns the ability takes to come 
       ' A use is worth the turns the ability takes to come back, so one used seldom grows as fast as one used often.' in GUIDE60 and " A fight's end opens a report: what each card did, a star on the one that did most, and what was won; Continue or a click beside it closes it." in GUIDE60)
 check('96e the guide says Set out and no longer Reveal', 'and press Set out: who you meet is shown' in GUIDE60 and 'Reveal' not in GUIDE60, None)
 check('95c the guide says a mission shows its levels and that Set out asks twice for a party well under', "whether you have met him or not. Its levels stand beside it in the menu, and Set out asks a second click when your party is two levels or more under its first fight. Your cards keep their wounds" in GUIDE60, None)
-check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic, chosen in the small square after FRONT ROW, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
+check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic, in the Talisman slot at the right of the inventory: click it to choose, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
 check('92f the guide says a weapon is its first wearer\'s, that a boss pays luck, that a fight at the round stop is fought again, and that an unmet creature hides what it does', "held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear, on" in GUIDE60 and "gives no ability. A boss also pays luck, more the further you press on, and at stake as the weapons are. A fight nobody has won by round 60 is fought again. What a creature you have never met does is hidden until you have fought it once." in GUIDE60, None)
 check('91c the guide says a boss alone enrages, and from when', "or in the place of one that fell. A boss alone enrages instead: from round 20 its attacks land harder with every round." in GUIDE60, None)
 check('90e the guide says that a fight that drags draws more of a pack, and from when', 'and the fight is won when all of them are down. A fight that drags draws more of a pack: from round 20 one more joins as each round begins, in a place the pack left free or in the place of one that fell.' in GUIDE60, None)

@@ -11940,9 +11940,9 @@ function AR:Refresh()
     end
     if not (turn and okHand) and not AR.ArmTray(a) then
         local abils = AR.AbilList(a, S.afilter)
-        S.atop = AR.TrayTop(#abils, S.atop, TRAY_COLS, TRAY_ROWS)
+        S.atop = AR.TrayTop(#abils, S.atop, AR.TrayCols(), TRAY_ROWS)
         for n, b in ipairs(win.tray.cards) do
-            local item = abils[S.atop * TRAY_COLS + n]
+            local item = abils[S.atop * AR.TrayCols() + n]
             b:SetShown(item ~= nil)
             fillAbilCard(b, item)
             b.opt, b.arm, b.armSlot = nil, nil, nil
@@ -13461,9 +13461,9 @@ end
 -- is made the hand stays, dim, until the next card is up.
 function AR.TurnTray(turn)
     local TR = win.tray
-    turn.top = AR.TrayTop(#turn.list, turn.top, TRAY_COLS, TRAY_ROWS)
+    turn.top = AR.TrayTop(#turn.list, turn.top, AR.TrayCols(), TRAY_ROWS)
     for n, b in ipairs(TR.cards) do
-        local row = turn.list[turn.top * TRAY_COLS + n]
+        local row = turn.list[turn.top * AR.TrayCols() + n]
         b:SetShown(row ~= nil)
         fillAbilCard(b, row and row.item or nil)
         b.opt, b.arm, b.armSlot = row, nil, nil
@@ -17365,9 +17365,11 @@ local function build()
     win.tray.filter:SetFrameLevel(win:GetFrameLevel() + 3)
     AR.MakeInvTabs()
     win.tray.cards = {}
-    for n = 1, TRAY_COLS * TRAY_ROWS do
+    -- (a column fewer where the talisman's slot stands at the grid's right: AR.RELIC_SLOT)
+    win.tray.cols = (AR.RELIC_SLOT and AR.RELICS and plain(AR.RELIC_SLOT.cols)) and AR.RELIC_SLOT.cols or TRAY_COLS
+    for n = 1, win.tray.cols * TRAY_ROWS do
         local b = makeAbilCard(win.tray)
-        b:SetPoint("TOPLEFT", win.tray, "TOPLEFT", ((n - 1) % TRAY_COLS) * (AC_W + AC_GAP), -(TRAY_HEAD + floor((n - 1) / TRAY_COLS) * (AC_H + AC_GAP)))
+        b:SetPoint("TOPLEFT", win.tray, "TOPLEFT", ((n - 1) % win.tray.cols) * (AC_W + AC_GAP), -(TRAY_HEAD + floor((n - 1) / win.tray.cols) * (AC_H + AC_GAP)))
         if b.RegisterForClicks then pcall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp") end
         if b.RegisterForDrag then pcall(b.RegisterForDrag, b, "LeftButton") end
         b:SetScript("OnClick", function(self, button)
@@ -18263,9 +18265,9 @@ end
 function AR.ArmTray(a)
     if S.inv ~= "arms" or not win then return false end
     local list = AR.ArmList(a, S.wfilter)
-    S.atop = AR.TrayTop(#list, S.atop, TRAY_COLS, TRAY_ROWS)
+    S.atop = AR.TrayTop(#list, S.atop, AR.TrayCols(), TRAY_ROWS)
     for n, b in ipairs(win.tray.cards) do
-        local w = list[S.atop * TRAY_COLS + n]
+        local w = list[S.atop * AR.TrayCols() + n]
         b:SetShown(w ~= nil)
         fillAbilCard(b, nil)
         AR.ArmFill(b, w)
@@ -20183,8 +20185,93 @@ AR.RELIC_AT = { x = 72, size = 16 }
 function AR.RelicIcon(k)
     return "Interface\\Icons\\" .. AR.RELICS[k].icon
 end
+-- THE TALISMAN HAS A SLOT IN THE INVENTORY (0.1.1162, a prototype to look at;
+-- `AR.RELIC_SLOT = nil`: the small square after FRONT ROW and five columns
+-- of cards, as before). The player, of the square: "the talisman slot is
+-- odd and small, and probably easy to overlook"; shown a tile on the board
+-- above the front row: "for talisman, let's see if we can fit it into the
+-- Inventory section as a slottable item there. build a prototype i can see
+-- in the game." So the inventory's grid is four columns of cards and, in
+-- the fifth's place, one slot as tall as both rows: headed "Talisman", the
+-- carried one's picture and name in it, dim with "None" where nothing is
+-- carried. A click opens the same menu the square did; pointed at, it says
+-- what the talisman does. The square is not made. That the slot stands at
+-- the grid's right, its height, and that the choice stays a menu (four
+-- talismans in the game) and not cards to drag: Claude's. The word on it
+-- is the player's; elsewhere on screen the thing is still a "relic".
+AR.RELIC_SLOT = { cols = 4, icon = 36, top = 12 }
+function AR.TrayCols()
+    return (win and win.tray and win.tray.cols) or TRAY_COLS
+end
+function AR.RelicSlotMake()
+    local RS, TR = AR.RELIC_SLOT, win and win.tray
+    if not RS or not TR or win.relicSlot or not AR.RELICS then return false end
+    local b = CreateFrame("Button", nil, TR)
+    b:SetSize(AC_W, TRAY_H - TRAY_HEAD)
+    b:SetPoint("TOPLEFT", TR, "TOPLEFT", AR.TrayCols() * (AC_W + AC_GAP), -TRAY_HEAD)
+    b:SetFrameLevel(win:GetFrameLevel() + 3)
+    b.edge = ns.RoundedRect(b, -8, 0, 6, 0.2, 0.2, 0.22, 1)
+    b.fill = ns.RoundedRect(b, -7, 1, 5, 0.06, 0.06, 0.07, 1)
+    b.head = CreateFrame("Frame", nil, b)
+    b.head:SetSize(AC_W - 2, AC_HEAD)
+    b.head:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+    b.band = ns.RoundedRect(b.head, -6, 0, 5, 0.12, 0.12, 0.14, 1)
+    b.flat = b.head:CreateTexture(nil, "BACKGROUND", nil, -6)
+    b.flat:SetPoint("TOPLEFT", b.head, "TOPLEFT", 0, -AC_HEAD / 2)
+    b.flat:SetPoint("BOTTOMRIGHT", b.head, "BOTTOMRIGHT", 0, 0)
+    b.flat:SetColorTexture(0.12, 0.12, 0.14, 1)
+    b.word = text(b.head, 8, true, T.textDim)
+    b.word:SetPoint("CENTER", b.head, "CENTER", 0, 0)
+    b.word:SetText("Talisman")
+    b.pic = b:CreateTexture(nil, "ARTWORK")
+    b.pic:SetSize(RS.icon, RS.icon)
+    b.pic:SetPoint("TOP", b, "TOP", 0, -(AC_HEAD + RS.top))
+    b.name = text(b, 8, true)
+    b.name:SetPoint("TOP", b.pic, "BOTTOM", 0, -8)
+    b.name:SetWidth(AC_W - 6)
+    b.name:SetJustifyH("CENTER")
+    b.name:SetWordWrap(true)
+    b:SetScript("OnClick", function() AR:RelicMenu() end)
+    b:SetScript("OnEnter", function(self)
+        self.edge(0.4, 0.4, 0.44, 1)
+        AR.RelicTip(self)
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.edge(0.2, 0.2, 0.22, 1)
+        GameTooltip:Hide()
+    end)
+    win.relicSlot = b
+    return true
+end
+-- (the slot shows what is carried; it stands there with nothing carried too)
+function AR.RelicSlotSync()
+    local b = win and win.relicSlot
+    if not b then return false end
+    local a = AR.Bank()
+    local k = a and AR.RelicWorn(a) or nil
+    local R = k and AR.RELICS[k] or nil
+    if R then
+        b.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        if b.pic:SetTexture(AR.RelicIcon(k)) == false then b.pic:SetTexture(MEDIA .. "micro_legacy.tga") end
+        b.pic:SetAlpha(1)
+        b.name:SetText(R.name)
+        b.name:SetTextColor(T.text[1], T.text[2], T.text[3])
+    else
+        b.pic:SetTexCoord(0, 1, 0, 1)
+        b.pic:SetTexture(MEDIA .. "micro_legacy.tga")
+        b.pic:SetAlpha(0.35)
+        b.name:SetText("None")
+        b.name:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+    end
+    b.key = k
+    return true
+end
 function AR.RelicMake()
     if not win or win.relic or not AR.RELICS then return end
+    if AR.RELIC_SLOT and win.tray and win.tray.cols == AR.RELIC_SLOT.cols then
+        AR.RelicSlotMake()
+        return
+    end
     local b = CreateFrame("Button", nil, win)
     b:SetSize(AR.RELIC_AT.size, AR.RELIC_AT.size)
     b:SetPoint("TOPLEFT", win, "TOPLEFT", PARTY_X + PAD + PW + COL_GAP + AR.RELIC_AT.x, -(TOP + 5))
@@ -20199,6 +20286,7 @@ function AR.RelicMake()
     win.relic = b
 end
 function AR.RelicSync()
+    AR.RelicSlotSync()
     local b = win and win.relic
     if not b then return end
     local a, any = AR.Bank(), false
@@ -20222,12 +20310,13 @@ function AR.RelicTip(b)
     local a = AR.Bank()
     local k = a and AR.RelicWorn(a)
     local R = k and AR.RELICS[k]
-    if not R then return AR.ShowTip(b, { { "Relic", 0.6, 0.6, 0.65 } }) end
+    if not R then return AR.ShowTip(b, { { (win and win.relicSlot) and "Talisman" or "Relic", 0.6, 0.6, 0.65 } }) end
     return AR.ShowTip(b, { { R.name, GOLD[1], GOLD[2], GOLD[3] }, { R.line, 0.86, 0.86, 0.9 } })
 end
 function AR:RelicMenu()
     local a = AR.Bank()
-    if not a or not win or not win.relic or not AR.RELICS then return end
+    local owner = win and (win.relicSlot or win.relic)
+    if not a or not owner or not AR.RELICS then return end
     if S.state ~= "ready" or AR.Locked(a) then
         AR.Sound("no")
         return
@@ -20242,7 +20331,7 @@ function AR:RelicMenu()
         end
     end
     o[#o + 1] = { key = "none", label = "None" }
-    ns.OpenMenu(win.relic, o, AR.RelicWorn(a) or "none", function(key) AR:RelicPick(key) end, 150, true)
+    ns.OpenMenu(owner, o, AR.RelicWorn(a) or "none", function(key) AR:RelicPick(key) end, 150, true)
 end
 function AR:RelicPick(key)
     local a = AR.Bank()
