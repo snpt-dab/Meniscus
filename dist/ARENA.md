@@ -104,6 +104,15 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- ELWYNN FOREST HAS A PICTURE (0.1.1187; tag `stage/before-bg-elwynn`).
+  The player sent a third shot (a forest lake at dusk, lit trunks, lily
+  pads, grass in front) with the words "Elwynn Forest". Made like the
+  other two (`curio_bg.py` with `0.0 60`: the top of the shot, the look's
+  own numbers), `Media/curios_bg_elwynn_forest.tga`, and one more line in
+  `AR.ZONE_BG.files`. The cut (the top, so the trees stay in) and the
+  brightness are Claude's picks. Check 154a2 names the three and asks a
+  land of that name for its file; 2 bugs put back (the zone's name and
+  the file's misspelt), both caught. UNSEEN IN GAME.
 - WHAT A CARD HAS LEARNT OF AN ABILITY IS THE CARD'S (0.1.1186; tag
   `stage/before-skill-on-card`; `AR.SKILL_ON_CARD = true`, nil: a slotted
   ability's level is the ability card's, as it was). The player: "i think

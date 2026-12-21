@@ -15263,8 +15263,9 @@ _bad154 = []
 for _zf in be_('zones154').split(','):
     _f = os.path.join(ADDON, 'Media', _zf.split('=')[1] + '.tga')
     if not (os.path.exists(_f) and _st.unpack('<BBBHHBHHHHBB', open(_f, 'rb').read(18))[8:] == (512, 256, 32, 40) and os.path.getsize(_f) == 18 + 512 * 256 * 4): _bad154.append(_zf)
-check('154a2 EVERY ZONE\'S PICTURE is a file of the addon made the same way: Dun Morogh and Loch Modan so far',
-      be_('zones154') == 'Dun Morogh=curios_bg_dun_morogh,Loch Modan=curios_bg_loch_modan' and _bad154 == [], (be_('zones154'), _bad154))
+check('154a2 EVERY ZONE\'S PICTURE is a file of the addon made the same way: Dun Morogh, Elwynn Forest (0.1.1187) and Loch Modan so far; a land of that name is given its file',
+      be_('zones154') == 'Dun Morogh=curios_bg_dun_morogh,Elwynn Forest=curios_bg_elwynn_forest,Loch Modan=curios_bg_loch_modan' and _bad154 == []
+      and be_('AR.BgFile({ name = "Elwynn Forest" })') == 'Interface/AddOns/Meniscus/Media/curios_bg_elwynn_forest.tga', (be_('zones154'), _bad154))
 check('154b a zone with no picture has none, at home or in a fight; with one, nothing shows while the party is at home',
       be_('noFile[1]') is True and l145('home', 3, be_) == [True, None, False] and l145('noFileOut', 2, be_) == [0, False], (be_('noFile[1]'), l145('home', 3, be_), l145('noFileOut', 2, be_)))
 h154 = l145('half', 8, be_)
