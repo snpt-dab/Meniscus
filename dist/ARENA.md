@@ -104,6 +104,26 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE WINDOW LEAVES ROOM FOR A PAGE ON EACH SIDE (0.1.1167; tag
+  `stage/before-page-fit`). The player, with a picture of 0.1.1166: "i
+  didn't crop this - the left side is out of frame". MEASURED on the
+  picture: the window at 1.2 times (`AR.LARGER`) left 318 of its units on
+  each side; the page of 300 and its gap need 310 (it had fitted by 8), the
+  page of 340 needs 350: 33 short. `AR.PAGE_ROOM` (nil: as before),
+  `AR.PageRoom()`, `AR.Fit(..., beside)`: grown past its own size only as
+  far as leaves the wider page's room on each side, never under its own
+  size on that account. On that screen 1.14 times, was 1.2. Also
+  `AR.RulePlusFit(row, nc)`: the pill is a bare "+" where "+ when" has no
+  room (an ability of two words beside "Hits hardest" overran even at
+  340). The player, while it was being built: "there aren't any column
+  headers for the card roster objects, so let's just 2-line those instead
+  of everything in one line, then we can shrink those horizontally to make
+  room for the other features": the next build; the rule here stays as the
+  safeguard and then costs about a hundredth. NOT covered, reasoned and
+  unreported: at the game's default scale on a 1080p screen (768 by 1365
+  units) the window is made 0.82 times by the height and has 264 of its
+  units on a side, so a page stood partly off the screen there even at
+  300. Checks 146a to 146e; 10 bugs put back, each caught. UNSEEN IN GAME.
 - THE RULES AS SENTENCES; "NO ENEMY", "NO ALLY"; COPY FROM (0.1.1166; tag
   `stage/before-rules-rework`). The player: "the rules are awkward to work
   with. additionally, i'm not sure how to do things like "mark an enemy only

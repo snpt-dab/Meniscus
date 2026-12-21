@@ -362,7 +362,7 @@ def fresh(before='', three=True, dice=False, design=False):
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -14634,12 +14634,17 @@ ty = fresh(ZB, three=False)
 ye0, yx = ty.eval, ty.execute
 yx(r"""
 AR.RULE_SAY = RULE_SAY; AR.PAGE_WIDE = PAGE_WIDE; AR.WHO_NONE = WHO_NONE; AR.RULE_COPY = RULE_COPY
+-- (a stand-in pill as wide as its words and its padding, never under its least width, as the addon's own; a row's two menus as wide as the game shows short words)
+PW = { ["+ when"] = 32, ["+ and"] = 26, ["+"] = 6 }
+P0 = ns.Pill; ns.Pill = function(parent, label, onClick, opts) local b = P0(parent, label, onClick, opts); b.SetLabel = function(self, l, minW) self.label = l; self.w = math.max((PW[l] or #tostring(l) * 5.4) + (self.opts.pad or 0), minW or self.opts.minW or 0) end; b:SetLabel(label); return b end
+function widths(aw, tw) for _, r in ipairs(RW) do r.onWord.GetStringWidth = function() return 11 end; r.act.w = aw or 84; r.to.w = tw or 92 end end
 ns.commands.arena(); win = MeniscusArena; RW = AR.Rows; a = AR.Bank()
 a.deck = {}; a.party = {}; a.back = {}
 c1 = AR.Add(a, { pc = { n = "Pal One", c = "WARRIOR", l = 9 } }, true); c2 = AR.Add(a, { pc = { n = "Pal Two", c = "WARRIOR", l = 9 } }, true); c3 = AR.Add(a, { pc = { n = "Pal Three", c = "WARRIOR", l = 9 } }, true)
 c1.ab = { { u = 401, d = "expose", lv = 1, xp = 0 } }; c2.ab = { { u = 402, d = "expose", lv = 1, xp = 0 }, { u = 403, d = "gash", lv = 1, xp = 0 } }
 AR:Refresh(); AR:Pin(c1)
 p = win.page; HB = p.rbox; f1 = p.o and p.o.f
+widths()
 can = { AR.Has(f1, "expose"), AR.Has(f1, "gash") }
 c1.r = { { d = "expose", c = {} }, { d = "strike", c = {} } }; AR:Refresh()
 R1 = RW[1]
@@ -14696,6 +14701,59 @@ check('145m RULES OF ITS OWN ARE ASKED FOR TWICE: the first pick changes nothing
       (ye0('got2'), ye0('line2'), ye0('same2'), ye0('got3'), ye0('after3'), ye0('got4')))
 check('145n NOTHING IS COPIED from a card with no rules of its own, from the card itself, from no card, or during a fight',
       l145('none', 3, ye0) == [False, False, False] and ye0('fight') is False, (l145('none', 3, ye0), ye0('fight')))
+
+# 146. THE WINDOW LEAVES ROOM FOR A PAGE ON EACH SIDE; A LONG RULE'S PILL IS A BARE PLUS (0.1.1167). The player, with a picture of 0.1.1166 whose card page was cut by the screen's left edge: "i didn't crop this - the left side is out of frame". Measured on it: the window at 1.2 times left 318 of its units on each side, the page of 340 and its gap need 350. AR.PAGE_ROOM (off for the older checks): grown past its own size only as far as leaves that room.
+tz = fresh(ZB, three=False)
+ze0, zx = tz.eval, tz.execute
+zx(r"""
+function near(x, y) return math.abs(x - y) < 1e-6 end
+knob146 = { AR.PAGE_ROOM == nil, AR.PageRoom() == nil, PAGE_ROOM }
+AR.PAGE_ROOM = PAGE_ROOM
+room0 = AR.PageRoom()
+AR.PAGE_WIDE = PAGE_WIDE
+room1 = AR.PageRoom()
+-- (the player's screen, in the game's units: 2118 by 1191; the window 1130 by 905)
+k = AR.Fit(1191, 905, 2118, 1130, room1)
+side = (2118 / k - 1130) / 2
+fits = { near(k, 2094 / 1830), side >= room1, AR.Fit(1191, 905, 2118, 1130) == 1.2, (2118 / 1.2 - 1130) / 2 < room1 }
+-- (room to spare: grown in full; a screen with no such room: its own size, never smaller for the pages; a window made smaller by the screen's height: as it was; nothing read: as it was)
+more = { AR.Fit(2000, 905, 4000, 1130, room1), AR.Fit(1191, 905, 1500, 1130, room1), near(AR.Fit(768, 905, 1365, 1130, room1), 744 / 905), AR.Fit(1191, 905, 2118, 1130, "x"), AR.Fit(1191, 905, 2118, 1130, 0), AR.Fit(nil, 905, 2118, 1130, room1) }
+-- (the window as built on that screen)
+AR.RULE_SAY = RULE_SAY; AR.WHO_NONE = WHO_NONE; AR.RULE_COPY = RULE_COPY
+-- (a stand-in pill as wide as its words and its padding, never under its least width, as the addon's own; a row's two menus as wide as the game shows short words)
+PW = { ["+ when"] = 32, ["+ and"] = 26, ["+"] = 6 }
+P0 = ns.Pill; ns.Pill = function(parent, label, onClick, opts) local b = P0(parent, label, onClick, opts); b.SetLabel = function(self, l, minW) self.label = l; self.w = math.max((PW[l] or #tostring(l) * 5.4) + (self.opts.pad or 0), minW or self.opts.minW or 0) end; b:SetLabel(label); return b end
+function widths(aw, tw) for _, r in ipairs(RW) do r.onWord.GetStringWidth = function() return 11 end; r.act.w = aw or 84; r.to.w = tw or 92 end end
+UIParent.w = 2118; function UIParent:GetHeight() return 1191 end
+ns.commands.arena(); win = MeniscusArena; RW = AR.Rows; a = AR.Bank()
+built = { win.scale, (2118 / win.scale - win.w) / 2 >= win.page.w + 10, win.page.w }
+AR.PAGE_ROOM = nil; win:Hide(); win:Show(); before = { win.scale, (2118 / win.scale - win.w) / 2 >= win.page.w + 10 }; AR.PAGE_ROOM = PAGE_ROOM; win:Hide(); win:Show(); again = win.scale
+-- (the pill: the widths of the game's own words, a short ability, then a long one, then a long one with no whom)
+a.deck = {}; a.party = {}; a.back = {}
+c1 = AR.Add(a, { pc = { n = "Pal One", c = "WARRIOR", l = 9 } }, true)
+c1.ab = { { u = 401, d = "expose", lv = 1, xp = 0 } }
+AR:Refresh(); AR:Pin(c1); f1 = win.page.o.f
+widths()
+c1.r = { { d = "expose", c = {} }, { d = "withdraw", c = {} } }; AR:Refresh()
+R1, R2 = RW[1], RW[2]
+short = { R1.plus.label, R1.plus.w, AR.RulePlusFit(R1, 0), R1.act.w, R1.to.w }
+widths(116); AR:Refresh()
+long = { R1.plus.label, R1.plus.w, AR.RulePlusFit(R1, 0), R1.act.w, R2.plus.label, R2.to.shown }
+AR.CondAdd(c1, f1, 1); AR:Refresh(); longAnd = R1.plus.label
+widths(); AR:Refresh(); shortAnd = R1.plus.label
+""")
+check('146a THE KNOB: for the older checks the window is fitted by itself; set, a page\'s room is the wider page and its gap (310 with the page at 300, 350 at 340)',
+      l145('knob146', 3, ze0) == [True, True, True] and ze0('room0') == 310 and ze0('room1') == 350, (l145('knob146', 3, ze0), ze0('room0'), ze0('room1')))
+check('146b THE PLAYER\'S SCREEN: by itself the window is 1.2 times and leaves less than a page\'s room on a side (the report); now it is grown to where the screen holds window and a page each side, and the room is there',
+      l145('fits', 4, ze0) == [True, True, True, True] and 1.14 < ze0('k') < 1.15 and ze0('side') >= 350, (l145('fits', 4, ze0), ze0('k'), ze0('side')))
+check('146c ELSEWHERE: with room to spare the window is grown in full; on a screen with no such room it keeps its own size and is never made smaller for the pages; a window the screen\'s height makes smaller is as it was; a room that is no number, none, or a screen not read: as before',
+      l145('more', 6, ze0) == [1.2, 1, True, 1.2, 1.2, 1], l145('more', 6, ze0))
+check('146d THE WINDOW AS BUILT on that screen is that size and the page of 340 has its room; switched off it is 1.2 times and has not (the report); switched on again, as before',
+      1.14 < ze0('built[1]') < 1.15 and ze0('built[2]') is True and ze0('built[3]') == 340 and ze0('before[1]') == 1.2 and ze0('before[2]') is False and ze0('again') == ze0('built[1]'),
+      (l145('built', 3, ze0), l145('before', 2, ze0), ze0('again')))
+check('146e THE PILL: beside a short ability and its whom it says "+ when" and fits; beside a long one it is a bare plus, and fits; a long ability with no whom keeps the words; with a condition the same of "+ and"',
+      l145('short', 3, ze0) == ['+ when', 37, True] and l145('long', 3, ze0) == ['+', 20, True] and ze0('long[4]') > ze0('short[4]') and l145('long', 6, ze0)[4:] == ['+ when', False]
+      and ze0('longAnd') == '+' and ze0('shortAnd') == '+ and', (l145('short', 5, ze0), l145('long', 6, ze0), ze0('longAnd'), ze0('shortAnd')))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)

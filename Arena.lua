@@ -8138,6 +8138,24 @@ function AR.PageW()
     return (plain(AR.PAGE_WIDE) and AR.PAGE_WIDE > PAGE_W) and AR.PAGE_WIDE or PAGE_W
 end
 function AR.PageAx() return 8 + floor((AR.PageW() - PAGE_W) / 2) end
+-- THE WINDOW LEAVES ROOM FOR A PAGE ON EACH SIDE (0.1.1167; AR.PAGE_ROOM,
+-- nil: the window is fitted by itself, as before). The player, with a
+-- picture of 0.1.1166, the card's page cut by the screen's left edge: "i
+-- didn't crop this - the left side is out of frame". MEASURED on it: the
+-- window at 1.2 times its size (AR.LARGER) left 318 of its units on each
+-- side of the screen; a page of 300 and its gap need 310 (it had fitted by
+-- 8), the page of 340 needs 350. The rule's line does need the 340 (an
+-- ability of two words and "Hits hardest" do not fit in less), so the
+-- window gives up some of its growth instead: where it is grown past its
+-- own size, only as far as leaves a page's room (the wider page's, and its
+-- gap) on each side; never made smaller than its own size on that account
+-- (on a screen that small the pages stand as they did). On that screen:
+-- 1.14 times, was 1.2. Claude's: that the window gives way, not the page.
+AR.PAGE_ROOM = true
+function AR.PageRoom()
+    if not AR.PAGE_ROOM then return nil end
+    return max(AR.PageW(), PAGE_W) + PAGE_GAP
+end
 -- (the five stats as the character sheet shows its own: Character.lua's
 -- ATTRS, which is that file's own; the same short words, colours, emblems)
 local PAGE_STAT = {
@@ -8258,11 +8276,15 @@ end
 -- screen holds it, and only where BOTH measures of the screen were read
 -- (a window grown blind could stand past an edge nobody measured).
 AR.LARGER = 1.2
-function AR.Fit(screenH, h, screenW, w)
+function AR.Fit(screenH, h, screenW, w, beside)
     local k, read = AR.LARGER, 0
     if type(screenH) == "number" and screenH > 0 then k, read = min(k, (screenH - 24) / h), read + 1 end
     if type(screenW) == "number" and screenW > 0 and type(w) == "number" then k, read = min(k, (screenW - 24) / w), read + 1 end
     if read < 2 then k = min(k, 1) end
+    -- (grown only as far as leaves a page's room on each side: AR.PAGE_ROOM)
+    if k > 1 and type(beside) == "number" and beside > 0 and type(screenW) == "number" and type(w) == "number" then
+        k = max(1, min(k, (screenW - 24) / (w + 2 * beside)))
+    end
     return max(0.5, k)
 end
 -- The parties' menu (AR.TEAMS; see "SAVED PARTIES"): after the word over
@@ -11502,6 +11524,21 @@ function AR.RuleGripLit(row, lit)
     local c = lit and T.text or T.textDim
     for _, d in ipairs(row.dots or {}) do d:SetColorTexture(c[1], c[2], c[3], lit and 1 or 0.7) end
 end
+-- (the pill that adds a condition says "+ when" / "+ and" where the line
+-- has room for it after what the rule does and whom, and a bare "+" where
+-- it has not: an ability of two words beside "Hits hardest". Asked at
+-- every painting, from the widths as they are. True where it fits.)
+function AR.RulePlusFit(row, nc)
+    local SY = AR.RULE_SAY
+    if not (SY and row.dots and row.plus and row.plus.SetLabel) then return nil end
+    row.plus:SetLabel("+ " .. (nc == 0 and SY.when or SY.also), 0)
+    local hw, used = row.host:GetWidth(), SY.x + (row.act:GetWidth() or 0)
+    if row.to:IsShown() then used = used + 10 + (row.onWord:GetStringWidth() or 0) + (row.to:GetWidth() or 0) end
+    if not (plain(hw) and hw > 0 and plain(used)) then return nil end
+    local room = hw - 29 - used - 4
+    if (row.plus:GetWidth() or 0) > room then row.plus:SetLabel("+", 20) end
+    return (row.plus:GetWidth() or 0) <= room
+end
 function AR.RuleSayMake(row)
     local SY = AR.RULE_SAY
     if not SY then return false end
@@ -11908,7 +11945,6 @@ function AR.RulesPaint(p, card, f, pageH)
         row.to:SetShown(shown and AR.Aims(r.d) ~= nil)
         row.plus:SetShown(shown and nc < AR.RULE_CONDS)
         if row.onWord then row.onWord:SetShown((shown and AR.Aims(r.d) ~= nil) and true or false) end
-        if row.dots and AR.RULE_SAY and shown and row.plus.SetLabel then row.plus:SetLabel(nc == 0 and ("+ " .. AR.RULE_SAY.when) or ("+ " .. AR.RULE_SAY.also), 0) end
         row.x:SetShown(shown)
         row.grip:SetShown(shown)
         row.zone:SetShown(shown)
@@ -11917,6 +11953,7 @@ function AR.RulesPaint(p, card, f, pageH)
             row.num:SetText(at .. ".")
             if row.act.Refresh then row.act:Refresh() end
             if row.to.Refresh then row.to:Refresh() end
+            pcall(AR.RulePlusFit, row, nc)
             local okW, got = pcall(AR.RuleRowWarn, row, at, card, f)
             if okW then why = got elseif MinimalUIDB then MinimalUIDB.arenarulefail = tostring(got) end
         end
@@ -17386,7 +17423,7 @@ local function build()
     local function fit()
         local ok, uh = pcall(UIParent.GetHeight, UIParent)
         local ok2, uw = pcall(UIParent.GetWidth, UIParent)
-        win:SetScale(AR.Fit(ok and uh or nil, H, ok2 and uw or nil, W))
+        win:SetScale(AR.Fit(ok and uh or nil, H, ok2 and uw or nil, W, AR.PageRoom()))
     end
     win:SetFrameStrata("HIGH")
     win:SetToplevel(true)
