@@ -360,7 +360,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; SHINE = AR.SHINE; AR.SHINE = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; SHINE = AR.SHINE; AR.SHINE = nil; TILT = AR.TILT; AR.TILT = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; POINT_SAME = AR.POINT_SAME; AR.POINT_SAME = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -14131,6 +14131,178 @@ check('135c on its way: an arc between the two places, in the small card\'s own 
       all(we2('half[%d]' % i) is True for i in range(1, 7)) and we2('scaled') is True and all(we2('land[%d]' % i) is True for i in range(1, 6)) and all(we2('done[%d]' % i) is True for i in (1, 2, 3))
       and all(we2('far[%d]' % i) is True for i in range(1, 6)) and all(we2('cut[%d]' % i) is True for i in (1, 2)) and we2('offG') is True and we2('none') is True and all(we2('mid0[%d]' % i) is True for i in (1, 2, 3)),
       ([we2('half[%d]' % i) for i in range(1, 7)], we2('scaled'), [we2('land[%d]' % i) for i in range(1, 6)], [we2('done[%d]' % i) for i in (1, 2, 3)], [we2('far[%d]' % i) for i in range(1, 6)], [we2('cut[%d]' % i) for i in (1, 2)], we2('offG'), we2('none')))
+# 136. A CARD LEANS TO THE MOUSE, AND ITS LIGHT WITH IT (0.1.1155). The player, with a picture of the open card and its light: "any way to make this interactive? like, have the card rock/lean towards an edge depending on where the mouse is when the mouse is near it, and have the reflection react accordingly? or is that too much?"
+wt = fresh(ZB, three=False)
+we4, wx4 = wt.eval, wt.execute
+wx4(r"""
+function near(p, q, d) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < (d or 0.0001) end
+function all(t) for i = 1, #t do if t[i] ~= true then return i end end; return true end
+knobT = AR.TILT == nil and type(TILT) == "table"
+AR.TILT = TILT; AR.SHINE = SHINE; TL = AR.TILT; SH = AR.SHINE
+-- a. how a card leans, by the mouse and its edges
+function of(...) local x, y, s = AR.TiltOf(...); return { x, y, s } end
+function is(t, x, y, s) return near(t[1], x) and near(t[2], y) and near(t[3], s) end
+pure = { is(of(200, 550, 100, 300, 700, 400), 0, 0, 1), is(of(300, 550, 100, 300, 700, 400), 1, 0, 1), is(of(100, 700, 100, 300, 700, 400), -1, 1, 1), is(of(150, 475, 100, 300, 700, 400), -0.5, -0.5, 1),
+  is(of(330, 550, 100, 300, 700, 400), 0.5, 0, 0.5), is(of(200, 730, 100, 300, 700, 400), 0, 0.5, 0.5), is(of(200, 385, 100, 300, 700, 400), 0, -0.75, 0.75), is(of(360, 550, 100, 300, 700, 400), 0, 0, 0), is(of(500, 900, 100, 300, 700, 400), 0, 0, 0),
+  is(of("x", 550, 100, 300, 700, 400), 0, 0, 0), is(of(100, 550, 100, 100, 700, 400), 0, 0, 0), is(of(200, 400, 100, 300, 400, 400), 0, 0, 0), is(of(200, 550, nil, 300, 700, 400), 0, 0, 0) }
+AR.TILT = nil; pure[#pure + 1] = is(of(200, 550, 100, 300, 700, 400), 0, 0, 0); AR.TILT = TILT
+lightOff = AR.TiltLight({ x = 0, y = 0, s = 0 }, 100, 200) == nil and AR.TiltLight(nil, 100, 200) == nil and AR.TiltLight({ x = 1, y = 0, s = 1 }, "x", 200) == nil
+-- b. on the board
+ns.commands.arena(); win = MeniscusArena; C = AR.Cards; a = AR.Bank()
+a.deck = {}; a.party = {}; a.back = {}; a.meet = nil
+d1 = AR.Add(a, { id = 101 }); d2 = AR.Add(a, { id = 104 }); AR.Seat(a, d1.u); AR.Seat(a, d2.u); S.pin = nil; AR:Refresh()
+function seatOf(card) for i = 1, AR.PARTY do if S.cards and S.cards[i] == card then return i end end end
+i1, i2 = seatOf(d1), seatOf(d2); c1, c2 = C[i1], C[i2]
+foe = nil; for j = AR.PARTY + 1, #C do if not foe and C[j].f and C[j].shown then foe = j end end
+MX, MY = 9000, 9000; function mouse(ux, uy) MX, MY = ux * 0.5, uy * 0.5 end
+GetCursorPosition = function() return MX, MY end
+-- (a card that cannot say where it stands does not lean)
+mouse(0, 0); AR.Tick(nil, 1); bare = c1.tilt == nil and c1.shine == nil
+RECT = {}
+for i = 1, #C do
+    local c, l = C[i], 100 + 300 * (i - 1)
+    RECT[i] = { l, l + 200, 700, 400 }
+    c.GetEffectiveScale = function() return 0.5 end
+    c.GetLeft = function() return l + (c.tiltX or 0) end; c.GetRight = function() return l + 200 + (c.tiltX or 0) end
+    c.GetTop = function() return 700 + (c.tiltY or 0) end; c.GetBottom = function() return 400 + (c.tiltY or 0) end
+end
+function mid(i) return RECT[i][1] + 100, 550 end
+mouse(9000, 9000); AR.Tick(nil, 1); far0 = c1.tilt == nil and c1.shine == nil
+bx, by = c1.point[4], c1.point[5]; full = c1:GetWidth() - 2 * SH.inset; high = (c1:GetHeight() or 200) - 2 * SH.inset
+-- (the mouse on its right edge: a part of the way in a twentieth of a second, all the way in a second)
+mouse(RECT[i1][2], 550); AR.Tick(nil, 0.05); e = 0.05 * TL.ease; sh = c1.shine
+part = { near(c1.tilt.x, e), near(c1.tilt.y, 0), near(c1.tilt.s, e), near(c1.tiltX, e * TL.shift), near(c1.point[4], bx + e * TL.shift), near(c1.point[5], by), near(c1.model.facing, AR.TURN + e * TL.turn),
+  sh ~= nil and sh.on == true and sh.clip.shown == true, near(sh.tx.point[4], full), near(sh.tx.vcolor[4], TL.light * e), sh.shade ~= nil and near(sh.shade.vcolor[4], TL.shade * e), e > 0.2 and e < 0.8 }
+AR.Tick(nil, 1)
+right = { near(c1.tilt.x, 1), near(c1.tilt.s, 1), near(c1.point[4], bx + TL.shift), near(c1.point[5], by), near(c1.model.facing, AR.TURN + TL.turn), near(sh.tx.point[4], full), sh.tx.point[1] == "CENTER" and sh.tx.point[2] == sh.clip and sh.tx.point[3] == "LEFT",
+  near(sh.tx.vcolor[4], TL.light), (sh.tx.rot or 0) == 0, sh.shade.shown ~= false, near(sh.shade.point[4], 0), near(sh.shade.point[5], 0), near(sh.shade.vcolor[4], TL.shade), sh.shade.vcolor[1] == 0 and sh.shade.vcolor[3] == 0,
+  sh.shade.blend ~= "ADD", tostring(sh.shade.file):find("spot.tga", 1, true) ~= nil, near(sh.shade.w, full * TL.wide), near(sh.shade.h, high * TL.wide), sh.shade.parent == sh.clip, sh.tx.blend == "ADD" }
+others = { c2.tilt == nil, c2.shine == nil, c2.point[4] ~= nil and c2.tiltX == nil, near(c2.model.facing, AR.TURN) }
+-- (its upper left corner; then its very middle)
+mouse(RECT[i1][1], RECT[i1][3]); AR.Tick(nil, 1)
+corner = { near(c1.tilt.x, -1), near(c1.tilt.y, 1), near(c1.point[4], bx - TL.shift), near(c1.point[5], by + TL.shift), near(c1.model.facing, AR.TURN - TL.turn), near(sh.tx.point[4], 0), near(sh.tx.rot, -TL.spin),
+  near(sh.shade.point[4], full), near(sh.shade.point[5], -high / 2), near(sh.shade.vcolor[4], TL.shade) }
+mouse(mid(i1)); AR.Tick(nil, 1)
+flat = { near(c1.tilt.x, 0), near(c1.tilt.y, 0), near(c1.tilt.s, 1), near(c1.point[4], bx), near(c1.point[5], by), near(c1.model.facing, AR.TURN), near(sh.tx.point[4], full / 2), near(sh.tx.vcolor[4], TL.light), (sh.tx.rot or 0) == 0, sh.shade.shown == false }
+-- (thirty away from its right edge: half of it; sixty away: none)
+mouse(RECT[i1][2] + 30, 550); AR.Tick(nil, 1)
+half = { near(c1.tilt.x, 0.5), near(c1.tilt.s, 0.5), near(c1.point[4], bx + TL.shift / 2), near(c1.model.facing, AR.TURN + TL.turn / 2), near(sh.tx.point[4], full), near(sh.tx.vcolor[4], TL.light / 2), near(sh.shade.vcolor[4], TL.shade / 2) }
+-- (between two cards, fifty from each: both lean to it, a little)
+mouse(RECT[i1][2] + 50, 550); two = nil
+if i2 == i1 + 1 then AR.Tick(nil, 1); two = { near(c1.tilt.x, 1 / 6), near(c2.tilt.x, -1 / 6), near(c2.point[4] - (c2.tiltX or 0) + c2.tiltX, c2.point[4]), c2.shine ~= nil and c2.shine.on == true, near(c2.shine.tx.point[4], 0), near(c1.shine.tx.point[4], full) } end
+-- (the mouse gone: back, eased; at rest nothing of it is left)
+mouse(RECT[i1][2], 550); AR.Tick(nil, 1); mouse(9000, 9000); AR.Tick(nil, 0.05)
+back1 = { near(c1.tilt.x, 1 - e), near(c1.tilt.s, 1 - e), near(c1.point[4], bx + (1 - e) * TL.shift), sh.on == true, near(sh.tx.vcolor[4], TL.light * (1 - e)) }
+for n = 1, 40 do AR.Tick(nil, 0.05) end
+back2 = { c1.tilt == nil, c1.tiltX == nil and c1.tiltY == nil, near(c1.point[4], bx), near(c1.point[5], by), c1.model.facing == AR.TURN, sh.on == nil, sh.clip.shown == false, c2.tilt == nil, c2.shine.on == nil }
+-- (an enemy's card leans as well)
+foeLean = nil
+if foe then local mx, my = mid(foe); mouse(mx + 100, my); AR.Tick(nil, 1); foeLean = { near(C[foe].tilt.x, 1), near(C[foe].tiltX, TL.shift), C[foe].shine ~= nil and C[foe].shine.on == true, c1.tilt == nil }; mouse(9000, 9000); AR.Tick(nil, 1) end
+-- c. the open card: its crossing light waits while the mouse is by, and comes `every` seconds after it has gone
+whole = SH.into + SH.cross + SH.out
+AR:Pin(d1); c1 = C[seatOf(d1)]; i1 = seatOf(d1); sh = c1.shine; AR.Tick(nil, 0.1); AR.Tick(nil, SH.into + SH.cross / 2 - 0); by8 = c1.point[5]
+cross = { c1.lift == 8, sh.on == true, near(sh.tx.vcolor[4], SH.a), near(sh.tx.point[4], full / 2, 0.01), sh.shade == nil or sh.shade.shown == false }
+mouse(RECT[i1][2], RECT[i1][3]); AR.Tick(nil, 1)
+openBy = { near(sh.tx.point[4], full), near(sh.tx.vcolor[4], TL.light), near(sh.tx.rot, -TL.spin), near(sh.t, whole), c1.lift == 8, near(c1.point[5], by8 + TL.shift), sh.by == true }
+AR.Tick(nil, 3); stays = { near(sh.t, whole), near(sh.tx.vcolor[4], TL.light) }
+mouse(9000, 9000); AR.Tick(nil, 1)
+openGone = { c1.tilt == nil, sh.on == true, sh.tx.vcolor[4] == 0, (sh.tx.rot or 0) == 0, near(sh.t, whole + 1), sh.shade.shown == false, sh.by == nil, near(c1.point[5], by8) }
+AR.Tick(nil, SH.every - whole - 1 + SH.into + SH.cross / 2)
+again = { near(sh.tx.vcolor[4], SH.a), near(sh.tx.point[4], full / 2, 0.01) }
+-- (a page opened with the mouse on the card: the light is the mouse's at once)
+AR:Pin(d1); AR.Tick(nil, 0.1); mouse(mid(i1)); AR.Tick(nil, 1); lit0 = c1.shine.on == true; AR:Pin(d1); AR.Tick(nil, 0.01)
+opened = { lit0, S.pin == d1.u, C[seatOf(d1)].shine.on == true, near(C[seatOf(d1)].shine.tx.vcolor[4], TL.light), near(C[seatOf(d1)].shine.tx.point[4], full / 2), C[seatOf(d1)].lift == 8 }
+AR:Pin(d1); mouse(9000, 9000); AR.Tick(nil, 1)
+-- d. what stops it: a card held elsewhere, no light at all, the rule off, a fight
+c1 = C[seatOf(d1)]; i1 = seatOf(d1); sh = c1.shine; bx, by = c1.point[4], c1.point[5]
+mouse(RECT[i1][2], 550); c1.free = true; AR.Tick(nil, 1); held = { c1.tilt == nil, near(c1.point[4], bx) }; c1.free = nil
+-- (a leaning card taken somewhere of its own is not put back on the board as its lean goes)
+AR.Tick(nil, 1); keptPt = c1.point; c1.free = true; c1.point = { "ELSEWHERE" }; AR.Tick(nil, 0.05); held[3] = c1.point[1] == "ELSEWHERE" and c1.tilt ~= nil and c1.tilt.x < 1; AR.Tick(nil, 1); held[4] = c1.point[1] == "ELSEWHERE" and c1.tilt == nil
+c1.free = nil; c1.point = keptPt; AR.PlaceCard(c1); held[5] = near(c1.point[4], bx)
+AR.SHINE = nil; AR.Tick(nil, 1); noLight = { near(c1.tilt.x, 1), near(c1.point[4], bx + TL.shift), sh.on == nil, sh.clip.shown == false }; AR.SHINE = SHINE
+AR.Tick(nil, 0.1); litAgain = sh.on == true
+AR.TILT = nil; AR.Tick(nil, 0.05); offT = { c1.tilt == nil, c1.tiltX == nil, near(c1.point[4], bx), c1.model.facing == AR.TURN, sh.on == nil }; AR.TILT = TILT
+AR.Tick(nil, 1); GetCursorPosition = nil; AR.Tick(nil, 1); noMouse = { c1.tilt == nil, near(c1.point[4], bx) }; GetCursorPosition = function() return MX, MY end
+AR.Tick(nil, 1); leaned = near(c1.tilt.x, 1)
+win.go.onClick(); if S.state == "ready" then win.go.onClick() end
+st = S.state; AR.Tick(nil, 1); fight = { st, c1.tilt == nil, c1.tiltX == nil, sh.on == nil }
+""")
+check('136a HOW A CARD LEANS: by the mouse and the card\'s edges: flat at its middle, all the way at an edge or a corner, less for a mouse only near (half at thirty away, none from sixty); nothing for a place that is no number, a card with no size, or the rule off; and no light for a card that does not lean',
+      we4('knobT') is True and we4('all(pure)') is True and we4('#pure') == 14 and we4('lightOff') is True, (we4('knobT'), we4('all(pure)'), we4('#pure'), we4('lightOff')))
+check('136b A CARD OF THE BOARD LEANS TO THE MOUSE: it moves toward it (three at most), its creature turns to that side, the light stands where the mouse is across it (added, leaning with the mouse\'s height) and a shade (the soft spot, black, drawn over) at the side away; eased, a part of the way in a twentieth of a second; flat under a mouse at its middle; another card is left alone, two cards with the mouse between them both lean; an enemy\'s card too; a card that cannot say where it stands does not',
+      we4('bare') is True and we4('far0') is True and we4('all(part)') is True and we4('#part') == 12 and we4('all(right)') is True and we4('#right') == 20 and we4('all(others)') is True and we4('all(corner)') is True and we4('#corner') == 10
+      and we4('all(flat)') is True and we4('#flat') == 10 and we4('all(half)') is True and we4('#half') == 7 and we4('two ~= nil and all(two)') is True and we4('foeLean ~= nil and all(foeLean)') is True,
+      (we4('bare'), we4('far0'), we4('all(part)'), we4('all(right)'), we4('all(others)'), we4('all(corner)'), we4('all(flat)'), we4('all(half)'), we4('two and all(two)'), we4('foe'), we4('foeLean and all(foeLean)')))
+check('136c THE MOUSE GONE, THE CARD COMES BACK, eased, and at rest nothing of the lean is left (its place, its creature\'s turn, its light); THE OPEN CARD keeps its lift, its crossing light waits while the mouse is by and comes again `every` seconds after it has gone; a page opened with the mouse on the card is lit by the mouse at once',
+      we4('all(back1)') is True and we4('#back1') == 5 and we4('all(back2)') is True and we4('#back2') == 9 and we4('all(cross)') is True and we4('all(openBy)') is True and we4('#openBy') == 7 and we4('all(stays)') is True
+      and we4('all(openGone)') is True and we4('#openGone') == 8 and we4('all(again)') is True and we4('all(opened)') is True and we4('#opened') == 6,
+      (we4('all(back1)'), we4('all(back2)'), we4('all(cross)'), we4('all(openBy)'), we4('all(stays)'), we4('all(openGone)'), we4('all(again)'), we4('all(opened)')))
+check('136d WHAT STOPS IT: a card held somewhere of its own; no mouse to ask; the rule off (back at once); a fight (a card moves by its turn there); with the light off a card still leans, unlit',
+      we4('all(held)') is True and we4('#held') == 5 and we4('all(noLight)') is True and we4('#noLight') == 4 and we4('litAgain') is True and we4('all(offT)') is True and we4('#offT') == 5 and we4('all(noMouse)') is True and we4('leaned') is True
+      and we4('fight[1]') == 'fight' and [we4('fight[%d]' % i) for i in (2, 3, 4)] == [True, True, True],
+      (we4('all(held)'), we4('all(noLight)'), we4('litAgain'), we4('all(offT)'), we4('all(noMouse)'), we4('leaned'), [we4('fight[%d]' % i) for i in (1, 2, 3, 4)]))
+# 137. A POINT THAT MOVES NOTHING YET SAYS SO (0.1.1155). The player, with the plus under Strength saying only "Strength 11 > 12" and the tooltips of Bane and Stun ("Strength ... Damage 4-7"): "do these not scale to STR? the stat point doesn't show the values going up, so i assume not. in that case, what meaning does the Strength type have for those ability cards and others?" Told why (an Attack is a whole number; at card level 2 a point of Strength is 0.7 of one) and offered fractions or the row: "only show the row. fractions get too convoluted imo when the HP is shown in whole numbers".
+wu = fresh(ZB, three=False)
+we5, wx5 = wu.eval, wu.execute
+wx5(r"""
+knobP = AR.POINT_SAME == nil and POINT_SAME == true
+AR.POINT_SAYS = POINT_SAYS; AR.TIP_NUM = TIP_NUM; AR.POINT_SAME = POINT_SAME
+a = AR.Bank(); a.deck = {}; a.party = {}; a.back = {}
+function tail(s) return tostring(s):match("^(.-)%s*(%-?[%d%.]+%%?)$") end
+-- (every stat of several cards at several levels and points: the stat's own number is said when the point leaves it as it is, and only then)
+nSame, nMoved, nIdle, wrong = 0, 0, 0, {}
+sameStr, movedStr = nil, nil
+for _, id in ipairs({ 101, 104, 107, 109 }) do
+  for lv = 1, 3 do
+    for n = 0, 4 do
+      local W = AR.Add(a, { id = id }); W.lv = lv
+      for si, key in ipairs(AR.STATS) do
+        W.p = n > 0 and { [key] = n } or nil
+        local copy = {}; for k, v in pairs(W) do copy[k] = v end; copy.p = { [key] = n + 1 }
+        local now, nxt = AR.OfCard(W, 1), AR.OfCard(copy, 1)
+        local l, m = AR.StatLines(now, W)[si], AR.StatLines(nxt, copy)[si]
+        local rows, idle = AR.PointSays(W, key, 1)
+        local w, v = tail(l[5])
+        local r2 = rows[2]
+        local where = id .. ":" .. lv .. ":" .. n .. ":" .. key
+        if l[5] == m[5] and w then
+          nSame = nSame + 1
+          if not (r2 and r2.same == true and r2[1] == w and r2[2] == v and r2[3] == v and idle == nil) then wrong[#wrong + 1] = where .. " same" end
+          for j = 3, #rows do if rows[j].same then wrong[#wrong + 1] = where .. " twice" end end
+          if key == "str" and not sameStr and w == "Attack Base" then sameStr = { W, n, v, now.atk, nxt.atk, #rows } end
+        elseif l[5] == m[5] then
+          nIdle = nIdle + 1
+          if not (idle == l[5] and (r2 == nil or not r2.same)) then wrong[#wrong + 1] = where .. " idle" end
+        else
+          nMoved = nMoved + 1
+          for j = 1, #rows do if rows[j].same then wrong[#wrong + 1] = where .. " moved" end end
+          if key == "str" and not movedStr and w == "Attack Base" then movedStr = { W, n, rows[2][1], rows[2][2], rows[2][3], now.atk, nxt.atk } end
+        end
+        if not (rows[1] and rows[1][1] == AR.STAT[key].word and not rows[1].same) then wrong[#wrong + 1] = where .. " first" end
+      end
+      W.p = nil
+    end
+  end
+end
+-- (the tooltip: the stat, then its number as it stays, dim)
+SHOWN = nil; realShow = AR.ShowTip; AR.ShowTip = function(owner, lines) SHOWN = lines; return true end
+W = sameStr[1]; W.p = sameStr[2] > 0 and { str = sameStr[2] } or nil
+okTip = AR.PointTip({}, W, "str")
+tip = { okTip == true, #SHOWN, SHOWN[1][1], SHOWN[3][1]:sub(1, #("Attack Base  " .. sameStr[3])) == "Attack Base  " .. sameStr[3], SHOWN[3][1]:sub(-#sameStr[3]) == sameStr[3], SHOWN[3][2], SHOWN[3][4], SHOWN[2][2], SHOWN[2][4] }
+W2 = movedStr[1]; W2.p = movedStr[2] > 0 and { str = movedStr[2] } or nil
+AR.PointTip({}, W2, "str"); tipM = { SHOWN[3][1]:sub(1, 13) == "Attack Base  ", SHOWN[3][2], SHOWN[3][4] }
+-- (the rule off: only what changes, as before)
+AR.POINT_SAME = nil; rowsOff = AR.PointSays(W, "str", 1); AR.PointTip({}, W, "str"); off = { #rowsOff, #SHOWN, rowsOff[2] == nil or rowsOff[2].same == nil }; AR.POINT_SAME = POINT_SAME
+AR.ShowTip = realShow
+""")
+check('137a A POINT THAT MOVES NOTHING YET SAYS SO: the stat\'s own number (Attack Base, Dodge, Health, Spell Base, Healing Base) is said right under the stat when the point leaves it as it is ("8 > 8", marked), once, and never when it moves or when the stat does nothing for the card yet; over four creatures, three levels, five stats and five counts of points',
+      we5('knobP') is True and we5('#wrong') == 0 and we5('nSame') >= 10 and we5('nMoved') > 20 and we5('nIdle') > 5 and we5('sameStr ~= nil') is True and we5('sameStr[4] == sameStr[5] and sameStr[3] == tostring(sameStr[4])') is True
+      and we5('movedStr ~= nil and movedStr[3] == "Attack Base" and movedStr[4] == tostring(movedStr[6]) and movedStr[5] == tostring(movedStr[7]) and movedStr[6] ~= movedStr[7]') is True,
+      (we5('knobP'), we5('#wrong'), we5('wrong[1]'), we5('nSame'), we5('nMoved'), we5('nIdle'), we5('sameStr and sameStr[3]'), we5('movedStr and movedStr[4]'), we5('movedStr and movedStr[5]')))
+check('137b in the tooltip the unmoved number is a dim line under the stat\'s own, a moved one as bright as before; the rule off: only what changes',
+      [we5('tip[%d]' % i) for i in (1, 4, 5)] == [True, True, True] and we5('tip[2]') >= 3 and we5('tip[3]') == 'Strength +1' and we5('tip[6]') == 0.52 and we5('tip[7]') == 0.56 and we5('tip[8]') == 0.86 and we5('tip[9]') == 0.9
+      and [we5('tipM[%d]' % i) for i in (1, 2, 3)] == [True, 0.86, 0.9] and we5('off[1]') == we5('sameStr[6]') - 1 and we5('off[2]') == we5('tip[2]') - 1 and we5('off[3]') is True,
+      ([we5('tip[%d]' % i) for i in range(1, 10)], [we5('tipM[%d]' % i) for i in (1, 2, 3)], [we5('off[%d]' % i) for i in (1, 2, 3)], we5('sameStr[6]')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

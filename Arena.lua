@@ -685,6 +685,20 @@ end
 -- card is not touched. A stat that does nothing for the card yet says so
 -- ("No spell yet"). Returns { { words, was, now } ... }, the first the stat.
 AR.POINT_SAYS = true
+-- A POINT THAT MOVES NOTHING YET SAYS SO (0.1.1155; `AR.POINT_SAME = nil`:
+-- only what changes, as before). The player, with the plus under Strength
+-- saying "Strength 11 > 12" and nothing more, and the tooltips of Bane and
+-- Stun ("Strength ... Damage 4-7"): "do these not scale to STR? the stat
+-- point doesn't show the values going up, so i assume not. in that case,
+-- what meaning does the Strength type have for those ability cards and
+-- others?" They do: an Attack is a whole number, and at card level 2 a
+-- point of Strength is 0.7 of one (11: 7.7, said 8; 12: 8.4, still 8; 13:
+-- 9.1, 9). Offered fractions or the row, the player: "only show the row.
+-- fractions get too convoluted imo when the HP is shown in whole numbers".
+-- So the stat's own number (Attack Base, Dodge, Health, Spell Base,
+-- Healing Base) is said even when the point leaves it as it is, "8 > 8",
+-- right under the stat, marked `same` (drawn dim: Claude's).
+AR.POINT_SAME = true
 function AR.PointSays(card, key, k)
     if not AR.POINT_SAYS or type(card) ~= "table" or not AR.STAT[key or ""] then return nil end
     local copy = {}
@@ -695,15 +709,21 @@ function AR.PointSays(card, key, k)
     local now, nxt = AR.OfCard(card, k), AR.OfCard(copy, k)
     if not now or not nxt then return nil end
     local A, B = AR.StatLines(now, card), AR.StatLines(nxt, copy)
-    local out, idle = {}, nil
+    local out, idle, same = {}, nil, nil
     local function tail(s) return tostring(s):match("^(.-)%s*(%-?[%d%.]+%%?)$") end
     for i, l in ipairs(A) do
         local m = B[i]
         if m and l[1] == key then
             table.insert(out, 1, { l[2], tostring(l[3]), tostring(m[3]) })
-            if l[5] == m[5] and not tail(l[5]) then idle = l[5] end
+            if l[5] == m[5] then
+                local w, v = tail(l[5])
+                if not w then idle = l[5]
+                elseif AR.POINT_SAME then same = { w, v, v, same = true } end
+            end
         end
     end
+    -- (its own number, left as it is by this point: AR.POINT_SAME)
+    if same and out[1] then out[2] = same end
     for i, l in ipairs(A) do
         local m = B[i]
         if m and l[5] ~= m[5] then
@@ -751,7 +771,8 @@ function AR.PointTip(owner, card, key)
     local to = " " .. AR.Ico("micro_right", { 0.6, 0.6, 0.65 }, 10) .. " "
     local lines = { { AR.STAT[key].word .. " +1", c[1], c[2], c[3] } }
     for _, r in ipairs(rows) do
-        lines[#lines + 1] = { (r[1] ~= "" and (r[1] .. "  ") or "") .. r[2] .. to .. r[3], 0.86, 0.86, 0.9 }
+        local v = r.same and 0.52 or 0.86
+        lines[#lines + 1] = { (r[1] ~= "" and (r[1] .. "  ") or "") .. r[2] .. to .. r[3], v, v, r.same and 0.56 or 0.9 }
     end
     if idle then lines[#lines + 1] = { idle, 0.5, 0.5, 0.54 } end
     return AR.ShowTip(owner, lines)
@@ -9424,8 +9445,10 @@ local function place(c)
     c:ClearAllPoints()
     -- (a scaled frame's place is counted in its own units)
     local x, y, k = cardAt(c.i)
-    c:SetPoint("TOPLEFT", win, "TOPLEFT", x / k + c.dx, -(y / k) + c.dy + c.lift + (c.rise or 0) + (c.lvUp or 0))
+    -- (c.tiltX, c.tiltY: its lean to the mouse, AR.TILT)
+    c:SetPoint("TOPLEFT", win, "TOPLEFT", x / k + c.dx + (c.tiltX or 0), -(y / k) + c.dy + c.lift + (c.rise or 0) + (c.lvUp or 0) + (c.tiltY or 0))
 end
+AR.PlaceCard = place
 local function setHealth(c, hp)
     local share = c.f and c.f.hp > 0 and max(0, min(1, hp / c.f.hp)) or 0
     c.hpFill:SetWidth(max(0.5, c.hpW * share))
@@ -11022,38 +11045,164 @@ function AR.ShineMake(c)
     c.shine = { clip = clip, tx = tx, t = 0 }
     return c.shine
 end
--- Every frame: the light on the party's card whose page is open, none on
--- the others.
+-- A CARD LEANS TO THE MOUSE, AND ITS LIGHT WITH IT (0.1.1155; `AR.TILT =
+-- nil`: none). The player, with a picture of the open card and its light:
+-- "any way to make this interactive? like, have the card rock/lean towards
+-- an edge depending on where the mouse is when the mouse is near it, and
+-- have the reflection react accordingly? or is that too much?" READ in the
+-- game's notes: nothing turns a FRAME in depth. One texture can be skewed
+-- by its corners (SetVertexOffset, SimpleTextureBaseAPIDocumentation) and
+-- turned flat (SetRotation); a card is a frame of frames, words and a
+-- picture of a creature, and those would stay square. So the lean is made
+-- of what can be had, all Claude's: between fights a card of the board
+-- within `near` of the mouse (1) moves up to `shift` toward it, (2) its
+-- creature turns up to `turn` to that side (the picture is a model:
+-- SetFacing), (3) carries the light where the mouse is across it (as
+-- bright as `light`, leaning up to `spin` with the mouse's height), and
+-- (4) is shaded up to `shade` at the side away from the mouse (the same
+-- soft spot, black, drawn over). All of it eased (`ease` a second), so a
+-- card rocks as the mouse crosses it. The open card's crossing light
+-- waits while the mouse is by and comes `every` seconds after it has
+-- gone. In a fight nothing leans (a card moves by its turn there).
+AR.TILT = { near = 60, shift = 3, turn = 0.3, light = 0.5, spin = 0.35, shade = 0.3, wide = 1.7, ease = 9, rest = 0.004 }
+-- How a card leans: the mouse and the card's edges in one measure. Hands
+-- back how far to each side (-1 left or down to 1 right or up, already
+-- less for a mouse that is only near) and how near (1 on the card, 0 from
+-- `near` away).
+function AR.TiltOf(mx, my, l, r, t, b)
+    local TL = AR.TILT
+    if not TL or not (plain(mx) and plain(my) and plain(l) and plain(r) and plain(t) and plain(b)) then return 0, 0, 0 end
+    local hw, hh = (r - l) / 2, (t - b) / 2
+    if hw <= 0 or hh <= 0 then return 0, 0, 0 end
+    local dx, dy = mx - (l + r) / 2, my - (t + b) / 2
+    local s = max(0, 1 - max(0, abs(dx) - hw, abs(dy) - hh) / TL.near)
+    return max(-1, min(1, dx / hw)) * s, max(-1, min(1, dy / hh)) * s, s
+end
+-- A lean put on a card: its place and its creature's turn.
+function AR.TiltSet(c, x, y, s)
+    local TL = AR.TILT
+    local q = c.tilt
+    if not q then
+        q = {}
+        c.tilt = q
+    end
+    q.x, q.y, q.s = x, y, s
+    local k = TL and TL.shift or 0
+    c.tiltX, c.tiltY = x * k, y * k
+    -- (a card held somewhere of its own is not put back on the board)
+    if c.i and not c.free then AR.PlaceCard(c) end
+    local m = c.model
+    if m and type(m.SetFacing) == "function" then pcall(m.SetFacing, m, AR.TURN + x * (TL and TL.turn or 0)) end
+    if x == 0 and y == 0 and s == 0 then c.tilt, c.tiltX, c.tiltY = nil, nil, nil end
+end
+-- Every frame: each card of the board toward the mouse, or back.
+function AR.TiltStep(dt)
+    local TL, list = AR.TILT, AR.Cards
+    if not list then return end
+    local cx, cy
+    if TL and S.state == "ready" and GetCursorPosition and win and win:IsShown() then
+        cx, cy = GetCursorPosition()
+        if not (plain(cx) and plain(cy)) then cx = nil end
+    end
+    for i = 1, #list do
+        local c = list[i]
+        local q = c.tilt
+        local tx, ty, ts = 0, 0, 0
+        if cx and c.f and not c.free and c:IsShown() and type(c.GetLeft) == "function" and type(c.GetEffectiveScale) == "function" then
+            local k, l, r, t, b = c:GetEffectiveScale(), c:GetLeft(), c:GetRight(), c:GetTop(), c:GetBottom()
+            if plain(k) and k > 0 then
+                -- (its own lean is not counted into where it stands)
+                local ox, oy = c.tiltX or 0, c.tiltY or 0
+                if plain(l) and plain(r) and plain(t) and plain(b) then tx, ty, ts = AR.TiltOf(cx / k, cy / k, l - ox, r - ox, t - oy, b - oy) end
+            end
+        end
+        if q or ts > 0 then
+            if not TL then
+                AR.TiltSet(c, 0, 0, 0)
+            else
+                local e = min(1, max(0, dt or 0) * TL.ease)
+                local x, y, s = (q and q.x or 0), (q and q.y or 0), (q and q.s or 0)
+                x, y, s = x + (tx - x) * e, y + (ty - y) * e, s + (ts - s) * e
+                if ts == 0 and abs(x) < TL.rest and abs(y) < TL.rest and s < TL.rest then x, y, s = 0, 0, 0 end
+                AR.TiltSet(c, x, y, s)
+            end
+        end
+    end
+end
+-- The light of a leaning card `full` wide and `high` tall: its middle from
+-- the left edge, its brightness and its lean; then the shade's middle
+-- (from the left edge, and up from the middle) and its strength.
+function AR.TiltLight(q, full, high)
+    local TL = AR.TILT
+    if not TL or type(q) ~= "table" or not plain(q.s) or q.s <= 0 or not plain(full) or not plain(high) then return nil end
+    local nx, ny = max(-1, min(1, q.x / q.s)), max(-1, min(1, q.y / q.s))
+    return (nx + 1) / 2 * full, TL.light * q.s, -TL.spin * ny * q.s, (1 - nx) / 2 * full, -ny * high / 2, TL.shade * q.s * max(abs(nx), abs(ny))
+end
+-- Every frame: the light on the party's card whose page is open and on a
+-- card that leans to the mouse (AR.TILT), none on the others.
 function AR.ShineStep(dt)
     local SH, list = AR.SHINE, AR.Cards
     if not list then return end
-    for i = 1, AR.PARTY do
+    for i = 1, #list do
         local c = list[i]
         if c then
-            local card = S.cards and S.cards[i]
-            local on = SH and S.pin ~= nil and card ~= nil and card.u == S.pin and c.f ~= nil and c:IsShown()
+            local card = i <= AR.PARTY and S.cards and S.cards[i] or nil
+            local open = SH and S.pin ~= nil and card ~= nil and card.u == S.pin and c.f ~= nil and c:IsShown()
+            local q = SH and AR.TILT and c.tilt or nil
+            local by = q ~= nil and q.s > 0 and c.f ~= nil and c:IsShown()
+            local on = open or by
             local sh = c.shine
             if on and not sh then sh = AR.ShineMake(c) end
             if sh then
                 if not on then
                     if sh.on then
-                        sh.on = nil
+                        sh.on, sh.by = nil, nil
                         sh.clip:Hide()
                     end
                 else
-                    if not sh.on or sh.u ~= card.u then
-                        sh.on, sh.u, sh.t = true, card.u, 0
+                    if not sh.on then
+                        sh.on, sh.u, sh.t = true, open and card.u or nil, 0
                         sh.clip:Show()
+                    elseif open and sh.u ~= card.u then
+                        sh.u, sh.t = card.u, 0
+                    elseif not open then
+                        sh.u = nil
+                    elseif by then
+                        -- (the crossing waits while the mouse is by)
+                        sh.t = SH.into + SH.cross + SH.out
                     else
                         sh.t = sh.t + (dt or 0)
                     end
-                    local x, al = AR.ShineAt(sh.t, (c:GetWidth() or 0) - 2 * SH.inset)
+                    sh.by = by or nil
+                    local full, high = (c:GetWidth() or 0) - 2 * SH.inset, (c:GetHeight() or 200) - 2 * SH.inset
+                    local x, al, rot, dx, dy, dark
+                    if by then x, al, rot, dx, dy, dark = AR.TiltLight(q, full, high) else x, al = AR.ShineAt(sh.t, full) end
                     if x then
                         sh.tx:ClearAllPoints()
                         sh.tx:SetPoint("CENTER", sh.clip, "LEFT", x, 0)
                         sh.tx:SetVertexColor(1, 1, 1, al)
                     else
                         sh.tx:SetVertexColor(1, 1, 1, 0)
+                    end
+                    if (rot or 0) ~= (sh.rot or 0) and type(sh.tx.SetRotation) == "function" then
+                        sh.rot = rot or 0
+                        pcall(sh.tx.SetRotation, sh.tx, sh.rot)
+                    end
+                    if dark and dark > 0 then
+                        local d = sh.shade
+                        if not d then
+                            d = sh.clip:CreateTexture(nil, "ARTWORK")
+                            d:SetTexture(MEDIA .. "spot.tga")
+                            d:SetVertexColor(0, 0, 0, 0)
+                            sh.shade = d
+                        end
+                        d:SetSize(full * AR.TILT.wide, high * AR.TILT.wide)
+                        d:ClearAllPoints()
+                        d:SetPoint("CENTER", sh.clip, "LEFT", dx, dy)
+                        d:SetVertexColor(0, 0, 0, dark)
+                        d:Show()
+                    elseif sh.shade then
+                        sh.shade:Hide()
                     end
                 end
             end
@@ -15870,7 +16019,9 @@ function AR.Tick(_, dt)
         local okL = pcall(AR.EliteStep, dt)
         if not okL then S.elite = nil end
     end
-    -- (the light on the open card of the party: AR.SHINE)
+    -- (a card of the board leans to the mouse: AR.TILT; then the light on
+    -- the open card of the party and on a leaning one: AR.SHINE)
+    pcall(AR.TiltStep, dt)
     pcall(AR.ShineStep, dt)
     -- (the exhausted on their way back to the deck: AR.HOME)
     if S.home then
