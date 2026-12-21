@@ -104,6 +104,34 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A LIST OF WHAT A CARD HAS PRACTISED, ON ITS PAGE (0.1.1188; tag
+  `stage/before-skill-page`; `AR.SKILL_PAGE`, nil: no such view). After
+  0.1.1186 the player was told the page lists no rank a card holds in an
+  ability it is not wearing; the player: "i would like to instead have an
+  abilities page or tab for cards that shows abilities and skill level
+  with those, similar to the XP meters we see for the cards now. your call
+  on where to prototype it on the screen and we'll refine from there".
+  A PROTOTYPE, to be refined. Where: the page's LOADOUT box; its heading
+  is two words to click, "LOADOUT" and "SKILLS" (the one that is up
+  light). The second lays a list over the box (`p.skills`, made hidden, a
+  frame ten levels over the box that takes the mouse; the slots under it
+  are not touched): what the card came with, its slots, then every other
+  ability it has a rank or practice in (dim; the higher rank first), two
+  to a line, five lines, the wheel for more. A row: the ability's emblem,
+  its name, five pips for its rank, a gold line along its foot for how
+  far it is to the next (whole at the last rank); the numbers, "Innate"
+  and "Not slotted" are in the row's tooltip, which is the ability's own
+  at the card's rank. The view chosen stays from card to card while the
+  window is up (`S.skillTab`, not saved); an ability or weapon picked up
+  to carry shows the loadout again. `AR.SkillList(card, f)` is the list
+  as plain values; `AR.SkillTabBuild / Make / Fill / Set / Ink`,
+  `AR.SkillScroll`, `AR.SkillRowTip`. The slots' "+N" and foot line are
+  as they were. ALL CLAUDE'S, told: the place, the word SKILLS, pips for
+  the rank (the cards say "+N"), the order, what is dim, no numbers on
+  the row. The guide's card on abilities says where it is. Section 159
+  (10 checks); 22 bugs put back: 21 fail a check, 1 stops the run.
+  UNSEEN IN GAME: how it looks, and whether anything of the loadout shows
+  through or over the list.
 - ELWYNN FOREST HAS A PICTURE (0.1.1187; tag `stage/before-bg-elwynn`).
   The player sent a third shot (a forest lake at dusk, lit trunks, lily
   pads, grass in front) with the words "Elwynn Forest". Made like the

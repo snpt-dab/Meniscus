@@ -13479,6 +13479,8 @@ function AR.PageFill()
     end
     AR.ArmSlotFill(p, card, o.f, place)
     AR.PageBackFill(p, o)
+    -- (the list of what it has practised, where that view is up: AR.SKILL_PAGE)
+    pcall(AR.SkillTabFill, p, o)
     -- (its foot: a card of the party is taken out there, another put in;
     -- an earned card is never spent)
     local seated = false
@@ -13488,6 +13490,248 @@ function AR.PageFill()
     p.spend:SetShown(not AR.Kept(card))
     AR.PagePlace()
     p:Show()
+end
+-- WHAT A CARD HAS PRACTISED, AS A LIST ON ITS PAGE (0.1.1188; AR.SKILL_PAGE,
+-- nil: no such view, the box is headed "LOADOUT" as before). The player,
+-- told that the page lists no rank a card holds in an ability it is not
+-- wearing: "i would like to instead have an abilities page or tab for cards
+-- that shows abilities and skill level with those, similar to the XP meters
+-- we see for the cards now. your call on where to prototype it on the
+-- screen and we'll refine from there". WHERE: the page's LOADOUT box, whose
+-- heading is two words to click now, "LOADOUT" and "SKILLS"; the second
+-- lays a list over the box: every ability the card wears (what it came
+-- with, then its slots) and every other it has a rank or practice in
+-- (dim), each an emblem, its name, five pips for its rank and a gold line
+-- for how far it is to the next, as the line on an ability's own card; the
+-- numbers are in the row's tooltip. Two to a line, the wheel for more. The
+-- view chosen stays while the window is up (S.skillTab), from card to
+-- card; an ability or weapon picked up to carry shows the loadout again,
+-- since its slots are where it is let go. A fault in the making costs the
+-- list and not the page (`MinimalUIDB.arenaskillfail`): the view is made
+-- hidden. Every choice here is Claude's: the place, the word, pips for
+-- the rank, the order, what is dim.
+AR.SKILL_PAGE = { word = "SKILLS", top = 26, row = 26, cols = 2, gap = 8, side = 9, bar = 2, pip = 5, step = 7, icon = 12, tabGap = 14 }
+-- The list, as plain values: { d, word, lv, have, need (none at the last
+-- rank), share (of the way to the next; 1 at the last), top, worn, own }.
+function AR.SkillList(card, f)
+    local out, seen = {}, {}
+    if type(card) ~= "table" or type(f) ~= "table" then return out end
+    local function add(d, s, worn, own)
+        local ab = AR.ABIL[d or ""]
+        if not ab or seen[d] then return end
+        seen[d] = true
+        local lv = AR.AbilLv(s)
+        local have, need = AR.AbilUses(s)
+        local top = lv >= AR.ABIL_TOP
+        out[#out + 1] = { d = d, word = ab.word, lv = lv, have = have, need = need, top = top,
+            share = need and max(0, min(1, have / need)) or (top and 1 or 0), worn = worn, own = own }
+    end
+    local slotted = {}
+    for _, d in ipairs(AR.Abilities(f)) do
+        if f.slot and f.slot[d] then slotted[#slotted + 1] = d else add(d, AR.OwnShown(card, d), true, true) end
+    end
+    for _, d in ipairs(slotted) do add(d, AR.SkillOf(card, f.slot[d]), true, false) end
+    local rest = {}
+    for d, s in pairs(type(card.al) == "table" and card.al or {}) do
+        if not seen[d] and AR.ABIL[d] and type(s) == "table" and (AR.AbilLv(s) > 1 or (plain(s.xp) and s.xp > 0)) then rest[#rest + 1] = d end
+    end
+    table.sort(rest, function(x, y)
+        local sx, sy = card.al[x], card.al[y]
+        local lx, ly = AR.AbilLv(sx), AR.AbilLv(sy)
+        if lx ~= ly then return lx > ly end
+        local px, py = plain(sx.xp) and sx.xp or 0, plain(sy.xp) and sy.xp or 0
+        if px ~= py then return px > py end
+        return AR.ABIL[x].word < AR.ABIL[y].word
+    end)
+    for _, d in ipairs(rest) do add(d, AR.OwnItem(card, d), false, false) end
+    return out
+end
+-- The two words of the heading: the view that is up light, the other dim
+-- (lighter while pointed at).
+function AR.SkillTabInk(v)
+    if type(v) ~= "table" or not v.tabs then return end
+    for _, b in ipairs(v.tabs) do
+        local on = b.skills == (S.skillTab and true or false)
+        local k = on and 1 or (b.over and 0.5 or 0)
+        b.word:SetTextColor(T.textDim[1] + (T.text[1] - T.textDim[1]) * k, T.textDim[2] + (T.text[2] - T.textDim[2]) * k, T.textDim[3] + (T.text[3] - T.textDim[3]) * k)
+    end
+end
+function AR.SkillRowTip(r)
+    local e = type(r) == "table" and r.e
+    local p = win and win.page
+    if not e or not (p and p.o) then return false end
+    local lines = AR.AbilRows(e.d, AR.AbilWord({ d = e.d, lv = e.lv }), p.o.f, e.lv)
+    if not lines then return false end
+    if e.own then lines[#lines + 1] = { "Innate", 0.5, 0.5, 0.54 } end
+    if e.need then lines[#lines + 1] = { AR.Ico("micro_up", GOLD) .. " " .. e.have .. " / " .. e.need .. " to level", 0.86, 0.89, 0.94 } end
+    if not e.worn then lines[#lines + 1] = { "Not slotted", 0.5, 0.5, 0.54 } end
+    return AR.ShowTip(r, lines)
+end
+function AR.SkillTabFill(p, o)
+    local v = type(p) == "table" and p.skills
+    local K = AR.SKILL_PAGE
+    if not v or not K then return false end
+    o = o or p.o
+    local on = (S.skillTab and o) and true or false
+    v:SetShown(on)
+    AR.SkillTabInk(v)
+    if not on then return true end
+    if v.forU ~= o.card.u then v.forU, S.skillTop = o.card.u, 0 end
+    local list = AR.SkillList(o.card, o.f)
+    v.list = list
+    local lines = floor((#list + K.cols - 1) / K.cols)
+    local topMost = max(0, lines - v.fits)
+    S.skillTop = max(0, min(topMost, S.skillTop or 0))
+    v.none:SetShown(#list == 0)
+    for i, r in ipairs(v.rows) do
+        local e = list[S.skillTop * K.cols + i]
+        r.e = e
+        r:SetShown(e ~= nil)
+        if e then
+            local mk = AR.MARK[e.d]
+            r.icon:SetShown(mk ~= nil)
+            if mk then
+                r.icon:SetTexture(AR.Art() .. mk[1] .. ".tga")
+                r.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], e.worn and 1 or 0.5)
+            end
+            r.name:SetText(e.word)
+            local c = e.worn and T.text or T.textDim
+            r.name:SetTextColor(c[1], c[2], c[3])
+            for k, d in ipairs(r.pips) do
+                if k <= e.lv then d:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], e.worn and 1 or 0.6) else d:SetVertexColor(1, 1, 1, 0.12) end
+            end
+            r.fill:SetShown(e.share > 0)
+            r.fill:SetWidth(max(1, v.colW * e.share))
+        end
+    end
+    local more = lines > v.fits
+    v.thumb:SetShown(more)
+    if more then
+        local track = v.fits * K.row - 4
+        local h = max(8, track * v.fits / lines)
+        v.thumb:SetHeight(h)
+        v.thumb:ClearAllPoints()
+        v.thumb:SetPoint("TOPRIGHT", v, "TOPRIGHT", -3, -(K.top + (track - h) * S.skillTop / max(1, topMost)))
+    end
+    return true
+end
+-- The view asked for (`on`: the list; else the loadout), which is heard.
+function AR.SkillTabSet(on, quiet)
+    local p = win and win.page
+    if not (p and p.skills) then return false end
+    on = on and true or nil
+    if S.skillTab == on then return false end
+    S.skillTab, S.skillTop = on, 0
+    GameTooltip:Hide()
+    if not quiet then AR.Sound("pick") end
+    AR.SkillTabFill(p)
+    return true
+end
+function AR.SkillScroll(delta)
+    local p = win and win.page
+    if not (p and p.skills and S.skillTab) then return false end
+    local was = S.skillTop or 0
+    S.skillTop = was - ((plain(delta) and delta > 0) and 1 or -1)
+    AR.SkillTabFill(p)
+    return S.skillTop ~= was
+end
+function AR.SkillTabBuild(p, ab)
+    local K = AR.SKILL_PAGE
+    if not K or type(p) ~= "table" or not ab or p.skills then return false end
+    local W = AR.PageW() - PAGE_PAD * 2
+    local v = CreateFrame("Frame", nil, ab)
+    -- (hidden from its making, and known to its box: a fault further down leaves nothing over the loadout)
+    v:Hide()
+    ab.skillView = v
+    v:SetAllPoints(ab)
+    v:SetFrameLevel(ab:GetFrameLevel() + 10)
+    if v.EnableMouse then v:EnableMouse(true) end
+    ns.RoundedRect(v, -8, 0, 10, 0.15, 0.15, 0.17, 1)
+    ns.RoundedRect(v, -7, 1, 9, 0.042, 0.042, 0.05, 1)
+    v.none = text(v, 9, false, T.textDim)
+    v.none:SetPoint("TOPLEFT", v, "TOPLEFT", 10, -K.top - 2)
+    v.none:SetText("None")
+    v.colW = floor((W - 2 * K.side - (K.cols - 1) * K.gap) / K.cols)
+    v.fits = max(1, floor(((p.abilH or 160) - K.top - 6) / K.row))
+    v.rows = {}
+    for i = 1, v.fits * K.cols do
+        local r = CreateFrame("Button", nil, v)
+        r:SetSize(v.colW, K.row - 6)
+        r:SetPoint("TOPLEFT", v, "TOPLEFT", K.side + ((i - 1) % K.cols) * (v.colW + K.gap), -(K.top + floor((i - 1) / K.cols) * K.row))
+        r:SetFrameLevel(v:GetFrameLevel() + 1)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(K.icon, K.icon)
+        r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -1)
+        r.name = text(r, 10, true)
+        r.name:SetPoint("LEFT", r.icon, "RIGHT", 5, 0)
+        r.name:SetWidth(v.colW - K.icon - 5 - AR.ABIL_TOP * K.step - 4)
+        r.name:SetJustifyH("LEFT")
+        r.name:SetWordWrap(false)
+        -- (its rank: a pip for each, the last at the row's right end)
+        r.pips = {}
+        for k = 1, AR.ABIL_TOP do
+            local d = r:CreateTexture(nil, "ARTWORK")
+            d:SetTexture(MEDIA .. "circle.tga")
+            d:SetSize(K.pip, K.pip)
+            d:SetPoint("RIGHT", r, "TOPRIGHT", -(AR.ABIL_TOP - k) * K.step, -(1 + K.icon / 2))
+            r.pips[k] = d
+        end
+        -- (how far to the next rank: a line along the row's foot)
+        r.track = r:CreateTexture(nil, "BORDER")
+        r.track:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+        r.track:SetSize(v.colW, K.bar)
+        r.track:SetColorTexture(1, 1, 1, 0.08)
+        r.fill = r:CreateTexture(nil, "ARTWORK")
+        r.fill:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+        r.fill:SetSize(1, K.bar)
+        r.fill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
+        r:SetScript("OnEnter", function(self) AR.SkillRowTip(self) end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r:Hide()
+        v.rows[i] = r
+    end
+    v.thumb = v:CreateTexture(nil, "OVERLAY")
+    v.thumb:SetColorTexture(1, 1, 1, 0.22)
+    v.thumb:SetWidth(3)
+    v.thumb:Hide()
+    if v.EnableMouseWheel then v:EnableMouseWheel(true) end
+    v:SetScript("OnMouseWheel", function(_, delta) AR.SkillScroll(delta) end)
+    -- (the heading's two words, over both views)
+    local tb = CreateFrame("Frame", nil, ab)
+    tb:SetSize(160, 20)
+    tb:SetPoint("TOPLEFT", ab, "TOPLEFT", 4, -2)
+    tb:SetFrameLevel(ab:GetFrameLevel() + 12)
+    v.tabs = {}
+    local prev
+    for i, word in ipairs({ "LOADOUT", K.word }) do
+        local fs = text(tb, 9, true, T.textDim)
+        if prev then fs:SetPoint("LEFT", prev, "RIGHT", K.tabGap, 0) else fs:SetPoint("TOPLEFT", ab, "TOPLEFT", 10, -8) end
+        fs:SetText(word)
+        local b = CreateFrame("Button", nil, tb)
+        b:SetPoint("TOPLEFT", fs, "TOPLEFT", -5, 5)
+        b:SetPoint("BOTTOMRIGHT", fs, "BOTTOMRIGHT", 5, -5)
+        b.word, b.skills = fs, i == 2
+        b:SetScript("OnClick", function(self) AR.SkillTabSet(self.skills) end)
+        b:SetScript("OnEnter", function(self)
+            self.over = true
+            AR.SkillTabInk(v)
+        end)
+        b:SetScript("OnLeave", function(self)
+            self.over = nil
+            AR.SkillTabInk(v)
+        end)
+        v.tabs[i] = b
+        prev = fs
+    end
+    if ab.label then ab.label:Hide() end
+    p.skills = v
+    AR.SkillTabInk(v)
+    return true
+end
+function AR.SkillTabMake(p, ab)
+    local ok, err = pcall(AR.SkillTabBuild, p, ab)
+    if not ok and MinimalUIDB then MinimalUIDB.arenaskillfail = tostring(err) end
+    return ok and err or false
 end
 -- A card's page pinned, or let go: the same card again, or none.
 function AR:Pin(card)
@@ -13533,6 +13777,8 @@ function AR:AbilDragStart(item, card, i)
         return
     end
     S.adrag = { item = item, card = card, i = i }
+    -- (its slots are where it is let go: the loadout shown, AR.SKILL_PAGE)
+    if S.skillTab then pcall(AR.SkillTabSet, nil, true) end
     GameTooltip:Hide()
     if ns.CloseMenu then pcall(ns.CloseMenu) end
     fillAbilCard(win.aghost, item)
@@ -18988,6 +19234,8 @@ local function build()
         end
         -- (and one for a weapon, for a card with hands: 0.1.1027)
         AR.ArmSlotMake(p, ab)
+        -- (the box's second view: what the card has practised, AR.SKILL_PAGE)
+        AR.SkillTabMake(p, ab)
         -- (its notes: whose signature, reach, spent, rest, what it gives
         -- when spent. On the back of its picture since 0.1.1077:
         -- AR.PageBackMake; a fault costs the notes, not the page)
@@ -19648,6 +19896,7 @@ function AR:ArmDragStart(w, card)
         return
     end
     S.wdrag = { w = w, card = card }
+    if S.skillTab then pcall(AR.SkillTabSet, nil, true) end
     GameTooltip:Hide()
     if ns.CloseMenu then pcall(ns.CloseMenu) end
     fillAbilCard(win.aghost, nil)

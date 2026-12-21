@@ -15540,6 +15540,81 @@ check('158g ON THE PAGE a slot shows the CARD\'s level of what it holds ("+1" ov
       l145('page', 6, ke8) == ['+1', True, True, True, '+3', True] and l145('tipLv', 1, ke8) == [2] and l145('fresh2', 3, ke8) == ['', True, True], (l145('page', 6, ke8), l145('tipLv', 1, ke8), l145('fresh2', 3, ke8)))
 check('158h the guide says whose it is', "What it has grown is the card's, not the ability's" in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
+# 159. WHAT A CARD HAS PRACTISED, AS A LIST ON ITS PAGE (0.1.1188). The player: "i would like to instead have an abilities page or tab for cards that shows abilities and skill level with those, similar to the XP meters we see for the cards now. your call on where to prototype it on the screen and we'll refine from there".
+ts9 = fresh(ZB, three=False, two=True, cards=True)
+se9, sx9 = ts9.eval, ts9.execute
+sx9(r"""
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); TH = ns.Theme
+a.deck = {}; a.party = {}; a.back = {}
+AR.SKILL_ON_CARD = SKILL_ON_CARD
+c1 = AR.Add(a, { id = 103, q = 5 }, true); c2 = AR.Add(a, { id = 105, q = 5 }, true); AR.GIFT = GIFT; c2.gift = false
+function ln(l) local o = {} for i, e in ipairs(l) do o[i] = e.d .. ":" .. e.lv .. ":" .. tostring(e.have) .. "/" .. tostring(e.need) .. ":" .. (e.worn and "w" or "-") .. (e.own and "o" or "-") .. ":" .. string.format("%.2f", e.share) end return table.concat(o, " ") end
+function tip(w) GameTooltip.text, GameTooltip.lines = nil, nil; w.scripts.OnEnter(w); return ((GameTooltip.text or "") .. "|" .. table.concat(GameTooltip.lines or {}, "|")):gsub("|T.-|t ?", "") end
+function near(x, y) return math.abs(x - y) < 0.001 end
+bare = { ln(AR.SkillList(c1, AR.OfCard(c1, 1))), #AR.SkillList(nil, {}), #AR.SkillList(c1, nil) }
+-- what it came with, two slots, and four it has kept of what it is not wearing (one at its start, one that is no ability: left out)
+c1.gift = "mend"; it = AR.AbilNew(a, "omen"); AR.AbilGive(a, it, nil, nil, c1); nd = AR.AbilNew(a, "needle"); AR.AbilGive(a, nd, nil, nil, c1)
+c1.al = { mend = { lv = 2, xp = 15 }, omen = { lv = 1, xp = 6 }, needle = { lv = 5, xp = 0 }, jinx = { lv = 3, xp = 12 }, blaze = { lv = 3, xp = 40 }, venom = { lv = 1, xp = 2 }, stun = { lv = 1, xp = 0 }, bogus = { lv = 4, xp = 1 } }
+f1 = AR.OfCard(c1, 1); L = AR.SkillList(c1, f1); list = ln(L)
+tops = { L[2] and L[2].top, L[1].top, L[1].word }
+-- THE PAGE: made hidden, the heading two words, the loadout's own heading put away
+S.pin = c1.u; AR:Refresh(); p = win.page; v = p.skills
+made = { v ~= nil, v.shown, p.abox.label.shown, v.tabs[1].word.text, v.tabs[2].word.text, #v.rows, v.fits, v.colW, v.flevel >= 10 and v.tabs[1].parent.flevel > v.flevel and v.rows[1].flevel > v.flevel, v.tabs[1].word.color[1] == TH.text[1], v.tabs[2].word.color[1] == TH.textDim[1] }
+-- THE SECOND WORD CLICKED
+PRINTS = {}; v.tabs[2].scripts.OnClick(v.tabs[2])
+function row(i) local r = v.rows[i]; if not r.e then return { r.shown } end; return { r.shown, r.e and r.e.d, r.name.text, r.fill.shown, r.fill.w, r.name.color[1] == TH.text[1], r.pips[1].vcolor[4], r.pips[2].vcolor[4], r.pips[3].vcolor[4], r.pips[5].vcolor[4], r.icon.vcolor and r.icon.vcolor[4] } end
+up = { S.skillTab, v.shown, v.none.shown, v.thumb.shown, v.tabs[2].word.color[1] == TH.text[1], v.tabs[1].word.color[1] == TH.textDim[1] }
+r1, r3, r2, r4, r6, r7 = row(1), row(2), row(3), row(4), row(6), row(7)
+wid = { near(r1[5], v.colW * 0.25), near(r3[5], v.colW), near(r4[5], v.colW * 0.4) }
+t1, t3, t4 = tip(v.rows[1]), tip(v.rows[2]), tip(v.rows[4])
+-- MORE THAN FIT: the wheel
+n0 = #L; for i, d in ipairs(AR.ABILS) do if #AR.SkillList(c1, f1) < 15 and not c1.al[d] then c1.al[d] = { lv = 1, xp = i } end end
+AR:Refresh(); L2 = AR.SkillList(c1, f1); nL = #L2
+sc0 = { v.thumb.shown, S.skillTop, v.rows[1].e.d == L2[1].d, v.rows[10].e.d == L2[10].d }
+v.scripts.OnMouseWheel(v, -1); AR:Refresh(); sc1 = { S.skillTop, v.rows[1].e.d == L2[3].d, v.rows[10].shown == (L2[12] ~= nil) }
+for i = 1, 9 do v.scripts.OnMouseWheel(v, -1) end; scEnd = { S.skillTop, math.floor((nL + 1) / 2) - v.fits, v.rows[1].e ~= nil }
+v.scripts.OnMouseWheel(v, 1); scUp = S.skillTop
+-- ANOTHER CARD: the view stays, from its top; one with nothing says so
+c3 = AR.Add(a, { id = 104, q = 5 }, true); c3.gift = false; c3.al = {}; for d, s in pairs(c1.al) do c3.al[d] = { lv = s.lv, xp = s.xp } end
+S.pin = c3.u; AR:Refresh(); toC3 = { scUp >= 1, S.skillTop, v.rows[1].e ~= nil, v.thumb.shown }
+c3.al = {}; n10 = 0; for i, d in ipairs(AR.ABILS) do if n10 < 10 then n10 = n10 + 1; c3.al[d] = { lv = 1, xp = i } end end; AR:Refresh(); ten = { #AR.SkillList(c3, AR.OfCard(c3, 1)), v.rows[10].shown, v.thumb.shown }
+S.pin = c2.u; AR:Refresh(); other = { S.skillTab, v.shown, S.skillTop, v.none.shown, v.rows[1].shown, v.thumb.shown }
+-- AN ABILITY OR A WEAPON PICKED UP: the loadout again
+S.pin = c1.u; AR:Refresh(); S.state = "ready"; free = AR.AbilNew(a, "hex"); AR:AbilDragStart(free, nil, nil)
+drag = { tostring(S.skillTab), v.shown, S.adrag ~= nil }; S.adrag = nil; win.aghost:Hide()
+AR.SkillTabSet(true); pcall(AR.ArmDragStart, AR, {}); wdrag = { tostring(S.skillTab), v.shown }; S.wdrag = nil; win.aghost:Hide()
+-- THE FIRST WORD: back; the same word again changes nothing
+AR.SkillTabSet(true); v.tabs[1].scripts.OnClick(v.tabs[1]); back = { tostring(S.skillTab), v.shown, AR.SkillTabSet(nil), AR.SkillTabSet(true), AR.SkillTabSet(true), AR.SkillScroll(-1) ~= nil }
+v.tabs[1].scripts.OnEnter(v.tabs[1]); over = { v.tabs[1].word.color[1] > TH.textDim[1], v.tabs[1].word.color[1] < TH.text[1] }; v.tabs[1].scripts.OnLeave(v.tabs[1]); over[3] = v.tabs[1].word.color[1] == TH.textDim[1]
+-- WITHOUT THE SWITCH, AND A FAULT IN THE MAKING
+K = AR.SKILL_PAGE; AR.SKILL_PAGE = nil; off = { AR.SkillTabBuild({}, p.abox), AR.SkillTabFill(p), pcall(AR.PageFill) }; AR.SKILL_PAGE = K
+MinimalUIDB.arenaskillfail = nil; pp = { abilH = {} }
+bad = { AR.SkillTabMake(pp, p.abox), pp.skills == nil, type(MinimalUIDB.arenaskillfail), p.abox.skillView ~= v and p.abox.skillView.shown == false }; p.abox.skillView = v
+-- the level kept on the ability card, without 0.1.1186's switch: the list shows that
+AR.SKILL_ON_CARD = nil; it.lv, it.xp, it.given = 4, 30, nil; old = AR.SkillList(c1, AR.OfCard(c1, 1)); oldOmen = nil; for _, e in ipairs(old) do if e.d == "omen" then oldOmen = e.lv .. ":" .. tostring(e.have) .. "/" .. tostring(e.need) end end; AR.SKILL_ON_CARD = SKILL_ON_CARD
+""")
+check('159a THE LIST: nothing for a card that knows nothing (or no card); what it came with first, then its slots, then what it has kept of abilities it is not wearing (the higher rank first, then the further along; one at its start and what is no ability left out), each with its rank, how far, and whether it is worn',
+      l145('bare', 3, se9) == ['', 0, 0] and se9('list') == 'mend:2:15/60:wo:0.25 needle:5:nil/nil:w-:1.00 omen:1:6/30:w-:0.20 blaze:3:40/100:--:0.40 jinx:3:12/100:--:0.12 venom:1:2/30:--:0.07' and l145('tops', 3, se9) == [True, False, 'Mend'], (l145('bare', 3, se9), se9('list'), l145('tops', 3, se9)))
+check('159b MADE HIDDEN over the loadout box, ten rows (five lines of two), and the box\'s heading is two words: the loadout\'s light, the other dim',
+      l145('made', 11, se9) == [True, False, False, 'LOADOUT', 'SKILLS', 10, 5, 123, True, True, True], l145('made', 11, se9))
+check('159c THE SECOND WORD CLICKED: the list is up and its word is the light one; a row is the ability\'s name, a pip for each rank and a gold line as far as it is to the next (a quarter; the whole line at the last rank)',
+      l145('up', 6, se9) == [True, True, False, False, True, True] and l145('r1', 11, se9)[:6] == [True, 'mend', 'Mend', True, l145('r1', 11, se9)[4], True] and l145('r1', 11, se9)[6:10] == [1, 1, 0.12, 0.12]
+      and l145('r3', 11, se9)[1] == 'needle' and l145('r3', 11, se9)[6:10] == [1, 1, 1, 1] and l145('wid', 3, se9) == [True, True, True] and l145('r7', 11, se9)[0] is False, (l145('up', 6, se9), l145('r1', 11, se9), l145('r3', 11, se9), l145('wid', 3, se9)))
+check('159d what it is NOT WEARING is dim: its name, its pips and its emblem; what it wears is light',
+      l145('r4', 11, se9)[1] == 'blaze' and l145('r4', 11, se9)[5] is False and l145('r4', 11, se9)[6:10] == [0.6, 0.6, 0.6, 0.12] and l145('r4', 11, se9)[10] == 0.5 and l145('r2', 11, se9)[5] is True and l145('r2', 11, se9)[10] == 1 and l145('r6', 11, se9)[1] == 'venom', (l145('r4', 11, se9), l145('r2', 11, se9), l145('r6', 11, se9)))
+check('159e A ROW\'S TOOLTIP: the ability at the card\'s rank; "Innate" for what it came with, the numbers to the next rank (none at the last), "Not slotted" for what it is not wearing',
+      se9('t1').startswith('Mend +1|') and 'Innate' in se9('t1') and '15 / 60 to level' in se9('t1') and 'Not slotted' not in se9('t1')
+      and se9('t3').startswith('Needle +4|') and 'to level' not in se9('t3') and 'Innate' not in se9('t3')
+      and se9('t4').startswith('Blaze +2|') and '40 / 100 to level' in se9('t4') and se9('t4').endswith('Not slotted'), (se9('t1'), se9('t3'), se9('t4')))
+check('159f MORE THAN FIT: a thumb, and the wheel moves the list a line of two at a time, no further than its end and back',
+      se9('nL') >= 13 and l145('sc0', 4, se9) == [True, 0, True, True] and l145('sc1', 3, se9) == [1, True, True] and se9('scEnd[1]') == se9('scEnd[2]') and se9('scEnd[3]') is True and se9('scUp') == se9('scEnd[1]') - 1, (se9('nL'), l145('sc0', 4, se9), l145('sc1', 3, se9), l145('scEnd', 3, se9), se9('scUp')))
+check('159g ANOTHER CARD\'S PAGE: the view stays up, from its top (the same card drawn again keeps its place); a list that just fits has no thumb; a card that has practised nothing says "None" and has no row and no thumb',
+      l145('other', 6, se9) == [True, True, 0, True, False, False] and l145('toC3', 4, se9) == [True, 0, True, True] and l145('ten', 3, se9) == [10, True, False], (l145('other', 6, se9), l145('toC3', 4, se9), l145('ten', 3, se9)))
+check('159h AN ABILITY OR A WEAPON PICKED UP TO CARRY shows the loadout again (its slots are where it is let go); the first word does too, and a word already up changes nothing',
+      l145('drag', 3, se9) == ['nil', False, True] and l145('wdrag', 2, se9) == ['nil', False] and l145('back', 6, se9) == ['nil', False, False, True, False, True] and l145('over', 3, se9) == [True, True, True], (l145('drag', 3, se9), l145('wdrag', 2, se9), l145('back', 6, se9), l145('over', 3, se9)))
+check('159i WITHOUT THE SWITCH nothing is made or filled and the page still draws; a FAULT in the making costs the list alone, is written down and leaves nothing showing over the loadout; without 0.1.1186\'s switch the list shows the ability card\'s own rank',
+      l145('off', 3, se9) == [False, False, True] and l145('bad', 4, se9) == [False, True, 'string', True] and se9('oldOmen') == '4:30/150', (l145('off', 3, se9), l145('bad', 4, se9), se9('oldOmen')))
+check('159j the guide says where the list is', 'under SKILLS, beside LOADOUT' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
