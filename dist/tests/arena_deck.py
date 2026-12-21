@@ -355,6 +355,8 @@ def fresh(before='', three=True, dice=False, design=False):
     r.execute('DESIGN = AR.DESIGN; AR.DESIGN = nil')
     # (and the words for a row stand 29 under an ability card's head, its emblem as on every card: their own room, since 0.1.1160, is section 140's)
     r.execute('ROW_TAG = AR.ROW_TAG; AR.ROW_TAG = nil')
+    # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
+    r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
     # (and every older check lets a fight run by itself: one that begins held, the way since 0.1.1045, is section 59's)
     r.execute('START_HELD = AR.START_HELD; AR.START_HELD = false')
@@ -1078,7 +1080,7 @@ check('10af2b a page pinned is beside the window and takes nothing from the list
       and ev('thH') == max(16, int(ev('AR.Layout.listH') * ev('ROWS') / ev('n0') + 0.5)) and ev('back') == ev('ROWS') and ev('S.pin') is None and ev('AR.ListRows') is None and ev('AR.Layout.pageRows') is None, (ev('vis'), ev('tEnd'), ev('thEnd')))
 # sorted
 ex('SO = win.sort.opts; keys = {}; for _, o in ipairs(SO.options()) do keys[#keys + 1] = o.key end; same = SO.options() == SO.options(); g0 = SO.get()')
-check('10af3 the list is sorted by a dropdown: seven ways (by level since 0.1.1153), as found at first, one kept table', ev('table.concat(keys, " ")') == 'found party strong level tier suit name' and ev('same') and ev('g0') == 'found')
+check('10af3 the list is sorted by a dropdown: eight ways (by level since 0.1.1153, by the xp to the next level since 0.1.1161), as found at first, one kept table', ev('table.concat(keys, " ")') == 'found party strong level next tier suit name' and ev('same') and ev('g0') == 'found')
 ex('S.top = 3; SO.set("strong"); g1 = SO.get(); top1 = S.top; kept = AR.db.deckSort; ok = true; local last; for i = 1, ROWS do local f = TL[i].f; local v = f.hp * f.atk; if last and v > last then ok = false end; last = v end')
 ex('L = AR.DeckList(a, "strong", AR.scale or 1); whole = #L == #a.deck; first = TL[1].card == L[1]')
 check('10af4 a way picked is kept in the settings, the list is at its top again and in that order: strongest first', ev('g1') == 'strong' and ev('kept') == 'strong' and ev('top1') == 0 and ev('ok') and ev('whole') and ev('first'))
@@ -5674,7 +5676,7 @@ check('44q a fault in the fight as it goes on costs the hand and not the fight: 
       ve2_('broke.ok') is True and 'engine broke' in (ve2_('broke.fail') or '') and ve2_('broke.done') is True and ve2_('broke.fights') == ve2_('fl') + 1 and ve2_('broke.meet') is None and ve2_('broke.out') in ('win', 'loss', 'time') and ve2_('broke.at') and ve2_('brokeEnd') == 'over'
       and ve2_('okT') is True and 'no hand' in (ve2_('noHand.fail') or '') and ve2_('noHand.tray') is None and ve2_('noHand.turn') and ve2_('noHand.label').startswith('INVENTORY | [Abilities  ') and ve2_('okS') is True and ve2_('afterS') == 'over',
       (ve2_('broke.ok'), ve2_('broke.fail'), ve2_('broke.done'), ve2_('broke.fights'), ve2_('brokeEnd'), ve2_('noHand.fail'), ve2_('afterS')))
-check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu beside the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. A fight by the rules runs and stops itself at the end of each round: Play goes on, Step shows one turn (Pause holds it at once); Skip lets the rules finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('44r the guide says it: by the rules unless the menu says by hand (0.1.1029), and Pause and Step', "A fight is fought by your cards' rules, a turn at a time. The menu beside the speed's gives it to your hand instead: when a card of yours is up it stands raised and what it can do lies under your deck, the thing its rules would do edged gold. Click one, then the card it is for; one that can be for nobody else is done at once. A fight by the rules counts three seconds and runs; at the end of each round it counts five and goes on by itself: a click on the count goes on at once, Step shows one turn and holds the fight (Pause holds it at once); Skip lets the rules finish it." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 # 45. "ATTACK", NOT "BLOW" (0.1.1022). The player: 'we have to change "blows" to "attacks" or something similar, everywhere'.
 import re as _re
@@ -7500,7 +7502,7 @@ check('59h a picture that holds a weapon is asked a movement of its weapon\'s ki
       and le9('h0') == 1 and le9('capped') == le9('AR.ARMS.holds') and le9('AR.ARMS.holds') == 8 and le9('reset') == 1 and le9('counts') == '1 2 20 %d' % (le9('AR.ARMS.holds') + 1) and le9('keys9') == 1 and le9('noted') == 2 and le9('stepAsked') == '54 16',
       tuple(le9('anim.' + k) for k in ('wand', 'wand2', 'wandNone', 'bow', 'sword', 'gun', 'staff', 'plainPic', 'bare', 'fist', 'noHas')) + (le9('h0'), le9('capped'), le9('reset'), le9('counts'), le9('keys9'), le9('noted'), le9('stepAsked')))
 check('59i the guide says it: a fight by the rules runs and stops itself at each round\'s end ("begins held" until 0.1.1117), Play, Step, Pause, Skip',
-      "A fight by the rules runs and stops itself at the end of each round: Play goes on, Step shows one turn (Pause holds it at once); Skip lets the rules finish it. A fight you close waits, held, until you come back." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+      "A fight by the rules counts three seconds and runs; at the end of each round it counts five and goes on by itself: a click on the count goes on at once, Step shows one turn and holds the fight (Pause holds it at once); Skip lets the rules finish it. A fight you close waits, held, until you come back." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 # 59j. THE WAND'S HOLDER, FOUND (0.1.1047). The saved record after a fight on 0.1.1046: the picture that holds a weapon was asked 7 movements and told "a movement has ended" 23560 times, every frame, and at each it was set standing: the cast was gone a frame after it was asked.
 lx9(r"""
@@ -13991,7 +13993,7 @@ check('134i SET OUT ON AN ELITE: the band across the table, red, the word ELITE 
       and we1('began[1]') == 'fight' and we1('began[2]') is True and we1('began[3]') is True and we1('snd4') == '836' and all(we1('offE[%d]' % i) is True for i in (1, 2, 3, 4)) and we1('sndList') == 'PVP_THROUGH_QUEUE / 8459 / RAID_WARNING / 8959 / RAID_BOSS_EMOTE_WARNING / 12197',
       ([we1('call[%d]' % i) for i in range(1, 13)], we1('snd1'), [we1('step1[%d]' % i) for i in (1, 2, 3)], [we1('step2[%d]' % i) for i in (1, 2, 3)], [we1('step3[%d]' % i) for i in (1, 2, 3)], we1('snd2'), we1('snd3'), [we1('began[%d]' % i) for i in (1, 2, 3)], we1('snd4'), [we1('offE[%d]' % i) for i in (1, 2, 3, 4)]))
 check('134j THE DECK BY LEVEL: the highest first, the stronger first among those of one level; "Level" stands after "Strongest" in the menu',
-      we1('cat(order)') == we1('first5') + ' / d1 / d4' and we1('strict5') is True and we1('cat(sorts)') == 'found=As found / party=Party first / strong=Strongest / level=Level / tier=Tier / suit=Suit / name=Name', (we1('cat(order)'), we1('first5'), we1('cat(sorts)')))
+      we1('cat(order)') == we1('first5') + ' / d1 / d4' and we1('strict5') is True and we1('cat(sorts)') == 'found=As found / party=Party first / strong=Strongest / level=Level / next=Next level / tier=Tier / suit=Suit / name=Name', (we1('cat(order)'), we1('first5'), we1('cat(sorts)')))
 check('134k THE CARD WHOSE PAGE IS OPEN: its row in the deck ringed in gold (white until 0.1.1156) and its ground lighter; a card of the party under it keeps its blue dots, and gets its blue ring back as the page goes to another or away; pointed at, the ring stays; switched off, no mark',
       [we1('row0[%d]' % i) for i in (1, 2)] == ['blue', 'none'] and [we1('row1[%d]' % i) for i in range(1, 6)] == ['blue', 'gold', True, True, True] and [we1('row2[%d]' % i) for i in range(1, 6)] == ['gold', 'none', True, True, 'gold']
       and [we1('row3[%d]' % i) for i in (1, 2)] == ['blue', True] and [we1('row4[%d]' % i) for i in (1, 2)] == [True, True],
@@ -14312,6 +14314,115 @@ check('140a THE ROW\'S WORDS LIE OVER NOTHING: on a card that needs the front ro
 check('140b A CARD DRAWN AGAIN for an ability with no row gets the full emblem back, and the small one again with the words',
       [wr.eval('back[%d]' % i) for i in range(1, 6)] == ['freeze', False, 24, 16, 20] and [wr.eval('forth[%d]' % i) for i in range(1, 5)] == [True, 20, True, True],
       ([wr.eval('back[%d]' % i) for i in range(1, 6)], [wr.eval('forth[%d]' % i) for i in range(1, 5)]))
+# 141. FOUR THINGS FROM THE PLAYER'S LIST AFTER THE WHOLE-WINDOW PICTURES (0.1.1161): "note the mob cards are kind of pivoted away to the right; are those rotatable to the left by about 50deg?"; "i think we also have some animations for "being struck", can we use those on the cards that are being hit?"; "xp/distance from levelup not being in the roster list is tough when i'm looking for which cards are close to leveling up"; "countdown to action, maybe 3 seconds, on the Play button, after which it turns into the Pause sign" and "between each round, countdown to next round, maybe 5 seconds".
+ux = fresh(ZB, three=False, dice=True)
+ue, ux1 = ux.eval, ux.execute
+ux1(r"""
+knobs141 = { AR.FOE_TURN == nil, AR.STRUCK == nil, AR.XP_ROW == nil, AR.COUNT == nil, FOE_TURN, type(STRUCK), type(XP_ROW), COUNT and COUNT.start, COUNT and COUNT.round }
+AR.FOE_TURN = FOE_TURN; AR.STRUCK = STRUCK; AR.XP_ROW = XP_ROW; AR.COUNT = COUNT
+AR.FLEE_MID = FLEE_MID; AR.CTL = CTL; AR.ROUND_HOLD = ROUND_HOLD; AR.HEALTH_HITS = HEALTH_HITS; AR.VICTORY = VICTORY
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; S = AR.S or S; P = AR.PARTY
+AR.db.turns = "rules"
+-- WHICH WAY A PICTURE IS TURNED
+turned = { C[1].model.facing, C[P].model.facing, C[P + 1].model.facing, C[P + 2].model.facing, AR.TurnFor({ where = "page" }), AR.TurnFor(nil), AR.TurnFor({ owner = { i = 0 } }) }
+AR.FOE_TURN = nil; AR.Framing(C[P + 1].model); offTurn = C[P + 1].model.facing; AR.FOE_TURN = FOE_TURN; AR.Framing(C[P + 1].model); onTurn = C[P + 1].model.facing
+-- HOW NEAR ITS NEXT LEVEL, IN THE DECK
+a.deck = {}; a.party = {}; a.back = {}; a.meet = nil
+k1 = AR.Add(a, { id = 103 }); k2 = AR.Add(a, { id = 105 }); k3 = AR.Add(a, { id = 104 }); k4 = AR.Add(a, { id = 101 })
+k1.xp = 15; k2.xp = 0; k4.lv = 2; k4.xp = 50
+do local _, t = AR.TierOf(k3); k3.lv = t.cap; k3.xp = 0; capLv = t.cap end
+AR:Refresh()
+function rowOf(card) for _, b in ipairs(AR.Tiles) do if b.card == card and b.shown ~= false then return b end end end
+function bar(card) local b = rowOf(card); return { bg = b.xpBg.shown == true, fill = b.xpFill.shown == true, w = b.xpFill.w, bgW = b.xpBg.w, h = b.xpBg.h } end
+b1, b2, b3, b4 = bar(k1), bar(k2), bar(k3), bar(k4)
+sh1 = { AR.XpShare(k1) }; sh3 = { AR.XpShare(k3) }; sh4 = { AR.XpShare(k4) }; shNil = AR.XpShare(nil)
+function names(l) local o = {}; for i, c in ipairs(l) do o[i] = (c == k1 and "k1") or (c == k2 and "k2") or (c == k3 and "k3") or (c == k4 and "k4") or "?" end; return table.concat(o, " ") end
+byNext = names(AR.DeckList(a, "next", 1)); sortKeys = {}; for i, o in ipairs(AR.SORTS) do sortKeys[i] = o.key .. "=" .. o.label end; sortKeys = table.concat(sortKeys, " / ")
+AR.XP_ROW = nil; AR:Refresh(); offBar = bar(k1); AR.XP_ROW = XP_ROW; AR:Refresh(); backBar = bar(k1)
+k1.xp, k4.lv, k4.xp, k3.lv = 0, 1, 0, 1
+-- THE COUNT
+a.deck = {}; a.party = {}; a.back = {}; k1 = AR.Add(a, { id = 103 }); k2 = AR.Add(a, { id = 105 }); k3 = AR.Add(a, { id = 104 }); AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR.Seat(a, k3.u); AR:Refresh()
+SEED = 2; AR.Seed = function() return SEED end
+function meet()
+  for _, k in ipairs({ k1, k2, k3 }) do k.xp, k.lv, k.st, k.w = 0, 1, nil, 0 end
+  a.meet = nil; a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR.Seat(a, k3.u)
+  a.meet = nil; S.state = "ready"; S.paused = nil; AR:Refresh(); AR:Scout()
+  if not a.meet then error("no meeting") end
+  AR:Fight()
+end
+function num() local l = tostring(win.pause.label); return l:match("|t (%d+)$") end
+function see() return { st = S.state, n = S.count and S.count.why or "none", num = num() or "", at = S.at, paused = S.paused == true, prim = win.pause.primary == true, tip = win.pause.tip, can = AR.FleeMidCan(), left = S.result and (#S.result.events - S.at + 1) or -1, evs = S.result and #S.result.events or 0 } end
+function toCount() local g = 0; while S.state == "fight" and not S.paused and not (S.count and S.count.why == "round") and g < 4000 do AR.Tick(nil, 0.25); g = g + 1 end; return g end
+meet(); c0 = see()
+AR.Tick(nil, 0.5); c05 = see(); AR.Tick(nil, 0.6); c11 = see(); AR.Tick(nil, 1.0); c21 = see(); AR.Tick(nil, 0.8); c29 = see()
+AR.Tick(nil, 0.2); c31 = see(); AR.Tick(nil, 0.01); cGo = see()
+-- (a round's end: counted, not held; Flee can be had)
+toCount(); r0 = see(); for i = 1, 9 do AR.Tick(nil, 0.5) end; r45 = see(); AR.Tick(nil, 0.6); r51 = see(); AR.Tick(nil, 0.01); rGo = see()
+-- (a click on the count: on at once)
+toCount(); k0 = see(); ret = AR.Pause(); kc = see(); AR.Tick(nil, 0.01); kGo = see()
+-- (Step during the count: held, as before; Play then goes straight on)
+toCount(); s0 = see(); AR.StepOne(); sHeld = see(); AR.Pause(false); AR.Tick(nil, AR.StepNow()); sOn = see()
+-- (Flee asked: the count waits; taken: away)
+toCount(); f0 = see(); f1 = AR:FleeMid(); armed = S.fleeArmed == true; leftA = S.count and S.count.left; for i = 1, 20 do AR.Tick(nil, 1) end; fWait = see(); leftB = S.count and S.count.left; AR:FleeMid(); fGone = { st = S.state, out = S.result and S.result.out, count = S.count == nil }
+if S.state == "over" then AR:Go() end
+-- (by hand: no count)
+AR.db.turns = "hand"; meet(); hand = see(); if S.state == "fight" then S.state = "ready"; AR.RoundEnd(true) end; AR.db.turns = "rules"
+-- (switched off: held at a round's end, as before)
+AR.COUNT = nil; a.meet = nil; meet(); o0 = see(); g = 0; while S.state == "fight" and not S.paused and g < 4000 do AR.Tick(nil, AR.StepNow()); g = g + 1 end; oHeld = see(); AR.COUNT = COUNT
+-- WHO IS HIT FLINCHES
+if S.state ~= "fight" then a.meet = nil; meet() end
+S.paused = true; S.count = nil
+nb = #S.party + 1; F = C[P + 1 + ((S.boss and S.boss.list) and 1 or 0)]; A = C[1]
+function hit(has, e)
+  F.model.HasAnimation = function(self, n) for _, v in ipairs(has) do if v == n then return true end end; return false end
+  A.model.HasAnimation = function(self, n) return n == 16 end
+  F.model.anim = nil; A.model.anim = nil; F.model.down = nil
+  e.k, e.a, e.t = e.k or "hit", 1, nb; if e.hp == nil then e.hp = F.f.hp end
+  AR.Step(e)
+  return tostring(F.model.anim) .. "/" .. tostring(A.model.anim)
+end
+h9 = hit({ 8, 9, 10 }, { dmg = 1 }); h8 = hit({ 8, 10 }, { dmg = 1 }); h10 = hit({ 10 }, { dmg = 1 }); hNone = hit({ 16 }, { dmg = 1 })
+hSpell = hit({ 9 }, { k = "spell", dmg = 1 }); hSoak = hit({ 9 }, { dmg = 0, soak = 4 }); hMiss = hit({ 9 }, { k = "miss" })
+AR.STRUCK = nil; hOff = hit({ 9 }, { dmg = 1 }); AR.STRUCK = STRUCK
+hKill = hit({ 9 }, { dmg = 99999, hp = 0 })
+""")
+def t141(name, n=None):
+    v = ue(name)
+    if n is None:
+        return v
+    return [ue('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+def s141(name):
+    return dict((k, ue('%s.%s' % (name, k))) for k in ('st', 'n', 'num', 'at', 'paused', 'prim', 'tip', 'can', 'left'))
+check('141a THE KNOBS: for the older checks every picture is turned one way, no card flinches, a row has no bar and a fight no count; each is a setting of its own (an enemy turned -0.45, three seconds and five)',
+      t141('knobs141', 9) == [True, True, True, True, -0.45, 'table', 'table', 3, 5], t141('knobs141', 9))
+check('141b AN ENEMY\'S PICTURE FACES THE PARTY: your cards turned 0.45 as ever, the boss and a pack\'s cards -0.45 (0.9 apart: about 52 degrees), a card\'s page and a found card 0.45; switched off, an enemy is turned as your cards are, and back',
+      t141('turned', 7) == [0.45, 0.45, -0.45, -0.45, 0.45, 0.45, 0.45] and ue('offTurn') == 0.45 and ue('onTurn') == -0.45, (t141('turned', 7), ue('offTurn'), ue('onTurn')))
+check('141c THE XP TO THE NEXT LEVEL, IN A DECK\'S ROW: a bar 24 wide and 2 high; half the xp fills half of it, none shows the empty bar, a card at its tier\'s highest level has no bar; the share and the xp still to earn as numbers, nothing for a card at its highest or for no card',
+      (ue('b1.bg'), ue('b1.fill'), ue('b1.w'), ue('b1.bgW'), ue('b1.h')) == (True, True, 12, 24, 2) and (ue('b2.bg'), ue('b2.fill')) == (True, False) and (ue('b3.bg'), ue('b3.fill')) == (False, False)
+      and ue('b4.fill') is True and abs(ue('b4.w') - 20) < 1e-6 and t141('sh1', 2) == [0.5, 15] and ue('#sh3') == 0 and abs(ue('sh4[1]') - 50 / 60) < 1e-9 and ue('sh4[2]') == 10 and ue('shNil') is None and ue('capLv') > 2,
+      (s := [ue('b1.bg'), ue('b1.fill'), ue('b1.w'), ue('b1.bgW'), ue('b1.h'), ue('b2.bg'), ue('b2.fill'), ue('b3.bg'), ue('b3.fill'), ue('b4.w'), t141('sh1', 2), ue('#sh3'), ue('sh4[2]'), ue('capLv')]))
+check('141d SORTED BY "NEXT LEVEL": the fewest xp still to earn first (10, then 15, then 30), a card at its highest level last; the way stands after "Level" in the menu; with the bar switched off a row shows none, and it comes back',
+      ue('byNext') == 'k4 k1 k2 k3' and ue('sortKeys') == 'found=As found / party=Party first / strong=Strongest / level=Level / next=Next level / tier=Tier / suit=Suit / name=Name'
+      and (ue('offBar.bg'), ue('offBar.fill')) == (False, False) and (ue('backBar.bg'), ue('backBar.fill'), ue('backBar.w')) == (True, True, 12), (ue('byNext'), ue('sortKeys'), ue('offBar.bg'), ue('backBar.w')))
+check('141e THREE SECONDS BEFORE THE FIRST BLOW: the fight is not held, nothing is shown, the Play mark is the light one with 3, then 2, then 1 on it; after three seconds the first turn is shown at the next look and the mark is Pause with no number',
+      (ue('c0.st'), ue('c0.n'), ue('c0.num'), ue('c0.at'), ue('c0.paused'), ue('c0.prim'), ue('c0.tip')) == ('fight', 'start', '3', 1, False, True, 'Play')
+      and (ue('c05.num'), ue('c11.num'), ue('c21.num'), ue('c29.num')) == ('3', '2', '1', '1') and ue('c29.at') == 1 and (ue('c31.n'), ue('c31.at')) == ('none', 1)
+      and (ue('cGo.at'), ue('cGo.num'), ue('cGo.tip'), ue('cGo.prim')) == (2, '', 'Pause', False), (s141('c0'), ue('c05.num'), ue('c11.num'), ue('c21.num'), s141('c29'), s141('c31'), s141('cGo')))
+check('141f FIVE SECONDS BETWEEN ROUNDS: with a round shown to its end the fight is not held but counted (5 on the Play mark), Flee can be had; four and a half seconds on it still waits (1), and after five the next round is fought and shown',
+      (ue('r0.n'), ue('r0.num'), ue('r0.paused'), ue('r0.can'), ue('r0.left'), ue('r0.prim')) == ('round', '5', False, True, 0, True) and (ue('r45.n'), ue('r45.num'), ue('r45.evs') == ue('r0.evs')) == ('round', '1', True)
+      and ue('r51.n') == 'none' and ue('rGo.evs') > ue('r0.evs') and ue('rGo.st') == 'fight' and ue('rGo.paused') is False, (s141('r0'), s141('r45'), s141('r51'), ue('r0.evs'), ue('rGo.evs')))
+check('141g A CLICK ON THE COUNT goes on at once (not held); STEP during it holds the fight with no count, and Play then fights the next round straight away with no count on top',
+      (ue('k0.n'), ue('ret'), ue('kc.n'), ue('kc.paused')) == ('round', False, 'none', False) and ue('kGo.evs') > ue('k0.evs')
+      and (ue('s0.n'), ue('sHeld.n'), ue('sHeld.paused')) == ('round', 'none', True) and ue('sOn.paused') is False and ue('sOn.n') != 'start', (s141('k0'), ue('ret'), s141('kc'), ue('kGo.evs'), s141('sHeld'), s141('sOn')))
+check('141h FLEE DURING THE COUNT: the first click asks and the count waits for as long as it asks (twenty seconds on, not a second gone); the second leaves, and no count is left',
+      ue('f0.can') is True and ue('armed') is True and ue('leftA') == ue('leftB') and ue('fWait.n') == 'round' and ue('fWait.evs') == ue('f0.evs') and (ue('fGone.st'), ue('fGone.out'), ue('fGone.count')) == ('over', 'fled', True),
+      (s141('f0'), ue('armed'), ue('leftA'), ue('leftB'), s141('fWait'), ue('fGone.st'), ue('fGone.out')))
+check('141i NO COUNT BY HAND; and switched off, a fight begins at once and holds itself at a round\'s end as it did (Play shown, no number)',
+      ue('hand.n') == 'none' and ue('hand.num') == '' and (ue('o0.n'), ue('o0.num')) == ('none', '') and (ue('oHeld.paused'), ue('oHeld.n'), ue('oHeld.num'), ue('oHeld.tip')) == (True, 'none', '', 'Play'), (s141('hand'), s141('o0'), s141('oHeld')))
+check('141j WHO IS HIT FLINCHES: the struck card\'s picture is asked movement 9 where it has it, else 8, else 10, and nothing where it has none; the striker its own (16); a spell does it too; not a blow its guard took whole, a miss, the blow that fells it, or with it switched off',
+      (ue('h9'), ue('h8'), ue('h10'), ue('hNone'), ue('hSpell')[:2], ue('hSoak'), ue('hMiss')[:4], ue('hOff'), ue('hKill')[:4]) == ('9/16', '8/16', '10/16', 'nil/16', '9/', 'nil/16', 'nil/', 'nil/16', 'nil/'),
+      (ue('h9'), ue('h8'), ue('h10'), ue('hNone'), ue('hSpell'), ue('hSoak'), ue('hMiss'), ue('hOff'), ue('hKill')))
+
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

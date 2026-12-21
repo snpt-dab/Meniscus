@@ -7169,8 +7169,29 @@ end
 -- order found. `k`: the book's scale (for strength).
 AR.SORTS = {
     { key = "found", label = "As found" }, { key = "party", label = "Party first" }, { key = "strong", label = "Strongest" }, { key = "level", label = "Level" },
+    { key = "next", label = "Next level" },
     { key = "tier", label = "Tier" }, { key = "suit", label = "Suit" }, { key = "name", label = "Name" },
 }
+-- HOW NEAR A CARD IS TO ITS NEXT LEVEL, IN THE DECK (0.1.1161; `AR.XP_ROW =
+-- nil`: no bar; the way of sorting stays). The player: "xp/distance from
+-- levelup not being in the roster list is tough when i'm looking for which
+-- cards are close to leveling up". A thin bar under a row's level, in the
+-- report's violet, as full as the xp to the next level; none for a card at
+-- its tier's highest. And a way to sort, "Next level": the fewest xp still
+-- to earn first, the highest-level cards last. Bar and words: Claude's.
+AR.XP_ROW = { w = 24, h = 2, up = 2, color = { 0.62, 0.52, 0.95 } }
+-- The share of the xp to its next level `card` has, and the xp still to
+-- earn; nothing at its tier's highest level.
+function AR.XpShare(card, k)
+    local f = type(card) == "table" and AR.OfCard(card, k or 1) or nil
+    if not f then return nil end
+    local _, tier = AR.TierOf(card)
+    local lv = f.clv or 1
+    if type(tier) == "table" and plain(tier.cap) and lv >= tier.cap then return nil end
+    local need = AR.Need(lv)
+    local xp = plain(card.xp) and card.xp or 0
+    return max(0, min(1, xp / need)), max(0, need - xp)
+end
 function AR.DeckList(a, how, k)
     local out, at = {}, {}
     for i, card in ipairs(a.deck) do out[i], at[card] = card, i end
@@ -7182,7 +7203,7 @@ function AR.DeckList(a, how, k)
             if sx ~= sy then return sx < sy end
             return at[x] < at[y]
         end)
-    elseif how == "strong" or how == "level" or how == "tier" or how == "suit" or how == "name" then
+    elseif how == "strong" or how == "level" or how == "next" or how == "tier" or how == "suit" or how == "name" then
         local key = {}
         for _, card in ipairs(out) do
             local f = AR.OfCard(card, k or 1)
@@ -7193,6 +7214,9 @@ function AR.DeckList(a, how, k)
             -- Level?" It is not: health times attack. By level, the
             -- highest first, the stronger first among those of one level.)
             elseif how == "level" then key[card] = { -((f and plain(f.clv) and f.clv) or (plain(card.lv) and card.lv) or 1), -strength }
+            elseif how == "next" then
+                local share, left = AR.XpShare(card, k or 1)
+                key[card] = { share and left or 1e9, -strength }
             elseif how == "tier" then key[card] = { -(AR.TierOf(card)), -strength }
             elseif how == "suit" then
                 local n = #AR.SUITS + 1
@@ -9025,6 +9049,19 @@ end
 -- tag stage/before-one-framing, AR.Sheet) and let them pick.
 AR.LOOKS = { bust = { zoom = 0.6, back = 1.25 }, whole = { zoom = 0, back = 1.3 } }
 AR.TURN = 0.45
+-- AN ENEMY'S PICTURE FACES THE PARTY (0.1.1161; `AR.FOE_TURN = nil`: every
+-- picture turned AR.TURN, as before). The player, with a picture of a pack:
+-- "note the mob cards are kind of pivoted away to the right; are those
+-- rotatable to the left by about 50deg?" Every picture was turned 0.45 to
+-- the viewer's right: right for the party (the enemy stands to its right),
+-- away for the enemy. An enemy's card is turned as far the other way
+-- (0.9 in all, about 52 degrees). A card's page keeps AR.TURN.
+AR.FOE_TURN = -0.45
+function AR.TurnFor(m)
+    local c = type(m) == "table" and m.owner or nil
+    if AR.FOE_TURN and type(c) == "table" and plain(c.i) and c.i > AR.PARTY then return AR.FOE_TURN end
+    return AR.TURN
+end
 -- A CARD IS HEAD AND SHOULDERS AGAIN (0.1.985). It was the whole figure
 -- from 0.1.978 while three trials looked for what cut a found card's head
 -- off ("it's worse than before ... as the card moved, she pivoted and the
@@ -9064,7 +9101,7 @@ function AR.Framing(m)
         lookNote("not framed: a picture has no such call here")
         return false
     end
-    if type(m.SetFacing) == "function" then pcall(m.SetFacing, m, AR.TURN) end
+    if type(m.SetFacing) == "function" then pcall(m.SetFacing, m, AR.TurnFor(m)) end
     local ok = pcall(m.SetPortraitZoom, m, look.zoom)
     ok = pcall(m.SetCamDistanceScale, m, look.back) and ok
     m.look = ok and key or nil
@@ -9207,7 +9244,7 @@ local function makeCard(i, host)
     if okM and m then
         m:SetAllPoints(clip)
         m:SetScript("OnAnimFinished", function(self) AR.AnimEnded(self) end)
-        m.where, m.home = "card", clip
+        m.where, m.home, m.owner = "card", clip, c
         AR.Framing(m)
         -- (and once more when what was asked for has arrived: whether a
         -- creature that comes late keeps the framing given before it is
@@ -9929,6 +9966,15 @@ function AR.CastMove(c, e)
     local how = AR.CastHow(e)
     return how and AR.MoveOf(c, AR.ANIM_CAST[how]) or nil
 end
+-- WHO IS HIT FLINCHES (0.1.1161; `AR.STRUCK = nil`: only the striker moves).
+-- The player: "i think we also have some animations for "being struck", can
+-- we use those on the cards that are being hit?" The first of these
+-- movements the picture says it has: 9 (wounded in a fight), 8 (wounded,
+-- standing), 10 (a heavy wound): the numbers beside the ones already seen
+-- to play here (16, 17, 25, 26), from the same list; a picture that has
+-- none of them stands still, as before. UNSEEN: `/men arena anim 9` shows
+-- it on every picture at the table.
+AR.STRUCK = { moves = { 9, 8, 10 } }
 -- Card `c`'s picture asked for movement `id` (nothing: left as it is).
 function AR.MoveShow(c, id, len)
     if not id or type(c) ~= "table" or not c.model or c.model.down then return false end
@@ -10882,6 +10928,20 @@ local function makeTile(i)
     b.earned:Hide()
     b.lvl = text(b, 9, false, T.textDim)
     b.lvl:SetPoint("LEFT", 198, 0)
+    -- (how near its next level: a thin bar under the level, AR.XP_ROW)
+    if AR.XP_ROW then
+        local X = AR.XP_ROW
+        b.xpBg = b:CreateTexture(nil, "ARTWORK")
+        b.xpBg:SetColorTexture(0.2, 0.2, 0.22, 1)
+        b.xpBg:SetSize(X.w, X.h)
+        b.xpBg:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 198, X.up)
+        b.xpFill = b:CreateTexture(nil, "OVERLAY")
+        b.xpFill:SetColorTexture(X.color[1], X.color[2], X.color[3], 1)
+        b.xpFill:SetSize(1, X.h)
+        b.xpFill:SetPoint("LEFT", b.xpBg, "LEFT", 0, 0)
+        b.xpBg:Hide()
+        b.xpFill:Hide()
+    end
     -- (attack and health, ending in one column; then the stamina's pips)
     b.sub = text(b, 9, false, T.textDim)
     b.sub:SetPoint("RIGHT", b, "RIGHT", -36, 0)
@@ -11856,6 +11916,13 @@ function AR:Refresh()
             -- (points waiting to be placed: the level in gold with a plus)
             b.lvl:SetText(f and (AR.Owed(card) > 0 and (hex(GOLD) .. "Lv " .. (f.clv or 1) .. "+|r") or ("Lv " .. (f.clv or 1))) or "")
             b.sub:SetText(f and ((AR.AttackBase(f)) .. " / " .. f.hp) or "unknown")
+            if b.xpBg then
+                local X = AR.XP_ROW
+                local share = (X and f) and AR.XpShare(card, AR.scale or 1) or nil
+                b.xpBg:SetShown(share ~= nil)
+                b.xpFill:SetShown(share ~= nil and share > 0)
+                if share and share > 0 then b.xpFill:SetWidth(max(1, X.w * share)) end
+            end
             b:SetAlpha(pips <= 0 and 0.5 or 1)
             setPips(b.pips, pips)
             setSuit(b.suit, f and f.suit or nil)
@@ -13538,6 +13605,9 @@ function AR:Fight()
     -- (it begins HELD, a turn a click, unless it is fought by hand:
     -- AR.START_HELD)
     S.paused = (AR.START_HELD and not AR.ByHand()) and true or nil
+    -- (a count before the first blow, AR.COUNT)
+    S.count = nil
+    if not S.paused then AR.CountArm("start") end
     -- (by rules the whole fight is there to count; by hand only what came
     -- before the first asking, so a step takes its longest)
     S.step = AR.StepTime(#S.result.events)
@@ -15370,6 +15440,7 @@ end
 -- table is the deck's again (`ready`: the strip goes too).
 function AR.RoundEnd(ready)
     S.paused, S.sts, S.sndTurn, S.sndDown = nil, nil, nil, nil
+    S.count = nil
     S.amt = nil
     for i = 1, #cards do
         if cards[i].chips then AR.Chips(cards[i], nil) end
@@ -15419,7 +15490,8 @@ end
 -- with all of it shown.
 function AR.FleeMidCan()
     local L = S.live
-    if not AR.FLEE_MID or S.state ~= "fight" or not S.paused or not L or L.done or not L.wait then return false end
+    local held = S.paused or (type(S.count) == "table" and S.count.why == "round")
+    if not AR.FLEE_MID or S.state ~= "fight" or not held or not L or L.done or not L.wait then return false end
     return not (S.result and S.result.events[S.at])
 end
 -- Whether this is a fight the party may leave between rounds: its Flee
@@ -15462,8 +15534,61 @@ function AR:FleeMid()
     self:Finish()
     return true
 end
+-- A COUNT BEFORE THE FIGHT AND BETWEEN ROUNDS (0.1.1161; `AR.COUNT = nil`:
+-- none, the fight runs on as before). The player: "countdown to action,
+-- maybe 3 seconds, on the Play button, after which it turns into the Pause
+-- sign to indicate it's playing" and "between each round, countdown to next
+-- round, maybe 5 seconds". A fight by rules: three seconds before the first
+-- blow, and five after each round's last where the fight used to stop
+-- itself and wait for Play (AR.ROUND_HOLD, since 0.1.1118): it goes on by
+-- itself now. The seconds left are a number on the Play mark. A click on
+-- it goes on at once; Step shows the next turn and holds, as before (Play
+-- then goes straight on); Flee can be had while a round's count runs, and
+-- the count waits while it asks "Sure?". Not by hand (you are the pace
+-- there). What a click on the count does is Claude's.
+AR.COUNT = { start = 3, round = 5 }
+-- A count of `why` begun (true), or none wanted (false).
+function AR.CountArm(why)
+    local CN = AR.COUNT
+    if not CN or not plain(CN[why]) or CN[why] <= 0 or S.state ~= "fight" or AR.ByHand() then return false end
+    S.count = { left = CN[why], why = why }
+    return true
+end
+-- The count is over: what waited for it comes at once.
+function AR.CountEnd()
+    local c = S.count
+    if not c then return false end
+    S.count = nil
+    S.clock = AR.StepNow()
+    AR.RoundControls()
+    return true
+end
+function AR.CountRun(dt)
+    local c = S.count
+    if type(c) ~= "table" or not plain(c.left) then
+        S.count = nil
+        return
+    end
+    if S.fleeArmed then return end
+    c.left = c.left - (plain(dt) and dt or 0)
+    if c.left <= 0 then
+        AR.CountEnd()
+        return
+    end
+    local n = math.ceil(c.left)
+    if n ~= c.shown then
+        c.shown = n
+        AR.RoundControls()
+    end
+end
 function AR.Pause(on)
     if S.state ~= "fight" then return false end
+    -- (a click on the count: on with it)
+    if on == nil and S.count and not S.paused then
+        AR.CountEnd()
+        AR.Sound("pick")
+        return false
+    end
     if on == nil then on = not S.paused end
     S.paused = on and true or nil
     AR.RoundControls()
@@ -15473,6 +15598,7 @@ end
 function AR.StepOne()
     if S.state ~= "fight" then return 0 end
     S.paused = true
+    S.count = nil
     -- (the round is shown to its end: the next is fought, AR.FLEE_MID)
     do
         local L = S.live
@@ -15586,9 +15712,15 @@ function AR.RoundControls()
         if on then AR.FootLeft(there and win.fleeMid or win.go, false, false) end
     end
     local held = S.paused and true or false
-    win.pause.primary = (on and held) or nil
-    win.pause.tip = held and "Play" or "Pause"
-    win.pause:SetLabel(AR.Ico(held and "micro_play" or "micro_pause", held and C.dark or T.text, AR.Dz("icon", C.icon)), C.pill)
+    local cn = (not held and type(S.count) == "table") and S.count or nil
+    win.pause.primary = (on and (held or cn ~= nil)) or nil
+    win.pause.tip = (held or cn) and "Play" or "Pause"
+    if cn then
+        -- (the count, on the Play mark: AR.COUNT)
+        win.pause:SetLabel(AR.Ico("micro_play", C.dark, AR.Dz("icon", C.icon)) .. " " .. tostring(cn.shown or math.ceil(cn.left)), C.pill)
+    else
+        win.pause:SetLabel(AR.Ico(held and "micro_play" or "micro_pause", held and C.dark or T.text, AR.Dz("icon", C.icon)), C.pill)
+    end
     if win.pause.Repaint then win.pause:Repaint() end
     local okP, errP = pcall(AR.CtlPlace)
     if not okP and MinimalUIDB then MinimalUIDB.arenactlfail = tostring(errP) end
@@ -15637,6 +15769,11 @@ function AR.Step(e, quiet)
         local hitCol, hitSize = AR.HitLook(e)
         float(D, (e.soak and e.dmg == 0) and "Absorbed" or AR.HitWords(e), hitCol, hitSize)
         if A.model then AR.MoveShow(A, AR.CastMove(A, e) or AR.AnimFor(A)) end
+        -- (who is hit flinches, AR.STRUCK: not one the blow fells, whose
+        -- falling is its own movement, nor one whose guard took it all)
+        if AR.STRUCK and D ~= A and D.model and plain(e.hp) and e.hp > 0 and not (e.soak and e.dmg == 0) then
+            AR.MoveShow(D, AR.MoveOf(D, AR.STRUCK.moves), AR.STRUCK.len)
+        end
     elseif e.k == "miss" then
         A.dy = 6
         float(D, "Miss", AR.FLOAT.miss)
@@ -15989,7 +16126,13 @@ function AR.Tick(_, dt)
         win.act.round:SetTextColor(GOLD[1] + (1 - GOLD[1]) * k, GOLD[2] + (1 - GOLD[2]) * k, GOLD[3] + (1 - GOLD[3]) * k)
         if R.lit <= 0 then R.lit = nil end
     end
-    if S.state == "fight" and not S.paused then
+    if S.state == "fight" and not S.paused and S.count then
+        local okC, errC = pcall(AR.CountRun, dt)
+        if not okC then
+            S.count = nil
+            if MinimalUIDB then MinimalUIDB.arenacountfail = tostring(errC) end
+        end
+    elseif S.state == "fight" and not S.paused then
         S.clock = S.clock + dt
         if S.clock >= AR.StepNow() then
             local e, L = S.result.events[S.at], S.live
@@ -15998,7 +16141,9 @@ function AR.Tick(_, dt)
                 AR.Step(e)
                 S.at = S.at + 1
                 if AR.RoundHold(e, S.result.events[S.at]) or AR.WaitHold() then
-                    S.paused = true
+                    -- (a count to the next round where one is wanted, else
+                    -- held for Play: AR.COUNT)
+                    if not AR.CountArm("round") then S.paused = true end
                     AR.RoundControls()
                 end
             elseif L and not L.done and L.wait then
