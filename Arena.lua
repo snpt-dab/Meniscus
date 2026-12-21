@@ -12984,7 +12984,7 @@ end
 -- from the party's level upward until `stop` levels running were never
 -- won (the rest red), downward until `stop` were always won (the rest
 -- grey), `most` levels at most. AR.ODDS = nil is the word "party" again.
-AR.ODDS = { meets = 3, sims = 8, stop = 2, most = 9,
+AR.ODDS = { meets = 3, sims = 8, stop = 2, most = 9, even = true,
     steps = { { 0.10, "impossible", { 1, 0.1, 0.1 } }, { 0.40, "verydifficult", { 1, 0.5, 0.25 } }, { 0.80, "difficult", { 1, 0.82, 0 } }, { 0.97, "standard", { 0.25, 0.75, 0.25 } } },
     last = { "trivial", { 0.5, 0.5, 0.5 } } }
 -- The colour for a share `p` of fights won, and the game's name for it.
@@ -13017,6 +13017,40 @@ function AR.OddsAt(z, party, L)
         end
     end
     return n > 0 and won / n or nil
+end
+-- A HIGHER LEVEL IS NEVER SHOWN AS EASIER THAN A LOWER ONE (0.1.1159;
+-- `AR.ODDS.even = nil`: each level as it was worked out). The player, with
+-- a picture of the menu while building a party, Level 1 red, Level 2
+-- yellow, Level 3 and up red: "seems incorrect". Each level's share comes
+-- from three meetings drawn for that level alone, so one level's three can
+-- be kinder than the level's below. Where a level's share is over that of
+-- a level under it, the two are taken together (their mean), and so on
+-- with the neighbours until no level is over a lower one: the picture's
+-- 0, about a half, 0 reads as a quarter, a quarter, 0. Levels not worked
+-- out stay so. (Taking them together and not raising the lower: Claude's.)
+function AR.OddsEven(by, lo, hi)
+    if type(by) ~= "table" or not plain(lo) or not plain(hi) then return by end
+    local blocks = {}
+    for L = lo, hi do
+        local p = by[L]
+        if plain(p) then
+            blocks[#blocks + 1] = { p, 1, L, L }
+            while #blocks > 1 and blocks[#blocks][1] / blocks[#blocks][2] > blocks[#blocks - 1][1] / blocks[#blocks - 1][2] + 1e-9 do
+                local b = table.remove(blocks)
+                local a = blocks[#blocks]
+                a[1], a[2], a[4] = a[1] + b[1], a[2] + b[2], b[4]
+            end
+        end
+    end
+    for _, b in ipairs(blocks) do
+        if b[2] > 1 then
+            local m = b[1] / b[2]
+            for L = b[3], b[4] do
+                if plain(by[L]) then by[L] = m end
+            end
+        end
+    end
+    return by
 end
 -- What the shares are kept under: the zone and everything of the party
 -- that a fight goes by.
@@ -13059,6 +13093,7 @@ function AR.OddsFor(z, party, own, work)
             sure = by[L] == 1 and sure + 1 or 0
         end
     end
+    if O.even then AR.OddsEven(by, z.lo, z.hi) end
     S.odds = { key = key, by = by, did = did }
     return by
 end

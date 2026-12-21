@@ -14263,6 +14263,30 @@ check('138b IN THE WINDOW: the footer\'s buttons are 22 high (24 before) and the
 check('138c THE GAPS: the window\'s side margin is 16 (20 before), so the window is 8 narrower; the gap under the deck is 8 (10) and the deck keeps its 23 rows; the panels stay 16 apart and padded by 12',
       SET[True]['gap'] == [1120, 16, 8, 23, 524.6, 16, 12] and SET[False]['gap'] == [1128, 20, 10, 23, 522.6, 16, 12],
       (SET[True]['gap'], SET[False]['gap']))
+# 139. A HIGHER LEVEL IS NEVER SHOWN AS EASIER THAN A LOWER ONE (0.1.1159). The player, with a picture of the level menu while building a party (Level 1 red, Level 2 yellow, the rest red): "seems incorrect". Each level's share came from its own three meetings; levels out of order are now taken together.
+wo = fresh(ZB, three=False)
+wo.execute(r"""
+AR.ODDS = ODDS; O = AR.ODDS
+function near(p, q) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < 0.0001 end
+function ev(t, lo, hi) local o = AR.OddsEven(t, lo, hi); local s = {}; for L = lo, hi do s[#s + 1] = o[L] == nil and "-" or string.format("%.3f", o[L]) end; return table.concat(s, " ") end
+pure = { ev({ 0, 0.5, 0, 0 }, 1, 4), ev({ 1, 0.9, 0.4, 0 }, 1, 4), ev({ 1, 0.9, 1, 0.2 }, 1, 4), ev({ 0, 0.3, 0.6 }, 1, 3), ev({ [1] = 0.2, [3] = 0.8, [4] = 0.1 }, 1, 5), ev({ 0.5, 0.5 }, 1, 2), ev({}, 1, 3), AR.OddsEven(nil, 1, 3) == nil, ev({ [5] = 0.1, [6] = 0.7 }, 5, 6) }
+-- (through the menu's own working out: the picture's shares, a level at a time)
+shares = { [1] = 0, [2] = 0.5, [3] = 0, [4] = 0 }
+AT0 = AR.OddsAt; AR.OddsAt = function(z, party, L) return shares[L] end
+z = { name = "Test", lo = 1, hi = 6 }; party = { { u = 1, hp = 10, atk = 2, spell = 0, keys = {} } }
+S.odds = nil; by = AR.OddsFor(z, party, 1, true)
+menu = { near(by[1], 0.25), near(by[2], 0.25), by[3] == 0, by[4] == 0, by[5] == 0, by[6] == 0, select(2, AR.OddsColor(by[1])) == select(2, AR.OddsColor(by[2])), select(2, AR.OddsColor(by[1])), select(2, AR.OddsColor(by[3])) }
+down = true; for L = 2, 6 do if by[L] > by[L - 1] then down = false end end
+-- (the rule off: each level as worked out, the picture's colours)
+O.even = nil; S.odds = nil; raw = AR.OddsFor(z, party, 1, true); off = { raw[1], raw[2], select(2, AR.OddsColor(raw[1])), select(2, AR.OddsColor(raw[2])) }; O.even = true
+AR.OddsAt = AT0
+""")
+check('139a LEVELS OUT OF ORDER ARE TAKEN TOGETHER: 0, a half, 0, 0 reads a quarter, a quarter, 0, 0; shares already falling are left; a run of three rising becomes their mean; a level not worked out stays so and does not part its neighbours; nothing to even: nothing done',
+      [wo.eval('pure[%d]' % i) for i in range(1, 10)] == ['0.250 0.250 0.000 0.000', '1.000 0.900 0.400 0.000', '1.000 0.950 0.950 0.200', '0.300 0.300 0.300', '0.500 - 0.500 0.100 -', '0.500 0.500', '- - -', True, '0.400 0.400'],
+      [wo.eval('pure[%d]' % i) for i in range(1, 10)])
+check('139b IN THE MENU: with the picture\'s shares Level 1 and Level 2 wear one colour (orange, where they were red and yellow) and no level is shown as easier than a lower one; the rule off: red and yellow as in the picture',
+      [wo.eval('menu[%d]' % i) for i in range(1, 10)] == [True, True, True, True, True, True, True, 'verydifficult', 'impossible'] and wo.eval('down') is True and [wo.eval('off[%d]' % i) for i in range(1, 5)] == [0, 0.5, 'impossible', 'difficult'],
+      ([wo.eval('menu[%d]' % i) for i in range(1, 10)], wo.eval('down'), [wo.eval('off[%d]' % i) for i in range(1, 5)]))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
