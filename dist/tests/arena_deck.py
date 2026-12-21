@@ -5192,7 +5192,7 @@ GUIDE_41 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('41p the guide says it: a tooltip\'s rows, and turning a card over',
       "Point at one and each is a row of its own, with its school's emblem." in GUIDE_41
       and "Shift-click a card on the board to turn it over: its level, attack and health, its five stats as a web, what it can do, how you came by it, and a line it says. A card just found turns over by itself. Click an enemy's card for its page: its stats, what it is weak to and resists, and what it does." in GUIDE_41
-      and "Vigor comes back with time: a pip every eight minutes, every five while you rest at an inn or in a city." in GUIDE_41)
+      and "Vigor comes back with time: a pip every eight minutes, every three while you rest at an inn or in a city." in GUIDE_41)
 
 # 42. AN ABILITY LEVELS BY EVERY USE (0.1.1018). The player: "skyrim-style ability leveling - go for it".
 wu = fresh()
@@ -14028,7 +14028,7 @@ wq0 = fresh(ZB, three=False); wq0.execute('ns.commands.arena()')
 check('134m the pills have their room on a card\'s page: the rules start that much lower than on a page without them; what a blow did past the health left is no part of the web',
       we1('PG.rulesY') - wq0.eval('MeniscusArena.page.rulesY') == we1('AR.VsRoom()') and we1('AR.VsRoom()') > 0 and we1('overkill[1]') > we1('overkill[2]') and we1('overkill[2]') > 0,
       (we1('PG.rulesY'), wq0.eval('MeniscusArena.page.rulesY'), we1('AR.VsRoom()'), we1('overkill[1]'), we1('overkill[2]')))
-# 135 (the first half). EIGHT MINUTES A PIP ANYWHERE, FIVE AT AN INN OR IN A CITY, THE CLOCK ANEW AT A PIP LOST (0.1.1153). The player: "i would like for pip regeneration to take longer, maybe 8 mins instead of 5. right now it's happening very fast, way faster than 5 mins, so not sure what that's about." and, told why: "let's still do 8 mins and restart the clock, but faster if in an inn or in a city, not exclusively there, please".
+# 135 (the first half). EIGHT MINUTES A PIP ANYWHERE, THREE AT AN INN OR IN A CITY (five in 0.1.1153; asked whether five was right, the player: "3 sounds good", 0.1.1154), THE CLOCK ANEW AT A PIP LOST (0.1.1153). The player: "i would like for pip regeneration to take longer, maybe 8 mins instead of 5. right now it's happening very fast, way faster than 5 mins, so not sure what that's about." and, told why: "let's still do 8 mins and restart the clock, but faster if in an inn or in a city, not exclusively there, please".
 wv = fresh(REST)
 we3, wx3 = wv.eval, wv.execute
 wx3(r"""
@@ -14050,15 +14050,15 @@ c.st, c.sr = 1, 50; AR.RunPips({ c }, { 2 }); runO = { c.st, c.sr }
 c.st, c.sr = 0, nil; a.rest, a.restInn = nil, nil; RESTING = false
 g0 = AR.RestLook(); at0 = { g0, a.rest == CLOCK, a.restInn == nil }
 CLOCK = CLOCK + 480; gW = AR.RestLook(); wild = { gW, AR.Pips(c), c.sr }
--- (at an inn: a pip in five; what is left is said by the clock as it runs now)
+-- (at an inn: a pip in three, and none a second sooner; what is left is said by the clock as it runs now)
 RESTING = true; AR.RestLook(); inn0 = a.restInn == true
-CLOCK = CLOCK + 300; gI = AR.RestLook(); inn = { gI, AR.Pips(c), near(c.sr or 0, 0, 1e-6) }
-CLOCK = CLOCK + 150; AR.RestLook(); leftInn = AR.RestLeft(c); says = AR.VigorSays(c); saysI = says[5][1] .. " | " .. says[6][1]
+CLOCK = CLOCK + 179; gI0 = AR.RestLook(); CLOCK = CLOCK + 1; gI = AR.RestLook(); inn = { gI, AR.Pips(c), near(c.sr or 0, 0, 1e-6), gI0 }
+CLOCK = CLOCK + 90; AR.RestLook(); leftInn = AR.RestLeft(c); says = AR.VigorSays(c); saysI = says[5][1] .. " | " .. says[6][1]
 RESTING = false; AR.RestLook(); leftWild = AR.RestLeft(c); says = AR.VigorSays(c); saysW = says[6][1]
 -- (the stretch since the last look is counted at the pace it began with)
-c.st, c.sr = 0, nil; RESTING = true; AR.RestLook(); CLOCK = CLOCK + 300; RESTING = false; gT = AR.RestLook(); CLOCK = CLOCK + 300; gT2 = AR.RestLook(); turn = { gT, gT2, c.sr }
+c.st, c.sr = 0, nil; RESTING = true; AR.RestLook(); CLOCK = CLOCK + 180; RESTING = false; gT = AR.RestLook(); CLOCK = CLOCK + 300; gT2 = AR.RestLook(); turn = { gT, gT2, c.sr }
 -- (logged out at an inn, back away from one: the time away at the inn's pace; logged out away from one: at the plain pace)
-c.st, c.sr = 0, nil; RESTING = true; AR.RestLook(); AR.RestLeave(); CLOCK = CLOCK + 600; RESTING = false; gL = AR.RestLook("login"); outInn = { gL, AR.Pips(c) }
+c.st, c.sr = 0, nil; RESTING = true; AR.RestLook(); AR.RestLeave(); CLOCK = CLOCK + 360; RESTING = false; gL = AR.RestLook("login"); outInn = { gL, AR.Pips(c) }
 c.st, c.sr = 0, nil; AR.RestLook(); AR.RestLeave(); CLOCK = CLOCK + 960; gL2 = AR.RestLook("login"); outWild = { gL2, AR.Pips(c), a.rest == CLOCK }
 -- (that rule off: only while you rest, as before)
 AR.REST_ANY = nil; AR.RestLook(); offA = { a.rest == nil, AR.RestPace(true), AR.RestWords() }
@@ -14066,13 +14066,13 @@ c.st, c.sr = 2, 100; offL = AR.RestLeft(c); AR.REST_ANY = REST_ANY
 """)
 check('135a EIGHT MINUTES A PIP, and a pip lost starts the card\'s clock over (as it was, a card 290 seconds into its rest that fought again had its pip ten seconds later); a fall too; a mission\'s fight, which costs no vigor, leaves the clock as it was',
       we3('knobR') is True and [we3('old[%d]' % i) for i in (1, 2, 3, 4, 5)] == [290, 1, 2, 'comes back while you rest at an inn or in a city', 1]
-      and [we3('new[%d]' % i) for i in range(1, 10)] == [480, 0, 1, 3, '8 min', 1.6, 1, 300, 'comes back with time, faster at an inn or in a city']
+      and [we3('new[%d]' % i) for i in range(1, 10)] == [480, 0, 1, 3, '8 min', 480 / 180, 1, 180, 'comes back with time, faster at an inn or in a city']
       and [we3('anew[%d]' % i) for i in range(1, 9)] == [True, 1, 0, 0, 1, 1, 2, 470] and [we3('fall[%d]' % i) for i in (1, 2)] == [0, True]
       and [we3('mid[%d]' % i) for i in (1, 2)] == [1, True] and [we3('runK[%d]' % i) for i in (1, 2)] == [2, 123] and [we3('runF[%d]' % i) for i in (1, 2)] == [True, True] and [we3('runO[%d]' % i) for i in (1, 2)] == [2, 50],
       ([we3('old[%d]' % i) for i in (1, 2, 3, 4, 5)], [we3('new[%d]' % i) for i in range(1, 10)], [we3('anew[%d]' % i) for i in range(1, 9)], [we3('fall[%d]' % i) for i in (1, 2)], [we3('mid[%d]' % i) for i in (1, 2)], [we3('runK[%d]' % i) for i in (1, 2)], [we3('runF[%d]' % i) for i in (1, 2)], [we3('runO[%d]' % i) for i in (1, 2)]))
-check('135a2 VIGOR COMES BACK ANYWHERE, FASTER AT AN INN OR IN A CITY: away from one the clock runs, a pip in eight minutes; at one, a pip in five; what is left is said by the clock as it runs now, and the tooltip says both paces; a stretch is counted at the pace it began with; logged out, at the pace of where you left; the rule off: only while you rest, as before',
-      [we3('at0[%d]' % i) for i in (1, 2, 3)] == [0, True, True] and [we3('wild[%d]' % i) for i in (1, 2, 3)] == [1, 1, 0] and we3('inn0') is True and [we3('inn[%d]' % i) for i in (1, 2, 3)] == [1, 2, True]
-      and we3('near(leftInn, 150, 1e-6)') is True and we3('near(leftWild, 240, 1e-6)') is True and we3('saysI') == '+1 per 8 min, per 5 min at an inn or in a city, logged out too | Next in 3 min' and we3('saysW') == 'Next in 4 min'
+check('135a2 VIGOR COMES BACK ANYWHERE, FASTER AT AN INN OR IN A CITY: away from one the clock runs, a pip in eight minutes; at one, a pip in three; what is left is said by the clock as it runs now, and the tooltip says both paces; a stretch is counted at the pace it began with; logged out, at the pace of where you left; the rule off: only while you rest, as before',
+      [we3('at0[%d]' % i) for i in (1, 2, 3)] == [0, True, True] and [we3('wild[%d]' % i) for i in (1, 2, 3)] == [1, 1, 0] and we3('inn0') is True and [we3('inn[%d]' % i) for i in (1, 2, 3, 4)] == [1, 2, True, 0]
+      and we3('near(leftInn, 90, 1e-6)') is True and we3('near(leftWild, 240, 1e-6)') is True and we3('saysI') == '+1 per 8 min, per 3 min at an inn or in a city, logged out too | Next in 2 min' and we3('saysW') == 'Next in 4 min'
       and we3('turn[1]') == 1 and we3('turn[2]') == 0 and we3('near(turn[3], 300, 1e-6)') is True and [we3('outInn[%d]' % i) for i in (1, 2)] == [2, 2] and [we3('outWild[%d]' % i) for i in (1, 2, 3)] == [2, 2, True]
       and [we3('offA[%d]' % i) for i in (1, 2, 3)] == [True, 1, 'comes back while you rest at an inn or in a city'] and we3('offL') == 380,
       ([we3('at0[%d]' % i) for i in (1, 2, 3)], [we3('wild[%d]' % i) for i in (1, 2, 3)], we3('inn0'), [we3('inn[%d]' % i) for i in (1, 2, 3)], we3('leftInn'), we3('leftWild'), we3('saysI'), we3('saysW'), [we3('turn[%d]' % i) for i in (1, 2, 3)],

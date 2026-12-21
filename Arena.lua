@@ -256,8 +256,9 @@ AR.FIND = {
     rareelite = { chance = 1 / 3, floor = 3 }, worldboss = { chance = 1 / 6, floor = 4 },
 }
 -- Stamina: pips a card, and the seconds of your own rest that give one back.
--- EIGHT MINUTES A PIP, ANYWHERE; FIVE AT AN INN OR IN A CITY; THE CLOCK
--- STARTS OVER AT A PIP LOST (0.1.1153). The player: "i would like for pip
+-- EIGHT MINUTES A PIP, ANYWHERE; THREE AT AN INN OR IN A CITY (five in
+-- 0.1.1153, three since 0.1.1154); THE CLOCK STARTS OVER AT A PIP LOST
+-- (0.1.1153). The player: "i would like for pip
 -- regeneration to take longer, maybe 8 mins instead of 5. right now it's
 -- happening very fast, way faster than 5 mins, so not sure what that's
 -- about." Told why (five minutes it was, at an inn or in a city only; but
@@ -269,13 +270,15 @@ AR.FIND = {
 --   `AR.REST = 480` (300 before).
 --   `AR.REST_ANEW`: a pip lost starts the card's clock over (nil: it runs
 --   on, as before).
---   `AR.REST_ANY = { inn = 300 }`: vigor comes back everywhere, logged out
+--   `AR.REST_ANY = { inn = 180 }`: vigor comes back everywhere, logged out
 --   too, and while the game says you rest (an inn, a city) at a pip every
 --   `inn` seconds (nil: only while you rest, as before). HOW MUCH faster
---   was not said: five minutes, the pace there was, is Claude's.
+--   was not said at first: five minutes, the pace there was, was Claude's
+--   (300 in 0.1.1153). Asked "Is 5 minutes a pip the right pace at an inn
+--   or in a city?", the player: "3 sounds good" (0.1.1154).
 AR.STAMINA, AR.REST = 3, 480
 AR.REST_ANEW = true
-AR.REST_ANY = { inn = 300 }
+AR.REST_ANY = { inn = 180 }
 -- How fast the clock runs: 1, or more while you rest (`inn`).
 function AR.RestPace(inn)
     local R = AR.REST_ANY
