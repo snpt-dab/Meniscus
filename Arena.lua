@@ -3187,6 +3187,46 @@ function AR.RulesStarved(rules, asIs)
     end
     return out
 end
+-- AN ABILITY'S LINE WITH NO CONDITION UNDER ONE THAT HAS SOME (0.1.1182;
+-- AR.RULE_BARE, nil: not marked). The player, of two cards planned to mark
+-- an enemy "in front, and no enemy has Mark": "my rule isn't working for
+-- Mark - one card marked the top front row mob, and then the other card
+-- still cast a mark on another mob before the original one was done. what
+-- am i doing wrong here?" Read in the fight's record: each plan ended in a
+-- line of the same ability, for the same choice of enemy, with NO
+-- condition; when the line with the conditions did not fit, the bare one
+-- under it did. Nothing said so. Offered, and answered: "Add the warning".
+-- So such a line is marked gold (its number, its card's border), and
+-- pointed at says which line's conditions it makes of no use. Of a list
+-- of rules: { [a bare rule] = the rules tried before it that do the same
+-- for the same choice and ask something }. Not an Attack (a second Attack
+-- line with no condition is the usual plan), not leaving, not a rule that
+-- is never reached anyway. ONLY THE SAME CHOICE OF WHOM: "Mend on self
+-- when under half" over "Mend on the weakest" is a plan, not a slip.
+-- The mark and its words: Claude's.
+AR.RULE_BARE = true
+function AR.RulesBare(rules, asIs)
+    local out = {}
+    rules = type(rules) == "table" and rules or {}
+    if not AR.RULE_BARE then return out end
+    local dead, asked = AR.RulesDead(rules, asIs), {}
+    for _, i in ipairs(AR.RuleOrder(rules, asIs)) do
+        local r = AR.RuleNew(rules[i])
+        if r and not dead[i] and r.d ~= "strike" and r.d ~= "withdraw" then
+            local key = r.d .. ">" .. tostring(AR.PickOf(r))
+            if #r.c > 0 then
+                asked[key] = asked[key] or {}
+                asked[key][#asked[key] + 1] = i
+            elseif asked[key] then
+                local by = {}
+                for n, v in ipairs(asked[key]) do by[n] = v end
+                table.sort(by)
+                out[i] = by
+            end
+        end
+    end
+    return out
+end
 -- Both: a rule under one nothing gets past, and one that gets no turn.
 function AR.RulesNever(rules, asIs)
     local out = {}
@@ -11451,7 +11491,7 @@ end
 -- reached and gold for one in the wrong row, as its number is. The texts
 -- are drawn on a layer over the cards (AR.RuleInk), the menus over that.
 -- The look: Claude's.
-AR.RULE_CARD = (not ns.CURIOS_RULE_PLAIN) and { step = 30, gap = 4, pad = 2, fill = { 0.085, 0.085, 0.095 }, edge = { 0.2, 0.2, 0.22 }, warn = 0.6 } or nil
+AR.RULE_CARD = (not ns.CURIOS_RULE_PLAIN) and { step = 30, gap = 4, pad = 2, fill = { 0.085, 0.085, 0.095 }, edge = { 0.2, 0.2, 0.22 }, warn = 0.6, bar = 8, barX = 2 } or nil
 -- NO GRIPS ON A DECK'S ROW (0.1.1171; AR.GRIPS = { deck, rule }: which
 -- grips are drawn). The player, same message: "i don't think we need the
 -- grips; we can recover that space". A deck's row still drags, and what
@@ -11640,7 +11680,12 @@ function AR.RuleRowWarn(row, i, card, f)
     local starved = (not stop and AR.STARVE) and AR.RulesStarved(AR.RuleList(card, f), AR.RuleAsIs(card))[i] or nil
     if stop then why, by = "dead", stop
     elseif starved then why, by = "starved", starved
-    elseif d ~= "none" and AR.RowNeed(d) == "front" and a and a.back[card.u] then why = "row" end
+    elseif d ~= "none" and AR.RowNeed(d) == "front" and a and a.back[card.u] then why = "row"
+    else
+        -- (it asks nothing, under a line of the same that does: AR.RULE_BARE)
+        local bare = AR.RULE_BARE and AR.RulesBare(AR.RuleList(card, f), AR.RuleAsIs(card))[i] or nil
+        if bare then why, by = "bare", bare end
+    end
     row.warnWhy, row.warnBy = why, by
     local never = why == "dead" or why == "starved"
     local col = never and RED or (why and GOLD or T.textDim)
@@ -11661,6 +11706,10 @@ function AR.RuleGripTip(row)
         t[#t + 1] = { "Rules " .. AR.RuleNums(row.warnBy) .. " take every turn", 0.86, 0.86, 0.9 }
     elseif row.warnWhy == "row" then
         t[#t + 1] = { "Front row only", GOLD[1], GOLD[2], GOLD[3] }
+    elseif row.warnWhy == "bare" then
+        local n = type(row.warnBy) == "table" and #row.warnBy or 0
+        t[#t + 1] = { "No condition", GOLD[1], GOLD[2], GOLD[3] }
+        t[#t + 1] = { "Used whenever " .. (n == 1 and "rule " or "rules ") .. AR.RuleNums(row.warnBy) .. (n == 1 and " does not fit" or " do not fit"), 0.86, 0.86, 0.9 }
     end
     t[#t + 1] = { "Drag to reorder", T.textDim[1], T.textDim[2], T.textDim[3] }
     AR.ShowTip(row.grip, t)
@@ -12006,7 +12055,15 @@ function AR.RulesHead(host)
         host.copy = ns.Pill(host, "Copy from", function() AR.RuleCopyMenu() end, { h = 16, pad = 14, minW = 0, font = 9 })
         host.copy:SetPoint("RIGHT", host.way, "LEFT", -4, 0)
     end
-    host.thumb = host:CreateTexture(nil, "OVERLAY")
+    -- (THE BAR OVER THE RULES' CARDS, 0.1.1182. SEEN IN GAME 2026-12-21, a
+    -- picture of a plan of five lines: "scrollbar is behind the rules once
+    -- it needs to scroll". It was a texture of the box, and the cards are
+    -- frames on the box, so they covered it, and a card reached to 4 from
+    -- the box's edge where the bar stands 3 to 6 from it. Now it is drawn
+    -- on the layer of the rules' texts, over the cards, `barX` from the
+    -- edge, and while a list scrolls its cards end `bar` from the edge and
+    -- leave the bar its own room: AR.RULE_CARD. The numbers: Claude's.)
+    host.thumb = AR.RuleInk(host):CreateTexture(nil, "OVERLAY")
     host.thumb:SetColorTexture(1, 1, 1, 0.22)
     host.thumb:SetWidth(3)
     host.thumb:Hide()
@@ -12021,7 +12078,7 @@ function AR.RulesHead(host)
     end
 end
 -- A row put `y` under the box's top, with `nc` lines of conditions under it.
-function AR.RuleRowPlace(row, y, nc)
+function AR.RuleRowPlace(row, y, nc, bar)
     local host = row.host
     local function at(w, point, x, dy)
         w:ClearAllPoints()
@@ -12033,7 +12090,7 @@ function AR.RuleRowPlace(row, y, nc)
     local pad = RC and RC.pad or 0
     row.zone:ClearAllPoints()
     row.zone:SetPoint("TOPLEFT", host, "TOPLEFT", 4, -y + (RC and 0 or 2))
-    row.zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -y + (RC and 0 or 2))
+    row.zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -((RC and bar and RC.bar) or 4), -y + (RC and 0 or 2))
     row.zone:SetHeight(RULE_STEP - (RC and RC.gap or 0) + (nc or 0) * AR.RULE_AND)
     local SY = row.say and AR.RULE_SAY or nil
     local RM = SY and AR.RULE_MID or nil
@@ -12148,7 +12205,7 @@ function AR.RulesPaint(p, card, f, pageH)
         local shown = i <= showN
         local r = shown and list[at] or nil
         local nc = r and #r.c or 0
-        AR.RuleRowPlace(row, RULE_Y + used, nc)
+        AR.RuleRowPlace(row, RULE_Y + used, nc, showN < n)
         row.on = shown
         row.num:SetShown(shown)
         row.act:SetShown(shown)
@@ -12185,7 +12242,7 @@ function AR.RulesPaint(p, card, f, pageH)
             local h = max(8, track * showN / n)
             host.thumb:SetHeight(h)
             host.thumb:ClearAllPoints()
-            host.thumb:SetPoint("TOPRIGHT", host, "TOPRIGHT", -3, -(RULE_Y + (track - h) * S.rtop / max(1, topMost)))
+            host.thumb:SetPoint("TOPRIGHT", host, "TOPRIGHT", -((AR.RULE_CARD and AR.RULE_CARD.barX) or 3), -(RULE_Y + (track - h) * S.rtop / max(1, topMost)))
         end
     end
     -- (the card is as high as its room whatever it holds, and nothing

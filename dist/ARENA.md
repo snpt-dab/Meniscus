@@ -104,6 +104,34 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A BARE LINE UNDER ONE WITH CONDITIONS IS MARKED; THE PLAN'S BAR OVER
+  THE RULES' CARDS (0.1.1182; tag `stage/before-rule-bare`). (1) Offered
+  after the second Mark was explained, answered: "Add the warning".
+  `AR.RULE_BARE = true` (nil: none), `AR.RulesBare(rules, asIs)`: of a
+  card's rules, each line of an ABILITY with no condition that is tried
+  after a line of the same ability, for the same choice of whom, that has
+  some: { [its place] = those lines' places }. Not an Attack, not
+  leaving, not a line never reached (that mark comes first, as "front row
+  only" does). AR.RuleRowWarn: why "bare"; gold number and card border
+  (it IS used, so its menus stay bright); AR.RuleGripTip: "No condition",
+  "Used whenever rule 4 does not fit" / "rules 1 and 2 do not fit". Only
+  the SAME choice of whom is marked: Claude's, with the words. Checks
+  156a to 156d. (2) SEEN IN GAME the same day, a picture of a plan of
+  five lines: "scrollbar is behind the rules once it needs to scroll".
+  The bar was a texture of the box and the rules' cards (0.1.1171) are
+  frames on it, reaching to 4 from the box's edge where the bar stood 3
+  to 6. Now: the bar is drawn on the layer of the rules' texts
+  (AR.RuleInk), 2 from the edge (`AR.RULE_CARD.barX`), and while a list
+  scrolls its cards end 8 from the edge (`AR.RULE_CARD.bar`;
+  AR.RuleRowPlace's fourth argument); a list that fits is as it was.
+  Check 156e. 15 bugs put back over both: 13 caught, 1 stopped the run,
+  1 changes nothing (the order the lines are gone through: Attacks are
+  left out either way). (3) ASKED meanwhile: "so after i remove this, how
+  do i target the back row with Jinx or Omen? ... add a duplicate rule
+  that only changes Target Row Back?" Yes, READ in the code: both reach
+  the back row (`reach`), a "Row" condition is judged by the row the
+  enemy stands in, so "front, no enemy has Mark" over "back, no enemy has
+  Mark" does it, and neither line is bare. UNSEEN IN GAME: all of it.
 - ONE RED LIGHT ACROSS THE BOARD; A SECOND MARK EXPLAINED FROM THE RECORD
   (0.1.1181; tag `stage/before-one-glow`). SEEN IN GAME 2026-12-21 on
   0.1.1180: the one picture across the board (a picture of it in Dun

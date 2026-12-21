@@ -327,7 +327,7 @@ end
 -- (and a row's old "when" menu: the older checks set a rule's condition through it. It reads and sets in the old words, and is refused during a fight as every menu of a row is; everything else asked of it is asked of the row's "what" menu.)
 do
     local place0 = AR.RuleRowPlace
-    AR.RuleRowPlace = function(row, y, nc)
+    AR.RuleRowPlace = function(row, y, nc, bar)
         if not row.when then
             local i = row.i
             local function cur() local p = MeniscusArena and MeniscusArena.page; if not (p and p.card and p.o) then return nil end; return p.card, p.o.f end
@@ -338,7 +338,7 @@ do
                 set = function(v) local card, f = cur(); if not card then return end; if AR.State.state ~= "ready" then AR.Sound("no") return end; AR.SetSlot(card, f, AR.RuleAt(i), v, nil); AR:Refresh() end,
             } }, { __index = function(_, k) return row.act[k] end })
         end
-        return place0(row, y, nc)
+        return place0(row, y, nc, bar)
     end
 end
 """
@@ -369,7 +369,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; HEAT_ONE = AR.HEAT_ONE; AR.HEAT_ONE = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; RULE_BARE = AR.RULE_BARE; AR.RULE_BARE = nil; HEAT_ONE = AR.HEAT_ONE; AR.HEAT_ONE = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -15301,6 +15301,68 @@ lit = { S.state, h1.shown, h1.light.vcolor[1] > 0.9 and h1.light.vcolor[2] < 0.2
 check('155a fresh() keeps a light in each panel for the older checks; switched on there is ONE, from 6 inside the party\'s panel\'s top left corner to 6 inside the zone\'s panel\'s bottom right one (so its middle, where it is strongest, is the board\'s), the same soft spot, unseen until a fight',
       tg.eval('off155') is True and l145('one', 13, tg.eval) == [1, 'TOPLEFT', True, 'TOPLEFT', 6, -6, 'BOTTOMRIGHT', True, 'BOTTOMRIGHT', -6, 6, 'spot', False], l145('one', 13, tg.eval))
 check('155b in a fight it is lit red', l145('lit', 4, tg.eval) == ['fight', True, True, True], l145('lit', 4, tg.eval))
+
+# 156. AN ABILITY'S LINE WITH NO CONDITION UNDER ONE THAT HAS SOME (0.1.1182). The player's two cards each cast a second Mark though planned not to: each plan ended in a bare line of the same ability; offered a mark for it: "Add the warning". The older checks run with none (fresh()).
+tw = fresh(ZB, three=False, two=True, cards=True)
+we_, wx_ = tw.eval, tw.execute
+wx_(r"""
+off156 = { AR.RULE_BARE == nil, next(AR.RulesBare({ { d = "jinx", to = "weak", c = { { s = "t", t = "has", v = "mark" } } }, { d = "jinx", to = "weak", c = {} } })) == nil }
+AR.RULE_BARE = RULE_BARE
+function show(t) local o = {} for i, by in pairs(t) do o[#o + 1] = i .. "<" .. table.concat(by, "+") end table.sort(o) return table.concat(o, " ") end
+MK = { s = "nofoe", t = "has", v = "mark" }; FR = { s = "t", t = "row", v = "front" }; HM = { s = "t", t = "has", v = "mark" }
+-- (the player's own plan, as saved: abilities first)
+mine = { { d = "strike", to = "weak", c = { HM } }, { d = "strike", to = "weak", c = {} }, { d = "fortune", c = {} }, { d = "jinx", to = "weak", c = { FR, MK } }, { d = "jinx", to = "weak", c = {} } }
+b = {}
+b[1] = show(AR.RulesBare(mine))
+-- (the bare line taken out: nothing)
+b[2] = show(AR.RulesBare({ mine[1], mine[2], mine[3], mine[4] }))
+-- (the bare one FIRST: the conditions under it are merely never needed; not this mark)
+b[3] = show(AR.RulesBare({ mine[5], mine[4] }))
+-- (another choice of whom: a plan, not a slip)
+b[4] = show(AR.RulesBare({ mine[4], { d = "jinx", to = "strong", c = {} } }))
+-- (another ability between them, and two lines that ask: both named, in their places)
+b[5] = show(AR.RulesBare({ mine[4], { d = "omen", to = "weak", c = {} }, { d = "jinx", to = "weak", c = { HM } }, { d = "jinx", to = "weak", c = {} } }))
+-- (Attacks are never marked by it; nor a line with conditions of its own)
+b[6] = show(AR.RulesBare({ mine[1], mine[2] })); b[7] = show(AR.RulesBare({ mine[4], { d = "jinx", to = "weak", c = { HM } } }))
+-- (as listed: under an Attack that always fits both are never reached, and that is said instead)
+b[8] = show(AR.RulesBare(mine, true)); b[9] = show(AR.RulesBare({ mine[4], mine[5], mine[2] }, true))
+bare156 = table.concat(b, " | ")
+-- on the page
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows
+a.deck = {}; a.party = {}; a.back = {}
+c = AR.Add(a, { id = 103, q = 5 }, true)
+AR.AbilGive(a, AR.AbilNew(a, "jinx"), nil, nil, c)
+c.r = { mine[1], mine[2], mine[4], mine[5] }; S.pin = c.u; AR:Refresh()
+function W6(i) local r = RW[i]; return tostring(r.warnWhy) .. ":" .. (type(r.warnBy) == "table" and table.concat(r.warnBy, "+") or tostring(r.warnBy)) end
+page156 = { W6(1), W6(2), W6(3), W6(4), RW[4].act.alpha, RW[4].num.color[1] == 0.95 and RW[4].num.color[2] == 0.76, RW[3].num.color[1] ~= 0.95, RW[4].cardEdge.c[1] == 0.95 and RW[4].cardEdge.c[4] == 0.6, RW[3].cardEdge.c[1] ~= 0.95 }
+tip156 = (function() local t = AR.RuleGripTip(RW[4]); return t[1][1] .. " / " .. t[2][1] .. " / " .. t[#t][1] .. " / " .. string.format("%.2f", t[1][2]) end)()
+two = { d = "jinx", to = "weak", c = { HM } }
+c.r = { mine[4], two, mine[5] }; AR:Refresh(); tipTwo = AR.RuleGripTip(RW[3])[2][1]
+-- (the front row's own mark comes first; a rule never reached says that)
+c.r = { mine[4] }; AR:Refresh(); clean = W6(1)
+AR.RULE_BARE = nil; c.r = { mine[1], mine[2], mine[4], mine[5] }; AR:Refresh(); offPage = W6(4)
+-- THE BAR AND THE CARDS (the same build)
+RB = RW[1].host
+short = { RB.thumb.shown == true, RW[1].zone.point[1], RW[1].zone.point[4], RB.thumb.parent == RB.ink, RB.ink.flevel - RW[1].zone.flevel }
+c.r = {}; for i = 1, 16 do c.r[i] = { d = "strike", to = "weak", c = { HM } } end; AR:Refresh()
+long = { RB.thumb.shown, RW[1].zone.point[4], RW[2].zone.point[4], RB.thumb.point[1], RB.thumb.point[4], RB.thumb.w, RW[1].zone.points[#RW[1].zone.points - 1][4], RW[1].x.point[4] }
+c.r = { mine[1] }; AR:Refresh(); again = { RB.thumb.shown == true, RW[1].zone.point[4] }
+keepRC = AR.RULE_CARD.bar; AR.RULE_CARD.bar = nil; AR.RULE_CARD.barX = nil; c.r = {}; for i = 1, 16 do c.r[i] = { d = "strike", to = "weak", c = { HM } } end; AR:Refresh()
+old156 = { RW[1].zone.point[4], RB.thumb.point[4] }
+""")
+check('156a fresh() keeps the mark off for the older checks, and off nothing is found',
+      l145('off156', 2, we_) == [True, True] and we_('RULE_BARE') is True, l145('off156', 2, we_))
+check('156b THE RULE: the player\'s own plan: the bare Jinx (line 5) is named, with the line whose conditions it undoes (4); taken out, nothing; a bare line ABOVE the one that asks is not this; another choice of whom is a plan; two lines that ask are both named, another ability between them changes nothing; an Attack is never marked, nor a line with conditions of its own; as listed, lines under an Attack that always fits are left to that mark',
+      we_('bare156') == '5<4 |  |  |  | 4<1+3 |  |  |  | 2<1', we_('bare156'))
+p156 = l145('page156', 9, we_)
+check('156c ON THE PAGE: that line\'s number and its card\'s border are gold, its menus as bright as ever (it IS used), the line above it unmarked',
+      p156 == ['nil:nil', 'nil:nil', 'nil:nil', 'bare:3', 1, True, True, True, True], p156)
+check('156d pointed at it says so: "No condition", then which line it stands in for; two such lines are both named',
+      we_('tip156') == 'No condition / Used whenever rule 3 does not fit / Drag to reorder / 0.95' and we_('tipTwo') == 'Used whenever rules 1 and 2 do not fit' and we_('clean') == 'nil:nil' and we_('offPage') == 'nil:nil',
+      (we_('tip156'), we_('tipTwo'), we_('clean'), we_('offPage')))
+check('156e THE PLAN\'S BAR IS NOT UNDER THE RULES\' CARDS ("scrollbar is behind the rules once it needs to scroll"): it is drawn on the layer over the cards; a list that fits has no bar and its cards reach to 4 from the box\'s edge; one that scrolls has the bar 2 from the edge, 3 wide, and every card ends 8 from it (3 clear of the bar), their left edge and their buttons where they were; back to 4 when it fits again; without the two numbers, as it was',
+      l145('short', 5, we_) == [False, 'TOPRIGHT', -4, True, 1] and l145('long', 8, we_) == [True, -8, -8, 'TOPRIGHT', -2, 3, 4, -9] and l145('again', 2, we_) == [False, -4] and l145('old156', 2, we_) == [-4, -3],
+      (l145('short', 5, we_), l145('long', 8, we_), l145('again', 2, we_), l145('old156', 2, we_)))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
