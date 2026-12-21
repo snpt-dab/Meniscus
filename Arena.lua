@@ -7791,7 +7791,36 @@ function AR.AbilRows(d, title, f, lv)
         local at = (G.next and ab.grow.lv - (lv or 1) == 1) and G.next or ("+" .. (ab.grow.lv - 1) .. ": ")
         for _, l in ipairs(AR.GrowSays(d, f, ab.grow.lv)) do row(blank, at .. l[1], { 0.5, 0.5, 0.54 }) end
     end
+    local held = AR.HoldLine and AR.HoldLine(d)
+    if held then rows[#rows + 1] = { held, 0.6, 0.6, 0.65 } end
     return rows
+end
+-- AN ABILITY SAYS WHEN IT IS HELD BACK (0.1.1172; AR.HOLD_SAY, nil: no
+-- such line). The player wanted a rule "freeze on hits hardest when target
+-- NOT stunned" so as not to waste the cast; told that the fight already
+-- never uses a stun on an enemy that is stunned or just out of a stun
+-- (`usable` / `artUsable` in AR.Battle), and that a rule picks among those
+-- it can be used on: "we need something that says as much, else we'll
+-- never know it works that way". So the last line of an ability's tooltip
+-- says it, for each ability the fight holds back: the same tests, read off
+-- the same fields. Not said (the tests are longer than a line): what
+-- holds back an ability for an ally. The words: Claude's.
+AR.HOLD_SAY = {
+    stun = "Never used on an enemy stunned or just out of a stun",
+    has = "Never used on an enemy that already has it",
+    mend = "Only used when a card is hurt",
+    guard = "Never used while a card of yours guards",
+}
+function AR.HoldLine(d)
+    local H, ab = AR.HOLD_SAY, AR.ABIL[d or ""]
+    if not (H and ab) then return nil end
+    if d == "mend" then return H.mend end
+    if d == "guard" then return H.guard end
+    local foe = (ab.to or "foe") == "foe"
+    if d == "stun" or (ab.art and ab.stun and foe) then return H.stun end
+    if d == "venom" or d == "bane" or d == "plague" or d == "hex" then return H.has end
+    if ab.art and foe and ab.on and not ab.hit and not ab.stun then return H.has end
+    return nil
 end
 -- A CARD FOUND, PLAYED ON THE SCREEN (0.1.973). The player: "when cards
 -- are acquired, let's have it be a bigger deal, like a level up is, where
@@ -10654,8 +10683,15 @@ local function makeAbilCard(parent)
     return b
 end
 local function fillAbilCard(b, item, own)
-    -- (no weapon's left on it: AR.ArmFill draws one after this)
+    -- (no weapon's left on it: AR.ArmFill draws one after this; nor a
+    -- relic's: AR.RelicFill)
     b.arm, b.armSlot = nil, nil
+    if b.relic or b.relicCrop then
+        b.relic, b.isWorn = nil, nil
+        if b.relicCrop then b.icon:SetTexCoord(0, 1, 0, 1) end
+        b.relicCrop = nil
+        if b.worn then b.worn:Hide() end
+    end
     local ab = item and AR.ABIL[item.d]
     if not ab then item = nil end
     local mk = item and AR.MARK[item.d]
@@ -10983,6 +11019,7 @@ function AR.AttackFace(b, f)
     end
 end
 function AR.AbilTip(b)
+    if b and b.relic then return AR.RelicTileTip(b) end
     if b and (b.arm or b.armSlot) then return AR.ArmTip(b) end
     if b and b.isAttack then return AR.ShowTip(b, AR.AttackRows((AR.TipCaster(b)))) end
     local item = b and b.item
@@ -12355,7 +12392,8 @@ function AR:Refresh()
     -- (the player's own words for how stamina comes back, while some card
     -- is short of it; green while you are resting)
     win.deckLabel:SetText("YOUR DECK  " .. hex(T.text) .. #a.deck .. "|r"
-        .. (short > 0 and ("   " .. (AR.resting == true and (hex(GREEN) .. "resting|r") or (AR.REST_ANY and "recovering" or "rest to recover"))) or ""))
+        .. ((short > 0 and not AR.REST_MARK) and ("   " .. (AR.resting == true and (hex(GREEN) .. "resting|r") or (AR.REST_ANY and "recovering" or "rest to recover"))) or ""))
+    pcall(AR.RestMarkSync, short)
     win.finds:SetText("Cards are found on kills, talks and in groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found."
         .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or "")
         .. (a.pts > 0 and ("  " .. hex(GOLD) .. AR.Ico(AR.POINT.icon, GOLD, 10) .. " " .. a.pts .. "|r") or ""))
@@ -13140,22 +13178,67 @@ AR.INV_ONE = { armsFirst = true }
 -- of weapon or the school where it names one; nothing: everything)
 function AR.InvKey(key)
     if key == "abils" or key == "arms" then return key end
+    if key == "relics" and AR.RELIC_TILES and AR.RELICS then return key end
     if AR.SCHOOL[key or ""] then return "abils", key end
     if AR.ARM[key or ""] then return "arms", key end
     return nil
 end
 function AR.InvList(a, key)
     local which, sub = AR.InvKey(key)
-    local arms = which ~= "abils" and AR.ArmList(a, sub) or {}
-    local abils = which ~= "arms" and AR.AbilList(a, sub) or {}
+    local arms = (which ~= "abils" and which ~= "relics") and AR.ArmList(a, sub) or {}
+    local abils = (which ~= "arms" and which ~= "relics") and AR.AbilList(a, sub) or {}
+    -- (the relics you have lead the grid, with nothing filtered: AR.RELIC_TILES)
+    local relics = (which == nil or which == "relics") and AR.RelicList and AR.RelicList(a) or {}
     local first, last = arms, abils
     if not (AR.INV_ONE and AR.INV_ONE.armsFirst) then first, last = abils, arms end
     local list = {}
+    for _, x in ipairs(relics) do list[#list + 1] = x end
     for _, x in ipairs(first) do list[#list + 1] = x end
     for _, x in ipairs(last) do list[#list + 1] = x end
-    return list, #arms, #abils
+    return list, #arms, #abils, #relics
 end
 AR.INV_FILTER = {}
+-- A HEARTH IN THE DECK'S HEADING (0.1.1172; AR.REST_MARK, nil: the words
+-- "resting" / "recovering" after the deck's count, as before). The player,
+-- with a picture of the heading in the narrower deck (0.1.1168): "what's
+-- this green font behind the Clear slots button?" It was "resting", for
+-- which the heading has no room any more. So while some card is short of
+-- vigor a hearth stands after the count: green while you are resting, dim
+-- while not; pointed at, it says which and that an inn or a city is
+-- quicker. The picture and the words: Claude's.
+AR.REST_MARK = { icon = "micro_hearth", size = 10, gap = 6 }
+function AR.RestMarkSync(short)
+    local RM = AR.REST_MARK
+    if not (win and win.deckLabel) then return false end
+    local m = win.restMark
+    if not RM then
+        if m then m:Hide() end
+        return false
+    end
+    if not m then
+        m = CreateFrame("Frame", nil, win.deckSide or win)
+        m:SetSize(RM.size, RM.size)
+        m:SetPoint("LEFT", win.deckLabel, "RIGHT", RM.gap, 0)
+        m:SetFrameLevel(win:GetFrameLevel() + 3)
+        m.pic = m:CreateTexture(nil, "ARTWORK")
+        m.pic:SetAllPoints(m)
+        m.pic:SetTexture(AR.Art() .. RM.icon .. ".tga")
+        m:EnableMouse(true)
+        m:SetScript("OnEnter", function(self)
+            local on = self.resting
+            AR.ShowTip(self, { { on and "Resting" or (AR.REST_ANY and "Recovering" or "Rest to recover"), on and GREEN[1] or 1, on and GREEN[2] or 1, on and GREEN[3] or 1 },
+                { "Vigor comes back faster in an inn or a city", 0.6, 0.6, 0.65 } })
+        end)
+        m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        win.restMark = m
+    end
+    local on = AR.resting == true
+    m.resting = on
+    m:SetShown(plain(short) and short > 0)
+    local c = on and GREEN or T.textDim
+    m.pic:SetVertexColor(c[1], c[2], c[3], on and 1 or 0.8)
+    return true
+end
 function AR.InvFilterOpts(a)
     local F, n = AR.INV_FILTER, 0
     local by, na, wb, nw = {}, 0, {}, 0
@@ -13168,7 +13251,9 @@ function AR.InvFilterOpts(a)
         F[n] = F[n] or {}
         F[n].key, F[n].label = key, label
     end
-    add("all", "All  " .. (na + nw))
+    local nr = (a and AR.RelicList) and #AR.RelicList(a) or 0
+    add("all", "All  " .. (na + nw + nr))
+    if nr > 0 or S.ifilter == "relics" then add("relics", "Relics  " .. nr) end
     add("arms", "Weapons  " .. nw)
     add("abils", "Abilities  " .. na)
     for _, k in ipairs(AR.ARMS.order) do
@@ -17878,7 +17963,7 @@ local function build()
     -- (a column fewer where the talisman's slot stands at the grid's right: AR.RELIC_SLOT)
     -- (the relic's slot takes the last column: never more columns beside
     -- it than the side holds less one)
-    win.tray.slotted = (AR.RELIC_SLOT and AR.RELICS and plain(AR.RELIC_SLOT.cols)) and true or false
+    win.tray.slotted = (not AR.RELIC_TILES and AR.RELIC_SLOT and AR.RELICS and plain(AR.RELIC_SLOT.cols)) and true or false
     win.tray.cols = win.tray.slotted and min(AR.RELIC_SLOT.cols, TRAY_COLS - 1) or TRAY_COLS
     for n = 1, win.tray.cols * TRAY_ROWS do
         local b = makeAbilCard(win.tray)
@@ -17891,12 +17976,15 @@ local function build()
                 if button ~= "RightButton" then AR.TurnPick(self.opt) end
                 return
             end
+            -- (a relic: carried or put down where it lies, AR.RELIC_TILES)
+            if self.relic then AR:RelicToggle(self.relic) return end
             if button == "RightButton" and self.arm then AR:ArmQuick(self.arm) return end
             if button == "RightButton" and self.item then AR:AbilQuick(self.item) return end
             -- (the plain click: discard it? AR.DiscardAsk, 0.1.1093)
             if button ~= "RightButton" and (self.arm or self.item) then AR:DiscardAsk(self.arm and "arm" or "abil", self.arm or self.item, self) end
         end)
         b:SetScript("OnDragStart", function(self)
+            if self.relic then return end
             if self.arm and not self.opt then AR:ArmDragStart(self.arm, nil) return end
             if self.item and not self.opt then AR:AbilDragStart(self.item, nil, nil) end
         end)
@@ -18801,7 +18889,9 @@ function AR.InvTray(a)
     for n, b in ipairs(win.tray.cards) do
         local x = list[S.atop * AR.TrayCols() + n]
         b:SetShown(x ~= nil)
-        if type(x) == "table" and x.d == nil and AR.ARM[x.k or ""] then
+        if type(x) == "table" and x.relic then
+            AR.RelicFill(b, x.relic, AR.RelicWorn(a) == x.relic)
+        elseif type(x) == "table" and x.d == nil and AR.ARM[x.k or ""] then
             fillAbilCard(b, nil)
             AR.ArmFill(b, x)
         else
@@ -20738,6 +20828,86 @@ end
 -- "Talisman" (0.1.1162); the player, a build on: "sorry, i switched to
 -- Talisman at some point. i like Relic better." So it is a relic everywhere.
 AR.RELIC_SLOT = { cols = 4, icon = 36, top = 12 }
+-- A RELIC LIES IN THE INVENTORY AND IS EQUIPPED WHERE IT LIES (0.1.1172;
+-- AR.RELIC_TILES, nil: the slot above). The player, of the slot's empty
+-- lower half, offered a slot one tile high: "maybe have it as an immovable
+-- inventory item with an "equipped" border or icon on it. instead of
+-- dragging it to equip on a card, it's toggled to "equipped" right in the
+-- inventory bucket?" So there is no slot: the grid has its fourth column
+-- back (eight tiles), the relics you have lead it as tiles (the filter has
+-- "Relics"), a click on one equips it for the party (a gold border and a
+-- check mark; one at a time) and a click on that one puts it down. A
+-- relic's tile is not dragged and not discarded. Between fights and not
+-- with a party locked in, as before. What is lost with the menu: the
+-- bosses' names standing in for relics not yet won. A relic's one-word
+-- name on its tile (`short`), the mark and the tooltip's words: Claude's.
+AR.RELIC_TILES = { check = 10, dim = { 0.5, 0.5, 0.56 } }
+AR.RELICS.collar.short, AR.RELICS.compass.short, AR.RELICS.banner.short, AR.RELICS.charm.short = "Collar", "Compass", "Banner", "Charm"
+function AR.RelicList(a)
+    local out = {}
+    if not (AR.RELIC_TILES and AR.RELICS and type(a) == "table") then return out end
+    for _, k in ipairs(AR.RELIC_ORDER) do
+        if AR.RelicHas(a, k) then out[#out + 1] = { relic = k } end
+    end
+    return out
+end
+function AR.RelicFill(b, k, worn)
+    local RT, R = AR.RELIC_TILES, AR.RELICS and AR.RELICS[k or ""] or nil
+    fillAbilCard(b, nil)
+    if not (RT and R) then return false end
+    b.relic = k
+    local c = worn and GOLD or RT.dim
+    b.head:Show()
+    b.disc:Show()
+    b.plus:Hide()
+    b.relicCrop = true
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if b.icon:SetTexture(AR.RelicIcon(k)) == false then
+        b.icon:SetTexCoord(0, 1, 0, 1)
+        b.icon:SetTexture(AR.Art() .. "micro_legacy.tga")
+    end
+    b.icon:SetVertexColor(1, 1, 1, 1)
+    b.icon:Show()
+    b.name:SetText(R.short or R.name)
+    b.name:SetTextColor(T.text[1], T.text[2], T.text[3])
+    b.lvl:SetText("")
+    pcall(AR.AbilHead, b, b.head:GetWidth())
+    local k1, k2 = worn and 0.9 or 0.45, worn and 0.32 or 0.26
+    b.edge(c[1] * k1, c[2] * k1, c[3] * k1, 1)
+    b.band(c[1] * k2, c[2] * k2, c[3] * k2, 1)
+    b.flat:SetColorTexture(c[1] * k2, c[2] * k2, c[3] * k2, 1)
+    -- (the mark of the one equipped: a check, in gold, in the tile's corner)
+    if worn and not b.worn then
+        b.worn = b:CreateTexture(nil, "OVERLAY")
+        b.worn:SetSize(RT.check, RT.check)
+        b.worn:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 4)
+        b.worn:SetTexture(AR.Art() .. "micro_check.tga")
+        b.worn:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    end
+    if b.worn then b.worn:SetShown(worn and true or false) end
+    b.isWorn = worn and true or false
+    return true
+end
+function AR.RelicTileTip(b)
+    local k = b and b.relic
+    local R = k and AR.RELICS and AR.RELICS[k]
+    if not R then return false end
+    local a = AR.Bank()
+    local worn = a and AR.RelicWorn(a) == k
+    return AR.ShowTip(b, { { R.name, GOLD[1], GOLD[2], GOLD[3] }, { R.line, 0.86, 0.86, 0.9 },
+        worn and { "Equipped", GREEN[1], GREEN[2], GREEN[3] } or { "Click to equip", 0.5, 0.5, 0.54 } })
+end
+-- (a click on a relic's tile: equipped, or put down if it is the one)
+function AR:RelicToggle(k)
+    local a = AR.Bank()
+    if not a or not AR.RELICS or not AR.RelicHas(a, k) then return false end
+    if S.state ~= "ready" or AR.Locked(a) then
+        AR.Sound("no")
+        return false
+    end
+    self:RelicPick(AR.RelicWorn(a) == k and "none" or k)
+    return true
+end
 function AR.TrayCols()
     return (win and win.tray and win.tray.cols) or TRAY_COLS
 end
@@ -20806,6 +20976,8 @@ function AR.RelicSlotSync()
 end
 function AR.RelicMake()
     if not win or win.relic or not AR.RELICS then return end
+    -- (no slot and no square: the relics are tiles of the inventory)
+    if AR.RELIC_TILES then return end
     if AR.RELIC_SLOT and win.tray and (win.tray.slotted or win.tray.cols == AR.RELIC_SLOT.cols) then
         AR.RelicSlotMake()
         return

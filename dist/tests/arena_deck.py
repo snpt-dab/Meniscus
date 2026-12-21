@@ -367,7 +367,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -6727,7 +6727,7 @@ AR:Go(); win.go.onClick()
 """)
 GUIDE49 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('49m the guide says it: the list of rules is added to, taken from and reordered, abilities are tried first and a Strike rule says whom a plain attack goes for, the menu that has rules tried as listed, and what is then never used and how that shows; nothing of a tier holding more rules; the number on the gauge; FRONT ROW on an ability\'s card',
-      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule is dragged by the dots before its number onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. Copy from, over the rules, gives the card another card's rules that it can use; rules of its own are asked for twice. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE49
+      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule is dragged by the dots before its number onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. Copy from, over the rules, gives the card another card's rules that it can use; rules of its own are asked for twice. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. An ability is never used where it would do nothing (a stun on a stunned enemy, a mend with nobody hurt), and its tooltip's last line says so. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE49
       and "holds more rules" not in GUIDE49 and "Keep such a rule last" not in GUIDE49 and "a higher tier is a little stronger, rises to a higher level, and earns extra points as it levels." in GUIDE49
       and "The number on a card's gauge is the health it has left." in GUIDE49 and "An ability that needs its card in the front row says FRONT ROW." in GUIDE49)
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
@@ -14959,6 +14959,111 @@ check('149j A CONDITION stands inside its rule\'s card: the card 22 taller, the 
 check('149k THE LEVEL ON A CARD OF THE BOARD is the number alone in a disc 18 across, and the name has the room (to 24 from the banner\'s right, was 46); a boss\'s card still says BOSS in its pill; switched off, "Lv 1" in its pill of 40',
       l145('disc', 5, re0) == ['1', 18, 18, 'RIGHT', -24] and l145('boss', 3, re0) == ['BOSS', 40, -46] and l145('pill', 3, re0) == ['Lv 1', 40, -46], (l145('disc', 5, re0), l145('pill', 3, re0), l145('boss', 3, re0)))
 
+# 150. A RELIC IS A TILE OF THE INVENTORY, EQUIPPED WHERE IT LIES; A HEARTH IN THE DECK'S HEADING; AN ABILITY SAYS WHEN IT IS HELD BACK (0.1.1172). The player: "what's this green font behind the Clear slots button?" (the word "resting", which the narrower heading has no room for); of the relic's slot: "maybe have it as an immovable inventory item with an "equipped" border or icon on it. instead of dragging it to equip on a card, it's toggled to "equipped" right in the inventory bucket?"; told that a stun is already never used on a stunned enemy: "we need something that says as much, else we'll never know it works that way". The older checks run with all three off (fresh()).
+tv = fresh(ZB, three=False, two=True)
+ve0, vx = tv.eval, tv.execute
+vx(r"""
+function K(v) return function() return v end end
+function fr(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function foes(...) return { pack = true, name = "Test pack", key = "t", list = { ... } } end
+function C2(name, ds, rules, hp, atk, row, agi) local keys = {}; for _, x in ipairs(ds) do keys[AR.ABIL[x] and AR.ABIL[x].key or x] = true end; return fr(name, hp or 1000, atk or 100, row or "front", agi or 20, keys, rules) end
+function E(name, row, hp, atk, keys, agi) return fr(name or "E", hp or 100000, atk or 60, row or "front", agi or 30, keys) end
+function did(res, a) local out = {}; for _, e in ipairs(res.events) do if e.a == a and (e.k == "hit" or e.k == "spell" or e.k == "miss" or e.k == "use" or e.k == "guard" or e.k == "mend") then out[#out + 1] = (e.d or e.k) end end; return table.concat(out, " ") end
+function list(t) local o = {}; for i, x in ipairs(t or {}) do o[i] = tostring(x) end; return table.concat(o, ",") end
+knob150 = { AR.RELIC_TILES == nil, AR.REST_MARK == nil, AR.HOLD_SAY == nil, AR.HoldLine("freeze") == nil, AR.InvKey("relics") == nil, type(RELIC_TILES), type(REST_MARK), type(HOLD_SAY) }
+AR.RELICS = RELICS; AR.RELICS.charm = CHARM; AR.RELIC_ORDER[#AR.RELIC_ORDER + 1] = "charm"; AR.RELIC_SLOT = RELIC_SLOT; AR.INV_ONE = INV_ONE; AR.REST_ANY = REST_ANY
+offList = #AR.RelicList({ relics = { charm = true } })
+AR.RELIC_TILES = RELIC_TILES; AR.REST_MARK = REST_MARK; AR.HOLD_SAY = HOLD_SAY
+-- (when it is held back)
+H = AR.HOLD_SAY
+hold = { AR.HoldLine("stun") == H.stun, AR.HoldLine("freeze") == H.stun, AR.HoldLine("ram") == H.stun, AR.HoldLine("daze") == H.stun, AR.HoldLine("venom") == H.has, AR.HoldLine("hex") == H.has, AR.HoldLine("mend") == H.mend, AR.HoldLine("guard") == H.guard, AR.HoldLine("strike") == nil, AR.HoldLine("bolt") == nil, AR.HoldLine("nosuch") == nil }
+onOnly = {}; for d, ab in pairs(AR.ABIL) do if ab.art and (ab.to or "foe") == "foe" and ab.on and not ab.hit and not ab.stun then onOnly[#onOnly + 1] = AR.HoldLine(d) == H.has end end
+allOn = #onOnly > 0; for _, v in ipairs(onOnly) do if not v then allOn = false end end
+hitArts = true; for d, ab in pairs(AR.ABIL) do if ab.art and (ab.to or "foe") == "foe" and ab.hit and not ab.stun and AR.HoldLine(d) ~= nil then hitArts = false end end
+rowsF = AR.AbilRows("freeze", "Freeze"); lastF = rowsF[#rowsF][1]
+AR.HOLD_SAY = nil; rowsOff = AR.AbilRows("freeze", "Freeze"); lastOff = rowsOff[#rowsOff][1]; nOff = #rowsOff; AR.HOLD_SAY = HOLD_SAY
+-- (and it is true: two cards with Freeze and one enemy; the quicker freezes it, the other may not)
+fz = { { d = "freeze", c = {} }, { d = "strike", c = {} } }
+was = AR.ROUNDS; AR.ROUNDS = 1
+r1 = AR.Battle({ C2("A", { "freeze" }, fz, nil, nil, nil, 40), C2("B", { "freeze" }, fz, nil, nil, nil, 20), fr("D", 1, 1e9, "back", 99, nil, { { d = "withdraw", c = {} } }) }, foes(E("X")), K(0.5), true)
+AR.ROUNDS = was
+stunned = false; for _, e in ipairs(r1.events) do if e.k == "stun" then stunned = true end end
+fight = { did(r1, 1), did(r1, 2), stunned }
+-- (the window: no slot, the fourth column back)
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); TC = win.tray.cards; S = AR.S or S
+a.deck = {}; a.party = {}; a.back = {}; a.arms = {}
+c1 = AR.Add(a, { pc = { n = "Pal One", c = "WARRIOR", l = 9 } }, true)
+a.abils = { { u = 901, d = "expose", lv = 1, xp = 0 }, { u = 902, d = "gash", lv = 1, xp = 0 } }
+a.arms = { { u = 911, id = 101, k = "sword", p = 2, n = "Old Blade" } }
+a.relics = { charm = true, collar = true }; a.relic = "charm"
+AR:Refresh()
+tray = { win.tray.cols, win.tray.slotted, #TC, win.relicSlot == nil, win.relic == nil }
+L0, nw, na, nr = AR.InvList(a, nil)
+lists = { #L0, L0[1].relic, L0[2].relic, L0[3].k, nr, #AR.InvList(a, "relics"), #AR.InvList(a, "abils"), AR.InvKey("relics") }
+opts = {}; for _, o in ipairs(AR.InvFilterOpts(a)) do opts[#opts + 1] = o.key .. "=" .. o.label end; opts = table.concat(opts, ";")
+function tile(b) return tostring(b.relic) .. ":" .. tostring(b.name.text) .. ":" .. tostring(b.isWorn) .. ":" .. tostring(b.worn ~= nil and b.worn.shown == true) .. ":" .. tostring(b.item and b.item.d) end
+t0 = { tile(TC[1]), tile(TC[2]), tile(TC[4]), TC[1].icon.file, TC[2].worn and TC[2].worn.file, TC[2].worn and TC[2].worn.w }
+edge = { TC[1].edge.c[1], TC[2].edge.c[1], TC[2].edge.c[3] }
+function tipOn(b) GameTooltip.text, GameTooltip.lines = nil, nil; b.scripts.OnEnter(b); return tostring(GameTooltip.text) .. " | " .. table.concat(GameTooltip.lines or {}, " | ") end
+tips = { tipOn(TC[1]), tipOn(TC[2]) }
+-- (a click equips; a click on the one equipped puts it down; no drag)
+TC[1].scripts.OnDragStart(TC[1]); drag = { S.wdrag == nil, S.adrag == nil, win.aghost.shown == true }
+TC[1].scripts.OnClick(TC[1], "LeftButton"); t1 = { a.relic, tile(TC[1]), tile(TC[2]) }
+TC[1].scripts.OnClick(TC[1], "RightButton"); t2 = { tostring(a.relic), tile(TC[1]), tile(TC[2]) }
+-- (not while a fight is on)
+st0 = S.state; S.state = "fight"; got3 = AR:RelicToggle("charm"); t3 = { got3, tostring(a.relic) }; S.state = st0
+got4 = AR:RelicToggle("banner"); t4 = { got4, tostring(a.relic) }
+TC[2].scripts.OnClick(TC[2], "LeftButton"); t5 = { a.relic }
+-- (a tile that showed a relic shows an ability again as it was)
+AR:AbilFilter("abils"); t6 = { tile(TC[1]), TC[1].relicCrop == nil, TC[3].shown == true, tile(TC[2]) }
+AR:AbilFilter("relics"); t7 = { tile(TC[1]), tile(TC[2]), TC[3].shown == true }
+AR:AbilFilter("all")
+-- (the hearth)
+RM = win.restMark
+rest0 = { RM ~= nil, RM and RM.shown == true, win.deckLabel.text }
+c1.st = 1; AR.resting = false; AR:Refresh(); RM = win.restMark
+rest1 = { RM.shown, RM.pic.file, RM.w, RM.point[1], RM.point[2] == win.deckLabel, RM.point[3], RM.point[4], win.deckLabel.text, tipOn(RM), RM.pic.vcolor[2] }
+AR.resting = true; AR:Refresh()
+rest2 = { RM.shown, tipOn(RM), RM.pic.vcolor[1] < RM.pic.vcolor[2], win.deckLabel.text }
+AR.REST_MARK = nil; AR:Refresh(); rest3 = { RM.shown == true, win.deckLabel.text:find("resting", 1, true) ~= nil }
+AR.resting = false
+""")
+check('150a THE SWITCHES: fresh() keeps all three off for the older checks (no relic tiles, no hearth, no line); with the tiles off nothing is listed',
+      l145('knob150', 8, ve0) == [True, True, True, True, True, 'table', 'table', 'table'] and ve0('offList') == 0, (l145('knob150', 8, ve0), ve0('offList')))
+check('150b WHEN AN ABILITY IS HELD BACK: every stun says so (Stun, Freeze, Ram, Daze), Venom and Hex say an enemy that has it, Mend and Guard their own; an attack, a Bolt and no ability say nothing',
+      l145('hold', 11, ve0) == [True] * 11, l145('hold', 11, ve0))
+check('150c ... read off the fields the fight reads: every ability that only leaves an effect on an enemy says "already has it"; none that also hits does (a hit is a hit whatever it leaves)',
+      ve0('allOn') is True and ve0('hitArts') is True, (ve0('allOn'), ve0('hitArts')))
+check('150d THE TOOLTIP\'S LAST LINE says it; switched off, the tooltip is a line shorter and ends as before',
+      ve0('lastF') == 'Never used on an enemy stunned or just out of a stun' and ve0('#rowsF') == ve0('nOff') + 1 and ve0('lastOff') != ve0('lastF'), (ve0('lastF'), ve0('lastOff')))
+check('150e AND IT IS TRUE: two cards with Freeze first and one enemy: the quicker freezes it and it is stunned; the other does not freeze it too, it attacks',
+      l145('fight', 3, ve0) == ['freeze', 'hit', True], l145('fight', 3, ve0))
+check('150f NO SLOT: the inventory has its fourth column back (eight tiles), neither the slot nor the old square is made',
+      l145('tray', 5, ve0) == [4, False, 8, True, True], l145('tray', 5, ve0))
+check('150g THE RELICS YOU HAVE LEAD THE GRID (in their order), then the weapon and the abilities; the filter has "Relics 2" and All counts them; under Abilities none',
+      l145('lists', 8, ve0) == [5, 'collar', 'charm', 'sword', 2, 2, 2, 'relics'] and ve0('opts').startswith('all=All  5;relics=Relics  2;arms=Weapons  1;abils=Abilities  2'), (l145('lists', 8, ve0), ve0('opts')))
+t0 = l145('t0', 6, ve0)
+check('150h A RELIC\'S TILE: its one-word name and its own picture; the one equipped has a check mark of 10 in gold',
+      t0[:3] == ['collar:Collar:false:false:nil', 'charm:Charm:true:true:nil', 'nil:Expose:nil:false:expose'] and 'inv_jewelry_necklace_02' in str(t0[3]) and str(t0[4]).endswith('micro_check.tga') and t0[5] == 10, t0)
+e150 = l145('edge', 3, ve0)
+check('150i ... and a gold border, the others a dull one', e150[1] > e150[0] + 0.3 and e150[1] > e150[2] + 0.3, e150)
+check('150j THE TOOLTIP: the relic\'s name, what it does, and "Click to equip" or "Equipped"',
+      l145('tips', 2, ve0) == ["Chief's Collar | Once a fight, your first card to fall stands again at a quarter health | Click to equip", "Wayfarer's Charm | Your cards take 20% less from Venom and Grave | Equipped"], l145('tips', 2, ve0))
+check('150k A RELIC\'S TILE IS NOT DRAGGED: nothing is carried', l145('drag', 3, ve0) == [True, True, False], l145('drag', 3, ve0))
+check('150l A CLICK EQUIPS IT, and the one that was is no longer marked; a click on the one equipped (either button) puts it down',
+      l145('t1', 3, ve0) == ['collar', 'collar:Collar:true:true:nil', 'charm:Charm:false:false:nil'] and l145('t2', 3, ve0) == ['nil', 'collar:Collar:false:false:nil', 'charm:Charm:false:false:nil'], (l145('t1', 3, ve0), l145('t2', 3, ve0)))
+check('150m NOT IN A FIGHT, and not a relic you do not have; then the other tile\'s click equips that one',
+      l145('t3', 2, ve0) == [False, 'nil'] and l145('t4', 2, ve0) == [False, 'nil'] and ve0('t5[1]') == 'charm', (l145('t3', 2, ve0), l145('t4', 2, ve0), ve0('t5[1]')))
+check('150n A TILE THAT SHOWED A RELIC shows an ability as it was (no mark, its picture whole); under "Relics" only the two',
+      l145('t6', 4, ve0) == ['nil:Expose:nil:false:expose', True, False, 'nil:Gash:nil:false:gash']
+      and l145('t7', 3, ve0) == ['collar:Collar:false:false:nil', 'charm:Charm:true:true:nil', False], (l145('t6', 4, ve0), l145('t7', 3, ve0)))
+r1 = l145('rest1', 10, ve0)
+check('150o THE HEARTH: nothing with every card rested; with a card short of vigor a hearth of 10 stands 6 after the deck\'s count, dim, and the heading has no word after the count; pointed at: "Recovering" and that an inn or a city is quicker',
+      ve0('rest0[2]') is not True and r1[:7] == [True, r1[1], 10, 'LEFT', True, 'RIGHT', 6] and str(r1[1]).endswith('micro_hearth.tga') and 'recover' not in r1[7] and 'rest' not in r1[7].lower().replace('your deck', '')
+      and r1[8] == 'Recovering | Vigor comes back faster in an inn or a city', (ve0('rest0[2]'), r1))
+check('150p ... green while you are resting, and it says "Resting"; switched off, no hearth and the word is back',
+      l145('rest2', 3, ve0) == [True, 'Resting | Vigor comes back faster in an inn or a city', True] and 'resting' not in ve0('rest2[4]') and l145('rest3', 2, ve0) == [False, True], (l145('rest2', 4, ve0), l145('rest3', 2, ve0)))
+
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
@@ -14968,7 +15073,7 @@ check('97g the guide says both: a use worth the turns the ability takes to come 
       ' A use is worth the turns the ability takes to come back, so one used seldom grows as fast as one used often.' in GUIDE60 and " A fight's end opens a report: what each card did, a star on the one that did most, and what was won; Continue or a click beside it closes it." in GUIDE60)
 check('96e the guide says Set out and no longer Reveal', 'and press Set out: who you meet is shown' in GUIDE60 and 'Reveal' not in GUIDE60, None)
 check('95c the guide says a mission shows its levels and that Set out asks twice for a party well under', "whether you have met him or not. Its levels stand beside it in the menu, and Set out asks a second click when your party is two levels or more under its first fight. Your cards keep their wounds" in GUIDE60, None)
-check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic, in the Relic slot at the right of the inventory: click it to choose, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
+check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic. The relics you have lie first in the inventory: click one to equip it (a gold border and a check mark it), click it again to put it down, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
 check('92f the guide says a weapon is its first wearer\'s, that a boss pays luck, that a fight at the round stop is fought again, and that an unmet creature hides what it does', "held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear, on" in GUIDE60 and "gives no ability. A boss also pays luck, more the further you press on, and at stake as the weapons are. A fight nobody has won by round 60 is fought again. What a creature you have never met does is hidden until you have fought it once." in GUIDE60, None)
 check('91c the guide says a boss alone enrages, and from when', "or in the place of one that fell. A boss alone enrages instead: from round 20 its attacks land harder with every round." in GUIDE60, None)
 check('90e the guide says that a fight that drags draws more of a pack, and from when', 'and the fight is won when all of them are down. A fight that drags draws more of a pack: from round 20 one more joins as each round begins, in a place the pack left free or in the place of one that fell.' in GUIDE60, None)

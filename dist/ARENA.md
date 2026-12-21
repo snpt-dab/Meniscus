@@ -104,6 +104,41 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A RELIC IS A TILE OF THE INVENTORY; A HEARTH IN THE DECK'S HEADING; AN
+  ABILITY SAYS WHEN IT IS HELD BACK (0.1.1172; tag
+  `stage/before-relic-tiles`). Three things from one message of the
+  player's. (1) "what's this green font behind the Clear slots button?":
+  the word "resting" after the deck's count, which the heading of the
+  narrower deck (0.1.1168) has no room for. `AR.REST_MARK`,
+  `AR.RestMarkSync(short)`, `win.restMark`: while a card is short of vigor
+  a hearth (`micro_hearth`) stands after the count, green while resting,
+  dim while not, with a tooltip; the words are not written. (2) Of the
+  relic's slot, offered one a tile high: "maybe have it as an immovable
+  inventory item with an "equipped" border or icon on it. instead of
+  dragging it to equip on a card, it's toggled to "equipped" right in the
+  inventory bucket?" `AR.RELIC_TILES` (nil: the slot of 0.1.1162),
+  `AR.RelicList(a)`, `AR.RelicFill(b, k, worn)`, `AR.RelicTileTip`,
+  `AR:RelicToggle(k)`, `b.relic` / `b.isWorn` / `b.worn` on a tile, the
+  filter's "Relics", `short` on each relic: no slot and no square are
+  made, the grid has its fourth column (eight tiles), the relics you have
+  lead it, a click (either button) equips one for the party or puts the
+  equipped one down, a relic's tile is neither dragged nor discarded.
+  LOST with the menu: the bosses' names standing in for relics not won.
+  `AR:RelicMenu` is still there for the slot's way. (3) Told that a stun
+  is already never used on a stunned enemy: "we need something that says
+  as much, else we'll never know it works that way". `AR.HOLD_SAY`,
+  `AR.HoldLine(d)`: the last line of an ability's tooltip (AR.AbilRows)
+  for Stun and every ability with `stun` for an enemy, Venom / Bane /
+  Plague / Hex and every ability that only leaves an effect on an enemy,
+  Mend and Guard; read off the fields `usable` / `artUsable` read. NOT
+  said: what holds back an ability for an ally (`helps`), and that Venom
+  and Bane hold each other back (one shared count). The guide says both
+  (the relic sentence reworded, a sentence after "attacks when none can
+  be used"). Checks 150a to 150p (150e is a fight: two cards with Freeze,
+  one enemy, the second does not freeze it too); 20 bugs put back, 19
+  caught after two checks were made stricter, the other a doubled
+  safeguard (a relic's tile holds nothing a drag could carry). UNSEEN IN
+  GAME: all of it; first how a relic's picture sits in the tile's disc.
 - EACH RULE A CARD; A RULE'S GRIP MADE RIGHT; NO GRIP ON A DECK'S ROW;
   THE LEVEL A DISC (0.1.1171; tag `stage/before-rule-cards`). The player,
   with a picture of 0.1.1168: "i don't think we need the grips; we can
