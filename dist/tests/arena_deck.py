@@ -357,6 +357,8 @@ def fresh(before='', three=True, dice=False, design=False):
     r.execute('ROW_TAG = AR.ROW_TAG; AR.ROW_TAG = nil')
     # (and the talisman is the small square after FRONT ROW, the inventory five columns: the slot of 0.1.1162 is section 142's)
     r.execute('RELIC_SLOT = AR.RELIC_SLOT; AR.RELIC_SLOT = nil')
+    # (and every picture is the addon's own: Curios' own outline drawings, since 0.1.1163, are section 143's)
+    r.execute('OUTLINE = AR.OUTLINE; AR.OUTLINE = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -14472,8 +14474,8 @@ check('142a THE KNOB: for the older checks the inventory is five columns with th
 check('142b THE SLOT IS MADE IN THE INVENTORY: eight cards in four columns, no square after FRONT ROW, the slot in the fifth column\'s place: a card\'s gap from the fourth, as wide as a card, from the first row\'s top to the second row\'s bottom, inside the panel, over the tray',
       l142('made', 5) == [8, 4, True, True, 4] and te('gap') == 5 and te('sl.w') == te('c1.w') == 60 and te('inside') is True and te('rows[3]') == te('rows[1]') and te('rows[5]') == te('rows[4]') and te('c5.y') > te('c1.y') and te('c5.x') == te('c1.x') and te('level') is True,
       (l142('made', 5), te('gap'), te('sl.x'), te('sl.w'), te('sl.h'), l142('rows', 5), te('level')))
-check('142c WITH NOTHING CARRIED the slot still stands: headed "Talisman", "None" under a dim mark; pointed at, it says "Talisman"',
-      l142('none', 6) == [True, 'Talisman', 'None', 'Interface/AddOns/Meniscus/Media/micro_legacy.tga', 0.35, True] and 'Talisman' in str(te('noneTip')), (l142('none', 6), te('noneTip')))
+check('142c WITH NOTHING CARRIED the slot still stands: headed "Relic" (first "Talisman"; the player: "i like Relic better"), "None" under a dim mark; pointed at, it says "Relic"',
+      l142('none', 6) == [True, 'Relic', 'None', 'Interface/AddOns/Meniscus/Media/micro_legacy.tga', 0.35, True] and 'Relic' in str(te('noneTip')), (l142('none', 6), te('noneTip')))
 check('142d WITH ONE CARRIED: its picture at full strength and its name, wrapped inside the slot; pointed at, its name and what it does',
       l142('worn', 6) == ["Smuggler's Compass", 'Interface\\Icons\\inv_misc_pocketwatch_01', 1, 'compass', True, 54] and "Smuggler's Compass" in str(te('wornTip')), (l142('worn', 6), te('wornTip')))
 check('142e A CLICK OPENS THE MENU ON THE SLOT with what is carried marked; a pick changes the slot, "None" empties it; no menu with a party locked in',
@@ -14482,6 +14484,54 @@ check('142e A CLICK OPENS THE MENU ON THE SLOT with what is carried marked; a pi
 check('142f THE GRID BESIDE IT: nine abilities show eight, four to a row; the wheel brings the second row up and the ninth with it',
       te('shown0') == 8 and te('shown1') == 5 and te('first1') == 205, (te('shown0'), te('shown1'), te('first1')))
 check('142g AS BEFORE WITH THE KNOB OFF: ten cards in five columns, the square made, no slot', l142('old', 5, te0) == [10, 5, True, True, 5], l142('old', 5, te0))
+
+# 143. CURIOS' OWN ICONS, THIN OUTLINES (0.1.1163). The player, of a mockup drawn with an outline icon set: "i like your icons there - they look better than the ones in the addon already", then: "Redraw what you can, please." Every small picture Curios shows is drawn anew by dist/curio_icons.py into Media/curio/ under the same file name; AR.Art() is the folder a picture is taken from (AR.OUTLINE; nil = the addon's own, the way of every older check). And the slot's word is "Relic" (the player: "i like Relic better").
+tu = fresh(ZB, three=False)
+ue0, ux = tu.eval, tu.execute
+ux(r"""
+knob143 = { AR.OUTLINE == nil, OUTLINE, AR.Art() }
+AR.OUTLINE = OUTLINE; on143 = AR.Art()
+AR.RELIC_SLOT = RELIC_SLOT; AR.RELICS = RELICS
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); TR = win.tray; RS = win.relicSlot
+a.relic = nil; a.abils = { { u = 301, d = "freeze", lv = 1, xp = 0 } }; S.atop = 0; AR:Refresh()
+card = nil; for _, b in ipairs(TR.cards) do if b.shown and b.item then card = card or b end end
+seen = { RS.pic.file, card and card.icon and card.icon.file, AR.Ico("micro_star"), RS.word.text }
+masks = 0; for _, b in ipairs(TR.cards) do for k, v in pairs(b) do if type(v) == "table" and v.file == "Interface/AddOns/Meniscus/Media/circle.tga" then masks = masks + 1 end end end
+-- (the way back)
+AR.OUTLINE = nil; AR:Refresh(); AR.RelicSlotSync()
+back = { RS.pic.file, card and card.icon and card.icon.file, AR.Ico("micro_star") }
+AR.OUTLINE = OUTLINE
+""")
+def l143(name, n):
+    return [ue0('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+M143, C143 = 'Interface/AddOns/Meniscus/Media/', 'Interface/AddOns/Meniscus/Media/curio/'
+check('143a THE KNOB: for the older checks a picture is taken from the addon\'s own folder; the setting is the folder of Curios\' own',
+      l143('knob143', 3) == [True, 'curio/', M143] and ue0('on143') == C143, (l143('knob143', 3), ue0('on143')))
+check('143b ON SCREEN: the slot\'s empty mark, an ability card\'s emblem and a mark written among words all come from Curios\' folder; the slot is headed "Relic"',
+      l143('seen', 2) == [C143 + 'micro_legacy.tga', C143 + 'micro_stat_frost_dmg.tga'] and ('|T' + C143 + 'micro_star.tga:') in ue0('seen[3]') and ue0('seen[4]') == 'Relic', l143('seen', 4))
+check('143c THE WAY BACK: with the knob off the same three are the addon\'s own again',
+      l143('back', 2) == [M143 + 'micro_legacy.tga', M143 + 'micro_stat_frost_dmg.tga'] and ('|T' + M143 + 'micro_star.tga:') in ue0('back[3]'), l143('back', 3))
+SRC143 = io.open(os.path.join(ADDON, 'Arena.lua'), encoding='utf-8').read()
+NAMES143 = set(re.findall(r'micro_([a-z0-9_]+)', SRC143)) | set(re.findall(r'^\s*\{\s*"\w+",\s*"[^"]+",\s*"\w+",\s*"([a-z_0-9]+)",', SRC143, re.M))
+def file143(name):
+    p = os.path.join(ADDON, 'Media', 'curio', 'micro_%s.tga' % name)
+    if not os.path.exists(p): return 'no file'
+    b = open(p, 'rb').read()
+    if b[:18] != bytes([0, 0, 2]) + bytes(9) + bytes([64, 0, 64, 0, 32, 40]) or len(b) != 18 + 64 * 64 * 4: return 'not a 64 by 64 picture of ours'
+    al = b[18 + 3::4]
+    full = sum(1 for v in al if v > 200)
+    edge = sum(1 for i, v in enumerate(al) if v > 0 and (i % 64 in (0, 63) or i // 64 in (0, 63)))
+    if full < 60: return 'next to nothing drawn (%d)' % full
+    if full > 64 * 64 * 0.45: return 'a blob (%d)' % full
+    if edge: return 'runs off the edge (%d)' % edge
+    if not os.path.exists(os.path.join(ADDON, 'Media', 'micro_%s.tga' % name)): return 'no picture of the addon\'s own to go back to'
+    return None
+BAD143 = sorted((n, file143(n)) for n in NAMES143 if file143(n))
+check('143d EVERY PICTURE Arena.lua names (its own words and every ability\'s emblem) has its drawing in Curios\' folder: a 64 by 64 picture, something drawn, no blob, nothing off the edge, and the addon\'s own to go back to',
+      len(NAMES143) >= 90 and BAD143 == [], (len(NAMES143), BAD143[:6]))
+check('143e NOTHING that is no icon moved: the round shapes, the lights and the grain are still asked of the addon\'s own folder, and no picture\'s path is written from that folder any more',
+      ue0('masks') > 0 and len(re.findall(r'MEDIA \.\. "(?:circle|halo|noise|spot)\.tga"', SRC143)) >= 18 and re.findall(r'MEDIA \.\. "micro_', SRC143) == [] and len(re.findall(r'AR\.Art\(\) \.\. ', SRC143)) >= 41,
+      (ue0('masks'), len(re.findall(r'AR\.Art\(\) \.\. ', SRC143))))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
@@ -14492,7 +14542,7 @@ check('97g the guide says both: a use worth the turns the ability takes to come 
       ' A use is worth the turns the ability takes to come back, so one used seldom grows as fast as one used often.' in GUIDE60 and " A fight's end opens a report: what each card did, a star on the one that did most, and what was won; Continue or a click beside it closes it." in GUIDE60)
 check('96e the guide says Set out and no longer Reveal', 'and press Set out: who you meet is shown' in GUIDE60 and 'Reveal' not in GUIDE60, None)
 check('95c the guide says a mission shows its levels and that Set out asks twice for a party well under', "whether you have met him or not. Its levels stand beside it in the menu, and Set out asks a second click when your party is two levels or more under its first fight. Your cards keep their wounds" in GUIDE60, None)
-check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic, in the Talisman slot at the right of the inventory: click it to choose, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
+check('93g the guide says where a relic comes from, where it is chosen and what each of the three does', "A boss beaten for the first time also gives its relic, at stake until you are home. The party carries one relic, in the Relic slot at the right of the inventory: click it to choose, between fights and not on a mission: the Chief's Collar stands your first fallen card up again once a fight, the Smuggler's Compass lets your cards act first in round 1, and the War Banner makes your attacks land harder for each enemy that falls." in GUIDE60, None)
 check('92f the guide says a weapon is its first wearer\'s, that a boss pays luck, that a fight at the round stop is fought again, and that an unmet creature hides what it does', "held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear, on" in GUIDE60 and "gives no ability. A boss also pays luck, more the further you press on, and at stake as the weapons are. A fight nobody has won by round 60 is fought again. What a creature you have never met does is hidden until you have fought it once." in GUIDE60, None)
 check('91c the guide says a boss alone enrages, and from when', "or in the place of one that fell. A boss alone enrages instead: from round 20 its attacks land harder with every round." in GUIDE60, None)
 check('90e the guide says that a fight that drags draws more of a pack, and from when', 'and the fight is won when all of them are down. A fight that drags draws more of a pack: from round 20 one more joins as each round begins, in a place the pack left free or in the place of one that fell.' in GUIDE60, None)

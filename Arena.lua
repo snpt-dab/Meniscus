@@ -7570,13 +7570,30 @@ end
 -- copied. Three seats on the left, the boss on the right; under them the
 -- deck as a list, and the rules of the seat picked.
 local MEDIA = "Interface/AddOns/Meniscus/Media/"
+-- CURIOS' OWN ICONS, THIN OUTLINES (0.1.1163). The player, of a mockup drawn
+-- with an outline icon set: "i like your icons there - they look better than
+-- the ones in the addon already", then "Redraw what you can, please." Every
+-- small picture Curios shows (93 names: stats, suits, schools, effects,
+-- weapons, the abilities' emblems, the controls) is drawn anew by
+-- dist/curio_icons.py into Media/curio/ under the SAME file name, and
+-- AR.Art() is the folder a picture is taken from: that one while AR.OUTLINE
+-- names it, the addon's own otherwise (the way back: AR.OUTLINE = nil). The
+-- rest of the addon keeps its icons. Shapes that are no icon (the round mask,
+-- the lights, the noise) stay on MEDIA. A NEW picture's name needs its
+-- drawing in that script, or it shows as nothing: the test's section 143
+-- looks for a file for every name this file writes.
+AR.OUTLINE = "curio/"
+function AR.Art()
+    if type(AR.OUTLINE) == "string" then return MEDIA .. AR.OUTLINE end
+    return MEDIA
+end
 -- One of the addon's emblems inside a line of words, in a colour (none: the
 -- dim one of words), `size` high (12).
 function AR.Ico(file, c, size)
     if not str(file) then return "" end
     c = type(c) == "table" and c or { 0.6, 0.6, 0.65 }
     size = plain(size) and size or 12
-    return string.format("|T%s%s.tga:%d:%d:0:0:64:64:0:64:0:64:%d:%d:%d|t", MEDIA, (file:gsub("%.tga$", "")), size, size, floor(c[1] * 255), floor(c[2] * 255), floor(c[3] * 255))
+    return string.format("|T%s%s.tga:%d:%d:0:0:64:64:0:64:0:64:%d:%d:%d|t", AR.Art(), (file:gsub("%.tga$", "")), size, size, floor(c[1] * 255), floor(c[2] * 255), floor(c[3] * 255))
 end
 -- AN ABILITY'S TOOLTIP IS ROWS (0.1.1017). Until now its second line held
 -- everything side by side ("Iron · skulls All in front · fist · spiral
@@ -8421,7 +8438,7 @@ function AR.VsPillsFill(p, f, bare)
     for i, b in ipairs(pills) do
         local x = list[i]
         if x then
-            b.glyph:SetTexture(MEDIA .. x.emblem .. ".tga")
+            b.glyph:SetTexture(AR.Art() .. x.emblem .. ".tga")
             b.glyph:SetVertexColor(x.color[1], x.color[2], x.color[3], 1)
             b.num:SetText(x.words)
             local c = (x.n > 0 and RED) or (x.n < 0 and GREEN) or T.textDim
@@ -8542,7 +8559,7 @@ local function setSuit(s, key)
     if s.disc then s.disc:SetShown(suit ~= nil) end
     s.icon:SetShown(suit ~= nil)
     if suit then
-        s.icon:SetTexture(MEDIA .. suit.icon .. ".tga")
+        s.icon:SetTexture(AR.Art() .. suit.icon .. ".tga")
         s.icon:SetVertexColor(suit.color[1], suit.color[2], suit.color[3], 1)
     end
 end
@@ -8646,7 +8663,7 @@ function AR.StatRowMake(c, box)
         ns.RoundedRect(chip, -4, 0, H.h / 2, T.border[1], T.border[2], T.border[3], 1)
         ns.RoundedRect(chip, -3, 1, H.h / 2 - 1, 0.075, 0.075, 0.085, 1)
         chip.glyph = chip:CreateTexture(nil, "ARTWORK")
-        chip.glyph:SetTexture(MEDIA .. P[3])
+        chip.glyph:SetTexture(AR.Art() .. P[3])
         chip.glyph:SetSize(H.icon, H.icon)
         chip.glyph:SetPoint("LEFT", chip, "LEFT", H.left, 0)
         chip.glyph:SetVertexColor(P[2][1], P[2][2], P[2][3], 1)
@@ -8842,7 +8859,7 @@ local function setMarks(c, keys, idle)
         m.icon:SetAlpha(1)
         m.hit:SetShown(mk ~= nil)
         if mk then
-            m.icon:SetTexture(MEDIA .. mk[1] .. ".tga")
+            m.icon:SetTexture(AR.Art() .. mk[1] .. ".tga")
             m.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], m.idle and 0.35 or 1)
         end
         m.lvl, m.from, m.to, m.t, m.dur, m.left = 0, 0, 0, 0, 1, 0
@@ -10499,13 +10516,13 @@ local function makeAbilCard(parent)
         b.lvl:SetPoint("TOPRIGHT", b, "TOPRIGHT", -4, -(AC_HEAD + 4))
     end
     b.lock = b:CreateTexture(nil, "OVERLAY")
-    b.lock:SetTexture(MEDIA .. "micro_bound.tga")
+    b.lock:SetTexture(AR.Art() .. "micro_bound.tga")
     b.lock:SetSize(AR.Dz("icon", 9), AR.Dz("icon", 9))
     b.lock:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -(AC_HEAD + 4))
     b.lock:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
     -- (its foot)
     b.turn = b:CreateTexture(nil, "ARTWORK")
-    b.turn:SetTexture(MEDIA .. "micro_hearth.tga")
+    b.turn:SetTexture(AR.Art() .. "micro_hearth.tga")
     b.turn:SetSize(10, 10)
     local FY = AR.ABIL_FOOT or 5
     b.turn:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 4, FY)
@@ -10555,7 +10572,7 @@ local function fillAbilCard(b, item, own)
     b.icon:SetShown(mk ~= nil)
     local c = sc and sc.color or (mk and mk[2]) or T.textDim
     if mk then
-        b.icon:SetTexture(MEDIA .. mk[1] .. ".tga")
+        b.icon:SetTexture(AR.Art() .. mk[1] .. ".tga")
         b.icon:SetVertexColor(mk[2][1], mk[2][2], mk[2][3], 1)
     end
     b.name:SetText(item and ab.word or "")
@@ -10578,7 +10595,7 @@ local function fillAbilCard(b, item, own)
     -- (the foot: turns, who, stat)
     -- (always on: a check where the rounds to come back stand, and no number)
     b.turn:SetShown(item ~= nil and (ab.cd ~= nil or ab.always ~= nil))
-    b.turn:SetTexture(MEDIA .. ((item and ab.always) and "micro_check" or "micro_hearth") .. ".tga")
+    b.turn:SetTexture(AR.Art() .. ((item and ab.always) and "micro_check" or "micro_hearth") .. ".tga")
     b.cd:SetText((item and ab.cd) and tostring(ab.cd) or "")
     local _, tk = AR.AbilTo(ab)
     local tm = item and AR.TO_MARK[tk]
@@ -10586,15 +10603,15 @@ local function fillAbilCard(b, item, own)
     b.to:SetShown(tm ~= nil)
     b.to2:SetShown(tm ~= nil and tk == "foes")
     if tm then
-        b.to:SetTexture(MEDIA .. tm .. ".tga")
+        b.to:SetTexture(AR.Art() .. tm .. ".tga")
         b.to:SetVertexColor(side[1], side[2], side[3], 1)
-        b.to2:SetTexture(MEDIA .. tm .. ".tga")
+        b.to2:SetTexture(AR.Art() .. tm .. ".tga")
         b.to2:SetVertexColor(side[1], side[2], side[3], 0.55)
     end
     local dm = item and AR.AbilDoes(item.d) or nil
     b.does:SetShown(dm ~= nil)
     if dm then
-        b.does:SetTexture(MEDIA .. dm .. ".tga")
+        b.does:SetTexture(AR.Art() .. dm .. ".tga")
         b.does:SetVertexColor(side[1], side[2], side[3], 1)
     end
     -- (the row it needs, in words, between its emblem and its foot: the
@@ -10627,7 +10644,7 @@ local function fillAbilCard(b, item, own)
     local st = item and PAGE_STAT[AR.AbilStat(ab) or ""]
     b.stat:SetShown(st and true or false)
     if st then
-        b.stat:SetTexture(MEDIA .. st[3])
+        b.stat:SetTexture(AR.Art() .. st[3])
         b.stat:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
     end
 end
@@ -10730,7 +10747,7 @@ function AR.FanAbilShow(f, e)
         AR.ArmFill(b, w)
         for _, tx in ipairs(b.ghosts) do
             tx:SetShown(true)
-            tx:SetTexture(MEDIA .. kind.icon .. ".tga")
+            tx:SetTexture(AR.Art() .. kind.icon .. ".tga")
         end
         f.abilName:SetText(str(w.n) and w.n or kind.word)
         f.abilName:SetTextColor(f.col[1], f.col[2], f.col[3])
@@ -10751,7 +10768,7 @@ function AR.FanAbilShow(f, e)
     fillAbilCard(b, item)
     for _, tx in ipairs(b.ghosts) do
         tx:SetShown(mk ~= nil)
-        if mk then tx:SetTexture(MEDIA .. mk[1] .. ".tga") end
+        if mk then tx:SetTexture(AR.Art() .. mk[1] .. ".tga") end
     end
     f.abilName:SetText(AR.AbilWord(item))
     f.abilName:SetTextColor(f.col[1], f.col[2], f.col[3])
@@ -10858,7 +10875,7 @@ function AR.AttackFace(b, f)
     local suit = AR.SUIT[type(f) == "table" and (f.suit or AR.SuitOf(f)) or ""]
     if not suit then return end
     local c = suit.color
-    b.icon:SetTexture(MEDIA .. suit.icon .. ".tga")
+    b.icon:SetTexture(AR.Art() .. suit.icon .. ".tga")
     b.icon:SetVertexColor(c[1], c[2], c[3], 1)
     b.icon:Show()
     b.band(c[1] * 0.16, c[2] * 0.16, c[3] * 0.16, 1)
@@ -10867,7 +10884,7 @@ function AR.AttackFace(b, f)
     local _, sk = AR.AttackBase(f)
     local stat = AR.PAGE_STAT[sk]
     if stat and b.stat then
-        b.stat:SetTexture(MEDIA .. stat[3])
+        b.stat:SetTexture(AR.Art() .. stat[3])
         b.stat:SetVertexColor(stat[2][1], stat[2][2], stat[2][3], 1)
     end
 end
@@ -10923,7 +10940,7 @@ local function makeTile(i)
     b.earned = b:CreateTexture(nil, "OVERLAY")
     b.earned:SetSize(10, 10)
     b.earned:SetPoint("LEFT", 182, 0)
-    b.earned:SetTexture(MEDIA .. "micro_achievement.tga")
+    b.earned:SetTexture(AR.Art() .. "micro_achievement.tga")
     b.earned:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
     b.earned:Hide()
     b.lvl = text(b, 9, false, T.textDim)
@@ -11461,7 +11478,7 @@ function AR.RuleX(host, click)
     x.icon = x:CreateTexture(nil, "OVERLAY")
     x.icon:SetSize(AR.Dz("icon", 8), AR.Dz("icon", 8))
     x.icon:SetPoint("CENTER")
-    x.icon:SetTexture(MEDIA .. "micro_clear.tga")
+    x.icon:SetTexture(AR.Art() .. "micro_clear.tga")
     x.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
     x:SetScript("OnEnter", function(self) self.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1) end)
     x:SetScript("OnLeave", function(self) self.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1) end)
@@ -12466,7 +12483,7 @@ function AR.PageFill()
             r.key, r.comes, r.name = l[1], l[5], l[2]
             r.short:SetText(st and st[1] or l[2])
             if st then
-                r.glyph:SetTexture(MEDIA .. st[3])
+                r.glyph:SetTexture(AR.Art() .. st[3])
                 r.glyph:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
             end
             r.num:SetText(tostring(l[3]))
@@ -13480,7 +13497,7 @@ function AR.TurnTray(turn)
             -- (a strike and leaving have no emblem of their own in the tray)
             local hm = AR.HAND.marks[o.d]
             if hm then
-                b.icon:SetTexture(MEDIA .. hm .. ".tga")
+                b.icon:SetTexture(AR.Art() .. hm .. ".tga")
                 b.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1)
                 b.icon:Show()
             end
@@ -14055,7 +14072,7 @@ function AR.BackFill(c, keep, roll)
                 t:SetVertexColor(rim[1], rim[2], rim[3], 0.30)
             end
             local st = AR.PAGE_STAT[o.web[i][1]]
-            web.mark[i]:SetTexture(MEDIA .. st[3])
+            web.mark[i]:SetTexture(AR.Art() .. st[3])
             web.mark[i]:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
             web.num[i]:SetText(tostring(o.web[i][2]))
         end
@@ -14741,7 +14758,7 @@ function AR.PointPip(parent, size)
     local p = AR.PipMake(parent, size, 8)
     p.num:Hide()
     p.glyph = p:CreateTexture(nil, "OVERLAY")
-    p.glyph:SetTexture(MEDIA .. AR.POINT.icon .. ".tga")
+    p.glyph:SetTexture(AR.Art() .. AR.POINT.icon .. ".tga")
     p.glyph:SetSize(AR.POINT.glyph, AR.POINT.glyph)
     p.glyph:SetPoint("CENTER", p, "CENTER", 0, 0)
     p.glyph:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
@@ -15139,7 +15156,7 @@ function AR.StripPaint()
         r.bar:SetPoint("BOTTOM" .. (foe and "RIGHT" or "LEFT"), r, "BOTTOM" .. (foe and "RIGHT" or "LEFT"), foe and -2 or 2, 4)
         r.bar:SetVertexColor(side[1], side[2], side[3], 1)
         if st == "out" then
-            r.icon:SetTexture(MEDIA .. "micro_skull.tga")
+            r.icon:SetTexture(AR.Art() .. "micro_skull.tga")
             r.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
             r.pip:Hide()
         else
@@ -15350,7 +15367,7 @@ function AR.Chips(c, t, amt)
             b:SetShown(k ~= nil)
             if k then
                 local m = H.mark[k]
-                b.icon:SetTexture(MEDIA .. m[1] .. ".tga")
+                b.icon:SetTexture(AR.Art() .. m[1] .. ".tga")
                 b.icon:SetVertexColor(m[2][1], m[2][2], m[2][3], 1)
                 b.edge:SetVertexColor(m[2][1], m[2][2], m[2][3], H.ring)
                 -- (new on this card: it swells as it comes)
@@ -16741,7 +16758,7 @@ function AR.FoePageMake()
     x.icon = x:CreateTexture(nil, "OVERLAY")
     x.icon:SetSize(10, 10)
     x.icon:SetPoint("CENTER")
-    x.icon:SetTexture(MEDIA .. "micro_clear.tga")
+    x.icon:SetTexture(AR.Art() .. "micro_clear.tga")
     x.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
     x:SetScript("OnEnter", function(self) self.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1) end)
     x:SetScript("OnLeave", function(self) self.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1) end)
@@ -16915,7 +16932,7 @@ function AR.FoePageFill()
             r.key = l[1]
             r.short:SetText(st and st[1] or l[2])
             if st then
-                r.glyph:SetTexture(MEDIA .. st[3])
+                r.glyph:SetTexture(AR.Art() .. st[3])
                 r.glyph:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
             end
             r.num:SetText(tostring(l[3]))
@@ -16930,7 +16947,7 @@ function AR.FoePageFill()
         r.tip, r.key = d and d.tip or nil, d and d.k or nil
         if d then
             n = i
-            r.glyph:SetTexture(MEDIA .. d.icon .. ".tga")
+            r.glyph:SetTexture(AR.Art() .. d.icon .. ".tga")
             r.glyph:SetVertexColor(d.color[1], d.color[2], d.color[3], 1)
             r.word:SetText(d.word)
             local wc = i == 1 and T.text or GOLD
@@ -16939,13 +16956,13 @@ function AR.FoePageFill()
             local sc = d.school and AR.SCHOOL[d.school] or nil
             r.school:SetShown(sc ~= nil)
             if sc then
-                r.school:SetTexture(MEDIA .. sc.emblem .. ".tga")
+                r.school:SetTexture(AR.Art() .. sc.emblem .. ".tga")
                 r.school:SetVertexColor(sc.color[1], sc.color[2], sc.color[3], 1)
             end
             r.way:SetShown(sc ~= nil and d.way ~= 0)
             if sc and d.way ~= 0 then
                 local ac = d.way > 0 and RED or GREEN
-                r.way:SetTexture(MEDIA .. (d.way > 0 and "micro_up" or "micro_down") .. ".tga")
+                r.way:SetTexture(AR.Art() .. (d.way > 0 and "micro_up" or "micro_down") .. ".tga")
                 r.way:SetVertexColor(ac[1], ac[2], ac[3], 1)
             end
         end
@@ -17465,7 +17482,7 @@ local function build()
         x.icon = x:CreateTexture(nil, "OVERLAY")
         x.icon:SetSize(10, 10)
         x.icon:SetPoint("CENTER")
-        x.icon:SetTexture(MEDIA .. "micro_clear.tga")
+        x.icon:SetTexture(AR.Art() .. "micro_clear.tga")
         x.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
         x:SetScript("OnEnter", function(self) self.icon:SetVertexColor(T.text[1], T.text[2], T.text[3], 1) end)
         x:SetScript("OnLeave", function(self) self.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1) end)
@@ -18248,7 +18265,7 @@ function AR.ArmFill(b, w, slot)
     b.head:Show()
     b.disc:Show()
     b.plus:Hide()
-    b.icon:SetTexture(MEDIA .. kind.icon .. ".tga")
+    b.icon:SetTexture(AR.Art() .. kind.icon .. ".tga")
     b.icon:SetVertexColor(c[1], c[2], c[3], 1)
     b.icon:Show()
     b.name:SetText(kind.word)
@@ -18981,7 +18998,7 @@ function AR.UpRow(b, R, cx, y, l, w)
         R.l:SetWordWrap(false)
         R.r:SetWordWrap(false)
         R.a = b.box:CreateTexture(nil, "ARTWORK")
-        R.a:SetTexture(MEDIA .. "micro_right")
+        R.a:SetTexture(AR.Art() .. "micro_right")
         R.a:SetSize(U.arrow, U.arrow)
     end
     local dim, lit = l.gold and GOLD or T.textDim, l.gold and GOLD or T.text
@@ -19671,7 +19688,7 @@ function AR.ReportMake()
         local r = {}
         r.star = tbl:CreateTexture(nil, "ARTWORK")
         r.star:SetSize(12, 12)
-        r.star:SetTexture(MEDIA .. "micro_star.tga")
+        r.star:SetTexture(AR.Art() .. "micro_star.tga")
         r.star:SetVertexColor(V.gold[1], V.gold[2], V.gold[3], 1)
         r.name = text(tbl, 11, true)
         r.name:SetPoint("TOPLEFT", tbl, "TOPLEFT", X.name, y)
@@ -20192,13 +20209,14 @@ end
 -- above the front row: "for talisman, let's see if we can fit it into the
 -- Inventory section as a slottable item there. build a prototype i can see
 -- in the game." So the inventory's grid is four columns of cards and, in
--- the fifth's place, one slot as tall as both rows: headed "Talisman", the
+-- the fifth's place, one slot as tall as both rows: headed "Relic", the
 -- carried one's picture and name in it, dim with "None" where nothing is
 -- carried. A click opens the same menu the square did; pointed at, it says
--- what the talisman does. The square is not made. That the slot stands at
+-- what the relic does. The square is not made. That the slot stands at
 -- the grid's right, its height, and that the choice stays a menu (four
--- talismans in the game) and not cards to drag: Claude's. The word on it
--- is the player's; elsewhere on screen the thing is still a "relic".
+-- relics in the game) and not cards to drag: Claude's. The slot first said
+-- "Talisman" (0.1.1162); the player, a build on: "sorry, i switched to
+-- Talisman at some point. i like Relic better." So it is a relic everywhere.
 AR.RELIC_SLOT = { cols = 4, icon = 36, top = 12 }
 function AR.TrayCols()
     return (win and win.tray and win.tray.cols) or TRAY_COLS
@@ -20222,7 +20240,7 @@ function AR.RelicSlotMake()
     b.flat:SetColorTexture(0.12, 0.12, 0.14, 1)
     b.word = text(b.head, 8, true, T.textDim)
     b.word:SetPoint("CENTER", b.head, "CENTER", 0, 0)
-    b.word:SetText("Talisman")
+    b.word:SetText("Relic")
     b.pic = b:CreateTexture(nil, "ARTWORK")
     b.pic:SetSize(RS.icon, RS.icon)
     b.pic:SetPoint("TOP", b, "TOP", 0, -(AC_HEAD + RS.top))
@@ -20252,13 +20270,13 @@ function AR.RelicSlotSync()
     local R = k and AR.RELICS[k] or nil
     if R then
         b.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        if b.pic:SetTexture(AR.RelicIcon(k)) == false then b.pic:SetTexture(MEDIA .. "micro_legacy.tga") end
+        if b.pic:SetTexture(AR.RelicIcon(k)) == false then b.pic:SetTexture(AR.Art() .. "micro_legacy.tga") end
         b.pic:SetAlpha(1)
         b.name:SetText(R.name)
         b.name:SetTextColor(T.text[1], T.text[2], T.text[3])
     else
         b.pic:SetTexCoord(0, 1, 0, 1)
-        b.pic:SetTexture(MEDIA .. "micro_legacy.tga")
+        b.pic:SetTexture(AR.Art() .. "micro_legacy.tga")
         b.pic:SetAlpha(0.35)
         b.name:SetText("None")
         b.name:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
@@ -20298,11 +20316,11 @@ function AR.RelicSync()
     local k = AR.RelicWorn(a)
     if k then
         b.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        if b.pic:SetTexture(AR.RelicIcon(k)) == false then b.pic:SetTexture(MEDIA .. "micro_legacy.tga") end
+        if b.pic:SetTexture(AR.RelicIcon(k)) == false then b.pic:SetTexture(AR.Art() .. "micro_legacy.tga") end
         b.pic:SetAlpha(1)
     else
         b.pic:SetTexCoord(0, 1, 0, 1)
-        b.pic:SetTexture(MEDIA .. "micro_legacy.tga")
+        b.pic:SetTexture(AR.Art() .. "micro_legacy.tga")
         b.pic:SetAlpha(0.35)
     end
 end
@@ -20310,7 +20328,7 @@ function AR.RelicTip(b)
     local a = AR.Bank()
     local k = a and AR.RelicWorn(a)
     local R = k and AR.RELICS[k]
-    if not R then return AR.ShowTip(b, { { (win and win.relicSlot) and "Talisman" or "Relic", 0.6, 0.6, 0.65 } }) end
+    if not R then return AR.ShowTip(b, { { "Relic", 0.6, 0.6, 0.65 } }) end
     return AR.ShowTip(b, { { R.name, GOLD[1], GOLD[2], GOLD[3] }, { R.line, 0.86, 0.86, 0.9 } })
 end
 function AR:RelicMenu()
@@ -20325,9 +20343,9 @@ function AR:RelicMenu()
     for _, k in ipairs(AR.RELIC_ORDER) do
         local R = AR.RELICS[k]
         if AR.RelicHas(a, k) then
-            o[#o + 1] = { key = k, label = R.name, icon = AR.RelicIcon(k), iconElse = MEDIA .. "micro_legacy.tga" }
+            o[#o + 1] = { key = k, label = R.name, icon = AR.RelicIcon(k), iconElse = AR.Art() .. "micro_legacy.tga" }
         else
-            if R.boss then o[#o + 1] = { key = "?" .. k, label = R.boss, icon = MEDIA .. "micro_help.tga", tint = { 0.5, 0.5, 0.55 } } end
+            if R.boss then o[#o + 1] = { key = "?" .. k, label = R.boss, icon = AR.Art() .. "micro_help.tga", tint = { 0.5, 0.5, 0.55 } } end
         end
     end
     o[#o + 1] = { key = "none", label = "None" }
@@ -21007,7 +21025,7 @@ function AR.ArmSlotFill(p, card, f, place)
         -- is an empty place for an ability. Claude's.)
         b.arm, b.armSlot = nil, true
         b.plus:Hide()
-        b.icon:SetTexture(MEDIA .. "micro_wpn_sword.tga")
+        b.icon:SetTexture(AR.Art() .. "micro_wpn_sword.tga")
         b.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], AR.POINT.empty)
         b.icon:Show()
     end
@@ -21428,7 +21446,7 @@ function AR.BuildPip()
     p.icon = p:CreateTexture(nil, "ARTWORK")
     p.icon:SetSize(AR.PIP_ICON, AR.PIP_ICON)
     p.icon:SetPoint("CENTER")
-    p.icon:SetTexture(MEDIA .. "micro_wpn_sword.tga")
+    p.icon:SetTexture(AR.Art() .. "micro_wpn_sword.tga")
     -- (the ring gold and the sword bright under the mouse)
     function p.Look(over)
         p.over = over and true or false
