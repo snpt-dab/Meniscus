@@ -11955,7 +11955,7 @@ function AR:Refresh()
         okHand, errHand = pcall(AR.TurnTray, turn)
         if not okHand and MinimalUIDB then MinimalUIDB.arenaturnfail = tostring(errHand) end
     end
-    if not (turn and okHand) and not AR.ArmTray(a) then
+    if not (turn and okHand) and not AR.InvTray(a) and not AR.ArmTray(a) then
         local abils = AR.AbilList(a, S.afilter)
         S.atop = AR.TrayTop(#abils, S.atop, AR.TrayCols(), TRAY_ROWS)
         for n, b in ipairs(win.tray.cards) do
@@ -12655,6 +12655,7 @@ end
 -- how many of it the bank holds. One kept table, written anew at each asking.
 local FILTER = {}
 function AR.FilterOpts(a)
+    if AR.INV_ONE then return AR.InvFilterOpts(a) end
     if S.inv == "arms" then return AR.ArmFilterOpts(a) end
     local by, n = {}, 0
     if a then by, n = AR.AbilCounts(a) end
@@ -12692,15 +12693,76 @@ function AR.ArmFilterOpts(a)
     end
     return F
 end
+-- ABILITIES AND WEAPONS IN ONE GRID (0.1.1164; AR.INV_ONE, nil: the two
+-- tabs of 0.1.1036 as they were). The player, of the window as it stands:
+-- "the inventory could maybe use a pass - Weapons is also easy to overlook".
+-- Drawn for them as one grid with one menu, and of that drawing: "what are
+-- you waiting on word from me for, against the inventory merge?" So there
+-- are no tabs: the grid holds the weapons FIRST (few, and the ones that were
+-- overlooked), then the abilities, each sorted as before; a tile is a
+-- weapon's or an ability's by what it holds, as it always was. ONE menu
+-- (`S.ifilter`): all, only weapons, only abilities, then each kind of weapon
+-- and each school the bank HOLDS, with its count (and the one chosen, should
+-- its count have come to nothing). Weapons first, and a menu of only what is
+-- held: Claude's.
+AR.INV_ONE = { armsFirst = true }
+-- (what a choice of the one menu stands for: "arms" / "abils", and the kind
+-- of weapon or the school where it names one; nothing: everything)
+function AR.InvKey(key)
+    if key == "abils" or key == "arms" then return key end
+    if AR.SCHOOL[key or ""] then return "abils", key end
+    if AR.ARM[key or ""] then return "arms", key end
+    return nil
+end
+function AR.InvList(a, key)
+    local which, sub = AR.InvKey(key)
+    local arms = which ~= "abils" and AR.ArmList(a, sub) or {}
+    local abils = which ~= "arms" and AR.AbilList(a, sub) or {}
+    local first, last = arms, abils
+    if not (AR.INV_ONE and AR.INV_ONE.armsFirst) then first, last = abils, arms end
+    local list = {}
+    for _, x in ipairs(first) do list[#list + 1] = x end
+    for _, x in ipairs(last) do list[#list + 1] = x end
+    return list, #arms, #abils
+end
+AR.INV_FILTER = {}
+function AR.InvFilterOpts(a)
+    local F, n = AR.INV_FILTER, 0
+    local by, na, wb, nw = {}, 0, {}, 0
+    if a then by, na = AR.AbilCounts(a) end
+    for _, w in ipairs(a and a.arms or {}) do
+        if type(w) == "table" and AR.ARM[w.k or ""] then wb[w.k], nw = (wb[w.k] or 0) + 1, nw + 1 end
+    end
+    local function add(key, label)
+        n = n + 1
+        F[n] = F[n] or {}
+        F[n].key, F[n].label = key, label
+    end
+    add("all", "All  " .. (na + nw))
+    add("arms", "Weapons  " .. nw)
+    add("abils", "Abilities  " .. na)
+    for _, k in ipairs(AR.ARMS.order) do
+        if (wb[k] or 0) > 0 or S.ifilter == k then add(k, AR.ARM[k].word .. "  " .. (wb[k] or 0)) end
+    end
+    for _, sk in ipairs(AR.SCHOOLS) do
+        if (by[sk] or 0) > 0 or S.ifilter == sk then add(sk, hex(AR.SCHOOL[sk].color) .. AR.SCHOOL[sk].word .. "|r  " .. (by[sk] or 0)) end
+    end
+    for i = #F, n + 1, -1 do F[i] = nil end
+    return F
+end
 -- (what the menu shows as chosen: the filter of the tab that is up)
 function AR.FilterNow()
+    if AR.INV_ONE then return S.ifilter or "all" end
     if S.inv == "arms" then return S.wfilter or "all" end
     return S.afilter or "all"
 end
 -- The filter set, of the tab that is up: a school (or a kind of weapon)
 -- alone in the tray, from its top; "all": every one.
 function AR:AbilFilter(key)
-    if S.inv == "arms" then
+    if AR.INV_ONE then
+        if key ~= "all" and not AR.InvKey(key) then return end
+        S.ifilter = key ~= "all" and key or nil
+    elseif S.inv == "arms" then
         if key ~= "all" and not AR.ARM[key or ""] then return end
         S.wfilter = key ~= "all" and key or nil
     else
@@ -12729,7 +12791,8 @@ function AR.InvHead(a)
         t.selected = arms == (S.inv == "arms")
         t:SetLabel((arms and "Weapons  " or "Abilities  ") .. (arms and nw or na), 0)
         t:Repaint()
-        t:Show()
+        -- (one grid: no tabs, AR.INV_ONE)
+        t:SetShown(not AR.INV_ONE)
     end
     TR.filter:SetShown(true)
     if TR.filter.Refresh then TR.filter:Refresh() end
@@ -18288,6 +18351,29 @@ function AR.ArmTray(a)
         b:SetShown(w ~= nil)
         fillAbilCard(b, nil)
         AR.ArmFill(b, w)
+        b.opt = nil
+        b:SetAlpha(1)
+        if b.wait then b.wait:Hide() end
+    end
+    AR.InvHead(a)
+    return true
+end
+-- The tray as ONE grid of weapons and abilities (AR.INV_ONE): true when it
+-- was drawn so. A tile is a weapon's where what it holds is one.
+function AR.InvTray(a)
+    if not AR.INV_ONE or not win then return false end
+    local list = AR.InvList(a, S.ifilter)
+    S.atop = AR.TrayTop(#list, S.atop, AR.TrayCols(), TRAY_ROWS)
+    for n, b in ipairs(win.tray.cards) do
+        local x = list[S.atop * AR.TrayCols() + n]
+        b:SetShown(x ~= nil)
+        if type(x) == "table" and x.d == nil and AR.ARM[x.k or ""] then
+            fillAbilCard(b, nil)
+            AR.ArmFill(b, x)
+        else
+            -- (which also takes a weapon off the tile)
+            fillAbilCard(b, x)
+        end
         b.opt = nil
         b:SetAlpha(1)
         if b.wait then b.wait:Hide() end
