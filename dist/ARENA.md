@@ -104,6 +104,48 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A WON FIGHT OUTSIDE A MISSION CAN GIVE A WEAPON (0.1.1190; tag
+  `stage/before-win-arm`; `AR.WIN_ARM`, nil: from missions only, as since
+  0.1.1098). The player: "we have to increase weapon drops some i think".
+  READ FIRST, the record of fights: all 44 kept (0.1.1120 on) were
+  outside a mission, 27 won; a weapon came from a mission's fights alone,
+  so none of the 44 could give one. The deck: 10 weapon cards ever made,
+  3 held (two of the first power, one of the second), 42 weapons known
+  (22 of the first power, 19 of the second, 1 of the third). Asked where
+  more should come from (won fights too; missions only but more often;
+  both), the player: "A please, but chance for anything more than a
+  common weapon should be pretty low, whereas in a mission the chances
+  for something better than common is greater". So `AR.WinArm`, a win's
+  second throw beside the ability's (AR.LiveRun's end; told at
+  AR:Finish, kept for the report as `with.arm`): 1 in 20 where the win
+  was sure, 1 in 8 where it was even, 1 in 4 where it looked lost
+  (`AR.WinArmChance`, the ability's shape, rarer at every point). The
+  power is thrown for first (`AR.WinArmPower`: 90 in 100 the first, 8
+  the second, 2 the third, never more), then any known weapon of that
+  power; none of it known: the nearest under, else the lowest there is.
+  "Common" is read as the first power (a grey or white item's). A
+  mission's are NOT changed: by AR.ARMS.odds over all the known (with
+  the player's 42: 31 in 100 better than the first power), one power
+  more a zone pressed on. The weapon is the player's at once. All the
+  numbers are Claude's. fresh() keeps it off. Section 160 (8 checks); 15
+  bugs put back: 14 fail a check, 1 stops the run. The guide says it.
+  UNSEEN IN GAME.
+- THE LOADOUT BOX: A DROPDOWN FOR ITS VIEW, AND NO "Clear" (0.1.1190; tag
+  `stage/before-loadout-dropdown`). The player, with a picture of
+  0.1.1188's box: "this i think needs a refinement pass. i never use the
+  Clear button here so we can probably remove it, and LOADOUT and SKILLS
+  are situated as tabs where the filters elsewhere are kind of used as
+  tabs (inventory for example) but are shown as a dropdown". So the two
+  words are gone: the box keeps its heading, the list has its own
+  ("SKILLS"), and a dropdown of the two views (`AR.SKILL_VIEWS`,
+  `p.skills.pick`) stands at the box's right end, where "Clear" stood.
+  The page's "Clear" is not made (`AR.CLEAR_ONE = true`: back; fresh()
+  keeps it for section 78's checks); "Clear slots" over the deck's list
+  stays. In the same message the player asked for a pass over the whole
+  page ("whether we need to relayer this entire experience ... a kind of
+  menu system on the left instead of trying to show everything at
+  once"): put to them as a mockup, not built. Section 159 reworded; 5
+  bugs put back: 4 fail a check, 1 stops the run.
 - TELDRASSIL HAS A PICTURE (0.1.1189; tag `stage/before-bg-teldrassil`).
   A fourth shot from the player (great trunks in violet haze, a grassy
   rise in front) with the word "Teldrassil". Made as Elwynn Forest's was

@@ -6808,6 +6808,68 @@ function AR.WinFind(a, result, p, roll)
     if roll() >= chance then return nil end
     return AR.AbilNew(a, AR.ABILS[min(#AR.ABILS, floor(roll() * #AR.ABILS) + 1)])
 end
+-- A WON FIGHT OUTSIDE A MISSION CAN GIVE A WEAPON (0.1.1190; AR.WIN_ARM, nil:
+-- from missions only, as since 0.1.1098). The player: "we have to increase
+-- weapon drops some i think". READ FIRST, the record: every one of the 44
+-- fights kept (0.1.1120 on) was outside a mission, 27 of them won, and a
+-- weapon came from a mission's fights alone (1 in 4, the boss always): none
+-- of those 44 could give one. Put to the player as where more should come
+-- from, and: "A please, but chance for anything more than a common weapon
+-- should be pretty low, whereas in a mission the chances for something
+-- better than common is greater". So a win's second throw, as the
+-- ability's is made (rarer than it, the less sure the win the likelier):
+-- `least` where the win was sure, `even`, `most` where it looked lost. WHAT
+-- IT GIVES: its power is thrown for first (`power`: the share of each, 9 in
+-- 10 the first, which is a grey or white item's), then one of the known
+-- weapons of that power, each as likely; with none of that power known,
+-- the nearest under it, else the lowest there is. A mission's are as they
+-- were: by AR.ARMS.odds over all the known (with the player's 42 known,
+-- 3 in 10 better than the first power), one power more for every zone
+-- pressed on. It is the player's at once (nothing is at stake outside a
+-- mission). The numbers are Claude's.
+AR.WIN_ARM = { least = 1 / 20, even = 1 / 8, most = 1 / 4, power = { 0.90, 0.08, 0.02 } }
+function AR.WinArmChance(p)
+    local W = AR.WIN_ARM
+    if type(W) ~= "table" then return 0 end
+    p = max(0, min(1, plain(p) and p or 0.5))
+    local mid = plain(W.even) and W.even or (W.least + W.most) / 2
+    if p >= 0.5 then return mid + (W.least - mid) * (p - 0.5) * 2 end
+    return W.most + (mid - W.most) * p * 2
+end
+-- The power thrown for (`x`: 0 to 1).
+function AR.WinArmPower(x)
+    local W, want = AR.WIN_ARM, 1
+    for pw, share in ipairs(type(W) == "table" and W.power or {}) do
+        want = pw
+        x = x - share
+        if x < 0 then break end
+    end
+    return want
+end
+-- The weapon found, among the free ones and not yet told, or nil.
+function AR.WinArm(a, result, p, roll)
+    if type(AR.WIN_ARM) ~= "table" or type(a) ~= "table" or type(result) ~= "table" or not result.won then return nil end
+    local pool = AR.ArmPool(a)
+    if #pool == 0 then return nil end
+    roll = roll or dice
+    if roll() >= AR.WinArmChance(p) then return nil end
+    local want, by, low = AR.WinArmPower(roll()), {}, nil
+    for _, id in ipairs(pool) do
+        local pw = AR.ArmPower(a.armKnown[id].p)
+        by[pw] = by[pw] or {}
+        by[pw][#by[pw] + 1] = id
+        if not low or pw < low then low = pw end
+    end
+    local got
+    for pw = want, 1, -1 do
+        if by[pw] then
+            got = by[pw]
+            break
+        end
+    end
+    got = got or by[low]
+    return AR.ArmNew(a, got[min(#got, floor(roll() * #got) + 1)])
+end
 local function killCard(a, id, f, roll)
     local how = AR.FIND[f.rank or ""]
     if roll() >= (how and how.chance or AR.DROP.kill) then return nil end
@@ -13498,7 +13560,8 @@ end
 -- that shows abilities and skill level with those, similar to the XP meters
 -- we see for the cards now. your call on where to prototype it on the
 -- screen and we'll refine from there". WHERE: the page's LOADOUT box, whose
--- heading is two words to click now, "LOADOUT" and "SKILLS"; the second
+-- heading had two words to click, "LOADOUT" and "SKILLS" (a dropdown at
+-- its right end since the next version: AR.SKILL_VIEWS); the second
 -- lays a list over the box: every ability the card wears (what it came
 -- with, then its slots) and every other it has a rank or practice in
 -- (dim), each an emblem, its name, five pips for its rank and a gold line
@@ -13510,7 +13573,7 @@ end
 -- list and not the page (`MinimalUIDB.arenaskillfail`): the view is made
 -- hidden. Every choice here is Claude's: the place, the word, pips for
 -- the rank, the order, what is dim.
-AR.SKILL_PAGE = { word = "SKILLS", top = 26, row = 26, cols = 2, gap = 8, side = 9, bar = 2, pip = 5, step = 7, icon = 12, tabGap = 14 }
+AR.SKILL_PAGE = { word = "SKILLS", top = 26, row = 26, cols = 2, gap = 8, side = 9, bar = 2, pip = 5, step = 7, icon = 12 }
 -- The list, as plain values: { d, word, lv, have, need (none at the last
 -- rank), share (of the way to the next; 1 at the last), top, worn, own }.
 function AR.SkillList(card, f)
@@ -13546,15 +13609,17 @@ function AR.SkillList(card, f)
     for _, d in ipairs(rest) do add(d, AR.OwnItem(card, d), false, false) end
     return out
 end
--- The two words of the heading: the view that is up light, the other dim
--- (lighter while pointed at).
+-- WHICH VIEW IS A DROPDOWN (0.1.1190). The first build had the heading as
+-- two words to click, "LOADOUT" and "SKILLS". The player, with a picture:
+-- "LOADOUT and SKILLS are situated as tabs where the filters elsewhere are
+-- kind of used as tabs (inventory for example) but are shown as a
+-- dropdown". So the box keeps its heading (the list has its own, "SKILLS",
+-- since it covers the box's) and a dropdown stands at its right end, as
+-- the plan's do, where "Clear" stood.
+AR.SKILL_VIEWS = { { key = "loadout", label = "Loadout" }, { key = "skills", label = "Skills" } }
+-- The dropdown's face brought up to date.
 function AR.SkillTabInk(v)
-    if type(v) ~= "table" or not v.tabs then return end
-    for _, b in ipairs(v.tabs) do
-        local on = b.skills == (S.skillTab and true or false)
-        local k = on and 1 or (b.over and 0.5 or 0)
-        b.word:SetTextColor(T.textDim[1] + (T.text[1] - T.textDim[1]) * k, T.textDim[2] + (T.text[2] - T.textDim[2]) * k, T.textDim[3] + (T.text[3] - T.textDim[3]) * k)
-    end
+    if type(v) == "table" and v.pick and v.pick.Refresh then v.pick:Refresh() end
 end
 function AR.SkillRowTip(r)
     local e = type(r) == "table" and r.e
@@ -13696,34 +13761,17 @@ function AR.SkillTabBuild(p, ab)
     v.thumb:Hide()
     if v.EnableMouseWheel then v:EnableMouseWheel(true) end
     v:SetScript("OnMouseWheel", function(_, delta) AR.SkillScroll(delta) end)
-    -- (the heading's two words, over both views)
-    local tb = CreateFrame("Frame", nil, ab)
-    tb:SetSize(160, 20)
-    tb:SetPoint("TOPLEFT", ab, "TOPLEFT", 4, -2)
-    tb:SetFrameLevel(ab:GetFrameLevel() + 12)
-    v.tabs = {}
-    local prev
-    for i, word in ipairs({ "LOADOUT", K.word }) do
-        local fs = text(tb, 9, true, T.textDim)
-        if prev then fs:SetPoint("LEFT", prev, "RIGHT", K.tabGap, 0) else fs:SetPoint("TOPLEFT", ab, "TOPLEFT", 10, -8) end
-        fs:SetText(word)
-        local b = CreateFrame("Button", nil, tb)
-        b:SetPoint("TOPLEFT", fs, "TOPLEFT", -5, 5)
-        b:SetPoint("BOTTOMRIGHT", fs, "BOTTOMRIGHT", 5, -5)
-        b.word, b.skills = fs, i == 2
-        b:SetScript("OnClick", function(self) AR.SkillTabSet(self.skills) end)
-        b:SetScript("OnEnter", function(self)
-            self.over = true
-            AR.SkillTabInk(v)
-        end)
-        b:SetScript("OnLeave", function(self)
-            self.over = nil
-            AR.SkillTabInk(v)
-        end)
-        v.tabs[i] = b
-        prev = fs
-    end
-    if ab.label then ab.label:Hide() end
+    -- (its own heading, since it covers the box's; and which view, over both)
+    v.label = text(v, 9, true, T.textDim)
+    v.label:SetPoint("TOPLEFT", v, "TOPLEFT", 10, -8)
+    v.label:SetText(K.word)
+    v.pick = ns.Dropdown(ab, {
+        options = function() return AR.SKILL_VIEWS end,
+        get = function() return S.skillTab and "skills" or "loadout" end,
+        set = function(key) AR.SkillTabSet(key == "skills") end,
+        h = 16, font = 9, minW = 76, menuW = 84 })
+    v.pick:SetPoint("TOPRIGHT", ab, "TOPRIGHT", -8, -5)
+    v.pick:SetFrameLevel(ab:GetFrameLevel() + 12)
     p.skills = v
     AR.SkillTabInk(v)
     return true
@@ -14664,7 +14712,7 @@ function AR.LiveRun(d, t, al)
     if AR.TRACE then pcall(AR.TraceKeep, got) end
     if onRun then
         AR.RunPips(S.cards, pips)
-        S.spent, S.found = {}, nil
+        S.spent, S.found, S.foundArm = {}, nil, nil
         -- (what the mission makes of it; told when the fight is over on the
         -- table, AR:Finish. No ability is found on a mission.)
         local okR, told = pcall(AR.RunAfter, L.a, S.cards, S.party, got, AR.Rng((plain(L.seed) and L.seed or 0) + 7))
@@ -14675,6 +14723,9 @@ function AR.LiveRun(d, t, al)
         -- the table, AR:Finish)
         local okW, item = pcall(AR.WinFind, L.a, got, S.cast and S.cast.win or 0.5)
         S.found = okW and item or nil
+        -- (and its throw for a weapon: AR.WIN_ARM)
+        local okA, arm = pcall(AR.WinArm, L.a, got, S.cast and S.cast.win or 0.5)
+        S.foundArm = okA and arm or nil
     end
     L.a.meet = nil
     return true
@@ -14684,7 +14735,7 @@ function AR.LiveStart(a, seed)
     S.live, S.turn = L, nil
     S.result = { events = L.ev, fell = {}, left = {}, live = true }
     S.xp, S.rose, S.spent, S.grew = 0, {}, {}, {}
-    S.found = nil
+    S.found, S.foundArm = nil, nil
     local party, boss, dice = S.party, S.boss, AR.Rng(seed)
     L.co = coroutine.create(function()
         return AR.Battle(party, boss, dice, L.ev, function(i, menu, def)
@@ -17313,7 +17364,7 @@ function AR:Finish()
     end
     self:Refresh()
     -- (kept for the end's own show, AR.EndShow)
-    S.endOf = { told = S.ran, found = S.found }
+    S.endOf = { told = S.ran, found = S.found, arm = S.foundArm }
     -- (what the mission made of the fight, AR.RunAfter)
     if S.ran then
         local told = S.ran
@@ -17325,6 +17376,12 @@ function AR:Finish()
         local item = S.found
         S.found = nil
         pcall(AR.TellAbil, item)
+    end
+    -- (and the weapon it gave, AR.WinArm)
+    if S.foundArm then
+        local arm = S.foundArm
+        S.foundArm = nil
+        pcall(AR.TellArm, arm)
     end
     -- (a fight ended by closing the window ends unheard)
     if win:IsShown() then
@@ -20118,8 +20175,12 @@ function AR.ClearMake()
     end)
     b:Hide()
     win.clearAll = b
+    -- (THE PAGE'S OWN "Clear" IS GONE, 0.1.1190; `AR.CLEAR_ONE = true`: back.
+    -- The player, with a picture of the loadout box: "i never use the Clear
+    -- button here so we can probably remove it". "Clear slots" over the
+    -- deck's list, for every card, stays.)
     local p = win.page
-    if p and p.abox then
+    if AR.CLEAR_ONE and p and p.abox then
         local c = ns.Pill(p.abox, "Clear", function() AR:ClearSlots(false) end, { h = AR.Dz("pill", 14), font = 9, pad = 12, minW = 0 })
         c:SetPoint("TOPRIGHT", p.abox, "TOPRIGHT", -8, -5)
         c:SetFrameLevel(p.abox:GetFrameLevel() + 3)
@@ -21076,8 +21137,10 @@ function AR.ReportOf(res, party, with)
     end
     local spoils, told = {}, type(with.told) == "table" and with.told or {}
     if told.relic and AR.RELICS and AR.RELICS[told.relic] then spoils[#spoils + 1] = { "micro_achievement", GOLD, AR.RELICS[told.relic].name } end
-    if type(told.arm) == "table" then
-        local w, kind = told.arm, AR.ARM[told.arm.k or ""]
+    -- (a mission's, or a win's own outside one: AR.WIN_ARM)
+    local armW = type(told.arm) == "table" and told.arm or (type(with.arm) == "table" and with.arm or nil)
+    if armW then
+        local w, kind = armW, AR.ARM[armW.k or ""]
         spoils[#spoils + 1] = { kind and kind.icon or "micro_wpn_sword", T.text, str(w.n) and w.n or (kind and kind.word) or "Weapon" }
     end
     if type(with.found) == "table" and AR.ABIL[with.found.d or ""] then
@@ -21514,7 +21577,7 @@ function AR.EndShow(res)
     local V, with = AR.VICTORY, type(S.endOf) == "table" and S.endOf or {}
     S.endOf, S.ending = nil, nil
     if not V or type(res) ~= "table" or not win then return false end
-    local rep = AR.ReportOf(res, S.party, { xp = S.xp, rose = S.rose, cards = S.cards, grew = S.grew, found = with.found, told = with.told, boss = S.boss })
+    local rep = AR.ReportOf(res, S.party, { xp = S.xp, rose = S.rose, cards = S.cards, grew = S.grew, found = with.found, arm = with.arm, told = with.told, boss = S.boss })
     -- (not before a card's level show is done)
     local at = V.report
     for i = 1, #(S.party or {}) do

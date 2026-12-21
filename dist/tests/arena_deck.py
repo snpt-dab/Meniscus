@@ -369,7 +369,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; SKILL_ON_CARD = AR.SKILL_ON_CARD; AR.SKILL_ON_CARD = nil; SHARED = AR.SHARED; AR.SHARED = nil; RULE_BARE = AR.RULE_BARE; AR.RULE_BARE = nil; HEAT_ONE = AR.HEAT_ONE; AR.HEAT_ONE = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; SKILL_ON_CARD = AR.SKILL_ON_CARD; AR.SKILL_ON_CARD = nil; SHARED = AR.SHARED; AR.SHARED = nil; RULE_BARE = AR.RULE_BARE; AR.RULE_BARE = nil; HEAT_ONE = AR.HEAT_ONE; AR.HEAT_ONE = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil; WIN_ARM = AR.WIN_ARM; AR.WIN_ARM = nil; CLEAR_ONE = AR.CLEAR_ONE; AR.CLEAR_ONE = true')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -15559,11 +15559,11 @@ f1 = AR.OfCard(c1, 1); L = AR.SkillList(c1, f1); list = ln(L)
 tops = { L[2] and L[2].top, L[1].top, L[1].word }
 -- THE PAGE: made hidden, the heading two words, the loadout's own heading put away
 S.pin = c1.u; AR:Refresh(); p = win.page; v = p.skills
-made = { v ~= nil, v.shown, p.abox.label.shown, v.tabs[1].word.text, v.tabs[2].word.text, #v.rows, v.fits, v.colW, v.flevel >= 10 and v.tabs[1].parent.flevel > v.flevel and v.rows[1].flevel > v.flevel, v.tabs[1].word.color[1] == TH.text[1], v.tabs[2].word.color[1] == TH.textDim[1] }
+made = { v ~= nil, v.shown, p.abox.label.shown ~= false, v.label.text, #v.pick.opts.options(), #v.rows, v.fits, v.colW, v.flevel >= 10 and v.pick.flevel > v.flevel and v.rows[1].flevel > v.flevel, v.pick.opts.get(), v.pick.opts.options()[2].label }
 -- THE SECOND WORD CLICKED
-PRINTS = {}; v.tabs[2].scripts.OnClick(v.tabs[2])
+PRINTS = {}; v.pick.opts.set("skills")
 function row(i) local r = v.rows[i]; if not r.e then return { r.shown } end; return { r.shown, r.e and r.e.d, r.name.text, r.fill.shown, r.fill.w, r.name.color[1] == TH.text[1], r.pips[1].vcolor[4], r.pips[2].vcolor[4], r.pips[3].vcolor[4], r.pips[5].vcolor[4], r.icon.vcolor and r.icon.vcolor[4] } end
-up = { S.skillTab, v.shown, v.none.shown, v.thumb.shown, v.tabs[2].word.color[1] == TH.text[1], v.tabs[1].word.color[1] == TH.textDim[1] }
+up = { S.skillTab, v.shown, v.none.shown, v.thumb.shown, v.pick.opts.get() == "skills", v.label.parent == v }
 r1, r3, r2, r4, r6, r7 = row(1), row(2), row(3), row(4), row(6), row(7)
 wid = { near(r1[5], v.colW * 0.25), near(r3[5], v.colW), near(r4[5], v.colW * 0.4) }
 t1, t3, t4 = tip(v.rows[1]), tip(v.rows[2]), tip(v.rows[4])
@@ -15584,8 +15584,8 @@ S.pin = c1.u; AR:Refresh(); S.state = "ready"; free = AR.AbilNew(a, "hex"); AR:A
 drag = { tostring(S.skillTab), v.shown, S.adrag ~= nil }; S.adrag = nil; win.aghost:Hide()
 AR.SkillTabSet(true); pcall(AR.ArmDragStart, AR, {}); wdrag = { tostring(S.skillTab), v.shown }; S.wdrag = nil; win.aghost:Hide()
 -- THE FIRST WORD: back; the same word again changes nothing
-AR.SkillTabSet(true); v.tabs[1].scripts.OnClick(v.tabs[1]); back = { tostring(S.skillTab), v.shown, AR.SkillTabSet(nil), AR.SkillTabSet(true), AR.SkillTabSet(true), AR.SkillScroll(-1) ~= nil }
-v.tabs[1].scripts.OnEnter(v.tabs[1]); over = { v.tabs[1].word.color[1] > TH.textDim[1], v.tabs[1].word.color[1] < TH.text[1] }; v.tabs[1].scripts.OnLeave(v.tabs[1]); over[3] = v.tabs[1].word.color[1] == TH.textDim[1]
+AR.SkillTabSet(true); v.pick.opts.set("loadout"); back = { tostring(S.skillTab), v.shown, AR.SkillTabSet(nil), AR.SkillTabSet(true), AR.SkillTabSet(true), AR.SkillScroll(-1) ~= nil }
+over = { v.pick.opts.get() == "skills", CLEAR_ONE == nil, true }; AR.CLEAR_ONE = nil; p.clearOne = nil; AR.ClearMake(); over[3] = p.clearOne == nil; AR.CLEAR_ONE = true
 -- WITHOUT THE SWITCH, AND A FAULT IN THE MAKING
 K = AR.SKILL_PAGE; AR.SKILL_PAGE = nil; off = { AR.SkillTabBuild({}, p.abox), AR.SkillTabFill(p), pcall(AR.PageFill) }; AR.SKILL_PAGE = K
 MinimalUIDB.arenaskillfail = nil; pp = { abilH = {} }
@@ -15595,9 +15595,9 @@ AR.SKILL_ON_CARD = nil; it.lv, it.xp, it.given = 4, 30, nil; old = AR.SkillList(
 """)
 check('159a THE LIST: nothing for a card that knows nothing (or no card); what it came with first, then its slots, then what it has kept of abilities it is not wearing (the higher rank first, then the further along; one at its start and what is no ability left out), each with its rank, how far, and whether it is worn',
       l145('bare', 3, se9) == ['', 0, 0] and se9('list') == 'mend:2:15/60:wo:0.25 needle:5:nil/nil:w-:1.00 omen:1:6/30:w-:0.20 blaze:3:40/100:--:0.40 jinx:3:12/100:--:0.12 venom:1:2/30:--:0.07' and l145('tops', 3, se9) == [True, False, 'Mend'], (l145('bare', 3, se9), se9('list'), l145('tops', 3, se9)))
-check('159b MADE HIDDEN over the loadout box, ten rows (five lines of two), and the box\'s heading is two words: the loadout\'s light, the other dim',
-      l145('made', 11, se9) == [True, False, False, 'LOADOUT', 'SKILLS', 10, 5, 123, True, True, True], l145('made', 11, se9))
-check('159c THE SECOND WORD CLICKED: the list is up and its word is the light one; a row is the ability\'s name, a pip for each rank and a gold line as far as it is to the next (a quarter; the whole line at the last rank)',
+check('159b MADE HIDDEN over the loadout box, ten rows (five lines of two), with a heading of its own; the box keeps its heading and has a dropdown of the two views (0.1.1190: "shown as a dropdown"), which says the loadout',
+      l145('made', 11, se9) == [True, False, True, 'SKILLS', 2, 10, 5, 123, True, 'loadout', 'Skills'], l145('made', 11, se9))
+check('159c SKILLS CHOSEN in the dropdown: the list is up and the dropdown says so; a row is the ability\'s name, a pip for each rank and a gold line as far as it is to the next (a quarter; the whole line at the last rank)',
       l145('up', 6, se9) == [True, True, False, False, True, True] and l145('r1', 11, se9)[:6] == [True, 'mend', 'Mend', True, l145('r1', 11, se9)[4], True] and l145('r1', 11, se9)[6:10] == [1, 1, 0.12, 0.12]
       and l145('r3', 11, se9)[1] == 'needle' and l145('r3', 11, se9)[6:10] == [1, 1, 1, 1] and l145('wid', 3, se9) == [True, True, True] and l145('r7', 11, se9)[0] is False, (l145('up', 6, se9), l145('r1', 11, se9), l145('r3', 11, se9), l145('wid', 3, se9)))
 check('159d what it is NOT WEARING is dim: its name, its pips and its emblem; what it wears is light',
@@ -15610,11 +15610,73 @@ check('159f MORE THAN FIT: a thumb, and the wheel moves the list a line of two a
       se9('nL') >= 13 and l145('sc0', 4, se9) == [True, 0, True, True] and l145('sc1', 3, se9) == [1, True, True] and se9('scEnd[1]') == se9('scEnd[2]') and se9('scEnd[3]') is True and se9('scUp') == se9('scEnd[1]') - 1, (se9('nL'), l145('sc0', 4, se9), l145('sc1', 3, se9), l145('scEnd', 3, se9), se9('scUp')))
 check('159g ANOTHER CARD\'S PAGE: the view stays up, from its top (the same card drawn again keeps its place); a list that just fits has no thumb; a card that has practised nothing says "None" and has no row and no thumb',
       l145('other', 6, se9) == [True, True, 0, True, False, False] and l145('toC3', 4, se9) == [True, 0, True, True] and l145('ten', 3, se9) == [10, True, False], (l145('other', 6, se9), l145('toC3', 4, se9), l145('ten', 3, se9)))
-check('159h AN ABILITY OR A WEAPON PICKED UP TO CARRY shows the loadout again (its slots are where it is let go); the first word does too, and a word already up changes nothing',
+check('159h AN ABILITY OR A WEAPON PICKED UP TO CARRY shows the loadout again (its slots are where it is let go); choosing the loadout does too, and a view already up changes nothing; the page\'s own "Clear" pill is not made any more (0.1.1190: "i never use the Clear button here"; fresh() keeps it for the older checks)',
       l145('drag', 3, se9) == ['nil', False, True] and l145('wdrag', 2, se9) == ['nil', False] and l145('back', 6, se9) == ['nil', False, False, True, False, True] and l145('over', 3, se9) == [True, True, True], (l145('drag', 3, se9), l145('wdrag', 2, se9), l145('back', 6, se9), l145('over', 3, se9)))
 check('159i WITHOUT THE SWITCH nothing is made or filled and the page still draws; a FAULT in the making costs the list alone, is written down and leaves nothing showing over the loadout; without 0.1.1186\'s switch the list shows the ability card\'s own rank',
       l145('off', 3, se9) == [False, False, True] and l145('bad', 4, se9) == [False, True, 'string', True] and se9('oldOmen') == '4:30/150', (l145('off', 3, se9), l145('bad', 4, se9), se9('oldOmen')))
-check('159j the guide says where the list is', 'under SKILLS, beside LOADOUT' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('159j the guide says where the list is', 'under Skills, in the menu at the corner of its LOADOUT box' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+# 160. A WON FIGHT OUTSIDE A MISSION CAN GIVE A WEAPON (0.1.1190). The player: "we have to increase weapon drops some i think"; read first: all 44 fights kept were outside a mission, where none could give one; and of where more should come from: "A please, but chance for anything more than a common weapon should be pretty low, whereas in a mission the chances for something better than common is greater".
+ta0 = fresh(ZB, three=False, dice=True)
+ae0, ax0 = ta0.eval, ta0.execute
+ax0(r"""
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); a.arms = {}; a.armKnown = {}
+function seq(...) local t, i = { ... }, 0; N = 0; return function() i = i + 1; N = i; return t[i] or 0 end end
+function four() a.armKnown = { [11] = { k = "sword", p = 1, n = "Plain Sword" }, [12] = { k = "axe", p = 1, n = "Plain Axe" }, [21] = { k = "mace", p = 2, n = "Good Mace" }, [31] = { k = "dagger", p = 3, n = "Fine Dagger" } } end
+four(); off = { AR.WIN_ARM == nil, type(WIN_ARM), AR.WinArm(a, { won = true }, 0, seq(0)) == nil, N, AR.WinArmChance(0), #a.arms }
+AR.WIN_ARM = WIN_ARM; AR.WIN_ABIL = WIN_ABIL
+ch = { AR.WinArmChance(1), AR.WinArmChance(0.5), AR.WinArmChance(0), AR.WinArmChance(nil), AR.WinArmChance(0.75), AR.WinArmChance(0.25), AR.WinChance(1), AR.WinChance(0.5), AR.WinChance(0) }; AR.WIN_ABIL = nil
+pw = { AR.WinArmPower(0), AR.WinArmPower(0.899), AR.WinArmPower(0.9), AR.WinArmPower(0.979), AR.WinArmPower(0.981), AR.WinArmPower(0.9999) }
+a.armKnown = {}; none = { AR.WinArm(a, { won = true }, 0, seq(0)) == nil, N }; four()
+lost = { AR.WinArm(a, { won = false }, 0, seq(0)) == nil, N }
+miss = { AR.WinArm(a, { won = true }, 0.5, seq(0.125)) == nil, N, #a.arms }
+w1 = AR.WinArm(a, { won = true }, 0.5, seq(0.1249, 0, 0)); N1 = N
+w2 = AR.WinArm(a, { won = true }, 0.5, seq(0, 0.5, 0.99)); w3 = AR.WinArm(a, { won = true }, 0.5, seq(0, 0.95, 0)); w4 = AR.WinArm(a, { won = true }, 0.5, seq(0, 0.99, 0))
+got = { w1.id, w1.p, w1.run == nil, N1, w2.id, w3.id, w3.p, w4.id, w4.p, #a.arms, a.arms[1] == w1 }
+a.armKnown[31] = nil; under = AR.WinArm(a, { won = true }, 0.5, seq(0, 0.99, 0)).id
+a.armKnown[11], a.armKnown[12] = nil, nil; a.armKnown[31] = { k = "dagger", p = 3, n = "Fine Dagger" }; up = AR.WinArm(a, { won = true }, 0.5, seq(0, 0, 0)).id
+bad = { AR.WinArm(nil, { won = true }, 0, seq(0)) == nil, AR.WinArm(a, nil, 0, seq(0)) == nil }
+four(); math.randomseed(7); n1, n2, n3, tot = 0, 0, 0, 0
+for i = 1, 4000 do local w = AR.WinArm(a, { won = true }, 0, math.random); if w then tot = tot + 1; if w.p == 1 then n1 = n1 + 1 elseif w.p == 2 then n2 = n2 + 1 else n3 = n3 + 1 end end end
+many = { tot > 880 and tot < 1120, n1 / tot > 0.86, (n2 + n3) / tot < 0.14 and n2 > 0, n3 / tot < 0.05 }
+-- a mission's are as they were: by the old shares over all the known
+a.arms = {}; a.run = { zi = 1, step = 1, hp = {} }; math.randomseed(7); m1, mt = 0, 0
+for i = 1, 2000 do local w = AR.RunArm(a, math.random, true); if w then mt = mt + 1; if w.p == 1 then m1 = m1 + 1 end end end
+a.run = nil; a.arms = {}
+mission = { mt, m1 / mt < 0.80, m1 / mt > 0.66, RUN and true or AR.RUN.arm == 0.25 }
+-- on the table
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR:Refresh()
+made = { u = 777, id = 11, k = "sword", p = 1, n = "Plain Sword" }; asked = {}; told = {}
+AR.Battle = function(party, foe, rng, tell) return { out = WON and "win" or "loss", won = WON, events = tell and {} or nil, rounds = 2, fell = {}, left = {} } end
+FIND = AR.WinArm; AR.WinArm = function(a2, res, p, roll) asked[#asked + 1] = { a2 == a, res.won, p, roll == nil }; return res.won and made or nil end
+TELL = AR.TellArm; AR.TellArm = function(w) told[#told + 1] = w; kept = type(S.endOf) == "table" and S.endOf.arm == w end
+function fight(won) WON = won; a.meet = nil; S.state = "ready"; AR:Refresh(); AR:Scout(); AR:Fight(); local mid = { S.state, S.foundArm == made, #told }; local g = 0; while S.state == "fight" and g < 9 do win.go.onClick(); g = g + 1 end; return mid end
+mid1 = fight(true); end1 = { S.state, S.foundArm == nil, #told, told[1] == made, #asked, asked[1][1], asked[1][2], asked[1][3] == (S.cast and S.cast.win or 0.5), asked[1][4], kept }
+mid2 = fight(false); end2 = { S.state, S.foundArm == nil, #told, #asked }
+AR.WinArm = function() error("boom") end; mid3 = fight(true); end3 = { S.state, S.foundArm == nil, #told }
+AR.WinArm, AR.TellArm = FIND, TELL
+rp = AR.ReportOf({ out = "win", won = true, events = {}, rounds = 1, fell = {}, left = {} }, S.party, { xp = 0, arm = { k = "axe", n = "Old Axe" } })
+sp = {}; for _, s in ipairs(rp.spoils) do sp[#sp + 1] = s[3] end; spoils = table.concat(sp, " | ")
+rp2 = AR.ReportOf({ out = "win", won = true, events = {}, rounds = 1, fell = {}, left = {} }, S.party, { xp = 0, told = { arm = { k = "axe", n = "Run Axe" } }, arm = { k = "axe", n = "Old Axe" } })
+sp = {}; for _, s in ipairs(rp2.spoils) do sp[#sp + 1] = s[3] end; spoils2 = table.concat(sp, " | ")
+""")
+near = lambda x, y: abs(x - y) < 1e-9
+check('160a fresh() keeps it off for the older checks (no throw, nothing given); HOW OFTEN: 1 in 20 where the win was sure, 1 in 8 where it was even, 1 in 4 where it looked lost, straight between, and at every point rarer than an ability',
+      l145('off', 6, ae0) == [True, 'table', True, 0, 0, 0] and near(ae0('ch[1]'), 1 / 20) and near(ae0('ch[2]'), 1 / 8) and near(ae0('ch[3]'), 1 / 4) and ae0('ch[4]') == ae0('ch[2]') and near(ae0('ch[5]'), (1 / 20 + 1 / 8) / 2) and near(ae0('ch[6]'), (1 / 8 + 1 / 4) / 2)
+      and all(ae0('ch[%d]' % i) < ae0('ch[%d]' % (i + 6)) for i in (1, 2, 3)), (l145('off', 6, ae0), l145('ch', 9, ae0)))
+check('160b WHAT POWER: nine in ten the first ("chance for anything more than a common weapon should be pretty low"), 8 in 100 the second, 2 in 100 the third, never more',
+      l145('pw', 6, ae0) == [1, 1, 2, 2, 3, 3], l145('pw', 6, ae0))
+check('160c THE THROW: none with no weapon known (no dice), none for a fight lost, none at the chance itself (one throw); under it a weapon of the power thrown for, any of the known of that power, among the free ones and the player\'s at once (nothing at stake)',
+      l145('none', 2, ae0) == [True, 0] and l145('lost', 2, ae0) == [True, 0] and l145('miss', 3, ae0) == [True, 1, 0] and l145('got', 11, ae0) == [11, 1, True, 3, 12, 21, 2, 31, 3, 4, True] and l145('bad', 2, ae0) == [True, True], (l145('none', 2, ae0), l145('lost', 2, ae0), l145('miss', 3, ae0), l145('got', 11, ae0)))
+check('160d with none of that power known: the nearest under it; with none under: the lowest there is',
+      ae0('under') == 21 and ae0('up') == 21, (ae0('under'), ae0('up')))
+check('160e over 4000 wins that looked lost: about one in four gives a weapon, well over 86 in 100 of them of the first power, under 5 in 100 of the third; A MISSION\'S are as they were, by the old shares over all the known (with these four: two in three of the first power to four in five)',
+      l145('many', 4, ae0) == [True, True, True, True] and ae0('mission[1]') == 2000 and ae0('mission[2]') is True and ae0('mission[3]') is True, (l145('many', 4, ae0), ae0('tot'), ae0('n1'), ae0('n2'), ae0('n3'), ae0('m1'), ae0('mt')))
+check('160f ON THE TABLE a fight worked out asks once, with how likely the win looked and the game\'s own dice; the weapon waits until the fight is over there, is told once and is kept for the report; a fight lost tells nothing; a fault in the throw costs the find and not the fight',
+      l145('mid1', 3, ae0) == ['fight', True, 0] and l145('end1', 10, ae0) == ['over', True, 1, True, 1, True, True, True, True, True] and l145('mid2', 3, ae0)[1] is False and l145('end2', 4, ae0) == ['over', True, 1, 2]
+      and l145('mid3', 3, ae0)[1] is False and l145('end3', 3, ae0) == ['over', True, 1], (l145('mid1', 3, ae0), l145('end1', 10, ae0), l145('mid2', 3, ae0), l145('end2', 4, ae0), l145('mid3', 3, ae0), l145('end3', 3, ae0)))
+check('160g THE REPORT names it among what the fight gave; a mission\'s own comes first where there is one',
+      ae0('spoils') == 'Old Axe' and ae0('spoils2') == 'Run Axe', (ae0('spoils'), ae0('spoils2')))
+check('160h the guide says a fight won outside a mission gives one too', 'A fight won outside a mission gives one too now and then, nearly always a plain one.' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
