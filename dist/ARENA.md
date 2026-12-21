@@ -104,6 +104,28 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A PAGE NEVER LEAVES THE SCREEN (0.1.1169; tag
+  `stage/before-page-on-screen`). Reasoned in 0.1.1167, told, and the
+  player: "Build it". At the game's own scale on a 1080p screen (768 by
+  1365) the window is 0.82 times and has 298 of its units on a side; the
+  card's page needs 350, an enemy's 310. `AR.PAGE_IN` (nil: beside the
+  window whatever the room), `AR.PageOver(room, need)`, `AR.PageRooms()`,
+  `AR.PageHang(p, side, over)`: with less room than its width and gap a
+  page is moved in over the window's edge by what is missing plus a margin
+  of 4, set to the DIALOG layer while it lies so (the window is HIGH; the
+  menus are FULLSCREEN_DIALOG and what is dragged TOOLTIP, both above) and
+  given the wheel so the deck under it does not scroll; with room again it
+  is as before. On that screen the card's page covers 56 of the window's
+  left (its margin, the deck's edge, the rows' grips and suits; the names
+  begin after), an enemy's 16 of the right margin. NOT done, on purpose:
+  the window made smaller (a tenth and more on such a screen) or moved
+  (with both pages open no place fits both). ASSUMED, unseen: that a
+  child's layer follows its parent's when changed (the game's own
+  PlayerFrame comment says a child with no fixed layer inherits it), and
+  that DIALOG over HIGH draws the page over the window's own frames
+  whatever their levels. Checks 148a to 148h; 12 bugs put back, each
+  caught (one by a crash). UNSEEN IN GAME, and the player's own screen has
+  room, so only a tester at the game's own scale will see it.
 - A DECK'S ROW IS TWO LINES, THE DECK'S SIDE NARROWER (0.1.1168; tag
   `stage/before-two-line-roster`). The player, as 0.1.1167 was being built:
   "there aren't any column headers for the card roster objects, so let's

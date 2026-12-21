@@ -12544,21 +12544,75 @@ function AR.PageSide(left, right, wide, need)
 end
 -- The page put on its side (as it is shown, and when the window is let go
 -- after a drag).
-function AR.PagePlace()
-    local p = win and win.page
-    if not p then return end
-    local side = "left"
+-- A PAGE NEVER LEAVES THE SCREEN (0.1.1169; AR.PAGE_IN, nil: it hangs
+-- beside the window wherever that is, as before). Worked out while
+-- mending the page cut off on the player's screen (0.1.1167): at the
+-- game's own scale on a 1080p screen (768 by 1365) the window is made
+-- smaller by the height and has under 300 of its units on a side, so a
+-- page stood partly off the screen there at any width. Told, and the
+-- player: "Build it". Where a page has less room on its side than its
+-- width and gap, it is moved in over the window's edge by what is missing
+-- (and `margin` from the screen's edge), and while it lies so it is drawn
+-- over what is in the window (a layer up: the menus and what is dragged
+-- are higher still) and keeps the wheel from the deck under it. With room
+-- it hangs beside the window as ever. The window is not made smaller for
+-- it (on a small screen that would cost a tenth and more) and not moved
+-- (with both pages open there is no place for it that fits both). Claude's.
+AR.PAGE_IN = { margin = 4 }
+-- How far a page that needs `need` (its width and its gap) lies over the
+-- window with `room` free on its side.
+function AR.PageOver(room, need)
+    local P = AR.PAGE_IN
+    if not (P and plain(room) and plain(need)) then return 0 end
+    return max(0, min(need, floor(need + (P.margin or 0) - room + 0.5)))
+end
+-- The window's left edge, its right edge and the screen's width, in the
+-- window's own units; nothing where the game will not say.
+function AR.PageRooms()
     local ok, l, r, sw = pcall(function()
         local k = UIParent:GetEffectiveScale() / win:GetEffectiveScale()
         return win:GetLeft(), win:GetRight(), UIParent:GetWidth() * k
     end)
-    if ok then side = AR.PageSide(l, r, sw, AR.PageW() + PAGE_GAP) end
-    if p.side ~= side then
-        p.side = side
-        p:ClearAllPoints()
-        if side == "left" then p:SetPoint("TOPRIGHT", win, "TOPLEFT", -PAGE_GAP, 0)
-        else p:SetPoint("TOPLEFT", win, "TOPRIGHT", PAGE_GAP, 0) end
+    if not ok then return nil end
+    return l, r, sw
+end
+-- A page hung on its side, `over` of it over the window.
+function AR.PageHang(p, side, over)
+    over = plain(over) and over or 0
+    if p.side == side and p.over == over then return false end
+    local was = p.over or 0
+    p.side, p.over = side, over
+    p:ClearAllPoints()
+    if side == "left" then p:SetPoint("TOPRIGHT", win, "TOPLEFT", over - PAGE_GAP, 0)
+    else p:SetPoint("TOPLEFT", win, "TOPRIGHT", PAGE_GAP - over, 0) end
+    if (over > 0) ~= (was > 0) then
+        pcall(function()
+            p.strata0 = p.strata0 or (p.GetFrameStrata and p:GetFrameStrata()) or "HIGH"
+            p:SetFrameStrata(over > 0 and "DIALOG" or p.strata0)
+            if over > 0 and not p.wheelOurs and not (p.GetScript and p:GetScript("OnMouseWheel")) then
+                p.wheelOurs = true
+                p:EnableMouseWheel(true)
+                p:SetScript("OnMouseWheel", function() end)
+            elseif over == 0 and p.wheelOurs then
+                p.wheelOurs = nil
+                p:SetScript("OnMouseWheel", nil)
+                p:EnableMouseWheel(false)
+            end
+        end)
     end
+    return true
+end
+function AR.PagePlace()
+    local p = win and win.page
+    if not p then return end
+    local side, over = "left", 0
+    local l, r, sw = AR.PageRooms()
+    if l ~= nil or r ~= nil or sw ~= nil then
+        local need = AR.PageW() + PAGE_GAP
+        side = AR.PageSide(l, r, sw, need)
+        if plain(l) and plain(r) and plain(sw) then over = AR.PageOver(side == "left" and l or (sw - r), need) end
+    end
+    AR.PageHang(p, side, over)
     -- (an enemy's page hangs on the other side: AR.FOE_PAGE)
     if AR.FoePagePlace then pcall(AR.FoePagePlace) end
 end
@@ -17191,11 +17245,11 @@ function AR.FoePagePlace()
         if p.side then return end
     end
     local side = (win.page and win.page.side == "right") and "left" or "right"
-    if p.side == side then return end
-    p.side = side
-    p:ClearAllPoints()
-    if side == "left" then p:SetPoint("TOPRIGHT", win, "TOPLEFT", -PAGE_GAP, 0)
-    else p:SetPoint("TOPLEFT", win, "TOPRIGHT", PAGE_GAP, 0) end
+    -- (moved in over the window's edge where its side has no room: AR.PAGE_IN)
+    local over = 0
+    local l, r, sw = AR.PageRooms()
+    if plain(l) and plain(r) and plain(sw) then over = AR.PageOver(side == "left" and l or (sw - r), PAGE_W + PAGE_GAP) end
+    AR.PageHang(p, side, over)
 end
 -- The page drawn for the enemy pinned (`S.foePin`: { the card's place, the
 -- creature }), or put away: with none pinned, or when another creature

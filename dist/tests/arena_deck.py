@@ -365,7 +365,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False):
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -14815,6 +14815,62 @@ check('147f THE INVENTORY: four columns of two with no relic\'s slot; with it th
       l145('plain', 3, t2e) == [4, False, 8] and l145('slot', 7, t3e) == [3, True, 6, True, 195, True, 3] and l145('lastAt', 2, t3e) == [130, True], (l145('plain', 3, t2e), l145('slot', 7, t3e), l145('lastAt', 2, t3e)))
 check('147g THE PLAYER\'S SCREEN: the narrower window is grown to within a fiftieth of its full 1.2 times and a page of 340 has its room on each side (at its old width: 1.14 times)',
       1.18 < t3e('screen[1]') <= 1.2 and t3e('screen[2]') is True and 1.14 < t3e('screen[3]') < 1.15, l145('screen', 3, t3e))
+
+# 148. A PAGE NEVER LEAVES THE SCREEN (0.1.1169). Worked out while mending the page cut off on the player's screen: at the game's own scale on a 1080p screen the window has under 300 of its units on a side, so a page stood partly off the screen at any width; told, and the player: "Build it". AR.PAGE_IN (off for the older checks): with less room than its width and gap a page is moved in over the window's edge by what is missing, drawn over the window while it lies so, and hangs beside it again with room.
+tq = fresh(ZB, three=False, two=True)
+qe0, qx = tq.eval, tq.execute
+qx(r"""
+knob148 = { AR.PAGE_IN == nil, AR.PageOver(100, 350), type(PAGE_IN), PAGE_IN and PAGE_IN.margin }
+AR.PAGE_IN = PAGE_IN
+overs = { AR.PageOver(400, 350), AR.PageOver(354, 350), AR.PageOver(350, 350), AR.PageOver(297.8, 350), AR.PageOver(297.8, 310), AR.PageOver(0, 350), AR.PageOver(-50, 350), AR.PageOver(nil, 350), AR.PageOver(300, "x") }
+AR.PAGE_WIDE = PAGE_WIDE; AR.FOE_PAGE = FOE_PAGE
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards
+c1 = AR.Add(a, { pc = { n = "Pal One", c = "WARRIOR", l = 9 } }, true)
+AR:Refresh()
+UIParent.GetEffectiveScale = function() return 1 end; win.GetEffectiveScale = function() return 1 end
+function at(l, wide, screen) win.GetLeft = function() return l end; win.GetRight = function() return l + wide end; UIParent.w = screen; win.scripts.OnDragStop(win) end
+function P(o) return o.point[1] .. " " .. o.point[3] .. " " .. o.point[4] end
+-- (room to spare on both sides: beside the window)
+at(500, 1065, 2200); AR:Pin(c1); PG = win.page
+wide = { PG.w, PG.side, P(PG), PG.over, PG.strata, PG.wheelOurs }
+-- (the game's own scale on a 1080p screen: 1365 wide, the window 0.822 times, so the screen is 1660.6 of its units and 297.8 are free on each side)
+at(297.8, 1065, 1660.6)
+small = { PG.side, P(PG), PG.over, PG.strata, PG.wheelOurs, PG.wheel, 297.8 + PG.point[4] - PG.w, PG.scripts.OnMouseWheel ~= nil }
+-- (an enemy's page there, on the other side)
+S.foePin = nil
+E1 = nil; for i = AR.PARTY + 1, #C do if C[i].shown and C[i].f and (C[i].f.foe or C[i].f.boss) then E1 = C[i]; break end end
+hasFoe = E1 ~= nil
+if E1 then E1.scripts.OnClick(E1) end
+FP = win.foePage
+foe = FP and { FP.shown, FP.side, P(FP), FP.over, FP.strata, 1660.6 - (297.8 + 1065 + FP.point[4] + FP.w) } or {}
+-- (let go at the screen's left edge: the card's page goes right and lies over the window there, the enemy's left)
+at(0, 1065, 1660.6)
+edge = { PG.side, P(PG), PG.over, FP and FP.side, FP and P(FP), FP and FP.over }
+-- (room again: beside the window, the layer and the wheel as they were)
+at(500, 1065, 2200)
+back = { PG.side, P(PG), PG.over, PG.strata, PG.wheelOurs, PG.scripts.OnMouseWheel == nil, FP and P(FP), FP and FP.over, FP and FP.strata }
+-- (the game will not say where the window is: on the left, beside it)
+win.GetLeft = function() error("no") end; win.scripts.OnDragStop(win); deaf = { PG.side, P(PG), PG.over }
+-- (switched off: beside the window whatever the room)
+AR.PAGE_IN = nil; at(297.8, 1065, 1660.6); off = { PG.side, P(PG), PG.over, PG.strata }
+""")
+check('148a THE KNOB: for the older checks a page hangs beside the window whatever the room; the setting is a margin of 4',
+      l145('knob148', 4, qe0) == [True, 0, 'table', 4], l145('knob148', 4, qe0))
+check('148b HOW FAR OVER: nothing with room for the page, its gap and the margin; what is missing where there is less (56 of a page of 340 with 297.8 free, 16 of one of 300); never more than the page and its gap; nothing where the room is not known',
+      l145('overs', 9, qe0) == [0, 0, 4, 56, 16, 350, 350, 0, 0], l145('overs', 9, qe0))
+check('148c WITH ROOM the card\'s page hangs left of the window, its gap away, in the window\'s own layer',
+      l145('wide', 4, qe0) == [340, 'left', 'TOPRIGHT TOPLEFT -10', 0] and qe0('wide[5]') != 'DIALOG' and qe0('wide[6]') is None, l145('wide', 6, qe0))
+check('148d THE GAME\'S OWN SCALE ON A 1080p SCREEN: the page is moved in over the window\'s left edge by 56, its own left edge on the screen (at the margin); it is drawn a layer over the window and keeps the wheel',
+      l145('small', 6, qe0) == ['left', 'TOPRIGHT TOPLEFT 46', 56, 'DIALOG', True, True] and 3 < qe0('small[7]') < 5 and qe0('small[8]') is True, l145('small', 8, qe0))
+check('148e AN ENEMY\'S PAGE there, on the right: moved in by 16, its right edge on the screen',
+      qe0('hasFoe') is True and l145('foe', 5, qe0) == [True, 'right', 'TOPLEFT TOPRIGHT -6', 16, 'DIALOG'] and 3 < qe0('foe[6]') < 5, (qe0('hasFoe'), l145('foe', 6, qe0)))
+check('148f THE WINDOW LET GO AT THE SCREEN\'S LEFT EDGE: the card\'s page goes to the right and the enemy\'s to the left, which has no room at all: it lies over the window whole',
+      l145('edge', 6, qe0) == ['right', 'TOPLEFT TOPRIGHT 10', 0, 'left', 'TOPRIGHT TOPLEFT 300', 310], l145('edge', 6, qe0))
+check('148g ROOM AGAIN: both beside the window, in their own layer, the wheel let go',
+      l145('back', 3, qe0) == ['left', 'TOPRIGHT TOPLEFT -10', 0] and qe0('back[4]') != 'DIALOG' and qe0('back[5]') is None and qe0('back[6]') is True and l145('back', 9, qe0)[6:8] == ['TOPLEFT TOPRIGHT 10', 0] and qe0('back[9]') != 'DIALOG',
+      l145('back', 9, qe0))
+check('148h THE GAME WILL NOT SAY where the window is: the page on the left, beside it; switched off, beside it with no room too (the report\'s way)',
+      l145('deaf', 3, qe0) == ['left', 'TOPRIGHT TOPLEFT -10', 0] and l145('off', 3, qe0) == ['left', 'TOPRIGHT TOPLEFT -10', 0] and qe0('off[4]') != 'DIALOG', (l145('deaf', 3, qe0), l145('off', 4, qe0)))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
