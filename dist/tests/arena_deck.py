@@ -1204,7 +1204,7 @@ check('13ad the setting, its search words and the help line', '"Curios sounds", 
 # 14. On the shelf (0.1.918): "let's table the whole arena thing and feature flag it and disable for now".
 # Everything above ran with the flag ON (the stand-in's); this is the addon as it ships.
 core = read('Core.lua')
-check('14a the flag is in Core.lua, off, and asked through ns.Feature', core.count('ns.FEATURES = { arena = false }\n') == 1 and 'function ns.Feature(name) return ns.FEATURES[name] == true end' in core
+check('14a the flag is in Core.lua, ON since 0.1.1145 ("let\'s flip the switch to include Curios alongside the main addon for testers"), and asked through ns.Feature', core.count('ns.FEATURES = { arena = true }\n') == 1 and core.count('arena = false }\n') == 0 and 'function ns.Feature(name) return ns.FEATURES[name] == true end' in core
       and core.index('ns.FEATURES = {') < core.index('function ns:NewModule'))
 o = fresh('ns.FEATURES.arena = false')
 check('14b off: the module has no settings, there is no command', o.eval('AR.db') is None and o.eval('ns.commands.arena') is None)
@@ -1273,7 +1273,7 @@ def book(name, on):
 real = L.LuaRuntime(unpack_returned_tuples=True)
 real.execute('ns = {}')
 real.execute(FLAG)
-check('14i the flag as shipped answers no; a feature never heard of: no', real.eval('ns.Feature("arena")') is False and real.eval('ns.Feature("nothing")') is False and real.eval('ns.Feature(nil)') is False)
+check('14i the flag as shipped answers YES (0.1.1145: Curios is on for testers); a feature never heard of: no', real.eval('ns.Feature("arena")') is True and real.eval('ns.Feature("nothing")') is False and real.eval('ns.Feature(nil)') is False)
 COUNT = 'local n, all = 0, 0; for _, tp in ipairs(ns.GUIDE) do for _, c in ipairs(tp.cards) do all = all + 1; if c[1] == "Curios" or (c.cmd or ""):find("curios", 1, true) or (c.cmd or ""):find("arena", 1, true) or c[2]:find("Arena", 1, true) or c[2]:find("Curios", 1, true) then n = n + 1 end end end; return n, all'
 g0, g1, g2 = book('Guide.lua', False), book('Guide.lua', True), book('Guide.lua', None)
 n0, all0 = g0.execute(COUNT)
@@ -1294,7 +1294,10 @@ check('14p a game with no flags at all: the notes are hidden too', book('Notes.l
 # played without a tracked file differing from what testers get. The saved file may say
 # features = { arena = true }; it is read after every file has run, so what a file does about a shelved
 # feature as it loads waits for it (ns.Shelve / ns.OpenShelf). The block is run out of Core.lua itself.
-BLOCK = core[core.index('ns.FEATURES = {'):core.index('-- Register a module.')]
+# (0.1.1145: Core.lua says ON. What a SHELVED feature does is still checked: the block is run with the flag off, as it stood; BLOCK_ON is the block as it ships.)
+BLOCK_ON = core[core.index('ns.FEATURES = {'):core.index('-- Register a module.')]
+BLOCK = BLOCK_ON.replace('ns.FEATURES = { arena = true }', 'ns.FEATURES = { arena = false }')
+assert BLOCK != BLOCK_ON
 guide, notes = read('Guide.lua'), read('Notes.lua')
 def machine(db=None, files=(), pre=''):
     r = L.LuaRuntime(unpack_returned_tuples=True)
@@ -1312,6 +1315,9 @@ check('15a Core.lua reads the switch as the saved file arrives, before anything 
       and 'ns.commands = {}\nns.commands.feature = ns.FeatureCommand' in core and '/men feature' not in panel and 'men feature' not in guide)
 m = machine()
 check('15b before the saved file is read the feature is off', m.eval('ns.Feature("arena")') is False)
+_r = L.LuaRuntime(unpack_returned_tuples=True); _r.execute('ns = { commands = {} }; function ns:Print() end'); _r.execute(BLOCK_ON)
+on0 = _r.eval('ns.Feature("arena")'); _r.execute('ns.OpenShelf({})'); on1 = _r.eval('ns.Feature("arena")'); _r.execute('ns.OpenShelf({ features = { arena = false } })'); on2 = _r.eval('ns.Feature("arena")')
+check('15b2 as it ships (0.1.1145): on for everyone with no word in the saved file, and marked as nobody\'s own', on0 is True and on1 is True and on2 is True and _r.eval('ns.featureOwn') is None, (on0, on1, on2))
 m = machine('{ features = { arena = true } }')
 check('15c the saved file says on: on, and marked as this machine\'s own', m.eval('ns.Feature("arena")') is True and m.eval('ns.featureOwn.arena') is True)
 OFFS = ['{}', '{ features = {} }', '{ features = { arena = false } }', '{ features = { arena = 1 } }', '{ features = { arena = "true" } }', '{ features = "arena" }', '{ features = true }', '{ arena = true }']
@@ -10706,7 +10712,7 @@ ue, ux = ur.eval, ur.execute
 ux("""
 PEEKING = false
 MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); C = AR.Cards; LO = win.lands.opts
-old96 = { AR.TESTING == nil, TESTING, win.vigorAll == nil, win.back ~= nil }
+old96 = { AR.TESTING == nil, TESTING ~= nil and TESTING ~= false, win.vigorAll == nil, win.back ~= nil }
 k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); a.party = { k1.u, k2.u }; S.state = "ready"; AR:Refresh()
 -- a. no match made: the creature's own level, as before
 function badges() local t = {}; for j, m in ipairs(AR.FoesOf(S.boss)) do local c = S.boss.list and C[AR.PARTY + 1 + j] or C[AR.PARTY + 1]; t[#t + 1] = c.badge.text .. "/" .. tostring(m.lvl) end return table.concat(t, " ") end
@@ -10746,7 +10752,11 @@ allFive = true; for j, m in ipairs(AR.FoesOf(S.boss)) do if C[AR.PARTY + 1 + j].
 a.meet = nil; a.run.step = 2; AR:Refresh(); runD[5] = win.go.label == "Set out" and W.shown ~= true
 AR.RunEnd(a, "quit"); a.meet = nil; a.mission = nil; AR:Refresh()
 -- e. the tester's pill
-AR.TESTING = TESTING; AR.TestMake(); P = win.vigorAll
+-- (0.1.1145: only on a machine whose saved file has the feature's own word; a tester's has not)
+AR.TESTING = TESTING; MinimalUIDB.features = nil; AR.TestMake(); notOwn = { win.vigorAll == nil, AR.TestOwn() == false, type(TESTING) == "table" and TESTING.own == true }
+MinimalUIDB.features = { arena = false }; AR.TestMake(); notOwn[4] = win.vigorAll == nil
+AR.TESTING = true; notOwn[5] = AR.TestOwn() == true; AR.TESTING = nil; notOwn[6] = AR.TestOwn() == false; AR.TESTING = TESTING
+MinimalUIDB.features = { arena = true }; notOwn[7] = AR.TestOwn() == true; AR.TestMake(); P = win.vigorAll
 k1.st, k1.sr, k2.st = 0, 5, 1; AR:Refresh(); before = AR.Pips(k1) + AR.Pips(k2)
 pillE = { P ~= nil and P.label == "Reset vigor", P.point[1] == "RIGHT" and P.point[2] == win.back and P.point[3] == "LEFT", before == 1 }
 P.onClick(); pillE[4] = k1.st == nil and k1.sr == nil and k2.st == nil and AR.Pips(k1) == AR.STAMINA
@@ -10760,6 +10770,7 @@ check('96b a pack or a boss made a match for a level carries that level, those w
       all(v is True for v in all6('mlvB', 7)), (all6('mlvB', 7), ue('hit')))
 check('96c with a foe turned up the heading says the zone and the level where the menus stood, and nothing once they are back; on a mission "Mission: ...", its cards say the fight\'s level, and the button says Set out between its fights',
       all(v is True for v in all6('whereC', 4)) and all(v is True for v in all6('runD', 5)), (all6('whereC', 4), all6('runD', 5), ue('W.text')))
+check('96d2 the pill is the player\'s own aid (0.1.1145, Curios on for testers): none where the saved file has not the feature\'s own word, there with it', all(ue('notOwn[%d]' % i) is True for i in range(1, 8)), [ue('notOwn[%d]' % i) for i in range(1, 8)])
 check('96d the tester\'s pill, left of Bestiary: every card of the deck rested at a click; made once',
       all(v is True for v in all6('pillE', 5)), all6('pillE', 5))
 # 97. THE END OF A FIGHT: A WORD, A LIGHT, A REPORT; AND AN ABILITY'S USE WORTH ITS COOLDOWN (0.1.1108). The player: "i'd like to do something about "victory" - it seems pretty boring right now", "maybe we could fix the "continue" problem by having an after-battle report popup to show things like cards leveling up, spoils, MVP, etc", and "abilities with shorter cooldowns are going to level faster than longer cooldown abilities".

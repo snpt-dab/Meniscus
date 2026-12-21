@@ -384,7 +384,8 @@ check('the shelf: the row and both help lines are marked in Panel.lua', '{ "Curi
 # This machine's own switch (0.1.927): the saved file may say features = { arena = true }. It is read
 # after Panel.lua has run, so the rows wait for it (Core.lua's own ns.Shelve / ns.OpenShelf, run from that file).
 CORE = src('Core.lua')
-SWITCH = CORE[CORE.index('ns.FEATURES = {'):CORE.index('-- Register a module.')]
+# (0.1.1145: Core.lua says the Arena is ON for everyone. What a shelved feature does on one machine is still checked: the block is run with the flag off, as it stood.)
+SWITCH = CORE[CORE.index('ns.FEATURES = {'):CORE.index('-- Register a module.')].replace('ns.FEATURES = { arena = true }', 'ns.FEATURES = { arena = false }')
 def own(db):
     w = world(saved=SWITCH)
     w.execute('MinimalUIDB.features = %s ns.OpenShelf(MinimalUIDB)' % db)

@@ -18372,7 +18372,21 @@ end
 -- now, give me a button to reset vigor pips while i test". A pill left of
 -- "Bestiary" at the window's head: every card of the deck rested, at any
 -- time. To go when the testing is done.
-AR.TESTING = true
+-- NOT FOR TESTERS (0.1.1145; `AR.TESTING.own = nil`: for everyone). The
+-- player: "let's flip the switch to include Curios alongside the main
+-- addon for testers". A pill that rests every card at any time is the
+-- player's aid, not part of the game, so it stands only on a machine whose
+-- saved file has the feature's own word (`features = { arena = true }`,
+-- written by /men feature arena on: the player's has it since 0.1.927, a
+-- tester's never did). Claude's (told).
+AR.TESTING = { own = true }
+function AR.TestOwn()
+    local T2 = AR.TESTING
+    if not T2 then return false end
+    if type(T2) ~= "table" or not T2.own then return true end
+    local db = MinimalUIDB
+    return type(db) == "table" and type(db.features) == "table" and db.features.arena == true
+end
 function AR:VigorFill()
     local a = AR.Bank()
     if not a then return false end
@@ -18382,7 +18396,7 @@ function AR:VigorFill()
     return true
 end
 function AR.TestMake()
-    if not AR.TESTING or not win or win.vigorAll or not win.back then return end
+    if not AR.TestOwn() or not win or win.vigorAll or not win.back then return end
     local p = ns.Pill(win, "Reset vigor", function() AR:VigorFill() end, { h = 22, pad = 22, minW = 0 })
     p:SetPoint("RIGHT", win.back, "LEFT", -8, 0)
     if win.shell and win.shell.Lift then win.shell:Lift(p) end

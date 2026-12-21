@@ -234,7 +234,12 @@ end
 --           Shelved 0.1.918, the player: "that was a fun diversion for a
 --           bit, let's table the whole arena thing and feature flag it and
 --           disable for now".
-ns.FEATURES = { arena = false }
+--           ON AGAIN, FOR EVERYONE (0.1.1145): it grew in a thread of its
+--           own, on this machine alone (the saved file's word, below),
+--           and is called Curios on screen. The player: "let's flip the
+--           switch to include Curios alongside the main addon for
+--           testers". `false` shelves it again.
+ns.FEATURES = { arena = true }
 function ns.Feature(name) return ns.FEATURES[name] == true end
 -- THIS MACHINE'S OWN WORD (0.1.927; the Arena is worked on in a thread of
 -- its own and has to be played without a tracked file differing from what
