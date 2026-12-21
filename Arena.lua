@@ -9320,6 +9320,7 @@ local function makeCard(i, host)
     ns.RoundedRect(badge, -4, 0, 9, 0.05, 0.05, 0.06, 0.92)
     c.badge = text(badge, 10, true, GOLD)
     c.badge:SetPoint("CENTER")
+    c.badgeBox = badge
     -- the picture
     local art = CreateFrame("Frame", nil, c)
     art:SetPoint("TOPLEFT", 9, -36)
@@ -10137,7 +10138,17 @@ local function fillCard(c, f)
     -- only the badge said the creature's level in the world. Since a pack is
     -- a match for the level chosen whatever its creatures are, that level
     -- is the one to say: `mlv`. With no match made, the creature's own.)
-    c.badge:SetText(f.boss and "BOSS" or ("Lv " .. (f.foe and (f.mlv or f.lvl) or f.clv or 1)))
+    -- (THE LEVEL IS A DISC WITH THE NUMBER ALONE, 0.1.1171; AR.LV_DISC, nil:
+    -- a pill saying "Lv 2". The player: "shrink the Lv 2 down to a circle
+    -- with only the integer inside (on cards on the board)". The name has
+    -- the room the pill gives up. A boss's card still says BOSS, in its pill.)
+    local LD = AR.LV_DISC
+    c.badge:SetText(f.boss and "BOSS" or ((LD and "" or "Lv ") .. (f.foe and (f.mlv or f.lvl) or f.clv or 1)))
+    if c.badgeBox then
+        local round = LD and not f.boss
+        c.badgeBox:SetSize(round and LD.d or 40, 18)
+        c.name:SetPoint("RIGHT", round and -(LD.d + 6) or -46, 0)
+    end
     if f.pc then
         local word = f.cls and (f.cls:sub(1, 1) .. f.cls:sub(2):lower()) or "Adventurer"
         c.kind:SetText("Player · " .. word)
@@ -10998,27 +11009,31 @@ local function makeTile(i)
     -- (the grip: six dots, the mark of a thing that can be dragged, where
     -- a box to tick stood until 0.1.970; in the accent for a card of the
     -- party)
-    local grip = CreateFrame("Frame", nil, b)
-    grip:SetSize(8, 12)
-    grip:SetPoint("LEFT", 8, 0)
-    grip.dots = {}
-    for n = 0, 5 do
-        local d = grip:CreateTexture(nil, "OVERLAY")
-        d:SetTexture(MEDIA .. "circle.tga")
-        d:SetSize(2.5, 2.5)
-        d:SetPoint("TOPLEFT", grip, "TOPLEFT", (n % 2) * 4.5 + 0.25, -floor(n / 2) * 4.5 - 0.25)
-        grip.dots[n + 1] = d
+    -- (no grip: what follows stands 16 further left, AR.GRIPS)
+    local gx = (AR.GRIPS and AR.GRIPS.deck) and 0 or -16
+    if gx == 0 then
+        local grip = CreateFrame("Frame", nil, b)
+        grip:SetSize(8, 12)
+        grip:SetPoint("LEFT", 8, 0)
+        grip.dots = {}
+        for n = 0, 5 do
+            local d = grip:CreateTexture(nil, "OVERLAY")
+            d:SetTexture(MEDIA .. "circle.tga")
+            d:SetSize(2.5, 2.5)
+            d:SetPoint("TOPLEFT", grip, "TOPLEFT", (n % 2) * 4.5 + 0.25, -floor(n / 2) * 4.5 - 0.25)
+            grip.dots[n + 1] = d
+        end
+        b.grip = grip
     end
-    b.grip = grip
     -- (its suit, with the arrow against the boss on the table: the deck is
     -- where the party is picked)
-    b.suit = makeSuit(b, 11, "LEFT", 24, 0, false)
+    b.suit = makeSuit(b, 11, "LEFT", 24 + gx, 0, false)
     -- (two lines, AR.ROW_TWO: the name `up` over the row's middle, the
     -- rest as far under it)
     local R2 = AR.ROW_TWO
     local up = R2 and R2.up or 0
     b.name = text(b, 10, true)
-    b.name:SetPoint("LEFT", 50, up)
+    b.name:SetPoint("LEFT", 50 + gx, up)
     if R2 then b.name:SetPoint("RIGHT", b, "RIGHT", -22, up) else b.name:SetPoint("RIGHT", b, "LEFT", 178, 0) end
     b.name:SetJustifyH("LEFT")
     b.name:SetWordWrap(false)
@@ -11031,14 +11046,14 @@ local function makeTile(i)
     b.earned:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
     b.earned:Hide()
     b.lvl = text(b, 9, false, T.textDim)
-    b.lvl:SetPoint("LEFT", R2 and 50 or 198, -up)
+    b.lvl:SetPoint("LEFT", R2 and (50 + gx) or 198, -up)
     -- (how near its next level: a thin bar under the level, AR.XP_ROW)
     if AR.XP_ROW then
         local X = AR.XP_ROW
         b.xpBg = b:CreateTexture(nil, "ARTWORK")
         b.xpBg:SetColorTexture(0.2, 0.2, 0.22, 1)
         b.xpBg:SetSize(R2 and R2.xpW or X.w, X.h)
-        if R2 then b.xpBg:SetPoint("LEFT", b, "LEFT", R2.xpAt, -up) else b.xpBg:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 198, X.up) end
+        if R2 then b.xpBg:SetPoint("LEFT", b, "LEFT", R2.xpAt + gx, -up) else b.xpBg:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 198, X.up) end
         b.xpFill = b:CreateTexture(nil, "OVERLAY")
         b.xpFill:SetColorTexture(X.color[1], X.color[2], X.color[3], 1)
         b.xpFill:SetSize(1, X.h)
@@ -11298,7 +11313,9 @@ function AR.RowPaint(b)
         b.edge(T.accent[1], T.accent[2], T.accent[3], b.seated and 0.9 or 0)
     end
     local g = b.seated and T.accent or (b.over and T.text or T.textDim)
-    for _, d in ipairs(b.grip.dots) do d:SetVertexColor(g[1], g[2], g[3], (b.seated or b.over) and 1 or 0.55) end
+    if b.grip then
+        for _, d in ipairs(b.grip.dots) do d:SetVertexColor(g[1], g[2], g[3], (b.seated or b.over) and 1 or 0.55) end
+    end
 end
 -- The wheel over the list: three rows a notch.
 function AR:Scroll(delta)
@@ -11356,7 +11373,62 @@ end
 -- where it will land), when, what, and an x that takes the rule out.
 -- How high the card is for so many rules: its heading and a row for each
 -- shown. (No hint under them since 0.1.992: "less text is better".)
-local RULE_Y, RULE_STEP = 26, 26
+-- EACH RULE IS A CARD OF ITS OWN (0.1.1171; AR.RULE_CARD, set as the file
+-- loads; nil, or ns.CURIOS_RULE_PLAIN before the load as the test's older
+-- checks ask: plain rows 26 apart). The player, with a picture of
+-- 0.1.1168: "the rules might benefit from a "card" container of their own
+-- for readability. just a container with a border, and whatever other
+-- styling you think might help". A rule and its conditions stand in one
+-- bordered card, `gap` from the next (so a rule is `step` high and 22 more
+-- for each condition); the card's border is red for a rule that is never
+-- reached and gold for one in the wrong row, as its number is. The texts
+-- are drawn on a layer over the cards (AR.RuleInk), the menus over that.
+-- The look: Claude's.
+AR.RULE_CARD = (not ns.CURIOS_RULE_PLAIN) and { step = 30, gap = 4, pad = 2, fill = { 0.085, 0.085, 0.095 }, edge = { 0.2, 0.2, 0.22 }, warn = 0.6 } or nil
+-- NO GRIPS ON A DECK'S ROW (0.1.1171; AR.GRIPS = { deck, rule }: which
+-- grips are drawn). The player, same message: "i don't think we need the
+-- grips; we can recover that space". A deck's row still drags, and what
+-- stood after its grip stands 16 further left. A RULE'S GRIP STAYS: while
+-- this was being built the player wrote of them "the grabber icons in the
+-- rulesets aren't all the same little square sizes, and the icons, rule
+-- numbers, and first-row rule pills aren't vertically centered with each
+-- other", which is a wish to have them right, not gone (Claude's reading,
+-- told). So, AR.RULE_MID: (1) a rule's six dots are sized and spaced in
+-- WHOLE PIXELS of the screen (AR.RuleGripLay; the window's scale is not a
+-- whole number, and squares of 2 units came out 2 pixels here and 3
+-- there), laid again when the window's scale changes; (2) dots and number
+-- stand on the middle line of the rule's first pill (the number hung by
+-- its top, the dots a unit low).
+AR.GRIPS = { rule = true }
+AR.RULE_MID = { size = 2, pitch = 4, x = 3, mid = 11 }
+-- (one pixel of the screen in a frame's units; nil where the game will not say)
+function AR.PxUnit(frame)
+    local ok, u = pcall(function()
+        local _, h = GetPhysicalScreenSize()
+        return (768 / h) / frame:GetEffectiveScale()
+    end)
+    return (ok and plain(u) and u > 0) and u or nil
+end
+function AR.RuleGripLay(row)
+    local RM = AR.RULE_MID
+    if not (RM and row.dots and row.grip) then return false end
+    local u = AR.PxUnit(row.grip)
+    if row.dotU == (u or 0) then return false end
+    row.dotU = u or 0
+    -- (whole pixels: every dot the same square, every gap the same)
+    local size = u and max(1, floor(RM.size / u + 0.5)) * u or RM.size
+    local pitch = u and max(floor(RM.size / u + 0.5) + 1, floor(RM.pitch / u + 0.5)) * u or RM.pitch
+    local top = RM.mid - (2 * pitch + size) / 2
+    for k = 0, 5 do
+        local d = row.dots[k + 1]
+        d:SetSize(size, size)
+        d:ClearAllPoints()
+        d:SetPoint("TOPLEFT", row.grip, "TOPLEFT", RM.x + (k % 2) * pitch, -(top + floor(k / 2) * pitch))
+    end
+    return true
+end
+AR.LV_DISC = { d = 18 }
+local RULE_Y, RULE_STEP = 26, (AR.RULE_CARD and AR.RULE_CARD.step or 26)
 -- THE RULES HAVE THE NOTES' ROOM (0.1.1077). The player, of the page: "let's
 -- pull the Notes section from this panel and use that space to increase
 -- the vertical space for the Rules section. Notes can go on the back of
@@ -11540,7 +11612,38 @@ end
 -- is left out (less text, and the line's room), and the conditions stay a
 -- line each, not on the rule's own line: neither fits the page, even at
 -- AR.PAGE_WIDE. Claude's, told.
-AR.RULE_SAY = { on = "on", when = "when", also = "and", lead = 28, x = 30, num = 15 }
+AR.RULE_SAY = { on = "on", when = "when", also = "and", lead = 28, x = 30, num = 15, x0 = 24, num0 = 9 }
+-- (what a rule's texts are drawn on: a layer over the rules' cards, or the
+-- box itself where a rule has no card)
+function AR.RuleInk(host)
+    if not AR.RULE_CARD then return host end
+    if not host.ink then
+        host.ink = CreateFrame("Frame", nil, host)
+        host.ink:SetAllPoints(host)
+        host.ink:SetFrameLevel(host:GetFrameLevel() + 2)
+    end
+    return host.ink
+end
+-- (a rule's card: its zone, bordered and filled; its menus over the layer of texts)
+function AR.RuleCardMake(row)
+    local RC = AR.RULE_CARD
+    if not RC then return false end
+    local host, z = row.host, row.zone
+    z:SetFrameLevel(host:GetFrameLevel() + 1)
+    row.cardEdge = ns.RoundedRect(z, -8, 0, 6, RC.edge[1], RC.edge[2], RC.edge[3], 1)
+    row.cardFill = ns.RoundedRect(z, -7, 1, 5, RC.fill[1], RC.fill[2], RC.fill[3], 1)
+    for _, w in ipairs({ row.act, row.to, row.plus, row.x }) do w:SetFrameLevel(host:GetFrameLevel() + 3) end
+    return true
+end
+-- (the border says what the number says: red for a rule never reached,
+-- gold for one that is in the wrong row)
+function AR.RuleCardWarn(row, why)
+    local RC = AR.RULE_CARD
+    if not (RC and row.cardEdge) then return false end
+    local c = ((why == "dead" or why == "starved") and RED) or (why and GOLD) or nil
+    if c then row.cardEdge(c[1], c[2], c[3], RC.warn) else row.cardEdge(RC.edge[1], RC.edge[2], RC.edge[3], 1) end
+    return c ~= nil
+end
 function AR.RuleGripLit(row, lit)
     local c = lit and T.text or T.textDim
     for _, d in ipairs(row.dots or {}) do d:SetColorTexture(c[1], c[2], c[3], lit and 1 or 0.7) end
@@ -11551,9 +11654,9 @@ end
 -- every painting, from the widths as they are. True where it fits.)
 function AR.RulePlusFit(row, nc)
     local SY = AR.RULE_SAY
-    if not (SY and row.dots and row.plus and row.plus.SetLabel) then return nil end
+    if not (SY and row.say and row.plus and row.plus.SetLabel) then return nil end
     row.plus:SetLabel("+ " .. (nc == 0 and SY.when or SY.also), 0)
-    local hw, used = row.host:GetWidth(), SY.x + (row.act:GetWidth() or 0)
+    local hw, used = row.host:GetWidth(), (row.dots and SY.x or SY.x0) + (row.act:GetWidth() or 0)
     if row.to:IsShown() then used = used + 10 + (row.onWord:GetStringWidth() or 0) + (row.to:GetWidth() or 0) end
     if not (plain(hw) and hw > 0 and plain(used)) then return nil end
     local room = hw - 29 - used - 4
@@ -11563,11 +11666,14 @@ end
 function AR.RuleSayMake(row)
     local SY = AR.RULE_SAY
     if not SY then return false end
-    row.onWord = text(row.host, 9, false, T.textDim)
+    row.say = true
+    row.onWord = text(AR.RuleInk(row.host), 9, false, T.textDim)
     row.onWord:SetText(SY.on)
     row.onWord:SetPoint("LEFT", row.act, "RIGHT", 5, 0)
     row.to:ClearAllPoints()
     row.to:SetPoint("LEFT", row.onWord, "RIGHT", 5, 0)
+    -- (the six dots, only where grips are wanted: AR.GRIPS)
+    if not (AR.GRIPS and AR.GRIPS.rule) then return true end
     row.grip:SetSize(24, 22)
     row.dots = {}
     for k = 0, 5 do
@@ -11776,8 +11882,11 @@ function AR.RuleCondMake(host, j)
     line.val:SetPoint("LEFT", line.test, "RIGHT", 3, 0)
     line.x = AR.RuleX(host, function() AR.RuleCondRemove(line) end)
     -- ("when" before a rule's first condition, "and" before the others: AR.RULE_SAY)
-    line.lead = text(host, 9, false, T.textDim)
+    line.lead = text(AR.RuleInk(host), 9, false, T.textDim)
     line.lead:Hide()
+    if AR.RULE_CARD then
+        for _, w in ipairs({ line.who, line.test, line.val, line.x }) do w:SetFrameLevel(host:GetFrameLevel() + 3) end
+    end
     return line
 end
 -- A line of the pool given to condition `k` of rule `at`, `y` under the
@@ -11796,11 +11905,11 @@ function AR.RuleCondPlace(line, y, at, k, c, dim)
     if SY and line.lead then
         line.lead:SetText(k == 1 and SY.when or SY.also)
         line.lead:ClearAllPoints()
-        line.lead:SetPoint("TOPLEFT", line.host, "TOPLEFT", SY.x, -y - 5)
+        line.lead:SetPoint("TOPLEFT", line.host, "TOPLEFT", (AR.GRIPS and AR.GRIPS.rule) and SY.x or SY.x0, -y - 5)
         line.lead:SetAlpha(dim and 0.4 or 1)
     end
     line.who:ClearAllPoints()
-    line.who:SetPoint("TOPLEFT", line.host, "TOPLEFT", SY and (SY.x + SY.lead) or 24, -y - 1)
+    line.who:SetPoint("TOPLEFT", line.host, "TOPLEFT", SY and (((AR.GRIPS and AR.GRIPS.rule) and SY.x or SY.x0) + SY.lead) or 24, -y - 1)
     line.x:ClearAllPoints()
     line.x:SetPoint("TOPRIGHT", line.host, "TOPRIGHT", -9, -y - 2)
     for _, w in ipairs({ line.who, line.test, line.val }) do
@@ -11851,16 +11960,28 @@ function AR.RuleRowPlace(row, y, nc)
         w:ClearAllPoints()
         w:SetPoint(point, host, point, x, -y + dy)
     end
+    -- (a rule's card begins where the rule does and ends `gap` short of
+    -- the next; what stands in it is `pad` under its top: AR.RULE_CARD)
+    local RC = AR.RULE_CARD
+    local pad = RC and RC.pad or 0
     row.zone:ClearAllPoints()
-    row.zone:SetPoint("TOPLEFT", host, "TOPLEFT", 4, -y + 2)
-    row.zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -y + 2)
-    row.zone:SetHeight(RULE_STEP + (nc or 0) * AR.RULE_AND)
-    local SY = row.dots and AR.RULE_SAY or nil
-    at(row.num, "TOPLEFT", SY and SY.num or 8, -5)
-    at(row.grip, "TOPLEFT", 3, 0)
-    at(row.act, "TOPLEFT", SY and SY.x or 22, 0)
-    at(row.plus, "TOPRIGHT", -29, -3)
-    at(row.x, "TOPRIGHT", -9, -3)
+    row.zone:SetPoint("TOPLEFT", host, "TOPLEFT", 4, -y + (RC and 0 or 2))
+    row.zone:SetPoint("TOPRIGHT", host, "TOPRIGHT", -4, -y + (RC and 0 or 2))
+    row.zone:SetHeight(RULE_STEP - (RC and RC.gap or 0) + (nc or 0) * AR.RULE_AND)
+    local SY = row.say and AR.RULE_SAY or nil
+    local RM = SY and AR.RULE_MID or nil
+    if RM then
+        -- (the number on the middle line of the rule's first pill)
+        row.num:ClearAllPoints()
+        row.num:SetPoint("LEFT", host, "TOPLEFT", row.dots and SY.num or SY.num0, -y - pad - RM.mid)
+    else
+        at(row.num, "TOPLEFT", SY and (row.dots and SY.num or SY.num0) or 8, -5 - pad)
+    end
+    at(row.grip, "TOPLEFT", 3, -pad)
+    if RM then pcall(AR.RuleGripLay, row) end
+    at(row.act, "TOPLEFT", SY and (row.dots and SY.x or SY.x0) or 22, -pad)
+    at(row.plus, "TOPRIGHT", -29, -3 - pad)
+    at(row.x, "TOPRIGHT", -9, -3 - pad)
     row.y, row.nc = y, nc or 0
 end
 local function makeRow(i, host)
@@ -11879,7 +12000,7 @@ local function makeRow(i, host)
     row.line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
     row.line:SetHeight(2)
     row.line:Hide()
-    row.num = text(host, 10, true, T.textDim)
+    row.num = text(AR.RuleInk(host), 10, true, T.textDim)
     row.num:SetText(i .. ".")
     row.grip = CreateFrame("Button", nil, host)
     row.grip:SetSize(18, 22)
@@ -11940,6 +12061,7 @@ local function makeRow(i, host)
     row.x = AR.RuleX(host, function() AR.RuleRemove(i) end)
     -- (the sentence's words and the grip's dots)
     pcall(AR.RuleSayMake, row)
+    pcall(AR.RuleCardMake, row)
     AR.RuleRowPlace(row, -y, 0)
     return row
 end
@@ -11977,10 +12099,11 @@ function AR.RulesPaint(p, card, f, pageH)
             pcall(AR.RulePlusFit, row, nc)
             local okW, got = pcall(AR.RuleRowWarn, row, at, card, f)
             if okW then why = got elseif MinimalUIDB then MinimalUIDB.arenarulefail = tostring(got) end
+            AR.RuleCardWarn(row, why)
         end
         for k = 1, nc do
             j = j + 1
-            if host.conds and host.conds[j] then AR.RuleCondPlace(host.conds[j], RULE_Y + used + RULE_STEP + (k - 1) * AR.RULE_AND, at, k, r.c[k], why == "dead") end
+            if host.conds and host.conds[j] then AR.RuleCondPlace(host.conds[j], RULE_Y + used + RULE_STEP - (AR.RULE_CARD and AR.RULE_CARD.gap or 0) + (k - 1) * AR.RULE_AND, at, k, r.c[k], why == "dead") end
         end
         -- (a row there is no rule for keeps its place under the others)
         used = used + RULE_STEP + nc * AR.RULE_AND

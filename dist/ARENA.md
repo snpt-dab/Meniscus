@@ -104,6 +104,56 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- EACH RULE A CARD; A RULE'S GRIP MADE RIGHT; NO GRIP ON A DECK'S ROW;
+  THE LEVEL A DISC (0.1.1171; tag `stage/before-rule-cards`). The player,
+  with a picture of 0.1.1168: "i don't think we need the grips; we can
+  recover that space"; "the rules might benefit from a "card" container
+  of their own for readability. just a container with a border, and
+  whatever other styling you think might help"; "shrink the Lv 2 down to
+  a circle with only the integer inside (on cards on the board)"; and,
+  while it was being built, of the rules: "the grabber icons in the
+  rulesets aren't all the same little square sizes, and the icons, rule
+  numbers, and first-row rule pills aren't vertically centered with each
+  other". READ AS (Claude's, told): the grips to go are the deck rows';
+  a rule's grip stays and is made right. `AR.GRIPS = { rule = true }`
+  (`deck` nil: a deck's row has no dots, what stood after them 16 further
+  left; the row still drags). `AR.RULE_MID` + `AR.PxUnit(frame)` +
+  `AR.RuleGripLay(row)`: a rule's six dots are sized and spaced in whole
+  pixels of the screen (768 / the screen's height / the frame's scale),
+  laid again when that changes; the cause of the uneven squares was
+  REASONED (2-unit squares at a scale that is no whole number, each edge
+  rounded to a pixel by itself), not measured beyond the picture. Dots and
+  number stand on the middle line of the rule's pill (the number is hung
+  by its middle; it hung by its top, the dots a unit low). `AR.RULE_CARD`
+  (set as the file loads; `ns.CURIOS_RULE_PLAIN` before the load is the
+  old rows): a rule is 30 high (was 26), its card 4 short of that and 22
+  more for each condition, border and fill of its own; the border red for
+  a rule never reached, gold for one in the wrong row, as the number;
+  `AR.RuleInk(host)` is the layer the texts are on (box + 2), the card
+  box + 1, menus, pills and x box + 3. `AR.LV_DISC = { d = 18 }`: a board
+  card's level is the number alone in a disc, the name has the room; a
+  boss still says BOSS in its pill. Checks 149a to 149k; 17 bugs put
+  back, each caught. UNSEEN IN GAME: all of it, and first whether the
+  dots now come out even and whether anything of a rule draws under its
+  card.
+  ASKED IN THE SAME MESSAGES AND ANSWERED, NOT BUILT: (1) the diamond on
+  a deck's row is an earned card (a zone's rare, a hero): it can't be
+  spent or merged. (2) The Relic slot's empty lower half: the player's
+  idea was filter icons there; Claude's counter-offer: make the slot one
+  tile high and give the cell under it to the inventory (7 tiles), the
+  filter stays a dropdown. Waits for their word. (3) "freeze on hits
+  hardest when target NOT stunned": READ in the fight's code: an ability
+  that stuns (Stun, Freeze, Ram, Daze) is never used on an enemy that is
+  stunned or has just come out of a stun (`usable` / `artUsable`: `wary`,
+  `stunned`), and a rule picks among those it can be used on, so "Freeze
+  on Hits hardest" already freezes the hardest hitter of those not
+  stunned. A general NOT on every condition: not advised (the line has no
+  room for a fourth control; Has / Lacks, Under / Over half, Front / Back,
+  No enemy / No ally are the opposites already); if wanted, a Yes / No
+  answer for Stunned and Guarding. (4) Pictures behind the board per
+  zone, fading in at Set out and out at the report: possible (a TGA or
+  BLP in Media, drawn under the board with a dark wash); waits for their
+  pictures.
 - A PAGE NEVER LEAVES THE SCREEN (0.1.1169; tag
   `stage/before-page-on-screen`). Reasoned in 0.1.1167, told, and the
   player: "Build it". At the game's own scale on a 1080p screen (768 by

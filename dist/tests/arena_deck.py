@@ -340,7 +340,7 @@ do
     end
 end
 """
-def fresh(before='', three=True, dice=False, design=False, two=False):
+def fresh(before='', three=True, dice=False, design=False, two=False, cards=False):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
     # (and in every older check the window's margins are 20, 14 and 10: the gaps of 0.1.1158 are section 138's)
@@ -349,6 +349,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False):
     # (and a deck's row is one line in a side 330 wide, the inventory five columns: the two lines of 0.1.1168 are section 147's)
     if not two:
         r.execute('ns.CURIOS_ROW_ONE = true')
+    if not cards:
+        r.execute('ns.CURIOS_RULE_PLAIN = true')
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
@@ -365,7 +367,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False):
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -14871,6 +14873,91 @@ check('148g ROOM AGAIN: both beside the window, in their own layer, the wheel le
       l145('back', 9, qe0))
 check('148h THE GAME WILL NOT SAY where the window is: the page on the left, beside it; switched off, beside it with no room too (the report\'s way)',
       l145('deaf', 3, qe0) == ['left', 'TOPRIGHT TOPLEFT -10', 0] and l145('off', 3, qe0) == ['left', 'TOPRIGHT TOPLEFT -10', 0] and qe0('off[4]') != 'DIALOG', (l145('deaf', 3, qe0), l145('off', 4, qe0)))
+
+# 149. EACH RULE A CARD, A RULE'S GRIP MADE RIGHT, NO GRIP ON A DECK'S ROW, THE LEVEL A DISC (0.1.1171). The player, with a picture of 0.1.1168: "i don't think we need the grips; we can recover that space", "the rules might benefit from a "card" container of their own for readability. just a container with a border", "shrink the Lv 2 down to a circle with only the integer inside (on cards on the board)"; then, of the rules: "the grabber icons in the rulesets aren't all the same little square sizes, and the icons, rule numbers, and first-row rule pills aren't vertically centered with each other". The older checks run with all four off (fresh()).
+tr = fresh(ZB, three=False, two=True, cards=True)
+re0, rx = tr.eval, tr.execute
+rx(r"""
+knob149 = { type(RULE_MID), GRIPS and GRIPS.rule, GRIPS and GRIPS.deck, LV_DISC and LV_DISC.d, AR.RULE_CARD and AR.RULE_CARD.step, AR.RULE_CARD and AR.RULE_CARD.gap }
+AR.RULE_SAY = RULE_SAY; AR.PAGE_WIDE = PAGE_WIDE; AR.RULE_MID = RULE_MID; AR.GRIPS = GRIPS; AR.LV_DISC = LV_DISC; AR.XP_ROW = XP_ROW; AR.RULE_AND = RULE_AND
+ns.commands.arena(); win = MeniscusArena; RW = AR.Rows; TL = AR.Tiles; C = AR.Cards; a = AR.Bank()
+B = TL[1]
+function Q(o) return o.point[1] .. "," .. o.point[#o.point - 1] .. "," .. o.point[#o.point] end
+deck = { B.grip == nil, B.name.points[1][1] .. "," .. B.name.points[1][2] .. "," .. B.name.points[1][3], Q(B.lvl), Q(B.xpBg) }
+a.deck = {}; a.party = {}; a.back = {}
+c1 = AR.Add(a, { pc = { n = "Pal One", c = "WARRIOR", l = 9 } }, true)
+c1.ab = { { u = 401, d = "expose", lv = 1, xp = 0 } }
+AR.Seat(a, c1.u); AR:Refresh(); AR:Pin(c1)
+p = win.page; HB = p.rbox
+c1.r = { { d = "strike", c = {} }, { d = "expose", c = {} } }; c1.ro = 1; AR:Refresh()
+R1, R2 = RW[1], RW[2]
+function Y(o) return o.point[#o.point] end
+-- (the game will not say a pixel's size: the dots in the window's units, still on the middle line)
+units = { #R1.dots, R1.dots[1].w, R1.dots[1].h, R1.dots[1].point[4], R1.dots[1].point[5], R1.dots[2].point[4], R1.dots[3].point[5], R1.dots[6].point[5] }
+-- (a screen 1440 high, the rules drawn at 0.64: a pixel is 0.8333 of a unit)
+GetPhysicalScreenSize = function() return 2560, 1440 end
+ES = 0.64
+for _, r in ipairs(RW) do r.grip.GetEffectiveScale = function() return ES end end
+AR:Refresh()
+u = (768 / 1440) / 0.64
+px = {}; same = true
+for k = 1, 6 do local d = R1.dots[k]; px[#px + 1] = d.w / u; if d.w ~= R1.dots[1].w or d.h ~= d.w then same = false end end
+pitchX = (R1.dots[2].point[4] - R1.dots[1].point[4]) / u
+pitchY = (R1.dots[1].point[5] - R1.dots[3].point[5]) / u
+midDots = -(R1.dots[1].point[5] + R1.dots[6].point[5] - R1.dots[1].h) / 2
+relaid = { AR.RuleGripLay(R1), R1.dotU }
+ES = 0.5; AR:Refresh(); again = { R1.dots[1].w / ((768 / 1440) / 0.5), R1.dotU ~= relaid[2] }
+ES = 0.64; AR:Refresh()
+-- (one line: grip, number, the rule's first pill, the pill that adds and the x)
+AH, PH, XH = R1.act.h or (R1.act.opts and R1.act.opts.h) or 22, R1.plus.h or (R1.plus.opts and R1.plus.opts.h) or 16, R1.x.h or 16
+mid = { R1.num.point[1], R1.num.point[3], R1.num.point[4], Y(R1.num), Y(R1.act) - AH / 2, Y(R1.plus) - PH / 2, Y(R1.x) - XH / 2, Y(R1.grip) - midDots, AH, PH, XH }
+-- (a rule's card)
+ZP = R1.zone.points[#R1.zone.points - 1]
+card = { ZP[1], ZP[4], Y(R1.zone), R1.zone.h, Y(R2.zone), R2.zone.h, R1.cardEdge ~= nil, R1.cardEdge.rad, R1.cardFill.inset, Y(R1.act), R1.act.point[4] }
+lev = { HB.flevel or 1, R1.zone.flevel, HB.ink and HB.ink.flevel, R1.act.flevel, R1.to.flevel, R1.plus.flevel, R1.x.flevel }
+edge1 = { R1.cardEdge.c[1], R1.cardEdge.c[2], R1.cardEdge.c[3], R1.cardEdge.c[4] }
+edge2 = { R2.cardEdge.c[1], R2.cardEdge.c[2], R2.cardEdge.c[3], R2.cardEdge.c[4] }
+numRed = R2.num.color and R2.num.color[1]
+-- (a condition makes its rule's card taller and moves the next)
+c1.r[1].c = { { s = "t", t = "hp", v = "lt50" } }; AR:Refresh()
+L1 = HB.conds[1]
+cond = { R1.zone.h, Y(R2.zone), L1.on, Y(L1.who), L1.who.point[4], Y(L1.lead), L1.lead.point[4], L1.who.flevel, L1.x.flevel }
+-- (the level on a card of the board)
+B1 = nil; for i = 1, AR.PARTY do if C[i].shown and C[i].f and C[i].f.pc then B1 = C[i]; break end end
+disc = B1 and { B1.badge.text, B1.badgeBox.w, B1.badgeBox.h, B1.name.point[1], B1.name.point[#B1.name.point - 1] } or {}
+BS = nil; for i = 1, #C do if C[i].shown and C[i].f and C[i].f.boss then BS = C[i]; break end end
+boss = BS and { BS.badge.text, BS.badgeBox.w, BS.name.point[#BS.name.point - 1] } or { "none" }
+AR.LV_DISC = nil; AR:Refresh(); pill = B1 and { B1.badge.text, B1.badgeBox.w, B1.name.point[#B1.name.point - 1] } or {}
+""")
+def near(a, b, e=0.01): return isinstance(a, (int, float)) and abs(a - b) < e
+check('149a THE SWITCHES: fresh() keeps all four off for the older checks; as shipped a rule keeps its grip and a deck\'s row has none, a rule is 30 high with a card 4 short of that, the level\'s disc 18 across',
+      l145('knob149', 6, re0) == ['table', True, None, 18, 30, 4], l145('knob149', 6, re0))
+check('149b A DECK\'S ROW HAS NO GRIP, and what stood after it stands 16 further left: the name and level begin at 34 (were 50), the bar to the next level at 72',
+      l145('deck', 4, re0) == [True, 'LEFT,34,7', 'LEFT,34,-7', 'LEFT,72,-7'], l145('deck', 4, re0))
+u149 = l145('units', 8, re0)
+check('149c A RULE\'S GRIP where the game will not say a pixel\'s size: six dots of 2 in the window\'s units, 4 apart, their middle on the pill\'s middle line (11 under the row\'s top: they hung a unit low)',
+      u149 == [6, 2, 2, 3, -6, 7, -10, -14], u149)
+check('149d A RULE\'S GRIP IN WHOLE PIXELS (a pixel 0.8333 of a unit): every dot the same square of 2 pixels, 5 pixels from one to the next across and down, so no dot can come out larger than another',
+      re0('same') is True and all(near(v, 2) for v in l145('px', 6, re0)) and near(re0('pitchX'), 5) and near(re0('pitchY'), 5), (re0('same'), l145('px', 6, re0), re0('pitchX'), re0('pitchY')))
+check('149e LAID ONCE for a scale (asked again: nothing done), and again when the window\'s scale changes (at 0.5 a dot is 2 pixels of that scale)',
+      re0('relaid[1]') is False and near(re0('again[1]'), 2) and re0('again[2]') is True, (l145('relaid', 2, re0), l145('again', 2, re0)))
+m149 = l145('mid', 11, re0)
+check('149f ONE MIDDLE LINE: the number is hung by its middle at the pill\'s middle (39 under the box\'s top for the first rule), and the dots, the rule\'s pill (22 high), the pill that adds (16) and the x (16) all have their middles there',
+      m149[:3] == ['LEFT', 'TOPLEFT', 15] and all(near(v, -39) for v in m149[3:8]) and m149[8:] == [22, 16, 16], m149)
+c149 = l145('card', 11, re0)
+check('149g A RULE\'S CARD: it begins where the rule does (26 under the box\'s top, 4 in from its sides) and is 26 high, the next rule\'s 30 lower; a border and a fill, rounded; the rule\'s pill 2 under the card\'s top, after grip and number',
+      c149 == ['TOPLEFT', 4, -26, 26, -56, 26, True, 6, 1, -28, 30], c149)
+l149 = l145('lev', 7, re0)
+check('149h WHAT LIES OVER WHAT: the card one level over the box, the texts on a layer over the cards, the menus, the pill that adds and the x over that',
+      l149[1] == l149[0] + 1 and l149[2] == l149[0] + 2 and l149[3:] == [l149[0] + 3] * 4, l149)
+e1, e2 = l145('edge1', 4, re0), l145('edge2', 4, re0)
+check('149i THE BORDER SAYS WHAT THE NUMBER SAYS: a rule in use has the quiet border; one never reached (a second rule under an attack with no condition) a red one, as its number is red',
+      near(e1[0], 0.2) and near(e1[2], 0.22) and e1[3] == 1 and e2[0] > 0.8 and e2[1] < 0.5 and near(e2[3], 0.6), (e1, e2, re0('numRed')))
+d149 = l145('cond', 9, re0)
+check('149j A CONDITION stands inside its rule\'s card: the card 22 taller, the next rule 22 lower, the line under the rule\'s own (its menu 53 under the box\'s top, after the word "when"), over the layer of texts',
+      d149[:7] == [48, -78, True, -53, 58, -57, 30] and d149[7:] == [l149[0] + 3] * 2, d149)
+check('149k THE LEVEL ON A CARD OF THE BOARD is the number alone in a disc 18 across, and the name has the room (to 24 from the banner\'s right, was 46); a boss\'s card still says BOSS in its pill; switched off, "Lv 1" in its pill of 40',
+      l145('disc', 5, re0) == ['1', 18, 18, 'RIGHT', -24] and l145('boss', 3, re0) == ['BOSS', 40, -46] and l145('pill', 3, re0) == ['Lv 1', 40, -46], (l145('disc', 5, re0), l145('pill', 3, re0), l145('boss', 3, re0)))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
