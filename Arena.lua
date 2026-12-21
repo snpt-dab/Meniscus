@@ -7947,7 +7947,8 @@ function AR.AbFanWhite(plan, t)
     end
     return best
 end
-local CW, CH, GAP, SIDE = 186, 286, 24, 20
+-- (the window's side margin, the page's and the gap under the deck: 16, 12 and 8 since 0.1.1158, of the gaps 8 / 12 / 16; `ns.CURIOS_GAPS_OLD` before the file loads: 20, 14, 10 as before)
+local CW, CH, GAP, SIDE = 186, 286, 24, (ns.CURIOS_GAPS_OLD and 20 or 16)
 -- TWO SIDES (0.1.915; the player: "i'd like this to instead be side by side,
 -- with my party being on the left, and the boss mob being on the right. we
 -- can increase the panel size to make more room"), and then (0.1.916): "let's
@@ -8033,7 +8034,7 @@ local TRAY_H = TRAY_HEAD + TRAY_ROWS * AC_H + (TRAY_ROWS - 1) * AC_GAP
 -- tray's panel begins TRAYP_TOP over the tray, which puts the tray's own
 -- heading where a panel's heading stands. The rule is gone. The gap and
 -- that the tray's panel is the lower one are Claude's.
-local SPLIT_GAP, TRAYP_TOP = 10, 5
+local SPLIT_GAP, TRAYP_TOP = (ns.CURIOS_GAPS_OLD and 10 or 8), 5
 local TRAYP_H = TRAYP_TOP + TRAY_H + PAD
 local DECKP_H = PANEL_H - TRAYP_H - SPLIT_GAP
 local LIST_ROWS = floor((DECKP_H - HEAD - PAD + RGAP) / (RH + RGAP))
@@ -8051,7 +8052,7 @@ local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
 -- as the window, and the five stats are tiles as on the character sheet.
 -- Opened from the right-click menu of a row ("Open its page"), or by a
 -- right click on a card of the party. The deck's list keeps all its rows.
-local PAGE_W, PAGE_GAP, PAGE_PAD = 300, 10, 14
+local PAGE_W, PAGE_GAP, PAGE_PAD = 300, 10, (ns.CURIOS_GAPS_OLD and 14 or 12)
 -- (the five stats as the character sheet shows its own: Character.lua's
 -- ATTRS, which is that file's own; the same short words, colours, emblems)
 local PAGE_STAT = {
@@ -8249,8 +8250,32 @@ AR.Cards, AR.Tiles, AR.Rows, AR.Seats = cards, tiles, rows, seats -- (the test; 
 local S = { state = "ready", page = 1 }
 AR.State = S
 
-local function text(parent, size, bold, color)
+-- ONE SET OF SIZES (0.1.1158; `AR.DESIGN = nil`: every size as it was
+-- written; one kind off: that kind as it was). The player, after an audit
+-- of the window's sizes and a mockup: "Build it". Counted before: thirteen
+-- text sizes, six button heights, ten small icon sizes. A size is still
+-- written where it is used, as it was first chosen, and AR.Dz hands back
+-- the set's size for it: text 8 (the ability tiles only), 9, 10, 12, 15
+-- (and 22, 44 for the two big marks); buttons 16 and 22 (22 is the
+-- footer's height in the addon's other windows); icons 10, 12, 16, 22;
+-- a panel's corner 11 as a card's is (a window's stays 14, as every
+-- window of the addon). A card's own face (its name, its stats) is drawn
+-- at the card's scale and is left out (`asIs`). Which old size goes to
+-- which: Claude's.
+AR.DESIGN = {
+    text = { [7] = 8, [11] = 10, [13] = 12, [14] = 15, [16] = 15, [18] = 15 },
+    pill = { [14] = 16, [18] = 16, [24] = 22, [26] = 22 },
+    icon = { [8] = 10, [9] = 10, [11] = 10, [13] = 12, [15] = 16, [17] = 16 },
+    round = { [12] = 11, [10] = 11 },
+}
+function AR.Dz(kind, n)
+    local D = AR.DESIGN
+    local m = D and D[kind]
+    return (m and m[n]) or n
+end
+local function text(parent, size, bold, color, asIs)
     local fs = parent:CreateFontString(nil, "OVERLAY")
+    if not asIs then size = AR.Dz("text", size) end
     ns:SetFont(fs, size, "", bold)
     local c = color or T.text
     fs:SetTextColor(c[1], c[2], c[3])
@@ -8353,7 +8378,7 @@ function AR.VsPillsMake(p, sb, x0, w, y)
         ns.RoundedRect(b, -4, 0, 9, T.border[1], T.border[2], T.border[3], 1)
         ns.RoundedRect(b, -3, 1, 8, unpack(FILL))
         b.glyph = b:CreateTexture(nil, "ARTWORK")
-        b.glyph:SetSize(11, 11)
+        b.glyph:SetSize(AR.Dz("icon", 11), AR.Dz("icon", 11))
         b.glyph:SetPoint("LEFT", 7, 0)
         b.num = text(b, 9, true)
         b.num:SetPoint("RIGHT", -7, 0)
@@ -9147,7 +9172,7 @@ local function makeCard(i, host)
     ban:SetPoint("TOPRIGHT", -7, -7)
     ban:SetHeight(24)
     c.banner = ns.RoundedRect(ban, -6, 0, 6, 0.2, 0.2, 0.22, 1)
-    c.name = text(ban, 11, true)
+    c.name = text(ban, 11, true, nil, true)
     c.name:SetPoint("LEFT", 8, 0)
     c.name:SetPoint("RIGHT", -46, 0)
     c.name:SetJustifyH("LEFT")
@@ -9163,7 +9188,7 @@ local function makeCard(i, host)
     art:SetPoint("TOPLEFT", 9, -36)
     art:SetPoint("TOPRIGHT", -9, -36)
     art:SetHeight(116)
-    c.artFill = ns.RoundedRect(art, -6, 0, 6, 0.1, 0.1, 0.12, 1)
+    c.artFill = ns.RoundedRect(art, -6, 0, 6, 0.10, 0.10, 0.115, 1)
     local spot = art:CreateTexture(nil, "BACKGROUND", nil, 1)
     spot:SetTexture(MEDIA .. "spot.tga")
     spot:SetSize(150, 150)
@@ -9195,7 +9220,7 @@ local function makeCard(i, host)
     bar:SetPoint("TOPLEFT", art, "BOTTOMLEFT", 0, -4)
     bar:SetPoint("TOPRIGHT", art, "BOTTOMRIGHT", 0, -4)
     bar:SetHeight(5)
-    ns.RoundedRect(bar, -6, 0, 2.5, 0.03, 0.03, 0.04, 1)
+    ns.RoundedRect(bar, -6, 0, 2.5, 0.042, 0.042, 0.05, 1)
     c.hpFill = bar:CreateTexture(nil, "ARTWORK")
     c.hpFill:SetPoint("TOPLEFT", 1, -1)
     c.hpFill:SetPoint("BOTTOMLEFT", 1, 1)
@@ -9225,7 +9250,7 @@ local function makeCard(i, host)
     box:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -22)
     box:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -22)
     box:SetHeight(72)
-    ns.RoundedRect(box, -6, 0, 6, 0.115, 0.115, 0.13, 1)
+    ns.RoundedRect(box, -6, 0, 6, 0.12, 0.12, 0.14, 1)
     -- (kept by name HERE: further down this function a second local called
     -- `box`, the frame of the rising numbers laid on the PICTURE, hides
     -- this one. 0.1.1083 handed that one to the discs and the line it says,
@@ -9246,7 +9271,7 @@ local function makeCard(i, host)
     plate:SetPoint("BOTTOMRIGHT", -8, 7)
     c.plateEdge = ns.RoundedRect(plate, -5, 0, 6, 0.5, 0.5, 0.56, 1)
     ns.RoundedRect(plate, -4, 1.5, 5, 0.05, 0.05, 0.06, 1)
-    c.stats = text(plate, 11, true)
+    c.stats = text(plate, 11, true, nil, true)
     c.stats:SetPoint("CENTER")
     -- numbers that rise off the card in a fight
     local over = CreateFrame("Frame", nil, c)
@@ -10150,7 +10175,7 @@ function AR.FanLights(f, plan, t, x, y, a, H, col)
     for i, tx in ipairs(f.sparks) do
         local dx, dy, strong = AR.FanSpark(plan, t, i)
         if dx then
-            tx:SetSize(9, 9)
+            tx:SetSize(AR.Dz("icon", 9), AR.Dz("icon", 9))
             tx:ClearAllPoints()
             tx:SetPoint("CENTER", L, "CENTER", dx * H, dy * H)
             -- (a spark is the tier's colour half way to white)
@@ -10407,9 +10432,9 @@ local function makeAbilCard(parent)
     b.disc:SetTexture(MEDIA .. "circle.tga")
     b.disc:SetSize(24, 24)
     b.disc:SetPoint("TOP", b, "TOP", 0, -(AC_HEAD + 4))
-    b.disc:SetVertexColor(0.13, 0.13, 0.15, 1)
+    b.disc:SetVertexColor(0.12, 0.12, 0.14, 1)
     b.icon = b:CreateTexture(nil, "OVERLAY")
-    b.icon:SetSize(15, 15)
+    b.icon:SetSize(AR.Dz("icon", 15), AR.Dz("icon", 15))
     b.icon:SetPoint("CENTER", b.disc, "CENTER", 0, 0)
     if AR.ABIL_HEAD then
         b.lvl = text(b.head, 8, true, GOLD)
@@ -10420,7 +10445,7 @@ local function makeAbilCard(parent)
     end
     b.lock = b:CreateTexture(nil, "OVERLAY")
     b.lock:SetTexture(MEDIA .. "micro_bound.tga")
-    b.lock:SetSize(9, 9)
+    b.lock:SetSize(AR.Dz("icon", 9), AR.Dz("icon", 9))
     b.lock:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -(AC_HEAD + 4))
     b.lock:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
     -- (its foot)
@@ -10573,7 +10598,7 @@ function AR.FanAbilMake(f)
     b.ghosts = {}
     for i, c in ipairs(AR.CHROMA) do
         local t = b:CreateTexture(nil, "OVERLAY", nil, 2)
-        t:SetSize(15, 15)
+        t:SetSize(AR.Dz("icon", 15), AR.Dz("icon", 15))
         t:SetBlendMode("ADD")
         t:SetVertexColor(c[1], c[2], c[3], 0)
         b.ghosts[i] = t
@@ -10799,7 +10824,7 @@ local function makeTile(i)
     -- (a ring that shows only on a card of the party, in the accent; the
     -- row's own fill under it)
     b.edge = ns.RoundedRect(b, -8, 0, 6, T.accent[1], T.accent[2], T.accent[3], 0)
-    b.fill = ns.RoundedRect(b, -7, 1, 5, 0.085, 0.085, 0.095, 1)
+    b.fill = ns.RoundedRect(b, -7, 1, 5, 0.075, 0.075, 0.085, 1)
     -- (the grip: six dots, the mark of a thing that can be dragged, where
     -- a box to tick stood until 0.1.970; in the accent for a card of the
     -- party)
@@ -11350,7 +11375,7 @@ function AR.RuleX(host, click)
     x:SetSize(16, 16)
     x:SetFrameLevel(host:GetFrameLevel() + 4)
     x.icon = x:CreateTexture(nil, "OVERLAY")
-    x.icon:SetSize(8, 8)
+    x.icon:SetSize(AR.Dz("icon", 8), AR.Dz("icon", 8))
     x.icon:SetPoint("CENTER")
     x.icon:SetTexture(MEDIA .. "micro_clear.tga")
     x.icon:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
@@ -11389,7 +11414,7 @@ function AR.RuleCondMake(host, j)
             local _, _, _, c = cur()
             return c and c.s or nil
         end,
-        set = set("s"), h = 18, font = 9, minW = 50 })
+        set = set("s"), h = AR.Dz("pill", 18), font = 9, minW = 50 })
     line.test = ns.Dropdown(host, {
         options = function()
             local o = line.testOpts
@@ -11402,7 +11427,7 @@ function AR.RuleCondMake(host, j)
             local _, _, _, c = cur()
             return c and c.t or nil
         end,
-        set = set("t"), h = 18, font = 9, minW = 50 })
+        set = set("t"), h = AR.Dz("pill", 18), font = 9, minW = 50 })
     line.test:SetPoint("LEFT", line.who, "RIGHT", 3, 0)
     line.val = ns.Dropdown(host, {
         options = function()
@@ -11416,7 +11441,7 @@ function AR.RuleCondMake(host, j)
             local _, _, _, c = cur()
             return c and c.v or nil
         end,
-        set = set("v"), h = 18, font = 9, minW = 50 })
+        set = set("v"), h = AR.Dz("pill", 18), font = 9, minW = 50 })
     line.val:SetPoint("LEFT", line.test, "RIGHT", 3, 0)
     line.x = AR.RuleX(host, function() AR.RuleCondRemove(line) end)
     return line
@@ -14881,7 +14906,7 @@ function AR.StripMake()
         r.pip = AR.PipMake(r, B.pip, 9)
         r.pip:SetPoint("TOPLEFT", r, "TOPLEFT", 6, -2.5)
         r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(11, 11)
+        r.icon:SetSize(AR.Dz("icon", 11), AR.Dz("icon", 11))
         r.icon:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -4.5)
         r.name = text(r, 9, true)
         -- (each line by its two TOP corners: a second anchor at the row's
@@ -15434,7 +15459,7 @@ AR.CTL = { row = 22, y = 30, h = 18, gap = 3, icon = 11, pill = 24, pad = 12, da
 function AR.CtlFaces()
     local C = AR.CTL
     for _, o in ipairs(AR.SPEEDS) do o.face = C and (tostring(o.k) .. "x") or nil end
-    for _, o in ipairs(AR.TURN_WAYS) do o.face = C and AR.Ico(C.ways[o.key], T.text, C.icon) or nil end
+    for _, o in ipairs(AR.TURN_WAYS) do o.face = C and AR.Ico(C.ways[o.key], T.text, AR.Dz("icon", C.icon)) or nil end
 end
 -- (what one of them is called: a pill's `tip`, a menu's choice as its list has it)
 function AR.CtlTip(b)
@@ -15504,7 +15529,7 @@ function AR.RoundControls()
     local held = S.paused and true or false
     win.pause.primary = (on and held) or nil
     win.pause.tip = held and "Play" or "Pause"
-    win.pause:SetLabel(AR.Ico(held and "micro_play" or "micro_pause", held and C.dark or T.text, C.icon), C.pill)
+    win.pause:SetLabel(AR.Ico(held and "micro_play" or "micro_pause", held and C.dark or T.text, AR.Dz("icon", C.icon)), C.pill)
     if win.pause.Repaint then win.pause:Repaint() end
     local okP, errP = pcall(AR.CtlPlace)
     if not okP and MinimalUIDB then MinimalUIDB.arenactlfail = tostring(errP) end
@@ -15512,9 +15537,9 @@ end
 -- (the two pills, over the way's menu; with AR.CTL beside the menus)
 function AR.MakePause()
     local C = AR.CTL
-    win.pause = ns.Pill(win, "Pause", function() AR.Pause() end, C and { h = C.h, pad = C.pad, minW = C.pill } or { h = 18, pad = 9, minW = 60 })
+    win.pause = ns.Pill(win, "Pause", function() AR.Pause() end, C and { h = AR.Dz("pill", C.h), pad = C.pad, minW = C.pill } or { h = 18, pad = 9, minW = 60 })
     win.pause:SetFrameLevel(win:GetFrameLevel() + 3)
-    win.stepOne = ns.Pill(win, "Step", function() AR.StepOne() end, C and { h = C.h, pad = C.pad, minW = C.pill } or { h = 18, pad = 9, minW = 50 })
+    win.stepOne = ns.Pill(win, "Step", function() AR.StepOne() end, C and { h = AR.Dz("pill", C.h), pad = C.pad, minW = C.pill } or { h = 18, pad = 9, minW = 50 })
     win.stepOne:SetFrameLevel(win:GetFrameLevel() + 3)
     if not C then
         win.pause:SetPoint("BOTTOMRIGHT", win.turns, "TOP", -3, 8)
@@ -15522,7 +15547,7 @@ function AR.MakePause()
         return
     end
     win.stepOne.tip = "Step"
-    win.stepOne:SetLabel(AR.Ico("micro_step", T.text, C.icon), C.pill)
+    win.stepOne:SetLabel(AR.Ico("micro_step", T.text, AR.Dz("icon", C.icon)), C.pill)
     AR.CtlHook(win.pause)
     AR.CtlHook(win.stepOne)
 end
@@ -16056,7 +16081,7 @@ function AR.MakeLanes()
         lane:SetPoint("TOPLEFT", win, "TOPLEFT", sx - LANE_PAD, -(TOP + HEAD - LANE_PAD))
         lane:SetFrameLevel(win:GetFrameLevel() + 2)
         lane:EnableMouse(false)
-        ns.RoundedRect(lane, -8, 0, 10, 0.14, 0.14, 0.16, 1)
+        ns.RoundedRect(lane, -8, 0, AR.Dz("round", 10), 0.15, 0.15, 0.17, 1)
         ns.RoundedRect(lane, -7, 1, 9, AR.LANE_FILL[1], AR.LANE_FILL[2], AR.LANE_FILL[3], 1)
         win.lanes[row] = lane
         -- (its seats' outlines, AR.SeatsPaint: a frame a little larger
@@ -16068,8 +16093,8 @@ function AR.MakeLanes()
             s:SetSize(PW + 2 * AR.SLOT_OUT, PH + 2 * AR.SLOT_OUT)
             s:SetFrameLevel(win:GetFrameLevel() + 3) -- (over its lane, under a card)
             s:EnableMouse(false)
-            ns.RoundedRect(s, -8, 0, 10, 0.21, 0.21, 0.24, 1)
-            ns.RoundedRect(s, -7, 1, 9, 0.035, 0.035, 0.042, 1)
+            ns.RoundedRect(s, -8, 0, AR.Dz("round", 10), 0.2, 0.2, 0.22, 1)
+            ns.RoundedRect(s, -7, 1, AR.Dz("round", 10) - 1, 0.042, 0.042, 0.05, 1)
             -- (dashed while nobody rests in it; a fault costs the dashes)
             local ok, list = pcall(AR.Dashes, s, PW + 2 * AR.SLOT_OUT, PH + 2 * AR.SLOT_OUT, 1, 10, -6)
             s.dashes = ok and list or nil
@@ -16142,7 +16167,7 @@ function AR.MakeSpeed()
             if AR.db then AR.db.speed = key end
             AR:Refresh()
         end,
-        h = AR.CTL and AR.CTL.h or 16, font = 9, minW = AR.CTL and 0 or 78, menuW = 96,
+        h = AR.CTL and AR.Dz("pill", AR.CTL.h) or 16, font = 9, minW = AR.CTL and 0 or 78, menuW = 96,
     })
     -- (at the foot of the room between the sides, 0.1.1013; under VS until
     -- then; with AR.CTL in the row at its head: AR.CtlPlace)
@@ -16159,7 +16184,7 @@ function AR.MakeTurns()
             AR.TurnWay()
             AR:Refresh()
         end,
-        h = AR.CTL and AR.CTL.h or 16, font = 9, minW = AR.CTL and 0 or 78, menuW = 96,
+        h = AR.CTL and AR.Dz("pill", AR.CTL.h) or 16, font = 9, minW = AR.CTL and 0 or 78, menuW = 96,
     })
     if not AR.CTL then win.turns:SetPoint("BOTTOM", win.speed, "TOP", 0, 6) end
     win.turns:SetFrameLevel(win:GetFrameLevel() + 3)
@@ -16186,8 +16211,8 @@ function AR.MakeTurns()
 end
 -- A panel's look: its edge and its fill.
 function AR.PanelSkin(p)
-    p.edge = ns.RoundedRect(p, -8, 0, 12, 0.15, 0.15, 0.17, 1)
-    p.fill = ns.RoundedRect(p, -7, 1, 11, 0.042, 0.042, 0.05, 1)
+    p.edge = ns.RoundedRect(p, -8, 0, AR.Dz("round", 12), 0.15, 0.15, 0.17, 1)
+    p.fill = ns.RoundedRect(p, -7, 1, AR.Dz("round", 12) - 1, 0.042, 0.042, 0.05, 1)
 end
 -- THE TRAY'S OWN PANEL, under the deck's (see "TWO PANELS" above; 0.1.1007
 -- had a rule here, in one panel).
@@ -16575,7 +16600,7 @@ function AR.FoePageMake()
         ns.RoundedRect(r, -4, 0, 7, T.border[1], T.border[2], T.border[3], 1)
         ns.RoundedRect(r, -3, 1, 6, unpack(FILL))
         r.glyph = r:CreateTexture(nil, "ARTWORK")
-        r.glyph:SetSize(17, 17)
+        r.glyph:SetSize(AR.Dz("icon", 17), AR.Dz("icon", 17))
         r.glyph:SetPoint("TOP", 0, -6)
         r.num = text(r, 13, true)
         r.num:SetPoint("TOP", r.glyph, "BOTTOM", 0, -3)
@@ -16595,7 +16620,7 @@ function AR.FoePageMake()
         r:SetSize(IW - 20, F.row)
         r:SetPoint("TOPLEFT", db, "TOPLEFT", 10, -(24 + (i - 1) * F.row))
         r.glyph = r:CreateTexture(nil, "ARTWORK")
-        r.glyph:SetSize(13, 13)
+        r.glyph:SetSize(AR.Dz("icon", 13), AR.Dz("icon", 13))
         r.glyph:SetPoint("LEFT", 0, 0)
         r.word = text(r, 11, true)
         r.word:SetPoint("LEFT", r, "LEFT", 19, 0)
@@ -16823,7 +16848,7 @@ function AR.EliteMake()
     F.word = text(F.stamp, E.size, true)
     F.word:SetPoint("CENTER", F.stamp, "CENTER", 0, 0)
     F.word:SetTextColor(col[1], col[2], col[3])
-    F.name = text(F, 13, true)
+    F.name = text(F, AR.DESIGN and AR.DESIGN.text and 15 or 13, true, nil, true)
     F.name:SetPoint("CENTER", F, "CENTER", 0, -24)
     -- (the flash: over all of the window, under the band)
     F.glow = CreateFrame("Frame", nil, win)
@@ -16954,8 +16979,8 @@ local function build()
         seat:SetSize(PW, PH)
         seat:SetFrameLevel(win:GetFrameLevel() + 3) -- (over its lane)
         seat:SetPoint("TOPLEFT", win, "TOPLEFT", sx, -sy)
-        ns.RoundedRect(seat, -8, 0, 11, 0.16, 0.16, 0.18, 1)
-        ns.RoundedRect(seat, -7, 1.5, 10, 0.07, 0.07, 0.08, 1)
+        ns.RoundedRect(seat, -8, 0, 11, 0.15, 0.15, 0.17, 1)
+        ns.RoundedRect(seat, -7, 1.5, 10, 0.075, 0.075, 0.085, 1)
         seat.wash = ns.RoundedRect(seat, -6, 0, 11, T.accent[1], T.accent[2], T.accent[3], 0)
         -- (a place nobody rests at yet: always dashed, AR.Dashes)
         seat.dashes = select(2, pcall(AR.Dashes, seat, PW, PH, 1.5, 11, -5))
@@ -17079,7 +17104,7 @@ local function build()
     win.veil = CreateFrame("Frame", nil, win)
     win.veil:SetSize(BW, BH)
     win.veil:SetPoint("TOPLEFT", win, "TOPLEFT", BOSS_X + PAD, -(AR.Layout.midY - BH / 2))
-    ns.RoundedRect(win.veil, -8, 0, 12, 0.15, 0.15, 0.17, 1)
+    ns.RoundedRect(win.veil, -8, 0, AR.Dz("round", 12), 0.15, 0.15, 0.17, 1)
     ns.RoundedRect(win.veil, -7, 1, 11, 0.042, 0.042, 0.05, 1)
     win.veil.mark = text(win.veil, 44, true, T.textDim)
     win.veil.mark:SetPoint("CENTER", win.veil, "CENTER", 0, 0)
@@ -17344,7 +17369,7 @@ local function build()
             ns.RoundedRect(r, -4, 0, 7, T.border[1], T.border[2], T.border[3], 1)
             ns.RoundedRect(r, -3, 1, 6, unpack(FILL))
             r.glyph = r:CreateTexture(nil, "ARTWORK")
-            r.glyph:SetSize(17, 17)
+            r.glyph:SetSize(AR.Dz("icon", 17), AR.Dz("icon", 17))
             r.glyph:SetPoint("TOP", 0, -6)
             r.num = text(r, 13, true)
             r.num:SetPoint("TOP", r.glyph, "BOTTOM", 0, -3)
@@ -17353,7 +17378,7 @@ local function build()
             -- (the points placed on it, in the tile's corner)
             r.plus = text(r, 8, true, GOLD)
             r.plus:SetPoint("TOPRIGHT", r, "TOPRIGHT", -3, -3)
-            r.add = ns.Pill(sb, "+", function() if p.card and r.key then AR:PointAsk(p.card, r.key) end end, { h = 14, pad = 5, minW = TW, font = 10 })
+            r.add = ns.Pill(sb, "+", function() if p.card and r.key then AR:PointAsk(p.card, r.key) end end, { h = AR.Dz("pill", 14), pad = 5, minW = TW, font = 10 })
             r.add:SetPoint("TOP", r, "BOTTOM", 0, -4)
             r.add:Hide()
             -- (asked twice, AR.SURE: moving off it takes the question back)
@@ -17471,18 +17496,18 @@ local function build()
     -- the footer: the finds, the explorer's cards, the buttons
     local foot = ns:CreateFooter(win, FOOT_H)
     win.foot = foot
-    win.go = ns.Pill(foot, "Fight!", function() AR:Go() end, { h = 24, pad = 26, minW = 86, primary = true })
+    win.go = ns.Pill(foot, "Fight!", function() AR:Go() end, { h = AR.Dz("pill", 24), pad = 26, minW = 86, primary = true })
     win.go:SetPoint("RIGHT", foot, "RIGHT", -14, 0)
     -- (the board cleared: a dark pill left of Fight, while a party stands)
-    win.clear = ns.Pill(foot, "Clear board", function() AR:Clear() end, { h = 24, pad = 14 })
+    win.clear = ns.Pill(foot, "Clear board", function() AR:Clear() end, { h = AR.Dz("pill", 24), pad = 14 })
     win.clear:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
     win.clear:Hide()
-    win.flee = ns.Pill(foot, "Flee", function() AR:Flee() end, { h = 24, pad = 14 })
+    win.flee = ns.Pill(foot, "Flee", function() AR:Flee() end, { h = AR.Dz("pill", 24), pad = 14 })
     win.flee:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
     win.flee:Hide()
     -- (and in a fight, between rounds: AR.FLEE_MID)
     if AR.FLEE_MID then
-        win.fleeMid = ns.Pill(foot, "Flee", function() AR:FleeMid() end, { h = 24, pad = 14 })
+        win.fleeMid = ns.Pill(foot, "Flee", function() AR:FleeMid() end, { h = AR.Dz("pill", 24), pad = 14 })
         win.fleeMid:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
         win.fleeMid:Hide()
     end
@@ -18279,7 +18304,7 @@ function AR.ClearMake()
     win.clearAll = b
     local p = win.page
     if p and p.abox then
-        local c = ns.Pill(p.abox, "Clear", function() AR:ClearSlots(false) end, { h = 14, font = 9, pad = 12, minW = 0 })
+        local c = ns.Pill(p.abox, "Clear", function() AR:ClearSlots(false) end, { h = AR.Dz("pill", 14), font = 9, pad = 12, minW = 0 })
         c:SetPoint("TOPRIGHT", p.abox, "TOPRIGHT", -8, -5)
         c:SetFrameLevel(p.abox:GetFrameLevel() + 3)
         c:Hide()
@@ -19494,7 +19519,7 @@ function AR.ReportMake()
     end
     b.spoils = {}
     for k = 1, 6 do b.spoils[k] = text(box, 10, false) end
-    b.go = ns.Pill(box, "Continue", function() AR:Go() end, { h = 26, pad = 18 })
+    b.go = ns.Pill(box, "Continue", function() AR:Go() end, { h = AR.Dz("pill", 26), pad = 18 })
     b.go.primary = true
     b.go:SetPoint("BOTTOM", box, "BOTTOM", 0, 14)
     -- (after a mission's fight won: its supplies in place of Continue,
@@ -19504,7 +19529,7 @@ function AR.ReportMake()
     b.pickHead:SetText("SUPPLIES")
     b.picks = {}
     for n = 1, 3 do
-        local p = ns.Pill(box, "Supply", function() AR:ReportPick(n) end, { h = 24, pad = 12, font = 10, minW = 104 })
+        local p = ns.Pill(box, "Supply", function() AR:ReportPick(n) end, { h = AR.Dz("pill", 24), pad = 12, font = 10, minW = 104 })
         p:SetPoint("BOTTOM", box, "BOTTOM", (n - 2) * V.pick + 14, 14)
         p.pic = box:CreateTexture(nil, "ARTWORK")
         p.pic:SetSize(22, 22)
@@ -19960,7 +19985,7 @@ function AR.RelicMake()
     b:SetSize(AR.RELIC_AT.size, AR.RELIC_AT.size)
     b:SetPoint("TOPLEFT", win, "TOPLEFT", PARTY_X + PAD + PW + COL_GAP + AR.RELIC_AT.x, -(TOP + 5))
     b:SetFrameLevel(win:GetFrameLevel() + 3)
-    ns.RoundedRect(b, -6, -1, 4, 0.20, 0.20, 0.23, 1)
+    ns.RoundedRect(b, -6, -1, 4, 0.2, 0.2, 0.22, 1)
     b.pic = b:CreateTexture(nil, "ARTWORK")
     b.pic:SetAllPoints(b)
     b:SetScript("OnClick", function() AR:RelicMenu() end)
@@ -20571,7 +20596,7 @@ function AR.RunMake()
     b.note:SetPoint("TOP", b.title, "BOTTOM", 0, -4)
     b.opt = {}
     for n = 1, 3 do
-        local p = ns.Pill(box, "Supply", function() AR:RunPick(n) end, { h = 24, pad = 14, font = 10, minW = 150 })
+        local p = ns.Pill(box, "Supply", function() AR:RunPick(n) end, { h = AR.Dz("pill", 24), pad = 14, font = 10, minW = 150 })
         p:SetPoint("TOP", box, "TOP", 0, -(48 + (n - 1) * 30))
         -- (its picture, left of it)
         p.pic = box:CreateTexture(nil, "ARTWORK")
@@ -20592,7 +20617,7 @@ function AR.RunMake()
     end
     b:Hide()
     win.runBox = b
-    win.quit = ns.Pill(win, "Give up", function() AR:RunQuit() end, { h = 24, pad = 14 })
+    win.quit = ns.Pill(win, "Give up", function() AR:RunQuit() end, { h = AR.Dz("pill", 24), pad = 14 })
     win.quit:SetPoint("RIGHT", win.go, "LEFT", -10, 0)
     win.quit:SetFrameLevel(win.go:GetFrameLevel())
     do
@@ -20848,7 +20873,7 @@ function AR.WeaponTrial(arg)
         P:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
         P.bg = P:CreateTexture(nil, "BACKGROUND")
         P.bg:SetAllPoints()
-        P.bg:SetColorTexture(0.04, 0.04, 0.05, 0.97)
+        P.bg:SetColorTexture(0.042, 0.042, 0.05, 0.97)
         P.head = text(P, 11, true)
         P.head:SetPoint("TOP", P, "TOP", 0, -8)
         P:SetScript("OnClick", function(self) self:Hide() end)

@@ -340,14 +340,19 @@ do
     end
 end
 """
-def fresh(before='', three=True, dice=False):
+def fresh(before='', three=True, dice=False, design=False):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
+    # (and in every older check the window's margins are 20, 14 and 10: the gaps of 0.1.1158 are section 138's)
+    if not design:
+        r.execute('ns.CURIOS_GAPS_OLD = true')
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
     # (and in every older check vigor comes back only while you rest, a pip in five minutes, on a clock that runs on through a pip lost: eight minutes anywhere, five at an inn, the clock anew, since 0.1.1153, are section 135's; off before the login is counted)
     r.execute('AR = ns.Arena; S = AR.State; REST8 = AR.REST; AR.REST = 300; REST_ANEW = AR.REST_ANEW; AR.REST_ANEW = nil; REST_ANY = AR.REST_ANY; AR.REST_ANY = nil; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
+    # (and every size is as it was first written: the one set of 0.1.1158 is section 138's)
+    r.execute('DESIGN = AR.DESIGN; AR.DESIGN = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
     # (and every older check lets a fight run by itself: one that begins held, the way since 0.1.1045, is section 59's)
     r.execute('START_HELD = AR.START_HELD; AR.START_HELD = false')
@@ -14225,6 +14230,39 @@ check('137b in the tooltip the unmoved number is a dim line under the stat\'s ow
       [we5('tip[%d]' % i) for i in (1, 4, 5)] == [True, True, True] and we5('tip[2]') >= 3 and we5('tip[3]') == 'Strength +1' and we5('tip[6]') == 0.52 and we5('tip[7]') == 0.56 and we5('tip[8]') == 0.86 and we5('tip[9]') == 0.9
       and [we5('tipM[%d]' % i) for i in (1, 2, 3)] == [True, 0.86, 0.9] and we5('off[1]') == we5('sameStr[6]') - 1 and we5('off[2]') == we5('tip[2]') - 1 and we5('off[3]') is True,
       ([we5('tip[%d]' % i) for i in range(1, 10)], [we5('tipM[%d]' % i) for i in (1, 2, 3)], [we5('off[%d]' % i) for i in (1, 2, 3)], we5('sameStr[6]')))
+# 138. ONE SET OF SIZES (0.1.1158). The player, after an audit of the window's sizes (thirteen text sizes, six button heights, ten small icon sizes, gaps of 10, 14 and 20 beside 8, 12 and 16) and a mockup: "Build it". AR.Dz hands back the set's size for a size as first written; AR.DESIGN = nil: as written. The gaps are set as the file loads.
+SET = {}
+for design in (False, True):
+    wd = fresh(ZB, three=False, design=design)
+    wd.execute(r"""
+old = AR.DESIGN == nil and type(DESIGN) == "table"
+if %s then AR.DESIGN = DESIGN end
+if type(CTL) == "table" then AR.CTL = CTL end
+ns.commands.arena(); win = MeniscusArena; C = AR.Cards; a = AR.Bank()
+a.deck = {}; a.party = {}; a.back = {}; a.meet = nil
+d1 = AR.Add(a, { id = 101 }); d2 = AR.Add(a, { id = 104 }); AR.Seat(a, d1.u); AR.Seat(a, d2.u); S.pin = nil; AR:Refresh(); AR:Pin(d1); AR.Tick(nil, 0.1)
+function fz(x) return x and x.fsize end
+LY = AR.Layout
+foot = { win.go.opts.h, win.clear.opts.h, win.flee.opts.h, win.pause.opts.h }
+txt = { fz(win.line), fz(win.page.level), fz(win.vs), fz(win.deckSide.label), fz(C[1].name), fz(C[1].stats) }
+gap = { win.w, LY.deckX, LY.splitGap, LY.listRows, math.floor(LY.deckH * 10 + 0.5) / 10, LY.partyX - LY.deckX - LY.deckPW, LY.pad }
+dz = { AR.Dz("text", 11), AR.Dz("text", 7), AR.Dz("text", 13), AR.Dz("text", 18), AR.Dz("text", 9), AR.Dz("text", 22), AR.Dz("pill", 24), AR.Dz("pill", 14), AR.Dz("pill", 22), AR.Dz("icon", 17), AR.Dz("icon", 9), AR.Dz("icon", 12), AR.Dz("round", 12), AR.Dz("round", 14), AR.Dz("nothing", 5) }
+-- (one kind off: that kind as written, the others still the set's)
+if AR.DESIGN then local keep = AR.DESIGN.pill; AR.DESIGN.pill = nil; oneOff = { AR.Dz("pill", 24), AR.Dz("text", 11) }; AR.DESIGN.pill = keep else oneOff = { 24, 10 } end
+-- (a fight still starts and ends its first round with the set on)
+win.go.onClick(); if S.state == "ready" then win.go.onClick() end; st = S.state; AR.Tick(nil, 1)
+""" % ('true' if design else 'false'))
+    SET[design] = dict(old=wd.eval('old'), foot=[wd.eval('foot[%d]' % i) for i in range(1, 5)], txt=[wd.eval('txt[%d]' % i) for i in range(1, 7)], gap=[wd.eval('gap[%d]' % i) for i in range(1, 8)],
+                       dz=[wd.eval('dz[%d]' % i) for i in range(1, 16)], one=[wd.eval('oneOff[%d]' % i) for i in (1, 2)], st=wd.eval('st'))
+check('138a ONE SET OF SIZES: a size as written goes to the set\'s (text 7 to 8, 11 to 10, 13 to 12, 18 to 15; buttons 24 and 14 to 22 and 16; icons 17 and 9 to 16 and 10; a panel\'s corner 12 to 11), a size of the set, a big mark\'s 22 and a window\'s corner 14 stay, an unknown kind hands the number back; one kind off: that kind as written; the whole off: every size as written',
+      SET[True]['dz'] == [10, 8, 12, 15, 9, 22, 22, 16, 22, 16, 10, 12, 11, 14, 5] and SET[False]['dz'] == [11, 7, 13, 18, 9, 22, 24, 14, 22, 17, 9, 12, 12, 14, 5] and SET[True]['one'] == [24, 10] and SET[True]['old'] is True,
+      (SET[True]['dz'], SET[False]['dz'], SET[True]['one']))
+check('138b IN THE WINDOW: the footer\'s buttons are 22 high (24 before) and the fight\'s controls 16 (18); the line over the footer and the page\'s level are 10 (11); the big VS and a panel\'s heading are as they were; a card\'s own name and stats are left at the card\'s scale; a fight begins with the set on',
+      SET[True]['foot'] == [22, 22, 22, 16] and SET[False]['foot'] == [24, 24, 24, 18] and SET[True]['txt'] == [10, 10, 22, 10, 11, 11] and SET[False]['txt'] == [11, 11, 22, 10, 11, 11] and SET[True]['st'] == 'fight' and SET[False]['st'] == 'fight',
+      (SET[True]['foot'], SET[False]['foot'], SET[True]['txt'], SET[False]['txt'], SET[True]['st']))
+check('138c THE GAPS: the window\'s side margin is 16 (20 before), so the window is 8 narrower; the gap under the deck is 8 (10) and the deck keeps its 23 rows; the panels stay 16 apart and padded by 12',
+      SET[True]['gap'] == [1120, 16, 8, 23, 524.6, 16, 12] and SET[False]['gap'] == [1128, 20, 10, 23, 522.6, 16, 12],
+      (SET[True]['gap'], SET[False]['gap']))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
