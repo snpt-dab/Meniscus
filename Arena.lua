@@ -16699,6 +16699,7 @@ end
 -- and under its cards, that comes up as the fight begins (`rise` seconds),
 -- breathes while it lasts (`breath` of its strength, every `pace`), and
 -- goes as it ends (`fall`). All its numbers: Claude's.
+AR.HEAT_ONE = true
 AR.HEAT = { rise = 0.6, fall = 1.5, top = 0.34, breath = 0.3, pace = 2.4, inset = 6, col = { 0.95, 0.12, 0.08 } }
 -- WHAT A ROW DOES, ON ITS HEADER (0.1.1063). The player: "can we add
 -- tooltips to the row headers to indicate what the row position does to
@@ -16751,10 +16752,15 @@ function AR.HeatMake()
     if not win then return nil end
     if win.heat then return win.heat end
     local H, list = AR.HEAT, {}
-    for _, p in ipairs({ win.partySide, win.bossSide }) do
+    -- (ONE LIGHT ACROSS THE BOARD since 0.1.1181, AR.HEAT_ONE; nil: one in
+    -- each panel. The player, once the zone's picture lay across the whole
+    -- board: "make the red fight glow one glow across the board, centered
+    -- across the horizontal middle". From the party's panel's left edge to
+    -- the zone's panel's right edge, its strongest in the board's middle.)
+    for _, p in ipairs(AR.HEAT_ONE and { win.partySide } or { win.partySide, win.bossSide }) do
         local f = CreateFrame("Frame", nil, win)
         f:SetPoint("TOPLEFT", p, "TOPLEFT", H.inset, -H.inset)
-        f:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -H.inset, H.inset)
+        f:SetPoint("BOTTOMRIGHT", AR.HEAT_ONE and win.bossSide or p, "BOTTOMRIGHT", -H.inset, H.inset)
         f:SetFrameLevel(win:GetFrameLevel() + 3)
         f.light = f:CreateTexture(nil, "ARTWORK")
         -- (spot.tga: strongest in the panel's middle, nothing at its edge;

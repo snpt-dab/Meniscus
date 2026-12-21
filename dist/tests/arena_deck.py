@@ -369,7 +369,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; HEAT_ONE = AR.HEAT_ONE; AR.HEAT_ONE = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -15285,6 +15285,22 @@ check('154f THE CUT: a span of the picture\'s own shape shows all of it; a narro
       l145('cuts', 3, be_) == ['0.000 0.000 1.000 1.000', '0.250 0.000 0.500 1.000', '0.000 0.250 1.000 0.500'], l145('cuts', 3, be_))
 check('154g A FAULT costs the picture, not the table: the frame\'s step goes on, the fault is written down once and not tried again',
       l145('fault', 3, be_) == [True, True, True] and be_('once') is True, (l145('fault', 3, be_), be_('once')))
+
+# 155. ONE RED LIGHT ACROSS THE BOARD (0.1.1181). The player: "make the red fight glow one glow across the board, centered across the horizontal middle". The older checks run with one in each panel (fresh()).
+tg = fresh(dice=True)
+tg.execute(r"""
+off155 = AR.HEAT_ONE == nil
+AR.HEAT_ONE = HEAT_ONE
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena
+MEET_IDS = { 10, 12, 13 }; AR:Refresh()
+hl = win.heat; h1 = hl[1]
+one = { #hl, h1.points[1][1], h1.points[1][2] == win.partySide, h1.points[1][3], h1.points[1][4], h1.points[1][5], h1.points[2][1], h1.points[2][2] == win.bossSide, h1.points[2][3], h1.points[2][4], h1.points[2][5], h1.light.file:match("([%w_]+)%.tga$"), h1.shown == true }
+win.go.onClick(); win.go.onClick(); AR.Tick(nil, 0.3)
+lit = { S.state, h1.shown, h1.light.vcolor[1] > 0.9 and h1.light.vcolor[2] < 0.2, h1.light.vcolor[4] > 0 }
+""")
+check('155a fresh() keeps a light in each panel for the older checks; switched on there is ONE, from 6 inside the party\'s panel\'s top left corner to 6 inside the zone\'s panel\'s bottom right one (so its middle, where it is strongest, is the board\'s), the same soft spot, unseen until a fight',
+      tg.eval('off155') is True and l145('one', 13, tg.eval) == [1, 'TOPLEFT', True, 'TOPLEFT', 6, -6, 'BOTTOMRIGHT', True, 'BOTTOMRIGHT', -6, 6, 'spot', False], l145('one', 13, tg.eval))
+check('155b in a fight it is lit red', l145('lit', 4, tg.eval) == ['fight', True, True, True], l145('lit', 4, tg.eval))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)

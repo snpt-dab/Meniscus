@@ -104,6 +104,30 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- ONE RED LIGHT ACROSS THE BOARD; A SECOND MARK EXPLAINED FROM THE RECORD
+  (0.1.1181; tag `stage/before-one-glow`). SEEN IN GAME 2026-12-21 on
+  0.1.1180: the one picture across the board (a picture of it in Dun
+  Morogh: round corners, panels and rows' boxes gone, words readable; no
+  complaint). (1) "make the red fight glow one glow across the board,
+  centered across the horizontal middle": `AR.HEAT_ONE = true` (nil: one
+  in each panel): AR.HeatMake makes one frame from the party's panel's
+  top left to the zone's panel's bottom right. Checks 155a, 155b; two
+  bugs put back, both caught. (2) "my rule isn't working for Mark - one
+  card marked the top front row mob, and then the other card still cast a
+  mark on another mob before the original one was done. what am i doing
+  wrong here?" READ in `arenatrace` (the last fight, 0.1.1180) and the
+  two cards' saved rules, NOT a fault: each plan ends in a line that casts
+  the mark with NO condition under the line that has the two conditions
+  (in front; no enemy has Mark). With "Abilities first" the ability lines
+  are tried before the Attack lines, so when the conditioned line does
+  not fit (an enemy is marked) the bare line under it does, and the fight
+  never casts a mark on an enemy that has one, so it goes to the next
+  weakest: "r2 p5 rule5 jinx>7 ... | mark 6". Told: delete the bare line.
+  The player's own guess meanwhile ("is this because "use abilities
+  first" has overridden the attack and the card is forced to cast?"):
+  half: the order puts the ability lines first, the bare line is what
+  casts. OFFERED, not built: a warning on an ability's line with no
+  condition that stands under a line of the same ability with some.
 - ONE PICTURE ACROSS THE WHOLE BOARD (0.1.1180; tag
   `stage/before-bg-whole-board`). SEEN IN GAME 2026-12-21 on 0.1.1177 (a
   picture of Dun Morogh's inside each panel, the rows' dark boxes over
