@@ -104,6 +104,17 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE ZONES' PICTURES AT HALF SIZE (0.1.NEXT; tag
+  `stage/before-bg-half`). The player: "are these backgrounds something we
+  could stylize in a way that simplifies them even more to save space?"
+  Measured and told: blurred as they are, 512 by 256 differs from 1024 by
+  512 by at most 2 of 255 a channel, 256 by 128 by at most 6; answered:
+  "Half size". The script works at 1024 by 512 and keeps 512 by 256
+  (`KEEP`); both pictures made again with the arguments on record: 0.5 MB
+  each on disk where they were 2, 85 to 125 KB each in the tester zip
+  where they were 200 to 300. Against the shipped ones, scaled up: at most
+  3 of 255. Nothing in the game's code changed (the picture is still two
+  wide to one high). Checks 154a and 154a2 ask for the new size.
 - DUN MOROGH'S PICTURE (0.1.1177). The player, with a second shot (snow,
   firs, a lake): "Dun Morogh for a level i'm actually able to play".
   `Media/curios_bg_dun_morogh.tga`, a line in `AR.ZONE_BG.files`. The
