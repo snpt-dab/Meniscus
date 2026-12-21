@@ -104,6 +104,13 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- TELDRASSIL HAS A PICTURE (0.1.1189; tag `stage/before-bg-teldrassil`).
+  A fourth shot from the player (great trunks in violet haze, a grassy
+  rise in front) with the word "Teldrassil". Made as Elwynn Forest's was
+  (`curio_bg.py` with `0.0 60`), `Media/curios_bg_teldrassil.tga`, a line
+  in `AR.ZONE_BG.files`. The cut and the brightness are Claude's picks.
+  Check 154a2 names the four; 2 bugs put back, both caught. UNSEEN IN
+  GAME.
 - A LIST OF WHAT A CARD HAS PRACTISED, ON ITS PAGE (0.1.1188; tag
   `stage/before-skill-page`; `AR.SKILL_PAGE`, nil: no such view). After
   0.1.1186 the player was told the page lists no rank a card holds in an

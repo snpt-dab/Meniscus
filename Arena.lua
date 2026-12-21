@@ -17520,7 +17520,7 @@ end
 -- board's own (the file is kept two wide to one high, squeezed).
 AR.ZONE_BG = { rise = 1.2, fall = 0.8, top = 0.85, round = 12, ratio = 1, panel = 0, lane = 0,
     files = { ["Loch Modan"] = "curios_bg_loch_modan", ["Dun Morogh"] = "curios_bg_dun_morogh",
-        ["Elwynn Forest"] = "curios_bg_elwynn_forest" } }
+        ["Elwynn Forest"] = "curios_bg_elwynn_forest", ["Teldrassil"] = "curios_bg_teldrassil" } }
 function AR.BgFile(land)
     local B = AR.ZONE_BG
     local key = B and type(land) == "table" and B.files[land.name or ""] or nil
