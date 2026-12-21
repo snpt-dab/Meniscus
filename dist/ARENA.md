@@ -104,6 +104,16 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- DUN MOROGH'S PICTURE (0.1.1177). The player, with a second shot (snow,
+  firs, a lake): "Dun Morogh for a level i'm actually able to play".
+  `Media/curios_bg_dun_morogh.tga`, a line in `AR.ZONE_BG.files`. The
+  script learnt two things for a shot that is bright and hazy where Loch
+  Modan's was dark: a fourth argument, how bright the finished picture is
+  to be (its mean, 0 to 255; Loch Modan came out at 54), and `name=number`
+  after the others for one of `LOOK`'s numbers. Made with: `dun_morogh 0.0
+  66 contrast=1.5 colour=0.8 tint_k=0.1 edge=0.4 blur=2.2` (the plain
+  numbers left it a flat grey-green). Check 154a2 (every picture named is
+  a file made the same way); its bug put back and caught. UNSEEN IN GAME.
 - COOLDOWNS COUNT DOWN ON A FURTHER TURN; THE ZONE'S PICTURE BEHIND A
   FIGHT, LOCH MODAN THE FIRST (0.1.1176; tags `stage/before-cool-more`,
   `stage/before-zone-bg`). (1) The player, of the three ways told: "count

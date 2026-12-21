@@ -15234,6 +15234,13 @@ check('154a THE SWITCH AND THE FILE: fresh() keeps the pictures off for the olde
       l145('knob154', 4, be_) == [True, 'table', 'curios_bg_loch_modan', None] and l145('none0', 2, be_) == [True, None]
       and l145('file154', 3, be_) == ['Interface/AddOns/Meniscus/Media/curios_bg_loch_modan.tga', True, True]
       and _hd is not None and _hd[2] == 2 and _hd[8:] == (1024, 512, 32, 40) and os.path.getsize(_bgp) == 18 + 1024 * 512 * 4, (l145('knob154', 4, be_), l145('file154', 3, be_), _hd))
+bx_('zones154 = (function() local o = {} for z, f in pairs(ZONE_BG.files) do if f ~= "curios_bg_loch_modan" or z == "Loch Modan" then o[#o + 1] = z .. "=" .. f end end table.sort(o) return table.concat(o, ",") end)()')
+_bad154 = []
+for _zf in be_('zones154').split(','):
+    _f = os.path.join(ADDON, 'Media', _zf.split('=')[1] + '.tga')
+    if not (os.path.exists(_f) and _st.unpack('<BBBHHBHHHHBB', open(_f, 'rb').read(18))[8:] == (1024, 512, 32, 40) and os.path.getsize(_f) == 18 + 1024 * 512 * 4): _bad154.append(_zf)
+check('154a2 EVERY ZONE\'S PICTURE is a file of the addon made the same way: Dun Morogh and Loch Modan so far',
+      be_('zones154') == 'Dun Morogh=curios_bg_dun_morogh,Loch Modan=curios_bg_loch_modan' and _bad154 == [], (be_('zones154'), _bad154))
 check('154b a zone with no picture has none, at home or in a fight; with one, nothing shows while the party is at home',
       be_('noFile[1]') is True and l145('home', 3, be_) == [True, None, False] and l145('noFileOut', 2, be_) == [0, False], (be_('noFile[1]'), l145('home', 3, be_), l145('noFileOut', 2, be_)))
 h154 = l145('half', 9, be_)

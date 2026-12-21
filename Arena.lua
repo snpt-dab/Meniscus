@@ -16808,7 +16808,7 @@ end
 -- in `files` (by the zone's name) has none. WHERE it is drawn, its
 -- strength and its pace: Claude's. A fault costs the picture, not the
 -- table (`MinimalUIDB.arenabgfail`).
-AR.ZONE_BG = { rise = 1.2, fall = 0.8, top = 0.85, inset = 5, ratio = 2, files = { ["Loch Modan"] = "curios_bg_loch_modan" } }
+AR.ZONE_BG = { rise = 1.2, fall = 0.8, top = 0.85, inset = 5, ratio = 2, files = { ["Loch Modan"] = "curios_bg_loch_modan", ["Dun Morogh"] = "curios_bg_dun_morogh" } }
 function AR.BgFile(land)
     local B = AR.ZONE_BG
     local key = B and type(land) == "table" and B.files[land.name or ""] or nil
