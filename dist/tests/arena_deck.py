@@ -10102,8 +10102,8 @@ ch = { AR.WinChance(1), AR.WinChance(0.5), AR.WinChance(0), AR.WinChance(nil), A
 n = 0; function count(v) return function() n = n + 1; return v end end
 nA = #a.abils; PRINTS = {}
 lost = AR.WinFind(a, { won = false }, 0.5, count(0)); lostN = n; n = 0
-over = AR.WinFind(a, { won = true }, 0.5, count(0.17)); overN = n; n = 0
-under = AR.WinFind(a, { won = true }, 0.5, count(0.1699)); underN = n; n = 0
+over = AR.WinFind(a, { won = true }, 0.5, count(0.25)); overN = n; n = 0
+under = AR.WinFind(a, { won = true }, 0.5, count(0.2499)); underN = n; n = 0
 first = AR.WinFind(a, { won = true }, 0, count(0)); seq = { 0.0, 0.99999 }; i = 0; last = AR.WinFind(a, { won = true }, 0, function() i = i + 1; return seq[i] end)
 got = { lost == nil, over == nil, under ~= nil and under.lv == 1 and a.abils[nA + 1] == under, first.d == AR.ABILS[1], last.d == AR.ABILS[#AR.ABILS], #a.abils - nA, #PRINTS, lostN, overN, underN }
 bad = { AR.WinFind(nil, { won = true }, 0, always) == nil, AR.WinFind(a, nil, 0, always) == nil }
@@ -10121,12 +10121,12 @@ AR.WinFind = function() error("boom") end; mid3 = fight(true); end3 = { S.state,
 AR.WinFind, AR.TellAbil = FIND, TELL
 """)
 check('88a a kill throws for its card and nothing else: no ability (0.1.1098) and no weapon (0.1.1099); the older checks keep the throws of before, and no ability from a win',
-      we8('knob88[1]') is False and we8('knob88[2]') is False and we8('knob88[3]') == 0.04 and we8('knob88[4]') == 0.30 and we8('knob88[5]') is True and we8('knob88[6]') == 0
+      we8('knob88[1]') is False and we8('knob88[2]') is False and we8('knob88[3]') == 0.10 and we8('knob88[4]') == 0.40 and we8('knob88[5]') is True and we8('knob88[6]') == 0
       and all(we8('oldGot[%d]' % i) is True for i in range(1, 4)) and all(we8('newGot[%d]' % i) is True for i in range(1, 4)) and we8('newGot[4]') == 0 and we8('newGot[5]') == 0
       and all(we8('bareGot[%d]' % i) is True for i in range(1, 4)) and we8('bareGot[4]') == 0 and we8('bareGot[5]') == 0,
       ([we8('knob88[%d]' % i) for i in range(1, 7)], [we8('oldGot[%d]' % i) for i in range(1, 4)], [we8('newGot[%d]' % i) for i in range(1, 6)], [we8('bareGot[%d]' % i) for i in range(1, 6)]))
-check('88b how often a win gives an ability: 1 in 25 where the win was sure, about 1 in 6 where it was even, 3 in 10 where it looked lost; more, the less likely the win',
-      abs(we8('ch[1]') - 0.04) < 1e-9 and abs(we8('ch[2]') - 0.17) < 1e-9 and abs(we8('ch[3]') - 0.30) < 1e-9 and we8('ch[4]') == we8('ch[2]') and we8('ch[5]') == we8('ch[1]') and we8('ch[6]') == we8('ch[3]') and we8('ch[1]') < we8('ch[7]') < we8('ch[2]') < we8('ch[8]') < we8('ch[3]'),
+check('88b how often a win gives an ability (0.1.1136: more often, "it feels like i\'m not getting anything"): 1 in 10 where the win was sure, 1 in 4 where it was even, 2 in 5 where it looked lost; more, the less likely the win',
+      abs(we8('ch[1]') - 0.10) < 1e-9 and abs(we8('ch[2]') - 0.25) < 1e-9 and abs(we8('ch[3]') - 0.40) < 1e-9 and we8('ch[4]') == we8('ch[2]') and we8('ch[5]') == we8('ch[1]') and we8('ch[6]') == we8('ch[3]') and we8('ch[1]') < we8('ch[7]') < we8('ch[2]') < we8('ch[8]') < we8('ch[3]'),
       [we8('ch[%d]' % i) for i in range(1, 9)])
 check('88c a fight\'s own throw: none for a fight lost; a win under the chance puts an ability in the inventory at level 1, any of them all, and says nothing yet; with the chance at nothing no dice are thrown',
       all(we8('got[%d]' % i) is True for i in range(1, 6)) and we8('got[6]') == 3 and we8('got[7]') == 0 and we8('got[8]') == 0 and we8('got[9]') == 1 and we8('got[10]') == 2 and we8('bad[1]') is True and we8('bad[2]') is True and we8('off[1]') is True and we8('off[2]') == 0,

@@ -5874,8 +5874,18 @@ end
 -- pack is the best farm). The numbers are Claude's, from the pace of
 -- before: a pack is about five creatures and a kill was 1 in 30, so an
 -- even fight is about 1 win in 6.
+-- MORE OFTEN (0.1.1136). The player: "let's tweak the drop rate on
+-- abilities a bit. it feels like i'm not getting anything." READ FIRST, the
+-- record of fights (16 kept): 9 won, 8 of them foretold at 100 in 100 and
+-- one at 85; every fight foretold under 70 was lost or fled. So the wins
+-- there are, are the sure ones, and each paid the least: 1 in 25, less
+-- than half an ability over the nine. The slope pays for wins that mostly
+-- do not happen; it is the least that decides the pace. From 1 in 25 to
+-- 1 in 10 where the win was sure, from about 1 in 6 to 1 in 4 where it
+-- was even, from 3 in 10 to 2 in 5 where it looked lost (before:
+-- `{ least = 0.04, most = 0.30 }`). The numbers are Claude's.
 AR.KILL_ALSO = { abil = false, arm = false }
-AR.WIN_ABIL = { least = 0.04, most = 0.30 }
+AR.WIN_ABIL = { least = 0.10, most = 0.40 }
 -- How often a win forecast at `p` (0 to 1) gives an ability.
 function AR.WinChance(p)
     local W = AR.WIN_ABIL
