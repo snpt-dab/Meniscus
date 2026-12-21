@@ -1038,7 +1038,7 @@ end
 -- pips is still the row's. Without that call the frame is not made: a row
 -- that can't be clicked on its pips would be worse than no tooltip. The
 -- row stays lit while the pips are pointed at.
-function AR.VigorHover(b)
+function AR.VigorHover(b, dy)
     local V = AR.VIGOR_TIP
     if type(V) ~= "table" or not V.rows or type(b) ~= "table" or b.vigTip then return end
     local t = CreateFrame("Frame", nil, b)
@@ -1047,7 +1047,7 @@ function AR.VigorHover(b)
         return
     end
     t:SetSize((AR.STAMINA - 1) * 7 + 5 + V.pad * 2, V.h)
-    t:SetPoint("RIGHT", b, "RIGHT", -8 + V.pad, 0)
+    t:SetPoint("RIGHT", b, "RIGHT", -8 + V.pad, dy or 0)
     t:SetFrameLevel(b:GetFrameLevel() + 2)
     t:EnableMouse(true)
     t:SetMouseClickEnabled(false)
@@ -8055,7 +8055,23 @@ local UNDER_H, LINE_H, FOOT_H = 18, 22, 50
 -- left of it (until 0.1.954 the same room stood right of it too, for what
 -- to expect; see RIGHT_W), and the rules of a card are alone under the
 -- boss, as wide as its side.
-local DECK_W, RH, RGAP = 330, 20, 1
+-- A DECK'S ROW IS TWO LINES, AND THE DECK'S SIDE NARROWER (0.1.1168;
+-- AR.ROW_TWO, nil: one line in a side 330 wide, as before; the test's
+-- older checks ask for that with ns.CURIOS_ROW_ONE). The player, as the
+-- window was being made smaller so a card's page would fit beside it
+-- (AR.PAGE_ROOM): "there aren't any column headers for the card roster
+-- objects, so let's just 2-line those instead of everything in one line,
+-- then we can shrink those horizontally to make room for the other
+-- features". So: the name on a row's first line, with the whole row's
+-- width (an earned card's mark at its end); under it the level, how near
+-- its next (the bar, after the level and longer), attack and health, and
+-- vigor's pips. The side is 265 wide, 65 less: one small card of the
+-- inventory's width, so the inventory keeps whole columns (one fewer:
+-- three and the relic's slot). The window is 65 narrower, which on the
+-- player's screen is the room the page of 340 lacked. The width, the
+-- row's height and what stands on which line: Claude's.
+AR.ROW_TWO = (not ns.CURIOS_ROW_ONE) and { w = 265, h = 32, gap = 2, up = 7, xpAt = 88, xpW = 36 } or nil
+local DECK_W, RH, RGAP = (AR.ROW_TWO and AR.ROW_TWO.w or 330), (AR.ROW_TWO and AR.ROW_TWO.h or 20), (AR.ROW_TWO and AR.ROW_TWO.gap or 1)
 -- THE PARTY'S SIDE IS AS WIDE AS ITS CARDS (0.1.943). The player, shown its
 -- right half empty on 0.1.939: "Narrow it". READ then, not guessed: that
 -- half was never meant to be empty. A card's line (level, xp, its risk;
@@ -8097,7 +8113,8 @@ local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
 -- immovable"). Which emblems, and where they stand: Claude's.
 local AC_W, AC_H, AC_GAP, AC_HEAD = 60, 66, 5, 16
 AR.TO_MARK = { foe = "micro_skull", foes = "micro_skull", ally = "micro_character", party = "micro_group", self = "micro_up" }
-local TRAY_COLS, TRAY_ROWS, TRAY_HEAD = 5, 2, 20
+-- (as many columns as the side holds: five in 330, four in 265)
+local TRAY_COLS, TRAY_ROWS, TRAY_HEAD = floor((DECK_W + AC_GAP) / (AC_W + AC_GAP)), 2, 20
 local TRAY_H = TRAY_HEAD + TRAY_ROWS * AC_H + (TRAY_ROWS - 1) * AC_GAP
 -- TWO PANELS, ONE OVER THE OTHER (0.1.1008). The player, of the rule that
 -- 0.1.1007 drew between the list and the tray: "i think i would rather the
@@ -10996,28 +11013,32 @@ local function makeTile(i)
     -- (its suit, with the arrow against the boss on the table: the deck is
     -- where the party is picked)
     b.suit = makeSuit(b, 11, "LEFT", 24, 0, false)
+    -- (two lines, AR.ROW_TWO: the name `up` over the row's middle, the
+    -- rest as far under it)
+    local R2 = AR.ROW_TWO
+    local up = R2 and R2.up or 0
     b.name = text(b, 10, true)
-    b.name:SetPoint("LEFT", 50, 0)
-    b.name:SetPoint("RIGHT", b, "LEFT", 178, 0)
+    b.name:SetPoint("LEFT", 50, up)
+    if R2 then b.name:SetPoint("RIGHT", b, "RIGHT", -22, up) else b.name:SetPoint("RIGHT", b, "LEFT", 178, 0) end
     b.name:SetJustifyH("LEFT")
     b.name:SetWordWrap(false)
     -- (an earned card: the addon's emblem for a feat, in gold, in a column
     -- of its own after the name)
     b.earned = b:CreateTexture(nil, "OVERLAY")
     b.earned:SetSize(10, 10)
-    b.earned:SetPoint("LEFT", 182, 0)
+    if R2 then b.earned:SetPoint("RIGHT", b, "RIGHT", -8, up) else b.earned:SetPoint("LEFT", 182, 0) end
     b.earned:SetTexture(AR.Art() .. "micro_achievement.tga")
     b.earned:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
     b.earned:Hide()
     b.lvl = text(b, 9, false, T.textDim)
-    b.lvl:SetPoint("LEFT", 198, 0)
+    b.lvl:SetPoint("LEFT", R2 and 50 or 198, -up)
     -- (how near its next level: a thin bar under the level, AR.XP_ROW)
     if AR.XP_ROW then
         local X = AR.XP_ROW
         b.xpBg = b:CreateTexture(nil, "ARTWORK")
         b.xpBg:SetColorTexture(0.2, 0.2, 0.22, 1)
-        b.xpBg:SetSize(X.w, X.h)
-        b.xpBg:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 198, X.up)
+        b.xpBg:SetSize(R2 and R2.xpW or X.w, X.h)
+        if R2 then b.xpBg:SetPoint("LEFT", b, "LEFT", R2.xpAt, -up) else b.xpBg:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 198, X.up) end
         b.xpFill = b:CreateTexture(nil, "OVERLAY")
         b.xpFill:SetColorTexture(X.color[1], X.color[2], X.color[3], 1)
         b.xpFill:SetSize(1, X.h)
@@ -11027,10 +11048,10 @@ local function makeTile(i)
     end
     -- (attack and health, ending in one column; then the stamina's pips)
     b.sub = text(b, 9, false, T.textDim)
-    b.sub:SetPoint("RIGHT", b, "RIGHT", -36, 0)
+    b.sub:SetPoint("RIGHT", b, "RIGHT", -36, -up)
     b.sub:SetJustifyH("RIGHT")
-    b.pips = makePips(b, 5, 7, "RIGHT", -8 - (AR.STAMINA - 1) * 7, 0)
-    pcall(AR.VigorHover, b)
+    b.pips = makePips(b, 5, 7, "RIGHT", -8 - (AR.STAMINA - 1) * 7, -up)
+    pcall(AR.VigorHover, b, -up)
     -- (a card not looked at yet: a gold bar at the row's left end, AR.UNSEEN)
     if AR.UNSEEN then
         b.newBar = b:CreateTexture(nil, "OVERLAY")
@@ -12170,7 +12191,7 @@ function AR:Refresh()
                 local share = (X and f) and AR.XpShare(card, AR.scale or 1) or nil
                 b.xpBg:SetShown(share ~= nil)
                 b.xpFill:SetShown(share ~= nil and share > 0)
-                if share and share > 0 then b.xpFill:SetWidth(max(1, X.w * share)) end
+                if share and share > 0 then b.xpFill:SetWidth(max(1, (AR.ROW_TWO and AR.ROW_TWO.xpW or X.w) * share)) end
             end
             b:SetAlpha(pips <= 0 and 0.5 or 1)
             setPips(b.pips, pips)
@@ -17678,7 +17699,10 @@ local function build()
     AR.MakeInvTabs()
     win.tray.cards = {}
     -- (a column fewer where the talisman's slot stands at the grid's right: AR.RELIC_SLOT)
-    win.tray.cols = (AR.RELIC_SLOT and AR.RELICS and plain(AR.RELIC_SLOT.cols)) and AR.RELIC_SLOT.cols or TRAY_COLS
+    -- (the relic's slot takes the last column: never more columns beside
+    -- it than the side holds less one)
+    win.tray.slotted = (AR.RELIC_SLOT and AR.RELICS and plain(AR.RELIC_SLOT.cols)) and true or false
+    win.tray.cols = win.tray.slotted and min(AR.RELIC_SLOT.cols, TRAY_COLS - 1) or TRAY_COLS
     for n = 1, win.tray.cols * TRAY_ROWS do
         local b = makeAbilCard(win.tray)
         b:SetPoint("TOPLEFT", win.tray, "TOPLEFT", ((n - 1) % win.tray.cols) * (AC_W + AC_GAP), -(TRAY_HEAD + floor((n - 1) / win.tray.cols) * (AC_H + AC_GAP)))
@@ -20605,7 +20629,7 @@ function AR.RelicSlotSync()
 end
 function AR.RelicMake()
     if not win or win.relic or not AR.RELICS then return end
-    if AR.RELIC_SLOT and win.tray and win.tray.cols == AR.RELIC_SLOT.cols then
+    if AR.RELIC_SLOT and win.tray and (win.tray.slotted or win.tray.cols == AR.RELIC_SLOT.cols) then
         AR.RelicSlotMake()
         return
     end

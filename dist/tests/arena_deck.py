@@ -340,12 +340,15 @@ do
     end
 end
 """
-def fresh(before='', three=True, dice=False, design=False):
+def fresh(before='', three=True, dice=False, design=False, two=False):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
     # (and in every older check the window's margins are 20, 14 and 10: the gaps of 0.1.1158 are section 138's)
     if not design:
         r.execute('ns.CURIOS_GAPS_OLD = true')
+    # (and a deck's row is one line in a side 330 wide, the inventory five columns: the two lines of 0.1.1168 are section 147's)
+    if not two:
+        r.execute('ns.CURIOS_ROW_ONE = true')
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
@@ -14754,6 +14757,64 @@ check('146d THE WINDOW AS BUILT on that screen is that size and the page of 340 
 check('146e THE PILL: beside a short ability and its whom it says "+ when" and fits; beside a long one it is a bare plus, and fits; a long ability with no whom keeps the words; with a condition the same of "+ and"',
       l145('short', 3, ze0) == ['+ when', 37, True] and l145('long', 3, ze0) == ['+', 20, True] and ze0('long[4]') > ze0('short[4]') and l145('long', 6, ze0)[4:] == ['+ when', False]
       and ze0('longAnd') == '+' and ze0('shortAnd') == '+ and', (l145('short', 5, ze0), l145('long', 6, ze0), ze0('longAnd'), ze0('shortAnd')))
+
+# 147. A DECK'S ROW IS TWO LINES, THE DECK'S SIDE NARROWER (0.1.1168). The player: "there aren't any column headers for the card roster objects, so let's just 2-line those instead of everything in one line, then we can shrink those horizontally to make room for the other features". AR.ROW_TWO, set as the file loads (the older checks ask for one line with ns.CURIOS_ROW_ONE): the name over the level, the bar, attack and health and the pips; the side 265 wide, 65 less, the inventory a column fewer.
+t1 = fresh()
+t1e = t1.eval
+t2 = fresh(ZB, three=False, two=True)
+t2e, t2x = t2.eval, t2.execute
+t2x(r"""
+function near(x, y) return math.abs(x - y) < 1e-6 end
+function P(o) local s = {} for i, v in ipairs(o and o.point or {}) do s[#s + 1] = type(v) == "table" and (v == o.parent and "row" or "f") or tostring(v) end return table.concat(s, ",") end
+LY = AR.Layout
+R2 = AR.ROW_TWO
+lay = { LY.deckW, LY.rowH, LY.rowGap, LY.listRows, LY.trayCols, LY.w }
+-- (the window with no relic's slot: four columns)
+AR.XP_ROW = XP_ROW; AR.VIGOR_TIP = VIGOR_TIP
+ns.commands.arena(); win = MeniscusArena; TL = AR.Tiles; a = AR.Bank()
+B = TL[1]
+B.parent = B.parent or win.deck
+row = { #TL, B.w, B.h, TL[2].point[5], win.deck.w, win.deckSide.w, win.tray.w }
+function Q(o) return o.point[1] .. "," .. o.point[#o.point - 1] .. "," .. o.point[#o.point] end
+line1 = { Q(B.name), B.name.points and #B.name.points, Q(B.earned) }
+line2 = { Q(B.lvl), Q(B.xpBg), B.xpBg.w, Q(B.sub), Q(B.pips[1]), Q(B.pips[#B.pips]), B.vigTip and Q(B.vigTip) }
+plain = { win.tray.cols, win.tray.slotted, #win.tray.cards }
+-- (a card part of the way to its next level: the bar's fill is that share of the longer bar)
+a.deck = {}; a.party = {}; a.back = {}
+c1 = AR.Add(a, { pc = { n = "Pal One", c = "WARRIOR", l = 9 } }, true)
+AR:Refresh()
+share = AR.XpShare(c1, AR.scale or 1)
+bar0 = { TL[1].card == c1, TL[1].xpBg.shown, share }
+need = AR.XpNeed and AR.XpNeed(c1) or nil
+c1.xp = 7; AR:Refresh(); share = AR.XpShare(c1, AR.scale or 1)
+bar = { share ~= nil and share > 0 and share < 1, TL[1].xpFill.shown, share and near(TL[1].xpFill.w, math.max(1, 36 * share)) }
+""")
+t3 = fresh(ZB, three=False, two=True)
+t3e, t3x = t3.eval, t3.execute
+t3x(r"""
+AR.RELIC_SLOT = RELIC_SLOT; AR.RELICS = RELICS; AR.INV_ONE = INV_ONE
+ns.commands.arena(); win = MeniscusArena
+slot = { win.tray.cols, win.tray.slotted, #win.tray.cards, win.relicSlot ~= nil, win.relicSlot and win.relicSlot.point[4], win.relicSlot and (win.relicSlot.point[4] + win.relicSlot.w <= win.tray.w), AR.TrayCols() }
+last = win.tray.cards[#win.tray.cards]; lastAt = { last.point[4], last.point[4] + last.w <= win.relicSlot.point[4] }
+PAGE_ROOM0 = PAGE_ROOM; AR.PAGE_WIDE = PAGE_WIDE; AR.PAGE_ROOM = PAGE_ROOM
+k = AR.Fit(1191, 905, 2118, 1130 - 65, AR.PageRoom())
+screen = { k, (2118 / k - 1065) / 2 >= 350, AR.Fit(1191, 905, 2118, 1130, AR.PageRoom()) }
+""")
+check('147a THE KNOB: asked for one line (the older checks), a row is 20 high in a side 330 wide and the inventory has five columns; as the file stands, AR.ROW_TWO is set',
+      t1e('AR.ROW_TWO') is None and [t1e('AR.Layout.deckW'), t1e('AR.Layout.rowH'), t1e('AR.Layout.rowGap'), t1e('AR.Layout.trayCols')] == [330, 20, 1, 5] and t2e('type(R2)') == 'table',
+      ([t1e('AR.Layout.deckW'), t1e('AR.Layout.rowH'), t1e('AR.Layout.rowGap'), t1e('AR.Layout.trayCols')], t2e('type(R2)')))
+check('147b THE DECK\'S SIDE is 265 wide and the window 65 narrower for it; a row is 32 high, 2 from the next; fourteen rows show; the inventory holds four columns',
+      l145('lay', 5, t2e) == [265, 32, 2, 14, 4] and t1e('AR.Layout.w') - t2e('lay[6]') == 65 and l145('row', 7, t2e) == [14, 257, 32, -34, 265, t2e('row[6]'), 265] and t2e('row[6]') == t1e('AR.Layout.deckW + 24') - 65,
+      (l145('lay', 6, t2e), t1e('AR.Layout.w'), l145('row', 7, t2e)))
+check('147c THE FIRST LINE: the name, from after the suit to the row\'s end less the room of an earned card\'s mark, which stands at that end; both 7 over the row\'s middle',
+      l145('line1', 3, t2e) == ['RIGHT,-22,7', 2, 'RIGHT,-8,7'], l145('line1', 3, t2e))
+check('147d THE SECOND LINE, 7 under the middle: the level where the name begins, the bar after it and 36 long, attack and health and the pips at the right as before, the vigor\'s tooltip over the pips',
+      l145('line2', 6, t2e) == ['LEFT,50,-7', 'LEFT,88,-7', 36, 'RIGHT,-36,-7', 'RIGHT,-22,-7', 'RIGHT,-8,-7'] and str(t2e('line2[7]')).endswith(',-7'), l145('line2', 7, t2e))
+check('147e THE BAR\'S FILL is the card\'s share of the longer bar', l145('bar0', 2, t2e) == [True, True] and l145('bar', 3, t2e) == [True, True, True], (l145('bar0', 3, t2e), l145('bar', 3, t2e), t2e('share')))
+check('147f THE INVENTORY: four columns of two with no relic\'s slot; with it three, six small cards, and the slot after the third column, inside the side',
+      l145('plain', 3, t2e) == [4, False, 8] and l145('slot', 7, t3e) == [3, True, 6, True, 195, True, 3] and l145('lastAt', 2, t3e) == [130, True], (l145('plain', 3, t2e), l145('slot', 7, t3e), l145('lastAt', 2, t3e)))
+check('147g THE PLAYER\'S SCREEN: the narrower window is grown to within a fiftieth of its full 1.2 times and a page of 340 has its room on each side (at its old width: 1.14 times)',
+      1.18 < t3e('screen[1]') <= 1.2 and t3e('screen[2]') is True and 1.14 < t3e('screen[3]') < 1.15, l145('screen', 3, t3e))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)

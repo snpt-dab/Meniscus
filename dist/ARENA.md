@@ -104,6 +104,26 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A DECK'S ROW IS TWO LINES, THE DECK'S SIDE NARROWER (0.1.1168; tag
+  `stage/before-two-line-roster`). The player, as 0.1.1167 was being built:
+  "there aren't any column headers for the card roster objects, so let's
+  just 2-line those instead of everything in one line, then we can shrink
+  those horizontally to make room for the other features". `AR.ROW_TWO`
+  (set as the file loads; nil, or `ns.CURIOS_ROW_ONE` before the load as
+  the test's older checks do: one line, 330): `w` 265, `h` 32, `gap` 2,
+  `up` 7, `xpAt` 88, `xpW` 36. First line: the name from after the suit to
+  the row's end (185 wide, was 128), an earned card's mark at the end.
+  Second: the level where the name begins, the bar after it (36 long, was
+  24 under the level), attack and health, the pips. Fourteen rows show
+  (were twenty-two). `TRAY_COLS` is what the side holds (four; five in
+  330); with the relic's slot three (`win.tray.slotted`), six small cards
+  a page (were eight). The window is 65 narrower: on the player's screen
+  (0.1.1167's measure) 1.19 times with the page of 340 fitting, where the
+  old width gave 1.14. CLAUDE'S: 265 (a whole small card less, so the
+  inventory keeps whole columns), the height, what stands on which line,
+  that the inventory keeps two rows. The guide says nothing of a row's
+  parts: not changed. Checks 147a to 147g; 14 bugs put back, each caught
+  (one by a crash). UNSEEN IN GAME.
 - THE WINDOW LEAVES ROOM FOR A PAGE ON EACH SIDE (0.1.1167; tag
   `stage/before-page-fit`). The player, with a picture of 0.1.1166: "i
   didn't crop this - the left side is out of frame". MEASURED on the
