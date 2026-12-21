@@ -1835,7 +1835,12 @@ AR.ARTS = {
     -- EMBER
     { "sear", "Sear", "ember", "stat_fire", 2, { spell = true, hit = 0.7, on = { { "burn", 2, 0.2 } } } },
     { "cinder", "Cinder", "ember", "stat_fire", 3, { spell = true, hit = 0.5, on = { { "burn", 4, 0.2 } } } },
-    { "blaze", "Blaze", "ember", "stat_fire_dmg", 4, { to = "foes", spell = true, hit = 0.6, on = { { "burn", 2, 0.12 } } } },
+    -- (Blaze: 0.6 until 0.1.1148. READ in the player's fight record: a
+    -- level 1 card of attack 5 with it did the most damage in each of its
+    -- three wins, 70 of a pack's 154 health in one. Offered 45%; the
+    -- player: "i'm good with lowering blaze". Sleet and Tempest, of the
+    -- same shape, are as they were: not asked.)
+    { "blaze", "Blaze", "ember", "stat_fire_dmg", 4, { to = "foes", spell = true, hit = 0.45, on = { { "burn", 2, 0.12 } } } },
     { "flashover", "Flashover", "ember", "stat_fire_dmg", 3, { spell = true, hit = 0.6, burst = "burn", burstX = 2 } },
     { "pyre", "Pyre", "ember", "stat_fire_dmg", 4, { spell = true, hit = 1.3 } },
     { "brand", "Brand", "ember", "stat_fire", 4, { spell = true, hit = 0.6, on = { { "mark", 3, 0.25 } } } },

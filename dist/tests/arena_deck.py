@@ -13330,6 +13330,41 @@ check('128f and it is what happens: the point placed, the page says what the too
       all(ae1('came[%d]' % i) is True for i in range(1, 5)) and ae1('addTip').startswith('Strength +1 / Strength  %d ' % b0[0]) and ('%d / Attack Base  %d ' % (b0[0] + 1, b0[1])) in ae1('addTip') and 'micro_right' in ae1('addTip')
       and ae1('addTip3').startswith('Stamina +1 / ') and ' / Health  ' in ae1('addTip3') and ae1('addTip4').startswith('Intellect +1 / ') and ae1('addTip4').endswith(' / No spell yet'),
       ([ae1('came[%d]' % i) for i in range(1, 5)], ae1('addTip'), ae1('addTip3'), ae1('addTip4')))
+# 129. BLAZE IS 45% (0.1.1148); AND WHAT A BOON, AN OMEN AND A TANGLE ADD IS THEIR CASTER'S IN THE REPORT. The player: "i'm good with lowering blaze", "utility - check please".
+zq = fresh(ZB, three=False)
+ze1, zx1 = zq.eval, zq.execute
+zx1("""
+AR.CREDIT = CREDIT; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+bz = AR.ABIL.blaze; sl = AR.ABIL.sleet
+blaze = { bz.hit, bz.cd, bz.to, bz.on[1][1], bz.on[1][2], bz.on[1][3], sl.hit, table.concat(AR.AbilLines("blaze", nil, 1), " / ") }
+function run(abil, seed)
+  a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.meet = nil
+  local P = {}
+  P[1] = AR.Add(a, { pc = { n = "Pal", c = "WARRIOR", l = 5 } }, true); P[2] = AR.Add(a, { id = 105 }, true); P[3] = AR.Add(a, { id = 106 }, true)
+  for i = 1, 3 do AR.Seat(a, P[i].u) end
+  if abil then AR.AbilGive(a, AR.AbilNew(a, abil), nil, nil, P[3]) end
+  AR:Refresh()
+  local i3; for i, c in ipairs(S.cards) do if c == P[3] then i3 = i end end
+  local foe = AR.Fighter(103, 1); foe.hp = 150; foe.atk = 2
+  local res = AR.Battle(S.party, foe, AR.Rng(seed), { events = true, log = true })
+  local rep = AR.ReportOf(res, S.party, { boss = foe })
+  local raw, tot = 0, 0
+  for _, e in ipairs(res.events or {}) do
+    if (e.k == "hit" or e.k == "spell") and e.a == i3 then raw = raw + (e.dmg or 0) end
+  end
+  for _, rr in ipairs(rep.rows) do tot = tot + rr.did end
+  local r = rep.rows[i3]
+  return { raw = raw, did = r.did, tot = tot, prev = r.prevented, hp = res.max[#S.party + 1] }
+end
+plainR = run(nil, 1); boonR = run("boon", 1); omenR = run("omen", 1); tangR = run("tangle", 1)
+""")
+check('129a Blaze hits each enemy for 45% (60 until now), and is otherwise as it was; Sleet is as it was',
+      abs(ze1('blaze[1]') - 0.45) < 1e-9 and ze1('blaze[2]') == 4 and ze1('blaze[3]') == 'foes' and ze1('blaze[4]') == 'burn' and ze1('blaze[5]') == 2 and abs(ze1('blaze[6]') - 0.12) < 1e-9 and abs(ze1('blaze[7]') - 0.6) < 1e-9 and 'Spell damage 45% Base' in ze1('blaze[8]'),
+      [ze1('blaze[%d]' % i) for i in range(1, 9)])
+check('129b in the report a card with no such ability did what its own hits did; one that cast Boon or Omen did more than its own hits by what they added to the others\' (and nobody\'s damage is counted twice: the party\'s adds up to the enemy\'s health); one that cast Tangle is given what it kept off the party',
+      abs(ze1('plainR.did') - ze1('plainR.raw')) < 0.01 and ze1('plainR.prev') == 0 and ze1('boonR.did') - ze1('boonR.raw') > 5 and ze1('omenR.did') - ze1('omenR.raw') > 5
+      and all(abs(ze1(k + '.tot') - ze1(k + '.hp')) < 0.5 for k in ('plainR', 'boonR', 'omenR', 'tangR')) and ze1('tangR.prev') > 0 and abs(ze1('tangR.did') - ze1('tangR.raw')) < 0.01,
+      [(k, ze1(k + '.raw'), ze1(k + '.did'), ze1(k + '.tot'), ze1(k + '.hp'), ze1(k + '.prev')) for k in ('plainR', 'boonR', 'omenR', 'tangR')])
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
