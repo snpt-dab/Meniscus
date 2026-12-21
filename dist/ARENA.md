@@ -104,6 +104,43 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- PLANS SAVED UNDER A NAME AND SHARED (0.1.1183; tag
+  `stage/before-shared-plans`; `AR.SHARED = { most = 12, name = 12 }`,
+  nil: none and "Copy from" as it was). The player: "that "Copy from"
+  dropdown is already cumbersome; it's going to be painful when i really
+  fill out my roster. is there another way to manage that? maybe use
+  global plans instead?" Offered plans that cards SHARE (against named
+  copies), answered: "Build shared plans". SAVED: `a.shared` (a list of
+  { id, n, r, ro }), `a.sid` (the last id), `card.sp` (the plan a card is
+  set to; nothing: its own `card.r`, which is left as it is meanwhile).
+  HOW: AR.SharedOf / AR.SharedBox say where a card's rules are kept;
+  AR.RuleList lists the WHOLE plan for a card set to one, a line it
+  cannot do marked `no`; AR.RulesOf (the fight) leaves those out;
+  AR.RuleWrite writes the plan as listed, so every edit built on those
+  two (add, take out, move, change, conditions) is the plan's, and so are
+  the order (AR.RuleAsIs, the order's menu) and the line an ability put
+  on a card gets (AR.AbilGive). The marks go by the lines the card can do
+  (AR.RuleLive). AR.SharedNew ("Save as new": what the page lists, as
+  "Plan N", the card set to it), AR.SharedUse, AR.SharedOwn ("Own plan":
+  the plan's lines copied to the card, which leaves), AR.SharedDrop (every
+  card set to it keeps its lines), AR.SharedName (AR.SharedClean: 12
+  letters). ON THE PAGE: a menu where "Copy from" stood (`host.plan`;
+  AR.SharedOpts, AR.SharedPick): Own plan, each saved plan with how many
+  cards are set to it, Save as new, and for the plan the card is on,
+  Rename (a field in the menu's place, AR.SharedNameOpen) and Delete. A
+  card with rules of its own is set to a plan only when asked twice, a
+  plan is deleted only so; nothing of it during a fight. A line the card
+  cannot do: dim, "Not on this card", no other mark, still named in its
+  menu. The guide's "Copy from" sentence says this instead. Claude's
+  picks, told: 12 plans, 12 letters, "Plan N", that actions stand in the
+  menu under the plans, that an equipped ability adds its line to the
+  plan. Checks 157a to 157q; 25 bugs put back: 24 caught (4 by stopping
+  the run), 1 changes nothing (a bare line and the line over it are of
+  one ability, so both can be done or neither). KNOWN: the turn record's
+  "ruleN" counts the lines the card can do, not the page's numbers, for a
+  card set to a plan with lines it cannot do. UNSEEN IN GAME: all of it;
+  first the heading's room (PLAN, the menu, the order's menu, the plus)
+  and the name field's focus after a click in a menu.
 - A BARE LINE UNDER ONE WITH CONDITIONS IS MARKED; THE PLAN'S BAR OVER
   THE RULES' CARDS (0.1.1182; tag `stage/before-rule-bare`). (1) Offered
   after the second Mark was explained, answered: "Add the warning".

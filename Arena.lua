@@ -3110,7 +3110,7 @@ function AR.RulesDead(rules, asIs)
 end
 -- The same of a card's rules as its page lists them.
 function AR.RuleStops(card, f)
-    return AR.RulesDead(AR.RuleList(card, f), AR.RuleAsIs(card))
+    return AR.RulesDead(AR.RuleLive(AR.RuleList(card, f)), AR.RuleAsIs(card))
 end
 -- A RULE THE ONES ABOVE IT LEAVE NO TURN (0.1.1144; `AR.STARVE = nil`:
 -- none marked). The player: "is it going to become a weird contention
@@ -3245,7 +3245,7 @@ function AR.RuleNums(list)
     return s
 end
 function AR.RuleAsIs(card)
-    return type(card) == "table" and card.ro == 1 or false
+    return type(card) == "table" and AR.SharedBox(card).ro == 1 or false
 end
 -- The row an ability needs its card to stand in: "front" for what takes the
 -- enemy's attacks (AR.Battle's `usable`), nothing for every other.
@@ -3278,25 +3278,188 @@ function AR.DefaultRules(f)
     for _, d in ipairs(AR.Acts(f)) do out[#out + 1] = AR.RuleFor(d) end
     return out
 end
+-- PLANS SAVED UNDER A NAME AND SHARED (0.1.1183; AR.SHARED, nil: none, and
+-- "Copy from" over the rules as before). The player, of "Copy from", which
+-- lists every card that has rules of its own: "that "Copy from" dropdown
+-- is already cumbersome; it's going to be painful when i really fill out
+-- my roster. is there another way to manage that? maybe use global plans
+-- instead?" Offered: plans with names that cards SHARE (not copies: the
+-- same slip had just had to be mended on two cards, one by one), and
+-- answered: "Build shared plans".
+--   `a.shared`: the saved plans, { id, n = its name, r = its rules, ro = 1
+--   where they are tried as listed }; `a.sid` the last id given; `card.sp`
+--   the id of the plan a card is set to (nothing: its own, `card.r`).
+--   A card set to a plan fights by it, leaving out what it cannot do
+--   (AR.RulesOf). Its page lists the WHOLE plan, the lines it cannot do
+--   marked (`no`; dim, "Not on this card"), so a plan is seen and changed
+--   as it is from any card, and a change on one page is a change for every
+--   card set to it: AR.RuleList and AR.RuleWrite read and write the plan
+--   where there is one, and so does everything built on them (a rule
+--   added, taken out, moved, changed), the order they are tried in
+--   (AR.RuleAsIs) and the rule an ability put on a card gets (AR.AbilGive).
+--   The card's own rules are left as they are while it is set to a plan.
+--   OWN PLAN (AR.SharedOwn): the plan's lines become the card's own, a
+--   copy, and it leaves the plan. A plan DELETED (AR.SharedDrop): every
+--   card set to it keeps its lines so. SAVE AS NEW (AR.SharedNew): what the
+--   page lists, as a plan named "Plan N", the card set to it.
+-- The names of things, `most` and `name` (how many, how long a name), that
+-- a card's own rules are replaced only when "Own plan" is chosen again,
+-- and that an ability put on a card adds its line to the plan: Claude's.
+AR.SHARED = { most = 12, name = 12 }
+function AR.SharedFind(a, id)
+    for k, p in ipairs(type(a) == "table" and type(a.shared) == "table" and a.shared or {}) do
+        if type(p) == "table" and p.id == id and type(p.r) == "table" then return p, k end
+    end
+    return nil
+end
+-- The saved plan a card is set to, or nothing.
+function AR.SharedOf(card, a)
+    if not AR.SHARED or type(card) ~= "table" or card.sp == nil then return nil end
+    return (AR.SharedFind(a or AR.Bank(), card.sp))
+end
+-- What holds a card's rules and their order: the plan it is set to, else the card.
+function AR.SharedBox(card)
+    return AR.SharedOf(card) or card
+end
+function AR.SharedUsers(a, id)
+    local n = 0
+    for _, c in ipairs(type(a) == "table" and type(a.deck) == "table" and a.deck or {}) do
+        if type(c) == "table" and c.sp == id then n = n + 1 end
+    end
+    return n
+end
+-- A name as it is kept: AR.CleanLabel's, no longer than `name` letters; nothing for none.
+function AR.SharedClean(s)
+    s = AR.CleanLabel(s)
+    if not s then return nil end
+    local most, n, cut = AR.SHARED and AR.SHARED.name or 12, 0, #s
+    for i = 1, #s do
+        local b = s:byte(i)
+        if b < 128 or b >= 192 then
+            n = n + 1
+            if n > most then cut = i - 1 break end
+        end
+    end
+    s = s:sub(1, cut):gsub(" $", "")
+    return s ~= "" and s or nil
+end
+-- "Plan 1", "Plan 2": the first no plan is called.
+function AR.SharedFree(a)
+    local used = {}
+    for _, p in ipairs(type(a.shared) == "table" and a.shared or {}) do
+        if type(p) == "table" then used[tostring(p.n)] = true end
+    end
+    local k = 1
+    while used["Plan " .. k] do k = k + 1 end
+    return "Plan " .. k
+end
+-- The rules of a plan or a card's own list, each copied.
+function AR.SharedCopy(list)
+    local out = {}
+    for i = 1, type(list) == "table" and #list or 0 do
+        local r = AR.RuleNew(list[i])
+        if r then out[#out + 1] = r end
+    end
+    return out
+end
+-- What a card's page lists saved as a plan, the card set to it. Nothing
+-- where there are `most` already.
+function AR.SharedNew(a, card, f)
+    local V = AR.SHARED
+    if not V or type(a) ~= "table" or type(card) ~= "table" then return nil end
+    if type(a.shared) ~= "table" then a.shared = {} end
+    if #a.shared >= V.most then return nil end
+    local now = AR.SharedOf(card, a)
+    -- (a card's own: what is shown, then what it has a rule for and cannot
+    -- do just now, as AR.RuleWrite keeps them)
+    local r = AR.SharedCopy(AR.RuleList(card, f))
+    if not now and type(card.r) == "table" then
+        for _, x in ipairs(AR.SharedCopy(card.r)) do
+            if not AR.ABIL[x.d].always and not AR.Has(f, x.d) then r[#r + 1] = x end
+        end
+    end
+    a.sid = (plain(a.sid) and a.sid or 0) + 1
+    local p = { id = a.sid, n = AR.SharedFree(a), r = r, ro = AR.RuleAsIs(card) and 1 or nil }
+    a.shared[#a.shared + 1] = p
+    card.sp = p.id
+    return p
+end
+-- A card set to a saved plan. Its own rules stay as they are.
+function AR.SharedUse(a, card, id)
+    local p = AR.SharedFind(a, id)
+    if not (p and type(card) == "table") then return false end
+    card.sp = p.id
+    return true
+end
+-- A card's own again: the lines of the plan it was set to, copied.
+function AR.SharedOwn(a, card)
+    local p = AR.SharedOf(card, a)
+    if type(card) ~= "table" then return false end
+    card.sp = nil
+    if not p then return false end
+    card.r = AR.SharedCopy(p.r)
+    card.ro = p.ro == 1 and 1 or nil
+    return true
+end
+-- A plan deleted: every card set to it keeps its lines as its own. How many did.
+function AR.SharedDrop(a, id)
+    local p, k = AR.SharedFind(a, id)
+    if not p then return nil end
+    local n = 0
+    for _, c in ipairs(type(a.deck) == "table" and a.deck or {}) do
+        if type(c) == "table" and c.sp == id then
+            AR.SharedOwn(a, c)
+            n = n + 1
+        end
+    end
+    table.remove(a.shared, k)
+    return n
+end
+function AR.SharedName(a, id, typed)
+    local p = AR.SharedFind(a, id)
+    local s = AR.SharedClean(typed)
+    if not (p and s) or s == p.n then return false end
+    p.n = s
+    return true, s
+end
+-- A list for the marks (never reached, no turn left, no condition): a line
+-- the card cannot do is nothing there, its place kept.
+function AR.RuleLive(list)
+    local out = {}
+    for i, r in ipairs(list) do out[i] = (not r.no) and r or false end
+    return out
+end
 -- A card's rules as its page lists them, each in the new form: its own
 -- where it has been given some (those that say something it can do; `at`:
 -- the place in `card.r`), else the ones it starts out with.
 function AR.RuleList(card, f)
-    if type(card.r) ~= "table" then return AR.DefaultRules(f) end
+    -- (set to a saved plan: all of it, what the card cannot do marked `no`)
+    local plan = AR.SharedOf(card)
+    local own = plan and plan.r or card.r
+    if type(own) ~= "table" then return AR.DefaultRules(f) end
     local out = {}
-    for i = 1, #card.r do
-        local r = AR.RuleNew(card.r[i])
-        if r and not AR.ABIL[r.d].always and AR.Has(f, r.d) then
-            r.at = i
-            out[#out + 1] = r
+    for i = 1, #own do
+        local r = AR.RuleNew(own[i])
+        if r and not AR.ABIL[r.d].always then
+            local has = AR.Has(f, r.d)
+            if has or plan then
+                r.at = i
+                if not has then r.no = true end
+                out[#out + 1] = r
+            end
         end
     end
     return out
 end
 -- The rules a card fights by.
 function AR.RulesOf(card, f)
-    local out = AR.RuleList(card, f)
-    for _, r in ipairs(out) do r.at = nil end
+    local out = {}
+    for _, r in ipairs(AR.RuleList(card, f)) do
+        if not r.no then
+            r.at = nil
+            out[#out + 1] = r
+        end
+    end
     return out
 end
 -- A list written as the card's own: what is shown, in its order, and after
@@ -3304,6 +3467,12 @@ end
 function AR.RuleWrite(card, f, list)
     local own = {}
     for _, r in ipairs(list) do own[#own + 1] = AR.RuleNew(r) end
+    -- (a saved plan is listed whole: it is written as it is listed)
+    local plan = AR.SharedOf(card)
+    if plan then
+        plan.r = own
+        return own
+    end
     if type(card.r) == "table" then
         for i = 1, #card.r do
             local r = AR.RuleNew(card.r[i])
@@ -3612,12 +3781,14 @@ function AR.AbilGive(a, item, from, i, card, at)
     end
     -- (a card with rules of its own would not use it until one was made:
     -- it gets one, at the list's end, unless a rule for it waited there)
-    if type(card.r) == "table" and AR.ABIL[item.d] and not AR.ABIL[item.d].always then
+    -- (set to a saved plan: the plan gets it, AR.SHARED)
+    local box = AR.SharedBox(card)
+    if type(box.r) == "table" and AR.ABIL[item.d] and not AR.ABIL[item.d].always then
         local has = false
-        for n = 1, #card.r do
-            if type(card.r[n]) == "table" and card.r[n].d == item.d then has = true end
+        for n = 1, #box.r do
+            if type(box.r[n]) == "table" and box.r[n].d == item.d then has = true end
         end
-        if not has then card.r[#card.r + 1] = AR.RuleFor(item.d) end
+        if not has then box.r[#box.r + 1] = AR.RuleFor(item.d) end
     end
     return item, old
 end
@@ -11674,31 +11845,36 @@ function AR.RuleRowWarn(row, i, card, f)
     local why, by
     local r = AR.RuleList(card, f)[i]
     local d = r and r.d or "none"
-    local stop = AR.RuleStops(card, f)[i]
+    -- (a line of a saved plan this card cannot do: said, and no other mark)
+    local off = r and r.no or false
+    local stop = (not off) and AR.RuleStops(card, f)[i] or nil
     local a = AR.Bank()
     -- (the rules above it take every turn: AR.STARVE)
-    local starved = (not stop and AR.STARVE) and AR.RulesStarved(AR.RuleList(card, f), AR.RuleAsIs(card))[i] or nil
-    if stop then why, by = "dead", stop
+    local starved = (not off and not stop and AR.STARVE) and AR.RulesStarved(AR.RuleLive(AR.RuleList(card, f)), AR.RuleAsIs(card))[i] or nil
+    if off then why = "off"
+    elseif stop then why, by = "dead", stop
     elseif starved then why, by = "starved", starved
     elseif d ~= "none" and AR.RowNeed(d) == "front" and a and a.back[card.u] then why = "row"
     else
         -- (it asks nothing, under a line of the same that does: AR.RULE_BARE)
-        local bare = AR.RULE_BARE and AR.RulesBare(AR.RuleList(card, f), AR.RuleAsIs(card))[i] or nil
+        local bare = AR.RULE_BARE and AR.RulesBare(AR.RuleLive(AR.RuleList(card, f)), AR.RuleAsIs(card))[i] or nil
         if bare then why, by = "bare", bare end
     end
     row.warnWhy, row.warnBy = why, by
     local never = why == "dead" or why == "starved"
-    local col = never and RED or (why and GOLD or T.textDim)
+    local col = never and RED or ((why and why ~= "off") and GOLD or T.textDim)
     if S.rdrag == i then col = T.text end
     row.num:SetTextColor(col[1], col[2], col[3])
-    row.act:SetAlpha(never and 0.4 or 1)
-    row.to:SetAlpha(never and 0.4 or 1)
+    row.act:SetAlpha((never or why == "off") and 0.4 or 1)
+    row.to:SetAlpha((never or why == "off") and 0.4 or 1)
     return why, by
 end
 function AR.RuleGripTip(row)
     if row.dots then AR.RuleGripLit(row, true) end
     local t = {}
-    if row.warnWhy == "dead" then
+    if row.warnWhy == "off" then
+        t[#t + 1] = { "Not on this card", T.textDim[1], T.textDim[2], T.textDim[3] }
+    elseif row.warnWhy == "dead" then
         t[#t + 1] = { "Never used", RED[1], RED[2], RED[3] }
         t[#t + 1] = { "Rule " .. tostring(row.warnBy) .. " always fits", 0.86, 0.86, 0.9 }
     elseif row.warnWhy == "starved" then
@@ -11756,7 +11932,7 @@ end
 function AR.RuleCardWarn(row, why)
     local RC = AR.RULE_CARD
     if not (RC and row.cardEdge) then return false end
-    local c = ((why == "dead" or why == "starved") and RED) or (why and GOLD) or nil
+    local c = ((why == "dead" or why == "starved") and RED) or ((why and why ~= "off") and GOLD) or nil
     if c then row.cardEdge(c[1], c[2], c[3], RC.warn) else row.cardEdge(RC.edge[1], RC.edge[2], RC.edge[3], 1) end
     return c ~= nil
 end
@@ -11844,6 +12020,118 @@ function AR.RuleCopyOpts(a, card, f)
         return tostring(x.key) < tostring(y.key)
     end)
     return o
+end
+-- THE MENU OF PLANS over the rules (AR.SHARED): the card's own, each saved
+-- one with how many cards are set to it, and what can be done: save what
+-- is listed as a new one; of the one the card is set to, its name and its
+-- end. A card with rules of its own is set to a plan only when asked
+-- twice, and a plan is deleted only so.
+function AR.SharedOpts(a, card)
+    local o = { { key = "own", label = "Own plan" } }
+    local now = card and AR.SharedOf(card, a) or nil
+    for _, p in ipairs(type(a) == "table" and type(a.shared) == "table" and a.shared or {}) do
+        if type(p) == "table" and type(p.r) == "table" then
+            o[#o + 1] = { key = "p" .. tostring(p.id), label = tostring(p.n) .. "  " .. AR.SharedUsers(a, p.id) }
+        end
+    end
+    o[#o + 1] = { key = "new", label = "Save as new" }
+    if now then
+        o[#o + 1] = { key = "name", label = "Rename" }
+        o[#o + 1] = { key = "drop", label = "Delete" }
+    end
+    return o
+end
+function AR.SharedNameShut()
+    local host = win and win.page and win.page.rbox
+    if not (host and host.nameBox) then return false end
+    host.nameFor = nil
+    host.nameBox:Hide()
+    if host.plan then host.plan:Show() end
+    return true
+end
+function AR.SharedNameOpen()
+    local card = picked()
+    local host = win and win.page and win.page.rbox
+    local p = card and AR.SharedOf(card) or nil
+    if not (host and host.plan and p) then return false end
+    if not host.nameBox then
+        local box = CreateFrame("EditBox", nil, host)
+        box:SetAutoFocus(false)
+        box:SetMaxLetters(AR.SHARED.name)
+        box:SetSize(112, 18)
+        box:SetPoint("RIGHT", host.way, "LEFT", -4, 0)
+        box:SetFrameLevel(host:GetFrameLevel() + 6)
+        box:SetTextInsets(7, 7, 0, 0)
+        ns:SetFont(box, 9, "", true)
+        box:SetTextColor(T.text[1], T.text[2], T.text[3])
+        ns.RoundedRect(box, -8, 0, 8, T.border[1], T.border[2], T.border[3], 1)
+        ns.RoundedRect(box, -7, 1, 7, 0.05, 0.05, 0.06, 1)
+        box:SetScript("OnEscapePressed", function(self)
+            self:ClearFocus()
+            AR.SharedNameShut()
+        end)
+        box:SetScript("OnEnterPressed", function(self)
+            local typed, id = self:GetText(), host.nameFor
+            self:ClearFocus()
+            AR.SharedNameShut()
+            if id and AR.SharedName(AR.Bank(), id, typed) then AR:Refresh() end
+        end)
+        box:SetScript("OnEditFocusLost", function() AR.SharedNameShut() end)
+        host.nameBox = box
+    end
+    host.nameFor = p.id
+    host.nameBox:SetText(p.n or "")
+    host.plan:Hide()
+    host.nameBox:Show()
+    host.nameBox:SetFocus()
+    host.nameBox:HighlightText()
+    return true
+end
+function AR.SharedPick(key)
+    local card, f = picked()
+    local a = AR.Bank()
+    if not (card and a and AR.SHARED) or not mayRule() then return false end
+    local now = AR.SharedOf(card, a)
+    local armed = S.sharedArmed
+    S.sharedArmed = nil
+    -- (asked once, done at the second asking)
+    local function ask(id, words)
+        if armed == id then return false end
+        S.sharedArmed = id
+        win.line:SetText(words .. " Again to confirm.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        AR.Sound("pick")
+        return true
+    end
+    if key == "own" then
+        if not now then return false end
+        AR.SharedOwn(a, card)
+    elseif key == "new" then
+        if not AR.SharedNew(a, card, f) then
+            AR.Sound("no")
+            win.line:SetText("No more than " .. AR.SHARED.most .. " saved plans.")
+            win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+            return false
+        end
+    elseif key == "name" then
+        if not now then return false end
+        local ok, did = pcall(AR.SharedNameOpen)
+        return ok and did and "name" or false
+    elseif key == "drop" then
+        if not now then return false end
+        local n = AR.SharedUsers(a, now.id)
+        if ask("drop" .. tostring(now.id), "Deletes " .. tostring(now.n) .. "; " .. (n == 1 and "1 card keeps" or (n .. " cards keep")) .. " its lines.") then return "ask" end
+        AR.SharedDrop(a, now.id)
+    else
+        local p = AR.SharedFind(a, tonumber(tostring(key):match("^p(%d+)$") or ""))
+        if not p or p == now then return false end
+        if not now and type(card.r) == "table" and ask(tostring(card.u) .. ">" .. tostring(p.id), "Replaces this card's own plan with " .. tostring(p.n) .. ".") then return "ask" end
+        AR.SharedUse(a, card, p.id)
+    end
+    S.rtop = 0
+    AR.Sound("seat")
+    AR:Refresh()
+    return true
 end
 function AR.RuleCopyMenu()
     local card, f = picked()
@@ -12044,14 +12332,25 @@ function AR.RulesHead(host)
         set = function(key)
             local card = picked()
             if not card or not mayRule() then return end
-            card.ro = key == "listed" and 1 or nil
+            AR.SharedBox(card).ro = key == "listed" and 1 or nil
             AR:Refresh()
         end,
         h = 16, font = 9, minW = 104, menuW = 112 })
     host.way:SetPoint("TOPRIGHT", host, "TOPRIGHT", -35, -5)
     host.add = ns.Pill(host, "+", function() AR.RuleAddClick() end, { h = 16, pad = 6, minW = 22, font = 10 })
     host.add:SetPoint("TOPRIGHT", host, "TOPRIGHT", -9, -5)
-    if AR.RULE_COPY then
+    if AR.SHARED then
+        -- (which plan the card fights by: its own or a saved one, AR.SHARED)
+        host.plan = ns.Dropdown(host, {
+            options = function() return AR.SharedOpts(AR.Bank(), (picked())) end,
+            get = function()
+                local p = AR.SharedOf((picked()))
+                return p and ("p" .. p.id) or "own"
+            end,
+            set = function(key) AR.SharedPick(key) end,
+            h = 16, font = 9, minW = 84, menuW = 132 })
+        host.plan:SetPoint("RIGHT", host.way, "LEFT", -4, 0)
+    elseif AR.RULE_COPY then
         host.copy = ns.Pill(host, "Copy from", function() AR.RuleCopyMenu() end, { h = 16, pad = 14, minW = 0, font = 9 })
         host.copy:SetPoint("RIGHT", host.way, "LEFT", -4, 0)
     end
@@ -12143,6 +12442,9 @@ local function makeRow(i, host)
             for n = #row.doOpts, 1, -1 do row.doOpts[n] = nil end
             local _, f = picked()
             for _, d in ipairs(f and AR.Acts(f) or {}) do row.doOpts[#row.doOpts + 1] = { key = d, label = AR.ABIL[d].word } end
+            -- (a line of a saved plan this card cannot do is still named)
+            local _, _, own = cur()
+            if own and own.no and AR.ABIL[own.d] then row.doOpts[#row.doOpts + 1] = { key = own.d, label = AR.ABIL[own.d].word } end
             row.doOpts[#row.doOpts + 1] = { key = "strike", label = AR.ABIL.strike.word }
             row.doOpts[#row.doOpts + 1] = { key = "withdraw", label = "Withdraw" }
             return row.doOpts
@@ -12194,7 +12496,10 @@ end
 function AR.RulesPaint(p, card, f, pageH)
     local list = AR.RuleList(card, f)
     local n = #list
-    if S.rcard ~= card.u then S.rcard, S.rtop, S.rdrag, S.copyArmed = card.u, 0, nil, nil end
+    if S.rcard ~= card.u then
+        S.rcard, S.rtop, S.rdrag, S.copyArmed, S.sharedArmed = card.u, 0, nil, nil, nil
+        pcall(AR.SharedNameShut)
+    end
     local topMost = AR.RuleTopMost(list)
     S.rtop = max(0, min(topMost, S.rtop or 0))
     local showN, high = AR.RuleFit(list, S.rtop)
@@ -12227,13 +12532,14 @@ function AR.RulesPaint(p, card, f, pageH)
         end
         for k = 1, nc do
             j = j + 1
-            if host.conds and host.conds[j] then AR.RuleCondPlace(host.conds[j], RULE_Y + used + RULE_STEP - (AR.RULE_CARD and AR.RULE_CARD.gap or 0) + (k - 1) * AR.RULE_AND, at, k, r.c[k], why == "dead") end
+            if host.conds and host.conds[j] then AR.RuleCondPlace(host.conds[j], RULE_Y + used + RULE_STEP - (AR.RULE_CARD and AR.RULE_CARD.gap or 0) + (k - 1) * AR.RULE_AND, at, k, r.c[k], why == "dead" or why == "off") end
         end
         -- (a row there is no rule for keeps its place under the others)
         used = used + RULE_STEP + nc * AR.RULE_AND
     end
     for k = j + 1, host.conds and #host.conds or 0 do AR.RuleCondPlace(host.conds[k]) end
     if host.way and host.way.Refresh then host.way:Refresh() end
+    if host.plan and host.plan.Refresh then host.plan:Refresh() end
     if host.thumb then
         local more = showN < n
         host.thumb:SetShown(more)

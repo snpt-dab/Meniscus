@@ -369,7 +369,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; RULE_BARE = AR.RULE_BARE; AR.RULE_BARE = nil; HEAT_ONE = AR.HEAT_ONE; AR.HEAT_ONE = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; SHARED = AR.SHARED; AR.SHARED = nil; RULE_BARE = AR.RULE_BARE; AR.RULE_BARE = nil; HEAT_ONE = AR.HEAT_ONE; AR.HEAT_ONE = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -6729,7 +6729,7 @@ AR:Go(); win.go.onClick()
 """)
 GUIDE49 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('49m the guide says it: the list of rules is added to, taken from and reordered, abilities are tried first and a Strike rule says whom a plain attack goes for, the menu that has rules tried as listed, and what is then never used and how that shows; nothing of a tier holding more rules; the number on the gauge; FRONT ROW on an ability\'s card',
-      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule is dragged by the dots before its number onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. Copy from, over the rules, gives the card another card's rules that it can use; rules of its own are asked for twice. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. An ability is never used where it would do nothing (a stun on a stunned enemy, a mend with nobody hurt), and its tooltip's last line says so. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE49
+      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule is dragged by the dots before its number onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. A plan can be saved under a name, in the menu over the rules, and shared: every card set to it fights by it, leaving out what it cannot do, and a change made on one card's page changes it for all of them. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. An ability is never used where it would do nothing (a stun on a stunned enemy, a mend with nobody hurt), and its tooltip's last line says so. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE49
       and "holds more rules" not in GUIDE49 and "Keep such a rule last" not in GUIDE49 and "a higher tier is a little stronger, rises to a higher level, and earns extra points as it levels." in GUIDE49
       and "The number on a card's gauge is the health it has left." in GUIDE49 and "An ability that needs its card in the front row says FRONT ROW." in GUIDE49)
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
@@ -8858,7 +8858,7 @@ check('70j the guide says it: melee is softer from the back row and spells are n
       all(x in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244] for x in (
           "From the back row a card's melee attacks land three tenths softer; its spells do not, nor do the attacks of one with reach, which Sorcery cards and hunters have.",
           "a staff or a wand strengthens spells and heals, and a wand attacks from the back row at full strength.",
-          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. Copy from, over the rules, gives the card another card's rules that it can use; rules of its own are asked for twice. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.")), '')
+          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. A plan can be saved under a name, in the menu over the rules, and shared: every card set to it fights by it, leaving out what it cannot do, and a change made on one card's page changes it for all of them. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.")), '')
 # 71. A SMALLER FIND, AN AFFLICTION'S OWN COLOUR (0.1.1065). The player: "let's reduce ability and weapon cards in the acquisition
 # toast by about 30% please"; "let's go further with font color and color the debuff fonts even further (bleed = crimson for example)".
 kx(r"""
@@ -9491,7 +9491,7 @@ GUIDE78 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().spl
 check('78k the guide says it: a rule says what and whom, takes up to three conditions which must all hold, a condition on the target narrows the choice; a rule with no condition is the one nothing gets past; a weaker effect does not take a stronger one\'s place; nothing of the old second line',
       all(x in GUIDE78 for x in (
           "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on.",
-          "A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. Copy from, over the rules, gives the card another card's rules that it can use; rules of its own are asked for twice.",
+          "A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. A plan can be saved under a name, in the menu over the rules, and shared: every card set to it fights by it, leaving out what it cannot do, and a change made on one card's page changes it for all of them.",
           "A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.",
           "then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used",
           "An effect a card already has stays as it is when a weaker one of its kind is cast on it."))
@@ -15363,6 +15363,114 @@ check('156d pointed at it says so: "No condition", then which line it stands in 
 check('156e THE PLAN\'S BAR IS NOT UNDER THE RULES\' CARDS ("scrollbar is behind the rules once it needs to scroll"): it is drawn on the layer over the cards; a list that fits has no bar and its cards reach to 4 from the box\'s edge; one that scrolls has the bar 2 from the edge, 3 wide, and every card ends 8 from it (3 clear of the bar), their left edge and their buttons where they were; back to 4 when it fits again; without the two numbers, as it was',
       l145('short', 5, we_) == [False, 'TOPRIGHT', -4, True, 1] and l145('long', 8, we_) == [True, -8, -8, 'TOPRIGHT', -2, 3, 4, -9] and l145('again', 2, we_) == [False, -4] and l145('old156', 2, we_) == [-4, -3],
       (l145('short', 5, we_), l145('long', 8, we_), l145('again', 2, we_), l145('old156', 2, we_)))
+
+# 157. PLANS SAVED UNDER A NAME AND SHARED (0.1.1183). The player, of "Copy from": "it's going to be painful when i really fill out my roster. is there another way to manage that? maybe use global plans instead?"; offered plans that cards share: "Build shared plans". The older checks run without (fresh(): "Copy from" as it was).
+tq = fresh(ZB, three=False, two=True, cards=True)
+qe, qx = tq.eval, tq.execute
+qx(r"""
+off157 = { AR.SHARED == nil, AR.SharedOf({ sp = 1 }, { shared = { { id = 1, n = "X", r = {} } } }) == nil, AR.SharedBox(nil) == nil }
+AR.SHARED = SHARED; AR.RULE_BARE = RULE_BARE
+function say(list) local o = {} for i, r in ipairs(list) do o[i] = r.d .. (r.no and "!" or "") .. (#r.c > 0 and ("?" .. #r.c) or "") end return table.concat(o, " ") end
+HM = { s = "t", t = "has", v = "mark" }; FR = { s = "t", t = "row", v = "front" }
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows
+a.deck = {}; a.party = {}; a.back = {}; a.shared = nil; a.sid = nil
+c1 = AR.Add(a, { id = 103, q = 5 }, true); c2 = AR.Add(a, { id = 105, q = 5 }, true); c3 = AR.Add(a, { id = 104 }, true)
+AR.AbilGive(a, AR.AbilNew(a, "jinx"), nil, nil, c1); AR.AbilGive(a, AR.AbilNew(a, "omen"), nil, nil, c2)
+function F(c) return AR.OfCard(c, 1) end
+c1.r = { { d = "jinx", to = "weak", c = { FR } }, { d = "strike", to = "weak", c = {} } }; own1 = c1.r
+-- SAVED
+p1 = AR.SharedNew(a, c1, F(c1))
+new = { p1.id, p1.n, #a.shared, c1.sp, c1.r == own1, p1.r ~= own1, say(p1.r), tostring(p1.ro), a.sid, p1.r[1].at == nil and p1.r[1].no == nil }
+-- (another card set to it: the whole plan on its page, what it cannot do marked; it fights by the rest)
+use = { AR.SharedUse(a, c2, 1), c2.sp, say(AR.RuleList(c2, F(c2))), say(AR.RulesOf(c2, F(c2))), say(AR.RuleList(c1, F(c1))), #F(c2).rules, F(c2).rules[1].d, AR.SharedUse(a, c3, 9), tostring(c3.sp), AR.SharedUsers(a, 1) }
+-- A CHANGE ON ONE PAGE IS A CHANGE FOR ALL: a line added from the second card (its Omen), moved to the top, the order they are tried in
+AR.RuleAdd(c2, F(c2)); add = { say(p1.r), say(AR.RuleList(c1, F(c1))), say(AR.RulesOf(c1, F(c1))), tostring(c2.r) }
+AR.RuleMove(c2, F(c2), 3, 1); move = { say(p1.r), say(AR.RuleList(c1, F(c1))) }
+AR.RuleEdit(c1, F(c1), 2, function(r) r.c = {} end); edit = say(p1.r)
+AR.SharedBox(c2).ro = 1; way = { AR.RuleAsIs(c1), AR.RuleAsIs(c2), tostring(c1.ro), tostring(c2.ro), AR.RuleAsIs(c3) }
+-- (an ability put on a card set to a plan: the plan gets its line, once)
+AR.AbilGive(a, AR.AbilNew(a, "needle"), nil, nil, c1); give = { say(p1.r), #own1 }
+AR.AbilGive(a, AR.AbilNew(a, "needle"), nil, nil, c2); give[3] = say(p1.r)
+-- (a rule taken out from a card that cannot do it)
+AR.RuleDrop(c3, F(c3), 1); c3.sp = 1; before = say(p1.r); AR.RuleDrop(c3, F(c3), 4); drop = { before, say(p1.r), say(AR.RuleList(c3, F(c3))), say(AR.RulesOf(c3, F(c3))) }
+-- OWN PLAN: a copy, and the card leaves
+ownOk = AR.SharedOwn(a, c2)
+own = { ownOk, tostring(c2.sp), c2.r ~= p1.r, say(c2.r), c2.ro, AR.SharedUsers(a, 1), AR.SharedOwn(a, c2) }
+AR.RuleDrop(c2, F(c2), 1); own[8] = say(p1.r); own[9] = say(AR.RuleList(c2, F(c2)))
+-- NAMES
+nm = { AR.SharedName(a, 1, "  Marker  "), p1.n, AR.SharedName(a, 1, "Marker"), AR.SharedName(a, 1, "   "), AR.SharedName(a, 1, "A very long name indeed"), p1.n, #p1.n, AR.SharedName(a, 9, "X"), AR.SharedClean("a|b"), AR.SharedFree(a) }
+p2 = AR.SharedNew(a, c2, F(c2)); nm[11] = p2.n; nm[12] = p2.id; nm[13] = AR.SharedFree(a); nm[14] = c2.sp
+-- (no more than `most`)
+AR.SHARED = { most = 2, name = 12 }; full = { AR.SharedNew(a, c3, F(c3)) == nil, #a.shared, c3.sp }; AR.SHARED = SHARED
+-- DELETED: every card set to it keeps its lines as its own
+linesBefore = say(p1.r); n = AR.SharedDrop(a, 1)
+del = { n, #a.shared, a.shared[1] == p2, tostring(c1.sp), tostring(c3.sp), say(c1.r) == linesBefore, say(c3.r) == linesBefore, c1.r ~= c3.r, c1.ro, AR.SharedDrop(a, 1) == nil, c2.sp }
+""")
+check('157a fresh() keeps it off for the older checks, and off no card is set to anything', l145('off157', 3, qe) == [True, True, True] and qe('SHARED.most') == 12, l145('off157', 3, qe))
+check('157b SAVE AS NEW: what the card\'s page lists becomes "Plan 1", the card is set to it, its own lines left as they are (the plan has copies)',
+      l145('new', 10, qe) == [1, 'Plan 1', 1, 1, True, True, 'jinx?1 strike', 'nil', 1, True], l145('new', 10, qe))
+check('157c ANOTHER CARD SET TO IT lists the whole plan, the line it cannot do marked, and fights by the rest; the first card\'s page marks nothing; a plan there is not is not taken',
+      l145('use', 10, qe) == [True, 1, 'jinx!?1 strike', 'strike', 'jinx?1 strike', 1, 'strike', False, 'nil', 2], l145('use', 10, qe))
+check('157d A CHANGE ON ONE PAGE IS A CHANGE FOR ALL: a line added from the second card is its Omen at the plan\'s end (nothing of the first card\'s is moved), the first card\'s page shows it marked and its fight leaves it out, and the second card got no rules of its own by it; moved to the top it is at the top for both; a condition taken off from the first card is off the plan; the order the lines are tried in is the plan\'s',
+      l145('add', 4, qe) == ['jinx?1 strike omen', 'jinx?1 strike omen!', 'jinx?1 strike', 'nil'] and l145('move', 2, qe) == ['omen jinx?1 strike', 'omen! jinx?1 strike'] and qe('edit') == 'omen jinx strike'
+      and l145('way', 5, qe) == [True, True, 'nil', 'nil', False], (l145('add', 4, qe), l145('move', 2, qe), qe('edit'), l145('way', 5, qe)))
+check('157e an ability put on a card set to a plan gives the PLAN its line (not the card\'s own list), once; a card that can do none of a line can still take it out',
+      l145('give', 3, qe) == ['omen jinx strike needle', 2, 'omen jinx strike needle'] and l145('drop', 4, qe) == ['omen jinx strike needle', 'omen jinx strike', 'omen! jinx! strike', 'strike'], (l145('give', 3, qe), l145('drop', 4, qe)))
+check('157f OWN PLAN: the plan\'s lines become the card\'s own, a copy (the order they are tried in with them), and it leaves the plan; a change to it after is its own; a card on no plan: nothing',
+      l145('own', 9, qe) == [True, 'nil', True, 'omen jinx strike', 1, 2, False, 'omen jinx strike', 'strike'], l145('own', 9, qe))
+check('157g NAMES: trimmed, 12 letters at most, not empty, not the same again, no colour codes; a new plan takes the first "Plan N" that is free; no more than `most`',
+      l145('nm', 14, qe) == [True, 'Marker', False, False, True, 'A very long', 11, False, 'ab', 'Plan 1', 'Plan 1', 2, 'Plan 2', 2] and l145('full', 3, qe) == [True, 2, 1], (l145('nm', 14, qe), l145('full', 3, qe)))
+check('157h DELETED: the cards set to it keep its lines as their own, each a copy, and the order with them; the other plan stays',
+      l145('del', 11, qe) == [2, 1, True, 'nil', 'nil', True, True, True, 1, True, 2], l145('del', 11, qe))
+# on the page
+qx(r"""
+a.shared = nil; a.sid = nil; c1.sp, c2.sp, c3.sp = nil, nil, nil; c1.ro, c2.ro, c3.ro = nil, nil, nil
+c1.r = { { d = "jinx", to = "weak", c = { FR } }, { d = "jinx", to = "weak", c = {} }, { d = "strike", to = "weak", c = {} } }; c2.r = nil; c3.r = { { d = "strike", to = "weak", c = { HM } } }
+S.pin = c1.u; AR:Refresh(); RB = RW[1].host
+function labels() local o = {} for i, x in ipairs(RB.plan.opts.options()) do o[i] = x.key .. "=" .. x.label end return table.concat(o, "|") end
+function W7(i) local r = RW[i]; return tostring(r.warnWhy) .. ":" .. tostring(r.act.alpha) end
+head = { RB.plan ~= nil, RB.copy == nil, RB.plan.point[1], RB.plan.point[2] == RB.way, RB.plan.point[4], RB.plan.opts.get(), labels() }
+-- (saved from the menu; the page is then the plan's)
+r1 = RB.plan.opts.set("new"); saved = { r1, c1.sp, RB.plan.opts.get(), labels(), W7(1), W7(2), W7(3) }
+-- (a card with no rules of its own is set to it at once; its page: the two Jinx lines dim and named, no other mark on them, the Attack its own)
+S.pin = c2.u; AR:Refresh(); r2 = AR.SharedPick("p1")
+tipOff = AR.RuleGripTip(RW[1])[1][1]; RW[1].act.opts.options(); names = {}; for i, x in ipairs(RW[1].doOpts) do names[i] = x.label end
+setAt = { r2, c2.sp, labels(), W7(1), W7(2), W7(3), tipOff, table.concat(names, ","), RW[1].act.opts.get(), RW[1].cardEdge.c[1] ~= 0.95, RW[2].num.color[1] ~= 0.95 }
+-- (a card WITH rules of its own: asked twice; another choice between forgets the first asking)
+S.pin = c3.u; AR:Refresh(); win.line:SetText("")
+k1 = AR.SharedPick("p1"); t1 = win.line.text; sp1 = tostring(c3.sp); k2 = AR.SharedPick("own"); k3 = AR.SharedPick("p1"); sp3 = tostring(c3.sp); k4 = AR.SharedPick("p1")
+twice = { k1, t1, sp1, k2, k3, sp3, k4, c3.sp, #c3.r }
+-- (the name: the field in the menu's place, Enter keeps it, Escape does not)
+k5 = AR.SharedPick("name"); B = RB.nameBox
+nameA = { k5, B ~= nil and B.kind, B.shown, RB.plan.shown, B.text, RB.nameFor }
+B:SetText(" Markers "); B.scripts.OnEnterPressed(B); nameB = { B.shown, RB.plan.shown, a.shared[1].n, labels():match("p1=([^|]*)"), tostring(RB.nameFor) }
+AR.SharedPick("name"); B:SetText("Nope"); B.scripts.OnEscapePressed(B); nameC = { B.shown, RB.plan.shown, a.shared[1].n }
+-- (OWN PLAN from the menu: at once)
+k6 = AR.SharedPick("own"); ownM = { k6, tostring(c3.sp), #c3.r, RB.plan.opts.get(), AR.SharedUsers(a, 1) }
+-- (DELETE: asked twice, with how many cards keep its lines)
+S.pin = c1.u; AR:Refresh(); win.line:SetText("")
+k7 = AR.SharedPick("drop"); t7 = win.line.text; n7 = #a.shared; k8 = AR.SharedPick("drop")
+gone = { k7, t7, n7, k8, #a.shared, tostring(c1.sp), tostring(c2.sp), #c1.r, #c2.r, RB.plan.opts.get(), labels() }
+-- (not during a fight; a plan there is not; nothing where there is nothing to do)
+p9 = AR.SharedNew(a, c1, F(c1)); S.state = "fight"; inFight = { AR.SharedPick("own"), c1.sp, AR.SharedPick("new"), #a.shared }; S.state = "ready"
+odd = { AR.SharedPick("p99"), AR.SharedPick("p" .. p9.id), c1.sp == p9.id }
+""")
+check('157i ON THE PAGE: the menu stands where "Copy from" stood (no such pill), left of the order\'s; for a card of its own plan it offers that, and to save it',
+      l145('head', 7, qe) == [True, True, 'RIGHT', True, -4, 'own', 'own=Own plan|new=Save as new'], l145('head', 7, qe))
+check('157j "Save as new" in the menu (picked through the menu itself): the card is on "Plan 1", the menu says so with how many cards are, and offers its name and its end; the marks of a plan are a plan\'s too (the bare Jinx under the one that asks)',
+      l145('saved', 7, qe) == [None, 1, 'p1', 'own=Own plan|p1=Plan 1  1|new=Save as new|name=Rename|drop=Delete', 'nil:1', 'bare:1', 'nil:1'], l145('saved', 7, qe))
+check('157k a card with no rules of its own is set to a plan at once; the lines it cannot do are dim, still named in their menu, say "Not on this card" and carry no other mark; the Attack is its own',
+      l145('setAt', 11, qe) == [True, 1, 'own=Own plan|p1=Plan 1  2|new=Save as new|name=Rename|drop=Delete', 'off:0.4', 'off:0.4', 'nil:1', 'Not on this card', 'Needle,Omen,Jinx,Attack,Withdraw', 'jinx', True, True], l145('setAt', 11, qe))
+check('157l a card with rules of its own is set to a plan only when asked twice, and another choice between forgets the first asking',
+      l145('twice', 9, qe) == ['ask', "Replaces this card's own plan with Plan 1. Again to confirm.", 'nil', False, 'ask', 'nil', True, 1, 1], l145('twice', 9, qe))
+check('157m RENAME: a field in the menu\'s place with the name in it; Enter keeps what is typed (trimmed) and the menu is back with it; Escape keeps nothing',
+      l145('nameA', 6, qe) == ['name', 'EditBox', True, False, 'Plan 1', 1] and l145('nameB', 5, qe) == [False, True, 'Markers', 'Markers  3', 'nil'] and l145('nameC', 3, qe) == [False, True, 'Markers'], (l145('nameA', 6, qe), l145('nameB', 5, qe), l145('nameC', 3, qe)))
+check('157n "Own plan" in the menu: the plan\'s lines are the card\'s, at once', l145('ownM', 5, qe) == [True, 'nil', 3, 'own', 2], l145('ownM', 5, qe))
+check('157o DELETE is asked twice, with how many cards keep its lines; then the plan is gone and those cards have its lines as their own',
+      l145('gone', 11, qe) == ['ask', 'Deletes Markers; 2 cards keep its lines. Again to confirm.', 1, True, 0, 'nil', 'nil', 3, 3, 'own', 'own=Own plan|new=Save as new'], l145('gone', 11, qe))
+check('157p nothing of it during a fight; a plan there is not is not taken, the one the card is on is nothing new',
+      l145('inFight', 4, qe) == [False, 2, False, 1] and l145('odd', 3, qe) == [False, False, True], (l145('inFight', 4, qe), l145('odd', 3, qe)))
+check('157q the guide says it, and no longer speaks of "Copy from"', "A plan can be saved under a name, in the menu over the rules, and shared" in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read() and 'Copy from' not in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
