@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -3524,7 +3524,7 @@ check('26b an ability\'s words are made from what it does, a short line for each
       and be('L("pounce")') == "Damage 130% Base|Reaches the back row|+40% over 90% health"
       and be('L("needle")') == "Damage 110% Base|Can't miss"
       and be('L("smoke")') == "Blind: misses more, 2 rounds"
-      and be('L("tempest")') == "Spell damage 90% Base"
+      and be('L("tempest")') == "Spell damage 75% Base"
       and be('L("fester")') == "Damage 80% Base|Ends poison: deals the rest at once, 150%"
       and be('L("reap")') == "Damage 80% Base|Ends poison, burn, bleed and rot: deals the rest at once, 130%"
       and be('L("deathblow")') == "Damage 100% Base|+150% under 30% health"
@@ -13365,6 +13365,82 @@ check('129b in the report a card with no such ability did what its own hits did;
       abs(ze1('plainR.did') - ze1('plainR.raw')) < 0.01 and ze1('plainR.prev') == 0 and ze1('boonR.did') - ze1('boonR.raw') > 5 and ze1('omenR.did') - ze1('omenR.raw') > 5
       and all(abs(ze1(k + '.tot') - ze1(k + '.hp')) < 0.5 for k in ('plainR', 'boonR', 'omenR', 'tangR')) and ze1('tangR.prev') > 0 and abs(ze1('tangR.did') - ze1('tangR.raw')) < 0.01,
       [(k, ze1(k + '.raw'), ze1(k + '.did'), ze1(k + '.tot'), ze1(k + '.hp'), ze1(k + '.prev')) for k in ('plainR', 'boonR', 'omenR', 'tangR')])
+# 130. A CASTER'S WEAPON: THE ATTACK WITH IT RUNS ON INTELLECT; TEMPEST 75% (0.1.1149). The player: "can we make weapons like staves, wands, and some daggers/swords/maces sorcery-scaling instead of STR? or would that wreck the balance we have right now?" and "lower sleet and tempest to match if you think it's necessary".
+wq = fresh(ZB, three=False)
+we1, wx1 = wq.eval, wq.execute
+wx1(ITEMS)
+wx1(r"""
+knob130 = AR.ARCANE == nil
+STATS = { [107] = { ITEM_MOD_INTELLECT_SHORT = 3, ITEM_MOD_STAMINA_SHORT = 2 }, [101] = { ITEM_MOD_STRENGTH_SHORT = 4 }, [102] = { ITEM_MOD_SPELL_POWER_SHORT = 6 }, [106] = {}, [104] = { ITEM_MOD_INTELLECT_SHORT = 0 } }
+NOLINK = {}
+C_Item.GetItemInfo = function(id) if NOLINK[id] or not ITEM[id] then return nil end return ITEM[id][1], "|Hitem:" .. id .. "|h" end
+C_Item.GetItemStats = function(link) local id = tonumber(tostring(link):match("item:(%d+)")); LOREQ = (LOREQ or 0) + 1; return STATS[id] end
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page; TL = AR.Tiles
+a.deck = {}; a.party = {}; a.back = {}; a.abils = {}; a.arms = {}; a.meet = nil
+W = AR.Add(a, { pc = { n = "Pal", c = "WARRIOR", l = 5 } }, true); W.p = { int = 14 }
+function arm(k, i) a.wuid = (a.wuid or 0) + 1; return { u = a.wuid, id = 9000 + a.wuid, k = k, p = 1, n = "Test " .. k, i = i } end
+function hits(card, seed)
+  a.party = {}; a.back = {}; AR.Seat(a, card.u); AR:Refresh()
+  local f = S.party[1]
+  local foe = AR.Fighter(103, 1); foe.hp = 300; foe.atk = 1; foe.spell = 1
+  local res = AR.Battle(S.party, foe, AR.Rng(seed), { events = true, log = true })
+  local out, kinds = {}, {}
+  for _, e in ipairs(res.events or {}) do if e.a == 1 and (e.k == "hit" or e.k == "spell") then out[#out + 1] = e.dmg; kinds[e.k] = true end end
+  return out, kinds, f
+end
+function sum(t, most) local s = 0; for i, v in ipairs(t) do if not most or i <= most then s = s + v end end return s end
+-- off: a wand's Attack is of Strength, and nothing says otherwise
+W.arm = arm("wand"); hOff, _, fOff = hits(W, 3)
+offS = { AR.ArmArcane(W.arm) == false, AR.ArmIn(fOff).int == nil, table.concat(AR.ArmWords(W.arm), " / "), AR.StatLines(fOff, W)[1][5], AR.StatLines(fOff, W)[4][5], AR.ArmLore(107) == nil }
+AR.ARCANE = ARCANE; AR.ATTACK_CARD = ATTACK_CARD
+-- a. which: every staff and wand; another kind by its item
+which = { AR.ArmArcane(arm("staff")), AR.ArmArcane(arm("wand")), AR.ArmArcane(arm("dagger")), AR.ArmArcane(arm("dagger", true)), AR.ArmArcane(arm("sword", true)), AR.ArmArcane(arm("mace", true)), AR.ArmArcane(arm("sword")), AR.ArmArcane(nil), AR.ArmArcane({ k = "nosuch", i = true }) }
+NOLINK[105] = true
+lore = { AR.ArmLore(107), AR.ArmLore(102), AR.ArmLore(101), AR.ArmLore(106), AR.ArmLore(104), AR.ArmLore(108), AR.ArmLore(105), AR.ArmLore(nil) }
+-- b. the fight: the same throws, the Attack of the Spell Base and no more of it than that
+hOn, kOn, fOn = hits(W, 3)
+K = math.min(#hOn, #hOff); ratio = sum(hOn, K) / sum(hOff, K); want = fOn.spell / fOn.atk
+top = 0; for _, v in ipairs(hOn) do top = math.max(top, v) end
+fight = { K >= 3, fOn.spell > fOn.atk * 1.5, math.abs(ratio - want) < 0.08, kOn.hit == true and kOn.spell == nil, ratio < want * 1.2, AR.ArmIn(fOn).int == true }
+-- (a dagger of Intellect the same; a plain dagger of Strength; a staff on a card of Strength alone is the worse Attack)
+W.arm = arm("dagger", true); hDagI = sum((hits(W, 3)), 6); W.arm = arm("dagger"); hDag = sum((hits(W, 3)), 6)
+V = AR.Add(a, { pc = { n = "Friend One", c = "WARRIOR", l = 5 } }, true)
+V.arm = arm("staff"); hStaff, _, fV = hits(V, 3); V.arm = arm("sword"); hSword = hits(V, 3)
+others = { hDagI > hDag * 1.4, sum(hStaff, 6) < sum(hSword, 6), fV.spell < fV.atk }
+-- c. what is said
+W.arm = arm("wand"); fW = AR.OfCard(W, 1); L = AR.StatLines(fW, W)
+words = { table.concat(AR.ArmWords(W.arm), " / "), table.concat(AR.ArmWords(arm("dagger", true)), " / "), table.concat(AR.ArmWords(arm("dagger")), " / "), L[1][5], L[4][5], AR.StatUsed(fW, "int"), select(2, AR.AttackBase(fW)), (AR.AttackBase(fW)) == fW.spell, (AR.AttackBase(AR.OfCard(V, 1))) == AR.OfCard(V, 1).atk }
+AR:Pin(W); AR:Refresh(); b = PG.aown[1]
+rows = AR.AttackRows(PG.o.f); rowS = {}; for i, r in ipairs(rows) do rowS[i] = r[1] end; rowS = table.concat(rowS, " / ")
+face = { b.isAttack == true, b.stat.file, rowS }
+tile = nil; for _, t in ipairs(TL) do if t.card == W then tile = t.sub.text end end
+-- (a spell on the card too: both said)
+AR.AbilGive(a, AR.AbilNew(a, "sleet"), nil, nil, W); fW2 = AR.OfCard(W, 1); both = AR.StatLines(fW2, W)[4][5]
+-- d. the item is asked: a weapon seen, a card made of it, and those of before once a session
+a.armKnown = {}; BAGS[0][1] = 107; BAGS[0][2] = 101; BAGS[0][3] = 102; AR.ArmsScan()
+seen = { a.armKnown[107].i == true, a.armKnown[101].i == nil, a.armKnown[102].i == true, AR.ArmNew(a, 107).i == true, AR.ArmNew(a, 101).i == nil }
+a.armKnown[107].i = nil; a.armKnown[102].i = nil; old1 = { u = 901, id = 107, k = "dagger", p = 4, n = "Thin Knife" }; old2 = { u = 902, id = 101, k = "sword", p = 1, n = "Old Blade", i = true }
+a.arms = { old1 }; V.arm = old2; AR.loreDone = nil
+n1 = AR.ArmsLore(a); LOREQ = 0; n2 = AR.ArmsLore(a); asked2 = LOREQ; n3 = AR.ArmsLore(a, true)
+sync = { n1 == 2, old1.i == true, old2.i == nil, a.armKnown[107].i == true, n2 == 0, asked2 == 0, n3 == 0, AR.ArmsLore(nil) == 0 }
+tp = AR.ABIL.tempest
+""")
+check('130a older checks stand with every Attack of Strength: a wand says nothing of Intellect and the game is not asked',
+      we1('knob130') is True and all(we1('offS[%d]' % i) is True for i in (1, 2, 6)) and 'Intellect' not in we1('offS[3]') and 'abilities only' not in we1('offS[4]') and we1('offS[5]') == 'No spell yet', [we1('offS[%d]' % i) for i in range(1, 7)])
+check('130b a caster\'s weapon: every staff and wand, and another kind where the item says so; the item is asked for Intellect or a spell stat (more than none), and nothing is said where the game gives no link',
+      [we1('which[%d]' % i) for i in range(1, 10)] == [True, True, False, True, True, True, False, False, False] and [we1('lore[%d]' % i) for i in range(1, 9)] == [True, True, False, False, False, None, None, None],
+      ([we1('which[%d]' % i) for i in range(1, 10)], [we1('lore[%d]' % i) for i in range(1, 9)]))
+check('130c in a fight the Attack with it is of the Spell Base: the same throws come to that much more, as hits and not spells, and by no more than that (no spell\'s 1.6); a dagger of Intellect the same, a plain dagger not; on a card of Strength it is the worse Attack',
+      all(we1('fight[%d]' % i) is True for i in range(1, 7)) and all(we1('others[%d]' % i) is True for i in range(1, 4)), ([we1('fight[%d]' % i) for i in range(1, 7)], we1('ratio'), we1('want'), we1('top'), [we1('others[%d]' % i) for i in range(1, 4)]))
+check('130d it is said: on the weapon, in the stats (Strength for abilities only, Intellect the Attack Base, and the Spell Base beside it with a spell), on the Attack\'s card and its foot, and in the deck\'s row',
+      we1('words[1]').endswith('Attack uses Intellect') and we1('words[2]').endswith('Attack uses Intellect') and 'Intellect' not in we1('words[3]') and we1('words[4]').endswith(', abilities only') and we1('words[5]') == 'Attack Base %d' % we1('fW.spell')
+      and we1('words[6]') is True and we1('words[7]') == 'int' and we1('words[8]') is True and we1('words[9]') is True and we1('face[1]') is True and we1('face[2]').endswith('micro_stat_int.tga') and ('Intellect: Attack Base %d' % we1('fW.spell')) in we1('face[3]') and 'Strength' not in we1('face[3]')
+      and we1('tile').startswith('%d / ' % we1('fW.spell')) and we1('both') == 'Attack Base %d, Spell Base %d' % (we1('fW2.spell'), int(we1('fW2.spell') * 1.6 + 0.5)),
+      ([we1('words[%d]' % i) for i in range(1, 10)], we1('face[2]'), we1('face[3]'), we1('tile'), we1('both')))
+check('130e a weapon seen is asked and its cards say it; the weapons and cards of before are asked once a session, and a card says what is known of its item',
+      all(we1('seen[%d]' % i) is True for i in range(1, 6)) and all(we1('sync[%d]' % i) is True for i in range(1, 9)), ([we1('seen[%d]' % i) for i in range(1, 6)], [we1('sync[%d]' % i) for i in range(1, 9)]))
+check('130f Tempest hits each enemy for 75% (90 until now): by the round what Blaze and Sleet come to',
+      abs(we1('tp.hit') - 0.75) < 1e-9 and we1('tp.cd') == 5 and abs(we1('tp.hit') * 1.6 / 5 - (0.45 * 1.6 + 0.24) / 4) < 1e-9 and abs(we1('AR.ABIL.sleet.hit') * 1.6 / 4 - 0.24) < 1e-9, (we1('tp.hit'), we1('tp.cd')))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

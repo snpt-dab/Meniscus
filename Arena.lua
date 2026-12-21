@@ -287,6 +287,8 @@ function AR.StatUsed(f, k)
     if not st then return false end
     if not st.key then return true end
     if type(f) ~= "table" or type(f.keys) ~= "table" then return false end
+    -- (a caster's weapon: its Attack runs on Intellect, AR.ARCANE)
+    if k == "int" and AR.ArmArcane and AR.ArmArcane(f.arm) then return true end
     for _, ab in pairs(AR.ABIL) do
         if ab.key and f.keys[ab.key] and AR.AbilStat(ab) == k then return true end
     end
@@ -1857,7 +1859,14 @@ AR.ARTS = {
     { "shard", "Shard", "frost", "stat_frost_dmg", 2, { spell = true, hit = 0.8, low = { 0.5, 1.5 } } },
     -- STORM
     { "arc", "Arc", "storm", "stat_arcane_dmg", 3, { spell = true, hit = 0.6, hits = 2 } },
-    { "tempest", "Tempest", "storm", "stat_arcane_dmg", 5, { to = "foes", spell = true, hit = 0.9 } },
+    -- (Tempest: 0.9 until 0.1.1149. The player, after Blaze went to 45%:
+    -- "lower sleet and tempest to match if you think it's necessary, i
+    -- haven't seen them yet". By the round, to every enemy, in Spell Base:
+    -- Blaze 0.45 x 1.6 + its burn 0.24 = 0.96 in 4 rounds, 0.24 a round;
+    -- Sleet 0.6 x 1.6 = 0.96 in 4, the same, so LEFT; Tempest 0.9 x 1.6 =
+    -- 1.44 in 5, 0.29 a round: a fifth over. 0.75 makes it 1.2 in 5, 0.24.
+    -- Claude's.)
+    { "tempest", "Tempest", "storm", "stat_arcane_dmg", 5, { to = "foes", spell = true, hit = 0.75 } },
     { "jolt", "Jolt", "storm", "wpn_wand", 4, { spell = true, hit = 0.6, on = { { "seal", 2 } } } },
     { "static", "Static", "storm", "stat_arcane", 4, { to = "self", on = { { "thorns", 3, 0.6 } } } },
     { "overload", "Overload", "storm", "stat_arcane_dmg", 4, { spell = true, hit = 1.4, cost = 0.15 } },
@@ -4217,11 +4226,14 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
     -- A weapon's share is not in such a one.)
     -- (how hard: everything on the hit but its throw, `dice`; apart since
     -- 0.1.1112, so that an attack that missed can be valued, AR.CREDIT)
-    local function force(a, t, spell, soft, base, dice)
+    -- (`own`: the blow is of this much at the fight's pace and not of its
+    -- Attack: an Attack with a caster's weapon, of its Spell Base, AR.ARCANE.
+    -- Everything else of an attack holds for it.)
+    local function force(a, t, spell, soft, base, dice, own)
         local A, me = all[a], st[a]
         local m = max(0.1, 1 + val(a, "might") + AR.PassOf(st, a, "might", t) + (spell and AR.PassOf(st, a, "spell", t) or 0)) * (1 + val(t, "mark"))
             * (1 - min(0.9, val(t, "ward") + AR.PassOf(st, t, "ward", a))) * (base and 1 or (arm[a] and (spell and arm[a].spell or arm[a].atk) or 1))
-        local raw = (base or (spell and A.spell or A.atk)) * dice * (base and 1 or pace) * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m
+        local raw = (base or own or (spell and A.spell or A.atk)) * dice * (base and 1 or pace) * (spell and 1.6 or 1) * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m
         -- (always on: its attacks add a share of its own health)
         local hf = (not spell and not base) and AR.PassOf(st, a, "heft", t) or 0
         if hf > 0 then raw = raw + me.max * hf * dice * (me.weak > 0 and 0.7 or 1) * (soft or 1) * edge(a, t) * m end
@@ -4232,18 +4244,18 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         return raw
     end
     -- (`gc`: the cut of the Guard that is in `soft`, for the report)
-    local function blow(a, t, spell, soft, sure, base, gc)
+    local function blow(a, t, spell, soft, sure, base, gc, own)
         local me, him = st[a], st[t]
         if not spell and not sure and rng() < AR.MissAt(all[t], me.hexed > 0) + val(t, "blur") + (arm[t] and arm[t].dodge or 0)
             + AR.PassOf(st, t, "blur", a) + AR.PassOf(st, t, "agi", a) * AR.DODGE_PT - AR.PassOf(st, a, "aim", t) then
             local e = { k = "miss", a = a, t = t, d = doing }
             if ev and AR.CREDIT and a > n and t <= n then
-                e.cr = AR.MissCredit(st, n, a, t, all[t], max(1, floor(force(a, t, spell, soft, base, AR.CREDIT.dice))), arm[t] and arm[t].dodge or 0)
+                e.cr = AR.MissCredit(st, n, a, t, all[t], max(1, floor(force(a, t, spell, soft, base, AR.CREDIT.dice, own))), arm[t] and arm[t].dodge or 0)
             end
             say(e)
             return false
         end
-        local dmg = max(1, floor(force(a, t, spell, soft, base, 0.55 + 0.45 * rng())))
+        local dmg = max(1, floor(force(a, t, spell, soft, base, 0.55 + 0.45 * rng(), own)))
         local full, hb = dmg, max(0, him.hp) + (him.fx.shield and him.fx.shield.v or 0)
         local sh, soak = him.fx.shield, nil
         if sh then
@@ -4702,7 +4714,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                         local t = tgt or ((act == "bolt" or (act == "strike" and W and W.shot)) and aim(true) or near)
                         local him = st[t]
                         local pw = power(a, act)
-                        if blow(a, t, act == "bolt", far(a, act == "bolt") * pw) then
+                        if blow(a, t, act == "bolt", far(a, act == "bolt") * pw, nil, nil, nil, (act == "strike" and W and W.int and A.spell) or nil) then
                             -- (always on: what its Attacks leave, where it is not there yet)
                             if act == "strike" and me.pas then
                                 for _, p in ipairs(me.pas) do
@@ -8471,12 +8483,19 @@ function AR.StatLines(f, card)
     local function line(k, words) out[#out + 1] = { k, AR.STAT[k].word, AR.StatSaid(f, k), pts[k], words } end
     -- (no dash before the number, 0.1.1045; the player, of "Attack Base -
     -- 12": "my dash is reading like a minus/negative. that's my bad")
-    line("str", "Attack Base " .. f.atk)
+    -- (a caster's weapon in its hand: its Attack is of Intellect, AR.ARCANE)
+    local arc = AR.ArmArcane and AR.ArmArcane(f.arm) and plain(f.spell)
+    line("str", "Attack Base " .. f.atk .. (arc and ", abilities only" or ""))
     -- (on the table: with what its side's always-on abilities give it, AR.STAT_BUFF)
     local upAgi = (AR.STAT_BUFF and type(f.sb) == "table" and plain(f.sb.agi)) and f.sb.agi or 0
     line("agi", "Dodge " .. floor(AR.MissAt(upAgi ~= 0 and { dodge = (f.dodge or 0) + upAgi * AR.DODGE_PT } or f) * 100 + 0.5) .. "%")
     line("sta", "Health " .. f.hp)
-    line("int", AR.StatUsed(f, "int") and ("Spell Base " .. floor(f.spell * 1.6 + 0.5)) or "No spell yet")
+    local casts = false
+    for _, ab in pairs(AR.ABIL) do
+        if ab.key and type(f.keys) == "table" and f.keys[ab.key] and AR.AbilStat(ab) == "int" then casts = true end
+    end
+    line("int", arc and ("Attack Base " .. f.spell .. (casts and (", Spell Base " .. floor(f.spell * 1.6 + 0.5)) or ""))
+        or (AR.StatUsed(f, "int") and ("Spell Base " .. floor(f.spell * 1.6 + 0.5)) or "No spell yet"))
     line("spi", AR.StatUsed(f, "spi") and ("Healing Base " .. f.heal) or "No healing yet")
     return out
 end
@@ -10318,8 +10337,9 @@ function AR.AttackRows(f)
     local side = AR.SIDE.foe
     local who, tk = AR.AbilTo(ab)
     row(AR.Ico(AR.TO_MARK[tk], side), who, side)
-    local stat = AR.PAGE_STAT.str
-    row(AR.Ico(stat[3], stat[2]), AR.STAT.str.word .. ((type(f) == "table" and plain(f.atk)) and (": Attack Base " .. f.atk) or ""), body)
+    local base, sk = AR.AttackBase(f)
+    local stat = AR.PAGE_STAT[sk]
+    row(AR.Ico(stat[3], stat[2]), AR.STAT[sk].word .. (plain(base) and (": Attack Base " .. base) or ""), body)
     for _, l in ipairs(AR.AbilLines(A.d, f, 1) or {}) do row(AR.Ico((AR.AbilDoes(A.d)), side), l, body) end
     if suit then
         local won, lost = AR.SUIT[suit.beats], AR.SUIT[AR.Bane(key)]
@@ -10341,6 +10361,13 @@ function AR.AttackFace(b, f)
     b.icon:Show()
     b.band(c[1] * 0.16, c[2] * 0.16, c[3] * 0.16, 1)
     b.flat:SetColorTexture(c[1] * 0.16, c[2] * 0.16, c[3] * 0.16, 1)
+    -- (the stat at its foot: Intellect with a caster's weapon, AR.ARCANE)
+    local _, sk = AR.AttackBase(f)
+    local stat = AR.PAGE_STAT[sk]
+    if stat and b.stat then
+        b.stat:SetTexture(MEDIA .. stat[3])
+        b.stat:SetVertexColor(stat[2][1], stat[2][2], stat[2][3], 1)
+    end
 end
 function AR.AbilTip(b)
     if b and (b.arm or b.armSlot) then return AR.ArmTip(b) end
@@ -11015,6 +11042,8 @@ end
 function AR.Setup(a)
     AR.scale = AR.scale or AR.BookScale()
     AR.ladder = AR.ladder or AR.Ladder()
+    -- (once a session: which weapons are a caster's, AR.ARCANE)
+    pcall(AR.ArmsLore, a)
     -- (once: the cards of before draw an ability of their own, AR.GIFT)
     do
         local okG, drew, back = pcall(AR.GiftOld, a)
@@ -11159,7 +11188,7 @@ function AR:Refresh()
             b.name:SetTextColor(nc[1], nc[2], nc[3])
             -- (points waiting to be placed: the level in gold with a plus)
             b.lvl:SetText(f and (AR.Owed(card) > 0 and (hex(GOLD) .. "Lv " .. (f.clv or 1) .. "+|r") or ("Lv " .. (f.clv or 1))) or "")
-            b.sub:SetText(f and (f.atk .. " / " .. f.hp) or "unknown")
+            b.sub:SetText(f and ((AR.AttackBase(f)) .. " / " .. f.hp) or "unknown")
             b:SetAlpha(pips <= 0 and 0.5 or 1)
             setPips(b.pips, pips)
             setSuit(b.suit, f and f.suit or nil)
@@ -16461,9 +16490,92 @@ AR.ARM = {
     bow = { word = "Bow", icon = "micro_wpn_bow", does = "shot" }, gun = { word = "Gun", icon = "micro_wpn_gun", does = "shot" },
     crossbow = { word = "Crossbow", icon = "micro_wpn_crossbow", does = "shot" }, thrown = { word = "Thrown", icon = "micro_wpn_thrown", does = "shot" },
 }
+-- A CASTER'S WEAPON: THE ATTACK WITH IT RUNS ON INTELLECT (0.1.1149;
+-- `AR.ARCANE = nil`: every Attack on Strength, as before). The player,
+-- after a Sorcery card with no spell came last in the report fight after
+-- fight (Strength 7: Attack 4; Intellect 12, used by nothing): "can we
+-- make weapons like staves, wands, and some daggers/swords/maces
+-- sorcery-scaling instead of STR? or would that wreck the balance we have
+-- right now?" READ: Spell Base and Attack Base are made by the same sum
+-- (a point of Intellect is a point of Strength), and a spell is 1.6 of its
+-- base only because it waits out a cooldown. So an Attack of the Spell
+-- Base, with NO 1.6, is exactly a fighter's Attack at that stat; and a
+-- fighter with a bow or a polearm already attacks at full Strength from
+-- the back row, so a caster doing the same there with a wand is nothing
+-- new. It does not wreck it; it makes the back row's Sorcery cards worth
+-- an Attack once they hold such a weapon (weapons come from missions).
+--   WHICH: every staff and wand (`kinds`); and any other weapon whose ITEM
+-- has Intellect or a spell stat on it, asked of the game itself
+-- (GetItemStats; `keys`: what its name for the stat holds), so "some
+-- daggers/swords/maces" are the game's own casters' ones and no list is in
+-- here. That is kept with what is known of the weapon (`armKnown[id].i`)
+-- and on its cards (`w.i`), looked up once a session for those not known
+-- to have it (AR.ArmsLore).
+--   INSTEAD OF, as asked, not the higher of the two: such a weapon on a
+-- card of Strength is a worse Attack, and its tooltip says so (`says`).
+-- Only the ATTACK: an ability that is a blow is of Strength still; a miss,
+-- the weapon's own share, Might, a Mark, a Ward are as for any attack.
+-- Claude's: the reading of "some", and "instead of" taken at its word.
+AR.ARCANE = { kinds = { staff = true, wand = true }, keys = { "INTELLECT", "SPELL" }, says = "Attack uses Intellect" }
+function AR.ArmArcane(w)
+    local R = AR.ARCANE
+    if not R or type(w) ~= "table" or not AR.ARM[w.k or ""] then return false end
+    return (R.kinds[w.k] or w.i == true) and true or false
+end
+-- Whether the item itself has Intellect or a spell stat: true, false, or
+-- nothing where the game does not say (now).
+function AR.ArmLore(id)
+    local R = AR.ARCANE
+    if not R or not plain(id) then return nil end
+    local C = type(C_Item) == "table" and C_Item or {}
+    local stats, info = C.GetItemStats or _G.GetItemStats, C.GetItemInfo or _G.GetItemInfo
+    if type(stats) ~= "function" then return nil end
+    local link
+    if type(info) == "function" then
+        local okI, _, l = pcall(info, id)
+        if okI and str(l) then link = l end
+    end
+    if not link then return nil end
+    local ok, t = pcall(stats, link)
+    if not ok or type(t) ~= "table" then return nil end
+    for key, v in pairs(t) do
+        if type(key) == "string" and plain(v) and v > 0 then
+            for _, word in ipairs(R.keys) do
+                if key:find(word, 1, true) then return true end
+            end
+        end
+    end
+    return false
+end
+-- (once a session: the known weapons not known to be a caster's are asked
+-- again; every weapon card says what is known of its item. `again`: now.)
+function AR.ArmsLore(a, again)
+    if not AR.ARCANE or type(a) ~= "table" or type(a.armKnown) ~= "table" then return 0 end
+    if AR.loreDone and not again then return 0 end
+    AR.loreDone = true
+    local n = 0
+    for id, K in pairs(a.armKnown) do
+        if type(K) == "table" and K.i ~= true and AR.ArmLore(id) == true then K.i, n = true, n + 1 end
+    end
+    local function tell(w)
+        if type(w) == "table" and plain(w.id) then w.i = (type(a.armKnown[w.id]) == "table" and a.armKnown[w.id].i == true) or nil end
+    end
+    for _, w in ipairs(type(a.arms) == "table" and a.arms or {}) do tell(w) end
+    for _, card in ipairs(type(a.deck) == "table" and a.deck or {}) do
+        if type(card) == "table" then tell(card.arm) end
+    end
+    return n
+end
+-- What a card's Attack is made of: its number and the stat it is of.
+function AR.AttackBase(f)
+    if type(f) ~= "table" then return nil, "str" end
+    if AR.ArmArcane(f.arm) and plain(f.spell) then return f.spell, "int" end
+    return f.atk, "str"
+end
 -- What a fighter's weapon (or what it was born with) is worth in a fight:
--- { atk, spell (both a factor), quick, dodge, reach, shot, bleed, stun };
--- nothing for a fighter with neither.
+-- { atk, spell (both a factor), quick, dodge, reach, shot, bleed, stun,
+-- int (its Attack is of its Spell Base: AR.ARCANE) }; nothing for a
+-- fighter with neither.
 function AR.ArmIn(f)
     if type(f) ~= "table" then return nil end
     local X = AR.ARMS.fx
@@ -16484,6 +16596,7 @@ function AR.ArmIn(f)
     elseif kind.does == "lore" then o.spell = 1 + X.lore * p end
     -- (a wand: its Attack is no swing; 0.1.1064, "ranged, spells and wands")
     if kind.far then o.reach = true end
+    if AR.ArmArcane(w) then o.int = true end
     return o
 end
 -- The same in words, a line each: for a weapon, or for a power alone
@@ -16503,6 +16616,7 @@ function AR.ArmWords(w)
         out[3] = "Attack reaches the enemy's back row"
     elseif does == "lore" then out[2] = "Spells and heals +" .. pct(X.lore * p) end
     if kind and kind.far then out[#out + 1] = "Full strength from the back row" end
+    if AR.ARCANE and AR.ArmArcane(w) then out[#out + 1] = AR.ARCANE.says end
     return out
 end
 -- A weapon's power from the game's number for its quality: 1 to 5.
@@ -16538,7 +16652,7 @@ function AR.ArmsSee(a, id)
         if type(C.RequestLoadItemDataByID) == "function" then pcall(C.RequestLoadItemDataByID, id) end
         return false
     end
-    a.armKnown[id] = { k = kind, p = AR.ArmPower(q), n = name }
+    a.armKnown[id] = { k = kind, p = AR.ArmPower(q), n = name, i = (AR.ArmLore(id) == true) or nil }
     return a.armKnown[id]
 end
 -- A card of a known weapon, among the free ones. Another of the same item
@@ -16547,7 +16661,7 @@ function AR.ArmNew(a, id)
     local K = plain(id) and a.armKnown[id] or nil
     if type(K) ~= "table" or not AR.ARM[K.k or ""] then return nil end
     a.wuid = a.wuid + 1
-    local w = { u = a.wuid, id = id, k = K.k, p = AR.ArmPower(K.p), n = K.n }
+    local w = { u = a.wuid, id = id, k = K.k, p = AR.ArmPower(K.p), n = K.n, i = (K.i == true) or nil }
     a.arms[#a.arms + 1] = w
     return w
 end
