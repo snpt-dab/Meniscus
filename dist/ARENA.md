@@ -104,6 +104,41 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- COOLDOWNS COUNT DOWN ON A FURTHER TURN; THE ZONE'S PICTURE BEHIND A
+  FIGHT, LOCH MODAN THE FIRST (0.1.1176; tags `stage/before-cool-more`,
+  `stage/before-zone-bg`). (1) The player, of the three ways told: "count
+  them down". `AR.COOL_MORE = true` (nil: as since 0.1.1059): on a card's
+  further turn by Agility every ability it has is a turn nearer; the turn
+  itself is still a plain Attack, asks nothing and wears nothing off. A
+  card with a further turn every round has a cooldown-2 ability every
+  round. A party's cards only (an enemy's abilities have no cooldowns).
+  Checks 153a to 153c (section 67's quick card: Maul in rounds 1, 3, 5
+  where it was 1, 4); its bug put back and caught. The guide says it.
+  NOT looked at: what it does to balance (Agility already gives order,
+  dodge and the further turn). (2) "can i provide "backgrounds" for the
+  zones and have that fade in on "Set out", and then dissipate upon
+  post-battle report?", "are you able to stylize it a bit to bring down
+  the noise/distraction of the screenshot", "it's fine to install Pillow
+  with pip, and here's Loch Modan". Pillow is in
+  `dist/handoff/tools/pylib` (local). `dist/handoff/tools/curio_bg.py
+  <picture> <key> [how far down the cut starts, 0..1]` (local; its `LOOK`
+  holds the numbers) writes `Media/curios_bg_<key>.tga` (1024 by 512, 32
+  bit, 2 MB) and a preview in `dist/handoff/bg-src/`, where the source
+  shots are kept (local). In the game: `AR.ZONE_BG = { rise, fall, top,
+  inset, ratio, files = { [zone's name] = file } }` (nil: none),
+  `AR.BgFile(land)`, `AR.BgCut(sw, sh, ratio)`, `AR.BgMake()` (`win.bg`:
+  a texture on each of `win.partySide` and `win.bossSide`, layer BORDER,
+  texture coordinates of one picture across both with the room between
+  left out), `AR.BgStep(dt)` from AR.Tick (`S.bg`, `S.bgFile`,
+  `S.bgDead`, `MinimalUIDB.arenabgfail`). Shown while the party is out
+  (a fight, or ready with a meeting or a mission on), gone at the report.
+  A NEW ZONE: run the script, add a line to `files`. CLAUDE'S: inside the
+  board's two panels and not the whole window, strength 0.85, 1.2 s in
+  and 0.8 s out, the look. Checks 154a to 154g; 14 bugs put back, each
+  caught after one check was made stricter. UNSEEN IN GAME: all of it;
+  first that a texture in layer BORDER on a panel lies over the panel's
+  fill and under its words, that the picture's square corners stay inside
+  the panel's round ones, and how the red light of a fight reads over it.
 - THE FIGHT MENU SAYS "BY PLAN" (0.1.1175; tag `stage/before-by-plan`).
   Offered with the heading below and answered: "Rename it". The label of
   the way whose key is "rules" is set where the menu asks for its list

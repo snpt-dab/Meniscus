@@ -367,7 +367,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and the inventory has its two tabs: the one grid of weapons and abilities, since 0.1.1164, is section 144's)
     r.execute('INV_ONE = AR.INV_ONE; AR.INV_ONE = nil')
     # (and a rule's row is as it was, the page 300 wide, nobody asks of "no enemy", and no rules are copied: the rules as sentences, since 0.1.1166, are section 145's)
-    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
+    r.execute('RULE_SAY = AR.RULE_SAY; AR.RULE_SAY = nil; PAGE_WIDE = AR.PAGE_WIDE; AR.PAGE_WIDE = nil; WHO_NONE = AR.WHO_NONE; AR.WHO_NONE = nil; RULE_COPY = AR.RULE_COPY; AR.RULE_COPY = nil; PAGE_ROOM = AR.PAGE_ROOM; AR.PAGE_ROOM = nil; PAGE_IN = AR.PAGE_IN; AR.PAGE_IN = nil; GRIPS = AR.GRIPS; AR.GRIPS = { deck = true, rule = true }; RULE_MID = AR.RULE_MID; AR.RULE_MID = nil; LV_DISC = AR.LV_DISC; AR.LV_DISC = nil; RELIC_TILES = AR.RELIC_TILES; AR.RELIC_TILES = nil; REST_MARK = AR.REST_MARK; AR.REST_MARK = nil; HOLD_SAY = AR.HOLD_SAY; AR.HOLD_SAY = nil; HAND_AT = AR.HAND_AT; AR.HAND_AT = nil; ZONE_BG = AR.ZONE_BG; AR.ZONE_BG = nil; COOL_MORE = AR.COOL_MORE; AR.COOL_MORE = nil; PLAN_WORD = AR.PLAN_WORD; AR.PLAN_WORD = nil; ATTACK_ARM = AR.ATTACK_ARM; AR.ATTACK_ARM = nil')
     # (and every picture is turned one way, no card flinches, a deck's row has no bar for its xp, and a fight runs with no count before it or between rounds: all of 0.1.1161, section 141's)
     r.execute('FOE_TURN = AR.FOE_TURN; AR.FOE_TURN = nil; STRUCK = AR.STRUCK; AR.STRUCK = nil; XP_ROW = AR.XP_ROW; AR.XP_ROW = nil; COUNT = AR.COUNT; AR.COUNT = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
@@ -8382,7 +8382,7 @@ check('67g the round\'s Agility stands beside the round\'s number, with Agility\
       e68('rw[1]') == 'ROUND 3  [stat_agi] 11.3' and e68('rw[2]') == 'ROUND 3  [stat_agi] 10' and e68('rw[3]') == 'ROUND 12  [stat_agi] 10' and e68('rw[4]') == 'ROUND 3' and e68('rw[5]') == 'ROUND 3' and e68('label') == 'ROUND 4  [stat_agi] 12.5' and e68('labelOld') == 'ROUND 5'
       and e68('AR.STAT.agi.does') == 'Affects turn order, extra turns and dodge', (e68('rw[1]'), e68('rw[3]'), e68('label'), e68('labelOld')))
 check('67h the guide says what a round\'s Agility is, where it is shown, and what being quicker gives',
-      "A round has an Agility of its own, the average of everyone standing, shown beside the round's number: whoever is quicker saves up the difference and, for each full round's Agility saved, attacks once more when all have acted, three turns a round at most." in GUIDE66, GUIDE66[:40])
+      "A round has an Agility of its own, the average of everyone standing, shown beside the round's number: whoever is quicker saves up the difference and, for each full round's Agility saved, attacks once more when all have acted, three turns a round at most. That extra attack also brings the card's abilities a turn nearer." in GUIDE66, GUIDE66[:40])
 # 68. ABILITIES THAT ARE ALWAYS ON (0.1.1060). The player: "i think i meant "always on" for the buff abilities. let's build to
 # support "always on" and feel free to get creative and really expand our ability roster to accommodate this new dimension of
 # abilities", and "build out support for Passive ability cards".
@@ -15163,6 +15163,92 @@ check('152b the fight menu\'s second way reads "By plan" with it (its key and "B
       tp.eval('wayPlan') == 'By hand,By plan,rules' and tp.eval('wayOld') == 'By hand,By rules,rules', (tp.eval('wayPlan'), tp.eval('wayOld')))
 check('152a the box of a card\'s rules is headed "PLAN" on its page; with the word switched off it reads "RULES" as before',
       tp.eval('off152') is True and tp.eval('PLAN_WORD') == 'PLAN' and tp.eval('head152') == 'PLAN', (tp.eval('off152'), tp.eval('head152')))
+
+# 153. COOLDOWNS COUNT DOWN ON A FURTHER TURN TOO (0.1.1176). The player: "i think agility and cooldowns should probably be revisited ... i'm not convinced that there's shouldn't be some consideration for cooldowns"; of the three ways told: "count them down". In section 67's game (its helpers); the older checks run with it off (fresh()).
+kx(r"""
+AR.HASTE.most = HASTE_MOST
+off153 = AR.COOL_MORE == nil
+r = go({ Q("maul", 50) }, E(), 6); cmOff = tl(r, 1)
+AR.COOL_MORE = COOL_MORE
+r = go({ Q("maul", 50) }, E(), 6); cmOn = tl(r, 1)
+r = go({ Q("maul", 1) }, E(), 6); cmSlow = tl(r, 1)
+AR.COOL_MORE = nil
+r = go({ Q("maul", 1) }, E(), 6); cmSlowOff = tl(r, 1)
+""")
+check('153a switched off, the quick card of 67c fights as it did: Maul in rounds one and four, its further turns plain attacks',
+      ke('off153') is True and ke('COOL_MORE') is True and ke('cmOff') == '1hit:maul=124>3 1+hit=77>3 2hit=77>3 3hit=77>3 3+hit=77>3 4hit:maul=124>3 4+hit=77>3 5hit=77>3 6hit=77>3 6+hit=77>3', ke('cmOff'))
+check('153b switched on, a further turn brings Maul a turn nearer: the same further turns in the same rounds, still plain attacks, and Maul again in round three and round five (where round four had it)',
+      ke('cmOn') == '1hit:maul=124>3 1+hit=77>3 2hit=77>3 3hit:maul=124>3 3+hit=77>3 4hit=77>3 4+hit=77>3 5hit:maul=124>3 6hit=77>3 6+hit=77>3', ke('cmOn'))
+check('153c a card with no further turn is as before, switched on or off',
+      ke('cmSlow') == ke('cmSlowOff') and '+' not in ke('cmSlow') and 'maul' in ke('cmSlow'), (ke('cmSlow'), ke('cmSlowOff')))
+
+# 154. THE ZONE'S PICTURE BEHIND A FIGHT (0.1.1176). The player: "can i provide "backgrounds" for the zones and have that fade in on "Set out", and then dissipate upon post-battle report?", and with the first screenshot: "here's Loch Modan". The older checks run with none (fresh()).
+tb = fresh(dice=True)
+be_, bx_ = tb.eval, tb.execute
+bx_(r"""
+knob154 = { AR.ZONE_BG == nil, type(ZONE_BG), ZONE_BG.files["Loch Modan"], AR.BgFile({ name = "Loch Modan" }) }
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+MEET_IDS = { 10, 12, 13 }; AR:Refresh()
+AR.Tick(nil, 0.6); none0 = { win.bg == nil, S.bg }
+AR.ZONE_BG = ZONE_BG; land = S.land.name
+file154 = { AR.BgFile({ name = "Loch Modan" }), AR.BgFile(S.land) == nil, AR.BgFile(nil) == nil }
+-- (this zone has no picture: nothing is made, set out or not)
+AR.Tick(nil, 0.6); noFile = { win.bg == nil }
+ZONE_BG.files[land] = "curios_bg_loch_modan"
+-- (a picture, and the party at home: still nothing)
+AR.Tick(nil, 0.6); home = { win.bg == nil, S.bg, AR.Locked(a) }
+win.go.onClick(); setOut = { S.state, AR.Locked(a) }
+AR.Tick(nil, 0.6); B1, B2 = win.bg and win.bg[1], win.bg and win.bg[2]
+half = { S.bg, #win.bg, B1.shown, B2.shown, B1.file, B1.vcolor[4], B2.vcolor[4], B1.parent == win.partySide, B2.parent == win.bossSide }
+AR.Tick(nil, 0.7); full = { S.bg, B1.vcolor[4], B1.vcolor[1], B1.vcolor[2], B1.vcolor[3] }
+function inner(p) return (p.w or 0) - 10, (p.h or 0) - 10 end
+pw, ph = inner(win.partySide); bw, bh = inner(win.bossSide)
+c1, c2 = B1.coord, B2.coord
+function near(x, y) return math.abs(x - y) < 1e-9 end
+shape = { near((c1[2] - c1[1]) / pw * 2, (c1[4] - c1[3]) / ph), near((c2[2] - c2[1]) / bw * 2, (c2[4] - c2[3]) / bh), near(c1[3], c2[3]), near(c1[4], c2[4]), c1[1] >= 0 and c1[1] < c1[2], c2[1] > c1[2], c2[2] > c2[1] and c2[2] <= 1, c1[3] >= 0 and c1[4] <= 1,
+  near(c1[1], 1 - c2[2]) }
+gapU = (c2[1] - c1[2]) / ((c1[2] - c1[1]) / pw)
+pts = { B1.points[1][1], B1.points[1][4], B1.points[1][5], B1.points[2][1], B1.points[2][4], B1.points[2][5], B1.layer or B1.drawLayer }
+-- (the fight: it stays)
+win.go.onClick(); AR.Tick(nil, 0.1); fight = { S.state, S.bg, B1.shown, B1.vcolor[4] }
+-- (the report: it goes)
+win.go.onClick(); over = { S.state }
+AR.Tick(nil, 0.4); going = { S.bg, B1.shown, B1.vcolor[4] < 0.85 and B1.vcolor[4] > 0 }
+AR.Tick(nil, 0.5); gone = { S.bg, B1.shown, B2.shown, B1.vcolor[4] }
+AR.Tick(nil, 0.5); stays = { S.bg, B1.shown }
+-- (the cuts)
+function cut(sw, sh) local u, v, w, h = AR.BgCut(sw, sh, 2); return string.format("%.3f %.3f %.3f %.3f", u, v, w, h) end
+cuts = { cut(200, 100), cut(100, 100), cut(400, 100) }
+-- (a fight in a zone with no picture: none comes)
+ZONE_BG.files[land] = nil; S.state = "fight"; pcall(AR.Tick, nil, 0.1); noFileOut = { S.bg, B1.shown }; ZONE_BG.files[land] = "curios_bg_loch_modan"; S.state = "over"
+-- (a fault costs the picture, not the table)
+S.bg = nil; win.bg = nil; realMake = AR.BgMake; AR.BgMake = function() error("no picture today") end
+S.state = "fight"; ok154 = pcall(AR.Tick, nil, 0.1)
+fault = { ok154, S.bgDead, tostring(MinimalUIDB.arenabgfail):find("no picture today", 1, true) ~= nil }
+AR.BgMake = function() error("again") end; pcall(AR.Tick, nil, 0.1); once = tostring(MinimalUIDB.arenabgfail):find("again", 1, true) == nil
+""")
+import struct as _st
+_bgp = os.path.join(ADDON, 'Media', 'curios_bg_loch_modan.tga')
+_hd = _st.unpack('<BBBHHBHHHHBB', open(_bgp, 'rb').read(18)) if os.path.exists(_bgp) else None
+check('154a THE SWITCH AND THE FILE: fresh() keeps the pictures off for the older checks (nothing is made); Loch Modan has one, a picture file of the addon, 1024 by 512 as the others are made (32 bit, from the top), and the file is as long as that',
+      l145('knob154', 4, be_) == [True, 'table', 'curios_bg_loch_modan', None] and l145('none0', 2, be_) == [True, None]
+      and l145('file154', 3, be_) == ['Interface/AddOns/Meniscus/Media/curios_bg_loch_modan.tga', True, True]
+      and _hd is not None and _hd[2] == 2 and _hd[8:] == (1024, 512, 32, 40) and os.path.getsize(_bgp) == 18 + 1024 * 512 * 4, (l145('knob154', 4, be_), l145('file154', 3, be_), _hd))
+check('154b a zone with no picture has none, at home or in a fight; with one, nothing shows while the party is at home',
+      be_('noFile[1]') is True and l145('home', 3, be_) == [True, None, False] and l145('noFileOut', 2, be_) == [0, False], (be_('noFile[1]'), l145('home', 3, be_), l145('noFileOut', 2, be_)))
+h154 = l145('half', 9, be_)
+check('154c SET OUT: the picture comes in over 1.2 seconds, the same file in both panels of the board (the party\'s and the zone\'s), eased, through the colour\'s strength',
+      l145('setOut', 2, be_) == ['ready', True] and h154[0] == 0.5 and h154[1:5] == [2, True, True, 'Interface/AddOns/Meniscus/Media/curios_bg_loch_modan.tga'] and abs(h154[5] - 0.425) < 1e-9 and h154[6] == h154[5] and h154[7:] == [True, True]
+      and l145('full', 5, be_) == [1, 0.85, 1, 1, 1], (l145('setOut', 2, be_), h154, l145('full', 5, be_)))
+check('154d ONE PICTURE SEEN THROUGH BOTH: neither panel pulls it out of shape (two to one), both show the same height of it, the zone\'s panel shows a part further right with the room between them left out, cut evenly from both sides; each lies 5 inside its panel, over the fill and under the panel\'s words',
+      l145('shape', 9, be_) == [True] * 9 and be_('gapU') > 100 and l145('pts', 6, be_) == ['TOPLEFT', 5, -5, 'BOTTOMRIGHT', -5, 5], (l145('shape', 9, be_), be_('gapU'), l145('pts', 6, be_)))
+check('154e it stays through the fight, goes over 0.8 seconds at the report, and is hidden when gone',
+      l145('fight', 4, be_) == ['fight', 1, True, 0.85] and be_('over[1]') == 'over' and l145('going', 3, be_) == [0.5, True, True] and l145('gone', 4, be_) == [0, False, False, 0] and l145('stays', 2, be_) == [0, False],
+      (l145('fight', 4, be_), be_('over[1]'), l145('going', 3, be_), l145('gone', 4, be_)))
+check('154f THE CUT: a span of the picture\'s own shape shows all of it; a narrower one loses the same from left and right, a wider one from top and bottom',
+      l145('cuts', 3, be_) == ['0.000 0.000 1.000 1.000', '0.250 0.000 0.500 1.000', '0.000 0.250 1.000 0.500'], l145('cuts', 3, be_))
+check('154g A FAULT costs the picture, not the table: the frame\'s step goes on, the fault is written down once and not tried again',
+      l145('fault', 3, be_) == [True, True, True] and be_('once') is True, (l145('fault', 3, be_), be_('once')))
 
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)

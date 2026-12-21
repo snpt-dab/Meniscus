@@ -3905,6 +3905,19 @@ end
 -- wears off an enemy are counted in its two turns. The player's to
 -- overturn.
 AR.HASTE = { most = 3 }
+-- COOLDOWNS COUNT DOWN ON A FURTHER TURN TOO (0.1.1176; AR.COOL_MORE, nil:
+-- on a card's own turn of the round alone, as since 0.1.1059). The player:
+-- "i think agility and cooldowns should probably be revisited. i know you
+-- said an extra turn for a round (based on agility overflow) will not
+-- affect cooldowns and only result in an extra regular attack, but i'm not
+-- convinced that there's shouldn't be some consideration for cooldowns."
+-- Three ways told (count down on every turn; a further turn may use a
+-- ready ability; both) and the first, Claude's pick, answered: "count them
+-- down". The further turn is still a plain Attack; every ability the card
+-- has is one turn nearer on it. A card with a further turn every round has
+-- an ability of cooldown 2 ready every round. A party's cards only: an
+-- enemy's abilities have no cooldowns (yet).
+AR.COOL_MORE = true
 -- The round's number as the table writes it, with the round's Agility
 -- beside it (its emblem and the number, a tenth where it is not whole).
 function AR.RoundWords(r, ag)
@@ -4856,8 +4869,9 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                     end
                 else
                     -- (a card's further turn: an Attack where its Attack rules
-                    -- send it; nothing cools, nothing is asked, nothing wears off)
-                    if not more then
+                    -- send it; nothing is asked, nothing wears off. Until
+                    -- 0.1.1176 nothing cooled either: AR.COOL_MORE)
+                    if not more or AR.COOL_MORE then
                         for d, v in pairs(me.cd) do
                             if v > 0 then me.cd[d] = v - 1 end
                         end
@@ -16777,10 +16791,96 @@ function AR.HeatStep(dt)
 end
 -- Every frame while the window is up: the fight's steps, the cards' moves,
 -- the numbers rising, a foil's shimmer.
+-- THE ZONE'S PICTURE BEHIND A FIGHT (0.1.1176; AR.ZONE_BG, nil: none). The
+-- player: "can i provide "backgrounds" for the zones and have that fade in
+-- on "Set out", and then dissipate upon post-battle report?", then of
+-- their screenshots: "are you able to stylize it a bit to bring down the
+-- noise/distraction of the screenshot", and the first: "here's Loch
+-- Modan". The picture (made quiet by dist/handoff/tools/curio_bg.py: a 2:1
+-- cut, blurred, less colour, darker, cooler, dark toward its edges) is
+-- drawn INSIDE the two panels of the board, the party's and the zone's,
+-- as one picture seen through both (the room between them shows none of
+-- it and keeps the fight's controls on the plain window), over a panel's
+-- fill and under everything else on it (a panel's own words are a layer
+-- higher, the cards frames of their own). It comes in over `rise` seconds
+-- once the party has set out (a meeting waits, a mission is on, a fight
+-- is fought) and goes over `fall` at the report. A zone with no picture
+-- in `files` (by the zone's name) has none. WHERE it is drawn, its
+-- strength and its pace: Claude's. A fault costs the picture, not the
+-- table (`MinimalUIDB.arenabgfail`).
+AR.ZONE_BG = { rise = 1.2, fall = 0.8, top = 0.85, inset = 5, ratio = 2, files = { ["Loch Modan"] = "curios_bg_loch_modan" } }
+function AR.BgFile(land)
+    local B = AR.ZONE_BG
+    local key = B and type(land) == "table" and B.files[land.name or ""] or nil
+    return key and (MEDIA .. key .. ".tga") or nil
+end
+-- The part of a picture `ratio` wide to one high that fills a span `sw` by
+-- `sh` without being pulled out of shape, cut evenly from both sides:
+-- left, top, width, height, each a share of the picture.
+function AR.BgCut(sw, sh, ratio)
+    local as = sw / sh
+    if as < ratio then
+        local uw = as / ratio
+        return (1 - uw) / 2, 0, uw, 1
+    end
+    local vh = ratio / as
+    return 0, (1 - vh) / 2, 1, vh
+end
+function AR.BgMake()
+    if win.bg then return win.bg end
+    local B = AR.ZONE_BG
+    local x0, sw, sh = PARTY_X, BOSS_X + BOSS_W - PARTY_X, PANEL_H
+    local u0, v0, uw, vh = AR.BgCut(sw, sh, B.ratio)
+    local list = {}
+    for _, q in ipairs({ { win.partySide, PARTY_X, PARTY_W, PANEL_H }, { win.bossSide, BOSS_X, BOSS_W, BOSS_H } }) do
+        local p, px, pw, ph = q[1], q[2], q[3], q[4]
+        local t = p:CreateTexture(nil, "BORDER")
+        t:SetPoint("TOPLEFT", p, "TOPLEFT", B.inset, -B.inset)
+        t:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -B.inset, B.inset)
+        t:SetTexCoord(u0 + (px - x0 + B.inset) / sw * uw, u0 + (px - x0 + pw - B.inset) / sw * uw, v0 + B.inset / sh * vh, v0 + (ph - B.inset) / sh * vh)
+        t:SetVertexColor(1, 1, 1, 0)
+        t:Hide()
+        list[#list + 1] = t
+    end
+    win.bg = list
+    return list
+end
+-- Every frame: how much of it shows now (0: none, and nothing is made).
+function AR.BgStep(dt)
+    local B = AR.ZONE_BG
+    if not (B and win) then return false end
+    local file = AR.BgFile(S.land)
+    local out = S.state == "fight" or (S.state == "ready" and AR.Locked(AR.Bank()))
+    local want, cur = (file and out) and 1 or 0, S.bg or 0
+    if want == 0 and cur == 0 then return false end
+    local list = AR.BgMake()
+    if want == 1 and S.bgFile ~= file then
+        for _, t in ipairs(list) do t:SetTexture(file) end
+        S.bgFile = file
+    end
+    if cur ~= want then
+        cur = want > cur and min(1, cur + dt / B.rise) or max(0, cur - dt / B.fall)
+        S.bg = cur
+    end
+    -- (eased at both ends; through the vertex colour, as the fight's light)
+    local al = cur * cur * (3 - 2 * cur) * B.top
+    for _, t in ipairs(list) do
+        t:SetVertexColor(1, 1, 1, al)
+        t:SetShown(cur > 0)
+    end
+    return true
+end
 function AR.Tick(_, dt)
     if not win then return end
     S.now = (S.now or 0) + dt
     if win.heat then AR.HeatStep(dt) end
+    if AR.ZONE_BG and not S.bgDead then
+        local okB, errB = pcall(AR.BgStep, dt)
+        if not okB then
+            S.bgDead = true
+            if MinimalUIDB then MinimalUIDB.arenabgfail = tostring(errB) end
+        end
+    end
     if S.ending then
         local okE, errE = pcall(AR.EndStep, dt)
         if not okE then
