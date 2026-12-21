@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -12927,6 +12927,89 @@ check('121d the row\'s left click, the one that opens its page, takes the mark o
       ([ne1('seat[%d]' % i) for i in range(1, 4)], ne1('table3'), [ne1('after[%d]' % i) for i in range(1, 7)], [ne1('again[%d]' % i) for i in range(1, 3)], [ne1('seen[%d]' % i) for i in range(1, 5)]))
 check('121e the cards of the first hand, seated at once, are not marked; a card found after them is',
       ne1('ok5') is True and ne1('hand[1]') >= 1 and ne1('hand[2]') is None and ne1('hand[3]') is True, (ne1('ok5'), ne1('n5'), [ne1('hand[%d]' % i) for i in range(1, 4)]))
+# 122. A FOUND CARD COMES WITH AN ABILITY OF ITS OWN (0.1.1140). The player: "i feel like it's not a big balance problem to hand a random ability to a new card on acquisition?" and "no i mean an innate ability, so can't be transferred ... i don't necessarily want a new vector of ability card acquisition, i just want new cards to not completely suck".
+gq = fresh(ZB, three=False)
+ge1, gx1 = gq.eval, gq.execute
+gx1("""
+knob122 = AR.GIFT == nil
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+a.deck = {}; a.party = {}; a.back = {}
+n = 0; function count(v) return function() n = n + 1; return v end end
+o1 = AR.Add(a, { id = 103 }, true)
+off = { AR.GiftRoll(o1, count(0)) == nil, o1.gift == nil, n }
+o1.gift = "bolt"; f = AR.OfCard(o1, 1)
+off[4], off[5], off[6], off[7] = AR.Has(f, "bolt"), AR.StatOf(f, "int"), AR.GiftOf(o1) == nil, #AR.Innate(o1, 1)
+function always() return 0 end
+k = AR.KillRoll(103, always); off[8] = k ~= nil and k.gift == nil
+""")
+check('122a older checks stand with nothing drawn: no draw and no dice thrown, a found card has none, and one a card carries is not known to it',
+      ge1('knob122') is True and ge1('off[1]') is True and ge1('off[2]') is True and ge1('off[3]') == 0 and ge1('off[4]') is False and ge1('off[5]') == 5 and ge1('off[6]') is True and ge1('off[7]') == 0 and ge1('off[8]') is True,
+      [ge1('off[%d]' % i) for i in range(1, 9)])
+gq = fresh(ZB, three=False)
+ge1, gx1 = gq.eval, gq.execute
+gx1("""
+AR.GIFT = GIFT
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+a.deck = {}; a.party = {}; a.back = {}
+N = #AR.ABILS
+function at(i) return (i - 0.5) / N end
+function seq(...) local t, i = { ... }, 0; return function() i = i + 1; ROLLS = i; return t[i] or 0 end end
+knob = { GIFT.tries, GIFT.school }
+-- the draw
+c1 = AR.Add(a, { id = 103 }, true); d1 = AR.GiftRoll(c1, seq(at(4)))
+c2 = AR.Add(a, { id = 103 }, true); d2 = AR.GiftRoll(c2, seq(0.99999))
+c3 = AR.Add(a, { id = 103 }, true); d3 = AR.GiftRoll(c3, seq(0))
+draw = { d1, c1.gift, d2 == AR.ABILS[N], d3 == AR.ABILS[1], AR.GiftRoll(c1, seq(0)) == nil, c1.gift }
+-- (one its creature can do already is drawn again; with nothing else coming up, none)
+g1 = AR.Add(a, { id = 109 }, true); has109 = AR.Has(AR.OfCard(g1, 1), "guard"); dg = AR.GiftRoll(g1, seq(at(2), at(2), at(4))); again = { has109, dg, ROLLS }
+g2 = AR.Add(a, { id = 109 }, true); dn = AR.GiftRoll(g2, function() ROLLS = (ROLLS or 0) + 1; return at(2) end)
+ROLLS = 0; g3 = AR.Add(a, { id = 109 }, true); dn = AR.GiftRoll(g3, function() ROLLS = ROLLS + 1; return at(2) end); none = { dn == nil, g3.gift == nil, ROLLS }
+bad = { AR.GiftRoll(nil, always) == nil, AR.GiftOf(nil) == nil, AR.GiftOf({ gift = "nothing" }) == nil, AR.GiftOf({ gift = "strike" }) == nil, AR.GiftOf({ gift = 4 }) == nil }
+-- the card
+plain0 = AR.Add(a, { id = 103 }, true)
+f1, f0 = AR.OfCard(c1, 1), AR.OfCard(plain0, 1)
+inn = AR.Innate(c1, 1)
+rule = false; for _, r in ipairs(f1.rules or {}) do if type(r) == "table" and r.d == "bolt" then rule = true end end
+nB = #a.abils
+card = { AR.Has(f1, "bolt"), AR.Has(f0, "bolt"), f1.gift, #inn, inn[1], type(c1.ab) == "table" and #c1.ab or 0, #AR.Slotted(c1, f1), AR.AbilSlots(c1, f1), AR.AbilSlots(plain0, f0), rule }
+same = AR.AbilNew(a, "bolt"); r1, why1 = AR.AbilGive(a, same, nil, nil, c1)
+other = AR.AbilNew(a, "venom"); r2 = AR.AbilGive(a, other, nil, nil, c1)
+slot = { r1 == nil, why1, r2 == other, #c1.ab, AR.Has(AR.OfCard(c1, 1), "bolt"), AR.Has(AR.OfCard(c1, 1), "venom"), #AR.Innate(c1, 1), AR.Innate(c1, 1)[1] }
+-- the stat it goes by
+cm = AR.Add(a, { id = 103 }, true); cm.gift = "mend"; cs = AR.Add(a, { id = 103 }, true); cs.gift = "stun"
+fm, fs = AR.OfCard(cm, 1), AR.OfCard(cs, 1)
+stat = { AR.StatOf(f0, "int"), AR.StatOf(f1, "int"), AR.StatOf(f0, "spi"), AR.StatOf(fm, "spi"), AR.StatOf(fm, "int"), AR.StatOf(fs, "int"), AR.StatOf(fs, "spi"), f1.spell > f0.spell, fm.heal > f0.heal, f1.hp == f0.hp, f1.atk == f0.atk }
+AR.GIFT = { tries = 8 }; fu = AR.OfCard(c1, 1); unsch = { AR.Has(fu, "bolt"), AR.StatOf(fu, "int") }; AR.GIFT = GIFT
+-- it rises on its card
+it = AR.OwnItem(c1, "bolt", true); it.lv = 3; rise = { it.own, AR.OfCard(c1, 1).alv.bolt }
+-- found
+function always() return 0 end
+AR.KILL_ALSO = KILL_ALSO; nB = #a.abils; nD = #a.deck
+k = AR.KillRoll(103, always); kf = AR.OfCard(k, 1)
+found = { k ~= nil, k and k.gift, k and k.how, AR.Has(kf, "mend"), #a.abils - nB, #a.deck - nD, AR.StatOf(kf, "spi") }
+given = AR.Add(a, { id = 104 }, true); found[8] = given.gift == nil
+a.deck = {}; a.party = {}; a.back = {}; a.starter = nil; AR.START = START
+AR.Starter(a, AR.Pool()); hand = { #a.deck, true }
+for _, c in ipairs(a.deck) do if c.gift ~= nil then hand[2] = false end end
+""")
+check('122b the draw: any ability of them all, by the dice; kept on the card; a card that has one draws no other; one its creature can do already is drawn again, and with nothing else coming up in eight throws, none',
+      ge1('knob[1]') == 8 and ge1('knob[2]') is True and ge1('draw[1]') == 'bolt' and ge1('draw[2]') == 'bolt' and ge1('draw[3]') is True and ge1('draw[4]') is True and ge1('draw[5]') is True and ge1('draw[6]') == 'bolt'
+      and ge1('again[1]') is True and ge1('again[2]') == 'bolt' and ge1('again[3]') == 3 and ge1('none[1]') is True and ge1('none[2]') is True and ge1('none[3]') == 8 and all(ge1('bad[%d]' % i) is True for i in range(1, 6)),
+      ([ge1('draw[%d]' % i) for i in range(1, 7)], [ge1('again[%d]' % i) for i in range(1, 4)], [ge1('none[%d]' % i) for i in range(1, 4)], [ge1('bad[%d]' % i) for i in range(1, 6)]))
+check('122c it is the card\'s own: known to it, listed with what it came with, in its rules, in no slot and not in the inventory; the card has as many slots as one without, a slot still takes another ability, and the same one cannot be slotted beside it',
+      ge1('card[1]') is True and ge1('card[2]') is False and ge1('card[3]') == 'bolt' and ge1('card[4]') == 1 and ge1('card[5]') == 'bolt' and ge1('card[6]') == 0 and ge1('card[7]') == 0 and ge1('card[8]') == ge1('card[9]') and ge1('card[8]') >= 1 and ge1('card[10]') is True
+      and ge1('slot[1]') is True and ge1('slot[2]') == 'has' and ge1('slot[3]') is True and ge1('slot[4]') == 1 and ge1('slot[5]') is True and ge1('slot[6]') is True and ge1('slot[7]') == 1 and ge1('slot[8]') == 'bolt',
+      ([ge1('card[%d]' % i) for i in range(1, 11)], [ge1('slot[%d]' % i) for i in range(1, 9)]))
+check('122d the stat its ability goes by is one the card was born with: a spell brings Intellect from 5 to its Strength at least, a healing brings Spirit to 10, a blow changes neither; health and attack are as without; with that switched off the ability is known and the stat is not raised',
+      ge1('stat[1]') == 5 and ge1('stat[2]') >= 10 and ge1('stat[3]') == 5 and ge1('stat[4]') >= 10 and ge1('stat[5]') == 5 and ge1('stat[6]') == 5 and ge1('stat[7]') == 5 and all(ge1('stat[%d]' % i) is True for i in range(8, 12))
+      and ge1('unsch[1]') is True and ge1('unsch[2]') == 5,
+      ([ge1('stat[%d]' % i) for i in range(1, 12)], [ge1('unsch[%d]' % i) for i in range(1, 3)]))
+check('122e a card found by a kill has drawn one, and nothing came into the inventory with it; a card given, and the cards of the first hand, have not; both finders draw (a kill, with someone of the group; a talk)',
+      ge1('found[1]') is True and ge1('found[2]') == 'mend' and ge1('found[3]') == 'kill' and ge1('found[4]') is True and ge1('found[5]') == 0 and ge1('found[6]') == 1 and ge1('found[7]') >= 10 and ge1('found[8]') is True
+      and ge1('hand[1]') >= 1 and ge1('hand[2]') is True and SRC.count('pcall(AR.GiftRoll, card, roll)') == 2,
+      ([ge1('found[%d]' % i) for i in range(1, 9)], [ge1('hand[%d]' % i) for i in range(1, 3)], SRC.count('pcall(AR.GiftRoll, card, roll)')))
+check('122f it rises with use on its own card, as what a card came with does',
+      ge1('rise[1]') is True and ge1('rise[2]') == 3, [ge1('rise[%d]' % i) for i in range(1, 3)])
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

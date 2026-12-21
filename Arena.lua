@@ -3348,6 +3348,18 @@ function AR.OfCard(card, k)
     elseif plain(card.id) then f = AR.Fighter(card.id, k, true, card.l, card.fa) end
     if not f then return nil end
     if f.fa and card.fa ~= f.fa then AR.FolkKeep(card, f.fa) end
+    -- (the ability it was found with: its own, and the stat that goes by is
+    -- one it was born with. AR.GIFT)
+    local gift = AR.GiftOf(card)
+    if gift then
+        local ab = AR.ABIL[gift]
+        if not f.keys[ab.key] then f.keys[ab.key], f.gift = true, gift end
+        if AR.GIFT.school and type(f.born) == "table" then
+            local st = AR.AbilStat(ab)
+            if st == "int" then f.born.int = max(f.born.int, AR.ORDINARY, f.born.str)
+            elseif st == "spi" then f.born.spi = max(f.born.spi, AR.ORDINARY) end
+        end
+    end
     local q, tier = AR.TierOf(card)
     local lv = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1))
     -- (the points placed on it, and what it was found with: AR.VARY)
@@ -4865,6 +4877,46 @@ function AR.SetLabel(card, s)
     card.label = l
     return true, l
 end
+-- A FOUND CARD COMES WITH AN ABILITY OF ITS OWN (0.1.1140; `AR.GIFT =
+-- nil`: none drawn, and one a card carries is not known to it). The
+-- player, of a new card: "i feel like it's not a big balance problem to
+-- hand a random ability to a new card on acquisition?", and, offered one
+-- in a slot: "no i mean an innate ability, so can't be transferred ... i
+-- don't necessarily want a new vector of ability card acquisition, i just
+-- want new cards to not completely suck". So a card that is FOUND (a kill,
+-- a talk, someone of the group) draws one ability of them all
+-- (`card.gift`, kept with the card): its own, as what its creature can do
+-- is. It takes no slot, is never in the inventory, cannot be moved, rises
+-- with use on this card (AR.OwnItem) and is lost with the card (0.1.1039).
+-- Claude's, each told: any of them all, evenly, as a won fight gives (one
+-- the card's creature can do already is drawn again, `tries` times); every
+-- found card draws, also one whose creature can do something; the stat its
+-- ability goes by is one the card was born with, as for one talked to
+-- (`school`: a card of Intellect 5 drawn a spell would hold a dud); not the
+-- first hand (each of those has one in its slot), not an earned card or a
+-- faction's hero (those are made, not found), not a card already in a deck.
+AR.GIFT = { tries = 8, school = true }
+function AR.GiftOf(card)
+    if not AR.GIFT or type(card) ~= "table" then return nil end
+    local d = card.gift
+    return (str(d) and AR.ABIL[d] and AR.ABIL[d].key) and d or nil
+end
+-- The draw, once: the ability, or nil (none drawn, or it has one).
+function AR.GiftRoll(card, roll)
+    local G = AR.GIFT
+    if not G or type(card) ~= "table" or card.gift ~= nil then return nil end
+    roll = roll or math.random
+    local f = AR.OfCard(card, 1)
+    if not f then return nil end
+    for _ = 1, plain(G.tries) and G.tries or 1 do
+        local d = AR.ABILS[min(#AR.ABILS, floor(roll() * #AR.ABILS) + 1)]
+        if d and not AR.Has(f, d) then
+            card.gift = d
+            return d
+        end
+    end
+    return nil
+end
 -- A CARD NOT LOOKED AT YET (0.1.1137; `AR.UNSEEN = nil`: no card is
 -- marked and none shows). The player: "let's highlight new cards in the
 -- deck when they haven't been left-clicked in the roster yet". So a card
@@ -5939,6 +5991,7 @@ local function killCard(a, id, f, roll)
     local q, lucky = AR.FindTier(a, roll, how and how.floor or 1)
     local card = AR.Add(a, pal and { pc = pal, q = q } or { id = id, q = q })
     card.how, card.at = pal and "group" or "kill", AR.Where()
+    pcall(AR.GiftRoll, card, roll)
     AR.Tell(card, lucky)
     return card
 end
@@ -5980,6 +6033,7 @@ function AR.TalkRoll(id, roll)
     local q, lucky = AR.FindTier(a, roll, 1)
     local card = AR.Add(a, { id = id, l = f.lvl, q = q })
     card.how, card.at = "talk", AR.Where()
+    pcall(AR.GiftRoll, card, roll)
     AR.Tell(card, lucky)
     return card
 end
