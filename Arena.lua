@@ -9450,10 +9450,8 @@ local function place(c)
     c:ClearAllPoints()
     -- (a scaled frame's place is counted in its own units)
     local x, y, k = cardAt(c.i)
-    -- (c.tiltX, c.tiltY: its lean to the mouse, AR.TILT)
-    c:SetPoint("TOPLEFT", win, "TOPLEFT", x / k + c.dx + (c.tiltX or 0), -(y / k) + c.dy + c.lift + (c.rise or 0) + (c.lvUp or 0) + (c.tiltY or 0))
+    c:SetPoint("TOPLEFT", win, "TOPLEFT", x / k + c.dx, -(y / k) + c.dy + c.lift + (c.rise or 0) + (c.lvUp or 0))
 end
-AR.PlaceCard = place
 local function setHealth(c, hp)
     local share = c.f and c.f.hp > 0 and max(0, min(1, hp / c.f.hp)) or 0
     c.hpFill:SetWidth(max(0.5, c.hpW * share))
@@ -11015,173 +11013,24 @@ function AR.HomeGo(list)
     AR.HomeStep(0)
     return true
 end
--- THE OPEN CARD OF THE PARTY SHINES (0.1.1153; `AR.SHINE = nil`: no light).
--- The player: "same for when i have a card selected in my hand, let's
--- "lift" it a little (it looks like you're already kind of doing that) but
--- also make it glossy/shiny like we do the profession level-up pills in
--- FCT in meniscus". The light of a skill-up's pill (Loot.lua,
--- L.SkillLight: the same picture, width, brightness and pace): it comes up
--- off the card's left edge, crosses it and goes out off its right. Here it
--- comes again every `every` seconds while the page is open (Claude's; a
--- pill lives five seconds, a page stays). The lift is the one there was
--- (8, between fights; in a fight a raised card is the one whose turn it
--- is, so none there), the light in a fight too.
-AR.SHINE = { w = 46, a = 0.55, into = 0.15, cross = 0.8, out = 0.2, every = 4, inset = 3, tall = 1.4, level = 12 }
--- Where the light is `t` seconds after the page opened, on a card `full`
--- wide: its middle from the left edge and its brightness; nothing while it
--- is out.
-function AR.ShineAt(t, full)
-    local SH = AR.SHINE
-    if not SH or not plain(t) or not plain(full) then return nil end
-    local s = t % SH.every
-    local whole = SH.into + SH.cross + SH.out
-    if s >= whole then return nil end
-    local x0, x1 = -(SH.w / 2 + 7), full + SH.w / 2 + 7
-    if s < SH.into then return x0, SH.a * s / SH.into end
-    if s < SH.into + SH.cross then
-        local k = (s - SH.into) / SH.cross
-        return x0 + (x1 - x0) * k * k * (3 - 2 * k), SH.a
-    end
-    return x1, SH.a * (whole - s) / SH.out
-end
--- A card's light: kept inside the card's edge.
-function AR.ShineMake(c)
-    local SH = AR.SHINE
-    local clip = CreateFrame("Frame", nil, c)
-    clip:SetPoint("TOPLEFT", c, "TOPLEFT", SH.inset, -SH.inset)
-    clip:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -SH.inset, SH.inset)
-    clip:SetFrameLevel(c:GetFrameLevel() + SH.level)
-    clip:SetClipsChildren(true)
-    local tx = clip:CreateTexture(nil, "OVERLAY")
-    tx:SetTexture(MEDIA .. "spot.tga")
-    tx:SetBlendMode("ADD")
-    tx:SetSize(SH.w, (c:GetHeight() or 200) * SH.tall)
-    tx:SetVertexColor(1, 1, 1, 0)
-    clip:Hide()
-    c.shine = { clip = clip, tx = tx, t = 0 }
-    return c.shine
-end
--- THE OPEN CARD LEANS TO THE MOUSE UNDER A FIXED LIGHT (0.1.1155, made
--- over in 0.1.1156; `AR.TILT = nil`: none). The player, with a picture of
--- the open card and its light: "any way to make this interactive? like,
--- have the card rock/lean towards an edge depending on where the mouse is
--- when the mouse is near it, and have the reflection react accordingly? or
--- is that too much?" READ in the game's notes: nothing turns a FRAME in
--- depth. One texture can be skewed by its corners (SetVertexOffset,
--- SimpleTextureBaseAPIDocumentation) and turned flat (SetRotation); a card
--- is a frame of frames, words and a picture of a creature, and those would
--- stay square. So the lean is made of what can be had. 0.1.1155: every
--- card of the board within 60 of the mouse moved 3 toward it, its creature
--- turned 0.3, the light stood UNDER the mouse, leaning with its height,
--- and a shade lay at the side away from the mouse. SEEN, the player:
--- "that's a little too much movement and the reflection seems... rubbery.
--- there should be a "fixed" light source effect. it should only
--- reflect/move if it's "selected" and the panel is shown on the left, and
--- we need to highlight the card in some way in both the roster and on
--- board when the panel is shown". So now (the numbers Claude's): ONLY the
--- party's card whose page is open, between fights, with the mouse on it
--- or within `near`: (1) it moves up to `shift` toward the mouse, (2) its
--- creature turns up to `turn` to that side, (3) the light comes from one
--- place (`from`: up and to the left, a direction of length 1): the bright
--- band stands upright at the card's middle and slides AGAINST the lean,
--- up to `reach` of the card's width, brighter as the card leans to the
--- light (`lit`: its share when flat), and (4) the shade lies at the corner
--- away from the light, always there, and only as the card leans away from
--- it. Eased (`ease` a second). The crossing light waits while the mouse
--- is by and comes `every` seconds after it has gone. In a fight nothing
--- leans (a card moves by its turn there).
-AR.TILT = { near = 24, shift = 1.5, turn = 0.15, light = 0.42, lit = 0.7, reach = 0.3, shade = 0.26, wide = 1.7, ease = 14, rest = 0.004, from = { -0.6, 0.8 } }
--- How a card leans: the mouse and the card's edges in one measure. Hands
--- back how far to each side (-1 left or down to 1 right or up, already
--- less for a mouse that is only near) and how near (1 on the card, 0 from
--- `near` away).
-function AR.TiltOf(mx, my, l, r, t, b)
-    local TL = AR.TILT
-    if not TL or not (plain(mx) and plain(my) and plain(l) and plain(r) and plain(t) and plain(b)) then return 0, 0, 0 end
-    local hw, hh = (r - l) / 2, (t - b) / 2
-    if hw <= 0 or hh <= 0 then return 0, 0, 0 end
-    local dx, dy = mx - (l + r) / 2, my - (t + b) / 2
-    local s = max(0, 1 - max(0, abs(dx) - hw, abs(dy) - hh) / TL.near)
-    return max(-1, min(1, dx / hw)) * s, max(-1, min(1, dy / hh)) * s, s
-end
--- A lean put on a card: its place and its creature's turn.
-function AR.TiltSet(c, x, y, s)
-    local TL = AR.TILT
-    local q = c.tilt
-    if not q then
-        q = {}
-        c.tilt = q
-    end
-    q.x, q.y, q.s = x, y, s
-    local k = TL and TL.shift or 0
-    c.tiltX, c.tiltY = x * k, y * k
-    -- (a card held somewhere of its own is not put back on the board)
-    if c.i and not c.free then AR.PlaceCard(c) end
-    local m = c.model
-    if m and type(m.SetFacing) == "function" then pcall(m.SetFacing, m, AR.TURN + x * (TL and TL.turn or 0)) end
-    if x == 0 and y == 0 and s == 0 then c.tilt, c.tiltX, c.tiltY = nil, nil, nil end
-end
--- Every frame: the open card toward the mouse; any other, and it too
--- once the mouse or the page has gone, back.
-function AR.TiltStep(dt)
-    local TL, list = AR.TILT, AR.Cards
-    if not list then return end
-    local cx, cy
-    if TL and S.state == "ready" and GetCursorPosition and win and win:IsShown() then
-        cx, cy = GetCursorPosition()
-        if not (plain(cx) and plain(cy)) then cx = nil end
-    end
-    for i = 1, #list do
-        local c = list[i]
-        local q = c.tilt
-        local tx, ty, ts = 0, 0, 0
-        -- (only the party's card whose page is open)
-        local card = i <= AR.PARTY and S.cards and S.cards[i] or nil
-        local open = S.pin ~= nil and card ~= nil and card.u == S.pin
-        if cx and open and c.f and not c.free and c:IsShown() and type(c.GetLeft) == "function" and type(c.GetEffectiveScale) == "function" then
-            local k, l, r, t, b = c:GetEffectiveScale(), c:GetLeft(), c:GetRight(), c:GetTop(), c:GetBottom()
-            if plain(k) and k > 0 then
-                -- (its own lean is not counted into where it stands)
-                local ox, oy = c.tiltX or 0, c.tiltY or 0
-                if plain(l) and plain(r) and plain(t) and plain(b) then tx, ty, ts = AR.TiltOf(cx / k, cy / k, l - ox, r - ox, t - oy, b - oy) end
-            end
-        end
-        if q or ts > 0 then
-            if not TL then
-                AR.TiltSet(c, 0, 0, 0)
-            else
-                local e = min(1, max(0, dt or 0) * TL.ease)
-                local x, y, s = (q and q.x or 0), (q and q.y or 0), (q and q.s or 0)
-                x, y, s = x + (tx - x) * e, y + (ty - y) * e, s + (ts - s) * e
-                if ts == 0 and abs(x) < TL.rest and abs(y) < TL.rest and s < TL.rest then x, y, s = 0, 0, 0 end
-                AR.TiltSet(c, x, y, s)
-            end
-        end
-    end
-end
--- The light of a leaning card `full` wide and `high` tall, the lamp in
--- its one place: the band's middle from the left edge and its brightness;
--- then the shade's middle (from the left edge, and up from the middle:
--- the corner away from the lamp) and its strength.
-function AR.TiltLight(q, full, high)
-    local TL = AR.TILT
-    if not TL or type(q) ~= "table" or not plain(q.s) or q.s <= 0 or not plain(full) or not plain(high) then return nil end
-    local L = TL.from
-    -- (how far it leans to the lamp: -1 away, 1 toward)
-    local d = max(-1, min(1, q.x * L[1] + q.y * L[2]))
-    return full * (0.5 - q.x * TL.reach), TL.light * max(0, q.s * TL.lit + d * (1 - TL.lit)),
-        L[1] < 0 and full or 0, L[2] > 0 and -high / 2 or high / 2, TL.shade * max(0, -d)
-end
--- THE OPEN CARD IS FRAMED ON THE BOARD (0.1.1156; `AR.OPEN_CARD = nil`:
--- none). The player: "we need to highlight the card in some way in both
--- the roster and on board when the panel is shown". In the deck its row is
--- ringed in white (AR.OPEN_ROW, 0.1.1153); on the board it had its lift
--- and its light. Now a white frame stands around it, a gap off its own
--- edge (which is its tier's colour, and a Common's is nearly white), in a
--- fight too. `out`: how far the frame reaches past the card, `ring` its
--- width. A frame under the card, so nothing of it lies on the card. The
--- look is Claude's.
-AR.OPEN_CARD = { out = 5, ring = 2, a = 0.95 }
+-- THE OPEN CARD HAS A GOLDEN FRAME; ITS LIGHT AND ITS LEAN ARE GONE
+-- (0.1.1157; `AR.OPEN_CARD = nil`: no frame). What was tried, and is in
+-- the tags `stage/before-glare-removed` and before: a light crossing the
+-- open card every four seconds (0.1.1153: "glossy/shiny like we do the
+-- profession level-up pills"), every card leaning to the mouse with the
+-- light under it (0.1.1155: "have the card rock/lean towards an edge
+-- depending on where the mouse is ... and have the reflection react
+-- accordingly"), then only the open card, half as far, under a light in
+-- one place, and a white frame around it (0.1.1156). The player: "let's
+-- remove the glare and just add maybe a golden border to the card that's
+-- selected, and remove the movement. essentially revert all the work we
+-- did on the card highlighting; it didn't turn out the way i'd hoped."
+-- So: no light, no lean (their code is taken out, not switched off), the
+-- lift of before 0.1.1153 as it was, and the frame of 0.1.1156 in gold.
+-- A frame under the card reaching `out` past it, `ring` wide, so a gap
+-- stays between it and the card's own edge (its tier's colour). In a
+-- fight too. The gap and the widths are Claude's.
+AR.OPEN_CARD = { out = 5, ring = 2, a = 1 }
 function AR.OpenRing(c, on)
     local O = AR.OPEN_CARD
     local r = c.openRing
@@ -11190,7 +11039,7 @@ function AR.OpenRing(c, on)
         r:SetPoint("TOPLEFT", c, "TOPLEFT", -O.out, O.out)
         r:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", O.out, -O.out)
         r:SetFrameLevel(max(0, c:GetFrameLevel() - 1))
-        ns.RoundedRect(r, 0, 0, 11 + O.out, T.text[1], T.text[2], T.text[3], O.a)
+        r.paint = ns.RoundedRect(r, 0, 0, 11 + O.out, GOLD[1], GOLD[2], GOLD[3], O.a)
         ns.RoundedRect(r, 1, O.ring, 11 + O.out - O.ring, FILL[1], FILL[2], FILL[3], 1)
         c.openRing = r
     end
@@ -11210,81 +11059,15 @@ function AR.OpenStep()
         end
     end
 end
--- Every frame: the light on the party's card whose page is open: its
--- crossing light, or the lamp's while it leans to the mouse (AR.TILT);
--- none on the others.
-function AR.ShineStep(dt)
-    local SH, list = AR.SHINE, AR.Cards
-    if not list then return end
-    for i = 1, AR.PARTY do
-        local c = list[i]
-        if c then
-            local card = S.cards and S.cards[i] or nil
-            local open = SH and S.pin ~= nil and card ~= nil and card.u == S.pin and c.f ~= nil and c:IsShown()
-            local q = SH and AR.TILT and c.tilt or nil
-            local by = q ~= nil and q.s > 0 and c.f ~= nil and c:IsShown()
-            local on = open or by
-            local sh = c.shine
-            if on and not sh then sh = AR.ShineMake(c) end
-            if sh then
-                if not on then
-                    if sh.on then
-                        sh.on, sh.by = nil, nil
-                        sh.clip:Hide()
-                    end
-                else
-                    if not sh.on then
-                        sh.on, sh.u, sh.t = true, open and card.u or nil, 0
-                        sh.clip:Show()
-                    elseif open and sh.u ~= card.u then
-                        sh.u, sh.t = card.u, 0
-                    elseif not open then
-                        sh.u = nil
-                    elseif by then
-                        -- (the crossing waits while the mouse is by)
-                        sh.t = SH.into + SH.cross + SH.out
-                    else
-                        sh.t = sh.t + (dt or 0)
-                    end
-                    sh.by = by or nil
-                    local full, high = (c:GetWidth() or 0) - 2 * SH.inset, (c:GetHeight() or 200) - 2 * SH.inset
-                    local x, al, dx, dy, dark
-                    if by then x, al, dx, dy, dark = AR.TiltLight(q, full, high) else x, al = AR.ShineAt(sh.t, full) end
-                    if x then
-                        sh.tx:ClearAllPoints()
-                        sh.tx:SetPoint("CENTER", sh.clip, "LEFT", x, 0)
-                        sh.tx:SetVertexColor(1, 1, 1, al)
-                    else
-                        sh.tx:SetVertexColor(1, 1, 1, 0)
-                    end
-                    if dark and dark > 0 then
-                        local d = sh.shade
-                        if not d then
-                            d = sh.clip:CreateTexture(nil, "ARTWORK")
-                            d:SetTexture(MEDIA .. "spot.tga")
-                            d:SetVertexColor(0, 0, 0, 0)
-                            sh.shade = d
-                        end
-                        d:SetSize(full * AR.TILT.wide, high * AR.TILT.wide)
-                        d:ClearAllPoints()
-                        d:SetPoint("CENTER", sh.clip, "LEFT", dx, dy)
-                        d:SetVertexColor(0, 0, 0, dark)
-                        d:Show()
-                    elseif sh.shade then
-                        sh.shade:Hide()
-                    end
-                end
-            end
-        end
-    end
-end
 -- THE CARD WHOSE PAGE IS OPEN (0.1.1153; `AR.OPEN_ROW = nil`: no mark).
 -- The player, with a picture of the deck: "if a card panel is open on the
 -- left, we need a highlight (in the deck) around the card that's opened".
--- Its row is ringed in white and its ground is lighter; a card of the
--- party keeps its blue dots under the white ring. White and how much
--- lighter: Claude's.
-AR.OPEN_ROW = { fill = 0.06, ring = 0.95 }
+-- Its row is ringed and its ground is lighter; a card of the party keeps
+-- its blue dots under the ring. How much lighter: Claude's. The ring was
+-- white until 0.1.1157; gold since, as the frame around the card on the
+-- board is (AR.OPEN_CARD: "a golden border to the card that's selected";
+-- that the ROW follows is Claude's. `gold = nil`: white).
+AR.OPEN_ROW = { fill = 0.06, ring = 0.95, gold = true }
 function AR.RowPaint(b)
     local O = AR.OPEN_ROW
     local open = O and b.card and S.pin ~= nil and b.card.u == S.pin
@@ -11295,8 +11078,12 @@ function AR.RowPaint(b)
     local t = fresh and AR.UNSEEN.tint or nil
     b.fill(v + (t and t[1] or 0), v + (t and t[2] or 0), v + 0.01 + (t and t[3] or 0), 1)
     if b.newBar then b.newBar:SetShown(fresh) end
-    if open then b.edge(T.text[1], T.text[2], T.text[3], O.ring)
-    else b.edge(T.accent[1], T.accent[2], T.accent[3], b.seated and 0.9 or 0) end
+    if open then
+        local rc = O.gold and GOLD or T.text
+        b.edge(rc[1], rc[2], rc[3], O.ring)
+    else
+        b.edge(T.accent[1], T.accent[2], T.accent[3], b.seated and 0.9 or 0)
+    end
     local g = b.seated and T.accent or (b.over and T.text or T.textDim)
     for _, d in ipairs(b.grip.dots) do d:SetVertexColor(g[1], g[2], g[3], (b.seated or b.over) and 1 or 0.55) end
 end
@@ -16088,11 +15875,8 @@ function AR.Tick(_, dt)
         local okL = pcall(AR.EliteStep, dt)
         if not okL then S.elite = nil end
     end
-    -- (the open card of the party: its frame, AR.OPEN_CARD; its lean to
-    -- the mouse, AR.TILT; then its light, AR.SHINE)
+    -- (the open card of the party: its frame, AR.OPEN_CARD)
     pcall(AR.OpenStep)
-    pcall(AR.TiltStep, dt)
-    pcall(AR.ShineStep, dt)
     -- (the exhausted on their way back to the deck: AR.HOME)
     if S.home then
         local okH = pcall(AR.HomeStep, dt)
