@@ -359,7 +359,7 @@ def fresh(before='', three=True, dice=False):
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -10098,12 +10098,13 @@ AR.KILL_ALSO = KILL_ALSO; nA, nW = #a.abils, #a.arms; new = { AR.KillRoll(103, a
 AR.KILL_ALSO = nil; nW = #a.arms; bare = { AR.KillRoll(103, always) }; bareGot = { bare[1] ~= nil, bare[2] == nil, bare[3] == nil, #a.abils - nA, #a.arms - nW }
 AR.KILL_ALSO = KILL_ALSO
 AR.WIN_ABIL = WIN_ABIL
-ch = { AR.WinChance(1), AR.WinChance(0.5), AR.WinChance(0), AR.WinChance(nil), AR.WinChance(7), AR.WinChance(-3), AR.WinChance(0.9), AR.WinChance(0.25) }
+ch = { AR.WinChance(1), AR.WinChance(0.5), AR.WinChance(0), AR.WinChance(nil), AR.WinChance(7), AR.WinChance(-3), AR.WinChance(0.9), AR.WinChance(0.25), AR.WinChance(0.75) }
+AR.WIN_ABIL = { least = 0.1, most = 0.5 }; chLine = { AR.WinChance(1), AR.WinChance(0.5), AR.WinChance(0) }; AR.WIN_ABIL = WIN_ABIL
 n = 0; function count(v) return function() n = n + 1; return v end end
 nA = #a.abils; PRINTS = {}
 lost = AR.WinFind(a, { won = false }, 0.5, count(0)); lostN = n; n = 0
-over = AR.WinFind(a, { won = true }, 0.5, count(0.25)); overN = n; n = 0
-under = AR.WinFind(a, { won = true }, 0.5, count(0.2499)); underN = n; n = 0
+over = AR.WinFind(a, { won = true }, 0.5, count(0.1667)); overN = n; n = 0
+under = AR.WinFind(a, { won = true }, 0.5, count(0.1666)); underN = n; n = 0
 first = AR.WinFind(a, { won = true }, 0, count(0)); seq = { 0.0, 0.99999 }; i = 0; last = AR.WinFind(a, { won = true }, 0, function() i = i + 1; return seq[i] end)
 got = { lost == nil, over == nil, under ~= nil and under.lv == 1 and a.abils[nA + 1] == under, first.d == AR.ABILS[1], last.d == AR.ABILS[#AR.ABILS], #a.abils - nA, #PRINTS, lostN, overN, underN }
 bad = { AR.WinFind(nil, { won = true }, 0, always) == nil, AR.WinFind(a, nil, 0, always) == nil }
@@ -10121,13 +10122,14 @@ AR.WinFind = function() error("boom") end; mid3 = fight(true); end3 = { S.state,
 AR.WinFind, AR.TellAbil = FIND, TELL
 """)
 check('88a a kill throws for its card and nothing else: no ability (0.1.1098) and no weapon (0.1.1099); the older checks keep the throws of before, and no ability from a win',
-      we8('knob88[1]') is False and we8('knob88[2]') is False and we8('knob88[3]') == 0.10 and we8('knob88[4]') == 0.40 and we8('knob88[5]') is True and we8('knob88[6]') == 0
+      we8('knob88[1]') is False and we8('knob88[2]') is False and abs(we8('knob88[3]') - 1 / 15) < 1e-9 and abs(we8('knob88[4]') - 1 / 3) < 1e-9 and abs(we8('WIN_ABIL.even') - 1 / 6) < 1e-9 and we8('knob88[5]') is True and we8('knob88[6]') == 0
       and all(we8('oldGot[%d]' % i) is True for i in range(1, 4)) and all(we8('newGot[%d]' % i) is True for i in range(1, 4)) and we8('newGot[4]') == 0 and we8('newGot[5]') == 0
       and all(we8('bareGot[%d]' % i) is True for i in range(1, 4)) and we8('bareGot[4]') == 0 and we8('bareGot[5]') == 0,
       ([we8('knob88[%d]' % i) for i in range(1, 7)], [we8('oldGot[%d]' % i) for i in range(1, 4)], [we8('newGot[%d]' % i) for i in range(1, 6)], [we8('bareGot[%d]' % i) for i in range(1, 6)]))
-check('88b how often a win gives an ability (0.1.1136: more often, "it feels like i\'m not getting anything"): 1 in 10 where the win was sure, 1 in 4 where it was even, 2 in 5 where it looked lost; more, the less likely the win',
-      abs(we8('ch[1]') - 0.10) < 1e-9 and abs(we8('ch[2]') - 0.25) < 1e-9 and abs(we8('ch[3]') - 0.40) < 1e-9 and we8('ch[4]') == we8('ch[2]') and we8('ch[5]') == we8('ch[1]') and we8('ch[6]') == we8('ch[3]') and we8('ch[1]') < we8('ch[7]') < we8('ch[2]') < we8('ch[8]') < we8('ch[3]'),
-      [we8('ch[%d]' % i) for i in range(1, 9)])
+check('88b how often a win gives an ability (the player\'s own numbers: "let\'s do 1 in 15, 1 in 6, 1 in 3."): 1 in 15 where the win was sure, 1 in 6 where it was even, 1 in 3 where it looked lost; straight between each two of them; more, the less likely the win; with no number for the even fight, halfway',
+      abs(we8('ch[1]') - 1 / 15) < 1e-9 and abs(we8('ch[2]') - 1 / 6) < 1e-9 and abs(we8('ch[3]') - 1 / 3) < 1e-9 and we8('ch[4]') == we8('ch[2]') and we8('ch[5]') == we8('ch[1]') and we8('ch[6]') == we8('ch[3]') and we8('ch[1]') < we8('ch[7]') < we8('ch[2]') < we8('ch[8]') < we8('ch[3]')
+      and abs(we8('ch[8]') - 0.25) < 1e-9 and abs(we8('ch[9]') - (1 / 15 + 1 / 6) / 2) < 1e-9 and abs(we8('chLine[1]') - 0.1) < 1e-9 and abs(we8('chLine[2]') - 0.3) < 1e-9 and abs(we8('chLine[3]') - 0.5) < 1e-9,
+      ([we8('ch[%d]' % i) for i in range(1, 10)], [we8('chLine[%d]' % i) for i in range(1, 4)]))
 check('88c a fight\'s own throw: none for a fight lost; a win under the chance puts an ability in the inventory at level 1, any of them all, and says nothing yet; with the chance at nothing no dice are thrown',
       all(we8('got[%d]' % i) is True for i in range(1, 6)) and we8('got[6]') == 3 and we8('got[7]') == 0 and we8('got[8]') == 0 and we8('got[9]') == 1 and we8('got[10]') == 2 and we8('bad[1]') is True and we8('bad[2]') is True and we8('off[1]') is True and we8('off[2]') == 0,
       ([we8('got[%d]' % i) for i in range(1, 11)], we8('bad[1]'), we8('bad[2]'), we8('off[1]'), we8('off[2]')))
@@ -12866,6 +12868,65 @@ check('120e on screen "spent" is left to a card given up: no line says it of a c
       xe0('fallWords') == 'Rat falls.' and set(said) == set(['"Spent, it gives "', '"Spent: "', '" is spent: "', '"inventoried, not spent"', '"spent"']) and 'in a fight you lose it is exhausted.' in G120 and 'you lose it is spent' not in G120,
       (xe0('fallWords'), sorted(said)))
 
+# 121. A CARD NOT LOOKED AT YET STANDS OUT IN THE DECK (0.1.1137). The player: "let's highlight new cards in the deck when they haven't been left-clicked in the roster yet".
+nq = fresh(ZB, three=False)
+ne1, nx1 = nq.eval, nq.execute
+nx1("""
+knob121 = AR.UNSEEN == nil
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); TL = AR.Tiles
+a.deck = {}; a.party = {}; a.back = {}
+o1 = AR.Add(a, { id = 103 }, true); was = o1.new == nil; o1.new = true; AR:Refresh()
+off = { was, TL[1].newBar == nil, TL[1].fill.c[1] == TL[1].fill.c[2], AR.IsUnseen(o1) }
+""")
+check('121a older checks stand with no card marked: none is, no bar is made, and even a card that carries the mark has its row\'s ground as before',
+      ne1('knob121') is True and ne1('off[1]') is True and ne1('off[2]') is True and ne1('off[3]') is True and ne1('off[4]') is False, [ne1('off[%d]' % i) for i in range(1, 5)])
+nq = fresh(ZB, three=False)
+ne1, nx1 = nq.eval, nq.execute
+nx1("""
+AR.UNSEEN = UNSEEN
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); TL = AR.Tiles
+a.deck = {}; a.party = {}; a.back = {}
+old = AR.Add(a, { id = 103 }, true); old.new = nil
+c1 = AR.Add(a, { id = 104 }); c2 = AR.Add(a, { id = 105 }, true); c3 = AR.Add(a, { id = 106 })
+made = { c1.new == true, c2.new == true, c3.new == true, AR.IsUnseen(old), AR.IsUnseen(c1), AR.IsUnseen(nil), AR.IsUnseen({ new = 1 }) }
+AR:Refresh()
+function row(card) for _, b in ipairs(TL) do if b.shown and b.card == card then return b end end end
+function look(card) local b = row(card); return { b.newBar.shown, b.fill.c[1] - b.fill.c[3], b.fill.c[1], b.fill.c[2] } end
+l0, l1 = look(old), look(c1)
+tint = { UNSEEN.tint[1], UNSEEN.tint[2], UNSEEN.tint[3], UNSEEN.bar, row(c1).newBar.w, row(c1).newBar.ctex[1] > row(c1).newBar.ctex[3] }
+-- under the mouse it is still marked
+b1 = row(c1); b1.scripts.OnEnter(b1); over = look(c1); b1.scripts.OnLeave(b1)
+-- the right click seats it and leaves the mark
+b2 = row(c2); b2.scripts.OnClick(b2, "RightButton"); seat = { c2.new == true, look(c2)[1], row(c2).seated }
+b2 = row(c2); b2.scripts.OnClick(b2, "RightButton")
+-- a click on the table leaves it
+AR.Seat(a, c3.u); AR:Refresh(); if S.state == "ready" then AR:Pick(1) end; table3 = c3.new == true; S.pin = nil; AR:Refresh()
+-- the left click opens its page and takes the mark off: that card's only
+b1 = row(c1); b1.scripts.OnClick(b1, "LeftButton")
+after = { c1.new == nil, S.pin == c1.u, look(c1)[1], look(c1)[2], c2.new == true, look(c2)[1] }
+b1 = row(c1); b1.scripts.OnClick(b1, "LeftButton"); again = { c1.new == nil, S.pin == nil }
+seen = { AR.SeenNow(c1), AR.SeenNow(c2), c2.new == nil, AR.SeenNow(nil) }
+-- the first hand is seated at once and is not marked; a card found after it is
+a.deck = {}; a.party = {}; a.back = {}; a.starter = nil; AR.START = START
+ok5, n5 = pcall(AR.Starter, a, AR.Pool()); hand = { #a.deck }
+for _, c in ipairs(a.deck) do if c.new ~= nil then hand[2] = true end end
+later = AR.Add(a, { id = 103 }); hand[3] = later.new == true
+""")
+check('121b a card that comes into the deck is marked, found or given; one from before is not; the mark is on the card itself (kept with it)',
+      all(ne1('made[%d]' % i) is True for i in (1, 2, 3, 5)) and all(ne1('made[%d]' % i) is False for i in (4, 6, 7)),
+      [ne1('made[%d]' % i) for i in range(1, 8)])
+check('121c its row shows it: a gold bar at the left end and a ground leaning to gold; a card looked at has neither; under the mouse the mark stays',
+      ne1('l0[1]') is False and abs(ne1('l0[2]') + 0.01) < 1e-9 and ne1('l1[1]') is True and abs(ne1('l1[2]') - (ne1('tint[1]') - ne1('tint[3]') - 0.01)) < 1e-9
+      and abs(ne1('l1[3]') - ne1('l0[3]') - ne1('tint[1]')) < 1e-9 and abs(ne1('l1[4]') - ne1('l0[4]') - ne1('tint[2]')) < 1e-9 and ne1('tint[1]') > ne1('tint[2]') > ne1('tint[3]') >= 0
+      and ne1('tint[5]') == ne1('tint[4]') and ne1('tint[6]') is True and ne1('over[1]') is True and ne1('over[3]') > ne1('l1[3]'),
+      ([ne1('l0[%d]' % i) for i in range(1, 5)], [ne1('l1[%d]' % i) for i in range(1, 5)], [ne1('tint[%d]' % i) for i in range(1, 7)], [ne1('over[%d]' % i) for i in range(1, 5)]))
+check('121d the row\'s left click, the one that opens its page, takes the mark off that card and no other; the right click that seats it does not, nor a click on it on the table',
+      ne1('seat[1]') is True and ne1('seat[2]') is True and ne1('seat[3]') is True and ne1('table3') is True
+      and ne1('after[1]') is True and ne1('after[2]') is True and ne1('after[3]') is False and abs(ne1('after[4]') + 0.01) < 1e-9 and ne1('after[5]') is True and ne1('after[6]') is True
+      and ne1('again[1]') is True and ne1('again[2]') is True and ne1('seen[1]') is False and ne1('seen[2]') is True and ne1('seen[3]') is True and ne1('seen[4]') is False,
+      ([ne1('seat[%d]' % i) for i in range(1, 4)], ne1('table3'), [ne1('after[%d]' % i) for i in range(1, 7)], [ne1('again[%d]' % i) for i in range(1, 3)], [ne1('seen[%d]' % i) for i in range(1, 5)]))
+check('121e the cards of the first hand, seated at once, are not marked; a card found after them is',
+      ne1('ok5') is True and ne1('hand[1]') >= 1 and ne1('hand[2]') is None and ne1('hand[3]') is True, (ne1('ok5'), ne1('n5'), [ne1('hand[%d]' % i) for i in range(1, 4)]))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

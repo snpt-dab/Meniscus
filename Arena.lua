@@ -4865,6 +4865,25 @@ function AR.SetLabel(card, s)
     card.label = l
     return true, l
 end
+-- A CARD NOT LOOKED AT YET (0.1.1137; `AR.UNSEEN = nil`: no card is
+-- marked and none shows). The player: "let's highlight new cards in the
+-- deck when they haven't been left-clicked in the roster yet". So a card
+-- that comes into the deck is marked (`card.new`, kept with it over a
+-- reload), its row in the deck stands on a ground leaning to gold with a
+-- gold bar at its left end, and the row's left click (the one that opens
+-- its page) takes the mark off. Nothing else does: not the right click
+-- that seats it, not a click on it on the table (the player named the
+-- click). Claude's: the look; that the cards of the first hand are not
+-- marked (they are seated at once, on the table in front of the player);
+-- that cards already in a deck before this build are not (nothing says
+-- which of them were looked at).
+AR.UNSEEN = { tint = { 0.09, 0.065, 0 }, bar = 2 }
+function AR.IsUnseen(card) return AR.UNSEEN ~= nil and type(card) == "table" and card.new == true end
+function AR.SeenNow(card)
+    if type(card) ~= "table" or not card.new then return false end
+    card.new = nil
+    return true
+end
 -- A new card in the deck. `spec` = { id, l } or { pc = { n, c, l } }, with
 -- `q` its tier (none: the lowest).
 function AR.Add(a, spec, given)
@@ -4879,6 +4898,7 @@ function AR.Add(a, spec, given)
     if f and not card.pc then card.v = AR.VaryRoll(f) end
     a.deck[#a.deck + 1] = card
     if not given then a.found = a.found + 1 end
+    if AR.UNSEEN then card.new = true end
     return card
 end
 -- In the party or out of it. Returns "in", "out", or nil and why not
@@ -5330,6 +5350,8 @@ function AR.Starter(a, pool, roll)
         local f = list[i] or list[min(have, floor(roll() * have) + 1)]
         local card = AR.Add(a, { id = f.id }, true)
         card.how = "start"
+        -- (seated at once, in front of the player: not marked as new)
+        card.new = nil
         AR.Seat(a, card.u)
         n = n + 1
         if ST.abil then
@@ -5884,14 +5906,21 @@ end
 -- 1 in 10 where the win was sure, from about 1 in 6 to 1 in 4 where it
 -- was even, from 3 in 10 to 2 in 5 where it looked lost (before:
 -- `{ least = 0.04, most = 0.30 }`). The numbers are Claude's.
+-- THE PLAYER'S OWN NUMBERS (0.1.1137): "let's do 1 in 15, 1 in 6, 1 in
+-- 3." Three points and no longer a straight line (halfway between 1 in 15
+-- and 1 in 3 is 1 in 5), so the even fight has a number of its own
+-- (`even`; none: halfway) and the chance runs straight from the sure win
+-- to the even one and from the even one to the one that looked lost.
 AR.KILL_ALSO = { abil = false, arm = false }
-AR.WIN_ABIL = { least = 0.10, most = 0.40 }
+AR.WIN_ABIL = { least = 1 / 15, even = 1 / 6, most = 1 / 3 }
 -- How often a win forecast at `p` (0 to 1) gives an ability.
 function AR.WinChance(p)
     local W = AR.WIN_ABIL
     if type(W) ~= "table" then return 0 end
     p = max(0, min(1, plain(p) and p or 0.5))
-    return W.least + (W.most - W.least) * (1 - p)
+    local mid = plain(W.even) and W.even or (W.least + W.most) / 2
+    if p >= 0.5 then return mid + (W.least - mid) * (p - 0.5) * 2 end
+    return W.most + (mid - W.most) * p * 2
 end
 -- A fight's own throw: the ability found, in the tray and not yet told
 -- (the table tells it when the fight is over on it), or nil.
@@ -9995,6 +10024,14 @@ local function makeTile(i)
     b.sub:SetJustifyH("RIGHT")
     b.pips = makePips(b, 5, 7, "RIGHT", -8 - (AR.STAMINA - 1) * 7, 0)
     pcall(AR.VigorHover, b)
+    -- (a card not looked at yet: a gold bar at the row's left end, AR.UNSEEN)
+    if AR.UNSEEN then
+        b.newBar = b:CreateTexture(nil, "OVERLAY")
+        b.newBar:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        b.newBar:SetSize(AR.UNSEEN.bar or 2, RH - 8)
+        b.newBar:SetPoint("LEFT", 3, 0)
+        b.newBar:Hide()
+    end
     b.tile = true
     -- (the left button opens its page; the right one puts it in the party
     -- or takes it out; held and dragged, it is carried to a seat)
@@ -10002,7 +10039,7 @@ local function makeTile(i)
     if b.RegisterForDrag then pcall(b.RegisterForDrag, b, "LeftButton") end
     b:SetScript("OnClick", function(self, button)
         if not self.card then return end
-        if button == "RightButton" then AR:Toggle(self.card) else AR:Pin(self.card) end
+        if button == "RightButton" then AR:Toggle(self.card) else AR.SeenNow(self.card); AR:Pin(self.card) end
     end)
     b:SetScript("OnDragStart", function(self) AR:DragStart(self.card, nil) end)
     b:SetScript("OnDragStop", function() AR:DragEnd() end)
@@ -10022,7 +10059,11 @@ end
 -- which is also ringed.
 function AR.RowPaint(b)
     local v = (b.seated and 0.13 or 0.085) + (b.over and 0.035 or 0)
-    b.fill(v, v, v + 0.01, 1)
+    -- (a card not looked at yet: the ground leans to gold, AR.UNSEEN)
+    local fresh = AR.IsUnseen(b.card)
+    local t = fresh and AR.UNSEEN.tint or nil
+    b.fill(v + (t and t[1] or 0), v + (t and t[2] or 0), v + 0.01 + (t and t[3] or 0), 1)
+    if b.newBar then b.newBar:SetShown(fresh) end
     b.edge(T.accent[1], T.accent[2], T.accent[3], b.seated and 0.9 or 0)
     local g = b.seated and T.accent or (b.over and T.text or T.textDim)
     for _, d in ipairs(b.grip.dots) do d:SetVertexColor(g[1], g[2], g[3], (b.seated or b.over) and 1 or 0.55) end
