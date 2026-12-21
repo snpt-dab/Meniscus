@@ -10392,6 +10392,15 @@ end
 -- whom it goes to, its stat), which sat on the line; the emblem in the
 -- middle is where it was. By two: Claude's.
 AR.ABIL_FOOT = 7
+-- THE ROW'S WORDS HAVE ROOM OF THEIR OWN (0.1.1160; `AR.ROW_TAG = nil`: the
+-- emblem as on every card and the words 29 under the head, as before). SEEN
+-- by the player's pictures of a card's page: "FRONT ROW" lay over the foot's
+-- icons (the words stood 45 to 53 from the card's top, the icons from 49,
+-- since the icons were moved up). A card that has the words now has its
+-- emblem 20 across (24) and 2 under the head (4), its picture 14, and the
+-- words 23 under the head: emblem to 38, words 39 to 48, icons from 49.
+-- The numbers are Claude's.
+AR.ROW_TAG = { disc = 20, icon = 14, top = 2, y = 23 }
 -- THE FOOT'S ICONS ARE ONE SIZE (0.1.1156; `AR.FOOT_ICON`: how big the two
 -- in the middle are; 9 until now, beside 10 for the rounds' swirl and the
 -- stat). The player, with a picture of Rally's card (a grey swirl for its
@@ -10546,9 +10555,24 @@ local function fillAbilCard(b, item, own)
     -- player, "if the abilities have a row requirement, it should say so
     -- clearly on the card")
     local need = item and AR.RowNeed(item.d) or nil
+    local RT = AR.ROW_TAG
     if need and not b.rowTag then
         b.rowTag = text(b, 7, true, GOLD)
-        b.rowTag:SetPoint("TOP", b, "TOP", 0, -(AC_HEAD + 29))
+        b.rowTag:SetPoint("TOP", b, "TOP", 0, -(AC_HEAD + (RT and RT.y or 29)))
+    end
+    -- (room for those words: the emblem of a card that has them is smaller
+    -- and higher, AR.ROW_TAG)
+    if RT and b.disc and b.icon then
+        local small = need ~= nil
+        if b.tagged ~= small then
+            b.tagged = small
+            local d = small and RT.disc or 24
+            local ic = small and RT.icon or AR.Dz("icon", 15)
+            b.disc:SetSize(d, d)
+            b.disc:ClearAllPoints()
+            b.disc:SetPoint("TOP", b, "TOP", 0, -(AC_HEAD + (small and RT.top or 4)))
+            b.icon:SetSize(ic, ic)
+        end
     end
     if b.rowTag then
         b.rowTag:SetText(need == "front" and "FRONT ROW" or "")

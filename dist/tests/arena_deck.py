@@ -353,6 +353,8 @@ def fresh(before='', three=True, dice=False, design=False):
     r.execute('AR = ns.Arena; S = AR.State; REST8 = AR.REST; AR.REST = 300; REST_ANEW = AR.REST_ANEW; AR.REST_ANEW = nil; REST_ANY = AR.REST_ANY; AR.REST_ANY = nil; AR:OnInit({}); DEFAULT_WAY = AR.TURNS; HAND_WAY = "hand"; AR.TURNS = "rules"')
     # (and every size is as it was first written: the one set of 0.1.1158 is section 138's)
     r.execute('DESIGN = AR.DESIGN; AR.DESIGN = nil')
+    # (and the words for a row stand 29 under an ability card's head, its emblem as on every card: their own room, since 0.1.1160, is section 140's)
+    r.execute('ROW_TAG = AR.ROW_TAG; AR.ROW_TAG = nil')
     r.execute('SPEND_MENU = AR.SpendMenu; AR.SpendMenu = function(self, card, owner) SPEND_MENU(self, card, owner); askMenu() end')
     # (and every older check lets a fight run by itself: one that begins held, the way since 0.1.1045, is section 59's)
     r.execute('START_HELD = AR.START_HELD; AR.START_HELD = false')
@@ -14287,6 +14289,29 @@ check('139a LEVELS OUT OF ORDER ARE TAKEN TOGETHER: 0, a half, 0, 0 reads a quar
 check('139b IN THE MENU: with the picture\'s shares Level 1 and Level 2 wear one colour (orange, where they were red and yellow) and no level is shown as easier than a lower one; the rule off: red and yellow as in the picture',
       [wo.eval('menu[%d]' % i) for i in range(1, 10)] == [True, True, True, True, True, True, True, 'verydifficult', 'impossible'] and wo.eval('down') is True and [wo.eval('off[%d]' % i) for i in range(1, 5)] == [0, 0.5, 'impossible', 'difficult'],
       ([wo.eval('menu[%d]' % i) for i in range(1, 10)], wo.eval('down'), [wo.eval('off[%d]' % i) for i in range(1, 5)]))
+# 140. THE ROW'S WORDS HAVE ROOM OF THEIR OWN (0.1.1160). Seen in the player's pictures of a card's page: "FRONT ROW" lay over the icons at the foot of the ability's card. A card with the words has a smaller, higher emblem and the words between it and the foot.
+wr = fresh(ZB, three=False)
+wr.execute(r"""
+knobR = AR.ROW_TAG == nil and type(ROW_TAG) == "table"
+AR.ROW_TAG = ROW_TAG; AR.DESIGN = DESIGN
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); LY = AR.Layout
+a.abils = { { u = 95, d = "bulwark", lv = 1, xp = 0 }, { u = 96, d = "freeze", lv = 1, xp = 0 } }; AR:Refresh(); TC = win.tray.cards
+function tile(d) for _, b in ipairs(TC) do if b.item and b.item.d == d then return b end end end
+function box(b) return { head = LY.acHead + 1, discTop = -b.disc.point[5], discBot = -b.disc.point[5] + b.disc.h, disc = b.disc.w, icon = b.icon.w, tagTop = b.rowTag and -b.rowTag.point[5], tagBot = b.rowTag and (-b.rowTag.point[5] + b.rowTag.fsize + 1), foot = LY.acH - AR.ABIL_FOOT - b.does.h, shown = b.rowTag ~= nil and b.rowTag.shown == true } end
+tb, fb = tile("bulwark"), tile("freeze"); T1, F1 = box(tb), box(fb)
+clear = { T1.shown, T1.discTop >= T1.head, T1.discBot <= T1.tagTop, T1.tagBot <= T1.foot, T1.disc, T1.icon, tb.rowTag.fsize, tb.rowTag.text, T1.tagTop, T1.foot }
+plainT = { F1.shown, F1.disc, F1.icon, F1.discTop, fb.disc.point[1] }
+-- (the same card drawn again for an ability with no row: the emblem as on every card; and back)
+a.abils = { { u = 96, d = "freeze", lv = 1, xp = 0 } }; AR:Refresh(); again = nil; for _, b in ipairs(TC) do if b == tb then again = box(b) end end
+back = { tb.item and tb.item.d, again.shown, again.disc, again.icon, again.discTop }
+a.abils = { { u = 95, d = "bulwark", lv = 1, xp = 0 } }; AR:Refresh(); tb2 = tile("bulwark"); T2 = box(tb2); forth = { T2.shown, T2.disc, T2.discBot <= T2.tagTop, T2.tagBot <= T2.foot }
+""")
+check('140a THE ROW\'S WORDS LIE OVER NOTHING: on a card that needs the front row the emblem is 20 across and its picture 14, under the head; the words start under the emblem and end over the foot\'s icons; a card with no such need has the emblem of every card (24, its picture 16, 20 from the top)',
+      wr.eval('knobR') is True and [wr.eval('clear[%d]' % i) for i in range(1, 11)] == [True, True, True, True, 20, 14, 8, 'FRONT ROW', 39, 49] and [wr.eval('plainT[%d]' % i) for i in range(1, 6)] == [False, 24, 16, 20, 'TOP'],
+      ([wr.eval('clear[%d]' % i) for i in range(1, 11)], [wr.eval('plainT[%d]' % i) for i in range(1, 6)]))
+check('140b A CARD DRAWN AGAIN for an ability with no row gets the full emblem back, and the small one again with the words',
+      [wr.eval('back[%d]' % i) for i in range(1, 6)] == ['freeze', False, 24, 16, 20] and [wr.eval('forth[%d]' % i) for i in range(1, 5)] == [True, 20, True, True],
+      ([wr.eval('back[%d]' % i) for i in range(1, 6)], [wr.eval('forth[%d]' % i) for i in range(1, 5)]))
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)
