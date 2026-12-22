@@ -269,7 +269,7 @@ end
 function PN.FaceTip(b)
     GameTooltip:SetOwner(b, "ANCHOR_TOP")
     GameTooltip:SetText("Pin", 1, 1, 1)
-    GameTooltip:AddLine("Click: once more. Right-click: once fewer. Shift: five.", 0.6, 0.6, 0.65, true)
+    GameTooltip:AddLine("Click: one more. Right-click: one less. Shift: five.", 0.6, 0.6, 0.65, true)
     GameTooltip:Show()
 end
 
@@ -351,7 +351,7 @@ function PN.Build(P, tabH)
                 elseif self.pinID then
                     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
                     GameTooltip:SetText(self.title or "Pinned", 1, 1, 1)
-                    GameTooltip:AddLine("Click: once more. Right-click: once fewer. Shift: five.", 0.6, 0.6, 0.65, true)
+                    GameTooltip:AddLine("Click: one more. Right-click: one less. Shift: five.", 0.6, 0.6, 0.65, true)
                     GameTooltip:Show()
                 end
             end)

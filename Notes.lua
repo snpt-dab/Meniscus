@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1214] = {
+        "Pin's tooltip reads \"one more\" and \"one less\".",
+    },
     [1213] = {
         "New, a first version to try: pinned recipes. Pin, beside Create in the professions window, keeps a recipe in a new Pins tab of the console's right panel with what it still needs, so you can gather with the window shut.",
         "Click Pin for one more, right-click for one fewer (Shift: five). Making a pinned recipe counts it down.",
