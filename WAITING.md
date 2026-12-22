@@ -2,7 +2,7 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-21, version 0.1.1170.
+Last updated: 2026-12-22, version 0.1.1209.
 
 ## Going through the list
 
@@ -35,6 +35,7 @@ Asked 2026-12-08: "keep track of how many i have left to go through". Rows are h
 
 ## Read from the saved record after your next reload (nothing for you to do)
 
+- `digitfail` (0.1.1209): a line for each session in which the combat numbers' typeface would not measure right at a try, with how many of its files the game would not take and why, and the try that came good if one did. Nothing on file means every session since was right at the first try. (The card that asked about Line A came from one such session, 2026-12-22; the card is gone.)
 - `cmplook` (0.1.1143): how often each comparison card had to be put right before a frame was drawn, by card and place; says whether the look on the chat link's card runs. Row 166 waits on it.
 - `proflink` (0.1.1139): every click with a key held on a recipe, a material or the made item's picture, counted in words; says whether the game gave a recipe link at all. Row 165 waits on it.
 - `rankcmp` and `rankwords` (0.1.1138): how each rank comparison in the trainer's tooltip went, and the two texts of up to eight spells whose wording differed. Row 164 waits on it; Mark of the Wild's line says what Rank 1 reads.

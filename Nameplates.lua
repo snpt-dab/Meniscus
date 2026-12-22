@@ -1458,72 +1458,76 @@ local function buildNumbers()
     local function fighting(now)
         return InCombatLockdown() or now - lastFight < 3
     end
-    -- Should no make of the typeface measure right, there is another way to
-    -- leave only the amount showing, which can't be measured, only looked
-    -- at: the log can be told to write the amount in a colour of its own,
-    -- and a string whose own colour is fully clear may still draw the parts
-    -- that carry a colour (or may not: the game's notes and addons disagree).
-    -- A small card, once a session and only in that case, puts the question
-    -- on the screen for the player to answer.
-    local function colourTest()
-        if host.colourCard then return end
-        local card = CreateFrame("Frame", nil, UIParent)
-        host.colourCard = card
-        card:SetSize(360, 124)
-        card:SetPoint("TOP", UIParent, "TOP", 0, -170)
-        card:SetFrameStrata("DIALOG")
-        ns.RoundedRect(card, -7, -1, 13, T.border[1], T.border[2], T.border[3], 1)
-        ns.RoundedRect(card, -6, 0, 12, 0.06, 0.06, 0.07, 0.97)
-        local function text(size, bold, y, str, r, g, b, a)
-            local t = card:CreateFontString(nil, "OVERLAY")
-            ns:SetFont(t, size, "", bold)
-            t:SetPoint("TOPLEFT", 18, y)
-            t:SetTextColor(r or T.text[1], g or T.text[2], b or T.text[3], a or 1)
-            t:SetText(str)
-            return t
+    -- (0.1.1209) The card that asked the player is gone. Should no make
+    -- measure right there was to be another way to leave only the amount
+    -- showing: the log writes the amount in a colour of its own, and a string
+    -- whose own colour is fully clear might still draw the parts that carry
+    -- a colour. A card put that question on the screen, once in a session
+    -- where the check had failed. It came up on 2026-12-22 and its first line (a
+    -- clear string with a coloured "52" in it) was EMPTY in the picture: a
+    -- clear string draws nothing here, coloured parts included. So there is
+    -- no other way, and nothing left to ask.
+    --
+    -- Why the check had failed that once (the record, against the session a
+    -- quarter of an hour before, where the same files measured right): the
+    -- three later makes read to the tenth of a pixel what the FIRST make had
+    -- read at the end of the round before. One string was given every make
+    -- in turn and SetFont's answer was never looked at, so a make the game
+    -- would not take was measured in the typeface the string still had. WHY
+    -- the game would not take them that session is not known. Now every make
+    -- has a string of its own, which is never given another file, and a make
+    -- that is not taken says so; the tries go on for three minutes, not a
+    -- quarter of one; and a session where a try failed keeps its line
+    -- in MinimalUIDB.digitfail (the last six), with the try that came good
+    -- if one did. READ IT FIRST.
+    local DIGIT_WAITS = { 3, 3, 3, 3, 15, 15, 15, 15, 30, 30, 30, 30 } -- seconds from each try to the next
+    local function digitString(path, kind)
+        host.digitProbes = host.digitProbes or {}
+        local key = path .. "|" .. kind
+        local p = host.digitProbes[key]
+        if not p then
+            p = host:CreateFontString(nil, "BACKGROUND")
+            p:SetAlpha(0)
+            p:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 0, kind == "wrap" and -300 or -200)
+            host.digitProbes[key] = p
         end
-        text(12, true, -14, "Meniscus: a test for the combat numbers")
-        text(11, false, -34, "Which numbers can you read on each line?", T.textDim[1], T.textDim[2], T.textDim[3])
-        text(12, false, -58, "Line A:", T.textDim[1], T.textDim[2], T.textDim[3])
-        text(12, false, -84, "Line B:", T.textDim[1], T.textDim[2], T.textDim[3])
-        -- A: the string's own colour fully clear, the first number in a colour of its own.
-        local a = card:CreateFontString(nil, "OVERLAY")
-        ns:SetFont(a, 16, "OUTLINE", true)
-        a:SetPoint("TOPLEFT", 80, -55)
-        a:SetTextColor(1, 1, 1, 0)
-        a:SetText("|cffffd24052|r   16")
-        -- B: the same, in an ordinary colour, to compare.
-        local bfs = card:CreateFontString(nil, "OVERLAY")
-        ns:SetFont(bfs, 16, "OUTLINE", true)
-        bfs:SetPoint("TOPLEFT", 80, -81)
-        bfs:SetTextColor(1, 1, 1, 1)
-        bfs:SetText("|cffffd24052|r   16")
-        ns:Print("Combat numbers test: a small card is at the top of the screen for a minute. Please report what Line A reads: \"52\", \"52 16\", or nothing.")
-        C_Timer.After(60, function() card:Hide() end)
+        return p
     end
-    local function digitCheck(tries)
+    -- The string of a make with its file set on it now, or nothing and why.
+    local function digitTaken(path, flags, kind)
+        local p = digitString(path, kind or flags)
+        local ok, set = pcall(p.SetFont, p, path, SIZE, flags)
+        if not ok then return nil, "the game raised at it" end
+        if set == false then return nil, "the game answered no" end
+        local okF, have = pcall(p.GetFont, p)
+        if not okF or type(have) ~= "string" then return nil, "no typeface on the string after" end
+        return p
+    end
+    local function digitFail(line, good)
+        if not MinimalUIDB then return end
+        local list = type(MinimalUIDB.digitfail) == "table" and MinimalUIDB.digitfail or {}
+        MinimalUIDB.digitfail = list
+        if good then
+            -- (only a session that had a failed try has a line to add to)
+            if host.digitFailLine and list[#list] == host.digitFailLine then
+                list[#list] = host.digitFailLine .. " THEN GOOD: " .. good
+                host.digitFailLine = nil
+            end
+            return
+        end
+        if host.digitFailLine and list[#list] == host.digitFailLine then list[#list] = line else list[#list + 1] = line end
+        host.digitFailLine = line
+        while #list > 6 do table.remove(list, 1) end
+    end
+    local function digitCheck(try)
         if textOK then return end
+        try = type(try) == "number" and try or 1
         local base = tostring(T.fontBold or T.font or ""):lower()
         local family = base:find("manrope", 1, true) and "manrope" or "inter"
-        local probe, wrapProbe = host.digitProbe, host.digitWrap
-        if not probe then
-            probe = host:CreateFontString(nil, "BACKGROUND")
-            probe:SetAlpha(0)
-            probe:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 0, -200)
-            host.digitProbe = probe
-            wrapProbe = host:CreateFontString(nil, "BACKGROUND")
-            wrapProbe:SetAlpha(0)
-            wrapProbe:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 0, -300)
-            host.digitWrap = wrapProbe
-        end
-        local function wide(path, text, flags)
-            local ok = pcall(function()
-                probe:SetFont(path, SIZE, flags)
-                probe:SetWordWrap(false)
-                probe:SetText(text)
-            end)
-            if not ok then return nil end
-            local okW, w = pcall(probe.GetUnboundedStringWidth or probe.GetStringWidth, probe)
+        local function wide(p, text)
+            if not p then return nil end
+            if not pcall(function() p:SetWordWrap(false); p:SetText(text) end) then return nil end
+            local okW, w = pcall(p.GetUnboundedStringWidth or p.GetStringWidth, p)
             if not okW or type(w) ~= "number" or secret(w) then return nil end
             return w
         end
@@ -1531,13 +1535,15 @@ local function buildNumbers()
         -- wide: noted only, for a way of doing this by wrapping should no
         -- make of the bracket be wide enough.)
         local function wrapped(path)
+            local p = digitTaken(path, "", "wrap")
+            if not p then return nil end
             local n
             pcall(function()
-                wrapProbe:SetFont(path, SIZE, "")
-                wrapProbe:SetWidth(70)
-                wrapProbe:SetWordWrap(true)
-                wrapProbe:SetText(DIGIT_C)
-                n = wrapProbe.GetNumLines and wrapProbe:GetNumLines() or nil
+                p:SetWidth(70)
+                p:SetWordWrap(true)
+                p:SetText(DIGIT_C)
+                n = p.GetNumLines and p:GetNumLines() or nil
+                p:SetText("")
             end)
             return (type(n) == "number" and not secret(n)) and n or nil
         end
@@ -1546,31 +1552,44 @@ local function buildNumbers()
         -- few pixels (the blank characters before it); and what follows a
         -- bracket must start beyond the window's far edge.
         local need = LINE_W - LINE_PAD + 4
-        local said, chosen = {}, nil
+        local said, chosen, refused = {}, nil, 0
         for _, make in ipairs(DIGIT_MAKES) do
             local file = "digits-" .. family .. make .. ".ttf"
             local path = MEDIA .. file
             for _, flags in ipairs({ "OUTLINE", "" }) do
-                local a, b, c = wide(path, DIGIT_A, flags), wide(path, DIGIT_B, flags), wide(path, DIGIT_C, flags)
-                local p1, p2 = wide(path, "(", flags), wide(path, "((", flags)
-                local good = a and b and c and a > 4 and b - a > -1 and b - a < 6 and c - b >= need
-                said[#said + 1] = string.format("%s %s: %s / %s / %s, one bracket %s, two %s%s", make == "" and "first" or make,
-                    flags == "" and "plain" or "outlined", f(a), f(b), f(c), f(p1), f(p2), good and " GOOD" or "")
-                if good and not textOK then
-                    digitPath, digitFlags, textOK, chosen = path, flags, true, file .. (flags == "" and " plain" or " outlined")
+                local which = (make == "" and "first" or make) .. (flags == "" and " plain" or " outlined")
+                local p, why = digitTaken(path, flags)
+                if not p then
+                    refused = refused + 1
+                    said[#said + 1] = which .. ": would not load (" .. why .. ")"
+                else
+                    local a, b, c = wide(p, DIGIT_A), wide(p, DIGIT_B), wide(p, DIGIT_C)
+                    local p1, p2 = wide(p, "("), wide(p, "((")
+                    pcall(p.SetText, p, "")
+                    local good = a and b and c and a > 4 and b - a > -1 and b - a < 6 and c - b >= need
+                    said[#said + 1] = string.format("%s: %s / %s / %s, one bracket %s, two %s%s", which,
+                        f(a), f(b), f(c), f(p1), f(p2), good and " GOOD" or "")
+                    if good and not textOK then
+                        digitPath, digitFlags, textOK, chosen = path, flags, true, file .. (flags == "" and " plain" or " outlined")
+                    end
                 end
             end
             said[#said] = said[#said] .. ", wraps to " .. tostring(wrapped(path) or "?") .. " lines"
         end
-        pcall(probe.SetText, probe, "")
-        pcall(wrapProbe.SetText, wrapProbe, "")
+        local wait = DIGIT_WAITS[try]
+        local stamp = date("%H:%M:%S") .. " " .. family .. ", try " .. try
         if MinimalUIDB then
-            MinimalUIDB.digitface = date("%H:%M:%S") .. " " .. family .. ", widths of \"52\" / a whole line / a line with a bracket (which must be "
+            MinimalUIDB.digitface = stamp .. ", widths of \"52\" / a whole line / a line with a bracket (which must be "
                 .. need .. " more than the whole line): " .. table.concat(said, " | ")
-                .. (textOK and (". In use: " .. chosen .. ".") or (tries > 0 and ". None good yet: trying again." or ". None good: not in use."))
+                .. (textOK and (". In use: " .. chosen .. ".") or (wait and ". None good yet: trying again." or ". None good: not in use."))
         end
-        if not textOK and tries > 0 then C_Timer.After(3, function() pcall(digitCheck, tries - 1) end) end
-        if not textOK and tries <= 0 then pcall(colourTest) end
+        if textOK then
+            digitFail(nil, "try " .. try .. " at " .. date("%H:%M:%S") .. ", " .. chosen)
+        else
+            digitFail(tostring(ns.version or "?") .. " " .. date("%m-%d ") .. stamp .. ", " .. refused .. " of " .. #said
+                .. " would not load" .. (wait and "" or ", the last try") .. ": " .. table.concat(said, " | "))
+            if wait then C_Timer.After(wait, function() pcall(digitCheck, try + 1) end) end
+        end
     end
     -- The strings a line is drawn with, behind their window. (What is
     -- clipped has to sit on a child frame of the clip.)
@@ -3867,8 +3886,8 @@ local function buildNumbers()
     end
 
     -- (The numerals-only typeface, measured: a moment after login, so the
-    -- game has the file; again a few times if it had not.)
-    C_Timer.After(1.5, function() pcall(digitCheck, 4) end)
+    -- game has the file; again over three minutes if it had not.)
+    C_Timer.After(1.5, function() pcall(digitCheck, 1) end)
 
     local labHit -- (the pairing's record of the hit in hand, for the lab's marks)
     -- (Asked by the health orb's own text, Extras: are heals on you shown here?)

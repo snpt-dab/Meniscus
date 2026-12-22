@@ -4,6 +4,9 @@ clock = 1000
 local timers, frames, events = {}, {}, {}
 LOG = {}          -- what was put on the screen: { t, what, font, text }
 BROKEN_FONT = false   -- the numerals-only typeface gives its blank characters some width
+FONT_REFUSED = nil    -- function(path, flags): true for a typeface file the game will not take just now
+FONT_SILENT = false   -- SetFont answers nothing (and takes the file)
+PLAIN_BRACKET = false -- a blank bracket is not wide, as measured in the game (the first make and -p)
 KBLANK = false        -- a log line's ticket measures as nothing in the numerals typeface (and has a width in the ordinary one)
 
 local function logdraw(what, o, text)
@@ -66,7 +69,14 @@ function METHODS:GetStatusBarTexture()
 end
 function METHODS:SetFont(path, size, flags)
     if type(path) ~= "string" then error("bad font") end
+    -- (A file the game will not take: it answers no and the string keeps
+    -- the typeface it had. FONT_REFUSED(path, flags) says which; "raise"
+    -- for a game that raises at it.)
+    local no = FONT_REFUSED and FONT_REFUSED(path, flags)
+    if no == "raise" then error("font not loaded") end
+    if no then if FONT_SILENT then return end return false end
     self.__font, self.__size, self.__flags = path, size, flags
+    if FONT_SILENT then return end   -- a game whose SetFont answers nothing
     return true
 end
 function METHODS:GetFont() return self.__font, self.__size, self.__flags end
@@ -88,7 +98,11 @@ local function width(self)
         local w = 0
         for ch in t:gmatch(".") do
             if ch:match("%d") then w = w + 12
-            elseif ch == "(" then w = w + 240
+            elseif ch == "(" then
+                -- (As measured in the game: only a bracket with ink in it is
+                -- wide; the first make's and -p's are blank and come to nothing.)
+                local inked = self.__font:find("%-[rq]%.ttf$")
+                w = w + ((PLAIN_BRACKET and not inked) and 0 or 240)
             elseif BROKEN_FONT then w = w + 1 end
         end
         return w

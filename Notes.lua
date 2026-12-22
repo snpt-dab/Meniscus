@@ -20,6 +20,10 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1209] = {
+        "The card at the top of the screen that asked what its Line A reads (a test for the combat numbers) is gone.",
+        "Combat numbers: the check behind a killing blow's number now tries for three minutes after login, not a quarter of one.",
+    },
     [1208] = {
         "Curios: a normal kill is a card 1 time in 35 (1 in 30 in the last version); elites stay at 1 in 30.",
     },
