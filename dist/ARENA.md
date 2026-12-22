@@ -104,6 +104,36 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- FREE PLAY HAS A LIST OF ITS OWN; A ZONE'S PICTURE BEHIND ITS ROW
+  (0.1.1194; tag `stage/before-free-play-view`; in layers; `AR.FreeFill`,
+  `AR:FreePick`, `AR.FreeScroll`, `AR.RailPic`, AR.LAYERS `row2`, `pic`,
+  `win.rail.free`, `win.rail.away`). The player: "i like the Missions
+  page layout, but we should also have one for the freeplay
+  configuration instead of having it sit on the enemy board section
+  still. zone, level, etc could also leverage pieces cut from the
+  screenshots i provided to add some flavor to both this new FP section
+  (whatever you think it should be called to start) and the Missions."
+  NOW the menu has a fourth button, "Free play" (the compass emblem),
+  before Missions: a row each zone of the book, 52 high (name, "Lv
+  lo-hi", how many creatures of it are known), the chosen one ringed
+  (none on a mission); a click is AR:LandPick, the zone's menu's own
+  call (it leaves a mission not begun; refused where the zone can't
+  change); more zones than its 12 rows: the wheel and a thumb. The
+  LEVEL's menu stands at that panel's top right (the frame of before,
+  given to the view's holder). The ZONE's menu is put away for good: it
+  is held by a frame that never shows, so what asks whether it is up
+  hears what it heard; the enemy's side then always says the zone and
+  the level in words (AR.WhereSync: "Teldrassil · Lv 5", "Mission:
+  Elwynn Forest · Lv 5-11"). A row of free play or of a mission whose
+  zone has a picture (AR.ZONE_BG: four so far) has the band across the
+  picture's middle behind it (AR.BgCut: unsqueezed), 3 inside the row's
+  edge, at 0.75, under a shade dark at the words' end (a gradient where
+  the game makes one, else a flat veil). CLAUDE'S: the name, the emblem,
+  the row's third line, the level's place, which band of a picture, the
+  strengths, that the heading on the enemy's side says both. NOT done:
+  a picture's square corners are not cut round (3 inside a corner of 6
+  they should not show: UNSEEN). Section 161 (161t to 161x); 20 bugs put
+  back: 17 fail a check, 3 stop the run. UNSEEN IN GAME.
 - THE BOARD HIGHER, THE FOOTERS ONE HEIGHT (0.1.1193; tag
   `stage/before-board-higher`; in layers only; `AR.LineSeat`, the
   comment at `PK`). The player, of the picture of 0.1.1191: "footers are

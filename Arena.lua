@@ -8540,7 +8540,11 @@ local PANEL_H = HEAD + PH * AR.ROW + GAP * (AR.ROW - 1) + UNDER_H + PAD
 AR.LAYERS = (not ns.CURIOS_LAYERS_OFF) and {
     rail = 40, btn = 32, gap = 6, icon = 16, row = 36,
     views = { { key = "cards", word = "Cards", icon = "micro_collection" }, { key = "inv", word = "Inventory", icon = "micro_store" },
-        { key = "plans", word = "Plans", icon = "micro_talent" }, { key = "runs", word = "Missions", icon = "micro_flight" } },
+        { key = "plans", word = "Plans", icon = "micro_talent" }, { key = "free", word = "Free play", icon = "micro_journal" },
+        { key = "runs", word = "Missions", icon = "micro_flight" } },
+    -- (0.1.1194: a zone's row, of free play or of a mission, is `row2` high and
+    -- has the zone's picture behind it at `pic`, where there is one)
+    row2 = 52, pic = 0.75,
     band = 92, disc = 64, strip = 104, top = 186, notes = 124,
     sects = { { key = "card", word = "Card", icon = "micro_character" }, { key = "plan", word = "Strategy", icon = "micro_talent" } },
 } or nil
@@ -13891,7 +13895,7 @@ end
 function AR.RailOver()
     local R = win and win.rail
     if not R then return false end
-    for _, key in ipairs({ "plans", "runs" }) do
+    for _, key in ipairs({ "plans", "runs", "free" }) do
         local P = R[key]
         if P and R.hold[key]:IsShown() then
             local ok, over = pcall(P.IsMouseOver, P)
@@ -13997,8 +14001,10 @@ function AR:RailPick(key)
 end
 -- A panel in the left column's place with a heading and rows of two lines:
 -- a name and a word at its right, a dim line under them.
-function AR.RailList(holder, word, n, onClick)
+function AR.RailList(holder, word, n, onClick, high)
     local L = AR.LAYERS
+    high = plain(high) and high or L.row
+    local step, in_ = high + (high > 40 and 4 or 2), high > 40 and 10 or 6
     local P = CreateFrame("Frame", nil, holder)
     P:SetSize(DECK_PW, PANEL_H)
     P:SetPoint("TOPLEFT", win, "TOPLEFT", DECK_X, -TOP)
@@ -14014,20 +14020,21 @@ function AR.RailList(holder, word, n, onClick)
     P.rows = {}
     for i = 1, n do
         local r = CreateFrame("Button", nil, P)
-        r:SetSize(DECK_W, L.row)
-        r:SetPoint("TOPLEFT", P, "TOPLEFT", PAD, -(HEAD + (i - 1) * (L.row + 2)))
+        r:SetSize(DECK_W, high)
+        r.wide, r.high = DECK_W, high
+        r:SetPoint("TOPLEFT", P, "TOPLEFT", PAD, -(HEAD + (i - 1) * step))
         r:SetFrameLevel(P:GetFrameLevel() + 1)
         r.edge = ns.RoundedRect(r, -8, 0, 6, T.accent[1], T.accent[2], T.accent[3], 0)
         r.fill = ns.RoundedRect(r, -7, 1, 5, 0.075, 0.075, 0.085, 1)
         r.name = text(r, 11, true)
-        r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 10, -6)
+        r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 10, -in_)
         r.name:SetWidth(DECK_W - 100)
         r.name:SetJustifyH("LEFT")
         r.name:SetWordWrap(false)
         r.side = text(r, 10, false, T.textDim)
-        r.side:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -7)
+        r.side:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -in_ - 1)
         r.sub = text(r, 9, false, T.textDim)
-        r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 10, 6)
+        r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 10, in_)
         r.sub:SetWidth(DECK_W - 20)
         r.sub:SetJustifyH("LEFT")
         r.sub:SetWordWrap(false)
@@ -14038,6 +14045,103 @@ function AR.RailList(holder, word, n, onClick)
         P.rows[i] = r
     end
     return P
+end
+-- A ZONE'S PICTURE BEHIND ITS ROW (0.1.1194). The player: "zone, level, etc
+-- could also leverage pieces cut from the screenshots i provided to add
+-- some flavor to both this new FP section ... and the Missions". The
+-- zone's own picture (AR.ZONE_BG: four zones so far), the band across its
+-- middle that fills the row without being pulled out of shape (AR.BgCut),
+-- 3 inside the row's edge so its square corners stay inside the round
+-- ones, under a shade that is dark at the words' end. A zone with no
+-- picture has a plain row.
+function AR.RailPic(r, name)
+    local L = AR.LAYERS
+    local file = str(name) and AR.BgFile({ name = name }) or nil
+    if not file then
+        if r.pic then
+            r.pic:Hide()
+            r.shade:Hide()
+        end
+        r.picOf = nil
+        return false
+    end
+    if not r.pic then
+        r.pic = r:CreateTexture(nil, "BACKGROUND", nil, -5)
+        r.pic:SetPoint("TOPLEFT", r, "TOPLEFT", 3, -3)
+        r.pic:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -3, 3)
+        local l, t, uw, vh = AR.BgCut((r.wide or 260) - 6, (r.high or 52) - 6, AR.ZONE_BG.ratio or 1)
+        r.pic:SetTexCoord(l, l + uw, t, t + vh)
+        r.cut = { l, t, uw, vh }
+        r.shade = r:CreateTexture(nil, "BACKGROUND", nil, -4)
+        r.shade:SetAllPoints(r.pic)
+        if CreateColor and r.shade.SetGradient then
+            r.shade:SetColorTexture(1, 1, 1, 1)
+            pcall(r.shade.SetGradient, r.shade, "HORIZONTAL", CreateColor(0, 0, 0, 0.85), CreateColor(0, 0, 0, 0.15))
+        else
+            r.shade:SetColorTexture(0, 0, 0, 0.5)
+        end
+    end
+    if r.picOf ~= file then
+        r.pic:SetTexture(file)
+        r.picOf = file
+    end
+    r.pic:SetVertexColor(1, 1, 1, L.pic)
+    r.pic:Show()
+    r.shade:Show()
+    return true
+end
+-- FREE PLAY (0.1.1194), a row each zone of the book: its name, its levels,
+-- how many creatures of it are known; the one chosen is ringed (none on a
+-- mission). A click chooses it (AR:LandPick, which the zone's menu called:
+-- it leaves a mission that is not begun, and says no where the zone can't
+-- be changed). The level to fight at is the level's own menu, at the
+-- panel's top right. More zones than rows: the wheel. The player: "i like
+-- the Missions page layout, but we should also have one for the freeplay
+-- configuration instead of having it sit on the enemy board section
+-- still"; so in layers the zone's menu is put away for good and the
+-- enemy's side says the zone and the level in words (AR.WhereSync). The
+-- name "Free play", the emblem and the row's third line: Claude's.
+function AR.FreeFill(R)
+    local P, a = R.free, AR.Bank()
+    local lands = type(AR.lands) == "table" and AR.lands or {}
+    local onRun = a and plain(a.mission) and AR.ROAD and AR.ROAD[a.mission]
+    local chosen = (not onRun) and S.land or nil
+    local top = max(0, min(#lands - #P.rows, plain(S.landTop) and S.landTop or 0))
+    S.landTop = top
+    for i, r in ipairs(P.rows) do
+        local z = lands[top + i]
+        r:SetShown(z ~= nil)
+        r.zone = z and z.name or nil
+        if z then
+            r.name:SetText(z.name)
+            r.side:SetText("Lv " .. AR.LevelSpan(z))
+            r.sub:SetText(#z.list .. (#z.list == 1 and " creature" or " creatures"))
+            r.edge(T.accent[1], T.accent[2], T.accent[3], chosen == z and 1 or 0)
+            pcall(AR.RailPic, r, z.name)
+        end
+    end
+    P.none:SetShown(#lands == 0)
+    if P.thumb then
+        local more = #lands > #P.rows
+        P.thumb:SetShown(more)
+        if more then
+            local room = PANEL_H - HEAD - PAD
+            P.thumb:SetHeight(max(12, room * #P.rows / #lands))
+            P.thumb:SetPoint("TOPRIGHT", P, "TOPRIGHT", -4, -(HEAD + (room - max(12, room * #P.rows / #lands)) * top / (#lands - #P.rows)))
+        end
+    end
+    return chosen and chosen.name or nil
+end
+function AR:FreePick(name)
+    if not str(name) then return false end
+    return self:LandPick(name)
+end
+function AR.FreeScroll(delta)
+    local R = win and win.rail
+    if not (R and R.free and plain(delta)) then return false end
+    S.landTop = (plain(S.landTop) and S.landTop or 0) - delta
+    AR.FreeFill(R)
+    return S.landTop
 end
 -- THE SAVED PLANS, a row each: its name, how many cards go by it, how many
 -- lines it has; pointed at, the lines in words. The one the open card goes
@@ -14105,6 +14209,7 @@ function AR.RunsFill(R)
             r.sub:SetText(tostring(z.boss[1]))
             r:SetAlpha(AR.RoadOpen(a, i) and 1 or 0.4)
             r.edge(T.accent[1], T.accent[2], T.accent[3], chosen == i and 1 or 0)
+            pcall(AR.RailPic, r, z.zone)
         end
     end
     return chosen
@@ -14126,7 +14231,8 @@ function AR.RailSync()
         AR.LayerInk(b)
     end
     for key, h in pairs(R.hold) do h:SetShown(key == v) end
-    if v == "plans" and R.plans then AR.PlansFill(R) elseif v == "runs" and R.runs then AR.RunsFill(R) end
+    if v == "plans" and R.plans then AR.PlansFill(R) elseif v == "runs" and R.runs then AR.RunsFill(R)
+    elseif v == "free" and R.free then AR.FreeFill(R) end
     return v
 end
 function AR.RailMake()
@@ -14152,7 +14258,32 @@ function AR.RailMake()
         end
     end
     if R.hold.plans then R.plans = AR.RailList(R.hold.plans, "PLANS", AR.SHARED.most or 12, function(r) AR:PlansPick(r.id) end) end
-    if R.hold.runs then R.runs = AR.RailList(R.hold.runs, "MISSIONS", #AR.ROAD, function(r) AR:RunsPick(r.i) end) end
+    if R.hold.runs then R.runs = AR.RailList(R.hold.runs, "MISSIONS", #AR.ROAD, function(r) AR:RunsPick(r.i) end, L.row2) end
+    -- (free play: as many rows as the panel holds; the wheel for the rest)
+    if R.hold.free then
+        local P = AR.RailList(R.hold.free, "FREE PLAY", floor((PANEL_H - HEAD - PAD + 4) / (L.row2 + 4)), function(r) AR:FreePick(r.zone) end, L.row2)
+        P.thumb = P:CreateTexture(nil, "OVERLAY")
+        P.thumb:SetColorTexture(1, 1, 1, 0.22)
+        P.thumb:SetWidth(3)
+        P.thumb:Hide()
+        if P.EnableMouseWheel then P:EnableMouseWheel(true) end
+        P:SetScript("OnMouseWheel", function(_, delta) AR.FreeScroll(delta) end)
+        R.free = P
+        -- (the level's menu at the panel's top right, as the list has its
+        -- sorting; the zone's menu put away for good: it is held by a
+        -- frame that never shows, so what asks whether it is up still
+        -- hears what it heard)
+        R.away = CreateFrame("Frame", nil, win)
+        R.away:SetAllPoints(win)
+        R.away.held = {}
+        R.away:Hide()
+        if win.lands then AR.RailHold(R.away, win.lands) end
+        if win.level then
+            win.level:ClearAllPoints()
+            win.level:SetPoint("TOPRIGHT", win, "TOPLEFT", DECK_X + DECK_PW - PAD, -(TOP + 5))
+            AR.RailHold(R.hold.free, win.level)
+        end
+    end
     -- (everything is made: now the frames of before change hands. The
     -- inventory starts at the column's top, where the list's panel does)
     win.tray:ClearAllPoints()
@@ -22436,7 +22567,18 @@ function AR.WhereSync()
     end
     local a = AR.Bank()
     local meet = a and type(a.meet) == "table" and a.meet or nil
-    if not meet or (win.lands and win.lands:IsShown()) then
+    -- (in layers the menus are never there: the heading always says where)
+    local layered = win.rail and win.rail.away
+    if layered and a and not meet then
+        local run = plain(a.mission) and AR.ROAD and AR.ROAD[a.mission] or nil
+        local lv = (not run and S.land) and AR.LevelNow(a, S.land, S.party) or nil
+        local says = run and ("Mission: " .. run.zone .. "  ·  Lv " .. AR.RoadSpan(run))
+            or (S.land and (S.land.name .. (plain(lv) and ("  ·  Lv " .. lv) or ""))) or nil
+        side.where:SetShown(says ~= nil)
+        if says then side.where:SetText(says) end
+        return
+    end
+    if not meet or (not layered and win.lands and win.lands:IsShown()) then
         side.where:Hide()
         return
     end
