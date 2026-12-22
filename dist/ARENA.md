@@ -104,6 +104,70 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE WINDOW IN LAYERS (0.1.1191; tag `stage/before-layers`; `AR.LAYERS`,
+  made at the file's loading: `ns.CURIOS_LAYERS_OFF` before it is the
+  window of before, which is what fresh() gives every older check). The
+  player, with a picture of a card's loadout box: "let's do another UX/UI
+  pass and determine if we need to make any small changes, but also
+  whether we need to relayer this entire experience now that we are adding
+  a lot of depth, and have a lot more panels and info to show. we might
+  need a kind of menu system on the left instead of trying to show
+  everything at once." AUDITED FIRST: a card's page stacked picture,
+  level, stats, plan, loadout and foot in one column (the plan four to
+  seven lines before it scrolled, the skills laid OVER the loadout), the
+  notes behind a click on the picture that nothing told of, the inventory
+  two rows under a list that had given up five rows for it. A drawing of
+  both halves was put to them (a menu at the window's left; a page in
+  sections): "Whole layout".
+  (1) THE MENU (`AR.RailMake`, `win.rail`; `AR.RailView`, `AR:RailPick`,
+  `AR.RailSync` at every Refresh): four buttons at the window's left
+  edge, 40 of width the window did not have (1095 wide where 1055), say
+  what the left column shows at the panel's whole height: the deck's list
+  (19 rows where 14), the inventory (nine rows of small cards where two),
+  the saved plans (`AR.PlansFill`: name, cards that go by it, lines; the
+  open card's ringed; a click gives it to the open card through
+  AR.SharedPick, which asks as the page's menu does), the missions
+  (`AR.RunsFill`: zone, levels, who waits at the end; one not open dim;
+  a click chooses, a click on the chosen one is free play again; the
+  zone's menu over the enemy's side still lists them too). HOW: the list
+  and the inventory are the frames of before with new sizes (the
+  constants read the switch) in ONE place; each view's frames are given
+  to a holder (`AR.RailHold`: a new parent, the old level set again) and
+  one holder shows, so their own showing and hiding is untouched. A turn
+  by hand laid out in the inventory shows the inventory whatever was
+  chosen (`S.trayTurn`). A thing let go over the place of something put
+  away is not taken by it (`AR.LayerHides` in AR.AbilDropAt), and the
+  menu's own lists count as the deck's side (`AR.RailOver`). With the
+  plans' or the missions' switch off there is no button for it.
+  (2) A CARD'S PAGE (`AR.PageSectMake`, `AR.PageSectSync` at every
+  filling, `AR:PageSect`): under the band the level, xp, vigor and tier;
+  under those three buttons; from 168 down ONE of: the card (picture,
+  stats, and the notes in a box of their own to the foot, `p.nbox`: the
+  picture no longer turns), its plan (room for 16 lines:
+  `AR.PageSectRoom`), its loadout with what it has practised in a box
+  under it to the foot (`p.kbox`, 18 lines of two: always up, so
+  0.1.1190's dropdown is not made). Choosing the loadout brings the
+  inventory up beside it.
+  CLAUDE'S, each told to the player: THREE sections where the drawing
+  had five (a page is 898 high and the drawing was 430: a loadout alone
+  would have left three quarters of it empty, and what a card has
+  practised reads best beside what it wears); the buttons in a ROW where
+  the drawing had them down the page's side (that would cost the page 30
+  of width); no small picture in the page's head; which emblems (the
+  addon's own: collection, store, talent, flight; character, talent,
+  spell); every number. NOT touched: an enemy's page; the board; the
+  report. A fault in the making costs the layers and not the window
+  (`MinimalUIDB.arenalayerfail`: READ IT FIRST if the left column or a
+  page looks wrong; with the menu unmade the inventory is put away so
+  the list is not drawn over). NOT KNOWN, each unseen: that a frame
+  given a new parent in game keeps its place and, its level set again,
+  its order (the game's own code does both); how the emblems read at 16
+  and 14. Section 161 (17 checks; the stand-in's frames now take a new
+  parent and lose their level by it); 35 bugs put back: 33 fail a
+  check, 1 stops the run, 1 is a doubled safeguard (the plans' click
+  with no page open: AR.SharedPick refuses it too). ALSO: the guide
+  still said "Clear, on a card's page" after 0.1.1190 took that pill
+  away; mended here. UNSEEN IN GAME.
 - A WON FIGHT OUTSIDE A MISSION CAN GIVE A WEAPON (0.1.1190; tag
   `stage/before-win-arm`; `AR.WIN_ARM`, nil: from missions only, as since
   0.1.1098). The player: "we have to increase weapon drops some i think".

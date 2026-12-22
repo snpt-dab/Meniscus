@@ -8481,7 +8481,40 @@ local COL_GAP = 12
 local PARTY_W = PAD + PW + COL_GAP + PW + PAD
 local LANE_PAD, LANE_FOOT = 4, 6
 local PANEL_H = HEAD + PH * AR.ROW + GAP * (AR.ROW - 1) + UNDER_H + PAD
-local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
+-- THE WINDOW IN LAYERS (0.1.1191; `ns.CURIOS_LAYERS_OFF` before the file
+-- loads: the window of before). The player, with a picture of a card's
+-- loadout box: "let's do another UX/UI pass and determine if we need to make
+-- any small changes, but also whether we need to relayer this entire
+-- experience now that we are adding a lot of depth, and have a lot more
+-- panels and info to show. we might need a kind of menu system on the left
+-- instead of trying to show everything at once." Shown a drawing of both
+-- halves and asked which to build: "Whole layout". So:
+-- (1) A MENU AT THE WINDOW'S LEFT EDGE (`rail` wide, a button `btn` across
+-- for each of `views`) says what the left column shows, ONE thing at the
+-- panel's full height: the deck's list (19 rows where 14 stood over the
+-- inventory), the inventory (nine rows of small cards where two stood), the
+-- saved plans, the missions. The window is `rail` wider.
+-- (2) A CARD'S PAGE keeps its band and, under it, the level, xp, vigor and
+-- tier (`head` down); under those a row of buttons (`bar` down, `sbtn`
+-- across) for `sects`, and from `top` down ONE of: the card (picture, stats,
+-- and its notes in a box of their own: no more turning the picture), its
+-- plan (room for `lines` lines where four stood), its loadout with what it
+-- has practised listed under it (no more choosing between the two).
+-- CLAUDE'S, each told: three sections where the drawing had five (a page is
+-- 898 high, the drawing was 430: a loadout alone would leave three
+-- quarters of it empty), the buttons in a row where the drawing had them
+-- down the page's side (that would cost the page 30 of width), no small
+-- picture in the head, which emblems, every number. All the code is
+-- AR.Layer*, AR.Rail*, AR.Plans*, AR.Runs*, AR.PageSect*, further down.
+AR.LAYERS = (not ns.CURIOS_LAYERS_OFF) and {
+    rail = 40, btn = 32, gap = 6, icon = 16, row = 36,
+    views = { { key = "cards", word = "Cards", icon = "micro_collection" }, { key = "inv", word = "Inventory", icon = "micro_store" },
+        { key = "plans", word = "Plans", icon = "micro_talent" }, { key = "runs", word = "Missions", icon = "micro_flight" } },
+    head = 70, bar = 134, top = 168, sbtn = 26, sicon = 14, lines = 16,
+    sects = { { key = "card", word = "Card", icon = "micro_character" }, { key = "plan", word = "Plan", icon = "micro_talent" },
+        { key = "load", word = "Loadout", icon = "micro_spell" } },
+} or nil
+local DECK_X, DECK_PW = SIDE + (AR.LAYERS and AR.LAYERS.rail or 0), PAD + DECK_W + PAD
 -- THE ABILITY TRAY (0.1.1001). The player, of abilities kept in a menu: "i'd
 -- rather these be cards themselves, maybe much smaller than the playable
 -- cards, and i'd like to have an actual inventory for them, and
@@ -8501,7 +8534,8 @@ local DECK_X, DECK_PW = SIDE, PAD + DECK_W + PAD
 local AC_W, AC_H, AC_GAP, AC_HEAD = 60, 66, 5, 16
 AR.TO_MARK = { foe = "micro_skull", foes = "micro_skull", ally = "micro_character", party = "micro_group", self = "micro_up" }
 -- (as many columns as the side holds: five in 330, four in 265)
-local TRAY_COLS, TRAY_ROWS, TRAY_HEAD = floor((DECK_W + AC_GAP) / (AC_W + AC_GAP)), 2, 20
+-- (in layers the inventory has the panel's whole height: AR.LAYERS)
+local TRAY_COLS, TRAY_ROWS, TRAY_HEAD = floor((DECK_W + AC_GAP) / (AC_W + AC_GAP)), (AR.LAYERS and floor((PANEL_H - 5 - PAD - 20 + AC_GAP) / (AC_H + AC_GAP)) or 2), 20
 local TRAY_H = TRAY_HEAD + TRAY_ROWS * AC_H + (TRAY_ROWS - 1) * AC_GAP
 -- TWO PANELS, ONE OVER THE OTHER (0.1.1008). The player, of the rule that
 -- 0.1.1007 drew between the list and the tray: "i think i would rather the
@@ -8513,8 +8547,8 @@ local TRAY_H = TRAY_HEAD + TRAY_ROWS * AC_H + (TRAY_ROWS - 1) * AC_GAP
 -- heading where a panel's heading stands. The rule is gone. The gap and
 -- that the tray's panel is the lower one are Claude's.
 local SPLIT_GAP, TRAYP_TOP = (ns.CURIOS_GAPS_OLD and 10 or 8), 5
-local TRAYP_H = TRAYP_TOP + TRAY_H + PAD
-local DECKP_H = PANEL_H - TRAYP_H - SPLIT_GAP
+local TRAYP_H = AR.LAYERS and PANEL_H or (TRAYP_TOP + TRAY_H + PAD)
+local DECKP_H = AR.LAYERS and PANEL_H or (PANEL_H - TRAYP_H - SPLIT_GAP)
 local LIST_ROWS = floor((DECKP_H - HEAD - PAD + RGAP) / (RH + RGAP))
 local LIST_H = LIST_ROWS * (RH + RGAP) - RGAP
 -- A CARD'S PAGE (0.1.968, moved in 0.1.969). The player, of the long
@@ -12912,6 +12946,8 @@ function AR:Refresh()
         okHand, errHand = pcall(AR.TurnTray, turn)
         if not okHand and MinimalUIDB then MinimalUIDB.arenaturnfail = tostring(errHand) end
     end
+    -- (a turn by hand laid out in the inventory: the menu shows it, AR.RailView)
+    S.trayTurn = (turn and okHand) and true or nil
     if not (turn and okHand) and not AR.InvTray(a) and not AR.ArmTray(a) then
         local abils = AR.AbilList(a, S.afilter)
         S.atop = AR.TrayTop(#abils, S.atop, AR.TrayCols(), TRAY_ROWS)
@@ -12997,6 +13033,9 @@ function AR:Refresh()
         pcall(AR.EndSync)
         -- (and each card's xp on its face: AR.XPLINE)
         pcall(AR.XpLineAll)
+        -- (and which thing the left column shows: AR.LAYERS)
+        okR, errR = pcall(AR.RailSync)
+        if not okR and MinimalUIDB then MinimalUIDB.arenalayerfail = tostring(errR) end
     end
 end
 
@@ -13122,6 +13161,8 @@ function AR.DropAt()
         local ok, over = pcall(z.IsMouseOver, z)
         if ok and over then return "deck" end
     end
+    -- (in layers the column may show another list: it is the deck's side all the same)
+    if AR.RailOver() then return "deck" end
 end
 -- The board while a card is carried. Over a row, the board shows what
 -- letting go there would give (AR.Peek): the row's cards make room, a card
@@ -13543,6 +13584,7 @@ function AR.PageFill()
     AR.PageBackFill(p, o)
     -- (the list of what it has practised, where that view is up: AR.SKILL_PAGE)
     pcall(AR.SkillTabFill, p, o)
+    pcall(AR.PageSectSync, p)
     -- (its foot: a card of the party is taken out there, another put in;
     -- an earned card is never spent)
     local seated = false
@@ -13637,7 +13679,7 @@ function AR.SkillTabFill(p, o)
     local K = AR.SKILL_PAGE
     if not v or not K then return false end
     o = o or p.o
-    local on = (S.skillTab and o) and true or false
+    local on = ((S.skillTab or v.always) and o) and true or false
     v:SetShown(on)
     AR.SkillTabInk(v)
     if not on then return true end
@@ -13694,7 +13736,7 @@ function AR.SkillTabSet(on, quiet)
 end
 function AR.SkillScroll(delta)
     local p = win and win.page
-    if not (p and p.skills and S.skillTab) then return false end
+    if not (p and p.skills and (S.skillTab or p.skills.always)) then return false end
     local was = S.skillTop or 0
     S.skillTop = was - ((plain(delta) and delta > 0) and 1 or -1)
     AR.SkillTabFill(p)
@@ -13704,12 +13746,22 @@ function AR.SkillTabBuild(p, ab)
     local K = AR.SKILL_PAGE
     if not K or type(p) ~= "table" or not ab or p.skills then return false end
     local W = AR.PageW() - PAGE_PAD * 2
-    local v = CreateFrame("Frame", nil, ab)
+    -- (in layers: a box of its own under the loadout's, always up; AR.LAYERS)
+    local L, host, high = AR.LAYERS, ab, p.abilH or 160
+    if L then
+        high = max(K.top + K.row + 6, floor(H - (L.top + (p.abilH or 160) + 10) - 10 - (p.footH or 44)))
+        host = CreateFrame("Frame", nil, p)
+        host:SetSize(W, high)
+        host:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -(L.top + (p.abilH or 160) + 10))
+        p.kbox = host
+    end
+    local v = CreateFrame("Frame", nil, host)
     -- (hidden from its making, and known to its box: a fault further down leaves nothing over the loadout)
     v:Hide()
     ab.skillView = v
-    v:SetAllPoints(ab)
-    v:SetFrameLevel(ab:GetFrameLevel() + 10)
+    v.always = L and true or nil
+    v:SetAllPoints(host)
+    v:SetFrameLevel(host:GetFrameLevel() + (L and 1 or 10))
     if v.EnableMouse then v:EnableMouse(true) end
     ns.RoundedRect(v, -8, 0, 10, 0.15, 0.15, 0.17, 1)
     ns.RoundedRect(v, -7, 1, 9, 0.042, 0.042, 0.05, 1)
@@ -13717,7 +13769,7 @@ function AR.SkillTabBuild(p, ab)
     v.none:SetPoint("TOPLEFT", v, "TOPLEFT", 10, -K.top - 2)
     v.none:SetText("None")
     v.colW = floor((W - 2 * K.side - (K.cols - 1) * K.gap) / K.cols)
-    v.fits = max(1, floor(((p.abilH or 160) - K.top - 6) / K.row))
+    v.fits = max(1, floor((high - K.top - 6) / K.row))
     v.rows = {}
     for i = 1, v.fits * K.cols do
         local r = CreateFrame("Button", nil, v)
@@ -13765,13 +13817,15 @@ function AR.SkillTabBuild(p, ab)
     v.label = text(v, 9, true, T.textDim)
     v.label:SetPoint("TOPLEFT", v, "TOPLEFT", 10, -8)
     v.label:SetText(K.word)
-    v.pick = ns.Dropdown(ab, {
-        options = function() return AR.SKILL_VIEWS end,
-        get = function() return S.skillTab and "skills" or "loadout" end,
-        set = function(key) AR.SkillTabSet(key == "skills") end,
-        h = 16, font = 9, minW = 76, menuW = 84 })
-    v.pick:SetPoint("TOPRIGHT", ab, "TOPRIGHT", -8, -5)
-    v.pick:SetFrameLevel(ab:GetFrameLevel() + 12)
+    if not L then
+        v.pick = ns.Dropdown(ab, {
+            options = function() return AR.SKILL_VIEWS end,
+            get = function() return S.skillTab and "skills" or "loadout" end,
+            set = function(key) AR.SkillTabSet(key == "skills") end,
+            h = 16, font = 9, minW = 76, menuW = 84 })
+        v.pick:SetPoint("TOPRIGHT", ab, "TOPRIGHT", -8, -5)
+        v.pick:SetFrameLevel(ab:GetFrameLevel() + 12)
+    end
     p.skills = v
     AR.SkillTabInk(v)
     return true
@@ -13780,6 +13834,379 @@ function AR.SkillTabMake(p, ab)
     local ok, err = pcall(AR.SkillTabBuild, p, ab)
     if not ok and MinimalUIDB then MinimalUIDB.arenaskillfail = tostring(err) end
     return ok and err or false
+end
+-- THE WINDOW IN LAYERS: its code (the why and the numbers: AR.LAYERS).
+AR.Layout.rail = AR.LAYERS and AR.LAYERS.rail or 0
+-- Whether a part is put away for the moment: the deck's list ("cards"), a
+-- page's loadout ("load"). A thing put away takes nothing that is let go
+-- over the place it would stand in.
+function AR.LayerHides(what)
+    if not AR.LAYERS or not win then return false end
+    if what == "cards" then return win.rail ~= nil and AR.RailView() ~= "cards" end
+    if what == "load" then return win.page ~= nil and win.page.sect ~= nil and AR.PageSectNow() ~= "load" end
+    return false
+end
+-- Whether the mouse is over one of the menu's own lists (the plans, the
+-- missions), which stand in the left column's place.
+function AR.RailOver()
+    local R = win and win.rail
+    if not R then return false end
+    for _, key in ipairs({ "plans", "runs" }) do
+        local P = R[key]
+        if P and R.hold[key]:IsShown() then
+            local ok, over = pcall(P.IsMouseOver, P)
+            if ok and over then return true end
+        end
+    end
+    return false
+end
+-- One of the menu's buttons, and a page's: an emblem on a faint tile, light
+-- for the one that is up; its word is its tooltip.
+function AR.LayerInk(b)
+    local c = b.on and T.text or T.textDim
+    b.icon:SetVertexColor(c[1], c[2], c[3], (b.on or b.over) and 1 or 0.75)
+    b.tile(1, 1, 1, b.on and 0.12 or (b.over and 0.07 or 0.03))
+end
+function AR.LayerButton(parent, d, size, icon, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    b.tile = ns.RoundedRect(b, -7, 0, 7, 1, 1, 1, 0.03)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(icon, icon)
+    b.icon:SetPoint("CENTER", 0, 0)
+    -- (the addon's own emblems, as they are: not AR.Art(), which may name another set)
+    b.icon:SetTexture(MEDIA .. d.icon .. ".tga")
+    b.key, b.word = d.key, d.word
+    b:SetScript("OnClick", function(self) onClick(self.key) end)
+    b:SetScript("OnEnter", function(self)
+        self.over = true
+        AR.LayerInk(self)
+        AR.ShowTip(self, { { self.word, 1, 1, 1 } })
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.over = nil
+        AR.LayerInk(self)
+        GameTooltip:Hide()
+    end)
+    AR.LayerInk(b)
+    return b
+end
+-- A frame given to a holder: it is seen only while the holder is, whatever
+-- its own showing and hiding says. It keeps its place and its level.
+function AR.RailHold(holder, f)
+    if not (holder and f) then return false end
+    local okL, lv = pcall(f.GetFrameLevel, f)
+    f:SetParent(holder)
+    if okL and plain(lv) then pcall(f.SetFrameLevel, f, lv) end
+    holder.held[#holder.held + 1] = f
+    return true
+end
+-- What the left column shows: a turn by hand laid out in the inventory
+-- shows the inventory; else what was chosen, the deck's list to begin with.
+function AR.RailHas(key)
+    if key == "plans" then return type(AR.SHARED) == "table" end
+    if key == "runs" then return type(AR.ROAD) == "table" end
+    return true
+end
+function AR.RailView()
+    local L = AR.LAYERS
+    if not L then return nil end
+    if S.state == "fight" and S.trayTurn then return "inv" end
+    for _, d in ipairs(L.views) do
+        if d.key == S.rail and AR.RailHas(d.key) then return d.key end
+    end
+    return L.views[1].key
+end
+function AR:RailPick(key)
+    if not (AR.LAYERS and win and win.rail and win.rail.hold[key]) then return false end
+    if AR.RailView() == key then return false end
+    if S.state == "fight" and S.trayTurn then
+        AR.Sound("no")
+        return false
+    end
+    S.rail = key
+    GameTooltip:Hide()
+    if ns.CloseMenu then pcall(ns.CloseMenu) end
+    AR.Sound("pick")
+    self:Refresh()
+    return true
+end
+-- A panel in the left column's place with a heading and rows of two lines:
+-- a name and a word at its right, a dim line under them.
+function AR.RailList(holder, word, n, onClick)
+    local L = AR.LAYERS
+    local P = CreateFrame("Frame", nil, holder)
+    P:SetSize(DECK_PW, PANEL_H)
+    P:SetPoint("TOPLEFT", win, "TOPLEFT", DECK_X, -TOP)
+    P:SetFrameLevel(win:GetFrameLevel() + 1)
+    AR.PanelSkin(P)
+    P.label = text(P, 10, true, T.textDim)
+    P.label:SetPoint("TOPLEFT", P, "TOPLEFT", PAD + 2, -8)
+    P.label:SetText(word)
+    P.none = text(P, 9, false, T.textDim)
+    P.none:SetPoint("TOPLEFT", P, "TOPLEFT", PAD + 2, -(HEAD + 4))
+    P.none:SetText("None")
+    P.none:Hide()
+    P.rows = {}
+    for i = 1, n do
+        local r = CreateFrame("Button", nil, P)
+        r:SetSize(DECK_W, L.row)
+        r:SetPoint("TOPLEFT", P, "TOPLEFT", PAD, -(HEAD + (i - 1) * (L.row + 2)))
+        r:SetFrameLevel(P:GetFrameLevel() + 1)
+        r.edge = ns.RoundedRect(r, -8, 0, 6, T.accent[1], T.accent[2], T.accent[3], 0)
+        r.fill = ns.RoundedRect(r, -7, 1, 5, 0.075, 0.075, 0.085, 1)
+        r.name = text(r, 11, true)
+        r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 10, -6)
+        r.name:SetWidth(DECK_W - 100)
+        r.name:SetJustifyH("LEFT")
+        r.name:SetWordWrap(false)
+        r.side = text(r, 10, false, T.textDim)
+        r.side:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -7)
+        r.sub = text(r, 9, false, T.textDim)
+        r.sub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 10, 6)
+        r.sub:SetWidth(DECK_W - 20)
+        r.sub:SetJustifyH("LEFT")
+        r.sub:SetWordWrap(false)
+        r:SetScript("OnClick", function(self) onClick(self) end)
+        r:SetScript("OnEnter", function(self) if self.tip then AR.ShowTip(self, self.tip) end end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r:Hide()
+        P.rows[i] = r
+    end
+    return P
+end
+-- THE SAVED PLANS, a row each: its name, how many cards go by it, how many
+-- lines it has; pointed at, the lines in words. The one the open card goes
+-- by is ringed. A click gives it to the card whose page is open (the
+-- page's own menu does the same, and asks the same before a card's own
+-- plan is replaced: AR.SharedPick).
+function AR.PlanTip(sp)
+    local tip = { { tostring(sp.n), 1, 1, 1 } }
+    for i, r in ipairs(sp.r) do
+        local ok, said = pcall(AR.RuleSay, r)
+        if ok and str(said) then tip[#tip + 1] = { i .. "  " .. said, T.textDim[1], T.textDim[2], T.textDim[3] } end
+    end
+    return tip
+end
+function AR.PlansFill(R)
+    local P, a = R.plans, AR.Bank()
+    local p = win.page
+    local now = (a and p and p.card) and AR.SharedOf(p.card, a) or nil
+    local n = 0
+    for _, sp in ipairs((a and type(a.shared) == "table") and a.shared or {}) do
+        local r = P.rows[n + 1]
+        if r and type(sp) == "table" and type(sp.r) == "table" then
+            n = n + 1
+            local users = AR.SharedUsers(a, sp.id)
+            r.id = sp.id
+            r.name:SetText(tostring(sp.n))
+            r.side:SetText(users .. (users == 1 and " card" or " cards"))
+            r.sub:SetText(#sp.r .. (#sp.r == 1 and " line" or " lines"))
+            r.edge(T.accent[1], T.accent[2], T.accent[3], now == sp and 1 or 0)
+            r.tip = AR.PlanTip(sp)
+            r:Show()
+        end
+    end
+    for i = n + 1, #P.rows do
+        P.rows[i].id, P.rows[i].tip = nil, nil
+        P.rows[i]:Hide()
+    end
+    P.none:SetShown(n == 0)
+    return n
+end
+function AR:PlansPick(id)
+    local a = AR.Bank()
+    local p = win and win.page
+    if not (a and p and p.card and id ~= nil and AR.SharedFind(a, id)) or not mayRule() then
+        AR.Sound("no")
+        return false
+    end
+    return AR.SharedPick("p" .. tostring(id))
+end
+-- THE MISSIONS, a row each: the zone, its levels, who waits at its end. One
+-- not open yet is dim; the one chosen is ringed. A click chooses it, a
+-- click on the chosen one goes back to free play (AR:Mission says no where
+-- it can't be changed: on the road, or with someone met).
+function AR.RunsFill(R)
+    local P, a = R.runs, AR.Bank()
+    local run = a and AR.OnRun(a) or nil
+    local chosen = (run and run.zi) or (a and a.mission) or nil
+    for i, r in ipairs(P.rows) do
+        local z = AR.ROAD[i]
+        r:SetShown(z ~= nil)
+        if z then
+            r.i = i
+            r.name:SetText(z.zone)
+            r.side:SetText("Lv " .. AR.RoadSpan(z))
+            r.sub:SetText(tostring(z.boss[1]))
+            r:SetAlpha(AR.RoadOpen(a, i) and 1 or 0.4)
+            r.edge(T.accent[1], T.accent[2], T.accent[3], chosen == i and 1 or 0)
+        end
+    end
+    return chosen
+end
+function AR:RunsPick(i)
+    local a = AR.Bank()
+    if not (a and plain(i) and AR.ROAD[i]) then return false end
+    if a.mission == i and not AR.OnRun(a) then return self:Mission(nil) end
+    return self:Mission(i)
+end
+-- At every Refresh: the button of what is up is the light one, its holder
+-- the one that shows, and a list that shows is written anew.
+function AR.RailSync()
+    local R = win and win.rail
+    if not R then return false end
+    local v = AR.RailView()
+    for _, b in ipairs(R.btns) do
+        b.on = b.key == v
+        AR.LayerInk(b)
+    end
+    for key, h in pairs(R.hold) do h:SetShown(key == v) end
+    if v == "plans" and R.plans then AR.PlansFill(R) elseif v == "runs" and R.runs then AR.RunsFill(R) end
+    return v
+end
+function AR.RailMake()
+    local L = AR.LAYERS
+    if not L or not win or win.rail then return false end
+    local R = CreateFrame("Frame", nil, win)
+    R:SetSize(L.btn, PANEL_H)
+    R:SetPoint("TOPLEFT", win, "TOPLEFT", SIDE, -TOP)
+    R:SetFrameLevel(win:GetFrameLevel() + 2)
+    R.btns, R.hold = {}, {}
+    for _, d in ipairs(L.views) do
+        if AR.RailHas(d.key) then
+            local i = #R.btns + 1
+            local b = AR.LayerButton(R, d, L.btn, L.icon, function(key) AR:RailPick(key) end)
+            b:SetPoint("TOPLEFT", R, "TOPLEFT", 0, -(i - 1) * (L.btn + L.gap))
+            b:SetFrameLevel(R:GetFrameLevel() + 1)
+            R.btns[i] = b
+            local h = CreateFrame("Frame", nil, win)
+            h:SetAllPoints(win)
+            h:SetFrameLevel(win:GetFrameLevel())
+            h.held = {}
+            R.hold[d.key] = h
+        end
+    end
+    if R.hold.plans then R.plans = AR.RailList(R.hold.plans, "PLANS", AR.SHARED.most or 12, function(r) AR:PlansPick(r.id) end) end
+    if R.hold.runs then R.runs = AR.RailList(R.hold.runs, "MISSIONS", #AR.ROAD, function(r) AR:RunsPick(r.i) end) end
+    -- (everything is made: now the frames of before change hands. The
+    -- inventory starts at the column's top, where the list's panel does)
+    win.tray:ClearAllPoints()
+    win.tray:SetPoint("TOPLEFT", win, "TOPLEFT", DECK_X + PAD, -(TOP + 5))
+    for _, f in ipairs({ win.deckSide, win.deck, win.sort, win.clearAll }) do AR.RailHold(R.hold.cards, f) end
+    for _, f in ipairs({ win.traySide, win.tray }) do AR.RailHold(R.hold.inv, f) end
+    win.rail = R
+    return true
+end
+-- A CARD'S PAGE, one section at a time.
+-- The room for the plan's box: to the page's foot, and no more than
+-- `lines` lines' worth.
+function AR.PageSectRoom(h, foot)
+    local L = AR.LAYERS
+    return min(h - L.top - 10 - foot, RULE_Y + 6 + L.lines * RULE_STEP)
+end
+function AR.PageSectNow()
+    local L = AR.LAYERS
+    if not L then return nil end
+    for _, d in ipairs(L.sects) do
+        if d.key == S.sect then return d.key end
+    end
+    return L.sects[1].key
+end
+function AR.PageSectSync(p)
+    if not (AR.LAYERS and type(p) == "table" and p.sect) then return false end
+    local now = AR.PageSectNow()
+    for key, h in pairs(p.sect) do h:SetShown(key == now) end
+    for _, b in ipairs(p.sectBtns) do
+        b.on = b.key == now
+        AR.LayerInk(b)
+    end
+    return now
+end
+-- A section chosen. The loadout brings the inventory up beside it, since
+-- that is where its cards come from.
+function AR:PageSect(key)
+    local p = win and win.page
+    if not (AR.LAYERS and p and p.sect and p.sect[key]) or AR.PageSectNow() == key then return false end
+    S.sect = key
+    if key == "load" and not S.trayTurn then S.rail = "inv" end
+    GameTooltip:Hide()
+    if ns.CloseMenu then pcall(ns.CloseMenu) end
+    AR.Sound("pick")
+    self:Refresh()
+    return true
+end
+function AR.PageSectMake()
+    local L, p = AR.LAYERS, win and win.page
+    if not (L and p and p.lvlBox and p.art and p.sbox and p.rbox and p.abox) or p.sect then return false end
+    local IW = AR.PageW() - PAGE_PAD * 2
+    local artH, statsH = plain(p.artH) and p.artH or 150, plain(p.sboxH) and p.sboxH or 138
+    local sect, btns = {}, {}
+    for i, d in ipairs(L.sects) do
+        local h = CreateFrame("Frame", nil, p)
+        h:SetAllPoints(p)
+        h:SetFrameLevel(p:GetFrameLevel())
+        h.held = {}
+        sect[d.key] = h
+        local b = AR.LayerButton(p, d, L.sbtn, L.sicon, function(key) AR:PageSect(key) end)
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD + (i - 1) * (L.sbtn + L.gap), -L.bar)
+        b:SetFrameLevel(p:GetFrameLevel() + 3)
+        btns[i] = b
+    end
+    -- (the notes, that were on the picture's back: a box under the stats)
+    local ny = L.top + artH + 12 + statsH + 10
+    local nb = CreateFrame("Frame", nil, sect.card)
+    nb:SetSize(IW, max(60, floor(H - ny - 10 - (p.footH or 44))))
+    nb:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -ny)
+    nb:SetFrameLevel(p:GetFrameLevel() + 1)
+    ns.RoundedRect(nb, -8, 0, 10, 0.15, 0.15, 0.17, 1)
+    ns.RoundedRect(nb, -7, 1, 9, 0.042, 0.042, 0.05, 1)
+    nb.label = text(nb, 9, true, T.textDim)
+    nb.label:SetPoint("TOPLEFT", nb, "TOPLEFT", 10, -8)
+    nb.label:SetText("NOTES")
+    nb.words = text(nb, 9, false, T.textDim)
+    nb.words:SetPoint("TOPLEFT", nb, "TOPLEFT", 12, -26)
+    nb.words:SetPoint("BOTTOMRIGHT", nb, "BOTTOMRIGHT", -12, 10)
+    nb.words:SetJustifyH("LEFT")
+    if nb.words.SetJustifyV then nb.words:SetJustifyV("TOP") end
+    nb.words:SetWordWrap(true)
+    if nb.words.SetSpacing then nb.words:SetSpacing(2) end
+    -- (everything is made: now the parts of before take their new places)
+    local function place(f, y)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -y)
+    end
+    place(p.lvlBox, L.head)
+    place(p.art, L.top)
+    place(p.sbox, L.top + artH + 12)
+    place(p.rbox, L.top)
+    place(p.abox, L.top)
+    AR.RailHold(sect.card, p.art)
+    AR.RailHold(sect.card, p.sbox)
+    AR.RailHold(sect.plan, p.rbox)
+    AR.RailHold(sect.load, p.abox)
+    if p.kbox then AR.RailHold(sect.load, p.kbox) end
+    -- (the picture no longer turns: what was on its back is under the stats)
+    if p.turn then p.turn:Hide() end
+    p.nbox, p.sect, p.sectBtns = nb, sect, btns
+    if p.o then pcall(AR.PageBackFill, p, p.o) end
+    AR.PageSectSync(p)
+    return true
+end
+function AR.LayersMake()
+    if not AR.LAYERS then return false end
+    local okP, errP = pcall(AR.PageSectMake)
+    if not okP and MinimalUIDB then MinimalUIDB.arenalayerfail = "page: " .. tostring(errP) end
+    -- (a fault in the menu's making: the inventory, which stands where the
+    -- list does, is put away, so neither is drawn over the other)
+    local okM, errM = pcall(AR.RailMake)
+    if not okM then
+        if MinimalUIDB then MinimalUIDB.arenalayerfail = "menu: " .. tostring(errM) end
+        if not win.rail then
+            for _, f in ipairs({ win.traySide, win.tray }) do pcall(f.Hide, f) end
+        end
+    end
+    return true
 end
 -- A card's page pinned, or let go: the same card again, or none.
 function AR:Pin(card)
@@ -13845,7 +14272,7 @@ function AR.AbilDropAt()
     local p = win.page
     if p and p.card and p:IsShown() then
         for i, b in ipairs(p.aslots) do
-            if b:IsShown() and mouseOn(b) then return "card", p.card, i end
+            if b:IsShown() and mouseOn(b) and not AR.LayerHides("load") then return "card", p.card, i end
         end
         if mouseOn(p) then return "card", p.card end
     end
@@ -13853,9 +14280,9 @@ function AR.AbilDropAt()
         if S.cards[i] and cards[i] and cards[i]:IsShown() and mouseOn(cards[i]) then return "card", S.cards[i] end
     end
     for _, b in ipairs(tiles) do
-        if b.card and b:IsShown() and mouseOn(b) then return "card", b.card end
+        if b.card and b:IsShown() and mouseOn(b) and not AR.LayerHides("cards") then return "card", b.card end
     end
-    if mouseOn(win.deckSide) or mouseOn(win.traySide) then return "tray" end
+    if mouseOn(win.deckSide) or mouseOn(win.traySide) or AR.RailOver() then return "tray" end
 end
 function AR:AbilDragEnd()
     if S.wdrag then return AR:ArmDragEnd() end
@@ -15675,10 +16102,12 @@ function AR.PageBackMake(p)
     return B
 end
 function AR.PageBackFill(p, o)
-    if not p.notes then return false end
+    if not p.notes and not p.nbox then return false end
     local notes = {}
     for i, n in ipairs(o.notes) do notes[i] = hex(n[2]) .. n[1] .. "|r" end
-    p.notes:SetText(table.concat(notes, "\n"))
+    -- (in layers they stand in a box of their own under the stats: AR.LAYERS)
+    if p.nbox and p.nbox.words then p.nbox.words:SetText(table.concat(notes, "\n")) end
+    if p.notes then p.notes:SetText(table.concat(notes, "\n")) end
     return true
 end
 -- The page's picture asked to turn over, which is heard.
@@ -19143,7 +19572,7 @@ local function build()
             pcall(m.SetScript, m, "OnModelLoaded", AR.Framing)
             p.model = m
         end
-        p.art = art
+        p.art, p.artH = art, ART_H
         -- (its level, the xp to the next as words and as a thin bar; its
         -- vigor, as the pips of its row)
         y = y + ART_H + 12
@@ -19151,6 +19580,7 @@ local function build()
         local lvl = CreateFrame("Frame", nil, p)
         lvl:SetSize(IW, LVL_H)
         lvl:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -y)
+        p.lvlBox = lvl
         p.level = text(lvl, 11, true)
         p.level:SetPoint("TOPLEFT", lvl, "TOPLEFT", 2, 0)
         p.xp = text(lvl, 9, false, T.textDim)
@@ -19199,7 +19629,7 @@ local function build()
         p.owed:EnableMouse(true)
         p.owed:SetScript("OnEnter", function(self) AR.ShowTip(self, { { (self.n or 0) .. " to place", GOLD[1], GOLD[2], GOLD[3] } }) end)
         p.owed:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        p.sbox, p.rows = sb, {}
+        p.sbox, p.rows, p.sboxH = sb, {}, STATS_H + AR.VsRoom()
         local n = #AR.STATS
         local x0 = (IW - (n * TW + (n - 1) * TG)) / 2
         for i in ipairs(AR.STATS) do
@@ -19250,7 +19680,7 @@ local function build()
         -- more to the reality that the player is configuring these than is
         -- bound by them". The heading and the fight menu's "By plan"; one
         -- of its lines is still a rule.)
-        local rb = box(y, AR.RuleRoom(H - y - 10 - ABIL_H - 10 - FOOT), AR.PLAN_WORD or "RULES")
+        local rb = box(y, AR.RuleRoom(AR.LAYERS and AR.PageSectRoom(H, FOOT) or (H - y - 10 - ABIL_H - 10 - FOOT)), AR.PLAN_WORD or "RULES")
         for i = 1, AR.RULE_ROWS do rows[i] = makeRow(i, rb) end
         p.rbox, p.rulesY, p.abilH, p.pad = rb, y, ABIL_H, PAGE_PAD
         y = y + AR.RulesHigh() + 10
@@ -19366,6 +19796,9 @@ local function build()
         if not okR and MinimalUIDB then MinimalUIDB.arenarelicfail = tostring(errR) end
         okR, errR = pcall(AR.TestMake)
         if not okR and MinimalUIDB then MinimalUIDB.arenawherefail = tostring(errR) end
+        -- (the window in layers: the menu at its left, a page's sections)
+        okR, errR = pcall(AR.LayersMake)
+        if not okR and MinimalUIDB then MinimalUIDB.arenalayerfail = tostring(errR) end
     end
     -- (the explorer's cards in a few words, left of the pills; pointed at,
     -- it lists the zones)
