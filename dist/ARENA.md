@@ -104,6 +104,36 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE FLAT PICTURE, STILL THE CARD'S BEFORE: A NUMBER THE MODEL SAID BEFORE
+  THE ASKING IS NOT TAKEN (0.1.1200; tag `stage/before-face-old-number`;
+  `m.old`, `AR.FaceSays`, `AR.FaceLog`, `MinimalUIDB.arenafacelog`). SEEN
+  on 0.1.1199 (a picture: an ogre's page under the face of the card
+  opened before): "still busted". READ in the saved file first:
+  `arenaface` "a model arrived: the same number as before the asking" 3
+  against "another" 5; `arenaflat` false (the player had turned to the
+  model), and `arenadisp`, filled after that turning, held four numbers
+  that fit their creatures (Hogger's 384 is his own). So: for a model
+  that is never put away, the number at OnModelLoaded is right; for one
+  hidden under the flat picture and then shown and asked anew, an
+  OnModelLoaded comes with the OLD number first. 0.1.1199 trusted the
+  first OnModelLoaded after an asking. Now a number equal to the one read
+  before the asking is never taken; the model stays until another number
+  comes. COST: of two creatures of one look opened one after the other,
+  the second keeps its model's head (until opened after another).
+  NOT KNOWN: whether the showing or the clearing brings that early
+  OnModelLoaded; what a model says right after ClearModel.
+  `arenafacelog` (the last 60 steps: "c377 asked by id: it said 1872
+  before, 1872 shown, N cleared, N asked", "loaded: wants c377, says N",
+  "... : taken" / "as before the asking: not taken", "c377: the flat
+  picture asked by N") answers both: READ IT FIRST, and with it whether a
+  RIGHT number can still draw a wrong face (then the flat call itself
+  lags, and no number will mend it). The player's setting was left as
+  they put it (the model): `/men curios face` turns the flat picture on
+  again. The stand-in now announces a put-away model's old creature as
+  loaded when it is shown: 161j7 replays both reports. Tests: 1667
+  checks; 5 bugs put back, 4 fail a check, 1 missed (the wait for
+  OnModelLoaded, now doubled by this rule in every case the stand-in can
+  make; kept).
 - THE FLAT PICTURE WAS THE CARD'S BEFORE: A MODEL'S NUMBER IS ITS OWN ONLY
   ONCE IT HAS LOADED (0.1.1199; tag `stage/before-face-stale-number`;
   `m.arrived`, `m.old`, `MinimalUIDB.arenadisp`). SEEN on 0.1.1198, with a

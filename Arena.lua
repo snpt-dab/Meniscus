@@ -14746,6 +14746,7 @@ function AR.FaceMake(host, D)
             -- (the creature asked for is the one that is there now: only
             -- from here on is the model's display number its own)
             self.arrived = self.wants
+            AR.FaceLog("loaded: wants c" .. tostring(self.wants) .. ", says " .. tostring(AR.FaceSays(self)))
             AR.FaceFrame(self)
             pcall(AR.FaceLearn, self)
         end)
@@ -14851,11 +14852,12 @@ function AR.FaceLook(id)
     if plain(look) and look > 0 then return look, "kept" end
     return nil
 end
-function AR.FaceFlat(av, look)
+function AR.FaceFlat(av, look, id)
     if not (AR.LAYERS.flat and av.flat and plain(look) and look > 0) then return false end
     if MinimalUIDB and MinimalUIDB.arenaflat == false then return false end
     local fn = SetPortraitTextureFromCreatureDisplayID
     if type(fn) ~= "function" or not pcall(fn, av.flat, look) then return false end
+    AR.FaceLog("c" .. tostring(id) .. ": the flat picture asked by " .. look)
     av.flat:Show()
     av.flatOf = look
     av.emblem:Hide()
@@ -14866,23 +14868,53 @@ function AR.FaceFlat(av, look)
     end
     return true
 end
+-- A NUMBER THE MODEL ALREADY SAID BEFORE THE ASKING IS NOT TAKEN (0.1.1200).
+-- SEEN on 0.1.1199 (a picture: an ogre's page under the face of the card
+-- opened before it): "still busted". READ in the saved file first:
+-- `arenaface` "a model arrived: the same number as before the asking" 3,
+-- and `arenadisp`, written after the player had turned to the model, held
+-- four numbers that fit their creatures (Hogger's is his own). So the
+-- number IS right when OnModelLoaded comes for a model that was never put
+-- away, and an OnModelLoaded DOES come, with the old number, for a model
+-- that was hidden under the flat picture and is shown and asked anew
+-- (whether the showing or the clearing brings it is NOT KNOWN). Now a
+-- number equal to the one read before the asking (`m.old`) is never
+-- taken: the model stays. Cost: of two creatures of ONE look opened one
+-- after the other, the second keeps its model's head until it is opened
+-- after another. `MinimalUIDB.arenafacelog`: the last 60 steps in words
+-- (asked, shown, loaded, taken or not, with the numbers): READ IT FIRST.
+function AR.FaceSays(m)
+    local ok, n = pcall(m.GetDisplayInfo or error, m)
+    return ok and plain(n) and n or nil
+end
+function AR.FaceLog(what)
+    local db = MinimalUIDB
+    if not db then return end
+    local t = type(db.arenafacelog) == "table" and db.arenafacelog or {}
+    db.arenafacelog = t
+    t[#t + 1] = string.format("%.2f %s", type(GetTime) == "function" and GetTime() or 0, what)
+    while #t > 60 do table.remove(t, 1) end
+end
 -- A model that may have arrived: its display number is kept, and the flat
 -- picture takes the model's place.
 function AR.FaceLearn(m)
     local av, id = m.av, m.wants
     if not av or not plain(id) or m.arrived ~= id then return false end
-    local ok, n = pcall(m.GetDisplayInfo or error, m)
-    if not (ok and plain(n) and n > 0) then return false end
-    if m.told ~= id then
-        m.told = id
-        AR.FaceNote(n == m.old and "a model arrived: the same number as before the asking" or "a model arrived: another number than before the asking")
+    local n = AR.FaceSays(m)
+    if not (n and n > 0) then return false end
+    local same = n == m.old
+    if m.told ~= (same and -id or id) then
+        m.told = same and -id or id
+        AR.FaceNote(same and "a model arrived: the same number as before the asking (not taken)" or "a model arrived: another number than before the asking")
+        AR.FaceLog("c" .. id .. ": the model says " .. n .. (same and ", as before the asking: not taken" or ": taken"))
     end
+    if same then return false end
     local db = MinimalUIDB
     if db then
         db.arenadisp = type(db.arenadisp) == "table" and db.arenadisp or {}
         db.arenadisp[id] = n
     end
-    if not AR.FaceFlat(av, n) then return false end
+    if not AR.FaceFlat(av, n, id) then return false end
     AR.FaceNote("the flat picture took a model's place, by the number the model gave")
     return true
 end
@@ -14894,7 +14926,7 @@ function AR.FaceShow(av, id, tc, icon)
     if plain(id) then
         local look, by = AR.FaceLook(id)
         local on = AR.LAYERS.flat and not (MinimalUIDB and MinimalUIDB.arenaflat == false)
-        if look and ((on and av.flatOf == look) or AR.FaceFlat(av, look)) then return "flat", by end
+        if look and ((on and av.flatOf == look) or AR.FaceFlat(av, look, id)) then return "flat", by end
     end
     if av.flat then
         av.flat:Hide()
@@ -14902,11 +14934,13 @@ function AR.FaceShow(av, id, tc, icon)
     end
     if m and plain(id) and AR.LAYERS.bust then
         if m.wants ~= id then
-            local okO, old = pcall(m.GetDisplayInfo or error, m)
-            m.wants, m.arrived, m.told, m.old = id, nil, nil, okO and old or nil
+            m.wants, m.arrived, m.told, m.old = id, nil, nil, AR.FaceSays(m)
             m:Show()
+            local shown = AR.FaceSays(m)
             pcall(m.ClearModel, m)
+            local cleared = AR.FaceSays(m)
             m.by = AR.FaceAsk(m, id)
+            AR.FaceLog("c" .. id .. " asked by " .. tostring(m.by) .. ": it said " .. tostring(m.old) .. " before, " .. tostring(shown) .. " shown, " .. tostring(cleared) .. " cleared, " .. tostring(AR.FaceSays(m)) .. " asked")
             if not m.by then m.wants = nil end
         end
         if m.wants then
