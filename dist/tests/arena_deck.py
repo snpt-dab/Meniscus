@@ -15795,7 +15795,7 @@ hand = { AR.RailView(), AR:RailPick("plans"), S.rail, AR.RailSync(), view(), lit
 S.state = "ready"; AR:Refresh(); after = { AR.RailView(), view(), S.trayTurn == nil }
 -- a card's page
 DSP = {}; v0 = ns.Bestiary.view; ns.Bestiary.view = function(id) local r = v0(id); if type(r) == "table" then r.dsp = DSP[id] end return r end
-ASKED = 0; FLAT = 0; SetPortraitTextureFromCreatureDisplayID = function(t, id) FLAT = FLAT + 1; t.portrait = id end; MinimalUIDB.arenadsp = nil; MinimalUIDB.arenaflat = nil
+ASKED = 0; FLAT = 0; SetPortraitTextureFromCreatureDisplayID = function(t, id) FLAT = FLAT + 1; t.portrait = id end; MinimalUIDB.arenadsp = { [1] = 2 }; MinimalUIDB.arenadisp = nil; MinimalUIDB.arenaflat = nil
 MinimalUIDB.arenaface = nil
 S.pin = c1.u; AR:Refresh()
 function sect() return (p.sect.card.shown and "c" or "-") .. (p.sect.plan.shown and "p" or "-") end
@@ -15804,23 +15804,23 @@ function sclick(key) local was = AR.PageSectNow(); for _, b in ipairs(p.sectBtns
 foot = LY.h - 10 - p.footH; PW = AR.PageW(); IW = PW - 24; av = p.face
 head = { p.band.h, av.w, av.h, av.point[1], av.point[2] == p.band, av.point[4], av.point[5], p.name.point[2] == av, p.name.point[4], p.name.point[5], p.name.w == PW - 94 - 40, p.nameBox.w == p.name.w + 8, p.name.fsize, p.kind.fsize,
   av.ring.w, av.inner.w, av.model.w, av.model.h, av.ring.file:match("circle"), av.model.point[1], av.model.point[2] == av, av.model.point[3], av.model.point[5], av.model.flevel - av.flevel, av.lip.flevel - av.model.flevel, av.lipRing.file:match("lip_%w+") }
-mdl = av.model; mdl.SetDisplayInfo = function(self, id) ASKED = ASKED + 1; self.dinfo = id end; mdl.SetPosition = function(self, x, y, z) self.pos = y end; GIVES = nil; mdl.GetDisplayInfo = function() return GIVES end
+mdl = av.model; mdl.SetDisplayInfo = function(self, id) ASKED = ASKED + 1; self.dinfo = id end; mdl.SetPosition = function(self, x, y, z) self.pos = y end; GIVES = nil; mdl.GetDisplayInfo = function() return GIVES end; function arrive(n) GIVES = n; mdl.scripts.OnModelLoaded(mdl) end
 tc1 = AR.TierColor(c1.q)
 face0 = { mdl.shown, av.lip.shown, av.emblem.shown, mdl.creature == c1.id, av.how, ASKED, av.ring.vcolor[1] == tc1[1] and av.ring.vcolor[2] == tc1[2], av.lipRing.vcolor[1] == tc1[1] and av.lipRing.vcolor[2] == tc1[2], mdl.zoom, av.flat.shown, av.flat.w, #av.flat.masks, FLAT }
 asked0 = mdl.asked; AR:Refresh(); AR:Refresh(); face0[#face0 + 1] = mdl.asked - asked0
 -- the model gives its display number: kept, and the flat picture takes its place
-GIVES = 0; mdl.scripts.OnModelLoaded(mdl); zero = { MinimalUIDB.arenadsp == nil or MinimalUIDB.arenadsp[c1.id] == nil, av.flat.shown, mdl.shown }
-GIVES = 77; mdl.scripts.OnModelLoaded(mdl); flatA = { av.flat.shown, av.flat.portrait, mdl.shown, av.lip.shown, MinimalUIDB.arenadsp[c1.id], mdl.wants == nil, FLAT }
-GIVES = nil; AR:Refresh(); AR:Refresh(); flatA[#flatA + 1] = av.how; flatA[#flatA + 1] = FLAT; flatA[#flatA + 1] = mdl.shown; flatA[#flatA + 1] = mdl.asked - asked0
+arrive(0); zero = { MinimalUIDB.arenadisp == nil or MinimalUIDB.arenadisp[c1.id] == nil, av.flat.shown, mdl.shown, MinimalUIDB.arenadsp == nil }
+arrive(77); flatA = { av.flat.shown, av.flat.portrait, mdl.shown, av.lip.shown, MinimalUIDB.arenadisp[c1.id], mdl.wants == nil, FLAT }
+AR:Refresh(); AR:Refresh(); flatA[#flatA + 1] = av.how; flatA[#flatA + 1] = FLAT; flatA[#flatA + 1] = mdl.shown; flatA[#flatA + 1] = mdl.asked - asked0
 -- the book has a number: asked by it at once
 DSP[103] = { [77] = true, [41] = true }; AR:Refresh(); AR:Refresh(); flatB = { av.flat.shown, av.flat.portrait, av.how, FLAT, mdl.shown, ASKED }
 -- turned to the model
 MinimalUIDB.arenaflat = false; AR:Refresh()
 face1 = { mdl.shown, av.lip.shown, av.emblem.shown, mdl.dinfo, av.how, ASKED, mdl.zoom, mdl.back, mdl.pos, av.flat.shown }
-GIVES = 41; AR:Refresh(); mdl.scripts.OnModelLoaded(mdl); face1[#face1 + 1] = mdl.shown; face1[#face1 + 1] = av.flat.shown; face1[#face1 + 1] = FLAT; GIVES = nil
+AR:Refresh(); arrive(41); face1[#face1 + 1] = mdl.shown; face1[#face1 + 1] = av.flat.shown; face1[#face1 + 1] = FLAT
 AR:Refresh(); AR:Refresh(); mdl.zoom = nil; mdl.scripts.OnModelLoaded(mdl); z2 = mdl.zoom; mdl.zoom = nil; mdl.scripts.OnShow(mdl); face2 = { ASKED, mdl.shown, z2, mdl.zoom }
 PRINTS = {}; ns.commands.arena("face"); cmd = { MinimalUIDB.arenaflat == nil, PRINTS[#PRINTS], av.flat.shown, mdl.shown }
-ns.commands.arena("face"); cmd[5], cmd[6], cmd[7], cmd[8] = MinimalUIDB.arenaflat, PRINTS[#PRINTS], av.flat.shown, mdl.shown
+ns.commands.arena("face"); cmd[5], cmd[6], cmd[7], cmd[8], cmd[9] = MinimalUIDB.arenaflat, PRINTS[#PRINTS], av.flat.shown, mdl.shown, MinimalUIDB.arenadisp == nil
 S.pin = c2.u; AR:Refresh(); face3 = { mdl.shown, mdl.creature == c2.id, av.emblem.shown, ASKED, av.how }
 keepSet = mdl.SetDisplayInfo; keepCre = mdl.SetCreature; DSP[105] = { [9] = true }
 mdl.SetDisplayInfo = function() error("no") end; mdl.wants = nil; AR:Refresh(); face4 = { mdl.shown, av.emblem.shown, av.how, av.emblem.file:match("micro_%w+"), mdl.wants == nil }
@@ -15837,6 +15837,19 @@ ce = ns.ClassEmblem; ns.ClassEmblem = function(cls) return "emblem_" .. cls, 0.2
 h7 = AR.PageFace(p, { pc = true, cls = "MAGE" }, { 1, 0.5, 0 }); face7 = { h7, mdl.shown, av.emblem.shown, av.emblem.file, av.emblem.vcolor[2], av.ring.vcolor[2], av.lip.shown, av.flat.shown }
 ns.ClassEmblem = ce; h8 = AR.PageFace(p, {}, tc1); face8 = { h8, mdl.shown, av.emblem.shown, av.flat.shown }; AR.PageFace(p, { id = 105 }, tc1)
 took = MinimalUIDB.arenaface["the flat picture took a model's place, by the number the model gave"]
+-- the report of 0.1.1198: asked for a new creature, a model goes on giving the number of the one before until the new one has loaded
+function fnote(k) return MinimalUIDB.arenaface[k] or 0 end; other0, same0 = fnote("a model arrived: another number than before the asking"), fnote("a model arrived: the same number as before the asking"); faceRec = {}; for k, v in pairs(MinimalUIDB.arenaface) do faceRec[k] = v end
+MinimalUIDB.arenadisp = nil; keep103, keep105 = DSP[103], DSP[105]; DSP[103], DSP[105] = nil, nil; av.flatOf = nil; mdl.wants = nil
+S.pin = c1.u; AR:Refresh(); arrive(77); stale = { av.flat.portrait, MinimalUIDB.arenadisp[c1.id] }
+n0 = #TIMERS; S.pin = c2.u; AR:Refresh(); AR:Refresh(); mdl.IsVisible = function() return true end; for i = n0 + 1, #TIMERS do TIMERS[i]() end; mdl.IsVisible = nil
+stale[3], stale[4], stale[5], stale[6], stale[7] = av.flat.shown, mdl.shown, MinimalUIDB.arenadisp[c2.id] == nil, mdl.creature == c2.id, #TIMERS > n0
+arrive(55); stale[8], stale[9], stale[10], stale[11], stale[12] = av.flat.shown, av.flat.portrait, MinimalUIDB.arenadisp[c2.id], MinimalUIDB.arenadisp[c1.id], mdl.shown
+S.pin = c1.u; AR:Refresh(); stale[13], stale[14] = av.flat.portrait, mdl.shown
+-- two creatures of one look, one after the other: the number is the same and is taken all the same
+MinimalUIDB.arenadisp[c1.id] = nil; av.flatOf = nil; AR:Refresh(); arrive(77); MinimalUIDB.arenadisp[c2.id] = nil; S.pin = c2.u; AR:Refresh(); arrive(77)
+stale[15], stale[16] = av.flat.portrait, MinimalUIDB.arenadisp[c2.id]
+staleRec = (fnote("a model arrived: another number than before the asking") - other0) .. "/" .. (fnote("a model arrived: the same number as before the asking") - same0); MinimalUIDB.arenaface = faceRec
+DSP[103], DSP[105] = keep103, keep105; MinimalUIDB.arenadisp = nil; av.flatOf = nil; S.pin = c1.u; AR:Refresh()
 rec = {}; for k, v in pairs(MinimalUIDB.arenaface) do rec[#rec + 1] = k .. "=" .. v end; table.sort(rec); rec = table.concat(rec, "; ")
 -- roam: the zone you stand in first, how much of a zone is held
 click("free"); lands = AR.lands; ZONE = lands[2].name; AR:Refresh()
@@ -15938,16 +15951,18 @@ check('161j THE PAGE\'S HEAD is the window\'s: a band as high, a round as wide a
       l145('head', 26, le1)[:16] == [92, 64, 64, 'LEFT', True, 16, -4, True, 14, -6, True, True, 16, 11, 64, 60] and [round(x, 1) for x in l145('head', 26, le1)[16:18]] == [51.2, 67.2] and l145('head', 26, le1)[18:22] == ['circle', 'BOTTOM', True, 'CENTER'] and round(l145('head', 26, le1)[22], 1) == -19.2 and l145('head', 26, le1)[23:] == [1, 1, 'lip_ring'], l145('head', 26, le1))
 check('161j2 THE FACE, with no display number known: the creature\'s head as a live model, asked for as a card\'s own picture is (by the creature\'s own number), once a card, framed as a portrait then, when it has loaded and when it shows; the ring and the lip\'s ring in the tier\'s colour; the flat picture, cut round and as wide as the dark disc, is not asked for yet',
       l145('face0', 14, le1) == [True, True, False, True, "a creature: its head, a model (by the creature's number)", 0, True, True, 1, False, 60, 1, 0, 0], l145('face0', 14, le1))
-check('161j4 THE FLAT PICTURE: once the model gives its display number that number is kept by the creature\'s and the flat picture takes the model\'s place, asked once; the next time it is asked at once by the kept number and no model is; a number in the book goes before a kept one; a model that gives no number, or nothing, is kept as the model and nothing is written',
-      l145('flatA', 11, le1) == [True, 77, False, False, 77, True, 1, 'a creature: the flat picture (by a number a model gave before)', 1, False, 0] and l145('flatB', 6, le1) == [True, 41, "a creature: the flat picture (by the book's display number)", 2, False, 0] and le1('took') == 1 and l145('zero', 3, le1) == [True, False, True],
+check('161j4 THE FLAT PICTURE: once the model gives its display number that number is kept by the creature\'s and the flat picture takes the model\'s place, asked once; the next time it is asked at once by the kept number and no model is; a number in the book goes before a kept one; a model that gives no number, or nothing, is kept as the model and nothing is written; what an earlier version kept is thrown away',
+      l145('flatA', 11, le1) == [True, 77, False, False, 77, True, 1, 'a creature: the flat picture (by a number a model gave before)', 1, False, 0] and l145('flatB', 6, le1) == [True, 41, "a creature: the flat picture (by the book's display number)", 2, False, 0] and le1('took') == 1 and l145('zero', 4, le1) == [True, False, True, True],
       (l145('flatA', 11, le1), l145('flatB', 6, le1), le1('took')))
-check('161j5 turned to the model (the command, or the switch off, or a game that has no flat picture or will not draw it): the model by the display number where there is one, and a number it gives then brings no flat picture; the command says which and turns back; a game that will take neither asking: a plain emblem',
+check('161j5 turned to the model (the command, or the switch off, or a game that has no flat picture or will not draw it): the model by the display number where there is one, and a number it gives then brings no flat picture; the command says which, empties what was kept and turns back; a game that will take neither asking: a plain emblem',
       l145('face1', 13, le1) == [True, True, False, 41, 'a creature: its head, a model (by its display number)', 1, 1, 1, 0.04, False, True, False, 2] and l145('face2', 4, le1) == [1, True, 1, 1]
-      and l145('cmd', 8, le1) == [True, "A card's round portrait: the flat picture.", True, False, False, "A card's round portrait: a model's head.", False, True]
+      and l145('cmd', 9, le1) == [True, "A card's round portrait: the flat picture.", True, False, False, "A card's round portrait: a model's head.", False, True, True]
       and l145('face3', 5, le1) == [True, True, False, 2, "a creature: its head, a model (by the creature's number)"] and l145('face4', 5, le1) == [False, True, 'a creature: the game would not show it', 'micro_character', True]
       and l145('face5', 5, le1) == [True, False, "a creature: its head, a model (by the creature's number)", False, 'a creature: the game would not show it'] and l145('face6', 8, le1) == [True, 9, False, True, True, 9, False, "a creature: the flat picture (by the book's display number)"]
       and l145('face9', 9, le1) == [False, True, 'a creature: its head, a model (by its display number)', False, True, False, True, True, False],
-      (l145('face1', 13, le1), l145('face2', 4, le1), l145('cmd', 8, le1), l145('face3', 5, le1), l145('face4', 5, le1), l145('face5', 5, le1), l145('face6', 8, le1), l145('face9', 9, le1)))
+      (l145('face1', 13, le1), l145('face2', 4, le1), l145('cmd', 9, le1), l145('face3', 5, le1), l145('face4', 5, le1), l145('face5', 5, le1), l145('face6', 8, le1), l145('face9', 9, le1)))
+check('161j7 A MODEL ASKED FOR A NEW CREATURE GOES ON GIVING THE NUMBER OF THE ONE BEFORE until the new one has loaded (seen on 0.1.1198: every page showed the face of the card opened before it): nothing is taken or kept at the asking, at a Refresh or at an asking again, the model shows meanwhile; once its creature has loaded its number is kept and the flat picture is that creature\'s; the first card\'s is still its own; two creatures of one look after one another are both given it; the record counts which',
+      l145('stale', 16, le1) == [77, 77, False, True, True, True, True, True, 55, 55, 77, False, 77, False, 77, 77] and le1('staleRec') == '3/1', (l145('stale', 16, le1), le1('staleRec')))
 check('161j6 a player\'s card: its class\'s emblem in the class\'s colour, no model and no flat picture; a card with no number to ask by: a plain emblem; the record counts every road',
       l145('face7', 8, le1) == ["a player's card: its class's emblem", False, True, 'emblem_MAGE', 0.4, 0.5, False, False] and l145('face8', 4, le1) == ['a creature: no number to ask by', False, True, False]
       and all(k in le1('rec') for k in ("a creature: its head, a model (by the creature's number)=", 'a creature: its head, a model (by its display number)=', "a creature: the flat picture (by the book's display number)=", 'a creature: the flat picture (by a number a model gave before)=1', 'a creature: the game would not show it=', "a player's card: its class's emblem=1", 'a creature: no number to ask by=1')),

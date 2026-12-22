@@ -14743,6 +14743,9 @@ function AR.FaceMake(host, D)
         m:SetPoint("BOTTOM", av, "CENTER", 0, -0.3 * D)
         m:SetScript("OnShow", function(self) AR.FaceFrame(self) end)
         pcall(m.SetScript, m, "OnModelLoaded", function(self)
+            -- (the creature asked for is the one that is there now: only
+            -- from here on is the model's display number its own)
+            self.arrived = self.wants
             AR.FaceFrame(self)
             pcall(AR.FaceLearn, self)
         end)
@@ -14810,7 +14813,7 @@ end
 -- some creatures: why 0.1.1192's round was empty. A MODEL knows its own
 -- (GetDisplayInfo: in the game's notes, and its talking head reads it),
 -- so: with a number (the book's, or one a model gave before, kept in
--- `MinimalUIDB.arenadsp` by the creature's number) the flat picture is
+-- `MinimalUIDB.arenadisp` by the creature's number) the flat picture is
 -- asked at once; without, the model is asked as before and shows, and
 -- once it gives its number the flat picture takes its place. NOT KNOWN:
 -- that the flat call draws into a texture of ours here (code cannot see
@@ -14819,6 +14822,19 @@ end
 -- `/men curios face` turns between the flat picture and the model
 -- (`MinimalUIDB.arenaflat == false`: the model), for a round that comes
 -- up empty. `MinimalUIDB.arenaface` counts every road: READ IT FIRST.
+-- THE NUMBER IS THE MODEL'S OWN ONLY ONCE IT HAS LOADED (0.1.1199). SEEN on
+-- 0.1.1198, with a picture of a wolf's page under a man's face: "it's
+-- almost working. the portrait is flat, but it's always the previous one
+-- i clicked on, not the actual one i have selected." So the flat call
+-- DOES draw into a texture of ours. READ in the saved file: `arenadsp`
+-- held seven creatures and two numbers twice. A model asked for a new
+-- creature goes on giving the number of the one BEFORE until the new one
+-- has loaded, and 0.1.1198 looked right after the asking and KEPT what it
+-- got. Now the number is taken only after OnModelLoaded has come for the
+-- creature wanted (`m.arrived == m.wants`). What was kept is thrown away
+-- (a new name, `arenadisp`; `arenadsp` is emptied at first use), and
+-- turning to the model with `/men curios face` empties it again. Whether
+-- the number read then was the one before the asking is counted.
 function AR.FaceNote(what)
     local db = MinimalUIDB
     if not db then return end
@@ -14830,7 +14846,8 @@ function AR.FaceLook(id)
     local look = AR.DisplayOf(id)
     if look then return look, "look" end
     local db = MinimalUIDB
-    look = db and type(db.arenadsp) == "table" and db.arenadsp[id] or nil
+    if db and db.arenadsp ~= nil then db.arenadsp = nil end
+    look = db and type(db.arenadisp) == "table" and db.arenadisp[id] or nil
     if plain(look) and look > 0 then return look, "kept" end
     return nil
 end
@@ -14853,13 +14870,17 @@ end
 -- picture takes the model's place.
 function AR.FaceLearn(m)
     local av, id = m.av, m.wants
-    if not av or not plain(id) then return false end
+    if not av or not plain(id) or m.arrived ~= id then return false end
     local ok, n = pcall(m.GetDisplayInfo or error, m)
     if not (ok and plain(n) and n > 0) then return false end
+    if m.told ~= id then
+        m.told = id
+        AR.FaceNote(n == m.old and "a model arrived: the same number as before the asking" or "a model arrived: another number than before the asking")
+    end
     local db = MinimalUIDB
     if db then
-        db.arenadsp = type(db.arenadsp) == "table" and db.arenadsp or {}
-        db.arenadsp[id] = n
+        db.arenadisp = type(db.arenadisp) == "table" and db.arenadisp or {}
+        db.arenadisp[id] = n
     end
     if not AR.FaceFlat(av, n) then return false end
     AR.FaceNote("the flat picture took a model's place, by the number the model gave")
@@ -14881,7 +14902,8 @@ function AR.FaceShow(av, id, tc, icon)
     end
     if m and plain(id) and AR.LAYERS.bust then
         if m.wants ~= id then
-            m.wants = id
+            local okO, old = pcall(m.GetDisplayInfo or error, m)
+            m.wants, m.arrived, m.told, m.old = id, nil, nil, okO and old or nil
             m:Show()
             pcall(m.ClearModel, m)
             m.by = AR.FaceAsk(m, id)
@@ -24396,7 +24418,7 @@ local function command(rest)
     if rest == "face" then
         local db = MinimalUIDB
         if not db then return end
-        if db.arenaflat == false then db.arenaflat = nil else db.arenaflat = false end
+        if db.arenaflat == false then db.arenaflat = nil else db.arenaflat, db.arenadisp = false, nil end
         if win and win.IsShown and win:IsShown() then pcall(AR.Refresh, AR) end
         return ns:Print("A card's round portrait: " .. (db.arenaflat == false and "a model's head." or "the flat picture."))
     end

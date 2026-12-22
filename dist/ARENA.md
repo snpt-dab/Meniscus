@@ -104,6 +104,33 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE FLAT PICTURE WAS THE CARD'S BEFORE: A MODEL'S NUMBER IS ITS OWN ONLY
+  ONCE IT HAS LOADED (0.1.1199; tag `stage/before-face-stale-number`;
+  `m.arrived`, `m.old`, `MinimalUIDB.arenadisp`). SEEN on 0.1.1198, with a
+  picture of a wolf's page under a man's face: "it's almost working. the
+  portrait is flat, but it's always the previous one i clicked on, not
+  the actual one i have selected." So the flat call DOES draw into a
+  texture of ours, cut round by our mask: no longer an open question.
+  READ in the saved file before anything else: `arenadsp` held seven
+  creatures and two of its numbers twice. `GetDisplayInfo` on a model
+  just asked for another creature (ClearModel, then SetCreature) still
+  answers with the number of the one BEFORE; 0.1.1198 looked right after
+  the asking, took that, and KEPT it by the new creature's number. Now a
+  number is taken only after OnModelLoaded has come for the creature
+  wanted (`m.arrived == m.wants`; the asking again at 0.4 and 1.2 s and
+  every Refresh look too, but take nothing before that). The kept numbers
+  are thrown away (the table has a new name, `arenadisp`; `arenadsp` is
+  emptied at first use), and `/men curios face`, turning to the model,
+  empties it again. NOT KNOWN: that the number IS the new creature's by
+  the time OnModelLoaded comes (reasoned: the model is there then);
+  `arenaface` counts "a model arrived: another number than before the
+  asking" / "the same number ...": mostly "the same" would say no. Also
+  on that record, unexplained: "a creature: the game would not show it" 5
+  (which version wrote them, and for which cards, is not on record).
+  LESSON, the stand-in once more: the test's model gave whatever number
+  it was told at any moment; it now gives the number of the last creature
+  that LOADED, and 161j7 is the report replayed. Tests: 1667 checks; 7
+  bugs put back, 6 fail a check, 1 stops the run.
 - THE ROUND HOLDS THE GAME'S FLAT PICTURE (0.1.1198; tag
   `stage/before-face-flat`; `AR.LAYERS.flat`, `AR.FaceLook`, `AR.FaceFlat`,
   `AR.FaceLearn`, `AR.FaceNote`, `MinimalUIDB.arenadsp`,
