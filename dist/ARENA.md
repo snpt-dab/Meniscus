@@ -104,6 +104,32 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE ROUND HOLDS THE GAME'S FLAT PICTURE (0.1.1198; tag
+  `stage/before-face-flat`; `AR.LAYERS.flat`, `AR.FaceLook`, `AR.FaceFlat`,
+  `AR.FaceLearn`, `AR.FaceNote`, `MinimalUIDB.arenadsp`,
+  `MinimalUIDB.arenaflat`, `/men curios face`). SEEN on 0.1.1197 (a
+  picture): the model's head in the round. The player then: "are we able
+  to do the flat static portrait like in the target frame then, or still
+  no?"; told how and what is not known: "Build flat". A target frame's
+  flat picture is asked by unit, which a card is not; the call by display
+  number needs a number the book has only for some creatures. A model
+  knows its own (`GetDisplayInfo`: in the game's notes, its talking head
+  reads it). So: a number in the book, or one a model gave before (kept in
+  `arenadsp` by the creature's number, across sessions): the flat picture
+  at once, no model. Neither: the model as in 0.1.1197, and once it gives
+  its number (looked at OnModelLoaded, at each asking again, at every
+  Refresh) the flat picture takes its place. A game without the call, one
+  that refuses it, the switch off or `arenaflat == false`: the model. NOT
+  KNOWN: that the flat call DRAWS into a texture of ours here (nothing in
+  code can see whether it did): hence `/men curios face`, which turns
+  between the two and says which ("portrait" was taken: an older word of
+  the same command turns a card's own picture between whole figure and
+  head and shoulders). An expedition's boss goes the same way.
+  `arenaface` counts every road, and "the flat picture took a model's
+  place, by the number the model gave": READ IT FIRST. UNSEEN. Tests:
+  161j2 split into 161j2, 161j4, 161j5, 161j6 (1666 checks); 17 bugs put
+  back, 13 fail a check, 3 stop the run, 1 missed and then caught by a new
+  check (a model that gives no number).
 - THE FACE IS ASKED FOR BY THE CREATURE'S OWN NUMBER TOO (0.1.1197; tag
   `stage/before-face-by-creature`; `AR.FaceAsk`). The player on 0.1.1196,
   with a picture of a page whose round held the plain emblem while the

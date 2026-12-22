@@ -15795,7 +15795,7 @@ hand = { AR.RailView(), AR:RailPick("plans"), S.rail, AR.RailSync(), view(), lit
 S.state = "ready"; AR:Refresh(); after = { AR.RailView(), view(), S.trayTurn == nil }
 -- a card's page
 DSP = {}; v0 = ns.Bestiary.view; ns.Bestiary.view = function(id) local r = v0(id); if type(r) == "table" then r.dsp = DSP[id] end return r end
-ASKED = 0; FLAT = 0; SetPortraitTextureFromCreatureDisplayID = function(t, id) FLAT = FLAT + 1 end
+ASKED = 0; FLAT = 0; SetPortraitTextureFromCreatureDisplayID = function(t, id) FLAT = FLAT + 1; t.portrait = id end; MinimalUIDB.arenadsp = nil; MinimalUIDB.arenaflat = nil
 MinimalUIDB.arenaface = nil
 S.pin = c1.u; AR:Refresh()
 function sect() return (p.sect.card.shown and "c" or "-") .. (p.sect.plan.shown and "p" or "-") end
@@ -15804,22 +15804,39 @@ function sclick(key) local was = AR.PageSectNow(); for _, b in ipairs(p.sectBtns
 foot = LY.h - 10 - p.footH; PW = AR.PageW(); IW = PW - 24; av = p.face
 head = { p.band.h, av.w, av.h, av.point[1], av.point[2] == p.band, av.point[4], av.point[5], p.name.point[2] == av, p.name.point[4], p.name.point[5], p.name.w == PW - 94 - 40, p.nameBox.w == p.name.w + 8, p.name.fsize, p.kind.fsize,
   av.ring.w, av.inner.w, av.model.w, av.model.h, av.ring.file:match("circle"), av.model.point[1], av.model.point[2] == av, av.model.point[3], av.model.point[5], av.model.flevel - av.flevel, av.lip.flevel - av.model.flevel, av.lipRing.file:match("lip_%w+") }
-mdl = av.model; mdl.SetDisplayInfo = function(self, id) ASKED = ASKED + 1; self.dinfo = id end; mdl.SetPosition = function(self, x, y, z) self.pos = y end
+mdl = av.model; mdl.SetDisplayInfo = function(self, id) ASKED = ASKED + 1; self.dinfo = id end; mdl.SetPosition = function(self, x, y, z) self.pos = y end; GIVES = nil; mdl.GetDisplayInfo = function() return GIVES end
 tc1 = AR.TierColor(c1.q)
-face0 = { mdl.shown, av.lip.shown, av.emblem.shown, mdl.creature == c1.id, av.how, ASKED, av.ring.vcolor[1] == tc1[1] and av.ring.vcolor[2] == tc1[2], av.lipRing.vcolor[1] == tc1[1] and av.lipRing.vcolor[2] == tc1[2], mdl.zoom }
+face0 = { mdl.shown, av.lip.shown, av.emblem.shown, mdl.creature == c1.id, av.how, ASKED, av.ring.vcolor[1] == tc1[1] and av.ring.vcolor[2] == tc1[2], av.lipRing.vcolor[1] == tc1[1] and av.lipRing.vcolor[2] == tc1[2], mdl.zoom, av.flat.shown, av.flat.w, #av.flat.masks, FLAT }
 asked0 = mdl.asked; AR:Refresh(); AR:Refresh(); face0[#face0 + 1] = mdl.asked - asked0
-DSP[103] = { [77] = true, [41] = true }; mdl.wants = nil; AR:Refresh()
-face1 = { mdl.shown, av.lip.shown, av.emblem.shown, mdl.dinfo, av.how, ASKED, mdl.zoom, mdl.back, mdl.pos }
+-- the model gives its display number: kept, and the flat picture takes its place
+GIVES = 0; mdl.scripts.OnModelLoaded(mdl); zero = { MinimalUIDB.arenadsp == nil or MinimalUIDB.arenadsp[c1.id] == nil, av.flat.shown, mdl.shown }
+GIVES = 77; mdl.scripts.OnModelLoaded(mdl); flatA = { av.flat.shown, av.flat.portrait, mdl.shown, av.lip.shown, MinimalUIDB.arenadsp[c1.id], mdl.wants == nil, FLAT }
+GIVES = nil; AR:Refresh(); AR:Refresh(); flatA[#flatA + 1] = av.how; flatA[#flatA + 1] = FLAT; flatA[#flatA + 1] = mdl.shown; flatA[#flatA + 1] = mdl.asked - asked0
+-- the book has a number: asked by it at once
+DSP[103] = { [77] = true, [41] = true }; AR:Refresh(); AR:Refresh(); flatB = { av.flat.shown, av.flat.portrait, av.how, FLAT, mdl.shown, ASKED }
+-- turned to the model
+MinimalUIDB.arenaflat = false; AR:Refresh()
+face1 = { mdl.shown, av.lip.shown, av.emblem.shown, mdl.dinfo, av.how, ASKED, mdl.zoom, mdl.back, mdl.pos, av.flat.shown }
+GIVES = 41; AR:Refresh(); mdl.scripts.OnModelLoaded(mdl); face1[#face1 + 1] = mdl.shown; face1[#face1 + 1] = av.flat.shown; face1[#face1 + 1] = FLAT; GIVES = nil
 AR:Refresh(); AR:Refresh(); mdl.zoom = nil; mdl.scripts.OnModelLoaded(mdl); z2 = mdl.zoom; mdl.zoom = nil; mdl.scripts.OnShow(mdl); face2 = { ASKED, mdl.shown, z2, mdl.zoom }
+PRINTS = {}; ns.commands.arena("face"); cmd = { MinimalUIDB.arenaflat == nil, PRINTS[#PRINTS], av.flat.shown, mdl.shown }
+ns.commands.arena("face"); cmd[5], cmd[6], cmd[7], cmd[8] = MinimalUIDB.arenaflat, PRINTS[#PRINTS], av.flat.shown, mdl.shown
 S.pin = c2.u; AR:Refresh(); face3 = { mdl.shown, mdl.creature == c2.id, av.emblem.shown, ASKED, av.how }
 keepSet = mdl.SetDisplayInfo; keepCre = mdl.SetCreature; DSP[105] = { [9] = true }
 mdl.SetDisplayInfo = function() error("no") end; mdl.wants = nil; AR:Refresh(); face4 = { mdl.shown, av.emblem.shown, av.how, av.emblem.file:match("micro_%w+"), mdl.wants == nil }
 mdl.SetDisplayInfo = false; AR:Refresh(); face5 = { mdl.shown, av.emblem.shown, av.how }
 mdl.SetCreature = false; mdl.wants = nil; AR:Refresh(); face5[4], face5[5] = mdl.shown, av.how; mdl.SetCreature = keepCre
 mdl.SetDisplayInfo = keepSet; mdl.wants = nil; AR:Refresh(); face6 = { mdl.shown, mdl.dinfo, av.emblem.shown, av.lip.shown }
+MinimalUIDB.arenaflat = nil; AR:Refresh(); face6[5], face6[6], face6[7], face6[8] = av.flat.shown, av.flat.portrait, mdl.shown, av.how
+-- a game that will not draw the flat picture: the model
+keepFlat = SetPortraitTextureFromCreatureDisplayID; SetPortraitTextureFromCreatureDisplayID = function() error("no") end; av.flatOf = nil; AR:Refresh(); face9 = { av.flat.shown, mdl.shown, av.how }
+SetPortraitTextureFromCreatureDisplayID = nil; AR:Refresh(); face9[4], face9[5] = av.flat.shown, mdl.shown
+AR.LAYERS.flat = nil; SetPortraitTextureFromCreatureDisplayID = keepFlat; AR:Refresh(); face9[6], face9[7] = av.flat.shown, mdl.shown; AR.LAYERS.flat = true
+AR:Refresh(); face9[8], face9[9] = av.flat.shown, mdl.shown
 ce = ns.ClassEmblem; ns.ClassEmblem = function(cls) return "emblem_" .. cls, 0.2, 0.4, 0.6 end
-h7 = AR.PageFace(p, { pc = true, cls = "MAGE" }, { 1, 0.5, 0 }); face7 = { h7, mdl.shown, av.emblem.shown, av.emblem.file, av.emblem.vcolor[2], av.ring.vcolor[2], av.lip.shown, FLAT }
-ns.ClassEmblem = ce; h8 = AR.PageFace(p, {}, tc1); face8 = { h8, mdl.shown, av.emblem.shown }; AR.PageFace(p, { id = 105 }, tc1)
+h7 = AR.PageFace(p, { pc = true, cls = "MAGE" }, { 1, 0.5, 0 }); face7 = { h7, mdl.shown, av.emblem.shown, av.emblem.file, av.emblem.vcolor[2], av.ring.vcolor[2], av.lip.shown, av.flat.shown }
+ns.ClassEmblem = ce; h8 = AR.PageFace(p, {}, tc1); face8 = { h8, mdl.shown, av.emblem.shown, av.flat.shown }; AR.PageFace(p, { id = 105 }, tc1)
+took = MinimalUIDB.arenaface["the flat picture took a model's place, by the number the model gave"]
 rec = {}; for k, v in pairs(MinimalUIDB.arenaface) do rec[#rec + 1] = k .. "=" .. v end; table.sort(rec); rec = table.concat(rec, "; ")
 -- roam: the zone you stand in first, how much of a zone is held
 click("free"); lands = AR.lands; ZONE = lands[2].name; AR:Refresh()
@@ -15846,11 +15863,11 @@ expRow = { x1.face.w, x1.face.point[1], x1.face.point[4], x1.name.text, x1.sub.t
 expLock = { x2.name.text, x2.sub.text, x2.side.text, x2.q.shown, x2.gem.shown, x2.third.shown, x2.face.emblem.shown, x2.alpha, x2.pic ~= nil and x2.pic.shown == true, x2.face.model.shown == true }
 AR.RunsFill(R); AR.roadBy.Hogger = { id = 103, name = "Hogger", lvl = 11 }; AR.RunsFill(R)
 expSeen = { xm.shown == true, x1.face.emblem.shown }
-a.roadSeen = { Hogger = true }; AR.RunsFill(R); expSeen[3], expSeen[4], expSeen[5], expSeen[6] = xm.shown, xm.dinfo, x1.face.emblem.shown, x1.face.lip.shown
+a.roadSeen = { Hogger = true }; AR.RunsFill(R); expSeen[3], expSeen[4], expSeen[5], expSeen[6] = x1.face.flat.shown, x1.face.flat.portrait, x1.face.emblem.shown, xm.shown == true
 a.roadSeen = nil; a.roadWon = { ["Elwynn Forest"] = 3 }; a.roadFar = { Westfall = 3, ["Elwynn Forest"] = 5 }; AR.RunsFill(R)
-expWon = { xm.shown, x1.side.text, x1.side.color[1] ~= x2.side.color[1], x2.name.text, x2.sub.text, x2.side.text, x2.q.shown, x2.alpha, x2.gem.shown, x2.third.text, x2.face.emblem.shown, x2.face.emblem.file:match("micro_%w+"), xr.label.text, x3.name.text, x2.pic.shown }
+expWon = { x1.face.flat.shown, x1.side.text, x1.side.color[1] ~= x2.side.color[1], x2.name.text, x2.sub.text, x2.side.text, x2.q.shown, x2.alpha, x2.gem.shown, x2.third.text, x2.face.emblem.shown, x2.face.emblem.file:match("micro_%w+"), xr.label.text, x3.name.text, x2.pic.shown }
 a.roadFar.Westfall = 9; a.relics.collar = true; AR.RunsFill(R); expRel = { x1.gem.vcolor[4], x1.third.text, x2.side.text }
-AR.LAYERS.bust = nil; xm.wants = nil; AR.RunsFill(R); expRel[4], expRel[5] = xm.shown, x1.face.emblem.shown; AR.LAYERS.bust = true
+AR.LAYERS.bust = nil; AR.LAYERS.flat = nil; AR.RunsFill(R); expRel[4], expRel[5] = xm.shown, x1.face.emblem.shown; AR.LAYERS.bust = true; AR.RunsFill(R); expRel[6], expRel[7], expRel[8] = xm.shown, xm.dinfo, x1.face.flat.shown; AR.LAYERS.flat = true
 AR.LAYERS.boss = nil; AR.RunsFill(R); expOld = { x1.name.text, x1.side.text, x1.sub.text }; AR.LAYERS.boss = true
 a.roadFar = nil; function lostAt(step, lone) a.run = { zi = 1, step = step, hp = {} }; a.meet = { run = true, z = "Elwynn Forest", zi = 1, ids = { 1 }, lv = 6, lone = lone }; AR.RunAfter(a, {}, {}, { won = false, hp = {}, fell = {}, left = {} }); return a.roadFar["Elwynn Forest"] end
 expFar = { lostAt(2), lostAt(1), lostAt(9), lostAt(1, true), lostAt(3), a.run == nil }
@@ -15919,23 +15936,32 @@ check('161i a turn by hand laid out in the inventory shows the inventory whateve
       l145('hand', 6, le1) == ['inv', False, 'cards', 'inv', '-i---', '01000'] and l145('after', 3, le1) == ['cards', 'c----', True], (l145('hand', 6, le1), l145('after', 3, le1)))
 check('161j THE PAGE\'S HEAD is the window\'s: a band as high, a round as wide at the same place in it, the name beside the round\'s top in the title\'s size and the kind under it; the round is a ring and a dark disc, and over them a model\'s window narrower than the round, its bottom corners on the round\'s edge, with a lip over the window\'s straight edges',
       l145('head', 26, le1)[:16] == [92, 64, 64, 'LEFT', True, 16, -4, True, 14, -6, True, True, 16, 11, 64, 60] and [round(x, 1) for x in l145('head', 26, le1)[16:18]] == [51.2, 67.2] and l145('head', 26, le1)[18:22] == ['circle', 'BOTTOM', True, 'CENTER'] and round(l145('head', 26, le1)[22], 1) == -19.2 and l145('head', 26, le1)[23:] == [1, 1, 'lip_ring'], l145('head', 26, le1))
-check('161j2 THE FACE is the creature\'s head as a live model, asked for as a card\'s own picture is: by its display number, the lowest on file, and with none on file by the creature\'s own number; once a card, and framed as a portrait then, when the model has loaded and when it shows; a game that will take neither: a plain emblem and no model; a player\'s card: its class\'s emblem in the class\'s colour; the ring and the lip\'s ring are the tier\'s colour; the game\'s flat picture is never asked for',
-      l145('face0', 10, le1) == [True, True, False, True, "a creature: its head, a model (by the creature's number)", 0, True, True, 1, 0] and l145('face1', 9, le1) == [True, True, False, 41, 'a creature: its head, a model (by its display number)', 1, 1, 1, 0.04] and l145('face2', 4, le1) == [1, True, 1, 1]
-      and l145('face3', 5, le1) == [True, True, False, 1, "a creature: its head, a model (by the creature's number)"] and l145('face4', 5, le1) == [False, True, 'a creature: the game would not show it', 'micro_character', True]
-      and l145('face5', 5, le1) == [True, False, "a creature: its head, a model (by the creature's number)", False, 'a creature: the game would not show it'] and l145('face6', 4, le1) == [True, 9, False, True]
-      and l145('face7', 8, le1) == ["a player's card: its class's emblem", False, True, 'emblem_MAGE', 0.4, 0.5, False, 0] and l145('face8', 3, le1) == ['a creature: no number to ask by', False, True]
-      and le1('rec') == "a creature: its head, a model (by its display number)=3; a creature: its head, a model (by the creature's number)=3; a creature: no number to ask by=1; a creature: the game would not show it=2; a player's card: its class's emblem=1",
-      (l145('face0', 10, le1), l145('face1', 9, le1), l145('face2', 4, le1), l145('face3', 5, le1), l145('face4', 5, le1), l145('face5', 5, le1), l145('face6', 4, le1), l145('face7', 8, le1), l145('face8', 3, le1), le1('rec')))
+check('161j2 THE FACE, with no display number known: the creature\'s head as a live model, asked for as a card\'s own picture is (by the creature\'s own number), once a card, framed as a portrait then, when it has loaded and when it shows; the ring and the lip\'s ring in the tier\'s colour; the flat picture, cut round and as wide as the dark disc, is not asked for yet',
+      l145('face0', 14, le1) == [True, True, False, True, "a creature: its head, a model (by the creature's number)", 0, True, True, 1, False, 60, 1, 0, 0], l145('face0', 14, le1))
+check('161j4 THE FLAT PICTURE: once the model gives its display number that number is kept by the creature\'s and the flat picture takes the model\'s place, asked once; the next time it is asked at once by the kept number and no model is; a number in the book goes before a kept one; a model that gives no number, or nothing, is kept as the model and nothing is written',
+      l145('flatA', 11, le1) == [True, 77, False, False, 77, True, 1, 'a creature: the flat picture (by a number a model gave before)', 1, False, 0] and l145('flatB', 6, le1) == [True, 41, "a creature: the flat picture (by the book's display number)", 2, False, 0] and le1('took') == 1 and l145('zero', 3, le1) == [True, False, True],
+      (l145('flatA', 11, le1), l145('flatB', 6, le1), le1('took')))
+check('161j5 turned to the model (the command, or the switch off, or a game that has no flat picture or will not draw it): the model by the display number where there is one, and a number it gives then brings no flat picture; the command says which and turns back; a game that will take neither asking: a plain emblem',
+      l145('face1', 13, le1) == [True, True, False, 41, 'a creature: its head, a model (by its display number)', 1, 1, 1, 0.04, False, True, False, 2] and l145('face2', 4, le1) == [1, True, 1, 1]
+      and l145('cmd', 8, le1) == [True, "A card's round portrait: the flat picture.", True, False, False, "A card's round portrait: a model's head.", False, True]
+      and l145('face3', 5, le1) == [True, True, False, 2, "a creature: its head, a model (by the creature's number)"] and l145('face4', 5, le1) == [False, True, 'a creature: the game would not show it', 'micro_character', True]
+      and l145('face5', 5, le1) == [True, False, "a creature: its head, a model (by the creature's number)", False, 'a creature: the game would not show it'] and l145('face6', 8, le1) == [True, 9, False, True, True, 9, False, "a creature: the flat picture (by the book's display number)"]
+      and l145('face9', 9, le1) == [False, True, 'a creature: its head, a model (by its display number)', False, True, False, True, True, False],
+      (l145('face1', 13, le1), l145('face2', 4, le1), l145('cmd', 8, le1), l145('face3', 5, le1), l145('face4', 5, le1), l145('face5', 5, le1), l145('face6', 8, le1), l145('face9', 9, le1)))
+check('161j6 a player\'s card: its class\'s emblem in the class\'s colour, no model and no flat picture; a card with no number to ask by: a plain emblem; the record counts every road',
+      l145('face7', 8, le1) == ["a player's card: its class's emblem", False, True, 'emblem_MAGE', 0.4, 0.5, False, False] and l145('face8', 4, le1) == ['a creature: no number to ask by', False, True, False]
+      and all(k in le1('rec') for k in ("a creature: its head, a model (by the creature's number)=", 'a creature: its head, a model (by its display number)=', "a creature: the flat picture (by the book's display number)=", 'a creature: the flat picture (by a number a model gave before)=1', 'a creature: the game would not show it=', "a player's card: its class's emblem=1", 'a creature: no number to ask by=1')),
+      (l145('face7', 8, le1), l145('face8', 4, le1), le1('rec')))
 check('161y ROAM: the zone you stand in is the list\'s first row and marked "Here", the others after it in their order, a click on it chooses it; a zone the book does not know, or the switch off: the book\'s own order and no mark',
       l145('roamHere', 12, le1) == [True, True, 'Here', True, False, True, True, 1, True, False, True, False], l145('roamHere', 12, le1))
 check('161y2 a zone\'s row says how many of its creatures the deck holds a card of, two cards of one creature counting once, with a line under it as full; all of them: the words and the line green; none: no line; the switch off: how many creatures, no line',
       l145('roamHeld', 16, le1) == ['1 of 3 collected', True, 40, 120, True, '1 of 1 collected', 120, True, True, 1, '0 of 0 collected', False, 'BOTTOMLEFT', 10, 5, 2] and l145('roamOld', 5, le1) == ['3 creatures', '1 creature', False, False, True],
       (l145('roamHeld', 16, le1), l145('roamOld', 5, le1)))
-check('161z AN EXPEDITION\'S ROW: a round 40 across at its left, a skull in it until the boss has been met on the road or beaten and the book knows him, then his head as a model; his name, the zone and levels, his relic\'s picture dim and "Relic" until it is yours, then its name; a shut one: "Locked", a question mark, no relic, no picture behind it',
+check('161z AN EXPEDITION\'S ROW: a round 40 across at its left, a skull in it until the boss has been met on the road or beaten and the book knows him, then his flat picture (his head as a model with the flat picture switched off, an emblem with both off); his name, the zone and levels, his relic\'s picture dim and "Relic" until it is yours, then its name; a shut one: "Locked", a question mark, no relic, no picture behind it',
       l145('expRow', 21, le1)[:19] == [40, 'LEFT', 6, 'Hogger', 'Elwynn Forest  \u00b7  Lv 5-11', '', True, 'inv_jewelry_necklace_02', 0.35, 'Relic', True, 'micro_skull', False, False, 'EXPEDITIONS  |cffe5e5e50/3|r', 54, -22, -35, True] and l145('expRow', 21, le1)[19] == 1 and round(l145('expRow', 21, le1)[20], 1) == 32.0
       and l145('expLock', 10, le1) == ['Locked', 'Lv 11-20', '', True, False, False, False, 0.4, False, False]
-      and l145('expSeen', 6, le1) == [False, True, True, 41, False, True] and l145('expRel', 5, le1) == [1, "Chief's Collar", 'Fight 5 of 5', False, True] and l145('expOld', 3, le1) == ['Elwynn Forest', 'Lv 5-11', 'Hogger'] and l145('expBare', 2, le1) == [False, False],
-      (l145('expRow', 21, le1), l145('expLock', 10, le1), l145('expSeen', 6, le1), l145('expRel', 5, le1), l145('expOld', 3, le1)))
+      and l145('expSeen', 6, le1) == [False, True, True, 41, False, False] and l145('expRel', 8, le1) == [1, "Chief's Collar", 'Fight 5 of 5', False, True, True, 41, False] and l145('expOld', 3, le1) == ['Elwynn Forest', 'Lv 5-11', 'Hogger'] and l145('expBare', 2, le1) == [False, False],
+      (l145('expRow', 21, le1), l145('expLock', 10, le1), l145('expSeen', 6, le1), l145('expRel', 8, le1), l145('expOld', 3, le1)))
 check('161z2 THE RECORD at a row\'s right: "Cleared 3" in green where the boss has fallen, else the furthest fight reached of the zone\'s fights, the boss the last, else nothing; the heading counts the zones cleared; the next zone is open, with its boss\'s name; the furthest fight is written at every fight\'s end, never lowered, a fight past the zone\'s last held to it',
       l145('expWon', 15, le1) == [True, 'Cleared 3', True, 'Edwin VanCleef', 'Westfall  \u00b7  Lv 11-20', 'Fight 3 of 5', False, 1, True, 'Relic', True, 'micro_skull', 'EXPEDITIONS  |cffe5e5e51/3|r', 'Locked', True]
       and l145('expFar', 6, le1) == [2, 2, 4, 5, 5, True], (l145('expWon', 15, le1), l145('expFar', 6, le1)))

@@ -8560,7 +8560,7 @@ AR.LAYERS = (not ns.CURIOS_LAYERS_OFF) and {
     row2 = 52, pic = 0.75,
     band = 92, disc = 64, strip = 104, top = 186, notes = 124,
     sects = { { key = "card", word = "Card", icon = "micro_character" }, { key = "plan", word = "Strategy", icon = "micro_talent" } },
-    here = true, held = true, boss = true, bust = true,
+    here = true, held = true, boss = true, bust = true, flat = true,
 } or nil
 local DECK_X, DECK_PW = SIDE + (AR.LAYERS and AR.LAYERS.rail or 0), PAD + DECK_W + PAD
 -- THE ABILITY TRAY (0.1.1001). The player, of abilities kept in a menu: "i'd
@@ -14721,16 +14721,31 @@ function AR.FaceMake(host, D)
     av.ring = disc(D, 0)
     av.inner = disc(D - 4, 1)
     av.inner:SetVertexColor(0.05, 0.05, 0.06, 1)
+    -- (the game's flat picture, cut round: AR.FaceFlat)
+    av.flat = av:CreateTexture(nil, "ARTWORK")
+    av.flat:SetSize(D - 4, D - 4)
+    av.flat:SetPoint("CENTER")
+    av.flat:Hide()
+    local okK, mask = pcall(av.CreateMaskTexture, av)
+    if okK and mask then
+        mask:SetTexture(MEDIA .. "circle.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(av.flat)
+        av.flat:AddMaskTexture(mask)
+    end
     av.emblem = av:CreateTexture(nil, "ARTWORK", nil, 1)
     av.emblem:SetSize(floor((D - 4) * 0.56), floor((D - 4) * 0.56))
     av.emblem:SetPoint("CENTER")
     av.emblem:Hide()
     local okM, m = pcall(CreateFrame, "PlayerModel", nil, av)
     if okM and m then
+        m.av = av
         m:SetSize(0.8 * D, 1.05 * D)
         m:SetPoint("BOTTOM", av, "CENTER", 0, -0.3 * D)
         m:SetScript("OnShow", function(self) AR.FaceFrame(self) end)
-        pcall(m.SetScript, m, "OnModelLoaded", function(self) AR.FaceFrame(self) end)
+        pcall(m.SetScript, m, "OnModelLoaded", function(self)
+            AR.FaceFrame(self)
+            pcall(AR.FaceLearn, self)
+        end)
         m:Hide()
         local lip = CreateFrame("Frame", nil, av)
         lip:SetAllPoints(av)
@@ -14777,17 +14792,93 @@ function AR.FaceAsk(m, id, try)
     if ok and (try or 1) < 3 and C_Timer and C_Timer.After then
         C_Timer.After((try or 1) == 1 and 0.4 or 1.2, function()
             if m.wants ~= id or not m:IsVisible() then return end
+            if AR.FaceLearn(m) then return end
             local okF, file = pcall(m.GetModelFileID or function() return 1 end, m)
             if not (okF and plain(file) and file > 0) then AR.FaceAsk(m, id, (try or 1) + 1) end
         end)
     end
     return ok and by or nil
 end
+-- THE FLAT PICTURE, AS A TARGET FRAME HAS IT (0.1.1198; `AR.LAYERS.flat`,
+-- AR.FaceLook, AR.FaceFlat, AR.FaceLearn, AR.FaceNote, `/men curios
+-- face`). The player, the model's head in the round at last: "are we
+-- able to do the flat static portrait like in the target frame then, or
+-- still no?"; told how: "Build flat". A target frame's flat picture is
+-- asked by UNIT (SetPortraitTexture), which a card is not; its sibling
+-- takes a display number (SetPortraitTextureFromCreatureDisplayID: the
+-- game's own journal uses it), and the book has that number only for
+-- some creatures: why 0.1.1192's round was empty. A MODEL knows its own
+-- (GetDisplayInfo: in the game's notes, and its talking head reads it),
+-- so: with a number (the book's, or one a model gave before, kept in
+-- `MinimalUIDB.arenadsp` by the creature's number) the flat picture is
+-- asked at once; without, the model is asked as before and shows, and
+-- once it gives its number the flat picture takes its place. NOT KNOWN:
+-- that the flat call draws into a texture of ours here (code cannot see
+-- whether it drew), and when after the asking a model knows its number
+-- (looked at OnModelLoaded, at each asking again, at every Refresh).
+-- `/men curios face` turns between the flat picture and the model
+-- (`MinimalUIDB.arenaflat == false`: the model), for a round that comes
+-- up empty. `MinimalUIDB.arenaface` counts every road: READ IT FIRST.
+function AR.FaceNote(what)
+    local db = MinimalUIDB
+    if not db then return end
+    db.arenaface = type(db.arenaface) == "table" and db.arenaface or {}
+    db.arenaface[what] = (plain(db.arenaface[what]) and db.arenaface[what] or 0) + 1
+end
+-- The display number to ask the flat picture by, and whose it is.
+function AR.FaceLook(id)
+    local look = AR.DisplayOf(id)
+    if look then return look, "look" end
+    local db = MinimalUIDB
+    look = db and type(db.arenadsp) == "table" and db.arenadsp[id] or nil
+    if plain(look) and look > 0 then return look, "kept" end
+    return nil
+end
+function AR.FaceFlat(av, look)
+    if not (AR.LAYERS.flat and av.flat and plain(look) and look > 0) then return false end
+    if MinimalUIDB and MinimalUIDB.arenaflat == false then return false end
+    local fn = SetPortraitTextureFromCreatureDisplayID
+    if type(fn) ~= "function" or not pcall(fn, av.flat, look) then return false end
+    av.flat:Show()
+    av.flatOf = look
+    av.emblem:Hide()
+    if av.model then
+        av.model.wants = nil
+        av.model:Hide()
+        av.lip:Hide()
+    end
+    return true
+end
+-- A model that may have arrived: its display number is kept, and the flat
+-- picture takes the model's place.
+function AR.FaceLearn(m)
+    local av, id = m.av, m.wants
+    if not av or not plain(id) then return false end
+    local ok, n = pcall(m.GetDisplayInfo or error, m)
+    if not (ok and plain(n) and n > 0) then return false end
+    local db = MinimalUIDB
+    if db then
+        db.arenadsp = type(db.arenadsp) == "table" and db.arenadsp or {}
+        db.arenadsp[id] = n
+    end
+    if not AR.FaceFlat(av, n) then return false end
+    AR.FaceNote("the flat picture took a model's place, by the number the model gave")
+    return true
+end
 function AR.FaceShow(av, id, tc, icon)
     tc = tc or T.border
     av.ring:SetVertexColor(tc[1], tc[2], tc[3], 1)
     if av.lipRing then av.lipRing:SetVertexColor(tc[1], tc[2], tc[3], 1) end
     local m = av.model
+    if plain(id) then
+        local look, by = AR.FaceLook(id)
+        local on = AR.LAYERS.flat and not (MinimalUIDB and MinimalUIDB.arenaflat == false)
+        if look and ((on and av.flatOf == look) or AR.FaceFlat(av, look)) then return "flat", by end
+    end
+    if av.flat then
+        av.flat:Hide()
+        av.flatOf = nil
+    end
     if m and plain(id) and AR.LAYERS.bust then
         if m.wants ~= id then
             m.wants = id
@@ -14801,6 +14892,7 @@ function AR.FaceShow(av, id, tc, icon)
             av.lip:Show()
             av.emblem:Hide()
             AR.FaceFrame(m)
+            if AR.FaceLearn(m) then return "flat", "model" end
             return "model", m.by
         end
     end
@@ -14853,7 +14945,8 @@ function AR.PageFace(p, f, tc)
         end
     else
         local got, by = AR.FaceShow(av, f.id, tc)
-        how = got == "model" and ("a creature: its head, a model (by " .. (by == "look" and "its display number" or "the creature's number") .. ")")
+        how = got == "flat" and ("a creature: the flat picture (by " .. (by == "look" and "the book's display number" or (by == "kept" and "a number a model gave before" or "the number its model gave")) .. ")")
+            or got == "model" and ("a creature: its head, a model (by " .. (by == "look" and "its display number" or "the creature's number") .. ")")
             or (got == "refused" and "a creature: the game would not show it" or "a creature: no number to ask by")
     end
     av.how = how
@@ -14861,8 +14954,7 @@ function AR.PageFace(p, f, tc)
     local db = MinimalUIDB
     if db and av.said ~= who .. how then
         av.said = who .. how
-        db.arenaface = type(db.arenaface) == "table" and db.arenaface or {}
-        db.arenaface[how] = (plain(db.arenaface[how]) and db.arenaface[how] or 0) + 1
+        AR.FaceNote(how)
     end
     return how
 end
@@ -24299,6 +24391,14 @@ local function command(rest)
         if not (a and ok) then return ns:Print("The heroes could not be read.") end
         for _, l in ipairs(lines) do ns:Print(l) end
         return
+    end
+    -- (the round's picture: flat, or a model; for a round that comes up empty)
+    if rest == "face" then
+        local db = MinimalUIDB
+        if not db then return end
+        if db.arenaflat == false then db.arenaflat = nil else db.arenaflat = false end
+        if win and win.IsShown and win:IsShown() then pcall(AR.Refresh, AR) end
+        return ns:Print("A card's round portrait: " .. (db.arenaflat == false and "a model's head." or "the flat picture."))
     end
     if rest == "levelup" then
         AR:Open()
