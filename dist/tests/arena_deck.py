@@ -11090,9 +11090,26 @@ nD = #CALLS; AR:Refresh(); o1 = LV.opts.options(); menuD[6] = #CALLS == nD and t
 LV.scripts.OnClick(LV); menuD[7] = #CALLS == nD
 AR.OddsAt = function() error("no dice") end; S.odds = nil; LV.scripts.OnClick(LV); menuD[8] = win.levelAsk == nil and #MENU.opts == 8 and MENU.opts[1].color == nil and MinimalUIDB.arenaoddsfail ~= nil
 AR.OddsAt = AT; AR.Forecast = FORE
+-- e. (0.1.1221) the creature list let go, as at any change in the bestiary, and a press before the next redraw
+function tinted() local n = 0; for _, x in ipairs(MENU.opts) do if type(x.color) == "table" then n = n + 1 end end; return n end
+function letGo() AR.ladder, AR.scale, AR.lands, AR.byId = nil, nil, nil, nil end
+S.odds = nil; AR:Refresh(); LV.scripts.OnClick(LV); withE = tinted(); made0 = MinimalUIDB.arenaoddsmade or 0
+S.odds = nil; letGo(); LV.scripts.OnClick(LV)
+listE = { withE > 0 and tinted() == withE, (MinimalUIDB.arenaoddsmade or 0) == made0 + 1, AR.ladder ~= nil and type(AR.byId) == "table" and next(AR.byId) ~= nil }
+LV.scripts.OnClick(LV); listE[4] = (MinimalUIDB.arenaoddsmade or 0) == made0 + 1
+-- (an answer with no level in it is not kept: the next press works it out again)
+AR.OddsAt = function() return nil end; S.odds = nil; LV.scripts.OnClick(LV); listE[5] = S.odds == nil and tinted() == 0 and MinimalUIDB.arenaoddsnone == 1
+AR.OddsAt = AT; LV.scripts.OnClick(LV); listE[6] = tinted() == withE and S.odds ~= nil
+-- (Reveal right after a change meets someone)
+AR:Refresh(); a.meet = nil; AR:Refresh(); letGo(); listE[7] = AR:Scout() == true and a.meet ~= nil; a.meet = nil; AR:Refresh()
+-- (the switch off: as before, plain and kept, and Reveal meets nobody)
+O.list = nil; S.odds = nil; letGo(); LV.scripts.OnClick(LV); listE[8] = tinted() == 0 and S.odds ~= nil
+AR:Refresh(); letGo(); listE[9] = AR:Scout() == false and a.meet == nil; O.list = true; S.odds = nil; AR:Refresh()
 """)
 def all10(name, n):
     return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+check('100g THE MENU CAME OUT PLAIN AND STAYED PLAIN ("how do i get these calculated?"): the creature list let go by a change in the bestiary is made again for the press, counted, once; the lines have their colours; an answer with no level in it is not kept; Reveal right after a change meets someone; the switch off: as before',
+      all(v is True for v in all10('listE', 9)), (all10('listE', 9), ce('withE')))
 check('100a the older checks keep the word: no colours, nothing worked out',
       all(v is True for v in all10('old100', 3)), all10('old100', 3))
 check('100b the share of fights won as one of five colours: red under a tenth, orange under two fifths, yellow under four fifths, green under 97 in 100, grey from there; the game\'s own colour where it has one',

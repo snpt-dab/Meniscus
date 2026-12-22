@@ -16154,7 +16154,7 @@ end
 -- from the party's level upward until `stop` levels running were never
 -- won (the rest red), downward until `stop` were always won (the rest
 -- grey), `most` levels at most. AR.ODDS = nil is the word "party" again.
-AR.ODDS = { meets = 3, sims = 8, stop = 2, most = 9, even = true,
+AR.ODDS = { meets = 3, sims = 8, stop = 2, most = 9, even = true, list = true,
     steps = { { 0.10, "impossible", { 1, 0.1, 0.1 } }, { 0.40, "verydifficult", { 1, 0.5, 0.25 } }, { 0.80, "difficult", { 1, 0.82, 0 } }, { 0.97, "standard", { 0.25, 0.75, 0.25 } } },
     last = { "trivial", { 0.5, 0.5, 0.5 } } }
 -- The colour for a share `p` of fights won, and the game's name for it.
@@ -16234,6 +16234,39 @@ function AR.OddsKey(z, party)
     end
     return table.concat(parts, ",")
 end
+-- THE LEVEL MENU CAME OUT PLAIN, AND STAYED PLAIN (0.1.1221;
+-- `AR.ODDS.list = nil`: as before). The player, with a picture of the
+-- menu at Zephras Isle, every line white: "how do i get these calculated?
+-- (color-coded leveled encounters i mean)". Nothing is to be done for
+-- them: they are worked out at the click. REPLAYED with the player's own
+-- saved deck: a click gives six colours; but any change in the bestiary
+-- (a kill, a creature seen: `B.OnChange`) lets the creature list go
+-- (`AR.ladder`, `AR.byId`) until the window is next redrawn, and a click
+-- in between draws no meeting at any level, so no line has a colour, and
+-- that empty answer was KEPT for the party (`S.odds`): plain until the
+-- party changed. Out in a zone the bestiary changes all the time, which
+-- is where the picture was taken. THAT THIS WAS THE ROAD IN THE GAME IS
+-- NOT SEEN, only replayed: `MinimalUIDB.arenaoddsmade` counts the times
+-- the list had to be made for a press, `arenaoddsnone` the times nothing
+-- came of the working out; READ THEM if the menu is plain again.
+--   - the list is made again before the working out (AR.LadderBack);
+--   - an answer with no level in it is not kept;
+--   - Reveal had the same hole (a press right after a change met nobody):
+--     the same call there. (Claude's, unasked: the same fault.)
+-- Note for the reader of a report: this party wins every fight at every
+-- level of Zephras Isle, so there the menu is six GREY lines; grey is
+-- the colour for "won 97 times in 100 or more".
+function AR.LadderBack()
+    if not (AR.ODDS and AR.ODDS.list) then return false end
+    local made = false
+    if not AR.ladder then AR.ladder, made = AR.Ladder(), true end
+    if type(AR.byId) ~= "table" then
+        AR.byId, made = {}, true
+        for _, f in ipairs(AR.ladder) do AR.byId[f.id] = f end
+    end
+    if made and MinimalUIDB then MinimalUIDB.arenaoddsmade = (plain(MinimalUIDB.arenaoddsmade) and MinimalUIDB.arenaoddsmade or 0) + 1 end
+    return made
+end
 -- The shares for every level of `z`, { [level] = share }: what is kept
 -- for this party, or (`work`) worked out now. `own`: the party's level
 -- there.
@@ -16243,6 +16276,7 @@ function AR.OddsFor(z, party, own, work)
     local key = AR.OddsKey(z, party)
     if S.odds and S.odds.key == key then return S.odds.by end
     if not work then return nil end
+    pcall(AR.LadderBack)
     local by, did = {}, 0
     own = max(z.lo, min(z.hi, plain(own) and floor(own + 0.5) or z.lo))
     local lost = 0
@@ -16264,6 +16298,11 @@ function AR.OddsFor(z, party, own, work)
         end
     end
     if O.even then AR.OddsEven(by, z.lo, z.hi) end
+    -- (nothing at any level: not an answer to keep)
+    if O.list and next(by) == nil then
+        if MinimalUIDB then MinimalUIDB.arenaoddsnone = (plain(MinimalUIDB.arenaoddsnone) and MinimalUIDB.arenaoddsnone or 0) + 1 end
+        return nil
+    end
     S.odds = { key = key, by = by, did = did }
     return by
 end
@@ -16334,6 +16373,7 @@ end
 function AR:Scout()
     local a = AR.Bank()
     if S.state ~= "ready" or not (a and S.land and S.party and #S.party > 0) or AR.Locked(a) then return false end
+    pcall(AR.LadderBack)
     local meet = AR.Meet(S.land, AR.PartyLevel(S.party), AR.Rng(AR.Seed()), AR.ladder, a.lvl)
     if not AR.MeetFoe(meet, S.land, AR.byId) then return false end
     a.meet = meet
