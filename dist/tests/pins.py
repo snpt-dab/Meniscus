@@ -39,6 +39,14 @@ C_Timer = { After = function(d, fn) TIMERS[#TIMERS + 1] = fn end }
 function runTimers() local t = TIMERS; TIMERS = {}; for _, fn in ipairs(t) do fn() end end
 SHIFT = false
 function IsShiftKeyDown() return SHIFT end
+FIGHT = false
+function InCombatLockdown() return FIGHT end
+function UnitAffectingCombat() return FIGHT end
+CURSOR_Y = 0
+function GetCursorPosition() return 0, CURSOR_Y end
+-- The game's call that opens a recipe, and our professions window as Pins.lua sees it.
+OPENED, WANTED, HAS, OPEN_RAISES = {}, {}, {}, false
+C_TradeSkillUI = { OpenRecipe = function(id) if OPEN_RAISES then error("blocked") end OPENED[#OPENED + 1] = id end }
 
 -- A widget keeps what it is told. A name it does not know reads as a
 -- do-nothing call only when it begins with a capital (a field of ours, such
@@ -60,6 +68,11 @@ function W:SetSize(w, h) self.w, self.h = w, h end
 function W:GetWidth() return self.w or 0 end
 function W:GetHeight() return self.h or 0 end
 function W:GetStringHeight() return 12 end
+function W:GetFrameLevel() return 1 end
+function W:GetTop() return 500 end
+function W:GetEffectiveScale() return 1 end
+function W:SetVertexColor(r, g, b) self.vertex = { r, g, b } end
+function W:SetTexture(t) self.tex = t end
 function W:GetStringWidth() return #(self.text or "") * 6 end
 function W:SetPoint(...) self.points[#self.points + 1] = { ... } end
 function W:ClearAllPoints() self.points = {} end
@@ -100,7 +113,8 @@ C_Item = {
   RequestLoadItemDataByID = function() end,
 }
 
-ns = { modules = {}, commands = {}, Theme = { text = { 0.9, 0.9, 0.9 }, textDim = { 0.5, 0.5, 0.5 }, accent = { 0.3, 0.7, 1 } } }
+ns = { modules = {}, commands = {}, Theme = { text = { 0.9, 0.9, 0.9 }, textDim = { 0.5, 0.5, 0.5 }, accent = { 0.3, 0.7, 1 }, border = { 0.2, 0.2, 0.2 } } }
+ns.modules.Professions = { Has = function(id) return HAS[id] == true end, Want = function(id) WANTED[#WANTED + 1] = id end }
 ME = "Me-Twin Peaks"
 function ns:CharKey() return ME end
 function ns:NewModule(name, defaults) local m = {}; ns.modules[name] = m; return m end
@@ -268,30 +282,57 @@ check('4k the record says which sign it was',
       and log.get('a craft said twice (cast and item): counted once') == 2, log)
 check('4l the casts heard are your own only', any(f.events['UNIT_SPELLCAST_SUCCEEDED'] == 'player' for f in ev('FRAMES').values() if f.events['UNIT_SPELLCAST_SUCCEEDED']))
 
-# ── 5. The pill on a recipe's card ───────────────────────────────────────
-lua.execute('PILL = CreateFrame("Button"); PILL:Hide()')
-lua.execute('PN.Face(PILL, 502, false)')
-check('5a not pinned: shown, "Pin"', ev('PILL.shown') is True and ev('PILL.label') == 'Pin', ev('PILL.label'))
-lua.execute('PN.Click(502, "LeftButton", false); PN.Face(PILL, 502, false)')
-check('5b a click: pinned once, and says so', book() == [(502, 1)] and ev('PILL.label') == 'Pinned 1', (book(), ev('PILL.label')))
-lua.execute('PN.Click(502, "LeftButton", true); PN.Face(PILL, 502, false)')
-check('5c with Shift: five more', book() == [(502, 6)] and ev('PILL.label') == 'Pinned 6', book())
-lua.execute('PN.Click(502, "RightButton", false)')
-check('5d a right click: one fewer', book() == [(502, 5)], book())
-lua.execute('PN.Click(502, "RightButton", true); PN.Face(PILL, 502, false)')
-check('5e a right click with Shift: five fewer, unpinned, "Pin" again', book() == [] and ev('PILL.label') == 'Pin', (book(), ev('PILL.label')))
-lua.execute('PN.Face(PILL, 502, true)')
-check('5f another crafter\'s list: no pill', ev('PILL.shown') is False)
-lua.execute('PN.Face(PILL, 502, false); PN.Face(PILL, nil, false)')
-check('5g no recipe: no pill', ev('PILL.shown') is False)
-lua.execute('PN.Face(nil, 502, false)')
-check('5h no pill to face: no fault', True)
+# ── 5. The pill on a recipe's card, and the chevrons ────────────────────
+lua.execute('PILL = CreateFrame("Button"); PILL:Hide(); ST = PN.Stepper(CreateFrame("Frame"), 22, 12, 12); ST:Hide()')
+def face(): lua.execute('PN.Face(PILL, 502, false, ST)')
+def click(what): lua.execute('ST.%s.scripts.OnClick(ST.%s); PN.Face(PILL, 502, false, ST)' % (what, what))
+face()
+check('5a not pinned: the pill says "Pin", no chevrons', ev('PILL.shown') is True and ev('PILL.label') == 'Pin' and ev('ST.shown') is False, ev('PILL.label'))
+lua.execute('PN.Toggle(502)'); face()
+check('5b the pill pressed: pinned once; it says "Unpin", the chevrons show with the count',
+      book() == [(502, 1)] and ev('PILL.label') == 'Unpin' and ev('ST.shown') is True and ev('ST.num.text') == 1 and ev('ST.pinID') == 502,
+      (book(), ev('PILL.label'), ev('ST.num.text')))
+click('up')
+check('5c the chevron up: one more', book() == [(502, 2)] and ev('ST.num.text') == 2, book())
+lua.execute('SHIFT = true'); click('up')
+check('5d with Shift: five more', book() == [(502, 7)] and ev('ST.num.text') == 7, book())
+click('down')
+check('5e the chevron down with Shift: five less', book() == [(502, 2)], book())
+lua.execute('SHIFT = false'); click('down')
+check('5f the chevron down: one less', book() == [(502, 1)] and ev('ST.num.text') == 1, book())
+click('down')
+check('5g down from one: unpinned, "Pin" again and no chevrons', book() == [] and ev('PILL.label') == 'Pin' and ev('ST.shown') is False, (book(), ev('PILL.label')))
+lua.execute('PN.Toggle(502); PN.Step(502, 3); PN.Toggle(502)'); face()
+check('5h the pill pressed while pinned: unpinned whatever the count', book() == [] and ev('PILL.label') == 'Pin', book())
+lua.execute('PN.Toggle(502); PN.Face(PILL, 502, true, ST)')
+check('5i another crafter\'s list: no pill and no chevrons', ev('PILL.shown') is False and ev('ST.shown') is False)
+lua.execute('PN.Face(PILL, 502, false, ST); PN.Face(PILL, nil, false, ST)')
+check('5j no recipe: neither', ev('PILL.shown') is False and ev('ST.shown') is False)
+lua.execute('PN.Face(nil, 502, false, ST); PN.Face(PILL, 502, false, nil); PN.Clear()')
+check('5k no pill, or no chevrons, to face: no fault', True)
+check('5l the chevrons are our two pictures, down at the left and up at the right',
+      ev('ST.down.tex.tex').endswith('micro_chev_down.tga') and ev('ST.up.tex.tex').endswith('micro_chev_up.tga')
+      and ev('ST.down.points[1][1]') == 'LEFT' and ev('ST.up.points[1][1]') == 'RIGHT'
+      and all(os.path.exists(os.path.join(HERE, '..', '..', 'Media', 'micro_chev_%s.tga' % n)) for n in ('up', 'down')))
+lua.execute('ST.up.scripts.OnEnter(ST.up)')
+lit = list(ev('ST.up.tex.vertex').values())
+lua.execute('ST.up.scripts.OnLeave(ST.up)')
+check('5m a chevron lights when pointed at', lit == [0.9, 0.9, 0.9] and list(ev('ST.up.tex.vertex').values()) == [0.5, 0.5, 0.5], lit)
+check('5n the stepper is as wide as two chevrons and the number', ev('ST.w') == 22 * 2 + ev('PN.STEP_NUM') and ev('ST.h') == 22)
 
 # ── 6. The list in the wing ──────────────────────────────────────────────
-lua.execute('P = CreateFrame("Frame"); P:SetSize(240, 180); HOLD = PN.Build(P, 22); V = PN.view')
+lua.execute('P = CreateFrame("Frame"); P:SetSize(240, 180); HOLD = PN.Build(P, 22); HOLD:SetSize(240, 158); V = PN.view')
 check('6a the list is made hidden, once', ev('HOLD.shown') is False and ev('PN.Build(P, 22) == HOLD'))
 def rows():
     return [(r.fs.text, r.pinID, r.item, r.dot.shown) for r in ev('V.rows').values() if r.shown and not r.total]
+def steps():
+    return [(r.pinID, r.step.num.text) for r in ev('V.rows').values() if r.shown and r.pinID and r.step and r.step.shown]
+def chevron(pin, what):
+    lua.globals().WHICH, lua.globals().WHAT = pin, what
+    lua.execute('for _, r in ipairs(V.rows) do if r.shown and r.pinID == WHICH then local c = r.step[WHAT]; c.scripts.OnClick(c) break end end; runTimers()')
+def name_click(pin, button='LeftButton'):
+    lua.globals().WHICH, lua.globals().WHAT = pin, button
+    lua.execute('for _, r in ipairs(V.rows) do if r.shown and r.pinID == WHICH then r.scripts.OnClick(r, WHAT) break end end')
 def totals():
     return [(r.fs.text, r.pinID, r.item, r.dot.shown) for r in ev('V.rows').values() if r.shown and r.total]
 lua.execute('BAGS = { [10] = 9, [11] = 0 }; PN.Clear(); runTimers(); HOLD:Show()')
@@ -300,7 +341,15 @@ check('6b shown with nothing pinned: one line saying so', len(r) == 1 and r[0][0
 lua.execute('PN.Pin(501, 2); PN.Pin(502, 2); runTimers()')
 r = rows()
 check('6c two recipes: a line each and a line a material', len(r) == 5, r)
-check('6d the recipe\'s line: its name and how many times', r[0][0].startswith('Copper Bar Stack') and 'x2' in r[0][0] and r[0][1] == 501, r[0])
+check('6d the recipe\'s line: its name; how many times stands between its chevrons',
+      r[0][0] == 'Copper Bar Stack' and r[0][1] == 501 and steps() == [(501, 2), (502, 2)], (r[0], steps()))
+check('6d2 a material\'s line and the total\'s have no chevrons', all(not (x.step and x.step.shown) for x in ev('V.rows').values() if x.shown and not x.pinID))
+row = ev('V.rows[4]')
+check('6d3 the name ends short of the chevrons, and they end where the lines do',
+      row.pinID == 501 and row.fs.w + row.step.w <= 221 - 13 and row.step.points[1][1] == 'TOPRIGHT' and row.step.points[1][4] == 5 + 221,
+      (row.fs.w, row.step.w, row.step.points[1][4]))
+check('6d4 the divider stands between the total and the recipes', ev('V.rule.shown') is True and ev('V.rule.w') == 221
+      and -ev('V.rows[3].points[1][5]') < -ev('V.rule.points[1][5]') < -ev('V.rows[4].points[1][5]'), ev('V.rule.points[1][5]'))
 check('6e a ready recipe has the mark, one that is short has none', r[0][3] is True and r[2][3] is False, r)
 check('6f a material in hand: dim, have and need, its name', '8/8' in r[1][0] and 'Copper Ore' in r[1][0] and r[1][2] == 10 and r[1][1] is None, r[1])
 GREEN, AMBER = '6beb80', 'ffc759'
@@ -320,14 +369,44 @@ check('6i4 the stone, 0 of 2', '0/2' in t[2][0] and 'Rough Stone' in t[2][0], t[
 check('6i5 a total line is no pin; with something short the heading has no mark and is dim',
       all(x[1] is None and x[3] is False for x in t) and colour(1) == [0.5, 0.5, 0.5], (t, colour(1)))
 check('6i6 the total stands over the recipes', [bool(r.total) for r in ev('V.rows').values() if r.shown][:4] == [True, True, True, False])
+check('6i7 the lines end short of the scroll bar\'s room', ev('V.content.w') == 240 - ev('PN.BAR_ROOM'), ev('V.content.w'))
 check('6j the list is as tall as its lines', ev('V.total') > 5 * 12 and ev('V.content.h') == ev('V.total'), ev('V.total'))
 # a line clicked
-lua.execute('for _, r in ipairs(V.rows) do if r.shown and r.pinID == 502 then r.scripts.OnClick(r, "RightButton") end end; runTimers()')
-check('6k a right click on a recipe\'s line: one fewer', book() == [(501, 2), (502, 1)], book())
+chevron(502, 'down')
+check('6k a line\'s chevron down: one less', book() == [(501, 2), (502, 1)], book())
 r = rows()
-check('6l and the list says so', 'x1' in r[2][0] and '0/2' in r[3][0] or '1/2' in r[3][0], r)
-lua.execute('for _, r in ipairs(V.rows) do if r.shown and r.pinID == 502 then r.scripts.OnClick(r, "LeftButton") end end; runTimers()')
-check('6m a click: one more', book() == [(501, 2), (502, 2)], book())
+check('6l and the list says so', steps() == [(501, 2), (502, 1)] and '1/2' in r[3][0], (steps(), r))
+chevron(502, 'up')
+check('6m its chevron up: one more', book() == [(501, 2), (502, 2)] and steps() == [(501, 2), (502, 2)], book())
+lua.execute('SHIFT = true'); chevron(501, 'up'); lua.execute('SHIFT = false')
+check('6m2 with Shift: five', book() == [(501, 7), (502, 2)], book())
+lua.execute('PN.Pin(501, 2); runTimers()')
+# a recipe's name clicked: the recipe itself
+name_click(501, 'RightButton')
+check('6m3 a right click on a name: nothing', list(ev('OPENED').values()) == [] and list(ev('WANTED').values()) == [] and book() == [(501, 2), (502, 2)])
+name_click(501)
+check('6m4 a click on a name: the window is told which recipe, then the game is asked to open it; no count changes',
+      list(ev('WANTED').values()) == [501] and list(ev('OPENED').values()) == [501] and book() == [(501, 2), (502, 2)], list(ev('OPENED').values()))
+lua.execute('SAID = {}; ns.profTradeOpen = true; runTimers()')
+check('6m5 a profession\'s window up a second later: nothing said', list(ev('SAID').values()) == [], list(ev('SAID').values()))
+name_click(502)
+lua.execute('SAID = {}; ns.profTradeOpen = false; runTimers()')
+check('6m6 none up a second later: said, with what to do', len(ev('SAID')) == 1 and 'did not open' in ev('SAID[1]'), list(ev('SAID').values()))
+lua.execute('OPENED, WANTED, SAID = {}, {}, {}; HAS[501] = true')
+name_click(501)
+check('6m7 its profession already open: the recipe is picked, the game is not asked',
+      list(ev('WANTED').values()) == [501] and list(ev('OPENED').values()) == [] and list(ev('SAID').values()) == [])
+lua.execute('OPENED, WANTED, SAID, HAS = {}, {}, {}, {}; FIGHT = true')
+name_click(501)
+check('6m8 in a fight: nothing asked, and said so', list(ev('WANTED').values()) == [] and list(ev('OPENED').values()) == [] and 'fight' in ev('SAID[1]'), list(ev('SAID').values()))
+lua.execute('FIGHT = false; SAID = {}; OPEN_RAISES = true; MinimalUIDB.pinfail = nil')
+name_click(501)
+check('6m9 the game\'s call raises: said and written down; the window still knows what is wanted',
+      'would not open' in ev('SAID[1]') and 'blocked' in ev('MinimalUIDB.pinfail') and list(ev('WANTED').values()) == [501], list(ev('SAID').values()))
+lua.execute('OPEN_RAISES = false; SAID, WANTED = {}, {}; KEEPOPEN = C_TradeSkillUI.OpenRecipe; C_TradeSkillUI.OpenRecipe = nil; MinimalUIDB.pinfail = nil')
+name_click(501)
+check('6m10 no such call on this game: said, nothing else', "can't open" in ev('SAID[1]') and list(ev('WANTED').values()) == [], list(ev('SAID').values()))
+lua.execute('C_TradeSkillUI.OpenRecipe = KEEPOPEN; SAID, WANTED, OPENED = {}, {}, {}; runTimers()')
 lua.execute('for _, r in ipairs(V.rows) do if r.shown and r.item then r.scripts.OnClick(r, "RightButton") end end; runTimers()')
 check('6n a click on a material\'s line changes nothing', book() == [(501, 2), (502, 2)], book())
 # the bags change
@@ -359,14 +438,36 @@ lua.execute('KEEPFILL = V.fill; V.fill = function() error("boom") end; MinimalUI
 check('6t a fault while drawing is written down, not raised', 'boom' in (ev('MinimalUIDB.pinfail') or ''), ev('MinimalUIDB.pinfail'))
 lua.execute('V.fill = KEEPFILL; PN.Clear(); PN.Pin(502, 3); runTimers()')
 check('6t2 one pin alone: no total (it would say the same twice)', totals() == [] and len(rows()) == 3, (totals(), rows()))
+check('6t3 and no divider; a short list has no scroll bar', ev('V.rule.shown') is False and ev('V.bar.shown') is False)
+lua.execute('PN.Pin(501, 1); runTimers()')
+check('6t4 a second pin: the line that held the recipe is the total\'s heading now, and has no chevrons left on it',
+      ev('V.rows[1].total') is True and ev('V.rows[1].step.shown') is False
+      and all(not (r.step and r.step.shown) for r in ev('V.rows').values() if r.shown and not r.pinID) and len(steps()) == 2, steps())
 lua.execute('PN.Clear(); runTimers()')
 # the wheel
 lua.execute('for i = 1, 30 do PN.Pin(500 + i, 1) end; runTimers(); HOLD.scripts.OnMouseWheel(HOLD, -1)')
+room = 158 - 2 * ev('PN.BAR_IN')
+th = ev('V.bar.thumbH')
+check('6u0 a list longer than its room: the scroll bar, its thumb as much of the track as is in sight',
+      ev('V.bar.shown') is True and abs(th - room * 158.0 / ev('V.total')) < 0.01 and ev('V.bar.thumb.h') == th and th >= ev('PN.BAR_MIN'), (th, room, ev('V.total')))
 check('6u a long list moves with the wheel, and not past its end', 0 < ev('V.offset') <= ev('V.total') - 158, ev('V.offset'))
+check('6u2 the thumb moved down with it', abs(-ev('V.bar.thumb.points[1][5]') - (room - th) * ev('V.offset') / (ev('V.total') - 158)) < 0.01, ev('V.bar.thumb.points[1][5]'))
 lua.execute('for i = 1, 50 do HOLD.scripts.OnMouseWheel(HOLD, -1) end')
 check('6v held at the end', ev('V.offset') == ev('V.total') - ev('HOLD:GetHeight()'), (ev('V.offset'), ev('V.total')))
+check('6v2 the thumb at the track\'s foot', abs(-ev('V.bar.thumb.points[1][5]') - (room - th)) < 0.01, ev('V.bar.thumb.points[1][5]'))
 lua.execute('for i = 1, 80 do HOLD.scripts.OnMouseWheel(HOLD, 1) end')
 check('6w and at the top', ev('V.offset') == 0, ev('V.offset'))
+lua.execute('V.ThumbTo(%r)' % (room / 2.0))
+check('6w2 the thumb put at the track\'s middle: the list at its middle', abs(ev('V.offset') - (ev('V.total') - 158) / 2.0) < 0.01, ev('V.offset'))
+lua.execute('V.ThumbTo(-50)'); top = ev('V.offset'); lua.execute('V.ThumbTo(9999)')
+check('6w3 never past either end', top == 0 and ev('V.offset') == ev('V.total') - 158, (top, ev('V.offset')))
+lua.execute('CURSOR_Y = 500 - %r; V.bar.scripts.OnMouseDown(V.bar)' % (th / 2.0 + (room - th) / 4.0))
+dragging = ev('V.bar.scripts.OnUpdate') is not None
+check('6w4 a press on the track brings the thumb there, and it follows the mouse while held',
+      dragging and abs(ev('V.offset') - (ev('V.total') - 158) / 4.0) < 0.5, ev('V.offset'))
+lua.execute('V.bar.scripts.OnMouseUp(V.bar)')
+check('6w5 let go: it follows no more', ev('V.bar.scripts.OnUpdate') is None)
+lua.execute('for i = 1, 80 do HOLD.scripts.OnMouseWheel(HOLD, 1) end')
 lua.execute('PN.Clear(); runTimers()')
 
 # ── 7. /men pins ─────────────────────────────────────────────────────────
@@ -389,8 +490,6 @@ lua.globals().APPLY_SRC = ('local T, ns = ns.Theme, ns\nlocal function secretv(v
                            + TRACKER[a:b])
 lua.execute(r"""
 FIGHT = false
-function InCombatLockdown() return FIGHT end
-function UnitAffectingCombat() return FIGHT end
 DamageMeter = CreateFrame("Frame")
 assert(loadstring(APPLY_SRC, "Tracker.lua (ApplyConsole)"))()
 local function tab() local b = CreateFrame("Button"); b.line = b:CreateTexture(); b.fs = b:CreateFontString(); return b end
@@ -444,11 +543,46 @@ check('9b2 and hears of every pin changed', 'ns.Pins.Listen(function() pcall(TR.
 check('9c the setting offers it', '{ key = "pins", label = "Pinned recipes" }' in PANEL)
 check('9d the command has its help line', '"/men pins  ' in PANEL)
 check('9e the recipe window has the pill, faced at every drawing and hidden with no recipe',
-      'ns.Pins.Face(win.pin, e.id, linked)' in PROF and 'if win.pin then win.pin:Hide() end' in PROF
-      and 'win.pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")' in PROF)
+      'if win.pin then win.pin:Hide() end' in PROF
+      and 'ns.Pins.Face(win.pin, e.id, linked, win.pinStep)' in PROF and 'pcall(ns.Pins.Stepper, f, 22, 12, 12)' in PROF
+      and 'if win.pinStep then win.pinStep:Hide() end' in PROF)
 t = EXTRAS.index('local ok1, e1 = pcall(ownedLines, tip, id)')
 check('9f the tooltip\'s note is asked for with what you own, whatever the other switches say',
       'ns.Pins.TipLine' in EXTRAS[t:t + 200] and EXTRAS.count('ns.Pins.TipLine') == 1)
+
+# ── 10. A recipe asked for: the professions window's side ───────────────
+a = PROF.index('-- ── A recipe asked for from outside')
+b = PROF.index('-- ── end of a recipe asked for', a)
+lua.globals().WT_SRC = 'P = { db = { collapsed = { Bars = true, Stones = true } }, search = "ore", haveMats = true, skillUps = true, upFor = "alts" }\n' + PROF[a:b]
+lua.execute('assert(loadstring(WT_SRC, "Professions.lua (a recipe asked for)"))(); WT = P.Wanted')
+lua.execute(r"""
+BASE = { { id = 1, cat = "Bars" }, { id = 2, cat = "Bars" }, { id = 3, cat = "Stones" } }
+function list(...) local t = { { header = true, name = "Bars" } }; for _, id in ipairs({ ... }) do t[#t + 1] = { id = id } end return t end
+LONG = { { header = true, id = 9 } }; for i = 1, 40 do LONG[#LONG + 1] = { id = 100 + i } end
+""")
+lua.execute('P.wanted, P.wantedAt = 3, CLOCK')
+check('10a a wish stands for a while', ev('WT.Live(CLOCK + 29)') == 3 and ev('P.wanted') == 3)
+check('10b in the list already: nothing is let go', ev('WT.Unhide(3, BASE, list(1, 3))') is False and ev('P.search') == 'ore' and ev('P.haveMats') is True)
+check('10c a heading is never taken for the recipe', ev('WT.At(LONG, 9)') is None and ev('WT.At(LONG, 101)') == 2)
+check('10d not of this profession (or its list not come): nothing is let go', ev('WT.Unhide(77, BASE, list(1))') is False and ev('P.search') == 'ore' and ev('P.db.collapsed.Stones') is True)
+check('10e hidden by the search, the filters or its heading\'s fold: all of those let go, its heading alone unfolded',
+      ev('WT.Unhide(3, BASE, list(1))') is True and ev('P.search') == '' and ev('P.haveMats') is False and ev('P.skillUps') is False
+      and ev('P.upFor') is None and ev('P.db.collapsed.Stones') is None and ev('P.db.collapsed.Bars') is True and ev('WT.clearBox') is True)
+check('10f another recipe picked: the wish stands', ev('WT.Done(LONG, LONG[5], 12)') is None and ev('P.wanted') == 3)
+lua.execute('P.wanted = 130')
+check('10g the wanted one picked: the list starts a few lines above it, and the wish is done', ev('WT.Done(LONG, LONG[31], 12)') == 31 - ev('WT.LEAD') and ev('P.wanted') is None)
+lua.execute('P.wanted = 140')
+check('10h near the end: never past the last page', ev('WT.Done(LONG, LONG[41], 12)') == 41 - 12, None)
+lua.execute('P.wanted = 101')
+check('10i at the top: from the top', ev('WT.Done(LONG, LONG[2], 12)') == 0)
+lua.execute('P.wanted, P.wantedAt = 3, CLOCK')
+check('10j a wish not met in its time is dropped', ev('WT.Live(CLOCK + 31)') is None and ev('P.wanted') is None)
+check('10k no wish: nothing', ev('WT.Live()') is None and ev('WT.Done(LONG, LONG[2], 12)') is None)
+r0 = PROF.index('local function refresh()')
+r1 = PROF.index('\nend\n', r0)
+body = PROF[r0:r1]
+check('10l the list\'s drawing asks: what hides it let go, then picked, then brought into sight',
+      body.index('WT.Unhide(want, base, data)') < body.index('P.selected = want') < body.index('current = nil') < body.index('WT.Done(data, current, ROWS)'))
 
 print('%d checks, %d failed' % (checks, len(fails)))
 sys.exit(1 if fails else 0)

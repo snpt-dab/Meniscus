@@ -1139,6 +1139,7 @@ function showDetail()
         win.create:SetEnabled(false); win.createAll:SetEnabled(false)
         win.minus:SetEnabled(false); win.plus:SetEnabled(false)
         if win.pin then win.pin:Hide() end
+        if win.pinStep then win.pinStep:Hide() end
         return
     end
     d.empty:Hide()
@@ -1342,7 +1343,7 @@ function showDetail()
     end
 
     -- Footer: quantity, Create all, Create (or Stop while repeating).
-    if win.pin then ns.Pins.Face(win.pin, e.id, linked) end
+    if win.pin then ns.Pins.Face(win.pin, e.id, linked, win.pinStep) end
     local busy, left = crafting()
     local can = not linked and n > 0
     P.qty = math.max(1, math.min(P.qty or 1, math.max(n, 1)))
@@ -1451,10 +1452,67 @@ local function craft(count)
     BD.Make(current.id, count)
 end
 
+-- ── A recipe asked for from outside (0.1.1219) ───────────────────────────
+-- The player, of the pinned recipes: "have a click on the recipe name open
+-- the actual recipe in the profession book so that it's easy to access and
+-- craft what's pinned". Pins.lua asks the game to open the recipe and tells
+-- this window which one is wanted (P.Want); the next drawings of the list
+-- pick it. What would hide it is let go first, once: the search, the two
+-- filters, the "upgrade for" choice, its heading's fold. A wish not met in
+-- WT.FOR seconds is dropped (the list of another profession, or none came).
+local WT = { FOR = 30, LEAD = 3 }
+P.Wanted = WT
+function WT.Live(now)
+    if not P.wanted then return nil end
+    if (now or GetTime()) - (P.wantedAt or 0) > WT.FOR then P.wanted = nil return nil end
+    return P.wanted
+end
+function WT.At(list, id)
+    for i, e in ipairs(list) do if not e.header and e.id == id then return i end end
+    return nil
+end
+-- True when something that hid the recipe was let go (the list is to be made again).
+function WT.Unhide(id, all, list)
+    if WT.At(list, id) then return false end
+    local e
+    for _, b in ipairs(all) do if b.id == id then e = b break end end
+    if not e then return false end -- (not in this profession's list, or the list has not come yet)
+    P.search = ""
+    P.haveMats, P.skillUps, P.upFor = false, false, nil
+    if e.cat ~= nil and P.db and P.db.collapsed then P.db.collapsed[e.cat] = nil end
+    WT.clearBox = true
+    return true
+end
+-- The wanted recipe is the one picked: where the list should start so that
+-- it is in sight, and the wish is done.
+function WT.Done(list, picked, shown)
+    local id = P.wanted
+    if not (id and picked and picked.id == id) then return nil end
+    P.wanted = nil
+    local at = WT.At(list, id) or 1
+    return math.max(0, math.min(at - WT.LEAD, math.max(0, #list - shown)))
+end
+-- ── end of a recipe asked for
+function P.Has(id)
+    if not (win and win:IsShown()) then return false end
+    for _, b in ipairs(base) do if b.id == id then return true end end
+    return false
+end
+function P.Want(id)
+    if type(id) ~= "number" then return end
+    P.wanted, P.wantedAt = id, GetTime()
+    if win and win:IsShown() then P:Refresh() end
+end
+
 -- ── Refresh ───────────────────────────────────────────────────────────────
 local function refresh()
     local total, craftable
     data, total, craftable = recipes()
+    local want = WT.Live()
+    if want then
+        if WT.Unhide(want, base, data) then data, total, craftable = recipes() end
+        if WT.At(data, want) then P.selected = want end
+    end
     -- Keep the selection when it's still listed; otherwise the first recipe.
     current = nil
     for _, e in ipairs(data) do
@@ -1462,6 +1520,18 @@ local function refresh()
     end
     if not current then
         for _, e in ipairs(data) do if not e.header then current = e; P.selected = e.id; break end end
+    end
+    if want then
+        local at = WT.Done(data, current, ROWS)
+        if at then
+            offset = at
+            P.qty = 1
+            BD.Unask()
+        end
+        if WT.clearBox then
+            WT.clearBox = nil
+            if win.search and (win.search:GetText() or "") ~= "" then win.search:SetText("") end
+        end
     end
     offset = math.min(offset, math.max(0, #data - ROWS))
     scroll(0)
@@ -1655,19 +1725,22 @@ local function build()
     win.status = text(f, 11, false, T.textDim)
     win.status:SetPoint("LEFT", win.close, "RIGHT", 14, 0)
     -- (0.1.1213) Pin: the recipe is kept in sight in the console's wing with
-    -- what it still needs (Pins.lua). A click pins it once more, a right
-    -- click once fewer.
+    -- what it still needs (Pins.lua). (0.1.1219) The pill pins and unpins;
+    -- how many times is two chevrons and the count beside it, while pinned.
     if ns.Pins then
-        win.pin = pill(f, "Pin", function(_, button)
+        win.pin = pill(f, "Pin", function()
             if not current then return end
-            ns.Pins.Click(current.id, button, IsShiftKeyDown and IsShiftKeyDown())
-            ns.Pins.Face(win.pin, current.id, false)
+            ns.Pins.Toggle(current.id)
+            ns.Pins.Face(win.pin, current.id, false, win.pinStep)
         end)
-        win.pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         win.pin:SetPoint("RIGHT", win.minus, "LEFT", -14, 0)
-        win.pin:HookScript("OnEnter", function(self) ns.Pins.FaceTip(self) end)
-        win.pin:HookScript("OnLeave", function() GameTooltip:Hide() end)
         win.pin:Hide()
+        local okS, st = pcall(ns.Pins.Stepper, f, 22, 12, 12)
+        if okS and st then
+            win.pinStep = st
+            st:SetPoint("RIGHT", win.pin, "LEFT", -6, 0)
+            st:Hide()
+        end
     end
 
     win:SetScript("OnHide", function()

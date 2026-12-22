@@ -275,32 +275,129 @@ function PN.TipLine(tip, item)
     return true
 end
 
--- ── The pill on a recipe's card ───────────────────────────────────────────
--- A click pins it once more, a right click once fewer (to nothing: no
--- longer pinned); with Shift held, five at a time.
-function PN.FaceWords(n) return n > 0 and ("Pinned " .. n) or "Pin" end
-function PN.Face(b, id, linked)
+-- ── The pill on a recipe's card, and the count's chevrons ────────────────
+-- (0.1.1219) Seen on the first version, where a click on the pill pinned
+-- once more and a right click once less: "i would rather have some chevrons
+-- or something for up/down to change the quantity". So the pill only pins
+-- and unpins ("Pin" / "Unpin"), and the count is a stepper: a chevron down,
+-- the number, a chevron up (Shift: five at a step; down from one unpins).
+-- The same stepper stands on every pinned recipe's line in the list.
+function PN.FaceWords(n) return n > 0 and "Unpin" or "Pin" end
+function PN.Face(b, id, linked, st)
     if not b then return end
     local on = num(id) and not linked and PN.db and PN.db.enabled ~= false
     b:SetShown(on and true or false)
+    local n = on and PN.Count(id) or 0
+    if st then
+        st:SetShown(n > 0)
+        if n > 0 then PN.StepperSet(st, id) end
+    end
     if not on then return end
     b.pinID = id
-    local n = PN.Count(id)
     b:SetLabel(PN.FaceWords(n))
     b:Repaint()
 end
-function PN.Click(id, button, shift)
-    if not num(id) then return end
-    local by = shift and PN.BIG or 1
-    if button == "RightButton" then by = -by end
-    PN.Tally(by > 0 and "pinned once more" or "pinned once fewer")
+function PN.Toggle(id)
+    if not num(id) then return 0 end
+    if PN.Count(id) > 0 then
+        PN.Tally("unpinned by the pill")
+        return PN.Unpin(id)
+    end
+    PN.Tally("pinned by the pill")
+    return PN.Pin(id, 1)
+end
+function PN.Bump(id, by, shift)
+    if not num(id) then return 0 end
+    by = (by < 0 and -1 or 1) * (shift and PN.BIG or 1)
+    PN.Tally(by > 0 and "a chevron: more" or "a chevron: less")
     return PN.Step(id, by)
 end
-function PN.FaceTip(b)
-    GameTooltip:SetOwner(b, "ANCHOR_TOP")
-    GameTooltip:SetText("Pin", 1, 1, 1)
-    GameTooltip:AddLine("Click: one more. Right-click: one less. Shift: five.", 0.6, 0.6, 0.65, true)
-    GameTooltip:Show()
+PN.CHEV_UP, PN.CHEV_DOWN = "Interface/AddOns/Meniscus/Media/micro_chev_up.tga", "Interface/AddOns/Meniscus/Media/micro_chev_down.tga"
+PN.STEP_NUM = 20 -- room for the number between the chevrons
+-- d: a chevron's button; icon: its picture; font: the number's size.
+function PN.Stepper(parent, d, icon, font)
+    local st = CreateFrame("Frame", nil, parent)
+    st:SetSize(d * 2 + PN.STEP_NUM, d)
+    local dim, lit = T.textDim, T.text
+    local function chevron(tex, by)
+        local a = CreateFrame("Button", nil, st)
+        a:SetSize(d, d)
+        a.tex = a:CreateTexture(nil, "OVERLAY")
+        a.tex:SetTexture(tex)
+        a.tex:SetSize(icon, icon)
+        a.tex:SetPoint("CENTER")
+        a.tex:SetVertexColor(dim[1], dim[2], dim[3], 1)
+        a:SetScript("OnEnter", function(self) self.tex:SetVertexColor(lit[1], lit[2], lit[3], 1) end)
+        a:SetScript("OnLeave", function(self) self.tex:SetVertexColor(dim[1], dim[2], dim[3], 1) end)
+        a:SetScript("OnClick", function()
+            if st.pinID then PN.Bump(st.pinID, by, IsShiftKeyDown and IsShiftKeyDown()) end
+        end)
+        return a
+    end
+    st.down = chevron(PN.CHEV_DOWN, -1)
+    st.down:SetPoint("LEFT", st, "LEFT", 0, 0)
+    st.up = chevron(PN.CHEV_UP, 1)
+    st.up:SetPoint("RIGHT", st, "RIGHT", 0, 0)
+    st.num = st:CreateFontString(nil, "OVERLAY")
+    ns:SetFont(st.num, font, "", true)
+    st.num:SetPoint("CENTER")
+    st.num:SetTextColor(lit[1], lit[2], lit[3])
+    return st
+end
+function PN.StepperSet(st, id)
+    st.pinID = id
+    st.num:SetText(PN.Count(id))
+end
+
+-- ── A pinned recipe's name clicked: the recipe itself ────────────────────
+-- (0.1.1219) "have a click on the recipe name open the actual recipe in the
+-- profession book so that it's easy to access and craft what's pinned".
+-- The game's own tracker of recipes does it with C_TradeSkillUI.OpenRecipe
+-- (Blizzard_ObjectiveTracker/Blizzard_ProfessionsRecipeTracker.lua); our
+-- professions window is told which recipe is wanted and picks it when its
+-- list comes (Professions.lua P.Want). NOT KNOWN: that the game takes that
+-- call from an addon. So a second on, with no profession's window up, it is
+-- said in chat; and the wish stands for half a minute, so the profession
+-- opened by hand in that time still lands on the recipe. Never in a fight
+-- (a window may not be shown from addon code there). MinimalUIDB.pinlog.
+PN.OPEN_LOOK = 1
+function PN.Open(id)
+    if not num(id) then return false end
+    local PR = ns.modules and ns.modules.Professions
+    if PR and PR.Has and PR.Has(id) then
+        PN.Tally("a name clicked: its profession was open, the recipe picked")
+        PR.Want(id)
+        return true
+    end
+    if InCombatLockdown and InCombatLockdown() then
+        PN.Tally("a name clicked in a fight: nothing done")
+        ns:Print("Pins: not in a fight.")
+        return false
+    end
+    local open = C_TradeSkillUI and C_TradeSkillUI.OpenRecipe
+    if type(open) ~= "function" then
+        PN.Tally("a name clicked: this game has no call to open a recipe")
+        ns:Print("Pins: this game can't open a recipe from here.")
+        return false
+    end
+    if PR and PR.Want then PR.Want(id) end
+    local ok, err = pcall(open, id)
+    if not ok then
+        PN.Tally("a name clicked: the game's call raised")
+        if MinimalUIDB then MinimalUIDB.pinfail = "open: " .. tostring(err):sub(1, 200) end
+        ns:Print("Pins: the game would not open it. Open the profession and it will be picked.")
+        return false
+    end
+    PN.Tally("a name clicked: the game was asked to open the recipe")
+    C_Timer.After(PN.OPEN_LOOK, function()
+        if ns.profTradeOpen then
+            PN.Tally("a name clicked: a profession's window was up a second later")
+        else
+            PN.Tally("a name clicked: NO profession's window a second later")
+            ns:Print("Pins: the game did not open it. Open the profession and it will be picked.")
+        end
+    end)
+    return true
 end
 
 -- ── The tab's list in the console's wing ──────────────────────────────────
@@ -320,10 +417,11 @@ function PN.AllIn(totals)
 end
 local function hex(c) return string.format("%02x%02x%02x", c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5) end
 PN.ROW_GAP, PN.INDENT = 2, 12
+PN.BAR_W, PN.BAR_IN, PN.BAR_MIN, PN.BAR_ROOM = 4, 3, 18, 9 -- the scroll bar: width, inset, least thumb, room kept for it
+PN.STEP_D, PN.STEP_ICON = 14, 10 -- a line's chevrons
 -- A recipe's line, and a material's, in words (colours written in).
 function PN.RecipeWords(pin)
-    local name = pin.name or (pin.known and "Recipe" or "A recipe not on file")
-    return name .. "  |cff" .. hex(T.textDim) .. "x" .. pin.n .. "|r"
+    return pin.name or (pin.known and "Recipe" or "A recipe not on file")
 end
 function PN.MatWords(m, name, icon)
     local pic = icon and ("|T" .. tostring(icon) .. ":12:12:0:0:64:64:5:59:5:59|t ") or ""
@@ -353,14 +451,78 @@ function PN.Build(P, tabH)
     content:SetSize(10, 10)
     local V = { holder = holder, content = content, rows = {}, used = 0, offset = 0, total = 0 }
     PN.view = V
+    -- (0.1.1219) "it needs an obvious scroll bar": a track down the list's
+    -- right edge and a light thumb on it, there whenever the list is longer
+    -- than its room; the thumb can be dragged, and a press on the track
+    -- brings it there. The lines end short of it.
+    local bar = CreateFrame("Frame", nil, holder)
+    bar:SetWidth(PN.BAR_W)
+    bar:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -1, -PN.BAR_IN)
+    bar:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -1, PN.BAR_IN)
+    bar:SetFrameLevel(holder:GetFrameLevel() + 6)
+    bar:EnableMouse(true)
+    bar.track = bar:CreateTexture(nil, "BACKGROUND")
+    bar.track:SetAllPoints()
+    bar.track:SetColorTexture(1, 1, 1, 0.07)
+    bar.thumb = bar:CreateTexture(nil, "ARTWORK")
+    bar.thumb:SetColorTexture(0.62, 0.64, 0.70, 1)
+    bar.thumb:SetWidth(PN.BAR_W)
+    bar:Hide()
+    V.bar = bar
     local function place()
-        local max = math.max(0, V.total - holder:GetHeight())
+        local view = holder:GetHeight()
+        local max = math.max(0, V.total - view)
         if V.offset > max then V.offset = max end
         if V.offset < 0 then V.offset = 0 end
         content:ClearAllPoints()
         content:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, V.offset)
+        if max > 0.5 then
+            local room = math.max(1, view - PN.BAR_IN * 2)
+            local th = math.max(PN.BAR_MIN, math.min(room, room * view / V.total))
+            bar.thumbH, bar.room = th, room
+            bar.thumb:SetHeight(th)
+            bar.thumb:ClearAllPoints()
+            bar.thumb:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, -(room - th) * (V.offset / max))
+            bar:Show()
+        else
+            bar:Hide()
+        end
     end
     V.place = place
+    -- The list moved so that the thumb's middle is `down` under the track's top.
+    function V.ThumbTo(down)
+        local max = math.max(0, V.total - holder:GetHeight())
+        local free = (bar.room or 0) - (bar.thumbH or 0)
+        if max <= 0 or free <= 0 then return end
+        local f = (down - (bar.thumbH or 0) / 2) / free
+        if f < 0 then f = 0 elseif f > 1 then f = 1 end
+        V.offset = f * max
+        place()
+    end
+    local function follow()
+        local top, scale = bar:GetTop(), bar:GetEffectiveScale()
+        local _, cy = GetCursorPosition()
+        if not (top and scale and cy and scale > 0) then return end
+        V.ThumbTo(top - cy / scale)
+    end
+    bar:SetScript("OnMouseDown", function(self)
+        self.thumb:SetColorTexture(0.86, 0.89, 0.94, 1)
+        self:SetScript("OnUpdate", follow)
+        follow()
+    end)
+    bar:SetScript("OnMouseUp", function(self)
+        self.thumb:SetColorTexture(0.62, 0.64, 0.70, 1)
+        self:SetScript("OnUpdate", nil)
+    end)
+    bar:SetScript("OnHide", function(self)
+        self.thumb:SetColorTexture(0.62, 0.64, 0.70, 1)
+        self:SetScript("OnUpdate", nil)
+    end)
+    -- (0.1.1219) "a divider/hr between the Total section and the line items"
+    V.rule = content:CreateTexture(nil, "ARTWORK")
+    V.rule:SetColorTexture(T.border[1], T.border[2], T.border[3], 1)
+    V.rule:SetHeight(1)
+    V.rule:Hide()
     holder:SetScript("OnMouseWheel", function(_, d) V.offset = V.offset - d * 34; place() end)
     holder:SetScript("OnShow", function() if PN.stale ~= false then PN.Fill() end end)
 
@@ -384,18 +546,13 @@ function PN.Build(P, tabH)
             b.dot:SetPoint("TOPLEFT", b, "TOPLEFT", -PN.CHECK_D - 3, -1)
             b.dot:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 1)
             b:SetScript("OnClick", function(self, button)
-                if self.pinID then PN.Click(self.pinID, button, IsShiftKeyDown and IsShiftKeyDown()) end
+                if self.pinID and button == "LeftButton" then PN.Open(self.pinID) end
             end)
             b:SetScript("OnEnter", function(self)
-                self.fs:SetAlpha(0.75)
+                if self.pinID or self.item then self.fs:SetAlpha(0.75) end
                 if self.item then
                     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
                     if not pcall(GameTooltip.SetItemByID, GameTooltip, self.item) then GameTooltip:Hide() end
-                elseif self.pinID then
-                    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-                    GameTooltip:SetText(self.title or "Pinned", 1, 1, 1)
-                    GameTooltip:AddLine("Click: one more. Right-click: one less. Shift: five.", 0.6, 0.6, 0.65, true)
-                    GameTooltip:Show()
                 end
             end)
             b:SetScript("OnLeave", function(self) self.fs:SetAlpha(1); GameTooltip:Hide() end)
@@ -403,6 +560,7 @@ function PN.Build(P, tabH)
         end
         b.pinID, b.item, b.title, b.total = nil, nil, nil, nil
         b.dot:Hide()
+        if b.step then b.step:Hide() end
         b:Show()
         return b
     end
@@ -411,20 +569,24 @@ function PN.Build(P, tabH)
         for i = 1, #V.rows do V.rows[i]:Hide() end
         V.used = 0
         PN.waiting = false
-        local width = math.max(60, holder:GetWidth() - 10)
+        local width = math.max(60, holder:GetWidth() - 10 - PN.BAR_ROOM)
         content:SetWidth(width + 10)
+        V.rule:Hide()
         local yy = 4
-        local function put(b, size, bold, words, indent, gap)
+        -- room: kept clear at the line's right end (a recipe's chevrons)
+        local function put(b, size, bold, words, indent, gap, room)
+            room = room or 0
             ns:SetFont(b.fs, size, "", bold)
-            b.fs:SetWidth(width - indent)
+            b.fs:SetWidth(width - indent - room)
             b.fs:SetText(words)
             local h = b.fs:GetStringHeight() or 12
             if not num(h) or h < 8 then h = 12 end
             b:ClearAllPoints()
             b:SetPoint("TOPLEFT", content, "TOPLEFT", 5 + indent, -yy)
-            b:SetSize(width - indent, h)
+            b:SetSize(width - indent - room, h)
             yy = yy + h + gap
         end
+        local stepW = PN.STEP_D * 2 + PN.STEP_NUM
         local plan = PN.Plan()
         if #plan == 0 then
             local b = take()
@@ -447,7 +609,12 @@ function PN.Build(P, tabH)
                 r.fs:SetTextColor(T.text[1], T.text[2], T.text[3])
                 put(r, 11, false, PN.MatWords(m, PN.ItemName(m.item), C_Item and call(C_Item.GetItemIconByID, m.item)), 0, PN.ROW_GAP)
             end
-            yy = yy + 8
+            yy = yy + 4
+            V.rule:ClearAllPoints()
+            V.rule:SetPoint("TOPLEFT", content, "TOPLEFT", 5, -yy)
+            V.rule:SetWidth(width)
+            V.rule:Show()
+            yy = yy + 1 + 8
         end
         for i, pin in ipairs(plan) do
             if i > 1 then yy = yy + 6 end
@@ -456,7 +623,17 @@ function PN.Build(P, tabH)
             local c = pin.ready and GREEN or T.text
             b.fs:SetTextColor(c[1], c[2], c[3])
             b.dot:SetShown(pin.ready)
-            put(b, 11, true, PN.RecipeWords(pin), pin.ready and PN.CHECK_D + 3 or 0, 3)
+            local top = yy
+            put(b, 11, true, PN.RecipeWords(pin), pin.ready and PN.CHECK_D + 3 or 0, 3, stepW + 4)
+            -- how many times: a chevron down, the number, a chevron up
+            if not b.step then
+                b.step = PN.Stepper(content, PN.STEP_D, PN.STEP_ICON, 11)
+                b.step:SetFrameLevel(content:GetFrameLevel() + 3)
+            end
+            b.step:ClearAllPoints()
+            b.step:SetPoint("TOPRIGHT", content, "TOPLEFT", 5 + width, -top + 1)
+            PN.StepperSet(b.step, pin.id)
+            b.step:Show()
             for _, m in ipairs(pin.mats) do
                 local r = take()
                 r.item = m.item

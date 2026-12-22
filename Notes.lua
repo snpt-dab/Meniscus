@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1219] = {
+        "Pins: how many times is changed with two chevrons, on each pinned recipe's line and beside the Pin button. The button itself now pins and unpins.",
+        "Pins: a click on a pinned recipe's name opens that recipe in the professions window.",
+        "Pins: the list has a scroll bar, and a line under the total.",
+    },
     [1218] = {
         "Pins: what you have enough of is green. A recipe with everything in hand gets a green name and a check, and so does the Total once you hold everything for every pin.",
     },

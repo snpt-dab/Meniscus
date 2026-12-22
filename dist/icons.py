@@ -152,6 +152,9 @@ def icons():
     # ── marks used outside the micro menu (heavier: drawn at 10-12 px) ──
     # up arrow: "better than what you wear"
     I['up'] = Icon().line([(5.5, 12.5), (12, 6), (18.5, 12.5)], w=3.6).line([(12, 7), (12, 19)], w=3.6)
+    # chevrons: one more / one less of a pinned recipe (drawn at 10-12 px)
+    I['chev_up'] = Icon().line([(4.5, 15.8), (12, 8.3), (19.5, 15.8)], w=3.6)
+    I['chev_down'] = Icon().line([(4.5, 8.2), (12, 15.7), (19.5, 8.2)], w=3.6)
     # the same arrow to the right: "from this value to that one" (the Curios report)
     I['right'] = Icon().line([(11.5, 5.5), (18, 12), (11.5, 18.5)], w=3.6).line([(5, 12), (17, 12)], w=3.6)
     # (Curios, the fight's controls: run it, hold it, one turn)
