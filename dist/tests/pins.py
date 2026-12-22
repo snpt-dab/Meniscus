@@ -303,6 +303,13 @@ check('6c two recipes: a line each and a line a material', len(r) == 5, r)
 check('6d the recipe\'s line: its name and how many times', r[0][0].startswith('Copper Bar Stack') and 'x2' in r[0][0] and r[0][1] == 501, r[0])
 check('6e a ready recipe has the mark, one that is short has none', r[0][3] is True and r[2][3] is False, r)
 check('6f a material in hand: dim, have and need, its name', '8/8' in r[1][0] and 'Copper Ore' in r[1][0] and r[1][2] == 10 and r[1][1] is None, r[1])
+GREEN, AMBER = '6beb80', 'ffc759'
+def colour(i): return [round(x, 2) for x in ev('V.rows[%d].fs.color' % i).values()]
+check('6f2 in hand is green: the count', '|cff%s8/8|r' % GREEN in r[1][0], r[1][0])
+check('6f3 still short is amber', '|cff%s1/4|r' % AMBER in r[3][0] and GREEN not in r[3][0], r[3][0])
+check('6f4 a ready recipe\'s name is green, a short one\'s is not', colour(4) == [0.42, 0.92, 0.5] and colour(6) == [0.9, 0.9, 0.9], (colour(4), colour(6)))
+check('6f5 the mark is the check, in green', ev('V.rows[4].dot.kind') == 'Texture' and 'micro_check.tga' in PINS
+      and os.path.exists(os.path.join(HERE, '..', '..', 'Media', 'micro_check.tga')))
 check('6g a short one: have and need, and where more lies', '1/4' in r[3][0] and 'bank 40' in r[3][0] and 'alts 9' in r[3][0], r[3])
 check('6h the other short one', '0/2' in r[4][0] and 'Rough Stone' in r[4][0] and 'bank 5' in r[4][0] and 'alts' not in r[4][0], r[4])
 check('6i a material\'s picture is written into its line', '|T1010:' in r[1][0], r[1])
@@ -310,7 +317,8 @@ t = totals()
 check('6i2 two pins: a total on top, a heading and a line a material', len(t) == 3 and t[0][0] == 'TOTAL' and t[0][2] is None, t)
 check('6i3 the ore of both recipes together, 9 of 12, and where more lies', '9/12' in t[1][0] and 'Copper Ore' in t[1][0] and 'bank 40' in t[1][0] and 'alts 9' in t[1][0] and t[1][2] == 10, t[1])
 check('6i4 the stone, 0 of 2', '0/2' in t[2][0] and 'Rough Stone' in t[2][0], t[2])
-check('6i5 a total line is no pin and has no mark', all(x[1] is None and x[3] is False for x in t), t)
+check('6i5 a total line is no pin; with something short the heading has no mark and is dim',
+      all(x[1] is None and x[3] is False for x in t) and colour(1) == [0.5, 0.5, 0.5], (t, colour(1)))
 check('6i6 the total stands over the recipes', [bool(r.total) for r in ev('V.rows').values() if r.shown][:4] == [True, True, True, False])
 check('6j the list is as tall as its lines', ev('V.total') > 5 * 12 and ev('V.content.h') == ev('V.total'), ev('V.total'))
 # a line clicked
@@ -326,9 +334,16 @@ check('6n a click on a material\'s line changes nothing', book() == [(501, 2), (
 lua.execute('BAGS = { [10] = 12, [11] = 2 }; fire("BAG_UPDATE_DELAYED"); runTimers()')
 r = rows()
 check('6o the bags changed: the list is made again, both ready', r[0][3] is True and r[2][3] is True and '4/4' in r[3][0], r)
+check('6o2 and the total: all of it', '12/12' in totals()[1][0] and '2/2' in totals()[2][0], totals())
+check('6o3 everything for every pin in hand: the TOTAL heading is green and has the check',
+      totals()[0][3] is True and colour(1) == [0.42, 0.92, 0.5] and all(x[3] is False for x in totals()[1:]), (totals(), colour(1)))
+lua.execute('BAGS = { [10] = 12, [11] = 1 }; fire("BAG_UPDATE_DELAYED"); runTimers()')
+check('6o4 one thing short again: the heading\'s check goes, the ready recipe keeps its own',
+      totals()[0][3] is False and colour(1) == [0.5, 0.5, 0.5] and rows()[0][3] is True and rows()[2][3] is False, (totals(), rows()))
+lua.execute('BAGS = { [10] = 12, [11] = 2 }; fire("BAG_UPDATE_DELAYED"); runTimers()')
+check('6o5 nothing to get is not "all in hand"', ev('PN.AllIn({})') is False and ev('PN.AllIn(nil)') is False)
 # hidden: nothing drawn until it is seen
 lua.execute('HOLD:Hide(); BAGS = { [10] = 0 }; fire("BAG_UPDATE_DELAYED"); runTimers()')
-check('6o2 and the total: all of it', '12/12' in totals()[1][0] and '2/2' in totals()[2][0], totals())
 check('6p hidden: not drawn, owed', ev('PN.stale') is True and '12/12' in ev('V.rows[2].fs.text'), ev('V.rows[2].fs.text'))
 lua.execute('HOLD:Show()')
 r = rows()

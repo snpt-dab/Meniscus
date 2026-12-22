@@ -304,7 +304,20 @@ function PN.FaceTip(b)
 end
 
 -- ── The tab's list in the console's wing ──────────────────────────────────
-local AMBER, DIM, GREEN = { 1.00, 0.78, 0.35 }, { 0.45, 0.45, 0.50 }, { 0.40, 0.85, 0.45 }
+-- (0.1.1218) The player: "let's color the sections or put a checkmark or
+-- something (including the Totals section) to show that you have everything
+-- you need". Green is "in hand" throughout (the objectives' own green for a
+-- finished quest): a material's count, a recipe's name with a check before
+-- it once all its materials are held, and the TOTAL heading with a check
+-- once everything for every pin is. Amber stays "still short".
+local AMBER, DIM, GREEN = { 1.00, 0.78, 0.35 }, { 0.45, 0.45, 0.50 }, { 0.42, 0.92, 0.50 }
+PN.GREEN, PN.CHECK, PN.CHECK_D = GREEN, "Interface/AddOns/Meniscus/Media/micro_check.tga", 10
+-- Is every line of a total in hand? (nothing to get: not "done")
+function PN.AllIn(totals)
+    if not totals or #totals == 0 then return false end
+    for _, m in ipairs(totals) do if m.short > 0 then return false end end
+    return true
+end
 local function hex(c) return string.format("%02x%02x%02x", c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5) end
 PN.ROW_GAP, PN.INDENT = 2, 12
 -- A recipe's line, and a material's, in words (colours written in).
@@ -316,7 +329,7 @@ function PN.MatWords(m, name, icon)
     local pic = icon and ("|T" .. tostring(icon) .. ":12:12:0:0:64:64:5:59:5:59|t ") or ""
     name = name or "..."
     if m.short <= 0 then
-        return pic .. "|cff" .. hex(DIM) .. m.have .. "/" .. m.need .. "  " .. name .. "|r"
+        return pic .. "|cff" .. hex(GREEN) .. m.have .. "/" .. m.need .. "|r  |cff" .. hex(DIM) .. name .. "|r"
     end
     local s = pic .. "|cff" .. hex(AMBER) .. m.have .. "/" .. m.need .. "|r  " .. name
     local more = {}
@@ -366,9 +379,9 @@ function PN.Build(P, tabH)
             b.fs:SetShadowColor(0, 0, 0, 0.8)
             b.fs:SetPoint("TOPLEFT")
             b.dot = b:CreateTexture(nil, "OVERLAY")
-            b.dot:SetTexture("Interface/AddOns/Meniscus/Media/circle.tga")
-            b.dot:SetSize(6, 6)
-            b.dot:SetPoint("TOPLEFT", b, "TOPLEFT", -9, -4)
+            b.dot:SetTexture(PN.CHECK)
+            b.dot:SetSize(PN.CHECK_D, PN.CHECK_D)
+            b.dot:SetPoint("TOPLEFT", b, "TOPLEFT", -PN.CHECK_D - 3, -1)
             b.dot:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 1)
             b:SetScript("OnClick", function(self, button)
                 if self.pinID then PN.Click(self.pinID, button, IsShiftKeyDown and IsShiftKeyDown()) end
@@ -423,8 +436,11 @@ function PN.Build(P, tabH)
         if totals and #totals > 0 then
             local h = take()
             h.total = true
-            h.fs:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
-            put(h, 9, true, "TOTAL", 0, 3)
+            local all = PN.AllIn(totals)
+            local c = all and GREEN or T.textDim
+            h.fs:SetTextColor(c[1], c[2], c[3])
+            h.dot:SetShown(all)
+            put(h, 9, true, "TOTAL", all and PN.CHECK_D + 3 or 0, 3)
             for _, m in ipairs(totals) do
                 local r = take()
                 r.item, r.total = m.item, true
@@ -437,9 +453,10 @@ function PN.Build(P, tabH)
             if i > 1 then yy = yy + 6 end
             local b = take()
             b.pinID, b.title = pin.id, pin.name
-            b.fs:SetTextColor(T.text[1], T.text[2], T.text[3])
+            local c = pin.ready and GREEN or T.text
+            b.fs:SetTextColor(c[1], c[2], c[3])
             b.dot:SetShown(pin.ready)
-            put(b, 11, true, PN.RecipeWords(pin), pin.ready and 10 or 0, 3)
+            put(b, 11, true, PN.RecipeWords(pin), pin.ready and PN.CHECK_D + 3 or 0, 3)
             for _, m in ipairs(pin.mats) do
                 local r = take()
                 r.item = m.item
