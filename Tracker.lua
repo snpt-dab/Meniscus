@@ -11,6 +11,9 @@ local ITEM_SIZE = 18 -- a quest item's button, on its quest's row
 -- wingTab: what the console's right wing shows (TR:Console below):
 -- "auto" (damage meter in combat, objectives otherwise), "damage", "quests",
 -- "pins" (0.1.1213: your pinned recipes and their materials, Pins.lua).
+-- (0.1.1215) The player: "the "auto" tab needs to switch to Pins if anything
+-- is pinned": out of a fight "auto" shows the pins while there is one, the
+-- objectives when there is none; in a fight the meter, as ever.
 local TR = ns:NewModule("Tracker", { enabled = true, wingTab = "auto" })
 
 -- A "header" is any frame with a .Background texture and a .Text fontstring
@@ -416,6 +419,8 @@ function TR:Console(x, y, w, h)
             P.tabPins = tab("Pins", "pins")
             P.tabPins:SetPoint("LEFT", P.tabQuests, "RIGHT", 2, 0)
             local okP, errP = pcall(ns.Pins.Build, P, TAB_H)
+            -- (the first pin, or the last one gone: "auto" may show another list)
+            if ns.Pins.Listen then ns.Pins.Listen(function() pcall(TR.ApplyConsole, TR) end) end
             if not okP then
                 P.tabPins:Hide()
                 P.tabPins, P.pinHolder = nil, nil
@@ -929,7 +934,7 @@ function TR:ApplyConsole(combatStarting)
     if mode == "auto" then
         local fighting = combatStarting or InCombatLockdown() or UnitAffectingCombat("player")
         if secretv(fighting) then fighting = true end
-        show = fighting and "damage" or "quests"
+        show = fighting and "damage" or ((P.pinHolder and ns.Pins.Any()) and "pins" or "quests")
     end
     -- (0.1.1213) "pins" with no such tab (Pins.lua not loaded): the objectives.
     if show == "pins" and not P.pinHolder then show = "quests" end
@@ -971,7 +976,7 @@ do
         C_Timer.After(4, function()
             local B = ns.modules.Bars
             if not (TR.db and B and B.db and B.db.plate and B.db.wings) then return end
-            if (TR.db.wingTab or "auto") == "quests" then return end
+            if (TR.db.wingTab or "auto") == "quests" or TR.db.wingTab == "pins" then return end
             local get = (C_CVar and C_CVar.GetCVar) or _G.GetCVar
             local set = (C_CVar and C_CVar.SetCVar) or _G.SetCVar
             local okv, val = pcall(get, CVAR)

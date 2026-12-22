@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1215] = {
+        "The right panel's auto tab shows your pinned recipes out of a fight while anything is pinned, and the objectives when nothing is.",
+    },
     [1214] = {
         "Pin's tooltip reads \"one more\" and \"one less\".",
     },

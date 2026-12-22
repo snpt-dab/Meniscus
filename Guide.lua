@@ -65,7 +65,7 @@ ns.GUIDE = {
         { "The map",
           "The round map in the middle. The mouse wheel zooms it. The small round buttons on its rim are the quickslots." },
         { "Panels in the plate",
-          "Chat sits in the plate on the left. The right side shows the damage meter in a fight and your quest objectives otherwise, or one of the two always.",
+          "Chat sits in the plate on the left. The right side shows the damage meter in a fight and your quest objectives otherwise (your pinned recipes while you have any), or one of them always.",
           page = "console" },
         { "Experience bar",
           "A thin bar along the bottom. The lighter band ahead of the fill is rested experience. Point at it for the numbers." },

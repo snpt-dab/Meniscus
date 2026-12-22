@@ -350,7 +350,7 @@ local PAGES = {
         } },
         { title = "Right panel", items = {
             { "Shows", kind = "dropdown",
-              options = function() return { { key = "auto", label = "Damage in combat, objectives otherwise" },
+              options = function() return { { key = "auto", label = "Damage in combat, pins or objectives otherwise" },
                                             { key = "damage", label = "Damage meter" },
                                             { key = "quests", label = "Objectives" },
                                             { key = "pins", label = "Pinned recipes" } } end,

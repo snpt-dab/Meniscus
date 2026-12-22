@@ -86,6 +86,11 @@ function PN.Find(id)
     end
     return nil
 end
+-- Is anything pinned? (the wing's "auto" then shows the pins out of a fight)
+function PN.Any()
+    local book = PN.Book(false)
+    return book ~= nil and #book > 0
+end
 function PN.Count(id)
     local _, e = PN.Find(id)
     return e and num(e.n) and e.n or 0
