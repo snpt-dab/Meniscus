@@ -104,6 +104,13 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- DUROTAR'S PICTURE (0.1.1203; tag `stage/before-bg-durotar`). A sixth
+  shot from the player (cracked red earth, rocks, a great tree in a
+  violet haze): `curio_bg.py` with `0.5 56 xoff=0.42` (the tree whole at
+  the upper left), no lifting first; `Media/curios_bg_durotar.tga`, a
+  line in `AR.ZONE_BG.files`. The recipe takes most of the earth's red
+  (as it does every picture's colour): if the player misses it,
+  `colour=` higher for this one. 154a2. UNSEEN IN GAME.
 - THE CARD'S BIG PICTURE IS GONE FROM ITS PAGE; ROAM'S EMBLEM IS AN ARROW
   (0.1.1202; tag `stage/before-page-art-gone`; `AR.LAYERS.art`,
   `p.artAway`). The player, once the round's flat picture worked: "i
