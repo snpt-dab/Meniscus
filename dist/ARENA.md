@@ -104,6 +104,43 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A CARD'S PAGE: THE WINDOW'S HEAD, A FACE, TWO SECTIONS (0.1.1192; tag
+  `stage/before-page-two`; AR.LAYERS `band`, `disc`, `strip`, `top`,
+  `notes`; `AR.PageHeadMake`, `AR.PageFace`, `AR.DisplayOf`,
+  `AR.PageSectAt`). The player on the first sight of 0.1.1191 in game
+  (a picture of the whole window, and one of a target frame's round
+  portrait): "same header height / same basic layout - circle is same
+  size as the main Curios one, and is a portrait version of the card's
+  face (just like we'd see in a target frame)"; "the "Card" section ...
+  should also include the Skills section from the Loadout button's
+  content"; "the "Plan" button should be something like "Strategy" or
+  similar, and have the rules section as well as the loadout section ...
+  loadout on top, rules below"; the buttons "condensed to just the 2
+  buttons and should be vertical just like in the main panel, and ...
+  ride to the left of the Level/Vigor/Tier section on the pinned part of
+  the card panel that never moves". SEEN in that picture, so no longer
+  unknown: frames given a new parent keep their place and order; the
+  menu, both lists and the page's sections draw as built. NOW: the band
+  is 92 high (Shell.lua's), with a round 64 across at Shell's own place
+  and the name (16) and kind (11) beside it; the round is a ring in the
+  tier's colour, a dark disc and the FACE: the game's own flat picture of
+  a creature by its display number (the bestiary's lowest on file;
+  `SetPortraitTextureFromCreatureDisplayID`: in this game's notes and
+  used by its own journal; THAT IT DRAWS HERE IS UNSEEN), under our round
+  mask; a player's card its class's emblem; no number on file, no such
+  call, or a refusal: a plain emblem, asked again at the next filling.
+  `MinimalUIDB.arenaface` counts which: READ IT FIRST if the round is
+  empty. Under the band, 104 down, two buttons of the menu's own size
+  one under the other, the level's box beside them (42 narrower). From
+  186 down: the CARD (picture, stats, notes 124 high, and what it has
+  practised to the foot: seven lines of two in game) or its STRATEGY
+  (the loadout, and under it the plan to the foot: 17 lines in game).
+  CLAUDE'S: "Strategy" of the two words offered; notes over skills; the
+  ring's colour; that a section chosen no longer brings the inventory up
+  (0.1.1191 did for the loadout; the strategy is the plan too, and the
+  list is how the next card is opened); every number. Section 161 (19
+  checks); 22 bugs put back: 18 fail a check, 4 stop the run. UNSEEN IN
+  GAME.
 - THE WINDOW IN LAYERS (0.1.1191; tag `stage/before-layers`; `AR.LAYERS`,
   made at the file's loading: `ns.CURIOS_LAYERS_OFF` before it is the
   window of before, which is what fresh() gives every older check). The

@@ -9161,7 +9161,7 @@ check('76f another card\'s page opens face up at once; with no page there is not
       (ne('swapped.shown'), ne('swapped.up'), ne('swapped.card'), ne('swapped.who'), ne('swapped.alpha'), ne('swapped.turning')) == (False, False, True, True, 1, False)
       and (ne('gone.shownPage'), ne('gone.did'), ne('gone.heard'), ne('gone.none'), ne('gone.heard2')) == (False, False, 'no', False, 'no'),
       (ne('swapped.shown'), ne('swapped.up'), ne('swapped.card'), ne('swapped.who'), ne('swapped.alpha'), ne('gone.shownPage'), ne('gone.did'), ne('gone.heard'), ne('gone.heard2')))
-check('76g the guide says where the notes are', "show one part at a time: the card (its picture, its five stats as tiles and its notes), its plan," in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244], '')
+check('76g the guide says where the notes are', "show one part at a time: the card (its picture, its five stats as tiles, its notes and its skills), or its strategy: its plan," in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244], '')
 if ne('MinimalUIDB.arenapagebackfail'): print('the back of the page was not made')
 # 77. A CARD THAT FELL IN A WIN EARNS HALF (0.1.1078). The player: "is there any consequence to a card falling in battle if the remaining party triumphs? i feel like there should be SOME
 # detriment to that card as a result"; offered, "Half experience".
@@ -15619,7 +15619,7 @@ check('159h AN ABILITY OR A WEAPON PICKED UP TO CARRY shows the loadout again (i
       l145('drag', 3, se9) == ['nil', False, True] and l145('wdrag', 2, se9) == ['nil', False] and l145('back', 6, se9) == ['nil', False, False, True, False, True] and l145('over', 3, se9) == [True, True, True], (l145('drag', 3, se9), l145('wdrag', 2, se9), l145('back', 6, se9), l145('over', 3, se9)))
 check('159i WITHOUT THE SWITCH nothing is made or filled and the page still draws; a FAULT in the making costs the list alone, is written down and leaves nothing showing over the loadout; without 0.1.1186\'s switch the list shows the ability card\'s own rank',
       l145('off', 3, se9) == [False, False, True] and l145('bad', 4, se9) == [False, True, 'string', True] and se9('oldOmen') == '4:30/150', (l145('off', 3, se9), l145('bad', 4, se9), se9('oldOmen')))
-check('159j the guide says where the list is', 'lists it all under its loadout: every ability' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+check('159j the guide says where the list is', 'lists it all under Skills: every ability' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 # 160. A WON FIGHT OUTSIDE A MISSION CAN GIVE A WEAPON (0.1.1190). The player: "we have to increase weapon drops some i think"; read first: all 44 fights kept were outside a mission, where none could give one; and of where more should come from: "A please, but chance for anything more than a common weapon should be pretty low, whereas in a mission the chances for something better than common is greater".
 ta0 = fresh(ZB, three=False, dice=True)
 ae0, ax0 = ta0.eval, ta0.execute
@@ -15729,20 +15729,42 @@ click("cards"); S.state = "fight"; S.trayTurn = true
 hand = { AR.RailView(), AR:RailPick("plans"), S.rail, AR.RailSync(), view(), lit() }
 S.state = "ready"; AR:Refresh(); after = { AR.RailView(), view(), S.trayTurn == nil }
 -- a card's page
+DSP = {}; v0 = ns.Bestiary.view; ns.Bestiary.view = function(id) local r = v0(id); if type(r) == "table" then r.dsp = DSP[id] end return r end
+ASKED = 0; SetPortraitTextureFromCreatureDisplayID = function(t, id) ASKED = ASKED + 1; t.portrait = id end
+MinimalUIDB.arenaface = nil
 S.pin = c1.u; AR:Refresh()
-function sect() return (p.sect.card.shown and "c" or "-") .. (p.sect.plan.shown and "p" or "-") .. (p.sect.load.shown and "l" or "-") end
+function sect() return (p.sect.card.shown and "c" or "-") .. (p.sect.plan.shown and "p" or "-") end
 function slit() local s = "" for _, b in ipairs(p.sectBtns) do s = s .. (b.on and "1" or "0") end return s end
 function sclick(key) local was = AR.PageSectNow(); for _, b in ipairs(p.sectBtns) do if b.key == key then b.scripts.OnClick(b) end end; return AR.PageSectNow() ~= was end
-foot = LY.h - 10 - 44
-page = { #p.sectBtns, p.sectBtns[1].point[5], p.sectBtns[2].point[4] - p.sectBtns[1].point[4], p.sectBtns[1].w, p.lvlBox.point[5], p.art.point[5], p.rbox.point[5], p.abox.point[5], AR.RULE_ROWS, p.rbox.h }
-fits = { p.nbox.h - p.nbox.point[5] == foot, p.kbox.h - p.kbox.point[5] == foot, p.rbox.h - p.rbox.point[5] <= foot, p.sbox.point[5] == p.art.point[5] - 150 - 12, p.nbox.point[5] == p.sbox.point[5] - p.sbox.h - 10, p.kbox.point[5] == p.abox.point[5] - p.abox.h - 10,
-  p.sectBtns[1].point[5] - p.sectBtns[1].h > p.art.point[5], p.lvlBox.point[5] - p.lvlBox.h > p.sectBtns[1].point[5], p.nbox.w == p.sbox.w, p.kbox.w == p.abox.w }
-held = { heldBy(p.sect.card, p.art), heldBy(p.sect.card, p.sbox), p.nbox.parent == p.sect.card, heldBy(p.sect.plan, p.rbox), heldBy(p.sect.load, p.abox), heldBy(p.sect.load, p.kbox) }
-first = { AR.PageSectNow(), sect(), slit(), p.turn.shown, p.nbox.words.text == p.notes.text and #p.notes.text > 0, p.nbox.label.text, tip(p.sectBtns[1]), tip(p.sectBtns[2]), tip(p.sectBtns[3]) }
-s1 = sclick("plan"); plan = { s1, sect(), slit(), view(), AR.LayerHides("load"), sclick("plan"), AR:PageSect("nothing") }
-s2 = sclick("load"); load = { s2, sect(), slit(), view(), S.rail, AR.LayerHides("load"), p.skills.shown, p.skills.always, p.skills.pick == nil, p.skills.fits, #p.skills.rows, p.skills.parent == p.kbox, p.abox.label.shown ~= false }
-S.pin = c2.u; AR:Refresh(); other = { sect(), p.card == c2, p.skills.shown }
+foot = LY.h - 10 - 44; PW = AR.PageW(); IW = PW - 24; av = p.face
+head = { p.band.h, av.w, av.h, av.point[1], av.point[2] == p.band, av.point[4], av.point[5], p.name.point[2] == av, p.name.point[4], p.name.point[5], p.name.w == PW - 94 - 40, p.nameBox.w == p.name.w + 8, p.name.fsize, p.kind.fsize,
+  av.ring.w, av.inner.w, av.flat.w, #av.flat.masks, av.ring.file:match("circle") }
+tc1 = AR.TierColor(c1.q)
+face0 = { av.flat.shown, av.emblem.shown, av.emblem.file:match("micro_%w+"), av.how, ASKED, av.ring.vcolor[1] == tc1[1] and av.ring.vcolor[2] == tc1[2], av.who == nil }
+DSP[103] = { [77] = true, [41] = true }; AR:Refresh()
+face1 = { av.flat.shown, av.emblem.shown, av.flat.portrait, av.how, ASKED, av.who }
+AR:Refresh(); AR:Refresh(); face2 = { ASKED, av.flat.shown }
+S.pin = c2.u; AR:Refresh(); face3 = { av.flat.shown, av.emblem.shown, ASKED, av.who == nil }
+keepSet = SetPortraitTextureFromCreatureDisplayID; DSP[105] = { [9] = true }
+SetPortraitTextureFromCreatureDisplayID = function() error("no") end; AR:Refresh(); face4 = { av.flat.shown, av.emblem.shown, av.how }
+SetPortraitTextureFromCreatureDisplayID = nil; AR:Refresh(); face5 = { av.flat.shown, av.emblem.shown, av.how }
+SetPortraitTextureFromCreatureDisplayID = keepSet; AR:Refresh(); face6 = { av.flat.shown, av.flat.portrait, av.emblem.shown }
+ce = ns.ClassEmblem; ns.ClassEmblem = function(cls) return "emblem_" .. cls, 0.2, 0.4, 0.6 end
+h7 = AR.PageFace(p, { pc = true, cls = "MAGE" }, { 1, 0.5, 0 }); face7 = { h7, av.flat.shown, av.emblem.shown, av.emblem.file, av.emblem.vcolor[2], av.ring.vcolor[2] }
+ns.ClassEmblem = ce; AR.PageFace(p, { id = 105 }, tc1)
+rec = {}; for k, v in pairs(MinimalUIDB.arenaface) do rec[#rec + 1] = k .. "=" .. v end; table.sort(rec); rec = table.concat(rec, "; ")
+S.pin = c1.u; AR:Refresh()
+page = { #p.sectBtns, p.sectBtns[1].point[4], p.sectBtns[1].point[5], p.sectBtns[2].point[4], p.sectBtns[2].point[5], p.sectBtns[1].w, p.sectBtns[1].icon.w, p.lvlBox.point[4], p.lvlBox.point[5], p.lvlBox.w == IW - 42, p.xpW == IW - 46, p.xpTrack.w == p.xpW, p.vig.w == p.xpW, p.tierRow.w == p.xpW,
+  p.art.point[5], p.abox.point[5], p.rbox.point[5] == p.abox.point[5] - p.abox.h - 10, AR.RULE_ROWS, R.btns[1].w, R.btns[1].icon.w }
+fits = { p.sbox.point[5] == p.art.point[5] - 150 - 12, p.nbox.point[5] == p.sbox.point[5] - p.sbox.h - 10, p.nbox.h, p.kbox.point[5] == p.nbox.point[5] - p.nbox.h - 10, p.kbox.h - p.kbox.point[5] == foot, p.rbox.h - p.rbox.point[5] <= foot, p.rbox.h - p.rbox.point[5] > foot - 26,
+  p.sectBtns[2].point[5] - p.sectBtns[2].h > p.art.point[5], p.sectBtns[1].point[5] < -p.band.h, p.lvlBox.point[5] <= p.sectBtns[1].point[5] and p.lvlBox.point[5] - 56 >= p.sectBtns[2].point[5] - 32, p.nbox.w == p.sbox.w, p.kbox.w == p.sbox.w, p.rbox.w == p.abox.w,
+  p.skills.fits == math.floor((p.kbox.h - 26 - 6) / 26), p.skills.fits >= 5 }
+held = { heldBy(p.sect.card, p.art), heldBy(p.sect.card, p.sbox), p.nbox.parent == p.sect.card, heldBy(p.sect.card, p.kbox), heldBy(p.sect.plan, p.abox), heldBy(p.sect.plan, p.rbox), #p.sect.card.held, #p.sect.plan.held, p.sect.load == nil }
+first = { AR.PageSectNow(), sect(), slit(), p.turn.shown, p.nbox.words.text == p.notes.text and #p.notes.text > 0, p.nbox.label.text, tip(p.sectBtns[1]), tip(p.sectBtns[2]), p.skills.shown, p.skills.always, p.skills.pick == nil, p.skills.parent == p.kbox, p.skills.label.text, AR.LayerHides("load") }
+s1 = sclick("plan"); plan = { s1, sect(), slit(), view(), S.rail, AR.LayerHides("load"), sclick("plan"), AR:PageSect("nothing"), AR:PageSect("load"), p.abox.label.text, p.rbox.label.text }
+S.pin = c2.u; AR:Refresh(); other = { sect(), p.card == c2 }
 S.pin = nil; AR:Refresh(); S.pin = c1.u; AR:Refresh(); again = { sect(), view() }
+click("inv")
 -- where an ability is let go: nothing that is put away takes it
 t1 = nil; for _, b in ipairs(TL) do if b.shown and b.card == c2 then t1 = b end end
 t1.IsMouseOver = function() return true end; win.deckSide.IsMouseOver = function() return true end
@@ -15782,15 +15804,22 @@ check('161h THE MISSIONS: a row each with the zone, its levels and who waits at 
       and l145('runs2', 3, le1) == [True, 1, 1] and l145('runs3', 4, le1) == [False, 1, 0, 1] and l145('runs4', 3, le1) == [True, True, 0], (l145('runs', 6, le1), l145('runs2', 3, le1), l145('runs3', 4, le1), l145('runs4', 3, le1)))
 check('161i a turn by hand laid out in the inventory shows the inventory whatever was chosen, and the menu says no until it is over; then what was chosen is back',
       l145('hand', 6, le1) == ['inv', False, 'cards', 'inv', '-i--', '0100'] and l145('after', 3, le1) == ['cards', 'c---', True], (l145('hand', 6, le1), l145('after', 3, le1)))
-check('161j A CARD\'S PAGE: level, xp, vigor and tier under the band, three buttons under those, and from one height down the picture, the plan\'s box and the loadout\'s; the plan has room for sixteen lines where the page of before had %d' % tl0.eval('ROWS0'),
-      l145('page', 10, le1) == [3, -134, 32, 26, -70, -168, -168, -168, 16, 512] and tl0.eval('ROWS0') < 16, (l145('page', 10, le1), tl0.eval('ROWS0')))
-check('161k nothing runs into anything: the stats under the picture, the notes under the stats to the foot; what the card has practised under the loadout to the foot; the plan within the page; the buttons between the level\'s box and the sections',
-      l145('fits', 10, le1) == [True] * 10 and l145('held', 6, le1) == [True] * 6, (l145('fits', 10, le1), l145('held', 6, le1)))
-check('161l it opens on the card: picture, stats and its NOTES in a box of their own, in the words the picture\'s back had; the picture no longer turns; each button its word',
-      l145('first', 9, le1) == ['card', 'c--', '100', False, True, 'NOTES', 'Card|', 'Plan|', 'Loadout|'], l145('first', 9, le1))
-check('161m a click shows the plan alone, and the loadout with what the card has practised always under it (no menu to choose between the two) and the inventory brought up beside it; another card\'s page keeps the section, and so does the page shut and opened',
-      l145('plan', 7, le1) == [True, '-p-', '010', 'c---', True, False, False] and l145('load', 13, le1) == [True, '--l', '001', '-i--', 'inv', False, True, True, True, 18, 36, True, True]
-      and l145('other', 3, le1) == ['--l', True, True] and l145('again', 2, le1) == ['--l', '-i--'], (l145('plan', 7, le1), l145('load', 13, le1), l145('other', 3, le1), l145('again', 2, le1)))
+check('161j THE PAGE\'S HEAD is the window\'s: a band as high, a round as wide at the same place in it, the name beside the round\'s top in the title\'s size and the kind under it; the round is a ring, a dark disc and the face cut round',
+      l145('head', 19, le1) == [92, 64, 64, 'LEFT', True, 16, -4, True, 14, -6, True, True, 16, 11, 64, 60, 60, 1, 'circle'], l145('head', 19, le1))
+check('161j2 THE FACE is the game\'s own picture of the creature by its display number, the lowest on file, asked for once a card; with no number on file, a game without the call or one that will not: a plain emblem, and asked again the next time; a player\'s card: its class\'s emblem in the class\'s colour; the ring is the tier\'s colour',
+      l145('face0', 7, le1) == [False, True, 'micro_character', 'a creature: no display number on file', 0, True, True] and l145('face1', 6, le1) == [True, False, 41, "a creature: the game's own picture", 1, 'c103'] and l145('face2', 2, le1) == [1, True]
+      and l145('face3', 4, le1) == [False, True, 1, True] and l145('face4', 3, le1) == [False, True, 'a creature: the game would not take it'] and l145('face5', 3, le1) == [False, True, 'a creature: no such call here'] and l145('face6', 3, le1) == [True, 9, False]
+      and l145('face7', 6, le1) == ["a player's card: its class's emblem", False, True, 'emblem_MAGE', 0.4, 0.5]
+      and le1('rec') == "a creature: no display number on file=2; a creature: no such call here=1; a creature: the game would not take it=1; a creature: the game's own picture=3; a player's card: its class's emblem=1",
+      (l145('face0', 7, le1), l145('face1', 6, le1), l145('face2', 2, le1), l145('face3', 4, le1), l145('face4', 3, le1), l145('face5', 3, le1), l145('face6', 3, le1), l145('face7', 6, le1), le1('rec')))
+check('161j3 UNDER THE BAND, never moving: two buttons of the menu\'s own size one under the other at the page\'s left, and beside them the level, xp, vigor and tier, that much narrower; from one height down the card\'s picture or the strategy\'s loadout, the plan under the loadout with room for more lines than the page of before had (%d)' % tl0.eval('ROWS0'),
+      l145('page', 20, le1)[:17] == [2, 12, -104, 12, -142, 32, 16, 54, -111, True, True, True, True, True, -186, -186, True] and le1('page[18]') > tl0.eval('ROWS0') + 4 and le1('page[19]') == 32 and le1('page[20]') == 16, (l145('page', 20, le1), tl0.eval('ROWS0')))
+check('161k nothing runs into anything: the stats under the picture, the notes under the stats, what the card has practised under the notes to the foot (five lines of two at least); the plan under the loadout to the foot within a line; the buttons between the band and the sections, the level\'s box within their height',
+      l145('fits', 15, le1) == [True, True, 124, True, True, True, True, True, True, True, True, True, True, True, True] and l145('held', 9, le1) == [True, True, True, True, True, True, 3, 2, True], (l145('fits', 15, le1), l145('held', 9, le1)))
+check('161l it opens on the card: picture, stats, its NOTES in a box of their own in the words the picture\'s back had, and its SKILLS always up under them (no menu to choose); the picture no longer turns; each button its word',
+      l145('first', 14, le1) == ['card', 'c-', '10', False, True, 'NOTES', 'Card|', 'Strategy|', True, True, True, True, 'SKILLS', True], l145('first', 14, le1))
+check('161m a click shows the strategy, the LOADOUT over the plan (headed as the page of before had it), and the left column stays as it was; the same button again, or a section there is none of: nothing; another card\'s page keeps the section, and so does the page shut and opened',
+      l145('plan', 11, le1) == [True, '-p', '01', 'c---', 'cards', False, False, False, False, 'LOADOUT', 'RULES'] and l145('other', 2, le1) == ['-p', True] and l145('again', 2, le1) == ['-p', 'c---'], (l145('plan', 11, le1), l145('other', 2, le1), l145('again', 2, le1)))
 check('161n an ability let go over the place of a row of the list that is put away goes back to the inventory, not to that row\'s card; over the place of a slot of a loadout that is put away it goes to the card\'s first free slot, not to that slot; and one of the menu\'s own lists, while it shows, is the deck\'s side to a thing carried',
       l145('drops', 10, le1) == ['tray', True, 'card', True, 'card', True, 2, 'card', True, True] and l145('over', 8, le1) == [False, True, True, True, 'tray', 'deck', False, True], (l145('drops', 10, le1), l145('over', 8, le1)))
 check('161o A FAULT in the making costs the layers and not the window: it opens, the fault is on record, the inventory (which stands where the list does) is put away so neither is drawn over the other, and a redrawing raises nothing',
@@ -15799,7 +15828,7 @@ check('161p with no saved plans and no missions in the game (their switches off)
       l145('few', 9, tl3.eval) == [2, True, True, True, True, False, 'cards', True, 'cards'], l145('few', 9, tl3.eval))
 check('161q the guide says where the menu is and what a page\'s buttons show',
       "Four buttons at the window's left edge choose what the left column shows: your deck, the inventory, your saved plans, the missions." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
-      and 'show one part at a time: the card (its picture, its five stats as tiles and its notes), its plan, and its loadout, with its abilities as small cards' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
+      and 'Two buttons beside them show one part at a time: the card (its picture, its five stats as tiles, its notes and its skills), or its strategy: its plan, and its loadout, with its abilities as small cards' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
 check('101j the guide says what the star and the bar count', "in place of Continue. The star and the bar count all a card did: its damage, its healing, the damage it kept off the party (a Ward, a Guard, a stun, an attack dodged) and half of what it took." in GUIDE60)

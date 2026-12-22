@@ -8506,13 +8506,32 @@ local PANEL_H = HEAD + PH * AR.ROW + GAP * (AR.ROW - 1) + UNDER_H + PAD
 -- down the page's side (that would cost the page 30 of width), no small
 -- picture in the head, which emblems, every number. All the code is
 -- AR.Layer*, AR.Rail*, AR.Plans*, AR.Runs*, AR.PageSect*, further down.
+-- THE PAGE AGAIN (0.1.1192), the player on the first sight of it in game:
+-- "same header height / same basic layout - circle is same size as the
+-- main Curios one, and is a portrait version of the card's face (just like
+-- we'd see in a target frame)"; "the "Card" section ... should also
+-- include the Skills section from the Loadout button's content"; "the
+-- "Plan" button should be something like "Strategy" or similar, and have
+-- the rules section as well as the loadout section ... loadout on top,
+-- rules below"; and the buttons "condensed to just the 2 buttons and
+-- should be vertical just like in the main panel, and ... ride to the left
+-- of the Level/Vigor/Tier section on the pinned part of the card panel
+-- that never moves". So (2) is now: a band as high as the window's
+-- (`band`) with the card's face in a round `disc` across (AR.PageFace);
+-- under it, `strip` down, two buttons of the menu's own size one under the
+-- other with the level's box beside them; and from `top` down ONE of: the
+-- card (picture, stats, notes `notes` high, and what it has practised to
+-- the foot) or its strategy (the loadout over the plan, which has the rest
+-- of the page). CLAUDE'S: the word "Strategy" of the two offered; notes
+-- over skills; the ring in the tier's colour; that choosing a section no
+-- longer brings the inventory up (the strategy is the plan too, and the
+-- list is how the next card is opened); every number.
 AR.LAYERS = (not ns.CURIOS_LAYERS_OFF) and {
     rail = 40, btn = 32, gap = 6, icon = 16, row = 36,
     views = { { key = "cards", word = "Cards", icon = "micro_collection" }, { key = "inv", word = "Inventory", icon = "micro_store" },
         { key = "plans", word = "Plans", icon = "micro_talent" }, { key = "runs", word = "Missions", icon = "micro_flight" } },
-    head = 70, bar = 134, top = 168, sbtn = 26, sicon = 14, lines = 16,
-    sects = { { key = "card", word = "Card", icon = "micro_character" }, { key = "plan", word = "Plan", icon = "micro_talent" },
-        { key = "load", word = "Loadout", icon = "micro_spell" } },
+    band = 92, disc = 64, strip = 104, top = 186, notes = 124,
+    sects = { { key = "card", word = "Card", icon = "micro_character" }, { key = "plan", word = "Strategy", icon = "micro_talent" } },
 } or nil
 local DECK_X, DECK_PW = SIDE + (AR.LAYERS and AR.LAYERS.rail or 0), PAD + DECK_W + PAD
 -- THE ABILITY TRAY (0.1.1001). The player, of abilities kept in a menu: "i'd
@@ -9642,13 +9661,19 @@ function AR.Arrived(m)
     local c = m.owner
     if type(c) == "table" then pcall(AR.Stance, c) end
 end
-local function askModel(m, id, try)
+-- A creature's display number, where the bestiary has one on file (the
+-- lowest of them).
+function AR.DisplayOf(id)
     local B = ns.Bestiary
     local r = B and B.view and B.view(id)
     local look
     for d in pairs(type(r) == "table" and type(r.dsp) == "table" and r.dsp or {}) do
         if plain(d) and (not look or d < look) then look = d end
     end
+    return look
+end
+local function askModel(m, id, try)
+    local look = AR.DisplayOf(id)
     local ok = false
     if look and m.SetDisplayInfo then ok = pcall(m.SetDisplayInfo, m, look)
     elseif m.SetCreature then ok = pcall(m.SetCreature, m, id) end
@@ -13489,6 +13514,8 @@ function AR.PageFill()
     p.name:SetTextColor(tc[1], tc[2], tc[3])
     p.edge(tc[1], tc[2], tc[3], 0.55)
     p.kind:SetText(o.kind)
+    -- (in layers: its face in the round of the page's head)
+    if p.face then pcall(AR.PageFace, p, f, tc) end
     pcall(AR.VsPillsFill, p, f)
     p.level:SetText(o.level)
     p.xp:SetText(o.xp)
@@ -13749,10 +13776,12 @@ function AR.SkillTabBuild(p, ab)
     -- (in layers: a box of its own under the loadout's, always up; AR.LAYERS)
     local L, host, high = AR.LAYERS, ab, p.abilH or 160
     if L then
-        high = max(K.top + K.row + 6, floor(H - (L.top + (p.abilH or 160) + 10) - 10 - (p.footH or 44)))
+        -- (0.1.1192: under the card's notes, to the page's foot)
+        local at = AR.PageSectAt(p)
+        high = max(K.top + K.row + 6, at.skillsH)
         host = CreateFrame("Frame", nil, p)
         host:SetSize(W, high)
-        host:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -(L.top + (p.abilH or 160) + 10))
+        host:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -at.skills)
         p.kbox = host
     end
     local v = CreateFrame("Frame", nil, host)
@@ -13843,7 +13872,7 @@ AR.Layout.rail = AR.LAYERS and AR.LAYERS.rail or 0
 function AR.LayerHides(what)
     if not AR.LAYERS or not win then return false end
     if what == "cards" then return win.rail ~= nil and AR.RailView() ~= "cards" end
-    if what == "load" then return win.page ~= nil and win.page.sect ~= nil and AR.PageSectNow() ~= "load" end
+    if what == "load" then return win.page ~= nil and win.page.sect ~= nil and AR.PageSectNow() ~= "plan" end
     return false
 end
 -- Whether the mouse is over one of the menu's own lists (the plans, the
@@ -14099,11 +14128,24 @@ function AR.RailMake()
     return true
 end
 -- A CARD'S PAGE, one section at a time.
--- The room for the plan's box: to the page's foot, and no more than
--- `lines` lines' worth.
-function AR.PageSectRoom(h, foot)
+-- Where its parts stand, down from the page's top: the card's picture,
+-- stats, notes and what it has practised; the strategy's loadout and plan.
+function AR.PageSectAt(p)
     local L = AR.LAYERS
-    return min(h - L.top - 10 - foot, RULE_Y + 6 + L.lines * RULE_STEP)
+    local artH, statsH = plain(p.artH) and p.artH or 150, plain(p.sboxH) and p.sboxH or 138
+    local abilH, foot = plain(p.abilH) and p.abilH or 167, plain(p.footH) and p.footH or 44
+    local o = { art = L.top, load = L.top }
+    o.stats = o.art + artH + 12
+    o.notes = o.stats + statsH + 10
+    o.skills = o.notes + L.notes + 10
+    o.skillsH = max(60, floor(H - o.skills - 10 - foot))
+    o.plan = o.load + abilH + 10
+    return o
+end
+-- The room for the plan's box: under the loadout to the page's foot.
+function AR.PageSectRoom(h, foot, abilH)
+    local L = AR.LAYERS
+    return h - (L.top + (plain(abilH) and abilH or 167) + 10) - 10 - foot
 end
 function AR.PageSectNow()
     local L = AR.LAYERS
@@ -14123,41 +14165,141 @@ function AR.PageSectSync(p)
     end
     return now
 end
--- A section chosen. The loadout brings the inventory up beside it, since
--- that is where its cards come from.
+-- A section chosen. (0.1.1191's loadout brought the inventory up beside
+-- it; the strategy is the plan too, so it no longer does: Claude's.)
 function AR:PageSect(key)
     local p = win and win.page
     if not (AR.LAYERS and p and p.sect and p.sect[key]) or AR.PageSectNow() == key then return false end
     S.sect = key
-    if key == "load" and not S.trayTurn then S.rail = "inv" end
     GameTooltip:Hide()
     if ns.CloseMenu then pcall(ns.CloseMenu) end
     AR.Sound("pick")
     self:Refresh()
     return true
 end
+-- THE PAGE'S HEAD (0.1.1192): the band as high as the window's, and in it
+-- the card's face in a round as the window has its emblem (Shell.lua's
+-- numbers: 64 across, 16 in, 4 under the band's middle; the name 14 beside
+-- its top). The face is the game's own flat picture of a creature by its
+-- display number (SetPortraitTextureFromCreatureDisplayID: in this game's
+-- notes, and its own journal uses it; that it draws here is UNSEEN), cut
+-- round by our mask besides; a player's card has its class's emblem; a
+-- creature with no number on file, or a game that will not, a plain
+-- emblem. `MinimalUIDB.arenaface` counts which: READ IT FIRST if the
+-- round is empty.
+function AR.PageHeadMake(p)
+    local L = AR.LAYERS
+    local band, D, PW = p.band, L.disc, AR.PageW()
+    local av = CreateFrame("Frame", nil, band)
+    av:SetSize(D, D)
+    av:SetPoint("LEFT", band, "LEFT", 16, -4)
+    av:SetFrameLevel(band:GetFrameLevel() + 2)
+    local function disc(size, sub)
+        local t = av:CreateTexture(nil, "BACKGROUND", nil, sub)
+        t:SetSize(size, size)
+        t:SetPoint("CENTER")
+        t:SetTexture(MEDIA .. "circle.tga")
+        return t
+    end
+    av.ring = disc(D, 0)
+    av.inner = disc(D - 4, 1)
+    av.inner:SetVertexColor(0.05, 0.05, 0.06, 1)
+    av.flat = av:CreateTexture(nil, "ARTWORK")
+    av.flat:SetSize(D - 4, D - 4)
+    av.flat:SetPoint("CENTER")
+    av.flat:Hide()
+    local m = av:CreateMaskTexture()
+    m:SetTexture(MEDIA .. "circle.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    m:SetAllPoints(av.flat)
+    av.flat:AddMaskTexture(m)
+    av.emblem = av:CreateTexture(nil, "ARTWORK", nil, 1)
+    av.emblem:SetSize(floor((D - 4) * 0.56), floor((D - 4) * 0.56))
+    av.emblem:SetPoint("CENTER")
+    av.emblem:Hide()
+    -- (the round is made: now the band and its words take the window's shape)
+    band:SetHeight(L.band)
+    local w = PW - (16 + D + 14) - 40
+    p.name:ClearAllPoints()
+    p.name:SetPoint("TOPLEFT", av, "TOPRIGHT", 14, -6)
+    p.name:SetWidth(w)
+    ns:SetFont(p.name, 16, "", true)
+    if p.nameBox then
+        p.nameBox:SetWidth(w + 8)
+        ns:SetFont(p.nameBox, 16, "", true)
+    end
+    p.kind:SetWidth(PW - (16 + D + 14) - PAGE_PAD)
+    ns:SetFont(p.kind, 11, "", false)
+    p.face = av
+    return true
+end
+function AR.PageFace(p, f, tc)
+    local av = type(p) == "table" and p.face
+    if not av or type(f) ~= "table" then return false end
+    tc = tc or T.border
+    av.ring:SetVertexColor(tc[1], tc[2], tc[3], 1)
+    local who = (f.pc and "p" or "c") .. tostring(f.pc and f.cls or f.id)
+    if av.who == who then return av.how end
+    local how, shown = nil, false
+    av.flat:Hide()
+    av.emblem:Hide()
+    if f.pc then
+        how = "a player's card: its class's emblem"
+        local ok, file, r, g, b = pcall(ns.ClassEmblem or error, f.cls)
+        if ok and file then
+            av.emblem:SetTexture(file)
+            av.emblem:SetVertexColor(r or 1, g or 1, b or 1, 0.9)
+            av.emblem:Show()
+            shown = true
+        end
+    else
+        local look, set = AR.DisplayOf(f.id), _G.SetPortraitTextureFromCreatureDisplayID
+        if not look then how = "a creature: no display number on file"
+        elseif type(set) ~= "function" then how = "a creature: no such call here"
+        elseif pcall(set, av.flat, look) then
+            how, shown = "a creature: the game's own picture", true
+            av.flat:Show()
+        else how = "a creature: the game would not take it" end
+    end
+    if not shown then
+        av.emblem:SetTexture(MEDIA .. "micro_character.tga")
+        av.emblem:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 0.9)
+        av.emblem:Show()
+    end
+    -- (kept only once it is there: a number may come on file later)
+    av.who, av.how = (shown or f.pc) and who or nil, how
+    local db = MinimalUIDB
+    if db and av.said ~= who .. how then
+        av.said = who .. how
+        db.arenaface = type(db.arenaface) == "table" and db.arenaface or {}
+        db.arenaface[how] = (plain(db.arenaface[how]) and db.arenaface[how] or 0) + 1
+    end
+    return how
+end
 function AR.PageSectMake()
     local L, p = AR.LAYERS, win and win.page
     if not (L and p and p.lvlBox and p.art and p.sbox and p.rbox and p.abox) or p.sect then return false end
     local IW = AR.PageW() - PAGE_PAD * 2
-    local artH, statsH = plain(p.artH) and p.artH or 150, plain(p.sboxH) and p.sboxH or 138
+    local at = AR.PageSectAt(p)
     local sect, btns = {}, {}
+    -- (the head first: a fault in it costs the face and the band's height, no more)
+    local okH, errH = pcall(AR.PageHeadMake, p)
+    if not okH and MinimalUIDB then MinimalUIDB.arenalayerfail = "head: " .. tostring(errH) end
+    -- (the buttons: one under the other, as the window's menu has them)
     for i, d in ipairs(L.sects) do
         local h = CreateFrame("Frame", nil, p)
         h:SetAllPoints(p)
         h:SetFrameLevel(p:GetFrameLevel())
         h.held = {}
         sect[d.key] = h
-        local b = AR.LayerButton(p, d, L.sbtn, L.sicon, function(key) AR:PageSect(key) end)
-        b:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD + (i - 1) * (L.sbtn + L.gap), -L.bar)
+        local b = AR.LayerButton(p, d, L.btn, L.icon, function(key) AR:PageSect(key) end)
+        b:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -(L.strip + (i - 1) * (L.btn + L.gap)))
         b:SetFrameLevel(p:GetFrameLevel() + 3)
         btns[i] = b
     end
     -- (the notes, that were on the picture's back: a box under the stats)
-    local ny = L.top + artH + 12 + statsH + 10
     local nb = CreateFrame("Frame", nil, sect.card)
-    nb:SetSize(IW, max(60, floor(H - ny - 10 - (p.footH or 44))))
-    nb:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -ny)
+    nb:SetSize(IW, L.notes)
+    nb:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -at.notes)
     nb:SetFrameLevel(p:GetFrameLevel() + 1)
     ns.RoundedRect(nb, -8, 0, 10, 0.15, 0.15, 0.17, 1)
     ns.RoundedRect(nb, -7, 1, 9, 0.042, 0.042, 0.05, 1)
@@ -14172,20 +14314,29 @@ function AR.PageSectMake()
     nb.words:SetWordWrap(true)
     if nb.words.SetSpacing then nb.words:SetSpacing(2) end
     -- (everything is made: now the parts of before take their new places)
-    local function place(f, y)
+    local function place(f, y, x)
         f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -y)
+        f:SetPoint("TOPLEFT", p, "TOPLEFT", x or PAGE_PAD, -y)
     end
-    place(p.lvlBox, L.head)
-    place(p.art, L.top)
-    place(p.sbox, L.top + artH + 12)
-    place(p.rbox, L.top)
-    place(p.abox, L.top)
+    -- (the level's box beside the buttons, at their middle, that much narrower)
+    local side, stripH = L.btn + 10, #L.sects * L.btn + (#L.sects - 1) * L.gap
+    local okLH, lh = pcall(p.lvlBox.GetHeight, p.lvlBox)
+    lh = (okLH and plain(lh) and lh > 0) and lh or 56
+    place(p.lvlBox, L.strip + floor((stripH - lh) / 2), PAGE_PAD + side)
+    p.lvlBox:SetWidth(IW - side)
+    p.xpW = IW - side - 4
+    for _, f in ipairs({ p.xpTrack, p.vig, p.tierRow }) do
+        if f then f:SetWidth(p.xpW) end
+    end
+    place(p.art, at.art)
+    place(p.sbox, at.stats)
+    place(p.abox, at.load)
+    place(p.rbox, at.plan)
     AR.RailHold(sect.card, p.art)
     AR.RailHold(sect.card, p.sbox)
+    if p.kbox then AR.RailHold(sect.card, p.kbox) end
+    AR.RailHold(sect.plan, p.abox)
     AR.RailHold(sect.plan, p.rbox)
-    AR.RailHold(sect.load, p.abox)
-    if p.kbox then AR.RailHold(sect.load, p.kbox) end
     -- (the picture no longer turns: what was on its back is under the stats)
     if p.turn then p.turn:Hide() end
     p.nbox, p.sect, p.sectBtns = nb, sect, btns
@@ -19680,7 +19831,7 @@ local function build()
         -- more to the reality that the player is configuring these than is
         -- bound by them". The heading and the fight menu's "By plan"; one
         -- of its lines is still a rule.)
-        local rb = box(y, AR.RuleRoom(AR.LAYERS and AR.PageSectRoom(H, FOOT) or (H - y - 10 - ABIL_H - 10 - FOOT)), AR.PLAN_WORD or "RULES")
+        local rb = box(y, AR.RuleRoom(AR.LAYERS and AR.PageSectRoom(H, FOOT, ABIL_H) or (H - y - 10 - ABIL_H - 10 - FOOT)), AR.PLAN_WORD or "RULES")
         for i = 1, AR.RULE_ROWS do rows[i] = makeRow(i, rb) end
         p.rbox, p.rulesY, p.abilH, p.pad = rb, y, ABIL_H, PAGE_PAD
         y = y + AR.RulesHigh() + 10
