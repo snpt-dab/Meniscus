@@ -891,6 +891,65 @@ check('the rail: the bar can be dragged, and lets go with the mouse button',
       (lua.eval('UP'), lua.eval('HALF'), lua.eval('AFTER')))
 lua.execute('ROSTER = KEEP C.RefreshRoster()')
 
+# Forget (the pill beside the money): never for the character you are on, a confirm first, then the list anew
+lua.execute("""
+SAVE3 = {} for i, e in ipairs(ROSTER) do SAVE3[i] = e end
+POPS, FORGOT, SAID = {}, {}, {}
+StaticPopupDialogs = {}
+function StaticPopup_Show(which, a1, a2, data) POPS[#POPS + 1] = { which = which, words = a1, data = data } end
+FORGET_OK = true
+function A.Forget(who, how)
+  if not FORGET_OK then return false, "you are on that character" end
+  FORGOT[#FORGOT + 1] = who .. "|" .. tostring(how)
+  for i, e in ipairs(ROSTER) do if e.who == who then table.remove(ROSTER, i) break end end
+  return true, 3
+end
+function ns:Print(...) SAID[#SAID + 1] = table.concat({ ... }, " ") end
+LOCALIZED_CLASS_NAMES_MALE = { ROGUE = "Rogue", PALADIN = "Paladin" }
+VV.money.pts = {}
+VV.money.ClearAllPoints = function(self) self.pts = {} end
+VV.money.SetPoint = function(self, p, rel, rp, x, y) self.pts[#self.pts + 1] = { p, rel, rp, x, y } end
+function moneyAt() local p = VV.money.pts[1] return #VV.money.pts == 1 and p or {} end
+clickCard("Bea") C.RefreshRoster()
+""")
+check('forget: a pill reading Forget', lua.eval('VV.forget ~= nil and VV.forget.label') == 'Forget')
+check('forget: not there for the character you are on, the money at the row\'s end',
+      lua.eval('VV.forget.shown') is False and lua.eval('moneyAt()[1]') == 'TOPRIGHT' and lua.eval('moneyAt()[2] == VV.mid') is True
+      and lua.eval('moneyAt()[4]') == -2, lua.eval('moneyAt()[1]'))
+lua.execute('VV.forget.click()')
+check('forget: a click that reaches it on your own character asks nothing', lua.eval('#POPS') == 0)
+lua.execute('clickCard("Zed")')
+check('forget: there for another, the money left of it',
+      lua.eval('VV.forget.shown') is True and lua.eval('moneyAt()[1]') == 'RIGHT' and lua.eval('moneyAt()[2] == VV.forget') is True
+      and lua.eval('moneyAt()[3]') == 'LEFT' and lua.eval('moneyAt()[4]') == -6, lua.eval('moneyAt()[1]'))
+lua.execute('VV.forget.click() DLG = StaticPopupDialogs.MENISCUS_FORGET_ALT')
+check('forget: a click asks first, naming it by level and class', lua.eval('#POPS') == 1 and lua.eval('POPS[1].which') == 'MENISCUS_FORGET_ALT'
+      and lua.eval('POPS[1].words') == 'Zed (level 22 Rogue)' and lua.eval('POPS[1].data') == 'Zed', lua.eval('POPS[1] and POPS[1].words'))
+check('forget: nothing is forgotten by the click', lua.eval('#FORGOT') == 0 and lua.eval('cardsSay()') == 'Zed,Ann,Bea', lua.eval('cardsSay()'))
+check('forget: the question has a Forget and a way out, the alert mark, and no other doing',
+      lua.eval('DLG.button1') == 'Forget' and lua.eval('DLG.button2 ~= nil') is True and lua.eval('DLG.showAlert') is True
+      and lua.eval('DLG.OnCancel == nil') is True and lua.eval('(DLG.text:find("Forget %s?", 1, true))') == 1 and lua.eval('DLG.hideOnEscape') is True)
+lua.execute('DLG.OnAccept(nil, 5) DLG.OnAccept(nil, nil)')
+check('forget: an answer that names nobody does nothing', lua.eval('#FORGOT') == 0)
+lua.execute('DLG.OnAccept(nil, "Zed")')
+check('forget: a yes takes it off the file, by the pill', lua.eval('#FORGOT') == 1 and lua.eval('FORGOT[1]') == 'Zed|by the pill', lua.eval('FORGOT[1]'))
+check('forget: the rail is made anew without it, and your own is the one picked', lua.eval('cardsSay()') == 'Ann,Bea,Kay'
+      and lua.eval('VV.e and VV.e.who') == 'Bea' and lua.eval('VV.forget.shown') is False, (lua.eval('cardsSay()'), lua.eval('VV.e and VV.e.who')))
+lua.execute('clickCard("Ann") VV.forget.click()')
+check('forget: the question is made once', lua.eval('StaticPopupDialogs.MENISCUS_FORGET_ALT == DLG') is True and lua.eval('#POPS') == 2
+      and lua.eval('POPS[2].words') == 'Ann (level 16 Paladin)', lua.eval('POPS[2] and POPS[2].words'))
+lua.execute('FORGET_OK = false DLG.OnAccept(nil, "Ann")')
+check('forget: a refusal is said, and nothing goes', lua.eval('#FORGOT') == 1 and lua.eval('cardsSay()') == 'Ann,Bea,Kay'
+      and lua.eval('SAID[#SAID]') == 'Roster: not done: you are on that character.', lua.eval('SAID[#SAID]'))
+check('forget: the words without a class, without a level, with neither',
+      lua.eval('C.ForgetWords("Ann", { l = 16 })') == 'Ann (level 16)' and lua.eval('C.ForgetWords("Ann", { c = "ROGUE" })') == 'Ann (Rogue)'
+      and lua.eval('C.ForgetWords("Ann")') == 'Ann' and lua.eval('C.ForgetWords("Ann", { c = "DEMON", l = 3 })') == 'Ann (level 3)',
+      lua.eval('C.ForgetWords("Ann", { c = "ROGUE" })'))
+lua.execute('FORGET_OK = true StaticPopup_Show = nil N0 = #SAID VV.forget.click()')
+check('forget: with nothing to ask with it is not done, and says the command', lua.eval('#FORGOT') == 1 and lua.eval('#SAID') == lua.eval('N0') + 1
+      and 'forget Ann' in str(lua.eval('SAID[#SAID]')), lua.eval('SAID[#SAID]'))
+lua.execute('ROSTER = SAVE3 A.Forget = nil StaticPopupDialogs = nil VV.money.ClearAllPoints, VV.money.SetPoint = nil, nil clickCard("Zed") C.RefreshRoster()')
+
 # the way back, and a view that can't be made
 lua.execute('C.db.rosterOld = true')
 check('"/men roster old" is heard', lua.eval('C.RosterOld()') is True)

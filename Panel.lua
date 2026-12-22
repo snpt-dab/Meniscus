@@ -1903,7 +1903,7 @@ ns.commands.help = function()
         "/men figure off | on  the figure on another character of yours' sheet, or its class emblem",
         "/men dotshow  the quest dot over the world: hidden for now (broken by a game patch); this shows it again",
         "/men dotforce  the quest dot, when shown: kept visible and placed by Meniscus (the default), or left to the game",
-        "/men alts  your characters on file for crafted upgrades (/men alts forget clears them)",
+        "/men alts  your characters on file (/men alts forget <name> takes one off; forget alone clears this realm's)",
         "/men roster old  the Roster tab as the list it was (/men roster new: the reworked view)",
         "/men cmpcols [old | new]  the comparison card's gains and losses: words in one column (new), or where the game put them (old); says what was done",
         "/men spellswin [old | new]  the game's talents and spells window: left to the game (new), or shown and hidden by Meniscus as before 0.1.824; says what happened",

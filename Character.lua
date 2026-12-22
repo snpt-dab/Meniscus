@@ -4097,6 +4097,52 @@ do
         if part == "gear" then fillGear(e.ch) else fillGrid(e.who) end
     end
 
+    -- (0.1.1212) The Forget pill and the money beside it.
+    function C.SeatForget(v, can)
+        v.forget:SetShown(can and true or false)
+        v.money:ClearAllPoints()
+        if can then v.money:SetPoint("RIGHT", v.forget, "LEFT", -6, 0)
+        else v.money:SetPoint("TOPRIGHT", v.mid, "TOPRIGHT", -2, -3) end
+    end
+    -- The confirm, then the forgetting (Alts.lua A.Forget) and the list
+    -- made anew. The words name the character by level and class as well:
+    -- two of a name's letters apart are easily taken for each other.
+    C.FORGET_DIALOG = "MENISCUS_FORGET_ALT"
+    function C.ForgetWords(who, ch)
+        local lvl = type(ch) == "table" and plain(ch.l) and ch.l or nil
+        local cls = type(ch) == "table" and type(ch.c) == "string" and _G.LOCALIZED_CLASS_NAMES_MALE and _G.LOCALIZED_CLASS_NAMES_MALE[ch.c] or nil
+        local what = (lvl and ("level " .. lvl .. " ") or "") .. (type(cls) == "string" and cls or "")
+        return tostring(who) .. (what ~= "" and (" (" .. what:gsub("%s+$", "") .. ")") or "")
+    end
+    function C.DoForget(who)
+        local ok, why = false, "the alts are not loaded"
+        if ns.Alts and ns.Alts.Forget then ok, why = ns.Alts.Forget(who, "by the pill") end
+        if not ok then
+            ns:Print("Roster: not done: " .. tostring(why) .. ".")
+            return false
+        end
+        if pick == who then pick = nil end
+        railAt = 0
+        pcall(C.RefreshRoster)
+        return ok
+    end
+    function C.AskForget(who, ch)
+        -- (nothing to ask with: not done unasked)
+        if not (StaticPopupDialogs and StaticPopup_Show) then
+            ns:Print("Roster: this game has no dialog to ask with. /men alts forget " .. tostring(who) .. " does it.")
+            return false
+        end
+        if not StaticPopupDialogs[C.FORGET_DIALOG] then
+            StaticPopupDialogs[C.FORGET_DIALOG] = {
+                text = "Forget %s?\n\nEverything on file for it is removed. It comes back if you play it.",
+                button1 = "Forget", button2 = _G.CANCEL or "Cancel",
+                OnAccept = function(_, data) if type(data) == "string" then C.DoForget(data) end end,
+                timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true, preferredIndex = 3,
+            }
+        end
+        StaticPopup_Show(C.FORGET_DIALOG, C.ForgetWords(who, ch), nil, who)
+    end
+
     function C.RefreshRoster()
         if not V.rail then return end
         list = sorted()
@@ -4148,6 +4194,7 @@ do
         local ch = sel.ch
         V.zone:SetText(type(ch.z) == "string" and ch.z or "")
         V.money:SetText(sheetOK(ch) and plain(ch.m) and ns.Money and ns.Money(ch.m) or "")
+        C.SeatForget(V, not sel.me)
         local ms = marks(ch)
         for i, m in ipairs(V.marks) do
             local d = ms[i]
@@ -4269,6 +4316,16 @@ do
         V.money = text(mid, 11)
         V.money:SetPoint("TOPRIGHT", -2, -3)
         V.zone:SetPoint("RIGHT", V.money, "LEFT", -6, 0)
+        -- (0.1.1212) Forget: the picked character taken off the file (a
+        -- deleted one: nothing tells the addon it is gone), behind a
+        -- confirm. Not there for the character you are on. It stands at
+        -- the row's right end and the money gives way to it.
+        V.forget = ns.Pill(mid, "Forget", function()
+            local e = V.e
+            if e and not e.me then C.AskForget(e.who, e.ch) end
+        end, SMALL_PILL)
+        V.forget:SetPoint("TOPRIGHT", mid, "TOPRIGHT", 0, 1)
+        V.forget:Hide()
         V.marks = {}
         for i = 1, #WEAPONS + 1 do
             local m = CreateFrame("Frame", nil, mid)

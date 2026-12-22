@@ -2215,6 +2215,8 @@ function ns.RecordRecipe(id, name, list, out, prof)
     db.recipes[key][id] = rec
     useIndex, makeIndex = nil, nil
 end
+-- (0.1.1212: a character taken off the file, Alts.lua: the indexes are made anew)
+function ns.RecipeIndexReset() useIndex, makeIndex = nil, nil end
 
 -- "CAN BE CRAFTED BY" (0.1.911). Asked for with a picture of a reagent's
 -- tooltip (a potion a recipe needs): "can we add a note on Minor Mana

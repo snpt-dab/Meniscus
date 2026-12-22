@@ -167,6 +167,130 @@ local function forget(all)
     end
 end
 
+-- ── One character taken off the file (0.1.1212) ───────────────────────────
+-- Asked: "how will the Roster section handle deleted characters?" It did
+-- not: an addon sees only the character you are on and is never told that
+-- another is gone, so a deleted one stayed in the Roster, its recipes in
+-- "Can be crafted by", its gear in "An upgrade for". Nothing tells a
+-- deleted character from one not played for a while, so it is the player's
+-- to say: A.Forget(name) (the Roster's Forget pill, behind a confirm, and
+-- /men alts forget <name>). What goes: its record in the roster,
+-- everything kept under "Name-Realm" in any table of the saved file (what
+-- it carried, its recipes, the settings of one character), and its name in
+-- the mail's list of your own characters. What stays: the layouts
+-- (profiles: one may be shared) and the card game's tables (they are the
+-- account's). Never the character you are on: it would be read again at
+-- once.
+-- And a character found under a name whose record is of ANOTHER CLASS is a
+-- new one: its record is begun anew, in place (FG.Remade). The same class
+-- under the same name can't be told from the old one (whether a level can
+-- go down on this game is not known): that one is the pill's.
+-- MinimalUIDB.altforget: the last eight, in words.
+local FG = { KEEP = { profiles = true, roster = true, chars = true } }
+A.Forgetting = FG
+function FG.Note(line)
+    local db = MinimalUIDB
+    if not db then return end
+    local list = type(db.altforget) == "table" and db.altforget or {}
+    db.altforget = list
+    list[#list + 1] = tostring(ns.version or "?") .. " " .. date("%m-%d %H:%M") .. ": " .. line
+    while #list > 8 do table.remove(list, 1) end
+end
+function FG.Bare(r) return type(r) == "string" and (r:gsub("[%s%-']", "")):lower() or "" end
+-- Every place the saved file keeps something of one character:
+-- { t = the table, k = the key in it, what = the table's name }.
+--   realm: the roster's book; keyRealm: the realm of "Name-Realm".
+function FG.Places(db, name, realm, keyRealm)
+    local out = {}
+    if type(db) ~= "table" or not plainStr(name) then return out end
+    local book = type(db.roster) == "table" and plainStr(realm) and db.roster[realm] or nil
+    if type(book) == "table" and book[name] ~= nil then out[#out + 1] = { t = book, k = name, what = "roster" } end
+    local key = name .. "-" .. (plainStr(keyRealm) and keyRealm or "")
+    local names = {}
+    for what, t in pairs(db) do
+        if type(what) == "string" and type(t) == "table" and not FG.KEEP[what] and not what:find("^arena") and t[key] ~= nil then
+            names[#names + 1] = what
+        end
+    end
+    table.sort(names)
+    for _, what in ipairs(names) do out[#out + 1] = { t = db[what], k = key, what = what } end
+    local chars = type(db.chars) == "table" and db.chars or nil
+    if chars then
+        -- (which layout it used: "Name-Realm" = the layout's name)
+        if type(chars[key]) == "string" then out[#out + 1] = { t = chars, k = key, what = "layout" } end
+        -- (the mail's list of your own names, kept under the realm written
+        -- without its spaces: "First", or "First Second")
+        local mineBare, found = FG.Bare(keyRealm), {}
+        for rk, list in pairs(chars) do
+            if type(list) == "table" and mineBare ~= "" and FG.Bare(rk) == mineBare then
+                for full in pairs(list) do
+                    if type(full) == "string" and (full == name or full:sub(1, #name + 1) == name .. " ") then
+                        found[#found + 1] = { t = list, k = full, what = "mail" }
+                    end
+                end
+            end
+        end
+        table.sort(found, function(x, y) return x.k < y.k end)
+        for _, p in ipairs(found) do out[#out + 1] = p end
+    end
+    return out
+end
+-- The name as it is on file, for one typed in any case.
+function A.FindName(word)
+    local book = realmBook(false)
+    if not book or not plainStr(word) then return nil end
+    if type(book[word]) == "table" then return word end
+    local low = word:lower()
+    for name, ch in pairs(book) do
+        if type(ch) == "table" and type(name) == "string" and name:lower() == low then return name end
+    end
+    return nil
+end
+-- true and how many places it was taken from; or false and why not.
+function A.Forget(name, how)
+    if not A.on then return false, "the alts are switched off" end
+    local book, myName = realmBook(false)
+    if not book or not plainStr(name) then return false, "nothing on file" end
+    if name == myName then return false, "you are on that character" end
+    local ch = book[name]
+    if type(ch) ~= "table" then return false, "no such character on file" end
+    local _, realm = ident()
+    local places = FG.Places(MinimalUIDB, name, realm, ns.RealmName and ns:RealmName() or "")
+    local from = {}
+    for _, p in ipairs(places) do
+        p.t[p.k] = nil
+        from[#from + 1] = p.what
+    end
+    forget(true)
+    if ns.RecipeIndexReset then pcall(ns.RecipeIndexReset) end
+    FG.Note((how or "by the pill") .. ": a level " .. tostring(plainNum(ch.l) and ch.l or "?") .. " "
+        .. tostring(plainStr(ch.c) and ch.c or "?") .. " taken off the file, from " .. #from .. " places (" .. table.concat(from, ", ") .. ")")
+    fire()
+    return true, #from
+end
+-- Another class under a name on file: the old one's record emptied IN
+-- PLACE (other code may hold the tables), its recipes too, and what it
+-- carried but for the bags, which are read again as you play.
+function FG.Remade(me, name, was, now)
+    wipe(me)
+    local db = MinimalUIDB
+    local key = name .. "-" .. (ns.RealmName and ns:RealmName() or "")
+    local did = { "roster" }
+    local rec = db and type(db.recipes) == "table" and db.recipes[key]
+    if type(rec) == "table" then wipe(rec); did[#did + 1] = "recipes" end
+    local inv = db and type(db.inv) == "table" and db.inv[key]
+    if type(inv) == "table" then
+        for k, v in pairs(inv) do
+            if k ~= "bags" then inv[k] = type(v) == "table" and {} or nil end
+        end
+        did[#did + 1] = "what it carried, but for the bags"
+    end
+    forget(true)
+    if ns.RecipeIndexReset then pcall(ns.RecipeIndexReset) end
+    FG.Note("another class under a name on file (" .. tostring(was) .. " then, " .. tostring(now) .. " now): begun anew ("
+        .. table.concat(did, ", ") .. ")")
+end
+
 -- ── Skills, for the roster (0.1.809) ──────────────────────────────────────
 -- Asked: "is there a way to include Skills in the roster for alts?" The
 -- game's skill list (the one the Skills tab shows: weapon skills, Defense,
@@ -472,6 +596,8 @@ local function snapshot(fromChange, why)
     if type(me) ~= "table" then me = {}; book[name] = me end
     myBook, myName = book, name
     local _, cls = UnitClass("player")
+    -- (0.1.1212: another class under this name is a new character)
+    if plainStr(cls) and plainStr(me.c) and me.c ~= cls then pcall(FG.Remade, me, name, me.c, cls) end
     if plainStr(cls) then me.c = cls end
     -- (0.1.707: which side it is on, "Alliance" / "Horde". Kept, not yet
     -- used: whether this game lets your characters of opposite sides send
@@ -1204,7 +1330,20 @@ function A:OnInit(db)
 end
 
 -- /men alts: who is on file, and when each was last read.
-ns.commands.alts = function(rest)
+ns.commands.alts = function(rest, raw)
+    -- (0.1.1212) /men alts forget <name>: one character, a deleted one say.
+    local word = type(raw) == "string" and raw:match("^%s*[Ff][Oo][Rr][Gg][Ee][Tt]%s+(%S.-)%s*$") or nil
+    if word then
+        local name = A.FindName(word)
+        if not name then
+            ns:Print("Alts: no character of that name on file for this realm.")
+            return
+        end
+        local ok, why = A.Forget(name, "by the command")
+        if ok then ns:Print("Alts: " .. name .. " was taken off the file.")
+        else ns:Print("Alts: not done: " .. tostring(why) .. ".") end
+        return
+    end
     if rest == "forget" then
         local db = MinimalUIDB
         local _, realm = ident()

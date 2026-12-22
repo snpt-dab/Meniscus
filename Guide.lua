@@ -249,7 +249,7 @@ ns.GUIDE = {
     } },
     { key = "alts", title = "Your characters", cards = {
         { "Roster",
-          "A tab of the character window: a card for each of your characters on this realm. Pick one to see its gear, bags, bank and attributes as they were when you last played it. The two dropdowns above the cards set their order and which faction is shown.",
+          "A tab of the character window: a card for each of your characters on this realm. Pick one to see its gear, bags, bank and attributes as they were when you last played it. The two dropdowns above the cards set their order and which faction is shown. A deleted character stays until you take it off: Forget, beside its money.",
           icon = "micro_group", cmd = "/men char" },
         { "Bags and bank as they lie",
           "Play a character once, and open its bank once, and the roster shows its bags slot for slot, the empty slots included." },

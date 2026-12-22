@@ -20,6 +20,11 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1212] = {
+        "Roster: a Forget button beside a character's money takes that character off the file, after a confirm. It is for a character you deleted: the addon is never told that one is gone.",
+        "/men alts forget <name> does the same from the chat box.",
+        "A new character of another class under a name already on file starts with a clean record.",
+    },
     [1211] = {
         "Curios: fixed the turn list calling Plague, Stun, Venom, Hex and Bane \"Attack\"; a miss with one of them now says which ability it was.",
     },
