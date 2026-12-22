@@ -6301,6 +6301,16 @@ tA = T_({ { k = "hit", a = 4, t = 1, by = 4, r = 1, tn = 5 }, { k = "hit", a = 4
 -- thorns hurt the striker: that is no target of its own
 tC = T_({ { k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1 }, { k = "tick", t = 1, by = 1, r = 1, tn = 1 } })
 tNil = T_({}, 1) .. T_(nil, 1)
+-- (0.1.1211) one of the first abilities, struck through the plain blow: the turn's first event says which
+tP = T_({ { k = "miss", a = 1, t = 4, act = "plague", by = 1, r = 1, tn = 1 } }); tP2 = T_({ { k = "hit", a = 1, t = 4, act = "plague", by = 1, r = 1, tn = 1 }, { k = "plague", a = 1, t = 4, n = 3, by = 1, r = 1, tn = 1 } })
+tP3 = T_({ { k = "miss", a = 1, t = 4, act = "nonsense", by = 1, r = 1, tn = 1 } }); tP4 = T_({ { k = "hit", a = 4, t = 2, act = "plague", by = 1, r = 1, tn = 1 }, { k = "hit", a = 1, t = 4, by = 1, r = 1, tn = 1 } })
+wP = (AR.TurnWords(AR.TurnOf({ { k = "miss", a = 1, t = 4, act = "plague", by = 1, r = 1, tn = 1 } }, 1), {}))
+function firstOf(res, a) for _, e in ipairs(res.events) do if e.a == a and (e.k == "hit" or e.k == "miss") then return e end end end
+function mkP(d) return { name = "A", hp = 400, atk = 40, keys = { [d] = true }, rules = { { d = d, c = {} } }, id = 900 } end
+foe48 = { name = "Boss", hp = 3000, atk = 10, keys = {}, rules = {}, id = 901, boss = true }
+acts = {}; for _, d in ipairs({ "plague", "stun", "venom", "hex", "bane" }) do local res = AR.Battle({ mkP(d) }, foe48, AR.Rng(3), true); local e = firstOf(res, 1); acts[#acts + 1] = tostring(e and e.act) .. ":" .. tostring(AR.TurnOf(res.events, 1) and (function() for x = 1, #res.events do if res.events[x] == e then return AR.TurnOf(res.events, x).d end end end)()) end
+plainB = firstOf(AR.Battle({ { name = "A", hp = 400, atk = 40, keys = {}, rules = {}, id = 900 } }, foe48, AR.Rng(3), true), 1).act
+SA = AR.STRIP_ACT; AR.STRIP_ACT = nil; offB = firstOf(AR.Battle({ mkP("plague") }, foe48, AR.Rng(3), true), 1).act; AR.STRIP_ACT = SA
 tH = T_({ { k = "use", a = 1, d = "sweep", by = 1, r = 1, tn = 1 }, { k = "hit", a = 1, t = 4, d = "gash", by = 1, r = 1, tn = 1 } })
 all = { { name = "Ann" }, { name = "Bo" }, { name = "Cy" }, { name = "Wolf", foe = true }, { name = "Rat", foe = true } }
 function W_(o) local w, m, to = AR.TurnWords(o, all); return tostring(w) .. "|" .. tostring(m and m[1]) .. "|" .. tostring(to) end
@@ -6317,6 +6327,9 @@ check('48d a turn from its events: a strike; an ability by its name with its hit
       and re8('t6') == 'skip d=nil t=nil many=nil 1..1' and re8('t7') == 'leave d=nil t=nil many=nil 1..1' and re8('t8') == 'guard d=nil t=nil many=nil 1..1' and re8('t9') == 'strike d=nil t=4 many=nil 1..1' and re8('tA').endswith('1..1') and re8('tB') == 'strike d=nil t=2 many=nil 2..2'
       and re8('tC') == 'strike d=nil t=4 many=nil 1..2' and re8('tNil') == 'nilnil'
       and re8('tH') == 'strike d=sweep t=4 many=nil 1..2' and re8('tD') == 'strike d=nil t=4 many=nil 1..2' and re8('tE') == 'mend d=nil t=nil many=nil 1..1' and re8('tF') == 'spell d=nil t=5 many=nil 1..3' and re8('tG') == 'strike d=nil t=4 many=2 1..3', (re8('t1'), re8('t2'), re8('t5'), re8('t9'), re8('tA'), re8('tB'), re8('tC'), re8('tD'), re8('tE'), re8('tF'), re8('tG')))
+check('48d2 ONE OF THE FIRST ABILITIES IS CALLED BY ITS NAME IN THE TURN LIST (the player, of a Plague that missed and read "Attack ... Miss": "why he didn\'t use an ability"): the turn\'s first event says which, hit or miss, and the turn is that ability; nonsense or another\'s event is not taken; in a fight each of Plague, Stun, Venom, Hex and Bane says so, a plain attack does not, and with the switch off none does',
+      re8('tP') == 'strike d=plague t=4 many=nil 1..1' and re8('tP2') == 'strike d=plague t=4 many=nil 1..2' and re8('tP3') == 'strike d=nil t=4 many=nil 1..1' and re8('tP4') == 'strike d=nil t=4 many=nil 1..2' and re8('wP') == 'Plague'
+      and re8('table.concat(acts, " ")') == 'plague:plague stun:stun venom:venom hex:hex bane:bane' and re8('plainB') is None and re8('offB') is None, (re8('tP'), re8('tP2'), re8('tP3'), re8('tP4'), re8('wP'), re8('table.concat(acts, " ")'), re8('plainB'), re8('offB')))
 check('48e what a turn is called, its mark, and whom it is for: "Strike" and a sword; an ability its own name and emblem; a card\'s spell by the ability\'s name, an enemy\'s "Spell"; "all" where it is for several; no one for a stun, a guard or a withdrawing',
       re8('w1') == 'Attack|micro_wpn_sword|Wolf' and re8('w2') == '%s|%s|Wolf' % (re8('gashWord'), re8('gashMark')) and re8('w3').startswith(re8('AR.ABIL.bolt.word') + '|') and re8('w3').endswith('|Rat') and re8('w3f').startswith('Spell|') and re8('w3f').endswith('|Ann')
       and re8('w4').startswith('Mend|') and re8('w4').endswith('|Ann') and re8('w5').startswith(re8('sweepWord') + '|') and re8('w5').endswith('|all') and re8('w6') == 'Stunned|micro_star|nil' and re8('w7') == 'Withdraws|micro_flight|nil' and re8('w8') == 'Guard|micro_stat_defense|nil' and re8('wNil') is None,

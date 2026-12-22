@@ -5502,6 +5502,9 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                             end
                         end
                     end
+                    -- (AR.STRIP_ACT: and which of the first abilities it was,
+                    -- whose blow is said as any blow is)
+                    if told and ev[told + 1] and AR.STRIP_ACT and AR.STRIP_ACT[act] and ev[told + 1].a == a then ev[told + 1].act = act end
                     if told and ev[told + 1] and next(me.cd) then
                         local cd = {}
                         for d, v in pairs(me.cd) do cd[d] = v end
@@ -17713,6 +17716,22 @@ function AR.HurtCol(k)
     local fx = AR.FX[k or ""]
     return (fx and fx.dot) and AR.FxCol(k) or AR.FLOAT.tick
 end
+-- AN ABILITY OF THE FIRST FIVE WAS CALLED "Attack" IN THE TURN LIST
+-- (0.1.1211; `AR.STRIP_ACT`, nil: as before). The player, with a picture
+-- of round 2, a card whose plan is a saved plan of two Attack lines, then
+-- Guard, Plague, Gash, Sweep, its turn reading "Attack > Razormane
+-- Quilboar, Miss": "ideas on why Emogg the Crusher attacked the Razormane
+-- Quillboar instead of the Ridgeshade Creeper like the Focus Fire global
+-- plan would demand? or why he didn't use an ability since he had some
+-- cooldowns ready?" READ in the turn record of that fight
+-- (`arenatrace`): "r2 p1 rule4 plague>7": it cast Plague at the enemy that
+-- hits hardest, as its plan says (abilities first, so before the saved
+-- plan's Attacks), and missed. Stun, Venom, Plague, Hex and Bane strike
+-- through the plain blow, whose hit or miss carries no ability's name,
+-- so the list called the turn an Attack: on a hit with the affliction's
+-- word under it, on a miss with nothing to tell it from one. Now the
+-- turn's first event carries `act`, and AR.TurnOf reads it.
+AR.STRIP_ACT = { stun = true, venom = true, plague = true, hex = true, bane = true }
 -- A turn of a fight: the events from number `i` on that were said in one
 -- fighter's turn, and what it came to:
 --   { by, r, first, last, kind = "strike" | "spell" | "mend" | "guard" |
@@ -17732,6 +17751,7 @@ function AR.TurnOf(ev, i)
             local k = KIND[v.k]
             if k and (not o.kind or o.kind == "use") then o.kind = k end
             if str(v.d) and AR.ABIL[v.d] then o.d = o.d or v.d end
+            if str(v.act) and AR.ABIL[v.act] then o.d = o.d or v.act end
             if plain(v.t) and v.t ~= o.by and not seen[v.t] then
                 seen[v.t] = true
                 n = n + 1
