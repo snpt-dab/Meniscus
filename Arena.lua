@@ -14757,38 +14757,62 @@ function AR.FaceLevels(av, lv)
     end
 end
 -- A creature's head in the round, by its number in the book; `icon`: the
--- emblem where there is no model to ask for (no display number on file,
--- no creature: nil). Returns "model", "none" (no number) or "refused".
+-- emblem where there is no model to ask for (no creature: nil). Returns
+-- "model" and how it was asked, "none" (no number) or "refused".
+-- ASKED AS A CARD'S OWN PICTURE IS (0.1.1197; askModel). 0.1.1196 asked by
+-- display number alone; the player, with a picture of a page whose round
+-- held the plain emblem over a card whose own picture drew: "this is what
+-- i'm seeing". ON RECORD in the saved file of that day (`arenaface`): "a
+-- creature: no display number on file". The book has a display number
+-- only for some creatures, and a card's picture then asks by the
+-- creature's own number (SetCreature): so does the round now. Asked again
+-- 0.4 and 1.2 s on while nothing has loaded, as a card's is. Returns
+-- "look" (by display number), "id" (by the creature's), or nil.
+function AR.FaceAsk(m, id, try)
+    local look = AR.DisplayOf(id)
+    local ok, by = false, nil
+    if look and m.SetDisplayInfo then ok, by = pcall(m.SetDisplayInfo, m, look), "look"
+    elseif m.SetCreature then ok, by = pcall(m.SetCreature, m, id), "id" end
+    AR.FaceFrame(m)
+    if ok and (try or 1) < 3 and C_Timer and C_Timer.After then
+        C_Timer.After((try or 1) == 1 and 0.4 or 1.2, function()
+            if m.wants ~= id or not m:IsVisible() then return end
+            local okF, file = pcall(m.GetModelFileID or function() return 1 end, m)
+            if not (okF and plain(file) and file > 0) then AR.FaceAsk(m, id, (try or 1) + 1) end
+        end)
+    end
+    return ok and by or nil
+end
 function AR.FaceShow(av, id, tc, icon)
     tc = tc or T.border
     av.ring:SetVertexColor(tc[1], tc[2], tc[3], 1)
     if av.lipRing then av.lipRing:SetVertexColor(tc[1], tc[2], tc[3], 1) end
-    local look = plain(id) and AR.DisplayOf(id) or nil
     local m = av.model
-    if m and look and AR.LAYERS.bust then
-        if m.look ~= look then
-            m.look = look
+    if m and plain(id) and AR.LAYERS.bust then
+        if m.wants ~= id then
+            m.wants = id
             m:Show()
             pcall(m.ClearModel, m)
-            if not (m.SetDisplayInfo and pcall(m.SetDisplayInfo, m, look)) then m.look = nil end
+            m.by = AR.FaceAsk(m, id)
+            if not m.by then m.wants = nil end
         end
-        if m.look then
+        if m.wants then
             m:Show()
             av.lip:Show()
             av.emblem:Hide()
             AR.FaceFrame(m)
-            return "model"
+            return "model", m.by
         end
     end
     if m then
-        m.look = nil
+        m.wants = nil
         m:Hide()
         av.lip:Hide()
     end
     av.emblem:SetTexture(icon or (MEDIA .. "micro_character.tga"))
     av.emblem:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 0.9)
     av.emblem:Show()
-    return look and "refused" or "none"
+    return plain(id) and "refused" or "none"
 end
 function AR.PageHeadMake(p)
     local L = AR.LAYERS
@@ -14828,8 +14852,9 @@ function AR.PageFace(p, f, tc)
             av.emblem:SetVertexColor(r or 1, g or 1, b or 1, 0.9)
         end
     else
-        local got = AR.FaceShow(av, f.id, tc)
-        how = got == "model" and "a creature: its head, a model" or (got == "refused" and "a creature: the game would not show it" or "a creature: no display number on file")
+        local got, by = AR.FaceShow(av, f.id, tc)
+        how = got == "model" and ("a creature: its head, a model (by " .. (by == "look" and "its display number" or "the creature's number") .. ")")
+            or (got == "refused" and "a creature: the game would not show it" or "a creature: no number to ask by")
     end
     av.how = how
     local who = (f.pc and "p" or "c") .. tostring(f.pc and f.cls or f.id)

@@ -104,6 +104,22 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE FACE IS ASKED FOR BY THE CREATURE'S OWN NUMBER TOO (0.1.1197; tag
+  `stage/before-face-by-creature`; `AR.FaceAsk`). The player on 0.1.1196,
+  with a picture of a page whose round held the plain emblem while the
+  card's own picture drew: "this is what i'm seeing". READ in the saved
+  file (`arenaface`, written by 0.1.1195): "a creature: no display number
+  on file". So THAT is why the round was empty on 0.1.1192 as well, for
+  that card at least: the book keeps a display number only for some
+  creatures, and both versions asked by it alone. A card's own picture
+  (`askModel`) asks by display number where there is one and else by the
+  creature's number (`SetCreature`), again at 0.4 and 1.2 s while nothing
+  has loaded: `AR.FaceAsk` is that, with the portrait's framing. An
+  expedition's boss goes the same way. The record now says which
+  ("... a model (by its display number)" / "(by the creature's number)").
+  LESSON: when a second thing shows what a first already shows, ask for
+  it the way the first does, down to its fallback. UNSEEN. Tests: 161j2
+  (1663 checks); 8 bugs put back, 4 fail a check, 4 stop the run.
 - ROAM AND EXPEDITIONS; THE PAGE'S FACE IS A LIVE MODEL (0.1.1196; tag
   `stage/before-roam-expeditions`; in layers; `AR.FaceMake`, `AR.FaceShow`,
   `AR.FaceFrame`, `AR.FaceLevels`, `AR.ZoneHeld`, `AR.RoamOrder`,
