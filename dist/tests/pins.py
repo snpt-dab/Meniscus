@@ -436,7 +436,17 @@ check('6s it came: named', 'Copper Ore' in rows()[1][0] and ev('PN.waiting') is 
 # a fault in the drawing costs the list, not the game
 lua.execute('KEEPFILL = V.fill; V.fill = function() error("boom") end; MinimalUIDB.pinfail = nil; PN.Fill()')
 check('6t a fault while drawing is written down, not raised', 'boom' in (ev('MinimalUIDB.pinfail') or ''), ev('MinimalUIDB.pinfail'))
-lua.execute('V.fill = KEEPFILL; PN.Clear(); PN.Pin(502, 3); runTimers()')
+def all_steps(): return sum(1 for r in ev('V.rows').values() if r.step and r.step.shown)
+# the list grown shorter (seen in game: pins made one after another)
+lua.execute('V.fill = KEEPFILL; PN.Clear(); PN.Pin(501, 1); PN.Pin(502, 1); PN.Pin(503, 1); PN.Pin(504, 1); runTimers()')
+check('6t0 four pins: four sets of chevrons', all_steps() == 4 and len(steps()) == 4, all_steps())
+lua.execute('fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c", 501); CLOCK = CLOCK + 3; fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c", 502); CLOCK = CLOCK + 3; fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c", 504); CLOCK = CLOCK + 3; runTimers()')
+check('6t0b three of them made: one recipe left, and ONE set of chevrons anywhere in the list',
+      book() == [(503, 1)] and all_steps() == 1 and steps() == [(503, 1)], (book(), all_steps()))
+check('6t0c a line\'s chevrons are the line\'s own', ev('(function() for _, r in ipairs(V.rows) do if r.step and r.step.parent ~= r then return false end end return true end)()') is True)
+lua.execute('PN.Clear(); runTimers()')
+check('6t0d nothing pinned: no chevrons at all', all_steps() == 0, all_steps())
+lua.execute('PN.Pin(502, 3); runTimers()')
 check('6t2 one pin alone: no total (it would say the same twice)', totals() == [] and len(rows()) == 3, (totals(), rows()))
 check('6t3 and no divider; a short list has no scroll bar', ev('V.rule.shown') is False and ev('V.bar.shown') is False)
 lua.execute('PN.Pin(501, 1); runTimers()')

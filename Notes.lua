@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1220] = {
+        "Fixed: chevrons of recipes no longer pinned stayed on the Pins list as it got shorter.",
+    },
     [1219] = {
         "Pins: how many times is changed with two chevrons, on each pinned recipe's line and beside the Pin button. The button itself now pins and unpins.",
         "Pins: a click on a pinned recipe's name opens that recipe in the professions window.",

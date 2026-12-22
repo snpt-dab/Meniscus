@@ -566,7 +566,17 @@ function PN.Build(P, tabH)
     end
 
     function V.fill()
-        for i = 1, #V.rows do V.rows[i]:Hide() end
+        -- (0.1.1220) Seen with a picture, pins made one after another: three
+        -- sets of chevrons left standing under the one recipe still pinned.
+        -- A line's chevrons were a child of the LIST, not of the line, and
+        -- were put away only when their line was used again: a list grown
+        -- shorter left the unused lines' chevrons up. They are the line's
+        -- own child now, and every line's are put away before the drawing.
+        for i = 1, #V.rows do
+            local r = V.rows[i]
+            r:Hide()
+            if r.step then r.step:Hide() end
+        end
         V.used = 0
         PN.waiting = false
         local width = math.max(60, holder:GetWidth() - 10 - PN.BAR_ROOM)
@@ -627,7 +637,7 @@ function PN.Build(P, tabH)
             put(b, 11, true, PN.RecipeWords(pin), pin.ready and PN.CHECK_D + 3 or 0, 3, stepW + 4)
             -- how many times: a chevron down, the number, a chevron up
             if not b.step then
-                b.step = PN.Stepper(content, PN.STEP_D, PN.STEP_ICON, 11)
+                b.step = PN.Stepper(b, PN.STEP_D, PN.STEP_ICON, 11)
                 b.step:SetFrameLevel(content:GetFrameLevel() + 3)
             end
             b.step:ClearAllPoints()
