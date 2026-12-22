@@ -246,13 +246,19 @@ AR.TIERS = {
 -- A TALK: 1 in 60 (0.1.977; 1 in 40 before). The player: "let's also
 -- decrease the odds of an NPC "chat" card award a bit". "A bit" read as a
 -- third fewer: Claude's number.
-AR.DROP = { kill = 1 / 50, talk = 1 / 60, friend = 0.25 }
+-- A KILL 1 IN 30, A TALK 1 IN 45 (0.1.1207; 1 in 50 and 1 in 60 before).
+-- The player, with the window's line "1504 chances so far, 22 found": "for
+-- a collection game this seems just a little undertuned". Asked which,
+-- of 1 in 40 / 30 / 25 / 20: "1 in 30"; of the others: "NPC talks = 1 in
+-- 45". An elite goes with a kill, as ever; a rare spawn and a boss are as
+-- they were.
+AR.DROP = { kill = 1 / 30, talk = 1 / 45, friend = 0.25 }
 -- A RARE SPAWN: 1 in 4 (0.1.978; 1 in 12 before). The player: "let's
 -- make rare spawns have a 25% card drop chance". A rare elite is a rare
 -- spawn too and goes with it (Claude's reading). NOT asked and not
 -- changed: a boss is still 1 in 6, so now found less often than a rare.
 AR.FIND = {
-    elite = { chance = 1 / 50, floor = 2 }, rare = { chance = 1 / 3, floor = 3 },
+    elite = { chance = 1 / 30, floor = 2 }, rare = { chance = 1 / 3, floor = 3 },
     rareelite = { chance = 1 / 3, floor = 3 }, worldboss = { chance = 1 / 6, floor = 4 },
 }
 -- Stamina: pips a card, and the seconds of your own rest that give one back.
