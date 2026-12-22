@@ -8421,7 +8421,18 @@ local CW, CH, GAP, SIDE = 186, 286, 24, (ns.CURIOS_GAPS_OLD and 20 or 16)
 -- it at full size (a card's own letters are small at seven tenths). Three
 -- cards stacked are 620 high, so the deck and the rules moved from under
 -- the table to under the boss, in the column right of the party.
-local PK, BK = 0.7, 1.3
+-- (THE BOARD HIGHER, 0.1.1193, in layers: the player, of the picture of
+-- 0.1.1191: "main board container could be higher (wasted space at bottom
+-- above footer) unless i'm missing some hidden buttons or something that
+-- show conditionally there / this could allow the cards to be slightly
+-- larger". What stood there is the window's one line of words (what a turn
+-- did, a question asked twice, a mission's state), 22 high and mostly
+-- empty: it stands at the foot's left now, in the place of the count of
+-- finds while it has something to say (AR.LineSeat), the sides are those
+-- 22 higher and a party's card a third of that: 0.7256 where 0.7. The
+-- window is as high as it was and about ten wider. The switch is read
+-- here by itself because AR.LAYERS is made further down.)
+local PK, BK = (ns.CURIOS_LAYERS_OFF and 0.7 or (0.7 + 22 / 3 / CH)), 1.3
 local PW, PH, BW, BH = CW * PK, CH * PK, CW * BK, CH * BK
 local PAD, HEAD = 12, 28
 local TOP = (ns.SHELL_H or 92) + 16
@@ -8660,7 +8671,7 @@ local QGAP = BW - 2 * QW
 local QSTEP = QH + GAP
 local W = floor(RIGHT_X + RIGHT_W + SIDE + 0.5)
 local LINE_Y = TOP + PANEL_H + 9
-local H = floor(TOP + PANEL_H + LINE_H + 12 + FOOT_H + 0.5)
+local H = floor(TOP + PANEL_H + (AR.LAYERS and 0 or LINE_H) + 12 + FOOT_H + 0.5)
 -- (a place of the party's side, from the window's left and down from its
 -- top: the back row is the left column, `n` counts from the top, and a
 -- row of `of` cards stands in the column's middle: one alone at half
@@ -13888,6 +13899,30 @@ function AR.RailOver()
         end
     end
     return false
+end
+-- THE WINDOW'S LINE OF WORDS AT THE FOOT'S LEFT (0.1.1193; why: at PK).
+-- The line is the foot's now, in the count of finds' place, and the count
+-- shows only while the line has nothing to say. Every writer of the line
+-- writes as before: the line's own SetText is what tells the count.
+function AR.LineSeat()
+    if not (AR.LAYERS and win and win.line and win.finds and win.foot and win.feats) or win.lineSeated then return false end
+    local line, set = win.line, win.line.SetText
+    line:SetParent(win.foot)
+    line:ClearAllPoints()
+    line:SetPoint("LEFT", win.foot, "LEFT", SIDE, 0)
+    line:SetPoint("RIGHT", win.feats, "LEFT", -12, 0)
+    line:SetJustifyH("LEFT")
+    -- (it has less width here than under the board: two lines where one)
+    line:SetWordWrap(true)
+    if line.SetMaxLines then line:SetMaxLines(2) end
+    line.SetText = function(self, t)
+        set(self, t)
+        win.finds:SetShown(not str(t))
+    end
+    local okT, now = pcall(line.GetText, line)
+    win.finds:SetShown(not (okT and str(now)))
+    win.lineSeated = true
+    return true
 end
 -- One of the menu's buttons, and a page's: an emblem on a faint tile, light
 -- for the one that is up; its word is its tooltip.
@@ -19824,7 +19859,9 @@ local function build()
         -- stats and the abilities, which stand over the page's foot:
         -- AR.RuleRoom, and a row for each plain rule that fits in it)
         y = y + STATS_H + AR.VsRoom() + 10
-        local FOOT = 44
+        -- (in layers as high as the window's, its pills as high: "footers
+        -- are not the same height and could be", 0.1.1193)
+        local FOOT = AR.LAYERS and FOOT_H or 44
         p.footH = FOOT
         -- (headed "PLAN" since 0.1.1174, AR.PLAN_WORD; nil: "RULES". The
         -- player: "let's change the label "RULES" to "PLAN" instead, lends
@@ -19888,9 +19925,9 @@ local function build()
             foot:SetHeight(FOOT)
         end
         p.foot = foot
-        p.seat = ns.Pill(foot, "Put in the party", function() if p.card then AR:Toggle(p.card) end end, { h = 22, pad = 12, font = 10 })
+        p.seat = ns.Pill(foot, "Put in the party", function() if p.card then AR:Toggle(p.card) end end, { h = AR.LAYERS and AR.Dz("pill", 24) or 22, pad = 12, font = 10 })
         p.seat:SetPoint("LEFT", foot, "LEFT", 12, 0)
-        p.spend = ns.Pill(foot, "Spend this card", function() if p.card then AR:SpendMenu(p.card, p.spend) end end, { h = 22, pad = 12, font = 10 })
+        p.spend = ns.Pill(foot, "Spend this card", function() if p.card then AR:SpendMenu(p.card, p.spend) end end, { h = AR.LAYERS and AR.Dz("pill", 24) or 22, pad = 12, font = 10 })
         p.spend:SetPoint("RIGHT", foot, "RIGHT", -12, 0)
         p:Hide()
         win.page = p
@@ -19967,6 +20004,11 @@ local function build()
     win.finds:SetPoint("RIGHT", win.feats, "LEFT", -12, 0)
     win.finds:SetJustifyH("LEFT")
     win.finds:SetWordWrap(false)
+    -- (in layers the window's line of words stands here: AR.LineSeat)
+    do
+        local okL, errL = pcall(AR.LineSeat)
+        if not okL and MinimalUIDB then MinimalUIDB.arenalayerfail = "line: " .. tostring(errL) end
+    end
     local tick = CreateFrame("Frame", nil, win)
     tick:SetScript("OnUpdate", function(self, dt)
         if ns.Timed then ns.Timed("curios", AR.Tick, self, dt) else AR.Tick(self, dt) end

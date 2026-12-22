@@ -15685,7 +15685,8 @@ check('160h the guide says a fight won outside a mission gives one too', 'A figh
 # 161. THE WINDOW IN LAYERS (0.1.1191). The player, with a picture of a card's loadout box: "let's do another UX/UI pass and determine if we need to make any small changes, but also whether we need to relayer this entire experience now that we are adding a lot of depth, and have a lot more panels and info to show. we might need a kind of menu system on the left instead of trying to show everything at once." Shown a drawing of a menu at the window's left and a card's page in sections, and asked which to build: "Whole layout".
 tl0 = fresh(ZB, three=False, design=True, two=True, cards=True)
 tl0.execute('AR.ROAD = ROAD; AR.SHARED = SHARED; AR.RULE_FILL = RULE_FILL; ns.commands.arena(); win = MeniscusArena; LY = AR.Layout; pg = win.page\n'
-            'off = { AR.LAYERS == nil, win.rail == nil, pg.sect == nil, pg.nbox == nil, pg.kbox == nil, LY.rail, LY.deckX, LY.listRows, LY.trayRows, #win.tray.cards, pg.skills.pick ~= nil, pg.turn.shown ~= false, AR.LayerHides("cards"), AR.LayerHides("load"), AR.RailView() == nil, AR.PageSectNow() == nil, MinimalUIDB.arenalayerfail == nil }; W0, ROWS0 = LY.w, AR.RULE_ROWS')
+            'off = { AR.LAYERS == nil, win.rail == nil, pg.sect == nil, pg.nbox == nil, pg.kbox == nil, LY.rail, LY.deckX, LY.listRows, LY.trayRows, #win.tray.cards, pg.skills.pick ~= nil, pg.turn.shown ~= false, AR.LayerHides("cards"), AR.LayerHides("load"), AR.RailView() == nil, AR.PageSectNow() == nil, MinimalUIDB.arenalayerfail == nil }; W0, ROWS0 = LY.w, AR.RULE_ROWS\n'
+            'off2 = { LY.h, LY.panelH, (LY.partyW - 36) / 2 / 186, win.line.parent == win, win.line.point[1], win.finds.shown ~= false, win.page.footH, win.line.wrap, win.lineSeated == nil, win.page.seat.opts.h }; win.line:SetText("Again to confirm."); off2[#off2 + 1] = win.finds.shown ~= false')
 tl1 = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
 le1, lx1 = tl1.eval, tl1.execute
 lx1(r"""
@@ -15707,6 +15708,10 @@ start = { AR.RailView(), view(), lit(), heldBy(R.hold.cards, win.deckSide), held
   win.deck.flevel, win.tray.flevel }
 r1 = click("inv"); inv = { r1, S.rail, AR.RailView(), view(), lit(), click("inv"), AR.LayerHides("cards") }
 r2 = click("cards"); back = { r2, view(), lit(), AR.LayerHides("cards"), AR:RailPick("nothing"), view(), R.btns[1].icon.vcolor[1] == TH.text[1], R.btns[2].icon.vcolor[1] == TH.textDim[1], R.btns[1].tile.c[4] > R.btns[2].tile.c[4] }
+-- the board higher: the line of words at the foot's left, the footers one height
+high = { LY.h, math.floor(LY.panelH * 10 + 0.5), math.floor((LY.partyW - 36) / 2 / 186 * 10000 + 0.5), win.line.parent == win.foot, win.line.point[1], win.line.point[2] == win.feats, win.line.justifyH, win.lineSeated, win.page.footH, win.line.wrap, win.page.seat.opts.h == win.go.opts.h and win.go.opts.h ~= nil, win.page.spend.opts.h == win.go.opts.h, AR.LineSeat() }
+win.line:SetText(""); l0 = win.finds.shown; win.line:SetText("Again to confirm."); l1 = { win.finds.shown, win.line.text }; win.line:SetText(nil); l2 = win.finds.shown; win.line:SetText("x"); AR:Refresh(); l3 = { win.finds.shown, win.line.text }; win.line:SetText("")
+says = { l0, l1[1], l1[2], l2, l3[1], #l3[2] > 0, win.finds.shown }
 -- the saved plans
 click("plans"); P = R.plans
 none = { view(), P.none.shown, P.rows[1].shown, #P.rows, P.label.text, P.point[4] == LY.deckX, P.point[5] == -LY.top, P.h == LY.panelH, P.parent == R.hold.plans }
@@ -15736,7 +15741,7 @@ S.pin = c1.u; AR:Refresh()
 function sect() return (p.sect.card.shown and "c" or "-") .. (p.sect.plan.shown and "p" or "-") end
 function slit() local s = "" for _, b in ipairs(p.sectBtns) do s = s .. (b.on and "1" or "0") end return s end
 function sclick(key) local was = AR.PageSectNow(); for _, b in ipairs(p.sectBtns) do if b.key == key then b.scripts.OnClick(b) end end; return AR.PageSectNow() ~= was end
-foot = LY.h - 10 - 44; PW = AR.PageW(); IW = PW - 24; av = p.face
+foot = LY.h - 10 - p.footH; PW = AR.PageW(); IW = PW - 24; av = p.face
 head = { p.band.h, av.w, av.h, av.point[1], av.point[2] == p.band, av.point[4], av.point[5], p.name.point[2] == av, p.name.point[4], p.name.point[5], p.name.w == PW - 94 - 40, p.nameBox.w == p.name.w + 8, p.name.fsize, p.kind.fsize,
   av.ring.w, av.inner.w, av.flat.w, #av.flat.masks, av.ring.file:match("circle") }
 tc1 = AR.TierColor(c1.q)
@@ -15785,8 +15790,8 @@ tl3 = fresh(ZB, three=False, design=True, two=True, cards=True, layers=True)
 tl3.execute('ns.commands.arena(); win = MeniscusArena; R = win.rail; few = { #R.btns, R.hold.plans == nil, R.hold.runs == nil, R.plans == nil, R.runs == nil, AR:RailPick("plans"), AR.RailView(), pcall(AR.Refresh, AR) }; AR.State.rail = "runs"; few[#few + 1] = AR.RailView()')
 check('161a with the switch off before the file loads (every older check) the window is the one of before: no menu, no sections, the list over the inventory, the page all at once',
       l145('off', 17, tl0.eval) == [True, True, True, True, True, 0, 16, 14, 2, 8, True, True, False, False, True, True, True], l145('off', 17, tl0.eval))
-check('161b THE WINDOW is the menu\'s width wider, the left column that much further in; the list and the inventory each have the panel\'s whole height in the same place: 19 rows where 14 stood, nine rows of small cards where two stood',
-      l145('size', 14, le1) == [True, 40, tl0.eval('W0') + 40, 56, 19, 9, 36, 19, True, True, True, True, True, True], l145('size', 14, le1))
+check('161b THE WINDOW is the menu\'s width wider (and ten more for the larger cards, 161r), the left column that much further in; the list and the inventory each have the panel\'s whole height in the same place: 20 rows where 14 stood, nine rows of small cards where two stood',
+      l145('size', 14, le1) == [True, 40, tl0.eval('W0') + 50, 56, 20, 9, 36, 20, True, True, True, True, True, True], l145('size', 14, le1))
 check('161c THE MENU at the window\'s left edge: four buttons one under another, each its word when pointed at',
       l145('rail', 12, le1) == [4, 16, True, 32, -38, -114, 'Cards|', 'Inventory|', 'Plans|', 'Missions|', 'micro_collection', 'micro_flight'], l145('rail', 12, le1))
 check('161d it opens on the deck\'s list; the list\'s panel, its rows, its sorting and "Clear slots" are one holder\'s, the inventory\'s panel and cards another\'s, each at the level it had; ONE holder shows',
@@ -15822,6 +15827,11 @@ check('161m a click shows the strategy, the LOADOUT over the plan (headed as the
       l145('plan', 11, le1) == [True, '-p', '01', 'c---', 'cards', False, False, False, False, 'LOADOUT', 'RULES'] and l145('other', 2, le1) == ['-p', True] and l145('again', 2, le1) == ['-p', 'c---'], (l145('plan', 11, le1), l145('other', 2, le1), l145('again', 2, le1)))
 check('161n an ability let go over the place of a row of the list that is put away goes back to the inventory, not to that row\'s card; over the place of a slot of a loadout that is put away it goes to the card\'s first free slot, not to that slot; and one of the menu\'s own lists, while it shows, is the deck\'s side to a thing carried',
       l145('drops', 10, le1) == ['tray', True, 'card', True, 'card', True, 2, 'card', True, True] and l145('over', 8, le1) == [False, True, True, True, 'tray', 'deck', False, True], (l145('drops', 10, le1), l145('over', 8, le1)))
+check('161r THE BOARD HIGHER: the window as high as it was, its sides the line\'s 22 higher and a party\'s card a third of that larger; the window\'s line of words is the foot\'s, from its left up to the explorer\'s words, on two lines where it must; the page\'s foot as high as the window\'s and its pills as high; the window of before: none of it',
+      l145('high', 13, le1) == [tl0.eval('off2[1]'), round(tl0.eval('off2[2]') * 10) + 220, 7256, True, 'RIGHT', True, 'LEFT', True, 50, True, True, True, False] and l145('off2', 11, tl0.eval)[3:] == [True, 'TOP', True, 44, False, True, 22, True]
+      and abs(tl0.eval('off2[3]') - 0.7) < 1e-9, (l145('high', 13, le1), l145('off2', 11, tl0.eval)))
+check('161s the count of finds shows only while the line has nothing to say, whoever writes the line (a redrawing with an empty board writes its hint there: the count stays away)',
+      l145('says', 7, le1) == [True, False, 'Again to confirm.', True, False, True, True], l145('says', 7, le1))
 check('161o A FAULT in the making costs the layers and not the window: it opens, the fault is on record, the inventory (which stands where the list does) is put away so neither is drawn over the other, and a redrawing raises nothing',
       l145('bad', 12, tl2.eval) == [True, True, True, True, 'menu', False, False, True, True, False, False, False], l145('bad', 12, tl2.eval))
 check('161p with no saved plans and no missions in the game (their switches off) the menu has two buttons, and a choice of the others kept from before reads as the list',

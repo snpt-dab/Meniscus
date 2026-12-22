@@ -104,6 +104,31 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE BOARD HIGHER, THE FOOTERS ONE HEIGHT (0.1.1193; tag
+  `stage/before-board-higher`; in layers only; `AR.LineSeat`, the
+  comment at `PK`). The player, of the picture of 0.1.1191: "footers are
+  not the same height and could be"; "main board container could be
+  higher (wasted space at bottom above footer) unless i'm missing some
+  hidden buttons or something that show conditionally there / this could
+  allow the cards to be slightly larger". READ: what stood between the
+  sides and the foot was the window's ONE LINE OF WORDS (`win.line`, 66
+  writers: what a turn did, a question asked twice, a mission's state,
+  and with an empty board the hint about dragging cards), 22 high; in
+  their picture a party stood, so it was empty. NOW the line is the
+  foot's (a new parent), from its left to the explorer's words, on two
+  lines where it must; the count of finds, whose place that is, shows
+  only while the line says nothing (the line's own SetText tells it, so
+  no writer changed). The sides are 22 higher (728.6), a party's card a
+  third of that (0.7256 where 0.7: 135 by 207.5 where 130 by 200), the
+  list 20 rows; the window as high as it was (899) and ten wider (1105).
+  The enemy's cards are as they were (a pack's two columns have 3 of
+  room left beside a boss's width). A page's foot is 50 as the window's
+  and its two pills 24 as the window's. Section 161 (161r, 161s); 10
+  bugs put back: 9 fail a check, 1 is a doubled safeguard (the count
+  shown at the seating: the first redrawing writes the line anyway).
+  CLAUDE'S: the line's new place, two lines, leaving the enemy's cards.
+  UNSEEN IN GAME: how the long hint and a turn's words read at the
+  foot's left.
 - A CARD'S PAGE: THE WINDOW'S HEAD, A FACE, TWO SECTIONS (0.1.1192; tag
   `stage/before-page-two`; AR.LAYERS `band`, `disc`, `strip`, `top`,
   `notes`; `AR.PageHeadMake`, `AR.PageFace`, `AR.DisplayOf`,
