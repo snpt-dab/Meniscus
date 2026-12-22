@@ -2999,6 +2999,121 @@ function AR.CondOk(c, d)
     end
     return { s = c.s, t = c.t, v = v }
 end
+-- A SAVED PLAN AS ONE LINE OF ANOTHER (0.1.1205; AR.CALLS, nil: no such
+-- line, and one on file is no rule). The player, of the saved plans: "i
+-- would like for these to be contained plans that can be called as a
+-- complete plan in a card's planbook, so i can build reusable "functions"
+-- that can be added as a plan line to a card". A line { d = "plan", p =
+-- the plan's id }: in the fight the plan's lines stand IN THAT PLACE, in
+-- their order, those the card can do (AR.CallFlat; what a fighter goes by
+-- is still a plain list, so nothing in the fight knows of it). It has no
+-- "whom" and no conditions of its own: the plan's lines have theirs. A
+-- called plan may call others; never itself, straight or through others
+-- (not offered: AR.CallChoices; and passed over if it were on file). The
+-- ORDER is the card's: with "Abilities first" the called plan's Attack
+-- lines are tried with the card's other Attack lines, after every ability;
+-- the called plan's own setting has no say. A plan DELETED: wherever it
+-- was a line, its lines stand in its place (AR.CallSwap), as a card set
+-- to it keeps them. `most`: no more lines than that for one fighter.
+-- All of it but the wish: Claude's.
+AR.CALLS = { most = 96 }
+AR.PAGE_UP = true
+function AR.CallOf(r)
+    return (AR.CALLS and type(r) == "table" and r.d == "plan" and plain(r.p)) and r.p or nil
+end
+-- Does plan `from` call plan `id`, itself or through others.
+function AR.CallReaches(a, from, id, seen)
+    seen = seen or {}
+    if seen[from] then return false end
+    seen[from] = true
+    local p = AR.SharedFind(a, from)
+    for _, r in ipairs(p and p.r or {}) do
+        local to = AR.CallOf(r)
+        if to and (to == id or AR.CallReaches(a, to, id, seen)) then return true end
+    end
+    return false
+end
+-- The plans a line of this card's list may be: every one but the plan the
+-- list is, and those that call it (`cur`: the one the line is now, kept).
+function AR.CallChoices(a, card, cur)
+    local out = {}
+    if not AR.CALLS then return out end
+    local host = AR.SharedOf(card, a)
+    for _, p in ipairs(type(a) == "table" and type(a.shared) == "table" and a.shared or {}) do
+        if type(p) == "table" and type(p.r) == "table"
+            and (p.id == cur or not host or (p.id ~= host.id and not AR.CallReaches(a, p.id, host.id))) then
+            out[#out + 1] = p
+        end
+    end
+    return out
+end
+-- The lines a list gives a fighter, a called plan's in the call's place;
+-- and for each the place in `list` it came from. `host`: the plan the list
+-- is (never called from inside itself).
+function AR.CallFlat(list, f, host)
+    -- (the deck is asked for only where a line is a plan: a list of plain
+    -- lines must not touch it, a card is dressed while the deck is read)
+    local out, src, a, V = {}, {}, nil, AR.CALLS
+    local seen = {}
+    if host ~= nil then seen[host] = true end
+    local function spread(rules, from)
+        for i, r in ipairs(rules) do
+            local at = from or i
+            local id = AR.CallOf(r)
+            if id then
+                a = a or AR.Bank()
+                local p = (not seen[id]) and AR.SharedFind(a, id) or nil
+                if p then
+                    seen[id] = true
+                    local sub = {}
+                    for k = 1, #p.r do
+                        local n = AR.RuleNew(p.r[k])
+                        if n and (n.d == "plan" or (not AR.ABIL[n.d].always and AR.Has(f, n.d))) then sub[#sub + 1] = n end
+                    end
+                    spread(sub, at)
+                    seen[id] = nil
+                end
+            elseif type(r) == "table" and not r.no and not (V and #out >= V.most) then
+                local n = #out + 1
+                out[n], src[n] = r, at
+            end
+        end
+    end
+    spread(type(list) == "table" and list or {}, nil)
+    return out, src
+end
+-- How many lists have it as a line: cards' own plans and saved plans.
+function AR.CallUsers(a, id)
+    local n = 0
+    local function has(list)
+        for _, r in ipairs(type(list) == "table" and list or {}) do
+            if AR.CallOf(r) == id then return true end
+        end
+        return false
+    end
+    for _, c in ipairs(type(a) == "table" and type(a.deck) == "table" and a.deck or {}) do
+        if type(c) == "table" and has(c.r) then n = n + 1 end
+    end
+    for _, p in ipairs(type(a) == "table" and type(a.shared) == "table" and a.shared or {}) do
+        if type(p) == "table" and p.id ~= id and has(p.r) then n = n + 1 end
+    end
+    return n
+end
+-- In a list, every line that is plan `id` gives way to `lines`, copied.
+function AR.CallSwap(list, id, lines)
+    local n, i = 0, 1
+    while type(list) == "table" and i <= #list do
+        if AR.CallOf(list[i]) == id then
+            local put = AR.SharedCopy(lines)
+            table.remove(list, i)
+            for k, r in ipairs(put) do table.insert(list, i + k - 1, r) end
+            i, n = i + #put, n + 1
+        else
+            i = i + 1
+        end
+    end
+    return n
+end
 -- THE OLD FORM READ INTO THE NEW. An old condition: { who it asked of, what,
 -- the answer, whom it sent the action to }.
 AR.OLD_COND = {
@@ -3014,6 +3129,7 @@ AR.OLD_COND = {
 -- either form; nothing for what is no rule. `to` is left out where it is
 -- the ability's own way.
 function AR.RuleNew(r)
+    if AR.CallOf(r) then return { d = "plan", p = r.p, c = {} } end
     if type(r) ~= "table" or not AR.ABIL[r.d or ""] then return nil end
     local d = r.d
     local kind = AR.Aims(d)
@@ -3115,7 +3231,24 @@ function AR.RulesDead(rules, asIs)
 end
 -- The same of a card's rules as its page lists them.
 function AR.RuleStops(card, f)
-    return AR.RulesDead(AR.RuleLive(AR.RuleList(card, f)), AR.RuleAsIs(card))
+    -- (0.1.1205, AR.CALLS: asked of the lines as the fight has them; a
+    -- line of the page is never reached when every line it gives is under
+    -- a stop, and the stop is the page's line that gave it)
+    local plan = AR.SharedOf(card)
+    local flat, src = AR.CallFlat(AR.RuleLive(AR.RuleList(card, f)), f, plan and plan.id or nil)
+    local dead = AR.RulesDead(flat, AR.RuleAsIs(card))
+    local out, all, gone, by = {}, {}, {}, {}
+    for k, i in ipairs(src) do
+        all[i] = (all[i] or 0) + 1
+        if dead[k] then
+            gone[i] = (gone[i] or 0) + 1
+            by[i] = by[i] or src[dead[k]]
+        end
+    end
+    for i, n in pairs(all) do
+        if gone[i] == n then out[i] = by[i] end
+    end
+    return out
 end
 -- A RULE THE ONES ABOVE IT LEAVE NO TURN (0.1.1144; `AR.STARVE = nil`:
 -- none marked). The player: "is it going to become a weird contention
@@ -3380,7 +3513,7 @@ function AR.SharedNew(a, card, f)
     local r = AR.SharedCopy(AR.RuleList(card, f))
     if not now and type(card.r) == "table" then
         for _, x in ipairs(AR.SharedCopy(card.r)) do
-            if not AR.ABIL[x.d].always and not AR.Has(f, x.d) then r[#r + 1] = x end
+            if x.d ~= "plan" and not AR.ABIL[x.d].always and not AR.Has(f, x.d) then r[#r + 1] = x end
         end
     end
     a.sid = (plain(a.sid) and a.sid or 0) + 1
@@ -3430,8 +3563,21 @@ function AR.SharedDrop(a, id)
             n = n + 1
         end
     end
+    -- (where it was a line, its lines stand in its place: AR.CALLS)
+    for _, c in ipairs(type(a.deck) == "table" and a.deck or {}) do
+        if type(c) == "table" then AR.CallSwap(c.r, id, p.r) end
+    end
+    for _, q in ipairs(a.shared) do
+        if type(q) == "table" and q ~= p then AR.CallSwap(q.r, id, p.r) end
+    end
     table.remove(a.shared, k)
     return n
+end
+-- What deleting a plan is asked with.
+function AR.PlanDropWords(a, p)
+    local n, lines = AR.SharedUsers(a, p.id), AR.CallUsers(a, p.id)
+    if lines > 0 then return "Deletes " .. tostring(p.n) .. "; its lines stay where it is used (" .. (n + lines) .. ")." end
+    return "Deletes " .. tostring(p.n) .. "; " .. (n == 1 and "1 card keeps" or (n .. " cards keep")) .. " its lines."
 end
 function AR.SharedName(a, id, typed)
     local p = AR.SharedFind(a, id)
@@ -3456,9 +3602,17 @@ function AR.RuleList(card, f)
     local own = plan and plan.r or card.r
     if type(own) ~= "table" then return AR.DefaultRules(f) end
     local out = {}
+    local bank
     for i = 1, #own do
         local r = AR.RuleNew(own[i])
-        if r and not AR.ABIL[r.d].always then
+        if r and r.d == "plan" then
+            -- (a saved plan as a line, AR.CALLS: listed while that plan is there)
+            bank = bank or AR.Bank()
+            if AR.SharedFind(bank, r.p) and not (plan and plan.id == r.p) then
+                r.at = i
+                out[#out + 1] = r
+            end
+        elseif r and not AR.ABIL[r.d].always then
             local has = AR.Has(f, r.d)
             if has or plan then
                 r.at = i
@@ -3471,13 +3625,10 @@ function AR.RuleList(card, f)
 end
 -- The rules a card fights by.
 function AR.RulesOf(card, f)
-    local out = {}
-    for _, r in ipairs(AR.RuleList(card, f)) do
-        if not r.no then
-            r.at = nil
-            out[#out + 1] = r
-        end
-    end
+    -- (a line that is a saved plan gives that plan's lines: AR.CallFlat)
+    local plan = AR.SharedOf(card)
+    local out = AR.CallFlat(AR.RuleList(card, f), f, plan and plan.id or nil)
+    for _, r in ipairs(out) do r.at = nil end
     return out
 end
 -- A list written as the card's own: what is shown, in its order, and after
@@ -3494,7 +3645,7 @@ function AR.RuleWrite(card, f, list)
     if type(card.r) == "table" then
         for i = 1, #card.r do
             local r = AR.RuleNew(card.r[i])
-            if r and not AR.Has(f, r.d) then own[#own + 1] = r end
+            if r and r.d ~= "plan" and not AR.Has(f, r.d) then own[#own + 1] = r end
         end
     end
     card.r = own
@@ -3514,6 +3665,16 @@ end
 -- cannot be asked beside it goes.
 function AR.RuleDo(card, f, i, d)
     if d == "none" then return AR.RuleDrop(card, f, i) end
+    -- (a saved plan as the line: "plan:" and its id, AR.CALLS)
+    local id = AR.CALLS and tonumber(tostring(d):match("^plan:(%d+)$") or "") or nil
+    if id then
+        local ok = false
+        for _, p in ipairs(AR.CallChoices(AR.Bank(), card, nil)) do
+            if p.id == id then ok = true end
+        end
+        if not ok then return false end
+        return AR.RuleEdit(card, f, i, function(r) r.d, r.p, r.to, r.c = "plan", id, nil, {} end)
+    end
     if not (d and AR.ABIL[d] and not AR.ABIL[d].always and AR.Has(f, d)) then return false end
     return AR.RuleEdit(card, f, i, function(r)
         if AR.Aims(d) ~= AR.Aims(r.d) then r.to = nil end
@@ -3536,7 +3697,7 @@ end
 function AR.CondAdd(card, f, i)
     local at
     local ok = AR.RuleEdit(card, f, i, function(r)
-        if #r.c >= AR.RULE_CONDS then return false end
+        if r.d == "plan" or #r.c >= AR.RULE_CONDS then return false end
         r.c[#r.c + 1] = { s = AR.Aims(r.d) and "t" or "any", t = "hp", v = "lt50" }
         at = #r.c
     end)
@@ -3632,6 +3793,10 @@ end
 function AR.RuleSay(r)
     r = AR.RuleNew(r)
     if not r then return "" end
+    if r.d == "plan" then
+        local sp = AR.SharedFind(AR.Bank(), r.p)
+        return sp and tostring(sp.n) or ""
+    end
     local kind, parts, said = AR.Aims(r.d), {}, false
     if r.to and kind then
         local w = AR.PICK[r.to][kind == "foe" and 2 or 3]
@@ -3650,6 +3815,7 @@ end
 function AR.RuleKey(r)
     r = AR.RuleNew(r)
     if not r then return "?" end
+    if r.d == "plan" then return "plan>" .. tostring(r.p) end
     local parts = { r.d, r.to or "" }
     for _, c in ipairs(r.c) do parts[#parts + 1] = c.s .. "." .. c.t .. (c.v ~= nil and ("." .. tostring(c.v)) or "") end
     return table.concat(parts, ">")
@@ -9458,7 +9624,11 @@ function AR.StatLines(f, card)
     local out = {}
     if type(f) ~= "table" or type(f.stats) ~= "table" then return out end
     local pts = AR.Points(card)
-    local function line(k, words) out[#out + 1] = { k, AR.STAT[k].word, AR.StatSaid(f, k), pts[k], words } end
+    -- (the sixth: raised, by points placed or by what is always on at the table)
+    local function line(k, words)
+        local sb = (AR.STAT_BUFF and type(f.sb) == "table" and plain(f.sb[k])) and f.sb[k] or 0
+        out[#out + 1] = { k, AR.STAT[k].word, AR.StatSaid(f, k), pts[k], words, ((plain(pts[k]) and pts[k] > 0) or sb > 0) and true or false }
+    end
     -- (no dash before the number, 0.1.1045; the player, of "Attack Base -
     -- 12": "my dash is reading like a minus/negative. that's my bad")
     -- (a caster's weapon in its hand: its Attack is of Intellect, AR.ARCANE)
@@ -12134,6 +12304,11 @@ function AR.RuleRowWarn(row, i, card, f)
     local d = r and r.d or "none"
     -- (a line of a saved plan this card cannot do: said, and no other mark)
     local off = r and r.no or false
+    -- (a saved plan with nothing in it this card can do: AR.CALLS)
+    if r and r.d == "plan" and not off then
+        local host = AR.SharedOf(card)
+        off = #AR.CallFlat({ r }, f, host and host.id or nil) == 0
+    end
     local stop = (not off) and AR.RuleStops(card, f)[i] or nil
     local a = AR.Bank()
     -- (the rules above it take every turn: AR.STARVE)
@@ -12173,6 +12348,15 @@ function AR.RuleGripTip(row)
         local n = type(row.warnBy) == "table" and #row.warnBy or 0
         t[#t + 1] = { "No condition", GOLD[1], GOLD[2], GOLD[3] }
         t[#t + 1] = { "Used whenever " .. (n == 1 and "rule " or "rules ") .. AR.RuleNums(row.warnBy) .. (n == 1 and " does not fit" or " do not fit"), 0.86, 0.86, 0.9 }
+    end
+    -- (a line that is a saved plan: that plan's lines, AR.CALLS)
+    do
+        local card, f = AR.RuleWho()
+        local r = card and AR.RuleList(card, f)[AR.RuleAt(row.i)] or nil
+        local sp = (r and AR.CallOf(r)) and AR.SharedFind(AR.Bank(), r.p) or nil
+        for k, line in ipairs(sp and AR.PlanTip(sp) or {}) do
+            if k > 1 then t[#t + 1] = line end
+        end
     end
     t[#t + 1] = { "Drag to reorder", T.textDim[1], T.textDim[2], T.textDim[3] }
     AR.ShowTip(row.grip, t)
@@ -12279,7 +12463,7 @@ function AR.RuleCopyList(card, f, from, ff)
     local out = {}
     if type(card) ~= "table" or type(from) ~= "table" or from == card or type(from.r) ~= "table" or type(f) ~= "table" or type(ff) ~= "table" then return out end
     for _, r in ipairs(AR.RuleList(from, ff)) do
-        if AR.Has(f, r.d) and not AR.ABIL[r.d].always then
+        if r.d ~= "plan" and AR.Has(f, r.d) and not AR.ABIL[r.d].always then
             local c = AR.RuleNew(r)
             if c then out[#out + 1] = c end
         end
@@ -12414,7 +12598,7 @@ function AR.SharedPick(key)
     elseif key == "drop" then
         if not now then return false end
         local n = AR.SharedUsers(a, now.id)
-        if ask("drop" .. tostring(now.id), "Deletes " .. tostring(now.n) .. "; " .. (n == 1 and "1 card keeps" or (n .. " cards keep")) .. " its lines.") then return "ask" end
+        if ask("drop" .. tostring(now.id), AR.PlanDropWords(a, now)) then return "ask" end
         AR.SharedDrop(a, now.id)
         if card.plan then S.planEdit, S.planStand = nil, nil end
     else
@@ -12742,10 +12926,16 @@ local function makeRow(i, host)
             if own and own.no and AR.ABIL[own.d] then row.doOpts[#row.doOpts + 1] = { key = own.d, label = AR.ABIL[own.d].word } end
             row.doOpts[#row.doOpts + 1] = { key = "strike", label = AR.ABIL.strike.word }
             row.doOpts[#row.doOpts + 1] = { key = "withdraw", label = "Withdraw" }
+            -- (the saved plans, each as a line: AR.CALLS; gold, as no ability is)
+            local card = AR.RuleWho()
+            for _, sp in ipairs(card and AR.CallChoices(AR.Bank(), card, own and AR.CallOf(own) or nil) or {}) do
+                row.doOpts[#row.doOpts + 1] = { key = "plan:" .. tostring(sp.id), label = hex(GOLD) .. tostring(sp.n) .. "|r" }
+            end
             return row.doOpts
         end,
         get = function()
             local _, _, r = cur()
+            if r and r.d == "plan" then return "plan:" .. tostring(r.p) end
             return r and r.d or "none"
         end,
         set = function(v)
@@ -12810,7 +13000,7 @@ function AR.RulesPaint(p, card, f, pageH)
         row.num:SetShown(shown)
         row.act:SetShown(shown)
         row.to:SetShown(shown and AR.Aims(r.d) ~= nil)
-        row.plus:SetShown(shown and nc < AR.RULE_CONDS)
+        row.plus:SetShown(shown and nc < AR.RULE_CONDS and r.d ~= "plan")
         if row.onWord then row.onWord:SetShown((shown and AR.Aims(r.d) ~= nil) and true or false) end
         row.x:SetShown(shown)
         row.grip:SetShown(shown)
@@ -13661,6 +13851,14 @@ function AR.PageFill()
                 r.glyph:SetVertexColor(st[2][1], st[2][2], st[2][3], 1)
             end
             r.num:SetText(tostring(l[3]))
+            -- (A RAISED STAT'S NUMBER IS GREEN, 0.1.1205; AR.PAGE_UP, nil:
+            -- white as before. The player, with a picture of a page whose
+            -- Strength and Stamina had points: "can we make buffed stats
+            -- green in addition to the +value on the stat cards please".
+            -- Raised: points placed on it, or what an always-on ability
+            -- gives it at the table (AR.STAT_BUFF); the second is Claude's.)
+            local nc = (AR.PAGE_UP and l[6]) and GREEN or T.text
+            r.num:SetTextColor(nc[1], nc[2], nc[3])
             r.plus:SetText(l[4] > 0 and ("+" .. l[4]) or "")
             r.tip = AR.StatTip(l, st and st[2] or T.text)
             r.add:SetShown(can)
@@ -14074,7 +14272,10 @@ function AR:RailPick(key)
         return false
     end
     S.rail = key
-    if key ~= "plans" then S.planEdit = nil end
+    if key ~= "plans" then
+        pcall(AR.PlanFreshDrop)
+        S.planEdit = nil
+    end
     GameTooltip:Hide()
     if ns.CloseMenu then pcall(ns.CloseMenu) end
     AR.Sound("pick")
@@ -14329,7 +14530,9 @@ function AR.PlansFill(R)
             r.id = sp.id
             r.name:SetText(tostring(sp.n))
             r.side:SetText(users .. (users == 1 and " card" or " cards"))
-            r.sub:SetText(#sp.r .. (#sp.r == 1 and " line" or " lines"))
+            local lines = AR.CallUsers(a, sp.id)
+            r.sub:SetText(#sp.r .. (#sp.r == 1 and " line" or " lines") .. (lines > 0 and ("  ·  in " .. lines .. (lines == 1 and " plan" or " plans")) or ""))
+            if r.del then r.del:Show() end
             r.edge(T.accent[1], T.accent[2], T.accent[3], now == sp and 1 or 0)
             r.tip = AR.PlanTip(sp)
             r:Show()
@@ -14350,6 +14553,7 @@ function AR:PlansPick(id)
         AR.Sound("no")
         return false
     end
+    AR.PlanFreshDrop(id)
     S.planEdit, S.planStand, S.sharedArmed = id, nil, nil
     if AR.PageSectNow() == "plan" then S.sect = "card" end
     GameTooltip:Hide()
@@ -14360,6 +14564,7 @@ function AR:PlansPick(id)
 end
 function AR:PlanShut()
     if S.planEdit == nil then return false end
+    AR.PlanFreshDrop()
     S.planEdit, S.planStand, S.sharedArmed = nil, nil, nil
     pcall(AR.SharedNameShut)
     if ns.CloseMenu then pcall(ns.CloseMenu) end
@@ -14370,6 +14575,7 @@ end
 function AR:PlanNew()
     local a = AR.Bank()
     if not (AR.LAYERS and a and AR.SHARED) or not mayRule() then return false end
+    AR.PlanFreshDrop()
     local p = AR.SharedBlank(a)
     if not p then
         AR.Sound("no")
@@ -14377,7 +14583,54 @@ function AR:PlanNew()
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         return false
     end
+    S.planFresh, S.planFreshName = p.id, p.n
     return self:PlansPick(p.id)
+end
+-- A PLAN MADE WITH "+" AND LEFT AS IT WAS MADE IS NOT KEPT (0.1.1205). The
+-- player: "when i click the plus sign a new plan gets created whether i
+-- mean for it to, or not. then there's no way to clear that plan, from
+-- what i can tell". A plan is kept as it is changed (there is no saving
+-- to do), so the "+" made one for good. Now the one just made
+-- (`S.planFresh`) goes again when it is left (Back, another plan opened,
+-- another list, the page's Strategy, "+" again) with nothing done to it:
+-- its one line, its name, its order, no card set to it, no line of it
+-- anywhere. `keep`: the plan being opened. Claude's.
+function AR.PlanFreshDrop(keep)
+    local id = S.planFresh
+    if id == nil or id == keep then return false end
+    S.planFresh = nil
+    local a = AR.Bank()
+    local p, k = AR.SharedFind(a, id)
+    if not p or p.n ~= S.planFreshName or p.ro == 1 or #p.r ~= 1 or AR.RuleKey(p.r[1]) ~= AR.RuleKey({ d = "strike", to = "weak" })
+        or AR.SharedUsers(a, id) > 0 or AR.CallUsers(a, id) > 0 then return false end
+    table.remove(a.shared, k)
+    return true
+end
+-- A PLAN DELETED FROM THE LIST (0.1.1205): an x on its row, and "Delete"
+-- beside "Back" while one is open. Same message: "there seems to be no
+-- way to delete plans". There was one, two steps into the open plan's own
+-- menu (its name, then Delete), and it was not found. Asked twice, as
+-- there (the same words; the second click does it).
+function AR:PlanDelete(id)
+    local a = AR.Bank()
+    local p = a and AR.SharedFind(a, id) or nil
+    if not p or not mayRule() then return false end
+    local key = "drop" .. tostring(id)
+    if S.sharedArmed ~= key then
+        S.sharedArmed = key
+        win.line:SetText(AR.PlanDropWords(a, p) .. " Again to confirm.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        AR.Sound("pick")
+        return "ask"
+    end
+    S.sharedArmed = nil
+    AR.SharedDrop(a, id)
+    if S.planEdit == id then S.planEdit, S.planStand = nil, nil end
+    if S.planFresh == id then S.planFresh = nil end
+    GameTooltip:Hide()
+    AR.Sound("seat")
+    self:Refresh()
+    return true
 end
 -- The list's two pills, in its heading's right: "+" (a new plan) with the
 -- list up, "Back" with a plan open.
@@ -14395,6 +14648,19 @@ function AR.PlanEditMake(R)
     P.back:SetPoint("TOPRIGHT", P, "TOPRIGHT", -PAD, -5)
     P.back:SetFrameLevel(P:GetFrameLevel() + 2)
     P.back:Hide()
+    -- (0.1.1205: the open plan deleted, and each row's own x; AR:PlanDelete)
+    P.drop = ns.Pill(P, "Delete", function() if S.planEdit ~= nil then AR:PlanDelete(S.planEdit) end end, { h = 16, pad = 10, minW = 0, font = 9 })
+    P.drop:SetPoint("RIGHT", P.back, "LEFT", -4, 0)
+    P.drop:SetFrameLevel(P:GetFrameLevel() + 2)
+    P.drop:Hide()
+    for _, r in ipairs(P.rows) do
+        r.del = AR.RuleX(r, function() if r.id ~= nil then AR:PlanDelete(r.id) end end)
+        r.del:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -5, 3)
+        if r.del.HookScript then
+            r.del:HookScript("OnEnter", function(self) AR.ShowTip(self, { { "Delete", T.text[1], T.text[2], T.text[3] } }) end)
+            r.del:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+    end
     return true
 end
 -- Where the plan box stands: in the list's panel while a plan is open
@@ -14452,6 +14718,7 @@ function AR.PlanSync(R)
     if P.new then
         P.new:SetShown(not e)
         P.back:SetShown(e ~= nil)
+        if P.drop then P.drop:SetShown(e ~= nil) end
     end
     return e ~= nil
 end
@@ -14692,7 +14959,10 @@ function AR:PageSect(key)
     local p = win and win.page
     if not (AR.LAYERS and p and p.sect and p.sect[key]) or AR.PageSectNow() == key then return false end
     S.sect = key
-    if key == "plan" then S.planEdit = nil end
+    if key == "plan" then
+        pcall(AR.PlanFreshDrop)
+        S.planEdit = nil
+    end
     GameTooltip:Hide()
     if ns.CloseMenu then pcall(ns.CloseMenu) end
     AR.Sound("pick")

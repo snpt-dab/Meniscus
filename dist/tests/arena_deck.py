@@ -6734,7 +6734,7 @@ AR:Go(); win.go.onClick()
 """)
 GUIDE49 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('49m the guide says it: the list of rules is added to, taken from and reordered, abilities are tried first and a Strike rule says whom a plain attack goes for, the menu that has rules tried as listed, and what is then never used and how that shows; nothing of a tier holding more rules; the number on the gauge; FRONT ROW on an ability\'s card',
-      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule is dragged by the dots before its number onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. A plan can be saved under a name, in the menu over the rules, and shared: every card set to it fights by it, leaving out what it cannot do, and a change made on one card's page changes it for all of them. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. An ability is never used where it would do nothing (a stun on a stunned enemy, a mend with nobody hurt), and its tooltip's last line says so. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE49
+      "A card's list of rules is as long as you make it: the plus adds one, the x takes one out, and a rule is dragged by the dots before its number onto another row to move it there. A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. A plan can be saved under a name, in the menu over the rules, and shared: every card set to it fights by it, leaving out what it cannot do, and a change made on one card's page changes it for all of them. A line of a plan can be a whole saved plan, chosen in the line's first menu: its lines are tried in that place. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one. A card tries its abilities first, in their order, and attacks when none can be used: an Attack rule then only says whom it attacks. An ability is never used where it would do nothing (a stun on a stunned enemy, a mend with nobody hurt), and its tooltip's last line says so. The menu beside the plus has it try every rule as listed instead; then an Attack or a Withdraw with no condition fits every turn and a rule under it is never used: its number is red on the page, its line dull in the card's tooltip and its disc faint." in GUIDE49
       and "holds more rules" not in GUIDE49 and "Keep such a rule last" not in GUIDE49 and "a higher tier is a little stronger, rises to a higher level, and earns extra points as it levels." in GUIDE49
       and "The number on a card's gauge is the health it has left." in GUIDE49 and "An ability that needs its card in the front row says FRONT ROW." in GUIDE49)
 check('49j the health left is a number in the middle of the gauge, outlined, over it, twelve points on the screen whatever the scale of the card (a boss\'s larger card keeps its own): the whole at the table, what the fight says is left as it goes, rounded, never under nothing',
@@ -8863,7 +8863,7 @@ check('70j the guide says it: melee is softer from the back row and spells are n
       all(x in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read().split('\n')[244] for x in (
           "From the back row a card's melee attacks land three tenths softer; its spells do not, nor do the attacks of one with reach, which Sorcery cards and hunters have.",
           "a staff or a wand strengthens spells and heals, and a wand attacks from the back row at full strength.",
-          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. A plan can be saved under a name, in the menu over the rules, and shared: every card set to it fights by it, leaving out what it cannot do, and a change made on one card's page changes it for all of them. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.")), '')
+          "A rule says what the card does and, where that goes to one enemy or one of your party, whom: the menu after the word on. A rule's + when pill adds a condition on a line under it, three at most: who is asked, what, and the answer; all must hold. No enemy and No ally ask that it be true of none of them. A plan can be saved under a name, in the menu over the rules, and shared: every card set to it fights by it, leaving out what it cannot do, and a change made on one card's page changes it for all of them. A line of a plan can be a whole saved plan, chosen in the line's first menu: its lines are tried in that place. A condition on the target limits whom the rule can go to, and with nobody left the rule is passed over; two on an ally (or on anyone, or on an enemy) must hold of the same one.")), '')
 # 71. A SMALLER FIND, AN AFFLICTION'S OWN COLOUR (0.1.1065). The player: "let's reduce ability and weapon cards in the acquisition
 # toast by about 30% please"; "let's go further with font color and color the debuff fonts even further (bleed = crimson for example)".
 kx(r"""
@@ -15762,6 +15762,33 @@ st = S.state; S.state = "fight"; new[#new + 1] = AR:PlanNew(); S.state = st; new
 keep = {}; for i = 1, #a.shared do keep[i] = a.shared[i] end
 while #a.shared < AR.SHARED.most do AR.SharedBlank(a) end; full = { AR:PlanNew(), #a.shared, win.line.text }
 a.shared = keep; S.planEdit = nil; AR:Refresh()
+-- (0.1.1205) a plan made with "+" and left as made is not kept; an x on each row, "Delete" beside "Back"
+nsh = #a.shared; P.new.onClick(); fr1 = { #a.shared == nsh + 1, S.planEdit ~= nil, P.drop.shown, P.drop.label, P.drop.point[1], P.drop.point[2] == P.back, P.drop.parent == P }
+P.back.onClick(); fr1[#fr1 + 1] = #a.shared == nsh; fr1[#fr1 + 1] = P.drop.shown
+P.new.onClick(); np = a.shared[#a.shared]; AR.RuleAdd(AR.RuleWho()); P.back.onClick(); fr2 = { #a.shared == nsh + 1, AR.SharedFind(a, np.id) ~= nil }
+P.new.onClick(); click("cards"); fr2[#fr2 + 1] = #a.shared == nsh + 1; click("plans")
+AR:PlanNew(); AR:PlanNew(); fr2[#fr2 + 1] = #a.shared == nsh + 2; AR:PlansPick(sp1.id); fr2[#fr2 + 1] = #a.shared == nsh + 1; P.back.onClick()
+P.new.onClick(); AR:PageSect("plan"); fr2[#fr2 + 1] = #a.shared == nsh + 1; AR:PageSect("card")
+P.new.onClick(); nq = a.shared[#a.shared]; AR.SharedName(a, nq.id, "Kept"); P.back.onClick(); fr2[#fr2 + 1] = #a.shared == nsh + 2 and nq.n == "Kept"
+P.new.onClick(); nz = a.shared[#a.shared]; np.r[#np.r + 1] = { d = "plan", p = nz.id }; P.back.onClick(); fr2[#fr2 + 1] = #a.shared == nsh + 3; table.remove(np.r); AR.SharedDrop(a, nz.id)
+-- (a plan that is a line of another says so on its row; its editor offers the plans that do not call it)
+np.r[#np.r + 1] = { d = "plan", p = sp1.id }; AR:Refresh(); used = { P.rows[1].sub.text, P.rows[nsh + 1].sub.text:match("in %d") == nil }
+function offered() AR.Rows[1].act.opts.options(); local o = {} for _, x in ipairs(AR.Rows[1].doOpts) do if x.key:sub(1, 5) == "plan:" then o[#o + 1] = x.key:sub(6) end end return table.concat(o, ",") end
+pclick(nsh + 1); used[#used + 1] = offered() == sp1.id .. "," .. sp2.id .. "," .. nq.id; P.back.onClick(); pclick(1); used[#used + 1] = offered() == sp2.id .. "," .. nq.id; P.back.onClick(); table.remove(np.r); AR:Refresh()
+-- (the x on a row: asked twice, the row not opened; "Delete" on an open plan the same; not in a fight)
+X = P.rows[nsh + 2].del; win.line:SetText(""); x1 = X.scripts.OnClick(X); xl = win.line.text
+xdel = { X ~= nil and X.shown, X.parent == P.rows[nsh + 2], X.point[1], S.planEdit == nil, xl, #a.shared == nsh + 2 }
+X.scripts.OnClick(X); xdel[#xdel + 1] = #a.shared == nsh + 1; xdel[#xdel + 1] = AR.SharedFind(a, nq.id) == nil; xdel[#xdel + 1] = P.rows[nsh + 2].shown
+pclick(nsh + 1); P.drop.onClick(); ddel = { #a.shared == nsh + 1, S.sharedArmed ~= nil, win.line.text:match("^Deletes .* Again to confirm%.$") ~= nil }; P.drop.onClick()
+ddel[#ddel + 1] = #a.shared == nsh; ddel[#ddel + 1] = S.planEdit == nil; ddel[#ddel + 1] = box.parent == home[1]; ddel[#ddel + 1] = P.drop.shown; ddel[#ddel + 1] = P.new.shown
+st = S.state; S.state = "fight"; ddel[#ddel + 1] = AR:PlanDelete(sp2.id); S.state = st; ddel[#ddel + 1] = #a.shared == nsh; ddel[#ddel + 1] = AR:PlanDelete(999)
+-- (0.1.1205) a raised stat's number is green on the page
+pin0, p0 = S.pin, c1.p; c1.p = { sta = 1 }; S.pin = c1.u; AR:Refresh(); PR = win.page.rows
+up = { PR[3].plus.text, PR[3].num.color[2] > PR[3].num.color[1] + 0.2, PR[1].plus.text, PR[1].num.color[1] == ns.Theme.text[1] and PR[1].num.color[2] == ns.Theme.text[2] }
+AR.PAGE_UP = nil; AR:Refresh(); up[#up + 1] = PR[3].num.color[1] == ns.Theme.text[1] and PR[3].num.color[2] == ns.Theme.text[2]; AR.PAGE_UP = true
+c1.p = nil; AR:Refresh(); up[#up + 1] = PR[3].num.color[1] == ns.Theme.text[1]
+sb0 = AR.STAT_BUFF; AR.STAT_BUFF = STAT_BUFF; sl = AR.StatLines({ stats = { str = 5, agi = 5, sta = 5, int = 5, spi = 5 }, sb = { agi = 1.5 }, atk = 1, hp = 1, spell = 1, heal = 1, keys = {} }, { p = { str = 1 } }); up[#up + 1] = tostring(sl[1][6]) .. tostring(sl[2][6]) .. tostring(sl[3][6]); AR.STAT_BUFF = sb0
+c1.p = p0; S.pin = pin0; AR:Refresh()
 -- with no page open
 S.pin = nil; AR:Refresh(); nocard = { pclick(2), box.parent == P, AR.RuleCount() == #sp2.r, P.rows[1].shown }; P.back.onClick(); nocard[#nocard + 1] = box.parent == home[1]
 AR.SharedUse(a, c2, sp2.id); AR:Refresh()
@@ -15956,6 +15983,15 @@ check('161g A PLAN OPENED IN THE LIST: a click on its row puts the plan box into
 check('161g1 THE PLAN BOX FITS THE LIST\'S PANEL at the game\'s own widths (seen on 0.1.1203: the box over the menu\'s buttons and past the panel\'s right edge): drawn smaller there, four in from each side, under the heading; at its own size on the page again; one that fits is not made smaller; the switch off: as before, 14 over each side',
       le1('ed_scale') == 1 and abs(le1('wideFit[1]') - 281 / 316) < 1e-6 and l145('wideFit', 7, le1)[1:] == [True] * 6 and l145('wideBack', 3, le1) == [1, True, True] and l145('wideOld', 2, le1) == [1, -14],
       (le1('ed_scale'), l145('wideFit', 7, le1), l145('wideBack', 3, le1), l145('wideOld', 2, le1)))
+check('161g6 A PLAN MADE WITH "+" AND LEFT AS IT WAS MADE IS NOT KEPT (the player: "a new plan gets created whether i mean for it to, or not"): gone at Back, at another list, at another plan opened, at the page\'s Strategy, at "+" again; kept once it has a line more, another name, or is a line of another plan',
+      l145('fr1', 9, le1) == [True, True, True, 'Delete', 'RIGHT', True, True, True, False] and l145('fr2', 8, le1) == [True] * 8, (l145('fr1', 9, le1), l145('fr2', 8, le1)))
+check('161g7 a plan that is a line of another says in how many on its row; in a saved plan\'s own editor a line may be every other plan that does not call it',
+      l145('used', 4, le1)[1:] == [True, True, True] and '  \u00b7  in 1 plan' in le1('used[1]'), l145('used', 4, le1))
+check('161g8 A PLAN DELETED FROM THE LIST ("there seems to be no way to delete plans"): an x on its row, asked twice in the words of the menu\'s own Delete, the row not opened by it; "Delete" beside "Back" on an open plan the same, and the list is back; not in a fight, not a plan there is not',
+      l145('xdel', 9, le1) == [True, True, 'BOTTOMRIGHT', True, 'Deletes Kept; 0 cards keep its lines. Again to confirm.', True, True, True, False]
+      and l145('ddel', 11, le1) == [True, True, True, True, True, True, False, True, False, True, False], (l145('xdel', 9, le1), l145('ddel', 11, le1)))
+check('161g9 A RAISED STAT\'S NUMBER IS GREEN on the page, beside its "+1" (points placed, or what an always-on ability gives at the table); the others white; the switch off: white as before',
+      l145('up', 7, le1) == ['+1', True, '', True, True, True, 'truetruefalse'], l145('up', 7, le1))
 check('161g2 its menu there has its name, Rename and Delete, and takes nothing else; a line added, the order and a line taken out change the plan itself (every card set to it), never a card\'s own; renamed there',
       l145('menu', 8, le1) == [True, True, False, False, False, True, True, 2] and l145('added', 7, le1) == [True, True, True, 1, True, True, True] and l145('ren', 3, le1) == ['name', 'Opener', 'Opener  2'],
       (l145('menu', 8, le1), l145('added', 7, le1), l145('ren', 3, le1)))
@@ -16066,6 +16102,88 @@ check('83k the guide says what a suit does to a card\'s stats', "gray and smalle
 check('82g the guide says what the row is', "The row of chips under a card's discs is its five stats; a green number has points spent on it." in GUIDE60, None)
 check('81h the guide says how long they last', "A Guard and a boon last whole rounds from when they are given, whoever holds them; an affliction lasts its holder's own turns." in GUIDE60 and "next 4 attacks" not in GUIDE60, None)
 check('60f the guide says how a hit shows the suits', "Sorcery beats Might. A hit that has the better of it is red and larger, one that has the worse of it gray and smaller." in GUIDE60 and "What is on a card stays on its picture as a mark with the turns left: point at one for its name" in GUIDE60)
+
+# 162. A SAVED PLAN AS ONE LINE OF ANOTHER (0.1.1205). The player: "i would like for these to be contained plans that can be called as a complete plan in a card's planbook, so i can build reusable "functions" that can be added as a plan line to a card".
+tr162 = fresh(ZB, three=False, two=True, cards=True)
+ce162, cx162 = tr162.eval, tr162.execute
+cx162(r"""
+AR.SHARED = SHARED; AR.RULE_BARE = RULE_BARE
+function say(list) local o = {} for i, r in ipairs(list) do o[i] = (r.d == "plan" and ("plan" .. tostring(r.p)) or r.d) .. (r.no and "!" or "") .. (#r.c > 0 and ("?" .. #r.c) or "") .. (r.to and (">" .. r.to) or "") end return table.concat(o, " ") end
+HM = { s = "t", t = "has", v = "mark" }; FR = { s = "t", t = "row", v = "front" }
+ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); RW = AR.Rows
+a.deck = {}; a.party = {}; a.back = {}
+c1 = AR.Add(a, { id = 103, q = 5 }, true); c2 = AR.Add(a, { id = 105, q = 5 }, true); c3 = AR.Add(a, { id = 104 }, true)
+AR.AbilGive(a, AR.AbilNew(a, "jinx"), nil, nil, c1); AR.AbilGive(a, AR.AbilNew(a, "omen"), nil, nil, c2)
+function F(c) return AR.OfCard(c, 1) end
+function plans() a.shared = { { id = 1, n = "Marks", r = { { d = "jinx", to = "weak", c = { FR } }, { d = "omen", c = {} }, { d = "strike", to = "hard", c = {} } } }, { id = 2, n = "Hits", r = { { d = "strike", to = "weak", c = { HM } } } } }; a.sid = 2; P1, P2 = a.shared[1], a.shared[2] end
+plans()
+function two() return { { d = "plan", p = 1 }, { d = "strike", to = "weak", c = {} } } end
+c1.r = two(); c2.r = two(); c3.r = { { d = "plan", p = 1 } }
+form = { say({ AR.RuleNew({ d = "plan", p = 1, to = "weak", c = { FR } }) }), AR.RuleNew({ d = "plan", p = "x" }) == nil, AR.RuleNew({ d = "plan" }) == nil, AR.RuleSay(c1.r[1]), AR.RuleKey(c1.r[1]), AR.CallOf(c1.r[1]), AR.CallOf(c1.r[2]) == nil }
+f1 = F(c1); isPlan = false; for _, r in ipairs(f1.rules) do if r.d == "plan" or r.at ~= nil then isPlan = true end end
+lists = { say(AR.RuleList(c1, F(c1))), say(AR.RulesOf(c1, F(c1))), say(AR.RulesOf(c2, F(c2))), say(AR.RulesOf(c3, F(c3))), say(f1.rules), AR.RuleList(c1, F(c1))[1].at, isPlan }
+-- the switch off: such a line is no line
+CALLS = AR.CALLS; AR.CALLS = nil; off = { AR.RuleNew({ d = "plan", p = 1 }) == nil, say(AR.RuleList(c1, F(c1))), say(AR.RulesOf(c1, F(c1))), #AR.CallChoices(a, c1) }; AR.CALLS = CALLS
+-- a plan there is not: no line; a called plan calls another; one that calls itself through another is passed over
+c3.r = { { d = "plan", p = 9 }, { d = "strike", to = "weak", c = {} } }; lost = { say(AR.RuleList(c3, F(c3))), say(AR.RulesOf(c3, F(c3))) }
+P2.r[#P2.r + 1] = { d = "plan", p = 1 }; c3.r = { { d = "plan", p = 2 } }; nest = { say(AR.RulesOf(c3, F(c3))) }
+P1.r[#P1.r + 1] = { d = "plan", p = 2 }; nest[2] = say(AR.RulesOf(c3, F(c3))); nest[3] = say(AR.RulesOf(c1, F(c1)))
+reach = { AR.CallReaches(a, 2, 1), AR.CallReaches(a, 1, 2), AR.CallReaches(a, 1, 1), AR.CallReaches(a, 2, 9) }; table.remove(P1.r)
+reach[5] = AR.CallReaches(a, 1, 2); reach[6] = AR.CallReaches(a, 1, 1)
+-- which plans a line may be
+function ids(list) local o = {} for i, p in ipairs(list) do o[i] = p.id end return table.concat(o, ",") end
+stand1 = { u = "plan:1", sp = 1, plan = true }; stand2 = { u = "plan:2", sp = 2, plan = true }; ALL = { keys = {} }
+choice = { ids(AR.CallChoices(a, c1)), ids(AR.CallChoices(a, stand1)), ids(AR.CallChoices(a, stand2)), ids(AR.CallChoices(a, stand1, 2)), AR.RuleDo(stand1, ALL, 3, "plan:2"), AR.RuleDo(stand2, ALL, 1, "plan:2"), say(P1.r), say(AR.RuleList(stand2, ALL)) }
+-- a line made one, and made something else again
+c3.r = { { d = "strike", to = "weak", c = { HM } }, { d = "strike", to = "hard", c = {} } }
+doit = { AR.RuleDo(c3, F(c3), 1, "plan:2"), say(c3.r), c3.r[1].to == nil and #c3.r[1].c == 0, AR.RuleDo(c3, F(c3), 1, "plan:9"), AR.RuleDo(c3, F(c3), 1, "plan:x"), AR.CondAdd(c3, F(c3), 1) == nil, AR.RuleOn(c3, F(c3), 1, "weak"), AR.RuleAdd(c3, F(c3)) ~= nil, say(c3.r) }
+doit[10] = AR.RuleDo(c3, F(c3), 1, "strike"); doit[11] = say(c3.r); doit[12] = c3.r[1].p == nil
+-- what is never reached, asked of the lines as the fight has them
+function stops(c) local t, o = AR.RuleStops(c, F(c)), {}; for i = 1, 4 do o[i] = tostring(t[i] or "-") end return table.concat(o, "") end
+plans(); c1.ro = nil; c1.r = { { d = "plan", p = 1 }, { d = "strike", to = "weak", c = {} }, { d = "jinx", c = {} } }
+st = { stops(c1) }; c1.ro = 1; st[2] = stops(c1)
+c1.r = { { d = "strike", to = "weak", c = {} }, { d = "plan", p = 1 }, { d = "plan", p = 2 } }; st[3] = stops(c1); c1.ro = nil; st[4] = stops(c1)
+c1.r = { { d = "plan", p = 2 }, { d = "strike", to = "weak", c = {} } }; st[5] = stops(c1)
+-- on the page
+a.shared[3] = { id = 3, n = "Omens", r = { { d = "omen", c = {} } } }; a.sid = 3
+c1.r = { { d = "plan", p = 1 }, { d = "strike", to = "weak", c = {} }, { d = "plan", p = 3 } }; S.pin = c1.u; AR:Refresh()
+function W7(i) local r = RW[i]; return tostring(r.warnWhy) .. ":" .. tostring(r.act.alpha) end
+RW[1].act.opts.options(); names = {}; for i, x in ipairs(RW[1].doOpts) do local l = x.label:gsub("|c%x%x%x%x%x%x%x%x", "<"); l = l:gsub("|r", ">"); names[i] = x.key .. "=" .. l end
+row = { RW[1].act.opts.get(), RW[2].act.opts.get(), RW[1].to.shown, RW[2].to.shown, RW[1].plus.shown, RW[2].plus.shown, RW[1].onWord == nil or not RW[1].onWord.shown, table.concat(names, ","), W7(1), W7(2), RW[2].warnBy, W7(3) }
+tipl = AR.RuleGripTip(RW[1]); tips = { #tipl, tipl[1][1]:sub(1, 3), tipl[#tipl][1], AR.RuleGripTip(RW[3])[1][1] }
+RW[2].act.opts.set("plan:2"); pick = { say(c1.r), RW[2].act.opts.get(), RW[2].to.shown, RW[2].plus.shown }; RW[2].act.opts.set("strike"); pick[5] = say(c1.r); pick[6] = RW[2].to.shown
+st0 = S.state; S.state = "fight"; RW[2].act.opts.set("plan:2"); S.state = st0; pick[7] = say(c1.r)
+-- DELETED: wherever it was a line its lines stand in its place
+plans(); P2.r[#P2.r + 1] = { d = "plan", p = 1 }; c1.sp = nil; c1.ro = nil; c1.r = { { d = "strike", to = "any", c = { HM } }, { d = "plan", p = 1 }, { d = "strike", to = "weak", c = {} } }; c2.r = nil; c2.sp = 1; c3.r = { { d = "plan", p = 2 } }
+users = { AR.CallUsers(a, 1), AR.CallUsers(a, 2), AR.CallUsers(a, 9), AR.PlanDropWords(a, P1), AR.PlanDropWords(a, P2) }
+AR.CALLS.most = 2; cap = say(AR.RulesOf(c1, F(c1))); AR.CALLS.most = CALLS.most
+nd = AR.SharedDrop(a, 1)
+gone = { nd, #a.shared, say(c1.r), say(P2.r), tostring(c2.sp), say(c2.r), c1.r[2] ~= P2.r[2], AR.CallUsers(a, 1), say(AR.RulesOf(c3, F(c3))) }
+""")
+check('162a A LINE THAT IS A SAVED PLAN: kept as what it is with the plan\'s number and nothing else (no whom, no conditions); one with no number is no line; it is said by the plan\'s name',
+      l145('form', 7, ce162) == ['plan1', True, True, 'Marks', 'plan>1', 1, True], l145('form', 7, ce162))
+check('162b the page lists it as one line; the card FIGHTS by the plan\'s lines in that place, in their order, those it can do (a Jinx for the card that has it, an Omen for the other, neither for the third), then its own; the fighter\'s list is plain lines',
+      l145('lists', 7, ce162) == ['plan1 strike>weak', 'jinx?1>weak strike>hard strike>weak', 'omen strike>hard strike>weak', 'strike>hard', 'jinx?1>weak strike>hard strike>weak', 1, False], l145('lists', 7, ce162))
+check('162c the switch off: such a line is no line, on the page or in a fight, and no plan is offered', l145('off', 4, ce162) == [True, 'strike>weak', 'strike>weak', 0], l145('off', 4, ce162))
+check('162d a line of a plan there is not is no line; a called plan may call another; one that would call itself through another is passed over, every plan\'s lines once',
+      l145('lost', 2, ce162) == ['strike>weak', 'strike>weak'] and l145('nest', 3, ce162) == ['strike?1>weak strike>hard', 'strike?1>weak strike>hard', 'jinx?1>weak strike>hard strike?1>weak strike>weak']
+      and l145('reach', 6, ce162) == [True, True, True, False, False, False], (l145('lost', 2, ce162), l145('nest', 3, ce162), l145('reach', 6, ce162)))
+check('162e WHICH PLANS A LINE MAY BE: any, in a card\'s own plan; in a saved plan every other one that does not call it (the one a line is already stays offered); one not offered is not taken and nothing changes',
+      l145('choice', 8, ce162) == ['1,2', '', '1', '2', False, False, 'jinx?1>weak omen strike>hard', 'strike?1>weak plan1'], l145('choice', 8, ce162))
+check('162f a line MADE a plan loses its whom and its conditions, takes none, and is one line however the list is written again; made an ability again it is that; a plan there is not, or no number: not taken',
+      l145('doit', 12, ce162) == [True, 'plan2 strike>hard', True, False, False, True, False, True, 'plan2 strike>hard strike>weak', True, 'strike strike>hard strike>weak', True], l145('doit', 12, ce162))
+check('162g NEVER REACHED is asked of the lines as the fight has them: abilities first, a called plan\'s bare Attack stops the card\'s own Attack under it (and not its abilities); as listed it stops everything under the plan\'s line; a plan\'s line under a bare Attack is never reached as listed, and abilities first only where it has nothing but Attacks; a called plan that asks something stops nothing',
+      l145('st', 5, ce162) == ['-1--', '-11-', '-11-', '--1-', '----'], l145('st', 5, ce162))
+check('162h ON THE PAGE: the line\'s menu says the plan, offers every plan after the abilities (in gold), has no "whom" and no "+ when"; a plan with nothing in it for this card is dim and says so; the grip names the plan\'s lines',
+      l145('row', 12, ce162) == ['plan:1', 'strike', False, True, False, True, True, 'jinx=Jinx,strike=Attack,withdraw=Withdraw,plan:1=<Marks>,plan:2=<Hits>,plan:3=<Omens>', 'nil:1', 'dead:0.4', 1, 'off:0.4']
+      and l145('tips', 4, ce162) == [4, '1  ', 'Drag to reorder', 'Not on this card'], (l145('row', 12, ce162), l145('tips', 4, ce162)))
+check('162i picked in the menu a line is that plan, and an ability again; nothing of it during a fight',
+      l145('pick', 7, ce162) == ['plan1 plan2 plan3', 'plan:2', False, False, 'plan1 strike plan3', True, 'plan1 strike plan3'], l145('pick', 7, ce162))
+check('162j DELETED: asked with how many places use it; wherever it was a line (a card\'s own plan, another saved plan) its lines stand in its place, each a copy, and a card set to it keeps them; no more lines for one fighter than `most`',
+      l145('users', 5, ce162) == [2, 1, 0, 'Deletes Marks; its lines stay where it is used (3).', 'Deletes Hits; its lines stay where it is used (1).'] and ce162('cap') == 'strike?1 jinx?1>weak'
+      and l145('gone', 9, ce162) == [1, 1, 'strike?1>any jinx?1>weak omen strike>hard strike>weak', 'strike?1>weak jinx?1>weak omen strike>hard', 'nil', 'jinx?1>weak omen strike>hard', True, 0, 'strike?1>weak strike>hard'], (l145('users', 5, ce162), ce162('cap'), l145('gone', 9, ce162)))
+check('162k the guide says it', "A line of a plan can be a whole saved plan, chosen in the line's first menu: its lines are tried in that place." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+      and "A new plan left as it was made is not kept, and the x on a plan's row deletes it (it asks for a second click)." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
