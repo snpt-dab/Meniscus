@@ -3389,6 +3389,19 @@ function AR.SharedNew(a, card, f)
     card.sp = p.id
     return p
 end
+-- A plan no card is set to yet, of one line (an Attack, as a rule added
+-- starts): made in the Plans list (0.1.1195). Nothing where there are
+-- `most` already.
+function AR.SharedBlank(a)
+    local V = AR.SHARED
+    if not V or type(a) ~= "table" then return nil end
+    if type(a.shared) ~= "table" then a.shared = {} end
+    if #a.shared >= V.most then return nil end
+    a.sid = (plain(a.sid) and a.sid or 0) + 1
+    local p = { id = a.sid, n = AR.SharedFree(a), r = { AR.RuleNew({ d = "strike", to = "weak" }) } }
+    a.shared[#a.shared + 1] = p
+    return p
+end
 -- A card set to a saved plan. Its own rules stay as they are.
 function AR.SharedUse(a, card, id)
     local p = AR.SharedFind(a, id)
@@ -11825,6 +11838,63 @@ local function picked()
     if not (p and p.card and p.o) then return nil end
     return p.card, p.o.f
 end
+-- A SAVED PLAN OPENED IN THE PLANS LIST (0.1.1195; in layers; S.planEdit).
+-- The player: "on the main Plans section for global plans, i should be
+-- able to create new global ones there or edit existing ones there". The
+-- plan's lines are edited by the page's own plan box (there is one set of
+-- rule rows), which is moved into the list's panel for as long (AR.PlanSync)
+-- and back after. Every rule function asks AR.RuleWho() for "the card and
+-- its fighter": the page's, or while a plan is open a STAND-IN for the
+-- plan: a card that is no card of the deck, set to the plan (`sp`), so
+-- AR.RuleList / AR.RuleWrite read and write the plan itself, with a
+-- fighter that can do every ability the player has anywhere (in the
+-- inventory or on a card: AR.PlanKeys) and what the plan's lines already
+-- say. So the "what" menu lists what is owned, not all fifty: Claude's.
+-- One editor at a time: opening a plan here turns the page from Strategy
+-- to Card, choosing Strategy on the page shuts the plan, and so does
+-- leaving the Plans list. All of that: Claude's.
+function AR.PlanKeys(a, e, p)
+    local keys = {}
+    local function add(d)
+        local ab = str(d) and AR.ABIL[d] or nil
+        if ab and ab.key then keys[ab.key] = true end
+    end
+    for _, item in ipairs(type(a.abils) == "table" and a.abils or {}) do
+        if type(item) == "table" then add(item.d) end
+    end
+    for _, card in ipairs(type(a.deck) == "table" and a.deck or {}) do
+        local ok, f = pcall(AR.OfCard, card, AR.scale)
+        if ok and type(f) == "table" and type(f.keys) == "table" then
+            for k, v in pairs(f.keys) do if v then keys[k] = true end end
+        end
+    end
+    for _, r in ipairs(type(p.r) == "table" and p.r or {}) do
+        local n = AR.RuleNew(r)
+        if n then add(n.d) end
+    end
+    e.f.keys = keys
+    return keys
+end
+function AR.PlanEditing()
+    if not (AR.LAYERS and AR.SHARED and S.planEdit ~= nil and win and win.rail and win.rail.plans) then return nil end
+    if AR.RailView() ~= "plans" then return nil end
+    local a = AR.Bank()
+    local p = a and AR.SharedFind(a, S.planEdit) or nil
+    if not p then return nil end
+    local e = S.planStand
+    if not (e and e.id == p.id) then
+        e = { id = p.id, card = { u = "plan:" .. tostring(p.id), sp = p.id, plan = true }, f = { keys = {} } }
+        e.f.card = e.card
+        S.planStand = e
+        pcall(AR.PlanKeys, a, e, p)
+    end
+    return e, p
+end
+function AR.RuleWho()
+    local e = AR.PlanEditing()
+    if e then return e.card, e.f end
+    return picked()
+end
 -- Whose shares an ability's tooltip says (AR.HealUp), and at what level
 -- of the ability: the card whose turn it is, for a choice of its hand;
 -- else the card whose page is open. The level is the one the card has it
@@ -11972,12 +12042,12 @@ end
 -- The rule row `i` of the page shows.
 function AR.RuleAt(i) return (S.rtop or 0) + i end
 function AR.RuleCount()
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     return card and #AR.RuleList(card, f) or 0
 end
 -- The wheel over the rules: a row up or down, stopping at the ends.
 function AR.RuleScroll(delta)
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     local top = max(0, min(card and AR.RuleTopMost(AR.RuleList(card, f)) or 0, (S.rtop or 0) + ((plain(delta) and delta > 0) and -1 or 1)))
     if top == (S.rtop or 0) then return false end
     S.rtop = top
@@ -11985,7 +12055,7 @@ function AR.RuleScroll(delta)
     return true
 end
 function AR.RuleAddClick()
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     if not card or not mayRule() then return end
     local at = AR.RuleAdd(card, f)
     if not at then
@@ -11998,7 +12068,7 @@ function AR.RuleAddClick()
     AR:Refresh()
 end
 function AR.RuleRemove(i)
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     if not card or not mayRule() then return end
     if AR.RuleDrop(card, f, AR.RuleAt(i)) then AR:Refresh() end
 end
@@ -12031,7 +12101,7 @@ function AR.RuleDragLook()
     return over
 end
 function AR.RuleDragStart(i)
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     if not card or not mayRule() then return end
     if not AR.RuleList(card, f)[AR.RuleAt(i)] then return end
     S.rdrag = AR.RuleAt(i)
@@ -12045,7 +12115,7 @@ function AR.RuleDragEnd()
     S.rdrag = nil
     if rows[1] and rows[1].host then rows[1].host:SetScript("OnUpdate", nil) end
     AR.RuleDragLook()
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     local moved = false
     if from and over and card and S.state == "ready" then moved = AR.RuleMove(card, f, from, AR.RuleAt(over)) end
     AR:Refresh()
@@ -12245,6 +12315,11 @@ end
 function AR.SharedOpts(a, card)
     local o = { { key = "own", label = "Own plan" } }
     local now = card and AR.SharedOf(card, a) or nil
+    if card and card.plan then
+        if not now then return {} end
+        return { { key = "p" .. tostring(now.id), label = tostring(now.n) .. "  " .. AR.SharedUsers(a, now.id) },
+            { key = "name", label = "Rename" }, { key = "drop", label = "Delete" } }
+    end
     for _, p in ipairs(type(a) == "table" and type(a.shared) == "table" and a.shared or {}) do
         if type(p) == "table" and type(p.r) == "table" then
             o[#o + 1] = { key = "p" .. tostring(p.id), label = tostring(p.n) .. "  " .. AR.SharedUsers(a, p.id) }
@@ -12266,7 +12341,7 @@ function AR.SharedNameShut()
     return true
 end
 function AR.SharedNameOpen()
-    local card = picked()
+    local card = AR.RuleWho()
     local host = win and win.page and win.page.rbox
     local p = card and AR.SharedOf(card) or nil
     if not (host and host.plan and p) then return false end
@@ -12304,10 +12379,12 @@ function AR.SharedNameOpen()
     return true
 end
 function AR.SharedPick(key)
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     local a = AR.Bank()
     if not (card and a and AR.SHARED) or not mayRule() then return false end
     local now = AR.SharedOf(card, a)
+    -- (a plan open in the list is renamed or deleted, nothing else)
+    if card.plan and key ~= "name" and key ~= "drop" then return false end
     local armed = S.sharedArmed
     S.sharedArmed = nil
     -- (asked once, done at the second asking)
@@ -12338,6 +12415,7 @@ function AR.SharedPick(key)
         local n = AR.SharedUsers(a, now.id)
         if ask("drop" .. tostring(now.id), "Deletes " .. tostring(now.n) .. "; " .. (n == 1 and "1 card keeps" or (n .. " cards keep")) .. " its lines.") then return "ask" end
         AR.SharedDrop(a, now.id)
+        if card.plan then S.planEdit, S.planStand = nil, nil end
     else
         local p = AR.SharedFind(a, tonumber(tostring(key):match("^p(%d+)$") or ""))
         if not p or p == now then return false end
@@ -12350,7 +12428,7 @@ function AR.SharedPick(key)
     return true
 end
 function AR.RuleCopyMenu()
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     local a = AR.Bank()
     local host = win and win.page and win.page.rbox
     if not (card and a and host and host.copy) or not mayRule() then return false end
@@ -12365,7 +12443,7 @@ function AR.RuleCopyMenu()
     return #o
 end
 function AR.RuleCopyPick(key)
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     local a = AR.Bank()
     if not (card and a) or not mayRule() then return false end
     local from = AR.Find(a, key)
@@ -12408,7 +12486,7 @@ end
 -- heading's "&" of 0.1.1064 (a second line under every rule) is gone:
 -- each rule has its own. The layout is Claude's.
 function AR.RuleCondAdd(i)
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     if not card or not mayRule() then return end
     local at = AR.RuleAt(i)
     if not AR.CondAdd(card, f, at) then
@@ -12422,7 +12500,7 @@ function AR.RuleCondAdd(i)
     AR:Refresh()
 end
 function AR.RuleCondRemove(line)
-    local card, f = picked()
+    local card, f = AR.RuleWho()
     if not card or not mayRule() or not line.at then return end
     if AR.CondDrop(card, f, line.at, line.k) then AR:Refresh() end
 end
@@ -12446,7 +12524,7 @@ end
 function AR.RuleCondMake(host, j)
     local line = { host = host, j = j, whoOpts = {}, testOpts = {}, valOpts = {} }
     local function cur()
-        local card, f = picked()
+        local card, f = AR.RuleWho()
         if not card or not line.at then return nil end
         local r = AR.RuleList(card, f)[line.at]
         return card, f, r, r and r.c[line.k] or nil
@@ -12542,11 +12620,11 @@ function AR.RulesHead(host)
     host.way = ns.Dropdown(host, {
         options = function() return AR.RULE_WAYS end,
         get = function()
-            local card = picked()
+            local card = AR.RuleWho()
             return (card and AR.RuleAsIs(card)) and "listed" or "first"
         end,
         set = function(key)
-            local card = picked()
+            local card = AR.RuleWho()
             if not card or not mayRule() then return end
             AR.SharedBox(card).ro = key == "listed" and 1 or nil
             AR:Refresh()
@@ -12558,9 +12636,9 @@ function AR.RulesHead(host)
     if AR.SHARED then
         -- (which plan the card fights by: its own or a saved one, AR.SHARED)
         host.plan = ns.Dropdown(host, {
-            options = function() return AR.SharedOpts(AR.Bank(), (picked())) end,
+            options = function() return AR.SharedOpts(AR.Bank(), (AR.RuleWho())) end,
             get = function()
-                local p = AR.SharedOf((picked()))
+                local p = AR.SharedOf((AR.RuleWho()))
                 return p and ("p" .. p.id) or "own"
             end,
             set = function(key) AR.SharedPick(key) end,
@@ -12628,7 +12706,7 @@ local function makeRow(i, host)
     local y = -(RULE_Y + (i - 1) * RULE_STEP)
     if i == 1 then AR.RulesHead(host) end
     local function cur()
-        local card, f = picked()
+        local card, f = AR.RuleWho()
         if not card then return nil end
         return card, f, AR.RuleList(card, f)[AR.RuleAt(i)]
     end
@@ -12656,7 +12734,7 @@ local function makeRow(i, host)
     row.act = ns.Dropdown(host, {
         options = function()
             for n = #row.doOpts, 1, -1 do row.doOpts[n] = nil end
-            local _, f = picked()
+            local _, f = AR.RuleWho()
             for _, d in ipairs(f and AR.Acts(f) or {}) do row.doOpts[#row.doOpts + 1] = { key = d, label = AR.ABIL[d].word } end
             -- (a line of a saved plan this card cannot do is still named)
             local _, _, own = cur()
@@ -13591,7 +13669,9 @@ function AR.PageFill()
     end
     -- (its rules: the list, see THE RULES ON THE PAGE; a fault in it is
     -- written down and the rest of the page drawn)
-    local okR, errR = pcall(AR.RulesPaint, p, card, f, H)
+    local okR, errR = true, nil
+    -- (a plan open in the Plans list has the rows: AR.PlanSync)
+    if not AR.PlanEditing() then okR, errR = pcall(AR.RulesPaint, p, card, f, H) end
     if not okR and MinimalUIDB then MinimalUIDB.arenarulefail = tostring(errR) end
     -- (its abilities, as small cards in rows of four: its own first, as
     -- many as there is room for beside its slots; then its slots, an empty
@@ -13993,6 +14073,7 @@ function AR:RailPick(key)
         return false
     end
     S.rail = key
+    if key ~= "plans" then S.planEdit = nil end
     GameTooltip:Hide()
     if ns.CloseMenu then pcall(ns.CloseMenu) end
     AR.Sound("pick")
@@ -14182,14 +14263,97 @@ function AR.PlansFill(R)
     P.none:SetShown(n == 0)
     return n
 end
+-- A click on a plan's row OPENS it there (0.1.1195; until then it set the
+-- open card to it, which the page's own menu does).
 function AR:PlansPick(id)
     local a = AR.Bank()
-    local p = win and win.page
-    if not (a and p and p.card and id ~= nil and AR.SharedFind(a, id)) or not mayRule() then
+    if not (AR.LAYERS and a and id ~= nil and AR.SharedFind(a, id)) then
         AR.Sound("no")
         return false
     end
-    return AR.SharedPick("p" .. tostring(id))
+    S.planEdit, S.planStand, S.sharedArmed = id, nil, nil
+    if AR.PageSectNow() == "plan" then S.sect = "card" end
+    GameTooltip:Hide()
+    if ns.CloseMenu then pcall(ns.CloseMenu) end
+    AR.Sound("pick")
+    self:Refresh()
+    return true
+end
+function AR:PlanShut()
+    if S.planEdit == nil then return false end
+    S.planEdit, S.planStand, S.sharedArmed = nil, nil, nil
+    pcall(AR.SharedNameShut)
+    if ns.CloseMenu then pcall(ns.CloseMenu) end
+    AR.Sound("pick")
+    self:Refresh()
+    return true
+end
+function AR:PlanNew()
+    local a = AR.Bank()
+    if not (AR.LAYERS and a and AR.SHARED) or not mayRule() then return false end
+    local p = AR.SharedBlank(a)
+    if not p then
+        AR.Sound("no")
+        win.line:SetText("No more than " .. AR.SHARED.most .. " saved plans.")
+        win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        return false
+    end
+    return self:PlansPick(p.id)
+end
+-- The list's two pills, in its heading's right: "+" (a new plan) with the
+-- list up, "Back" with a plan open.
+function AR.PlanEditMake(R)
+    local P = R and R.plans
+    if not P or P.new then return false end
+    P.new = ns.Pill(P, "+", function() AR:PlanNew() end, { h = 16, pad = 6, minW = 22, font = 10 })
+    P.new:SetPoint("TOPRIGHT", P, "TOPRIGHT", -PAD, -5)
+    P.new:SetFrameLevel(P:GetFrameLevel() + 2)
+    if P.new.HookScript then
+        P.new:HookScript("OnEnter", function(self) AR.ShowTip(self, { { "New plan", T.text[1], T.text[2], T.text[3] } }) end)
+        P.new:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    P.back = ns.Pill(P, "Back", function() AR:PlanShut() end, { h = 16, pad = 10, minW = 0, font = 9 })
+    P.back:SetPoint("TOPRIGHT", P, "TOPRIGHT", -PAD, -5)
+    P.back:SetFrameLevel(P:GetFrameLevel() + 2)
+    P.back:Hide()
+    return true
+end
+-- Where the plan box stands: in the list's panel while a plan is open
+-- there, on the page's Strategy otherwise; and the rows painted for the
+-- plan. Called at every Refresh's end (AR.RailSync).
+function AR.PlanSync(R)
+    local p, P = win and win.page, R and R.plans
+    local box = p and p.rbox
+    if not (box and P and p.sect and p.sect.plan) then return false end
+    local e, plan = AR.PlanEditing()
+    if e then
+        if box.seat ~= "plans" then
+            local okL, lv = pcall(box.GetFrameLevel, box)
+            box.pageLv = (okL and plain(lv)) and lv or nil
+            box:SetParent(P)
+            box:ClearAllPoints()
+            box:SetPoint("TOPLEFT", P, "TOPLEFT", floor((DECK_PW - (AR.PageW() - PAGE_PAD * 2)) / 2), -HEAD)
+            box:SetFrameLevel(P:GetFrameLevel() + 2)
+            box.seat = "plans"
+        end
+        box:Show()
+        pcall(AR.PlanKeys, AR.Bank(), e, plan)
+        local okR, errR = pcall(AR.RulesPaint, p, e.card, e.f, H)
+        if not okR and MinimalUIDB then MinimalUIDB.arenarulefail = tostring(errR) end
+        for _, r in ipairs(P.rows) do r:Hide() end
+        P.none:Hide()
+    elseif box.seat == "plans" then
+        box:SetParent(p.sect.plan)
+        box:ClearAllPoints()
+        box:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -(p.planAt or 0))
+        if box.pageLv then pcall(box.SetFrameLevel, box, box.pageLv) end
+        box.seat = nil
+    end
+    if P.new then
+        P.new:SetShown(not e)
+        P.back:SetShown(e ~= nil)
+    end
+    return e ~= nil
 end
 -- THE MISSIONS, a row each: the zone, its levels, who waits at its end. One
 -- not open yet is dim; the one chosen is ringed. A click chooses it, a
@@ -14233,6 +14397,10 @@ function AR.RailSync()
     for key, h in pairs(R.hold) do h:SetShown(key == v) end
     if v == "plans" and R.plans then AR.PlansFill(R) elseif v == "runs" and R.runs then AR.RunsFill(R)
     elseif v == "free" and R.free then AR.FreeFill(R) end
+    if R.plans then
+        local okP, errP = pcall(AR.PlanSync, R)
+        if not okP and MinimalUIDB then MinimalUIDB.arenalayerfail = "plan: " .. tostring(errP) end
+    end
     return v
 end
 function AR.RailMake()
@@ -14257,7 +14425,10 @@ function AR.RailMake()
             R.hold[d.key] = h
         end
     end
-    if R.hold.plans then R.plans = AR.RailList(R.hold.plans, "PLANS", AR.SHARED.most or 12, function(r) AR:PlansPick(r.id) end) end
+    if R.hold.plans then
+        R.plans = AR.RailList(R.hold.plans, "PLANS", AR.SHARED.most or 12, function(r) AR:PlansPick(r.id) end)
+        pcall(AR.PlanEditMake, R)
+    end
     if R.hold.runs then R.runs = AR.RailList(R.hold.runs, "MISSIONS", #AR.ROAD, function(r) AR:RunsPick(r.i) end, L.row2) end
     -- (free play: as many rows as the panel holds; the wheel for the rest)
     if R.hold.free then
@@ -14337,6 +14508,7 @@ function AR:PageSect(key)
     local p = win and win.page
     if not (AR.LAYERS and p and p.sect and p.sect[key]) or AR.PageSectNow() == key then return false end
     S.sect = key
+    if key == "plan" then S.planEdit = nil end
     GameTooltip:Hide()
     if ns.CloseMenu then pcall(ns.CloseMenu) end
     AR.Sound("pick")
@@ -14498,6 +14670,7 @@ function AR.PageSectMake()
     place(p.sbox, at.stats)
     place(p.abox, at.load)
     place(p.rbox, at.plan)
+    p.planAt = at.plan
     AR.RailHold(sect.card, p.art)
     AR.RailHold(sect.card, p.sbox)
     if p.kbox then AR.RailHold(sect.card, p.kbox) end
@@ -18323,7 +18496,8 @@ end
 -- board's own (the file is kept two wide to one high, squeezed).
 AR.ZONE_BG = { rise = 1.2, fall = 0.8, top = 0.85, round = 12, ratio = 1, panel = 0, lane = 0,
     files = { ["Loch Modan"] = "curios_bg_loch_modan", ["Dun Morogh"] = "curios_bg_dun_morogh",
-        ["Elwynn Forest"] = "curios_bg_elwynn_forest", ["Teldrassil"] = "curios_bg_teldrassil" } }
+        ["Elwynn Forest"] = "curios_bg_elwynn_forest", ["Teldrassil"] = "curios_bg_teldrassil",
+        ["Tirisfal Glades"] = "curios_bg_tirisfal_glades" } }
 function AR.BgFile(land)
     local B = AR.ZONE_BG
     local key = B and type(land) == "table" and B.files[land.name or ""] or nil

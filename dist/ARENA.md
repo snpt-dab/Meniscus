@@ -104,6 +104,45 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A PLAN OPENED, MADE AND CHANGED IN THE PLANS LIST; TIRISFAL GLADES HAS
+  A PICTURE (0.1.1195; tags `stage/before-plans-edit`,
+  `stage/before-bg-tirisfal`; in layers; `AR.RuleWho`, `AR.PlanEditing`,
+  `AR.PlanKeys`, `AR.PlanSync`, `AR.PlanEditMake`, `AR:PlansPick`,
+  `AR:PlanShut`, `AR:PlanNew`, `AR.SharedBlank`, `S.planEdit`,
+  `S.planStand`). The player: "on the main Plans section for global
+  plans, i should be able to create new global ones there or edit
+  existing ones there (maybe edit works, i haven't made any yet)". Until
+  now a click on a plan's row set the OPEN CARD to it and nothing there
+  changed a plan. NOW a click opens the plan in the list's panel: the
+  page's own plan box (the one set of rule rows there is) is moved into
+  the panel (6 in, under the heading; its level the panel's + 2) and
+  put back after, as it was; the rows away, "Back" where "+" stood. "+"
+  makes a plan of one line (an Attack) no card is set to, and opens it.
+  The box's menu there has the plan's name, Rename and Delete (asked
+  twice) and takes nothing else. HOW: every rule function asks
+  AR.RuleWho() for "the card and its fighter" (19 places that asked the
+  page's): while a plan is open that is a stand-in, a card of no deck
+  set to the plan (`sp`, `plan = true`), so AR.RuleList and AR.RuleWrite
+  read and write the plan itself, with a fighter whose abilities are
+  what the player has anywhere (the inventory, every card of the deck
+  read as a fighter) and what the plan's lines already say: the "what"
+  menu lists what is owned, not the game's fifty (the addon's menu has
+  no scrolling). The page does not paint the rows while a plan is open
+  (it would take a question asked there back, and the list's scroll).
+  ONE EDITOR AT A TIME: opening a plan turns the page from Strategy to
+  Card; Strategy chosen on the page shuts the plan; so does another
+  list. CLAUDE'S: all of that, the "+" and "Back" pills and their
+  place, that a click no longer sets the open card (the page's own menu
+  does), the one line a new plan starts with. NOT done: a plan's lines
+  are not shown beside the list while it is up (one or the other); no
+  way there to set several cards to a plan at once. TIRISFAL GLADES: a
+  fifth shot from the player (a house and great trees in a dark haze),
+  a dark one: lifted 2.6 times with a little grain first, so the lift's
+  steps do not show as bands (`bg-src/tirisfal_glades_lifted.png`), then
+  `curio_bg.py` with `0.5 58 xoff=0.12` (the house whole at the left);
+  `Media/curios_bg_tirisfal_glades.tga`, a line in `AR.ZONE_BG.files`.
+  Section 161 (161g to 161g5, 161q), 154a2; 28 bugs put back: 27 fail a
+  check, 1 stops the run. UNSEEN IN GAME.
 - FREE PLAY HAS A LIST OF ITS OWN; A ZONE'S PICTURE BEHIND ITS ROW
   (0.1.1194; tag `stage/before-free-play-view`; in layers; `AR.FreeFill`,
   `AR:FreePick`, `AR.FreeScroll`, `AR.RailPic`, AR.LAYERS `row2`, `pic`,

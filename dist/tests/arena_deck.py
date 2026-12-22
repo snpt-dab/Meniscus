@@ -15268,8 +15268,8 @@ _bad154 = []
 for _zf in be_('zones154').split(','):
     _f = os.path.join(ADDON, 'Media', _zf.split('=')[1] + '.tga')
     if not (os.path.exists(_f) and _st.unpack('<BBBHHBHHHHBB', open(_f, 'rb').read(18))[8:] == (512, 256, 32, 40) and os.path.getsize(_f) == 18 + 512 * 256 * 4): _bad154.append(_zf)
-check('154a2 EVERY ZONE\'S PICTURE is a file of the addon made the same way: Dun Morogh, Elwynn Forest (0.1.1187), Loch Modan and Teldrassil (0.1.1189) so far; a land of that name is given its file',
-      be_('zones154') == 'Dun Morogh=curios_bg_dun_morogh,Elwynn Forest=curios_bg_elwynn_forest,Loch Modan=curios_bg_loch_modan,Teldrassil=curios_bg_teldrassil' and _bad154 == []
+check('154a2 EVERY ZONE\'S PICTURE is a file of the addon made the same way: Dun Morogh, Elwynn Forest (0.1.1187), Loch Modan, Teldrassil (0.1.1189) and Tirisfal Glades (0.1.1195) so far; a land of that name is given its file',
+      be_('zones154') == 'Dun Morogh=curios_bg_dun_morogh,Elwynn Forest=curios_bg_elwynn_forest,Loch Modan=curios_bg_loch_modan,Teldrassil=curios_bg_teldrassil,Tirisfal Glades=curios_bg_tirisfal_glades' and _bad154 == []
       and be_('AR.BgFile({ name = "Elwynn Forest" })') == 'Interface/AddOns/Meniscus/Media/curios_bg_elwynn_forest.tga' and be_('AR.BgFile({ name = "Teldrassil" })') == 'Interface/AddOns/Meniscus/Media/curios_bg_teldrassil.tga', (be_('zones154'), _bad154))
 check('154b a zone with no picture has none, at home or in a fight; with one, nothing shows while the party is at home',
       be_('noFile[1]') is True and l145('home', 3, be_) == [True, None, False] and l145('noFileOut', 2, be_) == [0, False], (be_('noFile[1]'), l145('home', 3, be_), l145('noFileOut', 2, be_)))
@@ -15718,9 +15718,47 @@ none = { view(), P.none.shown, P.rows[1].shown, #P.rows, P.label.text, P.point[4
 S.pin = c1.u; AR:Refresh(); sp1 = AR.SharedNew(a, c1, AR.OfCard(c1, 1)); S.pin = c2.u; AR:Refresh(); sp2 = AR.SharedNew(a, c2, AR.OfCard(c2, 1)); AR.SharedUse(a, c2, sp1.id); AR:Refresh()
 function prow(i) local r = P.rows[i]; return r.shown and (tostring(r.name.text) .. "/" .. tostring(r.side.text) .. "/" .. tostring(r.sub.text) .. "/" .. r.edge.c[4]) or "-" end
 rows1 = { prow(1), prow(2), prow(3), P.none.shown, #sp1.r, tip(P.rows[1]):sub(1, #tostring(sp1.n) + 1), select(2, tip(P.rows[1]):gsub("|", "")) == #sp1.r, P.rows[1].id == sp1.id }
-function pclick(i) local was = c2.sp; P.rows[i].scripts.OnClick(P.rows[i]); return c2.sp ~= was end
-pk = pclick(2); rows2 = { pk, c2.sp == sp2.id, prow(1), prow(2), pclick(2) }
-S.pin = nil; AR:Refresh(); nocard = { pclick(1), c2.sp == sp2.id, P.rows[1].edge.c[4], P.rows[2].edge.c[4] }
+-- a plan opened in the list (the page is open on c2, set to sp1)
+function pclick(i) local was = S.planEdit; P.rows[i].scripts.OnClick(P.rows[i]); return S.planEdit ~= was end
+box = win.page.rbox; home = { box.parent, box.point[4], box.point[5], box.flevel }
+pills0 = { P.new.label, P.new.shown, P.back.label, P.back.shown, P.new.point[1], P.new.point[4], P.new.parent == P }
+AR:PageSect("plan"); n1 = #sp1.r; c1r = #c1.r; c2sp = c2.sp
+pk = pclick(1); who = AR.RuleWho()
+ed = { pk, S.planEdit == sp1.id, AR.PageSectNow(), P.rows[1].shown, P.rows[2].shown, P.none.shown, P.new.shown, P.back.shown, box.parent == P, box.point[1], box.point[4], box.point[5], box.shown, box.seat,
+  AR.RuleCount() == n1, who.plan, who.sp == sp1.id, c2.sp == c2sp, box.flevel == P.flevel + 2 }
+function plabels() local out = {}; for _, o in ipairs(box.plan.opts.options()) do out[#out + 1] = o.key .. "=" .. o.label end; return table.concat(out, "|") end
+menu = { plabels() == "p" .. sp1.id .. "=" .. sp1.n .. "  2|name=Rename|drop=Delete", box.plan.opts.get() == "p" .. sp1.id, AR.SharedPick("own"), AR.SharedPick("new"), AR.SharedPick("p" .. sp2.id), who.sp == sp1.id, c2.sp == c2sp, #a.shared }
+-- its lines are the plan's own: a line added, the order, a line taken out
+AR.RuleAddClick(); added = { #sp1.r == n1 + 1, #c1.r == c1r, AR.RuleCount() == n1 + 1 }
+box.way.opts.set("listed"); added[#added + 1] = sp1.ro; box.way.opts.set("first"); added[#added + 1] = sp1.ro == nil
+S.rtop = 0; AR:Refresh(); AR.RuleRemove(1); added[#added + 1] = #sp1.r == n1; added[#added + 1] = #AR.RuleList(c2, AR.OfCard(c2, 1)) == n1
+-- what can be chosen: what the player has anywhere, not everything
+_, wf = AR.RuleWho(); all = 0; miss = nil
+for _, d in ipairs(AR.ABILS) do local ab = AR.ABIL[d]; if not ab.always then all = all + 1; if ab.key and AR.Slottable(d) and not miss and not AR.Has(wf, d) then miss = d end end end
+own0 = { #AR.Acts(wf) < all, #AR.Acts(wf) > 0, miss ~= nil, AR.Has(wf, sp1.r[1].d) }
+AR.AbilNew(a, miss); AR:Refresh(); _, wf = AR.RuleWho(); own0[#own0 + 1] = AR.Has(wf, miss)
+-- renamed there
+kn = AR.SharedPick("name"); NB = box.nameBox; NB:SetText("Opener"); NB.scripts.OnEnterPressed(NB); ren = { kn, sp1.n, box.plan.opts.options()[1].label }; AR.SharedName(a, sp1.id, "Plan 1")
+-- back; Strategy on the page; another list
+P.back.onClick(); pback = { S.planEdit == nil, P.rows[1].shown, P.new.shown, P.back.shown, box.parent == home[1], box.point[4] == home[2], box.point[5] == home[3], box.flevel == home[4], box.seat == nil, (AR.RuleWho()) == c2, AR.RuleCount() == #AR.RuleList(c2, AR.OfCard(c2, 1)) }
+pclick(1); AR:PageSect("plan"); shut1 = { S.planEdit == nil, box.parent == home[1], AR.PageSectNow() }
+AR:PageSect("card"); pclick(2); click("cards"); shut2 = { S.planEdit == nil, box.parent == home[1] }
+S.planEdit = sp1.id; shut2[#shut2 + 1] = AR.PlanEditing() == nil; shut2[#shut2 + 1] = (AR.RuleWho()) == c2; S.planEdit = nil; click("plans")
+-- (a line of the plan for what nobody has is still a line there; a question asked there is not taken back by the page's own painting)
+miss2 = nil; pclick(2); _, wf = AR.RuleWho(); for _, d in ipairs(AR.ABILS) do local ab = AR.ABIL[d]; if not ab.always and ab.key and not miss2 and not AR.Has(wf, d) then miss2 = d end end
+P.back.onClick(); sp2.r[#sp2.r + 1] = AR.RuleFor(miss2); pclick(2); _, wf = AR.RuleWho(); wl = AR.RuleList(AR.RuleWho(), wf)
+pheld = { miss2 ~= nil, AR.Has(wf, miss2), wl[#wl].d == miss2, wl[#wl].no == nil, AR.SharedPick("drop") }; AR:Refresh(); pheld[#pheld + 1] = S.sharedArmed ~= nil; S.sharedArmed = nil; table.remove(sp2.r); P.back.onClick()
+-- a new one, a deleted one, the most there may be
+nsh = #a.shared; P.new.onClick(); np = a.shared[#a.shared]
+new = { #a.shared == nsh + 1, S.planEdit == np.id, #np.r, np.r[1].d, AR.SharedUsers(a, np.id), np.n, AR.RuleCount(), box.parent == P }
+d1 = AR.SharedPick("drop"); dl = win.line.text; d2 = AR.SharedPick("drop"); del = { d1, dl:match("Again to confirm") ~= nil, d2, #a.shared == nsh, S.planEdit == nil, box.parent == home[1], P.rows[1].shown, AR.SharedFind(a, np.id) == nil }
+st = S.state; S.state = "fight"; new[#new + 1] = AR:PlanNew(); S.state = st; new[#new + 1] = #a.shared == nsh
+keep = {}; for i = 1, #a.shared do keep[i] = a.shared[i] end
+while #a.shared < AR.SHARED.most do AR.SharedBlank(a) end; full = { AR:PlanNew(), #a.shared, win.line.text }
+a.shared = keep; S.planEdit = nil; AR:Refresh()
+-- with no page open
+S.pin = nil; AR:Refresh(); nocard = { pclick(2), box.parent == P, AR.RuleCount() == #sp2.r, P.rows[1].shown }; P.back.onClick(); nocard[#nocard + 1] = box.parent == home[1]
+AR.SharedUse(a, c2, sp2.id); AR:Refresh()
 -- the missions
 click("runs"); M = R.runs
 function mrow(i) local r = M.rows[i]; return r.shown and (r.name.text .. "/" .. r.side.text .. "/" .. r.sub.text .. "/" .. r.alpha .. "/" .. r.edge.c[4]) or "-" end
@@ -15822,9 +15860,20 @@ check('161e a click brings the inventory up in the list\'s place and a click the
 check('161f THE SAVED PLANS: "None" with none; then a row each with its name, how many cards go by it and how many lines it has, the open card\'s ringed, its lines in words when pointed at',
       l145('none', 9, le1) == ['--p--', True, False, 12, 'PLANS', True, True, True, True] and le1('rows1[1]') == '%s/2 cards/%d lines/1' % (le1('tostring(sp1.n)'), le1('#sp1.r')) and le1('rows1[2]') == '%s/0 cards/%d lines/0' % (le1('tostring(sp2.n)'), le1('#sp2.r'))
       and le1('rows1[3]') == '-' and le1('rows1[4]') is False and le1('rows1[7]') is True and le1('rows1[8]') is True, (l145('none', 9, le1), l145('rows1', 8, le1)))
-check('161g a click on a plan gives it to the card whose page is open (the ring moves, the counts follow); the one it has already: nothing; with no page open: refused',
-      le1('rows2[1]') is True and le1('rows2[2]') is True and le1('rows2[3]').endswith('/1 card/%d lines/0' % le1('#sp1.r')) and le1('rows2[4]').endswith('/1 card/%d lines/1' % le1('#sp2.r')) and le1('rows2[5]') is False
-      and l145('nocard', 4, le1) == [False, True, 0, 0], (l145('rows2', 5, le1), l145('nocard', 4, le1)))
+check('161g A PLAN OPENED IN THE LIST: a click on its row puts the plan box into the list\'s panel with the plan\'s own lines, the rows away, "Back" where "+" was; the page turns from Strategy to Card and no card changes plan',
+      l145('pills0', 7, le1) == ['+', True, 'Back', False, 'TOPRIGHT', -12, True]
+      and l145('ed', 19, le1) == [True, True, 'card', False, False, False, False, True, True, 'TOPLEFT', 6, -28, True, 'plans', True, True, True, True, True], (l145('pills0', 7, le1), l145('ed', 19, le1)))
+check('161g2 its menu there has its name, Rename and Delete, and takes nothing else; a line added, the order and a line taken out change the plan itself (every card set to it), never a card\'s own; renamed there',
+      l145('menu', 8, le1) == [True, True, False, False, False, True, True, 2] and l145('added', 7, le1) == [True, True, True, 1, True, True, True] and l145('ren', 3, le1) == ['name', 'Opener', 'Opener  2'],
+      (l145('menu', 8, le1), l145('added', 7, le1), l145('ren', 3, le1)))
+check('161g3 what a line may do there: what the player has anywhere (in the inventory or on a card) and what the plan says already, not every ability of the game; one found since is there at once',
+      l145('own0', 5, le1) == [True, True, True, True, True], l145('own0', 5, le1))
+check('161g4 Back puts the box on the page again as it was (its place, its level) and the rows are the page\'s card\'s; Strategy chosen on the page shuts the plan, and so does another list',
+      l145('pback', 11, le1) == [True] * 3 + [False] + [True] * 7 and l145('shut1', 3, le1) == [True, True, 'plan'] and l145('shut2', 4, le1) == [True] * 4 and l145('pheld', 6, le1) == [True, True, True, True, 'ask', True], (l145('pback', 11, le1), l145('shut1', 3, le1), l145('shut2', 4, le1), l145('pheld', 6, le1)))
+check('161g5 "+" makes a plan of one line (an Attack) that no card is set to and opens it; Delete asks twice, then the list is back; not in a fight; no more than twelve, said in the line; a plan opens with no page open too',
+      l145('new', 10, le1)[:5] == [True, True, 1, 'strike', 0] and l145('new', 10, le1)[6:] == [1, True, False, True] and le1('new[6]').startswith('Plan ')
+      and l145('del', 8, le1) == ['ask', True, True, True, True, True, True, True] and l145('full', 3, le1) == [False, 12, 'No more than 12 saved plans.'] and l145('nocard', 5, le1) == [True, True, True, False, True],
+      (l145('new', 10, le1), l145('del', 8, le1), l145('full', 3, le1), l145('nocard', 5, le1)))
 check('161h THE MISSIONS: a row each with the zone, its levels and who waits at its end; one not open yet is dim; a click chooses an open one (ringed), a click on a shut one is refused, a click on the chosen one goes back to free play',
       l145('runs', 6, le1)[:3] == ['----r', le1('#ROAD'), le1('#ROAD')] and le1('runs[4]') == 'Elwynn Forest/Lv 5-11/Hogger/1/0' and le1('runs[5]') == 'Westfall/Lv 11-20/Edwin VanCleef/0.4/0' and le1('runs[6]') == 'MISSIONS'
       and l145('runs2', 3, le1) == [True, 1, 1] and l145('runs3', 4, le1) == [False, 1, 0, 1] and l145('runs4', 3, le1) == [True, True, 0], (l145('runs', 6, le1), l145('runs2', 3, le1), l145('runs3', 4, le1), l145('runs4', 3, le1)))
@@ -15869,6 +15918,7 @@ check('161p with no saved plans and no missions in the game (their switches off)
       l145('few', 9, tl3.eval) == [3, True, True, True, True, False, 'cards', True, 'cards'], l145('few', 9, tl3.eval))
 check('161q the guide says where the menu is and what a page\'s buttons show',
       "Five buttons at the window's left edge choose what the left column shows: your deck, the inventory, your saved plans, free play, the missions." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+      and 'Under the plans, a click on one opens it to change its lines, and the + makes a new one.' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
       and 'Two buttons beside them show one part at a time: the card (its picture, its five stats as tiles, its notes and its skills), or its strategy: its plan, and its loadout, with its abilities as small cards' in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read())
 GUIDE60 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 check('102d the guide says what the line under a card\'s health is', "takes them all out at once. The thin line under a card's health is its xp to the next level. Winners gain xp and levels;" in GUIDE60)
