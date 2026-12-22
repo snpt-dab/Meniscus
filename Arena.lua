@@ -14941,6 +14941,17 @@ function AR.FaceShow(av, id, tc, icon)
             local cleared = AR.FaceSays(m)
             m.by = AR.FaceAsk(m, id)
             AR.FaceLog("c" .. id .. " asked by " .. tostring(m.by) .. ": it said " .. tostring(m.old) .. " before, " .. tostring(shown) .. " shown, " .. tostring(cleared) .. " cleared, " .. tostring(AR.FaceSays(m)) .. " asked")
+            -- THE MODEL WAS THERE AT ONCE (0.1.1201). SEEN on 0.1.1200, with
+            -- pictures of two right faces under the plain emblem: "it seems
+            -- to be working better, but there's the "no portrait" icon still
+            -- showing for most of them". A creature the game already has in
+            -- memory loads INSIDE the asking: OnModelLoaded came, the flat
+            -- picture took the model's place and let go of the model
+            -- (`m.wants` nil), and this function, back from the asking,
+            -- read that as "the game would not show it" and drew the
+            -- emblem over the flat picture. On the saved file of the day:
+            -- "the game would not show it" 7, never explained until now.
+            if av.flatOf then return "flat", "model" end
             if not m.by then m.wants = nil end
         end
         if m.wants then

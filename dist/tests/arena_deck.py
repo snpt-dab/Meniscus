@@ -15855,6 +15855,14 @@ flog = MinimalUIDB.arenafacelog; logged = { #flog > 6 and #flog <= 60, false, fa
 for _, l in ipairs(flog) do if l:match("^[%d%.]+ c%d+ asked by id: it said %d+ before, %d+ shown, %d+ cleared, %d+ asked$") then logged[2] = true end; if l:find("as before the asking: not taken", 1, true) then logged[3] = true end; if l:find(": the flat picture asked by 55", 1, true) then logged[4] = true end end
 for i = 1, 70 do AR.FaceLog("x") end; logged[5] = #MinimalUIDB.arenafacelog; MinimalUIDB.arenafacelog = nil
 mdl.Show = realShow
+-- the report of 0.1.1200: a creature the game has in memory is there INSIDE the asking
+faceRec2 = {}; for k, v in pairs(MinimalUIDB.arenaface) do faceRec2[k] = v end
+MinimalUIDB.arenadisp = nil; av.flatOf = nil; mdl.wants = nil; S.pin = c1.u; AR:Refresh(); arrive(77)
+realCre = mdl.SetCreature; mdl.SetCreature = function(self, id) realCre(self, id); arrive(66) end
+ref0 = fnote("a creature: the game would not show it"); S.pin = c2.u; AR:Refresh()
+atOnce = { av.flat.shown, av.flat.portrait, av.emblem.shown, mdl.shown, av.lip.shown, av.how, MinimalUIDB.arenadisp[c2.id], fnote("a creature: the game would not show it") - ref0 }
+AR:Refresh(); atOnce[9], atOnce[10], atOnce[11] = av.emblem.shown, av.flat.shown, av.how
+mdl.SetCreature = realCre; MinimalUIDB.arenaface = faceRec2; MinimalUIDB.arenafacelog = nil
 DSP[103], DSP[105] = keep103, keep105; MinimalUIDB.arenadisp = nil; av.flatOf = nil; S.pin = c1.u; AR:Refresh()
 rec = {}; for k, v in pairs(MinimalUIDB.arenaface) do rec[#rec + 1] = k .. "=" .. v end; table.sort(rec); rec = table.concat(rec, "; ")
 -- roam: the zone you stand in first, how much of a zone is held
@@ -15970,6 +15978,8 @@ check('161j5 turned to the model (the command, or the switch off, or a game that
 check('161j7 A MODEL ASKED FOR A NEW CREATURE GOES ON GIVING THE NUMBER OF THE ONE BEFORE until the new one has loaded, and one that was put away under the flat picture announces its old creature as loaded when it is shown again (seen on 0.1.1198 and 0.1.1199: every page showed the face of the card opened before it): a number it said before the asking is never taken or kept, at the asking, at a Refresh, at an asking again or when it says it has loaded, and the model shows meanwhile; once it gives another its creature has that and the flat picture is its own; the first card\'s is still its own; of two creatures of one look after one another the second keeps the model; the record counts which and the steps are written down, sixty at most',
       l145('stale', 19, le1) == [77, 77, False, False, True, True, True, True, True, True, 55, 55, 77, False, 77, False, False, True, True] and le1('staleRec') == '3/4' and l145('logged', 5, le1) == [True, True, True, True, 60],
       (l145('stale', 19, le1), le1('staleRec'), l145('logged', 5, le1)))
+check('161j8 A CREATURE THE GAME HAS IN MEMORY IS THERE INSIDE THE ASKING (seen on 0.1.1200: the right face under the plain emblem): the flat picture shows, with no emblem over it, no model and no lip, and it is not counted as a refusal; nor at the next Refresh',
+      l145('atOnce', 11, le1) == [True, 66, False, False, False, 'a creature: the flat picture (by the number its model gave)', 66, 0, False, True, 'a creature: the flat picture (by a number a model gave before)'], l145('atOnce', 11, le1))
 check('161j6 a player\'s card: its class\'s emblem in the class\'s colour, no model and no flat picture; a card with no number to ask by: a plain emblem; the record counts every road',
       l145('face7', 8, le1) == ["a player's card: its class's emblem", False, True, 'emblem_MAGE', 0.4, 0.5, False, False] and l145('face8', 4, le1) == ['a creature: no number to ask by', False, True, False]
       and all(k in le1('rec') for k in ("a creature: its head, a model (by the creature's number)=", 'a creature: its head, a model (by its display number)=', "a creature: the flat picture (by the book's display number)=", 'a creature: the flat picture (by a number a model gave before)=1', 'a creature: the game would not show it=', "a player's card: its class's emblem=1", 'a creature: no number to ask by=1')),

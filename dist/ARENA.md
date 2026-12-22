@@ -104,6 +104,28 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE PLAIN EMBLEM OVER A RIGHT FLAT PICTURE: THE MODEL WAS THERE INSIDE THE
+  ASKING (0.1.1201; tag `stage/before-face-emblem-over`). SEEN on 0.1.1200,
+  with pictures of two pages, each the card's OWN face (so 0.1.1200's
+  rule holds: no longer the card's before) under the plain emblem: "it
+  seems to be working better, but there's the "no portrait" icon still
+  showing for most of them". The saved file was still of 0.1.1199 (no
+  reload since), so `arenafacelog` was not there to read; what it did
+  hold: "a creature: the game would not show it" 7, unexplained since
+  0.1.1198, and "the flat picture took a model's place" 10 against "the
+  flat picture (by the number its model gave)" 2. READ in the code: a
+  creature the game has in memory loads INSIDE the asking; OnModelLoaded
+  comes there, the flat picture takes the model's place and lets go of
+  the model (`m.wants` nil); `AR.FaceShow`, back from the asking, took
+  the nil for a refusal and drew the emblem over the flat picture (and
+  counted "would not show it"). Now it looks whether the flat picture is
+  up right after the asking. That the load really is inside the asking is
+  REASONED from those counts and the code, not read off a log:
+  `arenafacelog` of a session on this version settles it ("... N asked"
+  equal to the creature's own number in the asking's line). LESSON, the
+  stand-in again: its model never arrived inside the asking; 161j8 is a
+  model that does. Tests: 1668 checks; 2 bugs put back, 1 fails a check,
+  1 changes nothing that shows (which word of two that read the same).
 - THE FLAT PICTURE, STILL THE CARD'S BEFORE: A NUMBER THE MODEL SAID BEFORE
   THE ASKING IS NOT TAKEN (0.1.1200; tag `stage/before-face-old-number`;
   `m.old`, `AR.FaceSays`, `AR.FaceLog`, `MinimalUIDB.arenafacelog`). SEEN
