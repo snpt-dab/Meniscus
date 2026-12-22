@@ -176,6 +176,8 @@ check('2b the first takes what it needs of the ore: 12 of 20', p[0]['mats'] == [
 check('2c the second gets what is left, 8 of 10, never the 20 again',
       (10, 8, 10, 2, 40, 9) in p[1]['mats'], p[1])
 check('2d its other material: 1 of 5, the bank\'s said', (11, 1, 5, 4, 5, 0) in p[1]['mats'], p[1])
+tot = [(t.item, t.have, t.need, t.short, t.bank or 0, t.others or 0) for t in ev('PN.Totals()').values()]
+check('2d2 the total: the ore of both added up, 20 of 22, and the stone', tot == [(10, 20, 22, 2, 40, 9), (11, 1, 5, 4, 5, 0)], tot)
 check('2e ready only with everything in hand', p[0]['ready'] is True and p[1]['ready'] is False, p)
 check('2f the bank and the others are said only for what is short', p[0]['mats'][0][4:] == (0, 0), p[0])
 check('2g others: this realm\'s, bags and bank, never your own nor another realm\'s', ev('PN.Others(10)') == 9, ev('PN.Others(10)'))
@@ -188,6 +190,12 @@ check('2k nothing more of the stone', ev('PN.Short(11)') == (0, 0), ev('PN.Short
 lua.execute('BAGS = { [10] = 22, [11] = 9 }')
 p = plan()
 check('2l everything in hand: both ready', [x['ready'] for x in p] == [True, True], p)
+tot = [(t.item, t.have, t.need, t.short, t.bank or 0, t.others or 0) for t in ev('PN.Totals()').values()]
+check('2l2 the total then: all of it held, no word of bank or others', tot == [(10, 22, 22, 0, 0, 0), (11, 5, 5, 0, 0, 0)], tot)
+lua.execute('BAGS = { [10] = 22, [11] = 2 }')
+plan()
+tot = [(t.item, t.short) for t in ev('PN.Totals()').values()]
+check('2l3 what is short leads the total', tot == [(11, 3), (10, 0)], tot)
 lua.execute('PN.Clear(); PN.Pin(777, 2)')
 p = plan()
 check('2m a recipe not on file: shown, not known, not ready, no materials',
@@ -283,7 +291,9 @@ check('5h no pill to face: no fault', True)
 lua.execute('P = CreateFrame("Frame"); P:SetSize(240, 180); HOLD = PN.Build(P, 22); V = PN.view')
 check('6a the list is made hidden, once', ev('HOLD.shown') is False and ev('PN.Build(P, 22) == HOLD'))
 def rows():
-    return [(r.fs.text, r.pinID, r.item, r.dot.shown) for r in ev('V.rows').values() if r.shown]
+    return [(r.fs.text, r.pinID, r.item, r.dot.shown) for r in ev('V.rows').values() if r.shown and not r.total]
+def totals():
+    return [(r.fs.text, r.pinID, r.item, r.dot.shown) for r in ev('V.rows').values() if r.shown and r.total]
 lua.execute('BAGS = { [10] = 9, [11] = 0 }; PN.Clear(); runTimers(); HOLD:Show()')
 r = rows()
 check('6b shown with nothing pinned: one line saying so', len(r) == 1 and r[0][0] == 'No recipes pinned.' and r[0][1] is None, r)
@@ -296,6 +306,12 @@ check('6f a material in hand: dim, have and need, its name', '8/8' in r[1][0] an
 check('6g a short one: have and need, and where more lies', '1/4' in r[3][0] and 'bank 40' in r[3][0] and 'alts 9' in r[3][0], r[3])
 check('6h the other short one', '0/2' in r[4][0] and 'Rough Stone' in r[4][0] and 'bank 5' in r[4][0] and 'alts' not in r[4][0], r[4])
 check('6i a material\'s picture is written into its line', '|T1010:' in r[1][0], r[1])
+t = totals()
+check('6i2 two pins: a total on top, a heading and a line a material', len(t) == 3 and t[0][0] == 'TOTAL' and t[0][2] is None, t)
+check('6i3 the ore of both recipes together, 9 of 12, and where more lies', '9/12' in t[1][0] and 'Copper Ore' in t[1][0] and 'bank 40' in t[1][0] and 'alts 9' in t[1][0] and t[1][2] == 10, t[1])
+check('6i4 the stone, 0 of 2', '0/2' in t[2][0] and 'Rough Stone' in t[2][0], t[2])
+check('6i5 a total line is no pin and has no mark', all(x[1] is None and x[3] is False for x in t), t)
+check('6i6 the total stands over the recipes', [bool(r.total) for r in ev('V.rows').values() if r.shown][:4] == [True, True, True, False])
 check('6j the list is as tall as its lines', ev('V.total') > 5 * 12 and ev('V.content.h') == ev('V.total'), ev('V.total'))
 # a line clicked
 lua.execute('for _, r in ipairs(V.rows) do if r.shown and r.pinID == 502 then r.scripts.OnClick(r, "RightButton") end end; runTimers()')
@@ -312,7 +328,8 @@ r = rows()
 check('6o the bags changed: the list is made again, both ready', r[0][3] is True and r[2][3] is True and '4/4' in r[3][0], r)
 # hidden: nothing drawn until it is seen
 lua.execute('HOLD:Hide(); BAGS = { [10] = 0 }; fire("BAG_UPDATE_DELAYED"); runTimers()')
-check('6p hidden: not drawn, owed', ev('PN.stale') is True and '8/8' in ev('V.rows[2].fs.text'), ev('V.rows[2].fs.text'))
+check('6o2 and the total: all of it', '12/12' in totals()[1][0] and '2/2' in totals()[2][0], totals())
+check('6p hidden: not drawn, owed', ev('PN.stale') is True and '12/12' in ev('V.rows[2].fs.text'), ev('V.rows[2].fs.text'))
 lua.execute('HOLD:Show()')
 r = rows()
 check('6q seen again: drawn', ev('PN.stale') is False and '0/8' in r[1][0] and r[0][3] is False, r)
@@ -325,7 +342,9 @@ check('6s it came: named', 'Copper Ore' in rows()[1][0] and ev('PN.waiting') is 
 # a fault in the drawing costs the list, not the game
 lua.execute('KEEPFILL = V.fill; V.fill = function() error("boom") end; MinimalUIDB.pinfail = nil; PN.Fill()')
 check('6t a fault while drawing is written down, not raised', 'boom' in (ev('MinimalUIDB.pinfail') or ''), ev('MinimalUIDB.pinfail'))
-lua.execute('V.fill = KEEPFILL; PN.Clear(); runTimers()')
+lua.execute('V.fill = KEEPFILL; PN.Clear(); PN.Pin(502, 3); runTimers()')
+check('6t2 one pin alone: no total (it would say the same twice)', totals() == [] and len(rows()) == 3, (totals(), rows()))
+lua.execute('PN.Clear(); runTimers()')
 # the wheel
 lua.execute('for i = 1, 30 do PN.Pin(500 + i, 1) end; runTimers(); HOLD.scripts.OnMouseWheel(HOLD, -1)')
 check('6u a long list moves with the wheel, and not past its end', 0 < ev('V.offset') <= ev('V.total') - 158, ev('V.offset'))
@@ -340,7 +359,10 @@ lua.execute('SAID = {}; ns.commands.pins("")')
 check('7a nothing pinned: says so', len(ev('SAID')) == 1 and 'no recipes pinned' in ev('SAID[1]'), ev('SAID[1]'))
 lua.execute('BAGS = { [10] = 8 }; PN.Pin(501, 2); PN.Pin(502, 1); PN.Dirty(); SAID = {}; ns.commands.pins("")')
 said = list(ev('SAID').values())
-check('7b a line a recipe, with what it has and needs', len(said) == 2 and '8/8 Copper Ore' in said[0] and '(ready)' in said[0]
+check('7b2 and the total after them', len(said) == 3 and said[2].endswith('total: 8/10 Copper Ore, 0/1 Rough Stone'), said)
+lua.execute('PN.Unpin(502); PN.Dirty(); SAID = {}; ns.commands.pins(""); PN.Pin(502, 1)')
+check('7b3 one pin: no total line', len(ev('SAID')) == 1, list(ev('SAID').values()))
+check('7b a line a recipe, with what it has and needs', len(said) >= 2 and '8/8 Copper Ore' in said[0] and '(ready)' in said[0]
       and '0/2 Copper Ore' in said[1] and '0/1 Rough Stone' in said[1] and '(ready)' not in said[1], said)
 lua.execute('SAID = {}; ns.commands.pins("clear")')
 check('7c clear: unpinned', book() == [] and 'cleared' in ev('SAID[1]'), book())

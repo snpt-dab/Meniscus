@@ -188,6 +188,11 @@ end
 --     mats = { { item, need, have, short, bank, others } } }
 -- have: what of your bags goes to THIS pin, never more than it needs; the
 -- pins are served in the order pinned. Materials still short come first.
+-- What is still short comes first, in a pin's materials and in the total.
+local function shortFirst(a, b)
+    if (a.short > 0) ~= (b.short > 0) then return a.short > 0 end
+    return a.item < b.item
+end
 -- Asked for often (a tooltip asks at every drawing): the answer is kept
 -- for PN.KEEP seconds, and until something changes (PN.Dirty).
 PN.KEEP = 1
@@ -217,16 +222,36 @@ function PN.Plan(count)
                     pin.mats[#pin.mats + 1] = m
                 end
             end
-            table.sort(pin.mats, function(a, b)
-                if (a.short > 0) ~= (b.short > 0) then return a.short > 0 end
-                return a.item < b.item
-            end)
+            table.sort(pin.mats, shortFirst)
             out[#out + 1] = pin
         end
     end
     if own then PN.cache, PN.cacheAt = out, GetTime() end
     return out
 end
+-- (0.1.1216) The player: "also need a "total" materials for all pinned items
+-- so i can see how many of a thing to get to satisfy all pinned crafts".
+-- Every material of every pin added up: { item, need, have, short, bank,
+-- others }, what is short first. The list shows it on top from two pins on
+-- (with one pin it would say that pin's own lines twice).
+function PN.Totals(plan)
+    local out, by = {}, {}
+    for _, pin in ipairs(plan or PN.Plan()) do
+        for _, m in ipairs(pin.mats) do
+            local t = by[m.item]
+            if not t then
+                t = { item = m.item, need = 0, have = 0, short = 0 }
+                by[m.item] = t
+                out[#out + 1] = t
+            end
+            t.need, t.have, t.short = t.need + m.need, t.have + m.have, t.short + m.short
+            if m.short > 0 then t.bank, t.others = m.bank, m.others end
+        end
+    end
+    table.sort(out, shortFirst)
+    return out
+end
+PN.TOTAL_FROM = 2 -- pins before the total is shown
 -- How many more of an item the pins need beyond what you carry, and for how
 -- many recipes.
 function PN.Short(item, count)
@@ -363,7 +388,7 @@ function PN.Build(P, tabH)
             b:SetScript("OnLeave", function(self) self.fs:SetAlpha(1); GameTooltip:Hide() end)
             V.rows[V.used] = b
         end
-        b.pinID, b.item, b.title = nil, nil, nil
+        b.pinID, b.item, b.title, b.total = nil, nil, nil, nil
         b.dot:Hide()
         b:Show()
         return b
@@ -392,6 +417,21 @@ function PN.Build(P, tabH)
             local b = take()
             b.fs:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
             put(b, 11, false, "No recipes pinned.", 0, 4)
+        end
+        -- Everything the pins need together, on top.
+        local totals = #plan >= PN.TOTAL_FROM and PN.Totals(plan) or nil
+        if totals and #totals > 0 then
+            local h = take()
+            h.total = true
+            h.fs:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+            put(h, 9, true, "TOTAL", 0, 3)
+            for _, m in ipairs(totals) do
+                local r = take()
+                r.item, r.total = m.item, true
+                r.fs:SetTextColor(T.text[1], T.text[2], T.text[3])
+                put(r, 11, false, PN.MatWords(m, PN.ItemName(m.item), C_Item and call(C_Item.GetItemIconByID, m.item)), 0, PN.ROW_GAP)
+            end
+            yy = yy + 8
         end
         for i, pin in ipairs(plan) do
             if i > 1 then yy = yy + 6 end
@@ -505,5 +545,12 @@ ns.commands.pins = function(rest)
             parts[#parts + 1] = m.have .. "/" .. m.need .. " " .. (PN.ItemName(m.item) or ("item " .. m.item))
         end
         ns:Print("Pins: " .. (pin.name or ("recipe " .. pin.id)) .. " x" .. pin.n .. (pin.ready and " (ready)" or "") .. ": " .. table.concat(parts, ", "))
+    end
+    if #plan >= PN.TOTAL_FROM then
+        local parts = {}
+        for _, m in ipairs(PN.Totals(plan)) do
+            parts[#parts + 1] = m.have .. "/" .. m.need .. " " .. (PN.ItemName(m.item) or ("item " .. m.item))
+        end
+        if #parts > 0 then ns:Print("Pins: total: " .. table.concat(parts, ", ")) end
     end
 end

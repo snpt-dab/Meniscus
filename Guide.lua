@@ -268,7 +268,7 @@ ns.GUIDE = {
           "A recipe with a padlock on its row makes something that binds to you the moment it is made: you can't trade, mail or auction it, so you can't make it for anyone else. Its card says so in an amber band, and Create asks first, once per recipe each session. In another crafter's list it means they can't make it for you.",
           icon = "micro_bound", page = "professions" },
         { "Pinned recipes",
-          "Pin, beside Create, keeps a recipe in the Pins tab of the console's right panel with what it still needs, so you can gather with the window shut. Click for one more, right-click for one less; making it counts it down.",
+          "Pin, beside Create, keeps a recipe in the Pins tab of the console's right panel with what it still needs, so you can gather with the window shut. With two or more, a total of every material stands on top. Click for one more, right-click for one less; making it counts it down.",
           cmd = "/men pins", page = "professions" },
         { "Skill notices",
           "A pill for each skill-up, one when a profession is within five points of its cap, and a warning when it can't rise until you train.",

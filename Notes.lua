@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1216] = {
+        "Pins: with two or more recipes pinned, the list begins with a total of every material across all of them.",
+    },
     [1215] = {
         "The right panel's auto tab shows your pinned recipes out of a fight while anything is pinned, and the objectives when nothing is.",
     },
