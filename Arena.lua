@@ -8553,7 +8553,7 @@ local PANEL_H = HEAD + PH * AR.ROW + GAP * (AR.ROW - 1) + UNDER_H + PAD
 AR.LAYERS = (not ns.CURIOS_LAYERS_OFF) and {
     rail = 40, btn = 32, gap = 6, icon = 16, row = 36,
     views = { { key = "cards", word = "Cards", icon = "micro_collection" }, { key = "inv", word = "Inventory", icon = "micro_store" },
-        { key = "plans", word = "Plans", icon = "micro_talent" }, { key = "free", word = "Roam", icon = "micro_journal" },
+        { key = "plans", word = "Plans", icon = "micro_talent" }, { key = "free", word = "Roam", icon = "micro_pointer" },
         { key = "runs", word = "Expeditions", icon = "micro_flight" } },
     -- (0.1.1194: a zone's row, of free play or of a mission, is `row2` high and
     -- has the zone's picture behind it at `pic`, where there is one)
@@ -14634,7 +14634,8 @@ function AR.PageSectAt(p)
     local artH, statsH = plain(p.artH) and p.artH or 150, plain(p.sboxH) and p.sboxH or 138
     local abilH, foot = plain(p.abilH) and p.abilH or 167, plain(p.footH) and p.footH or 44
     local o = { art = L.top, load = L.top }
-    o.stats = o.art + artH + 12
+    -- (0.1.1202: no picture's box unless `L.art`; the stats start the page)
+    o.stats = o.art + (L.art and (artH + 12) or 0)
     o.notes = o.stats + statsH + 10
     o.skills = o.notes + L.notes + 10
     o.skillsH = max(60, floor(H - o.skills - 10 - foot))
@@ -15078,12 +15079,26 @@ function AR.PageSectMake()
     for _, f in ipairs({ p.xpTrack, p.vig, p.tierRow }) do
         if f then f:SetWidth(p.xpW) end
     end
-    place(p.art, at.art)
+    -- THE CARD'S BIG PICTURE IS GONE FROM ITS PAGE (0.1.1202; `AR.LAYERS.art`
+    -- true: back, as before). The player, the round's flat picture
+    -- working: "i don't know that we need the animated full body portrait
+    -- on the card panel, the size is odd (landscape) and it doesn't do
+    -- much for the panel, and more often than not the top of the head is
+    -- out of frame." The box is kept, under a holder that never shows (so
+    -- everything that reaches for it finds it); the stats stand where it
+    -- stood, and what the card has practised has the room it had.
+    if L.art then
+        place(p.art, at.art)
+    else
+        p.artAway = CreateFrame("Frame", nil, p)
+        p.artAway:Hide()
+        p.artAway.held = {}
+    end
     place(p.sbox, at.stats)
     place(p.abox, at.load)
     place(p.rbox, at.plan)
     p.planAt = at.plan
-    AR.RailHold(sect.card, p.art)
+    AR.RailHold(L.art and sect.card or p.artAway, p.art)
     AR.RailHold(sect.card, p.sbox)
     if p.kbox then AR.RailHold(sect.card, p.kbox) end
     AR.RailHold(sect.plan, p.abox)

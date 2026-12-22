@@ -104,6 +104,25 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- THE CARD'S BIG PICTURE IS GONE FROM ITS PAGE; ROAM'S EMBLEM IS AN ARROW
+  (0.1.1202; tag `stage/before-page-art-gone`; `AR.LAYERS.art`,
+  `p.artAway`). The player, once the round's flat picture worked: "i
+  don't know that we need the animated full body portrait on the card
+  panel, the size is odd (landscape) and it doesn't do much for the
+  panel, and more often than not the top of the head is out of frame."
+  The box (`p.art`, with its model, emblem and the turning's parts) is
+  still MADE, and held by a frame that never shows (`p.artAway`), so
+  everything that reaches for it finds it; `AR.PageSectAt` starts the
+  stats at the page's top (`L.top`) and what the card has practised has
+  the 162 the picture and its gap took. `AR.LAYERS.art = true` is the
+  way back. NOT done: taking the box's code out (wait for the player's
+  word that it stays gone). And: "the "Roam" compass icon reads more
+  like a cancel ghostbusters icon": it was `micro_journal` (a ring with
+  a bar across). Now `micro_pointer`, a heading arrow, CLAUDE'S pick
+  from the pictures there are (a new one is the main thread's to draw:
+  `dist/icons.py`); the same picture is the face of "By hand" in the
+  turn's dropdown, never on screen beside it. Tests: 1668 checks; 4
+  bugs put back, each fails a check.
 - THE PLAIN EMBLEM OVER A RIGHT FLAT PICTURE: THE MODEL WAS THERE INSIDE THE
   ASKING (0.1.1201; tag `stage/before-face-emblem-over`). SEEN on 0.1.1200,
   with pictures of two pages, each the card's OWN face (so 0.1.1200's
