@@ -15726,6 +15726,7 @@ AR:PageSect("plan"); n1 = #sp1.r; c1r = #c1.r; c2sp = c2.sp
 pk = pclick(1); who = AR.RuleWho()
 ed = { pk, S.planEdit == sp1.id, AR.PageSectNow(), P.rows[1].shown, P.rows[2].shown, P.none.shown, P.new.shown, P.back.shown, box.parent == P, box.point[1], box.point[4], box.point[5], box.shown, box.seat,
   AR.RuleCount() == n1, who.plan, who.sp == sp1.id, c2.sp == c2sp, box.flevel == P.flevel + 2 }
+ed_scale = box.scale
 function plabels() local out = {}; for _, o in ipairs(box.plan.opts.options()) do out[#out + 1] = o.key .. "=" .. o.label end; return table.concat(out, "|") end
 menu = { plabels() == "p" .. sp1.id .. "=" .. sp1.n .. "  2|name=Rename|drop=Delete", box.plan.opts.get() == "p" .. sp1.id, AR.SharedPick("own"), AR.SharedPick("new"), AR.SharedPick("p" .. sp2.id), who.sp == sp1.id, c2.sp == c2sp, #a.shared }
 -- its lines are the plan's own: a line added, the order, a line taken out
@@ -15740,6 +15741,11 @@ AR.AbilNew(a, miss); AR:Refresh(); _, wf = AR.RuleWho(); own0[#own0 + 1] = AR.Ha
 -- renamed there
 kn = AR.SharedPick("name"); NB = box.nameBox; NB:SetText("Opener"); NB.scripts.OnEnterPressed(NB); ren = { kn, sp1.n, box.plan.opts.options()[1].label }; AR.SharedName(a, sp1.id, "Plan 1")
 -- back; Strategy on the page; another list
+-- the report of 0.1.1203: in the game the page is 340 wide and the box 316, wider than the list's panel (289)
+P.back.onClick(); wide0 = box.w; box.w = 316; pclick(1)
+wideFit = { box.scale, box.fit == box.scale, math.abs(box.w * box.scale - (289 - 8)) < 0.001, math.abs(box.point[4] * box.scale - 4) < 0.001, math.abs(box.point[5] * box.scale + 28) < 0.001, box.point[4] * box.scale >= 0, (box.point[4] + box.w) * box.scale <= 289 }
+P.back.onClick(); wideBack = { box.scale, box.fit == nil, box.point[4] == home[2] }; box.w = wide0; pclick(1)
+planIn0 = AR.LAYERS.planIn; AR.LAYERS.planIn = nil; P.back.onClick(); box.w = 316; pclick(1); wideOld = { box.scale, box.point[4] }; P.back.onClick(); box.w = wide0; AR.LAYERS.planIn = planIn0; pclick(1)
 P.back.onClick(); pback = { S.planEdit == nil, P.rows[1].shown, P.new.shown, P.back.shown, box.parent == home[1], box.point[4] == home[2], box.point[5] == home[3], box.flevel == home[4], box.seat == nil, (AR.RuleWho()) == c2, AR.RuleCount() == #AR.RuleList(c2, AR.OfCard(c2, 1)) }
 pclick(1); AR:PageSect("plan"); shut1 = { S.planEdit == nil, box.parent == home[1], AR.PageSectNow() }
 AR:PageSect("card"); pclick(2); click("cards"); shut2 = { S.planEdit == nil, box.parent == home[1] }
@@ -15947,6 +15953,9 @@ check('161f THE SAVED PLANS: "None" with none; then a row each with its name, ho
 check('161g A PLAN OPENED IN THE LIST: a click on its row puts the plan box into the list\'s panel with the plan\'s own lines, the rows away, "Back" where "+" was; the page turns from Strategy to Card and no card changes plan',
       l145('pills0', 7, le1) == ['+', True, 'Back', False, 'TOPRIGHT', -12, True]
       and l145('ed', 19, le1) == [True, True, 'card', False, False, False, False, True, True, 'TOPLEFT', 6, -28, True, 'plans', True, True, True, True, True], (l145('pills0', 7, le1), l145('ed', 19, le1)))
+check('161g1 THE PLAN BOX FITS THE LIST\'S PANEL at the game\'s own widths (seen on 0.1.1203: the box over the menu\'s buttons and past the panel\'s right edge): drawn smaller there, four in from each side, under the heading; at its own size on the page again; one that fits is not made smaller; the switch off: as before, 14 over each side',
+      le1('ed_scale') == 1 and abs(le1('wideFit[1]') - 281 / 316) < 1e-6 and l145('wideFit', 7, le1)[1:] == [True] * 6 and l145('wideBack', 3, le1) == [1, True, True] and l145('wideOld', 2, le1) == [1, -14],
+      (le1('ed_scale'), l145('wideFit', 7, le1), l145('wideBack', 3, le1), l145('wideOld', 2, le1)))
 check('161g2 its menu there has its name, Rename and Delete, and takes nothing else; a line added, the order and a line taken out change the plan itself (every card set to it), never a card\'s own; renamed there',
       l145('menu', 8, le1) == [True, True, False, False, False, True, True, 2] and l145('added', 7, le1) == [True, True, True, 1, True, True, True] and l145('ren', 3, le1) == ['name', 'Opener', 'Opener  2'],
       (l145('menu', 8, le1), l145('added', 7, le1), l145('ren', 3, le1)))

@@ -104,6 +104,23 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- A PLAN OPEN IN THE LIST LAY OVER THE MENU'S BUTTONS: THE BOX IS MADE TO
+  FIT (0.1.1204; tag `stage/before-plan-box-fits`; `AR.LAYERS.planIn` 4,
+  `box.fit`). SEEN on 0.1.1203 with a picture: "is the Plans "new plan"
+  panel supposed to have some odd bleed-through from the buttons behind
+  it on the left?" READ: `AR.PlanSync` puts the PAGE'S plan box in the
+  middle of the list's panel; the page is 340 wide in the game
+  (`AR.PAGE_WIDE`), the box 316, the panel 289: 14 over each side, over
+  the menu at the left. 0.1.1195's check passed because the test's page
+  is 300 wide (PAGE_WIDE is put away for the whole run: line 377), where
+  the box fits with 6 to spare: THE STAND-IN LESSON AGAIN, as a width.
+  Now the box is drawn smaller in the list (`SetScale`: the panel less
+  `planIn` each side, over the box's own width; 0.89 in the game), its
+  place worked out in its own units, and at scale 1 on the page again.
+  CLAUDE'S: that it is made smaller, not its lines laid out anew for a
+  narrower box (a line with a condition has little room to give). The
+  text in it is a ninth smaller there than on the page. 161g1 sets the
+  box to the game's 316; 5 bugs put back, each fails a check. UNSEEN.
 - DUROTAR'S PICTURE (0.1.1203; tag `stage/before-bg-durotar`). A sixth
   shot from the player (cracked red earth, rocks, a great tree in a
   violet haze): `curio_bg.py` with `0.5 56 xoff=0.42` (the tree whole at

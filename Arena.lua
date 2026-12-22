@@ -8560,7 +8560,7 @@ AR.LAYERS = (not ns.CURIOS_LAYERS_OFF) and {
     row2 = 52, pic = 0.75,
     band = 92, disc = 64, strip = 104, top = 186, notes = 124,
     sects = { { key = "card", word = "Card", icon = "micro_character" }, { key = "plan", word = "Strategy", icon = "micro_talent" } },
-    here = true, held = true, boss = true, bust = true, flat = true,
+    here = true, held = true, boss = true, bust = true, flat = true, planIn = 4,
 } or nil
 local DECK_X, DECK_PW = SIDE + (AR.LAYERS and AR.LAYERS.rail or 0), PAD + DECK_W + PAD
 -- THE ABILITY TRAY (0.1.1001). The player, of abilities kept in a menu: "i'd
@@ -14411,7 +14411,26 @@ function AR.PlanSync(R)
             box.pageLv = (okL and plain(lv)) and lv or nil
             box:SetParent(P)
             box:ClearAllPoints()
-            box:SetPoint("TOPLEFT", P, "TOPLEFT", floor((DECK_PW - (AR.PageW() - PAGE_PAD * 2)) / 2), -HEAD)
+            -- THE PLAN BOX IS MADE TO FIT THE LIST'S PANEL (0.1.1204;
+            -- `AR.LAYERS.planIn`, nil: at its own size, as before). SEEN
+            -- on 0.1.1203 with a picture, the box over the menu's buttons
+            -- at the left and past the panel's edge at the right: "is the
+            -- Plans "new plan" panel supposed to have some odd
+            -- bleed-through from the buttons behind it on the left?" READ:
+            -- the box is the PAGE'S (316 wide since the page is 340,
+            -- AR.PAGE_WIDE) put in the middle of a panel 289 wide: 14 over
+            -- each side. The test's page was 300 wide, where it fits. Now
+            -- the box is drawn smaller there (its scale: the panel's
+            -- width less `planIn` on each side, over the box's own) and at
+            -- its own size again on the page. That it is made smaller and
+            -- not its lines laid out anew: Claude's.
+            local okW, bw = pcall(box.GetWidth, box)
+            bw = (okW and plain(bw) and bw > 0) and bw or (AR.PageW() - PAGE_PAD * 2)
+            local room = DECK_PW - 2 * (plain(AR.LAYERS.planIn) and AR.LAYERS.planIn or 0)
+            local k = (plain(AR.LAYERS.planIn) and bw > room) and room / bw or 1
+            box.fit = k
+            pcall(box.SetScale, box, k)
+            box:SetPoint("TOPLEFT", P, "TOPLEFT", floor((DECK_PW - bw * k) / 2) / k, -HEAD / k)
             box:SetFrameLevel(P:GetFrameLevel() + 2)
             box.seat = "plans"
         end
@@ -14424,6 +14443,8 @@ function AR.PlanSync(R)
     elseif box.seat == "plans" then
         box:SetParent(p.sect.plan)
         box:ClearAllPoints()
+        box.fit = nil
+        pcall(box.SetScale, box, 1)
         box:SetPoint("TOPLEFT", p, "TOPLEFT", PAGE_PAD, -(p.planAt or 0))
         if box.pageLv then pcall(box.SetFrameLevel, box, box.pageLv) end
         box.seat = nil
