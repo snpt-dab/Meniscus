@@ -252,7 +252,11 @@ AR.TIERS = {
 -- of 1 in 40 / 30 / 25 / 20: "1 in 30"; of the others: "NPC talks = 1 in
 -- 45". An elite goes with a kill, as ever; a rare spawn and a boss are as
 -- they were.
-AR.DROP = { kill = 1 / 30, talk = 1 / 45, friend = 0.25 }
+-- A NORMAL KILL 1 IN 35 (0.1.1208). The player, a version later: "set kill
+-- to 1 in 35 please for normal kills". An ELITE stays at 1 in 30 (read
+-- from "for normal kills": Claude's reading), so it is no longer found
+-- "as often as anything" but a little more often.
+AR.DROP = { kill = 1 / 35, talk = 1 / 45, friend = 0.25 }
 -- A RARE SPAWN: 1 in 4 (0.1.978; 1 in 12 before). The player: "let's
 -- make rare spawns have a 25% card drop chance". A rare elite is a rare
 -- spawn too and goes with it (Claude's reading). NOT asked and not

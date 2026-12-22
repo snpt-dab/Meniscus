@@ -815,11 +815,11 @@ check('7n the deck as listed: in the order found, a spent card in its place', al
 
 # 8. Finding cards.
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); PRINTS = {}; AR.ABIL_DROP = { kill = 0 }')
-ex('k1 = AR.KillRoll(10, fixed(0.5)); k2 = AR.KillRoll(10, fixed(1 / 30)); k3 = AR.KillRoll(10, fixed(1 / 30 - 0.001))')
-check('8a a kill is a chance of one in thirty (one in fifty before; "for a collection game this seems just a little undertuned", and of the numbers offered: "1 in 30")', ev('AR.DROP.kill') == 1 / 30 and ev('k1') is None and ev('k2') is None and ev('k3.id') == 10 and ev('a.rolls') == 3 and ev('a.found') == 1 and ev('#a.deck') == 1 and ev('k3.lv') == 1 and ev('k3.q') is None)
+ex('k1 = AR.KillRoll(10, fixed(0.5)); k2 = AR.KillRoll(10, fixed(1 / 35)); k3 = AR.KillRoll(10, fixed(1 / 35 - 0.001))')
+check('8a a kill is a chance of one in thirty-five (one in fifty at first; "for a collection game this seems just a little undertuned", and of the numbers offered: "1 in 30"; then: "set kill to 1 in 35 please for normal kills")', ev('AR.DROP.kill') == 1 / 35 and ev('k1') is None and ev('k2') is None and ev('k3.id') == 10 and ev('a.rolls') == 3 and ev('a.found') == 1 and ev('#a.deck') == 1 and ev('k3.lv') == 1 and ev('k3.q') is None)
 check('8b and a find is said, with its tier', ev('#PRINTS') == 1 and 'Wolf' in ev('PRINTS[1]') and '/men curios' in ev('PRINTS[1]') and 'Common' in ev('PRINTS[1]'), ev('PRINTS[1]'))
 ex('e1 = AR.KillRoll(17, fixed(1 / 30)); e2 = AR.KillRoll(17, fixed(1 / 30 - 0.001)); e3 = AR.KillRoll(19, fixed(1 / 3 - 0.001)); e4 = AR.KillRoll(19, fixed(1 / 3))')
-check('8c an elite is found as often as anything and is Uncommon at least; a rare spawn one time in three (one in twelve at first, then one in four; "25% to get a rare spawn\'s card should move up to 1/3"), a rare elite the same, Rare at least; a boss as it was', ev('AR.FIND.elite.chance == AR.DROP.kill') and ev('AR.FIND.rare.chance') == 1 / 3 and ev('AR.FIND.rareelite.chance') == 1 / 3 and ev('AR.FIND.worldboss.chance') == 1 / 6 and ev('e1') is None and ev('e2.id') == 17 and ev('e2.q') == 2 and ev('e3.id') == 19 and ev('e3.q') == 3 and ev('e4') is None)
+check('8c an elite is found one time in thirty (a little more often than a normal kill since "1 in 35 ... for normal kills") and is Uncommon at least; a rare spawn one time in three (one in twelve at first, then one in four; "25% to get a rare spawn\'s card should move up to 1/3"), a rare elite the same, Rare at least; a boss as it was', ev('AR.FIND.elite.chance') == 1 / 30 and ev('AR.FIND.rare.chance') == 1 / 3 and ev('AR.FIND.rareelite.chance') == 1 / 3 and ev('AR.FIND.worldboss.chance') == 1 / 6 and ev('e1') is None and ev('e2.id') == 17 and ev('e2.q') == 2 and ev('e3.id') == 19 and ev('e3.q') == 3 and ev('e4') is None)
 check('8c2 whose card it is in a group, and the tiers\' shares, are as they were before the chances were halved', ev('AR.DROP.friend') == 0.25 and [ev('AR.TIERS[%d].share' % q) for q in (1, 2, 3, 4, 5)] == [0.60, 0.27, 0.10, 0.027, 0.003])
 ex('rolls = a.rolls; n1 = AR.KillRoll(30, fixed(0)); n2 = AR.KillRoll(-5, fixed(0)); n3 = AR.KillRoll(999, fixed(0)); n4 = AR.KillRoll(nil, fixed(0))')
 check('8d no card and no chance counted for what can\'t be a creature\'s card', ev('n1') is None and ev('n2') is None and ev('n3') is None and ev('n4') is None and ev('a.rolls == rolls'))
@@ -836,7 +836,7 @@ check('8i the next day it is a chance again, and yesterday\'s are forgotten', ev
 ex('t7 = AR.TalkRoll(10, fixed(0)); t8 = AR.TalkRoll(999, fixed(0))')
 check('8j a creature talked to can be a card too; nobody known, none', ev('t7.id') == 10 and ev('t8') is None)
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); math.randomseed(7); for i = 1, 3000 do AR.KillRoll(10) end')
-check('8k by the game\'s own dice: about one in thirty', 70 <= ev('a.found') <= 135 and ev('a.rolls') == 3000, ev('a.found'))
+check('8k by the game\'s own dice: about one in thirty-five', 58 <= ev('a.found') <= 118 and ev('a.rolls') == 3000, ev('a.found'))
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); local old = math.random; math.random = function() return 0 end; KILL(12, 11); TALK(30, "vendor"); KILL(30); math.random = old')
 check('8l the bestiary\'s word of a kill or a talk is what rolls', ev('#a.deck') == 2 and ev('a.deck[1].id') == 12 and ev('a.deck[2].id') == 30 and ev('a.rolls') == 2)
 
@@ -3370,7 +3370,7 @@ check('25h an ability levels by itself, by every USE of it in a fight (0.1.1018;
 ax('PRINTS = {}; nA, nD, rl = #a.abils, #a.deck, a.rolls; kc, ki = AR.KillRoll(10, fixed(0.5, 1 / 30 - 0.001, 0.999)); told = PRINTS[#PRINTS]; kc2, ki2 = AR.KillRoll(10, fixed(0.5, 1 / 30)); kc3, ki3 = AR.KillRoll(10, fixed(0.5, 0, 0)); kc4, ki4 = AR.KillRoll(10, fixed(0.5, 0, 0.126)); pool10 = AR.AbilPool(AR.Fighter(10, 1))')
 check('25i a kill throws for an ability apart from its throw for a card (one in thirty; one in ten of an elite, one in three of a rare, one in two of a world boss): any of the hundred, whatever the creature (the throw after the chance says whether it is one of the schools the creature leans to: 26r); it is said in the chat, and no card comes with it',
       ae('kc') is None and ae('ki.d') == 'carapace' and ae('ki.lv') == 1 and ae('told') == 'An ability! Carapace. (/men curios)' and ae('ki2') is None and ae('#pool10') > 8 and ae('ki3.d') == ae('pool10[1]') and ae('ki4.d') == ae('pool10[math.floor(0.126 * #pool10) + 1]') and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
-      and ae('AR.ABIL_DROP.kill') == 1 / 30 and ae('AR.ABIL_DROP.elite') == 1 / 10 and ae('AR.ABIL_DROP.rare') == 1 / 3 and ae('AR.ABIL_DROP.rareelite') == 1 / 3 and ae('AR.ABIL_DROP.worldboss') == 1 / 2 and ae('AR.DROP.kill') == 1 / 30, (ae('told'), ae('ki4.d')))
+      and ae('AR.ABIL_DROP.kill') == 1 / 30 and ae('AR.ABIL_DROP.elite') == 1 / 10 and ae('AR.ABIL_DROP.rare') == 1 / 3 and ae('AR.ABIL_DROP.rareelite') == 1 / 3 and ae('AR.ABIL_DROP.worldboss') == 1 / 2 and ae('AR.DROP.kill') == 1 / 35, (ae('told'), ae('ki4.d')))
 # on the page and in the tray
 ax('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank(); LY = AR.Layout; TR = win.tray; TC = TR.cards; C[1].scripts.OnClick(C[1]); pg = win.page; SL = pg.aslots; OW = pg.aown; c1 = S.cards[1]; f1 = AR.OfCard(c1, 1); nS = AR.AbilSlots(c1, f1)')
 ax('''
