@@ -15915,6 +15915,12 @@ realCre = mdl.SetCreature; mdl.SetCreature = function(self, id) realCre(self, id
 ref0 = fnote("a creature: the game would not show it"); S.pin = c2.u; AR:Refresh()
 atOnce = { av.flat.shown, av.flat.portrait, av.emblem.shown, mdl.shown, av.lip.shown, av.how, MinimalUIDB.arenadisp[c2.id], fnote("a creature: the game would not show it") - ref0 }
 AR:Refresh(); atOnce[9], atOnce[10], atOnce[11] = av.emblem.shown, av.flat.shown, av.how
+-- (0.1.1217) the crescent up over the flat picture, however it came there, goes at the next frame; over a model it stays
+lipS = av.lip.scripts.OnUpdate; lipN = fnote("the crescent stood over the flat picture: taken away"); lipM = fnote("the crescent stood with no model: taken away")
+mdl.shown = true; av.lip.shown = true; lipS(av.lip, 0.02); lipA = { lipS ~= nil, av.flat.shown, av.lip.shown, fnote("the crescent stood over the flat picture: taken away") - lipN, MinimalUIDB.arenafacelog[#MinimalUIDB.arenafacelog]:match("taken away %(flat 66, ") ~= nil }
+av.flat.shown = false; mdl.shown = true; av.lip.shown = true; lipS(av.lip, 0.02); lipA[#lipA + 1] = av.lip.shown
+mdl.shown = false; lipS(av.lip, 0.02); lipA[#lipA + 1] = av.lip.shown; lipA[#lipA + 1] = fnote("the crescent stood with no model: taken away") - lipM
+AR.LAYERS.lipWatch = nil; av.flat.shown = true; av.lip.shown = true; lipS(av.lip, 0.02); lipA[#lipA + 1] = av.lip.shown; AR.LAYERS.lipWatch = true; av.lip.shown = false
 mdl.SetCreature = realCre; MinimalUIDB.arenaface = faceRec2; MinimalUIDB.arenafacelog = nil
 DSP[103], DSP[105] = keep103, keep105; MinimalUIDB.arenadisp = nil; av.flatOf = nil; S.pin = c1.u; AR:Refresh()
 rec = {}; for k, v in pairs(MinimalUIDB.arenaface) do rec[#rec + 1] = k .. "=" .. v end; table.sort(rec); rec = table.concat(rec, "; ")
@@ -16049,6 +16055,8 @@ check('161j7 A MODEL ASKED FOR A NEW CREATURE GOES ON GIVING THE NUMBER OF THE O
       (l145('stale', 19, le1), le1('staleRec'), l145('logged', 5, le1)))
 check('161j8 A CREATURE THE GAME HAS IN MEMORY IS THERE INSIDE THE ASKING (seen on 0.1.1200: the right face under the plain emblem): the flat picture shows, with no emblem over it, no model and no lip, and it is not counted as a refusal; nor at the next Refresh',
       l145('atOnce', 11, le1) == [True, 66, False, False, False, 'a creature: the flat picture (by the number its model gave)', 66, 0, False, True, 'a creature: the flat picture (by a number a model gave before)'], l145('atOnce', 11, le1))
+check('161j9 THE CRESCENT NEVER STANDS OVER THE FLAT PICTURE ("the crescent curve shape that shows for 3d portraits is shown in front of the static portrait"): up over it, however it came there, it goes at the next frame and that is counted and written down; over a model it stays; with no model it goes; the switch off: not looked at',
+      l145('lipA', 9, le1) == [True, True, False, 1, True, True, False, 1, True], l145('lipA', 9, le1))
 check('161j6 a player\'s card: its class\'s emblem in the class\'s colour, no model and no flat picture; a card with no number to ask by: a plain emblem; the record counts every road',
       l145('face7', 8, le1) == ["a player's card: its class's emblem", False, True, 'emblem_MAGE', 0.4, 0.5, False, False] and l145('face8', 4, le1) == ['a creature: no number to ask by', False, True, False]
       and all(k in le1('rec') for k in ("a creature: its head, a model (by the creature's number)=", 'a creature: its head, a model (by its display number)=', "a creature: the flat picture (by the book's display number)=", 'a creature: the flat picture (by a number a model gave before)=1', 'a creature: the game would not show it=', "a player's card: its class's emblem=1", 'a creature: no number to ask by=1')),

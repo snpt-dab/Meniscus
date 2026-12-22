@@ -8767,7 +8767,7 @@ AR.LAYERS = (not ns.CURIOS_LAYERS_OFF) and {
     row2 = 52, pic = 0.75,
     band = 92, disc = 64, strip = 104, top = 186, notes = 124,
     sects = { { key = "card", word = "Card", icon = "micro_character" }, { key = "plan", word = "Strategy", icon = "micro_talent" } },
-    here = true, held = true, boss = true, bust = true, flat = true, planIn = 4,
+    here = true, held = true, boss = true, bust = true, flat = true, planIn = 4, lipWatch = true,
 } or nil
 local DECK_X, DECK_PW = SIDE + (AR.LAYERS and AR.LAYERS.rail or 0), PAD + DECK_W + PAD
 -- THE ABILITY TRAY (0.1.1001). The player, of abilities kept in a menu: "i'd
@@ -15097,8 +15097,39 @@ function AR.FaceMake(host, D)
         end
         lip:Hide()
         av.model, av.lip = m, lip
+        -- (while it is up it looks, every frame, whether it should be)
+        pcall(lip.SetScript, lip, "OnUpdate", function() AR.FaceLipLook(av) end)
     end
     return av
+end
+-- THE CRESCENT NEVER STANDS OVER THE FLAT PICTURE (0.1.1217;
+-- `AR.LAYERS.lipWatch`, nil: not looked at, as before). The player: "on
+-- first load of a card, the crescent curve shape that shows for 3d
+-- portraits is shown in front of the static portrait. when i click away
+-- and click back, it's gone, and only the static portrait remains, as
+-- expected." The crescent is the model's lip (`av.lip`), shown in one
+-- place (AR.FaceShow, with the model) and put away wherever the flat
+-- picture is shown (AR.FaceFlat). READ, road by road, with the day's
+-- `arenafacelog` beside it: by the code no road leaves the two up
+-- together, and the tests of every road say the same. So HOW it comes
+-- about in the game is NOT KNOWN (something the game does between the
+-- asking and the model's arriving that the stand-in does not). Not
+-- guessed at: while the lip is up it looks, every frame, and goes when
+-- the flat picture is up or the model is not; each time is counted in
+-- `arenaface` ("the crescent stood over the flat picture: taken away" /
+-- "... with no model ...") and written in `arenafacelog`: READ THEM
+-- FIRST. The lip is up only while a model shows, so the looking costs
+-- nothing once a card has its flat picture.
+function AR.FaceLipLook(av)
+    if not AR.LAYERS.lipWatch or type(av) ~= "table" or not av.lip then return false end
+    local flat = av.flat and av.flat:IsShown() and true or false
+    local gone = av.model and not av.model:IsShown() and true or false
+    if not (flat or gone) then return false end
+    av.lip:Hide()
+    local what = flat and "the crescent stood over the flat picture: taken away" or "the crescent stood with no model: taken away"
+    AR.FaceNote(what)
+    AR.FaceLog(what .. " (flat " .. tostring(av.flatOf) .. ", model wants c" .. tostring(av.model and av.model.wants) .. ")")
+    return true
 end
 -- (the model over the round, the lip over the model: asked once the
 -- round's own level is set)
