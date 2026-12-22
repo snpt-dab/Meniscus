@@ -104,6 +104,55 @@ shelf ...") and is not repeated here. Newest decisions first.
   - a pause and a step (one turn a click) beside the speed; the rules play unless the
     menu says by hand.
   Not proposed: another game's own systems (its breaks, boosts and shields).
+- ROAM AND EXPEDITIONS; THE PAGE'S FACE IS A LIVE MODEL (0.1.1196; tag
+  `stage/before-roam-expeditions`; in layers; `AR.FaceMake`, `AR.FaceShow`,
+  `AR.FaceFrame`, `AR.FaceLevels`, `AR.ZoneHeld`, `AR.RoamOrder`,
+  `AR.RoamRow`, `AR.RunsDress`, `AR.RoadRecord`, `a.roadFar`; switches in
+  `AR.LAYERS`: `here`, `held`, `boss`, `bust`). The player: "let's
+  whiteboard "Free play" into something more immersive, and perhaps
+  "Missions" into something more meaningful"; of the names and one change
+  of substance each that were offered: "Roam and Expeditions, mock it up
+  first"; shown a drawing of both lists: "Build it - also, the portrait
+  isn't working for the card panel. open to thoughts there".
+  THE WORDS: "Free play" is "Roam" and "Missions" are "Expeditions" in the
+  menu, the headings, the board's line ("Expedition: zone"), the supplies'
+  tooltips, the vigor tooltip, "The expedition is lost." and the guide. In
+  code and on file everything keeps its name (`a.mission`, `AR.ROAD`,
+  `AR:Mission`).
+  ROAM: a zone's row says "9 of 37 collected" with a thin line under it as
+  full (a creature counts once it has a card in the deck, of those the
+  book knows for the zone, so the total grows as more are met; all held:
+  green); the zone the game says you stand in (`AR.Where`, the name the
+  book files creatures under) is the first row and marked "Here".
+  EXPEDITIONS: a row leads with its boss: a round 40 across (his head once
+  he has been met on the road or beaten AND the book has a creature of his
+  name; else a skull), his name, the zone and levels, his relic (dim and
+  "Relic" until it is yours, then its name); at the right "Cleared 3"
+  (`a.roadWon`) or "Fight 3 of 5" (`a.roadFar`: the furthest fight
+  reached, written from this version on at every fight's end, so empty
+  for everything before); a shut one says "Locked", a question mark and
+  its levels, and has no picture behind it; the heading counts the zones
+  cleared ("1/3"). Claude's, unasked: what counts as collected, the line,
+  "Here" as a small word left of the levels, that a shut one hides its
+  boss, the skull until he is met, the heading's count as "1/3", every
+  place and size.
+  THE FACE: WHY 0.1.1192's flat picture did not show is NOT KNOWN (what
+  was on screen was not said; the saved file of that day held no
+  `arenaface`). The call (`SetPortraitTextureFromCreatureDisplayID`) is no
+  longer made. The round holds a model asked by display number
+  (`SetDisplayInfo`, the road the card's own picture takes and is seen to
+  draw by), framed as a portrait (`SetPortraitZoom(1)`, distance 1, raised
+  0.04) at every asking, at OnModelLoaded and at OnShow, in a window
+  narrower than the round with a lip over its straight edges: Shell.lua's
+  and UnitFrames.lua's own way, their numbers and their three `lip_*`
+  pictures. `MinimalUIDB.arenaface` counts "a creature: its head, a
+  model" / "no display number on file" / "the game would not show it" /
+  "a player's card: its class's emblem": READ IT FIRST if the round is
+  empty again. UNSEEN: all of it; whether the portrait framing suits every
+  shape of creature; how a head reads at 40 across in an expedition's row.
+  Tests: 161j, 161j2 rewritten, 161h, 161t, 161x reworded, 161y, 161y2,
+  161z, 161z2 new (1663 checks); 28 bugs put back against section 161, 27
+  fail a check, 1 stops the run.
 - A PLAN OPENED, MADE AND CHANGED IN THE PLANS LIST; TIRISFAL GLADES HAS
   A PICTURE (0.1.1195; tags `stage/before-plans-edit`,
   `stage/before-bg-tirisfal`; in layers; `AR.RuleWho`, `AR.PlanEditing`,

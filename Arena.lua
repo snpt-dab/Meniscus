@@ -1013,7 +1013,7 @@ function AR.VigorSays(card)
         { "Vigor", 1, 1, 1 },
         { "A fight costs 1", body[1], body[2], body[3] },
         { all and "Falling costs all" or ("Falling costs " .. AR.FALL .. " in a win, all in a loss"), body[1], body[2], body[3] },
-        { "A mission costs 1 a zone, not a fight", body[1], body[2], body[3] },
+        { "An expedition costs 1 a zone, not a fight", body[1], body[2], body[3] },
         { AR.REST_ANY and ("+1 per " .. AR.Span(AR.REST) .. ", per " .. AR.Span(AR.REST / AR.RestPace(true)) .. " at an inn or in a city, logged out too")
             or ("+1 per " .. AR.Span(AR.REST) .. " of rest at an inn or in a city, logged out too"), 0.12, 1, 0 },
     }
@@ -8553,13 +8553,14 @@ local PANEL_H = HEAD + PH * AR.ROW + GAP * (AR.ROW - 1) + UNDER_H + PAD
 AR.LAYERS = (not ns.CURIOS_LAYERS_OFF) and {
     rail = 40, btn = 32, gap = 6, icon = 16, row = 36,
     views = { { key = "cards", word = "Cards", icon = "micro_collection" }, { key = "inv", word = "Inventory", icon = "micro_store" },
-        { key = "plans", word = "Plans", icon = "micro_talent" }, { key = "free", word = "Free play", icon = "micro_journal" },
-        { key = "runs", word = "Missions", icon = "micro_flight" } },
+        { key = "plans", word = "Plans", icon = "micro_talent" }, { key = "free", word = "Roam", icon = "micro_journal" },
+        { key = "runs", word = "Expeditions", icon = "micro_flight" } },
     -- (0.1.1194: a zone's row, of free play or of a mission, is `row2` high and
     -- has the zone's picture behind it at `pic`, where there is one)
     row2 = 52, pic = 0.75,
     band = 92, disc = 64, strip = 104, top = 186, notes = 124,
     sects = { { key = "card", word = "Card", icon = "micro_character" }, { key = "plan", word = "Strategy", icon = "micro_talent" } },
+    here = true, held = true, boss = true, bust = true,
 } or nil
 local DECK_X, DECK_PW = SIDE + (AR.LAYERS and AR.LAYERS.rail or 0), PAD + DECK_W + PAD
 -- THE ABILITY TRAY (0.1.1001). The player, of abilities kept in a menu: "i'd
@@ -14182,9 +14183,85 @@ end
 -- still"; so in layers the zone's menu is put away for good and the
 -- enemy's side says the zone and the level in words (AR.WhereSync). The
 -- name "Free play", the emblem and the row's third line: Claude's.
+-- ROAM (0.1.1196; "Free play" until then). The player: "let's whiteboard
+-- "Free play" into something more immersive, and perhaps "Missions" into
+-- something more meaningful"; offered names and one change of substance
+-- each, shown a drawing of both lists: "Roam and Expeditions", "Build it".
+-- A zone's row says how much of it is COLLECTED: of the creatures the book
+-- knows there, how many the deck holds a card of ("9 of 37 collected", a
+-- thin line under it as full; all of them: green), where it said how many
+-- creatures there are. The zone the player STANDS in (AR.Where: the game's
+-- own name for it, the one the book files creatures under) is first in the
+-- list and marked "Here"; with no such zone in the book, nothing. What
+-- counts as collected, the line and the mark's place: Claude's. Each has
+-- its switch in AR.LAYERS: `here` (off: the book's own order, no mark),
+-- `held` (off: "37 creatures", no line), `boss` (off: an expedition's row
+-- as it was: the zone, its levels, the boss's name), `bust` (off: no
+-- model in any round, an emblem). The words are `views` and the headings.
+function AR.ZoneHeld(a, z, ids)
+    if not ids then
+        ids = {}
+        for _, card in ipairs(type(a) == "table" and type(a.deck) == "table" and a.deck or {}) do
+            if type(card) == "table" and plain(card.id) then ids[card.id] = true end
+        end
+    end
+    local n = 0
+    for _, f in ipairs(type(z) == "table" and type(z.list) == "table" and z.list or {}) do
+        if ids[f.id] then n = n + 1 end
+    end
+    return n, ids
+end
+-- The zones as the list shows them: the one you stand in first.
+function AR.RoamOrder(lands)
+    local here = AR.LAYERS.here and AR.Where() or nil
+    local out, at = {}, nil
+    for i, z in ipairs(lands) do
+        if here and z.name == here then at = i end
+    end
+    if not at then return lands, nil end
+    out[1] = lands[at]
+    for i, z in ipairs(lands) do
+        if i ~= at then out[#out + 1] = z end
+    end
+    return out, lands[at]
+end
+-- (a row's "Here" and its line, made at first use)
+function AR.RoamRow(r, held, of, here)
+    if not r.track then
+        r.tag = text(r, 9, true, T.accent)
+        r.tag:SetPoint("RIGHT", r.side, "LEFT", -8, 0)
+        r.tag:SetText("Here")
+        r.track = r:CreateTexture(nil, "ARTWORK")
+        r.track:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 10, 5)
+        r.track:SetSize(120, 2)
+        r.track:SetColorTexture(1, 1, 1, 0.12)
+        r.bar = r:CreateTexture(nil, "ARTWORK", nil, 1)
+        r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 10, 5)
+        r.bar:SetHeight(2)
+    end
+    r.tag:SetShown(here and true or false)
+    if not held then
+        -- (AR.LAYERS.held off: how many creatures, as before)
+        r.sub:SetText(of .. (of == 1 and " creature" or " creatures"))
+        r.sub:SetTextColor(T.textDim[1], T.textDim[2], T.textDim[3])
+        r.track:Hide()
+        r.bar:Hide()
+        return false
+    end
+    local all = of > 0 and held >= of
+    local c = all and GREEN or T.textDim
+    r.sub:SetText(held .. " of " .. of .. " collected")
+    r.sub:SetTextColor(c[1], c[2], c[3])
+    r.track:Show()
+    r.bar:SetShown(held > 0)
+    r.bar:SetWidth(max(1, floor(120 * (of > 0 and min(1, held / of) or 0) + 0.5)))
+    if all then r.bar:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 0.9) else r.bar:SetColorTexture(1, 1, 1, 0.55) end
+    return all
+end
 function AR.FreeFill(R)
     local P, a = R.free, AR.Bank()
-    local lands = type(AR.lands) == "table" and AR.lands or {}
+    local lands, here = AR.RoamOrder(type(AR.lands) == "table" and AR.lands or {})
+    local ids
     local onRun = a and plain(a.mission) and AR.ROAD and AR.ROAD[a.mission]
     local chosen = (not onRun) and S.land or nil
     local top = max(0, min(#lands - #P.rows, plain(S.landTop) and S.landTop or 0))
@@ -14196,7 +14273,9 @@ function AR.FreeFill(R)
         if z then
             r.name:SetText(z.name)
             r.side:SetText("Lv " .. AR.LevelSpan(z))
-            r.sub:SetText(#z.list .. (#z.list == 1 and " creature" or " creatures"))
+            local held
+            if AR.LAYERS.held then held, ids = AR.ZoneHeld(a, z, ids) end
+            AR.RoamRow(r, held, #z.list, here == z)
             r.edge(T.accent[1], T.accent[2], T.accent[3], chosen == z and 1 or 0)
             pcall(AR.RailPic, r, z.name)
         end
@@ -14359,23 +14438,106 @@ end
 -- not open yet is dim; the one chosen is ringed. A click chooses it, a
 -- click on the chosen one goes back to free play (AR:Mission says no where
 -- it can't be changed: on the road, or with someone met).
+-- EXPEDITIONS (0.1.1196; "Missions" until then; see ROAM). A row leads with
+-- its BOSS: his head in a round (AR.FaceMake, 40 across: a model where
+-- the book knows him and he has been met on the road or beaten; else a
+-- skull), his name, then the zone and its levels, then the relic he gives
+-- (its picture and name once it is yours; dim and "Relic" until then). At
+-- the right the RECORD: "Cleared 3" (`a.roadWon`, counted since missions
+-- began), else "Fight 3 of 5": the furthest fight reached there
+-- (`a.roadFar`, written from this version on at every fight's end), else
+-- nothing. One not open yet: "Locked", a question mark, its levels, no
+-- name, no picture, dim. The heading counts those cleared. That a shut
+-- one hides its boss, and every place and number: Claude's.
+function AR.RunsDress(P)
+    for _, r in ipairs(P.rows) do
+        if not r.face then
+            local D = 40
+            r.face = AR.FaceMake(r, D)
+            r.face:SetPoint("LEFT", r, "LEFT", 6, 0)
+            AR.FaceLevels(r.face, r:GetFrameLevel() + 1)
+            r.q = text(r.face, 14, true, T.textDim)
+            r.q:SetPoint("CENTER")
+            r.q:SetText("?")
+            r.q:Hide()
+            local x = 6 + D + 8
+            r.name:ClearAllPoints()
+            r.name:SetPoint("TOPLEFT", r, "TOPLEFT", x, -6)
+            r.name:SetWidth(DECK_W - x - 96)
+            r.sub:ClearAllPoints()
+            r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", x, -22)
+            r.sub:SetWidth(DECK_W - x - 10)
+            r.gem = r:CreateTexture(nil, "ARTWORK")
+            r.gem:SetSize(11, 11)
+            r.gem:SetPoint("TOPLEFT", r, "TOPLEFT", x, -35)
+            r.gem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            r.third = text(r, 9, false, T.textDim)
+            r.third:SetPoint("LEFT", r.gem, "RIGHT", 4, 0)
+            r.side:ClearAllPoints()
+            r.side:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -7)
+        end
+    end
+    return true
+end
+-- A zone's record: how often its boss fell, the furthest fight reached
+-- (the boss is the last), how many fights it has.
+function AR.RoadRecord(a, z)
+    local won = type(a) == "table" and type(a.roadWon) == "table" and a.roadWon[z.zone] or nil
+    local far = type(a) == "table" and type(a.roadFar) == "table" and a.roadFar[z.zone] or nil
+    return plain(won) and won or 0, plain(far) and far or 0, #z.lv + 1
+end
 function AR.RunsFill(R)
     local P, a = R.runs, AR.Bank()
     local run = a and AR.OnRun(a) or nil
     local chosen = (run and run.zi) or (a and a.mission) or nil
+    if AR.LAYERS.boss then pcall(AR.RunsDress, P) end
+    local cleared = 0
     for i, r in ipairs(P.rows) do
         local z = AR.ROAD[i]
         r:SetShown(z ~= nil)
         if z then
             r.i = i
-            r.name:SetText(z.zone)
-            r.side:SetText("Lv " .. AR.RoadSpan(z))
-            r.sub:SetText(tostring(z.boss[1]))
-            r:SetAlpha(AR.RoadOpen(a, i) and 1 or 0.4)
+            local open = AR.RoadOpen(a, i)
+            local won, far, of = AR.RoadRecord(a, z)
+            if won > 0 then cleared = cleared + 1 end
+            r:SetAlpha(open and 1 or 0.4)
             r.edge(T.accent[1], T.accent[2], T.accent[3], chosen == i and 1 or 0)
-            pcall(AR.RailPic, r, z.zone)
+            r.sub:SetText((open and (z.zone .. "  \194\183  ") or "") .. "Lv " .. AR.RoadSpan(z))
+            if r.face and AR.LAYERS.boss then
+                local name = tostring(z.boss[1])
+                r.name:SetText(open and name or "Locked")
+                r.side:SetText(won > 0 and ("Cleared " .. won) or (far > 0 and ("Fight " .. min(far, of) .. " of " .. of) or ""))
+                local c = won > 0 and GREEN or T.textDim
+                r.side:SetTextColor(c[1], c[2], c[3])
+                -- (his head once he has been met there or beaten; the book's own of that name)
+                local seen = open and (won > 0 or (type(a) == "table" and type(a.roadSeen) == "table" and a.roadSeen[name]))
+                local okF, f = pcall(AR.RoadFoe, z.boss, -i, 1)
+                local id = (seen and okF and type(f) == "table" and not f.written and plain(f.id)) and f.id or nil
+                pcall(AR.FaceShow, r.face, id, T.border, MEDIA .. "micro_skull.tga")
+                if not open then r.face.emblem:Hide() end
+                r.q:SetShown(not open)
+                local rk = open and AR.RelicOf(i) or nil
+                local has = rk and AR.RelicHas(a, rk) or false
+                r.gem:SetShown(rk ~= nil)
+                r.third:SetShown(rk ~= nil)
+                if rk then
+                    r.gem:SetTexture(AR.RelicIcon(rk))
+                    r.gem:SetVertexColor(1, 1, 1, has and 1 or 0.35)
+                    if r.gem.SetDesaturated then r.gem:SetDesaturated(not has) end
+                    r.third:SetText(has and AR.RELICS[rk].name or "Relic")
+                    local tc = has and T.text or T.textDim
+                    r.third:SetTextColor(tc[1], tc[2], tc[3])
+                end
+            else
+                -- (the rows could not be dressed: as before)
+                r.name:SetText(z.zone)
+                r.side:SetText("Lv " .. AR.RoadSpan(z))
+                r.sub:SetText(tostring(z.boss[1]))
+            end
+            pcall(AR.RailPic, r, open and z.zone or nil)
         end
     end
+    if AR.LAYERS.boss then P.label:SetText("EXPEDITIONS  " .. hex(T.text) .. cleared .. "/" .. #AR.ROAD .. "|r") end
     return chosen
 end
 function AR:RunsPick(i)
@@ -14429,10 +14591,10 @@ function AR.RailMake()
         R.plans = AR.RailList(R.hold.plans, "PLANS", AR.SHARED.most or 12, function(r) AR:PlansPick(r.id) end)
         pcall(AR.PlanEditMake, R)
     end
-    if R.hold.runs then R.runs = AR.RailList(R.hold.runs, "MISSIONS", #AR.ROAD, function(r) AR:RunsPick(r.i) end, L.row2) end
+    if R.hold.runs then R.runs = AR.RailList(R.hold.runs, "EXPEDITIONS", #AR.ROAD, function(r) AR:RunsPick(r.i) end, L.row2) end
     -- (free play: as many rows as the panel holds; the wheel for the rest)
     if R.hold.free then
-        local P = AR.RailList(R.hold.free, "FREE PLAY", floor((PANEL_H - HEAD - PAD + 4) / (L.row2 + 4)), function(r) AR:FreePick(r.zone) end, L.row2)
+        local P = AR.RailList(R.hold.free, "ROAM", floor((PANEL_H - HEAD - PAD + 4) / (L.row2 + 4)), function(r) AR:FreePick(r.zone) end, L.row2)
         P.thumb = P:CreateTexture(nil, "OVERLAY")
         P.thumb:SetColorTexture(1, 1, 1, 0.22)
         P.thumb:SetWidth(3)
@@ -14525,13 +14687,30 @@ end
 -- creature with no number on file, or a game that will not, a plain
 -- emblem. `MinimalUIDB.arenaface` counts which: READ IT FIRST if the
 -- round is empty.
-function AR.PageHeadMake(p)
-    local L = AR.LAYERS
-    local band, D, PW = p.band, L.disc, AR.PageW()
-    local av = CreateFrame("Frame", nil, band)
+-- A FACE IN A ROUND: A LIVE MODEL (0.1.1196; AR.FaceMake, AR.FaceShow,
+-- AR.FaceFrame). 0.1.1192 asked the game for its flat picture of a
+-- creature by its display number (SetPortraitTextureFromCreatureDisplayID);
+-- the player, of that: "the portrait isn't working for the card panel".
+-- WHAT was on screen was not said and nothing of it was on file (the saved
+-- file of that day had no `arenaface` at all), so WHY is NOT KNOWN: that
+-- call is no longer made. This is the way the addon's own round portraits
+-- with a model are made (Shell.lua, UnitFrames.lua "3d": a model can't be
+-- cut round, so its window is narrower than the round, its bottom corners
+-- on the round's edge, and a lip covers the window's straight edges; the
+-- head may rise out of the round's top), with the model asked by display
+-- number as the card's own picture is (SetDisplayInfo: seen to draw here).
+-- Framed as a portrait at every asking, at OnModelLoaded and at OnShow.
+function AR.FaceFrame(m)
+    if not m then return false end
+    pcall(m.SetPortraitZoom, m, 1)
+    pcall(m.SetCamDistanceScale, m, 1)
+    pcall(m.SetPosition, m, 0, 0.04, 0)
+    return true
+end
+function AR.FaceMake(host, D)
+    local av = CreateFrame("Frame", nil, host)
     av:SetSize(D, D)
-    av:SetPoint("LEFT", band, "LEFT", 16, -4)
-    av:SetFrameLevel(band:GetFrameLevel() + 2)
+    av.D = D
     local function disc(size, sub)
         local t = av:CreateTexture(nil, "BACKGROUND", nil, sub)
         t:SetSize(size, size)
@@ -14542,18 +14721,81 @@ function AR.PageHeadMake(p)
     av.ring = disc(D, 0)
     av.inner = disc(D - 4, 1)
     av.inner:SetVertexColor(0.05, 0.05, 0.06, 1)
-    av.flat = av:CreateTexture(nil, "ARTWORK")
-    av.flat:SetSize(D - 4, D - 4)
-    av.flat:SetPoint("CENTER")
-    av.flat:Hide()
-    local m = av:CreateMaskTexture()
-    m:SetTexture(MEDIA .. "circle.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    m:SetAllPoints(av.flat)
-    av.flat:AddMaskTexture(m)
     av.emblem = av:CreateTexture(nil, "ARTWORK", nil, 1)
     av.emblem:SetSize(floor((D - 4) * 0.56), floor((D - 4) * 0.56))
     av.emblem:SetPoint("CENTER")
     av.emblem:Hide()
+    local okM, m = pcall(CreateFrame, "PlayerModel", nil, av)
+    if okM and m then
+        m:SetSize(0.8 * D, 1.05 * D)
+        m:SetPoint("BOTTOM", av, "CENTER", 0, -0.3 * D)
+        m:SetScript("OnShow", function(self) AR.FaceFrame(self) end)
+        pcall(m.SetScript, m, "OnModelLoaded", function(self) AR.FaceFrame(self) end)
+        m:Hide()
+        local lip = CreateFrame("Frame", nil, av)
+        lip:SetAllPoints(av)
+        for i, file in ipairs({ "lip_fill.tga", "lip_rim.tga", "lip_ring.tga" }) do
+            local t = lip:CreateTexture(nil, "ARTWORK", nil, i)
+            t:SetAllPoints(lip)
+            t:SetTexture(MEDIA .. file)
+            if i == 1 then t:SetVertexColor(0.05, 0.05, 0.06, 1)
+            elseif i == 2 then t:SetVertexColor(1, 1, 1, 0.35)
+            else av.lipRing = t end
+        end
+        lip:Hide()
+        av.model, av.lip = m, lip
+    end
+    return av
+end
+-- (the model over the round, the lip over the model: asked once the
+-- round's own level is set)
+function AR.FaceLevels(av, lv)
+    av:SetFrameLevel(lv)
+    if av.model then
+        av.model:SetFrameLevel(lv + 1)
+        av.lip:SetFrameLevel(lv + 2)
+    end
+end
+-- A creature's head in the round, by its number in the book; `icon`: the
+-- emblem where there is no model to ask for (no display number on file,
+-- no creature: nil). Returns "model", "none" (no number) or "refused".
+function AR.FaceShow(av, id, tc, icon)
+    tc = tc or T.border
+    av.ring:SetVertexColor(tc[1], tc[2], tc[3], 1)
+    if av.lipRing then av.lipRing:SetVertexColor(tc[1], tc[2], tc[3], 1) end
+    local look = plain(id) and AR.DisplayOf(id) or nil
+    local m = av.model
+    if m and look and AR.LAYERS.bust then
+        if m.look ~= look then
+            m.look = look
+            m:Show()
+            pcall(m.ClearModel, m)
+            if not (m.SetDisplayInfo and pcall(m.SetDisplayInfo, m, look)) then m.look = nil end
+        end
+        if m.look then
+            m:Show()
+            av.lip:Show()
+            av.emblem:Hide()
+            AR.FaceFrame(m)
+            return "model"
+        end
+    end
+    if m then
+        m.look = nil
+        m:Hide()
+        av.lip:Hide()
+    end
+    av.emblem:SetTexture(icon or (MEDIA .. "micro_character.tga"))
+    av.emblem:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 0.9)
+    av.emblem:Show()
+    return look and "refused" or "none"
+end
+function AR.PageHeadMake(p)
+    local L = AR.LAYERS
+    local band, D, PW = p.band, L.disc, AR.PageW()
+    local av = AR.FaceMake(band, D)
+    av:SetPoint("LEFT", band, "LEFT", 16, -4)
+    AR.FaceLevels(av, band:GetFrameLevel() + 2)
     -- (the round is made: now the band and its words take the window's shape)
     band:SetHeight(L.band)
     local w = PW - (16 + D + 14) - 40
@@ -14570,41 +14812,27 @@ function AR.PageHeadMake(p)
     p.face = av
     return true
 end
+-- The page's face for the card `f`: a creature's head (AR.FaceShow); a
+-- player's card: its class's emblem in the class's colour; the ring in
+-- the tier's colour. `MinimalUIDB.arenaface` counts which, once a card.
 function AR.PageFace(p, f, tc)
     local av = type(p) == "table" and p.face
     if not av or type(f) ~= "table" then return false end
-    tc = tc or T.border
-    av.ring:SetVertexColor(tc[1], tc[2], tc[3], 1)
-    local who = (f.pc and "p" or "c") .. tostring(f.pc and f.cls or f.id)
-    if av.who == who then return av.how end
-    local how, shown = nil, false
-    av.flat:Hide()
-    av.emblem:Hide()
+    local how
     if f.pc then
+        AR.FaceShow(av, nil, tc)
         how = "a player's card: its class's emblem"
         local ok, file, r, g, b = pcall(ns.ClassEmblem or error, f.cls)
         if ok and file then
             av.emblem:SetTexture(file)
             av.emblem:SetVertexColor(r or 1, g or 1, b or 1, 0.9)
-            av.emblem:Show()
-            shown = true
         end
     else
-        local look, set = AR.DisplayOf(f.id), _G.SetPortraitTextureFromCreatureDisplayID
-        if not look then how = "a creature: no display number on file"
-        elseif type(set) ~= "function" then how = "a creature: no such call here"
-        elseif pcall(set, av.flat, look) then
-            how, shown = "a creature: the game's own picture", true
-            av.flat:Show()
-        else how = "a creature: the game would not take it" end
+        local got = AR.FaceShow(av, f.id, tc)
+        how = got == "model" and "a creature: its head, a model" or (got == "refused" and "a creature: the game would not show it" or "a creature: no display number on file")
     end
-    if not shown then
-        av.emblem:SetTexture(MEDIA .. "micro_character.tga")
-        av.emblem:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 0.9)
-        av.emblem:Show()
-    end
-    -- (kept only once it is there: a number may come on file later)
-    av.who, av.how = (shown or f.pc) and who or nil, how
+    av.how = how
+    local who = (f.pc and "p" or "c") .. tostring(f.pc and f.cls or f.id)
     local db = MinimalUIDB
     if db and av.said ~= who .. how then
         av.said = who .. how
@@ -19766,12 +19994,12 @@ local function build()
             local open = 0
             for i, z in ipairs(AR.ROAD or {}) do
                 if a and AR.RoadOpen(a, i) then
-                    if open == 0 then o[#o + 1] = { key = "#missions", label = "MISSIONS", head = true } end
+                    if open == 0 then o[#o + 1] = { key = "#missions", label = "EXPEDITIONS", head = true } end
                     open = open + 1
-                    o[#o + 1] = { key = "run:" .. i, label = z.zone .. "  " .. AR.RoadSpan(z), face = "Mission: " .. z.zone }
+                    o[#o + 1] = { key = "run:" .. i, label = z.zone .. "  " .. AR.RoadSpan(z), face = "Expedition: " .. z.zone }
                 end
             end
-            if open > 0 then o[#o + 1] = { key = "#free", label = "FREE PLAY", head = true } end
+            if open > 0 then o[#o + 1] = { key = "#free", label = "ROAM", head = true } end
             for _, z in ipairs(AR.lands or {}) do o[#o + 1] = { key = z.name, label = z.name .. "  " .. AR.LevelSpan(z), face = z.name } end
             return o
         end,
@@ -22746,7 +22974,7 @@ function AR.WhereSync()
     if layered and a and not meet then
         local run = plain(a.mission) and AR.ROAD and AR.ROAD[a.mission] or nil
         local lv = (not run and S.land) and AR.LevelNow(a, S.land, S.party) or nil
-        local says = run and ("Mission: " .. run.zone .. "  ·  Lv " .. AR.RoadSpan(run))
+        local says = run and ("Expedition: " .. run.zone .. "  ·  Lv " .. AR.RoadSpan(run))
             or (S.land and (S.land.name .. (plain(lv) and ("  ·  Lv " .. lv) or ""))) or nil
         side.where:SetShown(says ~= nil)
         if says then side.where:SetText(says) end
@@ -22757,7 +22985,7 @@ function AR.WhereSync()
         return
     end
     local zone = str(meet.z) and meet.z or (S.land and S.land.name) or ""
-    side.where:SetText((meet.run and "Mission: " or "") .. zone .. (plain(meet.lv) and ("  ·  Lv " .. meet.lv) or ""))
+    side.where:SetText((meet.run and "Expedition: " or "") .. zone .. (plain(meet.lv) and ("  ·  Lv " .. meet.lv) or ""))
     side.where:Show()
 end
 -- FOR TESTING (0.1.1107; `AR.TESTING`, nil: none of it). The player: "for
@@ -23049,9 +23277,9 @@ AR.SUPPLIES = { "bandage", "salve", "elixir", "tonic", "whetstone" }
 AR.SUPPLY = {
     bandage = { word = "Bandage", icon = "inv_misc_bandage_01", tip = "The card hurt worst is whole again. One that fell stands up at half." },
     salve = { word = "Salve", icon = "inv_firstaid_healingsalve", tip = "Every card still standing gets a quarter of its health back." },
-    elixir = { word = "Elixir", icon = "inv_potion_54", tip = "Every card hits a tenth harder until the mission ends." },
-    tonic = { word = "Tonic", icon = "inv_potion_114", tip = "Every card has a tenth more health until the mission ends." },
-    whetstone = { word = "Whetstone", icon = "inv_stone_sharpeningstone_01", tip = "Every card with a weapon hits 15% harder until the mission ends." },
+    elixir = { word = "Elixir", icon = "inv_potion_54", tip = "Every card hits a tenth harder until the expedition ends." },
+    tonic = { word = "Tonic", icon = "inv_potion_114", tip = "Every card has a tenth more health until the expedition ends." },
+    whetstone = { word = "Whetstone", icon = "inv_stone_sharpeningstone_01", tip = "Every card with a weapon hits 15% harder until the expedition ends." },
 }
 -- The mission under way, kept with the deck: { zi = the zone, step = the
 -- fight that is next (past the zone's `lv`: its boss), deep = zones pressed
@@ -23323,6 +23551,13 @@ function AR.RunAfter(a, cards, party, result, rng)
         if f and plain(h) and f.hp > 0 then run.hp[card.u] = max(0, min(1, h / f.hp)) end
     end
     local z = AR.ROAD[run.zi]
+    -- (the furthest fight reached in this zone, the boss its last: the
+    -- list's record, 0.1.1196)
+    if z then
+        if type(a.roadFar) ~= "table" then a.roadFar = {} end
+        local at = meet.lone and (#z.lv + 1) or max(1, min(#z.lv, plain(run.step) and run.step or 1))
+        if not plain(a.roadFar[z.zone]) or a.roadFar[z.zone] < at then a.roadFar[z.zone] = at end
+    end
     -- (fought once, it is known from now on: AR.SCOUT)
     if AR.SCOUT and z then
         if type(a.roadSeen) ~= "table" then a.roadSeen = {} end
@@ -23513,7 +23748,7 @@ function AR.RunTell(told)
     if told.arm then pcall(AR.TellArm, told.arm) end
     local n = plain(told.n) and told.n or 0
     if told.over == "lost" then
-        win.line:SetText("The mission is lost." .. (n > 0 and (" " .. n .. (n == 1 and " weapon" or " weapons") .. " lost with it.") or ""))
+        win.line:SetText("The expedition is lost." .. (n > 0 and (" " .. n .. (n == 1 and " weapon" or " weapons") .. " lost with it.") or ""))
         win.line:SetTextColor(RED[1], RED[2], RED[3])
     elseif told.over == "home" then
         local luck = plain(told.home) and told.home or 0
