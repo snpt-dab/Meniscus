@@ -352,7 +352,8 @@ local PAGES = {
             { "Shows", kind = "dropdown",
               options = function() return { { key = "auto", label = "Damage in combat, objectives otherwise" },
                                             { key = "damage", label = "Damage meter" },
-                                            { key = "quests", label = "Objectives" } } end,
+                                            { key = "quests", label = "Objectives" },
+                                            { key = "pins", label = "Pinned recipes" } } end,
               get = function() local TRK = ns.modules.Tracker; return TRK.db and TRK.db.wingTab or "auto" end,
               set = function(k)
                   local TRK = ns.modules.Tracker
@@ -928,7 +929,7 @@ local KEYS = {
     ["Minimap between the action bars"] = "dome round map split",
     ["Dock windows above the console"] = "window manager position left right snap",
     ["Player frame"] = "portrait character panel",
-    ["Shows"] = "right wing damage meter objectives tracker panel",
+    ["Shows"] = "right wing damage meter objectives tracker panel pins pinned recipes materials",
     ["Pet orbs instead of the pet frame"] = "hunter warlock pet health",
     ["With no aura on (paladin)"] = "aura paladin devotion retribution concentration stance row missing forgot reminder warning pulse flash notification",
     ["Your debuffs"] = "debuff curse poison disease magic harmful place where orb health panel visible larger move",
@@ -1903,6 +1904,7 @@ ns.commands.help = function()
         "/men figure off | on  the figure on another character of yours' sheet, or its class emblem",
         "/men dotshow  the quest dot over the world: hidden for now (broken by a game patch); this shows it again",
         "/men dotforce  the quest dot, when shown: kept visible and placed by Meniscus (the default), or left to the game",
+        "/men pins  your pinned recipes and what each still needs (/men pins clear unpins all)",
         "/men alts  your characters on file (/men alts forget <name> takes one off; forget alone clears this realm's)",
         "/men roster old  the Roster tab as the list it was (/men roster new: the reworked view)",
         "/men cmpcols [old | new]  the comparison card's gains and losses: words in one column (new), or where the game put them (old); says what was done",

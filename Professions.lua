@@ -1138,6 +1138,7 @@ function showDetail()
         DS.Fit(0, nil)
         win.create:SetEnabled(false); win.createAll:SetEnabled(false)
         win.minus:SetEnabled(false); win.plus:SetEnabled(false)
+        if win.pin then win.pin:Hide() end
         return
     end
     d.empty:Hide()
@@ -1341,6 +1342,7 @@ function showDetail()
     end
 
     -- Footer: quantity, Create all, Create (or Stop while repeating).
+    if win.pin then ns.Pins.Face(win.pin, e.id, linked) end
     local busy, left = crafting()
     local can = not linked and n > 0
     P.qty = math.max(1, math.min(P.qty or 1, math.max(n, 1)))
@@ -1652,6 +1654,21 @@ local function build()
     win.minus:SetPoint("RIGHT", win.qty, "LEFT", -2, 0)
     win.status = text(f, 11, false, T.textDim)
     win.status:SetPoint("LEFT", win.close, "RIGHT", 14, 0)
+    -- (0.1.1213) Pin: the recipe is kept in sight in the console's wing with
+    -- what it still needs (Pins.lua). A click pins it once more, a right
+    -- click once fewer.
+    if ns.Pins then
+        win.pin = pill(f, "Pin", function(_, button)
+            if not current then return end
+            ns.Pins.Click(current.id, button, IsShiftKeyDown and IsShiftKeyDown())
+            ns.Pins.Face(win.pin, current.id, false)
+        end)
+        win.pin:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        win.pin:SetPoint("RIGHT", win.minus, "LEFT", -14, 0)
+        win.pin:HookScript("OnEnter", function(self) ns.Pins.FaceTip(self) end)
+        win.pin:HookScript("OnLeave", function() GameTooltip:Hide() end)
+        win.pin:Hide()
+    end
 
     win:SetScript("OnHide", function()
         GameTooltip:Hide()
@@ -1844,6 +1861,8 @@ function P:OnInit(db)
     db.haveMats = nil -- (Have materials, kept until 0.1.868)
     -- (an item of another character's gear arrived from the game: the marks may change)
     if ns.Alts and ns.Alts.Listen then ns.Alts.Listen(function() P:QueueRefresh() end) end
+    -- (a pin counted down by a craft: the pill's words)
+    if ns.Pins and ns.Pins.Listen then ns.Pins.Listen(function() P:QueueDetail() end) end
     if MinimalUIDB then MinimalUIDB.proftrace = nil end -- old debug trail
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_LIST_UPDATE",

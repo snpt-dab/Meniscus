@@ -2,7 +2,7 @@
 ## Title: Meniscus
 ## Notes: Clean, minimal, modern UI overhaul for WoW Forever.
 ## Author: Andrew
-## Version: 0.1.1212
+## Version: 0.1.1213
 ## SavedVariables: MinimalUIDB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## AddonCompartmentFunc: MinimalUI_OnAddonCompartmentClick
@@ -48,5 +48,6 @@ Arena.lua
 Inspect.lua
 Windows.lua
 Extras.lua
+Pins.lua
 Guide.lua
 Panel.lua

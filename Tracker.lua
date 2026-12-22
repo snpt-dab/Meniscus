@@ -9,7 +9,8 @@ local ITEM_SIZE = 18 -- a quest item's button, on its quest's row
 -- taint-sensitive, so only textures/fonts are changed, via hooks).
 
 -- wingTab: what the console's right wing shows (TR:Console below):
--- "auto" (damage meter in combat, objectives otherwise), "damage", "quests".
+-- "auto" (damage meter in combat, objectives otherwise), "damage", "quests",
+-- "pins" (0.1.1213: your pinned recipes and their materials, Pins.lua).
 local TR = ns:NewModule("Tracker", { enabled = true, wingTab = "auto" })
 
 -- A "header" is any frame with a .Background texture and a .Text fontstring
@@ -409,6 +410,18 @@ function TR:Console(x, y, w, h)
         P.tabAuto.line:Hide()
         P.tabDamage:SetPoint("TOPLEFT", P, "TOPLEFT", 2, 0)
         P.tabQuests:SetPoint("LEFT", P.tabDamage, "RIGHT", 2, 0)
+        -- (0.1.1213) Pinned recipes: a tab of its own, its list made by
+        -- Pins.lua. A fault there costs that tab and nothing else.
+        if ns.Pins and ns.Pins.Build then
+            P.tabPins = tab("Pins", "pins")
+            P.tabPins:SetPoint("LEFT", P.tabQuests, "RIGHT", 2, 0)
+            local okP, errP = pcall(ns.Pins.Build, P, TAB_H)
+            if not okP then
+                P.tabPins:Hide()
+                P.tabPins, P.pinHolder = nil, nil
+                if MinimalUIDB then MinimalUIDB.pinfail = "the tab: " .. tostring(errP):sub(1, 200) end
+            end
+        end
         P.tabAuto:SetPoint("TOPRIGHT", P, "TOPRIGHT", -2, 0)
 
         -- Objectives list: a clipped holder with a taller content frame
@@ -777,6 +790,7 @@ function TR:Console(x, y, w, h)
     P:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
     P:SetSize(w, h)
     P:Show()
+    if ns.Pins then ns.Pins.stale = true end -- (the wing may be another width now)
     self:ApplyConsole()
 end
 
@@ -917,18 +931,25 @@ function TR:ApplyConsole(combatStarting)
         if secretv(fighting) then fighting = true end
         show = fighting and "damage" or "quests"
     end
-    local quests = show == "quests"
+    -- (0.1.1213) "pins" with no such tab (Pins.lua not loaded): the objectives.
+    if show == "pins" and not P.pinHolder then show = "quests" end
+    local quests, pins = show == "quests", show == "pins"
     P.holder:SetShown(quests)
     if quests and (P.stale or P.total == 0) then P.stale = false; pcall(P.fill) end
+    if P.pinHolder then
+        P.pinHolder:SetShown(pins)
+        if pins and ns.Pins.stale ~= false then pcall(ns.Pins.Fill) end
+    end
     local dm = _G.DamageMeter
-    if dm then pcall(dm.SetAlpha, dm, quests and 0 or 1) end
+    if dm then pcall(dm.SetAlpha, dm, (quests or pins) and 0 or 1) end
     local function paint(tab, on)
         tab.line:SetShown(on)
         local c = on and T.text or T.textDim
         tab.fs:SetTextColor(c[1], c[2], c[3])
     end
-    paint(P.tabDamage, not quests)
+    paint(P.tabDamage, not quests and not pins)
     paint(P.tabQuests, quests)
+    if P.tabPins then paint(P.tabPins, pins) end
     P.tabAuto.line:Hide()
     local c = mode == "auto" and T.accent or T.textDim
     P.tabAuto.fs:SetTextColor(c[1], c[2], c[3])

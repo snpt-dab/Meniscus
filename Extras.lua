@@ -569,6 +569,7 @@ local function buildOwned()
             local diag = MinimalUIDB and { at = date("%H:%M:%S"), id = secret(id) and "secret" or tostring(id) }
             if num(id) then
                 local ok1, e1 = pcall(ownedLines, tip, id)
+                if ns.Pins then pcall(ns.Pins.TipLine, tip, id) end -- (0.1.1213: still needed for a pinned recipe)
                 local ok2, e2 = true, nil
                 if EX.db and EX.db.canMake ~= false then ok2, e2 = pcall(madeLines, tip, id) end
                 if diag then diag.owned, diag.made = ok1 and "ok" or tostring(e1), ok2 and "ok" or tostring(e2) end

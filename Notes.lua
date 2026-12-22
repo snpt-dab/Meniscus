@@ -20,6 +20,12 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1213] = {
+        "New, a first version to try: pinned recipes. Pin, beside Create in the professions window, keeps a recipe in a new Pins tab of the console's right panel with what it still needs, so you can gather with the window shut.",
+        "Click Pin for one more, right-click for one fewer (Shift: five). Making a pinned recipe counts it down.",
+        "A material short for a pinned recipe says how many more in its tooltip, and the list says what lies in your bank or with your other characters.",
+        "This version adds a file: restart the game, a reload is not enough.",
+    },
     [1212] = {
         "Roster: a Forget button beside a character's money takes that character off the file, after a confirm. It is for a character you deleted: the addon is never told that one is gone.",
         "/men alts forget <name> does the same from the chat box.",
