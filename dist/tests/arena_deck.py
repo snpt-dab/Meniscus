@@ -15774,6 +15774,12 @@ P.new.onClick(); nz = a.shared[#a.shared]; np.r[#np.r + 1] = { d = "plan", p = n
 -- (a plan that is a line of another says so on its row; its editor offers the plans that do not call it)
 np.r[#np.r + 1] = { d = "plan", p = sp1.id }; AR:Refresh(); used = { P.rows[1].sub.text, P.rows[nsh + 1].sub.text:match("in %d") == nil }
 function offered() AR.Rows[1].act.opts.options(); local o = {} for _, x in ipairs(AR.Rows[1].doOpts) do if x.key:sub(1, 5) == "plan:" then o[#o + 1] = x.key:sub(6) end end return table.concat(o, ",") end
+-- (0.1.1206: the row counts every card that fights by the plan, set to it or with it as a line, its own or through another)
+function sideN(i) return tonumber(P.rows[i].side.text:match("^(%d+)")) end
+cc0 = { sideN(1), sideN(nsh + 1) }; cSp, cR = c1.sp, c1.r; c1.sp = nil; c1.r = { { d = "plan", p = np.id } }; AR:Refresh()
+cc = { c1.sp == nil and cSp == sp1.id, cc0[2], sideN(nsh + 1), sideN(1) == cc0[1], P.rows[nsh + 1].side.text, P.rows[nsh + 1].sub.text:match("in %d") == nil, P.rows[1].sub.text:match("in 1 plan$") ~= nil }
+AR.CALLS.cards = nil; AR:Refresh(); cc[#cc + 1] = sideN(nsh + 1); cc[#cc + 1] = sideN(1) == cc0[1] - 1; cc[#cc + 1] = P.rows[nsh + 1].sub.text:match("in 1 plan$") ~= nil; AR.CALLS.cards = true
+c1.sp, c1.r = cSp, cR; AR:Refresh()
 pclick(nsh + 1); used[#used + 1] = offered() == sp1.id .. "," .. sp2.id .. "," .. nq.id; P.back.onClick(); pclick(1); used[#used + 1] = offered() == sp2.id .. "," .. nq.id; P.back.onClick(); table.remove(np.r); AR:Refresh()
 -- (the x on a row: asked twice, the row not opened; "Delete" on an open plan the same; not in a fight)
 X = P.rows[nsh + 2].del; win.line:SetText(""); x1 = X.scripts.OnClick(X); xl = win.line.text
@@ -15987,6 +15993,8 @@ check('161g6 A PLAN MADE WITH "+" AND LEFT AS IT WAS MADE IS NOT KEPT (the playe
       l145('fr1', 9, le1) == [True, True, True, 'Delete', 'RIGHT', True, True, True, False] and l145('fr2', 8, le1) == [True] * 8, (l145('fr1', 9, le1), l145('fr2', 8, le1)))
 check('161g7 a plan that is a line of another says in how many on its row; in a saved plan\'s own editor a line may be every other plan that does not call it',
       l145('used', 4, le1)[1:] == [True, True, True] and '  \u00b7  in 1 plan' in le1('used[1]'), l145('used', 4, le1))
+check('161g10 THE ROW COUNTS EVERY CARD THAT FIGHTS BY THE PLAN (the player, of a plan that was a line on five cards: "Focus Fire says 0 cards"): a card with it as a line of its own plan is counted, and so is that card for a plan reached through it; "in N plans" counts saved plans alone; the switch off: only the cards set to it, and a card\'s own plan among the "plans", as before',
+      l145('cc', 10, le1) == [True, 0, 1, True, '1 card', True, True, 0, True, True], l145('cc', 10, le1))
 check('161g8 A PLAN DELETED FROM THE LIST ("there seems to be no way to delete plans"): an x on its row, asked twice in the words of the menu\'s own Delete, the row not opened by it; "Delete" beside "Back" on an open plan the same, and the list is back; not in a fight, not a plan there is not',
       l145('xdel', 9, le1) == [True, True, 'BOTTOMRIGHT', True, 'Deletes Kept; 0 cards keep its lines. Again to confirm.', True, True, True, False]
       and l145('ddel', 11, le1) == [True, True, True, True, True, True, False, True, False, True, False], (l145('xdel', 9, le1), l145('ddel', 11, le1)))
@@ -16156,6 +16164,8 @@ st0 = S.state; S.state = "fight"; RW[2].act.opts.set("plan:2"); S.state = st0; p
 -- DELETED: wherever it was a line its lines stand in its place
 plans(); P2.r[#P2.r + 1] = { d = "plan", p = 1 }; c1.sp = nil; c1.ro = nil; c1.r = { { d = "strike", to = "any", c = { HM } }, { d = "plan", p = 1 }, { d = "strike", to = "weak", c = {} } }; c2.r = nil; c2.sp = 1; c3.r = { { d = "plan", p = 2 } }
 users = { AR.CallUsers(a, 1), AR.CallUsers(a, 2), AR.CallUsers(a, 9), AR.PlanDropWords(a, P1), AR.PlanDropWords(a, P2) }
+cards = { AR.CallCards(a, 1), AR.CallCards(a, 2), AR.CallCards(a, 9), AR.CallUsers(a, 1, "plans"), AR.CallUsers(a, 2, "plans"), AR.CallCards(nil, 1) }
+c3.sp = 2; cards[7] = AR.CallCards(a, 1); cards[8] = AR.CallCards(a, 2); c3.sp = nil
 AR.CALLS.most = 2; cap = say(AR.RulesOf(c1, F(c1))); AR.CALLS.most = CALLS.most
 nd = AR.SharedDrop(a, 1)
 gone = { nd, #a.shared, say(c1.r), say(P2.r), tostring(c2.sp), say(c2.r), c1.r[2] ~= P2.r[2], AR.CallUsers(a, 1), say(AR.RulesOf(c3, F(c3))) }
@@ -16182,6 +16192,8 @@ check('162i picked in the menu a line is that plan, and an ability again; nothin
 check('162j DELETED: asked with how many places use it; wherever it was a line (a card\'s own plan, another saved plan) its lines stand in its place, each a copy, and a card set to it keeps them; no more lines for one fighter than `most`',
       l145('users', 5, ce162) == [2, 1, 0, 'Deletes Marks; its lines stay where it is used (3).', 'Deletes Hits; its lines stay where it is used (1).'] and ce162('cap') == 'strike?1 jinx?1>weak'
       and l145('gone', 9, ce162) == [1, 1, 'strike?1>any jinx?1>weak omen strike>hard strike>weak', 'strike?1>weak jinx?1>weak omen strike>hard', 'nil', 'jinx?1>weak omen strike>hard', True, 0, 'strike?1>weak strike>hard'], (l145('users', 5, ce162), ce162('cap'), l145('gone', 9, ce162)))
+check('162l HOW MANY CARDS FIGHT BY A PLAN: one with it as a line, one set to it and one that reaches it through another plan are three; a plan that is a line of one card is one; saved plans it is a line of are counted apart; a card SET to a plan that calls it is counted too',
+      l145('cards', 8, ce162) == [3, 1, 0, 1, 0, 0, 3, 1], l145('cards', 8, ce162))
 check('162k the guide says it', "A line of a plan can be a whole saved plan, chosen in the line's first menu: its lines are tried in that place." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
       and "A new plan left as it was made is not kept, and the x on a plan's row deletes it (it asks for a second click)." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
 

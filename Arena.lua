@@ -3016,7 +3016,7 @@ end
 -- was a line, its lines stand in its place (AR.CallSwap), as a card set
 -- to it keeps them. `most`: no more lines than that for one fighter.
 -- All of it but the wish: Claude's.
-AR.CALLS = { most = 96 }
+AR.CALLS = { most = 96, cards = true }
 AR.PAGE_UP = true
 function AR.CallOf(r)
     return (AR.CALLS and type(r) == "table" and r.d == "plan" and plain(r.p)) and r.p or nil
@@ -3083,7 +3083,7 @@ function AR.CallFlat(list, f, host)
     return out, src
 end
 -- How many lists have it as a line: cards' own plans and saved plans.
-function AR.CallUsers(a, id)
+function AR.CallUsers(a, id, only)
     local n = 0
     local function has(list)
         for _, r in ipairs(type(list) == "table" and list or {}) do
@@ -3092,10 +3092,38 @@ function AR.CallUsers(a, id)
         return false
     end
     for _, c in ipairs(type(a) == "table" and type(a.deck) == "table" and a.deck or {}) do
-        if type(c) == "table" and has(c.r) then n = n + 1 end
+        if only ~= "plans" and type(c) == "table" and has(c.r) then n = n + 1 end
     end
     for _, p in ipairs(type(a) == "table" and type(a.shared) == "table" and a.shared or {}) do
         if type(p) == "table" and p.id ~= id and has(p.r) then n = n + 1 end
+    end
+    return n
+end
+-- HOW MANY CARDS FIGHT BY A PLAN, ANY WAY (0.1.1206; `AR.CALLS.cards`, nil:
+-- only the cards set to it, as before). The player, with a picture of the
+-- Plans list, a plan that is a line on all five cards of the board reading
+-- "0 cards" over "2 lines · in 5 plans": "Focus Fire says 0 cards but i
+-- have it set for all 5 on the board". The count was of the cards SET to
+-- the plan as their whole plan, and "in 5 plans" of the lists it is a line
+-- of, the cards' own among them. Now the row's count is every card that
+-- fights by it: set to it, or with it as a line, its own or through
+-- another plan; and "in N plans" counts saved plans alone.
+function AR.CallCards(a, id)
+    local n = 0
+    for _, c in ipairs(type(a) == "table" and type(a.deck) == "table" and a.deck or {}) do
+        if type(c) == "table" then
+            local host = AR.SharedOf(c, a)
+            local uses = false
+            if host then
+                uses = host.id == id or AR.CallReaches(a, host.id, id)
+            else
+                for _, r in ipairs(type(c.r) == "table" and c.r or {}) do
+                    local to = AR.CallOf(r)
+                    if to and (to == id or AR.CallReaches(a, to, id)) then uses = true end
+                end
+            end
+            if uses then n = n + 1 end
+        end
     end
     return n
 end
@@ -14526,11 +14554,12 @@ function AR.PlansFill(R)
         local r = P.rows[n + 1]
         if r and type(sp) == "table" and type(sp.r) == "table" then
             n = n + 1
-            local users = AR.SharedUsers(a, sp.id)
+            local all = AR.CALLS and AR.CALLS.cards
+            local users = all and AR.CallCards(a, sp.id) or AR.SharedUsers(a, sp.id)
             r.id = sp.id
             r.name:SetText(tostring(sp.n))
             r.side:SetText(users .. (users == 1 and " card" or " cards"))
-            local lines = AR.CallUsers(a, sp.id)
+            local lines = AR.CallUsers(a, sp.id, all and "plans" or nil)
             r.sub:SetText(#sp.r .. (#sp.r == 1 and " line" or " lines") .. (lines > 0 and ("  ·  in " .. lines .. (lines == 1 and " plan" or " plans")) or ""))
             if r.del then r.del:Show() end
             r.edge(T.accent[1], T.accent[2], T.accent[3], now == sp and 1 or 0)
