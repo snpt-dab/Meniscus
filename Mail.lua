@@ -744,19 +744,52 @@ local function startsWith(name, lq)
     return type(name) == "string" and not secret(name) and #name > #lq and name:lower():sub(1, #lq) == lq
 end
 
+-- (0.1.1237) Who the To box suggests. Asked which names it should offer,
+-- the player: "roster, guild, friend list". So, in that order: your own
+-- characters as the Roster has them (not the mail's own list of names,
+-- which kept every name ever logged in, deleted ones too, and knew no
+-- side), your guild, your friends. The game's own list of everyone it
+-- knows is no longer a source of suggestions; `widen` below still asks it
+-- for the second name of a name already chosen.
+-- Of several of your characters that fit, the first by the alphabet (it
+-- was whichever the table gave first).
+function SD.Roster(lq, me, realm)
+    local roster = MinimalUIDB and MinimalUIDB.roster
+    if type(roster) ~= "table" then return nil end
+    local mine, best = SD.Bare(type(realm) == "string" and realm or ""), nil
+    for rk, book in pairs(roster) do
+        if type(rk) == "string" and type(book) == "table" then
+            local here = SD.Bare(rk) == mine
+            for n, ch in pairs(book) do
+                if type(n) == "string" and type(ch) == "table" and not (here and n == me) then
+                    local full = here and n or (n .. "-" .. (rk:gsub("[%s%-]", "")))
+                    if startsWith(full, lq) then
+                        if SD.Other(n, rk) then
+                            SD.Note("the Roster: one of the other side passed over")
+                        elseif not best or full < best then
+                            best = full
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
 local function suggestName(typed)
     local lq = typed:lower()
     local me, realm = UnitName("player"), myRealm()
-    -- Alts: same realm by name, others as Name-Realm.
-    local chars = MinimalUIDB and MinimalUIDB.chars
-    if type(chars) == "table" then
-        for r, names in pairs(chars) do
-            for n in pairs(names) do
-                local full = (r == realm) and n or (n .. "-" .. r)
-                if not (r == realm and (n == me or n:find(me .. " ", 1, true) == 1)) and startsWith(full, lq) then
-                    if not SD.Other(n, r) then return full end
-                    SD.Note("your own names: one of the other side passed over")
-                end
+    -- Your own characters: same realm by name, others as Name-Realm.
+    local own = SD.Roster(lq, me, realm)
+    if own then return own end
+    -- Guild (names come as Name-Realm; drop our own realm).
+    if _G.GetNumGuildMembers and _G.GetGuildRosterInfo and IsInGuild and IsInGuild() then
+        local n = call(GetNumGuildMembers)
+        for i = 1, num(n) and n or 0 do
+            local name = call(GetGuildRosterInfo, i)
+            if type(name) == "string" and not secret(name) then
+                if _G.Ambiguate then name = call(Ambiguate, name, "mail") or name end
+                if name ~= me and startsWith(name, lq) then return name end
             end
         end
     end
@@ -770,20 +803,7 @@ local function suggestName(typed)
             if startsWith(name, lq) then return name end
         end
     end
-    -- Guild (names come as Name-Realm; drop our own realm).
-    if _G.GetNumGuildMembers and _G.GetGuildRosterInfo and IsInGuild and IsInGuild() then
-        local n = call(GetNumGuildMembers)
-        for i = 1, num(n) and n or 0 do
-            local name = call(GetGuildRosterInfo, i)
-            if type(name) == "string" and not secret(name) then
-                if _G.Ambiguate then name = call(Ambiguate, name, "mail") or name end
-                if name ~= me and startsWith(name, lq) then return name end
-            end
-        end
-    end
-    -- The client's own list (recently seen players, etc.).
-    local name = gameNames(typed)
-    if startsWith(name, lq) then return name end
+    return nil
 end
 
 -- (0.1.724) Forever names have a second name and mail wants both ("First

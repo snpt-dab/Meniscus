@@ -222,7 +222,7 @@ ns.GUIDE = {
           "Sell junk and Repair sit at the top of a merchant; shift-click an item to buy a quantity. Where a vendor is paid in something other than coin, the foot shows how much of it you hold, and you are asked before it is spent. A trainer has Train all." ,
           icon = "micro_repair" },
         { "Mailbox",
-          "Open all takes everything at once. Your other characters are offered as you type a name in To.",
+          "Open all takes everything at once. Your other characters of your faction, your guild and your friends are offered as you type a name in To.",
           icon = "micro_mail" },
     } },
     { key = "journal", title = "Quests, map and bestiary", cards = {

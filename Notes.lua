@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1237] = {
+        "Mail: the To box suggests your characters in the Roster, then your guild, then your friends. Names of deleted characters and of players only met lately are no longer suggested.",
+    },
     [1236] = {
         "Curios: three cards of one creature can now merge across two neighbouring tiers (two Commons and an Uncommon, say). The card is always of the higher tier, and gets 2 stat points to place for each higher-tier card put in.",
         "Curios: when the three cards were born with different abilities, Merge asks which one to keep.",

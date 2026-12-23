@@ -2,7 +2,7 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-22, version 0.1.1235.
+Last updated: 2026-12-22, version 0.1.1237.
 
 ## Going through the list
 
@@ -16,7 +16,7 @@ Asked 2026-12-08: "keep track of how many i have left to go through". Rows are h
 
 | # | What | What to do | What to tell me |
 |---|------|-----------|-----------------|
-| 171 | No other-faction characters in the mailbox's To box (0.1.1235). You: "mailbox autocomplete should not include matches on opposing faction alts - i can't send mail to them". A character of yours the Roster knows to be of the other faction is no longer suggested, from our own list or the game's | At a mailbox, type the first letters of a character of yours of the other faction, then of one of your own faction | Is the first left out and the second still filled in? Does any name you have deleted still come up? |
+| 171 | Who the mailbox's To box suggests (0.1.1235, then 0.1.1237). You: "mailbox autocomplete should not include matches on opposing faction alts - i can't send mail to them", then, asked where names should come from: "roster, guild, friend list". So: your characters as the Roster has them, never one of the other faction; then your guild; then your friends. Gone: the old list of every name ever logged in (deleted ones too), and the game's own list of players met lately | At a mailbox, type the first letters of a character of yours of the other faction, of one of your own, of a guild member and of a friend | Is the first left out and the rest filled in, with the full name? Do you miss names of players you only met lately? |
 | 170 | The price on the Destroy pill (0.1.1233). You: "i need it to say how much money i'm destroying if i select that option". The pill under the "Cheapest" warning now ends in what the stack sells for, and the Yes / No question has a second line, "Sells for ..." | Fill your bags and loot one more thing (or turn in a quest with a reward and no room) | Does the pill show the price, and the question too? Is the pill still readable with a long name? |
 | 167 | The Reload button, round with an icon, at the bottom left of the screen (0.1.1170). You: "move the Reload button to the bottom left of the screen, make a round button and an icon for it". The pill reading "Reload" in the top left corner is gone; `/men reloadbtn` still hides and shows it | Any character: look at the bottom left corner, point at the button, click it | Does it sit clear of what you keep there (chat, anything else), and is the size right? |
 | 166 | The comparison beside an item opened from a chat link (0.1.1143). You: "icons flash over and over just like we saw in the auction house a while ago". Found by reading: that card has a pair of comparison cards of its own, which the game fills anew five times a second while the mouse is on it, and everything that keeps the emblems steady went by the main tooltip's pair alone. The same code looks after both pairs now; the chat link's pair is also dressed like the other tooltips | Click an item someone linked in chat (or link one yourself), put the mouse on its card and keep it there a few seconds. `/reload` after | Do the emblems and the stat changes hold still? Does the comparison look like the other tooltips? |
