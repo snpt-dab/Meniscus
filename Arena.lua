@@ -23907,7 +23907,12 @@ end
 -- card and every `every` seconds while it stands (the talent mark's 45).
 -- The flash is ROUND, as high as the button: the main thread's flash
 -- draws its shape square, so a pill's shape is not to be had from here.
-AR.MERGE_FLASH = { every = 45, size = 22 }
+-- IN THE PILL'S OWN SHAPE (0.1.1247; `AR.MERGE_FLASH.pill = nil`: round, as
+-- 0.1.1244). The flash could only be drawn round or square on a pill; the
+-- main thread gave it a pill's shape in 0.1.1245 (`{ pill = true }`: the
+-- width is read off the button at every play). One that can't be made that
+-- way is made round.
+AR.MERGE_FLASH = { every = 45, size = 22, pill = true }
 -- (`u`: the card the button is up for; none: it is not up)
 function AR.MergeFlash(b, u)
     local F = AR.MERGE_FLASH
@@ -23920,7 +23925,8 @@ function AR.MergeFlash(b, u)
     if b.fx == nil then
         local EX = ns.modules and ns.modules.Extras
         local ok, made = false, nil
-        if EX and EX.Flash then ok, made = pcall(EX.Flash, b, { size = F.size, shape = MEDIA .. "circle.tga" }) end
+        if EX and EX.Flash and F.pill then ok, made = pcall(EX.Flash, b, { pill = true }) end
+        if EX and EX.Flash and not (ok and type(made) == "table") then ok, made = pcall(EX.Flash, b, { size = F.size, shape = MEDIA .. "circle.tga" }) end
         b.fx = ok and type(made) == "table" and made or false
         if not b.fx and MinimalUIDB then MinimalUIDB.arenamergeflashfail = (EX and EX.Flash) and tostring(made) or "no flash to ask for" end
         if b.fx and not b.flashTick then

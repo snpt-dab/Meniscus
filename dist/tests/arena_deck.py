@@ -17361,7 +17361,7 @@ c1, c2, c3, x1, y1, y2, y3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }, { 11, 1 }, { 
 M.fx = nil; M.flashOf = nil; M.flashTick = nil; pin(x1); AR:Refresh()
 flashG = { M.shown ~= true and #FXS == 0 }
 pin(c1); AR:Refresh(); fx = FXS[1]
-flashG[2] = M.shown == true and #FXS == 1 and fx.plays == 1 and fx.host == M and fx.o.size == MERGE_FLASH.size and fx.o.shape:find("circle.tga", 1, true) ~= nil and M.flashOf == c1.u
+flashG[2] = M.shown == true and #FXS == 1 and fx.plays == 1 and fx.host == M and fx.o.pill == true and fx.o.shape == nil and fx.o.size == nil and MERGE_FLASH.pill == true and M.flashOf == c1.u
 AR:Refresh(); AR:Refresh(); flashG[3] = fx.plays == 1
 tk = M.flashTick; tk.scripts.OnUpdate(tk, MERGE_FLASH.every - 1); p1 = fx.plays; tk.scripts.OnUpdate(tk, 1.5); p2 = fx.plays; tk.scripts.OnUpdate(tk, 10); flashG[4] = p1 == 1 and p2 == 2 and fx.plays == 2 and tk.parent == M
 pin(x1); AR:Refresh(); st = fx.stops; tk.scripts.OnUpdate(tk, 100); flashG[5] = M.shown ~= true and M.flashOf == nil and st >= 1 and fx.plays == 2
@@ -17371,6 +17371,11 @@ pin(y1); AR:Refresh(); flashG[7] = fx.plays == 4 and M.flashOf == y1.u and M.sho
 AR.MERGE_FLASH = nil; pin(x1); AR:Refresh(); pin(c1); AR:Refresh(); flashG[8] = fx.plays == 4 and M.shown == true; AR.MERGE_FLASH = MERGE_FLASH
 M.fx = nil; M.flashOf = nil; ns.modules.Extras.Flash = function() error("no") end; MinimalUIDB.arenamergeflashfail = nil; pin(x1); AR:Refresh(); pin(c1); AR:Refresh()
 flashG[9] = M.fx == false and M.shown == true and MinimalUIDB.arenamergeflashfail ~= nil
+-- (a pill's shape that can't be made: the round one; the switch within off: the round one of 0.1.1244)
+FXS = {}; M.fx = nil; M.flashOf = nil; ns.modules.Extras.Flash = function(host, o) if o.pill then error("no pill") end; local fx = { host = host, o = o, plays = 0 }; fx.Play = function() fx.plays = fx.plays + 1 end; fx.Stop = function() end; FXS[#FXS + 1] = fx; return fx end
+pin(x1); AR:Refresh(); pin(c1); AR:Refresh(); flashG[11] = #FXS == 1 and FXS[1].o.pill == nil and FXS[1].o.size == MERGE_FLASH.size and FXS[1].o.shape:find("circle.tga", 1, true) ~= nil and FXS[1].plays == 1 and M.fx == FXS[1]
+FXS = {}; M.fx = nil; M.flashOf = nil; MERGE_FLASH.pill = nil; ns.modules.Extras.Flash = function(host, o) local fx = { host = host, o = o, plays = 0 }; fx.Play = function() fx.plays = fx.plays + 1 end; fx.Stop = function() end; FXS[#FXS + 1] = fx; return fx end
+pin(x1); AR:Refresh(); pin(c1); AR:Refresh(); flashG[12] = #FXS == 1 and FXS[1].o.pill == nil and FXS[1].o.size == MERGE_FLASH.size and FXS[1].plays == 1; MERGE_FLASH.pill = true
 M.fx = nil; M.flashOf = nil; ns.modules.Extras = nil; pin(x1); AR:Refresh(); pin(c1); AR:Refresh(); flashG[10] = M.fx == false and M.shown == true
 """)
 check('173a the switches (AR.MERGE_CHART, AR.CARRY, AR.OWN_LOOK, AR.MERGE_FLASH), put away for the older checks', all(v is True for v in all173('knob', 5)), all173('knob', 5))
@@ -17388,8 +17393,8 @@ check('173g A CARD KEEPS ONE LOOK ("the portrait changed to something else"): th
       all(v is True for v in all173('lookF', 10)), all173('lookF', 10))
 check('173i THE LOOK IS KEPT FOR GOOD (asked "should a card keep its portrait for good, across sessions": "yes please"): written on the card as its picture first draws one; in another session the picture is asked by the card\'s own and nothing is drawn anew; no nonsense kept; the switch within off, the session only; a merge keeps the kept card\'s',
       all(v is True for v in all173('keptH', 8)), all173('keptH', 8))
-check('173h THE MERGE BUTTON FLASHES ("flash like our talent point icon does"): the talent mark\'s flash, when the button comes up for a card and every 45 s while it stands, not at every look; stopped when it goes; the switch off, a flash that raises or is not there: the button all the same',
-      all(v is True for v in all173('flashG', 10)), all173('flashG', 10))
+check('173h THE MERGE BUTTON FLASHES ("flash like our talent point icon does"): the talent mark\'s flash in the pill\'s own shape (0.1.1247; round where that can\'t be made), when the button comes up for a card and every 45 s while it stands, not at every look; stopped when it goes; the switch off, a flash that raises or is not there: the button all the same',
+      all(v is True for v in all173('flashG', 12)), all173('flashG', 12))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
