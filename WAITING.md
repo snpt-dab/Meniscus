@@ -2,7 +2,7 @@
 
 What is built but not yet seen in game, and what each needs. Kept current as we work; newest state first in each line.
 
-Last updated: 2026-12-22, version 0.1.1227.
+Last updated: 2026-12-22, version 0.1.1228.
 
 ## Going through the list
 
@@ -136,6 +136,8 @@ The two refusals of 2026-11-25 (the stance bar moved, 663 times in one evening; 
 
 ## Settled recently
 
+- Closed 2026-12-22 on your word. Row 169, pinned recipes (0.1.1213 to 0.1.1220): "169 is good to go". On record: a click on a name had the game open the recipe (asked 1, a window up a second later 1); four crafts counted their pins down, each by the cast.
+- Closed 2026-12-22 on your word. Row 168, Forget in the Roster (0.1.1212): "168 is good to go". On record: one character taken off the file by the pill, from eight places.
 - Closed 2026-12-20 on your word. Row 163, Shift and a click on an item in the bags (0.1.1134): "163 works, shift+click links to chat". Which button had put gear on before was not said. The record (`bagmod`) was not on file at the reading of that day.
 - Closed 2026-12-18 on your word. Row 162, a shot's or a tick's number when its log line comes late (0.1.1086): "162 looks good now". The record of that play was not read (no reload said).
 
