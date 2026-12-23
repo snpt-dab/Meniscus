@@ -17092,7 +17092,7 @@ M.onClick(); B.go.onClick(); boxC[11] = #a.deck == 1 and inDeck(c1) and (AR.Tier
 -- d. three abilities: the three are there, the card's own picked and lit, the others dim; a click picks and merges nothing; Merge keeps the picked one
 c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" })
 pin(c1); AR:Refresh(); M.onClick()
-pickD = { B.shown == true and shownOf(B) == 3 and B.pick == "maul" and B.cards[1].keep == "maul", B.cards[1].alpha == 1 and B.cards[2].alpha == MERGE_ASK.dim and B.cards[3].alpha == MERGE_ASK.dim, has(B.note.text, "Keeps " .. W.maul.word), B.box.h > h0 and B.cap.shown == true and B.cap.text == "Keep one" }
+pickD = { B.shown == true and shownOf(B) == 3 and B.pick == "maul" and B.cards[1].keep == "maul", B.cards[1].alpha == 1 and B.cards[2].alpha == MERGE_ASK.dim and B.cards[3].alpha == MERGE_ASK.dim, has(B.note.text, "Keeps " .. W.maul.word), B.box.h > h0 and B.cap.shown == true and B.cap.text == "Keep which ability card?" }
 pk, p3 = B.cards[2].keep, B.cards[3].keep; B.cards[2].scripts.OnClick(B.cards[2])
 pickD[5] = B.shown == true and #a.deck == 3 and pk ~= "maul" and p3 ~= "maul" and pk ~= p3 and B.pick == pk and B.cards[2].alpha == 1 and B.cards[1].alpha == MERGE_ASK.dim and has(B.note.text, "Keeps " .. W[pk].word .. ". Lost: " .. W.maul.word .. ", " .. W[p3].word .. ".") and c1.gift == "maul"
 B.go.onClick(); pickD[6] = #a.deck == 1 and inDeck(c1) and c1.gift == pk and (AR.TierOf(c1)) == 2 and B.shown ~= true
@@ -17693,7 +17693,7 @@ c1, c2, c3, c4 = four(); PG.merge.onClick(); B = win.mbox; wh = B.which
 F = AR.MergeFacts(a, c1); top0 = Q.head + math.max(286 * Q.k, MERGE_CHART.head + #AR.MergeRows(F, AR.OfCard(F.card, AR.scale or 1)) * MERGE_CHART.row) + Q.gap
 k1, k2, k3, k4 = rowOf(c1), rowOf(c2), rowOf(c3), rowOf(c4); f4 = AR.OfCard(c4, AR.scale or 1); hOn = B.box.h
 added = W.cap + 4 * (W.row + W.gap) - W.gap + Q.gap
-boxC = { B.shown == true and wh ~= nil and wh.cap.shown == true and wh.cap.text == "Lose two" and wh.cap.point[1] == "TOP" and wh.cap.point[5] == -top0 and shownRows() == 4 and S.mergeLose == nil,
+boxC = { B.shown == true and wh ~= nil and wh.cap.shown == true and wh.cap.text == "Lose which two cards?" and wh.cap.point[1] == "TOP" and wh.cap.point[5] == -top0 and shownRows() == 4 and S.mergeLose == nil,
     k1 == wh.rows[1] and k1.kept == true and k1.tag.text == "KEEP" and k1.tag.color[2] > k1.tag.color[1] and k1.alpha == 1,
     k2 == wh.rows[2] and k3 == wh.rows[3] and k2.tag.text == "LOSE" and k3.tag.text == "LOSE" and k2.tag.color[1] > k2.tag.color[2] and k2.alpha == 1 and k3.alpha == 1 and k2.lost == true and k2.kept == nil,
     k4 == wh.rows[4] and k4.tag.text == "" and k4.alpha == Q.dim and k4.lost == nil,
@@ -17744,7 +17744,7 @@ AR.MergeShowOff(); AR.MERGE_SHOW = nil
 check('177a the switch (AR.MERGE_WHICH), put away for the older checks: without it the box has no list and the two with the least xp are given up', all(v is True for v in all177('knob', 2)), all177('knob', 2))
 check('177b THE RULE: the two chosen are the two given up, in the order chosen, and the box\'s facts follow them; a choice for another card, twice the same card, a card not there, the kept card itself or only one: no choice',
       all(v is True for v in all177('ruleA', 5)), all177('ruleA', 5))
-check('177c THE BOX ("select/confirm all 3: target for "keep", target for "lose", target for "lose""): under the card "Lose two" and a row a card: the one it is up for KEEP in green, the two given up LOSE in red, the rest dim; level, attack and health, born ability; what is under it moves down by the rows',
+check('177c THE BOX ("select/confirm all 3: target for "keep", target for "lose", target for "lose""): under the card "Lose which two cards?" and a row a card: the one it is up for KEEP in green, the two given up LOSE in red, the rest dim; level, attack and health, born ability; what is under it moves down by the rows',
       all(v is True for v in all177('boxC', 7)), all177('boxC', 7))
 check('177d a click on a dim row gives that one up and spares the one chosen longest ago; on a LOSE row spares it for the first dim one; on the kept one, or of no card there: nothing', all(v is True for v in all177('clickD', 5)), all177('clickD', 5))
 check('177e the merge gives up the two chosen and leaves the spared one; the choice is gone with the box, cancelled or merged, and the box opens anew with the two of before', all(v is True for v in all177('goE', 3)), all177('goE', 3))

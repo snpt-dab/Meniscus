@@ -23522,7 +23522,8 @@ function AR.MergeWhichMake(k, box)
     local W, Q = AR.MERGE_WHICH, AR.MERGE_ASK
     local wh = { rows = {} }
     wh.cap = text(box, 9, false, T.textDim)
-    wh.cap:SetText("Lose two")
+    -- (the player's words, 0.1.1260: "Lose two" becomes "Lose which two cards?", "Keep one" becomes "Keep which ability card?")
+    wh.cap:SetText("Lose which two cards?")
     for i = 1, W.most + 1 do
         local r = CreateFrame("Button", nil, box)
         r:SetSize(Q.w - Q.pad * 2, W.row)
@@ -24045,7 +24046,7 @@ function AR.MergeBoxMake()
         if k.card.EnableMouse then k.card:EnableMouse(false) end
         -- (over the abilities, where there is a choice: the words the box had)
         k.cap = text(box, 9, false, T.textDim)
-        k.cap:SetText("Keep one")
+        k.cap:SetText("Keep which ability card?")
         k.note = text(box, 10, false, T.textDim)
         k.note:SetWidth(Q.w - Q.pad * 2)
         k.note:SetJustifyH("LEFT")
