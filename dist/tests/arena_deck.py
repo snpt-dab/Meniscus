@@ -395,7 +395,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; OPEN_CARD = AR.OPEN_CARD; AR.OPEN_CARD = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; OVER_LV = AR.OVER_LV; AR.OVER_LV = nil; UPS = AR.UPS; AR.UPS = nil; UPS_COL = UPS.col; UPS.col = nil; UPS_FOUND = UPS.found; UPS.found = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; FLEE_CAP = FLEE_MID.cap; FLEE_MID.cap = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; GIFT_PAY = GIFT.pay; GIFT.pay = nil; MEND_PT = AR.MEND_PT; AR.MEND_PT = 0.06; LEECH_EXACT = AR.LEECH_EXACT; AR.LEECH_EXACT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; POINT_SAME = AR.POINT_SAME; AR.POINT_SAME = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; OPEN_CARD = AR.OPEN_CARD; AR.OPEN_CARD = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; OVER_LV = AR.OVER_LV; AR.OVER_LV = nil; UPS = AR.UPS; AR.UPS = nil; UPS_COL = UPS.col; UPS.col = nil; UPS_FOUND = UPS.found; UPS.found = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; FLEE_CAP = FLEE_MID.cap; FLEE_MID.cap = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; GIFT_PAY = GIFT.pay; GIFT.pay = nil; MEND_PT = AR.MEND_PT; AR.MEND_PT = 0.06; LEECH_EXACT = AR.LEECH_EXACT; AR.LEECH_EXACT = nil; MERGE_MIX = AR.MERGE_MIX; AR.MERGE_MIX = nil; MERGE_PICK = AR.MERGE_PICK; AR.MERGE_PICK = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; POINT_SAME = AR.POINT_SAME; AR.POINT_SAME = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -16180,7 +16180,7 @@ code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--')
 check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
 check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "An expedition gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. An expedition is a road of zones, chosen under Expeditions, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'An expedition costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once. A boss beaten for the first time also gives its relic' in GUIDE60 and 'for each enemy that falls.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
-check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
+check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). The three may be of two neighbouring tiers: the card is then of the higher, with stat points to place. Where they were born with different abilities, you pick the one it keeps. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
 check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear slots, over the deck, empties every card's slots (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
 check('85h the guide says where a card is renamed and which keep their names', "at the tier for what it does for the card. Click a card's name on its page to rename the card; a rare, an earned card and a friend's card keep theirs. Every level" in GUIDE60)
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
@@ -16643,6 +16643,114 @@ check('169d what an always-on ability gives back of a hit is the share it says: 
 check('169e with the switch off none of the three is there, and a hit gives back one health at least (the older checks\' world)',
       off169.eval('AR.ARTS_MORE') is None and off169.eval('AR.ABIL.rain') is None and off169.eval('AR.ABIL.feast') is None and off169.eval('AR.ABIL.resonance') is None and off169.eval('AR.LEECH_EXACT') is None and off169.eval('LEECH_EXACT') is True,
       (off169.eval('AR.ARTS_MORE'), off169.eval('LEECH_EXACT')))
+
+# 170. MERGING ACROSS TWO TIERS, AND WHICH ABILITY IS KEPT (0.1.1236). The player, with two Common cards and one Uncommon of one creature, each with another ability: "it looks like presently i can't merge these 3", "we should have the opportunity to select an ability to keep out of the ones represented by the merging cards", and: "pick an ability definitely build - the mixed-tier build it, but merging 100% of the time upgrades to the next tier of the lowest tier merged in (2 commons and 1 uncommon = 1 uncommon but with additional stats?) (1 common and 2 uncommon = 1 uncommon with additional stats?)".
+dw = fresh()
+ce170, cx170 = dw.eval, dw.execute
+def all170(name, n):
+    return [ce170('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx170(ITEMS)
+cx170('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
+cx170("""
+function inDeck(c) for _, v in ipairs(a.deck) do if v == c then return true end end return false end
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function ids(list) local o = {}; for i, c in ipairs(list or {}) do o[i] = c.u end return table.concat(o, ",") end
+-- (a deck of these: { creature, tier, its own ability, extra points })
+function deck(...)
+    a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
+    local out = {}
+    for i, x in ipairs({ ... }) do
+        local c = AR.Add(a, { id = x[1], q = x[2] }, true)
+        c.gift, c.mx = x[3] or false, x[4]
+        out[i] = c
+    end
+    return unpack(out)
+end
+knob = { AR.MERGE_MIX == nil and AR.MERGE_PICK == nil, type(MERGE_MIX) == "table" and MERGE_MIX.pts == 2 and MERGE_MIX.most == 4 and MERGE_PICK == true }
+-- 0. off: two Commons and an Uncommon do not merge, and points over count for nothing
+c1, c2, u1 = deck({ 10, 1 }, { 10, 1 }, { 10, 2, nil, 2 })
+off = { AR.CanMerge(a, c1) == false and AR.CanMerge(a, u1) == false and AR.MergeSet(a, c1) == nil, AR.MergeExtra(u1) == 0 and AR.Earned(u1) == 0 }
+AR.MERGE_MIX = MERGE_MIX; AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD
+-- a. two Commons and an Uncommon: from the Uncommon, the two Commons go into it; from a Common, the other and the Uncommon
+c1, c2, u1 = deck({ 10, 1 }, { 10, 1 }, { 10, 2 })
+s, q, mx = AR.MergeSet(a, u1); fromU = { ids(s) == c2.u .. "," .. c1.u or ids(s) == c1.u .. "," .. c2.u, q == 2, mx == 2, AR.CanMerge(a, u1) }
+s, q, mx = AR.MergeSet(a, c1); fromC = { ids(s) == c2.u .. "," .. u1.u, q == 2, mx == 2, AR.CanMerge(a, c1) }
+e0 = AR.Earned(u1); q, rose, pts = AR.Merge(a, u1.u)
+mixA = { q == 2 and (AR.TierOf(u1)) == 2 and #a.deck == 1 and inDeck(u1), u1.mx == 2 and AR.Earned(u1) == e0 + 2 and AR.Owed(u1) == 2 }
+c1, c2, u1 = deck({ 10, 1 }, { 10, 1 }, { 10, 2 }); AR.Merge(a, c1.u); mixA[3] = (AR.TierOf(c1)) == 2 and c1.mx == 2 and #a.deck == 1 and inDeck(c1) and AR.Owed(c1) == 2
+-- b. one Common and two Uncommons: an Uncommon with twice the points, from either end
+c1, u1, u2 = deck({ 10, 1 }, { 10, 2 }, { 10, 2 })
+s, q, mx = AR.MergeSet(a, c1); twoB = { ids(s) == u2.u .. "," .. u1.u or ids(s) == u1.u .. "," .. u2.u, q == 2 and mx == 4 }
+s, q, mx = AR.MergeSet(a, u1); twoB[3] = ids(s) == c1.u .. "," .. u2.u and q == 2 and mx == 4
+AR.Merge(a, u1.u); twoB[4] = (AR.TierOf(u1)) == 2 and u1.mx == 4 and #a.deck == 1
+-- c. three of one tier go first, as ever; tiers not next to each other never; another creature never
+c1, c2, c3, u1 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }, { 10, 2 })
+s, q, mx = AR.MergeSet(a, c1); pure = { #s == 2 and (AR.TierOf(s[1])) == 1 and (AR.TierOf(s[2])) == 1 and q == 2 and mx == 0 }
+s, q, mx = AR.MergeSet(a, u1); pure[2] = ids(s) ~= "" and q == 2 and mx == 2 and (AR.TierOf(s[1])) == 1 and (AR.TierOf(s[2])) == 1
+c1, c2, r1 = deck({ 10, 1 }, { 10, 1 }, { 10, 3 }); far = { AR.CanMerge(a, c1) == false and AR.CanMerge(a, r1) == false }
+c1, c2, k1 = deck({ 10, 1 }, { 10, 1 }, { 11, 2 }); far[2] = AR.CanMerge(a, c1) == false and AR.CanMerge(a, k1) == false
+-- d. the points: kept through a later merge (the most of the three, not the sum), four at most, a merge that changes nothing is not offered, and a card that goes gives none of them back
+u1, u2, u3 = deck({ 10, 2, nil, 2 }, { 10, 2 }, { 10, 2, nil, 4 }); AR.Merge(a, u2.u); ptsD = { (AR.TierOf(u2)) == 3 and u2.mx == 4 }
+u1, c1, c2 = deck({ 10, 2, nil, 4 }, { 10, 1 }, { 10, 1 }); ptsD[2] = AR.CanMerge(a, u1) == false and AR.CanMerge(a, c1) == true
+u1, c1, c2 = deck({ 10, 2, nil, 3 }, { 10, 1 }, { 10, 1 }); AR.Merge(a, u1.u); ptsD[3] = u1.mx == 4
+c1, c2, u1 = deck({ 10, 1 }, { 10, 1 }, { 10, 2, nil, 2 }); owedU = AR.Owed(u1); AR.Merge(a, c1.u); ptsD[4] = owedU == 2 and a.pts == 0 and c1.mx == 4
+u1, u2, u3 = deck({ 10, 2, nil, 1 }, { 10, 2 }, { 10, 2, nil, 2 }); AR.Merge(a, u2.u); ptsD[8] = u2.mx == 2
+u1 = deck({ 10, 2 }); u1.mx = 99; ptsD[5] = AR.MergeExtra(u1) == 4; u1.mx = -3; ptsD[6] = AR.MergeExtra(u1) == 0; u1.mx = "x"; ptsD[7] = AR.MergeExtra(u1) == 0
+-- e. the ability: the three's own, the card's first; the one named is kept, its level with it; a name not among them is not taken; with one among the three it is kept whoever had it
+c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 2, "mend" })
+g = AR.MergeGifts(u1, (AR.MergeSet(a, u1))); list = {}; for i, x in ipairs(g) do list[i] = x.d end
+c2.al = { bolt = { lv = 3, xp = 5 } }
+giftE = { #g == 3 and list[1] == "mend" and (list[2] == "bolt" or list[2] == "maul") and g[1].card == u1 }
+AR.Merge(a, u1.u, "bolt"); giftE[2] = u1.gift == "bolt" and AR.OwnItem(u1, "bolt") ~= nil and AR.OwnItem(u1, "bolt").lv == 3
+c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 2, "mend" }); AR.Merge(a, u1.u, "stun"); giftE[3] = u1.gift == "mend"
+c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1 }, { 10, 2 }); AR.Merge(a, u1.u); giftE[4] = u1.gift == "maul"
+c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1, "maul" }, { 10, 2, "maul" }); giftE[5] = #AR.MergeGifts(u1, (AR.MergeSet(a, u1))) == 1
+AR.MERGE_PICK = nil; c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 2, "mend" }); AR.Merge(a, u1.u, "bolt"); giftE[6] = u1.gift == "mend"; AR.MERGE_PICK = MERGE_PICK
+-- f. what the button says
+c1, c2, u1 = deck({ 10, 1 }, { 10, 1 }, { 10, 2 })
+plainly = "This card and two more of its creature and tier become one of the next tier."
+saysF = { AR.MergeSays(a, c1) == "This card and two more of its creature become one Uncommon card with 2 more stat points.", AR.MergeSays(a, u1) == "This card and two more of its creature become one Uncommon card with 2 more stat points.", AR.MergeSays(a, nil) == plainly }
+c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); saysF[4] = AR.MergeSays(a, c1) == plainly
+-- g. on screen: three different abilities open the choice; beside it nothing happens; a click on one keeps it and merges
+c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 2, "mend" })
+S.state = "ready"; pin(u1); AR:Refresh(); M = PG.merge
+later(); heard(); M.onClick(); B = win.mbox
+shown = 0; for _, c in ipairs(B and B.cards or {}) do if c.shown then shown = shown + 1 end end
+boxG = { M.shown == true, B ~= nil and B ~= false and B.shown == true and B.of == u1.u, shown == 3 and B.cards[1].keep == "mend" and B.cards[1].item ~= nil and B.cards[1].item.d == "mend", #a.deck == 3 and S.mergeArmed == nil and M.label == "Merge", B.title.text == "Keep one" }
+B.scripts.OnClick(B); boxG[6] = B.shown ~= true and B.of == nil and #a.deck == 3 and u1.gift == "mend"
+M.onClick(); r = AR.OnEscape(); boxG[7] = r == "stay" and B.shown ~= true and #a.deck == 3 and win.shown == true
+M.onClick(); pick = B.cards[2].keep; B.cards[2].scripts.OnClick(B.cards[2]); boxG[8] = #a.deck == 1 and inDeck(u1) and u1.gift == pick and pick ~= "mend" and B.shown ~= true and u1.mx == 2
+-- (the box goes when a fight starts or another card is opened)
+c1, c2, u1, x1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 2, "mend" }, { 11, 1, "bolt" }, { 11, 1 }, { 11, 1 })
+pin(u1); AR:Refresh(); M.onClick(); up1 = B.shown == true; pin(x1); AR:Refresh(); boxG[9] = up1 and B.shown ~= true and #a.deck == 6
+pin(u1); AR:Refresh(); M.onClick(); S.state = "fight"; AR:Refresh(); boxG[10] = B.shown ~= true; S.state = "ready"; AR:Refresh()
+-- (and a choice made for a card that is no longer the one open merges nothing)
+pin(x1); AR:Refresh(); B.of = u1.u; AR:MergeKeep("bolt"); boxG[11] = AR.CanMerge(a, x1) == true and #a.deck == 6 and u1.gift == "mend"
+-- h. one ability among the three, or none: a second click as ever, and the one there is is kept
+c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1 }, { 10, 2 })
+pin(u1); AR:Refresh(); M.onClick(); oneH = { B.shown ~= true and S.mergeArmed == u1.u and M.label == "Click again" and #a.deck == 3 }
+M.onClick(); oneH[2] = #a.deck == 1 and u1.gift == "maul" and u1.mx == 2
+-- i. where the box can't be made, the second click it was
+c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 2, "mend" })
+win.mbox = nil; make = AR.MergeBoxMake; AR.MergeBoxMake = function() error("no box") end; MinimalUIDB.arenamergeboxfail = nil
+pin(u1); AR:Refresh(); M.onClick(); failI = { win.mbox == false and S.mergeArmed == u1.u and MinimalUIDB.arenamergeboxfail ~= nil }
+M.onClick(); failI[2] = #a.deck == 1 and u1.gift == "mend"; AR.MergeBoxMake = make
+""")
+check('170a the switches, and off: two Commons and an Uncommon do not merge and points over count for nothing (the older checks\' world)', all(v is True for v in all170('knob', 2) + all170('off', 2)), (all170('knob', 2), all170('off', 2)))
+check('170b TWO COMMONS AND AN UNCOMMON: from the Uncommon the two Commons go into it, from a Common the other and the Uncommon; either way one Uncommon ("the next tier of the lowest tier merged in") with 2 stat points to place',
+      all(v is True for v in all170('fromU', 4) + all170('fromC', 4) + all170('mixA', 3)), (all170('fromU', 4), all170('fromC', 4), all170('mixA', 3)))
+check('170c ONE COMMON AND TWO UNCOMMONS: one Uncommon with 4 points, from either end', all(v is True for v in all170('twoB', 4)), all170('twoB', 4))
+check('170d three of one tier go first, as ever (an Uncommon beside three Commons takes two of them); tiers not next to each other never, another creature never',
+      all(v is True for v in all170('pure', 2) + all170('far', 2)), (all170('pure', 2), all170('far', 2)))
+check('170e the points: kept through a later merge (the most of the three, never the sum), four at most, a merge that would change nothing is not offered, a card that goes gives none of them back to the deck',
+      all(v is True for v in all170('ptsD', 8)), all170('ptsD', 8))
+check('170f THE ABILITY: the three\'s own, the card\'s first; the one named is kept and its level with it; a name not among them is not taken; one among the three is kept whoever had it; with the switch off the card keeps its own',
+      all(v is True for v in all170('giftE', 6)), (all170('giftE', 6), ce170('table.concat(list, ",")')))
+check('170g what the button says of a merge across two tiers, and of three of a tier (as before)', all(v is True for v in all170('saysF', 4)), (all170('saysF', 4), ce170('AR.MergeSays(a, c1)')))
+check('170h ON SCREEN: with three different abilities the first click opens "Keep one" with the three as they are on their cards; a click beside it or Escape puts it away and nothing is merged; a click on one keeps it and merges; it goes when another card is opened or a fight starts',
+      all(v is True for v in all170('boxG', 11)), (all170('boxG', 11), ce170('shown'), ce170('tostring(MinimalUIDB.arenamergeboxfail)')))
+check('170i with one ability among the three a second click merges as ever and keeps it; where the box can\'t be made the second click it was, the card keeping its own',
+      all(v is True for v in all170('oneH', 2) + all170('failI', 2)), (all170('oneH', 2), all170('failI', 2)))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -655,7 +655,8 @@ function AR.Earned(card)
     if type(card) ~= "table" then return 0 end
     local _, tier = AR.TierOf(card)
     local up = max(1, min(tier.cap, plain(card.lv) and floor(card.lv) or 1)) - 1
-    return up + (tier.every and floor(up / tier.every) or 0)
+    -- (and what a merge across two tiers left on it: AR.MERGE_MIX)
+    return up + (tier.every and floor(up / tier.every) or 0) + (AR.MergeExtra and AR.MergeExtra(card) or 0)
 end
 -- ... and how many of them wait to be placed (`card.lp`: placed so far).
 function AR.Owed(card)
@@ -22533,6 +22534,10 @@ function AR.BoxesOff()
         AR.DiscardOff(true)
         up = true
     end
+    if win and win.mbox and win.mbox.of then
+        AR.MergeAskOff(true)
+        up = true
+    end
     return up
 end
 -- MERGING (0.1.1097). A friend's idea, brought by the player 2026-12-19:
@@ -22572,23 +22577,156 @@ function AR.MergeMates(a, card)
     for i, e in ipairs(out) do out[i] = e.card end
     return out
 end
-function AR.CanMerge(a, card) return #AR.MergeMates(a, card) >= AR.MERGE - 1 end
+function AR.CanMerge(a, card) return AR.MergeSet(a, card) ~= nil end
+-- MERGING ACROSS TWO TIERS, AND WHICH ABILITY IS KEPT (0.1.1236;
+-- `AR.MERGE_MIX = nil`: three of one tier only; `AR.MERGE_PICK = nil`: the
+-- card merged into keeps its own ability, the others' are lost). The
+-- player had a third card of one creature, two Common and one Uncommon,
+-- each with another ability: "it looks like presently i can't merge these
+-- 3", "i think when we merge we should have the opportunity to select an
+-- ability to keep out of the ones represented by the merging cards", and,
+-- offered a chance of the tier above: "pick an ability definitely build -
+-- the mixed-tier build it, but merging 100% of the time upgrades to the
+-- next tier of the lowest tier merged in (2 commons and 1 uncommon = 1
+-- uncommon but with additional stats?) (1 common and 2 uncommon = 1
+-- uncommon with additional stats?)".
+--   THE THREE may be of two tiers NEXT TO EACH OTHER; the card that comes
+-- of them is of the tier over the lower (the player's), so of the higher
+-- of the two, and no card is ever made less. Three of one tier go first
+-- wherever there are three (as before); else the card's lower-tier likes
+-- go into it; else it goes up with what is over it. Of several likes the
+-- least xp goes first, as ever.
+--   THE "ADDITIONAL STATS" are STAT POINTS TO PLACE, `pts` for each of the
+-- three that was of the higher tier (`card.mx`; they count as earned:
+-- AR.Earned). CLAUDE'S, the shape and the number: by what cards cost an
+-- Uncommon is three Commons and a Rare nine, so each higher card put in
+-- is a third of the way to the tier above, and a tier is worth about six
+-- points at its last level (five more earned and 6% more of everything).
+-- A card keeps them through later merges (the most of the three's, never
+-- the sum), `most` at most; what the cards that go had of them does not
+-- come back to the deck. A merge that would change neither the tier nor
+-- the points is not offered.
+--   THE ABILITY: where the three were born with two or three different
+-- ones the player picks (AR.MergeAsk: the abilities as they are on their
+-- cards, one click keeps it and merges; beside the box, nothing happens).
+-- With one among them it is kept, whichever card had it.
+AR.MERGE_MIX = { pts = 2, most = 4 }
+AR.MERGE_PICK = true
+function AR.MergeExtra(card)
+    local M = AR.MERGE_MIX
+    if not M or type(card) ~= "table" or not plain(card.mx) then return 0 end
+    return max(0, min(M.most, floor(card.mx)))
+end
+-- (the other cards of `card`'s creature and of tier `q` that can go into
+-- one, the least xp first)
+function AR.MergeLike(a, card, q)
+    local out = {}
+    for i, other in ipairs(a.deck) do
+        if other ~= card and AR.Same(card, other) and not AR.Kept(other) and (AR.TierOf(other)) == q and not held(a, other.u) then
+            out[#out + 1] = { card = other, xp = AR.XpOf(other), i = i }
+        end
+    end
+    table.sort(out, function(x, y)
+        if x.xp ~= y.xp then return x.xp < y.xp end
+        return x.i > y.i
+    end)
+    for i, e in ipairs(out) do out[i] = e.card end
+    return out
+end
+-- The two that go into `card`, the tier of what comes of them and the
+-- points over it will have; nil where nothing can.
+function AR.MergeSet(a, card)
+    local M = AR.MERGE_MIX
+    local function over(set, more)
+        if not M then return 0 end
+        local m = AR.MergeExtra(card)
+        for _, o in ipairs(set) do m = max(m, AR.MergeExtra(o)) end
+        return min(M.most, m + more)
+    end
+    local same = AR.MergeMates(a, card)
+    if #same >= AR.MERGE - 1 then
+        local set = {}
+        for i = 1, AR.MERGE - 1 do set[i] = same[i] end
+        return set, (AR.TierOf(card)) + 1, over(set, 0)
+    end
+    if not M or AR.MERGE ~= 3 or type(a) ~= "table" or type(card) ~= "table" or AR.Kept(card) or held(a, card.u) then return nil end
+    local there = false
+    for _, other in ipairs(a.deck) do
+        if other == card then there = true end
+    end
+    if not there then return nil end
+    local q = AR.TierOf(card)
+    same = AR.MergeLike(a, card, q)
+    local down = q > 1 and AR.MergeLike(a, card, q - 1) or {}
+    if #down >= 1 and #down + #same >= 2 then
+        local set = { down[1], down[2] or same[1] }
+        local mx = over(set, M.pts * (down[2] and 1 or 2))
+        if mx > AR.MergeExtra(card) then return set, q, mx end
+    end
+    local up = q < #AR.TIERS and AR.MergeLike(a, card, q + 1) or {}
+    if #up >= 1 and #up + #same >= 2 then
+        local set = { same[1] or up[1], same[1] and up[1] or up[2] }
+        return set, q + 1, over(set, M.pts * (same[1] and 1 or 2))
+    end
+    return nil
+end
+-- The different abilities the three were born with, the card's own first:
+-- { d, card }.
+function AR.MergeGifts(card, mates)
+    local out, seen = {}, {}
+    local list = { card }
+    for _, o in ipairs(mates or {}) do list[#list + 1] = o end
+    for _, c in ipairs(list) do
+        local d = AR.GiftOf(c)
+        if d and not seen[d] then
+            seen[d] = true
+            out[#out + 1] = { d = d, card = c }
+        end
+    end
+    return out
+end
+-- What the Merge button says of `card` when pointed at.
+function AR.MergeSays(a, card)
+    local plainly = "This card and two more of its creature and tier become one of the next tier."
+    local set, q, mx = nil, nil, 0
+    if type(a) == "table" and type(card) == "table" then set, q, mx = AR.MergeSet(a, card) end
+    if not set then return plainly end
+    local mixed = false
+    for _, o in ipairs(set) do
+        if (AR.TierOf(o)) ~= (AR.TierOf(card)) then mixed = true end
+    end
+    if not mixed then return plainly end
+    local more = mx - AR.MergeExtra(card)
+    return "This card and two more of its creature become one " .. AR.TIERS[q].word .. " card" .. (more > 0 and (" with " .. more .. " more stat points.") or ".")
+end
 -- Returns the card's new tier, the levels it rose and the points that came
 -- back to the deck; or nil (nothing is lost by the asking).
-function AR.Merge(a, u)
+-- (`keep`: the ability it is to have of those the three were born with)
+function AR.Merge(a, u, keep)
     local card = type(a) == "table" and AR.Find(a, u) or nil
     if not card then return nil end
-    local mates = AR.MergeMates(a, card)
-    if #mates < AR.MERGE - 1 then return nil end
+    local mates, q, mx = AR.MergeSet(a, card)
+    if not mates then return nil end
+    local gifts = AR.MergeGifts(card, mates)
     local xp, pts = 0, 0
     for i = 1, AR.MERGE - 1 do
         local other = mates[i]
         local _, had = AR.Points(other)
-        xp, pts = xp + AR.XpOf(other), pts + had + AR.Owed(other)
+        xp, pts = xp + AR.XpOf(other), pts + max(0, had + AR.Owed(other) - AR.MergeExtra(other))
         AR.SkillFold(card, other)
         takeOut(a, other)
     end
-    card.q = (AR.TierOf(card)) + 1
+    card.q = q
+    if mx > 0 then card.mx = mx end
+    if AR.MERGE_PICK then
+        local pick
+        for _, g in ipairs(gifts) do
+            if g.d == keep then pick = g.d end
+        end
+        -- (none named: its own, else the one there is)
+        pick = pick or AR.GiftOf(card) or (gifts[1] and gifts[1].d)
+        if pick then card.gift = pick end
+    end
     local rose = AR.Gain(card, xp)
     a.pts = a.pts + pts
     return card.q, rose, pts
@@ -22627,7 +22765,98 @@ function AR.MergeArm(u)
     b:SetLabel(u and "Click again" or "Merge")
     b:Repaint()
 end
-function AR:MergeCard()
+-- THE CHOICE OF AN ABILITY (AR.MERGE_PICK): a box over the window with the
+-- abilities the three were born with, each as it is on its card (its
+-- level too). A click on one keeps it and merges; a click beside the box
+-- or Escape puts it away and nothing is merged. The look is the discard
+-- box's. Claude's.
+AR.MERGE_BOX = { pad = 16, k = 1.3, gap = 12, veil = 0.72, head = 36, foot = 16 }
+function AR.MergeBoxMake()
+    local K = AR.MERGE_BOX
+    local k = CreateFrame("Button", nil, win)
+    k:SetAllPoints(win)
+    k:SetFrameStrata("DIALOG")
+    k:SetFrameLevel(win:GetFrameLevel() + 60)
+    k.veil = ns.RoundedRect(k, 0, 1, 11, 0, 0, 0, K.veil)
+    k:SetScript("OnClick", function() AR.MergeAskOff(true) end)
+    k:SetScript("OnHide", function() k.of = nil end)
+    local box = CreateFrame("Frame", nil, k)
+    box:SetPoint("CENTER", k, "CENTER", 0, 0)
+    box:SetFrameLevel(k:GetFrameLevel() + 2)
+    if box.EnableMouse then box:EnableMouse(true) end
+    AR.PanelSkin(box)
+    k.box = box
+    k.title = text(box, 12, true)
+    k.title:SetPoint("TOP", box, "TOP", 0, -K.pad)
+    k.title:SetText("Keep one")
+    k.cards = {}
+    for i = 1, AR.MERGE do
+        local c = makeAbilCard(box)
+        c:SetScale(K.k)
+        c:SetScript("OnEnter", function(self) AR.AbilTip(self) end)
+        c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        c:SetScript("OnClick", function(self) AR:MergeKeep(self.keep) end)
+        k.cards[i] = c
+    end
+    k:Hide()
+    return k
+end
+-- The box shown for `card` and the abilities to choose among; false where
+-- it can't be.
+function AR.MergeAsk(card, gifts)
+    if not win or type(card) ~= "table" or type(gifts) ~= "table" then return false end
+    if win.mbox == nil then
+        local ok, got = pcall(AR.MergeBoxMake)
+        win.mbox = (ok and got) or false
+        if not win.mbox and MinimalUIDB then MinimalUIDB.arenamergeboxfail = tostring(got) end
+    end
+    local k = win.mbox
+    if not k then return false end
+    local K = AR.MERGE_BOX
+    local n = min(#gifts, #k.cards)
+    local ok, err = pcall(function()
+        for i, c in ipairs(k.cards) do
+            local g = gifts[i]
+            if i <= n then
+                fillAbilCard(c, AR.OwnShown(g.card, g.d), true)
+                c.keep = g.d
+                c:ClearAllPoints()
+                c:SetPoint("TOPLEFT", k.box, "TOPLEFT", (K.pad + (i - 1) * (AC_W * K.k + K.gap)) / K.k, -K.head / K.k)
+                c:Show()
+            else
+                c.keep = nil
+                c:Hide()
+            end
+        end
+        k.box:SetSize(K.pad * 2 + n * AC_W * K.k + (n - 1) * K.gap, K.head + AC_H * K.k + K.foot)
+    end)
+    if not ok then
+        k:Hide()
+        if MinimalUIDB then MinimalUIDB.arenamergeboxfail = tostring(err) end
+        return false
+    end
+    k:Show()
+    k.of = card.u
+    return true
+end
+function AR.MergeAskOff(heard)
+    local k = win and win.mbox
+    if not k then return end
+    local was = k.of ~= nil
+    k.of = nil
+    k:Hide()
+    if heard and was then AR.Sound("unseat") end
+end
+-- (an ability of the box clicked)
+function AR:MergeKeep(d)
+    local k = win and win.mbox
+    local u = k and k.of
+    AR.MergeAskOff()
+    local card = picked()
+    if not u or not card or card.u ~= u or not str(d) then return end
+    self:MergeCard(d)
+end
+function AR:MergeCard(keep)
     local a = AR.Bank()
     if not a or not win then return end
     local card = picked()
@@ -22635,13 +22864,21 @@ function AR:MergeCard()
         AR.Sound("no")
         return
     end
-    if S.mergeArmed ~= card.u then
+    if not keep and AR.MERGE_PICK then
+        local gifts = AR.MergeGifts(card, (AR.MergeSet(a, card)))
+        if #gifts >= 2 and AR.MergeAsk(card, gifts) then
+            AR.MergeArm(nil)
+            AR.Sound("pick")
+            return
+        end
+    end
+    if not keep and S.mergeArmed ~= card.u then
         AR.MergeArm(card.u)
         AR.Sound("pick")
         return
     end
     AR.MergeArm(nil)
-    if not AR.Merge(a, card.u) then return end
+    if not AR.Merge(a, card.u, keep) then return end
     self:Refresh()
     AR.Sound("level")
 end
@@ -22660,6 +22897,9 @@ function AR:MergeWeapon()
 end
 function AR.MergeSync()
     if not win then return end
+    -- (the choice stays only between fights, for the card still open)
+    local k = win.mbox
+    if k and k.of and not (S.state == "ready" and win.page and win.page.card and win.page.card.u == k.of and AR.Bank() and AR.CanMerge(AR.Bank(), win.page.card)) then AR.MergeAskOff() end
     local p = win.page
     local b = p and p.merge
     if not b then return end
@@ -22676,7 +22916,7 @@ function AR.MergeMake()
     local enter, leave = b:GetScript("OnEnter"), b:GetScript("OnLeave")
     b:SetScript("OnEnter", function(self)
         if enter then enter(self) end
-        AR.ShowTip(self, { { "This card and two more of its creature and tier become one of the next tier.", 1, 1, 1 } })
+        AR.ShowTip(self, { { AR.MergeSays(AR.Bank(), p.card), 1, 1, 1 } })
     end)
     b:SetScript("OnLeave", function(self)
         if leave then leave(self) end
