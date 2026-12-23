@@ -24168,7 +24168,14 @@ end
 -- main thread gave it a pill's shape in 0.1.1245 (`{ pill = true }`: the
 -- width is read off the button at every play). One that can't be made that
 -- way is made round.
-AR.MERGE_FLASH = { every = 45, size = 22, pill = true }
+-- CALMER, AND HALF AS FAR (0.1.1250). The player, of the flash as the talent
+-- mark has it: "let's calm the Merge flash down and reduce spread by 50%
+-- each". Each of the three things that run outward is half the flash's own:
+-- how far the two ghosts are thrown (`spread`, 26), how wide the light
+-- (`burst`, 240), how far the ring runs (`wave`, 140). "Calm" read as two
+-- beats for three and every strength at 0.7 (`beats`, `gain`): Claude's
+-- figures. One of them nil: the flash's own for that.
+AR.MERGE_FLASH = { every = 45, size = 22, pill = true, spread = 13, burst = 120, wave = 70, beats = 2, gain = 0.7 }
 -- (`u`: the card the button is up for; none: it is not up)
 function AR.MergeFlash(b, u)
     local F = AR.MERGE_FLASH
@@ -24181,8 +24188,10 @@ function AR.MergeFlash(b, u)
     if b.fx == nil then
         local EX = ns.modules and ns.modules.Extras
         local ok, made = false, nil
-        if EX and EX.Flash and F.pill then ok, made = pcall(EX.Flash, b, { pill = true }) end
-        if EX and EX.Flash and not (ok and type(made) == "table") then ok, made = pcall(EX.Flash, b, { size = F.size, shape = MEDIA .. "circle.tga" }) end
+        if EX and EX.Flash and F.pill then ok, made = pcall(EX.Flash, b, { pill = true, spread = F.spread, burst = F.burst, wave = F.wave, beats = F.beats, gain = F.gain }) end
+        if EX and EX.Flash and not (ok and type(made) == "table") then
+            ok, made = pcall(EX.Flash, b, { size = F.size, shape = MEDIA .. "circle.tga", spread = F.spread, burst = F.burst, wave = F.wave, beats = F.beats, gain = F.gain })
+        end
         b.fx = ok and type(made) == "table" and made or false
         if not b.fx and MinimalUIDB then MinimalUIDB.arenamergeflashfail = (EX and EX.Flash) and tostring(made) or "no flash to ask for" end
         if b.fx and not b.flashTick then
