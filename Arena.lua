@@ -4322,7 +4322,9 @@ function AR.OfCard(card, k)
                 f.born[st] = AR.ORDINARY
                 -- (and the others pay for it, an equal part each)
                 local from = type(AR.GIFT.from) == "table" and AR.GIFT.from or {}
-                for _, k in ipairs(from) do f.born[k] = max(1, f.born[k] - rise / #from) end
+                -- (and of that, the part `pay`: a half since 0.1.1231)
+                local part = plain(AR.GIFT.pay) and max(0, min(1, AR.GIFT.pay)) or 1
+                for _, k in ipairs(from) do f.born[k] = max(1, f.born[k] - rise * part / #from) end
             end
         end
     end
@@ -5985,7 +5987,20 @@ end
 -- that drew under the older rule (`a.gifted` 1) what such a card drew is
 -- taken off it again, with the level it had reached on it: its stats are
 -- as before, since they are worked out from what it holds.
-AR.GIFT = { tries = 8, school = true, from = { "str", "sta", "agi" }, lone = true }
+-- HALF IS PAID (0.1.1231; `pay`, nil or 1: all of it, as since 0.1.1141).
+-- MEASURED in the balance pass of 0.1.1230: the 5 points an Intellect or a
+-- Spirit rises by, taken whole from Strength, Stamina and Agility, cost a
+-- party 14 fights in 100 with the ability never used, so a card born with
+-- any single-enemy spell was worse than a card born with nothing (Bolt 4
+-- fights in 100 under, Jolt 9) though the same spells are worth 4 to 16
+-- on a card that has the Intellect. Put to the player, whose rule the
+-- paying is ("as long as other stats are reduced to account for the stat
+-- move"): "Pay half". The stat still rises to the ordinary; the three
+-- that pay give up half of what it rose by, so a card born with a spell
+-- or a heal adds up to 2.5 more than it would have. Every such card
+-- already in a deck changes with it (its stats are worked out from what
+-- it holds each time).
+AR.GIFT = { tries = 8, school = true, from = { "str", "sta", "agi" }, lone = true, pay = 0.5 }
 -- What a card's creature (or class) can do by itself: not what is slotted
 -- on the card, not what it drew.
 function AR.BornWith(card)
