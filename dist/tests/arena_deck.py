@@ -344,7 +344,7 @@ do
     end
 end
 """
-def fresh(before='', three=True, dice=False, design=False, two=False, cards=False, layers=False, tune=False, more=False):
+def fresh(before='', three=True, dice=False, design=False, two=False, cards=False, layers=False, tune=False, more=False, nine=False):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
     # (and in every older check the left column is the list over the inventory and a card's page shows everything at once: the window in layers, 0.1.1191, is section 161's)
@@ -364,6 +364,9 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (nor are the abilities of 0.1.1234 there: section 169's)
     if not more:
         r.execute('ns.CURIOS_MORE_OFF = true')
+    # (nor the thirteen cards of the player's nine ideas, nor critical hits: section 171's)
+    if not nine:
+        r.execute('ns.CURIOS_NINE_OFF = true')
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
@@ -400,6 +403,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
     r.execute('FALL_XP = AR.FALL_XP; AR.FALL_XP = 1')
+    # (and a merge is two clicks, a box only where an ability is to be chosen, and what follows the mouse is the strip with the card's name: the box that asks, and the little card, since 0.1.1242, are section 172's)
+    r.execute('MERGE_ASK = AR.MERGE_ASK; AR.MERGE_ASK = nil; GHOST = AR.GHOST; AR.GHOST = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -1321,7 +1326,8 @@ SAID = 'local out = {}; for v, lines in pairs(ns.NOTES) do for _, l in ipairs(li
 t0, t1 = book('Notes.lua', False), book('Notes.lua', True)
 said0 = t0.execute(SAID)
 check('14l the notes: off, the versions that were all Arena are not shown and count as quiet; the map\'s note between them stays', all(t0.eval('ns.NOTES[%d]' % v) is None and t0.eval('ns.NOTES_QUIET[%d]' % v) is True for v in (912, 913, 915, 916, 917)) and t0.eval('ns.NOTES[914]') is not None)
-check('14m off, the only notes that speak of the Arena are those that say it was put away', set(said0.split(',')) == {'918'}, said0)
+# (1240 and 1241 are the main thread's, of the professions window stepping aside "for Curios or the map")
+check('14m off, the only notes that speak of the Arena are those that say it was put away, and two of the professions window that name it in passing', set(said0.split(',')) == {'918', '1240', '1241'}, said0)
 check('14n on, they are all back and not quiet', all(t1.eval('ns.NOTES[%d]' % v) is not None and t1.eval('ns.NOTES_QUIET[%d]' % v) is None for v in (912, 913, 915, 916, 917)))
 check('14o the notes\' list of shelved versions names a flag that Core.lua has', t1.eval('(function() for f in pairs(ns.NOTES_OF) do if ns.FEATURES[f] == nil then return false end end return true end)()') is True)
 check('14p a game with no flags at all: the notes are hidden too', book('Notes.lua', None).eval('ns.NOTES[917]') is None)
@@ -16760,6 +16766,377 @@ check('170h ON SCREEN: with three different abilities the first click opens "Kee
       all(v is True for v in all170('boxG', 11)), (all170('boxG', 11), ce170('shown'), ce170('tostring(MinimalUIDB.arenamergeboxfail)')))
 check('170i with one ability among the three a second click merges as ever and keeps it; where the box can\'t be made the second click it was, the card keeping its own',
       all(v is True for v in all170('oneH', 2) + all170('failI', 2)), (all170('oneH', 2), all170('failI', 2)))
+
+# 171. THE PLAYER'S NINE IDEAS (0.1.1242). The player: "straight resurrection / delayed resurrection (stay alive long enough for them to return) / necromancy (allies and/or enemies) / charmed enemies / delayed explosions/disease incubation/party heals / randomized mimicked abilities / on death benefits to the party, on death detriment to bad guys, on death detriment to everything, etc / row swap / board shake on critical hit (do we even have critical hits?)", and "let's do my 9 ideas first please then we'll look at freezing features". Thirteen cards (AR.ARTS_NINE), their rules (AR.NINE) and critical hits (AR.CRIT); off for the older checks. AND BY NAME, THEN BY TIER: "i need "sort by name" to also sort secondly by tier please".
+d9 = fresh(ZB, three=False, nine=True)
+ce171, cx171 = d9.eval, d9.execute
+def all171(name, n):
+    return [ce171('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx171("""
+A = AR.ABIL
+function L(d) return A[d] and table.concat(A[d].lines, " / ") end
+function has(list, d) for _, x in ipairs(list) do if x == d then return true end end return false end
+function mkF(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; f.spell = atk; f.heal = 100; if agi then f.stats = { agi = agi } end; return f end
+function pack(...) return { pack = true, name = "Test pack", key = "t", list = { ... } } end
+function dummy() return mkF("D", 1, 1e9, "back", 99, nil, { { d = "withdraw", c = {} } }) end
+function go(party, foe, seed, rounds) local was = AR.ROUNDS; AR.ROUNDS = rounds or 7; local r = AR.Battle(party, foe, AR.Rng(seed or 3), true); AR.ROUNDS = was; return r end
+function R(...) local o = {} for i, d in ipairs({ ... }) do o[i] = { d = d, c = {} } end return o end
+-- (the events that fit `w`, a table of fields; their rounds, and the first)
+function evs(res, w)
+    local o = {}
+    for i, e in ipairs(res.events) do
+        local fits = true
+        for k, v in pairs(w) do if e[k] ~= v then fits = false end end
+        if fits then o[#o + 1] = e; e.at = i end
+    end
+    return o
+end
+function rounds(list) local o = {} for i, e in ipairs(list) do o[i] = e.r end return table.concat(o, ",") end
+function names(k) local o = {} for i = 1, k do o[i] = { name = "Card " .. i } end return o end
+CRIT0 = AR.CRIT; AR.CRIT = nil
+-- (what a thing that comes later deals or heals is its giver's in the report with the credits of 0.1.1110 on, as they are shipped)
+AR.CREDIT = CREDIT
+E1 = function() return pack(mkF("E", 100000, 200, "front", 10)) end
+-- a. the thirteen as their lines say them
+rowsA = { #AR.ARTS_NINE == 13 and L("waken") == "A fallen ally stands again with 30% health" and A.waken.cd == 6 and A.waken.school == "grace",
+  L("beckon") == "A fallen ally stands again after 3 rounds with 45% health" and A.beckon.cd == 6,
+  L("unbowed") == "When it falls: stands again after 2 rounds with 20% health. Once a fight" and A.unbowed.short == "always on" and has(AR.ALWAYS, "unbowed"),
+  L("puppet") == "The fallen card that hits hardest, ally or enemy, attacks the enemy for 3 rounds, 100% of its attack / It can't be hit" and A.puppet.school == "grave",
+  L("beguile") == "Reaches the back row / Not on an enemy that stands alone / Charmed: attacks its own side, 1 round" and A.beguile.school == "hex",
+  L("fuse") == "After its 2nd turn: 120% Base damage, 35% of it to the other enemies" and AR.AbilStat(A.fuse) == "str",
+  L("contagion") == "After its 2nd turn: every enemy rots for 30% Base a round, 3 rounds" and A.contagion.school == "venom",
+  L("tide") == "After 2 rounds: heals the party 55% Base" and AR.AbilStat(A.tide) == "spi" and A.tide.school == "frost",
+  L("mimic") == "Uses an ability of another card in the party, picked at random, at 150%" and A.mimic.cd == 2,
+  L("bequest") == "When it falls: heals the party 200% Base" and AR.AbilStat(A.bequest) == "spi" and has(AR.ALWAYS, "bequest"),
+  L("spite") == "When it falls: 40% Base damage to every enemy" and AR.AbilStat(A.spite) == "str",
+  L("fallout") == "When it falls: 100% Base damage to every enemy, 30% to its own party" and has(AR.ALWAYS, "fallout"),
+  L("swap") == "Changes rows with an ally when the one in front is under 50% health / The one who comes forward takes 50% less, 2 rounds" and A.swap.school == "iron" }
+-- (every status of theirs is one a condition can ask for and has a mark; with numbers on a card: what a fuse will deal)
+rowsA[14] = AR.FX.charm.bad == true and AR.FX.fuse.late == "hit" and AR.FX.brood.late == "dot" and AR.FX.tide.late == "heal" and has(AR.FXVALS, "charm") and has(AR.FXVALS, "tide")
+  and AR.CHIP.mark.charm ~= nil and AR.CHIP.mark.fuse ~= nil and AR.CHIP.mark.brood ~= nil and AR.CHIP.mark.tide ~= nil and AR.CHIP.mark.puppet[3] == "Puppet" and has(AR.CHIP.order, "puppet")
+rowsA[15] = AR.FxSays({ "fuse", 2, 1.2 }, false, true, nil, nil, 1, nil, { dot = 50 }) == "After its 2nd turn: 60 damage, 35% of it to the other enemies" and AR.MarkSays("fuse", 48) == "Then 48 damage, 35% of it to the other enemies"
+  and AR.MarkSays("brood", 9) == "Then every enemy rots for 9 a round" and AR.MarkSays("tide", 80) == "Then heals the party 80"
+-- b. WAKEN: the one that fell stands again in its healer's turn with three tenths of its health, and is in the fight again; one that lay out from the start is not raised
+res = go({ mkF("V", 60, 10, "front", 30), mkF("H", 1000, 10, "back", 20, { waken = true }, R("waken")), dummy() }, E1(), 3, 5)
+dn, up = evs(res, { k = "down", t = 1 }), evs(res, { k = "rise", t = 1 })
+wakeB = { rounds(dn) == "1,2" and rounds(up) == "2" and up[1].hp == 18 and up[1].a == 2 and up[1].at > dn[1].at, #evs(res, { k = "use", d = "waken" }) == 1 and res.fell[1] == true }
+p = { mkF("V", 5000, 10, "front", 30), mkF("H", 1000, 10, "back", 20, { waken = true }, R("waken")), dummy() }
+res = go({ mkF("V", 60, 10, "front", 30), mkF("H", 1000, 10, "back", 20, { waken = true }, R("waken")), dummy() }, pack(mkF("E", 100000, 200, "front", 10)), 3, 2)
+wakeB[3] = res.fell[1] == nil or res.hp[1] == 0
+lay = mkF("V", 60, 10, "front", 30); lay.hpNow = 0
+res = go({ lay, mkF("H", 1000, 10, "back", 20, { waken = true }, R("waken")), dummy() }, E1(), 3, 4)
+wakeB[4] = #evs(res, { k = "rise" }) == 0 and #evs(res, { k = "use", d = "waken" }) == 0
+-- (one that stood again and lasts is not one that fell: the enemy too weak to fell it twice)
+-- (the enemy quicker than the healer: felled and woken in the first round, and the fight ends there)
+res = go({ mkF("V", 60, 10, "front", 30), mkF("H", 1000, 10, "back", 20, { waken = true }, R("waken")), dummy() }, pack(mkF("E", 100000, 200, "front", 40)), 3, 1)
+wakeB[5] = #evs(res, { k = "rise", t = 1 }) == 1 and res.fell[1] == nil and res.hp[1] == 18
+-- c. BECKON: said now, and three rounds later, before anyone's turn, it stands with 45%; UNBOWED: by itself, once
+res = go({ mkF("V", 60, 10, "front", 30), mkF("H", 1000, 10, "back", 20, { beckon = true }, R("beckon")), dummy() }, E1(), 3, 5)
+due, up = evs(res, { k = "due", t = 1 }), evs(res, { k = "rise", t = 1 })
+laterC = { #due == 1 and due[1].r == 2 and due[1].n == 3 and due[1].a == 2 and #up == 1 and up[1].r == 5 and up[1].hp == 27 and up[1].by == nil, #evs(res, { k = "hit", a = 1, r = 5 }) + #evs(res, { k = "miss", a = 1, r = 5 }) == 1 }
+res = go({ mkF("V", 60, 10, "front", 30, { unbowed = true }), mkF("H", 1000, 10, "back", 20), dummy() }, E1(), 3, 6)
+due, up, dn = evs(res, { k = "due", t = 1 }), evs(res, { k = "rise", t = 1 }), evs(res, { k = "down", t = 1 })
+laterC[3] = #due == 1 and due[1].r == 1 and due[1].d == "unbowed" and #up == 1 and up[1].r == 3 and up[1].hp == 12 and #dn == 2 and res.fell[1] == true
+-- (a party all down has lost, whoever was to come back)
+res = go({ mkF("V", 60, 10, "front", 30, { unbowed = true }), dummy() }, E1(), 3, 6)
+laterC[4] = res.out == "loss" and #evs(res, { k = "due" }) == 1 and #evs(res, { k = "rise" }) == 0
+-- d. PUPPET: the fallen enemy strikes its own side after its maker's turn for three rounds, is never struck, and what it deals is its maker's in the report
+res = go({ mkF("P", 5000, 300, "front", 30, { puppet = true }, R("puppet")), dummy() }, pack(mkF("E1", 100, 50, "front", 10), mkF("E2", 100000, 20, "front", 9)), 3, 6)
+pup, limp = evs(res, { k = "pup" }), evs(res, { k = "limp" })
+mine = {}; for _, e in ipairs(res.events) do if e.a == 3 and (e.k == "hit" or e.k == "miss") and e.r >= 2 then mine[#mine + 1] = e end end
+struck = 0; for i, e in ipairs(res.events) do if i > pup[1].at and e.t == 3 and e.k ~= "limp" and e.k ~= "pup" then struck = struck + 1 end end
+own, sum1, sum3 = true, 0, 0
+for _, e in ipairs(res.events) do
+    if e.k == "hit" and e.a == 3 and e.r >= 2 then sum3 = sum3 + e.dmg; if e.own ~= 1 or e.t ~= 4 then own = false end end
+    if e.k == "hit" and e.a == 1 then sum1 = sum1 + e.dmg end
+end
+rp = AR.ReportOf(res, names(2), {})
+pupD = { #pup == 1 and pup[1].t == 3 and pup[1].n == 3 and pup[1].a == 1 and pup[1].r == 2, rounds(mine) == "2,3,4" and #limp == 1 and limp[1].r == 4 and limp[1].t == 3, struck == 0 and own and sum3 > 0, rp.rows[1].dealt == sum1 + sum3 }
+-- (its maker falls: limp at once; and a fallen ally is one too, the hardest hitter of the fallen first)
+res = go({ mkF("P", 40, 300, "front", 30, { puppet = true }, R("puppet")), mkF("H", 5000, 10, "back", 5), dummy() }, pack(mkF("E1", 100, 50, "front", 10), mkF("E2", 100000, 60, "front", 9)), 3, 6)
+pup, limp, dn = evs(res, { k = "pup" }), evs(res, { k = "limp" }), evs(res, { k = "down", t = 1 })
+pupD[5] = #pup == 1 and #dn == 1 and #limp == 1 and limp[1].at == dn[1].at + 1
+res = go({ mkF("V", 60, 500, "front", 30), mkF("P", 5000, 10, "back", 20, { puppet = true }, R("puppet")), dummy() }, E1(), 3, 5)
+pup = evs(res, { k = "pup" })
+pupD[6] = #pup == 1 and pup[1].t == 1 and pup[1].a == 2 and #evs(res, { k = "hit", a = 1, own = 2 }) + #evs(res, { k = "miss", a = 1 }) >= 3 and res.fell[1] == true and res.hp[1] == 0
+-- (a puppet that is woken is a card again: limp, then up)
+res = go({ mkF("V", 60, 500, "front", 30), mkF("P", 5000, 10, "back", 20, { puppet = true, waken = true }, R("puppet", "waken")), dummy() }, E1(), 3, 4)
+limp, up = evs(res, { k = "limp", t = 1 }), evs(res, { k = "rise", t = 1 })
+pupD[7] = #limp >= 1 and #up == 1 and up[1].at == limp[1].at + 1
+-- (of two that lie there, an ally that hit for 500 and an enemy that hit for 50, the ally)
+res = go({ mkF("V", 60, 500, "front", 30, { spite = true }), mkF("P", 5000, 10, "back", 20, { puppet = true }, R("puppet")), dummy() }, pack(mkF("E1", 100, 50, "front", 10), mkF("E2", 100000, 200, "front", 40)), 3, 2)
+pup = evs(res, { k = "pup" })
+pupD[8] = #evs(res, { k = "down", t = 1 }) == 1 and #evs(res, { k = "down", t = 4 }) == 1 and #pup == 1 and pup[1].t == 1
+-- e. BEGUILE: for two of its turns the enemy strikes the other enemy, and that is its charmer's; not on one that stands alone
+res = go({ mkF("C", 5000, 30, "front", 30, { beguile = true }, R("beguile")), dummy() }, pack(mkF("E1", 100000, 50, "front", 10), mkF("E2", 100000, 20, "front", 9)), 3, 5)
+ch = evs(res, { k = "fx", fx = "charm" })
+turned, back = evs(res, { k = "hit", a = 3, t = 4, own = 1 }), evs(res, { k = "hit", a = 3, t = 1 })
+charmE = { #ch == 1 and ch[1].t == 3 and ch[1].n == 1 and ch[1].r == 1, rounds(turned) == "1" and rounds(back) == "2,3,4,5", AR.ReportOf(res, names(2), {}).rows[1].dealt >= turned[1].dmg }
+res = go({ mkF("C", 5000, 30, "front", 30, { beguile = true }, R("beguile")), dummy() }, pack(mkF("E1", 100000, 50, "front", 10)), 3, 3)
+charmE[4] = #evs(res, { k = "use", d = "beguile" }) == 0 and #evs(res, { k = "fx" }) == 0
+-- (and, as with a stun, not again at once: with no cooldown the same enemy is not charmed in the round its charm ends)
+cdB = A.beguile.cd; A.beguile.cd = nil
+res = go({ mkF("C", 5000, 30, "front", 30, { beguile = true }, R("beguile")), dummy() }, pack(mkF("E1", 100000, 50, "front", 10), mkF("E2", 100000, 20, "back", 9)), 3, 6)
+A.beguile.cd = cdB
+c3 = evs(res, { k = "fx", fx = "charm", t = 3 })
+charmE[5] = #c3 >= 2 and c3[2].r - c3[1].r >= 2
+-- f. FUSE, CONTAGION, TIDE: what comes when the status ends; nothing from one that is down by then
+function two() return pack(mkF("E1", 100000, 50, "front", 10), mkF("E2", 100000, 20, "front", 9)) end
+res = go({ mkF("C", 5000, 30, "front", 30, { fuse = true }, R("fuse")), dummy() }, two(), 3, 4)
+fz, tk = evs(res, { k = "fx", fx = "fuse" }), evs(res, { k = "tick", fx = "fuse" })
+own = 0; for _, e in ipairs(evs(res, { k = "hit", a = 1 })) do own = own + e.dmg end
+lateF = { #fz == 1 and fz[1].t == 3 and fz[1].n == 2 and fz[1].v == 36, #tk == 2 and tk[1].t == 3 and tk[1].dmg == 36 and tk[2].t == 4 and tk[2].dmg == 12 and tk[1].src == 1 and tk[1].r == 2, CREDIT ~= nil and AR.ReportOf(res, names(2), {}).rows[1].dealt == own + 48 }
+res = go({ mkF("C", 5000, 30, "front", 30, { contagion = true }, R("contagion")), dummy() }, two(), 3, 4)
+br, rot = evs(res, { k = "fx", fx = "brood" }), evs(res, { k = "fx", fx = "rot" })
+lateF[4] = #br == 1 and br[1].v == 9 and #rot == 2 and rot[1].t == 3 and rot[2].t == 4 and rot[1].n == 3 and rot[1].v == 9 and rot[1].r == 2 and #evs(res, { k = "tick", fx = "rot" }) >= 4
+AR.BY_ROUND = BY_ROUND
+hurt = mkF("M", 5000, 30, "front", 20); hurt.hpNow = 3000
+res = go({ mkF("C", 5000, 30, "back", 30, { tide = true }, R("tide")), hurt, dummy() }, pack(mkF("E1", 100000, 50, "front", 10)), 3, 4)
+td, rg = evs(res, { k = "fx", fx = "tide" }), evs(res, { k = "regen", src = 1 })
+lateF[5] = BY_ROUND == true and #td == 1 and td[1].t == 1 and td[1].n == 2 and td[1].v == 55 and #rg == 1 and rg[1].t == 2 and rg[1].heal == 55 and rg[1].r == 3 and AR.ReportOf(res, names(3), {}).rows[1].healed == 55
+AR.BY_ROUND = nil
+-- (the bearer beaten before its second turn: no burst)
+res = go({ mkF("C", 5000, 30, "front", 30, { fuse = true }, R("fuse")), mkF("K", 5000, 100000, "front", 5), dummy() }, pack(mkF("E1", 100, 50, "front", 10), mkF("E2", 100000, 20, "back", 9)), 3, 4)
+lateF[6] = #evs(res, { k = "fx", fx = "fuse", t = 4 }) == 1 and #evs(res, { k = "down", t = 4 }) == 1 and #evs(res, { k = "tick", fx = "fuse" }) == 0
+-- g. MIMIC: an ability of another card of the party, as its own; not the first eight; its own level counts
+function mim(keys, lv)
+    local m = mkF("M", 5000, 30, "front", 30, { mimic = true }, R("mimic")); if lv then m.alv = { mimic = lv } end
+    return go({ m, mkF("X", 5000, 30, "front", 20, keys), dummy() }, pack(mkF("E1", 100000, 50, "front", 10)), 3, 3)
+end
+MIMX = AR.ABIL.mimic.mimic; AR.ABIL.mimic.mimic = true
+MIM_OWN = evs(mim({ maul = true }), { k = "hit", a = 1, d = "maul" })[1].dmg
+AR.ABIL.mimic.mimic = MIMX
+res = mim({ maul = true })
+use, hit = evs(res, { k = "use", a = 1, d = "mimic" }), evs(res, { k = "hit", a = 1, d = "maul" })
+mimG = { rounds(use) == "1,3" and #hit >= 1 and hit[1].at == use[1].at + 1 and hit[1].dmg == 56 and MIM_OWN == 37, #evs(mim({ mend = true, bolt = true }), { k = "use", d = "mimic" }) == 0, evs(mim({ maul = true }, 5), { k = "hit", a = 1, d = "maul" })[1].dmg > 56 }
+res = go({ mkF("M", 5000, 30, "front", 30, { mimic = true }, R("mimic")), dummy() }, pack(mkF("E1", 100000, 50, "front", 10)), 3, 2)
+mimG[4] = #evs(res, { k = "use", d = "mimic" }) == 0 and #evs(res, { k = "hit", a = 1 }) + #evs(res, { k = "miss", a = 1 }) == 2
+-- h. WHEN IT FALLS: a heal for the party; damage to every enemy; damage to everyone but itself and those who are gone
+mate = mkF("H", 1000, 10, "back", 20); mate.hpNow = 500
+res = go({ mkF("V", 60, 10, "front", 30, { bequest = true }), mate, dummy() }, E1(), 3, 2)
+dn, use, rg = evs(res, { k = "down", t = 1 }), evs(res, { k = "use", a = 1, d = "bequest" }), evs(res, { k = "regen", src = 1 })
+fallH = { #use == 1 and use[1].at == dn[1].at + 1 and #rg == 1 and rg[1].t == 2 and rg[1].heal == 200 and rg[1].hp == 700 }
+function pair() return pack(mkF("E", 100000, 200, "front", 10), mkF("E2", 4, 1, "back", 9)) end
+res = go({ mkF("V", 60, 10, "front", 30, { spite = true }), mkF("H", 1000, 10, "back", 20), dummy() }, pair(), 3, 2)
+tk = evs(res, { k = "tick", src = 1 })
+fallH[2] = #tk == 2 and tk[1].t == 4 and tk[1].dmg == 4 and tk[2].t == 5 and #evs(res, { k = "down", t = 5 }) == 1 and AR.ReportOf(res, names(3), {}).rows[1].dealt == evs(res, { k = "hit", a = 1 })[1].dmg + 8
+res = go({ mkF("V", 60, 10, "front", 30, { fallout = true }), mkF("H", 1000, 10, "back", 20), dummy() }, pair(), 3, 2)
+tk = evs(res, { k = "tick", src = 1 })
+fallH[3] = #tk == 3 and tk[1].t == 2 and tk[1].dmg == 3 and tk[1].hp == 997 and tk[2].t == 4 and tk[2].dmg == 10 and tk[3].t == 5
+-- (the last enemy beaten by what a card leaves: the fight is won)
+res = go({ mkF("V", 60, 10, "front", 30, { spite = true }), mkF("H", 1000, 10, "back", 20), dummy() }, pack(mkF("E", 9, 200, "front", 10)), 5, 3)
+fallH[4] = #evs(res, { k = "down", t = 1 }) == 0 or res.out == "win"
+-- i. SWAP: not while the one in front has half its health; then the two change rows, the enemy strikes the one who came forward, who takes less
+AR.BY_ROUND = BY_ROUND
+res = go({ mkF("F", 1000, 10, "front", 30), mkF("B", 1000, 10, "back", 20, { swap = true }, R("swap")), dummy() }, pack(mkF("E", 100000, 300, "front", 10)), 3, 5)
+sw, wd = evs(res, { k = "swap" }), evs(res, { k = "fx", fx = "ward" })
+before, after = 0, 0
+for i, e in ipairs(res.events) do if e.a == 4 and e.t == 2 then if i < sw[1].at then before = before + 1 else after = after + 1 end end end
+low = evs(res, { k = "hit", a = 4, t = 1 })
+swapI = { #sw == 1 and sw[1].a == 2 and sw[1].t == 1 and sw[1].r == 4 and low[#low].hp < 500 and low[#low - 1].hp >= 500, before == 0 and after >= 2 and #evs(res, { k = "hit", a = 4, t = 1, r = 5 }) == 0,
+  #wd == 1 and wd[1].t == 2 and wd[1].n == 2 and math.abs(wd[1].v - 0.5) < 1e-9 and wd[1].at == sw[1].at + 1 }
+-- (the one in front may ask for it itself; and with nobody better off behind it there is no swap)
+res = go({ mkF("F", 1000, 10, "front", 30, { swap = true }, R("swap")), mkF("B", 1000, 10, "back", 20), dummy() }, pack(mkF("E", 100000, 300, "front", 10)), 3, 5)
+sw = evs(res, { k = "swap" })
+swapI[4] = #sw == 1 and sw[1].a == 1 and sw[1].t == 2 and evs(res, { k = "fx", fx = "ward" })[1].t == 2
+res = go({ mkF("F", 1000, 10, "front", 30, { swap = true }, R("swap")), mkF("B", 1000, 10, "front", 20), dummy() }, pack(mkF("E", 100000, 300, "front", 10)), 3, 5)
+swapI[5] = #evs(res, { k = "swap" }) == 0
+AR.BY_ROUND = nil
+-- j. CRITICAL HITS: one in twenty, half again; said in the words, the number and its look
+function plainFight(chance) AR.CRIT = CRIT0; CRIT0.chance = chance; local r = go({ mkF("F", 1000, 100, "front", 30), dummy() }, pack(mkF("E", 100000, 30, "front", 10)), 3, 4); CRIT0.chance = 0.05; AR.CRIT = nil; return r end
+r0, r1 = plainFight(0), plainFight(1)
+h0, h1 = evs(r0, { k = "hit" }), evs(r1, { k = "hit" })
+okJ = #h0 == #h1 and #h0 >= 4
+for i = 1, #h0 do if h0[i].crit ~= nil or h1[i].crit ~= true or h1[i].dmg < math.floor(h0[i].dmg * 1.5) or h1[i].dmg > h0[i].dmg * 1.5 + 2 then okJ = false end end
+AR.CRIT = CRIT0
+critJ = { CRIT0.chance == 0.05 and CRIT0.by == 1.5 and okJ, AR.HitWords({ k = "hit", dmg = 12, crit = true }):sub(1, 4) == "-12!" and AR.HitWords({ k = "hit", dmg = 12 }):sub(1, 4) ~= "-12!",
+  select(2, AR.HitLook({ k = "hit", crit = true })) == AR.FLOAT.hard and AR.HitLook({ k = "hit", crit = true })[1] == 0.95,
+  AR.Words({ k = "hit", a = 1, t = 2, dmg = 12, crit = true }, { mk("A", 1, 1), mk("B", 1, 1) }):find("for 12! A critical hit.", 1, true) ~= nil }
+AR.CRIT = nil
+-- k. the words of the new things said
+all2 = { mk("Pal", 1, 1), mk("Mate", 1, 1) }
+wordsK = { AR.Words({ k = "rise", t = 1 }, all2) == "Pal stands again." and AR.Words({ k = "due", t = 1, n = 2 }, all2) == "Pal will stand again in 2 rounds." and AR.Words({ k = "pup", t = 2 }, all2) == "Mate rises as a puppet."
+  and AR.Words({ k = "limp", t = 2 }, all2) == "Mate falls limp." and AR.Words({ k = "swap", a = 1, t = 2 }, all2) == "Pal and Mate change rows.",
+  AR.TurnResult({ k = "rise" }) == "Stands" and AR.TurnResult({ k = "pup" }) == "Puppet" and AR.TurnResult({ k = "swap" }) == "Swap" and AR.TurnResult({ k = "limp" }) == nil }
+-- l. BY NAME, THEN BY TIER: of two of one name the higher tier is first; off, as they were found
+a = AR.Bank(); a.deck = { { u = 1, id = 103, q = 1 }, { u = 2, id = 101, q = 1 }, { u = 3, id = 103, q = 3 }, { u = 4, id = 103, q = 2 } }
+function order(how) local o = {} for i, c in ipairs(AR.DeckList(a, how, 1)) do o[i] = c.u end return table.concat(o, ",") end
+sortL = { AR.NAME_TIER == true and order("name") == "3,4,1,2" }
+AR.NAME_TIER = nil; sortL[2] = order("name") == "1,3,4,2"; AR.NAME_TIER = true
+""")
+off171 = fresh()
+check('171a the thirteen cards as their lines say them (Waken, Beckon, Unbowed, Puppet, Beguile, Fuse, Contagion, Tide, Mimic, Bequest, Spite, Fallout, Swap); their statuses can be asked for and have marks; with a card\'s numbers a fuse says what it will deal',
+      all(v is True for v in all171('rowsA', 15)), (all171('rowsA', 15), [ce171('L("%s")' % d) for d in ('fuse', 'contagion', 'tide', 'swap')]))
+check('171b WAKEN ("straight resurrection"): the fallen one stands again in its healer\'s turn with three tenths of its health and fights on; never one that lay out from the start',
+      all(v is True for v in all171('wakeB', 5)), all171('wakeB', 5))
+check('171c BECKON and UNBOWED ("delayed resurrection (stay alive long enough for them to return)"): three rounds later, before anyone\'s turn, with 45% of its health; Unbowed by itself with a fifth, once a fight; a party all down has lost whoever was to return',
+      all(v is True for v in all171('laterC', 4)), all171('laterC', 4))
+check('171d PUPPET ("necromancy (allies and/or enemies)"): the fallen enemy strikes its own side after its maker\'s turn for three rounds and is never struck; its damage is its maker\'s in the report; limp when its maker falls; a fallen ally too; woken, it is a card again',
+      all(v is True for v in all171('pupD', 8)), (all171('pupD', 8), ce171('rounds(mine)')))
+check('171e BEGUILE ("charmed enemies"): for a turn the enemy strikes the other enemy, credited to the charmer; not on one that stands alone; not again in the round after',
+      all(v is True for v in all171('charmE', 5)), (all171('charmE', 5), ce171('rounds(c3)')))
+check('171f FUSE, CONTAGION, TIDE ("delayed explosions/disease incubation/party heals"): at the end of the bearer\'s second turn 36 and a third of it to the other; rot on both; two rounds on, 55 to the hurt one of the party, the caster\'s in the report; nothing from one beaten before',
+      all(v is True for v in all171('lateF', 6)), all171('lateF', 6))
+check('171g MIMIC ("randomized mimicked abilities"): uses the other card\'s Maul as its own, half again as hard as that card would; nothing to copy among the first eight or alone, and it attacks; its own level counts',
+      all(v is True for v in all171('mimG', 4)), all171('mimG', 4))
+check('171h WHEN IT FALLS ("on death benefits to the party, on death detriment to bad guys, on death detriment to everything"): Bequest heals the hurt one 200; Spite 4 to each enemy; Fallout 10 to each enemy and 3 to its own party, not to itself or the one who left',
+      all(v is True for v in all171('fallH', 4)), all171('fallH', 4))
+check('171i SWAP ("row swap"): not while the one in front has half its health; then the two change rows, the enemy strikes the one who came forward, who takes half for two rounds; the one in front may do it itself; none with nobody behind',
+      all(v is True for v in all171('swapI', 5)), (all171('swapI', 5), ce171('before'), ce171('after')))
+check('171j CRITICAL HITS ("board shake on critical hit (do we even have critical hits?)"): one in twenty, half again as much; "-12!" in gold as large as a hard hit, and "A critical hit." in the line',
+      all(v is True for v in all171('critJ', 4)), all171('critJ', 4))
+check('171k the words for what is new: stands again, will stand again in 2 rounds, rises as a puppet, falls limp, change rows', all(v is True for v in all171('wordsK', 2)), all171('wordsK', 2))
+check('171l BY NAME, THEN BY TIER ("i need "sort by name" to also sort secondly by tier please"): of three Gray Wolves the Rare, the Uncommon, the Common; off, as found',
+      all(v is True for v in all171('sortL', 2)), (all171('sortL', 2), ce171('order("name")')))
+check('171m off (the older checks\' world): none of the cards, none of their statuses or marks, no critical hits',
+      off171.eval('AR.ARTS_NINE') is None and off171.eval('AR.NINE') is None and off171.eval('AR.CRIT') is None and off171.eval('AR.ABIL.waken') is None and off171.eval('AR.FX.charm') is None and off171.eval('AR.CHIP.mark.puppet') is None and off171.eval('#AR.FXVALS') == 16,
+      (off171.eval('AR.ARTS_NINE'), off171.eval('#AR.FXVALS')))
+
+tw9 = fresh(nine=True)
+tw9.execute('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; AR:Fight(); NB = #S.party + 1')
+tw9.execute("""
+function fl(c) return c.floats[1].fs.text end
+function clr(c) for _, f in ipairs(c.floats) do f:Hide() end end
+E = AR.PARTY + 1 + ((S.boss and S.boss.list) and 1 or 0)
+AR.Step({ k = "down", t = 1 }); clr(C[1]); AR.Step({ k = "due", a = 2, t = 1, n = 2 })
+showN = { C[1].alpha == 0.38 and C[1].under.text == "Returns" and fl(C[1]) == "Returns in 2" }
+clr(C[1]); AR.Step({ k = "rise", a = 2, t = 1, hp = 5 }); showN[2] = C[1].alpha == 1 and C[1].under.text == "" and fl(C[1]) == "Stands" and win.line.text:find("stands again", 1, true) ~= nil
+AR.Step({ k = "down", t = NB }); clr(C[E]); AR.Step({ k = "pup", a = 1, t = NB, n = 3 }); showN[3] = C[E].alpha == 0.7 and C[E].under.text == "Puppet" and fl(C[E]) == "Puppet"
+AR.Step({ k = "limp", t = NB }); showN[4] = C[E].alpha == 0.38 and C[E].under.text == "Beaten"
+-- (two that change rows change places, and back; a new table forgets it)
+S.party[2].row = "back"; AR.spots = AR.Spots(S.party); y1, y2 = AR.spots[1].row, AR.spots[2].row
+AR.Step({ k = "swap", a = 2, t = 1 }); showN[5] = y1 == "front" and y2 == "back" and AR.spots[1].row == "back" and AR.spots[2].row == "front" and S.party[2].row == "back"
+AR.Step({ k = "swap", a = 1, t = 2 }); showN[6] = AR.spots[1].row == "front" and AR.spots[2].row == "back" and S.rowNow ~= nil
+-- (a critical hit: every card on the table jolts, and the number says so; unseen, nothing moves)
+for i = 1, #C do C[i].dx = 0 end
+clr(C[E]); AR.Step({ k = "hit", a = 1, t = NB, dmg = 12, hp = 50, crit = true }); showN[7] = fl(C[E]) == "-12!" and C[2].dx == 10 and C[3].dx == -10
+for i = 1, #C do C[i].dx = 0 end
+AR.Step({ k = "hit", a = 1, t = NB, dmg = 12, hp = 50 }); showN[8] = C[2].dx == 0 and C[3].dx == 0
+AR.Step({ k = "hit", a = 1, t = NB, dmg = 12, hp = 50, crit = true }, true); showN[9] = C[2].dx == 0
+show = AR.NineShow; AR.NineShow = function() error("no show") end; MinimalUIDB.arenaninefail = nil
+AR.Step({ k = "rise", a = 2, t = 1, hp = 5 }); showN[10] = MinimalUIDB.arenaninefail ~= nil; AR.NineShow = show
+""")
+check('171n ON THE TABLE: one whose return is due says "Returns"; one that stands again is lit and bare again; a puppet is half lit and named, limp it is beaten again; two that change rows change places; at a critical hit every card jolts and the number has its mark; a fault is kept and the fight goes on',
+      all(tw9.eval('showN[%d]' % i) is True for i in range(1, 11)), [tw9.eval('showN[%d]' % i) for i in range(1, 11)])
+
+# 172. THE MERGE IS ASKED AND SAYS WHAT COMES OF IT, AND A LITTLE CARD FOLLOWS THE MOUSE (0.1.1242). The player, of the "Keep one" box: "i need this (attached) merge prompt to have more functionality to it - cancel button,
+# information section, etc, "what happens to stats and xp and skill in an ability" and so forth"; and: "are we able to make it so that when i "pick up" a card to move it from one row to another, or from the roster to a
+# row, that i'm dragging an actual little card?". Both are put away for the older checks (fresh()): AR.MERGE_ASK and AR.GHOST.
+dm = fresh()
+ce172, cx172 = dm.eval, dm.execute
+def all172(name, n):
+    return [ce172('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx172('OFF172 = { AR.MERGE_ASK == nil, AR.GHOST == nil }; AR.MERGE_ASK = MERGE_ASK; AR.GHOST = GHOST')
+cx172(ITEMS)
+cx172('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
+cx172(r"""
+function inDeck(c) for _, v in ipairs(a.deck) do if v == c then return true end end return false end
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function deck(...)
+    a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
+    local out = {}
+    for i, x in ipairs({ ... }) do
+        local c = AR.Add(a, { id = x[1], q = x[2] }, true)
+        c.gift, c.mx = x[3] or false, x[4]
+        out[i] = c
+    end
+    return unpack(out)
+end
+function bare(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ">")) end
+function has(s, w) return bare(s):find(w, 1, true) ~= nil end
+function shownOf(B) local n = 0; for _, c in ipairs(B and B.cards or {}) do if c.shown then n = n + 1 end end return n end
+AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD
+knob = { type(MERGE_ASK) == "table" and MERGE_ASK.w == 340 and MERGE_ASK.dim == 0.35, type(GHOST) == "table" and GHOST.k == 0.36, OFF172[1] and OFF172[2] }
+-- a. what a merge comes to, worked out without making it, and the merge then comes to just that
+c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 })
+c1.lv = 5; c2.lv, c2.xp, c2.p, c2.lp = 6, 7, { str = 1 }, 1
+x2 = AR.XpOf(c2); owed0 = AR.Owed(c1)
+F = AR.MergeFacts(a, c1)
+factA = { F.q0 == 1 and F.q == 2 and F.lv0 == 5 and F.lv > 5 and F.xp == x2 + AR.XpOf(c3) and x2 > 7, F.pool == 5, F.cap0 == AR.TIERS[1].cap and F.cap == AR.TIERS[2].cap and F.cap > F.cap0,
+    F.card ~= c1 and (AR.TierOf(c1)) == 1 and c1.lv == 5 and #a.deck == 3 and a.pts == 0, F.keep == nil and #F.gifts == 0 and F.abils == 0 and F.arms == 0 }
+q, rose, pts = AR.Merge(a, c1.u)
+factA[6] = q == F.q and c1.lv == F.lv and pts == F.pool and a.pts == F.pool and AR.Owed(c1) - owed0 == F.more and F.more >= 1 and AR.SlotsOf(c1) == F.slots
+factA[7] = AR.MergeFacts(a, c1) == nil and AR.MergeFacts(nil, c1) == nil and AR.MergeNote(nil) == ""
+-- b. its lines
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); c2.lv = 6; c2.arm = { k = "x" }
+F = AR.MergeFacts(a, c1, "bolt"); N = AR.MergeNote(F); W = AR.ABIL
+noteB = { has(N, "3 Common > 1 Uncommon"), has(N, "Level 1 > " .. F.lv .. "  ·  Highest level 10 > 12") and F.lv > 1, has(N, "The other two's xp is added: +" .. F.xp .. " xp"),
+    has(N, "+" .. F.more .. (F.more == 1 and " stat point to place on this card." or " stat points to place on this card.")) and F.more >= 1, has(N, F.pool .. " stat points from the other two, to place on any card.") and F.pool == 5,
+    has(N, "Keeps " .. W.bolt.word .. ". Lost: " .. W.maul.word .. ", " .. W.mend.word .. "."), has(N, "Skill in each ability: the highest of the three."), has(N, "What the other two wear goes back to the inventory.") and F.arms == 1,
+    has(N, "The other two cards are gone for good."), F.keep == "bolt" and F.card.gift == "bolt" and c1.gift == "maul" }
+noteB[11] = AR.MergeFacts(a, c1, "sear").keep == "maul" and AR.MergeFacts(a, c1).keep == "maul"
+c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); N = AR.MergeNote(AR.MergeFacts(a, c1))
+noteB[12] = not has(N, "Keeps") and not has(N, "inventory") and not has(N, "to place on") and not has(N, " xp") and has(N, "Level 1  ·  Highest level 10 > 12")
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "maul" }, { 10, 1 }); N = AR.MergeNote(AR.MergeFacts(a, c1)); noteB[13] = has(N, "Keeps " .. W.maul.word) and not has(N, "Lost")
+-- c. on screen, no ability among the three: Merge opens the box at once (no "Click again"); Cancel puts it away; its Merge merges
+c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 })
+S.state = "ready"; pin(c1); AR:Refresh(); M = PG.merge
+later(); heard(); M.onClick(); B = win.mbox
+boxC = { B ~= nil and B ~= false and B.shown == true and B.of == c1.u, B.title.text == "Merge" and shownOf(B) == 0 and B.cap.shown ~= true, B.card.f ~= nil and B.card.f.q == 2 and B.card.scale == MERGE_ASK.k and B.card.mouse == false,
+    B.note.text == AR.MergeNote(AR.MergeFacts(a, c1)), #a.deck == 3 and S.mergeArmed == nil and M.label == "Merge", B.back.label == "Cancel" and B.go.label == "Merge" and B.go.opts.primary == true, B.box.w == MERGE_ASK.w }
+h0 = B.box.h
+B.back.onClick(); boxC[8] = B.shown ~= true and B.of == nil and #a.deck == 3 and (AR.TierOf(c1)) == 1
+M.onClick(); B.scripts.OnClick(B); boxC[9] = B.shown ~= true and #a.deck == 3
+M.onClick(); r = AR.OnEscape(); boxC[10] = r == "stay" and B.shown ~= true and #a.deck == 3 and win.shown == true
+M.onClick(); B.go.onClick(); boxC[11] = #a.deck == 1 and inDeck(c1) and (AR.TierOf(c1)) == 2 and B.shown ~= true
+-- d. three abilities: the three are there, the card's own picked and lit, the others dim; a click picks and merges nothing; Merge keeps the picked one
+c1, c2, u1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" })
+pin(c1); AR:Refresh(); M.onClick()
+pickD = { B.shown == true and shownOf(B) == 3 and B.pick == "maul" and B.cards[1].keep == "maul", B.cards[1].alpha == 1 and B.cards[2].alpha == MERGE_ASK.dim and B.cards[3].alpha == MERGE_ASK.dim, has(B.note.text, "Keeps " .. W.maul.word), B.box.h > h0 and B.cap.shown == true and B.cap.text == "Keep one" }
+pk, p3 = B.cards[2].keep, B.cards[3].keep; B.cards[2].scripts.OnClick(B.cards[2])
+pickD[5] = B.shown == true and #a.deck == 3 and pk ~= "maul" and p3 ~= "maul" and pk ~= p3 and B.pick == pk and B.cards[2].alpha == 1 and B.cards[1].alpha == MERGE_ASK.dim and has(B.note.text, "Keeps " .. W[pk].word .. ". Lost: " .. W.maul.word .. ", " .. W[p3].word .. ".") and c1.gift == "maul"
+B.go.onClick(); pickD[6] = #a.deck == 1 and inDeck(c1) and c1.gift == pk and (AR.TierOf(c1)) == 2 and B.shown ~= true
+-- (a pick is not carried to the next card's box)
+c1, c2, c3, x1 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }, { 11, 1, "maul" }, { 11, 1, "mend" }, { 11, 1, "bolt" })
+pin(c1); AR:Refresh(); M.onClick(); p3 = B.cards[3].keep; B.cards[3].scripts.OnClick(B.cards[3]); p1 = B.pick; B.back.onClick(); pin(x1); AR:Refresh(); M.onClick()
+pickD[7] = p1 == p3 and p1 ~= "maul" and B.of == x1.u and B.pick == "maul" and shownOf(B) == 3
+-- (the box goes when a fight starts or another card is opened, and a Merge for a card no longer open merges nothing)
+pin(c1); AR:Refresh(); pickD[8] = B.shown ~= true and #a.deck == 6
+M.onClick(); S.state = "fight"; AR:Refresh(); pickD[9] = B.shown ~= true; S.state = "ready"; AR:Refresh()
+pin(x1); AR:Refresh(); B.of = c1.u; AR:MergeKeep("bolt"); pickD[10] = #a.deck == 6 and c1.gift == "maul"
+-- e. the switch off: the second click it was, and the box only where there is a choice
+AR.MERGE_ASK = nil
+c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); pin(c1); AR:Refresh(); M.onClick()
+offE = { B.shown ~= true and S.mergeArmed == c1.u and M.label == "Click again" and #a.deck == 3 }
+M.onClick(); offE[2] = #a.deck == 1 and (AR.TierOf(c1)) == 2
+AR.MERGE_ASK = MERGE_ASK
+-- f. where the box can't be made, or can't be filled, the second click it was
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1 }, { 10, 1 })
+win.mbox = nil; make = AR.MergeBoxMake; AR.MergeBoxMake = function() error("no box") end; MinimalUIDB.arenamergeboxfail = nil
+pin(c1); AR:Refresh(); M.onClick(); failF = { win.mbox == false and S.mergeArmed == c1.u and MinimalUIDB.arenamergeboxfail ~= nil and #a.deck == 3 }
+M.onClick(); failF[2] = #a.deck == 1 and c1.gift == "maul"; AR.MergeBoxMake = make; win.mbox = nil
+c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); facts = AR.MergeFacts; AR.MergeFacts = function() error("no facts") end; MinimalUIDB.arenamergeboxfail = nil
+pin(c1); AR:Refresh(); M.onClick(); B = win.mbox; failF[3] = B ~= nil and B ~= false and B.shown ~= true and S.mergeArmed == c1.u and MinimalUIDB.arenamergeboxfail ~= nil
+AR.MergeFacts = facts; AR.MergeArm(nil)
+-- g. the card that follows the mouse
+GH = win.ghost
+c1, c2 = deck({ 10, 3 }, { 11, 1 }); AR:Refresh(); MinimalUIDB.arenaghostseen = nil
+ghostG = { GH.card ~= nil and GH.name == nil and GH.card.scale == GHOST.k and GH.w == 186 * GHOST.k and GH.card.mouse == false and GH.mouse == false and GH.strata == "TOOLTIP", GH.shown ~= true }
+AR:DragStart(c1, nil)
+ghostG[3] = S.drag ~= nil and S.drag.card == c1 and GH.shown == true and GH.card.f ~= nil and GH.card.f.u == c1.u and GH.card.f.q == 3
+ghostG[4] = type(MinimalUIDB.arenaghostseen) == "table" and MinimalUIDB.arenaghostseen.card == true and MinimalUIDB.arenaghostseen.shown == true
+GetCursorPosition = function() return 300, 200 end; IsMouseButtonDown = function() return true end; GH.GetEffectiveScale = function() return 2 end
+GH.scripts.OnUpdate(GH); ghostG[5] = GH.point[1] == "TOPLEFT" and GH.point[4] == 150 + GHOST.x and GH.point[5] == 100 + GHOST.y and S.drag ~= nil
+AR:DragEnd(); ghostG[6] = S.drag == nil and GH.shown ~= true
+AR:DragStart(c2, nil); ghostG[7] = GH.card.f.u == c2.u and GH.card.f.q == 1; AR:DragEnd()
+-- (a card that can't be drawn is still carried)
+of = AR.OfCard; MinimalUIDB.arenaghostfail = nil
+AR.OfCard = function() error("no face") end; ok = pcall(AR.DragStart, AR, c1, nil); AR.OfCard = of
+ghostG[8] = ok and S.drag ~= nil and S.drag.card == c1 and GH.shown == true and MinimalUIDB.arenaghostfail ~= nil; AR:DragEnd()
+""")
+check('172a the switches (AR.MERGE_ASK, AR.GHOST), put away for the older checks', all(v is True for v in all172('knob', 3)), all172('knob', 3))
+check('172b WHAT A MERGE COMES TO is worked out without making it: the tier, the level with the other two\'s xp added, the other two\'s points to the pool, the new highest level; the card itself untouched; the merge then comes to just that',
+      all(v is True for v in all172('factA', 7)), all172('factA', 7))
+check('172c ITS LINES ("what happens to stats and xp and skill in an ability"): tiers, level and highest level, xp added, points to place on this card and on any, the ability kept and those lost, skill, what the other two wear, gone for good; no line for what there is none of',
+      all(v is True for v in all172('noteB', 13)), (all172('noteB', 13), ce172('bare(N)')))
+check('172d ON SCREEN: Merge opens the box at once, with the card as it will be, the lines, Cancel and Merge; Cancel, a click beside it and Escape put it away and nothing is merged; its Merge merges',
+      all(v is True for v in all172('boxC', 11)), all172('boxC', 11))
+check('172e THREE ABILITIES: the card\'s own is picked and lit, the others dim; a click picks another and merges nothing, the lines say it; Merge keeps the picked one; a pick is not carried to another card; the box goes with a fight or another card',
+      all(v is True for v in all172('pickD', 10)), all172('pickD', 10))
+check('172f the switch off: "Click again" as it was; where the box can\'t be made or filled, the second click it was',
+      all(v is True for v in all172('offE', 2) + all172('failF', 3)), (all172('offE', 2), all172('failF', 3)))
+check('172g A LITTLE CARD FOLLOWS THE MOUSE: the card itself at a third of its size, takes no mouse; filled with the card picked up, put away when let go; what the game says of it is kept at each pick-up; a card that can\'t be drawn is still carried',
+      all(v is True for v in all172('ghostG', 8)), all172('ghostG', 8))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

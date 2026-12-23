@@ -2218,6 +2218,17 @@ function AR.FxSays(o, spell, foe, bare, up, pw, of, N)
     -- Base, `up` times as much for the ability's level)
     if k == "shield" then return "Shield " .. pct(v * (up or 1)) .. of .. ", " .. r end
     if k == "regen" then return "Regen " .. pct(v * (up or 1)) .. of .. " a round, " .. r end
+    if fx.late == "hit" or fx.late == "dot" then
+        local x = (N and N.dot) and tostring(max(1, floor(N.dot * v * (N.pw or pw or 1)))) or (pct(v * (pw or 1)) .. " Base")
+        -- (counted in its bearer's turns, as every hurt is: "its 2nd turn")
+        local at = "After its " .. (n == 1 and "next" or n == 2 and "2nd" or n == 3 and "3rd" or (n .. "th")) .. " turn: "
+        if fx.late == "hit" then return at .. x .. " damage, " .. pct(AR.NINE and AR.NINE.splash or 0.5) .. " of it to the other enemies" end
+        return at .. "every enemy rots for " .. x .. " a round, " .. span(AR.NINE and AR.NINE.rot or 3, true)
+    end
+    if fx.late == "heal" then
+        return "After " .. r .. ": heals the party " .. ((N and N.heal) and AR.NumWhole(N.heal * v * (N.up or up or 1)) or (pct(v * (up or 1)) .. of))
+    end
+    if k == "charm" then return (bare and "" or (fx.word .. ": ")) .. "attacks its own side, " .. r end
     local does = k == "weak" and "hits 30% softer" or k == "blind" and "misses more" or k == "mark" and ("takes " .. P(x) .. " more")
         or k == "seal" and "no spells or tricks" or k == "ward" and ("takes " .. P(x) .. " less") or k == "might" and ("hits " .. P(x) .. " harder")
         or k == "blur" and ("missed " .. P(x) .. " more") or k == "thorns" and ("returns " .. P(x) .. " of attacks") or ""
@@ -2290,6 +2301,10 @@ function AR.AlwaysSays(e, pw, up, of, N)
     elseif k == "pulse" then
         local n = plain(e.every) and e.every or 1
         s = (many and "heal " or "Heals ") .. ((N and N.heal) and AR.NumWhole(N.heal * v * pw) or (P(v * pw) .. " Base")) .. " every " .. (n == 2 and "2nd" or n == 3 and "3rd" or (n .. "th")) .. " round"
+    elseif k == "fall" then
+        if e.give == "heal" then s = "When it falls: heals the party " .. ((N and N.heal) and AR.NumWhole(N.heal * v * pw) or (P(v * pw) .. " Base"))
+        else s = "When it falls: " .. ((N and N.dot) and tostring(max(1, floor(N.dot * v * pw))) or (P(v * pw) .. " Base")) .. " damage to every enemy" .. ((e.at == "all" and e.own) and (", " .. P(v * pw * e.own) .. " to its own party") or (e.at == "all" and ", and to its own party" or "")) end
+    elseif k == "return" then s = "When it falls: stands again after " .. span(e.after or 2, true) .. " with " .. P(min(1, v * pw)) .. " health. Once a fight"
     elseif k == "shrug" then s = "Resists stun, poison, weak and blind: " .. P(min(1, v * pw))
     elseif k == "onhit" then s = "Attacks leave " .. AR.FxSays(v, false, true, nil, nil, pw, nil, N)
     elseif k == "heft" then s = "Attacks add " .. P(v * pw) .. AR.OWN
@@ -2669,6 +2684,11 @@ function AR.ArtText(ab, up, pw, hw, N)
             out[#out + 1] = "Stun: " .. span(ab.stun, true)
             table.insert(tags, ab.hit and 2 or 1, "stuns")
         end
+        if ab.mimic then
+            out[#out + 1] = "Uses an ability of another card in the party, picked at random" .. (plain(ab.mimic) and (", at " .. pct(ab.mimic * g)) or "")
+            tags[#tags + 1] = "copies an ability"
+        end
+        if ab.charm then out[#out + 1] = "Not on an enemy that stands alone" end
         for _, o in ipairs(ab.on or {}) do
             out[#out + 1] = AR.FxSays(o, ab.spell, true, nil, nil, pw, nil, N)
             if #tags < 2 then tags[#tags + 1] = AR.FX[o[1]].word:lower() end
@@ -2676,6 +2696,20 @@ function AR.ArtText(ab, up, pw, hw, N)
     else
         if ab.heal then out[#out + 1] = "Heals " .. ((N and N.heal) and AR.NumWhole(N.heal * ab.heal * (up or 1)) or (pct(ab.heal * (up or 1)) .. of)) end
         if ab.cleanse then out[#out + 1] = "Cleanse" end
+        if ab.raise then
+            out[#out + 1] = "A fallen ally stands again " .. (ab.after and ("after " .. span(ab.after, true) .. " ") or "") .. "with " .. pct(min(1, ab.raise * g)) .. " health"
+            tags[#tags + 1] = "raises the fallen"
+        end
+        if ab.puppet then
+            out[#out + 1] = "The fallen card that hits hardest, ally or enemy, attacks the enemy for " .. span(ab.puppet[1], true) .. ", " .. pct(ab.puppet[2] * g) .. " of its attack"
+            out[#out + 1] = "It can't be hit"
+            tags[#tags + 1] = "raises a puppet"
+        end
+        if ab.swap then
+            out[#out + 1] = "Changes rows with an ally when the one in front is under " .. pct(ab.swap[1]) .. " health"
+            out[#out + 1] = "The one who comes forward takes " .. pct(min(0.8, ab.swap[3] * g)) .. " less, " .. span(ab.swap[2], true)
+            tags[#tags + 1] = "changes rows"
+        end
         if ab.cool then out[#out + 1] = "Other cooldowns " .. span(ab.cool) .. " shorter" end
         for _, o in ipairs(ab.on or {}) do out[#out + 1] = AR.FxSays(o, ab.spell, false, nil, up, AR.LV_SAYS and pw or nil, of, N) end
         if ab.guard then
@@ -2772,14 +2806,15 @@ function AR.AbilStat(ab)
             if e[1] == "onhit" and AR.FX[e[2][1]].dot then return "str" end
             if e[1] == "open" and (e[2][1] == "shield" or e[2][1] == "regen") then return "spi" end
             if e[1] == "pulse" then return "spi" end
+            if e[1] == "fall" then return e.give == "heal" and "spi" or "str" end
         end
         return nil
     end
     local dot, heals = false, ab.heal and true or false
     for _, list in ipairs({ ab.on or {}, ab.me or {} }) do
         for _, o in ipairs(list) do
-            if AR.FX[o[1]].dot then dot = true end
-            if o[1] == "regen" or o[1] == "shield" then heals = true end
+            if AR.FX[o[1]].dot or AR.FX[o[1]].late == "hit" or AR.FX[o[1]].late == "dot" then dot = true end
+            if o[1] == "regen" or o[1] == "shield" or AR.FX[o[1]].late == "heal" then heals = true end
         end
     end
     if ab.hit or dot then return ab.spell and "int" or "str" end
@@ -2827,6 +2862,85 @@ AR.ARTS_MORE = {
 AR.LEECH_EXACT = true
 if ns.CURIOS_MORE_OFF then AR.ARTS_MORE = nil end
 for _, x in ipairs(AR.ARTS_MORE or {}) do AR.ARTS[#AR.ARTS + 1] = x end
+-- THE PLAYER'S NINE IDEAS (0.1.1242; `AR.ARTS_NINE = nil` here, or
+-- `ns.CURIOS_NINE_OFF` set before this file loads: none of the cards;
+-- `AR.NINE = nil`: none of their rules; `AR.CRIT = nil`: no critical hits).
+-- The player, with the list of ability cards by type before them: "re:
+-- resurrection, i had a few ideas on it, as well as some other ideas i
+-- think are interesting. * straight resurrection * delayed resurrection
+-- (stay alive long enough for them to return) * necromancy (allies and/or
+-- enemies) * charmed enemies * delayed explosions/disease incubation/party
+-- heals * randomized mimicked abilities * on death benefits to the party,
+-- on death detriment to bad guys, on death detriment to everything, etc *
+-- row swap * board shake on critical hit (do we even have critical
+-- hits?)", and, asked how far the game is from done and told that the
+-- nine could come after: "let's do my 9 ideas first please then we'll
+-- look at freezing features". Thirteen cards and one rule; every name,
+-- number and choice of form below is Claude's:
+--   WAKEN (`raise`): a fallen ally stands again now, with a share of its
+--     health. Only one that fell in this fight; what it had on it is gone,
+--     its cooldowns stay.
+--   BECKON (`raise`, `after`): the same two rounds later and with more
+--     health: the party has to last until then ("stay alive long enough
+--     for them to return"), and a party all down has lost.
+--   UNBOWED (always on, "return"): its own card stands again by itself two
+--     rounds after it falls, once a fight.
+--   PUPPET (`puppet = { rounds, share }`): the fallen card that hits
+--     hardest, ally or enemy, attacks the enemy for three rounds, after
+--     its maker's turn. It stays fallen: nothing can hit it or heal it,
+--     and it falls limp when its time is up or its maker falls.
+--   BEGUILE ("charm"): an enemy attacks its own side for two of its
+--     turns. Not on an enemy that stands alone (a boss), and, as with a
+--     stun, not twice in a row (`wary`).
+--   FUSE, CONTAGION, TIDE (`late` in AR.FX): what comes when the status
+--     ENDS. Fuse: damage to its bearer and a share to the other enemies.
+--     Contagion: rot on every enemy. Tide: on its caster, a heal for the
+--     party. One that is down when the time comes gives nothing.
+--   MIMIC (`mimic`): uses an ability of another card of the party that
+--     could be used now, picked by the dice, at Mimic's own level and with
+--     its own card's numbers, half again as strong (a card's stats seldom
+--     fit what another was built for: as strong as the original it
+--     measured +0 to +2). Not the first eight (Mend, Bolt...), which
+--     are not data.
+--   BEQUEST, SPITE, FALLOUT (always on, "fall"): when the card falls, a
+--     heal for the party, damage to every enemy, or more damage to
+--     every enemy and a share of it to its own party too.
+--   THE NUMBERS ARE AS MEASURED (party of five Uncommon cards at level 12
+--   against Dustplain 10, how many more fights in 100 it wins): first
+--   written, Fuse was +26, Beckon +25, Beguile +23, Spite +20, Unbowed +15
+--   and Fallout, at 180% to everyone alike, -23. Brought to where the
+--   others of their kind stand (after: Fuse +14, Beckon +14, Tide +11,
+--   Beguile +9, Spite +8, Unbowed +10, Fallout +11, Swap +10,
+--   Bequest +6, Mimic +9 beside cards that have abilities to copy).
+--   SWAP (`swap = { under, rounds, ward }`): changes rows with an ally
+--     when the one in front is under half health and worse off than the
+--     one behind; the one who comes forward takes less for two rounds.
+--   CRITICAL HITS (AR.CRIT): there were none. One hit in twenty, of either
+--     side, counts half again, says so, and shakes the table.
+AR.NINE = { splash = 0.35, rot = 3 }
+AR.CRIT = { chance = 0.05, by = 1.5, px = 10, word = "!" }
+AR.FX.charm = { bad = true, word = "Charmed", is = "attacks its own side" }
+AR.FX.fuse = { bad = true, late = "hit", word = "Fuse", is = "will burst" }
+AR.FX.brood = { bad = true, late = "dot", word = "Incubating", is = "is incubating" }
+AR.FX.tide = { late = "heal", word = "Tide", is = "will heal the party" }
+AR.ARTS_NINE = {
+    { "waken", "Waken", "grace", "revive", 6, { to = "ally", raise = 0.3, pick = "strong" } },
+    { "beckon", "Beckon", "grace", "class_priest", 6, { to = "ally", raise = 0.45, after = 3, pick = "strong" } },
+    { "unbowed", "Unbowed", "iron", "armor_plate", 0, { always = { { "return", 0.2, after = 2 } } } },
+    { "puppet", "Puppet", "grave", "skull", 6, { to = "self", puppet = { 3, 1.0 } } },
+    { "beguile", "Beguile", "hex", "eye", 5, { spell = true, charm = true, on = { { "charm", 1 } } } },
+    { "fuse", "Fuse", "ember", "stat_fire_dmg", 4, { on = { { "fuse", 2, 1.2 } } } },
+    { "contagion", "Contagion", "venom", "dispel_disease", 5, { on = { { "brood", 2, 0.3 } } } },
+    { "tide", "Tide", "frost", "stat_frost", 5, { to = "self", on = { { "tide", 2, 0.55 } } } },
+    { "mimic", "Mimic", "hex", "buff", 2, { mimic = 1.5 } },
+    { "bequest", "Bequest", "grace", "role_healer", 0, { always = { { "fall", 2.0, give = "heal" } } } },
+    { "spite", "Spite", "grave", "stat_shadow_dmg", 0, { always = { { "fall", 0.4, give = "hit", at = "foes" } } } },
+    { "fallout", "Fallout", "ember", "stat_fire", 0, { always = { { "fall", 1.0, give = "hit", at = "all", own = 0.3 } } } },
+    { "swap", "Swap", "iron", "group", 3, { to = "ally", swap = { 0.5, 2, 0.5 } } },
+}
+if ns.CURIOS_NINE_OFF then AR.ARTS_NINE, AR.NINE, AR.CRIT = nil, nil, nil end
+if not AR.NINE then AR.FX.charm, AR.FX.fuse, AR.FX.brood, AR.FX.tide = nil, nil, nil, nil end
+for _, x in ipairs(AR.ARTS_NINE or {}) do AR.ARTS[#AR.ARTS + 1] = x end
 -- A FIRST BALANCE PASS OVER THE ABILITIES (0.1.1230; `AR.TUNE = nil` here,
 -- or `ns.CURIOS_TUNE_OFF` set before this file loads: every number as it
 -- was). The player, asked whether another thread should do it: "Run It
@@ -3076,6 +3190,10 @@ AR.VAL = {
     bad = { "Affliction", "affliction" }, good = { "Boon", "boon" },
 }
 AR.FXVALS = { "bad", "good", "poison", "burn", "bleed", "rot", "weak", "blind", "mark", "seal", "ward", "might", "blur", "thorns", "shield", "regen" }
+-- (the four statuses of the player's nine ideas: AR.NINE)
+if AR.NINE then
+    for _, k in ipairs({ "charm", "fuse", "brood", "tide" }) do AR.FXVALS[#AR.FXVALS + 1] = k end
+end
 -- Whom what a card does lands on: "foe" one enemy, "ally" one of the party,
 -- nothing for what goes to all of a side, to the card itself or nowhere.
 function AR.Aims(d)
@@ -4665,6 +4783,8 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                 add("stun", s.stunned == true and 1 or s.stunned)
                 for k, x in pairs(s.fx) do add(k, x.n, x.v) end
                 res[i], amt[i] = t, u
+            elseif s.pup then
+                res[i] = { puppet = s.pup.n }
             end
         end
         ev[#ev].sts = res
@@ -4735,31 +4855,47 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
             -- player, told that a second Fortune takes the first one's
             -- place: "keep the stronger".)
             local x = s.fx[k]
-            if AR.FX_KEEP and x and x.v and v and x.v > v then turns = x.n else s.fx[k] = { n = turns, v = v, by = mine and a or nil, r = mine and round or nil } end
+            if AR.FX_KEEP and x and x.v and v and x.v > v then turns = x.n else s.fx[k] = { n = turns, v = v, by = mine and a or nil, r = mine and round or nil, src = a } end
         end
         say({ k = "fx", a = a, t = t, fx = k, n = turns, v = (k == "poison" and s.tickDmg) or (s.fx[k] and s.fx[k].v) or nil })
     end
-    local function wear(s)
+    local function wear(s, i)
+        local late
         for k, x in pairs(s.fx) do
             if not x.by then
                 x.n = x.n - 1
-                if x.n <= 0 then s.fx[k] = nil end
+                if x.n <= 0 then
+                    s.fx[k] = nil
+                    if i and AR.NINE and AR.FX[k] and AR.FX[k].late then
+                        late = late or {}
+                        late[#late + 1] = { i, k, x }
+                    end
+                end
             end
         end
+        if late then st.fn.lates(late) end
     end
     -- (what `a` put, a round shorter: every boon it gave, on whoever holds
     -- it, and its own guard; not what was put in this very round)
     local lapsedAt = {}
     local function lapse(a)
         lapsedAt[a] = round
+        local late
         for i = 1, N do
             for k, x in pairs(st[i].fx) do
                 if x.by == a and x.r < round then
                     x.n = x.n - 1
-                    if x.n <= 0 then st[i].fx[k] = nil end
+                    if x.n <= 0 then
+                        st[i].fx[k] = nil
+                        if AR.NINE and AR.FX[k] and AR.FX[k].late then
+                            late = late or {}
+                            late[#late + 1] = { i, k, x }
+                        end
+                    end
                 end
             end
         end
+        if late then st.fn.lates(late) end
         local s = st[a]
         if AR.BY_ROUND and s.guard > 0 and (s.guardR or 0) < round then s.guard = s.guard - 1 end
     end
@@ -4789,6 +4925,11 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         return AR.KindVs(AR.KinOf(all[t]), school, t <= n and st.relic or nil)
     end
     local function drop(i)
+        -- (AR.NINE: one that is down already is a puppet, cut short)
+        if st[i].dead then
+            if st[i].pup then st.fn.limp(i) end
+            return
+        end
         -- (the Collar: the first of the party to fall stands again, once)
         if i <= n and st.relic == "collar" and not st.stood then
             st.stood = true
@@ -4808,6 +4949,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
             end
         end
         say({ k = "down", t = i, round = round })
+        if AR.NINE then st.fn.fell(i) end
     end
     -- Whether a rule of a's fits, and WHOM it found: an enemy, one of the
     -- party, both or nobody ("always"). `spell`: for an action that reaches
@@ -4897,8 +5039,8 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
     -- (what a's ability `d` is worth for its level: a slotted one's)
     local used = {}
     local function power(a, d)
-        local lv = all[a].alv and all[a].alv[d]
-        return lv and AR.AbilPower(lv) or 1
+        local lv = all[a].alv and all[a].alv[st.ape or d]
+        return (lv and AR.AbilPower(lv) or 1) * (st.apeX or 1)
     end
     -- (`t`: the enemy the action would land on)
     -- A DATA ABILITY (`ab.art`; AR.ARTS): whether it is of use to `i` of
@@ -4907,6 +5049,14 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
     -- of use to (`pick = "strong"`: the one who hits hardest).
     -- (`a`: who does it; its own wait for this very ability is not one to shorten)
     local function helps(ab, i, a)
+        -- (AR.NINE: a raising is for one that fell in this fight; a swap
+        -- for one of the other row, when the one in front is worse off)
+        if ab.raise then return (AR.NINE and i ~= a and st[i].dead and fell[i] and not st[i].due and not st[i].gone) and true or false end
+        if ab.swap then
+            if not AR.NINE or i == a or out(i) or back[i] == back[a] then return false end
+            local f, b = back[i] and a or i, back[i] and i or a
+            return share(f) < ab.swap[1] and share(f) < share(b)
+        end
         if out(i) then return false end
         local s = st[i]
         if ab.heal and s.hp < s.max then return true end
@@ -4930,6 +5080,8 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                 if not t then t = i
                 elseif ab.pick == "strong" then
                     if all[i].atk > all[t].atk then t = i end
+                elseif ab.swap and not back[a] then
+                    if share(i) > share(t) then t = i end
                 elseif share(i) < share(t) then t = i end
             end
         end
@@ -4953,10 +5105,12 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
     end
     local function artUsable(a, ab, t, al)
         local to = ab.to or "foe"
+        if ab.puppet then return (AR.NINE and st.fn.corpse() ~= nil) and true or false end
         if ab.guard and not (st[a].guard == 0 and inFront(a) and not AR.Guarded(st, n, a)) then return false end
         if to == "foe" then
             if not t then return false end
             local him = st[t]
+            if ab.charm and (not AR.NINE or him.wary > 0 or not st.fn.other(t)) then return false end
             if ab.stun and (him.wary > 0 or him.stunned > 0) then return false end
             if ab.burst and not (ab.burst == "any" and (him.tick > 0 or him.fx.burn or him.fx.bleed or him.fx.rot) or has(t, ab.burst)) then return false end
             return fresh(ab, t)
@@ -4977,6 +5131,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
     local function usable(a, d, t, al)
         if d == "strike" or d == "withdraw" then return true end
         if not AR.ABIL[d] or not AR.Has(all[a], d) or (st[a].cd[d] or 0) > 0 then return false end
+        if AR.ABIL[d].mimic then return (AR.NINE and #st.fn.mimic(a, t, al) > 0) and true or false end
         if AR.ABIL[d].art then return artUsable(a, AR.ABIL[d], t, al) end
         local him = st[t]
         if d == "mend" then
@@ -5128,7 +5283,8 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
             say(e)
             return false
         end
-        local dmg = max(1, floor(force(a, t, spell, soft, base, 0.55 + 0.45 * rng(), own)))
+        local crit = (AR.CRIT and rng() < AR.CRIT.chance) and true or nil
+        local dmg = max(1, floor(force(a, t, spell, soft, base, 0.55 + 0.45 * rng(), own) * (crit and AR.CRIT.by or 1)))
         local full, hb = dmg, max(0, him.hp) + (him.fx.shield and him.fx.shield.v or 0)
         local sh, soak = him.fx.shield, nil
         if sh then
@@ -5138,7 +5294,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         end
         him.hp = him.hp - dmg
         local s = stands(a, t)
-        local e = { k = spell and "spell" or "hit", a = a, t = t, dmg = dmg, hp = max(0, him.hp), s = s ~= 0 and s or nil, d = doing, soak = soak }
+        local e = { k = spell and "spell" or "hit", a = a, t = t, dmg = dmg, hp = max(0, him.hp), s = s ~= 0 and s or nil, d = doing, soak = soak, crit = crit, own = st.cred }
         -- (kinds: `kv` which way its school went on the one hit, `sc` that
         -- school; `up`: the suits and the kind together)
         if AR.KIND_VS then
@@ -5185,14 +5341,14 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
     -- Mend gives, the rest a share.
     local function worth(a, t, k, v, ab, pw)
         local fx = AR.FX[k]
-        if fx.dot then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a, ab.spell or ab.reach) * pw * (vs(t, ab.school)))) end
+        if fx.dot or fx.late == "hit" or fx.late == "dot" then return max(1, floor((ab.spell and all[a].spell or all[a].atk) * pace * v * edge(a, t) * far(a, ab.spell or ab.reach) * pw * (vs(t, ab.school)))) end
         -- (AR.REGEN: what is recovered by the round is kept as it is)
         local exact = k == "regen" and AR.REGEN and AR.REGEN.frac
         if (k == "regen" or k == "shield") and ab.sta then
             local x = st[a].max * v * pw * (1 + AR.PassOf(st, a, "heal"))
             return exact and x or max(1, floor(x + 0.5))
         end
-        if k == "regen" or k == "shield" then
+        if k == "regen" or k == "shield" or fx.late == "heal" then
             local x = (all[a].heal or floor(st[t].max * AR.MEND)) * v * pw * (arm[a] and arm[a].spell or 1) * (1 + AR.PassOf(st, a, "heal"))
             return exact and x or max(1, floor(x + 0.5))
         end
@@ -5201,8 +5357,207 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
     end
     -- A DATA ABILITY DONE. `tgt`: the enemy it goes for; `al`: the one of
     -- the party its rule found.
+    -- THE NINE'S OWN (AR.NINE), kept on `st.fn` so that the fight needs no
+    -- more names of its own than it had.
+    st.fn = {}
+    st.fn.limp = function(i)
+        st[i].pup = nil
+        say({ k = "limp", t = i })
+    end
+    st.fn.other = function(t)
+        for i = n + 1, N do
+            if i ~= t and not out(i) then return true end
+        end
+        return false
+    end
+    -- (the fallen one a puppet is made of: the one that hits hardest)
+    st.fn.corpse = function()
+        local best
+        for i = 1, N do
+            local s = st[i]
+            if s.dead and not s.gone and not s.away and not s.pup and not s.due and (i > n or fell[i]) then
+                if not best or all[i].atk > all[best].atk then best = i end
+            end
+        end
+        return best
+    end
+    -- (`hold`: said later, once the round's order is known)
+    st.fn.rise = function(i, part, by, hold)
+        local s = st[i]
+        if i > n or not s.dead or s.gone then return false end
+        if s.pup then st.fn.limp(i) end
+        s.dead, s.due = nil, nil
+        s.hp = max(1, min(s.max, floor(s.max * part)))
+        s.tick, s.tickDmg, s.weak, s.hexed, s.guard, s.fx, s.stunned = 0, 0, 0, 0, 0, {}, false
+        standing = standing + 1
+        fell[i] = nil
+        local e = { k = "rise", a = by, t = i, hp = s.hp }
+        if hold then
+            st.held = st.held or {}
+            st.held[#st.held + 1] = e
+        else say(e) end
+        return true
+    end
+    st.fn.lates = function(list)
+        table.sort(list, function(x, y)
+            if x[1] ~= y[1] then return x[1] < y[1] end
+            return x[2] < y[2]
+        end)
+        for _, L in ipairs(list) do
+            local i, k, x = L[1], L[2], L[3]
+            local s, kind = st[i], AR.FX[k].late
+            if not out(i) then
+                if kind == "hit" then
+                    local to = { i }
+                    for j = s.lo, s.hi do
+                        if j ~= i and not out(j) then to[#to + 1] = j end
+                    end
+                    for at, t in ipairs(to) do
+                        if not out(t) then
+                            local dmg = at == 1 and x.v or max(1, floor(x.v * AR.NINE.splash))
+                            st[t].hp = st[t].hp - dmg
+                            say({ k = "tick", t = t, dmg = dmg, hp = max(0, st[t].hp), fx = k, src = x.src })
+                            if st[t].hp <= 0 then drop(t) end
+                        end
+                    end
+                elseif kind == "dot" then
+                    for j = s.lo, s.hi do
+                        if not out(j) then put(x.src or i, j, "rot", AR.NINE.rot, x.v) end
+                    end
+                elseif kind == "heal" then
+                    for j = s.lo, s.hi do
+                        local m = st[j]
+                        if not out(j) and m.hp < m.max then
+                            local heal = min(m.max - m.hp, max(1, floor(x.v + 0.5)))
+                            m.hp = m.hp + heal
+                            say({ k = "regen", t = j, heal = heal, hp = m.hp, src = i })
+                        end
+                    end
+                end
+            end
+        end
+    end
+    -- (after a fall: its puppets fall limp; what it leaves; its return)
+    st.fn.fell = function(i)
+        local s = st[i]
+        for j = 1, N do
+            if st[j].pup and st[j].pup.by == i then st.fn.limp(j) end
+        end
+        if i > n or not s.pas then return end
+        for _, p in ipairs(s.pas) do
+            local e = p.e
+            if e[1] == "return" and not s.once then
+                s.once = true
+                s.due = { r = round + (e.after or 2), hp = min(1, e[2] * p.pw), by = i }
+                say({ k = "due", a = i, t = i, n = e.after or 2, d = p.d })
+            elseif e[1] == "fall" then
+                say({ k = "use", a = i, d = p.d })
+                if e.give == "heal" then
+                    local x = (all[i].heal or floor(s.max * AR.MEND)) * e[2] * p.pw * (arm[i] and arm[i].spell or 1)
+                    for t = 1, n do
+                        local m = st[t]
+                        if not out(t) and m.hp < m.max then
+                            local heal = min(m.max - m.hp, max(1, floor(x + 0.5)))
+                            m.hp = m.hp + heal
+                            say({ k = "regen", t = t, heal = heal, hp = m.hp, src = i })
+                        end
+                    end
+                else
+                    local x = max(1, floor(all[i].atk * pace * e[2] * p.pw))
+                    local to = {}
+                    for t = e.at == "all" and 1 or n + 1, N do
+                        if not out(t) then to[#to + 1] = t end
+                    end
+                    for _, t in ipairs(to) do
+                        if not out(t) then
+                            local m = st[t]
+                            -- (its own party takes a share of it: `own`)
+                            local dmg = (t <= n and e.own) and max(1, floor(x * e.own)) or x
+                            m.hp = m.hp - dmg
+                            say({ k = "tick", t = t, dmg = dmg, hp = max(0, m.hp), src = i })
+                            if m.hp <= 0 then drop(t) end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    -- (a maker's puppets strike after its turn, a round fewer each time)
+    st.fn.pups = function(a)
+        for j = 1, N do
+            local p = st[j].pup
+            if p and p.by == a and standing > 0 and alive > 0 then
+                local t = aim(false)
+                if t then
+                    st.cred = a
+                    blow(j, t, false, p.v)
+                    st.cred = nil
+                end
+                if st[j].pup then
+                    p.n = p.n - 1
+                    if p.n <= 0 then st.fn.limp(j) end
+                end
+            end
+        end
+    end
+    -- (a charmed enemy's blow: at another of its side; false where it
+    -- stands alone, and it strikes the party as ever)
+    st.fn.turned = function(a, last)
+        local me, list = st[a], {}
+        for i = n + 1, N do
+            if i ~= a and not out(i) then list[#list + 1] = i end
+        end
+        if #list == 0 then return false end
+        st.cred = me.fx.charm.src
+        blow(a, list[min(#list, floor(rng() * #list) + 1)], false, 1)
+        st.cred = nil
+        if last then
+            if me.weak > 0 then me.weak = me.weak - 1 end
+            if me.hexed > 0 then me.hexed = me.hexed - 1 end
+            wear(me, a)
+        end
+        return true
+    end
+    -- (what Mimic could do now: the abilities of the others of the party)
+    st.fn.mimic = function(a, t, al)
+        local list, seen = {}, {}
+        for i = 1, n do
+            if i ~= a and not out(i) then
+                for _, d in ipairs(AR.Acts(all[i])) do
+                    local ab = AR.ABIL[d]
+                    if ab and ab.art and not ab.mimic and not seen[d] and artUsable(a, ab, t, al) then
+                        seen[d] = true
+                        list[#list + 1] = d
+                    end
+                end
+            end
+        end
+        return list
+    end
     local function perform(a, d, ab, tgt, al)
         local A, me = all[a], st[a]
+        if ab.mimic then
+            local list = st.fn.mimic(a, tgt, al)
+            local d2 = list[min(#list, floor(rng() * #list) + 1)]
+            say({ k = "use", a = a, d = d })
+            if d2 then
+                st.ape, st.apeX = d, plain(ab.mimic) and ab.mimic or nil
+                perform(a, d2, AR.ABIL[d2], tgt, al)
+                st.ape, st.apeX = nil, nil
+            end
+            return
+        end
+        if ab.puppet then
+            local t = st.fn.corpse()
+            say({ k = "use", a = a, d = d })
+            if t then
+                local s = st[t]
+                s.hp, s.tick, s.tickDmg, s.weak, s.hexed, s.guard, s.fx = s.max, 0, 0, 0, 0, 0, {}
+                s.pup = { n = ab.puppet[1], by = a, v = ab.puppet[2] * power(a, d) }
+                say({ k = "pup", a = a, t = t, n = s.pup.n })
+            end
+            return
+        end
         local pw = power(a, d) * AR.KinPower(ab, me.kin)
         -- (what it does besides from a level on: AR.LEVEL_FX)
         local grown = AR.GrowOf(ab, (A.alv and A.alv[d]) or 1)
@@ -5262,6 +5617,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                         him.stunned, him.wary = him.blows * ab.stun, AR.WARY
                         say({ k = "stun", a = a, t = t, n = him.stunned == true and 1 or him.stunned })
                     end
+                    if ab.charm then him.wary = AR.WARY end
                     for _, o in ipairs(ab.on or {}) do put(a, t, o[1], o[2], worth(a, t, o[1], o[3], ab, pw)) end
                     for _, o in ipairs(grown and grown.on or {}) do put(a, t, o[1], o[2], worth(a, t, o[1], o[3], ab, pw)) end
                 end
@@ -5278,6 +5634,19 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
             say({ k = "use", a = a, d = d })
             for _, t in ipairs(list) do
                 local s = st[t]
+                if ab.raise and s.dead then
+                    if ab.after then
+                        s.due = { r = round + ab.after, hp = min(1, ab.raise * pw), by = a }
+                        say({ k = "due", a = a, t = t, n = ab.after, d = d })
+                    else st.fn.rise(t, min(1, ab.raise * pw), a) end
+                end
+                if ab.swap and t ~= a and not out(t) then
+                    back[a], back[t] = back[t], back[a]
+                    st[a].back, st[t].back = back[a], back[t]
+                    say({ k = "swap", a = a, t = t })
+                    local f = back[a] and t or a
+                    put(a, f, "ward", ab.swap[2], worth(a, f, "ward", ab.swap[3], ab, pw))
+                end
                 if ab.heal and s.hp < s.max then
                     local heal = min(s.max - s.hp, max(1, floor((ab.sta and me.max or (A.heal or floor(s.max * AR.MEND))) * ab.heal * pw * (ab.sta and 1 or (arm[a] and arm[a].spell or 1)) * (1 + AR.PassOf(st, a, "heal")) + 0.5)))
                     s.hp = s.hp + heal
@@ -5345,7 +5714,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
             end
             if came then
                 local s = st[came]
-                s.away, s.gone, s.dead = nil, nil, nil
+                s.away, s.gone, s.dead, s.pup = nil, nil, nil, nil
                 s.hp, s.tick, s.tickDmg, s.weak, s.hexed, s.guard, s.wary, s.cd, s.fx, s.stunned = s.max, 0, 0, 0, 0, 0, 0, {}, {}, 0
                 alive = alive + 1
                 AR.KinCount(all, n, st)
@@ -5353,6 +5722,12 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         end
         -- (the round's order: by Agility, the dice between equals; a
         -- boss's further blows come when all have acted)
+        if AR.NINE then
+            for i = 1, n do
+                local s = st[i]
+                if s.dead and s.due and round >= s.due.r then st.fn.rise(i, s.due.hp, s.due.by, true) end
+            end
+        end
         local order, dice, acted = {}, {}, {}
         for i = 1, N do
             if st[i].any then quick[i] = st[i].agi0 + AR.PassOf(st, i, "agi") end
@@ -5389,6 +5764,13 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         if came then
             now.a, now.more = nil, nil
             say({ k = "join", t = came, hp = st[came].hp, f = fresh and all[came] or nil })
+        end
+        if st.held then
+            for _, e in ipairs(st.held) do
+                now.a, now.more = nil, nil
+                say(e)
+            end
+            st.held = nil
         end
         for at, a in ipairs(order) do
             if standing <= 0 or alive <= 0 then break end
@@ -5463,6 +5845,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                 elseif not foe and me.stunned then
                     me.stunned, me.lost = false, round
                     say({ k = "skip", a = a, left = 0 })
+                elseif foe and AR.NINE and me.fx.charm and st.fn.turned(a, last) then
                 elseif foe then
                     -- (a further turn: a plain attack, no spell, no tricks)
                     local spell = not more and A.keys.sorcery and not me.fx.seal and rng() < AR.CAST
@@ -5510,7 +5893,7 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                     if last then
                         if me.weak > 0 then me.weak = me.weak - 1 end
                         if me.hexed > 0 then me.hexed = me.hexed - 1 end
-                        wear(me)
+                        wear(me, a)
                     end
                 else
                     -- (a card's further turn: an Attack where its Attack rules
@@ -5661,13 +6044,14 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                     if not more then
                         if me.weak > 0 then me.weak = me.weak - 1 end
                         if me.hexed > 0 then me.hexed = me.hexed - 1 end
-                        wear(me)
+                        wear(me, a)
                     end
                 end
             end
             -- (a turn of `a` is over, taken or lost to a stun: what it put is
             -- a round shorter. Not a further turn, and of an enemy's blows
             -- the round's last.)
+            if AR.NINE and not foe and not more and not out(a) then st.fn.pups(a) end
             if not out(a) and not more and (not foe or last) then lapse(a) end
         end
         -- (one who is gone has no turn: what it put goes by the round's end)
@@ -8116,7 +8500,7 @@ function AR.Words(e, all)
         local sa, sd = AR.SUIT[all[e.a].suit or ""], AR.SUIT[all[e.t].suit or ""]
         local why = (e.s and sa and sd) and (e.s > 0 and (" " .. sa.word .. " beats " .. sd.word .. ".") or (" " .. sd.word .. " blunts " .. sa.word .. ".")) or ""
         if e.kv and AR.SCHOOL[e.sc or ""] then why = why .. (e.kv > 0 and " Weak to " or " Resists ") .. AR.SCHOOL[e.sc].word .. "." end
-        return ((e.d and AR.ABIL[e.d]) and (AR.ABIL[e.d].word .. ": ") or "") .. A .. (e.k == "hit" and " hits " or " casts at ") .. D .. (e.more and " again" or "") .. " for " .. e.dmg .. "." .. why
+        return ((e.d and AR.ABIL[e.d]) and (AR.ABIL[e.d].word .. ": ") or "") .. A .. (e.k == "hit" and " hits " or " casts at ") .. D .. (e.more and " again" or "") .. " for " .. e.dmg .. (e.crit and "! A critical hit." or ".") .. why
     elseif e.k == "miss" then return A .. " misses " .. D .. "."
     elseif e.k == "skip" then return A .. " is stunned and loses its turn."
     elseif e.k == "tick" then return D .. " suffers " .. e.dmg .. " more."
@@ -8137,7 +8521,11 @@ function AR.Words(e, all)
     elseif e.k == "leave" then return A .. " withdraws from the fight."
     elseif e.k == "join" then return D .. " joins the fight."
     elseif e.k == "rage" then return D .. " is enraged."
-    elseif e.k == "stand" then return D .. " stands again."
+    elseif e.k == "stand" or e.k == "rise" then return D .. " stands again."
+    elseif e.k == "due" then return D .. " will stand again in " .. tostring(e.n) .. (e.n == 1 and " round." or " rounds.")
+    elseif e.k == "pup" then return D .. " rises as a puppet."
+    elseif e.k == "limp" then return D .. " falls limp."
+    elseif e.k == "swap" then return A .. " and " .. D .. " change rows."
     elseif e.k == "time" then return (type(all) == "table" and all[#all] and all[#all].foe) and "Time! The pack still stands." or "Time! The boss still stands." end
     return ""
 end
@@ -8202,6 +8590,7 @@ AR.SORTS = {
 -- its tier's highest. And a way to sort, "Next level": the fewest xp still
 -- to earn first, the highest-level cards last. Bar and words: Claude's.
 AR.XP_ROW = { w = 24, h = 2, up = 2, color = { 0.62, 0.52, 0.95 } }
+AR.NAME_TIER = true
 -- The share of the xp to its next level `card` has, and the xp still to
 -- earn; nothing at its tier's highest level.
 function AR.XpShare(card, k)
@@ -8244,7 +8633,10 @@ function AR.DeckList(a, how, k)
                 local n = #AR.SUITS + 1
                 for i, sk in ipairs(AR.SUITS) do if f and f.suit == sk then n = i end end
                 key[card] = { n, -strength }
-            else key[card] = { tostring(AR.Shown(card) or (f and f.name) or "~"):lower() } end
+            -- (0.1.1242, `AR.NAME_TIER = nil`: by name alone. The player: "i
+            -- need "sort by name" to also sort secondly by tier please".
+            -- The higher tier first, as the Tier way has it: Claude's.)
+            else key[card] = { tostring(AR.Shown(card) or (f and f.name) or "~"):lower(), AR.NAME_TIER and -(AR.TierOf(card)) or 0 } end
         end
         table.sort(out, function(x, y)
             local kx, ky = key[x], key[y]
@@ -10791,6 +11183,8 @@ AR.FLOAT.tick = { 0.98, 0.58, 0.24 }
 function AR.HitLook(e)
     local FL = AR.FLOAT
     local s = (type(e) == "table" and plain(e.s)) and e.s or 0
+    -- (a critical hit: gold, and as large as a hard one: AR.CRIT)
+    if type(e) == "table" and e.crit and AR.CRIT then return GOLD, FL.hard end
     -- (with kinds: by what the suits and the kind came to together, `e.up`)
     if type(e) == "table" and plain(e.up) then s = e.up end
     if s > 0 then return FL.hardCol, FL.hard end
@@ -10808,7 +11202,7 @@ end
 function AR.HitWords(e, size)
     if type(e) ~= "table" then return "" end
     if e.soak and e.dmg == 0 then return "Absorbed" end
-    local words = "-" .. tostring(e.dmg)
+    local words = "-" .. tostring(e.dmg) .. ((e.crit and AR.CRIT) and AR.CRIT.word or "")
     local V, FL = AR.KIND_VS, AR.FLOAT
     if not V then return words end
     size = plain(size) and size or V.mark
@@ -13550,6 +13944,7 @@ function AR.Setup(a)
         local okK, rk = pcall(AR.RelicWorn, a)
         S.party.relic = okK and rk or nil
     end
+    S.rowNow = nil
     AR.spots = AR.Spots(S.party)
     AR.lands = AR.lands or AR.Lands(AR.ladder)
     if not AR.byId then
@@ -13892,6 +14287,11 @@ function AR:DragStart(card, seat)
     if ns.CloseMenu then pcall(ns.CloseMenu) end
     AR.GhostFill(card)
     win.ghost:Show()
+    pcall(function()
+        local g = win.ghost
+        MinimalUIDB.arenaghostseen = { card = g.card ~= nil, shown = g:IsShown() and true or false, seen = (g.IsVisible and g:IsVisible()) and true or false,
+            alpha = g.GetEffectiveAlpha and g:GetEffectiveAlpha() or nil, k = g.GetEffectiveScale and g:GetEffectiveScale() or nil, strata = g.GetFrameStrata and g:GetFrameStrata() or nil }
+    end)
     AR.DragPaint()
     AR.Sound("pick")
 end
@@ -13990,9 +14390,27 @@ function AR.DragPaint()
     pcall(AR.SeatsPaint)
 end
 -- The small card that follows the mouse.
+-- A LITTLE CARD FOLLOWS THE MOUSE (0.1.1242; `AR.GHOST = nil`: the strip
+-- with the card's name that did until now). The player: "are we able to
+-- make it so that when i "pick up" a card to move it from one row to
+-- another, or from the roster to a row, that i'm dragging an actual
+-- little card? it's kind of jolting to drag and have nothing i'm actually
+-- seeing". The strip was built in 0.1.1012 and should have been there:
+-- whether it was seen is not known, so what the game says of the thing
+-- carried is kept at each pick-up (MinimalUIDB.arenaghostseen), to read
+-- should the card not show either. Its size and place: Claude's.
+AR.GHOST = { k = 0.36, x = 10, y = 6 }
 function AR.GhostFill(card)
     local g = win and win.ghost
     if not g then return end
+    if g.card then
+        local ok, err = pcall(function()
+            AR.FlipOff(g.card)
+            fillCard(g.card, AR.OfCard(card, AR.scale or 1))
+        end)
+        if not ok and MinimalUIDB then MinimalUIDB.arenaghostfail = tostring(err) end
+        return
+    end
     local f = AR.OfCard(card, AR.scale or 1)
     local tc = AR.TierColor((AR.TierOf(card)))
     g.edge(tc[1], tc[2], tc[3], 0.9)
@@ -18194,6 +18612,16 @@ AR.CHIP = { size = 22, gap = 2, most = 6, x = -5, y = -27, pop = 0.5, grow = 0.9
         thorns = { "micro_stat_nature", { 0.45, 0.85, 0.35 } }, regen = { "micro_stat_heal", { 0.45, 0.85, 0.35 } },
     },
 }
+-- (the marks of the player's nine ideas: AR.NINE; a puppet's is the one
+-- mark on a card that is down)
+if AR.NINE then
+    AR.CHIP.mark.charm = { "micro_eye", { 0.95, 0.45, 0.75 } }
+    AR.CHIP.mark.fuse = { "micro_stat_fire_dmg", { 0.98, 0.55, 0.22 } }
+    AR.CHIP.mark.brood = { "micro_dispel_disease", { 0.62, 0.86, 0.36 } }
+    AR.CHIP.mark.tide = { "micro_stat_frost", { 0.45, 0.7, 0.98 } }
+    AR.CHIP.mark.puppet = { "micro_skull", { 0.75, 0.5, 0.85 }, "Puppet", "Attacks for its maker. Can't be hit", "round" }
+    for _, k in ipairs({ "charm", "fuse", "brood", "tide", "puppet" }) do AR.CHIP.order[#AR.CHIP.order + 1] = k end
+end
 -- AN AFFLICTION'S OWN COLOUR (0.1.1065). The player, after a burn's number
 -- went from a heal's green to orange: "let's go further with font color and
 -- color the debuff fonts even further (bleed = crimson for example)". So
@@ -18287,6 +18715,10 @@ function AR.TurnResult(e)
     elseif e.k == "mend" or e.k == "regen" then return "+" .. tostring(e.heal), GREEN
     elseif e.k == "fx" and AR.FX[e.fx or ""] then return AR.FX[e.fx].word, AR.FX[e.fx].bad and AR.FxCol(e.fx) or GREEN
     elseif e.k == "stun" then return "Stunned", GOLD
+    elseif e.k == "rise" then return "Stands", GREEN
+    elseif e.k == "due" then return AR.Ico("micro_hearth", GOLD) .. " " .. tostring(e.n), GOLD
+    elseif e.k == "pup" then return "Puppet", AR.FxCol("puppet")
+    elseif e.k == "swap" then return "Swap", GOLD
     elseif AR.BEAT.leaves[e.k or ""] then return AR.FX[AR.BEAT.leaves[e.k]].word, AR.FxCol(AR.BEAT.leaves[e.k])
     elseif e.k == "cleanse" then return "Cleansed", GREEN
     elseif e.k == "cool" then return AR.Ico("micro_hearth", GREEN) .. " -" .. tostring(e.n), GREEN
@@ -18491,6 +18923,7 @@ function AR.StripStep(e, at)
     end
     R.asked = nil
     if e.k == "down" and plain(e.t) then R.fell[e.t] = true end
+    if e.k == "rise" and plain(e.t) then R.fell[e.t] = nil end
     local word, col = AR.TurnResult(e)
     if word and e.by ~= nil then
         R.res[#R.res + 1] = hex(col) .. word .. "|r"
@@ -19042,6 +19475,9 @@ function AR.MarkSays(k, v)
     if k == "might" then return "Hits " .. AR.Pct(v) .. " harder" end
     if k == "blur" then return "Missed " .. AR.Pct(v) .. " more" end
     if k == "thorns" then return "Returns " .. AR.Pct(v) .. " of attacks" end
+    if k == "fuse" then return "Then " .. n .. " damage, " .. pct(AR.NINE and AR.NINE.splash or 0.5) .. " of it to the other enemies" end
+    if k == "brood" then return "Then every enemy rots for " .. n .. " a round" end
+    if k == "tide" then return "Then heals the party " .. n end
     return nil
 end
 function AR.ChipTip(b)
@@ -19386,7 +19822,10 @@ function AR.MakePause()
     AR.CtlHook(win.stepOne)
 end
 function AR.Step(e, quiet)
-    -- (one more of a pack: on its card before anything is said of it)
+    if AR.NINE or AR.CRIT then
+        local okN, errN = pcall(AR.NineShow, e, quiet)
+        if not okN and MinimalUIDB then MinimalUIDB.arenaninefail = tostring(errN) end
+    end
     if e.k == "join" then
         local okJ, errJ = pcall(AR.JoinShow, e, quiet)
         if not okJ and MinimalUIDB then MinimalUIDB.arenajoinfail = tostring(errJ) end
@@ -21089,10 +21528,27 @@ local function build()
     -- with the grip's dots; it takes no mouse either)
     do
         local g = CreateFrame("Frame", nil, win)
-        g:SetSize(200, 38)
         g:SetFrameStrata("TOOLTIP")
         g:EnableMouse(false)
         g:SetAlpha(0.94)
+        -- (AR.GHOST: the card itself, small)
+        local G = AR.GHOST
+        if G then
+            g:SetSize(CW * G.k, CH * G.k)
+            local okC, errC = pcall(function()
+                local c = makeCard(0, g)
+                c:SetScale(G.k)
+                c:SetPoint("TOPLEFT", g, "TOPLEFT", 0, 0)
+                if c.EnableMouse then c:EnableMouse(false) end
+                g.card = c
+            end)
+            if not okC then
+                g.card = nil
+                if MinimalUIDB then MinimalUIDB.arenaghostfail = tostring(errC) end
+            end
+        end
+        if not g.card then
+        g:SetSize(200, 38)
         g.edge = ns.RoundedRect(g, -8, 0, 8, 0.5, 0.5, 0.56, 1)
         ns.RoundedRect(g, -7, 1.5, 7, 0.10, 0.10, 0.115, 1)
         for n = 0, 5 do
@@ -21109,6 +21565,7 @@ local function build()
         g.name:SetWordWrap(false)
         g.sub = text(g, 9, false, T.textDim)
         g.sub:SetPoint("TOPLEFT", g.name, "BOTTOMLEFT", 0, -3)
+        end
         g:SetPoint("CENTER", win, "CENTER", 0, 0)
         g:SetScript("OnUpdate", function(self)
             if not GetCursorPosition then return end
@@ -21116,7 +21573,8 @@ local function build()
             local k = self:GetEffectiveScale()
             if not (plain(x) and plain(y) and plain(k)) or k <= 0 then return end
             self:ClearAllPoints()
-            self:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x / k + 12, y / k - 6)
+            if self.card and AR.GHOST then self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k + AR.GHOST.x, y / k + AR.GHOST.y)
+            else self:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x / k + 12, y / k - 6) end
             AR.DragPaint()
             -- (the release, should the row carried from have gone meanwhile)
             if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then AR:DragEnd() end
@@ -22782,6 +23240,90 @@ end
 -- or Escape puts it away and nothing is merged. The look is the discard
 -- box's. Claude's.
 AR.MERGE_BOX = { pad = 16, k = 1.3, gap = 12, veil = 0.72, head = 36, foot = 16 }
+-- THE MERGE IS ASKED, AND SAYS WHAT COMES OF IT (0.1.1242; `AR.MERGE_ASK =
+-- nil`: as 0.1.1236 had it, a box only where an ability is to be chosen,
+-- a click on the ability merging at once, else "Click again"). The
+-- player, with a picture of the "Keep one" box: "i need this (attached)
+-- merge prompt to have more functionality to it - cancel button,
+-- information section, etc, "what happens to stats and xp and skill in an
+-- ability" and so forth". So Merge ALWAYS opens the box now: the card as
+-- it will be (its tier, level and stats), the abilities to choose from
+-- where there are two or three (a click picks, the picked one lit), what
+-- comes of it in lines (AR.MergeNote), and Cancel and Merge. Layout and
+-- words: Claude's, after the box that asks before a card is spent.
+AR.MERGE_ASK = { w = 340, pad = 14, k = 0.62, head = 34, gap = 10, line = 13, foot = 48, dim = 0.35, cap = 16 }
+-- What a merge of `card` would come to, without making it: { q0, q (the
+-- tiers), lv0, lv, cap0, cap, slots0, slots, xp (the other two's, added),
+-- more (stat points more to place on it), pool (the other two's points,
+-- to the deck), abils, arms (what the other two wear, back to the
+-- inventory), gifts, keep (the ability kept), card (a copy as it will be) }.
+function AR.MergeFacts(a, card, keep)
+    if type(a) ~= "table" or type(card) ~= "table" then return nil end
+    local mates, q = AR.MergeSet(a, card)
+    if not mates then return nil end
+    local function copy(t)
+        local o = {}
+        for k, v in pairs(t) do o[k] = type(v) == "table" and copy(v) or v end
+        return o
+    end
+    local now = copy(card)
+    local xp, pool, abils, arms = 0, 0, 0, 0
+    for i = 1, AR.MERGE - 1 do
+        local o = mates[i]
+        local _, had = AR.Points(o)
+        xp, pool = xp + AR.XpOf(o), pool + max(0, had + AR.Owed(o) - AR.MergeExtra(o))
+        for _, item in ipairs(type(o.ab) == "table" and o.ab or {}) do
+            if type(item) == "table" then abils = abils + 1 end
+        end
+        if type(o.arm) == "table" then arms = arms + 1 end
+    end
+    local gifts = AR.MergeGifts(card, mates)
+    local pick
+    for _, g in ipairs(gifts) do
+        if g.d == keep then pick = g.d end
+    end
+    pick = pick or AR.GiftOf(card) or (gifts[1] and gifts[1].d)
+    local q0, t0 = AR.TierOf(card)
+    local lv0, owed0, slots0 = max(1, plain(card.lv) and floor(card.lv) or 1), AR.Owed(card), AR.SlotsOf(card)
+    now.q = q
+    if pick and AR.MERGE_PICK then now.gift = pick end
+    AR.Gain(now, xp)
+    local _, t1 = AR.TierOf(now)
+    return { q0 = q0, q = q, lv0 = lv0, lv = now.lv, cap0 = t0.cap, cap = t1.cap, slots0 = slots0, slots = AR.SlotsOf(now), xp = xp, more = max(0, AR.Owed(now) - owed0), pool = pool,
+        abils = abils, arms = arms, gifts = gifts, keep = pick, card = now }
+end
+-- The box's lines, of AR.MergeFacts.
+function AR.MergeNote(F)
+    if type(F) ~= "table" then return "" end
+    local w, d, to = hex(T.text), hex(T.textDim), " " .. AR.Ico("micro_right", T.textDim) .. " "
+    local function pts(n) return n .. (n == 1 and " stat point" or " stat points") end
+    local out = { hex(AR.TierColor(F.q0)) .. AR.MERGE .. " " .. AR.TIERS[F.q0].word .. "|r" .. to .. hex(AR.TierColor(F.q)) .. "1 " .. AR.TIERS[F.q].word .. "|r" }
+    out[#out + 1] = d .. "Level |r" .. w .. F.lv0 .. "|r" .. (F.lv > F.lv0 and (to .. w .. F.lv .. "|r") or "") .. d .. "  ·  Highest level |r" .. w .. F.cap0 .. "|r" .. to .. w .. F.cap .. "|r"
+    if F.slots ~= F.slots0 then out[#out + 1] = d .. "Ability slots |r" .. w .. F.slots0 .. "|r" .. to .. w .. F.slots .. "|r" end
+    if F.xp > 0 then out[#out + 1] = d .. "The other two's xp is added: |r" .. w .. "+" .. F.xp .. " xp|r" end
+    if F.more > 0 then out[#out + 1] = w .. "+" .. pts(F.more) .. "|r" .. d .. " to place on this card.|r" end
+    if F.pool > 0 then out[#out + 1] = w .. pts(F.pool) .. "|r" .. d .. " from the other two, to place on any card.|r" end
+    if F.keep and AR.ABIL[F.keep] then
+        local lost = {}
+        for _, g in ipairs(F.gifts) do
+            if g.d ~= F.keep and AR.ABIL[g.d] then lost[#lost + 1] = AR.ABIL[g.d].word end
+        end
+        out[#out + 1] = d .. "Keeps |r" .. w .. AR.ABIL[F.keep].word .. "|r" .. (#lost > 0 and (d .. ". Lost: " .. table.concat(lost, ", ") .. ".|r") or "")
+    end
+    if AR.SKILL_ON_CARD then out[#out + 1] = d .. "Skill in each ability: the highest of the three.|r" end
+    if F.abils + F.arms > 0 then out[#out + 1] = d .. "What the other two wear goes back to the inventory.|r" end
+    out[#out + 1] = hex(RED) .. "The other two cards are gone for good.|r"
+    return table.concat(out, "\n")
+end
+-- (an ability in the box is picked: the box says the merge anew)
+function AR.MergePick(d)
+    local k = win and win.mbox
+    local card = picked()
+    if not k or not k.of or not card or card.u ~= k.of or not str(d) then return end
+    k.pick = d
+    AR.MergeAsk(card, AR.MergeGifts(card, (AR.MergeSet(AR.Bank(), card))))
+    AR.Sound("pick")
+end
 function AR.MergeBoxMake()
     local K = AR.MERGE_BOX
     local k = CreateFrame("Button", nil, win)
@@ -22806,8 +23348,32 @@ function AR.MergeBoxMake()
         c:SetScale(K.k)
         c:SetScript("OnEnter", function(self) AR.AbilTip(self) end)
         c:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        c:SetScript("OnClick", function(self) AR:MergeKeep(self.keep) end)
+        c:SetScript("OnClick", function(self)
+            if AR.MERGE_ASK and k.card then AR.MergePick(self.keep) else AR:MergeKeep(self.keep) end
+        end)
         k.cards[i] = c
+    end
+    local Q = AR.MERGE_ASK
+    if Q then
+        k.title:SetText("Merge")
+        -- (its place and size before its creature is asked for: see fanPut)
+        k.card = makeCard(0, box)
+        k.card:SetScale(Q.k)
+        k.card:SetPoint("TOP", box, "TOP", 0, -Q.head / Q.k)
+        if k.card.EnableMouse then k.card:EnableMouse(false) end
+        -- (over the abilities, where there is a choice: the words the box had)
+        k.cap = text(box, 9, false, T.textDim)
+        k.cap:SetText("Keep one")
+        k.note = text(box, 10, false, T.textDim)
+        k.note:SetWidth(Q.w - Q.pad * 2)
+        k.note:SetJustifyH("LEFT")
+        if k.note.SetJustifyV then k.note:SetJustifyV("TOP") end
+        k.note:SetWordWrap(true)
+        if k.note.SetSpacing then k.note:SetSpacing(3) end
+        k.back = ns.Pill(box, "Cancel", function() AR.MergeAskOff(true) end, { h = 22, pad = 12, font = 10 })
+        k.back:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", Q.pad, Q.pad)
+        k.go = ns.Pill(box, "Merge", function() AR:MergeKeep(k.pick) end, { h = 22, pad = 12, font = 10, primary = true })
+        k.go:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -Q.pad, Q.pad)
     end
     k:Hide()
     return k
@@ -22825,7 +23391,48 @@ function AR.MergeAsk(card, gifts)
     if not k then return false end
     local K = AR.MERGE_BOX
     local n = min(#gifts, #k.cards)
+    local Q = k.card and AR.MERGE_ASK or nil
+    if Q and k.of ~= card.u then k.pick = nil end
     local ok, err = pcall(function()
+        if Q then
+            local F = AR.MergeFacts(AR.Bank(), card, k.pick)
+            k.pick = F.keep
+            AR.FlipOff(k.card)
+            fillCard(k.card, AR.OfCard(F.card, AR.scale or 1))
+            local top = Q.head + CH * Q.k + Q.gap
+            k.cap:SetShown(n >= 2)
+            if n >= 2 then
+                k.cap:ClearAllPoints()
+                k.cap:SetPoint("TOP", k.box, "TOP", 0, -top)
+                top = top + Q.cap
+            end
+            local x0 = (Q.w - (n * AC_W + (n - 1) * Q.gap)) / 2
+            for i, c in ipairs(k.cards) do
+                local g = gifts[i]
+                if i <= n and n >= 2 then
+                    c:SetScale(1)
+                    fillAbilCard(c, AR.OwnShown(g.card, g.d), true)
+                    c.keep = g.d
+                    c:SetAlpha(g.d == k.pick and 1 or Q.dim)
+                    c:ClearAllPoints()
+                    c:SetPoint("TOPLEFT", k.box, "TOPLEFT", x0 + (i - 1) * (AC_W + Q.gap), -top)
+                    c:Show()
+                else
+                    c.keep = nil
+                    c:Hide()
+                end
+            end
+            if n >= 2 then top = top + AC_H + Q.gap end
+            k.note:ClearAllPoints()
+            k.note:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad, -top)
+            local says = AR.MergeNote(F)
+            k.note:SetText(says)
+            -- (as tall as its lines: the game's own measure where it gives one)
+            local tall = k.note.GetStringHeight and k.note:GetStringHeight() or nil
+            if not (plain(tall) and tall > 0) then tall = (select(2, says:gsub("\n", "\n")) + 1) * Q.line end
+            k.box:SetSize(Q.w, top + tall + Q.gap + Q.foot)
+            return
+        end
         for i, c in ipairs(k.cards) do
             local g = gifts[i]
             if i <= n then
@@ -22864,10 +23471,13 @@ function AR:MergeKeep(d)
     local u = k and k.of
     AR.MergeAskOff()
     local card = picked()
-    if not u or not card or card.u ~= u or not str(d) then return end
+    if not u or not card or card.u ~= u then return end
+    -- (the box's own Merge: asked already, with or without an ability)
+    if AR.MERGE_ASK and k.card then return self:MergeCard(str(d) and d or nil, true) end
+    if not str(d) then return end
     self:MergeCard(d)
 end
-function AR:MergeCard(keep)
+function AR:MergeCard(keep, sure)
     local a = AR.Bank()
     if not a or not win then return end
     local card = picked()
@@ -22875,7 +23485,15 @@ function AR:MergeCard(keep)
         AR.Sound("no")
         return
     end
-    if not keep and AR.MERGE_PICK then
+    -- (AR.MERGE_ASK: every merge is asked in the box; where the box can't
+    -- be made, the ways of before)
+    if AR.MERGE_ASK and not sure and not keep and AR.MergeAsk(card, AR.MergeGifts(card, (AR.MergeSet(a, card)))) then
+        AR.MergeArm(nil)
+        AR.Sound("pick")
+        return
+    end
+    if sure then S.mergeArmed = card.u end
+    if not keep and not sure and AR.MERGE_PICK then
         local gifts = AR.MergeGifts(card, (AR.MergeSet(a, card)))
         if #gifts >= 2 and AR.MergeAsk(card, gifts) then
             AR.MergeArm(nil)
@@ -22940,6 +23558,69 @@ end
 -- One more of a pack joins, on the table (AR.AID): its card filled, in a
 -- place of its own or in the place of the one that fell, and the pack's
 -- cards moved to make room.
+-- THE NINE IDEAS ON THE TABLE (AR.NINE, AR.CRIT): a card that stands again
+-- is as it was before it fell; a puppet is half lit and says so under it;
+-- one whose return is due says "Returns"; two that change rows change
+-- places; and at a critical hit every card on the table jolts.
+function AR.NineShow(e, quiet)
+    if type(e) ~= "table" or not S.party then return end
+    local k = e.k
+    if (k == "hit" or k == "spell") and e.crit and AR.CRIT then
+        if quiet then return end
+        for i = 1, #cards do
+            local c = cards[i]
+            if c and c.f then c.dx = (c.dx or 0) + ((i % 2 == 0) and 1 or -1) * AR.CRIT.px end
+        end
+        return
+    end
+    if k ~= "rise" and k ~= "pup" and k ~= "limp" and k ~= "due" and k ~= "swap" then return end
+    local c = plain(e.t) and cardOf(e.t) or nil
+    if not (c and c.f) then return end
+    local violet = AR.FxCol("puppet")
+    if k == "rise" or k == "pup" then
+        if k == "rise" and plain(e.hp) then setHealth(c, e.hp) end
+        c:SetAlpha(k == "rise" and 1 or 0.7)
+        local isPup = k == "pup"
+        c.under:SetText(isPup and "Puppet" or "")
+        c.under:SetTextColor(violet[1], violet[2], violet[3])
+        if c.model then
+            c.model.down = false
+            pcall(c.model.SetAnimation, c.model, 0)
+        end
+        if k == "rise" and type(S.strip) == "table" and type(S.strip.fell) == "table" then S.strip.fell[e.t] = nil end
+        if not quiet then
+            float(c, k == "rise" and "Stands" or "Puppet", k == "rise" and GOLD or violet)
+            AR.Sound(k == "rise" and "mend" or "curse")
+        end
+    elseif k == "limp" then
+        c:SetAlpha(0.38)
+        c.under:SetText(e.t > #S.party and "Beaten" or "Fallen")
+        c.under:SetTextColor(RED[1], RED[2], RED[3])
+        if c.model then
+            c.model.down, c.model.acting = true, nil
+            pcall(c.model.SetAnimation, c.model, AR.ANIM_DEATH)
+        end
+    elseif k == "due" then
+        c.under:SetText("Returns")
+        c.under:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        if not quiet then float(c, "Returns in " .. tostring(e.n), GOLD) end
+    elseif k == "swap" and plain(e.a) and e.a <= #S.party and e.t <= #S.party then
+        S.rowNow = S.rowNow or {}
+        local function rowOf(i) return S.rowNow[i] or (S.party[i].row == "back" and "back" or "front") end
+        S.rowNow[e.a], S.rowNow[e.t] = rowOf(e.t), rowOf(e.a)
+        local list = {}
+        for i, f in ipairs(S.party) do list[i] = { row = rowOf(i) } end
+        AR.spots = AR.Spots(list)
+        for i = 1, #S.party do
+            if cards[i] and cards[i].f then place(cards[i]) end
+        end
+        if not quiet then
+            float(c, "Swap", GOLD)
+            local o = cardOf(e.a)
+            if o and o.f then float(o, "Swap", GOLD) end
+        end
+    end
+end
 function AR.JoinShow(e, quiet)
     if type(e) ~= "table" or not plain(e.t) or type(S.all) ~= "table" or not S.party then return end
     if type(e.f) == "table" then S.all[e.t] = e.f end
@@ -23566,8 +24247,9 @@ function AR.ReportOf(res, party, with)
                         end
                     end
                 end
-                add(e.a, "dealt", mine)
-                if C then add(e.a, "did", mine * part) end
+                -- (a puppet's hit, and a charmed enemy's, is its maker's: `e.own`)
+                add(plain(e.own) and e.own or e.a, "dealt", mine)
+                if C then add(plain(e.own) and e.own or e.a, "did", mine * part) end
             end
             add(e.t, "taken", e.dmg)
             if C and plain(e.t) and e.t <= n and plain(e.a) and e.a > n then
@@ -23620,7 +24302,7 @@ function AR.ReportOf(res, party, with)
         elseif k == "regen" then
             add((plain(e.src) and e.src) or (by[e.t or 0] and by[e.t].regen) or e.t, "healed", e.heal)
             real(e.t, 0, e.hp)
-        elseif k == "stand" or k == "join" then
+        elseif k == "stand" or k == "join" or k == "rise" then
             real(e.t, 0, e.hp)
         end
     end
