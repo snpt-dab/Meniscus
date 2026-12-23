@@ -1918,7 +1918,7 @@ ns.commands.help = function()
         "/men notes [all]  what changed in the last ten versions (all: every version with notes)",
         "/men taintscan  lists which of the game's bar values carry this addon's mark (for the 'action blocked' reports); /reload after",
         "/men anchorflag old | new  whether the game's Edit Mode flag is taken down after our own moves of its frames (says what happened)",
-        "/men lowtest [share | off]  a trial: a plate while your first self buff is on with little time left (share: 0.9 shows it once a tenth has gone)",
+        "/men lowwarn [share | off]  for a try: in a fight, show a self buff as running low with this share of its time left (0.9: once a tenth has gone); /reload after",
         "/men oneplace [old | new]  in a fight: your weapon enchant in your self buff's place, or on its own pill",
         "/men poll old | new  the game's own signals for menus and group range, beside our looking (says how often each spoke)",
         "/men cast kick old | new  whether a cast can be interrupted: from the game's unseen bar, or asked of the game (says what happened)",

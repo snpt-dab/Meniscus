@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1255] = {
+        "In a fight, a buff of your own that is running low now shows in its pill's place, with the time left. It is a warning only: a click there does nothing until the buff has gone.",
+    },
     [1254] = {
         "Curios: in the merge box the stat changes under each ability are now counted from the card as it is, the same way as the lines beside the card. Before, the two were counted from different starting points and could seem to disagree.",
     },
