@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1252] = {
+        "Bestiary: the Elite and Boss marks show their name only; the sentence under each is gone.",
+    },
     [1250] = {
         "Curios: the Merge button's flash is calmer and reaches half as far.",
     },

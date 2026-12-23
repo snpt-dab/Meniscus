@@ -105,7 +105,10 @@ check('3a the second look is asked for as a fight ends, twice, before the kills 
 check('3b a disable\x27s mark no longer speaks of what the game says', 'does not say which in a fight' not in SRC
       and '"Can stun you, knock you down or otherwise take control of your character" .. (name ~= "?" and (" with " .. name) or "")\n                .. ".")' in SRC)
 check('3c no "tougher than its level says" anywhere', 'than its level' not in SRC and 'tougher' not in SRC)
-check('3d an elite\x27s and a boss\x27s words are there, one each, and used', SRC.count('B.ELITE_WORDS') == 3 and SRC.count('B.BOSS_WORDS') == 2)
+check('3d an elite\x27s and a boss\x27s marks are their names alone, no sentence under them',
+      'ELITE_WORDS' not in SRC and 'BOSS_WORDS' not in SRC and 'hardened foe' not in SRC and 'master of its domain' not in SRC
+      and 'add("micro_skull.tga", ELITE, "Boss")' in SRC and SRC.count('add("micro_achievement.tga", ELITE, "Elite")') == 1
+      and 'add("micro_achievement.tga", ELITE, RANK[rk] or "Elite")' in SRC)
 check('3e likely tameable: the family, and no more', '"Likely tameable", "A beast of the " .. r.f .. " family.")' in SRC and 'only a hunter is told' not in SRC)
 
 print('%d checks, %d failed' % (checks, len(fails)))

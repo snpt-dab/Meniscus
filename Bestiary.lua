@@ -2574,8 +2574,6 @@ local DISPEL = { Poison = { "micro_dispel_poison.tga", { 0.45, 0.85, 0.40 } }, D
 local GATHER = { leather = { "Skinnable", "Its corpse can be skinned." }, herb = { "Herbs on its corpse", "Its corpse can be gathered with Herbalism." },
                  rock = { "Ore on its corpse", "Its corpse can be mined." }, bolts = { "Parts on its corpse", "Its corpse can be salvaged with Engineering." } }
 local VERB = { Pacifies = "pacify", Banishes = "banish" } -- ("Stuns" gives "stun" by itself; these don't)
-B.ELITE_WORDS = "A hardened foe, stronger than its kind. Best faced with allies at your side."
-B.BOSS_WORDS = "A master of its domain, and a battle all its own. Gather a party before you face it."
 function B.Traits(id)
     local r = id and view(id)
     local t = {}
@@ -2589,10 +2587,10 @@ function B.Traits(id)
     local rk = rankOf(r)
     -- (0.1.849: a rare's emblem is the star of the list; a rare elite has both.)
     if isRare(rk) then add("micro_star.tga", RARE, "Rare", "A rare spawn: not often there.") end
-    -- (0.1.884, the player on the old words about its level: "more natural RPG-style speech")
-    if rk == "worldboss" then add("micro_skull.tga", ELITE, "Boss", B.BOSS_WORDS)
-    elseif rk == "rareelite" then add("micro_achievement.tga", ELITE, "Elite", B.ELITE_WORDS)
-    elseif rk and rk ~= "rare" then add("micro_achievement.tga", ELITE, RANK[rk] or "Elite", B.ELITE_WORDS) end
+    -- (0.1.1252: the rank's name alone. The player on 0.1.884's sentences under it: "it reads like AI really badly".)
+    if rk == "worldboss" then add("micro_skull.tga", ELITE, "Boss")
+    elseif rk == "rareelite" then add("micro_achievement.tga", ELITE, "Elite")
+    elseif rk and rk ~= "rare" then add("micro_achievement.tga", ELITE, RANK[rk] or "Elite") end
     if r.mana or r.uc == "MAGE" then add("micro_stat_spell.tga", BLUE, "Caster", "Has mana and casts spells.")
     elseif r.uc == "PALADIN" then add("micro_stat_spell.tga", GREY, "Fighter with spells", "Fights hand to hand, with some mana to call on.") end
     local seenB = {}
