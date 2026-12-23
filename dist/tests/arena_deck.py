@@ -344,7 +344,7 @@ do
     end
 end
 """
-def fresh(before='', three=True, dice=False, design=False, two=False, cards=False, layers=False):
+def fresh(before='', three=True, dice=False, design=False, two=False, cards=False, layers=False, tune=False):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
     # (and in every older check the left column is the list over the inventory and a card's page shows everything at once: the window in layers, 0.1.1191, is section 161's)
@@ -358,6 +358,9 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
         r.execute('ns.CURIOS_ROW_ONE = true')
     if not cards:
         r.execute('ns.CURIOS_RULE_PLAIN = true')
+    # (and every ability's numbers are as they were first written: the balance pass of 0.1.1230 is section 166's)
+    if not tune:
+        r.execute('ns.CURIOS_TUNE_OFF = true')
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
@@ -3628,7 +3631,7 @@ r17 = run({ P("tithe") }, E(), nil, 1); pay = r17.events[2]; tit = dmgs(r17, 1)
 r18 = run({ P("tithe", nil, "P", 1, 100) }, E(), nil, 1); pay1 = count(r18, "pay"); tit1 = dmgs(r18, 1)
 r18b = run({ P("tithe", nil, "P", 5, 100) }, E(), nil, 1); pay5 = r18b.events[2].dmg
 ''')
-check('26f Leech heals the card by a share of the hurt done (nothing while it is whole); Tithe costs the card a share of its health before the blow, never its last point',
+check('26f Leech heals the card by a share of the hurt done (nothing while it is whole); Toll (Tithe then) costs the card a share of its health before the blow, never its last point',
       be('lee') == be('tostring(math.floor(B(0.9) * 0.6))') and be('leeHit') == be('seq(B(0.9), B(), B(), B(0.9))') and be('pay.k') == 'pay' and be('pay.dmg') == 150 and be('pay.hp') == 850 and be('pay.d') == 'tithe' and be('tit') == be('tostring(B(1.8))')
       and be('pay1') == 0 and be('tit1') == be('tostring(B(1.8))') and be('pay5') == 1, (be('lee'), be('leeHit'), be('pay.dmg'), be('tit'), be('pay1'), be('pay5')))
 # hurts by the round
@@ -3790,7 +3793,7 @@ n1, n2, nb = S.all[1].name, S.all[2].name, S.all[NB].name
 ''')
 check('26q on the table: an ability used is its emblem and name over the card, and its name in the line; a status is its word over the one it lands on (an affliction with the curse\'s sound, a boon with the guard\'s); a healing by the turn, a cleansing and a price are shown; a blow says its ability; a blow a shield took whole reads "absorbed"',
       te('useF').endswith('|t Howl') and te('AR.MARK.howl[1]') in te('useF') and te('useL') == te('n1 .. ": Howl."') and te('useH') == '' and te('fxF') == 'Bleed' and te('fxL') == te('nb .. " is bleeding."') and te('fxH') == '165942' and te('bnF') == 'Ward' and te('bnL') == te('n2 .. " is warded."') and te('bnH') == '166780'
-      and te('rgF') == '+7' and te('rgL') == te('n2 .. " recovers 7."') and te('rgH') == '169288' and te('clF') == 'Cleansed' and te('clL') == te('n2 .. " is cleansed."') and te('pyF') == '-9' and te('pyL') == te('n1 .. " pays 9 for Tithe."')
+      and te('rgF') == '+7' and te('rgL') == te('n2 .. " recovers 7."') and te('rgH') == '169288' and te('clF') == 'Cleansed' and te('clL') == te('n2 .. " is cleansed."') and te('pyF') == '-9' and te('pyL') == te('n1 .. " pays 9 for Toll."')
       and te('hitL') == te('"Maul: " .. n1 .. " hits " .. nb .. " for 12."') and te('skF') == 'Absorbed' and te('skF2') == '-4', (te('useF'), te('useL'), te('fxL'), te('fxH'), te('bnH'), te('rgL'), te('clL'), te('pyL'), te('hitL'), te('skF'), te('skF2')))
 # what drops what
 bx('''
@@ -16465,6 +16468,44 @@ check('165g counted on the player\'s machine: a throw at the raised chance by it
 check('165h with the switch off none of it: one in forty whatever the bestiary knows',
       all(v is True for v in all165('offH', 2)), all165('offH', 2))
 check('165i the guide says it', "Cards are rare finds from kills, talks and groups. A creature whose Health in the bestiary has no ~ before it is found a little more often." in G164, None)
+
+# 166. A FIRST BALANCE PASS OVER THE ABILITIES (0.1.1230). Asked whether another thread should do it, the player: "Run It Here". And of the ability that cost 15% of the card's health under the name Tithe: "this one seems like a misnomer", then: ""Toll" sounds fine".
+ds = fresh(tune=True)
+ce166, cx166 = ds.eval, ds.execute
+def all166(name, n):
+    return [ce166('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx166("""
+A = AR.ABIL
+function L(d) return table.concat(A[d].lines, " / ") end
+-- a. raised: the ones that were worth nothing
+upA = { A.tithe.hit == 2.0 and A.tithe.cost == 0.08 and L("tithe") == "Damage 200% Base / Costs 8% health", A.overload.cost == 0.08 and A.overload.hit == 1.4 and L("overload") == "Spell damage 140% Base / Costs 8% health",
+  A.savage.hit == 1.4 and A.savage.fury == 1 and L("savage"):find("Damage 140% Base", 1, true) == 1, A.maul.hit == 1.8 and L("maul") == "Damage 180% Base",
+  A.stoke.cost == 0.05 and L("stoke") == "Might: hits 70% harder, 3 rounds / Costs 5% health", A.overrun.hit == 0.35 and L("overrun") == "Damage 35% of own Health",
+  L("locusts") == "Bleed 22% Base a round, 3 rounds", L("bramble") == "Thorns: returns 55% of attacks, 3 rounds" }
+-- b. lowered: the ones far over the rest of their kind
+downB = { A.sweep.hit == 0.65 and L("sweep") == "Damage 65% Base", L("tailwind") == "Party: Agility +1.5", A.smoke.cd == 5 and L("smoke") == "Blind: misses more, 2 rounds" and type(A.smoke.grow) == "table",
+  A.bulwark.guard[1] == 3 and A.bulwark.guard[2] == 0.4 and A.bulwark.cd == 5 and L("bulwark"):find("for 3 rounds, 40% softer", 1, true) ~= nil, L("salve") == "Regen 42% Base a round, 3 rounds" and A.salve.cd == 3 }
+-- c. thirteen and no more; the first eight and the rest as they were
+n = 0; for _ in pairs(AR.TUNE) do n = n + 1 end
+restC = { n == 13, L("mend") == "Heals 100% Base" and L("stun") == "Damage 100% Base / Stun: 1 round" and L("bolt") == "Spell damage 100% Base" and A.guard.cd == 4,
+  L("crusher"):find("Damage 200% Base", 1, true) == 1 and L("vigil") == "Regen 20% Base a round, 3 rounds" and L("holdout") == "Takes 30% less when the last standing" }
+-- d. its name
+nameD = { A.tithe.word == "Toll" and A.tithe.key == "tithe" and A.tithe.school == "grave" }
+for d, ab in pairs(A) do if ab.word == "Tithe" then nameD[1] = false end end
+""")
+old166 = fresh()
+old166.execute('A = AR.ABIL; function L(d) return table.concat(A[d].lines, " / ") end')
+check('166a RAISED, each worth nothing as it stood in the fights measured: Toll (a harder blow for less health), Overload, Savage, Maul, Stoke, Overrun, Locusts, Bramble; and each one\'s lines say its numbers',
+      all(v is True for v in all166('upA', 8)), (all166('upA', 8), ce166('L("tithe")'), ce166('L("savage")'), ce166('L("stoke")')))
+check('166b LOWERED, each far over the rest of its kind: Sweep, Tailwind, Smoke (its cooldown; what it grows into is kept), Bulwark, Salve',
+      all(v is True for v in all166('downB', 5)), (all166('downB', 5), ce166('L("bulwark")'), ce166('L("tailwind")')))
+check('166c thirteen and no more: the first eight, the rest of healing and every other ability are as they were',
+      all(v is True for v in all166('restC', 3)), (all166('restC', 3), ce166('n')))
+check('166d "Toll", by the key it always had (a deck\'s own keep theirs)', ce166('nameD[1]') is True, ce166('A.tithe.word'))
+check('166e WITH THE SWITCH OFF every number is as it was (the older checks\' world): 180% for 15%, Sweep 80%, Tailwind +2, Smoke every 4, Bulwark 45%, Salve 50%; the name is the name all the same',
+      old166.eval('AR.TUNE') is None and old166.eval('L("tithe")') == 'Damage 180% Base / Costs 15% health' and old166.eval('L("sweep")') == 'Damage 80% Base' and old166.eval('L("tailwind")') == 'Party: Agility +2'
+      and old166.eval('A.smoke.cd') == 4 and old166.eval('A.bulwark.guard[2]') == 0.45 and old166.eval('L("salve")') == 'Regen 50% Base a round, 3 rounds' and old166.eval('A.maul.hit') == 1.6 and old166.eval('A.tithe.word') == 'Toll',
+      (old166.eval('L("tithe")'), old166.eval('L("tailwind")')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

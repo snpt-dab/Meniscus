@@ -1977,7 +1977,7 @@ AR.ARTS = {
     { "siphon", "Siphon", "grave", "stat_shadow_dmg", 3, { spell = true, hit = 0.7, drain = 0.8 } },
     { "wither", "Wither", "grave", "stat_shadow", 4, { spell = true, on = { { "weak", 3 }, { "mark", 2, 0.15 } } } },
     { "decay", "Decay", "grave", "dispel_disease", 4, { on = { { "rot", 4, 0.32 } } } },
-    { "tithe", "Tithe", "grave", "skull", 3, { hit = 1.8, cost = 0.15 } },
+    { "tithe", "Toll", "grave", "skull", 3, { hit = 1.8, cost = 0.15 } },
     { "dread", "Dread", "grave", "class_warlock", 5, { spell = true, on = { { "seal", 3 }, { "weak", 2 } }, grow = { lv = 2, on = { { "rot", 2, 0.1 } } } } },
     { "harvest", "Harvest", "grave", "stat_shadow_dmg", 3, { hit = 1, low = { 0.5, 1.4 }, drain = 0.4 } },
     { "reap", "Reap", "grave", "skull", 4, { hit = 0.8, burst = "any", burstX = 1.3 } },
@@ -2738,6 +2738,46 @@ local function artWhen(ab)
     if to == "self" then return ab.heal and "me50" or "always" end
     if to == "ally" or to == "party" then return (ab.heal or ab.cleanse) and "any50" or "always" end
     return ab.low and "boss50" or "always"
+end
+-- A FIRST BALANCE PASS OVER THE ABILITIES (0.1.1230; `AR.TUNE = nil` here,
+-- or `ns.CURIOS_TUNE_OFF` set before this file loads: every number as it
+-- was). The player, asked whether another thread should do it: "Run It
+-- Here". MEASURED, not judged by eye: each of the 162 as one card's own in
+-- a party of five Uncommon cards (two in front, three behind; in either
+-- row, the better kept) against six meetings the bare party wins about 45
+-- times in 100, 1,800 fights each with the same dice, at level 12 against
+-- Dustplain's level 10 and again at level 4 against Greenwood's; what is
+-- compared is how much oftener the party wins. A single-enemy attack is
+-- worth 3 to 16 in 100, an always-on one 2 to 6. Changed here are only the
+-- ones far outside that and not waiting on a condition (a party's kinds,
+-- an enemy's spells, a plan that follows a Mark):
+--   RAISED, worth nothing as they stood: Toll (0; the health it costs was
+--   worth more than the blow), Overload (0), Savage (0: at full health a
+--   plain attack), Stoke (1), Overrun (1), Locusts (1), Bramble (2), and
+--   Maul (3).
+--   LOWERED, far over the rest of their kind: Sweep (17), Tailwind (12,
+--   twice any other always-on), Smoke (18), Bulwark (18), Salve (30 on a
+--   card that has the Spirit).
+-- NOT CHANGED, and told: the first eight (Mend, Guard, Stun, Bolt, Venom,
+-- Plague, Hex, Bane); healing as a whole (27 to 34 on a card that has the
+-- Spirit: over everything else); what a card born with a spell or a heal
+-- pays for it (the player's rule: AR.GIFT). Each number is Claude's.
+-- ("Toll" was "Tithe" until now. The player: "this one seems like a
+-- misnomer", a tithe being a tenth and the cost 15%, and of the two ways
+-- out: ""Toll" sounds fine".)
+AR.TUNE = {
+    tithe = { hit = 2.0, cost = 0.08 }, overload = { cost = 0.08 }, savage = { hit = 1.4 }, maul = { hit = 1.8 },
+    stoke = { cost = 0.05, on = { { "might", 3, 0.7 } } }, overrun = { hit = 0.35 },
+    locusts = { on = { { "bleed", 3, 0.22 } } }, bramble = { on = { { "thorns", 3, 0.55 } } },
+    sweep = { hit = 0.65 }, tailwind = { always = { { "agi", 1.5, to = "party" } } }, smoke = { cd = 5 },
+    bulwark = { guard = { 3, 0.4, 5 } }, salve = { on = { { "regen", 3, 0.42 } } },
+}
+if ns.CURIOS_TUNE_OFF then AR.TUNE = nil end
+for _, x in ipairs(AR.ARTS) do
+    local t = AR.TUNE and AR.TUNE[x[1]]
+    for k, v in pairs(t or {}) do
+        if k == "cd" then x[5] = v else x[6][k] = v end
+    end
 end
 AR.ALWAYS = {}
 for _, x in ipairs(AR.ARTS) do
