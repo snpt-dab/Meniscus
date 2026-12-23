@@ -409,6 +409,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('MERGE_CHART = AR.MERGE_CHART; AR.MERGE_CHART = nil; CARRY = AR.CARRY; AR.CARRY = nil; OWN_LOOK = AR.OWN_LOOK; AR.OWN_LOOK = nil; MERGE_FLASH = AR.MERGE_FLASH; AR.MERGE_FLASH = nil')
     # (and nothing stands under the abilities of the merge box: what each does to the card's stats, since 0.1.1248, is section 174's)
     r.execute('MERGE_COST = AR.MERGE_COST; AR.MERGE_COST = nil')
+    # (and points to place are one gold mark, whoever's they are: the card's own and those for any card told apart, since 0.1.1249, are section 175's)
+    r.execute('POINT_KINDS = AR.POINT_KINDS; AR.POINT_KINDS = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -12991,7 +12993,7 @@ G120 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
 import re as re120
 said = [m for m in re120.findall(r'"[^"\n]*"', A120) if re120.search(r'\bspent\b|\bSpent\b', m)]
 check('120e on screen "spent" is left to a card given up: no line says it of a card with no vigor, a card that falls only "falls", and the guide says "exhausted"',
-      xe0('fallWords') == 'Rat falls.' and set(said) == set(['"Spent, it gives "', '"Spent: "', '" is spent: "', '"inventoried, not spent"', '"spent"']) and 'in a fight you lose it is exhausted.' in G120 and 'you lose it is spent' not in G120,
+      xe0('fallWords') == 'Rat falls.' and set(said) == set(['"Spent, it gives "', '"Spent: "', '" is spent: "', '"inventoried, not spent"', '"spent"', '"From cards spent."']) and 'in a fight you lose it is exhausted.' in G120 and 'you lose it is spent' not in G120,
       (xe0('fallWords'), sorted(said)))
 
 # 121. A CARD NOT LOOKED AT YET STANDS OUT IN THE DECK (0.1.1137). The player: "let's highlight new cards in the deck when they haven't been left-clicked in the roster yet".
@@ -17498,6 +17500,91 @@ check('174c ON SCREEN ("Show them"): under each ability a stat\'s emblem in its 
       all(v is True for v in all174('boxB', 5)), all174('boxB', 5))
 check('174d nothing under the abilities where none of them changes a stat, where there is no choice, with the switch off, or where the lines can\'t be made (the box of 0.1.1247, and the merge still merges)',
       all(v is True for v in all174('noneC', 6)), all174('noneC', 6))
+
+# 175. THE CARD'S OWN POINTS AND THE POINTS FOR ANY CARD ARE TOLD APART (0.1.1249). The player: "i need for stat points to differentiate between: 2 points acquired from leveling, specific to a card and exclusive use by that card /
+# N points acquired from spending cards, global for use by any card".
+dp = fresh()
+ce175, cx175 = dp.eval, dp.execute
+def all175(name, n):
+    return [ce175('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx175('OFF175 = AR.POINT_KINDS == nil; AR.POINT_KINDS = POINT_KINDS')
+cx175('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
+cx175(r"""
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end; AR:Refresh() end
+function deck(...)
+    a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
+    local out = {}
+    for i, x in ipairs({ ... }) do
+        local c = AR.Add(a, { id = x[1], q = x[2] }, true)
+        c.gift, c.lv = false, x[3] or 1
+        out[i] = c
+    end
+    return unpack(out)
+end
+function tip(f) GameTooltip.text, GameTooltip.lines = nil, nil; f.scripts.OnEnter(f); local t = { GameTooltip.text }; for _, l in ipairs(GameTooltip.lines or {}) do t[#t + 1] = l end; return table.concat(t, " | ") end
+function near(x, y) return math.abs(x - y) < 0.001 end
+function ends(s, tail) return type(s) == "string" and s:sub(-#tail) == tail end
+AR.POINT_SAYS = POINT_SAYS
+K, P = POINT_KINDS, AR.POINT
+knob = { OFF175 and type(K) == "table" and K.icon == "micro_coins" and type(K.any) == "table" and PG.kinds == true and PG.any ~= nil and PG.owedN ~= nil and PG.anyN ~= nil }
+-- a. the rule: how many of each, which is used next, in words
+c1, c2, c3 = deck({ 10, 1, 3 }, { 10, 1, 1 }, { 11, 1, 1 }); a.pts = 5; S.state = "ready"
+own, any, shut = AR.PointsOf(a, c1); o2, a2 = AR.PointsOf(a, c2)
+ruleA = { own == 2 and any == 5 and shut == false and o2 == 0 and a2 == 5, AR.PointNext(a, c1) == "own" and AR.PointNext(a, c2) == "any", AR.PointUses(a, c1) == "Uses one of this card's own points." and AR.PointUses(a, c2) == "Uses a point for any card.",
+    AR.PointsLeftSay(a, c1) == "2 of its own and 5 for any card left." and AR.PointsLeftSay(a, c2) == "5 for any card left." }
+a.pts = 0; ruleA[5] = AR.PointNext(a, c2) == nil and AR.PointUses(a, c2) == "" and AR.PointsLeftSay(a, c2) == "" and AR.PointsLeftSay(a, c1) == "2 of its own left." and select(2, AR.PointsOf(a, c1)) == 0; a.pts = 5
+-- b. on the page: the card's own in gold on the corner, the others in silver coins left of it, each with how many
+pin(c1); G = { 1, 1, 1 }; G[1], G[2], G[3] = PG.owed.glyph.vcolor[1], PG.owed.glyph.vcolor[2], PG.owed.glyph.vcolor[3]
+pageB = { PG.owed.shown == true and PG.owed.n == 2 and PG.owed.glyph.file:find("micro_talent", 1, true) ~= nil and PG.owed.point[1] == "CENTER" and PG.owed.point[2] == PG.sbox and PG.owed.point[3] == "TOPRIGHT",
+    PG.owedN.shown == true and PG.owedN.text == "2" and PG.owedN.point[1] == "RIGHT" and PG.owedN.point[2] == PG.owed and PG.owedN.point[3] == "LEFT" and PG.owedN.point[4] == -K.gap and PG.owedN.point[5] == -K.drop and near(PG.owedN.color[1], G[1]),
+    PG.any.shown == true and PG.any.n == 5 and PG.any.glyph.file:find("micro_coins", 1, true) ~= nil and near(PG.any.glyph.vcolor[1], K.any[1]) and near(PG.any.glyph.vcolor[3], K.any[3]) and near(PG.any.edge.vcolor[2], K.any[2])
+        and PG.any.point[1] == "RIGHT" and PG.any.point[2] == PG.owedN and PG.any.point[3] == "LEFT" and PG.any.point[4] == -K.step and PG.any.point[5] == K.drop and PG.any.alpha == 1 and PG.any.w == P.pip,
+    PG.anyN.shown == true and PG.anyN.text == "5" and PG.anyN.point[1] == "RIGHT" and PG.anyN.point[2] == PG.any and PG.anyN.point[4] == -K.gap and near(PG.anyN.color[1], K.any[1]) and not near(K.any[1], G[1]),
+    tip(PG.owed) == "2 points of this card's own | From its levels. Only for this card.", tip(PG.any) == "5 points for any card | From cards spent." }
+-- (only points for any card: their mark has the corner; only its own: no coins; none: nothing)
+pin(c2); pageB[7] = PG.owed.shown ~= true and PG.owedN.shown ~= true and PG.any.shown == true and PG.any.n == 5 and PG.any.point[1] == "CENTER" and PG.any.point[2] == PG.sbox and PG.any.point[3] == "TOPRIGHT" and PG.any.point[4] == -P.at and PG.anyN.text == "5"
+a.pts = 1; AR:Refresh(); pageB[8] = tip(PG.any) == "1 point for any card | From cards spent."
+a.pts = 0; pin(c1); AR:Refresh(); pageB[9] = PG.owed.shown == true and PG.owedN.text == "2" and PG.any.shown ~= true and PG.anyN.shown ~= true
+pin(c2); pageB[10] = PG.owed.shown ~= true and PG.owedN.shown ~= true and PG.any.shown ~= true and PG.anyN.shown ~= true; a.pts = 5
+-- c. placing: the card's own first, and it is said which; then one for any card
+AR.SURE = nil; pin(c1)
+function plus(i) local r = PG.rows[i]; r.add.onClick(); return win.line.text end
+AR.PointTip(PG.rows[1].add, c1, PG.rows[1].key); t1 = GameTooltip.lines[#GameTooltip.lines]
+l1 = plus(1); placeC = { t1 == "Uses one of this card's own points.", l1:find(": a point of ", 1, true) ~= nil and ends(l1, ". 1 of its own and 5 for any card left.") and a.pts == 5 and AR.Owed(c1) == 1 and PG.owedN.text == "1" and PG.anyN.text == "5" }
+l2 = plus(2); placeC[3] = ends(l2, ". 5 for any card left.") and not l2:find("of its own", 1, true) and a.pts == 5 and AR.Owed(c1) == 0 and PG.owed.shown ~= true and PG.any.shown == true and PG.any.point[1] == "CENTER"
+AR.PointTip(PG.rows[1].add, c1, PG.rows[1].key); t3 = GameTooltip.lines[#GameTooltip.lines]
+l3 = plus(1); placeC[4] = t3 == "Uses a point for any card." and ends(l3, ". 4 for any card left.") and a.pts == 4 and PG.anyN.text == "4"
+-- (asked first, AR.SURE: the line that asks says which)
+c1.lp = 0; AR.SURE = { point = true }; AR:Refresh(); PG.rows[1].add.onClick(); q1 = win.line.text; AR.PointArm(nil)
+pin(c2); PG.rows[1].add.onClick(); q2 = win.line.text; AR.PointArm(nil); AR.SURE = nil
+placeC[5] = q1 == AR.STAT[PG.rows[1].key].word .. " +1 can't be taken back. Uses one of this card's own points." and q2 == AR.STAT[PG.rows[1].key].word .. " +1 can't be taken back. Uses a point for any card." and a.pts == 4
+-- d. a card of a party locked in: the points for any card are shown dim and say why; they are not placed on it
+kp = a.party; a.party = { c2.u }; a.meet = {}; filled = AR.PointKindsFill(PG, a, c2); o3, a3, shut3 = AR.PointsOf(a, c2)
+lockD = { filled == true and shut3 == true and a3 == 4 and AR.PointNext(a, c2) == nil and AR.PointUses(a, c2) == "" and AR.PointsLeftSay(a, c2) == "", PG.any.shown == true and PG.any.alpha == K.off and PG.anyN.alpha == K.off and PG.anyN.text == "4",
+    tip(PG.any) == "4 points for any card | From cards spent. | Not for a card of a party that is locked in.", AR.Place(a, c2.u, "str") == nil and a.pts == 4 }
+AR.PointKindsFill(PG, a, c3); lockD[5] = PG.any.alpha == 1 and PG.anyN.alpha == 1 and select(3, AR.PointsOf(a, c3)) == false and tip(PG.any) == "4 points for any card | From cards spent."; a.meet = nil; a.party = kp; AR:Refresh()
+-- e. elsewhere: the line under the roster, and a card spent
+finds = win.finds.text; n0 = a.pts; AR:Spending(c3, "pts"); spent = win.line.text
+elseE = { finds:find("micro_coins", 1, true) ~= nil and finds:find("micro_talent", 1, true) == nil and finds:find(" 4|r", 1, true) ~= nil, a.pts > n0 and spent:find(" is spent: ", 1, true) ~= nil and spent:find(" for any card.", 1, true) ~= nil and spent:find("to place", 1, true) == nil }
+-- f. the switch off: one gold mark for the sum, as before
+c1.lp = 0; pin(c1); n1 = a.pts; AR.POINT_KINDS = nil; AR:Refresh()
+offF = { PG.owed.shown == true and PG.owed.n == 2 + n1 and PG.owedN.shown ~= true and PG.any.shown ~= true and PG.anyN.shown ~= true, tip(PG.owed) == (2 + n1) .. " to place",
+    win.finds.text:find("micro_talent", 1, true) ~= nil and win.finds.text:find("micro_coins", 1, true) == nil, AR.PointUses(a, c1) == "" }
+l4 = plus(1); offF[5] = ends(l4, ". " .. (1 + n1) .. " more to place."); AR.POINT_KINDS = POINT_KINDS; AR:Refresh(); offF[6] = PG.owedN.text == "1" and PG.any.shown == true
+""")
+check('175a the switch (AR.POINT_KINDS), put away for the older checks; the page has its second mark and the two numbers', all(v is True for v in all175('knob', 1)), all175('knob', 1))
+check('175b THE RULE: a card\'s own points (from its levels) and the points for any card (from cards spent) are counted apart; the card\'s own are used first; in words what a plus would use and what is left',
+      all(v is True for v in all175('ruleA', 5)), all175('ruleA', 5))
+check('175c ON THE PAGE ("differentiate between"): the card\'s own as the talent mark in gold on the STATS box\'s corner with how many beside it, the points for any card as coins in silver left of it with how many; each says what it is and where it came from; only one kind: only its mark, on the corner',
+      all(v is True for v in all175('pageB', 10)), all175('pageB', 10))
+check('175d PLACING: the plus says which point it would use, the line that asks says it, and what is left is said by kind; the card\'s own go first and the points for any card are not touched until they are gone',
+      all(v is True for v in all175('placeC', 5)), all175('placeC', 5))
+check('175e a card of a party locked in: the points for any card are dim, say why, and are not placed on it; another card has them as ever',
+      all(v is True for v in all175('lockD', 5)), all175('lockD', 5))
+check('175f the line under the roster shows the points for any card with their own mark; a card spent says its points are for any card',
+      all(v is True for v in all175('elseE', 2)), all175('elseE', 2))
+check('175h the guide tells the two kinds of points apart', "a gold mark is its own points, from its levels and only for it; silver coins beside it are the points of cards you spent, for any card. A card's own are used first." in io.open('Guide.lua', encoding='utf-8').read(), None)
+check('175g the switch off: one gold mark for the sum, "N to place", the old words', all(v is True for v in all175('offF', 6)), all175('offF', 6))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -803,6 +803,12 @@ function AR.PointTip(owner, card, key)
         lines[#lines + 1] = { (r[1] ~= "" and (r[1] .. "  ") or "") .. r[2] .. to .. r[3], v, v, r.same and 0.56 or 0.9 }
     end
     if idle then lines[#lines + 1] = { idle, 0.5, 0.5, 0.54 } end
+    -- (which point it would use: the card's own or one for any card)
+    local kind = (AR.POINT_KINDS and AR.PointNext) and AR.PointNext(AR.Bank(), card) or nil
+    if kind then
+        local kc = AR.PointKindColor(kind)
+        lines[#lines + 1] = { AR.PointUses(AR.Bank(), card), kc[1], kc[2], kc[3] }
+    end
     return AR.ShowTip(owner, lines)
 end
 -- AN ELITE'S CARD IS A TOUGHER CARD, NOT A WALL (0.1.967; the player on a
@@ -14152,7 +14158,7 @@ function AR:Refresh()
     pcall(AR.RestMarkSync, short)
     win.finds:SetText("Cards are found on kills, talks and in groups: " .. a.rolls .. (a.rolls == 1 and " chance" or " chances") .. " so far, " .. a.found .. " found."
         .. (a.luck > 0 and ("  " .. hex(GOLD) .. a.luck .. (a.luck == 1 and " lucky find" or " lucky finds") .. " left.|r") or "")
-        .. (a.pts > 0 and ("  " .. hex(GOLD) .. AR.Ico(AR.POINT.icon, GOLD, 10) .. " " .. a.pts .. "|r") or ""))
+        .. (a.pts > 0 and ("  " .. (AR.POINT_KINDS and (hex(AR.POINT_KINDS.any) .. AR.Ico(AR.POINT_KINDS.icon, AR.POINT_KINDS.any, 10)) or (hex(GOLD) .. AR.Ico(AR.POINT.icon, GOLD, 10))) .. " " .. a.pts .. "|r") or ""))
     local explorer, heroes = AR.FeatLine(a), AR.HeroLine(a)
     if heroes ~= "" then explorer = explorer .. (explorer ~= "" and "   " or "") .. heroes end
     win.feats:SetText(explorer)
@@ -14871,7 +14877,7 @@ function AR.PageFill()
             end
         end
     end
-    AR.PointSet(p.owed, o.owed)
+    if not (p.kinds and AR.PointKindsFill(p, AR.Bank(), o.card)) then AR.PointSet(p.owed, o.owed) end
     local can = o.owed > 0 and S.state == "ready"
     for i, r in ipairs(p.rows) do
         local l = o.stats[i]
@@ -17020,7 +17026,8 @@ function AR:PointAsk(card, key)
     local id = tostring(card.u) .. ":" .. key
     if S.pointArmed ~= id then
         AR.PointArm(id)
-        win.line:SetText(AR.STAT[key].word .. " +1 can't be taken back.")
+        local uses = AR.PointUses and AR.PointUses(a, card) or ""
+        win.line:SetText(AR.STAT[key].word .. " +1 can't be taken back." .. (uses ~= "" and (" " .. uses) or ""))
         win.line:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         AR.Sound("pick")
         return
@@ -17041,7 +17048,12 @@ function AR:Spending(card, key)
         local got, left = AR.Place(a, card.u, put)
         if not got then return end
         self:Refresh()
-        win.line:SetText(name .. ": a point of " .. AR.STAT[put].word .. "." .. (left > 0 and (" " .. left .. " more to place.") or ""))
+        local tail = left > 0 and (" " .. left .. " more to place.") or ""
+        if AR.POINT_KINDS then
+            local s = AR.PointsLeftSay(a, got)
+            tail = s ~= "" and (" " .. s) or ""
+        end
+        win.line:SetText(name .. ": a point of " .. AR.STAT[put].word .. "." .. tail)
         win.line:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
         AR.Sound("fold")
         return
@@ -17054,7 +17066,7 @@ function AR:Spending(card, key)
         local other = AR.Twin(a, card) and AR.NameOf(card, AR.scale or 1) or nil
         local got, twin, xp, rose = AR.Spend(a, card.u)
         if not got then return end
-        words = name .. " is spent: " .. got .. (got == 1 and " point" or " points") .. " to place."
+        words = name .. " is spent: " .. got .. (got == 1 and " point" or " points") .. (AR.POINT_KINDS and " for any card." or " to place.")
             .. (twin and (" Another " .. (other or "card") .. " gets " .. xp .. " xp" .. (rose > 0 and (" and rises " .. rose .. (rose == 1 and " level." or " levels.")) or ".")) or "")
         sound = rose > 0 and "level" or "fold"
     else
@@ -18977,6 +18989,129 @@ end
 -- stood under it, in the middle); icon alone, no number in the pip; the
 -- sizes; and that the deck list's gold "Lv 2+" stays as it is.
 AR.POINT = { icon = "micro_talent", pip = 18, glyph = 11, at = 4, cardAt = 3, empty = 0.8 }
+-- THE CARD'S OWN POINTS AND THE POINTS FOR ANY CARD ARE TOLD APART
+-- (0.1.1249; `AR.POINT_KINDS = nil`: one gold mark for both, as before).
+-- The player: "i need for stat points to differentiate between: 2 points
+-- acquired from leveling, specific to a card and exclusive use by that
+-- card / N points acquired from spending cards, global for use by any
+-- card". Until now the page's STATS box had ONE gold mark for the sum of
+-- both, saying "N to place"; the deck's own stood only in the line under
+-- the roster, gold too. Now each kind has its mark and its number: the
+-- card's own the talent mark in gold (as it was), the points for any card
+-- coins in silver; on the STATS box's corner, the card's own on the
+-- corner itself and the others left of it, each with how many beside it;
+-- pointed at, each says what it is and where it came from. The points for
+-- any card are shown dim on a card of a party locked in (they can't be
+-- placed on it then), and the mark says so. A card's own are still placed
+-- first (AR.Place): the others can go anywhere, so they are kept. What a
+-- plus will use is said in its tooltip and in the line that asks; what is
+-- left after a point, by kind. The coins, the silver, the numbers beside
+-- the marks and every wording: Claude's.
+AR.POINT_KINDS = { any = { 0.80, 0.84, 0.92 }, icon = "micro_coins", gap = 3, step = 7, drop = 3, font = 10, off = 0.4 }
+-- How many wait for `card`: its own, the deck's, and whether the deck's
+-- are shut to it now (a card of a party locked in).
+function AR.PointsOf(a, card)
+    local own = AR.Owed(card)
+    local any = (type(a) == "table" and plain(a.pts) and a.pts > 0) and floor(a.pts) or 0
+    local shut = false
+    if any > 0 and type(card) == "table" and AR.Locked(a) then
+        for _, v in ipairs(a.party) do if v == card.u then shut = true end end
+    end
+    return own, any, shut
+end
+-- Which kind the next point placed on `card` is: "own", "any" or nil.
+function AR.PointNext(a, card)
+    local own, any, shut = AR.PointsOf(a, card)
+    if own > 0 then return "own" end
+    if any > 0 and not shut then return "any" end
+    return nil
+end
+-- (in words: what a plus would use, and what is left to place)
+function AR.PointUses(a, card)
+    local kind = AR.POINT_KINDS and AR.PointNext(a, card) or nil
+    if kind == "own" then return "Uses one of this card's own points." end
+    if kind == "any" then return "Uses a point for any card." end
+    return ""
+end
+function AR.PointsLeftSay(a, card)
+    local own, any, shut = AR.PointsOf(a, card)
+    if shut then any = 0 end
+    if own > 0 and any > 0 then return own .. " of its own and " .. any .. " for any card left." end
+    if own > 0 then return own .. " of its own left." end
+    if any > 0 then return any .. " for any card left." end
+    return ""
+end
+function AR.PointKindColor(kind)
+    local K = AR.POINT_KINDS
+    return (kind == "any" and K and K.any) or GOLD
+end
+function AR.PointKindTip(kind, n, shut)
+    local K = AR.POINT_KINDS
+    n = (plain(n) and n > 0) and floor(n) or 0
+    if not K then return { { n .. " to place", GOLD[1], GOLD[2], GOLD[3] } } end
+    local pts = n .. (n == 1 and " point" or " points")
+    if kind == "own" then
+        return { { pts .. " of this card's own", GOLD[1], GOLD[2], GOLD[3] }, { "From its levels. Only for this card.", 0.6, 0.6, 0.65 } }
+    end
+    local out = { { pts .. " for any card", K.any[1], K.any[2], K.any[3] }, { "From cards spent.", 0.6, 0.6, 0.65 } }
+    if shut then out[#out + 1] = { "Not for a card of a party that is locked in.", RED[1], RED[2], RED[3] } end
+    return out
+end
+-- (the page's second mark and the two numbers, on its STATS box `sb`)
+function AR.PointKindsMake(p, sb)
+    local K = AR.POINT_KINDS
+    p.owedN = text(sb, K.font, true, GOLD)
+    p.owedN:Hide()
+    p.any = AR.PointPip(sb, AR.POINT.pip)
+    p.any.glyph:SetTexture(AR.Art() .. K.icon .. ".tga")
+    p.any.glyph:SetVertexColor(K.any[1], K.any[2], K.any[3], 1)
+    p.any.edge:SetVertexColor(K.any[1], K.any[2], K.any[3], 1)
+    p.any:EnableMouse(true)
+    p.any:SetScript("OnEnter", function(self) AR.ShowTip(self, AR.PointKindTip("any", self.n, self.shut)) end)
+    p.any:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    p.anyN = text(sb, K.font, true, K.any)
+    p.anyN:Hide()
+    p.owed:SetScript("OnEnter", function(self) AR.ShowTip(self, AR.PointKindTip("own", self.n)) end)
+    p.kinds = true
+    return true
+end
+-- The two marks for the card open on the page; false with the switch off
+-- (the one mark is then the caller's).
+function AR.PointKindsFill(p, a, card)
+    if type(p) ~= "table" or not p.kinds then return false end
+    local K = AR.POINT_KINDS
+    if not K then
+        p.owedN:Hide()
+        p.any:Hide()
+        p.anyN:Hide()
+        return false
+    end
+    local own, any, shut = AR.PointsOf(a, card)
+    AR.PointSet(p.owed, own)
+    p.owedN:SetShown(own > 0)
+    if own > 0 then
+        p.owedN:SetText(tostring(own))
+        p.owedN:ClearAllPoints()
+        p.owedN:SetPoint("RIGHT", p.owed, "LEFT", -K.gap, -K.drop)
+    end
+    AR.PointSet(p.any, any)
+    p.any.shut = shut
+    p.anyN:SetShown(any > 0)
+    if any > 0 then
+        p.any:ClearAllPoints()
+        if own > 0 then
+            p.any:SetPoint("RIGHT", p.owedN, "LEFT", -K.step, K.drop)
+        else
+            p.any:SetPoint("CENTER", p.sbox, "TOPRIGHT", -AR.POINT.at, -AR.POINT.at)
+        end
+        p.any:SetAlpha(shut and K.off or 1)
+        p.anyN:SetText(tostring(any))
+        p.anyN:SetAlpha(shut and K.off or 1)
+        p.anyN:ClearAllPoints()
+        p.anyN:SetPoint("RIGHT", p.any, "LEFT", -K.gap, -K.drop)
+    end
+    return true
+end
 function AR.PointPip(parent, size)
     local p = AR.PipMake(parent, size, 8)
     p.num:Hide()
@@ -22021,6 +22156,14 @@ local function build()
         p.owed:SetScript("OnEnter", function(self) AR.ShowTip(self, { { (self.n or 0) .. " to place", GOLD[1], GOLD[2], GOLD[3] } }) end)
         p.owed:SetScript("OnLeave", function() GameTooltip:Hide() end)
         p.sbox, p.rows, p.sboxH = sb, {}, STATS_H + AR.VsRoom()
+        -- (the card's own and the deck's, each its mark: AR.POINT_KINDS)
+        if AR.POINT_KINDS then
+            local okK, errK = pcall(AR.PointKindsMake, p, sb)
+            if not okK then
+                p.kinds = nil
+                if MinimalUIDB then MinimalUIDB.arenapointkindsfail = tostring(errK) end
+            end
+        end
         local n = #AR.STATS
         local x0 = (IW - (n * TW + (n - 1) * TG)) / 2
         for i in ipairs(AR.STATS) do
