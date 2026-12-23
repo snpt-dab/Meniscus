@@ -405,6 +405,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('FALL_XP = AR.FALL_XP; AR.FALL_XP = 1')
     # (and a merge is two clicks, a box only where an ability is to be chosen, and what follows the mouse is the strip with the card's name: the box that asks, and the little card, since 0.1.1242, are section 172's)
     r.execute('MERGE_ASK = AR.MERGE_ASK; AR.MERGE_ASK = nil; GHOST = AR.GHOST; AR.GHOST = nil; HOLD = AR.HOLD; AR.HOLD = nil')
+    # (and the merge box says its lines under a card in the middle, nothing is darkened while a card is carried, a picture is asked anew each time and the Merge button does not flash: the chart, the veil, a card's own look and the flash, since 0.1.1244, are section 173's)
+    r.execute('MERGE_CHART = AR.MERGE_CHART; AR.MERGE_CHART = nil; CARRY = AR.CARRY; AR.CARRY = nil; OWN_LOOK = AR.OWN_LOOK; AR.OWN_LOOK = nil; MERGE_FLASH = AR.MERGE_FLASH; AR.MERGE_FLASH = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -16186,7 +16188,7 @@ code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--')
 check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
 check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "An expedition gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. An expedition is a road of zones, chosen under Expeditions, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'An expedition costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once. A boss beaten for the first time also gives its relic' in GUIDE60 and 'for each enemy that falls.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
-check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). Where they were born with different abilities, you pick the one it keeps. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
+check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier; a box says first what changes, what is kept and what is lost, and the button flashes while the open card can be merged. Where they were born with different abilities, you pick in that box the one it keeps, and the card's stats follow it. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
 check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear slots, over the deck, empties every card's slots (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
 check('85h the guide says where a card is renamed and which keep their names', "at the tier for what it does for the card. Click a card's name on its page to rename the card; a rare, an earned card and a friend's card keep theirs. Every level" in GUIDE60)
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
@@ -17060,13 +17062,13 @@ factA[7] = AR.MergeFacts(a, c1) == nil and AR.MergeFacts(nil, c1) == nil and AR.
 -- b. its lines
 c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); c2.lv = 6; c2.arm = { k = "x" }
 F = AR.MergeFacts(a, c1, "bolt"); N = AR.MergeNote(F); W = AR.ABIL
-noteB = { has(N, "3 Common > 1 Uncommon"), has(N, "Level 1 > " .. F.lv .. "  ·  Highest level 10 > 12") and F.lv > 1, has(N, "The other two's xp is added: +" .. F.xp .. " xp"),
+noteB = { has(N, "3 Common > 1 Uncommon"), has(N, "Level 1 > " .. F.lv .. "  ·  Maximum level 10 > 12") and F.lv > 1, has(N, "The other two's xp is added: +" .. F.xp .. " xp"),
     has(N, "+" .. F.more .. (F.more == 1 and " stat point to place on this card." or " stat points to place on this card.")) and F.more >= 1, has(N, F.pool .. " stat points from the other two, to place on any card.") and F.pool == 5,
     has(N, "Keeps " .. W.bolt.word .. ". Lost: " .. W.maul.word .. ", " .. W.mend.word .. "."), has(N, "Skill in each ability: the highest of the three."), has(N, "What the other two wear goes back to the inventory.") and F.arms == 1,
     has(N, "The other two cards are gone for good."), F.keep == "bolt" and F.card.gift == "bolt" and c1.gift == "maul" }
 noteB[11] = AR.MergeFacts(a, c1, "sear").keep == "maul" and AR.MergeFacts(a, c1).keep == "maul"
 c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); N = AR.MergeNote(AR.MergeFacts(a, c1))
-noteB[12] = not has(N, "Keeps") and not has(N, "inventory") and not has(N, "to place on") and not has(N, " xp") and has(N, "Level 1  ·  Highest level 10 > 12")
+noteB[12] = not has(N, "Keeps") and not has(N, "inventory") and not has(N, "to place on") and not has(N, " xp") and has(N, "Level 1  ·  Maximum level 10 > 12")
 c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "maul" }, { 10, 1 }); N = AR.MergeNote(AR.MergeFacts(a, c1)); noteB[13] = has(N, "Keeps " .. W.maul.word) and not has(N, "Lost")
 -- c. on screen, no ability among the three: Merge opens the box at once (no "Click again"); Cancel puts it away; its Merge merges
 c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 })
@@ -17146,6 +17148,229 @@ check('172h HELD BY ITS MIDDLE ("held by the center of the card, not by the corn
       all(v is True for v in all172('holdH', 4)), all172('holdH', 4))
 check('172g A LITTLE CARD FOLLOWS THE MOUSE: the card itself at a third of its size, takes no mouse; filled with the card picked up, put away when let go; what the game says of it is kept at each pick-up; a card that can\'t be drawn is still carried',
       all(v is True for v in all172('ghostG', 8)), all172('ghostG', 8))
+
+# 173. THE MERGE BOX IS A CHART, WHERE A CARRIED CARD CAME FROM IS DARKENED, A CARD KEEPS ONE LOOK, THE MERGE BUTTON FLASHES (0.1.1244). The player, with pictures: "we need to do an alignment pass on this. align arrows with text /
+# "Maximum level" instead of "Highest" / i feel like a "Keep" and "Lose" chart might be helpful for this"; "when i click the abilities, the actual card changes (stats, HP). is that intended?"; of a carried card: "i'd like the larger card
+# (or in the case of small cards like abilities, the "from" slot) to be grayed out or darkened in some way" and "the portrait changed to something else"; and "if a card is mergeable, let's have the Merge button (the one in the card
+# panel footer) flash like our talent point icon does". All four are put away for the older checks (fresh()).
+dn = fresh()
+ce173, cx173 = dn.eval, dn.execute
+def all173(name, n):
+    return [ce173('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx173('OFF173 = { AR.MERGE_CHART == nil, AR.CARRY == nil, AR.OWN_LOOK == nil, AR.MERGE_FLASH == nil }; AR.MERGE_ASK = MERGE_ASK; AR.GHOST = GHOST; AR.HOLD = HOLD; AR.MERGE_CHART = MERGE_CHART; AR.CARRY = CARRY; AR.MERGE_FLASH = MERGE_FLASH')
+cx173(ITEMS)
+cx173('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
+cx173(r"""
+function inDeck(c) for _, v in ipairs(a.deck) do if v == c then return true end end return false end
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function deck(...)
+    a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
+    local out = {}
+    for i, x in ipairs({ ... }) do
+        local c = AR.Add(a, { id = x[1], q = x[2] }, true)
+        c.gift, c.mx = x[3] or false, x[4]
+        out[i] = c
+    end
+    return unpack(out)
+end
+function bare(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ">")) end
+function has(s, w) return bare(s):find(w, 1, true) ~= nil end
+function rowOf(R, w) for _, e in ipairs(R) do if e.word == w then return e end end end
+AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD
+Q, C, W = MERGE_ASK, MERGE_CHART, AR.ABIL
+knob = { OFF173[1] and OFF173[2] and OFF173[3] and OFF173[4], type(C) == "table" and C.rows == 11 and C.row == 14, type(CARRY) == "table" and CARRY.dark == 0.72, type(OWN_LOOK) == "table" and type(OWN_LOOK.of) == "table", type(MERGE_FLASH) == "table" and MERGE_FLASH.every == 45 }
+-- a. what changes, in lines: the level, the maximum level, the points, and every stat the merge AND the ability chosen change
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); c2.lv = 6; c2.arm = { k = "x" }
+function statsFit(F, R)
+    local was, now = AR.OfCard(c1, AR.scale or 1), AR.OfCard(F.card, AR.scale or 1)
+    local ok, n = true, 0
+    for _, key in ipairs(AR.STATS) do
+        local e, x, y = rowOf(R, AR.STAT[key].word), AR.StatSaid(was, key), AR.StatSaid(now, key)
+        ok = ok and ((e == nil) == (x == y)) and (e == nil or (e.a == x and e.b == y and e.tone == (y > x and "up" or "down")))
+        if e then n = n + 1 end
+    end
+    local h, x, y = rowOf(R, "Health"), math.floor(was.hp + 0.5), math.floor(now.hp + 0.5)
+    ok = ok and ((h == nil) == (x == y)) and (h == nil or (h.a == x and h.b == y))
+    return ok, n
+end
+F = AR.MergeFacts(a, c1); R = AR.MergeRows(F)
+okA, nA = statsFit(F, R)
+rowA = { R[1].word == "Level" and R[1].a == 1 and R[1].b == F.lv and F.lv > 1 and R[1].tone == "up", R[2].word == "Maximum level" and R[2].a == 10 and R[2].b == 12 and R[2].tone == "up",
+    (rowOf(R, "Ability slots") ~= nil) == (F.slots ~= F.slots0), rowOf(R, "Points to place") ~= nil and rowOf(R, "Points to place").a == nil and rowOf(R, "Points to place").b == "+" .. F.more and F.more >= 1,
+    okA, F.of == c1 and #R <= C.rows and #AR.MergeRows(nil) == 0 }
+-- (a spell or a healing chosen: its stat rises to what is ordinary and the lines say so; the card's own kept: no such line)
+stat = {}
+for _, d in ipairs({ "bolt", "mend" }) do
+    local F2 = AR.MergeFacts(a, c1, d); local R2 = AR.MergeRows(F2); local ok2 = statsFit(F2, R2)
+    local key = AR.AbilStat(W[d]); local e = rowOf(R2, AR.STAT[key].word)
+    stat[#stat + 1] = ok2 and (key == "int" or key == "spi") and e ~= nil and e.b >= AR.ORDINARY and e.a < e.b and e.tone == "up" and rowOf(R, AR.STAT[key].word) == nil
+end
+rowA[7] = stat[1] and stat[2]
+c4, c5, c6 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); R0 = AR.MergeRows(AR.MergeFacts(a, c4))
+rowA[8] = R0[1].word == "Maximum level" and rowOf(R0, "Level") == nil and rowOf(R0, "Points to place") == nil
+-- b. KEEP and LOSE
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); c2.lv = 6; c2.arm = { k = "x" }
+F = AR.MergeFacts(a, c1, "bolt"); K, L = AR.MergeSides(F); KS = table.concat(K, "|")
+sideB = { K[1] == W.bolt.word, has(KS, "+" .. F.xp .. " xp from the other two") and F.xp > 0, has(KS, "Highest skill of the three"), has(KS, "What the other two wear") and F.arms == 1, has(KS, F.pool .. " stat points, for any card") and F.pool == 5,
+    #L == 3 and L[1] == "The other two cards" and L[2] == W.maul.word and L[3] == W.mend.word }
+c4, c5, c6 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); K0, L0 = AR.MergeSides(AR.MergeFacts(a, c4)); KS = table.concat(K0, "|")
+sideB[7] = #L0 == 1 and not has(KS, " xp") and not has(KS, "wear") and not has(KS, "stat point") and #K0 == 1
+AR.SKILL_ON_CARD = nil; K0 = AR.MergeSides(AR.MergeFacts(a, c4)); sideB[8] = #K0 == 0; AR.SKILL_ON_CARD = SKILL_ON_CARD
+-- c. on screen: the card at the left, the lines beside it with the arrows on the lines' middles and in one column, KEEP and LOSE under the abilities
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); c2.lv = 6
+S.state = "ready"; pin(c1); AR:Refresh(); M = PG.merge
+M.onClick(); B = win.mbox; ch = B.chart
+x0 = Q.pad + 186 * Q.k + C.gap; ax = Q.w - Q.pad - C.to - C.arrow
+function laid(F)
+    local R = AR.MergeRows(F, AR.OfCard(F.card, AR.scale or 1))
+    local ok, n = true, 0
+    for i, row in ipairs(ch.rows) do
+        local e = R[i]
+        if e then
+            n = n + 1
+            local y = row.word.point[5]
+            local col = e.tone == "up" and 0.45 or (e.tone == "down" and 0.92 or 0.9)
+            ok = ok and row.word.shown == true and row.word.text == e.word and row.word.point[1] == "LEFT" and row.word.point[2] == B.box and row.word.point[3] == "TOPLEFT" and row.word.point[4] == x0
+                and row.b.shown == true and row.b.text == tostring(e.b) and row.b.point[1] == "LEFT" and row.b.point[5] == y and row.b.point[4] == ax + C.arrow + C.agap and row.b.color[1] == col
+                and (row.to.shown == true) == (e.a ~= nil) and (row.a.shown == true) == (e.a ~= nil)
+                and (e.a == nil or (row.to.point[1] == "LEFT" and row.to.point[4] == ax and row.to.point[5] == y and row.to.w == C.arrow and row.to.h == C.arrow and row.to.file:find("micro_right", 1, true) ~= nil
+                    and row.a.point[1] == "RIGHT" and row.a.point[5] == y and row.a.point[4] == ax - C.agap and row.a.text == tostring(e.a)))
+                and (i == 1 or y == ch.rows[i - 1].word.point[5] - C.row) and -y > Q.head and -y < Q.head + 286 * Q.k
+                and (i ~= 1 or y == -(Q.head + math.max(0, (286 * Q.k - (C.head + #R * C.row)) / 2) + C.head + C.row / 2))
+        else
+            ok = ok and row.word.shown ~= true and row.b.shown ~= true and row.to.shown ~= true and row.a.shown ~= true
+        end
+    end
+    return ok and n == #R, n, R
+end
+F = AR.MergeFacts(a, c1, B.pick); okC, nC = laid(F); K, L = AR.MergeSides(F)
+sec = math.max(286 * Q.k, C.head + nC * C.row); aTop = Q.head + sec + Q.gap + Q.cap; sTop = aTop + 66 + Q.gap
+boxC = { B.shown == true and ch ~= nil and B.note.shown ~= true and B.pick == "maul",
+    B.card.point[1] == "TOPLEFT" and B.card.point[2] == B.box and B.card.point[3] == "TOPLEFT" and B.card.point[4] == Q.pad / Q.k and B.card.point[5] == -Q.head / Q.k and B.card.f.q == 2,
+    bare(ch.a.text) == "3 Common" and bare(ch.b.text) == "1 Uncommon" and ch.a.shown == true and ch.a.point[1] == "LEFT" and ch.a.point[4] == x0 and ch.to.point[1] == "LEFT" and ch.to.point[2] == ch.a and ch.to.point[3] == "RIGHT"
+        and ch.b.point[1] == "LEFT" and ch.b.point[2] == ch.to and ch.b.point[3] == "RIGHT" and ch.to.file:find("micro_right", 1, true) ~= nil and ch.to.shown == true,
+    okC and nC >= 3,
+    ch.keepH.text == "KEEP" and ch.loseH.text == "LOSE" and ch.keepH.color[2] == 0.85 and ch.loseH.color[1] == 0.92 and ch.keep.text == table.concat(K, "\n") and ch.lose.text == table.concat(L, "\n") and K[1] == W.maul.word and #L == 3,
+    B.cards[1].point[5] == -aTop and ch.rule.point[5] == -sTop and ch.rule.shown == true and ch.keepH.point[5] == -(sTop + Q.gap) and ch.loseH.point[5] == ch.keepH.point[5] and ch.keep.point[5] == -(sTop + Q.gap + C.cap) and ch.lose.point[5] == ch.keep.point[5]
+        and ch.keep.point[4] == Q.pad and ch.lose.point[4] == ch.loseH.point[4] and ch.lose.point[4] > Q.w / 2 and ch.keep.w == ch.lose.w and ch.keep.w < Q.w / 2,
+    B.box.w == Q.w and B.box.h == sTop + Q.gap + C.cap + math.max(#K, #L) * Q.line + Q.gap + Q.foot and B.back.label == "Cancel" and B.go.label == "Merge" }
+-- (another ability clicked: an ability is chosen, not a card; the lines and the two sides say it, nothing is merged)
+pk = B.cards[2].keep; p3 = B.cards[3].keep; B.cards[2].scripts.OnClick(B.cards[2])
+F2 = AR.MergeFacts(a, c1, pk); ok2, n2, R2 = laid(F2); key = AR.AbilStat(W[pk]); e2 = rowOf(R2, AR.STAT[key].word); seen = nil
+for _, row in ipairs(ch.rows) do if row.word.shown and row.word.text == AR.STAT[key].word then seen = row end end
+boxC[8] = B.pick == pk and pk ~= "maul" and ok2 and e2 ~= nil and seen ~= nil and seen.b.text == tostring(e2.b) and seen.b.color[1] == 0.45 and seen.a.text == tostring(e2.a) and #a.deck == 3 and c1.gift == "maul"
+    and ch.keep.text:find(W[pk].word, 1, true) == 1 and has(ch.lose.text, W.maul.word) and has(ch.lose.text, W[p3].word) and not has(ch.lose.text, W[pk].word) and B.card.f.u == c1.u
+B.go.onClick(); boxC[9] = #a.deck == 1 and inDeck(c1) and c1.gift == pk and (AR.TierOf(c1)) == 2 and B.shown ~= true
+-- (no ability among the three: no row of abilities, the two sides right under the card)
+c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); pin(c1); AR:Refresh(); M.onClick(); F = AR.MergeFacts(a, c1); ok3, n3 = laid(F)
+boxC[10] = ok3 and B.cap.shown ~= true and B.cards[1].shown ~= true and ch.rule.point[5] == -(Q.head + math.max(286 * Q.k, C.head + n3 * C.row) + Q.gap)
+B.back.onClick()
+-- (more to lose than to keep: the box is as high as the longer side)
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); pin(c1); AR:Refresh(); M.onClick(); F = AR.MergeFacts(a, c1, B.pick); K, L = AR.MergeSides(F); ok4, n4 = laid(F)
+boxC[11] = ok4 and #L == 3 and #K < #L and B.box.h == Q.head + math.max(286 * Q.k, C.head + n4 * C.row) + Q.gap + Q.cap + 66 + Q.gap + Q.gap + C.cap + #L * Q.line + Q.gap + Q.foot
+B.back.onClick(); c1, c2, c3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); pin(c1); AR:Refresh()
+-- d. the switch off: the lines of before, under a card in the middle, and they say "Maximum level"; a chart that can't be made: the same
+AR.MERGE_CHART = nil; M.onClick()
+offD = { B.shown == true and B.note.shown == true and B.note.text == AR.MergeNote(AR.MergeFacts(a, c1)) and has(B.note.text, "Maximum level 10 > 12") and not has(B.note.text, "Highest") and B.card.point[1] == "TOP"
+    and ch.a.shown ~= true and ch.b.shown ~= true and ch.to.shown ~= true and ch.keep.shown ~= true and ch.loseH.shown ~= true and ch.rule.shown ~= true and ch.rows[1].word.shown ~= true and ch.rows[1].to.shown ~= true }
+B.back.onClick(); AR.MERGE_CHART = MERGE_CHART
+win.mbox = nil; mk = AR.MergeChartMake; AR.MergeChartMake = function() error("no chart") end; MinimalUIDB.arenamergechartfail = nil
+M.onClick(); B2 = win.mbox
+offD[2] = B2 ~= nil and B2 ~= false and B2.shown == true and B2.chart == nil and B2.note.shown == true and B2.note.text == AR.MergeNote(AR.MergeFacts(a, c1)) and MinimalUIDB.arenamergechartfail ~= nil and B2.card.point[1] == "TOP"
+B2.go.onClick(); offD[3] = #a.deck == 1 and (AR.TierOf(c1)) == 2
+AR.MergeChartMake = mk; win.mbox = nil
+-- e. where a carried card came from is darkened: its card on the board and its row; an ability's slot or tile, a weapon's tile; nothing else, and nothing once it is let go
+CF, TL, TC, GH = AR.Cards, AR.Tiles, win.tray.cards, win.ghost
+function seatOf(card) for i = 1, AR.PARTY do if S.cards[i] == card then return i end end end
+function tileOf(card) for _, b in ipairs(TL) do if b.card == card and b.shown then return b end end end
+function veiled(f) return f ~= nil and f.carryVeil ~= nil and f.carryVeil.shown == true end
+function veils() local n = 0; for _, f in ipairs(CF) do if veiled(f) then n = n + 1 end end; for _, f in ipairs(TL) do if veiled(f) then n = n + 1 end end; for _, f in ipairs(TC) do if veiled(f) then n = n + 1 end end
+    for _, f in ipairs(PG.aslots) do if veiled(f) then n = n + 1 end end; if veiled(PG.wslot) then n = n + 1 end; return n end
+c1, c2 = deck({ 10, 3 }, { 11, 1 }); AR:Toggle(c1); AR:Toggle(c2); AR:Refresh(); s1 = seatOf(c1)
+veilE = { s1 ~= nil and tileOf(c1) ~= nil and veils() == 0 }
+CF[s1].scripts.OnDragStart(CF[s1]); v = CF[s1].carryVeil
+veilE[2] = S.drag ~= nil and S.drag.card == c1 and veiled(CF[s1]) and veiled(tileOf(c1)) and veils() == 2 and v.paint.c[4] == CARRY.dark and v.paint.rad == 11 and v.allOf == CF[s1] and v.flevel == CF[s1]:GetFrameLevel() + CARRY.level and v.mouse ~= true and tileOf(c1).carryVeil.paint.rad == 6
+AR:DragEnd(); veilE[3] = S.drag == nil and veils() == 0
+t2 = tileOf(c2); t2.scripts.OnDragStart(t2); veilE[4] = veiled(t2) and veiled(CF[seatOf(c2)]) and not veiled(CF[seatOf(c1)]) and veils() == 2; t2.scripts.OnDragStop(t2); veilE[4] = veilE[4] and veils() == 0
+-- (an ability: from the inventory, and from a slot of the open page)
+it = AR.AbilNew(a, "bolt"); it2 = AR.AbilNew(a, "maul"); pin(c2); AR:Refresh()
+function trayOf(x) for _, b in ipairs(TC) do if x ~= nil and b.shown and (b.item == x or b.arm == x) then return b end end end
+tb = trayOf(it); tb.scripts.OnDragStart(tb)
+veilE[5] = S.adrag ~= nil and S.adrag.item == it and veiled(tb) and veils() == 1 and tb.carryVeil.paint.rad == 6
+tb.scripts.OnDragStop(tb); veilE[6] = S.adrag == nil and veils() == 0
+AR.AbilPut(a, c2, it.u, 1); AR:Refresh(); sl = nil; for i, b in ipairs(PG.aslots) do if b.item == it then sl = b end end
+sl.scripts.OnDragStart(sl); veilE[7] = S.adrag ~= nil and S.adrag.card == c2 and veiled(sl) and veils() == 1
+sl.scripts.OnDragStop(sl); veilE[7] = veilE[7] and veils() == 0
+-- (a weapon from the inventory)
+a.armKnown[101] = { k = "sword", p = 1, n = "Old Blade" }; w = AR.ArmNew(a, 101); S.inv = "arms"; AR:Refresh(); wb = trayOf(w)
+wb.scripts.OnDragStart(wb); veilE[8] = w ~= nil and S.wdrag ~= nil and S.wdrag.w == w and veiled(wb) and veils() == 1; wb.scripts.OnDragStop(wb); veilE[8] = veilE[8] and S.wdrag == nil and veils() == 0; S.inv = nil; AR:Refresh()
+-- (the switch off: nothing is darkened)
+AR.CARRY = nil; CF[s1].scripts.OnDragStart(CF[s1]); veilE[9] = S.drag ~= nil and veils() == 0; AR:DragEnd(); AR.CARRY = CARRY
+-- f. a card keeps one look: a game that gives another look at every asking by the creature's number
+ROLL = 100
+function rollOf(self, id) self.asked = (self.asked or 0) + 1; self.creature = id; ROLL = ROLL + 1; self.dinfo = ROLL; self.byLook = nil end
+function game(m) m.SetCreature = rollOf; m.SetDisplayInfo = function(self, n) self.dinfo = n; self.byLook = n end; m.GetDisplayInfo = function(self) return self.dinfo end end
+for i = 1, #CF do game(CF[i].model) end; game(GH.card.model)
+DSP = {}; v0 = ns.Bestiary.view; ns.Bestiary.view = function(id) local r = v0(id); if type(r) == "table" then r.dsp = DSP[id] end return r end
+AR.OWN_LOOK = OWN_LOOK; OWN_LOOK.of = {}
+c1, c2, c3, c4, c5 = deck({ 10, 1 }, { 10, 1 }, { 11, 1 }, { 10, 1 }, { 11, 1 }); AR:Toggle(c1); AR:Refresh()
+s1 = seatOf(c1); m1 = CF[s1].model; n1 = m1.dinfo; gm = GH.card.model
+lookF = { n1 ~= nil and n1 > 100 and m1.cardU == c1.u and AR.OwnLook(c1.u) == n1 and m1.byLook == nil and AR.OwnLook(nil) == nil and AR.OwnLook(c2.u) == nil }
+-- (picked up: the little card is asked by the look its seat drew, not anew)
+CF[s1].scripts.OnDragStart(CF[s1]); lookF[2] = gm.cardU == c1.u and gm.dinfo == n1 and gm.byLook == n1; AR:DragEnd()
+-- (another card of the same creature draws a look of its own, and its seat is then asked by that)
+t2 = tileOf(c2); t2.scripts.OnDragStart(t2); n2 = gm.dinfo; lookF[3] = n2 ~= n1 and gm.byLook == nil and AR.OwnLook(c2.u) == n2 and gm.cardU == c2.u; t2.scripts.OnDragStop(t2)
+AR:Toggle(c2); AR:Refresh(); m2 = CF[seatOf(c2)].model; lookF[4] = m2.dinfo == n2 and m2.byLook == n2 and CF[seatOf(c1)].model.dinfo == n1 and AR.OwnLook(c1.u) == n1
+-- (a picture that still says the look before: of the same creature it is kept and asked for outright; of another creature it is not taken until the new one has loaded)
+slow = function(self, id) self.asked = (self.asked or 0) + 1; self.creature = id; self.byLook = nil end
+gm.SetCreature = slow
+t4 = tileOf(c4); t4.scripts.OnDragStart(t4); lookF[5] = gm.dinfo == n2 and AR.OwnLook(c4.u) == n2 and gm.byLook == n2; t4.scripts.OnDragStop(t4)
+t3 = tileOf(c3); t3.scripts.OnDragStart(t3); lookF[6] = gm.dinfo == n2 and AR.OwnLook(c3.u) == nil and gm.wants == 11
+gm.dinfo = 777; gm.scripts.OnModelLoaded(gm); lookF[7] = AR.OwnLook(c3.u) == 777; t3.scripts.OnDragStop(t3)
+gm.SetCreature = rollOf
+-- (a creature the book has a look for is asked by the book's, and nothing is kept for its card)
+DSP[11] = { [9] = true }; t5 = tileOf(c5); t5.scripts.OnDragStart(t5); lookF[8] = gm.dinfo == 9 and gm.byLook == 9 and AR.OwnLook(c5.u) == nil; t5.scripts.OnDragStop(t5); DSP[11] = nil
+-- (the page's round face goes by the card's own look)
+FLATS = {}; keepFF = AR.FaceFlat; AR.FaceFlat = function(av, look, id) FLATS[#FLATS + 1] = look; return true end
+keepLY = AR.LAYERS; AR.LAYERS = { flat = true }; av = { ring = CreateFrame("Frame") }; AR.PageFace({ face = av }, AR.OfCard(c2, 1)); f9a = av.cardU == c2.u and FLATS[#FLATS] == n2
+AR.PageFace({ face = av }, AR.OfCard(c1, 1)); f9b = av.cardU == c1.u and FLATS[#FLATS] == n1; DSP[10] = { [9] = true }; AR.PageFace({ face = av }, AR.OfCard(c2, 1)); f9c = FLATS[#FLATS] == 9; DSP[10] = nil
+lookF[9] = f9a and f9b and f9c; AR.FaceFlat = keepFF; AR.LAYERS = keepLY
+-- (the switch off: asked anew at every picture, as before)
+AR.OWN_LOOK = nil; CF[seatOf(c1)].scripts.OnDragStart(CF[seatOf(c1)]); lookF[10] = gm.byLook == nil and gm.dinfo ~= n1 and gm.dinfo > 100; AR:DragEnd(); AR.OWN_LOOK = OWN_LOOK
+-- g. the Merge button flashes: when it comes up for a card, and every so often while it stands; not again for the same card at every look
+ns.modules = ns.modules or {}; FXS = {}
+ns.modules.Extras = { Flash = function(host, o) local fx = { host = host, o = o, plays = 0, stops = 0 }; fx.Play = function() fx.plays = fx.plays + 1 end; fx.Stop = function() fx.stops = fx.stops + 1 end; FXS[#FXS + 1] = fx; return fx end }
+c1, c2, c3, x1, y1, y2, y3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }, { 11, 1 }, { 12, 1 }, { 12, 1 }, { 12, 1 })
+M.fx = nil; M.flashOf = nil; M.flashTick = nil; pin(x1); AR:Refresh()
+flashG = { M.shown ~= true and #FXS == 0 }
+pin(c1); AR:Refresh(); fx = FXS[1]
+flashG[2] = M.shown == true and #FXS == 1 and fx.plays == 1 and fx.host == M and fx.o.size == MERGE_FLASH.size and fx.o.shape:find("circle.tga", 1, true) ~= nil and M.flashOf == c1.u
+AR:Refresh(); AR:Refresh(); flashG[3] = fx.plays == 1
+tk = M.flashTick; tk.scripts.OnUpdate(tk, MERGE_FLASH.every - 1); p1 = fx.plays; tk.scripts.OnUpdate(tk, 1.5); p2 = fx.plays; tk.scripts.OnUpdate(tk, 10); flashG[4] = p1 == 1 and p2 == 2 and fx.plays == 2 and tk.parent == M
+pin(x1); AR:Refresh(); st = fx.stops; tk.scripts.OnUpdate(tk, 100); flashG[5] = M.shown ~= true and M.flashOf == nil and st >= 1 and fx.plays == 2
+pin(c1); AR:Refresh(); flashG[6] = fx.plays == 3 and #FXS == 1
+pin(y1); AR:Refresh(); flashG[7] = fx.plays == 4 and M.flashOf == y1.u and M.shown == true
+-- (the switch off; a flash that can't be made or isn't there: the button all the same)
+AR.MERGE_FLASH = nil; pin(x1); AR:Refresh(); pin(c1); AR:Refresh(); flashG[8] = fx.plays == 4 and M.shown == true; AR.MERGE_FLASH = MERGE_FLASH
+M.fx = nil; M.flashOf = nil; ns.modules.Extras.Flash = function() error("no") end; MinimalUIDB.arenamergeflashfail = nil; pin(x1); AR:Refresh(); pin(c1); AR:Refresh()
+flashG[9] = M.fx == false and M.shown == true and MinimalUIDB.arenamergeflashfail ~= nil
+M.fx = nil; M.flashOf = nil; ns.modules.Extras = nil; pin(x1); AR:Refresh(); pin(c1); AR:Refresh(); flashG[10] = M.fx == false and M.shown == true
+""")
+check('173a the switches (AR.MERGE_CHART, AR.CARRY, AR.OWN_LOOK, AR.MERGE_FLASH), put away for the older checks', all(v is True for v in all173('knob', 5)), all173('knob', 5))
+check('173b WHAT CHANGES, in lines: the level where it rises, "Maximum level" ("instead of "Highest""), the points to place, and every stat and Health the merge changes, with what it was and what it will be; a spell or a healing chosen raises its stat and the lines say so ("when i click the abilities, the actual card changes"); no line for what does not change',
+      all(v is True for v in all173('rowA', 8)), all173('rowA', 8))
+check('173c KEEP AND LOSE ("a "Keep" and "Lose" chart"): the ability kept, the other two\'s xp, the highest skill, what they wear, their points; the other two cards and the abilities not chosen; no line for what there is none of',
+      all(v is True for v in all173('sideB', 8)), all173('sideB', 8))
+check('173d ON SCREEN ("align arrows with text"): the card at the left; each line\'s word, numbers and arrow stand on one height by their middles, the arrows in one column, the numbers after in green or red; KEEP and LOSE side by side under the abilities; a click on another ability writes lines and sides anew and merges nothing; Merge keeps it',
+      all(v is True for v in all173('boxC', 11)), all173('boxC', 11))
+check('173e the chart off, or one that can\'t be made: the lines of before under a card in the middle, saying "Maximum level"; the merge still merges',
+      all(v is True for v in all173('offD', 3)), all173('offD', 3))
+check('173f WHERE A CARRIED CARD CAME FROM IS DARKENED ("the larger card (or in the case of small cards like abilities, the "from" slot) to be grayed out or darkened"): a card of the board and its row, an ability\'s tile and slot, a weapon\'s tile; nothing else; nothing once let go; the switch off, nothing',
+      all(v is True for v in all173('veilE', 9)), all173('veilE', 9))
+check('173g A CARD KEEPS ONE LOOK ("the portrait changed to something else"): the look its first picture drew is its own, and the little card, its seat and the page\'s face are asked by it; another card of the creature has its own; a picture still saying the look before is not taken for another creature\'s; the book\'s look goes first; the switch off, anew each time',
+      all(v is True for v in all173('lookF', 10)), all173('lookF', 10))
+check('173h THE MERGE BUTTON FLASHES ("flash like our talent point icon does"): the talent mark\'s flash, when the button comes up for a card and every 45 s while it stands, not at every look; stopped when it goes; the switch off, a flash that raises or is not there: the button all the same',
+      all(v is True for v in all173('flashG', 10)), all173('flashG', 10))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

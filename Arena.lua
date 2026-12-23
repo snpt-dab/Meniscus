@@ -10700,6 +10700,7 @@ function AR.Framing(m)
 end
 -- (a picture's creature has arrived: framed once more)
 function AR.Arrived(m)
+    if AR.OWN_LOOK then pcall(AR.OwnLookKeep, m, m.wants) end
     AR.Framing(m)
     pcall(AR.AnimCount, m, "arrived")
     -- (what it holds, now that it is there to hold it; not without end:
@@ -10723,9 +10724,21 @@ function AR.DisplayOf(id)
 end
 local function askModel(m, id, try)
     local look = AR.DisplayOf(id)
+    -- (the card's own look, where the book has none for its creature:
+    -- AR.OWN_LOOK)
+    if not look and AR.OwnLook then look = AR.OwnLook(m.cardU) end
     local ok = false
+    -- (what the picture said before the asking, and whose that was known to
+    -- be: a first asking only, so that an asking again does not take the
+    -- look before for this one's)
+    if AR.OWN_LOOK and (try or 1) == 1 then m.lookWas, m.lookWasId, m.lookSureId = AR.FaceSays(m), m.lookSureId, nil end
+    m.rolled = nil
     if look and m.SetDisplayInfo then ok = pcall(m.SetDisplayInfo, m, look)
-    elseif m.SetCreature then ok = pcall(m.SetCreature, m, id) end
+    elseif m.SetCreature then
+        ok = pcall(m.SetCreature, m, id)
+        m.rolled = ok and true or nil
+    end
+    if AR.OWN_LOOK then pcall(AR.OwnLookKeep, m, id) end
     -- (after the asking, as the unit frames do: a frame cleared and asked
     -- anew is not trusted to have kept its framing)
     AR.Framing(m)
@@ -11692,6 +11705,7 @@ local function fillCard(c, f)
         c.emblem:Hide()
         if c.model then
             c.model.wants, c.model.down, c.model.rest = f.id, false, nil
+            c.model.cardU = (not enemy and f.card and f.u) or nil
             if f.pc then
                 c.model:Hide()
             else
@@ -14293,6 +14307,7 @@ function AR:DragStart(card, seat)
             alpha = g.GetEffectiveAlpha and g:GetEffectiveAlpha() or nil, k = g.GetEffectiveScale and g:GetEffectiveScale() or nil, strata = g.GetFrameStrata and g:GetFrameStrata() or nil }
     end)
     AR.DragPaint()
+    pcall(AR.CarryPaint)
     AR.Sound("pick")
 end
 -- How far under the window's top the mouse is, in the window's units;
@@ -14389,6 +14404,112 @@ function AR.DragPaint()
     end
     pcall(AR.SeatsPaint)
 end
+-- A CARD KEEPS ONE LOOK (0.1.1244; `AR.OWN_LOOK = nil`: asked anew at every
+-- picture, as before). The player, with pictures of a carried card beside
+-- the card it was taken from (a woman with red skin on the board, a man
+-- with blue skin at the mouse; a brown cat in the merge box, a blue one
+-- carried): "the portrait changed to something else". READ: a picture is
+-- asked by the book's display number where the book has one (AR.DisplayOf)
+-- and else by the creature's own number, and for a creature with several
+-- looks the game then gives one of them, anew at every asking: so each
+-- picture of one card (its seat, the little card, the merge box, its
+-- seat again after a move) drew its own. Now the look the FIRST picture
+-- of a card drew is kept for the card (`AR.OWN_LOOK.of[card.u]`, a display
+-- number) and every later picture of it is asked by that number, the
+-- page's round face too. FOR THIS SESSION ONLY (Claude's: a wrong number
+-- kept for good would give a card another creature's face for good;
+-- whether a card should keep its look for good is the player's to say).
+-- A picture goes on saying the look BEFORE until the new one has loaded
+-- (seen 0.1.1199, 0.1.1200), so a number equal to the one read before the
+-- asking is taken only where that one was known to be of the SAME
+-- creature; then the picture is asked by it outright, so that what shows
+-- is what was kept. Two cards of one creature may so keep two looks.
+AR.OWN_LOOK = { of = {} }
+function AR.OwnLook(u)
+    local L = AR.OWN_LOOK
+    local n = L and u ~= nil and L.of[u] or nil
+    return plain(n) and n > 0 and n or nil
+end
+-- (the picture `m`, asked for the creature `id`, may say its look by now:
+-- kept for its card if it was asked by the creature's number)
+function AR.OwnLookKeep(m, id)
+    local L = AR.OWN_LOOK
+    if not L or type(m) ~= "table" or not plain(id) or m.wants ~= id then return nil end
+    local n = AR.FaceSays(m)
+    if not (n and n > 0) then return nil end
+    local same = n == m.lookWas
+    if same and m.lookWasId ~= id then return nil end
+    m.lookSureId = id
+    local u = m.cardU
+    if u == nil or not m.rolled or L.of[u] then return nil end
+    L.of[u] = n
+    m.rolled = nil
+    if same and m.SetDisplayInfo then pcall(m.SetDisplayInfo, m, n) end
+    return n
+end
+-- (a card picked up off the board: what its seat shows is its look, where
+-- none is kept yet)
+function AR.OwnLookFrom(card)
+    local L = AR.OWN_LOOK
+    if not L or type(card) ~= "table" or card.u == nil or L.of[card.u] or not plain(card.id) or AR.DisplayOf(card.id) then return nil end
+    for i = 1, AR.PARTY do
+        local c = cards[i]
+        local m = c and c.model
+        if m and c:IsShown() and c.f and c.f.u == card.u and m.wants == card.id then
+            local n = AR.FaceSays(m)
+            if n and n > 0 then
+                L.of[card.u] = n
+                return n
+            end
+        end
+    end
+end
+-- WHERE A CARRIED CARD CAME FROM IS DARKENED (0.1.1244; `AR.CARRY = nil`:
+-- left as it is, as before). The player, of the little card: "i'd like the
+-- larger card (or in the case of small cards like abilities, the "from"
+-- slot) to be grayed out or darkened in some way (similar to the "Drop
+-- here" slot, but without the text, and not blue)". A dark veil over the
+-- thing carried from, for as long as it is carried: a creature's card on
+-- the board (it stands where letting go would put it: AR.Peek), an
+-- ability's or a weapon's slot on the page or tile in the inventory, and
+-- (Claude's, unasked) a creature's row in the roster. A veil of its own
+-- and not the thing's strength: rows and tiles are dimmed for other
+-- reasons (a card with no vigor, a choice that can't be made).
+AR.CARRY = { dark = 0.72, level = 40 }
+function AR.CarryVeil(f, on, r)
+    if type(f) ~= "table" then return end
+    local K = AR.CARRY
+    if not (on and K) then
+        if f.carryVeil then f.carryVeil:Hide() end
+        return
+    end
+    if not f.carryVeil then
+        local v = CreateFrame("Frame", nil, f)
+        v:SetAllPoints(f)
+        v:SetFrameLevel(f:GetFrameLevel() + K.level)
+        v.paint = ns.RoundedRect(v, 0, 0, r or 6, 0.03, 0.03, 0.04, K.dark)
+        f.carryVeil = v
+    end
+    f.carryVeil:Show()
+end
+function AR.CarryPaint()
+    if not win then return end
+    local d, ad, wd = S.drag, S.adrag, S.wdrag
+    for i = 1, AR.PARTY do
+        local c = cards[i]
+        if c then AR.CarryVeil(c, d ~= nil and S.cards ~= nil and S.cards[i] ~= nil and S.cards[i] == d.card, 11) end
+    end
+    for _, b in ipairs(tiles) do AR.CarryVeil(b, d ~= nil and b.card ~= nil and b.card == d.card, 6) end
+    local p = win.page
+    local open = p and p.card or nil
+    for i, b in ipairs(p and p.aslots or {}) do
+        AR.CarryVeil(b, ad ~= nil and ad.card ~= nil and ad.card == open and ad.i == i, 6)
+    end
+    if p and p.wslot then AR.CarryVeil(p.wslot, wd ~= nil and wd.card ~= nil and wd.card == open, 6) end
+    for _, b in ipairs(win.tray and win.tray.cards or {}) do
+        AR.CarryVeil(b, (ad ~= nil and ad.card == nil and b.item ~= nil and b.item == ad.item) or (wd ~= nil and wd.card == nil and b.arm ~= nil and b.arm == wd.w), 6)
+    end
+end
 -- The small card that follows the mouse.
 -- A LITTLE CARD FOLLOWS THE MOUSE (0.1.1242; `AR.GHOST = nil`: the strip
 -- with the card's name that did until now). The player: "are we able to
@@ -14411,6 +14532,7 @@ AR.HOLD = "CENTER"
 function AR.GhostFill(card)
     local g = win and win.ghost
     if not g then return end
+    pcall(AR.OwnLookFrom, card)
     if g.card then
         local ok, err = pcall(function()
             AR.FlipOff(g.card)
@@ -14435,6 +14557,7 @@ function AR:DragEnd()
     if win then
         win.ghost:Hide()
         AR.DragPaint()
+        pcall(AR.CarryPaint)
     end
     self:Drop(d.card, d.seat, at, n)
 end
@@ -14703,6 +14826,7 @@ function AR.PageFill()
         p.emblem:Hide()
         if p.model then
             p.model.wants, p.model.down = f.id, false
+            p.model.cardU = (f.card and f.u) or nil
             if f.pc then
                 p.model:Hide()
             else
@@ -16133,6 +16257,9 @@ function AR.FaceShow(av, id, tc, icon)
     local m = av.model
     if plain(id) then
         local look, by = AR.FaceLook(id)
+        -- (the card's own look before one kept for its creature: AR.OWN_LOOK)
+        local own = by ~= "look" and AR.OwnLook and AR.OwnLook(av.cardU) or nil
+        if own then look, by = own, "kept" end
         local on = AR.LAYERS.flat and not (MinimalUIDB and MinimalUIDB.arenaflat == false)
         if look and ((on and av.flatOf == look) or AR.FaceFlat(av, look, id)) then return "flat", by end
     end
@@ -16209,6 +16336,7 @@ end
 function AR.PageFace(p, f, tc)
     local av = type(p) == "table" and p.face
     if not av or type(f) ~= "table" then return false end
+    av.cardU = (not f.pc and f.card and f.u) or nil
     local how
     if f.pc then
         AR.FaceShow(av, nil, tc)
@@ -16382,6 +16510,7 @@ function AR:AbilDragStart(item, card, i)
     if ns.CloseMenu then pcall(ns.CloseMenu) end
     fillAbilCard(win.aghost, item)
     win.aghost:Show()
+    pcall(AR.CarryPaint)
     AR.Sound("pick")
 end
 local function mouseOn(z)
@@ -16414,6 +16543,7 @@ function AR:AbilDragEnd()
     if not d then return end
     S.adrag = nil
     if win then win.aghost:Hide() end
+    pcall(AR.CarryPaint)
     self:AbilDrop(d.item, d.card, d.i, AR.AbilDropAt())
 end
 -- An ability let go: `from`, `i` where it was (none: the tray); `kind`,
@@ -21165,6 +21295,7 @@ function AR.FoePageFill()
         p.who = who
         if p.model then
             p.model.wants, p.model.down = f.id, false
+            p.model.cardU = (f.card and f.u) or nil
             if f.id and not f.pc then
                 p.model:Show()
                 pcall(p.model.ClearModel, p.model)
@@ -22088,6 +22219,7 @@ local function build()
             S.drag = nil
             win.ghost:Hide()
             AR.DragPaint()
+            pcall(AR.CarryPaint)
         end
         for _, c in ipairs(cards) do
             if c.model then c.model.wants = nil end
@@ -22632,6 +22764,7 @@ function AR:ArmDragStart(w, card)
     fillAbilCard(win.aghost, nil)
     AR.ArmFill(win.aghost, w)
     win.aghost:Show()
+    pcall(AR.CarryPaint)
     AR.Sound("pick")
 end
 function AR:ArmDragEnd()
@@ -22639,6 +22772,7 @@ function AR:ArmDragEnd()
     if not d then return end
     S.wdrag = nil
     if win then win.aghost:Hide() end
+    pcall(AR.CarryPaint)
     local kind, card = AR.AbilDropAt()
     self:ArmDrop(d.w, d.card, kind, card)
 end
@@ -23300,7 +23434,7 @@ function AR.MergeFacts(a, card, keep)
     AR.Gain(now, xp)
     local _, t1 = AR.TierOf(now)
     return { q0 = q0, q = q, lv0 = lv0, lv = now.lv, cap0 = t0.cap, cap = t1.cap, slots0 = slots0, slots = AR.SlotsOf(now), xp = xp, more = max(0, AR.Owed(now) - owed0), pool = pool,
-        abils = abils, arms = arms, gifts = gifts, keep = pick, card = now }
+        abils = abils, arms = arms, gifts = gifts, keep = pick, card = now, of = card }
 end
 -- The box's lines, of AR.MergeFacts.
 function AR.MergeNote(F)
@@ -23308,7 +23442,7 @@ function AR.MergeNote(F)
     local w, d, to = hex(T.text), hex(T.textDim), " " .. AR.Ico("micro_right", T.textDim) .. " "
     local function pts(n) return n .. (n == 1 and " stat point" or " stat points") end
     local out = { hex(AR.TierColor(F.q0)) .. AR.MERGE .. " " .. AR.TIERS[F.q0].word .. "|r" .. to .. hex(AR.TierColor(F.q)) .. "1 " .. AR.TIERS[F.q].word .. "|r" }
-    out[#out + 1] = d .. "Level |r" .. w .. F.lv0 .. "|r" .. (F.lv > F.lv0 and (to .. w .. F.lv .. "|r") or "") .. d .. "  ·  Highest level |r" .. w .. F.cap0 .. "|r" .. to .. w .. F.cap .. "|r"
+    out[#out + 1] = d .. "Level |r" .. w .. F.lv0 .. "|r" .. (F.lv > F.lv0 and (to .. w .. F.lv .. "|r") or "") .. d .. "  ·  Maximum level |r" .. w .. F.cap0 .. "|r" .. to .. w .. F.cap .. "|r"
     if F.slots ~= F.slots0 then out[#out + 1] = d .. "Ability slots |r" .. w .. F.slots0 .. "|r" .. to .. w .. F.slots .. "|r" end
     if F.xp > 0 then out[#out + 1] = d .. "The other two's xp is added: |r" .. w .. "+" .. F.xp .. " xp|r" end
     if F.more > 0 then out[#out + 1] = w .. "+" .. pts(F.more) .. "|r" .. d .. " to place on this card.|r" end
@@ -23324,6 +23458,184 @@ function AR.MergeNote(F)
     if F.abils + F.arms > 0 then out[#out + 1] = d .. "What the other two wear goes back to the inventory.|r" end
     out[#out + 1] = hex(RED) .. "The other two cards are gone for good.|r"
     return table.concat(out, "\n")
+end
+-- THE BOX IS A CHART (0.1.1244; `AR.MERGE_CHART = nil`: the lines of
+-- 0.1.1242, AR.MergeNote, under a card in the middle). The player, with a
+-- picture of the box: "we need to do an alignment pass on this. align
+-- arrows with text / "Maximum level" instead of "Highest" / i feel like a
+-- "Keep" and "Lose" chart might be helpful for this"; and of the choice:
+-- "when i click the abilities, the actual card changes (stats, HP). is
+-- that intended? am i selecting a card to keep or an ability". It IS an
+-- ability that is chosen, and the card's stats follow it by the rule of
+-- 0.1.1141 and 0.1.1231 (a card born with a spell or a healing has
+-- Intellect or Spirit of 10 and pays half of that out of the other
+-- three): the box did not say so. Now (the layout is Claude's):
+--   THE CARD as it will be at the left, and beside it WHAT CHANGES, a line
+-- each, the numbers in two columns with an arrow of its own between them
+-- (a picture placed on the line's middle, not a mark inside the words,
+-- which stood too high): the tiers, the level if it rises, the maximum
+-- level, the ability slots, the points to place, and every stat, Health
+-- and Attack that the merge AND THE ABILITY CHOSEN change, green where
+-- more and red where less. A click on another ability writes them anew.
+--   Under the abilities, KEEP and LOSE side by side: the ability kept, the
+-- other two's xp, the highest skill, what they wear, their points; the
+-- other two cards and the abilities not chosen.
+AR.MERGE_CHART = { gap = 12, head = 18, row = 14, rows = 11, arrow = 10, agap = 5, to = 26, side = 12, cap = 14 }
+-- What changes: { word, a (before; none: no arrow), b, tone ("up",
+-- "down") }.
+function AR.MergeRows(F, now)
+    local out = {}
+    if type(F) ~= "table" then return out end
+    local function add(word, a, b)
+        out[#out + 1] = { word = word, a = a, b = b, tone = (plain(a) and plain(b) and a ~= b) and (b > a and "up" or "down") or nil }
+    end
+    if F.lv > F.lv0 then add("Level", F.lv0, F.lv) end
+    add("Maximum level", F.cap0, F.cap)
+    if F.slots ~= F.slots0 then add("Ability slots", F.slots0, F.slots) end
+    if F.more > 0 then out[#out + 1] = { word = "Points to place", b = "+" .. F.more, tone = "up" } end
+    local was = AR.OfCard(F.of, AR.scale or 1)
+    now = now or AR.OfCard(F.card, AR.scale or 1)
+    if was and now then
+        local function num(v) return plain(v) and max(0, floor(v + 0.5)) or nil end
+        local h0, h1, a0, a1 = num(was.hp), num(now.hp), num(was.atk), num(now.atk)
+        if h0 and h1 and h0 ~= h1 then add("Health", h0, h1) end
+        if a0 and a1 and a0 ~= a1 then add("Attack", a0, a1) end
+        for _, key in ipairs(AR.STATS) do
+            local a, b = AR.StatSaid(was, key), AR.StatSaid(now, key)
+            if plain(a) and plain(b) and a ~= b then add(AR.STAT[key].word, a, b) end
+        end
+    end
+    return out
+end
+-- What is kept and what is lost, in lines.
+function AR.MergeSides(F)
+    local keep, lose = {}, { "The other two cards" }
+    if type(F) ~= "table" then return keep, lose end
+    if F.keep and AR.ABIL[F.keep] then keep[#keep + 1] = AR.ABIL[F.keep].word end
+    for _, g in ipairs(F.gifts) do
+        if g.d ~= F.keep and AR.ABIL[g.d] then lose[#lose + 1] = AR.ABIL[g.d].word end
+    end
+    if F.xp > 0 then keep[#keep + 1] = "+" .. F.xp .. " xp from the other two" end
+    if AR.SKILL_ON_CARD then keep[#keep + 1] = "Highest skill of the three" end
+    if F.abils + F.arms > 0 then keep[#keep + 1] = "What the other two wear" end
+    if F.pool > 0 then keep[#keep + 1] = F.pool .. (F.pool == 1 and " stat point" or " stat points") .. ", for any card" end
+    return keep, lose
+end
+function AR.MergeChartMake(k, box)
+    local C = AR.MERGE_CHART
+    local ch = { rows = {} }
+    local function arrow()
+        local t = box:CreateTexture(nil, "OVERLAY")
+        t:SetTexture(AR.Art() .. "micro_right.tga")
+        t:SetSize(C.arrow, C.arrow)
+        t:SetVertexColor(T.textDim[1], T.textDim[2], T.textDim[3], 1)
+        return t
+    end
+    ch.a, ch.b, ch.to = text(box, 10, true), text(box, 10, true), arrow()
+    ch.to:SetPoint("LEFT", ch.a, "RIGHT", C.agap, 0)
+    ch.b:SetPoint("LEFT", ch.to, "RIGHT", C.agap, 0)
+    for i = 1, C.rows do
+        ch.rows[i] = { word = text(box, 10, false, T.textDim), a = text(box, 10, false, T.textDim), b = text(box, 10), to = arrow() }
+    end
+    ch.rule = box:CreateTexture(nil, "ARTWORK")
+    ch.rule:SetColorTexture(1, 1, 1, 0.07)
+    ch.keepH, ch.loseH = text(box, 9, true, GREEN), text(box, 9, true, RED)
+    ch.keepH:SetText("KEEP")
+    ch.loseH:SetText("LOSE")
+    ch.keep, ch.lose = text(box, 10), text(box, 10, false, T.textDim)
+    for _, fs in ipairs({ ch.keep, ch.lose }) do
+        fs:SetJustifyH("LEFT")
+        if fs.SetJustifyV then fs:SetJustifyV("TOP") end
+        fs:SetWordWrap(true)
+        if fs.SetSpacing then fs:SetSpacing(3) end
+    end
+    k.chart = ch
+    return ch
+end
+-- (the chart's parts there or not: without it, the lines)
+function AR.MergeChartShown(k, on)
+    local ch = k and k.chart
+    if k and k.note then k.note:SetShown(not on) end
+    if not ch then return end
+    for _, part in ipairs({ ch.a, ch.b, ch.to, ch.rule, ch.keepH, ch.loseH, ch.keep, ch.lose }) do part:SetShown(on and true or false) end
+    if not on then
+        for _, R in ipairs(ch.rows) do
+            R.word:Hide()
+            R.a:Hide()
+            R.b:Hide()
+            R.to:Hide()
+        end
+    end
+end
+-- What changes, beside the card; returns how high the card and the lines
+-- stand together.
+function AR.MergeChartFill(k, F, now)
+    local Q, C, ch = AR.MERGE_ASK, AR.MERGE_CHART, k.chart
+    local tall = CH * Q.k
+    local x0 = Q.pad + CW * Q.k + C.gap
+    local rows = AR.MergeRows(F, now)
+    local n = min(#rows, #ch.rows)
+    local h = C.head + n * C.row
+    local y = Q.head + max(0, (tall - h) / 2)
+    ch.a:SetText(hex(AR.TierColor(F.q0)) .. AR.MERGE .. " " .. AR.TIERS[F.q0].word .. "|r")
+    ch.b:SetText(hex(AR.TierColor(F.q)) .. "1 " .. AR.TIERS[F.q].word .. "|r")
+    ch.a:ClearAllPoints()
+    ch.a:SetPoint("LEFT", k.box, "TOPLEFT", x0, -(y + C.head / 2))
+    y = y + C.head
+    -- (the arrows' column: the numbers before end at its left, those after
+    -- begin at its right)
+    local ax = Q.w - Q.pad - C.to - C.arrow
+    for i, R in ipairs(ch.rows) do
+        local e = i <= n and rows[i] or nil
+        R.word:SetShown(e ~= nil)
+        R.a:SetShown(e ~= nil and e.a ~= nil)
+        R.to:SetShown(e ~= nil and e.a ~= nil)
+        R.b:SetShown(e ~= nil)
+        if e then
+            local my = -(y + (i - 0.5) * C.row)
+            R.word:SetText(e.word)
+            R.word:ClearAllPoints()
+            R.word:SetPoint("LEFT", k.box, "TOPLEFT", x0, my)
+            R.a:SetText(e.a ~= nil and tostring(e.a) or "")
+            R.a:ClearAllPoints()
+            R.a:SetPoint("RIGHT", k.box, "TOPLEFT", ax - C.agap, my)
+            R.to:ClearAllPoints()
+            R.to:SetPoint("LEFT", k.box, "TOPLEFT", ax, my)
+            R.b:SetText(tostring(e.b))
+            R.b:ClearAllPoints()
+            R.b:SetPoint("LEFT", k.box, "TOPLEFT", ax + C.arrow + C.agap, my)
+            local col = e.tone == "up" and GREEN or (e.tone == "down" and RED or T.text)
+            R.b:SetTextColor(col[1], col[2], col[3])
+        end
+    end
+    return max(tall, h)
+end
+-- KEEP and LOSE, from `top` down; returns how high they stand.
+function AR.MergeSidesFill(k, F, top)
+    local Q, C, ch = AR.MERGE_ASK, AR.MERGE_CHART, k.chart
+    local keep, lose = AR.MergeSides(F)
+    local half = (Q.w - Q.pad * 2 - C.side) / 2
+    local x2 = Q.pad + half + C.side
+    ch.rule:ClearAllPoints()
+    ch.rule:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad, -top)
+    ch.rule:SetSize(Q.w - Q.pad * 2, 1)
+    local y = top + Q.gap
+    ch.keepH:ClearAllPoints()
+    ch.keepH:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad, -y)
+    ch.loseH:ClearAllPoints()
+    ch.loseH:SetPoint("TOPLEFT", k.box, "TOPLEFT", x2, -y)
+    y = y + C.cap
+    local function lay(fs, list, x)
+        fs:SetWidth(half)
+        fs:SetText(table.concat(list, "\n"))
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", k.box, "TOPLEFT", x, -y)
+        local t = fs.GetStringHeight and fs:GetStringHeight() or nil
+        if not (plain(t) and t > 0) then t = #list * Q.line end
+        return t
+    end
+    local t1, t2 = lay(ch.keep, keep, Q.pad), lay(ch.lose, lose, x2)
+    return (y - top) + max(t1, t2)
 end
 -- (an ability in the box is picked: the box says the merge anew)
 function AR.MergePick(d)
@@ -23384,6 +23696,15 @@ function AR.MergeBoxMake()
         k.back:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", Q.pad, Q.pad)
         k.go = ns.Pill(box, "Merge", function() AR:MergeKeep(k.pick) end, { h = 22, pad = 12, font = 10, primary = true })
         k.go:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -Q.pad, Q.pad)
+        -- (what changes and what is kept and lost, as a chart: AR.MERGE_CHART;
+        -- where it can't be made, the lines)
+        if AR.MERGE_CHART then
+            local okC, errC = pcall(AR.MergeChartMake, k, box)
+            if not okC then
+                k.chart = nil
+                if MinimalUIDB then MinimalUIDB.arenamergechartfail = tostring(errC) end
+            end
+        end
     end
     k:Hide()
     return k
@@ -23408,8 +23729,19 @@ function AR.MergeAsk(card, gifts)
             local F = AR.MergeFacts(AR.Bank(), card, k.pick)
             k.pick = F.keep
             AR.FlipOff(k.card)
-            fillCard(k.card, AR.OfCard(F.card, AR.scale or 1))
-            local top = Q.head + CH * Q.k + Q.gap
+            local now = AR.OfCard(F.card, AR.scale or 1)
+            fillCard(k.card, now)
+            local C = k.chart and AR.MERGE_CHART or nil
+            local top
+            k.card:ClearAllPoints()
+            if C then
+                k.card:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad / Q.k, -Q.head / Q.k)
+                top = Q.head + AR.MergeChartFill(k, F, now) + Q.gap
+            else
+                k.card:SetPoint("TOP", k.box, "TOP", 0, -Q.head / Q.k)
+                top = Q.head + CH * Q.k + Q.gap
+            end
+            AR.MergeChartShown(k, C ~= nil)
             k.cap:SetShown(n >= 2)
             if n >= 2 then
                 k.cap:ClearAllPoints()
@@ -23433,6 +23765,10 @@ function AR.MergeAsk(card, gifts)
                 end
             end
             if n >= 2 then top = top + AC_H + Q.gap end
+            if C then
+                k.box:SetSize(Q.w, top + AR.MergeSidesFill(k, F, top) + Q.gap + Q.foot)
+                return
+            end
             k.note:ClearAllPoints()
             k.note:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad, -top)
             local says = AR.MergeNote(F)
@@ -23534,6 +23870,55 @@ function AR:MergeWeapon()
     self:Refresh()
     AR.Sound("level")
 end
+-- THE MERGE BUTTON FLASHES (0.1.1244; `AR.MERGE_FLASH = nil`: it only
+-- stands there, as before). The player: "if a card is mergeable, let's
+-- have the Merge button (the one in the card panel footer) flash like our
+-- talent point icon does in Meniscus". The talent mark's own flash
+-- (Extras.lua `EX.Flash`, the main thread's: reached as
+-- `ns.modules.Extras.Flash`, made at the first use and under pcall), as
+-- strong as the talent mark's. It plays when the button comes up for a
+-- card and every `every` seconds while it stands (the talent mark's 45).
+-- The flash is ROUND, as high as the button: the main thread's flash
+-- draws its shape square, so a pill's shape is not to be had from here.
+AR.MERGE_FLASH = { every = 45, size = 22 }
+-- (`u`: the card the button is up for; none: it is not up)
+function AR.MergeFlash(b, u)
+    local F = AR.MERGE_FLASH
+    if not F or type(b) ~= "table" then return end
+    if u == nil then
+        b.flashOf = nil
+        if b.fx then pcall(b.fx.Stop) end
+        return
+    end
+    if b.fx == nil then
+        local EX = ns.modules and ns.modules.Extras
+        local ok, made = false, nil
+        if EX and EX.Flash then ok, made = pcall(EX.Flash, b, { size = F.size, shape = MEDIA .. "circle.tga" }) end
+        b.fx = ok and type(made) == "table" and made or false
+        if not b.fx and MinimalUIDB then MinimalUIDB.arenamergeflashfail = (EX and EX.Flash) and tostring(made) or "no flash to ask for" end
+        if b.fx and not b.flashTick then
+            -- (a frame of its own counts the seconds: the button's own
+            -- script is the pill's)
+            local t = CreateFrame("Frame", nil, b)
+            t.age = 0
+            t:SetScript("OnUpdate", function(self, dt)
+                local M = AR.MERGE_FLASH
+                if not M or not b.flashOf then return end
+                self.age = self.age + (plain(dt) and dt or 0)
+                if self.age >= M.every then
+                    self.age = 0
+                    if b.fx then pcall(b.fx.Play) end
+                end
+            end)
+            b.flashTick = t
+        end
+    end
+    if b.flashOf ~= u then
+        b.flashOf = u
+        if b.flashTick then b.flashTick.age = 0 end
+        if b.fx then pcall(b.fx.Play) end
+    end
+end
 function AR.MergeSync()
     if not win then return end
     -- (the choice stays only between fights, for the card still open)
@@ -23546,6 +23931,7 @@ function AR.MergeSync()
     local on = a ~= nil and S.state == "ready" and p.card ~= nil and AR.CanMerge(a, p.card)
     if S.mergeArmed and not (on and p.card.u == S.mergeArmed) then AR.MergeArm(nil) end
     b:SetShown(on)
+    pcall(AR.MergeFlash, b, on and p.card.u or nil)
 end
 function AR.MergeMake()
     local p = win and win.page
