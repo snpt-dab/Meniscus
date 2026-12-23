@@ -16241,5 +16241,69 @@ check('162l HOW MANY CARDS FIGHT BY A PLAN: one with it as a line, one set to it
 check('162k the guide says it', "A line of a plan can be a whole saved plan, chosen in the line's first menu: its lines are tried in that place." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
       and "A new plan left as it was made is not kept, and the x on a plan's row deletes it (it asks for a second click)." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
 
+# 163. RECORDS FOR A BALANCE PASS, ON THE PLAYER'S OWN MACHINE (0.1.1223). The player: "add whatever logging you need to my machine only, to ensure we have good data for a balance pass from my own data".
+dq = fresh(ZB, three=False, dice=True)
+ce163, cx163 = dq.eval, dq.execute
+def all163(name, n):
+    return [ce163('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx163("""
+AR.FOE = FOE; AR.HEALTH_HITS = HEALTH_HITS; AR.CREDIT = CREDIT; AR.RECORD = RECORD; ns.version = "0.1.test"
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+function K(v) return function() return v end end
+function cnt(k) local d = MinimalUIDB.arenadata; local t = d and d.n[tostring(ns.version)]; return t and t[k] or 0 end
+function last() local d = MinimalUIDB.arenadata; return d and d.list[#d.list] or {} end
+-- a. a tester's machine: nothing is kept, and nothing is in the way
+knobA = { type(AR.DATA) == "table" and AR.DATA.own == true and AR.DATA.most == 2000, AR.DataOn() == false }
+cA = AR.KillRoll(103, K(0)); AR.DataCount("x"); AR.DataNote("x", {}); AR.DataThrow("kill", cA)
+knobA[3] = cA ~= nil and MinimalUIDB.arenadata == nil and AR.DataStore() == nil and AR.DataFight({}, {}, a) == nil
+-- b. the player's: the feature's own word in the saved file
+MinimalUIDB.features = { arena = true }; onB = { AR.DataOn() == true }
+c1 = AR.KillRoll(103, K(0)); c1.label = "Stabby"; AR.KillRoll(103, K(0.999)); N1 = last()
+onB[2] = cnt("card throw: kill") == 2 and cnt("card found: kill") == 1
+onB[3] = N1.k == "card" and N1.what == "kill" and N1.how == "kill" and N1.id == 103 and N1.q == (AR.TierOf(c1)) and N1.v == "0.1.test" and type(N1.t) == "number"
+a.talked = {}; AR.TalkRoll(105, K(0.999)); a.talked = {}; t1 = AR.TalkRoll(105, K(0)); N2 = last()
+onB[4] = cnt("card throw: talk") == 2 and cnt("card found: talk") == 1 and N2.how == "talk" and N2.id == 105 and t1 ~= nil
+onB[5] = cnt("ability throw") >= 0 and MinimalUIDB.arenadata.all == 2 and #MinimalUIDB.arenadata.list == 2
+-- c. A FIGHT: what it paid, by the fight record's number
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true); k3 = AR.Add(a, { pc = { n = "Friend One", c = "PRIEST", l = 10 } }, true)
+k1.label = "Stabby"; k2.lv = 2; for _, c in ipairs(a.deck) do c.st, c.sr = nil, nil end
+a.meet = nil; a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR.Seat(a, k3.u); S.state = "ready"; S.paused = nil; AR:Refresh(); scouted = AR:Scout()
+metLv = type(a.meet) == "table" and a.meet.lv or nil; pips0 = AR.Pips(k1) .. "," .. AR.Pips(k2) .. "," .. AR.Pips(k3); names = { "Stabby", "Friend One", S.boss.name, c1.n }
+for _, f in ipairs(S.party) do names[#names + 1] = f.name end
+AR:Fight(); res = S.result; F = last(); LG = MinimalUIDB.arenalog; cast0 = S.cast and math.floor(S.cast.win * 100 + 0.5) or nil
+fightC = { F.k == "fight" and F.out == res.out and F.r == res.rounds and F.n == LG.n and LG.list[#LG.list].out == F.out, F.pips == pips0 and F.lv == "1,2,1" and metLv ~= nil and F.zl == metLv and cast0 ~= nil and F.cast == cast0,
+  F.xp == S.xp and type(F.pl) == "number", cnt("fight: " .. tostring(res.out)) == 1 }
+AR:Finish()
+-- d. NO NAME IS KEPT
+function strings(t, out) for k, v in pairs(t) do if type(v) == "table" then strings(v, out) elseif type(v) == "string" then out[#out + 1] = v end; if type(k) == "string" then out[#out + 1] = k end end; return out end
+all = strings(MinimalUIDB.arenadata, {}); leak = nil
+for _, s in ipairs(all) do for _, nm in ipairs(names) do if type(nm) == "string" and nm ~= "" and s:find(nm, 1, true) then leak = nm end end end
+nameD = { leak == nil and #all > 20 and #names >= 5 }
+-- e. the counts by the build, the list no longer than the most; the rest of what is counted
+ns.version = "0.1.other"; AR.KillRoll(103, K(0.999)); byE = { cnt("card throw: kill") == 1 and MinimalUIDB.arenadata.n["0.1.test"]["card throw: kill"] == 2 }
+MOST = AR.DATA.most; AR.DATA.most = 3; all0 = MinimalUIDB.arenadata.all; for i = 1, 5 do AR.DataNote("x", { i = i }) end
+byE[2] = #MinimalUIDB.arenadata.list == 3 and MinimalUIDB.arenadata.list[1].i == 3 and MinimalUIDB.arenadata.all == all0 + 5; AR.DATA.most = MOST
+AR:VigorFill(); a.meet = {}; AR.Escape(a, K(0.9)); byE[3] = cnt("vigor reset pressed") == 1 and cnt("left before the fight") == 1
+AR.ROAD = ROAD; a.run = { zi = 2, step = 3, deep = 1, hp = {}, boon = {}, won = 4 }; okRun = pcall(AR.RunEnd, a, "home"); RN = last(); a.run = nil
+byE[4] = RN.k == "run end" and RN.how == "home" and RN.zi == 2 and RN.step == 3 and RN.deep == 1 and RN.won == 4
+-- f. a fault in the keeping costs the note, never the game; the switches
+NOTE = AR.DataNote; COUNT = AR.DataCount; AR.DataNote = function() error("no") end; AR.DataCount = function() error("no") end
+cF = AR.KillRoll(103, K(0)); a.talked = {}; tF = AR.TalkRoll(105, K(0)); AR.DataNote = NOTE; AR.DataCount = COUNT
+faultF = { cF ~= nil and tF ~= nil }
+DATA = AR.DATA; n0 = MinimalUIDB.arenadata.all; AR.DATA = nil; cG = AR.KillRoll(103, K(0)); faultF[2] = AR.DataOn() == false and cG ~= nil and MinimalUIDB.arenadata.all == n0; AR.DATA = DATA
+MinimalUIDB.features = nil; DATA.own = nil; faultF[3] = AR.DataOn() == true; DATA.own = true; faultF[4] = AR.DataOn() == false
+""")
+check('163a ON A TESTER\'S MACHINE NOTHING IS KEPT: the switch is for the player\'s own, a find is a find all the same, and no record is begun',
+      all(v is True for v in all163('knobA', 3)), all163('knobA', 3))
+check('163b ON THE PLAYER\'S ("add whatever logging you need to my machine only"), told by the feature\'s own word in the saved file: every throw for a card counted by its kind, and what it found noted (how, the creature, the tier, the build, when); a talk the same',
+      all(v is True for v in all163('onB', 5)), (all163('onB', 5), ce163('N1.what'), ce163('N1.how'), ce163('cnt("card throw: kill")'), ce163('MinimalUIDB.arenadata.all')))
+check('163c A FIGHT SETTLED LEAVES WHAT IT PAID, by the fight record\'s own number: how it ended and in how many rounds, each card\'s vigor and level going in, the meeting\'s level, what was foretold, the xp paid; counted by how it ended',
+      all(v is True for v in all163('fightC', 4)), (all163('fightC', 4), ce163('scouted'), ce163('metLv'), ce163('F.zl'), ce163('F.pips'), ce163('pips0'), ce163('F.lv'), ce163('F.n'), ce163('F.out')))
+check('163d NO NAME IS KEPT: not a card\'s, not a label, not a player\'s, not an enemy\'s', ce163('nameD[1]') is True, (ce163('leak'), ce163('#all')))
+check('163e counted by the build; the list no longer than the most, the oldest dropped; the test pill, a meeting left before the fight and an expedition\'s end are kept too',
+      all(v is True for v in all163('byE', 4)) and ce163('okRun') is True, (all163('byE', 4), ce163('okRun'), ce163('RN.k')))
+check('163f a fault in the keeping costs the note, never the find; with the switch off nothing is kept; with `own` off it is kept on every machine',
+      all(v is True for v in all163('faultF', 4)), all163('faultF', 4))
+
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

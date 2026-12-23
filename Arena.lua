@@ -5784,6 +5784,7 @@ function AR.Bank()
             if type(card) == "table" and card.dead then
                 card.dead, card.by, card.st, card.sr = nil, nil, nil, nil
                 a.raised = (plain(a.raised) and a.raised or 0) + 1
+                pcall(AR.DataCount, "tier raised")
             end
         end
     end
@@ -6056,6 +6057,7 @@ function AR.Escape(a, rng)
     -- (nor on a mission: its way out is to give up, AR:RunQuit)
     if type(a) ~= "table" or type(a.meet) ~= "table" or type(a.run) == "table" then return nil end
     a.meet = nil
+    pcall(AR.DataCount, "left before the fight")
     if rng() >= AR.FLEE then return 0 end
     local n = 0
     for _, u in ipairs(a.party) do
@@ -6633,6 +6635,101 @@ function AR.RecordKeep(rec)
     while #log.list > R.most do table.remove(log.list, 1) end
     return log
 end
+-- WHAT A BALANCE PASS NEEDS, ON THE PLAYER'S OWN MACHINE (0.1.1223;
+-- `AR.DATA = nil`: none of it; `own = nil`: on every machine). Asked how
+-- much is kept "for balance passes and data metrics", and told what was
+-- missing (which throw found which card, what a fight paid, vigor, the
+-- expeditions), the player: "add whatever logging you need to my machine
+-- only, to ensure we have good data for a balance pass from my own data".
+-- ON THE PLAYER'S MACHINE ONLY: as AR.TestOwn tells it, by the feature's
+-- own word in the saved file (`features = { arena = true }`, which a
+-- tester's never had). `MinimalUIDB.arenadata`:
+--   n[build][what] = how many times: "card throw: kill|elite|rare|
+--     rareelite|worldboss|talk", "card found: ...", "ability throw",
+--     "ability found", "fight: win|loss|fled", "left before the fight",
+--     "card given up", "card offered", "tier raised", "vigor reset pressed"
+--     (the test pill: a pass must know how often vigor was not a limit);
+--   list = the last `most` notes, oldest first, each { k, t, v } and:
+--     "card": how, what (the throw's kind), id | pc (a class, never a
+--       name), q, lvl, z, gift;
+--     "fight": n (the fight record's number, `arenalog`), out, r, xp (what
+--       each card was paid), pips and lv (each card's vigor and level
+--       going in), pl (the party's level), zl (the meeting's), cast, rose
+--       (levels gained, by card), spent (cards out of vigor after), grew
+--       (abilities that rose), abil and arm (what the win gave), run;
+--     "run start": zi, size;  "run end": how, zi, step, deep, won.
+-- NO NAME IS KEPT, as in the fight record. Every call is made under pcall:
+-- a fault in the keeping costs the note, never the game. What is kept and
+-- how much: Claude's.
+AR.DATA = { own = true, most = 2000 }
+function AR.DataOn()
+    local D = AR.DATA
+    if type(D) ~= "table" then return false end
+    if not D.own then return true end
+    local db = MinimalUIDB
+    return type(db) == "table" and type(db.features) == "table" and db.features.arena == true
+end
+function AR.DataStore()
+    if not AR.DataOn() or type(MinimalUIDB) ~= "table" then return nil end
+    local d = MinimalUIDB.arenadata
+    if type(d) ~= "table" or type(d.list) ~= "table" or type(d.n) ~= "table" then
+        d = { all = 0, from = time and time() or 0, n = {}, list = {} }
+        MinimalUIDB.arenadata = d
+    end
+    return d
+end
+function AR.DataCount(key, by)
+    local d = AR.DataStore()
+    if not d or not str(key) then return nil end
+    local v = tostring(ns.version)
+    d.n[v] = type(d.n[v]) == "table" and d.n[v] or {}
+    d.n[v][key] = (plain(d.n[v][key]) and d.n[v][key] or 0) + (plain(by) and by or 1)
+    return d.n[v][key]
+end
+function AR.DataNote(k, t)
+    local d = AR.DataStore()
+    if not d or not str(k) then return nil end
+    t = type(t) == "table" and t or {}
+    t.k, t.t, t.v = k, time and time() or 0, ns.version
+    d.all = (plain(d.all) and d.all or 0) + 1
+    d.list[#d.list + 1] = t
+    local most = plain(AR.DATA.most) and AR.DATA.most or 2000
+    while #d.list > most do table.remove(d.list, 1) end
+    return t
+end
+-- A throw for a card, of the kind `what`; `card`: what it found.
+function AR.DataThrow(what, card, f)
+    if not AR.DataOn() then return nil end
+    what = tostring(what)
+    AR.DataCount("card throw: " .. what)
+    if type(card) ~= "table" then return nil end
+    AR.DataCount("card found: " .. what)
+    return AR.DataNote("card", { how = str(card.how) and card.how or nil, what = what, id = card.id, pc = type(card.pc) == "table" and card.pc.c or nil,
+        q = (AR.TierOf(card)), lvl = type(f) == "table" and f.lvl or nil, z = str(card.at) and card.at or nil, gift = str(card.gift) and card.gift or nil })
+end
+-- Each card's vigor and level as a fight begins, and the party's level.
+function AR.DataBefore(cards, party)
+    local pips, lv = {}, {}
+    for i, card in ipairs(type(cards) == "table" and cards or {}) do pips[i], lv[i] = AR.Pips(card), plain(card.lv) and card.lv or 1 end
+    return { pips = table.concat(pips, ","), lv = table.concat(lv, ","), pl = AR.PartyLevel(party) }
+end
+-- A fight settled: what it paid (read off the table's own state).
+function AR.DataFight(was, res, a, meet)
+    if not AR.DataOn() or type(was) ~= "table" or type(res) ~= "table" then return nil end
+    local rose, up, out = {}, 0, 0
+    for i = 1, #(type(S.cards) == "table" and S.cards or {}) do
+        local r = (type(S.rose) == "table" and plain(S.rose[i])) and S.rose[i] or 0
+        rose[i], up = r, up + r
+        if type(S.spent) == "table" and S.spent[i] then out = out + 1 end
+    end
+    local log = MinimalUIDB and MinimalUIDB.arenalog
+    AR.DataCount("fight: " .. tostring(res.out))
+    return AR.DataNote("fight", { n = (AR.RECORD and type(log) == "table") and log.n or nil, out = res.out, r = res.rounds, xp = S.xp, pips = was.pips, lv = was.lv, pl = was.pl,
+        zl = type(meet) == "table" and meet.lv or nil, cast = (type(S.cast) == "table" and plain(S.cast.win)) and floor(S.cast.win * 100 + 0.5) or nil,
+        rose = up > 0 and table.concat(rose, ",") or nil, spent = out > 0 and out or nil, grew = (type(S.grew) == "table" and #S.grew > 0) and #S.grew or nil,
+        abil = type(S.found) == "table" and S.found.d or nil, arm = (type(S.foundArm) == "table" and S.foundArm.p ~= nil) and AR.ArmPower(S.foundArm.p) or nil,
+        run = (type(a) == "table" and type(a.run) == "table") and a.run.zi or nil })
+end
 -- WHAT EACH CARD'S RULES CHOSE, TURN BY TURN (0.1.1126; `AR.TRACE = nil`:
 -- nothing kept). The player, of a card whose rules were "Attack, any enemy,
 -- target has Mark / Attack, least health / Omen, any enemy", abilities
@@ -6775,6 +6872,7 @@ function AR.Spend(a, u)
     takeOut(a, card)
     a.pts = a.pts + got
     a.folded = a.folded + 1
+    pcall(AR.DataCount, "card given up")
     return got, twin, xp, rose
 end
 -- A card given up for luck. Returns the lucky finds it gave, or nil.
@@ -6787,6 +6885,7 @@ function AR.Offer(a, u)
     local luck = (select(2, AR.TierOf(card))).luck
     takeOut(a, card)
     a.luck, a.offered = a.luck + luck, a.offered + 1
+    pcall(AR.DataCount, "card offered")
     return luck
 end
 -- What a card came with: its abilities, less what is slotted on it.
@@ -6985,10 +7084,12 @@ function AR.AbilPool(f)
     return out
 end
 function AR.AbilRoll(a, f, roll)
+    pcall(AR.DataCount, "ability throw")
     if roll() >= (AR.ABIL_DROP[f.rank or ""] or AR.ABIL_DROP.kill) then return nil end
     local pool, own = AR.ABILS, AR.AbilPool(f)
     if #own > 0 and roll() < AR.ABIL_LEAN then pool = own end
     local item = AR.AbilNew(a, pool[min(#pool, floor(roll() * #pool) + 1)])
+    pcall(AR.DataCount, "ability found")
     AR.TellAbil(item)
     return item
 end
@@ -7129,6 +7230,8 @@ function AR.KillRoll(id, roll)
     end
     a.rolls = a.rolls + 1
     local card = killCard(a, id, f, roll)
+    -- (counted for a balance pass, on the player's own machine: AR.DATA)
+    pcall(AR.DataThrow, AR.FIND[f.rank or ""] and f.rank or "kill", card, f)
     -- (the ability's throw, then the weapon's: 0.1.1028; which of them a
     -- kill still makes: AR.KILL_ALSO)
     local item = also.abil and AR.AbilRoll(a, f, roll) or nil
@@ -7148,11 +7251,15 @@ function AR.TalkRoll(id, roll)
     local f = AR.Fighter(id, 1, true, plain(mine) and mine or nil)
     if not f then return nil end
     a.rolls = a.rolls + 1
-    if roll() >= AR.DROP.talk then return nil end
+    if roll() >= AR.DROP.talk then
+        pcall(AR.DataThrow, "talk")
+        return nil
+    end
     local q, lucky = AR.FindTier(a, roll, 1)
     local card = AR.Add(a, { id = id, l = f.lvl, q = q })
     card.how, card.at = "talk", AR.Where()
     pcall(AR.GiftRoll, card, roll)
+    pcall(AR.DataThrow, "talk", card, f)
     AR.Tell(card, lucky)
     return card
 end
@@ -16460,6 +16567,8 @@ function AR.LiveRun(d, t, al)
     -- each zone begins)
     local onRun = type(L.a.run) == "table"
     local pips = onRun and AR.RunPips(S.cards) or nil
+    -- (for a balance pass, on the player's own machine: AR.DATA)
+    local dataWas = AR.DataOn() and select(2, pcall(AR.DataBefore, S.cards, S.party)) or nil
     S.xp, S.rose, S.spent, S.grew = AR.Settle(L.a, S.cards, S.boss, got, S.cast and S.cast.win or 0.5)
     -- (and the fight is written down: AR.RECORD; a fault costs the record)
     if AR.RECORD then
@@ -16488,6 +16597,7 @@ function AR.LiveRun(d, t, al)
         local okA, arm = pcall(AR.WinArm, L.a, got, S.cast and S.cast.win or 0.5)
         S.foundArm = okA and arm or nil
     end
+    if dataWas then pcall(AR.DataFight, dataWas, got, L.a, L.a.meet) end
     L.a.meet = nil
     return true
 end
@@ -23645,6 +23755,7 @@ function AR:VigorFill()
     local a = AR.Bank()
     if not a then return false end
     for _, card in ipairs(a.deck) do card.st, card.sr = nil, nil end
+    pcall(AR.DataCount, "vigor reset pressed")
     self:Refresh()
     AR.Sound("mend")
     return true
@@ -24031,6 +24142,7 @@ function AR.RunStart(a, i)
     if type(a) ~= "table" or AR.Locked(a) or not AR.RoadOpen(a, i) or #a.party == 0 then return nil end
     a.run = { zi = i, step = 1, deep = 0, hp = {}, boon = {}, won = 0 }
     AR.RunToll(a)
+    pcall(AR.DataNote, "run start", { zi = i, size = #a.party })
     return a.run
 end
 -- The party's fighters as the mission has them: what its supplies add, and
@@ -24135,6 +24247,7 @@ end
 function AR.RunEnd(a, how)
     local run = AR.OnRun(a)
     if not run then return nil end
+    pcall(AR.DataNote, "run end", { how = how, zi = run.zi, step = run.step, deep = run.deep, won = run.won })
     local n = 0
     for i = #a.arms, 1, -1 do
         local w = a.arms[i]
