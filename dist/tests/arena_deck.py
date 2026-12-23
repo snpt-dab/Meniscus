@@ -415,6 +415,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('MERGE_SHOW = AR.MERGE_SHOW; AR.MERGE_SHOW = nil')
     # (and the two given up in a merge are the two with the least xp, unasked: choosing them in the box, since 0.1.1257, is section 177's)
     r.execute('MERGE_WHICH = AR.MERGE_WHICH; AR.MERGE_WHICH = nil')
+    # (and the box's Merge merges at the first press: asking twice, since 0.1.1258, is section 178's)
+    r.execute('MERGE_TWICE = AR.MERGE_TWICE; AR.MERGE_TWICE = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -17842,6 +17844,56 @@ check('177f the abilities to keep one of are those of the kept card and the two 
 check('177g three of a kind: no list and nothing to click; more cards than the list holds: the kept one and the first eight', all(v is True for v in all177('fewG', 4)), all177('fewG', 4))
 check('177i the guide says it', "With more than three of a kind the box lists them: the open card is kept, and a click on a row changes which two are lost." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
 check('177h the show\'s small cards are the kept one and the two chosen', all(v is True for v in all177('showH', 1)), all177('showH', 1))
+
+# 178. THE BOX'S MERGE ASKS TWICE (0.1.1258). The player: "add another confirmation please on the final merge button".
+ds = fresh()
+ce178, cx178 = ds.eval, ds.execute
+def all178(name, n):
+    return [ce178('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx178('OFF178 = AR.MERGE_TWICE == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_COST = MERGE_COST; AR.MERGE_PICK = MERGE_PICK; AR.MERGE_WHICH = MERGE_WHICH; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD')
+cx178('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
+cx178(r"""
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function deck(...)
+    a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
+    local out = {}
+    for i, x in ipairs({ ... }) do
+        local c = AR.Add(a, { id = x[1], q = x[2] }, true)
+        c.gift, c.lv = x[3] or false, x[4] or 1
+        out[i] = c
+    end
+    return unpack(out)
+end
+SND = {}; AR.Sound = function(key) SND[#SND + 1] = key end
+function heard(key) local n = 0; for _, k in ipairs(SND) do if k == key then n = n + 1 end end; return n end
+function open(g2, g3)
+    local w, x, y, z = deck({ 10, 1, "maul", 1 }, { 10, 1, g2 or "maul", 1 }, { 10, 1, g3 or "maul", 2 }, { 10, 1, "maul", 3 })
+    S.state = "ready"; pin(w); AR:Refresh(); PG.merge.onClick(); SND = {}
+    return w, x, y, z, win.mbox
+end
+-- a. the switch off: the first press merges
+c1, c2, c3, c4, B = open(); B.go.onClick()
+knob = { OFF178 and MERGE_TWICE == true, #a.deck == 2 and (AR.TierOf(c1)) == 2 and B.shown == false and B.go.label == "Merge" and B.armed == nil }
+AR.MERGE_TWICE = MERGE_TWICE
+-- b. the first press asks, the second merges
+c1, c2, c3, c4, B = open(); l0 = B.go.label; B.go.onClick()
+twiceB = { l0 == "Merge" and B.go.label == "Click again" and B.armed == true and #a.deck == 4 and (AR.TierOf(c1)) == 1 and B.shown == true and B.of == c1.u and heard("pick") == 1 and heard("level") == 0 }
+B.go.onClick()
+twiceB[2] = #a.deck == 2 and (AR.TierOf(c1)) == 2 and B.shown == false and B.go.label == "Merge" and B.armed == nil and heard("level") == 1
+-- c. itself again once the mouse is gone, an ability is picked, another card is chosen to lose, or the box closes
+c1, c2, c3, c4, B = open("bolt", "mend"); B.go.onClick(); B.go.scripts.OnLeave(B.go)
+backC = { B.go.label == "Merge" and B.armed == nil and #a.deck == 4 and B.shown == true }
+B.go.onClick(); arm1 = B.armed == true; AR.MergePick("bolt"); backC[2] = arm1 and B.pick == "bolt" and B.go.label == "Merge" and B.armed == nil and #a.deck == 4
+B.go.onClick(); arm2 = B.armed == true; for _, r in ipairs(B.which.rows) do if r.shown and r.u == c4.u then r.scripts.OnClick(r) end end
+backC[3] = arm2 and S.mergeLose ~= nil and B.go.label == "Merge" and B.armed == nil and #a.deck == 4
+B.go.onClick(); arm3 = B.armed == true; B.back.onClick(); backC[4] = arm3 and B.shown == false and B.go.label == "Merge" and B.armed == nil and #a.deck == 4
+PG.merge.onClick(); B.go.onClick(); backC[5] = B.shown == true and B.armed == true and #a.deck == 4; B.go.onClick(); backC[6] = #a.deck == 2 and B.shown == false
+-- (pressed with no box up: nothing)
+n0 = #a.deck; AR.MergeGo(); backC[7] = #a.deck == n0 and B.shown == false and B.armed == nil and B.go.label == "Merge"
+""")
+check('178a the switch (AR.MERGE_TWICE), put away for the older checks: without it the box\'s Merge merges at the first press', all(v is True for v in all178('knob', 2)), all178('knob', 2))
+check('178b ("add another confirmation please on the final merge button"): the first press turns it into "Click again" and merges nothing; the second merges', all(v is True for v in all178('twiceB', 2)), all178('twiceB', 2))
+check('178c it is itself again once the mouse is gone, an ability is picked, another card is chosen to lose, or the box closes; with no box up a press does nothing', all(v is True for v in all178('backC', 7)), all178('backC', 7))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

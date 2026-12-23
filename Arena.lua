@@ -24156,8 +24156,14 @@ function AR.MergeBoxMake()
         if k.note.SetSpacing then k.note:SetSpacing(3) end
         k.back = ns.Pill(box, "Cancel", function() AR.MergeAskOff(true) end, { h = 22, pad = 12, font = 10 })
         k.back:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", Q.pad, Q.pad)
-        k.go = ns.Pill(box, "Merge", function() AR:MergeKeep(k.pick) end, { h = 22, pad = 12, font = 10, primary = true })
+        k.go = ns.Pill(box, "Merge", function() AR.MergeGo() end, { h = 22, pad = 12, font = 10, primary = true })
         k.go:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -Q.pad, Q.pad)
+        -- (asked twice, AR.MERGE_TWICE: itself again once the mouse is gone)
+        local leave = k.go:GetScript("OnLeave")
+        k.go:SetScript("OnLeave", function(self)
+            if leave then leave(self) end
+            if k.armed then AR.MergeGoArm(nil) end
+        end)
         -- (what changes and what is kept and lost, as a chart: AR.MERGE_CHART;
         -- where it can't be made, the lines)
         if AR.MERGE_CHART then
@@ -24187,6 +24193,36 @@ function AR.MergeBoxMake()
     k:Hide()
     return k
 end
+-- THE BOX'S MERGE ASKS TWICE (0.1.1258; `AR.MERGE_TWICE = nil`: it merges
+-- at the first press, as since 0.1.1242). The player, told that the box
+-- is the confirmation (the foot's Merge only opens it): "add another
+-- confirmation please on the final merge button". As the deck's other
+-- buttons that take something for good ask: the first press turns it
+-- into "Click again" and merges nothing, the second merges. It is itself
+-- again once the mouse is gone from it, an ability is picked or another
+-- card chosen to lose (what is asked has changed), or the box closes.
+AR.MERGE_TWICE = true
+function AR.MergeGoArm(on)
+    local k = win and win.mbox
+    if not k then return end
+    k.armed = on and true or nil
+    local b = k.go
+    if not b then return end
+    b:SetLabel(on and "Click again" or "Merge")
+    b:Repaint()
+end
+-- The box's Merge pressed.
+function AR.MergeGo()
+    local k = win and win.mbox
+    if not k or not k.of then return end
+    if AR.MERGE_TWICE and not k.armed then
+        AR.MergeGoArm(true)
+        AR.Sound("pick")
+        return
+    end
+    AR.MergeGoArm(nil)
+    AR:MergeKeep(k.pick)
+end
 -- The box shown for `card` and the abilities to choose among; false where
 -- it can't be.
 function AR.MergeAsk(card, gifts)
@@ -24202,6 +24238,8 @@ function AR.MergeAsk(card, gifts)
     local n = min(#gifts, #k.cards)
     local Q = k.card and AR.MERGE_ASK or nil
     if Q and k.of ~= card.u then k.pick = nil end
+    -- (what is asked is new or has changed: the button asks anew)
+    if k.armed then AR.MergeGoArm(nil) end
     local ok, err = pcall(function()
         if Q then
             local F = AR.MergeFacts(AR.Bank(), card, k.pick)
@@ -24291,6 +24329,7 @@ function AR.MergeAskOff(heard)
     k.of = nil
     -- (the choice of which two lives only while the box is up)
     S.mergeLose = nil
+    if k.armed then AR.MergeGoArm(nil) end
     k:Hide()
     if heard and was then AR.Sound("unseat") end
 end
