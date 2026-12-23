@@ -23824,14 +23824,27 @@ end
 -- none; nothing at all where none of them changes any. Not dimmed with
 -- the abilities not chosen: they are there to be compared. Layout, sizes
 -- and the two words: Claude's.
+-- MEASURED FROM THE CARD AS IT IS (0.1.1254). The player, with three
+-- pictures of a card whose own ability is a healing: "are these
+-- measurements accurate? the Howl "keep" has a ton of apparent stat
+-- increases on merge, but below it reads "no change". Oath has a few stat
+-- changes below, but there's no mention of it in the stat changes to the
+-- right of the card". Accurate, and measured from two places: the lines
+-- beside the card from the card as it is (which HAS its ability's change
+-- in it), the lines under an ability from a card with no such ability.
+-- So keeping the ability it has read as changes underneath and none
+-- beside, and giving it up the other way round. Now both are measured from
+-- the card as it is: the lines under an ability are the stat lines the
+-- chart shows once that ability is chosen. And each ability's lines run
+-- from the top with no gaps (a stat on one height across the abilities
+-- left empty rows in the middle of a list).
 AR.MERGE_COST = { gap = 5, row = 12, icon = 10, mid = 2, font = 9 }
 function AR.MergeCost(F, d)
     local out = {}
-    if type(F) ~= "table" or type(F.card) ~= "table" or not str(d) then return out end
+    if type(F) ~= "table" or type(F.card) ~= "table" or type(F.of) ~= "table" or not str(d) then return out end
     local c = F.card
     local was = c.gift
-    c.gift = false
-    local ok0, base = pcall(AR.OfCard, c, AR.scale or 1)
+    local ok0, base = pcall(AR.OfCard, F.of, AR.scale or 1)
     c.gift = d
     local ok1, with = pcall(AR.OfCard, c, AR.scale or 1)
     c.gift = was
@@ -23867,30 +23880,24 @@ end
 function AR.MergeCostFill(k, F, gifts, n, x0, top)
     local Q, C, cost = AR.MERGE_ASK, AR.MERGE_COST, k.cost
     if not cost then return 0 end
-    local lists, any = {}, {}
+    local lists, most = {}, 0
     if F and C and n >= 2 then
         for i = 1, n do
             lists[i] = AR.MergeCost(F, gifts[i].d)
-            for _, e in ipairs(lists[i]) do any[e.key] = true end
+            most = max(most, #lists[i])
         end
     end
-    local order = {}
-    for _, key in ipairs(AR.STATS) do
-        if any[key] then order[#order + 1] = key end
-    end
     for i, col in ipairs(cost.cols) do
-        local L = #order > 0 and lists[i] or nil
+        local L = most > 0 and lists[i] or nil
         local cx = L and (x0 + (i - 1) * (AC_W + Q.gap) + AC_W / 2) or 0
-        local by = {}
-        for _, e in ipairs(L or {}) do by[e.key] = e.d end
         col.none:SetShown(L ~= nil and #L == 0)
         if L and #L == 0 then
             col.none:ClearAllPoints()
             col.none:SetPoint("CENTER", k.box, "TOPLEFT", cx, -(top + C.gap + C.row / 2))
         end
         for r, R in ipairs(col.rows) do
-            local key = order[r]
-            local d = L and key and by[key] or nil
+            local e = L and L[r] or nil
+            local key, d = e and e.key, e and e.d or nil
             R.icon:SetShown(d ~= nil)
             R.n:SetShown(d ~= nil)
             if d then
@@ -23908,7 +23915,7 @@ function AR.MergeCostFill(k, F, gifts, n, x0, top)
             end
         end
     end
-    return #order > 0 and (C.gap + #order * C.row) or 0
+    return most > 0 and (C.gap + most * C.row) or 0
 end
 -- (an ability in the box is picked: the box says the merge anew)
 function AR.MergePick(d)
