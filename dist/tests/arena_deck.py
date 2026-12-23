@@ -815,11 +815,11 @@ check('7n the deck as listed: in the order found, a spent card in its place', al
 
 # 8. Finding cards.
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); PRINTS = {}; AR.ABIL_DROP = { kill = 0 }')
-ex('k1 = AR.KillRoll(10, fixed(0.5)); k2 = AR.KillRoll(10, fixed(1 / 35)); k3 = AR.KillRoll(10, fixed(1 / 35 - 0.001))')
-check('8a a kill is a chance of one in thirty-five (one in fifty at first; "for a collection game this seems just a little undertuned", and of the numbers offered: "1 in 30"; then: "set kill to 1 in 35 please for normal kills")', ev('AR.DROP.kill') == 1 / 35 and ev('k1') is None and ev('k2') is None and ev('k3.id') == 10 and ev('a.rolls') == 3 and ev('a.found') == 1 and ev('#a.deck') == 1 and ev('k3.lv') == 1 and ev('k3.q') is None)
+ex('k1 = AR.KillRoll(10, fixed(0.5)); k2 = AR.KillRoll(10, fixed(1 / 40)); k3 = AR.KillRoll(10, fixed(1 / 40 - 0.001))')
+check('8a a kill is a chance of one in forty (one in fifty at first; "for a collection game this seems just a little undertuned", and of the numbers offered: "1 in 30"; then: "set kill to 1 in 35 please for normal kills"; then, with the bonus for a settled entry: "let\'s switch the 1 in 35 baseline to 1 in 40")', ev('AR.DROP.kill') == 1 / 40 and ev('k1') is None and ev('k2') is None and ev('k3.id') == 10 and ev('a.rolls') == 3 and ev('a.found') == 1 and ev('#a.deck') == 1 and ev('k3.lv') == 1 and ev('k3.q') is None)
 check('8b and a find is said, with its tier', ev('#PRINTS') == 1 and 'Wolf' in ev('PRINTS[1]') and '/men curios' in ev('PRINTS[1]') and 'Common' in ev('PRINTS[1]'), ev('PRINTS[1]'))
 ex('e1 = AR.KillRoll(17, fixed(1 / 30)); e2 = AR.KillRoll(17, fixed(1 / 30 - 0.001)); e3 = AR.KillRoll(19, fixed(1 / 3 - 0.001)); e4 = AR.KillRoll(19, fixed(1 / 3))')
-check('8c an elite is found one time in thirty (a little more often than a normal kill since "1 in 35 ... for normal kills") and is Uncommon at least; a rare spawn one time in three (one in twelve at first, then one in four; "25% to get a rare spawn\'s card should move up to 1/3"), a rare elite the same, Rare at least; a boss as it was', ev('AR.FIND.elite.chance') == 1 / 30 and ev('AR.FIND.rare.chance') == 1 / 3 and ev('AR.FIND.rareelite.chance') == 1 / 3 and ev('AR.FIND.worldboss.chance') == 1 / 6 and ev('e1') is None and ev('e2.id') == 17 and ev('e2.q') == 2 and ev('e3.id') == 19 and ev('e3.q') == 3 and ev('e4') is None)
+check('8c an elite is found one time in thirty (more often than a normal kill, which is one in forty) and is Uncommon at least; a rare spawn one time in three (one in twelve at first, then one in four; "25% to get a rare spawn\'s card should move up to 1/3"), a rare elite the same, Rare at least; a boss as it was', ev('AR.FIND.elite.chance') == 1 / 30 and ev('AR.FIND.rare.chance') == 1 / 3 and ev('AR.FIND.rareelite.chance') == 1 / 3 and ev('AR.FIND.worldboss.chance') == 1 / 6 and ev('e1') is None and ev('e2.id') == 17 and ev('e2.q') == 2 and ev('e3.id') == 19 and ev('e3.q') == 3 and ev('e4') is None)
 check('8c2 whose card it is in a group, and the tiers\' shares, are as they were before the chances were halved', ev('AR.DROP.friend') == 0.25 and [ev('AR.TIERS[%d].share' % q) for q in (1, 2, 3, 4, 5)] == [0.60, 0.27, 0.10, 0.027, 0.003])
 ex('rolls = a.rolls; n1 = AR.KillRoll(30, fixed(0)); n2 = AR.KillRoll(-5, fixed(0)); n3 = AR.KillRoll(999, fixed(0)); n4 = AR.KillRoll(nil, fixed(0))')
 check('8d no card and no chance counted for what can\'t be a creature\'s card', ev('n1') is None and ev('n2') is None and ev('n3') is None and ev('n4') is None and ev('a.rolls == rolls'))
@@ -836,7 +836,7 @@ check('8i the next day it is a chance again, and yesterday\'s are forgotten', ev
 ex('t7 = AR.TalkRoll(10, fixed(0)); t8 = AR.TalkRoll(999, fixed(0))')
 check('8j a creature talked to can be a card too; nobody known, none', ev('t7.id') == 10 and ev('t8') is None)
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); math.randomseed(7); for i = 1, 3000 do AR.KillRoll(10) end')
-check('8k by the game\'s own dice: about one in thirty-five', 58 <= ev('a.found') <= 118 and ev('a.rolls') == 3000, ev('a.found'))
+check('8k by the game\'s own dice: about one in forty', 50 <= ev('a.found') <= 100 and ev('a.rolls') == 3000, ev('a.found'))
 ex('MinimalUIDB.arena = nil; a = AR.Bank(); local old = math.random; math.random = function() return 0 end; KILL(12, 11); TALK(30, "vendor"); KILL(30); math.random = old')
 check('8l the bestiary\'s word of a kill or a talk is what rolls', ev('#a.deck') == 2 and ev('a.deck[1].id') == 12 and ev('a.deck[2].id') == 30 and ev('a.rolls') == 2)
 
@@ -3370,7 +3370,7 @@ check('25h an ability levels by itself, by every USE of it in a fight (0.1.1018;
 ax('PRINTS = {}; nA, nD, rl = #a.abils, #a.deck, a.rolls; kc, ki = AR.KillRoll(10, fixed(0.5, 1 / 30 - 0.001, 0.999)); told = PRINTS[#PRINTS]; kc2, ki2 = AR.KillRoll(10, fixed(0.5, 1 / 30)); kc3, ki3 = AR.KillRoll(10, fixed(0.5, 0, 0)); kc4, ki4 = AR.KillRoll(10, fixed(0.5, 0, 0.126)); pool10 = AR.AbilPool(AR.Fighter(10, 1))')
 check('25i a kill throws for an ability apart from its throw for a card (one in thirty; one in ten of an elite, one in three of a rare, one in two of a world boss): any of the hundred, whatever the creature (the throw after the chance says whether it is one of the schools the creature leans to: 26r); it is said in the chat, and no card comes with it',
       ae('kc') is None and ae('ki.d') == 'carapace' and ae('ki.lv') == 1 and ae('told') == 'An ability! Carapace. (/men curios)' and ae('ki2') is None and ae('#pool10') > 8 and ae('ki3.d') == ae('pool10[1]') and ae('ki4.d') == ae('pool10[math.floor(0.126 * #pool10) + 1]') and ae('#a.abils') == ae('nA') + 3 and ae('#a.deck') == ae('nD') and ae('a.rolls') == ae('rl') + 4
-      and ae('AR.ABIL_DROP.kill') == 1 / 30 and ae('AR.ABIL_DROP.elite') == 1 / 10 and ae('AR.ABIL_DROP.rare') == 1 / 3 and ae('AR.ABIL_DROP.rareelite') == 1 / 3 and ae('AR.ABIL_DROP.worldboss') == 1 / 2 and ae('AR.DROP.kill') == 1 / 35, (ae('told'), ae('ki4.d')))
+      and ae('AR.ABIL_DROP.kill') == 1 / 30 and ae('AR.ABIL_DROP.elite') == 1 / 10 and ae('AR.ABIL_DROP.rare') == 1 / 3 and ae('AR.ABIL_DROP.rareelite') == 1 / 3 and ae('AR.ABIL_DROP.worldboss') == 1 / 2 and ae('AR.DROP.kill') == 1 / 40, (ae('told'), ae('ki4.d')))
 # on the page and in the tray
 ax('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; C = AR.Cards; TL = AR.Tiles; RW = AR.Rows; a = AR.Bank(); LY = AR.Layout; TR = win.tray; TC = TR.cards; C[1].scripts.OnClick(C[1]); pg = win.page; SL = pg.aslots; OW = pg.aown; c1 = S.cards[1]; f1 = AR.OfCard(c1, 1); nS = AR.AbilSlots(c1, f1)')
 ax('''
@@ -16297,15 +16297,24 @@ k1.label = "Stabby"; k2.lv = 2; for _, c in ipairs(a.deck) do c.st, c.sr = nil, 
 a.meet = nil; a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); AR.Seat(a, k3.u); S.state = "ready"; S.paused = nil; AR:Refresh(); scouted = AR:Scout()
 metLv = type(a.meet) == "table" and a.meet.lv or nil; pips0 = AR.Pips(k1) .. "," .. AR.Pips(k2) .. "," .. AR.Pips(k3); names = { "Stabby", "Friend One", S.boss.name, c1.n }
 for _, f in ipairs(S.party) do names[#names + 1] = f.name end
-AR:Fight(); res = S.result; F = last(); LG = MinimalUIDB.arenalog; cast0 = S.cast and math.floor(S.cast.win * 100 + 0.5) or nil
+AR:Fight(); res = S.result; F = last(); LG = MinimalUIDB.arenalog; S.party0, S.boss0, S.cards0 = S.party, S.boss, S.cards; foe1 = (AR.FoesOf(S.boss) or {})[1].name; cast0 = S.cast and math.floor(S.cast.win * 100 + 0.5) or nil
 fightC = { F.k == "fight" and F.out == res.out and F.r == res.rounds and F.n == LG.n and LG.list[#LG.list].out == F.out, F.pips == pips0 and F.lv == "1,2,1" and metLv ~= nil and F.zl == metLv and cast0 ~= nil and F.cast == cast0,
   F.xp == S.xp and type(F.pl) == "number", cnt("fight: " .. tostring(res.out)) == 1 }
 AR:Finish()
--- d. NO NAME IS KEPT
-function strings(t, out) for k, v in pairs(t) do if type(v) == "table" then strings(v, out) elseif type(v) == "string" then out[#out + 1] = v end; if type(k) == "string" then out[#out + 1] = k end end; return out end
-all = strings(MinimalUIDB.arenadata, {}); leak = nil
-for _, s in ipairs(all) do for _, nm in ipairs(names) do if type(nm) == "string" and nm ~= "" and s:find(nm, 1, true) then leak = nm end end end
-nameD = { leak == nil and #all > 20 and #names >= 5 }
+-- d. NAMES ARE KEPT HERE (0.1.1226: "please keep names in the logs so we don't end up having useless data if i ask questions about specific cards"): each card's own number, its name and the name given it, in the fight's record; an enemy's name; the found card's note
+RL = LG.list[#LG.list]; byU = {}; for _, r in ipairs(RL.p) do if r.u then byU[r.u] = r end end
+nameD = { byU[k1.u] ~= nil and byU[k1.u].n == k1.n and type(k1.n) == "string" and k1.n ~= "" and byU[k1.u].lb == "Stabby" and byU[k1.u].id == 103,
+  byU[k2.u] ~= nil and byU[k2.u].n == k2.n and byU[k2.u].lb == nil and byU[k2.u].lv == 2, byU[k3.u] ~= nil and byU[k3.u].n == "Friend One" and byU[k3.u].pc == "PRIEST",
+  #RL.e > 0 and type(RL.e[1].n) == "string" and RL.e[1].n == foe1, N1.u == c1.u and N1.n == c1.n and c1.u ~= nil }
+-- (a card given up or offered leaves a note that says which)
+g1 = AR.Add(a, { id = 104 }, true); g1.label = "Goner"; g1u, g1n = g1.u, g1.n; goneOk = AR.Spend(a, g1u) ~= nil; G = last()
+nameD[6] = goneOk and G.k == "card gone" and G.what == "given up" and G.u == g1u and G.n == g1n and G.lb == "Goner" and G.id == 104 and G.lv == 1 and type(G.q) == "number"
+g2 = AR.Add(a, { id = 104 }, true); n0g = #MinimalUIDB.arenadata.list; AR.Offer(a, g2.u); nameD[7] = #MinimalUIDB.arenadata.list == n0g + 1 and last().what == "offered" and last().u == g2.u
+-- (with the switch off, and on a tester's machine, none)
+AR.DATA.names = nil; r3 = AR.RecordOf(S.party0, S.boss0, res, { cards = S.cards0 }); offD = { AR.DataNamed(k1) == nil and r3 ~= nil and r3.p[1].u == nil and r3.p[1].n == nil and r3.p[1].lb == nil and r3.e[1].n == nil and r3.p[1].lv ~= nil }
+AR.DataGone("given up", g1); offD[2] = last().k == "card gone" and last().u == nil and last().n == nil and last().lb == nil and last().id == 104
+AR.DATA.names = true; offD[3] = AR.DataNamed(k1).u == k1.u; MinimalUIDB.features = nil; offD[4] = AR.DataNamed(k1) == nil and AR.DataGone("given up", g1) == nil
+r4 = AR.RecordOf(S.party0, S.boss0, res, { cards = S.cards0 }); offD[5] = r4.p[1].u == nil and r4.p[1].n == nil and r4.e[1].n == nil; MinimalUIDB.features = { arena = true }
 -- e. the counts by the build, the list no longer than the most; the rest of what is counted
 ns.version = "0.1.other"; AR.KillRoll(103, K(0.999)); byE = { cnt("card throw: kill") == 1 and MinimalUIDB.arenadata.n["0.1.test"]["card throw: kill"] == 2 }
 MOST = AR.DATA.most; AR.DATA.most = 3; all0 = MinimalUIDB.arenadata.all; for i = 1, 5 do AR.DataNote("x", { i = i }) end
@@ -16326,7 +16335,10 @@ check('163b ON THE PLAYER\'S ("add whatever logging you need to my machine only"
       all(v is True for v in all163('onB', 5)), (all163('onB', 5), ce163('N1.what'), ce163('N1.how'), ce163('cnt("card throw: kill")'), ce163('MinimalUIDB.arenadata.all')))
 check('163c A FIGHT SETTLED LEAVES WHAT IT PAID, by the fight record\'s own number: how it ended and in how many rounds, each card\'s vigor and level going in, the meeting\'s level, what was foretold, the xp paid; counted by how it ended',
       all(v is True for v in all163('fightC', 4)), (all163('fightC', 4), ce163('scouted'), ce163('metLv'), ce163('F.zl'), ce163('F.pips'), ce163('pips0'), ce163('F.lv'), ce163('F.n'), ce163('F.out')))
-check('163d NO NAME IS KEPT: not a card\'s, not a label, not a player\'s, not an enemy\'s', ce163('nameD[1]') is True, (ce163('leak'), ce163('#all')))
+check('163d NAMES ARE KEPT ON THE PLAYER\'S MACHINE ("please keep names in the logs"): each card\'s row in the fight record carries the card\'s own number, its name and the name given it; an enemy\'s row its name; a found card\'s note the same; a card given up or offered leaves a note that says which',
+      all(v is True for v in all163('nameD', 7)), (all163('nameD', 7), ce163('goneOk'), ce163('G.k'), ce163('#RL.e')))
+check('163d2 with `names` off none is kept, and none on a tester\'s machine whatever the switch says',
+      all(v is True for v in all163('offD', 5)), all163('offD', 5))
 check('163e counted by the build; the list no longer than the most, the oldest dropped; the test pill, a meeting left before the fight and an expedition\'s end are kept too',
       all(v is True for v in all163('byE', 4)) and ce163('okRun') is True, (all163('byE', 4), ce163('okRun'), ce163('RN.k')))
 check('163f a fault in the keeping costs the note, never the find; with the switch off nothing is kept; with `own` off it is kept on every machine',
@@ -16385,6 +16397,74 @@ check('164e at the table the part reaches the settling and both of the win\'s th
 check('164f the level menu says it beforehand: "no reward" at a level four under the highest card, "less reward" at two and three under, nothing where all is paid; the switch off: the level alone',
       ce164('menuE[1]').startswith('Level 1  no reward|Level 2  less reward|Level 3  less reward|Level 4|Level 5') and ce164('menuE[2]') == 'Level 1', (ce164('menuE[1]'), ce164('menuE[2]')))
 check('164g the guide says it', "A party whose highest card is two or more levels above the level chosen earns less xp and finds less there, and nothing at four above." in G164, None)
+
+# 165. A CREATURE WHOSE HEALTH THE BESTIARY HAS SETTLED IS FOUND MORE OFTEN (0.1.1226). The player: "what do you think about "completing" a bestiary entry for a mob, increasing (slightly) the chances of finding a card for that specific mob? "completing" meaning getting solid HP numbers (removing the ~)", then: "build the card-change bonus, but let's switch the 1 in 35 baseline to 1 in 40."
+dr = fresh()
+ce165, cx165 = dr.eval, dr.execute
+def all165(name, n):
+    return [ce165('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx165("""
+AR.KILL_ALSO = nil; ns.version = "0.1.test"; MinimalUIDB.arena = nil; a = AR.Bank(); BK = MinimalUIDB.bestiary
+function K(v) return function() return v end end
+function near(x, y) return math.abs(x - y) < 1e-9 end
+-- a. the knobs
+knobA = { type(AR.STUDIED) == "table" and AR.STUDIED.by == 1.25 and AR.STUDIED.n == 3 and AR.STUDIED.elite == true, AR.DROP.kill == 1 / 40 and AR.FIND.elite.chance == 1 / 30 }
+-- b. SETTLED, as the bestiary tells it: a lowest and a highest level, and for every level between a figure given outright or one from three kills or more
+HS = AR.HealthSettled
+ruleB = { HS({ lo = 8, hi = 10, hp = { [10] = 200 } }) == false, HS({ lo = 9, hi = 9, he = { [9] = 150 }, hn = { [9] = 2 } }) == false, HS({ lo = 9, hi = 9, he = { [9] = 150 }, hn = { [9] = 3 } }) == true,
+  HS({ lo = 9, hi = 9, hp = { [9] = 150 } }) == true, HS({ lo = 8, hi = 10, hp = { [10] = 200 }, he = { [8] = 150, [9] = 170 }, hn = { [8] = 3, [9] = 5 } }) == true,
+  HS({ lo = 8, hi = 10, hp = { [10] = 200 }, he = { [8] = 150, [9] = 170 }, hn = { [8] = 3 } }) == false, HS({ hi = 10, hp = { [10] = 200 } }) == false, HS({ lo = 9, hi = 9, he = { [9] = 150 } }) == false,
+  HS({ lo = 9, hi = 9, he = { [8] = 150, [10] = 150 }, hn = { [8] = 9, [10] = 9 } }) == false, HS(nil) == false and HS("x") == false and HS({}) == false and HS({ lo = 10, hi = 8, hp = { [8] = 1, [9] = 1, [10] = 1 } }) == false }
+-- c. THE CHANCE: a normal creature's a quarter more (1 in 40 to 1 in 32), and only that creature's
+c0, u0 = AR.KillChance(a, 10, AR.Fighter(10, 1)); notYet = a.studied == nil or a.studied[10] == nil
+BK[10].he = { [8] = 150, [9] = 170 }; BK[10].hn = { [8] = 3, [9] = 3 }
+c1, u1 = AR.KillChance(a, 10, AR.Fighter(10, 1)); c2, u2 = AR.KillChance(a, 11, AR.Fighter(11, 1))
+chanceC = { near(c0, 1 / 40) and u0 == false and notYet, near(c1, 1 / 32) and u1 == true and a.studied[10] == true, near(c2, 1 / 40) and u2 == false and a.studied[11] == nil }
+m1 = AR.KillRoll(11, K(0.03)); m2 = AR.KillRoll(10, K(1 / 32)); m3 = AR.KillRoll(10, K(0.03))
+chanceC[4] = m1 == nil and m2 == nil and m3 ~= nil and m3.id == 10
+-- d. ONCE SETTLED, FOR GOOD: a level met later brings the "~" back in the bestiary and takes nothing here; another deck has not had it
+BK[10].hi = 11; c3, u3 = AR.KillChance(a, 10, AR.Fighter(10, 1)); latchD = { HS(BK[10]) == false and near(c3, 1 / 32) and u3 == true }
+kept = MinimalUIDB.arena; MinimalUIDB.arena = nil; b = AR.Bank(); c4, u4 = AR.KillChance(b, 10, AR.Fighter(10, 1)); latchD[2] = b ~= a and near(c4, 1 / 40) and u4 == false
+MinimalUIDB.arena = kept; a = AR.Bank(); latchD[3] = a.studied[10] == true; BK[10].hi = 10
+-- e. an ELITE the same (1 in 30 to 1 in 24), unless `elite` is off; a RARE'S and a BOSS'S are theirs as they are; a talk is a talk
+BK[17].lo = 12; BK[17].hp = { [12] = 900 }; ce1, ue1 = AR.KillChance(a, 17, AR.Fighter(17, 1))
+AR.STUDIED.elite = nil; ce2, ue2 = AR.KillChance(a, 17, AR.Fighter(17, 1)); AR.STUDIED.elite = true
+BK[19].lo = 10; BK[19].hp = { [10] = 400 }; cr, ur = AR.KillChance(a, 19, AR.Fighter(19, 1)); f19 = AR.Fighter(19, 1)
+rankE = { f19.rank == "rare" and AR.Fighter(17, 1).rank == "elite", near(ce1, 1 / 24) and ue1 == true, near(ce2, 1 / 30) and ue2 == false, near(cr, 1 / 3) and ur == false and a.studied[19] == nil }
+a.talked = {}; tk = AR.TalkRoll(10, K(0.024)); rankE[5] = tk == nil
+-- f. the record as the bestiary SHOWS it (what others shared with it); a fault there falls back on the book
+VIEW = ns.Bestiary.view; ns.Bestiary.view = function(id) if id == 11 then return { n = "Kobold", lo = 9, hi = 9, t = "Humanoid", ag = 1, hp = { [9] = 150 } } end; return VIEW(id) end
+cv, uv = AR.KillChance(a, 11, AR.Fighter(11, 1)); viewF = { near(cv, 1 / 32) and uv == true }
+ns.Bestiary.view = function() error("no") end; BK[13].lo = 10; cb, ub = AR.KillChance(a, 13, { }); viewF[2] = near(cb, 1 / 32) and ub == true; ns.Bestiary.view = VIEW
+-- g. COUNTED on the player's machine: a throw at the raised chance by itself, and the note says so
+MinimalUIDB.features = { arena = true }
+function cnt(k) local d = MinimalUIDB.arenadata; local t = d and d.n[tostring(ns.version)]; return t and t[k] or 0 end
+function last() local d = MinimalUIDB.arenadata; return d and d.list[#d.list] or {} end
+d1 = AR.KillRoll(10, K(0)); N1 = last(); AR.KillRoll(10, K(0.999)); d2 = AR.KillRoll(12, K(0)); N2 = last()
+dataG = { cnt("settled throw: kill") == 2 and cnt("settled found: kill") == 1 and cnt("card throw: kill") == 3 and cnt("card found: kill") == 2, N1.up == true and N1.id == 10, N2.up == nil and N2.id == 12 and d1 ~= nil and d2 ~= nil }
+MinimalUIDB.features = nil
+-- h. THE SWITCH: off, none of it
+STUDIED = AR.STUDIED; AR.STUDIED = nil; co, uo = AR.KillChance(a, 10, AR.Fighter(10, 1))
+offH = { near(co, 1 / 40) and uo == false and AR.Studied(a, 10) == false and HS({ lo = 9, hi = 9, hp = { [9] = 150 } }) == false, AR.KillRoll(10, K(0.03)) == nil and AR.KillRoll(10, K(0.024)) ~= nil }
+AR.STUDIED = STUDIED
+""")
+check('165a the knobs: a quarter more, three kills for a figure, elites with it; a normal kill one in forty',
+      all(v is True for v in all165('knobA', 2)), all165('knobA', 2))
+check('165b SETTLED, as the bestiary tells it ("getting solid HP numbers (removing the ~)"): a lowest and a highest level, and for every level between a figure given outright or one from three kills or more; a level outside them is not asked; nothing of nothing',
+      all(v is True for v in all165('ruleB', 10)), all165('ruleB', 10))
+check('165c A SETTLED CREATURE IS FOUND A QUARTER MORE OFTEN: one in thirty-two where another is one in forty, and the throw is made against it',
+      all(v is True for v in all165('chanceC', 4)), (all165('chanceC', 4), ce165('c0'), ce165('c1'), ce165('c2')))
+check('165d ONCE SETTLED, FOR GOOD in that deck: a level met later brings the "~" back in the bestiary and takes nothing away here; another deck has not had it',
+      all(v is True for v in all165('latchD', 3)), (all165('latchD', 3), ce165('c3'), ce165('c4')))
+check('165e an elite the same (one in thirty to one in twenty-four) unless `elite` is off; a rare\'s and a boss\'s chance is theirs as it is; a talk is not a kill',
+      all(v is True for v in all165('rankE', 5)), (all165('rankE', 5), ce165('ce1'), ce165('ce2'), ce165('cr'), ce165('f19.rank')))
+check('165f read off the record as the bestiary shows it; a fault there falls back on the saved book',
+      all(v is True for v in all165('viewF', 2)), (all165('viewF', 2), ce165('cv'), ce165('cb')))
+check('165g counted on the player\'s machine: a throw at the raised chance by itself, a find the same, and the found card\'s note says so',
+      all(v is True for v in all165('dataG', 3)), (all165('dataG', 3), ce165('cnt("settled throw: kill")'), ce165('cnt("card throw: kill")')))
+check('165h with the switch off none of it: one in forty whatever the bestiary knows',
+      all(v is True for v in all165('offH', 2)), all165('offH', 2))
+check('165i the guide says it', "Cards are rare finds from kills, talks and groups. A creature whose Health in the bestiary has no ~ before it is found a little more often." in G164, None)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -256,7 +256,10 @@ AR.TIERS = {
 -- to 1 in 35 please for normal kills". An ELITE stays at 1 in 30 (read
 -- from "for normal kills": Claude's reading), so it is no longer found
 -- "as often as anything" but a little more often.
-AR.DROP = { kill = 1 / 35, talk = 1 / 45, friend = 0.25 }
+-- A NORMAL KILL 1 IN 40 (0.1.1226). The player, building the bonus below:
+-- "let's switch the 1 in 35 baseline to 1 in 40. still tuning it to feel
+-- right." The elite stays at 1 in 30 as before (Claude's reading).
+AR.DROP = { kill = 1 / 40, talk = 1 / 45, friend = 0.25 }
 -- A RARE SPAWN: 1 in 4 (0.1.978; 1 in 12 before). The player: "let's
 -- make rare spawns have a 25% card drop chance". A rare elite is a rare
 -- spawn too and goes with it (Claude's reading). NOT asked and not
@@ -6603,7 +6606,8 @@ end
 -- their levels, its weapon) and how it came out (health left, fallen, its
 -- damage, what it took, prevented and healed, its share of the report's
 -- score); each enemy the same, shorter. NO NAME IS KEPT: not a card's, not
--- a label, not a player's. Read from the saved file after a reload or a
+-- a label, not a player's (but on the player's own machine, since
+-- 0.1.1226: AR.DATA's `names`). Read from the saved file after a reload or a
 -- logout (the game writes it only then). What is kept and how much are
 -- this thread's.
 AR.RECORD = { most = 300 }
@@ -6629,6 +6633,9 @@ function AR.RecordOf(party, boss, res, with)
             gone = (type(res.left) == "table" and res.left[i]) and true or nil,
             d = whole(row.did or row.dealt), tk = whole(row.soaked or row.taken), pv = whole(row.prevented), hl = whole(row.healed),
             sc = plain(row.share) and floor(row.share * 100 + 0.5) or nil }
+        -- (the card's own number and names, on the player's machine: AR.DATA)
+        local nm = AR.DATA and AR.DataNamed(type(with.cards) == "table" and with.cards[i] or nil, f) or nil
+        if nm then rec.p[i].u, rec.p[i].n, rec.p[i].lb = nm.u, nm.n, nm.lb end
     end
     -- (the enemies: those there at first, then those who joined; what each
     -- had left is the last the fight said of it)
@@ -6647,7 +6654,8 @@ function AR.RecordOf(party, boss, res, with)
         local there = j <= here or (type(res.max) == "table" and res.max[i] ~= nil)
         if there then
             rec.e[#rec.e + 1] = { id = f.id, lv = f.mlv or f.lvl, rank = f.rank, hp = f.hp, atk = f.atk, sp = f.spell, row = f.row == "back" and "b" or "f",
-                left = fell[i] and 0 or whole(left[i] or f.hp), fell = fell[i] or nil, aid = j > here and true or nil }
+                left = fell[i] and 0 or whole(left[i] or f.hp), fell = fell[i] or nil, aid = j > here and true or nil,
+                n = (AR.DATA and AR.DataNamed(nil, f) or {}).n }
         end
     end
     return rec
@@ -6690,10 +6698,39 @@ end
 --       (levels gained, by card), spent (cards out of vigor after), grew
 --       (abilities that rose), abil and arm (what the win gave), run;
 --     "run start": zi, size;  "run end": how, zi, step, deep, won.
--- NO NAME IS KEPT, as in the fight record. Every call is made under pcall:
--- a fault in the keeping costs the note, never the game. What is kept and
--- how much: Claude's.
-AR.DATA = { own = true, most = 2000 }
+-- Every call is made under pcall: a fault in the keeping costs the note,
+-- never the game. What is kept and how much: Claude's.
+-- NAMES ARE KEPT, ON THE PLAYER'S OWN MACHINE (0.1.1226; `names = nil`: none
+-- anywhere, as until then). The player: "please keep names in the logs so
+-- we don't end up having useless data if i ask questions about specific
+-- cards." A record that says "creature 103, level 4" cannot answer a
+-- question asked by a card's name. So where AR.DataOn() says the machine is
+-- the player's, a card's row in the fight record and its note here carry
+-- `u` (the card's own number in the deck: one card through all its
+-- fights), `n` (its creature's name, or the player's for a player's card)
+-- and `lb` (the name the player gave it); an enemy's row carries `n`; and
+-- a card given up or offered leaves a note "card gone" (what, id | pc, q,
+-- lv, and the same three). ON A TESTER'S MACHINE NO NAME IS KEPT, as
+-- before: that it is the player's machine only is Claude's pick.
+AR.DATA = { own = true, most = 2000, names = true }
+function AR.DataNamed(card, f)
+    if not AR.DataOn() or not AR.DATA.names then return nil end
+    local out = {}
+    if type(card) == "table" then
+        out.u = card.u
+        out.n = (type(card.pc) == "table" and str(card.pc.n)) and card.pc.n or (str(card.n) and card.n or nil)
+        out.lb = str(card.label) and card.label or nil
+    end
+    if not out.n and type(f) == "table" and str(f.name) then out.n = f.name end
+    return out
+end
+-- A card that left the deck by the player's own hand.
+function AR.DataGone(what, card)
+    if not AR.DataOn() or type(card) ~= "table" then return nil end
+    local nm = AR.DataNamed(card) or {}
+    return AR.DataNote("card gone", { what = what, id = (not card.pc) and card.id or nil, pc = type(card.pc) == "table" and card.pc.c or nil,
+        q = (AR.TierOf(card)), lv = plain(card.lv) and card.lv or 1, u = nm.u, n = nm.n, lb = nm.lb })
+end
 function AR.DataOn()
     local D = AR.DATA
     if type(D) ~= "table" then return false end
@@ -6730,14 +6767,19 @@ function AR.DataNote(k, t)
     return t
 end
 -- A throw for a card, of the kind `what`; `card`: what it found.
-function AR.DataThrow(what, card, f)
+function AR.DataThrow(what, card, f, up)
     if not AR.DataOn() then return nil end
     what = tostring(what)
     AR.DataCount("card throw: " .. what)
+    -- (a throw at the raised chance is counted again by itself: AR.STUDIED)
+    if up then AR.DataCount("settled throw: " .. what) end
     if type(card) ~= "table" then return nil end
     AR.DataCount("card found: " .. what)
+    if up then AR.DataCount("settled found: " .. what) end
+    local nm = AR.DataNamed(card, f) or {}
     return AR.DataNote("card", { how = str(card.how) and card.how or nil, what = what, id = card.id, pc = type(card.pc) == "table" and card.pc.c or nil,
-        q = (AR.TierOf(card)), lvl = type(f) == "table" and f.lvl or nil, z = str(card.at) and card.at or nil, gift = str(card.gift) and card.gift or nil })
+        q = (AR.TierOf(card)), lvl = type(f) == "table" and f.lvl or nil, z = str(card.at) and card.at or nil, gift = str(card.gift) and card.gift or nil,
+        u = nm.u, n = nm.n, up = up and true or nil })
 end
 -- Each card's vigor and level as a fight begins, and the party's level.
 function AR.DataBefore(cards, party)
@@ -6905,6 +6947,7 @@ function AR.Spend(a, u)
     a.pts = a.pts + got
     a.folded = a.folded + 1
     pcall(AR.DataCount, "card given up")
+    pcall(AR.DataGone, "given up", card)
     return got, twin, xp, rose
 end
 -- A card given up for luck. Returns the lucky finds it gave, or nil.
@@ -6918,6 +6961,7 @@ function AR.Offer(a, u)
     takeOut(a, card)
     a.luck, a.offered = a.luck + luck, a.offered + 1
     pcall(AR.DataCount, "card offered")
+    pcall(AR.DataGone, "offered", card)
     return luck
 end
 -- What a card came with: its abilities, less what is slotted on it.
@@ -7240,9 +7284,68 @@ function AR.WinArm(a, result, p, roll, part)
     got = got or by[low]
     return AR.ArmNew(a, got[min(#got, floor(roll() * #got) + 1)])
 end
+-- A CREATURE WHOSE HEALTH THE BESTIARY HAS SETTLED IS FOUND MORE OFTEN
+-- (0.1.1226; `AR.STUDIED = nil`: none of it). The player: "what do you
+-- think about "completing" a bestiary entry for a mob, increasing
+-- (slightly) the chances of finding a card for that specific mob?
+-- "completing" meaning getting solid HP numbers (removing the ~)", then,
+-- told what Claude would build: "build the card-change bonus, but let's
+-- switch the 1 in 35 baseline to 1 in 40."
+--   SETTLED is the bestiary's own rule for the "~" before a health figure,
+--   read here off its record as the bestiary shows it (Bestiary.lua is
+--   the main thread's and is not edited): the creature has a lowest and a highest level, and
+--   every level between has a figure the game gave outright (`hp`) or one
+--   worked out from `n` kills or more (`he`, counted in `hn`). A figure
+--   typed with "/men bestiary hp" counts: the record does not tell it from
+--   one the game gave, and a creature with a figure given is never
+--   sampled again, so leaving those out would leave it unsettled for good.
+--   ONCE SETTLED, FOR GOOD (`a.studied[id]`): a level met later brings the
+--   "~" back in the bestiary and takes nothing away here.
+--   `by`: the kill's chance times that, a NORMAL creature's (1 in 40 to 1
+--   in 32) and an ELITE's (`elite`: 1 in 30 to 1 in 24); a rare's and a
+--   boss's are theirs as they are. Nothing for a talk.
+-- The quarter, the elite and the latch are Claude's, said before the build.
+AR.STUDIED = { by = 1.25, n = 3, elite = true }
+function AR.HealthSettled(r)
+    local T = AR.STUDIED
+    if type(T) ~= "table" or type(r) ~= "table" or not plain(r.lo) or not plain(r.hi) or r.hi < r.lo then return false end
+    local hp, he, hn = type(r.hp) == "table" and r.hp or {}, type(r.he) == "table" and r.he or {}, type(r.hn) == "table" and r.hn or {}
+    for l = r.lo, r.hi do
+        local sure = plain(hp[l]) or (plain(he[l]) and (plain(hn[l]) and hn[l] or 1) >= T.n)
+        if not sure then return false end
+    end
+    return true
+end
+function AR.Studied(a, id)
+    if type(AR.STUDIED) ~= "table" or type(a) ~= "table" or not plain(id) then return false end
+    if type(a.studied) == "table" and a.studied[id] then return true end
+    -- (the record as the bestiary shows it, what others shared with it)
+    local B, r = ns.Bestiary, nil
+    if B and B.view then
+        local ok, v = pcall(B.view, id)
+        r = ok and v or nil
+    end
+    if type(r) ~= "table" then
+        local book = bookOf()
+        r = book and book[id] or nil
+    end
+    if not AR.HealthSettled(r) then return false end
+    a.studied = type(a.studied) == "table" and a.studied or {}
+    a.studied[id] = true
+    return true
+end
+-- The chance a kill throws against; and whether it was raised.
+function AR.KillChance(a, id, f)
+    local rank = type(f) == "table" and f.rank or ""
+    local how = AR.FIND[rank or ""]
+    local chance = how and how.chance or AR.DROP.kill
+    local T = AR.STUDIED
+    if type(T) == "table" and plain(T.by) and (not how or (rank == "elite" and T.elite)) and AR.Studied(a, id) then return min(1, chance * T.by), true end
+    return chance, false
+end
 local function killCard(a, id, f, roll)
     local how = AR.FIND[f.rank or ""]
-    if roll() >= (how and how.chance or AR.DROP.kill) then return nil end
+    if roll() >= (AR.KillChance(a, id, f)) then return nil end
     local pal = AR.GroupCard(roll)
     local q, lucky = AR.FindTier(a, roll, how and how.floor or 1)
     local card = AR.Add(a, pal and { pc = pal, q = q } or { id = id, q = q })
@@ -7267,7 +7370,7 @@ function AR.KillRoll(id, roll)
     a.rolls = a.rolls + 1
     local card = killCard(a, id, f, roll)
     -- (counted for a balance pass, on the player's own machine: AR.DATA)
-    pcall(AR.DataThrow, AR.FIND[f.rank or ""] and f.rank or "kill", card, f)
+    pcall(AR.DataThrow, AR.FIND[f.rank or ""] and f.rank or "kill", card, f, select(2, AR.KillChance(a, id, f)))
     -- (the ability's throw, then the weapon's: 0.1.1028; which of them a
     -- kill still makes: AR.KILL_ALSO)
     local item = also.abil and AR.AbilRoll(a, f, roll) or nil
@@ -16615,7 +16718,7 @@ function AR.LiveRun(d, t, al)
     if AR.RECORD then
         local okL, errL = pcall(function()
             local run = type(L.a.run) == "table" and L.a.run or nil
-            AR.RecordKeep(AR.RecordOf(S.party, S.boss, got, { meet = L.a.meet, cast = S.cast and S.cast.win or nil, hand = AR.ByHand(),
+            AR.RecordKeep(AR.RecordOf(S.party, S.boss, got, { meet = L.a.meet, cast = S.cast and S.cast.win or nil, hand = AR.ByHand(), cards = S.cards,
                 run = run and run.zi or nil, step = run and run.step or nil, relic = type(S.party) == "table" and S.party.relic or nil }))
         end)
         if not okL and MinimalUIDB then MinimalUIDB.arenalogfail = tostring(errL) end
