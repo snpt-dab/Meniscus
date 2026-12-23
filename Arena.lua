@@ -14400,6 +14400,14 @@ end
 -- carried is kept at each pick-up (MinimalUIDB.arenaghostseen), to read
 -- should the card not show either. Its size and place: Claude's.
 AR.GHOST = { k = 0.36, x = 10, y = 6 }
+-- A CARRIED CARD IS HELD BY ITS MIDDLE (0.1.1243; `AR.HOLD = nil`: by its
+-- corner, beside the pointer, as 0.1.1242 and before). The player, the
+-- day the little card came: "have any dragged cards, held by the center of
+-- the card, not by the corner of the card. this should apply everywhere a
+-- card is draggable". Two cards are carried in this window: a creature's
+-- (win.ghost) and an ability's or a weapon's (win.aghost). Neither takes
+-- the mouse, so where a card is let go is still read at the pointer.
+AR.HOLD = "CENTER"
 function AR.GhostFill(card)
     local g = win and win.ghost
     if not g then return end
@@ -21573,7 +21581,8 @@ local function build()
             local k = self:GetEffectiveScale()
             if not (plain(x) and plain(y) and plain(k)) or k <= 0 then return end
             self:ClearAllPoints()
-            if self.card and AR.GHOST then self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k + AR.GHOST.x, y / k + AR.GHOST.y)
+            if self.card and AR.GHOST and AR.HOLD then self:SetPoint(AR.HOLD, UIParent, "BOTTOMLEFT", x / k, y / k)
+            elseif self.card and AR.GHOST then self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k + AR.GHOST.x, y / k + AR.GHOST.y)
             else self:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x / k + 12, y / k - 6) end
             AR.DragPaint()
             -- (the release, should the row carried from have gone meanwhile)
@@ -21690,7 +21699,8 @@ local function build()
             local k = self:GetEffectiveScale()
             if not (plain(x) and plain(y) and plain(k)) or k <= 0 then return end
             self:ClearAllPoints()
-            self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k + 10, y / k - 4)
+            if AR.HOLD then self:SetPoint(AR.HOLD, UIParent, "BOTTOMLEFT", x / k, y / k)
+            else self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k + 10, y / k - 4) end
             if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then AR:AbilDragEnd() end
         end)
         g:Hide()

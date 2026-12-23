@@ -404,7 +404,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
     r.execute('FALL_XP = AR.FALL_XP; AR.FALL_XP = 1')
     # (and a merge is two clicks, a box only where an ability is to be chosen, and what follows the mouse is the strip with the card's name: the box that asks, and the little card, since 0.1.1242, are section 172's)
-    r.execute('MERGE_ASK = AR.MERGE_ASK; AR.MERGE_ASK = nil; GHOST = AR.GHOST; AR.GHOST = nil')
+    r.execute('MERGE_ASK = AR.MERGE_ASK; AR.MERGE_ASK = nil; GHOST = AR.GHOST; AR.GHOST = nil; HOLD = AR.HOLD; AR.HOLD = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -17026,7 +17026,7 @@ dm = fresh()
 ce172, cx172 = dm.eval, dm.execute
 def all172(name, n):
     return [ce172('%s[%d]' % (name, i)) for i in range(1, n + 1)]
-cx172('OFF172 = { AR.MERGE_ASK == nil, AR.GHOST == nil }; AR.MERGE_ASK = MERGE_ASK; AR.GHOST = GHOST')
+cx172('OFF172 = { AR.MERGE_ASK == nil, AR.GHOST == nil, AR.HOLD == nil }; AR.MERGE_ASK = MERGE_ASK; AR.GHOST = GHOST; AR.HOLD = HOLD')
 cx172(ITEMS)
 cx172('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
 cx172(r"""
@@ -17116,7 +17116,14 @@ AR:DragStart(c1, nil)
 ghostG[3] = S.drag ~= nil and S.drag.card == c1 and GH.shown == true and GH.card.f ~= nil and GH.card.f.u == c1.u and GH.card.f.q == 3
 ghostG[4] = type(MinimalUIDB.arenaghostseen) == "table" and MinimalUIDB.arenaghostseen.card == true and MinimalUIDB.arenaghostseen.shown == true
 GetCursorPosition = function() return 300, 200 end; IsMouseButtonDown = function() return true end; GH.GetEffectiveScale = function() return 2 end
-GH.scripts.OnUpdate(GH); ghostG[5] = GH.point[1] == "TOPLEFT" and GH.point[4] == 150 + GHOST.x and GH.point[5] == 100 + GHOST.y and S.drag ~= nil
+GH.scripts.OnUpdate(GH); ghostG[5] = S.drag ~= nil
+-- h. held by its middle: the card's middle at the pointer, a creature's card and an ability's alike; the switch off, by the corner beside the pointer
+AG = win.aghost; AG.GetEffectiveScale = function() return 2 end; AG.scripts.OnUpdate(AG)
+holdH = { HOLD == "CENTER" and OFF172[3], GH.point[1] == "CENTER" and GH.point[2] == UIParent and GH.point[3] == "BOTTOMLEFT" and GH.point[4] == 150 and GH.point[5] == 100,
+    AG.point[1] == "CENTER" and AG.point[2] == UIParent and AG.point[3] == "BOTTOMLEFT" and AG.point[4] == 150 and AG.point[5] == 100 }
+AR.HOLD = nil; GH.scripts.OnUpdate(GH); AG.scripts.OnUpdate(AG)
+holdH[4] = GH.point[1] == "TOPLEFT" and GH.point[4] == 150 + GHOST.x and GH.point[5] == 100 + GHOST.y and AG.point[1] == "TOPLEFT" and AG.point[4] == 160 and AG.point[5] == 96
+AR.HOLD = HOLD; AG.GetEffectiveScale = nil
 AR:DragEnd(); ghostG[6] = S.drag == nil and GH.shown ~= true
 AR:DragStart(c2, nil); ghostG[7] = GH.card.f.u == c2.u and GH.card.f.q == 1; AR:DragEnd()
 -- (a card that can't be drawn is still carried)
@@ -17135,6 +17142,8 @@ check('172e THREE ABILITIES: the card\'s own is picked and lit, the others dim; 
       all(v is True for v in all172('pickD', 10)), all172('pickD', 10))
 check('172f the switch off: "Click again" as it was; where the box can\'t be made or filled, the second click it was',
       all(v is True for v in all172('offE', 2) + all172('failF', 3)), (all172('offE', 2), all172('failF', 3)))
+check('172h HELD BY ITS MIDDLE ("held by the center of the card, not by the corner of the card. this should apply everywhere a card is draggable"): a creature\'s card and an ability\'s both have their middle at the pointer; the switch off, the corner beside it as before',
+      all(v is True for v in all172('holdH', 4)), all172('holdH', 4))
 check('172g A LITTLE CARD FOLLOWS THE MOUSE: the card itself at a third of its size, takes no mouse; filled with the card picked up, put away when let go; what the game says of it is kept at each pick-up; a card that can\'t be drawn is still carried',
       all(v is True for v in all172('ghostG', 8)), all172('ghostG', 8))
 
