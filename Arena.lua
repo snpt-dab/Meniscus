@@ -5620,6 +5620,36 @@ AR.FALL_XP = 1
 -- fight. `always`: the same for what is always on (false: 1 at least, as it
 -- was). nil: all as before 0.1.1128. A Shield is one amount and stays whole.
 AR.REGEN = { frac = true, start = 0.5, always = true }
+-- A PARTY FAR ABOVE A ROAM'S LEVEL EARNS LESS THERE (0.1.1225;
+-- `AR.OVER_LV = nil`: a card's level against the meeting's changes
+-- nothing, as before). The player: "let's look at diminishing returns for
+-- bringing higher level cards along on low level Roams". LOOKED AT FIRST:
+-- xp goes by how likely the win was, the same for every card, so a sure
+-- win paid 4 a card and its 1 in 15 for an ability and 1 in 20 for a
+-- weapon however far above the meeting the cards were; in the 36 wins of
+-- the record no card was more than 1 level above its meeting. Asked (the
+-- whole party by its highest card / each card by its own / both / leave
+-- it): "Whole party, by highest card". By how many levels the party's
+-- HIGHEST card is above the meeting's level: up to `free` nothing changes;
+-- each level past it takes `cut` of the xp every card is paid (a win's or
+-- a fled fight's) and of the win's chances for an ability and a weapon: 2
+-- above two thirds, 3 above one third, 4 and more nothing. Not on an
+-- expedition. What an ability gains by its use is not touched. The level
+-- menu says it beforehand (AR.LevelMake). `free` and `cut`: Claude's,
+-- offered with the choice.
+AR.OVER_LV = { free = 1, cut = 1 / 3 }
+-- The part of its pay a party of `cards` keeps at the meeting `meet`
+-- (0 to 1), and how far its highest card is above it.
+function AR.OverPart(cards, meet)
+    local O = AR.OVER_LV
+    if type(O) ~= "table" or type(meet) ~= "table" or meet.run or not plain(meet.lv) or type(cards) ~= "table" then return 1, 0 end
+    local top = 0
+    for _, c in ipairs(cards) do
+        if type(c) == "table" then top = max(top, plain(c.lv) and c.lv or 1) end
+    end
+    local gap = top - meet.lv
+    return max(0, min(1, 1 - max(0, gap - O.free) * O.cut)), gap
+end
 -- LEAVING BETWEEN ROUNDS (0.1.1131). The player: "we could allow fleeing
 -- between rounds to keep a fraction of xp, but no cards drop unless the
 -- encounter is won", and of a group of six: "i'll do what i can and flee if
@@ -6479,11 +6509,13 @@ end
 -- able to grow). Who has no vigor left leaves its
 -- seat. Returns the xp, { [i] = levels risen }, and
 -- { [i] = true } for each card now spent.
-function AR.Settle(a, cards, boss, result, p)
+function AR.Settle(a, cards, boss, result, p, part)
     a.fights = a.fights + 1
     -- (left between rounds: AR.FLEE_MID)
     local fled = AR.FLEE_MID and result.out == "fled" or false
     local xp, rose, spent, grew = result.won and AR.XpFor(p) or (fled and AR.FledXp(p, result.dealt) or 0), {}, {}, {}
+    -- (`part`: what a party far above the meeting keeps, AR.OVER_LV)
+    if plain(part) and part < 1 then xp = floor(xp * max(0, part) + 0.5) end
     for i, card in ipairs(cards) do
         if result.fell[i] then
             if result.won or fled then
@@ -7134,9 +7166,11 @@ function AR.WinChance(p)
 end
 -- A fight's own throw: the ability found, in the tray and not yet told
 -- (the table tells it when the fight is over on it), or nil.
-function AR.WinFind(a, result, p, roll)
+function AR.WinFind(a, result, p, roll, part)
     if type(a) ~= "table" or type(result) ~= "table" or not result.won then return nil end
     local chance = AR.WinChance(p)
+    -- (`part`: what a party far above the meeting keeps, AR.OVER_LV)
+    if plain(part) then chance = chance * max(0, min(1, part)) end
     if chance <= 0 then return nil end
     roll = roll or dice
     if roll() >= chance then return nil end
@@ -7181,12 +7215,14 @@ function AR.WinArmPower(x)
     return want
 end
 -- The weapon found, among the free ones and not yet told, or nil.
-function AR.WinArm(a, result, p, roll)
+function AR.WinArm(a, result, p, roll, part)
     if type(AR.WIN_ARM) ~= "table" or type(a) ~= "table" or type(result) ~= "table" or not result.won then return nil end
     local pool = AR.ArmPool(a)
     if #pool == 0 then return nil end
     roll = roll or dice
-    if roll() >= AR.WinArmChance(p) then return nil end
+    local chance = AR.WinArmChance(p)
+    if plain(part) then chance = chance * max(0, min(1, part)) end
+    if roll() >= chance then return nil end
     local want, by, low = AR.WinArmPower(roll()), {}, nil
     for _, id in ipairs(pool) do
         local pw = AR.ArmPower(a.armKnown[id].p)
@@ -16443,7 +16479,10 @@ function AR.LevelMake(w)
                     by = nil
                 end
                 for l = z.lo, z.hi do
-                    o[#o + 1] = { key = l, label = "Level " .. l .. ((not AR.ODDS and l == own) and "  party" or ""), face = "Lv " .. l, color = type(by) == "table" and AR.OddsColor(by[l]) or nil }
+                    -- (a level the party is far above pays less: AR.OVER_LV)
+                    local okP, part = pcall(AR.OverPart, S.cards, { lv = l })
+                    local less = (okP and plain(part) and part < 1) and (part <= 0 and "  no reward" or "  less reward") or ""
+                    o[#o + 1] = { key = l, label = "Level " .. l .. ((not AR.ODDS and l == own) and "  party" or "") .. less, face = "Lv " .. l, color = type(by) == "table" and AR.OddsColor(by[l]) or nil }
                 end
             end
             return o
@@ -16569,7 +16608,9 @@ function AR.LiveRun(d, t, al)
     local pips = onRun and AR.RunPips(S.cards) or nil
     -- (for a balance pass, on the player's own machine: AR.DATA)
     local dataWas = AR.DataOn() and select(2, pcall(AR.DataBefore, S.cards, S.party)) or nil
-    S.xp, S.rose, S.spent, S.grew = AR.Settle(L.a, S.cards, S.boss, got, S.cast and S.cast.win or 0.5)
+    -- (a party far above the meeting's level keeps a part: AR.OVER_LV)
+    local overPart = select(2, pcall(AR.OverPart, S.cards, L.a.meet))
+    S.xp, S.rose, S.spent, S.grew = AR.Settle(L.a, S.cards, S.boss, got, S.cast and S.cast.win or 0.5, overPart)
     -- (and the fight is written down: AR.RECORD; a fault costs the record)
     if AR.RECORD then
         local okL, errL = pcall(function()
@@ -16591,10 +16632,10 @@ function AR.LiveRun(d, t, al)
     else
         -- (a win's own throw for an ability; told when the fight is over on
         -- the table, AR:Finish)
-        local okW, item = pcall(AR.WinFind, L.a, got, S.cast and S.cast.win or 0.5)
+        local okW, item = pcall(AR.WinFind, L.a, got, S.cast and S.cast.win or 0.5, nil, overPart)
         S.found = okW and item or nil
         -- (and its throw for a weapon: AR.WIN_ARM)
-        local okA, arm = pcall(AR.WinArm, L.a, got, S.cast and S.cast.win or 0.5)
+        local okA, arm = pcall(AR.WinArm, L.a, got, S.cast and S.cast.win or 0.5, nil, overPart)
         S.foundArm = okA and arm or nil
     end
     if dataWas then pcall(AR.DataFight, dataWas, got, L.a, L.a.meet) end

@@ -389,7 +389,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; OPEN_CARD = AR.OPEN_CARD; AR.OPEN_CARD = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; UPS = AR.UPS; AR.UPS = nil; UPS_COL = UPS.col; UPS.col = nil; UPS_FOUND = UPS.found; UPS.found = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; FLEE_CAP = FLEE_MID.cap; FLEE_MID.cap = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; POINT_SAME = AR.POINT_SAME; AR.POINT_SAME = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; OPEN_CARD = AR.OPEN_CARD; AR.OPEN_CARD = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; OVER_LV = AR.OVER_LV; AR.OVER_LV = nil; UPS = AR.UPS; AR.UPS = nil; UPS_COL = UPS.col; UPS.col = nil; UPS_FOUND = UPS.found; UPS.found = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; FLEE_CAP = FLEE_MID.cap; FLEE_MID.cap = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; POINT_SAME = AR.POINT_SAME; AR.POINT_SAME = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -11108,7 +11108,7 @@ AR:Refresh(); letGo(); listE[9] = AR:Scout() == false and a.meet == nil; O.list 
 """)
 def all10(name, n):
     return [ce('%s[%d]' % (name, i)) for i in range(1, n + 1)]
-check('100g THE MENU CAME OUT PLAIN AND STAYED PLAIN ("how do i get these calculated?"): the creature list let go by a change in the bestiary is made again for the press, counted, once; the lines have their colours; an answer with no level in it is not kept; Reveal right after a change meets someone; the switch off: as before',
+check('100h THE MENU CAME OUT PLAIN AND STAYED PLAIN ("how do i get these calculated?"): the creature list let go by a change in the bestiary is made again for the press, counted, once; the lines have their colours; an answer with no level in it is not kept; Reveal right after a change meets someone; the switch off: as before',
       all(v is True for v in all10('listE', 9)), (all10('listE', 9), ce('withE')))
 check('100a the older checks keep the word: no colours, nothing worked out',
       all(v is True for v in all10('old100', 3)), all10('old100', 3))
@@ -16331,6 +16331,60 @@ check('163e counted by the build; the list no longer than the most, the oldest d
       all(v is True for v in all163('byE', 4)) and ce163('okRun') is True, (all163('byE', 4), ce163('okRun'), ce163('RN.k')))
 check('163f a fault in the keeping costs the note, never the find; with the switch off nothing is kept; with `own` off it is kept on every machine',
       all(v is True for v in all163('faultF', 4)), all163('faultF', 4))
+
+# 164. A PARTY FAR ABOVE A ROAM'S LEVEL EARNS LESS THERE (0.1.1225). The player: "let's look at diminishing returns for bringing higher level cards along on low level Roams", and asked which rule: "Whole party, by highest card".
+ov = fresh(ZB, three=False, dice=True)
+ce164, cx164 = ov.eval, ov.execute
+def all164(name, n):
+    return [ce164('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx164("""
+old164 = { AR.OVER_LV == nil, type(OVER_LV) == "table" and OVER_LV.free == 1 and math.abs(OVER_LV.cut - 1 / 3) < 1e-9, (AR.OverPart({ { lv = 9 } }, { lv = 1 })) == 1 }
+AR.OVER_LV = OVER_LV; AR.WIN_ABIL = WIN_ABIL; AR.WIN_ARM = WIN_ARM
+MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank()
+function K(v) return function() return v end end
+function near(p, q) return type(p) == "number" and type(q) == "number" and math.abs(p - q) < 1e-9 end
+-- a. the part kept, by the highest card over the meeting's level
+function part(top, lv, meet) return (AR.OverPart({ { lv = 1 }, { lv = top }, {} }, meet or { lv = lv })) end
+partA = { part(3, 3) == 1 and part(4, 3) == 1 and part(1, 3) == 1, near(part(5, 3), 2 / 3), near(part(6, 3), 1 / 3), part(7, 3) == 0 and part(12, 3) == 0,
+  select(2, AR.OverPart({ { lv = 6 } }, { lv = 3 })) == 3, part(9, 3, { lv = 3, run = true }) == 1 and part(9, 3, {}) == 1 and (AR.OverPart({ { lv = 9 } }, nil)) == 1 and (AR.OverPart(nil, { lv = 1 })) == 1 }
+-- b. settled: every card's xp by it; a win is a win all the same
+k1 = AR.Add(a, { id = 103 }, true); k2 = AR.Add(a, { id = 105 }, true)
+function settle(pt) for _, k in ipairs({ k1, k2 }) do k.xp, k.lv, k.st, k.w = 0, 1, nil, 0 end; local xp = AR.Settle(a, { k1, k2 }, { id = 109 }, { out = "win", won = true, fell = {}, left = {} }, 0.5, pt); return xp, k1.xp, k1.w end
+x1, g1 = settle(nil); x2, g2 = settle(2 / 3); x3 = settle(1 / 3); x0, g0, w0 = settle(0); x9 = settle(1)
+setB = { x1 == 22 and g1 == 22, x2 == 15 and g2 == 15, x3 == 7, x0 == 0 and g0 == 0 and w0 == 1, x9 == 22 }
+-- c. the win's chances for an ability and a weapon by it
+ch = AR.WinChance(0.5); W = { won = true }
+findC = { AR.WinFind(a, W, 0.5, K(ch * 2 / 3 - 0.001), 2 / 3) ~= nil, AR.WinFind(a, W, 0.5, K(ch * 2 / 3 + 0.001), 2 / 3) == nil, AR.WinFind(a, W, 0.5, K(0), 0) == nil, AR.WinFind(a, W, 0.5, K(ch - 0.001)) ~= nil }
+a.arms = {}; a.armKnown = { [11] = { k = "sword", p = 1, n = "Plain Sword" }, [12] = { k = "axe", p = 1, n = "Plain Axe" } }; chA = AR.WinArmChance(0.5)
+findC[5] = AR.WinArm(a, W, 0.5, K(chA / 3 - 0.001), 1 / 3) ~= nil and AR.WinArm(a, W, 0.5, K(chA / 3 + 0.001), 1 / 3) == nil and AR.WinArm(a, W, 0.5, K(0), 0) == nil and AR.WinArm(a, W, 0.5, K(chA - 0.001)) ~= nil
+-- d. at the table: the highest card 4, 2 and 1 above the level chosen; the part reaches the settling and both throws
+SET0, WF0, WA0 = AR.Settle, AR.WinFind, AR.WinArm; got = {}
+AR.Settle = function(a_, c_, b_, r_, p_, pt) got.settle = pt; return SET0(a_, c_, b_, r_, p_, pt) end
+AR.WinFind = function(a_, r_, p_, roll, pt) got.find = pt; return nil end; AR.WinArm = function(a_, r_, p_, roll, pt) got.arm = pt; return nil end
+function at(lv) for _, c in ipairs(a.deck) do c.st, c.sr, c.lv, c.xp = nil, nil, 1, 0 end; k1.lv = lv; a.meet = nil; a.lvl = nil; a.party = {}; a.back = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); S.state = "ready"; S.paused = nil; AR:Refresh(); AR:Level(1); AR:Scout()
+  local mlv = a.meet and a.meet.lv; got = {}; AR:Fight(); local r = { mlv = mlv, settle = got.settle, find = got.find, arm = got.arm, xp = S.xp, want = (S.result.won and AR.XpFor(S.cast and S.cast.win or 0.5) or 0) }; AR:Finish(); return r end
+r5, r3, r2 = at(5), at(3), at(2)
+tblD = { r5.mlv == 1 and r5.settle == 0 and r5.find == 0 and r5.arm == 0 and r5.xp == 0, r3.mlv == 1 and near(r3.settle, 2 / 3) and near(r3.find, 2 / 3) and near(r3.arm, 2 / 3) and r3.xp == math.floor(r3.want * 2 / 3 + 0.5),
+  r2.settle == 1 and r2.find == 1 and r2.arm == 1 and r2.xp == r2.want }
+AR.OVER_LV = nil; rOff = at(5); tblD[4] = rOff.settle == 1 and rOff.find == 1 and rOff.xp == rOff.want; AR.OVER_LV = OVER_LV
+AR.Settle, AR.WinFind, AR.WinArm = SET0, WF0, WA0
+-- e. the level menu says it beforehand
+AR.ODDS = ODDS
+for _, c in ipairs(a.deck) do c.st, c.sr, c.lv, c.xp = nil, nil, 1, 0 end; k1.lv = 5; a.meet = nil; a.party = {}; AR.Seat(a, k1.u); AR.Seat(a, k2.u); S.state = "ready"; AR:Refresh()
+o = win.level.opts.options(); lab = {}; for i, x in ipairs(o) do lab[i] = x.label end; labs = table.concat(lab, "|")
+AR.OVER_LV = nil; o2 = win.level.opts.options(); menuE = { labs, o2[1].label }; AR.OVER_LV = OVER_LV
+""")
+G164 = io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read()
+check('164a the older checks have none of it: a card\'s level against the meeting\'s changes nothing', all(v is True for v in all164('old164', 3)), all164('old164', 3))
+check('164b THE PART A PARTY KEEPS goes by its HIGHEST card over the meeting\'s level ("Whole party, by highest card"): level with it, under it or one above, all; two above two thirds, three one third, four and more nothing; not on an expedition, nor where no level is known',
+      all(v is True for v in all164('partA', 6)), all164('partA', 6))
+check('164c settled, every card\'s xp is that part of it (22: 15, 7, nothing), and a win paid nothing is a win all the same', all(v is True for v in all164('setB', 5)), (all164('setB', 5), ce164('x2'), ce164('x3')))
+check('164d the win\'s chance for an ability and for a weapon are that part of themselves, and nothing at nothing', all(v is True for v in all164('findC', 5)), all164('findC', 5))
+check('164e at the table the part reaches the settling and both of the win\'s throws: the highest card four above the level chosen, nothing; two above, two thirds; one above, all of it; the switch off: all of it',
+      all(v is True for v in all164('tblD', 4)), (all164('tblD', 4), ce164('r5.mlv'), ce164('r5.settle'), ce164('r5.find'), ce164('r3.settle'), ce164('r3.xp'), ce164('r3.want'), ce164('r2.settle'), ce164('rOff.settle')))
+check('164f the level menu says it beforehand: "no reward" at a level four under the highest card, "less reward" at two and three under, nothing where all is paid; the switch off: the level alone',
+      ce164('menuE[1]').startswith('Level 1  no reward|Level 2  less reward|Level 3  less reward|Level 4|Level 5') and ce164('menuE[2]') == 'Level 1', (ce164('menuE[1]'), ce164('menuE[2]')))
+check('164g the guide says it', "A party whose highest card is two or more levels above the level chosen earns less xp and finds less there, and nothing at four above." in G164, None)
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
