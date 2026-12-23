@@ -3601,8 +3601,21 @@ end
 -- (how far the ghosts are thrown, 26), `burst` (how wide the light, 240),
 -- `wave` (how far the ring of light runs, 140) and `gain` (every strength
 -- times this, 1). With none of them given it is the flash it always was.
+-- ON A PILL (0.1.1245, asked for by Curios for its Merge pill: one picture
+-- at one size could only be round or square on it): `pill = true`. The
+-- white shape, the two ghosts and the running light are then the pill's own
+-- outline, round ends and all, cut as ns.RoundedRect cuts a pill's; the
+-- burst of light is stretched by what the pill is wider than high. `shape`
+-- is not asked for. The pill's width is read off the host at EVERY Play (a
+-- pill is as wide as its words, and its words change), its height too
+-- unless `size` gives it; `w` holds the width to a figure.
+--   local fx = EX.Flash(pillButton, { pill = true })   fx.Play()
 function EX.Flash(host, o)
     local size = o.size
+    local PILL = o.pill and true or false
+    if PILL and not size then size = host:GetHeight() end
+    -- (how wide the shape is: a pill's width, set at every Play; else its size)
+    local wide = size
     -- (0.1.872: the two ghosts' colours and the light's can be given: o.warm,
     -- o.cool, o.glow, each { r, g, b }. Without them: red, blue and gold.)
     local WR, WG, WB = 1.00, 0.30, 0.42
@@ -3628,7 +3641,57 @@ function EX.Flash(host, o)
         end
         warm, cool, white = ghost(WR, WG, WB), ghost(CR, CG, CB), ghost(1, 1, 1)
     end
+    -- A pill's outline as one thing that takes what a texture is told here
+    -- (SetPoint, SetVertexColor, SetSize): four corners out of rounded.tga
+    -- and the band between, each laid against the next by a shared point,
+    -- so they neither part nor lie over each other (added light would show
+    -- a doubled line). The round ends are half the height, whatever it is.
+    local PQ = 14 / 64 -- (rounded.tga's corner: Theme.lua CORNER_Q)
+    local function pillShape()
+        local h = CreateFrame("Frame", nil, fx)
+        h:SetPoint("CENTER")
+        local parts = {}
+        local function part(l, r, t, b)
+            local x = h:CreateTexture(nil, "ARTWORK")
+            if l then
+                x:SetTexture(MEDIA .. "rounded.tga")
+                x:SetTexCoord(l, r, t, b)
+            else
+                x:SetTexture("Interface/Buttons/WHITE8x8")
+            end
+            x:SetBlendMode("ADD")
+            x:SetVertexColor(1, 1, 1, 0)
+            parts[#parts + 1] = x
+            return x
+        end
+        local tl, tr = part(0, PQ, 0, PQ), part(1 - PQ, 1, 0, PQ)
+        local bl, br = part(0, PQ, 1 - PQ, 1), part(1 - PQ, 1, 1 - PQ, 1)
+        local mid = part()
+        tl:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
+        tr:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 0)
+        bl:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, 0)
+        br:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", 0, 0)
+        local s = { frame = h, parts = parts }
+        function s:SetSize(w, tall)
+            if w < tall then w = tall end
+            local r = tall / 2
+            h:SetSize(w, tall)
+            tl:SetPoint("BOTTOMRIGHT", h, "LEFT", r, 0)
+            bl:SetPoint("TOPRIGHT", h, "LEFT", r, 0)
+            tr:SetPoint("BOTTOMLEFT", h, "RIGHT", -r, 0)
+            br:SetPoint("TOPLEFT", h, "RIGHT", -r, 0)
+            mid:SetPoint("TOPLEFT", h, "TOPLEFT", r, 0)
+            mid:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", -r, 0)
+        end
+        function s:SetPoint(p, x, y) h:SetPoint(p, x or 0, y or 0) end
+        function s:SetVertexColor(r, g, b, a)
+            for i = 1, #parts do parts[i]:SetVertexColor(r, g, b, a) end
+        end
+        s:SetSize(wide, size)
+        return s
+    end
     local function disc(sub)
+        if PILL then return pillShape() end
         local t = fx:CreateTexture(nil, "ARTWORK", nil, sub)
         t:SetTexture(o.shape)
         t:SetSize(size, size)
@@ -3646,11 +3709,30 @@ function EX.Flash(host, o)
     burst:SetSize(BURST, BURST)
     burst:SetPoint("CENTER")
     burst:SetVertexColor(GR, GG, GB, 0)
-    local wave = fx:CreateTexture(nil, "BACKGROUND", nil, 1)
-    wave:SetTexture(MEDIA .. "circle.tga")
-    wave:SetBlendMode("ADD")
-    wave:SetPoint("CENTER")
+    local wave
+    if PILL then
+        wave = pillShape()
+    else
+        wave = fx:CreateTexture(nil, "BACKGROUND", nil, 1)
+        wave:SetTexture(MEDIA .. "circle.tga")
+        wave:SetBlendMode("ADD")
+        wave:SetPoint("CENTER")
+    end
     wave:SetVertexColor(VR, VG, VB, 0)
+    -- A pill as it stands now: its width (and its height, where none was
+    -- given) off the host, the shapes and the burst laid to it.
+    local function lay()
+        if not o.size then
+            local tall = host:GetHeight()
+            if type(tall) == "number" and tall > 0 then size = tall end
+        end
+        local w = o.w or host:GetWidth()
+        if type(w) ~= "number" or w < size then w = size end
+        wide = w
+        dWarm:SetSize(wide, size); dCool:SetSize(wide, size); dWhite:SetSize(wide, size)
+        wave:SetSize(wide, size)
+        burst:SetSize(BURST + (wide - size), BURST)
+    end
     local age = FLASH
     fx:Hide()
     local function rest()
@@ -3695,14 +3777,18 @@ function EX.Flash(host, o)
         -- The burst: full at once, gone by two thirds of the beat.
         burst:SetVertexColor(GR, GG, GB, GAIN * (p < 0.06 and (p / 0.06) * 0.85 or math.max(0, 0.85 * (1 - (p - 0.06) / 0.6))))
         -- The ring of light: out from the host to seven times its width.
-        local ws = size + WAVE * (1 - (1 - p) ^ 2)
-        wave:SetSize(ws, ws)
+        local grown = WAVE * (1 - (1 - p) ^ 2)
+        wave:SetSize(wide + grown, size + grown)
         wave:SetVertexColor(VR, VG, VB, GAIN * 0.32 * (1 - p) ^ 1.5)
     end)
     -- (Hidden mid-flash, as a reactive spell's picture is when the spell is
     -- pressed: put out, so it does not pick up where it left off.)
     fx:SetScript("OnHide", function() age = FLASH * BEATS; rest() end)
-    function fx.Play() age = 0; fx:Show() end
+    function fx.Play()
+        if PILL then lay() end
+        age = 0
+        fx:Show()
+    end
     function fx.Stop() fx:Hide() end
     return fx
 end
@@ -5460,7 +5546,7 @@ local function buildTalentMark()
     -- The flash: the emblem's two coloured ghosts (a warm one and a cool
     -- one, as on a critical hit's number) thrown apart and drawn back into
     -- it, with a brief brightening of the emblem itself. When a point
-    -- arrives, and again every minute and a half while one waits.
+    -- arrives, and again every 45 seconds while one waits.
     local fx = EX.Flash(chip, { size = 22, shape = MEDIA .. "circle.tga", emblem = MEDIA .. "micro_talent.tga", emblemSize = 14 })
     local function flash()
         if not chip.on then return end
