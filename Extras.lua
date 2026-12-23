@@ -5104,6 +5104,9 @@ local function buildFlyout(spec)
         -- decides whether the bags or the sheet open: Bags.lua "A spell
         -- that wants an item")
         b:HookScript("PreClick", function(self) if self.spell and ns.AimHint then ns.AimHint(self.spell) end end)
+        -- (0.1.1241: the professions window put away under Curios or the
+        -- map: a press on its own button shows it. Professions.lua)
+        if spec.btn == "MeniscusProfBtn" and ns.ProfButton then ns.ProfButton(b) end
         b:Hide()
         -- (The row closes once the click is through, unless it is kept
         -- open: FP.Wire, after the buttons are made.)

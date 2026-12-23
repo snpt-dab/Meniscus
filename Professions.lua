@@ -1880,16 +1880,75 @@ end
 -- making ended by something else, and how much was left says what it cost.
 function AW.Closed()
     local was = AW.on and not (win and win:IsShown())
-    AW.on, AW.later = false, nil
-    if was then AW.Note("the profession closed while put away (Escape does)") end
+    AW.on, AW.later, AW.opener = false, nil, nil
+    if not was then return end
+    if AW.pressedAt and GetTime() - AW.pressedAt <= AW.SAME then
+        AW.Note("the profession closed while put away, by a press on a button of ours not known as its opener")
+    else
+        AW.Note("the profession closed while put away (Escape does)")
+    end
 end
 function AW.Fought()
+    for b in pairs(AW.held) do AW.Free(b) end
     if not AW.later then return end
     AW.later = nil
     if tradeOpen and win and not win:IsShown() then
         open()
         AW.Note("back after the fight")
     end
+end
+-- (0.1.1241) THE PROFESSION'S OWN BUTTON WHILE THE WINDOW IS AWAY. Seen the
+-- day it shipped: "i had to click the Tailoring window twice to get it to
+-- open; the first click post-battle was i guess closing the invisible
+-- window". READ (the record of that session was not on file yet): while
+-- away the profession is OPEN and unseen, and the game's own rule for a
+-- profession's spell cast while it is open is to close it; the second
+-- press opened it. So a press on one of our profession buttons (the book's
+-- cards and pills, the profession row) is told here at the press:
+--   * which spell opened the open profession is LEARNED, not ruled: a
+--     press of ours followed within AW.SAME seconds by TRADE_SKILL_SHOW is
+--     its opener (so no names, and no rule about which ability opens what);
+--   * while away, a left press of that spell casts nothing for that one
+--     click (the button's "type1" is the game's word for "none here" from
+--     the press to the release) and the window is shown instead: what is
+--     being made goes on.
+-- A profession opened another way (an action bar, the spellbook) has no
+-- known opener: a press then closes it as before, and the record says so.
+AW.SAME, AW.FREE, AW.held = 1.5, 2, {}
+function AW.Free(b)
+    if not b.__awHeld then AW.held[b] = nil return end
+    if InCombatLockdown() then return end -- (at the fight's end: AW.Fought)
+    b:SetAttribute("type1", b.__awType)
+    b.__awHeld, b.__awType = nil, nil
+    AW.held[b] = nil
+end
+function AW.Press(b, button)
+    local spell = b:GetAttribute("spell")
+    if spell == nil then return end
+    AW.pressed, AW.pressedAt = spell, GetTime()
+    if b.__awHeld or button ~= "LeftButton" or InCombatLockdown() then return end
+    if not (AW.on and tradeOpen and win and not win:IsShown() and AW.opener ~= nil and spell == AW.opener) then return end
+    b.__awHeld, b.__awType = true, b:GetAttribute("type1")
+    b:SetAttribute("type1", _G.ATTRIBUTE_NOOP or "")
+    AW.held[b] = true
+    C_Timer.After(AW.FREE, function() AW.Free(b) end) -- (a release never heard)
+    AW.on = false
+    local busy = crafting()
+    open()
+    AW.Note(busy and "its button pressed while away: shown, still making" or "its button pressed while away: shown, the making over")
+end
+function AW.Release(b, button, down)
+    if b.__awHeld and not down then AW.Free(b) end
+end
+-- The profession came up (TRADE_SKILL_SHOW): by a press of ours a moment
+-- ago, or by something else.
+function AW.Shown()
+    AW.opener = (AW.pressedAt and GetTime() - AW.pressedAt <= AW.SAME) and AW.pressed or nil
+    AW.on = false -- (a profession coming up brings the window with it)
+end
+function ns.ProfButton(b)
+    b:HookScript("PreClick", function(self, button) pcall(AW.Press, self, button) end)
+    b:HookScript("PostClick", function(self, button, down) pcall(AW.Release, self, button, down) end)
 end
 -- ── end of put away, not closed
 
@@ -2024,6 +2083,7 @@ function P:OnInit(db)
             tradeOpen = true
             ns.profTradeOpen = true
             ns.profTradeShownAt = GetTime()
+            AW.Shown()
             P:ResetData()
             -- K (ToggleProfessionsBook) makes Blizzard reopen the last
             -- profession. If this show came from a K press, it's that

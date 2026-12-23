@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1241] = {
+        "Fixed: with the professions window stepped aside for Curios or the map, its button had to be pressed twice. One press now brings the window back, and the batch keeps going.",
+    },
     [1240] = {
         "Professions: opening Curios or the map while a batch is being made no longer stops it. The professions window steps aside and comes back when you close them.",
     },

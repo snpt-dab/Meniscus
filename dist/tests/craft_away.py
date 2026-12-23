@@ -95,9 +95,38 @@ check('A15 its coming back raises: no fault, and it is not owed for ever', ev('l
 # ── B. The professions window ───────────────────────────────────────────
 BLOCK = PROF[PROF.index('-- ── Put away, not closed'):PROF.index('-- ── end of put away, not closed')]
 HEAD = r"""
-FIGHT, BUSY, OPENED, HIDES = false, true, 0, {}
+FIGHT, BUSY, OPENED, HIDES, CLOCK, TIMERS = false, true, 0, {}, 100, {}
 MinimalUIDB = {}
 function InCombatLockdown() return FIGHT end
+function GetTime() return CLOCK end
+ATTRIBUTE_NOOP = ""
+C_Timer = { After = function(t, fn) TIMERS[#TIMERS + 1] = fn end }
+function timers() local l = TIMERS; TIMERS = {}; for _, fn in ipairs(l) do fn() end end
+ns = {}
+-- a button of ours: it casts its spell at the release unless its "type1" says "none here" (the game's lookup:
+-- the button's own number first, then the plain word); a cast of the open profession's spell closes it, of
+-- another opens that one
+function button(spell, type1)
+    local b = { attrs = { spell = spell, type = (not type1) and "spell" or nil, type1 = type1 }, hooks = {} }
+    function b:GetAttribute(k) return self.attrs[k] end
+    function b:SetAttribute(k, v) if FIGHT then error("refused in a fight") end self.attrs[k] = v end
+    function b:HookScript(s, fn) self.hooks[s] = self.hooks[s] or {}; table.insert(self.hooks[s], fn) end
+    return b
+end
+CASTS = {}
+function click(b, which)
+    which = which or "LeftButton"
+    for _, down in ipairs({ true, false }) do
+        for _, fn in ipairs(b.hooks.PreClick or {}) do fn(b, which, down) end
+        if not down then
+            local t = nil
+            if which == "LeftButton" then t = b.attrs.type1 end
+            if t == nil then t = b.attrs.type end
+            if t == "spell" then CASTS[#CASTS + 1] = b.attrs.spell; cast(b.attrs.spell) end
+        end
+        for _, fn in ipairs(b.hooks.PostClick or {}) do fn(b, which, down) end
+    end
+end
 P = {}
 local closing, tradeOpen = false, true
 local win = { shown = true }
@@ -106,6 +135,11 @@ function win:Hide() self.shown = false; HIDES[#HIDES + 1] = closing and "the pro
 local function crafting() return BUSY, BUSY and 40 or 0 end
 local function open() OPENED = OPENED + 1; win.shown = true end
 function trade(v) tradeOpen = v end
+OPEN_SPELL = nil
+function cast(spell)   -- the game's own rule
+    if tradeOpen and OPEN_SPELL == spell then tradeOpen = false; OPEN_SPELL = nil; P.Away.Closed()
+    else tradeOpen = true; OPEN_SPELL = spell; P.Away.Shown(); win.shown = true end
+end
 function shown(v) win.shown = v end
 WIN = win
 """
@@ -160,6 +194,82 @@ check('B17 the docks are told at login, and the fight\'s end is heard',
       'ns.WindowAway("MinimalUIProfessions", AW.Away, AW.Back)' in PROF and 'pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")' in PROF
       and 'if e == "PLAYER_REGEN_ENABLED" then\n            AW.Fought()' in PROF)
 check('B18 the window\'s own hiding still closes the profession when nobody says otherwise', 'if not closing then call(TU.CloseTradeSkill) end' in PROF)
+
+# ── C. The profession's own button while the window is away ─────────────
+lua.execute("""
+TAILOR, COOK = button(3908), button(2550, "spell")     -- the profession row's kind, and the book's (its own "type1")
+ns.ProfButton(TAILOR); ns.ProfButton(COOK)
+function fresh()
+    FIGHT, BUSY, OPENED, CASTS, TIMERS = false, true, 0, {}, {}
+    CLOCK = CLOCK + 100
+    trade(false); OPEN_SPELL = nil; shown(false)
+    AWAY.on, AWAY.later, AWAY.opener, AWAY.pressed, AWAY.pressedAt = false, nil, nil, nil, nil
+    MinimalUIDB.profaway = nil
+end
+function away() CASTS = {}; return AWAY.Away(WIN) end
+""")
+def casts(): return list(ev('CASTS').values())
+
+lua.execute('fresh(); click(TAILOR)')
+check('C1 a press of ours opens the profession: that spell is learned as its opener', casts() == [3908] and ev('AWAY.opener') == 3908 and ev('WIN.shown') is True, casts())
+check('C2 put away while making', ev('away()') is True and ev('WIN.shown') is False and ev('AWAY.on') is True)
+lua.execute('click(TAILOR)')
+check('C3 THE REPORT: one press of its button while away shows the window, casts nothing, and the profession stays open (what is being made goes on)',
+      casts() == [] and ev('WIN.shown') is True and ev('OPENED') == 1 and ev('OPEN_SPELL') == 3908, (casts(), ev('WIN.shown')))
+check('C4 said in the record', note().get('its button pressed while away: shown, still making') == 1, note())
+check('C5 the button casts again after that click', ev('TAILOR.attrs.type1') is None and ev('TAILOR.__awHeld') is None and ev('next(AWAY.held)') is None, ev('TAILOR.attrs.type1'))
+lua.execute('CASTS = {}; click(TAILOR)')
+check('C6 a press with the window up is the game\'s own again (it closes the profession)', casts() == [3908] and ev('OPEN_SPELL') is None, casts())
+lua.execute('fresh(); click(TAILOR); away(); BUSY = false; click(TAILOR)')
+check('C6b the making over by then: shown all the same, and said so', casts() == [] and ev('WIN.shown') is True and note().get('its button pressed while away: shown, the making over') == 1, note())
+# the book's card: its own "type1" is put back as it was
+lua.execute('fresh(); click(COOK); away(); click(COOK)')
+check('C7 a button with a "type1" of its own: nothing cast, and its own word back after', casts() == [] and ev('COOK.attrs.type1') == 'spell' and ev('WIN.shown') is True and ev('OPEN_SPELL') == 2550, (casts(), ev('COOK.attrs.type1')))
+# another profession's button while away
+lua.execute('fresh(); click(COOK); away(); click(TAILOR)')
+check('C8 another profession\'s button while away: cast as ever (that profession opens, and its opener is learned)',
+      casts() == [3908] and ev('OPEN_SPELL') == 3908 and ev('AWAY.opener') == 3908 and ev('AWAY.on') is False, casts())
+lua.execute('CASTS = {}; click(TAILOR)')
+check('C8b and with its window up a press is never held back, though the window had been away before', casts() == [3908], casts())
+lua.execute('fresh(); click(TAILOR); away(); shown(true); CASTS = {}; click(TAILOR)')
+check('C8c the window brought up by something else while marked away: a press is the game\'s own', casts() == [3908] and ev('OPENED') == 0, casts())
+# a right press
+lua.execute('fresh(); click(TAILOR); away(); click(TAILOR, "RightButton")')
+check('C9 a right press is not held back, and shows nothing', casts() == [3908] and ev('OPENED') == 0 and ev('TAILOR.__awHeld') is None, (casts(), ev('OPENED')))
+# opened another way: no opener known
+lua.execute('fresh(); cast(3908)')
+check('C10 the profession opened by something else: no opener is known', ev('AWAY.opener') is None and ev('OPEN_SPELL') == 3908)
+lua.execute('away(); click(TAILOR)')
+check('C11 a press then closes it, as before, and the record says which way it closed',
+      casts() == [3908] and ev('OPEN_SPELL') is None
+      and note().get('the profession closed while put away, by a press on a button of ours not known as its opener') == 1, note())
+lua.execute('fresh(); click(TAILOR); CLOCK = CLOCK + 60; cast(2550); CLOCK = CLOCK + 60; away(); click(TAILOR)')
+check('C11b an old press is not the opener of a profession that came up a minute later', casts() == [3908] and ev('OPEN_SPELL') == 3908, casts())
+# a fight
+lua.execute('fresh(); click(TAILOR); away(); FIGHT = true; click(TAILOR)')
+check('C12 in a fight nothing is held back (a guarded button can\'t be changed there) and nothing raises', casts() == [3908] and ev('TAILOR.attrs.type1') is None and ev('TAILOR.__awHeld') is None and ev('OPENED') == 0, casts())
+# a release never heard
+lua.execute("""
+fresh(); click(TAILOR); away()
+for _, fn in ipairs(TAILOR.hooks.PreClick) do fn(TAILOR, "LeftButton", true) end
+for _, fn in ipairs(TAILOR.hooks.PostClick) do fn(TAILOR, "LeftButton", true) end
+""")
+held = ev('TAILOR.attrs.type1')
+lua.execute('timers()')
+check('C13 held from the press, through the press\'s own end; a release never heard: given back a moment later', held == '' and ev('TAILOR.attrs.type1') is None and ev('TAILOR.__awHeld') is None, (held, ev('TAILOR.attrs.type1')))
+lua.execute("""
+fresh(); click(TAILOR); away()
+for _, fn in ipairs(TAILOR.hooks.PreClick) do fn(TAILOR, "LeftButton", true) end
+FIGHT = true; timers()
+""")
+stuck = ev('TAILOR.attrs.type1')
+lua.execute('FIGHT = false; AWAY.Fought()')
+check('C14 that moment falling in a fight: given back as the fight ends', stuck == '' and ev('TAILOR.attrs.type1') is None and ev('next(AWAY.held)') is None, (stuck, ev('TAILOR.attrs.type1')))
+check('C15 a button with no spell: nothing', ev('(function() fresh(); local b = button(nil); ns.ProfButton(b); click(b); return true end)()') is True)
+BOOK, EXTRAS = src('ProfessionsBook.lua'), src('Extras.lua')
+check('C16 the book\'s cards and pills and the profession row are told; the profession\'s coming up is heard',
+      BOOK.count('if ns.ProfButton then ns.ProfButton(') == 2 and 'if spec.btn == "MeniscusProfBtn" and ns.ProfButton then ns.ProfButton(b) end' in EXTRAS
+      and 'ns.profTradeShownAt = GetTime()\n            AW.Shown()' in PROF)
 
 print('%d checks, %d failed' % (checks, len(fails)))
 sys.exit(1 if fails else 0)
