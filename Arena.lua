@@ -23434,6 +23434,168 @@ function AR.MergeLike(a, card, q)
 end
 -- The two that go into `card`, the tier of what comes of them and the
 -- points over it will have; nil where nothing can.
+-- WHICH TWO ARE GIVEN UP (0.1.1257; `AR.MERGE_WHICH = nil`: the two with
+-- the least xp, unasked, as before). The player, with four Prideclaws of
+-- one tier in the deck and the box up for one: "i have 4 of a kind, but
+-- i'm not seeing a way to select which ones i intend to merge into the
+-- one i've selected. i think we need to have the opportunity to
+-- select/confirm all 3: target for "keep", target for "lose", target for
+-- "lose"". READ: AR.MergeSet took the first two of AR.MergeMates (least
+-- xp first), and nothing said which they were. NOW, where there are more
+-- than two to choose from, the box lists the card it is up for (KEEP, in
+-- green; it is the card that was opened: to keep another, open that one)
+-- and each other card of its creature and tier as a row: its level, its
+-- attack and health (as its row in the deck says them), the ability it
+-- was born with. Two are marked LOSE in red (at first the two of before);
+-- the rest are dim and stay in the deck. A click on a dim row gives THAT
+-- one up and spares the one chosen longest ago; a click on a LOSE row
+-- spares it and gives up the first dim one instead. So two are always
+-- chosen and the Merge button needs no "not yet". Everything the box says
+-- (the chart, the abilities to keep one of, the xp) follows the two
+-- chosen, since all of it asks AR.MergeSet; so does the merge, and the
+-- show's small cards. The choice (`S.mergeLose = { of = <the kept
+-- card's u>, u, u }`) lives only while the box is up: gone when it closes,
+-- and handed across the closing by AR:MergeKeep for the merge itself.
+-- With exactly three of a kind: no list (nothing to choose). The words,
+-- the look and how a click swaps: Claude's.
+AR.MERGE_WHICH = { row = 22, gap = 3, cap = 16, most = 8, font = 10, lv = 10, stat = 62, abil = 128, tag = 10 }
+-- The chosen two out of `same` (the cards that could be given up), in the
+-- order chosen; nothing where none is chosen for `card` or the choice no
+-- longer holds.
+function AR.MergeChosen(same, card)
+    local lose = AR.MERGE_WHICH and S.mergeLose or nil
+    if type(lose) ~= "table" or type(card) ~= "table" or type(same) ~= "table" or lose.of ~= card.u then return nil end
+    local set, seen = {}, {}
+    for i = 1, AR.MERGE - 1 do
+        for _, o in ipairs(same) do
+            if lose[i] ~= nil and o.u == lose[i] and not seen[o] then
+                seen[o] = true
+                set[#set + 1] = o
+            end
+        end
+    end
+    return #set == AR.MERGE - 1 and set or nil
+end
+-- A row of the box clicked (`u`: its card).
+function AR.MergeLose(u)
+    local k = win and win.mbox
+    local a, card = AR.Bank(), picked()
+    if not AR.MERGE_WHICH or not k or not k.of or not a or not card or card.u ~= k.of or u == nil or u == card.u then return end
+    local same = AR.MergeMates(a, card)
+    local set = AR.MergeSet(a, card)
+    if not set or #same <= AR.MERGE - 1 then return end
+    local among, lose, at = false, { of = card.u }, nil
+    for _, o in ipairs(same) do
+        if o.u == u then among = true end
+    end
+    if not among then return end
+    for i, o in ipairs(set) do
+        lose[i] = o.u
+        if o.u == u then at = i end
+    end
+    if at then
+        -- (one to be given up: spared, the first spare one in its place)
+        local spare
+        for _, o in ipairs(same) do
+            local taken = false
+            for _, v in ipairs(lose) do
+                if v == o.u then taken = true end
+            end
+            if not taken and not spare then spare = o.u end
+        end
+        if not spare then return end
+        lose[at] = spare
+    else
+        -- (a spare one: given up, the one chosen longest ago spared)
+        table.remove(lose, 1)
+        lose[#lose + 1] = u
+    end
+    S.mergeLose = lose
+    AR.MergeAsk(card, AR.MergeGifts(card, (AR.MergeSet(a, card))))
+    AR.Sound("pick")
+end
+function AR.MergeWhichPaint(r)
+    local v = 0.10 + ((r.over and not r.kept) and 0.035 or 0)
+    r.fill(v, v, v + 0.012, 1)
+end
+function AR.MergeWhichMake(k, box)
+    local W, Q = AR.MERGE_WHICH, AR.MERGE_ASK
+    local wh = { rows = {} }
+    wh.cap = text(box, 9, false, T.textDim)
+    wh.cap:SetText("Lose two")
+    for i = 1, W.most + 1 do
+        local r = CreateFrame("Button", nil, box)
+        r:SetSize(Q.w - Q.pad * 2, W.row)
+        r.fill = ns.RoundedRect(r, -7, 0, 6, 0.10, 0.10, 0.112, 1)
+        r.lv = text(r, W.font, true)
+        r.lv:SetPoint("LEFT", r, "LEFT", W.lv, 0)
+        r.stat = text(r, W.font, false, T.textDim)
+        r.stat:SetPoint("LEFT", r, "LEFT", W.stat, 0)
+        r.abil = text(r, W.font, false, T.textDim)
+        r.abil:SetPoint("LEFT", r, "LEFT", W.abil, 0)
+        r.tag = text(r, 9, true)
+        r.tag:SetPoint("RIGHT", r, "RIGHT", -W.tag, 0)
+        r:SetScript("OnClick", function(self)
+            if self.u ~= nil and not self.kept then AR.MergeLose(self.u) end
+        end)
+        r:SetScript("OnEnter", function(self)
+            self.over = true
+            AR.MergeWhichPaint(self)
+        end)
+        r:SetScript("OnLeave", function(self)
+            self.over = false
+            AR.MergeWhichPaint(self)
+        end)
+        r:Hide()
+        wh.rows[i] = r
+    end
+    wh.cap:Hide()
+    k.which = wh
+end
+-- The rows under the card, from `top` down; returns the room they take
+-- (none where there is nothing to choose).
+function AR.MergeWhichFill(k, a, card, top)
+    local W, Q, wh = AR.MERGE_WHICH, AR.MERGE_ASK, k.which
+    if not wh then return 0 end
+    local list = {}
+    if W and Q and type(a) == "table" and type(card) == "table" then
+        local same = AR.MergeMates(a, card)
+        if #same > AR.MERGE - 1 then
+            local lost = {}
+            for _, o in ipairs(AR.MergeSet(a, card) or {}) do lost[o] = true end
+            list[1] = { card = card, kept = true }
+            for i = 1, min(#same, W.most) do list[#list + 1] = { card = same[i], lost = lost[same[i]] and true or false } end
+        end
+    end
+    wh.cap:SetShown(#list > 0)
+    if #list > 0 then
+        wh.cap:ClearAllPoints()
+        wh.cap:SetPoint("TOP", k.box, "TOP", 0, -top)
+    end
+    for i, r in ipairs(wh.rows) do
+        local e = list[i]
+        if e then
+            local f = AR.OfCard(e.card, AR.scale or 1)
+            local d = AR.GiftOf(e.card)
+            r.u, r.kept, r.lost = e.card.u, e.kept or nil, e.lost or nil
+            r.lv:SetText("Lv " .. ((f and f.clv) or (plain(e.card.lv) and e.card.lv) or 1))
+            r.stat:SetText(f and (f.atk .. " / " .. f.hp) or "")
+            r.abil:SetText((d and AR.ABIL[d] and AR.ABIL[d].word) or "")
+            local tc = e.kept and GREEN or RED
+            r.tag:SetText(e.kept and "KEEP" or (e.lost and "LOSE" or ""))
+            r.tag:SetTextColor(tc[1], tc[2], tc[3])
+            r:SetAlpha((e.kept or e.lost) and 1 or Q.dim)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad, -(top + W.cap + (i - 1) * (W.row + W.gap)))
+            AR.MergeWhichPaint(r)
+            r:Show()
+        else
+            r.u, r.kept, r.lost = nil, nil, nil
+            r:Hide()
+        end
+    end
+    return #list > 0 and (W.cap + #list * (W.row + W.gap) - W.gap + Q.gap) or 0
+end
 function AR.MergeSet(a, card)
     local M = AR.MERGE_MIX
     local function over(set, more)
@@ -23444,8 +23606,12 @@ function AR.MergeSet(a, card)
     end
     local same = AR.MergeMates(a, card)
     if #same >= AR.MERGE - 1 then
-        local set = {}
-        for i = 1, AR.MERGE - 1 do set[i] = same[i] end
+        -- (the two the player chose in the box, AR.MERGE_WHICH; else the
+        -- two with the least xp)
+        local set = AR.MergeChosen(same, card) or {}
+        if #set == 0 then
+            for i = 1, AR.MERGE - 1 do set[i] = same[i] end
+        end
         return set, (AR.TierOf(card)) + 1, over(set, 0)
     end
     if not M or not M.make or AR.MERGE ~= 3 or type(a) ~= "table" or type(card) ~= "table" or AR.Kept(card) or held(a, card.u) then return nil end
@@ -24009,6 +24175,14 @@ function AR.MergeBoxMake()
                 if MinimalUIDB then MinimalUIDB.arenamergecostfail = tostring(errC) end
             end
         end
+        -- (which two are given up, where there are more: AR.MERGE_WHICH)
+        if AR.MERGE_WHICH then
+            local okW, errW = pcall(AR.MergeWhichMake, k, box)
+            if not okW then
+                k.which = nil
+                if MinimalUIDB then MinimalUIDB.arenamergewhichfail = tostring(errW) end
+            end
+        end
     end
     k:Hide()
     return k
@@ -24046,6 +24220,7 @@ function AR.MergeAsk(card, gifts)
                 top = Q.head + CH * Q.k + Q.gap
             end
             AR.MergeChartShown(k, C ~= nil)
+            if k.which then top = top + AR.MergeWhichFill(k, AR.Bank(), card, top) end
             k.cap:SetShown(n >= 2)
             if n >= 2 then
                 k.cap:ClearAllPoints()
@@ -24114,6 +24289,8 @@ function AR.MergeAskOff(heard)
     if not k then return end
     local was = k.of ~= nil
     k.of = nil
+    -- (the choice of which two lives only while the box is up)
+    S.mergeLose = nil
     k:Hide()
     if heard and was then AR.Sound("unseat") end
 end
@@ -24127,13 +24304,18 @@ function AR:MergeKeep(d)
         local okA, x, y = pcall(AR.ScreenMid, k.card)
         if okA and x then at = { x, y } end
     end
+    -- (and the two chosen, across the closing: AR.MERGE_WHICH)
+    local lose = S.mergeLose
     AR.MergeAskOff()
     local card = picked()
     if not u or not card or card.u ~= u then return end
     -- (the box's own Merge: asked already, with or without an ability)
     if AR.MERGE_ASK and k.card then
         S.mergeAt = at
-        return self:MergeCard(str(d) and d or nil, true)
+        S.mergeLose = lose
+        self:MergeCard(str(d) and d or nil, true)
+        S.mergeLose = nil
+        return
     end
     if not str(d) then return end
     self:MergeCard(d)
