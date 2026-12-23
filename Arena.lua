@@ -14424,11 +14424,38 @@ end
 -- asking is taken only where that one was known to be of the SAME
 -- creature; then the picture is asked by it outright, so that what shows
 -- is what was kept. Two cards of one creature may so keep two looks.
-AR.OWN_LOOK = { of = {} }
+-- FOR GOOD (0.1.1246; `AR.OWN_LOOK.save = nil`: for the session only, as
+-- 0.1.1244). Asked whether a card should keep its portrait across
+-- sessions, the player: "yes please". The number is kept with the card
+-- itself (`card.look`, in the saved deck), so it goes with the card: a
+-- merge keeps the kept card's, a card given up takes its own along.
+-- `of` is the session's memory of it, filled from the card at the first
+-- asking. The book's own look for a creature still goes first, and a
+-- card's kept one is then not asked about (and not thrown away).
+AR.OWN_LOOK = { of = {}, save = true }
 function AR.OwnLook(u)
     local L = AR.OWN_LOOK
-    local n = L and u ~= nil and L.of[u] or nil
+    if not L or u == nil then return nil end
+    local n = L.of[u]
+    if n == nil and L.save then
+        local a = AR.Bank()
+        local card = a and AR.Find(a, u) or nil
+        n = card and card.look or nil
+        if plain(n) and n > 0 then L.of[u] = n end
+    end
     return plain(n) and n > 0 and n or nil
+end
+-- (the look `n` is the card's from now on)
+function AR.OwnLookSet(u, n)
+    local L = AR.OWN_LOOK
+    if not L or u == nil or not (plain(n) and n > 0) then return false end
+    L.of[u] = n
+    if L.save then
+        local a = AR.Bank()
+        local card = a and AR.Find(a, u) or nil
+        if card then card.look = n end
+    end
+    return true
 end
 -- (the picture `m`, asked for the creature `id`, may say its look by now:
 -- kept for its card if it was asked by the creature's number)
@@ -14441,8 +14468,8 @@ function AR.OwnLookKeep(m, id)
     if same and m.lookWasId ~= id then return nil end
     m.lookSureId = id
     local u = m.cardU
-    if u == nil or not m.rolled or L.of[u] then return nil end
-    L.of[u] = n
+    if u == nil or not m.rolled or AR.OwnLook(u) then return nil end
+    AR.OwnLookSet(u, n)
     m.rolled = nil
     if same and m.SetDisplayInfo then pcall(m.SetDisplayInfo, m, n) end
     return n
@@ -14451,14 +14478,14 @@ end
 -- none is kept yet)
 function AR.OwnLookFrom(card)
     local L = AR.OWN_LOOK
-    if not L or type(card) ~= "table" or card.u == nil or L.of[card.u] or not plain(card.id) or AR.DisplayOf(card.id) then return nil end
+    if not L or type(card) ~= "table" or card.u == nil or AR.OwnLook(card.u) or not plain(card.id) or AR.DisplayOf(card.id) then return nil end
     for i = 1, AR.PARTY do
         local c = cards[i]
         local m = c and c.model
         if m and c:IsShown() and c.f and c.f.u == card.u and m.wants == card.id then
             local n = AR.FaceSays(m)
             if n and n > 0 then
-                L.of[card.u] = n
+                AR.OwnLookSet(card.u, n)
                 return n
             end
         end

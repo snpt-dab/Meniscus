@@ -17337,6 +17337,23 @@ AR.PageFace({ face = av }, AR.OfCard(c1, 1)); f9b = av.cardU == c1.u and FLATS[#
 lookF[9] = f9a and f9b and f9c; AR.FaceFlat = keepFF; AR.LAYERS = keepLY
 -- (the switch off: asked anew at every picture, as before)
 AR.OWN_LOOK = nil; CF[seatOf(c1)].scripts.OnDragStart(CF[seatOf(c1)]); lookF[10] = gm.byLook == nil and gm.dinfo ~= n1 and gm.dinfo > 100; AR:DragEnd(); AR.OWN_LOOK = OWN_LOOK
+-- f2. FOR GOOD (0.1.1246): the look is kept with the card itself, in the saved deck
+keptH = { OWN_LOOK.save == true and c1.look == n1 and c2.look == n2 and c3.look == 777 and c4.look == n2 and c5.look == nil }
+-- (another session: nothing remembered but what the cards hold; the picture is asked by the card's own, nothing drawn anew)
+OWN_LOOK.of = {}; r0 = ROLL; t4 = tileOf(c4); t4.scripts.OnDragStart(t4); keptH[2] = gm.byLook == n2 and gm.dinfo == n2 and ROLL == r0 and OWN_LOOK.of[c4.u] == n2; t4.scripts.OnDragStop(t4)
+keptH[3] = AR.OwnLook(c3.u) == 777 and AR.OwnLook(c5.u) == nil and AR.OwnLook(987654) == nil
+-- (a card on the board with none kept: what its seat shows is written on the card)
+c1.look = nil; OWN_LOOK.of = {}; keptH[4] = AR.OwnLookFrom(c1) == CF[seatOf(c1)].model.dinfo and c1.look == CF[seatOf(c1)].model.dinfo and c1.look ~= nil
+-- (no nonsense is kept, and a number for a card not in the deck is the session's only)
+c6 = AR.Add(a, { id = 10, q = 1 }, true); AR:Refresh()
+keptH[5] = AR.OwnLookSet(c6.u, 0) == false and AR.OwnLookSet(nil, 5) == false and AR.OwnLookSet(c6.u, "9") == false and c6.look == nil and AR.OwnLookSet(987654, 5) == true and AR.OwnLook(987654) == 5 and AR.OwnLookSet(c6.u, 55) == true and c6.look == 55
+-- (the switch within off: for the session only, as 0.1.1244; nothing read from a card, nothing written on one)
+c6.look = nil; OWN_LOOK.save = nil; OWN_LOOK.of = {}; t6 = tileOf(c6); t6.scripts.OnDragStart(t6); n6 = gm.dinfo
+keptH[6] = AR.OwnLook(c4.u) == nil and gm.byLook == nil and n6 > 100 and AR.OwnLook(c6.u) == n6 and c6.look == nil; t6.scripts.OnDragStop(t6)
+OWN_LOOK.save = true; OWN_LOOK.of = {}; keptH[7] = AR.OwnLook(c6.u) == nil and AR.OwnLook(c4.u) == n2
+-- (a merge: the card kept keeps its look)
+d1, d2, d3 = deck({ 10, 1 }, { 10, 1 }, { 10, 1 }); d1.look = 4242; d2.look = 17; pin(d1); AR:Refresh(); M.onClick(); win.mbox.go.onClick()
+keptH[8] = #a.deck == 1 and inDeck(d1) and (AR.TierOf(d1)) == 2 and d1.look == 4242 and AR.OwnLook(d1.u) == 4242
 -- g. the Merge button flashes: when it comes up for a card, and every so often while it stands; not again for the same card at every look
 ns.modules = ns.modules or {}; FXS = {}
 ns.modules.Extras = { Flash = function(host, o) local fx = { host = host, o = o, plays = 0, stops = 0 }; fx.Play = function() fx.plays = fx.plays + 1 end; fx.Stop = function() fx.stops = fx.stops + 1 end; FXS[#FXS + 1] = fx; return fx end }
@@ -17369,6 +17386,8 @@ check('173f WHERE A CARRIED CARD CAME FROM IS DARKENED ("the larger card (or in 
       all(v is True for v in all173('veilE', 9)), all173('veilE', 9))
 check('173g A CARD KEEPS ONE LOOK ("the portrait changed to something else"): the look its first picture drew is its own, and the little card, its seat and the page\'s face are asked by it; another card of the creature has its own; a picture still saying the look before is not taken for another creature\'s; the book\'s look goes first; the switch off, anew each time',
       all(v is True for v in all173('lookF', 10)), all173('lookF', 10))
+check('173i THE LOOK IS KEPT FOR GOOD (asked "should a card keep its portrait for good, across sessions": "yes please"): written on the card as its picture first draws one; in another session the picture is asked by the card\'s own and nothing is drawn anew; no nonsense kept; the switch within off, the session only; a merge keeps the kept card\'s',
+      all(v is True for v in all173('keptH', 8)), all173('keptH', 8))
 check('173h THE MERGE BUTTON FLASHES ("flash like our talent point icon does"): the talent mark\'s flash, when the button comes up for a card and every 45 s while it stands, not at every look; stopped when it goes; the switch off, a flash that raises or is not there: the button all the same',
       all(v is True for v in all173('flashG', 10)), all173('flashG', 10))
 
