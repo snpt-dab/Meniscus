@@ -194,7 +194,7 @@ local function view(id)
     views[id] = v
     return v
 end
-B.view = view
+B.view = view -- (read by Arena.lua too: the fields' names are not ours alone, see "COPIED ELSEWHERE" at the health row)
 
 -- Something was learned: whoever shows it redraws (soon, not now).
 local listeners = {}
@@ -2745,9 +2745,15 @@ function B.Rows(rows, id, full)
     --   "~345"     still being worked out: a figure, or "~307-345", from
     --              too few samples to stand on;
     --   "307-345"  settled: every level it comes in has a figure that has
-    --              come up at least twice (or that the game gave outright),
+    --              come up at least SURE times (or that the game gave outright),
     --              lowest level's to highest's; one level, one number.
     -- The tooltip has each level's figure and how often it has come up.
+    -- COPIED ELSEWHERE (2026-12-22, the Curios thread's word): Arena.lua
+    -- AR.HealthSettled decides "health settled" by this same rule, on the
+    -- record it reads through B.view(id): lo and hi there, and for every
+    -- level between them hp[l], or he[l] with hn[l] >= 3. Before SURE or the
+    -- rule below changes, or lo / hi / hp / he / hn are renamed: tell the
+    -- Curios thread (through the player), or the two will say different things.
     do
         local SURE = 3
         local function big(n) return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n) end
