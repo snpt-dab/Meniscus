@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1240] = {
+        "Professions: opening Curios or the map while a batch is being made no longer stops it. The professions window steps aside and comes back when you close them.",
+    },
     [1238] = {
         "Curios: merging across two tiers is taken out again: it came to the same as giving the spare cards up for points. A merge is three cards of one creature and one tier, and still asks which ability to keep when they differ. Points a card already got from a mixed merge stay.",
     },

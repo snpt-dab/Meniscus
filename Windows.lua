@@ -160,9 +160,51 @@ local function pinnedOn(side, except)
 end
 local function free(side, except) return not occupant(side, except) and not pinnedOn(side, except) end
 
+-- ── Put away for a window over the middle (0.1.1240) ────────────────────
+-- Asked for: "if i want to craft 80 Bolt of Linen Cloth, that the Curios
+-- game is available without interrupting the crafting". READ: a window
+-- over the middle (the map, Curios) closes the docked windows, and the
+-- professions window's closing closes the profession, which ends a "make
+-- all". So a window's module may ask to be PUT AWAY instead of closed:
+-- ns.WindowAway(name, away, back). `away(f)` hides the window its own way
+-- and answers true if it wants to come back (anything else: closed as
+-- before); `back(f)` is called once no window over the middle is up any
+-- more, a frame later (a closing is heard in the middle of another
+-- window's opening, and the docks' list must not change under it). A
+-- window shown again by anything else meanwhile is simply no longer owed.
+-- Never in a fight for a guarded window (it can't be hidden there).
+local AWAY, parked = {}, {}
+function ns.WindowAway(name, away, back) AWAY[name] = { away = away, back = back } end
+local function putAway(f)
+    local a = AWAY[hooked[f] or ""]
+    if not a or locked(f) then return false end
+    local ok, did = pcall(a.away, f)
+    if not (ok and did == true) or f:IsShown() then return false end
+    parked[f] = true
+    return true
+end
+local function middleUp()
+    for g, n in pairs(hooked) do
+        if MANAGED[n] == "center" and g:IsShown() and real(g) then return true end
+    end
+    return false
+end
+local function bringBack()
+    if not next(parked) or middleUp() then return end
+    local list = {}
+    for g in pairs(parked) do list[#list + 1] = g end
+    for _, g in ipairs(list) do
+        parked[g] = nil
+        local a = AWAY[hooked[g] or ""]
+        if a and a.back and not g:IsShown() then pcall(a.back, g) end
+    end
+end
+-- ── end of put away
+
 local function opened(f, forced)
     local name = hooked[f]
     if not name or not real(f) then return end
+    parked[f] = nil
     local side = sideOf(name)
     if PINNED[name] then
         -- Takes its dock. Whatever sits there moves across if there is
@@ -187,7 +229,9 @@ local function opened(f, forced)
         side = "pin"
     elseif side == "center" then
         for other, oside in pairs(open) do
-            if other ~= f and oside ~= "pin" and other:IsShown() and real(other) then close(other) end
+            if other ~= f and oside ~= "pin" and other:IsShown() and real(other) then
+                if not putAway(other) then close(other) end
+            end
         end
     else
         for other, oside in pairs(open) do
@@ -238,6 +282,7 @@ local function closed(f)
     pending[f] = nil
     unstack(f)
     syncProxy()
+    if next(parked) then C_Timer.After(0, bringBack) end
 end
 
 -- Where a window would go if it opened now, without closing anything.

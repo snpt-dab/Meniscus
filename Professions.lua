@@ -1829,6 +1829,70 @@ local function close()
     end
 end
 
+-- ── Put away, not closed (0.1.1240) ─────────────────────────────────────
+-- Asked for: "if i want to craft 80 Bolt of Linen Cloth, that the Curios
+-- game is available without interrupting the crafting". READ: Curios and
+-- the map are windows over the middle, which close the docked ones
+-- (Windows.lua), and this window's OnHide closes the profession, which ends
+-- the game's own repeating. So while something is being made the docks are
+-- told to put this window away instead (ns.WindowAway): it is hidden as
+-- TRADE_SKILL_CLOSE hides it, without closing the profession, and shown
+-- again when the window over the middle has gone. Nothing being made:
+-- closed as before. NOT KNOWN until seen: that the game goes on making
+-- with our window hidden (its own frame stays as it was, shown and unseen).
+-- KNOWN to end it all the same: Escape, which hides the game's own panels
+-- with everything else. MinimalUIDB.profaway counts each outcome in words.
+local AW = {}
+P.Away = AW
+function AW.Note(what)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    db.profaway = type(db.profaway) == "table" and db.profaway or {}
+    db.profaway[what] = (db.profaway[what] or 0) + 1
+end
+function AW.Away(f)
+    if not (win and f == win and win:IsShown() and tradeOpen) or InCombatLockdown() then return false end
+    if not crafting() then
+        AW.Note("a window over the middle opened, nothing being made: closed, as before")
+        return false
+    end
+    closing = true
+    win:Hide()
+    closing = false
+    AW.on = true
+    AW.Note("a window over the middle opened while making: put away, the profession left open")
+    return true
+end
+function AW.Back()
+    if not AW.on then return end
+    AW.on = false
+    if not tradeOpen then return end
+    if InCombatLockdown() then
+        AW.later = true
+        AW.Note("the window over the middle closed in a fight: back after it")
+        return
+    end
+    local busy = crafting()
+    open()
+    AW.Note(busy and "back, still making" or "back, the making over")
+end
+-- The profession closed (TRADE_SKILL_CLOSE): while put away, that is the
+-- making ended by something else, and how much was left says what it cost.
+function AW.Closed()
+    local was = AW.on and not (win and win:IsShown())
+    AW.on, AW.later = false, nil
+    if was then AW.Note("the profession closed while put away (Escape does)") end
+end
+function AW.Fought()
+    if not AW.later then return end
+    AW.later = nil
+    if tradeOpen and win and not win:IsShown() then
+        open()
+        AW.Note("back after the fight")
+    end
+end
+-- ── end of put away, not closed
+
 -- Close a trade skill that Blizzard opened on its own (K reopening the last
 -- profession) and put its frame away, without flashing our crafting window.
 function ns.ProfSuppressTrade()
@@ -1937,7 +2001,9 @@ function P:OnInit(db)
     -- (a pin counted down by a craft: the pill's words)
     if ns.Pins and ns.Pins.Listen then ns.Pins.Listen(function() P:QueueDetail() end) end
     if MinimalUIDB then MinimalUIDB.proftrace = nil end -- old debug trail
+    if ns.WindowAway then ns.WindowAway("MinimalUIProfessions", AW.Away, AW.Back) end
     local ev = CreateFrame("Frame")
+    pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
     for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_LIST_UPDATE",
                          "TRADE_SKILL_DATA_SOURCE_CHANGED", "NEW_RECIPE_LEARNED", "BAG_UPDATE_DELAYED",
                          "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "TRADE_SKILL_ITEM_CRAFTED_RESULT",
@@ -1949,7 +2015,9 @@ function P:OnInit(db)
         pcall(ev.RegisterUnitEvent, ev, e, "player")
     end
     ev:SetScript("OnEvent", function(_, e, arg)
-        if e == "ADDON_LOADED" then
+        if e == "PLAYER_REGEN_ENABLED" then
+            AW.Fought()
+        elseif e == "ADDON_LOADED" then
             if arg == "Blizzard_Professions" or arg == "Blizzard_TradeSkillUI" then ghostAll() end
         elseif e == "TRADE_SKILL_SHOW" then
             -- Blizzard shows its frame on this event too; ghost it next frame.
@@ -1970,6 +2038,7 @@ function P:OnInit(db)
             tradeOpen = false
             ns.profTradeOpen = false
             ns.profTradeClosedAt = GetTime()
+            AW.Closed()
             close()
             ghostAll() -- un-hide, in case Blizzard's book stays up
         elseif e == "GET_ITEM_INFO_RECEIVED" then
