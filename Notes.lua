@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1235] = {
+        "Mail: the To box no longer suggests your own characters of the other faction.",
+    },
     [1234] = {
         "Curios: three new always-on abilities. Resonance: the party's spells hit 20% harder. Feast: everyone in the party heals 6% of the damage it deals. Rain: heals the party every 3rd round, by its card's Spirit.",
         "Curios: Gorge now gives back exactly 15% of a hit (it gave 1 health at least, which was far more at low levels).",

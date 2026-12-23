@@ -673,6 +673,53 @@ local function short(name)
     return name
 end
 
+-- ── Your characters of the other side (0.1.1235) ────────────────────────
+-- Reported: "mailbox autocomplete should not include matches on opposing
+-- faction alts - i can't send mail to them". The To box took the first of
+-- your own names that began with what was typed, whatever its side; and
+-- the game's own list for mail is every character it knows of
+-- (AUTOCOMPLETE_LIST.MAIL is its ALL_CHARS), so it could hand one back as
+-- well. A character's side is the Roster's (ns.Alts.SideOf: what it wrote
+-- down when last played, else its race's). One whose side is not on file
+-- is suggested as before; so is everything while your own side is unknown.
+-- The mail's list and the Roster spell the realm differently (one without
+-- its spaces), so realms are compared bare.
+local SD = { ASK = 6 }
+ML.Sides = SD
+function SD.Bare(s) return (s:gsub("[%s%-']", "")):lower() end
+function SD.Note(what)
+    local db = MinimalUIDB
+    if type(db) ~= "table" then return end
+    db.mailside = type(db.mailside) == "table" and db.mailside or {}
+    db.mailside[what] = (db.mailside[what] or 0) + 1
+end
+-- The side on file for a character of yours ("First" or "First Second",
+-- its realm in any spelling); nil where nothing says.
+function SD.Of(name, realm)
+    local A = ns.Alts
+    local roster = MinimalUIDB and MinimalUIDB.roster
+    if not (A and A.SideOf and type(roster) == "table" and type(name) == "string" and type(realm) == "string") then return nil end
+    local first, want = name:match("^(%S+)") or name, SD.Bare(realm)
+    for rk, book in pairs(roster) do
+        if type(rk) == "string" and type(book) == "table" and SD.Bare(rk) == want then
+            local ch = book[name] or book[first]
+            local side = type(ch) == "table" and A.SideOf(ch) or nil
+            if side then return side end
+        end
+    end
+    return nil
+end
+-- Is this name ("First", "First Second", either with "-Realm") a character
+-- of yours known to be of the other side?
+function SD.Other(name, realm)
+    if type(name) ~= "string" or secret(name) then return false end
+    local mine = ns.Alts and ns.Alts.MySide and ns.Alts.MySide()
+    if not mine then return false end
+    local n, r = name:match("^([^%-]+)%-(.+)$")
+    local side = SD.Of(n or name, r or realm or myRealm())
+    return side ~= nil and side ~= mine
+end
+
 -- (0.1.725) The game's own list of names. Asked through C_AutoComplete,
 -- which is what its mail box uses; the old global of the same name is only
 -- there when a compatibility addon of the game's is loaded, and here it is
@@ -681,9 +728,16 @@ local function gameNames(typed)
     local list = _G.AUTOCOMPLETE_LIST and AUTOCOMPLETE_LIST.MAIL
     local f = (C_AutoComplete and C_AutoComplete.GetAutoCompleteResults) or _G.GetAutoCompleteResults
     if not (f and type(list) == "table") then return nil end
-    local res = call(f, typed, 1, #typed, true, list.include, list.exclude)
-    local first = type(res) == "table" and res[1]
-    return type(first) == "table" and first.name or first
+    -- (0.1.1235: a few are asked for, and the first that is not a
+    -- character of yours of the other side is the answer.)
+    local res = call(f, typed, SD.ASK, #typed, true, list.include, list.exclude)
+    for i = 1, type(res) == "table" and #res or 0 do
+        local e = res[i]
+        local name = type(e) == "table" and e.name or e
+        if not SD.Other(name) then return name end
+        SD.Note("the game's list: a character of yours of the other side passed over")
+    end
+    return nil
 end
 
 local function startsWith(name, lq)
@@ -699,7 +753,10 @@ local function suggestName(typed)
         for r, names in pairs(chars) do
             for n in pairs(names) do
                 local full = (r == realm) and n or (n .. "-" .. r)
-                if not (r == realm and (n == me or n:find(me .. " ", 1, true) == 1)) and startsWith(full, lq) then return full end
+                if not (r == realm and (n == me or n:find(me .. " ", 1, true) == 1)) and startsWith(full, lq) then
+                    if not SD.Other(n, r) then return full end
+                    SD.Note("your own names: one of the other side passed over")
+                end
             end
         end
     end
