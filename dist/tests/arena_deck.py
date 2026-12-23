@@ -344,7 +344,7 @@ do
     end
 end
 """
-def fresh(before='', three=True, dice=False, design=False, two=False, cards=False, layers=False, tune=False):
+def fresh(before='', three=True, dice=False, design=False, two=False, cards=False, layers=False, tune=False, more=False):
     r = L.LuaRuntime(unpack_returned_tuples=True)
     r.execute(HEAD)
     # (and in every older check the left column is the list over the inventory and a card's page shows everything at once: the window in layers, 0.1.1191, is section 161's)
@@ -361,6 +361,9 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and every ability's numbers are as they were first written: the balance pass of 0.1.1230 is section 166's)
     if not tune:
         r.execute('ns.CURIOS_TUNE_OFF = true')
+    # (nor are the abilities of 0.1.1234 there: section 169's)
+    if not more:
+        r.execute('ns.CURIOS_MORE_OFF = true')
     r.execute(before)
     r.execute('local chunk = assert(loadstring(...)); chunk("Meniscus", ns)', SRC)
     # (every older check fights by the rules: a fight by hand, the way a new table starts with, is section 44's)
@@ -392,7 +395,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; OPEN_CARD = AR.OPEN_CARD; AR.OPEN_CARD = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; OVER_LV = AR.OVER_LV; AR.OVER_LV = nil; UPS = AR.UPS; AR.UPS = nil; UPS_COL = UPS.col; UPS.col = nil; UPS_FOUND = UPS.found; UPS.found = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; FLEE_CAP = FLEE_MID.cap; FLEE_MID.cap = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; GIFT_PAY = GIFT.pay; GIFT.pay = nil; MEND_PT = AR.MEND_PT; AR.MEND_PT = 0.06; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; POINT_SAME = AR.POINT_SAME; AR.POINT_SAME = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; OPEN_CARD = AR.OPEN_CARD; AR.OPEN_CARD = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; OVER_LV = AR.OVER_LV; AR.OVER_LV = nil; UPS = AR.UPS; AR.UPS = nil; UPS_COL = UPS.col; UPS.col = nil; UPS_FOUND = UPS.found; UPS.found = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; FLEE_CAP = FLEE_MID.cap; FLEE_MID.cap = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; GIFT_PAY = GIFT.pay; GIFT.pay = nil; MEND_PT = AR.MEND_PT; AR.MEND_PT = 0.06; LEECH_EXACT = AR.LEECH_EXACT; AR.LEECH_EXACT = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; POINT_SAME = AR.POINT_SAME; AR.POINT_SAME = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -16561,6 +16564,85 @@ check('168a the number: 0.045 of an ordinary card\'s health a point of Spirit, f
 check('168b a card\'s Healing Base is three quarters of what it was, and its health, attack, spell and dodge are untouched',
       all(v is True for v in all168('baseB', 2)), (ce168('f6.heal'), ce168('f45.heal')))
 check('168c a creature as it is in the world heals by the same number: three quarters of before, its health untouched', ce168('foeC[1]') is True, (ce168('w6.heal'), ce168('w45.heal')))
+
+# 169. TWO MORE FOR THE WHOLE PARTY AND A HEALING THAT COMES BY ITSELF (0.1.1234). The player: "let's add an aura card or two, and a delayed pulse that is a passive, but pulses a heal every few rounds".
+dv = fresh(ZB, three=False, more=True)
+ce169, cx169 = dv.eval, dv.execute
+def all169(name, n):
+    return [ce169('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx169("""
+A = AR.ABIL
+function L(d) return A[d] and table.concat(A[d].lines, " / ") end
+function has(list, d) for _, x in ipairs(list) do if x == d then return true end end return false end
+function mkF(name, hp, atk, row, agi, keys, rules) local f = mk(name, hp, atk, keys, rules); f.row = row; if agi then f.stats = { agi = agi } end; return f end
+function pack(...) return { pack = true, name = "Test pack", key = "t", list = { ... } } end
+-- (a card that leaves at once and whose attack makes the fight's pace 1)
+function dummy() return mkF("D", 1, 1e9, "back", 99, nil, { { d = "withdraw", c = {} } }) end
+function go(party, foe, seed, rounds) local was = AR.ROUNDS; AR.ROUNDS = rounds or 7; local r = AR.Battle(party, foe, AR.Rng(seed or 3), true); AR.ROUNDS = was; return r end
+-- a. the three, as their lines say them
+rowsA = { L("resonance") == "Party: spells hit 20% harder" and A.resonance.school == "frost", L("feast") == "Party: heal 6% of their damage" and A.feast.school == "grave",
+  L("rain") == "Party: heal 20% Base every 3rd round" and A.rain.school == "storm", A.rain.short == "always on" and A.rain.cd == nil and has(AR.ALWAYS, "rain") and has(AR.ALWAYS, "feast") and has(AR.ALWAYS, "resonance") and has(AR.ABILS, "rain"),
+  AR.AbilStat(A.rain) == "spi" and AR.AbilStat(A.feast) == nil and AR.AbilStat(A.resonance) == nil, #AR.ARTS_MORE == 3 and LEECH_EXACT == true }
+-- b. the pulse by hand: two of the party and one enemy; `a` = 2 has Rain
+function side(hp1, hp2, dead1)
+    return { { any = true, lo = 1, hi = 2, fx = {}, hp = hp1, max = 500, back = false, turns = 1, dead = dead1 or nil },
+      { any = true, lo = 1, hi = 2, fx = {}, hp = hp2, max = 400, back = true, turns = 1, pas = { { e = A.rain.always[1], pw = 1, d = "rain" } } },
+      { any = false, lo = 3, hi = 3, fx = {}, hp = 300, max = 900, back = false, turns = 1 } }
+end
+ev = {}; function say(e) ev[#ev + 1] = e end
+st = side(100, 390); got3 = AR.Pulse(st, 2, 3, 200, 1, say)
+pulseB = { got3 == 50 and st[1].hp == 140 and st[2].hp == 400 and st[3].hp == 300, #ev == 3 and ev[1].k == "use" and ev[1].a == 2 and ev[1].d == "rain" and ev[2].k == "regen" and ev[2].t == 1 and ev[2].heal == 40 and ev[2].src == 2 and ev[3].t == 2 and ev[3].heal == 10 and ev[3].hp == 400 }
+-- (not in a round between; in the sixth again; nothing said where nobody is hurt; never the fallen; a weapon's share and the level count)
+ev = {}; st = side(100, 390); pulseB[3] = AR.Pulse(st, 2, 2, 200, 1, say) == 0 and AR.Pulse(st, 2, 4, 200, 1, say) == 0 and #ev == 0 and st[1].hp == 100 and AR.Pulse(st, 2, 6, 200, 1, say) == 50
+ev = {}; st = side(500, 400); pulseB[4] = AR.Pulse(st, 2, 3, 200, 1, say) == 0 and #ev == 0
+ev = {}; st = side(0, 300, true); pulseB[5] = AR.Pulse(st, 2, 3, 200, 1, say) == 40 and st[1].hp == 0 and #ev == 2
+st = side(100, 100); st[2].pas[1].pw = 1.5; pulseB[6] = AR.Pulse(st, 2, 3, 200, 1.1, nil) == 132 and st[1].hp == 166
+st = side(100, 100); st[2].dead = true; pulseB[7] = AR.Pulse(st, 2, 3, 200, 1, nil) == 0 and AR.Pulse(st, 1, 3, 200, 1, nil) == 0
+-- c. in a fight: Rain's card says it in the third and the sixth round and in no other, and its healing is its own in the report
+function fight(keys)
+    local p = { mkF("A", 1000, 100, "front", 30), mkF("R", 1000, 100, "back", 20, keys), dummy() }
+    p[2].heal = 100
+    return go(p, pack(mkF("E", 100000, 60, "front", 10)), 3, 7), p
+end
+res = fight({ rain = true })
+uses, regs, healed = {}, 0, 0
+for _, e in ipairs(res.events) do
+    if e.k == "use" and e.d == "rain" then uses[#uses + 1] = e.r end
+    if e.k == "regen" and e.src == 2 then regs, healed = regs + 1, healed + e.heal end
+end
+rp = AR.ReportOf(res, { { name = "Pal" }, { name = "Mate" }, { name = "Gone" } }, {})
+fightC = { table.concat(uses, ",") == "3,6", regs >= 2 and healed > 0, rp.rows[2].healed == healed and (rp.rows[1].healed or 0) == 0 }
+res0 = fight({}); n0 = 0; for _, e in ipairs(res0.events) do if e.k == "regen" or e.k == "use" then n0 = n0 + 1 end end
+fightC[4] = n0 == 0
+-- d. the share a hit gives back is the share it says: small hits give one health back every few hits, not every hit
+function leech(exact)
+    AR.LEECH_EXACT = exact
+    local p = { mkF("G", 4000, 4, "front", 30, { gorge = true }), dummy() }
+    local r = go(p, pack(mkF("E", 100000, 60, "front", 10)), 3, 7)
+    AR.LEECH_EXACT = LEECH_EXACT
+    local hits, mends, heal, dmg = 0, 0, 0, 0
+    for _, e in ipairs(r.events) do
+        if e.k == "hit" and e.a == 1 and (e.dmg or 0) > 0 and r.hurt then hits, dmg = hits + 1, dmg + e.dmg end
+        if e.k == "hit" and e.t == 1 then r.hurt = true end
+        if e.k == "mend" and e.a == 1 and e.t == 1 then mends, heal = mends + 1, heal + e.heal end
+    end
+    return { hits, mends, heal, dmg }
+end
+ex = leech(true); old = leech(nil)
+leechD = { ex[1] >= 4 and ex[2] < ex[1] and ex[3] <= ex[4] * 0.15 + 1 and ex[3] >= math.floor(ex[4] * 0.15) - 1, old[2] >= old[1] and old[3] >= old[1] }
+""")
+off169 = fresh()
+check('169a the three: Resonance (the party\'s spells 20% harder, Frost), Feast (everyone heals 6% of its damage, Grave), Rain (the party is healed 20% of its card\'s Healing Base every 3rd round, Storm, by Spirit); always on, no cooldown',
+      all(v is True for v in all169('rowsA', 6)), (all169('rowsA', 6), ce169('L("rain")'), ce169('L("feast")'), ce169('L("resonance")')))
+check('169b RAIN by hand: in a round that divides by three everyone of its side standing and hurt gets the share, no more than is missing; said as a use and a healing each, the giver named; nothing in other rounds, nothing where nobody is hurt, never the fallen; the weapon\'s share and the level count; a fallen giver gives nothing',
+      all(v is True for v in all169('pulseB', 7)), (all169('pulseB', 7), ce169('got3'), ce169('#ev')))
+check('169c RAIN in a fight: said in the third and the sixth round and no other, and the report gives its healing to its card; without it nothing of the kind',
+      all(v is True for v in all169('fightC', 4)), (all169('fightC', 4), ce169('table.concat(uses, ",")'), ce169('healed'), ce169('rp.rows[2].healed')))
+check('169d what an always-on ability gives back of a hit is the share it says: small hits give a health back every few hits (before: one for every hit)',
+      all(v is True for v in all169('leechD', 2)), (ce169('table.concat(ex, ",")'), ce169('table.concat(old, ",")')))
+check('169e with the switch off none of the three is there, and a hit gives back one health at least (the older checks\' world)',
+      off169.eval('AR.ARTS_MORE') is None and off169.eval('AR.ABIL.rain') is None and off169.eval('AR.ABIL.feast') is None and off169.eval('AR.ABIL.resonance') is None and off169.eval('AR.LEECH_EXACT') is None and off169.eval('LEECH_EXACT') is True,
+      (off169.eval('AR.ARTS_MORE'), off169.eval('LEECH_EXACT')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

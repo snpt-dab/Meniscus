@@ -2286,6 +2286,9 @@ function AR.AlwaysSays(e, pw, up, of, N)
     elseif k == "leech" then s = (many and "heal " or "Heals itself ") .. P(v * pw) .. " of " .. (many and "their" or "its") .. " damage"
     elseif k == "regen" then s = (many and "heal " or "Heals ") .. P(v * pw) .. " health a turn"
     elseif k == "heal" then s = (many and "heal " or "Heals ") .. P(v * pw) .. " more"
+    elseif k == "pulse" then
+        local n = plain(e.every) and e.every or 1
+        s = (many and "heal " or "Heals ") .. ((N and N.heal) and AR.NumWhole(N.heal * v * pw) or (P(v * pw) .. " Base")) .. " every " .. (n == 2 and "2nd" or n == 3 and "3rd" or (n .. "th")) .. " round"
     elseif k == "shrug" then s = "Resists stun, poison, weak and blind: " .. P(min(1, v * pw))
     elseif k == "onhit" then s = "Attacks leave " .. AR.FxSays(v, false, true, nil, nil, pw, nil, N)
     elseif k == "heft" then s = "Attacks add " .. P(v * pw) .. AR.OWN
@@ -2406,6 +2409,40 @@ function AR.PassOf(st, i, k, o)
                         local w = AR.PassWhen(e, b, st, j, o)
                         if w ~= 0 then sum = sum + e[2] * w * (e[2] > 0 and p.pw or 1) end
                     end
+                end
+            end
+        end
+    end
+    return sum
+end
+-- A HEALING THAT COMES BY ITSELF (0.1.1234; "pulse", AR.ARTS_MORE): in
+-- `a`'s turn of every `every`-th round, each of those it is for that
+-- stands and is hurt gets `a`'s Healing Base times the share, with all
+-- that makes its heals more (its weapon, "heal"). Said as a use of the
+-- ability and then one "regen" for each healed, `src` its giver (the
+-- report's healing is the giver's). Nothing is thrown for. Returns how
+-- much was healed.
+function AR.Pulse(st, a, round, base, up, say)
+    local me = st[a]
+    if not me or not me.pas or me.dead or me.gone then return 0 end
+    local sum = 0
+    for _, p in ipairs(me.pas) do
+        local e = p.e
+        if e[1] == "pulse" and round % max(1, e.every or 1) == 0 then
+            local w = AR.PassWhen(e, me, st, a)
+            local x = base * e[2] * w * p.pw * (up or 1) * (1 + AR.PassOf(st, a, "heal"))
+            local said = false
+            for t = me.lo, me.hi do
+                local s = st[t]
+                local mine = (e.to == nil and t == a) or e.to == "party" or (e.to == "others" and t ~= a) or (e.to == "row" and s.back == me.back) or s.kind == e.to
+                if mine and x > 0 and not s.dead and not s.gone and s.hp > 0 and s.hp < s.max then
+                    local heal = min(s.max - s.hp, max(1, floor(x + 0.5)))
+                    if not said then
+                        said = true
+                        if say then say({ k = "use", a = a, d = p.d }) end
+                    end
+                    s.hp, sum = s.hp + heal, sum + heal
+                    if say then say({ k = "regen", t = t, heal = heal, hp = s.hp, src = a }) end
                 end
             end
         end
@@ -2702,7 +2739,7 @@ function AR.AbilDoes(d)
         if k == "onhit" then return "micro_dispel_curse", "curse" end
         if k == "open" then k = e[2][1] end
         if k == "ward" or k == "thorns" or k == "shrug" or k == "blur" or k == "shield" then return "micro_stat_defense", "ward" end
-        if k == "hp" or k == "regen" or k == "leech" or k == "heal" then return "micro_stat_heal", "heal" end
+        if k == "hp" or k == "regen" or k == "leech" or k == "heal" or k == "pulse" then return "micro_stat_heal", "heal" end
         return "micro_buff", "boon"
     end
     if d == "guard" or ab.guard then return "micro_stat_guard", "guard" end
@@ -2733,6 +2770,7 @@ function AR.AbilStat(ab)
         for _, e in ipairs(ab.always) do
             if e[1] == "onhit" and AR.FX[e[2][1]].dot then return "str" end
             if e[1] == "open" and (e[2][1] == "shield" or e[2][1] == "regen") then return "spi" end
+            if e[1] == "pulse" then return "spi" end
         end
         return nil
     end
@@ -2753,6 +2791,41 @@ local function artWhen(ab)
     if to == "ally" or to == "party" then return (ab.heal or ab.cleanse) and "any50" or "always" end
     return ab.low and "boss50" or "always"
 end
+-- TWO MORE FOR THE WHOLE PARTY AND A HEALING THAT COMES BY ITSELF
+-- (0.1.1234; `AR.ARTS_MORE = nil` here, or `ns.CURIOS_MORE_OFF` set before
+-- this file loads: none of the three). The player: "let's add an aura card
+-- or two, and a delayed pulse that is a passive, but pulses a heal every
+-- few rounds". Always-on abilities for the whole party there were four
+-- (Bonfire: hits; Tailwind: Agility; Shelter: takes less; Shepherd: a
+-- little health a turn), so the two new ones are of what none gave:
+--   RESONANCE: the party's spells hit harder (Clarity is its card's own).
+--   FEAST: everyone in the party heals a share of the damage it deals
+--   (Gorge is its card's own).
+--   RAIN: every third round, in its card's turn, everyone of its side
+--   still standing is healed a share of its card's Healing Base (so it
+--   goes by Spirit, and a card born with it gets the Spirit as with any
+--   heal); it costs no turn. `pulse`: a new kind of always-on effect,
+--   { "pulse", share, every = rounds, to = "party" } (AR.Pulse).
+-- CLAUDE'S: which two, the three names, their schools and every number
+-- (each MEASURED as the balance pass of 0.1.1230 measured: Resonance in a
+-- party with two casters).
+AR.ARTS_MORE = {
+    { "resonance", "Resonance", "frost", "stat_spell", 0, { always = { { "spell", 0.2, to = "party" } } } },
+    { "feast", "Feast", "grave", "mug", 0, { always = { { "leech", 0.06, to = "party" } } } },
+    { "rain", "Rain", "storm", "class_shaman", 0, { always = { { "pulse", 0.2, every = 3, to = "party" } } } },
+}
+-- WHAT AN ALWAYS-ON ABILITY GIVES BACK OF A HIT IS THE SHARE IT SAYS
+-- (0.1.1234; `AR.LEECH_EXACT = nil`: one health at least for every hit, as
+-- before). Feast measured the same at 3%, 4% and 6%: with numbers this
+-- small every hit gave back the one health that was the least, which at
+-- level 4 is an eighth of a hit and won 15 fights in 100 more. Now the
+-- whole part is given and the rest kept for the card's next hit, so the
+-- share is the share at every level. GORGE, its card's own 15%, goes by
+-- the same line and gives less than before where a hit is under 7.
+-- Claude's.
+AR.LEECH_EXACT = true
+if ns.CURIOS_MORE_OFF then AR.ARTS_MORE = nil end
+for _, x in ipairs(AR.ARTS_MORE or {}) do AR.ARTS[#AR.ARTS + 1] = x end
 -- A FIRST BALANCE PASS OVER THE ABILITIES (0.1.1230; `AR.TUNE = nil` here,
 -- or `ns.CURIOS_TUNE_OFF` set before this file loads: every number as it
 -- was). The player, asked whether another thread should do it: "Run It
@@ -5080,7 +5153,17 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
         -- (always on: a share of what it dealt, back as health)
         if dmg > 0 and me.any and not out(a) and me.hp < me.max then
             local lc = AR.PassOf(st, a, "leech", t)
-            if lc > 0 then
+            if lc > 0 and AR.LEECH_EXACT then
+                -- (the share it says: the whole part now, the rest kept
+                -- for its next hit)
+                local x = dmg * lc + (me.lcf or 0)
+                local heal = min(me.max - me.hp, floor(x))
+                me.lcf = x - floor(x)
+                if heal > 0 then
+                    me.hp = me.hp + heal
+                    say({ k = "mend", a = a, t = a, heal = heal, hp = me.hp })
+                end
+            elseif lc > 0 then
                 local heal = min(me.max - me.hp, max(1, floor(dmg * lc)))
                 me.hp = me.hp + heal
                 say({ k = "mend", a = a, t = a, heal = heal, hp = me.hp })
@@ -5363,6 +5446,9 @@ function AR.Battle(party, boss, rng, tell, choose, pause)
                         say({ k = "regen", t = a, heal = heal, hp = me.hp })
                     end
                 end
+            end
+            if not again and me.pas and AR.ARTS_MORE and not out(a) then
+                AR.Pulse(st, a, round, all[a].heal or floor(me.max * AR.MEND), arm[a] and arm[a].spell or 1, say)
             end
             if not out(a) and standing > 0 and alive > 0 then
                 if foe and me.wary > 0 and not again then me.wary = me.wary - 1 end
@@ -23281,7 +23367,7 @@ function AR.ReportOf(res, party, with)
             add(e.a, "healed", e.heal)
             real(e.t, 0, e.hp)
         elseif k == "regen" then
-            add((by[e.t or 0] and by[e.t].regen) or e.t, "healed", e.heal)
+            add((plain(e.src) and e.src) or (by[e.t or 0] and by[e.t].regen) or e.t, "healed", e.heal)
             real(e.t, 0, e.hp)
         elseif k == "stand" or k == "join" then
             real(e.t, 0, e.hp)
