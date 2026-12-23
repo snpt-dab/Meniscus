@@ -392,7 +392,7 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     # (and in every older check a pack is as strong as its creatures make it and a card with no rule for it goes for the weakest: a pack matched to five bare cards and any enemy at all, since 0.1.1071, are section 74's)
     r.execute('FOE = AR.FOE; AR.FOE = nil; AIM = AR.AIM; AR.AIM = "weak"')
     # (and in every older check a kill throws for an ability as well and a won fight gives none: abilities from the fights of the table, since 0.1.1098, are section 88's)
-    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; OPEN_CARD = AR.OPEN_CARD; AR.OPEN_CARD = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; OVER_LV = AR.OVER_LV; AR.OVER_LV = nil; UPS = AR.UPS; AR.UPS = nil; UPS_COL = UPS.col; UPS.col = nil; UPS_FOUND = UPS.found; UPS.found = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; FLEE_CAP = FLEE_MID.cap; FLEE_MID.cap = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; GIFT_PAY = GIFT.pay; GIFT.pay = nil; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; POINT_SAME = AR.POINT_SAME; AR.POINT_SAME = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
+    r.execute('KILL_ALSO = AR.KILL_ALSO; AR.KILL_ALSO = { abil = true, arm = true }; WIN_ABIL = AR.WIN_ABIL; AR.WIN_ABIL = nil; ROAD = AR.ROAD; AR.ROAD = nil; AID = AR.AID; AR.AID = nil; ROUNDS = AR.ROUNDS; AR.ROUNDS = 30; ENRAGE = AR.ENRAGE; AR.ENRAGE = nil; HOME = AR.HOME; AR.HOME = nil; OPEN_CARD = AR.OPEN_CARD; AR.OPEN_CARD = nil; OPEN_ROW = AR.OPEN_ROW; AR.OPEN_ROW = nil; SPREAD = AR.SPREAD; AR.SPREAD = nil; FOE_PAGE = AR.FOE_PAGE; AR.FOE_PAGE = nil; ELITE = AR.ELITE; AR.ELITE = nil; KIND_VS = AR.KIND_VS; AR.KIND_VS = nil; CHARM = AR.RELICS.charm; AR.RELICS.charm = nil; if AR.RELIC_ORDER[#AR.RELIC_ORDER] == "charm" then table.remove(AR.RELIC_ORDER) end; RELICS = AR.RELICS; AR.RELICS = nil; TESTING = AR.TESTING; AR.TESTING = nil; ODDS = AR.ODDS; AR.ODDS = nil; CREDIT = AR.CREDIT; AR.CREDIT = nil; XPLINE = AR.XPLINE; AR.XPLINE = nil; OVER_LV = AR.OVER_LV; AR.OVER_LV = nil; UPS = AR.UPS; AR.UPS = nil; UPS_COL = UPS.col; UPS.col = nil; UPS_FOUND = UPS.found; UPS.found = nil; SURE = AR.SURE; AR.SURE = nil; FOE_STATS = AR.FOE_STATS; AR.FOE_STATS = nil; ROUND_HOLD = AR.ROUND_HOLD; AR.ROUND_HOLD = nil; CTL = AR.CTL; AR.CTL = nil; TARGET_LINES = AR.TARGET_LINES; AR.TARGET_LINES = nil; VARY = AR.VARY; AR.VARY = nil; RECORD = AR.RECORD; AR.RECORD = nil; AMOUNTS = AR.AMOUNTS; AR.AMOUNTS = nil; STRIP_OPEN = AR.STRIP_OPEN; AR.STRIP_OPEN = nil; ROUND_TIP = AR.ROUND_TIP; AR.ROUND_TIP = nil; LEVEL_FX = AR.LEVEL_FX; AR.LEVEL_FX = nil; VIGOR_TIP = AR.VIGOR_TIP; AR.VIGOR_TIP = nil; TRACE = AR.TRACE; AR.TRACE = nil; REGEN = AR.REGEN; AR.REGEN = nil; START = AR.START; AR.START = nil; FLEE_MID = AR.FLEE_MID; AR.FLEE_MID = nil; FLEE_CAP = FLEE_MID.cap; FLEE_MID.cap = nil; UNSEEN = AR.UNSEEN; AR.UNSEEN = nil; GIFT = AR.GIFT; AR.GIFT = nil; GIFT_PAY = GIFT.pay; GIFT.pay = nil; MEND_PT = AR.MEND_PT; AR.MEND_PT = 0.06; STARVE = AR.STARVE; AR.STARVE = nil; STAT_BUFF = AR.STAT_BUFF; AR.STAT_BUFF = nil; ATTACK_CARD = AR.ATTACK_CARD; AR.ATTACK_CARD = nil; POINT_SAYS = AR.POINT_SAYS; AR.POINT_SAYS = nil; POINT_SAME = AR.POINT_SAME; AR.POINT_SAME = nil; ARCANE = AR.ARCANE; AR.ARCANE = nil; TIP_NUM = AR.TIP_NUM; AR.TIP_NUM = nil; VICTORY = AR.VICTORY; AR.VICTORY = nil; ABIL_XP = AR.ABIL_XP; AR.ABIL_XP = nil; BIND = AR.BIND; AR.BIND = nil; SCOUT = AR.SCOUT; AR.SCOUT = nil; RUN_AGAIN = AR.RUN and AR.RUN.again; RUN_LUCK = AR.RUN and AR.RUN.luck; RUN_UNDER = AR.RUN and AR.RUN.under; if AR.RUN then AR.RUN.again, AR.RUN.luck, AR.RUN.under = nil, nil, nil end')
     # (and the rules' card has the room of four plain rows, as when the notes stood under it: all the room to the abilities, since 0.1.1077, is section 76's)
     r.execute('RULE_FILL = AR.RULE_FILL; AR.RULE_FILL = false')
     # (and a card that fell in a win earns what the standing earn: half, since 0.1.1078, is section 77's)
@@ -16484,11 +16484,11 @@ upA = { A.tithe.hit == 2.0 and A.tithe.cost == 0.08 and L("tithe") == "Damage 20
   L("locusts") == "Bleed 22% Base a round, 3 rounds", L("bramble") == "Thorns: returns 55% of attacks, 3 rounds" }
 -- b. lowered: the ones far over the rest of their kind
 downB = { A.sweep.hit == 0.65 and L("sweep") == "Damage 65% Base", L("tailwind") == "Party: Agility +1.5", A.smoke.cd == 5 and L("smoke") == "Blind: misses more, 2 rounds" and type(A.smoke.grow) == "table",
-  A.bulwark.guard[1] == 3 and A.bulwark.guard[2] == 0.4 and A.bulwark.cd == 5 and L("bulwark"):find("for 3 rounds, 40% softer", 1, true) ~= nil, L("salve") == "Regen 42% Base a round, 3 rounds" and A.salve.cd == 3 }
+  A.bulwark.guard[1] == 3 and A.bulwark.guard[2] == 0.4 and A.bulwark.cd == 5 and L("bulwark"):find("for 3 rounds, 40% softer", 1, true) ~= nil, A.reprieve.heal == 1.5 and L("reprieve") == "Heals 150% Base" and A.reprieve.cd == 5 }
 -- c. thirteen and no more; the first eight and the rest as they were
 n = 0; for _ in pairs(AR.TUNE) do n = n + 1 end
 restC = { n == 13, L("mend") == "Heals 100% Base" and L("stun") == "Damage 100% Base / Stun: 1 round" and L("bolt") == "Spell damage 100% Base" and A.guard.cd == 4,
-  L("crusher"):find("Damage 200% Base", 1, true) == 1 and L("vigil") == "Regen 20% Base a round, 3 rounds" and L("holdout") == "Takes 30% less when the last standing" }
+  L("crusher"):find("Damage 200% Base", 1, true) == 1 and L("vigil") == "Regen 20% Base a round, 3 rounds" and L("salve") == "Regen 50% Base a round, 3 rounds" and L("holdout") == "Takes 30% less when the last standing" }
 -- d. its name
 nameD = { A.tithe.word == "Toll" and A.tithe.key == "tithe" and A.tithe.school == "grave" }
 for d, ab in pairs(A) do if ab.word == "Tithe" then nameD[1] = false end end
@@ -16497,14 +16497,14 @@ old166 = fresh()
 old166.execute('A = AR.ABIL; function L(d) return table.concat(A[d].lines, " / ") end')
 check('166a RAISED, each worth nothing as it stood in the fights measured: Toll (a harder blow for less health), Overload, Savage, Maul, Stoke, Overrun, Locusts, Bramble; and each one\'s lines say its numbers',
       all(v is True for v in all166('upA', 8)), (all166('upA', 8), ce166('L("tithe")'), ce166('L("savage")'), ce166('L("stoke")')))
-check('166b LOWERED, each far over the rest of its kind: Sweep, Tailwind, Smoke (its cooldown; what it grows into is kept), Bulwark, Salve',
+check('166b LOWERED, each far over the rest of its kind: Sweep, Tailwind, Smoke (its cooldown; what it grows into is kept), Bulwark; and Reprieve since healing as a whole came down (Salve, lowered at first, is as it was since then)',
       all(v is True for v in all166('downB', 5)), (all166('downB', 5), ce166('L("bulwark")'), ce166('L("tailwind")')))
 check('166c thirteen and no more: the first eight, the rest of healing and every other ability are as they were',
       all(v is True for v in all166('restC', 3)), (all166('restC', 3), ce166('n')))
 check('166d "Toll", by the key it always had (a deck\'s own keep theirs)', ce166('nameD[1]') is True, ce166('A.tithe.word'))
-check('166e WITH THE SWITCH OFF every number is as it was (the older checks\' world): 180% for 15%, Sweep 80%, Tailwind +2, Smoke every 4, Bulwark 45%, Salve 50%; the name is the name all the same',
+check('166e WITH THE SWITCH OFF every number is as it was (the older checks\' world): 180% for 15%, Sweep 80%, Tailwind +2, Smoke every 4, Bulwark 45%, Reprieve 200%; the name is the name all the same',
       old166.eval('AR.TUNE') is None and old166.eval('L("tithe")') == 'Damage 180% Base / Costs 15% health' and old166.eval('L("sweep")') == 'Damage 80% Base' and old166.eval('L("tailwind")') == 'Party: Agility +2'
-      and old166.eval('A.smoke.cd') == 4 and old166.eval('A.bulwark.guard[2]') == 0.45 and old166.eval('L("salve")') == 'Regen 50% Base a round, 3 rounds' and old166.eval('A.maul.hit') == 1.6 and old166.eval('A.tithe.word') == 'Toll',
+      and old166.eval('A.smoke.cd') == 4 and old166.eval('A.bulwark.guard[2]') == 0.45 and old166.eval('L("reprieve")') == 'Heals 200% Base' and old166.eval('A.maul.hit') == 1.6 and old166.eval('A.tithe.word') == 'Toll',
       (old166.eval('L("tithe")'), old166.eval('L("tailwind")')))
 
 # 167. A CARD BORN WITH A SPELL OR A HEAL PAYS HALF FOR ITS STAT (0.1.1231). Told that the whole payment left such a card worse than one born with nothing, and asked whether it should pay less, the player: "Pay half".
@@ -16538,6 +16538,29 @@ check('167b HALF IS PAID ("Pay half"): the Intellect or the Spirit rises to the 
 check('167c an ability that goes by Strength moves nothing, as ever', ce167('restC[1]') is True, ce167('fa.born.str'))
 check('167d the knob: 0 pays nothing, 1 all of it; more than 1 or no number pays all of it and never more',
       all(v is True for v in all167('edgeD', 4)), all167('edgeD', 4))
+
+# 168. HEALING IS A QUARTER LESS (0.1.1232). Told that a heal was worth about twice anything else an ability does, and asked whether healing should come down, the player: "Lower healing".
+du = fresh()
+ce168, cx168 = du.eval, du.execute
+def all168(name, n):
+    return [ce168('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx168("""
+MinimalUIDB.arena = nil; a = AR.Bank()
+function num(v) return type(v) == "number" end
+c = { id = 10, q = 1, lv = 5, u = 911, gift = false }
+-- a. the number, and the older checks' own
+knobA = { MEND_PT == 0.045 and AR.MEND_PT == 0.06 }
+f6 = AR.OfCard(c, 1); AR.MEND_PT = MEND_PT; f45 = AR.OfCard(c, 1)
+-- b. a card's Healing Base is three quarters of what it was; nothing else of the card moves
+baseB = { f6.heal > 8 and math.abs(f45.heal - f6.heal * 0.75) <= 0.5 + 1e-9 and f45.heal < f6.heal, f45.hp == f6.hp and f45.atk == f6.atk and f45.spell == f6.spell and f45.dodge == f6.dodge }
+-- c. a creature met in the world heals by the same number
+AR.MEND_PT = 0.06; w6 = AR.Fighter(30, 1, true); AR.MEND_PT = MEND_PT; w45 = AR.Fighter(30, 1, true)
+foeC = { num(w6.heal) and w6.heal > 8 and math.abs(w45.heal - w6.heal * 0.75) <= 0.5 + 1e-9 and w45.hp == w6.hp }
+""")
+check('168a the number: 0.045 of an ordinary card\'s health a point of Spirit, for 0.06; the older checks keep 0.06', ce168('knobA[1]') is True, (ce168('MEND_PT'), ce168('AR.MEND_PT')))
+check('168b a card\'s Healing Base is three quarters of what it was, and its health, attack, spell and dodge are untouched',
+      all(v is True for v in all168('baseB', 2)), (ce168('f6.heal'), ce168('f45.heal')))
+check('168c a creature as it is in the world heals by the same number: three quarters of before, its health untouched', ce168('foeC[1]') is True, (ce168('w6.heal'), ce168('w45.heal')))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

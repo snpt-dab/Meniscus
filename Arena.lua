@@ -383,6 +383,20 @@ function AR.Leaned(f, k, v)
     return max(1, v + (lean[k] or 0))
 end
 AR.MEND_PT, AR.DODGE_PT, AR.DODGE_MIN, AR.DODGE_MAX = 0.06, 0.015, 0.02, 0.6
+-- HEALING IS A QUARTER LESS (0.1.1232; `AR.MEND_PT = 0.06` again: as it
+-- was). The balance pass of 0.1.1230 measured a heal, a regen or a shield
+-- on a card that has the Spirit at 27 to 34 fights in 100 more won, about
+-- twice anything else an ability does, and the half payment of 0.1.1231
+-- put a card born with one further ahead (20 to 28). Asked whether healing
+-- should come down, the player: "Lower healing". How far is Claude's:
+-- 0.045 a point puts the card born with a heal at 13 to 20 and the card
+-- that has the Spirit at 21 to 26, beside the spells on all enemies (16
+-- to 18 and 20 to 25), still the best single thing to bring; 0.04 was 11
+-- to 17, 0.035 8 to 14. Every heal, regen and shield goes by this one
+-- number (a card's "Healing Base"), an enemy's too. With it Salve's own
+-- trim of 0.1.1230 is taken back and Reprieve, which heals more than is
+-- missing and so barely moved, is 150% for 200% (AR.TUNE).
+AR.MEND_PT = 0.045
 -- NO TWO CARDS OF A CREATURE ARE QUITE ALIKE (0.1.1119; `AR.VARY = nil`:
 -- alike, as before). The player: "let's add some slight variation to the
 -- card starting stats, like a margin of +-1 or so. maybe we have starting
@@ -2758,6 +2772,8 @@ end
 --   LOWERED, far over the rest of their kind: Sweep (17), Tailwind (12,
 --   twice any other always-on), Smoke (18), Bulwark (18), Salve (30 on a
 --   card that has the Spirit).
+-- (0.1.1232, with healing as a whole a quarter less, AR.MEND_PT: Salve is
+-- as it was, 50%, and Reprieve 150% for 200%, 24 to 21.)
 -- NOT CHANGED, and told: the first eight (Mend, Guard, Stun, Bolt, Venom,
 -- Plague, Hex, Bane); healing as a whole (27 to 34 on a card that has the
 -- Spirit: over everything else); what a card born with a spell or a heal
@@ -2770,7 +2786,7 @@ AR.TUNE = {
     stoke = { cost = 0.05, on = { { "might", 3, 0.7 } } }, overrun = { hit = 0.35 },
     locusts = { on = { { "bleed", 3, 0.22 } } }, bramble = { on = { { "thorns", 3, 0.55 } } },
     sweep = { hit = 0.65 }, tailwind = { always = { { "agi", 1.5, to = "party" } } }, smoke = { cd = 5 },
-    bulwark = { guard = { 3, 0.4, 5 } }, salve = { on = { { "regen", 3, 0.42 } } },
+    bulwark = { guard = { 3, 0.4, 5 } }, reprieve = { heal = 1.5 },
 }
 if ns.CURIOS_TUNE_OFF then AR.TUNE = nil end
 for _, x in ipairs(AR.ARTS) do
