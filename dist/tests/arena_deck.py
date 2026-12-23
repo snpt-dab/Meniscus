@@ -16196,7 +16196,7 @@ code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--')
 check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
 check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "An expedition gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. An expedition is a road of zones, chosen under Expeditions, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'An expedition costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once. A boss beaten for the first time also gives its relic' in GUIDE60 and 'for each enemy that falls.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
-check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier; a box says first what changes, what is kept and what is lost, and the button flashes while the open card can be merged. Where they were born with different abilities, you pick in that box the one it keeps, and the card's stats follow it. With more than three of a kind the box lists them: the open card is kept, and a click on a row changes which two are lost. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
+check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier; a box says first what changes, what is kept and what is lost, and the button flashes while the open card can be merged. Where they were born with different abilities, you pick in that box the one it keeps, and the card's stats follow it. The box lists every card of that creature and tier: mark the one to keep and the two to lose. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
 check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear slots, over the deck, empties every card's slots (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
 check('85h the guide says where a card is renamed and which keep their names', "at the tier for what it does for the card. Click a card's name on its page to rename the card; a rare, an earned card and a friend's card keep theirs. Every level" in GUIDE60)
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
@@ -17640,8 +17640,9 @@ check('176f a click ends it, with its sound; the stage and its small cards are m
 check('176g the shows switched off, or a fault in the show: the merge all the same, at once, with its sound, and the fault on record', all(v is True for v in all176('offE', 5)), all176('offE', 5))
 check('176h a row out of sight: from the deck\'s panel; no place known for the box\'s card: no small cards, the card in the window\'s middle, over sooner', all(v is True for v in all176('farF', 4)), all176('farF', 4))
 
-# 177. WHICH TWO ARE GIVEN UP IN A MERGE (0.1.1257). The player: "i have 4 of a kind, but i'm not seeing a way to select which ones i intend to merge into the one i've selected. i think we need to have the opportunity to
-# select/confirm all 3: target for "keep", target for "lose", target for "lose"".
+# 177. WHICH CARD IS KEPT AND WHICH TWO ARE GIVEN UP IN A MERGE (0.1.1257, reworked 0.1.1261). The player: "i have 4 of a kind, but i'm not seeing a way to select which ones i intend to merge into the one i've selected. i think we need to
+# have the opportunity to select/confirm all 3: target for "keep", target for "lose", target for "lose""; then, of the list: "let's add the XP bar to the cards in that list. i feel like i should also be able to adjust the "Keep" card as
+# well ... rethink the behavior and controls if needed".
 dr = fresh()
 ce177, cx177 = dr.eval, dr.execute
 def all177(name, n):
@@ -17661,6 +17662,7 @@ function deck(...)
     end
     return unpack(out)
 end
+function near(x, y) return type(x) == "number" and type(y) == "number" and math.abs(x - y) < 0.001 end
 SND = {}; AR.Sound = function(key) SND[#SND + 1] = key end
 function heard(key) local n = 0; for _, k in ipairs(SND) do if k == key then n = n + 1 end end; return n end
 function us(set) local o = {}; for i, c in ipairs(set or {}) do o[i] = c.u end; return table.concat(o, ",") end
@@ -17671,12 +17673,24 @@ function four(g1, g2, g3, g4)
 end
 function rowOf(c) for _, r in ipairs(B.which.rows) do if r.shown and r.u == c.u then return r end end end
 function shownRows() local n = 0; for _, r in ipairs(B.which.rows) do if r.shown then n = n + 1 end end; return n end
-function click(r) r.scripts.OnClick(r) end
+function order() local o = {}; for _, r in ipairs(B.which.rows) do if r.shown then o[#o + 1] = r.u end end; return table.concat(o, ",") end
+function lose(c) local m = rowOf(c).lose; m.scripts.OnClick(m) end
+function keep(c) local m = rowOf(c).keep; m.scripts.OnClick(m) end
+-- (how a row stands: "K" kept, "L" to lose, "-" spare; told by its marks and by its dimming)
+function st(c)
+    local r = rowOf(c)
+    local k, l = r.keep.on == true and r.keep.hole.shown == false, r.lose.on == true and r.lose.hole.shown == false
+    if k and not l and r.info.alpha == 1 and r.kept == true then return "K" end
+    if l and not k and r.info.alpha == 1 and r.lost == true then return "L" end
+    if not k and not l and r.info.alpha == MERGE_ASK.dim and r.keep.hole.shown == true and r.lose.hole.shown == true then return "-" end
+    return "?"
+end
+function sts(...) local o = {}; for i, c in ipairs({ ... }) do o[i] = st(c) end; return table.concat(o) end
 -- a. the switch off: no list in the box, and the two with the least xp go
 c1, c2, c3, c4 = four(); PG.merge.onClick(); B0 = win.mbox; noList = B0.which == nil; B0.go.onClick()
 knob = { OFF177 and type(MERGE_WHICH) == "table" and MERGE_WHICH.most == 8, noList and #a.deck == 2 and inDeck(c1) and inDeck(c4) and (AR.TierOf(c1)) == 2 }
-AR.MERGE_WHICH = MERGE_WHICH; W, Q = MERGE_WHICH, MERGE_ASK; win.mbox = nil
--- b. the rule: the two chosen, in the order chosen; a choice that does not hold is no choice
+AR.XP_ROW = XP_ROW; AR.MERGE_WHICH = MERGE_WHICH; W, Q = MERGE_WHICH, MERGE_ASK; win.mbox = nil
+-- b. the rule: the two chosen, in the order chosen; a choice that does not hold is no choice; and the one order of all of a kind
 c1, c2, c3, c4 = four(); d0 = us((AR.MergeSet(a, c1)))
 S.mergeLose = { of = c1.u, c4.u, c2.u }; d1 = us((AR.MergeSet(a, c1))); F = AR.MergeFacts(a, c1); xp1 = F.xp
 S.mergeLose = { of = c2.u, c4.u, c3.u }; d2 = us((AR.MergeSet(a, c1)))
@@ -17685,72 +17699,87 @@ S.mergeLose = { of = c1.u, c4.u, 99999 }; d4 = us((AR.MergeSet(a, c1)))
 S.mergeLose = { of = c1.u, c4.u, c1.u }; d5 = us((AR.MergeSet(a, c1)))
 S.mergeLose = { of = c1.u, c4.u }; d6 = us((AR.MergeSet(a, c1)))
 S.mergeLose = { of = c1.u, c4.u, c3.u }; AR.MERGE_WHICH = nil; d7 = us((AR.MergeSet(a, c1))); AR.MERGE_WHICH = W; d8 = us((AR.MergeSet(a, c1))); S.mergeLose = nil
+function want() return c2.u .. "," .. c1.u .. "," .. c3.u .. "," .. c4.u end; all0 = want()
 ruleA = { d0 == c2.u .. "," .. c3.u and AR.XpOf(c2) < AR.XpOf(c3) and AR.XpOf(c3) < AR.XpOf(c4), d1 == c4.u .. "," .. c2.u and xp1 == AR.XpOf(c4) + AR.XpOf(c2) and xp1 ~= AR.XpOf(c2) + AR.XpOf(c3),
     d2 == d0 and d3 == d0 and d4 == d0 and d5 == d0 and d6 == d0, d7 == d0 and d8 == c4.u .. "," .. c3.u,
-    AR.MergeChosen(nil, c1) == nil and AR.MergeChosen({}, nil) == nil and AR.CanMerge(a, c1) == true }
--- c. the box: the card it is up for (KEEP), the two given up (LOSE), the rest dim; under the card and over the abilities
-c1, c2, c3, c4 = four(); PG.merge.onClick(); B = win.mbox; wh = B.which
+    AR.MergeChosen(nil, c1) == nil and AR.MergeChosen({}, nil) == nil and AR.CanMerge(a, c1) == true,
+    us(AR.MergeAll(a, c1)) == all0 and us(AR.MergeAll(a, c2)) == all0 and us(AR.MergeAll(a, c3)) == all0 and us(AR.MergeAll(a, c4)) == all0 and #AR.MergeAll(a, {}) == 0 }
+-- c. the box: a row a card in the one order, each with a KEEP mark and a LOSE mark under their headings; the kept one, the two to lose, the rest dim; level, xp, attack and health, born ability
+c1, c2, c3, c4 = four(); c3.xp = AR.Need(2) / 2; PG.merge.onClick(); B = win.mbox; wh = B.which
 F = AR.MergeFacts(a, c1); top0 = Q.head + math.max(286 * Q.k, MERGE_CHART.head + #AR.MergeRows(F, AR.OfCard(F.card, AR.scale or 1)) * MERGE_CHART.row) + Q.gap
 k1, k2, k3, k4 = rowOf(c1), rowOf(c2), rowOf(c3), rowOf(c4); f4 = AR.OfCard(c4, AR.scale or 1); hOn = B.box.h
-added = W.cap + 4 * (W.row + W.gap) - W.gap + Q.gap
-boxC = { B.shown == true and wh ~= nil and wh.cap.shown == true and wh.cap.text == "Lose which two cards?" and wh.cap.point[1] == "TOP" and wh.cap.point[5] == -top0 and shownRows() == 4 and S.mergeLose == nil,
-    k1 == wh.rows[1] and k1.kept == true and k1.tag.text == "KEEP" and k1.tag.color[2] > k1.tag.color[1] and k1.alpha == 1,
-    k2 == wh.rows[2] and k3 == wh.rows[3] and k2.tag.text == "LOSE" and k3.tag.text == "LOSE" and k2.tag.color[1] > k2.tag.color[2] and k2.alpha == 1 and k3.alpha == 1 and k2.lost == true and k2.kept == nil,
-    k4 == wh.rows[4] and k4.tag.text == "" and k4.alpha == Q.dim and k4.lost == nil,
-    k4.lv.text == "Lv 3" and k2.lv.text == "Lv 1" and k3.lv.text == "Lv 2" and k4.stat.text == f4.atk .. " / " .. f4.hp and k4.abil.text == AR.ABIL.maul.word,
-    k1.point[1] == "TOPLEFT" and k1.point[2] == B.box and k1.point[4] == Q.pad and k1.point[5] == -(top0 + W.cap) and k3.point[5] == -(top0 + W.cap + 2 * (W.row + W.gap)) and k1.w == Q.w - Q.pad * 2 and k1.h == W.row }
-AR.MERGE_WHICH = nil; AR.MergeAsk(c1, AR.MergeGifts(c1, (AR.MergeSet(a, c1)))); hOff = B.box.h; hid = wh.cap.shown == false and shownRows() == 0; AR.MERGE_WHICH = W; AR.MergeAsk(c1, AR.MergeGifts(c1, (AR.MergeSet(a, c1))))
-boxC[7] = hid and math.abs(hOn - hOff - added) < 0.001 and B.box.h == hOn and shownRows() == 4
--- d. a click: a dim one is given up and the one chosen longest ago spared; one to be given up is spared for the first dim one; the kept one: nothing
-SND = {}; click(k4); l1 = S.mergeLose; s1 = { rowOf(c2).tag.text, rowOf(c3).tag.text, rowOf(c4).tag.text, rowOf(c2).alpha }
-click(rowOf(c3)); l2 = S.mergeLose; s2 = { rowOf(c2).tag.text, rowOf(c3).tag.text, rowOf(c4).tag.text }
-click(rowOf(c1)); l3 = S.mergeLose
-clickD = { l1.of == c1.u and l1[1] == c3.u and l1[2] == c4.u and l1[3] == nil and s1[1] == "" and s1[2] == "LOSE" and s1[3] == "LOSE" and s1[4] == Q.dim,
-    l2 ~= l1 and l2[1] == c2.u and l2[2] == c4.u and s2[1] == "LOSE" and s2[2] == "" and s2[3] == "LOSE", l3 == l2 and heard("pick") == 2,
-    AR.MergeFacts(a, c1).xp == AR.XpOf(c2) + AR.XpOf(c4) and B.shown == true and B.of == c1.u and rowOf(c1) == wh.rows[1] and rowOf(c4) == wh.rows[4] }
-AR.MergeLose(99999); AR.MergeLose(nil); clickD[5] = S.mergeLose == l2
--- e. the merge gives up the two chosen; the choice is gone with the box
+added = W.cap + 4 * (W.row + W.gap) - W.gap + Q.gap; right = Q.w - Q.pad
+boxC = { B.shown == true and wh ~= nil and wh.cap.shown == true and wh.cap.text == "Keep which card? Lose which two?" and wh.cap.point[1] == "TOPLEFT" and wh.cap.point[4] == Q.pad and wh.cap.point[5] == -top0 and shownRows() == 4 and S.mergeLose == nil,
+    wh.capK.shown == true and wh.capK.text == "KEEP" and wh.capK.point[1] == "TOP" and wh.capK.point[3] == "TOPLEFT" and wh.capK.point[4] == right - W.keepAt and wh.capK.point[5] == -top0 and wh.capL.text == "LOSE" and wh.capL.point[4] == right - W.loseAt and wh.capL.shown == true,
+    order() == want() and sts(c1, c2, c3, c4) == "KLL-",
+    k1.keep.point[1] == "CENTER" and k1.keep.point[2] == k1 and k1.keep.point[3] == "RIGHT" and k1.keep.point[4] == -W.keepAt and k1.lose.point[4] == -W.loseAt and k1.keep.w == W.hit and k1.keep.h == W.row,
+    k1.keep.ring.vcolor[2] > k1.keep.ring.vcolor[1] and k1.keep.ring.vcolor[4] == 1 and k2.lose.ring.vcolor[1] > k2.lose.ring.vcolor[2] and k2.lose.ring.vcolor[4] == 1 and near(k4.keep.ring.vcolor[4], 0.45) and near(k1.lose.ring.vcolor[4], 0.45) and near(k4.lose.ring.vcolor[1], k4.keep.ring.vcolor[1]),
+    k4.lv.text == "Lv 3" and k2.lv.text == "Lv 1" and k3.lv.text == "Lv 2" and k4.stat.text == AR.AttackBase(f4) .. " / " .. f4.hp and k4.abil.text == AR.ABIL.maul.word,
+    k3.xpBg.shown == true and k3.xpFill.shown == true and near(k3.xpFill.w, W.xpW * 0.5) and k2.xpBg.shown == true and k2.xpFill.shown == false and k3.xpBg.w == W.xpW and k3.xpBg.point[4] == W.xpAt,
+    wh.rows[1].point[1] == "TOPLEFT" and wh.rows[1].point[2] == B.box and wh.rows[1].point[4] == Q.pad and wh.rows[1].point[5] == -(top0 + W.cap) and wh.rows[3].point[5] == -(top0 + W.cap + 2 * (W.row + W.gap)) and k1.w == Q.w - Q.pad * 2 and k1.h == W.row }
+AR.MERGE_WHICH = nil; AR.MergeAsk(c1, AR.MergeGifts(c1, (AR.MergeSet(a, c1)))); hOff = B.box.h; hid = wh.cap.shown == false and wh.capK.shown == false and wh.capL.shown == false and shownRows() == 0; AR.MERGE_WHICH = W; AR.MergeAsk(c1, AR.MergeGifts(c1, (AR.MergeSet(a, c1))))
+boxC[9] = hid and math.abs(hOn - hOff - added) < 0.001 and B.box.h == hOn and shownRows() == 4
+k4.keep.scripts.OnEnter(k4.keep); over1 = near(k4.keep.ring.vcolor[4], 0.9); k4.keep.scripts.OnLeave(k4.keep); boxC[10] = over1 and near(k4.keep.ring.vcolor[4], 0.45)
+-- d. LOSE: on a spare row gives that one up and spares the one chosen longest ago; on a row to lose spares it for the first spare one; on the kept row: nothing
+SND = {}; lose(c4); l1 = S.mergeLose; s1 = sts(c1, c2, c3, c4)
+lose(c3); l2 = S.mergeLose; s2 = sts(c1, c2, c3, c4)
+lose(c1); l3 = S.mergeLose
+loseD = { l1.of == c1.u and l1[1] == c3.u and l1[2] == c4.u and l1[3] == nil and s1 == "K-LL", l2 ~= l1 and l2[1] == c2.u and l2[2] == c4.u and s2 == "KL-L", l3 == l2 and heard("pick") == 2,
+    AR.MergeFacts(a, c1).xp == AR.XpOf(c2) + AR.XpOf(c4) and B.shown == true and B.of == c1.u and order() == want() }
+AR.MergeLose(99999); AR.MergeLose(nil); loseD[5] = S.mergeLose == l2; B.back.onClick()
+-- e. KEEP on another row: that card is kept, and the box and the page are up for it; one of the two to lose: the card kept until now takes its place; a spare one: the card kept until now is spare
+c1, c2, c3, c4 = four(); PG.merge.onClick(); SND = {}; keep(c3); m1 = S.mergeLose
+keepE = { S.pin == c3.u and B.of == c3.u and B.shown == true and PG.card.u == c3.u and m1.of == c3.u and m1[1] == c2.u and m1[2] == c1.u and sts(c1, c2, c3, c4) == "LLK-" and order() == want() and heard("pick") == 1,
+    AR.MergeFacts(a, c3).xp == AR.XpOf(c2) + AR.XpOf(c1) and us((AR.MergeSet(a, c3))) == c2.u .. "," .. c1.u }
+keep(c4); m2 = S.mergeLose
+keepE[3] = S.pin == c4.u and B.of == c4.u and PG.card.u == c4.u and m2.of == c4.u and m2[1] == c2.u and m2[2] == c1.u and sts(c1, c2, c3, c4) == "LL-K" and order() == want()
+keep(c4); keepE[4] = S.mergeLose == m2 and heard("pick") == 2; AR.MergeKeeper(99999); AR.MergeKeeper(nil); keepE[5] = S.mergeLose == m2 and S.pin == c4.u
+lose(c3); keepE[6] = sts(c1, c2, c3, c4) == "L-LK" and S.mergeLose.of == c4.u
 B.go.onClick()
-goE = { #a.deck == 2 and inDeck(c1) and inDeck(c3) and not inDeck(c2) and not inDeck(c4) and (AR.TierOf(c1)) == 2 and (AR.TierOf(c3)) == 1 and S.mergeLose == nil and B.shown == false }
-c1, c2, c3, c4 = four(); PG.merge.onClick(); click(rowOf(c4)); had = S.mergeLose ~= nil; B.back.onClick()
-goE[2] = had and S.mergeLose == nil and B.shown == false and #a.deck == 4
-PG.merge.onClick(); goE[3] = rowOf(c2).tag.text == "LOSE" and rowOf(c3).tag.text == "LOSE" and rowOf(c4).tag.text == "" and us((AR.MergeSet(a, c1))) == c2.u .. "," .. c3.u; B.back.onClick()
--- f. the abilities to keep one of follow the two chosen
+keepE[7] = #a.deck == 2 and inDeck(c4) and inDeck(c2) and not inDeck(c1) and not inDeck(c3) and (AR.TierOf(c4)) == 2 and (AR.TierOf(c2)) == 1 and S.mergeLose == nil and B.shown == false and S.pin == c4.u
+-- (the choice is gone with the box, and it opens anew with the open card kept and the two of least xp to lose)
+c1, c2, c3, c4 = four(); PG.merge.onClick(); lose(c4); had = S.mergeLose ~= nil; B.back.onClick()
+keepE[8] = had and S.mergeLose == nil and B.shown == false and #a.deck == 4
+PG.merge.onClick(); keepE[9] = sts(c1, c2, c3, c4) == "KLL-" and us((AR.MergeSet(a, c1))) == c2.u .. "," .. c3.u; B.back.onClick()
+-- f. the abilities to keep one of are those of the three; one picked stays picked while it is among them
 c1, c2, c3, c4 = four("maul", "bolt", "mend", "maul"); PG.merge.onClick()
-function keeps() local o = {}; for _, c in ipairs(B.cards) do if c.shown and c.keep then o[#o + 1] = c.keep end end; return table.concat(o, ",") end
-g0 = keeps(); AR.MergePick("bolt"); p0 = B.pick; click(rowOf(c4)); g1 = keeps(); p1 = B.pick; n1 = 0; for _, c in ipairs(B.cards) do if c.shown then n1 = n1 + 1 end end
-giftF = { g0 == "maul,bolt,mend" and p0 == "bolt", S.mergeLose[1] == c3.u and S.mergeLose[2] == c4.u and g1 == "maul,mend" and p1 == "maul" and n1 == 2 }
-click(rowOf(c2)); mid3 = us((AR.MergeSet(a, c1))) == c4.u .. "," .. c2.u and keeps() == "maul,bolt"; click(rowOf(c3)); giftF[3] = mid3 and us((AR.MergeSet(a, c1))) == c2.u .. "," .. c3.u and keeps() == "maul,bolt,mend" and B.cap.shown == true
-click(rowOf(c2)); giftF[4] = us((AR.MergeSet(a, c1))) == c4.u .. "," .. c3.u; B.back.onClick()
--- g. three of a kind: no list; more than the list holds: the first eight to choose from
+function keeps() local o = {}; for _, c in ipairs(B.cards) do if c.shown and c.keep then o[#o + 1] = c.keep end end; table.sort(o); return table.concat(o, ",") end
+g0 = keeps(); AR.MergePick("bolt"); p0 = B.pick; keep(c3); g1 = keeps(); p1 = B.pick
+giftF = { g0 == "bolt,maul,mend" and p0 == "bolt", g1 == "bolt,maul,mend" and p1 == "bolt" and sts(c1, c2, c3, c4) == "LLK-" }
+keep(c4); giftF[3] = sts(c1, c2, c3, c4) == "LL-K" and keeps() == "bolt,maul" and B.pick == "bolt"
+lose(c3); giftF[4] = sts(c1, c2, c3, c4) == "L-LK" and keeps() == "maul,mend" and B.pick == "maul"; B.back.onClick()
+-- g. three of a kind: the list all the same (which is kept), nothing to change of the two; more cards than the list holds: nine rows, the kept one among them
 x1, x2, x3 = deck({ 10, 1, "maul", 1 }, { 10, 1, "maul", 1 }, { 10, 1, "maul", 2 }); S.state = "ready"; pin(x1); AR:Refresh(); PG.merge.onClick()
-fewG = { B.shown == true and wh.cap.shown == false and shownRows() == 0 and S.mergeLose == nil }; AR.MergeLose(x3.u); fewG[2] = S.mergeLose == nil; B.back.onClick()
+fewG = { B.shown == true and wh.cap.shown == true and shownRows() == 3 and sts(x1, x2, x3) == "KLL" and S.mergeLose == nil }; lose(x3); lose(x1); fewG[2] = S.mergeLose == nil and sts(x1, x2, x3) == "KLL"
+keep(x3); fewG[3] = sts(x1, x2, x3) == "LLK" and S.pin == x3.u and B.of == x3.u; B.go.onClick(); fewG[4] = #a.deck == 1 and inDeck(x3) and (AR.TierOf(x3)) == 2
 many = {}; for i = 1, 12 do many[i] = { 10, 1, "maul", 1 } end; m = { deck(unpack(many)) }; pin(m[1]); AR:Refresh(); PG.merge.onClick()
 hMany = B.box.h; AR.MERGE_WHICH = nil; AR.MergeAsk(m[1], AR.MergeGifts(m[1], (AR.MergeSet(a, m[1])))); hBare = B.box.h; AR.MERGE_WHICH = W; AR.MergeAsk(m[1], AR.MergeGifts(m[1], (AR.MergeSet(a, m[1]))))
-fewG[3] = shownRows() == W.most + 1 and wh.rows[1].kept == true and wh.rows[W.most + 1].shown == true and #wh.rows == W.most + 1 and math.abs(hMany - hBare - (W.cap + (W.most + 1) * (W.row + W.gap) - W.gap + Q.gap)) < 0.001; B.back.onClick()
--- (five of a kind: a LOSE row clicked is spared for the FIRST dim one, in the list's order)
+fewG[5] = shownRows() == W.most + 1 and #wh.rows == W.most + 1 and wh.rows[W.most + 1].u == m[1].u and wh.rows[W.most + 1].keep.on == true and wh.rows[1].u == m[12].u and wh.rows[1].lose.on == true and wh.rows[2].lose.on == true and wh.rows[3].lose.on == false
+    and math.abs(hMany - hBare - (W.cap + (W.most + 1) * (W.row + W.gap) - W.gap + Q.gap)) < 0.001; B.back.onClick()
+-- (five of a kind: a row to lose is spared for the FIRST spare one, in the cards' own order)
 v1, v2, v3, v4, v5 = deck({ 10, 1, "maul", 1 }, { 10, 1, "maul", 1 }, { 10, 1, "maul", 2 }, { 10, 1, "maul", 3 }, { 10, 1, "maul", 4 }); pin(v1); AR:Refresh(); PG.merge.onClick()
-first5 = us((AR.MergeSet(a, v1))) == v2.u .. "," .. v3.u and wh.rows[4].u == v4.u and wh.rows[5].u == v5.u; click(rowOf(v2))
-fewG[4] = first5 and S.mergeLose[1] == v4.u and S.mergeLose[2] == v3.u and rowOf(v5).tag.text == "" and rowOf(v4).tag.text == "LOSE" and rowOf(v2).tag.text == ""; B.back.onClick()
+first5 = sts(v1, v2, v3, v4, v5) == "KLL--"; lose(v2)
+fewG[6] = first5 and S.mergeLose[1] == v4.u and S.mergeLose[2] == v3.u and sts(v1, v2, v3, v4, v5) == "K-LL-"; B.back.onClick()
 -- h. the show's small cards are the kept one and the two chosen
 AR.MERGE_SHOW = MERGE_SHOW; c1, c2, c3, c4 = four()
 for j, b in ipairs(TL) do local n = j; b.GetCenter = function() return 900, 700 - 20 * n end; b.GetEffectiveScale = function() return 1 end end
 function yOf(c) for _, b in ipairs(TL) do if b.shown and b.card == c then return select(2, b.GetCenter()) end end end
-PG.merge.onClick(); B.card.GetCenter = function() return 600, 450 end; B.card.GetEffectiveScale = function() return 1 end; click(rowOf(c4)); click(rowOf(c3)); ya, yb, yc, yd = yOf(c1), yOf(c2), yOf(c3), yOf(c4)
+PG.merge.onClick(); B.card.GetCenter = function() return 600, 450 end; B.card.GetEffectiveScale = function() return 1 end; keep(c4); ya, yb, yc, yd = yOf(c1), yOf(c2), yOf(c3), yOf(c4)
 B.go.onClick(); h = S.mshow; ys = {}; for i = 1, 3 do ys[h.list[i].y0] = true end
-showH = { h ~= nil and h.n == 3 and ys[ya] == true and ys[yb] == true and ys[yd] == true and ys[yc] == nil and inDeck(c3) and not inDeck(c2) and not inDeck(c4) and S.mergeLose == nil }
+showH = { h ~= nil and h.n == 3 and h.u == c4.u and h.list[1].y0 == yd and ys[ya] == nil and ys[yb] == true and ys[yc] == true and inDeck(c1) and inDeck(c4) and not inDeck(c2) and not inDeck(c3) and S.mergeLose == nil }
 AR.MergeShowOff(); AR.MERGE_SHOW = nil
 """)
 check('177a the switch (AR.MERGE_WHICH), put away for the older checks: without it the box has no list and the two with the least xp are given up', all(v is True for v in all177('knob', 2)), all177('knob', 2))
-check('177b THE RULE: the two chosen are the two given up, in the order chosen, and the box\'s facts follow them; a choice for another card, twice the same card, a card not there, the kept card itself or only one: no choice',
-      all(v is True for v in all177('ruleA', 5)), all177('ruleA', 5))
-check('177c THE BOX ("select/confirm all 3: target for "keep", target for "lose", target for "lose""): under the card "Lose which two cards?" and a row a card: the one it is up for KEEP in green, the two given up LOSE in red, the rest dim; level, attack and health, born ability; what is under it moves down by the rows',
-      all(v is True for v in all177('boxC', 7)), all177('boxC', 7))
-check('177d a click on a dim row gives that one up and spares the one chosen longest ago; on a LOSE row spares it for the first dim one; on the kept one, or of no card there: nothing', all(v is True for v in all177('clickD', 5)), all177('clickD', 5))
-check('177e the merge gives up the two chosen and leaves the spared one; the choice is gone with the box, cancelled or merged, and the box opens anew with the two of before', all(v is True for v in all177('goE', 3)), all177('goE', 3))
-check('177f the abilities to keep one of are those of the kept card and the two chosen; one picked that is no longer among them falls back to the kept card\'s', all(v is True for v in all177('giftF', 4)), all177('giftF', 4))
-check('177g three of a kind: no list and nothing to click; more cards than the list holds: the kept one and the first eight', all(v is True for v in all177('fewG', 4)), all177('fewG', 4))
-check('177i the guide says it', "With more than three of a kind the box lists them: the open card is kept, and a click on a row changes which two are lost." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
+check('177b THE RULE: the two chosen are the two given up, in the order chosen, and the box\'s facts follow them; a choice for another card, twice the same card, a card not there, the kept card itself or only one: no choice; all of a kind stand in one order whichever of them is asked about',
+      all(v is True for v in all177('ruleA', 6)), all177('ruleA', 6))
+check('177c THE BOX ("select/confirm all 3 ... add the XP bar to the cards in that list"): a row a card in the one order, a KEEP and a LOSE mark each under their headings, lit in green and red; the kept one, the two to lose, the rest dim with their marks plain; level, the thin xp bar, attack / health as the deck says them, born ability; what is under it moves down by the rows',
+      all(v is True for v in all177('boxC', 10)), all177('boxC', 10))
+check('177d LOSE on a spare row gives that one up and spares the one chosen longest ago; on a row to lose spares it for the first spare one; on the kept row, or of no card there: nothing', all(v is True for v in all177('loseD', 5)), all177('loseD', 5))
+check('177e KEEP on another row ("i should also be able to adjust the "Keep" card"): that card is kept and the box and the page are up for it; one of the two to lose: the card kept until now takes its place; a spare one: the card kept until now is spare; the rows do not move; the merge keeps it and gives up the two marked; the choice is gone with the box',
+      all(v is True for v in all177('keepE', 9)), all177('keepE', 9))
+check('177f the abilities to keep one of are those of the three; one picked stays picked across another card kept while it is among them, and falls back to the kept card\'s when it is not', all(v is True for v in all177('giftF', 4)), all177('giftF', 4))
+check('177g three of a kind: the list all the same, another may be kept, nothing to change of the two to lose; more cards than the list holds: nine rows, the kept one among them; a row to lose is spared for the FIRST spare one', all(v is True for v in all177('fewG', 6)), all177('fewG', 6))
+check('177i the guide says it', "The box lists every card of that creature and tier: mark the one to keep and the two to lose." in io.open(os.path.join(ADDON, 'Guide.lua'), encoding='utf-8').read(), None)
 check('177h the show\'s small cards are the kept one and the two chosen', all(v is True for v in all177('showH', 1)), all177('showH', 1))
 
 # 178. THE BOX'S MERGE ASKS TWICE (0.1.1258). The player: "add another confirmation please on the final merge button".
@@ -17792,7 +17821,7 @@ twiceB[2] = #a.deck == 2 and (AR.TierOf(c1)) == 2 and B.shown == false and B.go.
 c1, c2, c3, c4, B = open("bolt", "mend"); B.go.onClick(); B.go.scripts.OnLeave(B.go)
 backC = { B.go.label == "Merge" and B.armed == nil and #a.deck == 4 and B.shown == true }
 B.go.onClick(); arm1 = B.armed == true; AR.MergePick("bolt"); backC[2] = arm1 and B.pick == "bolt" and B.go.label == "Merge" and B.armed == nil and #a.deck == 4
-B.go.onClick(); arm2 = B.armed == true; for _, r in ipairs(B.which.rows) do if r.shown and r.u == c4.u then r.scripts.OnClick(r) end end
+B.go.onClick(); arm2 = B.armed == true; for _, r in ipairs(B.which.rows) do if r.shown and r.u == c4.u then r.lose.scripts.OnClick(r.lose) end end
 backC[3] = arm2 and S.mergeLose ~= nil and B.go.label == "Merge" and B.armed == nil and #a.deck == 4
 B.go.onClick(); arm3 = B.armed == true; B.back.onClick(); backC[4] = arm3 and B.shown == false and B.go.label == "Merge" and B.armed == nil and #a.deck == 4
 PG.merge.onClick(); B.go.onClick(); backC[5] = B.shown == true and B.armed == true and #a.deck == 4; B.go.onClick(); backC[6] = #a.deck == 2 and B.shown == false

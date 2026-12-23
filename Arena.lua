@@ -23458,7 +23458,7 @@ end
 -- and handed across the closing by AR:MergeKeep for the merge itself.
 -- With exactly three of a kind: no list (nothing to choose). The words,
 -- the look and how a click swaps: Claude's.
-AR.MERGE_WHICH = { row = 22, gap = 3, cap = 16, most = 8, font = 10, lv = 10, stat = 62, abil = 128, tag = 10 }
+AR.MERGE_WHICH = { row = 22, gap = 3, cap = 16, most = 8, font = 10, lv = 10, xpAt = 44, xpW = 30, stat = 86, abil = 138, abilW = 96, keepAt = 58, loseAt = 20, hit = 34, mark = 11 }
 -- The chosen two out of `same` (the cards that could be given up), in the
 -- order chosen; nothing where none is chosen for `card` or the choice no
 -- longer holds.
@@ -23514,64 +23514,189 @@ function AR.MergeLose(u)
     AR.MergeAsk(card, AR.MergeGifts(card, (AR.MergeSet(a, card))))
     AR.Sound("pick")
 end
+-- ANY OF THEM MAY BE THE ONE KEPT, AND EACH ROW HAS ITS XP (0.1.1261).
+-- The player, of the list of 0.1.1257: "let's add the XP bar to the cards
+-- in that list. i feel like i should also be able to adjust the "Keep"
+-- card as well, as intuitively i think "i can select any of these 4 cards
+-- and click Merge to start a merge action", not that the card i have
+-- selected when i click Merge means i've locked that card in for "Keep".
+-- rethink the behavior and controls if needed - for example, toggles with
+-- clicks toggling between "Keep", "ignore" (maybe not labeled, just a
+-- middle position that's neither Keep nor Lose), and "Lose". anyways i'm
+-- not married to that, just an idea. open to your insight". THOUGHT
+-- THROUGH: a row cycling through three positions can stand wrong (two
+-- kept, one to lose) and then the button must refuse; so instead each row
+-- has TWO marks under two small headings, KEEP and LOSE: one row's KEEP is
+-- lit, two rows' LOSE, and a click on a mark makes it so at once, the
+-- rest giving way. So it is always a merge that can be done.
+--   KEEP on another row: that card is the one kept. Was it one of the two
+--     to lose, the card kept until now takes its place (the same three,
+--     another survives); was it spare, the card kept until now is spare.
+--     The box is then up for THAT card and so is the page behind it (the
+--     open card is the kept one, as before: everything asks picked()).
+--     An ability picked stays picked while it is still among the three's.
+--   LOSE on a spare row: given up, the one chosen longest ago spared; on a
+--     row to lose: spared for the first spare one; on the kept row:
+--     nothing (keep another first).
+-- The rows stand in ONE order whoever is kept (least xp first, as the
+-- cards to lose were listed), so nothing moves under the mouse; a row not
+-- in the three is dim, its marks not. And the list is there for exactly
+-- three of a kind too (which of the three is kept). Each row has the thin
+-- xp bar its row in the deck has (AR.XP_ROW, AR.XpShare) and the deck's
+-- own figures (AR.AttackBase / health). The heading, the marks and the
+-- rule of giving way: Claude's.
+-- Every card of `card`'s kind that could be in its merge, `card` among
+-- them: least xp first, of equal xp the later in the deck first.
+function AR.MergeAll(a, card)
+    local same = AR.MergeMates(a, card)
+    if #same == 0 then return same end
+    local at = {}
+    for i, o in ipairs(a.deck) do at[o] = i end
+    local out, xp, put = {}, AR.XpOf(card), false
+    for _, o in ipairs(same) do
+        local x = AR.XpOf(o)
+        if not put and (x > xp or (x == xp and (at[o] or 0) < (at[card] or 0))) then
+            out[#out + 1] = card
+            put = true
+        end
+        out[#out + 1] = o
+    end
+    if not put then out[#out + 1] = card end
+    return out
+end
+-- A row's KEEP mark clicked (`u`: its card).
+function AR.MergeKeeper(u)
+    local k = win and win.mbox
+    local a, card = AR.Bank(), picked()
+    if not AR.MERGE_WHICH or not k or not k.of or not a or not card or card.u ~= k.of or u == nil or u == card.u then return end
+    local set = AR.MergeSet(a, card)
+    if not set then return end
+    local to
+    for _, o in ipairs(AR.MergeMates(a, card)) do
+        if o.u == u then to = o end
+    end
+    if not to then return end
+    local lose = { of = u }
+    for i, o in ipairs(set) do lose[i] = (o.u == u) and card.u or o.u end
+    -- (the box, and the page behind it, are up for the kept card)
+    S.pin, k.of, S.mergeLose = u, u, lose
+    AR:Refresh()
+    if not k.of then return end
+    AR.MergeAsk(to, AR.MergeGifts(to, (AR.MergeSet(a, to))))
+    AR.Sound("pick")
+end
+-- A mark as it stands: lit (a disc in its colour) or not (a dim ring).
+function AR.MergeMarkPaint(m)
+    local c = m.on and m.color or T.textDim
+    m.ring:SetVertexColor(c[1], c[2], c[3], m.on and 1 or (m.over and 0.9 or 0.45))
+    m.hole:SetShown(not m.on)
+end
 function AR.MergeWhichPaint(r)
-    local v = 0.10 + ((r.over and not r.kept) and 0.035 or 0)
-    r.fill(v, v, v + 0.012, 1)
+    r.fill(0.10, 0.10, 0.112, 1)
 end
 function AR.MergeWhichMake(k, box)
     local W, Q = AR.MERGE_WHICH, AR.MERGE_ASK
     local wh = { rows = {} }
     wh.cap = text(box, 9, false, T.textDim)
-    -- (the player's words, 0.1.1260: "Lose two" becomes "Lose which two cards?", "Keep one" becomes "Keep which ability card?")
-    wh.cap:SetText("Lose which two cards?")
+    wh.cap:SetText("Keep which card? Lose which two?")
+    wh.capK = text(box, 8, true, GREEN)
+    wh.capK:SetText("KEEP")
+    wh.capL = text(box, 8, true, RED)
+    wh.capL:SetText("LOSE")
+    local function mark(r, color, at, click)
+        local m = CreateFrame("Button", nil, r)
+        m:SetSize(W.hit, W.row)
+        m:SetPoint("CENTER", r, "RIGHT", -at, 0)
+        m.color = color
+        m.ring = m:CreateTexture(nil, "ARTWORK")
+        m.ring:SetTexture(MEDIA .. "circle.tga")
+        m.ring:SetSize(W.mark, W.mark)
+        m.ring:SetPoint("CENTER", m, "CENTER", 0, 0)
+        m.hole = m:CreateTexture(nil, "OVERLAY")
+        m.hole:SetTexture(MEDIA .. "circle.tga")
+        m.hole:SetSize(W.mark - 3, W.mark - 3)
+        m.hole:SetPoint("CENTER", m, "CENTER", 0, 0)
+        m.hole:SetVertexColor(0.10, 0.10, 0.112, 1)
+        m:SetScript("OnClick", function() if r.u ~= nil then click(r.u) end end)
+        m:SetScript("OnEnter", function(self)
+            self.over = true
+            AR.MergeMarkPaint(self)
+        end)
+        m:SetScript("OnLeave", function(self)
+            self.over = false
+            AR.MergeMarkPaint(self)
+        end)
+        return m
+    end
     for i = 1, W.most + 1 do
-        local r = CreateFrame("Button", nil, box)
+        local r = CreateFrame("Frame", nil, box)
         r:SetSize(Q.w - Q.pad * 2, W.row)
         r.fill = ns.RoundedRect(r, -7, 0, 6, 0.10, 0.10, 0.112, 1)
-        r.lv = text(r, W.font, true)
+        -- (what the row says of its card, dim for one not in the three)
+        r.info = CreateFrame("Frame", nil, r)
+        r.info:SetAllPoints(r)
+        r.lv = text(r.info, W.font, true)
         r.lv:SetPoint("LEFT", r, "LEFT", W.lv, 0)
-        r.stat = text(r, W.font, false, T.textDim)
+        if AR.XP_ROW then
+            local X = AR.XP_ROW
+            r.xpBg = r.info:CreateTexture(nil, "ARTWORK")
+            r.xpBg:SetColorTexture(0.2, 0.2, 0.22, 1)
+            r.xpBg:SetSize(W.xpW, X.h)
+            r.xpBg:SetPoint("LEFT", r, "LEFT", W.xpAt, 0)
+            r.xpFill = r.info:CreateTexture(nil, "OVERLAY")
+            r.xpFill:SetColorTexture(X.color[1], X.color[2], X.color[3], 1)
+            r.xpFill:SetSize(1, X.h)
+            r.xpFill:SetPoint("LEFT", r.xpBg, "LEFT", 0, 0)
+        end
+        r.stat = text(r.info, W.font, false, T.textDim)
         r.stat:SetPoint("LEFT", r, "LEFT", W.stat, 0)
-        r.abil = text(r, W.font, false, T.textDim)
+        r.abil = text(r.info, W.font, false, T.textDim)
         r.abil:SetPoint("LEFT", r, "LEFT", W.abil, 0)
-        r.tag = text(r, 9, true)
-        r.tag:SetPoint("RIGHT", r, "RIGHT", -W.tag, 0)
-        r:SetScript("OnClick", function(self)
-            if self.u ~= nil and not self.kept then AR.MergeLose(self.u) end
-        end)
-        r:SetScript("OnEnter", function(self)
-            self.over = true
-            AR.MergeWhichPaint(self)
-        end)
-        r:SetScript("OnLeave", function(self)
-            self.over = false
-            AR.MergeWhichPaint(self)
-        end)
+        r.abil:SetWidth(W.abilW)
+        r.abil:SetJustifyH("LEFT")
+        r.abil:SetWordWrap(false)
+        r.keep = mark(r, GREEN, W.keepAt, function(u) AR.MergeKeeper(u) end)
+        r.lose = mark(r, RED, W.loseAt, function(u) AR.MergeLose(u) end)
         r:Hide()
         wh.rows[i] = r
     end
     wh.cap:Hide()
+    wh.capK:Hide()
+    wh.capL:Hide()
     k.which = wh
 end
 -- The rows under the card, from `top` down; returns the room they take
--- (none where there is nothing to choose).
+-- (none where the box is not up for a merge).
 function AR.MergeWhichFill(k, a, card, top)
     local W, Q, wh = AR.MERGE_WHICH, AR.MERGE_ASK, k.which
     if not wh then return 0 end
     local list = {}
     if W and Q and type(a) == "table" and type(card) == "table" then
-        local same = AR.MergeMates(a, card)
-        if #same > AR.MERGE - 1 then
+        local all = AR.MergeAll(a, card)
+        if #all >= AR.MERGE then
             local lost = {}
             for _, o in ipairs(AR.MergeSet(a, card) or {}) do lost[o] = true end
-            list[1] = { card = card, kept = true }
-            for i = 1, min(#same, W.most) do list[#list + 1] = { card = same[i], lost = lost[same[i]] and true or false } end
+            local kept = false
+            for i = 1, min(#all, W.most + 1) do
+                list[i] = { card = all[i], kept = all[i] == card, lost = lost[all[i]] and true or false }
+                kept = kept or all[i] == card
+            end
+            -- (more than the list holds: the kept one is in it all the same)
+            if not kept then list[#list] = { card = card, kept = true, lost = false } end
         end
     end
-    wh.cap:SetShown(#list > 0)
-    if #list > 0 then
+    local on = #list > 0
+    wh.cap:SetShown(on)
+    wh.capK:SetShown(on)
+    wh.capL:SetShown(on)
+    if on then
+        local right = Q.w - Q.pad
         wh.cap:ClearAllPoints()
-        wh.cap:SetPoint("TOP", k.box, "TOP", 0, -top)
+        wh.cap:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad, -top)
+        wh.capK:ClearAllPoints()
+        wh.capK:SetPoint("TOP", k.box, "TOPLEFT", right - W.keepAt, -top)
+        wh.capL:ClearAllPoints()
+        wh.capL:SetPoint("TOP", k.box, "TOPLEFT", right - W.loseAt, -top)
     end
     for i, r in ipairs(wh.rows) do
         local e = list[i]
@@ -23580,12 +23705,18 @@ function AR.MergeWhichFill(k, a, card, top)
             local d = AR.GiftOf(e.card)
             r.u, r.kept, r.lost = e.card.u, e.kept or nil, e.lost or nil
             r.lv:SetText("Lv " .. ((f and f.clv) or (plain(e.card.lv) and e.card.lv) or 1))
-            r.stat:SetText(f and (f.atk .. " / " .. f.hp) or "")
+            r.stat:SetText(f and (AR.AttackBase(f) .. " / " .. f.hp) or "")
             r.abil:SetText((d and AR.ABIL[d] and AR.ABIL[d].word) or "")
-            local tc = e.kept and GREEN or RED
-            r.tag:SetText(e.kept and "KEEP" or (e.lost and "LOSE" or ""))
-            r.tag:SetTextColor(tc[1], tc[2], tc[3])
-            r:SetAlpha((e.kept or e.lost) and 1 or Q.dim)
+            if r.xpBg then
+                local share = f and AR.XpShare(e.card, AR.scale or 1) or nil
+                r.xpBg:SetShown(share ~= nil)
+                r.xpFill:SetShown(share ~= nil and share > 0)
+                if share and share > 0 then r.xpFill:SetWidth(max(1, W.xpW * share)) end
+            end
+            r.info:SetAlpha((e.kept or e.lost) and 1 or Q.dim)
+            r.keep.on, r.lose.on = e.kept and true or false, e.lost and true or false
+            AR.MergeMarkPaint(r.keep)
+            AR.MergeMarkPaint(r.lose)
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", k.box, "TOPLEFT", Q.pad, -(top + W.cap + (i - 1) * (W.row + W.gap)))
             AR.MergeWhichPaint(r)
@@ -23595,7 +23726,7 @@ function AR.MergeWhichFill(k, a, card, top)
             r:Hide()
         end
     end
-    return #list > 0 and (W.cap + #list * (W.row + W.gap) - W.gap + Q.gap) or 0
+    return on and (W.cap + #list * (W.row + W.gap) - W.gap + Q.gap) or 0
 end
 function AR.MergeSet(a, card)
     local M = AR.MERGE_MIX
