@@ -407,6 +407,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('MERGE_ASK = AR.MERGE_ASK; AR.MERGE_ASK = nil; GHOST = AR.GHOST; AR.GHOST = nil; HOLD = AR.HOLD; AR.HOLD = nil')
     # (and the merge box says its lines under a card in the middle, nothing is darkened while a card is carried, a picture is asked anew each time and the Merge button does not flash: the chart, the veil, a card's own look and the flash, since 0.1.1244, are section 173's)
     r.execute('MERGE_CHART = AR.MERGE_CHART; AR.MERGE_CHART = nil; CARRY = AR.CARRY; AR.CARRY = nil; OWN_LOOK = AR.OWN_LOOK; AR.OWN_LOOK = nil; MERGE_FLASH = AR.MERGE_FLASH; AR.MERGE_FLASH = nil')
+    # (and nothing stands under the abilities of the merge box: what each does to the card's stats, since 0.1.1248, is section 174's)
+    r.execute('MERGE_COST = AR.MERGE_COST; AR.MERGE_COST = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -17395,6 +17397,107 @@ check('173i THE LOOK IS KEPT FOR GOOD (asked "should a card keep its portrait fo
       all(v is True for v in all173('keptH', 8)), all173('keptH', 8))
 check('173h THE MERGE BUTTON FLASHES ("flash like our talent point icon does"): the talent mark\'s flash in the pill\'s own shape (0.1.1247; round where that can\'t be made), when the button comes up for a card and every 45 s while it stands, not at every look; stopped when it goes; the switch off, a flash that raises or is not there: the button all the same',
       all(v is True for v in all173('flashG', 12)), all173('flashG', 12))
+
+# 174. WHAT EACH ABILITY DOES TO THE CARD'S STATS, UNDER IT IN THE MERGE BOX (0.1.1248). The player: "should the ability cards always show the stat changes then as if it's stat adjustments inherent to the ability card itself? +2 INT -2 STR
+# for example."; offered in the merge box only (a slotted ability changes no stat, and a born one's change goes by the creature): "Show them".
+do4 = fresh()
+ce174, cx174 = do4.eval, do4.execute
+def all174(name, n):
+    return [ce174('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx174('OFF174 = AR.MERGE_COST == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_COST = MERGE_COST')
+cx174('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
+cx174(r"""
+function inDeck(c) for _, v in ipairs(a.deck) do if v == c then return true end end return false end
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function deck(...)
+    a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
+    local out = {}
+    for i, x in ipairs({ ... }) do
+        local c = AR.Add(a, { id = x[1], q = x[2] }, true)
+        c.gift, c.mx = x[3] or false, x[4]
+        out[i] = c
+    end
+    return unpack(out)
+end
+AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD
+Q, C, K, W = MERGE_ASK, MERGE_CHART, MERGE_COST, AR.ABIL
+knob = { OFF174 and type(K) == "table" and K.row == 12 and K.gap == 5 and K.icon == 10 }
+-- a. the rule: the merged card with the ability as its own against the merged card with none that changes a stat
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" })
+F = AR.MergeFacts(a, c1, "maul"); g0 = F.card.gift
+function said(d) local c = {}; for k, v in pairs(F.card) do c[k] = v end; c.gift = d; local f = AR.OfCard(c, AR.scale or 1); local o = {}; for _, key in ipairs(AR.STATS) do o[key] = AR.StatSaid(f, key) end; return o end
+base = said(false)
+function fits(d)
+    local L, now, ok, n = AR.MergeCost(F, d), said(d), true, 0
+    local by = {}; for _, e in ipairs(L) do by[e.key] = e.d; n = n + 1 end
+    for _, key in ipairs(AR.STATS) do ok = ok and (by[key] or 0) == now[key] - base[key] end
+    for i = 2, #L do local at = {}; for j, key in ipairs(AR.STATS) do at[key] = j end; ok = ok and at[L[i].key] > at[L[i - 1].key] end
+    return ok, n, by
+end
+okM, nM = fits("maul"); okB, nB, byB = fits("bolt"); okH, nH, byH = fits("mend")
+ruleA = { okM and nM == 0, okB and nB >= 2 and byB.int ~= nil and byB.int > 0 and byB.spi == nil and (byB.str or 0) <= 0 and (byB.sta or 0) <= 0 and (byB.agi or 0) <= 0 and ((byB.str or 0) + (byB.sta or 0) + (byB.agi or 0)) < 0,
+    okH and nH >= 2 and byH.spi ~= nil and byH.spi > 0 and byH.int == nil, F.card.gift == g0 and c1.gift == "maul",
+    #AR.MergeCost(nil, "bolt") == 0 and #AR.MergeCost(F, nil) == 0 and #AR.MergeCost({}, "bolt") == 0 }
+-- b. on screen: under each ability its lines, a stat on one height across the abilities, the emblem left of the middle and the number right of it
+S.state = "ready"; pin(c1); AR:Refresh(); M = PG.merge; M.onClick(); B = win.mbox; cost = B.cost
+order = {}; seen = {}; lists = {}
+for i = 1, 3 do lists[i] = AR.MergeCost(AR.MergeFacts(a, c1, B.pick), B.cards[i].keep); for _, e in ipairs(lists[i]) do seen[e.key] = true end end
+for _, key in ipairs(AR.STATS) do if seen[key] then order[#order + 1] = key end end
+nC = #AR.MergeRows(AR.MergeFacts(a, c1, B.pick), AR.OfCard(AR.MergeFacts(a, c1, B.pick).card, AR.scale or 1))
+aTop = Q.head + math.max(286 * Q.k, C.head + nC * C.row) + Q.gap + Q.cap; cTop = aTop + 66
+function laid()
+    local ok, shownN = true, 0
+    for i = 1, 3 do
+        local col, L = cost.cols[i], lists[i]
+        local cx = B.cards[i].point[4] + 30
+        local by = {}; for _, e in ipairs(L) do by[e.key] = e.d end
+        ok = ok and (col.none.shown == true) == (#L == 0) and (#L > 0 or (col.none.text == "No change" and col.none.point[1] == "CENTER" and col.none.point[4] == cx and col.none.point[5] == -(cTop + K.gap + K.row / 2)))
+        for r = 1, 5 do
+            local R, key = col.rows[r], order[r]
+            local d = key and by[key] or nil
+            ok = ok and (R.icon.shown == true) == (d ~= nil) and (R.n.shown == true) == (d ~= nil)
+            if d then
+                shownN = shownN + 1
+                local my = -(cTop + K.gap + (r - 0.5) * K.row)
+                ok = ok and R.n.text == (d > 0 and "+" or "") .. d and R.n.color[1] == (d > 0 and 0.45 or 0.92) and R.n.point[1] == "LEFT" and R.n.point[2] == B.box and R.n.point[4] == cx + K.mid and R.n.point[5] == my
+                    and R.icon.point[1] == "RIGHT" and R.icon.point[4] == cx - K.mid and R.icon.point[5] == my and R.icon.w == K.icon and R.icon.file:find("micro_stat_" .. key, 1, true) ~= nil
+                    and R.icon.vcolor[1] == AR.PAGE_STAT[key][2][1]
+            end
+        end
+    end
+    return ok, shownN
+end
+okL, nL = laid()
+sTop = cTop + K.gap + #order * K.row + Q.gap
+Kp, Lo = AR.MergeSides(AR.MergeFacts(a, c1, B.pick))
+boxB = { B.shown == true and cost ~= nil and #cost.cols == #B.cards and #order >= 4, okL and nL == #lists[1] + #lists[2] + #lists[3] and nL >= 6, B.cards[1].point[5] == -aTop and B.chart.rule.point[5] == -sTop,
+    B.box.h == sTop + Q.gap + C.cap + math.max(#Kp, #Lo) * Q.line + Q.gap + Q.foot }
+-- (another ability chosen: the lines under the abilities stay what they were, each ability's own)
+B.cards[2].scripts.OnClick(B.cards[2]); ok2, n2 = laid(); boxB[5] = B.pick == B.cards[2].keep and ok2 and n2 == nL
+B.back.onClick()
+-- c. none of the abilities changes a stat: nothing under them, the box as high as before; one ability, or none: nothing
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "sweep" }, { 10, 1, "maul" }); pin(c1); AR:Refresh(); M.onClick()
+function none() local n = 0; for _, col in ipairs(cost.cols) do if col.none.shown == true then n = n + 1 end; for _, R in ipairs(col.rows) do if R.icon.shown == true or R.n.shown == true then n = n + 1 end end end return n end
+F = AR.MergeFacts(a, c1, B.pick); nR = #AR.MergeRows(F, AR.OfCard(F.card, AR.scale or 1)); t0 = Q.head + math.max(286 * Q.k, C.head + nR * C.row) + Q.gap + Q.cap + 66 + Q.gap
+noneC = { B.cards[2].shown == true and none() == 0 and B.chart.rule.point[5] == -t0 }
+B.back.onClick()
+c1, c2, c3 = deck({ 10, 1, "bolt" }, { 10, 1 }, { 10, 1 }); pin(c1); AR:Refresh(); M.onClick(); noneC[2] = B.shown == true and B.cards[1].shown ~= true and none() == 0; B.back.onClick()
+-- (the switch off: nothing under the abilities, the box of 0.1.1247; lines that can't be made: the same, and the merge merges)
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); pin(c1); AR:Refresh(); AR.MERGE_COST = nil; M.onClick()
+F = AR.MergeFacts(a, c1, B.pick); nR = #AR.MergeRows(F, AR.OfCard(F.card, AR.scale or 1)); t1 = Q.head + math.max(286 * Q.k, C.head + nR * C.row) + Q.gap + Q.cap + 66 + Q.gap
+noneC[3] = none() == 0 and B.chart.rule.point[5] == -t1; B.back.onClick(); AR.MERGE_COST = MERGE_COST
+AR.MERGE_PICK = nil; M.onClick(); noneC[4] = none() == 0; if win.mbox.shown then B.back.onClick() end; AR.MERGE_PICK = MERGE_PICK
+win.mbox = nil; mk = AR.MergeCostMake; AR.MergeCostMake = function() error("no lines") end; MinimalUIDB.arenamergecostfail = nil; M.onClick(); B2 = win.mbox
+noneC[5] = B2 ~= nil and B2 ~= false and B2.shown == true and B2.cost == nil and B2.chart ~= nil and MinimalUIDB.arenamergecostfail ~= nil and B2.chart.rule.point[5] == -t1
+B2.go.onClick(); noneC[6] = #a.deck == 1 and (AR.TierOf(c1)) == 2; AR.MergeCostMake = mk; win.mbox = nil
+""")
+check('174a the switch (AR.MERGE_COST), put away for the older checks', all(v is True for v in all174('knob', 1)), all174('knob', 1))
+check('174b THE RULE ("stat adjustments inherent to the ability card itself"): the merged card with the ability as its own against the merged card with none that changes a stat, in the figures a card says: an attack changes none, a spell raises Intellect and a healing Spirit and the other three pay; in the stats\' own order; the card of the facts is left as it was',
+      all(v is True for v in all174('ruleA', 5)), all174('ruleA', 5))
+check('174c ON SCREEN ("Show them"): under each ability a stat\'s emblem in its colour and the change, green up and red down, a stat on one height across the abilities, "No change" under one that changes none; KEEP and LOSE and the box\'s height move down by the lines; another ability chosen leaves each ability\'s own lines as they were',
+      all(v is True for v in all174('boxB', 5)), all174('boxB', 5))
+check('174d nothing under the abilities where none of them changes a stat, where there is no choice, with the switch off, or where the lines can\'t be made (the box of 0.1.1247, and the merge still merges)',
+      all(v is True for v in all174('noneC', 6)), all174('noneC', 6))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
