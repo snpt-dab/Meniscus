@@ -22610,7 +22610,18 @@ function AR.CanMerge(a, card) return AR.MergeSet(a, card) ~= nil end
 -- ones the player picks (AR.MergeAsk: the abilities as they are on their
 -- cards, one click keeps it and merges; beside the box, nothing happens).
 -- With one among them it is kept, whichever card had it.
-AR.MERGE_MIX = { pts = 2, most = 4 }
+-- TAKEN OUT AGAIN (0.1.1238; `make = true`: as above). Asked how this
+-- compared with giving the spare cards up for points, the player was
+-- shown that it came to the same (two Commons given up are 2 points for
+-- any card and their xp to the Uncommon; the merge was 2 points for that
+-- Uncommon alone; with one Common and two Uncommons 3 against 4), wrote
+-- "i'm starting to doubt it's helpful and maybe convoluted for no reason"
+-- and, to the offer of taking it out and keeping the choice of an
+-- ability: "Take it out". So no merge across tiers is made any more;
+-- points a card already has of one (`card.mx`) are still its own
+-- (Claude's: nothing a player was given is taken back), and the choice of
+-- an ability stays for three of one tier.
+AR.MERGE_MIX = { pts = 2, most = 4, make = false }
 AR.MERGE_PICK = true
 function AR.MergeExtra(card)
     local M = AR.MERGE_MIX
@@ -22649,7 +22660,7 @@ function AR.MergeSet(a, card)
         for i = 1, AR.MERGE - 1 do set[i] = same[i] end
         return set, (AR.TierOf(card)) + 1, over(set, 0)
     end
-    if not M or AR.MERGE ~= 3 or type(a) ~= "table" or type(card) ~= "table" or AR.Kept(card) or held(a, card.u) then return nil end
+    if not M or not M.make or AR.MERGE ~= 3 or type(a) ~= "table" or type(card) ~= "table" or AR.Kept(card) or held(a, card.u) then return nil end
     local there = false
     for _, other in ipairs(a.deck) do
         if other == card then there = true end

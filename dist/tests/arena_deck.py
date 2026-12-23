@@ -16180,7 +16180,7 @@ code90 = '\n'.join(l for l in SRC.split('\n') if not l.lstrip().startswith('--')
 check('90f the arrival is shown under a guard, before anything is said of it, and a fault is kept', code90.count('pcall(AR.JoinShow, e, quiet)') == 1 and code90.count('MinimalUIDB.arenajoinfail = ') == 1 and code90.index('pcall(AR.JoinShow, e, quiet)') < code90.index('local okAct, errAct = pcall(AR.ActShow, e, quiet)'), None)
 check('89m the guide says what a mission is, and that weapons come from one and no longer from a kill', "An expedition gives them: one of the weapons that have been in your bags or hands" in GUIDE60 and 'A kill now and then gives one' not in GUIDE60 and "never found by chance. An expedition is a road of zones, chosen under Expeditions, and open one after another: a few fights, then the zone's boss, whether you have met him or not." in GUIDE60 and 'After a boss you go home with what you won or press on with it at stake: a fight lost, or giving up, loses it. Your xp is kept, and nothing you brought is ever lost.' in GUIDE60 and 'An expedition costs each card one pip of vigor a zone, and gives no ability. A boss also pays luck' in GUIDE60 and 'until you have fought it once. A boss beaten for the first time also gives its relic' in GUIDE60 and 'for each enemy that falls.",' in GUIDE60, None)
 check('88e the guide says where an ability comes from', "A fight you win now and then gives an ability, a small card kept in the tray under your deck: one of over a hundred and fifty, in ten schools, any of them, and more often the less likely the win looked" in GUIDE60 and 'A kill now and then gives an ability' not in GUIDE60, None)
-check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). The three may be of two neighbouring tiers: the card is then of the higher, with stat points to place. Where they were born with different abilities, you pick the one it keeps. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
+check('87g the guide says how three become one', "Merge, at the foot of a card's page, makes that card and two more of its creature and tier into one card of the next tier (it asks for a second click). Where they were born with different abilities, you pick the one it keeps. Three weapons of one kind and quality merge the same way, from the box a click on one opens. A card's list of rules" in GUIDE60, None)
 check('86k the guide says where the slots are cleared and how a thing is discarded', "A card without hands fights as if it held a sword of its own tier. A weapon is the card's that first wears it: it comes off and goes back on, and no other card wears it. Clear slots, over the deck, empties every card's slots (it asks for a second click). Click an ability or a weapon in the inventory to discard it: it is lost and gives nothing. Merge, at the foot of a card's page," in GUIDE60)
 check('85h the guide says where a card is renamed and which keep their names', "at the tier for what it does for the card. Click a card's name on its page to rename the card; a rare, an earned card and a friend's card keep theirs. Every level" in GUIDE60)
 check('83k the guide says what a suit does to a card\'s stats', "gray and smaller. A suit also leans a card's stats: Might has more Strength and Stamina, Guile more Agility and Strength, Sorcery more Intellect and less Strength. " in GUIDE60, '')
@@ -16644,7 +16644,7 @@ check('169e with the switch off none of the three is there, and a hit gives back
       off169.eval('AR.ARTS_MORE') is None and off169.eval('AR.ABIL.rain') is None and off169.eval('AR.ABIL.feast') is None and off169.eval('AR.ABIL.resonance') is None and off169.eval('AR.LEECH_EXACT') is None and off169.eval('LEECH_EXACT') is True,
       (off169.eval('AR.ARTS_MORE'), off169.eval('LEECH_EXACT')))
 
-# 170. MERGING ACROSS TWO TIERS, AND WHICH ABILITY IS KEPT (0.1.1236). The player, with two Common cards and one Uncommon of one creature, each with another ability: "it looks like presently i can't merge these 3", "we should have the opportunity to select an ability to keep out of the ones represented by the merging cards", and: "pick an ability definitely build - the mixed-tier build it, but merging 100% of the time upgrades to the next tier of the lowest tier merged in (2 commons and 1 uncommon = 1 uncommon but with additional stats?) (1 common and 2 uncommon = 1 uncommon with additional stats?)".
+# 170. MERGING ACROSS TWO TIERS (made in 0.1.1236, taken out again in 0.1.1238: "Take it out"; checks b to e and g run with `make` set, the way back), AND WHICH ABILITY IS KEPT (0.1.1236). The player, with two Common cards and one Uncommon of one creature, each with another ability: "it looks like presently i can't merge these 3", "we should have the opportunity to select an ability to keep out of the ones represented by the merging cards", and: "pick an ability definitely build - the mixed-tier build it, but merging 100% of the time upgrades to the next tier of the lowest tier merged in (2 commons and 1 uncommon = 1 uncommon but with additional stats?) (1 common and 2 uncommon = 1 uncommon with additional stats?)".
 dw = fresh()
 ce170, cx170 = dw.eval, dw.execute
 def all170(name, n):
@@ -16666,11 +16666,18 @@ function deck(...)
     end
     return unpack(out)
 end
-knob = { AR.MERGE_MIX == nil and AR.MERGE_PICK == nil, type(MERGE_MIX) == "table" and MERGE_MIX.pts == 2 and MERGE_MIX.most == 4 and MERGE_PICK == true }
+knob = { AR.MERGE_MIX == nil and AR.MERGE_PICK == nil, type(MERGE_MIX) == "table" and MERGE_MIX.pts == 2 and MERGE_MIX.most == 4 and MERGE_MIX.make == false and MERGE_PICK == true }
 -- 0. off: two Commons and an Uncommon do not merge, and points over count for nothing
 c1, c2, u1 = deck({ 10, 1 }, { 10, 1 }, { 10, 2, nil, 2 })
 off = { AR.CanMerge(a, c1) == false and AR.CanMerge(a, u1) == false and AR.MergeSet(a, c1) == nil, AR.MergeExtra(u1) == 0 and AR.Earned(u1) == 0 }
 AR.MERGE_MIX = MERGE_MIX; AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD
+-- j. AS SHIPPED SINCE 0.1.1238 ("Take it out"): no merge across tiers is made; points a card has of one are still its own and stay through a merge of three of a tier; the choice of an ability is there for three of a tier
+c1, c2, u1 = deck({ 10, 1 }, { 10, 1 }, { 10, 2, nil, 2 })
+outJ = { AR.CanMerge(a, c1) == false and AR.CanMerge(a, u1) == false and AR.MergeSet(a, u1) == nil, AR.MergeExtra(u1) == 2 and AR.Earned(u1) == 2 and AR.Owed(u1) == 2, AR.MergeSays(a, c1) == "This card and two more of its creature and tier become one of the next tier." }
+u1, u2, u3 = deck({ 10, 2, "maul", 2 }, { 10, 2, "bolt" }, { 10, 2, "mend" }); S.state = "ready"; pin(u2); AR:Refresh()
+PG.merge.onClick(); outJ[4] = win.mbox and win.mbox.shown == true and #a.deck == 3
+win.mbox.cards[3].scripts.OnClick(win.mbox.cards[3]); outJ[5] = #a.deck == 1 and (AR.TierOf(u2)) == 3 and u2.mx == 2 and u2.gift ~= "bolt" and u2.gift ~= nil
+MERGE_MIX.make = true
 -- a. two Commons and an Uncommon: from the Uncommon, the two Commons go into it; from a Common, the other and the Uncommon
 c1, c2, u1 = deck({ 10, 1 }, { 10, 1 }, { 10, 2 })
 s, q, mx = AR.MergeSet(a, u1); fromU = { ids(s) == c2.u .. "," .. c1.u or ids(s) == c1.u .. "," .. c2.u, q == 2, mx == 2, AR.CanMerge(a, u1) }
@@ -16736,6 +16743,8 @@ win.mbox = nil; make = AR.MergeBoxMake; AR.MergeBoxMake = function() error("no b
 pin(u1); AR:Refresh(); M.onClick(); failI = { win.mbox == false and S.mergeArmed == u1.u and MinimalUIDB.arenamergeboxfail ~= nil }
 M.onClick(); failI[2] = #a.deck == 1 and u1.gift == "mend"; AR.MergeBoxMake = make
 """)
+check('170j AS SHIPPED: no merge across two tiers is made ("Take it out"); points a card already has of one are still its own and stay through a merge of three of a tier; the choice of an ability is there for three of a tier',
+      all(v is True for v in all170('outJ', 5)), all170('outJ', 5))
 check('170a the switches, and off: two Commons and an Uncommon do not merge and points over count for nothing (the older checks\' world)', all(v is True for v in all170('knob', 2) + all170('off', 2)), (all170('knob', 2), all170('off', 2)))
 check('170b TWO COMMONS AND AN UNCOMMON: from the Uncommon the two Commons go into it, from a Common the other and the Uncommon; either way one Uncommon ("the next tier of the lowest tier merged in") with 2 stat points to place',
       all(v is True for v in all170('fromU', 4) + all170('fromC', 4) + all170('mixA', 3)), (all170('fromU', 4), all170('fromC', 4), all170('mixA', 3)))
