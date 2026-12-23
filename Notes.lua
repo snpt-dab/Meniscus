@@ -20,6 +20,9 @@ local T = ns.Theme
 -- "/men notes all" shows every one there is.
 
 ns.NOTES = {
+    [1233] = {
+        "Bags full: the Destroy button and its question now say what the stack sells for.",
+    },
     [1232] = {
         "Curios: healing is a quarter weaker: every heal, regen and shield, an enemy's too. Reprieve heals 150% instead of 200%. Salve is back to 50% a round.",
     },

@@ -1677,10 +1677,32 @@ end
 -- seconds: "Destroy <item>". Click it and the game asks once ("Destroy?"),
 -- then the stack is gone: no opening the bags, finding it and dragging it
 -- out. It checks that the same thing is still in that slot first.
+-- (0.1.1233, asked for: "i need it to say how much money i'm destroying if
+-- i select that option". The warning above the pill named the price, the
+-- pill and the question did not.) Both say what the stack sells for, as it
+-- lies in that slot when asked: the price of one times how many are there
+-- now, so a stack that grew since the offer is not understated.
 local destroyPill, destroyTok = nil, 0
+function B.DestroyWorth(d)
+    if type(d) ~= "table" or not num(d.each) then return nil end
+    local info = itemInfo(d.bag, d.slot)
+    local link = info and info.hyperlink
+    local n = d.count
+    if type(link) == "string" and not secret(link) and link == d.link and num(info.stackCount) then n = info.stackCount end
+    return d.each * (num(n) and n or 1)
+end
+function B.DestroyLabel(d)
+    local name = type(d.link) == "string" and d.link:match("%[(.-)%]") or "?"
+    local worth = B.DestroyWorth(d)
+    return "Destroy " .. name .. ((num(d.count) and d.count > 1) and ("  x" .. d.count) or "") .. (worth and ("   " .. moneyText(worth)) or "")
+end
+function B.DestroyAsk(d)
+    local worth = B.DestroyWorth(d)
+    return d.link, worth and ("Sells for " .. moneyText(worth)) or ""
+end
 if StaticPopupDialogs then
     StaticPopupDialogs["MENISCUS_DESTROY"] = {
-        text = "Destroy %s?",
+        text = "Destroy %s?\n%s",
         button1 = _G.YES or "Yes", button2 = _G.NO or "No",
         OnAccept = function(_, data)
             if type(data) ~= "table" then return end
@@ -1704,15 +1726,18 @@ function B.OfferDestroy(e)
         destroyPill = ns.Pill(UIParent, "Destroy", function(self)
             local d = self.data
             self:Hide()
-            if d then StaticPopup_Show("MENISCUS_DESTROY", d.link, nil, d) end
+            if d then
+                local what, worth = B.DestroyAsk(d)
+                StaticPopup_Show("MENISCUS_DESTROY", what, worth, d)
+            end
         end, { h = 24, font = 11, pad = 28, ring = true })
         destroyPill:SetFrameStrata("HIGH")
         destroyPill:SetPoint("CENTER", UIParent, "CENTER", 0, -46)
         destroyPill:Hide()
     end
-    local name = e.link:match("%[(.-)%]") or "?"
-    destroyPill.data = { bag = e.bag, slot = e.slot, link = e.link }
-    destroyPill:SetLabel("Destroy " .. name .. (e.count > 1 and ("  x" .. e.count) or ""))
+    local n = (num(e.count) and e.count > 0) and e.count or 1
+    destroyPill.data = { bag = e.bag, slot = e.slot, link = e.link, count = n, each = num(e.worth) and e.worth / n or nil }
+    destroyPill:SetLabel(B.DestroyLabel(destroyPill.data))
     destroyPill:Show()
     destroyTok = destroyTok + 1
     local tok = destroyTok
