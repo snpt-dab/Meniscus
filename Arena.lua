@@ -24247,6 +24247,37 @@ function AR.MergeGo()
 end
 -- The box shown for `card` and the abilities to choose among; false where
 -- it can't be.
+-- THE BOX STAYS WHERE IT IS WHILE IT IS UP (0.1.1262). The player, with
+-- two pictures of the box of 0.1.1261: "the window shifts on some
+-- selections, i think it resizes to fit content ... because it grows to
+-- center vertically, it shifts the buttons out of my mouse target zone and
+-- makes it janky to use. thoughts?" READ: the box stood by its MIDDLE and
+-- was sized anew at every fill, and what is under the rows changes with
+-- the three chosen (the lines under KEEP and LOSE, the abilities there or
+-- not), so a line more moved everything half a line up. NOW, from the fill
+-- that opens it until it closes: the box hangs by its TOP edge, where the
+-- top of a box in the middle of the screen stood at that first fill, and
+-- it is never made lower again (the tallest it has been asked to be since
+-- it opened). So nothing above a change moves at all, and Cancel and Merge
+-- move down at most when it first needs more room. Claude's rule; no room
+-- is kept empty in advance.
+AR.MERGE_HOLD = true
+function AR.MergeBoxHold(k, w, h, opening)
+    if not AR.MERGE_HOLD then
+        k.heldH, k.heldTop = nil, nil
+        k.box:ClearAllPoints()
+        k.box:SetPoint("CENTER", k, "CENTER", 0, 0)
+        k.box:SetSize(w, h)
+        return
+    end
+    if opening or not plain(k.heldH) then
+        k.heldH, k.heldTop = h, h / 2
+        k.box:ClearAllPoints()
+        k.box:SetPoint("TOP", k, "CENTER", 0, k.heldTop)
+    end
+    if h > k.heldH then k.heldH = h end
+    k.box:SetSize(w, k.heldH)
+end
 function AR.MergeAsk(card, gifts)
     if not win or type(card) ~= "table" or type(gifts) ~= "table" then return false end
     if win.mbox == nil then
@@ -24259,6 +24290,7 @@ function AR.MergeAsk(card, gifts)
     local K = AR.MERGE_BOX
     local n = min(#gifts, #k.cards)
     local Q = k.card and AR.MERGE_ASK or nil
+    local opening = k.of == nil
     if Q and k.of ~= card.u then k.pick = nil end
     -- (what is asked is new or has changed: the button asks anew)
     if k.armed then AR.MergeGoArm(nil) end
@@ -24306,7 +24338,7 @@ function AR.MergeAsk(card, gifts)
             if n >= 2 then top = top + AC_H end
             if n >= 2 then top = top + Q.gap end
             if C then
-                k.box:SetSize(Q.w, top + AR.MergeSidesFill(k, F, top) + Q.gap + Q.foot)
+                AR.MergeBoxHold(k, Q.w, top + AR.MergeSidesFill(k, F, top) + Q.gap + Q.foot, opening)
                 return
             end
             k.note:ClearAllPoints()
@@ -24316,7 +24348,7 @@ function AR.MergeAsk(card, gifts)
             -- (as tall as its lines: the game's own measure where it gives one)
             local tall = k.note.GetStringHeight and k.note:GetStringHeight() or nil
             if not (plain(tall) and tall > 0) then tall = (select(2, says:gsub("\n", "\n")) + 1) * Q.line end
-            k.box:SetSize(Q.w, top + tall + Q.gap + Q.foot)
+            AR.MergeBoxHold(k, Q.w, top + tall + Q.gap + Q.foot, opening)
             return
         end
         for i, c in ipairs(k.cards) do

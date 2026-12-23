@@ -415,6 +415,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('MERGE_WHICH = AR.MERGE_WHICH; AR.MERGE_WHICH = nil')
     # (and the box's Merge merges at the first press: asking twice, since 0.1.1258, is section 178's)
     r.execute('MERGE_TWICE = AR.MERGE_TWICE; AR.MERGE_TWICE = nil')
+    # (and the merge box stands by its middle and is sized anew at every fill: holding its top and its height while it is up, since 0.1.1262, is section 179's)
+    r.execute('MERGE_HOLD = AR.MERGE_HOLD; AR.MERGE_HOLD = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -17831,6 +17833,68 @@ n0 = #a.deck; AR.MergeGo(); backC[7] = #a.deck == n0 and B.shown == false and B.
 check('178a the switch (AR.MERGE_TWICE), put away for the older checks: without it the box\'s Merge merges at the first press', all(v is True for v in all178('knob', 2)), all178('knob', 2))
 check('178b ("add another confirmation please on the final merge button"): the first press turns it into "Click again" and merges nothing; the second merges', all(v is True for v in all178('twiceB', 2)), all178('twiceB', 2))
 check('178c it is itself again once the mouse is gone, an ability is picked, another card is chosen to lose, or the box closes; with no box up a press does nothing', all(v is True for v in all178('backC', 7)), all178('backC', 7))
+
+# 179. THE MERGE BOX STAYS WHERE IT IS WHILE IT IS UP (0.1.1262). The player, with two pictures: "the window shifts on some selections, i think it resizes to fit content ... because it grows to center vertically, it shifts the buttons out of
+# my mouse target zone and makes it janky to use".
+dt = fresh()
+ce179, cx179 = dt.eval, dt.execute
+def all179(name, n):
+    return [ce179('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx179('OFF179 = AR.MERGE_HOLD == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_PICK = MERGE_PICK; AR.MERGE_WHICH = MERGE_WHICH; AR.XP_ROW = XP_ROW; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD')
+cx179('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
+cx179(r"""
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function deck(...)
+    a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
+    local out = {}
+    for i, x in ipairs({ ... }) do
+        local c = AR.Add(a, { id = x[1], q = x[2] }, true)
+        c.gift, c.lv = x[3] or false, x[4] or 1
+        out[i] = c
+    end
+    return unpack(out)
+end
+function near(x, y) return type(x) == "number" and type(y) == "number" and math.abs(x - y) < 0.001 end
+AR.Sound = function() end
+-- (four of a kind: kept and the two of least xp all with one ability, so no abilities to choose among; the fourth has another, so giving IT up brings the abilities in and the box needs more room)
+function four()
+    local w, x, y, z = deck({ 10, 1, "maul", 1 }, { 10, 1, "maul", 1 }, { 10, 1, "maul", 2 }, { 10, 1, "bolt", 3 })
+    S.state = "ready"; S.mergeLose = nil; pin(w); AR:Refresh()
+    return w, x, y, z
+end
+function rowOf(c) for _, r in ipairs(B.which.rows) do if r.shown and r.u == c.u then return r end end end
+function lose(c) local m = rowOf(c).lose; m.scripts.OnClick(m) end
+function keep(c) local m = rowOf(c).keep; m.scripts.OnClick(m) end
+function at(p) return p[1] .. "," .. tostring(p[2] == B) .. "," .. tostring(p[3]) .. "," .. tostring(p[4]) .. "," .. tostring(p[5]) end
+-- a. the switch off: by its middle, as tall as each fill needs
+c1, c2, c3, c4 = four(); PG.merge.onClick(); B = win.mbox; box = B.box
+h0 = box.h; p0 = at(box.point); capOff = B.cap.shown; lose(c4); h1 = box.h; p1 = at(box.point); capOn = B.cap.shown; lose(c2); lose(c3); h2 = box.h; B.back.onClick()
+knob = { OFF179 and MERGE_HOLD == true, p0 == "CENTER,true,CENTER,0,0" and p1 == p0 and capOff == false and capOn == true and h1 > h0 + 60 and h2 == h0 }
+-- b. on: it hangs by its top where a box in the middle would have had it at the fill that opened it, and is never made lower while it is up
+AR.MERGE_HOLD = MERGE_HOLD
+c1, c2, c3, c4 = four(); PG.merge.onClick()
+q0 = at(box.point); g0 = box.h; lose(c4); q1 = at(box.point); g1 = box.h; rowsAt = rowOf(c4).point[5]; lose(c2); lose(c3); q2 = at(box.point); g2 = box.h; capBack = B.cap.shown
+holdB = { q0 == "TOP,true,CENTER,0," .. tostring(h0 / 2) and g0 == h0, q1 == q0 and g1 == h1, q2 == q0 and g2 == h1 and capBack == false and rowOf(c4).point[5] == rowsAt,
+    B.back.point[1] == "BOTTOMLEFT" and B.back.point[2] == box and B.go.point[1] == "BOTTOMRIGHT" and B.go.point[2] == box }
+-- (another card kept is no new opening)
+keep(c2); holdB[5] = B.of == c2.u and at(box.point) == q0 and box.h == h1
+-- (an ability picked is no new opening either)
+lose(c4); AR.MergePick("bolt"); holdB[6] = B.pick == "bolt" and at(box.point) == q0 and box.h == h1
+-- (nor is the box filled for another card while it is up)
+AR.MergeAsk(c3, AR.MergeGifts(c3, (AR.MergeSet(a, c3)))); holdB[7] = B.of == c3.u and at(box.point) == q0 and box.h == h1
+-- c. closed and opened again: measured anew, by what that first fill needs
+B.back.onClick(); c1, c2, c3, c4 = four(); PG.merge.onClick()
+anewC = { at(box.point) == q0 and box.h == h0 }
+B.back.onClick(); S.mergeLose = nil; PG.merge.onClick(); lose(c4); B.go.onClick()
+c1, c2, c3 = deck({ 10, 1, "maul", 1 }, { 10, 1, "bolt", 1 }, { 10, 1, "mend", 2 }); pin(c1); AR:Refresh(); PG.merge.onClick(); h3 = box.h
+anewC[2] = h3 > h0 and at(box.point) == "TOP,true,CENTER,0," .. tostring(h3 / 2); B.back.onClick()
+-- (and switched off again it is back by its middle)
+AR.MERGE_HOLD = nil; PG.merge.onClick(); anewC[3] = at(box.point) == p0 and box.h == h3 and B.heldH == nil and B.heldTop == nil; B.back.onClick(); AR.MERGE_HOLD = MERGE_HOLD
+""")
+check('179a the switch (AR.MERGE_HOLD), put away for the older checks: without it the box stands by its middle and is as tall as each fill needs, taller with the abilities in and lower again without', all(v is True for v in all179('knob', 2)), all179('knob', 2))
+check('179b THE BOX STAYS ("the window shifts on some selections ... it shifts the buttons out of my mouse target zone"): it hangs by its top, where the top of a box in the middle stood at the fill that opened it; more room is added below; less room needed leaves it as tall; the rows stay; another card kept or an ability picked is no new opening',
+      all(v is True for v in all179('holdB', 7)), all179('holdB', 7))
+check('179c closed and opened again it is measured anew; switched off it is back by its middle', all(v is True for v in all179('anewC', 3)), all179('anewC', 3))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)
