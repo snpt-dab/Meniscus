@@ -23989,116 +23989,14 @@ function AR.MergeSidesFill(k, F, top)
     local t1, t2 = lay(ch.keep, keep, Q.pad), lay(ch.lose, lose, x2)
     return (y - top) + max(t1, t2)
 end
--- WHAT EACH ABILITY DOES TO THE CARD'S STATS, UNDER IT (0.1.1248;
--- `AR.MERGE_COST = nil`: nothing under the abilities, as 0.1.1247). The
--- player, told that a click on an ability changes the card because a card
--- born with a spell or a healing has its Intellect or Spirit raised and
--- pays for it: "should the ability cards always show the stat changes then
--- as if it's stat adjustments inherent to the ability card itself? +2 INT
--- -2 STR for example." Not on ability cards at large (a SLOTTED ability
--- changes no stat, and what a born one changes goes by the creature), so
--- offered and taken ("Show them"): in the merge box, under each ability to
--- choose from, what it changes on THIS card: the merged card with that
--- ability as its own against the merged card with none that changes a
--- stat, in the figures a card says. A stat's emblem in its colour (the
--- page's own, AR.PAGE_STAT) and the change, green up, red down; one stat
--- on one height across the abilities; "No change" under one that changes
--- none; nothing at all where none of them changes any. Not dimmed with
--- the abilities not chosen: they are there to be compared. Layout, sizes
--- and the two words: Claude's.
--- MEASURED FROM THE CARD AS IT IS (0.1.1254). The player, with three
--- pictures of a card whose own ability is a healing: "are these
--- measurements accurate? the Howl "keep" has a ton of apparent stat
--- increases on merge, but below it reads "no change". Oath has a few stat
--- changes below, but there's no mention of it in the stat changes to the
--- right of the card". Accurate, and measured from two places: the lines
--- beside the card from the card as it is (which HAS its ability's change
--- in it), the lines under an ability from a card with no such ability.
--- So keeping the ability it has read as changes underneath and none
--- beside, and giving it up the other way round. Now both are measured from
--- the card as it is: the lines under an ability are the stat lines the
--- chart shows once that ability is chosen. And each ability's lines run
--- from the top with no gaps (a stat on one height across the abilities
--- left empty rows in the middle of a list).
-AR.MERGE_COST = { gap = 5, row = 12, icon = 10, mid = 2, font = 9 }
-function AR.MergeCost(F, d)
-    local out = {}
-    if type(F) ~= "table" or type(F.card) ~= "table" or type(F.of) ~= "table" or not str(d) then return out end
-    local c = F.card
-    local was = c.gift
-    local ok0, base = pcall(AR.OfCard, F.of, AR.scale or 1)
-    c.gift = d
-    local ok1, with = pcall(AR.OfCard, c, AR.scale or 1)
-    c.gift = was
-    if not (ok0 and ok1 and type(base) == "table" and type(with) == "table") then return out end
-    for _, key in ipairs(AR.STATS) do
-        local a, b = AR.StatSaid(base, key), AR.StatSaid(with, key)
-        if plain(a) and plain(b) and a ~= b then out[#out + 1] = { key = key, d = b - a } end
-    end
-    return out
-end
-function AR.MergeCostMake(k, box)
-    local C = AR.MERGE_COST
-    local cost = { cols = {} }
-    for i = 1, #k.cards do
-        local col = { rows = {}, none = text(box, C.font, false, T.textDim) }
-        col.none:SetText("No change")
-        col.none:Hide()
-        for r = 1, #AR.STATS do
-            local t = box:CreateTexture(nil, "OVERLAY")
-            t:SetSize(C.icon, C.icon)
-            t:Hide()
-            local n = text(box, C.font, true)
-            n:Hide()
-            col.rows[r] = { icon = t, n = n }
-        end
-        cost.cols[i] = col
-    end
-    k.cost = cost
-    return cost
-end
--- The lines under the `n` abilities whose row begins at `x0` and ends at
--- `top`; returns how high they stand (nothing shown: 0). `F` nil: put away.
-function AR.MergeCostFill(k, F, gifts, n, x0, top)
-    local Q, C, cost = AR.MERGE_ASK, AR.MERGE_COST, k.cost
-    if not cost then return 0 end
-    local lists, most = {}, 0
-    if F and C and n >= 2 then
-        for i = 1, n do
-            lists[i] = AR.MergeCost(F, gifts[i].d)
-            most = max(most, #lists[i])
-        end
-    end
-    for i, col in ipairs(cost.cols) do
-        local L = most > 0 and lists[i] or nil
-        local cx = L and (x0 + (i - 1) * (AC_W + Q.gap) + AC_W / 2) or 0
-        col.none:SetShown(L ~= nil and #L == 0)
-        if L and #L == 0 then
-            col.none:ClearAllPoints()
-            col.none:SetPoint("CENTER", k.box, "TOPLEFT", cx, -(top + C.gap + C.row / 2))
-        end
-        for r, R in ipairs(col.rows) do
-            local e = L and L[r] or nil
-            local key, d = e and e.key, e and e.d or nil
-            R.icon:SetShown(d ~= nil)
-            R.n:SetShown(d ~= nil)
-            if d then
-                local P = AR.PAGE_STAT[key]
-                local my = -(top + C.gap + (r - 0.5) * C.row)
-                R.icon:SetTexture(AR.Art() .. P[3])
-                R.icon:SetVertexColor(P[2][1], P[2][2], P[2][3], 1)
-                R.icon:ClearAllPoints()
-                R.icon:SetPoint("RIGHT", k.box, "TOPLEFT", cx - C.mid, my)
-                R.n:SetText((d > 0 and "+" or "") .. d)
-                local col2 = d > 0 and GREEN or RED
-                R.n:SetTextColor(col2[1], col2[2], col2[3])
-                R.n:ClearAllPoints()
-                R.n:SetPoint("LEFT", k.box, "TOPLEFT", cx + C.mid, my)
-            end
-        end
-    end
-    return most > 0 and (C.gap + most * C.row) or 0
-end
+-- NOTHING STANDS UNDER THE ABILITIES (0.1.1259). From 0.1.1248 each
+-- ability of the box had under it what it does to the card's stats
+-- (AR.MERGE_COST; since 0.1.1254 measured as the chart measures). The
+-- player, with a picture of them: "i don't think we need this stat list
+-- under the ability card now that it's reflected in the stats change list
+-- beside the card". Taken out, code and all (tag
+-- `stage/before-merge-cost-removed` has it): a click on an ability shows
+-- its changes in the chart.
 -- (an ability in the box is picked: the box says the merge anew)
 function AR.MergePick(d)
     local k = win and win.mbox
@@ -24171,14 +24069,6 @@ function AR.MergeBoxMake()
             if not okC then
                 k.chart = nil
                 if MinimalUIDB then MinimalUIDB.arenamergechartfail = tostring(errC) end
-            end
-        end
-        -- (what each ability does to the stats, under it: AR.MERGE_COST)
-        if AR.MERGE_COST then
-            local okC, errC = pcall(AR.MergeCostMake, k, box)
-            if not okC then
-                k.cost = nil
-                if MinimalUIDB then MinimalUIDB.arenamergecostfail = tostring(errC) end
             end
         end
         -- (which two are given up, where there are more: AR.MERGE_WHICH)
@@ -24282,7 +24172,6 @@ function AR.MergeAsk(card, gifts)
                 end
             end
             if n >= 2 then top = top + AC_H end
-            if k.cost then top = top + AR.MergeCostFill(k, (AR.MERGE_COST and AR.MERGE_PICK) and F or nil, gifts, n, x0, top) end
             if n >= 2 then top = top + Q.gap end
             if C then
                 k.box:SetSize(Q.w, top + AR.MergeSidesFill(k, F, top) + Q.gap + Q.foot)

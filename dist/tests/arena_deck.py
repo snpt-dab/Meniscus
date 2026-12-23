@@ -407,8 +407,6 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('MERGE_ASK = AR.MERGE_ASK; AR.MERGE_ASK = nil; GHOST = AR.GHOST; AR.GHOST = nil; HOLD = AR.HOLD; AR.HOLD = nil')
     # (and the merge box says its lines under a card in the middle, nothing is darkened while a card is carried, a picture is asked anew each time and the Merge button does not flash: the chart, the veil, a card's own look and the flash, since 0.1.1244, are section 173's)
     r.execute('MERGE_CHART = AR.MERGE_CHART; AR.MERGE_CHART = nil; CARRY = AR.CARRY; AR.CARRY = nil; OWN_LOOK = AR.OWN_LOOK; AR.OWN_LOOK = nil; MERGE_FLASH = AR.MERGE_FLASH; AR.MERGE_FLASH = nil')
-    # (and nothing stands under the abilities of the merge box: what each does to the card's stats, since 0.1.1248, is section 174's)
-    r.execute('MERGE_COST = AR.MERGE_COST; AR.MERGE_COST = nil')
     # (and points to place are one gold mark, whoever's they are: the card's own and those for any card told apart, since 0.1.1249, are section 175's)
     r.execute('POINT_KINDS = AR.POINT_KINDS; AR.POINT_KINDS = nil')
     # (and a merge is done at once, with its sound: the three seen becoming one, since 0.1.1256, are section 176's)
@@ -17408,125 +17406,35 @@ check('173i THE LOOK IS KEPT FOR GOOD (asked "should a card keep its portrait fo
 check('173h THE MERGE BUTTON FLASHES ("flash like our talent point icon does"): the talent mark\'s flash in the pill\'s own shape (0.1.1247; round where that can\'t be made), when the button comes up for a card and every 45 s while it stands, not at every look; stopped when it goes; the switch off, a flash that raises or is not there: the button all the same',
       all(v is True for v in all173('flashG', 13)), all173('flashG', 13))
 
-# 174. WHAT EACH ABILITY DOES TO THE CARD'S STATS, UNDER IT IN THE MERGE BOX (0.1.1248). The player: "should the ability cards always show the stat changes then as if it's stat adjustments inherent to the ability card itself? +2 INT -2 STR
-# for example."; offered in the merge box only (a slotted ability changes no stat, and a born one's change goes by the creature): "Show them".
+# 174. NOTHING STANDS UNDER THE ABILITIES OF THE MERGE BOX (0.1.1259). From 0.1.1248 each had under it what it does to the card's stats. The player, with a picture: "i don't think we need this stat list under the ability card now that
+# it's reflected in the stats change list beside the card". Taken out, code and all.
 do4 = fresh()
 ce174, cx174 = do4.eval, do4.execute
 def all174(name, n):
     return [ce174('%s[%d]' % (name, i)) for i in range(1, n + 1)]
-cx174('OFF174 = AR.MERGE_COST == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_COST = MERGE_COST')
+cx174('AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD')
 cx174('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
 cx174(r"""
-function inDeck(c) for _, v in ipairs(a.deck) do if v == c then return true end end return false end
 function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
 function deck(...)
     a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
     local out = {}
     for i, x in ipairs({ ... }) do
         local c = AR.Add(a, { id = x[1], q = x[2] }, true)
-        c.gift, c.mx = x[3] or false, x[4]
+        c.gift = x[3] or false
         out[i] = c
     end
     return unpack(out)
 end
-AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD
-Q, C, K, W = MERGE_ASK, MERGE_CHART, MERGE_COST, AR.ABIL
-knob = { OFF174 and type(K) == "table" and K.row == 12 and K.gap == 5 and K.icon == 10 }
--- a. the rule (0.1.1254: measured from the card AS IT IS, as the lines beside the card are; until then from a card with no ability that changes a stat)
-c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" })
-F = AR.MergeFacts(a, c1, "maul"); g0 = F.card.gift
-function said(d) local c = {}; for k, v in pairs(F.card) do c[k] = v end; c.gift = d; local f = AR.OfCard(c, AR.scale or 1); local o = {}; for _, key in ipairs(AR.STATS) do o[key] = AR.StatSaid(f, key) end; return o end
-base = {}; f0 = AR.OfCard(c1, AR.scale or 1); for _, key in ipairs(AR.STATS) do base[key] = AR.StatSaid(f0, key) end
-function fits(d)
-    local L, now, ok, n = AR.MergeCost(F, d), said(d), true, 0
-    local by = {}; for _, e in ipairs(L) do by[e.key] = e.d; n = n + 1 end
-    for _, key in ipairs(AR.STATS) do ok = ok and (by[key] or 0) == now[key] - base[key] end
-    for i = 2, #L do local at = {}; for j, key in ipairs(AR.STATS) do at[key] = j end; ok = ok and at[L[i].key] > at[L[i - 1].key] end
-    return ok, n, by
-end
-okM, nM = fits("maul"); okB, nB, byB = fits("bolt"); okH, nH, byH = fits("mend")
-ruleA = { okM and nM == 0, okB and nB >= 2 and byB.int ~= nil and byB.int > 0 and byB.spi == nil and (byB.str or 0) <= 0 and (byB.sta or 0) <= 0 and (byB.agi or 0) <= 0 and ((byB.str or 0) + (byB.sta or 0) + (byB.agi or 0)) < 0,
-    okH and nH >= 2 and byH.spi ~= nil and byH.spi > 0 and byH.int == nil, F.card.gift == g0 and c1.gift == "maul",
-    #AR.MergeCost(nil, "bolt") == 0 and #AR.MergeCost(F, nil) == 0 and #AR.MergeCost({}, "bolt") == 0 }
--- (the lines under an ability ARE the stat lines beside the card once it is chosen; and a card whose own ability changes its stats: keeping it changes none, giving it up takes the change back)
-function asChart(card, d)
-    local F2 = AR.MergeFacts(a, card, d); local L, R = AR.MergeCost(F2, d), AR.MergeRows(F2); local n, ok = 0, true
-    local by = {}; for _, e in ipairs(L) do by[AR.STAT[e.key].word] = e.d end
-    for _, row in ipairs(R) do for _, key in ipairs(AR.STATS) do if row.word == AR.STAT[key].word then n = n + 1; ok = ok and by[row.word] == row.b - row.a end end end
-    return ok and n == #L, L
-end
-ruleA[6] = asChart(c1, "maul") and asChart(c1, "bolt") and asChart(c1, "mend")
-b1, b2, b3 = deck({ 10, 1, "bolt" }, { 10, 1, "maul" }, { 10, 1, "mend" })
-okK, LK = asChart(b1, "bolt"); okG, LG = asChart(b1, "maul"); okS, LS = asChart(b1, "mend"); byG = {}; for _, e in ipairs(LG) do byG[e.key] = e.d end; byS = {}; for _, e in ipairs(LS) do byS[e.key] = e.d end
-ruleA[7] = okK and #LK == 0 and okG and byG.int ~= nil and byG.int < 0 and (byG.str or 0) >= 0 and (byG.agi or 0) >= 0 and ((byG.str or 0) + (byG.agi or 0) + (byG.sta or 0)) > 0 and byG.spi == nil
-    and okS and byS.int ~= nil and byS.int < 0 and byS.spi ~= nil and byS.spi > 0 and byS.str == nil and byS.agi == nil
-c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" })
--- b. on screen: under each ability its lines, a stat on one height across the abilities, the emblem left of the middle and the number right of it
-S.state = "ready"; pin(c1); AR:Refresh(); M = PG.merge; M.onClick(); B = win.mbox; cost = B.cost
-lists = {}; most = 0
-for i = 1, 3 do lists[i] = AR.MergeCost(AR.MergeFacts(a, c1, B.pick), B.cards[i].keep); most = math.max(most, #lists[i]) end
-nC = #AR.MergeRows(AR.MergeFacts(a, c1, B.pick), AR.OfCard(AR.MergeFacts(a, c1, B.pick).card, AR.scale or 1))
-aTop = Q.head + math.max(286 * Q.k, C.head + nC * C.row) + Q.gap + Q.cap; cTop = aTop + 66
-function laid()
-    local ok, shownN = true, 0
-    for i = 1, 3 do
-        local col, L = cost.cols[i], lists[i]
-        local cx = B.cards[i].point[4] + 30
-        ok = ok and (col.none.shown == true) == (#L == 0) and (#L > 0 or (col.none.text == "No change" and col.none.point[1] == "CENTER" and col.none.point[4] == cx and col.none.point[5] == -(cTop + K.gap + K.row / 2)))
-        for r = 1, 5 do
-            local R, e = col.rows[r], L[r]
-            local key, d = e and e.key, e and e.d or nil
-            ok = ok and (R.icon.shown == true) == (d ~= nil) and (R.n.shown == true) == (d ~= nil)
-            if d then
-                shownN = shownN + 1
-                local my = -(cTop + K.gap + (r - 0.5) * K.row)
-                ok = ok and R.n.text == (d > 0 and "+" or "") .. d and R.n.color[1] == (d > 0 and 0.45 or 0.92) and R.n.point[1] == "LEFT" and R.n.point[2] == B.box and R.n.point[4] == cx + K.mid and R.n.point[5] == my
-                    and R.icon.point[1] == "RIGHT" and R.icon.point[4] == cx - K.mid and R.icon.point[5] == my and R.icon.w == K.icon and R.icon.file:find("micro_stat_" .. key, 1, true) ~= nil
-                    and R.icon.vcolor[1] == AR.PAGE_STAT[key][2][1]
-            end
-        end
-    end
-    return ok, shownN
-end
-okL, nL = laid()
-sTop = cTop + K.gap + most * K.row + Q.gap
-Kp, Lo = AR.MergeSides(AR.MergeFacts(a, c1, B.pick))
-boxB = { B.shown == true and cost ~= nil and #cost.cols == #B.cards and most >= 3 and most <= 4, okL and nL == #lists[1] + #lists[2] + #lists[3] and nL >= 6, B.cards[1].point[5] == -aTop and B.chart.rule.point[5] == -sTop,
-    B.box.h == sTop + Q.gap + C.cap + math.max(#Kp, #Lo) * Q.line + Q.gap + Q.foot }
--- (another ability chosen: the lines under the abilities stay what they were, each ability's own)
-B.cards[2].scripts.OnClick(B.cards[2]); ok2, n2 = laid(); boxB[5] = B.pick == B.cards[2].keep and ok2 and n2 == nL
-B.back.onClick()
--- (the longest list is not the last one: the room under the abilities is the longest's, and every list runs from the top)
-c1, c2, c3 = deck({ 10, 1, "bolt" }, { 10, 1, "maul" }, { 10, 1, "mend" }); pin(c1); AR:Refresh(); M.onClick()
-F = AR.MergeFacts(a, c1, B.pick); LM = AR.MergeCost(F, "maul"); LB = AR.MergeCost(F, "bolt")
-h6 = AR.MergeCostFill(B, F, { { d = "maul" }, { d = "bolt" } }, 2, 100, 200); col1, col2 = cost.cols[1], cost.cols[2]
-boxB[6] = B.pick == "bolt" and #LM >= 3 and #LB == 0 and h6 == K.gap + #LM * K.row and col2.none.shown == true and col2.rows[1].icon.shown ~= true and col1.none.shown ~= true and col1.rows[#LM].n.shown == true and col1.rows[#LM].n.point[5] == -(200 + K.gap + (#LM - 0.5) * K.row)
-    and (col1.rows[#LM + 1] == nil or col1.rows[#LM + 1].n.shown ~= true) and col1.rows[1].n.point[4] == 100 + 30 + K.mid and cost.cols[3].none.shown ~= true and cost.cols[3].rows[1].n.shown ~= true
-B.back.onClick()
--- c. none of the abilities changes a stat: nothing under them, the box as high as before; one ability, or none: nothing
-c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "sweep" }, { 10, 1, "maul" }); pin(c1); AR:Refresh(); M.onClick()
-function none() local n = 0; for _, col in ipairs(cost.cols) do if col.none.shown == true then n = n + 1 end; for _, R in ipairs(col.rows) do if R.icon.shown == true or R.n.shown == true then n = n + 1 end end end return n end
-F = AR.MergeFacts(a, c1, B.pick); nR = #AR.MergeRows(F, AR.OfCard(F.card, AR.scale or 1)); t0 = Q.head + math.max(286 * Q.k, C.head + nR * C.row) + Q.gap + Q.cap + 66 + Q.gap
-noneC = { B.cards[2].shown == true and none() == 0 and B.chart.rule.point[5] == -t0 }
-B.back.onClick()
-c1, c2, c3 = deck({ 10, 1, "bolt" }, { 10, 1 }, { 10, 1 }); pin(c1); AR:Refresh(); M.onClick(); noneC[2] = B.shown == true and B.cards[1].shown ~= true and none() == 0; B.back.onClick()
--- (the switch off: nothing under the abilities, the box of 0.1.1247; lines that can't be made: the same, and the merge merges)
-c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); pin(c1); AR:Refresh(); AR.MERGE_COST = nil; M.onClick()
-F = AR.MergeFacts(a, c1, B.pick); nR = #AR.MergeRows(F, AR.OfCard(F.card, AR.scale or 1)); t1 = Q.head + math.max(286 * Q.k, C.head + nR * C.row) + Q.gap + Q.cap + 66 + Q.gap
-noneC[3] = none() == 0 and B.chart.rule.point[5] == -t1; B.back.onClick(); AR.MERGE_COST = MERGE_COST
-AR.MERGE_PICK = nil; M.onClick(); noneC[4] = none() == 0; if win.mbox.shown then B.back.onClick() end; AR.MERGE_PICK = MERGE_PICK
-win.mbox = nil; mk = AR.MergeCostMake; AR.MergeCostMake = function() error("no lines") end; MinimalUIDB.arenamergecostfail = nil; M.onClick(); B2 = win.mbox
-noneC[5] = B2 ~= nil and B2 ~= false and B2.shown == true and B2.cost == nil and B2.chart ~= nil and MinimalUIDB.arenamergecostfail ~= nil and B2.chart.rule.point[5] == -t1
-B2.go.onClick(); noneC[6] = #a.deck == 1 and (AR.TierOf(c1)) == 2; AR.MergeCostMake = mk; win.mbox = nil
+Q, C = MERGE_ASK, MERGE_CHART
+c1, c2, c3 = deck({ 10, 1, "maul" }, { 10, 1, "bolt" }, { 10, 1, "mend" }); S.state = "ready"; pin(c1); AR:Refresh(); PG.merge.onClick(); B = win.mbox
+function ruleAt() local F = AR.MergeFacts(a, c1, B.pick); local nC = #AR.MergeRows(F, AR.OfCard(F.card, AR.scale or 1)); return -(Q.head + math.max(286 * Q.k, C.head + nC * C.row) + Q.gap + Q.cap + 66 + Q.gap) end
+n3 = 0; for _, c in ipairs(B.cards) do if c.shown then n3 = n3 + 1 end end
+goneA = { B.shown == true and n3 == 3 and B.cost == nil and AR.MERGE_COST == nil and AR.MergeCost == nil and AR.MergeCostFill == nil and AR.MergeCostMake == nil, B.chart.rule.point[5] == ruleAt() }
+AR.MergePick("bolt"); goneA[3] = B.pick == "bolt" and B.chart.rule.point[5] == ruleAt(); B.back.onClick()
 """)
-check('174a the switch (AR.MERGE_COST), put away for the older checks', all(v is True for v in all174('knob', 1)), all174('knob', 1))
-check('174b THE RULE ("are these measurements accurate? the Howl "keep" has a ton of apparent stat increases on merge, but below it reads "no change""): measured from the card as it is, so the lines under an ability are the stat lines beside the card once it is chosen; a card whose own ability changes its stats: keeping it changes none, giving it up takes the change back; in the stats\' own order; the card of the facts is left as it was',
-      all(v is True for v in all174('ruleA', 7)), all174('ruleA', 7))
-check('174c ON SCREEN ("Show them"): under each ability a stat\'s emblem in its colour and the change, green up and red down, each ability\'s lines from the top with no gaps, "No change" under one that changes none; KEEP and LOSE and the box\'s height move down by the lines; another ability chosen leaves each ability\'s own lines as they were',
-      all(v is True for v in all174('boxB', 6)), all174('boxB', 6))
-check('174d nothing under the abilities where none of them changes a stat, where there is no choice, with the switch off, or where the lines can\'t be made (the box of 0.1.1247, and the merge still merges)',
-      all(v is True for v in all174('noneC', 6)), all174('noneC', 6))
-
+check('174a nothing stands under the abilities of the merge box ("i don\'t think we need this stat list under the ability card"): KEEP and LOSE follow the abilities at once, whichever is picked, and the lines\' code is gone',
+      all(v is True for v in all174('goneA', 3)) and 'MergeCost' not in io.open(os.path.join(ADDON, 'Arena.lua'), encoding='utf-8').read(), all174('goneA', 3))
 # 175. THE CARD'S OWN POINTS AND THE POINTS FOR ANY CARD ARE TOLD APART (0.1.1249). The player: "i need for stat points to differentiate between: 2 points acquired from leveling, specific to a card and exclusive use by that card /
 # N points acquired from spending cards, global for use by any card".
 dp = fresh()
@@ -17738,7 +17646,7 @@ dr = fresh()
 ce177, cx177 = dr.eval, dr.execute
 def all177(name, n):
     return [ce177('%s[%d]' % (name, i)) for i in range(1, n + 1)]
-cx177('OFF177 = AR.MERGE_WHICH == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_COST = MERGE_COST; AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD')
+cx177('OFF177 = AR.MERGE_WHICH == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD')
 cx177('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page; TL = AR.Tiles')
 cx177(r"""
 function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
@@ -17850,7 +17758,7 @@ ds = fresh()
 ce178, cx178 = ds.eval, ds.execute
 def all178(name, n):
     return [ce178('%s[%d]' % (name, i)) for i in range(1, n + 1)]
-cx178('OFF178 = AR.MERGE_TWICE == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_COST = MERGE_COST; AR.MERGE_PICK = MERGE_PICK; AR.MERGE_WHICH = MERGE_WHICH; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD')
+cx178('OFF178 = AR.MERGE_TWICE == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_PICK = MERGE_PICK; AR.MERGE_WHICH = MERGE_WHICH; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD')
 cx178('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page')
 cx178(r"""
 function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
