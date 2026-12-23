@@ -411,6 +411,8 @@ def fresh(before='', three=True, dice=False, design=False, two=False, cards=Fals
     r.execute('MERGE_COST = AR.MERGE_COST; AR.MERGE_COST = nil')
     # (and points to place are one gold mark, whoever's they are: the card's own and those for any card told apart, since 0.1.1249, are section 175's)
     r.execute('POINT_KINDS = AR.POINT_KINDS; AR.POINT_KINDS = nil')
+    # (and a merge is done at once, with its sound: the three seen becoming one, since 0.1.1256, are section 176's)
+    r.execute('MERGE_SHOW = AR.MERGE_SHOW; AR.MERGE_SHOW = nil')
     # (and a stronger effect already there gives way to a new one, as before 0.1.1081: that it stays is section 78's)
     r.execute('FX_KEEP = AR.FX_KEEP; AR.FX_KEEP = false')
     # (and in every older check a guard is a number of the enemy's attacks and a boon wears off as its holder's own turn ends: both counted in rounds from when they were put, since 0.1.1087, are section 81's)
@@ -17605,6 +17607,126 @@ check('175f the line under the roster shows the points for any card with their o
       all(v is True for v in all175('elseE', 2)), all175('elseE', 2))
 check('175h the guide tells the two kinds of points apart', "a gold mark is its own points, from its levels and only for it; silver coins beside it are the points of cards you spent, for any card. A card's own are used first." in io.open('Guide.lua', encoding='utf-8').read(), None)
 check('175g the switch off: one gold mark for the sum, "N to place", the old words', all(v is True for v in all175('offF', 6)), all175('offF', 6))
+
+# 176. THREE CARDS BECOME ONE, SEEN (0.1.1256). The player: "let's have a bit of panache on Merge confirmation - just like we have the cards move from the board to the roster when they're exhausted, we can pull cards from the
+# roster and have them "merge" together in the middle of the screen where the card is, and maybe chroma that a bit, with a chroma pulse or something. doesn't have to last longer than a second or two really, but your call to start".
+dq = fresh()
+ce176, cx176 = dq.eval, dq.execute
+def all176(name, n):
+    return [ce176('%s[%d]' % (name, i)) for i in range(1, n + 1)]
+cx176('OFF176 = AR.MERGE_SHOW == nil; AR.MERGE_ASK = MERGE_ASK; AR.MERGE_CHART = MERGE_CHART; AR.MERGE_PICK = MERGE_PICK; AR.GIFT = GIFT; AR.SKILL_ON_CARD = SKILL_ON_CARD')
+cx176('MinimalUIDB.arena = nil; ns.commands.arena(); win = MeniscusArena; a = AR.Bank(); PG = win.page; TL = AR.Tiles')
+cx176(r"""
+function pin(card) if S.pin ~= card.u then AR:Pin(card) end end
+function deck(...)
+    a.deck, a.party, a.abils, a.arms, a.pts = {}, {}, {}, {}, 0
+    local out = {}
+    for i, x in ipairs({ ... }) do
+        local c = AR.Add(a, { id = x[1], q = x[2] }, true)
+        c.gift = x[3] or false
+        out[i] = c
+    end
+    return unpack(out)
+end
+function near(x, y) return type(x) == "number" and type(y) == "number" and math.abs(x - y) < 0.001 end
+SND = {}; AR.Sound = function(key) SND[#SND + 1] = key end
+function heard(key) local n = 0; for _, k in ipairs(SND) do if k == key then n = n + 1 end end; return n end
+function rowOf(c) for _, b in ipairs(TL) do if b.shown and b.card == c then return b end end end
+function places()
+    for j, b in ipairs(TL) do local n = j; b.GetCenter = function() return 900, 700 - 20 * n end; b.GetEffectiveScale = function() return 1 end end
+    win.deckSide.GetCenter = function() return 880, 400 end; win.deckSide.GetEffectiveScale = function() return 1 end
+end
+function open3()
+    local x, y, z = deck({ 10, 1, "maul" }, { 10, 1, "maul" }, { 10, 1, "maul" })
+    S.state = "ready"; pin(x); AR:Refresh(); places(); PG.merge.onClick()
+    win.mbox.card.GetCenter = function() return 600, 450 end; win.mbox.card.GetEffectiveScale = function() return 1 end
+    SND = {}
+    return x, y, z, win.mbox
+end
+M = MERGE_SHOW
+-- a. the switch off: done at once, with its sound, and no stage is made
+c1, c2, c3, B = open3(); B.go.onClick()
+knob = { OFF176 and type(M) == "table" and M.fly == 0.5 and M.gap == 0.1 and M.beats == 2, S.mshow == nil and win.mshow == nil and #a.deck == 1 and (AR.TierOf(c1)) == 2 and heard("level") == 1 and heard("unseat") == 0 }
+AR.MERGE_SHOW = M
+-- b. the rule: when each small card is where, and what is seen of the card
+T0 = AR.MergeShowAt(3)
+ruleA = { near(T0, 0.7) and near(AR.MergeShowAt(1), 0.5) and near(AR.MergeShowAt(nil), T0),
+    AR.MergeShowFly(0, 1) == 0 and AR.MergeShowFly(0, 2) == nil and near(AR.MergeShowFly(0.35, 2), 0.5) and AR.MergeShowFly(0.5, 1) == nil and AR.MergeShowFly(0.69, 3) ~= nil and AR.MergeShowFly(0.71, 3) == nil and AR.MergeShowFly(nil, 1) == nil }
+p = AR.MergeShowPose(0.1, 3); ruleA[3] = p.after == false and p.white == 0 and p.apart == 0 and p.scale == 1 and p.seen == 1
+p = AR.MergeShowPose(0.5, 3); q = AR.MergeShowPose(0.61, 3); ruleA[4] = near(p.white, M.blink) and p.after == false and near(q.white, M.blink * (1 - 0.01 / M.bump)) and q.apart == 0
+p = AR.MergeShowPose(T0, 3); q = AR.MergeShowPose(T0 + 0.06, 3); ruleA[5] = p.after == true and near(p.white, 1) and near(p.apart, M.apart) and near(p.scale, M.big) and near(q.scale, M.big - (M.big - 1) * 0.5) and near(q.white, 1 - 0.06 / M.flash) and near(q.apart, M.apart * (1 - 0.06 / M.split))
+p = AR.MergeShowPose(T0 + M.beat, 3); ruleA[6] = near(p.white, M.ebb) and near(p.apart, M.ebb * M.apart) and p.scale == 1 and p.seen == 1
+p = AR.MergeShowPose(T0 + M.hold + M.fade / 2, 3); ruleA[7] = near(p.seen, 0.5) and p.white == 0 and p.apart == 0 and AR.MergeShowPose(T0 + M.hold + M.fade, 3) == nil and AR.MergeShowPose(T0 + M.hold + M.fade - 0.01, 3) ~= nil and AR.MergeShowPose(-0.1, 3) == nil and AR.MergeShowPose(nil, 3) == nil
+w1, s1 = AR.MergeShowRing(0, 1); w2, s2 = AR.MergeShowRing(M.beat, 2); w3, s3 = AR.MergeShowRing(M.ring / 2, 1)
+ruleA[8] = near(w1, 0.8) and near(s1, 1) and AR.MergeShowRing(0, 2) == nil and near(w2, 0.8) and near(s2, M.ebb) and near(w3, 0.8 + 0.55) and near(s3, 0.25) and AR.MergeShowRing(M.ring, 1) == nil and AR.MergeShowRing(-0.1, 1) == nil
+ruleA[9] = near(T0 + M.hold + M.fade, 1.85)
+-- c. on screen: the box goes, the card stays as it was where the box had it, the three leave their rows, land, and the card is the merged one
+c1, c2, c3, B = open3(); c2.lv = 3; r1, r2, r3 = rowOf(c1), rowOf(c2), rowOf(c3); _, y1 = r1.GetCenter(); _, y2 = r2.GetCenter(); _, y3 = r3.GetCenter()
+was = AR.OfCard(c1, AR.scale or 1); n1, n2 = AR.Shown(c1) or was.name, AR.Shown(c2) or was.name
+B.go.onClick(); st = win.mshow; h = S.mshow; g1, g2, g3 = st.fly[1], st.fly[2], st.fly[3]
+k0 = (MERGE_ASK and MERGE_ASK.k) or M.k
+goC = { B.shown == false and #a.deck == 1 and (AR.TierOf(c1)) == 2, st.shown == true and st.alpha == 1 and h ~= nil and h.n == 3 and h.x == 600 and h.y == 450 and h.u == c1.u and #st.fly == 3,
+    st.card.point[1] == "CENTER" and st.card.point[2] == UIParent and st.card.point[3] == "BOTTOMLEFT" and st.card.point[4] == 600 and st.card.point[5] == 450,
+    st.card.f ~= h.after and st.card.f.hp == was.hp and st.card.f.atk == was.atk and h.after.hp ~= nil and h.swapped == nil,
+    heard("unseat") == 1 and heard("level") == 0,
+    g1.shown == true and g1.alpha == 0 and g2.shown ~= true and g3.shown ~= true and g1.name.text == n1 and g2.name.text == n2 and g1.sub.text == "Lv " .. (was.clv or 1) .. "  ·  " .. was.atk .. " / " .. was.hp,
+    h.list[1].x0 == 900 and h.list[1].y0 == y1 and ((h.list[2].y0 == y2 and h.list[3].y0 == y3) or (h.list[2].y0 == y3 and h.list[3].y0 == y2)) and h.list[3].x1 == 600 and h.list[3].y1 == 450 and y1 ~= y2 and y2 ~= y3,
+    st.white.alpha == 0 and st.ghosts[1].shown ~= true and st.rings[1].vcolor[4] == 0 }
+of2 = h.list[2].y0 == y2 and g2 or g3; of3 = h.list[2].y0 == y2 and g3 or g2
+goC[10] = of2.sub.text:sub(1, 5) == "Lv 3 " and of3.sub.text:sub(1, 5) == "Lv 1 " and g1.sub.text:sub(1, 5) == "Lv 1 "
+tc1 = AR.TierColor(1); goC[9] = type(g1.name.color) == "table" and near(g1.name.color[1], tc1[1]) and near(g1.name.color[2], tc1[2]) and near(g2.name.color[3], tc1[3])
+AR.Tick(nil, 0.25)
+flyC = { g1.point[1] == "CENTER" and g1.point[2] == UIParent and near(g1.point[4], 750) and near(g1.point[5], (y1 + 450) / 2 + M.arc) and near(g1.alpha, M.alpha),
+    g2.shown == true and g3.shown == true and near(g3.alpha, M.alpha * 0.1 / M.into) and near(g2.point[4], 900 - 300 * (0.3 * 0.3 * (3 - 0.6))),
+    st.card.f ~= h.after and st.white.alpha == 0 }
+AR.Tick(nil, 0.3)
+flyC[4] = g1.shown == false and g2.shown == true and near(st.white.alpha, M.blink * (1 - 0.05 / M.bump)) and h.swapped == nil and heard("level") == 0
+AR.Tick(nil, 0.16); tc2 = AR.TierColor(2)
+oneC = { h.swapped == true and st.card.f == h.after and heard("level") == 1, g1.shown == false and g2.shown == false and g3.shown == false, near(st.white.alpha, 1 - 0.01 / M.flash),
+    st.ghosts[1].shown == true and st.ghosts[2].shown == true and st.ghosts[1].point[2] == st.card and near(st.ghosts[1].point[4], -M.apart * (1 - 0.01 / M.split)) and near(st.ghosts[2].point[4], M.apart * (1 - 0.01 / M.split)),
+    near(st.rings[1].w, 286 * (0.8 + 1.1 * 0.01 / M.ring)) and near(st.rings[1].vcolor[1], tc2[1]) and near(st.rings[1].vcolor[2], tc2[2]) and st.rings[1].vcolor[4] > 0.8 and st.rings[2].vcolor[4] == 0,
+    st.alpha == 1 and st.card.point[4] == 600 }
+AR.Tick(nil, 0.9); t4 = h.t
+endC = { near(st.alpha, (T0 + M.hold + M.fade - t4) / M.fade) and st.alpha < 1 and st.alpha > 0 and st.ghosts[1].shown == false and st.white.alpha == 0 and S.mshow == h and st.shown == true }
+AR.Tick(nil, 0.3)
+endC[2] = S.mshow == nil and st.shown == false and heard("level") == 1 and heard("unseat") == 1
+-- d. a click ends it, with its sound; the stage and its small cards are made once
+c1, c2, c3, B = open3(); B.go.onClick(); AR.Tick(nil, 0.2); mid = S.mshow ~= nil and win.mshow == st and st.shown == true and st.fly[1] == g1 and g1.shown == true and heard("level") == 0
+st.scripts.OnClick(st)
+cutD = { mid, S.mshow == nil and st.shown == false and g1.shown == false and g2.shown == false and heard("level") == 1 and #a.deck == 1 and (AR.TierOf(c1)) == 2 }
+-- (the game no longer at rest: gone)
+c1, c2, c3, B = open3(); B.go.onClick(); S.state = "fight"; AR.MergeShowStep(0.1); cutD[3] = S.mshow == nil and st.shown == false; S.state = "ready"
+-- e. the shows switched off, or a fault in the show: the merge all the same, at once, with its sound
+c1, c2, c3, B = open3(); fan = AR.db.fanfare; AR.db.fanfare = false; B.go.onClick(); AR.db.fanfare = fan
+offE = { S.mshow == nil and st.shown == false and #a.deck == 1 and (AR.TierOf(c1)) == 2 and heard("level") == 1 and heard("unseat") == 0 }
+c1, c2, c3, B = open3(); go0 = AR.MergeShowGo; AR.MergeShowGo = function() error("no show") end; MinimalUIDB.arenamergeshowfail = nil; B.go.onClick(); AR.MergeShowGo = go0
+offE[2] = S.mshow == nil and #a.deck == 1 and (AR.TierOf(c1)) == 2 and heard("level") == 1 and tostring(MinimalUIDB.arenamergeshowfail):find("no show", 1, true) ~= nil
+c1, c2, c3, B = open3(); on0 = AR.MergeShowOn; AR.MergeShowOn = function() error("no start") end; MinimalUIDB.arenamergeshowfail = nil; B.go.onClick(); AR.MergeShowOn = on0
+offE[3] = S.mshow == nil and st.shown == false and #a.deck == 1 and heard("level") == 1 and tostring(MinimalUIDB.arenamergeshowfail):find("no start", 1, true) ~= nil
+c1, c2, c3, B = open3(); AR.MergeShowOn = function() return false end; B.go.onClick(); AR.MergeShowOn = on0
+offE[4] = S.mshow == nil and st.shown == false and #a.deck == 1 and heard("level") == 1
+-- (the merge itself refused: no show, no sound)
+c1, c2, c3, B = open3(); mg0 = AR.Merge; AR.Merge = function() return nil end; B.go.onClick(); AR.Merge = mg0
+offE[5] = S.mshow == nil and st.shown == false and #a.deck == 3 and heard("level") == 0 and heard("unseat") == 0
+-- f. a row out of sight: from the deck's panel; no place known for the box's card: no small cards, the card in the window's middle, and it is over sooner
+c1, c2, c3, B = open3(); rowOf(c2).shown = false; B.go.onClick(); h = S.mshow
+far, close = 0, 0; for i = 1, 3 do if h.list[i].x0 == 880 and h.list[i].y0 == 400 then far = far + 1 elseif h.list[i].x0 == 900 then close = close + 1 end end
+farF = { h.n == 3 and far == 1 and close == 2 and h.list[1].x0 == 900 }; st.scripts.OnClick(st)
+c1, c2, c3, B = open3(); B.card.GetCenter = nil; B.go.onClick(); h = S.mshow
+farF[2] = h ~= nil and h.n == 0 and h.x == nil and st.card.point[1] == "CENTER" and st.card.point[2] == st and g1.shown ~= true and st.shown == true
+AR.Tick(nil, 0.51); farF[3] = h.swapped == true and heard("level") == 1; AR.Tick(nil, M.hold + M.fade); farF[4] = S.mshow == nil and st.shown == false
+""")
+check('176a the switch (AR.MERGE_SHOW), put away for the older checks: without it a merge is done at once with its sound and no stage is made', all(v is True for v in all176('knob', 2)), all176('knob', 2))
+check('176b THE RULE: the small cards leave a tenth of a second apart and are half a second on the way; a landing blinks the card white; as the last lands the card is the merged one, white, a little large, its coloured copies apart; a second weaker beat; it fades; 1.85 seconds',
+      all(v is True for v in all176('ruleA', 9)), all176('ruleA', 9))
+check('176c ON SCREEN ("pull cards from the roster and have them "merge" together in the middle of the screen where the card is"): the box goes and the merge is done; the card stands where the box had it, as it WAS; the three are dressed as they were and leave from their rows',
+      all(v is True for v in all176('goC', 10)), all176('goC', 10))
+check('176d on their way: halfway along its arc, the later ones behind; a landing blinks; the card is not yet the merged one and its sound has not played', all(v is True for v in all176('flyC', 4)), all176('flyC', 4))
+check('176e as the last lands ("chroma that a bit, with a chroma pulse"): the card is the merged one, its sound once, white, the two coloured copies apart at its sides, a ring in the new tier\'s colour; then it fades and is gone',
+      all(v is True for v in all176('oneC', 6)) and all(v is True for v in all176('endC', 2)), all176('oneC', 6) + all176('endC', 2))
+check('176f a click ends it, with its sound; the stage and its small cards are made once; gone when the game is no longer at rest', all(v is True for v in all176('cutD', 3)), all176('cutD', 3))
+check('176g the shows switched off, or a fault in the show: the merge all the same, at once, with its sound, and the fault on record', all(v is True for v in all176('offE', 5)), all176('offE', 5))
+check('176h a row out of sight: from the deck\'s panel; no place known for the box\'s card: no small cards, the card in the window\'s middle, over sooner', all(v is True for v in all176('farF', 4)), all176('farF', 4))
 
 print('%d checks, %d failed' % (n[0], len(fails)))
 sys.exit(1 if fails else 0)

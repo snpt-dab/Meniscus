@@ -12676,10 +12676,13 @@ function AR.HomeFrom()
     return #list > 0 and list or nil
 end
 -- The small card that goes back (as the one that follows the mouse).
-function AR.HomeMake(n)
-    local H = AR.HOME
-    win.home = win.home or {}
-    local g = win.home[n]
+function AR.HomeMake(n, pool)
+    local H = AR.HOME or AR.MERGE_SHOW
+    if not pool then
+        win.home = win.home or {}
+        pool = win.home
+    end
+    local g = pool[n]
     if g then return g end
     g = CreateFrame("Frame", nil, win)
     g:SetSize(H.w, H.h)
@@ -12702,8 +12705,17 @@ function AR.HomeMake(n)
     g.sub = text(g, 9, false, T.textDim)
     g.sub:SetPoint("TOPLEFT", g.name, "BOTTOMLEFT", 0, -3)
     g:Hide()
-    win.home[n] = g
+    pool[n] = g
     return g
+end
+-- What a small card says of its card.
+function AR.HomeDress(g, card)
+    local f = AR.OfCard(card, AR.scale or 1)
+    local tc = AR.TierColor((AR.TierOf(card)))
+    g.edge(tc[1], tc[2], tc[3], 0.9)
+    g.name:SetText(AR.Shown(card) or (f and f.name) or "?")
+    g.name:SetTextColor(tc[1], tc[2], tc[3])
+    g.sub:SetText(f and ("Lv " .. (f.clv or 1) .. "  ·  " .. f.atk .. " / " .. f.hp) or "")
 end
 function AR.HomeOff()
     for _, g in ipairs(win and win.home or {}) do g:Hide() end
@@ -12768,12 +12780,7 @@ function AR.HomeGo(list)
         if x then
             n = n + 1
             local g = AR.HomeMake(n)
-            local f = AR.OfCard(fl.card, AR.scale or 1)
-            local tc = AR.TierColor((AR.TierOf(fl.card)))
-            g.edge(tc[1], tc[2], tc[3], 0.9)
-            g.name:SetText(AR.Shown(fl.card) or (f and f.name) or "?")
-            g.name:SetTextColor(tc[1], tc[2], tc[3])
-            g.sub:SetText(f and ("Lv " .. (f.clv or 1) .. "  ·  " .. f.atk .. " / " .. f.hp) or "")
+            AR.HomeDress(g, fl.card)
             g:SetAlpha(0)
             g:Show()
             fl.x1, fl.y1, fl.g, fl.row, fl.wait = x, y, g, row, (n - 1) * H.gap
@@ -20656,6 +20663,15 @@ function AR.Tick(_, dt)
             S.home = nil
         end
     end
+    -- (three cards becoming one: AR.MERGE_SHOW)
+    if S.mshow then
+        local okM, errM = pcall(AR.MergeShowStep, dt)
+        if not okM then
+            pcall(AR.MergeShowOff)
+            S.mshow = nil
+            if MinimalUIDB then MinimalUIDB.arenamergeshowfail = tostring(errM) end
+        end
+    end
     -- (stamina coming back while the window is up: looked at every few
     -- seconds, and the table drawn again when a pip is back or your
     -- resting began or ended)
@@ -24105,15 +24121,277 @@ end
 function AR:MergeKeep(d)
     local k = win and win.mbox
     local u = k and k.of
+    -- (where the box's card stands, for the show: AR.MERGE_SHOW)
+    local at
+    if AR.MERGE_SHOW and k and k.card and u then
+        local okA, x, y = pcall(AR.ScreenMid, k.card)
+        if okA and x then at = { x, y } end
+    end
     AR.MergeAskOff()
     local card = picked()
     if not u or not card or card.u ~= u then return end
     -- (the box's own Merge: asked already, with or without an ability)
-    if AR.MERGE_ASK and k.card then return self:MergeCard(str(d) and d or nil, true) end
+    if AR.MERGE_ASK and k.card then
+        S.mergeAt = at
+        return self:MergeCard(str(d) and d or nil, true)
+    end
     if not str(d) then return end
     self:MergeCard(d)
 end
+-- THREE CARDS BECOME ONE, SEEN (0.1.1256; `AR.MERGE_SHOW = nil`, or the
+-- shows switched off (AR.FanOn): the merge is done at once with its sound,
+-- as before). The player: "let's have a bit of panache on Merge
+-- confirmation - just like we have the cards move from the board to the
+-- roster when they're exhausted, we can pull cards from the roster and
+-- have them "merge" together in the middle of the screen where the card
+-- is, and maybe chroma that a bit, with a chroma pulse or something.
+-- doesn't have to last longer than a second or two really, but your call
+-- to start". So, as the box's Merge is pressed: the box goes, and where
+-- its card stood the card stays AS IT WAS, over the box's dark veil; the
+-- three leave their rows in the deck as the small cards the exhausted are
+-- (AR.HomeMake; a row scrolled out of sight: from the deck's panel), one
+-- after another in an arc, shrinking into it, each landing a small white
+-- blink; as the last lands the card goes white and is the card AS IT IS
+-- NOW, a little large and settling, two coloured copies thrown to its
+-- sides and closing (AR.CHROMA) and a ring of light in its new tier's
+-- colour, twice, the second weaker; it stands a moment and all of it
+-- fades. 1.85 seconds; a click anywhere ends it. The merge itself is done
+-- at the press (nothing waits on the show), so the deck behind is already
+-- the new one. Every figure and the look: Claude's.
+AR.MERGE_SHOW = { fly = 0.5, gap = 0.1, arc = 30, alpha = 0.94, into = 0.12, out = 0.15, shrink = 0.35, w = 200, h = 38,
+    bump = 0.22, blink = 0.35, pop = 0.12, big = 1.22, flash = 0.5, split = 0.45, apart = 22, beats = 2, beat = 0.28, ebb = 0.6,
+    ring = 0.7, hold = 0.8, fade = 0.35, veil = 0.72, k = 0.62 }
+-- When the last of `n` has landed.
+function AR.MergeShowAt(n)
+    local M = AR.MERGE_SHOW
+    return (max(1, plain(n) and n or AR.MERGE) - 1) * M.gap + M.fly
+end
+-- How far small card `i` is at `t` (0 to 1); nothing before it leaves and
+-- once it has landed.
+function AR.MergeShowFly(t, i)
+    local M = AR.MERGE_SHOW
+    if not plain(t) or not plain(i) then return nil end
+    local p = (t - (i - 1) * M.gap) / M.fly
+    if p < 0 or p >= 1 then return nil end
+    return p
+end
+-- What is seen of the card `t` seconds in, with `n` small cards: { after
+-- (it is the merged card), white, apart, scale, seen }; nothing once over.
+function AR.MergeShowPose(t, n)
+    local M = AR.MERGE_SHOW
+    local T0 = AR.MergeShowAt(n)
+    if not plain(t) or t < 0 or t >= T0 + M.hold + M.fade then return nil end
+    local white, apart, scale, after = 0, 0, 1, t >= T0
+    if not after then
+        for i = 1, max(1, plain(n) and n or AR.MERGE) do
+            local u = t - ((i - 1) * M.gap + M.fly)
+            if u >= 0 and u < M.bump then white = max(white, M.blink * (1 - u / M.bump)) end
+        end
+    else
+        local v = t - T0
+        for b = 0, M.beats - 1 do
+            local u, k = v - b * M.beat, M.ebb ^ b
+            if u >= 0 then
+                white = max(white, k * max(0, 1 - u / M.flash))
+                apart = max(apart, k * M.apart * max(0, 1 - u / M.split))
+            end
+        end
+        scale = v < M.pop and (M.big - (M.big - 1) * v / M.pop) or 1
+    end
+    local left = T0 + M.hold + M.fade - t
+    return { after = after, white = white, apart = apart, scale = scale, seen = left < M.fade and left / M.fade or 1 }
+end
+-- Ring `b`, `v` seconds after the three are one: how wide (in the card's
+-- heights) and how strong.
+function AR.MergeShowRing(v, b)
+    local M = AR.MERGE_SHOW
+    if not plain(v) or not plain(b) then return nil end
+    local u = (v - (b - 1) * M.beat) / M.ring
+    if u < 0 or u >= 1 then return nil end
+    return 0.8 + 1.1 * u, (1 - u) * (1 - u) * M.ebb ^ (b - 1)
+end
+function AR.MergeShowMake()
+    local M = AR.MERGE_SHOW
+    if win.mshow ~= nil then return win.mshow end
+    win.mshow = false
+    local st = CreateFrame("Button", nil, win)
+    st:SetAllPoints(win)
+    st:SetFrameStrata("DIALOG")
+    st:SetFrameLevel(win:GetFrameLevel() + 70)
+    st.veil = ns.RoundedRect(st, 0, 1, 11, 0, 0, 0, M.veil)
+    st:SetScript("OnClick", function() AR.MergeShowOff() end)
+    st.k = (AR.MERGE_ASK and AR.MERGE_ASK.k) or M.k
+    local c = makeCard(0, st)
+    c:SetScale(st.k)
+    c:SetPoint("CENTER", st, "CENTER", 0, 0)
+    if c.EnableMouse then c:EnableMouse(false) end
+    st.card = c
+    local lv = c:GetFrameLevel()
+    st.ghosts, st.rings, st.fly = {}, {}, {}
+    for i, col in ipairs(AR.CHROMA) do
+        local g = CreateFrame("Frame", nil, c)
+        g:SetSize(CW, CH)
+        g:SetFrameLevel(max(0, lv - 1))
+        ns.RoundedRect(g, -8, 0, 11, col[1], col[2], col[3], 1)
+        g:Hide()
+        st.ghosts[i] = g
+    end
+    st.lights = CreateFrame("Frame", nil, c)
+    st.lights:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    st.lights:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+    st.lights:SetFrameLevel(max(0, lv - 1))
+    for b = 1, M.beats do
+        local t = st.lights:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(MEDIA .. "halo.tga")
+        t:SetBlendMode("ADD")
+        t:SetPoint("CENTER", c, "CENTER", 0, 0)
+        t:SetVertexColor(1, 1, 1, 0)
+        st.rings[b] = t
+    end
+    st.white = CreateFrame("Frame", nil, c)
+    st.white:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    st.white:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+    st.white:SetFrameLevel(lv + 14)
+    st.paint = ns.RoundedRect(st.white, 0, 0, 11, 1, 1, 1, 1)
+    st.white:SetAlpha(0)
+    st:Hide()
+    win.mshow = st
+    return st
+end
+function AR.MergeShowOff()
+    local h = S.mshow
+    S.mshow = nil
+    local st = win and win.mshow
+    if st then
+        st:Hide()
+        for _, g in ipairs(st.fly) do g:Hide() end
+    end
+    -- (ended before the three were one: its sound all the same)
+    if h and h.after and not h.swapped then AR.Sound("level") end
+end
+-- The card where the show stands, by its middle on the screen.
+function AR.MergeShowPut(st, h, scale)
+    local c = st.card
+    c:SetScale(st.k * scale)
+    local k = type(c.GetEffectiveScale) == "function" and c:GetEffectiveScale() or 1
+    if not plain(k) or k <= 0 then k = 1 end
+    c:ClearAllPoints()
+    if h.x then
+        c:SetPoint("CENTER", UIParent, "BOTTOMLEFT", h.x / k, h.y / k)
+    else
+        c:SetPoint("CENTER", st, "CENTER", 0, 0)
+    end
+end
+-- BEFORE the merge (`at`: where the box's card stood, { x, y } on the
+-- screen): the stage up with the card as it is, the small cards dressed as
+-- the three are now. Returns whether there is a show; it runs only once
+-- AR.MergeShowOn has been told the merge is done.
+function AR.MergeShowGo(a, card, at)
+    local M = AR.MERGE_SHOW
+    if not M or not AR.FanOn() or not win or type(a) ~= "table" or type(card) ~= "table" or S.state ~= "ready" then return false end
+    local mates = AR.MergeSet(a, card)
+    if not mates then return false end
+    if S.mshow then AR.MergeShowOff() end
+    local st = AR.MergeShowMake()
+    if not st then return false end
+    local h = { t = 0, u = card.u, list = {}, n = 0 }
+    if type(at) == "table" and plain(at[1]) and plain(at[2]) then h.x, h.y = at[1], at[2] end
+    local who = { card }
+    for i = 1, AR.MERGE - 1 do who[#who + 1] = mates[i] end
+    local tx, ty = h.x, h.y
+    if not tx then tx, ty = AR.ScreenMid(win) end
+    for _, cd in ipairs(who) do
+        local row
+        for _, b in ipairs(AR.Tiles or {}) do
+            if b:IsShown() and b.card == cd then row = b end
+        end
+        local x, y = AR.ScreenMid(row or win.deckSide)
+        if x and tx then
+            h.n = h.n + 1
+            local g = AR.HomeMake(h.n, st.fly)
+            AR.HomeDress(g, cd)
+            g:SetScale(1)
+            g:SetAlpha(0)
+            g:Hide()
+            h.list[h.n] = { g = g, x0 = x, y0 = y, x1 = tx, y1 = ty }
+        end
+    end
+    for i = h.n + 1, #st.fly do st.fly[i]:Hide() end
+    st:SetAlpha(1)
+    st:Show()
+    AR.MergeShowPut(st, h, 1)
+    pcall(AR.FlipOff, st.card)
+    fillCard(st.card, AR.OfCard(card, AR.scale or 1))
+    for _, g in ipairs(st.ghosts) do g:Hide() end
+    for _, t in ipairs(st.rings) do t:SetVertexColor(1, 1, 1, 0) end
+    st.white:SetAlpha(0)
+    S.mshow = h
+    return true
+end
+-- The merge is done: the card as it is now, and off they go.
+function AR.MergeShowOn(card)
+    local h = S.mshow
+    if not h or type(card) ~= "table" or card.u ~= h.u then return false end
+    h.after = AR.OfCard(card, AR.scale or 1)
+    h.tier = AR.TierColor((AR.TierOf(card)))
+    if not h.after then return false end
+    AR.Sound("unseat")
+    AR.MergeShowStep(0)
+    return true
+end
+-- Every frame while it lasts.
+function AR.MergeShowStep(dt)
+    local M, h = AR.MERGE_SHOW, S.mshow
+    if not h then return end
+    local st = win and win.mshow
+    if not M or not st or not h.after or S.state ~= "ready" then return AR.MergeShowOff() end
+    h.t = h.t + ((plain(dt) and dt > 0) and dt or 0)
+    local n = max(1, h.n)
+    local p = AR.MergeShowPose(h.t, n)
+    if not p then return AR.MergeShowOff() end
+    local c, tc = st.card, h.tier or GOLD
+    if p.after and not h.swapped then
+        h.swapped = true
+        fillCard(c, h.after)
+        AR.Sound("level")
+    end
+    AR.MergeShowPut(st, h, p.scale)
+    for i, g in ipairs(st.ghosts) do
+        g:SetShown(p.apart > 0)
+        g:ClearAllPoints()
+        g:SetPoint("CENTER", c, "CENTER", (i == 1 and -1 or 1) * p.apart, 0)
+        g:SetAlpha(min(1, p.apart / 3) * 0.9)
+    end
+    -- (white at the blow, the new tier's colour after)
+    st.paint(tc[1] + (1 - tc[1]) * p.white, tc[2] + (1 - tc[2]) * p.white, tc[3] + (1 - tc[3]) * p.white, 1)
+    st.white:SetAlpha(p.white)
+    local v = h.t - AR.MergeShowAt(n)
+    for b, t in ipairs(st.rings) do
+        local wide, strong = AR.MergeShowRing(v, b)
+        if wide then t:SetSize(CH * wide, CH * wide) end
+        t:SetVertexColor(tc[1], tc[2], tc[3], wide and strong * 0.9 or 0)
+    end
+    st:SetAlpha(p.seen)
+    for i, fl in ipairs(h.list) do
+        local g = fl.g
+        local q = AR.MergeShowFly(h.t, i)
+        if q then
+            local e = q * q * (3 - 2 * q)
+            g:SetScale(1 - M.shrink * e)
+            local k = type(g.GetEffectiveScale) == "function" and g:GetEffectiveScale() or 1
+            if not plain(k) or k <= 0 then k = 1 end
+            g:ClearAllPoints()
+            g:SetPoint("CENTER", UIParent, "BOTTOMLEFT", (fl.x0 + (fl.x1 - fl.x0) * e) / k, (fl.y0 + (fl.y1 - fl.y0) * e + M.arc * math.sin(math.pi * q)) / k)
+            g:SetAlpha(M.alpha * max(0, min(1, q / M.into, (1 - q) / M.out)))
+            if not g:IsShown() then g:Show() end
+        elseif g:IsShown() then
+            g:Hide()
+        end
+    end
+end
 function AR:MergeCard(keep, sure)
+    local at = S.mergeAt
+    S.mergeAt = nil
     local a = AR.Bank()
     if not a or not win then return end
     local card = picked()
@@ -24143,8 +24421,31 @@ function AR:MergeCard(keep, sure)
         return
     end
     AR.MergeArm(nil)
-    if not AR.Merge(a, card.u, keep) then return end
+    local show = false
+    if AR.MERGE_SHOW then
+        local okS, yes = pcall(AR.MergeShowGo, a, card, at)
+        show = okS and yes == true
+        if not okS then
+            pcall(AR.MergeShowOff)
+            S.mshow = nil
+            if MinimalUIDB then MinimalUIDB.arenamergeshowfail = tostring(yes) end
+        end
+    end
+    if not AR.Merge(a, card.u, keep) then
+        if show then
+            S.mshow.after = nil
+            AR.MergeShowOff()
+        end
+        return
+    end
     self:Refresh()
+    if show then
+        local okO, on = pcall(AR.MergeShowOn, card)
+        if okO and on then return end
+        S.mshow = nil
+        pcall(AR.MergeShowOff)
+        if not okO and MinimalUIDB then MinimalUIDB.arenamergeshowfail = tostring(on) end
+    end
     AR.Sound("level")
 end
 function AR:MergeWeapon()
