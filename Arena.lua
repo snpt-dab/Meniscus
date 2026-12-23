@@ -22539,7 +22539,23 @@ end
 -- lines reads differently (AR.AbilLines); one whose lines do not change
 -- with its level shows none (some of those do grow in the fight: their
 -- lines do not say it yet, noted before).
-AR.UPS = { k = 0.62, slot = 125, aslot = 140, most = 5, words = 13, arrow = 8, agap = 3, tips = true, line = 12, head = 18, gap = 6, after = 12,
+-- THE ARROWS UNDER A CARD STAND IN ONE COLUMN (0.1.1224; `col = nil`: each
+-- line set in the middle by its own width, as before). The player, with a
+-- picture ("Level 3 > 4 / Health 23 > 25 / Attack 7 > 8 / Spell 14 > 16",
+-- each arrow at another place): "keep the arrows aligned for each level
+-- up report". The words end at the arrow and the new number begins after
+-- it; the column stands where the widest words and the widest number are
+-- in the middle together (AR.UpAlign). A word alone stays in the middle.
+-- WHAT A FIGHT FOUND STANDS OVER THE REPORT (0.1.1224; `found = nil`: a
+-- line under the table, as before). The player, of an ability found, a
+-- small line at the report's foot: "the Ram at the very bottom is
+-- completely useless, i only saw it by accident. let's make it a bigger
+-- deal when a card drops". A section FOUND, in gold, first on the report:
+-- the ability or the weapon as its card, `k` times the inventory's size,
+-- pointed at like the cards under it; it is no longer a line at the foot.
+-- Where it stands, the size and the gold: Claude's, to be refined.
+AR.UPS = { k = 0.62, slot = 125, aslot = 140, most = 5, words = 13, arrow = 8, agap = 3, tips = true, line = 12, head = 18, gap = 6, after = 12, col = true,
+    found = { k = 1.5, slot = 110, size = 12, head = 24, after = 16 },
     stats = { { "Health", "hp" }, { "Attack", "atk" }, { "Spell", "spell", "int" }, { "Healing", "heal", "spi" } } }
 -- A LINE UNDER A CARD IS PIECES IN A ROW (0.1.1117): "Health 16", the
 -- arrow, "21" brighter; a level's in gold; a word alone in the middle.
@@ -22574,6 +22590,7 @@ function AR.UpRow(b, R, cx, y, l, w)
         R.l:SetPoint("TOP", b.box, "TOPLEFT", cx, -y)
         R.r:Hide()
         R.a:Hide()
+        R.lw = nil
         return R
     end
     R.l:SetWidth(0)
@@ -22582,13 +22599,32 @@ function AR.UpRow(b, R, cx, y, l, w)
     R.r:SetText(tostring(l[3]))
     R.r:SetTextColor(lit[1], lit[2], lit[3])
     R.a:SetVertexColor(dim[1], dim[2], dim[3], 1)
-    local all = (R.l:GetStringWidth() or 0) + U.agap + U.arrow + U.agap + (R.r:GetStringWidth() or 0)
+    R.lw, R.rw, R.y = (R.l:GetStringWidth() or 0), (R.r:GetStringWidth() or 0), y
+    local all = R.lw + U.agap + U.arrow + U.agap + R.rw
     R.l:SetPoint("TOPLEFT", b.box, "TOPLEFT", cx - all / 2, -y)
     R.a:SetPoint("LEFT", R.l, "RIGHT", U.agap, 0)
     R.r:SetPoint("LEFT", R.a, "RIGHT", U.agap, 0)
     R.r:Show()
     R.a:Show()
     return R
+end
+-- (the lines of one card, `list`, their arrows in one column: AR.UPS.col.
+-- Returns where the arrows begin.)
+function AR.UpAlign(b, list, cx)
+    local U = AR.UPS
+    if not (U and U.col) or type(list) ~= "table" then return nil end
+    local ml, mr = 0, 0
+    for _, R in ipairs(list) do
+        if R.lw then ml, mr = max(ml, R.lw), max(mr, R.rw or 0) end
+    end
+    local ax = cx - (ml + U.agap + U.arrow + U.agap + mr) / 2 + ml + U.agap
+    for _, R in ipairs(list) do
+        if R.lw then
+            R.l:ClearAllPoints()
+            R.l:SetPoint("TOPRIGHT", b.box, "TOPLEFT", ax - U.agap, -R.y)
+        end
+    end
+    return ax
 end
 -- What rising from level `from` changed on `card`: lines { word, from,
 -- to }, and the card as a fighter now.
@@ -22703,6 +22739,11 @@ end
 function AR.UpTip(h)
     local u = h and h.u
     if type(u) ~= "table" then return false end
+    -- (a weapon found: AR.UPS.found)
+    if type(u.arm) == "table" then
+        local rows = AR.ArmRows(u.arm)
+        return rows and AR.ShowTip(h, rows) or false
+    end
     if type(u.item) == "table" then
         local lines = AR.AbilRows(u.item.d, AR.AbilWord(u.item), u.f, AR.AbilLv(u.item))
         if u.own then lines[#lines + 1] = { "Innate", 0.5, 0.5, 0.54 } end
@@ -22744,6 +22785,42 @@ function AR.UpHover(b, P, n, u, x, y, w, h)
     t:Show()
     return t
 end
+-- What the fight found, first on the report (AR.UPS.found): `fs` from
+-- `top` down. Returns where what follows begins, and the hover frames used.
+function AR.FoundShow(b, P, fs, top, nTip)
+    local U, V = AR.UPS, AR.VICTORY
+    local F = U.found
+    if not P.fhead then
+        P.fhead = text(b.box, F.size, true, GOLD)
+        P.fhead:SetText(string.upper("Found"))
+    end
+    P.fhead:ClearAllPoints()
+    P.fhead:SetPoint("TOP", b.box, "TOP", 0, -top)
+    P.fhead:Show()
+    top = top + F.head
+    local k = F.k
+    local x0 = ((b.wide or V.w) - #fs * F.slot) / 2
+    for j, u in ipairs(fs) do
+        local a = P.finds[j]
+        if not a then
+            a = makeAbilCard(b.box)
+            a:SetScale(k)
+            a:SetFrameLevel(b.box:GetFrameLevel() + 2)
+            if a.EnableMouse then a:EnableMouse(false) end
+            P.finds[j] = a
+        end
+        local cx = x0 + (j - 0.5) * F.slot
+        a:ClearAllPoints()
+        a:SetPoint("TOPLEFT", b.box, "TOPLEFT", (cx - AC_W * k / 2) / k, -top / k)
+        if type(u.arm) == "table" then AR.ArmFill(a, u.arm) else fillAbilCard(a, u.item) end
+        a:Show()
+        if U.tips then
+            nTip = nTip + 1
+            pcall(AR.UpHover, b, P, nTip, u, cx - AC_W * k / 2, top, AC_W * k, AC_H * k)
+        end
+    end
+    return top + AC_H * k + F.after, nTip
+end
 -- The section of it on the report `b`, from `top` down its box. Returns
 -- where what follows begins. With nothing risen: nothing, and `top`.
 function AR.UpsShow(b, rep, top)
@@ -22764,6 +22841,15 @@ function AR.UpsShow(b, rep, top)
         R.r:Hide()
         R.a:Hide()
     end
+    -- (what the fight found, first: AR.UPS.found)
+    P.finds = P.finds or {}
+    for _, a in ipairs(P.finds) do a:Hide() end
+    if P.fhead then P.fhead:Hide() end
+    if U and U.found and type(rep.finds) == "table" and #rep.finds > 0 then
+        local okF, t2, n2 = pcall(AR.FoundShow, b, P, rep.finds, top, nTip)
+        if okF and plain(t2) then top, nTip = t2, plain(n2) and n2 or nTip
+        elseif MinimalUIDB then MinimalUIDB.arenaupsfail = tostring(t2) end
+    end
     local cs, as = {}, {}
     for _, u in ipairs((U and type(rep.ups) == "table") and rep.ups or {}) do
         if u.card and u.f then cs[#cs + 1] = u elseif u.item then as[#as + 1] = u end
@@ -22777,11 +22863,14 @@ function AR.UpsShow(b, rep, top)
     -- (the lines under one, their middle at `cx`, from `y` down, `w` wide:
     -- an ability's are wider than its card, "Spell damage 100% > 110%")
     local function cap(cx, y, lines, w)
+        local set = {}
         for i, l in ipairs(lines) do
             nRow = nRow + 1
             P.rows[nRow] = P.rows[nRow] or {}
-            AR.UpRow(b, P.rows[nRow], cx, y + (i - 1) * U.line, l, w)
+            set[i] = AR.UpRow(b, P.rows[nRow], cx, y + (i - 1) * U.line, l, w)
         end
+        -- (their arrows in one column: AR.UPS.col)
+        pcall(AR.UpAlign, b, set, cx)
         return #lines
     end
     if #cs > 0 then
@@ -23039,15 +23128,19 @@ function AR.ReportOf(res, party, with)
         if okU then ups, asCard = got, set elseif MinimalUIDB then MinimalUIDB.arenaupsfail = tostring(got) end
     end
     local spoils, told = {}, type(with.told) == "table" and with.told or {}
+    -- (what the win found is a card over the report, not a line: AR.UPS.found)
+    local finds = (type(AR.UPS) == "table" and AR.UPS.found) and {} or nil
     if told.relic and AR.RELICS and AR.RELICS[told.relic] then spoils[#spoils + 1] = { "micro_achievement", GOLD, AR.RELICS[told.relic].name } end
     -- (a mission's, or a win's own outside one: AR.WIN_ARM)
     local armW = type(told.arm) == "table" and told.arm or (type(with.arm) == "table" and with.arm or nil)
     if armW then
         local w, kind = armW, AR.ARM[armW.k or ""]
-        spoils[#spoils + 1] = { kind and kind.icon or "micro_wpn_sword", T.text, str(w.n) and w.n or (kind and kind.word) or "Weapon" }
+        if finds and kind then finds[#finds + 1] = { arm = w }
+        else spoils[#spoils + 1] = { kind and kind.icon or "micro_wpn_sword", T.text, str(w.n) and w.n or (kind and kind.word) or "Weapon" } end
     end
     if type(with.found) == "table" and AR.ABIL[with.found.d or ""] then
-        spoils[#spoils + 1] = { AR.ABIL[with.found.d].emblem or "micro_spell", T.text, AR.AbilWord(with.found) }
+        if finds then finds[#finds + 1] = { item = with.found }
+        else spoils[#spoils + 1] = { AR.ABIL[with.found.d].emblem or "micro_spell", T.text, AR.AbilWord(with.found) } end
     end
     if plain(told.luck) and told.luck > 0 then spoils[#spoils + 1] = { "micro_star", GOLD, told.luck .. (told.luck == 1 and " lucky find" or " lucky finds") } end
     for _, g in ipairs(type(with.grew) == "table" and with.grew or {}) do
@@ -23056,7 +23149,7 @@ function AR.ReportOf(res, party, with)
         end
     end
     local boss = type(with.boss) == "table" and with.boss or {}
-    return { out = res.out, foe = str(boss.name) and boss.name or "", rounds = plain(res.rounds) and res.rounds or 0, rows = rows, most = most, spoils = spoils,
+    return { out = res.out, foe = str(boss.name) and boss.name or "", rounds = plain(res.rounds) and res.rounds or 0, rows = rows, most = most, spoils = spoils, finds = finds,
         top = C and high or nil, ups = ups, spread = (C and AR.SPREAD) and AR.SpreadOf(sum) or nil }
 end
 -- THE PARTY'S PARTS AS A WEB ON THE REPORT (0.1.1153; `AR.SPREAD = nil`:
