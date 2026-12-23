@@ -5635,11 +5635,24 @@ AR.REGEN = { frac = true, start = 0.5, always = true }
 --  * nothing is found, it is no win, and the meeting is let go.
 -- Not on a mission, and not by hand (Withdraw is that way's). nil: a fight
 -- by rules is worked out and settled at once, as before.
-AR.FLEE_MID = { xp = 0.5, sure = true }
+-- LEAVING NEVER PAYS MORE THAN THE EASIEST WIN (0.1.1222; `cap = nil`: as
+-- before). The player, with a picture of a fight fled in round 6, "+12
+-- xp" beside every card: "this seems like a lot of XP for a fled battle i
+-- think". It was: a win is worth more the less likely it was (4 for a
+-- sure one, 40 for one never won), and leaving kept half of THAT, so a
+-- fight foretold at nothing, left with three fifths of the enemies'
+-- health gone, paid 12, where the wins of the record (foretold at 83 to
+-- 100 in 100) paid 4 to 10: walking into a fight that cannot be won and
+-- leaving paid better than winning. Asked (at most 4; a quarter; nothing):
+-- "At most 4 xp". The sum is as it was and is cut at what the surest win
+-- pays (AR.XP_MIN, whatever that comes to be): the pictured fight, 4.
+-- What an ability gains by its use in a fight is not touched.
+AR.FLEE_MID = { xp = 0.5, sure = true, cap = true }
 function AR.FledXp(p, dealt)
     local F = AR.FLEE_MID
     if not F or not plain(dealt) then return 0 end
-    return floor(AR.XpFor(p) * F.xp * min(1, max(0, dealt)) + 0.5)
+    local xp = floor(AR.XpFor(p) * F.xp * min(1, max(0, dealt)) + 0.5)
+    return F.cap and min(AR.XP_MIN, xp) or xp
 end
 -- What whole health `me` recovers this round of `v` a round.
 function AR.RegenStep(me, v)
